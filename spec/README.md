@@ -25,7 +25,7 @@ Implementers work **only** from the documents in this folder. Each fact in a spe
 
 | Spec | Covers |
 |---|---|
-| [dialogue.md](dialogue.md) | DIAL/INFO dialogue and journal records, SCVR conditions, load-order merge of responses, response selection |
+| [dialogue.md](dialogue.md) | DIAL/INFO dialogue and journal records, SCVR conditions, load-order merge of responses, response selection, dialogue session (greetings, topic list, links, Choice, text substitution) |
 | [esm.md](esm.md) | ESM/ESP container, file header, world records (CELL, references, LAND, LTEX, REGN) and placeable base objects |
 | [bsa.md](bsa.md) | BSA archive layout and lookup |
 | [nif.md](nif.md) | NIF 4.0.0.2 meshes and animation: every block layout, the matrix and quaternion conventions, skinning, data anomalies |

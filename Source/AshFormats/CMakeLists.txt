@@ -17,6 +17,7 @@ add_library(ash_formats STATIC
     src/nif/NifAnimation.cpp
     src/image/Image.cpp
     src/dialogue/Dialogue.cpp
+    src/dialogue/Session.cpp
     src/script/Lexer.cpp
     src/script/Parser.cpp
     src/script/Ast.cpp
@@ -43,6 +44,6 @@ target_link_libraries(nifsurvey PRIVATE ash_formats)
 target_link_libraries(esmdump PRIVATE ash_formats)
 
 enable_testing()
-add_executable(ash_formats_tests tests/test_main.cpp tests/test_esm.cpp tests/test_bsa.cpp tests/test_nif.cpp tests/test_image.cpp tests/test_actor.cpp tests/test_anim.cpp tests/test_dialogue.cpp tests/test_script.cpp tests/test_script_vm.cpp)
+add_executable(ash_formats_tests tests/test_main.cpp tests/test_esm.cpp tests/test_bsa.cpp tests/test_nif.cpp tests/test_image.cpp tests/test_actor.cpp tests/test_anim.cpp tests/test_dialogue.cpp tests/test_session.cpp tests/test_script.cpp tests/test_script_vm.cpp)
 target_link_libraries(ash_formats_tests PRIVATE ash_formats)
 add_test(NAME ash_formats_tests COMMAND ash_formats_tests)

@@ -9,7 +9,12 @@
 //   dialsurvey topic  <topic> <file>...   every INFO of one topic in every file, all subrecords
 //   dialsurvey chain  <topic> <file>...   merged order of one topic, marking PNAM/NNAM mismatches
 //   dialsurvey merge  <file>...   merge with both override placements and check every chain
+//   dialsurvey npdt   <file>...   NPC_ NPDT forms, auto-calculate flag, ANAM faction, field ranges
+//   dialsurvey fact   <file>...   FACT / CLAS / GMST subrecord layouts
+//   dialsurvey tokens <file>...   %Name / ^Name substitution tokens in INFO, BOOK and GMST text
 #include <algorithm>
+#include <cctype>
+#include <optional>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -41,6 +46,9 @@ int cmdScvr2(std::vector<EsmFile>& files);
 int cmdChain(std::vector<EsmFile>& files, const std::string& topic);
 int cmdMerge(std::vector<EsmFile>& files);
 int cmdCond(std::vector<EsmFile>& files, const std::string& code, int maxShown);
+int cmdNpdt(std::vector<EsmFile>& files);
+int cmdFact(std::vector<EsmFile>& files);
+int cmdTokens(std::vector<EsmFile>& files);
 
 struct SizeStat {
     size_t count = 0, minSize = SIZE_MAX, maxSize = 0, records = 0;
@@ -287,6 +295,9 @@ int main(int argc, char** argv) {
     if (cmd == "links") return cmdLinks(files);
     if (cmd == "order") return cmdOrder(files);
     if (cmd == "merge") return cmdMerge(files);
+    if (cmd == "npdt") return cmdNpdt(files);
+    if (cmd == "fact") return cmdFact(files);
+    if (cmd == "tokens") return cmdTokens(files);
     std::fprintf(stderr, "unknown command\n");
     return 2;
 }
@@ -456,5 +467,125 @@ int cmdChain(std::vector<EsmFile>& files, const std::string& topic) {
         std::printf("%s %3zu f%u %-21s p=%-21s n=%-21s %.60s\n", bad ? "!!" : "  ", i, r.sourceFile, r.id.c_str(),
                     r.prev.c_str(), r.next.c_str(), r.text.c_str());
     }
+    return 0;
+}
+
+// ---- Session surveys ---------------------------------------------------------------------------
+
+// dialsurvey npdt <file>...: NPC_ NPDT sizes against the auto-calculate flag, ANAM (faction) use,
+// and value ranges of the fields shared by both forms.
+int cmdNpdt(std::vector<EsmFile>& files) {
+    for (auto& f : files) {
+        std::map<std::string, size_t> sizes;
+        size_t npcs = 0, anam = 0, anamEmpty = 0;
+        std::map<int, size_t> dispo, rank, rep, pad12, pad52;
+        size_t goldNonZero = 0;
+        for (const Record& r : f.records()) {
+            if (r.tag != fourcc("NPC_")) continue;
+            ++npcs;
+            uint32_t flag = 0;
+            std::optional<Subrecord> npdt;
+            for (const Subrecord& s : r.subrecords()) {
+                if (s.tag == fourcc("FLAG")) s.read(flag);
+                if (s.tag == fourcc("NPDT")) npdt = s;
+                if (s.tag == fourcc("ANAM")) { ++anam; if (s.str().empty()) ++anamEmpty; }
+            }
+            const size_t n = npdt ? npdt->data.size() : 0;
+            sizes[std::to_string(n) + ((flag & 0x10) ? " autocalc" : " full")]++;
+            if (n == 12) {
+                dispo[npdt->data[2]]++; rep[npdt->data[3]]++; rank[npdt->data[4]]++;
+                pad12[npdt->data[5] | (npdt->data[6] << 8) | (npdt->data[7] << 16)]++;
+                if (npdt->get<int32_t>(8)) ++goldNonZero;
+            } else if (n == 52) {
+                dispo[npdt->data[44]]++; rep[npdt->data[45]]++; rank[npdt->data[46]]++;
+                pad52[npdt->data[37] * 256 + npdt->data[47]]++;
+                if (npdt->get<int32_t>(48)) ++goldNonZero;
+            }
+        }
+        std::printf("== %s: %zu NPC_, ANAM %zu (empty %zu), gold!=0 %zu\n", f.fileName().c_str(), npcs, anam, anamEmpty, goldNonZero);
+        for (auto& [k, v] : sizes) std::printf("  NPDT %s: %zu\n", k.c_str(), v);
+        auto dump = [](const char* what, const std::map<int, size_t>& m) {
+            std::printf("  %s:", what);
+            for (auto& [k, v] : m) std::printf(" %d:%zu", k, v);
+            std::printf("\n");
+        };
+        dump("disposition", dispo); dump("reputation", rep); dump("rank", rank);
+        dump("pad12 (bytes 5-7)", pad12); dump("pad52 (byte37*256+byte47)", pad52);
+    }
+    return 0;
+}
+
+// dialsurvey fact <file>...: FACT and CLAS subrecord layout statistics.
+int cmdFact(std::vector<EsmFile>& files) {
+    for (auto& f : files) {
+        for (const char* type : {"FACT", "CLAS", "GMST"}) {
+            std::map<std::string, SizeStat> stats;
+            size_t n = 0;
+            for (const Record& r : f.records()) {
+                if (r.tag != fourcc(type[0] == 'F' ? "FACT" : type[0] == 'C' ? "CLAS" : "GMST")) continue;
+                ++n;
+                for (const Subrecord& s : r.subrecords()) {
+                    SizeStat& st = stats[fourccToString(s.tag)];
+                    st.count++;
+                    st.minSize = std::min(st.minSize, s.data.size());
+                    st.maxSize = std::max(st.maxSize, s.data.size());
+                }
+            }
+            std::printf("== %s %s: %zu records\n", f.fileName().c_str(), type, n);
+            for (auto& [k, st] : stats) std::printf("  %s x%zu size %zu..%zu\n", k.c_str(), st.count, st.minSize, st.maxSize);
+        }
+    }
+    return 0;
+}
+
+// dialsurvey tokens <file>...: every %Word and ^Word token in INFO text (per topic type), and in BOOK
+// text, with counts; also any other use of '%' and '^'.
+int cmdTokens(std::vector<EsmFile>& files) {
+    std::map<std::string, std::map<std::string, size_t>> counts;  // token -> where -> count
+    std::map<std::string, size_t> other;
+    std::map<std::string, std::string> examples;
+    auto scan = [&](std::string_view text, const std::string& where) {
+        for (size_t i = 0; i < text.size(); ++i) {
+            const char c = text[i];
+            if (c != '%' && c != '^') continue;
+            size_t j = i + 1;
+            while (j < text.size() && (std::isalnum(uint8_t(text[j])) || text[j] == '_')) ++j;
+            if (j == i + 1) {
+                other[std::string(text.substr(i, std::min<size_t>(6, text.size() - i))) + " in " + where]++;
+                continue;
+            }
+            std::string tok(1, c);
+            for (size_t k = i + 1; k < j; ++k) tok += char(std::tolower(uint8_t(text[k])));
+            if (!counts.count(tok) && (counts[tok], true)) examples[tok] = std::string(text.substr(i > 40 ? i - 40 : 0, 80));
+            counts[tok][where]++;
+            i = j - 1;
+        }
+    };
+    for (auto& f : files) {
+        uint8_t type = 0;
+        for (const Record& r : f.records()) {
+            if (r.tag == fourcc("DIAL")) {
+                if (auto d = r.find(fourcc("DATA")); d && !d->data.empty()) type = d->data[0];
+            } else if (r.tag == fourcc("INFO")) {
+                static const char* names[] = {"topic", "voice", "greeting", "persuasion", "journal"};
+                if (auto t = r.find(fourcc("NAME"))) scan(t->str(), type < 5 ? names[type] : "?");
+                if (auto b = r.find(fourcc("BNAM"))) scan(b->str(), "result");
+            } else if (r.tag == fourcc("BOOK")) {
+                if (auto t = r.find(fourcc("TEXT"))) scan(t->str(), "book");
+            } else if (r.tag == fourcc("SCPT")) {
+                if (auto t = r.find(fourcc("SCTX"))) scan(t->str(), "script");
+            } else if (r.tag == fourcc("GMST")) {
+                if (auto t = r.find(fourcc("STRV"))) scan(t->str(), "gmst");
+            }
+        }
+    }
+    for (auto& [tok, m] : counts) {
+        std::printf("%-24s", tok.c_str());
+        for (auto& [w, n] : m) std::printf(" %s:%zu", w.c_str(), n);
+        std::printf("\n      e.g. ...%s...", examples[tok].c_str());
+        std::printf("\n");
+    }
+    std::printf("-- other %% / ^ uses\n");
+    for (auto& [k, n] : other) std::printf("  [%s] x%zu\n", k.c_str(), n);
     return 0;
 }

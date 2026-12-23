@@ -59,11 +59,16 @@ public:
 
     const BaseObject* findBase(std::string_view id) const;
     const RaceData* findRace(std::string_view id) const;
+    const FactionData* findFaction(std::string_view id) const;
+    const ClassData* findClass(std::string_view id) const;
     const SoundData* findSound(std::string_view id) const;
     const Region* findRegion(std::string_view id) const;
     // GMST game settings (spec §4.10); the default when absent or of another type.
     float gameFloat(std::string_view name, float def) const;
     int32_t gameInt(std::string_view name, int32_t def) const;
+    // GMST string (STRV), as stored (Windows-1252; see toUtf8). The default when absent or of another type.
+    // A string GMST (s prefix) with NAME only counts as the empty string.
+    std::string gameString(std::string_view name, std::string_view def) const;
     // GLOB global variables (spec §4.12): every type is stored as a float. The default when absent.
     float globalValue(std::string_view name, float def) const;
     // Every GLOB by lower-cased name (values as stored; ratskilled is NaN in Morrowind.esm).
@@ -83,6 +88,8 @@ public:
     const std::map<std::pair<int32_t, int32_t>, MergedLand>& lands() const { return lands_; }
     const std::unordered_map<std::string, Region>& regions() const { return regions_; }
     const std::unordered_map<std::string, RaceData>& races() const { return races_; }
+    const std::unordered_map<std::string, FactionData>& factions() const { return factions_; }
+    const std::unordered_map<std::string, ClassData>& classes() const { return classes_; }
     const std::unordered_map<std::string, SoundData>& sounds() const { return sounds_; }
     const std::vector<SoundGenData>& soundGens() const { return soundGens_; }
     // SCPT scripts keyed by lower-cased name; a later file replaces a script of the same name
@@ -109,6 +116,9 @@ private:
     std::map<std::string, script::ScriptRecord> scripts_;
     std::unordered_map<std::string, float> gmstFloat_;
     std::unordered_map<std::string, int32_t> gmstInt_;
+    std::unordered_map<std::string, std::string> gmstString_;
+    std::unordered_map<std::string, FactionData> factions_;
+    std::unordered_map<std::string, ClassData> classes_;
     std::unordered_map<std::string, float> globals_;
     // (file index, LTEX index) -> texture
     std::map<std::pair<uint16_t, uint32_t>, LandTexture> landTextures_;

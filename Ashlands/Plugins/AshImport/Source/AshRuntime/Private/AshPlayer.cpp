@@ -9,6 +9,8 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "InputCoreTypes.h"
+#include "AshSoundGen.h"
+#include "Kismet/GameplayStatics.h"
 #include "EngineUtils.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -50,6 +52,8 @@ void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 void AAshPlayerCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	SoundSet = LoadObject<UAshSoundSet>(nullptr, TEXT("/Game/Morrowind/Sound/PlayerSounds.PlayerSounds"));
+	if (!SoundSet) UE_LOG(LogAshPlayer, Warning, TEXT("No /Game/Morrowind/Sound/PlayerSounds: import a cell to create it"));
 	// Water level: the top of the level's water plane (tagged "AshWater" by the importer).
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 		if (It->ActorHasTag(TEXT("AshWater")))
@@ -61,6 +65,53 @@ void AAshPlayerCharacter::BeginPlay()
 			WaterLevel = float(Origin.Z + Extent.Z);
 			break;
 		}
+}
+
+// Player sounds (remaster rules, I): a step every stride (75 cm walking, 120 cm running) on the ground, wading
+// steps when the feet are under water, a swim stroke every 0.9 s while swimming and moving, and a landing sound
+// (or a splash into water) after a fall of more than 300 cm/s. Non-spatial, so they sit in the listener's head.
+void AAshPlayerCharacter::PlayOwnSound(USoundBase* Sound, float Volume)
+{
+	if (!Sound) return;
+	UGameplayStatics::PlaySound2D(this, Sound, Volume, FMath::FRandRange(0.95f, 1.05f));
+	UE_LOG(LogAshPlayer, Verbose, TEXT("Sound %s"), *Sound->GetName());
+}
+
+void AAshPlayerCharacter::UpdateSounds(float DeltaTime)
+{
+	if (!SoundSet || bDevFly) return;
+	const float Speed = float(GetVelocity().Size2D());
+	if (bSwimming)
+	{
+		StrideDistance = 0.f;
+		StrokeTime = Speed > 40.f ? StrokeTime + DeltaTime : 0.65f;  // the first stroke comes soon after starting
+		if (StrokeTime >= 0.9f)
+		{
+			StrokeTime = 0.f;
+			PlayOwnSound(SoundSet->SoundFor(bLeftNext ? EAshSoundGen::SwimLeft : EAshSoundGen::SwimRight), 0.5f);
+			bLeftNext = !bLeftNext;
+		}
+		return;
+	}
+	if (!GetCharacterMovement()->IsMovingOnGround() || Speed < 20.f) { StrideDistance = 0.f; return; }
+	StrideDistance += Speed * DeltaTime;
+	const float Stride = Speed > (WalkSpeed + RunSpeed) * 0.5f ? 120.f : 75.f;
+	if (StrideDistance < Stride) return;
+	StrideDistance = 0.f;
+	const float FeetZ = float(GetActorLocation().Z) - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const bool bWading = bHasWater && FeetZ < WaterLevel;
+	USoundBase* Step = bWading ? (bLeftNext ? SoundSet->WadeLeft : SoundSet->WadeRight).Get()
+	                           : SoundSet->SoundFor(bLeftNext ? EAshSoundGen::LeftFoot : EAshSoundGen::RightFoot);
+	PlayOwnSound(Step, 0.45f);
+	bLeftNext = !bLeftNext;
+}
+
+void AAshPlayerCharacter::Landed(const FHitResult& Hit)
+{
+	Super::Landed(Hit);
+	const float Fall = -float(GetCharacterMovement()->Velocity.Z);
+	UE_LOG(LogAshPlayer, Verbose, TEXT("Landed at %.0f cm/s"), Fall);
+	if (SoundSet && !bDevFly && Fall > 300.f) PlayOwnSound(SoundSet->SoundFor(EAshSoundGen::Land), 0.7f);
 }
 
 void AAshPlayerCharacter::ToggleFly()
@@ -83,6 +134,7 @@ void AAshPlayerCharacter::UpdateSwimming(FVector2D In, float InUp)
 	if (!bSwimming && Depth > SwimEnterDepth)
 	{
 		bSwimming = true;
+		if (SoundSet && M->Velocity.Z < -300.f) PlayOwnSound(SoundSet->Splash, 0.7f);
 		M->SetMovementMode(MOVE_Flying);
 		M->Velocity *= 0.3f;  // the splash takes the speed out of a fall
 		UE_LOG(LogAshPlayer, Verbose, TEXT("Swimming at depth %.0f"), Depth);
@@ -123,7 +175,7 @@ void AAshPlayerCharacter::UpdateSwimming(FVector2D In, float InUp)
 		PP.bOverride_ColorSaturation = bUnder;
 		PP.ColorSaturation = FVector4(0.7f, 0.7f, 0.7f, 1.f);
 		Camera->PostProcessBlendWeight = 1.f;
-		UE_LOG(LogAshPlayer, Display, TEXT("Camera %s water"), bUnder ? TEXT("under") : TEXT("above"));
+		UE_LOG(LogAshPlayer, Verbose, TEXT("Camera %s water"), bUnder ? TEXT("under") : TEXT("above"));
 	}
 }
 
@@ -146,6 +198,7 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 	}
 	UCharacterMovementComponent* M = GetCharacterMovement();
 	M->MaxWalkSpeed = bRun ? RunSpeed : WalkSpeed;
+	UpdateSounds(DeltaTime);
 	const FRotator Yaw(0.f, GetControlRotation().Yaw, 0.f);
 	if (bHasWater && !bDevFly)
 	{

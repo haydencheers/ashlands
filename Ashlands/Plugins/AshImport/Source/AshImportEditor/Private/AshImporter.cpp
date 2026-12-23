@@ -1018,6 +1018,27 @@ USoundWave* FAshImporter::ImportSound(const std::string& SoundId)
 	return Wave;
 }
 
+void FAshImporter::ImportPlayerSounds()
+{
+	if (bPlayerSoundsDone) return;
+	bPlayerSoundsDone = true;
+	// The player's footsteps are bare until equipment exists (spec/esm.md §4.11 rules applied to the player, I);
+	// swimming uses "Swim Left/Right", wading the shared water steps, landing DefaultLand and DefaultLandWater.
+	const FString Package = Settings.ContentRoot / TEXT("Sound/PlayerSounds");
+	UAshSoundSet* Set = NewObject<UAshSoundSet>(MakePackage(Package), *AssetNameOf(Package), RF_Public | RF_Standalone);
+	Set->Sounds.SetNum(int32(EAshSoundGen::Count));
+	Set->Sounds[int32(EAshSoundGen::LeftFoot)] = ImportSound(ash::esm::footstepSound(ash::esm::FootstepClass::Bare, true));
+	Set->Sounds[int32(EAshSoundGen::RightFoot)] = ImportSound(ash::esm::footstepSound(ash::esm::FootstepClass::Bare, false));
+	Set->Sounds[int32(EAshSoundGen::SwimLeft)] = ImportSound("Swim Left");
+	Set->Sounds[int32(EAshSoundGen::SwimRight)] = ImportSound("Swim Right");
+	Set->Sounds[int32(EAshSoundGen::Land)] = ImportSound("DefaultLand");
+	Set->WadeLeft = ImportSound("FootWaterLeft");
+	Set->WadeRight = ImportSound("FootWaterRight");
+	Set->Splash = ImportSound("DefaultLandWater");
+	FAssetRegistryModule::AssetCreated(Set);
+	Packages.AddUnique(Set->GetPackage());
+}
+
 USoundAttenuation* FAshImporter::ActorAttenuation()
 {
 	if (Attenuation) return Attenuation;
@@ -1420,6 +1441,7 @@ UWorld* FAshImporter::ImportInterior(const FString& CellName)
 	UWorld* World = CreateLevel(PackageName, MakePackage(PackageName));
 	Ground = ash::esm::GroundQuery();
 	PlaceCellRefs(World, *Cell, TEXT("Cell"));
+	ImportPlayerSounds();
 
 	BuildInteriorEnvironment(World, Cell->header, CellName);
 	// Interior water (flag 0x2, height WHGT/INTV; spec/esm.md): a plane over the area the references cover, 20 m margin.
@@ -1489,6 +1511,8 @@ UWorld* FAshImporter::ImportExterior(int32 MinX, int32 MinY, int32 MaxX, int32 M
 	AddWaterPlane(World, Settings.ContentRoot / TEXT("Maps") / (Name + TEXT("_water")),
 		(MinX - 1) * ash::esm::kCellSize, (MinY - 1) * ash::esm::kCellSize,
 		(MaxX + 2) * ash::esm::kCellSize, (MaxY + 2) * ash::esm::kCellSize, -10.f);
+
+	ImportPlayerSounds();
 
 	// Sky, sun and moon, driven by the game clock through AAshSky (docs/importer.md "Time of day").
 	ADirectionalLight* Sun = World->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-40.f, 30.f, 0.f));

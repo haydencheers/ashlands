@@ -6,6 +6,7 @@
 #include "CoreMinimal.h"
 #include "Animation/AnimNotifies/AnimNotify.h"
 #include "Components/ActorComponent.h"
+#include "Engine/DataAsset.h"
 #include "AshSoundGen.generated.h"
 
 class USoundBase;
@@ -22,6 +23,21 @@ public:
 	// Indexed by EAshSoundGen; null entries are silent.
 	UPROPERTY(EditAnywhere, Category = "Ash|Sound") TArray<TObjectPtr<USoundBase>> Sounds;
 	USoundBase* SoundFor(EAshSoundGen Kind) const;
+};
+
+// The player's sounds (docs/importer.md "Player"), written by the importer to /Game/Morrowind/Sound/PlayerSounds.
+UCLASS()
+class ASHRUNTIME_API UAshSoundSet : public UDataAsset
+{
+	GENERATED_BODY()
+public:
+	// Indexed by EAshSoundGen, as on UAshSoundGenComponent.
+	UPROPERTY(EditAnywhere, Category = "Ash|Sound") TArray<TObjectPtr<USoundBase>> Sounds;
+	// Footsteps while wading, and the splash when falling into water.
+	UPROPERTY(EditAnywhere, Category = "Ash|Sound") TObjectPtr<USoundBase> WadeLeft;
+	UPROPERTY(EditAnywhere, Category = "Ash|Sound") TObjectPtr<USoundBase> WadeRight;
+	UPROPERTY(EditAnywhere, Category = "Ash|Sound") TObjectPtr<USoundBase> Splash;
+	USoundBase* SoundFor(EAshSoundGen Kind) const { return Sounds.IsValidIndex(int32(Kind)) ? Sounds[int32(Kind)].Get() : nullptr; }
 };
 
 UCLASS(meta = (DisplayName = "Ash SoundGen"))

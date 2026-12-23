@@ -297,6 +297,18 @@ Masked and translucent materials are two-sided **(guess)**.
   - Nimawia Grotto (flags 0x3, water at 0): arrives 2.5 m underwater at the entrance.
 - `Ash.Sea [minDepthCm]` moves the player above the nearest water at least that deep (default 400 cm; 10 m grid out to 300 m).
 
+**Player sounds** (remaster rules, I): the importer writes `/Game/Morrowind/Sound/PlayerSounds` (`UAshSoundSet`) with every exterior or interior import, and the player loads it at start.
+
+| Event | SOUN | When |
+|---|---|---|
+| Step | `FootBareLeft` / `FootBareRight` | Every 75 cm walking, 120 cm running; bare until the player has equipment |
+| Wading step | `FootWaterLeft` / `FootWaterRight` | As a step, with the feet below the water surface |
+| Swim stroke | `Swim Left` / `Swim Right` | Every 0.9 s while swimming and moving |
+| Landing | `DefaultLand` | After falling faster than 300 cm/s |
+| Splash | `DefaultLandWater` | Entering the water faster than 300 cm/s |
+
+They play non-spatially (in the listener's head), at volume 0.45–0.7 and pitch 0.95–1.05. Checked with `-LogCmds="LogAshPlayer Verbose"`: walking 3 s gives 8 alternating steps; dropping into the sea gives the splash, then strokes.
+
 **Test commands:**
 - `Ash.Move <forward> <right> <seconds>` drives the character.
 - `Ash.Where` logs its position and state.
@@ -310,7 +322,7 @@ Masked and translucent materials are two-sided **(guess)**.
 
 **Not yet:**
 - a body in first person, and a third-person view;
-- head bob, and footsteps for the player;
+- head bob; footsteps that change with the surface (wood, stone);
 - swimming sounds, breath and drowning; swimming NPCs and creatures (slaughterfish are placed but do not move);
 - underwater interiors such as Nimawia Grotto are near black: the cave ambient floor (§10) does not lift them enough under the tint.
 - gamepad.

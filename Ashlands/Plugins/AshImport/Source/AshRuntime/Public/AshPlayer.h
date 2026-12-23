@@ -47,6 +47,14 @@ private:
 	void RunReleased() { bRun = false; }
 
 	void UpdateSwimming(FVector2D In, float InUp);
+	void UpdateSounds(float DeltaTime);
+	void PlayOwnSound(class USoundBase* Sound, float Volume);
+	virtual void Landed(const FHitResult& Hit) override;
+
+	UPROPERTY() TObjectPtr<class UAshSoundSet> SoundSet;
+	float StrideDistance = 0.f;
+	float StrokeTime = 0.f;
+	bool bLeftNext = true;
 
 	bool bRun = false;
 	bool bDevFly = false;

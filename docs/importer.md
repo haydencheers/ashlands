@@ -244,7 +244,7 @@ Masked and translucent materials are two-sided **(guess)**.
 **Placed doors:** every reference with DODT (spec/esm.md §5.3) gets an `UAshDoorComponent` on its static mesh actor (`AddDoor`). It records:
 - **Interior destination:** the level `Maps/Interiors/<SafePath(cell)>`.
 - **Exterior destination:** the original cell grid of the arrival point. At run time the exterior level whose `Exterior_<x0>_<y0>_<x1>_<y1>` range covers it is chosen.
-- **Arrival:** location (100 cm above the stored point) and yaw (stored z rotation − 90°), the same rule as the interior player start (`DoorArrival`).
+- **Arrival:** location (100 cm above the stored point, then stood on the floor at run time; see "Arrival on the floor" below) and yaw (stored z rotation − 90°), the same rule as the interior player start (`DoorArrival`).
 
 **Using a door** (`UAshTravelSubsystem`, a game-instance subsystem, so it survives the level change):
 - Press **E**, or run `Ash.Activate`, to use the door in front of the player: within 3 m of the view, closest point of its bounds, within about 60° of the view direction.
@@ -256,9 +256,42 @@ Masked and translucent materials are two-sided **(guess)**.
 
 **Sound and fade:** the door's open sound (DOOR SNAM, spec/esm.md §4.13) plays non-spatially and keeps playing through the level change. The view fades to black over `FadeSeconds` (0.25 s) before the level opens, and back in over 0.375 s on arrival. A second E during the fade is ignored. Checked: Indrele Rathryon's Shack and back, with "Door Creaky Open" both ways. The fade has not been seen yet: the screenshot command cannot time a frame that finely.
 
+**Swinging doors:** a door reference without DODT (1,026 in Morrowind.esm, against 3,133 load doors) also gets a `UAshDoorComponent`, with `bSwing` set. Its mesh is made Movable.
+- **Activating:** turns the door 90° about its origin (the hinge in the original meshes) over 1 s (`SwingDegrees`, `SwingSeconds`). It plays the open sound (DOOR SNAM) at the door.
+- **Direction:** away from the player, which is a remaster choice (I). The rule: rotating by +a about z moves the leaf's bounds centre along z × (centre − origin); the sign whose motion points away from the player is used.
+- **Closing:** activating again swings it back and plays the close sound (DOOR ANAM).
+- **Collision:** turns with the door.
+
+**Locks and traps** (REFR FLTV / KNAM / TNAM, spec/esm.md §5.2).
+
+Survey of Morrowind.esm (test `locks_keys_and_traps`):
+
+| References | Count |
+|---|---|
+| Locked doors | 414 |
+| Locked containers | 1,041 |
+| Keyed | 420 (every key resolves to an item) |
+| Trapped | 457 |
+| FLTV 0 | 226 |
+
+- **Lock levels:** 1–100, fairly evenly spread up to 50, with a bump at 80. FLTV 0 is treated as unlocked.
+- **Locked door:** activating it plays "LockedDoor" and shows "Locked" (an on-screen debug message until there is a HUD). It neither opens nor travels.
+- **Not yet:** lockpicks, keys in the inventory, and Open spells (PLAN.md M3, M6). The development commands `Ash.Unlock` and `Ash.Lock <level>` change the lock of the door in front of the player; unlocking plays "Open Lock".
+- **Traps:** the trap spell is kept and logged when the door is opened. It is not cast yet (no magic).
+- **Containers:** their locks are decoded but not imported yet, since containers can't be used yet.
+
+**Checked**, in the Census and Excise Office's "chargen door hall" (lock 100, which a chargen script opens in the original):
+- E reports it locked;
+- `Ash.Unlock` unlocks it;
+- it swings away from the player in the hall and closes again.
+
+**Arrival on the floor:** on arrival the pawn is swept down from 50 cm above the arrival point, up to 4 m, and stood on the first floor it finds. Before this it was placed 100 cm above the stored point, and stored points sit at varying heights. Outside the Seyda Neen lighthouse the stored point is 2.1 m above the ground, so the player used to drop about 2 m on arrival (reported in play).
+
+**Interior start:** the player start of an interior level comes from a door that leads into it. Markers with DODT are skipped: the Census Office's PrisonMarker points outside its rooms, so a start there fell through the world.
+
 **Not yet:**
-- locked doors, keys and traps;
-- the door opening animation; the close sound (ANAM is imported but not played);
+- picking locks, keys and spells (above); casting traps;
+- the close sound of load doors;
 - a loading screen for slow loads;
 - travel within one level (some doors lead to the same cell);
 - interiors that behave like exteriors.

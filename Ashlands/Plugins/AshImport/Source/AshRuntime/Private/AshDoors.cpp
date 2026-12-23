@@ -18,6 +18,57 @@
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshDoor, Log, All);
 
+UAshDoorComponent::UAshDoorComponent()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.bStartWithTickEnabled = false;  // only while swinging
+}
+
+void UAshDoorComponent::SetLock(int32 Level)
+{
+	LockLevel = FMath::Clamp(Level, 0, 100);
+}
+
+void UAshDoorComponent::Toggle(const FVector& Opener)
+{
+	AActor* A = GetOwner();
+	if (!A) return;
+	if (!bHaveClosed)
+	{
+		ClosedRotation = A->GetActorQuat();
+		bHaveClosed = true;
+	}
+	bOpen = !bOpen;
+	if (bOpen)
+	{
+		// Open away from the opener: rotating by +a about z moves the leaf's centre along z x (centre - pivot); keep
+		// the sign whose motion points away from the opener (remaster choice, I).
+		FVector Origin, Extent;
+		A->GetActorBounds(true, Origin, Extent);
+		const FVector Arm = (Origin - A->GetActorLocation()) * FVector(1, 1, 0);
+		const FVector Motion = FVector::CrossProduct(FVector::UpVector, Arm);
+		const FVector Away = (Origin - Opener) * FVector(1, 1, 0);
+		Target = FVector::DotProduct(Motion, Away) >= 0.0 ? SwingDegrees : -SwingDegrees;
+	}
+	else
+		Target = 0.f;
+	if (USoundBase* S = bOpen ? OpenSound.Get() : CloseSound.Get())
+		UGameplayStatics::PlaySoundAtLocation(this, S, A->GetActorLocation());
+	SetComponentTickEnabled(true);
+}
+
+void UAshDoorComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	AActor* A = GetOwner();
+	if (!A) return;
+	const float Speed = SwingDegrees / FMath::Max(SwingSeconds, 0.05f);
+	Angle = FMath::FInterpConstantTo(Angle, Target, DeltaTime, Speed);
+	// Yaw about world up, through the door's origin (its hinge in the original meshes).
+	A->SetActorRotation(FQuat(FVector::UpVector, FMath::DegreesToRadians(Angle)) * ClosedRotation, ETeleportType::None);
+	if (FMath::IsNearlyEqual(Angle, Target)) SetComponentTickEnabled(false);
+}
+
 FString UAshDoorComponent::ResolveMap() const
 {
 	if (!DestMap.IsEmpty()) return FPackageName::DoesPackageExist(DestMap) ? DestMap : FString();
@@ -59,7 +110,23 @@ void UAshTravelSubsystem::OnWorldReady(UWorld* World)
 		bPendingArrival = false;
 		APlayerController* PC = World->GetFirstPlayerController();
 		if (!PC) return;
-		if (APawn* P = PC->GetPawn()) P->SetActorLocation(ArrivalLocation, false, nullptr, ETeleportType::TeleportPhysics);
+		if (APawn* P = PC->GetPawn())
+		{
+			// Stand on the floor under the arrival point rather than 100 cm above the stored point, which can leave
+			// a visible drop (the stored points sit at varying heights above the floor).
+			FVector Loc = ArrivalLocation;
+			float Radius = 34.f, HalfHeight = 90.f;
+			P->GetSimpleCollisionCylinder(Radius, HalfHeight);
+			FHitResult Hit;
+			FCollisionQueryParams Q(TEXT("AshArrival"), false, P);
+			const FVector From = Loc + FVector(0, 0, 50), To = Loc - FVector(0, 0, 400);
+			if (World->SweepSingleByChannel(Hit, From, To, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(Radius * 0.5f), Q))
+			{
+				Loc.Z = Hit.ImpactPoint.Z + HalfHeight + 2.f;
+				UE_LOG(LogAshDoor, Display, TEXT("Arrival floor %.0f cm below the stored point"), ArrivalLocation.Z - 100.f - Hit.ImpactPoint.Z);
+			}
+			P->SetActorLocation(Loc, false, nullptr, ETeleportType::TeleportPhysics);
+		}
 		PC->SetControlRotation(FRotator(0.f, ArrivalYaw, 0.f));
 		UE_LOG(LogAshDoor, Display, TEXT("Arrived at %s"), *ArrivalLocation.ToString());
 		if (PC->PlayerCameraManager) PC->PlayerCameraManager->StartCameraFade(1.f, 0.f, FadeSeconds * 1.5f, FLinearColor::Black, false, false);
@@ -97,7 +164,7 @@ UAshDoorComponent* UAshTravelSubsystem::FindDoor(APlayerController* PC, bool bAn
 	{
 		UAshDoorComponent* D = *It;
 		if (!D->GetOwner() || D->GetWorld() != PC->GetWorld()) continue;
-		if (bAnyDirection && D->ResolveMap().IsEmpty()) continue;  // test mode: only doors that lead somewhere
+		if (bAnyDirection && (D->bSwing || D->ResolveMap().IsEmpty())) continue;  // test mode: only doors that lead somewhere
 		// Closest point of the door's bounds, so wide doors work from either side of their pivot.
 		FVector Origin, Extent;
 		D->GetOwner()->GetActorBounds(true, Origin, Extent);
@@ -130,6 +197,26 @@ bool UAshTravelSubsystem::Activate(APlayerController* PC, bool bAnyDirection)
 		UE_LOG(LogAshDoor, Display, TEXT("No door in reach (view at %s; nearest door %s at %.0f cm)"), *Eye.ToString(),
 			Near ? *Near->GetOwner()->GetActorNameOrLabel() : TEXT("none"), NearDist);
 		return false;
+	}
+	if (D->IsLocked())
+	{
+		// No lockpicks, keys or Open spells yet (PLAN.md M3/M6); Ash.Unlock stands in for them.
+		UE_LOG(LogAshDoor, Display, TEXT("%s is locked (level %d%s%s)"), *D->GetOwner()->GetActorNameOrLabel(), D->LockLevel,
+			D->KeyId.IsEmpty() ? TEXT("") : TEXT(", key "), *D->KeyId);
+		if (D->LockedSound) UGameplayStatics::PlaySoundAtLocation(D, D->LockedSound, D->GetOwner()->GetActorLocation());
+		if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::White, TEXT("Locked"));
+		return true;
+	}
+	if (!D->TrapSpell.IsEmpty())
+		UE_LOG(LogAshDoor, Display, TEXT("%s is trapped with %s (not cast: no magic yet)"), *D->GetOwner()->GetActorNameOrLabel(), *D->TrapSpell);
+	if (D->bSwing)
+	{
+		FVector Eye;
+		FRotator Rot;
+		PC->GetPlayerViewPoint(Eye, Rot);
+		D->Toggle(Eye);
+		UE_LOG(LogAshDoor, Display, TEXT("%s %s"), *D->GetOwner()->GetActorNameOrLabel(), D->IsOpen() ? TEXT("opens") : TEXT("closes"));
+		return true;
 	}
 	if (D->ResolveMap().IsEmpty())
 	{
@@ -177,4 +264,33 @@ static FAutoConsoleCommand GAshActivateCommand(
 						T->Reach = OldReach;
 						return;
 					}
+	}));
+
+// Development stand-in for lockpicks, keys and Open spells: change the lock of the door in front of the player.
+static void AshSetLockOfDoorInFront(int32 Level)
+{
+	for (const FWorldContext& Ctx : GEngine->GetWorldContexts())
+		if (UWorld* W = Ctx.World(); W && W->IsGameWorld())
+			if (UGameInstance* GI = W->GetGameInstance())
+				if (UAshTravelSubsystem* T = GI->GetSubsystem<UAshTravelSubsystem>())
+				{
+					UAshDoorComponent* D = T->FindDoor(W->GetFirstPlayerController());
+					if (!D) { UE_LOG(LogAshDoor, Display, TEXT("No door in reach")); return; }
+					const int32 Old = D->LockLevel;
+					D->SetLock(Level);
+					if (Old > 0 && Level == 0 && D->UnlockSound)
+						UGameplayStatics::PlaySoundAtLocation(D, D->UnlockSound, D->GetOwner()->GetActorLocation());
+					UE_LOG(LogAshDoor, Display, TEXT("%s lock %d -> %d"), *D->GetOwner()->GetActorNameOrLabel(), Old, D->LockLevel);
+					return;
+				}
+}
+
+static FAutoConsoleCommand GAshUnlockCommand(
+	TEXT("Ash.Unlock"), TEXT("Ash.Unlock: unlock the door in front of the player (development)"),
+	FConsoleCommandDelegate::CreateLambda([]() { AshSetLockOfDoorInFront(0); }));
+
+static FAutoConsoleCommand GAshLockCommand(
+	TEXT("Ash.Lock"), TEXT("Ash.Lock <level>: lock the door in front of the player (development)"),
+	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args) {
+		AshSetLockOfDoorInFront(Args.Num() > 0 ? FCString::Atoi(*Args[0]) : 50);
 	}));

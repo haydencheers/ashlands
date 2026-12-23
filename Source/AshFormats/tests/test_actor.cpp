@@ -468,3 +468,44 @@ TEST(region_weather_and_sounds) {
     CHECK_EQ(bad, size_t(0));
     CHECK_EQ(missing, size_t(0));
 }
+
+// spec/esm.md §5.2: lock level (FLTV), key (KNAM) and trap (TNAM) on door and container references. Survey of
+// Morrowind.esm: how many are locked, which keys resolve, how many doors are swinging (no DODT) doors.
+TEST(locks_keys_and_traps) {
+    REQUIRE_DATA();
+    ash::esm::WorldDatabase db;
+    std::string err;
+    db.addFile(ashtest::dataDir() + "/Morrowind.esm", err);
+    size_t loadDoors = 0, swingDoors = 0, lockedDoors = 0, lockedChests = 0, zeroLocks = 0, keyed = 0, keysMissing = 0,
+           trapped = 0, trapsMissing = 0, otherLocked = 0;
+    int32_t maxLock = 0;
+    std::map<int32_t, size_t> levels;
+    auto visit = [&](const ash::esm::MergedCell& c) {
+        for (const auto& p : c.refs) {
+            const auto& r = p.ref;
+            const auto* b = db.findBase(r.baseId);
+            if (!b) continue;
+            if (b->type == ash::esm::BaseType::Door) (r.door ? loadDoors : swingDoors)++;
+            if (r.lockLevel) {
+                if (*r.lockLevel == 0) ++zeroLocks;
+                else if (b->type == ash::esm::BaseType::Door) ++lockedDoors;
+                else if (b->type == ash::esm::BaseType::Container) ++lockedChests;
+                else ++otherLocked;
+                maxLock = std::max(maxLock, *r.lockLevel);
+                ++levels[(*r.lockLevel + 9) / 10 * 10];
+            }
+            if (!r.key.empty()) { ++keyed; keysMissing += !db.findBase(r.key); }
+            if (!r.trap.empty()) ++trapped;
+        }
+    };
+    for (const auto& [n, c] : db.interiors()) visit(c);
+    for (const auto& [k, c] : db.exteriors()) visit(c);
+    std::printf("    doors: load %zu, swing %zu; locked doors %zu, containers %zu, other %zu; FLTV 0: %zu; max %d\n", loadDoors,
+                swingDoors, lockedDoors, lockedChests, otherLocked, zeroLocks, maxLock);
+    std::printf("    keyed %zu (missing %zu), trapped %zu\n    levels (rounded up to 10):", keyed, keysMissing, trapped);
+    for (auto& [l, n] : levels) std::printf(" %d:%zu", l, n);
+    std::printf("\n");
+    CHECK(lockedDoors > 0 && lockedChests > 0);
+    CHECK_EQ(keysMissing, size_t(0));
+    CHECK_EQ(otherLocked, size_t(0));
+}

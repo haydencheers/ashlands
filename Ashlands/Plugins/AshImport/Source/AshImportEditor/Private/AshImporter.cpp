@@ -144,9 +144,9 @@ constexpr uint16 AlphaTest = 0x0200;
 
 FString FAshImportStats::ToString() const
 {
-	return FString::Printf(TEXT("textures %d (missing %d), materials %d, meshes %d (empty %d, failed %d), actors %d, lights %d, skipped refs %d, terrain cells %d, skeletal meshes %d, animations %d, sound notifies %d, sounds %d (missing %d), wanderers %d, doors %d, loop sounds %d, NPCs %d, creatures %d, actor warnings %d"),
+	return FString::Printf(TEXT("textures %d (missing %d), materials %d, meshes %d (empty %d, failed %d), actors %d, lights %d, skipped refs %d, terrain cells %d, skeletal meshes %d, animations %d, sound notifies %d, sounds %d (missing %d), wanderers %d, load doors %d, swinging doors %d, locked doors %d, loop sounds %d, NPCs %d, creatures %d, actor warnings %d"),
 		Textures, MissingTextures, Materials, Meshes, EmptyMeshes, FailedMeshes, Actors, Lights, SkippedRefs, TerrainCells,
-		SkeletalMeshes, Animations, SoundNotifies, Sounds, MissingSounds, Wanderers, Doors, LoopSounds, Npcs, Creatures, ActorWarnings);
+		SkeletalMeshes, Animations, SoundNotifies, Sounds, MissingSounds, Wanderers, Doors, SwingDoors, LockedDoors, LoopSounds, Npcs, Creatures, ActorWarnings);
 }
 
 FAshImportSettings FAshImportSettings::FromCommandLine(const TCHAR* Params)
@@ -1179,15 +1179,36 @@ FTransform FAshImporter::DoorArrival(const ash::esm::DoorDestination& D) const
 	return FTransform(FRotator(0.f, FMath::RadiansToDegrees(D.rot[2]) - 90.f, 0.f), Loc);
 }
 
-void FAshImporter::AddDoor(AActor* A, const ash::esm::DoorDestination& D, const ash::esm::BaseObject& Base)
+void FAshImporter::AddDoor(AActor* A, const ash::esm::CellRef& Ref, const ash::esm::BaseObject& Base)
 {
 	UAshDoorComponent* C = NewObject<UAshDoorComponent>(A, TEXT("Door"));
+	// Lock and trap (REFR FLTV / KNAM / TNAM, spec/esm.md §5.2).
+	C->LockLevel = FMath::Clamp(Ref.lockLevel.value_or(0), 0, 100);
+	C->KeyId = ToF(Ref.key);
+	C->TrapSpell = ToF(Ref.trap);
+	if (C->LockLevel > 0)
+	{
+		C->LockedSound = ImportSound("LockedDoor");
+		C->UnlockSound = ImportSound("Open Lock");
+		++Stats.LockedDoors;
+	}
+	if (!Base.sound.empty()) C->OpenSound = ImportSound(Base.sound);
+	if (!Base.closeSound.empty()) C->CloseSound = ImportSound(Base.closeSound);
+	if (!Ref.door)
+	{
+		// Swinging door: it rotates at run time, so its mesh must be movable.
+		C->bSwing = true;
+		if (auto* SM = A->FindComponentByClass<UStaticMeshComponent>()) SM->SetMobility(EComponentMobility::Movable);
+		A->SetActorEnableCollision(true);
+		A->AddInstanceComponent(C);
+		C->RegisterComponent();
+		++Stats.SwingDoors;
+		return;
+	}
+	const ash::esm::DoorDestination& D = *Ref.door;
 	const FTransform T = DoorArrival(D);
 	C->DestLocation = T.GetLocation();
 	C->DestYaw = float(T.Rotator().Yaw);
-	// DOOR SNAM / ANAM (spec/esm.md §4.13).
-	if (!Base.sound.empty()) C->OpenSound = ImportSound(Base.sound);
-	if (!Base.closeSound.empty()) C->CloseSound = ImportSound(Base.closeSound);
 	if (D.cell.empty())
 	{
 		C->DestGrid = FIntPoint(FMath::FloorToInt(D.pos[0] / ash::esm::kCellSize), FMath::FloorToInt(D.pos[1] / ash::esm::kCellSize));
@@ -1320,7 +1341,7 @@ void FAshImporter::PlaceCellRefs(UWorld* World, const ash::esm::MergedCell& Cell
 				if (auto* G = GroundMeshes.Find(ToF("meshes\\" + ash::bsa::BsaArchive::normalize(Base->model))))
 					Ground.addInstance(*G, Ref.pos, ash::esm::refRotationMatrix(Ref.rot), Ref.scale);
 				Actor->SetFolderPath(SubFolder);
-				if (Ref.door) AddDoor(Actor, *Ref.door, *Base);
+				if (Base->type == BaseType::Door) AddDoor(Actor, Ref, *Base);
 				++Stats.Actors;
 			}
 			else
@@ -1490,13 +1511,15 @@ UWorld* FAshImporter::ImportInterior(const FString& CellName)
 		}
 		AddWaterPlane(World, PackageName + TEXT("_water"), X0 - 1500.f, Y0 - 1500.f, X1 + 1500.f, Y1 + 1500.f, *Cell->header.waterHeight);
 	}
-	// Start where a load door into this cell puts the player (its DODT destination).
+	// Start where a load door into this cell puts the player (its DODT destination). Doors only: markers such as
+	// PrisonMarker also carry DODT, and the census office one points outside its rooms.
 	FVector StartLoc = FVector::ZeroVector;
 	FRotator StartRot = FRotator::ZeroRotator;
 	const std::string Wanted = ash::esm::toLowerAscii(TCHAR_TO_UTF8(*CellName));
 	auto FindArrival = [&](const ash::esm::MergedCell& C) {
 		for (const auto& P : C.refs)
 			if (P.ref.door && ash::esm::toLowerAscii(P.ref.door->cell) == Wanted)
+				if (const ash::esm::BaseObject* B = Db.findBase(P.ref.baseId); B && B->type == ash::esm::BaseType::Door)
 			{
 				const FTransform T = DoorArrival(*P.ref.door);
 				StartLoc = T.GetLocation();

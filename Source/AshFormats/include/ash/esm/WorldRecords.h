@@ -23,6 +23,9 @@ enum class BaseType : uint8_t {
 ASH_API const char* baseTypeName(BaseType t);
 // Maps a record tag to a placeable base type, or nullopt for non-placeable records.
 ASH_API std::optional<BaseType> baseTypeForTag(FourCC tag);
+// True for the types that can be carried (MISC WEAP ARMO CLOT BOOK ALCH INGR APPA LOCK PROB REPA, and LIGH:
+// only lights with the "can carry" flag are carriable in game; see LightData::flags).
+ASH_API bool isItemType(BaseType t);
 
 struct LightData {  // LHDT
     float weight = 0;
@@ -89,6 +92,7 @@ struct WearableData {          // CLOT / ARMO
     bool armor = false;
     int32_t type = 0;          // CTDT / AODT first i32: clothing or armour slot type (spec §4.4)
     float weight = 0;          // CTDT / AODT +4 (I; boots weights match their in-game classes)
+    int32_t armorRating = 0;   // AODT +20 (ARMO only); value, health, enchantment are in BaseObject::item
     std::vector<WearablePart> parts;
 };
 
@@ -97,10 +101,105 @@ struct LeveledEntry {
     uint16_t level = 0;
 };
 struct LeveledData {           // LEVC / LEVI
-    uint32_t flags = 0;        // DATA (I: 0x1 all levels <= PC, 0x2 each item)
+    uint32_t flags = 0;        // DATA. LEVC: 0x1 all levels <= PC. LEVI: 0x1 each item, 0x2 all levels (I; spec §4.6)
     uint8_t chanceNone = 0;    // NNAM, percent
     std::vector<LeveledEntry> entries;  // CNAM/INAM + INTV
 };
+
+// ---- Item stat blocks (spec §4.16) -------------------------------------------------------------
+
+// One magic effect: ALCH, ENCH and SPEL ENAM (24 bytes).
+struct MagicEffect {
+    int16_t effect = -1;       // +0: MGEF index
+    int8_t skill = -1;         // +2: skill index for skill effects, else -1
+    int8_t attribute = -1;     // +3: attribute index for attribute effects, else -1
+    int32_t range = 0;         // +4: 0 self, 1 touch, 2 target
+    int32_t area = 0;          // +8: feet (U)
+    int32_t duration = 0;      // +12: seconds
+    int32_t magnitudeMin = 0;  // +16
+    int32_t magnitudeMax = 0;  // +20
+};
+ASH_API bool decodeMagicEffect(const Subrecord& s, MagicEffect& out);
+
+// Stats shared by every carriable item (MISC WEAP ARMO CLOT BOOK ALCH INGR APPA LOCK PROB REPA LIGH).
+struct ItemData {
+    float weight = 0;
+    int32_t value = 0;         // base value in gold
+    std::string enchantment;   // ENAM (WEAP, ARMO, CLOT, BOOK): ENCH id; empty = none
+    int32_t enchantPoints = 0; // enchantment capacity (WEAP, ARMO, CLOT, BOOK)
+    int32_t health = 0;        // maximum condition (WEAP, ARMO); 0 = the item has no condition
+    int32_t uses = 0;          // LOCK, PROB, REPA
+    float quality = 0;         // LOCK, PROB, REPA, APPA
+};
+
+enum class WeaponType : int16_t {
+    ShortBlade, LongBlade, LongBladeTwoHand, BluntOneHand, BluntTwoClose, BluntTwoWide, SpearTwoWide,
+    AxeOneHand, AxeTwoHand, Bow, Crossbow, Thrown, Arrow, Bolt
+};
+struct WeaponData {            // WPDT (32 bytes)
+    int16_t type = 0;          // WeaponType
+    float speed = 1;
+    float reach = 1;
+    uint8_t chop[2] = {};      // min, max damage
+    uint8_t slash[2] = {};
+    uint8_t thrust[2] = {};
+    uint32_t flags = 0;        // 0x1 ignores normal weapon resistance, 0x2 silver (I; spec §4.16)
+};
+constexpr uint32_t kWeaponSilver = 0x2;
+constexpr uint32_t kWeaponIgnoreResist = 0x1;
+
+struct BookData {              // BKDT (20 bytes) + TEXT
+    bool scroll = false;
+    int32_t skill = -1;        // skill raised on first read; -1 none
+    std::string text;          // TEXT: HTML-like markup, Windows-1252
+};
+
+struct PotionData {            // ALDT (12 bytes) + ENAM*
+    bool autoCalc = false;     // value is auto-calculated (I)
+    std::vector<MagicEffect> effects;
+};
+
+struct IngredientData {        // IRDT (56 bytes): four effect slots, -1 = empty
+    int32_t effects[4] = {-1, -1, -1, -1};
+    int32_t skills[4] = {-1, -1, -1, -1};
+    int32_t attributes[4] = {-1, -1, -1, -1};
+};
+
+enum class ApparatusType : int32_t { MortarPestle, Alembic, Calcinator, Retort };
+
+struct MiscData {              // MCDT (12 bytes)
+    uint32_t flags = 0;        // +8: 0x1 key (I)
+};
+constexpr uint32_t kMiscKey = 0x1;
+
+struct ContainerData {         // CONT
+    float capacity = 0;        // CNDT: maximum weight
+    uint32_t flags = 0;        // FLAG: 0x1 organic, 0x2 respawns, 0x8 always set (I)
+    std::vector<std::pair<int32_t, std::string>> contents;  // NPCO: count (negative = restocks, I), item ID
+};
+constexpr uint32_t kContainerOrganic = 0x1;
+constexpr uint32_t kContainerRespawns = 0x2;
+
+// ENCH (spec §4.17).
+struct EnchantmentData {
+    std::string id;
+    int32_t type = 0;          // ENDT +0: 0 cast once, 1 cast on strike, 2 cast when used, 3 constant effect
+    int32_t cost = 0;          // +4: charge used per cast
+    int32_t charge = 0;        // +8: maximum charge
+    uint32_t flags = 0;        // +12: 0x1 auto-calculate (I)
+    std::vector<MagicEffect> effects;
+};
+ASH_API bool decodeEnchantment(const Record& r, EnchantmentData& out);
+
+// SPEL (spec §4.17).
+struct SpellData {
+    std::string id, name;
+    int32_t type = 0;          // SPDT +0: 0 spell, 1 ability, 2 blight, 3 disease, 4 curse, 5 power
+    int32_t cost = 0;          // +4: magicka
+    uint32_t flags = 0;        // +8: 0x1 auto-calculate, 0x2 player start spell, 0x4 always succeeds (I)
+    std::vector<MagicEffect> effects;
+};
+ASH_API bool decodeSpell(const Record& r, SpellData& out);
 
 struct BaseObject {
     BaseType type = BaseType::Unknown;
@@ -118,6 +217,15 @@ struct BaseObject {
     std::optional<BodyPartData> body;      // BODY
     std::optional<WearableData> wearable;  // CLOT, ARMO
     std::optional<LeveledData> leveled;    // LEVC, LEVI
+    // Item stats (spec §4.16). item is set for every carriable type (and LIGH); the others by type.
+    std::optional<ItemData> item;
+    std::optional<WeaponData> weapon;           // WEAP
+    std::optional<BookData> book;               // BOOK
+    std::optional<PotionData> potion;           // ALCH
+    std::optional<IngredientData> ingredient;   // INGR
+    std::optional<int32_t> apparatusType;       // APPA: ApparatusType
+    std::optional<MiscData> misc;               // MISC
+    std::optional<ContainerData> container;     // CONT
 };
 ASH_API bool decodeBaseObject(const Record& r, BaseObject& out);
 

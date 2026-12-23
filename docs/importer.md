@@ -624,6 +624,17 @@ Every other function returns 0 and is logged once; `Ash.Scripts` lists counts. S
 - Persuasion, services, voice lines (Hello, Idle) and their sounds.
 - Choice answers checked in game.
 
+### 10.7 Items (portable library only)
+
+Milestone M3's data layer is in `Source/AshFormats`; nothing in Unreal uses it yet.
+
+- **Decoding (spec/esm.md §4.16–4.17):** every item record now carries `BaseObject::item` (weight, value, enchantment ID, enchantment capacity, maximum condition, uses, quality) plus type data: `weapon` (WPDT), `wearable` (now with `armorRating`), `book` (scroll flag, skill, TEXT), `potion` (effects), `ingredient`, `apparatusType`, `misc` (key flag), `container` (capacity, organic/respawn flags, NPCO contents). ENCH and SPEL are merged into `WorldDatabase::enchantments()` / `spells()`. Lookups: `findItem`, `findEnchantment`, `findSpell`. Existing fields (`wearable` type, weight and parts, `light`, `actor`, `leveled`) are unchanged.
+- **Runtime (`ash/items/Items.h`):** `Inventory` (stacks by lower-cased ID with optional condition, charge, owner and soul; gold piles fold into `Gold_001` coins; total weight and value), `Rng` (seeded splitmix64, identical on every platform), `pickLeveled` / `resolveEntry` (leveled lists with chance none, "all levels", "each item" and nesting; spec §4.6) and `buildInventory` (initial contents of a CONT, NPC_ or CREA from NPCO, leveled entries resolved, negative counts marked `restocks`).
+- **Inspect:** `esmdump items <esm> WEAP [filter]` (also ARMO CLOT MISC BOOK ALCH INGR APPA LOCK PROB REPA LIGH CONT LEVI LEVC ENCH SPEL); `esmdump layout <esm> WEAP,ARMO` for subrecord sizes.
+- **Tests:** `items_*` in `tests/test_items.cpp` (synthetic plugin plus the three masters).
+
+**Not yet:** inventory UI, picking up and dropping, equipping from inventory (the importer still dresses NPCs from NPCO directly, §8), value scaling by condition, merchants' restocking, and persistence of per-reference container contents.
+
 ## 11. Known gaps and next steps
 
 1. **More animation and AI:** running, pathfinding and schedules, greeting the player, `Sound:` text keys, voices, female and beast overrides.

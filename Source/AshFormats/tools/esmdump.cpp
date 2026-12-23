@@ -4,6 +4,8 @@
 //   esmdump cell   <file> <name|x,y>         dump one cell's references
 //   esmdump refnums <master> <plugin>        compare ref numbers of cells present in both (observation)
 //   esmdump world  <file>...                 load files in order into a WorldDatabase and summarise
+//   esmdump layout <file> <TYPE,...>         subrecord tag/size histogram per record type
+//   esmdump items  <file> <TYPE> [filter] [max]  decoded item, container, leveled list, ENCH and SPEL stats
 #include <cstdio>
 #include <cstdlib>
 #include <map>
@@ -205,16 +207,127 @@ static int cmdWorld(int argc, char** argv) {
     return 0;
 }
 
+// layout <file> <TYPE,...>: per record type, how often each subrecord tag occurs and with which sizes.
+// Variable-length string subrecords are grouped under their tag alone.
+static int cmdLayout(const char* path, const std::string& types) {
+    EsmFile f;
+    if (!loadOrDie(path, f)) return 1;
+    std::set<std::string> want;
+    for (size_t p = 0; p <= types.size();) {
+        size_t q = types.find(',', p);
+        if (q == std::string::npos) q = types.size();
+        want.insert(types.substr(p, q - p));
+        p = q + 1;
+    }
+    static const std::set<std::string> strings = {"NAME", "MODL", "FNAM", "SCRI", "ITEX", "TEXT", "BNAM", "CNAM", "SNAM", "INAM", "DESC"};
+    std::map<std::string, std::map<std::string, int>> hist;
+    std::map<std::string, int> counts;
+    for (const Record& r : f.records()) {
+        const std::string t = fourccToString(r.tag);
+        if (!want.count(t)) continue;
+        counts[t]++;
+        for (const Subrecord& s : r.subrecords()) {
+            std::string k = fourccToString(s.tag);
+            if (!strings.count(k)) k += ":" + std::to_string(s.data.size());
+            hist[t][k]++;
+        }
+    }
+    for (auto& [t, h] : hist) {
+        std::printf("%s x%d\n", t.c_str(), counts[t]);
+        for (auto& [k, n] : h) std::printf("  %-10s %d\n", k.c_str(), n);
+    }
+    return 0;
+}
+
+// items <file> <TYPE> [id substring] [max]: decoded item stats (spec §4.16), one record per line.
+// TYPE is a record tag (WEAP ARMO CLOT MISC BOOK ALCH INGR APPA LOCK PROB REPA LIGH CONT LEVI LEVC ENCH SPEL).
+static void printEffects(const std::vector<MagicEffect>& effects) {
+    for (const MagicEffect& e : effects)
+        std::printf(" [eff %d sk %d at %d rng %d area %d dur %d mag %d-%d]", e.effect, e.skill, e.attribute, e.range, e.area,
+                    e.duration, e.magnitudeMin, e.magnitudeMax);
+}
+
+static int cmdItems(const char* path, const std::string& type, const std::string& filter, int max) {
+    EsmFile f;
+    if (!loadOrDie(path, f)) return 1;
+    int shown = 0, total = 0;
+    for (const Record& r : f.records()) {
+        if (fourccToString(r.tag) != type) continue;
+        if (!filter.empty() && toLowerAscii(r.id()).find(filter) == std::string::npos) continue;
+        ++total;
+        if (shown >= max) continue;
+        ++shown;
+        if (type == "ENCH") {
+            EnchantmentData e;
+            if (!decodeEnchantment(r, e)) continue;
+            std::printf("%s type=%d cost=%d charge=%d flags=0x%x", e.id.c_str(), e.type, e.cost, e.charge, e.flags);
+            printEffects(e.effects);
+            std::printf("\n");
+            continue;
+        }
+        if (type == "SPEL") {
+            SpellData s;
+            if (!decodeSpell(r, s)) continue;
+            std::printf("%s \"%s\" type=%d cost=%d flags=0x%x", s.id.c_str(), s.name.c_str(), s.type, s.cost, s.flags);
+            printEffects(s.effects);
+            std::printf("\n");
+            continue;
+        }
+        BaseObject b;
+        if (!decodeBaseObject(r, b)) continue;
+        std::printf("%s \"%s\"", b.id.c_str(), b.name.c_str());
+        if (const auto& i = b.item) {
+            std::printf(" wt=%g val=%d", i->weight, i->value);
+            if (i->health) std::printf(" hp=%d", i->health);
+            if (i->enchantPoints) std::printf(" ench=%d", i->enchantPoints);
+            if (!i->enchantment.empty()) std::printf(" enam=%s", i->enchantment.c_str());
+            if (i->uses) std::printf(" uses=%d", i->uses);
+            if (i->quality != 0) std::printf(" q=%g", i->quality);
+        }
+        if (const auto& w = b.weapon)
+            std::printf(" type=%d speed=%g reach=%g chop=%d-%d slash=%d-%d thrust=%d-%d flags=0x%x", w->type, w->speed, w->reach,
+                        w->chop[0], w->chop[1], w->slash[0], w->slash[1], w->thrust[0], w->thrust[1], w->flags);
+        if (const auto& w = b.wearable) {
+            std::printf(" type=%d", w->type);
+            if (w->armor) std::printf(" ar=%d", w->armorRating);
+        }
+        if (const auto& k = b.book) std::printf(" scroll=%d skill=%d text=%zu", k->scroll ? 1 : 0, k->skill, k->text.size());
+        if (const auto& p = b.potion) {
+            std::printf(" autocalc=%d", p->autoCalc ? 1 : 0);
+            printEffects(p->effects);
+        }
+        if (const auto& g = b.ingredient)
+            for (int k = 0; k < 4; ++k) std::printf(" [%d %d %d]", g->effects[k], g->skills[k], g->attributes[k]);
+        if (b.apparatusType) std::printf(" type=%d", *b.apparatusType);
+        if (const auto& m = b.misc) std::printf(" flags=0x%x", m->flags);
+        if (const auto& l = b.light) std::printf(" time=%d radius=%d flags=0x%x", l->time, l->radius, l->flags);
+        if (const auto& c = b.container) {
+            std::printf(" capacity=%g flags=0x%x", c->capacity, c->flags);
+            for (const auto& [n, id] : c->contents) std::printf(" %dx%s", n, id.c_str());
+        }
+        if (const auto& l = b.leveled) {
+            std::printf(" flags=0x%x none=%d", l->flags, l->chanceNone);
+            for (const auto& e : l->entries) std::printf(" %s@%d", e.id.c_str(), e.level);
+        }
+        std::printf("\n");
+    }
+    if (total > shown) std::printf("... %d of %d shown\n", shown, total);
+    return 0;
+}
+
 int cmdScriptTools(const std::string& cmd, int argc, char** argv);
 
 int main(int argc, char** argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: esmdump stats|cells|cell|refnums|world <args>\n");
+        std::fprintf(stderr, "usage: esmdump stats|cells|cell|refnums|world|layout|items <args>\n");
         return 2;
     }
     std::string cmd = argv[1];
     if (cmd == "stats") return cmdStats(argc - 2, argv + 2);
     if (cmd == "cells") return cmdCells(argv[2]);
+    if (cmd == "layout" && argc >= 4) return cmdLayout(argv[2], argv[3]);
+    if (cmd == "items" && argc >= 4)
+        return cmdItems(argv[2], argv[3], argc >= 5 ? toLowerAscii(argv[4]) : "", argc >= 6 ? std::atoi(argv[5]) : 1000000);
     if (cmd == "cell" && argc >= 4) return cmdCell(argv[2], argv[3]);
     if (cmd == "refnums" && argc >= 4) return cmdRefnums(argv[2], argv[3]);
     if (cmd == "records" && argc >= 4) {

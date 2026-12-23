@@ -408,3 +408,15 @@ TEST(npc_footstep_classes) {
     CHECK_EQ(missing, size_t(0));
     CHECK(counts[1] > 0 && counts[2] > 0 && counts[3] > 0);
 }
+
+// spec/esm.md §4.12: globals store floats whatever their type letter; starting clock and date.
+TEST(globals_start_values) {
+    REQUIRE_DATA();
+    ash::esm::WorldDatabase db;
+    std::string err;
+    db.addFile(ashtest::dataDir() + "/Morrowind.esm", err);
+    CHECK(db.globalValue("GameHour", -1.f) == 9.f);
+    CHECK(db.globalValue("timescale", -1.f) == 30.f);
+    CHECK(db.globalValue("Day", -1.f) == 16.f);
+    CHECK(db.globalValue("NoSuchGlobal", -1.f) == -1.f);
+}

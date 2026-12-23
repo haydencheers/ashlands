@@ -308,7 +308,7 @@ Masked and translucent materials are two-sided **(guess)**.
 - **Falloff:** gentle, non-inverse-square, across the whole radius (exponent `LightFalloffExponent` = 2), with unitless intensity `LightBrightness` = 1.5 (I, tuned visually). Inverse-square falloff left hot spots on walls next to candles.
 - Stationary, no shadows.
 
-**Exteriors:** directional sun, sky atmosphere, real-time sky light, height fog and auto-exposure. These are placeholders until weather (REGN/WTHR) is implemented.
+**Exteriors:** sun and moon directional lights, sky atmosphere, real-time sky light, height fog and auto-exposure, driven by the game clock (§10.1). Weather (REGN/WTHR) is not implemented yet.
 
 **Interiors** (`BuildInteriorEnvironment`, from the cell's AMBI, spec/esm.md §3):
 - **Byte order:** AMBI colours are read as R, G, B, unused (I). The Census Office gives a dark red-brown ambient (55, 45, 45), warm sunlight (87, 58, 13) and blue-grey fog (39, 47, 56), which fits the room.
@@ -324,11 +324,38 @@ Masked and translucent materials are two-sided **(guess)**.
   - cells that behave like exteriors (the 0x80 flag);
   - the 0x2 water flag's sea surface inside interiors.
 
+### 10.1 Time of day (exteriors)
+
+**Clock:** `UAshClockSubsystem` (game-instance subsystem, so it keeps running through doors).
+- Starts at 9:00, ×30 (one real second is 30 game seconds). These are Morrowind.esm's `GameHour` and `TimeScale` globals (spec/esm.md §4.12); the exterior importer stores them on the level's `AshSky` actor, which sets the clock if no game time has passed yet.
+- `Ash.Time <hour> [timescale]` sets it, `Ash.Time pause` / `resume` stops it, `Ash.Time` logs it.
+- Checked: 12 s of play moves it 0.1 h; it keeps running from Seyda Neen into Indrele Rathryon's Shack.
+
+**`AAshSky`** (one per exterior level, with the actors it drives: `Sun`, `Moon`, the sky light and `ExteriorPostProcess`). All values are remaster choices tuned by eye (I), editable on the actor:
+
+| Setting | Value | Effect |
+|---|---|---|
+| Sunrise, sunset | 6:00, 18:00 | The sun's arc runs east (+X) → south (+Y) → west between them |
+| Max sun elevation | 65° | At noon |
+| Sun | 8 lux × daylight weight | Daylight weight = smoothstep of the sun's height, −0.12 to 0.15 |
+| Moon | 0.25 lux, colour (0.62, 0.72, 1.0) | Opposite arc, 50° max, rising at sunset; atmosphere light index 1 |
+| Sky light | 0.35 at night → 1.0 by day | Follows a wider twilight band (sun height −0.35 to 0.1), boosted up to ×2.5 just after sunset; recaptured every 0.1 h |
+| Exposure bias | −2 EV at night → 0 | Same twilight band; without it, auto-exposure lifts night back to day brightness |
+
+**Looked at** in Seyda Neen at 6, 6.5, 9, 12, 17.5, 18.3, 18.8, 21 and 1 h: pink dawn, long morning and evening shadows, warm late afternoon, a dim blue hour after sunset, moonlit night with lamps standing out.
+
+**Not yet:**
+- weather (REGN/WTHR) and clouds;
+- stars, and the two moons Masser and Secunda as visible bodies with phases;
+- NPC schedules by hour;
+- exterior lamps that switch on at night (they are always on);
+- the dusk blue hour is darker than full night and may want more light.
+
 ## 11. Known gaps and next steps
 
 1. **More animation and AI:** running, pathfinding and schedules, greeting the player, `Sound:` text keys, voices, female and beast overrides.
 2. **Doors:** load doors work (§9.4), and `-WithInteriors` imports what they lead to; locks, door sounds and a loading fade are still missing.
-3. **Lighting:** exterior weather and time of day (REGN/WTHR); interior values are checked on five Seyda Neen-area cells, so check Daedric ruins, Dwemer ruins and strongholds next.
+3. **Lighting:** exterior weather (REGN/WTHR; time of day is in §10.1); interior values are checked on five Seyda Neen-area cells, so check Daedric ruins, Dwemer ruins and strongholds next.
 4. **World scale:** World Partition for the whole map (1,540 land cells). The current levels are plain.
 5. **Water:** animated texture, a proper water material, and interior water levels (CELL WHGT).
 6. **The leak gate (PLAN.md §1):** a check that no generated asset under `Content/Morrowind` ever ships.

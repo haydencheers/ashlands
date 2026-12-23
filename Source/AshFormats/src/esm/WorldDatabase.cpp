@@ -56,6 +56,15 @@ bool WorldDatabase::addFile(const std::string& path, std::string& err) {
                 }
                 break;
             }
+            case fourcc("GLOB"): {
+                // NAME, FNAM type letter (s short, l long, f float), FLTV value; all types store a float.
+                std::string name;
+                for (const Subrecord& s : r.subrecords()) {
+                    if (s.tag == fourcc("NAME")) name = toLowerAscii(s.str());
+                    else if (s.tag == fourcc("FLTV") && s.data.size() >= 4) globals_[name] = s.get<float>(0);
+                }
+                break;
+            }
             case fourcc("SOUN"): {
                 SoundData sd;
                 if (decodeSound(r, sd)) sounds_[toLowerAscii(sd.id)] = std::move(sd);
@@ -121,6 +130,11 @@ const BaseObject* WorldDatabase::findBase(std::string_view id) const {
 float WorldDatabase::gameFloat(std::string_view name, float def) const {
     auto it = gmstFloat_.find(toLowerAscii(name));
     return it == gmstFloat_.end() ? def : it->second;
+}
+
+float WorldDatabase::globalValue(std::string_view name, float def) const {
+    auto it = globals_.find(toLowerAscii(name));
+    return it == globals_.end() ? def : it->second;
 }
 
 int32_t WorldDatabase::gameInt(std::string_view name, int32_t def) const {

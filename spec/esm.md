@@ -328,6 +328,16 @@ Each record holds NAME, then one value: FLTV (f32), INTV (i32) or STRV (string).
 - `fLightMaxMod` = 0.6;
 - `fMedMaxMod` = 0.9.
 
+### 4.12 GLOB: global variables
+
+NAME (the variable), FNAM (one letter: `s` short, `l` long, `f` float), FLTV (f32). Every type stores its value as a float, shorts and longs included (O: `Day` has FNAM `s` and FLTV 16.0). Scripts read and write them; the starting values in Morrowind.esm used so far:
+
+| Global | Value | Use |
+|---|---|---|
+| `GameHour` | 9.0 | Starting hour of day (0–24) |
+| `TimeScale` | 30 | Game seconds per real second |
+| `Day`, `Month`, `Year` | 16, 7, 427 | Starting date (Month is 0-based: 7 is the eighth month) **(I)** |
+
 ### 4.11 NPC footsteps (I)
 
 NPCs have no SNDG. Footsteps come from `FootBare` / `FootLight` / `FootMed` / `FootHeavy` + `Left` / `Right`.

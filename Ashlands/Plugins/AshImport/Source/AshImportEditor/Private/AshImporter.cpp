@@ -14,6 +14,7 @@
 #include "AshWanderComponent.h"
 #include "AshSoundGen.h"
 #include "AshDoors.h"
+#include "AshSky.h"
 #include "Components/CapsuleComponent.h"
 #include "AssetImportTask.h"
 #include "AssetToolsModule.h"
@@ -1470,14 +1471,39 @@ UWorld* FAshImporter::ImportExterior(int32 MinX, int32 MinY, int32 MaxX, int32 M
 		}
 	}
 
-	// Sky and sun. Values are placeholders until the weather system exists.
+	// Sky, sun and moon, driven by the game clock through AAshSky (docs/importer.md "Time of day").
 	ADirectionalLight* Sun = World->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-40.f, 30.f, 0.f));
+	Sun->SetActorLabel(TEXT("Sun"));
+	Sun->SetMobility(EComponentMobility::Movable);
 	Sun->GetComponent()->SetAtmosphereSunLight(true);
+	Sun->GetComponent()->SetAtmosphereSunLightIndex(0);
 	Sun->GetComponent()->SetIntensity(8.f);
+	ADirectionalLight* Moon = World->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-40.f, 210.f, 0.f));
+	Moon->SetActorLabel(TEXT("Moon"));
+	Moon->SetMobility(EComponentMobility::Movable);
+	Moon->GetComponent()->SetAtmosphereSunLight(true);
+	Moon->GetComponent()->SetAtmosphereSunLightIndex(1);
+	Moon->GetComponent()->SetLightColor(FLinearColor(0.62f, 0.72f, 1.f));
+	Moon->GetComponent()->SetIntensity(0.f);
 	World->SpawnActor<ASkyAtmosphere>();
 	ASkyLight* Sky = World->SpawnActor<ASkyLight>();
 	Sky->GetLightComponent()->bRealTimeCapture = true;
 	Sky->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+	AAshSky* Clock = World->SpawnActor<AAshSky>();
+	Clock->SetActorLabel(TEXT("AshSky"));
+	Clock->StartHour = Db.globalValue("GameHour", 9.f);
+	Clock->TimeScale = Db.globalValue("TimeScale", 30.f);
+	Clock->EditorHour = Clock->StartHour;
+	Clock->Sun = Sun;
+	Clock->Moon = Moon;
+	Clock->SkyLight = Sky;
+	{
+		APostProcessVolume* PP = World->SpawnActor<APostProcessVolume>();
+		PP->SetActorLabel(TEXT("ExteriorPostProcess"));
+		PP->bUnbound = true;
+		Clock->PostProcess = PP;
+	}
+	Clock->Apply(Clock->StartHour);
 	World->SpawnActor<AExponentialHeightFog>();
 
 	// A start point and a camera: above the area centre, set back to the south, looking down at it.

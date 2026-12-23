@@ -62,6 +62,8 @@ public:
     // GMST game settings (spec §4.10); the default when absent or of another type.
     float gameFloat(std::string_view name, float def) const;
     int32_t gameInt(std::string_view name, int32_t def) const;
+    // GLOB global variables (spec §4.12): every type is stored as a float. The default when absent.
+    float globalValue(std::string_view name, float def) const;
     // Sound for a creature event (spec §4.9): SNDG for the creature ID, else for its sound-generator creature
     // (CREA CNAM), else a generic SNDG with no creature.
     const SoundData* findCreatureSound(const BaseObject& creature, SoundGenType type) const;
@@ -98,6 +100,7 @@ private:
     std::vector<SoundGenData> soundGens_;  // later files replace records with the same ID
     std::unordered_map<std::string, float> gmstFloat_;
     std::unordered_map<std::string, int32_t> gmstInt_;
+    std::unordered_map<std::string, float> globals_;
     // (file index, LTEX index) -> texture
     std::map<std::pair<uint16_t, uint32_t>, LandTexture> landTextures_;
 };

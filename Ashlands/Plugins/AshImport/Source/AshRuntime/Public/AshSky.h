@@ -81,6 +81,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ash|Weather") float WeatherChangeHours = 20.f;
 	UPROPERTY(EditAnywhere, Category = "Ash|Weather") float WeatherBlendHours = 1.f;
 	UPROPERTY(EditAnywhere, Category = "Ash|Sky") TObjectPtr<AActor> Fog;
+	UPROPERTY(EditAnywhere, Category = "Ash|Sky") TObjectPtr<AActor> Clouds;
+	// Unlit translucent material for rain, ash and snow (written by the importer); Color, Brightness, Opacity.
+	UPROPERTY(EditAnywhere, Category = "Ash|Weather") TObjectPtr<class UMaterialInterface> PrecipitationMaterial;
+	UPROPERTY(EditAnywhere, Category = "Ash|Weather") float PrecipitationRadius = 1000.f;  // cm around the camera
 
 	void ForceWeather(int32 W, bool bInstant);
 	int32 GetWeather() const { return Current; }
@@ -93,6 +97,14 @@ private:
 	int32 PickWeather() const;
 	void UpdateWeather(float DeltaTime, float GameHours);
 	void UpdateWeatherSounds(float DeltaTime);
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> CloudMaterial;
+	void UpdatePrecipitation(float DeltaTime);
+	UPROPERTY() TObjectPtr<class UInstancedStaticMeshComponent> Precip;
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> PrecipMaterial;
+	TArray<FVector> DropPos;
+	TArray<float> DropStopZ;
+	int32 PrecipKind = -1;
+	float LastSkyLight = 1.f;
 	int32 Current = 0, Next = 0;
 	float Blend = 1.f;                 // 0 at Current, 1 at Next
 	float HoursToChange = 0.f;

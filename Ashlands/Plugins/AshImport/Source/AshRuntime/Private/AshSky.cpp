@@ -13,6 +13,13 @@
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
 #include "Engine/World.h"
+#include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/VolumetricCloudComponent.h"
 #include "AudioDevice.h"
 #include "HAL/IConsoleManager.h"
 #include "EngineUtils.h"
@@ -84,6 +91,7 @@ struct FAshWeatherLook
 	float Sun = 1.f, Sky = 1.f, Fog = 0.02f;
 	FLinearColor FogColor = FLinearColor(0.45f, 0.55f, 0.7f);
 	float Exposure = 0.f;
+	float Cover = -0.4f, Storm = 0.f;  // volumetric cloud coverage (engine material, default -0.2) and storm look
 };
 static FAshWeatherLook LookFor(int32 W)
 {
@@ -91,15 +99,15 @@ static FAshWeatherLook LookFor(int32 W)
 	switch (EAshWeather(W))
 	{
 	case EAshWeather::Clear:    break;
-	case EAshWeather::Cloudy:   L.Sun = 0.6f;  L.Sky = 0.9f;  L.Fog = 0.03f; L.FogColor = FLinearColor(0.5f, 0.55f, 0.62f); break;
-	case EAshWeather::Foggy:    L.Sun = 0.35f; L.Sky = 0.85f; L.Fog = 0.25f; L.FogColor = FLinearColor(0.6f, 0.63f, 0.66f); break;
-	case EAshWeather::Overcast: L.Sun = 0.25f; L.Sky = 0.75f; L.Fog = 0.06f; L.FogColor = FLinearColor(0.5f, 0.52f, 0.55f); L.Exposure = -0.3f; break;
-	case EAshWeather::Rain:     L.Sun = 0.15f; L.Sky = 0.6f;  L.Fog = 0.09f; L.FogColor = FLinearColor(0.4f, 0.44f, 0.5f);  L.Exposure = -0.5f; break;
-	case EAshWeather::Thunder:  L.Sun = 0.08f; L.Sky = 0.5f;  L.Fog = 0.11f; L.FogColor = FLinearColor(0.32f, 0.35f, 0.42f); L.Exposure = -0.7f; break;
-	case EAshWeather::Ash:      L.Sun = 0.3f;  L.Sky = 0.6f;  L.Fog = 0.3f;  L.FogColor = FLinearColor(0.55f, 0.36f, 0.22f); L.Exposure = -0.3f; break;
-	case EAshWeather::Blight:   L.Sun = 0.3f;  L.Sky = 0.6f;  L.Fog = 0.3f;  L.FogColor = FLinearColor(0.55f, 0.3f, 0.22f); L.Exposure = -0.3f; break;
-	case EAshWeather::Snow:     L.Sun = 0.35f; L.Sky = 0.9f;  L.Fog = 0.12f; L.FogColor = FLinearColor(0.75f, 0.78f, 0.82f); break;
-	case EAshWeather::Blizzard: L.Sun = 0.15f; L.Sky = 0.8f;  L.Fog = 0.4f;  L.FogColor = FLinearColor(0.8f, 0.82f, 0.86f); break;
+	case EAshWeather::Cloudy:   L.Sun = 0.6f;  L.Sky = 0.9f;  L.Fog = 0.03f; L.FogColor = FLinearColor(0.5f, 0.55f, 0.62f); L.Cover = 0.05f; break;
+	case EAshWeather::Foggy:    L.Sun = 0.35f; L.Sky = 0.85f; L.Fog = 0.25f; L.FogColor = FLinearColor(0.6f, 0.63f, 0.66f); L.Cover = 0.1f; break;
+	case EAshWeather::Overcast: L.Sun = 0.25f; L.Sky = 0.75f; L.Fog = 0.06f; L.FogColor = FLinearColor(0.5f, 0.52f, 0.55f); L.Exposure = -0.3f; L.Cover = 0.45f; break;
+	case EAshWeather::Rain:     L.Sun = 0.15f; L.Sky = 0.6f;  L.Fog = 0.09f; L.FogColor = FLinearColor(0.4f, 0.44f, 0.5f);  L.Exposure = -0.5f; L.Cover = 0.5f; L.Storm = 0.4f; break;
+	case EAshWeather::Thunder:  L.Sun = 0.08f; L.Sky = 0.5f;  L.Fog = 0.11f; L.FogColor = FLinearColor(0.32f, 0.35f, 0.42f); L.Exposure = -0.7f; L.Cover = 0.6f; L.Storm = 1.f; break;
+	case EAshWeather::Ash:      L.Sun = 0.3f;  L.Sky = 0.6f;  L.Fog = 0.3f;  L.FogColor = FLinearColor(0.55f, 0.36f, 0.22f); L.Exposure = -0.3f; L.Cover = 0.3f; break;
+	case EAshWeather::Blight:   L.Sun = 0.3f;  L.Sky = 0.6f;  L.Fog = 0.3f;  L.FogColor = FLinearColor(0.55f, 0.3f, 0.22f); L.Exposure = -0.3f; L.Cover = 0.3f; break;
+	case EAshWeather::Snow:     L.Sun = 0.35f; L.Sky = 0.9f;  L.Fog = 0.12f; L.FogColor = FLinearColor(0.75f, 0.78f, 0.82f); L.Cover = 0.45f; break;
+	case EAshWeather::Blizzard: L.Sun = 0.15f; L.Sky = 0.8f;  L.Fog = 0.4f;  L.FogColor = FLinearColor(0.8f, 0.82f, 0.86f); L.Cover = 0.6f; L.Storm = 0.5f; break;
 	default: break;
 	}
 	return L;
@@ -200,6 +208,124 @@ void AAshSky::UpdateWeatherSounds(float DeltaTime)
 	}
 }
 
+// Precipitation (remaster presentation, I): instanced streaks or flakes in a cylinder around the camera, moved on the
+// CPU. Each drop traces down when it respawns and stops at the first surface, so it does not fall through roofs or
+// into the ground. Kinds: 0 none, 1 rain, 2 ash, 3 snow.
+struct FAshPrecipLook
+{
+	int32 Kind = 0, Count = 0;
+	float Fall = 0.f;
+	FVector Drift = FVector::ZeroVector;
+	FVector Scale = FVector(0.01f);
+	FLinearColor Color = FLinearColor::White;
+	float Opacity = 0.3f;
+};
+static FAshPrecipLook PrecipFor(int32 W)
+{
+	FAshPrecipLook P;
+	switch (EAshWeather(W))
+	{
+	case EAshWeather::Rain:     P.Kind = 1; P.Count = 2500; break;
+	case EAshWeather::Thunder:  P.Kind = 1; P.Count = 4500; break;
+	case EAshWeather::Ash:      P.Kind = 2; P.Count = 4000; break;
+	case EAshWeather::Blight:   P.Kind = 2; P.Count = 4000; break;
+	case EAshWeather::Snow:     P.Kind = 3; P.Count = 3500; break;
+	case EAshWeather::Blizzard: P.Kind = 3; P.Count = 5000; break;
+	default: break;
+	}
+	switch (P.Kind)
+	{
+	case 1: P.Fall = 950.f; P.Drift = FVector(80, 30, 0);   P.Scale = FVector(0.004f, 0.004f, 0.45f); P.Color = FLinearColor(0.3f, 0.33f, 0.37f); P.Opacity = 0.12f; break;
+	case 2: P.Fall = 110.f; P.Drift = FVector(420, 180, 0); P.Scale = FVector(0.03f);                 P.Color = FLinearColor(0.16f, 0.12f, 0.09f); P.Opacity = 0.65f; break;
+	case 3: P.Fall = 90.f;  P.Drift = FVector(60, 25, 0);   P.Scale = FVector(0.04f);                 P.Color = FLinearColor(1.f, 1.f, 1.f);      P.Opacity = 0.9f;  break;
+	default: break;
+	}
+	if (EAshWeather(W) == EAshWeather::Blight) P.Color = FLinearColor(0.22f, 0.09f, 0.07f);
+	if (EAshWeather(W) == EAshWeather::Blizzard) P.Drift = FVector(500, 200, 0);
+	return P;
+}
+
+void AAshSky::UpdatePrecipitation(float DeltaTime)
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC || !PC->PlayerCameraManager || !PrecipitationMaterial) return;
+	// The dominant weather decides the kind; the amount follows the blend.
+	const int32 Main = Blend >= 0.5f ? Next : Current;
+	FAshPrecipLook L = PrecipFor(Main);
+	const FAshPrecipLook LA = PrecipFor(Current), LB = PrecipFor(Next);
+	const float Amount = (LA.Kind == L.Kind ? 1.f - Blend : 0.f) + (LB.Kind == L.Kind ? Blend : 0.f);
+	const int32 Count = L.Kind ? FMath::RoundToInt(L.Count * Amount) : 0;
+	if (!Precip)
+	{
+		Precip = NewObject<UInstancedStaticMeshComponent>(this, TEXT("Precipitation"));
+		Precip->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		PrecipMaterial = UMaterialInstanceDynamic::Create(PrecipitationMaterial, this);
+		Precip->SetMaterial(0, PrecipMaterial);
+		Precip->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Precip->SetCastShadow(false);
+		Precip->SetMobility(EComponentMobility::Movable);
+		Precip->SetUsingAbsoluteLocation(true);
+		Precip->SetupAttachment(RootComponent);
+		Precip->RegisterComponent();
+	}
+	if (L.Kind != PrecipKind && L.Kind)
+	{
+		PrecipKind = L.Kind;
+		DropPos.Reset();
+		DropStopZ.Reset();
+		// Streaks are stretched cubes; ash and snow flakes are small spheres.
+		Precip->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, L.Kind == 1 ? TEXT("/Engine/BasicShapes/Cube.Cube") : TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+		Precip->SetMaterial(0, PrecipMaterial);
+	}
+	PrecipMaterial->SetVectorParameterValue(TEXT("Color"), L.Color);
+	PrecipMaterial->SetScalarParameterValue(TEXT("Opacity"), L.Opacity);
+	// Darker at night, with the sky.
+	const float Night = FMath::Clamp(LastSkyLight, 0.15f, 1.f);
+	PrecipMaterial->SetScalarParameterValue(TEXT("Brightness"), Night);
+
+	const FVector Cam = PC->PlayerCameraManager->GetCameraLocation();
+	const float R = PrecipitationRadius, Top = 1000.f, Bottom = 1200.f;
+	FCollisionQueryParams Q(TEXT("AshPrecip"), false, PC->GetPawn());
+	auto Respawn = [&](int32 I, bool bAnyHeight) {
+		const float A = FMath::FRandRange(0.f, 2.f * PI), D = R * FMath::Sqrt(FMath::FRand());
+		// Spawn upwind so drift carries drops across the view.
+		FVector P(Cam.X + D * FMath::Cos(A), Cam.Y + D * FMath::Sin(A), Cam.Z + Top);
+		FHitResult Hit;
+		const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, P, P - FVector(0, 0, Top + Bottom), ECC_Visibility, Q);  // straight down: a wind-following trace hits far hillsides
+		DropStopZ[I] = bHit ? float(Hit.ImpactPoint.Z) : float(Cam.Z - Bottom);
+		if (bAnyHeight) P.Z = FMath::FRandRange(DropStopZ[I], float(P.Z));
+		DropPos[I] = P;
+	};
+	const int32 Old = DropPos.Num();
+	DropPos.SetNum(Count);
+	DropStopZ.SetNum(Count);
+	for (int32 I = Old; I < Count; ++I) Respawn(I, true);
+	const FVector Step = (FVector(0, 0, -L.Fall) + L.Drift) * DeltaTime;
+	const float Sway = L.Kind == 3 ? 30.f : 0.f;
+	TArray<FTransform> T;
+	T.SetNum(Count);
+	const double Now = GetWorld()->GetTimeSeconds();
+	for (int32 I = 0; I < Count; ++I)
+	{
+		FVector& P = DropPos[I];
+		P += Step;
+		// Landed: back to the top. Blown or left out of the cylinder: anywhere in it, at any height, or slow
+		// windblown ash would never get below the spawn height.
+		if (P.Z < DropStopZ[I]) Respawn(I, false);
+		else if (FVector::DistSquared2D(P, Cam) > R * R * 1.3f || P.Z > Cam.Z + Top + 200.f) Respawn(I, true);
+		FVector Shown = P;
+		if (Sway > 0.f) Shown.X += Sway * FMath::Sin(float(Now) * 1.3f + I);
+		T[I] = FTransform(FQuat::Identity, Shown, L.Scale);
+	}
+	if (Precip->GetInstanceCount() != Count)
+	{
+		Precip->ClearInstances();
+		Precip->AddInstances(T, false, true);
+	}
+	else if (Count > 0)
+		Precip->BatchUpdateInstancesTransforms(0, T, true, true, true);
+}
+
 void AAshSky::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
@@ -212,6 +338,7 @@ void AAshSky::Tick(float DeltaTime)
 		if (Hours < 0.f) Hours += 24.f;
 		LastClockHour = Hour;
 		UpdateWeather(DeltaTime, Hours);
+		UpdatePrecipitation(DeltaTime);
 	}
 	Apply(Hour);
 }
@@ -247,6 +374,20 @@ void AAshSky::Apply(float Hour)
 	const float WSun = FMath::Lerp(A.Sun, B.Sun, Blend), WSky = FMath::Lerp(A.Sky, B.Sky, Blend);
 	const float WExposure = FMath::Lerp(A.Exposure, B.Exposure, Blend);
 	const float Flash = FlashTime > 0.f ? 6.f * FlashTime / 0.25f : 0.f;  // lightning: a short burst of extra light
+	if (UVolumetricCloudComponent* VCC = Clouds ? Clouds->FindComponentByClass<UVolumetricCloudComponent>() : nullptr)
+	{
+		if (!CloudMaterial)
+			if (UMaterialInterface* Base = VCC->GetMaterial())
+			{
+				CloudMaterial = UMaterialInstanceDynamic::Create(Base, this);
+				VCC->SetMaterial(CloudMaterial);
+			}
+		if (CloudMaterial)
+		{
+			CloudMaterial->SetScalarParameterValue(TEXT("Cloud_GlobalCoverage"), FMath::Lerp(A.Cover, B.Cover, Blend));
+			CloudMaterial->SetScalarParameterValue(TEXT("StormClouds"), FMath::Lerp(A.Storm, B.Storm, Blend));
+		}
+	}
 	if (AExponentialHeightFog* F = Cast<AExponentialHeightFog>(Fog))
 	{
 		UExponentialHeightFogComponent* FC = F->GetComponent();
@@ -280,6 +421,7 @@ void AAshSky::Apply(float Hour)
 		// Twilight band, as for exposure: the sky still lights the ground for a while after sunset.
 		const float Twilight = FMath::SmoothStep(-0.35f, 0.1f, float(SunDir.Z));
 		C->SetIntensity(FMath::Lerp(NightSkyIntensity, DaySkyIntensity, Twilight) * (1.f + 1.5f * (Twilight - SunUp)) * WSky);
+		LastSkyLight = Twilight;
 		// Real-time capture follows the atmosphere; nudge a recapture when the hour moves on noticeably.
 		if (FMath::Abs(Hour - LastCaptureHour) > 0.1f)
 		{
@@ -327,4 +469,26 @@ static FAutoConsoleCommand GAshWeatherCommand(
 				return;
 			}
 		}
+	}));
+
+// Ash.MatParams <material path>: list a material's scalar, vector and texture parameters (development).
+static FAutoConsoleCommand GAshMatParamsCommand(
+	TEXT("Ash.MatParams"), TEXT("Ash.MatParams <material path>: list its parameters"),
+	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A) {
+		if (A.Num() < 1) return;
+		UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, *A[0]);
+		if (!M) { UE_LOG(LogAshSky, Display, TEXT("No material %s"), *A[0]); return; }
+		TArray<FMaterialParameterInfo> Infos;
+		TArray<FGuid> Ids;
+		M->GetAllScalarParameterInfo(Infos, Ids);
+		for (const FMaterialParameterInfo& I : Infos)
+		{
+			float V = 0.f;
+			M->GetScalarParameterValue(I, V);
+			UE_LOG(LogAshSky, Display, TEXT("  scalar %s = %g"), *I.Name.ToString(), V);
+		}
+		M->GetAllVectorParameterInfo(Infos, Ids);
+		for (const FMaterialParameterInfo& I : Infos) UE_LOG(LogAshSky, Display, TEXT("  vector %s"), *I.Name.ToString());
+		M->GetAllTextureParameterInfo(Infos, Ids);
+		for (const FMaterialParameterInfo& I : Infos) UE_LOG(LogAshSky, Display, TEXT("  texture %s"), *I.Name.ToString());
 	}));

@@ -191,6 +191,19 @@ void BuildTerrain(FBuilder& B, UTexture* DefaultArray, UTexture* DefaultIndex)
 }
 }  // namespace
 
+// Rain streaks, ash and snow (docs/importer.md "Weather"): unlit, translucent, a colour and an opacity, used on
+// instanced static meshes.
+void BuildPrecipitation(FBuilder& B)
+{
+	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
+	B.M->BlendMode = BLEND_Translucent;
+	B.M->SetShadingModel(MSM_Unlit);
+	B.M->bUsedWithInstancedStaticMeshes = true;
+	B.M->TwoSided = true;
+	D->EmissiveColor.Connect(0, B.Bin<UMaterialExpressionMultiply>(B.Vector(TEXT("Color"), FLinearColor(0.6f, 0.65f, 0.7f)), B.Scalar(TEXT("Brightness"), 1.f), OutRGB, 0));
+	D->Opacity.Connect(0, B.Scalar(TEXT("Opacity"), 0.3f));
+}
+
 UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArray, UTexture* DefaultIndex)
 {
 	UMaterial* M = NewObject<UMaterial>(Package, Name, RF_Public | RF_Standalone);
@@ -198,6 +211,7 @@ UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArr
 	if (Kind != EKind::Terrain) M->bUsedWithSkeletalMesh = true;
 	FBuilder B{M};
 	if (Kind == EKind::Terrain) BuildTerrain(B, DefaultArray, DefaultIndex);
+	else if (Kind == EKind::Precipitation) BuildPrecipitation(B);
 	else BuildMesh(B, Kind);
 	UMaterialEditingLibrary::LayoutMaterialExpressions(M);
 	UMaterialEditingLibrary::RecompileMaterial(M);

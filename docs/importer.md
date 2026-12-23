@@ -376,7 +376,7 @@ They play non-spatially (in the listener's head), at volume 0.45–0.7 and pitch
 **Looked at** in Seyda Neen at 6, 6.5, 9, 12, 17.5, 18.3, 18.8, 21 and 1 h: pink dawn, long morning and evening shadows, warm late afternoon, a dim blue hour after sunset, moonlit night with lamps standing out.
 
 **Not yet:**
-- clouds and precipitation (weather itself is in §10.2);
+- stars, and visible moons (weather, clouds and precipitation are in §10.2);
 - stars, and the two moons Masser and Secunda as visible bodies with phases;
 - NPC schedules by hour;
 - exterior lamps that switch on at night (they are always on);
@@ -411,13 +411,38 @@ Seyda Neen is in the Bitter Coast Region: clear 10, cloudy 60, foggy 10, rain 10
 | Snow | 0.35 | 0.9 | 0.12 | white | 0 | — |
 | Blizzard | 0.15 | 0.8 | 0.4 | white | 0 | `Ashstorm` |
 
+**Clouds:** each exterior has a volumetric cloud layer with the engine's default material (`m_SimpleVolumetricCloud_Inst`). `AAshSky` gives it a dynamic instance and sets `Cloud_GlobalCoverage` and `StormClouds` from the blend.
+
+| | Clear | Cloudy | Foggy | Overcast | Rain | Thunder | Ash, Blight | Snow | Blizzard |
+|---|---|---|---|---|---|---|---|---|---|
+| Coverage | −0.4 | 0.05 | 0.1 | 0.45 | 0.5 | 0.6 | 0.3 | 0.45 | 0.6 |
+| Storm | 0 | 0 | 0 | 0 | 0.4 | 1 | 0 | 0 | 0.5 |
+
+`Ash.MatParams <material path>` lists a material's parameters; it is how these names were found.
+
+**Precipitation** (remaster presentation, I): instanced meshes in a 10 m cylinder around the camera (`PrecipitationRadius`), moved on the CPU every frame, using the unlit translucent master `M_AshPrecipitation` (Color, Brightness, Opacity).
+- **Landing:** each drop traces straight down when it respawns, and is respawned at the top when it reaches that surface. So rain stops at roofs and under porches, and does not sink into the ground.
+- **Wind:** drops blown out of the cylinder respawn anywhere in it at any height, so slow windblown ash still fills the view.
+- **Night:** brightness follows the twilight band.
+
+| Kind | Weathers | Count | Mesh, size | Fall, drift (cm/s) | Colour, opacity |
+|---|---|---|---|---|---|
+| Rain | Rain, Thunder | 2,500, 4,500 | cube 0.4 × 0.4 × 45 cm | 950, (80, 30) | grey-blue, 0.12 |
+| Ash | Ash, Blight | 4,000 | sphere 3 cm | 110, (420, 180) | dark brown (blight red-brown), 0.65 |
+| Snow | Snow, Blizzard | 3,500, 5,000 | sphere 4 cm, swaying | 90, (60, 25) / (500, 200) | white, 0.9 |
+
+**Checked** in Seyda Neen at noon for every weather; the screenshots are tuned from those.
+- Fixed on the way: ash first spawned only above the view, because blown-out flakes respawned at the top. The landing trace followed the wind diagonally and hit hillsides above the flake.
+- Frame cost has not been measured yet.
+
 **Weather sounds:**
 - Loops are non-spatial, at 0.8 × the weather's share of the blend. They are created 2 s after the level starts, once the audio device exists. Checked: thunder → clear takes heavy rain from 0.8 to 0.4 halfway, then to 0.
 - Region sounds: every 15–45 s, each region sound's chance is rolled in a random order and the first hit plays at volume 0.5 (Bitter Coast: calm wind, wind in the trees).
 
 **Not yet:**
-- clouds (a volumetric cloud layer);
-- rain, snow and ash particles;
+- splashes and ripples where rain lands, and rain on the camera;
+- cloud shadows, and moving the clouds with the wind;
+- measuring the frame cost of the precipitation (CPU) and the clouds (GPU);
 - wet surfaces;
 - the original's weather transition and timing values (Morrowind.ini, not read);
 - weather in areas that span several regions (only the centre cell's region is used);
@@ -427,7 +452,7 @@ Seyda Neen is in the Bitter Coast Region: clear 10, cloudy 60, foggy 10, rain 10
 
 1. **More animation and AI:** running, pathfinding and schedules, greeting the player, `Sound:` text keys, voices, female and beast overrides.
 2. **Doors:** load doors work with sound and a fade (§9.4), and `-WithInteriors` imports what they lead to; locks and opening animations are still missing.
-3. **Lighting:** clouds and precipitation particles (time of day §10.1, weather §10.2); interior values are checked on five Seyda Neen-area cells, so check Daedric ruins, Dwemer ruins and strongholds next.
+3. **Lighting:** weather is done (time of day §10.1, weather, clouds and precipitation §10.2); interior values are checked on five Seyda Neen-area cells, so check Daedric ruins, Dwemer ruins and strongholds next.
 4. **World scale:** World Partition for the whole map (1,540 land cells). The current levels are plain.
 5. **Water:** animated texture, a proper water material, and interior water levels (CELL WHGT).
 6. **The leak gate (PLAN.md §1):** a check that no generated asset under `Content/Morrowind` ever ships.

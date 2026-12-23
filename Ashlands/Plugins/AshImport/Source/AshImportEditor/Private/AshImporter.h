@@ -150,6 +150,7 @@ private:
 	UMaterial* MasterMasked = nullptr;
 	UMaterial* MasterTranslucent = nullptr;
 	UMaterial* MasterTerrain = nullptr;
+	UMaterial* MasterPrecipitation = nullptr;
 	UTexture2DArray* LandArray = nullptr;
 	std::map<const ash::esm::LandTexture*, int32> LandSlots;  // slot 0 = default land texture
 };

@@ -15,6 +15,7 @@
 #include "AshSoundGen.h"
 #include "AshDoors.h"
 #include "AshSky.h"
+#include "Components/VolumetricCloudComponent.h"
 #include "Components/AudioComponent.h"
 #include "Engine/CollisionProfile.h"
 #include "Components/CapsuleComponent.h"
@@ -338,6 +339,7 @@ void FAshImporter::EnsureMasterMaterials()
 	MasterMasked = Make(TEXT("M_AshMasked"), AshMaterials::EKind::Masked);
 	MasterTranslucent = Make(TEXT("M_AshTranslucent"), AshMaterials::EKind::Translucent);
 	MasterTerrain = Make(TEXT("M_AshTerrain"), AshMaterials::EKind::Terrain);
+	MasterPrecipitation = Make(TEXT("M_AshPrecipitation"), AshMaterials::EKind::Precipitation);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1582,6 +1584,9 @@ UWorld* FAshImporter::ImportExterior(int32 MinX, int32 MinY, int32 MaxX, int32 M
 	Clock->Apply(Clock->StartHour);
 	// Weather (docs/importer.md "Weather"): the region of the area's centre cell (REGN, spec/esm.md §8).
 	Clock->Fog = World->SpawnActor<AExponentialHeightFog>();
+	Clock->Clouds = World->SpawnActor<AVolumetricCloud>();  // engine default cloud material; coverage set by AAshSky
+	EnsureMasterMaterials();
+	Clock->PrecipitationMaterial = MasterPrecipitation;
 	if (const ash::esm::MergedCell* CC = Db.findExterior((MinX + MaxX) / 2, (MinY + MaxY) / 2))
 		if (const ash::esm::Region* Rg = Db.findRegion(CC->header.region))
 		{

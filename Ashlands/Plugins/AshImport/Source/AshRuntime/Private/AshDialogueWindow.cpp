@@ -14,9 +14,9 @@
 
 namespace
 {
-const FLinearColor Panel(0.035f, 0.028f, 0.02f, 0.92f);
-const FLinearColor Gold(0.87f, 0.78f, 0.6f, 1.f);
-const FLinearColor Heading(0.95f, 0.88f, 0.55f, 1.f);
+const FLinearColor DlgPanel(0.03f, 0.024f, 0.017f, 0.97f);
+const FLinearColor DlgGold(0.87f, 0.78f, 0.6f, 1.f);
+const FLinearColor DlgHeading(0.95f, 0.88f, 0.55f, 1.f);
 const FLinearColor LinkBlue(0.55f, 0.68f, 0.95f, 1.f);
 const FLinearColor NoteGreen(0.6f, 0.85f, 0.6f, 1.f);
 const FLinearColor ButtonColour(0.22f, 0.17f, 0.11f, 1.f);
@@ -26,7 +26,7 @@ TSharedRef<FSlateStyleSet> MakeStyle()
 	TSharedRef<FSlateStyleSet> S = MakeShared<FSlateStyleSet>(TEXT("AshDialogue"));
 	FTextBlockStyle Text = FTextBlockStyle()
 		.SetFont(FCoreStyle::GetDefaultFontStyle("Regular", 15))
-		.SetColorAndOpacity(Gold);
+		.SetColorAndOpacity(DlgGold);
 	S->Set("AshText", Text);
 	FTextBlockStyle LinkText = Text;
 	LinkText.SetColorAndOpacity(LinkBlue);
@@ -38,7 +38,7 @@ TSharedRef<FSlateStyleSet> MakeStyle()
 	return S;
 }
 
-TSharedRef<STextBlock> Label(const FString& Text, const FLinearColor& Colour, int32 Size = 15)
+TSharedRef<STextBlock> DlgLabel(const FString& Text, const FLinearColor& Colour, int32 Size = 15)
 {
 	return SNew(STextBlock)
 		.Text(FText::FromString(Text))
@@ -73,11 +73,11 @@ void SAshDialogueWindow::Construct(const FArguments& InArgs)
 		[
 			SNew(SBorder)
 			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-			.BorderBackgroundColor(Panel)
+			.BorderBackgroundColor(DlgPanel)
 			.Padding(FMargin(18.f, 14.f))
 			[
 				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)[Label(InArgs._SpeakerName, Heading, 19)]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)[DlgLabel(InArgs._SpeakerName, DlgHeading, 19)]
 				+ SVerticalBox::Slot().FillHeight(1.f)
 				[
 					SNew(SHorizontalBox)
@@ -100,7 +100,7 @@ void SAshDialogueWindow::Construct(const FArguments& InArgs)
 							.HAlign(HAlign_Center)
 							.ButtonColorAndOpacity(ButtonColour)
 							.OnClicked_Lambda([this]() { OnGoodbye.ExecuteIfBound(); return FReply::Handled(); })
-							[Label(TEXT("Goodbye"), Gold)]
+							[DlgLabel(TEXT("Goodbye"), DlgGold)]
 						]
 					]
 				]
@@ -122,7 +122,7 @@ void SAshDialogueWindow::AddLine(const FString& HeadingText, const FString& Text
 	}
 	Markup += EscapeMarkup(Text.Mid(At));
 	TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
-	if (!HeadingText.IsEmpty()) Box->AddSlot().AutoHeight().Padding(0, 6, 0, 2)[Label(HeadingText, Heading, 16)];
+	if (!HeadingText.IsEmpty()) Box->AddSlot().AutoHeight().Padding(0, 6, 0, 2)[DlgLabel(HeadingText, DlgHeading, 16)];
 	Box->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
 	[
 		SNew(SRichTextBlock)
@@ -141,7 +141,7 @@ void SAshDialogueWindow::AddLine(const FString& HeadingText, const FString& Text
 
 void SAshDialogueWindow::AddNote(const FString& Text)
 {
-	Lines->AddSlot().Padding(0, 2, 0, 6)[Label(Text, NoteGreen)];
+	Lines->AddSlot().Padding(0, 2, 0, 6)[DlgLabel(Text, NoteGreen)];
 	Lines->ScrollToEnd();
 }
 
@@ -156,7 +156,7 @@ void SAshDialogueWindow::SetTopics(const TArray<FString>& Topics)
 			SNew(SButton)
 			.ButtonColorAndOpacity(FLinearColor::Transparent)
 			.OnClicked_Lambda([this, T]() { OnTopic.ExecuteIfBound(T); return FReply::Handled(); })
-			[Label(T, Gold, 14)]
+			[DlgLabel(T, DlgGold, 14)]
 		];
 }
 
@@ -171,7 +171,7 @@ void SAshDialogueWindow::SetChoices(const TArray<TPair<FString, int32>>& Choices
 			SNew(SButton)
 			.ButtonColorAndOpacity(ButtonColour)
 			.OnClicked_Lambda([this, N]() { OnChoice.ExecuteIfBound(N); return FReply::Handled(); })
-			[Label(C.Key, LinkBlue)]
+			[DlgLabel(C.Key, LinkBlue)]
 		];
 	}
 	// While choices are open, the topics are not offered (the original requires an answer).

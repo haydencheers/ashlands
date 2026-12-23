@@ -158,6 +158,11 @@ bool decodeBaseObject(const Record& r, BaseObject& out) {
                         a.inventory.push_back({count, id});
                     }
                     break;
+                case T("NPCS"): {  // spell, power or disease known: 32-byte NUL-padded id (NPC_ and CREA; O)
+                    std::string id(reinterpret_cast<const char*>(s.data.data()), s.data.size());
+                    a.spells.push_back(id.substr(0, id.find('\0')));
+                    break;
+                }
                 default: break;
             }
         } else if (t == BaseType::BodyPart) {

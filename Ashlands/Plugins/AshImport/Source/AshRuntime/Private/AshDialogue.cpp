@@ -1,0 +1,382 @@
+#include "AshDialogue.h"
+
+#include "AshDialogueWindow.h"
+#include "AshMessages.h"
+#include "AshReference.h"
+#include "AshScripts.h"
+#include "AshSky.h"
+
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+
+#pragma push_macro("check")
+#undef check
+#include "ash/dialogue/Session.h"
+#pragma pop_macro("check")
+#include "ash/esm/WorldDatabase.h"
+#include "ash/script/Vm.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogAshDialogue, Log, All);
+
+namespace
+{
+FString FromUtf8(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
+std::string ToUtf8(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
+// Character offset of a byte offset into UTF-8 text.
+int32 CharOffset(const std::string& Utf8, size_t Byte) { return FromUtf8(Utf8.substr(0, FMath::Min(Byte, Utf8.size()))).Len(); }
+}  // namespace
+
+// The speaker and the player as the response filters see them (ash::dialogue::DialogueContext).
+class FAshSpeakerContext : public ash::dialogue::DialogueContext
+{
+public:
+	FAshSpeakerContext(const UAshDialogueSubsystem& InD, UAshScriptSubsystem& InS, UAshReferenceComponent* InR)
+		: D(InD), S(InS), R(InR)
+	{
+		Base = S.World() ? S.World()->findBase(ToUtf8(R->BaseId.ToString())) : nullptr;
+		Actor = Base && Base->actor ? &*Base->actor : nullptr;
+	}
+	std::string speakerId() const override { return Base ? Base->id : ToUtf8(R->BaseId.ToString()); }
+	std::string speakerRace() const override { return Actor ? Actor->race : std::string(); }
+	std::string speakerClass() const override { return Actor ? Actor->cls : std::string(); }
+	std::string speakerFaction() const override { return Actor ? Actor->faction : std::string(); }
+	int speakerRank() const override { return Actor && !Actor->faction.empty() ? Actor->stats.rank : -1; }
+	bool speakerFemale() const override { return Actor && (Actor->flags & ash::esm::kNpcFemale); }
+	std::string speakerCell() const override { return ToUtf8(D.CellName()); }
+	int disposition() const override { return D.Disposition(R); }
+	bool speakerLocal(std::string_view Name, double& Value) const override
+	{
+		ash::script::Locals* L = S.LocalsFor(R);
+		ash::script::LocalSlot Slot;
+		if (!L || !L->find(Name, Slot)) return false;
+		Value = L->get(Slot);
+		return true;
+	}
+	bool playerInFaction(std::string_view) const override { return false; }  // factions: PLAN.md M5
+	int playerRank(std::string_view) const override { return -1; }
+	int itemCount(std::string_view) const override { return 0; }              // inventory: M3
+	int journalIndex(std::string_view Quest) const override
+	{
+		const int32* V = S.Journal.Find(FromUtf8(std::string(Quest)).ToLower());
+		return V ? *V : 0;
+	}
+	int deadCount(std::string_view) const override { return 0; }              // deaths: M4
+	bool global(std::string_view Name, double& Value) const override
+	{
+		std::string L(Name);
+		for (char& C : L) C = char(std::tolower(static_cast<unsigned char>(C)));
+		const auto& G = S.GlobalValues();
+		const auto It = G.find(L);
+		if (It == G.end()) return false;
+		Value = It->second;
+		return true;
+	}
+	// Function conditions (spec/dialogue.md §4.4). Real values where the game has them; the rest are the
+	// defaults of a fresh, law-abiding, healthy character until those systems exist.
+	bool function(uint8_t Code, double& V) const override
+	{
+		using namespace ash::dialogue::fn;
+		const FAshPlayerSheet& P = D.Player;
+		if (Code >= PcSkillFirst && Code <= PcSkillLast) { V = P.Skill; return true; }
+		switch (Code)
+		{
+		case PcLevel: V = P.Level; return true;
+		case PcStrength: case PcIntelligence: case PcWillpower: case PcAgility: case PcSpeed: case PcEndurance:
+		case PcPersonality: case PcLuck: V = P.Attribute; return true;
+		case PcSex: V = P.bFemale ? 1 : 0; return true;
+		case PcClothingModifier: V = P.ClothingValue; return true;
+		case HealthPercent: case PcHealthPercent: V = 100; return true;
+		case PcHealth: case PcMagicka: case PcFatigue: V = 100; return true;
+		case SameSex: V = (P.bFemale == speakerFemale()) ? 1 : 0; return true;
+		case SameRace: V = FString(UTF8_TO_TCHAR(speakerRace().c_str())).Equals(P.Race, ESearchCase::IgnoreCase) ? 1 : 0; return true;
+		case Level: V = Actor ? Actor->stats.level : 1; return true;
+		case TalkedToPc: V = D.TalkedTo.Contains(R->Key()) ? 1 : 0; return true;
+		case Detected: V = 1; return true;
+		case Weather: V = 0; return true;  // clear; AAshSky knows the real one (later)
+		case Fight: case Hello: V = 30; return true;
+		case Choice: V = 0; return true;   // ChoiceContext answers while a choice is pending
+		default: V = 0; return true;       // reactions, reputation, crime, diseases, vampirism, AI states...
+		}
+	}
+
+private:
+	const UAshDialogueSubsystem& D;
+	UAshScriptSubsystem& S;
+	UAshReferenceComponent* R;
+	const ash::esm::BaseObject* Base = nullptr;
+	const ash::esm::ActorData* Actor = nullptr;
+};
+
+FString UAshDialogueSubsystem::CellName() const
+{
+	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	return S ? S->CurrentCellName() : FString();
+}
+
+int32 UAshDialogueSubsystem::Disposition(const UAshReferenceComponent* R) const
+{
+	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	const ash::esm::BaseObject* B = S && S->World() && R ? S->World()->findBase(ToUtf8(R->BaseId.ToString())) : nullptr;
+	const int32 Base = B && B->actor ? B->actor->stats.disposition : 50;
+	const int32* Change = R ? DispositionChange.Find(R->Key()) : nullptr;
+	return FMath::Clamp(Base + (Change ? *Change : 0), 0, 100);
+}
+
+void UAshDialogueSubsystem::FillVariables(ash::dialogue::MapTextVariables& Vars) const
+{
+	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	const ash::esm::WorldDatabase* W = S ? S->World() : nullptr;
+	Vars.setGlobals(W);
+	Vars.set("pcname", ToUtf8(Player.Name));
+	Vars.set("pcrace", ToUtf8(Player.Race));
+	Vars.set("pcclass", ToUtf8(Player.Class));
+	Vars.set("pcrank", "");
+	Vars.set("nextpcrank", "");
+	Vars.set("pcnextrank", "");
+	Vars.set("pccrimelevel", "0");
+	Vars.set("cell", ToUtf8(CellName()));
+	UAshReferenceComponent* R = Speaker.Get();
+	const ash::esm::BaseObject* B = W && R ? W->findBase(ToUtf8(R->BaseId.ToString())) : nullptr;
+	if (!B) return;
+	Vars.set("name", B->name);
+	if (!B->actor) return;
+	const ash::esm::RaceData* Race = W->findRace(B->actor->race);
+	const ash::esm::ClassData* Class = W->findClass(B->actor->cls);
+	const ash::esm::FactionData* Faction = W->findFaction(B->actor->faction);
+	Vars.set("race", Race ? Race->name : B->actor->race);
+	Vars.set("class", Class ? Class->name : B->actor->cls);
+	Vars.set("faction", Faction ? Faction->name : std::string());
+	Vars.set("rank", Faction ? Faction->rankName(B->actor->stats.rank) : std::string());
+	Vars.set("nextrank", Faction ? Faction->rankName(B->actor->stats.rank + 1) : std::string());
+}
+
+bool UAshDialogueSubsystem::Start(UAshReferenceComponent* InSpeaker)
+{
+	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	if (IsOpen() || !InSpeaker || !S || !S->DialogueSession() || !GEngine || !GEngine->GameViewport) return false;
+	Speaker = InSpeaker;
+	bGoodbye = false;
+	PendingChoices.Reset();
+	const ash::esm::BaseObject* B = S->World()->findBase(ToUtf8(InSpeaker->BaseId.ToString()));
+	const FString Name = B && !B->name.empty() ? FromUtf8(B->name) : InSpeaker->BaseId.ToString();
+	Window = SNew(SAshDialogueWindow)
+		.SpeakerName(Name)
+		.OnTopic_Lambda([this](const FString& T) { Ask(T); })
+		.OnChoice_Lambda([this](int32 N) { Choose(N); })
+		.OnGoodbye_Lambda([this]() { End(); });
+	GEngine->GameViewport->AddViewportWidgetContent(Window.ToSharedRef(), 70);
+	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
+	{
+		PC->SetShowMouseCursor(true);
+		FInputModeUIOnly Mode;
+		Mode.SetWidgetToFocus(Window);
+		PC->SetInputMode(Mode);
+	}
+	UE_LOG(LogAshDialogue, Display, TEXT("Talking to %s (%s), disposition %d"), *Name, *InSpeaker->BaseId.ToString(), Disposition(InSpeaker));
+
+	FAshSpeakerContext Ctx(*this, *S, InSpeaker);
+	ash::dialogue::MapTextVariables Vars;
+	FillVariables(Vars);
+	const ash::dialogue::Line L = S->DialogueSession()->greeting(Ctx, &Vars);
+	Show(L, FString());
+	TalkedTo.Add(InSpeaker->Key());
+	RefreshTopics();
+	return true;
+}
+
+void UAshDialogueSubsystem::End()
+{
+	if (Window.IsValid() && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Window.ToSharedRef());
+	Window.Reset();
+	Speaker.Reset();
+	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
+	{
+		PC->SetShowMouseCursor(false);
+		PC->SetInputMode(FInputModeGameOnly());
+	}
+}
+
+void UAshDialogueSubsystem::Show(const ash::dialogue::Line& L, const FString& Heading)
+{
+	if (!Window.IsValid()) return;
+	if (!L.response)
+	{
+		UE_LOG(LogAshDialogue, Display, TEXT("No response for '%s'"), *Heading);
+		return;
+	}
+	CurrentTopic = FromUtf8(L.topic);
+	const FString Text = FromUtf8(L.text);
+	TArray<SAshDialogueWindow::FLink> Links;
+	for (const ash::dialogue::TextSpan& Span : L.links)
+	{
+		const FString Topic = FromUtf8(Span.topic);
+		Links.Add({CharOffset(L.text, Span.begin), CharOffset(L.text, Span.end), Topic});
+		// Seeing a topic in a line adds it to the topics the player can ask about.
+		KnownTopics.Add(Topic.ToLower());
+		TopicNames.Add(Topic.ToLower(), Topic);
+	}
+	Window->AddLine(Heading, Text, Links);
+	UE_LOG(LogAshDialogue, Display, TEXT("[%s] %s"), *CurrentTopic, *Text);
+	if (!L.result.empty()) RunResult(L.result);
+}
+
+void UAshDialogueSubsystem::RunResult(const std::string& Script)
+{
+	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	UAshReferenceComponent* R = Speaker.Get();
+	if (!S || !S->GetVm() || !R) return;
+	bInResult = true;
+	S->GetVm()->runFragment(Script, ash::script::RefHandle{S->HandleFor(R)});
+	bInResult = false;
+	if (Window.IsValid())
+	{
+		Window->SetChoices(PendingChoices);
+		if (bGoodbye) Window->SetGoodbyeOnly(true);
+	}
+}
+
+void UAshDialogueSubsystem::Ask(const FString& Topic)
+{
+	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	UAshReferenceComponent* R = Speaker.Get();
+	if (!S || !R || bGoodbye || PendingChoices.Num()) return;
+	FAshSpeakerContext Ctx(*this, *S, R);
+	ash::dialogue::MapTextVariables Vars;
+	FillVariables(Vars);
+	const ash::dialogue::Line L = S->DialogueSession()->respond(ToUtf8(Topic), Ctx, &Vars);
+	const FString* Name = TopicNames.Find(Topic.ToLower());
+	Show(L, Name ? *Name : Topic);
+	RefreshTopics();
+}
+
+void UAshDialogueSubsystem::Choose(int32 Choice)
+{
+	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	UAshReferenceComponent* R = Speaker.Get();
+	if (!S || !R) return;
+	FString Picked;
+	for (const auto& C : PendingChoices) if (C.Value == Choice) Picked = C.Key;
+	PendingChoices.Reset();
+	if (Window.IsValid()) Window->SetChoices({});
+	FAshSpeakerContext Ctx(*this, *S, R);
+	ash::dialogue::MapTextVariables Vars;
+	FillVariables(Vars);
+	const ash::dialogue::Line L = S->DialogueSession()->choose(ToUtf8(CurrentTopic), Choice, Ctx, &Vars);
+	Show(L, Picked);
+	RefreshTopics();
+}
+
+void UAshDialogueSubsystem::RefreshTopics()
+{
+	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	UAshReferenceComponent* R = Speaker.Get();
+	if (!S || !R || !Window.IsValid()) return;
+	std::vector<std::string> Known;
+	for (const FString& T : KnownTopics)
+	{
+		const FString* Name = TopicNames.Find(T);
+		Known.push_back(ToUtf8(Name ? *Name : T));
+	}
+	FAshSpeakerContext Ctx(*this, *S, R);
+	TArray<FString> Topics;
+	for (const std::string& T : S->DialogueSession()->availableTopics(Known, Ctx)) Topics.Add(FromUtf8(T));
+	Window->SetTopics(Topics);
+	if (PendingChoices.Num()) Window->SetChoices(PendingChoices);
+}
+
+bool UAshDialogueSubsystem::HandleCall(const FString& Fn, UAshReferenceComponent* Self, std::span<const ash::script::Value> Args, double& Result)
+{
+	Result = 0;
+	auto Str = [&](size_t I) { return I < Args.size() && Args[I].isString ? FString(int32(Args[I].text.size()), UTF8_TO_TCHAR(std::string(Args[I].text).c_str())) : FString(); };
+	auto Num = [&](size_t I) { return I < Args.size() && !Args[I].isString ? Args[I].number : 0.0; };
+	if (Fn.Equals(TEXT("Choice"), ESearchCase::IgnoreCase))
+	{
+		// Text and number pairs (spec/dialogue.md §9: the topic is asked again with Choice = n).
+		for (size_t I = 0; I + 1 < Args.size(); I += 2) PendingChoices.Add({Str(I), int32(Num(I + 1))});
+		return true;
+	}
+	if (Fn.Equals(TEXT("Goodbye"), ESearchCase::IgnoreCase)) { bGoodbye = true; return true; }
+	if (Fn.Equals(TEXT("AddTopic"), ESearchCase::IgnoreCase))
+	{
+		const FString T = Str(0);
+		KnownTopics.Add(T.ToLower());
+		TopicNames.FindOrAdd(T.ToLower(), T);
+		if (Window.IsValid() && !bInResult) RefreshTopics();
+		return true;
+	}
+	if (Fn.Equals(TEXT("ModDisposition"), ESearchCase::IgnoreCase) || Fn.Equals(TEXT("SetDisposition"), ESearchCase::IgnoreCase))
+	{
+		if (!Self) return true;
+		int32& Change = DispositionChange.FindOrAdd(Self->Key());
+		if (Fn.Equals(TEXT("ModDisposition"), ESearchCase::IgnoreCase)) Change += int32(Num(0));
+		else Change += int32(Num(0)) - Disposition(Self);
+		return true;
+	}
+	if (Fn.Equals(TEXT("GetDisposition"), ESearchCase::IgnoreCase)) { Result = Disposition(Self); return true; }
+	if (Fn.Equals(TEXT("ForceGreeting"), ESearchCase::IgnoreCase))
+	{
+		if (Self && !IsOpen()) Start(Self);
+		return true;
+	}
+	return false;
+}
+
+void UAshDialogueSubsystem::AddJournalEntry(const FString& Quest, int32 Index)
+{
+	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	if (!S || !S->DialogueSession()) return;
+	ash::dialogue::MapTextVariables Vars;
+	FillVariables(Vars);
+	FAshJournalEntry E;
+	E.Quest = Quest;
+	E.Index = Index;
+	E.Text = FromUtf8(S->DialogueSession()->journalText(ToUtf8(Quest), Index, Vars));
+	if (UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>()) E.Day = Clock->GetDay();
+	JournalEntries.Add(E);
+	UE_LOG(LogAshDialogue, Display, TEXT("Journal %s %d: %s"), *Quest, Index, *E.Text);
+	if (Window.IsValid()) Window->AddNote(TEXT("Your journal has been updated."));
+	else if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(TEXT("Your journal has been updated."));
+}
+
+// Ash.Talk <id>: talk to the nearest loaded reference with this id. Ash.Ask <topic>, Ash.Choose <n>, Ash.Goodbye,
+// Ash.Journal: drive and inspect conversations from the console (tests).
+static UAshDialogueSubsystem* DialogueOf(UWorld* W)
+{
+	UGameInstance* GI = W ? W->GetGameInstance() : nullptr;
+	return GI ? GI->GetSubsystem<UAshDialogueSubsystem>() : nullptr;
+}
+static FAutoConsoleCommandWithWorldAndArgs GAshTalkCmd(TEXT("Ash.Talk"), TEXT("Ash.Talk <id>"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		UAshReferenceSubsystem* R = UAshReferenceSubsystem::Get(W);
+		UAshDialogueSubsystem* D = DialogueOf(W);
+		if (!R || !D || !A.Num()) return;
+		const TArray<UAshReferenceComponent*> Found = R->Find(FName(*A[0].ToLower()));
+		if (Found.Num()) D->Start(Found[0]);
+		else UE_LOG(LogAshDialogue, Display, TEXT("No loaded reference '%s'"), *A[0]);
+	}));
+static FAutoConsoleCommandWithWorldAndArgs GAshJournalCmd(TEXT("Ash.Journal"), TEXT("Ash.Journal: list journal entries"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* W)
+	{
+		if (UAshDialogueSubsystem* D = DialogueOf(W))
+			for (const FAshJournalEntry& E : D->JournalEntries) UE_LOG(LogAshDialogue, Display, TEXT("Day %d, %s %d: %s"), E.Day, *E.Quest, E.Index, *E.Text);
+	}));
+static FAutoConsoleCommandWithWorldAndArgs GAshGoodbyeCmd(TEXT("Ash.Goodbye"), TEXT("Ash.Goodbye: end the conversation"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* W)
+	{
+		if (UAshDialogueSubsystem* D = DialogueOf(W)) D->End();
+	}));
+static FAutoConsoleCommandWithWorldAndArgs GAshAskCmd(TEXT("Ash.Ask"), TEXT("Ash.Ask <topic words...>"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		if (UAshDialogueSubsystem* D = DialogueOf(W)) D->Ask(FString::Join(A, TEXT(" ")));
+	}));
+static FAutoConsoleCommandWithWorldAndArgs GAshChooseCmd(TEXT("Ash.Choose"), TEXT("Ash.Choose <n>"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		if (UAshDialogueSubsystem* D = DialogueOf(W); D && A.Num()) D->Choose(FCString::Atoi(*A[0]));
+	}));

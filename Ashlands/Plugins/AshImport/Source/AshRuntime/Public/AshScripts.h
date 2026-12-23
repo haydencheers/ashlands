@@ -14,6 +14,12 @@
 #include "ash/esm/WorldDatabase.h"
 #include "ash/script/Host.h"
 #include "ash/script/Vm.h"
+// Unreal's check() macro would rewrite DialogueDatabase::check.
+#pragma push_macro("check")
+#undef check
+#include "ash/dialogue/Dialogue.h"
+#include "ash/dialogue/Session.h"
+#pragma pop_macro("check")
 
 #include "AshScripts.generated.h"
 class UAshReferenceComponent;
@@ -46,6 +52,16 @@ public:
 	TMap<FString, int32> Journal;         // quest id (lower case) -> index
 	bool bRunScripts = true;               // Ash.Scripts off stops every script (tests)
 
+	// Shared with the dialogue (AshDialogue.h).
+	const ash::esm::WorldDatabase* World() const { return Db.get(); }
+	const ash::dialogue::Session* DialogueSession() const { return Session.get(); }
+	ash::script::Vm* GetVm() const { return Vm.get(); }
+	uint64 HandleFor(UAshReferenceComponent* R) { return HandleOf(R); }
+	ash::script::Locals* LocalsFor(UAshReferenceComponent* R) { return LocalsOf(R); }
+	FString CurrentCellName() const { return PlayerCellName(); }
+	bool IsNpc(const UAshReferenceComponent* R) const;
+	const std::map<std::string, double>& GlobalValues() const { return Globals; }
+
 private:
 	friend class FAshUnrealHost;
 	uint64 HandleOf(UAshReferenceComponent* R);
@@ -59,6 +75,8 @@ private:
 	std::unique_ptr<ash::script::ScriptLibrary> Library;
 	FAshUnrealHost* Host = nullptr;  // owned; raw because the generated code cannot see its type
 	std::unique_ptr<ash::script::Vm> Vm;
+	std::unique_ptr<ash::dialogue::DialogueDatabase> Dialogue;
+	std::unique_ptr<ash::dialogue::Session> Session;
 	std::map<std::string, ash::script::Locals> RefLocals;    // by reference key (UAshReferenceComponent::Key)
 	std::map<std::string, double> Globals;                    // lower case
 	TSet<FName> ActivatingScripts;                            // scripts that mention OnActivate
@@ -68,6 +86,8 @@ private:
 	TSet<uint64> PendingActivation, ActivationThisFrame;
 	FString LastPlayerCell;
 	bool bCellChanged = false;
+	// Spells (GetSpell / AddSpell / RemoveSpell): changes from the base record's NPCS list, by reference key; "player" for the player.
+	TMap<FString, TSet<FString>> SpellsAdded, SpellsRemoved;
 	TMap<FString, int32> Unimplemented;                       // function -> calls
 	int32 Frames = 0, ObjectRuns = 0;
 	friend struct FAshScriptCommands;

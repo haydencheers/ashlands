@@ -1,6 +1,7 @@
 #include "AshScripts.h"
 
 #include "AshDoors.h"
+#include "AshDialogue.h"
 #include "AshMessages.h"
 #include "AshReference.h"
 #include "AshSky.h"
@@ -27,6 +28,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogAshScript, Log, All);
 using ash::script::CallInfo;
 using ash::script::RefHandle;
 using ash::script::Value;
+using ash::script::functionId;
 
 namespace
 {
@@ -180,6 +182,11 @@ public:
 		if (Fn == I.Activate)
 		{
 			// The default activation (spec §3): doors open, swing or travel. Other kinds come with their milestones.
+			if (UAshReferenceComponent* R = S.RefOf(C.self.id); R && S.IsNpc(R))
+			{
+				if (UAshDialogueSubsystem* Dl = S.GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>()) Dl->Start(R);
+				return 0;
+			}
 			AActor* A = ActorOf(C.self);
 			UAshDoorComponent* D = A ? A->FindComponentByClass<UAshDoorComponent>() : nullptr;
 			UWorld* W = World();
@@ -206,8 +213,8 @@ public:
 			else if (Index > Cur || Cur == 0)
 			{
 				Cur = Index;
-				// The journal text and its window come with dialogue (M2).
-				if (Messages) Messages->Show(TEXT("Your journal has been updated."));
+				if (UAshDialogueSubsystem* Dl = S.GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>()) Dl->AddJournalEntry(Quest, Index);
+				else if (Messages) Messages->Show(TEXT("Your journal has been updated."));
 			}
 			UE_LOG(LogAshScript, Display, TEXT("Journal %s = %d"), *Quest, Cur);
 			return 0;
@@ -239,6 +246,28 @@ public:
 			UE_LOG(LogAshScript, Verbose, TEXT("SetPos %s %s %.0f (from %s:%d)"), *GetNameSafe(A), *Axis, ArgNumber(Args, 1), *ToF(C.script), C.line);
 			A->SetActorLocation(L, false, nullptr, ETeleportType::TeleportPhysics);
 			return 0;
+		}
+		if (Fn == functionId("GetSpell") || Fn == functionId("AddSpell") || Fn == functionId("RemoveSpell"))
+		{
+			const FString Spell = ArgString(Args, 0).ToLower();
+			UAshReferenceComponent* R = S.RefOf(C.self.id);
+			const FString Key = C.self.id == PlayerHandle ? FString(TEXT("player")) : R ? R->Key() : FString();
+			if (Key.IsEmpty()) return 0;
+			if (Fn == functionId("AddSpell")) { S.SpellsAdded.FindOrAdd(Key).Add(Spell); S.SpellsRemoved.FindOrAdd(Key).Remove(Spell); return 0; }
+			if (Fn == functionId("RemoveSpell")) { S.SpellsRemoved.FindOrAdd(Key).Add(Spell); S.SpellsAdded.FindOrAdd(Key).Remove(Spell); return 0; }
+			if (const TSet<FString>* Rm = S.SpellsRemoved.Find(Key); Rm && Rm->Contains(Spell)) return 0;
+			if (const TSet<FString>* Ad = S.SpellsAdded.Find(Key); Ad && Ad->Contains(Spell)) return 1;
+			const ash::esm::BaseObject* B = R ? S.Db->findBase(TCHAR_TO_UTF8(*R->BaseId.ToString())) : nullptr;
+			if (B && B->actor)
+				for (const std::string& Sp : B->actor->spells)
+					if (FString(UTF8_TO_TCHAR(Sp.c_str())).Equals(Spell, ESearchCase::IgnoreCase)) return 1;
+			return 0;
+		}
+		// Dialogue functions (Choice, Goodbye, AddTopic, dispositions, ForceGreeting).
+		if (UAshDialogueSubsystem* Dl = S.GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>())
+		{
+			double Result = 0;
+			if (Dl->HandleCall(UTF8_TO_TCHAR(ash::script::functionName(Fn)), S.RefOf(C.self.id), Args, Result)) return Result;
 		}
 		// Not yet: counted, logged on the first call (Ash.Scripts lists them).
 		const FString Name = UTF8_TO_TCHAR(ash::script::functionName(Fn));
@@ -290,11 +319,25 @@ void UAshScriptSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	for (const auto& [Id, Rec] : Db->scripts())
 		if (Lower(Rec.source).find("onactivate") != std::string::npos) ActivatingScripts.Add(FName(*ToF(Lower(Id))));
 	delete Host;
+	// Dialogue: every master's DIAL/INFO merged in load order (spec/dialogue.md §5).
+	Dialogue = std::make_unique<ash::dialogue::DialogueDatabase>();
+	{
+		uint16_t Index = 0;
+		for (const TCHAR* Master : {TEXT("Morrowind.esm"), TEXT("Tribunal.esm"), TEXT("Bloodmoon.esm")})
+		{
+			ash::esm::EsmFile File;
+			ash::esm::EsmError EErr;
+			std::string Err;
+			const FString Path = FPaths::Combine(DataDir, Master);
+			if (File.load(TCHAR_TO_UTF8(*Path), EErr)) Dialogue->addFile(File, Index++, Err);
+		}
+	}
+	Session = std::make_unique<ash::dialogue::Session>(*Dialogue, *Db);
 	Host = new FAshUnrealHost(*this);
 	Vm = std::make_unique<ash::script::Vm>(*Host, *Library);
 	bReady = !Db->scripts().empty();
-	UE_LOG(LogAshScript, Display, TEXT("Scripts: %d scripts, %d globals, %d handle OnActivate (%.2f s)"),
-		int32(Db->scripts().size()), int32(Globals.size()), ActivatingScripts.Num(), FPlatformTime::Seconds() - T0);
+	UE_LOG(LogAshScript, Display, TEXT("Scripts: %d scripts, %d globals, %d handle OnActivate, %d dialogue topics (%.2f s)"),
+		int32(Db->scripts().size()), int32(Globals.size()), ActivatingScripts.Num(), int32(Dialogue->topics().size()), FPlatformTime::Seconds() - T0);
 }
 
 void UAshScriptSubsystem::Deinitialize()
@@ -304,6 +347,8 @@ void UAshScriptSubsystem::Deinitialize()
 	delete Host;
 	Host = nullptr;
 	RefLocals.clear();
+	Session.reset();
+	Dialogue.reset();
 	Library.reset();
 	Db.reset();
 	Super::Deinitialize();
@@ -370,7 +415,7 @@ UAshReferenceComponent* UAshScriptSubsystem::FindActivationTarget(APlayerControl
 	for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
 	{
 		UAshReferenceComponent* R = *It;
-		if (R->GetWorld() != PC->GetWorld() || R->IsDisabled() || !HandlesActivation(R)) continue;
+		if (R->GetWorld() != PC->GetWorld() || R->IsDisabled() || !(HandlesActivation(R) || IsNpc(R))) continue;
 		FVector Origin, Extent;
 		R->GetOwner()->GetActorBounds(true, Origin, Extent);
 		const FVector To = FBox(Origin - Extent, Origin + Extent).GetClosestPointTo(Eye) - Eye;
@@ -389,9 +434,21 @@ bool UAshScriptSubsystem::HandlesActivation(const UAshReferenceComponent* R) con
 	return bReady && bRunScripts && R && !R->Script.IsNone() && ActivatingScripts.Contains(R->Script);
 }
 
+bool UAshScriptSubsystem::IsNpc(const UAshReferenceComponent* R) const
+{
+	const ash::esm::BaseObject* B = R && Db ? Db->findBase(TCHAR_TO_UTF8(*R->BaseId.ToString())) : nullptr;
+	return B && B->type == ash::esm::BaseType::Npc;
+}
+
 bool UAshScriptSubsystem::HandleActivation(UAshReferenceComponent* R)
 {
-	if (!HandlesActivation(R)) return false;
+	if (!HandlesActivation(R))
+	{
+		// The default activation of an NPC: talk (spec/dialogue.md §9).
+		if (IsNpc(R))
+			if (UAshDialogueSubsystem* D = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>()) return D->Start(R);
+		return false;
+	}
 	PendingActivation.Add(HandleOf(R));
 	UE_LOG(LogAshScript, Display, TEXT("Activate %s: handed to script %s"), *R->BaseId.ToString(), *R->Script.ToString());
 	return true;

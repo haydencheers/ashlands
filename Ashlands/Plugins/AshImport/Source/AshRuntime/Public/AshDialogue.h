@@ -1,0 +1,85 @@
+// Conversations (spec/dialogue.md §9, docs/importer.md "Dialogue"): greeting, topics, links, Choice, result
+// scripts, dispositions and the journal. The rules live in ash::dialogue::Session; this is the game side.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+
+#include <span>
+
+#include "ash/script/Host.h"
+
+#include "AshDialogue.generated.h"
+
+class UAshReferenceComponent;
+class SAshDialogueWindow;
+namespace ash::dialogue { struct Line; class MapTextVariables; }
+
+// The player as dialogue sees it, until character creation exists (PLAN.md M7): defaults, changeable from the console.
+USTRUCT()
+struct FAshPlayerSheet
+{
+	GENERATED_BODY()
+	UPROPERTY() FString Name = TEXT("Outlander");
+	UPROPERTY() FString Race = TEXT("Dark Elf");
+	UPROPERTY() FString Class = TEXT("Warrior");
+	UPROPERTY() bool bFemale = false;
+	UPROPERTY() int32 Level = 1;
+	UPROPERTY() int32 Attribute = 40;      // every attribute
+	UPROPERTY() int32 Skill = 30;          // every skill
+	UPROPERTY() int32 ClothingValue = 20;  // > 0: dressed (Greeting 2 "Cover yourself!" checks this)
+};
+
+USTRUCT()
+struct FAshJournalEntry
+{
+	GENERATED_BODY()
+	UPROPERTY() FString Quest;
+	UPROPERTY() int32 Index = 0;
+	UPROPERTY() FString Text;
+	UPROPERTY() int32 Day = 0;
+};
+
+UCLASS()
+class ASHRUNTIME_API UAshDialogueSubsystem : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+public:
+	// Opens a conversation with an NPC. False if one is already open or the speaker is unknown.
+	bool Start(UAshReferenceComponent* Speaker);
+	void End();
+	bool IsOpen() const { return Window.IsValid(); }
+
+	// Script functions that belong to dialogue (called from the script host). True if handled.
+	bool HandleCall(const FString& Function, UAshReferenceComponent* Self, std::span<const ash::script::Value> Args, double& Result);
+	// Journal entry added by a script (Journal function): text from the journal topic, shown in the conversation.
+	void AddJournalEntry(const FString& Quest, int32 Index);
+
+	int32 Disposition(const UAshReferenceComponent* R) const;
+	// Asking a topic and answering a choice, as the window does (also Ash.Ask / Ash.Choose).
+	void Ask(const FString& Topic);
+	void Choose(int32 Choice);
+
+	UPROPERTY() FAshPlayerSheet Player;
+	UPROPERTY() TArray<FAshJournalEntry> JournalEntries;
+	TSet<FString> KnownTopics;                       // topic ids, lower case
+	TMap<FString, FString> TopicNames;               // lower case -> as spelled
+	TMap<FString, int32> DispositionChange;          // reference key -> change from the base disposition
+	TSet<FString> TalkedTo;                          // reference keys
+
+private:
+	friend class FAshSpeakerContext;
+	struct FShown;
+	void Show(const ash::dialogue::Line& Line, const FString& Heading);
+	void RefreshTopics();
+	void RunResult(const std::string& Script);
+	void FillVariables(ash::dialogue::MapTextVariables& Vars) const;
+	FString CellName() const;
+
+	TWeakObjectPtr<UAshReferenceComponent> Speaker;
+	TSharedPtr<SAshDialogueWindow> Window;
+	FString CurrentTopic;                            // topic id of the last line (for Choice)
+	bool bGoodbye = false;
+	bool bInResult = false;
+	TArray<TPair<FString, int32>> PendingChoices;
+};

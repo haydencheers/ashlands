@@ -64,6 +64,7 @@ struct ActorData {             // NPC_ and CREA
     uint32_t flags = 0;        // FLAG. NPC: 0x1 female (V), 0x10 auto-calculated stats (V). CREA: see spec §4.2
     float scale = 1;           // XSCL (CREA)
     std::vector<std::pair<int32_t, std::string>> inventory;  // NPCO: count, item ID
+    std::vector<std::string> spells;   // NPCS: spells, powers and diseases (ids)
     // AI_W wander package (spec §4.7). Only the first AI_W is kept.
     bool wanders = false;
     int16_t wanderDistance = 0;  // original units from the start point

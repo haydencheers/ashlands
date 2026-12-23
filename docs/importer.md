@@ -599,6 +599,31 @@ Every other function returns 0 and is logged once; `Ash.Scripts` lists counts. S
 
 **Fix:** the interior start skipped marker models only by base type. PrisonMarker is a DOOR with a marker model, and it put the Census Office start outside the rooms, so the player fell. Doors with `marker_` models are now skipped.
 
+### 10.6 Dialogue in game
+
+`UAshDialogueSubsystem` runs conversations with `ash::dialogue::Session` (spec/dialogue.md §9). The window is `SAshDialogueWindow`.
+- **Opening:** activating an NPC whose script doesn't handle OnActivate opens a conversation. So do a script's `Activate` on an NPC and `ForceGreeting`.
+- **Greeting and topics:** the greeting comes from Greeting 0–9, first match. Links in the lines add topics; the topic list is the known topics the speaker can answer.
+- **Result scripts:** they run through the VM against the speaker's locals.
+  - Choice shows buttons and asks the same topic again with Choice = n.
+  - Goodbye leaves only the Goodbye button.
+  - AddTopic, ModDisposition, SetDisposition and GetDisposition are handled.
+- **Journal:** the `Journal` function adds the entry's text (`Ash.Journal` lists them) and shows "Your journal has been updated."
+- **Speaker:** the NPC record's race, class, faction, rank (NPDT), disposition and level; spells (NPCS) answer GetSpell, AddSpell and RemoveSpell.
+- **Player:** a default sheet (`FAshPlayerSheet`) until character creation. Factions, inventory and deaths read as none.
+
+**Checked in game:**
+- Fargoth greets from Greeting 5 with a `ring` link.
+- Asking about the ring gives his line and writes the MS_FargothRing journal entry through his result script.
+- The two answer choices appear.
+
+**Commands:** `Ash.Talk <id>`, `Ash.Ask <topic>`, `Ash.Choose <n>`, `Ash.Goodbye`, `Ash.Journal`.
+
+**Not yet:**
+- A journal window.
+- Persuasion, services, voice lines (Hello, Idle) and their sounds.
+- Choice answers checked in game.
+
 ## 11. Known gaps and next steps
 
 1. **More animation and AI:** running, pathfinding and schedules, greeting the player, `Sound:` text keys, voices, female and beast overrides.

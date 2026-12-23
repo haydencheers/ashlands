@@ -75,7 +75,7 @@ public:
 	UWorld* ImportInterior(const FString& CellName);
 	UWorld* ImportExterior(int32 MinX, int32 MinY, int32 MaxX, int32 MaxY);
 	// Streamed world: one level per cell plus Maps/World/World (docs/importer.md "Streamed world").
-	void ImportWorld(int32 MinX, int32 MinY, int32 MaxX, int32 MaxY);
+	void ImportWorld(int32 MinX, int32 MinY, int32 MaxX, int32 MaxY, bool bCells = true);
 
 	// Saves every package created or modified by this importer.
 	bool SaveAll();

@@ -48,7 +48,8 @@ int32 UAshImportCommandlet::Main(const FString& Params)
 		}
 		bDidSomething = true;
 		const int32 X0 = FCString::Atoi(*Parts[0]), Y0 = FCString::Atoi(*Parts[1]), X1 = FCString::Atoi(*Parts[2]), Y1 = FCString::Atoi(*Parts[3]);
-		if (bWorld) Importer.ImportWorld(X0, Y0, X1, Y1);
+		// -NoCells: only the persistent level (sky, sea, distant land, streamer), keeping the cell levels.
+		if (bWorld) Importer.ImportWorld(X0, Y0, X1, Y1, !FParse::Param(*Params, TEXT("NoCells")));
 		else Importer.ImportExterior(X0, Y0, X1, Y1);
 		// -WithInteriors[=depth]: also every interior its doors lead to (default depth 3: house, cellar, beyond).
 		FString DepthText;

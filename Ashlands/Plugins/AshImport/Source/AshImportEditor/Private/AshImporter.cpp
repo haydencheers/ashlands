@@ -1818,7 +1818,7 @@ UWorld* FAshImporter::ImportExterior(int32 MinX, int32 MinY, int32 MaxX, int32 M
 // Streamed world (docs/importer.md "Streamed world"): one level per cell that has land or references, saved in
 // batches to bound memory, then the persistent level with the sky, the sea and the streamer. Cells outside the
 // range keep whatever an earlier import wrote, so the world can be imported in pieces.
-void FAshImporter::ImportWorld(int32 MinX, int32 MinY, int32 MaxX, int32 MaxY)
+void FAshImporter::ImportWorld(int32 MinX, int32 MinY, int32 MaxX, int32 MaxY, bool bCells)
 {
 	const float S = Settings.UnitScale;
 	const double T0 = FPlatformTime::Seconds();
@@ -1826,7 +1826,7 @@ void FAshImporter::ImportWorld(int32 MinX, int32 MinY, int32 MaxX, int32 MaxY)
 	for (int32 Y = MinY; Y <= MaxY; ++Y)
 		for (int32 X = MinX; X <= MaxX; ++X)
 		{
-			if (!Db.findLand(X, Y) && !Db.findExterior(X, Y)) continue;
+			if (!bCells || (!Db.findLand(X, Y) && !Db.findExterior(X, Y))) continue;
 			const FString PackageName = AAshWorldStreamer::CellPackage(FIntPoint(X, Y));
 			UWorld* World = CreateLevel(PackageName, MakePackage(PackageName));
 			// Ground for resting actors: this cell and its neighbours, so actors near an edge find the land.

@@ -25,6 +25,7 @@ Headless (recommended). From PowerShell, because Git Bash rewrites `/Game/...` a
 | `-Exterior=minX,minY,maxX,maxY` | Level `/Game/Morrowind/Maps/Exterior_<x0>_<y0>_<x1>_<y1>` (`m` = minus), with terrain, objects, lights, sea, sky and a start point |
 | `-Interior="<cell name>"` | Level `/Game/Morrowind/Maps/Interiors/<name>`. The start point is where a load door into the cell puts the player. |
 | `-World=minX,minY,maxX,maxY` | The streamed world (§10.3): a level per cell under `Maps/World/Cells`, and the persistent `Maps/World/World` with sky, sea and streamer |
+| `-NoCells` | With `-World=`: rewrite only the persistent level (sky, sea, distant land, streamer), about 30 s |
 | `-WithInteriors[=depth]` | With `-Exterior=` or `-World=`: also imports every interior its load doors lead to, following doors between interiors up to `depth` steps (default 3). Seyda Neen (-3,-10 to -1,-8): 17 interiors in about 36 s, including the prison ship, Nimawia Grotto, Andrano Ancestral Tomb and Addamasartus. |
 | `-Mesh="x\ex_common_house_01.nif"` | One static mesh |
 | `-Data=` | The `Data Files` folder. Default order: `ASH_MW_DATA`, then the Steam path on this PC. |
@@ -493,15 +494,37 @@ Seyda Neen is in the Bitter Coast Region: clear 10, cloudy 60, foggy 10, rain 10
 **Streaming** (`AAshWorldStreamer`, runtime):
 - **Radius:** cells within `LoadRadius` (2, so 5 × 5 cells, about 540 m across) of the player's cell are loaded with `ULevelStreamingDynamic`. Cells beyond `UnloadRadius` (3) are unloaded. The gap stops a cell flickering at a border.
 - **Blocking:** at start, and on arrival through a door, the player's cell and its neighbours load blocking before the player is placed, so there is ground underfoot. A teleport or outrunning the stream into a cell that is not visible also blocks.
-- **Sea:** one movable plane, 9 × 9 cells, follows the player. It is snapped to its 1024-unit texture repeat so it doesn't appear to slide.
+- **Sea:** one movable plane, 200 × 200 cells, follows the player. It is snapped to its 1024-unit texture repeat so it doesn't appear to slide.
 - **Regions:** every REGN is stored on `AAshSky::Regions`, and the region of every exterior cell on the streamer. Entering a cell of another region calls `AAshSky::SetRegion`, which rolls that region's weather and blends to it over the usual hour. This replaces "centre cell's region only".
 - **Doors:** a door to an exterior opens `Maps/World/World` when its destination cell has been imported there, and otherwise falls back to the `Exterior_*` block levels.
 - **Weather through interiors:** on leaving an exterior the sky stores its weather in `UAshClockSubsystem`. The next exterior in the same region carries it on, advanced by the game hours spent away, so the weather does not re-roll at every door (as in the original).
 - **During a door arrival** the streamer does nothing until the player has been moved, so it never loads around the persistent level's start point.
 - **Commands:** `Ash.Cells` lists the loaded cells.
 
+**Whole map:** `-World=-29,-19,23,28 -WithInteriors` imports every exterior cell of the three masters, with every interior reachable through doors.
+- **Size:** 1,559 cells in 290 s and 1,212 interiors; 9 min 56 s in all, 3.1 GB, no failed meshes.
+- **Warnings:** the golden saint animation `r\xgolden saint.kf` is not in the archives, two land textures are missing, and some creature meshes have duplicate node names.
+- **Not reached through doors:** Mournhold and other cells reached only by script or teleport. They need `-Interior=`.
+- **Checked in game:** Vivec, Red Mountain, Sadrith Mora and Solstheim load in 0.8–2 s with the right region (Ascadian Isles, Red Mountain, Azura's Coast, Isinfier Plains). The first visit to Solstheim took 9.4 s while its meshes compiled.
+
+**Distant land** (remaster presentation, I; `BuildDistantLand`). The persistent level holds a low-detail copy of every land cell of the three masters, whatever the import range (34 chunks).
+- **Mesh:** every 4th height vertex (17 × 17 per cell), in chunks of 8 × 8 cells (`Terrain/Distant/SM_Distant_<x>_<y>`), no collision and no shadows.
+- **Colour:** per vertex, the average colour of the four land texture tiles meeting there (`LandAverage`, from the texture array) times VCLR.
+- **Borders:** normals come from central differences, and tiles are looked up across cell borders. Per-cell normals and clamped tiles drew a faint grid of cell borders.
+- **Tint:** 0.7, so it sits closer to the textured terrain. Most of the paleness at 5–20 km is the sky atmosphere's haze.
+- **Material:** `M_AshDistantLand` is masked. `AAshWorldStreamer::UpdateDistantClip` cuts it away over the largest square of visible cells around the player (`ClipCenter`, `ClipHalf`), so real and distant terrain never overlap, and a cell still loading shows distant land rather than a hole.
+
+`land_edges_match` (AshFormats test) checks that neighbouring LAND records agree along every shared edge (1,247 pairs, 0 mismatched) and that sea cells have no edge ridges.
+
+**Water** (`M_AshWater`, `MI_Water`; remaster presentation, I).
+- **Depth:** the depth of water under each pixel (scene depth − pixel depth) blends from a shallow green-blue (opacity 0.35) to a deep blue (opacity 0.95) over `DeepDepth` 900 cm and `OpaqueDepth` 500 cm. Shallows show the bottom; deep sea, and sea with no LAND record under it (large parts of the open sea), reads as deep water.
+- **Detail:** the original `water00` texture adds a little detail.
+- **Lighting:** translucent, lit per pixel, two-sided for swimming.
+- **Fog per pixel:** required. Translucency is fogged per vertex by default, and the sea is one quad with corners 10 km away, so the whole sea came out white.
+- **Sea plane:** 200 cells across, following the player, so it meets the horizon.
+
 **Not yet:**
-- distant land beyond the five loaded cells (fog hides the edge for now);
+- distant statics (buildings, trees and rocks beyond the loaded cells);
 - keeping changes to a cell (opened doors, moved actors) when it unloads (PLAN.md M8);
 - actors that walk out of a loaded cell.
 
@@ -522,7 +545,7 @@ Seyda Neen to Balmora (-5,-11 to 1,-1): 77 cells in 34 s, plus 123 interiors thr
 2. **Doors:** load doors, swinging doors and locks work (§9.4), and `-WithInteriors` imports what they lead to; lockpicks, keys and traps wait for items and magic.
 3. **Lighting:** weather is done (time of day §10.1, weather, clouds and precipitation §10.2); interior values are checked on five Seyda Neen-area cells, so check Daedric ruins, Dwemer ruins and strongholds next.
 4. **World scale:** the streamed world (§10.3) carries the whole map; distant land and per-cell persistence are next.
-5. **Water:** animated texture, a proper water material, and interior water levels (CELL WHGT).
+5. **Water:** depth-faded material done (§10.3); still to do: waves or an animated normal map, reflections, and interior water levels (CELL WHGT).
 6. **The leak gate (PLAN.md §1):** a check that no generated asset under `Content/Morrowind` ever ships.
 
 ## 12. Review checklist (for a fresh pair of eyes)

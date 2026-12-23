@@ -231,7 +231,7 @@ void BuildDistantLand(FBuilder& B)
 	B.M->BlendMode = BLEND_Masked;
 	B.M->OpacityMaskClipValue = 0.f;
 	auto* VC = B.New<UMaterialExpressionVertexColor>();
-	D->BaseColor.Connect(0, B.Bin<UMaterialExpressionMultiply>(VC, B.Vector(TEXT("Tint"), FLinearColor::White), OutRGB, 0));
+	D->BaseColor.Connect(0, B.Bin<UMaterialExpressionMultiply>(VC, B.Vector(TEXT("Tint"), FLinearColor(0.7f, 0.7f, 0.7f)), OutRGB, 0));
 	D->Roughness.Connect(0, B.Const(0.95f));
 	D->Specular.Connect(0, B.Const(0.1f));
 	auto* WP = B.New<UMaterialExpressionWorldPosition>();

@@ -60,7 +60,7 @@ private:
     struct Ref {
         std::string id;
         std::string script;
-        std::unique_ptr<Locals> locals;
+        std::shared_ptr<Locals> locals;  // shared, not unique: the class is exported (copy members instantiated)
     };
     ScriptLibrary* library_;
     std::map<std::string, double> globals_;   // lower-cased

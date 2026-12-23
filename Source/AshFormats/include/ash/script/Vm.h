@@ -46,14 +46,14 @@ private:
     struct Entry {
         std::string id;
         std::string source;
-        std::unique_ptr<Program> program;
+        std::shared_ptr<Program> program;  // shared: exported class (see FakeHost.h)
         bool tried = false;
     };
     CompileOptions options(const Program* owner) const;
 
     std::map<std::string, Entry> scripts_;   // lower-cased id
     std::set<std::string> globals_;          // lower-cased
-    std::map<std::pair<std::string, const Program*>, std::unique_ptr<Program>> fragments_;
+    std::map<std::pair<std::string, const Program*>, std::shared_ptr<Program>> fragments_;
     std::vector<std::string> errors_;
 };
 

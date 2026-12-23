@@ -23,6 +23,7 @@
 
 #include "ash/esm/EsmFile.h"
 #include "ash/esm/WorldRecords.h"
+#include "ash/script/Script.h"
 
 namespace ash::esm {
 
@@ -82,6 +83,10 @@ public:
     const std::unordered_map<std::string, RaceData>& races() const { return races_; }
     const std::unordered_map<std::string, SoundData>& sounds() const { return sounds_; }
     const std::vector<SoundGenData>& soundGens() const { return soundGens_; }
+    // SCPT scripts keyed by lower-cased name; a later file replaces a script of the same name
+    // (spec/scripts.md §1).
+    const std::map<std::string, script::ScriptRecord>& scripts() const { return scripts_; }
+    const script::ScriptRecord* findScript(std::string_view name) const;
     // Land textures keyed by (source file, LTEX index), in load order.
     const std::map<std::pair<uint16_t, uint32_t>, LandTexture>& landTextures() const { return landTextures_; }
 
@@ -99,6 +104,7 @@ private:
     std::unordered_map<std::string, RaceData> races_;
     std::unordered_map<std::string, SoundData> sounds_;
     std::vector<SoundGenData> soundGens_;  // later files replace records with the same ID
+    std::map<std::string, script::ScriptRecord> scripts_;
     std::unordered_map<std::string, float> gmstFloat_;
     std::unordered_map<std::string, int32_t> gmstInt_;
     std::unordered_map<std::string, float> globals_;

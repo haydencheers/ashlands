@@ -80,6 +80,14 @@ bool WorldDatabase::addFile(const std::string& path, std::string& err) {
                 }
                 break;
             }
+            case fourcc("SCPT"): {
+                script::ScriptRecord s;
+                if (script::decodeScript(r, s)) {
+                    s.sourceFile = fileIndex;
+                    scripts_[toLowerAscii(s.id)] = std::move(s);
+                }
+                break;
+            }
             case fourcc("REGN"): {
                 Region g;
                 if (decodeRegion(r, g)) regions_[toLowerAscii(g.id)] = std::move(g);
@@ -216,6 +224,11 @@ void WorldDatabase::printSummary(std::FILE* out) const {
 }  // namespace ash::esm
 
 namespace ash::esm {
+const script::ScriptRecord* WorldDatabase::findScript(std::string_view name) const {
+    auto it = scripts_.find(toLowerAscii(name));
+    return it == scripts_.end() ? nullptr : &it->second;
+}
+
 const Region* WorldDatabase::findRegion(std::string_view id) const {
     auto it = regions_.find(toLowerAscii(id));
     return it == regions_.end() ? nullptr : &it->second;

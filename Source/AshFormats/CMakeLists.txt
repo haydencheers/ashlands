@@ -17,6 +17,10 @@ add_library(ash_formats STATIC
     src/nif/NifAnimation.cpp
     src/image/Image.cpp
     src/dialogue/Dialogue.cpp
+    src/script/Lexer.cpp
+    src/script/Parser.cpp
+    src/script/Ast.cpp
+    src/script/Functions.cpp
 )
 target_include_directories(ash_formats PUBLIC include)
 if (MSVC)
@@ -27,7 +31,7 @@ else()
     target_compile_options(ash_formats PRIVATE -Wall -Wextra -fno-exceptions)
 endif()
 
-add_executable(esmdump tools/esmdump.cpp)
+add_executable(esmdump tools/esmdump.cpp tools/esmdump_scripts.cpp)
 add_executable(nifsurvey tools/nifsurvey.cpp)
 add_executable(dialsurvey tools/dialsurvey.cpp)
 target_link_libraries(dialsurvey PRIVATE ash_formats)
@@ -35,6 +39,6 @@ target_link_libraries(nifsurvey PRIVATE ash_formats)
 target_link_libraries(esmdump PRIVATE ash_formats)
 
 enable_testing()
-add_executable(ash_formats_tests tests/test_main.cpp tests/test_esm.cpp tests/test_bsa.cpp tests/test_nif.cpp tests/test_image.cpp tests/test_actor.cpp tests/test_anim.cpp tests/test_dialogue.cpp)
+add_executable(ash_formats_tests tests/test_main.cpp tests/test_esm.cpp tests/test_bsa.cpp tests/test_nif.cpp tests/test_image.cpp tests/test_actor.cpp tests/test_anim.cpp tests/test_dialogue.cpp tests/test_script.cpp)
 target_link_libraries(ash_formats_tests PRIVATE ash_formats)
 add_test(NAME ash_formats_tests COMMAND ash_formats_tests)

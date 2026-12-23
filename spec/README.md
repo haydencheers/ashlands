@@ -1,0 +1,34 @@
+# Clean-room specifications
+
+Implementers work **only** from the documents in this folder. Each fact in a spec carries a confidence tag and a provenance note.
+
+## Confidence tags
+
+| Tag | Meaning |
+|---|---|
+| **O** | Observed: structure seen directly in the data files, such as sizes, counts and byte layout. |
+| **I** | Inferred: a meaning deduced from values (for example, a field reading 0.75 in every interior next to colour-like values → fog density). Plausible, not proven. |
+| **V** | Verified: an automated test in `Source/AshFormats/tests` checks it across every record in the masters. |
+| **U** | Unverified or external: not yet observed in our data (for example ESP-only features), or taken from a permitted external source. Needs a test case. |
+
+## Provenance rules
+
+- **Allowed:**
+  - Hex inspection and the survey tools in `tools/survey`.
+  - Black-box play of the original game.
+  - Bethesda's own docs and the `Morrowind.ini` comments.
+  - Permissively licensed third-party format notes, after checking their license. Cite them inline.
+- **Forbidden:** OpenMW in any form (code, docs, wiki, issues), other GPL implementations, and disassembly of the game executable.
+- When a spec is wrong, fix the spec first, then the code.
+
+## Index
+
+| Spec | Covers |
+|---|---|
+| [esm.md](esm.md) | ESM/ESP container, file header, world records (CELL, references, LAND, LTEX, REGN) and placeable base objects |
+| [bsa.md](bsa.md) | BSA archive layout and lookup |
+| [nif.md](nif.md) | NIF 4.0.0.2 meshes and animation: every block layout, the matrix and quaternion conventions, skinning, data anomalies |
+| [textures.md](textures.md) | DDS (DXT1/3/5, uncompressed) and TGA as found in the data; decoding rules |
+| [units.md](units.md) | World axes, unit length, terrain scale, sea level, and the conversion to Unreal space |
+| [observations/subrecord-stats.md](observations/subrecord-stats.md) | Generated survey: each subrecord's tag, count and size range for every record type |
+| [observations/nif-block-types.md](observations/nif-block-types.md) | Generated survey of NIF block type names |

@@ -1,0 +1,336 @@
+#include "ash/esm/WorldRecords.h"
+
+#include <cmath>
+
+namespace ash::esm {
+
+namespace {
+constexpr FourCC T(const char (&s)[5]) { return fourcc(s); }
+}
+
+const char* baseTypeName(BaseType t) {
+    switch (t) {
+        case BaseType::Static: return "Static";
+        case BaseType::Activator: return "Activator";
+        case BaseType::Door: return "Door";
+        case BaseType::Light: return "Light";
+        case BaseType::Container: return "Container";
+        case BaseType::Misc: return "Misc";
+        case BaseType::Weapon: return "Weapon";
+        case BaseType::Armor: return "Armor";
+        case BaseType::Clothing: return "Clothing";
+        case BaseType::Book: return "Book";
+        case BaseType::Potion: return "Potion";
+        case BaseType::Ingredient: return "Ingredient";
+        case BaseType::Apparatus: return "Apparatus";
+        case BaseType::Lockpick: return "Lockpick";
+        case BaseType::Probe: return "Probe";
+        case BaseType::RepairItem: return "RepairItem";
+        case BaseType::Npc: return "Npc";
+        case BaseType::Creature: return "Creature";
+        case BaseType::LeveledCreature: return "LeveledCreature";
+        case BaseType::LeveledItem: return "LeveledItem";
+        case BaseType::BodyPart: return "BodyPart";
+        default: return "Unknown";
+    }
+}
+
+std::optional<BaseType> baseTypeForTag(FourCC tag) {
+    switch (tag) {
+        case T("STAT"): return BaseType::Static;
+        case T("ACTI"): return BaseType::Activator;
+        case T("DOOR"): return BaseType::Door;
+        case T("LIGH"): return BaseType::Light;
+        case T("CONT"): return BaseType::Container;
+        case T("MISC"): return BaseType::Misc;
+        case T("WEAP"): return BaseType::Weapon;
+        case T("ARMO"): return BaseType::Armor;
+        case T("CLOT"): return BaseType::Clothing;
+        case T("BOOK"): return BaseType::Book;
+        case T("ALCH"): return BaseType::Potion;
+        case T("INGR"): return BaseType::Ingredient;
+        case T("APPA"): return BaseType::Apparatus;
+        case T("LOCK"): return BaseType::Lockpick;
+        case T("PROB"): return BaseType::Probe;
+        case T("REPA"): return BaseType::RepairItem;
+        case T("NPC_"): return BaseType::Npc;
+        case T("CREA"): return BaseType::Creature;
+        case T("LEVC"): return BaseType::LeveledCreature;
+        case T("LEVI"): return BaseType::LeveledItem;
+        case T("BODY"): return BaseType::BodyPart;
+        default: return std::nullopt;
+    }
+}
+
+bool decodeBaseObject(const Record& r, BaseObject& out) {
+    auto type = baseTypeForTag(r.tag);
+    if (!type) return false;
+    out = {};
+    out.type = *type;
+    out.tag = r.tag;
+    out.recordFlags = r.flags;
+    for (const Subrecord& s : r.subrecords()) {
+        switch (s.tag) {
+            case T("NAME"): out.id = s.str(); break;
+            case T("MODL"): out.model = s.str(); break;
+            case T("FNAM"):
+                // NPC_/CREA/BODY use FNAM for the display name too; LEVC/LEVI do not have it.
+                out.name = s.str();
+                break;
+            case T("SCRI"): out.script = s.str(); break;
+            case T("ITEX"): out.icon = s.str(); break;
+            case T("LHDT"):
+                if (out.type == BaseType::Light && s.data.size() >= 24) {
+                    LightData l;
+                    s.read(l.weight, 0);
+                    s.read(l.value, 4);
+                    s.read(l.time, 8);
+                    s.read(l.radius, 12);
+                    l.r = s.data[16];
+                    l.g = s.data[17];
+                    l.b = s.data[18];
+                    l.a = s.data[19];
+                    s.read(l.flags, 20);
+                    out.light = l;
+                }
+                break;
+            default: break;
+        }
+    }
+    return !out.id.empty();
+}
+
+bool decodeCell(const Record& r, Cell& out, EsmError& err) {
+    out = {};
+    if (r.tag != T("CELL")) {
+        err = {"not a CELL record", r.fileOffset};
+        return false;
+    }
+    bool inRefs = false;     // seen the first FRMR
+    bool afterNam0 = false;  // references after NAM0 are temporary (I)
+    CellRef* cur = nullptr;
+    for (const Subrecord& s : r.subrecords()) {
+        if (s.tag == T("FRMR")) {
+            inRefs = true;
+            out.refs.emplace_back();
+            cur = &out.refs.back();
+            s.read(cur->refNum);
+            cur->persistent = !afterNam0;
+            continue;
+        }
+        if (s.tag == T("NAM0")) {
+            uint32_t v = 0;
+            s.read(v);
+            out.temporaryRefCount = v;
+            afterNam0 = true;
+            cur = nullptr;  // NAM0 terminates the previous reference group
+            continue;
+        }
+        if (!inRefs) {
+            switch (s.tag) {
+                case T("NAME"): out.name = s.str(); break;
+                case T("DATA"):
+                    s.read(out.flags, 0);
+                    s.read(out.gridX, 4);
+                    s.read(out.gridY, 8);
+                    break;
+                case T("RGNN"): out.region = s.str(); break;
+                case T("NAM5"): out.mapColor = s.get<uint32_t>(); break;
+                case T("WHGT"): out.waterHeight = s.get<float>(); break;
+                case T("INTV"): out.waterHeight = float(s.get<int32_t>()); break;
+                case T("AMBI"): {
+                    CellAmbient a;
+                    s.read(a.ambient, 0);
+                    s.read(a.sunlight, 4);
+                    s.read(a.fog, 8);
+                    s.read(a.fogDensity, 12);
+                    out.ambient = a;
+                    break;
+                }
+                default: break;  // unknown header subrecords are ignored
+            }
+            continue;
+        }
+        if (!cur) {
+            err = {"reference subrecord " + fourccToString(s.tag) + " outside a reference group in cell '" +
+                       out.name + "'",
+                   s.fileOffset};
+            return false;
+        }
+        switch (s.tag) {
+            case T("NAME"): cur->baseId = s.str(); break;
+            case T("XSCL"): cur->scale = s.get<float>(0, 1.0f); break;
+            case T("ANAM"): cur->owner = s.str(); break;
+            case T("BNAM"): cur->ownerGlobal = s.str(); break;
+            case T("CNAM"): cur->faction = s.str(); break;
+            case T("INDX"): cur->factionRank = s.get<int32_t>(); break;
+            case T("XSOL"): cur->soul = s.str(); break;
+            case T("XCHG"): cur->charge = s.get<float>(); break;
+            case T("INTV"): cur->health = s.get<int32_t>(); break;
+            case T("NAM9"): cur->count = s.get<int32_t>(); break;
+            case T("DODT"): {
+                DoorDestination d;
+                for (int i = 0; i < 3; ++i) {
+                    s.read(d.pos[i], 4 * i);
+                    s.read(d.rot[i], 12 + 4 * i);
+                }
+                if (cur->door) d.cell = cur->door->cell;
+                cur->door = d;
+                break;
+            }
+            case T("DNAM"):
+                if (!cur->door) cur->door = DoorDestination{};
+                cur->door->cell = s.str();
+                break;
+            case T("FLTV"): cur->lockLevel = s.get<int32_t>(); break;
+            case T("KNAM"): cur->key = s.str(); break;
+            case T("TNAM"): cur->trap = s.str(); break;
+            case T("UNAM"): cur->unam = s.get<uint8_t>(); break;
+            case T("DATA"):
+                for (int i = 0; i < 3; ++i) {
+                    s.read(cur->pos[i], 4 * i);
+                    s.read(cur->rot[i], 12 + 4 * i);
+                }
+                break;
+            default:
+                cur->unknown.push_back({s.tag, std::vector<uint8_t>(s.data.begin(), s.data.end())});
+                break;
+        }
+    }
+    return true;
+}
+
+bool decodeLand(const Record& r, Land& out, EsmError& err) {
+    out = Land{};
+    if (r.tag != T("LAND")) {
+        err = {"not a LAND record", r.fileOffset};
+        return false;
+    }
+    constexpr size_t kN = size_t(kLandVerts) * kLandVerts;
+    for (const Subrecord& s : r.subrecords()) {
+        switch (s.tag) {
+            case T("INTV"):
+                s.read(out.gridX, 0);
+                s.read(out.gridY, 4);
+                break;
+            case T("DATA"): s.read(out.dataFlags); break;
+            case T("VHGT"):
+                if (s.data.size() < 4 + kN) {
+                    err = {"VHGT too small", s.fileOffset};
+                    return false;
+                }
+                s.read(out.heightBase, 0);
+                std::memcpy(out.heightDeltas.data(), s.data.data() + 4, kN);
+                out.hasHeights = true;
+                break;
+            case T("VNML"):
+                if (s.data.size() >= kN * 3) {
+                    std::memcpy(out.normals.data(), s.data.data(), kN * 3);
+                    out.hasNormals = true;
+                }
+                break;
+            case T("VCLR"):
+                if (s.data.size() >= kN * 3) {
+                    std::memcpy(out.colors.data(), s.data.data(), kN * 3);
+                    out.hasColors = true;
+                }
+                break;
+            case T("VTEX"):
+                if (s.data.size() >= out.textures.size() * 2) {
+                    std::memcpy(out.textures.data(), s.data.data(), out.textures.size() * 2);
+                    out.hasTextures = true;
+                }
+                break;
+            case T("WNAM"):
+                if (s.data.size() >= out.wnam.size()) {
+                    std::memcpy(out.wnam.data(), s.data.data(), out.wnam.size());
+                    out.hasWnam = true;
+                }
+                break;
+            default: break;
+        }
+    }
+    return true;
+}
+
+std::array<float, kLandVerts * kLandVerts> accumulateHeights(const Land& land) {
+    std::array<float, kLandVerts * kLandVerts> h{};
+    float rowStart = land.heightBase;
+    for (int y = 0; y < kLandVerts; ++y) {
+        rowStart += float(land.heightDeltas[size_t(y) * kLandVerts]);
+        float v = rowStart;
+        h[size_t(y) * kLandVerts] = v;
+        for (int x = 1; x < kLandVerts; ++x) {
+            v += float(land.heightDeltas[size_t(y) * kLandVerts + x]);
+            h[size_t(y) * kLandVerts + x] = v;
+        }
+    }
+    return h;
+}
+
+bool decodeLandTexture(const Record& r, LandTexture& out) {
+    if (r.tag != T("LTEX")) return false;
+    out = {};
+    for (const Subrecord& s : r.subrecords()) {
+        if (s.tag == T("NAME")) out.id = s.str();
+        else if (s.tag == T("INTV")) s.read(out.index);
+        else if (s.tag == T("DATA")) out.texture = s.str();
+    }
+    return true;
+}
+
+bool decodeRegion(const Record& r, Region& out) {
+    if (r.tag != T("REGN")) return false;
+    out = {};
+    for (const Subrecord& s : r.subrecords()) {
+        switch (s.tag) {
+            case T("NAME"): out.id = s.str(); break;
+            case T("FNAM"): out.name = s.str(); break;
+            case T("WEAT"): out.weatherChances.assign(s.data.begin(), s.data.end()); break;
+            case T("BNAM"): out.sleepCreature = s.str(); break;
+            case T("CNAM"): s.read(out.mapColor); break;
+            case T("SNAM"):
+                if (s.data.size() >= 33) {
+                    Subrecord name = s;
+                    name.data = s.data.subspan(0, 32);
+                    out.sounds.push_back({std::string(name.str()), s.data[32]});
+                }
+                break;
+            default: break;
+        }
+    }
+    return true;
+}
+
+}  // namespace ash::esm
+
+namespace ash::esm {
+
+uint16_t landTextureAt(const Land& land, int x, int y) {
+    int i = ((y / 4) * 4 + (x / 4)) * 16 + (y % 4) * 4 + (x % 4);
+    return land.textures[size_t(i)];
+}
+
+std::array<float, 9> refRotationMatrix(const std::array<float, 3>& rot) {
+    auto axis = [](int a, double ang) {
+        double c = std::cos(ang), s = std::sin(ang);
+        std::array<double, 9> m{};
+        if (a == 0) m = {1, 0, 0, 0, c, -s, 0, s, c};
+        else if (a == 1) m = {c, 0, s, 0, 1, 0, -s, 0, c};
+        else m = {c, -s, 0, s, c, 0, 0, 0, 1};
+        return m;
+    };
+    auto mul = [](const std::array<double, 9>& a, const std::array<double, 9>& b) {
+        std::array<double, 9> r{};
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j)
+                for (int k = 0; k < 3; ++k) r[size_t(i * 3 + j)] += a[size_t(i * 3 + k)] * b[size_t(k * 3 + j)];
+        return r;
+    };
+    auto m = mul(mul(axis(0, -rot[0]), axis(1, -rot[1])), axis(2, -rot[2]));
+    std::array<float, 9> out{};
+    for (size_t i = 0; i < 9; ++i) out[i] = float(m[i]);
+    return out;
+}
+
+}  // namespace ash::esm

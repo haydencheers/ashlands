@@ -1,0 +1,202 @@
+#include "ash/nif/NifScene.h"
+
+#include <cctype>
+#include <functional>
+#include <map>
+
+namespace ash::nif {
+
+namespace {
+Mat3 transpose(const Mat3& m) { return {m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]}; }
+Mat3 mul(const Mat3& a, const Mat3& b) {
+    Mat3 r{};
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j) r[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j];
+    return r;
+}
+Vec3 mul(const Mat3& m, const Vec3& v) {
+    return {m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2],
+            m[6] * v[0] + m[7] * v[1] + m[8] * v[2]};
+}
+bool isAV(BlockType t) {
+    switch (t) {
+        case BlockType::NiNode: case BlockType::RootCollisionNode: case BlockType::NiBSAnimationNode:
+        case BlockType::NiBSParticleNode: case BlockType::NiBillboardNode: case BlockType::AvoidNode:
+        case BlockType::NiCamera: case BlockType::NiTextureEffect: case BlockType::NiTriShape:
+        case BlockType::NiRotatingParticles: case BlockType::NiAutoNormalParticles:
+            return true;
+        default: return false;
+    }
+}
+bool isNode(BlockType t) {
+    switch (t) {
+        case BlockType::NiNode: case BlockType::RootCollisionNode: case BlockType::NiBSAnimationNode:
+        case BlockType::NiBSParticleNode: case BlockType::NiBillboardNode: case BlockType::AvoidNode:
+            return true;
+        default: return false;
+    }
+}
+}  // namespace
+
+Transform Transform::fromStored(const Mat3& m, const Vec3& t, float s, MatrixConvention c) {
+    Transform x;
+    x.rotation = c == MatrixConvention::AsStored ? m : transpose(m);
+    x.translation = t;
+    x.scale = s;
+    return x;
+}
+
+Transform Transform::fromAV(const NiAVObject& av, MatrixConvention c) {
+    return fromStored(av.rotation, av.translation, av.scale, c);
+}
+
+Vec3 Transform::apply(const Vec3& v) const {
+    Vec3 r = mul(rotation, Vec3{v[0] * scale, v[1] * scale, v[2] * scale});
+    return {r[0] + translation[0], r[1] + translation[1], r[2] + translation[2]};
+}
+
+Vec3 Transform::applyRotation(const Vec3& v) const { return mul(rotation, v); }
+
+Transform Transform::operator*(const Transform& c) const {
+    Transform r;
+    r.rotation = mul(rotation, c.rotation);
+    r.scale = scale * c.scale;
+    r.translation = apply(c.translation);
+    return r;
+}
+
+Transform Transform::inverse() const {
+    Transform r;
+    r.rotation = transpose(rotation);
+    r.scale = scale != 0 ? 1.0f / scale : 0.0f;
+    Vec3 t = mul(r.rotation, translation);
+    r.translation = {-t[0] * r.scale, -t[1] * r.scale, -t[2] * r.scale};
+    return r;
+}
+
+std::vector<Transform> computeRootTransforms(const NifFile& nif, MatrixConvention c) {
+    std::vector<Transform> out(nif.blocks().size());
+    std::vector<uint8_t> visited(nif.blocks().size(), 0);
+    std::function<void(int32_t, const Transform&)> walk = [&](int32_t ref, const Transform& parent) {
+        const NiObject* o = nif.block(ref);
+        if (!o || !isAV(o->type) || visited[size_t(ref)]) return;
+        visited[size_t(ref)] = 1;
+        const auto* av = static_cast<const NiAVObject*>(o);
+        Transform world = parent * Transform::fromAV(*av, c);
+        out[size_t(ref)] = world;
+        if (isNode(o->type))
+            for (int32_t child : static_cast<const NiNode*>(o)->children) walk(child, world);
+    };
+    for (int32_t root : nif.roots()) walk(root, Transform{});
+    return out;
+}
+
+std::vector<MeshPart> extractMeshes(const NifFile& nif, const ExtractOptions& opts) {
+    std::vector<MeshPart> parts;
+    std::vector<uint8_t> visited(nif.blocks().size(), 0);
+    using PropMap = std::map<BlockType, const NiProperty*>;
+
+    std::function<void(int32_t, const Transform&, PropMap, bool, bool, const std::string&)> walk =
+        [&](int32_t ref, const Transform& parent, PropMap props, bool collision, bool hidden, const std::string& path) {
+            const NiObject* o = nif.block(ref);
+            if (!o || !isAV(o->type) || visited[size_t(ref)]) return;
+            visited[size_t(ref)] = 1;
+            const auto* av = static_cast<const NiAVObject*>(o);
+            Transform world = parent * Transform::fromAV(*av, opts.convention);
+            hidden = hidden || (av->flags & 0x1);
+            collision = collision || o->type == BlockType::RootCollisionNode;
+            for (int32_t p : av->properties)
+                if (const NiObject* po = nif.block(p)) props[po->type] = static_cast<const NiProperty*>(po);
+            std::string here = path.empty() ? av->name : path + "/" + av->name;
+
+            if (isNode(o->type)) {
+                for (int32_t child : static_cast<const NiNode*>(o)->children)
+                    walk(child, world, props, collision, hidden, here);
+                return;
+            }
+            if (o->type != BlockType::NiTriShape) return;  // particles/cameras/effects not exported here
+            if (collision && !opts.includeCollision) return;
+            if (hidden && !opts.includeHidden && !collision) return;
+            const auto* shape = static_cast<const NiGeometry*>(o);
+            const auto* data = nif.get<NiTriShapeData>(shape->data);
+            if (!data || nif.block(shape->data)->type != BlockType::NiTriShapeData) return;
+
+            MeshPart part;
+            part.name = av->name;
+            part.path = here;
+            part.toRoot = world;
+            part.collision = collision;
+            part.hidden = hidden;
+            // Editor-only geometry (spec/nif.md §10): any node on the path named EditorMarker*.
+            {
+                std::string lower = here;
+                for (char& ch : lower) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+                part.editorMarker = lower.rfind("editormarker", 0) == 0 || lower.find("/editormarker") != std::string::npos;
+            }
+            part.positions = data->vertices;
+            part.normals = data->normals;
+            part.colors = data->colors;
+            part.uvSets = data->uvSets;
+            part.triangles = data->triangles;
+
+            // Material from inherited + own properties.
+            MeshMaterial& m = part.material;
+            if (auto it = props.find(BlockType::NiTexturingProperty); it != props.end()) {
+                const auto* tex = static_cast<const NiTexturingProperty*>(it->second);
+                if (!tex->textures.empty() && tex->textures[0].present)
+                    if (const auto* src = nif.get<NiSourceTexture>(tex->textures[0].source);
+                        src && nif.block(tex->textures[0].source)->type == BlockType::NiSourceTexture)
+                        m.baseTexture = src->fileName;
+                if (tex->controller != kNullRef) m.hasTextureAnimation = true;
+            }
+            if (auto it = props.find(BlockType::NiMaterialProperty); it != props.end()) {
+                const auto* mat = static_cast<const NiMaterialProperty*>(it->second);
+                m.ambient = mat->ambient;
+                m.diffuse = mat->diffuse;
+                m.specular = mat->specular;
+                m.emissive = mat->emissive;
+                m.glossiness = mat->glossiness;
+                m.alpha = mat->alpha;
+            }
+            if (auto it = props.find(BlockType::NiAlphaProperty); it != props.end()) {
+                const auto* a = static_cast<const NiAlphaProperty*>(it->second);
+                m.hasAlphaProperty = true;
+                m.alphaFlags = a->flags;
+                m.alphaThreshold = a->threshold;
+            }
+            m.vertexColors = !data->colors.empty();
+            m.wireframe = props.count(BlockType::NiWireframeProperty) != 0;
+
+            // Skinning (spec §8).
+            if (const auto* si = nif.get<NiSkinInstance>(shape->skin);
+                si && nif.block(shape->skin)->type == BlockType::NiSkinInstance) {
+                const auto* sd = nif.get<NiSkinData>(si->data);
+                if (sd && nif.block(si->data)->type == BlockType::NiSkinData && sd->bones.size() == si->bones.size()) {
+                    part.skinned = true;
+                    part.skin.vertexWeights.resize(part.positions.size());
+                    for (size_t b = 0; b < si->bones.size(); ++b) {
+                        const auto* bone = nif.get<NiAVObject>(si->bones[b]);
+                        part.skin.boneNames.push_back(bone ? bone->name : std::string());
+                        const SkinBone& sb = sd->bones[b];
+                        part.skin.boneFromMesh.push_back(
+                            Transform::fromStored(sb.rotation, sb.translation, sb.scale, opts.convention));
+                        for (const SkinWeight& w : sb.weights)
+                            if (w.vertex < part.skin.vertexWeights.size())
+                                part.skin.vertexWeights[w.vertex].push_back({uint16_t(b), w.weight});
+                    }
+                }
+            }
+
+            if (opts.bakeTransforms && !part.skinned) {
+                for (auto& p : part.positions) p = world.apply(p);
+                for (auto& n : part.normals) n = world.applyRotation(n);
+                part.baked = true;
+            }
+            parts.push_back(std::move(part));
+        };
+
+    for (int32_t root : nif.roots()) walk(root, Transform{}, {}, false, false, "");
+    return parts;
+}
+
+}  // namespace ash::nif

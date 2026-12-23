@@ -1,0 +1,141 @@
+# Unreal importer (AshImport plugin)
+
+This guide covers how original game data becomes Unreal assets and levels. The formats themselves are in `spec/`. This document covers the decisions the importer makes on top of them. Every place it guesses is marked **(guess)**: check those first when something looks wrong.
+
+## 1. Layout
+
+| Path | What |
+|---|---|
+| `Source/AshFormats/` | Engine-independent C++20 library: ESM, BSA, NIF, DDS/TGA. CMake build with tests (`ash_formats_tests`). |
+| `Ashlands/Plugins/AshImport/Source/AshFormats/` | Unreal module compiling **the same sources** through one-line wrappers in `Private/`. `ash/Export.h` adds dllexport for editor builds. |
+| `Ashlands/Plugins/AshImport/Source/AshImportEditor/` | The importer (editor only): `AshImporter.*`, master materials (`AshMaterials.*`), axis conversion (`AshConvert.h`), the commandlet, and the console commands. |
+| `Ashlands/Source/Ashlands/AshDevCommands.cpp` | Development console commands: `Ash.Shot`, `Ash.Goto`, `Ash.Probe`, `Ash.Delay`. |
+| `Ashlands/Content/Morrowind/` | **Generated output.** Derived from copyrighted data: git-ignored, never distribute. |
+
+## 2. Running it
+
+Headless (recommended). From PowerShell, because Git Bash rewrites `/Game/...` arguments into Windows paths:
+
+```powershell
+& "C:\Users\macis\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "C:\Users\macis\morrowind-remastered\Ashlands\Ashlands.uproject" -run=AshImport -Exterior=-3,-10,-1,-8 -unattended -nosplash
+```
+
+| Argument | Effect |
+|---|---|
+| `-Exterior=minX,minY,maxX,maxY` | Level `/Game/Morrowind/Maps/Exterior_<x0>_<y0>_<x1>_<y1>` (`m` = minus), with terrain, objects, lights, sea, sky and a start point |
+| `-Interior="<cell name>"` | Level `/Game/Morrowind/Maps/Interiors/<name>`. The start point is where a load door into the cell puts the player. |
+| `-Mesh="x\ex_common_house_01.nif"` | One static mesh |
+| `-Data=` | The `Data Files` folder. Default order: `ASH_MW_DATA`, then the Steam path on this PC. |
+| `-Scale=` | cm per original unit. Default 1.32 (spec/units.md). |
+| `-Root=` | Content root. Default `/Game/Morrowind`. |
+
+In the editor, the console commands `Ash.ImportExterior x0 y0 x1 y1`, `Ash.ImportInterior <name>` and `Ash.ImportMesh <path>` do the same.
+
+Re-importing overwrites assets. Seyda Neen (3×3 cells) takes about 18 s and gives:
+- 1,718 objects, 69 lights, 188 meshes, 198 textures and 218 materials;
+- 74 references skipped (actors and logic markers).
+
+**Automated visual check.** Run the game on a level, script the camera, and save a screenshot:
+
+```powershell
+& "C:\Users\macis\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe" "C:\Users\macis\morrowind-remastered\Ashlands\Ashlands.uproject" /Game/Morrowind/Maps/Exterior_m3_m10_m1_m8 -game -windowed -ResX=1280 -ResY=720 -ExecCmds="Ash.Delay 15 Ash.Goto -12900 97297 450 -5 0, Ash.Delay 40 Ash.Probe, Ash.Shot 45 C:/temp/shot.png quit"
+```
+
+`Ash.Probe` logs the actor, mesh asset and materials under the screen centre (in `Saved/Logs/Ashlands.log`). It is how the cyan boxes were traced to `editormarker_box_01` (§6).
+
+## 3. Assets produced
+
+| Source | Unreal asset | Notes |
+|---|---|---|
+| Texture (`textures\...`, via `resolveTexture`) | `Textures/<path>` UTexture2D, BGRA8 source, sRGB, Unreal-generated mips | Missing textures are logged and left empty |
+| NIF material | `Materials/MI_<texture>_<o\|m\|t>_<hash>` instance of a master (§4) | Key: texture, blend mode, vertex colours, diffuse, emissive, alpha, threshold |
+| NIF file | `Meshes/<path>` UStaticMesh, all visible non-skinned shapes baked to root space, one slot per material | Collision: §5 |
+| LAND | `Terrain/Cells/SM_Land_<x>_<y>` + `Terrain/Materials/MI_Land_<x>_<y>` + `Terrain/Index/T_LandIndex_<x>_<y>` | §7 |
+| All LTEX | `Terrain/T_LandTextures` Texture2DArray, 256×256, slot 0 = `_land_default`, then load order | 2 textures are missing from the data and show grey: `Tx_MA_sandstone02`, `tx_lavacrust00` |
+| Cell | Level with AStaticMeshActors (label = base ID, folder `Cell_x_y/<type>`), APointLights, and environment actors | |
+
+## 4. Materials
+
+The master materials are generated in code (`AshMaterials.cpp`). Their parameters are documented in `AshMaterials.h`.
+
+**Blend mode** comes from `NiAlphaProperty` flags (spec/nif.md §10):
+- Test bit (0x200) → Masked, clip value = threshold / 255.
+- Otherwise blend bit (0x1) → Translucent, with surface per-pixel lighting. The default volumetric lighting turned the ship's sail flat blue.
+- Otherwise → Opaque.
+
+Masked and translucent materials are two-sided **(guess)**.
+
+**Colour:**
+- BaseColor = texture × (vertex colour if the shape has vertex colours, else diffuse colour).
+- Emissive = texture × emissive colour.
+- Roughness 0.85 and specular 0.25 are placeholders until the PBR remaster pass.
+
+**Not reproduced yet:**
+- Texture animation (`NiUVController`, flipbooks such as the animated water texture).
+- Glow and dark maps, environment maps (`NiTextureEffect`), specular.
+
+## 5. Meshes and collision
+
+**Shapes included:** visible, non-skinned `NiTriShape`s.
+- Skinned shapes (NPCs, creatures) are skipped. Skeletal meshes come in a later phase.
+- Hidden shapes (AV flag bit 0) are skipped.
+- Particles are skipped.
+
+**Coordinates and winding:** spec/units.md §2. Triangle order is kept. Non-finite UVs (2 known shapes) become 0.
+
+**Collision:**
+- With a `RootCollisionNode`: that geometry becomes a separate `<mesh>_collision` static mesh, set as the visual mesh's complex collision mesh.
+- Without one: the visual mesh is used, complex-as-simple **(guess: what the original does without a collision node)**.
+
+**Animated rigid objects** (the silt strider, banners): imported in the pose stored in the file.
+
+## 6. Markers
+
+| Kind | Rule | Import |
+|---|---|---|
+| Editor-only geometry | A node named `EditorMarker*` on the shape's path (spec/nif.md §10) | Imported, actor hidden in game, keeps collision. These are invisible walls, for example around the character-creation ship. |
+| Logic markers | Base model `marker_*.nif` (DoorMarker, TravelMarker, NorthMarker, PrisonMarker...) | Not placed. Gameplay reads them from the ESM. |
+
+## 7. Terrain
+
+**Mesh:** one static mesh per cell. 65×65 vertices, 128 units apart. Heights = VHGT × 8. Normals from VNML (recomputed if absent). Vertex colours from VCLR. Collision complex-as-simple. Quads split along the (0,0)–(1,1) diagonal **(guess)**.
+
+**Texturing:**
+- UV0 is in tile units, 0 to 16 across a cell. Each tile shows one full repeat of its texture **(guess: matches the original's apparent density)**.
+- The 18×18 index texture holds the array slot per tile in its red channel. It includes a one-tile border copied from the neighbouring cells, so blending matches across cell edges. It is uncompressed, linear, nearest-filtered and has no mips: slot values must be exact.
+- The material samples four neighbouring tiles. It blends them over `BlendWidth` (0.35 of a tile) around tile edges, then multiplies by the vertex colour.
+- This is a remaster approximation, not the original algorithm.
+
+**Water:**
+- A translucent plane at height −10 units (spec/units.md §3), covering the imported area plus one cell around it.
+- Textured with the first frame of `water\water00`.
+
+## 8. Lights and environment
+
+**Point lights:**
+- One per LIGH reference with LHDT, skipping negative lights. Off-by-default lights are hidden.
+- Colour comes from LHDT. Attenuation radius = radius × scale.
+- Intensity is radius / 32 candela **(guess, tune: the Census Office interior is over-bright)**.
+- Stationary, no shadows.
+
+**Exteriors:** directional sun, sky atmosphere, real-time sky light, height fog. These are placeholders until weather (REGN/WTHR) is implemented.
+
+**Interiors:** a dim sky light. The cell's AMBI colour is not applied yet.
+
+## 9. Known gaps and next steps
+
+1. **Actors:** NPCs and creatures (skeletal meshes from skinned NIFs, bind pose from NiSkinData, spec/nif.md §8).
+2. **Doors and activation:** load doors are placed but do nothing yet.
+3. **Light tuning and cell ambient.**
+4. **World scale:** World Partition for the whole map (1,540 land cells). The current levels are plain.
+5. **Water:** animated texture, a proper water material, and interior water levels (CELL WHGT).
+6. **The leak gate (PLAN.md §1):** a check that no generated asset under `Content/Morrowind` ever ships.
+
+## 10. Review checklist (for a fresh pair of eyes)
+
+- [ ] `AshConvert::Rotation`: conjugation and transposition (spec/units.md §2) against `refRotationMatrix` (spec/esm.md §5.3).
+- [ ] Winding (spec/nif.md §8) in both `BuildStaticMesh` and `BuildTerrainCell`.
+- [ ] `MakeLandIndexTexture`: border and neighbour lookup, and row/column orientation against `landTextureAt` (x east, y north).
+- [ ] Terrain material tap offsets: index UV = (floor(uv − 0.5) + offset + 1.5) / 18.
+- [ ] Material key collisions in `GetMeshMaterial` (the hash is in the asset name).
+- [ ] Every **(guess)** above.

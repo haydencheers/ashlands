@@ -1,0 +1,177 @@
+# NIF 4.0.0.2 (meshes and .kf animation)
+
+## Provenance
+
+- **Our own data and tests:**
+  - Hex inspection of files extracted with `nifsurvey extract`. Examples: `misc_com_bucket_01.nif`, `active_de_bed_06.nif`, `w_longspear_daedric.nif`, `base_anim_female.1st.nif`, `light_sotha_sparks.nif`.
+  - Statistics and tests over **all 7,482** `.nif`/`.kf` files in the three master BSAs.
+- **External reference:** the first-draft layout hypotheses came from general familiarity with the NifTools project's public format description (`nif.xml`, BSD-licensed). Every layout below was then checked, and four were corrected, against our own data.
+- **Not used:** OpenMW, in any form.
+
+Confidence tags are defined in [README.md](README.md). **V** here means:
+- every instance in all 7,482 files parses with exact framing (§1);
+- and, where listed, the semantic checks in §9 pass.
+
+All values are little-endian. Floats are IEEE binary32.
+
+## 1. File structure (V)
+
+| Part | Layout |
+|---|---|
+| Header line | ASCII `NetImmerse File Format, Version 4.0.0.2` followed by `\n`. All 7,482 files are identical here. |
+| Version | `u32 0x04000002` |
+| Block count | `u32 numBlocks`. Ranges from 1 to 1,156. |
+| Blocks | `numBlocks` × { `string typeName`, block data }. **There is no per-block size**, so an unknown block type cannot be skipped. |
+| Footer | `u32 numRoots`, then `numRoots` × `i32` root block indices. The file ends exactly here. |
+
+- **Framing check:** every block must end exactly where the next block's type string begins, and the footer must end at EOF. This holds for all 235,367 blocks.
+- **`string`:** a `u32` length, then that many bytes, with no terminator.
+- **`ref`:** an `i32` block index, where −1 means null.
+- **`bool`:** **4 bytes, true when any byte is non-zero.** The upper bytes often contain garbage. For example, `00 a4 bb 00` means true and normals follow; `70 6e 93 01` means true. An early hypothesis that only the low byte counts was **refuted** by `active_de_bed_06.nif`.
+
+## 2. Shared layouts
+
+| Name | Layout | Conf |
+|---|---|---|
+| ObjectNET | `string name`, `ref extraData`, `ref controller` | V |
+| AVObject | ObjectNET, `u16 flags`, `vec3 translation`, `mat3 rotation` (9 floats), `f32 scale`, `vec3 velocity`, `u32 n` + `n × ref properties`, `bool hasBoundingVolume` [+ BoundingVolume] | V |
+| BoundingVolume | `u32 kind`: 0 sphere (`vec3 center, f32 radius`); 1 box (`vec3 center, mat3 axes, vec3 extents`); 2 capsule (`vec3 center, vec3 origin, f32, f32`); 4 union (`u32 n` + n volumes); 5 half-space (`vec3 normal, f32 d`) | Kinds 0/1 V; others U (accepted if present) |
+| Property | ObjectNET, `u16 flags` | V |
+| TimeController | `ref next`, `u16 flags`, `f32 frequency, phase, startTime, stopTime`, `ref target` | V |
+| ParticleModifier | `ref next`, `ref controller` | V |
+| ExtraData | `ref next`, `u32 bytesRemaining` | V |
+| KeyGroup\<T\> | `u32 numKeys`; if > 0: `u32 interpolation`, then the keys. Each key is `f32 time, T value`. Interpolation 2 adds `T forward, T backward`; interpolation 3 adds `f32 tension, bias, continuity`. | V |
+
+**AV flags:** bit 0 = hidden (I). It is used by the extractor; check visually.
+
+## 3. Block types (V: all 52)
+
+Exact counts from the parser:
+- **Nodes:** NiNode 33,728; RootCollisionNode 3,399; NiBSParticleNode 676; NiBSAnimationNode 435; NiBillboardNode 184; AvoidNode 7.
+- **Geometry:** NiTriShape 41,859; NiTriShapeData 41,707.
+- **Skinning:** NiSkinInstance 3,069; NiSkinData 3,069.
+- **Properties:** NiTexturingProperty 25,797; NiSourceTexture 22,021; NiMaterialProperty 19,416; NiAlphaProperty 4,601; NiZBufferProperty 1,376; NiVertexColorProperty 554; NiWireframeProperty 15; NiShadeProperty 10; NiSpecularProperty 8; NiDitherProperty 2.
+- **Animation:** NiKeyframeController 10,480; NiKeyframeData 10,057; NiTextKeyExtraData 513.
+- **Particles:** NiParticleSystemController 636; NiRotatingParticles(+Data) 489; NiAutoNormalParticles(+Data) 189.
+- **Other:** NiStringExtraData 7,050.
+- **Rare:** NiCamera 5, NiPixelData 2 and NiPlanarCollider 1. The rest are in `nifsurvey parse`.
+
+## 4. Scene graph blocks
+
+| Block | Layout after the shared parts |
+|---|---|
+| NiNode, RootCollisionNode, NiBSAnimationNode, NiBSParticleNode, NiBillboardNode, AvoidNode | AVObject, `u32 n` + n × `ref children`, `u32 n` + n × `ref effects` |
+| NiTriShape, NiRotatingParticles, NiAutoNormalParticles | AVObject, `ref data`, `ref skinInstance` |
+| NiCamera | AVObject, `f32 frustum[6]` (left, right, top, bottom, near, far), `f32 viewport[4]`, `f32 lodAdjust`, `ref scene`, **one** `u32` (unknown, 0). The draft had two `u32`s; corrected from `base_anim_female.1st.nif`, which has a frustum of ±0.767 / ±0.575, near 1 and far 5000. |
+| NiTextureEffect | AVObject, **`u32 n` + n × `ref affectedNodes`** (missing from the draft; corrected from `w_longspear_daedric.nif`), `mat3 modelProjection`, `vec3 modelTranslation`, `u32 filter, clamp, effectType, coordGen`, `ref sourceTexture`, `u8 clippingPlane`, `vec4 plane`, `i16 ps2L, ps2K`, `u16 unknown` |
+
+## 5. Geometry, skinning and properties
+
+| Block | Layout |
+|---|---|
+| GeometryData (shared) | `u16 numVerts`, `bool hasVerts` [verts], `bool hasNormals` [normals], `vec3 center`, `f32 radius`, `bool hasColors` [numVerts × `vec4` RGBA], `u16 numUVSets`, `bool hasUV` [numUVSets × numVerts × `vec2`] |
+| NiTriShapeData | GeometryData, `u16 numTriangles`, `u32 numTrianglePoints` (= 3 × numTriangles), numTriangles × `u16[3]`, `u16 numMatchGroups` × { `u16 n`, n × `u16` } |
+| NiRotatingParticlesData / NiAutoNormalParticlesData | GeometryData, `u16 numParticles`, `f32 particleRadius`, `u16 numActive`, `bool hasSizes` [numVerts × f32], then for the rotating variant only `bool hasRotations` [numVerts × quat] |
+| NiSkinInstance | `ref data`, `ref skeletonRoot`, `u32 n` + n × `ref bones` |
+| NiSkinData | `mat3 rotation`, `vec3 translation`, `f32 scale`, `u32 numBones`, `ref partition`, then per bone: `mat3 rotation`, `vec3 translation`, `f32 scale`, `vec3 boundsCenter`, `f32 boundsRadius`, `u16 n` × { `u16 vertex`, `f32 weight` } |
+| NiTexturingProperty | Property, `u32 applyMode`, `u32 textureCount`, then textureCount × TexDesc in slot order: base, dark, detail, gloss, glow, bump, decal… Slot 5 (bump), when present, is followed by `f32 lumaScale, lumaOffset` and a `f32[4]` matrix. |
+| TexDesc | `bool present` [`ref source`, `u32 clamp`, `u32 filter`, `u32 uvSet`, `i16 ps2L`, `i16 ps2K`, `u16 unknown`]. The common PS2 K value is −75. |
+| NiSourceTexture | ObjectNET, `u8 external`; if external: `string fileName`; else `u8 unknown`, `ref pixelData`. Then `u32 pixelLayout, useMipmaps, alphaFormat`, `u8 isStatic`. |
+| NiPixelData | `u32 format`, `u32 masks[4]`, `u32 bitsPerPixel`, `u8[8]`, `ref palette`, `u32 numMips`, `u32 bytesPerPixel`, numMips × { `u32 w, h, offset` }, `u32 numBytes`, then the bytes (2 instances) |
+| NiMaterialProperty | Property, `vec3 ambient, diffuse, specular, emissive`, `f32 glossiness`, `f32 alpha` |
+| NiAlphaProperty | Property, `u8 threshold` |
+| NiVertexColorProperty | Property, `u32 vertexMode`, `u32 lightingMode` |
+| NiZBuffer, NiWireframe, NiShade, NiDither, NiSpecular properties | Property only |
+
+## 6. Animation
+
+| Block | Layout |
+|---|---|
+| NiKeyframeController, NiVisController, NiAlphaController, NiMaterialColorController | TimeController, `ref data` |
+| NiUVController | TimeController, `u16 unknown`, `ref data` |
+| NiGeomMorpherController | TimeController, `ref data`, `u8 unknown` |
+| NiPathController | TimeController, `i32 bankDir`, `f32 maxBankAngle`, `f32 smoothing`, `i16 followAxis`, `ref pathData`, `ref percentData` |
+| NiKeyframeData | `u32 numRotationKeys`; if > 0: `u32 type`. For types 1–3: keys of `f32 time` + **quaternion (w, x, y, z)** (V, §8), and type 3 adds TBC. Type 4 (XYZ) is three KeyGroup\<f32\>. Then KeyGroup\<vec3\> translations and KeyGroup\<f32\> scales. |
+| NiFloatData / NiPosData / NiColorData | One KeyGroup of f32 / vec3 / vec4 |
+| NiVisData | `u32 n` × { `f32 time`, `u8 visible` } |
+| NiUVData | 4 × KeyGroup\<f32\> |
+| NiMorphData | `u32 numMorphs`, `u32 numVerts`, `u8 relativeTargets`, then per morph: `u32 numKeys`, `u32 interpolation` (always present), keys, and numVerts × vec3 |
+| NiSequenceStreamHelper | ObjectNET (the root of `.kf` files) |
+| NiTextKeyExtraData | ExtraData, `u32 n` × { `f32 time`, `string text` }. These are animation event markers. |
+| NiStringExtraData | ExtraData, `string` |
+| NiVertWeightsExtraData | ExtraData, `u16 n` × f32 |
+
+## 7. Particles
+
+| Block | Layout |
+|---|---|
+| NiParticleSystemController, NiBSPArrayController | TimeController, then `f32 speed, speedRandom, verticalDir, verticalAngle, horizontalDir, horizontalAngle`, `vec3 normal`, `vec4 color`, `f32 size, emitStart, emitStop`, `u8`, `f32 emitRate, lifetime, lifetimeRandom`, `u16 emitFlags`, `vec3 startRandom`, `ref emitter`, `u16`, `f32`, `u32`, `u32`, `u16`, `u16 numParticles`, `u16 numValid`, numParticles × { `vec3 velocity`, `vec3 axis`, `f32 age, lifeSpan, lastUpdate`, `u16`, `u16` }, `ref`, `ref modifier`, `ref`, `u8` |
+| NiParticleGrowFade | Modifier, `f32 grow`, `f32 fade` |
+| NiGravity | Modifier, `f32 decay`, `f32 force`, `u32 type`, `vec3 position`, `vec3 direction` |
+| NiParticleColorModifier | Modifier, `ref colorData` |
+| NiParticleRotation | Modifier, `u8 randomAxis`, `vec3 axis`, `f32 speed` |
+| NiPlanarCollider | Modifier, then **16** floats: bounce, width, height, `vec3 position`, `vec3 xAxis`, `vec3 yAxis`, `vec3 normal`, distance. The draft had 17; corrected from `light_sotha_sparks.nif`, where the 384 × 384 plane at z = 504.68 has distance −504.68. |
+
+## 8. Conventions (V)
+
+**Rotation matrices** are used **as stored**: the 9 floats are row-major, and the transform is applied as `M · v`. A node's local transform is `v' = M·(s·v) + t`, and parent ∘ child composes as usual.
+
+**Quaternions** in keyframe data are stored as **(w, x, y, z)**.
+
+Both were decided by two independent oracles over all files (`tests/test_nif.cpp`):
+
+| Oracle | as-stored | transposed |
+|---|---|---|
+| Animated nodes whose stored matrix equals one of their quaternion keys (w,x,y,z) | **5,244 / 5,361** | 1,324 (symmetric rotations) |
+| Parent→child bone offset in the rebuilt bind pose equals the stored local translation | **17,378 / 18,264** | 7,008 |
+
+With the (x, y, z, w) quaternion order, the first oracle matches only 18 nodes.
+
+**Triangle winding (V).** Front faces are **counter-clockwise** in the right-handed original space: the cross product (v1 − v0) × (v2 − v0) points the same way as the stored vertex normals for 4,367,673 triangles, against 8,578 (`nif_triangle_winding_matches_normals`). Mirrored node transforms do not occur in the samples checked. A converter that mirrors one axis (as the Unreal importer does) must therefore keep the stored order, because the mirror alone turns the faces clockwise, which is Unreal's front face. An earlier importer build that also reversed the order rendered every surface inside out.
+
+**Skinning.**
+- A skinned mesh's bone bind pose is `inverse(NiSkinData bone transform)`. The bone transform maps mesh space to bone space; this is verified by oracle 2.
+- Skeletons are **not** stored in bind pose. Creature files hold an animated pose, so the bind pose must come from NiSkinData, not from the node transforms.
+- An earlier test that assumed the scene was in bind pose matched 0 of 3,069 meshes, so that assumption was refuted.
+- In the sample inspected, the overall NiSkinData transform is the identity. Its meaning is otherwise U.
+
+## 9. Semantic checks and data anomalies
+
+**Checks that pass (V):**
+- All 4,484,616 normals are unit length.
+- All 3,443,717 rotation keys are unit quaternions.
+- Every reference points to a block of the expected kind (children are AV objects, properties are properties, geometry data matches its shape, skin data matches its instance, texture sources are NiSourceTexture).
+- Triangle indices are within the vertex count.
+- NiSkinData and NiSkinInstance agree on the bone count.
+
+**Known anomalies in the original data.** Tests pin the exact counts, so any new anomaly fails:
+- 9 texture references have non-image names. Eight are `.nif` names in `in_c_thatch_room_pcorner2.nif` and `box02.nif`; one is `test skull.psd` in `furn_skull_01.nif`.
+- 2 shapes have non-finite UVs (`r\xgreatbonewalker.nif`, among others). Importers must sanitise these.
+
+**Texture resolution.** Drop a leading `textures\` and the extension. Try `textures\<path>` first, keeping sub-folders such as `water\`, then `textures\<file name>`, each as `.dds`, `.tga` and `.bmp` (`ArchiveSet::resolveTexture`).
+- 45 distinct texture names out of 22,021 references are missing from all three archives (for example `tx_ashlands_01.tga`).
+- These are real gaps in the shipped data. The importer should use a placeholder and log them.
+
+## 10. Extraction (`NifScene.h`)
+
+`extractMeshes` walks the graph from the roots and returns every NiTriShape with:
+- its root-relative transform;
+- an inherited property set, where a child's properties override its parent's;
+- a material (base texture, material colours, alpha, vertex colours);
+- a `collision` flag for anything under RootCollisionNode;
+- a `hidden` flag;
+- skin bones and weights.
+
+Positions are baked to root space except for skinned parts. Over all files this gives 40,810 parts: 7,353 collision, 2,837 skinned and 427 visible but untextured.
+
+**Editor-only geometry (I, visually confirmed).** Shapes with a node named `EditorMarker*` on their path (`MeshPart::editorMarker`) are visible only in the editor. 9 files in the three archives use this (one part each), for example `editormarker_box_01.nif`, which builds the invisible walls around the character-creation ship (`CharGenCollision - extra`). In the game they are invisible but still collide. The Unreal importer imports them hidden in game, with collision.
+
+**Logic markers (I).** Door, travel, north, prison and other marker objects use `marker_*.nif` models at the top of `meshes\`. They carry data for gameplay (teleport targets and the like), not scenery.
+
+**NiAlphaProperty flags (I, from NifTools nif.xml, public).** Bit 0 enables alpha blending. Bits 1–4 and 5–8 are source and destination blend factors. Bit 9 enables alpha testing, and bits 10–12 select the test function. The threshold is the `u8`. Example: the sail of `ex_de_ship.nif` has 0x00ED (blending, no test).
+
+**Open (U), to check visually in UE:**
+- The meaning of the AV flag bits beyond "hidden".
+- Alpha property flag bits (blend modes, alpha test).
+- Billboard node modes.
+- Particle controller fields marked `u8`/`u16`/`u32` with no name.

@@ -1,0 +1,89 @@
+// Load-order merge of world data across ESM/ESP files. This is what the Unreal importer consumes.
+//
+// Merge rules (spec/esm.md; confidence noted):
+//  - Base objects: keyed by lower-cased ID; a later file replaces the earlier definition (I).
+//  - Cells: interiors keyed by lower-cased name, exteriors by grid (I). Header fields from a later
+//    file replace earlier ones; references are merged.
+//  - References: a later file's reference whose ref number matches one already in the same cell
+//    replaces it; otherwise it is added (hypothesis H4, U — check with `esmdump refnums`).
+//  - LAND: keyed by grid; later replaces earlier (I).
+//  - LTEX: indices are scoped to the file that defines them (hypothesis H5, U), so each LAND
+//    remembers which file it came from.
+#pragma once
+
+#include "ash/Export.h"
+
+#include <cstdio>
+#include <map>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+#include "ash/esm/EsmFile.h"
+#include "ash/esm/WorldRecords.h"
+
+namespace ash::esm {
+
+struct PlacedRef {
+    CellRef ref;
+    uint16_t sourceFile = 0;  // index into WorldDatabase::files()
+};
+
+struct MergedCell {
+    Cell header;              // refs field unused; see refs below
+    std::vector<PlacedRef> refs;
+    std::vector<uint16_t> sourceFiles;  // every file that touched this cell, in load order
+};
+
+struct MergedLand {
+    Land land;
+    uint16_t sourceFile = 0;
+};
+
+class ASH_API WorldDatabase {
+public:
+    // Move-only (owns unique_ptrs); explicit so exported (dllexport) classes compile.
+    WorldDatabase() = default;
+    WorldDatabase(const WorldDatabase&) = delete;
+    WorldDatabase& operator=(const WorldDatabase&) = delete;
+    WorldDatabase(WorldDatabase&&) = default;
+    WorldDatabase& operator=(WorldDatabase&&) = default;
+
+    // Appends a file to the load order and merges its records.
+    bool addFile(const std::string& path, std::string& err);
+
+    const std::vector<std::unique_ptr<EsmFile>>& files() const { return files_; }
+
+    const BaseObject* findBase(std::string_view id) const;
+    const MergedCell* findInterior(std::string_view name) const;
+    const MergedCell* findExterior(int32_t x, int32_t y) const;
+    const MergedLand* findLand(int32_t x, int32_t y) const;
+    // Land texture by VTEX value for a LAND from the given file (H2/H5). Null for "default".
+    const LandTexture* findLandTexture(uint16_t sourceFile, uint16_t vtexValue) const;
+
+    const std::unordered_map<std::string, BaseObject>& baseObjects() const { return bases_; }
+    const std::map<std::string, MergedCell>& interiors() const { return interiors_; }
+    const std::map<std::pair<int32_t, int32_t>, MergedCell>& exteriors() const { return exteriors_; }
+    const std::map<std::pair<int32_t, int32_t>, MergedLand>& lands() const { return lands_; }
+    const std::unordered_map<std::string, Region>& regions() const { return regions_; }
+    // Land textures keyed by (source file, LTEX index), in load order.
+    const std::map<std::pair<uint16_t, uint32_t>, LandTexture>& landTextures() const { return landTextures_; }
+
+    void printSummary(std::FILE* out) const;
+
+private:
+    void mergeCell(Cell&& cell, uint16_t fileIndex);
+
+    std::vector<std::unique_ptr<EsmFile>> files_;
+    std::unordered_map<std::string, BaseObject> bases_;
+    std::map<std::string, MergedCell> interiors_;
+    std::map<std::pair<int32_t, int32_t>, MergedCell> exteriors_;
+    std::map<std::pair<int32_t, int32_t>, MergedLand> lands_;
+    std::unordered_map<std::string, Region> regions_;
+    // (file index, LTEX index) -> texture
+    std::map<std::pair<uint16_t, uint32_t>, LandTexture> landTextures_;
+};
+
+}  // namespace ash::esm

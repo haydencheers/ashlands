@@ -1,0 +1,204 @@
+#include "AshMaterials.h"
+
+#include "Engine/Texture2D.h"
+#include "MaterialEditingLibrary.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialExpressionAdd.h"
+#include "Materials/MaterialExpressionAppendVector.h"
+#include "Materials/MaterialExpressionComponentMask.h"
+#include "Materials/MaterialExpressionConstant.h"
+#include "Materials/MaterialExpressionConstant2Vector.h"
+#include "Materials/MaterialExpressionDivide.h"
+#include "Materials/MaterialExpressionFloor.h"
+#include "Materials/MaterialExpressionFrac.h"
+#include "Materials/MaterialExpressionLinearInterpolate.h"
+#include "Materials/MaterialExpressionMultiply.h"
+#include "Materials/MaterialExpressionRound.h"
+#include "Materials/MaterialExpressionSaturate.h"
+#include "Materials/MaterialExpressionScalarParameter.h"
+#include "Materials/MaterialExpressionSubtract.h"
+#include "Materials/MaterialExpressionTextureCoordinate.h"
+#include "Materials/MaterialExpressionTextureSampleParameter2D.h"
+#include "Materials/MaterialExpressionTextureSampleParameter2DArray.h"
+#include "Materials/MaterialExpressionVectorParameter.h"
+#include "Materials/MaterialExpressionVertexColor.h"
+
+namespace AshMaterials
+{
+namespace
+{
+// Output indices of common expressions.
+constexpr int32 OutRGB = 0, OutR = 1, OutA = 4;
+
+struct FBuilder
+{
+	UMaterial* M;
+	int32 X = -1200, Y = 0;
+
+	template <typename T>
+	T* New()
+	{
+		T* E = Cast<T>(UMaterialEditingLibrary::CreateMaterialExpression(M, T::StaticClass(), X, Y));
+		Y += 120;
+		return E;
+	}
+	UMaterialExpression* Const(float V)
+	{
+		auto* E = New<UMaterialExpressionConstant>();
+		E->R = V;
+		return E;
+	}
+	UMaterialExpression* Const2(float A, float B)
+	{
+		auto* E = New<UMaterialExpressionConstant2Vector>();
+		E->R = A;
+		E->G = B;
+		return E;
+	}
+	UMaterialExpression* Scalar(const TCHAR* Name, float Default)
+	{
+		auto* E = New<UMaterialExpressionScalarParameter>();
+		E->ParameterName = Name;
+		E->DefaultValue = Default;
+		return E;
+	}
+	UMaterialExpression* Vector(const TCHAR* Name, FLinearColor Default)
+	{
+		auto* E = New<UMaterialExpressionVectorParameter>();
+		E->ParameterName = Name;
+		E->DefaultValue = Default;
+		return E;
+	}
+	template <typename T>
+	UMaterialExpression* Bin(UMaterialExpression* A, UMaterialExpression* B, int32 OutA_ = 0, int32 OutB_ = 0)
+	{
+		auto* E = New<T>();
+		E->A.Connect(OutA_, A);
+		E->B.Connect(OutB_, B);
+		return E;
+	}
+	template <typename T>
+	UMaterialExpression* Unary(UMaterialExpression* In, int32 Out = 0)
+	{
+		auto* E = New<T>();
+		E->Input.Connect(Out, In);
+		return E;
+	}
+	UMaterialExpression* Lerp(UMaterialExpression* A, UMaterialExpression* B, UMaterialExpression* Alpha, int32 OutA_ = 0, int32 OutB_ = 0, int32 OutAlpha = 0)
+	{
+		auto* E = New<UMaterialExpressionLinearInterpolate>();
+		E->A.Connect(OutA_, A);
+		E->B.Connect(OutB_, B);
+		E->Alpha.Connect(OutAlpha, Alpha);
+		return E;
+	}
+	UMaterialExpression* Mask(UMaterialExpression* In, bool R, bool G, bool B = false, bool A = false)
+	{
+		auto* E = New<UMaterialExpressionComponentMask>();
+		E->Input.Connect(0, In);
+		E->R = R; E->G = G; E->B = B; E->A = A;
+		return E;
+	}
+};
+
+void BuildMesh(FBuilder& B, EKind Kind)
+{
+	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
+	auto* Tex = B.New<UMaterialExpressionTextureSampleParameter2D>();
+	Tex->ParameterName = TEXT("BaseTexture");
+	Tex->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/DefaultTexture.DefaultTexture"));
+	auto* VC = B.New<UMaterialExpressionVertexColor>();
+	UMaterialExpression* VCAmount = B.Scalar(TEXT("VertexColorAmount"), 0.f);
+	UMaterialExpression* Diffuse = B.Vector(TEXT("Diffuse"), FLinearColor::White);
+	UMaterialExpression* Emissive = B.Vector(TEXT("Emissive"), FLinearColor::Black);
+	UMaterialExpression* Alpha = B.Scalar(TEXT("Alpha"), 1.f);
+
+	UMaterialExpression* Tint = B.Lerp(Diffuse, VC, VCAmount, OutRGB, OutRGB, 0);
+	D->BaseColor.Connect(0, B.Bin<UMaterialExpressionMultiply>(Tex, Tint, OutRGB, 0));
+	D->EmissiveColor.Connect(0, B.Bin<UMaterialExpressionMultiply>(Tex, Emissive, OutRGB, OutRGB));
+	D->Roughness.Connect(0, B.Const(0.85f));
+	D->Specular.Connect(0, B.Const(0.25f));
+
+	if (Kind != EKind::Opaque)
+	{
+		UMaterialExpression* VCAlpha = B.Lerp(B.Const(1.f), VC, VCAmount, 0, OutA, 0);
+		UMaterialExpression* A = B.Bin<UMaterialExpressionMultiply>(B.Bin<UMaterialExpressionMultiply>(Tex, Alpha, OutA, 0), VCAlpha);
+		if (Kind == EKind::Masked)
+		{
+			B.M->BlendMode = BLEND_Masked;
+			B.M->OpacityMaskClipValue = 0.5f;
+			D->OpacityMask.Connect(0, A);
+		}
+		else
+		{
+			B.M->BlendMode = BLEND_Translucent;
+			// Lit like a surface (directional light and shadows), not the default flat volumetric mode,
+			// which renders sky-lit sails and banners as flat blue.
+			B.M->TranslucencyLightingMode = TLM_SurfacePerPixelLighting;
+			D->Opacity.Connect(0, A);
+		}
+		B.M->TwoSided = true;  // alpha-tested foliage and decals are thin, single-layer geometry
+	}
+}
+
+void BuildTerrain(FBuilder& B, UTexture* DefaultArray, UTexture* DefaultIndex)
+{
+	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
+	auto* TC = B.New<UMaterialExpressionTextureCoordinate>();  // tile units 0..16
+	UMaterialExpression* P = B.Bin<UMaterialExpressionSubtract>(TC, B.Const(0.5f));
+	UMaterialExpression* Base = B.Unary<UMaterialExpressionFloor>(P);
+	UMaterialExpression* F = B.Unary<UMaterialExpressionFrac>(P);
+	// Sharpened weights: saturate((f - 0.5) / BlendWidth + 0.5).
+	UMaterialExpression* Width = B.Scalar(TEXT("BlendWidth"), 0.35f);
+	UMaterialExpression* W = B.Unary<UMaterialExpressionSaturate>(B.Bin<UMaterialExpressionAdd>(
+		B.Bin<UMaterialExpressionDivide>(B.Bin<UMaterialExpressionSubtract>(F, B.Const(0.5f)), Width), B.Const(0.5f)));
+	UMaterialExpression* WX = B.Mask(W, true, false);
+	UMaterialExpression* WY = B.Mask(W, false, true);
+
+	// One tap: slot from the index texture at tile (Base + Offset), then the array sample at that slot.
+	auto Tap = [&](float OX, float OY) -> UMaterialExpression* {
+		B.X += 300;
+		B.Y = 0;
+		// Index texel centre: (Base + Offset + 1 (border) + 0.5) / 18.
+		UMaterialExpression* IdxUV = B.Bin<UMaterialExpressionDivide>(
+			B.Bin<UMaterialExpressionAdd>(Base, B.Const2(OX + 1.5f, OY + 1.5f)), B.Const(18.f));
+		auto* Idx = B.New<UMaterialExpressionTextureSampleParameter2D>();
+		Idx->ParameterName = TEXT("LandIndex");
+		Idx->Texture = DefaultIndex;
+		Idx->SamplerType = SAMPLERTYPE_LinearColor;
+		Idx->Coordinates.Connect(0, IdxUV);
+		UMaterialExpression* Slot = B.Unary<UMaterialExpressionRound>(B.Bin<UMaterialExpressionMultiply>(Idx, B.Const(255.f), OutR, 0));
+		auto* Arr = B.New<UMaterialExpressionTextureSampleParameter2DArray>();
+		Arr->ParameterName = TEXT("LandTextures");
+		Arr->Texture = DefaultArray;
+		Arr->SamplerType = SAMPLERTYPE_Color;
+		Arr->Coordinates.Connect(0, B.Bin<UMaterialExpressionAppendVector>(TC, Slot));
+		return Arr;
+	};
+	UMaterialExpression* C00 = Tap(0, 0);
+	UMaterialExpression* C10 = Tap(1, 0);
+	UMaterialExpression* C01 = Tap(0, 1);
+	UMaterialExpression* C11 = Tap(1, 1);
+	B.X += 300;
+	B.Y = 0;
+	UMaterialExpression* Row0 = B.Lerp(C00, C10, WX, OutRGB, OutRGB, 0);
+	UMaterialExpression* Row1 = B.Lerp(C01, C11, WX, OutRGB, OutRGB, 0);
+	UMaterialExpression* Col = B.Lerp(Row0, Row1, WY);
+	auto* VC = B.New<UMaterialExpressionVertexColor>();
+	D->BaseColor.Connect(0, B.Bin<UMaterialExpressionMultiply>(Col, VC, 0, OutRGB));
+	D->Roughness.Connect(0, B.Const(0.9f));
+	D->Specular.Connect(0, B.Const(0.2f));
+}
+}  // namespace
+
+UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArray, UTexture* DefaultIndex)
+{
+	UMaterial* M = NewObject<UMaterial>(Package, Name, RF_Public | RF_Standalone);
+	FBuilder B{M};
+	if (Kind == EKind::Terrain) BuildTerrain(B, DefaultArray, DefaultIndex);
+	else BuildMesh(B, Kind);
+	UMaterialEditingLibrary::LayoutMaterialExpressions(M);
+	UMaterialEditingLibrary::RecompileMaterial(M);
+	return M;
+}
+}  // namespace AshMaterials

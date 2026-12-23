@@ -1,0 +1,33 @@
+cmake_minimum_required(VERSION 3.24)
+project(AshFormats LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+add_library(ash_formats STATIC
+    src/esm/EsmFile.cpp
+    src/esm/WorldRecords.cpp
+    src/esm/WorldDatabase.cpp
+    src/bsa/BsaArchive.cpp
+    src/nif/NifFile.cpp
+    src/nif/NifScene.cpp
+    src/image/Image.cpp
+)
+target_include_directories(ash_formats PUBLIC include)
+if (MSVC)
+    # Mirror Unreal's build constraints: no exceptions required by this code.
+    target_compile_options(ash_formats PRIVATE /W4 /permissive- /utf-8)
+    target_compile_definitions(ash_formats PRIVATE _CRT_SECURE_NO_WARNINGS)
+else()
+    target_compile_options(ash_formats PRIVATE -Wall -Wextra -fno-exceptions)
+endif()
+
+add_executable(esmdump tools/esmdump.cpp)
+add_executable(nifsurvey tools/nifsurvey.cpp)
+target_link_libraries(nifsurvey PRIVATE ash_formats)
+target_link_libraries(esmdump PRIVATE ash_formats)
+
+enable_testing()
+add_executable(ash_formats_tests tests/test_main.cpp tests/test_esm.cpp tests/test_bsa.cpp tests/test_nif.cpp tests/test_image.cpp)
+target_link_libraries(ash_formats_tests PRIVATE ash_formats)
+add_test(NAME ash_formats_tests COMMAND ash_formats_tests)

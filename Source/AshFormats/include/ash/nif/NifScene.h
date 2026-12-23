@@ -1,0 +1,82 @@
+// Scene-graph helpers on top of NifFile: transform composition and mesh extraction for importers.
+// Spec: spec/nif.md §8.
+#pragma once
+
+#include "ash/Export.h"
+
+#include <string>
+#include <vector>
+
+#include "ash/nif/NifFile.h"
+
+namespace ash::nif {
+
+// How the 9 stored rotation floats map to a matrix M applied as M * v. Determined by the skin
+// bind-pose test (spec §8).
+enum class MatrixConvention { AsStored, Transposed };
+
+struct ASH_API Transform {
+    Mat3 rotation{1, 0, 0, 0, 1, 0, 0, 0, 1};  // as a standard matrix M, applied as M * v
+    Vec3 translation{};
+    float scale = 1;
+
+    static Transform fromAV(const NiAVObject& av, MatrixConvention c);
+    static Transform fromStored(const Mat3& storedRotation, const Vec3& t, float s, MatrixConvention c);
+    Vec3 apply(const Vec3& v) const;          // M * (s * v) + t
+    Vec3 applyRotation(const Vec3& v) const;  // M * v (for normals)
+    Transform operator*(const Transform& child) const;  // parent * child
+    Transform inverse() const;
+};
+
+struct MeshMaterial {
+    std::string baseTexture;   // file name as stored (usually .tga; archives hold .dds)
+    Vec3 ambient{1, 1, 1}, diffuse{1, 1, 1}, specular{}, emissive{};
+    float glossiness = 0, alpha = 1;
+    bool hasAlphaProperty = false;
+    uint16_t alphaFlags = 0;
+    uint8_t alphaThreshold = 0;
+    bool vertexColors = false;
+    bool wireframe = false;
+    bool hasTextureAnimation = false;  // NiUVController / NiTextureEffect present
+};
+
+struct MeshSkin {
+    std::vector<std::string> boneNames;
+    std::vector<Transform> boneFromMesh;   // NiSkinData per-bone transform
+    // Per vertex, up to N (bone, weight) pairs.
+    std::vector<std::vector<std::pair<uint16_t, float>>> vertexWeights;
+};
+
+struct MeshPart {
+    std::string name;
+    std::string path;            // node names from root, '/' separated
+    Transform toRoot;            // shape → root transform (already applied to positions if baked)
+    bool baked = false;
+    bool collision = false;      // under RootCollisionNode
+    bool hidden = false;         // AV flags bit 0 (spec §3, I)
+    bool editorMarker = false;   // under a node named EditorMarker*: invisible in game, still collides (spec §10, I)
+    std::vector<Vec3> positions;
+    std::vector<Vec3> normals;
+    std::vector<Vec4> colors;
+    std::vector<std::vector<Vec2>> uvSets;
+    std::vector<std::array<uint16_t, 3>> triangles;
+    MeshMaterial material;
+    bool skinned = false;
+    MeshSkin skin;
+};
+
+struct ExtractOptions {
+    MatrixConvention convention = MatrixConvention::AsStored;  // verified, spec §8
+    bool bakeTransforms = true;   // apply toRoot to positions/normals (skinned parts are never baked)
+    bool includeCollision = true;
+    bool includeHidden = false;
+};
+
+// Walks the scene from the file's roots and returns every NiTriShape as a mesh part.
+ASH_API std::vector<MeshPart> extractMeshes(const NifFile& nif, const ExtractOptions& opts = {});
+
+// World (root-relative) transform of every NiAVObject block, indexed by block index (identity for
+// non-AV blocks). Used by importers and by the bind-pose test.
+ASH_API std::vector<Transform> computeRootTransforms(const NifFile& nif, MatrixConvention c);
+
+}  // namespace ash::nif

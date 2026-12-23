@@ -1,0 +1,139 @@
+#include "ash/esm/WorldDatabase.h"
+
+namespace ash::esm {
+
+bool WorldDatabase::addFile(const std::string& path, std::string& err) {
+    auto file = std::make_unique<EsmFile>();
+    EsmError e;
+    if (!file->load(path, e)) {
+        err = path + ": " + e.message + " at offset " + std::to_string(e.offset);
+        return false;
+    }
+    const uint16_t fileIndex = uint16_t(files_.size());
+    for (const Record& r : file->records()) {
+        if (auto type = baseTypeForTag(r.tag)) {
+            BaseObject b;
+            if (decodeBaseObject(r, b)) bases_[toLowerAscii(b.id)] = std::move(b);
+            continue;
+        }
+        switch (r.tag) {
+            case fourcc("CELL"): {
+                Cell c;
+                if (!decodeCell(r, c, e)) {
+                    err = path + ": " + e.message + " at offset " + std::to_string(e.offset);
+                    return false;
+                }
+                mergeCell(std::move(c), fileIndex);
+                break;
+            }
+            case fourcc("LAND"): {
+                MergedLand ml;
+                if (!decodeLand(r, ml.land, e)) {
+                    err = path + ": " + e.message;
+                    return false;
+                }
+                ml.sourceFile = fileIndex;
+                lands_[{ml.land.gridX, ml.land.gridY}] = std::move(ml);
+                break;
+            }
+            case fourcc("LTEX"): {
+                LandTexture t;
+                if (decodeLandTexture(r, t)) landTextures_[{fileIndex, t.index}] = std::move(t);
+                break;
+            }
+            case fourcc("REGN"): {
+                Region g;
+                if (decodeRegion(r, g)) regions_[toLowerAscii(g.id)] = std::move(g);
+                break;
+            }
+            default: break;
+        }
+    }
+    files_.push_back(std::move(file));
+    return true;
+}
+
+void WorldDatabase::mergeCell(Cell&& cell, uint16_t fileIndex) {
+    MergedCell& m = cell.isInterior() ? interiors_[toLowerAscii(cell.name)]
+                                      : exteriors_[{cell.gridX, cell.gridY}];
+    std::vector<CellRef> incoming = std::move(cell.refs);
+    cell.refs.clear();
+    if (m.sourceFiles.empty()) {
+        m.header = std::move(cell);
+    } else {
+        // Later header replaces earlier; keep an earlier name if the later one is empty.
+        std::string keepName = m.header.name;
+        m.header = std::move(cell);
+        if (m.header.name.empty()) m.header.name = keepName;
+    }
+    m.sourceFiles.push_back(fileIndex);
+
+    // H4: match on ref number within the cell (low 24 bits; high byte meaning U).
+    std::unordered_map<uint32_t, size_t> byNum;
+    byNum.reserve(m.refs.size());
+    for (size_t i = 0; i < m.refs.size(); ++i) byNum[m.refs[i].ref.refNum & 0xffffffu] = i;
+    for (CellRef& ref : incoming) {
+        auto hit = m.sourceFiles.size() > 1 ? byNum.find(ref.refNum & 0xffffffu) : byNum.end();
+        if (hit != byNum.end()) {
+            m.refs[hit->second] = {std::move(ref), fileIndex};
+        } else {
+            byNum[ref.refNum & 0xffffffu] = m.refs.size();
+            m.refs.push_back({std::move(ref), fileIndex});
+        }
+    }
+}
+
+const BaseObject* WorldDatabase::findBase(std::string_view id) const {
+    auto it = bases_.find(toLowerAscii(id));
+    return it == bases_.end() ? nullptr : &it->second;
+}
+
+const MergedCell* WorldDatabase::findInterior(std::string_view name) const {
+    auto it = interiors_.find(toLowerAscii(name));
+    return it == interiors_.end() ? nullptr : &it->second;
+}
+
+const MergedCell* WorldDatabase::findExterior(int32_t x, int32_t y) const {
+    auto it = exteriors_.find({x, y});
+    return it == exteriors_.end() ? nullptr : &it->second;
+}
+
+const MergedLand* WorldDatabase::findLand(int32_t x, int32_t y) const {
+    auto it = lands_.find({x, y});
+    return it == lands_.end() ? nullptr : &it->second;
+}
+
+const LandTexture* WorldDatabase::findLandTexture(uint16_t sourceFile, uint16_t vtexValue) const {
+    if (vtexValue == 0) return nullptr;  // H2: 0 = default texture
+    auto it = landTextures_.find({sourceFile, uint32_t(vtexValue - 1)});
+    return it == landTextures_.end() ? nullptr : &it->second;
+}
+
+void WorldDatabase::printSummary(std::FILE* out) const {
+    std::fprintf(out, "load order:\n");
+    for (size_t i = 0; i < files_.size(); ++i)
+        std::fprintf(out, "  [%zu] %s (%zu records)\n", i, files_[i]->fileName().c_str(), files_[i]->records().size() - 1);
+    size_t refs = 0, unresolved = 0;
+    std::map<std::string, size_t> missing;
+    auto count = [&](const MergedCell& c) {
+        for (const PlacedRef& p : c.refs) {
+            ++refs;
+            if (!findBase(p.ref.baseId)) {
+                ++unresolved;
+                missing[toLowerAscii(p.ref.baseId)]++;
+            }
+        }
+    };
+    for (auto& [k, c] : interiors_) count(c);
+    for (auto& [k, c] : exteriors_) count(c);
+    std::fprintf(out, "base objects: %zu\ninteriors: %zu\nexteriors: %zu\nlands: %zu\nregions: %zu\nland textures: %zu\n",
+                 bases_.size(), interiors_.size(), exteriors_.size(), lands_.size(), regions_.size(), landTextures_.size());
+    std::fprintf(out, "references: %zu (unresolved base IDs: %zu)\n", refs, unresolved);
+    int shown = 0;
+    for (auto& [id, n] : missing) {
+        if (shown++ >= 10) break;
+        std::fprintf(out, "  missing base '%s' x%zu\n", id.c_str(), n);
+    }
+}
+
+}  // namespace ash::esm

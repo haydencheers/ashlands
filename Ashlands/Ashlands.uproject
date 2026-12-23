@@ -1,0 +1,13 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.9",
+	"Category": "",
+	"Description": "Project Ashlands - clean-room engine and remaster",
+	"Modules": [
+		{
+			"Name": "Ashlands",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	]
+}

@@ -1,0 +1,816 @@
+#include "AshImporter.h"
+
+#include "AshConvert.h"
+#include "AshMaterials.h"
+
+#include "ash/esm/WorldRecords.h"
+#include "ash/image/Image.h"
+#include "ash/nif/NifFile.h"
+
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "Camera/CameraActor.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Engine/PointLight.h"
+#include "Engine/SkyLight.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/Texture2D.h"
+#include "Engine/Texture2DArray.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerStart.h"
+#include "Materials/MaterialInstanceConstant.h"
+#include "Misc/FileHelper.h"
+#include "Misc/PackageName.h"
+#include "Misc/Paths.h"
+#include "PhysicsEngine/BodySetup.h"
+#include "StaticMeshAttributes.h"
+#include "UObject/Package.h"
+#include "UObject/SavePackage.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogAshImport, Log, All);
+
+// ---------------------------------------------------------------------------------------------
+// Helpers
+
+namespace AshConvert
+{
+FString ToF(const std::string& S)
+{
+	return FString(UTF8_TO_TCHAR(ash::esm::toUtf8(S).c_str()));
+}
+
+FString SafePath(const FString& In)
+{
+	FString Out;
+	Out.Reserve(In.Len());
+	for (TCHAR C : In.ToLower())
+	{
+		if (C == TEXT('\\') || C == TEXT('/')) Out.AppendChar(TEXT('/'));
+		else if ((C >= TEXT('a') && C <= TEXT('z')) || (C >= TEXT('0') && C <= TEXT('9')) || C == TEXT('_')) Out.AppendChar(C);
+		else Out.AppendChar(TEXT('_'));
+	}
+	while (Out.StartsWith(TEXT("/"))) Out.RightChopInline(1);
+	return Out;
+}
+}  // namespace AshConvert
+
+using namespace AshConvert;
+
+namespace
+{
+FString StripExtension(const FString& Path)
+{
+	int32 Dot;
+	return Path.FindLastChar(TEXT('.'), Dot) ? Path.Left(Dot) : Path;
+}
+
+FString AssetNameOf(const FString& LongPackageName)
+{
+	return FPackageName::GetLongPackageAssetName(LongPackageName);
+}
+
+// Converts decoded RGBA to the BGRA8 layout FTextureSource expects.
+TArray<uint8> ToBGRA(const ash::image::Image& Img)
+{
+	TArray<uint8> Out;
+	Out.SetNumUninitialized(Img.rgba.size());
+	for (size_t I = 0; I + 3 < Img.rgba.size(); I += 4)
+	{
+		Out[I + 0] = Img.rgba[I + 2];
+		Out[I + 1] = Img.rgba[I + 1];
+		Out[I + 2] = Img.rgba[I + 0];
+		Out[I + 3] = Img.rgba[I + 3];
+	}
+	return Out;
+}
+
+// Index textures hold exact slot numbers: uncompressed, linear, nearest-filtered, no mips.
+UTexture2D* NewIndexTexture(UPackage* Package, const FString& Name, int32 N, const TArray<uint8>& BGRA)
+{
+	UTexture2D* Tex = NewObject<UTexture2D>(Package, *Name, RF_Public | RF_Standalone);
+	Tex->Source.Init(N, N, 1, 1, TSF_BGRA8, BGRA.GetData());
+	Tex->SRGB = false;
+	Tex->CompressionSettings = TC_VectorDisplacementmap;
+	Tex->MipGenSettings = TMGS_NoMipmaps;
+	Tex->Filter = TF_Nearest;
+	Tex->AddressX = TA_Clamp;
+	Tex->AddressY = TA_Clamp;
+	Tex->PostEditChange();
+	FAssetRegistryModule::AssetCreated(Tex);
+	return Tex;
+}
+
+// Light flag bits (LHDT, spec/esm.md §4.2, I).
+constexpr uint32 LightNegative = 0x0004;
+constexpr uint32 LightOffByDefault = 0x0020;
+
+// NiAlphaProperty flag bits (spec/nif.md §5, I): bit 0 alpha blending, bit 9 alpha test.
+constexpr uint16 AlphaBlend = 0x0001;
+constexpr uint16 AlphaTest = 0x0200;
+}  // namespace
+
+FString FAshImportStats::ToString() const
+{
+	return FString::Printf(TEXT("textures %d (missing %d), materials %d, meshes %d (empty %d, failed %d), actors %d, lights %d, skipped refs %d, terrain cells %d"),
+		Textures, MissingTextures, Materials, Meshes, EmptyMeshes, FailedMeshes, Actors, Lights, SkippedRefs, TerrainCells);
+}
+
+FAshImportSettings FAshImportSettings::FromCommandLine(const TCHAR* Params)
+{
+	FAshImportSettings S;
+	FString Value;
+	if (Params && FParse::Value(Params, TEXT("Data="), Value)) S.DataDir = Value;
+	if (S.DataDir.IsEmpty()) S.DataDir = FPlatformMisc::GetEnvironmentVariable(TEXT("ASH_MW_DATA"));
+	if (S.DataDir.IsEmpty()) S.DataDir = TEXT("D:/SteamLibrary/steamapps/common/Morrowind/Data Files");
+	float Scale;
+	if (Params && FParse::Value(Params, TEXT("Scale="), Scale) && Scale > 0) S.UnitScale = Scale;
+	if (Params && FParse::Value(Params, TEXT("Root="), Value)) S.ContentRoot = Value;
+	return S;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Setup and saving
+
+bool FAshImporter::Initialize(const FAshImportSettings& InSettings, FString& OutError)
+{
+	Settings = InSettings;
+	for (const FString& Master : Settings.Masters)
+	{
+		std::string Err;
+		const FString Path = FPaths::Combine(Settings.DataDir, Master);
+		if (!Db.addFile(TCHAR_TO_UTF8(*Path), Err))
+		{
+			OutError = FString::Printf(TEXT("%s: %s"), *Path, UTF8_TO_TCHAR(Err.c_str()));
+			return false;
+		}
+	}
+	for (const FString& Archive : Settings.Archives)
+	{
+		std::string Err;
+		const FString Path = FPaths::Combine(Settings.DataDir, Archive);
+		if (!Archives.add(TCHAR_TO_UTF8(*Path), Err))
+		{
+			OutError = FString::Printf(TEXT("%s: %s"), *Path, UTF8_TO_TCHAR(Err.c_str()));
+			return false;
+		}
+	}
+	// Land texture slots in load order; 0 is the default land texture.
+	int32 Slot = 1;
+	for (const auto& [Key, Tex] : Db.landTextures()) LandSlots[&Tex] = Slot++;
+	UE_LOG(LogAshImport, Display, TEXT("Loaded %d masters, %d archives, %d land textures"), Settings.Masters.Num(), Settings.Archives.Num(), Slot - 1);
+	return true;
+}
+
+UPackage* FAshImporter::MakePackage(const FString& LongName)
+{
+	// A fresh in-memory package: re-import overwrites the file on disk rather than loading it.
+	UPackage* Package = CreatePackage(*LongName);
+	Package->MarkAsFullyLoaded();  // new content, nothing to load (required to save maps)
+	Packages.AddUnique(Package);
+	return Package;
+}
+
+bool FAshImporter::SaveAll()
+{
+	bool bOk = true;
+	for (UPackage* Package : Packages)
+	{
+		UObject* Asset = Package->FindAssetInPackage();
+		if (!Asset) continue;
+		const bool bIsMap = Asset->IsA<UWorld>();
+		const FString File = FPackageName::LongPackageNameToFilename(Package->GetName(),
+			bIsMap ? FPackageName::GetMapPackageExtension() : FPackageName::GetAssetPackageExtension());
+		FSavePackageArgs Args;
+		Args.TopLevelFlags = RF_Public | RF_Standalone;
+		Args.Error = GError;
+		if (!UPackage::SavePackage(Package, Asset, *File, Args))
+		{
+			UE_LOG(LogAshImport, Error, TEXT("Failed to save %s"), *File);
+			bOk = false;
+		}
+	}
+	UE_LOG(LogAshImport, Display, TEXT("Saved %d packages"), Packages.Num());
+	Packages.Reset();
+	// Levels were created with CreateWorld (rooted, initialized): tear them down now they are saved.
+	for (UWorld* World : Worlds)
+	{
+		World->DestroyWorld(false);
+		World->RemoveFromRoot();
+	}
+	Worlds.Reset();
+	return bOk;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Textures
+
+UTexture2D* FAshImporter::ImportTexture(const std::string& NameAsReferenced)
+{
+	const std::string Resolved = Archives.resolveTexture(NameAsReferenced);
+	const FString Key = ToF(Resolved);
+	if (UTexture2D** Found = Textures.Find(Key)) return *Found;
+	if (Resolved.empty())
+	{
+		++Stats.MissingTextures;
+		UE_LOG(LogAshImport, Warning, TEXT("Texture not found: %s"), *ToF(NameAsReferenced));
+		Textures.Add(Key, nullptr);
+		return nullptr;
+	}
+
+	std::vector<uint8_t> Bytes;
+	std::string Err;
+	ash::image::Image Img;
+	if (!Archives.read(Resolved, Bytes, Err) || !ash::image::decodeTexture(Resolved, Bytes.data(), Bytes.size(), Img, Err))
+	{
+		++Stats.MissingTextures;
+		UE_LOG(LogAshImport, Warning, TEXT("Texture %s: %s"), *Key, UTF8_TO_TCHAR(Err.c_str()));
+		Textures.Add(Key, nullptr);
+		return nullptr;
+	}
+
+	// textures\foo\bar.dds -> <root>/Textures/foo/bar
+	FString Rel = StripExtension(Key);
+	Rel.RemoveFromStart(TEXT("textures\\"));
+	const FString PackageName = Settings.ContentRoot / TEXT("Textures") / SafePath(Rel);
+	UPackage* Package = MakePackage(PackageName);
+	UTexture2D* Tex = NewObject<UTexture2D>(Package, *AssetNameOf(PackageName), RF_Public | RF_Standalone);
+	const TArray<uint8> BGRA = ToBGRA(Img);
+	Tex->Source.Init(Img.width, Img.height, 1, 1, TSF_BGRA8, BGRA.GetData());
+	Tex->SRGB = true;
+	Tex->CompressionNoAlpha = !Img.hasAlpha;
+	Tex->LODGroup = TEXTUREGROUP_World;
+	Tex->PostEditChange();
+	FAssetRegistryModule::AssetCreated(Tex);
+	Textures.Add(Key, Tex);
+	++Stats.Textures;
+	return Tex;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Materials
+
+UMaterialInterface* FAshImporter::GetMeshMaterial(const ash::nif::MeshMaterial& M)
+{
+	EnsureMasterMaterials();
+	const bool bTest = M.hasAlphaProperty && (M.alphaFlags & AlphaTest);
+	const bool bBlend = M.hasAlphaProperty && (M.alphaFlags & AlphaBlend) && !bTest;
+	const TCHAR* Mode = bTest ? TEXT("m") : bBlend ? TEXT("t") : TEXT("o");
+	const FLinearColor Diffuse(M.diffuse[0], M.diffuse[1], M.diffuse[2]);
+	const FLinearColor Emissive(M.emissive[0], M.emissive[1], M.emissive[2]);
+
+	const FString TexKey = ToF(Archives.resolveTexture(M.baseTexture));
+	const FString Key = FString::Printf(TEXT("%s|%s|%d|%s|%s|%.3f|%d"), *TexKey, Mode, int(M.vertexColors),
+		*Diffuse.ToString(), *Emissive.ToString(), M.alpha, int(M.alphaThreshold));
+	if (UMaterialInterface** Found = Materials.Find(Key)) return *Found;
+
+	UTexture2D* Tex = M.baseTexture.empty() ? nullptr : ImportTexture(M.baseTexture);
+	FString Stem = TexKey.IsEmpty() ? FString(TEXT("untextured")) : FPaths::GetBaseFilename(TexKey);
+	const FString PackageName = Settings.ContentRoot / TEXT("Materials") /
+		FString::Printf(TEXT("MI_%s_%s_%08x"), *SafePath(Stem), Mode, GetTypeHash(Key));
+	UPackage* Package = MakePackage(PackageName);
+	UMaterialInstanceConstant* MI = NewObject<UMaterialInstanceConstant>(Package, *AssetNameOf(PackageName), RF_Public | RF_Standalone);
+	MI->SetParentEditorOnly(bTest ? MasterMasked : bBlend ? MasterTranslucent : MasterOpaque);
+	if (Tex) MI->SetTextureParameterValueEditorOnly(FMaterialParameterInfo(TEXT("BaseTexture")), Tex);
+	MI->SetScalarParameterValueEditorOnly(FMaterialParameterInfo(TEXT("VertexColorAmount")), M.vertexColors ? 1.f : 0.f);
+	MI->SetScalarParameterValueEditorOnly(FMaterialParameterInfo(TEXT("Alpha")), M.alpha);
+	MI->SetVectorParameterValueEditorOnly(FMaterialParameterInfo(TEXT("Diffuse")), Diffuse);
+	MI->SetVectorParameterValueEditorOnly(FMaterialParameterInfo(TEXT("Emissive")), Emissive);
+	if (bTest)
+	{
+		MI->BasePropertyOverrides.bOverride_OpacityMaskClipValue = true;
+		MI->BasePropertyOverrides.OpacityMaskClipValue = FMath::Max(1, int(M.alphaThreshold)) / 255.f;
+	}
+	MI->PostEditChange();
+	FAssetRegistryModule::AssetCreated(MI);
+	Materials.Add(Key, MI);
+	++Stats.Materials;
+	return MI;
+}
+
+void FAshImporter::EnsureMasterMaterials()
+{
+	if (MasterOpaque) return;
+	EnsureLandTextureArray();  // the terrain master needs it as its sampler default
+	const FString DefaultIndexName = Settings.ContentRoot / TEXT("Terrain") / TEXT("T_LandIndex_Default");
+	TArray<uint8> Zero;
+	Zero.SetNumZeroed(18 * 18 * 4);
+	UTexture2D* DefaultIndex = NewIndexTexture(MakePackage(DefaultIndexName), AssetNameOf(DefaultIndexName), 18, Zero);
+	auto Make = [&](const TCHAR* Name, AshMaterials::EKind Kind) {
+		const FString PackageName = Settings.ContentRoot / TEXT("Materials") / TEXT("Master") / Name;
+		UMaterial* M = AshMaterials::Build(MakePackage(PackageName), FName(Name), Kind, LandArray, DefaultIndex);
+		FAssetRegistryModule::AssetCreated(M);
+		return M;
+	};
+	MasterOpaque = Make(TEXT("M_AshOpaque"), AshMaterials::EKind::Opaque);
+	MasterMasked = Make(TEXT("M_AshMasked"), AshMaterials::EKind::Masked);
+	MasterTranslucent = Make(TEXT("M_AshTranslucent"), AshMaterials::EKind::Translucent);
+	MasterTerrain = Make(TEXT("M_AshTerrain"), AshMaterials::EKind::Terrain);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Static meshes
+
+UStaticMesh* FAshImporter::ImportStaticMesh(const std::string& ModelPath)
+{
+	const std::string Full = "meshes\\" + ash::bsa::BsaArchive::normalize(ModelPath);
+	const FString Key = ToF(Full);
+	if (UStaticMesh** Found = Meshes.Find(Key)) return *Found;
+	Meshes.Add(Key, nullptr);
+
+	std::vector<uint8_t> Bytes;
+	std::string Err;
+	ash::nif::NifFile Nif;
+	ash::nif::NifError NifErr;
+	if (!Archives.read(Full, Bytes, Err) || !Nif.parse(Bytes.data(), Bytes.size(), NifErr))
+	{
+		++Stats.FailedMeshes;
+		UE_LOG(LogAshImport, Warning, TEXT("Mesh %s: %s%s"), *Key, UTF8_TO_TCHAR(Err.c_str()), UTF8_TO_TCHAR(NifErr.message.c_str()));
+		return nullptr;
+	}
+
+	const std::vector<ash::nif::MeshPart> Parts = ash::nif::extractMeshes(Nif);
+	std::vector<const ash::nif::MeshPart*> Visual, Collision, EditorOnly;
+	for (const auto& P : Parts)
+	{
+		if (P.skinned || P.hidden || P.triangles.empty()) continue;  // skinned meshes: later phase
+		(P.collision ? Collision : P.editorMarker ? EditorOnly : Visual).push_back(&P);
+	}
+	// Editor-only meshes (invisible walls): import the marker geometry; actors using it are hidden in
+	// game but keep collision (docs/importer.md "Markers").
+	bool bEditorOnly = false;
+	if (Visual.empty() && !EditorOnly.empty())
+	{
+		Visual = EditorOnly;
+		bEditorOnly = true;
+	}
+	if (Visual.empty())
+	{
+		++Stats.EmptyMeshes;
+		return nullptr;
+	}
+
+	FString Rel = StripExtension(Key);
+	Rel.RemoveFromStart(TEXT("meshes\\"));
+	const FString PackageName = Settings.ContentRoot / TEXT("Meshes") / SafePath(Rel);
+	UStaticMesh* Mesh = BuildStaticMesh(PackageName, Visual, false);
+	if (Mesh && !Collision.empty())
+	{
+		// The game's dedicated collision geometry (RootCollisionNode) becomes the complex collision mesh.
+		if (UStaticMesh* Col = BuildStaticMesh(PackageName + TEXT("_collision"), Collision, true))
+		{
+			Mesh->ComplexCollisionMesh = Col;
+			Mesh->PostEditChange();
+		}
+	}
+	if (bEditorOnly && Mesh) EditorOnlyMeshes.Add(Mesh);
+	Meshes.Add(Key, Mesh);
+	++Stats.Meshes;
+	return Mesh;
+}
+
+UStaticMesh* FAshImporter::BuildStaticMesh(const FString& PackageName, const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision)
+{
+	FMeshDescription Desc;
+	FStaticMeshAttributes Attr(Desc);
+	Attr.Register();
+	auto Positions = Attr.GetVertexPositions();
+	auto Normals = Attr.GetVertexInstanceNormals();
+	auto UVs = Attr.GetVertexInstanceUVs();
+	auto Colors = Attr.GetVertexInstanceColors();
+	auto SlotNames = Attr.GetPolygonGroupMaterialSlotNames();
+	UVs.SetNumChannels(1);
+
+	TArray<FStaticMaterial> StaticMaterials;
+	TMap<UMaterialInterface*, FPolygonGroupID> Groups;
+	const float S = Settings.UnitScale;
+
+	for (const ash::nif::MeshPart* P : Parts)
+	{
+		UMaterialInterface* Mat = bForCollision ? nullptr : GetMeshMaterial(P->material);
+		FPolygonGroupID Group;
+		if (FPolygonGroupID* G = Groups.Find(Mat)) Group = *G;
+		else
+		{
+			Group = Desc.CreatePolygonGroup();
+			const FName Slot(*FString::Printf(TEXT("slot%d"), StaticMaterials.Num()));
+			SlotNames[Group] = Slot;
+			StaticMaterials.Add(FStaticMaterial(Mat, Slot, Slot));
+			Groups.Add(Mat, Group);
+		}
+
+		TArray<FVertexInstanceID> Instances;
+		Instances.Reserve(int32(P->positions.size()));
+		const bool bHasNormals = P->normals.size() == P->positions.size();
+		const bool bHasColors = P->colors.size() == P->positions.size();
+		const bool bHasUV = !P->uvSets.empty() && P->uvSets[0].size() == P->positions.size();
+		for (size_t I = 0; I < P->positions.size(); ++I)
+		{
+			const auto& V = P->positions[I];
+			const FVertexID Vertex = Desc.CreateVertex();
+			Positions[Vertex] = Position3f(V[0], V[1], V[2], S);
+			const FVertexInstanceID Inst = Desc.CreateVertexInstance(Vertex);
+			Normals[Inst] = bHasNormals ? Direction3f(P->normals[I][0], P->normals[I][1], P->normals[I][2]) : FVector3f::UpVector;
+			FVector2f UV = bHasUV ? FVector2f(P->uvSets[0][I][0], P->uvSets[0][I][1]) : FVector2f::ZeroVector;
+			if (!FMath::IsFinite(UV.X) || !FMath::IsFinite(UV.Y)) UV = FVector2f::ZeroVector;  // spec/nif.md §9
+			UVs.Set(Inst, 0, UV);
+			Colors[Inst] = bHasColors ? FVector4f(P->colors[I][0], P->colors[I][1], P->colors[I][2], P->colors[I][3]) : FVector4f(1, 1, 1, 1);
+			Instances.Add(Inst);
+		}
+		for (const auto& T : P->triangles)
+		{
+			if (T[0] == T[1] || T[1] == T[2] || T[0] == T[2]) continue;
+			if (T[0] >= Instances.Num() || T[1] >= Instances.Num() || T[2] >= Instances.Num()) continue;
+			// Original front faces are counter-clockwise (right-handed, spec/nif.md §8). The Y mirror
+			// makes them clockwise, which is what Unreal treats as front-facing: keep the stored order.
+			Desc.CreateTriangle(Group, TArray<FVertexInstanceID>{Instances[T[0]], Instances[T[1]], Instances[T[2]]});
+		}
+	}
+	if (Desc.Triangles().Num() == 0) return nullptr;
+
+	UPackage* Package = MakePackage(PackageName);
+	UStaticMesh* Mesh = NewObject<UStaticMesh>(Package, *AssetNameOf(PackageName), RF_Public | RF_Standalone);
+	FStaticMeshSourceModel& Source = Mesh->AddSourceModel();
+	Source.BuildSettings.bRecomputeNormals = false;
+	Source.BuildSettings.bRecomputeTangents = true;
+	Source.BuildSettings.bUseMikkTSpace = true;
+	Source.BuildSettings.bGenerateLightmapUVs = false;
+	Source.BuildSettings.bRemoveDegenerates = true;
+	Mesh->SetStaticMaterials(StaticMaterials);
+	Mesh->CreateMeshDescription(0, MoveTemp(Desc));
+	Mesh->CommitMeshDescription(0);
+	Mesh->CreateBodySetup();
+	Mesh->GetBodySetup()->CollisionTraceFlag = CTF_UseComplexAsSimple;
+	Mesh->Build(true);
+	Mesh->PostEditChange();
+	FAssetRegistryModule::AssetCreated(Mesh);
+	return Mesh;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Terrain (spec/esm.md §6, docs/importer.md "Terrain")
+
+void FAshImporter::EnsureLandTextureArray()
+{
+	if (LandArray) return;
+	constexpr int32 Size = 256;
+	const int32 Slices = int32(LandSlots.size()) + 1;
+	TArray<uint8> Data;
+	Data.SetNumZeroed(Size * Size * 4 * Slices);
+
+	auto Fill = [&](int32 Slice, const std::string& Name) {
+		std::vector<uint8_t> Bytes;
+		std::string Err;
+		ash::image::Image Img;
+		const std::string Path = Archives.resolveTexture(Name);
+		uint8* Dst = Data.GetData() + size_t(Slice) * Size * Size * 4;
+		if (Path.empty() || !Archives.read(Path, Bytes, Err) || !ash::image::decodeTexture(Path, Bytes.data(), Bytes.size(), Img, Err))
+		{
+			UE_LOG(LogAshImport, Warning, TEXT("Land texture %s missing; using grey"), *ToF(Name));
+			for (int32 I = 0; I < Size * Size; ++I) { Dst[I * 4] = Dst[I * 4 + 1] = Dst[I * 4 + 2] = 128; Dst[I * 4 + 3] = 255; }
+			return;
+		}
+		// Nearest resample to Size x Size (all shipped land textures are already 256x256).
+		for (int32 Y = 0; Y < Size; ++Y)
+			for (int32 X = 0; X < Size; ++X)
+			{
+				const uint32 SX = uint32(X) * Img.width / Size, SY = uint32(Y) * Img.height / Size;
+				const uint8_t* Src = &Img.rgba[(size_t(SY) * Img.width + SX) * 4];
+				uint8* D = Dst + (size_t(Y) * Size + X) * 4;
+				D[0] = Src[2]; D[1] = Src[1]; D[2] = Src[0]; D[3] = 255;
+			}
+	};
+	Fill(0, "_land_default.dds");
+	for (const auto& [Tex, Slot] : LandSlots) Fill(Slot, Tex->texture);
+
+	const FString PackageName = Settings.ContentRoot / TEXT("Terrain") / TEXT("T_LandTextures");
+	UPackage* Package = MakePackage(PackageName);
+	LandArray = NewObject<UTexture2DArray>(Package, *AssetNameOf(PackageName), RF_Public | RF_Standalone);
+	LandArray->Source.Init(Size, Size, Slices, 1, TSF_BGRA8, Data.GetData());
+	LandArray->SRGB = true;
+	LandArray->CompressionNoAlpha = true;
+	LandArray->PostEditChange();
+	FAssetRegistryModule::AssetCreated(LandArray);
+}
+
+int32 FAshImporter::LandSlot(uint16 SourceFile, uint16 VtexValue) const
+{
+	if (VtexValue == 0) return 0;
+	const ash::esm::LandTexture* Tex = Db.findLandTexture(SourceFile, VtexValue);
+	if (!Tex) return 0;
+	auto It = LandSlots.find(Tex);
+	return It == LandSlots.end() ? 0 : It->second;
+}
+
+UTexture2D* FAshImporter::MakeLandIndexTexture(int32 CX, int32 CY)
+{
+	// 18x18: the cell's 16x16 tiles plus a one-tile border from the neighbouring cells, so blending
+	// across cell edges matches. Row r holds tile row y = r - 1 (y north), column c tile x = c - 1.
+	constexpr int32 N = 18;
+	TArray<uint8> Pixels;
+	Pixels.SetNumZeroed(N * N * 4);
+	const ash::esm::MergedLand* Self = Db.findLand(CX, CY);
+	for (int32 R = 0; R < N; ++R)
+		for (int32 C = 0; C < N; ++C)
+		{
+			int32 TX = C - 1, TY = R - 1, GX = CX, GY = CY;
+			if (TX < 0) { TX += 16; --GX; } else if (TX > 15) { TX -= 16; ++GX; }
+			if (TY < 0) { TY += 16; --GY; } else if (TY > 15) { TY -= 16; ++GY; }
+			const ash::esm::MergedLand* L = Db.findLand(GX, GY);
+			if (!L || !L->land.hasTextures)
+			{
+				L = Self;  // clamp to our own edge
+				TX = FMath::Clamp(C - 1, 0, 15);
+				TY = FMath::Clamp(R - 1, 0, 15);
+			}
+			int32 Slot = 0;
+			if (L && L->land.hasTextures) Slot = LandSlot(L->sourceFile, ash::esm::landTextureAt(L->land, TX, TY));
+			uint8* P = &Pixels[(R * N + C) * 4];
+			P[2] = uint8(Slot);  // BGRA: red channel holds the slot
+			P[3] = 255;
+		}
+	const FString PackageName = Settings.ContentRoot / TEXT("Terrain") / TEXT("Index") / FString::Printf(TEXT("T_LandIndex_%d_%d"), CX, CY).Replace(TEXT("-"), TEXT("m"));
+	return NewIndexTexture(MakePackage(PackageName), AssetNameOf(PackageName), N, Pixels);
+}
+
+UStaticMesh* FAshImporter::BuildTerrainCell(int32 CX, int32 CY)
+{
+	const ash::esm::MergedLand* L = Db.findLand(CX, CY);
+	if (!L || !L->land.hasHeights) return nullptr;
+	EnsureMasterMaterials();
+	EnsureLandTextureArray();
+
+	const auto& Land = L->land;
+	const auto Heights = ash::esm::accumulateHeights(Land);
+	constexpr int32 V = ash::esm::kLandVerts;
+	const float S = Settings.UnitScale;
+
+	FMeshDescription Desc;
+	FStaticMeshAttributes Attr(Desc);
+	Attr.Register();
+	auto Positions = Attr.GetVertexPositions();
+	auto Normals = Attr.GetVertexInstanceNormals();
+	auto UVs = Attr.GetVertexInstanceUVs();
+	auto Colors = Attr.GetVertexInstanceColors();
+	UVs.SetNumChannels(1);
+	const FPolygonGroupID Group = Desc.CreatePolygonGroup();
+	Attr.GetPolygonGroupMaterialSlotNames()[Group] = FName(TEXT("terrain"));
+
+	TArray<FVertexInstanceID> Inst;
+	Inst.SetNum(V * V);
+	for (int32 Y = 0; Y < V; ++Y)
+		for (int32 X = 0; X < V; ++X)
+		{
+			const int32 I = Y * V + X;
+			const float WX = CX * ash::esm::kCellSize + X * ash::esm::kLandVertexSpacing;
+			const float WY = CY * ash::esm::kCellSize + Y * ash::esm::kLandVertexSpacing;
+			const FVertexID Vert = Desc.CreateVertex();
+			Positions[Vert] = Position3f(WX, WY, Heights[I] * ash::esm::kLandHeightScale, S);
+			Inst[I] = Desc.CreateVertexInstance(Vert);
+			if (Land.hasNormals)
+				Normals[Inst[I]] = Direction3f(Land.normals[I * 3], Land.normals[I * 3 + 1], Land.normals[I * 3 + 2]).GetSafeNormal();
+			else
+				Normals[Inst[I]] = FVector3f::UpVector;
+			// UV in tile units: 16 texture tiles per cell, one texture repeat per tile (docs/importer.md).
+			UVs.Set(Inst[I], 0, FVector2f(X / 4.f, Y / 4.f));
+			Colors[Inst[I]] = Land.hasColors
+				? FVector4f(Land.colors[I * 3] / 255.f, Land.colors[I * 3 + 1] / 255.f, Land.colors[I * 3 + 2] / 255.f, 1.f)
+				: FVector4f(1, 1, 1, 1);
+		}
+	for (int32 Y = 0; Y < V - 1; ++Y)
+		for (int32 X = 0; X < V - 1; ++X)
+		{
+			const FVertexInstanceID A = Inst[Y * V + X], B = Inst[Y * V + X + 1], C = Inst[(Y + 1) * V + X + 1], D = Inst[(Y + 1) * V + X];
+			// Counter-clockwise from above in original space; the Y mirror makes it Unreal front-facing.
+			Desc.CreateTriangle(Group, TArray<FVertexInstanceID>{A, B, C});
+			Desc.CreateTriangle(Group, TArray<FVertexInstanceID>{A, C, D});
+		}
+
+	const FString Suffix = FString::Printf(TEXT("%d_%d"), CX, CY).Replace(TEXT("-"), TEXT("m"));
+	UTexture2D* Index = MakeLandIndexTexture(CX, CY);
+	const FString MIName = Settings.ContentRoot / TEXT("Terrain") / TEXT("Materials") / (TEXT("MI_Land_") + Suffix);
+	UMaterialInstanceConstant* MI = NewObject<UMaterialInstanceConstant>(MakePackage(MIName), *AssetNameOf(MIName), RF_Public | RF_Standalone);
+	MI->SetParentEditorOnly(MasterTerrain);
+	MI->SetTextureParameterValueEditorOnly(FMaterialParameterInfo(TEXT("LandIndex")), Index);
+	MI->SetTextureParameterValueEditorOnly(FMaterialParameterInfo(TEXT("LandTextures")), LandArray);
+	MI->PostEditChange();
+	FAssetRegistryModule::AssetCreated(MI);
+
+	const FString PackageName = Settings.ContentRoot / TEXT("Terrain") / TEXT("Cells") / (TEXT("SM_Land_") + Suffix);
+	UStaticMesh* Mesh = NewObject<UStaticMesh>(MakePackage(PackageName), *AssetNameOf(PackageName), RF_Public | RF_Standalone);
+	FStaticMeshSourceModel& Source = Mesh->AddSourceModel();
+	Source.BuildSettings.bRecomputeNormals = !Land.hasNormals;
+	Source.BuildSettings.bRecomputeTangents = true;
+	Source.BuildSettings.bGenerateLightmapUVs = false;
+	Mesh->SetStaticMaterials({FStaticMaterial(MI, TEXT("terrain"), TEXT("terrain"))});
+	Mesh->CreateMeshDescription(0, MoveTemp(Desc));
+	Mesh->CommitMeshDescription(0);
+	Mesh->CreateBodySetup();
+	Mesh->GetBodySetup()->CollisionTraceFlag = CTF_UseComplexAsSimple;
+	Mesh->Build(true);
+	Mesh->PostEditChange();
+	FAssetRegistryModule::AssetCreated(Mesh);
+	++Stats.TerrainCells;
+	return Mesh;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Levels
+
+void FAshImporter::PlaceCellRefs(UWorld* World, const ash::esm::MergedCell& Cell, const FString& Folder)
+{
+	using ash::esm::BaseType;
+	const float S = Settings.UnitScale;
+	for (const ash::esm::PlacedRef& P : Cell.refs)
+	{
+		const ash::esm::CellRef& Ref = P.ref;
+		const ash::esm::BaseObject* Base = Db.findBase(Ref.baseId);
+		if (!Base) { ++Stats.SkippedRefs; continue; }
+		// Actors (NPCs, creatures, leveled lists) are skinned and come in a later phase.
+		if (Base->type == BaseType::Npc || Base->type == BaseType::Creature || Base->type == BaseType::LeveledCreature ||
+			Base->type == BaseType::LeveledItem || Base->type == BaseType::BodyPart || Base->type == BaseType::Unknown)
+		{
+			++Stats.SkippedRefs;
+			continue;
+		}
+
+		const FVector Location = Position(Ref.pos, S);
+		const FQuat Rotation = AshConvert::Rotation(ash::esm::refRotationMatrix(Ref.rot));
+		const FString Label = ToF(Base->id);
+		const FName SubFolder(*(Folder / UTF8_TO_TCHAR(ash::esm::baseTypeName(Base->type))));
+
+		// Logic markers (door, travel, north, prison...) use marker_*.nif: data for gameplay, not scenery.
+		const std::string ModelLower = ash::esm::toLowerAscii(Base->model);
+		if (ModelLower.rfind("marker_", 0) == 0)
+		{
+			++Stats.SkippedRefs;
+			continue;
+		}
+		if (!Base->model.empty())
+		{
+			if (UStaticMesh* Mesh = ImportStaticMesh(Base->model))
+			{
+				FActorSpawnParameters Params;
+				Params.bNoFail = true;
+				AStaticMeshActor* Actor = World->SpawnActor<AStaticMeshActor>(Location, Rotation.Rotator(), Params);
+				Actor->SetActorRotation(Rotation);
+				Actor->SetActorScale3D(FVector(Ref.scale));
+				Actor->GetStaticMeshComponent()->SetStaticMesh(Mesh);
+				Actor->SetActorLabel(Label);
+				if (EditorOnlyMeshes.Contains(Mesh)) Actor->SetActorHiddenInGame(true);
+				Actor->SetFolderPath(SubFolder);
+				++Stats.Actors;
+			}
+			else
+				++Stats.SkippedRefs;
+		}
+
+		if (Base->type == BaseType::Light && Base->light && !(Base->light->flags & LightNegative))
+		{
+			const auto& LD = *Base->light;
+			FActorSpawnParameters Params;
+			Params.bNoFail = true;
+			APointLight* Light = World->SpawnActor<APointLight>(Location, FRotator::ZeroRotator, Params);
+			UPointLightComponent* C = Cast<UPointLightComponent>(Light->GetLightComponent());
+			C->SetMobility(EComponentMobility::Stationary);
+			C->SetLightColor(FColor(LD.r, LD.g, LD.b));
+			C->SetAttenuationRadius(FMath::Max(1, LD.radius) * S * Ref.scale);
+			C->SetIntensityUnits(ELightUnits::Candelas);
+			C->SetIntensity(LD.radius / 32.f);  // first guess, tune visually (docs/importer.md)
+			C->SetCastShadows(false);
+			C->SetVisibility(!(LD.flags & LightOffByDefault));
+			Light->SetActorLabel(Label + TEXT("_light"));
+			Light->SetFolderPath(FName(*(Folder / TEXT("Lights"))));
+			++Stats.Lights;
+		}
+	}
+}
+
+static UWorld* CreateLevel(const FString& PackageName, UPackage* Package)
+{
+	UWorld* World = UWorld::CreateWorld(EWorldType::Editor, false, FName(*FPackageName::GetLongPackageAssetName(PackageName)), Package);
+	World->SetFlags(RF_Public | RF_Standalone);
+	FAssetRegistryModule::AssetCreated(World);
+	return World;
+}
+
+UWorld* FAshImporter::ImportInterior(const FString& CellName)
+{
+	const ash::esm::MergedCell* Cell = Db.findInterior(TCHAR_TO_UTF8(*CellName));
+	if (!Cell)
+	{
+		UE_LOG(LogAshImport, Error, TEXT("No interior cell named '%s'"), *CellName);
+		return nullptr;
+	}
+	const FString PackageName = Settings.ContentRoot / TEXT("Maps") / TEXT("Interiors") / SafePath(CellName);
+	UWorld* World = CreateLevel(PackageName, MakePackage(PackageName));
+	PlaceCellRefs(World, *Cell, TEXT("Cell"));
+
+	// Interiors: dim sky light for ambient; the cell's own ambient colour drives it (I).
+	ASkyLight* Sky = World->SpawnActor<ASkyLight>();
+	Sky->GetLightComponent()->SetIntensity(0.3f);
+	Sky->GetLightComponent()->bRealTimeCapture = false;
+	// Start where a load door into this cell puts the player (its DODT destination).
+	FVector StartLoc = FVector::ZeroVector;
+	FRotator StartRot = FRotator::ZeroRotator;
+	const std::string Wanted = ash::esm::toLowerAscii(TCHAR_TO_UTF8(*CellName));
+	auto FindArrival = [&](const ash::esm::MergedCell& C) {
+		for (const auto& P : C.refs)
+			if (P.ref.door && ash::esm::toLowerAscii(P.ref.door->cell) == Wanted)
+			{
+				StartLoc = Position(P.ref.door->pos, Settings.UnitScale) + FVector(0, 0, 100);
+				// Yaw: original z is clockwise from north (spec/esm.md §5.3); Unreal yaw 0 = +X (east), clockwise from above with Y mirrored.
+				StartRot = FRotator(0.f, FMath::RadiansToDegrees(P.ref.door->rot[2]) - 90.f, 0.f);
+				return true;
+			}
+		return false;
+	};
+	bool bFound = false;
+	for (const auto& [K, C] : Db.exteriors()) if ((bFound = FindArrival(C))) break;
+	if (!bFound) for (const auto& [K, C] : Db.interiors()) if ((bFound = FindArrival(C))) break;
+	World->SpawnActor<APlayerStart>(StartLoc, StartRot);
+	Worlds.Add(World);
+	UE_LOG(LogAshImport, Display, TEXT("Interior '%s': %s"), *CellName, *Stats.ToString());
+	return World;
+}
+
+UWorld* FAshImporter::ImportExterior(int32 MinX, int32 MinY, int32 MaxX, int32 MaxY)
+{
+	const FString Name = FString::Printf(TEXT("Exterior_%d_%d_%d_%d"), MinX, MinY, MaxX, MaxY).Replace(TEXT("-"), TEXT("m"));
+	const FString PackageName = Settings.ContentRoot / TEXT("Maps") / Name;
+	UWorld* World = CreateLevel(PackageName, MakePackage(PackageName));
+	const float S = Settings.UnitScale;
+
+	for (int32 Y = MinY; Y <= MaxY; ++Y)
+		for (int32 X = MinX; X <= MaxX; ++X)
+		{
+			const FString Folder = FString::Printf(TEXT("Cell_%d_%d"), X, Y);
+			if (UStaticMesh* Terrain = BuildTerrainCell(X, Y))
+			{
+				AStaticMeshActor* Actor = World->SpawnActor<AStaticMeshActor>();
+				Actor->GetStaticMeshComponent()->SetStaticMesh(Terrain);
+				Actor->SetActorLabel(FString::Printf(TEXT("Land_%d_%d"), X, Y));
+				Actor->SetFolderPath(FName(*(Folder / TEXT("Terrain"))));
+			}
+			if (const ash::esm::MergedCell* Cell = Db.findExterior(X, Y)) PlaceCellRefs(World, *Cell, Folder);
+		}
+
+	// Sea: the original renders water itself at height 0 (no mesh in the data). Placeholder plane with
+	// the first frame of the original animated water texture, one repeat per 1024 units.
+	{
+		ash::nif::MeshPart Water;
+		const float X0 = (MinX - 1) * ash::esm::kCellSize, Y0 = (MinY - 1) * ash::esm::kCellSize;
+		const float X1 = (MaxX + 2) * ash::esm::kCellSize, Y1 = (MaxY + 2) * ash::esm::kCellSize;
+		// Many shore vertices are exactly 0 (spec/units.md §3): sit the sea 10 units lower so the two
+		// surfaces do not z-fight. Remaster choice; the original draws water at 0.
+		constexpr float SeaLevel = -10.f;
+		Water.positions = {{X0, Y0, SeaLevel}, {X1, Y0, SeaLevel}, {X1, Y1, SeaLevel}, {X0, Y1, SeaLevel}};
+		Water.normals.assign(4, {0, 0, 1});
+		Water.uvSets = {{{0, 0}, {(X1 - X0) / 1024.f, 0}, {(X1 - X0) / 1024.f, (Y1 - Y0) / 1024.f}, {0, (Y1 - Y0) / 1024.f}}};
+		Water.triangles = {{0, 1, 2}, {0, 2, 3}};  // counter-clockwise from above
+		Water.material.baseTexture = "water\\water00.dds";
+		Water.material.hasAlphaProperty = true;
+		Water.material.alphaFlags = AlphaBlend;
+		Water.material.alpha = 0.7f;
+		if (UStaticMesh* WaterMesh = BuildStaticMesh(Settings.ContentRoot / TEXT("Maps") / (Name + TEXT("_water")), {&Water}, false))
+		{
+			AStaticMeshActor* Actor = World->SpawnActor<AStaticMeshActor>();
+			Actor->GetStaticMeshComponent()->SetStaticMesh(WaterMesh);
+			Actor->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Actor->SetActorLabel(TEXT("Water"));
+		}
+	}
+
+	// Sky and sun. Values are placeholders until the weather system exists.
+	ADirectionalLight* Sun = World->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-40.f, 30.f, 0.f));
+	Sun->GetComponent()->SetAtmosphereSunLight(true);
+	Sun->GetComponent()->SetIntensity(8.f);
+	World->SpawnActor<ASkyAtmosphere>();
+	ASkyLight* Sky = World->SpawnActor<ASkyLight>();
+	Sky->GetLightComponent()->bRealTimeCapture = true;
+	Sky->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+	World->SpawnActor<AExponentialHeightFog>();
+
+	// A start point and a camera: above the area centre, set back to the south, looking down at it.
+	const int32 CX = (MinX + MaxX) / 2, CY = (MinY + MaxY) / 2;
+	float GroundRaw = 0.f;
+	if (const ash::esm::MergedLand* CL = Db.findLand(CX, CY); CL && CL->land.hasHeights)
+		GroundRaw = ash::esm::accumulateHeights(CL->land)[32 * ash::esm::kLandVerts + 32];
+	const float Ground = GroundRaw * ash::esm::kLandHeightScale;
+	const float MidX = (CX + 0.5f) * ash::esm::kCellSize, MidY = (CY + 0.5f) * ash::esm::kCellSize;
+	const FVector Corner = Position({MidX, MidY - 6000.f, Ground + 3000.f}, S);
+	const FVector Center = Position({MidX, MidY, Ground}, S);
+	const FRotator Look = (Center - Corner).Rotation();
+	World->SpawnActor<APlayerStart>(Corner, Look);
+	ACameraActor* Cam = World->SpawnActor<ACameraActor>(Corner, Look);
+	Cam->SetActorLabel(TEXT("OverviewCamera"));
+	Worlds.Add(World);
+	UE_LOG(LogAshImport, Display, TEXT("Exterior %s: %s"), *Name, *Stats.ToString());
+	return World;
+}

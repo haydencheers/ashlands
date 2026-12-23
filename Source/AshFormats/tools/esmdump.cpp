@@ -1,0 +1,238 @@
+// esmdump: inspection CLI for ESM/ESP files, built on AshFormats.
+//   esmdump stats  <file>...                 record counts per type
+//   esmdump cells  <file>                    list cells (name / grid / ref counts)
+//   esmdump cell   <file> <name|x,y>         dump one cell's references
+//   esmdump refnums <master> <plugin>        compare ref numbers of cells present in both (observation)
+//   esmdump world  <file>...                 load files in order into a WorldDatabase and summarise
+#include <cstdio>
+#include <cstdlib>
+#include <map>
+#include <set>
+#include <string>
+
+#include "ash/esm/EsmFile.h"
+#include "ash/esm/WorldDatabase.h"
+#include "ash/esm/WorldRecords.h"
+
+using namespace ash::esm;
+
+static bool loadOrDie(const char* path, EsmFile& f) {
+    EsmError err;
+    if (!f.load(path, err)) {
+        std::fprintf(stderr, "%s: %s (offset 0x%llx)\n", path, err.message.c_str(), (unsigned long long)err.offset);
+        return false;
+    }
+    return true;
+}
+
+static std::string cellKey(const Cell& c) {
+    if (c.isInterior()) return "i:" + toLowerAscii(c.name);
+    return "e:" + std::to_string(c.gridX) + "," + std::to_string(c.gridY);
+}
+
+static int cmdStats(int argc, char** argv) {
+    for (int i = 0; i < argc; ++i) {
+        EsmFile f;
+        if (!loadOrDie(argv[i], f)) return 1;
+        std::map<std::string, int> counts;
+        for (const Record& r : f.records()) counts[fourccToString(r.tag)]++;
+        const FileHeader& h = f.header();
+        std::printf("%s  version=%.2f type=%u records(header)=%u records(actual)=%zu\n", f.fileName().c_str(),
+                    h.version, h.fileType, h.recordCount, f.records().size() - 1);
+        for (const MasterRef& m : h.masters) std::printf("  master %s (%llu bytes)\n", m.name.c_str(), (unsigned long long)m.size);
+        for (auto& [k, v] : counts) std::printf("  %s %d\n", k.c_str(), v);
+    }
+    return 0;
+}
+
+static int cmdCells(const char* path) {
+    EsmFile f;
+    if (!loadOrDie(path, f)) return 1;
+    for (const Record& r : f.records()) {
+        if (r.tag != fourcc("CELL")) continue;
+        Cell c;
+        EsmError err;
+        if (!decodeCell(r, c, err)) {
+            std::fprintf(stderr, "%s\n", err.message.c_str());
+            return 1;
+        }
+        size_t persistent = 0;
+        for (auto& ref : c.refs) persistent += ref.persistent;
+        if (c.isInterior())
+            std::printf("interior  %-50s refs=%zu persistent=%zu\n", toUtf8(c.name).c_str(), c.refs.size(), persistent);
+        else
+            std::printf("exterior  (%4d,%4d) %-36s refs=%zu persistent=%zu region=%s\n", c.gridX, c.gridY,
+                        toUtf8(c.name).c_str(), c.refs.size(), persistent, c.region.c_str());
+    }
+    return 0;
+}
+
+static int cmdCell(const char* path, const std::string& which) {
+    EsmFile f;
+    if (!loadOrDie(path, f)) return 1;
+    int gx = 0, gy = 0;
+    bool byGrid = std::sscanf(which.c_str(), "%d,%d", &gx, &gy) == 2;
+    for (const Record& r : f.records()) {
+        if (r.tag != fourcc("CELL")) continue;
+        Cell c;
+        EsmError err;
+        if (!decodeCell(r, c, err)) continue;
+        bool match = byGrid ? (!c.isInterior() && c.gridX == gx && c.gridY == gy)
+                            : toLowerAscii(c.name) == toLowerAscii(which);
+        if (!match) continue;
+        std::printf("CELL '%s' flags=0x%x grid=(%d,%d) region='%s' refs=%zu\n", toUtf8(c.name).c_str(), c.flags,
+                    c.gridX, c.gridY, c.region.c_str(), c.refs.size());
+        for (const CellRef& ref : c.refs) {
+            std::printf("  #%-7u %c %-32s pos=(%9.2f %9.2f %8.2f) rot=(%5.2f %5.2f %5.2f) scale=%.2f", ref.refNum,
+                        ref.persistent ? 'P' : 'T', ref.baseId.c_str(), ref.pos[0], ref.pos[1], ref.pos[2],
+                        ref.rot[0], ref.rot[1], ref.rot[2], ref.scale);
+            if (ref.door) std::printf(" -> '%s' (%.0f %.0f %.0f)", ref.door->cell.c_str(), ref.door->pos[0], ref.door->pos[1], ref.door->pos[2]);
+            if (!ref.owner.empty()) std::printf(" owner=%s", ref.owner.c_str());
+            if (ref.lockLevel) std::printf(" lock=%d", *ref.lockLevel);
+            for (auto& u : ref.unknown) std::printf(" ?%s[%zu]", fourccToString(u.tag).c_str(), u.bytes.size());
+            std::printf("\n");
+        }
+    }
+    return 0;
+}
+
+// Observation: how does a plugin's CELL record refer to references that originate in its master?
+static int cmdRefnums(const char* masterPath, const char* pluginPath) {
+    EsmFile m, p;
+    if (!loadOrDie(masterPath, m) || !loadOrDie(pluginPath, p)) return 1;
+    std::map<std::string, Cell> masterCells;
+    for (const Record& r : m.records()) {
+        if (r.tag != fourcc("CELL")) continue;
+        Cell c;
+        EsmError err;
+        if (decodeCell(r, c, err)) masterCells[cellKey(c)] = std::move(c);
+    }
+    size_t shared = 0, pluginRefs = 0, highByteSet = 0, sameNumSameBase = 0, sameNumDiffBase = 0, newNum = 0;
+    std::map<uint32_t, size_t> highBytes;
+    for (const Record& r : p.records()) {
+        if (r.tag != fourcc("CELL")) continue;
+        Cell c;
+        EsmError err;
+        if (!decodeCell(r, c, err)) continue;
+        auto it = masterCells.find(cellKey(c));
+        for (const CellRef& ref : c.refs) {
+            ++pluginRefs;
+            highBytes[ref.refNum >> 24]++;
+            if (ref.refNum >> 24) ++highByteSet;
+        }
+        if (it == masterCells.end()) continue;
+        ++shared;
+        std::map<uint32_t, const CellRef*> byNum;
+        for (const CellRef& ref : it->second.refs) byNum[ref.refNum] = &ref;
+        for (const CellRef& ref : c.refs) {
+            auto hit = byNum.find(ref.refNum & 0xffffff);
+            if (hit == byNum.end()) ++newNum;
+            else if (toLowerAscii(hit->second->baseId) == toLowerAscii(ref.baseId)) ++sameNumSameBase;
+            else ++sameNumDiffBase;
+        }
+    }
+    std::printf("plugin refs=%zu, cells also in master=%zu, refs with high byte set=%zu\n", pluginRefs, shared, highByteSet);
+    for (auto& [hb, n] : highBytes) std::printf("  high byte %u: %zu refs\n", hb, n);
+    std::printf("in shared cells: refnum matches master ref with same base=%zu, different base=%zu, refnum not in master cell=%zu\n",
+                sameNumSameBase, sameNumDiffBase, newNum);
+    return 0;
+}
+
+// Observation: framing anomalies in CELL reference lists (NAM0 meaning, groups not ending in DATA,
+// unknown reference subrecords).
+static int cmdFraming(const char* path) {
+    EsmFile f;
+    if (!loadOrDie(path, f)) return 1;
+    std::map<std::string, size_t> nam0Pattern;
+    int shown = 0;
+    for (const Record& r : f.records()) {
+        if (r.tag != fourcc("CELL")) continue;
+        auto subs = r.subrecords();
+        size_t frmrTotal = 0, frmrBefore = 0, nam0 = 0;
+        bool seenNam0 = false, inRefs = false;
+        std::string cellName;
+        for (size_t i = 0; i < subs.size(); ++i) {
+            const Subrecord& s = subs[i];
+            if (!inRefs && s.tag == fourcc("NAME")) cellName = std::string(s.str());
+            if (s.tag == fourcc("FRMR")) {
+                if (inRefs && subs[i - 1].tag != fourcc("DATA") && subs[i - 1].tag != fourcc("NAM0")) {
+                    std::printf("non-DATA end in '%s': ", cellName.c_str());
+                    for (size_t j = (i >= 6 ? i - 6 : 0); j <= i; ++j) std::printf("%s ", fourccToString(subs[j].tag).c_str());
+                    std::printf("\n");
+                }
+                inRefs = true;
+                ++frmrTotal;
+                if (!seenNam0) ++frmrBefore;
+            }
+            if (s.tag == fourcc("NAM0")) {
+                seenNam0 = true;
+                nam0 = s.get<uint32_t>();
+            }
+        }
+        if (!seenNam0) continue;
+        size_t after = frmrTotal - frmrBefore;
+        std::string key = nam0 == after ? "nam0==after" : nam0 == frmrTotal ? "nam0==total" : nam0 > after ? "nam0>after" : "nam0<after";
+        nam0Pattern[key]++;
+        if (nam0 != after && shown++ < 12)
+            std::printf("cell '%s': refs=%zu before=%zu after=%zu NAM0=%zu\n", cellName.c_str(), frmrTotal, frmrBefore, after, nam0);
+    }
+    for (auto& [k, v] : nam0Pattern) std::printf("%s: %zu cells\n", k.c_str(), v);
+    for (const Record& r : f.records()) {
+        if (r.tag != fourcc("CELL")) continue;
+        Cell c;
+        EsmError err;
+        if (!decodeCell(r, c, err)) continue;
+        for (auto& ref : c.refs)
+            for (auto& u : ref.unknown)
+                std::printf("unknown %s[%zu] on ref #%u '%s' in '%s'\n", fourccToString(u.tag).c_str(), u.bytes.size(),
+                            ref.refNum, ref.baseId.c_str(), c.name.c_str());
+    }
+    return 0;
+}
+
+static int cmdWorld(int argc, char** argv) {
+    WorldDatabase db;
+    for (int i = 0; i < argc; ++i) {
+        std::string err;
+        if (!db.addFile(argv[i], err)) {
+            std::fprintf(stderr, "%s\n", err.c_str());
+            return 1;
+        }
+    }
+    if (std::getenv("ASH_LIST_LTEX"))
+        for (auto& [k, lt] : db.landTextures()) std::printf("ltex %u %u %s %s\n", k.first, k.second, lt.id.c_str(), lt.texture.c_str());
+    db.printSummary(stdout);
+    return 0;
+}
+
+int main(int argc, char** argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: esmdump stats|cells|cell|refnums|world <args>\n");
+        return 2;
+    }
+    std::string cmd = argv[1];
+    if (cmd == "stats") return cmdStats(argc - 2, argv + 2);
+    if (cmd == "cells") return cmdCells(argv[2]);
+    if (cmd == "cell" && argc >= 4) return cmdCell(argv[2], argv[3]);
+    if (cmd == "refnums" && argc >= 4) return cmdRefnums(argv[2], argv[3]);
+    if (cmd == "heights" && argc >= 7) {
+        // heights <esm> <cellX> <cellY> <vx> <vy>: world heights (raw * scale) in a 7x7 window.
+        std::string err;
+        WorldDatabase db;
+        if (!db.addFile(argv[2], err)) return 1;
+        const MergedLand* ml = db.findLand(std::atoi(argv[3]), std::atoi(argv[4]));
+        if (!ml) return 1;
+        auto h = accumulateHeights(ml->land);
+        int vx = std::atoi(argv[5]), vy = std::atoi(argv[6]);
+        for (int y = vy + 3; y >= vy - 3; --y) {
+            for (int x = vx - 3; x <= vx + 3; ++x)
+                if (x >= 0 && y >= 0 && x < kLandVerts && y < kLandVerts) std::printf("%7.0f", h[size_t(y) * kLandVerts + x] * kLandHeightScale);
+            std::printf("\n");
+        }
+        return 0;
+    }
+    if (cmd == "world") return cmdWorld(argc - 2, argv + 2);
+    if (cmd == "framing") return cmdFraming(argv[2]);
+    std::fprintf(stderr, "unknown command\n");
+    return 2;
+}

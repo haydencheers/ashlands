@@ -1,0 +1,210 @@
+# ESM / ESP data files
+
+Provenance:
+- Hex inspection of `Morrowind.esm`, `Tribunal.esm` and `Bloodmoon.esm` (Steam GOTY) using `tools/survey/esm-peek.ps1`.
+- Whole-file statistics from `tools/survey/subrecord-stats.ps1` (see [observations/subrecord-stats.md](observations/subrecord-stats.md)).
+
+Confidence tags are defined in [README.md](README.md).
+
+All integers are little-endian. Floats are IEEE-754 binary32.
+
+## 1. Container
+
+| Item | Layout | Conf |
+|---|---|---|
+| **File** | A sequence of records, back to back, starting at byte 0. The survey walked all three masters and ended exactly at end-of-file. | O→V |
+| **Record header** (16 bytes) | `char tag[4]`, `u32 dataSize`, `u32 unknown` (always 0 in the masters), `u32 flags` | O |
+| **Record data** | `dataSize` bytes containing a sequence of subrecords. These always ended exactly at `dataSize` in the masters. | O→V |
+| **Subrecord header** (8 bytes) | `char tag[4]`, `u32 size`, then `size` bytes of payload | O |
+| **Repeated subrecords** | Order matters, and tags repeat. In CELL, groups of subrecords describe successive references. | O |
+| **Strings** | Usually NUL-terminated. The NUL is counted in `size`. Some fixed-width fields are NUL-padded. Treat the payload as Windows-1252 and trim at the first NUL. | O / I (encoding) |
+
+### Record flags
+
+Values seen in the masters: `0x0`, `0x400`, `0x2000` and `0x2400`. The meaning of each bit is **U**. Candidate readings, to be confirmed by black-box testing in the original game:
+- `0x400` may mark a persistent reference.
+- `0x2000` may mark "blocked".
+
+Preserve flags verbatim.
+
+The first record of every file is `TES3`.
+
+## 2. TES3 file header
+
+| Sub | Layout | Conf |
+|---|---|---|
+| HEDR (300) | `f32 version` (1.20 for Morrowind, 1.30 for the expansions), `u32 fileType` (1 for all three masters; ESP value U), `char author[32]`, `char description[256]`, `u32 recordCount`. In all three masters the count equals the number of records after TES3. | O / V |
+| MAST (var) | Master file name. Zero or more, in order. | O |
+| DATA (8) | `u64` following each MAST. Believed to be the master's file size (U). | O |
+
+Observed: Tribunal and Bloodmoon each list `Morrowind.esm` as their only master.
+
+## 3. Record counts (test oracle)
+
+| File | Records after TES3 |
+|---|---|
+| Morrowind.esm | 48,295 |
+| Tribunal.esm | 9,999 |
+| Bloodmoon.esm | 10,775 |
+
+See `subrecord-stats.md` for the counts per type.
+
+## 4. Base objects (placeable)
+
+All placeable types carry `NAME` (the ID string, max observed 32 bytes including the NUL; IDs compare case-insensitively, **I**). Most also carry `MODL`, the model path relative to `meshes\`, max 32 bytes.
+
+| Type | Common subrecords seen | Notes |
+|---|---|---|
+| STAT | NAME, MODL | Static scenery |
+| ACTI | NAME, MODL, FNAM (display name), SCRI (script ID) | |
+| DOOR | NAME, MODL, FNAM, SCRI, SNAM, ANAM | SNAM/ANAM are sound IDs (I: open and close sounds) |
+| LIGH | NAME, MODL (may be 1 byte, i.e. empty: a light with no mesh), FNAM, ITEX, SCRI, SNAM, LHDT | See below |
+| CONT | NAME, MODL, FNAM, CNDT, FLAG, NPCO*, SCRI | NPCO is 36 bytes: `i32 count`, `char id[32]` (I) |
+| MISC, WEAP, ARMO, CLOT, BOOK, ALCH, INGR, APPA, LOCK, PROB, REPA | NAME, MODL, FNAM, ITEX (icon), a type-specific data subrecord, SCRI | The item data layout is specced in later docs |
+| NPC_, CREA | NAME, FNAM, MODL (CREA always; NPC_ only 277 of 3,049), NPDT, FLAG, NPCO*, AI* | Detailed spec later |
+| LEVC, LEVI | NAME, DATA, NNAM, INDX, then CNAM or INAM + INTV pairs | Leveled lists, placed like objects |
+| BODY | NAME, MODL, FNAM, BYDT | Body parts. Not placed directly. |
+
+### LHDT (24 bytes)
+
+Layout: `f32 weight`, `i32 value`, `i32 time`, `i32 radius`, `u8 r, g, b, a`, `u32 flags`.
+
+- **O:** the sizes.
+- **I:** the meanings. `time = -1` appears on non-carryable lights, which suggests infinite duration. `radius` takes values like 200 and 500. The colour byte order is RGBA: "big blue light" is `00 00 ff 00`.
+- **Flags (I, from public modding knowledge, to be checked visually):** 0x001 dynamic, 0x002 can carry, 0x004 negative, 0x008 flicker, 0x010 fire, 0x020 off by default, 0x040 flicker slow, 0x080 pulse, 0x100 pulse slow. The importer skips negative lights and hides off-by-default lights.
+
+## 5. CELL
+
+### 5.1 Header subrecords
+
+These come first, before any reference.
+
+| Sub | Layout | Conf |
+|---|---|---|
+| NAME | Cell name. Interiors have a unique name. Exteriors may have a name such as "Seyda Neen", or an empty string (size 1). | O |
+| DATA (12) | `u32 flags`, `i32 gridX`, `i32 gridY` | O |
+| — flags bit 0 (0x1) | Interior. Every interior seen has it, and no exterior seen has it. | I→V (test) |
+| — other bits | Exterior "Seyda Neen" has flags 0x46. Interiors seen have 0x5. Candidates: 0x2 has water, 0x4 illegal to sleep, 0x40 unknown. | U |
+| — grid | Exterior: cell coordinates. A reference in cell (-2,-9) sits at world (-14711, -71600), which supports a **cell size of 8192 units**: `floor(x/8192) = gridX`. Interior: the two words hold unrelated values (fog colour and fog density are seen there), so ignore them. | O / V (test: exterior refs fall inside their grid square, with tolerance) |
+| RGNN | Region ID (exteriors) | O |
+| NAM5 (4) | Exterior map colour (I) | O |
+| WHGT (4) | `f32` water height (interiors) | O / I |
+| INTV (4) | `i32` water height (interiors; an older encoding, I). It sits in the same position as WHGT. | O / I |
+| AMBI (16) | `u32 ambientRGBA`, `u32 sunlightRGBA`, `u32 fogRGBA`, `f32 fogDensity` (interiors) | O / I |
+| NAM0 (4) | `u32`. Appears at most once per cell, between references or as the last subrecord. **Count hypothesis refuted:** NAM0 equals the number of references after it in only 862 of 2,654 cells. In the expansions it can be large when the record lists no references at all (Tribunal "Seyda Neen": 0 refs, NAM0 = 302). **Observed invariant:** NAM0 ≥ number of references after it, in every cell of all three masters. It behaves like a per-cell counter that includes the master's references. Exact meaning: U. References before NAM0 are treated as persistent (I, unproven). | O / V (invariant) / U (meaning) |
+
+### 5.2 References
+
+The reference list starts after the header subrecords. Each reference begins with FRMR.
+
+| Sub | Layout | Conf |
+|---|---|---|
+| FRMR (4) | `u32` reference number. Unique within a cell in the masters (to be tested). All observed values are < 2²⁴. In plugins, the high byte may carry a master index (U). | O |
+| NAME | Base object ID | O |
+| UNAM (1) | Seen once in the masters: ref #57329, `active_de_p_bed_04`, in "Balmora, Caius Cosades' House". Meaning U. | O |
+| XSCL (4) | `f32` scale (values like 1.2) | O / I |
+| ANAM | Owner NPC ID | O / I |
+| BNAM | Global variable ID, for ownership (I) | O / U |
+| CNAM + INDX | Owner faction ID and required rank (`i32`) | O / I |
+| XSOL | Soul gem contents: a creature ID (I) | O |
+| XCHG (4) | `f32` enchantment charge (I) | O |
+| INTV (4) | `i32` health or uses remaining (I) | O |
+| NAM9 (4) | `i32`, usually 1. Stack count or gold value (I) | O |
+| DODT (24) | Door destination: `f32 pos[3]`, `f32 rot[3]` | O |
+| DNAM | Destination interior cell name. When absent with DODT present, the destination is an exterior, found from the DODT position. | O / I |
+| FLTV (4) | `i32` lock level (values like 100) | O / I |
+| KNAM | Key item ID | O |
+| TNAM | Trap spell ID | O / I |
+| DATA (24) | `f32 pos[3]` in world units, `f32 rot[3]` in radians. Every reference **ends** with DATA. | O / V (test) |
+
+**Rotation (§5.3).** Values are multiples of π/4 and similar, so they are radians (O). See §5.3 for the convention.
+
+**Coordinates.** Exterior positions are absolute world coordinates, not offsets within the cell (O: the Seyda Neen refs are at about −14k, −71k). Interior positions are local to the interior.
+
+**Framing (V).** Every reference group ends with DATA, followed by the next FRMR, NAM0 or the end of the record. Every subrecord inside a reference group in the masters is one of those listed above.
+
+**Cross-file references (O, `esmdump refnums`).**
+- Tribunal and Bloodmoon contain CELL records for 25 and 23 cells that also exist in Morrowind.esm. In those records they only **add** references (4 and 6 respectively). None of their reference numbers match a Morrowind reference in the same cell.
+- Some of those CELL records carry no references at all, only header data. Tribunal's "Seyda Neen" record has a header and NAM0 only.
+- All FRMR values in all three masters have a zero high byte.
+- How a plugin overrides or deletes a master's reference is still **U**. The merge rule "same cell + same ref number → replace" is a hypothesis that needs sample ESPs.
+
+**ESP-only features.** Deleted records, deleted or moved references, and similar are **U** until we have sample plugins. The reader must tolerate unknown subrecords inside a reference group: keep them as raw bytes and do not fail.
+
+### 5.3 Reference rotation convention
+
+The rotation matrix for DATA `rot = (x, y, z)` is, in the as-stored convention of spec/nif.md §8 (v' = M·v, right-handed, x east, y north, z up):
+
+`M = Rx(−x) · Ry(−y) · Rz(−z)`, where `Ra(θ)` is the standard counter-clockwise rotation about axis a. Implemented as `ash::esm::refRotationMatrix`.
+
+| Part | Conf | Evidence (`tests/test_esm.cpp`) |
+|---|---|---|
+| Angles are negated: positive z turns an object **clockwise** seen from above | V | (1) Load-door arrivals: the direction from the exterior door to the arrival point matches facing `(sin z, cos z)` in 948 of 1,192 cases, against 244 for the opposite sign. (2) Per door model, the arrival point in the door's local frame is consistent (mean resultant length 0.894 over 38 models) with clockwise rotation, against 0.300 with counter-clockwise. |
+| Same sign for x and y | V | Tilted rocks and flora on slopes: the object up-axis is closer to the terrain normal with negated angles under every axis order. |
+| Order X·Y·Z (z applied first) | I | Terrain-slope oracle: X·Y·Z is best (22.6% within 10°) but Y·X·Z is close (21.4%). Visual check passed: the Seyda Neen gangplank `ex_ship_plank` (rot 0.35, 6.14, 5.05) meets both the dock and the ship deck in UE. |
+
+Door destinations (DODT) use the same angles. For the player, `rot.z` is the yaw: facing `(sin z, cos z)`.
+
+## 6. LAND (terrain, one per exterior cell)
+
+| Sub | Size | Layout | Conf |
+|---|---|---|---|
+| INTV | 8 | `i32 gridX`, `i32 gridY` | O |
+| DATA | 4 | `u32` flags saying which data is present (I). Value 7 seen. | O / U |
+| VNML | 12,675 | 65×65 × 3 `i8` normals (x, y, z) | O / I |
+| VHGT | 4,232 | `f32 baseOffset`, then 65×65 `i8` deltas, then 3 bytes padding (4 + 4225 + 3) | O |
+| WNAM | 81 | 9×9 `i8` low-resolution heights (I: world map or distant land) | O |
+| VCLR | 12,675 | 65×65 × 3 `u8` vertex colours (RGB) | O / I |
+| VTEX | 512 | 16×16 `u16` texture indices | O |
+
+The 65×65 grid spans 8192 units, so it has 64 quads of 128 units each, and the edge rows are shared with neighbouring cells (I).
+
+### Height decoding
+
+**H1 (V):** Heights accumulate from the deltas: along each row from the row-start value, and row starts accumulate down column 0, starting at `baseOffset`.
+- Index `y*65 + x` puts x to the east and y to the north.
+- Verified: shared edges match **exactly** for all 1,247 east-west and 1,249 north-south neighbouring LAND pairs in Morrowind.esm.
+
+**Vertical scale (V): world height = (baseOffset + accumulated deltas) × 8.** The base offset is scaled with the deltas (`kLandHeightScale`).
+- Oracle (`land_height_scale_from_flora`): 41,630 flora statics in Morrowind.esm, compared with the bilinear terrain height under them. Median \|z − terrain\| is 87 units for S = 8, against 156 for S = 6 and 208 for S = 10.
+- `land_height_offset_variants`: scaling the base offset (8·(base+sum)) gives a median of 88. Leaving it unscaled (base + 8·sum) gives 745.
+- Visual check: in UE, the coastline at Seyda Neen matches the water plane at height 0, and buildings sit on the ground.
+
+Many shore vertices are exactly 0, at sea level.
+
+**VNML (O/V):** 65×65 normals (x, y, z) as `i8`. Every vector has length ≈ 127 (100%), on the same grid as the heights.
+
+**VCLR (V):** 65×65 RGB on the same grid. Colours match exactly across 99.7% of east seams.
+
+The terrain vertex spacing is 128 units. Vertex (x, y) of cell (gx, gy) is at (gx·8192 + 128x, gy·8192 + 128y).
+
+### VTEX
+
+**H2 (I, supported):** the value is the LTEX index + 1, and 0 means the default texture.
+- In Morrowind.esm the maximum VTEX value is 107, and the LTEX indices run 0–106. In Bloodmoon.esm the maximum is 39, with indices 0–38. Both are consistent with H2, and with H5: indices are per file.
+- Tribunal.esm has no textured LAND.
+
+**H3 storage order (V): 4×4 blocks of 4×4 tiles.**
+- Stored index i maps to block b = i / 16 (bx = b % 4, by = b / 4) and in-block j = i % 16 (jx = j % 4, jy = j / 4). Tile x = 4bx + jx (east), y = 4by + jy (north). Implemented as `landTextureAt`.
+- Oracle (`land_vtex_layout`): same texture across east cell seams 65.5% with the blocked layout, against 35.0% row-major. Neighbour agreement inside cells is 67.6% against 63.9%.
+- Visual check: roads and sand follow the village and the shore in UE.
+
+**Tile extent (I):** each of the 16×16 tiles covers 4×4 terrain quads (512 units). The importer blends tiles at their edges (docs/importer.md). How the original blends is not reproduced exactly (remaster).
+
+## 7. LTEX
+
+| Sub | Layout | Conf |
+|---|---|---|
+| NAME | ID | O |
+| INTV (4) | `u32` index, referenced from VTEX | O / I |
+| DATA | Texture file name (`.tga` extension in the data; the archives hold `.dds`, so substitute the extension, I) | O |
+
+## 8. REGN
+
+| Sub | Layout | Conf |
+|---|---|---|
+| NAME, FNAM | ID, display name | O |
+| WEAT | 8 or 10 bytes. Weather chances, one `u8` per weather type. 10 bytes in the expansions (I: adds snow and blizzard). | O / I |
+| BNAM | Sleep creature leveled list (I) | O |
+| CNAM (4) | Map colour RGBA | O / I |
+| SNAM (33) | `char sound[32]`, `u8 chance` | O |

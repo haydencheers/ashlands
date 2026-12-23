@@ -1,0 +1,24 @@
+# Build output
+/build/
+/out/
+Source/AshFormats/build/
+
+# Unreal (project will live under /Ashlands)
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+.vs/
+*.sln
+*.VC.db
+
+# Never commit original game data or converted originals
+*.esm
+*.esp
+*.bsa
+
+# Assets imported from the original game data are derived from copyrighted files: never commit or
+# distribute them (PLAN.md §1). Regenerate with the AshImport commandlet.
+Ashlands/Content/Morrowind/
+Ashlands/Plugins/*/Binaries/
+Ashlands/Plugins/*/Intermediate/

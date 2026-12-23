@@ -376,17 +376,58 @@ They play non-spatially (in the listener's head), at volume 0.45–0.7 and pitch
 **Looked at** in Seyda Neen at 6, 6.5, 9, 12, 17.5, 18.3, 18.8, 21 and 1 h: pink dawn, long morning and evening shadows, warm late afternoon, a dim blue hour after sunset, moonlit night with lamps standing out.
 
 **Not yet:**
-- weather (REGN/WTHR) and clouds;
+- clouds and precipitation (weather itself is in §10.2);
 - stars, and the two moons Masser and Secunda as visible bodies with phases;
 - NPC schedules by hour;
 - exterior lamps that switch on at night (they are always on);
 - the dusk blue hour is darker than full night and may want more light.
 
+### 10.2 Weather (exteriors)
+
+**Region:** the importer takes the region of the area's centre cell (CELL RGNN → REGN, spec/esm.md §8) and stores on `AshSky`:
+- its weather chances;
+- its ambient sounds with their chances;
+- the weather loop sounds and the four thunder claps.
+
+Seyda Neen is in the Bitter Coast Region: clear 10, cloudy 60, foggy 10, rain 10, thunder 10.
+
+**Changes** (remaster rules, I):
+- On loading, a weather is rolled from the chances.
+- A new one is rolled every 20 game hours (`WeatherChangeHours`) and blended in over 1 game hour (`WeatherBlendHours`).
+- `Ash.Weather [name|index] [now]` shows or sets it.
+
+**Looks** (tuned by eye on Seyda Neen at noon, I): each weather scales the sun and moon (`Sun`) and the sky light (`Sky`), adds an exposure offset, and sets the height fog's density and inscattering colour. The fog colour dims at night with the twilight band.
+
+| Weather | Sun | Sky | Fog | Fog colour | Exposure | Loop |
+|---|---|---|---|---|---|---|
+| Clear | 1 | 1 | 0.02 | blue-grey | 0 | — |
+| Cloudy | 0.6 | 0.9 | 0.03 | grey | 0 | — |
+| Foggy | 0.35 | 0.85 | 0.25 | light grey | 0 | — |
+| Overcast | 0.25 | 0.75 | 0.06 | grey | −0.3 | — |
+| Rain | 0.15 | 0.6 | 0.09 | dark grey-blue | −0.5 | `Rain` |
+| Thunder | 0.08 | 0.5 | 0.11 | darker | −0.7 | `rain heavy`, claps (`Thunder0`–`3`) every 8–25 s with a lightning flash |
+| Ash | 0.3 | 0.6 | 0.3 | brown | −0.3 | `Ashstorm` |
+| Blight | 0.3 | 0.6 | 0.3 | red-brown | −0.3 | `Ashstorm` (no blight sound exists) |
+| Snow | 0.35 | 0.9 | 0.12 | white | 0 | — |
+| Blizzard | 0.15 | 0.8 | 0.4 | white | 0 | `Ashstorm` |
+
+**Weather sounds:**
+- Loops are non-spatial, at 0.8 × the weather's share of the blend. They are created 2 s after the level starts, once the audio device exists. Checked: thunder → clear takes heavy rain from 0.8 to 0.4 halfway, then to 0.
+- Region sounds: every 15–45 s, each region sound's chance is rolled in a random order and the first hit plays at volume 0.5 (Bitter Coast: calm wind, wind in the trees).
+
+**Not yet:**
+- clouds (a volumetric cloud layer);
+- rain, snow and ash particles;
+- wet surfaces;
+- the original's weather transition and timing values (Morrowind.ini, not read);
+- weather in areas that span several regions (only the centre cell's region is used);
+- dimming the weather loops indoors (interiors have no `AshSky`, so no weather sound plays there; that matches the original for most interiors).
+
 ## 11. Known gaps and next steps
 
 1. **More animation and AI:** running, pathfinding and schedules, greeting the player, `Sound:` text keys, voices, female and beast overrides.
 2. **Doors:** load doors work with sound and a fade (§9.4), and `-WithInteriors` imports what they lead to; locks and opening animations are still missing.
-3. **Lighting:** exterior weather (REGN/WTHR; time of day is in §10.1); interior values are checked on five Seyda Neen-area cells, so check Daedric ruins, Dwemer ruins and strongholds next.
+3. **Lighting:** clouds and precipitation particles (time of day §10.1, weather §10.2); interior values are checked on five Seyda Neen-area cells, so check Daedric ruins, Dwemer ruins and strongholds next.
 4. **World scale:** World Partition for the whole map (1,540 land cells). The current levels are plain.
 5. **Water:** animated texture, a proper water material, and interior water levels (CELL WHGT).
 6. **The leak gate (PLAN.md §1):** a check that no generated asset under `Content/Morrowind` ever ships.

@@ -273,6 +273,8 @@ The terrain vertex spacing is 128 units. Vertex (x, y) of cell (gx, gy) is at (g
 | CNAM (4) | Map colour RGBA | O / I |
 | SNAM (33) | `char sound[32]`, `u8 chance` | O |
 
+**WEAT order** (I, from the record contents: Red Mountain is 100% in the blight slot, the Ashlands put 30% in the ash slot): clear, cloudy, foggy, overcast, rain, thunder, ash, blight, then snow and blizzard in the 10-byte expansion form (`ash::esm::Weather`). All 16 regions (Morrowind, Tribunal, Bloodmoon) sum to 100, and all 172 region sounds resolve (test `region_weather_and_sounds`).
+
 ### 4.7 AI_W: wander package (NPC_, CREA)
 
 | Offset | Size | Field | Confidence |

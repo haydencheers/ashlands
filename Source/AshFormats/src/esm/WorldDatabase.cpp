@@ -214,3 +214,10 @@ void WorldDatabase::printSummary(std::FILE* out) const {
 }
 
 }  // namespace ash::esm
+
+namespace ash::esm {
+const Region* WorldDatabase::findRegion(std::string_view id) const {
+    auto it = regions_.find(toLowerAscii(id));
+    return it == regions_.end() ? nullptr : &it->second;
+}
+}  // namespace ash::esm

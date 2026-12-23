@@ -444,3 +444,27 @@ TEST(door_and_light_sounds_resolve) {
     CHECK_EQ(missing, size_t(0));
     CHECK(doorSounds > 0 && lightSounds > 0);
 }
+
+// spec/esm.md §8: REGN weather chances add up to 100 in every region, in the order of ash::esm::Weather, and region
+// sounds resolve. Bitter Coast: clear 10, cloudy 60, foggy 10, rain 10, thunder 10.
+TEST(region_weather_and_sounds) {
+    REQUIRE_DATA();
+    ash::esm::WorldDatabase db;
+    std::string err;
+    for (const char* n : {"Morrowind.esm", "Tribunal.esm", "Bloodmoon.esm"}) db.addFile(ashtest::dataDir() + "/" + n, err);
+    const auto* bc = db.findRegion("bitter coast region");
+    CHECK(bc && bc->weatherChances.size() >= 8);
+    if (!bc || bc->weatherChances.size() < 8) return;
+    using W = ash::esm::Weather;
+    CHECK(bc->weatherChances[size_t(W::Cloudy)] == 60 && bc->weatherChances[size_t(W::Rain)] == 10 && bc->weatherChances[size_t(W::Ash)] == 0);
+    size_t bad = 0, sounds = 0, missing = 0;
+    for (const auto& [id, r] : db.regions()) {
+        int sum = 0;
+        for (uint8_t c : r.weatherChances) sum += c;
+        if (sum != 100) { ++bad; std::printf("    %s: weather sums to %d (%zu bytes)\n", r.id.c_str(), sum, r.weatherChances.size()); }
+        for (const auto& s : r.sounds) { ++sounds; missing += !db.findSound(s.sound); }
+    }
+    std::printf("    regions %zu, region sounds %zu, missing %zu\n", db.regions().size(), sounds, missing);
+    CHECK_EQ(bad, size_t(0));
+    CHECK_EQ(missing, size_t(0));
+}

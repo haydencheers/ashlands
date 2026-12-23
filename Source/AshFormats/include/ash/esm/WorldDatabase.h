@@ -59,6 +59,7 @@ public:
     const BaseObject* findBase(std::string_view id) const;
     const RaceData* findRace(std::string_view id) const;
     const SoundData* findSound(std::string_view id) const;
+    const Region* findRegion(std::string_view id) const;
     // GMST game settings (spec §4.10); the default when absent or of another type.
     float gameFloat(std::string_view name, float def) const;
     int32_t gameInt(std::string_view name, int32_t def) const;

@@ -1580,7 +1580,27 @@ UWorld* FAshImporter::ImportExterior(int32 MinX, int32 MinY, int32 MaxX, int32 M
 		Clock->PostProcess = PP;
 	}
 	Clock->Apply(Clock->StartHour);
-	World->SpawnActor<AExponentialHeightFog>();
+	// Weather (docs/importer.md "Weather"): the region of the area's centre cell (REGN, spec/esm.md §8).
+	Clock->Fog = World->SpawnActor<AExponentialHeightFog>();
+	if (const ash::esm::MergedCell* CC = Db.findExterior((MinX + MaxX) / 2, (MinY + MaxY) / 2))
+		if (const ash::esm::Region* Rg = Db.findRegion(CC->header.region))
+		{
+			Clock->RegionName = ToF(Rg->name.empty() ? Rg->id : Rg->name);
+			Clock->WeatherChances.Init(0, int32(EAshWeather::Count));
+			for (size_t I = 0; I < Rg->weatherChances.size() && I < size_t(EAshWeather::Count); ++I) Clock->WeatherChances[int32(I)] = Rg->weatherChances[I];
+			for (const ash::esm::RegionSound& RS : Rg->sounds)
+				if (USoundWave* W = ImportSound(RS.sound)) { Clock->RegionSounds.Add(W); Clock->RegionSoundChances.Add(RS.chance); }
+		}
+	// Weather loops (I: the SOUN ids the weather would use; Blight and the snow weathers reuse the ash storm wind).
+	{
+		const char* Loops[] = {nullptr, nullptr, nullptr, nullptr, "Rain", "rain heavy", "Ashstorm", "Ashstorm", nullptr, "Ashstorm"};
+		Clock->WeatherLoops.Init(nullptr, int32(EAshWeather::Count));
+		for (int32 I = 0; I < int32(EAshWeather::Count); ++I)
+			if (Loops[I])
+				if (USoundWave* W = ImportSound(Loops[I])) { W->bLooping = true; Clock->WeatherLoops[I] = W; }
+		for (const char* T : {"Thunder0", "Thunder1", "Thunder2", "Thunder3"})
+			if (USoundWave* W = ImportSound(T)) Clock->ThunderSounds.Add(W);
+	}
 
 	// A start point and a camera: above the area centre, set back to the south, looking down at it.
 	const int32 CX = (MinX + MaxX) / 2, CY = (MinY + MaxY) / 2;

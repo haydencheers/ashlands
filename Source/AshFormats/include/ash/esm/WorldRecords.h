@@ -118,6 +118,8 @@ struct SoundData {
 };
 ASH_API bool decodeSound(const Record& r, SoundData& out);
 
+// REGN weather (spec §8): Region::weatherChances, in percent, in this order; Morrowind.esm stores the first 8, Bloodmoon 10.
+enum class Weather : uint8_t { Clear, Cloudy, Foggy, Overcast, Rain, Thunder, Ash, Blight, Snow, Blizzard, Count };
 // SNDG (spec §4.9): which sound a creature makes for an event.
 enum class SoundGenType : int32_t { LeftFoot = 0, RightFoot = 1, SwimLeft = 2, SwimRight = 3, Moan = 4, Roar = 5, Scream = 6, Land = 7 };
 struct SoundGenData {

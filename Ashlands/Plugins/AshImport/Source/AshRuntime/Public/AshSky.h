@@ -13,6 +13,10 @@ class UDirectionalLightComponent;
 class USkyLightComponent;
 class UExponentialHeightFogComponent;
 
+// Order of REGN WEAT (spec/esm.md §8).
+UENUM()
+enum class EAshWeather : uint8 { Clear, Cloudy, Foggy, Overcast, Rain, Thunder, Ash, Blight, Snow, Blizzard, Count UMETA(Hidden) };
+
 UCLASS()
 class ASHRUNTIME_API UAshClockSubsystem : public UGameInstanceSubsystem
 {
@@ -67,8 +71,32 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ash|Sky") TObjectPtr<AActor> SkyLight;
 	UPROPERTY(EditAnywhere, Category = "Ash|Sky") TObjectPtr<AActor> PostProcess;
 
+	// Weather (docs/importer.md "Weather"). Indexed by EAshWeather; chances from the level's REGN (percent).
+	UPROPERTY(EditAnywhere, Category = "Ash|Weather") TArray<uint8> WeatherChances;
+	UPROPERTY(EditAnywhere, Category = "Ash|Weather") TArray<TObjectPtr<class USoundBase>> WeatherLoops;
+	UPROPERTY(EditAnywhere, Category = "Ash|Weather") TArray<TObjectPtr<class USoundBase>> ThunderSounds;
+	UPROPERTY(EditAnywhere, Category = "Ash|Weather") TArray<TObjectPtr<class USoundBase>> RegionSounds;
+	UPROPERTY(EditAnywhere, Category = "Ash|Weather") TArray<uint8> RegionSoundChances;
+	UPROPERTY(EditAnywhere, Category = "Ash|Weather") FString RegionName;
+	UPROPERTY(EditAnywhere, Category = "Ash|Weather") float WeatherChangeHours = 20.f;
+	UPROPERTY(EditAnywhere, Category = "Ash|Weather") float WeatherBlendHours = 1.f;
+	UPROPERTY(EditAnywhere, Category = "Ash|Sky") TObjectPtr<AActor> Fog;
+
+	void ForceWeather(int32 W, bool bInstant);
+	int32 GetWeather() const { return Current; }
+	int32 GetNextWeather() const { return Next; }
+
 	void Apply(float Hour);
 
 private:
 	float LastCaptureHour = -100.f;
+	int32 PickWeather() const;
+	void UpdateWeather(float DeltaTime, float GameHours);
+	void UpdateWeatherSounds(float DeltaTime);
+	int32 Current = 0, Next = 0;
+	float Blend = 1.f;                 // 0 at Current, 1 at Next
+	float HoursToChange = 0.f;
+	float LastClockHour = -1.f;
+	float ThunderTimer = 8.f, FlashTime = 0.f, RegionSoundTimer = 20.f, SinceBegin = 0.f;
+	UPROPERTY() TArray<TObjectPtr<class UAudioComponent>> LoopComponents;
 };

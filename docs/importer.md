@@ -620,6 +620,10 @@ Every other function returns 0 and is logged once; `Ash.Scripts` lists counts. S
 
 **Journal window (J):** two pages. Journal lists every entry under its in-game date, counted from 16 Last Seed (Day 1). Quests groups entries by quest name (from the quest-name entries in the data), active quests first, then finished ones. J, Escape or Close shuts it; Tab switches pages.
 
+**Activation by script:** a script takes over activation only if it uses the OnActivate function as a whole word; message text such as `^ActionActivate` does not count (this had handed the Census Office captain to his message script, so he could not be talked to). Message boxes replace `^ActionActivate`, `^ActionJournal` and similar with the bound key (E, J).
+
+**Opening sequence status:** Sellus Gravius greets with "Who are you? Where are your papers?". The rest of the Census Office needs voice lines (`Say`, `SayDone`), item counts (M3: the papers, Fargoth's ring in the barrel) and the character-creation menus (M4).
+
 **Starting topics:** a new player knows only topics learned from links. The general topics ("latest rumors", "little advice", "my trade" and so on) are added by the Census Office captain's result script at the end of character creation (O, Morrowind.esm), so nothing seeds them here.
 
 **Commands:** `Ash.Talk <id>`, `Ash.Ask <topic>`, `Ash.Choose <n>`, `Ash.Goodbye`, `Ash.Journal` (log), `Ash.JournalWindow [quests]`, `Ash.Face <id> [cm]` (stand in front of a reference).

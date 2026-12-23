@@ -59,8 +59,37 @@ void UAshMessageSubsystem::EnsureOverlay()
 	GEngine->GameViewport->AddViewportWidgetContent(O, 50);
 }
 
-void UAshMessageSubsystem::Show(const FString& InText, const TArray<FString>& Buttons)
+// Key placeholders in message text: "^ActionActivate" and the like name a control (O: CharGen scripts). They become
+// the key bound here (AshPlayer.cpp, AshDoors.cpp); unknown actions just lose the "^Action" prefix.
+static FString ExpandActionKeys(const FString& In)
 {
+	static const TPair<const TCHAR*, const TCHAR*> Keys[] = {
+		{TEXT("Activate"), TEXT("E")}, {TEXT("Journal"), TEXT("J")}, {TEXT("Jump"), TEXT("Space")}, {TEXT("Run"), TEXT("Shift")},
+		{TEXT("MoveForward"), TEXT("W")}, {TEXT("MoveBack"), TEXT("S")}, {TEXT("MoveLeft"), TEXT("A")},
+		{TEXT("MoveRight"), TEXT("D")}};
+	FString Out;
+	int32 I = 0;
+	while (I < In.Len())
+	{
+		if (In.Mid(I, 7).Equals(TEXT("^Action"), ESearchCase::IgnoreCase))
+		{
+			int32 J = I + 7;
+			while (J < In.Len() && FChar::IsAlnum(In[J])) ++J;
+			const FString Name = In.Mid(I + 7, J - I - 7);
+			const TCHAR* Key = nullptr;
+			for (const auto& K : Keys) if (Name.Equals(K.Key, ESearchCase::IgnoreCase)) Key = K.Value;
+			Out += Key ? FString(Key) : Name;
+			I = J;
+			continue;
+		}
+		Out.AppendChar(In[I++]);
+	}
+	return Out;
+}
+
+void UAshMessageSubsystem::Show(const FString& RawText, const TArray<FString>& Buttons)
+{
+	const FString InText = ExpandActionKeys(RawText);
 	UE_LOG(LogAshMessages, Display, TEXT("MessageBox \"%s\" (%d buttons)"), *InText, Buttons.Num());
 	if (Buttons.Num() == 0)
 	{

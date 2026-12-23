@@ -317,7 +317,7 @@ void UAshScriptSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Library->addDatabase(*Db);
 	for (const auto& [Name, V] : Db->globals()) Globals[Name] = std::isnan(V) ? 0.0 : double(V);
 	for (const auto& [Id, Rec] : Db->scripts())
-		if (Lower(Rec.source).find("onactivate") != std::string::npos) ActivatingScripts.Add(FName(*ToF(Lower(Id))));
+		if (MentionsOnActivate(Lower(Rec.source))) ActivatingScripts.Add(FName(*ToF(Lower(Id))));
 	delete Host;
 	// Dialogue: every master's DIAL/INFO merged in load order (spec/dialogue.md §5).
 	Dialogue = std::make_unique<ash::dialogue::DialogueDatabase>();
@@ -427,6 +427,20 @@ UAshReferenceComponent* UAshScriptSubsystem::FindActivationTarget(APlayerControl
 		if (!Best || Score > BestScore) { Best = R; BestScore = Score; }
 	}
 	return Best;
+}
+
+// Whether a script uses the OnActivate function: the whole word, so message text such as "^ActionActivate" does not count.
+// (Comments and strings that name it still count; none in the masters do, O.)
+bool UAshScriptSubsystem::MentionsOnActivate(const std::string& LowerSource)
+{
+	for (size_t P = LowerSource.find("onactivate"); P != std::string::npos; P = LowerSource.find("onactivate", P + 1))
+	{
+		const auto Ident = [](char C) { return std::isalnum(static_cast<unsigned char>(C)) || C == '_'; };
+		const bool Before = P > 0 && Ident(LowerSource[P - 1]);
+		const bool After = P + 10 < LowerSource.size() && Ident(LowerSource[P + 10]);
+		if (!Before && !After) return true;
+	}
+	return false;
 }
 
 bool UAshScriptSubsystem::HandlesActivation(const UAshReferenceComponent* R) const

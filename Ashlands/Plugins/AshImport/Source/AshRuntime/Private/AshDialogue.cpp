@@ -358,9 +358,10 @@ static FAutoConsoleCommandWithWorldAndArgs GAshTalkCmd(TEXT("Ash.Talk"), TEXT("A
 		UAshReferenceSubsystem* R = UAshReferenceSubsystem::Get(W);
 		UAshDialogueSubsystem* D = DialogueOf(W);
 		if (!R || !D || !A.Num()) return;
-		const TArray<UAshReferenceComponent*> Found = R->Find(FName(*A[0].ToLower()));
+		const FString Id = FString::Join(A, TEXT(" ")).ToLower();
+		const TArray<UAshReferenceComponent*> Found = R->Find(FName(*Id));
 		if (Found.Num()) D->Start(Found[0]);
-		else UE_LOG(LogAshDialogue, Display, TEXT("No loaded reference '%s'"), *A[0]);
+		else UE_LOG(LogAshDialogue, Display, TEXT("No loaded reference '%s'"), *Id);
 	}));
 static FAutoConsoleCommandWithWorldAndArgs GAshJournalCmd(TEXT("Ash.Journal"), TEXT("Ash.Journal: list journal entries"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* W)
@@ -389,10 +390,13 @@ static FAutoConsoleCommandWithWorldAndArgs GAshFaceCmd(TEXT("Ash.Face"), TEXT("A
 		UAshReferenceSubsystem* R = UAshReferenceSubsystem::Get(W);
 		APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
 		if (!R || !PC || !PC->GetPawn() || !A.Num()) return;
-		const TArray<UAshReferenceComponent*> Found = R->Find(FName(*A[0].ToLower()));
-		if (!Found.Num()) { UE_LOG(LogAshDialogue, Display, TEXT("No loaded reference '%s'"), *A[0]); return; }
+		TArray<FString> Words = A;
+		float Dist = 150.f;
+		if (Words.Num() > 1 && Words.Last().IsNumeric()) Dist = FCString::Atof(*Words.Pop());
+		const FString Id = FString::Join(Words, TEXT(" ")).ToLower();
+		const TArray<UAshReferenceComponent*> Found = R->Find(FName(*Id));
+		if (!Found.Num()) { UE_LOG(LogAshDialogue, Display, TEXT("No loaded reference '%s'"), *Id); return; }
 		const AActor* T = Found[0]->GetOwner();
-		const float Dist = A.Num() > 1 ? FCString::Atof(*A[1]) : 150.f;
 		const FVector At = T->GetActorLocation() + T->GetActorForwardVector() * Dist + FVector(0, 0, 60);
 		PC->GetPawn()->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
 		const FRotator Look = (T->GetActorLocation() + FVector(0, 0, 40) - (At + FVector(0, 0, 60))).Rotation();

@@ -47,6 +47,7 @@ public:
 	// engine does nothing else unless the script calls Activate.
 	bool HandleActivation(UAshReferenceComponent* R);
 	bool HandlesActivation(const UAshReferenceComponent* R) const;
+	static bool MentionsOnActivate(const std::string& LowerSource);
 
 	// Script-visible state.
 	TMap<FString, int32> Journal;         // quest id (lower case) -> index

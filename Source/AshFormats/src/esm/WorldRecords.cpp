@@ -108,6 +108,14 @@ bool decodeBaseObject(const Record& r, BaseObject& out) {
                 case T("CNAM"): a.cls = s.str(); break;
                 case T("FLAG"): s.read(a.flags); break;
                 case T("XSCL"): s.read(a.scale); break;
+                case T("AI_W"):
+                    if (!a.wanders && s.data.size() >= 13) {
+                        a.wanders = true;
+                        a.wanderDistance = s.get<int16_t>(0);
+                        a.wanderDuration = s.get<int16_t>(2);
+                        for (int i = 0; i < 8; ++i) a.idleChances[i] = s.data[size_t(5 + i)];
+                    }
+                    break;
                 case T("NPCO"):
                     if (s.data.size() >= 4) {
                         int32_t count = s.get<int32_t>(0);

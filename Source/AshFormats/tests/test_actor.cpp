@@ -348,3 +348,39 @@ TEST(actor_heights_vs_terrain) {
     CHECK(!q.groundBelow(1025, 2005, 100, 200));  // outside the scaled square
     CHECK(!q.groundBelow(1015, 2005, 20, 200));   // ray starts below the surface
 }
+
+// spec/esm.md §4.7: AI_W is 14 bytes: distance i16, duration i16, time of day u8, 8 idle chances u8, 1 byte.
+// Plausibility oracle: sizes fixed, idle chances are percentages, distances small and non-negative.
+TEST(ai_wander_layout) {
+    REQUIRE_DATA();
+    size_t count = 0, badSize = 0, badChance = 0, badDistance = 0, zeroDistance = 0, lastByte[2] = {0, 0};
+    std::map<int, int> distances;
+    for (const char* n : {"Morrowind.esm", "Tribunal.esm", "Bloodmoon.esm"}) {
+        ash::esm::EsmFile f;
+        ash::esm::EsmError e;
+        if (!f.load(ashtest::dataDir() + "/" + n, e)) continue;
+        for (const auto& r : f.records()) {
+            const std::string tag = ash::esm::fourccToString(r.tag);
+            if (tag != "NPC_" && tag != "CREA") continue;
+            for (const auto& s : r.subrecords()) {
+                if (s.tag != ash::esm::fourcc("AI_W")) continue;
+                ++count;
+                if (s.data.size() != 14) { ++badSize; continue; }
+                int16_t dist;
+                std::memcpy(&dist, s.data.data(), 2);
+                if (dist < 0 || dist > 20000) ++badDistance;
+                zeroDistance += dist == 0;
+                distances[dist / 256 * 256]++;
+                for (int i = 0; i < 8; ++i) badChance += s.data[size_t(5 + i)] > 100;
+                lastByte[s.data[13] != 0]++;
+            }
+        }
+    }
+    std::printf("    %zu AI_W: bad size %zu, chance > 100: %zu, distance out of range %zu, zero distance %zu; "
+                "last byte zero/nonzero %zu/%zu\n", count, badSize, badChance, badDistance, zeroDistance, lastByte[0], lastByte[1]);
+    for (auto& [d, c] : distances) std::printf("      distance %5d-%5d: %d\n", d, d + 255, c);
+    CHECK(count > 1000);
+    CHECK_EQ(badSize, size_t(0));
+    CHECK_EQ(badChance, size_t(0));
+    CHECK_EQ(badDistance, size_t(0));
+}

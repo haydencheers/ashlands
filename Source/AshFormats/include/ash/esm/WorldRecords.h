@@ -43,6 +43,11 @@ struct ActorData {             // NPC_ and CREA
     uint32_t flags = 0;        // FLAG. NPC: 0x1 female (V). CREA: see spec §4.2
     float scale = 1;           // XSCL (CREA)
     std::vector<std::pair<int32_t, std::string>> inventory;  // NPCO: count, item ID
+    // AI_W wander package (spec §4.7). Only the first AI_W is kept.
+    bool wanders = false;
+    int16_t wanderDistance = 0;  // original units from the start point
+    int16_t wanderDuration = 0;  // hours (I)
+    uint8_t idleChances[8] = {}; // percent weights for Idle2..Idle9 (I)
 };
 constexpr uint32_t kNpcFemale = 0x1;
 

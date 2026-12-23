@@ -33,7 +33,7 @@ In the editor, the console commands `Ash.ImportExterior x0 y0 x1 y1`, `Ash.Impor
 
 Re-importing overwrites assets. Seyda Neen (3×3 cells) takes about 18 s and gives:
 - 1,718 objects, 69 lights, 188 static meshes, 361 textures and 383 materials;
-- 15 NPCs and 58 creatures from 19 skeletal meshes, playing 7 idle animations;
+- 15 NPCs and 58 creatures from 19 skeletal meshes, playing 7 idle animations, 41 of them wandering;
 - 1 reference skipped (a logic marker).
 
 **Automated visual check.** Run the game on a level, script the camera, and save a screenshot:
@@ -170,10 +170,29 @@ Masked and translucent materials are two-sided **(guess)**.
 **Seyda Neen:** 7 idles (base_anim plus 6 creature skeletons).
 
 **Not yet:**
-- other clips (walking, combat), root motion, and the text-key events (sounds, hits);
+- other clips (running, sneaking, combat) and the text-key events (sounds, footsteps, hits);
 - female and beast overrides (`xbase_anim_female.kf`, `xbase_animkna.kf` for beast NPCs: beast skeletons get their own file through the same rule, but female NPCs use the male idle);
 - blending between clips;
 - choosing among Idle2–Idle9.
+
+### 9.1 Walking
+
+**Clips:** besides `Idle`, each skeleton gets `WalkForward` at `Actors/Animations/SK_<skeleton>/WalkForward`.
+
+**Root motion (spec/nif.md §12.4):**
+- The root bone's displacement across the loop is subtracted linearly over time. The sequence plays in place: sway and bob stay, the forward drift goes, and the loop stays seamless.
+- The removed displacement gives the clip's speed (cm/s at actor scale 1), which the wander component moves the actor at, so the feet don't slide (I).
+
+**Wandering** (`UAshWanderComponent`, runtime module `AshRuntime`):
+- Added to every placed NPC and creature that has an idle, except flyers and swimmers.
+- Uses the AI_W distance (spec/esm.md §4.7). A distance of 0 means it stands still.
+- **Cycle:** idle for 4–12 s, then pick a random point a quarter to a full distance from the start point, turn towards it at up to 180°/s, and walk there at the clip speed × the actor's height scale.
+- **Ground following:** a line trace on the visibility channel.
+  - Blocked by a wall ahead (60 cm trace at 60 cm height), a step over 45 cm, no ground, or water deeper than 50 cm (sea at height 0 in exteriors; interiors with the water flag use their stored height).
+  - After 0.5 s blocked, the actor goes back to idling and picks a new point next time.
+- This is remastered behaviour, not the original AI (I): there are no schedules, pathfinding, avoidance between actors, or idle variety yet.
+
+**Seyda Neen:** 14 clips (7 idle and 7 walk), with 41 of the 73 actors wandering.
 
 ## 10. Lights and environment
 
@@ -189,7 +208,7 @@ Masked and translucent materials are two-sided **(guess)**.
 
 ## 11. Known gaps and next steps
 
-1. **More animation:** walking and other clips, AI choosing clips, text-key events (sounds), female and beast overrides.
+1. **More animation and AI:** running and turning clips, pathfinding and schedules, choosing idles from AI_W chances, text-key events (footsteps, sounds), female and beast overrides.
 2. **Doors and activation:** load doors are placed but do nothing yet.
 3. **Light tuning and cell ambient.**
 4. **World scale:** World Partition for the whole map (1,540 land cells). The current levels are plain.
@@ -205,6 +224,7 @@ Masked and translucent materials are two-sided **(guess)**.
 - [ ] Material key collisions in `GetMeshMaterial` (the hash is in the asset name).
 - [ ] `BuildSkeletalMesh`: bone local transforms (`inverse(parentRef) · ref`) and the conversion of rotation and scale to Unreal.
 - [ ] `SkinnedModelBuilder::build`: frame establishment order (spec/nif.md §11.2) and mirroring of left-side parts.
-- [ ] `ImportIdle`: bone-to-track matching by name, rest values for untracked bones, the 30 fps sampling range and the conversion to Unreal space.
+- [ ] `ImportClip`: bone-to-track matching by name, rest values for untracked bones, the 30 fps sampling range, conversion to Unreal space, and linear root-motion removal (the loop must stay seamless).
+- [ ] `UAshWanderComponent`: forward axis (imported characters face −Y, so yaw = travel direction + 90°), ground and wall traces, and the water depth rule.
 - [ ] `resolveNpc`: layering order of clothing and armour, and the fallback to the other sex.
 - [ ] Every **(guess)** above.

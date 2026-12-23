@@ -17,6 +17,7 @@
 #include "ash/bsa/BsaArchive.h"
 #include "ash/image/Image.h"
 #include "ash/nif/NifFile.h"
+#include "ash/nif/NifAnimation.h"
 #include "ash/nif/NifScene.h"
 
 using namespace ash::bsa;
@@ -372,6 +373,35 @@ int main(int argc, char** argv) {
                 }
                 std::printf("\n");
             }
+        }
+        return 0;
+    }
+
+    if (cmd == "clips" && argc >= 4) {
+        // clips <bsa> <path.kf> [filter]: each clip's range, loop range and how far the root bones move
+        // across the loop (root motion, spec §12.4).
+        BsaArchive a;
+        if (!a.open(argv[2], err)) return 1;
+        const BsaEntry* e = a.find(argv[3]);
+        if (!e || !a.read(*e, bytes, err)) return 1;
+        using namespace ash::nif;
+        NifFile nif;
+        NifError ne;
+        if (!nif.parse(bytes.data(), bytes.size(), ne)) return 1;
+        const Animation an = extractAnimation(nif);
+        const std::string filter = argc >= 5 ? argv[4] : "";
+        for (const auto& c : an.clips) {
+            if (!filter.empty() && c.name.find(filter) == std::string::npos) continue;
+            const float t0 = c.loopStart >= 0 ? c.loopStart : c.start, t1 = c.loopStart >= 0 ? c.loopStop : c.stop;
+            std::printf("%-20s [%7.3f %7.3f] loop [%7.3f %7.3f]", c.name.c_str(), c.start, c.stop, c.loopStart, c.loopStop);
+            for (const char* bn : {"Bip01", "Bip01 Pelvis"}) {
+                const AnimTrack* t = an.findTrack(bn);
+                if (!t || t->translations.keys.empty()) continue;
+                const Transform a0 = sampleTrack(*t, t0, Transform{}), a1 = sampleTrack(*t, t1, Transform{});
+                std::printf("  %s d=(%.1f %.1f %.1f) over %.2fs", bn, a1.translation[0] - a0.translation[0],
+                            a1.translation[1] - a0.translation[1], a1.translation[2] - a0.translation[2], t1 - t0);
+            }
+            std::printf("\n");
         }
         return 0;
     }

@@ -1,0 +1,11 @@
+// Runtime classes used by imported levels (actor behaviour). See docs/importer.md "Walking".
+using UnrealBuildTool;
+
+public class AshRuntime : ModuleRules
+{
+	public AshRuntime(ReadOnlyTargetRules Target) : base(Target)
+	{
+		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine" });
+	}
+}

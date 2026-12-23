@@ -149,3 +149,48 @@ TEST(kf_skeleton_stored_pose_is_a_frame) {
     std::printf("    best time %.3f: %d of %zu tracks equal the stored local rotation\n", bestTime, bestCount, anim.tracks.size());
     CHECK(bestCount >= int(anim.tracks.size()) * 9 / 10);
 }
+
+// Spec §12.4: forward clips move the root-motion bone along +y (the facing direction of characters, spec/nif.md §11),
+// with little sideways or vertical drift; the reported speed is the importer's walking speed.
+TEST(kf_walk_forward_moves_root_along_y) {
+    REQUIRE_DATA();
+    Arch ar;
+    size_t clips = 0, forward = 0, noRoot = 0, stationary = 0;
+    for (auto& a : ar.list)
+        for (const auto& e : a.entries()) {
+            const std::string n = BsaArchive::normalize(e.path);
+            if (!n.ends_with(".kf")) continue;
+            NifFile kf, skel;
+            if (!ar.load(n, kf)) continue;
+            const Animation anim = extractAnimation(kf);
+            const size_t slash = n.find_last_of('\\');
+            const std::string file = n.substr(slash + 1);
+            if (!ar.load(n.substr(0, slash + 1) + file.substr(1, file.size() - 4) + ".nif", skel)) continue;
+            SkinnedModelBuilder b;
+            b.setSkeleton(skel);
+            const SkinnedModel m = b.build();
+            std::vector<std::string> names;
+            std::vector<int> parents;
+            for (const auto& bone : m.bones) { names.push_back(bone.name); parents.push_back(bone.parent); }
+            for (const char* clipName : {"WalkForward", "RunForward"}) {
+                const AnimClip* c = anim.findClip(clipName);
+                if (!c) continue;
+                ++clips;
+                const int r = rootMotionBone(anim, names, parents);
+                if (r < 0) { ++noRoot; continue; }
+                float t0, t1;
+                clipLoopRange(*c, t0, t1);
+                const Vec3 d = trackDisplacement(*anim.findTrack(names[size_t(r)]), t0, t1);
+                if (std::fabs(d[1]) < 1) { ++stationary; continue; }
+                const bool ok = d[1] > 0 && std::fabs(d[0]) < 0.1f * d[1] && std::fabs(d[2]) < 0.1f * d[1];
+                forward += ok;
+                if (!ok || std::string(clipName) == "WalkForward")
+                    if (clips <= 400 && (!ok || clips % 12 == 1))
+                        std::printf("      %-34s %-11s root %-12s d=(%.1f %.1f %.1f) speed %.0f/s%s\n", n.c_str(), clipName,
+                                    names[size_t(r)].c_str(), d[0], d[1], d[2], d[1] / (t1 - t0), ok ? "" : "  <-- not forward");
+            }
+        }
+    std::printf("    %zu forward clips: %zu move +y, %zu stationary, %zu no root track\n", clips, forward, stationary, noRoot);
+    CHECK(clips > 100);
+    CHECK(forward * 100 >= (clips - stationary - noRoot) * 95);
+}

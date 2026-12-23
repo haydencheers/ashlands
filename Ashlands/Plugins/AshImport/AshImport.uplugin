@@ -9,6 +9,7 @@
 	"EnabledByDefault": true,
 	"Modules": [
 		{ "Name": "AshFormats", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "AshRuntime", "Type": "Runtime", "LoadingPhase": "Default" },
 		{ "Name": "AshImportEditor", "Type": "Editor", "LoadingPhase": "Default" }
 	]
 }

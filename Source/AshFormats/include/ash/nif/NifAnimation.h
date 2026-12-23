@@ -48,6 +48,16 @@ struct ASH_API Animation {
 // .nif: every node's NiKeyframeController; text keys from the first root's extra data.
 ASH_API Animation extractAnimation(const NifFile& nif);
 
+// Loop range of a clip: [loopStart, loopStop] when it has loop markers, else [start, stop].
+ASH_API void clipLoopRange(const AnimClip& clip, float& t0, float& t1);
+
+// Root motion (spec §12.4): the bone carrying it is the shallowest skeleton bone whose track has translation
+// keys (Bip01 for humanoids). Returns its index in `bones` (parent indices, -1 = root), or -1.
+ASH_API int rootMotionBone(const Animation& anim, const std::vector<std::string>& boneNames, const std::vector<int>& boneParents);
+
+// Translation of a track between two times (local space of its parent).
+ASH_API Vec3 trackDisplacement(const AnimTrack& track, float t0, float t1);
+
 // Standard rotation matrix (applied as M · v, spec §8) of a unit quaternion (w, x, y, z).
 ASH_API Mat3 quatToMatrix(const Vec4& q);
 

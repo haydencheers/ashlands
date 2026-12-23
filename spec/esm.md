@@ -87,7 +87,7 @@ Layout: `f32 weight`, `i32 value`, `i32 time`, `i32 radius`, `u8 r, g, b, a`, `u
 | NPDT | 12 bytes (auto-calculated stats) or 52 bytes (full stats); not used yet | O |
 | NPCO (36) | `i32 count`, then a 32-byte NUL-padded item ID. One per inventory entry | O |
 | NPCS (32) | Spell ID, 32 bytes NUL-padded | O |
-| AIDT, AI_W, AI_T, AI_F, AI_E, CNDT, DODT, DNAM | AI settings and travel destinations; not used yet | O |
+| AIDT, AI_T, AI_F, AI_E, CNDT, DODT, DNAM | AI settings and travel destinations; not used yet (AI_W: §4.7) | O |
 
 **Female flag (V, `npc_female_flag_matches_head_part`):** FLAG bit 0 matches the female bit of the NPC's head body part for all 3,041 NPCs in the masters, with 0 disagreements.
 
@@ -272,3 +272,19 @@ The terrain vertex spacing is 128 units. Vertex (x, y) of cell (gx, gy) is at (g
 | BNAM | Sleep creature leveled list (I) | O |
 | CNAM (4) | Map colour RGBA | O / I |
 | SNAM (33) | `char sound[32]`, `u8 chance` | O |
+
+### 4.7 AI_W: wander package (NPC_, CREA)
+
+| Offset | Size | Field | Confidence |
+|---|---|---|---|
+| 0 | i16 | distance, in units from the start point | V (plausibility) |
+| 2 | i16 | duration (hours) | I |
+| 4 | u8 | time of day | I |
+| 5 | u8 × 8 | idle chances, percent, for Idle2–Idle9 | I (all ≤ 100) |
+| 13 | u8 | always non-zero in the data; meaning unknown | U |
+
+**Data (`ai_wander_layout`):**
+- 3,310 AI_W subrecords, all 14 bytes.
+- Distances are 0–10,000; 890 are zero (stand in place). Most are under 1,024.
+
+**Decoded as** `ActorData::wanders`, `wanderDistance`, `wanderDuration` and `idleChances`; only the first AI_W of a record is kept. Other AI packages (AI_T travel, AI_F follow, AI_E escort, AI_A activate) are not decoded yet.

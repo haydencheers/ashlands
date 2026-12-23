@@ -282,3 +282,25 @@ Before the first key the first value holds, and after the last key the last valu
 ### 12.3 Stored pose and keys (V)
 
 `base_anim.nif`'s stored local rotations equal `xbase_anim.kf` sampled at t = 0 for all 34 tracks (`kf_skeleton_stored_pose_is_a_frame`). This confirms the string-to-controller pairing, the quaternion (w, x, y, z) convention (§8) and that keys hold full local transforms, not offsets from the stored pose.
+
+### 12.4 Root motion (V)
+
+Movement clips move the whole character by translating one bone. Measured with `nifsurvey clips`; checked over all files by `kf_walk_forward_moves_root_along_y`.
+- **Which bone:** the shallowest skeleton bone whose track has translation keys: `Bip01` in humanoids and most creatures, `Root Bone` in, for example, the mudcrab and bonelord.
+  - The pelvis does not drift relative to it.
+- **Direction:** forward clips move it along +y, the facing direction of characters (§11).
+  - Of 169 `WalkForward` / `RunForward` clips, 160 move +y with under 10 % sideways or vertical drift, and 6 are stationary.
+  - The 3 exceptions are `RunForward` in the horker and swimmer files (sideways and downward drift).
+- **Sideways and backward clips** move along −x / +x / −y as named: `WalkLeft` is −x, because a character's left side is −x (§11).
+- **Speeds over the loop, at scale 1:**
+
+| Clip (`xbase_anim.kf`) | Displacement | Loop | Speed |
+|---|---|---|---|
+| WalkForward | 154.1 | 1.00 s | 154 units/s |
+| RunForward | 208.0 | 0.93 s | 224 units/s |
+| SneakForward | 102.9 | 3.07 s | 34 units/s |
+| WalkLeft | 112.8 | 0.93 s | 121 units/s |
+
+- **Weapon-stance variants** (`hh`, `1h`, `2c`, `2w` suffixes) have the same speeds.
+- **Creatures vary widely**, for example rat 29, durzog 155, bonelord 125 units/s.
+- **Turns and idles** have no root displacement.

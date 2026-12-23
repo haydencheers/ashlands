@@ -43,7 +43,7 @@ struct FAshImportStats
 	int32 Textures = 0, MissingTextures = 0, Materials = 0, Meshes = 0, EmptyMeshes = 0, FailedMeshes = 0;
 	int32 Actors = 0, SkippedRefs = 0, Lights = 0, TerrainCells = 0;
 	int32 SkeletalMeshes = 0, Npcs = 0, Creatures = 0, ActorWarnings = 0;
-	int32 Animations = 0;
+	int32 Animations = 0, Wanderers = 0;
 	FString ToString() const;
 };
 
@@ -78,8 +78,12 @@ private:
 	USkeletalMesh* BuildSkeletalMesh(const FString& PackageName, const ash::nif::SkinnedModel& Model, const FString& SkeletonName);
 	bool LoadNif(const std::string& ModelPath, ash::nif::NifFile& Out);
 	void SnapActorsToGround(UWorld* World);
-	// Idle clip for a skeleton (docs/importer.md "Animation"): sampled from x<skeleton>.kf at 30 fps.
-	UAnimSequence* ImportIdle(const std::string& SkeletonModel, const FString& SkeletonName);
+	// A named clip for a skeleton (docs/importer.md "Animation", "Walking"): sampled from x<skeleton>.kf at
+	// 30 fps. Root motion is taken out of the sequence and returned as Speed (cm/s at actor scale 1).
+	struct FClip { UAnimSequence* Seq = nullptr; float Speed = 0.f; };
+	FClip ImportClip(const std::string& SkeletonModel, const FString& SkeletonName, const char* ClipName);
+	struct FActorAnims { UAnimSequence* Idle = nullptr; UAnimSequence* Walk = nullptr; float WalkSpeed = 0.f; };
+	FActorAnims ImportActorAnims(const std::string& SkeletonModel, const FString& SkeletonName);
 	void EnsureMasterMaterials();
 	void EnsureLandTextureArray();
 	UTexture2D* MakeLandIndexTexture(int32 X, int32 Y);
@@ -96,8 +100,8 @@ private:
 	TSet<UStaticMesh*> EditorOnlyMeshes;           // EditorMarker geometry: hidden in game, collides
 	TMap<FString, USkeletalMesh*> SkeletalMeshes;  // by creature model path or NPC id (null = failed)
 	TMap<FString, USkeleton*> Skeletons;           // by skeleton asset name
-	TMap<FString, UAnimSequence*> Anims;             // by skeleton name + "/" + clip (null = none)
-	TMap<USkeletalMesh*, UAnimSequence*> MeshIdle;   // idle to play on each actor mesh
+	TMap<FString, FClip> Anims;                      // by skeleton name + "/" + clip (null Seq = none)
+	TMap<USkeletalMesh*, FActorAnims> MeshAnims;     // clips for each actor mesh
 	// Ground for resting actors (spec-free geometry query, docs/importer.md "Actors"); reset per level.
 	ash::esm::GroundQuery Ground;
 	TMap<FString, std::shared_ptr<ash::esm::GroundMesh>> GroundMeshes;  // by mesh key

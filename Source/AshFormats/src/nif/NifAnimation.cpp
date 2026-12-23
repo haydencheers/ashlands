@@ -270,3 +270,30 @@ Transform sampleTrack(const AnimTrack& track, float t, const Transform& rest) {
 }
 
 }  // namespace ash::nif
+
+namespace ash::nif {
+
+void clipLoopRange(const AnimClip& clip, float& t0, float& t1) {
+    const bool loop = clip.loopStart >= 0 && clip.loopStop > clip.loopStart;
+    t0 = loop ? clip.loopStart : clip.start;
+    t1 = loop ? clip.loopStop : clip.stop;
+}
+
+int rootMotionBone(const Animation& anim, const std::vector<std::string>& boneNames, const std::vector<int>& boneParents) {
+    int best = -1, bestDepth = 1 << 30;
+    for (size_t i = 0; i < boneNames.size(); ++i) {
+        const AnimTrack* t = anim.findTrack(boneNames[i]);
+        if (!t || t->translations.keys.empty()) continue;
+        int depth = 0;
+        for (int p = boneParents[i]; p >= 0 && depth < 1000; p = boneParents[size_t(p)]) ++depth;
+        if (depth < bestDepth) { bestDepth = depth; best = int(i); }
+    }
+    return best;
+}
+
+Vec3 trackDisplacement(const AnimTrack& track, float t0, float t1) {
+    const Transform a = sampleTrack(track, t0, Transform{}), b = sampleTrack(track, t1, Transform{});
+    return {b.translation[0] - a.translation[0], b.translation[1] - a.translation[1], b.translation[2] - a.translation[2]};
+}
+
+}  // namespace ash::nif

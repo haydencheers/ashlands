@@ -32,6 +32,8 @@
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/PointLight.h"
 #include "Engine/SkyLight.h"
+#include "Engine/PostProcessVolume.h"
+#include "Engine/TextureCube.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/Texture2D.h"
@@ -844,10 +846,14 @@ FAshImporter::FActorAnims FAshImporter::ImportActorAnims(const std::string& Skel
 	const FClip Walk = ImportClip(SkeletonModel, SkeletonName, "WalkForward");
 	A.Walk = Walk.Seq;
 	A.WalkSpeed = Walk.Speed;
+	A.TurnLeft = ImportClip(SkeletonModel, SkeletonName, "TurnLeft").Seq;
+	A.TurnRight = ImportClip(SkeletonModel, SkeletonName, "TurnRight").Seq;
+	for (int32 I = 0; I < 8; ++I)
+		A.IdleVariants[I] = ImportClip(SkeletonModel, SkeletonName, TCHAR_TO_UTF8(*FString::Printf(TEXT("Idle%d"), I + 2)), true).Seq;
 	return A;
 }
 
-FAshImporter::FClip FAshImporter::ImportClip(const std::string& SkeletonModel, const FString& SkeletonName, const char* ClipName)
+FAshImporter::FClip FAshImporter::ImportClip(const std::string& SkeletonModel, const FString& SkeletonName, const char* ClipName, bool bWhole)
 {
 	const FString Key = SkeletonName + TEXT("/") + ClipName;
 	if (const FClip* Found = Anims.Find(Key)) return *Found;
@@ -869,6 +875,7 @@ FAshImporter::FClip FAshImporter::ImportClip(const std::string& SkeletonModel, c
 	// With loop markers only the loop part is kept, so the sequence can repeat seamlessly (I).
 	float T0, T1;
 	ash::nif::clipLoopRange(*Clip, T0, T1);
+	if (bWhole) { T0 = Clip->start; T1 = Clip->stop; }
 	if (T1 <= T0) return {};
 	constexpr int32 Fps = 30;
 	const int32 Frames = FMath::Max(1, FMath::CeilToInt((T1 - T0) * Fps));
@@ -1000,6 +1007,13 @@ void FAshImporter::PlaceCellRefs(UWorld* World, const ash::esm::MergedCell& Cell
 				W->Idle = Anims_->Idle;
 				W->Walk = Anims_->Walk;
 				W->WalkSpeed = Anims_->WalkSpeed;
+				W->TurnLeft = Anims_->TurnLeft;
+				W->TurnRight = Anims_->TurnRight;
+				for (int32 I = 0; I < 8; ++I)
+				{
+					W->IdleVariants.Add(Anims_->IdleVariants[I]);
+					W->IdleChances.Add(Actor->actor && Actor->actor->wanders ? Actor->actor->idleChances[I] : 0);
+				}
 				W->WanderDistance = Actor->actor && Actor->actor->wanders ? float(Actor->actor->wanderDistance) * S : 0.f;
 				// Water: exteriors at height 0; interiors with the water flag (0x2) at their stored height (spec/esm.md).
 				const ash::esm::Cell& CH = Cell.header;
@@ -1067,8 +1081,12 @@ void FAshImporter::PlaceCellRefs(UWorld* World, const ash::esm::MergedCell& Cell
 			C->SetMobility(EComponentMobility::Stationary);
 			C->SetLightColor(FColor(LD.r, LD.g, LD.b));
 			C->SetAttenuationRadius(FMath::Max(1, LD.radius) * S * Ref.scale);
-			C->SetIntensityUnits(ELightUnits::Candelas);
-			C->SetIntensity(LD.radius / 32.f);  // first guess, tune visually (docs/importer.md)
+			// Gentle falloff across the light radius, like the original lights (I), instead of inverse-square,
+			// which leaves hot spots on walls next to candles.
+			C->bUseInverseSquaredFalloff = false;
+			C->SetLightFalloffExponent(Settings.LightFalloffExponent);
+			C->SetIntensityUnits(ELightUnits::Unitless);
+			C->SetIntensity(Settings.LightBrightness);  // tuned visually (docs/importer.md)
 			C->SetCastShadows(false);
 			C->SetVisibility(!(LD.flags & LightOffByDefault));
 			Light->SetActorLabel(Label + TEXT("_light"));
@@ -1086,6 +1104,96 @@ static UWorld* CreateLevel(const FString& PackageName, UPackage* Package)
 	return World;
 }
 
+// ---------------------------------------------------------------------------------------------
+// Interior environment (docs/importer.md "Lights and environment", spec/esm.md CELL AMBI)
+
+namespace
+{
+// AMBI colours are stored as R, G, B, unused bytes (little-endian 0x00BBGGRR).
+FLinearColor AmbiColour(uint32 V)
+{
+	return FLinearColor(FColor(uint8(V & 0xff), uint8((V >> 8) & 0xff), uint8((V >> 16) & 0xff)));
+}
+}
+
+UTextureCube* FAshImporter::MakeAmbientCube(const FString& PackageName, FLinearColor Colour)
+{
+	// A uniform cubemap: the sky light then adds the same ambient from every direction, like the original's
+	// flat ambient term (I).
+	constexpr int32 Size = 16;
+	UTextureCube* Cube = NewObject<UTextureCube>(MakePackage(PackageName), *AssetNameOf(PackageName), RF_Public | RF_Standalone);
+	TArray<FFloat16Color> Pixels;
+	Pixels.Init(FFloat16Color(Colour), Size * Size * 6);
+	Cube->Source.Init(Size, Size, 6, 1, TSF_RGBA16F, reinterpret_cast<const uint8*>(Pixels.GetData()));
+	Cube->SRGB = false;
+	Cube->CompressionSettings = TC_HDR;
+	Cube->MipGenSettings = TMGS_NoMipmaps;
+	Cube->PostEditChange();
+	FAssetRegistryModule::AssetCreated(Cube);
+	return Cube;
+}
+
+void FAshImporter::BuildInteriorEnvironment(UWorld* World, const ash::esm::Cell& Header, const FString& CellName)
+{
+	// Defaults for cells without AMBI (I): a dim neutral ambient.
+	FLinearColor Ambient(0.05f, 0.05f, 0.05f), Sunlight(0.f, 0.f, 0.f), Fog(0.1f, 0.1f, 0.1f);
+	float FogDensity = 0.f;
+	if (Header.ambient)
+	{
+		Ambient = AmbiColour(Header.ambient->ambient);
+		Sunlight = AmbiColour(Header.ambient->sunlight);
+		Fog = AmbiColour(Header.ambient->fog);
+		FogDensity = Header.ambient->fogDensity;
+	}
+
+	// Ambient: sky light from a uniform cubemap of the cell's ambient colour.
+	const FString CubePackage = Settings.ContentRoot / TEXT("Maps/Interiors/Ambient") / (SafePath(CellName) + TEXT("_ambient"));
+	ASkyLight* Sky = World->SpawnActor<ASkyLight>();
+	USkyLightComponent* SC = Sky->GetLightComponent();
+	SC->SetMobility(EComponentMobility::Movable);
+	SC->bRealTimeCapture = false;
+	SC->SourceType = ESkyLightSourceType::SLS_SpecifiedCubemap;
+	SC->Cubemap = MakeAmbientCube(CubePackage, Ambient);
+	SC->SetIntensity(Settings.InteriorAmbientScale);
+	SC->bLowerHemisphereIsBlack = false;
+	Sky->SetActorLabel(TEXT("Ambient"));
+
+	// "Sunlight": the original lights interiors with an unshadowed directional light of this colour (I). Kept
+	// weak and shadowless so it tints rather than floods.
+	if (Sunlight.GetLuminance() > 0.001f)
+	{
+		ADirectionalLight* Sun = World->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-60.f, 45.f, 0.f));
+		Sun->GetComponent()->SetMobility(EComponentMobility::Movable);
+		Sun->GetComponent()->SetLightColor(Sunlight);
+		Sun->GetComponent()->SetIntensity(Settings.InteriorSunlightLux);
+		Sun->GetComponent()->SetCastShadows(false);
+		Sun->SetActorLabel(TEXT("Interior sunlight"));
+	}
+
+	// Fog colour and density (density 0..1 as stored; the mapping to Unreal density is a guess).
+	if (FogDensity > 0.f)
+	{
+		AExponentialHeightFog* F = World->SpawnActor<AExponentialHeightFog>();
+		UExponentialHeightFogComponent* FC = F->GetComponent();
+		FC->SetFogInscatteringColor(Fog);
+		FC->SetFogDensity(0.002f * FogDensity);
+		FC->SetFogHeightFalloff(0.001f);
+		F->SetActorLabel(TEXT("Fog"));
+	}
+
+	// Fixed exposure: auto-exposure brightened dark rooms until they looked washed out.
+	APostProcessVolume* PP = World->SpawnActor<APostProcessVolume>();
+	PP->bUnbound = true;
+	FPostProcessSettings& P = PP->Settings;
+	P.bOverride_AutoExposureMethod = true;
+	P.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;
+	P.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+	P.AutoExposureApplyPhysicalCameraExposure = false;
+	P.bOverride_AutoExposureBias = true;
+	P.AutoExposureBias = Settings.InteriorExposureBias;
+	PP->SetActorLabel(TEXT("Interior exposure"));
+}
+
 UWorld* FAshImporter::ImportInterior(const FString& CellName)
 {
 	const ash::esm::MergedCell* Cell = Db.findInterior(TCHAR_TO_UTF8(*CellName));
@@ -1099,10 +1207,7 @@ UWorld* FAshImporter::ImportInterior(const FString& CellName)
 	Ground = ash::esm::GroundQuery();
 	PlaceCellRefs(World, *Cell, TEXT("Cell"));
 
-	// Interiors: dim sky light for ambient; the cell's own ambient colour drives it (I).
-	ASkyLight* Sky = World->SpawnActor<ASkyLight>();
-	Sky->GetLightComponent()->SetIntensity(0.3f);
-	Sky->GetLightComponent()->bRealTimeCapture = false;
+	BuildInteriorEnvironment(World, Cell->header, CellName);
 	// Start where a load door into this cell puts the player (its DODT destination).
 	FVector StartLoc = FVector::ZeroVector;
 	FRotator StartRot = FRotator::ZeroRotator;

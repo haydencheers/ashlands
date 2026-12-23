@@ -185,8 +185,8 @@ Masked and translucent materials are two-sided **(guess)**.
 
 **Wandering** (`UAshWanderComponent`, runtime module `AshRuntime`):
 - Added to every placed NPC and creature that has an idle, except flyers and swimmers.
-- Uses the AI_W distance (spec/esm.md §4.7). A distance of 0 means it stands still.
-- **Cycle:** idle for 4–12 s, then pick a random point a quarter to a full distance from the start point, turn towards it at up to 180°/s, and walk there at the clip speed × the actor's height scale.
+- Uses the AI_W distance (spec/esm.md §4.7). A distance of 0 means it stays in place (idle variants still play, §9.2).
+- **Cycle:** idle for 4–12 s, then pick a random point a quarter to a full distance from the start point, turn towards it (§9.2), and walk there at the clip speed × the actor's height scale.
 - **Ground following:** a line trace on the visibility channel.
   - Blocked by a wall ahead (60 cm trace at 60 cm height), a step over 45 cm, no ground, or water deeper than 50 cm (sea at height 0 in exteriors; interiors with the water flag use their stored height).
   - After 0.5 s blocked, the actor goes back to idling and picks a new point next time.
@@ -194,23 +194,52 @@ Masked and translucent materials are two-sided **(guess)**.
 
 **Seyda Neen:** 14 clips (7 idle and 7 walk), with 41 of the 73 actors wandering.
 
+### 9.2 Idles and turning
+
+**Clips per skeleton:**
+- `TurnLeft` and `TurnRight`, using their loop ranges.
+- `Idle2`–`Idle9` where the skeleton has them, as whole clips (Start to Stop), because they play once.
+- Seyda Neen: 53 clips for 7 skeletons.
+
+**Idle variants** (`UAshWanderComponent`):
+- When an idle period ends, an actor that may wander walks half the time. Otherwise it stays idle, and may play a variant once before returning to the looping `Idle`.
+- **Choosing a variant:** weighted by the AI_W idle chances (spec/esm.md §4.7), against a fixed weight of 100 for a plain idle (I). How the original combines the chances is not known.
+- Actors with an AI_W distance of 0 still play variants.
+
+**Turning:**
+- Before walking, the actor turns in place towards its target at up to 120°/s, playing `TurnRight` for clockwise turns seen from above (positive Unreal yaw) and `TurnLeft` otherwise. It walks once within 20° of the target.
+- If the target drifts more than 60° off course while walking, it turns in place again.
+
+**Debugging:** `-LogCmds="LogAshWander Verbose"` logs every walk, turn and variant. In 90 s of Seyda Neen play the log had 349 events, spread across walks, turns both ways, and Idle2 / Idle3 / Idle4.
+
 ## 10. Lights and environment
 
 **Point lights:**
 - One per LIGH reference with LHDT, skipping negative lights. Off-by-default lights are hidden.
 - Colour comes from LHDT. Attenuation radius = radius × scale.
-- Intensity is radius / 32 candela **(guess, tune: the Census Office interior is over-bright)**.
+- **Falloff:** gentle, non-inverse-square, across the whole radius (exponent `LightFalloffExponent` = 2), with unitless intensity `LightBrightness` = 1.5 (I, tuned visually). Inverse-square falloff left hot spots on walls next to candles.
 - Stationary, no shadows.
 
-**Exteriors:** directional sun, sky atmosphere, real-time sky light, height fog. These are placeholders until weather (REGN/WTHR) is implemented.
+**Exteriors:** directional sun, sky atmosphere, real-time sky light, height fog and auto-exposure. These are placeholders until weather (REGN/WTHR) is implemented.
 
-**Interiors:** a dim sky light. The cell's AMBI colour is not applied yet.
+**Interiors** (`BuildInteriorEnvironment`, from the cell's AMBI, spec/esm.md §3):
+- **Byte order:** AMBI colours are read as R, G, B, unused (I). The Census Office gives a dark red-brown ambient (55, 45, 45), warm sunlight (87, 58, 13) and blue-grey fog (39, 47, 56), which fits the room.
+- **Ambient:** a sky light lit from a uniform 16 × 16 cubemap of the ambient colour (`Maps/Interiors/Ambient/<cell>_ambient`), intensity `InteriorAmbientScale` = 2. This plays the role of the original's flat ambient term.
+- **Sunlight:** an unshadowed directional light in the AMBI sunlight colour, at `InteriorSunlightLux` = 0.5. The original lights interiors with an unshadowed directional light (I). Kept weak, so it tints rather than floods.
+- **Fog:** height fog in the AMBI fog colour, density 0.002 × the stored density (guess; mapping not checked).
+- **Exposure:** fixed (manual, exposure compensation `InteriorExposureBias` = 0.5 EV). Auto-exposure was the cause of the washed-out interiors: it brightened dark rooms until the lamp light saturated.
+- **Defaults** without AMBI: ambient 0.05 grey, no sunlight, no fog.
+- **Checked visually:** Census and Excise Office and Arrille's Tradehouse (dim, lamp-lit, readable).
+- **Not yet:**
+  - "illumination" from magic effects;
+  - cells that behave like exteriors (the 0x80 flag);
+  - the 0x2 water flag's sea surface inside interiors.
 
 ## 11. Known gaps and next steps
 
-1. **More animation and AI:** running and turning clips, pathfinding and schedules, choosing idles from AI_W chances, text-key events (footsteps, sounds), female and beast overrides.
+1. **More animation and AI:** running, pathfinding and schedules, greeting the player, text-key events (footsteps, sounds), female and beast overrides.
 2. **Doors and activation:** load doors are placed but do nothing yet.
-3. **Light tuning and cell ambient.**
+3. **Lighting:** exterior weather and time of day (REGN/WTHR); interior values are tuned on two Seyda Neen cells only, so check caves, tombs and Daedric ruins.
 4. **World scale:** World Partition for the whole map (1,540 land cells). The current levels are plain.
 5. **Water:** animated texture, a proper water material, and interior water levels (CELL WHGT).
 6. **The leak gate (PLAN.md §1):** a check that no generated asset under `Content/Morrowind` ever ships.
@@ -226,5 +255,6 @@ Masked and translucent materials are two-sided **(guess)**.
 - [ ] `SkinnedModelBuilder::build`: frame establishment order (spec/nif.md §11.2) and mirroring of left-side parts.
 - [ ] `ImportClip`: bone-to-track matching by name, rest values for untracked bones, the 30 fps sampling range, conversion to Unreal space, and linear root-motion removal (the loop must stay seamless).
 - [ ] `UAshWanderComponent`: forward axis (imported characters face −Y, so yaw = travel direction + 90°), ground and wall traces, and the water depth rule.
+- [ ] `BuildInteriorEnvironment`: AMBI byte order (R, G, B), the uniform-cubemap sky light, and whether the unshadowed sunlight should stay.
 - [ ] `resolveNpc`: layering order of clothing and armour, and the fallback to the other sex.
 - [ ] Every **(guess)** above.

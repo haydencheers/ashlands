@@ -154,7 +154,7 @@ These come first, before any reference.
 | NAM5 (4) | Exterior map colour (I) | O |
 | WHGT (4) | `f32` water height (interiors) | O / I |
 | INTV (4) | `i32` water height (interiors; an older encoding, I). It sits in the same position as WHGT. | O / I |
-| AMBI (16) | `u32 ambientRGBA`, `u32 sunlightRGBA`, `u32 fogRGBA`, `f32 fogDensity` (interiors) | O / I |
+| AMBI (16) | `u32 ambient`, `u32 sunlight`, `u32 fog` (bytes R, G, B, unused; I from the Census Office colours), `f32 fogDensity` (interiors) | O / I |
 | NAM0 (4) | `u32`. Appears at most once per cell, between references or as the last subrecord. **Count hypothesis refuted:** NAM0 equals the number of references after it in only 862 of 2,654 cells. In the expansions it can be large when the record lists no references at all (Tribunal "Seyda Neen": 0 refs, NAM0 = 302). **Observed invariant:** NAM0 ≥ number of references after it, in every cell of all three masters. It behaves like a per-cell counter that includes the master's references. Exact meaning: U. References before NAM0 are treated as persistent (I, unproven). | O / V (invariant) / U (meaning) |
 
 ### 5.2 References

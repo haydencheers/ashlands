@@ -22,6 +22,7 @@ class UStaticMesh;
 class USkeletalMesh;
 class USkeleton;
 class UAnimSequence;
+class UTextureCube;
 class UTexture2D;
 class UTexture2DArray;
 class UWorld;
@@ -31,6 +32,12 @@ struct FAshImportSettings
 	FString DataDir;                         // the game's "Data Files" folder
 	FString ContentRoot = TEXT("/Game/Morrowind");
 	float UnitScale = 1.32f;                 // cm per original unit (spec/units.md)
+	// Interior lighting (docs/importer.md "Lights and environment"); tuned visually, remaster values.
+	float InteriorAmbientScale = 2.0f;       // sky light intensity for the AMBI ambient colour
+	float InteriorSunlightLux = 0.5f;        // unshadowed directional light in the AMBI sunlight colour
+	float InteriorExposureBias = 0.5f;       // manual exposure compensation (EV)
+	float LightBrightness = 1.5f;            // point light intensity (unitless, non-inverse-square falloff)
+	float LightFalloffExponent = 2.f;        // falloff across the light radius
 	TArray<FString> Masters = {TEXT("Morrowind.esm"), TEXT("Tribunal.esm"), TEXT("Bloodmoon.esm")};
 	TArray<FString> Archives = {TEXT("Morrowind.bsa"), TEXT("Tribunal.bsa"), TEXT("Bloodmoon.bsa")};
 
@@ -78,11 +85,22 @@ private:
 	USkeletalMesh* BuildSkeletalMesh(const FString& PackageName, const ash::nif::SkinnedModel& Model, const FString& SkeletonName);
 	bool LoadNif(const std::string& ModelPath, ash::nif::NifFile& Out);
 	void SnapActorsToGround(UWorld* World);
+	void BuildInteriorEnvironment(UWorld* World, const ash::esm::Cell& Header, const FString& CellName);
+	UTextureCube* MakeAmbientCube(const FString& PackageName, FLinearColor Colour);
 	// A named clip for a skeleton (docs/importer.md "Animation", "Walking"): sampled from x<skeleton>.kf at
 	// 30 fps. Root motion is taken out of the sequence and returned as Speed (cm/s at actor scale 1).
 	struct FClip { UAnimSequence* Seq = nullptr; float Speed = 0.f; };
-	FClip ImportClip(const std::string& SkeletonModel, const FString& SkeletonName, const char* ClipName);
-	struct FActorAnims { UAnimSequence* Idle = nullptr; UAnimSequence* Walk = nullptr; float WalkSpeed = 0.f; };
+	// bWhole: the full Start..Stop range (one-shot clips) instead of the loop range.
+	FClip ImportClip(const std::string& SkeletonModel, const FString& SkeletonName, const char* ClipName, bool bWhole = false);
+	struct FActorAnims
+	{
+		UAnimSequence* Idle = nullptr;
+		UAnimSequence* Walk = nullptr;
+		float WalkSpeed = 0.f;
+		UAnimSequence* TurnLeft = nullptr;
+		UAnimSequence* TurnRight = nullptr;
+		UAnimSequence* IdleVariants[8] = {};  // Idle2..Idle9, whole clips
+	};
 	FActorAnims ImportActorAnims(const std::string& SkeletonModel, const FString& SkeletonName);
 	void EnsureMasterMaterials();
 	void EnsureLandTextureArray();

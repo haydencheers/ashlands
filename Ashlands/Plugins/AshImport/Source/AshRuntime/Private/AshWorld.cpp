@@ -13,6 +13,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Misc/PackageName.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshWorld, Log, All);
@@ -149,6 +150,7 @@ void AAshWorldStreamer::Tick(float DeltaTime)
 		LoadAround(P, bBlock);
 	}
 	UpdateDistantClip(C);
+	UpdateDistantStatics();
 	// The sea is one plane that follows the player, snapped to its texture repeat (1024 units) so it does not swim.
 	if (Water)
 	{
@@ -193,6 +195,39 @@ void AAshWorldStreamer::UpdateDistantClip(FIntPoint Centre)
 	const double Half = R < 0 ? 0.0 : (R + 0.5) * CellCm;
 	DistantMaterial->SetVectorParameterValue(TEXT("ClipCenter"), FLinearColor(float(Mid.X), float(Mid.Y), 0.f));
 	DistantMaterial->SetVectorParameterValue(TEXT("ClipHalf"), FLinearColor(float(Half), float(Half), 0.f));
+}
+
+void AAshWorldStreamer::SetCellInstancesHidden(const FAshCellInstances& C, bool bHide)
+{
+	for (int32 I = 0; I < C.Instances.Num(); ++I)
+		if (UHierarchicalInstancedStaticMeshComponent* Comp = DistantComponents.IsValidIndex(C.Components[I]) ? DistantComponents[C.Components[I]].Get() : nullptr)
+		{
+			FTransform T = C.Transforms[I];
+			if (bHide) T.SetScale3D(FVector::ZeroVector);
+			Comp->UpdateInstanceTransform(C.Instances[I], T, /*bWorldSpace*/ true, /*bMarkRenderStateDirty*/ false, /*bTeleport*/ true);
+		}
+}
+
+// Hide the distant statics of cells whose real level is visible; show them again when the cell is unloaded.
+void AAshWorldStreamer::UpdateDistantStatics()
+{
+	if (DistantComponents.Num() == 0) return;
+	bool bChanged = false;
+	for (const auto& [Cell, L] : Loaded)
+		if (!HiddenDistantCells.Contains(Cell) && L && L->IsLevelVisible())
+		{
+			if (const FAshCellInstances* C = DistantCells.Find(Cell)) { SetCellInstancesHidden(*C, true); bChanged = true; }
+			HiddenDistantCells.Add(Cell);
+		}
+	for (auto It = HiddenDistantCells.CreateIterator(); It; ++It)
+		if (!IsCellVisible(*It))
+		{
+			if (const FAshCellInstances* C = DistantCells.Find(*It)) { SetCellInstancesHidden(*C, false); bChanged = true; }
+			It.RemoveCurrent();
+		}
+	if (bChanged)
+		for (UHierarchicalInstancedStaticMeshComponent* Comp : DistantComponents)
+			if (Comp) Comp->MarkRenderStateDirty();
 }
 
 void AAshWorldStreamer::LogCells() const

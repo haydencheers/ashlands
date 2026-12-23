@@ -104,6 +104,8 @@ private:
 	AActor* AddWaterPlane(UWorld* World, const FString& PackageName, float X0, float Y0, float X1, float Y1, float Level);
 	void PlaceExteriorCell(UWorld* World, int32 X, int32 Y);
 	TArray<AActor*> BuildDistantLand(UWorld* World);
+	void BuildDistantStatics(UWorld* World, class AAshWorldStreamer* Streamer);
+	float DistantStaticRadius = 400.f;  // cm: smaller statics are not drawn beyond the loaded cells
 	class AAshSky* AddSky(UWorld* World);
 	struct FAshRegionWeather RegionWeather(const ash::esm::Region& Rg);
 	FTransform DoorArrival(const ash::esm::DoorDestination& D) const;

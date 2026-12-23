@@ -10,6 +10,17 @@
 #include "AshWorld.generated.h"
 
 class ULevelStreamingDynamic;
+class UHierarchicalInstancedStaticMeshComponent;
+
+// The distant-static instances of one cell: component index and instance index pairs, with their transforms.
+USTRUCT()
+struct FAshCellInstances
+{
+	GENERATED_BODY()
+	UPROPERTY() TArray<int32> Components;
+	UPROPERTY() TArray<int32> Instances;
+	UPROPERTY() TArray<FTransform> Transforms;
+};
 class AAshSky;
 
 UCLASS()
@@ -39,6 +50,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ash|World") TMap<FIntPoint, uint8> CellRegions;
 	// Low-detail terrain of every land cell (tag AshDistant); hidden inside the square of loaded cells.
 	UPROPERTY(EditAnywhere, Category = "Ash|World") TArray<TObjectPtr<AActor>> DistantLand;
+	// Large statics of every cell as instances (one component per mesh); a cell's instances are hidden while the
+	// real cell is visible.
+	UPROPERTY(EditAnywhere, Category = "Ash|World") TArray<TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> DistantComponents;
+	UPROPERTY(EditAnywhere, Category = "Ash|World") TMap<FIntPoint, FAshCellInstances> DistantCells;
 
 	FIntPoint CellAt(const FVector& Location) const;
 	// Requests the cells around Location. bBlock: wait until they are loaded and visible (arrival, teleports).
@@ -51,6 +66,9 @@ private:
 	bool IsCellVisible(FIntPoint Cell) const;
 	FVector PlayerLocation(bool& bOk) const;
 	void UpdateDistantClip(FIntPoint Centre);
+	void UpdateDistantStatics();
+	void SetCellInstancesHidden(const FAshCellInstances& C, bool bHide);
+	TSet<FIntPoint> HiddenDistantCells;
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> DistantMaterial;
 	int32 ClipRadius = -2;
 	FIntPoint ClipCentre = FIntPoint(MAX_int32, MAX_int32);

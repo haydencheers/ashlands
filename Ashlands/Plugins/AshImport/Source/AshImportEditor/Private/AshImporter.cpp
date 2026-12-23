@@ -16,6 +16,7 @@
 #include "AshDoors.h"
 #include "AshSky.h"
 #include "AshWorld.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/VolumetricCloudComponent.h"
 #include "Components/AudioComponent.h"
 #include "Engine/CollisionProfile.h"
@@ -1815,6 +1816,62 @@ UWorld* FAshImporter::ImportExterior(int32 MinX, int32 MinY, int32 MaxX, int32 M
 	return World;
 }
 
+// Distant statics (docs/importer.md "Distant statics", remaster presentation, I): every exterior static whose mesh
+// bounds radius times its scale is at least DistantStaticRadius, as an instance of one hierarchical instanced
+// component per mesh in the persistent level. No collision, no shadows. The streamer hides a cell's instances
+// while the real cell is visible.
+void FAshImporter::BuildDistantStatics(UWorld* World, AAshWorldStreamer* Streamer)
+{
+	using ash::esm::BaseType;
+	const float S = Settings.UnitScale;
+	AActor* Holder = World->SpawnActor<AActor>();
+	USceneComponent* Root = NewObject<USceneComponent>(Holder, TEXT("Root"));
+	Holder->SetRootComponent(Root);
+	Holder->AddInstanceComponent(Root);
+	Root->RegisterComponent();
+	Holder->SetActorLabel(TEXT("DistantStatics"));
+	TMap<UStaticMesh*, int32> CompOf;
+	int32 Instances = 0, Considered = 0;
+	for (const auto& [K, C] : Db.exteriors())
+	{
+		const FIntPoint Cell(K.first, K.second);
+		for (const ash::esm::PlacedRef& P : C.refs)
+		{
+			const ash::esm::CellRef& Ref = P.ref;
+			const ash::esm::BaseObject* Base = Db.findBase(Ref.baseId);
+			if (!Base || Base->type != BaseType::Static || Base->model.empty()) continue;
+			if (ash::esm::toLowerAscii(Base->model).rfind("marker_", 0) == 0) continue;
+			++Considered;
+			UStaticMesh* Mesh = ImportStaticMesh(Base->model);
+			if (!Mesh || EditorOnlyMeshes.Contains(Mesh)) continue;
+			if (Mesh->GetBounds().SphereRadius * Ref.scale < DistantStaticRadius) continue;
+			int32* Index = CompOf.Find(Mesh);
+			if (!Index)
+			{
+				UHierarchicalInstancedStaticMeshComponent* Comp = NewObject<UHierarchicalInstancedStaticMeshComponent>(Holder);
+				Comp->SetStaticMesh(Mesh);
+				Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				Comp->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
+				Comp->SetCastShadow(false);
+				Comp->SetMobility(EComponentMobility::Movable);  // instances are hidden and shown at run time
+				Comp->SetupAttachment(Root);
+				Holder->AddInstanceComponent(Comp);
+				Comp->RegisterComponent();
+				Index = &CompOf.Add(Mesh, Streamer->DistantComponents.Add(Comp));
+			}
+			const FTransform T(AshConvert::Rotation(ash::esm::refRotationMatrix(Ref.rot)), Position(Ref.pos, S), FVector(Ref.scale));
+			UHierarchicalInstancedStaticMeshComponent* Comp = Streamer->DistantComponents[*Index];
+			FAshCellInstances& CI = Streamer->DistantCells.FindOrAdd(Cell);
+			CI.Components.Add(*Index);
+			CI.Instances.Add(Comp->AddInstance(T, /*bWorldSpace*/ true));
+			CI.Transforms.Add(T);
+			++Instances;
+		}
+	}
+	UE_LOG(LogAshImport, Display, TEXT("Distant statics: %d instances of %d meshes (of %d static references, radius >= %.0f cm)"),
+		Instances, Streamer->DistantComponents.Num(), Considered, DistantStaticRadius);
+}
+
 // Streamed world (docs/importer.md "Streamed world"): one level per cell that has land or references, saved in
 // batches to bound memory, then the persistent level with the sky, the sea and the streamer. Cells outside the
 // range keep whatever an earlier import wrote, so the world can be imported in pieces.
@@ -1858,6 +1915,7 @@ void FAshImporter::ImportWorld(int32 MinX, int32 MinY, int32 MaxX, int32 MaxY, b
 	Streamer->Water = Water;
 	Streamer->Sky = Clock;
 	for (AActor* A : BuildDistantLand(World)) Streamer->DistantLand.Add(A);
+	BuildDistantStatics(World, Streamer);
 	// Every region, and the region of every exterior cell, whatever the range.
 	TMap<FString, int32> RegionIndex;
 	for (const auto& [Id, Rg] : Db.regions())

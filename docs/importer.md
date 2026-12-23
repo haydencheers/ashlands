@@ -516,6 +516,12 @@ Seyda Neen is in the Bitter Coast Region: clear 10, cloudy 60, foggy 10, rain 10
 
 `land_edges_match` (AshFormats test) checks that neighbouring LAND records agree along every shared edge (1,247 pairs, 0 mismatched) and that sea cells have no edge ridges.
 
+**Distant statics** (remaster presentation, I; `BuildDistantStatics`).
+- **What:** every exterior static whose mesh bounds radius × reference scale is at least 4 m (`DistantStaticRadius`): 58,919 of 119,122 static references, 690 meshes.
+- **How:** one hierarchical instanced component per mesh in the persistent level, full-detail meshes, no collision and no shadows. The streamer keeps a cell → instances table (`DistantCells`). When a cell's real level becomes visible its instances are scaled to zero, and restored when it unloads.
+- **Cost:** about 13 s of import; the frame rate stays about 150 fps at 960 × 540 looking over the whole island.
+- **Not yet:** lower-detail meshes (the original NIFs have no LODs), and trees and flora are not marked out from buildings.
+
 **Water** (`M_AshWater`, `MI_Water`; remaster presentation, I).
 - **Depth:** the depth of water under each pixel (scene depth − pixel depth) blends from a shallow green-blue (opacity 0.35) to a deep blue (opacity 0.95) over `DeepDepth` 900 cm and `OpaqueDepth` 500 cm. Shallows show the bottom; deep sea, and sea with no LAND record under it (large parts of the open sea), reads as deep water.
 - **Detail:** the original `water00` texture adds a little detail.
@@ -524,7 +530,6 @@ Seyda Neen is in the Bitter Coast Region: clear 10, cloudy 60, foggy 10, rain 10
 - **Sea plane:** 200 cells across, following the player, so it meets the horizon.
 
 **Not yet:**
-- distant statics (buildings, trees and rocks beyond the loaded cells);
 - keeping changes to a cell (opened doors, moved actors) when it unloads (PLAN.md M8);
 - actors that walk out of a loaded cell.
 

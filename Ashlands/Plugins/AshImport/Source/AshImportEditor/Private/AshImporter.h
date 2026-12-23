@@ -54,7 +54,7 @@ struct FAshImportStats
 	int32 Textures = 0, MissingTextures = 0, Materials = 0, Meshes = 0, EmptyMeshes = 0, FailedMeshes = 0;
 	int32 Actors = 0, SkippedRefs = 0, Lights = 0, TerrainCells = 0;
 	int32 SkeletalMeshes = 0, Npcs = 0, Creatures = 0, ActorWarnings = 0;
-	int32 Animations = 0, Wanderers = 0, SoundNotifies = 0, Sounds = 0, MissingSounds = 0, Doors = 0;
+	int32 Animations = 0, Wanderers = 0, SoundNotifies = 0, Sounds = 0, MissingSounds = 0, Doors = 0, LoopSounds = 0;
 	FString ToString() const;
 };
 
@@ -95,6 +95,7 @@ private:
 	USoundWave* ImportSound(const std::string& SoundId);
 	USoundAttenuation* ActorAttenuation();
 	void ImportPlayerSounds();
+	void AddLoopSound(AActor* A, const std::string& SoundId);
 	bool bPlayerSoundsDone = false;
 	void AddSoundGen(AActor* A, const ash::esm::BaseObject& Actor);
 	void AddActorCapsule(AActor* A, USkeletalMesh* Mesh);

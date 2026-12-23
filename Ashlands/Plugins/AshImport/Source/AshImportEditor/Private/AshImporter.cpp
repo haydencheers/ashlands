@@ -15,6 +15,7 @@
 #include "AshSoundGen.h"
 #include "AshDoors.h"
 #include "AshSky.h"
+#include "Components/AudioComponent.h"
 #include "Engine/CollisionProfile.h"
 #include "Components/CapsuleComponent.h"
 #include "AssetImportTask.h"
@@ -142,9 +143,9 @@ constexpr uint16 AlphaTest = 0x0200;
 
 FString FAshImportStats::ToString() const
 {
-	return FString::Printf(TEXT("textures %d (missing %d), materials %d, meshes %d (empty %d, failed %d), actors %d, lights %d, skipped refs %d, terrain cells %d, skeletal meshes %d, animations %d, sound notifies %d, sounds %d (missing %d), wanderers %d, doors %d, NPCs %d, creatures %d, actor warnings %d"),
+	return FString::Printf(TEXT("textures %d (missing %d), materials %d, meshes %d (empty %d, failed %d), actors %d, lights %d, skipped refs %d, terrain cells %d, skeletal meshes %d, animations %d, sound notifies %d, sounds %d (missing %d), wanderers %d, doors %d, loop sounds %d, NPCs %d, creatures %d, actor warnings %d"),
 		Textures, MissingTextures, Materials, Meshes, EmptyMeshes, FailedMeshes, Actors, Lights, SkippedRefs, TerrainCells,
-		SkeletalMeshes, Animations, SoundNotifies, Sounds, MissingSounds, Wanderers, Doors, Npcs, Creatures, ActorWarnings);
+		SkeletalMeshes, Animations, SoundNotifies, Sounds, MissingSounds, Wanderers, Doors, LoopSounds, Npcs, Creatures, ActorWarnings);
 }
 
 FAshImportSettings FAshImportSettings::FromCommandLine(const TCHAR* Params)
@@ -1055,6 +1056,33 @@ USoundAttenuation* FAshImporter::ActorAttenuation()
 	return Attenuation;
 }
 
+void FAshImporter::AddLoopSound(AActor* A, const std::string& SoundId)
+{
+	USoundWave* Wave = ImportSound(SoundId);
+	const ash::esm::SoundData* SD = Db.findSound(SoundId);
+	if (!Wave || !SD) return;
+	Wave->bLooping = true;  // light sounds are only used as loops (fire, lava, Dwemer machinery)
+	UAudioComponent* C = NewObject<UAudioComponent>(A, TEXT("LoopSound"));
+	C->SetupAttachment(A->GetRootComponent());
+	C->SetSound(Wave);
+	C->VolumeMultiplier = SD->volume / 255.f;
+	C->bAutoActivate = true;
+	// SOUN ranges (units unknown, spec/esm.md §4.8). Guess (I): full volume within min x 50 cm, silent at
+	// max x 100 cm, clamped to 5-50 m; ranges of 0 use the actor attenuation (2 m, 25 m).
+	if (SD->maxRange > 0)
+	{
+		C->bOverrideAttenuation = true;
+		C->AttenuationOverrides = ActorAttenuation()->Attenuation;
+		const float Inner = SD->minRange * 50.f;
+		const float Outer = FMath::Clamp(SD->maxRange * 100.f, 500.f, 5000.f);
+		C->AttenuationOverrides.AttenuationShapeExtents = FVector(Inner, 0.f, 0.f);
+		C->AttenuationOverrides.FalloffDistance = FMath::Max(Outer - Inner, 100.f);
+	}
+	A->AddInstanceComponent(C);
+	C->RegisterComponent();
+	++Stats.LoopSounds;
+}
+
 void FAshImporter::AddWaterPlane(UWorld* World, const FString& PackageName, float X0, float Y0, float X1, float Y1, float Level)
 {
 	// Placeholder plane (raw units) with the first frame of the original animated water texture, one repeat per
@@ -1315,6 +1343,8 @@ void FAshImporter::PlaceCellRefs(UWorld* World, const ash::esm::MergedCell& Cell
 			C->SetIntensity(Settings.LightBrightness);  // tuned visually (docs/importer.md)
 			C->SetCastShadows(false);
 			C->SetVisibility(!(LD.flags & LightOffByDefault));
+			// Loop sound (LIGH SNAM, spec/esm.md §4.13), only for lights that start on.
+			if (!Base->sound.empty() && !(LD.flags & LightOffByDefault)) AddLoopSound(Light, Base->sound);
 			Light->SetActorLabel(Label + TEXT("_light"));
 			Light->SetFolderPath(FName(*(Folder / TEXT("Lights"))));
 			++Stats.Lights;

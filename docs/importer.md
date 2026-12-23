@@ -353,6 +353,8 @@ They play non-spatially (in the listener's head), at volume 0.45–0.7 and pitch
   - cells that behave like exteriors (the 0x80 flag);
   - the 0x2 water flag's sea surface inside interiors.
 
+**Loop sounds:** a light with a sound (LIGH SNAM, spec/esm.md §4.13) that starts on gets a looping `LoopSound` audio component, at the SOUN volume. Range guess (I): full volume within minRange × 50 cm, silent at maxRange × 100 cm (clamped to 5–50 m); "Fire" (2, 15) is heard to 15 m. Light sounds are only used as loops, so their waves are set to loop. Seyda Neen with its interiors has 45; `Ash.Sounds [radius]` lists the ones playing near the player (Addamasartus: 8 fires within 30 m).
+
 ### 10.1 Time of day (exteriors)
 
 **Clock:** `UAshClockSubsystem` (game-instance subsystem, so it keeps running through doors).

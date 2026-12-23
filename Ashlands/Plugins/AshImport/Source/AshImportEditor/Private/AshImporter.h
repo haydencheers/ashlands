@@ -96,6 +96,7 @@ private:
 	USoundAttenuation* ActorAttenuation();
 	void AddSoundGen(AActor* A, const ash::esm::BaseObject& Actor);
 	void AddActorCapsule(AActor* A, USkeletalMesh* Mesh);
+	void AddWaterPlane(UWorld* World, const FString& PackageName, float X0, float Y0, float X1, float Y1, float Level);
 	FTransform DoorArrival(const ash::esm::DoorDestination& D) const;
 	void AddDoor(AActor* A, const ash::esm::DoorDestination& D);
 	void BuildInteriorEnvironment(UWorld* World, const ash::esm::Cell& Header, const FString& CellName);

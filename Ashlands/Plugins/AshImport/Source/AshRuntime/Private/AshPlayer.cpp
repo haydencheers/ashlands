@@ -47,17 +47,84 @@ void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::F, IE_Pressed, this, &AAshPlayerCharacter::ToggleFly);
 }
 
-bool AAshPlayerCharacter::IsFlying() const
+void AAshPlayerCharacter::BeginPlay()
 {
-	return GetCharacterMovement()->MovementMode == MOVE_Flying;
+	Super::BeginPlay();
+	// Water level: the top of the level's water plane (tagged "AshWater" by the importer).
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+		if (It->ActorHasTag(TEXT("AshWater")))
+		{
+			FVector Origin, Extent;
+			It->GetActorBounds(false, Origin, Extent);
+			It->SetActorEnableCollision(false);  // levels imported before the water profile fix
+			bHasWater = true;
+			WaterLevel = float(Origin.Z + Extent.Z);
+			break;
+		}
 }
 
 void AAshPlayerCharacter::ToggleFly()
 {
-	const bool bFly = !IsFlying();
-	GetCharacterMovement()->SetMovementMode(bFly ? MOVE_Flying : MOVE_Falling);
-	SetActorEnableCollision(!bFly);  // flying passes through everything, as the old spectator did
-	UE_LOG(LogAshPlayer, Display, TEXT("Flying %s"), bFly ? TEXT("on") : TEXT("off"));
+	bDevFly = !bDevFly;
+	bSwimming = false;
+	GetCharacterMovement()->SetMovementMode(bDevFly ? MOVE_Flying : MOVE_Falling);
+	SetActorEnableCollision(!bDevFly);  // flying passes through everything, as the old spectator did
+	UE_LOG(LogAshPlayer, Display, TEXT("Flying %s"), bDevFly ? TEXT("on") : TEXT("off"));
+}
+
+// Swimming (remaster rules, I): flying movement with no gravity once the water is chest high. W swims where the
+// camera looks (so looking down dives), Space rises, and the swimmer floats up to the surface without input but
+// cannot leave the water upwards unless the ground is underfoot (wading out up a slope). The camera tints when
+// it is below the surface.
+void AAshPlayerCharacter::UpdateSwimming(FVector2D In, float InUp)
+{
+	UCharacterMovementComponent* M = GetCharacterMovement();
+	const float Depth = WaterLevel - float(GetActorLocation().Z);  // capsule centre below the surface
+	if (!bSwimming && Depth > SwimEnterDepth)
+	{
+		bSwimming = true;
+		M->SetMovementMode(MOVE_Flying);
+		M->Velocity *= 0.3f;  // the splash takes the speed out of a fall
+		UE_LOG(LogAshPlayer, Verbose, TEXT("Swimming at depth %.0f"), Depth);
+	}
+	else if (bSwimming && Depth < SwimExitDepth)
+	{
+		bSwimming = false;
+		M->SetMovementMode(MOVE_Falling);
+		UE_LOG(LogAshPlayer, Verbose, TEXT("Left the water"));
+	}
+	if (bSwimming)
+	{
+		M->MaxFlySpeed = SwimSpeed * (bRun ? 1.5f : 1.f);
+		M->BrakingDecelerationFlying = 600.f;
+		const FRotator View = GetControlRotation();
+		AddMovementInput(View.Vector(), In.X);
+		AddMovementInput(FRotationMatrix(View).GetUnitAxis(EAxis::Y), In.Y);
+		const bool bJump = bPressedJump;
+		if (bJump || InUp > 0.f) AddMovementInput(FVector::UpVector, 1.f);
+		else if (Depth > SwimEnterDepth + 5.f && In.X <= 0.f) AddMovementInput(FVector::UpVector, 0.35f);  // float up
+		// Hold at the surface: no rising past it in open water.
+		if (Depth < SwimEnterDepth && M->Velocity.Z > 0.f)
+		{
+			FHitResult Floor;
+			const FVector Feet = GetActorLocation() - FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+			const bool bGround = GetWorld()->LineTraceSingleByChannel(Floor, Feet, Feet - FVector(0, 0, 40.f), ECC_Visibility, FCollisionQueryParams(NAME_None, false, this));
+			if (!bGround) M->Velocity.Z = 0.f;
+		}
+	}
+	// Underwater tint on the camera.
+	const bool bUnder = Camera->GetComponentLocation().Z < WaterLevel;
+	if (bUnder != bCameraUnder)
+	{
+		bCameraUnder = bUnder;
+		FPostProcessSettings& PP = Camera->PostProcessSettings;
+		PP.bOverride_ColorGain = bUnder;
+		PP.ColorGain = FVector4(0.4f, 0.68f, 0.78f, 1.f);
+		PP.bOverride_ColorSaturation = bUnder;
+		PP.ColorSaturation = FVector4(0.7f, 0.7f, 0.7f, 1.f);
+		Camera->PostProcessBlendWeight = 1.f;
+		UE_LOG(LogAshPlayer, Display, TEXT("Camera %s water"), bUnder ? TEXT("under") : TEXT("above"));
+	}
 }
 
 void AAshPlayerCharacter::Tick(float DeltaTime)
@@ -80,6 +147,11 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 	UCharacterMovementComponent* M = GetCharacterMovement();
 	M->MaxWalkSpeed = bRun ? RunSpeed : WalkSpeed;
 	const FRotator Yaw(0.f, GetControlRotation().Yaw, 0.f);
+	if (bHasWater && !bDevFly)
+	{
+		UpdateSwimming(In, InUp);
+		if (bSwimming) return;
+	}
 	if (IsFlying())
 	{
 		// Fly where the camera points.
@@ -128,8 +200,10 @@ static FAutoConsoleCommand GAshWhereCommand(
 	FConsoleCommandDelegate::CreateLambda([]() {
 		if (AAshPlayerCharacter* P = AshPlayerCharacter())
 			UE_LOG(LogAshPlayer, Display, TEXT("Player at %s, %s, speed %.0f"), *P->GetActorLocation().ToString(),
-				P->IsFlying() ? TEXT("flying") : (P->GetCharacterMovement()->IsMovingOnGround() ? TEXT("on ground") : TEXT("falling")),
+				P->IsFlying() ? TEXT("flying") : P->IsSwimming() ? TEXT("swimming") : (P->GetCharacterMovement()->IsMovingOnGround() ? TEXT("on ground") : TEXT("falling")),
 				P->GetVelocity().Size());
+		if (AAshPlayerCharacter* P = AshPlayerCharacter(); P && P->HasWater())
+			UE_LOG(LogAshPlayer, Display, TEXT("  water level %.0f, centre depth %.0f"), P->GetWaterLevel(), P->GetWaterLevel() - P->GetActorLocation().Z);
 		if (AAshPlayerCharacter* P = AshPlayerCharacter(); P && GAshNearTarget.IsValid())
 			UE_LOG(LogAshPlayer, Display, TEXT("  %.0f cm (horizontal) from %s"), FVector::Dist2D(P->GetActorLocation(), GAshNearTarget->GetActorLocation()), *GAshNearTarget->GetActorNameOrLabel());
 	}));
@@ -168,4 +242,40 @@ static FAutoConsoleCommand GAshNearCommand(
 			return;
 		}
 		UE_LOG(LogAshPlayer, Display, TEXT("No actor matching '%s'"), *A[0]);
+	}));
+
+// Ash.Sea [minDepthCm]: move the player above the nearest water at least that deep (default 400 cm; searched on a
+// 10 m grid out to 300 m), facing the nearest shallower ground (swimming tests).
+static FAutoConsoleCommand GAshSeaCommand(
+	TEXT("Ash.Sea"), TEXT("Ash.Sea [minDepthCm]: go to the nearest deep water"),
+	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A) {
+		AAshPlayerCharacter* P = AshPlayerCharacter();
+		if (!P || !P->HasWater()) return;
+		const float MinDepth = A.Num() >= 1 ? FCString::Atof(*A[0]) : 400.f;
+		const FVector Here = P->GetActorLocation();
+		const float W = P->GetWaterLevel();
+		auto DepthAt = [&](float X, float Y) {
+			FHitResult Hit;
+			const FVector Top(X, Y, W + 5000.f);
+			if (!P->GetWorld()->LineTraceSingleByChannel(Hit, Top, Top - FVector(0, 0, 20000.f), ECC_Visibility, FCollisionQueryParams(NAME_None, true, P)))
+				return -1.f;  // no ground: off the imported area
+			return W - float(Hit.ImpactPoint.Z);
+		};
+		float Deepest = -1.f;
+		for (int32 R = 0; R <= 30; ++R)
+			for (int32 I = -R; I <= R; ++I)
+				for (int32 J = -R; J <= R; ++J)
+				{
+					if (FMath::Max(FMath::Abs(I), FMath::Abs(J)) != R) continue;
+					const float X = float(Here.X) + I * 1000.f, Y = float(Here.Y) + J * 1000.f;
+					const float D = DepthAt(X, Y);
+					Deepest = FMath::Max(Deepest, D);
+					if (D < MinDepth) continue;
+					P->SetActorLocation(FVector(X, Y, W + 150.f), false, nullptr, ETeleportType::TeleportPhysics);
+					// Face back the way we came, towards the shore.
+					if (AController* C = P->GetController()) C->SetControlRotation(FRotator(0.f, (Here - FVector(X, Y, Here.Z)).Rotation().Yaw, 0.f));
+					UE_LOG(LogAshPlayer, Display, TEXT("Sea at %.0f, %.0f, depth %.0f"), X, Y, DepthAt(X, Y));
+					return;
+				}
+		UE_LOG(LogAshPlayer, Display, TEXT("No water %.0f cm deep within 300 m (deepest %.0f)"), MinDepth, Deepest);
 	}));

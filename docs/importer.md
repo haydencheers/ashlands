@@ -279,9 +279,23 @@ Masked and translucent materials are two-sided **(guess)**.
 | W A S D | Move |
 | Shift | Run (hold) |
 | Space | Jump |
-| E | Use the door in front (§9.4); rise while flying |
+| E | Use the door in front (§9.4); rise while flying or swimming |
 | Q | Descend while flying |
 | F | Toggle flying with no collision (development) |
+
+**Swimming** (remaster rules, I):
+- The water level is the top of the level's water plane, which the importer tags `AshWater`:
+  - exteriors: the sea, at −10 units;
+  - interiors with the water flag (DATA 0x2): the stored height, on a plane covering the references' area plus 15 m.
+- Swimming starts when the capsule centre is 45 cm below the surface (water about chest high) and ends above 25 cm.
+- Swim speed is 200 cm/s, 300 with Shift. W swims where the camera looks, so looking down dives. Space or E rises.
+- Without input the player floats up, and holds at the surface in open water. They can rise out only with ground underfoot, so they wade out up a slope.
+- Underwater the camera gets a teal colour gain (0.4, 0.68, 0.78) and 0.7 saturation.
+- **Water collision fix:** the water plane uses the NoCollision profile. `SetCollisionEnabled` alone left the mesh's body setup blocking traces, so the player stood on the sea, and wander depth checks saw 0 depth. The player also turns the plane's collision off at runtime, for older levels.
+- **Checked:**
+  - Seyda Neen, by the dock: 3 m deep water; floats to the surface, swims ashore, wades out and is stopped by a dock piling; the underwater tint shows.
+  - Nimawia Grotto (flags 0x3, water at 0): arrives 2.5 m underwater at the entrance.
+- `Ash.Sea [minDepthCm]` moves the player above the nearest water at least that deep (default 400 cm; 10 m grid out to 300 m).
 
 **Test commands:**
 - `Ash.Move <forward> <right> <seconds>` drives the character.
@@ -295,9 +309,10 @@ Masked and translucent materials are two-sided **(guess)**.
 - Walking sideways stops against a stone wall.
 
 **Not yet:**
-- swimming;
 - a body in first person, and a third-person view;
 - head bob, and footsteps for the player;
+- swimming sounds, breath and drowning; swimming NPCs and creatures (slaughterfish are placed but do not move);
+- underwater interiors such as Nimawia Grotto are near black: the cave ambient floor (§10) does not lift them enough under the tint.
 - gamepad.
 
 ## 10. Lights and environment

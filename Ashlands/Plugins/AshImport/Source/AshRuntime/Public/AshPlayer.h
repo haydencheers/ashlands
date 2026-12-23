@@ -21,13 +21,22 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ash|Player") float RunSpeed = 520.f;
 	UPROPERTY(EditAnywhere, Category = "Ash|Player") float FlySpeed = 2400.f;
 	UPROPERTY(EditAnywhere, Category = "Ash|Player") float LookSensitivity = 1.f;
+	UPROPERTY(EditAnywhere, Category = "Ash|Player") float SwimSpeed = 200.f;
+	// Swimming starts when the capsule centre is this far below the water surface (water about chest high) and
+	// ends when it rises above SwimExitDepth (hysteresis).
+	UPROPERTY(EditAnywhere, Category = "Ash|Player") float SwimEnterDepth = 45.f;
+	UPROPERTY(EditAnywhere, Category = "Ash|Player") float SwimExitDepth = 25.f;
 	UPROPERTY(VisibleAnywhere, Category = "Ash|Player") TObjectPtr<UCameraComponent> Camera;
 
+	virtual void BeginPlay() override;
 	virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
 	virtual void Tick(float DeltaTime) override;
 
 	void ToggleFly();
-	bool IsFlying() const;
+	bool IsFlying() const { return bDevFly; }
+	bool IsSwimming() const { return bSwimming; }
+	bool HasWater() const { return bHasWater; }
+	float GetWaterLevel() const { return WaterLevel; }
 	// Test input (Ash.Move): forward/right in -1..1 for a number of seconds.
 	void SetScriptedMove(FVector2D Axes, float Seconds) { ScriptedAxes = Axes; ScriptedTime = Seconds; }
 
@@ -37,7 +46,14 @@ private:
 	void RunPressed() { bRun = true; }
 	void RunReleased() { bRun = false; }
 
+	void UpdateSwimming(FVector2D In, float InUp);
+
 	bool bRun = false;
+	bool bDevFly = false;
+	bool bSwimming = false;
+	bool bCameraUnder = false;
+	bool bHasWater = false;
+	float WaterLevel = 0.f;
 	FVector2D ScriptedAxes = FVector2D::ZeroVector;
 	float ScriptedTime = 0.f;
 };

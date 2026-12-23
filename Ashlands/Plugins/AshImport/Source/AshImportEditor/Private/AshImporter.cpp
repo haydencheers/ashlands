@@ -15,6 +15,7 @@
 #include "AshSoundGen.h"
 #include "AshDoors.h"
 #include "AshSky.h"
+#include "Engine/CollisionProfile.h"
 #include "Components/CapsuleComponent.h"
 #include "AssetImportTask.h"
 #include "AssetToolsModule.h"
@@ -1033,6 +1034,32 @@ USoundAttenuation* FAshImporter::ActorAttenuation()
 	return Attenuation;
 }
 
+void FAshImporter::AddWaterPlane(UWorld* World, const FString& PackageName, float X0, float Y0, float X1, float Y1, float Level)
+{
+	// Placeholder plane (raw units) with the first frame of the original animated water texture, one repeat per
+	// 1024 units. Tagged "AshWater": the player swims below its top (docs/importer.md "Player").
+	ash::nif::MeshPart Water;
+	Water.positions = {{X0, Y0, Level}, {X1, Y0, Level}, {X1, Y1, Level}, {X0, Y1, Level}};
+	Water.normals.assign(4, {0, 0, 1});
+	Water.uvSets = {{{0, 0}, {(X1 - X0) / 1024.f, 0}, {(X1 - X0) / 1024.f, (Y1 - Y0) / 1024.f}, {0, (Y1 - Y0) / 1024.f}}};
+	Water.triangles = {{0, 1, 2}, {0, 2, 3}};  // counter-clockwise from above
+	Water.material.baseTexture = "water\\water00.dds";
+	Water.material.hasAlphaProperty = true;
+	Water.material.alphaFlags = AlphaBlend;
+	Water.material.alpha = 0.7f;
+	if (UStaticMesh* WaterMesh = BuildStaticMesh(PackageName, {&Water}, false))
+	{
+		AStaticMeshActor* Actor = World->SpawnActor<AStaticMeshActor>();
+		Actor->GetStaticMeshComponent()->SetStaticMesh(WaterMesh);
+		Actor->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Actor->SetActorLabel(TEXT("Water"));
+		Actor->Tags.Add(TEXT("AshWater"));
+		// The profile, not just the enabled flag: the mesh's own body setup otherwise still blocks traces and the player.
+		Actor->GetStaticMeshComponent()->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
+		Actor->SetActorEnableCollision(false);
+	}
+}
+
 void FAshImporter::AddActorCapsule(AActor* A, USkeletalMesh* Mesh)
 {
 	// Blocks the player (docs/importer.md "Player"). Sized from the mesh's bounds in mesh space, so the actor's
@@ -1395,6 +1422,17 @@ UWorld* FAshImporter::ImportInterior(const FString& CellName)
 	PlaceCellRefs(World, *Cell, TEXT("Cell"));
 
 	BuildInteriorEnvironment(World, Cell->header, CellName);
+	// Interior water (flag 0x2, height WHGT/INTV; spec/esm.md): a plane over the area the references cover, 20 m margin.
+	if ((Cell->header.flags & 0x2) && Cell->header.waterHeight && !Cell->refs.empty())
+	{
+		float X0 = FLT_MAX, Y0 = FLT_MAX, X1 = -FLT_MAX, Y1 = -FLT_MAX;
+		for (const ash::esm::PlacedRef& P : Cell->refs)
+		{
+			X0 = FMath::Min(X0, P.ref.pos[0]); X1 = FMath::Max(X1, P.ref.pos[0]);
+			Y0 = FMath::Min(Y0, P.ref.pos[1]); Y1 = FMath::Max(Y1, P.ref.pos[1]);
+		}
+		AddWaterPlane(World, PackageName + TEXT("_water"), X0 - 1500.f, Y0 - 1500.f, X1 + 1500.f, Y1 + 1500.f, *Cell->header.waterHeight);
+	}
 	// Start where a load door into this cell puts the player (its DODT destination).
 	FVector StartLoc = FVector::ZeroVector;
 	FRotator StartRot = FRotator::ZeroRotator;
@@ -1445,31 +1483,12 @@ UWorld* FAshImporter::ImportExterior(int32 MinX, int32 MinY, int32 MaxX, int32 M
 			if (const ash::esm::MergedCell* Cell = Db.findExterior(X, Y)) PlaceCellRefs(World, *Cell, Folder);
 		}
 
-	// Sea: the original renders water itself at height 0 (no mesh in the data). Placeholder plane with
-	// the first frame of the original animated water texture, one repeat per 1024 units.
-	{
-		ash::nif::MeshPart Water;
-		const float X0 = (MinX - 1) * ash::esm::kCellSize, Y0 = (MinY - 1) * ash::esm::kCellSize;
-		const float X1 = (MaxX + 2) * ash::esm::kCellSize, Y1 = (MaxY + 2) * ash::esm::kCellSize;
-		// Many shore vertices are exactly 0 (spec/units.md §3): sit the sea 10 units lower so the two
-		// surfaces do not z-fight. Remaster choice; the original draws water at 0.
-		constexpr float SeaLevel = -10.f;
-		Water.positions = {{X0, Y0, SeaLevel}, {X1, Y0, SeaLevel}, {X1, Y1, SeaLevel}, {X0, Y1, SeaLevel}};
-		Water.normals.assign(4, {0, 0, 1});
-		Water.uvSets = {{{0, 0}, {(X1 - X0) / 1024.f, 0}, {(X1 - X0) / 1024.f, (Y1 - Y0) / 1024.f}, {0, (Y1 - Y0) / 1024.f}}};
-		Water.triangles = {{0, 1, 2}, {0, 2, 3}};  // counter-clockwise from above
-		Water.material.baseTexture = "water\\water00.dds";
-		Water.material.hasAlphaProperty = true;
-		Water.material.alphaFlags = AlphaBlend;
-		Water.material.alpha = 0.7f;
-		if (UStaticMesh* WaterMesh = BuildStaticMesh(Settings.ContentRoot / TEXT("Maps") / (Name + TEXT("_water")), {&Water}, false))
-		{
-			AStaticMeshActor* Actor = World->SpawnActor<AStaticMeshActor>();
-			Actor->GetStaticMeshComponent()->SetStaticMesh(WaterMesh);
-			Actor->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Actor->SetActorLabel(TEXT("Water"));
-		}
-	}
+	// Sea: the original renders water itself at height 0 (no mesh in the data).
+	// Many shore vertices are exactly 0 (spec/units.md §3): sit the sea 10 units lower so the two surfaces do
+	// not z-fight. Remaster choice; the original draws water at 0.
+	AddWaterPlane(World, Settings.ContentRoot / TEXT("Maps") / (Name + TEXT("_water")),
+		(MinX - 1) * ash::esm::kCellSize, (MinY - 1) * ash::esm::kCellSize,
+		(MaxX + 2) * ash::esm::kCellSize, (MaxY + 2) * ash::esm::kCellSize, -10.f);
 
 	// Sky, sun and moon, driven by the game clock through AAshSky (docs/importer.md "Time of day").
 	ADirectionalLight* Sun = World->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-40.f, 30.f, 0.f));

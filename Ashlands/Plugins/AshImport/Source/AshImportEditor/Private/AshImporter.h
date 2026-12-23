@@ -100,7 +100,7 @@ private:
 	void AddActorCapsule(AActor* A, USkeletalMesh* Mesh);
 	void AddWaterPlane(UWorld* World, const FString& PackageName, float X0, float Y0, float X1, float Y1, float Level);
 	FTransform DoorArrival(const ash::esm::DoorDestination& D) const;
-	void AddDoor(AActor* A, const ash::esm::DoorDestination& D);
+	void AddDoor(AActor* A, const ash::esm::DoorDestination& D, const ash::esm::BaseObject& Base);
 	void BuildInteriorEnvironment(UWorld* World, const ash::esm::Cell& Header, const FString& CellName);
 	UTextureCube* MakeAmbientCube(const FString& PackageName, FLinearColor Colour);
 	// A named clip for a skeleton (docs/importer.md "Animation", "Walking"): sampled from x<skeleton>.kf at

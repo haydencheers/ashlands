@@ -1,6 +1,8 @@
 #include "AshDoors.h"
 
+#include "Camera/PlayerCameraManager.h"
 #include "Components/InputComponent.h"
+#include "Sound/SoundBase.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
@@ -60,6 +62,7 @@ void UAshTravelSubsystem::OnWorldReady(UWorld* World)
 		if (APawn* P = PC->GetPawn()) P->SetActorLocation(ArrivalLocation, false, nullptr, ETeleportType::TeleportPhysics);
 		PC->SetControlRotation(FRotator(0.f, ArrivalYaw, 0.f));
 		UE_LOG(LogAshDoor, Display, TEXT("Arrived at %s"), *ArrivalLocation.ToString());
+		if (PC->PlayerCameraManager) PC->PlayerCameraManager->StartCameraFade(1.f, 0.f, FadeSeconds * 1.5f, FLinearColor::Black, false, false);
 	}));
 }
 
@@ -139,12 +142,23 @@ bool UAshTravelSubsystem::Activate(APlayerController* PC, bool bAnyDirection)
 
 void UAshTravelSubsystem::Travel(const UAshDoorComponent& Door, APlayerController* PC)
 {
+	if (bTravelling) return;  // a second E during the fade
 	const FString Map = Door.ResolveMap();
 	bPendingArrival = true;
+	bTravelling = true;
 	ArrivalLocation = Door.DestLocation;
 	ArrivalYaw = Door.DestYaw;
-	UE_LOG(LogAshDoor, Display, TEXT("Door %s -> %s (%s)"), *Door.GetOwner()->GetActorNameOrLabel(), *Door.DestCellName, *Map);
-	UGameplayStatics::OpenLevel(PC, FName(*Map));
+	UE_LOG(LogAshDoor, Display, TEXT("Door %s -> %s (%s), sound %s"), *Door.GetOwner()->GetActorNameOrLabel(), *Door.DestCellName, *Map, *GetNameSafe(Door.OpenSound));
+	// The door's open sound (DOOR SNAM), non-spatial and kept alive through the level change; then a short fade
+	// to black, the level change, and a fade back in on arrival (remaster presentation, I).
+	if (Door.OpenSound)
+		UGameplayStatics::SpawnSound2D(PC, Door.OpenSound, 0.8f, 1.f, 0.f, nullptr, /*bPersistAcrossLevelTransition*/ true);
+	if (PC->PlayerCameraManager) PC->PlayerCameraManager->StartCameraFade(0.f, 1.f, FadeSeconds, FLinearColor::Black, false, /*bHoldWhenFinished*/ true);
+	TWeakObjectPtr<APlayerController> WeakPC = PC;
+	PC->GetWorldTimerManager().SetTimer(FadeTimer, FTimerDelegate::CreateWeakLambda(this, [this, WeakPC, Map]() {
+		bTravelling = false;
+		if (WeakPC.IsValid()) UGameplayStatics::OpenLevel(WeakPC.Get(), FName(*Map));
+	}), FMath::Max(FadeSeconds, 0.01f), false);
 }
 
 static FAutoConsoleCommand GAshActivateCommand(

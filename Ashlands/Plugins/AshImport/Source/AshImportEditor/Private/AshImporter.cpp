@@ -1149,12 +1149,15 @@ FTransform FAshImporter::DoorArrival(const ash::esm::DoorDestination& D) const
 	return FTransform(FRotator(0.f, FMath::RadiansToDegrees(D.rot[2]) - 90.f, 0.f), Loc);
 }
 
-void FAshImporter::AddDoor(AActor* A, const ash::esm::DoorDestination& D)
+void FAshImporter::AddDoor(AActor* A, const ash::esm::DoorDestination& D, const ash::esm::BaseObject& Base)
 {
 	UAshDoorComponent* C = NewObject<UAshDoorComponent>(A, TEXT("Door"));
 	const FTransform T = DoorArrival(D);
 	C->DestLocation = T.GetLocation();
 	C->DestYaw = float(T.Rotator().Yaw);
+	// DOOR SNAM / ANAM (spec/esm.md §4.13).
+	if (!Base.sound.empty()) C->OpenSound = ImportSound(Base.sound);
+	if (!Base.closeSound.empty()) C->CloseSound = ImportSound(Base.closeSound);
 	if (D.cell.empty())
 	{
 		C->DestGrid = FIntPoint(FMath::FloorToInt(D.pos[0] / ash::esm::kCellSize), FMath::FloorToInt(D.pos[1] / ash::esm::kCellSize));
@@ -1287,7 +1290,7 @@ void FAshImporter::PlaceCellRefs(UWorld* World, const ash::esm::MergedCell& Cell
 				if (auto* G = GroundMeshes.Find(ToF("meshes\\" + ash::bsa::BsaArchive::normalize(Base->model))))
 					Ground.addInstance(*G, Ref.pos, ash::esm::refRotationMatrix(Ref.rot), Ref.scale);
 				Actor->SetFolderPath(SubFolder);
-				if (Ref.door) AddDoor(Actor, *Ref.door);
+				if (Ref.door) AddDoor(Actor, *Ref.door, *Base);
 				++Stats.Actors;
 			}
 			else

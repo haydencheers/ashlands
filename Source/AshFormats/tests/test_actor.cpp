@@ -420,3 +420,27 @@ TEST(globals_start_values) {
     CHECK(db.globalValue("Day", -1.f) == 16.f);
     CHECK(db.globalValue("NoSuchGlobal", -1.f) == -1.f);
 }
+
+// spec/esm.md §4.13: DOOR SNAM/ANAM and LIGH SNAM name SOUN records that exist.
+TEST(door_and_light_sounds_resolve) {
+    REQUIRE_DATA();
+    ash::esm::WorldDatabase db;
+    std::string err;
+    db.addFile(ashtest::dataDir() + "/Morrowind.esm", err);
+    const auto* shack = db.findBase("Ex_De_Shack_Door");
+    CHECK(shack && shack->sound == "Door Creaky Open" && shack->closeSound == "Door Creaky Close");
+    size_t doors = 0, doorSounds = 0, lights = 0, lightSounds = 0, missing = 0;
+    for (const auto& [id, b] : db.baseObjects()) {
+        if (b.type == ash::esm::BaseType::Door) {
+            ++doors;
+            for (const std::string* s : {&b.sound, &b.closeSound})
+                if (!s->empty()) { ++doorSounds; missing += !db.findSound(*s); }
+        } else if (b.type == ash::esm::BaseType::Light) {
+            ++lights;
+            if (!b.sound.empty()) { ++lightSounds; missing += !db.findSound(b.sound); }
+        }
+    }
+    std::printf("    doors %zu (sounds %zu), lights %zu (loop sounds %zu), missing %zu\n", doors, doorSounds, lights, lightSounds, missing);
+    CHECK_EQ(missing, size_t(0));
+    CHECK(doorSounds > 0 && lightSounds > 0);
+}

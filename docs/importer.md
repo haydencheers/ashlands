@@ -254,10 +254,12 @@ Masked and translucent materials are two-sided **(guess)**.
 
 **Checked:** Census and Excise Office → dock (arrival facing the ship), and dock → "chargen customs door" → the Census Office (arrival facing Socucius's desk). The E-key binding has not been pressed by a person yet; the checks used the console command.
 
+**Sound and fade:** the door's open sound (DOOR SNAM, spec/esm.md §4.13) plays non-spatially and keeps playing through the level change. The view fades to black over `FadeSeconds` (0.25 s) before the level opens, and back in over 0.375 s on arrival. A second E during the fade is ignored. Checked: Indrele Rathryon's Shack and back, with "Door Creaky Open" both ways. The fade has not been seen yet: the screenshot command cannot time a frame that finely.
+
 **Not yet:**
 - locked doors, keys and traps;
-- door opening animation and sound (the door SOUN fields);
-- a fade or loading screen;
+- the door opening animation; the close sound (ANAM is imported but not played);
+- a loading screen for slow loads;
 - travel within one level (some doors lead to the same cell);
 - interiors that behave like exteriors.
 
@@ -381,7 +383,7 @@ They play non-spatially (in the listener's head), at volume 0.45–0.7 and pitch
 ## 11. Known gaps and next steps
 
 1. **More animation and AI:** running, pathfinding and schedules, greeting the player, `Sound:` text keys, voices, female and beast overrides.
-2. **Doors:** load doors work (§9.4), and `-WithInteriors` imports what they lead to; locks, door sounds and a loading fade are still missing.
+2. **Doors:** load doors work with sound and a fade (§9.4), and `-WithInteriors` imports what they lead to; locks and opening animations are still missing.
 3. **Lighting:** exterior weather (REGN/WTHR; time of day is in §10.1); interior values are checked on five Seyda Neen-area cells, so check Daedric ruins, Dwemer ruins and strongholds next.
 4. **World scale:** World Partition for the whole map (1,540 land cells). The current levels are plain.
 5. **Water:** animated texture, a proper water material, and interior water levels (CELL WHGT).

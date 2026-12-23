@@ -79,6 +79,12 @@ bool decodeBaseObject(const Record& r, BaseObject& out) {
                 break;
             case T("SCRI"): out.script = s.str(); break;
             case T("ITEX"): out.icon = s.str(); break;
+            case T("SNAM"):
+                if (out.type == BaseType::Door || out.type == BaseType::Light) out.sound = s.str();
+                break;
+            case T("ANAM"):
+                if (out.type == BaseType::Door) out.closeSound = s.str();
+                break;
             case T("LHDT"):
                 if (out.type == BaseType::Light && s.data.size() >= 24) {
                     LightData l;

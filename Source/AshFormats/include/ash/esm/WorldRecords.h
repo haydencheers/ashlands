@@ -89,6 +89,8 @@ struct BaseObject {
     std::string name;       // FNAM display name
     std::string script;     // SCRI
     std::string icon;       // ITEX
+    std::string sound;      // SNAM: DOOR open sound, LIGH loop sound (SOUN id; spec §4.13)
+    std::string closeSound; // ANAM: DOOR close sound
     std::optional<LightData> light;
     std::optional<ActorData> actor;        // NPC_, CREA
     std::optional<BodyPartData> body;      // BODY

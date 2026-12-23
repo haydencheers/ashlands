@@ -22,6 +22,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ash|Door") FString DestCellName;  // for messages
 	UPROPERTY(EditAnywhere, Category = "Ash|Door") FVector DestLocation = FVector::ZeroVector;  // pawn location
 	UPROPERTY(EditAnywhere, Category = "Ash|Door") float DestYaw = 0.f;
+	UPROPERTY(EditAnywhere, Category = "Ash|Door") TObjectPtr<class USoundBase> OpenSound;   // DOOR SNAM
+	UPROPERTY(EditAnywhere, Category = "Ash|Door") TObjectPtr<class USoundBase> CloseSound;  // DOOR ANAM (not played yet)
 
 	// The level to open, or empty if it has not been imported.
 	FString ResolveMap() const;
@@ -42,6 +44,7 @@ public:
 	void Travel(const UAshDoorComponent& Door, APlayerController* PC);
 
 	UPROPERTY(EditAnywhere, Category = "Ash|Door") float Reach = 300.f;  // cm from the player's view
+	UPROPERTY(EditAnywhere, Category = "Ash|Door") float FadeSeconds = 0.25f;
 
 private:
 	void OnWorldReady(UWorld* World);
@@ -50,6 +53,8 @@ private:
 
 	FDelegateHandle PostLoadHandle;
 	bool bPendingArrival = false;
+	bool bTravelling = false;
+	FTimerHandle FadeTimer;
 	FVector ArrivalLocation = FVector::ZeroVector;
 	float ArrivalYaw = 0.f;
 };

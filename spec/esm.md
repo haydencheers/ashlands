@@ -338,6 +338,12 @@ NAME (the variable), FNAM (one letter: `s` short, `l` long, `f` float), FLTV (f3
 | `TimeScale` | 30 | Game seconds per real second |
 | `Day`, `Month`, `Year` | 16, 7, 427 | Starting date (Month is 0-based: 7 is the eighth month) **(I)** |
 
+### 4.13 DOOR and LIGH sounds
+
+- DOOR: `SNAM` is the open sound and `ANAM` the close sound, both SOUN ids (O: `Ex_De_Shack_Door` has "Door Creaky Open" / "Door Creaky Close").
+- LIGH: `SNAM` is a looping sound (fire crackle and the like) **(I: looping not yet checked)**.
+- `BaseObject::sound` / `closeSound` keep them, for those two types only. In Morrowind.esm: 140 doors with 263 sounds, and 77 of 574 lights with a sound; all resolve (test `door_and_light_sounds_resolve`).
+
 ### 4.11 NPC footsteps (I)
 
 NPCs have no SNDG. Footsteps come from `FootBare` / `FootLight` / `FootMed` / `FootHeavy` + `Left` / `Right`.

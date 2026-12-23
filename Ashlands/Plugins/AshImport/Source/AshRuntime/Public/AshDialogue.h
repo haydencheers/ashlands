@@ -49,6 +49,10 @@ public:
 	bool Start(UAshReferenceComponent* Speaker);
 	void End();
 	bool IsOpen() const { return Window.IsValid(); }
+	// The journal window (J): opens over the game with the mouse cursor; J or Escape closes it.
+	void ToggleJournal();
+	bool IsJournalOpen() const { return JournalWindow.IsValid(); }
+	class SAshJournalWindow* JournalWindowWidget() const { return JournalWindow.Get(); }
 
 	// Script functions that belong to dialogue (called from the script host). True if handled.
 	bool HandleCall(const FString& Function, UAshReferenceComponent* Self, std::span<const ash::script::Value> Args, double& Result);
@@ -78,6 +82,7 @@ private:
 
 	TWeakObjectPtr<UAshReferenceComponent> Speaker;
 	TSharedPtr<SAshDialogueWindow> Window;
+	TSharedPtr<class SAshJournalWindow> JournalWindow;
 	FString CurrentTopic;                            // topic id of the last line (for Choice)
 	bool bGoodbye = false;
 	bool bInResult = false;

@@ -1,5 +1,8 @@
 #include "AshPlayer.h"
 
+#include "AshDialogue.h"
+#include "Engine/GameInstance.h"
+
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InputComponent.h"
@@ -47,6 +50,7 @@ void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::SpaceBar, IE_Pressed, this, &ACharacter::Jump);
 	Input->BindKey(EKeys::SpaceBar, IE_Released, this, &ACharacter::StopJumping);
 	Input->BindKey(EKeys::F, IE_Pressed, this, &AAshPlayerCharacter::ToggleFly);
+	Input->BindKey(EKeys::J, IE_Pressed, this, &AAshPlayerCharacter::ToggleJournal);
 }
 
 void AAshPlayerCharacter::BeginPlay()
@@ -332,3 +336,9 @@ static FAutoConsoleCommand GAshSeaCommand(
 				}
 		UE_LOG(LogAshPlayer, Display, TEXT("No water %.0f cm deep within 300 m (deepest %.0f)"), MinDepth, Deepest);
 	}));
+
+void AAshPlayerCharacter::ToggleJournal()
+{
+	if (UGameInstance* GI = GetGameInstance())
+		if (UAshDialogueSubsystem* D = GI->GetSubsystem<UAshDialogueSubsystem>()) D->ToggleJournal();
+}

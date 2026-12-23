@@ -1,6 +1,8 @@
 #include "AshDialogue.h"
 
 #include "AshDialogueWindow.h"
+#include "AshJournalWindow.h"
+#include "Framework/Application/SlateApplication.h"
 #include "AshMessages.h"
 #include "AshReference.h"
 #include "AshScripts.h"
@@ -10,6 +12,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
+#include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 
@@ -379,4 +382,75 @@ static FAutoConsoleCommandWithWorldAndArgs GAshChooseCmd(TEXT("Ash.Choose"), TEX
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		if (UAshDialogueSubsystem* D = DialogueOf(W); D && A.Num()) D->Choose(FCString::Atoi(*A[0]));
+	}));
+static FAutoConsoleCommandWithWorldAndArgs GAshFaceCmd(TEXT("Ash.Face"), TEXT("Ash.Face <id> [distanceCm]: stand in front of a loaded reference, looking at it"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		UAshReferenceSubsystem* R = UAshReferenceSubsystem::Get(W);
+		APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+		if (!R || !PC || !PC->GetPawn() || !A.Num()) return;
+		const TArray<UAshReferenceComponent*> Found = R->Find(FName(*A[0].ToLower()));
+		if (!Found.Num()) { UE_LOG(LogAshDialogue, Display, TEXT("No loaded reference '%s'"), *A[0]); return; }
+		const AActor* T = Found[0]->GetOwner();
+		const float Dist = A.Num() > 1 ? FCString::Atof(*A[1]) : 150.f;
+		const FVector At = T->GetActorLocation() + T->GetActorForwardVector() * Dist + FVector(0, 0, 60);
+		PC->GetPawn()->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
+		const FRotator Look = (T->GetActorLocation() + FVector(0, 0, 40) - (At + FVector(0, 0, 60))).Rotation();
+		PC->SetControlRotation(Look);
+	}));
+
+void UAshDialogueSubsystem::ToggleJournal()
+{
+	UWorld* W = GetGameInstance()->GetWorld();
+	APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+	if (!GEngine || !GEngine->GameViewport) return;
+	if (JournalWindow.IsValid())
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(JournalWindow.ToSharedRef());
+		JournalWindow.Reset();
+		if (PC && !IsOpen())
+		{
+			PC->SetShowMouseCursor(false);
+			PC->SetInputMode(FInputModeGameOnly());
+		}
+		return;
+	}
+	if (IsOpen()) return;  // not over a conversation
+	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	TArray<SAshJournalWindow::FEntry> Entries;
+	for (const FAshJournalEntry& J : JournalEntries)
+	{
+		SAshJournalWindow::FEntry E;
+		E.Quest = J.Quest;
+		E.Text = J.Text;
+		E.Day = J.Day;
+		if (S && S->DialogueSession())
+		{
+			E.QuestName = FromUtf8(S->DialogueSession()->questName(ToUtf8(J.Quest)));
+			E.bFinished = S->DialogueSession()->questFinished(ToUtf8(J.Quest), J.Index);
+		}
+		Entries.Add(E);
+	}
+	TSharedRef<SAshJournalWindow> Jw = SNew(SAshJournalWindow)
+		.Entries(Entries)
+		.OnClose(FSimpleDelegate::CreateUObject(this, &UAshDialogueSubsystem::ToggleJournal));
+	JournalWindow = Jw;
+	GEngine->GameViewport->AddViewportWidgetContent(Jw, 71);
+	if (PC)
+	{
+		PC->SetShowMouseCursor(true);
+		FInputModeUIOnly Mode;
+		Mode.SetWidgetToFocus(Jw);
+		PC->SetInputMode(Mode);
+	}
+	FSlateApplication::Get().SetKeyboardFocus(Jw);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs GAshJournalWindowCmd(TEXT("Ash.JournalWindow"), TEXT("Ash.JournalWindow [quests]: open or close the journal window"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		UAshDialogueSubsystem* D = DialogueOf(W);
+		if (!D) return;
+		D->ToggleJournal();
+		if (A.Num() && D->JournalWindowWidget()) D->JournalWindowWidget()->ShowPage(true);
 	}));

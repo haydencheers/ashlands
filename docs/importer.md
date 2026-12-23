@@ -616,13 +616,16 @@ Every other function returns 0 and is logged once; `Ash.Scripts` lists counts. S
 - Fargoth greets from Greeting 5 with a `ring` link.
 - Asking about the ring gives his line and writes the MS_FargothRing journal entry through his result script.
 - The two answer choices appear.
+- Activating Fargoth with the activate key opens the conversation; answering choice 1 gives his "Darn. Well if you see it" line.
 
-**Commands:** `Ash.Talk <id>`, `Ash.Ask <topic>`, `Ash.Choose <n>`, `Ash.Goodbye`, `Ash.Journal`.
+**Journal window (J):** two pages. Journal lists every entry under its in-game date, counted from 16 Last Seed (Day 1). Quests groups entries by quest name (from the quest-name entries in the data), active quests first, then finished ones. J, Escape or Close shuts it; Tab switches pages.
+
+**Starting topics:** a new player knows only topics learned from links. The general topics ("latest rumors", "little advice", "my trade" and so on) are added by the Census Office captain's result script at the end of character creation (O, Morrowind.esm), so nothing seeds them here.
+
+**Commands:** `Ash.Talk <id>`, `Ash.Ask <topic>`, `Ash.Choose <n>`, `Ash.Goodbye`, `Ash.Journal` (log), `Ash.JournalWindow [quests]`, `Ash.Face <id> [cm]` (stand in front of a reference).
 
 **Not yet:**
-- A journal window.
 - Persuasion, services, voice lines (Hello, Idle) and their sounds.
-- Choice answers checked in game.
 
 ## 11. Known gaps and next steps
 

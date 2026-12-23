@@ -33,6 +33,7 @@ public:
 	virtual void Tick(float DeltaTime) override;
 
 	void ToggleFly();
+	void ToggleJournal();
 	bool IsFlying() const { return bDevFly; }
 	bool IsSwimming() const { return bSwimming; }
 	bool HasWater() const { return bHasWater; }

@@ -32,7 +32,7 @@ struct ModelPart {
     std::string source;                  // file the part came from (diagnostics)
 };
 
-struct SkinnedModel {
+struct ASH_API SkinnedModel {
     std::vector<SkelBone> bones;  // parents precede children
     std::vector<ModelPart> parts;
     int findBone(const std::string& name) const;  // case-insensitive, -1 if absent

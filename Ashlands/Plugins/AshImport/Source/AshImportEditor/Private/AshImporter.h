@@ -7,6 +7,7 @@
 #include "ash/esm/WorldDatabase.h"
 #include "ash/nif/NifScene.h"
 #include "ash/nif/NifSkeleton.h"
+#include "ash/nif/NifAnimation.h"
 #include "ash/esm/Ground.h"
 
 #include <memory>
@@ -20,6 +21,7 @@ class UPackage;
 class UStaticMesh;
 class USkeletalMesh;
 class USkeleton;
+class UAnimSequence;
 class UTexture2D;
 class UTexture2DArray;
 class UWorld;
@@ -41,6 +43,7 @@ struct FAshImportStats
 	int32 Textures = 0, MissingTextures = 0, Materials = 0, Meshes = 0, EmptyMeshes = 0, FailedMeshes = 0;
 	int32 Actors = 0, SkippedRefs = 0, Lights = 0, TerrainCells = 0;
 	int32 SkeletalMeshes = 0, Npcs = 0, Creatures = 0, ActorWarnings = 0;
+	int32 Animations = 0;
 	FString ToString() const;
 };
 
@@ -75,6 +78,8 @@ private:
 	USkeletalMesh* BuildSkeletalMesh(const FString& PackageName, const ash::nif::SkinnedModel& Model, const FString& SkeletonName);
 	bool LoadNif(const std::string& ModelPath, ash::nif::NifFile& Out);
 	void SnapActorsToGround(UWorld* World);
+	// Idle clip for a skeleton (docs/importer.md "Animation"): sampled from x<skeleton>.kf at 30 fps.
+	UAnimSequence* ImportIdle(const std::string& SkeletonModel, const FString& SkeletonName);
 	void EnsureMasterMaterials();
 	void EnsureLandTextureArray();
 	UTexture2D* MakeLandIndexTexture(int32 X, int32 Y);
@@ -91,6 +96,8 @@ private:
 	TSet<UStaticMesh*> EditorOnlyMeshes;           // EditorMarker geometry: hidden in game, collides
 	TMap<FString, USkeletalMesh*> SkeletalMeshes;  // by creature model path or NPC id (null = failed)
 	TMap<FString, USkeleton*> Skeletons;           // by skeleton asset name
+	TMap<FString, UAnimSequence*> Anims;             // by skeleton name + "/" + clip (null = none)
+	TMap<USkeletalMesh*, UAnimSequence*> MeshIdle;   // idle to play on each actor mesh
 	// Ground for resting actors (spec-free geometry query, docs/importer.md "Actors"); reset per level.
 	ash::esm::GroundQuery Ground;
 	TMap<FString, std::shared_ptr<ash::esm::GroundMesh>> GroundMeshes;  // by mesh key

@@ -33,7 +33,7 @@ In the editor, the console commands `Ash.ImportExterior x0 y0 x1 y1`, `Ash.Impor
 
 Re-importing overwrites assets. Seyda Neen (3×3 cells) takes about 18 s and gives:
 - 1,718 objects, 69 lights, 188 static meshes, 361 textures and 383 materials;
-- 15 NPCs and 58 creatures from 19 skeletal meshes;
+- 15 NPCs and 58 creatures from 19 skeletal meshes, playing 7 idle animations;
 - 1 reference skipped (a logic marker).
 
 **Automated visual check.** Run the game on a level, script the camera, and save a screenshot:
@@ -147,7 +147,6 @@ Masked and translucent materials are two-sided **(guess)**.
 **Materials:** the mesh master materials are flagged as used with skeletal meshes.
 
 **Not yet:**
-- animation (`.kf` files);
 - collision and physics assets;
 - weapons in hand;
 - face and hair colour;
@@ -155,7 +154,28 @@ Masked and translucent materials are two-sided **(guess)**.
 - beast-race footwear and helmet rules;
 - vampire heads.
 
-## 9. Lights and environment
+## 9. Animation
+
+**Idle clips:**
+- Each skeleton gets its `Idle` clip as a `UAnimSequence`: `Actors/Animations/SK_<skeleton>/Idle`.
+- It is sampled from `x<skeleton>.kf` at 30 fps over the clip's range. With loop markers, only the loop part is kept, so it repeats seamlessly (I).
+- Every bone of the Unreal skeleton gets a track:
+  - animated bones use the sampled local transform (spec/nif.md §12);
+  - other bones use their stored local transform from the skeleton file;
+  - `AshRoot` stays at the identity.
+- Conversion to Unreal is the same as for the reference skeleton.
+
+**On placed actors:** the clip plays in single-node mode, looping, from a random start so neighbours don't move in step.
+
+**Seyda Neen:** 7 idles (base_anim plus 6 creature skeletons).
+
+**Not yet:**
+- other clips (walking, combat), root motion, and the text-key events (sounds, hits);
+- female and beast overrides (`xbase_anim_female.kf`, `xbase_animkna.kf` for beast NPCs: beast skeletons get their own file through the same rule, but female NPCs use the male idle);
+- blending between clips;
+- choosing among Idle2–Idle9.
+
+## 10. Lights and environment
 
 **Point lights:**
 - One per LIGH reference with LHDT, skipping negative lights. Off-by-default lights are hidden.
@@ -167,16 +187,16 @@ Masked and translucent materials are two-sided **(guess)**.
 
 **Interiors:** a dim sky light. The cell's AMBI colour is not applied yet.
 
-## 10. Known gaps and next steps
+## 11. Known gaps and next steps
 
-1. **Animation:** idle and movement from the `.kf` files (NiKeyframeController data and text-key ranges), retargeted onto the actor skeletons.
+1. **More animation:** walking and other clips, AI choosing clips, text-key events (sounds), female and beast overrides.
 2. **Doors and activation:** load doors are placed but do nothing yet.
 3. **Light tuning and cell ambient.**
 4. **World scale:** World Partition for the whole map (1,540 land cells). The current levels are plain.
 5. **Water:** animated texture, a proper water material, and interior water levels (CELL WHGT).
 6. **The leak gate (PLAN.md §1):** a check that no generated asset under `Content/Morrowind` ever ships.
 
-## 11. Review checklist (for a fresh pair of eyes)
+## 12. Review checklist (for a fresh pair of eyes)
 
 - [ ] `AshConvert::Rotation`: conjugation and transposition (spec/units.md §2) against `refRotationMatrix` (spec/esm.md §5.3).
 - [ ] Winding (spec/nif.md §8) in both `BuildStaticMesh` and `BuildTerrainCell`.
@@ -185,5 +205,6 @@ Masked and translucent materials are two-sided **(guess)**.
 - [ ] Material key collisions in `GetMeshMaterial` (the hash is in the asset name).
 - [ ] `BuildSkeletalMesh`: bone local transforms (`inverse(parentRef) · ref`) and the conversion of rotation and scale to Unreal.
 - [ ] `SkinnedModelBuilder::build`: frame establishment order (spec/nif.md §11.2) and mirroring of left-side parts.
+- [ ] `ImportIdle`: bone-to-track matching by name, rest values for untracked bones, the 30 fps sampling range and the conversion to Unreal space.
 - [ ] `resolveNpc`: layering order of clothing and armour, and the fallback to the other sex.
 - [ ] Every **(guess)** above.

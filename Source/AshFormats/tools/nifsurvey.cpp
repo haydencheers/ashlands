@@ -376,6 +376,91 @@ int main(int argc, char** argv) {
         return 0;
     }
 
+    if (cmd == "kf" && argc >= 4) {
+        // kf <bsa> <path.kf> [textkeys]: the root's extra-data chain (text keys, target names) and controller
+        // chain, paired by position (spec §6.1).
+        BsaArchive a;
+        if (!a.open(argv[2], err)) return 1;
+        const BsaEntry* e = a.find(argv[3]);
+        if (!e || !a.read(*e, bytes, err)) return 1;
+        using namespace ash::nif;
+        NifFile nif;
+        NifError ne;
+        if (!nif.parse(bytes.data(), bytes.size(), ne)) return 1;
+        const auto* root = nif.get<NiObjectNET>(nif.roots()[0]);
+        std::printf("root type %s name '%s'\n", blockTypeName(nif.block(nif.roots()[0])->type), root->name.c_str());
+        std::vector<std::string> names;
+        for (int32_t x = root->extraData; x != kNullRef;) {
+            const NiObject* o = nif.block(x);
+            if (!o) break;
+            if (o->type == BlockType::NiTextKeyExtraData) {
+                const auto* t = static_cast<const NiTextKeyExtraData*>(o);
+                std::printf("text keys: %zu\n", t->keys.size());
+                if (argc >= 5)
+                    for (auto& k : t->keys) {
+                        std::string s = k.text;
+                        for (char& c : s) if (c == '\r' || c == '\n') c = '|';
+                        std::printf("  %8.3f  %s\n", k.time, s.c_str());
+                    }
+            } else if (o->type == BlockType::NiStringExtraData) {
+                names.push_back(static_cast<const NiStringExtraData*>(o)->value);
+            }
+            x = static_cast<const NiExtraData*>(o)->next;
+        }
+        size_t i = 0;
+        for (int32_t c = root->controller; c != kNullRef; ++i) {
+            const auto* ctl = nif.get<NiTimeController>(c);
+            if (!ctl) break;
+            std::string info = blockTypeName(nif.block(c)->type);
+            if (nif.block(c)->type == BlockType::NiKeyframeController) {
+                const auto* kd = nif.get<NiKeyframeData>(static_cast<const NiSingleDataController*>(ctl)->data);
+                if (kd) {
+                    char buf[160];
+                    std::snprintf(buf, sizeof buf, " rot %zu (type %u) xyz %zu/%zu/%zu trans %zu (i%u) scale %zu  t=[%.2f,%.2f] flags 0x%x",
+                                  kd->rotations.size(), kd->rotationType, kd->xyzRotations[0].keys.size(), kd->xyzRotations[1].keys.size(),
+                                  kd->xyzRotations[2].keys.size(), kd->translations.keys.size(), kd->translations.interpolation,
+                                  kd->scales.keys.size(), ctl->startTime, ctl->stopTime, ctl->flags);
+                    info += buf;
+                }
+            }
+            if (i < 12 || argc >= 5) std::printf("  [%zu] %-22s %s\n", i, i < names.size() ? names[i].c_str() : "(no name)", info.c_str());
+            c = ctl->next;
+        }
+        std::printf("%zu names, %zu controllers\n", names.size(), i);
+        return 0;
+    }
+
+    if (cmd == "kfstats" && argc >= 3) {
+        // kfstats <bsa>: interpolation types used by NiKeyframeData in every .kf / .nif of the archive.
+        BsaArchive a;
+        if (!a.open(argv[2], err)) return 1;
+        using namespace ash::nif;
+        std::map<std::string, size_t> counts;
+        size_t files = 0;
+        for (const auto& en : a.entries()) {
+            std::string n = BsaArchive::normalize(en.path);
+            if (!n.ends_with(".kf") && !n.ends_with(".nif")) continue;
+            if (!a.read(en, bytes, err)) continue;
+            NifFile nif;
+            NifError ne;
+            if (!nif.parse(bytes.data(), bytes.size(), ne)) continue;
+            const bool kf = n.ends_with(".kf");
+            files += kf;
+            for (auto& up : nif.blocks()) {
+                if (up->type != BlockType::NiKeyframeData) continue;
+                auto* kd = static_cast<const NiKeyframeData*>(up.get());
+                const std::string pre = kf ? "kf " : "nif ";
+                if (!kd->rotations.empty() || kd->rotationType == 4) counts[pre + "rotation type " + std::to_string(kd->rotationType)]++;
+                if (!kd->translations.keys.empty()) counts[pre + "translation type " + std::to_string(kd->translations.interpolation)]++;
+                if (!kd->scales.keys.empty()) counts[pre + "scale type " + std::to_string(kd->scales.interpolation)]++;
+                if (kd->rotationType == 4) for (auto& g : kd->xyzRotations) if (!g.keys.empty()) counts[pre + "xyz axis type " + std::to_string(g.interpolation)]++;
+            }
+        }
+        std::printf("%zu kf files\n", files);
+        for (auto& [k, v] : counts) std::printf("  %-28s %zu\n", k.c_str(), v);
+        return 0;
+    }
+
     if (cmd == "bounds" && argc >= 4) {
         // Root-space bounding box of visible (non-collision) geometry.
         BsaArchive a;

@@ -14,6 +14,7 @@ add_library(ash_formats STATIC
     src/nif/NifFile.cpp
     src/nif/NifScene.cpp
     src/nif/NifSkeleton.cpp
+    src/nif/NifAnimation.cpp
     src/image/Image.cpp
 )
 target_include_directories(ash_formats PUBLIC include)
@@ -31,6 +32,6 @@ target_link_libraries(nifsurvey PRIVATE ash_formats)
 target_link_libraries(esmdump PRIVATE ash_formats)
 
 enable_testing()
-add_executable(ash_formats_tests tests/test_main.cpp tests/test_esm.cpp tests/test_bsa.cpp tests/test_nif.cpp tests/test_image.cpp tests/test_actor.cpp)
+add_executable(ash_formats_tests tests/test_main.cpp tests/test_esm.cpp tests/test_bsa.cpp tests/test_nif.cpp tests/test_image.cpp tests/test_actor.cpp tests/test_anim.cpp)
 target_link_libraries(ash_formats_tests PRIVATE ash_formats)
 add_test(NAME ash_formats_tests COMMAND ash_formats_tests)

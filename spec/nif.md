@@ -231,3 +231,54 @@ Skinned vertices are then evaluated at the reference pose (linear blend). Rigid 
 4. **Check (V, `npcs_resolve_and_assemble`):** all 3,041 NPCs resolve and assemble, giving 63,826 parts, with 0 missing files, 0 unknown bones and 0 empty models.
 
 Not yet modelled: beast races' restrictions on footwear and helmets, weapons in hand, and equipment chosen by condition or value.
+
+## 12. Keyframe animation
+
+Code: `ash/nif/NifAnimation.h`. Tests: `tests/test_anim.cpp`. Block layouts are in §6.
+
+### 12.1 Files, tracks and clips
+
+**Pairing animation files with skeletons (V):** an animated model `<dir>\<name>.nif` has its animation in `<dir>\x<name>.kf`, next to `x<name>.nif`.
+- Examples: `base_anim.nif` ↔ `xbase_anim.kf`, `r\cavemudcrab.nif` ↔ `r\xcavemudcrab.kf`.
+- All 162 `.kf` files in the three archives have a matching skeleton file.
+
+**.kf structure (V, `kf_tracks_pair_with_skeleton_nodes`):**
+- The root is an NiSequenceStreamHelper.
+- Its extra-data chain holds one NiTextKeyExtraData, then one NiStringExtraData per track.
+- Its controller chain holds NiKeyframeControllers. The *i*-th string names the node driven by the *i*-th controller.
+- Of 4,390 tracks, 4,373 name a node of the matching skeleton. The other 17 name collision nodes (`CollisionBox01`, `Root Collision Node`, …), which are not part of the skeleton.
+
+**Animations embedded in ordinary NIFs:** these use the same blocks, attached directly to the nodes they drive: banners, the silt strider, doors.
+
+**Timeline (O):** one file holds every clip on a single timeline. Times are in seconds, and the controller range covers the whole file (`xbase_anim.kf`: 0–355.67 s).
+
+**Text keys (O):**
+- Each key is a time and a text. The text may hold several lines, separated by CR LF, each of the form `Group: Event`.
+- Events in `xbase_anim.kf`:
+  - `Start`, `Stop`, `Loop Start`, `Loop Stop` (130 / 130 / 94 / 92);
+  - footstep cues `Left` and `Right` (80 each);
+  - `Equip Start` / `Attach` / `Stop`, `Unequip Start` / `Detach` / `Stop`, and `Land`.
+- Melee attacks are compound: `Chop`, `Slash` or `Thrust`, followed by `Start`, `Min Attack`, `Max Attack`, `Min Hit`, `Hit`, or `Small` / `Medium` / `Large Follow Start` / `Stop`.
+- `SoundGen: <kind>` and `Sound: <id>` are sound cues.
+- A clip is a group with both `Start` and `Stop` (2,335 clips). 150 of the 162 files have an `Idle` clip. The NPC set has groups such as Idle–Idle9, WalkForward, RunForward, SwimTurnLeft, attacks, spells and deaths.
+
+**Anomaly (O):** 21 clips have `Loop Start` without `Loop Stop`, for example `SwimTurnLeft` in `xbase_anim.kf` and every idle of `r\xheart_akulakhan.kf`. The importer loops them to the clip's `Stop` (I).
+
+### 12.2 Interpolation
+
+Types used, from `nifsurvey kfstats` over all three archives:
+- **Rotations:** type 1 (linear quaternion) and type 3 (TBC).
+- **Positions and scales:** types 1, 2 and 3.
+- **Type 4 (XYZ Euler rotation):** never used.
+
+| Type | Positions and scales | Rotations |
+|---|---|---|
+| 1 linear | lerp | slerp |
+| 2 quadratic | Hermite: key value, its forward tangent, the next key's value and its backward tangent, over the interval normalised to 0..1 (I: tangents per interval) | (not used) |
+| 3 TBC | Hermite with Kochanek-Bartels tangents from the neighbouring keys (tension, bias, continuity; no adjustment for uneven key spacing, I) | slerp (I: an approximation; keys are dense) |
+
+Before the first key the first value holds, and after the last key the last value holds. Channels without keys keep the node's stored local value. `anim_sampling_synthetic` checks lerp, Catmull-Rom (TBC 0/0/0), Hermite with zero tangents, slerp and channel fallback on known values.
+
+### 12.3 Stored pose and keys (V)
+
+`base_anim.nif`'s stored local rotations equal `xbase_anim.kf` sampled at t = 0 for all 34 tracks (`kf_skeleton_stored_pose_is_a_frame`). This confirms the string-to-controller pairing, the quaternion (w, x, y, z) convention (§8) and that keys hold full local transforms, not offsets from the stored pose.

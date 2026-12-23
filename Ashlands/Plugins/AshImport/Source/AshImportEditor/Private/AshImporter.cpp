@@ -10,6 +10,8 @@
 
 #include "Animation/SkeletalMeshActor.h"
 #include "Animation/Skeleton.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/AnimData/IAnimationDataController.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "BoneWeights.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -128,9 +130,9 @@ constexpr uint16 AlphaTest = 0x0200;
 
 FString FAshImportStats::ToString() const
 {
-	return FString::Printf(TEXT("textures %d (missing %d), materials %d, meshes %d (empty %d, failed %d), actors %d, lights %d, skipped refs %d, terrain cells %d, skeletal meshes %d, NPCs %d, creatures %d, actor warnings %d"),
+	return FString::Printf(TEXT("textures %d (missing %d), materials %d, meshes %d (empty %d, failed %d), actors %d, lights %d, skipped refs %d, terrain cells %d, skeletal meshes %d, animations %d, NPCs %d, creatures %d, actor warnings %d"),
 		Textures, MissingTextures, Materials, Meshes, EmptyMeshes, FailedMeshes, Actors, Lights, SkippedRefs, TerrainCells,
-		SkeletalMeshes, Npcs, Creatures, ActorWarnings);
+		SkeletalMeshes, Animations, Npcs, Creatures, ActorWarnings);
 }
 
 FAshImportSettings FAshImportSettings::FromCommandLine(const TCHAR* Params)
@@ -791,6 +793,8 @@ USkeletalMesh* FAshImporter::ImportCreature(const ash::esm::BaseObject& Creature
 
 	const FString Name = SafePath(StripExtension(Key));
 	USkeletalMesh* Mesh = BuildSkeletalMesh(Settings.ContentRoot / TEXT("Actors/Creatures") / Name, Model, TEXT("SK_") + FPaths::GetCleanFilename(Name));
+	if (Mesh)
+		if (UAnimSequence* Idle = ImportIdle(Rel, TEXT("SK_") + FPaths::GetCleanFilename(Name))) MeshIdle.Add(Mesh, Idle);
 	SkeletalMeshes.Add(Key, Mesh);
 	return Mesh;
 }
@@ -823,8 +827,91 @@ USkeletalMesh* FAshImporter::ImportNpc(const ash::esm::BaseObject& Npc)
 
 	const FString SkelName = TEXT("SK_") + FPaths::GetBaseFilename(SafePath(ToF(Look.skeleton)));
 	USkeletalMesh* Mesh = BuildSkeletalMesh(Settings.ContentRoot / TEXT("Actors/NPC") / SafePath(ToF(Npc.id)), Model, SkelName);
+	if (Mesh)
+		if (UAnimSequence* Idle = ImportIdle(Look.skeleton, SkelName)) MeshIdle.Add(Mesh, Idle);
 	SkeletalMeshes.Add(Key, Mesh);
 	return Mesh;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Animation (docs/importer.md "Animation", spec/nif.md §12)
+
+UAnimSequence* FAshImporter::ImportIdle(const std::string& SkeletonModel, const FString& SkeletonName)
+{
+	const FString Key = SkeletonName + TEXT("/Idle");
+	if (UAnimSequence** Found = Anims.Find(Key)) return *Found;
+	Anims.Add(Key, nullptr);
+	USkeleton** Skel = Skeletons.Find(SkeletonName);
+	if (!Skel || !*Skel) return nullptr;
+
+	// Animation file: same folder, "x" + skeleton file name, .kf (spec/nif.md §12.1).
+	const std::string Norm = ash::bsa::BsaArchive::normalize(SkeletonModel);
+	const size_t Slash = Norm.find_last_of('\\');
+	const std::string Dir = Slash == std::string::npos ? "" : Norm.substr(0, Slash + 1);
+	std::string File = Slash == std::string::npos ? Norm : Norm.substr(Slash + 1);
+	if (const size_t Dot = File.find_last_of('.'); Dot != std::string::npos) File.resize(Dot);
+	ash::nif::NifFile KfNif, SkelNif;
+	if (!LoadNif(Dir + "x" + File + ".kf", KfNif) || !LoadNif(SkeletonModel, SkelNif)) return nullptr;
+	const ash::nif::Animation Anim = ash::nif::extractAnimation(KfNif);
+	const ash::nif::AnimClip* Clip = Anim.findClip("Idle");
+	if (!Clip) return nullptr;
+	// With loop markers only the loop part is kept, so the sequence can repeat seamlessly (I).
+	const float T0 = Clip->loopStart >= 0 ? Clip->loopStart : Clip->start;
+	const float T1 = Clip->loopStart >= 0 ? Clip->loopStop : Clip->stop;
+	constexpr int32 Fps = 30;
+	const int32 Frames = FMath::Max(1, FMath::CeilToInt((T1 - T0) * Fps));
+
+	// Stored local transforms of the skeleton file are the rest values for channels without keys.
+	ash::nif::SkinnedModelBuilder B;
+	B.setSkeleton(SkelNif, SkeletonModel);
+	const ash::nif::SkinnedModel Rest = B.build();
+
+	const FString Package = Settings.ContentRoot / TEXT("Actors/Animations") / SkeletonName / TEXT("Idle");
+	UAnimSequence* Seq = NewObject<UAnimSequence>(MakePackage(Package), *AssetNameOf(Package), RF_Public | RF_Standalone);
+	Seq->SetSkeleton(*Skel);
+	IAnimationDataController& C = Seq->GetController();
+	C.InitializeModel();
+	C.OpenBracket(FText::FromString(TEXT("Ash import")), false);
+	C.SetFrameRate(FFrameRate(Fps, 1), false);
+	C.SetNumberOfFrames(FFrameNumber(Frames), false);
+	const float S = Settings.UnitScale;
+	const FReferenceSkeleton& Ref = (*Skel)->GetReferenceSkeleton();
+	for (int32 BI = 0; BI < Ref.GetRawBoneNum(); ++BI)
+	{
+		const FName BoneName = Ref.GetBoneName(BI);
+		TArray<FVector3f> Pos;
+		TArray<FQuat4f> Rot;
+		TArray<FVector3f> Scl;
+		const int32 RI = Rest.findBone(TCHAR_TO_UTF8(*BoneName.ToString()));
+		if (RI < 0)  // AshRoot: identity
+		{
+			Pos.Init(FVector3f::ZeroVector, Frames + 1);
+			Rot.Init(FQuat4f::Identity, Frames + 1);
+			Scl.Init(FVector3f::OneVector, Frames + 1);
+		}
+		else
+		{
+			const ash::nif::Transform& RestLocal = Rest.bones[size_t(RI)].local;
+			const ash::nif::AnimTrack* Track = Anim.findTrack(Rest.bones[size_t(RI)].name);
+			for (int32 F = 0; F <= Frames; ++F)
+			{
+				const float T = FMath::Min(T0 + float(F) / Fps, T1);
+				const ash::nif::Transform L = Track ? ash::nif::sampleTrack(*Track, T, RestLocal) : RestLocal;
+				Pos.Add(FVector3f(Position(L.translation, S)));
+				Rot.Add(FQuat4f(AshConvert::Rotation(L.rotation)));
+				Scl.Add(FVector3f(L.scale));
+			}
+		}
+		C.AddBoneCurve(BoneName, false);
+		C.SetBoneTrackKeys(BoneName, Pos, Rot, Scl, false);
+	}
+	C.NotifyPopulated();
+	C.CloseBracket(false);
+	Seq->PostEditChange();
+	FAssetRegistryModule::AssetCreated(Seq);
+	Anims.Add(Key, Seq);
+	++Stats.Animations;
+	return Seq;
 }
 
 void FAshImporter::PlaceCellRefs(UWorld* World, const ash::esm::MergedCell& Cell, const FString& Folder)
@@ -862,6 +949,16 @@ void FAshImporter::PlaceCellRefs(UWorld* World, const ash::esm::MergedCell& Cell
 			A->SetActorRotation(AshConvert::Rotation(ash::esm::refRotationMatrix(Ref.rot)));
 			A->SetActorScale3D(Scale);
 			A->GetSkeletalMeshComponent()->SetSkeletalMeshAsset(Mesh);
+			if (UAnimSequence** Idle = MeshIdle.Find(Mesh))
+			{
+				// Loop the idle from a random point so neighbours do not move in step.
+				USkeletalMeshComponent* SC = A->GetSkeletalMeshComponent();
+				SC->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+				SC->AnimationData.AnimToPlay = *Idle;
+				SC->AnimationData.bSavedLooping = true;
+				SC->AnimationData.bSavedPlaying = true;
+				SC->AnimationData.SavedPosition = FMath::FRandRange(0.f, (*Idle)->GetPlayLength());
+			}
 			// Swimming (0x10) and flying (0x20) creatures keep their stored height (spec/esm.md §4.2).
 			const bool bAirOrWater = Actor->type == BaseType::Creature && Actor->actor && (Actor->actor->flags & 0x30);
 			if (!bAirOrWater) PendingSnap.Add({A, Ref.pos});

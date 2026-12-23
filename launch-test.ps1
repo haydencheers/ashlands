@@ -1,0 +1,29 @@
+# Starts the game windowed so you can walk around.
+#   .\launch-test.ps1                              # the exterior world (Seyda Neen)
+#   .\launch-test.ps1 seyda_neen__census_and_excise_office   # an interior map (file name in Content/Morrowind/Maps/Interiors)
+#   .\launch-test.ps1 -Width 1920 -Height 1080 -Fullscreen
+#   .\launch-test.ps1 -ExecCmds "Ash.Time 21 0, Ash.Weather rain"
+# Keys: WASD move, mouse look, Shift run, Space jump, E activate (doors, people), J journal, F fly, ` console.
+# Console commands start with Ash. (Ash.Where, Ash.Goto, Ash.Time, Ash.Weather, Ash.Talk ...); see docs/importer.md.
+param(
+    [string]$Interior = "",
+    [int]$Width = 1600,
+    [int]$Height = 900,
+    [switch]$Fullscreen,
+    [string]$ExecCmds = "",   # console commands to run, e.g. "Ash.Time 12 0, Ash.Weather clear"
+    [switch]$Wait             # wait for the game to close
+)
+
+$Engine = "C:\Users\macis\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe"
+$Project = Join-Path $PSScriptRoot "Ashlands\Ashlands.uproject"
+$Map = "/Game/Morrowind/Maps/World/World"
+if ($Interior) {
+    $Map = "/Game/Morrowind/Maps/Interiors/$Interior"
+    $File = Join-Path $PSScriptRoot "Ashlands\Content\Morrowind\Maps\Interiors\$Interior.umap"
+    if (-not (Test-Path $File)) { Write-Error "No interior map $File"; exit 1 }
+}
+$Mode = if ($Fullscreen) { "-fullscreen" } else { "-windowed" }
+$GameArgs = @("`"$Project`"", $Map, "-game", $Mode, "-ResX=$Width", "-ResY=$Height", "-nosplash")
+if ($ExecCmds) { $GameArgs += "-ExecCmds=`"$ExecCmds`"" }
+$P = Start-Process -FilePath $Engine -ArgumentList $GameArgs -PassThru
+if ($Wait) { $P.WaitForExit() }

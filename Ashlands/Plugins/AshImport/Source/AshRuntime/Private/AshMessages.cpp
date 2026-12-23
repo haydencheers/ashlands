@@ -1,0 +1,176 @@
+#include "AshMessages.h"
+
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "Widgets/Input/SButton.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/SOverlay.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/Text/STextBlock.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogAshMessages, Log, All);
+
+namespace
+{
+const FLinearColor PanelColour(0.04f, 0.03f, 0.02f, 0.85f);
+const FLinearColor BorderText(0.87f, 0.78f, 0.6f, 1.f);  // parchment gold
+
+TSharedRef<SWidget> Panel(TSharedRef<SWidget> Content)
+{
+	return SNew(SBorder)
+		.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+		.BorderBackgroundColor(PanelColour)
+		.Padding(FMargin(18.f, 12.f))
+		[Content];
+}
+
+TSharedRef<STextBlock> Text(const FString& S, int32 Size = 16)
+{
+	return SNew(STextBlock)
+		.Text(FText::FromString(S))
+		.Font(FCoreStyle::GetDefaultFontStyle("Regular", Size))
+		.ColorAndOpacity(BorderText)
+		.AutoWrapText(true)
+		.Justification(ETextJustify::Center);
+}
+}  // namespace
+
+UAshMessageSubsystem* UAshMessageSubsystem::Get(const UObject* WorldContext)
+{
+	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	return GI ? GI->GetSubsystem<UAshMessageSubsystem>() : nullptr;
+}
+
+void UAshMessageSubsystem::EnsureOverlay()
+{
+	if (Overlay.IsValid() || !GEngine || !GEngine->GameViewport) return;
+	TSharedRef<SOverlay> O = SNew(SOverlay)
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(FMargin(0, 0, 0, 120))
+		[
+			SNew(SBox).MaxDesiredWidth(720.f)[SAssignNew(ToastBox, SVerticalBox)]
+		];
+	Overlay = O;
+	GEngine->GameViewport->AddViewportWidgetContent(O, 50);
+}
+
+void UAshMessageSubsystem::Show(const FString& InText, const TArray<FString>& Buttons)
+{
+	UE_LOG(LogAshMessages, Display, TEXT("MessageBox \"%s\" (%d buttons)"), *InText, Buttons.Num());
+	if (Buttons.Num() == 0)
+	{
+		Toasts.Add({InText, ToastSeconds});
+		RebuildToasts();
+		return;
+	}
+	Queue.Add({InText, Buttons});
+	if (!Modal.IsValid()) OpenNextModal();
+}
+
+void UAshMessageSubsystem::RebuildToasts()
+{
+	EnsureOverlay();
+	if (!ToastBox.IsValid()) return;
+	ToastBox->ClearChildren();
+	for (const FToast& T : Toasts)
+		ToastBox->AddSlot().AutoHeight().Padding(0, 3)[Panel(Text(T.Text))];
+}
+
+void UAshMessageSubsystem::OpenNextModal()
+{
+	if (Queue.Num() == 0 || !GEngine || !GEngine->GameViewport) return;
+	const FPending P = Queue[0];
+	Queue.RemoveAt(0);
+	TSharedRef<SVerticalBox> Buttons = SNew(SVerticalBox);
+	for (int32 I = 0; I < P.Buttons.Num(); ++I)
+		Buttons->AddSlot().AutoHeight().Padding(0, 3)
+		[
+			SNew(SButton)
+				.HAlign(HAlign_Center)
+				.ButtonColorAndOpacity(FLinearColor(0.25f, 0.2f, 0.14f, 1.f))
+				.OnClicked_Lambda([this, I]() { Answer(I); return FReply::Handled(); })
+				[Text(P.Buttons[I], 15)]
+		];
+	TSharedRef<SWidget> M = SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
+		[
+			SNew(SBox).MaxDesiredWidth(560.f)
+			[
+				Panel(SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 12)[Text(P.Text)]
+					+ SVerticalBox::Slot().AutoHeight()[Buttons])
+			]
+		];
+	Modal = M;
+	GEngine->GameViewport->AddViewportWidgetContent(M, 60);
+	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
+	{
+		PC->SetShowMouseCursor(true);
+		FInputModeUIOnly Mode;
+		Mode.SetWidgetToFocus(M);
+		PC->SetInputMode(Mode);
+	}
+}
+
+void UAshMessageSubsystem::Answer(int32 Index)
+{
+	UE_LOG(LogAshMessages, Display, TEXT("MessageBox button %d"), Index);
+	Pressed = Index;
+	if (Modal.IsValid() && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Modal.ToSharedRef());
+	Modal.Reset();
+	if (Queue.Num() > 0) { OpenNextModal(); return; }
+	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
+	{
+		PC->SetShowMouseCursor(false);
+		PC->SetInputMode(FInputModeGameOnly());
+	}
+}
+
+int32 UAshMessageSubsystem::TakeButtonPressed()
+{
+	const int32 P = Pressed;
+	Pressed = -1;
+	return P;
+}
+
+void UAshMessageSubsystem::Tick(float DeltaTime)
+{
+	if (Toasts.Num() == 0) return;
+	bool bChanged = false;
+	for (int32 I = Toasts.Num() - 1; I >= 0; --I)
+		if ((Toasts[I].Remaining -= DeltaTime) <= 0.f) { Toasts.RemoveAt(I); bChanged = true; }
+	if (bChanged) RebuildToasts();
+}
+
+void UAshMessageSubsystem::Deinitialize()
+{
+	if (GEngine && GEngine->GameViewport)
+	{
+		if (Overlay.IsValid()) GEngine->GameViewport->RemoveViewportWidgetContent(Overlay.ToSharedRef());
+		if (Modal.IsValid()) GEngine->GameViewport->RemoveViewportWidgetContent(Modal.ToSharedRef());
+	}
+	Overlay.Reset();
+	Modal.Reset();
+	ToastBox.Reset();
+	Super::Deinitialize();
+}
+
+// Ash.Message "text" ["button" ...]: show a message box. Ash.Button: answer the open box with button N (tests).
+static FAutoConsoleCommandWithWorldAndArgs GAshMessageCmd(TEXT("Ash.Message"), TEXT("Ash.Message <text> [buttons...]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		if (Args.Num() == 0) return;
+		if (UAshMessageSubsystem* M = UAshMessageSubsystem::Get(World))
+			M->Show(Args[0].Replace(TEXT("_"), TEXT(" ")), TArray<FString>(Args.GetData() + 1, Args.Num() - 1));
+	}));
+static FAutoConsoleCommandWithWorldAndArgs GAshButtonCmd(TEXT("Ash.Button"), TEXT("Ash.Button <index>: click a button of the open message box"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		UAshMessageSubsystem* M = UAshMessageSubsystem::Get(World);
+		if (M && M->IsMenuMode()) M->Answer(Args.Num() ? FCString::Atoi(*Args[0]) : 0);
+		if (M) UE_LOG(LogAshMessages, Display, TEXT("GetButtonPressed -> %d"), M->TakeButtonPressed());
+	}));

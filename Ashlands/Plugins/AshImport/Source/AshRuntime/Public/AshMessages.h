@@ -1,0 +1,47 @@
+// Script-facing messages (spec/script-runtime.md §5, UI family): MessageBox with and without buttons, and MenuMode.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "AshMessages.generated.h"
+
+class SWidget;
+class SVerticalBox;
+
+UCLASS()
+class ASHRUNTIME_API UAshMessageSubsystem : public UGameInstanceSubsystem, public FTickableGameObject
+{
+	GENERATED_BODY()
+public:
+	static UAshMessageSubsystem* Get(const UObject* WorldContext);
+
+	// No buttons: shown for a few seconds, stacked, newest at the bottom. With buttons: modal, one at a time in
+	// order, the cursor is shown and the game is in menu mode until a button is clicked.
+	void Show(const FString& Text, const TArray<FString>& Buttons = {});
+	// The button index of the last answered box, once (then -1), as the script function GetButtonPressed.
+	int32 TakeButtonPressed();
+	bool IsMenuMode() const { return Modal.IsValid(); }
+	// Answers the open box as if button Index were clicked (Ash.Button, tests).
+	void Answer(int32 Index);
+
+	virtual void Deinitialize() override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UAshMessageSubsystem, STATGROUP_Tickables); }
+	virtual bool IsTickable() const override { return !IsTemplate(); }
+	virtual ETickableTickType GetTickableTickType() const override { return IsTemplate() ? ETickableTickType::Never : ETickableTickType::Conditional; }
+
+private:
+	struct FPending { FString Text; TArray<FString> Buttons; };
+	struct FToast { FString Text; float Remaining; };
+	void EnsureOverlay();
+	void RebuildToasts();
+	void OpenNextModal();
+
+	TArray<FPending> Queue;
+	TArray<FToast> Toasts;
+	TSharedPtr<SWidget> Overlay;
+	TSharedPtr<SVerticalBox> ToastBox;
+	TSharedPtr<SWidget> Modal;
+	int32 Pressed = -1;
+	float ToastSeconds = 4.f;
+};

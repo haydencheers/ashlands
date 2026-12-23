@@ -1,4 +1,5 @@
 #include "AshDoors.h"
+#include "AshMessages.h"
 
 #include "AshWorld.h"
 #include "EngineUtils.h"
@@ -210,7 +211,7 @@ bool UAshTravelSubsystem::Activate(APlayerController* PC, bool bAnyDirection)
 		UE_LOG(LogAshDoor, Display, TEXT("%s is locked (level %d%s%s)"), *D->GetOwner()->GetActorNameOrLabel(), D->LockLevel,
 			D->KeyId.IsEmpty() ? TEXT("") : TEXT(", key "), *D->KeyId);
 		if (D->LockedSound) UGameplayStatics::PlaySoundAtLocation(D, D->LockedSound, D->GetOwner()->GetActorLocation());
-		if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::White, TEXT("Locked"));
+		if (UAshMessageSubsystem* M = UAshMessageSubsystem::Get(D)) M->Show(TEXT("Locked"));
 		return true;
 	}
 	if (!D->TrapSpell.IsEmpty())

@@ -1,5 +1,6 @@
 // Development console commands.
-//   Ash.Shot <delaySeconds> <file.png> [quit]
+//   Ash.Shot <delaySeconds> <file.png> [quit|ui]
+//     "ui" includes the user interface (message boxes, menus).
 //     Waits (so textures stream in and lighting settles), saves a screenshot, optionally exits.
 //     Used for automated visual checks: UnrealEditor.exe <project> <map> -game -ExecCmds="Ash.Shot 20 C:/x.png quit"
 #include "Containers/Ticker.h"
@@ -14,8 +15,9 @@ static FAutoConsoleCommand GAshShotCommand(
 		const float Delay = Args.Num() > 0 ? FCString::Atof(*Args[0]) : 5.f;
 		const FString File = Args.Num() > 1 ? Args[1] : FString(TEXT("AshShot.png"));
 		const bool bQuit = Args.Num() > 2 && Args[2].Equals(TEXT("quit"), ESearchCase::IgnoreCase);
-		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([File, bQuit](float) {
-			FScreenshotRequest::RequestScreenshot(File, /*bShowUI*/ false, /*bAddFilenameSuffix*/ false);
+		const bool bUI = Args.Num() > 2 && Args[2].Equals(TEXT("ui"), ESearchCase::IgnoreCase);
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([File, bQuit, bUI](float) {
+			FScreenshotRequest::RequestScreenshot(File, bUI, /*bAddFilenameSuffix*/ false);
 			if (bQuit)
 			{
 				FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([](float) {

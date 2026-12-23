@@ -18,6 +18,7 @@
 #include "AshWorld.h"
 #include "AshReference.h"
 #include "AshVoice.h"
+#include "StaticMeshCompiler.h"
 #include "Internationalization/Regex.h"
 #include "Misc/PackageName.h"
 #pragma push_macro("check")  // DialogueDatabase::check
@@ -433,6 +434,8 @@ UStaticMesh* FAshImporter::ImportStaticMesh(const std::string& ModelPath)
 		// The game's dedicated collision geometry (RootCollisionNode) becomes the complex collision mesh.
 		if (UStaticMesh* Col = BuildStaticMesh(PackageName + TEXT("_collision"), Collision, true))
 		{
+			// Both meshes build asynchronously; linking them mid-build races the build (engine ensure on SectionInfoMap).
+			FStaticMeshCompilingManager::Get().FinishCompilation({Mesh, Col});
 			Mesh->ComplexCollisionMesh = Col;
 			Mesh->PostEditChange();
 		}

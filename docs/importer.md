@@ -147,8 +147,10 @@ Masked and translucent materials are two-sided **(guess)**.
 
 **Materials:** the mesh master materials are flagged as used with skeletal meshes.
 
+**Actor collision:** each placed NPC and creature gets a `Collision` capsule sized from its mesh bounds (radius 0.8 × the smaller horizontal half-extent, clamped to 28–250 cm; half-height the vertical half-extent), centred on the bounds, so the actor's scale applies. It is query-only, object type Pawn, and blocks everything except the Visibility and Camera channels, so ground, wall and door traces look past actors. The skeletal mesh itself has no collision. Checked: walking straight at Fargoth stops 56 cm from his centre. A 19 cm radius (no lower clamp) let the player slide round him.
+
 **Not yet:**
-- collision and physics assets;
+- physics assets (ragdolls, per-bone hit shapes);
 - weapons in hand;
 - face and hair colour;
 - first-person meshes;
@@ -285,6 +287,7 @@ Masked and translucent materials are two-sided **(guess)**.
 - `Ash.Move <forward> <right> <seconds>` drives the character.
 - `Ash.Where` logs its position and state.
 - `Ash.Fly` toggles flying.
+- `Ash.Near <label>` stands 3 m in front of the first actor whose label contains `label`, facing it, and stops its wandering; `Ash.Where` then also logs the distance to it.
 
 **Checked in Seyda Neen:**
 - Dropped from z = 900, it lands on the ground (z ≈ 297).
@@ -292,7 +295,6 @@ Masked and translucent materials are two-sided **(guess)**.
 - Walking sideways stops against a stone wall.
 
 **Not yet:**
-- NPCs and creatures have no collision, so the player walks through them;
 - swimming;
 - a body in first person, and a third-person view;
 - head bob, and footsteps for the player;

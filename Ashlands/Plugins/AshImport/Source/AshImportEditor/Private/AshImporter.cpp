@@ -14,6 +14,7 @@
 #include "AshWanderComponent.h"
 #include "AshSoundGen.h"
 #include "AshDoors.h"
+#include "Components/CapsuleComponent.h"
 #include "AssetImportTask.h"
 #include "AssetToolsModule.h"
 #include "Sound/SoundAttenuation.h"
@@ -1031,6 +1032,30 @@ USoundAttenuation* FAshImporter::ActorAttenuation()
 	return Attenuation;
 }
 
+void FAshImporter::AddActorCapsule(AActor* A, USkeletalMesh* Mesh)
+{
+	// Blocks the player (docs/importer.md "Player"). Sized from the mesh's bounds in mesh space, so the actor's
+	// race or creature scale applies through the component hierarchy. Ignores the visibility and camera channels:
+	// ground and wall traces (wander, doors) look past actors.
+	const FBox B = Mesh->GetImportedBounds().GetBox();
+	const FVector Ext = B.GetExtent();
+	UCapsuleComponent* C = NewObject<UCapsuleComponent>(A, TEXT("Collision"));
+	const float Radius = FMath::Clamp(float(FMath::Min(Ext.X, Ext.Y)) * 0.8f, 28.f, 250.f);
+	C->InitCapsuleSize(Radius, FMath::Max(Radius, float(Ext.Z)));
+	C->SetupAttachment(A->GetRootComponent());
+	C->SetRelativeLocation(B.GetCenter());
+	C->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	C->SetCollisionObjectType(ECC_Pawn);
+	C->SetCollisionResponseToAllChannels(ECR_Block);
+	C->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
+	C->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+	C->SetCanEverAffectNavigation(false);
+	A->AddInstanceComponent(C);
+	C->RegisterComponent();
+	// The skeletal mesh itself has no physics asset; make sure it does not collide on its own.
+	if (USkeletalMeshComponent* SC = Cast<USkeletalMeshComponent>(A->GetRootComponent())) SC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+}
+
 void FAshImporter::AddSoundGen(AActor* A, const ash::esm::BaseObject& Actor)
 {
 	TArray<TObjectPtr<USoundBase>> List;
@@ -1173,6 +1198,7 @@ void FAshImporter::PlaceCellRefs(UWorld* World, const ash::esm::MergedCell& Cell
 				if (W->WanderDistance > 0.f && W->Walk) ++Stats.Wanderers;
 			}
 			AddSoundGen(A, *Actor);
+			AddActorCapsule(A, Mesh);
 			A->SetActorLabel(ToF(Actor->id));
 			A->SetFolderPath(FName(*(Folder / TEXT("Actors"))));
 			++(Actor->type == BaseType::Npc ? Stats.Npcs : Stats.Creatures);

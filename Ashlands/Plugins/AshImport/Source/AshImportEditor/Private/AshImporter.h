@@ -95,6 +95,7 @@ private:
 	USoundWave* ImportSound(const std::string& SoundId);
 	USoundAttenuation* ActorAttenuation();
 	void AddSoundGen(AActor* A, const ash::esm::BaseObject& Actor);
+	void AddActorCapsule(AActor* A, USkeletalMesh* Mesh);
 	FTransform DoorArrival(const ash::esm::DoorDestination& D) const;
 	void AddDoor(AActor* A, const ash::esm::DoorDestination& D);
 	void BuildInteriorEnvironment(UWorld* World, const ash::esm::Cell& Header, const FString& CellName);

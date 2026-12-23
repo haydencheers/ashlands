@@ -9,6 +9,9 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "InputCoreTypes.h"
+#include "EngineUtils.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/CapsuleComponent.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshPlayer, Log, All);
 
@@ -119,6 +122,7 @@ static FAutoConsoleCommand GAshFlyCommand(
 		if (AAshPlayerCharacter* P = AshPlayerCharacter()) P->ToggleFly();
 	}));
 
+static TWeakObjectPtr<AActor> GAshNearTarget;
 static FAutoConsoleCommand GAshWhereCommand(
 	TEXT("Ash.Where"), TEXT("Ash.Where: log the player's location and movement mode"),
 	FConsoleCommandDelegate::CreateLambda([]() {
@@ -126,4 +130,42 @@ static FAutoConsoleCommand GAshWhereCommand(
 			UE_LOG(LogAshPlayer, Display, TEXT("Player at %s, %s, speed %.0f"), *P->GetActorLocation().ToString(),
 				P->IsFlying() ? TEXT("flying") : (P->GetCharacterMovement()->IsMovingOnGround() ? TEXT("on ground") : TEXT("falling")),
 				P->GetVelocity().Size());
+		if (AAshPlayerCharacter* P = AshPlayerCharacter(); P && GAshNearTarget.IsValid())
+			UE_LOG(LogAshPlayer, Display, TEXT("  %.0f cm (horizontal) from %s"), FVector::Dist2D(P->GetActorLocation(), GAshNearTarget->GetActorLocation()), *GAshNearTarget->GetActorNameOrLabel());
+	}));
+
+// Ash.Near <actor label substring>: stand 3 m in front of the first matching actor, facing it. Ash.Where then
+// also reports the distance to it (collision tests).
+static FAutoConsoleCommand GAshNearCommand(
+	TEXT("Ash.Near"), TEXT("Ash.Near <label>: stand 3 m in front of an actor, facing it"),
+	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A) {
+		AAshPlayerCharacter* P = AshPlayerCharacter();
+		if (!P || A.Num() < 1) return;
+		for (TActorIterator<AActor> It(P->GetWorld()); It; ++It)
+		{
+			if (*It == P || !It->GetActorNameOrLabel().Contains(A[0])) continue;
+			if (!It->FindComponentByClass<USkeletalMeshComponent>()) continue;
+			FVector T = It->GetActorLocation();
+			if (const UCapsuleComponent* Cap = It->FindComponentByClass<UCapsuleComponent>()) { T.X = Cap->GetComponentLocation().X; T.Y = Cap->GetComponentLocation().Y; }
+			const FVector From = T + FVector(300.f, 0.f, 0.f) + FVector(0.f, 0.f, 120.f);
+			P->SetActorLocation(From, false, nullptr, ETeleportType::TeleportPhysics);
+			if (AController* C = P->GetController()) C->SetControlRotation(FRotator(0.f, 180.f, 0.f));
+			// Stop it wandering off during the test.
+
+			for (UActorComponent* Comp : It->GetComponents())
+				if (Comp->GetClass()->GetName() == TEXT("AshWanderComponent")) Comp->SetComponentTickEnabled(false);
+			GAshNearTarget = *It;
+			UE_LOG(LogAshPlayer, Display, TEXT("Near %s at %s"), *It->GetActorNameOrLabel(), *T.ToString());
+			for (UActorComponent* Comp : It->GetComponents())
+				if (const UPrimitiveComponent* Prim = Cast<UPrimitiveComponent>(Comp))
+					UE_LOG(LogAshPlayer, Display, TEXT("  %s %s collision %d object %d pawn response %d bounds %s at %s registered %d"), *Prim->GetClass()->GetName(), *Prim->GetName(),
+						int32(Prim->GetCollisionEnabled()), int32(Prim->GetCollisionObjectType()), int32(Prim->GetCollisionResponseToChannel(ECC_Pawn)), *Prim->Bounds.BoxExtent.ToString(), *Prim->Bounds.Origin.ToString(), int32(Prim->IsRegistered()));
+			{
+				FHitResult Hit;
+				const bool bHit = P->GetWorld()->SweepSingleByChannel(Hit, From, T + FVector(0, 0, 120.f), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(30.f), FCollisionQueryParams(NAME_None, false, P));
+				UE_LOG(LogAshPlayer, Display, TEXT("  pawn sweep: hit %d %s %s"), int32(bHit), bHit ? *Hit.GetComponent()->GetName() : TEXT(""), bHit ? *GetNameSafe(Hit.GetActor()) : TEXT(""));
+			}
+			return;
+		}
+		UE_LOG(LogAshPlayer, Display, TEXT("No actor matching '%s'"), *A[0]);
 	}));

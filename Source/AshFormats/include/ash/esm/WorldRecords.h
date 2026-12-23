@@ -66,6 +66,7 @@ struct WearablePart {          // INDX + BNAM/CNAM
 struct WearableData {          // CLOT / ARMO
     bool armor = false;
     int32_t type = 0;          // CTDT / AODT first i32: clothing or armour slot type (spec §4.4)
+    float weight = 0;          // CTDT / AODT +4 (I; boots weights match their in-game classes)
     std::vector<WearablePart> parts;
 };
 
@@ -104,6 +105,26 @@ struct RaceData {              // RACE (spec §4.5)
 };
 constexpr uint32_t kRaceBeast = 0x2;
 ASH_API bool decodeRace(const Record& r, RaceData& out);
+
+// SOUN (spec §4.8): a sound effect file with volume and range.
+struct SoundData {
+    std::string id;
+    std::string file;          // FNAM, relative to Data Files\\Sound
+    uint8_t volume = 255;      // DATA +0 (0..255)
+    uint8_t minRange = 0;      // DATA +1; 0 = engine default (I)
+    uint8_t maxRange = 0;      // DATA +2; 0 = engine default (I)
+};
+ASH_API bool decodeSound(const Record& r, SoundData& out);
+
+// SNDG (spec §4.9): which sound a creature makes for an event.
+enum class SoundGenType : int32_t { LeftFoot = 0, RightFoot = 1, SwimLeft = 2, SwimRight = 3, Moan = 4, Roar = 5, Scream = 6, Land = 7 };
+struct SoundGenData {
+    std::string id;
+    int32_t type = 0;          // DATA, SoundGenType
+    std::string creature;      // CNAM: creature ID (empty: generic, I)
+    std::string sound;         // SNAM: SOUN ID
+};
+ASH_API bool decodeSoundGen(const Record& r, SoundGenData& out);
 
 // ---- CELL (spec §5) ---------------------------------------------------------------------------
 

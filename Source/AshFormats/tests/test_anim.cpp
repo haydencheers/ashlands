@@ -194,3 +194,56 @@ TEST(kf_walk_forward_moves_root_along_y) {
     CHECK(clips > 100);
     CHECK(forward * 100 >= (clips - stationary - noRoot) * 95);
 }
+
+// spec/esm.md §4.8-4.9 and spec/nif.md §12.1: sound records resolve, and every "SoundGen: X" event in the
+// animations names an SNDG type.
+#include <filesystem>
+#include "ash/esm/WorldDatabase.h"
+TEST(sounds_resolve_and_soundgen_events_map) {
+    REQUIRE_DATA();
+    ash::esm::WorldDatabase db;
+    std::string err;
+    for (const char* n : {"Morrowind.esm", "Tribunal.esm", "Bloodmoon.esm"}) CHECK(db.addFile(ashtest::dataDir() + "/" + n, err));
+    // SOUN files on disk (Windows paths are case-insensitive; the importer looks them up the same way).
+    size_t missing = 0;
+    for (const auto& [id, s] : db.sounds()) {
+        std::string f = s.file;
+        for (char& c : f) if (c == '\\') c = '/';
+        if (!std::filesystem::exists(ashtest::dataDir() + "/Sound/" + f)) {
+            if (++missing <= 5) std::printf("      missing: %s -> %s\n", s.id.c_str(), s.file.c_str());
+        }
+    }
+    size_t badCreature = 0, badSound = 0, generic = 0;
+    for (const auto& g : db.soundGens()) {
+        if (g.creature.empty()) ++generic;
+        else if (const auto* b = db.findBase(g.creature); !b || b->type != ash::esm::BaseType::Creature) ++badCreature;
+        if (!db.findSound(g.sound)) ++badSound;
+    }
+    std::printf("    %zu sounds (%zu files missing); %zu sound generators (%zu generic, %zu unknown creature, %zu unknown sound)\n",
+                db.sounds().size(), missing, db.soundGens().size(), generic, badCreature, badSound);
+    // SoundGen event names used by animations.
+    Arch ar;
+    std::map<std::string, int> events;
+    for (auto& a : ar.list)
+        for (const auto& e : a.entries()) {
+            const std::string n = BsaArchive::normalize(e.path);
+            if (!n.ends_with(".kf")) continue;
+            NifFile kf;
+            if (!ar.load(n, kf)) continue;
+            for (const auto& ev : extractAnimation(kf).events)
+                if (ev.group == "SoundGen" || ev.group == "soundgen" || ev.group == "Soundgen") events[ev.event]++;
+        }
+    size_t unparsed = 0;
+    for (auto& [k, v] : events) {
+        AnimEvent e;
+        e.group = "SoundGen";
+        e.event = k;
+        const auto p = parseSoundGenEvent(e);
+        if (!p) unparsed += size_t(v);
+        std::printf("      SoundGen: %-12s %4d -> type %d volume %.1f pitch %.1f\n", k.c_str(), v, p ? p->type : -1, p ? p->volume : 0.f, p ? p->pitch : 0.f);
+    }
+    // Two SOUN records name files absent from the shipped data ("Sound Test", "spriggan resurrect"; O).
+    CHECK(missing <= 2);
+    CHECK_EQ(unparsed, size_t(0));
+    CHECK_EQ(badSound, size_t(0));
+}

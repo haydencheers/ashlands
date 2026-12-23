@@ -23,6 +23,9 @@ class USkeletalMesh;
 class USkeleton;
 class UAnimSequence;
 class UTextureCube;
+class USoundWave;
+class USoundAttenuation;
+class AActor;
 class UTexture2D;
 class UTexture2DArray;
 class UWorld;
@@ -50,7 +53,7 @@ struct FAshImportStats
 	int32 Textures = 0, MissingTextures = 0, Materials = 0, Meshes = 0, EmptyMeshes = 0, FailedMeshes = 0;
 	int32 Actors = 0, SkippedRefs = 0, Lights = 0, TerrainCells = 0;
 	int32 SkeletalMeshes = 0, Npcs = 0, Creatures = 0, ActorWarnings = 0;
-	int32 Animations = 0, Wanderers = 0;
+	int32 Animations = 0, Wanderers = 0, SoundNotifies = 0, Sounds = 0, MissingSounds = 0;
 	FString ToString() const;
 };
 
@@ -85,6 +88,9 @@ private:
 	USkeletalMesh* BuildSkeletalMesh(const FString& PackageName, const ash::nif::SkinnedModel& Model, const FString& SkeletonName);
 	bool LoadNif(const std::string& ModelPath, ash::nif::NifFile& Out);
 	void SnapActorsToGround(UWorld* World);
+	USoundWave* ImportSound(const std::string& SoundId);
+	USoundAttenuation* ActorAttenuation();
+	void AddSoundGen(AActor* A, const ash::esm::BaseObject& Actor);
 	void BuildInteriorEnvironment(UWorld* World, const ash::esm::Cell& Header, const FString& CellName);
 	UTextureCube* MakeAmbientCube(const FString& PackageName, FLinearColor Colour);
 	// A named clip for a skeleton (docs/importer.md "Animation", "Walking"): sampled from x<skeleton>.kf at
@@ -120,6 +126,8 @@ private:
 	TMap<FString, USkeleton*> Skeletons;           // by skeleton asset name
 	TMap<FString, FClip> Anims;                      // by skeleton name + "/" + clip (null Seq = none)
 	TMap<USkeletalMesh*, FActorAnims> MeshAnims;     // clips for each actor mesh
+	TMap<FString, USoundWave*> Sounds;               // by lower-case SOUN ID (null = failed)
+	USoundAttenuation* Attenuation = nullptr;
 	// Ground for resting actors (spec-free geometry query, docs/importer.md "Actors"); reset per level.
 	ash::esm::GroundQuery Ground;
 	TMap<FString, std::shared_ptr<ash::esm::GroundMesh>> GroundMeshes;  // by mesh key

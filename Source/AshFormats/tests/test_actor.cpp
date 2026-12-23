@@ -384,3 +384,27 @@ TEST(ai_wander_layout) {
     CHECK_EQ(badChance, size_t(0));
     CHECK_EQ(badDistance, size_t(0));
 }
+
+// spec/esm.md §4.10-4.11: footstep classes from boots weight and GMST thresholds. Known boots: chitin (6) light,
+// imperial steel (19) heavy; every NPC resolves to a footstep SOUN that exists.
+TEST(npc_footstep_classes) {
+    REQUIRE_DATA();
+    ash::esm::WorldDatabase db;
+    std::string err;
+    for (const char* n : {"Morrowind.esm", "Tribunal.esm", "Bloodmoon.esm"}) db.addFile(ashtest::dataDir() + "/" + n, err);
+    CHECK_EQ(db.gameInt("iBootsWeight", 0), 20);
+    CHECK(std::fabs(db.gameFloat("fLightMaxMod", 0) - 0.6f) < 1e-5f);
+    CHECK(std::fabs(db.gameFloat("fMedMaxMod", 0) - 0.9f) < 1e-5f);
+    const auto* chitin = db.findBase("chitin boots");
+    CHECK(chitin && chitin->wearable && std::fabs(chitin->wearable->weight - 6.f) < 1e-4f);
+    size_t counts[4] = {0, 0, 0, 0}, missing = 0;
+    for (const auto& [id, b] : db.baseObjects()) {
+        if (b.type != ash::esm::BaseType::Npc) continue;
+        const auto c = ash::esm::npcFootstepClass(db, b);
+        counts[int(c)]++;
+        missing += !db.findSound(ash::esm::footstepSound(c, true)) || !db.findSound(ash::esm::footstepSound(c, false));
+    }
+    std::printf("    NPC footsteps: bare %zu, light %zu, medium %zu, heavy %zu; missing sounds %zu\n", counts[0], counts[1], counts[2], counts[3], missing);
+    CHECK_EQ(missing, size_t(0));
+    CHECK(counts[1] > 0 && counts[2] > 0 && counts[3] > 0);
+}

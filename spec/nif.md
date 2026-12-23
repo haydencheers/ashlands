@@ -259,7 +259,11 @@ Code: `ash/nif/NifAnimation.h`. Tests: `tests/test_anim.cpp`. Block layouts are 
   - footstep cues `Left` and `Right` (80 each);
   - `Equip Start` / `Attach` / `Stop`, `Unequip Start` / `Detach` / `Stop`, and `Land`.
 - Melee attacks are compound: `Chop`, `Slash` or `Thrust`, followed by `Start`, `Min Attack`, `Max Attack`, `Min Hit`, `Hit`, or `Small` / `Medium` / `Large Follow Start` / `Stop`.
-- `SoundGen: <kind>` and `Sound: <id>` are sound cues.
+- `SoundGen: <kind> [volume [pitch]]` and `Sound: <id>` are sound cues.
+  - Kinds are case-insensitive (`Left`, `LEFT`, `left`) and sometimes carry stray commas.
+  - The numbers (`Moan 0.5 1.0`) are read as volume and pitch multipliers (I).
+  - Every kind maps to an SNDG type (spec/esm.md §4.9; `sounds_resolve_and_soundgen_events_map`, parser `parseSoundGenEvent`).
+  - The human walk loop has `Right` at +0.13 s and `Left` at +0.67 s.
 - A clip is a group with both `Start` and `Stop` (2,335 clips). 150 of the 162 files have an `Idle` clip. The NPC set has groups such as Idle–Idle9, WalkForward, RunForward, SwimTurnLeft, attacks, spells and deaths.
 
 **Anomaly (O):** 21 clips have `Loop Start` without `Loop Stop`, for example `SwimTurnLeft` in `xbase_anim.kf` and every idle of `r\xheart_akulakhan.kf`. The importer loops them to the clip's `Stop` (I).

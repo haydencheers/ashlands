@@ -288,3 +288,52 @@ The terrain vertex spacing is 128 units. Vertex (x, y) of cell (gx, gy) is at (g
 - Distances are 0–10,000; 890 are zero (stand in place). Most are under 1,024.
 
 **Decoded as** `ActorData::wanders`, `wanderDistance`, `wanderDuration` and `idleChances`; only the first AI_W of a record is kept. Other AI packages (AI_T travel, AI_F follow, AI_E escort, AI_A activate) are not decoded yet.
+
+### 4.8 SOUN: sound effect
+
+| Subrecord | Layout | Confidence |
+|---|---|---|
+| NAME | ID | O |
+| FNAM | file, relative to `Data Files\Sound` (e.g. `Fx\FOOT\walkl_br.wav`) | V (all but 2 exist) |
+| DATA (3) | `u8 volume` (0–255), `u8 minRange`, `u8 maxRange` | I |
+
+**Data:**
+- 601 sounds.
+- Range bytes are 0 / 0 in 357 of the Morrowind.esm records, which we read as "use the engine default" (I). Common non-zero pairs are (30, 100), (10, 50) and (5, 30); their units are not known.
+- **Missing files (O):** two FNAM files are absent from the shipped data, `Sound Test` → `Fx\Jetsons Doorbell.wav` and `spriggan resurrect` → `Cr\sggn\sggn magic.wav`.
+- **Sound files:** loose files under `Data Files\Sound` (`Fx`, `Cr`, `Vo`), 709 WAV and 6,447 MP3 (voice). They are not in the BSAs.
+
+### 4.9 SNDG: sound generator
+
+| Subrecord | Layout | Confidence |
+|---|---|---|
+| NAME | ID, by convention creature ID + 4-digit type (`mudcrab0000`) | O |
+| DATA (4) | `i32 type`: 0 left foot, 1 right foot, 2 swim left, 3 swim right, 4 moan, 5 roar, 6 scream, 7 land | I (names match the SNAM sounds) |
+| CNAM | creature ID; absent for the generic `DEFAULT000n` set | O |
+| SNAM | SOUN ID | V (all resolve) |
+
+**Data:** 292 generators, all with known creatures and sounds. Type counts: 26 / 24 / 1 / 1 / 76 / 77 / 75 / 18.
+
+**Lookup** (`WorldDatabase::findCreatureSound`, I):
+1. the creature's own ID;
+2. then its CREA CNAM "sound-generator creature";
+3. then the `DEFAULT000n` set: bare footsteps, `Swim Left` / `Swim Right`, `Default Moan` / `Roar` / `Scream`, and `Body Fall Medium`.
+
+**Event names:** the animations' `SoundGen: <kind>` events use these type names case-insensitively (spec/nif.md §12.1).
+
+### 4.10 GMST: game settings
+
+Each record holds NAME, then one value: FLTV (f32), INTV (i32) or STRV (string). Floats and ints are kept by `WorldDatabase::gameFloat` / `gameInt`; strings are not kept yet. Values used so far:
+- `iBootsWeight` = 20;
+- `fLightMaxMod` = 0.6;
+- `fMedMaxMod` = 0.9.
+
+### 4.11 NPC footsteps (I)
+
+NPCs have no SNDG. Footsteps come from `FootBare` / `FootLight` / `FootMed` / `FootHeavy` + `Left` / `Right`.
+- **Boots:** the first armour item of type 5 (boots) in the inventory gives the class from its AODT weight (+4, f32):
+  - light if weight ≤ iBootsWeight × fLightMaxMod (12);
+  - medium if ≤ × fMedMaxMod (18);
+  - otherwise heavy.
+- **Shoes** (clothing) and no boots count as bare.
+- **Checks:** chitin boots weigh 6 (light). Across 3,041 NPCs: 1,964 bare, 598 light, 269 medium, 210 heavy (`npc_footstep_classes`).

@@ -141,7 +141,10 @@ bool decodeBaseObject(const Record& r, BaseObject& out) {
             WearableData& w = *out.wearable;
             w.armor = t == BaseType::Armor;
             switch (s.tag) {
-                case T("CTDT"): case T("AODT"): s.read(w.type); break;
+                case T("CTDT"): case T("AODT"):
+                    s.read(w.type);
+                    if (s.data.size() >= 8) s.read(w.weight, 4);
+                    break;
                 case T("INDX"):
                     w.parts.emplace_back();
                     w.parts.back().slot = s.data.empty() ? 0 : s.data[0];
@@ -181,6 +184,41 @@ bool decodeRace(const Record& r, RaceData& out) {
                     s.read(out.flags, 136);
                 }
                 break;
+            default: break;
+        }
+    }
+    return !out.id.empty();
+}
+
+bool decodeSound(const Record& r, SoundData& out) {
+    if (r.tag != T("SOUN")) return false;
+    out = {};
+    for (const Subrecord& s : r.subrecords()) {
+        switch (s.tag) {
+            case T("NAME"): out.id = s.str(); break;
+            case T("FNAM"): out.file = s.str(); break;
+            case T("DATA"):
+                if (s.data.size() >= 3) {
+                    out.volume = s.data[0];
+                    out.minRange = s.data[1];
+                    out.maxRange = s.data[2];
+                }
+                break;
+            default: break;
+        }
+    }
+    return !out.id.empty();
+}
+
+bool decodeSoundGen(const Record& r, SoundGenData& out) {
+    if (r.tag != T("SNDG")) return false;
+    out = {};
+    for (const Subrecord& s : r.subrecords()) {
+        switch (s.tag) {
+            case T("NAME"): out.id = s.str(); break;
+            case T("DATA"): if (s.data.size() >= 4) s.read(out.type, 0); break;
+            case T("CNAM"): out.creature = s.str(); break;
+            case T("SNAM"): out.sound = s.str(); break;
             default: break;
         }
     }

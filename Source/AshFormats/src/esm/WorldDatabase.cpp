@@ -46,6 +46,31 @@ bool WorldDatabase::addFile(const std::string& path, std::string& err) {
                 if (decodeRace(r, rd)) races_[toLowerAscii(rd.id)] = std::move(rd);
                 break;
             }
+            case fourcc("GMST"): {
+                // NAME, then FLTV (float), INTV (int) or STRV (string; not kept yet).
+                std::string name;
+                for (const Subrecord& s : r.subrecords()) {
+                    if (s.tag == fourcc("NAME")) name = toLowerAscii(s.str());
+                    else if (s.tag == fourcc("FLTV") && s.data.size() >= 4) gmstFloat_[name] = s.get<float>(0);
+                    else if (s.tag == fourcc("INTV") && s.data.size() >= 4) gmstInt_[name] = s.get<int32_t>(0);
+                }
+                break;
+            }
+            case fourcc("SOUN"): {
+                SoundData sd;
+                if (decodeSound(r, sd)) sounds_[toLowerAscii(sd.id)] = std::move(sd);
+                break;
+            }
+            case fourcc("SNDG"): {
+                SoundGenData g;
+                if (decodeSoundGen(r, g)) {
+                    const std::string key = toLowerAscii(g.id);
+                    auto it = std::find_if(soundGens_.begin(), soundGens_.end(), [&](const SoundGenData& o) { return toLowerAscii(o.id) == key; });
+                    if (it != soundGens_.end()) *it = std::move(g);
+                    else soundGens_.push_back(std::move(g));
+                }
+                break;
+            }
             case fourcc("REGN"): {
                 Region g;
                 if (decodeRegion(r, g)) regions_[toLowerAscii(g.id)] = std::move(g);
@@ -91,6 +116,34 @@ void WorldDatabase::mergeCell(Cell&& cell, uint16_t fileIndex) {
 const BaseObject* WorldDatabase::findBase(std::string_view id) const {
     auto it = bases_.find(toLowerAscii(id));
     return it == bases_.end() ? nullptr : &it->second;
+}
+
+float WorldDatabase::gameFloat(std::string_view name, float def) const {
+    auto it = gmstFloat_.find(toLowerAscii(name));
+    return it == gmstFloat_.end() ? def : it->second;
+}
+
+int32_t WorldDatabase::gameInt(std::string_view name, int32_t def) const {
+    auto it = gmstInt_.find(toLowerAscii(name));
+    return it == gmstInt_.end() ? def : it->second;
+}
+
+const SoundData* WorldDatabase::findSound(std::string_view id) const {
+    auto it = sounds_.find(toLowerAscii(id));
+    return it == sounds_.end() ? nullptr : &it->second;
+}
+
+const SoundData* WorldDatabase::findCreatureSound(const BaseObject& creature, SoundGenType type) const {
+    auto find = [&](const std::string& who) -> const SoundData* {
+        const std::string w = toLowerAscii(who);
+        for (const auto& g : soundGens_)
+            if (g.type == int32_t(type) && toLowerAscii(g.creature) == w) return findSound(g.sound);
+        return nullptr;
+    };
+    if (const SoundData* s = find(creature.id)) return s;
+    if (creature.actor && !creature.actor->cls.empty())
+        if (const SoundData* s = find(creature.actor->cls)) return s;
+    return find("");
 }
 
 const RaceData* WorldDatabase::findRace(std::string_view id) const {

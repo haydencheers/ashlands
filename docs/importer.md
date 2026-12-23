@@ -212,6 +212,30 @@ Masked and translucent materials are two-sided **(guess)**.
 
 **Debugging:** `-LogCmds="LogAshWander Verbose"` logs every walk, turn and variant. In 90 s of Seyda Neen play the log had 349 events, spread across walks, turns both ways, and Idle2 / Idle3 / Idle4.
 
+### 9.3 Sounds and footsteps
+
+**Sound assets:**
+- Each SOUN an actor uses is imported with Unreal's WAV importer to `Sound/<original folders>/<name>_wav`.
+- Volume is SOUN volume / 255.
+- All actor sounds share one attenuation, `Sound/SA_Actor`: full volume within 2 m, silent beyond 25 m (I; SOUN range units are unknown).
+
+**Notifies:**
+- Every imported clip gets an `UAshSoundGenNotify` for each `SoundGen` key inside its sampled range, carrying the kind, volume and pitch.
+- A key exactly at the loop end goes at time 0 (I).
+- `Sound: <id>` keys are not used yet.
+
+**Per actor:** an `UAshSoundGenComponent` lists the sound for each kind.
+- **NPCs:** footsteps by boots weight class (spec/esm.md §4.11), plus `FootWaterLeft` / `FootWaterRight` for swimming.
+- **Creatures:** SNDG lookup (spec/esm.md §4.9). Flyers get no footsteps; their clips carry Left/Right keys, but they are in the air (I).
+
+**Debugging:** `-LogCmds="LogAshSound Verbose"` logs each sound played.
+
+**Seyda Neen:**
+- 64 notifies and 33 sounds.
+- In 60 s of play: guards step heavy (`walkl_hv`), villagers bare (`walkl_br`), and mudcrabs scuttle (`scribLEFT` / `RIGHT`) and moan. Kwama foragers slither.
+
+**Not yet:** surfaces (all footsteps sound the same on wood and stone), voices, music and ambient region sounds.
+
 ## 10. Lights and environment
 
 **Point lights:**
@@ -237,7 +261,7 @@ Masked and translucent materials are two-sided **(guess)**.
 
 ## 11. Known gaps and next steps
 
-1. **More animation and AI:** running, pathfinding and schedules, greeting the player, text-key events (footsteps, sounds), female and beast overrides.
+1. **More animation and AI:** running, pathfinding and schedules, greeting the player, `Sound:` text keys, voices, female and beast overrides.
 2. **Doors and activation:** load doors are placed but do nothing yet.
 3. **Lighting:** exterior weather and time of day (REGN/WTHR); interior values are tuned on two Seyda Neen cells only, so check caves, tombs and Daedric ruins.
 4. **World scale:** World Partition for the whole map (1,540 land cells). The current levels are plain.
@@ -256,5 +280,6 @@ Masked and translucent materials are two-sided **(guess)**.
 - [ ] `ImportClip`: bone-to-track matching by name, rest values for untracked bones, the 30 fps sampling range, conversion to Unreal space, and linear root-motion removal (the loop must stay seamless).
 - [ ] `UAshWanderComponent`: forward axis (imported characters face −Y, so yaw = travel direction + 90°), ground and wall traces, and the water depth rule.
 - [ ] `BuildInteriorEnvironment`: AMBI byte order (R, G, B), the uniform-cubemap sky light, and whether the unshadowed sunlight should stay.
+- [ ] `AddSoundGen` and the notify times in `ImportClip`: SNDG lookup order, the loop-end wrap, and the flyer rule.
 - [ ] `resolveNpc`: layering order of clothing and armour, and the fallback to the other sex.
 - [ ] Every **(guess)** above.

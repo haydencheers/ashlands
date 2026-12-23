@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdlib>
 #include <map>
 
 namespace ash::nif {
@@ -294,6 +295,31 @@ int rootMotionBone(const Animation& anim, const std::vector<std::string>& boneNa
 Vec3 trackDisplacement(const AnimTrack& track, float t0, float t1) {
     const Transform a = sampleTrack(track, t0, Transform{}), b = sampleTrack(track, t1, Transform{});
     return {b.translation[0] - a.translation[0], b.translation[1] - a.translation[1], b.translation[2] - a.translation[2]};
+}
+
+}  // namespace ash::nif
+
+namespace ash::nif {
+
+std::optional<SoundGenEvent> parseSoundGenEvent(const AnimEvent& e) {
+    if (lower(e.group) != "soundgen") return std::nullopt;
+    // Split on spaces and punctuation; the first word is the kind, numbers after it are volume and pitch.
+    std::vector<std::string> words;
+    std::string w;
+    for (char c : e.event + " ") {
+        if (std::isalnum(static_cast<unsigned char>(c)) || c == '.') w += c;
+        else if (!w.empty()) { words.push_back(w); w.clear(); }
+    }
+    if (words.empty()) return std::nullopt;
+    static const char* kKinds[] = {"left", "right", "swimleft", "swimright", "moan", "roar", "scream", "land"};
+    SoundGenEvent out;
+    const std::string k = lower(words[0]);
+    for (int i = 0; i < 8; ++i)
+        if (k == kKinds[i]) out.type = i;
+    if (out.type < 0) return std::nullopt;
+    if (words.size() > 1) out.volume = std::strtof(words[1].c_str(), nullptr);
+    if (words.size() > 2) out.pitch = std::strtof(words[2].c_str(), nullptr);
+    return out;
 }
 
 }  // namespace ash::nif

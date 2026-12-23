@@ -58,6 +58,15 @@ ASH_API int rootMotionBone(const Animation& anim, const std::vector<std::string>
 // Translation of a track between two times (local space of its parent).
 ASH_API Vec3 trackDisplacement(const AnimTrack& track, float t0, float t1);
 
+// "SoundGen: <kind> [volume [pitch]]" (spec §12.1): kind is case-insensitive, stray punctuation ignored.
+// Kind indices match SNDG types (spec/esm.md §4.9): 0 Left, 1 Right, 2 SwimLeft, 3 SwimRight, 4 Moan, 5 Roar,
+// 6 Scream, 7 Land. The numbers are read as volume and pitch multipliers (I).
+struct SoundGenEvent {
+    int type = -1;
+    float volume = 1, pitch = 1;
+};
+ASH_API std::optional<SoundGenEvent> parseSoundGenEvent(const AnimEvent& e);
+
 // Standard rotation matrix (applied as M · v, spec §8) of a unit quaternion (w, x, y, z).
 ASH_API Mat3 quatToMatrix(const Vec4& q);
 

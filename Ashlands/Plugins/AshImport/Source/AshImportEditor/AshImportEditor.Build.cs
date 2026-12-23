@@ -15,6 +15,7 @@ public class AshImportEditor : ModuleRules
 			"UnrealEd",
 			"AssetRegistry",
 			"AshRuntime",
+			"AssetTools",
 			"AnimationCore",
 			"SkeletalMeshDescription",
 			"SkeletalMeshUtilitiesCommon",

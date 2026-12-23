@@ -12,6 +12,11 @@
 #include "Animation/Skeleton.h"
 #include "Animation/AnimSequence.h"
 #include "AshWanderComponent.h"
+#include "AshSoundGen.h"
+#include "AssetImportTask.h"
+#include "AssetToolsModule.h"
+#include "Sound/SoundAttenuation.h"
+#include "Sound/SoundWave.h"
 #include "Animation/AnimData/IAnimationDataController.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "BoneWeights.h"
@@ -133,9 +138,9 @@ constexpr uint16 AlphaTest = 0x0200;
 
 FString FAshImportStats::ToString() const
 {
-	return FString::Printf(TEXT("textures %d (missing %d), materials %d, meshes %d (empty %d, failed %d), actors %d, lights %d, skipped refs %d, terrain cells %d, skeletal meshes %d, animations %d, wanderers %d, NPCs %d, creatures %d, actor warnings %d"),
+	return FString::Printf(TEXT("textures %d (missing %d), materials %d, meshes %d (empty %d, failed %d), actors %d, lights %d, skipped refs %d, terrain cells %d, skeletal meshes %d, animations %d, sound notifies %d, sounds %d (missing %d), wanderers %d, NPCs %d, creatures %d, actor warnings %d"),
 		Textures, MissingTextures, Materials, Meshes, EmptyMeshes, FailedMeshes, Actors, Lights, SkippedRefs, TerrainCells,
-		SkeletalMeshes, Animations, Wanderers, Npcs, Creatures, ActorWarnings);
+		SkeletalMeshes, Animations, SoundNotifies, Sounds, MissingSounds, Wanderers, Npcs, Creatures, ActorWarnings);
 }
 
 FAshImportSettings FAshImportSettings::FromCommandLine(const TCHAR* Params)
@@ -942,12 +947,121 @@ FAshImporter::FClip FAshImporter::ImportClip(const std::string& SkeletonModel, c
 	}
 	C.NotifyPopulated();
 	C.CloseBracket(false);
+	// Sound events (spec/nif.md §12.1): SoundGen keys inside the sampled range become notifies. A key exactly at
+	// the loop end is moved to the start, where the loop repeats it (I).
+	for (const ash::nif::AnimEvent& E : Anim.events)
+	{
+		const std::optional<ash::nif::SoundGenEvent> SG = ash::nif::parseSoundGenEvent(E);
+		if (!SG) continue;
+		float T = E.time - T0;
+		if (FMath::IsNearlyEqual(E.time, T1, 1e-3f)) T = 0.f;
+		else if (E.time < T0 || E.time >= T1) continue;
+		UAshSoundGenNotify* N = NewObject<UAshSoundGenNotify>(Seq);
+		N->Kind = EAshSoundGen(SG->type);
+		N->Volume = SG->volume;
+		N->Pitch = SG->pitch;
+		FAnimNotifyEvent& NE = Seq->Notifies.AddDefaulted_GetRef();
+		NE.Notify = N;
+		NE.NotifyName = FName(*N->GetNotifyName_Implementation());
+		NE.Link(Seq, T);
+		NE.TriggerTimeOffset = GetTriggerTimeOffsetForType(Seq->CalculateOffsetForNotify(T));
+		++Stats.SoundNotifies;
+	}
+	Seq->RefreshCacheData();
 	Seq->PostEditChange();
 	FAssetRegistryModule::AssetCreated(Seq);
 	Out.Seq = Seq;
 	Anims.Add(Key, Out);
 	++Stats.Animations;
 	return Out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sounds (docs/importer.md "Sounds and footsteps", spec/esm.md §4.8)
+
+USoundWave* FAshImporter::ImportSound(const std::string& SoundId)
+{
+	const FString Key = ToF(ash::esm::toLowerAscii(SoundId));
+	if (USoundWave** Found = Sounds.Find(Key)) return *Found;
+	Sounds.Add(Key, nullptr);
+	const ash::esm::SoundData* S = Db.findSound(SoundId);
+	if (!S) { ++Stats.MissingSounds; return nullptr; }
+	FString Rel = ToF(S->file);
+	Rel.ReplaceInline(TEXT("\\"), TEXT("/"));
+	const FString File = Settings.DataDir / TEXT("Sound") / Rel;
+	if (!FPaths::FileExists(File)) { ++Stats.MissingSounds; return nullptr; }
+
+	// Imported with Unreal's own WAV importer; the path keeps the original folders (Fx/FOOT/walkl_br).
+	const FString Dest = Settings.ContentRoot / TEXT("Sound") / FPaths::GetPath(SafePath(Rel));
+	UAssetImportTask* Task = NewObject<UAssetImportTask>();
+	Task->Filename = File;
+	Task->DestinationPath = Dest;
+	Task->DestinationName = FPaths::GetBaseFilename(SafePath(Rel));
+	Task->bAutomated = true;
+	Task->bReplaceExisting = true;
+	Task->bSave = false;
+	FAssetToolsModule::GetModule().Get().ImportAssetTasks({Task});
+	USoundWave* Wave = nullptr;
+	for (UObject* O : Task->GetObjects())
+		if ((Wave = Cast<USoundWave>(O))) break;
+	if (!Wave) { ++Stats.MissingSounds; return nullptr; }
+	Wave->Volume = float(S->volume) / 255.f;
+	Wave->AttenuationSettings = ActorAttenuation();
+	Wave->PostEditChange();
+	Packages.AddUnique(Wave->GetPackage());  // saved with the rest (SaveAll)
+	Sounds.Add(Key, Wave);
+	++Stats.Sounds;
+	return Wave;
+}
+
+USoundAttenuation* FAshImporter::ActorAttenuation()
+{
+	if (Attenuation) return Attenuation;
+	// One attenuation for actor sounds (I): full volume within 2 m, silent beyond 25 m. SOUN ranges are mostly 0
+	// (engine default) and their units are not known yet (spec/esm.md §4.8).
+	const FString Package = Settings.ContentRoot / TEXT("Sound/SA_Actor");
+	Attenuation = NewObject<USoundAttenuation>(MakePackage(Package), *AssetNameOf(Package), RF_Public | RF_Standalone);
+	Attenuation->Attenuation.bAttenuate = true;
+	Attenuation->Attenuation.bSpatialize = true;
+	Attenuation->Attenuation.AttenuationShape = EAttenuationShape::Sphere;
+	Attenuation->Attenuation.AttenuationShapeExtents = FVector(200.f, 0.f, 0.f);
+	Attenuation->Attenuation.FalloffDistance = 2300.f;
+	FAssetRegistryModule::AssetCreated(Attenuation);
+	return Attenuation;
+}
+
+void FAshImporter::AddSoundGen(AActor* A, const ash::esm::BaseObject& Actor)
+{
+	TArray<TObjectPtr<USoundBase>> List;
+	List.SetNum(int32(EAshSoundGen::Count));
+	using ash::esm::SoundGenType;
+	if (Actor.type == ash::esm::BaseType::Npc)
+	{
+		// NPCs: footsteps by boots weight class (spec/esm.md §4.11); swimming and landing use the shared sounds (I).
+		const ash::esm::FootstepClass FC = ash::esm::npcFootstepClass(Db, Actor);
+		List[int32(EAshSoundGen::LeftFoot)] = ImportSound(ash::esm::footstepSound(FC, true));
+		List[int32(EAshSoundGen::RightFoot)] = ImportSound(ash::esm::footstepSound(FC, false));
+		List[int32(EAshSoundGen::SwimLeft)] = ImportSound("FootWaterLeft");
+		List[int32(EAshSoundGen::SwimRight)] = ImportSound("FootWaterRight");
+	}
+	else
+	{
+		// Creatures: SNDG for the creature, its sound-generator creature, or the DEFAULT set (spec/esm.md §4.9).
+		// Flyers (flag 0x20) get no footsteps: their animations carry Left/Right keys, but they are in the air (I).
+		const bool bFlies = Actor.actor && (Actor.actor->flags & 0x20);
+		for (int32 I = 0; I < int32(EAshSoundGen::Count); ++I)
+		{
+			if (bFlies && (I == int32(EAshSoundGen::LeftFoot) || I == int32(EAshSoundGen::RightFoot))) continue;
+			if (const ash::esm::SoundData* S = Db.findCreatureSound(Actor, SoundGenType(I))) List[I] = ImportSound(S->id);
+		}
+	}
+	bool bAny = false;
+	for (const auto& S : List) bAny |= S != nullptr;
+	if (!bAny) return;
+	UAshSoundGenComponent* G = NewObject<UAshSoundGenComponent>(A, TEXT("SoundGen"));
+	G->Sounds = List;
+	A->AddInstanceComponent(G);
+	G->RegisterComponent();
 }
 
 void FAshImporter::PlaceCellRefs(UWorld* World, const ash::esm::MergedCell& Cell, const FString& Folder)
@@ -1026,6 +1140,7 @@ void FAshImporter::PlaceCellRefs(UWorld* World, const ash::esm::MergedCell& Cell
 				W->RegisterComponent();
 				if (W->WanderDistance > 0.f && W->Walk) ++Stats.Wanderers;
 			}
+			AddSoundGen(A, *Actor);
 			A->SetActorLabel(ToF(Actor->id));
 			A->SetFolderPath(FName(*(Folder / TEXT("Actors"))));
 			++(Actor->type == BaseType::Npc ? Stats.Npcs : Stats.Creatures);

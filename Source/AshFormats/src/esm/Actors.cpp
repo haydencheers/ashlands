@@ -131,3 +131,30 @@ const BaseObject* resolveLeveledCreature(const WorldDatabase& db, const BaseObje
 }
 
 }  // namespace ash::esm
+
+namespace ash::esm {
+
+FootstepClass npcFootstepClass(const WorldDatabase& db, const BaseObject& npc) {
+    if (!npc.actor) return FootstepClass::Bare;
+    for (const auto& [count, id] : npc.actor->inventory) {
+        const BaseObject* b = db.findBase(id);
+        if (!b || !b->wearable || !b->wearable->armor || b->wearable->type != 5) continue;
+        const float base = float(db.gameInt("iBootsWeight", 20));
+        const float w = b->wearable->weight;
+        if (w <= base * db.gameFloat("fLightMaxMod", 0.6f)) return FootstepClass::Light;
+        if (w <= base * db.gameFloat("fMedMaxMod", 0.9f)) return FootstepClass::Medium;
+        return FootstepClass::Heavy;
+    }
+    return FootstepClass::Bare;
+}
+
+const char* footstepSound(FootstepClass c, bool left) {
+    switch (c) {
+        case FootstepClass::Light: return left ? "FootLightLeft" : "FootLightRight";
+        case FootstepClass::Medium: return left ? "FootMedLeft" : "FootMedRight";
+        case FootstepClass::Heavy: return left ? "FootHeavyLeft" : "FootHeavyRight";
+        default: return left ? "FootBareLeft" : "FootBareRight";
+    }
+}
+
+}  // namespace ash::esm

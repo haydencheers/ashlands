@@ -48,6 +48,12 @@ struct NpcLook {
 // inventory (spec/nif.md §11.3). Warnings name missing records.
 ASH_API NpcLook resolveNpc(const WorldDatabase& db, const BaseObject& npc, std::vector<std::string>* warnings = nullptr);
 
+// Footstep sounds of an NPC (spec/esm.md §4.11, I): armour boots (AODT type 5) in the inventory give their weight
+// class from GMST iBootsWeight × fLightMaxMod / fMedMaxMod; otherwise bare feet. Returns SOUN IDs.
+enum class FootstepClass { Bare, Light, Medium, Heavy };
+ASH_API FootstepClass npcFootstepClass(const WorldDatabase& db, const BaseObject& npc);
+ASH_API const char* footstepSound(FootstepClass c, bool left);
+
 // Follows leveled creature lists (nested lists included) to a creature. Deterministic: the entry with the lowest
 // level, the first such entry on ties; "chance none" is ignored (I: shows what the list can hold, as for a
 // level 1 player). Returns null when nothing resolves.

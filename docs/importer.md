@@ -544,6 +544,31 @@ Seyda Neen to Balmora (-5,-11 to 1,-1): 77 cells in 34 s, plus 123 interiors thr
 - the Guild of Mages door goes in and back out to the streamed world, standing on the floor both ways;
 - a thunderstorm forced before going in is still there on coming out.
 
+### 10.4 References for scripts
+
+**Reference component.** Scripts address objects by id (`fargoth->Disable`), so placed references carry a `UAshReferenceComponent`.
+- **Which references:** every NPC, creature, door, container, activator, item and light, and every static with a script or the persistent flag. Seyda Neen's 12 cells and their interiors have 1,957 of these, 146 with a script.
+- **Fields:** base id (lower case), script, cell (interior name or `x,y`), FRMR ref number and the persistent flag.
+- **Several actors per reference:** a light's mesh and its point light share one id.
+
+**Registries.**
+- `UAshReferenceSubsystem` (per world) finds every loaded reference with a base id.
+- `UAshReferenceState` (per game) remembers the disabled flag by `cell#refnum#id` and reapplies it when a cell loads again. M8 adds the other saved state.
+
+**Disable.** Hides the actor, turns off its collision and stops its behaviour components from ticking: wandering, door swing and sounds.
+
+**BeginPlay of early cells.** The cells loaded while the world was beginning play (the blocking first load) had their actors initialised but never begun. Nothing noticed, because wander and door components only tick. The streamer now starts any actor of a visible cell that has not begun play.
+
+**Test commands.**
+- `Ash.Refs <id>`, `Ash.Enable <id>`, `Ash.Disable <id>`.
+- `Ash.Message <text_with_underscores> [buttons…]` and `Ash.Button <n>` drive the message boxes (`UAshMessageSubsystem`).
+- `Ash.Shot <s> <file> ui` keeps the interface in the screenshot.
+
+**Checked in game:**
+- Fargoth is found with his script `localstate`.
+- Disable removes him and Enable brings him back.
+- A three-button box queues, shows the cursor and reports button 2 through GetButtonPressed.
+
 ## 11. Known gaps and next steps
 
 1. **More animation and AI:** running, pathfinding and schedules, greeting the player, `Sound:` text keys, voices, female and beast overrides.

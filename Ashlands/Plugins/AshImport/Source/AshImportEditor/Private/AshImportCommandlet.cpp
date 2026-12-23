@@ -46,6 +46,16 @@ int32 UAshImportCommandlet::Main(const FString& Params)
 		}
 		bDidSomething = true;
 		Importer.ImportExterior(FCString::Atoi(*Parts[0]), FCString::Atoi(*Parts[1]), FCString::Atoi(*Parts[2]), FCString::Atoi(*Parts[3]));
+		// -WithInteriors[=depth]: also every interior its doors lead to (default depth 3: house, cellar, beyond).
+		FString DepthText;
+		const bool bWith = FParse::Param(*Params, TEXT("WithInteriors")) || FParse::Value(*Params, TEXT("WithInteriors="), DepthText);
+		if (bWith)
+		{
+			const int32 Depth = DepthText.IsEmpty() ? 3 : FCString::Atoi(*DepthText);
+			const TArray<FString> Cells = Importer.DoorDestinations(FCString::Atoi(*Parts[0]), FCString::Atoi(*Parts[1]), FCString::Atoi(*Parts[2]), FCString::Atoi(*Parts[3]), Depth);
+			UE_LOG(LogAshImportCommandlet, Display, TEXT("Importing %d interiors reachable through doors"), Cells.Num());
+			for (const FString& Cell : Cells) Importer.ImportInterior(Cell);
+		}
 	}
 	if (!bDidSomething)
 	{

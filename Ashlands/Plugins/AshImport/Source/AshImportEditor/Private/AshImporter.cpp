@@ -1294,6 +1294,18 @@ void FAshImporter::BuildInteriorEnvironment(UWorld* World, const ash::esm::Cell&
 		FogDensity = Header.ambient->fogDensity;
 	}
 
+	// Readability floor (remaster rule): caves and tombs store ambients around 10-20 of 255, near black once
+	// converted; lift them to a minimum luminance, keeping their colour cast.
+	{
+		const float Lum = Ambient.GetLuminance() * Settings.InteriorAmbientScale;
+		if (Lum < Settings.InteriorMinAmbient)
+		{
+			const FLinearColor Base = Lum > 1e-5f ? Ambient : FLinearColor(1.f, 1.f, 1.f);
+			const float BaseLum = Base.GetLuminance() * Settings.InteriorAmbientScale;
+			Ambient = Base * (Settings.InteriorMinAmbient / FMath::Max(BaseLum, 1e-5f));
+			Ambient.A = 1.f;
+		}
+	}
 	// Ambient: sky light from a uniform cubemap of the cell's ambient colour.
 	const FString CubePackage = Settings.ContentRoot / TEXT("Maps/Interiors/Ambient") / (SafePath(CellName) + TEXT("_ambient"));
 	ASkyLight* Sky = World->SpawnActor<ASkyLight>();
@@ -1483,4 +1495,33 @@ void FAshImporter::SnapActorsToGround(UWorld* World)
 	}
 	PendingSnap.Reset();
 	UE_LOG(LogAshImport, Display, TEXT("Actors rested on the ground: %d (no ground found: %d)"), Snapped, Missed);
+}
+
+TArray<FString> FAshImporter::DoorDestinations(int32 MinX, int32 MinY, int32 MaxX, int32 MaxY, int32 MaxDepth) const
+{
+	TArray<FString> Out;
+	TSet<FString> Seen;
+	TArray<const ash::esm::MergedCell*> Frontier;
+	for (int32 Y = MinY; Y <= MaxY; ++Y)
+		for (int32 X = MinX; X <= MaxX; ++X)
+			if (const ash::esm::MergedCell* C = Db.findExterior(X, Y)) Frontier.Add(C);
+	for (int32 Depth = 0; Depth <= MaxDepth && Frontier.Num() > 0; ++Depth)
+	{
+		TArray<const ash::esm::MergedCell*> Next;
+		for (const ash::esm::MergedCell* C : Frontier)
+			for (const ash::esm::PlacedRef& P : C->refs)
+			{
+				if (!P.ref.door || P.ref.door->cell.empty()) continue;
+				const FString Key = ToF(ash::esm::toLowerAscii(P.ref.door->cell));
+				if (Seen.Contains(Key)) continue;
+				Seen.Add(Key);
+				if (const ash::esm::MergedCell* D = Db.findInterior(P.ref.door->cell))
+				{
+					Out.Add(ToF(P.ref.door->cell));
+					Next.Add(D);
+				}
+			}
+		Frontier = MoveTemp(Next);
+	}
+	return Out;
 }

@@ -37,6 +37,7 @@ struct FAshImportSettings
 	float UnitScale = 1.32f;                 // cm per original unit (spec/units.md)
 	// Interior lighting (docs/importer.md "Lights and environment"); tuned visually, remaster values.
 	float InteriorAmbientScale = 2.0f;       // sky light intensity for the AMBI ambient colour
+	float InteriorMinAmbient = 0.06f;        // floor on ambient luminance after scaling, so caves stay readable
 	float InteriorSunlightLux = 0.5f;        // unshadowed directional light in the AMBI sunlight colour
 	float InteriorExposureBias = 0.5f;       // manual exposure compensation (EV)
 	float LightBrightness = 1.5f;            // point light intensity (unitless, non-inverse-square falloff)
@@ -77,6 +78,9 @@ public:
 	// Saves every package created or modified by this importer.
 	bool SaveAll();
 
+	// Interior cells reachable through load doors from the exterior range, following interior doors up to
+	// MaxDepth steps (docs/importer.md "Doors"). Names as stored, in discovery order.
+	TArray<FString> DoorDestinations(int32 MinX, int32 MinY, int32 MaxX, int32 MaxY, int32 MaxDepth) const;
 	const FAshImportStats& GetStats() const { return Stats; }
 	const ash::esm::WorldDatabase& GetDatabase() const { return Db; }
 

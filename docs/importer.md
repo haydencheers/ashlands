@@ -24,6 +24,7 @@ Headless (recommended). From PowerShell, because Git Bash rewrites `/Game/...` a
 |---|---|
 | `-Exterior=minX,minY,maxX,maxY` | Level `/Game/Morrowind/Maps/Exterior_<x0>_<y0>_<x1>_<y1>` (`m` = minus), with terrain, objects, lights, sea, sky and a start point |
 | `-Interior="<cell name>"` | Level `/Game/Morrowind/Maps/Interiors/<name>`. The start point is where a load door into the cell puts the player. |
+| `-WithInteriors[=depth]` | With `-Exterior=`: also imports every interior its load doors lead to, following doors between interiors up to `depth` steps (default 3). Seyda Neen (-3,-10 to -1,-8): 17 interiors in about 36 s, including the prison ship, Nimawia Grotto, Andrano Ancestral Tomb and Addamasartus. |
 | `-Mesh="x\ex_common_house_01.nif"` | One static mesh |
 | `-Data=` | The `Data Files` folder. Default order: `ASH_MW_DATA`, then the Steam path on this PC. |
 | `-Scale=` | cm per original unit. Default 1.32 (spec/units.md). |
@@ -246,7 +247,7 @@ Masked and translucent materials are two-sided **(guess)**.
 **Using a door** (`UAshTravelSubsystem`, a game-instance subsystem, so it survives the level change):
 - Press **E**, or run `Ash.Activate`, to use the door in front of the player: within 3 m of the view, closest point of its bounds, within about 60° of the view direction.
 - The destination level opens with `OpenLevel`. On the next tick after it loads, the pawn is moved to the arrival point and turned to the arrival yaw.
-- A door whose level has not been imported logs a warning and does nothing.
+- A door whose level has not been imported logs a warning and does nothing. Import with `-WithInteriors` so every door of an area leads somewhere.
 - **Test form:** `Ash.Activate any [reachCm]` takes the nearest door that leads somewhere, in any direction.
 
 **Checked:** Census and Excise Office → dock (arrival facing the ship), and dock → "chargen customs door" → the Census Office (arrival facing Socucius's desk). The E-key binding has not been pressed by a person yet; the checks used the console command.
@@ -257,6 +258,45 @@ Masked and translucent materials are two-sided **(guess)**.
 - a fade or loading screen;
 - travel within one level (some doors lead to the same cell);
 - interiors that behave like exteriors.
+
+### 9.5 Player
+
+`AAshPlayerCharacter` (runtime module `AshRuntime`) is the default pawn through `AAshGameMode`, which `Config/DefaultEngine.ini` sets as the global default game mode.
+
+**Character:**
+- Capsule 34 × 90 cm (about 1.8 m tall), eyes 75 cm above its centre.
+- Walk 220 cm/s (close to NPC walking), run 520 cm/s.
+- Jump 450 cm/s, step height 45 cm, walkable slopes up to 50°.
+- These are remaster values, not the original's speed formulas (I).
+
+**Controls** (keys bound directly, no project input mappings yet):
+
+| Key | Action |
+|---|---|
+| Mouse | Look |
+| W A S D | Move |
+| Shift | Run (hold) |
+| Space | Jump |
+| E | Use the door in front (§9.4); rise while flying |
+| Q | Descend while flying |
+| F | Toggle flying with no collision (development) |
+
+**Test commands:**
+- `Ash.Move <forward> <right> <seconds>` drives the character.
+- `Ash.Where` logs its position and state.
+- `Ash.Fly` toggles flying.
+
+**Checked in Seyda Neen:**
+- Dropped from z = 900, it lands on the ground (z ≈ 297).
+- `Ash.Move 1 0 4` covers 874 cm (218 cm/s).
+- Walking sideways stops against a stone wall.
+
+**Not yet:**
+- NPCs and creatures have no collision, so the player walks through them;
+- swimming;
+- a body in first person, and a third-person view;
+- head bob, and footsteps for the player;
+- gamepad.
 
 ## 10. Lights and environment
 
@@ -274,8 +314,9 @@ Masked and translucent materials are two-sided **(guess)**.
 - **Sunlight:** an unshadowed directional light in the AMBI sunlight colour, at `InteriorSunlightLux` = 0.5. The original lights interiors with an unshadowed directional light (I). Kept weak, so it tints rather than floods.
 - **Fog:** height fog in the AMBI fog colour, density 0.002 × the stored density (guess; mapping not checked).
 - **Exposure:** fixed (manual, exposure compensation `InteriorExposureBias` = 0.5 EV). Auto-exposure was the cause of the washed-out interiors: it brightened dark rooms until the lamp light saturated.
+- **Readability floor (remaster rule):** ambient luminance after scaling is lifted to at least `InteriorMinAmbient` = 0.06, keeping the colour cast. Caves and tombs store ambients of 10–20 of 255 (Addamasartus (20, 20, 20), Andrano Ancestral Tomb (10, 10, 10)), which are near black once converted; the Census Office (55, 45, 45) is just below the floor and barely changes.
 - **Defaults** without AMBI: ambient 0.05 grey, no sunlight, no fog.
-- **Checked visually:** Census and Excise Office and Arrille's Tradehouse (dim, lamp-lit, readable).
+- **Checked visually:** Census and Excise Office, Arrille's Tradehouse and the Imperial Prison Ship (dim, lamp-lit, readable); Addamasartus and Andrano Ancestral Tomb (dark but readable with the floor).
 - **Not yet:**
   - "illumination" from magic effects;
   - cells that behave like exteriors (the 0x80 flag);
@@ -284,8 +325,8 @@ Masked and translucent materials are two-sided **(guess)**.
 ## 11. Known gaps and next steps
 
 1. **More animation and AI:** running, pathfinding and schedules, greeting the player, `Sound:` text keys, voices, female and beast overrides.
-2. **Doors:** load doors work (§9.4); locks, door sounds, a loading fade, and importing every cell a door leads to are still missing.
-3. **Lighting:** exterior weather and time of day (REGN/WTHR); interior values are tuned on two Seyda Neen cells only, so check caves, tombs and Daedric ruins.
+2. **Doors:** load doors work (§9.4), and `-WithInteriors` imports what they lead to; locks, door sounds and a loading fade are still missing.
+3. **Lighting:** exterior weather and time of day (REGN/WTHR); interior values are checked on five Seyda Neen-area cells, so check Daedric ruins, Dwemer ruins and strongholds next.
 4. **World scale:** World Partition for the whole map (1,540 land cells). The current levels are plain.
 5. **Water:** animated texture, a proper water material, and interior water levels (CELL WHGT).
 6. **The leak gate (PLAN.md §1):** a check that no generated asset under `Content/Morrowind` ever ships.
@@ -304,5 +345,6 @@ Masked and translucent materials are two-sided **(guess)**.
 - [ ] `BuildInteriorEnvironment`: AMBI byte order (R, G, B), the uniform-cubemap sky light, and whether the unshadowed sunlight should stay.
 - [ ] `AddSoundGen` and the notify times in `ImportClip`: SNDG lookup order, the loop-end wrap, and the flyer rule.
 - [ ] `UAshTravelSubsystem`: arrival timing after `OpenLevel` (next tick after `PostLoadMapWithWorld`), the exterior level lookup by file name, and the E-key binding on a fresh `InputComponent`.
+- [ ] `AAshPlayerCharacter`: keys polled in Tick vs bound (E is shared by doors and flying up), and the capsule and eye height against NPC scale.
 - [ ] `resolveNpc`: layering order of clothing and armour, and the fallback to the other sex.
 - [ ] Every **(guess)** above.

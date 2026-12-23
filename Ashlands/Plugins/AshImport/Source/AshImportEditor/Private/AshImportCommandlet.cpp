@@ -72,9 +72,15 @@ int32 UAshImportCommandlet::Main(const FString& Params)
 			}
 		}
 	}
+	// -Voices: every voice file named by dialogue and scripts (AshVoice.h).
+	if (FParse::Param(*Params, TEXT("Voices")))
+	{
+		bDidSomething = true;
+		Importer.ImportVoices();
+	}
 	if (!bDidSomething)
 	{
-		UE_LOG(LogAshImportCommandlet, Error, TEXT("Nothing to do: pass -World=, -Exterior=, -Interior= or -Mesh="));
+		UE_LOG(LogAshImportCommandlet, Error, TEXT("Nothing to do: pass -World=, -Exterior=, -Interior=, -Mesh= or -Voices"));
 		return 1;
 	}
 	const bool bSaved = Importer.SaveAll();

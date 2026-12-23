@@ -84,7 +84,9 @@ private:
 	void OnActivatePressed();
 	void BindKeys(UWorld* World);
 
-	FDelegateHandle PostLoadHandle;
+	FDelegateHandle PostLoadHandle, PreLoadHandle;
+	FString LoadingTitle;  // the destination named on the loading screen
+	void OnPreLoadMap(const FString& MapName);
 	bool bPendingArrival = false;
 	bool bTravelling = false;
 	FTimerHandle FadeTimer;

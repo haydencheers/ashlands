@@ -54,7 +54,7 @@ struct FAshImportStats
 	int32 Textures = 0, MissingTextures = 0, Materials = 0, Meshes = 0, EmptyMeshes = 0, FailedMeshes = 0;
 	int32 Actors = 0, SkippedRefs = 0, Lights = 0, TerrainCells = 0;
 	int32 SkeletalMeshes = 0, Npcs = 0, Creatures = 0, ActorWarnings = 0;
-	int32 Animations = 0, Wanderers = 0, SoundNotifies = 0, Sounds = 0, MissingSounds = 0, Doors = 0, SwingDoors = 0, LockedDoors = 0, LoopSounds = 0, References = 0, ScriptedReferences = 0;
+	int32 Animations = 0, Wanderers = 0, SoundNotifies = 0, Sounds = 0, MissingSounds = 0, Doors = 0, SwingDoors = 0, LockedDoors = 0, LoopSounds = 0, References = 0, ScriptedReferences = 0, NoCollisionMeshes = 0;
 	FString ToString() const;
 };
 
@@ -89,7 +89,7 @@ public:
 private:
 	UPackage* MakePackage(const FString& LongName);
 	void PlaceCellRefs(UWorld* World, const ash::esm::MergedCell& Cell, const FString& Folder);
-	UStaticMesh* BuildStaticMesh(const FString& PackageName, const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision);
+	UStaticMesh* BuildStaticMesh(const FString& PackageName, const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision, bool bNoCollision = false);
 	UStaticMesh* BuildTerrainCell(int32 X, int32 Y);
 	USkeletalMesh* BuildSkeletalMesh(const FString& PackageName, const ash::nif::SkinnedModel& Model, const FString& SkeletonName);
 	bool LoadNif(const std::string& ModelPath, ash::nif::NifFile& Out);
@@ -97,6 +97,12 @@ private:
 	USoundWave* ImportSound(const std::string& SoundId);
 	USoundAttenuation* ActorAttenuation();
 	void ImportPlayerSounds();
+
+public:
+	// Every voice file named by a dialogue line (INFO SNAM) or a script's Say, to /Game/Morrowind/Sound/vo/... (AshVoice.h).
+	int32 ImportVoices();
+
+private:
 	void AddLoopSound(AActor* A, const std::string& SoundId);
 	bool bPlayerSoundsDone = false;
 	void AddSoundGen(AActor* A, const ash::esm::BaseObject& Actor);
@@ -154,6 +160,8 @@ private:
 	TMap<FString, std::shared_ptr<ash::esm::GroundMesh>> GroundMeshes;  // by mesh key
 	TArray<TPair<class ASkeletalMeshActor*, std::array<float, 3>>> PendingSnap;  // actor, stored position
 	TArray<UPackage*> Packages;                    // to save
+	TSet<FString> CutoutTextures;                  // resolved texture paths whose alpha is nearly all clear or solid
+	static constexpr double CutoutMidFraction = 0.1;  // at most this share of partly transparent pixels
 	TArray<UWorld*> Worlds;
 
 	UMaterial* MasterOpaque = nullptr;

@@ -1,4 +1,5 @@
 #include "AshDoors.h"
+#include "AshLoadingScreen.h"
 #include "AshMessages.h"
 #include "AshReference.h"
 #include "AshScripts.h"
@@ -99,12 +100,20 @@ void UAshTravelSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	PostLoadHandle = FCoreUObjectDelegates::PostLoadMapWithWorld.AddUObject(this, &UAshTravelSubsystem::OnWorldReady);
+	PreLoadHandle = FCoreUObjectDelegates::PreLoadMap.AddUObject(this, &UAshTravelSubsystem::OnPreLoadMap);
 }
 
 void UAshTravelSubsystem::Deinitialize()
 {
 	FCoreUObjectDelegates::PostLoadMapWithWorld.Remove(PostLoadHandle);
+	FCoreUObjectDelegates::PreLoadMap.Remove(PreLoadHandle);
 	Super::Deinitialize();
+}
+
+void UAshTravelSubsystem::OnPreLoadMap(const FString& MapName)
+{
+	SAshLoadingScreen::SetupForNextLoad(LoadingTitle);
+	LoadingTitle.Reset();
 }
 
 void UAshTravelSubsystem::OnWorldReady(UWorld* World)
@@ -255,6 +264,7 @@ void UAshTravelSubsystem::Travel(const UAshDoorComponent& Door, APlayerControlle
 	bTravelling = true;
 	ArrivalLocation = Door.DestLocation;
 	ArrivalYaw = Door.DestYaw;
+	LoadingTitle = Door.DestCellName;
 	UE_LOG(LogAshDoor, Display, TEXT("Door %s -> %s (%s), sound %s"), *Door.GetOwner()->GetActorNameOrLabel(), *Door.DestCellName, *Map, *GetNameSafe(Door.OpenSound));
 	// The door's open sound (DOOR SNAM), non-spatial and kept alive through the level change; then a short fade
 	// to black, the level change, and a fade back in on arrival (remaster presentation, I).

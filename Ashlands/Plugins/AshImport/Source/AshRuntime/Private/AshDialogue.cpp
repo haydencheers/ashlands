@@ -6,6 +6,7 @@
 #include "AshMessages.h"
 #include "AshReference.h"
 #include "AshScripts.h"
+#include "AshVoice.h"
 #include "AshSky.h"
 
 #include "Engine/Engine.h"
@@ -213,6 +214,8 @@ void UAshDialogueSubsystem::Show(const ash::dialogue::Line& L, const FString& He
 	}
 	CurrentTopic = FromUtf8(L.topic);
 	const FString Text = FromUtf8(L.text);
+	if (!L.response->sound.empty())  // voiced line (SNAM)
+		if (UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>()) V->Say(Speaker.Get(), FromUtf8(L.response->sound), FString());
 	TArray<SAshDialogueWindow::FLink> Links;
 	for (const ash::dialogue::TextSpan& Span : L.links)
 	{

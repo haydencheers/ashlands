@@ -166,6 +166,13 @@ Positions are baked to root space except for skinned parts. Over all files this 
 
 **Editor-only geometry (I, visually confirmed).** Shapes with a node named `EditorMarker*` on their path (`MeshPart::editorMarker`) are visible only in the editor. 9 files in the three archives use this (one part each), for example `editormarker_box_01.nif`, which builds the invisible walls around the character-creation ship (`CharGenCollision - extra`). In the game they are invisible but still collide. The Unreal importer imports them hidden in game, with collision.
 
+### 10.1 Collision hints (`collisionHint`)
+
+- **Collision shapes are hidden (O).** RootCollisionNode shapes nearly always carry the hidden AV flag, e.g. the 10-point hull of `meshes\f\flora_bush_01.nif`. Hidden here means "not drawn", not "not there": they are the collision.
+- **Empty RootCollisionNode (meaning I).** A collision node replaces the visible geometry as the collision, so an empty one would mean no collision. None of the three archives has one (O, test `nif_collision_hints`).
+- **"NC" string marker (O, meaning I from public modding knowledge).** A NiStringExtraData whose text starts with `NC` (`NCO`; 473 models, e.g. `flora_ash_grass_r_01.nif`, O) marks a model with no collision.
+- `CollisionHint::hasCollisionRoot` and `noCollision` report both; the importer drops collision for either (docs/importer.md §5).
+
 **Logic markers (I).** Door, travel, north, prison and other marker objects use `marker_*.nif` models at the top of `meshes\`. They carry data for gameplay (teleport targets and the like), not scenery.
 
 **NiAlphaProperty flags (I, from NifTools nif.xml, public).** Bit 0 enables alpha blending. Bits 1–4 and 5–8 are source and destination blend factors. Bit 9 enables alpha testing, and bits 10–12 select the test function. The threshold is the `u8`. Example: the sail of `ex_de_ship.nif` has 0x00ED (blending, no test).

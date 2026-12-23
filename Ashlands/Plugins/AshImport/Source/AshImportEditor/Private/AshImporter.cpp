@@ -17,6 +17,13 @@
 #include "AshSky.h"
 #include "AshWorld.h"
 #include "AshReference.h"
+#include "AshVoice.h"
+#include "Internationalization/Regex.h"
+#include "Misc/PackageName.h"
+#pragma push_macro("check")  // DialogueDatabase::check
+#undef check
+#include "ash/dialogue/Dialogue.h"
+#pragma pop_macro("check")
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/VolumetricCloudComponent.h"
 #include "Components/AudioComponent.h"
@@ -147,8 +154,8 @@ constexpr uint16 AlphaTest = 0x0200;
 
 FString FAshImportStats::ToString() const
 {
-	return FString::Printf(TEXT("textures %d (missing %d), materials %d, meshes %d (empty %d, failed %d), actors %d, lights %d, skipped refs %d, terrain cells %d, skeletal meshes %d, animations %d, sound notifies %d, sounds %d (missing %d), wanderers %d, load doors %d, swinging doors %d, locked doors %d, loop sounds %d, NPCs %d, creatures %d, actor warnings %d, references %d (scripted %d)"),
-		Textures, MissingTextures, Materials, Meshes, EmptyMeshes, FailedMeshes, Actors, Lights, SkippedRefs, TerrainCells,
+	return FString::Printf(TEXT("textures %d (missing %d), materials %d, meshes %d (empty %d, failed %d, no collision %d), actors %d, lights %d, skipped refs %d, terrain cells %d, skeletal meshes %d, animations %d, sound notifies %d, sounds %d (missing %d), wanderers %d, load doors %d, swinging doors %d, locked doors %d, loop sounds %d, NPCs %d, creatures %d, actor warnings %d, references %d (scripted %d)"),
+		Textures, MissingTextures, Materials, Meshes, EmptyMeshes, FailedMeshes, NoCollisionMeshes, Actors, Lights, SkippedRefs, TerrainCells,
 		SkeletalMeshes, Animations, SoundNotifies, Sounds, MissingSounds, Wanderers, Doors, SwingDoors, LockedDoors, LoopSounds, Npcs, Creatures, ActorWarnings, References, ScriptedReferences);
 }
 
@@ -271,6 +278,19 @@ UTexture2D* FAshImporter::ImportTexture(const std::string& NameAsReferenced)
 	const FString PackageName = Settings.ContentRoot / TEXT("Textures") / SafePath(Rel);
 	UPackage* Package = MakePackage(PackageName);
 	UTexture2D* Tex = NewObject<UTexture2D>(Package, *AssetNameOf(PackageName), RF_Public | RF_Standalone);
+	// Cut-out friendly: almost every pixel fully clear or fully solid (leaves, grass, railings), as opposed to soft
+	// transparency (glass, smoke). Blended materials on such textures render as cut-outs (GetMeshMaterial).
+	if (Img.hasAlpha)
+	{
+		size_t Mid = 0;
+		const size_t N = size_t(Img.width) * Img.height;
+		for (size_t I = 0; I < N; ++I)
+		{
+			const uint8_t A = Img.rgba[I * 4 + 3];
+			if (A > 24 && A < 231) ++Mid;
+		}
+		if (N && double(Mid) / double(N) < CutoutMidFraction) CutoutTextures.Add(Key);
+	}
 	const TArray<uint8> BGRA = ToBGRA(Img);
 	Tex->Source.Init(Img.width, Img.height, 1, 1, TSF_BGRA8, BGRA.GetData());
 	Tex->SRGB = true;
@@ -289,7 +309,12 @@ UTexture2D* FAshImporter::ImportTexture(const std::string& NameAsReferenced)
 UMaterialInterface* FAshImporter::GetMeshMaterial(const ash::nif::MeshMaterial& M)
 {
 	EnsureMasterMaterials();
-	const bool bTest = M.hasAlphaProperty && (M.alphaFlags & AlphaTest);
+	// Blending on a texture with hard-edged alpha (tree leaves, grass: flags 0x00ED with no alpha test) renders as a
+	// cut-out: translucent foliage writes no depth, so it sorts badly and looks see-through (remaster rule, I).
+	if (!M.baseTexture.empty()) ImportTexture(M.baseTexture);
+	const bool bCutout = M.hasAlphaProperty && (M.alphaFlags & AlphaBlend) && !(M.alphaFlags & AlphaTest) &&
+		CutoutTextures.Contains(ToF(Archives.resolveTexture(M.baseTexture)));
+	const bool bTest = M.hasAlphaProperty && ((M.alphaFlags & AlphaTest) || bCutout);
 	const bool bBlend = M.hasAlphaProperty && (M.alphaFlags & AlphaBlend) && !bTest;
 	const TCHAR* Mode = bTest ? TEXT("m") : bBlend ? TEXT("t") : TEXT("o");
 	const FLinearColor Diffuse(M.diffuse[0], M.diffuse[1], M.diffuse[2]);
@@ -315,7 +340,7 @@ UMaterialInterface* FAshImporter::GetMeshMaterial(const ash::nif::MeshMaterial& 
 	if (bTest)
 	{
 		MI->BasePropertyOverrides.bOverride_OpacityMaskClipValue = true;
-		MI->BasePropertyOverrides.OpacityMaskClipValue = FMath::Max(1, int(M.alphaThreshold)) / 255.f;
+		MI->BasePropertyOverrides.OpacityMaskClipValue = bCutout ? 0.5f : FMath::Max(1, int(M.alphaThreshold)) / 255.f;
 	}
 	MI->PostEditChange();
 	FAssetRegistryModule::AssetCreated(MI);
@@ -372,7 +397,9 @@ UStaticMesh* FAshImporter::ImportStaticMesh(const std::string& ModelPath)
 	std::vector<const ash::nif::MeshPart*> Visual, Collision, EditorOnly;
 	for (const auto& P : Parts)
 	{
-		if (P.skinned || P.hidden || P.triangles.empty()) continue;  // skinned meshes: later phase
+		// Skinned meshes: a later phase. Hidden shapes are skipped, except collision: RootCollisionNode shapes are
+		// nearly always flagged hidden (the bush and tree hulls, O), and skipping them made every leaf card collide.
+		if (P.skinned || (P.hidden && !P.collision) || P.triangles.empty()) continue;
 		(P.collision ? Collision : P.editorMarker ? EditorOnly : Visual).push_back(&P);
 	}
 	// Editor-only meshes (invisible walls): import the marker geometry; actors using it are hidden in
@@ -392,8 +419,16 @@ UStaticMesh* FAshImporter::ImportStaticMesh(const std::string& ModelPath)
 	FString Rel = StripExtension(Key);
 	Rel.RemoveFromStart(TEXT("meshes\\"));
 	const FString PackageName = Settings.ContentRoot / TEXT("Meshes") / SafePath(Rel);
-	UStaticMesh* Mesh = BuildStaticMesh(PackageName, Visual, false);
-	if (Mesh && !Collision.empty())
+	// No collision: an empty RootCollisionNode or an "NC" string marker (grass, bushes; spec/nif.md §10.1). The visible
+	// sections stop colliding, and resting actors do not stand on it.
+	const ash::nif::CollisionHint Hint = ash::nif::collisionHint(Nif);
+	// Floating swamp scum (meshes\f\terrain_*_scum_*, a quad just above the water with its own collision quad, O) does
+	// not hold the player up: you wade or swim through it (remaster rule, I).
+	const bool bScum = Key.Contains(TEXT("_scum_"));
+	const bool bNoCollision = !bEditorOnly && (bScum || Hint.noCollision || (Hint.hasCollisionRoot && Collision.empty()));
+	UStaticMesh* Mesh = BuildStaticMesh(PackageName, Visual, false, bNoCollision);
+	if (Mesh && bNoCollision) ++Stats.NoCollisionMeshes;
+	if (Mesh && !Collision.empty() && !bNoCollision)
 	{
 		// The game's dedicated collision geometry (RootCollisionNode) becomes the complex collision mesh.
 		if (UStaticMesh* Col = BuildStaticMesh(PackageName + TEXT("_collision"), Collision, true))
@@ -403,7 +438,7 @@ UStaticMesh* FAshImporter::ImportStaticMesh(const std::string& ModelPath)
 		}
 	}
 	if (bEditorOnly && Mesh) EditorOnlyMeshes.Add(Mesh);
-	if (Mesh && !bEditorOnly)
+	if (Mesh && !bEditorOnly && !bNoCollision)
 	{
 		// Ground geometry for resting actors: the collision mesh if there is one, else the visible mesh.
 		auto G = std::make_shared<ash::esm::GroundMesh>();
@@ -421,7 +456,7 @@ UStaticMesh* FAshImporter::ImportStaticMesh(const std::string& ModelPath)
 	return Mesh;
 }
 
-UStaticMesh* FAshImporter::BuildStaticMesh(const FString& PackageName, const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision)
+UStaticMesh* FAshImporter::BuildStaticMesh(const FString& PackageName, const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision, bool bNoCollision)
 {
 	FMeshDescription Desc;
 	FStaticMeshAttributes Attr(Desc);
@@ -493,6 +528,13 @@ UStaticMesh* FAshImporter::BuildStaticMesh(const FString& PackageName, const std
 	Mesh->CommitMeshDescription(0);
 	Mesh->CreateBodySetup();
 	Mesh->GetBodySetup()->CollisionTraceFlag = CTF_UseComplexAsSimple;
+	if (bNoCollision)  // set before Build: the section map may not be touched while the mesh builds asynchronously
+		for (int32 Sec = 0; Sec < StaticMaterials.Num(); ++Sec)
+		{
+			FMeshSectionInfo Info(Sec);
+			Info.bEnableCollision = false;
+			Mesh->GetSectionInfoMap().Set(0, Sec, Info);
+		}
 	Mesh->Build(true);
 	Mesh->PostEditChange();
 	FAssetRegistryModule::AssetCreated(Mesh);
@@ -2012,4 +2054,65 @@ void FAshImporter::AddReference(AActor* A, const ash::esm::CellRef& Ref, const a
 	C->RegisterComponent();
 	++Stats.References;
 	if (!Base.script.empty()) ++Stats.ScriptedReferences;
+}
+
+int32 FAshImporter::ImportVoices()
+{
+	// Sound paths below Sound\, as written (dialogue SNAM; Say's first argument, which names .wav for .mp3 files).
+	TSet<FString> Wanted;
+	ash::dialogue::DialogueDatabase Dialogue;
+	uint16_t Index = 0;
+	for (const FString& Master : Settings.Masters)
+	{
+		ash::esm::EsmFile File;
+		ash::esm::EsmError EErr;
+		std::string Err;
+		if (File.load(TCHAR_TO_UTF8(*FPaths::Combine(Settings.DataDir, Master)), EErr)) Dialogue.addFile(File, Index++, Err);
+	}
+	for (const ash::dialogue::Topic& T : Dialogue.topics())
+		for (const ash::dialogue::Response& R : T.responses)
+			if (!R.sound.empty()) Wanted.Add(ToF(R.sound));
+	const int32 FromDialogue = Wanted.Num();
+	const FRegexPattern SayPattern(TEXT("\\bsay\\s*,?\\s*\"([^\"]+)\""), ERegexPatternFlags::CaseInsensitive);
+	for (const auto& [Id, Rec] : Db.scripts())
+	{
+		FRegexMatcher M(SayPattern, ToF(Rec.source));
+		while (M.FindNext()) Wanted.Add(M.GetCaptureGroup(1));
+	}
+	UE_LOG(LogAshImport, Display, TEXT("Voices: %d files named (%d by dialogue, %d more by scripts)"), Wanted.Num(), FromDialogue, Wanted.Num() - FromDialogue);
+
+	int32 Imported = 0, Missing = 0, Done = 0;
+	for (const FString& Path : Wanted)
+	{
+		FString File = Settings.DataDir / TEXT("Sound") / Path.Replace(TEXT("\\"), TEXT("/"));
+		if (!FPaths::FileExists(File)) File = FPaths::ChangeExtension(File, TEXT("mp3"));
+		if (!FPaths::FileExists(File)) { ++Missing; continue; }
+		const FString Rel = AshVoiceRelative(Path);
+		const FString Dest = Settings.ContentRoot / TEXT("Sound") / FPaths::GetPath(Rel);
+		const FString Name = FPaths::GetCleanFilename(Rel);
+		if (FPackageName::DoesPackageExist(Dest / Name)) { ++Imported; continue; }  // already there (re-runs)
+		UAssetImportTask* Task = NewObject<UAssetImportTask>();
+		Task->Filename = File;
+		Task->DestinationPath = Dest;
+		Task->DestinationName = Name;
+		Task->bAutomated = true;
+		Task->bReplaceExisting = true;
+		Task->bSave = false;
+		FAssetToolsModule::GetModule().Get().ImportAssetTasks({Task});
+		USoundWave* Wave = nullptr;
+		for (UObject* O : Task->GetObjects())
+			if ((Wave = Cast<USoundWave>(O))) break;
+		if (!Wave) { ++Missing; continue; }
+		Wave->AttenuationSettings = ActorAttenuation();
+		Wave->PostEditChange();
+		Packages.AddUnique(Wave->GetPackage());
+		++Imported;
+		if (++Done % 250 == 0)
+		{
+			SaveAll();
+			UE_LOG(LogAshImport, Display, TEXT("Voices: %d of %d"), Imported + Missing, Wanted.Num());
+		}
+	}
+	UE_LOG(LogAshImport, Display, TEXT("Voices: %d imported or present, %d missing"), Imported, Missing);
+	return Imported;
 }

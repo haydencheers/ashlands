@@ -76,6 +76,15 @@ struct ExtractOptions {
 // Walks the scene from the file's roots and returns every NiTriShape as a mesh part.
 ASH_API std::vector<MeshPart> extractMeshes(const NifFile& nif, const ExtractOptions& opts = {});
 
+// How a model wants to collide (spec/nif.md §10.1). A RootCollisionNode anywhere means "this is my collision", so an empty
+// one means none (e.g. meshes\f\flora_bush_01.nif, O). A NiStringExtraData starting "NC" (NCO, seen on grass) means
+// no collision at all (I: public modding knowledge; the observed cases are small plants).
+struct CollisionHint {
+    bool hasCollisionRoot = false;
+    bool noCollision = false;
+};
+ASH_API CollisionHint collisionHint(const NifFile& nif);
+
 // World (root-relative) transform of every NiAVObject block, indexed by block index (identity for
 // non-AV blocks). Used by importers and by the bind-pose test.
 ASH_API std::vector<Transform> computeRootTransforms(const NifFile& nif, MatrixConvention c);

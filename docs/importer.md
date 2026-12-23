@@ -26,6 +26,7 @@ Headless (recommended). From PowerShell, because Git Bash rewrites `/Game/...` a
 | `-Interior="<cell name>"` | Level `/Game/Morrowind/Maps/Interiors/<name>`. The start point is where a load door into the cell puts the player. |
 | `-World=minX,minY,maxX,maxY` | The streamed world (§10.3): a level per cell under `Maps/World/Cells`, and the persistent `Maps/World/World` with sky, sea and streamer |
 | `-NoCells` | With `-World=`: rewrite only the persistent level (sky, sea, distant land, streamer), about 30 s |
+| `-Voices` | Every voice file named by dialogue and scripts (§10.8); skips files already imported |
 | `-WithInteriors[=depth]` | With `-Exterior=` or `-World=`: also imports every interior its load doors lead to, following doors between interiors up to `depth` steps (default 3). Seyda Neen (-3,-10 to -1,-8): 17 interiors in about 36 s, including the prison ship, Nimawia Grotto, Andrano Ancestral Tomb and Addamasartus. |
 | `-Mesh="x\ex_common_house_01.nif"` | One static mesh |
 | `-Data=` | The `Data Files` folder. Default order: `ASH_MW_DATA`, then the Steam path on this PC. |
@@ -65,6 +66,7 @@ The master materials are generated in code (`AshMaterials.cpp`). Their parameter
 
 **Blend mode** comes from `NiAlphaProperty` flags (spec/nif.md §10):
 - Test bit (0x200) → Masked, clip value = threshold / 255.
+- Otherwise blend bit (0x1) on a **hard-edged texture** → Masked, clip 0.5 (remaster rule, I). Hard-edged: under 10% of the texture's pixels have alpha between 25 and 230. Tree leaves, ferns, bushes and grass are blended in the files (flags 0x00ED, no test bit; O: flora_bc_tree_01, flora_bush_01, flora_emp_parasol_01). As translucent surfaces they wrote no depth, looked see-through and vanished in front of water.
 - Otherwise blend bit (0x1) → Translucent, with surface per-pixel lighting. The default volumetric lighting turned the ship's sail flat blue.
 - Otherwise → Opaque.
 
@@ -89,8 +91,12 @@ Masked and translucent materials are two-sided **(guess)**.
 **Coordinates and winding:** spec/units.md §2. Triangle order is kept. Non-finite UVs (2 known shapes) become 0.
 
 **Collision:**
-- With a `RootCollisionNode`: that geometry becomes a separate `<mesh>_collision` static mesh, set as the visual mesh's complex collision mesh.
+- With a `RootCollisionNode`: its shapes, **hidden or not**, become a separate `<mesh>_collision` static mesh, set as the visual mesh's complex collision mesh.
 - Without one: the visual mesh is used, complex-as-simple **(guess: what the original does without a collision node)**.
+- **No collision** (the visible sections stop colliding, and resting actors do not stand on the mesh):
+  - a `NiStringExtraData` starting "NC" (`NCO`: 473 models, grass and small plants among them, O; meaning I);
+  - an empty `RootCollisionNode` (none in the three archives, O; kept for mods);
+  - floating swamp scum (`terrain_*_scum_*`): a quad 1 unit above the water with its own collision quad (O). Remaster rule (I): you wade or swim through it, as in the Seyda Neen pond.
 
 **Animated rigid objects** (the silt strider, banners): imported in the pose stored in the file.
 
@@ -629,7 +635,7 @@ Every other function returns 0 and is logged once; `Ash.Scripts` lists counts. S
 **Commands:** `Ash.Talk <id>`, `Ash.Ask <topic>`, `Ash.Choose <n>`, `Ash.Goodbye`, `Ash.Journal` (log), `Ash.JournalWindow [quests]`, `Ash.Face <id> [cm]` (stand in front of a reference).
 
 **Not yet:**
-- Persuasion, services, voice lines (Hello, Idle) and their sounds.
+- Persuasion and services. Spoken greetings and idle chatter (the Voice topics: Hello, Idle) when the player comes near.
 
 ### 10.7 Items (portable library only)
 
@@ -641,6 +647,24 @@ Milestone M3's data layer is in `Source/AshFormats`; nothing in Unreal uses it y
 - **Tests:** `items_*` in `tests/test_items.cpp` (synthetic plugin plus the three masters).
 
 **Not yet:** inventory UI, picking up and dropping, equipping from inventory (the importer still dresses NPCs from NPCO directly, §8), value scaling by condition, merchants' restocking, and persistence of per-reference container contents.
+
+### 10.8 Voices and the loading screen
+
+**Voice import (`-Voices`).** The commandlet imports every voice file that something names:
+- the SNAM of every dialogue line (the three masters merged), and
+- the first argument of every `Say` in the scripts.
+
+Scripts name `.wav` where the install has `.mp3` (O: every Say in the masters), so a missing `.wav` falls back to the `.mp3`. Unreal's own importer reads MP3. Each file goes to `/Game/Morrowind/Sound/<path without extension, lower case, other characters as _>`, e.g. `vo\Misc\CharGen Class1.wav` → `/Game/Morrowind/Sound/vo/misc/chargen_class1`. `AshVoiceRelative` (AshVoice.h) holds that rule for both sides. Files already imported are skipped, so the pass can be re-run.
+
+**Playing (`UAshVoiceSubsystem`).**
+- `Say <file>, <text>` plays the file at the speaker (attached, 3D) and shows the text as a message line.
+- `SayDone` is true once the speaker's last line has finished.
+- A dialogue line with a voice file plays it when shown (no subtitle: the window shows the text).
+- A line whose file was not imported is silent but still takes about 15 characters a second (at least 1.5 s), so scripts that wait on `SayDone` (the Census Office) keep moving.
+
+**Health, magicka, fatigue (until M5).** `GetHealth`, `GetMagicka` and `GetFatigue` return the record's stored values (52-byte NPDT), else 50 + 5 × level; never 0, because scripts read 0 health as dead (the Census Office class officer's script returned early, O). Checked in game: standing next to him plays his recorded line, and his script continues on SayDone to the birthsign line.
+
+**Loading screen (`SAshLoadingScreen`).** Door travel names the destination cell; on the next map load the engine's movie player shows it on its own thread: the cell name and a spinner on a dark background, for at least 0.4 s. An exterior destination shows "Vvardenfell". The engine turns the movie player off inside the editor, so it shows only in `-game` runs (launch-test). The fade in after arrival covers the streaming of the cells around the player.
 
 ## 11. Known gaps and next steps
 

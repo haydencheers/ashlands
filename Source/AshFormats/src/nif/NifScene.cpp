@@ -201,3 +201,20 @@ std::vector<MeshPart> extractMeshes(const NifFile& nif, const ExtractOptions& op
 }
 
 }  // namespace ash::nif
+
+namespace ash::nif {
+
+CollisionHint collisionHint(const NifFile& nif) {
+    CollisionHint h;
+    for (const auto& b : nif.blocks()) {
+        if (!b) continue;
+        if (b->type == BlockType::RootCollisionNode) h.hasCollisionRoot = true;
+        if (b->type == BlockType::NiStringExtraData) {
+            const auto& v = static_cast<const NiStringExtraData&>(*b).value;
+            if (v.size() >= 2 && (v[0] == 'N' || v[0] == 'n') && (v[1] == 'C' || v[1] == 'c')) h.noCollision = true;
+        }
+    }
+    return h;
+}
+
+}  // namespace ash::nif

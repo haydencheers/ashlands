@@ -2,6 +2,7 @@
 
 #include "AshDoors.h"
 #include "AshDialogue.h"
+#include "AshVoice.h"
 #include "AshMessages.h"
 #include "AshReference.h"
 #include "AshSky.h"
@@ -245,6 +246,28 @@ public:
 			*Comp = ArgNumber(Args, 1) * Sign * UnitScale;
 			UE_LOG(LogAshScript, Verbose, TEXT("SetPos %s %s %.0f (from %s:%d)"), *GetNameSafe(A), *Axis, ArgNumber(Args, 1), *ToF(C.script), C.line);
 			A->SetActorLocation(L, false, nullptr, ETeleportType::TeleportPhysics);
+			return 0;
+		}
+		// Health, magicka, fatigue until M5 tracks them: the record's stored values (52-byte NPDT), else a living
+		// placeholder from the level. Never 0: scripts treat 0 health as dead (CharGenClassNPC returns early, O).
+		if (Fn == functionId("GetHealth") || Fn == functionId("GetMagicka") || Fn == functionId("GetFatigue"))
+		{
+			UAshReferenceComponent* R = C.self.id == PlayerHandle ? nullptr : S.RefOf(C.self.id);
+			const ash::esm::BaseObject* B = R ? S.Db->findBase(TCHAR_TO_UTF8(*R->BaseId.ToString())) : nullptr;
+			const ash::esm::NpcStats* St = B && B->actor ? &B->actor->stats : nullptr;
+			const int32 Level = St && St->level > 0 ? St->level : 1;
+			int32 V = 50 + 5 * Level;
+			if (St && St->size == 52)
+				V = Fn == functionId("GetHealth") ? St->health : Fn == functionId("GetMagicka") ? St->magicka : St->fatigue;
+			return double(FMath::Max(V, 1));
+		}
+		if (Fn == functionId("Say") || Fn == functionId("SayDone"))
+		{
+			UAshVoiceSubsystem* V = S.GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>();
+			UAshReferenceComponent* R = C.self.id == PlayerHandle ? nullptr : S.RefOf(C.self.id);
+			if (!V) return Fn == functionId("SayDone") ? 1 : 0;
+			if (Fn == functionId("SayDone")) return V->SayDone(R) ? 1 : 0;
+			V->Say(R, ArgString(Args, 0), ArgString(Args, 1));
 			return 0;
 		}
 		if (Fn == functionId("GetSpell") || Fn == functionId("AddSpell") || Fn == functionId("RemoveSpell"))

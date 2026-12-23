@@ -417,3 +417,24 @@ TEST(nif_editor_marker_geometry) {
     CHECK(boxFlagged);
     CHECK(files > 0 && files < 100);
 }
+
+// spec/nif.md §10.1: collision hints. Counts over all three archives, plus two known models.
+TEST(nif_collision_hints) {
+    REQUIRE_DATA();
+    size_t emptyRoots = 0, ncMarkers = 0;
+    bool bush = false, grass = false;
+    forEachNif([&](const std::string& path, const NifFile& nif) {
+        const CollisionHint h = collisionHint(nif);
+        bool anyCollisionPart = false;
+        for (auto& p : extractMeshes(nif)) anyCollisionPart = anyCollisionPart || p.collision;
+        if (h.hasCollisionRoot && !anyCollisionPart) ++emptyRoots;
+        ncMarkers += h.noCollision;
+        const std::string n = BsaArchive::normalize(path);
+        if (n == "meshes\\f\\flora_bush_01.nif") bush = h.hasCollisionRoot && anyCollisionPart && !h.noCollision;  // a hidden 10-point hull
+        if (n == "meshes\\f\\flora_ash_grass_r_01.nif") grass = h.noCollision;
+    });
+    std::printf("    %zu models with an empty RootCollisionNode, %zu with an NC marker\n", emptyRoots, ncMarkers);
+    CHECK(bush);
+    CHECK(grass);
+    CHECK_EQ(emptyRoots, size_t(0));  // O: none in the three archives; the importer still treats one as "no collision"
+}

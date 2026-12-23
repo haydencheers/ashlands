@@ -68,7 +68,10 @@ public:
 	// The door in front of the player within reach, if any.
 	UAshDoorComponent* FindDoor(APlayerController* PC, bool bAnyDirection = false) const;
 	// Uses the door in front of the player. Returns false if there is none or its level is missing.
+	// Scripted references in reach whose script handles OnActivate take the activation (spec/script-runtime.md §3).
 	bool Activate(APlayerController* PC, bool bAnyDirection = false);
+	// The default activation of a door: locked message, swing, or travel.
+	bool ActivateDoor(UAshDoorComponent* D, APlayerController* PC);
 	void Travel(const UAshDoorComponent& Door, APlayerController* PC);
 	// Where a door travel will put the player once the level has loaded, if one is under way.
 	bool GetPendingArrival(FVector& Out) const { Out = ArrivalLocation; return bPendingArrival; }

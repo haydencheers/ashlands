@@ -1,5 +1,7 @@
 #include "AshDoors.h"
 #include "AshMessages.h"
+#include "AshReference.h"
+#include "AshScripts.h"
 
 #include "AshWorld.h"
 #include "EngineUtils.h"
@@ -189,6 +191,9 @@ UAshDoorComponent* UAshTravelSubsystem::FindDoor(APlayerController* PC, bool bAn
 
 bool UAshTravelSubsystem::Activate(APlayerController* PC, bool bAnyDirection)
 {
+	UAshScriptSubsystem* Scripts = UAshScriptSubsystem::Get(this);
+	if (Scripts && !bAnyDirection)
+		if (UAshReferenceComponent* R = Scripts->FindActivationTarget(PC, Reach); R && Scripts->HandleActivation(R)) return true;
 	UAshDoorComponent* D = FindDoor(PC, bAnyDirection);
 	if (!D)
 	{
@@ -205,6 +210,14 @@ bool UAshTravelSubsystem::Activate(APlayerController* PC, bool bAnyDirection)
 			Near ? *Near->GetOwner()->GetActorNameOrLabel() : TEXT("none"), NearDist);
 		return false;
 	}
+	if (Scripts)
+		if (UAshReferenceComponent* R = D->GetOwner()->FindComponentByClass<UAshReferenceComponent>(); R && Scripts->HandleActivation(R)) return true;
+	return ActivateDoor(D, PC);
+}
+
+bool UAshTravelSubsystem::ActivateDoor(UAshDoorComponent* D, APlayerController* PC)
+{
+	if (!D || !PC) return false;
 	if (D->IsLocked())
 	{
 		// No lockpicks, keys or Open spells yet (PLAN.md M3/M6); Ash.Unlock stands in for them.

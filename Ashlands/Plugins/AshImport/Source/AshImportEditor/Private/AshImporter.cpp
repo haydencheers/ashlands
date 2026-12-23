@@ -1671,11 +1671,13 @@ UWorld* FAshImporter::ImportInterior(const FString& CellName)
 	auto FindArrival = [&](const ash::esm::MergedCell& C) {
 		for (const auto& P : C.refs)
 			if (P.ref.door && ash::esm::toLowerAscii(P.ref.door->cell) == Wanted)
-				if (const ash::esm::BaseObject* B = Db.findBase(P.ref.baseId); B && B->type == ash::esm::BaseType::Door)
+				if (const ash::esm::BaseObject* B = Db.findBase(P.ref.baseId); B && B->type == ash::esm::BaseType::Door &&
+					ash::esm::toLowerAscii(B->model).rfind("marker_", 0) != 0)  // PrisonMarker is a DOOR with a marker model
 			{
 				const FTransform T = DoorArrival(*P.ref.door);
 				StartLoc = T.GetLocation();
 				StartRot = T.Rotator();
+				UE_LOG(LogAshImport, Verbose, TEXT("Interior start from door %s in %s: %s"), *ToF(P.ref.baseId), *ToF(C.header.name), *StartLoc.ToString());
 				return true;
 			}
 		return false;

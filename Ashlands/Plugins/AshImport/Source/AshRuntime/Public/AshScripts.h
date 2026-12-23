@@ -1,0 +1,74 @@
+// The game side of the script VM (spec/script-runtime.md): runs Morrowind scripts against the Unreal world.
+// One per game: owns the script library, the VM, globals, the journal and the locals of every reference, so all
+// of them carry on through cell loads and interior levels.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "Tickable.h"
+
+#include <map>
+#include <memory>
+#include <string>
+
+#include "ash/esm/WorldDatabase.h"
+#include "ash/script/Host.h"
+#include "ash/script/Vm.h"
+
+#include "AshScripts.generated.h"
+class UAshReferenceComponent;
+class FAshUnrealHost;
+
+UCLASS()
+class ASHRUNTIME_API UAshScriptSubsystem : public UGameInstanceSubsystem, public FTickableGameObject
+{
+	GENERATED_BODY()
+public:
+	UAshScriptSubsystem();
+	virtual ~UAshScriptSubsystem() override;
+	static UAshScriptSubsystem* Get(const UObject* WorldContext);
+
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UAshScriptSubsystem, STATGROUP_Tickables); }
+	virtual bool IsTickable() const override { return bReady; }
+	virtual ETickableTickType GetTickableTickType() const override { return IsTemplate() ? ETickableTickType::Never : ETickableTickType::Conditional; }
+
+	// Activation (AshDoors.cpp): the nearest reference in reach whose script handles OnActivate.
+	UAshReferenceComponent* FindActivationTarget(APlayerController* PC, float Reach) const;
+	// True if the reference's script takes the activation: OnActivate returns 1 for it in the next run, and the
+	// engine does nothing else unless the script calls Activate.
+	bool HandleActivation(UAshReferenceComponent* R);
+	bool HandlesActivation(const UAshReferenceComponent* R) const;
+
+	// Script-visible state.
+	TMap<FString, int32> Journal;         // quest id (lower case) -> index
+	bool bRunScripts = true;               // Ash.Scripts off stops every script (tests)
+
+private:
+	friend class FAshUnrealHost;
+	uint64 HandleOf(UAshReferenceComponent* R);
+	UAshReferenceComponent* RefOf(uint64 Handle) const;
+	ash::script::Locals* LocalsOf(UAshReferenceComponent* R);
+	FString PlayerCellName() const;
+	void LogStats() const;
+
+	bool bReady = false;
+	std::unique_ptr<ash::esm::WorldDatabase> Db;
+	std::unique_ptr<ash::script::ScriptLibrary> Library;
+	FAshUnrealHost* Host = nullptr;  // owned; raw because the generated code cannot see its type
+	std::unique_ptr<ash::script::Vm> Vm;
+	std::map<std::string, ash::script::Locals> RefLocals;    // by reference key (UAshReferenceComponent::Key)
+	std::map<std::string, double> Globals;                    // lower case
+	TSet<FName> ActivatingScripts;                            // scripts that mention OnActivate
+	TMap<FString, uint64> HandleByKey;
+	TMap<uint64, TWeakObjectPtr<UAshReferenceComponent>> RefByHandle;
+	uint64 NextHandle = 2;                                    // 1 is the player
+	TSet<uint64> PendingActivation, ActivationThisFrame;
+	FString LastPlayerCell;
+	bool bCellChanged = false;
+	TMap<FString, int32> Unimplemented;                       // function -> calls
+	int32 Frames = 0, ObjectRuns = 0;
+	friend struct FAshScriptCommands;
+};

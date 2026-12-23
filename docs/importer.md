@@ -569,6 +569,36 @@ Seyda Neen to Balmora (-5,-11 to 1,-1): 77 cells in 34 s, plus 123 interiors thr
 - Disable removes him and Enable brings him back.
 - A three-button box queues, shows the cursor and reports button 2 through GetButtonPressed.
 
+### 10.5 Scripts in game
+
+`UAshScriptSubsystem` (AshRuntime, one per game) runs the original scripts through the portable VM (`spec/script-runtime.md`).
+- **Start-up:** reads the three masters for script sources and globals, in 0.2 s: 1,207 scripts, 143 globals, 261 scripts that mention OnActivate.
+- **Every frame:** runs the global scripts, then the script of every enabled reference in the loaded levels.
+- **Kept across levels:** reference locals (by reference key), globals, the journal and global script instances. GameHour, DaysPassed and TimeScale are the clock's.
+- **Activation:** a reference in reach whose script mentions OnActivate takes the activation. Its script sees OnActivate = 1 on the next frame and decides, usually with `Activate`, which runs the door's default activation (locked message, swing or travel).
+
+**Implemented functions:**
+
+| Group | Functions |
+|---|---|
+| UI | MessageBox (with buttons), GetButtonPressed, MenuMode |
+| References | Enable, Disable, GetDisabled |
+| Activation | OnActivate, Activate |
+| Locks | Lock, Unlock, GetLocked (doors) |
+| Journal | Journal, SetJournalIndex, GetJournalIndex |
+| Cells | GetPCCell (name prefix), CellChanged |
+| Position | GetDistance, GetPos, SetPos |
+
+Every other function returns 0 and is logged once; `Ash.Scripts` lists counts. Stub results can drive scripts wrong. For example, `hisin_deep_raed` writes a journal entry because GetSpell returns 0. The other families come with their milestones (spec §5).
+
+**Checked in game:**
+- **Seyda Neen:** 88,201 object runs in 8 s, about 200 fps, no while caps.
+- **Census and Excise Office:** its scripts run every frame. Leaving through the exit door, the character-creation script's own message box appears in Seyda Neen ("You now have a map menu…").
+
+**Commands:** `Ash.Scripts [on|off]`, `Ash.StartScript <id>`, `Ash.Global <name> [value]`.
+
+**Fix:** the interior start skipped marker models only by base type. PrisonMarker is a DOOR with a marker model, and it put the Census Office start outside the rooms, so the player fell. Doors with `marker_` models are now skipped.
+
 ## 11. Known gaps and next steps
 
 1. **More animation and AI:** running, pathfinding and schedules, greeting the player, `Sound:` text keys, voices, female and beast overrides.

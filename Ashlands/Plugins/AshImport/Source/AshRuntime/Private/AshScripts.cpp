@@ -1,0 +1,474 @@
+#include "AshScripts.h"
+
+#include "AshDoors.h"
+#include "AshMessages.h"
+#include "AshReference.h"
+#include "AshSky.h"
+#include "AshWorld.h"
+
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Paths.h"
+#include "UObject/UObjectIterator.h"
+
+#include "ash/esm/WorldDatabase.h"
+#include "ash/script/Host.h"
+#include "ash/script/Vm.h"
+
+#include <cmath>
+
+DEFINE_LOG_CATEGORY_STATIC(LogAshScript, Log, All);
+
+using ash::script::CallInfo;
+using ash::script::RefHandle;
+using ash::script::Value;
+
+namespace
+{
+constexpr uint64 PlayerHandle = 1;
+constexpr float UnitScale = 1.32f;  // cm per original unit (docs/units.md)
+
+std::string Lower(std::string_view S)
+{
+	std::string Out(S);
+	for (char& C : Out) C = char(std::tolower(static_cast<unsigned char>(C)));
+	return Out;
+}
+FString ToF(std::string_view S) { return FString(int32(S.size()), UTF8_TO_TCHAR(std::string(S).c_str())); }
+FString ArgString(std::span<const Value> Args, size_t I) { return I < Args.size() && Args[I].isString ? ToF(Args[I].text) : FString(); }
+double ArgNumber(std::span<const Value> Args, size_t I) { return I < Args.size() && !Args[I].isString ? Args[I].number : 0.0; }
+
+// Functions handled here, by table index (looked up once).
+struct FIds
+{
+	ash::script::FunctionId MessageBox, GetButtonPressed, MenuMode, Enable, Disable, GetDisabled, OnActivate, Activate,
+		Lock, Unlock, GetLocked, Journal, SetJournalIndex, GetJournalIndex, GetPCCell, CellChanged, GetDistance, GetPos,
+		SetPos, GetSecondsPassed;
+	FIds()
+	{
+		using ash::script::functionId;
+		MessageBox = functionId("MessageBox"); GetButtonPressed = functionId("GetButtonPressed"); MenuMode = functionId("MenuMode");
+		Enable = functionId("Enable"); Disable = functionId("Disable"); GetDisabled = functionId("GetDisabled");
+		OnActivate = functionId("OnActivate"); Activate = functionId("Activate");
+		Lock = functionId("Lock"); Unlock = functionId("Unlock"); GetLocked = functionId("GetLocked");
+		Journal = functionId("Journal"); SetJournalIndex = functionId("SetJournalIndex"); GetJournalIndex = functionId("GetJournalIndex");
+		GetPCCell = functionId("GetPCCell"); CellChanged = functionId("CellChanged"); GetDistance = functionId("GetDistance");
+		GetPos = functionId("GetPos"); SetPos = functionId("SetPos"); GetSecondsPassed = functionId("GetSecondsPassed");
+	}
+};
+const FIds& Ids()
+{
+	static const FIds I;
+	return I;
+}
+}  // namespace
+
+// ---------------------------------------------------------------------------------------------
+// Host
+
+class FAshUnrealHost : public ash::script::Host
+{
+public:
+	explicit FAshUnrealHost(UAshScriptSubsystem& InS) : S(InS) {}
+
+	UWorld* World() const
+	{
+		UGameInstance* GI = S.GetGameInstance();
+		return GI ? GI->GetWorld() : nullptr;
+	}
+	APawn* Player() const
+	{
+		UWorld* W = World();
+		APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+		return PC ? PC->GetPawn() : nullptr;
+	}
+	AActor* ActorOf(RefHandle H) const
+	{
+		if (H.id == PlayerHandle) return Player();
+		UAshReferenceComponent* R = S.RefOf(H.id);
+		return R ? R->GetOwner() : nullptr;
+	}
+	// Every component of the same reference (a light's mesh and its point light).
+	TArray<UAshReferenceComponent*> Parts(RefHandle H) const
+	{
+		TArray<UAshReferenceComponent*> Out;
+		UAshReferenceComponent* R = S.RefOf(H.id);
+		if (!R) return Out;
+		if (UAshReferenceSubsystem* Reg = UAshReferenceSubsystem::Get(R))
+			for (UAshReferenceComponent* C : Reg->Find(R->BaseId))
+				if (C->Key() == R->Key()) Out.Add(C);
+		return Out;
+	}
+
+	bool getGlobal(std::string_view Name, double& Out) override
+	{
+		const std::string L = Lower(Name);
+		UAshClockSubsystem* Clock = S.GetGameInstance()->GetSubsystem<UAshClockSubsystem>();
+		if (Clock && L == "gamehour") { Out = Clock->GetHour(); return true; }
+		if (Clock && L == "dayspassed") { Out = Clock->GetDay(); return true; }
+		if (Clock && L == "timescale") { Out = Clock->TimeScale; return true; }
+		auto It = S.Globals.find(L);
+		if (It == S.Globals.end()) return false;
+		Out = It->second;
+		return true;
+	}
+	bool setGlobal(std::string_view Name, double V) override
+	{
+		const std::string L = Lower(Name);
+		UAshClockSubsystem* Clock = S.GetGameInstance()->GetSubsystem<UAshClockSubsystem>();
+		if (Clock && L == "gamehour") { Clock->SetHour(float(V)); return true; }
+		if (Clock && L == "timescale") { Clock->TimeScale = float(V); return true; }
+		auto It = S.Globals.find(L);
+		if (It == S.Globals.end()) return false;
+		It->second = V;  // GLOB types are not decoded yet: kept as float (spec/script-runtime.md §4)
+		return true;
+	}
+	RefHandle findRef(std::string_view Id) override
+	{
+		const std::string L = Lower(Id);
+		if (L == "player") return RefHandle{PlayerHandle};
+		UWorld* W = World();
+		UAshReferenceSubsystem* Reg = W ? UAshReferenceSubsystem::Get(W) : nullptr;
+		if (!Reg) return {};
+		const TArray<UAshReferenceComponent*> Found = Reg->Find(FName(*ToF(L)));
+		return Found.Num() ? RefHandle{S.HandleOf(Found[0])} : RefHandle{};
+	}
+	ash::script::Locals* localsOf(RefHandle H) override
+	{
+		UAshReferenceComponent* R = S.RefOf(H.id);
+		return R ? S.LocalsOf(R) : nullptr;
+	}
+	void diagnostic(const ash::script::Diagnostic& D) override
+	{
+		if (D.severity == ash::script::Severity::Error)
+			UE_LOG(LogAshScript, Warning, TEXT("%s:%d: %s"), *ToF(D.script), D.line, *ToF(D.message))
+		else
+			UE_LOG(LogAshScript, Verbose, TEXT("%s:%d: %s"), *ToF(D.script), D.line, *ToF(D.message));
+	}
+
+	double call(const CallInfo& C, std::span<const Value> Args) override
+	{
+		const FIds& I = Ids();
+		const auto Fn = C.fn;
+		UAshMessageSubsystem* Messages = S.GetGameInstance()->GetSubsystem<UAshMessageSubsystem>();
+		if (Fn == I.MessageBox)
+		{
+			TArray<FString> Buttons;
+			for (size_t K = 1; K < Args.size(); ++K) Buttons.Add(ArgString(Args, K));
+			if (Messages) Messages->Show(ArgString(Args, 0), Buttons);
+			return 0;
+		}
+		if (Fn == I.GetButtonPressed) return Messages ? Messages->TakeButtonPressed() : -1;
+		if (Fn == I.MenuMode) return Messages && Messages->IsMenuMode() ? 1 : 0;
+		if (Fn == I.Enable || Fn == I.Disable)
+		{
+			UE_LOG(LogAshScript, Verbose, TEXT("%s %s (from %s:%d)"), Fn == I.Disable ? TEXT("Disable") : TEXT("Enable"), *GetNameSafe(ActorOf(C.self)), *ToF(C.script), C.line);
+			for (UAshReferenceComponent* P : Parts(C.self)) P->SetDisabled(Fn == I.Disable);
+			return 0;
+		}
+		if (Fn == I.GetDisabled)
+		{
+			UAshReferenceComponent* R = S.RefOf(C.self.id);
+			return R && R->IsDisabled() ? 1 : 0;
+		}
+		if (Fn == I.OnActivate) return S.ActivationThisFrame.Contains(C.self.id) ? 1 : 0;
+		if (Fn == I.Activate)
+		{
+			// The default activation (spec §3): doors open, swing or travel. Other kinds come with their milestones.
+			AActor* A = ActorOf(C.self);
+			UAshDoorComponent* D = A ? A->FindComponentByClass<UAshDoorComponent>() : nullptr;
+			UWorld* W = World();
+			if (D && W)
+				if (UAshTravelSubsystem* T = S.GetGameInstance()->GetSubsystem<UAshTravelSubsystem>())
+					T->ActivateDoor(D, W->GetFirstPlayerController());
+			return 0;
+		}
+		if (Fn == I.Lock || Fn == I.Unlock || Fn == I.GetLocked)
+		{
+			AActor* A = ActorOf(C.self);
+			UAshDoorComponent* D = A ? A->FindComponentByClass<UAshDoorComponent>() : nullptr;
+			if (!D) return 0;  // containers come with inventories (M3)
+			if (Fn == I.GetLocked) return D->IsLocked() ? 1 : 0;
+			D->SetLock(Fn == I.Unlock ? 0 : FMath::Max(1, int32(Args.size() ? ArgNumber(Args, 0) : FMath::Max(D->LockLevel, 1))));
+			return 0;
+		}
+		if (Fn == I.Journal || Fn == I.SetJournalIndex)
+		{
+			const FString Quest = ArgString(Args, 0).ToLower();
+			const int32 Index = int32(ArgNumber(Args, 1));
+			int32& Cur = S.Journal.FindOrAdd(Quest);
+			if (Fn == I.SetJournalIndex) Cur = Index;
+			else if (Index > Cur || Cur == 0)
+			{
+				Cur = Index;
+				// The journal text and its window come with dialogue (M2).
+				if (Messages) Messages->Show(TEXT("Your journal has been updated."));
+			}
+			UE_LOG(LogAshScript, Display, TEXT("Journal %s = %d"), *Quest, Cur);
+			return 0;
+		}
+		if (Fn == I.GetJournalIndex)
+		{
+			const int32* V = S.Journal.Find(ArgString(Args, 0).ToLower());
+			return V ? *V : 0;
+		}
+		if (Fn == I.GetPCCell)
+			return S.PlayerCellName().StartsWith(ArgString(Args, 0), ESearchCase::IgnoreCase) ? 1 : 0;
+		if (Fn == I.CellChanged) return S.bCellChanged ? 1 : 0;
+		if (Fn == I.GetDistance)
+		{
+			AActor* A = ActorOf(C.self);
+			AActor* B = ActorOf(findRef(Args.size() && Args[0].isString ? Args[0].text : std::string_view("player")));
+			return A && B ? FVector::Dist(A->GetActorLocation(), B->GetActorLocation()) / UnitScale : 1e9;
+		}
+		if (Fn == I.GetPos || Fn == I.SetPos)
+		{
+			AActor* A = ActorOf(C.self);
+			if (!A) return 0;
+			const FString Axis = ArgString(Args, 0).ToLower();
+			FVector L = A->GetActorLocation();
+			double* Comp = Axis == TEXT("x") ? &L.X : Axis == TEXT("y") ? &L.Y : &L.Z;
+			const double Sign = Axis == TEXT("y") ? -1.0 : 1.0;  // original y is Unreal -y (docs/units.md)
+			if (Fn == I.GetPos) return *Comp * Sign / UnitScale;
+			*Comp = ArgNumber(Args, 1) * Sign * UnitScale;
+			UE_LOG(LogAshScript, Verbose, TEXT("SetPos %s %s %.0f (from %s:%d)"), *GetNameSafe(A), *Axis, ArgNumber(Args, 1), *ToF(C.script), C.line);
+			A->SetActorLocation(L, false, nullptr, ETeleportType::TeleportPhysics);
+			return 0;
+		}
+		// Not yet: counted, logged on the first call (Ash.Scripts lists them).
+		const FString Name = UTF8_TO_TCHAR(ash::script::functionName(Fn));
+		int32& N = S.Unimplemented.FindOrAdd(Name);
+		if (N++ == 0) UE_LOG(LogAshScript, Display, TEXT("Not implemented yet: %s (first from %s)"), *Name, *ToF(C.script));
+		return 0;
+	}
+
+private:
+	UAshScriptSubsystem& S;
+};
+
+// ---------------------------------------------------------------------------------------------
+// Subsystem
+
+UAshScriptSubsystem::UAshScriptSubsystem() = default;
+UAshScriptSubsystem::~UAshScriptSubsystem()
+{
+	Vm.reset();
+	delete Host;
+}
+
+UAshScriptSubsystem* UAshScriptSubsystem::Get(const UObject* WorldContext)
+{
+	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	return GI ? GI->GetSubsystem<UAshScriptSubsystem>() : nullptr;
+}
+
+void UAshScriptSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	// The masters are read at start for script sources and globals. A shipped build would bake these into an asset.
+	FString DataDir;
+	if (!FParse::Value(FCommandLine::Get(), TEXT("Data="), DataDir)) DataDir = FPlatformMisc::GetEnvironmentVariable(TEXT("ASH_MW_DATA"));
+	if (DataDir.IsEmpty()) DataDir = TEXT("D:/SteamLibrary/steamapps/common/Morrowind/Data Files");
+	const double T0 = FPlatformTime::Seconds();
+	Db = std::make_unique<ash::esm::WorldDatabase>();
+	for (const TCHAR* Master : {TEXT("Morrowind.esm"), TEXT("Tribunal.esm"), TEXT("Bloodmoon.esm")})
+	{
+		std::string Err;
+		const FString Path = FPaths::Combine(DataDir, Master);
+		if (!Db->addFile(TCHAR_TO_UTF8(*Path), Err))
+			UE_LOG(LogAshScript, Warning, TEXT("Scripts: cannot read %s: %s"), *Path, UTF8_TO_TCHAR(Err.c_str()));
+	}
+	Library = std::make_unique<ash::script::ScriptLibrary>();
+	Library->addDatabase(*Db);
+	for (const auto& [Name, V] : Db->globals()) Globals[Name] = std::isnan(V) ? 0.0 : double(V);
+	for (const auto& [Id, Rec] : Db->scripts())
+		if (Lower(Rec.source).find("onactivate") != std::string::npos) ActivatingScripts.Add(FName(*ToF(Lower(Id))));
+	delete Host;
+	Host = new FAshUnrealHost(*this);
+	Vm = std::make_unique<ash::script::Vm>(*Host, *Library);
+	bReady = !Db->scripts().empty();
+	UE_LOG(LogAshScript, Display, TEXT("Scripts: %d scripts, %d globals, %d handle OnActivate (%.2f s)"),
+		int32(Db->scripts().size()), int32(Globals.size()), ActivatingScripts.Num(), FPlatformTime::Seconds() - T0);
+}
+
+void UAshScriptSubsystem::Deinitialize()
+{
+	bReady = false;
+	Vm.reset();
+	delete Host;
+	Host = nullptr;
+	RefLocals.clear();
+	Library.reset();
+	Db.reset();
+	Super::Deinitialize();
+}
+
+uint64 UAshScriptSubsystem::HandleOf(UAshReferenceComponent* R)
+{
+	const FString K = R->Key();
+	uint64& H = HandleByKey.FindOrAdd(K, 0);
+	if (H == 0) H = NextHandle++;
+	RefByHandle.Add(H, R);
+	return H;
+}
+
+UAshReferenceComponent* UAshScriptSubsystem::RefOf(uint64 Handle) const
+{
+	const TWeakObjectPtr<UAshReferenceComponent>* R = RefByHandle.Find(Handle);
+	return R ? R->Get() : nullptr;
+}
+
+ash::script::Locals* UAshScriptSubsystem::LocalsOf(UAshReferenceComponent* R)
+{
+	if (R->Script.IsNone()) return nullptr;
+	const std::string K = TCHAR_TO_UTF8(*R->Key());
+	auto It = RefLocals.find(K);
+	if (It != RefLocals.end()) return &It->second;
+	const ash::script::Program* P = Library->find(TCHAR_TO_UTF8(*R->Script.ToString()));
+	if (!P) return nullptr;
+	return &RefLocals.emplace(K, ash::script::Locals(*P)).first->second;
+}
+
+FString UAshScriptSubsystem::PlayerCellName() const
+{
+	UWorld* W = GetGameInstance()->GetWorld();
+	if (!W) return FString();
+	// Exteriors: the streamer knows the cell; its name, else its region's name (spec/dialogue.md cell names).
+	for (TActorIterator<AAshWorldStreamer> It(W); It; ++It)
+	{
+		APlayerController* PC = W->GetFirstPlayerController();
+		APawn* P = PC ? PC->GetPawn() : nullptr;
+		if (!P) return FString();
+		const FIntPoint C = It->CellAt(P->GetActorLocation());
+		const ash::esm::MergedCell* Cell = Db->findExterior(C.X, C.Y);
+		if (!Cell) return FString();
+		if (!Cell->header.name.empty()) return ToF(Cell->header.name);
+		const ash::esm::Region* R = Db->findRegion(Cell->header.region);
+		return R ? ToF(R->name) : FString(TEXT("Wilderness"));
+	}
+	// Interiors: every reference of the level carries the cell name.
+	for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
+		if (It->GetWorld() == W) return It->Cell;
+	return FString();
+}
+
+UAshReferenceComponent* UAshScriptSubsystem::FindActivationTarget(APlayerController* PC, float Reach) const
+{
+	if (!PC) return nullptr;
+	FVector Eye;
+	FRotator Rot;
+	PC->GetPlayerViewPoint(Eye, Rot);
+	const FVector Fwd = Rot.Vector();
+	UAshReferenceComponent* Best = nullptr;
+	float BestScore = 0.f;
+	for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
+	{
+		UAshReferenceComponent* R = *It;
+		if (R->GetWorld() != PC->GetWorld() || R->IsDisabled() || !HandlesActivation(R)) continue;
+		FVector Origin, Extent;
+		R->GetOwner()->GetActorBounds(true, Origin, Extent);
+		const FVector To = FBox(Origin - Extent, Origin + Extent).GetClosestPointTo(Eye) - Eye;
+		const float Dist = float(To.Size());
+		if (Dist > Reach) continue;
+		const float Facing = Dist < 1.f ? 1.f : float(FVector::DotProduct(To / Dist, Fwd));
+		if (Facing < 0.5f) continue;
+		const float Score = Facing - Dist / Reach;
+		if (!Best || Score > BestScore) { Best = R; BestScore = Score; }
+	}
+	return Best;
+}
+
+bool UAshScriptSubsystem::HandlesActivation(const UAshReferenceComponent* R) const
+{
+	return bReady && bRunScripts && R && !R->Script.IsNone() && ActivatingScripts.Contains(R->Script);
+}
+
+bool UAshScriptSubsystem::HandleActivation(UAshReferenceComponent* R)
+{
+	if (!HandlesActivation(R)) return false;
+	PendingActivation.Add(HandleOf(R));
+	UE_LOG(LogAshScript, Display, TEXT("Activate %s: handed to script %s"), *R->BaseId.ToString(), *R->Script.ToString());
+	return true;
+}
+
+void UAshScriptSubsystem::Tick(float DeltaTime)
+{
+	UWorld* W = GetGameInstance()->GetWorld();
+	if (!W || !W->HasBegunPlay() || !bRunScripts) return;
+	const FString Cell = PlayerCellName();
+	bCellChanged = Cell != LastPlayerCell;
+	LastPlayerCell = Cell;
+	ActivationThisFrame = MoveTemp(PendingActivation);
+	PendingActivation.Reset();
+
+	Vm->beginFrame(DeltaTime);
+	Vm->runGlobalScripts();
+	// Object scripts of every enabled reference of the loaded levels (spec §3). Collected first: scripts can
+	// enable, disable and move references while they run.
+	TArray<UAshReferenceComponent*> Scripted;
+	for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
+		if (It->GetWorld() == W && !It->Script.IsNone() && It->HasBegunPlay()) Scripted.Add(*It);
+	for (UAshReferenceComponent* R : Scripted)
+	{
+		if (!IsValid(R) || R->IsDisabled()) continue;
+		if (ash::script::Locals* L = LocalsOf(R))
+		{
+			Vm->runObject(RefHandle{HandleOf(R)}, *L);
+			++ObjectRuns;
+		}
+	}
+	++Frames;
+}
+
+void UAshScriptSubsystem::LogStats() const
+{
+	UE_LOG(LogAshScript, Display, TEXT("Scripts: %d frames, %d object runs, %llu host calls, %llu while caps, %d global scripts, cell '%s'"),
+		Frames, ObjectRuns, Vm ? Vm->hostCalls() : 0ull, Vm ? Vm->capHits() : 0ull, Vm ? int32(Vm->globalScripts().size()) : 0, *LastPlayerCell);
+	TArray<TPair<FString, int32>> Sorted;
+	for (const auto& P : Unimplemented) Sorted.Add(P);
+	Sorted.Sort([](const auto& A, const auto& B) { return A.Value > B.Value; });
+	FString Line;
+	for (int32 I = 0; I < FMath::Min(Sorted.Num(), 25); ++I) Line += FString::Printf(TEXT("%s %d, "), *Sorted[I].Key, Sorted[I].Value);
+	UE_LOG(LogAshScript, Display, TEXT("Not implemented (%d functions): %s"), Sorted.Num(), *Line);
+	for (const auto& [Q, I] : Journal) UE_LOG(LogAshScript, Display, TEXT("  journal %s = %d"), *Q, I);
+}
+
+// Ash.Scripts [on|off]: statistics, or switch every script on or off.
+// Ash.StartScript <id>, Ash.Global <name> [value]: drive the VM from the console (tests).
+struct FAshScriptCommands
+{
+	static void Scripts(const TArray<FString>& A, UWorld* W)
+	{
+		UAshScriptSubsystem* S = UAshScriptSubsystem::Get(W);
+		if (!S) return;
+		if (A.Num()) S->bRunScripts = A[0] != TEXT("off");
+		S->LogStats();
+	}
+	static void StartScript(const TArray<FString>& A, UWorld* W)
+	{
+		UAshScriptSubsystem* S = UAshScriptSubsystem::Get(W);
+		if (S && S->Vm && A.Num())
+			UE_LOG(LogAshScript, Display, TEXT("StartScript %s: %s"), *A[0], S->Vm->startScript(TCHAR_TO_UTF8(*A[0])) ? TEXT("running") : TEXT("unknown"));
+	}
+	static void Global(const TArray<FString>& A, UWorld* W)
+	{
+		UAshScriptSubsystem* S = UAshScriptSubsystem::Get(W);
+		if (!S || !S->Host || !A.Num()) return;
+		if (A.Num() > 1) S->Host->setGlobal(TCHAR_TO_UTF8(*A[0]), FCString::Atod(*A[1]));
+		double V = 0;
+		const bool bKnown = S->Host->getGlobal(TCHAR_TO_UTF8(*A[0]), V);
+		UE_LOG(LogAshScript, Display, TEXT("Global %s = %g%s"), *A[0], V, bKnown ? TEXT("") : TEXT(" (unknown)"));
+	}
+};
+static FAutoConsoleCommandWithWorldAndArgs GAshScriptsCmd(TEXT("Ash.Scripts"), TEXT("Ash.Scripts [on|off]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&FAshScriptCommands::Scripts));
+static FAutoConsoleCommandWithWorldAndArgs GAshStartScriptCmd(TEXT("Ash.StartScript"), TEXT("Ash.StartScript <id>"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&FAshScriptCommands::StartScript));
+static FAutoConsoleCommandWithWorldAndArgs GAshGlobalCmd(TEXT("Ash.Global"), TEXT("Ash.Global <name> [value]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&FAshScriptCommands::Global));

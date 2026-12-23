@@ -172,6 +172,18 @@ The **asset ledger** is a database with one row per original asset path. It reco
 | Audio and voice | 7,100 files | Read at runtime from the player's install, never shipped. Optional AI audio cleanup runs locally. Note that AI voice *recreation* of the original actors is off-limits. |
 | Music and video | 18 tracks / 17 videos | Read from the player's install. |
 
+**Mesh detail (decided 2026-12-23):** every mesh class gets more polygons. The default route, which works on all of them:
+1. Smooth-subdivide the original mesh, keeping hard edges and the original silhouette, footprint and UVs. Placements, snap points and skinning still line up.
+2. Add surface detail from AI-generated height and normal maps (displacement baked into Nanite geometry for statics; normal maps for skinned meshes).
+3. S2 checks the result against the original: bounds and footprint within tolerance, no UV breakage, and triangle counts within the class budget.
+
+Full AI remodelling (image/mesh-to-3D) is reserved for important assets: landmarks, unique items and hero creatures. It often returns messy topology or UVs, so each one needs retopology and the same human review (S3) as textures.
+
+**Mod survey (to do when the remaster phase starts, suggested 2026-12-23):** 25 years of graphics mods for the original (higher-poly meshes, texture packs, lighting overhauls) show what players value and which approaches hold up. Before generating art, survey the popular ones and record what each changes and how. Examples the user named: nexusmods.com/morrowind/mods/23981 and /mods/46747. Rules:
+- The survey studies approaches and priorities; it is not a source of assets.
+- Using any mod's assets, even only in the private build, first needs that mod's permissions checked. Shipping them needs the author's explicit permission, and the leak gate (§1.2) must know them as third-party content.
+- Mods built on OpenMW, or code from it, stay off-limits (§1.1).
+
 ### 4.3 What a public build would need
 
 - **Approved assets.** Remastered art must cover every asset the game references, so no original art is needed at runtime.

@@ -13,6 +13,7 @@
 #include "Animation/AnimSequence.h"
 #include "AshWanderComponent.h"
 #include "AshSoundGen.h"
+#include "AshDoors.h"
 #include "AssetImportTask.h"
 #include "AssetToolsModule.h"
 #include "Sound/SoundAttenuation.h"
@@ -138,9 +139,9 @@ constexpr uint16 AlphaTest = 0x0200;
 
 FString FAshImportStats::ToString() const
 {
-	return FString::Printf(TEXT("textures %d (missing %d), materials %d, meshes %d (empty %d, failed %d), actors %d, lights %d, skipped refs %d, terrain cells %d, skeletal meshes %d, animations %d, sound notifies %d, sounds %d (missing %d), wanderers %d, NPCs %d, creatures %d, actor warnings %d"),
+	return FString::Printf(TEXT("textures %d (missing %d), materials %d, meshes %d (empty %d, failed %d), actors %d, lights %d, skipped refs %d, terrain cells %d, skeletal meshes %d, animations %d, sound notifies %d, sounds %d (missing %d), wanderers %d, doors %d, NPCs %d, creatures %d, actor warnings %d"),
 		Textures, MissingTextures, Materials, Meshes, EmptyMeshes, FailedMeshes, Actors, Lights, SkippedRefs, TerrainCells,
-		SkeletalMeshes, Animations, SoundNotifies, Sounds, MissingSounds, Wanderers, Npcs, Creatures, ActorWarnings);
+		SkeletalMeshes, Animations, SoundNotifies, Sounds, MissingSounds, Wanderers, Doors, Npcs, Creatures, ActorWarnings);
 }
 
 FAshImportSettings FAshImportSettings::FromCommandLine(const TCHAR* Params)
@@ -1064,6 +1065,37 @@ void FAshImporter::AddSoundGen(AActor* A, const ash::esm::BaseObject& Actor)
 	G->RegisterComponent();
 }
 
+// ---------------------------------------------------------------------------------------------
+// Doors (docs/importer.md "Doors", spec/esm.md §5.3 DODT/DNAM)
+
+FTransform FAshImporter::DoorArrival(const ash::esm::DoorDestination& D) const
+{
+	// Pawn 100 cm above the stored point; yaw from the stored z rotation (clockwise from north, spec/esm.md §5.3).
+	const FVector Loc = Position(D.pos, Settings.UnitScale) + FVector(0, 0, 100);
+	return FTransform(FRotator(0.f, FMath::RadiansToDegrees(D.rot[2]) - 90.f, 0.f), Loc);
+}
+
+void FAshImporter::AddDoor(AActor* A, const ash::esm::DoorDestination& D)
+{
+	UAshDoorComponent* C = NewObject<UAshDoorComponent>(A, TEXT("Door"));
+	const FTransform T = DoorArrival(D);
+	C->DestLocation = T.GetLocation();
+	C->DestYaw = float(T.Rotator().Yaw);
+	if (D.cell.empty())
+	{
+		C->DestGrid = FIntPoint(FMath::FloorToInt(D.pos[0] / ash::esm::kCellSize), FMath::FloorToInt(D.pos[1] / ash::esm::kCellSize));
+		C->DestCellName = FString::Printf(TEXT("exterior %d,%d"), C->DestGrid.X, C->DestGrid.Y);
+	}
+	else
+	{
+		C->DestMap = Settings.ContentRoot / TEXT("Maps") / TEXT("Interiors") / SafePath(ToF(D.cell));
+		C->DestCellName = ToF(D.cell);
+	}
+	A->AddInstanceComponent(C);
+	C->RegisterComponent();
+	++Stats.Doors;
+}
+
 void FAshImporter::PlaceCellRefs(UWorld* World, const ash::esm::MergedCell& Cell, const FString& Folder)
 {
 	using ash::esm::BaseType;
@@ -1180,6 +1212,7 @@ void FAshImporter::PlaceCellRefs(UWorld* World, const ash::esm::MergedCell& Cell
 				if (auto* G = GroundMeshes.Find(ToF("meshes\\" + ash::bsa::BsaArchive::normalize(Base->model))))
 					Ground.addInstance(*G, Ref.pos, ash::esm::refRotationMatrix(Ref.rot), Ref.scale);
 				Actor->SetFolderPath(SubFolder);
+				if (Ref.door) AddDoor(Actor, *Ref.door);
 				++Stats.Actors;
 			}
 			else
@@ -1331,9 +1364,9 @@ UWorld* FAshImporter::ImportInterior(const FString& CellName)
 		for (const auto& P : C.refs)
 			if (P.ref.door && ash::esm::toLowerAscii(P.ref.door->cell) == Wanted)
 			{
-				StartLoc = Position(P.ref.door->pos, Settings.UnitScale) + FVector(0, 0, 100);
-				// Yaw: original z is clockwise from north (spec/esm.md §5.3); Unreal yaw 0 = +X (east), clockwise from above with Y mirrored.
-				StartRot = FRotator(0.f, FMath::RadiansToDegrees(P.ref.door->rot[2]) - 90.f, 0.f);
+				const FTransform T = DoorArrival(*P.ref.door);
+				StartLoc = T.GetLocation();
+				StartRot = T.Rotator();
 				return true;
 			}
 		return false;

@@ -53,7 +53,7 @@ struct FAshImportStats
 	int32 Textures = 0, MissingTextures = 0, Materials = 0, Meshes = 0, EmptyMeshes = 0, FailedMeshes = 0;
 	int32 Actors = 0, SkippedRefs = 0, Lights = 0, TerrainCells = 0;
 	int32 SkeletalMeshes = 0, Npcs = 0, Creatures = 0, ActorWarnings = 0;
-	int32 Animations = 0, Wanderers = 0, SoundNotifies = 0, Sounds = 0, MissingSounds = 0;
+	int32 Animations = 0, Wanderers = 0, SoundNotifies = 0, Sounds = 0, MissingSounds = 0, Doors = 0;
 	FString ToString() const;
 };
 
@@ -91,6 +91,8 @@ private:
 	USoundWave* ImportSound(const std::string& SoundId);
 	USoundAttenuation* ActorAttenuation();
 	void AddSoundGen(AActor* A, const ash::esm::BaseObject& Actor);
+	FTransform DoorArrival(const ash::esm::DoorDestination& D) const;
+	void AddDoor(AActor* A, const ash::esm::DoorDestination& D);
 	void BuildInteriorEnvironment(UWorld* World, const ash::esm::Cell& Header, const FString& CellName);
 	UTextureCube* MakeAmbientCube(const FString& PackageName, FLinearColor Colour);
 	// A named clip for a skeleton (docs/importer.md "Animation", "Walking"): sampled from x<skeleton>.kf at

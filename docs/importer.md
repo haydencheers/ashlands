@@ -236,6 +236,28 @@ Masked and translucent materials are two-sided **(guess)**.
 
 **Not yet:** surfaces (all footsteps sound the same on wood and stone), voices, music and ambient region sounds.
 
+### 9.4 Doors
+
+**Placed doors:** every reference with DODT (spec/esm.md §5.3) gets an `UAshDoorComponent` on its static mesh actor (`AddDoor`). It records:
+- **Interior destination:** the level `Maps/Interiors/<SafePath(cell)>`.
+- **Exterior destination:** the original cell grid of the arrival point. At run time the exterior level whose `Exterior_<x0>_<y0>_<x1>_<y1>` range covers it is chosen.
+- **Arrival:** location (100 cm above the stored point) and yaw (stored z rotation − 90°), the same rule as the interior player start (`DoorArrival`).
+
+**Using a door** (`UAshTravelSubsystem`, a game-instance subsystem, so it survives the level change):
+- Press **E**, or run `Ash.Activate`, to use the door in front of the player: within 3 m of the view, closest point of its bounds, within about 60° of the view direction.
+- The destination level opens with `OpenLevel`. On the next tick after it loads, the pawn is moved to the arrival point and turned to the arrival yaw.
+- A door whose level has not been imported logs a warning and does nothing.
+- **Test form:** `Ash.Activate any [reachCm]` takes the nearest door that leads somewhere, in any direction.
+
+**Checked:** Census and Excise Office → dock (arrival facing the ship), and dock → "chargen customs door" → the Census Office (arrival facing Socucius's desk). The E-key binding has not been pressed by a person yet; the checks used the console command.
+
+**Not yet:**
+- locked doors, keys and traps;
+- door opening animation and sound (the door SOUN fields);
+- a fade or loading screen;
+- travel within one level (some doors lead to the same cell);
+- interiors that behave like exteriors.
+
 ## 10. Lights and environment
 
 **Point lights:**
@@ -262,7 +284,7 @@ Masked and translucent materials are two-sided **(guess)**.
 ## 11. Known gaps and next steps
 
 1. **More animation and AI:** running, pathfinding and schedules, greeting the player, `Sound:` text keys, voices, female and beast overrides.
-2. **Doors and activation:** load doors are placed but do nothing yet.
+2. **Doors:** load doors work (§9.4); locks, door sounds, a loading fade, and importing every cell a door leads to are still missing.
 3. **Lighting:** exterior weather and time of day (REGN/WTHR); interior values are tuned on two Seyda Neen cells only, so check caves, tombs and Daedric ruins.
 4. **World scale:** World Partition for the whole map (1,540 land cells). The current levels are plain.
 5. **Water:** animated texture, a proper water material, and interior water levels (CELL WHGT).
@@ -281,5 +303,6 @@ Masked and translucent materials are two-sided **(guess)**.
 - [ ] `UAshWanderComponent`: forward axis (imported characters face −Y, so yaw = travel direction + 90°), ground and wall traces, and the water depth rule.
 - [ ] `BuildInteriorEnvironment`: AMBI byte order (R, G, B), the uniform-cubemap sky light, and whether the unshadowed sunlight should stay.
 - [ ] `AddSoundGen` and the notify times in `ImportClip`: SNDG lookup order, the loop-end wrap, and the flyer rule.
+- [ ] `UAshTravelSubsystem`: arrival timing after `OpenLevel` (next tick after `PostLoadMapWithWorld`), the exterior level lookup by file name, and the E-key binding on a fresh `InputComponent`.
 - [ ] `resolveNpc`: layering order of clothing and armour, and the fallback to the other sex.
 - [ ] Every **(guess)** above.

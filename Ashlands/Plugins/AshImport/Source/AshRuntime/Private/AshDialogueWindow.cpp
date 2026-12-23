@@ -1,0 +1,205 @@
+#include "AshDialogueWindow.h"
+
+#include "Framework/Text/SlateHyperlinkRun.h"
+#include "Styling/CoreStyle.h"
+#include "Styling/SlateStyle.h"
+#include "Styling/SlateTypes.h"
+#include "Widgets/Input/SButton.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/Text/SRichTextBlock.h"
+#include "Widgets/Text/STextBlock.h"
+
+namespace
+{
+const FLinearColor Panel(0.035f, 0.028f, 0.02f, 0.92f);
+const FLinearColor Gold(0.87f, 0.78f, 0.6f, 1.f);
+const FLinearColor Heading(0.95f, 0.88f, 0.55f, 1.f);
+const FLinearColor LinkBlue(0.55f, 0.68f, 0.95f, 1.f);
+const FLinearColor NoteGreen(0.6f, 0.85f, 0.6f, 1.f);
+const FLinearColor ButtonColour(0.22f, 0.17f, 0.11f, 1.f);
+
+TSharedRef<FSlateStyleSet> MakeStyle()
+{
+	TSharedRef<FSlateStyleSet> S = MakeShared<FSlateStyleSet>(TEXT("AshDialogue"));
+	FTextBlockStyle Text = FTextBlockStyle()
+		.SetFont(FCoreStyle::GetDefaultFontStyle("Regular", 15))
+		.SetColorAndOpacity(Gold);
+	S->Set("AshText", Text);
+	FTextBlockStyle LinkText = Text;
+	LinkText.SetColorAndOpacity(LinkBlue);
+	FButtonStyle LinkButton = FButtonStyle()
+		.SetNormal(FSlateNoResource())
+		.SetHovered(FSlateNoResource())
+		.SetPressed(FSlateNoResource());
+	S->Set("AshLink", FHyperlinkStyle().SetUnderlineStyle(LinkButton).SetTextStyle(LinkText).SetPadding(FMargin(0)));
+	return S;
+}
+
+TSharedRef<STextBlock> Label(const FString& Text, const FLinearColor& Colour, int32 Size = 15)
+{
+	return SNew(STextBlock)
+		.Text(FText::FromString(Text))
+		.Font(FCoreStyle::GetDefaultFontStyle("Regular", Size))
+		.ColorAndOpacity(Colour)
+		.AutoWrapText(true);
+}
+}  // namespace
+
+const ISlateStyle& SAshDialogueWindow::Style()
+{
+	static const TSharedRef<FSlateStyleSet> S = MakeStyle();
+	return *S;
+}
+
+FString SAshDialogueWindow::EscapeMarkup(const FString& S)
+{
+	// Rich text markup: escape the characters the parser treats specially.
+	return S.Replace(TEXT("&"), TEXT("&amp;")).Replace(TEXT("<"), TEXT("&lt;")).Replace(TEXT(">"), TEXT("&gt;")).Replace(TEXT("\""), TEXT("&quot;"));
+}
+
+void SAshDialogueWindow::Construct(const FArguments& InArgs)
+{
+	OnTopic = InArgs._OnTopic;
+	OnChoice = InArgs._OnChoice;
+	OnGoodbye = InArgs._OnGoodbye;
+	ChildSlot
+	.HAlign(HAlign_Center)
+	.VAlign(VAlign_Center)
+	[
+		SNew(SBox).WidthOverride(980.f).HeightOverride(560.f)
+		[
+			SNew(SBorder)
+			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+			.BorderBackgroundColor(Panel)
+			.Padding(FMargin(18.f, 14.f))
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)[Label(InArgs._SpeakerName, Heading, 19)]
+				+ SVerticalBox::Slot().FillHeight(1.f)
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(0.7f).Padding(0, 0, 14, 0)
+					[
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().FillHeight(1.f)[SAssignNew(Lines, SScrollBox)]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 0)[SAssignNew(ChoiceBox, SVerticalBox)]
+					]
+					+ SHorizontalBox::Slot().FillWidth(0.3f)
+					[
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().FillHeight(1.f)
+						[
+							SNew(SScrollBox) + SScrollBox::Slot()[SAssignNew(TopicBox, SVerticalBox)]
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 0)
+						[
+							SNew(SButton)
+							.HAlign(HAlign_Center)
+							.ButtonColorAndOpacity(ButtonColour)
+							.OnClicked_Lambda([this]() { OnGoodbye.ExecuteIfBound(); return FReply::Handled(); })
+							[Label(TEXT("Goodbye"), Gold)]
+						]
+					]
+				]
+			]
+		]
+	];
+}
+
+void SAshDialogueWindow::AddLine(const FString& HeadingText, const FString& Text, const TArray<FLink>& Links)
+{
+	FString Markup;
+	int32 At = 0;
+	for (const FLink& L : Links)
+	{
+		if (L.Begin < At || L.End <= L.Begin || L.End > Text.Len()) continue;
+		Markup += EscapeMarkup(Text.Mid(At, L.Begin - At));
+		Markup += FString::Printf(TEXT("<a id=\"topic\" href=\"%s\" style=\"AshLink\">%s</>"), *EscapeMarkup(L.Topic), *EscapeMarkup(Text.Mid(L.Begin, L.End - L.Begin)));
+		At = L.End;
+	}
+	Markup += EscapeMarkup(Text.Mid(At));
+	TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
+	if (!HeadingText.IsEmpty()) Box->AddSlot().AutoHeight().Padding(0, 6, 0, 2)[Label(HeadingText, Heading, 16)];
+	Box->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+	[
+		SNew(SRichTextBlock)
+		.Text(FText::FromString(Markup))
+		.TextStyle(Style(), "AshText")
+		.DecoratorStyleSet(&Style())
+		.AutoWrapText(true)
+		+ SRichTextBlock::HyperlinkDecorator(TEXT("topic"), FSlateHyperlinkRun::FOnClick::CreateLambda([this](const FSlateHyperlinkRun::FMetadata& M)
+		{
+			if (const FString* T = M.Find(TEXT("href"))) OnTopic.ExecuteIfBound(*T);
+		}))
+	];
+	Lines->AddSlot()[Box];
+	Lines->ScrollToEnd();
+}
+
+void SAshDialogueWindow::AddNote(const FString& Text)
+{
+	Lines->AddSlot().Padding(0, 2, 0, 6)[Label(Text, NoteGreen)];
+	Lines->ScrollToEnd();
+}
+
+void SAshDialogueWindow::SetTopics(const TArray<FString>& Topics)
+{
+	CurrentTopics = Topics;
+	TopicBox->ClearChildren();
+	if (bGoodbyeOnly) return;
+	for (const FString& T : Topics)
+		TopicBox->AddSlot().AutoHeight().Padding(0, 1)
+		[
+			SNew(SButton)
+			.ButtonColorAndOpacity(FLinearColor::Transparent)
+			.OnClicked_Lambda([this, T]() { OnTopic.ExecuteIfBound(T); return FReply::Handled(); })
+			[Label(T, Gold, 14)]
+		];
+}
+
+void SAshDialogueWindow::SetChoices(const TArray<TPair<FString, int32>>& Choices)
+{
+	ChoiceBox->ClearChildren();
+	for (const TPair<FString, int32>& C : Choices)
+	{
+		const int32 N = C.Value;
+		ChoiceBox->AddSlot().AutoHeight().Padding(0, 2)
+		[
+			SNew(SButton)
+			.ButtonColorAndOpacity(ButtonColour)
+			.OnClicked_Lambda([this, N]() { OnChoice.ExecuteIfBound(N); return FReply::Handled(); })
+			[Label(C.Key, LinkBlue)]
+		];
+	}
+	// While choices are open, the topics are not offered (the original requires an answer).
+	if (Choices.Num()) TopicBox->ClearChildren();
+	else SetTopics(CurrentTopics);
+}
+
+void SAshDialogueWindow::SetGoodbyeOnly(bool bOnly)
+{
+	bGoodbyeOnly = bOnly;
+	SetTopics(CurrentTopics);
+}
+
+// Ash.DialogueWindowTest: opens the window with made-up lines (layout check).
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "HAL/IConsoleManager.h"
+static FAutoConsoleCommand GAshDialogueWindowTest(TEXT("Ash.DialogueWindowTest"), TEXT("Opens the conversation window with test lines"),
+	FConsoleCommandDelegate::CreateLambda([]()
+	{
+		if (!GEngine || !GEngine->GameViewport) return;
+		TSharedRef<SAshDialogueWindow> W = SNew(SAshDialogueWindow).SpeakerName(TEXT("Test Speaker"));
+		const FString T = TEXT("Welcome to the village. Ask about the lighthouse or the census office if you need help.");
+		W->AddLine(TEXT(""), T, {{T.Find(TEXT("lighthouse")), T.Find(TEXT("lighthouse")) + 10, TEXT("lighthouse")},
+			{T.Find(TEXT("census office")), T.Find(TEXT("census office")) + 13, TEXT("census office")}});
+		W->AddLine(TEXT("lighthouse"), TEXT("It guides ships past the rocks."), {});
+		W->AddNote(TEXT("Your journal has been updated."));
+		W->SetTopics({TEXT("census office"), TEXT("latest rumors"), TEXT("lighthouse"), TEXT("little advice"), TEXT("little secret")});
+		W->SetChoices({{TEXT("Yes, I will help."), 1}, {TEXT("No."), 2}});
+		GEngine->GameViewport->AddViewportWidgetContent(W, 70);
+	}));

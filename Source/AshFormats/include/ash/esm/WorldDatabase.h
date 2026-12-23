@@ -58,6 +58,10 @@ public:
     const std::vector<std::unique_ptr<EsmFile>>& files() const { return files_; }
 
     const BaseObject* findBase(std::string_view id) const;
+    // A base object that is an item (BaseObject::item set), or null. Case-insensitive.
+    const BaseObject* findItem(std::string_view id) const;
+    const EnchantmentData* findEnchantment(std::string_view id) const;
+    const SpellData* findSpell(std::string_view id) const;
     const RaceData* findRace(std::string_view id) const;
     const FactionData* findFaction(std::string_view id) const;
     const ClassData* findClass(std::string_view id) const;
@@ -91,6 +95,8 @@ public:
     const std::unordered_map<std::string, FactionData>& factions() const { return factions_; }
     const std::unordered_map<std::string, ClassData>& classes() const { return classes_; }
     const std::unordered_map<std::string, SoundData>& sounds() const { return sounds_; }
+    const std::unordered_map<std::string, EnchantmentData>& enchantments() const { return enchantments_; }
+    const std::unordered_map<std::string, SpellData>& spells() const { return spells_; }
     const std::vector<SoundGenData>& soundGens() const { return soundGens_; }
     // SCPT scripts keyed by lower-cased name; a later file replaces a script of the same name
     // (spec/scripts.md §1).
@@ -112,6 +118,8 @@ private:
     std::unordered_map<std::string, Region> regions_;
     std::unordered_map<std::string, RaceData> races_;
     std::unordered_map<std::string, SoundData> sounds_;
+    std::unordered_map<std::string, EnchantmentData> enchantments_;
+    std::unordered_map<std::string, SpellData> spells_;
     std::vector<SoundGenData> soundGens_;  // later files replace records with the same ID
     std::map<std::string, script::ScriptRecord> scripts_;
     std::unordered_map<std::string, float> gmstFloat_;

@@ -63,6 +63,147 @@ std::optional<BaseType> baseTypeForTag(FourCC tag) {
     }
 }
 
+bool isItemType(BaseType t) {
+    switch (t) {
+        case BaseType::Misc: case BaseType::Weapon: case BaseType::Armor: case BaseType::Clothing:
+        case BaseType::Book: case BaseType::Potion: case BaseType::Ingredient: case BaseType::Apparatus:
+        case BaseType::Lockpick: case BaseType::Probe: case BaseType::RepairItem: case BaseType::Light:
+            return true;
+        default: return false;
+    }
+}
+
+bool decodeMagicEffect(const Subrecord& s, MagicEffect& out) {
+    if (s.data.size() < 24) return false;
+    out = {};
+    s.read(out.effect, 0);
+    s.read(out.skill, 2);
+    s.read(out.attribute, 3);
+    s.read(out.range, 4);
+    s.read(out.area, 8);
+    s.read(out.duration, 12);
+    s.read(out.magnitudeMin, 16);
+    s.read(out.magnitudeMax, 20);
+    return true;
+}
+
+namespace {
+
+// NPCO (NPC_, CREA, CONT): i32 count, then a 32-byte NUL-padded ID.
+std::pair<int32_t, std::string> decodeNpco(const Subrecord& s) {
+    int32_t count = s.get<int32_t>(0);
+    std::string id(reinterpret_cast<const char*>(s.data.data()) + 4, s.data.size() - 4);
+    return {count, id.substr(0, id.find('\0'))};
+}
+
+// Item stat subrecords (spec §4.16). Called for every subrecord of an item record.
+void decodeItemSubrecord(BaseObject& out, const Subrecord& s) {
+    if (!out.item) out.item.emplace();
+    ItemData& it = *out.item;
+    const BaseType t = out.type;
+    const size_t n = s.data.size();
+    switch (s.tag) {
+        case T("ENAM"):
+            if (t == BaseType::Potion) {
+                MagicEffect e;
+                if (decodeMagicEffect(s, e)) out.potion->effects.push_back(e);
+            } else {
+                it.enchantment = s.str();
+            }
+            break;
+        case T("TEXT"):
+            if (t == BaseType::Book) out.book->text = s.str();
+            else if (t == BaseType::Potion) out.icon = s.str();  // ALCH carries its icon in TEXT, not ITEX (O)
+            break;
+        case T("LHDT"):
+            if (n >= 8) { s.read(it.weight, 0); s.read(it.value, 4); }
+            break;
+        case T("MCDT"):
+            if (n >= 12) { s.read(it.weight, 0); s.read(it.value, 4); s.read(out.misc->flags, 8); }
+            break;
+        case T("WPDT"):
+            if (n >= 32) {
+                WeaponData& w = *out.weapon;
+                s.read(it.weight, 0);
+                s.read(it.value, 4);
+                s.read(w.type, 8);
+                it.health = s.get<uint16_t>(10);
+                s.read(w.speed, 12);
+                s.read(w.reach, 16);
+                it.enchantPoints = s.get<uint16_t>(20);
+                for (int i = 0; i < 2; ++i) {
+                    w.chop[i] = s.data[size_t(22 + i)];
+                    w.slash[i] = s.data[size_t(24 + i)];
+                    w.thrust[i] = s.data[size_t(26 + i)];
+                }
+                s.read(w.flags, 28);
+            }
+            break;
+        case T("AODT"):
+            if (n >= 24) {
+                s.read(it.weight, 4);
+                s.read(it.value, 8);
+                s.read(it.health, 12);
+                s.read(it.enchantPoints, 16);
+                s.read(out.wearable->armorRating, 20);
+            }
+            break;
+        case T("CTDT"):
+            if (n >= 12) {
+                s.read(it.weight, 4);
+                it.value = s.get<uint16_t>(8);
+                it.enchantPoints = s.get<uint16_t>(10);
+            }
+            break;
+        case T("BKDT"):
+            if (n >= 20) {
+                s.read(it.weight, 0);
+                s.read(it.value, 4);
+                out.book->scroll = s.get<int32_t>(8) != 0;
+                s.read(out.book->skill, 12);
+                s.read(it.enchantPoints, 16);
+            }
+            break;
+        case T("ALDT"):
+            if (n >= 12) {
+                s.read(it.weight, 0);
+                s.read(it.value, 4);
+                out.potion->autoCalc = s.get<int32_t>(8) != 0;
+            }
+            break;
+        case T("IRDT"):
+            if (n >= 56) {
+                s.read(it.weight, 0);
+                s.read(it.value, 4);
+                for (size_t i = 0; i < 4; ++i) {
+                    s.read(out.ingredient->effects[i], 8 + 4 * i);
+                    s.read(out.ingredient->skills[i], 24 + 4 * i);
+                    s.read(out.ingredient->attributes[i], 40 + 4 * i);
+                }
+            }
+            break;
+        case T("AADT"):
+            if (n >= 16) {
+                int32_t type = 0;
+                s.read(type, 0);
+                out.apparatusType = type;
+                s.read(it.quality, 4);
+                s.read(it.weight, 8);
+                s.read(it.value, 12);
+            }
+            break;
+        case T("LKDT"): case T("PBDT"):  // weight, value, quality, uses
+            if (n >= 16) { s.read(it.weight, 0); s.read(it.value, 4); s.read(it.quality, 8); s.read(it.uses, 12); }
+            break;
+        case T("RIDT"):  // weight, value, uses, quality: the last two swapped relative to LKDT/PBDT (O)
+            if (n >= 16) { s.read(it.weight, 0); s.read(it.value, 4); s.read(it.uses, 8); s.read(it.quality, 12); }
+            break;
+        default: break;
+    }
+}
+
+}  // namespace
+
 bool decodeBaseObject(const Record& r, BaseObject& out) {
     auto type = baseTypeForTag(r.tag);
     if (!type) return false;
@@ -70,6 +211,17 @@ bool decodeBaseObject(const Record& r, BaseObject& out) {
     out.type = *type;
     out.tag = r.tag;
     out.recordFlags = r.flags;
+    switch (out.type) {
+        case BaseType::Weapon: out.weapon.emplace(); break;
+        case BaseType::Book: out.book.emplace(); break;
+        case BaseType::Potion: out.potion.emplace(); break;
+        case BaseType::Ingredient: out.ingredient.emplace(); break;
+        case BaseType::Misc: out.misc.emplace(); break;
+        case BaseType::Container: out.container.emplace(); break;
+        case BaseType::Clothing: case BaseType::Armor: out.wearable.emplace(); break;
+        default: break;
+    }
+    if (isItemType(out.type)) out.item.emplace();
     for (const Subrecord& s : r.subrecords()) {
         switch (s.tag) {
             case T("NAME"): out.id = s.str(); break;
@@ -105,6 +257,16 @@ bool decodeBaseObject(const Record& r, BaseObject& out) {
         }
         // Actor, body part, wearable and leveled-list subrecords (spec §4.1-§4.4).
         const BaseType t = out.type;
+        if (isItemType(t)) decodeItemSubrecord(out, s);
+        if (t == BaseType::Container) {
+            ContainerData& c = *out.container;
+            switch (s.tag) {
+                case T("CNDT"): s.read(c.capacity); break;
+                case T("FLAG"): s.read(c.flags); break;
+                case T("NPCO"): if (s.data.size() >= 4) c.contents.push_back(decodeNpco(s)); break;
+                default: break;
+            }
+        }
         if (t == BaseType::Npc || t == BaseType::Creature) {
             if (!out.actor) out.actor.emplace();
             ActorData& a = *out.actor;
@@ -150,14 +312,7 @@ bool decodeBaseObject(const Record& r, BaseObject& out) {
                         for (int i = 0; i < 8; ++i) a.idleChances[i] = s.data[size_t(5 + i)];
                     }
                     break;
-                case T("NPCO"):
-                    if (s.data.size() >= 4) {
-                        int32_t count = s.get<int32_t>(0);
-                        std::string id(reinterpret_cast<const char*>(s.data.data()) + 4, s.data.size() - 4);
-                        id = id.substr(0, id.find('\0'));
-                        a.inventory.push_back({count, id});
-                    }
-                    break;
+                case T("NPCO"): if (s.data.size() >= 4) a.inventory.push_back(decodeNpco(s)); break;
                 case T("NPCS"): {  // spell, power or disease known: 32-byte NUL-padded id (NPC_ and CREA; O)
                     std::string id(reinterpret_cast<const char*>(s.data.data()), s.data.size());
                     a.spells.push_back(id.substr(0, id.find('\0')));
@@ -563,6 +718,60 @@ std::array<float, 9> refRotationMatrix(const std::array<float, 3>& rot) {
     std::array<float, 9> out{};
     for (size_t i = 0; i < 9; ++i) out[i] = float(m[i]);
     return out;
+}
+
+}  // namespace ash::esm
+
+namespace ash::esm {
+
+bool decodeEnchantment(const Record& r, EnchantmentData& out) {
+    if (r.tag != T("ENCH")) return false;
+    out = {};
+    for (const Subrecord& s : r.subrecords()) {
+        switch (s.tag) {
+            case T("NAME"): out.id = s.str(); break;
+            case T("ENDT"):
+                if (s.data.size() >= 16) {
+                    s.read(out.type, 0);
+                    s.read(out.cost, 4);
+                    s.read(out.charge, 8);
+                    s.read(out.flags, 12);
+                }
+                break;
+            case T("ENAM"): {
+                MagicEffect e;
+                if (decodeMagicEffect(s, e)) out.effects.push_back(e);
+                break;
+            }
+            default: break;
+        }
+    }
+    return !out.id.empty();
+}
+
+bool decodeSpell(const Record& r, SpellData& out) {
+    if (r.tag != T("SPEL")) return false;
+    out = {};
+    for (const Subrecord& s : r.subrecords()) {
+        switch (s.tag) {
+            case T("NAME"): out.id = s.str(); break;
+            case T("FNAM"): out.name = s.str(); break;
+            case T("SPDT"):
+                if (s.data.size() >= 12) {
+                    s.read(out.type, 0);
+                    s.read(out.cost, 4);
+                    s.read(out.flags, 8);
+                }
+                break;
+            case T("ENAM"): {
+                MagicEffect e;
+                if (decodeMagicEffect(s, e)) out.effects.push_back(e);
+                break;
+            }
+            default: break;
+        }
+    }
+    return !out.id.empty();
 }
 
 }  // namespace ash::esm

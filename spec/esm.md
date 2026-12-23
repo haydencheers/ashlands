@@ -59,8 +59,8 @@ All placeable types carry `NAME` (the ID string, max observed 32 bytes including
 | ACTI | NAME, MODL, FNAM (display name), SCRI (script ID) | |
 | DOOR | NAME, MODL, FNAM, SCRI, SNAM, ANAM | SNAM/ANAM are sound IDs (I: open and close sounds) |
 | LIGH | NAME, MODL (may be 1 byte, i.e. empty: a light with no mesh), FNAM, ITEX, SCRI, SNAM, LHDT | See below |
-| CONT | NAME, MODL, FNAM, CNDT, FLAG, NPCO*, SCRI | NPCO is 36 bytes: `i32 count`, `char id[32]` (I) |
-| MISC, WEAP, ARMO, CLOT, BOOK, ALCH, INGR, APPA, LOCK, PROB, REPA | NAME, MODL, FNAM, ITEX (icon), a type-specific data subrecord, SCRI | The item data layout is specced in later docs |
+| CONT | NAME, MODL, FNAM, CNDT, FLAG, NPCO*, SCRI | NPCO is 36 bytes: `i32 count`, `char id[32]` (O). CNDT, FLAG and NPCO: §4.16 |
+| MISC, WEAP, ARMO, CLOT, BOOK, ALCH, INGR, APPA, LOCK, PROB, REPA | NAME, MODL, FNAM, ITEX (icon), a type-specific data subrecord, SCRI | Item stats: §4.16 |
 | NPC_, CREA | NAME, FNAM, MODL (CREA always; NPC_ only 277 of 3,049), NPDT, FLAG, NPCO*, AI* | Detailed spec later |
 | LEVC, LEVI | NAME, DATA, NNAM, INDX, then CNAM or INAM + INTV pairs | Leveled lists, placed like objects |
 | BODY | NAME, MODL, FNAM, BYDT | Body parts. Not placed directly. |
@@ -179,7 +179,27 @@ RADT (140 bytes): 7 × (`i32 skill`, `i32 bonus`), 8 × (`i32 male`, `i32 female
 
 ### 4.6 LEVC / LEVI (leveled lists)
 
-DATA (`u32` flags, I: 0x1 calculate from all levels ≤ player, 0x2 each item), NNAM (`u8` chance none, percent), INDX (`u32` entry count), then per entry CNAM (LEVC) or INAM (LEVI) with an ID, followed by INTV (`u16` level) (O).
+Layout (O): DATA (`u32` flags), NNAM (`u8` chance none, percent), INDX (`u32` entry count, equal to the number of entries), then per entry CNAM (LEVC) or INAM (LEVI) with an ID, followed by INTV (`u16` level). Counts: LEVI 227 / 12 / 49, LEVC 116 / 5 / 53 (MW / TR / BM).
+
+**Flags. The bits differ between the two types** (I, by survey with `esmdump items <esm> LEVI`; the earlier reading "0x1 all levels, 0x2 each item" was wrong for LEVI):
+
+| Type | Bit | Meaning | Evidence |
+|---|---|---|---|
+| LEVC | 0x1 | Calculate from all levels ≤ player | The only bit LEVC uses (values 0 and 1 only). Meaning U (public modding knowledge). |
+| LEVI | 0x1 | Calculate for each item (each unit of a count rolls separately) | Not "all levels": `l_n_smuggled_goods` (flags 0x1) lists `random_smuggler_1-5` at levels 1–5, `random_smuggler_6-10` at 6–10 and `random_smuggler_11+` at 11, a design that only works if a level-12 player gets the 11+ list alone. |
+| LEVI | 0x2 | Calculate from all levels ≤ player | Set on 63 of the 68 LEVI lists whose entries have more than one level, but on only 31 of 220 single-level lists (where the bit makes no difference). |
+
+Value histogram (O): LEVI 0 ×17, 0x1 ×177, 0x2 ×13, 0x3 ×81; LEVC 0 ×17, 0x1 ×157.
+
+**Resolution (U: public descriptions of the Construction Set options; implemented in `ash::items::pickLeveled`):**
+1. Roll 0–99; below chance none → nothing.
+2. Candidates: entries whose level ≤ the player's level. None → nothing.
+3. Without "all levels", keep only the candidates at the highest such level.
+4. Choose one candidate uniformly. If it is itself a leveled list, resolve that list the same way (its own flags and chance none). A cycle (more than 16 levels of nesting) gives nothing.
+
+An inventory entry (NPCO count N) naming a LEVI resolves once and gives N of the result, or, with "each item", resolves N times and gives one of each result (`ash::items::resolveEntry`). Leveled lists can return gold piles (`random_smuggler_1-5` lists Gold_005 and Gold_010). Tests: `items_leveled_selection_rules` (synthetic), `items_masters_leveled_resolution` (V for the code: every LEVI in the merged masters resolves to an item or nothing at levels 1–50; `random_silver_weapon` at level 9 only gives its two level-9 entries).
+
+The Unreal importer still resolves leveled *creatures* deterministically to the lowest-level entry (`resolveLeveledCreature`); `pickLeveled` works for LEVC too.
 
 
 ## 5. CELL
@@ -448,3 +468,67 @@ Counts: 77 / 5 / 1 (MW / TR / BM), 83 merged. Code: `ClassData`, `decodeClass`, 
 | FNAM | 1–15 | Display name (`%Class`) | O |
 | DESC | 9–240 | Description; 69 of 77 in Morrowind.esm (e.g. Commoner: `NPC Commoner`) | O |
 | CLDT | 60 | `i32` attributes ×2, `i32` specialization (0 combat, 1 magic, 2 stealth), 5 × (`i32` minor, `i32` major) skills, `u32` playable, `u32` auto-calculated services flags | O / U (public docs; only the name is used so far) |
+
+### 4.16 Item stat blocks
+
+Code: `ItemData` and the per-type structs in `WorldRecords.h`, decoded by `decodeBaseObject`; `WorldDatabase::findItem` returns a base object only when it is an item. Dump: `esmdump items <esm> <TYPE> [id filter] [max]`; survey of sizes: `esmdump layout <esm> <TYPE,...>`.
+
+Every carriable type (MISC WEAP ARMO CLOT BOOK ALCH INGR APPA LOCK PROB REPA, plus LIGH) gets `BaseObject::item`: weight, value, enchantment (ENAM id), enchantment capacity, maximum condition, uses and quality, filled from the type's data subrecord below. A light is carriable in game only with LHDT flag 0x2.
+
+**Sizes (O, `esmdump layout`; every record of the type in all three masters has exactly one data subrecord of this size):**
+
+| Type | Records MW / TR / BM | Merged | Data | Other item subrecords |
+|---|---|---|---|---|
+| WEAP | 485 / 74 / 110 | 616 | WPDT 32 | ENAM (enchantment ID, 8–32 bytes) |
+| ARMO | 280 / 96 / 79 | 408 | AODT 24 | ENAM; INDX/BNAM/CNAM parts (§4.4) |
+| CLOT | 510 / 31 / 42 | 581 | CTDT 12 | ENAM; parts |
+| MISC | 536 / 55 / 76 | 585 | MCDT 12 | |
+| BOOK | 574 / 49 / 44 | 635 | BKDT 20 | TEXT (book body, up to ~12 KB), ENAM (scrolls) |
+| ALCH | 258 / 6 / 2 | 264 | ALDT 12 | ENAM 24 (effects, one or more); TEXT = **icon** (ALCH has no ITEX; e.g. `m\Tx_potion_cheap_01.tga`) |
+| INGR | 95 / 12 / 26 | 126 | IRDT 56 | |
+| APPA | 22 / 0 / 5 | 22 | AADT 16 | |
+| LOCK | 6 / 0 / 0 | 6 | LKDT 16 | |
+| PROB | 6 / 0 / 0 | 6 | PBDT 16 | |
+| REPA | 6 / 0 / 4 | 6 | RIDT 16 | |
+| LIGH | 574 / 44 / 74 | 676 | LHDT 24 (above) | |
+| CONT | 890 / 104 / 133 | — | CNDT 4, FLAG 4 | NPCO 36 (×0..n) |
+
+Merged counts are asserted by `items_masters_every_item_decodes`.
+
+**Layouts.** Offsets in bytes. Field order: O for every row (the values below are what `esmdump items` prints, and they read as sensible stats: weights, prices, damage ranges). Names of fields: U (public modding knowledge) unless marked.
+
+| Sub | Layout |
+|---|---|
+| WPDT | +0 `f32` weight, +4 `i32` value, +8 `i16` type, +10 `u16` health, +12 `f32` speed, +16 `f32` reach, +20 `u16` enchantment capacity, +22 `u8` chop min, max, +24 slash min, max, +26 thrust min, max, +28 `u32` flags |
+| AODT | +0 `i32` type (§4.4), +4 `f32` weight, +8 `i32` value, +12 `i32` health, +16 `i32` enchantment capacity, +20 `i32` armour rating |
+| CTDT | +0 `i32` type (§4.4), +4 `f32` weight, +8 `u16` value, +10 `u16` enchantment capacity (max 3000 in the masters) |
+| MCDT | +0 `f32` weight, +4 `i32` value, +8 `u32` flags |
+| BKDT | +0 `f32` weight, +4 `i32` value, +8 `i32` scroll (0/1), +12 `i32` skill raised when read (−1 none; 523 of 667 records), +16 `i32` enchantment capacity |
+| ALDT | +0 `f32` weight, +4 `i32` value, +8 `i32` auto-calculate value (1 in one record only) |
+| IRDT | +0 `f32` weight, +4 `i32` value, +8 `i32` effect[4], +24 `i32` skill[4], +40 `i32` attribute[4] |
+| AADT | +0 `i32` type, +4 `f32` quality, +8 `f32` weight, +12 `i32` value |
+| LKDT, PBDT | +0 `f32` weight, +4 `i32` value, +8 `f32` quality, +12 `i32` uses |
+| RIDT | +0 `f32` weight, +4 `i32` value, +8 `i32` uses, +12 `f32` quality — **uses and quality are swapped relative to LKDT/PBDT** (O: `hammer_repair` reads uses 20, quality 0.8; read the other way the quality would be a denormal float) |
+| CNDT | `f32` capacity (weight); 0 on harvestable plants |
+| FLAG (CONT) | `u32` flags |
+| NPCO | `i32` count, `char id[32]` NUL-padded |
+
+**Enumerations and flags:**
+- **Weapon type** (`WeaponType`; U, spot-checked against names: iron dagger and shortsword 0, longswords 1, claymores 2, daedric club 3, battle axes 8, arrows 12, bolts 13): 0 short blade, 1 long blade one-hand, 2 long blade two-hand, 3 blunt one-hand, 4 blunt two-hand close (warhammers), 5 blunt two-hand wide (staves), 6 spear, 7 axe one-hand, 8 axe two-hand, 9 bow, 10 crossbow, 11 thrown, 12 arrow, 13 bolt.
+- **Weapon damage:** projectiles (types 9–13) keep their damage in chop; slash and thrust are 0 for arrows (O).
+- **Weapon flags** (I, by survey): **0x1 ignores normal-weapon resistance**: set on every silver, glass, ebony, dwarven and daedric weapon and on every enchanted weapon; clear on plain iron, steel, chitin. **0x2 silver**: set only by Bloodmoon, which re-defines the silver weapons with 0x3 (Morrowind.esm's `silver longsword` has 0x1; the merged record has 0x3, V `items_masters_known_stats`). The 74 records with 0x2 are all named Silver or Nordic Silver, plus a few Bloodmoon uniques (Bloodskal, Clanbringer, Winterwound Dagger, Haakon's Lucky Break, Mace of Aevar Stone-Singer). Histogram: 0 ×150, 0x1 ×445, 0x3 ×74.
+- **VFX_\* weapons:** 16 WEAP records named `VFX_*Bolt` / `VFX_Multiple*` are type 12 (arrow) with every stat 0 and no name: spell-projectile visuals, not loot (O).
+- **MISC flags:** 0x1 key (I). 305 records set it; 301 have "key" in the ID, the other 4 are Bloodmoon quest items (`BM_Seeds_UNIQUE`, `BM_bearheart_UNIQUE`, ...). 39 key-named records do not set it.
+- **Gold:** `Gold_001`, `Gold_005`, `Gold_010`, `Gold_025`, `Gold_100` are MISC with weight 0 and value 1, 5, 10, 25, 100 (**V**, `items_masters_known_stats`). The runtime counts every pile as that many one-coin `Gold_001` (I: the game shows one gold count).
+- **Apparatus type** (`ApparatusType`; U, spot-checked on the apprentice set: mortar 0, alembic 1, calcinator 2, retort 3).
+- **IRDT:** an empty slot has effect −1. Skill and attribute are meaningful only for effects that take one; otherwise they are 0 or −1 (both occur, O).
+- **CONT FLAG** (I, by survey): 0x8 always set; **0x1 organic** on exactly the harvestables (flora, kollops, kwama egg sacks, diamond and other ore rocks: 143 records); **0x2 respawns** on the plants (108 records with 0xb), not on the rocks or kollops (35 with 0x9). Histogram: 0x8 ×984, 0x9 ×35, 0xb ×108.
+- **NPCO negative counts** (I): 1,245 CONT NPCO entries (of 4,640) have a negative count; the ones inspected are in merchants' chests and closets (e.g. `de_r_chest_01_cienne1`, the alchemist Cienne Sintieve's chest, holds −1 of several potions next to positive ones). Read as "restocks after sale"; the magnitude is the count. NPC_ NPCO counts can be negative too (hex survey of Morrowind.esm: 1,427 NPC_ NPCO entries have a negative count, O). The runtime keeps `ItemStack::restocks`.
+
+### 4.17 Magic effects, ENCH and SPEL
+
+**ENAM effect (24 bytes; ALCH, ENCH, SPEL)** (`MagicEffect`, `decodeMagicEffect`): +0 `i16` effect index (MGEF), +2 `i8` skill (−1 none), +3 `i8` attribute (−1 none), +4 `i32` range (0 self, 1 touch, 2 target), +8 `i32` area, +12 `i32` duration, +16 `i32` magnitude min, +20 `i32` magnitude max (layout O; names U). Checked across every ALCH, ENCH and SPEL in the merged masters (`items_masters_every_item_decodes`): effect in 0..142 and range in 0..2 everywhere; the only anomalies are `shadowstrike_en` (magnitude 200–100, min > max) and `orc strength enchantment` (no effects at all). `p_restore_health_c` reads effect 75 (Restore Health), self, 5 s, magnitude 2 (V).
+
+**ENCH** (708 / 46 / 42; 795 merged): NAME, ENDT (16): +0 `i32` type (0 cast once, 1 cast on strike, 2 cast when used, 3 constant effect), +4 `i32` cost per use, +8 `i32` maximum charge, +12 `u32` flags (0x1 auto-calculate) (O / U), then ENAM effects. Every item ENAM names an ENCH that exists (V). Code: `EnchantmentData`, `WorldDatabase::findEnchantment`. Scroll enchantments are type 0 with cost = charge (`sc_hellfire_en` 47 / 47).
+
+**SPEL** (990 / 45 / 33; 1,065 merged): NAME, FNAM (name), SPDT (12): +0 `i32` type (0 spell, 1 ability, 2 blight, 3 disease, 4 curse, 5 power), +4 `i32` magicka cost, +8 `u32` flags (0x1 auto-calculate, 0x2 player start spell, 0x4 always succeeds) (O / U), then ENAM effects. Code: `SpellData`, `WorldDatabase::findSpell`. Types are all in 0..5 (V).

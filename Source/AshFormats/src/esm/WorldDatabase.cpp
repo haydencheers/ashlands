@@ -78,6 +78,16 @@ bool WorldDatabase::addFile(const std::string& path, std::string& err) {
                 }
                 break;
             }
+            case fourcc("ENCH"): {
+                EnchantmentData ed;
+                if (decodeEnchantment(r, ed)) enchantments_[toLowerAscii(ed.id)] = std::move(ed);
+                break;
+            }
+            case fourcc("SPEL"): {
+                SpellData sd;
+                if (decodeSpell(r, sd)) spells_[toLowerAscii(sd.id)] = std::move(sd);
+                break;
+            }
             case fourcc("SOUN"): {
                 SoundData sd;
                 if (decodeSound(r, sd)) sounds_[toLowerAscii(sd.id)] = std::move(sd);
@@ -262,5 +272,22 @@ const ClassData* WorldDatabase::findClass(std::string_view id) const {
 std::string WorldDatabase::gameString(std::string_view name, std::string_view def) const {
     auto it = gmstString_.find(toLowerAscii(name));
     return it == gmstString_.end() ? std::string(def) : it->second;
+}
+}  // namespace ash::esm
+
+namespace ash::esm {
+const BaseObject* WorldDatabase::findItem(std::string_view id) const {
+    const BaseObject* b = findBase(id);
+    return b && b->item ? b : nullptr;
+}
+
+const EnchantmentData* WorldDatabase::findEnchantment(std::string_view id) const {
+    auto it = enchantments_.find(toLowerAscii(id));
+    return it == enchantments_.end() ? nullptr : &it->second;
+}
+
+const SpellData* WorldDatabase::findSpell(std::string_view id) const {
+    auto it = spells_.find(toLowerAscii(id));
+    return it == spells_.end() ? nullptr : &it->second;
 }
 }  // namespace ash::esm

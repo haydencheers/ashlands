@@ -1981,12 +1981,27 @@ void FAshImporter::ImportWorld(int32 MinX, int32 MinY, int32 MaxX, int32 MaxY, b
 	const int32 CX = (MinX + MaxX) / 2, CY = (MinY + MaxY) / 2;
 	if (const uint8* R = Streamer->CellRegions.Find(FIntPoint(CX, CY))) Clock->SetRegion(*R);
 
-	// Start in the middle of the range, standing a little above the land.
-	float GroundRaw = 0.f;
-	if (const ash::esm::MergedLand* CL = Db.findLand(CX, CY); CL && CL->land.hasHeights)
-		GroundRaw = ash::esm::accumulateHeights(CL->land)[32 * ash::esm::kLandVerts + 32];
-	const float MidX = (CX + 0.5f) * ash::esm::kCellSize, MidY = (CY + 0.5f) * ash::esm::kCellSize;
-	World->SpawnActor<APlayerStart>(Position({MidX, MidY, FMath::Max(GroundRaw * ash::esm::kLandHeightScale, 0.f) + 300.f}, S), FRotator::ZeroRotator);
+	// Start where the game starts outdoors: the Census Office exit into town ("CharGen Exit Door", past the captain; the
+	// other exterior door leads to the yard whose way back in needs the ring from the barrel),
+	// standing on the stored point. Without it (other data), the middle of the range, a little above the land.
+	bool bStart = false;
+	if (const ash::esm::MergedCell* Office = Db.findInterior("Seyda Neen, Census and Excise Office"))
+		for (const ash::esm::PlacedRef& P : Office->refs)
+			if (P.ref.door && P.ref.door->cell.empty() && ash::esm::toLowerAscii(P.ref.baseId) == "chargen exit door")
+			{
+				const FTransform T = DoorArrival(*P.ref.door);  // as a door arrival: location and facing
+				World->SpawnActor<APlayerStart>(T.GetLocation(), FRotator(0.f, T.Rotator().Yaw, 0.f));
+				bStart = true;
+				break;
+			}
+	if (!bStart)
+	{
+		float GroundRaw = 0.f;
+		if (const ash::esm::MergedLand* CL = Db.findLand(CX, CY); CL && CL->land.hasHeights)
+			GroundRaw = ash::esm::accumulateHeights(CL->land)[32 * ash::esm::kLandVerts + 32];
+		const float MidX = (CX + 0.5f) * ash::esm::kCellSize, MidY = (CY + 0.5f) * ash::esm::kCellSize;
+		World->SpawnActor<APlayerStart>(Position({MidX, MidY, FMath::Max(GroundRaw * ash::esm::kLandHeightScale, 0.f) + 300.f}, S), FRotator::ZeroRotator);
+	}
 	Worlds.Add(World);
 	UE_LOG(LogAshImport, Display, TEXT("World: %d cells in %.0f s, regions %d; %s"), Cells, FPlatformTime::Seconds() - T0, Clock->Regions.Num(), *Stats.ToString());
 }

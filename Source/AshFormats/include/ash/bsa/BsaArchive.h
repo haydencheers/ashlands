@@ -22,7 +22,13 @@ struct BsaEntry {
 
 class ASH_API BsaArchive {
 public:
+    BsaArchive() = default;
     ~BsaArchive();
+    // Owns an open file handle: movable, not copyable.
+    BsaArchive(BsaArchive&& o) noexcept;
+    BsaArchive& operator=(BsaArchive&& o) noexcept;
+    BsaArchive(const BsaArchive&) = delete;
+    BsaArchive& operator=(const BsaArchive&) = delete;
     // Reads the directory only; file data is read on demand.
     bool open(const std::string& path, std::string& err);
 

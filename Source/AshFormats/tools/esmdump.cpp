@@ -215,6 +215,34 @@ int main(int argc, char** argv) {
     if (cmd == "cells") return cmdCells(argv[2]);
     if (cmd == "cell" && argc >= 4) return cmdCell(argv[2], argv[3]);
     if (cmd == "refnums" && argc >= 4) return cmdRefnums(argv[2], argv[3]);
+    if (cmd == "records" && argc >= 4) {
+        // records <esm> <TYPE> [id substring] [max]: every subrecord of matching records, as text when
+        // printable, otherwise hex (first 64 bytes).
+        EsmFile f;
+        EsmError e;
+        if (!f.load(argv[2], e)) return 1;
+        const std::string type = argv[3];
+        const std::string filter = argc >= 5 ? toLowerAscii(argv[4]) : "";
+        int max = argc >= 6 ? std::atoi(argv[5]) : 20, shown = 0;
+        for (const Record& r : f.records()) {
+            if (fourccToString(r.tag) != type) continue;
+            if (!filter.empty() && toLowerAscii(r.id()).find(filter) == std::string::npos) continue;
+            if (shown++ >= max) break;
+            std::printf("%s '%s' flags=0x%x\n", type.c_str(), std::string(r.id()).c_str(), r.flags);
+            for (const Subrecord& s : r.subrecords()) {
+                bool text = !s.data.empty();
+                for (size_t i = 0; i < s.data.size(); ++i) {
+                    uint8_t c = s.data[i];
+                    if (!(c >= 32 && c < 127) && !(c == 0 && i + 1 == s.data.size())) { text = false; break; }
+                }
+                std::printf("  %s (%zu) ", fourccToString(s.tag).c_str(), s.data.size());
+                if (text) std::printf("\"%s\"", std::string(s.str()).c_str());
+                else for (size_t i = 0; i < s.data.size() && i < 64; ++i) std::printf("%02x ", s.data[i]);
+                std::printf("\n");
+            }
+        }
+        return 0;
+    }
     if (cmd == "heights" && argc >= 7) {
         // heights <esm> <cellX> <cellY> <vx> <vy>: world heights (raw * scale) in a 7x7 window.
         std::string err;

@@ -175,3 +175,59 @@ Positions are baked to root space except for skinned parts. Over all files this 
 - Alpha property flag bits (blend modes, alpha test).
 - Billboard node modes.
 - Particle controller fields marked `u8`/`u16`/`u32` with no name.
+
+## 11. Actor assembly (skeletons, body parts, reference pose)
+
+Code: `ash/nif/NifSkeleton.h` (skeleton and model builder), `ash/esm/Actors.h` (which parts an NPC wears). Tests: `tests/test_actor.cpp`.
+
+### 11.1 Skeletons and body part attachment
+
+- **Creatures:** one file holds the skeleton (every NiNode) and skinned shapes bound to it by bone name. Some rigid shapes hang under bone nodes.
+- **NPCs:** the skeleton is a shared file. Body parts are separate files, one per slot (spec/esm.md §4.3–§4.4).
+  - `meshes\base_anim.nif` is used for humanoid races.
+  - `meshes\base_animkna.nif` is used for beast races. It is the only one with a `Tail` node.
+  - An NPC with its own MODL uses that file instead (I).
+- **Stored pose (O):** both skeleton files store an animated pose, not a bind pose. The legs are asymmetric (`Bip01 R Calf` is 6 units further forward than the left), and upper arm and forearm parts do not meet at the elbow.
+- **Attachment nodes (O):** `base_anim.nif` has a node per slot under the matching biped bone: `Head`, `Neck`, `Chest`, `Groin`, `Left Hand`, `Right Wrist`, `Left Forearm`, `Right Upper Arm`, `Left Clavicle`, `Shield`, `Weapon`, and so on. Each carries a low-poly placeholder shape, `Tri <node>`. The full mapping from slot to node is `ash::esm::slotAttachNode`. All of these nodes exist in both skeletons (`npc_slot_nodes_exist_in_skeletons`).
+- **Rigid parts (I, supported):** the part's vertices are placed by the part file's whole node chain, **including its root transform**, below the attach node. Against the placeholder shapes, the mean vertex distance is 1.6–1.8 units this way, against 2.7–2.9 units without the root transform.
+- **Sides (V, `body_parts_modelled_for_right_side`):** limb parts are modelled for the **right** side. On a left attach node, mirror x in the part frame (after the part's own chain, before the attach node's transform), and reverse the triangle order to keep the faces pointing out.
+  - Oracle: forearm and wrist parts share seam vertices when assembled correctly.
+  - Over 19 race/sex combinations, the right side unmirrored shares 190 seam vertices, against 0 mirrored.
+  - The left side mirrored shares 190, against 0 unmirrored.
+- **Shields (I):** shields have no right-side counterpart and are not mirrored.
+- **Multi-slot skinned files (O):** one file can serve several slots.
+  - `B_N_<race>_<sex>_Skins.nif` holds the chest and both hands: `Tri Chest`, `Tri Left Hand 0..2` and `Tri Right Hand 0..2`.
+  - For a slot, only shapes named `Tri <attach node>…` are used, if the file has any. Otherwise the whole file is used.
+  - Single-part files name their one shape freely.
+
+### 11.2 Reference pose
+
+NiSkinData bone transforms map the shape's skin space to bone space (§8). The skin space is a rigid offset from the skeleton root that the file does not state. The NiSkinData overall transform is the identity in the files checked. So the bind pose is known only relative to the other bones of the same skin.
+
+The reference pose is built by visiting bones parents first:
+1. A bone used by a skin whose frame is already known: `refPose = frame · inverse(boneFromMesh)`, which is the bind pose.
+2. The first bone of a skin whose frame is not yet known: `refPose = parentRef · storedLocal`, and the skin's frame becomes `refPose · boneFromMesh`. The skin joins its parent at the stored joint.
+3. Any other bone: `refPose = parentRef · storedLocal`.
+
+Skinned vertices are then evaluated at the reference pose (linear blend). Rigid parts use their attach node's reference pose.
+
+**Consistency (V, `skinned_models_build_from_own_skeleton`):**
+- All 510 skinned files (2,565 skinned shapes, excluding `meshes\b\`) build on their own skeleton with every skin bone found.
+- Within every skin, `refPose[b] · boneFromMesh[b]` agrees for all bones (spread < 0.5 units, worst 0.00). So all skins of a file share one bind.
+
+**Result:** NPCs stand in the T-pose of the skin bind (arms out). Creatures stand in their bind pose. Animation replaces this pose.
+
+### 11.3 Dressing an NPC (`ash::esm::resolveNpc`)
+
+1. **Skeleton:** as in §11.1. Race height and weight (RADT) become a scale (I): height along z, weight along x and y.
+2. **Skin:** for each body part index, take this race's skin part (BYDT type 0, not vampire, not `.1st`) for the NPC's sex.
+   - If that sex has none, fall back to the other sex (I).
+   - Head and hair come from the NPC's BNAM and KNAM.
+   - The skin fills the slots of its part (hand → slots 6 and 7, and so on). Skirt and shield are worn-only slots.
+3. **Clothing and armour (I):** take the first inventory item of each clothing or armour type. Its parts replace the skin in their slots. Layering order:
+   - clothing first (shirt, pants, shoes, gloves, skirt, belt, robe, amulet, ring);
+   - then armour (greaves, boots, cuirass, pauldrons, bracers, gauntlets, helmet, shield).
+   - Female NPCs use CNAM where present.
+4. **Check (V, `npcs_resolve_and_assemble`):** all 3,041 NPCs resolve and assemble, giving 63,826 parts, with 0 missing files, 0 unknown bones and 0 empty models.
+
+Not yet modelled: beast races' restrictions on footwear and helmets, weapons in hand, and equipment chosen by condition or value.

@@ -173,6 +173,7 @@ std::vector<MeshPart> extractMeshes(const NifFile& nif, const ExtractOptions& op
                 const auto* sd = nif.get<NiSkinData>(si->data);
                 if (sd && nif.block(si->data)->type == BlockType::NiSkinData && sd->bones.size() == si->bones.size()) {
                     part.skinned = true;
+                    part.skin.skinFromRoot = Transform::fromStored(sd->rotation, sd->translation, sd->scale, opts.convention);
                     part.skin.vertexWeights.resize(part.positions.size());
                     for (size_t b = 0; b < si->bones.size(); ++b) {
                         const auto* bone = nif.get<NiAVObject>(si->bones[b]);

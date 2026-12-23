@@ -43,6 +43,7 @@ struct MeshMaterial {
 struct MeshSkin {
     std::vector<std::string> boneNames;
     std::vector<Transform> boneFromMesh;   // NiSkinData per-bone transform
+    Transform skinFromRoot;                // NiSkinData overall transform: skeleton-root space → skin (mesh) space (spec §8)
     // Per vertex, up to N (bone, weight) pairs.
     std::vector<std::vector<std::pair<uint16_t, float>>> vertexWeights;
 };

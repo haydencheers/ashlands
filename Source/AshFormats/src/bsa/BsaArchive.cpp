@@ -1,5 +1,6 @@
 #include "ash/bsa/BsaArchive.h"
 
+#include <utility>
 #include <cstring>
 
 namespace ash::bsa {
@@ -25,6 +26,21 @@ uint64_t fileSize(std::FILE* f) {
 
 BsaArchive::~BsaArchive() {
     if (file_) std::fclose(file_);
+}
+
+BsaArchive::BsaArchive(BsaArchive&& o) noexcept { *this = std::move(o); }
+
+BsaArchive& BsaArchive::operator=(BsaArchive&& o) noexcept {
+    if (this != &o) {
+        if (file_) std::fclose(file_);
+        path_ = std::move(o.path_);
+        file_ = o.file_;
+        o.file_ = nullptr;
+        version_ = o.version_;
+        entries_ = std::move(o.entries_);
+        index_ = std::move(o.index_);
+    }
+    return *this;
 }
 
 std::string BsaArchive::normalize(std::string_view p) {

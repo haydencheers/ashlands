@@ -194,6 +194,8 @@ void BuildTerrain(FBuilder& B, UTexture* DefaultArray, UTexture* DefaultIndex)
 UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArray, UTexture* DefaultIndex)
 {
 	UMaterial* M = NewObject<UMaterial>(Package, Name, RF_Public | RF_Standalone);
+	// Mesh masters also serve skinned actors (creatures, NPCs).
+	if (Kind != EKind::Terrain) M->bUsedWithSkeletalMesh = true;
 	FBuilder B{M};
 	if (Kind == EKind::Terrain) BuildTerrain(B, DefaultArray, DefaultIndex);
 	else BuildMesh(B, Kind);

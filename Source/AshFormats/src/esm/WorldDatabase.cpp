@@ -41,6 +41,11 @@ bool WorldDatabase::addFile(const std::string& path, std::string& err) {
                 if (decodeLandTexture(r, t)) landTextures_[{fileIndex, t.index}] = std::move(t);
                 break;
             }
+            case fourcc("RACE"): {
+                RaceData rd;
+                if (decodeRace(r, rd)) races_[toLowerAscii(rd.id)] = std::move(rd);
+                break;
+            }
             case fourcc("REGN"): {
                 Region g;
                 if (decodeRegion(r, g)) regions_[toLowerAscii(g.id)] = std::move(g);
@@ -86,6 +91,11 @@ void WorldDatabase::mergeCell(Cell&& cell, uint16_t fileIndex) {
 const BaseObject* WorldDatabase::findBase(std::string_view id) const {
     auto it = bases_.find(toLowerAscii(id));
     return it == bases_.end() ? nullptr : &it->second;
+}
+
+const RaceData* WorldDatabase::findRace(std::string_view id) const {
+    auto it = races_.find(toLowerAscii(id));
+    return it == races_.end() ? nullptr : &it->second;
 }
 
 const MergedCell* WorldDatabase::findInterior(std::string_view name) const {

@@ -57,6 +57,7 @@ public:
     const std::vector<std::unique_ptr<EsmFile>>& files() const { return files_; }
 
     const BaseObject* findBase(std::string_view id) const;
+    const RaceData* findRace(std::string_view id) const;
     const MergedCell* findInterior(std::string_view name) const;
     const MergedCell* findExterior(int32_t x, int32_t y) const;
     const MergedLand* findLand(int32_t x, int32_t y) const;
@@ -68,6 +69,7 @@ public:
     const std::map<std::pair<int32_t, int32_t>, MergedCell>& exteriors() const { return exteriors_; }
     const std::map<std::pair<int32_t, int32_t>, MergedLand>& lands() const { return lands_; }
     const std::unordered_map<std::string, Region>& regions() const { return regions_; }
+    const std::unordered_map<std::string, RaceData>& races() const { return races_; }
     // Land textures keyed by (source file, LTEX index), in load order.
     const std::map<std::pair<uint16_t, uint32_t>, LandTexture>& landTextures() const { return landTextures_; }
 
@@ -82,6 +84,7 @@ private:
     std::map<std::pair<int32_t, int32_t>, MergedCell> exteriors_;
     std::map<std::pair<int32_t, int32_t>, MergedLand> lands_;
     std::unordered_map<std::string, Region> regions_;
+    std::unordered_map<std::string, RaceData> races_;
     // (file index, LTEX index) -> texture
     std::map<std::pair<uint16_t, uint32_t>, LandTexture> landTextures_;
 };

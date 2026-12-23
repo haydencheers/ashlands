@@ -3,6 +3,7 @@
 //   nifsurvey types   <bsa>...        heuristic histogram of block type names (length-prefixed strings)
 //   nifsurvey extract <bsa> <path> <out>   write one archived file to disk for hex inspection
 //   nifsurvey find    <bsa>... <TypeName>  list files whose bytes contain the given type name
+#include <cmath>
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -246,6 +247,132 @@ int main(int argc, char** argv) {
             }
         std::fclose(f);
         std::printf("%s %ux%u alpha=%d\n", path.c_str(), img.width, img.height, int(img.hasAlpha));
+        return 0;
+    }
+
+    if (cmd == "attach" && argc >= 6) {
+        // attach <bsa> <skeleton.nif> <attachNode> <part.nif>: compares the skeleton's placeholder geometry under
+        // <attachNode> (in that node's local space) with the part file's vertices under several hypotheses
+        // (part root transform applied or not, mirrored in x or not). Mean nearest-vertex distance per hypothesis.
+        BsaArchive a;
+        if (!a.open(argv[2], err)) return 1;
+        auto load = [&](const char* p, ash::nif::NifFile& n) {
+            const BsaEntry* e = a.find(p);
+            ash::nif::NifError ne;
+            return e && a.read(*e, bytes, err) && n.parse(bytes.data(), bytes.size(), ne);
+        };
+        ash::nif::NifFile skel, part;
+        if (!load(argv[3], skel) || !load(argv[5], part)) { std::printf("load failed\n"); return 1; }
+        using namespace ash::nif;
+        auto world = computeRootTransforms(skel, MatrixConvention::AsStored);
+        int node = -1;
+        for (size_t i = 0; i < skel.blocks().size(); ++i)
+            if (auto* av = dynamic_cast<const NiAVObject*>(skel.blocks()[i].get()); av && av->name == argv[4] && skel.blocks()[i]->type == BlockType::NiNode) node = int(i);
+        if (node < 0) { std::printf("node not found\n"); return 1; }
+        ExtractOptions o; o.bakeTransforms = true; o.includeCollision = false; o.includeHidden = true;
+        std::vector<Vec3> ph;
+        Transform inv = world[size_t(node)].inverse();
+        for (auto& p : extractMeshes(skel, o))
+            if (p.path.find(std::string("/") + argv[4] + "/") != std::string::npos)
+                for (auto& v : p.positions) ph.push_back(inv.apply(v));
+        ExtractOptions raw; raw.bakeTransforms = false; raw.includeCollision = false;
+        auto parts = extractMeshes(part, raw);
+        std::printf("placeholder verts %zu, part shapes %zu\n", ph.size(), parts.size());
+        if (ph.empty()) return 0;
+        for (int useRoot = 0; useRoot < 3; ++useRoot)
+            for (int mirror = 0; mirror < 2; ++mirror) {
+                std::vector<Vec3> pv;
+                for (auto& p : parts) {
+                    Transform t = useRoot == 0 ? Transform{} : useRoot == 1 ? p.toRoot : Transform::fromAV(*static_cast<const NiAVObject*>(part.block(part.roots()[0])), MatrixConvention::AsStored).inverse() * p.toRoot;
+                    for (auto& v : p.positions) { Vec3 w = t.apply(v); if (mirror) w[0] = -w[0]; pv.push_back(w); }
+                }
+                double sum = 0;
+                for (auto& q : ph) {
+                    double best = 1e30;
+                    for (auto& w : pv) { double dx = q[0]-w[0], dy = q[1]-w[1], dz = q[2]-w[2]; best = std::min(best, dx*dx+dy*dy+dz*dz); }
+                    sum += std::sqrt(best);
+                }
+                std::printf("  %-28s mirrorX=%d  mean dist %.3f\n", useRoot == 0 ? "shape local only" : useRoot == 1 ? "full chain incl. part root" : "chain excl. part root", mirror, sum / double(ph.size()));
+            }
+        return 0;
+    }
+
+    if (cmd == "seam" && argc >= 8) {
+        // seam <bsa> <skeleton.nif> <nodeA> <partA.nif> <nodeB> <partB.nif>: attaches both parts to their skeleton
+        // nodes (part file chain including its root) and counts A's vertices that coincide (< 0.05 units) with a
+        // vertex of B, for each choice of mirroring x in the part frame. Prints the attach nodes' determinants.
+        BsaArchive a;
+        if (!a.open(argv[2], err)) return 1;
+        using namespace ash::nif;
+        auto load = [&](const char* p, NifFile& n) {
+            const BsaEntry* e = a.find(p);
+            NifError ne;
+            return e && a.read(*e, bytes, err) && n.parse(bytes.data(), bytes.size(), ne);
+        };
+        NifFile skel, pa, pb;
+        if (!load(argv[3], skel) || !load(argv[5], pa) || !load(argv[7], pb)) { std::printf("load failed\n"); return 1; }
+        auto world = computeRootTransforms(skel, MatrixConvention::AsStored);
+        auto nodeWorld = [&](const char* name, Transform& out) {
+            for (size_t i = 0; i < skel.blocks().size(); ++i)
+                if (skel.blocks()[i]->type == BlockType::NiNode && static_cast<const NiAVObject*>(skel.blocks()[i].get())->name == name) { out = world[i]; return true; }
+            return false;
+        };
+        auto det = [](const Mat3& m) { return m[0]*(m[4]*m[8]-m[5]*m[7]) - m[1]*(m[3]*m[8]-m[5]*m[6]) + m[2]*(m[3]*m[7]-m[4]*m[6]); };
+        Transform na, nb;
+        if (!nodeWorld(argv[4], na) || !nodeWorld(argv[6], nb)) { std::printf("node not found\n"); return 1; }
+        std::printf("det(%s)=%.3f det(%s)=%.3f\n", argv[4], det(na.rotation), argv[6], det(nb.rotation));
+        auto verts = [&](const NifFile& n, const Transform& node, bool mirror) {
+            ExtractOptions o; o.bakeTransforms = false; o.includeCollision = false;
+            std::vector<Vec3> out;
+            for (auto& p : extractMeshes(n, o))
+                for (auto& v : p.positions) { Vec3 w = p.toRoot.apply(v); if (mirror) w[0] = -w[0]; out.push_back(node.apply(w)); }
+            return out;
+        };
+        for (int ma = 0; ma < 2; ++ma)
+            for (int mb = 0; mb < 2; ++mb) {
+                auto va = verts(pa, na, ma), vb = verts(pb, nb, mb);
+                int hit = 0;
+                for (auto& p : va)
+                    for (auto& q : vb) { float dx = p[0]-q[0], dy = p[1]-q[1], dz = p[2]-q[2]; if (dx*dx+dy*dy+dz*dz < 0.0025f) { ++hit; break; } }
+                std::printf("  mirrorA=%d mirrorB=%d: %d of %zu A-vertices on B\n", ma, mb, hit, va.size());
+            }
+        return 0;
+    }
+
+    if (cmd == "bind" && argc >= 5) {
+        // bind <bsa> <skeleton.nif> <skinned.nif>: for every bone of every skinned shape, the bind position
+        // inverse(boneFromMesh) next to the skeleton's stored (posed) root-space position of the same name.
+        BsaArchive a;
+        if (!a.open(argv[2], err)) return 1;
+        using namespace ash::nif;
+        auto load = [&](const char* p, NifFile& n) {
+            const BsaEntry* e = a.find(p);
+            NifError ne;
+            return e && a.read(*e, bytes, err) && n.parse(bytes.data(), bytes.size(), ne);
+        };
+        NifFile skel, sk;
+        if (!load(argv[3], skel) || !load(argv[4], sk)) { std::printf("load failed\n"); return 1; }
+        auto world = computeRootTransforms(skel, MatrixConvention::AsStored);
+        std::map<std::string, Transform> byName;
+        for (size_t i = 0; i < skel.blocks().size(); ++i)
+            if (skel.blocks()[i]->type == BlockType::NiNode) byName[static_cast<const NiAVObject*>(skel.blocks()[i].get())->name] = world[i];
+        ExtractOptions o; o.includeCollision = false;
+        for (auto& p : extractMeshes(sk, o)) {
+            if (!p.skinned) continue;
+            std::printf("%s (toRoot t=%.2f %.2f %.2f)\n", p.name.c_str(), p.toRoot.translation[0], p.toRoot.translation[1], p.toRoot.translation[2]);
+            for (size_t b = 0; b < p.skin.boneNames.size(); ++b) {
+                Transform bind = p.skin.skinFromRoot.inverse() * p.skin.boneFromMesh[b].inverse();
+                auto it = byName.find(p.skin.boneNames[b]);
+                std::printf("  %-22s bind (%7.2f %7.2f %7.2f)", p.skin.boneNames[b].c_str(), bind.translation[0], bind.translation[1], bind.translation[2]);
+                if (it != byName.end()) {
+                    const Mat3& r1 = bind.rotation; const Mat3& r2 = it->second.rotation;
+                    double tr = 0; for (int i = 0; i < 3; ++i) for (int j = 0; j < 3; ++j) tr += r1[i*3+j] * r2[i*3+j];
+                    double ang = std::acos(std::clamp((tr - 1) / 2, -1.0, 1.0)) * 180 / 3.14159265;
+                    std::printf("  stored (%7.2f %7.2f %7.2f) rotdiff %5.1f deg", it->second.translation[0], it->second.translation[1], it->second.translation[2], ang);
+                }
+                std::printf("\n");
+            }
+        }
         return 0;
     }
 

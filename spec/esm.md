@@ -73,6 +73,70 @@ Layout: `f32 weight`, `i32 value`, `i32 time`, `i32 radius`, `u8 r, g, b, a`, `u
 - **I:** the meanings. `time = -1` appears on non-carryable lights, which suggests infinite duration. `radius` takes values like 200 and 500. The colour byte order is RGBA: "big blue light" is `00 00 ff 00`.
 - **Flags (I, from public modding knowledge, to be checked visually):** 0x001 dynamic, 0x002 can carry, 0x004 negative, 0x008 flicker, 0x010 fire, 0x020 off by default, 0x040 flicker slow, 0x080 pulse, 0x100 pulse slow. The importer skips negative lights and hides off-by-default lights.
 
+### 4.1 NPC_ (non-player characters)
+
+| Sub | Layout | Conf |
+|---|---|---|
+| NAME, FNAM | ID, display name | O |
+| RNAM | Race ID (RACE record) | O |
+| CNAM | Class ID | O |
+| ANAM | Faction ID (may be empty) | O / I |
+| BNAM, KNAM | Head and hair body part IDs (BODY records) | O / V (test) |
+| MODL | Optional (277 of 3,049). Replaces the shared skeleton (I) | O |
+| FLAG (4) | `u32` flags. **0x1 female (V)**. Others from public modding knowledge (I): 0x2 essential, 0x4 respawn, 0x10 auto-calculated stats, 0x400 / 0x800 skeleton / metal blood | O |
+| NPDT | 12 bytes (auto-calculated stats) or 52 bytes (full stats); not used yet | O |
+| NPCO (36) | `i32 count`, then a 32-byte NUL-padded item ID. One per inventory entry | O |
+| NPCS (32) | Spell ID, 32 bytes NUL-padded | O |
+| AIDT, AI_W, AI_T, AI_F, AI_E, CNDT, DODT, DNAM | AI settings and travel destinations; not used yet | O |
+
+**Female flag (V, `npc_female_flag_matches_head_part`):** FLAG bit 0 matches the female bit of the NPC's head body part for all 3,041 NPCs in the masters, with 0 disagreements.
+
+### 4.2 CREA (creatures)
+
+Same layout family as NPC_: NAME, MODL (the creature's own skinned model, which is also its skeleton), FNAM, NPDT (96 bytes of stats), FLAG, NPCO, NPCS, AI*, SCRI, CNAM (a creature whose sounds this one uses, I), XSCL (`f32` scale, 42 records).
+
+**FLAG (O, consistent across samples; meanings I):** 0x10 swims (slaughterfish), 0x20 flies (cliff racer, netch), 0x40 walks (mudcrab, rat, guar), 0x1 biped and 0x4 uses weapon and shield (dremora: 0x0D). 0x8 is set on every sample checked. The importer rests walkers on the ground and leaves swimmers and fliers at their stored height.
+
+### 4.3 BODY (body parts)
+
+| Sub | Layout | Conf |
+|---|---|---|
+| NAME | ID, e.g. `b_n_dark elf_m_forearm` | O |
+| MODL | Mesh, relative to `meshes\`. Chest and hands of a race share one skinned file (`B_N_<race>_<sex>_Skins.nif`) | O |
+| FNAM | Race ID the part belongs to | O |
+| BYDT (4) | `u8 part`, `u8 vampire`, `u8 flags` (0x1 female, 0x2 not playable, I), `u8 type` (0 skin, 1 clothing, 2 armour) | O |
+
+**Part index (O from the Dark Elf male set; V for the slots used by clothing, §4.4):** 0 head, 1 hair, 2 neck, 3 chest, 4 groin, 5 hand, 6 wrist, 7 forearm, 8 upper arm, 9 foot, 10 ankle, 11 knee, 12 upper leg, 13 clavicle, 14 tail. IDs ending in `.1st` are first-person variants.
+
+### 4.4 CLOT / ARMO equipment slots
+
+After the data (CTDT 12 bytes / AODT 24 bytes, whose first `i32` is the item type), each covered slot is an `INDX` (`u8 slot`) followed by `BNAM` (male body part ID) and optionally `CNAM` (female). An empty ID hides that slot (I).
+
+**Slot table (V, `wearable_slots_match_body_part_indices`: 1,491 of 1,491 references carry the expected body part index):**
+
+| Slot | Part | Slot | Part | Slot | Part |
+|---|---|---|---|---|---|
+| 0 head | head | 9 left wrist | wrist | 18 left ankle | ankle |
+| 1 hair | hair | 10 shield | **wrist (O)** | 19 right knee | knee |
+| 2 neck | neck | 11 right forearm | forearm | 20 left knee | knee |
+| 3 chest (cuirass) | chest | 12 left forearm | forearm | 21 right upper leg | upper leg |
+| 4 groin | groin | 13 right upper arm | upper arm | 22 left upper leg | upper leg |
+| 5 skirt | groin | 14 left upper arm | upper arm | 23 right pauldron | clavicle |
+| 6 right hand | hand | 15 right foot | foot | 24 left pauldron | clavicle |
+| 7 left hand | hand | 16 left foot | foot | 25 weapon | none |
+| 8 right wrist | wrist | 17 right ankle | ankle | 26 tail | tail |
+
+**Item types (I, public modding knowledge):** clothing 0 pants, 1 shoes, 2 shirt, 3 belt, 4 robe, 5 right glove, 6 left glove, 7 skirt, 8 ring, 9 amulet. Armour 0 helmet, 1 cuirass, 2 left pauldron, 3 right pauldron, 4 greaves, 5 boots, 6 left gauntlet, 7 right gauntlet, 8 shield, 9 left bracer, 10 right bracer.
+
+### 4.5 RACE
+
+RADT (140 bytes): 7 × (`i32 skill`, `i32 bonus`), 8 × (`i32 male`, `i32 female`) attributes, then `f32 height[2]`, `f32 weight[2]` (male, female) at +120, and `u32 flags` at +136. **Flags:** 0x1 playable (I), **0x2 beast (V: set on exactly Argonian and Khajiit, `race_beast_flag`)**. Also DESC (description) and NPCS (racial spells).
+
+### 4.6 LEVC / LEVI (leveled lists)
+
+DATA (`u32` flags, I: 0x1 calculate from all levels ≤ player, 0x2 each item), NNAM (`u8` chance none, percent), INDX (`u32` entry count), then per entry CNAM (LEVC) or INAM (LEVI) with an ID, followed by INTV (`u16` level) (O).
+
+
 ## 5. CELL
 
 ### 5.1 Header subrecords

@@ -6,6 +6,10 @@
 #include "ash/bsa/BsaArchive.h"
 #include "ash/esm/WorldDatabase.h"
 #include "ash/nif/NifScene.h"
+#include "ash/nif/NifSkeleton.h"
+#include "ash/esm/Ground.h"
+
+#include <memory>
 
 #include <map>
 #include <string>
@@ -14,6 +18,8 @@ class UMaterial;
 class UMaterialInterface;
 class UPackage;
 class UStaticMesh;
+class USkeletalMesh;
+class USkeleton;
 class UTexture2D;
 class UTexture2DArray;
 class UWorld;
@@ -34,6 +40,7 @@ struct FAshImportStats
 {
 	int32 Textures = 0, MissingTextures = 0, Materials = 0, Meshes = 0, EmptyMeshes = 0, FailedMeshes = 0;
 	int32 Actors = 0, SkippedRefs = 0, Lights = 0, TerrainCells = 0;
+	int32 SkeletalMeshes = 0, Npcs = 0, Creatures = 0, ActorWarnings = 0;
 	FString ToString() const;
 };
 
@@ -46,6 +53,9 @@ public:
 	UTexture2D* ImportTexture(const std::string& NameAsReferenced);
 	UMaterialInterface* GetMeshMaterial(const ash::nif::MeshMaterial& Material);
 	UStaticMesh* ImportStaticMesh(const std::string& ModelPath);  // relative to meshes\
+	// Skinned actors (docs/importer.md "Actors"): one skeletal mesh per creature model and per NPC.
+	USkeletalMesh* ImportCreature(const ash::esm::BaseObject& Creature);
+	USkeletalMesh* ImportNpc(const ash::esm::BaseObject& Npc);
 
 	// Builds a level for an interior cell or a rectangle of exterior cells (inclusive).
 	UWorld* ImportInterior(const FString& CellName);
@@ -62,6 +72,9 @@ private:
 	void PlaceCellRefs(UWorld* World, const ash::esm::MergedCell& Cell, const FString& Folder);
 	UStaticMesh* BuildStaticMesh(const FString& PackageName, const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision);
 	UStaticMesh* BuildTerrainCell(int32 X, int32 Y);
+	USkeletalMesh* BuildSkeletalMesh(const FString& PackageName, const ash::nif::SkinnedModel& Model, const FString& SkeletonName);
+	bool LoadNif(const std::string& ModelPath, ash::nif::NifFile& Out);
+	void SnapActorsToGround(UWorld* World);
 	void EnsureMasterMaterials();
 	void EnsureLandTextureArray();
 	UTexture2D* MakeLandIndexTexture(int32 X, int32 Y);
@@ -76,6 +89,12 @@ private:
 	TMap<FString, UMaterialInterface*> Materials;  // by material key
 	TMap<FString, UStaticMesh*> Meshes;            // by normalized model path (null = nothing to import)
 	TSet<UStaticMesh*> EditorOnlyMeshes;           // EditorMarker geometry: hidden in game, collides
+	TMap<FString, USkeletalMesh*> SkeletalMeshes;  // by creature model path or NPC id (null = failed)
+	TMap<FString, USkeleton*> Skeletons;           // by skeleton asset name
+	// Ground for resting actors (spec-free geometry query, docs/importer.md "Actors"); reset per level.
+	ash::esm::GroundQuery Ground;
+	TMap<FString, std::shared_ptr<ash::esm::GroundMesh>> GroundMeshes;  // by mesh key
+	TArray<TPair<class ASkeletalMeshActor*, std::array<float, 3>>> PendingSnap;  // actor, stored position
 	TArray<UPackage*> Packages;                    // to save
 	TArray<UWorld*> Worlds;
 

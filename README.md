@@ -37,10 +37,12 @@ Other `esmdump` commands:
 - `refnums <master> <plugin>`
 - `framing`
 - `heights <esm> <cellX> <cellY> <vx> <vy>` (terrain heights around a vertex)
+- `records <esm> <TYPE> [id substring] [max]` (every subrecord of matching records, as text or hex)
 
 `nifsurvey` commands (observation and diagnostics):
 - whole archives: `headers`, `types`, `parse`, `dds` (DDS header survey)
 - one file: `blocks`, `skin`, `nodes`, `bounds`, `parts` (mesh parts with flags and materials; `ASH_VC=1` for vertex-colour stats, `ASH_WIND=1` for winding vs normals), `extract <bsa> <path> <out>`
+- actors: `attach`, `seam` and `bind` (the body part attachment, mirroring and bind-pose experiments behind spec/nif.md §11)
 - textures: `ls <bsa> <substring>`, `texsizes <Data Files> <names...>`, `texbmp <Data Files> <name> <out.bmp>`
 
 ## Unreal project and importer

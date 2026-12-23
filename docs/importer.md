@@ -32,8 +32,9 @@ Headless (recommended). From PowerShell, because Git Bash rewrites `/Game/...` a
 In the editor, the console commands `Ash.ImportExterior x0 y0 x1 y1`, `Ash.ImportInterior <name>` and `Ash.ImportMesh <path>` do the same.
 
 Re-importing overwrites assets. Seyda Neen (3×3 cells) takes about 18 s and gives:
-- 1,718 objects, 69 lights, 188 meshes, 198 textures and 218 materials;
-- 74 references skipped (actors and logic markers).
+- 1,718 objects, 69 lights, 188 static meshes, 361 textures and 383 materials;
+- 15 NPCs and 58 creatures from 19 skeletal meshes;
+- 1 reference skipped (a logic marker).
 
 **Automated visual check.** Run the game on a level, script the camera, and save a screenshot:
 
@@ -50,6 +51,7 @@ Re-importing overwrites assets. Seyda Neen (3×3 cells) takes about 18 s and giv
 | Texture (`textures\...`, via `resolveTexture`) | `Textures/<path>` UTexture2D, BGRA8 source, sRGB, Unreal-generated mips | Missing textures are logged and left empty |
 | NIF material | `Materials/MI_<texture>_<o\|m\|t>_<hash>` instance of a master (§4) | Key: texture, blend mode, vertex colours, diffuse, emissive, alpha, threshold |
 | NIF file | `Meshes/<path>` UStaticMesh, all visible non-skinned shapes baked to root space, one slot per material | Collision: §5 |
+| NPC / creature | `Actors/NPC/<id>` or `Actors/Creatures/<path>` USkeletalMesh, plus `Actors/Skeletons/SK_<name>` USkeleton | §8 |
 | LAND | `Terrain/Cells/SM_Land_<x>_<y>` + `Terrain/Materials/MI_Land_<x>_<y>` + `Terrain/Index/T_LandIndex_<x>_<y>` | §7 |
 | All LTEX | `Terrain/T_LandTextures` Texture2DArray, 256×256, slot 0 = `_land_default`, then load order | 2 textures are missing from the data and show grey: `Tx_MA_sandstone02`, `tx_lavacrust00` |
 | Cell | Level with AStaticMeshActors (label = base ID, folder `Cell_x_y/<type>`), APointLights, and environment actors | |
@@ -77,7 +79,7 @@ Masked and translucent materials are two-sided **(guess)**.
 ## 5. Meshes and collision
 
 **Shapes included:** visible, non-skinned `NiTriShape`s.
-- Skinned shapes (NPCs, creatures) are skipped. Skeletal meshes come in a later phase.
+- Skinned shapes are skipped here. Actors are skeletal meshes (§8).
 - Hidden shapes (AV flag bit 0) are skipped.
 - Particles are skipped.
 
@@ -110,7 +112,50 @@ Masked and translucent materials are two-sided **(guess)**.
 - A translucent plane at height −10 units (spec/units.md §3), covering the imported area plus one cell around it.
 - Textured with the first frame of `water\water00`.
 
-## 8. Lights and environment
+## 8. Actors (NPCs and creatures)
+
+**Which actors:**
+- NPC and creature references become `ASkeletalMeshActor`s, in the `Cell_x_y/Actors` folder.
+- **Leveled creature lists** resolve to the lowest-level entry **(guess)**. This shows what the list can hold. Real spawning by player level comes with gameplay.
+
+**Meshes and skeletons:**
+- **Creatures:** one skeletal mesh per model (`Actors/Creatures/<path>`). The model file is its own skeleton.
+- **NPCs:** one skeletal mesh per NPC (`Actors/NPC/<id>`). It is assembled from the shared skeleton, race body parts, head, hair, clothing and armour (spec/nif.md §11.3).
+- One `USkeleton` per skeleton source (`Actors/Skeletons/SK_<name>`). All humanoid NPCs share `SK_base_anim`, so animations can be shared later.
+- **Bones:**
+  - A synthetic root bone `AshRoot` sits at the actor origin, because Unreal needs a single root.
+  - Every other NiNode is a bone, under its stored name.
+  - Duplicate names get a `#n` suffix. The only case so far is one in `r\guar.nif`.
+
+**Pose:**
+- The reference pose is spec/nif.md §11.2: the skin's bind pose (NPCs in a T-pose), joined to the stored pose at the skin's first bone.
+- There's no animation yet, so actors stand in this pose.
+
+**Rigid and mirrored parts:**
+- Rigid shapes (limbs, heads, hair, most armour) are skinned 100% to their attach node.
+- Left-side rigid parts are mirrored, and their triangles re-wound (spec/nif.md §11.1).
+
+**Scale:** reference scale × creature XSCL, or × race height (z) and weight (x and y) for NPCs **(guess)**.
+
+**Resting on the ground (remaster rule):**
+- The original drops actors onto the ground when a cell loads. Stored heights sit a median of 78 units above the terrain (`actor_heights_vs_terrain`).
+- The importer casts a ray down, from 100 units above the stored position to 1,000 units below it. The ray tests the terrain and the triangles of every static placed in the level (`ash::esm::GroundQuery`), using the collision mesh where one exists.
+- The mesh's lowest reference-pose point is put on the highest hit.
+- This is done geometrically because scene queries return nothing in a commandlet-created world.
+- Swimming and flying creatures (CREA flags 0x10 and 0x20) keep their stored height.
+
+**Materials:** the mesh master materials are flagged as used with skeletal meshes.
+
+**Not yet:**
+- animation (`.kf` files);
+- collision and physics assets;
+- weapons in hand;
+- face and hair colour;
+- first-person meshes;
+- beast-race footwear and helmet rules;
+- vampire heads.
+
+## 9. Lights and environment
 
 **Point lights:**
 - One per LIGH reference with LHDT, skipping negative lights. Off-by-default lights are hidden.
@@ -122,20 +167,23 @@ Masked and translucent materials are two-sided **(guess)**.
 
 **Interiors:** a dim sky light. The cell's AMBI colour is not applied yet.
 
-## 9. Known gaps and next steps
+## 10. Known gaps and next steps
 
-1. **Actors:** NPCs and creatures (skeletal meshes from skinned NIFs, bind pose from NiSkinData, spec/nif.md §8).
+1. **Animation:** idle and movement from the `.kf` files (NiKeyframeController data and text-key ranges), retargeted onto the actor skeletons.
 2. **Doors and activation:** load doors are placed but do nothing yet.
 3. **Light tuning and cell ambient.**
 4. **World scale:** World Partition for the whole map (1,540 land cells). The current levels are plain.
 5. **Water:** animated texture, a proper water material, and interior water levels (CELL WHGT).
 6. **The leak gate (PLAN.md §1):** a check that no generated asset under `Content/Morrowind` ever ships.
 
-## 10. Review checklist (for a fresh pair of eyes)
+## 11. Review checklist (for a fresh pair of eyes)
 
 - [ ] `AshConvert::Rotation`: conjugation and transposition (spec/units.md §2) against `refRotationMatrix` (spec/esm.md §5.3).
 - [ ] Winding (spec/nif.md §8) in both `BuildStaticMesh` and `BuildTerrainCell`.
 - [ ] `MakeLandIndexTexture`: border and neighbour lookup, and row/column orientation against `landTextureAt` (x east, y north).
 - [ ] Terrain material tap offsets: index UV = (floor(uv − 0.5) + offset + 1.5) / 18.
 - [ ] Material key collisions in `GetMeshMaterial` (the hash is in the asset name).
+- [ ] `BuildSkeletalMesh`: bone local transforms (`inverse(parentRef) · ref`) and the conversion of rotation and scale to Unreal.
+- [ ] `SkinnedModelBuilder::build`: frame establishment order (spec/nif.md §11.2) and mirroring of left-side parts.
+- [ ] `resolveNpc`: layering order of clothing and armour, and the fallback to the other sex.
 - [ ] Every **(guess)** above.

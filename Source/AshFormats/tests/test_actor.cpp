@@ -1,0 +1,350 @@
+// Tests for actor assembly (spec/nif.md §11): skeletons, skinned models, body part attachment.
+#include <cmath>
+#include <cstring>
+#include <map>
+
+#include "ash/bsa/BsaArchive.h"
+#include "ash/esm/Actors.h"
+#include "ash/esm/EsmFile.h"
+#include "ash/esm/Ground.h"
+#include "ash/esm/WorldDatabase.h"
+#include "ash/nif/NifFile.h"
+#include "ash/nif/NifScene.h"
+#include "ash/nif/NifSkeleton.h"
+#include "test.h"
+
+using namespace ash::nif;
+using ash::bsa::BsaArchive;
+
+namespace {
+
+struct Archives {
+    std::vector<BsaArchive> list;
+    Archives() {
+        std::string err;
+        for (const char* n : {"Morrowind.bsa", "Tribunal.bsa", "Bloodmoon.bsa"}) {
+            BsaArchive a;
+            if (a.open(ashtest::dataDir() + "/" + n, err)) list.push_back(std::move(a));
+        }
+    }
+    bool load(const std::string& path, NifFile& out) {
+        std::vector<uint8_t> bytes;
+        std::string err;
+        for (auto& a : list)
+            if (const auto* e = a.find(path); e && a.read(*e, bytes, err)) {
+                NifError ne;
+                return out.parse(bytes.data(), bytes.size(), ne);
+            }
+        return false;
+    }
+};
+
+struct BodyPart {
+    std::string id, model, race;
+    uint8_t part = 0, vampire = 0, flags = 0, type = 0;
+};
+
+std::vector<BodyPart> loadBodyParts() {
+    std::vector<BodyPart> out;
+    for (const char* n : {"Morrowind.esm", "Tribunal.esm", "Bloodmoon.esm"}) {
+        ash::esm::EsmFile f;
+        ash::esm::EsmError e;
+        if (!f.load(ashtest::dataDir() + "/" + n, e)) continue;
+        for (const auto& r : f.records()) {
+            if (ash::esm::fourccToString(r.tag) != "BODY") continue;
+            BodyPart b;
+            b.id = std::string(r.id());
+            if (auto s = r.find(ash::esm::fourcc("MODL"))) b.model = std::string(s->str());
+            if (auto s = r.find(ash::esm::fourcc("FNAM"))) b.race = std::string(s->str());
+            if (auto s = r.find(ash::esm::fourcc("BYDT")); s && s->data.size() >= 4) {
+                b.part = s->data[0];
+                b.vampire = s->data[1];
+                b.flags = s->data[2];
+                b.type = s->data[3];
+            }
+            out.push_back(b);
+        }
+    }
+    return out;
+}
+
+int coincident(const std::vector<Vec3>& a, const std::vector<Vec3>& b) {
+    int hit = 0;
+    for (const auto& p : a)
+        for (const auto& q : b) {
+            const float dx = p[0] - q[0], dy = p[1] - q[1], dz = p[2] - q[2];
+            if (dx * dx + dy * dy + dz * dz < 0.0025f) { ++hit; break; }
+        }
+    return hit;
+}
+
+std::vector<Vec3> allPositions(const SkinnedModel& m, const std::string& source) {
+    std::vector<Vec3> out;
+    for (const auto& p : m.parts)
+        if (p.source == source) out.insert(out.end(), p.mesh.positions.begin(), p.mesh.positions.end());
+    return out;
+}
+
+}  // namespace
+
+// Spec §11.1: body part meshes are modelled for the right side; left attachment mirrors x in the part frame.
+// Oracle: forearm and wrist parts share their seam vertices exactly when assembled correctly.
+TEST(body_parts_modelled_for_right_side) {
+    REQUIRE_DATA();
+    Archives ar;
+    NifFile human, beast;
+    CHECK(ar.load("meshes\\base_anim.nif", human));
+    CHECK(ar.load("meshes\\base_animkna.nif", beast));
+    const auto parts = loadBodyParts();
+    std::map<std::string, std::pair<const BodyPart*, const BodyPart*>> byRace;  // race|sex → (forearm, wrist)
+    for (const auto& b : parts) {
+        if (b.type != 0 || b.vampire || (b.part != 6 && b.part != 7)) continue;
+        auto& slot = byRace[b.race + ((b.flags & 1) ? "|f" : "|m")];
+        (b.part == 7 ? slot.first : slot.second) = &b;
+    }
+    int pairs = 0, rightPlain = 0, rightMirror = 0, leftPlain = 0, leftMirror = 0;
+    for (auto& [key, fw] : byRace) {
+        if (!fw.first || !fw.second) continue;
+        NifFile fa, wr;
+        if (!ar.load("meshes\\" + fw.first->model, fa) || !ar.load("meshes\\" + fw.second->model, wr)) continue;
+        const bool isBeast = key.starts_with("Argonian") || key.starts_with("Khajiit");
+        auto seam = [&](const char* side, bool mirror) {
+            SkinnedModelBuilder b;
+            b.setSkeleton(isBeast ? beast : human);
+            b.addMeshes(fa, {std::string(side) + " Forearm", mirror}, "fa");
+            b.addMeshes(wr, {std::string(side) + " Wrist", mirror}, "wr");
+            SkinnedModel m = b.build();
+            return coincident(allPositions(m, "fa"), allPositions(m, "wr"));
+        };
+        ++pairs;
+        rightPlain += seam("Right", false);
+        rightMirror += seam("Right", true);
+        leftPlain += seam("Left", false);
+        leftMirror += seam("Left", true);
+    }
+    std::printf("    %d race/sex pairs; seam vertices: right plain %d / mirrored %d, left plain %d / mirrored %d\n", pairs,
+                rightPlain, rightMirror, leftPlain, leftMirror);
+    CHECK(pairs >= 16);
+    CHECK(rightPlain > 5 * (rightMirror + 1));
+    CHECK(leftMirror > 5 * (leftPlain + 1));
+}
+
+// Spec §11.2: every skinned file builds a model on its own skeleton with every skin bone found. Within one
+// skin, frame = refPose[b] · boneFromMesh[b] is the same for all bones fixed by that skin; skins sharing bones
+// with an earlier skin of the same file may disagree (reported, not required).
+TEST(skinned_models_build_from_own_skeleton) {
+    REQUIRE_DATA();
+    Archives ar;
+    size_t files = 0, parts = 0, unknownBones = 0, inconsistent = 0;
+    double worst = 0;
+    std::string worstFile;
+    for (auto& a : ar.list)
+        for (const auto& e : a.entries()) {
+            const std::string n = BsaArchive::normalize(e.path);
+            if (!n.ends_with(".nif") || n.starts_with("meshes\\b\\")) continue;
+            NifFile nif;
+            if (!ar.load(n, nif)) continue;
+            ExtractOptions eo;
+            eo.bakeTransforms = false;
+            eo.includeCollision = false;
+            const auto raw = extractMeshes(nif, eo);
+            bool skinned = false;
+            for (auto& p : raw) skinned |= p.skinned;
+            if (!skinned) continue;
+            ++files;
+            SkinnedModelBuilder b;
+            b.setSkeleton(nif, n);
+            b.addMeshes(nif, {}, n);
+            std::vector<std::string> warn;
+            SkinnedModel m = b.build(&warn);
+            for (auto& w : warn) unknownBones += w.find("skin bone not in skeleton") != std::string::npos;
+            // Frame spread per skinned part.
+            for (auto& p : raw) {
+                if (!p.skinned) continue;
+                ++parts;
+                Vec3 first{};
+                bool have = false;
+                double spread = 0;
+                for (size_t s = 0; s < p.skin.boneNames.size(); ++s) {
+                    const int bi = m.findBone(p.skin.boneNames[s]);
+                    if (bi < 0) continue;
+                    const Vec3 t = (m.bones[size_t(bi)].refPose * p.skin.boneFromMesh[s]).translation;
+                    if (!have) { first = t; have = true; continue; }
+                    spread = std::max(spread, double(std::hypot(t[0] - first[0], t[1] - first[1], t[2] - first[2])));
+                }
+                if (spread > 0.5) ++inconsistent;
+                if (spread > worst) { worst = spread; worstFile = n; }
+            }
+        }
+    std::printf("    %zu skinned files, %zu skinned parts, %zu unknown skin bones, %zu parts with frame spread > 0.5 "
+                "(worst %.2f in %s)\n", files, parts, unknownBones, inconsistent, worst, worstFile.c_str());
+    CHECK(files > 300);
+    CHECK_EQ(unknownBones, size_t(0));
+}
+
+namespace {
+const ash::esm::WorldDatabase& db() {
+    static ash::esm::WorldDatabase d = [] {
+        ash::esm::WorldDatabase x;
+        std::string err;
+        for (const char* n : {"Morrowind.esm", "Tribunal.esm", "Bloodmoon.esm"}) x.addFile(ashtest::dataDir() + "/" + n, err);
+        return x;
+    }();
+    return d;
+}
+}  // namespace
+
+// Spec §4.1: NPC FLAG bit 0 is "female". Oracle: the sex flag of the NPC's head body part (BYDT flags bit 0).
+TEST(npc_female_flag_matches_head_part) {
+    REQUIRE_DATA();
+    int agree = 0, disagree = 0, noHead = 0;
+    for (const auto& [k, b] : db().baseObjects()) {
+        if (b.type != ash::esm::BaseType::Npc || !b.actor) continue;
+        const auto* head = db().findBase(b.actor->head);
+        if (!head || !head->body) { ++noHead; continue; }
+        ((b.actor->flags & 1) == (head->body->flags & 1) ? agree : disagree)++;
+    }
+    std::printf("    female flag vs head part: %d agree, %d disagree, %d without head\n", agree, disagree, noHead);
+    CHECK(agree > 3000);
+    CHECK(disagree < agree / 100);
+}
+
+// Spec §4.5: RADT flags bit 1 marks the beast races.
+TEST(race_beast_flag) {
+    REQUIRE_DATA();
+    std::vector<std::string> beasts;
+    for (const auto& [k, r] : db().races())
+        if (r.flags & ash::esm::kRaceBeast) beasts.push_back(k);
+    std::sort(beasts.begin(), beasts.end());
+    CHECK_EQ(db().races().size(), size_t(10));
+    CHECK(beasts == (std::vector<std::string>{"argonian", "khajiit"}));
+}
+
+// Spec §4.4: the equipment slot table. Oracle: each INDX slot's body part has the BYDT part index the table expects.
+TEST(wearable_slots_match_body_part_indices) {
+    REQUIRE_DATA();
+    std::map<int, std::pair<int, int>> perSlot;  // slot → (agree, disagree)
+    for (const auto& [k, b] : db().baseObjects()) {
+        if (!b.wearable) continue;
+        for (const auto& wp : b.wearable->parts)
+            for (const std::string* id : {&wp.male, &wp.female}) {
+                const auto* bp = id->empty() ? nullptr : db().findBase(*id);
+                if (!bp || !bp->body) continue;
+                auto& c = perSlot[wp.slot];
+                (bp->body->part == ash::esm::slotBodyPart(wp.slot) ? c.first : c.second)++;
+            }
+    }
+    int agree = 0, disagree = 0;
+    for (auto& [slot, c] : perSlot) {
+        agree += c.first;
+        disagree += c.second;
+        if (c.second) std::printf("    slot %d (%s): %d agree, %d disagree\n", slot, ash::esm::slotAttachNode(uint8_t(slot)), c.first, c.second);
+    }
+    std::printf("    %zu slots used; %d agree, %d disagree\n", perSlot.size(), agree, disagree);
+    CHECK(agree > 1000);
+    CHECK(disagree < agree / 50);
+}
+
+// Spec §11: every slot's attach node exists in both shared skeletons.
+TEST(npc_slot_nodes_exist_in_skeletons) {
+    REQUIRE_DATA();
+    Archives ar;
+    for (const char* sk : {"meshes\\base_anim.nif", "meshes\\base_animkna.nif"}) {
+        NifFile nif;
+        CHECK(ar.load(sk, nif));
+        SkinnedModelBuilder b;
+        b.setSkeleton(nif);
+        SkinnedModel m = b.build();
+        for (uint8_t s = 0; s < ash::esm::kSlotCount; ++s)
+            if (m.findBone(ash::esm::slotAttachNode(s)) < 0) {
+                std::printf("    %s: no node '%s' (slot %d)\n", sk, ash::esm::slotAttachNode(s), s);
+                CHECK(s == ash::esm::SlotTail && std::string(sk).find("kna") == std::string::npos);
+            }
+    }
+}
+
+// Spec §11.3: every NPC resolves to a skeleton and parts that load and assemble without unknown bones or nodes.
+TEST(npcs_resolve_and_assemble) {
+    REQUIRE_DATA();
+    Archives ar;
+    std::map<std::string, std::unique_ptr<NifFile>> cache;
+    auto get = [&](const std::string& model) -> const NifFile* {
+        const std::string key = BsaArchive::normalize("meshes\\" + model);
+        auto it = cache.find(key);
+        if (it == cache.end()) {
+            auto n = std::make_unique<NifFile>();
+            if (!ar.load(key, *n)) n.reset();
+            it = cache.emplace(key, std::move(n)).first;
+        }
+        return it->second.get();
+    };
+    size_t npcs = 0, parts = 0, missingFiles = 0, resolveWarnings = 0, buildWarnings = 0, emptyModels = 0;
+    std::map<std::string, int> warnKinds;
+    for (const auto& [k, b] : db().baseObjects()) {
+        if (b.type != ash::esm::BaseType::Npc) continue;
+        ++npcs;
+        std::vector<std::string> w;
+        const auto look = ash::esm::resolveNpc(db(), b, &w);
+        resolveWarnings += w.size();
+        const NifFile* skel = get(look.skeleton);
+        if (!skel) { ++missingFiles; continue; }
+        SkinnedModelBuilder builder;
+        builder.setSkeleton(*skel, look.skeleton);
+        for (const auto& p : look.parts) {
+            const NifFile* f = get(p.model);
+            if (!f) { ++missingFiles; continue; }
+            SkinnedModelBuilder::AddOptions o;
+            o.attachBone = p.node;
+            o.mirrorX = p.left;
+            o.shapePrefix = std::string("Tri ") + p.node;
+            builder.addMeshes(*f, o, p.model);
+            ++parts;
+        }
+        std::vector<std::string> bw;
+        const SkinnedModel m = builder.build(&bw);
+        buildWarnings += bw.size();
+        for (auto& x : bw) warnKinds[x.substr(x.find(": ") + 2, 24)]++;
+        size_t tris = 0;
+        for (auto& p : m.parts) tris += p.mesh.triangles.size();
+        emptyModels += tris == 0;
+    }
+    std::printf("    %zu NPCs, %zu parts, %zu missing files, %zu resolve warnings, %zu build warnings, %zu empty models\n",
+                npcs, parts, missingFiles, resolveWarnings, buildWarnings, emptyModels);
+    for (auto& [kind, n] : warnKinds) std::printf("      %5d x %s...\n", n, kind.c_str());
+    CHECK(npcs > 3000);
+    CHECK_EQ(emptyModels, size_t(0));
+    CHECK(missingFiles < npcs / 100);
+}
+
+// docs/importer.md "Actors": stored actor heights relative to the terrain under them (exteriors, actors over
+// terrain only). Diagnostic for the ground-snapping rule; also checks GroundQuery against a known surface.
+TEST(actor_heights_vs_terrain) {
+    REQUIRE_DATA();
+    ash::esm::GroundQuery g;
+    for (const auto& [k, ml] : db().lands()) g.addLand(ml.land);
+    std::vector<float> above;
+    for (const auto& [k, cell] : db().exteriors())
+        for (const auto& pr : cell.refs) {
+            const auto* b = db().findBase(pr.ref.baseId);
+            if (!b || (b->type != ash::esm::BaseType::Npc && b->type != ash::esm::BaseType::Creature &&
+                       b->type != ash::esm::BaseType::LeveledCreature)) continue;
+            if (auto t = g.terrainHeight(pr.ref.pos[0], pr.ref.pos[1])) above.push_back(pr.ref.pos[2] - *t);
+        }
+    std::sort(above.begin(), above.end());
+    const auto pct = [&](double p) { return above.empty() ? 0.f : above[size_t(p * double(above.size() - 1))]; };
+    std::printf("    %zu actors over terrain; z - terrain: p10 %.1f, median %.1f, p90 %.1f units\n", above.size(), pct(0.1), pct(0.5), pct(0.9));
+    CHECK(above.size() > 1000);
+    CHECK(pct(0.5) > 0 && pct(0.5) < 100);  // stored slightly above ground; the original drops actors
+
+    // A flat square at z = 10 (two triangles), placed at (1000, 2000, 5), scaled 2, rotated 90° about z.
+    auto m = std::make_shared<ash::esm::GroundMesh>();
+    m->positions = {{-10, -10, 10}, {10, -10, 10}, {10, 10, 10}, {-10, 10, 10}};
+    m->triangles = {{0, 1, 2}, {0, 2, 3}};
+    m->computeRadius();
+    ash::esm::GroundQuery q;
+    q.addInstance(m, {1000, 2000, 5}, ash::esm::refRotationMatrix({0, 0, 1.5707963f}), 2.0f);
+    auto hit = q.groundBelow(1015, 2005, 100, 200);
+    CHECK(hit && std::fabs(*hit - 25.0f) < 1e-3f);
+    CHECK(!q.groundBelow(1025, 2005, 100, 200));  // outside the scaled square
+    CHECK(!q.groundBelow(1015, 2005, 20, 200));   // ray starts below the surface
+}

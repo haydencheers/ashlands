@@ -3,11 +3,21 @@
 #include "AshConvert.h"
 #include "AshMaterials.h"
 
+#include "ash/esm/Actors.h"
 #include "ash/esm/WorldRecords.h"
 #include "ash/image/Image.h"
 #include "ash/nif/NifFile.h"
 
+#include "Animation/SkeletalMeshActor.h"
+#include "Animation/Skeleton.h"
 #include "AssetRegistry/AssetRegistryModule.h"
+#include "BoneWeights.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/SkinnedAssetCommon.h"
+#include "ReferenceSkeleton.h"
+#include "SkeletalMeshAttributes.h"
+#include "StaticToSkeletalMeshConverter.h"
 #include "Camera/CameraActor.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -118,8 +128,9 @@ constexpr uint16 AlphaTest = 0x0200;
 
 FString FAshImportStats::ToString() const
 {
-	return FString::Printf(TEXT("textures %d (missing %d), materials %d, meshes %d (empty %d, failed %d), actors %d, lights %d, skipped refs %d, terrain cells %d"),
-		Textures, MissingTextures, Materials, Meshes, EmptyMeshes, FailedMeshes, Actors, Lights, SkippedRefs, TerrainCells);
+	return FString::Printf(TEXT("textures %d (missing %d), materials %d, meshes %d (empty %d, failed %d), actors %d, lights %d, skipped refs %d, terrain cells %d, skeletal meshes %d, NPCs %d, creatures %d, actor warnings %d"),
+		Textures, MissingTextures, Materials, Meshes, EmptyMeshes, FailedMeshes, Actors, Lights, SkippedRefs, TerrainCells,
+		SkeletalMeshes, Npcs, Creatures, ActorWarnings);
 }
 
 FAshImportSettings FAshImportSettings::FromCommandLine(const TCHAR* Params)
@@ -370,6 +381,19 @@ UStaticMesh* FAshImporter::ImportStaticMesh(const std::string& ModelPath)
 		}
 	}
 	if (bEditorOnly && Mesh) EditorOnlyMeshes.Add(Mesh);
+	if (Mesh && !bEditorOnly)
+	{
+		// Ground geometry for resting actors: the collision mesh if there is one, else the visible mesh.
+		auto G = std::make_shared<ash::esm::GroundMesh>();
+		for (const ash::nif::MeshPart* P : (Collision.empty() ? Visual : Collision))
+		{
+			const uint32 Base = uint32(G->positions.size());
+			G->positions.insert(G->positions.end(), P->positions.begin(), P->positions.end());
+			for (const auto& T : P->triangles) G->triangles.push_back({Base + T[0], Base + T[1], Base + T[2]});
+		}
+		G->computeRadius();
+		GroundMeshes.Add(Key, G);
+	}
 	Meshes.Add(Key, Mesh);
 	++Stats.Meshes;
 	return Mesh;
@@ -623,6 +647,186 @@ UStaticMesh* FAshImporter::BuildTerrainCell(int32 CX, int32 CY)
 // ---------------------------------------------------------------------------------------------
 // Levels
 
+// ---------------------------------------------------------------------------------------------
+// Actors: creatures and NPCs as skeletal meshes (docs/importer.md "Actors", spec/nif.md §11)
+
+bool FAshImporter::LoadNif(const std::string& ModelPath, ash::nif::NifFile& Out)
+{
+	const std::string Full = "meshes\\" + ash::bsa::BsaArchive::normalize(ModelPath);
+	std::vector<uint8_t> Bytes;
+	std::string Err;
+	ash::nif::NifError NifErr;
+	if (Archives.read(Full, Bytes, Err) && Out.parse(Bytes.data(), Bytes.size(), NifErr)) return true;
+	UE_LOG(LogAshImport, Warning, TEXT("Mesh %s: %s%s"), *ToF(Full), UTF8_TO_TCHAR(Err.c_str()), UTF8_TO_TCHAR(NifErr.message.c_str()));
+	return false;
+}
+
+USkeletalMesh* FAshImporter::BuildSkeletalMesh(const FString& PackageName, const ash::nif::SkinnedModel& Model, const FString& SkeletonName)
+{
+	const float S = Settings.UnitScale;
+
+	// Reference skeleton. Unreal needs exactly one root, so a synthetic "AshRoot" (identity, at the actor's
+	// origin) parents the file's root nodes; model bone i becomes Unreal bone i + 1.
+	FReferenceSkeleton RefSkel;
+	{
+		FReferenceSkeletonModifier Mod(RefSkel, nullptr);
+		Mod.Add(FMeshBoneInfo(TEXT("AshRoot"), TEXT("AshRoot"), INDEX_NONE), FTransform::Identity);
+		for (const ash::nif::SkelBone& B : Model.bones)
+		{
+			const ash::nif::Transform Local = B.parent >= 0 ? Model.bones[size_t(B.parent)].refPose.inverse() * B.refPose : B.refPose;
+			const FTransform T(AshConvert::Rotation(Local.rotation), Position(Local.translation, S), FVector(Local.scale));
+			const FString Name = ToF(B.name);
+			Mod.Add(FMeshBoneInfo(FName(*Name), Name, B.parent + 1), T);
+		}
+	}
+
+	FMeshDescription Desc;
+	FSkeletalMeshAttributes Attr(Desc);
+	Attr.Register();
+	auto Positions = Attr.GetVertexPositions();
+	auto Normals = Attr.GetVertexInstanceNormals();
+	auto UVs = Attr.GetVertexInstanceUVs();
+	auto Colors = Attr.GetVertexInstanceColors();
+	auto SlotNames = Attr.GetPolygonGroupMaterialSlotNames();
+	auto Weights = Attr.GetVertexSkinWeights();
+	UVs.SetNumChannels(1);
+
+	TArray<FSkeletalMaterial> SkelMaterials;
+	TMap<UMaterialInterface*, FPolygonGroupID> Groups;
+	TArray<UE::AnimationCore::FBoneWeight> VW;
+	for (const ash::nif::ModelPart& MP : Model.parts)
+	{
+		const ash::nif::MeshPart& P = MP.mesh;
+		if (P.triangles.empty()) continue;
+		UMaterialInterface* Mat = GetMeshMaterial(P.material);
+		FPolygonGroupID Group;
+		if (FPolygonGroupID* G = Groups.Find(Mat)) Group = *G;
+		else
+		{
+			Group = Desc.CreatePolygonGroup();
+			const FName Slot(*FString::Printf(TEXT("slot%d"), SkelMaterials.Num()));
+			SlotNames[Group] = Slot;
+			SkelMaterials.Add(FSkeletalMaterial(Mat, Slot, Slot));
+			Groups.Add(Mat, Group);
+		}
+		TArray<FVertexInstanceID> Instances;
+		Instances.Reserve(int32(P.positions.size()));
+		const bool bHasNormals = P.normals.size() == P.positions.size();
+		const bool bHasColors = P.colors.size() == P.positions.size();
+		const bool bHasUV = !P.uvSets.empty() && P.uvSets[0].size() == P.positions.size();
+		for (size_t I = 0; I < P.positions.size(); ++I)
+		{
+			const auto& V = P.positions[I];
+			const FVertexID Vertex = Desc.CreateVertex();
+			Positions[Vertex] = Position3f(V[0], V[1], V[2], S);
+			VW.Reset();
+			for (const auto& [Bone, W] : MP.weights[I]) VW.Add(UE::AnimationCore::FBoneWeight(FBoneIndexType(Bone + 1), W));
+			Weights.Set(Vertex, VW);
+			const FVertexInstanceID Inst = Desc.CreateVertexInstance(Vertex);
+			Normals[Inst] = bHasNormals ? Direction3f(P.normals[I][0], P.normals[I][1], P.normals[I][2]) : FVector3f::UpVector;
+			FVector2f UV = bHasUV ? FVector2f(P.uvSets[0][I][0], P.uvSets[0][I][1]) : FVector2f::ZeroVector;
+			if (!FMath::IsFinite(UV.X) || !FMath::IsFinite(UV.Y)) UV = FVector2f::ZeroVector;
+			UVs.Set(Inst, 0, UV);
+			Colors[Inst] = bHasColors ? FVector4f(P.colors[I][0], P.colors[I][1], P.colors[I][2], P.colors[I][3]) : FVector4f(1, 1, 1, 1);
+			Instances.Add(Inst);
+		}
+		for (const auto& T : P.triangles)
+		{
+			if (T[0] == T[1] || T[1] == T[2] || T[0] == T[2]) continue;
+			if (T[0] >= Instances.Num() || T[1] >= Instances.Num() || T[2] >= Instances.Num()) continue;
+			// Same winding rule as static meshes (spec/nif.md §8); mirrored parts were re-wound by the builder.
+			Desc.CreateTriangle(Group, TArray<FVertexInstanceID>{Instances[T[0]], Instances[T[1]], Instances[T[2]]});
+		}
+	}
+	if (Desc.Triangles().Num() == 0) return nullptr;
+
+	UPackage* Package = MakePackage(PackageName);
+	USkeletalMesh* Mesh = NewObject<USkeletalMesh>(Package, *AssetNameOf(PackageName), RF_Public | RF_Standalone);
+	FStaticToSkeletalMeshConverter::FInitializationParams Params;
+	Params.Materials = SkelMaterials;
+	Params.bRecomputeNormals = false;
+	Params.bRecomputeTangents = true;
+	TArray<const FMeshDescription*> Descs{&Desc};
+	if (!FStaticToSkeletalMeshConverter::InitializeSkeletalMeshFromMeshDescriptions(Mesh, Descs, RefSkel, Params))
+	{
+		UE_LOG(LogAshImport, Warning, TEXT("Skeletal mesh %s: conversion failed"), *PackageName);
+		return nullptr;
+	}
+
+	USkeleton*& Skel = Skeletons.FindOrAdd(SkeletonName);
+	if (!Skel)
+	{
+		const FString SkelPackage = Settings.ContentRoot / TEXT("Actors/Skeletons") / SkeletonName;
+		Skel = NewObject<USkeleton>(MakePackage(SkelPackage), *AssetNameOf(SkelPackage), RF_Public | RF_Standalone);
+		FAssetRegistryModule::AssetCreated(Skel);
+	}
+	if (!Skel->MergeAllBonesToBoneTree(Mesh))
+		UE_LOG(LogAshImport, Warning, TEXT("Skeletal mesh %s: bone hierarchy does not match skeleton %s"), *PackageName, *SkeletonName);
+	Mesh->SetSkeleton(Skel);
+	if (!Skel->GetPreviewMesh()) Skel->SetPreviewMesh(Mesh);
+	Mesh->PostEditChange();
+	FAssetRegistryModule::AssetCreated(Mesh);
+	++Stats.SkeletalMeshes;
+	return Mesh;
+}
+
+USkeletalMesh* FAshImporter::ImportCreature(const ash::esm::BaseObject& Creature)
+{
+	if (Creature.model.empty()) return nullptr;
+	const std::string Rel = ash::bsa::BsaArchive::normalize(Creature.model);
+	const FString Key = ToF(Rel);
+	if (USkeletalMesh** Found = SkeletalMeshes.Find(Key)) return *Found;
+	SkeletalMeshes.Add(Key, nullptr);
+
+	ash::nif::NifFile Nif;
+	if (!LoadNif(Rel, Nif)) return nullptr;
+	// The creature file is its own skeleton; its shapes bind to it by name (spec/nif.md §11.2).
+	ash::nif::SkinnedModelBuilder Builder;
+	Builder.setSkeleton(Nif, Rel);
+	Builder.addMeshes(Nif, {}, Rel);
+	std::vector<std::string> Warn;
+	const ash::nif::SkinnedModel Model = Builder.build(&Warn);
+	for (const std::string& W : Warn) UE_LOG(LogAshImport, Warning, TEXT("Creature %s: %s"), *ToF(Creature.id), *ToF(W));
+	Stats.ActorWarnings += int32(Warn.size());
+
+	const FString Name = SafePath(StripExtension(Key));
+	USkeletalMesh* Mesh = BuildSkeletalMesh(Settings.ContentRoot / TEXT("Actors/Creatures") / Name, Model, TEXT("SK_") + FPaths::GetCleanFilename(Name));
+	SkeletalMeshes.Add(Key, Mesh);
+	return Mesh;
+}
+
+USkeletalMesh* FAshImporter::ImportNpc(const ash::esm::BaseObject& Npc)
+{
+	const FString Key = TEXT("npc:") + ToF(ash::esm::toLowerAscii(Npc.id));
+	if (USkeletalMesh** Found = SkeletalMeshes.Find(Key)) return *Found;
+	SkeletalMeshes.Add(Key, nullptr);
+
+	std::vector<std::string> Warn;
+	const ash::esm::NpcLook Look = ash::esm::resolveNpc(Db, Npc, &Warn);
+	ash::nif::NifFile SkelNif;
+	if (!LoadNif(Look.skeleton, SkelNif)) return nullptr;
+	ash::nif::SkinnedModelBuilder Builder;
+	Builder.setSkeleton(SkelNif, Look.skeleton);
+	for (const ash::esm::ActorPart& Part : Look.parts)
+	{
+		ash::nif::NifFile PartNif;
+		if (!LoadNif(Part.model, PartNif)) continue;
+		ash::nif::SkinnedModelBuilder::AddOptions O;
+		O.attachBone = Part.node;
+		O.mirrorX = Part.left;                       // only applies to rigid shapes (spec/nif.md §11.1)
+		O.shapePrefix = std::string("Tri ") + Part.node;  // multi-slot skinned files (Skins.nif: chest + hands)
+		Builder.addMeshes(PartNif, O, Part.model);
+	}
+	const ash::nif::SkinnedModel Model = Builder.build(&Warn);
+	for (const std::string& W : Warn) UE_LOG(LogAshImport, Warning, TEXT("NPC %s: %s"), *ToF(Npc.id), *ToF(W));
+	Stats.ActorWarnings += int32(Warn.size());
+
+	const FString SkelName = TEXT("SK_") + FPaths::GetBaseFilename(SafePath(ToF(Look.skeleton)));
+	USkeletalMesh* Mesh = BuildSkeletalMesh(Settings.ContentRoot / TEXT("Actors/NPC") / SafePath(ToF(Npc.id)), Model, SkelName);
+	SkeletalMeshes.Add(Key, Mesh);
+	return Mesh;
+}
+
 void FAshImporter::PlaceCellRefs(UWorld* World, const ash::esm::MergedCell& Cell, const FString& Folder)
 {
 	using ash::esm::BaseType;
@@ -632,9 +836,42 @@ void FAshImporter::PlaceCellRefs(UWorld* World, const ash::esm::MergedCell& Cell
 		const ash::esm::CellRef& Ref = P.ref;
 		const ash::esm::BaseObject* Base = Db.findBase(Ref.baseId);
 		if (!Base) { ++Stats.SkippedRefs; continue; }
-		// Actors (NPCs, creatures, leveled lists) are skinned and come in a later phase.
-		if (Base->type == BaseType::Npc || Base->type == BaseType::Creature || Base->type == BaseType::LeveledCreature ||
-			Base->type == BaseType::LeveledItem || Base->type == BaseType::BodyPart || Base->type == BaseType::Unknown)
+		// Actors: skeletal meshes in their reference pose (no animation yet). Leveled creature lists resolve
+		// deterministically (ash::esm::resolveLeveledCreature).
+		if (Base->type == BaseType::Npc || Base->type == BaseType::Creature || Base->type == BaseType::LeveledCreature)
+		{
+			const ash::esm::BaseObject* Actor = Base->type == BaseType::LeveledCreature ? ash::esm::resolveLeveledCreature(Db, *Base) : Base;
+			USkeletalMesh* Mesh = nullptr;
+			FVector Scale(Ref.scale);
+			if (Actor && Actor->type == BaseType::Npc)
+			{
+				Mesh = ImportNpc(*Actor);
+				// Race height and weight (I): height along z, weight along x and y.
+				const ash::esm::NpcLook Look = ash::esm::resolveNpc(Db, *Actor);
+				Scale *= FVector(Look.weight, Look.weight, Look.height);
+			}
+			else if (Actor && Actor->type == BaseType::Creature)
+			{
+				Mesh = ImportCreature(*Actor);
+				if (Actor->actor) Scale *= Actor->actor->scale;
+			}
+			if (!Mesh) { ++Stats.SkippedRefs; continue; }
+			FActorSpawnParameters Params;
+			Params.bNoFail = true;
+			ASkeletalMeshActor* A = World->SpawnActor<ASkeletalMeshActor>(Position(Ref.pos, S), FRotator::ZeroRotator, Params);
+			A->SetActorRotation(AshConvert::Rotation(ash::esm::refRotationMatrix(Ref.rot)));
+			A->SetActorScale3D(Scale);
+			A->GetSkeletalMeshComponent()->SetSkeletalMeshAsset(Mesh);
+			// Swimming (0x10) and flying (0x20) creatures keep their stored height (spec/esm.md §4.2).
+			const bool bAirOrWater = Actor->type == BaseType::Creature && Actor->actor && (Actor->actor->flags & 0x30);
+			if (!bAirOrWater) PendingSnap.Add({A, Ref.pos});
+			A->SetActorLabel(ToF(Actor->id));
+			A->SetFolderPath(FName(*(Folder / TEXT("Actors"))));
+			++(Actor->type == BaseType::Npc ? Stats.Npcs : Stats.Creatures);
+			++Stats.Actors;
+			continue;
+		}
+		if (Base->type == BaseType::LeveledItem || Base->type == BaseType::BodyPart || Base->type == BaseType::Unknown)
 		{
 			++Stats.SkippedRefs;
 			continue;
@@ -664,6 +901,8 @@ void FAshImporter::PlaceCellRefs(UWorld* World, const ash::esm::MergedCell& Cell
 				Actor->GetStaticMeshComponent()->SetStaticMesh(Mesh);
 				Actor->SetActorLabel(Label);
 				if (EditorOnlyMeshes.Contains(Mesh)) Actor->SetActorHiddenInGame(true);
+				if (auto* G = GroundMeshes.Find(ToF("meshes\\" + ash::bsa::BsaArchive::normalize(Base->model))))
+					Ground.addInstance(*G, Ref.pos, ash::esm::refRotationMatrix(Ref.rot), Ref.scale);
 				Actor->SetFolderPath(SubFolder);
 				++Stats.Actors;
 			}
@@ -710,6 +949,7 @@ UWorld* FAshImporter::ImportInterior(const FString& CellName)
 	}
 	const FString PackageName = Settings.ContentRoot / TEXT("Maps") / TEXT("Interiors") / SafePath(CellName);
 	UWorld* World = CreateLevel(PackageName, MakePackage(PackageName));
+	Ground = ash::esm::GroundQuery();
 	PlaceCellRefs(World, *Cell, TEXT("Cell"));
 
 	// Interiors: dim sky light for ambient; the cell's own ambient colour drives it (I).
@@ -735,6 +975,7 @@ UWorld* FAshImporter::ImportInterior(const FString& CellName)
 	for (const auto& [K, C] : Db.exteriors()) if ((bFound = FindArrival(C))) break;
 	if (!bFound) for (const auto& [K, C] : Db.interiors()) if ((bFound = FindArrival(C))) break;
 	World->SpawnActor<APlayerStart>(StartLoc, StartRot);
+	SnapActorsToGround(World);
 	Worlds.Add(World);
 	UE_LOG(LogAshImport, Display, TEXT("Interior '%s': %s"), *CellName, *Stats.ToString());
 	return World;
@@ -745,6 +986,10 @@ UWorld* FAshImporter::ImportExterior(int32 MinX, int32 MinY, int32 MaxX, int32 M
 	const FString Name = FString::Printf(TEXT("Exterior_%d_%d_%d_%d"), MinX, MinY, MaxX, MaxY).Replace(TEXT("-"), TEXT("m"));
 	const FString PackageName = Settings.ContentRoot / TEXT("Maps") / Name;
 	UWorld* World = CreateLevel(PackageName, MakePackage(PackageName));
+	Ground = ash::esm::GroundQuery();
+	for (int32 Y = MinY; Y <= MaxY; ++Y)
+		for (int32 X = MinX; X <= MaxX; ++X)
+			if (const ash::esm::MergedLand* L = Db.findLand(X, Y)) Ground.addLand(L->land);
 	const float S = Settings.UnitScale;
 
 	for (int32 Y = MinY; Y <= MaxY; ++Y)
@@ -802,15 +1047,40 @@ UWorld* FAshImporter::ImportExterior(int32 MinX, int32 MinY, int32 MaxX, int32 M
 	float GroundRaw = 0.f;
 	if (const ash::esm::MergedLand* CL = Db.findLand(CX, CY); CL && CL->land.hasHeights)
 		GroundRaw = ash::esm::accumulateHeights(CL->land)[32 * ash::esm::kLandVerts + 32];
-	const float Ground = GroundRaw * ash::esm::kLandHeightScale;
+	const float CentreGround = GroundRaw * ash::esm::kLandHeightScale;
 	const float MidX = (CX + 0.5f) * ash::esm::kCellSize, MidY = (CY + 0.5f) * ash::esm::kCellSize;
-	const FVector Corner = Position({MidX, MidY - 6000.f, Ground + 3000.f}, S);
-	const FVector Center = Position({MidX, MidY, Ground}, S);
+	const FVector Corner = Position({MidX, MidY - 6000.f, CentreGround + 3000.f}, S);
+	const FVector Center = Position({MidX, MidY, CentreGround}, S);
 	const FRotator Look = (Center - Corner).Rotation();
 	World->SpawnActor<APlayerStart>(Corner, Look);
 	ACameraActor* Cam = World->SpawnActor<ACameraActor>(Corner, Look);
 	Cam->SetActorLabel(TEXT("OverviewCamera"));
+	SnapActorsToGround(World);
 	Worlds.Add(World);
 	UE_LOG(LogAshImport, Display, TEXT("Exterior %s: %s"), *Name, *Stats.ToString());
 	return World;
+}
+
+// Actors rest on whatever is below them (remaster rule, docs/importer.md "Actors"): the original drops actors
+// onto the ground when a cell loads, so stored heights are only approximate. A geometric ray (terrain plus the
+// triangles of placed statics, ash::esm::GroundQuery) replaces a physics trace, which finds nothing in a
+// commandlet-created world. The mesh's lowest reference-pose point goes on the highest hit.
+void FAshImporter::SnapActorsToGround(UWorld* World)
+{
+	const float S = Settings.UnitScale;
+	int32 Snapped = 0, Missed = 0;
+	for (const auto& [A, Pos] : PendingSnap)
+	{
+		if (!IsValid(A) || A->GetWorld() != World) continue;
+		// Up to 100 units (about 1.3 m) above the stored position, down to 1000 units below it.
+		const std::optional<float> G = Ground.groundBelow(Pos[0], Pos[1], Pos[2] + 100.f, 1100.f);
+		if (!G) { ++Missed; continue; }
+		const USkeletalMesh* Mesh = A->GetSkeletalMeshComponent()->GetSkeletalMeshAsset();
+		const float MinZ = Mesh ? float(Mesh->GetImportedBounds().GetBox().Min.Z) * float(A->GetActorScale3D().Z) : 0.f;
+		const FVector Loc = A->GetActorLocation();
+		A->SetActorLocation(FVector(Loc.X, Loc.Y, *G * S - MinZ));
+		++Snapped;
+	}
+	PendingSnap.Reset();
+	UE_LOG(LogAshImport, Display, TEXT("Actors rested on the ground: %d (no ground found: %d)"), Snapped, Missed);
 }

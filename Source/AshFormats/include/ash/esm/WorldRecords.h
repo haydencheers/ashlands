@@ -34,6 +34,46 @@ struct LightData {  // LHDT
 };
 
 // Fields common to all placeable objects; type-specific stat blocks are decoded elsewhere.
+// ---- Actors and what they wear (spec §4.1-§4.4) ------------------------------------------------
+
+struct ActorData {             // NPC_ and CREA
+    std::string race;          // RNAM (NPC)
+    std::string head, hair;    // BNAM, KNAM: body part IDs (NPC)
+    std::string cls;           // CNAM: class (NPC); for CREA, the sound-generator creature (I)
+    uint32_t flags = 0;        // FLAG. NPC: 0x1 female (V). CREA: see spec §4.2
+    float scale = 1;           // XSCL (CREA)
+    std::vector<std::pair<int32_t, std::string>> inventory;  // NPCO: count, item ID
+};
+constexpr uint32_t kNpcFemale = 0x1;
+
+struct BodyPartData {          // BODY: BYDT + FNAM
+    uint8_t part = 0;          // spec §4.3 body part index (0 head ... 14 tail)
+    uint8_t vampire = 0;
+    uint8_t flags = 0;         // 0x1 female, 0x2 not playable (I)
+    uint8_t type = 0;          // 0 skin, 1 clothing, 2 armour
+    std::string race;          // FNAM
+};
+
+struct WearablePart {          // INDX + BNAM/CNAM
+    uint8_t slot = 0;          // spec §4.4 equipment slot (0 head ... 26 tail)
+    std::string male, female;  // body part IDs; female empty = use male
+};
+struct WearableData {          // CLOT / ARMO
+    bool armor = false;
+    int32_t type = 0;          // CTDT / AODT first i32: clothing or armour slot type (spec §4.4)
+    std::vector<WearablePart> parts;
+};
+
+struct LeveledEntry {
+    std::string id;
+    uint16_t level = 0;
+};
+struct LeveledData {           // LEVC / LEVI
+    uint32_t flags = 0;        // DATA (I: 0x1 all levels <= PC, 0x2 each item)
+    uint8_t chanceNone = 0;    // NNAM, percent
+    std::vector<LeveledEntry> entries;  // CNAM/INAM + INTV
+};
+
 struct BaseObject {
     BaseType type = BaseType::Unknown;
     FourCC tag = 0;
@@ -44,8 +84,21 @@ struct BaseObject {
     std::string script;     // SCRI
     std::string icon;       // ITEX
     std::optional<LightData> light;
+    std::optional<ActorData> actor;        // NPC_, CREA
+    std::optional<BodyPartData> body;      // BODY
+    std::optional<WearableData> wearable;  // CLOT, ARMO
+    std::optional<LeveledData> leveled;    // LEVC, LEVI
 };
 ASH_API bool decodeBaseObject(const Record& r, BaseObject& out);
+
+struct RaceData {              // RACE (spec §4.5)
+    std::string id, name;
+    uint32_t flags = 0;        // RADT +136: 0x1 playable, 0x2 beast (I; beast verified by the Argonian and Khajiit records)
+    float height[2] = {1, 1};  // male, female (RADT +120)
+    float weight[2] = {1, 1};  // male, female (RADT +128)
+};
+constexpr uint32_t kRaceBeast = 0x2;
+ASH_API bool decodeRace(const Record& r, RaceData& out);
 
 // ---- CELL (spec §5) ---------------------------------------------------------------------------
 

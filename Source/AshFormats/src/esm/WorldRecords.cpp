@@ -96,6 +96,85 @@ bool decodeBaseObject(const Record& r, BaseObject& out) {
                 break;
             default: break;
         }
+        // Actor, body part, wearable and leveled-list subrecords (spec §4.1-§4.4).
+        const BaseType t = out.type;
+        if (t == BaseType::Npc || t == BaseType::Creature) {
+            if (!out.actor) out.actor.emplace();
+            ActorData& a = *out.actor;
+            switch (s.tag) {
+                case T("RNAM"): a.race = s.str(); break;
+                case T("BNAM"): a.head = s.str(); break;
+                case T("KNAM"): a.hair = s.str(); break;
+                case T("CNAM"): a.cls = s.str(); break;
+                case T("FLAG"): s.read(a.flags); break;
+                case T("XSCL"): s.read(a.scale); break;
+                case T("NPCO"):
+                    if (s.data.size() >= 4) {
+                        int32_t count = s.get<int32_t>(0);
+                        std::string id(reinterpret_cast<const char*>(s.data.data()) + 4, s.data.size() - 4);
+                        id = id.substr(0, id.find('\0'));
+                        a.inventory.push_back({count, id});
+                    }
+                    break;
+                default: break;
+            }
+        } else if (t == BaseType::BodyPart) {
+            if (!out.body) out.body.emplace();
+            if (s.tag == T("BYDT") && s.data.size() >= 4) {
+                out.body->part = s.data[0];
+                out.body->vampire = s.data[1];
+                out.body->flags = s.data[2];
+                out.body->type = s.data[3];
+            } else if (s.tag == T("FNAM")) {
+                out.body->race = s.str();
+            }
+        } else if (t == BaseType::Clothing || t == BaseType::Armor) {
+            if (!out.wearable) out.wearable.emplace();
+            WearableData& w = *out.wearable;
+            w.armor = t == BaseType::Armor;
+            switch (s.tag) {
+                case T("CTDT"): case T("AODT"): s.read(w.type); break;
+                case T("INDX"):
+                    w.parts.emplace_back();
+                    w.parts.back().slot = s.data.empty() ? 0 : s.data[0];
+                    break;
+                case T("BNAM"): if (!w.parts.empty()) w.parts.back().male = s.str(); break;
+                case T("CNAM"): if (!w.parts.empty()) w.parts.back().female = s.str(); break;
+                default: break;
+            }
+        } else if (t == BaseType::LeveledCreature || t == BaseType::LeveledItem) {
+            if (!out.leveled) out.leveled.emplace();
+            LeveledData& l = *out.leveled;
+            switch (s.tag) {
+                case T("DATA"): s.read(l.flags); break;
+                case T("NNAM"): l.chanceNone = s.data.empty() ? 0 : s.data[0]; break;
+                case T("CNAM"): case T("INAM"): l.entries.push_back({std::string(s.str()), 0}); break;
+                case T("INTV"): if (!l.entries.empty()) s.read(l.entries.back().level); break;
+                default: break;
+            }
+        }
+    }
+    return !out.id.empty();
+}
+
+bool decodeRace(const Record& r, RaceData& out) {
+    if (r.tag != T("RACE")) return false;
+    out = {};
+    for (const Subrecord& s : r.subrecords()) {
+        switch (s.tag) {
+            case T("NAME"): out.id = s.str(); break;
+            case T("FNAM"): out.name = s.str(); break;
+            case T("RADT"):
+                if (s.data.size() >= 140) {
+                    s.read(out.height[0], 120);
+                    s.read(out.height[1], 124);
+                    s.read(out.weight[0], 128);
+                    s.read(out.weight[1], 132);
+                    s.read(out.flags, 136);
+                }
+                break;
+            default: break;
+        }
     }
     return !out.id.empty();
 }

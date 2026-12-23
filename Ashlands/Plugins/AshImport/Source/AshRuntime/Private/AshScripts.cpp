@@ -3,6 +3,7 @@
 #include "AshDoors.h"
 #include "AshDialogue.h"
 #include "AshVoice.h"
+#include "AshInventory.h"
 #include "AshMessages.h"
 #include "AshReference.h"
 #include "AshSky.h"
@@ -171,7 +172,9 @@ public:
 		if (Fn == I.Enable || Fn == I.Disable)
 		{
 			UE_LOG(LogAshScript, Verbose, TEXT("%s %s (from %s:%d)"), Fn == I.Disable ? TEXT("Disable") : TEXT("Enable"), *GetNameSafe(ActorOf(C.self)), *ToF(C.script), C.line);
-			for (UAshReferenceComponent* P : Parts(C.self)) P->SetDisabled(Fn == I.Disable);
+			const UAshInventorySubsystem* Inv = S.GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+			for (UAshReferenceComponent* P : Parts(C.self))
+				if (!(Inv && Inv->IsCarried(P))) P->SetDisabled(Fn == I.Disable);  // a picked-up item stays out of the world
 			return 0;
 		}
 		if (Fn == I.GetDisabled)
@@ -188,6 +191,12 @@ public:
 				if (UAshDialogueSubsystem* Dl = S.GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>()) Dl->Start(R);
 				return 0;
 			}
+			if (UAshReferenceComponent* R = S.RefOf(C.self.id))
+				if (UAshInventorySubsystem* Inv = S.GetGameInstance()->GetSubsystem<UAshInventorySubsystem>())
+				{
+					if (Inv->IsItem(R)) { Inv->PickUp(R); return 0; }
+					if (Inv->IsContainer(R)) { Inv->OpenContainer(R); return 0; }
+				}
 			AActor* A = ActorOf(C.self);
 			UAshDoorComponent* D = A ? A->FindComponentByClass<UAshDoorComponent>() : nullptr;
 			UWorld* W = World();
@@ -246,6 +255,23 @@ public:
 			*Comp = ArgNumber(Args, 1) * Sign * UnitScale;
 			UE_LOG(LogAshScript, Verbose, TEXT("SetPos %s %s %.0f (from %s:%d)"), *GetNameSafe(A), *Axis, ArgNumber(Args, 1), *ToF(C.script), C.line);
 			A->SetActorLocation(L, false, nullptr, ETeleportType::TeleportPhysics);
+			return 0;
+		}
+		// Items (M3): the player's inventory, or a container's or actor's (built from its record on first use).
+		if (Fn == functionId("AddItem") || Fn == functionId("RemoveItem") || Fn == functionId("GetItemCount"))
+		{
+			UAshInventorySubsystem* Inv = S.GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+			if (!Inv) return 0;
+			UAshReferenceComponent* R = C.self.id == PlayerHandle ? nullptr : S.RefOf(C.self.id);
+			if (C.self.id != PlayerHandle && !R) return 0;
+			ash::items::Inventory& Items = Inv->InventoryOf(R);
+			const std::string Item = TCHAR_TO_UTF8(*ArgString(Args, 0).ToLower());
+			if (Fn == functionId("GetItemCount")) return double(Items.count(Item));
+			const int32 Count = FMath::Max(0, int32(ArgNumber(Args, 1)));
+			if (Fn == functionId("AddItem")) Items.add(Item, Count);
+			else Items.remove(Item, Count);
+			UE_LOG(LogAshScript, Display, TEXT("%s %d %hs %s %s"), Fn == functionId("AddItem") ? TEXT("AddItem") : TEXT("RemoveItem"), Count, Item.c_str(),
+				Fn == functionId("AddItem") ? TEXT("to") : TEXT("from"), R ? *R->BaseId.ToString() : TEXT("player"));
 			return 0;
 		}
 		// Health, magicka, fatigue until M5 tracks them: the record's stored values (52-byte NPDT), else a living
@@ -438,7 +464,7 @@ UAshReferenceComponent* UAshScriptSubsystem::FindActivationTarget(APlayerControl
 	for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
 	{
 		UAshReferenceComponent* R = *It;
-		if (R->GetWorld() != PC->GetWorld() || R->IsDisabled() || !(HandlesActivation(R) || IsNpc(R))) continue;
+		if (R->GetWorld() != PC->GetWorld() || R->IsDisabled() || !(HandlesActivation(R) || IsNpc(R) || IsTakeable(R))) continue;
 		FVector Origin, Extent;
 		R->GetOwner()->GetActorBounds(true, Origin, Extent);
 		const FVector To = FBox(Origin - Extent, Origin + Extent).GetClosestPointTo(Eye) - Eye;
@@ -481,9 +507,14 @@ bool UAshScriptSubsystem::HandleActivation(UAshReferenceComponent* R)
 {
 	if (!HandlesActivation(R))
 	{
-		// The default activation of an NPC: talk (spec/dialogue.md §9).
+		// The default activation of an NPC: talk (spec/dialogue.md §9). Items are picked up, containers opened.
 		if (IsNpc(R))
 			if (UAshDialogueSubsystem* D = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>()) return D->Start(R);
+		if (UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>())
+		{
+			if (Inv->IsItem(R)) return Inv->PickUp(R);
+			if (Inv->IsContainer(R)) { Inv->OpenContainer(R); return true; }
+		}
 		return false;
 	}
 	PendingActivation.Add(HandleOf(R));
@@ -505,12 +536,13 @@ void UAshScriptSubsystem::Tick(float DeltaTime)
 	Vm->runGlobalScripts();
 	// Object scripts of every enabled reference of the loaded levels (spec §3). Collected first: scripts can
 	// enable, disable and move references while they run.
+	const UAshInventorySubsystem* Inventory = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
 	TArray<UAshReferenceComponent*> Scripted;
 	for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
 		if (It->GetWorld() == W && !It->Script.IsNone() && It->HasBegunPlay()) Scripted.Add(*It);
 	for (UAshReferenceComponent* R : Scripted)
 	{
-		if (!IsValid(R) || R->IsDisabled()) continue;
+		if (!IsValid(R) || (R->IsDisabled() && !(Inventory && Inventory->IsCarried(R)))) continue;  // carried items run too
 		if (ash::script::Locals* L = LocalsOf(R))
 		{
 			Vm->runObject(RefHandle{HandleOf(R)}, *L);
@@ -566,3 +598,33 @@ static FAutoConsoleCommandWithWorldAndArgs GAshStartScriptCmd(TEXT("Ash.StartScr
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&FAshScriptCommands::StartScript));
 static FAutoConsoleCommandWithWorldAndArgs GAshGlobalCmd(TEXT("Ash.Global"), TEXT("Ash.Global <name> [value]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&FAshScriptCommands::Global));
+
+bool UAshScriptSubsystem::IsTakeable(const UAshReferenceComponent* R) const
+{
+	const UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	return Inv && (Inv->IsItem(R) || Inv->IsContainer(R));
+}
+
+// Ash.Local <id with spaces> <variable> [value]: read or set a local variable of a loaded reference's script (tests).
+static FAutoConsoleCommandWithWorldAndArgs GAshLocalCmd(TEXT("Ash.Local"), TEXT("Ash.Local <id> <variable> [value]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& InArgs, UWorld* W)
+	{
+		UAshScriptSubsystem* S = UAshScriptSubsystem::Get(W);
+		UAshReferenceSubsystem* Refs = UAshReferenceSubsystem::Get(W);
+		if (!S || !Refs || InArgs.Num() < 2) return;
+		TArray<FString> A = InArgs;
+		TOptional<double> Value;
+		if (A.Num() >= 3 && (A.Last().IsNumeric() || A.Last().StartsWith(TEXT("-")))) Value = FCString::Atod(*A.Pop());
+		const FString Var = A.Pop();
+		const FString Id = FString::Join(A, TEXT(" ")).ToLower();
+		for (UAshReferenceComponent* R : Refs->Find(FName(*Id)))
+			if (ash::script::Locals* L = S->LocalsFor(R))
+			{
+				ash::script::LocalSlot Slot;
+				if (!L->find(TCHAR_TO_UTF8(*Var), Slot)) { UE_LOG(LogAshScript, Display, TEXT("%s has no local %s"), *Id, *Var); return; }
+				if (Value) L->set(Slot, *Value);
+				UE_LOG(LogAshScript, Display, TEXT("%s.%s = %g"), *Id, *Var, L->get(Slot));
+				return;
+			}
+		UE_LOG(LogAshScript, Display, TEXT("Ash.Local: no scripted %s loaded"), *Id);
+	}));

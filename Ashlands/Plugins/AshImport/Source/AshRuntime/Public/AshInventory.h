@@ -1,0 +1,66 @@
+// Items in game (PLAN.md M3; docs/importer.md §10.9): the player's inventory, the contents of containers and
+// actors, picking items up, and the inventory / container window. The rules live in ash::items (Items.h).
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+
+#include "ash/items/Items.h"
+
+#include "AshInventory.generated.h"
+
+class UAshReferenceComponent;
+class SAshInventoryWindow;
+namespace ash::esm { struct BaseObject; class WorldDatabase; }
+
+UCLASS()
+class ASHRUNTIME_API UAshInventorySubsystem : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+public:
+	static UAshInventorySubsystem* Get(const UObject* WorldContext);
+
+	// The inventory of a holder: the player for null, else a container, NPC or creature reference. A holder's
+	// first use builds its contents from its record (NPCO, leveled entries rolled with a seed from its key).
+	ash::items::Inventory& InventoryOf(const UAshReferenceComponent* Holder);
+	ash::items::Inventory& PlayerInventory() { return Player; }
+
+	// What activation does with a reference that has no script of its own (or whose script calls Activate).
+	bool IsItem(const UAshReferenceComponent* R) const;        // carriable: picked up
+	bool IsContainer(const UAshReferenceComponent* R) const;   // opened
+	// Pick an item reference up: added to the player, the reference disabled for good.
+	bool PickUp(UAshReferenceComponent* R);
+	// Open a container (or a dead actor, later): the container window. Without one, the player's inventory.
+	void OpenContainer(UAshReferenceComponent* R);
+	void ToggleInventory();
+	bool IsWindowOpen() const { return Window.IsValid(); }
+	void CloseWindow();
+	void TakeAll();  // everything from the open container to the player (Take All, E in the window)
+
+	// Item ids as the data spells them ("Gold_001" -> "gold_001"): display name, weight, value.
+	FString DisplayName(const FString& Id) const;
+	const ash::esm::BaseObject* ItemRecord(const FString& Id) const;
+
+	// The name of what the player looks at, under the crosshair (items with weight and value, doors with their
+	// destination). Called from the player tick; hidden while a window has the mouse.
+	void UpdateFocus(APlayerController* PC);
+
+	int32 PlayerLevel = 1;  // until M4: leveled lists roll for level 1
+	// Scripted items the player picked up: their scripts keep running while the reference is loaded.
+	bool IsCarried(const UAshReferenceComponent* R) const;
+
+private:
+	const ash::esm::WorldDatabase* Db() const;
+	void Refresh();
+	void Move(bool bToPlayer, const FString& Id);
+
+	ash::items::Inventory Player;
+	TMap<FString, ash::items::Inventory> Holders;  // reference key -> contents (built on first use)
+	TSharedPtr<SAshInventoryWindow> Window;
+	TWeakObjectPtr<UAshReferenceComponent> OpenHolder;  // the container shown on the left; null: none
+	FString OpenHolderName;
+	TSet<FString> Carried;
+	TSharedPtr<class STextBlock> FocusLabel;
+	TSharedPtr<class SWidget> FocusWidget;
+	FString FocusText;
+};

@@ -637,16 +637,60 @@ Every other function returns 0 and is logged once; `Ash.Scripts` lists counts. S
 **Not yet:**
 - Persuasion and services. Spoken greetings and idle chatter (the Voice topics: Hello, Idle) when the player comes near.
 
-### 10.7 Items (portable library only)
+### 10.7 Items
 
-Milestone M3's data layer is in `Source/AshFormats`; nothing in Unreal uses it yet.
+**Library (`Source/AshFormats`).**
 
 - **Decoding (spec/esm.md §4.16–4.17):** every item record now carries `BaseObject::item` (weight, value, enchantment ID, enchantment capacity, maximum condition, uses, quality) plus type data: `weapon` (WPDT), `wearable` (now with `armorRating`), `book` (scroll flag, skill, TEXT), `potion` (effects), `ingredient`, `apparatusType`, `misc` (key flag), `container` (capacity, organic/respawn flags, NPCO contents). ENCH and SPEL are merged into `WorldDatabase::enchantments()` / `spells()`. Lookups: `findItem`, `findEnchantment`, `findSpell`. Existing fields (`wearable` type, weight and parts, `light`, `actor`, `leveled`) are unchanged.
 - **Runtime (`ash/items/Items.h`):** `Inventory` (stacks by lower-cased ID with optional condition, charge, owner and soul; gold piles fold into `Gold_001` coins; total weight and value), `Rng` (seeded splitmix64, identical on every platform), `pickLeveled` / `resolveEntry` (leveled lists with chance none, "all levels", "each item" and nesting; spec §4.6) and `buildInventory` (initial contents of a CONT, NPC_ or CREA from NPCO, leveled entries resolved, negative counts marked `restocks`).
 - **Inspect:** `esmdump items <esm> WEAP [filter]` (also ARMO CLOT MISC BOOK ALCH INGR APPA LOCK PROB REPA LIGH CONT LEVI LEVC ENCH SPEL); `esmdump layout <esm> WEAP,ARMO` for subrecord sizes.
 - **Tests:** `items_*` in `tests/test_items.cpp` (synthetic plugin plus the three masters).
 
-**Not yet:** inventory UI, picking up and dropping, equipping from inventory (the importer still dresses NPCs from NPCO directly, §8), value scaling by condition, merchants' restocking, and persistence of per-reference container contents.
+**In game (`AshInventory.h/.cpp`, `AshInventoryWindow.h/.cpp`).** `UAshInventorySubsystem` (game instance) holds the player's inventory and every holder's contents, keyed by reference key, so they outlive cell levels.
+
+- **Holders' contents** are built on first use from the record (`buildInventory`). The leveled rolls use a seed from the CRC of the reference key, so a container rolls the same way each run until saves exist (M8). `PlayerLevel` is 1 until M4/M5 track it.
+- **Activation (spec/script-runtime.md §3):** E on a carriable item picks it up. Carriable means the item types of `isItemType`; a light only with LHDT flag 0x2, "can carry" (I). E on a container opens the container window.
+  - When the reference has a script that handles OnActivate, the script is run first. Its `Activate` call then does the same thing. This is how `CharGenDagger` and `CharGenStatsSheet` work.
+  - `FindActivationTarget` now also returns items and containers without scripts.
+- **Picked-up references are disabled for good.** A scripted one is marked carried:
+  - its script keeps running while its reference is loaded;
+  - the engine sets the script's `OnPCAdd` local to 1 on pick-up (I: public scripting knowledge);
+  - script `Enable` leaves it out of the world.
+  - Not yet: carried scripts stop when their cell unloads (needs per-reference state, M8).
+- **Script functions:** `AddItem`, `RemoveItem` and `GetItemCount`, on the player or on any loaded reference (`"crate"->AddItem ...`). Dialogue item conditions (INFO SCVR type `I`) read the player's inventory.
+- **Window (I, remaster presentation):**
+  - I or Tab opens the inventory: rows of name, quantity, weight and value, sorted by name, with gold and total weight in the footer.
+  - With a container, its pane is on the left. Clicking a row moves the whole stack (state kept). Take All (or E) takes everything and closes.
+  - I, Tab or Escape closes it.
+- **Crosshair label:** the name of what the player looks at, refreshed ten times a second:
+  - items show weight and value, gold piles show "N Gold";
+  - doors show "Door to <cell>".
+- **Dev commands:**
+
+  | Command | What it does |
+  |---|---|
+  | `Ash.Inventory` | Opens the inventory. |
+  | `Ash.Give <id> [n]` | Adds items to the player. |
+  | `Ash.Open <id>` | Opens a loaded container. |
+  | `Ash.TakeAll` | Takes everything from the open container. |
+  | `Ash.Use <id>` | Activates a loaded reference by id, as E would. If every copy is disabled, it enables one first, for tests. |
+  | `Ash.Local <id> <var> [value]` | Reads or sets a script local. |
+
+  `Ash.Refs`, `Ash.Enable` and `Ash.Disable` now take ids with spaces.
+- **Checked in game:**
+  - The ring barrel in the Census Office yard (`chargen barrel fatigue`) holds the Engraved Ring of Healing plus one roll of `random_pos`. Take All moves both to the player.
+  - The `chargen dagger` is taken through its script.
+  - Release Identification (`chargen statssheet`): the clerk's script `CharGenClassNPC` hides it every frame until character creation sets its state, so the test sets it with `Ash.Local chargen class state -1` (M4 does that for real). Picking it up then plays its two tutorial messages through `OnPCAdd`. The captain greets with "First, let me take your identification papers" and his result script removes them (`RemoveItem`).
+
+**Not yet:**
+
+- dropping items;
+- equipping from the inventory (the importer still dresses NPCs from NPCO directly, §8);
+- value scaling by condition;
+- barter and merchants' restocking;
+- ownership and stealing;
+- encumbrance limits;
+- saving inventories (M8).
 
 ### 10.8 Voices and the loading screen
 

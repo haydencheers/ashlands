@@ -6,6 +6,7 @@
 #include "AshMessages.h"
 #include "AshReference.h"
 #include "AshScripts.h"
+#include "AshInventory.h"
 #include "AshVoice.h"
 #include "AshSky.h"
 
@@ -62,7 +63,11 @@ public:
 	}
 	bool playerInFaction(std::string_view) const override { return false; }  // factions: PLAN.md M5
 	int playerRank(std::string_view) const override { return -1; }
-	int itemCount(std::string_view) const override { return 0; }              // inventory: M3
+	int itemCount(std::string_view Id) const override                         // in the player's inventory (M3)
+	{
+		const UAshInventorySubsystem* Inv = S.GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+		return Inv ? const_cast<UAshInventorySubsystem*>(Inv)->PlayerInventory().count(ash::esm::toLowerAscii(Id)) : 0;
+	}
 	int journalIndex(std::string_view Quest) const override
 	{
 		const int32* V = S.Journal.Find(FromUtf8(std::string(Quest)).ToLower());

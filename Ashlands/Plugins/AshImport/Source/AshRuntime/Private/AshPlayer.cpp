@@ -1,6 +1,7 @@
 #include "AshPlayer.h"
 
 #include "AshDialogue.h"
+#include "AshInventory.h"
 #include "Engine/GameInstance.h"
 
 #include "Camera/CameraComponent.h"
@@ -51,6 +52,8 @@ void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::SpaceBar, IE_Released, this, &ACharacter::StopJumping);
 	Input->BindKey(EKeys::F, IE_Pressed, this, &AAshPlayerCharacter::ToggleFly);
 	Input->BindKey(EKeys::J, IE_Pressed, this, &AAshPlayerCharacter::ToggleJournal);
+	Input->BindKey(EKeys::I, IE_Pressed, this, &AAshPlayerCharacter::ToggleInventory);
+	Input->BindKey(EKeys::Tab, IE_Pressed, this, &AAshPlayerCharacter::ToggleInventory);
 }
 
 void AAshPlayerCharacter::BeginPlay()
@@ -194,6 +197,12 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 		In.X = float(PC->IsInputKeyDown(EKeys::W)) - float(PC->IsInputKeyDown(EKeys::S));
 		In.Y = float(PC->IsInputKeyDown(EKeys::D)) - float(PC->IsInputKeyDown(EKeys::A));
 		InUp = float(PC->IsInputKeyDown(EKeys::E)) - float(PC->IsInputKeyDown(EKeys::Q));
+	}
+	FocusTimer -= DeltaTime;
+	if (FocusTimer <= 0.f)
+	{
+		FocusTimer = 0.1f;
+		if (UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(this)) Inv->UpdateFocus(Cast<APlayerController>(GetController()));
 	}
 	if (ScriptedTime > 0.f)
 	{
@@ -341,4 +350,9 @@ void AAshPlayerCharacter::ToggleJournal()
 {
 	if (UGameInstance* GI = GetGameInstance())
 		if (UAshDialogueSubsystem* D = GI->GetSubsystem<UAshDialogueSubsystem>()) D->ToggleJournal();
+}
+
+void AAshPlayerCharacter::ToggleInventory()
+{
+	if (UAshInventorySubsystem* I = UAshInventorySubsystem::Get(this)) I->ToggleInventory();
 }

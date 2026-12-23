@@ -1,0 +1,308 @@
+#include "AshInventory.h"
+
+#include "AshInventoryWindow.h"
+#include "AshDoors.h"
+#include "AshMessages.h"
+#include "AshReference.h"
+#include "AshScripts.h"
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
+#include "Framework/Application/SlateApplication.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "Misc/Crc.h"
+#include "Styling/CoreStyle.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Text/STextBlock.h"
+#include "ash/esm/WorldDatabase.h"
+#include "ash/esm/WorldRecords.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogAshInventory, Log, All);
+
+namespace
+{
+std::string Utf8(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
+FString FromUtf8(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
+constexpr uint32_t kLightCanCarry = 0x2;  // LHDT flags (I: public modding knowledge; torches and lanterns set it)
+}
+
+UAshInventorySubsystem* UAshInventorySubsystem::Get(const UObject* WorldContext)
+{
+	const UWorld* W = WorldContext ? WorldContext->GetWorld() : nullptr;
+	UGameInstance* GI = W ? W->GetGameInstance() : nullptr;
+	return GI ? GI->GetSubsystem<UAshInventorySubsystem>() : nullptr;
+}
+
+const ash::esm::WorldDatabase* UAshInventorySubsystem::Db() const
+{
+	const UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	return S ? S->World() : nullptr;
+}
+
+const ash::esm::BaseObject* UAshInventorySubsystem::ItemRecord(const FString& Id) const
+{
+	const ash::esm::WorldDatabase* D = Db();
+	return D ? D->findBase(Utf8(Id)) : nullptr;
+}
+
+FString UAshInventorySubsystem::DisplayName(const FString& Id) const
+{
+	if (Id == TEXT("gold_001")) return TEXT("Gold");
+	const ash::esm::BaseObject* B = ItemRecord(Id);
+	return B && !B->name.empty() ? FromUtf8(B->name) : Id;
+}
+
+ash::items::Inventory& UAshInventorySubsystem::InventoryOf(const UAshReferenceComponent* Holder)
+{
+	if (!Holder) return Player;
+	const FString Key = Holder->Key();
+	if (ash::items::Inventory* Found = Holders.Find(Key)) return *Found;
+	ash::items::Inventory Contents;
+	if (const ash::esm::WorldDatabase* D = Db())
+		if (const ash::esm::BaseObject* B = D->findBase(Utf8(Holder->BaseId.ToString())))
+		{
+			ash::items::Rng Rng(FCrc::StrCrc32(*Key));  // the same roll every time for this reference
+			Contents = ash::items::buildInventory(*D, *B, PlayerLevel, Rng);
+		}
+	return Holders.Add(Key, MoveTemp(Contents));
+}
+
+bool UAshInventorySubsystem::IsItem(const UAshReferenceComponent* R) const
+{
+	const ash::esm::BaseObject* B = R ? ItemRecord(R->BaseId.ToString()) : nullptr;
+	if (!B || !ash::esm::isItemType(B->type)) return false;
+	if (B->type == ash::esm::BaseType::Light) return B->light && (B->light->flags & kLightCanCarry);
+	return true;
+}
+
+bool UAshInventorySubsystem::IsContainer(const UAshReferenceComponent* R) const
+{
+	const ash::esm::BaseObject* B = R ? ItemRecord(R->BaseId.ToString()) : nullptr;
+	return B && B->type == ash::esm::BaseType::Container;
+}
+
+bool UAshInventorySubsystem::PickUp(UAshReferenceComponent* R)
+{
+	if (!IsItem(R) || R->IsDisabled()) return false;
+	const FString Id = R->BaseId.ToString();
+	Player.add(Utf8(Id), 1);
+	R->SetDisabled(true);
+	// A scripted item keeps running from the inventory (while its reference is loaded), and the engine tells it it
+	// arrived through its OnPCAdd variable (I: public scripting knowledge; scripts reset it themselves).
+	if (!R->Script.IsNone())
+	{
+		Carried.Add(R->Key());
+		if (UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>())
+			if (ash::script::Locals* L = S->LocalsFor(R))
+				if (ash::script::LocalSlot Slot; L->find("onpcadd", Slot)) L->set(Slot, 1);
+	}
+	UE_LOG(LogAshInventory, Display, TEXT("Picked up %s (%s); now %d"), *DisplayName(Id), *Id, Player.count(Utf8(Id)));
+	if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>())
+		M->Show(FString::Printf(TEXT("%s added"), *DisplayName(ash::items::goldDenomination(Utf8(Id)) ? FString(TEXT("gold_001")) : Id)));
+	if (Window.IsValid()) Refresh();
+	return true;
+}
+
+void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
+{
+	CloseWindow();
+	OpenHolder = R;
+	OpenHolderName = R ? DisplayName(R->BaseId.ToString()) : FString();
+	if (R && OpenHolderName.IsEmpty()) OpenHolderName = TEXT("Container");
+	if (!GEngine || !GEngine->GameViewport) return;
+	TSharedRef<SAshInventoryWindow> W = SNew(SAshInventoryWindow)
+		.ContainerName(OpenHolderName)
+		.OnTake(SAshInventoryWindow::FOnRow::CreateLambda([this](const FString& Id) { Move(true, Id); }))
+		.OnGive(SAshInventoryWindow::FOnRow::CreateLambda([this](const FString& Id) { Move(false, Id); }))
+		.OnTakeAll(FSimpleDelegate::CreateUObject(this, &UAshInventorySubsystem::TakeAll))
+		.OnClose(FSimpleDelegate::CreateUObject(this, &UAshInventorySubsystem::CloseWindow));
+	Window = W;
+	GEngine->GameViewport->AddViewportWidgetContent(W, 72);
+	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
+	{
+		PC->SetShowMouseCursor(true);
+		FInputModeUIOnly Mode;
+		Mode.SetWidgetToFocus(W);
+		PC->SetInputMode(Mode);
+	}
+	FSlateApplication::Get().SetKeyboardFocus(W);
+	Refresh();
+	UE_LOG(LogAshInventory, Display, TEXT("Opened %s: %d stacks"), R ? *OpenHolderName : TEXT("inventory"), R ? int32(InventoryOf(R).stacks().size()) : int32(Player.stacks().size()));
+}
+
+void UAshInventorySubsystem::ToggleInventory()
+{
+	if (Window.IsValid()) CloseWindow();
+	else OpenContainer(nullptr);
+}
+
+void UAshInventorySubsystem::CloseWindow()
+{
+	if (Window.IsValid() && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Window.ToSharedRef());
+	const bool bWasOpen = Window.IsValid();
+	Window.Reset();
+	OpenHolder.Reset();
+	if (bWasOpen)
+		if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
+		{
+			PC->SetShowMouseCursor(false);
+			PC->SetInputMode(FInputModeGameOnly());
+		}
+}
+
+void UAshInventorySubsystem::Move(bool bToPlayer, const FString& Id)
+{
+	if (!OpenHolder.IsValid()) return;
+	ash::items::Inventory& From = bToPlayer ? InventoryOf(OpenHolder.Get()) : Player;
+	ash::items::Inventory& To = bToPlayer ? Player : InventoryOf(OpenHolder.Get());
+	// Whole stacks, keeping their state (condition, charge, owner).
+	const std::string Key = Utf8(Id);
+	std::vector<ash::items::ItemStack> Moving;
+	for (const ash::items::ItemStack& S : From.stacks()) if (S.id == Key) Moving.push_back(S);
+	for (const ash::items::ItemStack& S : Moving) To.add(S.id, S.count, S.state, S.restocks);
+	From.remove(Key, From.count(Key));
+	UE_LOG(LogAshInventory, Display, TEXT("%s %s"), bToPlayer ? TEXT("Took") : TEXT("Put"), *DisplayName(Id));
+	Refresh();
+}
+
+void UAshInventorySubsystem::Refresh()
+{
+	if (!Window.IsValid()) return;
+	auto Rows = [this](const ash::items::Inventory& Inv)
+	{
+		TMap<FString, SAshInventoryWindow::FRow> ById;
+		for (const ash::items::ItemStack& S : Inv.stacks())
+		{
+			const FString Id = FromUtf8(S.id);
+			SAshInventoryWindow::FRow& R = ById.FindOrAdd(Id);
+			if (R.Id.IsEmpty())
+			{
+				R.Id = Id;
+				R.Name = DisplayName(Id);
+				if (const ash::esm::BaseObject* B = ItemRecord(Id))
+				{
+					if (B->item) { R.Weight = B->item->weight; R.Value = B->item->value; }
+					else if (B->light) { R.Weight = B->light->weight; R.Value = B->light->value; }
+				}
+				if (Id == TEXT("gold_001")) { R.Weight = 0; R.Value = 1; }
+			}
+			R.Count += S.count;
+		}
+		TArray<SAshInventoryWindow::FRow> Out;
+		ById.GenerateValueArray(Out);
+		Out.Sort([](const SAshInventoryWindow::FRow& A, const SAshInventoryWindow::FRow& B) { return A.Name < B.Name; });
+		return Out;
+	};
+	const ash::esm::WorldDatabase* D = Db();
+	const TArray<SAshInventoryWindow::FRow> Left = OpenHolder.IsValid() ? Rows(InventoryOf(OpenHolder.Get())) : TArray<SAshInventoryWindow::FRow>();
+	Window->SetRows(Left, Rows(Player), Player.gold(), D ? Player.totalWeight(*D) : 0.f);
+}
+
+// Ash.Inventory: open the player's inventory. Ash.Give <id> [count]: add items to the player. Ash.Open <id>: open
+// the nearest loaded container with this id (tests).
+static FAutoConsoleCommandWithWorldAndArgs GAshInventoryCmd(TEXT("Ash.Inventory"), TEXT("Ash.Inventory: open or close the inventory"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* W)
+	{
+		if (UAshInventorySubsystem* I = UAshInventorySubsystem::Get(W)) I->ToggleInventory();
+	}));
+static FAutoConsoleCommandWithWorldAndArgs GAshGiveCmd(TEXT("Ash.Give"), TEXT("Ash.Give <id> [count]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		UAshInventorySubsystem* I = UAshInventorySubsystem::Get(W);
+		if (!I || !A.Num()) return;
+		TArray<FString> Words = A;
+		int32 Count = 1;
+		if (Words.Num() > 1 && Words.Last().IsNumeric()) Count = FCString::Atoi(*Words.Pop());
+		const FString Id = FString::Join(Words, TEXT(" ")).ToLower();
+		I->PlayerInventory().add(TCHAR_TO_UTF8(*Id), Count);
+		UE_LOG(LogAshInventory, Display, TEXT("Gave %d %s"), Count, *Id);
+	}));
+static FAutoConsoleCommandWithWorldAndArgs GAshOpenCmd(TEXT("Ash.Open"), TEXT("Ash.Open <id>: open a loaded container"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		UAshInventorySubsystem* I = UAshInventorySubsystem::Get(W);
+		UAshReferenceSubsystem* R = UAshReferenceSubsystem::Get(W);
+		if (!I || !R || !A.Num()) return;
+		const TArray<UAshReferenceComponent*> Found = R->Find(FName(*FString::Join(A, TEXT(" ")).ToLower()));
+		if (Found.Num()) I->OpenContainer(Found[0]);
+	}));
+
+void UAshInventorySubsystem::TakeAll()
+{
+	if (!OpenHolder.IsValid()) return;
+	TArray<FString> Ids;
+	for (const ash::items::ItemStack& S : InventoryOf(OpenHolder.Get()).stacks()) Ids.AddUnique(FromUtf8(S.id));
+	for (const FString& Id : Ids) Move(true, Id);
+	CloseWindow();
+}
+
+static FAutoConsoleCommandWithWorld GAshTakeAllCmd(TEXT("Ash.TakeAll"), TEXT("Take everything from the open container"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		if (UAshInventorySubsystem* I = UAshInventorySubsystem::Get(W)) I->TakeAll();
+	}));
+
+void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
+{
+	FString Text;
+	if (PC && !PC->ShouldShowMouseCursor() && !Window.IsValid())
+	{
+		UAshScriptSubsystem* Scripts = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+		UAshTravelSubsystem* Travel = GetGameInstance()->GetSubsystem<UAshTravelSubsystem>();
+		const float Reach = Travel ? Travel->Reach : 300.f;
+		if (UAshReferenceComponent* R = Scripts ? Scripts->FindActivationTarget(PC, Reach) : nullptr)
+		{
+			const FString Id = R->BaseId.ToString();
+			Text = DisplayName(Id);
+			if (IsItem(R))
+				if (const ash::esm::BaseObject* B = ItemRecord(Id))
+				{
+					const float Wt = B->item ? B->item->weight : B->light ? B->light->weight : 0.f;
+					const int32 Val = B->item ? B->item->value : B->light ? B->light->value : 0;
+					if (const int32 Coins = ash::items::goldDenomination(Utf8(Id))) Text = FString::Printf(TEXT("%d Gold"), Coins);
+					else Text += FString::Printf(TEXT("\nWeight %.1f   Value %d"), Wt, Val);
+				}
+		}
+		else if (UAshDoorComponent* D = Travel ? Travel->FindDoor(PC) : nullptr)
+			Text = D->DestCellName.IsEmpty() ? FString(TEXT("Door")) : FString::Printf(TEXT("Door to %s"), *D->DestCellName);
+	}
+	if (Text == FocusText) return;
+	FocusText = Text;
+	if (!GEngine || !GEngine->GameViewport) return;
+	if (!FocusWidget.IsValid())
+	{
+		FocusWidget = SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(FMargin(0.f, 140.f, 0.f, 0.f))
+		[
+			SAssignNew(FocusLabel, STextBlock)
+			.Font(FCoreStyle::GetDefaultFontStyle("Regular", 17))
+			.ColorAndOpacity(FLinearColor(0.92f, 0.85f, 0.66f, 1.f))
+			.ShadowOffset(FVector2D(1.f, 1.f))
+			.ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.9f))
+			.Justification(ETextJustify::Center)
+		];
+		FocusWidget->SetVisibility(EVisibility::HitTestInvisible);
+		GEngine->GameViewport->AddViewportWidgetContent(FocusWidget.ToSharedRef(), 40);
+	}
+	FocusLabel->SetText(FText::FromString(Text));
+}
+
+// Ash.Use <id>: activate the first loaded reference with this id as if the player pressed E on it (tests).
+static FAutoConsoleCommandWithWorldAndArgs GAshUseCmd(TEXT("Ash.Use"), TEXT("Ash.Use <id>: activate a loaded reference by id"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		UAshReferenceSubsystem* R = UAshReferenceSubsystem::Get(W);
+		UAshScriptSubsystem* S = W && W->GetGameInstance() ? W->GetGameInstance()->GetSubsystem<UAshScriptSubsystem>() : nullptr;
+		if (!R || !S || !A.Num()) return;
+		const TArray<UAshReferenceComponent*> Found = R->Find(FName(*FString::Join(A, TEXT(" ")).ToLower()));
+		for (UAshReferenceComponent* C : Found)
+			if (!C->IsDisabled()) { S->HandleActivation(C); return; }
+		if (Found.Num()) { Found[0]->SetDisabled(false); S->HandleActivation(Found[0]); return; }  // a test may use one held back
+		UE_LOG(LogAshInventory, Display, TEXT("Ash.Use: no enabled %s loaded"), *FString::Join(A, TEXT(" ")));
+	}));
+
+bool UAshInventorySubsystem::IsCarried(const UAshReferenceComponent* R) const
+{
+	return R && Carried.Contains(R->Key());
+}

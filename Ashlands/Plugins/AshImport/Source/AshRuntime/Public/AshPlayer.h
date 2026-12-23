@@ -34,6 +34,7 @@ public:
 
 	void ToggleFly();
 	void ToggleJournal();
+	void ToggleInventory();
 	bool IsFlying() const { return bDevFly; }
 	bool IsSwimming() const { return bSwimming; }
 	bool HasWater() const { return bHasWater; }
@@ -53,6 +54,7 @@ private:
 	virtual void Landed(const FHitResult& Hit) override;
 
 	UPROPERTY() TObjectPtr<class UAshSoundSet> SoundSet;
+	float FocusTimer = 0.f;  // next update of the crosshair name label
 	float StrideDistance = 0.f;
 	float StrokeTime = 0.f;
 	bool bLeftNext = true;

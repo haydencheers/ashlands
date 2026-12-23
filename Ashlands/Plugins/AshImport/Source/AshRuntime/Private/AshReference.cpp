@@ -89,7 +89,7 @@ static void ForRefs(const TArray<FString>& Args, UWorld* World, TFunctionRef<voi
 {
 	UAshReferenceSubsystem* R = UAshReferenceSubsystem::Get(World);
 	if (!R || Args.Num() == 0) return;
-	const TArray<UAshReferenceComponent*> Found = R->Find(FName(*Args[0].ToLower()));
+	const TArray<UAshReferenceComponent*> Found = R->Find(FName(*FString::Join(Args, TEXT(" ")).ToLower()));  // ids may contain spaces
 	UE_LOG(LogAshRef, Display, TEXT("%s: %d loaded (of %d references)"), *Args[0], Found.Num(), R->Num());
 	int32 Objects = 0, Begun = 0, Registered = 0, ActorsBegun = 0;
 	for (TObjectIterator<UAshReferenceComponent> It; It; ++It)

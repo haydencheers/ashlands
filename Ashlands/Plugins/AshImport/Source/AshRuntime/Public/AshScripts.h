@@ -48,6 +48,7 @@ public:
 	bool HandleActivation(UAshReferenceComponent* R);
 	bool HandlesActivation(const UAshReferenceComponent* R) const;
 	static bool MentionsOnActivate(const std::string& LowerSource);
+	bool IsTakeable(const UAshReferenceComponent* R) const;  // an item to pick up or a container to open
 
 	// Script-visible state.
 	TMap<FString, int32> Journal;         // quest id (lower case) -> index

@@ -252,6 +252,32 @@ Each phase ends in something playable or testable. The art pipeline (A-track) ru
 
 The critical path on the engine side runs through P1 → P4: the MWScript VM and dialogue conditions. On the art side it is characters (heads, bodies, armour refits), which are both the most visible assets and the hardest to generate well.
 
+### 6.1 Road to playable (written 2026-12-23)
+
+**Status:** P1 is done. P2 is mostly done: one area (Seyda Neen and every interior its doors reach) imports with terrain, statics, lights, water, doors, day/night and regional weather. Streaming the whole map is not done. P3 is partly done: actors stand, idle, turn, walk and wander, with footsteps and collision.
+
+**Goal of this road:** the original game playable start to finish with its own scripts, dialogue and quest logic, on original assets, before the remaster pass. Gameplay rules follow §5 where quests do not depend on the original numbers.
+
+**Sizes** are rough, in working sessions like the ones so far (one session ≈ a day of build-and-test). They assume the clean-room process and the spec-first documentation keep going as they have.
+
+| # | Milestone | Scope | Exit test | Size |
+|---|---|---|---|---|
+| M1 | **Scripts run** | SCPT source parsing into our own bytecode (from the source text the masters carry), VM with variables, globals, `if`/`while`, timers, local and global scripts, `startscript`/`stopscript`, the commonest ~60 functions (position, enable/disable, journal, item counts, messages) | Every script in the three masters compiles; Seyda Neen scripts run without unknown functions | 6–10 |
+| M2 | **Talk** | INFO/DIAL loading, full condition evaluation (function/variable filters), topic list, greetings, disposition, dialogue results run through the VM, journal entries and indices, basic dialogue UI | The opening sequence (prison ship → Census Office → Fargoth's ring) plays through by dialogue and scripts | 6–8 |
+| M3 | **Items** | Item records, containers, inventory, equipping (reusing body-part assembly), pick up and drop, barter, gold, weight, leveled items | Buy and sell at Arrille's; equip armour and see it on the player | 5–7 |
+| M4 | **Character** | Attributes, skills, races, classes, birthsigns, chargen screens in the census sequence, skill use and level-up (§5 rules) | Chargen completes inside the Census Office and stats feed dialogue conditions | 4–6 |
+| M5 | **Fight** | Melee and ranged combat (§5 rules), health, fatigue, death, loot, hit reactions, combat AI, crime, bounty and guards | Kill a mudcrab; get arrested in Seyda Neen and pay the fine | 7–10 |
+| M6 | **Magic** | Spell, enchantment and potion records, the ~140 magic effects, casting, scrolls, alchemy, enchanting, restoration of the commonest effects first | Cast Firebite and Water Walking; the effects used by the main quest all work | 8–12 |
+| M7 | **The whole world** | Streaming all exterior cells, loading interiors on demand, pathfinding (grid-based AI travel, escort, follow), AI packages, NPC schedules, travel services (silt striders, boats, guild guides, Mark/Recall) | Walk Seyda Neen to Balmora; take a silt strider to Vivec | 8–12 |
+| M8 | **Save and finish** | Save and load (world deltas, actors, scripts, journal), main menu, settings, loading screens, the remaining script functions, Tribunal and Bloodmoon mechanics | Main quest completable; automated quest checks pass for the main quest | 10–15 |
+
+**Total:** roughly 55–80 sessions to a quest-compatible playable build, before any art remastering. It can be shortened by running independent milestones in parallel sessions (M3 and M4, or M5 and M6, touch different code), with one session integrating.
+
+**What you do along the way:** play each milestone's exit test, report what feels wrong, approve decisions where the original's rules and §5 conflict, and (from P6) review art.
+
+**Order:** M1 first, because dialogue results, item scripts and quests all run through the VM. M2 next, since it is the gate to every quest. M3–M6 can then go in any order; M7 and M8 close it out.
+
+
 ---
 
 ## 7. Testing strategy

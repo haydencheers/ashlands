@@ -70,6 +70,8 @@ public:
 	// Uses the door in front of the player. Returns false if there is none or its level is missing.
 	bool Activate(APlayerController* PC, bool bAnyDirection = false);
 	void Travel(const UAshDoorComponent& Door, APlayerController* PC);
+	// Where a door travel will put the player once the level has loaded, if one is under way.
+	bool GetPendingArrival(FVector& Out) const { Out = ArrivalLocation; return bPendingArrival; }
 
 	UPROPERTY(EditAnywhere, Category = "Ash|Door") float Reach = 300.f;  // cm from the player's view
 	UPROPERTY(EditAnywhere, Category = "Ash|Door") float FadeSeconds = 0.25f;

@@ -35,17 +35,21 @@ int32 UAshImportCommandlet::Main(const FString& Params)
 		bDidSomething = true;
 		Importer.ImportInterior(Value);
 	}
-	if (FParse::Value(*Params, TEXT("Exterior="), Value, /*bShouldStopOnSeparator*/ false))
+	// -World=minX,minY,maxX,maxY: the streamed world (one level per cell), optionally -WithInteriors.
+	const bool bWorld = FParse::Value(*Params, TEXT("World="), Value, false);
+	if (bWorld || FParse::Value(*Params, TEXT("Exterior="), Value, /*bShouldStopOnSeparator*/ false))
 	{
 		TArray<FString> Parts;
 		Value.ParseIntoArray(Parts, TEXT(","));
 		if (Parts.Num() != 4)
 		{
-			UE_LOG(LogAshImportCommandlet, Error, TEXT("-Exterior=minX,minY,maxX,maxY"));
+			UE_LOG(LogAshImportCommandlet, Error, TEXT("-Exterior=minX,minY,maxX,maxY or -World=minX,minY,maxX,maxY"));
 			return 1;
 		}
 		bDidSomething = true;
-		Importer.ImportExterior(FCString::Atoi(*Parts[0]), FCString::Atoi(*Parts[1]), FCString::Atoi(*Parts[2]), FCString::Atoi(*Parts[3]));
+		const int32 X0 = FCString::Atoi(*Parts[0]), Y0 = FCString::Atoi(*Parts[1]), X1 = FCString::Atoi(*Parts[2]), Y1 = FCString::Atoi(*Parts[3]);
+		if (bWorld) Importer.ImportWorld(X0, Y0, X1, Y1);
+		else Importer.ImportExterior(X0, Y0, X1, Y1);
 		// -WithInteriors[=depth]: also every interior its doors lead to (default depth 3: house, cellar, beyond).
 		FString DepthText;
 		const bool bWith = FParse::Param(*Params, TEXT("WithInteriors")) || FParse::Value(*Params, TEXT("WithInteriors="), DepthText);
@@ -59,7 +63,7 @@ int32 UAshImportCommandlet::Main(const FString& Params)
 	}
 	if (!bDidSomething)
 	{
-		UE_LOG(LogAshImportCommandlet, Error, TEXT("Nothing to do: pass -Exterior=, -Interior= or -Mesh="));
+		UE_LOG(LogAshImportCommandlet, Error, TEXT("Nothing to do: pass -World=, -Exterior=, -Interior= or -Mesh="));
 		return 1;
 	}
 	const bool bSaved = Importer.SaveAll();

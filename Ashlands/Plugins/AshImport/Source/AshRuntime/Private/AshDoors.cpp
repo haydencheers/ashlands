@@ -1,5 +1,7 @@
 #include "AshDoors.h"
 
+#include "AshWorld.h"
+#include "EngineUtils.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/InputComponent.h"
 #include "Sound/SoundBase.h"
@@ -72,6 +74,8 @@ void UAshDoorComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 FString UAshDoorComponent::ResolveMap() const
 {
 	if (!DestMap.IsEmpty()) return FPackageName::DoesPackageExist(DestMap) ? DestMap : FString();
+	// The streamed world first, then the older block levels.
+	if (const FString W = AAshWorldStreamer::WorldMapFor(DestGrid); !W.IsEmpty()) return W;
 	// Exterior levels are named Exterior_<minX>_<minY>_<maxX>_<maxY> with "m" for minus (docs/importer.md §2).
 	TArray<FString> Files;
 	const FString Dir = FPaths::ProjectContentDir() / TEXT("Morrowind/Maps");
@@ -110,6 +114,8 @@ void UAshTravelSubsystem::OnWorldReady(UWorld* World)
 		bPendingArrival = false;
 		APlayerController* PC = World->GetFirstPlayerController();
 		if (!PC) return;
+		// A streamed world loads the cells around the arrival point first (normally already done in its BeginPlay).
+		for (TActorIterator<AAshWorldStreamer> It(World); It; ++It) It->LoadAround(ArrivalLocation, true);
 		if (APawn* P = PC->GetPawn())
 		{
 			// Stand on the floor under the arrival point rather than 100 cm above the stored point, which can leave

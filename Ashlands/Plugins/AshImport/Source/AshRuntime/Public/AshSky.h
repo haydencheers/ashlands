@@ -32,6 +32,11 @@ public:
 	float TimeScale = 30.f;                     // game seconds per real second
 	bool bPaused = false;
 	void SetHour(float H);
+	float GetElapsedHours() const { return ElapsedHours; }
+	// The weather when the last exterior was left, so it carries on through interiors (as in the original).
+	FString WeatherRegion;
+	int32 SavedCurrent = -1, SavedNext = -1;
+	float SavedBlend = 1.f, SavedHoursToChange = 0.f, SavedAtHours = 0.f;
 
 private:
 	bool Tick(float DeltaTime);
@@ -40,6 +45,18 @@ private:
 	float Hour = 9.f;
 	int32 Day = 0;
 	float ElapsedHours = 0.f;
+};
+
+// One REGN (spec/esm.md §8): its weather chances and ambient sounds. The streamed world (AshWorld.h) holds every
+// region and switches the sky to the region of the player's cell.
+USTRUCT()
+struct FAshRegionWeather
+{
+	GENERATED_BODY()
+	UPROPERTY(EditAnywhere, Category = "Ash|Weather") FString Name;
+	UPROPERTY(EditAnywhere, Category = "Ash|Weather") TArray<uint8> Chances;
+	UPROPERTY(EditAnywhere, Category = "Ash|Weather") TArray<TObjectPtr<class USoundBase>> Sounds;
+	UPROPERTY(EditAnywhere, Category = "Ash|Weather") TArray<uint8> SoundChances;
 };
 
 UCLASS()
@@ -86,6 +103,11 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ash|Weather") TObjectPtr<class UMaterialInterface> PrecipitationMaterial;
 	UPROPERTY(EditAnywhere, Category = "Ash|Weather") float PrecipitationRadius = 1000.f;  // cm around the camera
 
+	// Every region, for a streamed world; SetRegion copies one into the fields above. Entering another region rolls
+	// its weather and blends to it.
+	UPROPERTY(EditAnywhere, Category = "Ash|Weather") TArray<FAshRegionWeather> Regions;
+	void SetRegion(int32 Index);
+	int32 GetRegion() const { return RegionIndex; }
 	void ForceWeather(int32 W, bool bInstant);
 	int32 GetWeather() const { return Current; }
 	int32 GetNextWeather() const { return Next; }
@@ -94,6 +116,10 @@ public:
 
 private:
 	float LastCaptureHour = -100.f;
+	int32 RegionIndex = -1;
+	bool RestoreSavedWeather();
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	bool bBegun = false;
 	int32 PickWeather() const;
 	void UpdateWeather(float DeltaTime, float GameHours);
 	void UpdateWeatherSounds(float DeltaTime);

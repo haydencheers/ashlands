@@ -76,9 +76,11 @@ AAshSky::AAshSky()
 void AAshSky::BeginPlay()
 {
 	Super::BeginPlay();
+	bBegun = true;
 	// Start in a weather rolled from the region, so arriving outside is not always clear.
 	Current = Next = PickWeather();
 	HoursToChange = FMath::FRandRange(0.5f, 1.f) * WeatherChangeHours;
+	RestoreSavedWeather();
 	UE_LOG(LogAshSky, Display, TEXT("Region %s, weather %s"), *RegionName, WeatherName(Current));
 	if (UGameInstance* GI = GetGameInstance())
 		if (UAshClockSubsystem* Clock = GI->GetSubsystem<UAshClockSubsystem>()) Clock->InitOnce(StartHour, TimeScale);
@@ -131,6 +133,55 @@ int32 AAshSky::PickWeather() const
 		Roll -= WeatherChances[I];
 	}
 	return 0;
+}
+
+bool AAshSky::RestoreSavedWeather()
+{
+	UGameInstance* GI = GetGameInstance();
+	UAshClockSubsystem* Clock = GI ? GI->GetSubsystem<UAshClockSubsystem>() : nullptr;
+	if (!Clock || Clock->SavedCurrent < 0 || Clock->WeatherRegion != RegionName) return false;
+	// Carry on as if the weather had kept running while the player was indoors.
+	const float Away = Clock->GetElapsedHours() - Clock->SavedAtHours;
+	Current = Clock->SavedCurrent;
+	Next = Clock->SavedNext;
+	Blend = FMath::Min(1.f, Clock->SavedBlend + Away / FMath::Max(WeatherBlendHours, 0.01f));
+	if (Blend >= 1.f) Current = Next;
+	HoursToChange = Clock->SavedHoursToChange - Away;
+	UE_LOG(LogAshSky, Display, TEXT("Weather %s carried on (%.1f h away)"), WeatherName(Next), Away);
+	return true;
+}
+
+void AAshSky::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (UGameInstance* GI = GetGameInstance())
+		if (UAshClockSubsystem* Clock = GI->GetSubsystem<UAshClockSubsystem>())
+		{
+			Clock->WeatherRegion = RegionName;
+			Clock->SavedCurrent = Current;
+			Clock->SavedNext = Next;
+			Clock->SavedBlend = Blend;
+			Clock->SavedHoursToChange = HoursToChange;
+			Clock->SavedAtHours = Clock->GetElapsedHours();
+		}
+	Super::EndPlay(Reason);
+}
+
+void AAshSky::SetRegion(int32 Index)
+{
+	if (Index == RegionIndex || !Regions.IsValidIndex(Index)) return;
+	const bool bFirst = RegionIndex < 0;
+	RegionIndex = Index;
+	const FAshRegionWeather& R = Regions[Index];
+	RegionName = R.Name;
+	WeatherChances = R.Chances;
+	RegionSounds = R.Sounds;
+	RegionSoundChances = R.SoundChances;
+	UE_LOG(LogAshSky, Display, TEXT("Region %s"), *RegionName);
+	// Before BeginPlay the first region just sets the chances BeginPlay rolls from.
+	if (!bBegun) return;
+	const int32 W = PickWeather();
+	if (bFirst) { if (!RestoreSavedWeather()) ForceWeather(W, true); }
+	else if (W != Next) ForceWeather(W, false);
 }
 
 void AAshSky::ForceWeather(int32 W, bool bInstant)

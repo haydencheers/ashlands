@@ -74,6 +74,8 @@ public:
 	// Builds a level for an interior cell or a rectangle of exterior cells (inclusive).
 	UWorld* ImportInterior(const FString& CellName);
 	UWorld* ImportExterior(int32 MinX, int32 MinY, int32 MaxX, int32 MaxY);
+	// Streamed world: one level per cell plus Maps/World/World (docs/importer.md "Streamed world").
+	void ImportWorld(int32 MinX, int32 MinY, int32 MaxX, int32 MaxY);
 
 	// Saves every package created or modified by this importer.
 	bool SaveAll();
@@ -99,7 +101,10 @@ private:
 	bool bPlayerSoundsDone = false;
 	void AddSoundGen(AActor* A, const ash::esm::BaseObject& Actor);
 	void AddActorCapsule(AActor* A, USkeletalMesh* Mesh);
-	void AddWaterPlane(UWorld* World, const FString& PackageName, float X0, float Y0, float X1, float Y1, float Level);
+	AActor* AddWaterPlane(UWorld* World, const FString& PackageName, float X0, float Y0, float X1, float Y1, float Level);
+	void PlaceExteriorCell(UWorld* World, int32 X, int32 Y);
+	class AAshSky* AddSky(UWorld* World);
+	struct FAshRegionWeather RegionWeather(const ash::esm::Region& Rg);
 	FTransform DoorArrival(const ash::esm::DoorDestination& D) const;
 	void AddDoor(AActor* A, const ash::esm::CellRef& Ref, const ash::esm::BaseObject& Base);
 	void BuildInteriorEnvironment(UWorld* World, const ash::esm::Cell& Header, const FString& CellName);

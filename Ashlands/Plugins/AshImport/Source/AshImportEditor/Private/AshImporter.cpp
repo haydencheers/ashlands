@@ -15,6 +15,7 @@
 #include "AshSoundGen.h"
 #include "AshDoors.h"
 #include "AshSky.h"
+#include "AshWorld.h"
 #include "Components/VolumetricCloudComponent.h"
 #include "Components/AudioComponent.h"
 #include "Engine/CollisionProfile.h"
@@ -1085,7 +1086,7 @@ void FAshImporter::AddLoopSound(AActor* A, const std::string& SoundId)
 	++Stats.LoopSounds;
 }
 
-void FAshImporter::AddWaterPlane(UWorld* World, const FString& PackageName, float X0, float Y0, float X1, float Y1, float Level)
+AActor* FAshImporter::AddWaterPlane(UWorld* World, const FString& PackageName, float X0, float Y0, float X1, float Y1, float Level)
 {
 	// Placeholder plane (raw units) with the first frame of the original animated water texture, one repeat per
 	// 1024 units. Tagged "AshWater": the player swims below its top (docs/importer.md "Player").
@@ -1098,6 +1099,7 @@ void FAshImporter::AddWaterPlane(UWorld* World, const FString& PackageName, floa
 	Water.material.hasAlphaProperty = true;
 	Water.material.alphaFlags = AlphaBlend;
 	Water.material.alpha = 0.7f;
+	AActor* WaterActor = nullptr;
 	if (UStaticMesh* WaterMesh = BuildStaticMesh(PackageName, {&Water}, false))
 	{
 		AStaticMeshActor* Actor = World->SpawnActor<AStaticMeshActor>();
@@ -1105,10 +1107,12 @@ void FAshImporter::AddWaterPlane(UWorld* World, const FString& PackageName, floa
 		Actor->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Actor->SetActorLabel(TEXT("Water"));
 		Actor->Tags.Add(TEXT("AshWater"));
+		WaterActor = Actor;
 		// The profile, not just the enabled flag: the mesh's own body setup otherwise still blocks traces and the player.
 		Actor->GetStaticMeshComponent()->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
 		Actor->SetActorEnableCollision(false);
 	}
+	return WaterActor;
 }
 
 void FAshImporter::AddActorCapsule(AActor* A, USkeletalMesh* Mesh)
@@ -1538,38 +1542,35 @@ UWorld* FAshImporter::ImportInterior(const FString& CellName)
 	return World;
 }
 
-UWorld* FAshImporter::ImportExterior(int32 MinX, int32 MinY, int32 MaxX, int32 MaxY)
+// Terrain and references of one exterior cell, in folder Cell_<x>_<y>.
+void FAshImporter::PlaceExteriorCell(UWorld* World, int32 X, int32 Y)
 {
-	const FString Name = FString::Printf(TEXT("Exterior_%d_%d_%d_%d"), MinX, MinY, MaxX, MaxY).Replace(TEXT("-"), TEXT("m"));
-	const FString PackageName = Settings.ContentRoot / TEXT("Maps") / Name;
-	UWorld* World = CreateLevel(PackageName, MakePackage(PackageName));
-	Ground = ash::esm::GroundQuery();
-	for (int32 Y = MinY; Y <= MaxY; ++Y)
-		for (int32 X = MinX; X <= MaxX; ++X)
-			if (const ash::esm::MergedLand* L = Db.findLand(X, Y)) Ground.addLand(L->land);
-	const float S = Settings.UnitScale;
+	const FString Folder = FString::Printf(TEXT("Cell_%d_%d"), X, Y);
+	if (UStaticMesh* Terrain = BuildTerrainCell(X, Y))
+	{
+		AStaticMeshActor* Actor = World->SpawnActor<AStaticMeshActor>();
+		Actor->GetStaticMeshComponent()->SetStaticMesh(Terrain);
+		Actor->SetActorLabel(FString::Printf(TEXT("Land_%d_%d"), X, Y));
+		Actor->SetFolderPath(FName(*(Folder / TEXT("Terrain"))));
+	}
+	if (const ash::esm::MergedCell* Cell = Db.findExterior(X, Y)) PlaceCellRefs(World, *Cell, Folder);
+}
 
-	for (int32 Y = MinY; Y <= MaxY; ++Y)
-		for (int32 X = MinX; X <= MaxX; ++X)
-		{
-			const FString Folder = FString::Printf(TEXT("Cell_%d_%d"), X, Y);
-			if (UStaticMesh* Terrain = BuildTerrainCell(X, Y))
-			{
-				AStaticMeshActor* Actor = World->SpawnActor<AStaticMeshActor>();
-				Actor->GetStaticMeshComponent()->SetStaticMesh(Terrain);
-				Actor->SetActorLabel(FString::Printf(TEXT("Land_%d_%d"), X, Y));
-				Actor->SetFolderPath(FName(*(Folder / TEXT("Terrain"))));
-			}
-			if (const ash::esm::MergedCell* Cell = Db.findExterior(X, Y)) PlaceCellRefs(World, *Cell, Folder);
-		}
+// A region's weather chances and ambient sounds (REGN, spec/esm.md §8), for AAshSky.
+FAshRegionWeather FAshImporter::RegionWeather(const ash::esm::Region& Rg)
+{
+	FAshRegionWeather R;
+	R.Name = ToF(Rg.name.empty() ? Rg.id : Rg.name);
+	R.Chances.Init(0, int32(EAshWeather::Count));
+	for (size_t I = 0; I < Rg.weatherChances.size() && I < size_t(EAshWeather::Count); ++I) R.Chances[int32(I)] = Rg.weatherChances[I];
+	for (const ash::esm::RegionSound& RS : Rg.sounds)
+		if (USoundWave* W = ImportSound(RS.sound)) { R.Sounds.Add(W); R.SoundChances.Add(RS.chance); }
+	return R;
+}
 
-	// Sea: the original renders water itself at height 0 (no mesh in the data).
-	// Many shore vertices are exactly 0 (spec/units.md §3): sit the sea 10 units lower so the two surfaces do
-	// not z-fight. Remaster choice; the original draws water at 0.
-	AddWaterPlane(World, Settings.ContentRoot / TEXT("Maps") / (Name + TEXT("_water")),
-		(MinX - 1) * ash::esm::kCellSize, (MinY - 1) * ash::esm::kCellSize,
-		(MaxX + 2) * ash::esm::kCellSize, (MaxY + 2) * ash::esm::kCellSize, -10.f);
-
+// Sun, moon, sky, fog, clouds, precipitation and weather sounds for an exterior level (no region yet).
+AAshSky* FAshImporter::AddSky(UWorld* World)
+{
 	ImportPlayerSounds();
 
 	// Sky, sun and moon, driven by the game clock through AAshSky (docs/importer.md "Time of day").
@@ -1605,20 +1606,11 @@ UWorld* FAshImporter::ImportExterior(int32 MinX, int32 MinY, int32 MaxX, int32 M
 		Clock->PostProcess = PP;
 	}
 	Clock->Apply(Clock->StartHour);
-	// Weather (docs/importer.md "Weather"): the region of the area's centre cell (REGN, spec/esm.md §8).
+	// Fog and clouds; the weather itself comes from the region (SetRegion), REGN spec/esm.md §8.
 	Clock->Fog = World->SpawnActor<AExponentialHeightFog>();
 	Clock->Clouds = World->SpawnActor<AVolumetricCloud>();  // engine default cloud material; coverage set by AAshSky
 	EnsureMasterMaterials();
 	Clock->PrecipitationMaterial = MasterPrecipitation;
-	if (const ash::esm::MergedCell* CC = Db.findExterior((MinX + MaxX) / 2, (MinY + MaxY) / 2))
-		if (const ash::esm::Region* Rg = Db.findRegion(CC->header.region))
-		{
-			Clock->RegionName = ToF(Rg->name.empty() ? Rg->id : Rg->name);
-			Clock->WeatherChances.Init(0, int32(EAshWeather::Count));
-			for (size_t I = 0; I < Rg->weatherChances.size() && I < size_t(EAshWeather::Count); ++I) Clock->WeatherChances[int32(I)] = Rg->weatherChances[I];
-			for (const ash::esm::RegionSound& RS : Rg->sounds)
-				if (USoundWave* W = ImportSound(RS.sound)) { Clock->RegionSounds.Add(W); Clock->RegionSoundChances.Add(RS.chance); }
-		}
 	// Weather loops (I: the SOUN ids the weather would use; Blight and the snow weathers reuse the ash storm wind).
 	{
 		const char* Loops[] = {nullptr, nullptr, nullptr, nullptr, "Rain", "rain heavy", "Ashstorm", "Ashstorm", nullptr, "Ashstorm"};
@@ -1629,6 +1621,38 @@ UWorld* FAshImporter::ImportExterior(int32 MinX, int32 MinY, int32 MaxX, int32 M
 		for (const char* T : {"Thunder0", "Thunder1", "Thunder2", "Thunder3"})
 			if (USoundWave* W = ImportSound(T)) Clock->ThunderSounds.Add(W);
 	}
+	return Clock;
+}
+
+UWorld* FAshImporter::ImportExterior(int32 MinX, int32 MinY, int32 MaxX, int32 MaxY)
+{
+	const FString Name = FString::Printf(TEXT("Exterior_%d_%d_%d_%d"), MinX, MinY, MaxX, MaxY).Replace(TEXT("-"), TEXT("m"));
+	const FString PackageName = Settings.ContentRoot / TEXT("Maps") / Name;
+	UWorld* World = CreateLevel(PackageName, MakePackage(PackageName));
+	Ground = ash::esm::GroundQuery();
+	for (int32 Y = MinY; Y <= MaxY; ++Y)
+		for (int32 X = MinX; X <= MaxX; ++X)
+			if (const ash::esm::MergedLand* L = Db.findLand(X, Y)) Ground.addLand(L->land);
+	const float S = Settings.UnitScale;
+
+	for (int32 Y = MinY; Y <= MaxY; ++Y)
+		for (int32 X = MinX; X <= MaxX; ++X) PlaceExteriorCell(World, X, Y);
+
+	// Sea: the original renders water itself at height 0 (no mesh in the data).
+	// Many shore vertices are exactly 0 (spec/units.md §3): sit the sea 10 units lower so the two surfaces do
+	// not z-fight. Remaster choice; the original draws water at 0.
+	AddWaterPlane(World, Settings.ContentRoot / TEXT("Maps") / (Name + TEXT("_water")),
+		(MinX - 1) * ash::esm::kCellSize, (MinY - 1) * ash::esm::kCellSize,
+		(MaxX + 2) * ash::esm::kCellSize, (MaxY + 2) * ash::esm::kCellSize, -10.f);
+
+	// Weather (docs/importer.md "Weather"): the region of the area's centre cell.
+	AAshSky* Clock = AddSky(World);
+	if (const ash::esm::MergedCell* CC = Db.findExterior((MinX + MaxX) / 2, (MinY + MaxY) / 2))
+		if (const ash::esm::Region* Rg = Db.findRegion(CC->header.region))
+		{
+			Clock->Regions.Add(RegionWeather(*Rg));
+			Clock->SetRegion(0);
+		}
 
 	// A start point and a camera: above the area centre, set back to the south, looking down at it.
 	const int32 CX = (MinX + MaxX) / 2, CY = (MinY + MaxY) / 2;
@@ -1647,6 +1671,70 @@ UWorld* FAshImporter::ImportExterior(int32 MinX, int32 MinY, int32 MaxX, int32 M
 	Worlds.Add(World);
 	UE_LOG(LogAshImport, Display, TEXT("Exterior %s: %s"), *Name, *Stats.ToString());
 	return World;
+}
+
+// Streamed world (docs/importer.md "Streamed world"): one level per cell that has land or references, saved in
+// batches to bound memory, then the persistent level with the sky, the sea and the streamer. Cells outside the
+// range keep whatever an earlier import wrote, so the world can be imported in pieces.
+void FAshImporter::ImportWorld(int32 MinX, int32 MinY, int32 MaxX, int32 MaxY)
+{
+	const float S = Settings.UnitScale;
+	const double T0 = FPlatformTime::Seconds();
+	int32 Cells = 0;
+	for (int32 Y = MinY; Y <= MaxY; ++Y)
+		for (int32 X = MinX; X <= MaxX; ++X)
+		{
+			if (!Db.findLand(X, Y) && !Db.findExterior(X, Y)) continue;
+			const FString PackageName = AAshWorldStreamer::CellPackage(FIntPoint(X, Y));
+			UWorld* World = CreateLevel(PackageName, MakePackage(PackageName));
+			// Ground for resting actors: this cell and its neighbours, so actors near an edge find the land.
+			Ground = ash::esm::GroundQuery();
+			for (int32 DY = -1; DY <= 1; ++DY)
+				for (int32 DX = -1; DX <= 1; ++DX)
+					if (const ash::esm::MergedLand* L = Db.findLand(X + DX, Y + DY)) Ground.addLand(L->land);
+			PlaceExteriorCell(World, X, Y);
+			SnapActorsToGround(World);
+			Worlds.Add(World);
+			if (++Cells % 16 == 0)
+			{
+				SaveAll();
+				UE_LOG(LogAshImport, Display, TEXT("World: %d cells, %.0f s"), Cells, FPlatformTime::Seconds() - T0);
+			}
+		}
+
+	const FString PackageName = AAshWorldStreamer::WorldMap;
+	UWorld* World = CreateLevel(PackageName, MakePackage(PackageName));
+	// The sea: one plane round the origin that the streamer moves with the player (10 units below 0, as above).
+	const float Half = 4.5f * ash::esm::kCellSize;
+	AActor* Water = AddWaterPlane(World, PackageName + TEXT("_water"), -Half, -Half, Half, Half, -10.f);
+	if (Water) Water->GetRootComponent()->SetMobility(EComponentMobility::Movable);  // moved with the player
+	AAshSky* Clock = AddSky(World);
+	AAshWorldStreamer* Streamer = World->SpawnActor<AAshWorldStreamer>();
+	Streamer->SetActorLabel(TEXT("WorldStreamer"));
+	Streamer->UnitScale = S;
+	Streamer->Water = Water;
+	Streamer->Sky = Clock;
+	// Every region, and the region of every exterior cell, whatever the range.
+	TMap<FString, int32> RegionIndex;
+	for (const auto& [Id, Rg] : Db.regions())
+	{
+		RegionIndex.Add(ToF(ash::esm::toLowerAscii(Rg.id)), Clock->Regions.Num());
+		Clock->Regions.Add(RegionWeather(Rg));
+	}
+	for (const auto& [K, C] : Db.exteriors())
+		if (const int32* I = RegionIndex.Find(ToF(ash::esm::toLowerAscii(C.header.region))))
+			Streamer->CellRegions.Add(FIntPoint(K.first, K.second), uint8(*I));
+	const int32 CX = (MinX + MaxX) / 2, CY = (MinY + MaxY) / 2;
+	if (const uint8* R = Streamer->CellRegions.Find(FIntPoint(CX, CY))) Clock->SetRegion(*R);
+
+	// Start in the middle of the range, standing a little above the land.
+	float GroundRaw = 0.f;
+	if (const ash::esm::MergedLand* CL = Db.findLand(CX, CY); CL && CL->land.hasHeights)
+		GroundRaw = ash::esm::accumulateHeights(CL->land)[32 * ash::esm::kLandVerts + 32];
+	const float MidX = (CX + 0.5f) * ash::esm::kCellSize, MidY = (CY + 0.5f) * ash::esm::kCellSize;
+	World->SpawnActor<APlayerStart>(Position({MidX, MidY, FMath::Max(GroundRaw * ash::esm::kLandHeightScale, 0.f) + 300.f}, S), FRotator::ZeroRotator);
+	Worlds.Add(World);
+	UE_LOG(LogAshImport, Display, TEXT("World: %d cells in %.0f s, regions %d; %s"), Cells, FPlatformTime::Seconds() - T0, Clock->Regions.Num(), *Stats.ToString());
 }
 
 // Actors rest on whatever is below them (remaster rule, docs/importer.md "Actors"): the original drops actors

@@ -1,0 +1,171 @@
+#include "AshWorld.h"
+
+#include "AshDoors.h"
+#include "AshSky.h"
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "Engine/LevelStreamingDynamic.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerStart.h"
+#include "HAL/IConsoleManager.h"
+#include "Misc/PackageName.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogAshWorld, Log, All);
+
+namespace
+{
+constexpr float kCellUnits = 8192.f;  // ash::esm::kCellSize (spec/units.md)
+TMap<FIntPoint, bool>& ExistsCache()
+{
+	static TMap<FIntPoint, bool> Cache;
+	return Cache;
+}
+}
+
+AAshWorldStreamer::AAshWorldStreamer()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+}
+
+FString AAshWorldStreamer::CellPackage(FIntPoint Cell)
+{
+	return FString(CellRoot) / FString::Printf(TEXT("Cell_%d_%d"), Cell.X, Cell.Y).Replace(TEXT("-"), TEXT("m"));
+}
+
+bool AAshWorldStreamer::CellExists(FIntPoint Cell)
+{
+	if (const bool* B = ExistsCache().Find(Cell)) return *B;
+	const bool B = FPackageName::DoesPackageExist(CellPackage(Cell));
+	ExistsCache().Add(Cell, B);
+	return B;
+}
+
+FString AAshWorldStreamer::WorldMapFor(FIntPoint Cell)
+{
+	return CellExists(Cell) && FPackageName::DoesPackageExist(WorldMap) ? FString(WorldMap) : FString();
+}
+
+FIntPoint AAshWorldStreamer::CellAt(const FVector& L) const
+{
+	// Inverse of the importer's Position(): (x, -y, z) x UnitScale.
+	const double X = L.X / UnitScale, Y = -L.Y / UnitScale;
+	return FIntPoint(FMath::FloorToInt(X / kCellUnits), FMath::FloorToInt(Y / kCellUnits));
+}
+
+FVector AAshWorldStreamer::PlayerLocation(bool& bOk) const
+{
+	bOk = false;
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+		if (APawn* P = PC->GetPawn()) { bOk = true; return P->GetActorLocation(); }
+	return FVector::ZeroVector;
+}
+
+bool AAshWorldStreamer::IsCellVisible(FIntPoint Cell) const
+{
+	const TObjectPtr<ULevelStreamingDynamic>* L = Loaded.Find(Cell);
+	return L && *L && (*L)->IsLevelVisible();
+}
+
+void AAshWorldStreamer::BeginPlay()
+{
+	Super::BeginPlay();
+	ExistsCache().Reset();  // a re-import may have added cells
+	// Load where the player will be: a pending door arrival, else the pawn, else the player start.
+	FVector At;
+	bool bHave = false;
+	if (UGameInstance* GI = GetGameInstance())
+		if (UAshTravelSubsystem* T = GI->GetSubsystem<UAshTravelSubsystem>()) bHave = T->GetPendingArrival(At);
+	if (!bHave) At = PlayerLocation(bHave);
+	if (!bHave)
+		for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It) { At = It->GetActorLocation(); bHave = true; break; }
+	LoadAround(At, true);
+}
+
+void AAshWorldStreamer::LoadAround(const FVector& Location, bool bBlock)
+{
+	UWorld* W = GetWorld();
+	const FIntPoint C = CellAt(Location);
+	// Unload far cells first.
+	for (auto It = Loaded.CreateIterator(); It; ++It)
+	{
+		const FIntPoint D = It->Key - C;
+		if (FMath::Max(FMath::Abs(D.X), FMath::Abs(D.Y)) > UnloadRadius)
+		{
+			if (It->Value) It->Value->SetIsRequestingUnloadAndRemoval(true);
+			It.RemoveCurrent();
+		}
+	}
+	int32 Requested = 0;
+	for (int32 DY = -LoadRadius; DY <= LoadRadius; ++DY)
+		for (int32 DX = -LoadRadius; DX <= LoadRadius; ++DX)
+		{
+			const FIntPoint Cell(C.X + DX, C.Y + DY);
+			if (Loaded.Contains(Cell) || !CellExists(Cell)) continue;
+			bool bOk = false;
+			ULevelStreamingDynamic* L = ULevelStreamingDynamic::LoadLevelInstance(W, CellPackage(Cell), FVector::ZeroVector,
+				FRotator::ZeroRotator, bOk, FString::Printf(TEXT("AshCell_%d_%d"), Cell.X, Cell.Y).Replace(TEXT("-"), TEXT("m")));
+			if (!bOk || !L) { UE_LOG(LogAshWorld, Warning, TEXT("Could not stream %s"), *CellPackage(Cell)); continue; }
+			// The player's own cell and its neighbours block when asked, so there is ground under the feet.
+			L->bShouldBlockOnLoad = bBlock && FMath::Max(FMath::Abs(DX), FMath::Abs(DY)) <= 1;
+			Loaded.Add(Cell, L);
+			++Requested;
+		}
+	if (bBlock && Requested > 0)
+	{
+		const double T0 = FPlatformTime::Seconds();
+		W->FlushLevelStreaming(EFlushLevelStreamingType::Full);
+		UE_LOG(LogAshWorld, Display, TEXT("Loaded around cell %d,%d: %d requested, %.2f s"), C.X, C.Y, Requested, FPlatformTime::Seconds() - T0);
+	}
+	LastCell = C;
+	// The region of the player's cell drives the weather.
+	if (Sky)
+		if (const uint8* R = CellRegions.Find(C)) Sky->SetRegion(*R);
+}
+
+void AAshWorldStreamer::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	bool bOk = false;
+	const FVector P = PlayerLocation(bOk);
+	if (!bOk) return;
+	// A door arrival is about to move the pawn from the player start: do not stream around the start meanwhile.
+	if (UGameInstance* GI = GetGameInstance())
+		if (UAshTravelSubsystem* T = GI->GetSubsystem<UAshTravelSubsystem>())
+		{
+			FVector Pending;
+			if (T->GetPendingArrival(Pending)) return;
+		}
+	const FIntPoint C = CellAt(P);
+	if (C != LastCell)
+	{
+		// Walking into a cell that is not visible yet (a teleport, or outrunning the stream): wait for it.
+		const bool bBlock = CellExists(C) && !IsCellVisible(C);
+		LoadAround(P, bBlock);
+	}
+	// The sea is one plane that follows the player, snapped to its texture repeat (1024 units) so it does not swim.
+	if (Water)
+	{
+		const double Step = 1024.0 * UnitScale;
+		Water->SetActorLocation(FVector(FMath::RoundToDouble(P.X / Step) * Step, FMath::RoundToDouble(P.Y / Step) * Step, Water->GetActorLocation().Z));
+	}
+}
+
+void AAshWorldStreamer::LogCells() const
+{
+	TArray<FString> Names;
+	for (const auto& [Cell, L] : Loaded)
+		Names.Add(FString::Printf(TEXT("%d,%d%s"), Cell.X, Cell.Y, L && L->IsLevelVisible() ? TEXT("") : TEXT("(loading)")));
+	UE_LOG(LogAshWorld, Display, TEXT("Player cell %d,%d; %d cells: %s"), LastCell.X, LastCell.Y, Names.Num(), *FString::Join(Names, TEXT(" ")));
+}
+
+static FAutoConsoleCommand GAshCellsCommand(
+	TEXT("Ash.Cells"), TEXT("Ash.Cells: list the streamed exterior cells"),
+	FConsoleCommandDelegate::CreateLambda([]() {
+		for (const FWorldContext& Ctx : GEngine->GetWorldContexts())
+			if (UWorld* W = Ctx.World(); W && W->IsGameWorld())
+				for (TActorIterator<AAshWorldStreamer> It(W); It; ++It) It->LogCells();
+	}));

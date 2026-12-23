@@ -1,0 +1,51 @@
+// Streamed exterior (docs/importer.md "Streamed world"). The importer writes one level per exterior cell
+// (Maps/World/Cells/Cell_<x>_<y>, "m" for minus) holding its terrain and references, and a persistent level
+// (Maps/World/World) holding the sky, the sea and this actor. At run time AAshWorldStreamer loads the cells
+// around the player and unloads those further away, moves the sea with the player, and tells the sky which
+// region the player is in.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "AshWorld.generated.h"
+
+class ULevelStreamingDynamic;
+class AAshSky;
+
+UCLASS()
+class ASHRUNTIME_API AAshWorldStreamer : public AActor
+{
+	GENERATED_BODY()
+public:
+	AAshWorldStreamer();
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaTime) override;
+
+	static constexpr const TCHAR* WorldMap = TEXT("/Game/Morrowind/Maps/World/World");
+	static constexpr const TCHAR* CellRoot = TEXT("/Game/Morrowind/Maps/World/Cells");
+	static FString CellPackage(FIntPoint Cell);
+	static bool CellExists(FIntPoint Cell);
+	// The streamed world level if the cell has been imported into it, else empty.
+	static FString WorldMapFor(FIntPoint Cell);
+
+	// Cells within LoadRadius (Chebyshev distance, in cells) of the player's cell are loaded; cells beyond
+	// UnloadRadius are unloaded. The gap stops a cell flickering in and out at a border.
+	UPROPERTY(EditAnywhere, Category = "Ash|World") int32 LoadRadius = 2;
+	UPROPERTY(EditAnywhere, Category = "Ash|World") int32 UnloadRadius = 3;
+	UPROPERTY(EditAnywhere, Category = "Ash|World") float UnitScale = 1.32f;  // cm per original unit
+	UPROPERTY(EditAnywhere, Category = "Ash|World") TObjectPtr<AActor> Water;
+	UPROPERTY(EditAnywhere, Category = "Ash|World") TObjectPtr<AAshSky> Sky;
+	// Region of each exterior cell (index into Sky->Regions).
+	UPROPERTY(EditAnywhere, Category = "Ash|World") TMap<FIntPoint, uint8> CellRegions;
+
+	FIntPoint CellAt(const FVector& Location) const;
+	// Requests the cells around Location. bBlock: wait until they are loaded and visible (arrival, teleports).
+	void LoadAround(const FVector& Location, bool bBlock);
+	void LogCells() const;
+
+private:
+	UPROPERTY() TMap<FIntPoint, TObjectPtr<ULevelStreamingDynamic>> Loaded;
+	FIntPoint LastCell = FIntPoint(MAX_int32, MAX_int32);
+	bool IsCellVisible(FIntPoint Cell) const;
+	FVector PlayerLocation(bool& bOk) const;
+};

@@ -419,16 +419,16 @@ Every bare name read or assigned in a SCPT is a declared local, a GLOB global or
 | `BM_BearHunt1`, `BM_FrostGiant1` | WereChange2Script, wereDreamScript2/3 | Journal IDs used as variables (`if ( BM_BearHunt1 == 0 )`). |
 | `counter`, `done`, `timer`, `firstdream` | avSlavehunter, AhniaNote, bardoor3Script, ColonyFalco, MockChangeScript | Not declared (`firstdream` because of T3). |
 
-The interpreter must decide what an unresolved name reads (0 is the obvious choice, U).
+**Implemented** (`script-runtime.md` §4): an unresolved name reads 0 with a once-per-script warning and a write to one is dropped with a warning. The compiler reports exactly these names (plus `xbox`) as `UnresolvedName` notes (V, `script_vm_data_compile_everything`).
 
 ## 8. Open questions
 
 | Question | How to settle |
 |---|---|
-| T25: does `else set X to 8` run the `set` in the original? (MatchMakeFons/MatchMakeGoval decide a Mournhold matchmaking outcome.) We ignore it, matching T8. | Black-box: play the Tribunal matchmaking quest repeatedly. |
-| T26: is `( GetDisabled == 1 )` without `if` ignored, or treated as `if`? | Black-box: Mournhold trees during/after blight weather. |
+| T25: does `else set X to 8` run the `set` in the original? (MatchMakeFons/MatchMakeGoval decide a Mournhold matchmaking outcome.) **Implemented:** ignored, matching T8; the `else` body runs without it. | Black-box: play the Tribunal matchmaking quest repeatedly. |
+| T26: is `( GetDisabled == 1 )` without `if` ignored, or treated as `if`? **Implemented:** ignored (no code is emitted for the line). | Black-box: Mournhold trees during/after blight weather. |
 | T23: is the rejoin what the original did for HentusTravel? If it instead ignored the stray `elseif`, `StopScript` would run every frame. | Black-box: Hentus Yansurnummu's walk in Gnisis. |
 | T1: what text does the land-deed Choice show? | Black-box. |
 | Bloodmoon SCHD name `begin` vs `Begin Pub_RavenRock`: which name do references use? | Check SCRI references and play Raven Rock. |
-| `GetStat Level` (Plague_Gedna): undocumented; what does it return? | Black-box, else treat as unknown. |
+| `GetStat Level` (Plague_Gedna): undocumented; what does it return? **Implemented:** an unknown function, returns 0 with a warning. | Black-box, else treat as unknown. |
 | Meaning of extra AI-package numbers, `StopCombat <target>`, third `Face` argument. | Black-box / public reference. |

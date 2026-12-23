@@ -205,6 +205,8 @@ static int cmdWorld(int argc, char** argv) {
     return 0;
 }
 
+int cmdScriptTools(const std::string& cmd, int argc, char** argv);
+
 int main(int argc, char** argv) {
     if (argc < 3) {
         std::fprintf(stderr, "usage: esmdump stats|cells|cell|refnums|world <args>\n");
@@ -259,6 +261,7 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
+    if (int rc = cmdScriptTools(cmd, argc - 2, argv + 2); rc >= 0) return rc;
     if (cmd == "world") return cmdWorld(argc - 2, argv + 2);
     if (cmd == "framing") return cmdFraming(argv[2]);
     std::fprintf(stderr, "unknown command\n");

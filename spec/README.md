@@ -30,5 +30,6 @@ Implementers work **only** from the documents in this folder. Each fact in a spe
 | [nif.md](nif.md) | NIF 4.0.0.2 meshes and animation: every block layout, the matrix and quaternion conventions, skinning, data anomalies |
 | [textures.md](textures.md) | DDS (DXT1/3/5, uncompressed) and TGA as found in the data; decoding rules |
 | [units.md](units.md) | World axes, unit length, terrain scale, sea level, and the conversion to Unreal space |
+| [scripts.md](scripts.md) | SCPT records and the script language front end: lexer, grammar, AST, every tolerance rule the shipped scripts need, the function table |
 | [observations/subrecord-stats.md](observations/subrecord-stats.md) | Generated survey: each subrecord's tag, count and size range for every record type |
 | [observations/nif-block-types.md](observations/nif-block-types.md) | Generated survey of NIF block type names |

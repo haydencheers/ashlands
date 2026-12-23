@@ -341,6 +341,8 @@ void FAshImporter::EnsureMasterMaterials()
 	MasterTranslucent = Make(TEXT("M_AshTranslucent"), AshMaterials::EKind::Translucent);
 	MasterTerrain = Make(TEXT("M_AshTerrain"), AshMaterials::EKind::Terrain);
 	MasterPrecipitation = Make(TEXT("M_AshPrecipitation"), AshMaterials::EKind::Precipitation);
+	MasterDistantLand = Make(TEXT("M_AshDistantLand"), AshMaterials::EKind::DistantLand);
+	MasterWater = Make(TEXT("M_AshWater"), AshMaterials::EKind::Water);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -506,6 +508,7 @@ void FAshImporter::EnsureLandTextureArray()
 	TArray<uint8> Data;
 	Data.SetNumZeroed(Size * Size * 4 * Slices);
 
+	LandAverage.Init(FLinearColor(0.2f, 0.2f, 0.2f), Slices);
 	auto Fill = [&](int32 Slice, const std::string& Name) {
 		std::vector<uint8_t> Bytes;
 		std::string Err;
@@ -517,6 +520,13 @@ void FAshImporter::EnsureLandTextureArray()
 			UE_LOG(LogAshImport, Warning, TEXT("Land texture %s missing; using grey"), *ToF(Name));
 			for (int32 I = 0; I < Size * Size; ++I) { Dst[I * 4] = Dst[I * 4 + 1] = Dst[I * 4 + 2] = 128; Dst[I * 4 + 3] = 255; }
 			return;
+		}
+		// Average colour, for distant land (sRGB average, then linear).
+		{
+			double Sum[3] = {0, 0, 0};
+			const size_t N = size_t(Img.width) * Img.height;
+			for (size_t I = 0; I < N; ++I) for (int C = 0; C < 3; ++C) Sum[C] += Img.rgba[I * 4 + C];
+			if (N) LandAverage[Slice] = FLinearColor(FColor(uint8(Sum[0] / N), uint8(Sum[1] / N), uint8(Sum[2] / N)));
 		}
 		// Nearest resample to Size x Size (all shipped land textures are already 256x256).
 		for (int32 Y = 0; Y < Size; ++Y)
@@ -660,6 +670,125 @@ UStaticMesh* FAshImporter::BuildTerrainCell(int32 CX, int32 CY)
 	FAssetRegistryModule::AssetCreated(Mesh);
 	++Stats.TerrainCells;
 	return Mesh;
+}
+
+// Distant land (docs/importer.md "Distant land", remaster presentation, I): every land cell at a quarter of its
+// vertex resolution (17 x 17), in chunks of 8 x 8 cells. Vertex colour is the average colour of the land
+// textures around the vertex times VCLR. No collision, no shadows; the material hides it inside the loaded cells.
+TArray<AActor*> FAshImporter::BuildDistantLand(UWorld* World)
+{
+	EnsureMasterMaterials();
+	EnsureLandTextureArray();
+	constexpr int32 V = ash::esm::kLandVerts, Step = 4, N = (V - 1) / Step + 1, ChunkCells = 8;
+	const float S = Settings.UnitScale;
+	TMap<FIntPoint, TArray<FIntPoint>> Chunks;
+	for (const auto& [K, L] : Db.lands())
+		if (L.land.hasHeights)
+			Chunks.FindOrAdd(FIntPoint(FMath::FloorToInt(K.first / float(ChunkCells)), FMath::FloorToInt(K.second / float(ChunkCells)))).Add(FIntPoint(K.first, K.second));
+	// Heights and texture tiles sampled across cell borders, so edge vertices get the same normal and colour on
+	// both sides (per-cell normals and clamped tiles drew a grid of lines over the sea floor).
+	TMap<FIntPoint, std::vector<float>> HeightCache;
+	auto CellHeights = [&](int32 X, int32 Y) -> const std::vector<float>* {
+		if (std::vector<float>* H = HeightCache.Find(FIntPoint(X, Y))) return H->empty() ? nullptr : H;
+		const ash::esm::MergedLand* L = Db.findLand(X, Y);
+		std::vector<float>& H = HeightCache.Add(FIntPoint(X, Y));
+		if (L && L->land.hasHeights) { const auto A = ash::esm::accumulateHeights(L->land); H.assign(A.begin(), A.end()); }
+		return H.empty() ? nullptr : &H;
+	};
+	// Global vertex (64 per cell); a missing neighbour falls back to the clamped vertex of the home cell.
+	auto HeightAt = [&](int32 HomeX, int32 HomeY, int32 GX, int32 GY) -> float {
+		const int32 CX = FMath::FloorToInt(GX / 64.f), CY = FMath::FloorToInt(GY / 64.f);
+		if (const std::vector<float>* H = CellHeights(CX, CY)) return (*H)[(GY - CY * 64) * V + (GX - CX * 64)];
+		const std::vector<float>& Home = *CellHeights(HomeX, HomeY);
+		return Home[FMath::Clamp(GY - HomeY * 64, 0, V - 1) * V + FMath::Clamp(GX - HomeX * 64, 0, V - 1)];
+	};
+	auto TileColour = [&](int32 HomeX, int32 HomeY, int32 TX, int32 TY) -> FLinearColor {
+		int32 CX = FMath::FloorToInt(TX / 16.f), CY = FMath::FloorToInt(TY / 16.f);
+		const ash::esm::MergedLand* L = Db.findLand(CX, CY);
+		if (!L || !L->land.hasTextures) { CX = HomeX; CY = HomeY; L = Db.findLand(HomeX, HomeY); }
+		if (!L || !L->land.hasTextures) return LandAverage.IsValidIndex(0) ? LandAverage[0] : FLinearColor::Gray;
+		const int32 LX = FMath::Clamp(TX - CX * 16, 0, 15), LY = FMath::Clamp(TY - CY * 16, 0, 15);
+		const int32 Slot = LandSlot(L->sourceFile, ash::esm::landTextureAt(L->land, LX, LY));
+		return LandAverage.IsValidIndex(Slot) ? LandAverage[Slot] : FLinearColor::Gray;
+	};
+	TArray<AActor*> Out;
+	for (const auto& [ChunkKey, Cells] : Chunks)
+	{
+		FMeshDescription Desc;
+		FStaticMeshAttributes Attr(Desc);
+		Attr.Register();
+		auto Positions = Attr.GetVertexPositions();
+		auto Normals = Attr.GetVertexInstanceNormals();
+		auto Colors = Attr.GetVertexInstanceColors();
+		const FPolygonGroupID Group = Desc.CreatePolygonGroup();
+		Attr.GetPolygonGroupMaterialSlotNames()[Group] = FName(TEXT("distant"));
+		for (const FIntPoint& Cell : Cells)
+		{
+			const ash::esm::MergedLand* ML = Db.findLand(Cell.X, Cell.Y);
+			const auto& Land = ML->land;
+			const auto Heights = ash::esm::accumulateHeights(Land);
+			TArray<FVertexInstanceID> Inst;
+			Inst.SetNum(N * N);
+			for (int32 GY = 0; GY < N; ++GY)
+				for (int32 GX = 0; GX < N; ++GX)
+				{
+					const int32 X = GX * Step, Y = GY * Step, I = Y * V + X;
+					const FVertexID Vert = Desc.CreateVertex();
+					Positions[Vert] = Position3f(Cell.X * ash::esm::kCellSize + X * ash::esm::kLandVertexSpacing,
+						Cell.Y * ash::esm::kCellSize + Y * ash::esm::kLandVertexSpacing, Heights[I] * ash::esm::kLandHeightScale, S);
+					const FVertexInstanceID VI = Desc.CreateVertexInstance(Vert);
+					const int32 VX = Cell.X * 64 + X, VY = Cell.Y * 64 + Y;
+					const float D = 2.f * Step * ash::esm::kLandVertexSpacing / ash::esm::kLandHeightScale;  // in height units
+					const float DHX = (HeightAt(Cell.X, Cell.Y, VX + Step, VY) - HeightAt(Cell.X, Cell.Y, VX - Step, VY)) / D;
+					const float DHY = (HeightAt(Cell.X, Cell.Y, VX, VY + Step) - HeightAt(Cell.X, Cell.Y, VX, VY - Step)) / D;
+					Normals[VI] = Direction3f(-DHX, -DHY, 1.f).GetSafeNormal();
+					// The four texture tiles that meet at this vertex (16 x 16 tiles of 4 x 4 vertex quads).
+					FLinearColor Col(0, 0, 0, 0);
+					for (int32 DY = -1; DY <= 0; ++DY)
+						for (int32 DX = -1; DX <= 0; ++DX)
+						{
+							Col += TileColour(Cell.X, Cell.Y, Cell.X * 16 + X / 4 + DX, Cell.Y * 16 + Y / 4 + DY);
+						}
+					Col *= 0.25f;
+					if (Land.hasColors)
+						Col *= FLinearColor(FColor(Land.colors[I * 3], Land.colors[I * 3 + 1], Land.colors[I * 3 + 2]));
+					Colors[VI] = FVector4f(Col.R, Col.G, Col.B, 1.f);
+					Inst[GY * N + GX] = VI;
+				}
+			for (int32 Y = 0; Y < N - 1; ++Y)
+				for (int32 X = 0; X < N - 1; ++X)
+				{
+					const FVertexInstanceID A = Inst[Y * N + X], B = Inst[Y * N + X + 1], C = Inst[(Y + 1) * N + X + 1], D = Inst[(Y + 1) * N + X];
+					Desc.CreateTriangle(Group, TArray<FVertexInstanceID>{A, B, C});
+					Desc.CreateTriangle(Group, TArray<FVertexInstanceID>{A, C, D});
+				}
+		}
+		const FString Suffix = FString::Printf(TEXT("%d_%d"), ChunkKey.X, ChunkKey.Y).Replace(TEXT("-"), TEXT("m"));
+		const FString PackageName = Settings.ContentRoot / TEXT("Terrain") / TEXT("Distant") / (TEXT("SM_Distant_") + Suffix);
+		UStaticMesh* Mesh = NewObject<UStaticMesh>(MakePackage(PackageName), *AssetNameOf(PackageName), RF_Public | RF_Standalone);
+		FStaticMeshSourceModel& Source = Mesh->AddSourceModel();
+		Source.BuildSettings.bRecomputeNormals = false;
+		Source.BuildSettings.bRecomputeTangents = true;
+		Source.BuildSettings.bGenerateLightmapUVs = false;
+		Source.BuildSettings.bUseFullPrecisionUVs = false;
+		Mesh->SetStaticMaterials({FStaticMaterial(MasterDistantLand, TEXT("distant"), TEXT("distant"))});
+		Mesh->CreateMeshDescription(0, MoveTemp(Desc));
+		Mesh->CommitMeshDescription(0);
+		Mesh->Build(true);
+		Mesh->PostEditChange();
+		FAssetRegistryModule::AssetCreated(Mesh);
+		AStaticMeshActor* Actor = World->SpawnActor<AStaticMeshActor>();
+		Actor->GetStaticMeshComponent()->SetStaticMesh(Mesh);
+		Actor->GetStaticMeshComponent()->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
+		Actor->GetStaticMeshComponent()->SetCastShadow(false);
+		Actor->SetActorEnableCollision(false);
+		Actor->SetActorLabel(TEXT("Distant_") + Suffix);
+		Actor->SetFolderPath(TEXT("DistantLand"));
+		Actor->Tags.Add(TEXT("AshDistant"));
+		Out.Add(Actor);
+	}
+	UE_LOG(LogAshImport, Display, TEXT("Distant land: %d chunks"), Out.Num());
+	return Out;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1108,6 +1237,19 @@ AActor* FAshImporter::AddWaterPlane(UWorld* World, const FString& PackageName, f
 		Actor->SetActorLabel(TEXT("Water"));
 		Actor->Tags.Add(TEXT("AshWater"));
 		WaterActor = Actor;
+		// The depth-faded water master with the original water texture as detail (docs/importer.md "Water").
+		if (!WaterMaterial)
+		{
+			EnsureMasterMaterials();
+			const FString MIName = Settings.ContentRoot / TEXT("Materials") / TEXT("MI_Water");
+			UMaterialInstanceConstant* MI = NewObject<UMaterialInstanceConstant>(MakePackage(MIName), *AssetNameOf(MIName), RF_Public | RF_Standalone);
+			MI->SetParentEditorOnly(MasterWater);
+			if (UTexture2D* T = ImportTexture("water\\water00.dds")) MI->SetTextureParameterValueEditorOnly(FMaterialParameterInfo(TEXT("BaseTexture")), T);
+			MI->PostEditChange();
+			FAssetRegistryModule::AssetCreated(MI);
+			WaterMaterial = MI;
+		}
+		Actor->GetStaticMeshComponent()->SetMaterial(0, WaterMaterial);
 		// The profile, not just the enabled flag: the mesh's own body setup otherwise still blocks traces and the player.
 		Actor->GetStaticMeshComponent()->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
 		Actor->SetActorEnableCollision(false);
@@ -1704,8 +1846,9 @@ void FAshImporter::ImportWorld(int32 MinX, int32 MinY, int32 MaxX, int32 MaxY)
 
 	const FString PackageName = AAshWorldStreamer::WorldMap;
 	UWorld* World = CreateLevel(PackageName, MakePackage(PackageName));
-	// The sea: one plane round the origin that the streamer moves with the player (10 units below 0, as above).
-	const float Half = 4.5f * ash::esm::kCellSize;
+	// The sea: one plane round the origin that the streamer moves with the player (10 units below 0, as above),
+	// 100 cells each way so it reaches the horizon behind the distant land.
+	const float Half = 100.f * ash::esm::kCellSize;
 	AActor* Water = AddWaterPlane(World, PackageName + TEXT("_water"), -Half, -Half, Half, Half, -10.f);
 	if (Water) Water->GetRootComponent()->SetMobility(EComponentMobility::Movable);  // moved with the player
 	AAshSky* Clock = AddSky(World);
@@ -1714,6 +1857,7 @@ void FAshImporter::ImportWorld(int32 MinX, int32 MinY, int32 MaxX, int32 MaxY)
 	Streamer->UnitScale = S;
 	Streamer->Water = Water;
 	Streamer->Sky = Clock;
+	for (AActor* A : BuildDistantLand(World)) Streamer->DistantLand.Add(A);
 	// Every region, and the region of every exterior cell, whatever the range.
 	TMap<FString, int32> RegionIndex;
 	for (const auto& [Id, Rg] : Db.regions())

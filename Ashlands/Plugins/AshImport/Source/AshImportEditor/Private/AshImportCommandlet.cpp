@@ -58,7 +58,17 @@ int32 UAshImportCommandlet::Main(const FString& Params)
 			const int32 Depth = DepthText.IsEmpty() ? 3 : FCString::Atoi(*DepthText);
 			const TArray<FString> Cells = Importer.DoorDestinations(FCString::Atoi(*Parts[0]), FCString::Atoi(*Parts[1]), FCString::Atoi(*Parts[2]), FCString::Atoi(*Parts[3]), Depth);
 			UE_LOG(LogAshImportCommandlet, Display, TEXT("Importing %d interiors reachable through doors"), Cells.Num());
-			for (const FString& Cell : Cells) Importer.ImportInterior(Cell);
+			// Saved in batches: a whole-world import reaches a few thousand interiors.
+			int32 Done = 0;
+			for (const FString& Cell : Cells)
+			{
+				Importer.ImportInterior(Cell);
+				if (++Done % 32 == 0)
+				{
+					Importer.SaveAll();
+					UE_LOG(LogAshImportCommandlet, Display, TEXT("Interiors: %d of %d"), Done, Cells.Num());
+				}
+			}
 		}
 	}
 	if (!bDidSomething)

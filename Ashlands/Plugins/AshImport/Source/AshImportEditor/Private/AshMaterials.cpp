@@ -3,7 +3,12 @@
 #include "Engine/Texture2D.h"
 #include "MaterialEditingLibrary.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialExpressionAbs.h"
 #include "Materials/MaterialExpressionAdd.h"
+#include "Materials/MaterialExpressionMax.h"
+#include "Materials/MaterialExpressionPixelDepth.h"
+#include "Materials/MaterialExpressionSceneDepth.h"
+#include "Materials/MaterialExpressionWorldPosition.h"
 #include "Materials/MaterialExpressionAppendVector.h"
 #include "Materials/MaterialExpressionComponentMask.h"
 #include "Materials/MaterialExpressionConstant.h"
@@ -191,6 +196,52 @@ void BuildTerrain(FBuilder& B, UTexture* DefaultArray, UTexture* DefaultIndex)
 }
 }  // namespace
 
+// Water (docs/importer.md "Water", remaster presentation, I): translucent, lit per pixel, darker and more opaque with
+// the depth of water under each pixel (scene depth minus pixel depth), so shallows show the bottom and deep sea, or
+// sea with no land under it, reads as deep water. The original water texture adds a little detail.
+void BuildWater(FBuilder& B)
+{
+	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
+	B.M->BlendMode = BLEND_Translucent;
+	B.M->TranslucencyLightingMode = TLM_SurfacePerPixelLighting;
+	B.M->TwoSided = true;  // seen from below when swimming
+	// Fog per pixel: translucency fogs per vertex by default, and the sea is one quad whose corners are kilometres
+	// away, so per-vertex fog turned the whole sea white.
+	B.M->bComputeFogPerPixel = true;
+	auto* Tex = B.New<UMaterialExpressionTextureSampleParameter2D>();
+	Tex->ParameterName = TEXT("BaseTexture");
+	Tex->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/DefaultTexture.DefaultTexture"));
+	UMaterialExpression* Depth = B.Bin<UMaterialExpressionSubtract>(B.New<UMaterialExpressionSceneDepth>(), B.New<UMaterialExpressionPixelDepth>());
+	UMaterialExpression* ColourT = B.Unary<UMaterialExpressionSaturate>(B.Bin<UMaterialExpressionDivide>(Depth, B.Scalar(TEXT("DeepDepth"), 900.f)));
+	UMaterialExpression* OpacityT = B.Unary<UMaterialExpressionSaturate>(B.Bin<UMaterialExpressionDivide>(Depth, B.Scalar(TEXT("OpaqueDepth"), 500.f)));
+	UMaterialExpression* Water = B.Lerp(B.Vector(TEXT("Shallow"), FLinearColor(0.16f, 0.27f, 0.27f)), B.Vector(TEXT("Deep"), FLinearColor(0.025f, 0.06f, 0.085f)), ColourT, OutRGB, OutRGB, 0);
+	UMaterialExpression* Detail = B.Lerp(B.Const(1.f), Tex, B.Scalar(TEXT("TextureAmount"), 0.4f), 0, OutRGB, 0);
+	D->BaseColor.Connect(0, B.Bin<UMaterialExpressionMultiply>(Water, Detail));
+	D->Roughness.Connect(0, B.Scalar(TEXT("Roughness"), 0.3f));
+	D->Specular.Connect(0, B.Scalar(TEXT("Specular"), 0.2f));
+	D->Opacity.Connect(0, B.Lerp(B.Scalar(TEXT("ShallowOpacity"), 0.35f), B.Scalar(TEXT("DeepOpacity"), 0.95f), OpacityT));
+}
+
+// Distant land (docs/importer.md "Distant land"): vertex colour (land texture average x VCLR), clipped away inside the
+// box of loaded cells: OpacityMask = max(|x - cx| - hx, |y - cy| - hy), visible where >= 0. ClipCenter and ClipHalf
+// (xy, cm) are set at run time by AAshWorldStreamer; the defaults clip nothing.
+void BuildDistantLand(FBuilder& B)
+{
+	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
+	B.M->BlendMode = BLEND_Masked;
+	B.M->OpacityMaskClipValue = 0.f;
+	auto* VC = B.New<UMaterialExpressionVertexColor>();
+	D->BaseColor.Connect(0, B.Bin<UMaterialExpressionMultiply>(VC, B.Vector(TEXT("Tint"), FLinearColor::White), OutRGB, 0));
+	D->Roughness.Connect(0, B.Const(0.95f));
+	D->Specular.Connect(0, B.Const(0.1f));
+	auto* WP = B.New<UMaterialExpressionWorldPosition>();
+	UMaterialExpression* P = B.Mask(WP, true, true);
+	UMaterialExpression* C = B.Mask(B.Vector(TEXT("ClipCenter"), FLinearColor::Black), true, true);
+	UMaterialExpression* H = B.Mask(B.Vector(TEXT("ClipHalf"), FLinearColor::Black), true, true);
+	UMaterialExpression* Dist = B.Bin<UMaterialExpressionSubtract>(B.Unary<UMaterialExpressionAbs>(B.Bin<UMaterialExpressionSubtract>(P, C)), H);
+	D->OpacityMask.Connect(0, B.Bin<UMaterialExpressionMax>(B.Mask(Dist, true, false), B.Mask(Dist, false, true)));
+}
+
 // Rain streaks, ash and snow (docs/importer.md "Weather"): unlit, translucent, a colour and an opacity, used on
 // instanced static meshes.
 void BuildPrecipitation(FBuilder& B)
@@ -212,6 +263,8 @@ UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArr
 	FBuilder B{M};
 	if (Kind == EKind::Terrain) BuildTerrain(B, DefaultArray, DefaultIndex);
 	else if (Kind == EKind::Precipitation) BuildPrecipitation(B);
+	else if (Kind == EKind::DistantLand) BuildDistantLand(B);
+	else if (Kind == EKind::Water) BuildWater(B);
 	else BuildMesh(B, Kind);
 	UMaterialEditingLibrary::LayoutMaterialExpressions(M);
 	UMaterialEditingLibrary::RecompileMaterial(M);

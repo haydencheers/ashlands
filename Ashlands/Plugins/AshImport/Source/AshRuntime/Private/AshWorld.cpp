@@ -12,6 +12,8 @@
 #include "GameFramework/PlayerStart.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/PackageName.h"
+#include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshWorld, Log, All);
 
@@ -146,12 +148,51 @@ void AAshWorldStreamer::Tick(float DeltaTime)
 		const bool bBlock = CellExists(C) && !IsCellVisible(C);
 		LoadAround(P, bBlock);
 	}
+	UpdateDistantClip(C);
 	// The sea is one plane that follows the player, snapped to its texture repeat (1024 units) so it does not swim.
 	if (Water)
 	{
 		const double Step = 1024.0 * UnitScale;
 		Water->SetActorLocation(FVector(FMath::RoundToDouble(P.X / Step) * Step, FMath::RoundToDouble(P.Y / Step) * Step, Water->GetActorLocation().Z));
 	}
+}
+
+// The distant land is cut away over the largest square around the player's cell whose cells are all visible (or not
+// imported), so a cell still loading shows distant land rather than a hole.
+void AAshWorldStreamer::UpdateDistantClip(FIntPoint Centre)
+{
+	if (DistantLand.Num() == 0) return;
+	if (!DistantMaterial)
+	{
+		UStaticMeshComponent* First = DistantLand[0] ? DistantLand[0]->FindComponentByClass<UStaticMeshComponent>() : nullptr;
+		if (!First || !First->GetMaterial(0)) return;
+		DistantMaterial = UMaterialInstanceDynamic::Create(First->GetMaterial(0), this);
+		for (AActor* A : DistantLand)
+			if (UStaticMeshComponent* C = A ? A->FindComponentByClass<UStaticMeshComponent>() : nullptr) C->SetMaterial(0, DistantMaterial);
+	}
+	int32 R = -1;
+	for (int32 Ring = 0; Ring <= LoadRadius; ++Ring)
+	{
+		bool bAll = true;
+		for (int32 DY = -Ring; DY <= Ring && bAll; ++DY)
+			for (int32 DX = -Ring; DX <= Ring && bAll; ++DX)
+			{
+				if (FMath::Max(FMath::Abs(DX), FMath::Abs(DY)) != Ring) continue;
+				const FIntPoint Cell(Centre.X + DX, Centre.Y + DY);
+				if (CellExists(Cell) && !IsCellVisible(Cell)) bAll = false;
+			}
+		if (!bAll) break;
+		R = Ring;
+	}
+	if (R == ClipRadius && Centre == ClipCentre) return;
+	ClipRadius = R;
+	ClipCentre = Centre;
+	const double CellCm = kCellUnits * UnitScale;
+	// Cell (x, y) spans x .. x+1 east and y .. y+1 north in original units; Unreal Y is the negated north.
+	const FVector2D Mid((Centre.X + 0.5) * CellCm, -(Centre.Y + 0.5) * CellCm);
+	const double Half = R < 0 ? 0.0 : (R + 0.5) * CellCm;
+	DistantMaterial->SetVectorParameterValue(TEXT("ClipCenter"), FLinearColor(float(Mid.X), float(Mid.Y), 0.f));
+	DistantMaterial->SetVectorParameterValue(TEXT("ClipHalf"), FLinearColor(float(Half), float(Half), 0.f));
 }
 
 void AAshWorldStreamer::LogCells() const

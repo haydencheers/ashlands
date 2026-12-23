@@ -37,6 +37,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ash|World") TObjectPtr<AAshSky> Sky;
 	// Region of each exterior cell (index into Sky->Regions).
 	UPROPERTY(EditAnywhere, Category = "Ash|World") TMap<FIntPoint, uint8> CellRegions;
+	// Low-detail terrain of every land cell (tag AshDistant); hidden inside the square of loaded cells.
+	UPROPERTY(EditAnywhere, Category = "Ash|World") TArray<TObjectPtr<AActor>> DistantLand;
 
 	FIntPoint CellAt(const FVector& Location) const;
 	// Requests the cells around Location. bBlock: wait until they are loaded and visible (arrival, teleports).
@@ -48,4 +50,8 @@ private:
 	FIntPoint LastCell = FIntPoint(MAX_int32, MAX_int32);
 	bool IsCellVisible(FIntPoint Cell) const;
 	FVector PlayerLocation(bool& bOk) const;
+	void UpdateDistantClip(FIntPoint Centre);
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> DistantMaterial;
+	int32 ClipRadius = -2;
+	FIntPoint ClipCentre = FIntPoint(MAX_int32, MAX_int32);
 };

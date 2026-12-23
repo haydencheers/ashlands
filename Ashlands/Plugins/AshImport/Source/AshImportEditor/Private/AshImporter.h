@@ -103,6 +103,7 @@ private:
 	void AddActorCapsule(AActor* A, USkeletalMesh* Mesh);
 	AActor* AddWaterPlane(UWorld* World, const FString& PackageName, float X0, float Y0, float X1, float Y1, float Level);
 	void PlaceExteriorCell(UWorld* World, int32 X, int32 Y);
+	TArray<AActor*> BuildDistantLand(UWorld* World);
 	class AAshSky* AddSky(UWorld* World);
 	struct FAshRegionWeather RegionWeather(const ash::esm::Region& Rg);
 	FTransform DoorArrival(const ash::esm::DoorDestination& D) const;
@@ -156,6 +157,10 @@ private:
 	UMaterial* MasterTranslucent = nullptr;
 	UMaterial* MasterTerrain = nullptr;
 	UMaterial* MasterPrecipitation = nullptr;
+	UMaterial* MasterDistantLand = nullptr;
+	UMaterial* MasterWater = nullptr;
+	class UMaterialInterface* WaterMaterial = nullptr;
+	TArray<FLinearColor> LandAverage;  // per land texture slot: average colour (linear), for distant land
 	UTexture2DArray* LandArray = nullptr;
 	std::map<const ash::esm::LandTexture*, int32> LandSlots;  // slot 0 = default land texture
 };

@@ -509,3 +509,39 @@ TEST(locks_keys_and_traps) {
     CHECK_EQ(keysMissing, size_t(0));
     CHECK_EQ(otherLocked, size_t(0));
 }
+
+// spec/esm.md LAND: do neighbouring cells agree along their shared edge, and are sea cells flat up to the edge?
+// (Distant land shows a grid of lines over the sea floor; this checks the data, not the mesh.)
+TEST(land_edges_match) {
+    REQUIRE_DATA();
+    ash::esm::WorldDatabase db;
+    std::string err;
+    db.addFile(ashtest::dataDir() + "/Morrowind.esm", err);
+    constexpr int V = ash::esm::kLandVerts;
+    size_t pairs = 0, mismatched = 0;
+    double edgeMinusInner = 0;
+    size_t seaCells = 0;
+    for (const auto& [k, L] : db.lands()) {
+        if (!L.land.hasHeights) continue;
+        const auto h = ash::esm::accumulateHeights(L.land);
+        if (const auto* E = db.findLand(k.first + 1, k.second); E && E->land.hasHeights) {
+            const auto he = ash::esm::accumulateHeights(E->land);
+            ++pairs;
+            float worst = 0;
+            for (int y = 0; y < V; ++y) worst = std::max(worst, std::abs(h[y * V + V - 1] - he[y * V]));
+            if (worst > 0.5f) ++mismatched;
+        }
+        // Sea cells (all below 0): edge column/row average minus the next column/row in.
+        float maxH = -1e9f;
+        for (float v : h) maxH = std::max(maxH, v);
+        if (maxH < -100) {
+            ++seaCells;
+            double e = 0, i = 0;
+            for (int t = 0; t < V; ++t) { e += h[t] + h[t * V]; i += h[V + t] + h[t * V + 1]; }
+            edgeMinusInner += (e - i) / (2.0 * V);
+        }
+    }
+    std::printf("    edge pairs %zu, mismatched %zu; sea cells %zu, edge - inner %.1f (raw height units)\n", pairs, mismatched,
+                seaCells, seaCells ? edgeMinusInner / seaCells : 0.0);
+    CHECK_EQ(mismatched, size_t(0));
+}

@@ -66,6 +66,8 @@ public:
     int32_t gameInt(std::string_view name, int32_t def) const;
     // GLOB global variables (spec §4.12): every type is stored as a float. The default when absent.
     float globalValue(std::string_view name, float def) const;
+    // Every GLOB by lower-cased name (values as stored; ratskilled is NaN in Morrowind.esm).
+    const std::unordered_map<std::string, float>& globals() const { return globals_; }
     // Sound for a creature event (spec §4.9): SNDG for the creature ID, else for its sound-generator creature
     // (CREA CNAM), else a generic SNDG with no creature.
     const SoundData* findCreatureSound(const BaseObject& creature, SoundGenType type) const;

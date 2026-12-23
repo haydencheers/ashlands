@@ -36,11 +36,32 @@ struct LightData {  // LHDT
 // Fields common to all placeable objects; type-specific stat blocks are decoded elsewhere.
 // ---- Actors and what they wear (spec §4.1-§4.4) ------------------------------------------------
 
+// NPC_ NPDT (spec §4.1.1). Two forms: 12 bytes when the NPC's stats are auto-calculated (FLAG 0x10),
+// 52 bytes otherwise. Only the 52-byte form stores attributes, skills and derived stats.
+struct NpcStats {
+    uint8_t size = 0;           // 12 or 52; 0 = no NPDT
+    bool autoCalc = false;      // 12-byte form (matches FLAG 0x10 in every master NPC_, V)
+    int16_t level = 0;          // +0 both forms
+    uint8_t disposition = 0;    // base disposition: 12-byte +2, 52-byte +44
+    uint8_t reputation = 0;     // 12-byte +3, 52-byte +45
+    uint8_t rank = 0;           // rank in the ANAM faction: 12-byte +4, 52-byte +46
+    int32_t gold = 0;           // 12-byte +8, 52-byte +48
+    // 52-byte form only.
+    uint8_t attributes[8] = {}; // +2: Strength Intelligence Willpower Agility Speed Endurance Personality Luck (I)
+    uint8_t skills[27] = {};    // +10: skill index order Block ... Hand To Hand (I)
+    uint16_t health = 0;        // +38 (I)
+    uint16_t magicka = 0;       // +40 (I)
+    uint16_t fatigue = 0;       // +42 (I)
+};
+constexpr uint32_t kNpcAutoCalc = 0x10;
+
 struct ActorData {             // NPC_ and CREA
     std::string race;          // RNAM (NPC)
     std::string head, hair;    // BNAM, KNAM: body part IDs (NPC)
     std::string cls;           // CNAM: class (NPC); for CREA, the sound-generator creature (I)
-    uint32_t flags = 0;        // FLAG. NPC: 0x1 female (V). CREA: see spec §4.2
+    std::string faction;       // ANAM (NPC): faction ID; empty = none
+    NpcStats stats;            // NPDT (NPC only; CREA's 96-byte NPDT is not decoded here)
+    uint32_t flags = 0;        // FLAG. NPC: 0x1 female (V), 0x10 auto-calculated stats (V). CREA: see spec §4.2
     float scale = 1;           // XSCL (CREA)
     std::vector<std::pair<int32_t, std::string>> inventory;  // NPCO: count, item ID
     // AI_W wander package (spec §4.7). Only the first AI_W is kept.
@@ -107,6 +128,40 @@ struct RaceData {              // RACE (spec §4.5)
 };
 constexpr uint32_t kRaceBeast = 0x2;
 ASH_API bool decodeRace(const Record& r, RaceData& out);
+
+// FACT (spec §4.14).
+struct FactionRank {           // FADT rank row
+    std::string name;          // RNAM (index = rank)
+    int32_t attribute[2] = {}; // minimum values of the faction's two attributes (I)
+    int32_t skill[2] = {};     // minimum: one favoured skill at skill[0], two at skill[1] (I)
+    int32_t reputation = 0;    // minimum faction reputation (I)
+};
+struct FactionReaction {       // ANAM + INTV
+    std::string faction;
+    int32_t reaction = 0;      // -3..3 in the masters
+};
+struct FactionData {
+    std::string id, name;      // NAME, FNAM
+    int32_t attributes[2] = {};        // FADT +0: favoured attribute indices
+    std::vector<FactionRank> ranks;    // one per RNAM (10 at most); FADT rows 0..9
+    int32_t skills[7] = {};            // FADT +208: favoured skill indices, -1 = unused (I)
+    uint32_t flags = 0;                // FADT +236: 0x1 hidden from the player (I)
+    std::vector<FactionReaction> reactions;
+    // RNAM of a rank; "" if out of range.
+    std::string rankName(int rank) const { return rank >= 0 && size_t(rank) < ranks.size() ? ranks[size_t(rank)].name : std::string(); }
+};
+ASH_API bool decodeFaction(const Record& r, FactionData& out);
+
+// CLAS (spec §4.15). Only what dialogue and the UI need.
+struct ClassData {
+    std::string id, name, description;  // NAME, FNAM, DESC
+    int32_t attributes[2] = {};          // CLDT +0 (I)
+    int32_t specialization = 0;          // CLDT +8: 0 combat, 1 magic, 2 stealth (I)
+    int32_t skills[10] = {};             // CLDT +12: (minor, major) pairs (I)
+    uint32_t playable = 0;               // CLDT +52 (I)
+    uint32_t services = 0;               // CLDT +56: auto-calculated services flags (I)
+};
+ASH_API bool decodeClass(const Record& r, ClassData& out);
 
 // SOUN (spec §4.8): a sound effect file with volume and range.
 struct SoundData {

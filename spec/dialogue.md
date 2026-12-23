@@ -1,11 +1,11 @@
 # Dialogue: DIAL and INFO
 
 Provenance:
-- Whole-file surveys of the three masters with `Source/AshFormats/tools/dialsurvey.cpp` (`subs`, `data`, `scvr`, `scvr2`, `cond`, `links`, `order`, `topic`, `chain`, `merge`).
+- Whole-file surveys of the three masters with `Source/AshFormats/tools/dialsurvey.cpp` (`subs`, `data`, `scvr`, `scvr2`, `cond`, `links`, `order`, `topic`, `chain`, `merge`, `tokens`; `npdt` and `fact` for spec/esm.md).
 - Result-script comments in the data (BNAM text starting with `;`), which often name the condition the designer set. These comments back up the function-code names in §4.4.
 - Function names not observed in the data come from public Construction Set documentation (UESP), tagged **U**.
 
-Tests: `Source/AshFormats/tests/test_dialogue.cpp`. Code: `include/ash/dialogue/Dialogue.h`.
+Tests: `Source/AshFormats/tests/test_dialogue.cpp`, `test_session.cpp`. Code: `include/ash/dialogue/Dialogue.h`, `Session.h`.
 
 Confidence tags are defined in [README.md](README.md).
 
@@ -287,4 +287,106 @@ The order only affects which `Reject` reason is reported, not the result. Random
 5. **Negated conditions:** is the value really ignored, or does Not Local compare a value when the variable exists?
 6. **QSTR** meaning: restart quest? The game's handling of QSTN on non-first entries is also unknown.
 7. **Unobserved function codes** (08, 09, 11–14, 16–29, 31–34, 52, 54, 55, 67–70, 73): names from public docs only.
-8. **Text substitutions** (`%PCName`, `%Faction`, …) and **result-script execution** belong to the script module, not this one.
+8. **Result-script execution** belongs to the game host and the script VM (spec/script-runtime.md). Text substitution is §9.5.
+9. **Session details** still to check in the original: see §9.7.
+
+## 9. Session (what the dialogue window shows)
+
+Code: `ash::dialogue::Session` (`include/ash/dialogue/Session.h`). Tests: `test_session.cpp`. The session holds no game state: the game passes a `DialogueContext` for the filters (§7) and a `TextVariables` for substitutions, runs the result scripts, and keeps the player's known topics. Every `Line` carries the response, its topic ID, the UTF-8 text after substitution, the links in that text, and the BNAM result script unchanged.
+
+### 9.1 Greeting
+
+`greeting(ctx)` tries `Greeting 0`, `Greeting 1`, … `Greeting 9` in that order and returns the first response that passes the filters (§7). (V for the order, I for "first match in the first topic that has one")
+
+Evidence (V, `session_greeting_order`):
+- Only `Greeting 9` has a response with no filters at all. It is its last response, and its BNAM is the comment `;last greeting 9, below this unreachable code`. A catch-all in one topic only makes sense if that topic is tried last.
+- What the topics hold (O, sampled): `Greeting 0` crime, trespass and guard arrest lines; `Greeting 2` the clothing check ("Cover yourself!" with PC Clothing Modifier = 0); `Greeting 3` one Morag Tong expulsion line; `Greeting 5` NPC- and place-specific greetings (Fargoth, Elone, Arrille, …); `Greeting 9` generic lines by disposition and `Random100`.
+
+Spot checks (V, `session_greeting_seyda_neen`, fresh dressed player): Fargoth in Seyda Neen says `Greeting 5` "Are you the one that boat dropped off? …", with one link, `ring`. A naked player gets `Greeting 2` instead.
+
+### 9.2 Topic list
+
+`availableTopics(known, ctx)` = the known topics of type Topic for which `selectResponse` finds a response, each once, sorted case-insensitively by ID. Unknown IDs and other topic types are dropped. (I: the original lists only topics the speaker can answer, in alphabetical order; public docs and the UI.)
+
+Known topics (I, public docs): the player starts knowing none. Topics become known when
+- they appear as a link in text the game shows (the greeting, a response, a journal or book? — see §9.7), so the game adds every `Line::links` topic after showing a line;
+- a script calls `AddTopic` (277 textual uses in BNAM and script source across the three masters, O).
+
+Example (V, `session_available_topics`): Arrille, knowing every topic, lists `Cyrodiilic brandy`, `latest rumors`, `little advice`, `popular potions`, `popular scrolls`, `practice your skills`, `skooma`, `Solstheim`, `Telvanni bug musk`.
+
+### 9.3 Links
+
+`findLinks(text)` marks every Topic-type topic name in the text:
+- case-insensitive (ASCII);
+- whole words: no letter or digit directly before or after the match (non-ASCII bytes count as letters);
+- scanning left to right, the longest topic starting at a position wins, and the scan continues after it;
+- spans are byte offsets into the substituted UTF-8 text.
+
+Conf: I. The topic set is every Topic-type DIAL (2,098 merged, V `session_link_topic_count`), including the speaker's unanswerable ones: a link only tells the game to add the topic.
+
+Examples (V, `session_links`): Elone's `Seyda Neen` answer "The Coastguard cutters of Census and Excise docked here control smuggling and piracy on the Inner Sea." links `Smuggling` and `Inner Sea`. Elone's greeting links her name, `Pelagiad`, `Balmora`, `Caldera`, `Ebonheart`, `Vivec`, and also `need` (a Morrowind.esm topic answered only by Sul-Matuul). "Balmora's" links `Balmora`; "Balmoral" and "Vivecs" link nothing.
+
+### 9.4 Choice
+
+A result script offers answers with `Choice "text" n "text" n …`. When the player picks one, the game asks **the same topic again** with the **Choice** function (**code 50**, SCVR `<slot>150<op>`, e.g. `01500` + INTV n) answering n. 2,812 conditions use it, all `= n` with n from 1 to 23: 2,674 in Topic topics and 138 in Greeting topics. (V for the code, B evidence in §4.4; I for "same topic")
+
+- The game's `DialogueContext::function(50)` must return the last choice while it is pending and 0 otherwise.
+- `Session::choose(topic, n, ctx)` does this through `ChoiceContext`, which answers code 50 with n and forwards everything else.
+- `parseChoices(result)` reads the options from BNAM text (for tools and tests; the VM gives the game the same arguments).
+- A choice offered by a greeting is answered by running the greeting again (`greeting(ChoiceContext(ctx, n))`) (I).
+
+Verified flow (`session_choice_flow`), `murder of Processus Vitellius` with Sellus Gravius (ID `chargen class`), journal `MV_DeadTaxman` at 10, the tax record in hand:
+1. With 250 gold: "Murdered? What a waste. …", result `Journal "MV_DeadTaxman" 20` and `Choice "Yes, I found 200 septims on his body." 1 "No, he didn't have anything on him." 2`. With no gold the options are 3 and 2.
+2. With the journal at 20: choice 1 gives "You did? How odd …", 2 "No? It figures, …", 3 "You've already spent it? …". With no choice pending none of these is picked.
+
+The answers come **before** the question in the topic's order, so a pending choice must be cleared (0) once answered, or the answer would repeat.
+
+### 9.5 Text substitution
+
+`substitute(text, vars)`: `%` or `^`, then the longest run of ASCII letters, digits and `_`, is a token. Its lower-cased name is looked up through `TextVariables::value`. If that fails, shorter prefixes are tried, longest first, and the rest of the word is kept: `%PCRaces` = `%PCRace` + `s`. Unknown tokens, and `%` not followed by a letter or digit (`100% sure`), stay as written. The game returns UTF-8 values.
+
+Survey (`dialsurvey tokens`, all three files, unmerged; "merged" = INFO texts after the load-order merge):
+
+| Token | Value (TextVariables name) | Greeting | Topic | Persuasion | Journal | Book | Merged INFO |
+|---|---|---|---|---|---|---|---|
+| `%PCName` | player name (`pcname`) | 1,038 | 1,410 | 114 | | 40 | 2,407 |
+| `%PCRank` | player's rank name in the speaker's faction (`pcrank`) | 150 | 285 | 21 | | | 425 |
+| `%Name` | speaker's display name (`name`) | 146 | 136 | 36 | 5 | | 312 |
+| `%PCRace` | player race name (`pcrace`) | 119 | 131 | 34 | | 12 | 263 |
+| `%Faction` | speaker's faction name (`faction`) | 10 | 43 | 71 | | | 118 |
+| `%NextPCRank` | player's next rank in the speaker's faction (`nextpcrank`) | 1 | 93 | | | | 89 |
+| `%PCClass` | player class name (`pcclass`) | 18 | 18 | 3 | | 4 | 39 |
+| `%Rank` | speaker's rank name (`rank`) | 10 | 24 | | | | 24 |
+| `%Class` | speaker's class name (`class`) | 10 | 12 | | | | 21 |
+| `%PCCrimeLevel` | player's bounty (`pccrimelevel`) | 11 | 4 | | | | 11 |
+| `%PCNextRank` | same as `%NextPCRank` (`pcnextrank`) | | 4 | | | | 4 |
+| `%Race` | speaker's race name (`race`) | 1 | 3 | | | | 4 |
+| `%PCRaces`, `%PCRanks` | prefix rule: `%PCRace`/`%PCRank` + "s" | | 2, 1 | | | | 2, 1 |
+| `%CrimeGoldTurnIn` | global | 10 | | | | | 6 |
+| `%CrimeGoldDiscount` | global | | 4 | | | | 4 |
+| `%contractCalvusMonth`, `%contractCalvusDay`, `%Contract_Calvus_Days_Left` | globals | | 1 each | | | | 1 each |
+
+- 19 distinct token words in merged INFO text; with the names above plus GLOB names, none is left unreplaced (V, `session_substitute_covers_data`).
+- **Globals:** any GLOB name works as a token (I). `MapTextVariables` writes whole numbers without a fraction and others with `%g` (U: the original's float format is unknown; only short globals are used).
+- **Supported, unused in the masters:** `%Cell` (`cell`, the speaker's cell display name, §3.3), `%NextRank` (`nextrank`). (U)
+- **`^` tokens** never occur in INFO, BOOK or GMST text. They occur only in script `MessageBox` text as key names: `^ActionActivate` ×5, `^ActionReadyMagic` ×2, `^ActionBack`, `^ActionForward`, `^ActionJournal`, `^ActionReadyItem`, `^ActionRestMenu`, `^ActionSlideLeft`, `^ActionSlideRight` ×1 each. `substitute` passes them to `TextVariables` by the same rule (`actionactivate`, …).
+- **Not dialogue tokens:** `%s`, `%d`, `%i` in GMST strings (engine messages); `%.0f` / `%.2f` in script `MessageBox` (script-runtime formatting); a bare `%` in 14 book and 5 topic texts.
+- **Rank names:** FACT RNAM (spec/esm.md §4.14); `Session::rankName(faction, rank)`.
+
+Text is Windows-1252 in the files and converted to UTF-8 before substitution (`toUtf8`). 43 merged responses have non-ASCII bytes (V, `session_text_is_utf8`).
+
+### 9.6 Journal
+
+- `journalText(quest, index[, vars])` = the entry for that index (§6), converted and substituted. `%Name` occurs in 5 journal texts (the speaker the entry was written for; I).
+- `questName(quest)` = the QSTN entry's text, "" without one (always so with Morrowind.esm alone).
+- `questFinished(quest, index)` = the entry for that index has QSTF.
+
+`A1_1_FindSpymaster` (V, `session_journal`): name "Report to Caius Cosades"; indices 1, 2, 5, 10, 11, 12, 14, 18, 20, 22; QSTF on 18, 20, 22.
+
+### 9.7 Open questions (session)
+
+1. Topic list order: alphabetical (case-insensitive) is from public docs/memory of the UI, not checked against the original.
+2. Do links in journal and book text add topics? Does the original link a topic that no one can answer for this speaker (e.g. `need`)? Whole-word matching and the treatment of plurals ("guilds" vs topic "guild") are I.
+3. What the original shows for an unknown `%Token`, and how it formats float globals.
+4. Is the pending choice cleared after the answer or only when another topic is picked?
+5. Which faction `%PCRank` and `%NextPCRank` refer to when the speaker has none.

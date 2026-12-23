@@ -80,16 +80,61 @@ Layout: `f32 weight`, `i32 value`, `i32 time`, `i32 radius`, `u8 r, g, b, a`, `u
 | NAME, FNAM | ID, display name | O |
 | RNAM | Race ID (RACE record) | O |
 | CNAM | Class ID | O |
-| ANAM | Faction ID (may be empty) | O / I |
+| ANAM | Faction ID; empty = none (§4.1.1) | O / V |
 | BNAM, KNAM | Head and hair body part IDs (BODY records) | O / V (test) |
 | MODL | Optional (277 of 3,049). Replaces the shared skeleton (I) | O |
-| FLAG (4) | `u32` flags. **0x1 female (V)**. Others from public modding knowledge (I): 0x2 essential, 0x4 respawn, 0x10 auto-calculated stats, 0x400 / 0x800 skeleton / metal blood | O |
-| NPDT | 12 bytes (auto-calculated stats) or 52 bytes (full stats); not used yet | O |
+| FLAG (4) | `u32` flags. **0x1 female (V)**. **0x10 auto-calculated stats (V: it decides the NPDT form, §4.1.1)**. Others from public modding knowledge (I): 0x2 essential, 0x4 respawn, 0x400 / 0x800 skeleton / metal blood | O |
+| NPDT | 12 bytes (auto-calculated stats) or 52 bytes (full stats), §4.1.1 | O, V |
 | NPCO (36) | `i32 count`, then a 32-byte NUL-padded item ID. One per inventory entry | O |
 | NPCS (32) | Spell ID, 32 bytes NUL-padded | O |
 | AIDT, AI_T, AI_F, AI_E, CNDT, DODT, DNAM | AI settings and travel destinations; not used yet (AI_W: §4.7) | O |
 
 **Female flag (V, `npc_female_flag_matches_head_part`):** FLAG bit 0 matches the female bit of the NPC's head body part for all 3,041 NPCs in the masters, with 0 disagreements.
+
+### 4.1.1 NPDT and ANAM (dialogue fields)
+
+Survey: `dialsurvey npdt`. Code: `ActorData::faction`, `ActorData::stats` (`NpcStats`). Tests: `session_npdt_forms`, `session_npc_factions_resolve`.
+
+**Two forms (O, V).** NPDT is 12 bytes exactly when FLAG has 0x10 (auto-calculated stats) and 52 bytes otherwise. No NPC_ in the masters breaks this.
+
+| File | NPC_ | 12-byte (0x10 set) | 52-byte |
+|---|---|---|---|
+| Morrowind.esm | 2,675 | 1,767 | 908 |
+| Tribunal.esm | 159 | 88 | 71 |
+| Bloodmoon.esm | 215 | 88 | 127 |
+
+12-byte form:
+
+| Offset | Type | Field | Conf |
+|---|---|---|---|
+| 0 | i16 | Level | O / I (Fargoth 2) |
+| 2 | u8 | Disposition (base) | O / I (values 0–100, mostly 50) |
+| 3 | u8 | Reputation | O / I (0–25, even steps) |
+| 4 | u8 | Rank in the ANAM faction | O / V (always a valid rank, below) |
+| 5 | 3 bytes | Unused. Non-zero in 850 of 1,943 records, in a few repeating patterns: leftover memory (I) | O |
+| 8 | i32 | Gold | O / I |
+
+52-byte form:
+
+| Offset | Type | Field | Conf |
+|---|---|---|---|
+| 0 | i16 | Level | O / I (Caius Cosades 25) |
+| 2 | 8 × u8 | Attributes: Strength, Intelligence, Willpower, Agility, Speed, Endurance, Personality, Luck | O / U (order from public docs) |
+| 10 | 27 × u8 | Skills, in skill index order (Block … Hand To Hand) | O / U |
+| 37 | u8 | Always 0 | O |
+| 38 | u16 | Health | O / I (Caius 201) |
+| 40 | u16 | Magicka | O / I |
+| 42 | u16 | Fatigue | O / I |
+| 44 | u8 | Disposition | O / I |
+| 45 | u8 | Reputation | O / I |
+| 46 | u8 | Rank in the ANAM faction | O / V |
+| 47 | u8 | Always 0 | O |
+| 48 | i32 | Gold | O / I (Ajira 800) |
+
+- **Value ranges (O, all three files):** disposition 0–100 (2,941 of 3,049 at 50); reputation 0–25; rank 0–9.
+- **ANAM (O, V):** every NPC_ has one; it is empty for "no faction" (1,671 / 108 / 151). In the merged masters 1,115 NPCs have a faction, every one resolves to a FACT, and every rank is below the faction's rank count. 63 of them belong to a faction with no ranks at all (Sixth House, Skaal, …) and store rank 0.
+- **Spot checks (V):** Fargoth 12-byte, level 2, disposition 50, no faction. Caius Cosades 52-byte, level 25, Blades rank 9 ("Grand Spymaster"), reputation 20. Ajira Mages Guild rank 0, 800 gold. Eydis Fire-Eye Fighters Guild rank 7 ("Guardian").
+- CREA's NPDT (96 bytes) is not decoded yet.
 
 ### 4.2 CREA (creatures)
 
@@ -325,7 +370,19 @@ The terrain vertex spacing is 128 units. Vertex (x, y) of cell (gx, gy) is at (g
 
 ### 4.10 GMST: game settings
 
-Each record holds NAME, then one value: FLTV (f32), INTV (i32) or STRV (string). Floats and ints are kept by `WorldDatabase::gameFloat` / `gameInt`; strings are not kept yet. Values used so far:
+Each record holds NAME, then one value: FLTV (f32), INTV (i32) or STRV (string). `WorldDatabase::gameFloat` / `gameInt` / `gameString` return them; strings are kept as stored (Windows-1252, convert with `toUtf8`).
+
+| File | GMST | FLTV | INTV | STRV | NAME only |
+|---|---|---|---|---|---|
+| Morrowind.esm | 1,449 | 216 | 85 | 1,034 | 114 |
+| Tribunal.esm | 101 | 45 | 4 | 52 | 0 |
+| Bloodmoon.esm | 102 | 46 | 4 | 52 | 0 |
+
+- A GMST with NAME only is read as an empty string when its name starts with `s` (the string prefix, I); otherwise it is absent and the caller's default applies.
+- `STRV` is 1–232 bytes, no NUL needed. Some contain printf-style `%s`, `%d`, `%i` for the engine's own messages (`dialsurvey tokens`); dialogue substitution (`%PCName` …) never occurs in GMSTs.
+- `sDefaultCellname` = `Wilderness` (V, `session_faction_class_gmst`): the cell name of an unnamed exterior without a region (spec/dialogue.md §3.3).
+
+Values used so far:
 - `iBootsWeight` = 20;
 - `fLightMaxMod` = 0.6;
 - `fMedMaxMod` = 0.9.
@@ -355,3 +412,39 @@ NPCs have no SNDG. Footsteps come from `FootBare` / `FootLight` / `FootMed` / `F
   - otherwise heavy.
 - **Shoes** (clothing) and no boots count as bare.
 - **Checks:** chitin boots weigh 6 (light). Across 3,041 NPCs: 1,964 bare, 598 light, 269 medium, 210 heavy (`npc_footstep_classes`).
+
+### 4.14 FACT: factions
+
+Survey: `dialsurvey fact`. Code: `FactionData`, `decodeFaction`, `WorldDatabase::findFaction`. Test: `session_faction_class_gmst`.
+
+Counts: 22 / 3 / 2 records (MW / TR / BM), 27 distinct IDs merged.
+
+| Sub | Size | Meaning | Conf |
+|---|---|---|---|
+| NAME | 7–20 | Faction ID (what NPC_ ANAM, INFO FNAM/DNAM and SCVR Not Faction name) | O, V |
+| FNAM | 7–25 | Display name (`%Faction`) | O |
+| RNAM × 0–10 | 32 | Rank names, NUL-padded, in rank order (`%Rank`, `%PCRank`, `%NextPCRank`). Some factions have none (Sixth House, Skaal, …). | O / I |
+| FADT | 240 | See below | O |
+| ANAM + INTV | name, 4 | Reaction to another faction: `i32` from −8 to 3. 261 / 12 / 14 pairs. Every name resolves to a FACT (V). The table includes the faction itself (Fighters Guild → itself 3). | O, V / I |
+
+FADT (layout from public CS documentation, fits the data; **I**):
+
+| Offset | Type | Meaning |
+|---|---|---|
+| 0 | 2 × i32 | Favoured attribute indices (Fighters Guild: 0 Strength, 5 Endurance) |
+| 8 | 10 × {5 × i32} | Per rank: attribute 1 minimum, attribute 2 minimum, one favoured skill minimum, two favoured skills minimum, faction reputation minimum (Fighters Guild rank 1: 30, 30, 10, 0, 5) |
+| 208 | 7 × i32 | Favoured skill indices, −1 unused (all in −1..26, V) |
+| 236 | u32 | Flags: 0x1 hidden from the player. Set on Skaal, Nerevarine and Dark Brotherhood (O; meaning I) |
+
+Extremes (O): Temple → Nerevarine −8 and Redoran → Nerevarine −4 are the only reactions outside −3..3.
+
+### 4.15 CLAS: classes
+
+Counts: 77 / 5 / 1 (MW / TR / BM), 83 merged. Code: `ClassData`, `decodeClass`, `WorldDatabase::findClass`.
+
+| Sub | Size | Meaning | Conf |
+|---|---|---|---|
+| NAME | 5–20 | Class ID (NPC_ CNAM, INFO CNAM, SCVR Not Class) | O, V |
+| FNAM | 1–15 | Display name (`%Class`) | O |
+| DESC | 9–240 | Description; 69 of 77 in Morrowind.esm (e.g. Commoner: `NPC Commoner`) | O |
+| CLDT | 60 | `i32` attributes ×2, `i32` specialization (0 combat, 1 magic, 2 stealth), 5 × (`i32` minor, `i32` major) skills, `u32` playable, `u32` auto-calculated services flags | O / U (public docs; only the name is used so far) |

@@ -1,6 +1,7 @@
 #include "ash/esm/WorldRecords.h"
 
 #include <cmath>
+#include <cstring>
 
 namespace ash::esm {
 
@@ -114,6 +115,33 @@ bool decodeBaseObject(const Record& r, BaseObject& out) {
                 case T("CNAM"): a.cls = s.str(); break;
                 case T("FLAG"): s.read(a.flags); break;
                 case T("XSCL"): s.read(a.scale); break;
+                case T("ANAM"): if (t == BaseType::Npc) a.faction = s.str(); break;
+                case T("NPDT"):
+                    if (t == BaseType::Npc) {
+                        NpcStats& st = a.stats;
+                        st = {};
+                        st.size = uint8_t(s.data.size());
+                        if (s.data.size() == 12) {
+                            st.autoCalc = true;
+                            s.read(st.level, 0);
+                            st.disposition = s.data[2];
+                            st.reputation = s.data[3];
+                            st.rank = s.data[4];
+                            s.read(st.gold, 8);
+                        } else if (s.data.size() == 52) {
+                            s.read(st.level, 0);
+                            std::memcpy(st.attributes, s.data.data() + 2, 8);
+                            std::memcpy(st.skills, s.data.data() + 10, 27);
+                            s.read(st.health, 38);
+                            s.read(st.magicka, 40);
+                            s.read(st.fatigue, 42);
+                            st.disposition = s.data[44];
+                            st.reputation = s.data[45];
+                            st.rank = s.data[46];
+                            s.read(st.gold, 48);
+                        }
+                    }
+                    break;
                 case T("AI_W"):
                     if (!a.wanders && s.data.size() >= 13) {
                         a.wanders = true;
@@ -196,6 +224,74 @@ bool decodeRace(const Record& r, RaceData& out) {
     return !out.id.empty();
 }
 
+
+
+bool decodeFaction(const Record& r, FactionData& out) {
+    if (r.tag != T("FACT")) return false;
+    out = {};
+    FactionRank rows[10];
+    bool haveFadt = false;
+    for (const Subrecord& s : r.subrecords()) {
+        switch (s.tag) {
+            case T("NAME"): out.id = s.str(); break;
+            case T("FNAM"): out.name = s.str(); break;
+            case T("RNAM"):
+                if (out.ranks.size() < 10) out.ranks.push_back({std::string(s.str())});
+                break;
+            case T("FADT"):
+                if (s.data.size() >= 240) {
+                    haveFadt = true;
+                    s.read(out.attributes[0], 0);
+                    s.read(out.attributes[1], 4);
+                    for (size_t i = 0; i < 10; ++i) {
+                        const size_t o = 8 + i * 20;
+                        s.read(rows[i].attribute[0], o);
+                        s.read(rows[i].attribute[1], o + 4);
+                        s.read(rows[i].skill[0], o + 8);
+                        s.read(rows[i].skill[1], o + 12);
+                        s.read(rows[i].reputation, o + 16);
+                    }
+                    for (size_t i = 0; i < 7; ++i) s.read(out.skills[i], 208 + i * 4);
+                    s.read(out.flags, 236);
+                }
+                break;
+            case T("ANAM"): out.reactions.push_back({std::string(s.str()), 0}); break;
+            case T("INTV"): if (!out.reactions.empty()) s.read(out.reactions.back().reaction); break;
+            default: break;
+        }
+    }
+    if (haveFadt)
+        for (size_t i = 0; i < out.ranks.size(); ++i) {
+            std::string name = std::move(out.ranks[i].name);
+            out.ranks[i] = rows[i];
+            out.ranks[i].name = std::move(name);
+        }
+    return !out.id.empty();
+}
+
+bool decodeClass(const Record& r, ClassData& out) {
+    if (r.tag != T("CLAS")) return false;
+    out = {};
+    for (const Subrecord& s : r.subrecords()) {
+        switch (s.tag) {
+            case T("NAME"): out.id = s.str(); break;
+            case T("FNAM"): out.name = s.str(); break;
+            case T("DESC"): out.description = s.str(); break;
+            case T("CLDT"):
+                if (s.data.size() >= 60) {
+                    s.read(out.attributes[0], 0);
+                    s.read(out.attributes[1], 4);
+                    s.read(out.specialization, 8);
+                    for (size_t i = 0; i < 10; ++i) s.read(out.skills[i], 12 + i * 4);
+                    s.read(out.playable, 52);
+                    s.read(out.services, 56);
+                }
+                break;
+            default: break;
+        }
+    }
+    return !out.id.empty();
+}
 bool decodeSound(const Record& r, SoundData& out) {
     if (r.tag != T("SOUN")) return false;
     out = {};

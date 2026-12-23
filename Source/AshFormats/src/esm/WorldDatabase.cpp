@@ -46,14 +46,27 @@ bool WorldDatabase::addFile(const std::string& path, std::string& err) {
                 if (decodeRace(r, rd)) races_[toLowerAscii(rd.id)] = std::move(rd);
                 break;
             }
+            case fourcc("FACT"): {
+                FactionData fd;
+                if (decodeFaction(r, fd)) factions_[toLowerAscii(fd.id)] = std::move(fd);
+                break;
+            }
+            case fourcc("CLAS"): {
+                ClassData cd;
+                if (decodeClass(r, cd)) classes_[toLowerAscii(cd.id)] = std::move(cd);
+                break;
+            }
             case fourcc("GMST"): {
-                // NAME, then FLTV (float), INTV (int) or STRV (string; not kept yet).
+                // NAME, then FLTV (float), INTV (int) or STRV (string). An s-prefixed NAME alone is an empty string (spec §4.10).
                 std::string name;
+                bool typed = false;
                 for (const Subrecord& s : r.subrecords()) {
                     if (s.tag == fourcc("NAME")) name = toLowerAscii(s.str());
-                    else if (s.tag == fourcc("FLTV") && s.data.size() >= 4) gmstFloat_[name] = s.get<float>(0);
-                    else if (s.tag == fourcc("INTV") && s.data.size() >= 4) gmstInt_[name] = s.get<int32_t>(0);
+                    else if (s.tag == fourcc("FLTV") && s.data.size() >= 4) { gmstFloat_[name] = s.get<float>(0); typed = true; }
+                    else if (s.tag == fourcc("INTV") && s.data.size() >= 4) { gmstInt_[name] = s.get<int32_t>(0); typed = true; }
+                    else if (s.tag == fourcc("STRV")) { gmstString_[name] = std::string(s.str()); typed = true; }
                 }
+                if (!typed && !name.empty() && name[0] == 's') gmstString_[name].clear();
                 break;
             }
             case fourcc("GLOB"): {
@@ -232,5 +245,22 @@ const script::ScriptRecord* WorldDatabase::findScript(std::string_view name) con
 const Region* WorldDatabase::findRegion(std::string_view id) const {
     auto it = regions_.find(toLowerAscii(id));
     return it == regions_.end() ? nullptr : &it->second;
+}
+}  // namespace ash::esm
+
+namespace ash::esm {
+const FactionData* WorldDatabase::findFaction(std::string_view id) const {
+    auto it = factions_.find(toLowerAscii(id));
+    return it == factions_.end() ? nullptr : &it->second;
+}
+
+const ClassData* WorldDatabase::findClass(std::string_view id) const {
+    auto it = classes_.find(toLowerAscii(id));
+    return it == classes_.end() ? nullptr : &it->second;
+}
+
+std::string WorldDatabase::gameString(std::string_view name, std::string_view def) const {
+    auto it = gmstString_.find(toLowerAscii(name));
+    return it == gmstString_.end() ? std::string(def) : it->second;
 }
 }  // namespace ash::esm

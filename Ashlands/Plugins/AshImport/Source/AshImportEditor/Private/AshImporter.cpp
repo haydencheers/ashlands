@@ -16,6 +16,7 @@
 #include "AshDoors.h"
 #include "AshSky.h"
 #include "AshWorld.h"
+#include "AshReference.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/VolumetricCloudComponent.h"
 #include "Components/AudioComponent.h"
@@ -146,9 +147,9 @@ constexpr uint16 AlphaTest = 0x0200;
 
 FString FAshImportStats::ToString() const
 {
-	return FString::Printf(TEXT("textures %d (missing %d), materials %d, meshes %d (empty %d, failed %d), actors %d, lights %d, skipped refs %d, terrain cells %d, skeletal meshes %d, animations %d, sound notifies %d, sounds %d (missing %d), wanderers %d, load doors %d, swinging doors %d, locked doors %d, loop sounds %d, NPCs %d, creatures %d, actor warnings %d"),
+	return FString::Printf(TEXT("textures %d (missing %d), materials %d, meshes %d (empty %d, failed %d), actors %d, lights %d, skipped refs %d, terrain cells %d, skeletal meshes %d, animations %d, sound notifies %d, sounds %d (missing %d), wanderers %d, load doors %d, swinging doors %d, locked doors %d, loop sounds %d, NPCs %d, creatures %d, actor warnings %d, references %d (scripted %d)"),
 		Textures, MissingTextures, Materials, Meshes, EmptyMeshes, FailedMeshes, Actors, Lights, SkippedRefs, TerrainCells,
-		SkeletalMeshes, Animations, SoundNotifies, Sounds, MissingSounds, Wanderers, Doors, SwingDoors, LockedDoors, LoopSounds, Npcs, Creatures, ActorWarnings);
+		SkeletalMeshes, Animations, SoundNotifies, Sounds, MissingSounds, Wanderers, Doors, SwingDoors, LockedDoors, LoopSounds, Npcs, Creatures, ActorWarnings, References, ScriptedReferences);
 }
 
 FAshImportSettings FAshImportSettings::FromCommandLine(const TCHAR* Params)
@@ -1375,6 +1376,7 @@ void FAshImporter::PlaceCellRefs(UWorld* World, const ash::esm::MergedCell& Cell
 {
 	using ash::esm::BaseType;
 	const float S = Settings.UnitScale;
+	const FString CellName = Cell.header.isInterior() ? ToF(Cell.header.name) : FString::Printf(TEXT("%d,%d"), Cell.header.gridX, Cell.header.gridY);
 	for (const ash::esm::PlacedRef& P : Cell.refs)
 	{
 		const ash::esm::CellRef& Ref = P.ref;
@@ -1449,6 +1451,7 @@ void FAshImporter::PlaceCellRefs(UWorld* World, const ash::esm::MergedCell& Cell
 			}
 			AddSoundGen(A, *Actor);
 			AddActorCapsule(A, Mesh);
+			AddReference(A, Ref, *Base, CellName);
 			A->SetActorLabel(ToF(Actor->id));
 			A->SetFolderPath(FName(*(Folder / TEXT("Actors"))));
 			++(Actor->type == BaseType::Npc ? Stats.Npcs : Stats.Creatures);
@@ -1489,6 +1492,7 @@ void FAshImporter::PlaceCellRefs(UWorld* World, const ash::esm::MergedCell& Cell
 					Ground.addInstance(*G, Ref.pos, ash::esm::refRotationMatrix(Ref.rot), Ref.scale);
 				Actor->SetFolderPath(SubFolder);
 				if (Base->type == BaseType::Door) AddDoor(Actor, Ref, *Base);
+				AddReference(Actor, Ref, *Base, CellName);
 				++Stats.Actors;
 			}
 			else
@@ -1516,6 +1520,7 @@ void FAshImporter::PlaceCellRefs(UWorld* World, const ash::esm::MergedCell& Cell
 			// Loop sound (LIGH SNAM, spec/esm.md §4.13), only for lights that start on.
 			if (!Base->sound.empty() && !(LD.flags & LightOffByDefault)) AddLoopSound(Light, Base->sound);
 			Light->SetActorLabel(Label + TEXT("_light"));
+			AddReference(Light, Ref, *Base, CellName);
 			Light->SetFolderPath(FName(*(Folder / TEXT("Lights"))));
 			++Stats.Lights;
 		}
@@ -1990,4 +1995,19 @@ TArray<FString> FAshImporter::DoorDestinations(int32 MinX, int32 MinY, int32 Max
 		Frontier = MoveTemp(Next);
 	}
 	return Out;
+}
+
+void FAshImporter::AddReference(AActor* A, const ash::esm::CellRef& Ref, const ash::esm::BaseObject& Base, const FString& CellName)
+{
+	if (Base.type == ash::esm::BaseType::Static && Base.script.empty() && !Ref.persistent) return;
+	UAshReferenceComponent* C = NewObject<UAshReferenceComponent>(A, TEXT("Reference"));
+	C->BaseId = FName(*ToF(ash::esm::toLowerAscii(Ref.baseId)));
+	if (!Base.script.empty()) C->Script = FName(*ToF(ash::esm::toLowerAscii(Base.script)));
+	C->Cell = CellName;
+	C->RefNum = int32(Ref.refNum);
+	C->bPersistent = Ref.persistent;
+	A->AddInstanceComponent(C);
+	C->RegisterComponent();
+	++Stats.References;
+	if (!Base.script.empty()) ++Stats.ScriptedReferences;
 }

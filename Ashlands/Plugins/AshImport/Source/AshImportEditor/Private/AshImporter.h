@@ -54,7 +54,7 @@ struct FAshImportStats
 	int32 Textures = 0, MissingTextures = 0, Materials = 0, Meshes = 0, EmptyMeshes = 0, FailedMeshes = 0;
 	int32 Actors = 0, SkippedRefs = 0, Lights = 0, TerrainCells = 0;
 	int32 SkeletalMeshes = 0, Npcs = 0, Creatures = 0, ActorWarnings = 0;
-	int32 Animations = 0, Wanderers = 0, SoundNotifies = 0, Sounds = 0, MissingSounds = 0, Doors = 0, SwingDoors = 0, LockedDoors = 0, LoopSounds = 0;
+	int32 Animations = 0, Wanderers = 0, SoundNotifies = 0, Sounds = 0, MissingSounds = 0, Doors = 0, SwingDoors = 0, LockedDoors = 0, LoopSounds = 0, References = 0, ScriptedReferences = 0;
 	FString ToString() const;
 };
 
@@ -110,6 +110,8 @@ private:
 	struct FAshRegionWeather RegionWeather(const ash::esm::Region& Rg);
 	FTransform DoorArrival(const ash::esm::DoorDestination& D) const;
 	void AddDoor(AActor* A, const ash::esm::CellRef& Ref, const ash::esm::BaseObject& Base);
+	// UAshReferenceComponent for the script host: every non-static reference, and statics with a script or the persistent flag.
+	void AddReference(AActor* A, const ash::esm::CellRef& Ref, const ash::esm::BaseObject& Base, const FString& CellName);
 	void BuildInteriorEnvironment(UWorld* World, const ash::esm::Cell& Header, const FString& CellName);
 	UTextureCube* MakeAmbientCube(const FString& PackageName, FLinearColor Colour);
 	// A named clip for a skeleton (docs/importer.md "Animation", "Walking"): sampled from x<skeleton>.kf at

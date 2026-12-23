@@ -6,6 +6,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/LevelStreamingDynamic.h"
 #include "Engine/World.h"
+#include "Engine/Level.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
@@ -151,6 +152,7 @@ void AAshWorldStreamer::Tick(float DeltaTime)
 	}
 	UpdateDistantClip(C);
 	UpdateDistantStatics();
+	BeginPlayOfLoadedCells();
 	// The sea is one plane that follows the player, snapped to its texture repeat (1024 units) so it does not swim.
 	if (Water)
 	{
@@ -228,6 +230,21 @@ void AAshWorldStreamer::UpdateDistantStatics()
 	if (bChanged)
 		for (UHierarchicalInstancedStaticMeshComponent* Comp : DistantComponents)
 			if (Comp) Comp->MarkRenderStateDirty();
+}
+
+void AAshWorldStreamer::BeginPlayOfLoadedCells()
+{
+	if (!GetWorld()->HasBegunPlay()) return;
+	for (const auto& [Cell, L] : Loaded)
+	{
+		if (BegunCells.Contains(Cell) || !L || !L->IsLevelVisible()) continue;
+		BegunCells.Add(Cell);
+		if (ULevel* Level = L->GetLoadedLevel())
+			for (AActor* A : Level->Actors)
+				if (A && A->IsActorInitialized() && !A->HasActorBegunPlay()) A->DispatchBeginPlay();
+	}
+	for (auto It = BegunCells.CreateIterator(); It; ++It)
+		if (!Loaded.Contains(*It)) It.RemoveCurrent();
 }
 
 void AAshWorldStreamer::LogCells() const

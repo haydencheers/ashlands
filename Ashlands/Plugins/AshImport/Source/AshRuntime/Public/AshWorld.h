@@ -67,6 +67,10 @@ private:
 	FVector PlayerLocation(bool& bOk) const;
 	void UpdateDistantClip(FIntPoint Centre);
 	void UpdateDistantStatics();
+	// Cells made visible during the world's own BeginPlay (the blocking first load) get their actors initialised but
+	// never begun: start them on the first tick.
+	void BeginPlayOfLoadedCells();
+	TSet<FIntPoint> BegunCells;
 	void SetCellInstancesHidden(const FAshCellInstances& C, bool bHide);
 	TSet<FIntPoint> HiddenDistantCells;
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> DistantMaterial;

@@ -258,9 +258,15 @@ UStaticMesh* UAshAssetSubsystem::TerrainCell(int32 CX, int32 CY)
 			Desc.CreateTriangle(Group, TArray<FVertexInstanceID>{A, B, C});
 			Desc.CreateTriangle(Group, TArray<FVertexInstanceID>{A, C, D});
 		}
-	FStaticMeshOperations::ComputeTriangleTangentsAndNormals(Desc);
-	FStaticMeshOperations::ComputeTangentsAndNormals(Desc, Land.hasNormals ? EComputeNTBsFlags::Tangents | EComputeNTBsFlags::UseMikkTSpace
-		: EComputeNTBsFlags::Normals | EComputeNTBsFlags::Tangents | EComputeNTBsFlags::UseMikkTSpace);
+	// Only a cell without stored normals needs them solved; tangents are unused (no normal maps) and set directly.
+	if (!Land.hasNormals)
+	{
+		FStaticMeshOperations::ComputeTriangleTangentsAndNormals(Desc);
+		FStaticMeshOperations::ComputeTangentsAndNormals(Desc, EComputeNTBsFlags::Normals);
+	}
+	auto Tangents = Attr.GetVertexInstanceTangents();
+	for (const FVertexInstanceID V0 : Inst)
+		Tangents[V0] = FVector3f::CrossProduct(Normals[V0], FVector3f::XAxisVector).GetSafeNormal();
 
 	UMaterialInstanceDynamic* MI = UMaterialInstanceDynamic::Create(MasterTerrain, this);
 	MI->SetTextureParameterValue(TEXT("LandTextures"), LandArray);
@@ -383,8 +389,9 @@ TArray<UStaticMesh*> UAshAssetSubsystem::DistantLandMeshes()
 					Desc.CreateTriangle(Group, TArray<FVertexInstanceID>{A, C, E});
 				}
 		}
-		FStaticMeshOperations::ComputeTriangleTangentsAndNormals(Desc);
-		FStaticMeshOperations::ComputeTangentsAndNormals(Desc, EComputeNTBsFlags::Tangents);
+		auto Tangents = Attr.GetVertexInstanceTangents();
+		for (const FVertexInstanceID V0 : Desc.VertexInstances().GetElementIDs())
+			Tangents[V0] = FVector3f::CrossProduct(Normals[V0], FVector3f::XAxisVector).GetSafeNormal();
 		UStaticMesh* Mesh = NewObject<UStaticMesh>(this, NAME_None, RF_Transient);
 		Mesh->SetStaticMaterials({FStaticMaterial(Master, TEXT("distant"), TEXT("distant"))});
 		UStaticMesh::FBuildMeshDescriptionsParams Params;

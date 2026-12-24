@@ -349,6 +349,13 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 	return Out;
 }
 
+// A tangent at right angles to the normal. No original material has a normal map, so the direction does not matter;
+// remaster materials that add one will need a real (MikkTSpace) solve for their meshes.
+static FVector3f AshAnyTangent(const FVector3f& N)
+{
+	return FVector3f::CrossProduct(N, FMath::Abs(N.X) < 0.9f ? FVector3f::XAxisVector : FVector3f::YAxisVector).GetSafeNormal();
+}
+
 UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision, bool bNoCollision)
 {
 	FMeshDescription Desc;
@@ -356,6 +363,7 @@ UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::Mes
 	Attr.Register();
 	auto Positions = Attr.GetVertexPositions();
 	auto Normals = Attr.GetVertexInstanceNormals();
+	auto Tangents = Attr.GetVertexInstanceTangents();
 	auto UVs = Attr.GetVertexInstanceUVs();
 	auto Colors = Attr.GetVertexInstanceColors();
 	auto SlotNames = Attr.GetPolygonGroupMaterialSlotNames();
@@ -388,6 +396,7 @@ UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::Mes
 			Positions[Vertex] = AshConvert::Position3f(V[0], V[1], V[2], kUnitScale);
 			const FVertexInstanceID Inst = Desc.CreateVertexInstance(Vertex);
 			Normals[Inst] = bHasNormals ? AshConvert::Direction3f(P->normals[I][0], P->normals[I][1], P->normals[I][2]) : FVector3f::UpVector;
+			if (!bForCollision) Tangents[Inst] = AshAnyTangent(Normals[Inst]);
 			FVector2f UV = bHasUV ? FVector2f(P->uvSets[0][I][0], P->uvSets[0][I][1]) : FVector2f::ZeroVector;
 			if (!FMath::IsFinite(UV.X) || !FMath::IsFinite(UV.Y)) UV = FVector2f::ZeroVector;  // spec/nif.md §9
 			UVs.Set(Inst, 0, UV);
@@ -403,12 +412,6 @@ UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::Mes
 		}
 	}
 	if (Desc.Triangles().Num() == 0) return nullptr;
-	if (!bForCollision)
-	{
-		// Tangents for normal mapping later (remaster materials); the original normals are kept.
-		FStaticMeshOperations::ComputeTriangleTangentsAndNormals(Desc);
-		FStaticMeshOperations::ComputeTangentsAndNormals(Desc, EComputeNTBsFlags::Tangents | EComputeNTBsFlags::UseMikkTSpace);
-	}
 
 	UStaticMesh* Mesh = NewObject<UStaticMesh>(this, NAME_None, RF_Transient);
 	Mesh->SetStaticMaterials(StaticMaterials);

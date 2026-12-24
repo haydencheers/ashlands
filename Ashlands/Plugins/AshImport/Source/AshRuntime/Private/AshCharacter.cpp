@@ -1,0 +1,339 @@
+#include "AshCharacter.h"
+
+#include "AshDialogue.h"
+#include "AshScripts.h"
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
+#include "Framework/Application/SlateApplication.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "ash/character/Character.h"
+#include "ash/esm/WorldDatabase.h"
+#include "ash/esm/WorldRecords.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogAshCharacter, Log, All);
+
+namespace
+{
+std::string CUtf8(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
+FString CStr(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
+FString Lower(const std::string& S) { return CStr(S).ToLower(); }
+}
+
+UAshCharacterSubsystem* UAshCharacterSubsystem::Get(const UObject* WorldContext)
+{
+	const UWorld* W = WorldContext ? WorldContext->GetWorld() : nullptr;
+	UGameInstance* GI = W ? W->GetGameInstance() : nullptr;
+	return GI ? GI->GetSubsystem<UAshCharacterSubsystem>() : nullptr;
+}
+
+const ash::esm::WorldDatabase* UAshCharacterSubsystem::Db() const
+{
+	const UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	return S ? S->World() : nullptr;
+}
+
+const ash::character::Character& UAshCharacterSubsystem::Pc()
+{
+	if (!Character.IsValid()) Rebuild();
+	return *Character;
+}
+
+void UAshCharacterSubsystem::Rebuild()
+{
+	if (!Character.IsValid()) Character = MakeShared<ash::character::Character>();
+	if (const ash::esm::WorldDatabase* D = Db())
+		*Character = ash::character::makeCharacter(*D, CUtf8(Name), CUtf8(RaceId), bFemale, CUtf8(ClassId), CUtf8(SignId));
+	else
+		Character->name = CUtf8(Name);
+	// The sheet dialogue conditions and text (%PCName, %PCRace, %PCClass) read.
+	if (UAshDialogueSubsystem* Dl = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>())
+	{
+		FAshPlayerSheet& P = Dl->Player;
+		P.Name = Name;
+		P.Race = RaceName();
+		P.Class = ClassName();
+		P.bFemale = bFemale;
+		P.Level = Character->level;
+		P.Attributes.SetNum(ash::character::AttributeCount);
+		for (int32 I = 0; I < ash::character::AttributeCount; ++I) P.Attributes[I] = Character->attributes[I];
+		P.Skills.SetNum(ash::character::kSkillCount);
+		for (int32 I = 0; I < ash::character::kSkillCount; ++I) P.Skills[I] = Character->skills[I];
+		P.Health = Character->health;
+		P.Magicka = Character->magicka;
+		P.Fatigue = Character->fatigue;
+	}
+}
+
+FString UAshCharacterSubsystem::RaceName() const
+{
+	const ash::esm::WorldDatabase* D = Db();
+	if (D)
+		if (auto It = D->races().find(CUtf8(RaceId.ToLower())); It != D->races().end()) return CStr(It->second.name);
+	return RaceId;
+}
+
+FString UAshCharacterSubsystem::ClassName() const
+{
+	const ash::esm::WorldDatabase* D = Db();
+	if (D)
+		if (auto It = D->classes().find(CUtf8(ClassId.ToLower())); It != D->classes().end()) return CStr(It->second.name);
+	return ClassId;
+}
+
+FString UAshCharacterSubsystem::BirthsignName() const
+{
+	const ash::esm::WorldDatabase* D = Db();
+	if (D)
+		if (auto It = D->birthsigns().find(CUtf8(SignId.ToLower())); It != D->birthsigns().end()) return CStr(It->second.name);
+	return SignId;
+}
+
+void UAshCharacterSubsystem::SetName(const FString& InName) { Name = InName; Rebuild(); }
+void UAshCharacterSubsystem::SetRace(const FString& Id, bool bInFemale) { RaceId = Id; bFemale = bInFemale; Rebuild(); }
+void UAshCharacterSubsystem::SetClass(const FString& Id) { ClassId = Id; Rebuild(); }
+void UAshCharacterSubsystem::SetBirthsign(const FString& Id) { SignId = Id; Rebuild(); }
+
+TArray<FString> UAshCharacterSubsystem::SheetLines()
+{
+	using namespace ash::character;
+	const ash::character::Character& C = Pc();
+	TArray<FString> L;
+	L.Add(FString::Printf(TEXT("Name: %s"), *Name));
+	L.Add(FString::Printf(TEXT("Race: %s (%s)"), *RaceName(), bFemale ? TEXT("female") : TEXT("male")));
+	L.Add(FString::Printf(TEXT("Class: %s"), *ClassName()));
+	L.Add(FString::Printf(TEXT("Birthsign: %s"), SignId.IsEmpty() ? TEXT("none") : *BirthsignName()));
+	L.Add(FString::Printf(TEXT("Level %d    Health %d    Magicka %d    Fatigue %d"), C.level, C.health, C.magicka, C.fatigue));
+	L.Add(TEXT("# Attributes"));
+	FString Row;
+	for (int32 I = 0; I < AttributeCount; ++I)
+		Row += FString::Printf(TEXT("%s %d%s"), UTF8_TO_TCHAR(attributeName(I)), C.attributes[I], I + 1 < AttributeCount ? TEXT("    ") : TEXT(""));
+	L.Add(Row);
+	auto Skills = [&](const TCHAR* Title, const std::vector<int32_t>& Ids)
+	{
+		L.Add(FString::Printf(TEXT("# %s"), Title));
+		for (int32_t S : Ids) if (S >= 0 && S < kSkillCount) L.Add(FString::Printf(TEXT("%s  %d"), UTF8_TO_TCHAR(skillName(S)), C.skills[S]));
+	};
+	Skills(TEXT("Major skills"), C.majorSkills);
+	Skills(TEXT("Minor skills"), C.minorSkills);
+	std::vector<int32_t> Misc;
+	for (int32_t S = 0; S < kSkillCount; ++S)
+		if (std::find(C.majorSkills.begin(), C.majorSkills.end(), S) == C.majorSkills.end() && std::find(C.minorSkills.begin(), C.minorSkills.end(), S) == C.minorSkills.end())
+			Misc.push_back(S);
+	Skills(TEXT("Miscellaneous skills"), Misc);
+	if (!C.spells.empty())
+	{
+		L.Add(TEXT("# Powers, abilities and spells"));
+		const ash::esm::WorldDatabase* D = Db();
+		for (const std::string& Id : C.spells)
+		{
+			const auto* Sp = D ? D->findSpell(Id) : nullptr;
+			L.Add(Sp && !Sp->name.empty() ? CStr(Sp->name) : CStr(Id));
+		}
+	}
+	return L;
+}
+
+TArray<FString> UAshCharacterSubsystem::DetailsFor(EAshChargenMenu Menu, const FString& Key) const
+{
+	using namespace ash::character;
+	TArray<FString> L;
+	const ash::esm::WorldDatabase* D = Db();
+	if (!D) return L;
+	FString Id = Key;
+	const bool bF = Id.RemoveFromEnd(TEXT("|f"));
+	const std::string K = CUtf8(Id.ToLower());
+	auto SpellLines = [&](const std::vector<std::string>& Spells)
+	{
+		if (Spells.empty()) return;
+		L.Add(TEXT("# Specials"));
+		for (const std::string& S : Spells)
+		{
+			const auto* Sp = D->findSpell(S);
+			L.Add(Sp && !Sp->name.empty() ? CStr(Sp->name) : CStr(S));
+		}
+	};
+	if (Menu == EAshChargenMenu::Race)
+		if (auto It = D->races().find(K); It != D->races().end())
+		{
+			const ash::esm::RaceData& R = It->second;
+			L.Add(FString::Printf(TEXT("# %s"), *CStr(R.name)));
+			L.Add(CStr(R.description));
+			L.Add(TEXT("# Attributes"));
+			FString Row;
+			for (int32 A = 0; A < AttributeCount; ++A) Row += FString::Printf(TEXT("%s %d    "), UTF8_TO_TCHAR(attributeName(A)), R.attributes[A][bF ? 1 : 0]);
+			L.Add(Row);
+			L.Add(TEXT("# Skill bonuses"));
+			for (const auto& [S, B] : R.skillBonuses) L.Add(FString::Printf(TEXT("%s  +%d"), UTF8_TO_TCHAR(skillName(S)), B));
+			SpellLines(R.spells);
+		}
+	if (Menu == EAshChargenMenu::Class)
+		if (auto It = D->classes().find(K); It != D->classes().end())
+		{
+			const ash::esm::ClassData& C = It->second;
+			L.Add(FString::Printf(TEXT("# %s"), *CStr(C.name)));
+			L.Add(CStr(C.description));
+			L.Add(FString::Printf(TEXT("Specialization: %s"), UTF8_TO_TCHAR(specializationName(C.specialization))));
+			L.Add(FString::Printf(TEXT("Favoured attributes: %s, %s"), UTF8_TO_TCHAR(attributeName(C.attributes[0])), UTF8_TO_TCHAR(attributeName(C.attributes[1]))));
+			FString Major, Minor;
+			for (int32 I = 0; I < 5; ++I)
+			{
+				Minor += FString::Printf(TEXT("%s%s"), I ? TEXT(", ") : TEXT(""), UTF8_TO_TCHAR(skillName(C.skills[I * 2])));
+				Major += FString::Printf(TEXT("%s%s"), I ? TEXT(", ") : TEXT(""), UTF8_TO_TCHAR(skillName(C.skills[I * 2 + 1])));
+			}
+			L.Add(TEXT("# Major skills"));
+			L.Add(Major);
+			L.Add(TEXT("# Minor skills"));
+			L.Add(Minor);
+		}
+	if (Menu == EAshChargenMenu::Birthsign)
+		if (auto It = D->birthsigns().find(K); It != D->birthsigns().end())
+		{
+			const ash::esm::BirthsignData& B = It->second;
+			L.Add(FString::Printf(TEXT("# %s"), *CStr(B.name)));
+			L.Add(CStr(B.description));
+			SpellLines(B.spells);
+		}
+	return L;
+}
+
+void UAshCharacterSubsystem::OpenMenu(EAshChargenMenu Menu)
+{
+	CloseMenu();
+	const ash::esm::WorldDatabase* D = Db();
+	if (!D || !GEngine || !GEngine->GameViewport || Menu == EAshChargenMenu::None) return;
+	TArray<SAshChargenWindow::FChoice> Choices;
+	FString Title, Selected;
+	switch (Menu)
+	{
+	case EAshChargenMenu::Name: Title = TEXT("What is your name?"); Selected = Name; break;
+	case EAshChargenMenu::Race:
+		Title = TEXT("Choose your race");
+		for (const ash::esm::RaceData* R : ash::character::playableRaces(*D)) Choices.Add({Lower(R->id), CStr(R->name)});
+		Selected = RaceId.ToLower();
+		break;
+	case EAshChargenMenu::Class:
+		Title = TEXT("Choose your class");
+		for (const ash::esm::ClassData* C : ash::character::playableClasses(*D)) Choices.Add({Lower(C->id), CStr(C->name)});
+		Selected = ClassId.ToLower();
+		break;
+	case EAshChargenMenu::Birthsign:
+		Title = TEXT("Choose your birthsign");
+		for (const ash::esm::BirthsignData* B : ash::character::birthsigns(*D)) Choices.Add({Lower(B->id), CStr(B->name)});
+		Selected = SignId.ToLower();
+		break;
+	case EAshChargenMenu::Review: Title = TEXT("Your character"); break;
+	default: break;
+	}
+	if (Menu != EAshChargenMenu::Name && Menu != EAshChargenMenu::Review && !Choices.ContainsByPredicate([&](const auto& C) { return C.Id == Selected; }))
+		Selected.Reset();
+	Current = Menu;
+	TSharedRef<SAshChargenWindow> W = SNew(SAshChargenWindow)
+		.Menu(Menu)
+		.Title(Title)
+		.Choices(Choices)
+		.Selected(Selected)
+		.Female(bFemale)
+		.Review(Menu == EAshChargenMenu::Review ? SheetLines() : TArray<FString>())
+		.Details(SAshChargenWindow::FDetails::CreateLambda([this, Menu](const FString& Key) { return DetailsFor(Menu, Key); }))
+		.OnDone(SAshChargenWindow::FOnDone::CreateUObject(this, &UAshCharacterSubsystem::Done))
+		.OnEdit(SAshChargenWindow::FOnEdit::CreateLambda([this](EAshChargenMenu M) { bBackToReview = true; OpenMenu(M); }));
+	Window = W;
+	GEngine->GameViewport->AddViewportWidgetContent(W, 80);
+	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
+	{
+		PC->SetShowMouseCursor(true);
+		FInputModeUIOnly Mode;
+		Mode.SetWidgetToFocus(W->FocusTarget().IsValid() ? W->FocusTarget() : TSharedPtr<SWidget>(W));
+		PC->SetInputMode(Mode);
+	}
+	FSlateApplication::Get().SetKeyboardFocus(W->FocusTarget().IsValid() ? W->FocusTarget() : TSharedPtr<SWidget>(W));
+	UE_LOG(LogAshCharacter, Display, TEXT("Menu %s opened (%d choices)"), *Title, Choices.Num());
+}
+
+void UAshCharacterSubsystem::CloseMenu()
+{
+	if (!Window.IsValid()) return;
+	if (GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Window.ToSharedRef());
+	Window.Reset();
+	Current = EAshChargenMenu::None;
+	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
+	{
+		PC->SetShowMouseCursor(false);
+		PC->SetInputMode(FInputModeGameOnly());
+	}
+}
+
+void UAshCharacterSubsystem::Done(const FString& Value, bool bInFemale)
+{
+	const EAshChargenMenu Was = Current;
+	switch (Was)
+	{
+	case EAshChargenMenu::Name: SetName(Value); break;
+	case EAshChargenMenu::Race: SetRace(Value, bInFemale); break;
+	case EAshChargenMenu::Class: SetClass(Value); break;
+	case EAshChargenMenu::Birthsign: SetBirthsign(Value); break;
+	default: break;
+	}
+	UE_LOG(LogAshCharacter, Display, TEXT("Chose %s; character: %s, %s %s, %s, %s"), *Value, *Name, bFemale ? TEXT("female") : TEXT("male"),
+		*RaceName(), *ClassName(), *BirthsignName());
+	CloseMenu();
+	if (bBackToReview && Was != EAshChargenMenu::Review) OpenMenu(EAshChargenMenu::Review);
+	else bBackToReview = false;
+	if (Was == EAshChargenMenu::Review) bBackToReview = false;
+}
+
+// Ash.Chargen <name|race|class|birthsign|review>: open a menu. Ash.ChargenPick <n>: choose row n. Ash.ChargenOk: press OK
+// (for the name menu, Ash.ChargenOk <name>). Ash.Pc: log the sheet. Tests and development.
+static EAshChargenMenu ParseMenu(const FString& S)
+{
+	if (S == TEXT("name")) return EAshChargenMenu::Name;
+	if (S == TEXT("race")) return EAshChargenMenu::Race;
+	if (S == TEXT("class")) return EAshChargenMenu::Class;
+	if (S == TEXT("birthsign") || S == TEXT("birth")) return EAshChargenMenu::Birthsign;
+	if (S == TEXT("review")) return EAshChargenMenu::Review;
+	return EAshChargenMenu::None;
+}
+static FAutoConsoleCommandWithWorldAndArgs GAshChargenCmd(TEXT("Ash.Chargen"), TEXT("Ash.Chargen <name|race|class|birthsign|review>"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		if (UAshCharacterSubsystem* C = UAshCharacterSubsystem::Get(W)) C->OpenMenu(ParseMenu(A.Num() ? A[0].ToLower() : FString()));
+	}));
+static FAutoConsoleCommandWithWorldAndArgs GAshChargenPickCmd(TEXT("Ash.ChargenPick"), TEXT("Ash.ChargenPick <row>"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		if (UAshCharacterSubsystem* C = UAshCharacterSubsystem::Get(W))
+			if (SAshChargenWindow* M = C->MenuWidget()) M->Select(A.Num() ? FCString::Atoi(*A[0]) : 0);
+	}));
+static FAutoConsoleCommandWithWorldAndArgs GAshChargenOkCmd(TEXT("Ash.ChargenOk"), TEXT("Ash.ChargenOk [name]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		UAshCharacterSubsystem* C = UAshCharacterSubsystem::Get(W);
+		if (!C || !C->MenuWidget()) return;
+		if (C->OpenMenuKind() == EAshChargenMenu::Name && A.Num()) { C->SetName(FString::Join(A, TEXT(" "))); C->CloseMenu(); return; }
+		C->MenuWidget()->Accept();
+	}));
+static FAutoConsoleCommandWithWorldAndArgs GAshPcCmd(TEXT("Ash.Pc"), TEXT("Ash.Pc: log the player character"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* W)
+	{
+		if (UAshCharacterSubsystem* C = UAshCharacterSubsystem::Get(W))
+			for (const FString& L : C->SheetLines()) UE_LOG(LogAshCharacter, Display, TEXT("  %s"), *L);
+	}));
+
+void UAshCharacterSubsystem::BeginNewGame()
+{
+	if (bNewGame) return;
+	bNewGame = true;
+	Controls = FControls();
+	Controls.bJumping = Controls.bFighting = Controls.bMagic = Controls.bViewSwitch = false;
+	Controls.bInventoryMenu = Controls.bMagicMenu = Controls.bMapMenu = Controls.bStatsMenu = Controls.bRest = false;
+	UE_LOG(LogAshCharacter, Display, TEXT("New game: menus, jumping, fighting and magic wait for the opening scripts"));
+}
+
+static FAutoConsoleCommandWithWorldAndArgs GAshNewGameCmd(TEXT("Ash.NewGame"), TEXT("Ash.NewGame: start the character-creation opening state"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* W)
+	{
+		if (UAshCharacterSubsystem* C = UAshCharacterSubsystem::Get(W)) C->BeginNewGame();
+	}));

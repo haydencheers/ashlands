@@ -106,21 +106,40 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			if (Timer <= 0.f) StartIdle(false);
 			return;
 		case EState::Idle:
+			if (Package != EPackage::Wander)
+			{
+				if (Package == EPackage::Follow && PackageTime > 0.f && (PackageTime -= DeltaTime) <= 0.f) bPackageDone = true;
+				if (PackageStep()) return;
+			}
 			Timer -= DeltaTime;
 			if (Timer > 0.f) return;
 			// Half the time wander (if allowed), otherwise idle on, maybe with a variant (I).
-			if (CanWander() && FMath::RandBool() && StartWalk()) return;
+			if (CanWander() && Package == EPackage::Wander && FMath::RandBool() && StartWalk()) return;  // a finished travel stays put
 			StartIdle(true);
 			return;
 		default: break;
 	}
 
+	if (Package == EPackage::Follow && Other.IsValid()) Target = Other->GetActorLocation();
+	if (PackageWaits()) { StartIdle(false); return; }
 	FVector Loc = Owner->GetActorLocation();
 	FVector ToTarget = Target - Loc;
 	ToTarget.Z = 0.f;
 	const float Remaining = float(ToTarget.Size());
 	const float Speed = WalkSpeed * float(Owner->GetActorScale3D().Z);
-	if (Remaining < FMath::Max(10.f, Speed * DeltaTime)) { StartIdle(true); return; }
+	const float Arrive = Package == EPackage::Follow ? FollowDistance : FMath::Max(10.f, Speed * DeltaTime);
+	if (Remaining < Arrive)
+	{
+		if (Package == EPackage::Travel || Package == EPackage::Escort)
+		{
+			bPackageDone = true;
+			// Above or below the destination (another deck: no pathfinding yet): settle on the destination's floor.
+			if (FMath::Abs(float(Loc.Z) - FootOffset - float(Dest.Z)) > 100.f)
+				if (const TOptional<float> DG = GroundBelow(Dest)) Owner->SetActorLocation(FVector(Dest.X, Dest.Y, *DG + FootOffset));
+		}
+		StartIdle(Package == EPackage::Wander);
+		return;
+	}
 
 	// Turn towards the target. Positive yaw turns clockwise seen from above, i.e. to the right.
 	const float WantYaw = float(ToTarget.Rotation().Yaw) + ForwardYawOffset;
@@ -155,8 +174,87 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	if (bWall || !G || FMath::Abs(*G - Ground) > 45.f || TooDeep(*G))
 	{
 		StuckTime += DeltaTime;
+		if (Package != EPackage::Wander)
+		{
+			// A scripted walk must arrive: after a while, slip through (keeps the ground height where there is ground).
+			if ((SlipTime += DeltaTime) < StuckSlipSeconds) return;
+			Owner->SetActorLocation(FVector(Next.X, Next.Y, G ? *G + FootOffset : Loc.Z));
+			return;
+		}
 		if (StuckTime > 0.5f) StartIdle(false);
 		return;
 	}
+	SlipTime = 0.f;
 	Owner->SetActorLocation(FVector(Next.X, Next.Y, *G + FootOffset));
+}
+
+void UAshWanderComponent::AiWander(float Range)
+{
+	SetComponentTickEnabled(true);  // BeginPlay switches it off for actors that neither wander nor vary their idles
+	Package = EPackage::Wander;
+	bPackageDone = false;
+	WanderDistance = Range;
+	if (AActor* Owner = GetOwner()) Home = Owner->GetActorLocation();
+	if (State == EState::Walk || State == EState::Turn) StartIdle(false);
+}
+
+void UAshWanderComponent::AiTravel(const FVector& InDest)
+{
+	SetComponentTickEnabled(true);
+	Package = EPackage::Travel;
+	Dest = InDest;
+	bPackageDone = false;
+	Other.Reset();
+	SlipTime = 0.f;
+	StartIdle(false);
+	Timer = 0.f;
+	UE_LOG(LogAshWander, Display, TEXT("%s travels to %s (from %s; tick %d, mesh %d, walk %d, speed %.0f)"), *GetOwner()->GetActorNameOrLabel(), *Dest.ToCompactString(),
+		*GetOwner()->GetActorLocation().ToCompactString(), IsComponentTickEnabled() ? 1 : 0, Mesh ? 1 : 0, Walk ? 1 : 0, WalkSpeed);
+}
+
+void UAshWanderComponent::AiEscort(AActor* Who, const FVector& InDest)
+{
+	AiTravel(InDest);
+	Package = EPackage::Escort;
+	Other = Who;
+}
+
+void UAshWanderComponent::AiFollow(AActor* Who, float DurationSeconds)
+{
+	SetComponentTickEnabled(true);
+	Package = EPackage::Follow;
+	Other = Who;
+	PackageTime = DurationSeconds;
+	bPackageDone = false;
+	SlipTime = 0.f;
+	StartIdle(false);
+	Timer = 0.f;
+}
+
+bool UAshWanderComponent::PackageWaits() const
+{
+	if (Package != EPackage::Escort || !Other.IsValid()) return false;
+	return FVector::Dist(Other->GetActorLocation(), GetOwner()->GetActorLocation()) > EscortWaitDistance;
+}
+
+bool UAshWanderComponent::PackageStep()
+{
+	if (!Walk || WalkSpeed <= 0.f) return false;
+	FVector Goal = Dest;
+	if (Package == EPackage::Follow)
+	{
+		if (!Other.IsValid()) return false;
+		Goal = Other->GetActorLocation();
+		if (FVector::Dist2D(Goal, GetOwner()->GetActorLocation()) < FollowDistance + 60.f) return false;
+	}
+	else
+	{
+		if (bPackageDone) return false;
+		if (FVector::Dist2D(Goal, GetOwner()->GetActorLocation()) < 15.f) { bPackageDone = true; return false; }
+		if (PackageWaits()) return false;
+	}
+	Target = Goal;
+	State = EState::Turn;
+	StuckTime = 0.f;
+	return true;
 }

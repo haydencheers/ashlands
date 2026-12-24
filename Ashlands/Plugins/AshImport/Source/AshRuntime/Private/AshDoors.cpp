@@ -3,6 +3,7 @@
 #include "AshMessages.h"
 #include "AshReference.h"
 #include "AshScripts.h"
+#include "AshCharacter.h"
 
 #include "AshWorld.h"
 #include "EngineUtils.h"
@@ -166,6 +167,7 @@ void UAshTravelSubsystem::BindKeys(UWorld* World)
 
 void UAshTravelSubsystem::OnActivatePressed()
 {
+	if (const UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this); Ch && !Ch->Controls.bControls) return;  // DisablePlayerControls
 	if (UWorld* W = GetWorld()) Activate(W->GetFirstPlayerController());
 }
 

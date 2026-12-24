@@ -322,9 +322,11 @@ Survey of Morrowind.esm (test `locks_keys_and_traps`):
 | W A S D | Move |
 | Shift | Run (hold) |
 | Space | Jump |
-| E | Use the door in front (§9.4); rise while flying or swimming |
+| E | Use what is in front: door, person, item, container (§9.4, §10.7); rise while flying or swimming |
 | Q | Descend while flying |
-| F | Toggle flying with no collision (development) |
+| F10 | Toggle flying with no collision (development) |
+| I or Tab | Inventory (§10.7); not before the opening gives it in a new game |
+| J | Journal |
 
 **Swimming** (remaster rules, I):
 - The water level is the top of the level's water plane, which the importer tags `AshWater`:
@@ -727,6 +729,74 @@ Scripts name `.wav` where the install has `.mp3` (O: every Say in the masters), 
 - **`recompute`:** derived maxima from the current attributes and spells; above level 1, health adds `fLevelUpHealthEndMult` × Endurance per level (I; exact only if Endurance has not changed since the level-ups).
 - **Inspect:** `esmdump character <esm>...` (races, classes, birthsigns, skills, a sample Dark Elf Warrior under The Lady).
 - **Tests:** `character_*` in `tests/test_character.cpp` (names, unknown IDs, the three masters, three hand-checked characters).
+
+### 10.10 Character creation in game
+
+The pieces are `AshCharacter.h/.cpp` and `AshChargenWindow.h/.cpp`.
+
+**The character subsystem.** `UAshCharacterSubsystem` (game instance) keeps the choices and the `ash::character::Character` built from them (§10.9). The defaults are Outlander, a male Dark Elf Warrior with no birthsign. Each change rebuilds the character and the dialogue's player sheet: name, race and class names, sex, attributes, skills, health, magicka and fatigue. So `%PCName` and the Pc* conditions follow the menus.
+
+**The menus** (remaster presentation, I):
+
+- **Name:** a text box.
+- **Race:** a list, Male/Female, and details: description, attributes for the chosen sex, skill bonuses, specials.
+- **Class:** the 21 playable classes. Details: specialization, favoured attributes, major and minor skills.
+- **Birthsign:** a list with the description and specials.
+- **Review:** the whole sheet. Buttons reopen Name, Race, Class or Birthsign and come back to the review.
+
+Enter accepts, and Up/Down moves through the list. Not yet: the class questionnaire, custom classes, and head and hair choice.
+
+**Scripts:**
+
+- `EnableNameMenu`, `EnableRaceMenu`, `EnableClassMenu`, `EnableBirthMenu` and `EnableStatReviewMenu` open the menus.
+- `MenuMode` is true while any menu is open: a message box, dialogue, the journal, the inventory or a character-creation menu. The opening scripts wait on it.
+- The player switches, held in `FControls`:
+  - `Enable/DisablePlayerControls`: walking and E.
+  - `...Jumping`, `...Fighting`, `...Magic`, `...ViewSwitch`.
+  - `EnableInventoryMenu`, `EnableMagicMenu`, `EnableMapMenu`, `EnableStatsMenu` and `EnableRest`.
+- `GetRace` checks the player's chosen race or an NPC's RNAM.
+
+**New game:**
+
+- Loading `imperial_prison_ship` calls `BeginNewGame` (`.\launch-test imperial_prison_ship`). The menus, jumping, fighting and magic start off, and the opening scripts unlock them (I).
+- The importer puts that cell's player start about a metre in front of Jiub (`chargen name`), facing him (I).
+
+**AI packages** (`UAshWanderComponent`, for scripts):
+
+- `AIWander range`: 0 stands still.
+- `AITravel x y z`.
+- `AIEscort target hours x y z`: waits while the escorted is more than 6 m away.
+- `AIFollow target hours`: 1 game hour = 120 s (I).
+- `GetAIPackageDone` and `GetCurrentAIPackage` (0 wander, 1 travel, 2 escort, 3 follow, I).
+- Walking is in a straight line; there is no pathfinding yet. Each package switches the component's tick back on.
+- An actor blocked for 3 s slips through the obstacle.
+- An actor arriving more than 1 m above or below its destination (another deck) settles on the destination's floor.
+
+**Movement and sound from scripts:**
+
+- `Rotate`, `Move` and `MoveWorld` act each frame, and `SetAtStart` returns to the first transform. The prison ship and boats bob this way.
+- Sound effects by SOUN id: `PlaySound[VP]`, `PlaySound3D[VP]`, `PlayLoopSound3D[VP]`, `StopSound` and `GetSoundPlaying`.
+  - The `-Voices` pass imports the files that scripts name, under the voice asset scheme (§10.8). That is 75 files in the masters.
+
+**Key names** in message boxes now cover every `^Action` name the masters use. ReadyItem is F, ReadyMagic R and RestMenu T. Flying moved to F10.
+
+**Dev commands:**
+
+| Command | What it does |
+|---|---|
+| `Ash.Chargen <name\|race\|class\|birthsign\|review>` | Opens a menu. |
+| `Ash.ChargenPick <row>` | Picks a row. |
+| `Ash.ChargenOk [name]` | Presses OK. |
+| `Ash.Pc` | Logs the sheet. |
+| `Ash.NewGame` | Starts the new-game state. |
+| `Ash.Use <id>` | Now opens doors too. |
+
+**Checked in game:**
+
+- Jiub wakes the player ("…What's your name?"), the name menu opens, and he carries on.
+- The guard comes down to the player ("This is where you get off…") and the movement tutorial plays with the real keys. He escorts the player to the ladder, and the hatch tutorial and "Get yourself up on deck" follow.
+- The hatch leads onto the boat in the rain.
+- At the dock the guard stops the player, the race menu opens, and he leads off to the office.
 
 ## 11. Known gaps and next steps
 

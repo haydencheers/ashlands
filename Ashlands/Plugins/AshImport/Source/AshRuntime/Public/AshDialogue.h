@@ -28,6 +28,12 @@ struct FAshPlayerSheet
 	UPROPERTY() int32 Attribute = 40;      // every attribute
 	UPROPERTY() int32 Skill = 30;          // every skill
 	UPROPERTY() int32 ClothingValue = 20;  // > 0: dressed (Greeting 2 "Cover yourself!" checks this)
+	// From the character (UAshCharacterSubsystem); empty until it is built: Attribute and Skill stand in.
+	UPROPERTY() TArray<int32> Attributes;  // ash::character::Attribute order
+	UPROPERTY() TArray<int32> Skills;      // 27, skill index order
+	UPROPERTY() int32 Health = 100;
+	UPROPERTY() int32 Magicka = 100;
+	UPROPERTY() int32 Fatigue = 100;
 };
 
 USTRUCT()

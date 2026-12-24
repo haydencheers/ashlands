@@ -3,7 +3,8 @@
 #   .\launch-test.ps1 seyda_neen__census_and_excise_office   # an interior map (file name in Content/Morrowind/Maps/Interiors)
 #   .\launch-test.ps1 -Width 1920 -Height 1080 -Fullscreen
 #   .\launch-test.ps1 -ExecCmds "Ash.Time 21 0, Ash.Weather rain"
-# Keys: WASD move, mouse look, Shift run, Space jump, E activate (doors, people), J journal, F fly, ` console.
+# Keys: WASD move, mouse look, Shift run, Space jump, E activate (doors, people, items, containers), I or Tab inventory,
+# J journal, F10 fly (development), ` console. Start on the prison ship for a new game: .\launch-test imperial_prison_ship
 # Console commands start with Ash. (Ash.Where, Ash.Goto, Ash.Time, Ash.Weather, Ash.Talk ...); see docs/importer.md.
 param(
     [string]$Interior = "",

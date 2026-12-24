@@ -1,0 +1,70 @@
+// The player character (PLAN.md M4; docs/importer.md §10.10): name, race, sex, class, birthsign and the numbers that
+// follow from them (ash::character), the character-creation menus the opening scripts open (EnableNameMenu ...), and
+// the player sheet dialogue conditions read.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+
+#include "AshChargenWindow.h"
+
+#include "AshCharacter.generated.h"
+
+namespace ash::character { struct Character; }
+namespace ash::esm { class WorldDatabase; }
+
+UCLASS()
+class ASHRUNTIME_API UAshCharacterSubsystem : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+public:
+	static UAshCharacterSubsystem* Get(const UObject* WorldContext);
+
+	// The character; built on first use with the defaults until the menus change it.
+	const ash::character::Character& Pc();
+
+	// The menus. Opening one while another is open replaces it. The Review menu's buttons reopen a menu and come back.
+	void OpenMenu(EAshChargenMenu Menu);
+	bool IsMenuOpen() const { return Window.IsValid(); }
+	EAshChargenMenu OpenMenuKind() const { return Current; }
+	void CloseMenu();
+	SAshChargenWindow* MenuWidget() const { return Window.Get(); }
+
+	void SetName(const FString& InName);
+	void SetRace(const FString& RaceId, bool bFemale);
+	void SetClass(const FString& ClassId);
+	void SetBirthsign(const FString& SignId);
+
+	FString RaceName() const;
+	FString ClassName() const;
+	FString BirthsignName() const;
+	// The whole sheet as lines (Review menu, Ash.Pc).
+	TArray<FString> SheetLines();
+
+	// What the player may do (script EnablePlayerControls, EnableInventoryMenu ...). All on, except after BeginNewGame:
+	// the opening turns them on one by one (I: a new game starts with the menus, jumping, fighting and magic off).
+	struct FControls
+	{
+		bool bControls = true, bJumping = true, bFighting = true, bMagic = true, bViewSwitch = true;
+		bool bInventoryMenu = true, bMagicMenu = true, bMapMenu = true, bStatsMenu = true, bRest = true;
+	} Controls;
+	void BeginNewGame();
+	bool IsNewGame() const { return bNewGame; }
+
+private:
+	const ash::esm::WorldDatabase* Db() const;
+	void Rebuild();       // makeCharacter from the choices, then the dialogue sheet
+	void Done(const FString& Value, bool bFemale);
+	TArray<FString> DetailsFor(EAshChargenMenu Menu, const FString& Key) const;
+
+	TSharedPtr<ash::character::Character> Character;  // shared, not unique: the class is exported
+	FString Name = TEXT("Outlander");
+	FString RaceId = TEXT("dark elf");
+	bool bFemale = false;
+	FString ClassId = TEXT("warrior");
+	FString SignId;
+	TSharedPtr<SAshChargenWindow> Window;
+	EAshChargenMenu Current = EAshChargenMenu::None;
+	bool bBackToReview = false;
+	bool bNewGame = false;
+};

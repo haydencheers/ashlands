@@ -66,7 +66,8 @@ static FString ExpandActionKeys(const FString& In)
 	static const TPair<const TCHAR*, const TCHAR*> Keys[] = {
 		{TEXT("Activate"), TEXT("E")}, {TEXT("Journal"), TEXT("J")}, {TEXT("Jump"), TEXT("Space")}, {TEXT("Run"), TEXT("Shift")},
 		{TEXT("MoveForward"), TEXT("W")}, {TEXT("MoveBack"), TEXT("S")}, {TEXT("MoveLeft"), TEXT("A")},
-		{TEXT("MoveRight"), TEXT("D")}};
+		{TEXT("MoveRight"), TEXT("D")}, {TEXT("Forward"), TEXT("W")}, {TEXT("Back"), TEXT("S")}, {TEXT("SlideLeft"), TEXT("A")},
+		{TEXT("SlideRight"), TEXT("D")}, {TEXT("ReadyItem"), TEXT("F")}, {TEXT("ReadyMagic"), TEXT("R")}, {TEXT("RestMenu"), TEXT("T")}};  // every ^Action name in the masters
 	FString Out;
 	int32 I = 0;
 	while (I < In.Len())

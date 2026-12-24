@@ -90,16 +90,25 @@ public:
 	{
 		using namespace ash::dialogue::fn;
 		const FAshPlayerSheet& P = D.Player;
-		if (Code >= PcSkillFirst && Code <= PcSkillLast) { V = P.Skill; return true; }
+		if (Code >= PcSkillFirst && Code <= PcSkillLast) { const int32 I = Code - PcSkillFirst; V = P.Skills.IsValidIndex(I) ? P.Skills[I] : P.Skill; return true; }
+		auto Attr = [&P](int32 I) { return P.Attributes.IsValidIndex(I) ? P.Attributes[I] : P.Attribute; };
 		switch (Code)
 		{
 		case PcLevel: V = P.Level; return true;
-		case PcStrength: case PcIntelligence: case PcWillpower: case PcAgility: case PcSpeed: case PcEndurance:
-		case PcPersonality: case PcLuck: V = P.Attribute; return true;
+		case PcStrength: V = Attr(0); return true;
+		case PcIntelligence: V = Attr(1); return true;
+		case PcWillpower: V = Attr(2); return true;
+		case PcAgility: V = Attr(3); return true;
+		case PcSpeed: V = Attr(4); return true;
+		case PcEndurance: V = Attr(5); return true;
+		case PcPersonality: V = Attr(6); return true;
+		case PcLuck: V = Attr(7); return true;
 		case PcSex: V = P.bFemale ? 1 : 0; return true;
 		case PcClothingModifier: V = P.ClothingValue; return true;
 		case HealthPercent: case PcHealthPercent: V = 100; return true;
-		case PcHealth: case PcMagicka: case PcFatigue: V = 100; return true;
+		case PcHealth: V = P.Health; return true;  // current = maximum until M5 tracks damage
+		case PcMagicka: V = P.Magicka; return true;
+		case PcFatigue: V = P.Fatigue; return true;
 		case SameSex: V = (P.bFemale == speakerFemale()) ? 1 : 0; return true;
 		case SameRace: V = FString(UTF8_TO_TCHAR(speakerRace().c_str())).Equals(P.Race, ESearchCase::IgnoreCase) ? 1 : 0; return true;
 		case Level: V = Actor ? Actor->stats.level : 1; return true;

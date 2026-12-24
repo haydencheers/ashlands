@@ -2,6 +2,9 @@
 
 #include "AshMessages.h"
 #include "AshReference.h"
+#include "AshScripts.h"
+#include "ash/esm/WorldDatabase.h"
+#include "ash/esm/WorldRecords.h"
 #include "Components/AudioComponent.h"
 #include "Engine/GameInstance.h"
 #include "HAL/PlatformTime.h"
@@ -64,4 +67,59 @@ void UAshVoiceSubsystem::StopAll()
 	for (auto& [Key, S] : Speaking)
 		if (S.Audio.IsValid()) S.Audio->Stop();
 	Speaking.Reset();
+}
+
+namespace
+{
+FString EffectKey(const UAshReferenceComponent* Where, const FString& SoundId)
+{
+	return (Where ? Where->Key() : FString(TEXT("2d"))) + TEXT("|") + SoundId.ToLower();
+}
+}
+
+void UAshVoiceSubsystem::PlayEffect(UAshReferenceComponent* Where, const FString& SoundId, float Volume, float Pitch, bool bLoop)
+{
+	const UAshScriptSubsystem* Scripts = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	const ash::esm::WorldDatabase* Db = Scripts ? Scripts->World() : nullptr;
+	const ash::esm::SoundData* S = Db ? Db->findSound(TCHAR_TO_UTF8(*SoundId)) : nullptr;
+	if (!S) return;
+	USoundWave* Wave = LoadObject<USoundWave>(nullptr, *AshVoiceAsset(FString(UTF8_TO_TCHAR(S->file.c_str()))), nullptr, LOAD_Quiet | LOAD_NoWarn);
+	if (!Wave) return;
+	const FString Key = EffectKey(Where, SoundId);
+	if (const TWeakObjectPtr<UAudioComponent>* Old = Effects.Find(Key); Old && Old->IsValid() && (*Old)->IsPlaying())
+		(*Old)->Stop();
+	const float Vol = Volume * float(S->volume) / 255.f;
+	UAudioComponent* A = nullptr;
+	if (Where && Where->GetOwner())
+		A = UGameplayStatics::SpawnSoundAttached(Wave, Where->GetOwner()->GetRootComponent(), NAME_None, FVector::ZeroVector,
+			EAttachLocation::KeepRelativeOffset, true, Vol, Pitch);
+	else if (UWorld* W = GetGameInstance()->GetWorld())
+		A = UGameplayStatics::SpawnSound2D(W, Wave, Vol, Pitch);
+	if (!A) return;
+	if (bLoop)
+	{
+		// Restart on finish: the wave asset is shared, so its own loop flag stays untouched.
+		TWeakObjectPtr<UAudioComponent> Weak(A);
+		A->OnAudioFinishedNative.AddLambda([Weak](UAudioComponent*) { if (Weak.IsValid()) Weak->Play(); });
+	}
+	Effects.Add(Key, A);
+}
+
+void UAshVoiceSubsystem::StopEffect(const UAshReferenceComponent* Where, const FString& SoundId)
+{
+	if (TWeakObjectPtr<UAudioComponent>* A = Effects.Find(EffectKey(Where, SoundId)))
+	{
+		if (A->IsValid())
+		{
+			(*A)->OnAudioFinishedNative.Clear();
+			(*A)->Stop();
+		}
+		Effects.Remove(EffectKey(Where, SoundId));
+	}
+}
+
+bool UAshVoiceSubsystem::IsEffectPlaying(const UAshReferenceComponent* Where, const FString& SoundId) const
+{
+	const TWeakObjectPtr<UAudioComponent>* A = Effects.Find(EffectKey(Where, SoundId));
+	return A && A->IsValid() && (*A)->IsPlaying();
 }

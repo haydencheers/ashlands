@@ -49,6 +49,8 @@ public:
 	bool HandlesActivation(const UAshReferenceComponent* R) const;
 	static bool MentionsOnActivate(const std::string& LowerSource);
 	bool IsTakeable(const UAshReferenceComponent* R) const;  // an item to pick up or a container to open
+	bool IsMenuMode() const;  // MenuMode: any menu or message box is up
+	TMap<TWeakObjectPtr<AActor>, FTransform> StartTransforms;  // first transform of actors that Rotate or Move (SetAtStart)
 
 	// Script-visible state.
 	TMap<FString, int32> Journal;         // quest id (lower case) -> index

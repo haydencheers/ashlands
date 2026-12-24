@@ -296,9 +296,16 @@ static FAutoConsoleCommandWithWorldAndArgs GAshUseCmd(TEXT("Ash.Use"), TEXT("Ash
 		UAshScriptSubsystem* S = W && W->GetGameInstance() ? W->GetGameInstance()->GetSubsystem<UAshScriptSubsystem>() : nullptr;
 		if (!R || !S || !A.Num()) return;
 		const TArray<UAshReferenceComponent*> Found = R->Find(FName(*FString::Join(A, TEXT(" ")).ToLower()));
+		auto Use = [S, W](UAshReferenceComponent* C)
+		{
+			if (S->HandleActivation(C)) return;
+			// A door without a script of its own: open, swing or travel as E would.
+			if (UAshDoorComponent* D = C->GetOwner()->FindComponentByClass<UAshDoorComponent>())
+				if (UAshTravelSubsystem* T = W->GetGameInstance()->GetSubsystem<UAshTravelSubsystem>()) T->ActivateDoor(D, W->GetFirstPlayerController());
+		};
 		for (UAshReferenceComponent* C : Found)
-			if (!C->IsDisabled()) { S->HandleActivation(C); return; }
-		if (Found.Num()) { Found[0]->SetDisabled(false); S->HandleActivation(Found[0]); return; }  // a test may use one held back
+			if (!C->IsDisabled()) { Use(C); return; }
+		if (Found.Num()) { Found[0]->SetDisabled(false); Use(Found[0]); return; }  // a test may use one held back
 		UE_LOG(LogAshInventory, Display, TEXT("Ash.Use: no enabled %s loaded"), *FString::Join(A, TEXT(" ")));
 	}));
 

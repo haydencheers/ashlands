@@ -41,6 +41,19 @@ public:
 	// Model axis that faces forward, in actor space. Imported characters face -Y (spec/nif.md §11 after conversion).
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") float ForwardYawOffset = 90.f;
 
+	// AI packages from scripts (AIWander, AITravel, AIEscort, AIFollow; spec/script-runtime.md). Straight-line walking: an
+	// actor blocked for StuckSlipSeconds slips past the obstacle so scripted sequences never stall (no pathfinding yet, I).
+	enum class EPackage : uint8 { Wander, Travel, Escort, Follow };
+	void AiWander(float Range);
+	void AiTravel(const FVector& Dest);
+	void AiEscort(AActor* Who, const FVector& Dest);
+	void AiFollow(AActor* Who, float DurationSeconds);
+	bool IsPackageDone() const { return bPackageDone; }
+	// GetCurrentAIPackage: 0 wander, 1 travel, 2 escort, 3 follow (I).
+	int32 PackageCode() const { return int32(Package); }
+	UPROPERTY(EditAnywhere, Category = "Ash|Wander") float EscortWaitDistance = 600.f;  // cm: wait for the escorted beyond this (I)
+	UPROPERTY(EditAnywhere, Category = "Ash|Wander") float FollowDistance = 180.f;      // cm
+	UPROPERTY(EditAnywhere, Category = "Ash|Wander") float StuckSlipSeconds = 3.f;
 	virtual void BeginPlay() override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
@@ -62,4 +75,12 @@ private:
 	float Timer = 0.f;        // Idle: until the next decision; Variant: until the variant ends
 	float StuckTime = 0.f;
 	UAnimSequence* Playing = nullptr;
+	bool PackageStep();          // Idle: start the package's next walk; true if it did
+	bool PackageWaits() const;   // Walking: the escorted fell behind
+	EPackage Package = EPackage::Wander;
+	FVector Dest = FVector::ZeroVector;
+	TWeakObjectPtr<AActor> Other;
+	float PackageTime = 0.f;     // Follow: seconds left (0: forever)
+	bool bPackageDone = false;
+	float SlipTime = 0.f;
 };

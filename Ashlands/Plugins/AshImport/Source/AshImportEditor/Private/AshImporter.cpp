@@ -1730,6 +1730,21 @@ UWorld* FAshImporter::ImportInterior(const FString& CellName)
 	bool bFound = false;
 	for (const auto& [K, C] : Db.exteriors()) if ((bFound = FindArrival(C))) break;
 	if (!bFound) for (const auto& [K, C] : Db.interiors()) if ((bFound = FindArrival(C))) break;
+	// A new game starts below deck on the prison ship, woken by Jiub (the "chargen name" NPC): stand about a metre in
+	// front of him, facing him (I: the original start point lies there).
+	if (Wanted == "imperial prison ship")
+		for (const ash::esm::PlacedRef& P : Cell->refs)
+			if (ash::esm::toLowerAscii(P.ref.baseId) == "chargen name")
+			{
+				const float Th = P.ref.rot[2];
+				ash::esm::DoorDestination D;
+				D.pos = {P.ref.pos[0] + 100.f * FMath::Sin(Th), P.ref.pos[1] + 100.f * FMath::Cos(Th), P.ref.pos[2]};
+				D.rot = {0.f, 0.f, Th + PI};
+				const FTransform T = DoorArrival(D);
+				StartLoc = T.GetLocation();
+				StartRot = T.Rotator();
+				break;
+			}
 	World->SpawnActor<APlayerStart>(StartLoc, StartRot);
 	SnapActorsToGround(World);
 	Worlds.Add(World);
@@ -2097,6 +2112,17 @@ int32 FAshImporter::ImportVoices()
 		FRegexMatcher M(SayPattern, ToF(Rec.source));
 		while (M.FindNext()) Wanted.Add(M.GetCaptureGroup(1));
 	}
+	// Sound effects scripts play by SOUN id (PlaySound, PlaySound3D, PlayLoopSound3DVP ...): their files, under the same
+	// asset scheme, so the runtime finds them from the record (AshVoiceAsset of SOUN FNAM).
+	const int32 BeforeEffects = Wanted.Num();
+	const FRegexPattern SoundPattern(TEXT("\\bplay(?:loop)?sound(?:3d)?(?:vp)?\\s*,?\\s*\"([^\"]+)\""), ERegexPatternFlags::CaseInsensitive);
+	for (const auto& [Id, Rec] : Db.scripts())
+	{
+		FRegexMatcher M(SoundPattern, ToF(Rec.source));
+		while (M.FindNext())
+			if (const ash::esm::SoundData* S = Db.findSound(TCHAR_TO_UTF8(*M.GetCaptureGroup(1)))) Wanted.Add(ToF(S->file));
+	}
+	UE_LOG(LogAshImport, Display, TEXT("Voices: %d sound effect files named by scripts"), Wanted.Num() - BeforeEffects);
 	UE_LOG(LogAshImport, Display, TEXT("Voices: %d files named (%d by dialogue, %d more by scripts)"), Wanted.Num(), FromDialogue, Wanted.Num() - FromDialogue);
 
 	int32 Imported = 0, Missing = 0, Done = 0;

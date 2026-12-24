@@ -35,6 +35,7 @@ public:
 	void ToggleFly();
 	void ToggleJournal();
 	void ToggleInventory();
+	void JumpPressed();  // Space, unless the opening has not allowed jumping yet
 	bool IsFlying() const { return bDevFly; }
 	bool IsSwimming() const { return bSwimming; }
 	bool HasWater() const { return bHasWater; }

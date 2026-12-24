@@ -3,7 +3,10 @@
 #include "AshDoors.h"
 #include "AshDialogue.h"
 #include "AshVoice.h"
+#include "AshWanderComponent.h"
 #include "AshInventory.h"
+#include "AshCharacter.h"
+#include "ash/character/Character.h"
 #include "AshMessages.h"
 #include "AshReference.h"
 #include "AshSky.h"
@@ -168,7 +171,125 @@ public:
 			return 0;
 		}
 		if (Fn == I.GetButtonPressed) return Messages ? Messages->TakeButtonPressed() : -1;
-		if (Fn == I.MenuMode) return Messages && Messages->IsMenuMode() ? 1 : 0;
+		if (Fn == I.MenuMode) return S.IsMenuMode() ? 1 : 0;
+		// Sound effects by SOUN id: PlaySound[VP] (2D), PlaySound3D[VP] and PlayLoopSound3D[VP] (at the reference), StopSound,
+		// GetSoundPlaying. VP variants take volume and pitch after the id.
+		{
+			static const ash::script::FunctionId PS = functionId("PlaySound"), PSVP = functionId("PlaySoundVP"), PS3 = functionId("PlaySound3D"),
+				PS3VP = functionId("PlaySound3DVP"), PL3 = functionId("PlayLoopSound3D"), PL3VP = functionId("PlayLoopSound3DVP"),
+				Stop = functionId("StopSound"), Playing = functionId("GetSoundPlaying");
+			if (Fn == PS || Fn == PSVP || Fn == PS3 || Fn == PS3VP || Fn == PL3 || Fn == PL3VP || Fn == Stop || Fn == Playing)
+			{
+				UAshVoiceSubsystem* V = S.GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>();
+				UAshReferenceComponent* R = C.self.id == PlayerHandle ? nullptr : S.RefOf(C.self.id);
+				const FString Id = ArgString(Args, 0);
+				if (!V) return 0;
+				if (Fn == Playing) return V->IsEffectPlaying(R, Id) ? 1 : 0;
+				if (Fn == Stop) { V->StopEffect(R, Id); return 0; }
+				const bool bVP = Fn == PSVP || Fn == PS3VP || Fn == PL3VP;
+				const bool b3D = !(Fn == PS || Fn == PSVP);
+				V->PlayEffect(b3D ? R : nullptr, Id, bVP ? float(ArgNumber(Args, 1)) : 1.f, bVP ? float(ArgNumber(Args, 2)) : 1.f, Fn == PL3 || Fn == PL3VP);
+				return 0;
+			}
+		}
+		// Player switches (M4): Enable/DisablePlayerControls, ...Jumping, ...Fighting, ...Magic, ...ViewSwitch and the
+		// Enable*Menu / EnableRest calls that unlock the interface during the opening.
+		if (UAshCharacterSubsystem* Ch = S.GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>())
+		{
+			struct FSwitch { const char* Name; bool UAshCharacterSubsystem::FControls::* Flag; bool bOn; };
+			static const FSwitch Switches[] = {
+				{"EnablePlayerControls", &UAshCharacterSubsystem::FControls::bControls, true}, {"DisablePlayerControls", &UAshCharacterSubsystem::FControls::bControls, false},
+				{"EnablePlayerJumping", &UAshCharacterSubsystem::FControls::bJumping, true}, {"DisablePlayerJumping", &UAshCharacterSubsystem::FControls::bJumping, false},
+				{"EnablePlayerFighting", &UAshCharacterSubsystem::FControls::bFighting, true}, {"DisablePlayerFighting", &UAshCharacterSubsystem::FControls::bFighting, false},
+				{"EnablePlayerMagic", &UAshCharacterSubsystem::FControls::bMagic, true}, {"DisablePlayerMagic", &UAshCharacterSubsystem::FControls::bMagic, false},
+				{"EnablePlayerViewSwitch", &UAshCharacterSubsystem::FControls::bViewSwitch, true}, {"DisablePlayerViewSwitch", &UAshCharacterSubsystem::FControls::bViewSwitch, false},
+				{"EnableInventoryMenu", &UAshCharacterSubsystem::FControls::bInventoryMenu, true}, {"EnableMagicMenu", &UAshCharacterSubsystem::FControls::bMagicMenu, true},
+				{"EnableMapMenu", &UAshCharacterSubsystem::FControls::bMapMenu, true}, {"EnableStatsMenu", &UAshCharacterSubsystem::FControls::bStatsMenu, true},
+				{"EnableRest", &UAshCharacterSubsystem::FControls::bRest, true},
+			};
+			for (const FSwitch& Sw : Switches)
+				if (Fn == functionId(Sw.Name)) { Ch->Controls.*Sw.Flag = Sw.bOn; UE_LOG(LogAshScript, Display, TEXT("%hs"), Sw.Name); return 0; }
+		}
+		// GetRace <race id>: 1 if the reference (the player: the chosen race) is of that race.
+		if (Fn == functionId("GetRace"))
+		{
+			FString Race;
+			if (C.self.id == PlayerHandle)
+			{
+				if (UAshCharacterSubsystem* Ch = S.GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) Race = ToF(Ch->Pc().race);
+			}
+			else if (UAshReferenceComponent* R = S.RefOf(C.self.id); R && S.World())
+				if (const ash::esm::BaseObject* B = S.World()->findBase(TCHAR_TO_UTF8(*R->BaseId.ToString())); B && B->actor)
+					Race = ToF(B->actor->race);
+			return Race.Equals(ArgString(Args, 0), ESearchCase::IgnoreCase) ? 1 : 0;
+		}
+		// AI packages (spec/script-runtime.md): AIWander range ..., AITravel x y z, AIEscort target hours x y z, AIFollow
+		// target hours x y z, GetAIPackageDone, GetCurrentAIPackage. Hours of game time at timescale 30 = 120 s each (I).
+		{
+			static const ash::script::FunctionId Wander = functionId("AIWander"), Travel = functionId("AITravel"), Escort = functionId("AIEscort"),
+				Follow = functionId("AIFollow"), Done = functionId("GetAIPackageDone"), Current = functionId("GetCurrentAIPackage");
+			if (Fn == Wander || Fn == Travel || Fn == Escort || Fn == Follow || Fn == Done || Fn == Current)
+			{
+				AActor* A = ActorOf(C.self);
+				UAshWanderComponent* Ai = A ? A->FindComponentByClass<UAshWanderComponent>() : nullptr;
+				if (!Ai) return Fn == Current ? -1 : 0;
+				if (Fn == Done) return Ai->IsPackageDone() ? 1 : 0;
+				if (Fn == Current) return Ai->PackageCode();
+				auto Point = [&](size_t I) { return FVector(ArgNumber(Args, I), -ArgNumber(Args, I + 1), ArgNumber(Args, I + 2)) * UnitScale; };
+				if (Fn == Wander) Ai->AiWander(float(ArgNumber(Args, 0)) * UnitScale);
+				else if (Fn == Travel) Ai->AiTravel(Point(0));
+				else
+				{
+					AActor* Who = ActorOf(findRef(Args.size() && Args[0].isString ? Args[0].text : std::string_view("player")));
+					if (Fn == Escort) Ai->AiEscort(Who, Point(2));
+					else Ai->AiFollow(Who, float(ArgNumber(Args, 1)) * 120.f);
+				}
+				return 0;
+			}
+		}
+		// Rotate / Move (local axes) / MoveWorld axis units-per-second, each frame; SetAtStart: back to the placed transform.
+		{
+			static const ash::script::FunctionId Rot = functionId("Rotate"), Mv = functionId("Move"), MvW = functionId("MoveWorld"), AtStart = functionId("SetAtStart");
+			if (Fn == Rot || Fn == Mv || Fn == MvW || Fn == AtStart)
+			{
+				AActor* A = ActorOf(C.self);
+				UWorld* W = World();
+				if (!A || !W) return 0;
+				if (Fn == AtStart)
+				{
+					if (const FTransform* T = S.StartTransforms.Find(A)) A->SetActorTransform(*T);
+					return 0;
+				}
+				S.StartTransforms.FindOrAdd(A, A->GetActorTransform());
+				const FString Axis = ArgString(Args, 0).ToLower();
+				const double Amount = ArgNumber(Args, 1) * W->GetDeltaSeconds();
+				const int32 Ax = Axis == TEXT("x") ? 0 : Axis == TEXT("y") ? 1 : 2;
+				if (Fn == Rot)
+				{
+					// Degrees about the original x, y or z axis; Unreal y is mirrored, so y and z turn the other way (docs/units.md).
+					const FVector AxisVec = Ax == 0 ? FVector::XAxisVector : Ax == 1 ? -FVector::YAxisVector : FVector::ZAxisVector;
+					const double Deg = Ax == 0 ? Amount : -Amount;
+					A->AddActorLocalRotation(FQuat(AxisVec, FMath::DegreesToRadians(Deg)));
+				}
+				else
+				{
+					FVector D = FVector::ZeroVector;
+					D[Ax] = (Ax == 1 ? -Amount : Amount) * UnitScale;
+					if (Fn == Mv) A->AddActorLocalOffset(D); else A->AddActorWorldOffset(D);
+				}
+				return 0;
+			}
+		}
+		// Character creation (M4): the opening scripts open each menu and wait for MenuMode to drop.
+		if (Fn == functionId("EnableNameMenu") || Fn == functionId("EnableRaceMenu") || Fn == functionId("EnableClassMenu")
+			|| Fn == functionId("EnableBirthMenu") || Fn == functionId("EnableStatReviewMenu"))
+		{
+			if (UAshCharacterSubsystem* Ch = S.GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>())
+				Ch->OpenMenu(Fn == functionId("EnableNameMenu") ? EAshChargenMenu::Name : Fn == functionId("EnableRaceMenu") ? EAshChargenMenu::Race
+					: Fn == functionId("EnableClassMenu") ? EAshChargenMenu::Class : Fn == functionId("EnableBirthMenu") ? EAshChargenMenu::Birthsign
+					: EAshChargenMenu::Review);
+			return 0;
+		}
 		if (Fn == I.Enable || Fn == I.Disable)
 		{
 			UE_LOG(LogAshScript, Verbose, TEXT("%s %s (from %s:%d)"), Fn == I.Disable ? TEXT("Disable") : TEXT("Enable"), *GetNameSafe(ActorOf(C.self)), *ToF(C.script), C.line);
@@ -628,3 +749,15 @@ static FAutoConsoleCommandWithWorldAndArgs GAshLocalCmd(TEXT("Ash.Local"), TEXT(
 			}
 		UE_LOG(LogAshScript, Display, TEXT("Ash.Local: no scripted %s loaded"), *Id);
 	}));
+
+bool UAshScriptSubsystem::IsMenuMode() const
+{
+	// Any menu is up (spec/script-runtime.md: MenuMode): a message box, dialogue, the journal, the inventory or a
+	// character-creation menu. Scripts that test it pause while the player is in one.
+	UGameInstance* GI = GetGameInstance();
+	if (const UAshMessageSubsystem* M = GI->GetSubsystem<UAshMessageSubsystem>(); M && M->IsMenuMode()) return true;
+	if (const UAshDialogueSubsystem* D = GI->GetSubsystem<UAshDialogueSubsystem>(); D && (D->IsOpen() || D->IsJournalOpen())) return true;
+	if (const UAshInventorySubsystem* I = GI->GetSubsystem<UAshInventorySubsystem>(); I && I->IsWindowOpen()) return true;
+	if (const UAshCharacterSubsystem* C = GI->GetSubsystem<UAshCharacterSubsystem>(); C && C->IsMenuOpen()) return true;
+	return false;
+}

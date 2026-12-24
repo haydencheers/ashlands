@@ -31,6 +31,12 @@ public:
 	bool SayDone(const UAshReferenceComponent* Speaker) const;
 	void StopAll();
 
+	// Sound effects by SOUN id (script PlaySound, PlaySound3D[VP], PlayLoopSound3D[VP], StopSound, GetSoundPlaying).
+	// Where null: 2D. The record's volume scales Volume. A loop restarts when it ends until stopped.
+	void PlayEffect(UAshReferenceComponent* Where, const FString& SoundId, float Volume = 1.f, float Pitch = 1.f, bool bLoop = false);
+	void StopEffect(const UAshReferenceComponent* Where, const FString& SoundId);
+	bool IsEffectPlaying(const UAshReferenceComponent* Where, const FString& SoundId) const;
+
 private:
 	struct FSpeech
 	{
@@ -39,4 +45,5 @@ private:
 		bool bAudible = false;
 	};
 	TMap<FString, FSpeech> Speaking;  // reference key
+	TMap<FString, TWeakObjectPtr<UAudioComponent>> Effects;  // reference key + "|" + lower-case sound id
 };

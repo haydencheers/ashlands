@@ -53,6 +53,7 @@ bool AAshWorldStreamer::CellExists(FIntPoint Cell)
 
 FString AAshWorldStreamer::WorldMapFor(FIntPoint Cell)
 {
+	if (FAshCellBuilder::Enabled()) return CellExists(Cell) ? FAshCellBuilder::ExteriorMap() : FString();
 	return CellExists(Cell) && FPackageName::DoesPackageExist(WorldMap) ? FString(WorldMap) : FString();
 }
 
@@ -301,8 +302,8 @@ void AAshWorldStreamer::BeginPlayOfLoadedCells()
 void AAshWorldStreamer::LogCells() const
 {
 	TArray<FString> Names;
-	for (const auto& [Cell, L] : Loaded)
-		Names.Add(FString::Printf(TEXT("%d,%d%s"), Cell.X, Cell.Y, L && L->IsLevelVisible() ? TEXT("") : TEXT("(loading)")));
+	for (const FIntPoint& Cell : LoadedCells())
+		Names.Add(FString::Printf(TEXT("%d,%d%s"), Cell.X, Cell.Y, IsCellVisible(Cell) ? TEXT("") : TEXT("(loading)")));
 	UE_LOG(LogAshWorld, Display, TEXT("Player cell %d,%d; %d cells: %s"), LastCell.X, LastCell.Y, Names.Num(), *FString::Join(Names, TEXT(" ")));
 }
 

@@ -293,3 +293,108 @@ void UAshAssetSubsystem::ForgetTerrainCell(int32 CX, int32 CY)
 {
 	TerrainCells.Remove(FIntPoint(CX, CY));
 }
+
+// Distant land (docs/importer.md "Distant land"): every fourth land vertex, coloured with the average of the land
+// textures around it times VCLR. The importer's BuildDistantLand, at runtime.
+TArray<UStaticMesh*> UAshAssetSubsystem::DistantLandMeshes()
+{
+	TArray<UStaticMesh*> Out;
+	if (!DistantMeshes.IsEmpty()) { for (UStaticMesh* M : DistantMeshes) Out.Add(M); return Out; }
+	const ash::esm::WorldDatabase* Db = Records();
+	UMaterial* Master = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshDistantLand.M_AshDistantLand"));
+	if (!Db || !Master || !LandTextures()) return Out;
+	constexpr int32 V = ash::esm::kLandVerts, Step = 4, N = (V - 1) / Step + 1, ChunkCells = 8;
+	const float S = AshConvert::DefaultUnitScale;
+	TMap<FIntPoint, TArray<FIntPoint>> Chunks;
+	for (const auto& [K, L] : Db->lands())
+		if (L.land.hasHeights)
+			Chunks.FindOrAdd(FIntPoint(FMath::FloorToInt(K.first / float(ChunkCells)), FMath::FloorToInt(K.second / float(ChunkCells)))).Add(FIntPoint(K.first, K.second));
+	// Heights and texture tiles are sampled across cell borders, so edge vertices agree on both sides.
+	TMap<FIntPoint, std::vector<float>> HeightCache;
+	auto CellHeights = [&](int32 X, int32 Y) -> const std::vector<float>* {
+		if (std::vector<float>* H = HeightCache.Find(FIntPoint(X, Y))) return H->empty() ? nullptr : H;
+		const ash::esm::MergedLand* L = Db->findLand(X, Y);
+		std::vector<float>& H = HeightCache.Add(FIntPoint(X, Y));
+		if (L && L->land.hasHeights) { const auto A = ash::esm::accumulateHeights(L->land); H.assign(A.begin(), A.end()); }
+		return H.empty() ? nullptr : &H;
+	};
+	// Global vertex (64 per cell); a missing neighbour falls back to the clamped vertex of the home cell. Each result
+	// is read before the next lookup, which may move the cache.
+	auto HeightAt = [&](int32 HomeX, int32 HomeY, int32 GX, int32 GY) -> float {
+		const int32 CX = FMath::FloorToInt(GX / 64.f), CY = FMath::FloorToInt(GY / 64.f);
+		if (const std::vector<float>* H = CellHeights(CX, CY)) return (*H)[(GY - CY * 64) * V + (GX - CX * 64)];
+		const std::vector<float>& Home = *CellHeights(HomeX, HomeY);
+		return Home[FMath::Clamp(GY - HomeY * 64, 0, V - 1) * V + FMath::Clamp(GX - HomeX * 64, 0, V - 1)];
+	};
+	auto TileColour = [&](int32 HomeX, int32 HomeY, int32 TX, int32 TY) -> FLinearColor {
+		const ash::esm::MergedLand* L = Db->findLand(FMath::FloorToInt(TX / 16.f), FMath::FloorToInt(TY / 16.f));
+		int32 CX = FMath::FloorToInt(TX / 16.f), CY = FMath::FloorToInt(TY / 16.f);
+		if (!L || !L->land.hasTextures) { CX = HomeX; CY = HomeY; L = Db->findLand(HomeX, HomeY); }
+		if (!L || !L->land.hasTextures) return LandAverage.IsValidIndex(0) ? LandAverage[0] : FLinearColor::Gray;
+		const int32 LX = FMath::Clamp(TX - CX * 16, 0, 15), LY = FMath::Clamp(TY - CY * 16, 0, 15);
+		const int32 Slot = LandSlot(L->sourceFile, ash::esm::landTextureAt(L->land, LX, LY));
+		return LandAverage.IsValidIndex(Slot) ? LandAverage[Slot] : FLinearColor::Gray;
+	};
+	for (const auto& [ChunkKey, Cells] : Chunks)
+	{
+		FMeshDescription Desc;
+		FStaticMeshAttributes Attr(Desc);
+		Attr.Register();
+		auto Positions = Attr.GetVertexPositions();
+		auto Normals = Attr.GetVertexInstanceNormals();
+		auto Colors = Attr.GetVertexInstanceColors();
+		const FPolygonGroupID Group = Desc.CreatePolygonGroup();
+		Attr.GetPolygonGroupMaterialSlotNames()[Group] = FName(TEXT("distant"));
+		for (const FIntPoint& Cell : Cells)
+		{
+			const auto& Land = Db->findLand(Cell.X, Cell.Y)->land;
+			const auto Heights = ash::esm::accumulateHeights(Land);
+			TArray<FVertexInstanceID> Inst;
+			Inst.SetNum(N * N);
+			for (int32 GY = 0; GY < N; ++GY)
+				for (int32 GX = 0; GX < N; ++GX)
+				{
+					const int32 X = GX * Step, Y = GY * Step, I = Y * V + X;
+					const FVertexID Vert = Desc.CreateVertex();
+					Positions[Vert] = AshConvert::Position3f(Cell.X * ash::esm::kCellSize + X * ash::esm::kLandVertexSpacing,
+						Cell.Y * ash::esm::kCellSize + Y * ash::esm::kLandVertexSpacing, Heights[I] * ash::esm::kLandHeightScale, S);
+					const FVertexInstanceID VI = Desc.CreateVertexInstance(Vert);
+					const int32 VX = Cell.X * 64 + X, VY = Cell.Y * 64 + Y;
+					const float D = 2.f * Step * ash::esm::kLandVertexSpacing / ash::esm::kLandHeightScale;  // in height units
+					const float East = HeightAt(Cell.X, Cell.Y, VX + Step, VY), West = HeightAt(Cell.X, Cell.Y, VX - Step, VY);
+					const float North = HeightAt(Cell.X, Cell.Y, VX, VY + Step), South = HeightAt(Cell.X, Cell.Y, VX, VY - Step);
+					Normals[VI] = AshConvert::Direction3f((West - East) / D, (South - North) / D, 1.f).GetSafeNormal();
+					// The four texture tiles that meet at this vertex (16 x 16 tiles of 4 x 4 vertex quads).
+					FLinearColor Col(0, 0, 0, 0);
+					for (int32 DY = -1; DY <= 0; ++DY)
+						for (int32 DX = -1; DX <= 0; ++DX)
+							Col += TileColour(Cell.X, Cell.Y, Cell.X * 16 + X / 4 + DX, Cell.Y * 16 + Y / 4 + DY);
+					Col *= 0.25f;
+					if (Land.hasColors)
+						Col *= FLinearColor(FColor(Land.colors[I * 3], Land.colors[I * 3 + 1], Land.colors[I * 3 + 2]));
+					Colors[VI] = FVector4f(Col.R, Col.G, Col.B, 1.f);
+					Inst[GY * N + GX] = VI;
+				}
+			for (int32 Y = 0; Y < N - 1; ++Y)
+				for (int32 X = 0; X < N - 1; ++X)
+				{
+					const FVertexInstanceID A = Inst[Y * N + X], B = Inst[Y * N + X + 1], C = Inst[(Y + 1) * N + X + 1], E = Inst[(Y + 1) * N + X];
+					Desc.CreateTriangle(Group, TArray<FVertexInstanceID>{A, B, C});
+					Desc.CreateTriangle(Group, TArray<FVertexInstanceID>{A, C, E});
+				}
+		}
+		FStaticMeshOperations::ComputeTriangleTangentsAndNormals(Desc);
+		FStaticMeshOperations::ComputeTangentsAndNormals(Desc, EComputeNTBsFlags::Tangents);
+		UStaticMesh* Mesh = NewObject<UStaticMesh>(this, NAME_None, RF_Transient);
+		Mesh->SetStaticMaterials({FStaticMaterial(Master, TEXT("distant"), TEXT("distant"))});
+		UStaticMesh::FBuildMeshDescriptionsParams Params;
+		Params.bBuildSimpleCollision = false;
+		Params.bCommitMeshDescription = false;
+		Params.bFastBuild = true;
+		Mesh->BuildFromMeshDescriptions({&Desc}, Params);
+		AshMarkRuntimeMesh(Mesh);
+		Out.Add(Mesh);
+		DistantMeshes.Add(Mesh);
+	}
+	return Out;
+}

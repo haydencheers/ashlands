@@ -231,11 +231,16 @@ void FAshCellBuilder::OpenMap(const UObject* Context, const FString& Map)
 FString FAshCellBuilder::CurrentMap(const UWorld* World)
 {
 	const FString Cell = UrlCell(World);
-	return Cell.IsEmpty() ? UGameplayStatics::GetCurrentLevelName(World) : InteriorMap(Cell);
+	return !Cell.IsEmpty() ? InteriorMap(Cell) : IsExteriorUrl(World) ? ExteriorMap() : UGameplayStatics::GetCurrentLevelName(World);
 }
+
+FString FAshCellBuilder::ExteriorMap() { return TEXT("/Engine/Maps/Entry?AshWorld"); }
+
+bool FAshCellBuilder::IsExteriorUrl(const UWorld* World) { return World && World->URL.HasOption(TEXT("AshWorld")); }
 
 void FAshCellBuilder::BuildFromUrl(UWorld* World)
 {
+	if (IsExteriorUrl(World)) { BuildExteriorWorld(World); return; }
 	const FString Wanted = UrlCell(World);
 	const ash::esm::WorldDatabase* Db = Records();
 	if (Wanted.IsEmpty() || !World->IsGameWorld() || !Db || !UAshAssetSubsystem::Get(World)) return;

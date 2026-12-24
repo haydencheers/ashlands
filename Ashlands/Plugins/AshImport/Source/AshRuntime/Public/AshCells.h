@@ -27,6 +27,9 @@ struct ASHRUNTIME_API FAshCellBuilder
 
 	// A runtime interior is an empty engine map filled from the cell's records: "/Engine/Maps/Entry?AshCell=<name>".
 	static FString InteriorMap(const FString& CellName);
+	// The runtime exterior is the same empty map with "?AshWorld": sky, sea, distant land and the streamer (AshExterior.cpp).
+	static FString ExteriorMap();
+	static bool IsExteriorUrl(const UWorld* World);
 	// Fills World if its URL names a cell: references, ambient light, fog, water and the player start.
 	static void BuildFromUrl(UWorld* World);
 	// The cell the world was built from (file-safe name), or empty.
@@ -44,5 +47,6 @@ struct ASHRUNTIME_API FAshCellBuilder
 
 private:
 	static void PlaceRefs(UWorld* World, const ash::esm::MergedCell& Cell, const FString& CellName, TArray<TWeakObjectPtr<AActor>>& Out);
+	static void BuildExteriorWorld(UWorld* World);
 	static void BuildInteriorEnvironment(UWorld* World, const ash::esm::MergedCell& Cell);
 };

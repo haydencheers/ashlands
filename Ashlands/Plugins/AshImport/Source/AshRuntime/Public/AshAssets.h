@@ -67,6 +67,10 @@ public:
 	// Where the actor for TerrainCell stands: the cell's south-west corner (the mesh is built relative to it).
 	static FVector TerrainOrigin(int32 X, int32 Y);
 	void ForgetTerrainCell(int32 X, int32 Y);
+	// The sea: a square of the given half side (original units) centred on its actor, textured once per 1024 units.
+	UStaticMesh* WaterPlane(float HalfSide);
+	// Low-detail terrain of every land cell, one mesh per 8 x 8 cells, in world coordinates (actors stand at the origin).
+	TArray<UStaticMesh*> DistantLandMeshes();
 	// Average colour of each land texture slot (for distant land).
 	const TArray<FLinearColor>& LandAverages() { LandTextures(); return LandAverage; }
 
@@ -109,6 +113,7 @@ private:
 	UPROPERTY() TObjectPtr<UMaterial> MasterTerrain;
 	UPROPERTY() TObjectPtr<UTexture2DArray> LandArray;
 	UPROPERTY() TMap<FIntPoint, TObjectPtr<UStaticMesh>> TerrainCells;
+	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> DistantMeshes;  // kept: the exterior is rebuilt on every exit
 	TMap<const ash::esm::LandTexture*, int32> LandSlots;
 	TArray<FLinearColor> LandAverage;
 	TMap<FString, bool> HardAlpha;        // resolved texture path -> cut-out friendly alpha

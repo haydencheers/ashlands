@@ -1,0 +1,217 @@
+// The exterior built at runtime (docs/architecture.md §6 step 5): everything in the importer's persistent World level
+// (sky, sun and moon, clouds, fog, weather, the sea, distant land and distant statics, the streamer and the player
+// start), spawned into an empty map from the records and the player's files. The importer's ImportWorld and AddSky
+// are the reference.
+#include "AshCells.h"
+
+#include "AshAssets.h"
+#include "AshSky.h"
+#include "AshUnits.h"
+#include "AshWorld.h"
+
+#include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/VolumetricCloudComponent.h"
+#include "Engine/CollisionProfile.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Engine/GameInstance.h"
+#include "Engine/PostProcessVolume.h"
+#include "Engine/SkyLight.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerStart.h"
+#include "Materials/Material.h"
+
+#include "ash/esm/WorldDatabase.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogAshExterior, Log, All);
+
+namespace
+{
+constexpr float kExteriorDistantRadius = 400.f;  // cm: smaller statics are not drawn beyond the loaded cells
+constexpr float kExteriorSeaLevel = -10.f;       // original units: just below the shore vertices at 0 (spec/units.md §3)
+constexpr float kExteriorSeaCells = 100.f;       // each way from the player, past the distant land
+
+FString ExteriorFromUtf8(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
+
+template <class T> T* ExteriorSpawn(UWorld* World, const FVector& Location = FVector::ZeroVector, const FRotator& Rotation = FRotator::ZeroRotator)
+{
+	FActorSpawnParameters P;
+	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	return World->SpawnActor<T>(T::StaticClass(), Location, Rotation, P);
+}
+
+AActor* ExteriorMeshActor(UWorld* World, UStaticMesh* Mesh)
+{
+	AStaticMeshActor* A = ExteriorSpawn<AStaticMeshActor>(World);
+	UStaticMeshComponent* C = A->GetStaticMeshComponent();
+	C->SetMobility(EComponentMobility::Movable);
+	C->SetStaticMesh(Mesh);
+	C->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
+	C->SetCastShadow(false);
+	A->SetActorEnableCollision(false);
+	return A;
+}
+
+AAshSky* ExteriorSky(UWorld* World, const ash::esm::WorldDatabase& Db)
+{
+	ADirectionalLight* Sun = ExteriorSpawn<ADirectionalLight>(World, FVector::ZeroVector, FRotator(-40.f, 30.f, 0.f));
+	Sun->SetMobility(EComponentMobility::Movable);
+	UDirectionalLightComponent* SunC = CastChecked<UDirectionalLightComponent>(Sun->GetLightComponent());
+	SunC->SetAtmosphereSunLight(true);
+	SunC->SetAtmosphereSunLightIndex(0);
+	SunC->SetIntensity(8.f);
+	ADirectionalLight* Moon = ExteriorSpawn<ADirectionalLight>(World, FVector::ZeroVector, FRotator(-40.f, 210.f, 0.f));
+	Moon->SetMobility(EComponentMobility::Movable);
+	UDirectionalLightComponent* MoonC = CastChecked<UDirectionalLightComponent>(Moon->GetLightComponent());
+	MoonC->SetAtmosphereSunLight(true);
+	MoonC->SetAtmosphereSunLightIndex(1);
+	MoonC->SetLightColor(FLinearColor(0.62f, 0.72f, 1.f));
+	MoonC->SetIntensity(0.f);
+	ExteriorSpawn<ASkyAtmosphere>(World);
+	ASkyLight* Sky = ExteriorSpawn<ASkyLight>(World);
+	Sky->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+	Sky->GetLightComponent()->SetRealTimeCaptureEnabled(true);
+	APostProcessVolume* PP = ExteriorSpawn<APostProcessVolume>(World);
+	PP->bUnbound = true;
+
+	AAshSky* Clock = ExteriorSpawn<AAshSky>(World);
+	Clock->StartHour = Db.globalValue("GameHour", 9.f);
+	Clock->TimeScale = Db.globalValue("TimeScale", 30.f);
+	Clock->EditorHour = Clock->StartHour;
+	Clock->Sun = Sun;
+	Clock->Moon = Moon;
+	Clock->SkyLight = Sky;
+	Clock->PostProcess = PP;
+	Clock->Fog = ExteriorSpawn<AExponentialHeightFog>(World);
+	Clock->Clouds = ExteriorSpawn<AVolumetricCloud>(World);
+	Clock->PrecipitationMaterial = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshPrecipitation.M_AshPrecipitation"));
+	Clock->WeatherLoops.Init(nullptr, int32(EAshWeather::Count));
+	Clock->Apply(Clock->StartHour);
+	return Clock;
+}
+
+// Every exterior static big enough to be seen from afar, as instances of one component per mesh.
+void ExteriorDistantStatics(UWorld* World, const ash::esm::WorldDatabase& Db, UAshAssetSubsystem& Assets, AAshWorldStreamer* Streamer)
+{
+	AActor* Holder = ExteriorSpawn<AActor>(World);
+	USceneComponent* Root = NewObject<USceneComponent>(Holder, TEXT("Root"));
+	Holder->SetRootComponent(Root);
+	Root->RegisterComponent();
+	TMap<UStaticMesh*, int32> CompOf;
+	TArray<TArray<FTransform>> Pending;
+	TArray<TArray<FIntPoint>> PendingCells;
+	int32 Instances = 0;
+	for (const auto& [K, C] : Db.exteriors())
+	{
+		const FIntPoint Cell(K.first, K.second);
+		for (const ash::esm::PlacedRef& P : C.refs)
+		{
+			const ash::esm::CellRef& Ref = P.ref;
+			const ash::esm::BaseObject* Base = Db.findBase(Ref.baseId);
+			if (!Base || Base->type != ash::esm::BaseType::Static || Base->model.empty()) continue;
+			if (ash::esm::toLowerAscii(Base->model).rfind("marker_", 0) == 0) continue;
+			const FAshRuntimeMesh& M = Assets.StaticMesh(Base->model);
+			if (!M.Mesh || M.bEditorOnly || M.Mesh->GetBounds().SphereRadius * Ref.scale < kExteriorDistantRadius) continue;
+			int32* Index = CompOf.Find(M.Mesh);
+			if (!Index)
+			{
+				Index = &CompOf.Add(M.Mesh, Pending.AddDefaulted());
+				PendingCells.AddDefaulted();
+			}
+			Pending[*Index].Add(FTransform(AshConvert::Rotation(ash::esm::refRotationMatrix(Ref.rot)), AshConvert::Position(Ref.pos, AshConvert::DefaultUnitScale), FVector(Ref.scale)));
+			PendingCells[*Index].Add(Cell);
+			++Instances;
+		}
+	}
+	Streamer->DistantComponents.SetNum(Pending.Num());
+	for (const auto& [Mesh, Index] : CompOf)
+	{
+		UHierarchicalInstancedStaticMeshComponent* Comp = NewObject<UHierarchicalInstancedStaticMeshComponent>(Holder);
+		Comp->SetStaticMesh(Mesh);
+		Comp->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
+		Comp->SetCastShadow(false);
+		Comp->SetMobility(EComponentMobility::Movable);  // instances are hidden and shown at run time
+		Comp->SetupAttachment(Root);
+		Comp->RegisterComponent();
+		const TArray<int32> Added = Comp->AddInstances(Pending[Index], /*bShouldReturnIndices*/ true, /*bWorldSpace*/ true);
+		for (int32 I = 0; I < Added.Num(); ++I)
+		{
+			FAshCellInstances& CI = Streamer->DistantCells.FindOrAdd(PendingCells[Index][I]);
+			CI.Components.Add(Index);
+			CI.Instances.Add(Added[I]);
+			CI.Transforms.Add(Pending[Index][I]);
+		}
+		Streamer->DistantComponents[Index] = Comp;
+	}
+	UE_LOG(LogAshExterior, Display, TEXT("Distant statics: %d instances of %d meshes"), Instances, Pending.Num());
+}
+}  // namespace
+
+void FAshCellBuilder::BuildExteriorWorld(UWorld* World)
+{
+	const ash::esm::WorldDatabase* Db = Records();
+	UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(World);
+	if (!Db || !Assets) return;
+	const double T0 = FPlatformTime::Seconds();
+
+	// Start where the game starts outdoors: the Census Office exit into town (docs/importer.md "Streamed world").
+	FTransform Start(FRotator::ZeroRotator, FVector(0.f, 0.f, 3000.f));
+	if (const ash::esm::MergedCell* Office = Db->findInterior("Seyda Neen, Census and Excise Office"))
+		for (const ash::esm::PlacedRef& P : Office->refs)
+			if (P.ref.door && P.ref.door->cell.empty() && ash::esm::toLowerAscii(P.ref.baseId) == "chargen exit door")
+				Start = DoorArrival(*P.ref.door);
+	// The empty map may bring a player start of its own; the game would pick between the two at random.
+	for (TActorIterator<APlayerStart> It(World); It; ++It) It->Destroy();
+	ExteriorSpawn<APlayerStart>(World, Start.GetLocation(), FRotator(0.f, Start.Rotator().Yaw, 0.f));
+
+	AAshSky* Clock = ExteriorSky(World, *Db);
+	AActor* Water = nullptr;
+	if (UStaticMesh* Sea = Assets->WaterPlane(kExteriorSeaCells * ash::esm::kCellSize))
+	{
+		Water = ExteriorMeshActor(World, Sea);
+		Water->SetActorLocation(FVector(0.f, 0.f, kExteriorSeaLevel * AshConvert::DefaultUnitScale));
+		Water->Tags.Add(TEXT("AshWater"));  // the player swims below its top; UAshAssetSubsystem gives it the material
+	}
+	AAshWorldStreamer* Streamer = ExteriorSpawn<AAshWorldStreamer>(World);
+	Streamer->UnitScale = AshConvert::DefaultUnitScale;
+	Streamer->Water = Water;
+	Streamer->Sky = Clock;
+
+	const double T1 = FPlatformTime::Seconds();
+	for (UStaticMesh* Mesh : Assets->DistantLandMeshes())
+	{
+		AActor* A = ExteriorMeshActor(World, Mesh);
+		A->Tags.Add(TEXT("AshDistant"));
+		Streamer->DistantLand.Add(A);
+	}
+	const double T2 = FPlatformTime::Seconds();
+	ExteriorDistantStatics(World, *Db, *Assets, Streamer);
+	const double T3 = FPlatformTime::Seconds();
+
+	// Every region, and the region of every exterior cell. Weather and region sounds: move step 6.
+	TMap<FString, int32> RegionIndex;
+	for (const auto& [Id, Rg] : Db->regions())
+	{
+		FAshRegionWeather R;
+		R.Name = ExteriorFromUtf8(Rg.name.empty() ? Rg.id : Rg.name);
+		R.Chances.Init(0, int32(EAshWeather::Count));
+		for (size_t I = 0; I < Rg.weatherChances.size() && I < size_t(EAshWeather::Count); ++I) R.Chances[int32(I)] = Rg.weatherChances[I];
+		RegionIndex.Add(ExteriorFromUtf8(ash::esm::toLowerAscii(Rg.id)), Clock->Regions.Num());
+		Clock->Regions.Add(MoveTemp(R));
+	}
+	for (const auto& [K, C] : Db->exteriors())
+		if (const int32* I = RegionIndex.Find(ExteriorFromUtf8(ash::esm::toLowerAscii(C.header.region))))
+			Streamer->CellRegions.Add(FIntPoint(K.first, K.second), uint8(*I));
+	if (const uint8* R = Streamer->CellRegions.Find(Streamer->CellAt(Start.GetLocation()))) Clock->SetRegion(*R);
+
+	UE_LOG(LogAshExterior, Display, TEXT("Built exterior world: %d distant land chunks %.2f s, distant statics %.2f s, %d regions, %.2f s in all"),
+		Streamer->DistantLand.Num(), T2 - T1, T3 - T2, Clock->Regions.Num(), FPlatformTime::Seconds() - T0);
+}

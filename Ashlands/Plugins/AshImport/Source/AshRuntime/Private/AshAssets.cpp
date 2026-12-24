@@ -520,3 +520,16 @@ void UAshAssetSubsystem::ConvertAll()
 		if (TerrainCell(K.first, K.second)) ++Lands;
 	UE_LOG(LogAshAssets, Display, TEXT("Convert all: %d terrain cells in %.1f s, +%.0f MB"), Lands, FPlatformTime::Seconds() - T1, UsedMB() - Mem1);
 }
+
+UStaticMesh* UAshAssetSubsystem::WaterPlane(float HalfSide)
+{
+	const float H = HalfSide, U = HalfSide / 1024.f;
+	ash::nif::MeshPart Plane;
+	Plane.positions = {{-H, -H, 0.f}, {H, -H, 0.f}, {H, H, 0.f}, {-H, H, 0.f}};
+	Plane.normals.assign(4, {0, 0, 1});
+	// Centred on zero so the texture coordinates stay precise near the actor, which follows the player.
+	Plane.uvSets = {{{-U, -U}, {U, -U}, {U, U}, {-U, U}}};
+	Plane.triangles = {{0, 1, 2}, {0, 2, 3}};  // counter-clockwise from above
+	Plane.material.baseTexture = "water\\water00.dds";
+	return BuildMesh({&Plane}, false, true);
+}

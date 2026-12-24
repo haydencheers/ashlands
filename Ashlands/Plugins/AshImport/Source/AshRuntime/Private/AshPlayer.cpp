@@ -71,6 +71,8 @@ void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::F, IE_Pressed, this, &AAshPlayerCharacter::ReadyWeaponPressed);
 	Input->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &AAshPlayerCharacter::AttackPressed);
 	Input->BindKey(EKeys::LeftMouseButton, IE_Released, this, &AAshPlayerCharacter::AttackReleased);
+	Input->BindKey(EKeys::RightMouseButton, IE_Pressed, this, &AAshPlayerCharacter::BlockPressed);
+	Input->BindKey(EKeys::RightMouseButton, IE_Released, this, &AAshPlayerCharacter::BlockReleased);
 	Input->BindKey(EKeys::I, IE_Pressed, this, &AAshPlayerCharacter::ToggleInventory);
 	Input->BindKey(EKeys::Tab, IE_Pressed, this, &AAshPlayerCharacter::ToggleInventory);
 }
@@ -226,6 +228,16 @@ void AAshPlayerCharacter::UpdateSwimming(FVector2D In, float InUp)
 		Camera->PostProcessBlendWeight = 1.f;
 		UE_LOG(LogAshPlayer, Verbose, TEXT("Camera %s water"), bUnder ? TEXT("under") : TEXT("above"));
 	}
+}
+
+void AAshPlayerCharacter::BlockPressed()
+{
+	if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(this)) C->SetBlocking(true);
+}
+
+void AAshPlayerCharacter::BlockReleased()
+{
+	if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(this)) C->SetBlocking(false);
 }
 
 void AAshPlayerCharacter::CastPressed()

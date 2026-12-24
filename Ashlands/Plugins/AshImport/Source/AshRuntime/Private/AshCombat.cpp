@@ -264,6 +264,7 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 	// Sanctuary: with no to-hit roll it takes the edge off a blow instead (half its magnitude, in percent).
 	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
 		Final *= 1.f - FMath::Clamp(Mg->Total(ash::magic::fx::Sanctuary, bToPlayer ? nullptr : To->FindComponentByClass<UAshReferenceComponent>()) / 200.f, 0.f, 0.75f);
+	Final = Blocked(From, To, Final, bKnockdown);
 	if (V) V->PlayEffect(RefOf(To), HitSound(D, Armor, !Weapon && Final <= 0.f));
 
 	if (bToPlayer) { PlayerTakeHit(From, Final, FatigueDamage); return; }
@@ -329,6 +330,136 @@ void UAshCombatSubsystem::HostileSpell(AActor* Victim)
 	Provoke(Victim);
 }
 
+float UAshCombatSubsystem::Blocked(AActor* From, AActor* To, float Damage, bool& bKnockdown)
+{
+	if (!From || !To || Damage <= 0.f) return Damage;
+	UWorld* W = To->GetWorld();
+	const bool bPlayer = To == ThePlayer(W);
+	UAshCombatComponent* Actor = bPlayer ? nullptr : To->FindComponentByClass<UAshCombatComponent>();
+	const ash::esm::WorldDatabase* D = FightDb(GetGameInstance());
+	if (!D || (bPlayer ? !bBlocking : !Actor)) return Damage;
+	bool bShield = false;
+	for (const FString& Id : bPlayer ? PlayerArmor() : ActorArmor(Actor))
+		if (const ash::esm::BaseObject* B = D->findItem(TCHAR_TO_UTF8(*Id)); B && B->wearable && B->wearable->armor && B->wearable->type == 8) bShield = true;
+	// Only from the front.
+	FVector Facing = To->GetActorForwardVector();
+	if (bPlayer)
+	{
+		if (const APlayerController* PC = W->GetFirstPlayerController()) Facing = PC->GetControlRotation().Vector();
+	}
+	else Facing = FRotator(0.f, To->GetActorRotation().Yaw - Actor->ForwardYawOffset, 0.f).Vector();
+	const FVector Way = (From->GetActorLocation() - To->GetActorLocation()).GetSafeNormal2D();
+	if (FVector::DotProduct(Way, Facing.GetSafeNormal2D()) < 0.35f) return Damage;
+	const ash::combat::Stats& S = bPlayer ? PlayerStats() : Actor->GetStats();
+	// NPCs with a shield catch a blow now and then, by their skill.
+	if (!bPlayer && (!bShield || Actor->bCreature || FMath::FRand() > S.skills[0] / 200.f)) return Damage;
+	const float Left = Damage * (1.f - ash::combat::blockedShare(S.skills[0], bShield));
+	bKnockdown = false;
+	ash::combat::Stats& Mine = bPlayer ? PlayerStats() : Actor->GetStats();
+	Mine.fatigue = FMath::Max(0.f, Mine.fatigue - Damage * 0.4f);
+	if (bPlayer)
+		if (UAshCharacterSubsystem* C = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) C->UseSkill(0, 1.f);
+	if (UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>()) V->PlayEffect(RefOf(To), bShield ? TEXT("Heavy Armor Hit") : TEXT("Light Armor Hit"));
+	UE_LOG(LogAshFight, Display, TEXT("%s blocks: %.1f of %.1f gets through"), bPlayer ? TEXT("The player") : *To->GetActorNameOrLabel(), Left, Damage);
+	return Left;
+}
+
+FString UAshCombatSubsystem::PlayerAmmo(const ash::esm::BaseObject& Launcher) const
+{
+	const UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	const ash::esm::WorldDatabase* D = FightDb(GetGameInstance());
+	if (!Inv || !D || !Launcher.weapon) return FString();
+	const int32 Want = Launcher.weapon->type == 9 ? 12 : Launcher.weapon->type == 10 ? 13 : -1;
+	UAshInventorySubsystem* Mutable = const_cast<UAshInventorySubsystem*>(Inv);
+	if (const FString* Worn = Inv->Equipped.Find(TEXT("ammo")))
+		if (const ash::esm::BaseObject* A = D->findItem(TCHAR_TO_UTF8(**Worn)); A && A->weapon && A->weapon->type == Want && Mutable->PlayerInventory().count(TCHAR_TO_UTF8(**Worn)) > 0)
+			return *Worn;
+	FString Best;
+	int32 Most = -1;
+	for (const ash::items::ItemStack& S : Mutable->PlayerInventory().stacks())
+		if (const ash::esm::BaseObject* A = D->findItem(S.id); A && A->weapon && A->weapon->type == Want && S.count > 0 && int32(A->weapon->chop[1]) > Most)
+		{
+			Most = A->weapon->chop[1];
+			Best = FightUtf8(S.id);
+		}
+	return Best;
+}
+
+void UAshCombatSubsystem::Shoot(AActor* From, const FVector& At, const FVector& Direction, float Draw, const FString& Launcher, const FString& Ammo)
+{
+	UWorld* W = From ? From->GetWorld() : nullptr;
+	const ash::esm::WorldDatabase* D = FightDb(GetGameInstance());
+	const ash::esm::BaseObject* L = D ? D->findItem(TCHAR_TO_UTF8(*Launcher)) : nullptr;
+	const ash::esm::BaseObject* A = D && !Ammo.IsEmpty() ? D->findItem(TCHAR_TO_UTF8(*Ammo)) : nullptr;
+	if (!W || !L) return;
+	UAshCombatComponent* Actor = From->FindComponentByClass<UAshCombatComponent>();
+	const ash::combat::Stats& S = Actor ? Actor->GetStats() : PlayerStats();
+	const ash::combat::Hit H = ash::combat::rangedHit(S, L, A, Draw);
+	FAshShot Shot;
+	Shot.Shooter = From;
+	Shot.Velocity = Direction.GetSafeNormal() * (1600.f + 2200.f * Draw);
+	Shot.Damage = H.damage;
+	Shot.FatigueDamage = H.fatigueDamage;
+	Shot.Launcher = Launcher;
+	Shot.Ammo = Ammo;
+	Shot.Actor = W->SpawnActor<AActor>();
+	USceneComponent* Root = NewObject<USceneComponent>(Shot.Actor);
+	Shot.Actor->SetRootComponent(Root);
+	Root->RegisterComponent();
+	if (UStaticMesh* Mesh = ItemMesh(this, FightUtf8((A ? A : L)->model)))
+	{
+		UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(Shot.Actor);
+		M->SetStaticMesh(Mesh);
+		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		// Lay the mesh's longest side along the flight.
+		const FVector E = Mesh->GetBoundingBox().GetExtent();
+		const FVector Long = E.X >= E.Y && E.X >= E.Z ? FVector::XAxisVector : E.Y >= E.Z ? FVector::YAxisVector : FVector::ZAxisVector;
+		M->SetRelativeRotation(FQuat::FindBetweenNormals(Long, FVector::XAxisVector));
+		M->SetupAttachment(Root);
+		M->RegisterComponent();
+	}
+	Shot.Actor->SetActorLocationAndRotation(At, Shot.Velocity.Rotation());
+	if (UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>()) V->PlayEffect(Actor ? RefOf(From) : nullptr, TEXT("bowShoot"));
+	UE_LOG(LogAshFight, Display, TEXT("%s shoots %s (%.1f damage)"), *From->GetActorNameOrLabel(), *(Ammo.IsEmpty() ? Launcher : Ammo), H.damage);
+	Shots.Add(Shot);
+}
+
+void UAshCombatSubsystem::UpdateShots(float DeltaTime)
+{
+	UWorld* W = GetGameInstance()->GetWorld();
+	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	if (!W || (Sc && Sc->IsMenuMode())) return;
+	for (int32 I = Shots.Num() - 1; I >= 0; --I)
+	{
+		FAshShot& B = Shots[I];
+		if (!B.Actor || B.Actor->GetWorld() != W) { Shots.RemoveAt(I); continue; }
+		B.Age += DeltaTime;
+		B.Velocity.Z -= 300.f * DeltaTime;
+		const FVector From = B.Actor->GetActorLocation(), To = From + B.Velocity * DeltaTime;
+		FHitResult Hit;
+		FCollisionQueryParams Q(TEXT("AshShot"), false, B.Shooter.Get());
+		Q.AddIgnoredActor(B.Actor);
+		const bool bHit = W->SweepSingleByChannel(Hit, From, To, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(6.f), Q);
+		if (!bHit && B.Age < 4.f) { B.Actor->SetActorLocationAndRotation(To, B.Velocity.Rotation()); continue; }
+		const FAshShot Done = B;
+		Shots.RemoveAt(I);
+		Done.Actor->Destroy();
+		AActor* Struck = bHit ? Hit.GetActor() : nullptr;
+		AActor* Shooter = Done.Shooter.Get();
+		if (!Struck || !Shooter) continue;
+		UAshCombatComponent* Victim = Struck->FindComponentByClass<UAshCombatComponent>();
+		if (Struck != ThePlayer(W) && (!Victim || Victim->IsDead())) continue;
+		const ash::esm::WorldDatabase* D = FightDb(GetGameInstance());
+		const ash::esm::BaseObject* L = D ? D->findItem(TCHAR_TO_UTF8(*Done.Launcher)) : nullptr;
+		// Half the arrows that strike someone can be taken back from them (I).
+		if (Victim && FMath::RandBool())
+			if (UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>())
+				if (UAshReferenceComponent* R = RefOf(Struck))
+					Inv->InventoryOf(R).add(TCHAR_TO_UTF8(*(Done.Ammo.IsEmpty() ? Done.Launcher : Done.Ammo).ToLower()), 1);
+		DeliverHit(Shooter, Struck, Done.Damage, Done.FatigueDamage, false, L);
+	}
+}
+
 void UAshCombatSubsystem::PlayerDies()
 {
 	// Whatever window was open closes first, so the death box is on top.
@@ -392,9 +523,14 @@ void UAshCombatSubsystem::ToggleWeapon()
 		EquippedWeapon() ? *FightUtf8(EquippedWeapon()->name) : TEXT("fists"));
 }
 
+void UAshCombatSubsystem::SetBlocking(bool bOn)
+{
+	bBlocking = bOn && !bPlayerDead && bWeaponReady && !bWindingUp;
+}
+
 void UAshCombatSubsystem::AttackPressed()
 {
-	if (bPlayerDead || SwingTime >= 0.f) return;
+	if (bPlayerDead || SwingTime >= 0.f || bBlocking) return;
 	// Attacking with the weapon away draws it; the next press swings (F still draws and sheathes).
 	if (!bWeaponReady)
 	{
@@ -426,6 +562,12 @@ void UAshCombatSubsystem::AttackReleased()
 	PendingSwing = FMath::Clamp(WindUp * Speed / 0.6f, 0.25f, 1.f);
 	// The attack follows the movement, as in the original: forward thrust, sideways slash, otherwise chop.
 	PendingType = AttackFromMovement();
+	// A bow, crossbow or thrown weapon needs something to shoot.
+	if (Wp && ash::combat::isRanged(Wp) && PlayerAmmo(*Wp).IsEmpty() && Wp->weapon->type != 11)
+	{
+		if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(TEXT("You have nothing to shoot."));
+		return;
+	}
 	ash::combat::Stats& S = PlayerStats();
 	S.fatigue = FMath::Max(0.f, S.fatigue - ash::combat::swingFatigueCost(S, Wp, PendingSwing));
 	SwingTime = 0.f;
@@ -445,7 +587,17 @@ void UAshCombatSubsystem::LandPlayerSwing()
 	PC->GetPlayerViewPoint(Eye, Rot);
 	const FVector Fwd = Rot.Vector();
 	const ash::esm::BaseObject* Wp = EquippedWeapon();
-	const float Reach = 170.f * (Wp && Wp->weapon ? Wp->weapon->reach : 0.8f) + 40.f;  // + the target's body (I)
+	if (Wp && ash::combat::isRanged(Wp))
+	{
+		UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+		const FString Weapon = FightUtf8(Wp->id), Ammo = Wp->weapon->type == 11 ? FString() : PlayerAmmo(*Wp);
+		const std::string Used = TCHAR_TO_UTF8(*(Ammo.IsEmpty() ? Weapon : Ammo).ToLower());
+		if (!Inv || !Inv->PlayerInventory().remove(Used, 1)) return;
+		Shoot(PC->GetPawn(), Eye + Fwd * 40.f - FVector(0, 0, 8.f), Fwd, PendingSwing, Weapon, Ammo);
+		return;
+	}
+	const float Reach
+ = 170.f * (Wp && Wp->weapon ? Wp->weapon->reach : 0.8f) + 40.f;  // + the target's body (I)
 	// The actor in front: the closest point of its bounds within reach and within ~40 degrees of the view.
 	UAshCombatComponent* Best = nullptr;
 	float BestScore = 0.f;
@@ -489,6 +641,7 @@ void UAshCombatSubsystem::UpdateViewWeapon(float DeltaTime)
 	FAshArmsState S;
 	S.bReady = bWeaponReady && !bPlayerDead;
 	S.Weapon = EquippedWeapon();
+	S.bBlocking = bBlocking;
 	S.WindUp = bWindingUp ? FMath::Clamp(WindUp / 0.6f, 0.f, 1.f) : -1.f;
 	S.Swing = SwingTime;
 	S.HitAt = kSwingHit;
@@ -665,6 +818,8 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 		if (!bSwingLanded && SwingTime >= kSwingHit) LandPlayerSwing();
 		if (SwingTime >= kSwingEnd) SwingTime = -1.f;
 	}
+	if (bPlayerDead || !bWeaponReady) bBlocking = false;
+	UpdateShots(DeltaTime);
 	UpdateViewWeapon(DeltaTime);
 	ScanForArrest(DeltaTime);
 	// Starting anywhere but the prison ship skips the opening: the game behaves as after it (CharGenState -1, as the
@@ -776,4 +931,26 @@ static FAutoConsoleCommandWithWorldAndArgs GAshBountyCmd(TEXT("Ash.Bounty"), TEX
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
 	{
 		if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(W); C && Args.Num()) C->Bounty = FCString::Atoi(*Args[0]);
+	}));
+
+// Ash.Block <0|1>; Ash.Arm <actor id> <item id> <count> (the actor gets it and fights the player).
+static FAutoConsoleCommandWithWorldAndArgs GAshBlockCmd(TEXT("Ash.Block"), TEXT("Ash.Block <0|1>: raise or lower the guard"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(W)) C->SetBlocking(!A.Num() || FCString::Atoi(*A[0]) != 0);
+	}));
+static FAutoConsoleCommandWithWorldAndArgs GAshArmCmd(TEXT("Ash.Arm"), TEXT("Ash.Arm <actor id> <item id, _ for spaces> <count>"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		const APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+		UAshInventorySubsystem* Inv = W && W->GetGameInstance() ? W->GetGameInstance()->GetSubsystem<UAshInventorySubsystem>() : nullptr;
+		if (!PC || !Inv || A.Num() < 3) return;
+		for (UAshCombatComponent* C : UAshCombatComponent::All(W))
+			if (UAshReferenceComponent* R = C->GetOwner()->FindComponentByClass<UAshReferenceComponent>(); R && R->BaseId.ToString().Equals(A[0].Replace(TEXT("_"), TEXT(" ")), ESearchCase::IgnoreCase))
+			{
+				const FString Item = A[1].Replace(TEXT("+"), TEXT(" ")).ToLower();
+				Inv->InventoryOf(R).add(TCHAR_TO_UTF8(*Item), FCString::Atoi(*A[2]));
+				C->StartCombat(PC->GetPawn());
+				return;
+			}
 	}));

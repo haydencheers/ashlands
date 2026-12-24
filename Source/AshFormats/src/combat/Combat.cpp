@@ -193,6 +193,11 @@ bool isRanged(const esm::BaseObject* weapon) {
     return weapon && weapon->weapon && weapon->weapon->type >= int16_t(esm::WeaponType::Bow);
 }
 
+float blockedShare(int32_t blockSkill, bool shield) {
+    const float skill = float(std::max(0, std::min(blockSkill, 100)));
+    return shield ? 0.4f + skill * 0.005f : 0.25f + skill * 0.0035f;
+}
+
 Hit meleeHit(const Stats& attacker, const esm::BaseObject* weapon, AttackType type, float swing, int32_t creatureAttack) {
     Hit h;
     swing = clamp01(swing);

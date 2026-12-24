@@ -19,6 +19,7 @@ struct FAshArmsState
 	const ash::esm::BaseObject* Weapon = nullptr;  // null: bare hands
 	float WindUp = -1.f;                           // 0..1 while the attack is held back
 	float Swing = -1.f;                            // seconds since release, while the swing plays
+	bool bBlocking = false;
 	float HitAt = 0.14f, SwingEnd = 0.32f;
 	uint8 Attack = 0;                              // ash::combat::AttackType: chop, slash, thrust
 };

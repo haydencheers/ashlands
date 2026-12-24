@@ -119,6 +119,32 @@ const FString& UAshCombatComponent::WeaponId()
 	return Weapon;
 }
 
+bool UAshCombatComponent::RangedChoice(FString& OutLauncher, FString& OutAmmo)
+{
+	UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(this);
+	const ash::esm::WorldDatabase* D = CombatDb(this);
+	if (bCreature || !Ref || !Inv || !D) return false;
+	FString Bow, Crossbow, Thrown, Arrow, Bolt;
+	for (const ash::items::ItemStack& S : Inv->InventoryOf(Ref).stacks())
+	{
+		const ash::esm::BaseObject* W = D->findItem(S.id);
+		if (!W || !W->weapon || S.count <= 0) continue;
+		switch (W->weapon->type)
+		{
+		case 9: Bow = CombatUtf8(S.id); break;
+		case 10: Crossbow = CombatUtf8(S.id); break;
+		case 11: Thrown = CombatUtf8(S.id); break;
+		case 12: Arrow = CombatUtf8(S.id); break;
+		case 13: Bolt = CombatUtf8(S.id); break;
+		default: break;
+		}
+	}
+	if (!Bow.IsEmpty() && !Arrow.IsEmpty()) { OutLauncher = Bow; OutAmmo = Arrow; return true; }
+	if (!Crossbow.IsEmpty() && !Bolt.IsEmpty()) { OutLauncher = Crossbow; OutAmmo = Bolt; return true; }
+	if (!Thrown.IsEmpty()) { OutLauncher = Thrown; OutAmmo.Reset(); return true; }
+	return false;
+}
+
 void UAshCombatComponent::ShowWeapon()
 {
 	if (WeaponMesh || !Mesh || bCreature) return;
@@ -323,6 +349,18 @@ void UAshCombatComponent::LandAttack()
 	bLanded = true;
 	AActor* T = Target.Get();
 	if (!T || !Stats.IsValid()) return;
+	if (bShooting)
+	{
+		UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(this);
+		if (!Inv || !Ref || !Inv->InventoryOf(Ref).remove(TCHAR_TO_UTF8(*(Missile.IsEmpty() ? Launcher : Missile).ToLower()), 1)) return;
+		const FVector From = GetOwner()->GetActorLocation() + FVector(0, 0, 120.f);
+		// Aim at the middle of the target, a little high for the drop.
+		const float Far = float(FVector::Dist(From, T->GetActorLocation()));
+		const float Flight = Far / 3200.f;
+		const FVector At = T->GetActorLocation() + FVector(0, 0, 150.f * Flight * Flight) + FMath::VRand() * Far * 0.02f;
+		if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(this)) C->Shoot(GetOwner(), From, At - From, 0.7f, Launcher, Missile);
+		return;
+	}
 	const FVector To = T->GetActorLocation() - GetOwner()->GetActorLocation();
 	if (FVector(To.X, To.Y, 0.f).Size() > Reach() * 1.35f) { UE_LOG(LogAshCombat, Verbose, TEXT("%s misses (out of reach)"), *GetOwner()->GetActorNameOrLabel()); return; }
 	const ash::esm::WorldDatabase* D = CombatDb(this);
@@ -400,7 +438,15 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	const bool bFacing = FMath::Abs(FMath::FindDeltaAngleDegrees(float(Owner->GetActorRotation().Yaw), Want)) < 30.f;
 	if (bInReach)
 	{
+		bShooting = false;
 		if (bFacing) BeginAttack();
+		return;
+	}
+	// Out of reach: shoot, if it can and can see.
+	if (Dist > 500.f && Dist < 2500.f && bFacing && CanSee(T) && RangedChoice(Launcher, Missile))
+	{
+		bShooting = true;
+		BeginAttack();
 		return;
 	}
 	const UAshWanderComponent* Wc = Owner->FindComponentByClass<UAshWanderComponent>();

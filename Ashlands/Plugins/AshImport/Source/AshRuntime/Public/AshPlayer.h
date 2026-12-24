@@ -43,6 +43,8 @@ public:
 	void QuickLoad();
 	void AttackPressed();
 	void AttackReleased();
+	void BlockPressed();
+	void BlockReleased();
 	bool IsFlying() const { return bDevFly; }
 	bool IsSwimming() const { return bSwimming; }
 	bool HasWater() const { return bHasWater; }

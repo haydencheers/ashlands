@@ -14,8 +14,7 @@
 
 namespace
 {
-// The clip name suffix and attack group of a weapon (WPDT type, spec/esm.md). Ranged weapons have no rules yet and
-// are held like one-handed ones.
+// The clip name suffix and attack group of a weapon (WPDT type, spec/esm.md).
 void WeaponClips(const ash::esm::BaseObject* Weapon, FString& Suffix, FString& Group)
 {
 	Suffix = TEXT("hh");
@@ -25,6 +24,9 @@ void WeaponClips(const ash::esm::BaseObject* Weapon, FString& Suffix, FString& G
 	{
 	case 2: case 4: case 8: Suffix = TEXT("2c"); Group = TEXT("WeaponTwoHand"); break;
 	case 5: case 6: Suffix = TEXT("2w"); Group = TEXT("WeaponTwoWide"); break;
+	case 9: Suffix = TEXT("bow"); Group = TEXT("BowAndArrow"); break;
+	case 10: Suffix = TEXT("crossbow"); Group = TEXT("Crossbow"); break;
+	case 11: Suffix = TEXT("1t"); Group = TEXT("ThrowWeapon"); break;
 	default: Suffix = TEXT("1h"); Group = TEXT("WeaponOneHand"); break;
 	}
 }
@@ -131,7 +133,8 @@ void UAshFirstPersonComponent::Update(const FAshArmsState& State, float DeltaTim
 	Arms->SetVisibility(true, true);
 	FString Suffix, Group;
 	WeaponClips(State.Weapon, Suffix, Group);
-	const TCHAR* Sub = State.Attack == 1 ? TEXT("Slash") : State.Attack == 2 ? TEXT("Thrust") : TEXT("Chop");
+	const bool bShoots = State.Weapon && State.Weapon->weapon && State.Weapon->weapon->type >= 9;
+	const TCHAR* Sub = bShoots ? TEXT("Shoot") : State.Attack == 1 ? TEXT("Slash") : State.Attack == 2 ? TEXT("Thrust") : TEXT("Chop");
 	auto Range = [Sub](const TCHAR* From, const TCHAR* To) { return FString::Printf(TEXT("%s %s|%s %s"), Sub, From, Sub, To); };
 	auto Scrub = [this](UAshClip* Clip, float U) {
 		if (!Clip) return;
@@ -157,8 +160,18 @@ void UAshFirstPersonComponent::Update(const FAshArmsState& State, float DeltaTim
 	else if (State.Swing >= 0.f)
 	{
 		EquipLeft = 0.f;
-		if (State.Swing < State.HitAt) Scrub(Find(Group, Range(TEXT("Max Attack"), TEXT("Hit"))), State.Swing / State.HitAt);
+		if (bShoots)
+		{
+			if (State.Swing < State.HitAt) Scrub(Find(Group, Range(TEXT("Max Attack"), TEXT("Release"))), State.Swing / State.HitAt);
+			else Scrub(Find(Group, Range(TEXT("Follow Start"), TEXT("Follow Stop"))), (State.Swing - State.HitAt) / (State.SwingEnd - State.HitAt));
+		}
+		else if (State.Swing < State.HitAt) Scrub(Find(Group, Range(TEXT("Max Attack"), TEXT("Hit"))), State.Swing / State.HitAt);
 		else Scrub(Find(Group, Range(TEXT("Small Follow Start"), TEXT("Small Follow Stop"))), (State.Swing - State.HitAt) / (State.SwingEnd - State.HitAt));
+	}
+	else if (State.bBlocking)
+	{
+		EquipLeft = 0.f;
+		Scrub(Find(TEXT("Shield"), TEXT("Block Start|Block Hit")), 1.f);
 	}
 	else if ((EquipLeft -= DeltaTime) <= 0.f)
 	{

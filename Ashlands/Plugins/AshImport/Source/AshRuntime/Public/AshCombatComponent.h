@@ -75,6 +75,8 @@ public:
 
 	// The weapon the actor fights with (the best one in its inventory), lower-case id; empty: hand-to-hand / creature.
 	const FString& WeaponId();
+	// A bow, crossbow or thrown weapon it carries, with something to shoot; empty otherwise.
+	bool RangedChoice(FString& Launcher, FString& Ammo);
 
 	virtual void BeginPlay() override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
@@ -107,6 +109,8 @@ private:
 	float Timer = 0.f;
 	float HitAt = 0.f;
 	int32 AttackIndex = 0;
+	bool bShooting = false;
+	FString Launcher, Missile;
 	bool bLanded = false;
 	float FootOffset = 0.f;
 	bool bFootMeasured = false;

@@ -19,9 +19,22 @@
 class UAshCombatComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
+class UStaticMeshComponent;
 class SAshHud;
 namespace ash::combat { struct Stats; }
 namespace ash::esm { struct BaseObject; }
+
+// An arrow, bolt or thrown weapon in the air.
+USTRUCT()
+struct FAshShot
+{
+	GENERATED_BODY()
+	UPROPERTY() TObjectPtr<AActor> Actor;
+	TWeakObjectPtr<AActor> Shooter;
+	FVector Velocity = FVector::ZeroVector;
+	float Damage = 0.f, FatigueDamage = 0.f, Age = 0.f;
+	FString Launcher, Ammo;  // item ids
+};
 
 UCLASS()
 class ASHRUNTIME_API UAshCombatSubsystem : public UGameInstanceSubsystem, public FTickableGameObject
@@ -47,6 +60,10 @@ public:
 	void ToggleWeapon();               // F
 	void AttackPressed();              // left mouse down
 	void AttackReleased();             // left mouse up
+	void SetBlocking(bool bOn);        // right mouse
+	bool IsBlocking() const { return bBlocking; }
+	// Send a missile on its way: an arrow or bolt (Ammo) from a Launcher, or a thrown weapon (Ammo empty).
+	void Shoot(AActor* From, const FVector& At, const FVector& Direction, float Draw, const FString& Launcher, const FString& Ammo);
 	// Heal fully (rest later; tests and the new game).
 	void RestorePlayer();
 
@@ -89,6 +106,8 @@ private:
 	bool bCharGenChecked = false;
 	bool bWeaponReady = false;
 	bool bWindingUp = false;
+	bool bBlocking = false;
+	UPROPERTY() TArray<FAshShot> Shots;
 	float WindUp = 0.f;               // seconds held
 	float SwingTime = -1.f;           // >= 0 while the swing plays
 	float PendingSwing = 0.f;         // 0..1 strength of the swing in progress
@@ -114,6 +133,11 @@ private:
 	void UpdateViewWeapon(float DeltaTime);
 	uint8 AttackFromMovement() const;
 	void LandPlayerSwing();
+	void UpdateShots(float DeltaTime);
+	// The arrows or bolts the player would shoot (worn, else the best carried); empty when there are none.
+	FString PlayerAmmo(const ash::esm::BaseObject& Launcher) const;
+	// What is left of a blow after a block, if From is in front of To and To blocks.
+	float Blocked(AActor* From, AActor* To, float Damage, bool& bKnockdown);
 	void PlayerTakeHit(AActor* From, float Damage, float FatigueDamage);
 	void PlayerDies();
 	void ScanForArrest(float DeltaTime);

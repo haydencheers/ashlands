@@ -66,6 +66,9 @@ ASH_API float applyArmor(float damage, float rating);
 // fLightMaxMod / fMedMaxMod, I); -1 for anything else.
 ASH_API int32_t armorSkill(const esm::WorldDatabase& db, const esm::BaseObject& armor);
 
+// Blocking (spec/rules.md §2): the share of a blow's damage a raised shield or weapon takes away.
+ASH_API float blockedShare(int32_t blockSkill, bool shield);
+
 // Costs (spec/rules.md §4): fatigue per swing (scaled by weapon weight, I), per second of running, per jump;
 // regen per second (from Endurance and Willpower, I) while not running.
 ASH_API float swingFatigueCost(const Stats& attacker, const esm::BaseObject* weapon, float swing);

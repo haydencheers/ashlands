@@ -404,7 +404,7 @@ namespace
 {
 FString EquipSlot(const ash::esm::BaseObject& B)
 {
-	if (B.weapon) return TEXT("weapon");
+	if (B.weapon) return B.weapon->type >= 12 ? TEXT("ammo") : TEXT("weapon");  // arrows and bolts
 	if (B.wearable) return FString::Printf(TEXT("%s%d"), B.wearable->armor ? TEXT("armor") : TEXT("cloth"), B.wearable->type);
 	return FString();
 }

@@ -395,3 +395,9 @@ TEST(combat_masters_crime) {
     CHECK_EQ(jailDays(*db, 101), 2);
     CHECK_EQ(jailDays(*db, 1000), 10);
 }
+
+TEST(combat_shields_block_more_than_blades) {
+    CHECK(ash::combat::blockedShare(5, true) > ash::combat::blockedShare(5, false));
+    CHECK(ash::combat::blockedShare(100, true) < 1.0f);
+    CHECK(ash::combat::blockedShare(100, false) > ash::combat::blockedShare(0, false));
+}

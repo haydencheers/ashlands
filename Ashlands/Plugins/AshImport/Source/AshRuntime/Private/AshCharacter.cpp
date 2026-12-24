@@ -22,7 +22,7 @@ namespace
 {
 std::string CUtf8(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
 FString CStr(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
-FString Lower(const std::string& S) { return CStr(S).ToLower(); }
+FString CharLower(const std::string& S) { return CStr(S).ToLower(); }
 }
 
 UAshCharacterSubsystem* UAshCharacterSubsystem::Get(const UObject* WorldContext)
@@ -230,17 +230,17 @@ void UAshCharacterSubsystem::OpenMenu(EAshChargenMenu Menu)
 	case EAshChargenMenu::Name: Title = TEXT("What is your name?"); Selected = Name; break;
 	case EAshChargenMenu::Race:
 		Title = TEXT("Choose your race");
-		for (const ash::esm::RaceData* R : ash::character::playableRaces(*D)) Choices.Add({Lower(R->id), CStr(R->name)});
+		for (const ash::esm::RaceData* R : ash::character::playableRaces(*D)) Choices.Add({CharLower(R->id), CStr(R->name)});
 		Selected = RaceId.ToLower();
 		break;
 	case EAshChargenMenu::Class:
 		Title = TEXT("Choose your class");
-		for (const ash::esm::ClassData* C : ash::character::playableClasses(*D)) Choices.Add({Lower(C->id), CStr(C->name)});
+		for (const ash::esm::ClassData* C : ash::character::playableClasses(*D)) Choices.Add({CharLower(C->id), CStr(C->name)});
 		Selected = ClassId.ToLower();
 		break;
 	case EAshChargenMenu::Birthsign:
 		Title = TEXT("Choose your birthsign");
-		for (const ash::esm::BirthsignData* B : ash::character::birthsigns(*D)) Choices.Add({Lower(B->id), CStr(B->name)});
+		for (const ash::esm::BirthsignData* B : ash::character::birthsigns(*D)) Choices.Add({CharLower(B->id), CStr(B->name)});
 		Selected = SignId.ToLower();
 		break;
 	case EAshChargenMenu::Review: Title = TEXT("Your character"); break;

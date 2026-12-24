@@ -89,7 +89,7 @@ Today's importer predates these rules. It converts originals into Unreal assets 
 
 1. **VFS and ownership check**: the layered lookup (§2) and the startup hash check (§3.3), in the portable library with tests. **Done 2026-12-24** (spec/vfs.md; `ash/vfs`, `UAshDataSubsystem`). The remaster layer comes with step 9.
 2. **Textures at runtime**, used by everything that follows.
-3. **Static meshes and materials at runtime**, with collision.
+3. **Static meshes and materials at runtime**, with collision. **Steps 2 and 3 done 2026-12-24** (`UAshAssetSubsystem`): DXT blocks uploaded as stored, other textures decoded with a CPU mip chain; dynamic instances of our masters in `/Game/Ashlands/Materials` (`-run=AshImport -Masters`); meshes and complex collision built in memory. Checked with `-AshRuntimeMeshes`, which swaps every converted mesh in the loaded levels for a runtime one: the 25 levels loaded around Seyda Neen (3,887 placed meshes) needed 282 meshes and 254 textures, built in 0.59 s in all, with matching screenshots. The cells still come from the importer's levels until step 4.
 4. **The cell builder**: cells spawned from records as they stream in, replacing the pre-built levels. Terrain tiles move here too.
 5. **Actors at runtime**: skinned meshes, body-part assembly and the keyframe sampler (the two risks in §3.1 are prototyped before this step starts).
 6. **Sound and voice at runtime.**

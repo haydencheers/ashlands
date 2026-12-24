@@ -9,6 +9,10 @@
 //   BaseColor = Tex.rgb * lerp(Diffuse, VertexColor.rgb, VertexColorAmount)
 //   Emissive  = Tex.rgb * Emissive
 //   Opacity / OpacityMask = Tex.a * Alpha * lerp(1, VertexColor.a, VertexColorAmount)
+//   ClipValue (scalar, 0.5)      masked only: the alpha cut-off (the mask is shifted so the material clip stays 0.5)
+//
+// The game uses copies of the three mesh masters saved as our own content in /Game/Ashlands/Materials
+// (-run=AshImport -Masters); they contain nothing from the original data and are committed.
 //
 // Terrain master, parameters:
 //   LandTextures (Texture2DArray) every land texture, slot 0 = default

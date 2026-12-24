@@ -132,7 +132,9 @@ void BuildMesh(FBuilder& B, EKind Kind)
 		{
 			B.M->BlendMode = BLEND_Masked;
 			B.M->OpacityMaskClipValue = 0.5f;
-			D->OpacityMask.Connect(0, A);
+			// ClipValue moves the cut-off without overriding the material's own (dynamic instances built at runtime cannot
+			// override base properties): A - ClipValue + 0.5 passes 0.5 exactly when A passes ClipValue.
+			D->OpacityMask.Connect(0, B.Bin<UMaterialExpressionAdd>(B.Bin<UMaterialExpressionSubtract>(A, B.Scalar(TEXT("ClipValue"), 0.5f)), B.Const(0.5f)));
 		}
 		else
 		{

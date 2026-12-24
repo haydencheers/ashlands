@@ -1,6 +1,10 @@
 #include "AshImportCommandlet.h"
 
 #include "AshImporter.h"
+#include "AshMaterials.h"
+#include "Materials/Material.h"
+#include "UObject/Package.h"
+#include "UObject/SavePackage.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshImportCommandlet, Log, All);
 
@@ -14,6 +18,28 @@ UAshImportCommandlet::UAshImportCommandlet()
 
 int32 UAshImportCommandlet::Main(const FString& Params)
 {
+	// -Masters: our own master materials (no original data) into /Game/Ashlands/Materials, which is committed.
+	// The game builds every original material as a dynamic instance of these (docs/architecture.md §3.1).
+	if (FParse::Param(*Params, TEXT("Masters")))
+	{
+		bool bOk = true;
+		for (const auto& [Name, Kind] : {TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshMeshOpaque"), AshMaterials::EKind::Opaque},
+				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshMeshMasked"), AshMaterials::EKind::Masked},
+				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshMeshTranslucent"), AshMaterials::EKind::Translucent}})
+		{
+			const FString PackageName = FString(TEXT("/Game/Ashlands/Materials/")) + Name;
+			UPackage* Package = CreatePackage(*PackageName);
+			Package->MarkAsFullyLoaded();
+			UMaterial* M = AshMaterials::Build(Package, FName(Name), Kind);
+			FSavePackageArgs Args;
+			Args.TopLevelFlags = RF_Public | RF_Standalone;
+			Args.Error = GError;
+			const FString File = FPackageName::LongPackageNameToFilename(PackageName, FPackageName::GetAssetPackageExtension());
+			bOk &= UPackage::SavePackage(Package, M, *File, Args);
+			UE_LOG(LogAshImportCommandlet, Display, TEXT("Master material %s"), *File);
+		}
+		return bOk ? 0 : 1;  // a run of its own: it needs no game data
+	}
 	FAshImporter Importer;
 	FString Error;
 	if (!Importer.Initialize(FAshImportSettings::FromCommandLine(*Params), Error))

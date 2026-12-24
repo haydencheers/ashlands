@@ -34,4 +34,20 @@ ASH_API bool decodeTexture(const std::string& path, const uint8_t* data, size_t 
 
 ASH_API const char* ddsFormatName(DdsFormat f);
 
+// One stored mip level: where its blocks or pixels are in the file.
+struct DdsMip {
+    uint32_t width = 0, height = 0;
+    size_t offset = 0, size = 0;
+};
+// Every stored mip level, largest first. A chain cut short by the end of the file stops at the last whole level
+// (spec/textures.md). False if not even level 0 fits.
+ASH_API bool ddsMips(const uint8_t* data, size_t size, DdsInfo& info, std::vector<DdsMip>& mips, std::string& err);
+
+// Hard-edged alpha (leaves, grass, railings): at most maxMidFraction of the pixels are partly transparent (alpha
+// between 25 and 230). Blended materials on such textures render as cut-outs (docs/importer.md "Materials").
+ASH_API bool isHardAlpha(const Image& img, double maxMidFraction = 0.1);
+
+// Half-size box-filtered copy (each side halved, at least 1), for mip chains of uncompressed textures.
+ASH_API void downsample(const Image& in, Image& out);
+
 }  // namespace ash::image

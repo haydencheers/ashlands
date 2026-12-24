@@ -111,6 +111,7 @@ TEST(dds_every_archived_texture_decodes) {
     REQUIRE_DATA();
     std::map<std::string, size_t> formats;
     size_t files = 0, failures = 0, alpha = 0, mipLevels = 0;
+    size_t mipListMismatch = 0;
     std::vector<uint8_t> bytes;
     std::string err;
     for (const char* name : {"Morrowind.bsa", "Tribunal.bsa", "Bloodmoon.bsa"}) {
@@ -126,6 +127,11 @@ TEST(dds_every_archived_texture_decodes) {
                 continue;
             }
             formats[ddsFormatName(info.format)]++;
+            // The raw mip list (uploaded as-is at runtime) agrees with level-by-level decoding.
+            std::vector<DdsMip> mips;
+            DdsInfo mipInfo;
+            if (!ddsMips(bytes.data(), bytes.size(), mipInfo, mips, err) || mips.size() != info.mipCount) ++mipListMismatch;
+            else if (mips.back().offset + mips.back().size > bytes.size()) ++mipListMismatch;
             for (uint32_t m = 0; m < info.mipCount; ++m) {
                 Image img;
                 if (!decodeDds(bytes.data(), bytes.size(), img, err, m)) {
@@ -141,6 +147,7 @@ TEST(dds_every_archived_texture_decodes) {
     for (auto& [k, v] : formats) std::printf("      %s: %zu\n", k.c_str(), v);
     CHECK_EQ(failures, size_t(0));
     CHECK_EQ(files, size_t(6319));
+    CHECK_EQ(mipListMismatch, size_t(0));
 }
 
 // spec §3: the loose splash screens in Data Files\Splash are TGA and must decode.
@@ -164,4 +171,32 @@ TEST(tga_loose_textures_decode) {
     }
     std::printf("    %zu splash TGA files, %zu failures\n", files, failures);
     CHECK_EQ(failures, size_t(0));
+}
+
+TEST(image_hard_alpha_and_downsample) {
+    Image img;
+    img.width = 4;
+    img.height = 2;
+    img.rgba.assign(4 * 2 * 4, 255);
+    CHECK(!isHardAlpha(img));  // no alpha at all
+    img.hasAlpha = true;
+    for (int i = 0; i < 4; ++i) img.rgba[size_t(i) * 4 + 3] = 0;  // top row clear, bottom solid: a cut-out
+    CHECK(isHardAlpha(img));
+    img.rgba[4 * 4 + 3] = 128;  // one soft pixel in eight: 12.5% > 10%
+    CHECK(!isHardAlpha(img));
+
+    Image half;
+    downsample(img, half);
+    CHECK_EQ(half.width, 2u);
+    CHECK_EQ(half.height, 1u);
+    // Left 2x2 block: alphas 0, 0, 128, 255 -> (383 + 2) / 4 = 96.
+    CHECK_EQ(int(half.rgba[3]), 96);
+    CHECK(half.hasAlpha);
+    Image one;
+    downsample(half, one);
+    const int keep = one.rgba[3];
+    downsample(one, one);  // in place: 1x1 stays 1x1 with the same pixel
+    CHECK_EQ(int(one.rgba[3]), keep);
+    CHECK_EQ(one.width, 1u);
+    CHECK_EQ(one.height, 1u);
 }

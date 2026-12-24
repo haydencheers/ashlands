@@ -6,6 +6,6 @@ public class AshRuntime : ModuleRules
 	public AshRuntime(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "Slate", "SlateCore", "AshFormats", "MoviePlayer" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "Slate", "SlateCore", "AshFormats", "MoviePlayer", "MeshDescription", "StaticMeshDescription", "RenderCore", "RHI", "PhysicsCore" });
 	}
 }

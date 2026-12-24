@@ -277,3 +277,62 @@ bool decodeTexture(const std::string& path, const uint8_t* d, size_t n, Image& o
 }
 
 }  // namespace ash::image
+
+namespace ash::image {
+
+bool ddsMips(const uint8_t* d, size_t n, DdsInfo& info, std::vector<DdsMip>& mips, std::string& err) {
+    mips.clear();
+    if (!readDdsInfo(d, n, info, err)) return false;
+    size_t off = info.dataOffset;
+    uint32_t w = info.width, h = info.height;
+    for (uint32_t m = 0; m < info.mipCount; ++m) {
+        const size_t need = mipSize(info.format, w, h);
+        if (need == 0 || off + need > n) break;
+        mips.push_back({w, h, off, need});
+        off += need;
+        if (w == 1 && h == 1) break;
+        w = std::max(1u, w / 2);
+        h = std::max(1u, h / 2);
+    }
+    if (mips.empty()) {
+        err = "DDS data truncated";
+        return false;
+    }
+    return true;
+}
+
+bool isHardAlpha(const Image& img, double maxMidFraction) {
+    if (!img.hasAlpha) return false;
+    const size_t count = size_t(img.width) * img.height;
+    size_t mid = 0;
+    for (size_t i = 0; i < count; ++i) {
+        const uint8_t a = img.rgba[i * 4 + 3];
+        if (a > 24 && a < 231) ++mid;
+    }
+    return count && double(mid) / double(count) < maxMidFraction;
+}
+
+void downsample(const Image& in, Image& result) {
+    Image out;  // built apart, so in and result may be the same image
+    out.width = std::max(1u, in.width / 2);
+    out.height = std::max(1u, in.height / 2);
+    out.rgba.assign(size_t(out.width) * out.height * 4, 0);
+    out.hasAlpha = false;
+    for (uint32_t y = 0; y < out.height; ++y)
+        for (uint32_t x = 0; x < out.width; ++x) {
+            uint32_t sum[4] = {0, 0, 0, 0}, taps = 0;
+            for (uint32_t dy = 0; dy < 2; ++dy)
+                for (uint32_t dx = 0; dx < 2; ++dx) {
+                    const uint32_t sx = std::min(in.width - 1, x * 2 + dx), sy = std::min(in.height - 1, y * 2 + dy);
+                    const uint8_t* p = &in.rgba[(size_t(sy) * in.width + sx) * 4];
+                    for (int c = 0; c < 4; ++c) sum[c] += p[c];
+                    ++taps;
+                }
+            uint8_t* q = &out.rgba[(size_t(y) * out.width + x) * 4];
+            for (int c = 0; c < 4; ++c) q[c] = uint8_t((sum[c] + taps / 2) / taps);
+            if (q[3] != 255) out.hasAlpha = true;
+        }
+    result = std::move(out);
+}
+
+}  // namespace ash::image

@@ -81,6 +81,8 @@ public:
 	UAshSoundWave* Sound(const FString& SoundPath, bool bLoop = false, float Volume = 1.f);
 	void ConvertAll();
 	const FAshActorAsset& Actor(const ash::esm::BaseObject& Base);
+	// The player's arms in first person (AshFirstPerson.h); Key names race, sex and what is worn.
+	const FAshActorAsset& FirstPersonArms(const ash::esm::BaseObject& Who, const FString& Key);
 	UAshClip* Clip(const std::string& SkeletonModel, const char* ClipName, bool bWhole = false, const char* Sub = nullptr, float* OutSpeed = nullptr, float* OutHitTime = nullptr);
 	const ash::esm::WorldDatabase* Records() const;
 	struct FStats { int32 Textures = 0, MissingTextures = 0, Materials = 0, Meshes = 0, EmptyMeshes = 0, FailedMeshes = 0, TerrainCells = 0; double Seconds = 0; };

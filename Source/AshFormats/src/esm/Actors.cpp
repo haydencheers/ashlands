@@ -117,6 +117,28 @@ NpcLook resolveNpc(const WorldDatabase& db, const BaseObject& npc, std::vector<s
     return look;
 }
 
+NpcLook resolveFirstPerson(const WorldDatabase& db, const BaseObject& npc) {
+    NpcLook look = resolveNpc(db, npc);
+    look.skeleton = look.beast ? "base_animkna.1st.nif" : "base_anim.1st.nif";
+    std::vector<ActorPart> arms;
+    for (ActorPart& part : look.parts) {
+        const bool arm = part.slot == SlotRightHand || part.slot == SlotLeftHand || part.slot == SlotRightWrist ||
+                         part.slot == SlotLeftWrist || (part.slot >= SlotRightForearm && part.slot <= SlotLeftUpperArm);
+        if (!arm) continue;
+        // Hands are named "..._hands.1st" where the body part is "..._hand" or "..._hands".
+        std::string base = toLowerAscii(part.bodyPart);
+        const BaseObject* own = db.findBase(base + ".1st");
+        if (!own) own = db.findBase(base + "s.1st");
+        if (own && !own->model.empty()) {
+            part.bodyPart = own->id;
+            part.model = own->model;
+        }
+        arms.push_back(std::move(part));
+    }
+    look.parts = std::move(arms);
+    return look;
+}
+
 const BaseObject* resolveLeveledCreature(const WorldDatabase& db, const BaseObject& list) {
     const BaseObject* cur = &list;
     for (int depth = 0; depth < 16 && cur; ++depth) {

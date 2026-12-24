@@ -36,6 +36,7 @@ public:
 	UAshPoseComponent();
 	void Play(UAshClip* Clip, bool bLoop);
 	void Seek(float Seconds);
+	bool bSilent = false;  // no footstep or other sounds from the clip's keys
 	float GetTime() const { return Time; }
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 

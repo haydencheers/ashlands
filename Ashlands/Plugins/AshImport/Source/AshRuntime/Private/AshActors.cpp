@@ -86,7 +86,7 @@ void UAshPoseComponent::Pose()
 
 void UAshPoseComponent::FireNotifies(float From, float To)
 {
-	const AActor* Owner = GetOwner();
+	const AActor* Owner = bSilent ? nullptr : GetOwner();
 	const UAshSoundGenComponent* Gen = Owner ? Owner->FindComponentByClass<UAshSoundGenComponent>() : nullptr;
 	if (!Gen) return;
 	for (const UAshClip::FNotify& N : Current->Notifies)
@@ -337,7 +337,20 @@ UAshClip* UAshAssetSubsystem::Clip(const std::string& SkeletonModel, const char*
 
 	float T0 = -1.f, T1 = -1.f, THit = -1.f;
 	const FString Group = ActorsFromUtf8(ClipName);
-	if (Sub)
+	if (Sub && FString(Sub).Contains(TEXT("|")))
+	{
+		// A stretch between two keys of a group: "<from>|<to>".
+		FString From, To;
+		ActorsFromUtf8(Sub).Split(TEXT("|"), &From, &To);
+		for (const ash::nif::AnimEvent& E : Anim.events)
+		{
+			if (!ActorsFromUtf8(E.group).Equals(Group, ESearchCase::IgnoreCase)) continue;
+			const FString Ev = ActorsFromUtf8(E.event);
+			if (T0 < 0.f && Ev.Equals(From, ESearchCase::IgnoreCase)) T0 = E.time;
+			else if (T0 >= 0.f && Ev.Equals(To, ESearchCase::IgnoreCase)) { T1 = E.time; break; }
+		}
+	}
+	else if (Sub)
 	{
 		// Attack inside a weapon group (spec/nif.md §12.1): "<Sub> Start" .. "<Sub> Small Follow Stop".
 		const FString S = ActorsFromUtf8(Sub);
@@ -450,6 +463,34 @@ const FAshActorAsset& UAshAssetSubsystem::Actor(const ash::esm::BaseObject& Base
 		Builder.setSkeleton(Nif, Base.model);
 		Builder.addMeshes(Nif, {}, Base.model);
 		if (Base.actor) Out.Scale = FVector(Base.actor->scale);
+	}
+	Out.Mesh = BuildSkinnedMesh(Builder.build());
+	return Out;
+}
+
+const FAshActorAsset& UAshAssetSubsystem::FirstPersonArms(const ash::esm::BaseObject& Who, const FString& Key)
+{
+	const FString Name = TEXT("1st:") + Key.ToLower();
+	if (const FAshActorAsset* Found = Actors.Find(Name)) return *Found;
+	FAshActorAsset& Out = Actors.Add(Name);
+	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
+	const ash::esm::WorldDatabase* Db = Records();
+	if (!Data || !Data->IsOwned() || !Db) return Out;
+	const ash::esm::NpcLook Look = ash::esm::resolveFirstPerson(*Db, Who);
+	ash::nif::NifFile SkelNif;
+	if (Look.parts.empty() || !ActorsLoadNif(*Data, Look.skeleton, SkelNif)) return Out;
+	ash::nif::SkinnedModelBuilder Builder;
+	Builder.setSkeleton(SkelNif, Look.skeleton);
+	Out.Skeleton = Look.skeleton;
+	for (const ash::esm::ActorPart& Part : Look.parts)
+	{
+		ash::nif::NifFile PartNif;
+		if (!ActorsLoadNif(*Data, Part.model, PartNif)) continue;
+		ash::nif::SkinnedModelBuilder::AddOptions O;
+		O.attachBone = Part.node;
+		O.mirrorX = Part.left;
+		O.shapePrefix = std::string("Tri ") + Part.node;
+		Builder.addMeshes(PartNif, O, Part.model);
 	}
 	Out.Mesh = BuildSkinnedMesh(Builder.build());
 	return Out;

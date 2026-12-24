@@ -1,0 +1,45 @@
+// The player's own arms and weapon as seen in first person: the original first-person skeleton (base_anim.1st.nif),
+// the body's arm parts with what is worn on them, and the original clips for the weapon in hand.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "AshFirstPerson.generated.h"
+
+class AAshPlayerCharacter;
+class UAshPoseComponent;
+class UAshClip;
+class UStaticMeshComponent;
+namespace ash::esm { struct BaseObject; }
+
+// What the combat rules say the arms are doing this frame.
+struct FAshArmsState
+{
+	bool bReady = false;                           // weapon or fists drawn
+	const ash::esm::BaseObject* Weapon = nullptr;  // null: bare hands
+	float WindUp = -1.f;                           // 0..1 while the attack is held back
+	float Swing = -1.f;                            // seconds since release, while the swing plays
+	float HitAt = 0.14f, SwingEnd = 0.32f;
+	uint8 Attack = 0;                              // ash::combat::AttackType: chop, slash, thrust
+};
+
+UCLASS()
+class ASHRUNTIME_API UAshFirstPersonComponent : public UActorComponent
+{
+	GENERATED_BODY()
+public:
+	void Update(const FAshArmsState& State, float DeltaTime);
+
+private:
+	bool Build(const ash::esm::BaseObject* Weapon);
+	void FollowEye();
+	void PlayOnce(UAshClip* Clip, bool bLoop);
+	UAshClip* Find(const FString& Group, const FString& Range = FString());
+
+	UPROPERTY() TObjectPtr<UAshPoseComponent> Arms;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Held;
+	UPROPERTY() TObjectPtr<UAshClip> Playing;
+	FString Look, HeldModel, Skeleton;
+	float EquipLeft = 0.f;
+	bool bWasReady = false;
+};

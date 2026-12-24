@@ -1,4 +1,6 @@
 #include "AshCombat.h"
+
+#include "AshFirstPerson.h"
 #include "AshAssets.h"
 #include "AshCells.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -37,6 +39,11 @@
 #include "ash/esm/WorldDatabase.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshFight, Log, All);
+
+namespace
+{
+constexpr float kSwingHit = 0.14f, kSwingEnd = 0.32f;  // seconds after release (I)
+}
 
 // ---- HUD ----------------------------------------------------------------------------------------------------
 
@@ -358,6 +365,17 @@ void UAshCombatSubsystem::AttackPressed()
 	WindUp = 0.f;
 }
 
+uint8 UAshCombatSubsystem::AttackFromMovement() const
+{
+	UWorld* W = GetGameInstance()->GetWorld();
+	if (APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr)
+	{
+		if (PC->IsInputKeyDown(EKeys::A) || PC->IsInputKeyDown(EKeys::D)) return uint8(ash::combat::AttackType::Slash);
+		if (PC->IsInputKeyDown(EKeys::W)) return uint8(ash::combat::AttackType::Thrust);
+	}
+	return uint8(ash::combat::AttackType::Chop);
+}
+
 void UAshCombatSubsystem::AttackReleased()
 {
 	if (!bWindingUp) return;
@@ -367,13 +385,7 @@ void UAshCombatSubsystem::AttackReleased()
 	// A full wind-up takes 0.6 s at weapon speed 1 (I); a tap still swings at a quarter.
 	PendingSwing = FMath::Clamp(WindUp * Speed / 0.6f, 0.25f, 1.f);
 	// The attack follows the movement, as in the original: forward thrust, sideways slash, otherwise chop.
-	PendingType = uint8(ash::combat::AttackType::Chop);
-	UWorld* W = GetGameInstance()->GetWorld();
-	if (APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr)
-	{
-		if (PC->IsInputKeyDown(EKeys::A) || PC->IsInputKeyDown(EKeys::D)) PendingType = uint8(ash::combat::AttackType::Slash);
-		else if (PC->IsInputKeyDown(EKeys::W)) PendingType = uint8(ash::combat::AttackType::Thrust);
-	}
+	PendingType = AttackFromMovement();
 	ash::combat::Stats& S = PlayerStats();
 	S.fatigue = FMath::Max(0.f, S.fatigue - ash::combat::swingFatigueCost(S, Wp, PendingSwing));
 	SwingTime = 0.f;
@@ -424,109 +436,26 @@ void UAshCombatSubsystem::LandPlayerSwing()
 	DeliverHit(PC->GetPawn(), Best->GetOwner(), H.damage, H.fatigueDamage, H.knockdown, Wp);
 }
 
-// Bare hands: simple stand-in fists and forearms of our own, until first-person arms are built from the character's
-// body (docs/features.md, animation). The right one strikes.
-void UAshCombatSubsystem::UpdateViewFists(AAshPlayerCharacter* P, bool bShow, const FVector* Grip)
-{
-	if (ViewFists.Num() && (!ViewFists[0] || ViewFists[0]->GetOwner() != P)) ViewFists.Reset();  // a new place, a new pawn
-	if (!ViewFists.Num())
-	{
-		if (!bShow && !Grip) return;
-		UStaticMesh* Ball = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-		UStaticMesh* Rod = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-		UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-		if (!Ball || !Rod) return;
-		for (int32 I = 0; I < 4; ++I)  // right fist, right forearm, left fist, left forearm
-		{
-			const bool bFist = I % 2 == 0;
-			UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(P);
-			C->SetStaticMesh(bFist ? Ball : Rod);
-			C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			C->SetCastShadow(false);
-			C->SetupAttachment(P->Camera);
-			C->RegisterComponent();
-			if (Base)
-				if (UMaterialInstanceDynamic* M = C->CreateDynamicMaterialInstance(0, Base))
-					M->SetVectorParameterValue(TEXT("Color"), bFist ? FLinearColor(0.09f, 0.045f, 0.028f) : FLinearColor(0.035f, 0.022f, 0.015f));
-			ViewFists.Add(C);
-		}
-	}
-	const float Draw = bShow && bWindingUp ? FMath::Clamp(WindUp / 0.6f, 0.f, 1.f) : 0.f;
-	const float Punch = bShow && SwingTime >= 0.f ? FMath::Sin(FMath::Clamp(SwingTime / 0.32f, 0.f, 1.f) * PI) : 0.f;
-	for (int32 I = 0; I < ViewFists.Num(); ++I)
-	{
-		UStaticMeshComponent* C = ViewFists[I];
-		if (!C) continue;
-		const bool bFist = I % 2 == 0, bRight = I < 2;
-		const float Side = bRight ? 1.f : -1.f;
-		FVector Hand(40.f, 17.f * Side, -18.f);
-		if (bRight && Grip) Hand = *Grip + FVector(-2.f, 0.5f, -3.f);  // closed round the grip, following the weapon
-		else if (bRight) Hand += FVector(-9.f, 3.f, 1.f) * Draw + FVector(20.f, -11.f, 7.f) * Punch;
-		const FVector Elbow(14.f, 28.f * Side, -38.f);
-		if (bFist)
-		{
-			C->SetRelativeLocationAndRotation(Hand, FRotator(0.f, -8.f * Side, 0.f));
-			C->SetRelativeScale3D(FVector(0.085f, 0.06f, 0.065f));
-		}
-		else
-		{
-			const FVector Arm = Hand - Elbow;
-			C->SetRelativeLocationAndRotation(Elbow + Arm * 0.45f, FRotationMatrix::MakeFromZ(Arm).Rotator());
-			C->SetRelativeScale3D(FVector(0.048f, 0.048f, float(Arm.Size()) * 0.009f));
-		}
-		C->SetVisibility(bShow || (bRight && Grip));
-	}
-}
-
 void UAshCombatSubsystem::UpdateViewWeapon(float DeltaTime)
 {
 	UWorld* W = GetGameInstance()->GetWorld();
 	AAshPlayerCharacter* P = W ? Cast<AAshPlayerCharacter>(ThePlayer(W)) : nullptr;
-	if (!P || !P->Camera) return;
-	const ash::esm::BaseObject* Wp = EquippedWeapon();
-	const FString Id = Wp ? FightUtf8(Wp->id) : FString();
-	if (!ViewWeapon || ViewWeapon->GetOwner() != P || Id != ViewWeaponId)
+	if (!P) return;
+	if (!ViewArms || ViewArms->GetOwner() != P)  // a new place, a new pawn
 	{
-		if (ViewWeapon && ViewWeapon->GetOwner() == P) ViewWeapon->DestroyComponent();
-		ViewWeapon = nullptr;
-		ViewWeaponId = Id;
-		if (UStaticMesh* SM = Wp ? ItemMesh(P, FightUtf8(Wp->model)) : nullptr)
-		{
-			ViewWeapon = NewObject<UStaticMeshComponent>(P, TEXT("ViewWeapon"));
-			ViewWeapon->SetStaticMesh(SM);
-			ViewWeapon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			ViewWeapon->SetCastShadow(false);
-			ViewWeapon->SetupAttachment(P->Camera);
-			ViewWeapon->RegisterComponent();
-		}
+		ViewArms = NewObject<UAshFirstPersonComponent>(P);
+		ViewArms->RegisterComponent();
 	}
-	if (!ViewWeapon)
-	{
-		UpdateViewFists(P, !Wp && bWeaponReady && !bPlayerDead, nullptr);
-		return;
-	}
-	ViewWeapon->SetVisibility(bWeaponReady && !bPlayerDead);
-	// Held low on the right, blade up and forward; the wind-up draws it back, the swing sweeps it (remaster, I).
-	FVector Loc(42.f, 17.f, -15.f);
-	// Rot is the aim in the camera's frame (pitch up, yaw left-right); weapon models lie along their -Y axis (O: the
-	// iron dagger), turned to point forward first.
-	FRotator Rot(38.f, -14.f, 0.f);
-	if (bWindingUp)
-	{
-		const float A = FMath::Clamp(WindUp / 0.6f, 0.f, 1.f);
-		Loc += FVector(-8.f, 4.f, 6.f) * A;
-		Rot += FRotator(25.f, 15.f, 0.f) * A;
-	}
-	else if (SwingTime >= 0.f)
-	{
-		const float U = FMath::Clamp(SwingTime / 0.32f, 0.f, 1.f);
-		const float S = FMath::Sin(U * PI);
-		if (PendingType == uint8(ash::combat::AttackType::Thrust)) Loc += FVector(30.f, -10.f, 6.f) * S;
-		else if (PendingType == uint8(ash::combat::AttackType::Slash)) { Rot += FRotator(-20.f, -80.f * U + 30.f, 0.f) * 1.f; Loc += FVector(10.f, -24.f * U, 4.f) * S; }
-		else { Rot += FRotator(-90.f * U + 20.f, 0.f, 0.f); Loc += FVector(10.f, -8.f, -8.f * U) * S; }
-	}
-	ViewWeapon->SetRelativeLocationAndRotation(Loc, FQuat(Rot) * FQuat(FRotator(0.f, 90.f, 0.f)));
-	UpdateViewFists(P, false, bWeaponReady && !bPlayerDead ? &Loc : nullptr);
+	FAshArmsState S;
+	S.bReady = bWeaponReady && !bPlayerDead;
+	S.Weapon = EquippedWeapon();
+	S.WindUp = bWindingUp ? FMath::Clamp(WindUp / 0.6f, 0.f, 1.f) : -1.f;
+	S.Swing = SwingTime;
+	S.HitAt = kSwingHit;
+	S.SwingEnd = kSwingEnd;
+	// While winding up the attack is not chosen yet: show the one the movement keys would give.
+	S.Attack = bWindingUp ? AttackFromMovement() : PendingType;
+	ViewArms->Update(S, DeltaTime);
 }
 
 // ---- Crime --------------------------------------------------------------------------------------------------
@@ -675,8 +604,8 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 	if (SwingTime >= 0.f)
 	{
 		SwingTime += DeltaTime;
-		if (!bSwingLanded && SwingTime >= 0.14f) LandPlayerSwing();
-		if (SwingTime >= 0.32f) SwingTime = -1.f;
+		if (!bSwingLanded && SwingTime >= kSwingHit) LandPlayerSwing();
+		if (SwingTime >= kSwingEnd) SwingTime = -1.f;
 	}
 	UpdateViewWeapon(DeltaTime);
 	ScanForArrest(DeltaTime);

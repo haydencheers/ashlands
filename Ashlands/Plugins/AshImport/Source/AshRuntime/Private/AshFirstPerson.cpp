@@ -1,0 +1,178 @@
+#include "AshFirstPerson.h"
+
+#include "AshActors.h"
+#include "AshAssets.h"
+#include "AshCharacter.h"
+#include "AshCombat.h"
+#include "AshInventory.h"
+#include "AshPlayer.h"
+#include "Camera/CameraComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/GameInstance.h"
+#include "ash/character/Character.h"
+#include "ash/esm/Actors.h"
+
+namespace
+{
+// The clip name suffix and attack group of a weapon (WPDT type, spec/esm.md). Ranged weapons have no rules yet and
+// are held like one-handed ones.
+void WeaponClips(const ash::esm::BaseObject* Weapon, FString& Suffix, FString& Group)
+{
+	Suffix = TEXT("hh");
+	Group = TEXT("HandToHand");
+	if (!Weapon || !Weapon->weapon) return;
+	switch (Weapon->weapon->type)
+	{
+	case 2: case 4: case 8: Suffix = TEXT("2c"); Group = TEXT("WeaponTwoHand"); break;
+	case 5: case 6: Suffix = TEXT("2w"); Group = TEXT("WeaponTwoWide"); break;
+	default: Suffix = TEXT("1h"); Group = TEXT("WeaponOneHand"); break;
+	}
+}
+}  // namespace
+
+UAshClip* UAshFirstPersonComponent::Find(const FString& Group, const FString& Range)
+{
+	UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(this);
+	if (!Assets) return nullptr;
+	return Assets->Clip(TCHAR_TO_UTF8(*Skeleton), TCHAR_TO_UTF8(*Group), false, Range.IsEmpty() ? nullptr : TCHAR_TO_UTF8(*Range));
+}
+
+void UAshFirstPersonComponent::PlayOnce(UAshClip* Clip, bool bLoop)
+{
+	if (!Clip || Clip == Playing) return;
+	Playing = Clip;
+	Arms->Play(Clip, bLoop);
+}
+
+bool UAshFirstPersonComponent::Build(const ash::esm::BaseObject* Weapon)
+{
+	AAshPlayerCharacter* P = Cast<AAshPlayerCharacter>(GetOwner());
+	UGameInstance* GI = P ? P->GetGameInstance() : nullptr;
+	UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(this);
+	UAshCharacterSubsystem* Character = GI ? GI->GetSubsystem<UAshCharacterSubsystem>() : nullptr;
+	const UAshInventorySubsystem* Inventory = GI ? GI->GetSubsystem<UAshInventorySubsystem>() : nullptr;
+	if (!P || !P->Camera || !Assets || !Character || !Inventory) return false;
+
+	// The player as an NPC record: race, sex and what is worn.
+	const ash::character::Character& Pc = Character->Pc();
+	ash::esm::BaseObject Me;
+	Me.id = "player";
+	Me.type = ash::esm::BaseType::Npc;
+	Me.actor.emplace();
+	Me.actor->race = Pc.race;
+	if (Pc.female) Me.actor->flags |= ash::esm::kNpcFemale;
+	FString Wanted = FString(UTF8_TO_TCHAR(Pc.race.c_str())) + (Pc.female ? TEXT("/f") : TEXT("/m"));
+	for (const auto& [Slot, Id] : Inventory->Equipped)
+	{
+		if (Slot == TEXT("weapon")) continue;
+		Me.actor->inventory.emplace_back(1, std::string(TCHAR_TO_UTF8(*Id)));
+		Wanted += TEXT("/") + Id;
+	}
+	if (Wanted != Look || !Arms)
+	{
+		Look = Wanted;
+		if (Arms) Arms->DestroyComponent();
+		if (Held) Held->DestroyComponent();
+		Arms = nullptr;
+		Held = nullptr;
+		Playing = nullptr;
+		HeldModel.Reset();
+		const FAshActorAsset& Asset = Assets->FirstPersonArms(Me, Wanted);
+		if (!Asset.Mesh) return false;
+		Skeleton = UTF8_TO_TCHAR(Asset.Skeleton.c_str());
+		Arms = NewObject<UAshPoseComponent>(P);
+		Arms->bSilent = true;  // the player's own footsteps and swishes are played elsewhere
+		Arms->SetSkinnedAssetAndUpdate(Asset.Mesh);
+		Arms->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Arms->SetCastShadow(false);
+		Arms->SetBoundsScale(4.f);
+		Arms->SetupAttachment(P->Camera);
+		Arms->RegisterComponent();
+		PlayOnce(Find(TEXT("Idle")), true);
+		FollowEye();
+	}
+	const FString Model = Weapon ? FString(UTF8_TO_TCHAR(Weapon->model.c_str())) : FString();
+	if (Arms && Model != HeldModel)
+	{
+		if (Held) Held->DestroyComponent();
+		Held = nullptr;
+		HeldModel = Model;
+		if (UStaticMesh* Mesh = Weapon ? UAshCombatSubsystem::ItemMesh(P, Model) : nullptr)
+		{
+			Held = NewObject<UStaticMeshComponent>(P);
+			Held->SetStaticMesh(Mesh);
+			Held->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Held->SetCastShadow(false);
+			Held->SetupAttachment(Arms, TEXT("Weapon Bone"));
+			Held->RegisterComponent();
+		}
+	}
+	return Arms != nullptr;
+}
+
+void UAshFirstPersonComponent::FollowEye()
+{
+	// The skeleton carries the eye point, and the clips move the body about it. The model faces 90 degrees away from
+	// an Unreal camera.
+	const FQuat Turn(FRotator(0.f, 90.f, 0.f));
+	const FVector Eye = Arms->GetBoneIndex(TEXT("Camera")) != INDEX_NONE ? Arms->GetBoneLocationByName(TEXT("Camera"), EBoneSpaces::ComponentSpace) : FVector(0.f, 0.f, 165.f);
+	Arms->SetRelativeLocationAndRotation(-Turn.RotateVector(Eye), Turn);
+}
+
+void UAshFirstPersonComponent::Update(const FAshArmsState& State, float DeltaTime)
+{
+	if (!State.bReady)
+	{
+		if (Arms) Arms->SetVisibility(false, true);
+		bWasReady = false;
+		return;
+	}
+	if (!Build(State.Weapon)) return;
+	Arms->SetVisibility(true, true);
+	FString Suffix, Group;
+	WeaponClips(State.Weapon, Suffix, Group);
+	const TCHAR* Sub = State.Attack == 1 ? TEXT("Slash") : State.Attack == 2 ? TEXT("Thrust") : TEXT("Chop");
+	auto Range = [Sub](const TCHAR* From, const TCHAR* To) { return FString::Printf(TEXT("%s %s|%s %s"), Sub, From, Sub, To); };
+	auto Scrub = [this](UAshClip* Clip, float U) {
+		if (!Clip) return;
+		PlayOnce(Clip, false);
+		Arms->Seek(FMath::Clamp(U, 0.f, 1.f) * Clip->Length);
+	};
+
+	if (!bWasReady)
+	{
+		bWasReady = true;
+		if (UAshClip* Draw = Find(Group, TEXT("Equip Start|Equip Stop")))
+		{
+			Playing = nullptr;
+			PlayOnce(Draw, false);
+			EquipLeft = Draw->Length;
+		}
+	}
+	if (State.WindUp >= 0.f)
+	{
+		EquipLeft = 0.f;
+		Scrub(Find(Group, Range(TEXT("Start"), TEXT("Max Attack"))), State.WindUp);
+	}
+	else if (State.Swing >= 0.f)
+	{
+		EquipLeft = 0.f;
+		if (State.Swing < State.HitAt) Scrub(Find(Group, Range(TEXT("Max Attack"), TEXT("Hit"))), State.Swing / State.HitAt);
+		else Scrub(Find(Group, Range(TEXT("Small Follow Start"), TEXT("Small Follow Stop"))), (State.Swing - State.HitAt) / (State.SwingEnd - State.HitAt));
+	}
+	else if ((EquipLeft -= DeltaTime) <= 0.f)
+	{
+		// Standing, walking or running, by how the player moves relative to where they look.
+		const AAshPlayerCharacter* P = CastChecked<AAshPlayerCharacter>(GetOwner());
+		const FVector V = P->Camera->GetComponentRotation().UnrotateVector(P->GetVelocity());
+		UAshClip* Clip = nullptr;
+		if (V.Size2D() > 20.f)
+		{
+			const TCHAR* Way = FMath::Abs(V.X) >= FMath::Abs(V.Y) ? (V.X >= 0.f ? TEXT("Forward") : TEXT("Back")) : (V.Y >= 0.f ? TEXT("Right") : TEXT("Left"));
+			Clip = Find(FString(V.Size2D() > 320.f ? TEXT("Run") : TEXT("Walk")) + Way + Suffix);
+		}
+		if (!Clip) Clip = Find(TEXT("Idle") + Suffix);
+		PlayOnce(Clip, true);
+	}
+	FollowEye();
+}

@@ -269,7 +269,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 |---|---|---|---|
 | Shared humanoid skeleton and animation (base_anim) | done | | Importer clips (→ runtime sampler, step 5) |
 | Female and beast variants (base_anim_female, base_animkna) | partial | | Beast via the same rule; female uses male clips |
-| First-person animation files (.1st) | missing | | |
+| First-person animation files (.1st) | done | | `AshFirstPerson.cpp`: idle, walk, run, equip and the three attacks |
 | Per-NPC/creature extra animation file; creatures own skeleton and .kf | partial | | Creatures done; NPC extra file missing |
 | Werewolf skeleton and animations | missing | | |
 | Groups bounded by text keys; loop start/stop | done | 2,077 loop keys | Clip ranges |
@@ -314,7 +314,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | PlayGroup / LoopGroup with start modes | missing | ×104 / ×6 | |
 | SkipAnim | missing | ×0 | |
 | Animation timing continues off-screen | partial | | Components tick when the cell is loaded |
-| First-person arms and held items with 1st-person animation | missing | | View weapon is a static mesh low right (`AshCombat.cpp`) |
+| First-person arms and held items with 1st-person animation | partial | | Original arms and weapon (`AshFirstPerson.cpp`); no torch, lockpick, bow or spell poses yet |
 | Switching 1st/3rd person keeps animation state | missing | | No third person |
 | NPC body assembly from BODY parts (head … feet, tail, 1st-person parts) | partial | 1,387 BODY | Done for 3rd person at import (→ runtime, step 5); no 1st-person parts |
 | Race and sex choose skin parts; female falls back to male | done | | `resolveNpc` |

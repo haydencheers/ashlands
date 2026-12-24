@@ -48,6 +48,10 @@ struct NpcLook {
 // inventory (spec/nif.md §11.3). Warnings name missing records.
 ASH_API NpcLook resolveNpc(const WorldDatabase& db, const BaseObject& npc, std::vector<std::string>* warnings = nullptr);
 
+// The same actor as seen through their own eyes: only the arms and hands, on the first-person skeleton, with the
+// ".1st" body part wherever there is one.
+ASH_API NpcLook resolveFirstPerson(const WorldDatabase& db, const BaseObject& npc);
+
 // Footstep sounds of an NPC (spec/esm.md §4.11, I): armour boots (AODT type 5) in the inventory give their weight
 // class from GMST iBootsWeight × fLightMaxMod / fMedMaxMod; otherwise bare feet. Returns SOUN IDs.
 enum class FootstepClass { Bare, Light, Medium, Heavy };

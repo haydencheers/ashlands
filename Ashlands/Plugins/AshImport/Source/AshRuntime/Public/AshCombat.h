@@ -96,16 +96,14 @@ private:
 	bool bResisting = false;          // the player chose to resist: no more talk until the bounty is gone
 	float HitFlash = 0.f;
 
-	UPROPERTY() TObjectPtr<UStaticMeshComponent> ViewWeapon;
-	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> ViewFists;
-	void UpdateViewFists(class AAshPlayerCharacter* P, bool bShow, const FVector* Grip);
-	FString ViewWeaponId;
+	UPROPERTY() TObjectPtr<class UAshFirstPersonComponent> ViewArms;
 	TSharedPtr<SAshHud> Hud;
 	TSharedPtr<class SWidget> HudWidget;
 	TWeakObjectPtr<UWorld> HudWorld;
 
 	void EnsureHud();
 	void UpdateViewWeapon(float DeltaTime);
+	uint8 AttackFromMovement() const;
 	void LandPlayerSwing();
 	void PlayerTakeHit(AActor* From, float Damage, float FatigueDamage);
 	void PlayerDies();

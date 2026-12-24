@@ -70,5 +70,5 @@ is gone.
   removing that bought more than a cache would for now. See architecture.md §6.
 - **The converter is gone** (2026-12-25, as you asked), with the code that loaded its output and about 4 GB of
   converted files. The game reads only your original files.
-- **Your hands are stand-ins**: plain shapes holding the weapon. The real first-person arms and their animations
-  come with the animation milestone.
+- **First-person arms** are now the original ones: your race and sex, worn gloves and sleeves, and the original
+  animations for drawing, walking and attacking. Please check how the dagger sits and how each attack reads.

@@ -316,6 +316,39 @@ TEST(npcs_resolve_and_assemble) {
     CHECK(missingFiles < npcs / 100);
 }
 
+// First person: only arm slots, and every character gets hands made for it.
+TEST(npc_first_person_arms) {
+    REQUIRE_DATA();
+    Archives ar;
+    size_t npcs = 0, noHands = 0, otherSlots = 0, missing = 0;
+    std::map<std::string, bool> present;
+    for (const auto& [k, b] : db().baseObjects()) {
+        if (b.type != ash::esm::BaseType::Npc) continue;
+        ++npcs;
+        const auto look = ash::esm::resolveFirstPerson(db(), b);
+        bool hands = false;
+        for (const auto& p : look.parts) {
+            const bool arm = p.slot == ash::esm::SlotRightHand || p.slot == ash::esm::SlotLeftHand ||
+                             p.slot == ash::esm::SlotRightWrist || p.slot == ash::esm::SlotLeftWrist ||
+                             (p.slot >= ash::esm::SlotRightForearm && p.slot <= ash::esm::SlotLeftUpperArm);
+            otherSlots += !arm;
+            hands |= p.slot == ash::esm::SlotRightHand;
+            const std::string key = BsaArchive::normalize("meshes\\" + p.model);
+            auto it = present.find(key);
+            if (it == present.end()) {
+                NifFile n;
+                it = present.emplace(key, ar.load(key, n)).first;
+            }
+            missing += !it->second;
+        }
+        noHands += !hands;
+    }
+    std::printf("    %zu NPCs: %zu without hands, %zu missing meshes\n", npcs, noHands, missing);
+    CHECK_EQ(otherSlots, size_t(0));
+    CHECK(noHands < npcs / 100);
+    CHECK(missing < npcs / 100);
+}
+
 // docs/importer.md "Actors": stored actor heights relative to the terrain under them (exteriors, actors over
 // terrain only). Diagnostic for the ground-snapping rule; also checks GroundQuery against a known surface.
 TEST(actor_heights_vs_terrain) {

@@ -292,13 +292,22 @@ void UAshMagicSubsystem::Tick(float DeltaTime)
 		const FVector From = B.Actor->GetActorLocation(), To = From + B.Velocity * DeltaTime;
 		B.Age += DeltaTime;
 		FHitResult Hit;
-		FCollisionQueryParams Q(TEXT("AshBolt"), false, PC->GetPawn());
+		FCollisionQueryParams Q(TEXT("AshBolt"), false, B.Caster.IsValid() ? B.Caster.Get() : static_cast<AActor*>(PC->GetPawn()));
 		Q.AddIgnoredActor(B.Actor);
 		const bool bHit = W->SweepSingleByChannel(Hit, From, To, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(15.f), Q);
 		if (!bHit && B.Age < kBoltLife) { B.Actor->SetActorLocation(To); continue; }
 		const FAshBolt Done = B;
 		Bolts.RemoveAt(I);
-		if (bHit) Burst(Hit.ImpactPoint, Hit.GetActor(), Done.Effects, Done.Source);
+		if (bHit && !Done.Caster.IsExplicitlyNull())
+		{
+			// An actor's spell is meant for the player: a direct hit, or near enough for its area.
+			int32 Area = 0;
+			for (const ash::esm::MagicEffect& E : Done.Effects)
+				if (E.range == ash::magic::kRangeTarget) Area = FMath::Max(Area, int32(E.area));
+			if (Hit.GetActor() == PC->GetPawn() || FVector::Dist(PC->GetPawn()->GetActorLocation(), Hit.ImpactPoint) <= Area * kFootCm)
+				StateOf(nullptr).Effects.add(MgS(Done.Source), Done.Effects, ash::magic::kRangeTarget, [this] { return Random(); });
+		}
+		else if (bHit) Burst(Hit.ImpactPoint, Hit.GetActor(), Done.Effects, Done.Source);
 		Done.Actor->Destroy();
 	}
 }
@@ -388,7 +397,7 @@ void UAshMagicSubsystem::Touch(const std::vector<ash::esm::MagicEffect>& Effects
 		Affect(Hit.GetActor(), Effects, ash::magic::kRangeTouch, Source);
 }
 
-void UAshMagicSubsystem::Launch(const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source)
+void UAshMagicSubsystem::Launch(const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source, AActor* Caster, const AActor* At)
 {
 	UWorld* W = GetGameInstance()->GetWorld();
 	APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
@@ -426,9 +435,17 @@ void UAshMagicSubsystem::Launch(const std::vector<ash::esm::MagicEffect>& Effect
 	Glow->SetAttenuationRadius(500.f);
 	Glow->SetupAttachment(Ball);
 	Glow->RegisterComponent();
-	A->SetActorLocation(Eye + Look.Vector() * 60.f - FVector(0, 0, 15.f));
+	FVector From = Eye + Look.Vector() * 60.f - FVector(0, 0, 15.f), Way = Look.Vector();
+	if (Caster && At)
+	{
+		From = Caster->GetActorLocation() + FVector(0, 0, 130.f);
+		Way = (At->GetActorLocation() - From).GetSafeNormal();
+		From += Way * 50.f;
+		Bolt.Caster = Caster;
+	}
+	A->SetActorLocation(From);
 	Bolt.Actor = A;
-	Bolt.Velocity = Look.Vector() * kBoltSpeed * Speed;
+	Bolt.Velocity = Way * kBoltSpeed * Speed;
 	Bolt.Effects = Effects;
 	Bolt.Source = Source;
 	Bolts.Add(MoveTemp(Bolt));
@@ -599,6 +616,59 @@ void UAshMagicSubsystem::Strike(AActor* Victim, const FString& WeaponId)
 	AffectSelf(En->effects, Source);
 	Affect(Victim, En->effects, ash::magic::kRangeTouch, Source);
 	Affect(Victim, En->effects, ash::magic::kRangeTarget, Source);
+}
+
+// ---- Actors casting ----
+
+const ash::esm::SpellData* UAshMagicSubsystem::ChooseSpell(UAshCombatComponent* Caster, float Distance) const
+{
+	const ash::esm::WorldDatabase* D = Db();
+	const UAshReferenceComponent* R = Caster ? Caster->GetOwner()->FindComponentByClass<UAshReferenceComponent>() : nullptr;
+	const ash::esm::BaseObject* B = D && R ? D->findBase(MgS(R->BaseId.ToString())) : nullptr;
+	if (!B || !B->actor || Total(fx::Silence, R) > 0.f) return nullptr;
+	const ash::combat::Stats& S = Caster->GetStats();
+	const bool bHurt = S.health < S.maxHealth * 0.45f;
+	TArray<const ash::esm::SpellData*> Harm, Heal;
+	for (const std::string& Id : B->actor->spells)
+	{
+		const ash::esm::SpellData* Sp = D->findSpell(Id);
+		if (!Sp || Sp->type != ash::magic::kSpell || ash::magic::baseCost(*D, *Sp) > S.magicka) continue;
+		bool bHeals = false, bHarms = false;
+		for (const ash::esm::MagicEffect& E : Sp->effects)
+		{
+			bHeals |= E.range == ash::magic::kRangeSelf && E.effect == fx::RestoreHealth;
+			bHarms |= ash::magic::harmful(E.effect) &&
+				(E.range == ash::magic::kRangeTarget ? Distance < 2500.f : E.range == ash::magic::kRangeTouch && Distance < kTouchReach);
+		}
+		if (bHeals && bHurt) Heal.Add(Sp);
+		else if (bHarms) Harm.Add(Sp);
+	}
+	const TArray<const ash::esm::SpellData*>& From = Heal.Num() ? Heal : Harm;
+	return From.Num() ? From[FMath::RandRange(0, From.Num() - 1)] : nullptr;
+}
+
+void UAshMagicSubsystem::ActorCast(UAshCombatComponent* Caster, const ash::esm::SpellData& Spell, AActor* Target)
+{
+	const ash::esm::WorldDatabase* D = Db();
+	if (!D || !Caster || !Target) return;
+	AActor* Owner = Caster->GetOwner();
+	UAshReferenceComponent* R = Owner->FindComponentByClass<UAshReferenceComponent>();
+	ash::combat::Stats& S = Caster->GetStats();
+	S.magicka = FMath::Max(0.f, S.magicka - ash::magic::baseCost(*D, Spell));
+	const FString Source = MgF(Spell.id).ToLower();
+	UE_LOG(LogAshMagic, Display, TEXT("%s casts %s"), *Owner->GetActorNameOrLabel(), *MgF(Spell.name));
+	bool bTouch = false, bTarget = false;
+	for (const ash::esm::MagicEffect& E : Spell.effects)
+	{
+		bTouch |= E.range == ash::magic::kRangeTouch;
+		bTarget |= E.range == ash::magic::kRangeTarget;
+	}
+	if (R) StateOf(R).Effects.add(Spell.id, Spell.effects, ash::magic::kRangeSelf, [this] { return Random(); });
+	const APlayerController* PC = Owner->GetWorld()->GetFirstPlayerController();
+	const bool bAtPlayer = PC && Target == PC->GetPawn();
+	if (bTouch && bAtPlayer && FVector::Dist(Owner->GetActorLocation(), Target->GetActorLocation()) < kTouchReach * 1.3f)
+		StateOf(nullptr).Effects.add(Spell.id, Spell.effects, ash::magic::kRangeTouch, [this] { return Random(); });
+	if (bTarget) Launch(Spell.effects, Source, Owner, Target);
 }
 
 // ---- Scripts ----

@@ -38,6 +38,7 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<float> HandToHandHitTimes;
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<TObjectPtr<UObject>> TwoHand;
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<float> TwoHandHitTimes;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UObject> CastClip;
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UObject> IdleOneHand;
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UObject> IdleHandToHand;
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UObject> IdleTwoHand;
@@ -110,6 +111,11 @@ private:
 	float HitAt = 0.f;
 	int32 AttackIndex = 0;
 	bool bShooting = false;
+	bool TryCast(float Distance);
+	void Retreat(float DeltaTime, const AActor* From);
+	FString Casting;        // the spell being cast (id)
+	float CastIn = 1.f;     // s until another spell may be tried
+	float FledFor = 0.f;
 	FString Launcher, Missile;
 	bool bLanded = false;
 	float FootOffset = 0.f;

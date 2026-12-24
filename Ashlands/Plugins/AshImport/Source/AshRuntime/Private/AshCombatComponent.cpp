@@ -3,6 +3,7 @@
 #include "AshCharacter.h"
 #include "AshCombat.h"
 #include "AshInventory.h"
+#include "AshMagic.h"
 #include "AshReference.h"
 #include "AshScripts.h"
 #include "AshScripts.h"
@@ -245,6 +246,8 @@ void UAshCombatComponent::StopCombat()
 	State = EState::Peace;
 	Target.Reset();
 	Playing = nullptr;
+	Casting.Reset();
+	FledFor = 0.f;
 	SetWanderActive(true);
 	SetComponentTickInterval(0.25f);
 }
@@ -262,6 +265,14 @@ bool UAshCombatComponent::TakeHit(AActor* Attacker, float Damage, float FatigueD
 	if (Stats->health <= 0.f) { Kill(Attacker); return true; }
 	// Hit back: the attacker becomes the target. Actors with a low Fight and Flee over 50 run instead (I).
 	if (Attacker) StartCombat(Attacker);
+	// Timid or badly hurt: run.
+	if (Target.IsValid() && State != EState::Flee && State != EState::Dead && FledFor >= 0.f && ash::combat::shouldFlee(Stats->ai, Stats->health, Stats->maxHealth))
+	{
+		UE_LOG(LogAshCombat, Display, TEXT("%s flees"), *GetOwner()->GetActorNameOrLabel());
+		State = EState::Flee;
+		Playing = nullptr;
+		return false;
+	}
 	const bool bStagger = bKnockdown || Damage >= StaggerDamage * FMath::Max(1.f, Stats->maxHealth) || Stats->fatigue <= 0.f;
 	if (bStagger && State != EState::Dead)
 	{
@@ -344,11 +355,67 @@ void UAshCombatComponent::BeginAttack()
 	if (Stats.IsValid()) Stats->fatigue = FMath::Max(0.f, Stats->fatigue - ash::combat::swingFatigueCost(*Stats, W, 0.75f));
 }
 
+bool UAshCombatComponent::TryCast(float Distance)
+{
+	UAshMagicSubsystem* Mg = UAshMagicSubsystem::Get(this);
+	const ash::esm::SpellData* Sp = Mg ? Mg->ChooseSpell(this, Distance) : nullptr;
+	if (!Sp) return false;
+	CastIn = FMath::FRandRange(2.f, 4.f);
+	Casting = CombatUtf8(Sp->id);
+	const float Len = CastClip ? AshAnim::Length(CastClip) : 1.f;
+	HitAt = Len * 0.6f;
+	Timer = Len;
+	bLanded = false;
+	Playing = nullptr;
+	if (CastClip) Play(CastClip, false);
+	State = EState::Windup;
+	return true;
+}
+
+// Away from the attacker, turning aside from walls; after a while, or far enough, the fight is over.
+void UAshCombatComponent::Retreat(float DeltaTime, const AActor* From)
+{
+	AActor* Owner = GetOwner();
+	const FVector Loc = Owner->GetActorLocation();
+	const UAshWanderComponent* Wc = Owner->FindComponentByClass<UAshWanderComponent>();
+	FledFor += DeltaTime;
+	if (FledFor > 12.f || FVector::Dist(Loc, From->GetActorLocation()) > 2500.f) { StopCombat(); return; }
+	const FVector Away = (Loc - From->GetActorLocation()).GetSafeNormal2D();
+	const float Speed = (Run ? RunSpeed : (Wc ? Wc->WalkSpeed : 150.f)) * float(Owner->GetActorScale3D().Z);
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(AshCombatFlee), false, Owner);
+	const float Ground = float(Loc.Z) - FootOffset;
+	for (const float Turn : {0.f, 45.f, -45.f, 90.f, -90.f, 135.f, -135.f})
+	{
+		const FVector Dir = Away.RotateAngleAxis(Turn, FVector::UpVector);
+		FHitResult H;
+		const FVector Chest(Loc.X, Loc.Y, Ground + 60.f);
+		if (GetWorld()->LineTraceSingleByChannel(H, Chest, Chest + Dir * 80.f, ECC_Visibility, Q)) continue;
+		const FVector Next = Loc + Dir * Speed * DeltaTime;
+		const TOptional<float> G = GroundBelow(Next);
+		if (!G || FMath::Abs(*G - Ground) > 60.f) continue;
+		Play(Run ? Run.Get() : (Wc ? Wc->Walk.Get() : nullptr), true);
+		Face(Loc + Dir * 200.f, DeltaTime, 720.f);
+		Owner->SetActorLocation(FVector(Next.X, Next.Y, *G + FootOffset), true);
+		return;
+	}
+	// Cornered: turn and fight.
+	State = EState::Chase;
+	FledFor = -20.f;
+}
+
 void UAshCombatComponent::LandAttack()
 {
 	bLanded = true;
 	AActor* T = Target.Get();
 	if (!T || !Stats.IsValid()) return;
+	if (!Casting.IsEmpty())
+	{
+		const ash::esm::WorldDatabase* Db = CombatDb(this);
+		UAshMagicSubsystem* Mg = UAshMagicSubsystem::Get(this);
+		if (const ash::esm::SpellData* Sp = Db ? Db->findSpell(TCHAR_TO_UTF8(*Casting)) : nullptr; Sp && Mg) Mg->ActorCast(this, *Sp, T);
+		Casting.Reset();
+		return;
+	}
 	if (bShooting)
 	{
 		UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(this);
@@ -423,8 +490,12 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			Face(T->GetActorLocation(), DeltaTime);
 			if ((Timer -= DeltaTime) <= 0.f) State = EState::Chase;
 			return;
+		case EState::Flee:
+			Retreat(DeltaTime, T);
+			return;
 		default: break;
 	}
+	CastIn -= DeltaTime;
 
 	// Chase: run to the target, round what is in the way; attack once in reach and facing it.
 	const FVector Loc = Owner->GetActorLocation();
@@ -439,10 +510,15 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	if (bInReach)
 	{
 		bShooting = false;
-		if (bFacing) BeginAttack();
+		if (bFacing && !(CastIn <= 0.f && FMath::RandBool() && TryCast(Dist))) BeginAttack();
 		return;
 	}
-	// Out of reach: shoot, if it can and can see.
+	// Out of reach: a spell, or a shot, if it can see.
+	if (CastIn <= 0.f && bFacing && CanSee(T))
+	{
+		if (TryCast(Dist)) return;
+		CastIn = 1.f;
+	}
 	if (Dist > 500.f && Dist < 2500.f && bFacing && CanSee(T) && RangedChoice(Launcher, Missile))
 	{
 		bShooting = true;

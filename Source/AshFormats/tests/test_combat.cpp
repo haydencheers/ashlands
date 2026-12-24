@@ -401,3 +401,15 @@ TEST(combat_shields_block_more_than_blades) {
     CHECK(ash::combat::blockedShare(100, true) < 1.0f);
     CHECK(ash::combat::blockedShare(100, false) > ash::combat::blockedShare(0, false));
 }
+
+TEST(combat_flee_by_temperament) {
+    ash::esm::AiSettings ai;
+    ai.fight = 30;
+    ai.flee = 100;
+    CHECK(ash::combat::shouldFlee(ai, 50, 50));
+    ai.flee = 30;
+    CHECK(!ash::combat::shouldFlee(ai, 50, 50));
+    CHECK(ash::combat::shouldFlee(ai, 5, 50));
+    ai.flee = 0;
+    CHECK(!ash::combat::shouldFlee(ai, 1, 50));
+}

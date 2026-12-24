@@ -630,6 +630,7 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 			C->TwoHand.Add(Assets->Clip(S, "WeaponTwoHand", true, Subs[I], nullptr, &Hit));
 			C->TwoHandHitTimes.Add(Hit);
 		}
+		C->CastClip = Assets->Clip(S, "SpellCast", true, "Target Start|Target Stop");
 		C->IdleOneHand = Assets->Clip(S, "Idle1h");
 		C->IdleHandToHand = Assets->Clip(S, "Idlehh");
 		C->IdleTwoHand = Assets->Clip(S, "Idle2c");

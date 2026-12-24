@@ -198,6 +198,11 @@ float blockedShare(int32_t blockSkill, bool shield) {
     return shield ? 0.4f + skill * 0.005f : 0.25f + skill * 0.0035f;
 }
 
+bool shouldFlee(const esm::AiSettings& ai, float health, float maxHealth) {
+    if (ai.flee >= 90 && ai.fight < 50) return true;
+    return maxHealth > 0 && health / maxHealth < float(std::min<int>(ai.flee, 100)) * 0.004f;
+}
+
 Hit meleeHit(const Stats& attacker, const esm::BaseObject* weapon, AttackType type, float swing, int32_t creatureAttack) {
     Hit h;
     swing = clamp01(swing);

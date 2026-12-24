@@ -69,6 +69,9 @@ ASH_API int32_t armorSkill(const esm::WorldDatabase& db, const esm::BaseObject& 
 // Blocking (spec/rules.md §2): the share of a blow's damage a raised shield or weapon takes away.
 ASH_API float blockedShare(int32_t blockSkill, bool shield);
 
+// Whether a fighter breaks off (spec/rules.md §9): the timid at once, others when badly hurt, by AIDT Flee.
+ASH_API bool shouldFlee(const esm::AiSettings& ai, float health, float maxHealth);
+
 // Costs (spec/rules.md §4): fatigue per swing (scaled by weapon weight, I), per second of running, per jump;
 // regen per second (from Endurance and Willpower, I) while not running.
 ASH_API float swingFatigueCost(const Stats& attacker, const esm::BaseObject* weapon, float swing);

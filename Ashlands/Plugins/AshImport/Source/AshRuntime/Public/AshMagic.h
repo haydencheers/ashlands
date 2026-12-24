@@ -12,6 +12,7 @@
 
 #include "AshMagic.generated.h"
 
+class UAshCombatComponent;
 class UAshReferenceComponent;
 
 // What the effects on the player change about moving and seeing (read by the player character).
@@ -29,6 +30,7 @@ struct FAshBolt
 	UPROPERTY() TObjectPtr<AActor> Actor;
 	FVector Velocity = FVector::ZeroVector;
 	float Age = 0.f;
+	TWeakObjectPtr<AActor> Caster;  // an actor's; unset: the player's
 	std::vector<ash::esm::MagicEffect> Effects;
 	FString Source;
 };
@@ -63,6 +65,9 @@ public:
 	bool IsScroll(const FString& ItemId) const;
 	float ChargeLeft(const FString& ItemId) const;
 	void Strike(AActor* Victim, const FString& WeaponId);
+	// An actor's own casting. ChooseSpell: a spell it can afford, to heal itself or to harm Target at this distance.
+	const ash::esm::SpellData* ChooseSpell(UAshCombatComponent* Caster, float Distance) const;
+	void ActorCast(UAshCombatComponent* Caster, const ash::esm::SpellData& Spell, AActor* Target);
 	// Script Cast and GetSpellEffects; Target null is the player.
 	void ScriptCast(AActor* Target, const FString& SpellId);
 	bool Affected(const UAshReferenceComponent* Ref, const FString& SpellId) const;
@@ -101,7 +106,7 @@ private:
 	void Affect(AActor* Target, const std::vector<ash::esm::MagicEffect>& Effects, int32 Range, const FString& Source);
 	void AffectSelf(const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source);
 	void Touch(const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source);
-	void Launch(const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source);
+	void Launch(const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source, AActor* Caster = nullptr, const AActor* At = nullptr);
 	void Burst(const FVector& At, AActor* Hit, const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source);
 	void Teleport(int32 Effect);
 	void UpdateMovement();

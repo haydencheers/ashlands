@@ -1,0 +1,50 @@
+# Review notes
+
+## 2026-12-24, overnight
+
+The game now builds everything it shows and plays from your own Morrowind files: places, people, sky, sea, distant
+land, sounds and voices. It ran with `Ashlands/Content/Morrowind` moved away entirely.
+
+### To try
+
+Outdoors, starting in Seyda Neen:
+
+```powershell
+.\launch-test.ps1
+```
+
+A new game from the prison ship:
+
+```powershell
+.\launch-test.ps1 imperial_prison_ship
+```
+
+The old converted levels, for comparison:
+
+```powershell
+.\launch-test.ps1 -Extra "-AshImportedCells"
+```
+
+Fixed since your last test: the first left click draws the weapon (the next one swings), and the constant creaking
+is gone.
+
+### What to look for
+
+- **Interiors** are lit a little differently: less orange than the converted ones, about the same brightness.
+- **Hitches while walking** across cell borders, now that cells are built as you go (about 17 ms of terrain per cell,
+  plus its objects, one cell a frame).
+- **Sounds**: footsteps, doors, weather, voices and region ambience should all be there. I checked them by logs and
+  signal levels, not by ear.
+- A tutorial or message box pauses fights while it is open, as in the original.
+
+### Known gaps
+
+- Leaving a building for the first time takes about 3 s; later exits are instant.
+- Carried weapons on people have not been checked in this mode.
+- A packaged build (not needed yet) would lack some special collision shapes and two engine assets.
+
+### Decisions I made that you might want to change
+
+- **No disk cache yet** (plan step 7). Profiling showed a third of the build time was spent on something nothing used;
+  removing that bought more than a cache would for now. See architecture.md §6.
+- **The converter is still there.** I did not remove it or delete the converted content; that waits for your test.

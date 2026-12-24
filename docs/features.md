@@ -63,9 +63,9 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Stable reference identity (file index + ref number) | partial | 357,692 refs | Key is `cell#refnum#id` (`AshReference.cpp`); no file index yet, needed for saves and plugins |
 | Persistent / blocked / references-persist flags | partial | 9,464 persistent | Persistent flag kept on the reference; unloaded persistent refs not reachable (see §13) |
 | BSA archives, registration order, later archive wins | done | 3 BSAs | `ash/bsa/BsaArchive`; read by the importer and runtime (→ runtime) |
-| Layered VFS (remaster packs > loose > BSA) with one lookup | missing | | architecture.md §2; move step 1 |
-| Loose files in Data Files override BSAs | missing | | Importer reads BSAs only (sounds excepted); VFS step 1 |
-| Ownership check: masters and BSAs present and matching hashes at startup | missing | | architecture.md §3.3; move step 1 |
+| Layered VFS (remaster packs > loose > BSA) with one lookup | partial | 3 BSAs, 7,212 loose files | `ash/vfs/FileSystem`, `UAshDataSubsystem` (spec/vfs.md). Original layers done; remaster pack layer waits for A7 |
+| Loose files in Data Files override BSAs | done | 0 overlaps in this install | Loose layer above the archives (spec/vfs.md §3); importer and game both read through it |
+| Ownership check: masters and BSAs present and matching hashes at startup | done | 6 files | `ash/vfs/Ownership`; game quits with the reason, importer refuses; hashes remembered per user (spec/vfs.md §5). Steam GOTY only so far |
 | Case-insensitive paths and IDs, both slash kinds | done | | `BsaArchive::normalize`, lower-cased IDs throughout |
 | Text code page (Windows-1252) converted for display | done | | `ash::esm::toUtf8`; other localisations' code pages (1250/1251) missing |
 | Texture extension fallback (.tga/.bmp named, .dds shipped) | done | | `resolveTexture` tries .dds first |
@@ -1006,6 +1006,8 @@ All our windows are remaster presentation (Slate, I); layout is ours, content fo
 | Content file list, validated on load | missing | | |
 | Screenshot and summary for the load menu | missing | | |
 | Start scripts restart on load | missing | | |
+| Autosave on a timer (Remastered addition, asked for 2026-12-24) | missing | | Not while in combat, a menu or a conversation; a rotating set of autosave slots kept apart from manual saves |
+| Autosave on entering a new place through a door (Remastered addition, asked for 2026-12-24) | missing | | After the load door's cell change; skipped if the last autosave was very recent |
 
 ## 18. Expansions
 
@@ -1073,7 +1075,7 @@ All our windows are remaster presentation (Slate, I); layout is ours, content fo
 | A1 | **VFS and ownership check** | Layered VFS (remaster > loose > BSA), path normalisation, ownership hashes at startup, fresh-cache and cache-only test switches. Decode the missing records (MGEF, PGRD, SSCR, AI packages, DODT, CREA flags) while in the library. Read Morrowind.ini [Fallback]. | Data/VFS |
 | A2 | **Runtime textures, meshes and materials** | DDS/TGA to transient textures (DXT as-is), NIF static meshes with collision and NC/NCC flags, materials as instances of our masters, glow/dark/detail maps, billboards. | Rendering, physics |
 | A3 | **Cell builder and terrain** | Cells spawned from records as they stream in, references with stable identity (file index + ref number), terrain tiles, distant land, lights, special markers; retires the pre-built levels. Interiors behaving like exteriors. | World, rendering |
-| A4 | **Saves and the state model** | One state model for every changed reference, globals, script instances, journal, topics, inventories, crime, time and weather, written to our save format; content file list check; main menu with new/load/save/quick save; start scripts (SSCR) started on new game and on load. Every later milestone adds its state here. | Saves, scripting, UI |
+| A4 | **Saves and the state model** | One state model for every changed reference, globals, script instances, journal, topics, inventories, crime, time and weather, written to our save format; autosaves on a timer and on going through a door to a new place (rotating slots, never mid-combat or in a menu); content file list check; main menu with new/load/save/quick save; start scripts (SSCR) started on new game and on load. Every later milestone adds its state here. | Saves, scripting, UI |
 | A5 | **Actors at runtime and animation** | Skinned meshes and body assembly at runtime, our keyframe sampler (after the two prototypes in architecture.md §3.1), layered body regions and priorities, all animation groups and text keys, PlayGroup/LoopGroup, first-person arms, third-person camera, female/beast/vampire/werewolf parts, helmets, held lights, object controllers (UV, flip-book, visibility, keyframes), particles. | Animation, rendering, player |
 | A6 | **Sound at runtime, music, video** | WAV/MP3 decoded at runtime, SOUN ranges, sound text keys, music playlists and StreamMusic, underwater filter, UI and item sounds, volume settings, Bink handling decision. Then the local cache (architecture.md §3.2–3.4) and retiring the converter. | Audio, data/VFS |
 | B1 | **Movement and world functions** | Encumbrance, sneak, falling damage, drowning, levitation hooks, Position/PositionCell, Place* functions, SetAngle/SetScale family, Set/GetWaterLevel, contact functions (Standing/Colliding, Hurt*), calendar globals (Day, Month, Year), moons and stars, ChangeWeather/ModRegion, Weather condition, fades. | Physics, player, world, scripting |

@@ -180,21 +180,31 @@ FAshImportSettings FAshImportSettings::FromCommandLine(const TCHAR* Params)
 bool FAshImporter::Initialize(const FAshImportSettings& InSettings, FString& OutError)
 {
 	Settings = InSettings;
+	// The same ownership check as the game (spec/vfs.md §5), then one file system over the archives and loose files.
+	{
+		std::vector<std::string> Required = ash::vfs::requiredMasters();
+		Required.insert(Required.end(), ash::vfs::requiredArchives().begin(), ash::vfs::requiredArchives().end());
+		ash::vfs::HashMemo Memo;
+		const std::string Cache = ash::vfs::userCacheDir();
+		const std::string MemoPath = Cache.empty() ? std::string() : Cache + "/hashes.txt";
+		if (!MemoPath.empty()) Memo.load(MemoPath);
+		const ash::vfs::OwnershipResult Owned = ash::vfs::checkOwnership(TCHAR_TO_UTF8(*Settings.DataDir), Required, MemoPath.empty() ? nullptr : &Memo);
+		if (!Owned.ok) { OutError = UTF8_TO_TCHAR(Owned.message.c_str()); return false; }
+		if (!MemoPath.empty()) Memo.save(MemoPath);
+		std::vector<std::string> ArchiveNames;
+		for (const FString& Archive : Settings.Archives) ArchiveNames.push_back(TCHAR_TO_UTF8(*Archive));
+		std::string Err;
+		if (!Archives.openDataFiles(TCHAR_TO_UTF8(*Settings.DataDir), ArchiveNames, Err))
+		{
+			OutError = UTF8_TO_TCHAR(Err.c_str());
+			return false;
+		}
+	}
 	for (const FString& Master : Settings.Masters)
 	{
 		std::string Err;
 		const FString Path = FPaths::Combine(Settings.DataDir, Master);
 		if (!Db.addFile(TCHAR_TO_UTF8(*Path), Err))
-		{
-			OutError = FString::Printf(TEXT("%s: %s"), *Path, UTF8_TO_TCHAR(Err.c_str()));
-			return false;
-		}
-	}
-	for (const FString& Archive : Settings.Archives)
-	{
-		std::string Err;
-		const FString Path = FPaths::Combine(Settings.DataDir, Archive);
-		if (!Archives.add(TCHAR_TO_UTF8(*Path), Err))
 		{
 			OutError = FString::Printf(TEXT("%s: %s"), *Path, UTF8_TO_TCHAR(Err.c_str()));
 			return false;
@@ -1209,8 +1219,11 @@ USoundWave* FAshImporter::ImportSound(const std::string& SoundId)
 	if (!S) { ++Stats.MissingSounds; return nullptr; }
 	FString Rel = ToF(S->file);
 	Rel.ReplaceInline(TEXT("\\"), TEXT("/"));
-	const FString File = Settings.DataDir / TEXT("Sound") / Rel;
-	if (!FPaths::FileExists(File)) { ++Stats.MissingSounds; return nullptr; }
+	// Found through the file system, so case does not matter on any platform (spec/vfs.md §2). Unreal's importer needs
+	// a file on disk: sounds are loose files in every known release.
+	ash::vfs::Hit SoundHit;
+	const FString File = Archives.find("sound/" + S->file, SoundHit) ? UTF8_TO_TCHAR(SoundHit.layer->diskPath(SoundHit.ref).c_str()) : FString();
+	if (File.IsEmpty()) { ++Stats.MissingSounds; return nullptr; }
 
 	// Imported with Unreal's own WAV importer; the path keeps the original folders (Fx/FOOT/walkl_br).
 	const FString Dest = Settings.ContentRoot / TEXT("Sound") / FPaths::GetPath(SafePath(Rel));
@@ -2196,9 +2209,14 @@ int32 FAshImporter::ImportVoices()
 	int32 Imported = 0, Missing = 0, Done = 0;
 	for (const FString& Path : Wanted)
 	{
-		FString File = Settings.DataDir / TEXT("Sound") / Path.Replace(TEXT("\\"), TEXT("/"));
-		if (!FPaths::FileExists(File)) File = FPaths::ChangeExtension(File, TEXT("mp3"));
-		if (!FPaths::FileExists(File)) { ++Missing; continue; }
+		// Through the file system (spec/vfs.md); a name ending .wav may be an .mp3 on disk.
+		auto DiskFile = [this](const FString& Virtual) -> FString {
+			ash::vfs::Hit H;
+			return Archives.find(TCHAR_TO_UTF8(*Virtual), H) ? FString(UTF8_TO_TCHAR(H.layer->diskPath(H.ref).c_str())) : FString();
+		};
+		FString File = DiskFile(TEXT("sound/") + Path);
+		if (File.IsEmpty()) File = DiskFile(FPaths::ChangeExtension(TEXT("sound/") + Path, TEXT("mp3")));
+		if (File.IsEmpty()) { ++Missing; continue; }
 		const FString Rel = AshVoiceRelative(Path);
 		const FString Dest = Settings.ContentRoot / TEXT("Sound") / FPaths::GetPath(Rel);
 		const FString Name = FPaths::GetCleanFilename(Rel);

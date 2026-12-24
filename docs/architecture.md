@@ -87,7 +87,7 @@ Packaging and CI fail if any shipped file, or anything inside a pack, matches an
 
 Today's importer predates these rules. It converts originals into Unreal assets under `Ashlands/Content/Morrowind/` (git-ignored, never distributed) and writes pre-built levels. That is a transitional state and is being replaced. The order of the move, keeping the game playable at each step:
 
-1. **VFS and ownership check**: the layered lookup (§2) and the startup hash check (§3.3), in the portable library with tests.
+1. **VFS and ownership check**: the layered lookup (§2) and the startup hash check (§3.3), in the portable library with tests. **Done 2026-12-24** (spec/vfs.md; `ash/vfs`, `UAshDataSubsystem`). The remaster layer comes with step 9.
 2. **Textures at runtime**, used by everything that follows.
 3. **Static meshes and materials at runtime**, with collision.
 4. **The cell builder**: cells spawned from records as they stream in, replacing the pre-built levels. Terrain tiles move here too.

@@ -1,4 +1,5 @@
 #include "AshScripts.h"
+#include "AshData.h"
 
 #include "AshDoors.h"
 #include "AshDialogue.h"
@@ -631,9 +632,10 @@ void UAshScriptSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	// The masters are read at start for script sources and globals. A shipped build would bake these into an asset.
-	FString DataDir;
-	if (!FParse::Value(FCommandLine::Get(), TEXT("Data="), DataDir)) DataDir = FPlatformMisc::GetEnvironmentVariable(TEXT("ASH_MW_DATA"));
-	if (DataDir.IsEmpty()) DataDir = TEXT("D:/SteamLibrary/steamapps/common/Morrowind/Data Files");
+	// The ownership check runs first: nothing reads the originals before it passes (docs/architecture.md §3.3).
+	UAshDataSubsystem* Data = Collection.InitializeDependency<UAshDataSubsystem>();
+	if (Data && !Data->IsOwned() && !GIsEditor) return;  // the game has quit already; the editor keeps its tools working
+	const FString DataDir = UAshDataSubsystem::DataDir();
 	const double T0 = FPlatformTime::Seconds();
 	Db = std::make_unique<ash::esm::WorldDatabase>();
 	for (const TCHAR* Master : {TEXT("Morrowind.esm"), TEXT("Tribunal.esm"), TEXT("Bloodmoon.esm")})

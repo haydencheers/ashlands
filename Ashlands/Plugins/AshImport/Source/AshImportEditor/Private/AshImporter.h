@@ -4,6 +4,8 @@
 #include "CoreMinimal.h"
 
 #include "ash/bsa/BsaArchive.h"
+#include "ash/vfs/FileSystem.h"
+#include "ash/vfs/Ownership.h"
 #include "ash/esm/WorldDatabase.h"
 #include "ash/nif/NifScene.h"
 #include "ash/nif/NifSkeleton.h"
@@ -159,7 +161,7 @@ private:
 
 	FAshImportSettings Settings;
 	ash::esm::WorldDatabase Db;
-	ash::bsa::ArchiveSet Archives;
+	ash::vfs::FileSystem Archives;  // the original data: BSAs in load order, then loose files (spec/vfs.md)
 	FAshImportStats Stats;
 
 	TMap<FString, UTexture2D*> Textures;          // by resolved archive path ("" -> missing)

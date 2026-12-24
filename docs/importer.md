@@ -14,6 +14,8 @@ This guide covers how original game data becomes Unreal assets and levels. The f
 
 ## 2. Running it
 
+**Before anything reads the data** the importer and the game run the ownership check (spec/vfs.md §5): the three masters and three archives must match a known release (today: Steam GOTY). The importer stops with the reason; the game names the files and quits. Every file then comes through one virtual file system (spec/vfs.md): archives in load order, then loose files. `launch-test.ps1` starts each run with an empty per-user cache (`-AshFreshCache`; `-KeepCache` keeps it) and passes extra arguments with `-Extra`.
+
 Headless (recommended). From PowerShell, because Git Bash rewrites `/Game/...` arguments into Windows paths:
 
 ```powershell
@@ -28,7 +30,7 @@ Headless (recommended). From PowerShell, because Git Bash rewrites `/Game/...` a
 | `-NoCells` | With `-World=`: rewrite only the persistent level (sky, sea, distant land, streamer), about 30 s |
 | `-Voices` | Every voice file named by dialogue and scripts (§10.8); skips files already imported |
 | `-WithInteriors[=depth]` | With `-Exterior=` or `-World=`: also imports every interior its load doors lead to, following doors between interiors up to `depth` steps (default 3). Seyda Neen (-3,-10 to -1,-8): 17 interiors in about 36 s, including the prison ship, Nimawia Grotto, Andrano Ancestral Tomb and Addamasartus. |
-| `-Mesh="x\ex_common_house_01.nif"` | One static mesh |
+| `-Mesh="x\ex_common_house_tall_01.nif"` | One static mesh |
 | `-Data=` | The `Data Files` folder. Default order: `ASH_MW_DATA`, then the Steam path on this PC. |
 | `-Scale=` | cm per original unit. Default 1.32 (spec/units.md). |
 | `-Root=` | Content root. Default `/Game/Morrowind`. |

@@ -12,7 +12,9 @@ param(
     [int]$Height = 900,
     [switch]$Fullscreen,
     [string]$ExecCmds = "",   # console commands to run, e.g. "Ash.Time 12 0, Ash.Weather clear"
-    [switch]$Wait             # wait for the game to close
+    [switch]$Wait,            # wait for the game to close
+    [switch]$KeepCache,       # keep the per-user cache (by default every run starts from an empty one, docs/architecture.md §3.4)
+    [string]$Extra = ""       # more command-line arguments, e.g. "-Data=D:/Other/Data Files"
 )
 
 $Engine = "C:\Users\macis\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe"
@@ -26,5 +28,7 @@ if ($Interior) {
 $Mode = if ($Fullscreen) { "-fullscreen" } else { "-windowed" }
 $GameArgs = @("`"$Project`"", $Map, "-game", $Mode, "-ResX=$Width", "-ResY=$Height", "-nosplash")
 if ($ExecCmds) { $GameArgs += "-ExecCmds=`"$ExecCmds`"" }
+if (-not $KeepCache) { $GameArgs += "-AshFreshCache" }
+if ($Extra) { $GameArgs += $Extra }
 $P = Start-Process -FilePath $Engine -ArgumentList $GameArgs -PassThru
 if ($Wait) { $P.WaitForExit() }

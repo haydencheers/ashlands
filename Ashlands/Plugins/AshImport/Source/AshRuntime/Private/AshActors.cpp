@@ -1,0 +1,622 @@
+#include "AshActors.h"
+
+#include "AshAssets.h"
+#include "AshCombatComponent.h"
+#include "AshData.h"
+#include "AshReference.h"
+#include "AshSoundGen.h"
+#include "AshUnits.h"
+#include "AshVoice.h"
+#include "AshWanderComponent.h"
+
+#include "Animation/AnimSequence.h"
+#include "Animation/Skeleton.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/GameInstance.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
+#include "Rendering/SkeletalMeshLODRenderData.h"
+#include "Rendering/SkeletalMeshRenderData.h"
+
+#include "ash/esm/Actors.h"
+#include "ash/esm/WorldDatabase.h"
+#include "ash/nif/NifAnimation.h"
+#include "ash/nif/NifFile.h"
+#include "ash/nif/NifSkeleton.h"
+#include "ash/vfs/FileSystem.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogAshActors, Log, All);
+
+struct FSkeletonAnim
+{
+	ash::nif::Animation Anim;
+	ash::nif::SkinnedModel Rest;
+};
+
+namespace
+{
+constexpr int32 kClipFps = 30;
+constexpr float kActorScale = AshConvert::DefaultUnitScale;
+FString ActorsFromUtf8(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
+std::string ActorsUtf8(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
+
+bool ActorsLoadNif(const UAshDataSubsystem& Data, const std::string& Model, ash::nif::NifFile& Out)
+{
+	std::vector<uint8_t> Bytes;
+	std::string Err;
+	ash::nif::NifError NifErr;
+	const std::string Path = ash::vfs::FileSystem::normalize("meshes/" + Model);
+	if (!Data.Files().read(Path, Bytes, Err) || !Out.parse(Bytes.data(), Bytes.size(), NifErr)) return false;
+	return true;
+}
+}  // namespace
+
+// ---------------------------------------------------------------------------------------------
+// Pose component
+
+UAshPoseComponent::UAshPoseComponent()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+}
+
+void UAshPoseComponent::Play(UAshClip* Clip, bool bLoop)
+{
+	Current = Clip;
+	bLooping = bLoop;
+	Time = 0.f;
+	Pose();
+}
+
+void UAshPoseComponent::Seek(float Seconds)
+{
+	if (!Current) return;
+	Time = FMath::Clamp(Seconds, 0.f, Current->Length);
+	Pose();
+}
+
+void UAshPoseComponent::Pose()
+{
+	if (!Current || !GetSkinnedAsset() || BoneSpaceTransforms.Num() != Current->Bones) return;
+	const float F = FMath::Clamp(Time * kClipFps, 0.f, float(Current->Frames));
+	const int32 A = FMath::FloorToInt(F), B = FMath::Min(A + 1, Current->Frames);
+	const float U = F - A;
+	const FTransform* KA = &Current->Keys[A * Current->Bones];
+	const FTransform* KB = &Current->Keys[B * Current->Bones];
+	for (int32 I = 0; I < Current->Bones; ++I) BoneSpaceTransforms[I].Blend(KA[I], KB[I], U);
+	RefreshBoneTransforms();
+}
+
+void UAshPoseComponent::FireNotifies(float From, float To)
+{
+	const AActor* Owner = GetOwner();
+	const UAshSoundGenComponent* Gen = Owner ? Owner->FindComponentByClass<UAshSoundGenComponent>() : nullptr;
+	if (!Gen) return;
+	for (const UAshClip::FNotify& N : Current->Notifies)
+		if (N.Time >= From && N.Time < To)
+			if (USoundBase* S = Gen->SoundFor(EAshSoundGen(N.Kind)))
+				UGameplayStatics::PlaySoundAtLocation(this, S, GetComponentLocation(), N.Volume, N.Pitch);
+}
+
+void UAshPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (!Current || Current->Length <= 0.f || (!bLooping && Time >= Current->Length)) return;
+	const float From = Time;
+	Time += DeltaTime;
+	if (Time >= Current->Length)
+	{
+		FireNotifies(From, Current->Length + 0.001f);
+		if (bLooping)
+		{
+			Time = FMath::Fmod(Time, Current->Length);
+			FireNotifies(0.f, Time);
+		}
+		else
+			Time = Current->Length;
+	}
+	else
+		FireNotifies(From, Time);
+	// Actors out of sight keep their clock but skip the pose.
+	if (WasRecentlyRendered(0.25f)) Pose();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Playing either kind of clip
+
+void AshAnim::Play(USkinnedMeshComponent* Mesh, UObject* Clip, bool bLoop)
+{
+	if (UAshPoseComponent* P = Cast<UAshPoseComponent>(Mesh)) P->Play(Cast<UAshClip>(Clip), bLoop);
+	else if (USkeletalMeshComponent* S = Cast<USkeletalMeshComponent>(Mesh))
+		if (UAnimSequence* A = Cast<UAnimSequence>(Clip)) S->PlayAnimation(A, bLoop);
+}
+
+void AshAnim::SeekEnd(USkinnedMeshComponent* Mesh, UObject* Clip)
+{
+	if (UAshPoseComponent* P = Cast<UAshPoseComponent>(Mesh)) P->Seek(Length(Clip));
+	else if (USkeletalMeshComponent* S = Cast<USkeletalMeshComponent>(Mesh)) S->SetPosition(Length(Clip), false);
+}
+
+void AshAnim::Seek(USkinnedMeshComponent* Mesh, float Seconds)
+{
+	if (UAshPoseComponent* P = Cast<UAshPoseComponent>(Mesh)) P->Seek(Seconds);
+	else if (USkeletalMeshComponent* S = Cast<USkeletalMeshComponent>(Mesh)) S->SetPosition(Seconds, false);
+}
+
+float AshAnim::Position(const USkinnedMeshComponent* Mesh)
+{
+	if (const UAshPoseComponent* P = Cast<UAshPoseComponent>(Mesh)) return P->GetTime();
+	const USkeletalMeshComponent* S = Cast<USkeletalMeshComponent>(Mesh);
+	return S ? S->GetPosition() : 0.f;
+}
+
+float AshAnim::Length(const UObject* Clip)
+{
+	if (const UAshClip* C = Cast<UAshClip>(Clip)) return C->Length;
+	const UAnimSequence* A = Cast<UAnimSequence>(Clip);
+	return A ? A->GetPlayLength() : 0.f;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Skinned meshes
+
+USkeletalMesh* UAshAssetSubsystem::BuildSkinnedMesh(const ash::nif::SkinnedModel& Model)
+{
+	// Unreal needs one root: "AshRoot" (identity) parents the file's roots, so model bone i is bone i + 1.
+	FReferenceSkeleton RefSkel;
+	{
+		FReferenceSkeletonModifier Mod(RefSkel, nullptr);
+		Mod.Add(FMeshBoneInfo(TEXT("AshRoot"), TEXT("AshRoot"), INDEX_NONE), FTransform::Identity);
+		for (const ash::nif::SkelBone& B : Model.bones)
+		{
+			const ash::nif::Transform Local = B.parent >= 0 ? Model.bones[size_t(B.parent)].refPose.inverse() * B.refPose : B.refPose;
+			const FString Name = ActorsFromUtf8(B.name);
+			Mod.Add(FMeshBoneInfo(FName(*Name), Name, B.parent + 1),
+				FTransform(AshConvert::Rotation(Local.rotation), AshConvert::Position(Local.translation, kActorScale), FVector(Local.scale)));
+		}
+	}
+	const int32 NumBones = RefSkel.GetNum();
+	if (NumBones > 255) return nullptr;
+
+	TArray<FVector3f> Positions, Normals;
+	TArray<FVector2f> UVs;
+	TArray<FColor> Colors;
+	TArray<FSkinWeightInfo> Weights;
+	TArray<uint32> Indices;
+	struct FSectionRange { uint32 BaseIndex, Triangles, BaseVertex, Vertices; };
+	TArray<FSectionRange> Ranges;
+	TArray<FSkeletalMaterial> SkinMaterials;
+	FBox Box(ForceInit);
+	for (const ash::nif::ModelPart& MP : Model.parts)
+	{
+		const ash::nif::MeshPart& P = MP.mesh;
+		if (P.triangles.empty() || P.positions.empty() || MP.weights.size() != P.positions.size()) continue;
+		const bool bNormals = P.normals.size() == P.positions.size();
+		const bool bColors = P.colors.size() == P.positions.size();
+		const bool bUV = !P.uvSets.empty() && P.uvSets[0].size() == P.positions.size();
+		const uint32 BaseVertex = uint32(Positions.Num()), BaseIndex = uint32(Indices.Num());
+		for (size_t I = 0; I < P.positions.size(); ++I)
+		{
+			const auto& V = P.positions[I];
+			const FVector3f Pos = AshConvert::Position3f(V[0], V[1], V[2], kActorScale);
+			Positions.Add(Pos);
+			Box += FVector(Pos);
+			Normals.Add(bNormals ? AshConvert::Direction3f(P.normals[I][0], P.normals[I][1], P.normals[I][2]).GetSafeNormal() : FVector3f::UpVector);
+			FVector2f UV = bUV ? FVector2f(P.uvSets[0][I][0], P.uvSets[0][I][1]) : FVector2f::ZeroVector;
+			if (!FMath::IsFinite(UV.X) || !FMath::IsFinite(UV.Y)) UV = FVector2f::ZeroVector;
+			UVs.Add(UV);
+			Colors.Add(bColors ? FLinearColor(P.colors[I][0], P.colors[I][1], P.colors[I][2], P.colors[I][3]).ToFColor(false) : FColor::White);
+
+			// The four strongest influences, in bytes that sum to 255.
+			auto Influences = MP.weights[I];
+			std::sort(Influences.begin(), Influences.end(), [](const auto& A, const auto& B) { return A.second > B.second; });
+			if (Influences.size() > 4) Influences.resize(4);
+			float Sum = 0.f;
+			for (const auto& [Bone, W] : Influences) Sum += W;
+			FSkinWeightInfo& Info = Weights.AddZeroed_GetRef();
+			int32 Left = 255;
+			for (size_t K = 1; K < Influences.size(); ++K)
+			{
+				const int32 Byte = Sum > 0.f ? FMath::Clamp(FMath::RoundToInt(Influences[K].second / Sum * 255.f), 0, Left) : 0;
+				Left -= Byte;
+				Info.InfluenceBones[K] = FBoneIndexType(Influences[K].first + 1);
+				Info.InfluenceWeights[K] = uint16(Byte * 257);
+			}
+			Info.InfluenceBones[0] = Influences.empty() ? 0 : FBoneIndexType(Influences[0].first + 1);
+			Info.InfluenceWeights[0] = uint16(Left * 257);
+		}
+		for (const auto& T : P.triangles)
+		{
+			if (T[0] == T[1] || T[1] == T[2] || T[0] == T[2]) continue;
+			if (T[0] >= P.positions.size() || T[1] >= P.positions.size() || T[2] >= P.positions.size()) continue;
+			Indices.Append({BaseVertex + T[0], BaseVertex + T[1], BaseVertex + T[2]});
+		}
+		if (uint32(Indices.Num()) == BaseIndex) continue;
+		Ranges.Add({BaseIndex, (uint32(Indices.Num()) - BaseIndex) / 3, BaseVertex, uint32(P.positions.size())});
+		SkinMaterials.Add(FSkeletalMaterial(Material(P.material), FName(*FString::Printf(TEXT("slot%d"), SkinMaterials.Num()))));
+	}
+	if (Ranges.IsEmpty()) return nullptr;
+
+	USkeletalMesh* Mesh = NewObject<USkeletalMesh>(this, NAME_None, RF_Transient);
+	Mesh->SetRefSkeleton(RefSkel);
+	Mesh->CalculateInvRefMatrices();
+	Mesh->NeverStream = true;
+	Mesh->SetMaterials(SkinMaterials);
+	Mesh->SetImportedBounds(FBoxSphereBounds(Box));
+	Mesh->SetHasVertexColors(true);
+	FSkeletalMeshLODInfo& LODInfo = Mesh->AddLODInfo();
+	LODInfo.ScreenSize = 1.f;
+	LODInfo.LODHysteresis = 0.02f;
+
+	Mesh->AllocateResourceForRendering();
+	FSkeletalMeshLODRenderData* LOD = new FSkeletalMeshLODRenderData();
+	Mesh->GetResourceForRendering()->LODRenderData.Add(LOD);
+	const int32 NumVerts = Positions.Num();
+	LOD->StaticVertexBuffers.PositionVertexBuffer.Init(NumVerts, true);
+	LOD->StaticVertexBuffers.StaticMeshVertexBuffer.Init(NumVerts, 1, true);
+	LOD->StaticVertexBuffers.ColorVertexBuffer.Init(NumVerts, true);
+	for (int32 I = 0; I < NumVerts; ++I)
+	{
+		FVector3f TangentX, TangentY;
+		Normals[I].FindBestAxisVectors(TangentX, TangentY);
+		TangentY = FVector3f::CrossProduct(Normals[I], TangentX);
+		LOD->StaticVertexBuffers.PositionVertexBuffer.VertexPosition(I) = Positions[I];
+		LOD->StaticVertexBuffers.StaticMeshVertexBuffer.SetVertexTangents(I, TangentX, TangentY, Normals[I]);
+		LOD->StaticVertexBuffers.StaticMeshVertexBuffer.SetVertexUV(I, 0, UVs[I]);
+		LOD->StaticVertexBuffers.ColorVertexBuffer.VertexColor(I) = Colors[I];
+	}
+	LOD->SkinWeightVertexBuffer.SetMaxBoneInfluences(4);
+	LOD->SkinWeightVertexBuffer.SetNeedsCPUAccess(true);
+	LOD->SkinWeightVertexBuffer = Weights;
+	LOD->MultiSizeIndexContainer.RebuildIndexBuffer(sizeof(uint32), Indices);
+
+	for (int32 S = 0; S < Ranges.Num(); ++S)
+	{
+		FSkelMeshRenderSection& Section = *new (LOD->RenderSections) FSkelMeshRenderSection();
+		Section.MaterialIndex = uint16(S);
+		Section.BaseIndex = Ranges[S].BaseIndex;
+		Section.NumTriangles = Ranges[S].Triangles;
+		Section.BaseVertexIndex = Ranges[S].BaseVertex;
+		Section.NumVertices = Ranges[S].Vertices;
+		Section.MaxBoneInfluences = 4;
+		Section.bCastShadow = true;
+		for (int32 B = 0; B < NumBones; ++B) Section.BoneMap.Add(FBoneIndexType(B));
+		Section.DuplicatedVerticesBuffer.Init(Section.NumVertices, TMap<int32, TArray<int32>>());
+	}
+	for (int32 B = 0; B < NumBones; ++B)
+	{
+		LOD->ActiveBoneIndices.Add(FBoneIndexType(B));
+		LOD->RequiredBones.Add(FBoneIndexType(B));
+	}
+	USkeleton* Skel = NewObject<USkeleton>(this, NAME_None, RF_Transient);
+	Skel->MergeAllBonesToBoneTree(Mesh);
+	Mesh->SetSkeleton(Skel);
+	Mesh->InitResources();
+	return Mesh;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Clips (the importer's ImportClip, sampled into memory)
+
+UAshClip* UAshAssetSubsystem::Clip(const std::string& SkeletonModel, const char* ClipName, bool bWhole, const char* Sub, float* OutSpeed, float* OutHitTime)
+{
+	const FString Key = ActorsFromUtf8(ash::vfs::FileSystem::normalize(SkeletonModel)) + TEXT("/") + ActorsFromUtf8(ClipName) + TEXT("_") + ActorsFromUtf8(Sub ? Sub : "") + (bWhole ? TEXT("_w") : TEXT(""));
+	if (const TObjectPtr<UAshClip>* Found = Clips.Find(Key))
+	{
+		const FVector2f Info = ClipInfo.FindRef(Key);
+		if (OutSpeed) *OutSpeed = Info.X;
+		if (OutHitTime) *OutHitTime = Info.Y;
+		return *Found;
+	}
+	Clips.Add(Key, nullptr);
+	ClipInfo.Add(Key, FVector2f(0.f, -1.f));
+	if (OutSpeed) *OutSpeed = 0.f;
+	if (OutHitTime) *OutHitTime = -1.f;
+	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
+	if (!Data || !Data->IsOwned()) return nullptr;
+
+	// Animation file: same folder, "x" + skeleton file name, .kf (spec/nif.md §12.1). Parsed once per skeleton.
+	const std::string Norm = ash::vfs::FileSystem::normalize(SkeletonModel);
+	std::shared_ptr<FSkeletonAnim>& Source = SkeletonAnims.FindOrAdd(ActorsFromUtf8(Norm));
+	if (!Source)
+	{
+		Source = std::make_shared<FSkeletonAnim>();
+		const size_t Slash = Norm.find_last_of('/');
+		const std::string Dir = Slash == std::string::npos ? "" : Norm.substr(0, Slash + 1);
+		std::string File = Slash == std::string::npos ? Norm : Norm.substr(Slash + 1);
+		if (const size_t Dot = File.find_last_of('.'); Dot != std::string::npos) File.resize(Dot);
+		ash::nif::NifFile Kf, Skel;
+		if (ActorsLoadNif(*Data, Dir + "x" + File + ".kf", Kf) && ActorsLoadNif(*Data, Norm, Skel))
+		{
+			Source->Anim = ash::nif::extractAnimation(Kf);
+			ash::nif::SkinnedModelBuilder B;
+			B.setSkeleton(Skel, Norm);
+			Source->Rest = B.build();
+		}
+	}
+	const ash::nif::Animation& Anim = Source->Anim;
+	const ash::nif::SkinnedModel& Rest = Source->Rest;
+	if (Rest.bones.empty()) return nullptr;
+
+	float T0 = -1.f, T1 = -1.f, THit = -1.f;
+	const FString Group = ActorsFromUtf8(ClipName);
+	if (Sub)
+	{
+		// Attack inside a weapon group (spec/nif.md §12.1): "<Sub> Start" .. "<Sub> Small Follow Stop".
+		const FString S = ActorsFromUtf8(Sub);
+		for (const ash::nif::AnimEvent& E : Anim.events)
+		{
+			if (!ActorsFromUtf8(E.group).Equals(Group, ESearchCase::IgnoreCase)) continue;
+			const FString Ev = ActorsFromUtf8(E.event);
+			if (T0 < 0.f && Ev.Equals(S + TEXT(" Start"), ESearchCase::IgnoreCase)) T0 = E.time;
+			else if (T0 >= 0.f && THit < 0.f && Ev.Equals(S + TEXT(" Hit"), ESearchCase::IgnoreCase)) THit = E.time;
+			else if (T0 >= 0.f && (Ev.Equals(S + TEXT(" Small Follow Stop"), ESearchCase::IgnoreCase) || Ev.Equals(S + TEXT(" Stop"), ESearchCase::IgnoreCase))) { T1 = E.time; break; }
+		}
+	}
+	else
+	{
+		const ash::nif::AnimClip* Found = Anim.findClip(ClipName);
+		if (!Found) return nullptr;
+		ash::nif::clipLoopRange(*Found, T0, T1);
+		if (bWhole) { T0 = Found->start; T1 = Found->stop; }
+		for (const ash::nif::AnimEvent& E : Anim.events)
+			if (E.time >= T0 && E.time <= T1 && ActorsFromUtf8(E.group).Equals(Group, ESearchCase::IgnoreCase) && ActorsFromUtf8(E.event).Equals(TEXT("Hit"), ESearchCase::IgnoreCase)) { THit = E.time; break; }
+	}
+	if (T0 < 0.f || T1 <= T0) return nullptr;
+
+	// Root motion (spec/nif.md §12.4): removed linearly, so the clip plays in place and code moves the actor.
+	std::vector<std::string> Names;
+	std::vector<int> Parents;
+	for (const auto& Bone : Rest.bones) { Names.push_back(Bone.name); Parents.push_back(Bone.parent); }
+	const int RootBone = ash::nif::rootMotionBone(Anim, Names, Parents);
+	ash::nif::Vec3 Drift{0, 0, 0};
+	if (RootBone >= 0) Drift = ash::nif::trackDisplacement(*Anim.findTrack(Names[size_t(RootBone)]), T0, T1);
+
+	UAshClip* Out = NewObject<UAshClip>(this);
+	Out->Length = T1 - T0;
+	Out->Frames = FMath::Max(1, FMath::CeilToInt((T1 - T0) * kClipFps));
+	Out->Bones = int32(Rest.bones.size()) + 1;
+	Out->Keys.Init(FTransform::Identity, (Out->Frames + 1) * Out->Bones);
+	for (int32 B = 0; B < int32(Rest.bones.size()); ++B)
+	{
+		const ash::nif::Transform& RestLocal = Rest.bones[size_t(B)].local;
+		const ash::nif::AnimTrack* Track = Anim.findTrack(Rest.bones[size_t(B)].name);
+		for (int32 F = 0; F <= Out->Frames; ++F)
+		{
+			const float T = FMath::Min(T0 + float(F) / kClipFps, T1);
+			ash::nif::Transform L = Track ? ash::nif::sampleTrack(*Track, T, RestLocal) : RestLocal;
+			if (B == RootBone)
+			{
+				const float U = (T - T0) / (T1 - T0);
+				// Horizontal only: the height change is the animation itself (a death drops the pelvis to the ground).
+				for (int K = 0; K < 2; ++K) L.translation[size_t(K)] -= Drift[size_t(K)] * U;
+			}
+			Out->Keys[F * Out->Bones + B + 1] = FTransform(AshConvert::Rotation(L.rotation), AshConvert::Position(L.translation, kActorScale), FVector(L.scale));
+		}
+	}
+	// SoundGen text keys (spec/nif.md §12.1). One exactly at the loop end belongs to the start (I).
+	for (const ash::nif::AnimEvent& E : Anim.events)
+	{
+		const std::optional<ash::nif::SoundGenEvent> SG = ash::nif::parseSoundGenEvent(E);
+		if (!SG) continue;
+		float T = E.time - T0;
+		if (FMath::IsNearlyEqual(E.time, T1, 1e-3f)) T = 0.f;
+		else if (E.time < T0 || E.time >= T1) continue;
+		Out->Notifies.Add({T, uint8(SG->type), SG->volume, SG->pitch});
+	}
+	const FVector2f Info(std::sqrt(Drift[0] * Drift[0] + Drift[1] * Drift[1]) / (T1 - T0) * kActorScale, THit >= 0.f ? THit - T0 : -1.f);
+	ClipInfo.Add(Key, Info);
+	if (OutSpeed) *OutSpeed = Info.X;
+	if (OutHitTime) *OutHitTime = Info.Y;
+	Clips.Add(Key, Out);
+	return Out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Actor assets
+
+const FAshActorAsset& UAshAssetSubsystem::Actor(const ash::esm::BaseObject& Base)
+{
+	const FString Key = ActorsFromUtf8(ash::esm::toLowerAscii(Base.id));
+	if (const FAshActorAsset* Found = Actors.Find(Key)) return *Found;
+	FAshActorAsset& Out = Actors.Add(Key);
+	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
+	const ash::esm::WorldDatabase* Db = Records();
+	if (!Data || !Data->IsOwned() || !Db) return Out;
+
+	ash::nif::SkinnedModelBuilder Builder;
+	if (Base.type == ash::esm::BaseType::Npc)
+	{
+		const ash::esm::NpcLook Look = ash::esm::resolveNpc(*Db, Base);
+		ash::nif::NifFile SkelNif;
+		if (!ActorsLoadNif(*Data, Look.skeleton, SkelNif)) return Out;
+		Out.Skeleton = Look.skeleton;
+		Builder.setSkeleton(SkelNif, Look.skeleton);
+		for (const ash::esm::ActorPart& Part : Look.parts)
+		{
+			ash::nif::NifFile PartNif;
+			if (!ActorsLoadNif(*Data, Part.model, PartNif)) continue;
+			ash::nif::SkinnedModelBuilder::AddOptions O;
+			O.attachBone = Part.node;
+			O.mirrorX = Part.left;
+			O.shapePrefix = std::string("Tri ") + Part.node;
+			Builder.addMeshes(PartNif, O, Part.model);
+		}
+		// Race height and weight (I): height along z, weight along x and y.
+		Out.Scale = FVector(Look.weight, Look.weight, Look.height);
+	}
+	else
+	{
+		ash::nif::NifFile Nif;
+		if (Base.model.empty() || !ActorsLoadNif(*Data, Base.model, Nif)) return Out;
+		Out.Skeleton = Base.model;
+		Builder.setSkeleton(Nif, Base.model);
+		Builder.addMeshes(Nif, {}, Base.model);
+		if (Base.actor) Out.Scale = FVector(Base.actor->scale);
+	}
+	Out.Mesh = BuildSkinnedMesh(Builder.build());
+	return Out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Spawning
+
+AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::esm::BaseObject& Base, const ash::esm::Cell& CH,
+	const FString& CellName)
+{
+	using ash::esm::BaseType;
+	UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(World);
+	const ash::esm::WorldDatabase* Db = Assets ? Assets->Records() : nullptr;
+	if (!Db) return nullptr;
+	const ash::esm::BaseObject* Who = Base.type == BaseType::LeveledCreature ? ash::esm::resolveLeveledCreature(*Db, Base) : &Base;
+	if (!Who || (Who->type != BaseType::Npc && Who->type != BaseType::Creature)) return nullptr;
+	const FAshActorAsset& Asset = Assets->Actor(*Who);
+	if (!Asset.Mesh) return nullptr;
+	const FString Skel = ActorsFromUtf8(Asset.Skeleton);
+	const std::string& S = Asset.Skeleton;
+
+	FActorSpawnParameters Params;
+	Params.bNoFail = true;
+	AActor* A = World->SpawnActor<AActor>(Params);
+	UAshPoseComponent* Mesh = NewObject<UAshPoseComponent>(A, TEXT("Body"));
+	A->SetRootComponent(Mesh);
+	Mesh->SetSkinnedAssetAndUpdate(Asset.Mesh);
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	A->AddInstanceComponent(Mesh);
+	Mesh->RegisterComponent();
+	const FVector Scale = Asset.Scale * Ref.scale;
+	A->SetActorTransform(FTransform(AshConvert::Rotation(ash::esm::refRotationMatrix(Ref.rot)), AshConvert::Position(Ref.pos, kActorScale), Scale));
+
+	// Rest on whatever is under the stored position: up to 100 units above it, 1000 below. Swimming (0x10) and flying
+	// (0x20) creatures keep their stored height (spec/esm.md §4.2).
+	const bool bAirOrWater = Who->type == BaseType::Creature && Who->actor && (Who->actor->flags & 0x30);
+	if (!bAirOrWater)
+	{
+		const FVector At = A->GetActorLocation();
+		FHitResult Hit;
+		FCollisionQueryParams Query(NAME_None, false, A);
+		if (World->LineTraceSingleByChannel(Hit, At + FVector(0, 0, 100.f * kActorScale), At - FVector(0, 0, 1000.f * kActorScale), ECC_Visibility, Query))
+		{
+			const float MinZ = float(Asset.Mesh->GetImportedBounds().GetBox().Min.Z) * float(Scale.Z);
+			A->SetActorLocation(FVector(At.X, At.Y, Hit.Location.Z - MinZ));
+		}
+	}
+
+	// A component begins play as soon as it is registered here, and wander and combat read the reference and sounds
+	// when they do: those two go on first.
+	UAshReferenceComponent* RC = NewObject<UAshReferenceComponent>(A, TEXT("Reference"));
+	RC->BaseId = FName(*ActorsFromUtf8(ash::esm::toLowerAscii(Ref.baseId)));
+	if (!Base.script.empty()) RC->Script = FName(*ActorsFromUtf8(ash::esm::toLowerAscii(Base.script)));
+	RC->Cell = CellName;
+	RC->RefNum = int32(Ref.refNum);
+	RC->bPersistent = Ref.persistent;
+	A->AddInstanceComponent(RC);
+	RC->RegisterComponent();
+
+	// Footsteps and creature sounds (spec/esm.md §4.9, §4.11).
+	TArray<TObjectPtr<USoundBase>> Sounds;
+	Sounds.SetNum(int32(EAshSoundGen::Count));
+	auto Sound = [&](const std::string& Id) -> USoundBase* {
+		const ash::esm::SoundData* SD = Db->findSound(Id);
+		return SD ? AshSoundAsset(ActorsFromUtf8(SD->file)) : nullptr;
+	};
+	if (Who->type == BaseType::Npc)
+	{
+		const ash::esm::FootstepClass FC = ash::esm::npcFootstepClass(*Db, *Who);
+		Sounds[int32(EAshSoundGen::LeftFoot)] = Sound(ash::esm::footstepSound(FC, true));
+		Sounds[int32(EAshSoundGen::RightFoot)] = Sound(ash::esm::footstepSound(FC, false));
+		Sounds[int32(EAshSoundGen::SwimLeft)] = Sound("FootWaterLeft");
+		Sounds[int32(EAshSoundGen::SwimRight)] = Sound("FootWaterRight");
+	}
+	else
+	{
+		const bool bFlies = Who->actor && (Who->actor->flags & 0x20);
+		for (int32 I = 0; I < int32(EAshSoundGen::Count); ++I)
+		{
+			if (bFlies && (I == int32(EAshSoundGen::LeftFoot) || I == int32(EAshSoundGen::RightFoot))) continue;
+			if (const ash::esm::SoundData* SD = Db->findCreatureSound(*Who, ash::esm::SoundGenType(I))) Sounds[I] = AshSoundAsset(ActorsFromUtf8(SD->file));
+		}
+	}
+	UAshSoundGenComponent* G = NewObject<UAshSoundGenComponent>(A, TEXT("SoundGen"));
+	G->Sounds = Sounds;
+	A->AddInstanceComponent(G);
+	G->RegisterComponent();
+
+	UObject* Idle = Assets->Clip(S, "Idle");
+	float WalkSpeed = 0.f;
+	UObject* Walk = Assets->Clip(S, "WalkForward", false, nullptr, &WalkSpeed);
+	Mesh->Play(Cast<UAshClip>(Idle), true);
+	// Loop the idle from a random point so neighbours do not move in step.
+	Mesh->Seek(FMath::FRandRange(0.f, AshAnim::Length(Idle)));
+
+	if (Idle && !bAirOrWater)
+	{
+		UAshWanderComponent* W = NewObject<UAshWanderComponent>(A, TEXT("Wander"));
+		W->Idle = Idle;
+		W->Walk = Walk;
+		W->WalkSpeed = WalkSpeed;
+		W->TurnLeft = Assets->Clip(S, "TurnLeft");
+		W->TurnRight = Assets->Clip(S, "TurnRight");
+		for (int32 I = 0; I < 8; ++I)
+		{
+			W->IdleVariants.Add(Assets->Clip(S, TCHAR_TO_UTF8(*FString::Printf(TEXT("Idle%d"), I + 2)), true));
+			W->IdleChances.Add(Who->actor && Who->actor->wanders ? Who->actor->idleChances[I] : 0);
+		}
+		W->WanderDistance = Who->actor && Who->actor->wanders ? float(Who->actor->wanderDistance) * kActorScale : 0.f;
+		// Water: exteriors at height 0; interiors with the water flag (0x2) at their stored height (spec/esm.md).
+		if (!CH.isInterior() || ((CH.flags & 0x2) && CH.waterHeight))
+		{
+			W->bHasWaterLevel = true;
+			W->WaterLevel = (CH.isInterior() ? *CH.waterHeight : 0.f) * kActorScale;
+		}
+		A->AddInstanceComponent(W);
+		W->RegisterComponent();
+	}
+	if (Idle)
+	{
+		UAshCombatComponent* C = NewObject<UAshCombatComponent>(A, TEXT("Combat"));
+		C->Run = Assets->Clip(S, "RunForward", false, nullptr, &C->RunSpeed);
+		C->Hit = Assets->Clip(S, "Hit1", true);
+		C->Death = Assets->Clip(S, "Death1", true);
+		C->Knockdown = Assets->Clip(S, "Knockdown", true);
+		static const char* const Subs[3] = {"Chop", "Slash", "Thrust"};
+		for (int32 I = 0; I < 3; ++I)
+		{
+			float Hit = -1.f;
+			UObject* Attack = Assets->Clip(S, TCHAR_TO_UTF8(*FString::Printf(TEXT("Attack%d"), I + 1)), true, nullptr, nullptr, &Hit);
+			if (!Attack) Attack = Assets->Clip(S, "WeaponOneHand", true, Subs[I], nullptr, &Hit);
+			C->Attacks.Add(Attack);
+			C->AttackHitTimes.Add(Hit);
+			C->HandToHand.Add(Assets->Clip(S, "HandToHand", true, Subs[I], nullptr, &Hit));
+			C->HandToHandHitTimes.Add(Hit);
+			C->TwoHand.Add(Assets->Clip(S, "WeaponTwoHand", true, Subs[I], nullptr, &Hit));
+			C->TwoHandHitTimes.Add(Hit);
+		}
+		C->IdleOneHand = Assets->Clip(S, "Idle1h");
+		C->IdleHandToHand = Assets->Clip(S, "Idlehh");
+		C->IdleTwoHand = Assets->Clip(S, "Idle2c");
+		C->bCreature = Who->type == BaseType::Creature;
+		A->AddInstanceComponent(C);
+		C->RegisterComponent();
+	}
+
+	// Blocks the player (docs/importer.md "Player"), sized from the mesh bounds; ignores sight and camera traces.
+	const FBox B = Asset.Mesh->GetImportedBounds().GetBox();
+	const FVector Ext = B.GetExtent();
+	UCapsuleComponent* Capsule = NewObject<UCapsuleComponent>(A, TEXT("Collision"));
+	const float Radius = FMath::Clamp(float(FMath::Min(Ext.X, Ext.Y)) * 0.8f, 28.f, 250.f);
+	Capsule->InitCapsuleSize(Radius, FMath::Max(Radius, float(Ext.Z)));
+	Capsule->SetupAttachment(Mesh);
+	Capsule->SetRelativeLocation(B.GetCenter());
+	Capsule->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	Capsule->SetCollisionObjectType(ECC_Pawn);
+	Capsule->SetCollisionResponseToAllChannels(ECR_Block);
+	Capsule->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
+	Capsule->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+	Capsule->SetCanEverAffectNavigation(false);
+	A->AddInstanceComponent(Capsule);
+	Capsule->RegisterComponent();
+
+	return A;
+}

@@ -342,6 +342,6 @@ void AAshWorldStreamer::UnloadCell(FIntPoint Cell)
 static FAutoConsoleCommandWithWorld GAshCellStatsCmd(TEXT("Ash.CellStats"), TEXT("Log what the cell builder has built so far"),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld*) {
 		const FAshCellBuilder::FStats& S = FAshCellBuilder::GetStats();
-		UE_LOG(LogAshWorld, Display, TEXT("Cells built: %d (%d statics, %d lights, %d doors, %d skipped), %.2f s"), S.Cells, S.Statics, S.Lights,
-			S.Doors, S.Skipped, S.Seconds);
+		UE_LOG(LogAshWorld, Display, TEXT("Cells built: %d (%d statics, %d lights, %d doors, %d actors, %d skipped), %.2f s"), S.Cells, S.Statics, S.Lights,
+			S.Doors, S.Actors, S.Skipped, S.Seconds);
 	}));

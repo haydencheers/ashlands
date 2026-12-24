@@ -21,7 +21,9 @@
 #include "HAL/IConsoleManager.h"
 
 #include "ash/image/Image.h"
+#include "ash/nif/NifAnimation.h"
 #include "ash/nif/NifFile.h"
+#include "ash/nif/NifSkeleton.h"
 #include "ash/nif/NifScene.h"
 #include "ash/vfs/FileSystem.h"
 #include "ash/esm/WorldDatabase.h"
@@ -29,6 +31,12 @@
 #include <set>
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshAssets, Log, All);
+
+struct FSkeletonAnim
+{
+	ash::nif::Animation Anim;
+	ash::nif::SkinnedModel Rest;
+};
 
 void AshMarkRuntimeMesh(UStaticMesh* Mesh)
 {

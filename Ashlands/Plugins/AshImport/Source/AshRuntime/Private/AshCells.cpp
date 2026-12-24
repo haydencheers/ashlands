@@ -1,5 +1,7 @@
 #include "AshCells.h"
 
+#include "AshActors.h"
+
 #include "AshAssets.h"
 #include "AshDoors.h"
 #include "AshReference.h"
@@ -228,9 +230,10 @@ void FAshCellBuilder::PlaceRefs(UWorld* World, const ash::esm::MergedCell& Cell,
 		const ash::esm::CellRef& Ref = P.ref;
 		const ash::esm::BaseObject* Base = Db.findBase(Ref.baseId);
 		if (!Base) { ++GCellStats.Skipped; continue; }
-		// Actors come with step 5 (docs/architecture.md §6); leveled items, body parts and unknown types place nothing.
-		if (Base->type == BaseType::Npc || Base->type == BaseType::Creature || Base->type == BaseType::LeveledCreature ||
-			Base->type == BaseType::LeveledItem || Base->type == BaseType::BodyPart || Base->type == BaseType::Unknown)
+		// Actors are spawned after the cell's scenery (below), so they have ground to stand on. Leveled items, body parts
+		// and unknown types place nothing.
+		if (Base->type == BaseType::Npc || Base->type == BaseType::Creature || Base->type == BaseType::LeveledCreature) continue;
+		if (Base->type == BaseType::LeveledItem || Base->type == BaseType::BodyPart || Base->type == BaseType::Unknown)
 		{
 			++GCellStats.Skipped;
 			continue;
@@ -276,5 +279,17 @@ void FAshCellBuilder::PlaceRefs(UWorld* World, const ash::esm::MergedCell& Cell,
 			Out.Add(Light);
 			++GCellStats.Lights;
 		}
+	}
+	for (const ash::esm::PlacedRef& P : Cell.refs)
+	{
+		const ash::esm::BaseObject* Base = Db.findBase(P.ref.baseId);
+		if (!Base || (Base->type != BaseType::Npc && Base->type != BaseType::Creature && Base->type != BaseType::LeveledCreature)) continue;
+		if (AActor* A = AshSpawnActor(World, P.ref, *Base, Cell.header, CellName))
+		{
+			Out.Add(A);
+			++GCellStats.Actors;
+		}
+		else
+			++GCellStats.Skipped;
 	}
 }

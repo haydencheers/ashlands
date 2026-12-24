@@ -19,7 +19,7 @@
 #include "AshSoundGen.h"
 #include "Kismet/GameplayStatics.h"
 #include "EngineUtils.h"
-#include "Components/SkeletalMeshComponent.h"
+#include "Components/SkinnedMeshComponent.h"
 #include "Components/CapsuleComponent.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshPlayer, Log, All);
@@ -314,7 +314,7 @@ static FAutoConsoleCommand GAshNearCommand(
 		for (TActorIterator<AActor> It(P->GetWorld()); It; ++It)
 		{
 			if (*It == P || !It->GetActorNameOrLabel().Contains(A[0])) continue;
-			if (!It->FindComponentByClass<USkeletalMeshComponent>()) continue;
+			if (!It->FindComponentByClass<USkinnedMeshComponent>()) continue;
 			FVector T = It->GetActorLocation();
 			if (const UCapsuleComponent* Cap = It->FindComponentByClass<UCapsuleComponent>()) { T.X = Cap->GetComponentLocation().X; T.Y = Cap->GetComponentLocation().Y; }
 			const FVector From = T + FVector(300.f, 0.f, 0.f) + FVector(0.f, 0.f, 120.f);

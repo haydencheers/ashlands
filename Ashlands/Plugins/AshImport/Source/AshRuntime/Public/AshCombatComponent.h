@@ -11,8 +11,7 @@
 
 #include "AshCombatComponent.generated.h"
 
-class UAnimSequence;
-class USkeletalMeshComponent;
+class USkinnedMeshComponent;
 class UStaticMeshComponent;
 class UAshReferenceComponent;
 namespace ash::combat { struct Stats; }
@@ -25,22 +24,22 @@ public:
 	UAshCombatComponent();
 
 	// Clips, set by the importer (empty where the skeleton has none).
-	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UAnimSequence> Run;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UObject> Run;
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") float RunSpeed = 0.f;  // cm/s at scale 1 (root motion of the clip)
-	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UAnimSequence> Hit;
-	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UAnimSequence> Death;
-	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UAnimSequence> Knockdown;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UObject> Hit;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UObject> Death;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UObject> Knockdown;
 	// Attacks: creatures Attack1..3; NPCs one-handed Chop, Slash, Thrust. HitTimes: seconds into the clip where the
 	// blow lands ("Hit" text key), -1 unknown (then 45% of the clip, I).
-	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<TObjectPtr<UAnimSequence>> Attacks;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<TObjectPtr<UObject>> Attacks;
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<float> AttackHitTimes;
-	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<TObjectPtr<UAnimSequence>> HandToHand;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<TObjectPtr<UObject>> HandToHand;
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<float> HandToHandHitTimes;
-	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<TObjectPtr<UAnimSequence>> TwoHand;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<TObjectPtr<UObject>> TwoHand;
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<float> TwoHandHitTimes;
-	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UAnimSequence> IdleOneHand;
-	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UAnimSequence> IdleHandToHand;
-	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UAnimSequence> IdleTwoHand;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UObject> IdleOneHand;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UObject> IdleHandToHand;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UObject> IdleTwoHand;
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") bool bCreature = false;
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") float ForwardYawOffset = 90.f;  // as the wander component
 
@@ -85,7 +84,7 @@ public:
 private:
 	enum class EState : uint8 { Peace, Chase, Windup, Recover, Stagger, Flee, Dead };
 	void BuildStats();
-	void Play(UAnimSequence* Anim, bool bLoop);
+	void Play(UObject* Anim, bool bLoop);
 	void Die();
 	TOptional<float> GroundBelow(const FVector& At) const;
 	void Face(const FVector& Where, float DeltaTime, float Rate = 360.f);
@@ -96,7 +95,7 @@ private:
 	void SetWanderActive(bool bActive);
 	void ShowWeapon();
 
-	USkeletalMeshComponent* Mesh = nullptr;
+	USkinnedMeshComponent* Mesh = nullptr;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> WeaponMesh;
 	UAshReferenceComponent* Ref = nullptr;
 	TSharedPtr<ash::combat::Stats> Stats;
@@ -111,6 +110,6 @@ private:
 	float FootOffset = 0.f;
 	bool bFootMeasured = false;
 	bool bDead = false;
-	UAnimSequence* Playing = nullptr;
+	UObject* Playing = nullptr;
 	float ScanTimer = 0.f;
 };

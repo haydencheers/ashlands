@@ -7,8 +7,7 @@
 #include "Components/ActorComponent.h"
 #include "AshWanderComponent.generated.h"
 
-class UAnimSequence;
-class USkeletalMeshComponent;
+class USkinnedMeshComponent;
 
 UCLASS(ClassGroup = (Ashlands), meta = (BlueprintSpawnableComponent))
 class ASHRUNTIME_API UAshWanderComponent : public UActorComponent
@@ -18,12 +17,12 @@ class ASHRUNTIME_API UAshWanderComponent : public UActorComponent
 public:
 	UAshWanderComponent();
 
-	UPROPERTY(EditAnywhere, Category = "Ash|Wander") TObjectPtr<UAnimSequence> Idle;
-	UPROPERTY(EditAnywhere, Category = "Ash|Wander") TObjectPtr<UAnimSequence> Walk;
-	UPROPERTY(EditAnywhere, Category = "Ash|Wander") TObjectPtr<UAnimSequence> TurnLeft;
-	UPROPERTY(EditAnywhere, Category = "Ash|Wander") TObjectPtr<UAnimSequence> TurnRight;
+	UPROPERTY(EditAnywhere, Category = "Ash|Wander") TObjectPtr<UObject> Idle;
+	UPROPERTY(EditAnywhere, Category = "Ash|Wander") TObjectPtr<UObject> Walk;
+	UPROPERTY(EditAnywhere, Category = "Ash|Wander") TObjectPtr<UObject> TurnLeft;
+	UPROPERTY(EditAnywhere, Category = "Ash|Wander") TObjectPtr<UObject> TurnRight;
 	// Idle2..Idle9 (null where the skeleton has none) and their AI_W chances (percent weights).
-	UPROPERTY(EditAnywhere, Category = "Ash|Wander") TArray<TObjectPtr<UAnimSequence>> IdleVariants;
+	UPROPERTY(EditAnywhere, Category = "Ash|Wander") TArray<TObjectPtr<UObject>> IdleVariants;
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") TArray<uint8> IdleChances;
 	// Weight of a plain idle against the variant chances (I).
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") float PlainIdleWeight = 100.f;
@@ -63,20 +62,20 @@ private:
 	enum class EState : uint8 { Idle, Variant, Turn, Walk };
 	void StartIdle(bool bAllowVariant);
 	bool StartWalk();
-	void Play(UAnimSequence* Anim, bool bLoop = true);
-	UAnimSequence* PickVariant() const;
+	void Play(UObject* Anim, bool bLoop = true);
+	UObject* PickVariant() const;
 	TOptional<float> GroundBelow(const FVector& At) const;
 	bool TooDeep(float GroundZ) const { return bHasWaterLevel && GroundZ < WaterLevel - MaxWadeDepth; }
 	bool CanWander() const { return WanderDistance > 0.f && Walk && WalkSpeed > 0.f; }
 
-	USkeletalMeshComponent* Mesh = nullptr;
+	USkinnedMeshComponent* Mesh = nullptr;
 	EState State = EState::Idle;
 	FVector Home = FVector::ZeroVector;
 	FVector Target = FVector::ZeroVector;
 	float FootOffset = 0.f;   // actor origin height above the ground, measured at start
 	float Timer = 0.f;        // Idle: until the next decision; Variant: until the variant ends
 	float StuckTime = 0.f;
-	UAnimSequence* Playing = nullptr;
+	UObject* Playing = nullptr;
 	bool PackageStep();          // Idle: start the package's next walk; true if it did
 	bool PackageWaits() const;   // Walking: the escorted fell behind
 	EPackage Package = EPackage::Wander;

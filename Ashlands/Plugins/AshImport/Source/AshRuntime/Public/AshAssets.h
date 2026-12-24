@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -19,8 +20,21 @@ class UTexture2D;
 class UTexture2DArray;
 class ULevel;
 class UWorld;
-namespace ash::nif { struct MeshMaterial; struct MeshPart; }
-namespace ash::esm { class WorldDatabase; struct LandTexture; }
+class USkeletalMesh;
+class UAshClip;
+namespace ash::nif { struct MeshMaterial; struct MeshPart; struct SkinnedModel; }
+namespace ash::esm { class WorldDatabase; struct LandTexture; struct BaseObject; }
+struct FSkeletonAnim;
+
+// An actor's mesh, the skeleton file its clips come from, and its record scale.
+USTRUCT()
+struct FAshActorAsset
+{
+	GENERATED_BODY()
+	UPROPERTY() TObjectPtr<USkeletalMesh> Mesh;
+	std::string Skeleton;
+	FVector Scale = FVector::OneVector;
+};
 
 // A static mesh built from a NIF, with what the original says about how it behaves.
 USTRUCT()
@@ -61,12 +75,20 @@ public:
 	int32 ReplaceImportedMeshes(ULevel* Level);
 
 	void ConvertAll();
+	const FAshActorAsset& Actor(const ash::esm::BaseObject& Base);
+	UAshClip* Clip(const std::string& SkeletonModel, const char* ClipName, bool bWhole = false, const char* Sub = nullptr, float* OutSpeed = nullptr, float* OutHitTime = nullptr);
+	const ash::esm::WorldDatabase* Records() const;
 	struct FStats { int32 Textures = 0, MissingTextures = 0, Materials = 0, Meshes = 0, EmptyMeshes = 0, FailedMeshes = 0, TerrainCells = 0; double Seconds = 0; };
 	const FStats& GetStats() const { return Stats; }
 
 private:
 	bool IsHardAlpha(const FString& ResolvedPath);
 	UStaticMesh* BuildMesh(const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision, bool bNoCollision);
+	USkeletalMesh* BuildSkinnedMesh(const ash::nif::SkinnedModel& Model);
+	UPROPERTY() TMap<FString, FAshActorAsset> Actors;
+	UPROPERTY() TMap<FString, TObjectPtr<UAshClip>> Clips;
+	TMap<FString, FVector2f> ClipInfo;  // speed, hit time
+	TMap<FString, std::shared_ptr<FSkeletonAnim>> SkeletonAnims;
 	FString OriginalMeshFor(const UStaticMesh* Imported);
 	void OnLevelAdded(ULevel* Level, UWorld* World);
 	// Gives every water plane (tag AshWater) our water material with the player's water texture.
@@ -74,7 +96,6 @@ private:
 	void OnWorldReady(const UWorld::FActorsInitializedParams& Params);
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Water;
 	FDelegateHandle WorldReadyHandle;
-	const ash::esm::WorldDatabase* Records() const;
 	UTexture2DArray* LandTextures();
 	int32 LandSlot(uint16 SourceFile, uint16 VtexValue);
 	UTexture2D* LandIndex(int32 X, int32 Y);

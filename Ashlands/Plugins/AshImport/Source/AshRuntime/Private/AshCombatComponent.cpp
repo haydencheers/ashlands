@@ -8,7 +8,7 @@
 #include "AshScripts.h"
 #include "AshWanderComponent.h"
 
-#include "Animation/AnimSequence.h"
+#include "AshActors.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -60,7 +60,7 @@ void UAshCombatComponent::BeginPlay()
 {
 	Super::BeginPlay();
 	AActor* Owner = GetOwner();
-	Mesh = Owner ? Owner->FindComponentByClass<USkeletalMeshComponent>() : nullptr;
+	Mesh = Owner ? Owner->FindComponentByClass<USkinnedMeshComponent>() : nullptr;
 	Ref = Owner ? Owner->FindComponentByClass<UAshReferenceComponent>() : nullptr;
 	// Dead for good: actors killed earlier stay dead when the cell loads again (UAshReferenceState).
 	if (Ref)
@@ -69,7 +69,7 @@ void UAshCombatComponent::BeginPlay()
 			bDead = true;
 			State = EState::Dead;
 			SetWanderActive(false);
-			if (Mesh && Death) { Mesh->PlayAnimation(Death, false); Mesh->SetPosition(Death->GetPlayLength(), false); }
+			if (Mesh && Death) { AshAnim::Play(Mesh, Death, false); AshAnim::SeekEnd(Mesh, Death); }
 			if (UCapsuleComponent* Cap = Owner->FindComponentByClass<UCapsuleComponent>()) Cap->SetCollisionResponseToAllChannels(ECR_Ignore);  // walked over, but still found by activation (bounds)
 		}
 	// Ticks slowly at peace (hostile scans), every frame while fighting.
@@ -144,12 +144,12 @@ void UAshCombatComponent::SetWanderActive(bool bActive)
 	else W->SetComponentTickEnabled(false);
 }
 
-void UAshCombatComponent::Play(UAnimSequence* Anim, bool bLoop)
+void UAshCombatComponent::Play(UObject* Anim, bool bLoop)
 {
 	if (!Mesh || !Anim) return;
 	if (Anim == Playing && bLoop) return;
 	Playing = Anim;
-	Mesh->PlayAnimation(Anim, bLoop);
+	AshAnim::Play(Mesh, Anim, bLoop);
 }
 
 TOptional<float> UAshCombatComponent::GroundBelow(const FVector& At) const
@@ -239,12 +239,12 @@ bool UAshCombatComponent::TakeHit(AActor* Attacker, float Damage, float FatigueD
 	const bool bStagger = bKnockdown || Damage >= StaggerDamage * FMath::Max(1.f, Stats->maxHealth) || Stats->fatigue <= 0.f;
 	if (bStagger && State != EState::Dead)
 	{
-		UAnimSequence* A = (bKnockdown || Stats->fatigue <= 0.f) && Knockdown ? Knockdown.Get() : Hit.Get();
+		UObject* A = (bKnockdown || Stats->fatigue <= 0.f) && Knockdown ? Knockdown.Get() : Hit.Get();
 		if (A)
 		{
 			Playing = nullptr;
 			Play(A, false);
-			Timer = A->GetPlayLength();
+			Timer = AshAnim::Length(A);
 			State = EState::Stagger;
 		}
 	}
@@ -297,7 +297,7 @@ void UAshCombatComponent::BeginAttack()
 	// Creatures pick one of their attacks; NPCs pick chop, slash or thrust (I: evenly).
 	const ash::esm::WorldDatabase* D = CombatDb(this);
 	const ash::esm::BaseObject* W = D && !WeaponId().IsEmpty() ? D->findItem(TCHAR_TO_UTF8(*Weapon)) : nullptr;
-	const TArray<TObjectPtr<UAnimSequence>>* Set = &Attacks;
+	const TArray<TObjectPtr<UObject>>* Set = &Attacks;
 	const TArray<float>* Times = &AttackHitTimes;
 	if (!bCreature && !W) { Set = &HandToHand; Times = &HandToHandHitTimes; }
 	else if (!bCreature && W && ash::combat::isTwoHanded(W) && TwoHand.Num() && TwoHand[0]) { Set = &TwoHand; Times = &TwoHandHitTimes; }
@@ -305,8 +305,8 @@ void UAshCombatComponent::BeginAttack()
 	for (int32 I = 0; I < Set->Num(); ++I)
 		if ((*Set)[I]) Choices.Add(I);
 	AttackIndex = Choices.Num() ? Choices[FMath::RandRange(0, Choices.Num() - 1)] : 0;
-	UAnimSequence* A = Choices.Num() ? (*Set)[AttackIndex].Get() : nullptr;
-	const float Len = A ? A->GetPlayLength() : 0.8f;
+	UObject* A = Choices.Num() ? (*Set)[AttackIndex].Get() : nullptr;
+	const float Len = A ? AshAnim::Length(A) : 0.8f;
 	const float HitTime = Times->IsValidIndex(AttackIndex) ? (*Times)[AttackIndex] : -1.f;
 	HitAt = HitTime >= 0.f ? HitTime : Len * 0.45f;
 	Timer = Len;
@@ -369,14 +369,14 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		case EState::Windup:
 			Face(T->GetActorLocation(), DeltaTime, 180.f);
 			Timer -= DeltaTime;
-			if (!bLanded && Playing && Mesh->GetPosition() >= HitAt) LandAttack();
+			if (!bLanded && Playing && AshAnim::Position(Mesh) >= HitAt) LandAttack();
 			else if (!bLanded && !Playing && Timer <= 0.4f) LandAttack();
 			if (Timer <= 0.f)
 			{
 				State = EState::Recover;
 				Timer = AttackPause + FMath::FRandRange(0.f, AttackPause);
 				Playing = nullptr;
-				UAnimSequence* Idle = bCreature ? nullptr : (WeaponId().IsEmpty() ? IdleHandToHand.Get() : IdleOneHand.Get());
+				UObject* Idle = bCreature ? nullptr : (WeaponId().IsEmpty() ? IdleHandToHand.Get() : IdleOneHand.Get());
 				if (!Idle) if (const UAshWanderComponent* Wc = Owner->FindComponentByClass<UAshWanderComponent>()) Idle = Wc->Idle;
 				Play(Idle, true);
 			}
@@ -402,7 +402,7 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		return;
 	}
 	const UAshWanderComponent* Wc = Owner->FindComponentByClass<UAshWanderComponent>();
-	UAnimSequence* Move = Run ? Run.Get() : (Wc ? Wc->Walk.Get() : nullptr);
+	UObject* Move = Run ? Run.Get() : (Wc ? Wc->Walk.Get() : nullptr);
 	const float Speed = (Run ? RunSpeed : (Wc ? Wc->WalkSpeed : 150.f)) * float(Owner->GetActorScale3D().Z);
 	Play(Move, true);
 	const FVector Dir = To / FMath::Max(1.f, Dist);

@@ -1,6 +1,6 @@
 #include "AshWanderComponent.h"
 
-#include "Animation/AnimSequence.h"
+#include "AshActors.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -16,7 +16,7 @@ void UAshWanderComponent::BeginPlay()
 {
 	Super::BeginPlay();
 	AActor* Owner = GetOwner();
-	Mesh = Owner ? Owner->FindComponentByClass<USkeletalMeshComponent>() : nullptr;
+	Mesh = Owner ? Owner->FindComponentByClass<USkinnedMeshComponent>() : nullptr;
 	if (!Mesh || !Idle) { SetComponentTickEnabled(false); return; }
 	Owner->GetRootComponent()->SetMobility(EComponentMobility::Movable);
 	Home = Owner->GetActorLocation();
@@ -24,20 +24,20 @@ void UAshWanderComponent::BeginPlay()
 	StartIdle(false);
 	// Neighbours start out of step.
 	Timer = FMath::FRandRange(0.f, MaxIdleSeconds);
-	if (Playing) Mesh->SetPosition(FMath::FRandRange(0.f, Playing->GetPlayLength()), false);
+	if (Playing) AshAnim::Seek(Mesh, FMath::FRandRange(0.f, AshAnim::Length(Playing)));
 	bool bVariants = false;
 	for (int32 I = 0; I < IdleVariants.Num() && I < IdleChances.Num(); ++I) bVariants |= IdleVariants[I] && IdleChances[I] > 0;
 	if (!CanWander() && !bVariants) SetComponentTickEnabled(false);
 }
 
-void UAshWanderComponent::Play(UAnimSequence* Anim, bool bLoop)
+void UAshWanderComponent::Play(UObject* Anim, bool bLoop)
 {
 	if (!Anim || (Anim == Playing && bLoop)) return;
 	Playing = Anim;
-	Mesh->PlayAnimation(Anim, bLoop);
+	AshAnim::Play(Mesh, Anim, bLoop);
 }
 
-UAnimSequence* UAshWanderComponent::PickVariant() const
+UObject* UAshWanderComponent::PickVariant() const
 {
 	float Total = PlainIdleWeight;
 	for (int32 I = 0; I < IdleVariants.Num() && I < IdleChances.Num(); ++I)
@@ -56,11 +56,11 @@ UAnimSequence* UAshWanderComponent::PickVariant() const
 void UAshWanderComponent::StartIdle(bool bAllowVariant)
 {
 	if (bAllowVariant)
-		if (UAnimSequence* V = PickVariant())
+		if (UObject* V = PickVariant())
 		{
 			State = EState::Variant;
 			UE_LOG(LogAshWander, Verbose, TEXT("%s plays %s"), *GetOwner()->GetActorNameOrLabel(), *V->GetName());
-			Timer = V->GetPlayLength();
+			Timer = AshAnim::Length(V);
 			Play(V, false);
 			return;
 		}
@@ -152,7 +152,7 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		// Turn in place with the turn clip until roughly facing the target, then walk.
 		if (FMath::Abs(Delta) > 20.f)
 		{
-			UAnimSequence* T = Delta > 0.f ? TurnRight.Get() : TurnLeft.Get();
+			UObject* T = Delta > 0.f ? TurnRight.Get() : TurnLeft.Get();
 			if (T && T != Playing) UE_LOG(LogAshWander, Verbose, TEXT("%s turns %s (%.0f deg)"), *GetOwner()->GetActorNameOrLabel(), Delta > 0.f ? TEXT("right") : TEXT("left"), Delta);
 			Play(T ? T : Idle.Get());
 			return;

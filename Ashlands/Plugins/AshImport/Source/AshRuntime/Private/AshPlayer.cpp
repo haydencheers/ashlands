@@ -1,5 +1,8 @@
 #include "AshPlayer.h"
 #include "AshCells.h"
+#include "AshSound.h"
+#include "ash/esm/WorldDatabase.h"
+#include "ash/esm/Actors.h"
 
 #include "AshDialogue.h"
 #include "AshInventory.h"
@@ -69,8 +72,23 @@ void AAshPlayerCharacter::BeginPlay()
 	// Waking on the prison ship is a new game: the opening scripts unlock the interface as they go.
 	if (GetWorld() && (GetWorld()->GetMapName().Contains(TEXT("imperial_prison_ship")) || FAshCellBuilder::UrlCell(GetWorld()) == TEXT("imperial_prison_ship")))
 		if (UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this)) Ch->BeginNewGame();
-	SoundSet = LoadObject<UAshSoundSet>(nullptr, TEXT("/Game/Morrowind/Sound/PlayerSounds.PlayerSounds"));
-	if (!SoundSet) UE_LOG(LogAshPlayer, Warning, TEXT("No /Game/Morrowind/Sound/PlayerSounds: import a cell to create it"));
+	// The player's footsteps are bare until equipment changes them; swimming uses "Swim Left/Right", wading the shared
+	// water steps (spec/esm.md §4.11 rules applied to the player, I).
+	SoundSet = NewObject<UAshSoundSet>(this);
+	SoundSet->Sounds.SetNum(int32(EAshSoundGen::Count));
+	const ash::esm::WorldDatabase* Db = FAshCellBuilder::Records();
+	auto Own = [&](const std::string& Id) -> USoundBase* {
+		const ash::esm::SoundData* SD = Db ? Db->findSound(Id) : nullptr;
+		return SD ? AshSoundAsset(this, FString(UTF8_TO_TCHAR(SD->file.c_str())), false, SD->volume / 255.f) : nullptr;
+	};
+	SoundSet->Sounds[int32(EAshSoundGen::LeftFoot)] = Own(ash::esm::footstepSound(ash::esm::FootstepClass::Bare, true));
+	SoundSet->Sounds[int32(EAshSoundGen::RightFoot)] = Own(ash::esm::footstepSound(ash::esm::FootstepClass::Bare, false));
+	SoundSet->Sounds[int32(EAshSoundGen::SwimLeft)] = Own("Swim Left");
+	SoundSet->Sounds[int32(EAshSoundGen::SwimRight)] = Own("Swim Right");
+	SoundSet->Sounds[int32(EAshSoundGen::Land)] = Own("DefaultLand");
+	SoundSet->WadeLeft = Own("FootWaterLeft");
+	SoundSet->WadeRight = Own("FootWaterRight");
+	SoundSet->Splash = Own("DefaultLandWater");
 	// Water level: the top of the level's water plane (tagged "AshWater" by the importer).
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 		if (It->ActorHasTag(TEXT("AshWater")))

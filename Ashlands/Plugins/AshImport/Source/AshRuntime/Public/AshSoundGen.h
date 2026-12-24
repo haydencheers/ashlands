@@ -25,7 +25,7 @@ public:
 	USoundBase* SoundFor(EAshSoundGen Kind) const;
 };
 
-// The player's sounds (docs/importer.md "Player"), written by the importer to /Game/Morrowind/Sound/PlayerSounds.
+// The player's sounds (docs/importer.md "Player"), filled in when the player begins play.
 UCLASS()
 class ASHRUNTIME_API UAshSoundSet : public UDataAsset
 {

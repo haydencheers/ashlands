@@ -4,6 +4,7 @@
 #include "AshMessages.h"
 #include "AshReference.h"
 #include "AshScripts.h"
+#include "AshSound.h"
 #include "ash/esm/WorldDatabase.h"
 #include "ash/esm/WorldRecords.h"
 #include "Components/AudioComponent.h"
@@ -35,26 +36,13 @@ FString AshVoiceAsset(const FString& SoundPath)
 	return FString::Printf(TEXT("/Game/Morrowind/Sound/%s.%s"), *Rel, *FPaths::GetCleanFilename(Rel));
 }
 
-USoundBase* AshSoundAsset(const FString& SoundPath)
-{
-	if (SoundPath.IsEmpty()) return nullptr;
-	if (USoundWave* W = LoadObject<USoundWave>(nullptr, *AshVoiceAsset(SoundPath), nullptr, LOAD_Quiet | LOAD_NoWarn)) return W;
-	// ImportSound kept the extension in the name: "fx/foot/walkl_br_wav".
-	FString P = SoundPath.Replace(TEXT("\\"), TEXT("/"));
-	FString Safe;
-	for (TCHAR C : P.ToLower())
-		Safe.AppendChar(C == TEXT('/') || (C >= TEXT('a') && C <= TEXT('z')) || (C >= TEXT('0') && C <= TEXT('9')) || C == TEXT('_') ? C : TEXT('_'));
-	const FString Name = FPaths::GetCleanFilename(Safe);
-	return LoadObject<USoundWave>(nullptr, *FString::Printf(TEXT("/Game/Morrowind/Sound/%s.%s"), *Safe, *Name), nullptr, LOAD_Quiet | LOAD_NoWarn);
-}
-
 void UAshVoiceSubsystem::Say(UAshReferenceComponent* Speaker, const FString& SoundPath, const FString& Subtitle)
 {
 	const FString Key = Speaker ? Speaker->Key() : FString(TEXT("player"));
 	FSpeech& S = Speaking.FindOrAdd(Key);
 	if (S.Audio.IsValid()) S.Audio->Stop();
 	S = FSpeech();
-	USoundWave* Wave = SoundPath.IsEmpty() ? nullptr : LoadObject<USoundWave>(nullptr, *AshVoiceAsset(SoundPath), nullptr, LOAD_Quiet | LOAD_NoWarn);
+	USoundWave* Wave = AshSoundAsset(this, SoundPath);
 	if (Wave && Speaker && Speaker->GetOwner())
 		S.Audio = UGameplayStatics::SpawnSoundAttached(Wave, Speaker->GetOwner()->GetRootComponent(), NAME_None, FVector(0, 0, 120),
 			EAttachLocation::KeepRelativeOffset, /*bStopWhenAttachedToDestroyed*/ true);
@@ -63,7 +51,7 @@ void UAshVoiceSubsystem::Say(UAshReferenceComponent* Speaker, const FString& Sou
 	// Silent fallback: about 15 characters a second, at least 1.5 s.
 	S.bAudible = S.Audio.IsValid();
 	S.EndTime = FPlatformTime::Seconds() + FMath::Max(1.5, Subtitle.Len() / 15.0);
-	UE_LOG(LogAshVoice, Display, TEXT("Say %s: %s%s"), *Key, *SoundPath, Wave ? TEXT("") : TEXT(" (not imported: silent)"));
+	UE_LOG(LogAshVoice, Display, TEXT("Say %s: %s%s"), *Key, *SoundPath, Wave ? TEXT("") : TEXT(" (missing: silent)"));
 	if (!Subtitle.IsEmpty())
 		if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(Subtitle);
 }
@@ -97,7 +85,7 @@ void UAshVoiceSubsystem::PlayEffect(UAshReferenceComponent* Where, const FString
 	const ash::esm::WorldDatabase* Db = Scripts ? Scripts->World() : nullptr;
 	const ash::esm::SoundData* S = Db ? Db->findSound(TCHAR_TO_UTF8(*SoundId)) : nullptr;
 	if (!S) return;
-	USoundWave* Wave = LoadObject<USoundWave>(nullptr, *AshVoiceAsset(FString(UTF8_TO_TCHAR(S->file.c_str()))), nullptr, LOAD_Quiet | LOAD_NoWarn);
+	USoundWave* Wave = AshSoundAsset(this, FString(UTF8_TO_TCHAR(S->file.c_str())), bLoop);
 	if (!Wave) return;
 	const FString Key = EffectKey(Where, SoundId);
 	const float Vol = Volume * float(S->volume) / 255.f;
@@ -120,9 +108,7 @@ void UAshVoiceSubsystem::PlayEffect(UAshReferenceComponent* Where, const FString
 	if (!A) return;
 	if (bLoop)
 	{
-		// Restart on finish: the wave asset is shared, so its own loop flag stays untouched.
-		TWeakObjectPtr<UAudioComponent> Weak(A);
-		A->OnAudioFinishedNative.AddLambda([Weak](UAudioComponent*) { if (Weak.IsValid()) Weak->Play(); });
+		// The wave itself loops; only the handle is needed to stop it.
 	}
 	Effects.Add(Key, A);
 }

@@ -1,7 +1,6 @@
-// Spoken lines: script Say/SayDone and voiced dialogue (INFO SNAM). Voice files are imported by the AshImport
-// commandlet's -Voices pass to /Game/Morrowind/Sound/<path without extension, made safe> (AshVoiceAsset). A line
-// whose file was not imported still "plays" silently for a time estimated from its text, so SayDone-driven
-// scripts (the Census Office) keep moving.
+// Spoken lines: script Say/SayDone and voiced dialogue (INFO SNAM), read from the player's files (AshSound.h). A line
+// whose file is missing still "plays" silently for a time estimated from its text, so SayDone-driven scripts (the
+// Census Office) keep moving.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -18,11 +17,6 @@ class USoundWave;
 ASHRUNTIME_API FString AshVoiceAsset(const FString& SoundPath);
 // The package-relative part shared with the importer: "vo/misc/chargen_class1".
 ASHRUNTIME_API FString AshVoiceRelative(const FString& SoundPath);
-// A sound file as the records name it (SOUN FNAM, relative to Sound\), as converted by the importer: the voice pass's
-// name, else ImportSound's ("<name>_wav"). Null if neither was converted. Sounds move to runtime in step 6.
-class USoundBase;
-ASHRUNTIME_API USoundBase* AshSoundAsset(const FString& SoundPath);
-
 UCLASS()
 class ASHRUNTIME_API UAshVoiceSubsystem : public UGameInstanceSubsystem
 {

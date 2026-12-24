@@ -1,6 +1,7 @@
 #include "AshActors.h"
 
 #include "AshAssets.h"
+#include "AshSound.h"
 #include "AshSkeletonAnim.h"
 #include "AshCombatComponent.h"
 #include "AshData.h"
@@ -514,7 +515,7 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 	Sounds.SetNum(int32(EAshSoundGen::Count));
 	auto Sound = [&](const std::string& Id) -> USoundBase* {
 		const ash::esm::SoundData* SD = Db->findSound(Id);
-		return SD ? AshSoundAsset(ActorsFromUtf8(SD->file)) : nullptr;
+		return SD ? AshSoundAsset(A, ActorsFromUtf8(SD->file)) : nullptr;
 	};
 	if (Who->type == BaseType::Npc)
 	{
@@ -530,7 +531,7 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 		for (int32 I = 0; I < int32(EAshSoundGen::Count); ++I)
 		{
 			if (bFlies && (I == int32(EAshSoundGen::LeftFoot) || I == int32(EAshSoundGen::RightFoot))) continue;
-			if (const ash::esm::SoundData* SD = Db->findCreatureSound(*Who, ash::esm::SoundGenType(I))) Sounds[I] = AshSoundAsset(ActorsFromUtf8(SD->file));
+			if (const ash::esm::SoundData* SD = Db->findCreatureSound(*Who, ash::esm::SoundGenType(I))) Sounds[I] = AshSoundAsset(A, ActorsFromUtf8(SD->file));
 		}
 	}
 	UAshSoundGenComponent* G = NewObject<UAshSoundGenComponent>(A, TEXT("SoundGen"));

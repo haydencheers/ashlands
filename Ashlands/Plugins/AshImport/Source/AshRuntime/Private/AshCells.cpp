@@ -7,6 +7,7 @@
 #include "AshDoors.h"
 #include "AshReference.h"
 #include "AshScripts.h"
+#include "AshSound.h"
 #include "AshUnits.h"
 #include "AshVoice.h"
 
@@ -72,11 +73,11 @@ FString CellsSafePath(const FString& In)
 	return Out;
 }
 
-USoundBase* CellsSound(const ash::esm::WorldDatabase& Db, const std::string& Id)
+USoundBase* CellsSound(const UObject* Context, const ash::esm::WorldDatabase& Db, const std::string& Id)
 {
 	if (Id.empty()) return nullptr;
 	const ash::esm::SoundData* S = Db.findSound(Id);
-	return S ? AshSoundAsset(CellsFromUtf8(S->file)) : nullptr;
+	return S ? AshSoundAsset(Context, CellsFromUtf8(S->file)) : nullptr;
 }
 
 AActor* SpawnAt(UWorld* World, UClass* Class, const FTransform& T)
@@ -116,7 +117,7 @@ void AddReference(AActor* A, const ash::esm::CellRef& Ref, const ash::esm::BaseO
 void AddLoopSound(AActor* A, const ash::esm::WorldDatabase& Db, const std::string& SoundId)
 {
 	const ash::esm::SoundData* SD = Db.findSound(SoundId);
-	USoundWave* Wave = SD ? Cast<USoundWave>(AshSoundAsset(CellsFromUtf8(SD->file))) : nullptr;
+	USoundWave* Wave = SD ? AshSoundAsset(A, CellsFromUtf8(SD->file), /*bLoop*/ true) : nullptr;
 	if (!Wave) return;
 	AshAddLoopSound(A, Wave, SD->volume / 255.f, 1.f, SD->minRange, SD->maxRange);
 }
@@ -129,11 +130,11 @@ void AddDoor(AActor* A, const ash::esm::WorldDatabase& Db, const ash::esm::CellR
 	C->TrapSpell = CellsFromUtf8(Ref.trap);
 	if (C->LockLevel > 0)
 	{
-		C->LockedSound = CellsSound(Db, "LockedDoor");
-		C->UnlockSound = CellsSound(Db, "Open Lock");
+		C->LockedSound = CellsSound(A, Db, "LockedDoor");
+		C->UnlockSound = CellsSound(A, Db, "Open Lock");
 	}
-	C->OpenSound = CellsSound(Db, Base.sound);
-	C->CloseSound = CellsSound(Db, Base.closeSound);
+	C->OpenSound = CellsSound(A, Db, Base.sound);
+	C->CloseSound = CellsSound(A, Db, Base.closeSound);
 	if (!Ref.door)
 	{
 		C->bSwing = true;  // rotates at run time: the mesh is movable (set by the caller)

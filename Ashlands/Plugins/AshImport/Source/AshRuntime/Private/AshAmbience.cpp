@@ -3,7 +3,7 @@
 #include "Components/AudioComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
-#include "Sound/SoundWave.h"
+#include "AshSound.h"
 #include "UObject/UObjectIterator.h"
 
 namespace
@@ -68,8 +68,8 @@ void UAshAmbienceSubsystem::Tick(float DeltaTime)
 		{
 			C->ComponentTags.AddUnique(GAmbienceWanted);
 			// From a random point, so copies of one sound do not creak in unison.
-			const USoundWave* Wave = Cast<USoundWave>(C->Sound);
-			C->FadeIn(0.5f, 1.f, Wave ? FMath::FRandRange(0.f, FMath::Max(Wave->Duration - 0.1f, 0.f)) : 0.f);
+			const UAshSoundWave* Wave = Cast<UAshSoundWave>(C->Sound);
+			C->FadeIn(0.5f, 1.f, Wave ? FMath::FRandRange(0.f, FMath::Max(Wave->Seconds() - 0.1f, 0.f)) : 0.f);
 		}
 		else if (C->IsPlaying() && Distance > Range + 200.f)
 		{

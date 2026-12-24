@@ -25,6 +25,9 @@ class UAshClip;
 namespace ash::nif { struct MeshMaterial; struct MeshPart; struct SkinnedModel; }
 namespace ash::esm { class WorldDatabase; struct LandTexture; struct BaseObject; }
 struct FSkeletonAnim;
+struct FAshPcm;
+class UAshSoundWave;
+class USoundAttenuation;
 
 // An actor's mesh, the skeleton file its clips come from, and its record scale.
 USTRUCT()
@@ -78,6 +81,8 @@ public:
 	// (-AshRuntimeMeshes, or Ash.RuntimeMeshes). Returns the number replaced.
 	int32 ReplaceImportedMeshes(ULevel* Level);
 
+	// An original sound (AshSound.h), decoded on first use. Volume and bLoop are part of the cached wave.
+	UAshSoundWave* Sound(const FString& SoundPath, bool bLoop = false, float Volume = 1.f);
 	void ConvertAll();
 	const FAshActorAsset& Actor(const ash::esm::BaseObject& Base);
 	UAshClip* Clip(const std::string& SkeletonModel, const char* ClipName, bool bWhole = false, const char* Sub = nullptr, float* OutSpeed = nullptr, float* OutHitTime = nullptr);
@@ -86,6 +91,9 @@ public:
 	const FStats& GetStats() const { return Stats; }
 
 private:
+	TMap<FString, TSharedPtr<const FAshPcm, ESPMode::ThreadSafe>> SoundData;  // decoded files, by virtual path
+	UPROPERTY() TMap<FString, TObjectPtr<UAshSoundWave>> SoundWaves;
+	UPROPERTY() TObjectPtr<USoundAttenuation> SoundFalloff;
 	bool IsHardAlpha(const FString& ResolvedPath);
 	UStaticMesh* BuildMesh(const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision, bool bNoCollision);
 	USkeletalMesh* BuildSkinnedMesh(const ash::nif::SkinnedModel& Model);

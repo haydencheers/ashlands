@@ -6,6 +6,7 @@
 
 #include "AshAssets.h"
 #include "AshSky.h"
+#include "AshSound.h"
 #include "AshUnits.h"
 #include "AshWorld.h"
 
@@ -60,6 +61,12 @@ AActor* ExteriorMeshActor(UWorld* World, UStaticMesh* Mesh)
 	return A;
 }
 
+USoundBase* ExteriorSound(const UObject* Context, const ash::esm::WorldDatabase& Db, const std::string& Id, bool bLoop = false)
+{
+	const ash::esm::SoundData* S = Db.findSound(Id);
+	return S ? AshSoundAsset(Context, ExteriorFromUtf8(S->file), bLoop, S->volume / 255.f) : nullptr;
+}
+
 AAshSky* ExteriorSky(UWorld* World, const ash::esm::WorldDatabase& Db)
 {
 	ADirectionalLight* Sun = ExteriorSpawn<ADirectionalLight>(World, FVector::ZeroVector, FRotator(-40.f, 30.f, 0.f));
@@ -94,6 +101,12 @@ AAshSky* ExteriorSky(UWorld* World, const ash::esm::WorldDatabase& Db)
 	Clock->Clouds = ExteriorSpawn<AVolumetricCloud>(World);
 	Clock->PrecipitationMaterial = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshPrecipitation.M_AshPrecipitation"));
 	Clock->WeatherLoops.Init(nullptr, int32(EAshWeather::Count));
+	// Weather loops (I: the SOUN ids the weather would use; Blight and the snow weathers reuse the ash storm wind).
+	const char* Loops[] = {nullptr, nullptr, nullptr, nullptr, "Rain", "rain heavy", "Ashstorm", "Ashstorm", nullptr, "Ashstorm"};
+	for (int32 I = 0; I < int32(EAshWeather::Count); ++I)
+		if (Loops[I]) Clock->WeatherLoops[I] = ExteriorSound(World, Db, Loops[I], true);
+	for (const char* Thunder : {"Thunder0", "Thunder1", "Thunder2", "Thunder3"})
+		if (USoundBase* S = ExteriorSound(World, Db, Thunder)) Clock->ThunderSounds.Add(S);
 	Clock->Apply(Clock->StartHour);
 	return Clock;
 }
@@ -196,7 +209,7 @@ void FAshCellBuilder::BuildExteriorWorld(UWorld* World)
 	ExteriorDistantStatics(World, *Db, *Assets, Streamer);
 	const double T3 = FPlatformTime::Seconds();
 
-	// Every region, and the region of every exterior cell. Weather and region sounds: move step 6.
+	// Every region, and the region of every exterior cell. Their ambient sounds too.
 	TMap<FString, int32> RegionIndex;
 	for (const auto& [Id, Rg] : Db->regions())
 	{
@@ -204,6 +217,8 @@ void FAshCellBuilder::BuildExteriorWorld(UWorld* World)
 		R.Name = ExteriorFromUtf8(Rg.name.empty() ? Rg.id : Rg.name);
 		R.Chances.Init(0, int32(EAshWeather::Count));
 		for (size_t I = 0; I < Rg.weatherChances.size() && I < size_t(EAshWeather::Count); ++I) R.Chances[int32(I)] = Rg.weatherChances[I];
+		for (const ash::esm::RegionSound& RS : Rg.sounds)
+			if (USoundBase* S = ExteriorSound(World, *Db, RS.sound)) { R.Sounds.Add(S); R.SoundChances.Add(RS.chance); }
 		RegionIndex.Add(ExteriorFromUtf8(ash::esm::toLowerAscii(Rg.id)), Clock->Regions.Num());
 		Clock->Regions.Add(MoveTemp(R));
 	}

@@ -34,6 +34,19 @@ FString AshVoiceAsset(const FString& SoundPath)
 	return FString::Printf(TEXT("/Game/Morrowind/Sound/%s.%s"), *Rel, *FPaths::GetCleanFilename(Rel));
 }
 
+USoundBase* AshSoundAsset(const FString& SoundPath)
+{
+	if (SoundPath.IsEmpty()) return nullptr;
+	if (USoundWave* W = LoadObject<USoundWave>(nullptr, *AshVoiceAsset(SoundPath), nullptr, LOAD_Quiet | LOAD_NoWarn)) return W;
+	// ImportSound kept the extension in the name: "fx/foot/walkl_br_wav".
+	FString P = SoundPath.Replace(TEXT("\\"), TEXT("/"));
+	FString Safe;
+	for (TCHAR C : P.ToLower())
+		Safe.AppendChar(C == TEXT('/') || (C >= TEXT('a') && C <= TEXT('z')) || (C >= TEXT('0') && C <= TEXT('9')) || C == TEXT('_') ? C : TEXT('_'));
+	const FString Name = FPaths::GetCleanFilename(Safe);
+	return LoadObject<USoundWave>(nullptr, *FString::Printf(TEXT("/Game/Morrowind/Sound/%s.%s"), *Safe, *Name), nullptr, LOAD_Quiet | LOAD_NoWarn);
+}
+
 void UAshVoiceSubsystem::Say(UAshReferenceComponent* Speaker, const FString& SoundPath, const FString& Subtitle)
 {
 	const FString Key = Speaker ? Speaker->Key() : FString(TEXT("player"));

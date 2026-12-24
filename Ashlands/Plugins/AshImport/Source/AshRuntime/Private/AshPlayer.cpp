@@ -265,6 +265,25 @@ static FAutoConsoleCommand GAshMoveCommand(
 			P->SetScriptedMove(FVector2D(FCString::Atof(*A[0]), FCString::Atof(*A[1])), FCString::Atof(*A[2]));
 	}));
 
+static FAutoConsoleCommand GAshLookCommand(
+	TEXT("Ash.Look"), TEXT("Ash.Look pitch [yaw]: set the view direction in degrees (tests)"),
+	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A) {
+		AAshPlayerCharacter* P = AshPlayerCharacter();
+		AController* C = P ? P->GetController() : nullptr;
+		if (!C || A.Num() < 1) return;
+		FRotator R = C->GetControlRotation();
+		R.Pitch = FCString::Atof(*A[0]);
+		if (A.Num() >= 2) R.Yaw = FCString::Atof(*A[1]);
+		C->SetControlRotation(R);
+	}));
+
+static FAutoConsoleCommand GAshGotoCommand(
+	TEXT("Ash.Goto"), TEXT("Ash.Goto x y z: move the player to an Unreal location in cm (tests; add Ash.Fly to stay there)"),
+	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A) {
+		if (AAshPlayerCharacter* P = AshPlayerCharacter(); P && A.Num() >= 3)
+			P->SetActorLocation(FVector(FCString::Atof(*A[0]), FCString::Atof(*A[1]), FCString::Atof(*A[2])), false, nullptr, ETeleportType::TeleportPhysics);
+	}));
+
 static FAutoConsoleCommand GAshFlyCommand(
 	TEXT("Ash.Fly"), TEXT("Ash.Fly: toggle flying (no collision)"),
 	FConsoleCommandDelegate::CreateLambda([]() {

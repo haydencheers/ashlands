@@ -18,6 +18,10 @@ class USoundWave;
 ASHRUNTIME_API FString AshVoiceAsset(const FString& SoundPath);
 // The package-relative part shared with the importer: "vo/misc/chargen_class1".
 ASHRUNTIME_API FString AshVoiceRelative(const FString& SoundPath);
+// A sound file as the records name it (SOUN FNAM, relative to Sound\), as converted by the importer: the voice pass's
+// name, else ImportSound's ("<name>_wav"). Null if neither was converted. Sounds move to runtime in step 6.
+class USoundBase;
+ASHRUNTIME_API USoundBase* AshSoundAsset(const FString& SoundPath);
 
 UCLASS()
 class ASHRUNTIME_API UAshVoiceSubsystem : public UGameInstanceSubsystem

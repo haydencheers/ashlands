@@ -6,6 +6,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/Level.h"
 #include "Engine/StaticMesh.h"
+#include "StaticMeshResources.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "Components/StaticMeshComponent.h"
@@ -25,6 +26,14 @@
 #include "ash/vfs/FileSystem.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshAssets, Log, All);
+
+void AshMarkRuntimeMesh(UStaticMesh* Mesh)
+{
+#if WITH_EDITORONLY_DATA
+	// A mesh built at runtime has no derived-data key, and the physics cache key is made from it. Give each its own.
+	if (Mesh && Mesh->GetRenderData()) Mesh->GetRenderData()->DerivedDataKey = TEXT("AshRuntime_") + FGuid::NewGuid().ToString();
+#endif
+}
 
 namespace
 {
@@ -92,12 +101,16 @@ UAshAssetSubsystem* UAshAssetSubsystem::Get(const UObject* WorldContext)
 void UAshAssetSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	// Collision cooked from the player's files stays in memory: never fetch it from or store it in the on-disk derived
+	// data cache (docs/architecture.md §3).
+	if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("p.BodySetupSkipDDCThreshold"))) V->Set(MAX_int32, ECVF_SetByCode);
 	Collection.InitializeDependency<UAshDataSubsystem>();
 	// Our own masters (no original data): -run=AshImport -Masters writes them; they are committed.
 	MasterOpaque = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshMeshOpaque.M_AshMeshOpaque"));
 	MasterMasked = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshMeshMasked.M_AshMeshMasked"));
 	MasterTranslucent = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshMeshTranslucent.M_AshMeshTranslucent"));
-	if (!MasterOpaque || !MasterMasked || !MasterTranslucent)
+	MasterTerrain = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshTerrain.M_AshTerrain"));
+	if (!MasterOpaque || !MasterMasked || !MasterTranslucent || !MasterTerrain)
 		UE_LOG(LogAshAssets, Error, TEXT("Master materials missing in /Game/Ashlands/Materials: run -run=AshImport -Masters"));
 	if (FParse::Param(FCommandLine::Get(), TEXT("AshRuntimeMeshes")))
 		LevelAddedHandle = FWorldDelegates::LevelAddedToWorld.AddUObject(this, &UAshAssetSubsystem::OnLevelAdded);
@@ -370,6 +383,7 @@ UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::Mes
 	Params.bFastBuild = true;
 	Params.bAllowCpuAccess = !bNoCollision;  // complex collision is cooked from the CPU copy
 	Mesh->BuildFromMeshDescriptions({&Desc}, Params);
+	AshMarkRuntimeMesh(Mesh);
 	Mesh->CreateBodySetup();
 	if (UBodySetup* Body = Mesh->GetBodySetup())
 	{

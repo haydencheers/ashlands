@@ -62,6 +62,13 @@ public:
 
 private:
 	UPROPERTY() TMap<FIntPoint, TObjectPtr<ULevelStreamingDynamic>> Loaded;
+	// Cells built from the records (-AshRuntimeCells, AshCells.h): the actors of each, and the cells still to build,
+	// one a tick, nearest first.
+	TMap<FIntPoint, TArray<TWeakObjectPtr<AActor>>> Built;
+	TArray<FIntPoint> PendingBuild;
+	void BuildCell(FIntPoint Cell);
+	void UnloadCell(FIntPoint Cell);
+	TArray<FIntPoint> LoadedCells() const;
 	FIntPoint LastCell = FIntPoint(MAX_int32, MAX_int32);
 	bool IsCellVisible(FIntPoint Cell) const;
 	FVector PlayerLocation(bool& bOk) const;

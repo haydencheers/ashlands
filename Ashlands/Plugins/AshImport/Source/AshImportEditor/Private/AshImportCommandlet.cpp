@@ -3,6 +3,8 @@
 #include "AshImporter.h"
 #include "AshMaterials.h"
 #include "Materials/Material.h"
+#include "Engine/Texture2D.h"
+#include "Engine/Texture2DArray.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 
@@ -23,6 +25,50 @@ int32 UAshImportCommandlet::Main(const FString& Params)
 	if (FParse::Param(*Params, TEXT("Masters")))
 	{
 		bool bOk = true;
+		auto Save = [&](UPackage* Package, UObject* Asset) {
+			FSavePackageArgs Args;
+			Args.TopLevelFlags = RF_Public | RF_Standalone;
+			Args.Error = GError;
+			const FString File = FPackageName::LongPackageNameToFilename(Package->GetName(), FPackageName::GetAssetPackageExtension());
+			bOk &= UPackage::SavePackage(Package, Asset, *File, Args);
+			UE_LOG(LogAshImportCommandlet, Display, TEXT("Master asset %s"), *File);
+		};
+		auto NewPackage = [](const TCHAR* Name) {
+			UPackage* P = CreatePackage(*(FString(TEXT("/Game/Ashlands/Materials/")) + Name));
+			P->MarkAsFullyLoaded();
+			return P;
+		};
+		// The terrain master's sampler defaults: one grey slice and an all-zero index, no original data. The game sets
+		// the real land textures (built from the player's files) on each cell's instance.
+		UPackage* ArrayPackage = NewPackage(TEXT("T_AshLandDefaultArray"));
+		UTexture2DArray* DefaultArray = NewObject<UTexture2DArray>(ArrayPackage, TEXT("T_AshLandDefaultArray"), RF_Public | RF_Standalone);
+		{
+			TArray<uint8> Grey;
+			Grey.Init(128, 4 * 4 * 4);
+			DefaultArray->Source.Init(4, 4, 1, 1, TSF_BGRA8, Grey.GetData());
+			DefaultArray->SRGB = true;
+			DefaultArray->PostEditChange();
+		}
+		UPackage* IndexPackage = NewPackage(TEXT("T_AshLandDefaultIndex"));
+		UTexture2D* DefaultIndex = NewObject<UTexture2D>(IndexPackage, TEXT("T_AshLandDefaultIndex"), RF_Public | RF_Standalone);
+		{
+			TArray<uint8> Zero;
+			Zero.SetNumZeroed(18 * 18 * 4);
+			DefaultIndex->Source.Init(18, 18, 1, 1, TSF_BGRA8, Zero.GetData());
+			DefaultIndex->SRGB = false;
+			DefaultIndex->CompressionSettings = TC_VectorDisplacementmap;
+			DefaultIndex->MipGenSettings = TMGS_NoMipmaps;
+			DefaultIndex->Filter = TF_Nearest;
+			DefaultIndex->AddressX = TA_Clamp;
+			DefaultIndex->AddressY = TA_Clamp;
+			DefaultIndex->PostEditChange();
+		}
+		Save(ArrayPackage, DefaultArray);
+		Save(IndexPackage, DefaultIndex);
+		{
+			UPackage* P = NewPackage(TEXT("M_AshTerrain"));
+			Save(P, AshMaterials::Build(P, FName(TEXT("M_AshTerrain")), AshMaterials::EKind::Terrain, DefaultArray, DefaultIndex));
+		}
 		for (const auto& [Name, Kind] : {TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshMeshOpaque"), AshMaterials::EKind::Opaque},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshMeshMasked"), AshMaterials::EKind::Masked},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshMeshTranslucent"), AshMaterials::EKind::Translucent}})

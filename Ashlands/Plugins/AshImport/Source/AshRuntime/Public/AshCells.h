@@ -1,0 +1,36 @@
+// The cell builder (docs/architecture.md §6 step 4): cells spawned from the records as they stream in, instead of
+// the importer's pre-built levels. Every mesh, texture and terrain tile comes from UAshAssetSubsystem, built from
+// the player's files. The importer's PlaceCellRefs is the reference for what each record becomes; this file keeps
+// the same rules (docs/importer.md "Cells").
+#pragma once
+
+#include "CoreMinimal.h"
+
+#include <string>
+
+class AActor;
+class UWorld;
+namespace ash::esm { struct MergedCell; struct CellRef; struct BaseObject; struct DoorDestination; class WorldDatabase; }
+
+struct ASHRUNTIME_API FAshCellBuilder
+{
+	// True when the game builds cells itself (-AshRuntimeCells); otherwise it streams the importer's levels.
+	static bool Enabled();
+	// The record database the game loaded (null before the scripts subsystem has started).
+	static const ash::esm::WorldDatabase* Records();
+
+	// Terrain and references of exterior cell (X, Y), spawned into World's persistent level. Out receives every actor
+	// spawned, so the caller can destroy them when the cell unloads. Returns false if the cell has neither land nor
+	// a CELL record.
+	static bool BuildExterior(UWorld* World, int32 X, int32 Y, TArray<TWeakObjectPtr<AActor>>& Out);
+	static bool ExteriorExists(int32 X, int32 Y);
+
+	// The pawn location and facing for a door's destination (the importer's DoorArrival).
+	static FTransform DoorArrival(const ash::esm::DoorDestination& D);
+
+	struct FStats { int32 Cells = 0, Statics = 0, Lights = 0, Doors = 0, Skipped = 0, Actors = 0; double Seconds = 0; };
+	static const FStats& GetStats();
+
+private:
+	static void PlaceRefs(UWorld* World, const ash::esm::MergedCell& Cell, const FString& CellName, TArray<TWeakObjectPtr<AActor>>& Out);
+};

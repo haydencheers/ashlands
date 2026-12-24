@@ -1,5 +1,7 @@
 #include "AshWorld.h"
 
+#include "AshAssets.h"
+#include "AshCells.h"
 #include "AshDoors.h"
 #include "AshSky.h"
 #include "Engine/Engine.h"
@@ -42,6 +44,7 @@ FString AAshWorldStreamer::CellPackage(FIntPoint Cell)
 
 bool AAshWorldStreamer::CellExists(FIntPoint Cell)
 {
+	if (FAshCellBuilder::Enabled()) return FAshCellBuilder::ExteriorExists(Cell.X, Cell.Y);
 	if (const bool* B = ExistsCache().Find(Cell)) return *B;
 	const bool B = FPackageName::DoesPackageExist(CellPackage(Cell));
 	ExistsCache().Add(Cell, B);
@@ -70,6 +73,7 @@ FVector AAshWorldStreamer::PlayerLocation(bool& bOk) const
 
 bool AAshWorldStreamer::IsCellVisible(FIntPoint Cell) const
 {
+	if (FAshCellBuilder::Enabled()) return Built.Contains(Cell);
 	const TObjectPtr<ULevelStreamingDynamic>* L = Loaded.Find(Cell);
 	return L && *L && (*L)->IsLevelVisible();
 }
@@ -94,6 +98,32 @@ void AAshWorldStreamer::LoadAround(const FVector& Location, bool bBlock)
 	UWorld* W = GetWorld();
 	const FIntPoint C = CellAt(Location);
 	// Unload far cells first.
+	if (FAshCellBuilder::Enabled())
+	{
+		TArray<FIntPoint> Far;
+		for (const auto& [Cell, Actors] : Built)
+			if (FMath::Max(FMath::Abs(Cell.X - C.X), FMath::Abs(Cell.Y - C.Y)) > UnloadRadius) Far.Add(Cell);
+		for (const FIntPoint& Cell : Far) UnloadCell(Cell);
+		PendingBuild.Reset();
+		const double T0 = FPlatformTime::Seconds();
+		int32 Now = 0;
+		for (int32 DY = -LoadRadius; DY <= LoadRadius; ++DY)
+			for (int32 DX = -LoadRadius; DX <= LoadRadius; ++DX)
+			{
+				const FIntPoint Cell(C.X + DX, C.Y + DY);
+				if (Built.Contains(Cell) || !CellExists(Cell)) continue;
+				// The player's own cell and its neighbours are built at once when asked, so there is ground under the feet.
+				if (bBlock && FMath::Max(FMath::Abs(DX), FMath::Abs(DY)) <= 1) { BuildCell(Cell); ++Now; }
+				else PendingBuild.Add(Cell);
+			}
+		PendingBuild.Sort([C](const FIntPoint& A, const FIntPoint& B) { return (A - C).SizeSquared() < (B - C).SizeSquared(); });
+		if (Now > 0)
+			UE_LOG(LogAshWorld, Display, TEXT("Built around cell %d,%d: %d cells, %.2f s (%d to follow)"), C.X, C.Y, Now, FPlatformTime::Seconds() - T0, PendingBuild.Num());
+		LastCell = C;
+		if (Sky)
+			if (const uint8* R = CellRegions.Find(C)) Sky->SetRegion(*R);
+		return;
+	}
 	for (auto It = Loaded.CreateIterator(); It; ++It)
 	{
 		const FIntPoint D = It->Key - C;
@@ -149,6 +179,13 @@ void AAshWorldStreamer::Tick(float DeltaTime)
 		// Walking into a cell that is not visible yet (a teleport, or outrunning the stream): wait for it.
 		const bool bBlock = CellExists(C) && !IsCellVisible(C);
 		LoadAround(P, bBlock);
+	}
+	// Runtime cells: one more cell a tick, nearest first.
+	if (!PendingBuild.IsEmpty())
+	{
+		const FIntPoint Next = PendingBuild[0];
+		PendingBuild.RemoveAt(0);
+		if (!Built.Contains(Next)) BuildCell(Next);
 	}
 	UpdateDistantClip(C);
 	UpdateDistantStatics();
@@ -215,8 +252,8 @@ void AAshWorldStreamer::UpdateDistantStatics()
 {
 	if (DistantComponents.Num() == 0) return;
 	bool bChanged = false;
-	for (const auto& [Cell, L] : Loaded)
-		if (!HiddenDistantCells.Contains(Cell) && L && L->IsLevelVisible())
+	for (const FIntPoint& Cell : LoadedCells())
+		if (!HiddenDistantCells.Contains(Cell) && IsCellVisible(Cell))
 		{
 			if (const FAshCellInstances* C = DistantCells.Find(Cell)) { SetCellInstancesHidden(*C, true); bChanged = true; }
 			HiddenDistantCells.Add(Cell);
@@ -235,6 +272,20 @@ void AAshWorldStreamer::UpdateDistantStatics()
 void AAshWorldStreamer::BeginPlayOfLoadedCells()
 {
 	if (!GetWorld()->HasBegunPlay()) return;
+	if (FAshCellBuilder::Enabled())
+	{
+		// Cells built during the world's own BeginPlay: their actors were spawned before play began.
+		for (auto& [Cell, Actors] : Built)
+		{
+			if (BegunCells.Contains(Cell)) continue;
+			BegunCells.Add(Cell);
+			for (const TWeakObjectPtr<AActor>& A : Actors)
+				if (A.IsValid() && A->IsActorInitialized() && !A->HasActorBegunPlay()) A->DispatchBeginPlay();
+		}
+		for (auto It = BegunCells.CreateIterator(); It; ++It)
+			if (!Built.Contains(*It)) It.RemoveCurrent();
+		return;
+	}
 	for (const auto& [Cell, L] : Loaded)
 	{
 		if (BegunCells.Contains(Cell) || !L || !L->IsLevelVisible()) continue;
@@ -261,4 +312,36 @@ static FAutoConsoleCommand GAshCellsCommand(
 		for (const FWorldContext& Ctx : GEngine->GetWorldContexts())
 			if (UWorld* W = Ctx.World(); W && W->IsGameWorld())
 				for (TActorIterator<AAshWorldStreamer> It(W); It; ++It) It->LogCells();
+	}));
+
+TArray<FIntPoint> AAshWorldStreamer::LoadedCells() const
+{
+	TArray<FIntPoint> Out;
+	if (FAshCellBuilder::Enabled()) Built.GetKeys(Out);
+	else Loaded.GetKeys(Out);
+	return Out;
+}
+
+void AAshWorldStreamer::BuildCell(FIntPoint Cell)
+{
+	TArray<TWeakObjectPtr<AActor>>& Actors = Built.Add(Cell);
+	FAshCellBuilder::BuildExterior(GetWorld(), Cell.X, Cell.Y, Actors);
+}
+
+void AAshWorldStreamer::UnloadCell(FIntPoint Cell)
+{
+	if (TArray<TWeakObjectPtr<AActor>>* Actors = Built.Find(Cell))
+		for (const TWeakObjectPtr<AActor>& A : *Actors)
+			if (A.IsValid()) A->Destroy();
+	Built.Remove(Cell);
+	if (UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(this)) Assets->ForgetTerrainCell(Cell.X, Cell.Y);
+	BegunCells.Remove(Cell);
+}
+
+// The cells the game has built, and the time spent (runtime cells only).
+static FAutoConsoleCommandWithWorld GAshCellStatsCmd(TEXT("Ash.CellStats"), TEXT("Log what the cell builder has built so far"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld*) {
+		const FAshCellBuilder::FStats& S = FAshCellBuilder::GetStats();
+		UE_LOG(LogAshWorld, Display, TEXT("Cells built: %d (%d statics, %d lights, %d doors, %d skipped), %.2f s"), S.Cells, S.Statics, S.Lights,
+			S.Doors, S.Skipped, S.Seconds);
 	}));

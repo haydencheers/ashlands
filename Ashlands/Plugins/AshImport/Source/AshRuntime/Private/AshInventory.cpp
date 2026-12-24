@@ -116,7 +116,7 @@ void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 	TSharedRef<SAshInventoryWindow> W = SNew(SAshInventoryWindow)
 		.ContainerName(OpenHolderName)
 		.OnTake(SAshInventoryWindow::FOnRow::CreateLambda([this](const FString& Id) { Move(true, Id); }))
-		.OnGive(SAshInventoryWindow::FOnRow::CreateLambda([this](const FString& Id) { Move(false, Id); }))
+		.OnGive(SAshInventoryWindow::FOnRow::CreateLambda([this](const FString& Id) { if (OpenHolder.IsValid()) Move(false, Id); else UseItem(Id); }))
 		.OnTakeAll(FSimpleDelegate::CreateUObject(this, &UAshInventorySubsystem::TakeAll))
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UAshInventorySubsystem::CloseWindow));
 	Window = W;
@@ -197,6 +197,10 @@ void UAshInventorySubsystem::Refresh()
 			}
 			R.Count += S.count;
 		}
+		// The player's equipped items say so.
+		if (&Inv == &Player)
+			for (auto& [Id, Row] : ById)
+				if (IsEquipped(Id)) Row.Name += TEXT("  (equipped)");
 		TArray<SAshInventoryWindow::FRow> Out;
 		ById.GenerateValueArray(Out);
 		Out.Sort([](const SAshInventoryWindow::FRow& A, const SAshInventoryWindow::FRow& B) { return A.Name < B.Name; });
@@ -342,9 +346,20 @@ void UAshInventorySubsystem::ShowModal(const TSharedRef<SWidget>& W)
 	FSlateApplication::Get().SetKeyboardFocus(W);
 }
 
+void UAshInventorySubsystem::OpenBookById(const FString& Id)
+{
+	OpenBookRef.Reset();
+	ShowBook(Id, nullptr);
+}
+
 void UAshInventorySubsystem::OpenBook(UAshReferenceComponent* R)
 {
-	const ash::esm::BaseObject* B = R ? ItemRecord(R->BaseId.ToString()) : nullptr;
+	if (R) ShowBook(R->BaseId.ToString(), R);
+}
+
+void UAshInventorySubsystem::ShowBook(const FString& Id, UAshReferenceComponent* R)
+{
+	const ash::esm::BaseObject* B = ItemRecord(Id);
 	if (!B || !B->book) return;
 	CloseWindow();
 	FString Text = SAshBookWindow::PlainText(FromUtf8(B->book->text));
@@ -357,10 +372,10 @@ void UAshInventorySubsystem::OpenBook(UAshReferenceComponent* R)
 	}
 	OpenBookRef = R;
 	TSharedRef<SAshBookWindow> W = SNew(SAshBookWindow)
-		.Title(DisplayName(R->BaseId.ToString()))
+		.Title(DisplayName(Id))
 		.Text(Text)
 		.Scroll(B->book->scroll)
-		.CanTake(!R->IsDisabled())
+		.CanTake(R && !R->IsDisabled())
 		.OnTake(FSimpleDelegate::CreateLambda([this]()
 		{
 			UAshReferenceComponent* Ref = OpenBookRef.Get();
@@ -370,7 +385,7 @@ void UAshInventorySubsystem::OpenBook(UAshReferenceComponent* R)
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UAshInventorySubsystem::CloseWindow));
 	BookWindow = W;
 	ShowModal(W);
-	UE_LOG(LogAshInventory, Display, TEXT("Reading %s (%d characters)"), *DisplayName(R->BaseId.ToString()), Text.Len());
+	UE_LOG(LogAshInventory, Display, TEXT("Reading %s (%d characters)"), *DisplayName(Id), Text.Len());
 }
 
 // Ash.Take: press Take in the open book (tests).
@@ -380,4 +395,81 @@ static FAutoConsoleCommandWithWorld GAshTakeBookCmd(TEXT("Ash.TakeBook"), TEXT("
 		UAshInventorySubsystem* I = UAshInventorySubsystem::Get(W);
 		if (!I || !I->IsWindowOpen()) return;
 		I->TakeOpenBook();
+	}));
+
+// ---- Equipment (M5) ------------------------------------------------------------------------------
+
+namespace
+{
+FString EquipSlot(const ash::esm::BaseObject& B)
+{
+	if (B.weapon) return TEXT("weapon");
+	if (B.wearable) return FString::Printf(TEXT("%s%d"), B.wearable->armor ? TEXT("armor") : TEXT("cloth"), B.wearable->type);
+	return FString();
+}
+}  // namespace
+
+bool UAshInventorySubsystem::UseItem(const FString& Id)
+{
+	const ash::esm::BaseObject* B = ItemRecord(Id);
+	if (!B) return false;
+	if (B->book) { OpenBookById(Id); return true; }
+	if (EquipSlot(*B).IsEmpty())
+	{
+		UE_LOG(LogAshInventory, Display, TEXT("%s: nothing to do with it yet"), *DisplayName(Id));
+		return false;
+	}
+	if (IsEquipped(Id)) Unequip(Id);
+	else Equip(Id);
+	return true;
+}
+
+bool UAshInventorySubsystem::Equip(const FString& Id)
+{
+	const FString Lower = Id.ToLower();
+	const ash::esm::BaseObject* B = ItemRecord(Lower);
+	if (!B || Player.count(Utf8(Lower)) <= 0) return false;
+	const FString Slot = EquipSlot(*B);
+	if (Slot.IsEmpty()) return false;
+	Equipped.Add(Slot, Lower);
+	UE_LOG(LogAshInventory, Display, TEXT("Equipped %s (%s)"), *DisplayName(Lower), *Slot);
+	Refresh();
+	return true;
+}
+
+void UAshInventorySubsystem::Unequip(const FString& Id)
+{
+	const FString Lower = Id.ToLower();
+	for (auto It = Equipped.CreateIterator(); It; ++It)
+		if (It->Value == Lower) { It.RemoveCurrent(); UE_LOG(LogAshInventory, Display, TEXT("Unequipped %s"), *DisplayName(Lower)); }
+	Refresh();
+}
+
+bool UAshInventorySubsystem::IsEquipped(const FString& Id) const
+{
+	const FString Lower = Id.ToLower();
+	for (const auto& [Slot, Item] : Equipped)
+		if (Item == Lower) return Player.count(Utf8(Lower)) > 0;  // given away or sold: no longer worn
+	return false;
+}
+
+FString UAshInventorySubsystem::EquippedWeapon() const
+{
+	const FString* W = Equipped.Find(TEXT("weapon"));
+	return W && Player.count(Utf8(*W)) > 0 ? *W : FString();
+}
+
+TArray<FString> UAshInventorySubsystem::EquippedArmor() const
+{
+	TArray<FString> Out;
+	for (const auto& [Slot, Item] : Equipped)
+		if (Slot.StartsWith(TEXT("armor")) && Player.count(Utf8(Item)) > 0) Out.Add(Item);
+	return Out;
+}
+
+static FAutoConsoleCommandWithWorldAndArgs GAshEquipCmd(TEXT("Ash.Equip"), TEXT("Equip (or take off) an item the player carries: Ash.Equip <id>"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
+	{
+		UAshInventorySubsystem* I = UAshInventorySubsystem::Get(W);
+		if (I && Args.Num()) I->UseItem(FString::Join(Args, TEXT(" ")));
 	}));

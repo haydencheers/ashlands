@@ -33,6 +33,18 @@ public:
 	// What E does with an item: books and scrolls open for reading (Take picks them up), anything else is picked up.
 	bool ActivateItem(UAshReferenceComponent* R);
 	void OpenBook(UAshReferenceComponent* R);
+	// A book from the inventory (no reference): read only.
+	void OpenBookById(const FString& Id);
+	void ShowBook(const FString& Id, UAshReferenceComponent* R);
+	// Equipment (M5): what the player wields and wears, by slot: "weapon", "armor<type>", "cloth<type>" (spec/esm.md §4.4).
+	// UseItem is a click on an inventory row: weapons, armour and clothing are equipped (again: taken off), books read.
+	bool UseItem(const FString& Id);
+	bool Equip(const FString& Id);
+	void Unequip(const FString& Id);
+	bool IsEquipped(const FString& Id) const;
+	FString EquippedWeapon() const;
+	TArray<FString> EquippedArmor() const;
+	TMap<FString, FString> Equipped;
 	void TakeOpenBook() { if (UAshReferenceComponent* R = OpenBookRef.Get()) { CloseWindow(); PickUp(R); } }
 	// Open a container (or a dead actor, later): the container window. Without one, the player's inventory.
 	void OpenContainer(UAshReferenceComponent* R);

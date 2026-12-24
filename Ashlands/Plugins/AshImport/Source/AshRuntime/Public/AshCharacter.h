@@ -53,7 +53,14 @@ public:
 
 private:
 	const ash::esm::WorldDatabase* Db() const;
+public:
 	void Rebuild();       // makeCharacter from the choices, then the dialogue sheet
+	// Practice (M5): a use of a skill (ash::combat::useSkill). A rise says so and lasts through later rebuilds.
+	void UseSkill(int32 Skill, float Amount);
+	TArray<int32> SkillGains;     // per skill: points gained by use
+	TArray<float> SkillProgress;  // per skill: progress towards the next point
+	int32 LevelProgress = 0;
+private:
 	void Done(const FString& Value, bool bFemale);
 	TArray<FString> DetailsFor(EAshChargenMenu Menu, const FString& Key) const;
 

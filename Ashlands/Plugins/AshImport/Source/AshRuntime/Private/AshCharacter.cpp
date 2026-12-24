@@ -1,6 +1,8 @@
 #include "AshCharacter.h"
 
+#include "AshCombat.h"
 #include "AshDialogue.h"
+#include "AshMessages.h"
 #include "AshScripts.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
@@ -10,6 +12,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "ash/character/Character.h"
+#include "ash/combat/Combat.h"
 #include "ash/esm/WorldDatabase.h"
 #include "ash/esm/WorldRecords.h"
 
@@ -46,6 +49,21 @@ void UAshCharacterSubsystem::Rebuild()
 	if (!Character.IsValid()) Character = MakeShared<ash::character::Character>();
 	if (const ash::esm::WorldDatabase* D = Db())
 		*Character = ash::character::makeCharacter(*D, CUtf8(Name), CUtf8(RaceId), bFemale, CUtf8(ClassId), CUtf8(SignId));
+	// Skill gains from practice carry over (the menus only change the starting point).
+	if (const ash::esm::WorldDatabase* D = Db())
+	{
+		SkillGains.SetNumZeroed(ash::character::kSkillCount);
+		SkillProgress.SetNumZeroed(ash::character::kSkillCount);
+		bool bGained = false;
+		for (int32 I = 0; I < ash::character::kSkillCount; ++I)
+		{
+			Character->skills[I] += SkillGains[I];
+			Character->skillProgress[I] = SkillProgress[I];
+			bGained |= SkillGains[I] != 0;
+		}
+		Character->levelProgress = LevelProgress;
+		if (bGained) ash::character::recompute(*D, *Character);
+	}
 	else
 		Character->name = CUtf8(Name);
 	// The sheet dialogue conditions and text (%PCName, %PCRace, %PCClass) read.
@@ -65,6 +83,7 @@ void UAshCharacterSubsystem::Rebuild()
 		P.Magicka = Character->magicka;
 		P.Fatigue = Character->fatigue;
 	}
+	if (UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>()) Cb->OnCharacterChanged();
 }
 
 FString UAshCharacterSubsystem::RaceName() const
@@ -337,3 +356,21 @@ static FAutoConsoleCommandWithWorldAndArgs GAshNewGameCmd(TEXT("Ash.NewGame"), T
 	{
 		if (UAshCharacterSubsystem* C = UAshCharacterSubsystem::Get(W)) C->BeginNewGame();
 	}));
+
+void UAshCharacterSubsystem::UseSkill(int32 Skill, float Amount)
+{
+	const ash::esm::WorldDatabase* D = Db();
+	if (!D || Skill < 0 || Skill >= ash::character::kSkillCount) return;
+	if (!Character.IsValid()) Rebuild();
+	SkillGains.SetNumZeroed(ash::character::kSkillCount);
+	SkillProgress.SetNumZeroed(ash::character::kSkillCount);
+	const int32 Before = Character->skills[Skill];
+	const bool bRose = ash::combat::useSkill(*Character, Skill, Amount, *D);
+	SkillProgress[Skill] = Character->skillProgress[Skill];
+	LevelProgress = Character->levelProgress;
+	if (!bRose) return;
+	SkillGains[Skill] += Character->skills[Skill] - Before;
+	if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>())
+		M->Show(FString::Printf(TEXT("Your %s skill increased to %d."), UTF8_TO_TCHAR(ash::character::skillName(Skill)), Character->skills[Skill]));
+	Rebuild();
+}

@@ -115,7 +115,7 @@ void SAshInventoryWindow::Fill(SVerticalBox& Box, const TArray<FRow>& Rows, cons
 void SAshInventoryWindow::SetRows(const TArray<FRow>& Container, const TArray<FRow>& Player, int32 Gold, float Encumbrance)
 {
 	if (ContainerBox.IsValid()) Fill(*ContainerBox, Container, OnTake);
-	if (PlayerBox.IsValid()) Fill(*PlayerBox, Player, bContainer ? OnGive : FOnRow());
+	if (PlayerBox.IsValid()) Fill(*PlayerBox, Player, OnGive);
 	if (Footer.IsValid()) Footer->SetText(FText::FromString(FString::Printf(TEXT("Gold %d     Weight %.1f"), Gold, Encumbrance)));
 }
 

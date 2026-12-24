@@ -1,0 +1,116 @@
+// Combat for NPCs and creatures (PLAN.md M5; docs/importer.md §10.12). The importer puts one on every placed actor
+// with its combat clips; the numbers come from ash::combat (spec/rules.md) on first use.
+//
+// While the actor is at peace the wander component drives it. Once it fights, this component takes over: it chases the
+// target in a straight line (no pathfinding yet), attacks when in reach, staggers when hit hard, and dies at 0 health.
+// A dead actor lies in its last death pose and opens as a container (its inventory) when activated.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+
+#include "AshCombatComponent.generated.h"
+
+class UAnimSequence;
+class USkeletalMeshComponent;
+class UStaticMeshComponent;
+class UAshReferenceComponent;
+namespace ash::combat { struct Stats; }
+
+UCLASS(ClassGroup = Ash, meta = (BlueprintSpawnableComponent))
+class ASHRUNTIME_API UAshCombatComponent : public UActorComponent
+{
+	GENERATED_BODY()
+public:
+	UAshCombatComponent();
+
+	// Clips, set by the importer (empty where the skeleton has none).
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UAnimSequence> Run;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") float RunSpeed = 0.f;  // cm/s at scale 1 (root motion of the clip)
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UAnimSequence> Hit;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UAnimSequence> Death;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UAnimSequence> Knockdown;
+	// Attacks: creatures Attack1..3; NPCs one-handed Chop, Slash, Thrust. HitTimes: seconds into the clip where the
+	// blow lands ("Hit" text key), -1 unknown (then 45% of the clip, I).
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<TObjectPtr<UAnimSequence>> Attacks;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<float> AttackHitTimes;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<TObjectPtr<UAnimSequence>> HandToHand;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<float> HandToHandHitTimes;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<TObjectPtr<UAnimSequence>> TwoHand;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<float> TwoHandHitTimes;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UAnimSequence> IdleOneHand;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UAnimSequence> IdleHandToHand;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UAnimSequence> IdleTwoHand;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") bool bCreature = false;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") float ForwardYawOffset = 90.f;  // as the wander component
+
+	// Tuning (remaster rules, I).
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") float SightRange = 1500.f;     // cm: hostile creatures notice the player
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") float GiveUpRange = 4000.f;    // cm: the chase ends beyond this
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") float ReachBase = 170.f;       // cm at weapon reach 1 (creatures: 1)
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") float AttackPause = 0.6f;      // s between attacks, plus up to as much again
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") float StaggerDamage = 0.2f;    // a hit of this share of max health staggers
+
+	// The record's numbers in play; built on first use.
+	ash::combat::Stats& GetStats();
+	float Health();
+	float MaxHealth();
+	bool IsDead() const { return bDead; }
+	bool IsFighting() const { return State != EState::Peace && !bDead; }
+	AActor* GetTarget() const { return Target.Get(); }
+
+	// A blow from Attacker (the player, or another actor) of Damage health and FatigueDamage fatigue, already reduced
+	// by armour. Starts a fight back (or flight). Returns true if it killed.
+	bool TakeHit(AActor* Attacker, float Damage, float FatigueDamage, bool bKnockdown);
+	// Scripts: StartCombat / StopCombat; also used when the player commits a crime against a guard's watch.
+	void StartCombat(AActor* Who);
+	void StopCombat();
+	void Kill(AActor* By = nullptr);
+	// Scripts: Resurrect (and tests).
+	void Resurrect();
+	// Script access by name: health, magicka, fatigue (current), and the attributes and skills by name (GetHealth,
+	// ModHealth, SetHealth, GetStrength ...). False when the name is not a stat.
+	bool GetStatValue(const FString& Name, float& Out);
+	bool SetStatValue(const FString& Name, float Value);
+
+	// The weapon the actor fights with (the best one in its inventory), lower-case id; empty: hand-to-hand / creature.
+	const FString& WeaponId();
+
+	virtual void BeginPlay() override;
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+
+	// Every live combat component in the world (the player's attack search, hostile scans).
+	static TArray<UAshCombatComponent*> All(const UWorld* World);
+
+private:
+	enum class EState : uint8 { Peace, Chase, Windup, Recover, Stagger, Flee, Dead };
+	void BuildStats();
+	void Play(UAnimSequence* Anim, bool bLoop);
+	void Die();
+	TOptional<float> GroundBelow(const FVector& At) const;
+	void Face(const FVector& Where, float DeltaTime, float Rate = 360.f);
+	void BeginAttack();
+	void LandAttack();
+	float Reach() const;
+	bool CanSee(const AActor* Who) const;
+	void SetWanderActive(bool bActive);
+	void ShowWeapon();
+
+	USkeletalMeshComponent* Mesh = nullptr;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> WeaponMesh;
+	UAshReferenceComponent* Ref = nullptr;
+	TSharedPtr<ash::combat::Stats> Stats;
+	FString Weapon;
+	bool bWeaponChosen = false;
+	EState State = EState::Peace;
+	TWeakObjectPtr<AActor> Target;
+	float Timer = 0.f;
+	float HitAt = 0.f;
+	int32 AttackIndex = 0;
+	bool bLanded = false;
+	float FootOffset = 0.f;
+	bool bFootMeasured = false;
+	bool bDead = false;
+	UAnimSequence* Playing = nullptr;
+	float ScanTimer = 0.f;
+};

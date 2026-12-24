@@ -824,6 +824,80 @@ Enter accepts, and Up/Down moves through the list. Not yet: the class questionna
 - **Inspect:** `esmdump combat <esm>... [actor id]` (GMSTs, then Stats and sample hits; default the mudcrab, `imperial guard` and Fargoth).
 - **Tests:** `combat_*` in `tests/test_combat.cpp` (synthetic rules, decoding survey, stats, balance, armour classes, skill use, crime).
 
+### 10.12 Combat and crime in game
+
+The pieces are `AshCombat.h/.cpp` (the player, hits, the HUD, crime) and `AshCombatComponent.h/.cpp` (NPCs and creatures). The numbers come from `ash::combat` (§10.11, spec/rules.md).
+
+**Import:**
+- Each skeleton gets more clips: `RunForward`, `Hit1`, `Death1`, `Knockdown`, the combat idles (`Idle1h`, `Idlehh`, `Idle2c`) and the attacks.
+  - Creatures: `Attack1`–`Attack3`.
+  - Humanoids: attacks are sub-ranges of the weapon groups, from `"<Group>: <Attack> Start"` to `"<Attack> Small Follow Stop"`. They are saved as `WeaponOneHand_Chop`, `HandToHand_Slash`, `WeaponTwoHand_Thrust` and so on.
+  - The `Hit` text key gives the moment the blow lands.
+- Every placed actor with clips gets a `UAshCombatComponent` holding them.
+- `-Items` imports every weapon model as a static mesh under `Meshes/` (about 500), for weapons in hand.
+- `-Voices` now also imports every SOUN file, so combat, creature and magic sounds play by record.
+
+**Equipment:**
+- Clicking a row in the inventory (alone, not a container) uses it:
+  - weapons, armour and clothing are equipped, or taken off again;
+  - books are read.
+- An equipped row says "(equipped)". One item per slot: `weapon`, `armor<type>`, `cloth<type>` (spec/esm.md §4.4).
+- NPCs wear the armour they carry (the best piece per slot) and fight with their best melee weapon. The weapon shows on their `Weapon Bone` once they fight.
+
+**The player:**
+- F readies the equipped weapon (or fists). It shows low on the right of the view.
+- Hold the left mouse button to wind up, release to swing. A full wind-up takes 0.6 s at weapon speed 1; a tap swings at a quarter (I).
+- The attack follows the movement, as in the original: forward thrust, sideways slash, standing chop.
+- The blow lands 0.14 s into the swing on the actor in front within the weapon's reach (1.7 m × reach, + 0.4 m), within about 40° of the view (I).
+- Swinging costs fatigue; fatigue comes back over time. Hits on actors practise the weapon skill; being hit practises the armour skill of the heaviest piece worn. A rise shows "Your Long Blade skill increased to 31."
+- **HUD:** health, magicka and fatigue bars bottom left, the bounty under them, and the last enemy's name and health at the top for 4 s after a hit. A red flash shows damage taken.
+- **Death:** the view fades to red and "You have died." offers Try again, which reloads the current map at full health. Saves come with M8.
+
+**NPCs and creatures** (`UAshCombatComponent`):
+- At peace the wander component drives them. A hostile one (AIDT Fight, less 1 per 10 m, at least 80; I) that sees the player within 15 m attacks.
+- Hit by anyone, an actor fights back.
+- **In a fight:** it runs straight at its target (no pathfinding yet), attacks within reach, and pauses 0.6–1.2 s between attacks (I).
+  - A hit of 20% of its health or more, a knockdown, or running out of fatigue staggers it (`Hit1` or `Knockdown`).
+  - It gives up beyond 40 m, or when the target dies.
+- **Death:**
+  - The actor plays `Death1` and stays in its last pose, without collision.
+  - E opens its inventory as a container.
+  - It stays dead when the cell loads again; wounds stay too (`UAshReferenceState`).
+
+**Hits:** armour rating from the worn pieces and the wearer's armour skills reduces the damage (spec/rules.md). The sound is the heaviest worn armour's hit sound, flesh (`Health Damage`), or `Hand To Hand Hit`.
+
+**Crime:**
+- Hitting someone who was not fighting is assault; killing them is murder. Creatures don't count.
+- **Witnesses:** NPCs within 20 m who can see the player and whose Alarm makes them report (the victim always sees). An unseen crime adds nothing.
+- The bounty grows by the GMST amount (§10.11).
+- **Crime globals** the greetings read, kept up to date each frame: `PCHasCrimeGold` (gold ≥ bounty), `CrimeGoldTurnIn` (bounty × fCrimeGoldTurnInMult), `PCHasTurnIn` and `CrimeGoldDiscount` (× fCrimeGoldDiscountMult). The guard who came is `Alarmed` (the condition the arrest lines need).
+- Starting anywhere but the prison ship sets `CharGenState` to -1, as the opening leaves it; otherwise guards answer with their character-creation lines.
+- **Arrest:** while the bounty is above 0, a guard (Alarm 100) within 30 m walks over and talks. The guards' own greetings do the rest through `PcCrimeLevel`: "Pay Gold", "Go to Jail" and "Resist Arrest", with result scripts calling `PayFine`, `PayFineThief`, `GoToJail` and `StartCombat`.
+  - **Pay:** the guard's result script takes the gold (O) and `PayFine` clears the bounty.
+  - **Jail:** the clock moves on bounty / 100 days (at least 1) and the bounty is cleared.
+  - Taking back stolen goods waits for item ownership on the player's items.
+
+**Scripts:**
+- Stats: `Get`, `Set`, `Mod` and `ModCurrent` for Health, Magicka, Fatigue, every attribute and every skill, plus `GetHealthGetRatio`. They act on the player or the actor.
+  - Mod changes the base and the current value; ModCurrent only the current value (I).
+  - The player's attributes don't change yet (levels are later).
+- Combat: `StartCombat`, `StopCombat`, `GetAttacked`, `GetTarget`, `Resurrect`, `OnDeath` and `OnMurder` (true the frame after the death), `GetDeadCount`, `GetWeaponDrawn`, `HasItemEquipped` and `Equip`.
+- Crime: `GetPCCrimeLevel`, `SetPCCrimeLevel`, `ModPCCrimeLevel`, `PayFine`, `PayFineThief` and `GoToJail`.
+- Dialogue: `PcCrimeLevel`, `PcHealth`, `PcHealthPercent` and `HealthPercent` read the real values, and `%PCCrimeLevel` gives the bounty.
+
+**Dev commands:**
+
+| Command | What it does |
+|---|---|
+| `Ash.Equip <id>` | Equips (or takes off) an item the player carries. |
+| `Ash.Ready` | Readies or sheathes the weapon. |
+| `Ash.Attack [hold] ` | Swings after holding for that many seconds. |
+| `Ash.Combat` | Logs the player's state and every actor fighting, hurt or dead. |
+| `Ash.Hurt <id\|player> <amount>` | Damages an actor or the player. |
+| `Ash.Bounty <gold>` | Sets the bounty. |
+
+**Not yet:** pathfinding, blocking, ranged weapons and spells in combat, fleeing, the player's body in first person, item condition, knockouts, levelling up, and crimes against items (theft, trespass).
+
 ## 11. Known gaps and next steps
 
 1. **More animation and AI:** running, pathfinding and schedules, greeting the player, `Sound:` text keys, voices, female and beast overrides.

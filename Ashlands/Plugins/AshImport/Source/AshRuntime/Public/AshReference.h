@@ -64,4 +64,7 @@ class ASHRUNTIME_API UAshReferenceState : public UGameInstanceSubsystem
 public:
 	static UAshReferenceState* Get(const UObject* WorldContext);
 	TMap<FString, bool> Disabled;
+	// Combat (M5): actors killed (they stay dead) and the health of wounded ones, by reference key.
+	TSet<FString> Dead;
+	TMap<FString, float> Health;
 };

@@ -6,7 +6,10 @@
 #include "AshWanderComponent.h"
 #include "AshInventory.h"
 #include "AshCharacter.h"
+#include "AshCombat.h"
+#include "AshCombatComponent.h"
 #include "ash/character/Character.h"
+#include "ash/combat/Combat.h"
 #include "AshMessages.h"
 #include "AshReference.h"
 #include "AshSky.h"
@@ -49,6 +52,80 @@ std::string Lower(std::string_view S)
 FString ToF(std::string_view S) { return FString(int32(S.size()), UTF8_TO_TCHAR(std::string(S).c_str())); }
 FString ArgString(std::span<const Value> Args, size_t I) { return I < Args.size() && Args[I].isString ? ToF(Args[I].text) : FString(); }
 double ArgNumber(std::span<const Value> Args, size_t I) { return I < Args.size() && !Args[I].isString ? Args[I].number : 0.0; }
+
+// Stat names as the script functions spell them (spec/script-runtime.md): Health, Magicka, Fatigue, the attributes,
+// and the skills without spaces or hyphens (GetLongBlade, ModHandToHand).
+FString StatKey(const FString& In) { return In.ToLower().Replace(TEXT(" "), TEXT("")).Replace(TEXT("-"), TEXT("")); }
+int32 AttributeIndex(const FString& Key)
+{
+	for (int32 I = 0; I < ash::character::AttributeCount; ++I)
+		if (Key == StatKey(UTF8_TO_TCHAR(ash::character::attributeName(I)))) return I;
+	return -1;
+}
+int32 SkillIndex(const FString& Key)
+{
+	for (int32 I = 0; I < ash::character::kSkillCount; ++I)
+		if (Key == StatKey(UTF8_TO_TCHAR(ash::character::skillName(I)))) return I;
+	return -1;
+}
+bool IsStatName(const FString& Stat)
+{
+	const FString K = StatKey(Stat);
+	return K == TEXT("health") || K == TEXT("magicka") || K == TEXT("fatigue") || AttributeIndex(K) >= 0 || SkillIndex(K) >= 0;
+}
+
+// Get / Set / Mod / ModCurrent / Ratio of a stat, for the player (A null) or an actor with a combat component.
+// Mod changes the base (and the current value with it), ModCurrent only the current value (I).
+double StatFunction(UAshScriptSubsystem& S, AActor* A, const FString& Verb, const FString& Stat, double Arg)
+{
+	const FString K = StatKey(Stat);
+	const bool bPool = K == TEXT("health") || K == TEXT("magicka") || K == TEXT("fatigue");
+	UGameInstance* GI = S.GetGameInstance();
+	if (!A)
+	{
+		UAshCombatSubsystem* CS = GI->GetSubsystem<UAshCombatSubsystem>();
+		UAshCharacterSubsystem* Ch = GI->GetSubsystem<UAshCharacterSubsystem>();
+		if (bPool && CS)
+		{
+			ash::combat::Stats& P = CS->PlayerStats();
+			float& Cur = K == TEXT("health") ? P.health : K == TEXT("magicka") ? P.magicka : P.fatigue;
+			float& Max = K == TEXT("health") ? P.maxHealth : K == TEXT("magicka") ? P.maxMagicka : P.maxFatigue;
+			if (Verb == TEXT("Get")) return Cur;
+			if (Verb == TEXT("Ratio")) return Max > 0.f ? Cur / Max : 0.0;
+			if (Verb == TEXT("Set")) Cur = float(Arg);
+			else if (Verb == TEXT("Mod")) { Max += float(Arg); Cur += float(Arg); }
+			else Cur = FMath::Min(Max, Cur + float(Arg));
+			if (K == TEXT("health") && Cur <= 0.f) CS->DeliverHit(nullptr, S.GetGameInstance()->GetFirstLocalPlayerController()->GetPawn(), 0.001f, 0.f, false, nullptr);
+			return 0;
+		}
+		if (!Ch) return 0;
+		const int32 Ai = AttributeIndex(K), Si = SkillIndex(K);
+		const ash::character::Character& Pc = Ch->Pc();
+		const int32 Value = Ai >= 0 ? Pc.attributes[Ai] : Si >= 0 ? Pc.skills[Si] : 0;
+		if (Verb == TEXT("Get")) return Value;
+		if (Si >= 0)
+		{
+			Ch->SkillGains.SetNumZeroed(ash::character::kSkillCount);
+			Ch->SkillGains[Si] += Verb == TEXT("Set") ? int32(Arg) - Value : int32(Arg);
+			Ch->Rebuild();
+		}
+		else UE_LOG(LogAshScript, Display, TEXT("%s%s on the player: attributes do not change yet (levels, later)"), *Verb, *Stat);
+		return 0;
+	}
+	UAshCombatComponent* CC = A->FindComponentByClass<UAshCombatComponent>();
+	if (!CC) return Verb == TEXT("Get") && bPool ? 1 : 0;  // never 0 health for an actor without combat: scripts read 0 as dead
+	float V = 0.f;
+	if (!CC->GetStatValue(K, V)) return 0;
+	if (Verb == TEXT("Get")) return V;
+	if (Verb == TEXT("Ratio")) return CC->MaxHealth() > 0.f ? CC->Health() / CC->MaxHealth() : 0.0;
+	if (Verb == TEXT("Set")) CC->SetStatValue(K, float(Arg));
+	else
+	{
+		if (Verb == TEXT("Mod") && K == TEXT("health")) CC->GetStats().maxHealth += float(Arg);
+		CC->SetStatValue(K, V + float(Arg));
+	}
+	return 0;
+}
 
 // Functions handled here, by table index (looked up once).
 struct FIds
@@ -281,7 +358,7 @@ public:
 			}
 		}
 		// GetStandingPC: 1 if the player stands on this reference (a trace below the player hits one of its actors).
-		// DontSaveObject: nothing to do until saves (M8). OnDeath: 0 until combat (M5).
+		// DontSaveObject: nothing to do until saves (M8).
 		if (Fn == functionId("GetStandingPC"))
 		{
 			UWorld* W = World();
@@ -296,7 +373,6 @@ public:
 			return 0;
 		}
 		if (Fn == functionId("DontSaveObject")) return 0;
-		if (Fn == functionId("OnDeath")) return 0;
 		if (Fn == functionId("SetHello") || Fn == functionId("ModHello")) return 0;  // greeting distance: no AI greetings yet (later)
 		if (Fn == functionId("EnableVanityMode") || Fn == functionId("DisableVanityMode")) return 0;  // no idle third-person camera
 		// Character creation (M4): the opening scripts open each menu and wait for MenuMode to drop.
@@ -326,6 +402,13 @@ public:
 		if (Fn == I.Activate)
 		{
 			// The default activation (spec §3): doors open, swing or travel. Other kinds come with their milestones.
+			// A dead actor opens as a container: its inventory (M5).
+			if (UAshReferenceComponent* R = S.RefOf(C.self.id); R && R->GetOwner())
+				if (const UAshCombatComponent* CC = R->GetOwner()->FindComponentByClass<UAshCombatComponent>(); CC && CC->IsDead())
+				{
+					if (UAshInventorySubsystem* Inv = S.GetGameInstance()->GetSubsystem<UAshInventorySubsystem>()) Inv->OpenContainer(R);
+					return 0;
+				}
 			if (UAshReferenceComponent* R = S.RefOf(C.self.id); R && S.IsNpc(R))
 			{
 				if (UAshDialogueSubsystem* Dl = S.GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>()) Dl->Start(R);
@@ -414,18 +497,76 @@ public:
 				Fn == functionId("AddItem") ? TEXT("to") : TEXT("from"), R ? *R->BaseId.ToString() : TEXT("player"));
 			return 0;
 		}
-		// Health, magicka, fatigue until M5 tracks them: the record's stored values (52-byte NPDT), else a living
-		// placeholder from the level. Never 0: scripts treat 0 health as dead (CharGenClassNPC returns early, O).
-		if (Fn == functionId("GetHealth") || Fn == functionId("GetMagicka") || Fn == functionId("GetFatigue"))
+		// Stats (M5): Get<Stat>, Set<Stat>, Mod<Stat>, ModCurrent<Stat> and GetHealthGetRatio, where the stat is health,
+		// magicka, fatigue, an attribute or a skill (spec/script-runtime.md). The player's numbers live in the combat
+		// subsystem (health, magicka, fatigue) and the character (attributes, skills); an actor's in its combat component.
 		{
-			UAshReferenceComponent* R = C.self.id == PlayerHandle ? nullptr : S.RefOf(C.self.id);
-			const ash::esm::BaseObject* B = R ? S.Db->findBase(TCHAR_TO_UTF8(*R->BaseId.ToString())) : nullptr;
-			const ash::esm::NpcStats* St = B && B->actor ? &B->actor->stats : nullptr;
-			const int32 Level = St && St->level > 0 ? St->level : 1;
-			int32 V = 50 + 5 * Level;
-			if (St && St->size == 52)
-				V = Fn == functionId("GetHealth") ? St->health : Fn == functionId("GetMagicka") ? St->magicka : St->fatigue;
-			return double(FMath::Max(V, 1));
+			const FString Name = FString(UTF8_TO_TCHAR(ash::script::functionName(Fn)));
+			FString Verb, Stat;
+			for (const TCHAR* V : {TEXT("ModCurrent"), TEXT("Get"), TEXT("Set"), TEXT("Mod")})
+				if (Name.StartsWith(V, ESearchCase::IgnoreCase)) { Verb = V; Stat = Name.RightChop(FCString::Strlen(V)); break; }
+			if (Name.Equals(TEXT("GetHealthGetRatio"), ESearchCase::IgnoreCase)) { Verb = TEXT("Ratio"); Stat = TEXT("Health"); }
+			if (!Verb.IsEmpty() && IsStatName(Stat))
+				return StatFunction(S, C.self.id == PlayerHandle ? nullptr : ActorOf(C.self), Verb, Stat, Args.size() ? ArgNumber(Args, 0) : 0.0);
+		}
+		// Combat (M5): StartCombat target, StopCombat, GetDeadCount id, OnDeath, OnMurder, OnKnockout, GetAttacked, Resurrect,
+		// GetWeaponDrawn, HasItemEquipped id, Equip id, GetTarget id.
+		if (Fn == functionId("StartCombat") || Fn == functionId("StopCombat") || Fn == functionId("Resurrect") || Fn == functionId("GetAttacked")
+			|| Fn == functionId("OnDeath") || Fn == functionId("OnMurder") || Fn == functionId("OnKnockout") || Fn == functionId("GetTarget"))
+		{
+			AActor* A = ActorOf(C.self);
+			UAshCombatComponent* CC = A ? A->FindComponentByClass<UAshCombatComponent>() : nullptr;
+			UAshCombatSubsystem* CS = UAshCombatSubsystem::Get(S.GetGameInstance()->GetWorld());
+			if (Fn == functionId("OnDeath") || Fn == functionId("OnMurder"))
+			{
+				UAshReferenceComponent* R = S.RefOf(C.self.id);
+				return CS && R && CS->DiedThisFrame(R->Key()) ? 1 : 0;
+			}
+			if (Fn == functionId("OnKnockout")) return 0;
+			if (!CC) return 0;
+			AActor* Other = ActorOf(findRef(Args.size() && Args[0].isString ? Args[0].text : std::string_view("player")));
+			if (Fn == functionId("GetAttacked")) return CC->IsFighting() ? 1 : 0;
+			if (Fn == functionId("GetTarget")) return CC->IsFighting() && CC->GetTarget() == Other ? 1 : 0;
+			if (Fn == functionId("StartCombat")) { UE_LOG(LogAshScript, Display, TEXT("StartCombat %s -> %s"), *GetNameSafe(A), *GetNameSafe(Other)); CC->StartCombat(Other); }
+			else if (Fn == functionId("StopCombat")) CC->StopCombat();
+			else CC->Resurrect();
+			return 0;
+		}
+		if (Fn == functionId("GetDeadCount"))
+		{
+			const UAshCombatSubsystem* CS = UAshCombatSubsystem::Get(S.GetGameInstance()->GetWorld());
+			return CS ? CS->DeadCount(ArgString(Args, 0)) : 0;
+		}
+		if (Fn == functionId("GetWeaponDrawn"))
+		{
+			const UAshCombatSubsystem* CS = UAshCombatSubsystem::Get(S.GetGameInstance()->GetWorld());
+			if (C.self.id == PlayerHandle) return CS && CS->IsWeaponReady() ? 1 : 0;
+			AActor* A = ActorOf(C.self);
+			const UAshCombatComponent* CC = A ? A->FindComponentByClass<UAshCombatComponent>() : nullptr;
+			return CC && CC->IsFighting() ? 1 : 0;
+		}
+		if (Fn == functionId("HasItemEquipped") || Fn == functionId("Equip"))
+		{
+			UAshInventorySubsystem* Inv = S.GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+			if (!Inv || C.self.id != PlayerHandle) return 0;  // NPCs wear what they carry (I)
+			if (Fn == functionId("Equip")) { Inv->Equip(ArgString(Args, 0)); return 0; }
+			return Inv->IsEquipped(ArgString(Args, 0)) ? 1 : 0;
+		}
+		// Crime (M5): the bounty is the crime level (GetPCCrimeLevel, SetPCCrimeLevel, ModPCCrimeLevel); the guards'
+		// dialogue results call PayFine, PayFineThief and GoToJail.
+		if (Fn == functionId("GetPCCrimeLevel") || Fn == functionId("SetPCCrimeLevel") || Fn == functionId("ModPCCrimeLevel")
+			|| Fn == functionId("PayFine") || Fn == functionId("PayFineThief") || Fn == functionId("GoToJail"))
+		{
+			UAshCombatSubsystem* CS = UAshCombatSubsystem::Get(S.GetGameInstance()->GetWorld());
+			if (!CS) return 0;
+			if (Fn == functionId("GetPCCrimeLevel")) return CS->Bounty;
+			if (Fn == functionId("SetPCCrimeLevel")) CS->Bounty = FMath::Max(0, int32(ArgNumber(Args, 0)));
+			else if (Fn == functionId("ModPCCrimeLevel")) CS->Bounty = FMath::Max(0, CS->Bounty + int32(ArgNumber(Args, 0)));
+			else if (Fn == functionId("PayFine")) CS->PayFine(false);
+			else if (Fn == functionId("PayFineThief")) CS->PayFine(true);
+			else CS->GoToJail();
+			UE_LOG(LogAshScript, Display, TEXT("%s: bounty %d"), UTF8_TO_TCHAR(ash::script::functionName(Fn)), CS->Bounty);
+			return 0;
 		}
 		if (Fn == functionId("Say") || Fn == functionId("SayDone"))
 		{
@@ -604,7 +745,7 @@ UAshReferenceComponent* UAshScriptSubsystem::FindActivationTarget(APlayerControl
 	for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
 	{
 		UAshReferenceComponent* R = *It;
-		if (R->GetWorld() != PC->GetWorld() || R->IsDisabled() || !(HandlesActivation(R) || IsNpc(R) || IsTakeable(R))) continue;
+		if (R->GetWorld() != PC->GetWorld() || R->IsDisabled() || !(HandlesActivation(R) || IsNpc(R) || IsTakeable(R) || IsDeadActor(R))) continue;
 		FVector Origin, Extent;
 		R->GetOwner()->GetActorBounds(true, Origin, Extent);
 		const FVector To = FBox(Origin - Extent, Origin + Extent).GetClosestPointTo(Eye) - Eye;
@@ -647,6 +788,9 @@ bool UAshScriptSubsystem::HandleActivation(UAshReferenceComponent* R)
 {
 	if (!HandlesActivation(R))
 	{
+		// The dead open as containers (M5).
+		if (const UAshCombatComponent* CC = R && R->GetOwner() ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr; CC && CC->IsDead())
+			if (UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>()) { Inv->OpenContainer(R); return true; }
 		// The default activation of an NPC: talk (spec/dialogue.md §9). Items are picked up, containers opened.
 		if (IsNpc(R))
 			if (UAshDialogueSubsystem* D = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>()) return D->Start(R);
@@ -788,4 +932,10 @@ bool UAshScriptSubsystem::IsMenuMode() const
 	if (const UAshInventorySubsystem* I = GI->GetSubsystem<UAshInventorySubsystem>(); I && I->IsWindowOpen()) return true;
 	if (const UAshCharacterSubsystem* C = GI->GetSubsystem<UAshCharacterSubsystem>(); C && C->IsMenuOpen()) return true;
 	return false;
+}
+
+bool UAshScriptSubsystem::IsDeadActor(const UAshReferenceComponent* R)
+{
+	const UAshCombatComponent* CC = R && R->GetOwner() ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+	return CC && CC->IsDead();
 }

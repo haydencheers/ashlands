@@ -1,0 +1,449 @@
+#include "AshCombatComponent.h"
+
+#include "AshCharacter.h"
+#include "AshCombat.h"
+#include "AshInventory.h"
+#include "AshReference.h"
+#include "AshScripts.h"
+#include "AshScripts.h"
+#include "AshWanderComponent.h"
+
+#include "Animation/AnimSequence.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "UObject/UObjectIterator.h"
+
+#include "ash/combat/Combat.h"
+#include "ash/esm/WorldDatabase.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogAshCombat, Log, All);
+
+namespace
+{
+FString CombatUtf8(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
+
+const ash::esm::WorldDatabase* CombatDb(const UObject* Ctx)
+{
+	const UWorld* W = Ctx ? Ctx->GetWorld() : nullptr;
+	const UGameInstance* GI = W ? W->GetGameInstance() : nullptr;
+	const UAshScriptSubsystem* S = GI ? GI->GetSubsystem<UAshScriptSubsystem>() : nullptr;
+	return S ? S->World() : nullptr;
+}
+
+APawn* PlayerPawn(const UWorld* W)
+{
+	const APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+	return PC ? PC->GetPawn() : nullptr;
+}
+}  // namespace
+
+UAshCombatComponent::UAshCombatComponent()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.TickInterval = 0.f;
+}
+
+TArray<UAshCombatComponent*> UAshCombatComponent::All(const UWorld* World)
+{
+	TArray<UAshCombatComponent*> Out;
+	for (TObjectIterator<UAshCombatComponent> It; It; ++It)
+		if (It->GetWorld() == World && It->GetOwner() && It->HasBegunPlay()) Out.Add(*It);
+	return Out;
+}
+
+void UAshCombatComponent::BeginPlay()
+{
+	Super::BeginPlay();
+	AActor* Owner = GetOwner();
+	Mesh = Owner ? Owner->FindComponentByClass<USkeletalMeshComponent>() : nullptr;
+	Ref = Owner ? Owner->FindComponentByClass<UAshReferenceComponent>() : nullptr;
+	// Dead for good: actors killed earlier stay dead when the cell loads again (UAshReferenceState).
+	if (Ref)
+		if (const UAshReferenceState* RS = UAshReferenceState::Get(this); RS && RS->Dead.Contains(Ref->Key()))
+		{
+			bDead = true;
+			State = EState::Dead;
+			SetWanderActive(false);
+			if (Mesh && Death) { Mesh->PlayAnimation(Death, false); Mesh->SetPosition(Death->GetPlayLength(), false); }
+			if (UCapsuleComponent* Cap = Owner->FindComponentByClass<UCapsuleComponent>()) Cap->SetCollisionResponseToAllChannels(ECR_Ignore);  // walked over, but still found by activation (bounds)
+		}
+	// Ticks slowly at peace (hostile scans), every frame while fighting.
+	SetComponentTickInterval(0.25f);
+}
+
+void UAshCombatComponent::BuildStats()
+{
+	if (Stats.IsValid()) return;
+	Stats = MakeShared<ash::combat::Stats>();
+	const ash::esm::WorldDatabase* D = CombatDb(this);
+	const ash::esm::BaseObject* B = D && Ref ? D->findBase(TCHAR_TO_UTF8(*Ref->BaseId.ToString())) : nullptr;
+	if (B) *Stats = ash::combat::statsFor(*D, *B);
+	// Health carried over from an earlier visit (wounds stay, I).
+	if (Ref)
+		if (const UAshReferenceState* RS = UAshReferenceState::Get(this))
+			if (const float* H = RS->Health.Find(Ref->Key())) Stats->health = *H;
+}
+
+ash::combat::Stats& UAshCombatComponent::GetStats()
+{
+	BuildStats();
+	return *Stats;
+}
+
+float UAshCombatComponent::Health() { return GetStats().health; }
+float UAshCombatComponent::MaxHealth() { return GetStats().maxHealth; }
+
+const FString& UAshCombatComponent::WeaponId()
+{
+	if (bWeaponChosen) return Weapon;
+	bWeaponChosen = true;
+	if (bCreature || !Ref) return Weapon;
+	// The best melee weapon the actor carries (by maximum damage of its best attack, I).
+	UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(this);
+	const ash::esm::WorldDatabase* D = CombatDb(this);
+	if (!Inv || !D) return Weapon;
+	float Best = 0.f;
+	for (const ash::items::ItemStack& S : Inv->InventoryOf(Ref).stacks())
+	{
+		const ash::esm::BaseObject* W = D->findItem(S.id);
+		if (!W || !W->weapon || ash::combat::isRanged(W)) continue;
+		const ash::esm::WeaponData& WD = *W->weapon;
+		const float M = float(FMath::Max3(WD.chop[1], WD.slash[1], WD.thrust[1]));
+		if (M > Best) { Best = M; Weapon = CombatUtf8(S.id); }
+	}
+	return Weapon;
+}
+
+void UAshCombatComponent::ShowWeapon()
+{
+	if (WeaponMesh || !Mesh || bCreature) return;
+	const ash::esm::WorldDatabase* D = CombatDb(this);
+	const FString& Id = WeaponId();
+	const ash::esm::BaseObject* W = D && !Id.IsEmpty() ? D->findItem(TCHAR_TO_UTF8(*Id)) : nullptr;
+	if (!W) return;
+	UStaticMesh* SM = UAshCombatSubsystem::ItemMesh(CombatUtf8(W->model));
+	const FName Bone(TEXT("Weapon Bone"));
+	if (!SM || Mesh->GetBoneIndex(Bone) == INDEX_NONE) return;
+	WeaponMesh = NewObject<UStaticMeshComponent>(GetOwner(), TEXT("HeldWeapon"));
+	WeaponMesh->SetStaticMesh(SM);
+	WeaponMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	WeaponMesh->SetupAttachment(Mesh, Bone);
+	WeaponMesh->RegisterComponent();
+}
+
+void UAshCombatComponent::SetWanderActive(bool bActive)
+{
+	UAshWanderComponent* W = GetOwner() ? GetOwner()->FindComponentByClass<UAshWanderComponent>() : nullptr;
+	if (!W) return;
+	if (bActive) W->Resume();
+	else W->SetComponentTickEnabled(false);
+}
+
+void UAshCombatComponent::Play(UAnimSequence* Anim, bool bLoop)
+{
+	if (!Mesh || !Anim) return;
+	if (Anim == Playing && bLoop) return;
+	Playing = Anim;
+	Mesh->PlayAnimation(Anim, bLoop);
+}
+
+TOptional<float> UAshCombatComponent::GroundBelow(const FVector& At) const
+{
+	FHitResult TraceHit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(AshCombatGround), false, GetOwner());
+	if (const APawn* P = PlayerPawn(GetWorld())) Params.AddIgnoredActor(P);
+	const FVector From(At.X, At.Y, At.Z + 150.f), To(At.X, At.Y, At.Z - 600.f);
+	if (GetWorld()->LineTraceSingleByChannel(TraceHit, From, To, ECC_Visibility, Params)) return float(TraceHit.ImpactPoint.Z);
+	return {};
+}
+
+void UAshCombatComponent::Face(const FVector& Where, float DeltaTime, float Rate)
+{
+	AActor* Owner = GetOwner();
+	FVector To = Where - Owner->GetActorLocation();
+	To.Z = 0.f;
+	if (To.IsNearlyZero()) return;
+	const float Want = float(To.Rotation().Yaw) + ForwardYawOffset;
+	const float Yaw = float(Owner->GetActorRotation().Yaw);
+	const float Delta = FMath::FindDeltaAngleDegrees(Yaw, Want);
+	Owner->SetActorRotation(FRotator(0.f, Yaw + FMath::Clamp(Delta, -Rate * DeltaTime, Rate * DeltaTime), 0.f));
+}
+
+float UAshCombatComponent::Reach() const
+{
+	const ash::esm::WorldDatabase* D = CombatDb(this);
+	const ash::esm::BaseObject* W = D && !Weapon.IsEmpty() ? D->findItem(TCHAR_TO_UTF8(*Weapon)) : nullptr;
+	const float R = W && W->weapon ? W->weapon->reach : 1.f;
+	const float Scale = GetOwner() ? float(GetOwner()->GetActorScale3D().X) : 1.f;
+	return ReachBase * R * FMath::Max(1.f, Scale);
+}
+
+bool UAshCombatComponent::CanSee(const AActor* Who) const
+{
+	if (!Who) return false;
+	const FVector From = GetOwner()->GetActorLocation() + FVector(0, 0, 60);
+	const FVector To = Who->GetActorLocation() + FVector(0, 0, 40);
+	FHitResult TraceHit;
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(AshCombatSight), false, GetOwner());
+	Q.AddIgnoredActor(Who);
+	return !GetWorld()->LineTraceSingleByChannel(TraceHit, From, To, ECC_Visibility, Q);
+}
+
+void UAshCombatComponent::StartCombat(AActor* Who)
+{
+	if (bDead || !Who || Who == GetOwner()) return;
+	BuildStats();
+	Target = Who;
+	if (State == EState::Peace)
+	{
+		UE_LOG(LogAshCombat, Display, TEXT("%s fights %s (health %.0f/%.0f, weapon %s)"), *GetOwner()->GetActorNameOrLabel(),
+			*Who->GetActorNameOrLabel(), Stats->health, Stats->maxHealth, WeaponId().IsEmpty() ? TEXT("none") : *WeaponId());
+		SetWanderActive(false);
+		ShowWeapon();
+		State = EState::Chase;
+		const AActor* Owner = GetOwner();
+		if (const TOptional<float> G = GroundBelow(Owner->GetActorLocation())) { FootOffset = float(Owner->GetActorLocation().Z) - *G; bFootMeasured = true; }
+	}
+	SetComponentTickInterval(0.f);
+}
+
+void UAshCombatComponent::StopCombat()
+{
+	if (bDead || State == EState::Peace) return;
+	UE_LOG(LogAshCombat, Display, TEXT("%s stops fighting"), *GetOwner()->GetActorNameOrLabel());
+	State = EState::Peace;
+	Target.Reset();
+	Playing = nullptr;
+	SetWanderActive(true);
+	SetComponentTickInterval(0.25f);
+}
+
+bool UAshCombatComponent::TakeHit(AActor* Attacker, float Damage, float FatigueDamage, bool bKnockdown)
+{
+	if (bDead) return false;
+	BuildStats();
+	Stats->health -= Damage;
+	Stats->fatigue = FMath::Max(0.f, Stats->fatigue - FatigueDamage);
+	if (Ref)
+		if (UAshReferenceState* RS = UAshReferenceState::Get(this)) RS->Health.Add(Ref->Key(), Stats->health);
+	UE_LOG(LogAshCombat, Display, TEXT("%s hit for %.1f (fatigue %.1f): health %.1f/%.0f"), *GetOwner()->GetActorNameOrLabel(), Damage, FatigueDamage,
+		Stats->health, Stats->maxHealth);
+	if (Stats->health <= 0.f) { Kill(Attacker); return true; }
+	// Hit back: the attacker becomes the target. Actors with a low Fight and Flee over 50 run instead (I).
+	if (Attacker) StartCombat(Attacker);
+	const bool bStagger = bKnockdown || Damage >= StaggerDamage * FMath::Max(1.f, Stats->maxHealth) || Stats->fatigue <= 0.f;
+	if (bStagger && State != EState::Dead)
+	{
+		UAnimSequence* A = (bKnockdown || Stats->fatigue <= 0.f) && Knockdown ? Knockdown.Get() : Hit.Get();
+		if (A)
+		{
+			Playing = nullptr;
+			Play(A, false);
+			Timer = A->GetPlayLength();
+			State = EState::Stagger;
+		}
+	}
+	return false;
+}
+
+void UAshCombatComponent::Kill(AActor* By)
+{
+	if (bDead) return;
+	BuildStats();
+	Stats->health = 0.f;
+	Die();
+	if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(this)) C->OnActorDied(this, By);
+}
+
+void UAshCombatComponent::Die()
+{
+	bDead = true;
+	State = EState::Dead;
+	Target.Reset();
+	SetWanderActive(false);
+	Playing = nullptr;
+	Play(Death ? Death.Get() : (Knockdown ? Knockdown.Get() : nullptr), false);
+	AActor* Owner = GetOwner();
+	if (UCapsuleComponent* Cap = Owner->FindComponentByClass<UCapsuleComponent>()) Cap->SetCollisionResponseToAllChannels(ECR_Ignore);  // walked over, but still found by activation (bounds)
+	if (WeaponMesh) WeaponMesh->SetVisibility(false);
+	if (Ref)
+		if (UAshReferenceState* RS = UAshReferenceState::Get(this)) { RS->Dead.Add(Ref->Key()); RS->Health.Add(Ref->Key(), 0.f); }
+	UE_LOG(LogAshCombat, Display, TEXT("%s dies"), *Owner->GetActorNameOrLabel());
+	SetComponentTickEnabled(false);
+}
+
+void UAshCombatComponent::Resurrect()
+{
+	if (!bDead) return;
+	bDead = false;
+	BuildStats();
+	Stats->health = Stats->maxHealth;
+	if (Ref)
+		if (UAshReferenceState* RS = UAshReferenceState::Get(this)) { RS->Dead.Remove(Ref->Key()); RS->Health.Remove(Ref->Key()); }
+	if (UCapsuleComponent* Cap = GetOwner()->FindComponentByClass<UCapsuleComponent>()) { Cap->SetCollisionResponseToAllChannels(ECR_Block); Cap->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore); Cap->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore); }
+	if (WeaponMesh) WeaponMesh->SetVisibility(true);
+	State = EState::Peace;
+	SetComponentTickEnabled(true);
+	SetWanderActive(true);
+}
+
+void UAshCombatComponent::BeginAttack()
+{
+	// Creatures pick one of their attacks; NPCs pick chop, slash or thrust (I: evenly).
+	const ash::esm::WorldDatabase* D = CombatDb(this);
+	const ash::esm::BaseObject* W = D && !WeaponId().IsEmpty() ? D->findItem(TCHAR_TO_UTF8(*Weapon)) : nullptr;
+	const TArray<TObjectPtr<UAnimSequence>>* Set = &Attacks;
+	const TArray<float>* Times = &AttackHitTimes;
+	if (!bCreature && !W) { Set = &HandToHand; Times = &HandToHandHitTimes; }
+	else if (!bCreature && W && ash::combat::isTwoHanded(W) && TwoHand.Num() && TwoHand[0]) { Set = &TwoHand; Times = &TwoHandHitTimes; }
+	TArray<int32> Choices;
+	for (int32 I = 0; I < Set->Num(); ++I)
+		if ((*Set)[I]) Choices.Add(I);
+	AttackIndex = Choices.Num() ? Choices[FMath::RandRange(0, Choices.Num() - 1)] : 0;
+	UAnimSequence* A = Choices.Num() ? (*Set)[AttackIndex].Get() : nullptr;
+	const float Len = A ? A->GetPlayLength() : 0.8f;
+	const float HitTime = Times->IsValidIndex(AttackIndex) ? (*Times)[AttackIndex] : -1.f;
+	HitAt = HitTime >= 0.f ? HitTime : Len * 0.45f;
+	Timer = Len;
+	bLanded = false;
+	Playing = nullptr;
+	if (A) Play(A, false);
+	State = EState::Windup;
+	// Swinging tires (spec/rules.md).
+	if (Stats.IsValid()) Stats->fatigue = FMath::Max(0.f, Stats->fatigue - ash::combat::swingFatigueCost(*Stats, W, 0.75f));
+}
+
+void UAshCombatComponent::LandAttack()
+{
+	bLanded = true;
+	AActor* T = Target.Get();
+	if (!T || !Stats.IsValid()) return;
+	const FVector To = T->GetActorLocation() - GetOwner()->GetActorLocation();
+	if (FVector(To.X, To.Y, 0.f).Size() > Reach() * 1.35f) { UE_LOG(LogAshCombat, Verbose, TEXT("%s misses (out of reach)"), *GetOwner()->GetActorNameOrLabel()); return; }
+	const ash::esm::WorldDatabase* D = CombatDb(this);
+	const ash::esm::BaseObject* W = D && !Weapon.IsEmpty() ? D->findItem(TCHAR_TO_UTF8(*Weapon)) : nullptr;
+	const ash::combat::AttackType Type = ash::combat::AttackType(FMath::Clamp(AttackIndex, 0, 2));
+	const ash::combat::Hit H = ash::combat::meleeHit(*Stats, bCreature ? nullptr : W, Type, FMath::FRandRange(0.5f, 1.f), bCreature ? AttackIndex : 0);
+	if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(this)) C->DeliverHit(GetOwner(), T, H.damage, H.fatigueDamage, H.knockdown, W);
+}
+
+void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	AActor* Owner = GetOwner();
+	if (!Owner || !Mesh || bDead) return;
+	if (Ref && Ref->IsDisabled()) return;
+	UAshCombatSubsystem* CS = UAshCombatSubsystem::Get(this);
+	// Menus, conversations and message boxes stop the fight, as they stop time in the original.
+	if (const UAshScriptSubsystem* Sc = UAshScriptSubsystem::Get(this); Sc && Sc->IsMenuMode()) return;
+
+	if (State == EState::Peace)
+	{
+		// Hostile creatures and NPCs (AIDT Fight high enough, I) go for the player on sight.
+		APawn* P = PlayerPawn(GetWorld());
+		if (!P || !CS || CS->IsPlayerDead()) return;
+		BuildStats();
+		const float Dist = float(FVector::Dist(P->GetActorLocation(), Owner->GetActorLocation()));
+		if (Dist < SightRange && CS->WouldAttackPlayer(*Stats, Dist) && CanSee(P)) StartCombat(P);
+		return;
+	}
+
+	if (Stats.IsValid())
+		Stats->fatigue = FMath::Min(Stats->maxFatigue, Stats->fatigue + ash::combat::fatigueRegenPerSecond(*Stats) * DeltaTime);
+
+	AActor* T = Target.Get();
+	const bool bTargetGone = !T || (CS && T == PlayerPawn(GetWorld()) && CS->IsPlayerDead())
+		|| (T->FindComponentByClass<UAshCombatComponent>() && T->FindComponentByClass<UAshCombatComponent>()->IsDead());
+	if (bTargetGone || FVector::Dist(T->GetActorLocation(), Owner->GetActorLocation()) > GiveUpRange) { StopCombat(); return; }
+
+	switch (State)
+	{
+		case EState::Stagger:
+			if ((Timer -= DeltaTime) <= 0.f) { State = EState::Chase; Playing = nullptr; }
+			return;
+		case EState::Windup:
+			Face(T->GetActorLocation(), DeltaTime, 180.f);
+			Timer -= DeltaTime;
+			if (!bLanded && Playing && Mesh->GetPosition() >= HitAt) LandAttack();
+			else if (!bLanded && !Playing && Timer <= 0.4f) LandAttack();
+			if (Timer <= 0.f)
+			{
+				State = EState::Recover;
+				Timer = AttackPause + FMath::FRandRange(0.f, AttackPause);
+				Playing = nullptr;
+				UAnimSequence* Idle = bCreature ? nullptr : (WeaponId().IsEmpty() ? IdleHandToHand.Get() : IdleOneHand.Get());
+				if (!Idle) if (const UAshWanderComponent* Wc = Owner->FindComponentByClass<UAshWanderComponent>()) Idle = Wc->Idle;
+				Play(Idle, true);
+			}
+			return;
+		case EState::Recover:
+			Face(T->GetActorLocation(), DeltaTime);
+			if ((Timer -= DeltaTime) <= 0.f) State = EState::Chase;
+			return;
+		default: break;
+	}
+
+	// Chase: run straight at the target; attack once in reach and facing it.
+	const FVector Loc = Owner->GetActorLocation();
+	FVector To = T->GetActorLocation() - Loc;
+	To.Z = 0.f;
+	const float Dist = float(To.Size());
+	Face(T->GetActorLocation(), DeltaTime);
+	const float Want = float(To.Rotation().Yaw) + ForwardYawOffset;
+	const bool bFacing = FMath::Abs(FMath::FindDeltaAngleDegrees(float(Owner->GetActorRotation().Yaw), Want)) < 30.f;
+	if (Dist <= Reach() * 0.9f)
+	{
+		if (bFacing) BeginAttack();
+		return;
+	}
+	const UAshWanderComponent* Wc = Owner->FindComponentByClass<UAshWanderComponent>();
+	UAnimSequence* Move = Run ? Run.Get() : (Wc ? Wc->Walk.Get() : nullptr);
+	const float Speed = (Run ? RunSpeed : (Wc ? Wc->WalkSpeed : 150.f)) * float(Owner->GetActorScale3D().Z);
+	Play(Move, true);
+	const FVector Dir = To / FMath::Max(1.f, Dist);
+	const FVector Next = Loc + Dir * FMath::Min(Speed * DeltaTime, Dist - Reach() * 0.8f);
+	if (!bFootMeasured) { if (const TOptional<float> G0 = GroundBelow(Loc)) { FootOffset = float(Loc.Z) - *G0; bFootMeasured = true; } }
+	const TOptional<float> G = GroundBelow(FVector(Next.X, Next.Y, Loc.Z));
+	const float Ground = float(Loc.Z) - FootOffset;
+	if (G && FMath::Abs(*G - Ground) < 60.f) Owner->SetActorLocation(FVector(Next.X, Next.Y, *G + FootOffset), true);
+	else Owner->SetActorLocation(FVector(Next.X, Next.Y, Loc.Z), true);
+}
+
+bool UAshCombatComponent::GetStatValue(const FString& Name, float& Out)
+{
+	BuildStats();
+	const FString N = Name.ToLower();
+	if (N == TEXT("health")) { Out = Stats->health; return true; }
+	if (N == TEXT("magicka")) { Out = Stats->magicka; return true; }
+	if (N == TEXT("fatigue")) { Out = Stats->fatigue; return true; }
+	for (int32 I = 0; I < ash::character::AttributeCount; ++I)
+		if (N == CombatUtf8(std::string(ash::character::attributeName(I))).ToLower()) { Out = float(Stats->attributes[I]); return true; }
+	for (int32 I = 0; I < ash::character::kSkillCount; ++I)
+		if (N == CombatUtf8(std::string(ash::character::skillName(I))).ToLower().Replace(TEXT(" "), TEXT("")).Replace(TEXT("-"), TEXT(""))) { Out = float(Stats->skills[I]); return true; }
+	return false;
+}
+
+bool UAshCombatComponent::SetStatValue(const FString& Name, float Value)
+{
+	BuildStats();
+	const FString N = Name.ToLower();
+	if (N == TEXT("health"))
+	{
+		Stats->health = Value;
+		if (Ref) if (UAshReferenceState* RS = UAshReferenceState::Get(this)) RS->Health.Add(Ref->Key(), Value);
+		if (Value <= 0.f) Kill();
+		return true;
+	}
+	if (N == TEXT("magicka")) { Stats->magicka = Value; return true; }
+	if (N == TEXT("fatigue")) { Stats->fatigue = Value; return true; }
+	for (int32 I = 0; I < ash::character::AttributeCount; ++I)
+		if (N == CombatUtf8(std::string(ash::character::attributeName(I))).ToLower()) { Stats->attributes[I] = int32(Value); return true; }
+	for (int32 I = 0; I < ash::character::kSkillCount; ++I)
+		if (N == CombatUtf8(std::string(ash::character::skillName(I))).ToLower().Replace(TEXT(" "), TEXT("")).Replace(TEXT("-"), TEXT(""))) { Stats->skills[I] = int32(Value); return true; }
+	return false;
+}

@@ -72,6 +72,12 @@ int32 UAshImportCommandlet::Main(const FString& Params)
 			}
 		}
 	}
+	// -Items: every weapon model as a static mesh (the equipped weapon in hand).
+	if (FParse::Param(*Params, TEXT("Items")))
+	{
+		bDidSomething = true;
+		Importer.ImportItemMeshes();
+	}
 	// -Voices: every voice file named by dialogue and scripts (AshVoice.h).
 	if (FParse::Param(*Params, TEXT("Voices")))
 	{
@@ -80,7 +86,7 @@ int32 UAshImportCommandlet::Main(const FString& Params)
 	}
 	if (!bDidSomething)
 	{
-		UE_LOG(LogAshImportCommandlet, Error, TEXT("Nothing to do: pass -World=, -Exterior=, -Interior=, -Mesh= or -Voices"));
+		UE_LOG(LogAshImportCommandlet, Error, TEXT("Nothing to do: pass -World=, -Exterior=, -Interior=, -Mesh=, -Items or -Voices"));
 		return 1;
 	}
 	const bool bSaved = Importer.SaveAll();

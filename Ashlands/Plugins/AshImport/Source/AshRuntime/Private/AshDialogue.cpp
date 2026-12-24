@@ -1,4 +1,7 @@
 #include "AshDialogue.h"
+#include "AshCombat.h"
+#include "AshCombatComponent.h"
+#include "ash/combat/Combat.h"
 
 #include "AshDialogueWindow.h"
 #include "AshJournalWindow.h"
@@ -105,8 +108,11 @@ public:
 		case PcLuck: V = Attr(7); return true;
 		case PcSex: V = P.bFemale ? 1 : 0; return true;
 		case PcClothingModifier: V = P.ClothingValue; return true;
-		case HealthPercent: case PcHealthPercent: V = 100; return true;
-		case PcHealth: V = P.Health; return true;  // current = maximum until M5 tracks damage
+		case PcHealthPercent: { const ash::combat::Stats& St = Combat().PlayerStats(); V = St.maxHealth > 0.f ? int32(100.f * St.health / St.maxHealth) : 100; return true; }
+		case HealthPercent: { const UAshCombatComponent* CC = R && R->GetOwner() ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr; V = CC ? int32(100.f * const_cast<UAshCombatComponent*>(CC)->Health() / FMath::Max(1.f, const_cast<UAshCombatComponent*>(CC)->MaxHealth())) : 100; return true; }
+		case PcHealth: V = int32(Combat().PlayerStats().health); return true;
+		case PcCrimeLevel: V = Combat().Bounty; return true;
+		case Alarmed: V = R && Combat().IsArresting(R->GetOwner()) ? 1 : 0; return true;  // the guard who came for the player
 		case PcMagicka: V = P.Magicka; return true;
 		case PcFatigue: V = P.Fatigue; return true;
 		case SameSex: V = (P.bFemale == speakerFemale()) ? 1 : 0; return true;
@@ -121,6 +127,7 @@ public:
 		}
 	}
 
+	UAshCombatSubsystem& Combat() const { return *D.GetGameInstance()->GetSubsystem<UAshCombatSubsystem>(); }
 private:
 	const UAshDialogueSubsystem& D;
 	UAshScriptSubsystem& S;
@@ -149,13 +156,18 @@ void UAshDialogueSubsystem::FillVariables(ash::dialogue::MapTextVariables& Vars)
 	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	const ash::esm::WorldDatabase* W = S ? S->World() : nullptr;
 	Vars.setGlobals(W);
+	// Live values of the globals scripts and the engine change (the crime gold the guards quote, M5).
+	if (S)
+		for (const char* GName : {"crimegoldturnin", "crimegolddiscount", "pchascrimegold", "pchasturnin"})
+			if (auto It = S->GlobalValues().find(GName); It != S->GlobalValues().end()) Vars.set(GName, TCHAR_TO_UTF8(*FString::FromInt(int32(It->second))));
 	Vars.set("pcname", ToUtf8(Player.Name));
 	Vars.set("pcrace", ToUtf8(Player.Race));
 	Vars.set("pcclass", ToUtf8(Player.Class));
 	Vars.set("pcrank", "");
 	Vars.set("nextpcrank", "");
 	Vars.set("pcnextrank", "");
-	Vars.set("pccrimelevel", "0");
+	if (const UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>()) Vars.set("pccrimelevel", TCHAR_TO_UTF8(*FString::FromInt(Cb->Bounty)));
+	else Vars.set("pccrimelevel", "0");
 	Vars.set("cell", ToUtf8(CellName()));
 	UAshReferenceComponent* R = Speaker.Get();
 	const ash::esm::BaseObject* B = W && R ? W->findBase(ToUtf8(R->BaseId.ToString())) : nullptr;

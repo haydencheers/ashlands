@@ -18,6 +18,8 @@ public:
 	// No buttons: shown for a few seconds, stacked, newest at the bottom. With buttons: modal, one at a time in
 	// order, the cursor is shown and the game is in menu mode until a button is clicked.
 	void Show(const FString& Text, const TArray<FString>& Buttons = {});
+	// A box whose answer goes to OnAnswer (the game's own boxes: death, jail) instead of GetButtonPressed.
+	void ShowWithCallback(const FString& Text, const TArray<FString>& Buttons, TFunction<void(int32)> OnAnswer);
 	// The button index of the last answered box, once (then -1), as the script function GetButtonPressed.
 	int32 TakeButtonPressed();
 	bool IsMenuMode() const { return Modal.IsValid(); }
@@ -31,7 +33,8 @@ public:
 	virtual ETickableTickType GetTickableTickType() const override { return IsTemplate() ? ETickableTickType::Never : ETickableTickType::Conditional; }
 
 private:
-	struct FPending { FString Text; TArray<FString> Buttons; };
+	struct FPending { FString Text; TArray<FString> Buttons; TFunction<void(int32)> OnAnswer; };
+	TFunction<void(int32)> ModalAnswer;
 	struct FToast { FString Text; float Remaining; };
 	void EnsureOverlay();
 	void RebuildToasts();

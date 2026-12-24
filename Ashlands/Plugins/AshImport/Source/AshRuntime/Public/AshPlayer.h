@@ -36,6 +36,10 @@ public:
 	void ToggleJournal();
 	void ToggleInventory();
 	void JumpPressed();  // Space, unless the opening has not allowed jumping yet
+	// Combat (AshCombat.h): F readies the weapon, the left mouse button winds up and swings.
+	void ReadyWeaponPressed();
+	void AttackPressed();
+	void AttackReleased();
 	bool IsFlying() const { return bDevFly; }
 	bool IsSwimming() const { return bSwimming; }
 	bool HasWater() const { return bHasWater; }

@@ -25,7 +25,7 @@ public:
 	SLATE_BEGIN_ARGS(SAshInventoryWindow) {}
 		SLATE_ARGUMENT(FString, ContainerName)  // empty: the player's inventory alone
 		SLATE_EVENT(FOnRow, OnTake)             // a container row clicked
-		SLATE_EVENT(FOnRow, OnGive)             // a player row clicked (only with a container)
+		SLATE_EVENT(FOnRow, OnGive)             // a player row clicked: with a container, give it; alone, use or equip it
 		SLATE_EVENT(FSimpleDelegate, OnTakeAll)
 		SLATE_EVENT(FSimpleDelegate, OnClose)
 	SLATE_END_ARGS()

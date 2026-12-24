@@ -3,6 +3,8 @@
 #include "AshDialogue.h"
 #include "AshInventory.h"
 #include "AshCharacter.h"
+#include "AshCombat.h"
+#include "AshScripts.h"
 #include "Engine/GameInstance.h"
 
 #include "Camera/CameraComponent.h"
@@ -53,6 +55,9 @@ void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::SpaceBar, IE_Released, this, &ACharacter::StopJumping);
 	Input->BindKey(EKeys::F10, IE_Pressed, this, &AAshPlayerCharacter::ToggleFly);  // development; F is Ready Item
 	Input->BindKey(EKeys::J, IE_Pressed, this, &AAshPlayerCharacter::ToggleJournal);
+	Input->BindKey(EKeys::F, IE_Pressed, this, &AAshPlayerCharacter::ReadyWeaponPressed);
+	Input->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &AAshPlayerCharacter::AttackPressed);
+	Input->BindKey(EKeys::LeftMouseButton, IE_Released, this, &AAshPlayerCharacter::AttackReleased);
 	Input->BindKey(EKeys::I, IE_Pressed, this, &AAshPlayerCharacter::ToggleInventory);
 	Input->BindKey(EKeys::Tab, IE_Pressed, this, &AAshPlayerCharacter::ToggleInventory);
 }
@@ -368,4 +373,20 @@ void AAshPlayerCharacter::JumpPressed()
 {
 	if (const UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this); Ch && (!Ch->Controls.bJumping || !Ch->Controls.bControls) && !bDevFly) return;
 	Jump();
+}
+
+void AAshPlayerCharacter::ReadyWeaponPressed()
+{
+	if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(this)) C->ToggleWeapon();
+}
+
+void AAshPlayerCharacter::AttackPressed()
+{
+	if (const UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>(); S && S->IsMenuMode()) return;
+	if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(this)) C->AttackPressed();
+}
+
+void AAshPlayerCharacter::AttackReleased()
+{
+	if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(this)) C->AttackReleased();
 }

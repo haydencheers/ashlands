@@ -258,3 +258,13 @@ bool UAshWanderComponent::PackageStep()
 	StuckTime = 0.f;
 	return true;
 }
+
+void UAshWanderComponent::Resume()
+{
+	if (!Mesh || !Idle) return;
+	if (const AActor* Owner = GetOwner())
+		if (const TOptional<float> G = GroundBelow(Owner->GetActorLocation())) FootOffset = float(Owner->GetActorLocation().Z) - *G;
+	Playing = nullptr;
+	StartIdle(false);
+	SetComponentTickEnabled(true);
+}

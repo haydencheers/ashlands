@@ -54,7 +54,7 @@ struct FAshImportStats
 	int32 Textures = 0, MissingTextures = 0, Materials = 0, Meshes = 0, EmptyMeshes = 0, FailedMeshes = 0;
 	int32 Actors = 0, SkippedRefs = 0, Lights = 0, TerrainCells = 0;
 	int32 SkeletalMeshes = 0, Npcs = 0, Creatures = 0, ActorWarnings = 0;
-	int32 Animations = 0, Wanderers = 0, SoundNotifies = 0, Sounds = 0, MissingSounds = 0, Doors = 0, SwingDoors = 0, LockedDoors = 0, LoopSounds = 0, References = 0, ScriptedReferences = 0, NoCollisionMeshes = 0;
+	int32 Animations = 0, Wanderers = 0, Fighters = 0, SoundNotifies = 0, Sounds = 0, MissingSounds = 0, Doors = 0, SwingDoors = 0, LockedDoors = 0, LoopSounds = 0, References = 0, ScriptedReferences = 0, NoCollisionMeshes = 0;
 	FString ToString() const;
 };
 
@@ -101,6 +101,8 @@ private:
 public:
 	// Every voice file named by a dialogue line (INFO SNAM) or a script's Say, to /Game/Morrowind/Sound/vo/... (AshVoice.h).
 	int32 ImportVoices();
+	// -Items: every weapon model as a static mesh (Meshes/...), for weapons in hand.
+	int32 ImportItemMeshes();
 
 private:
 	void AddLoopSound(AActor* A, const std::string& SoundId);
@@ -122,9 +124,12 @@ private:
 	UTextureCube* MakeAmbientCube(const FString& PackageName, FLinearColor Colour);
 	// A named clip for a skeleton (docs/importer.md "Animation", "Walking"): sampled from x<skeleton>.kf at
 	// 30 fps. Root motion is taken out of the sequence and returned as Speed (cm/s at actor scale 1).
-	struct FClip { UAnimSequence* Seq = nullptr; float Speed = 0.f; };
+	struct FClip { UAnimSequence* Seq = nullptr; float Speed = 0.f; float HitTime = -1.f; };
 	// bWhole: the full Start..Stop range (one-shot clips) instead of the loop range.
-	FClip ImportClip(const std::string& SkeletonModel, const FString& SkeletonName, const char* ClipName, bool bWhole = false);
+	// Sub-clips (attacks inside a weapon group): ClipName is the group ("WeaponOneHand"), Sub the attack ("Slash"):
+	// from "<Sub> Start" to "<Sub> Small Follow Stop" (or "<Sub> Stop"); the asset is "<Group>_<Sub>". HitTime is the
+	// "Hit" key (seconds from the clip start), -1 without one.
+	FClip ImportClip(const std::string& SkeletonModel, const FString& SkeletonName, const char* ClipName, bool bWhole = false, const char* Sub = nullptr);
 	struct FActorAnims
 	{
 		UAnimSequence* Idle = nullptr;
@@ -133,6 +138,18 @@ private:
 		UAnimSequence* TurnLeft = nullptr;
 		UAnimSequence* TurnRight = nullptr;
 		UAnimSequence* IdleVariants[8] = {};  // Idle2..Idle9, whole clips
+		// Combat (M5): run, hits, deaths, knockdown, and attacks: creatures Attack1..3; NPCs hand-to-hand and one-handed
+		// Chop, Slash, Thrust (index 0..2), two-handed (WeaponTwoHand) likewise.
+		FClip Run;
+		UAnimSequence* Hit = nullptr;
+		UAnimSequence* Death = nullptr;
+		UAnimSequence* Knockdown = nullptr;
+		FClip Attacks[3];
+		FClip HandToHand[3];
+		FClip TwoHand[3];
+		UAnimSequence* Idle1h = nullptr;
+		UAnimSequence* IdleHh = nullptr;
+		UAnimSequence* Idle2c = nullptr;
 	};
 	FActorAnims ImportActorAnims(const std::string& SkeletonModel, const FString& SkeletonName);
 	void EnsureMasterMaterials();

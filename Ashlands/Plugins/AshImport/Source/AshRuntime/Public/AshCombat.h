@@ -1,0 +1,111 @@
+// The player's side of combat and crime (PLAN.md M5; docs/importer.md §10.12). The rules are ash::combat (spec/rules.md).
+//
+// - The player's health, magicka and fatigue, from the character (ash::character) and kept as play goes on.
+// - The weapon: F readies or sheathes the equipped weapon (or fists); the left mouse button winds up while held and
+//   swings on release (a longer hold hits harder). The direction of movement picks the attack, as in the original:
+//   forward thrust, sideways slash, otherwise chop. The blow lands on the actor in front within the weapon's reach.
+// - Hits between anyone: armour, damage, the target's reaction; the HUD (health, magicka, fatigue; the enemy's health).
+// - Death: the player's ("You have died") and actors' (OnDeath, GetDeadCount, the crime of murder).
+// - Crime: assault, murder, theft and trespass add a bounty when witnessed; guards who see a wanted player come to
+//   arrest them, and the guards' own dialogue does the rest (PayFine, GoToJail, resisting).
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "Tickable.h"
+
+#include "AshCombat.generated.h"
+
+class UAshCombatComponent;
+class UStaticMesh;
+class UStaticMeshComponent;
+class SAshHud;
+namespace ash::combat { struct Stats; }
+namespace ash::esm { struct BaseObject; }
+
+UCLASS()
+class ASHRUNTIME_API UAshCombatSubsystem : public UGameInstanceSubsystem, public FTickableGameObject
+{
+	GENERATED_BODY()
+public:
+	static UAshCombatSubsystem* Get(const UObject* WorldContext);
+	virtual void Deinitialize() override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UAshCombatSubsystem, STATGROUP_Tickables); }
+	virtual bool IsTickable() const override { return !IsTemplate(); }
+
+	// The item mesh imported for a model path (-Items; Meshes/...), or null.
+	static UStaticMesh* ItemMesh(const FString& ModelPath);
+
+	// ---- The player ----
+	ash::combat::Stats& PlayerStats();
+	// The character changed (menus, level): new maxima, keeping the current share of each.
+	void OnCharacterChanged();
+	bool IsPlayerDead() const { return bPlayerDead; }
+	bool IsWeaponReady() const { return bWeaponReady; }
+	void ToggleWeapon();               // F
+	void AttackPressed();              // left mouse down
+	void AttackReleased();             // left mouse up
+	// Heal fully (rest later; tests and the new game).
+	void RestorePlayer();
+
+	// ---- Hits between anyone ----
+	// A blow from From to To (the player or an actor with a combat component). Armour applies here.
+	void DeliverHit(AActor* From, AActor* To, float Damage, float FatigueDamage, bool bKnockdown, const ash::esm::BaseObject* Weapon);
+	void OnActorDied(UAshCombatComponent* Who, AActor* By);
+	// Whether an actor at peace goes for the player on sight (AIDT Fight, distance and bounty, I).
+	bool WouldAttackPlayer(const ash::combat::Stats& S, float Distance) const;
+
+	// ---- Deaths, for scripts ----
+	int32 DeadCount(const FString& BaseId) const;
+	bool DiedThisFrame(const FString& RefKey) const { return JustDied.Contains(RefKey); }
+	// The guard who came to arrest the player: dialogue's Alarmed condition is true for him.
+	bool IsArresting(const AActor* A) const { return A && Arresting.Get() == A; }
+
+	// ---- Crime ----
+	int32 Bounty = 0;
+	// Commit a crime against a victim (null: none). Witnessed crimes add to the bounty; a victim and witnessing
+	// guards may attack. StolenValue: theft only.
+	void CommitCrime(uint8 Crime, AActor* Victim, int32 StolenValue = 0);
+	void PayFine(bool bKeepStolen);    // PayFine (stolen goods taken) and PayFineThief
+	void GoToJail();                   // days pass, skills may drop (I), released outside with the bounty cleared
+
+	// Tests.
+	FString Describe();
+
+private:
+	TSharedPtr<ash::combat::Stats> Player;
+	bool bPlayerDead = false;
+	bool bCharGenChecked = false;
+	bool bWeaponReady = false;
+	bool bWindingUp = false;
+	float WindUp = 0.f;               // seconds held
+	float SwingTime = -1.f;           // >= 0 while the swing plays
+	float PendingSwing = 0.f;         // 0..1 strength of the swing in progress
+	uint8 PendingType = 0;
+	bool bSwingLanded = false;
+	TMap<FString, int32> Deaths;      // base id (lower case) -> count
+	TSet<FString> JustDied;           // reference keys that died this frame (OnDeath)
+	TSet<FString> JustDiedNext;
+	float EnemyBarTime = 0.f;
+	TWeakObjectPtr<UAshCombatComponent> LastEnemy;
+	TWeakObjectPtr<AActor> Arresting; // the guard coming to arrest the player
+	float ArrestScan = 0.f;
+	float HitFlash = 0.f;
+
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> ViewWeapon;
+	FString ViewWeaponId;
+	TSharedPtr<SAshHud> Hud;
+	TSharedPtr<class SWidget> HudWidget;
+	TWeakObjectPtr<UWorld> HudWorld;
+
+	void EnsureHud();
+	void UpdateViewWeapon(float DeltaTime);
+	void LandPlayerSwing();
+	void PlayerTakeHit(AActor* From, float Damage, float FatigueDamage);
+	void PlayerDies();
+	void ScanForArrest(float DeltaTime);
+	const ash::esm::BaseObject* EquippedWeapon() const;
+	TArray<FString> PlayerArmor() const;
+	TArray<FString> ActorArmor(UAshCombatComponent* C) const;
+};

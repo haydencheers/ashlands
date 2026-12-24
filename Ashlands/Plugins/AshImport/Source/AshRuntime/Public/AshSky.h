@@ -32,6 +32,8 @@ public:
 	float TimeScale = 30.f;                     // game seconds per real second
 	bool bPaused = false;
 	void SetHour(float H);
+	// Time passes at once (jail, later rest and travel): hours added to the clock and the day count.
+	void AdvanceHours(float H) { Hour += H; ElapsedHours += H; while (Hour >= 24.f) { Hour -= 24.f; ++Day; } }
 	float GetElapsedHours() const { return ElapsedHours; }
 	// The weather when the last exterior was left, so it carries on through interiors (as in the original).
 	FString WeatherRegion;

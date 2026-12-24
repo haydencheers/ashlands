@@ -51,6 +51,8 @@ public:
 	bool IsPackageDone() const { return bPackageDone; }
 	// GetCurrentAIPackage: 0 wander, 1 travel, 2 escort, 3 follow (I).
 	int32 PackageCode() const { return int32(Package); }
+	// Back to its own behaviour after a fight (the combat component paused it): idle, then the package or wandering.
+	void Resume();
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") float EscortWaitDistance = 600.f;  // cm: wait for the escorted beyond this (I)
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") float FollowDistance = 180.f;      // cm
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") float StuckSlipSeconds = 3.f;

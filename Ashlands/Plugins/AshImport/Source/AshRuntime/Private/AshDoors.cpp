@@ -1,4 +1,5 @@
 #include "AshDoors.h"
+#include "AshCombatComponent.h"
 #include "AshLoadingScreen.h"
 #include "AshMessages.h"
 #include "AshReference.h"
@@ -168,6 +169,8 @@ void UAshTravelSubsystem::BindKeys(UWorld* World)
 void UAshTravelSubsystem::OnActivatePressed()
 {
 	if (const UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this); Ch && !Ch->Controls.bControls) return;  // DisablePlayerControls
+	// Not while a conversation, message box or window is up: the key would reach the door behind it.
+	if (const UAshScriptSubsystem* Sc = UAshScriptSubsystem::Get(this); Sc && Sc->IsMenuMode()) return;
 	if (UWorld* W = GetWorld()) Activate(W->GetFirstPlayerController());
 }
 
@@ -204,7 +207,12 @@ bool UAshTravelSubsystem::Activate(APlayerController* PC, bool bAnyDirection)
 {
 	UAshScriptSubsystem* Scripts = UAshScriptSubsystem::Get(this);
 	if (Scripts && !bAnyDirection)
-		if (UAshReferenceComponent* R = Scripts->FindActivationTarget(PC, Reach); R && Scripts->HandleActivation(R)) return true;
+		if (UAshReferenceComponent* R = Scripts->FindActivationTarget(PC, Reach))
+		{
+			if (Scripts->HandleActivation(R)) return true;
+			// Aiming at a person or creature never opens a door behind them (the door creaked when talking failed).
+			if (R->GetOwner() && R->GetOwner()->FindComponentByClass<UAshCombatComponent>()) return false;
+		}
 	UAshDoorComponent* D = FindDoor(PC, bAnyDirection);
 	if (!D)
 	{

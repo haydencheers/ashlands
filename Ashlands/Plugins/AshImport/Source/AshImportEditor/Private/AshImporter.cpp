@@ -11,6 +11,7 @@
 #include "Animation/SkeletalMeshActor.h"
 #include "Animation/Skeleton.h"
 #include "Animation/AnimSequence.h"
+#include "AshCombatComponent.h"
 #include "AshWanderComponent.h"
 #include "AshSoundGen.h"
 #include "AshDoors.h"
@@ -155,9 +156,9 @@ constexpr uint16 AlphaTest = 0x0200;
 
 FString FAshImportStats::ToString() const
 {
-	return FString::Printf(TEXT("textures %d (missing %d), materials %d, meshes %d (empty %d, failed %d, no collision %d), actors %d, lights %d, skipped refs %d, terrain cells %d, skeletal meshes %d, animations %d, sound notifies %d, sounds %d (missing %d), wanderers %d, load doors %d, swinging doors %d, locked doors %d, loop sounds %d, NPCs %d, creatures %d, actor warnings %d, references %d (scripted %d)"),
+	return FString::Printf(TEXT("textures %d (missing %d), materials %d, meshes %d (empty %d, failed %d, no collision %d), actors %d, lights %d, skipped refs %d, terrain cells %d, skeletal meshes %d, animations %d, sound notifies %d, sounds %d (missing %d), wanderers %d, fighters %d, load doors %d, swinging doors %d, locked doors %d, loop sounds %d, NPCs %d, creatures %d, actor warnings %d, references %d (scripted %d)"),
 		Textures, MissingTextures, Materials, Meshes, EmptyMeshes, FailedMeshes, NoCollisionMeshes, Actors, Lights, SkippedRefs, TerrainCells,
-		SkeletalMeshes, Animations, SoundNotifies, Sounds, MissingSounds, Wanderers, Doors, SwingDoors, LockedDoors, LoopSounds, Npcs, Creatures, ActorWarnings, References, ScriptedReferences);
+		SkeletalMeshes, Animations, SoundNotifies, Sounds, MissingSounds, Wanderers, Fighters, Doors, SwingDoors, LockedDoors, LoopSounds, Npcs, Creatures, ActorWarnings, References, ScriptedReferences);
 }
 
 FAshImportSettings FAshImportSettings::FromCommandLine(const TCHAR* Params)
@@ -1039,12 +1040,29 @@ FAshImporter::FActorAnims FAshImporter::ImportActorAnims(const std::string& Skel
 	A.TurnRight = ImportClip(SkeletonModel, SkeletonName, "TurnRight").Seq;
 	for (int32 I = 0; I < 8; ++I)
 		A.IdleVariants[I] = ImportClip(SkeletonModel, SkeletonName, TCHAR_TO_UTF8(*FString::Printf(TEXT("Idle%d"), I + 2)), true).Seq;
+	// Combat clips (M5). Creatures: Attack1..3. Humanoids: attacks inside the weapon groups (text-key sub-ranges).
+	A.Run = ImportClip(SkeletonModel, SkeletonName, "RunForward");
+	A.Hit = ImportClip(SkeletonModel, SkeletonName, "Hit1", true).Seq;
+	A.Death = ImportClip(SkeletonModel, SkeletonName, "Death1", true).Seq;
+	A.Knockdown = ImportClip(SkeletonModel, SkeletonName, "Knockdown", true).Seq;
+	static const char* const Subs[3] = {"Chop", "Slash", "Thrust"};
+	for (int32 I = 0; I < 3; ++I)
+	{
+		A.Attacks[I] = ImportClip(SkeletonModel, SkeletonName, TCHAR_TO_UTF8(*FString::Printf(TEXT("Attack%d"), I + 1)), true);
+		if (!A.Attacks[I].Seq) A.Attacks[I] = ImportClip(SkeletonModel, SkeletonName, "WeaponOneHand", true, Subs[I]);
+		A.HandToHand[I] = ImportClip(SkeletonModel, SkeletonName, "HandToHand", true, Subs[I]);
+		A.TwoHand[I] = ImportClip(SkeletonModel, SkeletonName, "WeaponTwoHand", true, Subs[I]);
+	}
+	A.Idle1h = ImportClip(SkeletonModel, SkeletonName, "Idle1h").Seq;
+	A.IdleHh = ImportClip(SkeletonModel, SkeletonName, "Idlehh").Seq;
+	A.Idle2c = ImportClip(SkeletonModel, SkeletonName, "Idle2c").Seq;
 	return A;
 }
 
-FAshImporter::FClip FAshImporter::ImportClip(const std::string& SkeletonModel, const FString& SkeletonName, const char* ClipName, bool bWhole)
+FAshImporter::FClip FAshImporter::ImportClip(const std::string& SkeletonModel, const FString& SkeletonName, const char* ClipName, bool bWhole, const char* Sub)
 {
-	const FString Key = SkeletonName + TEXT("/") + ClipName;
+	const FString AssetName = Sub ? FString(ClipName) + TEXT("_") + FString(Sub) : FString(ClipName);
+	const FString Key = SkeletonName + TEXT("/") + AssetName;
 	if (const FClip* Found = Anims.Find(Key)) return *Found;
 	Anims.Add(Key, FClip{});
 	USkeleton** Skel = Skeletons.Find(SkeletonName);
@@ -1059,13 +1077,31 @@ FAshImporter::FClip FAshImporter::ImportClip(const std::string& SkeletonModel, c
 	ash::nif::NifFile KfNif, SkelNif;
 	if (!LoadNif(Dir + "x" + File + ".kf", KfNif) || !LoadNif(SkeletonModel, SkelNif)) return {};
 	const ash::nif::Animation Anim = ash::nif::extractAnimation(KfNif);
-	const ash::nif::AnimClip* Clip = Anim.findClip(ClipName);
-	if (!Clip) return {};
-	// With loop markers only the loop part is kept, so the sequence can repeat seamlessly (I).
-	float T0, T1;
-	ash::nif::clipLoopRange(*Clip, T0, T1);
-	if (bWhole) { T0 = Clip->start; T1 = Clip->stop; }
-	if (T1 <= T0) return {};
+	float T0 = -1.f, T1 = -1.f, THit = -1.f;
+	if (Sub)
+	{
+		// Attack inside a weapon group (spec/nif.md §12.1): "<Group>: <Sub> Start" .. "<Sub> Small Follow Stop".
+		const FString S(Sub);
+		for (const ash::nif::AnimEvent& E : Anim.events)
+		{
+			if (!FString(E.group.c_str()).Equals(ClipName, ESearchCase::IgnoreCase)) continue;
+			const FString Ev(E.event.c_str());
+			if (T0 < 0.f && Ev.Equals(S + TEXT(" Start"), ESearchCase::IgnoreCase)) T0 = E.time;
+			else if (T0 >= 0.f && THit < 0.f && Ev.Equals(S + TEXT(" Hit"), ESearchCase::IgnoreCase)) THit = E.time;
+			else if (T0 >= 0.f && (Ev.Equals(S + TEXT(" Small Follow Stop"), ESearchCase::IgnoreCase) || Ev.Equals(S + TEXT(" Stop"), ESearchCase::IgnoreCase))) { T1 = E.time; break; }
+		}
+	}
+	else
+	{
+		const ash::nif::AnimClip* Clip = Anim.findClip(ClipName);
+		if (!Clip) return {};
+		// With loop markers only the loop part is kept, so the sequence can repeat seamlessly (I).
+		ash::nif::clipLoopRange(*Clip, T0, T1);
+		if (bWhole) { T0 = Clip->start; T1 = Clip->stop; }
+		for (const ash::nif::AnimEvent& E : Anim.events)
+			if (E.time >= T0 && E.time <= T1 && FString(E.group.c_str()).Equals(ClipName, ESearchCase::IgnoreCase) && FString(E.event.c_str()).Equals(TEXT("Hit"), ESearchCase::IgnoreCase)) { THit = E.time; break; }
+	}
+	if (T0 < 0.f || T1 <= T0) return {};
 	constexpr int32 Fps = 30;
 	const int32 Frames = FMath::Max(1, FMath::CeilToInt((T1 - T0) * Fps));
 
@@ -1084,9 +1120,10 @@ FAshImporter::FClip FAshImporter::ImportClip(const std::string& SkeletonModel, c
 	if (RootBone >= 0) Drift = ash::nif::trackDisplacement(*Anim.findTrack(Names[size_t(RootBone)]), T0, T1);
 	const float S = Settings.UnitScale;
 	FClip Out;
+	Out.HitTime = THit >= 0.f ? THit - T0 : -1.f;
 	Out.Speed = std::sqrt(Drift[0] * Drift[0] + Drift[1] * Drift[1]) / (T1 - T0) * S;
 
-	const FString Package = Settings.ContentRoot / TEXT("Actors/Animations") / SkeletonName / FString(ClipName);
+	const FString Package = Settings.ContentRoot / TEXT("Actors/Animations") / SkeletonName / AssetName;
 	UAnimSequence* Seq = NewObject<UAnimSequence>(MakePackage(Package), *AssetNameOf(Package), RF_Public | RF_Standalone);
 	Seq->SetSkeleton(*Skel);
 	IAnimationDataController& C = Seq->GetController();
@@ -1493,6 +1530,32 @@ void FAshImporter::PlaceCellRefs(UWorld* World, const ash::esm::MergedCell& Cell
 				A->AddInstanceComponent(W);
 				W->RegisterComponent();
 				if (W->WanderDistance > 0.f && W->Walk) ++Stats.Wanderers;
+			}
+			// Combat (M5, docs/importer.md §10.12): every actor with clips can fight, be hit and die.
+			if (Anims_ && Anims_->Idle)
+			{
+				UAshCombatComponent* CC = NewObject<UAshCombatComponent>(A, TEXT("Combat"));
+				CC->Run = Anims_->Run.Seq;
+				CC->RunSpeed = Anims_->Run.Speed;
+				CC->Hit = Anims_->Hit;
+				CC->Death = Anims_->Death;
+				CC->Knockdown = Anims_->Knockdown;
+				for (int32 I = 0; I < 3; ++I)
+				{
+					CC->Attacks.Add(Anims_->Attacks[I].Seq);
+					CC->AttackHitTimes.Add(Anims_->Attacks[I].HitTime);
+					CC->HandToHand.Add(Anims_->HandToHand[I].Seq);
+					CC->HandToHandHitTimes.Add(Anims_->HandToHand[I].HitTime);
+					CC->TwoHand.Add(Anims_->TwoHand[I].Seq);
+					CC->TwoHandHitTimes.Add(Anims_->TwoHand[I].HitTime);
+				}
+				CC->IdleOneHand = Anims_->Idle1h;
+				CC->IdleHandToHand = Anims_->IdleHh;
+				CC->IdleTwoHand = Anims_->Idle2c;
+				CC->bCreature = Actor->type == BaseType::Creature;
+				A->AddInstanceComponent(CC);
+				CC->RegisterComponent();
+				++Stats.Fighters;
 			}
 			AddSoundGen(A, *Actor);
 			AddActorCapsule(A, Mesh);
@@ -2123,6 +2186,11 @@ int32 FAshImporter::ImportVoices()
 			if (const ash::esm::SoundData* S = Db.findSound(TCHAR_TO_UTF8(*M.GetCaptureGroup(1)))) Wanted.Add(ToF(S->file));
 	}
 	UE_LOG(LogAshImport, Display, TEXT("Voices: %d sound effect files named by scripts"), Wanted.Num() - BeforeEffects);
+	// Every other sound effect (SOUN), for combat, creatures and magic (M5): looked up the same way, by record.
+	const int32 BeforeAll = Wanted.Num();
+	for (const auto& [Id, S] : Db.sounds())
+		if (!S.file.empty()) Wanted.Add(ToF(S.file));
+	UE_LOG(LogAshImport, Display, TEXT("Voices: %d more sound effect files (every SOUN)"), Wanted.Num() - BeforeAll);
 	UE_LOG(LogAshImport, Display, TEXT("Voices: %d files named (%d by dialogue, %d more by scripts)"), Wanted.Num(), FromDialogue, Wanted.Num() - FromDialogue);
 
 	int32 Imported = 0, Missing = 0, Done = 0;
@@ -2159,4 +2227,21 @@ int32 FAshImporter::ImportVoices()
 	}
 	UE_LOG(LogAshImport, Display, TEXT("Voices: %d imported or present, %d missing"), Imported, Missing);
 	return Imported;
+}
+
+// Item meshes (M5): every weapon's model as a static mesh under Meshes/ (the same scheme as placed statics), so the
+// game can put the equipped weapon in the player's or an NPC's hand. Armour and clothing on the body come later.
+int32 FAshImporter::ImportItemMeshes()
+{
+	TSet<FString> Models;
+	for (const auto& [Id, B] : Db.baseObjects())
+		if (B.type == ash::esm::BaseType::Weapon && !B.model.empty()) Models.Add(ToF(B.model));
+	int32 Done = 0, Built = 0;
+	for (const FString& M : Models)
+	{
+		if (ImportStaticMesh(TCHAR_TO_UTF8(*M))) ++Built;
+		if (++Done % 100 == 0) UE_LOG(LogAshImport, Display, TEXT("Items: %d of %d"), Done, Models.Num());
+	}
+	UE_LOG(LogAshImport, Display, TEXT("Items: %d weapon models, %d meshes"), Models.Num(), Built);
+	return Built;
 }

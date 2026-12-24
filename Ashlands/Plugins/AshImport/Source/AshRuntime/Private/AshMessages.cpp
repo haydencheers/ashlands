@@ -102,6 +102,14 @@ void UAshMessageSubsystem::Show(const FString& RawText, const TArray<FString>& B
 	if (!Modal.IsValid()) OpenNextModal();
 }
 
+void UAshMessageSubsystem::ShowWithCallback(const FString& RawText, const TArray<FString>& Buttons, TFunction<void(int32)> OnAnswer)
+{
+	const FString InText = ExpandActionKeys(RawText);
+	UE_LOG(LogAshMessages, Display, TEXT("MessageBox \"%s\" (%d buttons, game)"), *InText, Buttons.Num());
+	Queue.Add({InText, Buttons.Num() ? Buttons : TArray<FString>{TEXT("Ok")}, MoveTemp(OnAnswer)});
+	if (!Modal.IsValid()) OpenNextModal();
+}
+
 void UAshMessageSubsystem::RebuildToasts()
 {
 	EnsureOverlay();
@@ -116,6 +124,7 @@ void UAshMessageSubsystem::OpenNextModal()
 	if (Queue.Num() == 0 || !GEngine || !GEngine->GameViewport) return;
 	const FPending P = Queue[0];
 	Queue.RemoveAt(0);
+	ModalAnswer = P.OnAnswer;
 	TSharedRef<SVerticalBox> Buttons = SNew(SVerticalBox);
 	for (int32 I = 0; I < P.Buttons.Num(); ++I)
 		Buttons->AddSlot().AutoHeight().Padding(0, 3)
@@ -149,9 +158,12 @@ void UAshMessageSubsystem::OpenNextModal()
 void UAshMessageSubsystem::Answer(int32 Index)
 {
 	UE_LOG(LogAshMessages, Display, TEXT("MessageBox button %d"), Index);
-	Pressed = Index;
+	TFunction<void(int32)> Callback = MoveTemp(ModalAnswer);
+	ModalAnswer = nullptr;
+	if (!Callback) Pressed = Index;
 	if (Modal.IsValid() && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Modal.ToSharedRef());
 	Modal.Reset();
+	if (Callback) Callback(Index);
 	if (Queue.Num() > 0) { OpenNextModal(); return; }
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
 	{

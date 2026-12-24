@@ -50,6 +50,8 @@ public:
 	static bool MentionsOnActivate(const std::string& LowerSource);
 	bool IsTakeable(const UAshReferenceComponent* R) const;  // an item to pick up or a container to open
 	bool IsMenuMode() const;  // MenuMode: any menu or message box is up
+	// A killed NPC or creature: activation opens its inventory.
+	static bool IsDeadActor(const UAshReferenceComponent* R);
 	TMap<TWeakObjectPtr<AActor>, FTransform> StartTransforms;  // first transform of actors that Rotate or Move (SetAtStart)
 
 	// Script-visible state.
@@ -65,6 +67,8 @@ public:
 	FString CurrentCellName() const { return PlayerCellName(); }
 	bool IsNpc(const UAshReferenceComponent* R) const;
 	const std::map<std::string, double>& GlobalValues() const { return Globals; }
+	// Globals the engine keeps up to date (M5: PCHasCrimeGold, PCHasTurnIn, CrimeGoldTurnIn, CrimeGoldDiscount). Lower case.
+	void SetGlobal(const std::string& LowerName, double Value) { Globals[LowerName] = Value; }
 
 private:
 	friend class FAshUnrealHost;

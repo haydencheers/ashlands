@@ -1,4 +1,5 @@
 #include "AshSound.h"
+#include "Misc/FileHelper.h"
 
 #include "AshAssets.h"
 #include "AshData.h"
@@ -158,6 +159,16 @@ UAshSoundWave* UAshAssetSubsystem::Sound(const FString& SoundPath, bool bLoop, f
 	Wave->AttenuationSettings = SoundFalloff;
 	SoundWaves.Add(Key, Wave);
 	return Wave;
+}
+
+TSharedPtr<FAshPcm, ESPMode::ThreadSafe> AshDecodeMusic(const FString& File)
+{
+	TArray<uint8> Data;
+	if (!FFileHelper::LoadFileToArray(Data, *File)) return nullptr;
+	const std::vector<uint8_t> Bytes(Data.GetData(), Data.GetData() + Data.Num());
+	TSharedPtr<FAshPcm, ESPMode::ThreadSafe> Pcm = MakeShared<FAshPcm, ESPMode::ThreadSafe>();
+	if (!AshDecodeMp3(Bytes, *Pcm)) return nullptr;
+	return Pcm;
 }
 
 UAshSoundWave* AshSoundAsset(const UObject* Context, const FString& SoundPath, bool bLoop, float Volume)

@@ -31,5 +31,8 @@ private:
 	TSharedPtr<const FAshPcm, ESPMode::ThreadSafe> Pcm;
 };
 
+// Decodes a whole MP3 file from disk (music). Safe on a worker thread; null if it cannot be read.
+TSharedPtr<FAshPcm, ESPMode::ThreadSafe> AshDecodeMusic(const FString& File);
+
 // A sound file as the records name it (SOUN FNAM or a voice line, relative to Sound\). Null if it is missing.
 ASHRUNTIME_API UAshSoundWave* AshSoundAsset(const UObject* Context, const FString& SoundPath, bool bLoop = false, float Volume = 1.f);

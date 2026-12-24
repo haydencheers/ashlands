@@ -12,6 +12,7 @@
 #include "ash/character/Character.h"
 #include "ash/combat/Combat.h"
 #include "AshMessages.h"
+#include "AshMusic.h"
 #include "AshReference.h"
 #include "AshSky.h"
 #include "AshWorld.h"
@@ -576,6 +577,11 @@ public:
 			if (!V) return Fn == functionId("SayDone") ? 1 : 0;
 			if (Fn == functionId("SayDone")) return V->SayDone(R) ? 1 : 0;
 			V->Say(R, ArgString(Args, 0), ArgString(Args, 1));
+			return 0;
+		}
+		if (Fn == functionId("StreamMusic"))
+		{
+			if (UAshMusicSubsystem* Music = S.GetGameInstance()->GetSubsystem<UAshMusicSubsystem>()) Music->Stream(ArgString(Args, 0));
 			return 0;
 		}
 		if (Fn == functionId("GetSpell") || Fn == functionId("AddSpell") || Fn == functionId("RemoveSpell"))

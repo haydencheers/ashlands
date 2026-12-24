@@ -21,6 +21,9 @@ Not saved yet:
 **Escape** opens a small menu: continue, save, load the last save, new game, quit. (Also untested as a key; `Ash.Menu`
 opens it.) There is no list of saves yet; the console command `Ash.Load autosave2` loads a particular one.
 
+**Music** now plays from your `Music` folder: explore tracks, and battle tracks while someone is fighting you. The
+volume is `Ash.MusicVolume` (0.4; 0 turns it off). I checked the track changes in the log, not by ear.
+
 The scripts the data files mark to run from the start of a game now run, and a save remembers which game files it was
 made with (a mismatch is logged).
 

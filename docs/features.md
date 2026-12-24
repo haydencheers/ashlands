@@ -40,7 +40,7 @@ This is the full list of features Ashlands needs to run the three masters, with 
 | 13. Scripting | 36 | 11 | 0 | 48 | 4 | Language complete; 82% of calls hit implemented functions; magic, factions, movement families missing |
 | 14. Items and economy | 10 | 3 | 1 | 23 | 0 | Inventory, containers, pick-up and equip; no barter, condition, locks on containers, traps, repair |
 | 15. UI | 7 | 12 | 0 | 21 | 1 | Remaster windows for inventory, dialogue, journal, chargen, HUD; no main menu, map, magic, stats, services |
-| 16. Audio | 8 | 7 | 0 | 7 | 0 | SOUN, SoundGen, voices, loops, weather; no music, underwater filter, volume settings |
+| 16. Audio | 8 | 8 | 0 | 6 | 0 | SOUN, SoundGen, voices, loops, weather, music; no underwater filter or volume menu |
 | 17. Saves | 4 | 9 | 0 | 5 | 0 | Quick save, load and autosaves; references that move, AI state and a load menu missing |
 | 18. Expansions | 2 | 4 | 1 | 10 | 0 | Tribunal quest view and Solstheim; start scripts, werewolves, Mournhold sky and BM summons missing |
 | **Total** | **205** | **148** | **25** | **437** | **18** | |
@@ -489,7 +489,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Death: animation, lootable corpse | done | | Death1 only |
 | Corpse disposal from the container window | missing | | |
 | Difficulty slider | missing | | |
-| Combat music | missing | | |
+| Combat music | done | | Battle tracks while someone is fighting you (`AshMusic.cpp`) |
 | Weapon swish, armour hit sounds, Health Damage | partial | | Hit sounds done; swish missing |
 | Combat ends: dead, fled, out of range, StopCombat | done | | Gives up beyond 40 m |
 | Player death screen to load menu | partial | | Loads the newest save; no menu |
@@ -866,7 +866,7 @@ Uses are calls across scripts and result fragments (inventory §2). Functions gr
 | PCForce1stPerson, PCForce3rdPerson, PCGet3rdPerson | missing | ×0 | |
 | ToggleCollision (TCL) | missing | ×0 | Dev fly instead |
 | StopSound, PlaySound, PlaySoundVP, PlaySound3D, PlaySound3DVP, PlayLoopSound3D, PlayLoopSound3DVP, GetSoundPlaying | done | ×17 / ×111 / ×1 / ×19 / ×6 / ×13 / ×41 / ×62 | |
-| StreamMusic | missing | ×1 | |
+| StreamMusic | done | ×1 | |
 | FadeIn, FadeOut, FadeTo | missing | ×10 / ×10 / ×0 | |
 
 ## 14. Items and economy
@@ -969,7 +969,7 @@ All our windows are remaster presentation (Slate, I); layout is ours, content fo
 | Region ambient sounds by chance | done | 172 entries | |
 | Light and activator loop sounds | partial | 103 lights with sound | Lights done; activators not |
 | Door open/close sounds | partial | | Close sound of load doors missing |
-| Music: explore, battle, death, level-up; StreamMusic | missing | StreamMusic ×1 | |
+| Music: explore, battle, death, level-up; StreamMusic | partial | StreamMusic ×1 | |
 | Voice lines with subtitles | done | | Imported (→ runtime, step 6) |
 | 3D positional sound, attenuation | done | | |
 | Underwater muffling | missing | | |

@@ -25,6 +25,17 @@ struct ASHRUNTIME_API FAshCellBuilder
 	static bool BuildExterior(UWorld* World, int32 X, int32 Y, TArray<TWeakObjectPtr<AActor>>& Out);
 	static bool ExteriorExists(int32 X, int32 Y);
 
+	// A runtime interior is an empty engine map filled from the cell's records: "/Engine/Maps/Entry?AshCell=<name>".
+	static FString InteriorMap(const FString& CellName);
+	// Fills World if its URL names a cell: references, ambient light, fog, water and the player start.
+	static void BuildFromUrl(UWorld* World);
+	// The cell the world was built from (file-safe name), or empty.
+	static FString UrlCell(const UWorld* World);
+	// OpenLevel for a map that may carry "?options".
+	static void OpenMap(const UObject* Context, const FString& Map);
+	// What to open to start the current place again.
+	static FString CurrentMap(const UWorld* World);
+
 	// The pawn location and facing for a door's destination (the importer's DoorArrival).
 	static FTransform DoorArrival(const ash::esm::DoorDestination& D);
 
@@ -33,4 +44,5 @@ struct ASHRUNTIME_API FAshCellBuilder
 
 private:
 	static void PlaceRefs(UWorld* World, const ash::esm::MergedCell& Cell, const FString& CellName, TArray<TWeakObjectPtr<AActor>>& Out);
+	static void BuildInteriorEnvironment(UWorld* World, const ash::esm::MergedCell& Cell);
 };

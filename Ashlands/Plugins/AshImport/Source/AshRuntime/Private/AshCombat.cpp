@@ -1,4 +1,5 @@
 #include "AshCombat.h"
+#include "AshCells.h"
 
 #include "AshCharacter.h"
 #include "AshCombatComponent.h"
@@ -308,7 +309,7 @@ void UAshCombatSubsystem::PlayerDies()
 			UWorld* W2 = Self->GetGameInstance()->GetWorld();
 			Self->RestorePlayer();
 			Self->Bounty = 0;
-			if (W2) UGameplayStatics::OpenLevel(W2, FName(*UGameplayStatics::GetCurrentLevelName(W2)));
+			if (W2) FAshCellBuilder::OpenMap(W2, FAshCellBuilder::CurrentMap(W2));
 		});
 }
 

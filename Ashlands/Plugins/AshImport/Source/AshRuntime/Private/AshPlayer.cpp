@@ -1,4 +1,5 @@
 #include "AshPlayer.h"
+#include "AshCells.h"
 
 #include "AshDialogue.h"
 #include "AshInventory.h"
@@ -66,7 +67,7 @@ void AAshPlayerCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	// Waking on the prison ship is a new game: the opening scripts unlock the interface as they go.
-	if (GetWorld() && GetWorld()->GetMapName().Contains(TEXT("imperial_prison_ship")))
+	if (GetWorld() && (GetWorld()->GetMapName().Contains(TEXT("imperial_prison_ship")) || FAshCellBuilder::UrlCell(GetWorld()) == TEXT("imperial_prison_ship")))
 		if (UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this)) Ch->BeginNewGame();
 	SoundSet = LoadObject<UAshSoundSet>(nullptr, TEXT("/Game/Morrowind/Sound/PlayerSounds.PlayerSounds"));
 	if (!SoundSet) UE_LOG(LogAshPlayer, Warning, TEXT("No /Game/Morrowind/Sound/PlayerSounds: import a cell to create it"));

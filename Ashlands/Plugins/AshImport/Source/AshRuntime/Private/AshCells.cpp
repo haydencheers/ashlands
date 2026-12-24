@@ -16,9 +16,20 @@
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/PointLight.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/LightComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Engine/PostProcessVolume.h"
+#include "Engine/SkyLight.h"
+#include "Engine/TextureCube.h"
+#include "GameFramework/PlayerStart.h"
+#include "Kismet/GameplayStatics.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Sound/SoundAttenuation.h"
@@ -39,6 +50,11 @@ constexpr uint32 kCellsLightOffByDefault = 0x0020;
 // The importer's light settings (FAshImportSettings defaults, tuned visually, docs/importer.md).
 constexpr float kCellsLightBrightness = 1.5f;
 constexpr float kCellsLightFalloff = 2.f;
+constexpr float kCellsAmbientScale = 2.f;
+constexpr float kCellsMinAmbient = 0.06f;
+constexpr float kCellsSunlightLux = 0.5f;
+constexpr float kCellsExposureBias = 0.5f;
+constexpr float kCellsGreyGain = 18.f;
 
 FAshCellBuilder::FStats GCellStats;
 
@@ -135,7 +151,7 @@ void AddDoor(AActor* A, const ash::esm::WorldDatabase& Db, const ash::esm::CellR
 		}
 		else
 		{
-			C->DestMap = TEXT("/Game/Morrowind/Maps/Interiors/") + CellsSafePath(CellsFromUtf8(D.cell));
+			C->DestMap = FAshCellBuilder::InteriorMap(CellsFromUtf8(D.cell));
 			C->DestCellName = CellsFromUtf8(D.cell);
 		}
 	}
@@ -193,6 +209,174 @@ bool FAshCellBuilder::BuildExterior(UWorld* World, int32 X, int32 Y, TArray<TWea
 	GCellStats.Seconds += Dt;
 	UE_LOG(LogAshCells, Verbose, TEXT("Built cell %d,%d: %d actors, %.3f s"), X, Y, Out.Num(), Dt);
 	return true;
+}
+
+FString FAshCellBuilder::InteriorMap(const FString& CellName)
+{
+	return TEXT("/Engine/Maps/Entry?AshCell=") + CellsSafePath(CellName);
+}
+
+FString FAshCellBuilder::UrlCell(const UWorld* World)
+{
+	return World ? FString(World->URL.GetOption(TEXT("AshCell="), TEXT(""))) : FString();
+}
+
+void FAshCellBuilder::OpenMap(const UObject* Context, const FString& Map)
+{
+	FString Path = Map, Options;
+	Map.Split(TEXT("?"), &Path, &Options);
+	UGameplayStatics::OpenLevel(Context, FName(*Path), true, Options);
+}
+
+FString FAshCellBuilder::CurrentMap(const UWorld* World)
+{
+	const FString Cell = UrlCell(World);
+	return Cell.IsEmpty() ? UGameplayStatics::GetCurrentLevelName(World) : InteriorMap(Cell);
+}
+
+void FAshCellBuilder::BuildFromUrl(UWorld* World)
+{
+	const FString Wanted = UrlCell(World);
+	const ash::esm::WorldDatabase* Db = Records();
+	if (Wanted.IsEmpty() || !World->IsGameWorld() || !Db || !UAshAssetSubsystem::Get(World)) return;
+	const double T0 = FPlatformTime::Seconds();
+	const ash::esm::MergedCell* Cell = nullptr;
+	for (const auto& [K, C] : Db->interiors())
+		if (CellsSafePath(CellsFromUtf8(C.header.name)) == Wanted) { Cell = &C; break; }
+	if (!Cell)
+	{
+		UE_LOG(LogAshCells, Error, TEXT("No interior cell '%s'"), *Wanted);
+		return;
+	}
+	BuildInteriorEnvironment(World, *Cell);
+	TArray<TWeakObjectPtr<AActor>> Spawned;  // live as long as the level does
+	PlaceRefs(World, *Cell, CellsFromUtf8(Cell->header.name), Spawned);
+
+	// Start where a load door into this cell puts the player. Doors only: markers such as PrisonMarker also carry a
+	// destination, and the census office one points outside its rooms.
+	const std::string Name = ash::esm::toLowerAscii(Cell->header.name);
+	FTransform Start = FTransform::Identity;
+	auto FindArrival = [&](const ash::esm::MergedCell& C) {
+		for (const auto& P : C.refs)
+			if (P.ref.door && ash::esm::toLowerAscii(P.ref.door->cell) == Name)
+				if (const ash::esm::BaseObject* B = Db->findBase(P.ref.baseId); B && B->type == ash::esm::BaseType::Door &&
+					ash::esm::toLowerAscii(B->model).rfind("marker_", 0) != 0)
+				{
+					Start = DoorArrival(*P.ref.door);
+					return true;
+				}
+		return false;
+	};
+	bool bFound = false;
+	for (const auto& [K, C] : Db->exteriors()) if ((bFound = FindArrival(C))) break;
+	if (!bFound) for (const auto& [K, C] : Db->interiors()) if ((bFound = FindArrival(C))) break;
+	// A new game starts below deck on the prison ship, about a metre in front of Jiub, facing him (I).
+	if (Name == "imperial prison ship")
+		for (const ash::esm::PlacedRef& P : Cell->refs)
+			if (ash::esm::toLowerAscii(P.ref.baseId) == "chargen name")
+			{
+				const float Th = P.ref.rot[2];
+				ash::esm::DoorDestination D;
+				D.pos = {P.ref.pos[0] + 100.f * FMath::Sin(Th), P.ref.pos[1] + 100.f * FMath::Cos(Th), P.ref.pos[2]};
+				D.rot = {0.f, 0.f, Th + PI};
+				Start = DoorArrival(D);
+				break;
+			}
+	// The empty map may bring a player start of its own; the game would pick between the two at random.
+	for (TActorIterator<APlayerStart> It(World); It; ++It) It->Destroy();
+	SpawnAt(World, APlayerStart::StaticClass(), Start);
+	UE_LOG(LogAshCells, Display, TEXT("Built interior '%s': %d actors, %.2f s"), *CellsFromUtf8(Cell->header.name), Spawned.Num(),
+		FPlatformTime::Seconds() - T0);
+}
+
+void FAshCellBuilder::BuildInteriorEnvironment(UWorld* World, const ash::esm::MergedCell& Cell)
+{
+	// The importer's numbers and reasons (docs/importer.md "Lights and environment", spec/esm.md CELL AMBI).
+	const ash::esm::Cell& Header = Cell.header;
+	auto Colour = [](uint32 V) { return FLinearColor(FColor(uint8(V & 0xff), uint8((V >> 8) & 0xff), uint8((V >> 16) & 0xff))); };
+	FLinearColor Ambient(0.05f, 0.05f, 0.05f), Sunlight(0.f, 0.f, 0.f), Fog(0.1f, 0.1f, 0.1f);
+	float FogDensity = 0.f;
+	if (Header.ambient)
+	{
+		Ambient = Colour(Header.ambient->ambient);
+		Sunlight = Colour(Header.ambient->sunlight);
+		Fog = Colour(Header.ambient->fog);
+		FogDensity = Header.ambient->fogDensity;
+	}
+	// Readability floor (remaster rule): caves and tombs store ambients near black once converted.
+	if (Ambient.GetLuminance() * kCellsAmbientScale < kCellsMinAmbient)
+	{
+		const FLinearColor Base = Ambient.GetLuminance() > 1e-5f ? Ambient : FLinearColor(1.f, 1.f, 1.f);
+		Ambient = Base * (kCellsMinAmbient / (Base.GetLuminance() * kCellsAmbientScale));
+		Ambient.A = 1.f;
+	}
+
+	// Ambient: a sky light adding the cell's ambient colour evenly from every direction. A cube made at run time is
+	// captured as black, so the engine's flat grey cube is tinted instead; kCellsGreyGain makes up for its grey, matched
+	// by eye and by average brightness against the importer's baked cube.
+	float GreyGain = kCellsGreyGain;
+	FParse::Value(FCommandLine::Get(), TEXT("AshGain="), GreyGain);
+	const float Peak = FMath::Max3(Ambient.R, Ambient.G, Ambient.B);
+	ASkyLight* Sky = World->SpawnActorDeferred<ASkyLight>(ASkyLight::StaticClass(), FTransform::Identity);
+	USkyLightComponent* SC = Sky->GetLightComponent();
+	SC->SetMobility(EComponentMobility::Movable);
+	SC->bRealTimeCapture = false;
+	SC->SourceType = ESkyLightSourceType::SLS_SpecifiedCubemap;
+	SC->bLowerHemisphereIsBlack = false;
+	SC->Cubemap = LoadObject<UTextureCube>(nullptr, TEXT("/Engine/EngineResources/GrayTextureCube.GrayTextureCube"));
+	SC->LightColor = (Ambient * (1.f / Peak)).ToFColor(/*bSRGB*/ true);
+	SC->Intensity = kCellsAmbientScale * Peak * GreyGain;
+	Sky->FinishSpawning(FTransform::Identity);
+	SC->RecaptureSky();
+
+	// "Sunlight": the original lights interiors with an unshadowed directional light of this colour (I).
+	if (Sunlight.GetLuminance() > 0.001f)
+	{
+		ADirectionalLight* Sun = Cast<ADirectionalLight>(SpawnAt(World, ADirectionalLight::StaticClass(), FTransform(FRotator(-60.f, 45.f, 0.f))));
+		ULightComponent* L = Sun->GetLightComponent();
+		L->SetMobility(EComponentMobility::Movable);
+		L->SetLightColor(Sunlight);
+		L->SetIntensity(kCellsSunlightLux);
+		L->SetCastShadows(false);
+	}
+	if (FogDensity > 0.f)
+	{
+		AExponentialHeightFog* F = Cast<AExponentialHeightFog>(SpawnAt(World, AExponentialHeightFog::StaticClass(), FTransform::Identity));
+		F->GetComponent()->SetFogInscatteringColor(Fog);
+		F->GetComponent()->SetFogDensity(0.002f * FogDensity);
+		F->GetComponent()->SetFogHeightFalloff(0.001f);
+	}
+	// Fixed exposure: auto-exposure brightened dark rooms until they looked washed out.
+	APostProcessVolume* PP = Cast<APostProcessVolume>(SpawnAt(World, APostProcessVolume::StaticClass(), FTransform::Identity));
+	PP->bUnbound = true;
+	FPostProcessSettings& P = PP->Settings;
+	P.bOverride_AutoExposureMethod = true;
+	P.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;
+	P.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+	P.AutoExposureApplyPhysicalCameraExposure = false;
+	P.bOverride_AutoExposureBias = true;
+	P.AutoExposureBias = kCellsExposureBias;
+
+	// Water (flag 0x2): a plane over the area the references cover, 20 m margin. Tagged "AshWater": the asset
+	// subsystem gives it the water material, and the player swims below it.
+	if ((Header.flags & 0x2) && Header.waterHeight && !Cell.refs.empty())
+	{
+		FBox2D Area(ForceInit);
+		for (const ash::esm::PlacedRef& R : Cell.refs)
+		{
+			const FVector At = AshConvert::Position(R.ref.pos, kCellsUnitScale);
+			Area += FVector2D(At.X, At.Y);
+		}
+		Area = Area.ExpandBy(1500.f * kCellsUnitScale);
+		const FVector Centre(Area.GetCenter().X, Area.GetCenter().Y, *Header.waterHeight * kCellsUnitScale);
+		if (UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")))
+		{
+			AStaticMeshActor* W = SpawnMesh(World, FTransform(FQuat::Identity, Centre, FVector(Area.GetSize().X / 100.0, Area.GetSize().Y / 100.0, 1.0)), Plane);
+			W->SetActorEnableCollision(false);
+			W->GetStaticMeshComponent()->SetCastShadow(false);
+			W->Tags.Add(TEXT("AshWater"));
+		}
+	}
 }
 
 void FAshCellBuilder::PlaceRefs(UWorld* World, const ash::esm::MergedCell& Cell, const FString& CellName, TArray<TWeakObjectPtr<AActor>>& Out)

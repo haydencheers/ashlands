@@ -22,7 +22,9 @@ $UeRoot = if ($env:UE_ROOT) { $env:UE_ROOT } else { "$env:USERPROFILE\Epic Games
 $Engine = "$UeRoot\Engine\Binaries\Win64\UnrealEditor.exe"
 $Project = Join-Path $PSScriptRoot "Ashlands\Ashlands.uproject"
 $Map = "/Game/Morrowind/Maps/World/World"
-if ($Interior) {
+if ($Interior -and $Extra -match "-AshRuntimeCells") {
+    $Map = "/Engine/Maps/Entry?AshCell=$Interior"  # built by the game from the data files
+} elseif ($Interior) {
     $Map = "/Game/Morrowind/Maps/Interiors/$Interior"
     $File = Join-Path $PSScriptRoot "Ashlands\Content\Morrowind\Maps\Interiors\$Interior.umap"
     if (-not (Test-Path $File)) { Write-Error "No interior map $File"; exit 1 }

@@ -1,4 +1,5 @@
 #include "AshAssets.h"
+#include "AshCells.h"
 #include "AshSkeletonAnim.h"
 
 #include "AshData.h"
@@ -133,7 +134,10 @@ void UAshAssetSubsystem::Deinitialize()
 void UAshAssetSubsystem::OnWorldReady(const UWorld::FActorsInitializedParams& Params)
 {
 	if (Params.World && Params.World->GetGameInstance() == GetGameInstance())
+	{
+		FAshCellBuilder::BuildFromUrl(Params.World);  // a runtime interior, before its water gets the material
 		for (ULevel* L : Params.World->GetLevels()) ApplyWater(L);
+	}
 }
 
 void UAshAssetSubsystem::ApplyWater(ULevel* Level)

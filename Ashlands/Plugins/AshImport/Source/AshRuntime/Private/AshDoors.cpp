@@ -1,4 +1,5 @@
 #include "AshDoors.h"
+#include "AshCells.h"
 #include "AshCombatComponent.h"
 #include "AshLoadingScreen.h"
 #include "AshMessages.h"
@@ -79,7 +80,12 @@ void UAshDoorComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 
 FString UAshDoorComponent::ResolveMap() const
 {
-	if (!DestMap.IsEmpty()) return FPackageName::DoesPackageExist(DestMap) ? DestMap : FString();
+	if (!DestMap.IsEmpty())
+	{
+		FString Path = DestMap, Options;
+		DestMap.Split(TEXT("?"), &Path, &Options);
+		return FPackageName::DoesPackageExist(Path) ? DestMap : FString();
+	}
 	// The streamed world first, then the older block levels.
 	if (const FString W = AAshWorldStreamer::WorldMapFor(DestGrid); !W.IsEmpty()) return W;
 	// Exterior levels are named Exterior_<minX>_<minY>_<maxX>_<maxY> with "m" for minus (docs/importer.md §2).
@@ -284,7 +290,7 @@ void UAshTravelSubsystem::Travel(const UAshDoorComponent& Door, APlayerControlle
 	TWeakObjectPtr<APlayerController> WeakPC = PC;
 	PC->GetWorldTimerManager().SetTimer(FadeTimer, FTimerDelegate::CreateWeakLambda(this, [this, WeakPC, Map]() {
 		bTravelling = false;
-		if (WeakPC.IsValid()) UGameplayStatics::OpenLevel(WeakPC.Get(), FName(*Map));
+		if (WeakPC.IsValid()) FAshCellBuilder::OpenMap(WeakPC.Get(), Map);
 	}), FMath::Max(FadeSeconds, 0.01f), false);
 }
 

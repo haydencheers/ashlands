@@ -67,7 +67,7 @@ is gone.
 ### Known gaps
 
 - Leaving a building for the first time takes about 3 s; later exits are instant.
-- Carried weapons on people have not been checked in this mode.
+- Weapons attach to people who fight in this mode (checked in the log; have a look that they sit right in the hand).
 - A packaged build (not needed yet) would lack some special collision shapes and two engine assets.
 
 ### Decisions I made that you might want to change

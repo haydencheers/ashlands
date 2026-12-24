@@ -564,7 +564,8 @@ static FAutoConsoleCommandWithWorldAndArgs GAshFaceCmd(TEXT("Ash.Face"), TEXT("A
 		const TArray<UAshReferenceComponent*> Found = R->Find(FName(*Id));
 		if (!Found.Num()) { UE_LOG(LogAshDialogue, Display, TEXT("No loaded reference '%s'"), *Id); return; }
 		const AActor* T = Found[0]->GetOwner();
-		const FVector At = T->GetActorLocation() + T->GetActorForwardVector() * Dist + FVector(0, 0, 60);
+		// People face their mesh's +y, a quarter turn from the actor's yaw.
+		const FVector At = T->GetActorLocation() + FRotator(0.f, T->GetActorRotation().Yaw - 90.f, 0.f).Vector() * Dist + FVector(0, 0, 92);
 		PC->GetPawn()->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
 		const FRotator Look = (T->GetActorLocation() + FVector(0, 0, 40) - (At + FVector(0, 0, 60))).Rotation();
 		PC->SetControlRotation(Look);

@@ -1,4 +1,5 @@
 #include "AshSky.h"
+#include "AshScripts.h"
 #include "AshReference.h"
 
 #include "Components/DirectionalLightComponent.h"
@@ -59,7 +60,9 @@ bool UAshClockSubsystem::Tick(float DeltaTime)
 {
 	// Runs from the default start (9:00, x30) even when play starts in an interior; the first exterior to load
 	// replaces the start with its stored globals only if no game time has passed yet.
-	if (!bPaused)
+	// Time stands still in menus and conversations, as in the original.
+	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	if (!bPaused && !(Sc && Sc->IsMenuMode()))
 	{
 		Hour += DeltaTime * TimeScale / 3600.f;
 		ElapsedHours += DeltaTime * TimeScale / 3600.f;

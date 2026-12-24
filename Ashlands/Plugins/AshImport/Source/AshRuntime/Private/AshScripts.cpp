@@ -1,5 +1,7 @@
 #include "AshScripts.h"
 #include "AshWorldFunctions.h"
+#include "Components/CapsuleComponent.h"
+#include "GameFramework/Character.h"
 #include "AshMagic.h"
 #include "UObject/UObjectIterator.h"
 #include "AshData.h"
@@ -138,6 +140,13 @@ double StatFunction(UAshScriptSubsystem& S, AActor* A, const FString& Verb, cons
 
 // The level from which the Tribunal assassins attack sleepers.
 constexpr int32 kAssassinLevel = 15;
+
+// Where a reference stands: actors have their origin at the feet, the player's pawn at its middle.
+FVector ScriptPoint(const AActor* A)
+{
+	const ACharacter* C = Cast<ACharacter>(A);
+	return C && C->IsPlayerControlled() ? A->GetActorLocation() - FVector(0, 0, C->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()) : A->GetActorLocation();
+}
 
 // Functions handled here, by table index (looked up once).
 struct FIds
@@ -460,7 +469,7 @@ public:
 		{
 			AActor* A = ActorOf(C.self);
 			AActor* B = ActorOf(findRef(Args.size() && Args[0].isString ? Args[0].text : std::string_view("player")));
-			return A && B ? FVector::Dist(A->GetActorLocation(), B->GetActorLocation()) / UnitScale : 1e9;
+			return A && B ? FVector::Dist(ScriptPoint(A), ScriptPoint(B)) / UnitScale : 1e9;
 		}
 		if (Fn == I.GetPos || Fn == I.SetPos)
 		{
@@ -470,8 +479,10 @@ public:
 			FVector L = A->GetActorLocation();
 			double* Comp = Axis == TEXT("x") ? &L.X : Axis == TEXT("y") ? &L.Y : &L.Z;
 			const double Sign = Axis == TEXT("y") ? -1.0 : 1.0;  // original y is Unreal -y (docs/units.md)
-			if (Fn == I.GetPos) return *Comp * Sign / UnitScale;
-			*Comp = ArgNumber(Args, 1) * Sign * UnitScale;
+			// Height is from the feet.
+			const double Lift = Axis == TEXT("z") ? A->GetActorLocation().Z - ScriptPoint(A).Z : 0.0;
+			if (Fn == I.GetPos) return (*Comp - Lift) * Sign / UnitScale;
+			*Comp = ArgNumber(Args, 1) * Sign * UnitScale + Lift;
 			UE_LOG(LogAshScript, Verbose, TEXT("SetPos %s %s %.0f (from %s:%d)"), *GetNameSafe(A), *Axis, ArgNumber(Args, 1), *ToF(C.script), C.line);
 			A->SetActorLocation(L, false, nullptr, ETeleportType::TeleportPhysics);
 			return 0;

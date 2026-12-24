@@ -64,6 +64,16 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 			ash::esm::DoorDestination To;
 			To.pos = {float(At.X), float(At.Y), float(At.Z)};
 			To.rot = {0.f, 0.f, Yaw};
+			// Within the place the player is already in: just step there.
+			const FString Inside = FAshCellBuilder::InteriorName(W);
+			if (bOutdoors ? Inside.IsEmpty() && FAshCellBuilder::IsExteriorUrl(W) && FVector::Dist2D(Player->GetActorLocation(), ToUnreal(At)) < 4000.f
+				: Inside.Equals(Cell, ESearchCase::IgnoreCase))
+			{
+				const FTransform There = FAshCellBuilder::DoorArrival(To);
+				Player->SetActorLocation(There.GetLocation(), false, nullptr, ETeleportType::TeleportPhysics);
+				PC->SetControlRotation(There.Rotator());
+				return;
+			}
 			const FString Map = bOutdoors ? FAshCellBuilder::ExteriorMap() : FAshCellBuilder::InteriorMap(Cell);
 			Travel->Journey(PC, Map, FAshCellBuilder::DoorArrival(To), bOutdoors ? TEXT("outdoors") : *Cell);
 			return;

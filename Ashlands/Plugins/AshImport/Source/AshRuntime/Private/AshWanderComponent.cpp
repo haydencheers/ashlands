@@ -1,4 +1,5 @@
 #include "AshWanderComponent.h"
+#include "AshScripts.h"
 
 #include "AshActors.h"
 #include "AshReference.h"
@@ -103,6 +104,9 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	AActor* Owner = GetOwner();
 	if (!Owner || !Mesh) return;
+	// Nobody walks while a menu or conversation is up.
+	if (State == EState::Walk)
+		if (const UAshScriptSubsystem* Sc = UAshScriptSubsystem::Get(this); Sc && Sc->IsMenuMode()) return;
 
 	switch (State)
 	{

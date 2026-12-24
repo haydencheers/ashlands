@@ -1,4 +1,5 @@
 #include "AshSave.h"
+#include "Kismet/GameplayStatics.h"
 
 #include "AshCells.h"
 #include "AshCharacter.h"
@@ -666,6 +667,7 @@ void UAshSaveSubsystem::OpenMenu()
 			UAshSaveSubsystem* Self = WeakThis.Get();
 			UWorld* W = Self ? Self->GetGameInstance()->GetWorld() : nullptr;
 			if (!W) return;
+			UGameplayStatics::SetGamePaused(W, false);
 			// After the box has gone: saving refuses while one is up.
 			W->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(Self, [Self, W, Button]()
 			{
@@ -675,6 +677,8 @@ void UAshSaveSubsystem::OpenMenu()
 				else if (Button == 4) UKismetSystemLibrary::QuitGame(W, W->GetFirstPlayerController(), EQuitPreference::Quit, false);
 			}));
 		});
+	// The whole world holds still behind the game menu: people, animation, physics and sound.
+	UGameplayStatics::SetGamePaused(GI->GetWorld(), true);
 }
 
 FString UAshSaveSubsystem::Latest() const

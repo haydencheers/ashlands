@@ -13,7 +13,7 @@
 #include "ash/audio/Wav.h"
 #include "ash/vfs/FileSystem.h"
 
-DEFINE_LOG_CATEGORY_STATIC(LogAshSound, Log, All);
+DEFINE_LOG_CATEGORY_STATIC(LogAshSoundFile, Log, All);
 
 namespace
 {
@@ -124,20 +124,20 @@ UAshSoundWave* UAshAssetSubsystem::Sound(const FString& SoundPath, bool bLoop, f
 				ash::audio::Pcm Wav;
 				if (!ash::audio::parseWav(Bytes.data(), Bytes.size(), Wav, Err))
 				{
-					UE_LOG(LogAshSound, Warning, TEXT("%s: %s"), *Try, UTF8_TO_TCHAR(Err.c_str()));
+					UE_LOG(LogAshSoundFile, Warning, TEXT("%s: %s"), *Try, UTF8_TO_TCHAR(Err.c_str()));
 					continue;
 				}
 				New->Channels = Wav.channels;
 				New->Rate = Wav.sampleRate;
 				New->Samples.Append(Wav.samples.data(), int32(Wav.samples.size()));
 			}
-			UE_LOG(LogAshSound, Verbose, TEXT("Decoded %s: %.2f s, %d Hz"), *Try, New->Seconds(), New->Rate);
+			UE_LOG(LogAshSoundFile, Verbose, TEXT("Decoded %s: %.2f s, %d Hz"), *Try, New->Seconds(), New->Rate);
 			Pcm = New;
 			break;
 		}
 		if (!Pcm)
 		{
-			UE_LOG(LogAshSound, Warning, TEXT("Sound not found: %s"), *Path);
+			UE_LOG(LogAshSoundFile, Warning, TEXT("Sound not found: %s"), *Path);
 			return nullptr;
 		}
 	}

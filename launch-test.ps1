@@ -1,6 +1,6 @@
 # Starts the game windowed so you can walk around.
 #   .\launch-test.ps1                              # the exterior world (Seyda Neen)
-#   .\launch-test.ps1 seyda_neen__census_and_excise_office   # an interior map (file name in Content/Morrowind/Maps/Interiors)
+#   .\launch-test.ps1 seyda_neen__census_and_excise_office   # an interior, by cell name in lower case with _ for other characters
 #   .\launch-test.ps1 -Width 1920 -Height 1080 -Fullscreen
 #   .\launch-test.ps1 -ExecCmds "Ash.Time 21 0, Ash.Weather rain"
 # Keys: WASD move, mouse look, Shift run, Space jump, E activate (doors, people, items, containers), I or Tab inventory,
@@ -21,12 +21,13 @@ param(
 $UeRoot = if ($env:UE_ROOT) { $env:UE_ROOT } else { "$env:USERPROFILE\Epic Games\UE_5.9" }
 $Engine = "$UeRoot\Engine\Binaries\Win64\UnrealEditor.exe"
 $Project = Join-Path $PSScriptRoot "Ashlands\Ashlands.uproject"
-$Map = "/Game/Morrowind/Maps/World/World"
-if (-not $Interior -and $Extra -match "-AshRuntimeCells") {
-    $Map = "/Engine/Maps/Entry?AshWorld"
-} elseif ($Interior -and $Extra -match "-AshRuntimeCells") {
-    $Map = "/Engine/Maps/Entry?AshCell=$Interior"  # built by the game from the data files
-} elseif ($Interior) {
+# The game builds places itself from the data files; -Extra "-AshImportedCells" runs the converter's levels instead.
+$Imported = $Extra -match "-AshImportedCells"
+if (-not $Interior) {
+    $Map = if ($Imported) { "/Game/Morrowind/Maps/World/World" } else { "/Engine/Maps/Entry?AshWorld" }
+} elseif (-not $Imported) {
+    $Map = "/Engine/Maps/Entry?AshCell=$Interior"
+} else {
     $Map = "/Game/Morrowind/Maps/Interiors/$Interior"
     $File = Join-Path $PSScriptRoot "Ashlands\Content\Morrowind\Maps\Interiors\$Interior.umap"
     if (-not (Test-Path $File)) { Write-Error "No interior map $File"; exit 1 }

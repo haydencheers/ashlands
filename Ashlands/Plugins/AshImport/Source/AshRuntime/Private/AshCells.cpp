@@ -164,7 +164,7 @@ void AddDoor(AActor* A, const ash::esm::WorldDatabase& Db, const ash::esm::CellR
 
 bool FAshCellBuilder::Enabled()
 {
-	static const bool bOn = FParse::Param(FCommandLine::Get(), TEXT("AshRuntimeCells"));
+	static const bool bOn = !FParse::Param(FCommandLine::Get(), TEXT("AshImportedCells"));
 	return bOn;
 }
 

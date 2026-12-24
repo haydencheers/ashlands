@@ -62,7 +62,7 @@ public:
 
 private:
 	UPROPERTY() TMap<FIntPoint, TObjectPtr<ULevelStreamingDynamic>> Loaded;
-	// Cells built from the records (-AshRuntimeCells, AshCells.h): the actors of each, and the cells still to build,
+	// Cells built from the records (AshCells.h): the actors of each, and the cells still to build,
 	// one a tick, nearest first.
 	TMap<FIntPoint, TArray<TWeakObjectPtr<AActor>>> Built;
 	TArray<FIntPoint> PendingBuild;

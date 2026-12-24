@@ -1,0 +1,121 @@
+// Magic in play: what the player and others are under, casting, potions and ingredients, and what the effects do to
+// the world. The rules are in ash::magic (spec/rules.md §8).
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "Tickable.h"
+
+#include <map>
+
+#include "ash/magic/Magic.h"
+
+#include "AshMagic.generated.h"
+
+class UAshReferenceComponent;
+
+// What the effects on the player change about moving and seeing (read by the player character).
+struct FAshMagicMovement
+{
+	float Speed = 1.f, Swim = 1.f, Jump = 1.f;
+	bool bLevitate = false, bWaterWalk = false, bSlowFall = false, bParalyzed = false;
+	float NightEye = 0.f, Light = 0.f;
+};
+
+USTRUCT()
+struct FAshBolt
+{
+	GENERATED_BODY()
+	UPROPERTY() TObjectPtr<AActor> Actor;
+	FVector Velocity = FVector::ZeroVector;
+	float Age = 0.f;
+	std::vector<ash::esm::MagicEffect> Effects;
+	FString Source;
+};
+
+UCLASS()
+class ASHRUNTIME_API UAshMagicSubsystem : public UGameInstanceSubsystem, public FTickableGameObject
+{
+	GENERATED_BODY()
+	friend class UAshSaveSubsystem;
+public:
+	static UAshMagicSubsystem* Get(const UObject* WorldContext);
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UAshMagicSubsystem, STATGROUP_Tickables); }
+	virtual bool IsTickable() const override { return !IsTemplate(); }
+
+	// The player's spells and powers (ids, lower case): race and birthsign, what scripts and sellers added, less removed.
+	TArray<FString> KnownSpells() const;
+	bool Knows(const FString& Id) const;
+	void Learn(const FString& Id);
+	void Select(const FString& Id) { Selected = Id.ToLower(); }
+	const FString& GetSelected() const { return Selected; }
+	// The selected spell or power (Q). False, with a message, when it cannot be cast.
+	bool Cast();
+	// Drink a potion or eat an ingredient from the player's inventory. False if the item is neither.
+	bool Consume(const FString& ItemId);
+
+	const FAshMagicMovement& Movement() const { return Move; }
+	// Enchanted things: scrolls are used up, "cast when used" items spend charge, "on strike" weapons spend it on a hit.
+	bool UseScroll(const FString& ItemId);
+	// Carried items that can be cast from: scrolls and "when used" items.
+	TArray<FString> CastableItems() const;
+	bool IsScroll(const FString& ItemId) const;
+	float ChargeLeft(const FString& ItemId) const;
+	void Strike(AActor* Victim, const FString& WeaponId);
+	// Script Cast and GetSpellEffects; Target null is the player.
+	void ScriptCast(AActor* Target, const FString& SpellId);
+	bool Affected(const UAshReferenceComponent* Ref, const FString& SpellId) const;
+	// Whether any of the effects does something in the game yet (the rest are listed as not working).
+	static bool Works(const std::vector<ash::esm::MagicEffect>& Effects);
+	// The total magnitude of an effect on the player (Ref null) or an actor.
+	float Total(int32 Effect, const UAshReferenceComponent* Ref = nullptr) const;
+	// The combat numbers were rebuilt from the character: put the standing modifiers back on them.
+	void StatsRebuilt() { States.FindOrAdd(TEXT("player")).Applied = {}; }
+	// "Fire Damage 12 (3 s)" for each effect on the player (menus, tests).
+	TArray<FString> Describe() const;
+	void Clear();
+
+private:
+	struct FState
+	{
+		ash::magic::Effects Effects;
+		ash::magic::Modifiers Applied;
+		float PendingDamage = 0.f;      // small ticks of damage to an actor, dealt together
+		float PendingFor = 0.f;
+		bool bInnate = false;           // an actor's abilities have been added
+		TWeakObjectPtr<UAshReferenceComponent> Ref;
+	};
+
+	const ash::esm::WorldDatabase* Db() const;
+	const ash::esm::EnchantmentData* EnchantmentOf(const FString& ItemId) const;
+	bool SpendCharge(const FString& ItemId, const ash::esm::EnchantmentData& Ench);
+	// Effects of every range, on their way from the player.
+	void Deliver(const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source);
+	void Cure(int32 Effect);
+	float Random() const { return FMath::FRand(); }
+	FState& StateOf(UAshReferenceComponent* Ref);
+	void UpdateInnate();
+	void Apply(const FString& Key, FState& State, float DeltaTime);
+	// Effects of one range arriving on someone: the player (null) or an actor. The player is the caster.
+	void Affect(AActor* Target, const std::vector<ash::esm::MagicEffect>& Effects, int32 Range, const FString& Source);
+	void AffectSelf(const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source);
+	void Touch(const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source);
+	void Launch(const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source);
+	void Burst(const FVector& At, AActor* Hit, const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source);
+	void Teleport(int32 Effect);
+	void UpdateMovement();
+	void Say(const FString& Text) const;
+
+	TMap<FString, FState> States;       // "player" or a reference key
+	UPROPERTY() TArray<FAshBolt> Bolts;
+	FAshMagicMovement Move;
+	FString Selected;
+	TMap<FString, float> PowerUsedAt;   // game hours
+	TMap<FString, float> ChargeUsed;    // item id to charge spent; it comes back with time
+	float ChargedAt = -1.f;             // game hours
+	// Mark and Recall.
+	FString MarkMap;
+	FVector MarkLocation = FVector::ZeroVector;
+	float InnateIn = 0.f;
+};

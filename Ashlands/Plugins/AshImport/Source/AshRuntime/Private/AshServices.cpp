@@ -7,6 +7,7 @@
 #include "AshDoors.h"
 #include "AshInventory.h"
 #include "AshListWindow.h"
+#include "AshMagic.h"
 #include "AshMessages.h"
 #include "AshReference.h"
 #include "AshScripts.h"
@@ -72,7 +73,9 @@ const ash::esm::BaseObject* UAshServicesSubsystem::MerchantBase() const
 bool UAshServicesSubsystem::Open(const FString& Service)
 {
 	UAshDialogueSubsystem* Dl = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>();
-	const bool bRest = Service.Equals(TEXT("Rest"), ESearchCase::IgnoreCase);
+	// Rest and the magic menu are the player's own: no one to talk to.
+	const bool bMagic = Service.Equals(TEXT("Magic"), ESearchCase::IgnoreCase);
+	const bool bRest = bMagic || Service.Equals(TEXT("Rest"), ESearchCase::IgnoreCase);
 	if (!Db() || !Dl || !GEngine || !GEngine->GameViewport) return false;
 	Close();
 	Message.Reset();
@@ -85,6 +88,7 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 		if (Current != TEXT("persuade") && Dl->SayService(TEXT("Service Refusal"), Service)) return false;
 		if (Current == TEXT("barter") && !(MerchantBase()->actor->ai.services & ash::social::kServiceBarterMask)) return false;
 		if (Current == TEXT("training") && !(MerchantBase()->actor->ai.services & ash::social::kServiceTraining)) return false;
+		if (Current == TEXT("spells") && !(MerchantBase()->actor->ai.services & ash::social::kServiceSpells)) return false;
 		if (Current == TEXT("travel") && MerchantBase()->actor->travel.empty()) return false;
 	}
 	else
@@ -93,8 +97,9 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 		UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
 		UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
 		UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>();
-		if ((Inv && Inv->IsWindowOpen()) || (Ch && (Ch->IsMenuOpen() || !Ch->Controls.bRest))) return false;
-		if (const UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>(); Cb && Cb->AnyoneFighting())
+		if ((Inv && Inv->IsWindowOpen()) || (Ch && (Ch->IsMenuOpen() || !(bMagic ? Ch->Controls.bMagicMenu : Ch->Controls.bRest)))) return false;
+		if (bMagic) {}
+		else if (const UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>(); Cb && Cb->AnyoneFighting())
 		{
 			if (M) M->Show(TEXT("You cannot rest while enemies are nearby."));
 			return false;
@@ -144,7 +149,9 @@ void UAshServicesSubsystem::Refresh()
 	if (Current == TEXT("barter")) ShowBarter();
 	else if (Current == TEXT("persuade")) ShowPersuade();
 	else if (Current == TEXT("training")) ShowTraining();
+	else if (Current == TEXT("spells")) ShowSpells();
 	else if (Current == TEXT("travel")) ShowTravel();
+	else if (Current == TEXT("magic")) ShowMagic();
 	else ShowRest();
 }
 
@@ -371,6 +378,44 @@ void UAshServicesSubsystem::ShowTraining()
 	Show(FString::Printf(TEXT("Training with %s"), *SvF(B->name)), FString::Printf(TEXT("Your gold: %d"), PlayerGold()), {}, MoveTemp(Rows));
 }
 
+// ---- Spells for sale ----
+
+void UAshServicesSubsystem::ShowSpells()
+{
+	const ash::esm::BaseObject* B = MerchantBase();
+	UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
+	UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
+	if (!B || !Mg || !Ch) { Close(); return; }
+	const ash::esm::WorldDatabase& D = *Db();
+	const float Mult = D.gameFloat("fSpellValueMult", 10.f);
+	TArray<FAshRow> Rows;
+	for (const std::string& Id : B->actor->spells)
+	{
+		const ash::esm::SpellData* Sp = D.findSpell(Id);
+		const FString Spell = SvF(Id).ToLower();
+		if (!Sp || Sp->type != ash::magic::kSpell || Mg->Knows(Spell)) continue;
+		FString What;
+		for (const ash::esm::MagicEffect& E : Sp->effects) What += (What.IsEmpty() ? TEXT("") : TEXT(", ")) + SvF(ash::magic::describe(E));
+		const int32 Cost = Price(FMath::Max(1, FMath::RoundToInt(ash::magic::baseCost(D, *Sp) * Mult)), true);
+		const int32 Magicka = ash::magic::castCost(D, *Sp, Ch->Pc().skills[ash::magic::schoolSkill(ash::magic::schoolOf(D, Sp->effects))]);
+		const FString Name = SvF(Sp->name.empty() ? Sp->id : Sp->name);
+		const bool bWorks = UAshMagicSubsystem::Works(Sp->effects);
+		if (!bWorks) What += TEXT("  (not working yet)");
+		Rows.Add({FString::Printf(TEXT("%s  -  %d gold (%d magicka)  %s"), *Name, Cost, Magicka, *What), 0, bWorks && PlayerGold() >= Cost,
+			[this, Spell, Name, Cost]()
+			{
+				UAshMagicSubsystem* M = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
+				if (!M || PlayerGold() < Cost) return;
+				Pay(Cost);
+				SetMerchantGold(MerchantGold() + Cost);
+				M->Learn(Spell);
+				Message = FString::Printf(TEXT("You learn %s."), *Name);
+				Refresh();
+			}});
+	}
+	Show(FString::Printf(TEXT("Spells from %s"), *SvF(B->name)), FString::Printf(TEXT("Your gold: %d"), PlayerGold()), {}, MoveTemp(Rows));
+}
+
 // ---- Travel ----
 
 void UAshServicesSubsystem::ShowTravel()
@@ -408,6 +453,53 @@ void UAshServicesSubsystem::ShowTravel()
 			}});
 	}
 	Show(FString::Printf(TEXT("Travel with %s"), *SvF(B->name)), FString::Printf(TEXT("Your gold: %d"), PlayerGold()), {}, MoveTemp(Rows));
+}
+
+// ---- The player's spells ----
+
+void UAshServicesSubsystem::ShowMagic()
+{
+	UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
+	UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
+	if (!Mg || !Cb) { Close(); return; }
+	const ash::esm::WorldDatabase& D = *Db();
+	const ash::combat::Stats& S = Cb->PlayerStats();
+	TArray<FAshRow> Rows;
+	for (const FString& Id : Mg->KnownSpells())
+	{
+		const ash::esm::SpellData* Sp = D.findSpell(SvS(Id));
+		if (!Sp) continue;
+		FString What;
+		for (const ash::esm::MagicEffect& E : Sp->effects) What += (What.IsEmpty() ? TEXT("") : TEXT(", ")) + SvF(ash::magic::describe(E));
+		const FString Name = SvF(Sp->name.empty() ? Sp->id : Sp->name);
+		const FString Mark = Id == Mg->GetSelected() ? TEXT("> ") : TEXT("");
+		if (!UAshMagicSubsystem::Works(Sp->effects)) What += TEXT("  (not working yet)");
+		if (Sp->type == ash::magic::kSpell || Sp->type == ash::magic::kPower)
+		{
+			const int32 Cost = ash::magic::castCost(D, *Sp, S.skills[ash::magic::schoolSkill(ash::magic::schoolOf(D, Sp->effects))]);
+			Rows.Add({FString::Printf(TEXT("%s%s (%s)  %s"), *Mark, *Name, Sp->type == ash::magic::kPower ? TEXT("power") : *FString::FromInt(Cost), *What),
+				0, true, [this, Id]()
+				{
+					if (UAshMagicSubsystem* M = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>()) M->Select(Id);
+					Close();
+				}});
+		}
+	}
+	UAshInventorySubsystem* Items = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	for (const FString& Id : Mg->CastableItems())
+	{
+		const FString Key = TEXT("item:") + Id;
+		const FString Mark = Key == Mg->GetSelected() ? TEXT("> ") : TEXT("");
+		const FString Detail = Mg->IsScroll(Id) ? FString(TEXT("scroll")) : FString::Printf(TEXT("charge %d"), int32(Mg->ChargeLeft(Id)));
+		Rows.Add({FString::Printf(TEXT("%s%s (%s)"), *Mark, Items ? *Items->DisplayName(Id) : *Id, *Detail), 0, true, [this, Key]()
+		{
+			if (UAshMagicSubsystem* M = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>()) M->Select(Key);
+			Close();
+		}});
+	}
+	for (const FString& Line : Mg->Describe()) Rows.Add({Line, 1, false, nullptr});
+	Show(TEXT("Magic"), FString::Printf(TEXT("Magicka %d/%d. Pick a spell, then press Q to cast it."), int32(S.magicka), int32(S.maxMagicka)),
+		{TEXT("Spells and powers"), TEXT("Working on you")}, MoveTemp(Rows));
 }
 
 // ---- Rest and level-up ----

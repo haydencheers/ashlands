@@ -1,4 +1,7 @@
 #include "AshPlayer.h"
+#include "AshMagic.h"
+#include "AshServices.h"
+#include "Components/PointLightComponent.h"
 #include "AshCells.h"
 #include "AshSave.h"
 #include "AshSound.h"
@@ -62,6 +65,8 @@ void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::F5, IE_Pressed, this, &AAshPlayerCharacter::QuickSave);
 	Input->BindKey(EKeys::F9, IE_Pressed, this, &AAshPlayerCharacter::QuickLoad);
 	Input->BindKey(EKeys::Escape, IE_Pressed, this, &AAshPlayerCharacter::OpenGameMenu);
+	Input->BindKey(EKeys::Q, IE_Pressed, this, &AAshPlayerCharacter::CastPressed);
+	Input->BindKey(EKeys::M, IE_Pressed, this, &AAshPlayerCharacter::OpenMagicMenu);
 	Input->BindKey(EKeys::J, IE_Pressed, this, &AAshPlayerCharacter::ToggleJournal);
 	Input->BindKey(EKeys::F, IE_Pressed, this, &AAshPlayerCharacter::ReadyWeaponPressed);
 	Input->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &AAshPlayerCharacter::AttackPressed);
@@ -223,6 +228,77 @@ void AAshPlayerCharacter::UpdateSwimming(FVector2D In, float InUp)
 	}
 }
 
+void AAshPlayerCharacter::CastPressed()
+{
+	// Q also sinks when flying in development.
+	if (UAshMagicSubsystem* Mg = UAshMagicSubsystem::Get(this); Mg && !bDevFly) Mg->Cast();
+}
+
+void AAshPlayerCharacter::OpenMagicMenu()
+{
+	if (UAshServicesSubsystem* S = UAshServicesSubsystem::Get(this)) S->Open(TEXT("Magic"));
+}
+
+bool AAshPlayerCharacter::UpdateMagicMovement(FVector2D In, float InUp)
+{
+	const UAshMagicSubsystem* Mg = UAshMagicSubsystem::Get(this);
+	const FAshMagicMovement Magic = Mg ? Mg->Movement() : FAshMagicMovement();
+	UCharacterMovementComponent* M = GetCharacterMovement();
+
+	// Night Eye and Light.
+	FPostProcessSettings& PP = Camera->PostProcessSettings;
+	PP.bOverride_AutoExposureBias = Magic.NightEye > 0.f;
+	PP.AutoExposureBias = FMath::Min(3.f, Magic.NightEye / 25.f);
+	if (Magic.NightEye > 0.f) Camera->PostProcessBlendWeight = 1.f;
+	if (Magic.Light > 0.f && !MagicLight)
+	{
+		MagicLight = NewObject<UPointLightComponent>(this);
+		MagicLight->SetupAttachment(Camera);
+		MagicLight->SetLightColor(FLinearColor(1.f, 0.9f, 0.75f));
+		MagicLight->SetCastShadows(false);
+		MagicLight->RegisterComponent();
+	}
+	if (MagicLight)
+	{
+		MagicLight->SetVisibility(Magic.Light > 0.f);
+		MagicLight->SetIntensity(1500.f + 100.f * Magic.Light);
+		MagicLight->SetAttenuationRadius(600.f + 20.f * Magic.Light);
+	}
+
+	const float FeetBelow = WaterLevel - (float(GetActorLocation().Z) - GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	// On the water's surface, coming from above (a swimmer has to be out of the water first).
+	bool bOnWater = Magic.bWaterWalk && bHasWater && !bSwimming && FeetBelow > -4.f && FeetBelow < 60.f && M->Velocity.Z <= 1.f && !bPressedJump;
+	if (bOnWater && M->IsMovingOnGround() && FeetBelow < 0.f) bOnWater = false;
+	if (!Magic.bLevitate && !bOnWater)
+	{
+		if (bMagicHeld) { bMagicHeld = false; M->SetMovementMode(MOVE_Falling); }
+		return false;
+	}
+	bSwimming = false;
+	if (!bMagicHeld) { bMagicHeld = true; M->SetMovementMode(MOVE_Flying); M->Velocity.Z = 0.f; }
+	M->BrakingDecelerationFlying = 4000.f;
+	if (Magic.bLevitate)
+	{
+		M->MaxFlySpeed = WalkSpeed * Magic.Speed * (bRun ? 2.f : 1.f);
+		const FRotator View = GetControlRotation();
+		AddMovementInput(View.Vector(), In.X);
+		AddMovementInput(FRotationMatrix(View).GetUnitAxis(EAxis::Y), In.Y);
+		if (bPressedJump || InUp > 0.f) AddMovementInput(FVector::UpVector, 1.f);
+	}
+	else
+	{
+		M->MaxFlySpeed = bRun ? RunSpeed : WalkSpeed;
+		M->Velocity.Z = 0.f;
+		FVector At = GetActorLocation();
+		At.Z = WaterLevel + GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 1.f;
+		SetActorLocation(At, true);
+		const FRotator Yaw(0.f, GetControlRotation().Yaw, 0.f);
+		AddMovementInput(Yaw.Vector(), In.X);
+		AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y), In.Y);
+	}
+	return true;
+}
+
 void AAshPlayerCharacter::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
@@ -249,13 +325,19 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 		ScriptedTime -= DeltaTime;
 	}
 	UCharacterMovementComponent* M = GetCharacterMovement();
+	const UAshMagicSubsystem* Mg = UAshMagicSubsystem::Get(this);
+	const FAshMagicMovement Magic = Mg ? Mg->Movement() : FAshMagicMovement();
+	if (Magic.bParalyzed) { In = FVector2D::ZeroVector; InUp = 0.f; }
 	M->MaxWalkSpeed = bRun ? RunSpeed : WalkSpeed;
+	M->JumpZVelocity = 450.f * Magic.Jump;
+	M->GravityScale = Magic.bSlowFall && M->Velocity.Z < 0.f ? 0.15f : 1.f;
 	UpdateSounds(DeltaTime);
 	const FRotator Yaw(0.f, GetControlRotation().Yaw, 0.f);
+	if (!bDevFly && UpdateMagicMovement(In, InUp)) return;
 	if (bHasWater && !bDevFly)
 	{
 		UpdateSwimming(In, InUp);
-		if (bSwimming) return;
+		if (bSwimming) { M->MaxFlySpeed *= Magic.Swim; return; }
 	}
 	if (IsFlying())
 	{

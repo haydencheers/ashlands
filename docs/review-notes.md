@@ -1,5 +1,33 @@
 # Review notes
 
+## Magic (2026-12-25)
+
+M opens the magic menu (pick a spell, scroll or enchanted item), Q casts it. Potions, ingredients and scrolls are also
+used by clicking them in the inventory. There is no casting animation or spell art yet: a bolt is a glowing ball.
+
+1. New character: the magic menu lists your race's and birthsign's powers and spells, and abilities under
+   "Working on you".
+2. Drink a potion (Arrille sells them): it leaves the inventory and shows in the magic menu with a countdown.
+3. Eat an ingredient.
+4. Buy a spell: Balmora, Guild of Mages, Masalinie Merian, "Spells". It appears in your magic menu.
+5. Cast a target spell (Fireball) at someone or a wall. At a person it is assault.
+6. Cast a healing spell when hurt. Cast until magicka runs out; rest to get it back.
+7. Use a power twice: the second time it says once a day.
+8. Water Walking on the Seyda Neen shore; Levitate (look up and walk forward; Space rises).
+9. Open on a locked door (too weak a spell says so).
+10. Mark, walk away, Recall. Almsivi or Divine Intervention from outdoors.
+11. Read a scroll from the inventory.
+12. Equip an enchanted weapon and hit something; equip an enchanted ring with a constant effect.
+13. Save with effects running, load, and check they are still there.
+14. Get paralysed or silenced if you can find a way (some creatures and traps).
+
+In my console tests: potion, racial abilities, fireball, spell buying, a scroll, an on-strike sword, levitation, water
+walking, Almsivi Intervention and save/load. Not tried: the M and Q keys and mouse, locks, Mark/Recall, charm, calm,
+frenzy, paralysis, constant-effect items, "when used" items, script casts.
+
+Not done: summons, bound weapons and armour, invisibility, reflect, absorption, soul trap, spellmaking, enchanting,
+NPCs casting. Spells that only do those are marked "not working yet".
+
 ## Factions and services (2026-12-25)
 
 Talking to someone now shows **Persuade**, **Barter**, **Training** and **Travel** buttons when they offer them.

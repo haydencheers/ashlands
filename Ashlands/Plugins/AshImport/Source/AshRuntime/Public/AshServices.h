@@ -36,6 +36,8 @@ private:
 	void ShowTraining();
 	void ShowTravel();
 	void ShowRest();
+	void ShowMagic();
+	void ShowSpells();  // spells for sale
 
 	const ash::esm::WorldDatabase* Db() const;
 	const ash::esm::BaseObject* MerchantBase() const;

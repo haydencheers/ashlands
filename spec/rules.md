@@ -78,3 +78,24 @@ public knowledge of the original.
 - **Persuasion**: chance from speechcraft (bribes: mercantile), personality, luck and level on both sides.
 - **Levels** (remastered, PLAN.md §5): one attribute point per two skill points in the skills it governs, as they are
   gained; a level is taken on rest after iLevelUpTotal major or minor increases and adds Luck +1 and health.
+
+## 8. Magic (`ash/magic`, `AshMagic`)
+
+Unless marked otherwise the rules are ours (I).
+
+- **Casting** (remastered): spells are cast directly (Q), with a weapon out or not, and never fail. Cost is the record's,
+  or worked out from the effects when auto-calculated, times 1.25 at school skill 0 down to 0.75 at 100. Powers cost
+  nothing and work once a day.
+- **Range**: self applies at once; touch hits what is in reach ahead; target flies as a bolt and covers its area (feet)
+  where it lands, never the caster.
+- **Effects**: magnitude is rolled once per cast; recasting the same source replaces it. Harmful effects are reduced
+  by resistance and raised by weakness (element and magicka).
+- **Abilities, diseases, curses and constant enchantments** last as long as they are known or worn.
+- **Scrolls** are used up. **"When used" items** spend charge (less with Enchant skill) and get one point back an hour.
+  **"On strike" weapons** spend charge on each hit that lands.
+- **Ingredients**: eating gives the first effect, magnitude 1 + alchemy/20 for 10 + alchemy/5 seconds.
+- **Sanctuary**: there is no to-hit roll, so it lowers damage taken by half its magnitude in percent.
+- **Levitate, Water Walking, Slow Fall, Jump, Swift Swim** change the player's movement; **Paralyze** stops it.
+- **Mark, Recall, Interventions** move the player; an intervention goes to the nearest marker on the map (from
+  indoors, to the first one found).
+

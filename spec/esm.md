@@ -584,6 +584,8 @@ Merged counts are asserted by `items_masters_every_item_decodes`.
 
 **SPEL** (990 / 45 / 33; 1,065 merged): NAME, FNAM (name), SPDT (12): +0 `i32` type (0 spell, 1 ability, 2 blight, 3 disease, 4 curse, 5 power), +4 `i32` magicka cost, +8 `u32` flags (0x1 auto-calculate, 0x2 player start spell, 0x4 always succeeds) (O / U), then ENAM effects. Code: `SpellData`, `WorldDatabase::findSpell`. Types are all in 0..5 (V).
 
+**MGEF** (143 in the merged masters): INDX (`i32` effect index), MEDT (36): +0 `i32` school (0 alteration, 1 conjuration, 2 destruction, 3 illusion, 4 mysticism, 5 restoration), +4 `f32` base cost, +8 `i32` flags, +12/16/20 `i32` colour, +24 `f32` speed, +28 `f32` size, +32 `f32` size cap (U), then ITEX (icon), effect art and sound names, DESC. Code: `MagicEffectData`, `WorldDatabase::magicEffects()`.
+
 ### 4.18 BSGN: birthsigns
 
 Counts: 13 / 0 / 0. Code: `BirthsignData`, `decodeBirthsign`, `WorldDatabase::birthsigns()` / `findBirthsign` (lower-cased ID; a later file replaces the earlier record). Survey: `esmdump layout <esm> BSGN`.

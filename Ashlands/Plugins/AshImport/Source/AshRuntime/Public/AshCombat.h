@@ -59,6 +59,10 @@ public:
 
 	// Someone is fighting the player (no resting then).
 	bool AnyoneFighting() const;
+	// Magic's harm: to the player, to an actor (already resisted), and the hostile act itself.
+	void HurtPlayer(float Damage);
+	void DeliverSpellDamage(AActor* From, AActor* To, float Damage);
+	void HostileSpell(AActor* Victim);
 	// The player has goaded an actor into attacking: their fight, not a crime.
 	void Provoke(AActor* Who);
 

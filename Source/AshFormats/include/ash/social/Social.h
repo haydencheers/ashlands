@@ -72,6 +72,7 @@ ASH_API int32_t price(int32_t value, bool playerBuys, int32_t disposition, const
 // Whether a merchant with these service flags (AIDT) deals in an object of this type.
 ASH_API bool dealsIn(uint32_t services, const esm::BaseObject& item);
 constexpr uint32_t kServiceBarterMask = 0x37FF;
+constexpr uint32_t kServiceSpells = 0x0800;
 constexpr uint32_t kServiceTraining = 0x4000;
 
 // ---- Training, travel -----------------------------------------------------------------------------------------

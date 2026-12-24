@@ -1,4 +1,5 @@
 #include "AshInventory.h"
+#include "AshMagic.h"
 
 #include "AshInventoryWindow.h"
 #include "AshDialogue.h"
@@ -413,7 +414,13 @@ bool UAshInventorySubsystem::UseItem(const FString& Id)
 {
 	const ash::esm::BaseObject* B = ItemRecord(Id);
 	if (!B) return false;
+	if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>(); Mg && Mg->IsScroll(Id)) return Mg->UseScroll(Id);
 	if (B->book) { OpenBookById(Id); return true; }
+	if (B->potion || B->ingredient)
+	{
+		UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
+		return Mg && Mg->Consume(Id);
+	}
 	if (EquipSlot(*B).IsEmpty())
 	{
 		UE_LOG(LogAshInventory, Display, TEXT("%s: nothing to do with it yet"), *DisplayName(Id));

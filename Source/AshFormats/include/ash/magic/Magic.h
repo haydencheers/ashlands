@@ -26,7 +26,7 @@ enum : int {
     FireDamage = 14, ShockDamage = 15, FrostDamage = 16, DrainAttribute = 17, DrainHealth = 18, DrainMagicka = 19,
     DrainFatigue = 20, DrainSkill = 21, DamageAttribute = 22, DamageHealth = 23, DamageMagicka = 24,
     DamageFatigue = 25, DamageSkill = 26, Poison = 27, WeaknessFire = 28, WeaknessFrost = 29, WeaknessShock = 30,
-    WeaknessMagicka = 31, WeaknessPoison = 35, Invisibility = 39, Chameleon = 40, Light = 41, NightEye = 43,
+    WeaknessMagicka = 31, WeaknessPoison = 35, Invisibility = 39, Chameleon = 40, Light = 41, Sanctuary = 42, NightEye = 43,
     Charm = 44, Paralyze = 45, Silence = 46, CalmHumanoid = 49, CalmCreature = 50, FrenzyHumanoid = 51,
     FrenzyCreature = 52, Dispel = 57, Telekinesis = 59, Mark = 60, Recall = 61, DivineIntervention = 62,
     AlmsiviIntervention = 63, CureCommon = 69, CureBlight = 70, CureCorprus = 71, CurePoison = 72, CureParalyze = 73,

@@ -33,7 +33,7 @@ This is the full list of features Ashlands needs to run the three masters, with 
 | 6. Player | 9 | 7 | 0 | 23 | 1 | Walk, swim, use, equip and melee; no third person, sneak, rest, quick keys, travel or force functions |
 | 7. Character and stats | 9 | 7 | 0 | 16 | 1 | Chargen and skills work; no level-up, factions, reputation, vampirism, werewolves or diseases |
 | 8. Combat | 7 | 8 | 0 | 20 | 2 | Melee with armour, death and loot; no ranged, blocking, knockout, fleeing, summons or enchanted strikes |
-| 9. Magic | 0 | 2 | 3 | 97 | 0 | No magic runtime at all: the largest gap |
+| 9. Magic | 43 | 15 | 0 | 44 | 0 | Casting, items and most effects work; no summons, bound items, spellmaking, enchanting, NPC casting or spell visuals |
 | 10. AI | 5 | 15 | 0 | 19 | 1 | Wander, follow, escort, travel in straight lines; no pathgrid, greetings, detection, fleeing |
 | 11. Crime | 6 | 5 | 0 | 13 | 0 | Assault, murder, arrest, fines, jail; no theft, ownership, trespass, pickpocket or expulsion |
 | 12. Dialogue and journal | 26 | 8 | 0 | 24 | 1 | Conversations, choices, result scripts, journal work; factions, persuasion and services missing |
@@ -43,7 +43,7 @@ This is the full list of features Ashlands needs to run the three masters, with 
 | 16. Audio | 8 | 8 | 0 | 6 | 0 | SOUN, SoundGen, voices, loops, weather, music; no underwater filter or volume menu |
 | 17. Saves | 4 | 9 | 0 | 5 | 0 | Quick save, load and autosaves; references that move, AI state and a load menu missing |
 | 18. Expansions | 2 | 4 | 1 | 10 | 0 | Tribunal quest view and Solstheim; start scripts, werewolves, Mournhold sky and BM summons missing |
-| **Total** | **205** | **148** | **25** | **437** | **18** | |
+| **Total** | **248** | **162** | **22** | **383** | **18** | |
 
 Counts are rows in the tables below; a row can merge several checklist items or several script functions.
 
@@ -497,41 +497,41 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 
 ## 9. Magic
 
-Every magic row is **missing** today unless noted: there is no magic runtime, and MGEF is not decoded (inventory §5). SPEL, ENCH, ALCH and INGR effect lists are decoded (`ash/esm/WorldRecords`, spec/esm.md §4.17).
+The runtime is `AshMagic` over `ash/magic` (spec/rules.md §8). Spells whose effects do nothing yet are marked so in the game and cannot be bought.
 
 ### 9.1 Core
 
 | Feature | Status | Data use | Notes |
 |---|---|---|---|
-| Spells of up to 8 effects: range, area, duration, magnitude, skill/attribute | parsed | 1,068 SPEL | `SpellData` |
-| Magic effect records (school, cost, flags, visuals, sounds) | missing | 142 MGEF | Decode first |
-| Casting chance (school skill, Willpower, Luck, fatigue, Sound, cost); failure | missing | | Remastered casting (PLAN.md §5: cast with a weapon drawn) |
-| Magicka cost; always-succeeds flag; powers once a day | missing | 20 powers | |
-| Abilities, diseases, curses as constant effects | missing | 93 abilities, 29 diseases; curses ×0 | |
-| Touch spells hit the target in reach; target spells as bolts; area effects | missing | | |
-| Effects on objects (Lock, Open, Telekinesis) | missing | | |
-| Stacking per source; recast replaces | missing | | |
-| Magnitude rolled per cast | missing | | |
-| Resistances and weaknesses | missing | | |
+| Spells of up to 8 effects: range, area, duration, magnitude, skill/attribute | done | 1,068 SPEL | `SpellData`, `ash::magic` |
+| Magic effect records (school, cost, flags, visuals, sounds) | partial | 142 MGEF | Decoded; visuals and sounds unused |
+| Casting chance (school skill, Willpower, Luck, fatigue, Sound, cost); failure | done | | Replaced: no failure (PLAN.md §5) |
+| Magicka cost; always-succeeds flag; powers once a day | done | 20 powers |  |
+| Abilities, diseases, curses as constant effects | done | 93 abilities, 29 diseases; curses ×0 | Player and actors |
+| Touch spells hit the target in reach; target spells as bolts; area effects | done | | Bolts are plain glowing balls |
+| Effects on objects (Lock, Open, Telekinesis) | partial | | Lock and Open; no Telekinesis |
+| Stacking per source; recast replaces | done | |  |
+| Magnitude rolled per cast | done | |  |
+| Resistances and weaknesses | partial | | Elements, magicka and paralysis |
 | Spell absorption | missing | ×32 | |
 | Reflect | missing | ×51 | |
 | Unreflectable/unabsorbable effect flags | missing | | From MGEF |
-| Dispel by chance | missing | | |
+| Dispel by chance | partial | | Removes all timed effects |
 | Caster-linked effects end on caster death | missing | | |
-| Magicka regenerates only by rest or effects; Atronach blocks | missing | | |
-| Ready a spell or enchanted item; casting animation times the effect | missing | | |
-| Active effects on HUD and in the magic menu | missing | | |
+| Magicka regenerates only by rest or effects; Atronach blocks | partial | | Rest and effects; Atronach not blocked |
+| Ready a spell or enchanted item; casting animation times the effect | partial | | Picked in the magic menu (M); no casting animation |
+| Active effects on HUD and in the magic menu | partial | | Magic menu only |
 | Effect sounds and visuals per school | missing | | |
 | NPCs cast in combat and to heal | missing | | |
-| Cast and ExplodeSpell from scripts | missing | ×132 / ×5 | |
-| Area spells never affect their caster | missing | | |
-| Spell crimes attributed to the player | missing | | |
-| No effects applied while menus are open | missing | | |
+| Cast and ExplodeSpell from scripts | partial | ×132 / ×5 | Cast only |
+| Area spells never affect their caster | done | |  |
+| Spell crimes attributed to the player | done | | Assault and murder |
+| No effects applied while menus are open | done | |  |
 | Touch explosions placed at a fraction of actor height | missing | | |
-| Effects recorded per actor for GetEffect / GetSpellEffects | missing | ×32 / ×3 | |
-| AddSpell / RemoveSpell / GetSpell bookkeeping | partial | ×234 / ×91 / ×58 | Recorded per actor; no effect |
+| Effects recorded per actor for GetEffect / GetSpellEffects | done | ×32 / ×3 |  |
+| AddSpell / RemoveSpell / GetSpell bookkeeping | partial | ×234 / ×91 / ×58 | Player spells work; script-added actor spells have no effect |
 | Instances of one base actor share its spell list | missing | | Our lists are per reference |
-| Bought spells from merchants | missing | 97 sellers | |
+| Bought spells from merchants | done | 97 sellers | Unimplemented effects cannot be bought |
 
 ### 9.2 Spellmaking, enchanting, alchemy
 
@@ -540,15 +540,15 @@ Every magic row is **missing** today unless noted: there is no magic runtime, an
 | Spellmaking at a spellmaker | missing | 44 NPCs | |
 | Enchanting: item + filled soul gem + known effects; four types; capacity; chance; service fee | missing | 24 enchanters | |
 | Constant effect needs a strong soul | missing | | |
-| Enchanted item charge; when-used cost reduced by skill; slow recharge | missing | 184 refs with charge | |
+| Enchanted item charge; when-used cost reduced by skill; slow recharge | partial | 184 refs with charge | Charge is per item type, not per item |
 | Recharging with soul gems | missing | | |
-| Scrolls cast once and consumed | missing | 318 scrolls | |
+| Scrolls cast once and consumed | done | 318 scrolls |  |
 | Soul trap into the smallest fitting gem; Azura's Star reusable; no NPC souls | missing | 7 soul gems, 30 placed with souls | |
 | Alchemy with apparatus; visible effects by skill; strength by skill, Int, Luck, quality | missing | 27 APPA | Remastered balance (PLAN.md §5: fix alchemy loops) |
-| Eating ingredients applies their first effect | missing | 133 INGR | |
-| Potions apply at once | missing | 266 ALCH | |
-| Enchantment records | parsed | 796 ENCH | `EnchantmentData` |
-| Potion and ingredient effect lists | parsed | | |
+| Eating ingredients applies their first effect | done | 133 INGR |  |
+| Potions apply at once | done | 266 ALCH |  |
+| Enchantment records | done | 796 ENCH | `EnchantmentData` |
+| Potion and ingredient effect lists | done | |  |
 
 ### 9.3 Magic effects
 
@@ -557,50 +557,50 @@ Effect numbers and counts are from inventory §5 (uses across SPEL, ENCH, ALCH, 
 | Feature | Status | Data use | Notes |
 |---|---|---|---|
 | 0 Water Breathing | missing | 14 | Needs drowning |
-| 1 Swift Swim | missing | 14 | |
-| 2 Water Walking | missing | 11 | |
-| 3 Shield | missing | 35 | |
-| 4–6 Fire, Lightning, Frost Shield | missing | 27 / 28 / 24 | |
+| 1 Swift Swim | done | 14 |  |
+| 2 Water Walking | done | 11 |  |
+| 3 Shield | done | 35 |  |
+| 4–6 Fire, Lightning, Frost Shield | done | 27 / 28 / 24 |  |
 | 7 Burden, 8 Feather | missing | 34 / 21 | Needs encumbrance |
-| 9 Jump | missing | 9 | |
-| 10 Levitate | missing | 26 | |
-| 11 Slow Fall | missing | 7 | Needs fall damage |
-| 12 Lock, 13 Open | missing | 5 / 10 | |
-| 14–16 Fire, Shock, Frost Damage | missing | 71 / 60 / 69 | |
-| 17–21 Drain Attribute, Health, Magicka, Fatigue, Skill | missing | 239 / 43 / 43 / 49 / 70 | |
-| 22–26 Damage Attribute, Health, Magicka, Fatigue, Skill | missing | 104 / 70 / 12 / 39 / 1 | |
-| 27 Poison | missing | 69 | |
-| 28–36 Weakness to Fire, Frost, Shock, Magicka, Common, Blight, Corprus, Poison, Normal Weapons | missing | 17 / 10 / 10 / 7 / 3 / 1 / 2 / 9 / 1 | |
+| 9 Jump | done | 9 |  |
+| 10 Levitate | done | 26 |  |
+| 11 Slow Fall | partial | 7 | Falls slowly; there is no fall damage yet |
+| 12 Lock, 13 Open | done | 5 / 10 |  |
+| 14–16 Fire, Shock, Frost Damage | done | 71 / 60 / 69 |  |
+| 17–21 Drain Attribute, Health, Magicka, Fatigue, Skill | done | 239 / 43 / 43 / 49 / 70 |  |
+| 22–26 Damage Attribute, Health, Magicka, Fatigue, Skill | done | 104 / 70 / 12 / 39 / 1 |  |
+| 27 Poison | done | 69 |  |
+| 28–36 Weakness to Fire, Frost, Shock, Magicka, Common, Blight, Corprus, Poison, Normal Weapons | partial | 17 / 10 / 10 / 7 / 3 / 1 / 2 / 9 / 1 | Elements, magicka and poison |
 | 37–38 Disintegrate Weapon, Armor | missing | 9 / 15 | Needs condition |
 | 39 Invisibility (broken by acting) | missing | 26 | |
 | 40 Chameleon | missing | 36 | |
-| 41 Light | missing | 12 | |
-| 42 Sanctuary | missing | 16 | Remastered: no hit roll, needs a new meaning |
-| 43 Night Eye | missing | 27 | |
-| 44 Charm | missing | 7 | |
-| 45 Paralyze | missing | 59 | |
-| 46 Silence | missing | 15 | |
+| 41 Light | done | 12 |  |
+| 42 Sanctuary | done | 16 | Less damage taken (spec/rules.md §8) |
+| 43 Night Eye | done | 27 |  |
+| 44 Charm | done | 7 |  |
+| 45 Paralyze | done | 59 |  |
+| 46 Silence | done | 15 |  |
 | 47 Blind | missing | 27 | Remastered: no hit roll, needs a new meaning |
 | 48 Sound | missing | 9 | |
-| 49–50 Calm Humanoid, Creature | missing | 4 / 4 | |
-| 51–52 Frenzy Humanoid, Creature | missing | 6 / 4 | |
+| 49–50 Calm Humanoid, Creature | done | 4 / 4 |  |
+| 51–52 Frenzy Humanoid, Creature | done | 6 / 4 |  |
 | 53–54 Demoralize Humanoid, Creature | missing | 11 / 8 | |
 | 55–56 Rally Humanoid, Creature | missing | 6 / 4 | |
-| 57 Dispel | missing | 25 | |
+| 57 Dispel | partial | 25 | Removes all timed effects |
 | 58 Soultrap | missing | 7 | |
 | 59 Telekinesis | missing | 10 | |
-| 60 Mark, 61 Recall | missing | 5 / 6 | Respect DisableTeleporting |
-| 62 Divine, 63 Almsivi Intervention | missing | 3 / 4 | Need marker search |
+| 60 Mark, 61 Recall | done | 5 / 6 |  |
+| 62 Divine, 63 Almsivi Intervention | done | 3 / 4 |  |
 | 64–66 Detect Animal, Enchantment, Key | missing | 14 / 11 / 12 | Need the map; MGEF 64 changed by BM |
 | 67 Spell Absorption | missing | 32 | |
 | 68 Reflect | missing | 51 | |
-| 69–73 Cure Common, Blight, Corprus, Poison, Paralyzation | missing | 29 / 18 / 2 / 22 / 8 | |
-| 74–78 Restore Attribute, Health, Magicka, Fatigue, Skill | missing | 139 / 81 / 22 / 49 / 54 | |
-| 79–82 Fortify Attribute, Health, Magicka, Fatigue | missing | 300 / 32 / 28 / 22 | |
-| 83 Fortify Skill | missing | 414 | Most used effect |
-| 84 Fortify Maximum Magicka | partial | 9 | Folded into starting magicka (`makeCharacter`); not as an effect |
-| 85–89 Absorb Attribute, Health, Magicka, Fatigue, Skill | missing | 47 / 12 / 4 / 9 / 1 | |
-| 90–99 Resist Fire, Frost, Shock, Magicka, Common, Blight, Corprus, Poison, Normal Weapons, Paralysis | missing | 35 / 41 / 29 / 38 / 28 / 8 / 11 / 27 / 10 / 24 | |
+| 69–73 Cure Common, Blight, Corprus, Poison, Paralyzation | partial | 29 / 18 / 2 / 22 / 8 | All but corprus |
+| 74–78 Restore Attribute, Health, Magicka, Fatigue, Skill | done | 139 / 81 / 22 / 49 / 54 |  |
+| 79–82 Fortify Attribute, Health, Magicka, Fatigue | done | 300 / 32 / 28 / 22 |  |
+| 83 Fortify Skill | done | 414 |  |
+| 84 Fortify Maximum Magicka | done | 9 |  |
+| 85–89 Absorb Attribute, Health, Magicka, Fatigue, Skill | done | 47 / 12 / 4 / 9 / 1 |  |
+| 90–99 Resist Fire, Frost, Shock, Magicka, Common, Blight, Corprus, Poison, Normal Weapons, Paralysis | partial | 35 / 41 / 29 / 38 / 28 / 8 / 11 / 27 / 10 / 24 | Elements, magicka, paralysis |
 | 100 Remove Curse | missing | ×0 | Unused by the masters |
 | 101 Turn Undead | missing | 9 | |
 | 102–116 Summon Scamp, Clannfear, Daedroth, Dremora, Ancestral Ghost, Skeletal Minion, Bonewalker, Greater Bonewalker, Bonelord, Winged Twilight, Hunger, Golden Saint, Flame/Frost/Storm Atronach | missing | 2–7 each | Golden saint .kf missing from the archives |

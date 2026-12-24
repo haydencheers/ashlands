@@ -1,4 +1,6 @@
 #include "AshScripts.h"
+#include "AshMagic.h"
+#include "UObject/UObjectIterator.h"
 #include "AshData.h"
 
 #include "AshDoors.h"
@@ -579,6 +581,33 @@ public:
 			if (B && B->actor)
 				for (const std::string& Sp : B->actor->spells)
 					if (FString(UTF8_TO_TCHAR(Sp.c_str())).Equals(Spell, ESearchCase::IgnoreCase)) return 1;
+			return 0;
+		}
+		if (Fn == functionId("Cast") || Fn == functionId("GetSpellEffects") || Fn == functionId("GetEffect"))
+		{
+			UAshMagicSubsystem* Mg = S.GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
+			UAshReferenceComponent* R = S.RefOf(C.self.id);
+			const bool bPlayer = C.self.id == PlayerHandle;
+			if (!Mg || (!R && !bPlayer)) return 0;
+			const FString What = ArgString(Args, 0);
+			if (Fn == functionId("GetSpellEffects")) return Mg->Affected(bPlayer ? nullptr : R, What) ? 1 : 0;
+			if (Fn == functionId("GetEffect"))
+			{
+				const FString Name = What.StartsWith(TEXT("sEffect")) ? What.RightChop(7) : What;
+				for (int32 E = 0; E < 143; ++E)
+					if (FString(UTF8_TO_TCHAR(ash::magic::effectName(E))).Replace(TEXT(" "), TEXT("")).Equals(Name, ESearchCase::IgnoreCase))
+						return Mg->Total(E, bPlayer ? nullptr : R) > 0.f ? 1 : 0;
+				return 0;
+			}
+			const FString Target = ArgString(Args, 1);
+			if (Target.Equals(TEXT("player"), ESearchCase::IgnoreCase)) Mg->ScriptCast(nullptr, What);
+			else
+				for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
+					if (It->GetWorld() == S.GetGameInstance()->GetWorld() && It->BaseId.ToString().Equals(Target, ESearchCase::IgnoreCase))
+					{
+						Mg->ScriptCast(It->GetOwner(), What);
+						break;
+					}
 			return 0;
 		}
 		if (Fn == functionId("ShowRestMenu"))  // beds

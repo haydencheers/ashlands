@@ -1,4 +1,5 @@
 #include "AshDialogue.h"
+#include "AshMagic.h"
 #include "AshCombat.h"
 #include "AshCombatComponent.h"
 #include "ash/combat/Combat.h"
@@ -186,6 +187,7 @@ int32 UAshDialogueSubsystem::Disposition(const UAshReferenceComponent* R) const
 	if (!B || !B->actor) return FMath::Clamp(50 + (Change ? *Change : 0), 0, 100);
 	ash::social::DispositionInput In;
 	In.base = B->actor->stats.disposition + (Change ? *Change : 0);
+	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>()) In.base += FMath::RoundToInt(Mg->Total(ash::magic::fx::Charm, R));
 	In.sameRace = FromUtf8(B->actor->race).Equals(Player.Race, ESearchCase::IgnoreCase);
 	In.personality = Player.Attributes.IsValidIndex(6) ? Player.Attributes[6] : Player.Attribute;
 	In.npcFaction = B->actor->faction;
@@ -399,6 +401,7 @@ void UAshDialogueSubsystem::RefreshServices()
 	TArray<FString> Offered;
 	if (!B->actor->creature) Offered.Add(TEXT("Persuade"));
 	if (B->actor->ai.services & ash::social::kServiceBarterMask) Offered.Add(TEXT("Barter"));
+	if (B->actor->ai.services & ash::social::kServiceSpells) Offered.Add(TEXT("Spells"));
 	if (B->actor->ai.services & ash::social::kServiceTraining) Offered.Add(TEXT("Training"));
 	if (!B->actor->travel.empty()) Offered.Add(TEXT("Travel"));
 	Window->SetServices(Offered);

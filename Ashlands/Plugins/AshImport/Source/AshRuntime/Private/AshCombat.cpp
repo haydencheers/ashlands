@@ -1,4 +1,5 @@
 #include "AshCombat.h"
+#include "AshMagic.h"
 #include "UObject/UObjectIterator.h"
 
 #include "AshFirstPerson.h"
@@ -182,6 +183,7 @@ ash::combat::Stats& UAshCombatSubsystem::PlayerStats()
 void UAshCombatSubsystem::OnCharacterChanged()
 {
 	if (!Player.IsValid()) return;
+	if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>()) Mg->StatsRebuilt();
 	const ash::combat::Stats Old = *Player;
 	Player.Reset();
 	ash::combat::Stats& N = PlayerStats();
@@ -251,7 +253,17 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 	std::vector<std::string> Ids;
 	for (const FString& A : Armor) Ids.push_back(TCHAR_TO_UTF8(*A));
 	const float Rating = D ? ash::combat::armorRating(*D, Wearer, Ids) : 0.f;
-	const float Final = Damage > 0.f ? ash::combat::applyArmor(Damage, Rating) : 0.f;
+	float Shield = 0.f;
+	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
+	{
+		namespace fx = ash::magic::fx;
+		const UAshReferenceComponent* VictimRef = bToPlayer ? nullptr : To->FindComponentByClass<UAshReferenceComponent>();
+		for (const int32 E : {fx::Shield, fx::FireShield, fx::LightningShield, fx::FrostShield}) Shield += Mg->Total(E, VictimRef);
+	}
+	float Final = Damage > 0.f ? ash::combat::applyArmor(Damage, Rating + Shield) : 0.f;
+	// Sanctuary: with no to-hit roll it takes the edge off a blow instead (half its magnitude, in percent).
+	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
+		Final *= 1.f - FMath::Clamp(Mg->Total(ash::magic::fx::Sanctuary, bToPlayer ? nullptr : To->FindComponentByClass<UAshReferenceComponent>()) / 200.f, 0.f, 0.75f);
 	if (V) V->PlayEffect(RefOf(To), HitSound(D, Armor, !Weapon && Final <= 0.f));
 
 	if (bToPlayer) { PlayerTakeHit(From, Final, FatigueDamage); return; }
@@ -267,6 +279,8 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 		// Practice (spec/rules.md): the weapon skill on a hit, the armour skills when hit.
 		if (UAshCharacterSubsystem* C = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>(); C && D)
 			C->UseSkill(ash::combat::weaponSkill(Weapon), 1.f);
+		if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>(); Mg && Weapon && !bKilled)
+			Mg->Strike(To, UTF8_TO_TCHAR(Weapon->id.c_str()));
 	}
 	if (bKilled && bFromPlayer && !Victim->bCreature) CommitCrime(uint8(ash::combat::Crime::Murder), To);
 }
@@ -288,6 +302,31 @@ void UAshCombatSubsystem::PlayerTakeHit(AActor* From, float Damage, float Fatigu
 					break;
 				}
 	if (S.health <= 0.f) PlayerDies();
+}
+
+void UAshCombatSubsystem::HurtPlayer(float Damage)
+{
+	if (bPlayerDead) return;
+	ash::combat::Stats& S = PlayerStats();
+	S.health -= Damage;
+	if (S.health <= 0.f) PlayerDies();
+}
+
+void UAshCombatSubsystem::DeliverSpellDamage(AActor* From, AActor* To, float Damage)
+{
+	UAshCombatComponent* Victim = To ? To->FindComponentByClass<UAshCombatComponent>() : nullptr;
+	if (!Victim || Victim->IsDead()) return;
+	LastEnemy = Victim;
+	EnemyBarTime = 4.f;
+	if (Victim->TakeHit(From, Damage, 0.f, false) && !Victim->bCreature) CommitCrime(uint8(ash::combat::Crime::Murder), To);
+}
+
+void UAshCombatSubsystem::HostileSpell(AActor* Victim)
+{
+	UAshCombatComponent* C = Victim ? Victim->FindComponentByClass<UAshCombatComponent>() : nullptr;
+	if (!C || C->IsDead()) return;
+	if (!C->IsFighting() && !C->bCreature) CommitCrime(uint8(ash::combat::Crime::Assault), Victim);
+	Provoke(Victim);
 }
 
 void UAshCombatSubsystem::PlayerDies()

@@ -80,6 +80,7 @@ public:
 
 private:
 	friend class UAshSaveSubsystem;
+	friend class UAshMagicSubsystem;
 	void ResetVm();
 	void StartStartScripts();
 	// Script locals from a loaded save, applied when the reference's locals are first built.

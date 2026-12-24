@@ -1,0 +1,740 @@
+#include "AshMagic.h"
+
+#include "AshCells.h"
+#include "AshCharacter.h"
+#include "AshCombat.h"
+#include "AshCombatComponent.h"
+#include "AshDoors.h"
+#include "AshInventory.h"
+#include "AshMessages.h"
+#include "AshReference.h"
+#include "AshScripts.h"
+#include "AshSky.h"
+#include "AshUnits.h"
+
+#include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "Engine/OverlapResult.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "UObject/UObjectIterator.h"
+
+#include <algorithm>
+#include <set>
+
+#include "ash/combat/Combat.h"
+#include "ash/esm/WorldDatabase.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogAshMagic, Log, All);
+
+namespace
+{
+namespace fx = ash::magic::fx;
+FString MgF(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
+std::string MgS(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
+const FString kPlayerKey(TEXT("player"));
+constexpr float kFootCm = 30.f;          // spell areas are given in feet
+constexpr float kTouchReach = 260.f;
+constexpr float kBoltSpeed = 1500.f;     // cm/s at MGEF speed 1
+constexpr float kBoltLife = 3.f;
+constexpr int32 kAlchemy = 16;
+constexpr int32 kEnchant = 9;
+constexpr int32 kEnchantOnce = 0, kEnchantStrike = 1, kEnchantUsed = 2, kEnchantConstant = 3;
+constexpr float kChargePerHour = 1.f;    // an item's charge coming back (I)
+const FString kItemPrefix(TEXT("item:"));
+
+// Adds the change in modifiers to the numbers in play.
+void Shift(ash::combat::Stats& S, const ash::magic::Modifiers& Now, const ash::magic::Modifiers& Was)
+{
+	for (int32 I = 0; I < ash::character::AttributeCount; ++I) S.attributes[I] += FMath::RoundToInt(Now.attributes[I]) - FMath::RoundToInt(Was.attributes[I]);
+	for (int32 I = 0; I < ash::character::kSkillCount; ++I) S.skills[I] += FMath::RoundToInt(Now.skills[I]) - FMath::RoundToInt(Was.skills[I]);
+	const float H = Now.health - Was.health, M = Now.magicka - Was.magicka, F = Now.fatigue - Was.fatigue;
+	S.maxHealth = FMath::Max(1.f, S.maxHealth + H);
+	S.maxMagicka = FMath::Max(0.f, S.maxMagicka + M);
+	S.maxFatigue = FMath::Max(0.f, S.maxFatigue + F);
+	// A fortified pool fills with it; losing the bonus never kills.
+	S.health = H > 0 ? S.health + H : FMath::Min(S.health, S.maxHealth);
+	S.magicka = M > 0 ? S.magicka + M : FMath::Min(S.magicka, S.maxMagicka);
+	S.fatigue = F > 0 ? S.fatigue + F : FMath::Min(S.fatigue, S.maxFatigue);
+}
+}  // namespace
+
+UAshMagicSubsystem* UAshMagicSubsystem::Get(const UObject* WorldContext)
+{
+	const UWorld* W = GEngine ? GEngine->GetWorldFromContextObject(WorldContext, EGetWorldErrorMode::ReturnNull) : nullptr;
+	return W && W->GetGameInstance() ? W->GetGameInstance()->GetSubsystem<UAshMagicSubsystem>() : nullptr;
+}
+
+const ash::esm::WorldDatabase* UAshMagicSubsystem::Db() const
+{
+	const UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	return S ? S->World() : nullptr;
+}
+
+void UAshMagicSubsystem::Say(const FString& Text) const
+{
+	UE_LOG(LogAshMagic, Display, TEXT("%s"), *Text);
+	if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(Text);
+}
+
+bool UAshMagicSubsystem::Works(const std::vector<ash::esm::MagicEffect>& Effects)
+{
+	for (const ash::esm::MagicEffect& E : Effects)
+	{
+		const int32 I = E.effect;
+		const bool bNone = I < 0 || I == fx::WaterBreathing || I == fx::Burden || I == fx::Feather || I == fx::Invisibility || I == fx::Chameleon
+			|| (I > fx::Sanctuary && I < fx::Light) || (I > fx::FrenzyCreature && I < fx::Dispel) || (I > fx::Dispel && I < fx::Mark)
+			|| (I > fx::AlmsiviIntervention && I < fx::CureCommon) || I == fx::CureCorprus || I > fx::ResistParalysis;
+		if (!bNone) return true;
+	}
+	return false;
+}
+
+// ---- What is known ----
+
+TArray<FString> UAshMagicSubsystem::KnownSpells() const
+{
+	TArray<FString> Out;
+	const ash::esm::WorldDatabase* D = Db();
+	UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
+	const UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	if (!D || !Ch || !S) return Out;
+	for (const std::string& Id : Ch->Pc().spells) Out.AddUnique(MgF(Id).ToLower());
+	if (const TSet<FString>* Added = S->SpellsAdded.Find(kPlayerKey))
+		for (const FString& Id : *Added) Out.AddUnique(Id.ToLower());
+	if (const TSet<FString>* Removed = S->SpellsRemoved.Find(kPlayerKey))
+		for (const FString& Id : *Removed) Out.Remove(Id.ToLower());
+	return Out;
+}
+
+bool UAshMagicSubsystem::Knows(const FString& Id) const { return KnownSpells().Contains(Id.ToLower()); }
+
+void UAshMagicSubsystem::Learn(const FString& Id)
+{
+	if (UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>())
+	{
+		S->SpellsAdded.FindOrAdd(kPlayerKey).Add(Id.ToLower());
+		S->SpellsRemoved.FindOrAdd(kPlayerKey).Remove(Id.ToLower());
+	}
+}
+
+// ---- State ----
+
+UAshMagicSubsystem::FState& UAshMagicSubsystem::StateOf(UAshReferenceComponent* Ref)
+{
+	FState& State = States.FindOrAdd(Ref ? Ref->Key() : kPlayerKey);
+	State.Ref = Ref;
+	const ash::esm::WorldDatabase* D = Db();
+	if (Ref && !State.bInnate && D)
+	{
+		State.bInnate = true;
+		if (const ash::esm::BaseObject* B = D->findBase(MgS(Ref->BaseId.ToString())); B && B->actor)
+			for (const std::string& Id : B->actor->spells)
+				if (const ash::esm::SpellData* Sp = D->findSpell(Id); Sp && Sp->type != ash::magic::kSpell && Sp->type != ash::magic::kPower)
+					State.Effects.add(Id, Sp->effects, ash::magic::kRangeSelf, [this] { return Random(); }, true, false);
+	}
+	return State;
+}
+
+// Abilities and diseases work for as long as they are known.
+void UAshMagicSubsystem::UpdateInnate()
+{
+	const ash::esm::WorldDatabase* D = Db();
+	if (!D) return;
+	FState& Me = StateOf(nullptr);
+	std::set<std::string> Have;
+	for (const FString& Id : KnownSpells())
+	{
+		const ash::esm::SpellData* Sp = D->findSpell(MgS(Id));
+		if (!Sp || Sp->type == ash::magic::kSpell || Sp->type == ash::magic::kPower) continue;
+		const std::string Source = "innate:" + MgS(Id);
+		Have.insert(Source);
+		if (!Me.Effects.hasSource(Source))
+			Me.Effects.add(Source, Sp->effects, ash::magic::kRangeSelf, [this] { return Random(); }, true, false);
+	}
+	if (const UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>())
+		for (const auto& [Slot, Id] : Inv->Equipped)
+		{
+			const ash::esm::EnchantmentData* En = EnchantmentOf(Id);
+			if (!En || En->type != kEnchantConstant) continue;
+			const std::string Source = "innate:" + MgS(Id.ToLower());
+			Have.insert(Source);
+			if (!Me.Effects.hasSource(Source))
+				Me.Effects.add(Source, En->effects, ash::magic::kRangeSelf, [this] { return Random(); }, true, false);
+		}
+	auto& List = Me.Effects.list;
+	List.erase(std::remove_if(List.begin(), List.end(), [&Have](const ash::magic::Active& A)
+		{ return A.source.rfind("innate:", 0) == 0 && !Have.count(A.source); }), List.end());
+}
+
+float UAshMagicSubsystem::Total(int32 Effect, const UAshReferenceComponent* Ref) const
+{
+	const FState* S = States.Find(Ref ? Ref->Key() : kPlayerKey);
+	return S ? S->Effects.total(Effect) : 0.f;
+}
+
+TArray<FString> UAshMagicSubsystem::Describe() const
+{
+	TArray<FString> Out;
+	if (const FState* S = States.Find(kPlayerKey))
+		for (const ash::magic::Active& A : S->Effects.list)
+		{
+			FString Line = UTF8_TO_TCHAR(ash::magic::effectName(A.effect));
+			const bool bAttribute = A.effect == fx::FortifyAttribute || A.effect == fx::DrainAttribute || A.effect == fx::DamageAttribute || A.effect == fx::RestoreAttribute;
+			if (A.arg >= 0 && bAttribute) Line += FString::Printf(TEXT(" (%s)"), UTF8_TO_TCHAR(ash::character::attributeName(A.arg)));
+			else if (A.arg >= 0 && A.arg < ash::character::kSkillCount) Line += FString::Printf(TEXT(" (%s)"), UTF8_TO_TCHAR(ash::character::skillName(A.arg)));
+			if (A.magnitude > 1.f) Line += FString::Printf(TEXT(" %d"), FMath::RoundToInt(A.magnitude));
+			if (!A.constant) Line += FString::Printf(TEXT(" (%d s)"), FMath::CeilToInt(A.remaining));
+			Out.Add(Line);
+		}
+	return Out;
+}
+
+void UAshMagicSubsystem::Clear()
+{
+	States.Reset();
+	for (const FAshBolt& B : Bolts)
+		if (B.Actor) B.Actor->Destroy();
+	Bolts.Reset();
+	Move = {};
+	PowerUsedAt.Reset();
+	ChargeUsed.Reset();
+	ChargedAt = -1.f;
+	MarkMap.Reset();
+	InnateIn = 0.f;
+}
+
+// ---- Time ----
+
+void UAshMagicSubsystem::Apply(const FString& Key, FState& State, float DeltaTime)
+{
+	UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
+	if (!Cb) return;
+	const ash::magic::Pulse P = State.Effects.tick(DeltaTime);
+	const ash::magic::Modifiers Now = State.Effects.modifiers();
+	UAshCombatComponent* Actor = nullptr;
+	if (Key != kPlayerKey)
+	{
+		UAshReferenceComponent* R = State.Ref.Get();
+		Actor = R && R->GetOwner() ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+		if (!Actor || Actor->IsDead()) return;
+	}
+	else if (Cb->IsPlayerDead()) return;
+	ash::combat::Stats& S = Actor ? Actor->GetStats() : Cb->PlayerStats();
+	Shift(S, Now, State.Applied);
+	State.Applied = Now;
+
+	S.magicka = FMath::Clamp(S.magicka + P.magicka, 0.f, FMath::Max(S.maxMagicka, S.magicka));
+	S.fatigue = FMath::Clamp(S.fatigue + P.fatigue, 0.f, FMath::Max(S.maxFatigue, S.fatigue));
+	if (P.health > 0.f) S.health = FMath::Min(S.health + P.health, FMath::Max(S.maxHealth, S.health));
+	// What was absorbed goes to the player, the only one who casts.
+	if (Actor && (P.healthToCaster > 0.f || P.magickaToCaster > 0.f || P.fatigueToCaster > 0.f))
+	{
+		ash::combat::Stats& Mine = Cb->PlayerStats();
+		Mine.health = FMath::Min(Mine.health + P.healthToCaster, Mine.maxHealth);
+		Mine.magicka = FMath::Min(Mine.magicka + P.magickaToCaster, Mine.maxMagicka);
+		Mine.fatigue = FMath::Min(Mine.fatigue + P.fatigueToCaster, Mine.maxFatigue);
+	}
+	if (P.health < 0.f)
+	{
+		if (!Actor) Cb->HurtPlayer(-P.health);
+		else { State.PendingDamage -= P.health; }
+	}
+	if (Actor)
+	{
+		State.PendingFor += DeltaTime;
+		bool bStill = false;
+		for (const ash::magic::Active& A : State.Effects.list) bStill |= !A.constant;
+		if (State.PendingDamage > 0.f && (State.PendingFor >= 0.5f || !bStill))
+		{
+			APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController();
+			const float Damage = State.PendingDamage;
+			State.PendingDamage = 0.f;
+			State.PendingFor = 0.f;
+			Cb->DeliverSpellDamage(PC ? PC->GetPawn() : nullptr, Actor->GetOwner(), Damage);
+		}
+		// Paralysis stops them where they stand.
+		Actor->GetOwner()->CustomTimeDilation = State.Effects.has(fx::Paralyze) ? 0.f : 1.f;
+	}
+}
+
+void UAshMagicSubsystem::Tick(float DeltaTime)
+{
+	UWorld* W = GetGameInstance()->GetWorld();
+	APlayerController* PC = W && W->HasBegunPlay() ? W->GetFirstPlayerController() : nullptr;
+	UAshScriptSubsystem* Scripts = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	if (!PC || !PC->GetPawn() || !Scripts || Scripts->IsMenuMode() || !Db()) return;  // nothing moves in menus
+	if (const UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>())
+	{
+		const float Now = Clock->GetElapsedHours(), Back = ChargedAt < 0.f ? 0.f : FMath::Max(0.f, Now - ChargedAt) * kChargePerHour;
+		ChargedAt = Now;
+		for (auto It = ChargeUsed.CreateIterator(); It; ++It)
+			if ((It.Value() -= Back) <= 0.f) It.RemoveCurrent();
+	}
+	InnateIn -= DeltaTime;
+	if (InnateIn <= 0.f) { InnateIn = 1.f; UpdateInnate(); }
+	TArray<FString> Keys;
+	States.GetKeys(Keys);
+	for (const FString& Key : Keys)
+		if (FState* S = States.Find(Key)) Apply(Key, *S, DeltaTime);
+	UpdateMovement();
+
+	for (int32 I = Bolts.Num() - 1; I >= 0; --I)
+	{
+		FAshBolt& B = Bolts[I];
+		if (!B.Actor || B.Actor->GetWorld() != W) { Bolts.RemoveAt(I); continue; }
+		const FVector From = B.Actor->GetActorLocation(), To = From + B.Velocity * DeltaTime;
+		B.Age += DeltaTime;
+		FHitResult Hit;
+		FCollisionQueryParams Q(TEXT("AshBolt"), false, PC->GetPawn());
+		Q.AddIgnoredActor(B.Actor);
+		const bool bHit = W->SweepSingleByChannel(Hit, From, To, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(15.f), Q);
+		if (!bHit && B.Age < kBoltLife) { B.Actor->SetActorLocation(To); continue; }
+		const FAshBolt Done = B;
+		Bolts.RemoveAt(I);
+		if (bHit) Burst(Hit.ImpactPoint, Hit.GetActor(), Done.Effects, Done.Source);
+		Done.Actor->Destroy();
+	}
+}
+
+void UAshMagicSubsystem::UpdateMovement()
+{
+	FAshMagicMovement M;
+	if (const FState* S = States.Find(kPlayerKey))
+	{
+		const ash::magic::Effects& E = S->Effects;
+		M.Swim = 1.f + E.total(fx::SwiftSwim) / 100.f;
+		M.Jump = 1.f + E.total(fx::Jump) / 50.f;
+		M.bLevitate = E.has(fx::Levitate);
+		M.Speed = M.bLevitate ? FMath::Clamp(0.5f + E.total(fx::Levitate) / 50.f, 0.5f, 3.f) : 1.f;
+		M.bWaterWalk = E.has(fx::WaterWalking);
+		M.bSlowFall = E.has(fx::SlowFall);
+		M.bParalyzed = E.has(fx::Paralyze);
+		M.NightEye = E.total(fx::NightEye);
+		M.Light = E.total(fx::Light);
+	}
+	Move = M;
+}
+
+// ---- Arriving ----
+
+void UAshMagicSubsystem::AffectSelf(const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source)
+{
+	FState& Me = StateOf(nullptr);
+	for (const ash::esm::MagicEffect& E : Effects)
+		if (E.range == ash::magic::kRangeSelf && E.effect >= fx::CureCommon && E.effect <= fx::CureParalyze) Cure(E.effect);
+		else if (E.range == ash::magic::kRangeSelf && (E.effect == fx::Mark || E.effect == fx::Recall || E.effect == fx::DivineIntervention || E.effect == fx::AlmsiviIntervention))
+		{
+			Teleport(E.effect);
+		}
+		else if (E.range == ash::magic::kRangeSelf && E.effect == fx::Dispel)
+		{
+			auto& L = Me.Effects.list;
+			L.erase(std::remove_if(L.begin(), L.end(), [](const ash::magic::Active& A) { return !A.constant; }), L.end());
+		}
+	Me.Effects.add(MgS(Source), Effects, ash::magic::kRangeSelf, [this] { return Random(); });
+}
+
+void UAshMagicSubsystem::Affect(AActor* Target, const std::vector<ash::esm::MagicEffect>& Effects, int32 Range, const FString& Source)
+{
+	UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
+	UAshReferenceComponent* R = Target ? Target->FindComponentByClass<UAshReferenceComponent>() : nullptr;
+	if (!Cb || !R) return;
+	// Locks: doors.
+	if (UAshDoorComponent* Door = Target->FindComponentByClass<UAshDoorComponent>())
+		for (const ash::esm::MagicEffect& E : Effects)
+		{
+			if (E.range != Range) continue;
+			if (E.effect == fx::Open && Door->IsLocked())
+			{
+				if (E.magnitudeMax >= Door->LockLevel) { Door->SetLock(0); Say(TEXT("The lock opens.")); }
+				else Say(TEXT("The lock is too strong."));
+			}
+			else if (E.effect == fx::Lock) { Door->SetLock(FMath::Max(Door->LockLevel, E.magnitudeMax)); Say(TEXT("The door locks.")); }
+		}
+	UAshCombatComponent* Actor = Target->FindComponentByClass<UAshCombatComponent>();
+	if (!Actor || Actor->IsDead()) return;
+	StateOf(R).Effects.add(MgS(Source), Effects, Range, [this] { return Random(); });
+	bool bHostile = false, bCalm = false, bFrenzy = false;
+	for (const ash::esm::MagicEffect& E : Effects)
+		if (E.range == Range)
+		{
+			bHostile |= ash::magic::harmful(E.effect);
+			bCalm |= E.effect == fx::CalmHumanoid || E.effect == fx::CalmCreature;
+			bFrenzy |= E.effect == fx::FrenzyHumanoid || E.effect == fx::FrenzyCreature;
+		}
+	if (bHostile) Cb->HostileSpell(Target);
+	if (bCalm) Actor->StopCombat();
+	if (bFrenzy) Cb->Provoke(Target);
+}
+
+void UAshMagicSubsystem::Touch(const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source)
+{
+	UWorld* W = GetGameInstance()->GetWorld();
+	APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+	if (!PC || !PC->GetPawn()) return;
+	FVector Eye;
+	FRotator Look;
+	PC->GetPlayerViewPoint(Eye, Look);
+	FHitResult Hit;
+	const FCollisionQueryParams Q(TEXT("AshTouch"), false, PC->GetPawn());
+	if (W->SweepSingleByChannel(Hit, Eye, Eye + Look.Vector() * kTouchReach, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(20.f), Q))
+		Affect(Hit.GetActor(), Effects, ash::magic::kRangeTouch, Source);
+}
+
+void UAshMagicSubsystem::Launch(const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source)
+{
+	UWorld* W = GetGameInstance()->GetWorld();
+	APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+	const ash::esm::WorldDatabase* D = Db();
+	if (!PC || !D) return;
+	FVector Eye;
+	FRotator Look;
+	PC->GetPlayerViewPoint(Eye, Look);
+	FLinearColor Colour(0.6f, 0.7f, 1.f);
+	float Speed = 1.f;
+	for (const ash::esm::MagicEffect& E : Effects)
+		if (E.range == ash::magic::kRangeTarget && E.effect >= 0 && size_t(E.effect) < D->magicEffects().size())
+		{
+			const ash::esm::MagicEffectData& Info = D->magicEffects()[size_t(E.effect)];
+			Colour = FLinearColor(Info.red / 255.f, Info.green / 255.f, Info.blue / 255.f);
+			Speed = Info.speed > 0.f ? Info.speed : 1.f;
+			break;
+		}
+	FAshBolt Bolt;
+	AActor* A = W->SpawnActor<AActor>();
+	UStaticMeshComponent* Ball = NewObject<UStaticMeshComponent>(A);
+	Ball->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+	Ball->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Ball->SetWorldScale3D(FVector(0.12f));
+	Ball->SetCastShadow(false);
+	A->SetRootComponent(Ball);
+	Ball->RegisterComponent();
+	// An unlit engine material, so the bolt shows its school's colour in the dark.
+	if (UMaterialInterface* Unlit = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineDebugMaterials/LevelColorationUnlitMaterial.LevelColorationUnlitMaterial")))
+		Ball->SetMaterial(0, Unlit);
+	if (UMaterialInstanceDynamic* Mid = Ball->CreateAndSetMaterialInstanceDynamic(0)) Mid->SetVectorParameterValue(TEXT("Color"), Colour * 4.f);
+	UPointLightComponent* Glow = NewObject<UPointLightComponent>(A);
+	Glow->SetLightColor(Colour);
+	Glow->SetIntensity(3000.f);
+	Glow->SetAttenuationRadius(500.f);
+	Glow->SetupAttachment(Ball);
+	Glow->RegisterComponent();
+	A->SetActorLocation(Eye + Look.Vector() * 60.f - FVector(0, 0, 15.f));
+	Bolt.Actor = A;
+	Bolt.Velocity = Look.Vector() * kBoltSpeed * Speed;
+	Bolt.Effects = Effects;
+	Bolt.Source = Source;
+	Bolts.Add(MoveTemp(Bolt));
+}
+
+void UAshMagicSubsystem::Burst(const FVector& At, AActor* Hit, const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source)
+{
+	TSet<AActor*> Targets;
+	if (Hit) Targets.Add(Hit);
+	int32 Area = 0;
+	for (const ash::esm::MagicEffect& E : Effects)
+		if (E.range == ash::magic::kRangeTarget) Area = FMath::Max(Area, int32(E.area));
+	UWorld* W = GetGameInstance()->GetWorld();
+	if (Area > 0 && W)
+	{
+		APlayerController* PC = W->GetFirstPlayerController();
+		for (TObjectIterator<UAshCombatComponent> It; It; ++It)  // never the caster
+			if (It->GetWorld() == W && It->GetOwner() && (!PC || It->GetOwner() != PC->GetPawn()) &&
+				FVector::Dist(It->GetOwner()->GetActorLocation(), At) <= Area * kFootCm)
+				Targets.Add(It->GetOwner());
+	}
+	for (AActor* T : Targets) Affect(T, Effects, ash::magic::kRangeTarget, Source);
+}
+
+// ---- Teleports ----
+
+void UAshMagicSubsystem::Teleport(int32 Effect)
+{
+	UWorld* W = GetGameInstance()->GetWorld();
+	APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+	UAshTravelSubsystem* Travel = GetGameInstance()->GetSubsystem<UAshTravelSubsystem>();
+	const ash::esm::WorldDatabase* D = Db();
+	if (!PC || !PC->GetPawn() || !Travel || !D) return;
+	const bool bInterior = !FAshCellBuilder::UrlCell(W).IsEmpty();
+	if (Effect == fx::Mark)
+	{
+		MarkMap = bInterior ? FAshCellBuilder::InteriorMap(FAshCellBuilder::UrlCell(W)) : FAshCellBuilder::ExteriorMap();
+		MarkLocation = PC->GetPawn()->GetActorLocation();
+		Say(TEXT("You mark this place."));
+		return;
+	}
+	if (Effect == fx::Recall)
+	{
+		if (MarkMap.IsEmpty()) { Say(TEXT("You have marked no place.")); return; }
+		Travel->Journey(PC, MarkMap, FTransform(PC->GetControlRotation(), MarkLocation), TEXT("Recall"));
+		return;
+	}
+	// Intervention: the nearest marker of its kind in the outdoor world.
+	const std::string Marker = Effect == fx::DivineIntervention ? "divinemarker" : "templemarker";
+	const FVector Here = PC->GetPawn()->GetActorLocation();
+	const std::array<float, 3> From{float(Here.X / AshConvert::DefaultUnitScale), float(-Here.Y / AshConvert::DefaultUnitScale), 0.f};
+	const ash::esm::CellRef* Best = nullptr;
+	float BestDist = 0.f;
+	for (const auto& [Grid, Cell] : D->exteriors())
+		for (const auto& Placed : Cell.refs)
+			if (ash::esm::toLowerAscii(Placed.ref.baseId) == Marker)
+			{
+				const float Dx = Placed.ref.pos[0] - From[0], Dy = Placed.ref.pos[1] - From[1];
+				const float Dist = bInterior ? 0.f : Dx * Dx + Dy * Dy;  // indoors there is no map position to go by
+				if (!Best || Dist < BestDist) { Best = &Placed.ref; BestDist = Dist; }
+			}
+	if (!Best) { Say(TEXT("Nothing answers.")); return; }
+	ash::esm::DoorDestination To;
+	To.pos = Best->pos;
+	To.rot = Best->rot;
+	Travel->Journey(PC, FAshCellBuilder::ExteriorMap(), FAshCellBuilder::DoorArrival(To), TEXT("Intervention"));
+}
+
+void UAshMagicSubsystem::Cure(int32 Effect)
+{
+	const ash::esm::WorldDatabase* D = Db();
+	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	if (!D || !S) return;
+	FState& Me = StateOf(nullptr);
+	auto& List = Me.Effects.list;
+	const auto Drop = [&List](int32 What)
+	{
+		List.erase(std::remove_if(List.begin(), List.end(), [What](const ash::magic::Active& A) { return !A.constant && A.effect == What; }), List.end());
+	};
+	if (Effect == fx::CurePoison) { Drop(fx::Poison); return; }
+	if (Effect == fx::CureParalyze) { Drop(fx::Paralyze); return; }
+	const int32 Kind = Effect == fx::CureCommon ? ash::magic::kDisease : Effect == fx::CureBlight ? ash::magic::kBlight : -1;
+	for (const FString& Id : KnownSpells())
+		if (const ash::esm::SpellData* Sp = D->findSpell(MgS(Id)); Sp && Sp->type == Kind)
+		{
+			S->SpellsRemoved.FindOrAdd(kPlayerKey).Add(Id);
+			S->SpellsAdded.FindOrAdd(kPlayerKey).Remove(Id);
+		}
+	InnateIn = 0.f;
+}
+
+// ---- Enchanted things ----
+
+const ash::esm::EnchantmentData* UAshMagicSubsystem::EnchantmentOf(const FString& ItemId) const
+{
+	const ash::esm::WorldDatabase* D = Db();
+	const ash::esm::BaseObject* B = D ? D->findItem(MgS(ItemId)) : nullptr;
+	return B && B->item && !B->item->enchantment.empty() ? D->findEnchantment(B->item->enchantment) : nullptr;
+}
+
+bool UAshMagicSubsystem::IsScroll(const FString& ItemId) const
+{
+	const ash::esm::EnchantmentData* En = EnchantmentOf(ItemId);
+	return En && En->type == kEnchantOnce;
+}
+
+float UAshMagicSubsystem::ChargeLeft(const FString& ItemId) const
+{
+	const ash::esm::EnchantmentData* En = EnchantmentOf(ItemId);
+	return En ? FMath::Max(0.f, float(En->charge) - ChargeUsed.FindRef(ItemId.ToLower())) : 0.f;
+}
+
+bool UAshMagicSubsystem::SpendCharge(const FString& ItemId, const ash::esm::EnchantmentData& Ench)
+{
+	// A practised enchanter draws less.
+	UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
+	const int32 Skill = Ch ? Ch->Pc().skills[kEnchant] : 0;
+	const float Cost = FMath::Max(1.f, float(Ench.cost) * (110 - FMath::Min(Skill, 100)) / 100.f);
+	if (ChargeLeft(ItemId) < Cost) return false;
+	ChargeUsed.FindOrAdd(ItemId.ToLower()) += Cost;
+	return true;
+}
+
+TArray<FString> UAshMagicSubsystem::CastableItems() const
+{
+	TArray<FString> Out;
+	UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	if (!Inv) return Out;
+	for (const ash::items::ItemStack& S : Inv->PlayerInventory().stacks())
+	{
+		const FString Id = MgF(S.id).ToLower();
+		const ash::esm::EnchantmentData* En = S.count > 0 ? EnchantmentOf(Id) : nullptr;
+		if (En && (En->type == kEnchantOnce || En->type == kEnchantUsed)) Out.AddUnique(Id);
+	}
+	return Out;
+}
+
+void UAshMagicSubsystem::Deliver(const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source)
+{
+	bool bTouch = false, bTarget = false;
+	for (const ash::esm::MagicEffect& E : Effects)
+	{
+		bTouch |= E.range == ash::magic::kRangeTouch;
+		bTarget |= E.range == ash::magic::kRangeTarget;
+	}
+	AffectSelf(Effects, Source);
+	if (bTouch) Touch(Effects, Source);
+	if (bTarget) Launch(Effects, Source);
+}
+
+bool UAshMagicSubsystem::UseScroll(const FString& ItemId)
+{
+	const ash::esm::EnchantmentData* En = EnchantmentOf(ItemId);
+	UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	const UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
+	if (!En || En->type != kEnchantOnce || !Inv || !Ch || !Ch->Controls.bMagic || Total(fx::Paralyze) > 0.f) return false;
+	if (!Inv->PlayerInventory().remove(MgS(ItemId.ToLower()), 1)) return false;
+	Say(FString::Printf(TEXT("You read the %s."), *Inv->DisplayName(ItemId)));
+	Deliver(En->effects, ItemId.ToLower());
+	return true;
+}
+
+void UAshMagicSubsystem::Strike(AActor* Victim, const FString& WeaponId)
+{
+	const ash::esm::EnchantmentData* En = EnchantmentOf(WeaponId);
+	if (!En || En->type != kEnchantStrike || !SpendCharge(WeaponId, *En)) return;
+	const FString Source = WeaponId.ToLower();
+	AffectSelf(En->effects, Source);
+	Affect(Victim, En->effects, ash::magic::kRangeTouch, Source);
+	Affect(Victim, En->effects, ash::magic::kRangeTarget, Source);
+}
+
+// ---- Scripts ----
+
+void UAshMagicSubsystem::ScriptCast(AActor* Target, const FString& SpellId)
+{
+	const ash::esm::WorldDatabase* D = Db();
+	const ash::esm::SpellData* Sp = D ? D->findSpell(MgS(SpellId)) : nullptr;
+	if (!Sp) return;
+	std::vector<ash::esm::MagicEffect> Effects = Sp->effects;
+	for (ash::esm::MagicEffect& E : Effects) E.range = ash::magic::kRangeSelf;  // it lands where the script says
+	if (!Target) AffectSelf(Effects, SpellId.ToLower());
+	else Affect(Target, Effects, ash::magic::kRangeSelf, SpellId.ToLower());
+}
+
+bool UAshMagicSubsystem::Affected(const UAshReferenceComponent* Ref, const FString& SpellId) const
+{
+	const FState* S = States.Find(Ref ? Ref->Key() : kPlayerKey);
+	const std::string Id = MgS(SpellId.ToLower());
+	return S && (S->Effects.hasSource(Id) || S->Effects.hasSource("innate:" + Id));
+}
+
+// ---- Casting and consuming ----
+
+bool UAshMagicSubsystem::Cast()
+{
+	const ash::esm::WorldDatabase* D = Db();
+	UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
+	UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
+	UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>();
+	const UAshScriptSubsystem* Scripts = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	if (!D || !Cb || !Ch || !Clock || !Scripts || Scripts->IsMenuMode() || Cb->IsPlayerDead() || !Ch->Controls.bMagic) return false;
+	if (Selected.StartsWith(kItemPrefix))
+	{
+		const FString Item = Selected.RightChop(kItemPrefix.Len());
+		UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+		const ash::esm::EnchantmentData* En = EnchantmentOf(Item);
+		if (!Inv || !En || Inv->PlayerInventory().count(MgS(Item)) <= 0) { Say(TEXT("You no longer have it.")); return false; }
+		if (En->type == kEnchantOnce) return UseScroll(Item);
+		if (Total(fx::Paralyze) > 0.f) return false;
+		if (!SpendCharge(Item, *En)) { Say(FString::Printf(TEXT("The %s is out of charge."), *Inv->DisplayName(Item))); return false; }
+		Ch->UseSkill(kEnchant, 1.f);
+		UE_LOG(LogAshMagic, Display, TEXT("Cast from %s, charge left %.0f"), *Item, ChargeLeft(Item));
+		Deliver(En->effects, Item);
+		return true;
+	}
+	const ash::esm::SpellData* Sp = Selected.IsEmpty() ? nullptr : D->findSpell(MgS(Selected));
+	if (!Sp || !Knows(Selected)) { Say(TEXT("No spell is ready. Press M to choose one.")); return false; }
+	if (Total(fx::Paralyze) > 0.f) return false;
+	const int32 School = ash::magic::schoolSkill(ash::magic::schoolOf(*D, Sp->effects));
+	ash::combat::Stats& S = Cb->PlayerStats();
+	const int32 Cost = ash::magic::castCost(*D, *Sp, S.skills[School]);
+	const FString Name = MgF(Sp->name.empty() ? Sp->id : Sp->name);
+	if (Sp->type == ash::magic::kPower)
+	{
+		if (const float* Used = PowerUsedAt.Find(Selected); Used && Clock->GetElapsedHours() - *Used < 24.f)
+		{
+			Say(FString::Printf(TEXT("%s can be used once a day."), *Name));
+			return false;
+		}
+		PowerUsedAt.Add(Selected, Clock->GetElapsedHours());
+	}
+	else
+	{
+		if (Total(fx::Silence) > 0.f) { Say(TEXT("You are silenced.")); return false; }
+		if (S.magicka < Cost) { Say(TEXT("You do not have enough magicka.")); return false; }
+		S.magicka -= Cost;
+		Ch->UseSkill(School, 1.f);
+	}
+	UE_LOG(LogAshMagic, Display, TEXT("Cast %s for %d magicka"), *Name, Cost);
+	Deliver(Sp->effects, Selected);
+	return true;
+}
+
+bool UAshMagicSubsystem::Consume(const FString& ItemId)
+{
+	const ash::esm::WorldDatabase* D = Db();
+	UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
+	const ash::esm::BaseObject* B = D ? D->findItem(MgS(ItemId)) : nullptr;
+	if (!Inv || !Ch || !B || (!B->potion && !B->ingredient)) return false;
+	if (!Inv->PlayerInventory().remove(B->id, 1)) return false;
+	const FString Name = MgF(B->name.empty() ? B->id : B->name);
+	if (B->potion)
+	{
+		AffectSelf(B->potion->effects, ItemId.ToLower());
+		Say(FString::Printf(TEXT("You drink the %s."), *Name));
+		return true;
+	}
+	// Eating an ingredient gives a taste of its first effect (I): stronger and longer for an alchemist.
+	std::vector<ash::esm::MagicEffect> Taste;
+	if (B->ingredient->effects[0] >= 0)
+	{
+		const int32 Skill = Ch->Pc().skills[kAlchemy];
+		ash::esm::MagicEffect E;
+		E.effect = int16(B->ingredient->effects[0]);
+		E.skill = int8(B->ingredient->skills[0]);
+		E.attribute = int8(B->ingredient->attributes[0]);
+		E.magnitudeMin = E.magnitudeMax = 1 + Skill / 20;
+		E.duration = 10 + Skill / 5;
+		Taste.push_back(E);
+		AffectSelf(Taste, ItemId.ToLower());
+	}
+	Say(Taste.empty() ? FString::Printf(TEXT("You eat the %s."), *Name)
+		: FString::Printf(TEXT("You eat the %s: %s."), *Name, UTF8_TO_TCHAR(ash::magic::effectName(Taste[0].effect))));
+	Ch->UseSkill(kAlchemy, 0.5f);
+	return true;
+}
+
+// Ash.Cast [spell id], Ash.Learn <spell id>, Ash.Effects, Ash.Consume <item id> (tests).
+static FAutoConsoleCommandWithWorldAndArgs GAshCastCmd(TEXT("Ash.Cast"), TEXT("Ash.Cast [spell id]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		if (UAshMagicSubsystem* M = UAshMagicSubsystem::Get(W))
+		{
+			if (A.Num()) M->Select(FString::Join(A, TEXT(" ")));
+			M->Cast();
+		}
+	}));
+static FAutoConsoleCommandWithWorldAndArgs GAshLearnCmd(TEXT("Ash.Learn"), TEXT("Ash.Learn <spell id>"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		if (UAshMagicSubsystem* M = UAshMagicSubsystem::Get(W); M && A.Num()) M->Learn(FString::Join(A, TEXT(" ")));
+	}));
+static FAutoConsoleCommandWithWorldAndArgs GAshEffectsCmd(TEXT("Ash.Effects"), TEXT("Ash.Effects: what the player is under"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* W)
+	{
+		UAshMagicSubsystem* M = UAshMagicSubsystem::Get(W);
+		UAshCombatSubsystem* C = UAshCombatSubsystem::Get(W);
+		if (!M || !C) return;
+		const ash::combat::Stats& S = C->PlayerStats();
+		UE_LOG(LogAshMagic, Display, TEXT("Health %.0f/%.0f, magicka %.0f/%.0f, fatigue %.0f/%.0f | %s"), S.health, S.maxHealth, S.magicka, S.maxMagicka,
+			S.fatigue, S.maxFatigue, *FString::Join(M->Describe(), TEXT(", ")));
+	}));
+static FAutoConsoleCommandWithWorldAndArgs GAshConsumeCmd(TEXT("Ash.Consume"), TEXT("Ash.Consume <item id>"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		if (UAshMagicSubsystem* M = UAshMagicSubsystem::Get(W); M && A.Num()) M->Consume(FString::Join(A, TEXT(" ")));
+	}));

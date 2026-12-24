@@ -9,6 +9,7 @@
 #include "AshDoors.h"
 #include "AshInventory.h"
 #include "AshServices.h"
+#include "AshMagic.h"
 #include "AshMessages.h"
 #include "AshReference.h"
 #include "AshScripts.h"
@@ -42,7 +43,7 @@ static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinu
 namespace
 {
 constexpr uint32 kSaveMagic = 0x56534841;  // "AHSV"
-constexpr int32 kSaveVersion = 3;  // 3 adds factions, level-ups and merchants; 2 is still read
+constexpr int32 kSaveVersion = 4;  // 3 added factions, level-ups, merchants; 4 magic. 2 and on are read
 constexpr int32 kSaveAutosaveSlots = 3;
 constexpr float kSaveDoorGapSeconds = 60.f;  // no door autosave sooner than this after the last one
 
@@ -72,6 +73,14 @@ struct FAshSavedScript
 FArchive& operator<<(FArchive& A, FAshSavedLocals& L) { return A << L.Shorts << L.Longs << L.Floats; }
 FArchive& operator<<(FArchive& A, FAshSavedScript& S) { return A << S.Id << S.Target << S.bActive << S.Locals; }
 FArchive& operator<<(FArchive& A, FAshJournalEntry& E) { return A << E.Quest << E.Index << E.Text << E.Day; }
+
+struct FAshSavedEffect
+{
+	int32 Effect = 0, Arg = -1;
+	float Magnitude = 0.f, Remaining = 0.f;
+	FString Source;
+	friend FArchive& operator<<(FArchive& A, FAshSavedEffect& E) { return A << E.Effect << E.Arg << E.Magnitude << E.Remaining << E.Source; }
+};
 
 struct FAshSaveData
 {
@@ -124,6 +133,13 @@ struct FAshSaveData
 	int32 Reputation = 0, LevelsGained = 0;
 	TArray<int32> AttributeIncreases;
 
+	// Magic (version 4): the player's effects and damage, powers used, the ready spell, Mark.
+	TArray<FAshSavedEffect> Effects;
+	TArray<float> DamagedAttributes, DamagedSkills;
+	TMap<FString, float> PowerUsedAt, ChargeUsed;
+	FString Selected, MarkMap;
+	FVector MarkLocation = FVector::ZeroVector;
+
 	// For the log: enough to see at a glance that a save and its load hold the same game.
 	FString Summary() const
 	{
@@ -153,6 +169,7 @@ struct FAshSaveData
 			A << FactionRank << FactionReputation << Expelled << Reputation << FightChange;
 			A << MerchantGold << MerchantGoldAt << LevelsGained << AttributeIncreases;
 		}
+		if (Version >= 4) A << Effects << DamagedAttributes << DamagedSkills << PowerUsedAt << Selected << MarkMap << MarkLocation << ChargeUsed;
 	}
 };
 
@@ -325,6 +342,22 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 		if (M.expelled) D.Expelled.Add(Key);
 	}
 	D.Reputation = Dl.Reputation;
+	if (const UAshMagicSubsystem* Mg = GI->GetSubsystem<UAshMagicSubsystem>())
+	{
+		if (const auto* Me = Mg->States.Find(TEXT("player")))
+		{
+			// Abilities come back from what is known; what was cast or drunk is kept.
+			for (const ash::magic::Active& E : Me->Effects.list)
+				if (!E.constant) D.Effects.Add({E.effect, E.arg, E.magnitude, E.remaining, SaveFromUtf8(E.source)});
+			D.DamagedAttributes.Append(Me->Effects.damagedAttribute, ash::character::AttributeCount);
+			D.DamagedSkills.Append(Me->Effects.damagedSkill, ash::character::kSkillCount);
+		}
+		D.PowerUsedAt = Mg->PowerUsedAt;
+		D.Selected = Mg->Selected;
+		D.ChargeUsed = Mg->ChargeUsed;
+		D.MarkMap = Mg->MarkMap;
+		D.MarkLocation = Mg->MarkLocation;
+	}
 	D.FightChange = Dl.FightChange;
 	const UAshServicesSubsystem& Sv = *GI->GetSubsystem<UAshServicesSubsystem>();
 	D.MerchantGold = Sv.Gold;
@@ -512,6 +545,19 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	for (const auto& [Key, Rank] : D.FactionRank)
 		Dl.Factions.book[SaveUtf8(Key)] = {Rank, D.FactionReputation.FindRef(Key), D.Expelled.Contains(Key)};
 	Dl.Reputation = D.Reputation;
+	if (UAshMagicSubsystem* Mg = GI->GetSubsystem<UAshMagicSubsystem>())
+	{
+		Mg->Clear();
+		auto& Me = Mg->States.FindOrAdd(TEXT("player"));
+		for (const FAshSavedEffect& E : D.Effects) Me.Effects.list.push_back({E.Effect, E.Arg, E.Magnitude, E.Remaining, false, SaveUtf8(E.Source)});
+		for (int32 I = 0; I < FMath::Min(D.DamagedAttributes.Num(), int32(ash::character::AttributeCount)); ++I) Me.Effects.damagedAttribute[I] = D.DamagedAttributes[I];
+		for (int32 I = 0; I < FMath::Min(D.DamagedSkills.Num(), int32(ash::character::kSkillCount)); ++I) Me.Effects.damagedSkill[I] = D.DamagedSkills[I];
+		Mg->PowerUsedAt = D.PowerUsedAt;
+		Mg->Selected = D.Selected;
+		Mg->ChargeUsed = D.ChargeUsed;
+		Mg->MarkMap = D.MarkMap;
+		Mg->MarkLocation = D.MarkLocation;
+	}
 	Dl.FightChange = D.FightChange;
 	UAshServicesSubsystem& Sv = *GI->GetSubsystem<UAshServicesSubsystem>();
 	Sv.Gold = D.MerchantGold;
@@ -576,6 +622,7 @@ void UAshSaveSubsystem::CloseEverything()
 {
 	UGameInstance* GI = GetGameInstance();
 	if (UAshServicesSubsystem* Sv = GI->GetSubsystem<UAshServicesSubsystem>()) Sv->Close();
+	if (UAshMagicSubsystem* Mg = GI->GetSubsystem<UAshMagicSubsystem>()) Mg->Clear();
 	if (UAshDialogueSubsystem* Dl = GI->GetSubsystem<UAshDialogueSubsystem>()) Dl->End();
 	if (UAshInventorySubsystem* Inv = GI->GetSubsystem<UAshInventorySubsystem>()) Inv->CloseWindow();
 	if (UAshCharacterSubsystem* Ch = GI->GetSubsystem<UAshCharacterSubsystem>()) Ch->CloseMenu();

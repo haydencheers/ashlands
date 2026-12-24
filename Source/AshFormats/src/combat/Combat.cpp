@@ -336,6 +336,8 @@ bool useSkill(character::Character& pc, int32_t skill, float amount, const esm::
     if (pc.skillProgress[skill] < needed) return false;
     pc.skillProgress[skill] = 0;  // one point per call at most; the surplus is dropped (I)
     ++pc.skills[skill];
+    if (const esm::SkillData* sk = size_t(skill) < db.skills().size() ? &db.skills()[size_t(skill)] : nullptr; sk && sk->attribute >= 0 && sk->attribute < character::AttributeCount)
+        ++pc.attributeIncreases[sk->attribute];
     const bool major = std::find(pc.majorSkills.begin(), pc.majorSkills.end(), skill) != pc.majorSkills.end();
     const bool minor = std::find(pc.minorSkills.begin(), pc.minorSkills.end(), skill) != pc.minorSkills.end();
     if (major || minor) ++pc.levelProgress;

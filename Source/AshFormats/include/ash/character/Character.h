@@ -41,6 +41,7 @@ struct Character {
     // major/minor skill increases since the last level-up.
     float skillProgress[kSkillCount] = {};
     int32_t levelProgress = 0;
+    int32_t attributeIncreases[AttributeCount] = {};  // skill points gained since the last level, by governing attribute
 };
 
 // Starting character, with the original's starting numbers (quests and dialogue test them):

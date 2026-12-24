@@ -79,7 +79,14 @@ struct AiSettings {
     uint32_t services = 0;  // +8: barter and service flags (I)
 };
 
+struct DoorDestination {
+    std::array<float, 3> pos{};
+    std::array<float, 3> rot{};
+    std::string cell;  // DNAM; empty = exterior destination
+};
+
 struct ActorData {             // NPC_ and CREA
+    std::vector<DoorDestination> travel;  // DODT + DNAM: where this NPC takes the player (silt strider, boat, guide)
     std::string race;          // RNAM (NPC)
     std::string head, hair;    // BNAM, KNAM: body part IDs (NPC)
     std::string cls;           // CNAM: class (NPC); for CREA, the sound-generator creature (I)
@@ -348,12 +355,6 @@ ASH_API bool decodeSoundGen(const Record& r, SoundGenData& out);
 // ---- CELL (spec §5) ---------------------------------------------------------------------------
 
 constexpr float kCellSize = 8192.0f;  // spec §5.1, verified by test
-
-struct DoorDestination {
-    std::array<float, 3> pos{};
-    std::array<float, 3> rot{};
-    std::string cell;  // DNAM; empty = exterior destination
-};
 
 struct RawSubrecord {
     FourCC tag = 0;

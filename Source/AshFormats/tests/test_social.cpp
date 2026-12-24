@@ -1,0 +1,85 @@
+// The social rules (ash/social), against the masters' factions and game settings.
+#include "ash/esm/WorldDatabase.h"
+#include "ash/social/Social.h"
+#include "test.h"
+
+using namespace ash::social;
+
+TEST(factions_join_rise_and_expulsion) {
+    Factions f;
+    CHECK_EQ(f.rank("Fighters Guild"), -1);
+    f.join("Fighters Guild");
+    CHECK_EQ(f.rank("fighters guild"), 0);
+    f.raise("Fighters Guild", 9);
+    f.join("Fighters Guild");  // joining again changes nothing
+    CHECK_EQ(f.rank("Fighters Guild"), 1);
+    f.lower("Fighters Guild");
+    f.lower("Fighters Guild");
+    CHECK_EQ(f.rank("Fighters Guild"), 0);
+    f.expel("Fighters Guild");
+    CHECK(f.expelled("FIGHTERS GUILD"));
+    f.clearExpelled("Fighters Guild");
+    CHECK(!f.expelled("Fighters Guild"));
+    f.modReputation("Mages Guild", 3);
+    CHECK_EQ(f.reputation("mages guild"), 3);
+    CHECK(!f.member("Mages Guild"));
+}
+
+TEST(rank_requirement_counts_skills_and_reputation_apart) {
+    ash::esm::FactionData d;
+    d.attributes[0] = 0;
+    d.attributes[1] = 1;
+    d.skills[0] = 0;
+    d.skills[1] = 1;
+    d.skills[2] = 2;
+    for (int i = 3; i < 7; ++i) d.skills[i] = -1;
+    ash::esm::FactionRank r;
+    r.attribute[0] = r.attribute[1] = 30;
+    r.skill[0] = 20;
+    r.skill[1] = 10;
+    r.reputation = 5;
+    d.ranks = {r, r};
+    ash::character::Character pc;
+    CHECK_EQ(rankRequirement(d, 1, pc, 0), 0);
+    CHECK_EQ(rankRequirement(d, 1, pc, 5), 2);
+    pc.attributes[0] = pc.attributes[1] = 30;
+    pc.skills[2] = 20;
+    pc.skills[0] = pc.skills[1] = 10;
+    CHECK_EQ(rankRequirement(d, 1, pc, 0), 1);
+    CHECK_EQ(rankRequirement(d, 1, pc, 5), 3);
+    CHECK_EQ(rankRequirement(d, 2, pc, 5), 0);  // no such rank
+}
+
+TEST(prices_favour_the_merchant_and_improve_with_skill) {
+    const Trader weak{5, 40, 40, 1.f}, keen{80, 40, 40, 1.f}, npc{30, 40, 50, 1.f};
+    const int32_t buy = price(100, true, 50, weak, npc), sell = price(100, false, 50, weak, npc);
+    CHECK(buy > 100);
+    CHECK(sell < 100);
+    CHECK(price(100, true, 50, keen, npc) < buy);
+    CHECK(price(100, false, 50, keen, npc) > sell);
+    CHECK(price(100, true, 90, weak, npc) < buy);
+    CHECK(price(100, false, 100, keen, weak) <= price(100, true, 100, keen, weak));
+    CHECK_EQ(price(0, true, 50, weak, npc), 0);
+    CHECK_EQ(price(1, false, 50, weak, npc), 1);
+}
+
+TEST(persuasion_follows_the_roll) {
+    const Persuader pc{40, 40, 50, 40, 5}, npc{40, 40, 50, 40, 5};
+    CHECK_EQ(persuasionChance(Persuasion::Admire, pc, npc), 50);
+    CHECK(persuade(Persuasion::Admire, pc, npc, 0).disposition > 0);
+    CHECK(persuade(Persuasion::Admire, pc, npc, 99).disposition < 0);
+    CHECK(persuade(Persuasion::Taunt, pc, npc, 0).fight > 0);
+    CHECK_EQ(persuade(Persuasion::Bribe100, pc, npc, 0).gold, 100);
+    CHECK_EQ(persuade(Persuasion::Bribe100, pc, npc, 99).gold, 0);
+}
+
+TEST(training_skills_are_the_highest_three) {
+    int32_t skills[ash::character::kSkillCount] = {};
+    skills[4] = 60;
+    skills[9] = 80;
+    skills[20] = 40;
+    const auto top = trainingSkills(skills);
+    CHECK_EQ(top[0], 9);
+    CHECK_EQ(top[1], 4);
+    CHECK_EQ(top[2], 20);
+}

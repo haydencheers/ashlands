@@ -332,6 +332,19 @@ bool decodeBaseObject(const Record& r, BaseObject& out) {
                         s.read(a.ai.services, 8);
                     }
                     break;
+                case T("DODT"):
+                    if (s.data.size() >= 24) {
+                        DoorDestination d;
+                        for (size_t k = 0; k < 3; ++k) {
+                            d.pos[k] = s.get<float>(4 * k);
+                            d.rot[k] = s.get<float>(12 + 4 * k);
+                        }
+                        a.travel.push_back(d);
+                    }
+                    break;
+                case T("DNAM"):
+                    if (!a.travel.empty()) a.travel.back().cell = s.str();
+                    break;
                 case T("AI_W"):
                     if (!a.wanders && s.data.size() >= 13) {
                         a.wanders = true;

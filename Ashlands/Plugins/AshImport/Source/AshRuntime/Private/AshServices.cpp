@@ -506,6 +506,7 @@ void UAshServicesSubsystem::ShowMagic()
 
 void UAshServicesSubsystem::Rest(int32 Hours, bool bUntilHealed)
 {
+	if (UAshReferenceState* RS = GetGameInstance()->GetSubsystem<UAshReferenceState>()) RS->SleptFrame = GFrameCounter;
 	UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
 	UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>();
 	UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();

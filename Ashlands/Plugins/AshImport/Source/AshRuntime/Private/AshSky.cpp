@@ -1,4 +1,5 @@
 #include "AshSky.h"
+#include "AshReference.h"
 
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyLightComponent.h"
@@ -179,6 +180,9 @@ void AAshSky::SetRegion(int32 Index)
 	const FAshRegionWeather& R = Regions[Index];
 	RegionName = R.Name;
 	WeatherChances = R.Chances;
+	if (const UGameInstance* GI = GetGameInstance())
+		if (const UAshReferenceState* RS = GI->GetSubsystem<UAshReferenceState>())
+			if (const TArray<uint8>* Set = RS->RegionChances.Find(R.Name.ToLower())) WeatherChances = *Set;
 	RegionSounds = R.Sounds;
 	RegionSoundChances = R.SoundChances;
 	UE_LOG(LogAshSky, Display, TEXT("Region %s"), *RegionName);

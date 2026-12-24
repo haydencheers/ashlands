@@ -43,7 +43,7 @@ static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinu
 namespace
 {
 constexpr uint32 kSaveMagic = 0x56534841;  // "AHSV"
-constexpr int32 kSaveVersion = 4;  // 3 added factions, level-ups, merchants; 4 magic. 2 and on are read
+constexpr int32 kSaveVersion = 5;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references. 2 and on are read
 constexpr int32 kSaveAutosaveSlots = 3;
 constexpr float kSaveDoorGapSeconds = 60.f;  // no door autosave sooner than this after the last one
 
@@ -140,6 +140,14 @@ struct FAshSaveData
 	FString Selected, MarkMap;
 	FVector MarkLocation = FVector::ZeroVector;
 
+	// Version 5: what scripts moved, made, deleted and rescaled.
+	TMap<FString, FAshPlacement> Moved;
+	TArray<FString> Deleted, Forbidden, MapMarks;
+	TMap<FString, int32> Reactions;
+	TMap<FString, TArray<uint8>> RegionChances;
+	TMap<FString, float> Scale;
+	int32 NextRefNum = 0x7000000;
+
 	// For the log: enough to see at a glance that a save and its load hold the same game.
 	FString Summary() const
 	{
@@ -170,6 +178,7 @@ struct FAshSaveData
 			A << MerchantGold << MerchantGoldAt << LevelsGained << AttributeIncreases;
 		}
 		if (Version >= 4) A << Effects << DamagedAttributes << DamagedSkills << PowerUsedAt << Selected << MarkMap << MarkLocation << ChargeUsed;
+		if (Version >= 5) A << Moved << Deleted << Scale << NextRefNum << Forbidden << MapMarks << Reactions << RegionChances;
 	}
 };
 
@@ -371,6 +380,14 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 	D.Dead = R.Dead;
 	D.Health = R.Health;
 	D.Locks = R.Locks;
+	D.Moved = R.Moved;
+	D.Deleted = R.Deleted.Array();
+	D.Scale = R.Scale;
+	D.NextRefNum = R.NextRefNum;
+	D.Forbidden = R.Forbidden.Array();
+	D.MapMarks = R.MapMarks.Array();
+	D.Reactions = R.Reactions;
+	D.RegionChances = R.RegionChances;
 
 	UAshInventorySubsystem& Inv = *GI->GetSubsystem<UAshInventorySubsystem>();
 	D.Items = SaveStacks(Inv.Player);
@@ -498,6 +515,14 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	R.Dead = D.Dead;
 	R.Health = D.Health;
 	R.Locks = D.Locks;
+	R.Moved = D.Moved;
+	R.Deleted = TSet<FString>(D.Deleted);
+	R.Scale = D.Scale;
+	R.NextRefNum = D.NextRefNum;
+	R.Forbidden = TSet<FString>(D.Forbidden);
+	R.MapMarks = TSet<FString>(D.MapMarks);
+	R.Reactions = D.Reactions;
+	R.RegionChances = D.RegionChances;
 
 	UAshScriptSubsystem& S = *GI->GetSubsystem<UAshScriptSubsystem>();
 	S.Globals.clear();

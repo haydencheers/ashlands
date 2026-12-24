@@ -1,5 +1,21 @@
 # Review notes
 
+## World script functions (2026-12-25)
+
+Scripts can now move people and things, place new ones, and change weather, factions and the like. These changes are
+saved with the game.
+
+`Ash.Run [@id] <line>` runs one line of script, for checks: `Ash.Run PlaceAtPC rat 1 150 0`,
+`Ash.Run @arrille SetScale 1.3`, `Ash.Run PositionCell 0 0 128 0 Addamasartus`.
+. Place a rat and a bottle with PlaceAtPC, save, load: both are still there.. Play quests that move people (many Tribunal and Bloodmoon ones): they should appear where the story says.. Rest with Tribunal in play: a Dark Brotherhood assassin can wake you (this is in the original).. The Imperial and temple quests that teleport you should fade and arrive correctly.
+
+In my console tests: placing, dropping, deleting, angles, level, fight setting, save and load, and moving the player
+to a cave and outdoors. Not tried: an NPC moved by a real quest, HitOnMe on the Heart, soul gems, faction reaction
+and weather changes beyond running without errors.
+
+Known gaps: no map screen for ShowMap; fight and flee settings last only while the actor is loaded; no movies
+(PlayBink), werewolf or resist functions.
+
 ## NPC behaviour and ranged combat (2026-12-26)
 
 Hold the right mouse button with a weapon or fists ready to block. With a bow or crossbow, hold the left button to draw.

@@ -1,4 +1,6 @@
 #include "AshCells.h"
+#include "AshWorld.h"
+#include "EngineUtils.h"
 
 #include "AshActors.h"
 
@@ -58,6 +60,16 @@ constexpr float kCellsExposureBias = 0.5f;
 constexpr float kCellsGreyGain = 18.f;
 
 FAshCellBuilder::FStats GCellStats;
+bool GPlacingExtras = false;
+
+// Gone from where its record put it: deleted, or moved by a script.
+bool CellsGone(const UWorld* World, const FString& CellName, const ash::esm::CellRef& Ref)
+{
+	const UAshReferenceState* S = World && World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<UAshReferenceState>() : nullptr;
+	if (!S || (S->Deleted.IsEmpty() && S->Moved.IsEmpty())) return false;
+	const FString Key = FString::Printf(TEXT("%s#%d#%s"), *CellName, int32(Ref.refNum), UTF8_TO_TCHAR(ash::esm::toLowerAscii(Ref.baseId).c_str()));
+	return S->Deleted.Contains(Key) || (!GPlacingExtras && S->Moved.Contains(Key));
+}
 
 // The importer's level-relative interior map path (SafePath of the cell name), still used by door travel until
 // interiors are built at runtime too.
@@ -113,6 +125,8 @@ void AddReference(AActor* A, const ash::esm::CellRef& Ref, const ash::esm::BaseO
 	if (!Ref.owner.empty()) C->Owner = FName(*CellsFromUtf8(ash::esm::toLowerAscii(Ref.owner)));
 	A->AddInstanceComponent(C);
 	C->RegisterComponent();
+	if (const UAshReferenceState* S = A->GetGameInstance() ? A->GetGameInstance()->GetSubsystem<UAshReferenceState>() : nullptr)
+		if (const float* Scale = S->Scale.Find(C->Key())) A->SetActorScale3D(FVector(*Scale));
 }
 
 void AddLoopSound(AActor* A, const ash::esm::WorldDatabase& Db, const std::string& SoundId)
@@ -200,6 +214,7 @@ bool FAshCellBuilder::BuildExterior(UWorld* World, int32 X, int32 Y, TArray<TWea
 	}
 	if (const ash::esm::MergedCell* Cell = Db->findExterior(X, Y))
 		PlaceRefs(World, *Cell, FString::Printf(TEXT("%d,%d"), X, Y), Out);
+	PlaceExtras(World, FString::Printf(TEXT("%d,%d"), X, Y), Out);
 	++GCellStats.Cells;
 	const double Dt = FPlatformTime::Seconds() - T0;
 	GCellStats.Seconds += Dt;
@@ -225,6 +240,57 @@ FString FAshCellBuilder::InteriorName(const UWorld* World)
 		for (const auto& [Key, Cell] : Db->interiors())
 			if (CellsSafePath(CellsFromUtf8(Cell.header.name)) == Safe) return CellsFromUtf8(Cell.header.name);
 	return FString();
+}
+
+FString FAshCellBuilder::CellLabel(const UWorld* World, const FVector& At, bool bOutdoors)
+{
+	const FString Inside = InteriorName(World);
+	if (!bOutdoors && !Inside.IsEmpty()) return Inside;
+	return FString::Printf(TEXT("%d,%d"), int32(FMath::FloorToInt(At.X / ash::esm::kCellSize)), int32(FMath::FloorToInt(At.Y / ash::esm::kCellSize)));
+}
+
+namespace
+{
+ash::esm::MergedCell CellsOne(const FAshPlacement& P)
+{
+	ash::esm::MergedCell Cell;
+	ash::esm::PlacedRef R;
+	R.ref.refNum = uint32(P.RefNum);
+	R.ref.baseId = TCHAR_TO_UTF8(*P.BaseId);
+	R.ref.persistent = true;
+	R.ref.pos = {float(P.Position.X), float(P.Position.Y), float(P.Position.Z)};
+	R.ref.rot = {0.f, 0.f, P.Yaw};
+	Cell.refs.push_back(std::move(R));
+	return Cell;
+}
+}  // namespace
+
+void FAshCellBuilder::PlaceExtras(UWorld* World, const FString& CellName, TArray<TWeakObjectPtr<AActor>>& Out)
+{
+	const UAshReferenceState* S = World && World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<UAshReferenceState>() : nullptr;
+	if (!S || !Records()) return;
+	TGuardValue<bool> Guard(GPlacingExtras, true);
+	for (const auto& [Key, P] : S->Moved)
+		if (P.Cell.Equals(CellName, ESearchCase::IgnoreCase)) PlaceRefs(World, CellsOne(P), P.Origin, Out);
+}
+
+void FAshCellBuilder::Spawn(UWorld* World, const FString& Key, const FAshPlacement& P)
+{
+	if (!World || !Records()) return;
+	TArray<TWeakObjectPtr<AActor>> Out;
+	FString X, Y;
+	const bool bOutdoors = P.Cell.Split(TEXT(","), &X, &Y) && X.IsNumeric() && Y.IsNumeric();
+	if (bOutdoors ? !IsExteriorUrl(World) : !InteriorName(World).Equals(P.Cell, ESearchCase::IgnoreCase)) return;
+	AAshWorldStreamer* Streamer = nullptr;
+	if (bOutdoors)
+	{
+		TActorIterator<AAshWorldStreamer> It(World);
+		Streamer = It ? *It : nullptr;
+		if (!Streamer || !Streamer->Adopt(FIntPoint(FCString::Atoi(*X), FCString::Atoi(*Y)), {})) return;  // not loaded: built later
+	}
+	TGuardValue<bool> Guard(GPlacingExtras, true);
+	PlaceRefs(World, CellsOne(P), P.Origin, Out);
+	if (Streamer) Streamer->Adopt(FIntPoint(FCString::Atoi(*X), FCString::Atoi(*Y)), Out);
 }
 
 void FAshCellBuilder::OpenMap(const UObject* Context, const FString& Map)
@@ -262,6 +328,7 @@ void FAshCellBuilder::BuildFromUrl(UWorld* World)
 	BuildInteriorEnvironment(World, *Cell);
 	TArray<TWeakObjectPtr<AActor>> Spawned;  // live as long as the level does
 	PlaceRefs(World, *Cell, CellsFromUtf8(Cell->header.name), Spawned);
+	PlaceExtras(World, CellsFromUtf8(Cell->header.name), Spawned);
 
 	// Start where a load door into this cell puts the player. Doors only: markers such as PrisonMarker also carry a
 	// destination, and the census office one points outside its rooms.
@@ -400,6 +467,7 @@ void FAshCellBuilder::PlaceRefs(UWorld* World, const ash::esm::MergedCell& Cell,
 		const ash::esm::CellRef& Ref = P.ref;
 		const ash::esm::BaseObject* Base = Db.findBase(Ref.baseId);
 		if (!Base) { ++GCellStats.Skipped; continue; }
+		if (CellsGone(World, CellName, Ref)) continue;
 		// Actors are spawned after the cell's scenery (below), so they have ground to stand on. Leveled items, body parts
 		// and unknown types place nothing.
 		if (Base->type == BaseType::Npc || Base->type == BaseType::Creature || Base->type == BaseType::LeveledCreature) continue;
@@ -452,6 +520,7 @@ void FAshCellBuilder::PlaceRefs(UWorld* World, const ash::esm::MergedCell& Cell,
 	}
 	for (const ash::esm::PlacedRef& P : Cell.refs)
 	{
+		if (CellsGone(World, CellName, P.ref)) continue;
 		const ash::esm::BaseObject* Base = Db.findBase(P.ref.baseId);
 		if (!Base || (Base->type != BaseType::Npc && Base->type != BaseType::Creature && Base->type != BaseType::LeveledCreature)) continue;
 		if (AActor* A = AshSpawnActor(World, P.ref, *Base, Cell.header, CellName))

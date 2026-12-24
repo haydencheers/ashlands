@@ -127,7 +127,9 @@ public:
 				for (const auto& [Id, M] : D.Factions.book)
 					if (M.rank >= 0)
 					{
-						const int32 X = ash::social::reaction(*F, Id);
+						int32 X = ash::social::reaction(*F, Id);
+						if (const UAshReferenceState* RS = S.GetGameInstance()->GetSubsystem<UAshReferenceState>())
+							if (const int32* Add = RS->Reactions.Find(FString::Printf(TEXT("%s|%s"), UTF8_TO_TCHAR(F->id.c_str()), UTF8_TO_TCHAR(Id.c_str())).ToLower())) X += *Add;
 						Low = Any ? FMath::Min(Low, X) : X;
 						High = Any ? FMath::Max(High, X) : X;
 						Any = true;

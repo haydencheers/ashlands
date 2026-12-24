@@ -26,24 +26,24 @@ This is the full list of features Ashlands needs to run the three masters, with 
 | Subsystem | done | partial | parsed | missing | n/a | Verdict |
 |---|---|---|---|---|---|---|
 | 1. Data and VFS | 12 | 8 | 4 | 10 | 1 | Records load and merge; no layered VFS, no ESP features, no Morrowind.ini, fonts or video |
-| 2. World | 13 | 10 | 1 | 16 | 0 | Cells, doors, time and weather work; no respawn, map markers, cell persistence or calendar globals |
-| 3. Rendering | 29 | 13 | 15 | 29 | 6 | Static world looks right; nothing animated inside models, no particles, sky bodies or spell effects |
-| 4. Animation | 15 | 17 | 0 | 30 | 0 | Idle, walk, turn and basic attacks play; no layering, first person, most groups or scripted animation |
+| 2. World | 16 | 11 | 1 | 12 | 0 | Cells, doors, time and weather work; no respawn, map markers, cell persistence or calendar globals |
+| 3. Rendering | 30 | 13 | 15 | 28 | 6 | Static world looks right; nothing animated inside models, no particles, sky bodies or spell effects |
+| 4. Animation | 15 | 18 | 0 | 29 | 0 | Idle, walk, turn and basic attacks play; no layering, first person, most groups or scripted animation |
 | 5. Physics and movement | 13 | 7 | 0 | 15 | 0 | Engine character controller; magic movement, drowning, projectiles and contact functions missing |
 | 6. Player | 11 | 9 | 0 | 19 | 1 | Walk, swim, use, equip and melee; no third person, sneak, rest, quick keys, travel or force functions |
 | 7. Character and stats | 12 | 9 | 0 | 11 | 1 | Chargen, skills, levels, factions; no vampirism or werewolves |
 | 8. Combat | 9 | 10 | 0 | 16 | 2 | Melee, bows and thrown, blocking, fleeing, loot; no knockout, summons or sneak attacks |
 | 9. Magic | 44 | 15 | 0 | 43 | 0 | Casting, items, NPC casting and most effects; no summons, bound items, spellmaking, enchanting or spell visuals |
-| 10. AI | 5 | 16 | 0 | 18 | 1 | Wander, follow, escort, travel over pathgrids; no greetings, detection or door opening |
+| 10. AI | 5 | 17 | 0 | 17 | 1 | Wander, follow, escort, travel over pathgrids; no greetings, detection or door opening |
 | 11. Crime | 6 | 5 | 0 | 13 | 0 | Assault, murder, arrest, fines, jail; no theft, ownership, trespass, pickpocket or expulsion |
-| 12. Dialogue and journal | 26 | 8 | 0 | 24 | 1 | Conversations, journal, factions, persuasion and services work; some conditions and voice lines missing |
-| 13. Scripting | 37 | 11 | 0 | 47 | 4 | Language complete; 82% of calls hit implemented functions; magic, factions, movement families missing |
+| 12. Dialogue and journal | 26 | 10 | 0 | 22 | 1 | Conversations, journal, factions, persuasion and services work; some conditions and voice lines missing |
+| 13. Scripting | 47 | 16 | 0 | 32 | 4 | Language complete; 82% of calls hit implemented functions; magic, factions, movement families missing |
 | 14. Items and economy | 10 | 3 | 1 | 23 | 0 | Inventory, containers, pick-up and equip; no barter, condition, locks on containers, traps, repair |
 | 15. UI | 7 | 12 | 0 | 21 | 1 | Remaster windows for inventory, dialogue, journal, chargen, HUD; no main menu, map, magic, stats, services |
 | 16. Audio | 8 | 8 | 0 | 6 | 0 | SOUN, SoundGen, voices, loops, weather, music; no underwater filter or volume menu |
 | 17. Saves | 4 | 9 | 0 | 5 | 0 | Quick save, load and autosaves; references that move, AI state and a load menu missing |
 | 18. Expansions | 2 | 4 | 1 | 10 | 0 | Tribunal quest view and Solstheim; start scripts, werewolves, Mournhold sky and BM summons missing |
-| **Total** | **263** | **174** | **22** | **356** | **18** | |
+| **Total** | **277** | **184** | **22** | **332** | **18** | |
 
 Counts are rows in the tables below; a row can merge several checklist items or several script functions.
 
@@ -117,7 +117,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Cell map colour | parsed | | |
 | North marker defines interior map orientation | missing | | Needs the local map |
 | Special markers not rendered (prison, divine, temple, door, travel markers) | done | | Importer skips `marker_*` models |
-| Map markers: door markers, named locations revealed on discovery or ShowMap | missing | ShowMap ×543 | |
+| Map markers: door markers, named locations revealed on discovery or ShowMap | partial | ShowMap ×543 | ShowMap names are kept and saved; no map screen |
 | Mark/Recall location stored | missing | | Needs magic and saves |
 | Divine/Almsivi intervention find the nearest marker | missing | | Needs magic |
 | Respawning creatures/NPCs (flag) on cell reload after a delay | missing | | CREA flags not decoded |
@@ -125,12 +125,12 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Corpse cleanup after a delay; disposal and respawn times | missing | | |
 | Cell reset after a while (respawn data only) | missing | | |
 | Moon phases tied to the calendar, fixed start phase and period | missing | | |
-| Script-placed objects persist (PlaceAtMe, PlaceItem) | missing | PlaceItem ×37, PlaceAtPC ×38 | Placing itself missing (§13) |
+| Script-placed objects persist (PlaceAtMe, PlaceItem) | done | PlaceItem ×37, PlaceAtPC ×38 | Saved with the game |
 | Disabled objects stay disabled | done | Disable ×919 | `UAshReferenceState`, across cell reloads (not saves) |
 | Changes to a cell survive unload (moved, opened, taken) | partial | | Disabled, dead and wounded kept; positions, locks, doors not |
 | Coordinates: cell size, unit conversion for scripts | done | | spec/units.md; GetPos/SetPos in original units |
-| Teleport into the middle of an exterior cell (COE, PositionCell) | missing | PositionCell ×117 | |
-| PositionCell to a missing cell goes to the exterior at that position | missing | | |
+| Teleport into the middle of an exterior cell (COE, PositionCell) | done | PositionCell ×117 | |
+| PositionCell to a missing cell goes to the exterior at that position | done | | |
 | Actors walking out of a loaded cell | missing | | importer.md §10.3 "not yet" |
 | Interior cells have no sky; separate fog/ambient per interior | done | | `BuildInteriorEnvironment` (importer) (→ runtime) |
 
@@ -259,7 +259,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Blood splatter by blood type | missing | | Fallback values not read |
 | Chameleon/invisibility translucency; fade-out on disposal | missing | | |
 | Blind darkening | missing | | |
-| Screen fades (FadeIn, FadeOut, FadeTo) | missing | ×10 / ×10 / ×0 | Door fade exists (`AshDoors.cpp`); script functions missing |
+| Screen fades (FadeIn, FadeOut, FadeTo) | done | ×10 / ×10 / ×0 | FadeTo unused |
 | Damage flash; drowning feedback | partial | | Red flash done; drowning missing |
 | Crosshair and object name | done | | `AshInventory.cpp` label (see §15) |
 
@@ -311,7 +311,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Body regions animate independently (legs, torso, left arm, head) | missing | | Single-node playback |
 | Priorities: upper-body attacks over walking legs | missing | | |
 | Movement speed from root motion, scaled with a cap | partial | | Walk speed from root motion (`AshWanderComponent.cpp`); no scaling cap |
-| PlayGroup / LoopGroup with start modes | missing | ×104 / ×6 | |
+| PlayGroup / LoopGroup with start modes | partial | ×104 / ×6 | Idle groups of people only |
 | SkipAnim | missing | ×0 | |
 | Animation timing continues off-screen | partial | | Components tick when the cell is loaded |
 | First-person arms and held items with 1st-person animation | partial | | Original arms and weapon (`AshFirstPerson.cpp`); no torch, lockpick, bow or spell poses yet |
@@ -623,7 +623,7 @@ Effect numbers and counts are from inventory §5 (uses across SPEL, ENCH, ALCH, 
 | Feature | Status | Data use | Notes |
 |---|---|---|---|
 | AI settings Hello, Fight, Flee, Alarm per actor | partial | AIDT on every actor | Fight, Flee and Alarm used; Hello unused |
-| Set/Mod/Get Fight | missing | SetFight ×630, ModFight ×135 | Largest missing script function |
+| Set/Mod/Get Fight | partial | SetFight ×630, ModFight ×135 | Actors that are loaded; not saved |
 | Set/Mod/Get Hello | partial | SetHello ×81 | Accepted as a no-op |
 | Set/Mod/Get Flee, Alarm | missing | SetFlee ×10, ModFlee ×3, GetFlee ×1, SetAlarm ×9 | |
 | Hostility decision from Fight, disposition, distance, crimes | partial | | Fight and distance (`AshCombat.cpp`, remaster) |
@@ -751,9 +751,9 @@ Effect numbers and counts are from inventory §5 (uses across SPEL, ENCH, ALCH, 
 | ModPCFacRep / Get/SetPCFacRep | missing | ×576 / ×0 | |
 | PCRaiseRank, PCLowerRank, PCJoinFaction, RaiseRank, LowerRank, GetPCRank | missing | ×115 / ×0 / ×15 / ×2 / ×0 / ×43 | |
 | PCExpell, PCExpelled, PCClearExpelled | missing | ×11 / ×1 / ×28 | |
-| ModFactionReaction / Set / Get | missing | ×19 / ×0 / ×0 | |
+| ModFactionReaction / Set / Get | partial | ×19 / ×0 / ×0 | ModFactionReaction; affects dialogue conditions, not disposition |
 | SameFaction function | missing | ×0 | Condition 46 is used (×551) |
-| ShowMap | missing | ×543 | Mostly from result scripts |
+| ShowMap | partial | ×543 | Recorded; no map screen |
 | Dialogue variable `Companion`, `NoLore` via Local/NotLocal | done | NotLocal ×3,086 | NoLore is a content convention |
 
 ## 13. Scripting
@@ -796,11 +796,11 @@ Uses are calls across scripts and result fragments (inventory §2). Functions gr
 
 | Feature | Status | Data use | Notes |
 |---|---|---|---|
-| PlayGroup, LoopGroup | missing | ×104 / ×6 | |
+| PlayGroup, LoopGroup | partial | ×104 / ×6 | Idle groups only |
 | SkipAnim | missing | ×0 | |
 | COC / CenterOnCell, COE / CenterOnExterior | partial | ×0 | Dev `Ash.Goto`/levels only |
 | TestCells, TestInteriorCells | n/a | ×0 | Debug |
-| GetInterior | missing | ×2 | |
+| GetInterior | done | ×2 | |
 | GetPCCell (name prefix) | done | ×144 | |
 | GetWaterLevel, SetWaterLevel, ModWaterLevel | missing | ×10 / ×3 / ×1 (TR) | GetWaterLevel quirk: 0 in some cells |
 | AddItem, RemoveItem, GetItemCount | done | ×1,834 / ×1,295 / ×295 | |
@@ -808,39 +808,39 @@ Uses are calls across scripts and result fragments (inventory §2). Functions gr
 | HasItemEquipped | partial | ×2 (BM) | Player only |
 | GetArmorType | missing | ×0 | |
 | GetWeaponType | missing | ×1 (BM) | |
-| HasSoulGem, RemoveSoulGem | missing | ×85 / ×42 | |
+| HasSoulGem, RemoveSoulGem | done | ×85 / ×42 | No soul trap yet, so only gems already filled |
 | AddSoulGem, DropSoulGem | missing | ×0 | |
-| Drop | missing | ×6 | |
+| Drop | done | ×6 | |
 | AddToLevCreature, RemoveFromLevCreature, AddToLevItem, RemoveFromLevItem | missing | ×0 | Not used by any master (correction) |
 | GetHealth/Magicka/Fatigue, Set, Mod, ModCurrent | done | | Generic stat family |
 | GetHealthGetRatio (and magicka/fatigue) | done | ×0 | |
 | Get/Set/Mod each attribute | partial | | NPCs done; player changes logged only |
 | Get/Set/Mod each skill | done | | |
 | Get/Set/Mod Resist*, WaterBreathing, Chameleon, WaterWalking, SwimSpeed, SuperJump, Flying, ArmorBonus, CastPenalty, Silence, Blindness, Paralysis, Invisible, AttackBonus, DefendBonus | missing | ModResistParalysis ×12, ModResistPoison ×12, ModResistFire/Frost/Magicka ×6 each (BM); GetChameleon ×1, GetParalysis ×1 (TR) | Needs the effect layer |
-| GetCommonDisease, GetBlightDisease | missing | ×37 / ×67 | |
+| GetCommonDisease, GetBlightDisease | done | ×37 / ×67 | Player only |
 | GetEffect, GetSpellEffects, RemoveSpellEffects, RemoveEffects | missing | ×32 / ×3 / ×0 / ×0 | |
 | Resurrect | done | ×16 | |
 | ModDisposition, SetDisposition, GetDisposition | done | ×1,819 / ×164 / ×1 | |
-| GetLevel | missing | ×10 (TR+BM) | |
-| SetLevel | missing | ×0 | |
+| GetLevel | done | ×10 (TR+BM) | |
+| SetLevel | partial | ×0 | Actors only |
 | GetStat (typo, not a real function) | n/a | ×1 (TR) | Must parse; returns 0 |
 | GetDeadCount | done | ×255 | |
 | GetRace | done | ×22 | |
 | GetWerewolfKills, IsWerewolf, BecomeWerewolf, UndoWerewolf, SetWerewolfAcrobatics | missing | ×3 / ×23 / ×22 / ×7 / ×3 (BM) | |
 | GetPCVisionBonus, SetPCVisionBonus, ModPCVisionBonus | missing | ×0 | |
 | GetDistance | done | ×313 | Large value across worldspaces not checked |
-| SetScale, GetScale, ModScale | missing | ×12 (BM) / ×0 / ×0 | |
-| SetAngle, GetAngle, GetStartingAngle | missing | ×18 / ×17 / ×6 | |
+| SetScale, GetScale, ModScale | partial | ×12 (BM) / ×0 / ×0 | SetScale |
+| SetAngle, GetAngle, GetStartingAngle | partial | ×18 / ×17 / ×6 | z axis only |
 | SetPos, GetPos | done | ×12 / ×127 | SetPos doesn't skip weather transitions (quirk) |
 | GetStartingPos | missing | ×0 | |
-| Position, PositionCell | missing | ×23 / ×117 | |
-| PlaceItem, PlaceItemCell, PlaceAtPC, PlaceAtMe | missing | ×37 / ×1 / ×38 / ×6 | Expansion-heavy |
+| Position, PositionCell | done | ×23 / ×117 | |
+| PlaceItem, PlaceItemCell, PlaceAtPC, PlaceAtMe | done | ×37 / ×1 / ×38 / ×6 | |
 | Rotate, Move, MoveWorld, SetAtStart | done | ×67 / ×5 / ×7 / ×6 | |
 | RotateWorld | missing | ×1 | |
 | ResetActors / FixMe | missing | ×0 | Debug |
 | Enable, Disable, GetDisabled | done | ×637 / ×919 / ×441 | |
 | Lock, Unlock, GetLocked | partial | ×19 / ×17 / ×4 | Doors only |
-| SetDelete | missing | ×10 (TR+BM) | |
+| SetDelete | done | ×10 (TR+BM) | |
 | DontSaveObject | done | ×27 | No-op is acceptable |
 | Random, GetSquareRoot | done | ×28 / ×1 | |
 | XBox (always false) | missing | ×0 | |
@@ -848,13 +848,13 @@ Uses are calls across scripts and result fragments (inventory §2). Functions gr
 | GetWeaponDrawn | partial | ×5 | NPCs: true while fighting |
 | GetSpellReadied | missing | ×0 | |
 | GetCurrentTime | missing | ×0 | |
-| HitOnMe, HitAttemptOnMe | missing | ×7 / ×0 | |
+| HitOnMe, HitAttemptOnMe | partial | ×7 / ×0 | HitOnMe |
 | RepairedOnMe | missing | ×0 | No-op acceptable |
 | GetWindSpeed | missing | ×0 | |
-| DisableTeleporting, EnableTeleporting | missing | ×3 / ×7 | |
+| DisableTeleporting, EnableTeleporting | done | ×3 / ×7 | Also levitation |
 | PayFine, PayFineThief, GoToJail | done | ×4 / ×10 / ×2 | |
 | PlayBink | missing | ×53 (50 BM) | |
-| ChangeWeather, ModRegion (permanent), GetCurrentWeather | missing | ×14 / ×14 / ×6 | Dev `Ash.Weather` exists |
+| ChangeWeather, ModRegion (permanent), GetCurrentWeather | done | ×14 / ×14 / ×6 | |
 | GetMasserPhase, GetSecundaPhase | missing | ×0 | |
 | ToggleSky and other toggles (ShowVars, BetaComment, OutputRefInfo, ShowSceneGraph, ToggleGodMode, ToggleScripts, ToggleWireframe, ToggleWater, ToggleWorld, TogglePathgrid, ToggleBorders, Help, ToggleFogOfWar, ToggleFullHelp, ToggleMenus, FillMap, MenuTest) | n/a | ×0 | Debug only; must parse |
 | EnableBirth/Class/Name/Race/StatReview Menu | done | ×1 each | |

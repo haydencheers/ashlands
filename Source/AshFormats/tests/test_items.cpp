@@ -502,3 +502,17 @@ TEST(items_masters_leveled_resolution) {
     }
     CHECK_EQ(bad, size_t(0));
 }
+
+TEST(items_inventory_souls) {
+    ash::items::Inventory inv;
+    ash::items::StackState full;
+    full.soul = "Golden Saint";
+    inv.add("misc_soulgem_grand", 1);
+    CHECK(!inv.hasSoul("golden saint"));
+    inv.add("misc_soulgem_grand", 2, full);
+    CHECK(inv.hasSoul("golden saint"));
+    CHECK(inv.removeSoul("GOLDEN SAINT"));
+    CHECK(inv.removeSoul("golden saint"));
+    CHECK(!inv.removeSoul("golden saint"));
+    CHECK_EQ(inv.count("misc_soulgem_grand"), 1);
+}

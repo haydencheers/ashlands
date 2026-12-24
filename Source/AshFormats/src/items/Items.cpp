@@ -73,6 +73,23 @@ int32_t Inventory::remove(std::string_view id, int32_t count) {
     return removed / mult;
 }
 
+bool Inventory::hasSoul(std::string_view creature) const {
+    const std::string k = toLowerAscii(creature);
+    for (const ItemStack& s : stacks_)
+        if (s.count > 0 && toLowerAscii(s.state.soul) == k) return true;
+    return false;
+}
+
+bool Inventory::removeSoul(std::string_view creature) {
+    const std::string k = toLowerAscii(creature);
+    for (auto it = stacks_.begin(); it != stacks_.end(); ++it)
+        if (it->count > 0 && toLowerAscii(it->state.soul) == k) {
+            if (--it->count == 0) stacks_.erase(it);
+            return true;
+        }
+    return false;
+}
+
 int32_t Inventory::count(std::string_view id) const {
     auto [key, mult] = normalise(id);
     int32_t n = 0;

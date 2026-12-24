@@ -547,6 +547,10 @@ bool UAshCombatComponent::GetStatValue(const FString& Name, float& Out)
 	BuildStats();
 	const FString N = Name.ToLower();
 	if (N == TEXT("health")) { Out = Stats->health; return true; }
+	if (N == TEXT("level")) { Out = float(Stats->level); return true; }
+	if (N == TEXT("fight")) { Out = float(Stats->ai.fight); return true; }
+	if (N == TEXT("flee")) { Out = float(Stats->ai.flee); return true; }
+	if (N == TEXT("alarm")) { Out = float(Stats->ai.alarm); return true; }
 	if (N == TEXT("magicka")) { Out = Stats->magicka; return true; }
 	if (N == TEXT("fatigue")) { Out = Stats->fatigue; return true; }
 	for (int32 I = 0; I < ash::character::AttributeCount; ++I)
@@ -568,6 +572,12 @@ bool UAshCombatComponent::SetStatValue(const FString& Name, float Value)
 		return true;
 	}
 	if (N == TEXT("magicka")) { Stats->magicka = Value; return true; }
+	// Set for as long as the actor is loaded (not saved yet).
+	const uint8 Setting = uint8(FMath::Clamp(Value, 0.f, 100.f));
+	if (N == TEXT("fight")) { Stats->ai.fight = Setting; return true; }
+	if (N == TEXT("flee")) { Stats->ai.flee = Setting; return true; }
+	if (N == TEXT("alarm")) { Stats->ai.alarm = Setting; return true; }
+	if (N == TEXT("level")) { Stats->level = int32(Value); return true; }
 	if (N == TEXT("fatigue")) { Stats->fatigue = Value; return true; }
 	for (int32 I = 0; I < ash::character::AttributeCount; ++I)
 		if (N == CombatUtf8(std::string(ash::character::attributeName(I))).ToLower()) { Stats->attributes[I] = int32(Value); return true; }

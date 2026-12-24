@@ -246,6 +246,9 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 	const bool bToPlayer = To == ThePlayer(W);
 	UAshCombatComponent* Victim = bToPlayer ? nullptr : To->FindComponentByClass<UAshCombatComponent>();
 	if (!bToPlayer && (!Victim || Victim->IsDead())) return;
+	if (!bToPlayer && Weapon && From == ThePlayer(W))
+		if (const UAshReferenceComponent* Hit = To->FindComponentByClass<UAshReferenceComponent>())
+			JustHitNext.Add((Hit->Key() + TEXT("|") + UTF8_TO_TCHAR(Weapon->id.c_str())).ToLower());
 
 	// Armour (spec/rules.md): the worn pieces and the wearer's armour skills.
 	const TArray<FString> Armor = bToPlayer ? PlayerArmor() : ActorArmor(Victim);
@@ -806,6 +809,8 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 	UWorld* W = GetGameInstance()->GetWorld();
 	if (!W || !W->HasBegunPlay() || !ThePlayer(W)) return;
 	EnsureHud();
+	JustHit = MoveTemp(JustHitNext);
+	JustHitNext.Reset();
 	JustDied = MoveTemp(JustDiedNext);
 	JustDiedNext.Reset();
 	ash::combat::Stats& S = PlayerStats();

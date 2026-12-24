@@ -35,6 +35,10 @@ struct ASHRUNTIME_API FAshCellBuilder
 	// The interior's own name (as in the records), or empty outdoors.
 	static FString InteriorName(const UWorld* World);
 	// OpenLevel for a map that may carry "?options".
+	// The cell label of a point: the loaded interior's name, or the outdoor cell "x,y" (original units).
+	static FString CellLabel(const UWorld* World, const FVector& At, bool bOutdoors);
+	// Show a placement now if the cell it is in is loaded.
+	static void Spawn(UWorld* World, const FString& Key, const struct FAshPlacement& P);
 	static void OpenMap(const UObject* Context, const FString& Map);
 	// What to open to start the current place again.
 	static FString CurrentMap(const UWorld* World);
@@ -48,5 +52,7 @@ struct ASHRUNTIME_API FAshCellBuilder
 private:
 	static void PlaceRefs(UWorld* World, const ash::esm::MergedCell& Cell, const FString& CellName, TArray<TWeakObjectPtr<AActor>>& Out);
 	static void BuildExteriorWorld(UWorld* World);
+	// What scripts moved into or made in a cell.
+	static void PlaceExtras(UWorld* World, const FString& CellName, TArray<TWeakObjectPtr<AActor>>& Out);
 	static void BuildInteriorEnvironment(UWorld* World, const ash::esm::MergedCell& Cell);
 };

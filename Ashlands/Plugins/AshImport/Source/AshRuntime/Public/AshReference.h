@@ -57,6 +57,18 @@ private:
 	int32 Count = 0;
 };
 
+// A reference a script moved, or one it made: where it is now (original units; yaw in radians, clockwise from north).
+struct FAshPlacement
+{
+	FString Cell;    // interior name, or "x,y"
+	FString BaseId;
+	FString Origin;  // the cell that is part of the reference's key
+	int32 RefNum = 0;
+	FVector Position = FVector::ZeroVector;
+	float Yaw = 0.f;
+	friend FArchive& operator<<(FArchive& A, FAshPlacement& P) { return A << P.Cell << P.BaseId << P.Origin << P.RefNum << P.Position << P.Yaw; }
+};
+
 // Reference state that outlives cell levels: for now the enabled/disabled flag (M8 adds the rest).
 UCLASS()
 class ASHRUNTIME_API UAshReferenceState : public UGameInstanceSubsystem
@@ -70,4 +82,14 @@ public:
 	TMap<FString, float> Health;
 	// Doors locked, unlocked or picked since the cell was made: the lock level now.
 	TMap<FString, int32> Locks;
+	// Moved or made by scripts, by reference key; removed for good (SetDelete); rescaled.
+	TMap<FString, FAshPlacement> Moved;
+	TSet<FString> Deleted;
+	TMap<FString, float> Scale;
+	int32 NextRefNum = 0x7000000;  // for references scripts make
+	TSet<FString> Forbidden;       // "teleport", "levitate" (DisableTeleporting ...)
+	TSet<FString> MapMarks;        // places ShowMap revealed
+	TMap<FString, int32> Reactions;  // "faction|towards": what ModFactionReaction added
+	TMap<FString, TArray<uint8>> RegionChances;  // weather chances ModRegion set, by region name (lower case)
+	uint64 SleptFrame = 0;         // the frame the player last slept (GetPCSleep)
 };

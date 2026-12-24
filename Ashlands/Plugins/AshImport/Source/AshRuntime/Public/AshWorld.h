@@ -55,6 +55,13 @@ public:
 	// Requests the cells around Location. bBlock: wait until they are loaded and visible (arrival, teleports).
 	void LoadAround(const FVector& Location, bool bBlock);
 	void LogCells() const;
+	// Actors made later for a loaded cell, to go when it does.
+	bool Adopt(FIntPoint Cell, const TArray<TWeakObjectPtr<AActor>>& Actors)
+	{
+		TArray<TWeakObjectPtr<AActor>>* Mine = Built.Find(Cell);
+		if (Mine) Mine->Append(Actors);
+		return Mine != nullptr;
+	}
 
 private:
 	// Cells built from the records (AshCells.h): the actors of each, and the cells still to build,

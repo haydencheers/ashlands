@@ -86,6 +86,8 @@ public:
 	// ---- Deaths, for scripts ----
 	int32 DeadCount(const FString& BaseId) const;
 	bool DiedThisFrame(const FString& RefKey) const { return JustDied.Contains(RefKey); }
+	// The player struck this reference with this weapon since the last frame (HitOnMe).
+	bool HitThisFrame(const FString& RefKey, const FString& Weapon) const { return JustHit.Contains((RefKey + TEXT("|") + Weapon).ToLower()); }
 	// The guard who came to arrest the player: dialogue's Alarmed condition is true for him.
 	bool IsArresting(const AActor* A) const { return A && Arresting.Get() == A; }
 
@@ -116,6 +118,7 @@ private:
 	TMap<FString, int32> Deaths;      // base id (lower case) -> count
 	TSet<FString> JustDied;           // reference keys that died this frame (OnDeath)
 	TSet<FString> JustDiedNext;
+	TSet<FString> JustHit, JustHitNext;  // "reference key|weapon"
 	float EnemyBarTime = 0.f;
 	TWeakObjectPtr<UAshCombatComponent> LastEnemy;
 	TWeakObjectPtr<AActor> Arresting; // the guard coming to arrest the player

@@ -1,4 +1,5 @@
 #include "AshScripts.h"
+#include "AshWorldFunctions.h"
 #include "AshMagic.h"
 #include "UObject/UObjectIterator.h"
 #include "AshData.h"
@@ -76,6 +77,7 @@ int32 SkillIndex(const FString& Key)
 bool IsStatName(const FString& Stat)
 {
 	const FString K = StatKey(Stat);
+	if (K == TEXT("level") || K == TEXT("fight") || K == TEXT("flee") || K == TEXT("alarm")) return true;
 	return K == TEXT("health") || K == TEXT("magicka") || K == TEXT("fatigue") || AttributeIndex(K) >= 0 || SkillIndex(K) >= 0;
 }
 
@@ -104,6 +106,8 @@ double StatFunction(UAshScriptSubsystem& S, AActor* A, const FString& Verb, cons
 			return 0;
 		}
 		if (!Ch) return 0;
+		if (K == TEXT("level")) return Verb == TEXT("Get") ? Ch->Pc().level : 0;
+		if (K == TEXT("fight") || K == TEXT("flee") || K == TEXT("alarm")) return 0;
 		const int32 Ai = AttributeIndex(K), Si = SkillIndex(K);
 		const ash::character::Character& Pc = Ch->Pc();
 		const int32 Value = Ai >= 0 ? Pc.attributes[Ai] : Si >= 0 ? Pc.skills[Si] : 0;
@@ -615,6 +619,10 @@ public:
 			if (UAshServicesSubsystem* Sv = S.GetGameInstance()->GetSubsystem<UAshServicesSubsystem>()) Sv->Open(TEXT("Rest"));
 			return 0;
 		}
+		{
+			double Result = 0;
+			if (AshWorldFunction(S, FString(UTF8_TO_TCHAR(ash::script::functionName(Fn))), S.RefOf(C.self.id), C.self.id == PlayerHandle, Args, Result)) return Result;
+		}
 		// Dialogue functions (Choice, Goodbye, AddTopic, dispositions, ForceGreeting, factions).
 		if (UAshDialogueSubsystem* Dl = S.GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>())
 		{
@@ -970,6 +978,30 @@ bool UAshScriptSubsystem::IsTakeable(const UAshReferenceComponent* R) const
 	const UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
 	return Inv && (Inv->IsItem(R) || Inv->IsContainer(R));
 }
+
+// Ash.Run [@id] <line>: run one line of script on a loaded reference or the player (tests). ' stands for " and _ in the
+// id for a space.
+static FAutoConsoleCommandWithWorldAndArgs GAshRunCmd(TEXT("Ash.Run"), TEXT("Ash.Run [@id] <script line>"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& InArgs, UWorld* W)
+	{
+		UAshScriptSubsystem* S = UAshScriptSubsystem::Get(W);
+		UAshReferenceSubsystem* Refs = UAshReferenceSubsystem::Get(W);
+		if (!S || !S->GetVm() || !Refs || !InArgs.Num()) return;
+		TArray<FString> A = InArgs;
+		ash::script::RefHandle Self{1};  // the player
+		if (A[0].StartsWith(TEXT("@")))
+		{
+			const FString Id = A[0].RightChop(1).Replace(TEXT("_"), TEXT(" ")).ToLower();
+			TArray<UAshReferenceComponent*> Found = Refs->Find(FName(*Id));
+			if (!Found.Num()) Found = Refs->Find(FName(*A[0].RightChop(1).ToLower()));
+			if (!Found.Num()) { UE_LOG(LogAshScript, Display, TEXT("Run: no %s here"), *Id); return; }
+			Self = {S->HandleFor(Found[0])};
+			A.RemoveAt(0);
+		}
+		const FString Line = FString::Join(A, TEXT(" ")).Replace(TEXT("'"), TEXT("\""));
+		const ash::script::RunStatus Status = S->GetVm()->runFragment(TCHAR_TO_UTF8(*Line), Self);
+		UE_LOG(LogAshScript, Display, TEXT("Run: %s%s"), *Line, Status == ash::script::RunStatus::Ok ? TEXT("") : TEXT(" (failed)"));
+	}));
 
 // Ash.Local <id with spaces> <variable> [value]: read or set a local variable of a loaded reference's script (tests).
 static FAutoConsoleCommandWithWorldAndArgs GAshLocalCmd(TEXT("Ash.Local"), TEXT("Ash.Local <id> <variable> [value]"),

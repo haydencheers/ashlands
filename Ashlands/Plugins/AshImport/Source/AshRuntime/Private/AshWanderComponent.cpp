@@ -273,6 +273,16 @@ bool UAshWanderComponent::PackageStep()
 	return true;
 }
 
+void UAshWanderComponent::PlayIdle(int32 Group)
+{
+	const int32 I = Group - 2;
+	if (!Mesh || !IdleVariants.IsValidIndex(I) || !IdleVariants[I]) return;
+	SetComponentTickEnabled(true);
+	State = EState::Variant;
+	Timer = AshAnim::Length(IdleVariants[I]);
+	Play(IdleVariants[I], false);
+}
+
 void UAshWanderComponent::Resume()
 {
 	if (!Mesh || !Idle) return;

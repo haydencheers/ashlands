@@ -320,7 +320,8 @@ void UAshMagicSubsystem::UpdateMovement()
 		const ash::magic::Effects& E = S->Effects;
 		M.Swim = 1.f + E.total(fx::SwiftSwim) / 100.f;
 		M.Jump = 1.f + E.total(fx::Jump) / 50.f;
-		M.bLevitate = E.has(fx::Levitate);
+		const UAshReferenceState* RS = GetGameInstance()->GetSubsystem<UAshReferenceState>();
+		M.bLevitate = E.has(fx::Levitate) && !(RS && RS->Forbidden.Contains(TEXT("levitate")));
 		M.Speed = M.bLevitate ? FMath::Clamp(0.5f + E.total(fx::Levitate) / 50.f, 0.5f, 3.f) : 1.f;
 		M.bWaterWalk = E.has(fx::WaterWalking);
 		M.bSlowFall = E.has(fx::SlowFall);
@@ -480,6 +481,11 @@ void UAshMagicSubsystem::Teleport(int32 Effect)
 	const ash::esm::WorldDatabase* D = Db();
 	if (!PC || !PC->GetPawn() || !Travel || !D) return;
 	const bool bInterior = !FAshCellBuilder::UrlCell(W).IsEmpty();
+	if (const UAshReferenceState* RS = GetGameInstance()->GetSubsystem<UAshReferenceState>(); RS && RS->Forbidden.Contains(TEXT("teleport")) && Effect != fx::Mark)
+	{
+		Say(TEXT("Something here holds you."));
+		return;
+	}
 	if (Effect == fx::Mark)
 	{
 		MarkMap = bInterior ? FAshCellBuilder::InteriorMap(FAshCellBuilder::UrlCell(W)) : FAshCellBuilder::ExteriorMap();

@@ -11,6 +11,7 @@
 //    remembers which file it came from.
 #pragma once
 
+#include "ash/nav/PathGrid.h"
 #include "ash/Export.h"
 
 #include <cstdio>
@@ -100,6 +101,9 @@ public:
     const BirthsignData* findBirthsign(std::string_view id) const;
     // MGEF: indexed by effect index; an entry no file defined has index -1.
     const std::vector<MagicEffectData>& magicEffects() const { return magicEffects_; }
+    // PGRD: an interior's pathgrid by cell name, or an outdoor cell's by grid; null when it has none.
+    const nav::PathGrid* findPathGrid(std::string_view interior) const;
+    const nav::PathGrid* findPathGrid(int32_t x, int32_t y) const;
     // SKIL: 27 entries indexed by skill index; an entry no file defined has index -1.
     const std::vector<SkillData>& skills() const { return skills_; }
     const std::unordered_map<std::string, SoundData>& sounds() const { return sounds_; }
@@ -125,6 +129,8 @@ private:
     std::map<std::string, MergedCell> interiors_;
     std::map<std::pair<int32_t, int32_t>, MergedCell> exteriors_;
     std::map<std::pair<int32_t, int32_t>, MergedLand> lands_;
+    std::map<std::string, nav::PathGrid> interiorPaths_;
+    std::map<std::pair<int32_t, int32_t>, nav::PathGrid> exteriorPaths_;
     std::unordered_map<std::string, Region> regions_;
     std::unordered_map<std::string, RaceData> races_;
     std::unordered_map<std::string, SoundData> sounds_;

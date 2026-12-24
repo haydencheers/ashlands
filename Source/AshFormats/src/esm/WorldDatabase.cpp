@@ -94,6 +94,15 @@ bool WorldDatabase::addFile(const std::string& path, std::string& err) {
                 }
                 break;
             }
+            case fourcc("PGRD"): {
+                nav::PathGrid pg;
+                if (!nav::decodePathGrid(r, pg)) break;
+                // Interiors have grid 0,0, as one outdoor cell does: the name tells them apart.
+                const std::string key = toLowerAscii(pg.cell);
+                if (pg.gridX == 0 && pg.gridY == 0 && interiors_.count(key)) interiorPaths_[key] = std::move(pg);
+                else exteriorPaths_[{pg.gridX, pg.gridY}] = std::move(pg);
+                break;
+            }
             case fourcc("SSCR"): {
                 // NAME is the id of a script that runs from the start of a game.
                 for (const Subrecord& s : r.subrecords())
@@ -231,6 +240,16 @@ const MergedCell* WorldDatabase::findExterior(int32_t x, int32_t y) const {
 const MergedLand* WorldDatabase::findLand(int32_t x, int32_t y) const {
     auto it = lands_.find({x, y});
     return it == lands_.end() ? nullptr : &it->second;
+}
+
+const nav::PathGrid* WorldDatabase::findPathGrid(std::string_view interior) const {
+    auto it = interiorPaths_.find(toLowerAscii(interior));
+    return it == interiorPaths_.end() ? nullptr : &it->second;
+}
+
+const nav::PathGrid* WorldDatabase::findPathGrid(int32_t x, int32_t y) const {
+    auto it = exteriorPaths_.find({x, y});
+    return it == exteriorPaths_.end() ? nullptr : &it->second;
 }
 
 const LandTexture* WorldDatabase::findLandTexture(uint16_t sourceFile, uint16_t vtexValue) const {

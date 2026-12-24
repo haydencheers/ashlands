@@ -66,6 +66,10 @@ int32 UAshImportCommandlet::Main(const FString& Params)
 		Save(ArrayPackage, DefaultArray);
 		Save(IndexPackage, DefaultIndex);
 		{
+			UPackage* P = NewPackage(TEXT("M_AshWater"));
+			Save(P, AshMaterials::Build(P, FName(TEXT("M_AshWater")), AshMaterials::EKind::Water));
+		}
+		{
 			UPackage* P = NewPackage(TEXT("M_AshTerrain"));
 			Save(P, AshMaterials::Build(P, FName(TEXT("M_AshTerrain")), AshMaterials::EKind::Terrain, DefaultArray, DefaultIndex));
 		}

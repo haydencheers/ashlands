@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/World.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 
 #include <string>
@@ -67,6 +68,11 @@ private:
 	UStaticMesh* BuildMesh(const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision, bool bNoCollision);
 	FString OriginalMeshFor(const UStaticMesh* Imported);
 	void OnLevelAdded(ULevel* Level, UWorld* World);
+	// Gives every water plane (tag AshWater) our water material with the player's water texture.
+	void ApplyWater(ULevel* Level);
+	void OnWorldReady(const UWorld::FActorsInitializedParams& Params);
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Water;
+	FDelegateHandle WorldReadyHandle;
 	const ash::esm::WorldDatabase* Records() const;
 	UTexture2DArray* LandTextures();
 	int32 LandSlot(uint16 SourceFile, uint16 VtexValue);

@@ -20,6 +20,7 @@
 #include "Materials/MaterialExpressionMultiply.h"
 #include "Materials/MaterialExpressionRound.h"
 #include "Materials/MaterialExpressionSaturate.h"
+#include "Materials/MaterialExpressionSingleLayerWaterMaterialOutput.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionSubtract.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
@@ -198,30 +199,27 @@ void BuildTerrain(FBuilder& B, UTexture* DefaultArray, UTexture* DefaultIndex)
 }
 }  // namespace
 
-// Water (docs/importer.md "Water", remaster presentation, I): translucent, lit per pixel, darker and more opaque with
-// the depth of water under each pixel (scene depth minus pixel depth), so shallows show the bottom and deep sea, or
-// sea with no land under it, reads as deep water. The original water texture adds a little detail.
+// Water (docs/importer.md "Water", remaster presentation, I): the engine's single-layer water. The surface only
+// reflects; light passes through it to the bed, so shadows fall on the bed and not on the surface, and the water gets
+// darker with depth by absorption and scattering (per cm). The original water texture tints the reflection a little.
 void BuildWater(FBuilder& B)
 {
 	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
-	B.M->BlendMode = BLEND_Translucent;
-	B.M->TranslucencyLightingMode = TLM_SurfacePerPixelLighting;
+	B.M->BlendMode = BLEND_Opaque;
+	B.M->SetShadingModel(MSM_SingleLayerWater);
 	B.M->TwoSided = true;  // seen from below when swimming
-	// Fog per pixel: translucency fogs per vertex by default, and the sea is one quad whose corners are kilometres
-	// away, so per-vertex fog turned the whole sea white.
-	B.M->bComputeFogPerPixel = true;
 	auto* Tex = B.New<UMaterialExpressionTextureSampleParameter2D>();
 	Tex->ParameterName = TEXT("BaseTexture");
 	Tex->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/DefaultTexture.DefaultTexture"));
-	UMaterialExpression* Depth = B.Bin<UMaterialExpressionSubtract>(B.New<UMaterialExpressionSceneDepth>(), B.New<UMaterialExpressionPixelDepth>());
-	UMaterialExpression* ColourT = B.Unary<UMaterialExpressionSaturate>(B.Bin<UMaterialExpressionDivide>(Depth, B.Scalar(TEXT("DeepDepth"), 900.f)));
-	UMaterialExpression* OpacityT = B.Unary<UMaterialExpressionSaturate>(B.Bin<UMaterialExpressionDivide>(Depth, B.Scalar(TEXT("OpaqueDepth"), 500.f)));
-	UMaterialExpression* Water = B.Lerp(B.Vector(TEXT("Shallow"), FLinearColor(0.16f, 0.27f, 0.27f)), B.Vector(TEXT("Deep"), FLinearColor(0.025f, 0.06f, 0.085f)), ColourT, OutRGB, OutRGB, 0);
-	UMaterialExpression* Detail = B.Lerp(B.Const(1.f), Tex, B.Scalar(TEXT("TextureAmount"), 0.4f), 0, OutRGB, 0);
-	D->BaseColor.Connect(0, B.Bin<UMaterialExpressionMultiply>(Water, Detail));
-	D->Roughness.Connect(0, B.Scalar(TEXT("Roughness"), 0.3f));
-	D->Specular.Connect(0, B.Scalar(TEXT("Specular"), 0.2f));
-	D->Opacity.Connect(0, B.Lerp(B.Scalar(TEXT("ShallowOpacity"), 0.35f), B.Scalar(TEXT("DeepOpacity"), 0.95f), OpacityT));
+	UMaterialExpression* Detail = B.Bin<UMaterialExpressionMultiply>(Tex, B.Scalar(TEXT("TextureAmount"), 0.02f), OutRGB, 0);
+	D->BaseColor.Connect(0, Detail);
+	D->Roughness.Connect(0, B.Scalar(TEXT("Roughness"), 0.08f));
+	D->Specular.Connect(0, B.Scalar(TEXT("Specular"), 0.25f));
+	D->Opacity.Connect(0, B.Scalar(TEXT("SurfaceCoverage"), 0.f));
+	auto* Out = B.New<UMaterialExpressionSingleLayerWaterMaterialOutput>();
+	Out->ScatteringCoefficients.Connect(0, B.Vector(TEXT("Scattering"), FLinearColor(0.00006f, 0.00016f, 0.00019f)));
+	Out->AbsorptionCoefficients.Connect(0, B.Vector(TEXT("Absorption"), FLinearColor(0.0045f, 0.0020f, 0.0016f)));
+	Out->PhaseG.Connect(0, B.Scalar(TEXT("PhaseG"), 0.2f));
 }
 
 // Distant land (docs/importer.md "Distant land"): vertex colour (land texture average x VCLR), clipped away inside the

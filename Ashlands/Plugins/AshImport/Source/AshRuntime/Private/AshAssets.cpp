@@ -114,12 +114,37 @@ void UAshAssetSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		UE_LOG(LogAshAssets, Error, TEXT("Master materials missing in /Game/Ashlands/Materials: run -run=AshImport -Masters"));
 	if (FParse::Param(FCommandLine::Get(), TEXT("AshRuntimeMeshes")))
 		LevelAddedHandle = FWorldDelegates::LevelAddedToWorld.AddUObject(this, &UAshAssetSubsystem::OnLevelAdded);
+	WorldReadyHandle = FWorldDelegates::OnWorldInitializedActors.AddUObject(this, &UAshAssetSubsystem::OnWorldReady);
 }
 
 void UAshAssetSubsystem::Deinitialize()
 {
 	FWorldDelegates::LevelAddedToWorld.Remove(LevelAddedHandle);
+	FWorldDelegates::OnWorldInitializedActors.Remove(WorldReadyHandle);
 	Super::Deinitialize();
+}
+
+void UAshAssetSubsystem::OnWorldReady(const UWorld::FActorsInitializedParams& Params)
+{
+	if (Params.World && Params.World->GetGameInstance() == GetGameInstance())
+		for (ULevel* L : Params.World->GetLevels()) ApplyWater(L);
+}
+
+void UAshAssetSubsystem::ApplyWater(ULevel* Level)
+{
+	if (!Level) return;
+	for (AActor* A : Level->Actors)
+	{
+		if (!A || !A->ActorHasTag(TEXT("AshWater"))) continue;
+		if (!Water)
+		{
+			UMaterial* Master = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshWater.M_AshWater"));
+			if (!Master) return;
+			Water = UMaterialInstanceDynamic::Create(Master, this);
+			if (UTexture2D* T = Texture("water\\water00.dds")) Water->SetTextureParameterValue(TEXT("BaseTexture"), T);
+		}
+		if (UStaticMeshComponent* C = A->FindComponentByClass<UStaticMeshComponent>()) C->SetMaterial(0, Water);
+	}
 }
 
 // ---------------------------------------------------------------------------------------------

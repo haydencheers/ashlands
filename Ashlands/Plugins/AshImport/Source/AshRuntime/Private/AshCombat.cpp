@@ -351,7 +351,13 @@ void UAshCombatSubsystem::ToggleWeapon()
 
 void UAshCombatSubsystem::AttackPressed()
 {
-	if (bPlayerDead || !bWeaponReady || SwingTime >= 0.f) return;
+	if (bPlayerDead || SwingTime >= 0.f) return;
+	// Attacking with the weapon away draws it; the next press swings (F still draws and sheathes).
+	if (!bWeaponReady)
+	{
+		ToggleWeapon();
+		return;
+	}
 	bWindingUp = true;
 	WindUp = 0.f;
 }

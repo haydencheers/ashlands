@@ -1,5 +1,6 @@
 #include "AshVoice.h"
 
+#include "AshAmbience.h"
 #include "AshMessages.h"
 #include "AshReference.h"
 #include "AshScripts.h"
@@ -99,9 +100,17 @@ void UAshVoiceSubsystem::PlayEffect(UAshReferenceComponent* Where, const FString
 	USoundWave* Wave = LoadObject<USoundWave>(nullptr, *AshVoiceAsset(FString(UTF8_TO_TCHAR(S->file.c_str()))), nullptr, LOAD_Quiet | LOAD_NoWarn);
 	if (!Wave) return;
 	const FString Key = EffectKey(Where, SoundId);
+	const float Vol = Volume * float(S->volume) / 255.f;
+	// A loop on an object (dock creaks, bubbling mud: their scripts ask every frame "is it playing, else start it") is
+	// kept as long as it is wanted, and counts as playing whether or not it is near enough to be heard.
+	if (bLoop && Where && Where->GetOwner())
+	{
+		if (const TWeakObjectPtr<UAudioComponent>* Old = Effects.Find(Key); Old && Old->IsValid()) return;
+		if (UAudioComponent* Loop = AshAddLoopSound(Where->GetOwner(), Wave, Vol, Pitch, S->minRange, S->maxRange)) Effects.Add(Key, Loop);
+		return;
+	}
 	if (const TWeakObjectPtr<UAudioComponent>* Old = Effects.Find(Key); Old && Old->IsValid() && (*Old)->IsPlaying())
 		(*Old)->Stop();
-	const float Vol = Volume * float(S->volume) / 255.f;
 	UAudioComponent* A = nullptr;
 	if (Where && Where->GetOwner())
 		A = UGameplayStatics::SpawnSoundAttached(Wave, Where->GetOwner()->GetRootComponent(), NAME_None, FVector::ZeroVector,
@@ -126,6 +135,7 @@ void UAshVoiceSubsystem::StopEffect(const UAshReferenceComponent* Where, const F
 		{
 			(*A)->OnAudioFinishedNative.Clear();
 			(*A)->Stop();
+			if ((*A)->GetName().StartsWith(TEXT("LoopSound"))) (*A)->DestroyComponent();
 		}
 		Effects.Remove(EffectKey(Where, SoundId));
 	}
@@ -134,5 +144,5 @@ void UAshVoiceSubsystem::StopEffect(const UAshReferenceComponent* Where, const F
 bool UAshVoiceSubsystem::IsEffectPlaying(const UAshReferenceComponent* Where, const FString& SoundId) const
 {
 	const TWeakObjectPtr<UAudioComponent>* A = Effects.Find(EffectKey(Where, SoundId));
-	return A && A->IsValid() && (*A)->IsPlaying();
+	return A && A->IsValid() && ((*A)->IsPlaying() || (*A)->GetName().StartsWith(TEXT("LoopSound")));
 }

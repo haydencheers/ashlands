@@ -3,6 +3,7 @@
 #include "AshActors.h"
 
 #include "AshAssets.h"
+#include "AshAmbience.h"
 #include "AshDoors.h"
 #include "AshReference.h"
 #include "AshScripts.h"
@@ -101,33 +102,7 @@ void AddLoopSound(AActor* A, const ash::esm::WorldDatabase& Db, const std::strin
 	const ash::esm::SoundData* SD = Db.findSound(SoundId);
 	USoundWave* Wave = SD ? Cast<USoundWave>(AshSoundAsset(CellsFromUtf8(SD->file))) : nullptr;
 	if (!Wave) return;
-	Wave->bLooping = true;  // light sounds are only used as loops (fire, lava, Dwemer machinery)
-	UAudioComponent* C = NewObject<UAudioComponent>(A, TEXT("LoopSound"));
-	C->SetupAttachment(A->GetRootComponent());
-	C->SetSound(Wave);
-	C->VolumeMultiplier = SD->volume / 255.f;
-	C->bAutoActivate = true;
-	// The importer's guess (I): full volume within min x 50 cm, silent at max x 100 cm, clamped to 5-50 m; ranges of
-	// 0 use the actor attenuation (2 m, 25 m).
-	C->bOverrideAttenuation = true;
-	FSoundAttenuationSettings& Att = C->AttenuationOverrides;
-	Att.bAttenuate = true;
-	Att.bSpatialize = true;
-	Att.AttenuationShape = EAttenuationShape::Sphere;
-	if (SD->maxRange > 0)
-	{
-		const float Inner = SD->minRange * 50.f;
-		const float Outer = FMath::Clamp(SD->maxRange * 100.f, 500.f, 5000.f);
-		Att.AttenuationShapeExtents = FVector(Inner, 0.f, 0.f);
-		Att.FalloffDistance = FMath::Max(Outer - Inner, 100.f);
-	}
-	else
-	{
-		Att.AttenuationShapeExtents = FVector(200.f, 0.f, 0.f);
-		Att.FalloffDistance = 2300.f;
-	}
-	A->AddInstanceComponent(C);
-	C->RegisterComponent();
+	AshAddLoopSound(A, Wave, SD->volume / 255.f, 1.f, SD->minRange, SD->maxRange);
 }
 
 void AddDoor(AActor* A, const ash::esm::WorldDatabase& Db, const ash::esm::CellRef& Ref, const ash::esm::BaseObject& Base)

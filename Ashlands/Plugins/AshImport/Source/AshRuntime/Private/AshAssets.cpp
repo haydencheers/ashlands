@@ -1,4 +1,5 @@
 #include "AshAssets.h"
+#include "AshSkeletonAnim.h"
 
 #include "AshData.h"
 #include "AshUnits.h"
@@ -31,12 +32,6 @@
 #include <set>
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshAssets, Log, All);
-
-struct FSkeletonAnim
-{
-	ash::nif::Animation Anim;
-	ash::nif::SkinnedModel Rest;
-};
 
 void AshMarkRuntimeMesh(UStaticMesh* Mesh)
 {

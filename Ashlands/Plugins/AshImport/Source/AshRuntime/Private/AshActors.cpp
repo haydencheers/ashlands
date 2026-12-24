@@ -1,6 +1,7 @@
 #include "AshActors.h"
 
 #include "AshAssets.h"
+#include "AshSkeletonAnim.h"
 #include "AshCombatComponent.h"
 #include "AshData.h"
 #include "AshReference.h"
@@ -28,12 +29,6 @@
 #include "ash/vfs/FileSystem.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshActors, Log, All);
-
-struct FSkeletonAnim
-{
-	ash::nif::Animation Anim;
-	ash::nif::SkinnedModel Rest;
-};
 
 namespace
 {

@@ -400,34 +400,14 @@ public:
 			UAshReferenceComponent* R = S.RefOf(C.self.id);
 			return R && R->IsDisabled() ? 1 : 0;
 		}
-		if (Fn == I.OnActivate) return S.ActivationThisFrame.Contains(C.self.id) ? 1 : 0;
+		if (Fn == I.OnActivate)
+		{
+			S.ActivationAsked.Add(C.self.id);
+			return S.ActivationThisFrame.Contains(C.self.id) ? 1 : 0;
+		}
 		if (Fn == I.Activate)
 		{
-			// The default activation (spec §3): doors open, swing or travel. Other kinds come with their milestones.
-			// A dead actor opens as a container: its inventory (M5).
-			if (UAshReferenceComponent* R = S.RefOf(C.self.id); R && R->GetOwner())
-				if (const UAshCombatComponent* CC = R->GetOwner()->FindComponentByClass<UAshCombatComponent>(); CC && CC->IsDead())
-				{
-					if (UAshInventorySubsystem* Inv = S.GetGameInstance()->GetSubsystem<UAshInventorySubsystem>()) Inv->OpenContainer(R);
-					return 0;
-				}
-			if (UAshReferenceComponent* R = S.RefOf(C.self.id); R && S.IsNpc(R))
-			{
-				if (UAshDialogueSubsystem* Dl = S.GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>()) Dl->Start(R);
-				return 0;
-			}
-			if (UAshReferenceComponent* R = S.RefOf(C.self.id))
-				if (UAshInventorySubsystem* Inv = S.GetGameInstance()->GetSubsystem<UAshInventorySubsystem>())
-				{
-					if (Inv->IsItem(R)) { Inv->ActivateItem(R); return 0; }
-					if (Inv->IsContainer(R)) { Inv->OpenContainer(R); return 0; }
-				}
-			AActor* A = ActorOf(C.self);
-			UAshDoorComponent* D = A ? A->FindComponentByClass<UAshDoorComponent>() : nullptr;
-			UWorld* W = World();
-			if (D && W)
-				if (UAshTravelSubsystem* T = S.GetGameInstance()->GetSubsystem<UAshTravelSubsystem>())
-					T->ActivateDoor(D, W->GetFirstPlayerController());
+			if (UAshReferenceComponent* R = S.RefOf(C.self.id)) S.DefaultActivate(R);
 			return 0;
 		}
 		if (Fn == I.Lock || Fn == I.Unlock || Fn == I.GetLocked)
@@ -833,6 +813,32 @@ bool UAshScriptSubsystem::HandleActivation(UAshReferenceComponent* R)
 	return true;
 }
 
+// The usual thing for an activated reference (spec §3): the dead and containers open, people talk, items are picked
+// up, doors open, swing or travel. Other kinds come with their milestones.
+void UAshScriptSubsystem::DefaultActivate(UAshReferenceComponent* R)
+{
+	AActor* A = R ? R->GetOwner() : nullptr;
+	if (!A) return;
+	UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	if (const UAshCombatComponent* CC = A->FindComponentByClass<UAshCombatComponent>(); CC && CC->IsDead())
+	{
+		if (Inv) Inv->OpenContainer(R);
+		return;
+	}
+	if (IsNpc(R))
+	{
+		if (UAshDialogueSubsystem* Dl = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>()) Dl->Start(R);
+		return;
+	}
+	if (Inv && Inv->IsItem(R)) { Inv->ActivateItem(R); return; }
+	if (Inv && Inv->IsContainer(R)) { Inv->OpenContainer(R); return; }
+	UAshDoorComponent* D = A->FindComponentByClass<UAshDoorComponent>();
+	const UWorld* W = GetGameInstance()->GetWorld();
+	if (D && W)
+		if (UAshTravelSubsystem* T = GetGameInstance()->GetSubsystem<UAshTravelSubsystem>())
+			T->ActivateDoor(D, W->GetFirstPlayerController());
+}
+
 void UAshScriptSubsystem::Tick(float DeltaTime)
 {
 	UWorld* W = GetGameInstance()->GetWorld();
@@ -842,6 +848,7 @@ void UAshScriptSubsystem::Tick(float DeltaTime)
 	LastPlayerCell = Cell;
 	ActivationThisFrame = MoveTemp(PendingActivation);
 	PendingActivation.Reset();
+	ActivationAsked.Reset();
 
 	Vm->beginFrame(DeltaTime);
 	Vm->runGlobalScripts();
@@ -856,8 +863,12 @@ void UAshScriptSubsystem::Tick(float DeltaTime)
 		if (!IsValid(R) || (R->IsDisabled() && !(Inventory && Inventory->IsCarried(R)))) continue;  // carried items run too
 		if (ash::script::Locals* L = LocalsOf(R))
 		{
-			Vm->runObject(RefHandle{HandleOf(R)}, *L);
+			const uint64 Handle = HandleOf(R);
+			Vm->runObject(RefHandle{Handle}, *L);
 			++ObjectRuns;
+			// A script that did not ask this time (it returned early) does not take the activation: the usual thing
+			// happens, as in the original. The opening's doors rely on this once they have been passed.
+			if (IsValid(R) && ActivationThisFrame.Contains(Handle) && !ActivationAsked.Contains(Handle)) DefaultActivate(R);
 		}
 	}
 	++Frames;

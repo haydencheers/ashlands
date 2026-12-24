@@ -301,14 +301,13 @@ void UAshCombatSubsystem::PlayerDies()
 	UWorld* W = GetGameInstance()->GetWorld();
 	if (APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr)
 		if (PC->PlayerCameraManager) PC->PlayerCameraManager->StartCameraFade(0.f, 0.85f, 2.f, FLinearColor(0.15f, 0.f, 0.f), false, true);
-	// Back to the newest save; with none, the current place starts again at full health (remaster stand-in, I).
+	// Back to the last checkpoint (a save, a load or an arrival); failing that, this place again at full health (I).
 	if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>())
 		M->ShowWithCallback(TEXT("You have died."), {TEXT("Try again")}, [WeakThis = TWeakObjectPtr<UAshCombatSubsystem>(this)](int32)
 		{
 			UAshCombatSubsystem* Self = WeakThis.Get();
 			if (!Self) return;
-			if (UAshSaveSubsystem* Sv = Self->GetGameInstance()->GetSubsystem<UAshSaveSubsystem>())
-				if (const FString Last = Sv->Latest(); !Last.IsEmpty() && Sv->Load(Last)) return;
+			if (UAshSaveSubsystem* Sv = Self->GetGameInstance()->GetSubsystem<UAshSaveSubsystem>(); Sv && Sv->Respawn()) return;
 			UWorld* W2 = Self->GetGameInstance()->GetWorld();
 			Self->RestorePlayer();
 			Self->Bounty = 0;
@@ -538,12 +537,24 @@ void UAshCombatSubsystem::GoToJail()
 
 void UAshCombatSubsystem::ScanForArrest(float DeltaTime)
 {
-	if (Bounty <= 0 || bPlayerDead) { Arresting.Reset(); return; }
+	if (Bounty <= 0 || bPlayerDead) { Arresting.Reset(); bArrestSpoken = bResisting = false; return; }
+	if (bResisting) return;
 	UWorld* W = GetGameInstance()->GetWorld();
 	APawn* P = ThePlayer(W);
 	UAshDialogueSubsystem* Dl = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>();
 	UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	if (!P || !Dl || (Sc && Sc->IsMenuMode())) return;
+	// The conversation is over. Resisting started the guard fighting: leave it at that. Otherwise ask again later.
+	if (bArrestSpoken)
+	{
+		bArrestSpoken = false;
+		const AActor* Spoke = Arresting.Get();
+		const UAshCombatComponent* SC = Spoke ? Spoke->FindComponentByClass<UAshCombatComponent>() : nullptr;
+		if (SC && SC->IsFighting() && SC->GetTarget() == P) bResisting = true;
+		Arresting.Reset();
+		ArrestScan = 10.f;
+		return;
+	}
 	if ((ArrestScan -= DeltaTime) > 0.f && !Arresting.IsValid()) return;
 	ArrestScan = 1.f;
 	// A guard (Alarm 100, I) within 30 m of the player walks over and speaks: the guards'
@@ -580,7 +591,7 @@ void UAshCombatSubsystem::ScanForArrest(float DeltaTime)
 		if (GC) GC->StopCombat();
 		if (UAshWanderComponent* Wc = G->FindComponentByClass<UAshWanderComponent>()) Wc->AiWander(0.f);
 		Dl->Start(R);
-		ArrestScan = 10.f;  // talk first; ask again later if the player walks away
+		bArrestSpoken = true;
 	}
 }
 

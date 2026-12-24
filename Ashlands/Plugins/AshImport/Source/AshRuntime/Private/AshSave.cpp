@@ -207,7 +207,7 @@ void UAshSaveSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	if (UAshTravelSubsystem* T = Collection.InitializeDependency<UAshTravelSubsystem>())
-		ArrivedHandle = T->OnArrived.AddWeakLambda(this, [this]() { DoorSaveIn = 1.f; });
+		ArrivedHandle = T->OnArrived.AddWeakLambda(this, [this]() { DoorSaveIn = 1.f; bArrived = true; });
 }
 
 void UAshSaveSubsystem::Deinitialize()
@@ -336,16 +336,23 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 	D.Deaths = Co.Deaths;
 }
 
-bool UAshSaveSubsystem::Save(const FString& Name, FString* Why)
+bool UAshSaveSubsystem::Snapshot(TArray<uint8>& Bytes, FAshSaveData& D, FString* Why)
 {
-	FAshSaveData D;
 	if (!Capture(D, Why)) return false;
-	TArray<uint8> Bytes;
+	Bytes.Reset();
 	FMemoryWriter A(Bytes, /*bIsPersistent*/ true);
 	uint32 Magic = kSaveMagic;
 	int32 Version = kSaveVersion;
 	A << Magic << Version;
 	D.Serialize(A);
+	return true;
+}
+
+bool UAshSaveSubsystem::Save(const FString& Name, FString* Why)
+{
+	FAshSaveData D;
+	TArray<uint8> Bytes;
+	if (!Snapshot(Bytes, D, Why)) return false;
 	// Written beside the old file and then moved over it, so a crash never leaves half a save.
 	const FString File = Path(Name), Temp = File + TEXT(".tmp");
 	if (!FFileHelper::SaveArrayToFile(Bytes, *Temp) || !IFileManager::Get().Move(*File, *Temp))
@@ -354,6 +361,7 @@ bool UAshSaveSubsystem::Save(const FString& Name, FString* Why)
 		return false;
 	}
 	PlaySinceSave = 0.f;
+	Checkpoint = Bytes;
 	UE_LOG(LogAshSave, Display, TEXT("Saved %s (%d bytes) at %s: %s"), *Name, Bytes.Num(), *D.Location.ToString(), *D.Summary());
 	return true;
 }
@@ -366,6 +374,17 @@ bool UAshSaveSubsystem::Load(const FString& Name)
 		UE_LOG(LogAshSave, Warning, TEXT("No save '%s'"), *Name);
 		return false;
 	}
+	return LoadBytes(Bytes, Name);
+}
+
+bool UAshSaveSubsystem::Respawn()
+{
+	return Checkpoint.Num() > 0 && LoadBytes(Checkpoint, TEXT("the last checkpoint"));
+}
+
+bool UAshSaveSubsystem::LoadBytes(const TArray<uint8>& Source, const FString& Name)
+{
+	const TArray<uint8> Bytes = Source;  // may be the checkpoint itself
 	FMemoryReader A(Bytes, true);
 	uint32 Magic = 0;
 	int32 Version = 0;
@@ -383,6 +402,8 @@ bool UAshSaveSubsystem::Load(const FString& Name)
 	UGameInstance* GI = GetGameInstance();
 	CloseEverything();
 	Pending = D;
+	Checkpoint = Bytes;
+	bCheckpointDue = false;
 	DoorSaveIn = -1.f;
 	UE_LOG(LogAshSave, Display, TEXT("Loading %s"), *Name);
 	GI->GetSubsystem<UAshTravelSubsystem>()->TravelTo(D->Map, D->Location, D->Yaw, D->Pitch);
@@ -506,6 +527,7 @@ void UAshSaveSubsystem::NewGame()
 	CloseEverything();
 	Pending = MakeShared<FAshSaveData>(*Pristine);
 	Pending->bFresh = true;
+	Checkpoint.Reset();
 	DoorSaveIn = -1.f;
 	UE_LOG(LogAshSave, Display, TEXT("New game"));
 	FAshCellBuilder::OpenMap(W, FAshCellBuilder::InteriorMap(TEXT("Imperial Prison Ship")));
@@ -591,9 +613,15 @@ void UAshSaveSubsystem::Tick(float DeltaTime)
 	const float Minutes = CVarAshAutosaveMinutes.GetValueOnGameThread();
 	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	if (Sc && !Sc->IsMenuMode()) PlaySinceSave += DeltaTime;
-	if (DoorSaveIn >= 0.f && (DoorSaveIn -= DeltaTime) < 0.f && Minutes > 0.f)
+	if (DoorSaveIn >= 0.f && (DoorSaveIn -= DeltaTime) < 0.f) bCheckpointDue = true;
+	// The checkpoint a death returns to: taken on arriving somewhere (and at the start), when nothing stands in the way.
+	if (DoorSaveIn < 0.f && (bCheckpointDue || Checkpoint.IsEmpty()) && CanSave(nullptr) && !InCombat())
 	{
-		if (PlaySinceSave >= kSaveDoorGapSeconds && !InCombat() && CanSave(nullptr)) Autosave(TEXT("door"));
+		FAshSaveData D;
+		if (Snapshot(Checkpoint, D, nullptr)) UE_LOG(LogAshSave, Display, TEXT("Checkpoint: %s"), *D.Summary());
+		bCheckpointDue = false;
+		if (Minutes > 0.f && PlaySinceSave >= kSaveDoorGapSeconds && bArrived) Autosave(TEXT("door"));
+		bArrived = false;
 	}
 	// Due but not possible now (a fight, a menu): tried again on a later frame.
 	if (Minutes > 0.f && PlaySinceSave >= Minutes * 60.f && CanSave(nullptr) && !InCombat()) Autosave(TEXT("timer"));

@@ -27,6 +27,8 @@ public:
 	// Writes Saved/SaveGames/<Name>.ashsave. False (with the reason) in a menu or conversation, dead, or between places.
 	bool Save(const FString& Name, FString* Why = nullptr);
 	bool Load(const FString& Name);
+	// Back to the last checkpoint (on dying). False if there is none.
+	bool Respawn();
 	// The newest save of any kind, or empty.
 	FString Latest() const;
 	void QuickSave();
@@ -43,6 +45,8 @@ public:
 private:
 	bool Capture(FAshSaveData& Out, FString* Why);
 	void CaptureState(FAshSaveData& Out);
+	bool Snapshot(TArray<uint8>& Bytes, FAshSaveData& Data, FString* Why);
+	bool LoadBytes(const TArray<uint8>& Bytes, const FString& Name);
 	void CloseEverything();
 	bool CanSave(FString* Why) const;
 	bool InCombat() const;
@@ -54,6 +58,9 @@ private:
 	TSharedPtr<FAshSaveData> Pristine;  // the state before anything happened
 	int32 SettleFrames = 0;
 	float PlaySinceSave = 0.f;       // seconds of play, for the timed autosave
+	TArray<uint8> Checkpoint;       // the last save, load or arrival, as a save file's bytes
+	bool bCheckpointDue = false;
+	bool bArrived = false;          // a door arrival still owed its autosave
 	float DoorSaveIn = -1.f;         // counting down after a door
 	FDelegateHandle ArrivedHandle;
 };

@@ -92,6 +92,8 @@ private:
 	TWeakObjectPtr<UAshCombatComponent> LastEnemy;
 	TWeakObjectPtr<AActor> Arresting; // the guard coming to arrest the player
 	float ArrestScan = 0.f;
+	bool bArrestSpoken = false;       // the arresting guard has opened the conversation
+	bool bResisting = false;          // the player chose to resist: no more talk until the bounty is gone
 	float HitFlash = 0.f;
 
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> ViewWeapon;

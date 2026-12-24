@@ -1,5 +1,25 @@
 # Review notes
 
+## Saved games (2026-12-25)
+
+F5 saves, F9 loads, and dying loads your newest save. The game also saves by itself every 5 minutes of play and a
+second after you go through a door (three rotating slots). Saves are in `Ashlands/Saved/SaveGames`.
+
+To try: pick something up, F5, drop some health or walk elsewhere, F9. Then go through a door after a minute of play
+and check that a file called `autosave1.ashsave` appears.
+
+Tested with console commands, not the keys: indoors and outdoors in both directions, health, gold, time, position,
+loading after death, and both autosaves. **F5 and F9 themselves are untested** (the engine uses them for debug views
+by default; `Config/DefaultInput.ini` removes that).
+
+Not saved yet:
+
+- Where people and moved objects are: they go back to their starting places.
+- Fights in progress and hostility: after loading, nobody is still attacking you.
+- Stat changes that scripts made to people other than you.
+
+There is no load menu yet. The console command `Ash.Load autosave2` loads a particular one.
+
 ## 2026-12-24, overnight
 
 The game now builds everything it shows and plays from your own Morrowind files: places, people, sky, sea, distant

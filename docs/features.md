@@ -30,7 +30,7 @@ This is the full list of features Ashlands needs to run the three masters, with 
 | 3. Rendering | 29 | 13 | 15 | 29 | 6 | Static world looks right; nothing animated inside models, no particles, sky bodies or spell effects |
 | 4. Animation | 14 | 14 | 0 | 34 | 0 | Idle, walk, turn and basic attacks play; no layering, first person, most groups or scripted animation |
 | 5. Physics and movement | 12 | 6 | 0 | 17 | 0 | Engine character controller; magic movement, drowning, projectiles and contact functions missing |
-| 6. Player | 8 | 7 | 0 | 24 | 1 | Walk, swim, use, equip and melee; no third person, sneak, rest, quick keys, travel or force functions |
+| 6. Player | 9 | 7 | 0 | 23 | 1 | Walk, swim, use, equip and melee; no third person, sneak, rest, quick keys, travel or force functions |
 | 7. Character and stats | 9 | 7 | 0 | 16 | 1 | Chargen and skills work; no level-up, factions, reputation, vampirism, werewolves or diseases |
 | 8. Combat | 7 | 8 | 0 | 20 | 2 | Melee with armour, death and loot; no ranged, blocking, knockout, fleeing, summons or enchanted strikes |
 | 9. Magic | 0 | 2 | 3 | 97 | 0 | No magic runtime at all: the largest gap |
@@ -41,9 +41,9 @@ This is the full list of features Ashlands needs to run the three masters, with 
 | 14. Items and economy | 10 | 3 | 1 | 23 | 0 | Inventory, containers, pick-up and equip; no barter, condition, locks on containers, traps, repair |
 | 15. UI | 7 | 11 | 0 | 22 | 1 | Remaster windows for inventory, dialogue, journal, chargen, HUD; no main menu, map, magic, stats, services |
 | 16. Audio | 8 | 7 | 0 | 7 | 0 | SOUN, SoundGen, voices, loops, weather; no music, underwater filter, volume settings |
-| 17. Saves | 0 | 1 | 0 | 15 | 0 | Only the in-memory per-reference state; no save files |
+| 17. Saves | 3 | 8 | 0 | 7 | 0 | Quick save, load and autosaves; references that move, AI state and a load menu missing |
 | 18. Expansions | 2 | 4 | 1 | 10 | 0 | Tribunal quest view and Solstheim; start scripts, werewolves, Mournhold sky and BM summons missing |
-| **Total** | **200** | **139** | **25** | **449** | **18** | |
+| **Total** | **204** | **146** | **25** | **440** | **18** | |
 
 Counts are rows in the tables below; a row can merge several checklist items or several script functions.
 
@@ -382,7 +382,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Ready magic, cast | missing | | |
 | Change view (1st/3rd) | missing | | |
 | Journal (J), inventory (I/Tab) | done | | |
-| Quick save/load | missing | | |
+| Quick save/load | done | | F5 / F9 |
 | Quick keys 1–10; assigning; previous/next weapon and spell | missing | | |
 | Rest key and menu | missing | | |
 | Screenshot | partial | | Dev command `Ash.Shot` only |
@@ -492,7 +492,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Combat music | missing | | |
 | Weapon swish, armour hit sounds, Health Damage | partial | | Hit sounds done; swish missing |
 | Combat ends: dead, fled, out of range, StopCombat | done | | Gives up beyond 40 m |
-| Player death screen to load menu | partial | | "Try again" reloads the map (no saves) |
+| Player death screen to load menu | partial | | Loads the newest save; no menu |
 | AI projectiles lead targets horizontally only | n/a | | Original limitation; our aim is a design choice |
 
 ## 9. Magic
@@ -990,24 +990,24 @@ All our windows are remaster presentation (Slate, I); layout is ours, content fo
 
 | Feature | Status | Data use | Notes |
 |---|---|---|---|
-| Save and load files | missing | | PLAN.md M8 |
-| Player: stats, inventory, equipment, spells, effects, position and cell | missing | | |
+| Save and load files | partial | | F5 / F9, `Ash.Save`, `Ash.Load`; `Saved/SaveGames/*.ashsave`; no menu (`AshSave.cpp`) |
+| Player: stats, inventory, equipment, spells, effects, position and cell | partial | | All that the game has so far; no effects yet |
 | Map knowledge, notes, quick keys | missing | | |
-| Time, calendar, weather per region, moons | missing | | |
-| Globals and running global scripts with locals | missing | | |
-| Changed state of every reference (position, enabled, deleted, locks, traps, owner, contents, locals, health, AI packages) | partial | | In memory across cells only (`UAshReferenceState`); not written |
+| Time, calendar, weather per region, moons | partial | | Time and the current region's weather |
+| Globals and running global scripts with locals | done | | |
+| Changed state of every reference (position, enabled, deleted, locks, traps, owner, contents, locals, health, AI packages) | partial | | Enabled, locks, locals, health, dead, contents are saved; not position, AI or traps |
 | Script-created objects | missing | | |
-| Known topics, journal with dates, quest states, factions, reactions | missing | | |
-| Crime: bounty, stolen items, expulsions | missing | | |
-| Container and merchant inventories, restock state | missing | | |
-| Dead counts and corpse states | missing | | |
+| Known topics, journal with dates, quest states, factions, reactions | partial | | Factions and reactions are not implemented yet |
+| Crime: bounty, stolen items, expulsions | partial | | Bounty; no theft or expulsion yet |
+| Container and merchant inventories, restock state | partial | | Contents; no merchants yet |
+| Dead counts and corpse states | partial | | Counts and who is dead; corpses' poses are not kept |
 | Projectiles in flight (optional) | missing | | |
 | Leveled list changes by script | missing | ×0 | |
 | Content file list, validated on load | missing | | |
 | Screenshot and summary for the load menu | missing | | |
 | Start scripts restart on load | missing | | |
-| Autosave on a timer (Remastered addition, asked for 2026-12-24) | missing | | Not while in combat, a menu or a conversation; a rotating set of autosave slots kept apart from manual saves |
-| Autosave on entering a new place through a door (Remastered addition, asked for 2026-12-24) | missing | | After the load door's cell change; skipped if the last autosave was very recent |
+| Autosave on a timer (Remastered addition, asked for 2026-12-24) | done | | Every 5 minutes of play (`Ash.AutosaveMinutes`), not in combat, a menu or a conversation; three rotating slots |
+| Autosave on entering a new place through a door (Remastered addition, asked for 2026-12-24) | done | | A second after arriving; skipped within 60 s of the last save, or in combat |
 
 ## 18. Expansions
 

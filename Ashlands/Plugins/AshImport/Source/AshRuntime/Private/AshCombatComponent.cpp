@@ -126,7 +126,7 @@ void UAshCombatComponent::ShowWeapon()
 	const FString& Id = WeaponId();
 	const ash::esm::BaseObject* W = D && !Id.IsEmpty() ? D->findItem(TCHAR_TO_UTF8(*Id)) : nullptr;
 	if (!W) return;
-	UStaticMesh* SM = UAshCombatSubsystem::ItemMesh(CombatUtf8(W->model));
+	UStaticMesh* SM = UAshCombatSubsystem::ItemMesh(this, CombatUtf8(W->model));
 	const FName Bone(TEXT("Weapon Bone"));
 	if (!SM || Mesh->GetBoneIndex(Bone) == INDEX_NONE) return;
 	WeaponMesh = NewObject<UStaticMeshComponent>(GetOwner(), TEXT("HeldWeapon"));

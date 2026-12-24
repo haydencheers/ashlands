@@ -36,7 +36,7 @@ public:
 	virtual bool IsTickable() const override { return !IsTemplate(); }
 
 	// The item mesh imported for a model path (-Items; Meshes/...), or null.
-	static UStaticMesh* ItemMesh(const FString& ModelPath);
+	static UStaticMesh* ItemMesh(const UObject* Context, const FString& ModelPath);
 
 	// ---- The player ----
 	ash::combat::Stats& PlayerStats();
@@ -97,6 +97,8 @@ private:
 	float HitFlash = 0.f;
 
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> ViewWeapon;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> ViewFists;
+	void UpdateViewFists(class AAshPlayerCharacter* P, bool bShow, const FVector* Grip);
 	FString ViewWeaponId;
 	TSharedPtr<SAshHud> Hud;
 	TSharedPtr<class SWidget> HudWidget;

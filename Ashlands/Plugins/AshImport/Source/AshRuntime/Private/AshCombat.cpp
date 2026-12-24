@@ -1,5 +1,7 @@
 #include "AshCombat.h"
+#include "AshAssets.h"
 #include "AshCells.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "AshSave.h"
 
 #include "AshCharacter.h"
@@ -150,20 +152,11 @@ void UAshCombatSubsystem::Deinitialize()
 	Super::Deinitialize();
 }
 
-UStaticMesh* UAshCombatSubsystem::ItemMesh(const FString& ModelPath)
+UStaticMesh* UAshCombatSubsystem::ItemMesh(const UObject* Context, const FString& ModelPath)
 {
-	// Same naming as the importer (docs/importer.md §3): Meshes/<path without extension>, lower case, other characters '_'.
-	FString Rel = FPaths::ChangeExtension(ModelPath, TEXT(""));
-	FString Safe;
-	for (TCHAR C : Rel.ToLower())
-	{
-		if (C == TEXT('\\') || C == TEXT('/')) Safe.AppendChar(TEXT('/'));
-		else if ((C >= TEXT('a') && C <= TEXT('z')) || (C >= TEXT('0') && C <= TEXT('9')) || C == TEXT('_')) Safe.AppendChar(C);
-		else Safe.AppendChar(TEXT('_'));
-	}
-	while (Safe.StartsWith(TEXT("/"))) Safe.RightChopInline(1);
-	const FString Path = TEXT("/Game/Morrowind/Meshes/") + Safe + TEXT(".") + FPaths::GetCleanFilename(Safe);
-	return LoadObject<UStaticMesh>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	// Built from the player's files, like everything placed in the world.
+	UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(Context);
+	return Assets && !ModelPath.IsEmpty() ? Assets->StaticMesh(TCHAR_TO_UTF8(*ModelPath)).Mesh.Get() : nullptr;
 }
 
 ash::combat::Stats& UAshCombatSubsystem::PlayerStats()
@@ -431,6 +424,60 @@ void UAshCombatSubsystem::LandPlayerSwing()
 	DeliverHit(PC->GetPawn(), Best->GetOwner(), H.damage, H.fatigueDamage, H.knockdown, Wp);
 }
 
+// Bare hands: simple stand-in fists and forearms of our own, until first-person arms are built from the character's
+// body (docs/features.md, animation). The right one strikes.
+void UAshCombatSubsystem::UpdateViewFists(AAshPlayerCharacter* P, bool bShow, const FVector* Grip)
+{
+	if (ViewFists.Num() && (!ViewFists[0] || ViewFists[0]->GetOwner() != P)) ViewFists.Reset();  // a new place, a new pawn
+	if (!ViewFists.Num())
+	{
+		if (!bShow && !Grip) return;
+		UStaticMesh* Ball = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+		UStaticMesh* Rod = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+		UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+		if (!Ball || !Rod) return;
+		for (int32 I = 0; I < 4; ++I)  // right fist, right forearm, left fist, left forearm
+		{
+			const bool bFist = I % 2 == 0;
+			UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(P);
+			C->SetStaticMesh(bFist ? Ball : Rod);
+			C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			C->SetCastShadow(false);
+			C->SetupAttachment(P->Camera);
+			C->RegisterComponent();
+			if (Base)
+				if (UMaterialInstanceDynamic* M = C->CreateDynamicMaterialInstance(0, Base))
+					M->SetVectorParameterValue(TEXT("Color"), bFist ? FLinearColor(0.09f, 0.045f, 0.028f) : FLinearColor(0.035f, 0.022f, 0.015f));
+			ViewFists.Add(C);
+		}
+	}
+	const float Draw = bShow && bWindingUp ? FMath::Clamp(WindUp / 0.6f, 0.f, 1.f) : 0.f;
+	const float Punch = bShow && SwingTime >= 0.f ? FMath::Sin(FMath::Clamp(SwingTime / 0.32f, 0.f, 1.f) * PI) : 0.f;
+	for (int32 I = 0; I < ViewFists.Num(); ++I)
+	{
+		UStaticMeshComponent* C = ViewFists[I];
+		if (!C) continue;
+		const bool bFist = I % 2 == 0, bRight = I < 2;
+		const float Side = bRight ? 1.f : -1.f;
+		FVector Hand(40.f, 17.f * Side, -18.f);
+		if (bRight && Grip) Hand = *Grip + FVector(-2.f, 0.5f, -3.f);  // closed round the grip, following the weapon
+		else if (bRight) Hand += FVector(-9.f, 3.f, 1.f) * Draw + FVector(20.f, -11.f, 7.f) * Punch;
+		const FVector Elbow(14.f, 28.f * Side, -38.f);
+		if (bFist)
+		{
+			C->SetRelativeLocationAndRotation(Hand, FRotator(0.f, -8.f * Side, 0.f));
+			C->SetRelativeScale3D(FVector(0.085f, 0.06f, 0.065f));
+		}
+		else
+		{
+			const FVector Arm = Hand - Elbow;
+			C->SetRelativeLocationAndRotation(Elbow + Arm * 0.45f, FRotationMatrix::MakeFromZ(Arm).Rotator());
+			C->SetRelativeScale3D(FVector(0.048f, 0.048f, float(Arm.Size()) * 0.009f));
+		}
+		C->SetVisibility(bShow || (bRight && Grip));
+	}
+}
+
 void UAshCombatSubsystem::UpdateViewWeapon(float DeltaTime)
 {
 	UWorld* W = GetGameInstance()->GetWorld();
@@ -443,7 +490,7 @@ void UAshCombatSubsystem::UpdateViewWeapon(float DeltaTime)
 		if (ViewWeapon && ViewWeapon->GetOwner() == P) ViewWeapon->DestroyComponent();
 		ViewWeapon = nullptr;
 		ViewWeaponId = Id;
-		if (UStaticMesh* SM = Wp ? ItemMesh(FightUtf8(Wp->model)) : nullptr)
+		if (UStaticMesh* SM = Wp ? ItemMesh(P, FightUtf8(Wp->model)) : nullptr)
 		{
 			ViewWeapon = NewObject<UStaticMeshComponent>(P, TEXT("ViewWeapon"));
 			ViewWeapon->SetStaticMesh(SM);
@@ -453,13 +500,17 @@ void UAshCombatSubsystem::UpdateViewWeapon(float DeltaTime)
 			ViewWeapon->RegisterComponent();
 		}
 	}
-	if (!ViewWeapon) return;
+	if (!ViewWeapon)
+	{
+		UpdateViewFists(P, !Wp && bWeaponReady && !bPlayerDead, nullptr);
+		return;
+	}
 	ViewWeapon->SetVisibility(bWeaponReady && !bPlayerDead);
 	// Held low on the right, blade up and forward; the wind-up draws it back, the swing sweeps it (remaster, I).
-	FVector Loc(38.f, 20.f, -24.f);
+	FVector Loc(42.f, 17.f, -15.f);
 	// Rot is the aim in the camera's frame (pitch up, yaw left-right); weapon models lie along their -Y axis (O: the
 	// iron dagger), turned to point forward first.
-	FRotator Rot(22.f, -8.f, 0.f);
+	FRotator Rot(38.f, -14.f, 0.f);
 	if (bWindingUp)
 	{
 		const float A = FMath::Clamp(WindUp / 0.6f, 0.f, 1.f);
@@ -475,6 +526,7 @@ void UAshCombatSubsystem::UpdateViewWeapon(float DeltaTime)
 		else { Rot += FRotator(-90.f * U + 20.f, 0.f, 0.f); Loc += FVector(10.f, -8.f, -8.f * U) * S; }
 	}
 	ViewWeapon->SetRelativeLocationAndRotation(Loc, FQuat(Rot) * FQuat(FRotator(0.f, 90.f, 0.f)));
+	UpdateViewFists(P, false, bWeaponReady && !bPlayerDead ? &Loc : nullptr);
 }
 
 // ---- Crime --------------------------------------------------------------------------------------------------

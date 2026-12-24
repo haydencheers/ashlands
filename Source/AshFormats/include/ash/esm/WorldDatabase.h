@@ -94,6 +94,11 @@ public:
     const std::unordered_map<std::string, RaceData>& races() const { return races_; }
     const std::unordered_map<std::string, FactionData>& factions() const { return factions_; }
     const std::unordered_map<std::string, ClassData>& classes() const { return classes_; }
+    // BSGN by lower-cased ID; a later file replaces the earlier definition.
+    const std::unordered_map<std::string, BirthsignData>& birthsigns() const { return birthsigns_; }
+    const BirthsignData* findBirthsign(std::string_view id) const;
+    // SKIL: 27 entries indexed by skill index; an entry no file defined has index -1.
+    const std::vector<SkillData>& skills() const { return skills_; }
     const std::unordered_map<std::string, SoundData>& sounds() const { return sounds_; }
     const std::unordered_map<std::string, EnchantmentData>& enchantments() const { return enchantments_; }
     const std::unordered_map<std::string, SpellData>& spells() const { return spells_; }
@@ -127,6 +132,8 @@ private:
     std::unordered_map<std::string, std::string> gmstString_;
     std::unordered_map<std::string, FactionData> factions_;
     std::unordered_map<std::string, ClassData> classes_;
+    std::unordered_map<std::string, BirthsignData> birthsigns_;
+    std::vector<SkillData> skills_ = std::vector<SkillData>(27);
     std::unordered_map<std::string, float> globals_;
     // (file index, LTEX index) -> texture
     std::map<std::pair<uint16_t, uint32_t>, LandTexture> landTextures_;

@@ -177,6 +177,17 @@ After the data (CTDT 12 bytes / AODT 24 bytes, whose first `i32` is the item typ
 
 RADT (140 bytes): 7 × (`i32 skill`, `i32 bonus`), 8 × (`i32 male`, `i32 female`) attributes, then `f32 height[2]`, `f32 weight[2]` (male, female) at +120, and `u32 flags` at +136. **Flags:** 0x1 playable (I), **0x2 beast (V: set on exactly Argonian and Khajiit, `race_beast_flag`)**. Also DESC (description) and NPCS (racial spells).
 
+Code: `RaceData` (`skillBonuses`, `attributes[8][2]`, `description`, `spells`), `kRacePlayable`. Dump: `esmdump character <esm>...`.
+
+| Offset | Layout | Conf |
+|---|---|---|
+| +0 | 7 × (`i32` skill index, `i32` bonus); unused slots have skill −1 (Orc uses 5 slots) | O, V |
+| +56 | 8 × (`i32` male, `i32` female), attribute order Strength, Intelligence, Willpower, Agility, Speed, Endurance, Personality, Luck | O, V |
+| +120 | `f32` height male, female; +128 `f32` weight male, female | O |
+| +136 | `u32` flags | above |
+
+Counts: 10 / 0 / 0; all 10 are playable. NPCS: 32 bytes, NUL-padded spell ID, 0..n (29 in Morrowind.esm). Verified (`character_masters_races`): Dark Elf reads Strength 40/40, Endurance 40/30, Personality 30/40, Speed 50/50 and bonuses Destruction +10, Short Blade +10, Long Blade, Athletics, Light Armor, Marksman, Mysticism +5; spells `ancestor guardian` (SPEL type 5, power) and `resist fire_75` (ability), as the game's character menu shows them (I). Every bonus is positive and every skill index in 0..26.
+
 ### 4.6 LEVC / LEVI (leveled lists)
 
 Layout (O): DATA (`u32` flags), NNAM (`u8` chance none, percent), INDX (`u32` entry count, equal to the number of entries), then per entry CNAM (LEVC) or INAM (LEVI) with an ID, followed by INTV (`u16` level). Counts: LEVI 227 / 12 / 49, LEVC 116 / 5 / 53 (MW / TR / BM).
@@ -467,7 +478,9 @@ Counts: 77 / 5 / 1 (MW / TR / BM), 83 merged. Code: `ClassData`, `decodeClass`, 
 | NAME | 5–20 | Class ID (NPC_ CNAM, INFO CNAM, SCVR Not Class) | O, V |
 | FNAM | 1–15 | Display name (`%Class`) | O |
 | DESC | 9–240 | Description; 69 of 77 in Morrowind.esm (e.g. Commoner: `NPC Commoner`) | O |
-| CLDT | 60 | `i32` attributes ×2, `i32` specialization (0 combat, 1 magic, 2 stealth), 5 × (`i32` minor, `i32` major) skills, `u32` playable, `u32` auto-calculated services flags | O / U (public docs; only the name is used so far) |
+| CLDT | 60 | +0 `i32` favoured attributes ×2, +8 `i32` specialization (0 combat, 1 magic, 2 stealth), +12 5 × (`i32` minor, `i32` major) skills, +52 `u32` playable, +56 `u32` auto-calculated services flags | O, V (services I) |
+
+**CLDT verified** (`character_masters_classes`, `esmdump character`): exactly 21 classes have playable = 1, the 21 of the character menu (Acrobat … Witchhunter); the `* Service` variants share the display name with playable 0 and a non-zero services word. Warrior reads attributes Strength, Endurance, combat, majors (odd slots) Long Blade, Medium Armor, Heavy Armor, Athletics, Block and minors (even slots) Armorer, Spear, Marksman, Axe, Blunt Weapon; Mage reads Intelligence, Willpower, magic, majors Mysticism, Destruction, Alteration, Illusion, Restoration: the game's class menu lists (I). In every playable class the ten skills are distinct. Code: `ClassData::majorSkills()` / `minorSkills()`.
 
 ### 4.16 Item stat blocks
 
@@ -532,3 +545,31 @@ Merged counts are asserted by `items_masters_every_item_decodes`.
 **ENCH** (708 / 46 / 42; 795 merged): NAME, ENDT (16): +0 `i32` type (0 cast once, 1 cast on strike, 2 cast when used, 3 constant effect), +4 `i32` cost per use, +8 `i32` maximum charge, +12 `u32` flags (0x1 auto-calculate) (O / U), then ENAM effects. Every item ENAM names an ENCH that exists (V). Code: `EnchantmentData`, `WorldDatabase::findEnchantment`. Scroll enchantments are type 0 with cost = charge (`sc_hellfire_en` 47 / 47).
 
 **SPEL** (990 / 45 / 33; 1,065 merged): NAME, FNAM (name), SPDT (12): +0 `i32` type (0 spell, 1 ability, 2 blight, 3 disease, 4 curse, 5 power), +4 `i32` magicka cost, +8 `u32` flags (0x1 auto-calculate, 0x2 player start spell, 0x4 always succeeds) (O / U), then ENAM effects. Code: `SpellData`, `WorldDatabase::findSpell`. Types are all in 0..5 (V).
+
+### 4.18 BSGN: birthsigns
+
+Counts: 13 / 0 / 0. Code: `BirthsignData`, `decodeBirthsign`, `WorldDatabase::birthsigns()` / `findBirthsign` (lower-cased ID; a later file replaces the earlier record). Survey: `esmdump layout <esm> BSGN`.
+
+| Sub | Size | Meaning | Conf |
+|---|---|---|---|
+| NAME | var | Birthsign ID (e.g. `Wombburned`, `Lady's Favor`) | O |
+| FNAM | var | Display name (`The Atronach`, `The Lady`) | O |
+| TNAM | 29–32 | Constellation image, relative to `Data Files\Textures` (`Birthsigns\Tx_birth_atron.tga`) | O |
+| DESC | var | Description | O |
+| NPCS | 32 | Spell ID, NUL-padded, ×1..3 (19 in all): abilities, powers and spells granted | O, V |
+
+Verified (`character_masters_birthsigns`): every NPCS names an existing SPEL; The Atronach (`Wombburned`) grants `wombburn` (ability: effects 67 spell absorption 50, 84 Fortify Maximum Magicka 20, 136 stunted magicka); The Lady grants `lady's favor` and `lady's grace`. The Fortify Maximum Magicka magnitudes are 5 (`fay ability`, The Mage), 15 (`elfborn ability`, The Apprentice) and 20 (The Atronach), matching the menu's 0.5×, 1.5× and 2.0× magicka bonuses, i.e. magnitude / 10 (I). Races use the same effect: `magicka mult bonus_5` (Breton), `magicka mult bonus_15` (High Elf).
+
+### 4.19 SKIL: skills
+
+Counts: 27 / 0 / 0, one per skill. There is **no NAME**: INDX identifies the record. Code: `SkillData`, `decodeSkill`, `WorldDatabase::skills()` (27 entries by index).
+
+| Sub | Size | Meaning | Conf |
+|---|---|---|---|
+| INDX | 4 | `i32` skill index 0..26 | O, V |
+| SKDT | 24 | +0 `i32` governing attribute (order as RADT), +4 `i32` specialization (0 combat, 1 magic, 2 stealth), +8 `f32` use values ×4 (experience per kind of use) | O (use values U) |
+| DESC | var | Description | O |
+
+**Skill order** (INDX; display names equal the GMST `sSkill*` strings, V `character_masters_skills`): 0 Block, 1 Armorer, 2 Medium Armor, 3 Heavy Armor, 4 Blunt Weapon, 5 Long Blade, 6 Axe, 7 Spear, 8 Athletics, 9 Enchant, 10 Destruction, 11 Alteration, 12 Illusion, 13 Conjuration, 14 Mysticism, 15 Restoration, 16 Alchemy, 17 Unarmored, 18 Security, 19 Sneak, 20 Acrobatics, 21 Light Armor, 22 Short Blade, 23 Marksman, 24 Mercantile, 25 Speechcraft, 26 Hand-to-hand. Attribute names equal `sAttribute*` (V).
+
+Verified: indices 0..26 each once; 9 skills per specialization; Long Blade → Strength, Alchemy → Intelligence, Block → Agility, Illusion → Personality, Athletics → Speed; Unarmored is magic, Marksman stealth. GMST `fPCbaseMagickaMult` = 1.0 in the masters.

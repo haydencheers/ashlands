@@ -710,6 +710,24 @@ Scripts name `.wav` where the install has `.mp3` (O: every Say in the masters), 
 
 **Loading screen (`SAshLoadingScreen`).** Door travel names the destination cell; on the next map load the engine's movie player shows it on its own thread: the cell name and a spinner on a dark background, for at least 0.4 s. An exterior destination shows "Vvardenfell". The engine turns the movie player off inside the editor, so it shows only in `-game` runs (launch-test). The fade in after arrival covers the streaming of the cells around the player.
 
+### 10.9 Character (portable library)
+
+**Library (`Source/AshFormats`, `ash/character/Character.h`).** The data for character creation (M4).
+
+- **Decoding (spec/esm.md §4.5, §4.15, §4.18, §4.19):** `RaceData` gains `description`, `skillBonuses`, `attributes[8][2]` (male, female) and `spells`; `ClassData` gains `majorSkills()` / `minorSkills()`; new `BirthsignData` (`WorldDatabase::birthsigns()`, `findBirthsign`) and `SkillData` (`WorldDatabase::skills()`, 27 by index).
+- **Names:** `attributeName`, `skillName`, `specializationName` (English; skill and attribute names equal the GMST `sSkill*` / `sAttribute*` strings, V).
+- **Menus:** `playableRaces` (10), `playableClasses` (21), `birthsigns` (13), sorted by display name.
+- **`makeCharacter(db, name, race, female, class, birthsign)`**, with the original's starting numbers since quests and dialogue test them:
+  - attributes: the race's base for the sex, +10 for each of the class's two favoured attributes;
+  - skills: 5, minor 15, major 30, +5 if the skill is of the class specialization, + race bonus (I);
+  - spells: race and birthsign NPCS, lower-cased, no duplicates (start spells with SPDT flag 0x2 are not added yet);
+  - health (Strength + Endurance) / 2, fatigue Strength + Willpower + Agility + Endurance, magicka Intelligence × (`fPCbaseMagickaMult` (1.0) + Fortify Maximum Magicka (effect 84) ability magnitudes / 10) (I). High Elf + Atronach gives 4.5 × Intelligence.
+  - Attributes are base values: ability effects such as The Lady's Fortify Personality/Endurance are not folded in (the runtime applies them as active effects).
+  - Unknown IDs leave that part empty; never crashes.
+- **`recompute`:** derived maxima from the current attributes and spells; above level 1, health adds `fLevelUpHealthEndMult` × Endurance per level (I; exact only if Endurance has not changed since the level-ups).
+- **Inspect:** `esmdump character <esm>...` (races, classes, birthsigns, skills, a sample Dark Elf Warrior under The Lady).
+- **Tests:** `character_*` in `tests/test_character.cpp` (names, unknown IDs, the three masters, three hand-checked characters).
+
 ## 11. Known gaps and next steps
 
 1. **More animation and AI:** running, pathfinding and schedules, greeting the player, `Sound:` text keys, voices, female and beast overrides.

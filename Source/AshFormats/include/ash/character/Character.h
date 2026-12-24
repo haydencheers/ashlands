@@ -1,0 +1,63 @@
+// Character creation data: the player's race, class and birthsign, and the starting attributes,
+// skills and derived maxima they give. Spec: spec/esm.md §4.5 (RACE), §4.15 (CLAS), §4.18 (BSGN),
+// §4.19 (SKIL); formulas in docs/importer.md §10.9.
+#pragma once
+
+#include "ash/Export.h"
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace ash::esm {
+class WorldDatabase;
+struct RaceData;
+struct ClassData;
+struct BirthsignData;
+}
+
+namespace ash::character {
+
+enum Attribute : int32_t { Strength, Intelligence, Willpower, Agility, Speed, Endurance, Personality, Luck, AttributeCount };
+constexpr int32_t kSkillCount = 27;
+constexpr int32_t kEffectFortifyMaximumMagicka = 84;  // MGEF index (I)
+
+// English display names. "" when out of range.
+ASH_API const char* attributeName(int32_t a);       // "Strength" ... "Luck"
+ASH_API const char* skillName(int32_t s);           // "Block" ... "Hand-to-hand", in SKIL INDX order
+ASH_API const char* specializationName(int32_t s);  // "Combat", "Magic", "Stealth"
+
+struct Character {
+    std::string name, race, classId, birthsign;  // ids lower-cased
+    bool female = false;
+    int32_t attributes[AttributeCount] = {};
+    int32_t skills[kSkillCount] = {};
+    std::vector<int32_t> majorSkills, minorSkills;  // 5 each
+    std::vector<std::string> spells;               // race + birthsign spells/abilities/powers (lower-cased ids), no duplicates
+    int32_t level = 1;
+    int32_t health = 0, magicka = 0, fatigue = 0;  // maxima
+};
+
+// Starting character, with the original's starting numbers (quests and dialogue test them):
+//  attributes = race base (by sex) + 10 for each of the class's two favoured attributes;
+//  skills = 5 (misc), 15 (minor), 30 (major), +5 for skills of the class specialization, + race bonuses (I);
+//  health = (Strength + Endurance) / 2; fatigue = Strength + Willpower + Agility + Endurance;
+//  magicka = Intelligence * (fPCbaseMagickaMult + sum of Fortify Maximum Magicka ability magnitudes / 10) (I).
+// Unknown race/class/birthsign ids leave those parts empty (attributes and skills then miss those
+// contributions) but never crash.
+ASH_API Character makeCharacter(const esm::WorldDatabase& db, std::string_view name, std::string_view race, bool female,
+                                std::string_view classId, std::string_view birthsign);
+// Derived maxima from the current attributes, level and spells. Health above level 1 adds
+// fLevelUpHealthEndMult x Endurance per level gained (I; the original adds it at each level-up with
+// the Endurance of that moment, so this is exact only when Endurance has not changed since).
+ASH_API void recompute(const esm::WorldDatabase& db, Character& c);
+// The magicka multiplier of a character (fPCbaseMagickaMult plus Fortify Maximum Magicka abilities / 10).
+ASH_API float magickaMultiplier(const esm::WorldDatabase& db, const Character& c);
+
+// Choices for the menus, sorted by display name: playable races, playable classes, all birthsigns.
+ASH_API std::vector<const esm::RaceData*> playableRaces(const esm::WorldDatabase& db);
+ASH_API std::vector<const esm::ClassData*> playableClasses(const esm::WorldDatabase& db);
+ASH_API std::vector<const esm::BirthsignData*> birthsigns(const esm::WorldDatabase& db);
+
+}  // namespace ash::character

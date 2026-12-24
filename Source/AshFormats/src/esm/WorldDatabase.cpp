@@ -56,6 +56,16 @@ bool WorldDatabase::addFile(const std::string& path, std::string& err) {
                 if (decodeClass(r, cd)) classes_[toLowerAscii(cd.id)] = std::move(cd);
                 break;
             }
+            case fourcc("BSGN"): {
+                BirthsignData bd;
+                if (decodeBirthsign(r, bd)) birthsigns_[toLowerAscii(bd.id)] = std::move(bd);
+                break;
+            }
+            case fourcc("SKIL"): {
+                SkillData sk;
+                if (decodeSkill(r, sk) && sk.index < int32_t(skills_.size())) skills_[size_t(sk.index)] = std::move(sk);
+                break;
+            }
             case fourcc("GMST"): {
                 // NAME, then FLTV (float), INTV (int) or STRV (string). An s-prefixed NAME alone is an empty string (spec §4.10).
                 std::string name;
@@ -267,6 +277,11 @@ const FactionData* WorldDatabase::findFaction(std::string_view id) const {
 const ClassData* WorldDatabase::findClass(std::string_view id) const {
     auto it = classes_.find(toLowerAscii(id));
     return it == classes_.end() ? nullptr : &it->second;
+}
+
+const BirthsignData* WorldDatabase::findBirthsign(std::string_view id) const {
+    auto it = birthsigns_.find(toLowerAscii(id));
+    return it == birthsigns_.end() ? nullptr : &it->second;
 }
 
 std::string WorldDatabase::gameString(std::string_view name, std::string_view def) const {

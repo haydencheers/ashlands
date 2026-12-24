@@ -6,7 +6,9 @@
 //   esmdump world  <file>...                 load files in order into a WorldDatabase and summarise
 //   esmdump layout <file> <TYPE,...>         subrecord tag/size histogram per record type
 //   esmdump items  <file> <TYPE> [filter] [max]  decoded item, container, leveled list, ENCH and SPEL stats
+//   esmdump character <file>...             races, classes, birthsigns, skills and a sample starting character
 #include <cstdio>
+#include <algorithm>
 #include <cstdlib>
 #include <map>
 #include <set>
@@ -15,6 +17,7 @@
 #include "ash/esm/EsmFile.h"
 #include "ash/esm/WorldDatabase.h"
 #include "ash/esm/WorldRecords.h"
+#include "ash/character/Character.h"
 
 using namespace ash::esm;
 
@@ -315,11 +318,89 @@ static int cmdItems(const char* path, const std::string& type, const std::string
     return 0;
 }
 
+// character <file>...: races, classes, birthsigns and skills for character creation, and a sample
+// starting character (spec §4.5, §4.15, §4.18, §4.19).
+static int cmdCharacter(int argc, char** argv) {
+    namespace ch = ash::character;
+    WorldDatabase db;
+    for (int i = 0; i < argc; ++i) {
+        std::string err;
+        if (!db.addFile(argv[i], err)) {
+            std::fprintf(stderr, "%s\n", err.c_str());
+            return 1;
+        }
+    }
+    auto attrs = [](const int32_t (&a)[2]) { return std::to_string(a[0]) + "/" + std::to_string(a[1]); };
+    std::vector<const RaceData*> races;
+    for (const auto& [id, r] : db.races()) races.push_back(&r);
+    std::sort(races.begin(), races.end(), [](auto* a, auto* b) { return a->id < b->id; });
+    for (const RaceData* r : races) {
+        std::printf("race %s \"%s\" flags=0x%x height=%g/%g weight=%g/%g\n  attributes(m/f):", r->id.c_str(), r->name.c_str(),
+                    r->flags, r->height[0], r->height[1], r->weight[0], r->weight[1]);
+        for (int a = 0; a < 8; ++a) std::printf(" %s=%s", ch::attributeName(a), attrs(r->attributes[a]).c_str());
+        std::printf("\n  skills:");
+        for (const auto& [s, b] : r->skillBonuses) std::printf(" %s+%d", ch::skillName(s), b);
+        std::printf("\n  spells:");
+        for (const std::string& s : r->spells) {
+            const SpellData* sp = db.findSpell(s);
+            std::printf(" %s(type %d)", s.c_str(), sp ? sp->type : -1);
+        }
+        std::printf("\n");
+    }
+    std::vector<const ClassData*> classes;
+    for (const auto& [id, k] : db.classes()) classes.push_back(&k);
+    std::sort(classes.begin(), classes.end(), [](auto* a, auto* b) { return a->id < b->id; });
+    for (const ClassData* k : classes) {
+        std::printf("class %s \"%s\" playable=%u spec=%s attributes=%s,%s services=0x%x\n  major:", k->id.c_str(), k->name.c_str(),
+                    k->playable, ch::specializationName(k->specialization), ch::attributeName(k->attributes[0]),
+                    ch::attributeName(k->attributes[1]), k->services);
+        for (int32_t s : k->majorSkills()) std::printf(" %s;", ch::skillName(s));
+        std::printf("\n  minor:");
+        for (int32_t s : k->minorSkills()) std::printf(" %s;", ch::skillName(s));
+        std::printf("\n");
+    }
+    std::vector<const BirthsignData*> signs;
+    for (const auto& [id, b] : db.birthsigns()) signs.push_back(&b);
+    std::sort(signs.begin(), signs.end(), [](auto* a, auto* b) { return a->id < b->id; });
+    for (const BirthsignData* b : signs) {
+        std::printf("birthsign %s \"%s\" texture=%s\n  spells:", b->id.c_str(), b->name.c_str(), b->texture.c_str());
+        for (const std::string& s : b->spells) {
+            const SpellData* sp = db.findSpell(s);
+            std::printf(" %s(type %d", s.c_str(), sp ? sp->type : -1);
+            if (sp)
+                for (const MagicEffect& e : sp->effects) std::printf(" e%d:%d-%d", e.effect, e.magnitudeMin, e.magnitudeMax);
+            std::printf(")");
+        }
+        std::printf("\n");
+    }
+    for (const SkillData& s : db.skills())
+        std::printf("skill %2d %-13s attribute=%s spec=%s use=%g,%g,%g,%g\n", s.index, ch::skillName(s.index),
+                    ch::attributeName(s.attribute), ch::specializationName(s.specialization), s.useValues[0], s.useValues[1],
+                    s.useValues[2], s.useValues[3]);
+    std::printf("fPCbaseMagickaMult=%g\n", db.gameFloat("fPCbaseMagickaMult", -1));
+    std::printf("playable: %zu races, %zu classes, %zu birthsigns\n", ch::playableRaces(db).size(), ch::playableClasses(db).size(),
+                ch::birthsigns(db).size());
+    const auto pcs = ch::playableClasses(db);
+    const auto sgs = ch::birthsigns(db);
+    const std::string cls = db.findClass("Warrior") ? "Warrior" : (pcs.empty() ? "" : pcs.front()->id);
+    const std::string sign = db.findBirthsign("Lady's Favor") ? "Lady's Favor" : (sgs.empty() ? "" : sgs.front()->id);
+    const ch::Character c = ch::makeCharacter(db, "Sample", "Dark Elf", false, cls, sign);
+    std::printf("sample: %s %s %s %s level %d health %d magicka %d fatigue %d\n  attributes:", c.race.c_str(),
+                c.female ? "female" : "male", c.classId.c_str(), c.birthsign.c_str(), c.level, c.health, c.magicka, c.fatigue);
+    for (int a = 0; a < ch::AttributeCount; ++a) std::printf(" %s=%d", ch::attributeName(a), c.attributes[a]);
+    std::printf("\n  skills:");
+    for (int s = 0; s < ch::kSkillCount; ++s) std::printf(" %s=%d;", ch::skillName(s), c.skills[s]);
+    std::printf("\n  spells:");
+    for (const std::string& s : c.spells) std::printf(" %s;", s.c_str());
+    std::printf("\n");
+    return 0;
+}
+
 int cmdScriptTools(const std::string& cmd, int argc, char** argv);
 
 int main(int argc, char** argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: esmdump stats|cells|cell|refnums|world|layout|items <args>\n");
+        std::fprintf(stderr, "usage: esmdump stats|cells|cell|refnums|world|layout|items|character <args>\n");
         return 2;
     }
     std::string cmd = argv[1];
@@ -376,6 +457,7 @@ int main(int argc, char** argv) {
     }
     if (int rc = cmdScriptTools(cmd, argc - 2, argv + 2); rc >= 0) return rc;
     if (cmd == "world") return cmdWorld(argc - 2, argv + 2);
+    if (cmd == "character") return cmdCharacter(argc - 2, argv + 2);
     if (cmd == "framing") return cmdFraming(argv[2]);
     std::fprintf(stderr, "unknown command\n");
     return 2;

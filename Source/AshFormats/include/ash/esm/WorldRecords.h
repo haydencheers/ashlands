@@ -234,7 +234,15 @@ struct RaceData {              // RACE (spec §4.5)
     uint32_t flags = 0;        // RADT +136: 0x1 playable, 0x2 beast (I; beast verified by the Argonian and Khajiit records)
     float height[2] = {1, 1};  // male, female (RADT +120)
     float weight[2] = {1, 1};  // male, female (RADT +128)
+    std::string description;   // DESC
+    // RADT +0: 7 x (skill index, bonus); entries with skill -1 are dropped.
+    std::vector<std::pair<int32_t, int32_t>> skillBonuses;
+    // RADT +56: [attribute][0 male, 1 female], order Strength Intelligence Willpower Agility Speed
+    // Endurance Personality Luck (spec §4.5).
+    int32_t attributes[8][2] = {};
+    std::vector<std::string> spells;  // NPCS: racial abilities, powers and spells (ids as stored)
 };
+constexpr uint32_t kRacePlayable = 0x1;
 constexpr uint32_t kRaceBeast = 0x2;
 ASH_API bool decodeRace(const Record& r, RaceData& out);
 
@@ -269,8 +277,28 @@ struct ClassData {
     int32_t skills[10] = {};             // CLDT +12: (minor, major) pairs (I)
     uint32_t playable = 0;               // CLDT +52 (I)
     uint32_t services = 0;               // CLDT +56: auto-calculated services flags (I)
+    // skills[] split: even slots minor, odd slots major (spec §4.15).
+    std::vector<int32_t> majorSkills() const;
+    std::vector<int32_t> minorSkills() const;
 };
 ASH_API bool decodeClass(const Record& r, ClassData& out);
+
+// BSGN (spec §4.18).
+struct BirthsignData {
+    std::string id, name, texture, description;  // NAME, FNAM, TNAM (constellation image), DESC
+    std::vector<std::string> spells;             // NPCS: abilities, powers and spells granted (ids as stored)
+};
+ASH_API bool decodeBirthsign(const Record& r, BirthsignData& out);
+
+// SKIL (spec §4.19). There is no NAME: INDX identifies the skill.
+struct SkillData {
+    int32_t index = -1;          // INDX: 0..26
+    int32_t attribute = 0;       // SKDT +0: governing attribute
+    int32_t specialization = 0;  // SKDT +4: 0 combat, 1 magic, 2 stealth
+    float useValues[4] = {};     // SKDT +8: experience per kind of use (I)
+    std::string description;     // DESC
+};
+ASH_API bool decodeSkill(const Record& r, SkillData& out);
 
 // SOUN (spec §4.8): a sound effect file with volume and range.
 struct SoundData {

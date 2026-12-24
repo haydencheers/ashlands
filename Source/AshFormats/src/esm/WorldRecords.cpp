@@ -376,8 +376,18 @@ bool decodeRace(const Record& r, RaceData& out) {
                     s.read(out.weight[0], 128);
                     s.read(out.weight[1], 132);
                     s.read(out.flags, 136);
+                    for (size_t i = 0; i < 7; ++i) {
+                        const int32_t skill = s.get<int32_t>(i * 8), bonus = s.get<int32_t>(i * 8 + 4);
+                        if (skill >= 0) out.skillBonuses.emplace_back(skill, bonus);
+                    }
+                    for (size_t a = 0; a < 8; ++a) {
+                        s.read(out.attributes[a][0], 56 + a * 8);
+                        s.read(out.attributes[a][1], 60 + a * 8);
+                    }
                 }
                 break;
+            case T("DESC"): out.description = s.str(); break;
+            case T("NPCS"): out.spells.emplace_back(s.str()); break;
             default: break;
         }
     }
@@ -452,6 +462,54 @@ bool decodeClass(const Record& r, ClassData& out) {
     }
     return !out.id.empty();
 }
+std::vector<int32_t> ClassData::majorSkills() const {
+    std::vector<int32_t> v;
+    for (size_t i = 1; i < 10; i += 2) v.push_back(skills[i]);
+    return v;
+}
+std::vector<int32_t> ClassData::minorSkills() const {
+    std::vector<int32_t> v;
+    for (size_t i = 0; i < 10; i += 2) v.push_back(skills[i]);
+    return v;
+}
+
+bool decodeBirthsign(const Record& r, BirthsignData& out) {
+    if (r.tag != T("BSGN")) return false;
+    out = {};
+    for (const Subrecord& s : r.subrecords()) {
+        switch (s.tag) {
+            case T("NAME"): out.id = s.str(); break;
+            case T("FNAM"): out.name = s.str(); break;
+            case T("TNAM"): out.texture = s.str(); break;
+            case T("DESC"): out.description = s.str(); break;
+            case T("NPCS"): out.spells.emplace_back(s.str()); break;
+            default: break;
+        }
+    }
+    return !out.id.empty();
+}
+
+bool decodeSkill(const Record& r, SkillData& out) {
+    if (r.tag != T("SKIL")) return false;
+    out = {};
+    bool haveIndex = false;
+    for (const Subrecord& s : r.subrecords()) {
+        switch (s.tag) {
+            case T("INDX"): haveIndex = s.read(out.index, 0); break;
+            case T("SKDT"):
+                if (s.data.size() >= 24) {
+                    s.read(out.attribute, 0);
+                    s.read(out.specialization, 4);
+                    for (size_t i = 0; i < 4; ++i) s.read(out.useValues[i], 8 + i * 4);
+                }
+                break;
+            case T("DESC"): out.description = s.str(); break;
+            default: break;
+        }
+    }
+    return haveIndex && out.index >= 0;
+}
+
 bool decodeSound(const Record& r, SoundData& out) {
     if (r.tag != T("SOUN")) return false;
     out = {};

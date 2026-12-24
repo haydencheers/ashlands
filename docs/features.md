@@ -1,0 +1,1088 @@
+# Feature map: what the engine must do to run Morrowind, Tribunal and Bloodmoon
+
+This is the full list of features Ashlands needs to run the three masters, with our status for each one. It tells us **what** to build. **How** each feature behaves still comes only from the allowed sources (the data, black-box play, Bethesda's documentation, permitted write-ups), recorded in `spec/` with provenance (docs/architecture.md §7). Where the original's rule and our Remastered ruleset differ (PLAN.md §5), the row says so.
+
+**Sources**
+- **The auditor's checklist:** a functional checklist from a disposable auditor, reviewed; see docs/architecture.md §7. It lists features in plain language only. Every one of its items is covered below (duplicates merged).
+- **The data inventory:** `docs/inventory.md`, counts of what the three masters actually use, from our own tools. "Data use" counts come from it. Where it disagrees with the checklist, the data wins and the row notes the correction (summary in "Corrections to the checklist" at the end).
+- **Our code at commit `a1f241c`** (plus the uncommitted inventory tools): `docs/importer.md` §9–§12, `Ashlands/Plugins/AshImport/Source/AshRuntime/`, `Source/AshFormats/`, `spec/`, PLAN.md §5–§6.
+
+**Status legend**
+
+| Status | Meaning |
+|---|---|
+| **done** | works in game today |
+| **partial** | some of it works; the note says what's missing |
+| **parsed** | the data is read by the library but nothing uses it in game |
+| **missing** | not there (a script function "missing" returns 0 and is logged) |
+| **n/a** | deliberately not doing it; the note says why |
+
+- "(→ runtime)" in Notes: today this goes through the importer's converted assets under `Content/Morrowind/`. It must move to runtime building from the original files (docs/architecture.md §6).
+- "×0" in Data use: the masters never use it. It still matters for plugins (mod support, PLAN.md §5), so it is listed, but it does not block running the three masters.
+- File names in Notes are in `Ashlands/Plugins/AshImport/Source/AshRuntime/Private/` unless they are under `ash/` (the portable library, `Source/AshFormats/`) or named as the importer (`AshImporter.cpp`).
+
+## Summary
+
+| Subsystem | done | partial | parsed | missing | n/a | Verdict |
+|---|---|---|---|---|---|---|
+| 1. Data and VFS | 8 | 7 | 4 | 15 | 1 | Records load and merge; no layered VFS, no ESP features, no Morrowind.ini, fonts or video |
+| 2. World | 13 | 10 | 1 | 16 | 0 | Cells, doors, time and weather work; no respawn, map markers, cell persistence or calendar globals |
+| 3. Rendering | 29 | 13 | 15 | 29 | 6 | Static world looks right; nothing animated inside models, no particles, sky bodies or spell effects |
+| 4. Animation | 14 | 14 | 0 | 34 | 0 | Idle, walk, turn and basic attacks play; no layering, first person, most groups or scripted animation |
+| 5. Physics and movement | 12 | 6 | 0 | 17 | 0 | Engine character controller; magic movement, drowning, projectiles and contact functions missing |
+| 6. Player | 8 | 7 | 0 | 24 | 1 | Walk, swim, use, equip and melee; no third person, sneak, rest, quick keys, travel or force functions |
+| 7. Character and stats | 9 | 7 | 0 | 16 | 1 | Chargen and skills work; no level-up, factions, reputation, vampirism, werewolves or diseases |
+| 8. Combat | 7 | 8 | 0 | 20 | 2 | Melee with armour, death and loot; no ranged, blocking, knockout, fleeing, summons or enchanted strikes |
+| 9. Magic | 0 | 2 | 3 | 97 | 0 | No magic runtime at all: the largest gap |
+| 10. AI | 5 | 15 | 0 | 19 | 1 | Wander, follow, escort, travel in straight lines; no pathgrid, greetings, detection, fleeing |
+| 11. Crime | 6 | 5 | 0 | 13 | 0 | Assault, murder, arrest, fines, jail; no theft, ownership, trespass, pickpocket or expulsion |
+| 12. Dialogue and journal | 26 | 8 | 0 | 24 | 1 | Conversations, choices, result scripts, journal work; factions, persuasion and services missing |
+| 13. Scripting | 36 | 11 | 0 | 48 | 4 | Language complete; 82% of calls hit implemented functions; magic, factions, movement families missing |
+| 14. Items and economy | 10 | 3 | 1 | 23 | 0 | Inventory, containers, pick-up and equip; no barter, condition, locks on containers, traps, repair |
+| 15. UI | 7 | 11 | 0 | 22 | 1 | Remaster windows for inventory, dialogue, journal, chargen, HUD; no main menu, map, magic, stats, services |
+| 16. Audio | 8 | 7 | 0 | 7 | 0 | SOUN, SoundGen, voices, loops, weather; no music, underwater filter, volume settings |
+| 17. Saves | 0 | 1 | 0 | 15 | 0 | Only the in-memory per-reference state; no save files |
+| 18. Expansions | 2 | 4 | 1 | 10 | 0 | Tribunal quest view and Solstheim; start scripts, werewolves, Mournhold sky and BM summons missing |
+| **Total** | **200** | **139** | **25** | **449** | **18** | |
+
+Counts are rows in the tables below; a row can merge several checklist items or several script functions.
+
+---
+
+## 1. Data and VFS
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| Load order: masters then plugins; later records with the same ID win | partial | 3 masters | `ash/esm/WorldDatabase` merges in order; plugin behaviour (ESP) unverified (spec/esm.md §1 U) |
+| Master list check (TES3 MAST): present and loaded earlier | parsed | | Header read; not enforced |
+| Header metadata (author, description, version, record count, master sizes) | parsed | | Record count verified against masters (V) |
+| Remap plugin references to load-order master indices | missing | | FRMR high byte meaning U; needs sample ESPs |
+| Deleted records in plugins remove earlier records, references, INFOs | missing | ×0 in masters | Needs sample ESPs |
+| Merging cell contents across files (add, edit, move, delete references) | partial | 2,935 CELL | Adds per file (`MergedCell`); edit/delete rule is a hypothesis (spec/esm.md §5.2) |
+| Moved references (MVRF) end up only in the destination cell | missing | ×0 in masters | |
+| Stable reference identity (file index + ref number) | partial | 357,692 refs | Key is `cell#refnum#id` (`AshReference.cpp`); no file index yet, needed for saves and plugins |
+| Persistent / blocked / references-persist flags | partial | 9,464 persistent | Persistent flag kept on the reference; unloaded persistent refs not reachable (see §13) |
+| BSA archives, registration order, later archive wins | done | 3 BSAs | `ash/bsa/BsaArchive`; read by the importer and runtime (→ runtime) |
+| Layered VFS (remaster packs > loose > BSA) with one lookup | missing | | architecture.md §2; move step 1 |
+| Loose files in Data Files override BSAs | missing | | Importer reads BSAs only (sounds excepted); VFS step 1 |
+| Ownership check: masters and BSAs present and matching hashes at startup | missing | | architecture.md §3.3; move step 1 |
+| Case-insensitive paths and IDs, both slash kinds | done | | `BsaArchive::normalize`, lower-cased IDs throughout |
+| Text code page (Windows-1252) converted for display | done | | `ash::esm::toUtf8`; other localisations' code pages (1250/1251) missing |
+| Texture extension fallback (.tga/.bmp named, .dds shipped) | done | | `resolveTexture` tries .dds first |
+| Texture/icon/bookart prefix rules (with or without `textures\`, `icons\`, `bookart\`, size suffix) | partial | | `textures\` prefix done; icons and book art not used yet |
+| Mesh paths under `meshes\`; .kf next to the `x`-prefixed mesh | done | | Importer (`AshImporter.cpp`) (→ runtime) |
+| Morrowind.ini [Fallback] values as game data | missing | | Weather, moons, water, font colours, level-up texts, blood, werewolf, chargen questions; our sky uses tuned values instead |
+| Localisation files (.cel, .top, .mrk) | missing | | Only for non-English installs |
+| Bitmap fonts (.fnt + .tex) incl. the Daedric font | missing | | UI uses engine fonts (remaster presentation) |
+| Video (.bik): logo and intro at start, PlayBink | missing | PlayBink ×53 (50 BM) | architecture.md §3.1: play from the install or skip, undecided |
+| Splash screens on loading | missing | | Our loading screen is text and a spinner (`AshLoadingScreen.cpp`) |
+| Dangling references (e.g. leveled list naming a missing item) skipped, no crash | done | | `ash/items` skips unknown IDs; never crashes |
+| Tolerate data defects (unknown subrecords, trailing bytes, odd order, CR-terminated strings) | done | | Unknown subrecords kept raw (spec/esm.md §5.2) |
+| GMST game settings | partial | 1,652 GMST | All parsed; 27 read by our code; UI strings not yet (#{GMST} substitution) |
+| GLOB globals | partial | 145 GLOB | Kept as float; type letter (short/long) not applied |
+| Record types decoded: TES3, GMST, GLOB, CLAS, FACT, RACE, SOUN, SKIL, REGN, BSGN, LTEX, STAT, DOOR, MISC, WEAP, CONT, SPEL, CREA, BODY, LIGH, ENCH, NPC_, ARMO, CLOT, REPA, ACTI, APPA, LOCK, PROB, INGR, BOOK, ALCH, LEVI, LEVC, CELL, LAND, SNDG, DIAL, INFO, SCPT | done | 39 types | `ash/esm/WorldRecords`; gaps below |
+| MGEF magic effects | missing | 142 MGEF | Not decoded at all: school, cost, flags, icon, particle, visuals, sounds, light, speed, size |
+| PGRD path grids | missing | 1,386 grids, 53,771 points | Not decoded |
+| SSCR start scripts | missing | 4 (TR 3, BM 1) | Not decoded |
+| NPC_/CREA AI packages other than AI_W (AI_T, AI_F, AI_E, AI_A, CNDT) | parsed | 149+100+1 | Read as raw; not decoded into packages |
+| NPC_ travel destinations (DODT) | missing | 117 destinations, 38 NPCs | |
+| CREA flags (biped, walks, swims, flies, respawn, weapon and shield) | parsed | 432 CREA | Flying/swimming used by the importer only; rest unestablished (inventory §7) |
+| Leaving original files untouched; no converted originals shipped | n/a | | Architecture rule, not a game feature: architecture.md §1, §5 (leak gate) |
+
+## 2. World
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| Interior cells (named) and exterior grid cells | done | 1,340 interior, 1,595 exterior | Pre-built levels (→ runtime: cell builder, move step 4) |
+| Active cell grid around the player, streaming neighbours | done | | `AshWorld.cpp` (`AAshWorldStreamer`, 5×5) (→ runtime) |
+| Loading screen on cell transitions | partial | | `AshLoadingScreen.cpp`; no progress, no splash |
+| Load doors with destination cell, position and rotation | done | 3,619 load doors | `AshDoors.cpp`; arrival settled onto the floor |
+| Swinging (non-teleport) doors, lockable | done | 1,026 | `AshDoors.cpp`; direction is a remaster choice |
+| Door activation while moving is ignored | partial | | Second activation during the travel fade ignored; swing re-activation not checked |
+| Door destinations in mid-air or inside geometry settle onto the ground | done | | Arrival swept down up to 4 m (importer.md §9.4) |
+| Game clock by TimeScale; GameHour | done | | `AshSky.cpp` (`UAshClockSubsystem`) |
+| Calendar: day, month, year, month names and lengths; Day/Month/Year globals | missing | Day ×66 scripts, Month ×24 | Engine must drive them: no content script sets them (data) |
+| DaysPassed counter (expansions expect 1 at start) | partial | DaysPassed (TR) | Mapped to the clock; start value not checked |
+| Day/night: sunrise and sunset times | partial | | Fixed 6:00/18:00 (remaster); fallback values not read |
+| Regions per exterior cell: weather chances, ambient sounds, map colour | partial | 16 REGN | Weather and sounds done; map colour unused |
+| Weather changes from region chances at intervals | done | | Every 20 game hours (remaster timing, I) |
+| Weather transitions with timing; queued changes (only the last applies) | partial | | Our own blend; no queue; fallback timings not read |
+| Weather applied instantly when time is skipped (rest, wait, jail, travel, training) | missing | | Needs rest/travel; jail skips days without weather |
+| Weather continues while in interiors | done | | Carried in `UAshClockSubsystem` and advanced on return |
+| Blight storms infect the player; ashstorms in Red Mountain | partial | | Ash and blight weather shown; no infection (needs diseases) |
+| Snow and blizzard in Solstheim regions | done | 3 BM regions | Remaster precipitation |
+| Interior cells that behave like exteriors (sky, weather) | missing | 5 (TR, Mournhold) | |
+| Interior water level and fog per cell | partial | 1,335 with water height | Water plane and fog done; SetWaterLevel missing |
+| Exterior cell names from region or explicit name | partial | 132 named | Used for loading screen; region-name fallback missing |
+| Cell map colour | parsed | | |
+| North marker defines interior map orientation | missing | | Needs the local map |
+| Special markers not rendered (prison, divine, temple, door, travel markers) | done | | Importer skips `marker_*` models |
+| Map markers: door markers, named locations revealed on discovery or ShowMap | missing | ShowMap ×543 | |
+| Mark/Recall location stored | missing | | Needs magic and saves |
+| Divine/Almsivi intervention find the nearest marker | missing | | Needs magic |
+| Respawning creatures/NPCs (flag) on cell reload after a delay | missing | | CREA flags not decoded |
+| Respawning containers restock; organic containers regrow | missing | 108 respawn, 143 organic | |
+| Corpse cleanup after a delay; disposal and respawn times | missing | | |
+| Cell reset after a while (respawn data only) | missing | | |
+| Moon phases tied to the calendar, fixed start phase and period | missing | | |
+| Script-placed objects persist (PlaceAtMe, PlaceItem) | missing | PlaceItem ×37, PlaceAtPC ×38 | Placing itself missing (§13) |
+| Disabled objects stay disabled | done | Disable ×919 | `UAshReferenceState`, across cell reloads (not saves) |
+| Changes to a cell survive unload (moved, opened, taken) | partial | | Disabled, dead and wounded kept; positions, locks, doors not |
+| Coordinates: cell size, unit conversion for scripts | done | | spec/units.md; GetPos/SetPos in original units |
+| Teleport into the middle of an exterior cell (COE, PositionCell) | missing | PositionCell ×117 | |
+| PositionCell to a missing cell goes to the exterior at that position | missing | | |
+| Actors walking out of a loaded cell | missing | | importer.md §10.3 "not yet" |
+| Interior cells have no sky; separate fog/ambient per interior | done | | `BuildInteriorEnvironment` (importer) (→ runtime) |
+
+## 3. Rendering
+
+### 3.1 Meshes (NIF)
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| NIF scene graph: nodes, tri-shapes, transforms, flags | done | 7,482 files parse | `ash/nif`; static meshes baked by the importer (→ runtime, move step 3) |
+| Tri-strips | parsed | | Not in the three archives' block list; library reads |
+| Hidden-node flag (not drawn, may collide) | done | | Importer |
+| Editor markers not drawn (EditorMarker, Tri EditorMarker with MRK) | done | | Kept as invisible collision |
+| NCO/NC no collision; NCC camera-only collision | partial | 473 NCO models | NC done; NCC (camera only) missing |
+| RootCollisionNode: children collide, not drawn | done | 3,399 | (→ runtime) |
+| AvoidNode (AI hint, not drawn) | parsed | 7 | Treated as a plain node |
+| Billboard nodes face the camera | parsed | 184 | Treated as plain nodes |
+| Switch nodes (one child shown; collision switch) | missing | | Not seen in the block survey; check per file |
+| LOD nodes (child by distance) | missing | | Not seen in the block survey |
+| NiBSAnimationNode / NiBSParticleNode flags (always vs on activation, loop) | parsed | 435 / 676 | Treated as nodes |
+| Keyframe animation for skeletons (.kf, NiSequenceStreamHelper, text keys) | done | 162 .kf | Importer clips (→ runtime keyframe sampler, step 5) |
+| Skinned meshes (NiSkinInstance/NiSkinData) | done | 3,069 | Importer skeletal meshes (→ runtime, risk in architecture.md §3.1) |
+| Morph geometry (NiGeomMorpherController): blinks, lips, objects | parsed | 324 | Not played |
+| Object keyframe controllers (banners, silt strider) | parsed | 10,480 controllers | Only actor .kf clips used; objects stand in stored pose |
+| Visibility, UV scroll, alpha, material colour, flip-book, path, roll, look-at, light colour controllers | parsed | 309 vis, 116 UV, 188 alpha, 10 colour, 42 flip, 56 path | None played |
+| Controller timing: start/stop, frequency, phase, cycle (loop, ping-pong, clamp) | parsed | | |
+| Keyframe controllers ignore the "active" flag | missing | | With object controllers |
+| Particles: emitters, lifetime, speed, size, colour, grow/fade, gravity, bombs, colliders, rotation, world/local space | parsed | 636 systems | Not rendered (Niagara per PLAN.md §3.3) |
+| Texturing property: base map | done | 25,797 | (→ runtime, step 3) |
+| Texturing property: dark, detail, glow, gloss, bump, decal maps | parsed | | |
+| Alpha blend and alpha test | done | 4,601 | Hard-edged blended textures become masked (remaster rule) |
+| Material colours (ambient, diffuse, specular, emissive, alpha) | done | 19,416 | Diffuse and emissive; ambient term partial |
+| Vertex colour mode | partial | 554 | Vertex colours always multiply when present |
+| Z-buffer test/write property | parsed | 1,376 | Ignored |
+| Stencil (double-sided) | partial | | Masked and translucent are two-sided (guess) |
+| Wireframe, dither, shade, fog properties | parsed | 15 / 2 / 10 | Ignored |
+| Specular property (mostly off in the original) | n/a | 8 | Our materials use PBR placeholders; specular disabled in the original anyway |
+| NiTextureEffect environment (sphere) maps | parsed | 106 | Not rendered |
+| Text key extra data drives events | partial | 513 | See §4 |
+| Lights inside NIFs (point, spot, directional, ambient) | missing | | |
+| Attachment bones (Bip01 Head, Weapon Bone, Shield Bone, AttachShield, ArrowBone, Sheath, hands, per-part bones) | partial | | Body parts and Weapon Bone; shield, arrow, sheath missing |
+| Statics with uniform scale and rotation | done | 112,188 scaled refs | |
+| Ground placement for dropped items and spawned actors | partial | | Actors rested on ground at import (→ runtime); dropping missing |
+| Depth test compatible with co-planar decals | missing | | Not checked |
+| Transparent sorting, alpha-tested foliage | n/a | | Foliage rendered masked (remaster rule, importer.md §4) |
+| Embedded textures (NiPixelData) | parsed | 2 | |
+
+### 3.2 Textures
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| DDS DXT1/3/5 and uncompressed | done | | `ash/image` (→ runtime: upload DXT blocks as-is, step 2) |
+| TGA (incl. 16-bit, alpha ignored) | partial | | Types 2/3/10/11; 16-bit rule not specified |
+| BMP | missing | | |
+| Missing texture shows a placeholder, no crash | done | | Logged and left empty; 2 land textures missing in data |
+| Animated textures (flip-book, UV scroll: water, lava, fire, signs) | missing | 116 UV, 42 flip | Water uses the first frame |
+| Mipmaps and filtering | done | | Engine-generated mips (→ runtime: DDS mips as stored) |
+
+### 3.3 Lighting
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| Interior ambient, sunlight, fog colour and density | done | | `BuildInteriorEnvironment` with a readability floor (remaster) |
+| Exterior lighting by time of day and weather | done | | `AshSky.cpp`, tuned values (remaster) |
+| LIGH point lights with radius and colour | done | 692 LIGH | Importer (→ runtime, cell builder) |
+| Light at the mesh's attachment node | missing | | Placed at the reference origin |
+| Flicker, flicker slow, pulse, pulse slow; low fixed update rate | missing | | |
+| Negative lights darken | missing | | Skipped |
+| Carried lights light the holder and burn down | missing | 165 carriable | |
+| Off-by-default lights | done | | Hidden |
+| Per-object light limit and selection | n/a | | Deferred lighting has no fixed-function limit |
+| Light attenuation model from Morrowind.ini | n/a | | Our own falloff (importer.md §10), remaster presentation |
+| Minimum light radius enforced | missing | | |
+| Magic light: effect light colour; Light effect on target | missing | Light ×12 | Needs magic |
+| Night Eye brightens the scene | missing | Night Eye ×27 | Needs magic |
+| Exterior lamps on only at night | missing | | importer.md §10.1 "not yet" |
+
+### 3.4 Sky, weather and celestial bodies
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| Sky with day/night gradients per weather | done | | Engine sky atmosphere (remaster presentation) |
+| Cloud layers per weather, scrolling with wind, cross-fade | partial | | Volumetric clouds with coverage per weather; no wind motion; original cloud textures not used |
+| Sun moving with time; glare; sunset colour | partial | | Directional sun; no disc glare |
+| Masser and Secunda: phases, rise/set, fade, dark side | missing | | |
+| TurnMoonRed / TurnMoonWhite | missing | ×2 / ×1 (BM) | |
+| Star field fading in at night, slow rotation | missing | | |
+| Ten weather types (clear … blizzard) | done | | All ten have looks and sounds |
+| Rain and thunderstorm precipitation | done | | Remaster instanced drops; stops at roofs |
+| Ash, blight and blizzard storms with wind direction | done | | Particles only |
+| Actors play storm idle/shielding in storms | missing | idlestorm in 6 files | |
+| Lightning flashes and thunder | done | | |
+| Fog distance and colour blending at transitions | done | | Height fog per weather |
+| Cloud meshes rotate independently | n/a | | Volumetric clouds replace the cloud meshes (remaster) |
+
+### 3.5 Water
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| Water plane at sea level and at interior water height | done | | Sea follows the player; interiors at stored height |
+| Animated water texture, reflections | partial | | Depth-faded material; no animation or reflections |
+| Underwater fog and colour | done | | Teal grade; dark interiors too dark underwater |
+| Ripples and splashes | partial | | Splash sound only; no ripples |
+| Water height changed by script (Set/ModWaterLevel) | missing | ×3 / ×1 (TR) | |
+
+### 3.6 Terrain and distant land
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| Terrain from LAND heights, normals, vertex colours | done | 1,540 LAND | Importer meshes (→ runtime terrain tiles, step 4) |
+| Texture splatting from LTEX with the blocky blend | partial | 159 LTEX | Our own 4-tap blend (remaster approximation) |
+| Seamless cell borders | done | | Test `land_edges_match` |
+| Distant land and statics beyond the active grid | done | | Remaster presentation (→ runtime) |
+| Exterior fog tied to view distance | n/a | | Far view distance is a remaster goal (PLAN.md §5) |
+| Low-detail world-map heights (WNAM) | parsed | | For the world map |
+
+### 3.7 Effects
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| Spell visuals: cast, bolt, hit, area, with VFX_Default* fallbacks | missing | | Needs MGEF and particles |
+| Continuous effect visuals on the target | missing | | |
+| Effect particle texture re-textures generic particle meshes | missing | | |
+| Enchanted item glow | missing | 880 enchanted items | |
+| Spell-casting hand glow | missing | | |
+| Blood splatter by blood type | missing | | Fallback values not read |
+| Chameleon/invisibility translucency; fade-out on disposal | missing | | |
+| Blind darkening | missing | | |
+| Screen fades (FadeIn, FadeOut, FadeTo) | missing | ×10 / ×10 / ×0 | Door fade exists (`AshDoors.cpp`); script functions missing |
+| Damage flash; drowning feedback | partial | | Red flash done; drowning missing |
+| Crosshair and object name | done | | `AshInventory.cpp` label (see §15) |
+
+## 4. Animation
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| Shared humanoid skeleton and animation (base_anim) | done | | Importer clips (→ runtime sampler, step 5) |
+| Female and beast variants (base_anim_female, base_animkna) | partial | | Beast via the same rule; female uses male clips |
+| First-person animation files (.1st) | missing | | |
+| Per-NPC/creature extra animation file; creatures own skeleton and .kf | partial | | Creatures done; NPC extra file missing |
+| Werewolf skeleton and animations | missing | | |
+| Groups bounded by text keys; loop start/stop | done | 2,077 loop keys | Clip ranges |
+| Idle, idle2–idle9 random idles | done | | Weighted by AI_W idle chances (I) |
+| idlesneak, idleswim, idlestorm, idlespell, idle2w, idlecrossbow | missing | | |
+| Weapon idles idle1h, idlehh, idle2c | done | | Combat idles |
+| walkforward, runforward, turnleft, turnright | done | | |
+| Walk/run/sneak back and sideways, sneakforward | missing | 30 groups | |
+| Weapon variants of locomotion (1h, 2c, 2w, hh) | missing | 60 groups | |
+| Swimming groups (swimwalk/run/turn, swim attack/hit/knockdown/knockout/death) | missing | 23 groups | Slaughterfish placed but still |
+| jump and weapon jump variants | missing | 5 groups | |
+| spellcast (self/touch/target), spellturnleft/right | missing | | |
+| handtohand, weapononehand, weapontwohand: chop/slash/thrust | done | | Sub-range clips |
+| weapontwowide, bluntonehand, blunttwohand | missing | weapontwowide in 6 files | Blunt groups do not exist in the data (correction) |
+| bowandarrow, crossbow, throwweapon (shoot) | missing | | |
+| Creature attack1–3 | done | | |
+| Equip/unequip sections; torch | missing | 96 equip keys, torch in 6 files | |
+| Hit reactions hit1 | done | | |
+| hit2–hit5 | missing | | |
+| knockdown | done | | |
+| knockout | missing | | |
+| death1 | done | | |
+| death2–death5, deathknockdown, deathknockout | missing | | |
+| Inventory doll poses | missing | 4 groups | |
+| shield (block), pickprobe | missing | 12 block keys | In data, not in the checklist (added) |
+| containeropen/containerclose; activator idle/death | missing | | |
+| Creature-specific groups present in their .kf | partial | | Only the common groups are imported |
+| Text keys: group start/stop | done | | |
+| Text keys: attack phases (start, min/max attack, hit, min hit, release, follow small/medium/large) | partial | | start, hit, small follow stop used |
+| Text keys: shoot phases | missing | 20 each | |
+| Text keys: equip/unequip phases | missing | | |
+| Text keys: spellcast phases (self/touch/target start/release/stop) | missing | | |
+| Text keys: block start/hit/stop | missing | 12 | In data, not in the checklist (added) |
+| Text keys: "sound: id" | missing | 494 | |
+| Text keys: "soundgen: type" (with volume/pitch) | done | 7,290 | `AshSoundGen.cpp` notifies |
+| blink and talk keys (facial animation) | missing | 334 / 334 | Needs morph controllers |
+| Hit/knockdown/death completion keys | partial | | Hit and death clips run to their stop key |
+| Groups that always loop (movement, turning, idles, torch, jump, inventory) | partial | | Idle, walk, run, turn loop |
+| Body regions animate independently (legs, torso, left arm, head) | missing | | Single-node playback |
+| Priorities: upper-body attacks over walking legs | missing | | |
+| Movement speed from root motion, scaled with a cap | partial | | Walk speed from root motion (`AshWanderComponent.cpp`); no scaling cap |
+| PlayGroup / LoopGroup with start modes | missing | ×104 / ×6 | |
+| SkipAnim | missing | ×0 | |
+| Animation timing continues off-screen | partial | | Components tick when the cell is loaded |
+| First-person arms and held items with 1st-person animation | missing | | View weapon is a static mesh low right (`AshCombat.cpp`) |
+| Switching 1st/3rd person keeps animation state | missing | | No third person |
+| NPC body assembly from BODY parts (head … feet, tail, 1st-person parts) | partial | 1,387 BODY | Done for 3rd person at import (→ runtime, step 5); no 1st-person parts |
+| Race and sex choose skin parts; female falls back to male | done | | `resolveNpc` |
+| Armour and clothing replace parts per slot; armour over clothing; robes and skirts | partial | | NPCs dressed at import from NPCO; player not shown |
+| Helmets and hoods hide hair/head | missing | | |
+| Beast races: no boots, tails, helmet limits | partial | | Tails done; equipment limits missing |
+| Vampire head parts | missing | | |
+| Werewolf body (WerewolfHead, WerewolfHair, skin item) | missing | | |
+| Weapon on Weapon Bone; shield, quiver, arrow bones | partial | | Weapon only, when fighting |
+| Held light in the left hand | missing | | |
+| NPC height/weight scale from race | done | | (guess on axes) |
+| Biped creatures equip weapons/shields/armour if flagged | missing | | CREA flags not decoded |
+| Creatures missing some groups cope | partial | | Missing clips skipped; not checked widely |
+| Flying and swimming creatures animate without walking | partial | | Idle only; they do not move |
+
+## 5. Physics and movement
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| Collision with static world from collision data or render geometry | done | | Complex-as-simple (→ runtime collision, step 3) |
+| Meshes with no collision node fall back to render geometry | done | | |
+| Actor collision as upright capsules from model bounds; no overlap | done | | Query-only capsules (importer.md §8) |
+| Actors stand on top of other actors without sliding off | missing | | |
+| Gravity with a maximum fall speed | done | | Engine character movement |
+| Step up ledges and poor stairs | done | | 45 cm step |
+| Slide along walls; too-steep slopes not walkable | done | | 50° |
+| Jump height from Acrobatics, Jump effect, encumbrance, fatigue; costs fatigue, trains Acrobatics | partial | | Fixed jump; fatigue cost in `ash::combat` only |
+| Air control | done | | Engine default |
+| Falling damage reduced by Acrobatics; trains Acrobatics | missing | | Landing sound only |
+| Slow Fall | missing | ×7 | Needs magic |
+| Levitation; DisableLevitation/EnableLevitation | missing | ×26 effects; ×3 / ×2 | Dev fly mode only (F10) |
+| Swimming: float past a depth, Athletics and Swift Swim speed, no jumping | partial | | Remaster swimming (`AshPlayer.cpp`); no stat-based speed |
+| Swim controls (look to dive, rise) | done | | |
+| Drowning: breath meter, damage, Water Breathing | missing | | |
+| Water Walking (and the underwater casting rule) | missing | ×11 | |
+| Movement speeds from stats and load for walk/run/sneak/swim/fly; creature speeds | partial | | Fixed player speeds (remaster); actors move at clip speed |
+| Encumbrance slows; over-encumbered cannot move | missing | | Weight totals exist (`ash/items`) |
+| Animated doors collide while turning | done | | |
+| Toggle player collision (TCL); player still blocks others | partial | | Dev fly toggles both (F10) |
+| Projectiles fly and collide; gravity for physical ones | missing | | |
+| Projectiles stick or drop for recovery | missing | | |
+| Ray casts for line of sight, activation, crosshair | done | | Activation and crosshair traces |
+| Activation distance limit (iMaxActivateDist); Telekinesis extends it | partial | | Fixed 3 m (remaster); no Telekinesis |
+| Actors below the world are placed safely | missing | | |
+| Teleport/spawn safety onto ground | done | | Door arrival sweep |
+| Moving platforms carry the player (Move/Rotate objects) | missing | | Boats bob via Move/Rotate; carrying not checked |
+| Actors far from the player keep updating plausibly | missing | | |
+| GetStandingPC | done | ×13 | Trace below the player |
+| GetStandingActor, GetCollidingPC, GetCollidingActor | missing | ×1 / ×2 / ×1 (TR) | |
+| HurtStandingActor, HurtCollidingActor | missing | ×2 / ×3 | |
+| Collision box/grid/world toggles (debug) | missing | ×0 | Debug only |
+| Hit and proximity distance from bounds, not straight distance | partial | | Reach from closest bounds point (remaster) |
+| Simple original line-of-sight test that content depends on | missing | GetLOS ×2 | |
+| Fall (make actor fall) | missing | ×3 | |
+
+## 6. Player
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| Move, strafe, mouse look, jump, run (hold) | done | | `AshPlayer.cpp`; no project input mappings |
+| Sneak (toggle or hold), crouched stance, slower | missing | | |
+| Run/walk toggle, auto-run | missing | | |
+| Activate (E) | done | | Doors, people, items, containers |
+| Ready weapon (F), attack | done | | `AshCombat.cpp` |
+| Ready magic, cast | missing | | |
+| Change view (1st/3rd) | missing | | |
+| Journal (J), inventory (I/Tab) | done | | |
+| Quick save/load | missing | | |
+| Quick keys 1–10; assigning; previous/next weapon and spell | missing | | |
+| Rest key and menu | missing | | |
+| Screenshot | partial | | Dev command `Ash.Shot` only |
+| Controller support and key rebinding | missing | | PLAN.md §5 wants controller-first |
+| Camera modes: 1st person, 3rd person, vanity, preview | partial | | First person only |
+| Script forces 1st/3rd person (PCForce1stPerson etc.) | missing | ×0 | |
+| Camera collides with world (NCC blocks only the camera) | missing | | |
+| Sneak detection; sneak icon when undetected | missing | | |
+| Running costs fatigue; walking does not | partial | | Rule in `ash::combat`; not checked in play |
+| Encumbrance limit from Strength; Feather/Burden | missing | | |
+| Inventory: weight, value, condition, charge; categories | partial | | Weight and value; no condition, charge or categories |
+| Equipping: one per slot, immediate | done | | `AshInventory.cpp` |
+| Equip limits: two-handed blocks shield, beasts and footwear/helmets, broken items | missing | | |
+| Equip sounds | missing | | |
+| Using items: potions, ingredients, books, scrolls, tools, soul gems | partial | | Books read; nothing else |
+| Resting and waiting, where allowed (not illegal cells, enemies, air, water) | missing | 717 no-sleep cells | |
+| Rest interruption by region sleep creature | missing | 13 regions | |
+| Sleeping restores health, magicka, fatigue | missing | | |
+| Level-up on rest after enough skill increases | missing | | |
+| Travel services (strider, boat, guild guide, expansion transports); time and followers | missing | 38 NPCs, 117 destinations | |
+| GetPCInJail, GetPCTraveling, GetPCSleep | missing | ×2 (BM) / ×2 (BM) / ×14 | |
+| Disable/enable player controls, fighting, jumping, looking, magic, view switch | done | ×22 / ×21 … | `FControls` (AshCharacter) |
+| Force run/sneak/jump/move-jump and their Clear/Get | missing | ForceRun ×2, ForceSneak ×12, ClearForceSneak ×23 | Others ×0 |
+| Disable menus in cutscenes | partial | | Menu enables done; ToggleMenus ×0 |
+| Hand-to-hand when nothing is equipped | done | | Fists |
+| Crosshair name; owned items in red | partial | | Name, weight, value; no ownership |
+| Pick up items | done | | |
+| Drop items into the world; place items | missing | Drop ×6 | |
+| Dragging an item puts it in the inventory at once (scripts check then) | n/a | | Click-to-move UI; pick-up already adds at once |
+| GetPCRunning, GetPCSneaking, GetPCJumping | missing | ×0 / ×2 (TR) / ×0 | |
+| WakeUpPC | missing | ×24 | |
+
+## 7. Character and stats
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| Eight attributes | done | | `ash/character` |
+| 27 skills, three specialisations, governing attributes | done | 27 SKIL | |
+| Derived health, magicka, fatigue | done | | `makeCharacter`, `recompute` |
+| Carrying capacity | missing | | |
+| Health gain per level from Endurance at that time | partial | | `recompute` approximates (exact only if Endurance unchanged) |
+| Fatigue affects chances; regenerates; zero fatigue knocks out | partial | | Regeneration and damage scaling; no knockout |
+| Skill progress by use with use types, specialisation and major/minor | done | | `useSkill`; weapon and armour uses wired |
+| Other skill uses (magic schools, Security, Sneak, Athletics, Acrobatics…) | missing | | Need their systems |
+| Skill increase message; level progress counter | done | | "Your Long Blade skill increased to …" |
+| Level-up with attribute choice and multipliers | n/a | | Remastered: attribute gains from skill use, no multipliers (PLAN.md §5) |
+| Remastered level-up (attribute gains from skill use, perks) | missing | | Design pending |
+| Skill training by NPCs | missing | 308 trainers | |
+| Skill books raise a skill on first read | missing | 144 | |
+| Races: base attributes, skill bonuses, height/weight | done | 10 RACE | |
+| Racial and birthsign spells, abilities, powers take effect | missing | | Recorded only; needs magic |
+| Classes: preset | done | 21 playable | |
+| Custom class; class by questions | missing | | Questions need fallback texts |
+| Birthsigns (13) | partial | 13 | Chosen; grant nothing yet |
+| Reputation: rises with promotions and quests; capped; affects disposition | missing | ModReputation ×236, condition ×47 | |
+| Faction membership, rank, faction reputation, promotion thresholds | missing | ModPCFacRep ×576, PCRaiseRank ×115 | FACT decoded; no player membership |
+| Disposition from race, faction, reputation, personality, crime, clothing, persuasion | partial | 9,419 INFO filter | Record value + script changes; no modifiers |
+| Expulsion and PCClearExpelled | missing | PcExpelled ×419, PCClearExpelled ×28 | |
+| Vampirism: disease to vampire, clans, sun damage, hostility, PcVampire | missing | PcVampire ×205, VampClan in 75 conditions | PCVampire global is set by content scripts |
+| Werewolf (BM) | missing | | See §18 |
+| Corprus progression, immunity | missing | PcCorprus ×16 | |
+| Common and blight diseases with resistances | missing | 24 + 5 SPEL; conditions ×83 / ×24 | |
+| NPC autocalc stats from race, class, level | done | 1,943 autocalc | `statsFor` |
+| NPC autocalc spells by school skill and cost (record order) | missing | | |
+| Creature stats from the record (incl. soul) | done | 432 CREA | |
+| Base vs modified layers (Fortify/Drain/Damage/Restore) | missing | | Needs magic |
+| Attribute and skill caps; values above 100 | partial | | No caps enforced either way |
+| Stats window values | partial | | HUD bars and chargen review; see §15 |
+| Player attribute changes by script take effect | partial | ModStrength ×9 … | Logged, not applied (inventory §2) |
+
+## 8. Combat
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| Melee chop/slash/thrust; hold to charge power | done | | `AshCombat.cpp`; attack type follows movement |
+| "Always use best attack" option | missing | | |
+| Reach: hits only within reach and in front | done | | 1.7 m × reach + 0.4 m, 40° (remaster) |
+| Hit chance (skill, Agility, Luck, fatigue, Fortify Attack, Blind, Sanctuary) | n/a | | Remastered: hits always connect (PLAN.md §5); Blind/Sanctuary/Fortify Attack must become damage or stagger terms |
+| Damage from weapon, attack type, stats, condition, sneak attack, difficulty | partial | | `meleeHit`; no condition, sneak or difficulty |
+| Armour reduces damage; armour and Unarmored skills; armour wears | partial | | `applyArmor`; no wear |
+| Shield effect adds armour rating | missing | ×35 | Needs magic |
+| Weapon and armour condition drop on hits; broken items unusable | missing | | |
+| Blocking with a shield (animation, Block skill, shield damage) | missing | | Active block planned (PLAN.md §5) |
+| Knockdown from strong hits | done | | `applyHit` |
+| Knockout at zero fatigue; hits on knocked-out actors | missing | OnKnockout ×5 | |
+| Paralysis freezes; attacks on paralysed actors | missing | | Needs magic |
+| Hand-to-hand damages fatigue unless knocked out or werewolf (WerewolfClawMult) | partial | | Fatigue first; no werewolf |
+| Sneak attacks and criticals with message | missing | | |
+| Ranged: bows and crossbows need ammo; thrown weapons | missing | 17 bows, 3 crossbows, 40 thrown, 86 ammo | `rangedHit` rule exists in `ash::combat` |
+| Projectile damage = launcher + ammo; enchanted ammo | partial | | Rule only |
+| Ammo recovery into the target's inventory | missing | | |
+| On-strike enchantments consume charge | missing | 171 strike ENCH | |
+| Silver and enchanted weapons vs normal-weapon resistance | missing | 74 silver (BM), 519 ignore-resist | |
+| Creature attacks with their own damage ranges | done | | |
+| Creatures casting spells or using weapons | missing | | |
+| Combat AI choosing melee, ranged, spells, potions, items | partial | | Melee only (`AshCombatComponent.cpp`) |
+| Flee at low health / Demoralize | missing | | |
+| Talking to a hostile or yielding actor to end the fight | partial | | Arrest talk works; general yield not checked |
+| Summoned creatures fight for the summoner, vanish with an effect | missing | | |
+| Bound weapons and armour | missing | | |
+| Allies and followers join fights | missing | | |
+| Friendly fire tolerance (friendly hits), not saved | missing | FriendHit ×80 | |
+| Attacking a peaceful NPC is assault and starts combat | done | | |
+| Death: animation, lootable corpse | done | | Death1 only |
+| Corpse disposal from the container window | missing | | |
+| Difficulty slider | missing | | |
+| Combat music | missing | | |
+| Weapon swish, armour hit sounds, Health Damage | partial | | Hit sounds done; swish missing |
+| Combat ends: dead, fled, out of range, StopCombat | done | | Gives up beyond 40 m |
+| Player death screen to load menu | partial | | "Try again" reloads the map (no saves) |
+| AI projectiles lead targets horizontally only | n/a | | Original limitation; our aim is a design choice |
+
+## 9. Magic
+
+Every magic row is **missing** today unless noted: there is no magic runtime, and MGEF is not decoded (inventory §5). SPEL, ENCH, ALCH and INGR effect lists are decoded (`ash/esm/WorldRecords`, spec/esm.md §4.17).
+
+### 9.1 Core
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| Spells of up to 8 effects: range, area, duration, magnitude, skill/attribute | parsed | 1,068 SPEL | `SpellData` |
+| Magic effect records (school, cost, flags, visuals, sounds) | missing | 142 MGEF | Decode first |
+| Casting chance (school skill, Willpower, Luck, fatigue, Sound, cost); failure | missing | | Remastered casting (PLAN.md §5: cast with a weapon drawn) |
+| Magicka cost; always-succeeds flag; powers once a day | missing | 20 powers | |
+| Abilities, diseases, curses as constant effects | missing | 93 abilities, 29 diseases; curses ×0 | |
+| Touch spells hit the target in reach; target spells as bolts; area effects | missing | | |
+| Effects on objects (Lock, Open, Telekinesis) | missing | | |
+| Stacking per source; recast replaces | missing | | |
+| Magnitude rolled per cast | missing | | |
+| Resistances and weaknesses | missing | | |
+| Spell absorption | missing | ×32 | |
+| Reflect | missing | ×51 | |
+| Unreflectable/unabsorbable effect flags | missing | | From MGEF |
+| Dispel by chance | missing | | |
+| Caster-linked effects end on caster death | missing | | |
+| Magicka regenerates only by rest or effects; Atronach blocks | missing | | |
+| Ready a spell or enchanted item; casting animation times the effect | missing | | |
+| Active effects on HUD and in the magic menu | missing | | |
+| Effect sounds and visuals per school | missing | | |
+| NPCs cast in combat and to heal | missing | | |
+| Cast and ExplodeSpell from scripts | missing | ×132 / ×5 | |
+| Area spells never affect their caster | missing | | |
+| Spell crimes attributed to the player | missing | | |
+| No effects applied while menus are open | missing | | |
+| Touch explosions placed at a fraction of actor height | missing | | |
+| Effects recorded per actor for GetEffect / GetSpellEffects | missing | ×32 / ×3 | |
+| AddSpell / RemoveSpell / GetSpell bookkeeping | partial | ×234 / ×91 / ×58 | Recorded per actor; no effect |
+| Instances of one base actor share its spell list | missing | | Our lists are per reference |
+| Bought spells from merchants | missing | 97 sellers | |
+
+### 9.2 Spellmaking, enchanting, alchemy
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| Spellmaking at a spellmaker | missing | 44 NPCs | |
+| Enchanting: item + filled soul gem + known effects; four types; capacity; chance; service fee | missing | 24 enchanters | |
+| Constant effect needs a strong soul | missing | | |
+| Enchanted item charge; when-used cost reduced by skill; slow recharge | missing | 184 refs with charge | |
+| Recharging with soul gems | missing | | |
+| Scrolls cast once and consumed | missing | 318 scrolls | |
+| Soul trap into the smallest fitting gem; Azura's Star reusable; no NPC souls | missing | 7 soul gems, 30 placed with souls | |
+| Alchemy with apparatus; visible effects by skill; strength by skill, Int, Luck, quality | missing | 27 APPA | Remastered balance (PLAN.md §5: fix alchemy loops) |
+| Eating ingredients applies their first effect | missing | 133 INGR | |
+| Potions apply at once | missing | 266 ALCH | |
+| Enchantment records | parsed | 796 ENCH | `EnchantmentData` |
+| Potion and ingredient effect lists | parsed | | |
+
+### 9.3 Magic effects
+
+Effect numbers and counts are from inventory §5 (uses across SPEL, ENCH, ALCH, INGR). All missing.
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| 0 Water Breathing | missing | 14 | Needs drowning |
+| 1 Swift Swim | missing | 14 | |
+| 2 Water Walking | missing | 11 | |
+| 3 Shield | missing | 35 | |
+| 4–6 Fire, Lightning, Frost Shield | missing | 27 / 28 / 24 | |
+| 7 Burden, 8 Feather | missing | 34 / 21 | Needs encumbrance |
+| 9 Jump | missing | 9 | |
+| 10 Levitate | missing | 26 | |
+| 11 Slow Fall | missing | 7 | Needs fall damage |
+| 12 Lock, 13 Open | missing | 5 / 10 | |
+| 14–16 Fire, Shock, Frost Damage | missing | 71 / 60 / 69 | |
+| 17–21 Drain Attribute, Health, Magicka, Fatigue, Skill | missing | 239 / 43 / 43 / 49 / 70 | |
+| 22–26 Damage Attribute, Health, Magicka, Fatigue, Skill | missing | 104 / 70 / 12 / 39 / 1 | |
+| 27 Poison | missing | 69 | |
+| 28–36 Weakness to Fire, Frost, Shock, Magicka, Common, Blight, Corprus, Poison, Normal Weapons | missing | 17 / 10 / 10 / 7 / 3 / 1 / 2 / 9 / 1 | |
+| 37–38 Disintegrate Weapon, Armor | missing | 9 / 15 | Needs condition |
+| 39 Invisibility (broken by acting) | missing | 26 | |
+| 40 Chameleon | missing | 36 | |
+| 41 Light | missing | 12 | |
+| 42 Sanctuary | missing | 16 | Remastered: no hit roll, needs a new meaning |
+| 43 Night Eye | missing | 27 | |
+| 44 Charm | missing | 7 | |
+| 45 Paralyze | missing | 59 | |
+| 46 Silence | missing | 15 | |
+| 47 Blind | missing | 27 | Remastered: no hit roll, needs a new meaning |
+| 48 Sound | missing | 9 | |
+| 49–50 Calm Humanoid, Creature | missing | 4 / 4 | |
+| 51–52 Frenzy Humanoid, Creature | missing | 6 / 4 | |
+| 53–54 Demoralize Humanoid, Creature | missing | 11 / 8 | |
+| 55–56 Rally Humanoid, Creature | missing | 6 / 4 | |
+| 57 Dispel | missing | 25 | |
+| 58 Soultrap | missing | 7 | |
+| 59 Telekinesis | missing | 10 | |
+| 60 Mark, 61 Recall | missing | 5 / 6 | Respect DisableTeleporting |
+| 62 Divine, 63 Almsivi Intervention | missing | 3 / 4 | Need marker search |
+| 64–66 Detect Animal, Enchantment, Key | missing | 14 / 11 / 12 | Need the map; MGEF 64 changed by BM |
+| 67 Spell Absorption | missing | 32 | |
+| 68 Reflect | missing | 51 | |
+| 69–73 Cure Common, Blight, Corprus, Poison, Paralyzation | missing | 29 / 18 / 2 / 22 / 8 | |
+| 74–78 Restore Attribute, Health, Magicka, Fatigue, Skill | missing | 139 / 81 / 22 / 49 / 54 | |
+| 79–82 Fortify Attribute, Health, Magicka, Fatigue | missing | 300 / 32 / 28 / 22 | |
+| 83 Fortify Skill | missing | 414 | Most used effect |
+| 84 Fortify Maximum Magicka | partial | 9 | Folded into starting magicka (`makeCharacter`); not as an effect |
+| 85–89 Absorb Attribute, Health, Magicka, Fatigue, Skill | missing | 47 / 12 / 4 / 9 / 1 | |
+| 90–99 Resist Fire, Frost, Shock, Magicka, Common, Blight, Corprus, Poison, Normal Weapons, Paralysis | missing | 35 / 41 / 29 / 38 / 28 / 8 / 11 / 27 / 10 / 24 | |
+| 100 Remove Curse | missing | ×0 | Unused by the masters |
+| 101 Turn Undead | missing | 9 | |
+| 102–116 Summon Scamp, Clannfear, Daedroth, Dremora, Ancestral Ghost, Skeletal Minion, Bonewalker, Greater Bonewalker, Bonelord, Winged Twilight, Hunger, Golden Saint, Flame/Frost/Storm Atronach | missing | 2–7 each | Golden saint .kf missing from the archives |
+| 117 Fortify Attack | missing | 31 | Remastered: no hit roll, needs a new meaning |
+| 118–119 Command Creature, Humanoid | missing | 9 / 8 | |
+| 120–125 Bound Dagger, Longsword, Mace, Battle Axe, Spear, Longbow | missing | 2–5 each | |
+| 127–131 Bound Cuirass, Helm, Boots, Shield, Gloves | missing | 3–6 each | |
+| 126 Extra Spell (must not break) | missing | ×0 | |
+| 132 Corprus | missing | 4 | |
+| 133 Vampirism | missing | 2 | |
+| 134 Summon Centurion Sphere | missing | 1 (MW) | Morrowind.esm, not Tribunal (correction) |
+| 135 Sun Damage | missing | 2 | |
+| 136 Stunted Magicka | missing | 1 | |
+| 137 Summon Fabricant (TR) | missing | 1 | |
+| 138–140 Call Wolf, Call Bear, Summon Bonewolf (BM) | missing | 1 each | |
+| 141–142 Summon Creature 04/05 slots | missing | ×0 | Unused by the masters |
+
+## 10. AI
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| AI settings Hello, Fight, Flee, Alarm per actor | partial | AIDT on every actor | Decoded; Fight and Alarm used; Hello, Flee unused |
+| Set/Mod/Get Fight | missing | SetFight ×630, ModFight ×135 | Largest missing script function |
+| Set/Mod/Get Hello | partial | SetHello ×81 | Accepted as a no-op |
+| Set/Mod/Get Flee, Alarm | missing | SetFlee ×10, ModFlee ×3, GetFlee ×1, SetAlarm ×9 | |
+| Hostility decision from Fight, disposition, distance, crimes | partial | | Fight and distance (`AshCombat.cpp`, remaster) |
+| Package stack; first unfinished runs | partial | | One package at a time (`AshWanderComponent.cpp`) |
+| Wander near the start with idle chances, path points, repeat, duration | partial | AI_W 2,941 NPC + 369 CREA | Straight lines; no duration, repeat or time of day |
+| AIWander from scripts with idle chances | partial | ×255 | Range only |
+| Travel to a position | partial | AI_T 149 NPC + 26 CREA; AITravel ×96 | Script only; record AI_T not decoded |
+| Escort the player, waiting; to a cell | partial | AI_E 1; AIEscort ×5 | Straight line; AIEscortCell ×0 |
+| Follow a target for a duration; to a cell; spacing; first follower closest | partial | AI_F 83 + 17; AIFollow ×115, AIFollowCell ×20 | No cell variant, no spacing |
+| Activate package (walk to and activate) | missing | AIActivate ×0 | AI_A in records |
+| GetAIPackageDone, GetCurrentAIPackage | done | ×99 / ×53 | |
+| Greeting: turn to the player within Hello distance, hello voice, idle2 | missing | | |
+| Idle chatter voice lines | missing | Voice DIAL 17 | |
+| Pathfinding on path grids; doors; around actors | missing | 1,386 PGRD | PLAN.md §3.3: navmesh with PGRD hints |
+| Actors open doors; followers follow through doors | missing | | |
+| Detection of a sneaking player (Sneak, Agility, Luck, distance, facing, sight, Chameleon, Invisibility) | missing | GetDetected ×13, Detected ×4 | |
+| Line of sight and eye level (GetLOS, GetLineOfSight) | missing | ×2 | |
+| Combat AI: target, approach, attack, spells, potions, strafing, flee, pursue | partial | | Approach and melee (`AshCombatComponent.cpp`) |
+| Unreachable targets do not stick the AI | partial | | Gives up beyond 40 m; blocked 3 s slips through |
+| Surfacing to breathe | missing | | |
+| Fleeing from strong enemies | missing | | |
+| Guards pursue criminals | partial | | Arresting guard walks over |
+| Companions share inventory (Companion local) | missing | | |
+| Stop AI far from the player; scripts still run | partial | | Cells unload; per-actor range not used |
+| ToggleAI | missing | ×0 | Debug |
+| Turn to face the player in dialogue; Face | missing | Face ×6 (TR) | |
+| No vanilla schedules beyond scripts | done | | Scripts drive routines; PLAN.md wants schedules later |
+| Summons follow and fight for the summoner | missing | | |
+| Vampire and werewolf hostility on sight | missing | | |
+| Lava avoidance (not needed beyond collision) | n/a | | Not in the original beyond collision |
+| Refuse dialogue at low disposition | missing | | |
+| Alarm: witnesses report, guards respond | done | | `witnessReports` |
+| Reaction to being hit; friendly fire then combat | partial | | Fights back at once; no tolerance |
+| Calm, Frenzy, Demoralize, Rally, Command override AI | missing | | Needs magic |
+| AI travel gives up when stuck near the destination | partial | | Settles if off-floor; 3 s slip-through |
+| Wander origin kept when changing cells | missing | | |
+| GetTarget | done | ×36 | |
+| StartCombat / StopCombat | done | ×572 / ×141 | |
+
+## 11. Crime
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| Assault and murder | done | | `AshCombat.cpp` |
+| Theft of owned items | missing | 42,338 NPC-owned, 2,745 faction-owned, 35 global-owned refs | |
+| Pickpocketing (chance by Sneak, value, weight) | missing | | |
+| Trespass: picking locks on owned doors/containers | missing | | |
+| Werewolf transformation in view | missing | | |
+| Attacking with spells; spell crimes on the player | missing | | |
+| Witnesses must detect the player | partial | | Within 20 m with line of sight; no sneak detection |
+| Bounty amounts from GMSTs | done | | `ash/combat/Crime` |
+| Bounty above threshold: guards attack; below: arrest | partial | | Arrest at any bounty; threshold attack missing |
+| Guards: pay, jail, resist; Thieves Guild discount and turn-in | done | | Via the guards' own dialogue |
+| PayFine removes stolen items; PayFineThief keeps them | partial | ×4 / ×10 | Bounty cleared; no stolen items yet |
+| Jail: time passes, skills change, teleport to nearest prison marker, goods confiscated | partial | GoToJail ×2 | Days pass; released outside; no skill changes or marker |
+| Ownership by NPC or faction (min rank) for items, containers, doors | missing | | |
+| Stolen flag; owner's merchants refuse; stolen_goods chest | missing | | |
+| Murdering a faction member: expulsion; persistent blood bounty | missing | | |
+| Expulsion with dialogue reflecting it | missing | | |
+| Crime globals: CrimeGoldDiscount, CrimeGoldTurnIn, PCHasCrimeGold, PCHasGoldDiscount, PCHasTurnIn | partial | | All but PCHasGoldDiscount kept up to date |
+| Crime voice lines (thief, intruder, attack) | missing | | |
+| Crimes against hostile actors are not crimes | done | | Only actors not fighting |
+| SetPCCrimeLevel, GetPCCrimeLevel, ModPCCrimeLevel | done | ×53 / ×48 / ×0 | |
+| Witnesses lose disposition | missing | | |
+| Fines removing a reputation for Thieves Guild members | done | | Via guild dialogue (content) |
+| GetPCInJail | missing | ×2 (BM) | |
+| ClearForceSneak / ForceSneak | missing | ×23 / ×12 | |
+
+## 12. Dialogue and journal
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| Dialogue opens on activating an NPC or talking creature | done | | `AshDialogue.cpp` |
+| Greeting from Greeting 0–9 by filters | done | 20 greeting DIALs | |
+| Known topics; best matching response | done | 2,182 topics | |
+| Hyperlinks: known topic names in text, longest first; AddTopic | done | AddTopic ×274 | `ash/dialogue/Session` |
+| Response order: INFO linked list and plugin merge | done | 36,954 INFO | Masters; plugin merge with ESPs unverified |
+| Filters: speaker ID, race, class, faction, rank, cell, sex, disposition | done | | |
+| Filters: player faction and rank | missing | 2,241 / 944 INFOs | Player in no faction |
+| Conditions: Health Percent, PC Level, PC Health Percent, PC Health, PC attributes, PC skills, PC Sex, PC Clothing Modifier, PC Crime Level, Same Sex, Same Race, Level, Talked To PC, Choice | done | 5,171 conditions | |
+| Conditions: PC Magicka, PC Fatigue | done | ×0 | |
+| Conditions: Reaction Low/High, Rank Requirement, Reputation, PC Reputation, PC Expelled, Same Faction, Faction Rank Difference | missing | 4+2+131+47+37+419+551+139 | Read 0; needs factions |
+| Conditions: PC Common Disease, PC Blight Disease, PC Corprus, PC Vampire | missing | 83+24+16+205 | Read 0 |
+| Conditions: Attacked, Creature Target, Friend Hit, Should Attack | missing | 9+116+80+4 | Read 0 |
+| Condition: Werewolf (BM), PC Werewolf Kills | missing | 7 / ×0 | |
+| Condition: Detected | partial | 4 | Always 1 |
+| Condition: Alarmed | partial | 21 | True only for the arresting guard |
+| Condition: Weather | missing | 91 | Always 0 though `AAshSky` knows the weather |
+| Conditions: Fight, Hello, Alarm, Flee | partial | ×0 | Fixed 30 |
+| Variable conditions: Global, Local, NotLocal, Journal, Item, NotId, NotFaction, NotClass, NotRace, NotCell | done | 29,495 − Dead | |
+| Variable condition: Dead count | missing | 1,956 | Reads 0 although GetDeadCount works |
+| Comparison operators | done | | |
+| Text variables: %PCName, %PCRace, %PCClass, %Name, %Race, %Class, %Faction, %Rank, %Cell, %PCCrimeLevel, ^global | done | | |
+| Text variables: %PCRank, %PCNextRank, %NextPCRank | missing | 456 / 4 / 94 | Empty; needs factions |
+| Globals in text show live values | partial | | Crime globals live; others their starting value |
+| printf formats (%.2f, %.0f) in message boxes | done | 23 | VM formatter |
+| Result scripts run in the speaker's context | done | 17,144 | |
+| Choice | done | ×1,440; condition ×2,812 | |
+| Goodbye | done | ×1,889 | |
+| ForceGreeting | done | ×161 | |
+| ClearInfoActor | missing | ×56 | |
+| Persuasion: Admire, Intimidate, Taunt, Bribe | missing | 11 persuasion DIALs | Remastered interaction planned (PLAN.md §5) |
+| Persuasion near-success raises no disposition (original bug) | n/a | | We won't copy the bug |
+| Service Refusal and Info Refusal | missing | | |
+| Services by class/record flags: barter, spells, training, spellmaking, enchanting, repair, travel, companion, persuasion | missing | 650 NPCs, 130 creatures | AIDT service bits read (meanings I) |
+| Disposition changes; disposition bar | partial | ModDisposition ×1,819, SetDisposition ×164 | Changes kept; no bar |
+| Voiced responses play their file | done | 6,264 voiced INFOs | `AshVoice.cpp` (→ runtime, step 6) |
+| Lip/talk animation | missing | | |
+| Voice DIAL lines (Hello, Idle, Attack, Flee, Hit, Thief, Intruder) | missing | 17 voice DIALs | |
+| Creature dialogue | partial | | Same path; not checked |
+| Window: name, history with links | done | | `AshDialogueWindow.cpp` (remaster) |
+| No dialogue with hostile actors except yield cases | partial | | Not enforced in general |
+| MessageBox with buttons; GetButtonPressed | done | ×432 / ×76 | `AshMessages.cpp` |
+| Say / SayDone with subtitle | done | ×199 / ×79 | |
+| Journal entries; Journal instruction | done | ×4,472 | |
+| SetJournalIndex | done | ×0 | |
+| GetJournalIndex | done | ×1,452 | |
+| Quest name and finished flags | done | QSTN 1,238, QSTF 1,644 | Expansion files carry them, also for original quests |
+| Quest restart flag | missing | 7 | |
+| Journal UI by date; quest view | partial | | Two pages; no topic index, no link clicking |
+| Topic index (known topics with their responses) | missing | | |
+| FillJournal | missing | ×0 | Debug |
+| "Your journal has been updated" | done | | |
+| ModReputation / SetReputation / GetReputation | missing | ×236 / ×0 / ×0 | |
+| ModPCFacRep / Get/SetPCFacRep | missing | ×576 / ×0 | |
+| PCRaiseRank, PCLowerRank, PCJoinFaction, RaiseRank, LowerRank, GetPCRank | missing | ×115 / ×0 / ×15 / ×2 / ×0 / ×43 | |
+| PCExpell, PCExpelled, PCClearExpelled | missing | ×11 / ×1 / ×28 | |
+| ModFactionReaction / Set / Get | missing | ×19 / ×0 / ×0 | |
+| SameFaction function | missing | ×0 | Condition 46 is used (×551) |
+| ShowMap | missing | ×543 | Mostly from result scripts |
+| Dialogue variable `Companion`, `NoLore` via Local/NotLocal | done | NotLocal ×3,086 | NoLore is a content convention |
+
+## 13. Scripting
+
+### 13.1 Language and runtime
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| Compile from source text (SCTX); original bytecode ignored | done | 1,231 scripts, 17,144 fragments, 0 failures | `ash/script` Compiler; SCDT deliberately ignored |
+| Begin/End; short, long, float locals | done | | |
+| set, if/elseif/else/endif, while/endwhile, return | done | | |
+| Expressions, calls without parentheses, negative numbers | done | | |
+| Explicit references `ID->Function`; `ID.variable` | done | | |
+| Global scripts each frame; StartScript / StopScript / ScriptRunning | done | ×251 / ×151 / ×1 | |
+| Targeted StartScript on a reference | partial | | Not checked |
+| Start scripts (SSCR) from game start; restarted on load | missing | 4 | TribunalMain, MarkTRStartScript, TribFabAttackCheck, BMStartUpScript |
+| Local scripts on enabled objects in active cells | done | | `AshScripts.cpp` |
+| Result scripts run once in the speaker's context | done | | |
+| Global variables (GLOB) | done | 143 | Type letter not applied |
+| Engine-driven globals: GameHour, TimeScale, DaysPassed | done | | Mapped to the clock |
+| Engine-driven globals: Day, Month, Year | missing | Day ×66, Month ×24 scripts | No content script sets them |
+| Engine-driven crime globals | partial | | See §11 |
+| Engine-driven PCKnownWerewolf | missing | 3 scripts, 4 conditions | Content only resets it to 0; the engine must set it |
+| Globals set by content, read by the engine: CharGenState, WerewolfClawMult, PCVampire, PCWerewolf, PCRace, Random100 | partial | PCRace 1,019 conditions, Random100 5,295 | Content scripts set them (data); we read CharGenState; WerewolfClawMult unused |
+| NPCVoiceDistance (constant, read by 28 scripts) | done | | Its stored value |
+| Special locals: OnPCAdd | done | | `AshInventory.cpp` |
+| Special locals: OnPCEquip, PCSkipEquip, OnPCHitMe, OnPCDrop, OnPCRepair, OnPCSoulGemUse, Companion, MinimumProfit, StayOutside, AllowWerewolfForceGreeting, ForceSneak | missing | | Counts not in the inventory yet |
+| OnActivate (then Activate for the default) | done | ×281 / ×147 | Activate partial: other activators do nothing |
+| OnDeath, OnMurder, OnKnockout | partial | ×251 / ×5 / ×5 | OnMurder = OnDeath; OnKnockout always 0 |
+| MenuMode, CellChanged, GetSecondsPassed | done | ×308 / ×218 / ×248 | |
+| Lenient parsing (commas, stray tokens, keyword names, odd syntax, syntax errors run as the original did) | done | 0 parse failures | spec/scripts.md tolerance rules |
+| Defined execution order; disabled objects' scripts do not run | partial | | Globals then references; carried items keep running |
+| Scripts on persistent objects in unloaded cells via explicit references | missing | 9,464 persistent refs | Only loaded refs resolve |
+| Objects deleted by count 0 still exist for scripts | missing | | |
+| Console (testing only) | n/a | | Dev `Ash.*` commands instead |
+
+### 13.2 Script functions
+
+Uses are calls across scripts and result fragments (inventory §2). Functions grouped by the checklist's categories; magic, crime, dialogue/journal and AI functions are in their subsystem sections above and §13 only lists the rest.
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| PlayGroup, LoopGroup | missing | ×104 / ×6 | |
+| SkipAnim | missing | ×0 | |
+| COC / CenterOnCell, COE / CenterOnExterior | partial | ×0 | Dev `Ash.Goto`/levels only |
+| TestCells, TestInteriorCells | n/a | ×0 | Debug |
+| GetInterior | missing | ×2 | |
+| GetPCCell (name prefix) | done | ×144 | |
+| GetWaterLevel, SetWaterLevel, ModWaterLevel | missing | ×10 / ×3 / ×1 (TR) | GetWaterLevel quirk: 0 in some cells |
+| AddItem, RemoveItem, GetItemCount | done | ×1,834 / ×1,295 / ×295 | |
+| Equip | done | ×0 | |
+| HasItemEquipped | partial | ×2 (BM) | Player only |
+| GetArmorType | missing | ×0 | |
+| GetWeaponType | missing | ×1 (BM) | |
+| HasSoulGem, RemoveSoulGem | missing | ×85 / ×42 | |
+| AddSoulGem, DropSoulGem | missing | ×0 | |
+| Drop | missing | ×6 | |
+| AddToLevCreature, RemoveFromLevCreature, AddToLevItem, RemoveFromLevItem | missing | ×0 | Not used by any master (correction) |
+| GetHealth/Magicka/Fatigue, Set, Mod, ModCurrent | done | | Generic stat family |
+| GetHealthGetRatio (and magicka/fatigue) | done | ×0 | |
+| Get/Set/Mod each attribute | partial | | NPCs done; player changes logged only |
+| Get/Set/Mod each skill | done | | |
+| Get/Set/Mod Resist*, WaterBreathing, Chameleon, WaterWalking, SwimSpeed, SuperJump, Flying, ArmorBonus, CastPenalty, Silence, Blindness, Paralysis, Invisible, AttackBonus, DefendBonus | missing | ModResistParalysis ×12, ModResistPoison ×12, ModResistFire/Frost/Magicka ×6 each (BM); GetChameleon ×1, GetParalysis ×1 (TR) | Needs the effect layer |
+| GetCommonDisease, GetBlightDisease | missing | ×37 / ×67 | |
+| GetEffect, GetSpellEffects, RemoveSpellEffects, RemoveEffects | missing | ×32 / ×3 / ×0 / ×0 | |
+| Resurrect | done | ×16 | |
+| ModDisposition, SetDisposition, GetDisposition | done | ×1,819 / ×164 / ×1 | |
+| GetLevel | missing | ×10 (TR+BM) | |
+| SetLevel | missing | ×0 | |
+| GetStat (typo, not a real function) | n/a | ×1 (TR) | Must parse; returns 0 |
+| GetDeadCount | done | ×255 | |
+| GetRace | done | ×22 | |
+| GetWerewolfKills, IsWerewolf, BecomeWerewolf, UndoWerewolf, SetWerewolfAcrobatics | missing | ×3 / ×23 / ×22 / ×7 / ×3 (BM) | |
+| GetPCVisionBonus, SetPCVisionBonus, ModPCVisionBonus | missing | ×0 | |
+| GetDistance | done | ×313 | Large value across worldspaces not checked |
+| SetScale, GetScale, ModScale | missing | ×12 (BM) / ×0 / ×0 | |
+| SetAngle, GetAngle, GetStartingAngle | missing | ×18 / ×17 / ×6 | |
+| SetPos, GetPos | done | ×12 / ×127 | SetPos doesn't skip weather transitions (quirk) |
+| GetStartingPos | missing | ×0 | |
+| Position, PositionCell | missing | ×23 / ×117 | |
+| PlaceItem, PlaceItemCell, PlaceAtPC, PlaceAtMe | missing | ×37 / ×1 / ×38 / ×6 | Expansion-heavy |
+| Rotate, Move, MoveWorld, SetAtStart | done | ×67 / ×5 / ×7 / ×6 | |
+| RotateWorld | missing | ×1 | |
+| ResetActors / FixMe | missing | ×0 | Debug |
+| Enable, Disable, GetDisabled | done | ×637 / ×919 / ×441 | |
+| Lock, Unlock, GetLocked | partial | ×19 / ×17 / ×4 | Doors only |
+| SetDelete | missing | ×10 (TR+BM) | |
+| DontSaveObject | done | ×27 | No-op is acceptable |
+| Random, GetSquareRoot | done | ×28 / ×1 | |
+| XBox (always false) | missing | ×0 | |
+| GetAttacked | partial | ×5 | True while fighting |
+| GetWeaponDrawn | partial | ×5 | NPCs: true while fighting |
+| GetSpellReadied | missing | ×0 | |
+| GetCurrentTime | missing | ×0 | |
+| HitOnMe, HitAttemptOnMe | missing | ×7 / ×0 | |
+| RepairedOnMe | missing | ×0 | No-op acceptable |
+| GetWindSpeed | missing | ×0 | |
+| DisableTeleporting, EnableTeleporting | missing | ×3 / ×7 | |
+| PayFine, PayFineThief, GoToJail | done | ×4 / ×10 / ×2 | |
+| PlayBink | missing | ×53 (50 BM) | |
+| ChangeWeather, ModRegion (permanent), GetCurrentWeather | missing | ×14 / ×14 / ×6 | Dev `Ash.Weather` exists |
+| GetMasserPhase, GetSecundaPhase | missing | ×0 | |
+| ToggleSky and other toggles (ShowVars, BetaComment, OutputRefInfo, ShowSceneGraph, ToggleGodMode, ToggleScripts, ToggleWireframe, ToggleWater, ToggleWorld, TogglePathgrid, ToggleBorders, Help, ToggleFogOfWar, ToggleFullHelp, ToggleMenus, FillMap, MenuTest) | n/a | ×0 | Debug only; must parse |
+| EnableBirth/Class/Name/Race/StatReview Menu | done | ×1 each | |
+| EnableInventory/Magic/Map/Stats Menu | done | ×3 / ×4 / ×3 / ×3 | Flags only; magic, map, stats windows missing |
+| EnableRest | done | ×1 | Flag only |
+| ShowRestMenu | missing | ×4 | |
+| EnableLevelupMenu | missing | ×0 | |
+| EnableVanityMode, DisableVanityMode, ToggleVanityMode | missing | ×1 / ×1 / ×0 | Accepted as no-ops |
+| PCForce1stPerson, PCForce3rdPerson, PCGet3rdPerson | missing | ×0 | |
+| ToggleCollision (TCL) | missing | ×0 | Dev fly instead |
+| StopSound, PlaySound, PlaySoundVP, PlaySound3D, PlaySound3DVP, PlayLoopSound3D, PlayLoopSound3DVP, GetSoundPlaying | done | ×17 / ×111 / ×1 / ×19 / ×6 / ×13 / ×41 / ×62 | |
+| StreamMusic | missing | ×1 | |
+| FadeIn, FadeOut, FadeTo | missing | ×10 / ×10 / ×0 | |
+
+## 14. Items and economy
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| Item types: weapons, armour, clothing, books, potions, ingredients, apparatus, lockpicks, probes, repair, lights, misc | done | | Decoded; carried and listed |
+| Gold piles fold into the gold count; gold weighs nothing | done | 7 gold IDs | `ash/items` |
+| Gold in leveled lists resolves to gold_001 with a count | done | | |
+| Weight, value; stacking by ID and state | done | | |
+| Item condition, tool uses, enchantment charge | missing | INTV on 45,111 refs, XCHG 184 | Fields decoded; meaning per type unchecked |
+| Containers: capacity | parsed | 1,127 CONT | |
+| Locked containers | missing | 1,041 | Decoded, not imported |
+| Trapped doors/containers; probes disarm | missing | 468 trapped | Trap spell logged on doors |
+| Organic and respawning containers | missing | 143 / 108 | |
+| Corpses as containers | done | | |
+| Leveled lists by level, flags, chance none, nesting | done | 288 LEVI, 174 LEVC | `pickLeveled`; player level fixed at 1 |
+| Leveled creatures in cells, re-rolled on respawn | partial | | Lowest entry at import (guess) (→ runtime) |
+| Leveled list resolved on first cell load (containers) or at spawn | done | | Seeded per reference |
+| Leveled lists naming missing items are skipped | done | | |
+| Merchants buy item types by class/services; limited gold restocking daily | missing | | |
+| Barter prices; haggling | missing | | |
+| Merchants sell from owned containers in the cell (not zero-capacity) | missing | | |
+| Restocking (negative counts) | missing | 124 CONT, 225 NPC | Marked `restocks`, unused |
+| Stolen goods refused by the owner's faction merchants | missing | | |
+| Value scaled by condition | missing | | |
+| Repair with hammers/tongs (Armorer); NPC repair | missing | 10 REPA, 82 repairers | |
+| Keys open specific locks | partial | 305 keys, 437 keyed refs | Flag decoded; inventory keys not used on locks |
+| Lockpicking chance; lockpick wear | missing | 6 LOCK, 1,729 locked refs | Remastered interaction planned |
+| Books open a reader | done | 667 BOOK | Plain text (`AshInventory.cpp`) |
+| Skill books raise a skill on first read | missing | 144 | |
+| Scrolls cast when used | missing | 318 | |
+| Carried lights burn down; equip in left hand | missing | 165 | |
+| Soul gems empty and filled; value by soul | missing | 7 gems, 30 placed souls | |
+| Ownership tooltip | missing | | |
+| Pickup/drop sounds per type | missing | | |
+| Dropping items in front of the player | missing | | |
+| Unique and quest items (scripts only) | done | | No engine behaviour needed |
+| Equipment slots: helmet, cuirass, pauldrons, greaves, boots, gauntlets/bracers, shield, weapon, ammo, shirt, pants, skirt, robe, shoes, gloves, belt, amulet, two rings, light | partial | | One per `armor<type>`/`cloth<type>`; two rings and ammo not checked |
+| Training cost by skill level | missing | | |
+| Spell price from cost and Mercantile | missing | | |
+| Travel price from distance and disposition | missing | | |
+| Stack counts other than 1 on placed references | missing | 127 | |
+
+## 15. UI
+
+All our windows are remaster presentation (Slate, I); layout is ours, content follows the original.
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| Main menu: new, load, save, options, credits, exit, return | missing | | New game starts by loading `imperial_prison_ship` |
+| Main menu background and logo | missing | | |
+| Chargen: name | done | | `AshChargenWindow.cpp` |
+| Chargen: race with sex toggle | partial | | No 3D head preview, face or hair choice |
+| Chargen: class pick list | done | | |
+| Chargen: custom class, questions | missing | | |
+| Chargen: birthsign | done | | |
+| Chargen: review with edit buttons | done | | |
+| HUD: health, magicka, fatigue bars; enemy health | done | | `AshCombat.cpp` |
+| HUD: weapon and spell icons with condition/charge, sneak icon, active effects, minimap, crosshair | partial | | Crosshair label only |
+| Inventory: list, categories, 3D doll, armour rating, encumbrance, drag-and-drop | partial | | List with weight/value and equip; no doll, categories, rating or encumbrance |
+| Map window: local map, fog of war, door markers, world map, notes | missing | | |
+| Magic window | missing | | |
+| Stats window | missing | | Review screen shows the sheet |
+| Dialogue window: history, topics, services, disposition bar, goodbye | partial | | No services or disposition bar |
+| Barter window | missing | | |
+| Container window: take all; dispose of corpse; trap/lock handling | partial | | Take all; no disposal |
+| Companion share window | missing | | |
+| Spell buying, training, travel, repair service, spellmaking, enchanting, alchemy, self-repair, recharge windows | missing | | |
+| Rest/wait dialog | missing | | |
+| Level-up dialog | missing | | Remastered level-up design pending |
+| Journal: pages, topic index, quest view, links | partial | | Journal and quests pages (`AshJournalWindow.cpp`) |
+| Book and scroll window with markup (BR, P, IMG, FONT, DIV align) | partial | | BR/P/DIV as plain text; no images, fonts or alignment |
+| Text after the last line break in books is hidden | missing | | |
+| Message boxes: corner notifications and button boxes | done | | `AshMessages.cpp` |
+| Count dialog for splitting stacks | missing | | Clicking moves whole stacks |
+| Soul gem dialog | missing | | |
+| Jail screen with skill report | missing | | |
+| Loading screen with progress and splash | partial | | Name and spinner |
+| Save/load dialog | missing | | |
+| Options (controls, audio, video, gameplay) | missing | | |
+| Tooltips for items, spells, skills, attributes, factions; world objects | partial | | Crosshair label only |
+| Notifications: skill increase, level-up, journal, crime, rest, items added | partial | | Skill and journal done |
+| Death screen | partial | | Fade and "Try again" |
+| Quick keys window | missing | | |
+| Pickpocket window | missing | | |
+| Video playback screen | missing | | |
+| #{GMST} substitution for UI strings | missing | 957 UI GMSTs | |
+| ^Action key names in messages | done | 15 | |
+| Font colours from fallback values | missing | | |
+| Console (testing only) | n/a | | Dev commands instead |
+
+## 16. Audio
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| SOUN with volume and min/max range | partial | 607 SOUN | Volume used; range mapped by guess (→ runtime, step 6) |
+| Creature sound generators (SNDG) | done | 298 SNDG | `AshSoundGen.cpp` |
+| NPC footsteps by armour weight; water steps; swim sounds | partial | | NPCs by boots; player always bare; swim strokes done |
+| Region ambient sounds by chance | done | 172 entries | |
+| Light and activator loop sounds | partial | 103 lights with sound | Lights done; activators not |
+| Door open/close sounds | partial | | Close sound of load doors missing |
+| Music: explore, battle, death, level-up; StreamMusic | missing | StreamMusic ×1 | |
+| Voice lines with subtitles | done | | Imported (→ runtime, step 6) |
+| 3D positional sound, attenuation | done | | |
+| Underwater muffling | missing | | |
+| Weather loops (rain, thunder, ash, blight, blizzard) | done | | |
+| UI sounds (Menu Click, page turns, item up/down) | missing | | |
+| Magic school sounds | missing | | |
+| Combat sounds: swish, hits by armour, hand-to-hand, critical, Health Damage | partial | | Hits and Health Damage |
+| Special sounds: Drink, Swallow, lock, trap, repair, enchant, potion, drown, torch out, LockedDoor, LockedChest, underwater | partial | | LockedDoor and Open Lock |
+| Volume controls | missing | | |
+| WAV and MP3 | done | | Unreal importers (→ runtime decode, step 6) |
+| Say with talk animation | partial | | Sound and text; no talk animation |
+| PlaySound3D variants and GetSoundPlaying | done | | See §13 |
+| Landing, splash, player footsteps | done | | `AshPlayer.cpp` |
+| Sound text keys (sound: id) | missing | 494 | |
+| Footsteps by surface | missing | | Not in the original either; remaster wish |
+
+## 17. Saves
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| Save and load files | missing | | PLAN.md M8 |
+| Player: stats, inventory, equipment, spells, effects, position and cell | missing | | |
+| Map knowledge, notes, quick keys | missing | | |
+| Time, calendar, weather per region, moons | missing | | |
+| Globals and running global scripts with locals | missing | | |
+| Changed state of every reference (position, enabled, deleted, locks, traps, owner, contents, locals, health, AI packages) | partial | | In memory across cells only (`UAshReferenceState`); not written |
+| Script-created objects | missing | | |
+| Known topics, journal with dates, quest states, factions, reactions | missing | | |
+| Crime: bounty, stolen items, expulsions | missing | | |
+| Container and merchant inventories, restock state | missing | | |
+| Dead counts and corpse states | missing | | |
+| Projectiles in flight (optional) | missing | | |
+| Leveled list changes by script | missing | ×0 | |
+| Content file list, validated on load | missing | | |
+| Screenshot and summary for the load menu | missing | | |
+| Start scripts restart on load | missing | | |
+
+## 18. Expansions
+
+| Feature | Status | Data use | Notes |
+|---|---|---|---|
+| Mournhold: interiors behaving like exteriors, own sky and weather | missing | 5 cells; MournWeather in 21 conditions | |
+| Mournhold reached only by script/teleport | partial | | Importable with `-Interior=` |
+| Tribunal journal quest view | done | | `AshJournalWindow.cpp` |
+| Tribunal and Bloodmoon start scripts (SSCR) | missing | 4 | Not decoded |
+| Teleport amulet to Mournhold (scripted) | missing | | Needs PositionCell |
+| New creatures: Centurion Sphere, Fabricant, goblins | partial | | Placed and fight; summons missing |
+| Dark Brotherhood attacks while sleeping (scripted) | missing | DBAttack | Needs rest |
+| Barilzar's Mazed Band random teleport (scripted) | missing | | Needs PositionCell |
+| Paid companions (Companion share, MinimumProfit) | missing | | |
+| Expansion script functions | partial | 42 functions | 3 done, 2 partial (inventory §12) |
+| Solstheim exterior with snow and blizzard | done | 150 LAND, 173 cells | |
+| Werewolf: night transformation, body, stats, no items, hostility, kills, scripts | missing | IsWerewolf ×23, BecomeWerewolf ×22 | |
+| Werewolf GMSTs | parsed | 45 per expansion | |
+| Bloodmoon summons: Call Wolf, Call Bear, Summon Bonewolf | missing | 1 each | |
+| Silver weapons for werewolves | missing | 74 | |
+| Raven Rock colony scripts | partial | ColonyState 38 scripts | Run like any script; untested |
+| Bloodmoon videos (PlayBink) | missing | ×50 | |
+
+---
+
+## Corrections to the checklist (the data wins)
+
+| Checklist said | Data says | Effect |
+|---|---|---|
+| "Tribunal adds Centurion Sphere and Fabricant" (summons) | Summon Centurion Sphere is effect 134, in Morrowind.esm (1 use); only Summon Fabricant (137) is Tribunal | §9.3 row 134 |
+| "Bloodmoon adds Wolf, Bear, Bonewolf" | Effects 138–140 are named Call Wolf, Call Bear, Summon Bonewolf; MGEF 64 (Detect Animal) is also changed by Bloodmoon | §9.3 |
+| Summon Creature 01–05 slots | Only 04 and 05 (141, 142) are unnamed slots and they are unused; Remove Curse and Extra Spell are unused too | ×0 rows |
+| Curses as a spell type | SPEL type 4 (curse) is never used | §9.1 |
+| AddToLevCreature/AddToLevItem etc. "from Tribunal" | None of the four is called by any master | §13.2, ×0 |
+| "GetPCJumping, GetPCInJail, GetPCTraveling, GetCollidingPC, GetStandingActor introduced by expansions" | GetPCJumping is never used; GetPCInJail and GetPCTraveling are Bloodmoon-only, GetCollidingPC and GetStandingActor Tribunal-only. The full expansion-only list is 42 functions (inventory §12) | §13.2 |
+| "Tribunal journal functions (quest names, quest finished)" | These are INFO flags (QSTN, QSTF, QSTR), not functions; the expansions also re-store Morrowind.esm journal entries with quest names | §12 |
+| Engine maintains PCRace | Content scripts set it (`set PCRace to 1…10` in character creation); the engine only needs the race to be chosen | §13.1 |
+| Engine maintains WerewolfClawMult | Content sets it (35); the engine reads it | §13.1 |
+| Engine maintains PCKnownWerewolf | Content only resets it to 0; the engine must set it when the player is seen transforming | §13.1 |
+| Engine maintains CharGenState | Content sets it; the engine reads it (and we set -1 when skipping the opening) | §13.1 |
+| Random100 maintained by content | Confirmed: one content script sets it; it is read by 5,295 dialogue conditions | §13.1 |
+| Day, Month, Year (not listed as engine globals in some sources) | No content script sets them; 66 scripts read Day, 24 read Month: the engine must drive them | §2, §13.1 |
+| NPCVoiceDistance not mentioned | Read by 28 scripts, never set: a data constant | §13.1 |
+| Animation groups bluntonehand, blunttwohand | Not in the data; blunt weapons use the other groups. The data has `shield` (block keys), `pickprobe`, `idlespell`, `idlecrossbow`, `idle2w`, `knockout` and weapon-variant locomotion the checklist does not list | §4 (added) |
+| Text keys | Data also has `block start/hit/stop`, `start loop`/`stop loop`, small/medium/large follow variants | §4 (added) |
+| Interior "behave like exterior" cells | Only 5, all Tribunal (Mournhold); 0 in Morrowind or Bloodmoon | §2, §18 |
+| Silver weapons as a general feature | All 74 silver weapons are in Bloodmoon | §8, §18 |
+
+## Unsure how to classify
+
+- **Fight / Hello / Alarm / Flee dialogue conditions** read a fixed 30; unused by the masters, so marked partial.
+- **Switch and LOD nodes, tri-strips:** listed by the checklist but not in our block survey of the three archives (inventory §9), so they may not exist in the data. Marked missing/parsed; check before building.
+- **16-bit TGA and BMP:** our decoder handles TGA types 2/3/10/11; whether any 16-bit TGA or BMP is referenced is not surveyed.
+- **Stub script functions** (SetHello, Enable/DisableVanityMode, OnKnockout): SetHello is partial (harmless no-op, greetings missing); vanity and OnKnockout are missing.
+- **Remastered replacements:** rows where PLAN.md §5 replaces the original rule (hit chance, level-up multipliers, lighting model) are n/a, but Blind, Sanctuary and Fortify Attack still exist in the data and need a Remastered meaning; those effect rows stay missing.
+
+---
+
+## Dependency order (proposal)
+
+**This is a proposal for the user to approve.** It groups the missing and partial rows into milestones in dependency order. The asset move (architecture.md §6) runs first because every later system builds on runtime assets and should not be built twice. Saves come early (M4) so every state system after it is designed to be saved.
+
+| # | Milestone | Scope | Touches |
+|---|---|---|---|
+| A1 | **VFS and ownership check** | Layered VFS (remaster > loose > BSA), path normalisation, ownership hashes at startup, fresh-cache and cache-only test switches. Decode the missing records (MGEF, PGRD, SSCR, AI packages, DODT, CREA flags) while in the library. Read Morrowind.ini [Fallback]. | Data/VFS |
+| A2 | **Runtime textures, meshes and materials** | DDS/TGA to transient textures (DXT as-is), NIF static meshes with collision and NC/NCC flags, materials as instances of our masters, glow/dark/detail maps, billboards. | Rendering, physics |
+| A3 | **Cell builder and terrain** | Cells spawned from records as they stream in, references with stable identity (file index + ref number), terrain tiles, distant land, lights, special markers; retires the pre-built levels. Interiors behaving like exteriors. | World, rendering |
+| A4 | **Saves and the state model** | One state model for every changed reference, globals, script instances, journal, topics, inventories, crime, time and weather, written to our save format; content file list check; main menu with new/load/save/quick save; start scripts (SSCR) started on new game and on load. Every later milestone adds its state here. | Saves, scripting, UI |
+| A5 | **Actors at runtime and animation** | Skinned meshes and body assembly at runtime, our keyframe sampler (after the two prototypes in architecture.md §3.1), layered body regions and priorities, all animation groups and text keys, PlayGroup/LoopGroup, first-person arms, third-person camera, female/beast/vampire/werewolf parts, helmets, held lights, object controllers (UV, flip-book, visibility, keyframes), particles. | Animation, rendering, player |
+| A6 | **Sound at runtime, music, video** | WAV/MP3 decoded at runtime, SOUN ranges, sound text keys, music playlists and StreamMusic, underwater filter, UI and item sounds, volume settings, Bink handling decision. Then the local cache (architecture.md §3.2–3.4) and retiring the converter. | Audio, data/VFS |
+| B1 | **Movement and world functions** | Encumbrance, sneak, falling damage, drowning, levitation hooks, Position/PositionCell, Place* functions, SetAngle/SetScale family, Set/GetWaterLevel, contact functions (Standing/Colliding, Hurt*), calendar globals (Day, Month, Year), moons and stars, ChangeWeather/ModRegion, Weather condition, fades. | Physics, player, world, scripting |
+| B2 | **Factions and reputation** | Player membership, ranks, faction reputation, promotion, expulsion, reactions; reputation; the faction dialogue filters and conditions (00–03, 05, 39, 46, 47), %PCRank texts, disposition modifiers. Unblocks the largest missing dialogue and script counts (ModPCFacRep ×576, PCRaiseRank ×115, PC Expelled ×419, Same Faction ×551). | Character, dialogue, scripting |
+| B3 | **Magic core** | MGEF-driven effect engine with base/modified stat layers, active effects, abilities, powers, diseases, resistances, casting (Remastered), bolts and areas, reflect/absorb/dispel, Cast/ExplodeSpell, GetEffect, AddSpell taking effect, racial and birthsign spells, HUD effect icons, magic window. Effects in order of use: Fortify, Restore, Drain, Damage, elemental, then the rest. | Magic, character, combat, UI |
+| B4 | **Magic items and crafting** | Potions, ingredients, scrolls, enchanted items with charge, on-strike enchantments, soul gems and soul trap (HasSoulGem ×85), alchemy, enchanting, spellmaking, recharging, summons and bound items, Mark/Recall/Interventions, detect effects. | Magic, items, combat |
+| B5 | **AI navigation and behaviour** | Path grids (or navmesh with PGRD hints), packages from records (AI_T/AI_F/AI_E/AI_A), package stack, follow/escort to cells, doors, greetings and Voice lines, Set/Mod Fight/Flee/Alarm (SetFight ×630), detection and sneak, fleeing, allies joining, magic-driven AI overrides, swimming and flying actors. | AI, combat, crime |
+| B6 | **Items, ownership and crime** | Ownership and theft, stolen flag, trespass, pickpocket, item condition and wear, container locks and traps, lockpicks and probes, keys, repair, dropping items, encumbrance UI, crime voice lines, jail details. | Items, crime, UI |
+| B7 | **Services and economy** | Barter with prices and restocking, training, spell sales, travel services (silt strider, boats, guild guides), companion share, persuasion (Remastered), service refusal, ClearInfoActor. | Dialogue, items, UI |
+| B8 | **Rest, level-up and the remaining UI** | Rest/wait with interruptions and healing, WakeUpPC, Remastered level-up, map window with markers and ShowMap (×543), stats window, quick keys, options, tooltips, count dialog, book markup, death screen to load. | Player, UI, character |
+| B9 | **Expansion mechanics** | Werewolf (transformation, body, stats, hostility, functions, PCKnownWerewolf), vampirism, Corprus, Mournhold sky, Bloodmoon videos and summons, remaining expansion functions; then the automated quest-completion checks for all three masters. | Expansions, character, scripting |
+| A7 | **Remaster archives and the leak gate** | Pack mounting, manifest, VFS override, leak gate on every pack (architecture.md §4–§5). Can run in parallel with B-milestones once A6 is done. | Data/VFS |

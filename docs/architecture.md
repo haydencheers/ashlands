@@ -1,0 +1,106 @@
+# Architecture: how the original game's files are used
+
+*Decided 2026-12-24. This document governs. Where PLAN.md, docs/importer.md or a spec disagree with it, this document wins and the other one is out of date.*
+
+## 1. The rules
+
+1. **The original files are the player's, and we only read them.** Ashlands reads Morrowind's `Data Files` (ESM, BSA, loose NIF, DDS, TGA, KF, WAV, MP3, BIK) from the player's own install. It never writes to, moves, renames or patches anything in that folder.
+2. **Original assets are parsed, never converted into the game.** No original mesh, texture, animation, sound or level is turned into an Unreal asset that lives in the project, in source control or in a package. The game builds what it needs from the original files at runtime.
+3. **One exception: a local cache, built on the player's machine** (§3). It may hold processed data for speed. It is never shipped. It only works while the original files are present and match.
+4. **Remastered assets live in their own archives, beside the originals** (§4). They replace an original by its path. They never contain original data and never modify the original files.
+5. **Nothing original is ever distributed.** Releases ship only our code, our own content (master materials, UI, fonts we license) and remaster archives. The leak gate (§5) enforces this.
+
+## 2. The virtual file system
+
+Every asset lookup goes through one virtual file system (VFS). It is a stack of read-only layers, searched from the top:
+
+| Priority | Layer | Contents |
+|---|---|---|
+| 1 (top) | Remaster archives, in their own load order | Replacements keyed by original path (§4) |
+| 2 | Loose files in `Data Files` | `meshes\`, `textures\`, `sound\`, `music\`, ... |
+| 3 | BSA archives, in load order (later wins) | `Morrowind.bsa`, `Tribunal.bsa`, `Bloodmoon.bsa`, plugin BSAs |
+
+- **Paths** are normalised before lookup: lower case, `\` becomes `/`, no leading slash. Morrowind's data is case-insensitive and Mac and Linux file systems are not, so this matters on every platform.
+- **Texture names** follow the original resolution rules already in the library (`resolveTexture`: try `.dds` before the named extension, add the `textures/` prefix).
+- **Records** (ESM/ESP) are not assets. They load into the record database in load order, as today, and stay in memory. The VFS only serves files.
+- A lookup answers two questions: which layer holds the file, and whether a remaster replacement exists. Callers that want the remastered version ask for it; tools that need the original (the cache builder, the leak gate) ask for the original layer explicitly.
+
+## 3. Runtime building and the local cache
+
+### 3.1 What is built at runtime
+
+| Original | Built into | Notes |
+|---|---|---|
+| DDS (DXT1/3/5) | Transient `UTexture2D` with the same block format | DXT is already a GPU format: the blocks upload as they are, with no recompression. |
+| TGA, uncompressed DDS | Transient `UTexture2D`, BGRA8 | |
+| NIF static geometry | `UStaticMesh` built at runtime from mesh descriptions | No Nanite for original meshes; remastered meshes can use it (§4). |
+| NIF skinned geometry | Runtime skeletal mesh, or our own skinned-mesh component | **Risk:** building `USkeletalMesh` outside the editor is limited. Prototype first. |
+| KF and NIF animation | Our own keyframe sampler driving the pose | **Risk:** runtime `UAnimSequence` creation is editor-only in parts. Our sampler keeps text keys exact. |
+| NIF materials | `UMaterialInstanceDynamic` of our master materials | The master materials are our own content and ship. |
+| LAND | Terrain tiles (mesh, index texture), built per cell | |
+| CELL | Actors spawned from references when the cell streams in | Replaces the pre-built levels the importer writes today. |
+| WAV, MP3 | Decoded into sound waves at runtime | |
+| BIK | Played from the install, or skipped | To be decided when video is needed. |
+
+### 3.2 The cache
+
+Building everything from scratch on every launch is slow for whole cells, so processed results may be cached **on the player's machine**.
+
+- **Where.** In the per-user cache folder, never inside the install or the project:
+  - Windows: `%LOCALAPPDATA%\Ashlands\Cache`
+  - macOS: `~/Library/Caches/Ashlands`
+  - Linux: `$XDG_CACHE_HOME/ashlands`, else `~/.cache/ashlands`
+- **When.** On first launch, with a progress screen, for what the start needs; then lazily as cells stream in. Deleting the folder is always safe: it is rebuilt.
+- **What.** Our own versioned binary format: mesh buffers, collision, texture mip chains, terrain tiles, cell layouts. Never a copy of an original file.
+- **Keys.** Each entry is keyed by its virtual path, a fingerprint of the original bytes it came from (SHA-256 of the source entry), and the builder version. A new builder version or a changed source invalidates the entry.
+
+### 3.3 The security check
+
+The cache must never become a way to run the game without the original files.
+
+- **Ownership check at startup.** The masters and the BSAs must be present and match known SHA-256 hashes (Morrowind, Tribunal, Bloodmoon; the hashes are ours and are the only thing about the originals that ships). Without them the game does not start, whatever the cache holds.
+- **Every cache read is gated by its source.** Before an entry is used, the VFS must still find the original it came from, and that original's fingerprint must match the one stored with the entry. If either fails, the entry is deleted and rebuilt (or the asset is treated as missing).
+- **Bound to the source.** Cache payloads are encrypted with a key derived from the source bytes' hash. Without the original file the entry cannot even be decoded, so a copied cache folder is useless on its own.
+- The fingerprint checks are cheap: per archive, its hash is computed once and remembered against its size and modification time; per entry, the archive's hash plus the entry's offset and size identify it.
+
+### 3.4 Testing
+
+- Test runs start from an empty cache: `launch-test.ps1` passes `-AshFreshCache`, which deletes the cache folder at startup and rebuilds as it goes. A test therefore always exercises the real path from the original files.
+- A separate check, `-AshCacheOnly`, runs with the original files hidden and must refuse to start. It proves §3.3 works.
+
+## 4. Remaster archives
+
+- **Format.** Cooked Unreal content in pak/IoStore containers, mounted at runtime, plus a manifest. Cooked content gets everything the engine offers (Nanite, virtual textures, proper PBR materials, retargeted skeletons) that runtime-built originals cannot.
+- **Where.** Next to the originals, as new files, never replacing any: `Data Files/Ashlands/<pack>.pak` (plus `.utoc`/`.ucas`) and `<pack>.ashpack.json`. Installing or removing a pack never touches an original file.
+- **The manifest** lists, for each replacement: the original virtual path (`meshes/x/ex_common_house_01.nif`), the Unreal object path inside the pack, the kind (mesh, texture, sound, animation set, ...), and its ledger entry (provenance, reviewer, model and version, as PLAN.md §4 requires). Packs have a priority, so a later pack can replace an earlier one.
+- **Granularity.** One original path at a time. The game stays playable at every stage: anything without a replacement falls back to the original (§3). A remastered mesh normally brings its own textures and materials inside its pack.
+- **Data changes.** Packs replace assets, not records. A remaster that needs a data change (a new scale, a different body part) says so in its manifest; the game applies it on top of the records. Records themselves stay as the masters and plugins define them.
+- **Never original data.** A pack may not contain an original file or anything decoded from one (pixels, vertices, samples). The leak gate checks every pack.
+
+## 5. The leak gate
+
+Packaging and CI fail if any shipped file, or anything inside a pack, matches an original asset. The checks are those in PLAN.md §1.2: byte hashes of every original file and of its decoded payload, perceptual hashes for textures, and geometry fingerprints for meshes. Two additions from this document:
+- The cache folders (§3.2) and any `Content/Morrowind/` folder must not appear in a package at all.
+- The fingerprint lists are generated from the player's own install on a developer machine and kept out of source control; only the hashes needed for the ownership check ship.
+
+## 6. Where we are today, and the move
+
+Today's importer predates these rules. It converts originals into Unreal assets under `Ashlands/Content/Morrowind/` (git-ignored, never distributed) and writes pre-built levels. That is a transitional state and is being replaced. The order of the move, keeping the game playable at each step:
+
+1. **VFS and ownership check**: the layered lookup (§2) and the startup hash check (§3.3), in the portable library with tests.
+2. **Textures at runtime**, used by everything that follows.
+3. **Static meshes and materials at runtime**, with collision.
+4. **The cell builder**: cells spawned from records as they stream in, replacing the pre-built levels. Terrain tiles move here too.
+5. **Actors at runtime**: skinned meshes, body-part assembly and the keyframe sampler (the two risks in §3.1 are prototyped before this step starts).
+6. **Sound and voice at runtime.**
+7. **The cache** (§3.2–3.4) once the runtime path is complete, so it caches exactly what the runtime builds.
+8. **Retire the converter.** The commandlet stays as a developer tool for surveys and validation only; it writes nothing into `Content/`. `Content/Morrowind/` is deleted.
+9. **Remaster archives** (§4): mounting, the manifest, and the override in the VFS. **The leak gate** (§5) is in place before any pack is shared.
+
+## 7. Clean-room inputs
+
+The clean-room rules in PLAN.md §1.1 still hold, with one controlled exception agreed on 2026-12-24:
+
+- **A functional feature checklist from a disposable auditor.** A throw-away agent may read OpenMW's source for one purpose only: to list what features and subsystems an engine needs to run the game. Its output is plain-language feature descriptions. It contains no code, formulas, constants, algorithms, file or type names, or structure. The output is reviewed before anyone working on our code reads it, the agent is discarded, and its copy of the source is deleted.
+- The checklist tells us **what** to build. **How** it behaves still comes only from the allowed sources: the data, black-box play of the original, Bethesda's documentation and permitted public write-ups, recorded in `spec/` with provenance.
+- The checklist lives in `docs/features.md`, merged with the inventory taken from the game data itself (`docs/inventory.md`).

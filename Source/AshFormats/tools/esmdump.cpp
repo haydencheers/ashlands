@@ -8,6 +8,8 @@
 //   esmdump items  <file> <TYPE> [filter] [max]  decoded item, container, leveled list, ENCH and SPEL stats
 //   esmdump character <file>...             races, classes, birthsigns, skills and a sample starting character
 //   esmdump combat <file>... [actor id]     an actor's combat stats and sample hits (default: mudcrab, imperial guard, fargoth)
+//   esmdump inv-records|inv-scripts|inv-conditions|inv-textvars|inv-magic|inv-items|inv-ai|inv-world|inv-globals <file>...
+//                                           inventory surveys for docs/inventory.md (esmdump_inventory.cpp)
 #include <cstdio>
 #include <algorithm>
 #include <cstdlib>
@@ -469,10 +471,11 @@ static int cmdCombat(int argc, char** argv) {
 }
 
 int cmdScriptTools(const std::string& cmd, int argc, char** argv);
+int cmdInventoryTools(const std::string& cmd, int argc, char** argv);
 
 int main(int argc, char** argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: esmdump stats|cells|cell|refnums|world|layout|items|character|combat <args>\n");
+        std::fprintf(stderr, "usage: esmdump stats|cells|cell|refnums|world|layout|items|character|combat|scripts|scriptfuncs|inv-* <args>\n");
         return 2;
     }
     std::string cmd = argv[1];
@@ -528,6 +531,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (int rc = cmdScriptTools(cmd, argc - 2, argv + 2); rc >= 0) return rc;
+    if (int rc = cmdInventoryTools(cmd, argc - 2, argv + 2); rc >= 0) return rc;
     if (cmd == "world") return cmdWorld(argc - 2, argv + 2);
     if (cmd == "character") return cmdCharacter(argc - 2, argv + 2);
     if (cmd == "combat") return cmdCombat(argc - 2, argv + 2);

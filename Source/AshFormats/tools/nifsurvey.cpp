@@ -3,6 +3,9 @@
 //   nifsurvey types   <bsa>...        heuristic histogram of block type names (length-prefixed strings)
 //   nifsurvey extract <bsa> <path> <out>   write one archived file to disk for hex inspection
 //   nifsurvey find    <bsa>... <TypeName>  list files whose bytes contain the given type name
+//   nifsurvey blockfiles <bsa>...      parsed block types: instances, .nif files, .kf files
+//   nifsurvey textkeys <bsa>...        animation text keys: groups, key kinds, SoundGen arguments
+#include <array>
 #include <cmath>
 #include <algorithm>
 #include <cctype>
@@ -544,6 +547,100 @@ int main(int argc, char** argv) {
                 std::printf("    bounds c=(%.2f %.2f %.2f) r=%.2f, %zu weights\n", sd->bones[b].boundsCenter[0], sd->bones[b].boundsCenter[1], sd->bones[b].boundsCenter[2], sd->bones[b].boundsRadius, sd->bones[b].weights.size());
             }
             return 0;
+        }
+        return 0;
+    }
+
+    if (cmd == "blockfiles") {
+        // blockfiles <bsa>...: parsed block types with instance and file counts, split by .nif / .kf (docs/inventory.md §9).
+        std::map<std::string, std::array<size_t, 3>> counts;  // type -> instances, nif files, kf files
+        size_t nifs = 0, kfs = 0;
+        for (int i = 2; i < argc; ++i) {
+            BsaArchive a;
+            if (!a.open(argv[i], err)) { std::fprintf(stderr, "%s\n", err.c_str()); return 1; }
+            for (const BsaEntry& e : a.entries()) {
+                if (!isNifPath(e.path) || !a.read(e, bytes, err)) continue;
+                ash::nif::NifFile nif;
+                ash::nif::NifError ne;
+                if (!nif.parse(bytes.data(), bytes.size(), ne)) { std::printf("FAIL %s: %s\n", e.path.c_str(), ne.message.c_str()); continue; }
+                const bool kf = BsaArchive::normalize(e.path).ends_with(".kf");
+                (kf ? kfs : nifs)++;
+                std::set<std::string> seen;
+                for (auto& b : nif.blocks()) {
+                    std::string n = ash::nif::blockTypeName(b->type);
+                    counts[n][0]++;
+                    if (seen.insert(n).second) counts[n][kf ? 2 : 1]++;
+                }
+            }
+        }
+        std::printf("nif files %zu, kf files %zu\n| Block type | Instances | .nif files | .kf files |\n|---|---|---|---|\n", nifs, kfs);
+        std::vector<std::pair<size_t, std::string>> sorted;
+        for (auto& [k, v] : counts) sorted.push_back({v[0], k});
+        std::sort(sorted.rbegin(), sorted.rend());
+        for (auto& [n, k] : sorted) std::printf("| %s | %zu | %zu | %zu |\n", k.c_str(), n, counts[k][1], counts[k][2]);
+        return 0;
+    }
+
+    if (cmd == "textkeys") {
+        // textkeys <bsa>...: every NiTextKeyExtraData line split into "Group: key" (docs/inventory.md §8). Prints
+        // animation groups (keys and files per group), key kinds (the part after the colon, with Sound / SoundGen
+        // arguments collapsed) and SoundGen arguments.
+        std::map<std::string, std::array<size_t, 2>> groups;  // group -> keys, files
+        std::map<std::string, size_t> kinds, soundGens, odd;
+        size_t filesWithKeys = 0, keyLines = 0;
+        auto trim = [](std::string s) {
+            size_t b = s.find_first_not_of(" \t"), e = s.find_last_not_of(" \t");
+            return b == std::string::npos ? std::string() : s.substr(b, e - b + 1);
+        };
+        auto lower = [](std::string s) { for (char& c : s) c = char(std::tolower(uint8_t(c))); return s; };
+        for (int i = 2; i < argc; ++i) {
+            BsaArchive a;
+            if (!a.open(argv[i], err)) { std::fprintf(stderr, "%s\n", err.c_str()); return 1; }
+            for (const BsaEntry& e : a.entries()) {
+                if (!isNifPath(e.path) || !a.read(e, bytes, err)) continue;
+                ash::nif::NifFile nif;
+                ash::nif::NifError ne;
+                if (!nif.parse(bytes.data(), bytes.size(), ne)) continue;
+                std::set<std::string> groupsInFile;
+                bool any = false;
+                for (auto& b : nif.blocks()) {
+                    if (b->type != ash::nif::BlockType::NiTextKeyExtraData) continue;
+                    any = true;
+                    for (const auto& k : static_cast<const ash::nif::NiTextKeyExtraData*>(b.get())->keys) {
+                        std::string t = k.text;
+                        size_t p = 0;
+                        while (p <= t.size()) {
+                            size_t q = t.find_first_of("\r\n", p);
+                            if (q == std::string::npos) q = t.size();
+                            std::string line = trim(t.substr(p, q - p));
+                            p = q + 1;
+                            if (line.empty()) continue;
+                            ++keyLines;
+                            size_t colon = line.find(':');
+                            if (colon == std::string::npos) { odd[lower(line)]++; continue; }
+                            std::string g = lower(trim(line.substr(0, colon))), v = lower(trim(line.substr(colon + 1)));
+                            if (g == "sound") { kinds["sound: <SOUN id>"]++; continue; }
+                            if (g == "soundgen") { kinds["soundgen: <type>"]++; soundGens[v]++; continue; }
+                            groups[g][0]++;
+                            groupsInFile.insert(g);
+                            kinds[v]++;
+                        }
+                    }
+                }
+                filesWithKeys += any;
+                for (auto& g : groupsInFile) groups[g][1]++;
+            }
+        }
+        std::printf("files with text keys %zu, key lines %zu, groups %zu, key kinds %zu\n", filesWithKeys, keyLines, groups.size(), kinds.size());
+        std::printf("\n| Group | Keys | Files |\n|---|---|---|\n");
+        for (auto& [g, v] : groups) std::printf("| %s | %zu | %zu |\n", g.c_str(), v[0], v[1]);
+        std::printf("\n| Key | Count |\n|---|---|\n");
+        for (auto& [k, v] : kinds) std::printf("| %s | %zu |\n", k.c_str(), v);
+        std::printf("\n| SoundGen argument | Count |\n|---|---|\n");
+        for (auto& [k, v] : soundGens) std::printf("| %s | %zu |\n", k.c_str(), v);
+        if (!odd.empty()) {
+            std::printf("\n| Line without colon | Count |\n|---|---|\n");
+            for (auto& [k, v] : odd) std::printf("| %s | %zu |\n", k.c_str(), v);
         }
         return 0;
     }

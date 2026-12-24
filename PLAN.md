@@ -17,7 +17,7 @@ This is an original engine. Its job is to read the player's own copy of the game
 - Public format and game-mechanics write-ups that are **not** derived from OpenMW and are licensed for reuse. Examples: UESP wiki pages on game mechanics, and NifTools' `nif.xml` (BSD-licensed). Check each source's license before using it, and record it.
 
 **Forbidden sources**
-- OpenMW source, documentation, wiki, issue tracker and forum code snippets.
+- OpenMW source, documentation, wiki, issue tracker and forum code snippets. One controlled exception (2026-12-24): a disposable auditor may list *what* features an engine needs, as plain-language descriptions only. See docs/architecture.md §7.
 - Code from any other GPL engine or tool for this game.
 - Disassembly or decompilation of `Morrowind.exe`. The EULA prohibits it, and it would contaminate the clean room.
 
@@ -103,6 +103,8 @@ The project has two halves:
 
 ### 3.1 Key decision: game data at runtime, art at import time
 
+> **Superseded on 2026-12-24 by [docs/architecture.md](docs/architecture.md).** Original art is no longer imported into Unreal assets: it is parsed from the player's install at runtime, with an optional local cache that is never shipped and only works while the originals are present. Remastered art ships in separate archives placed beside the originals, replacing assets by their original path. The text below is kept for history.
+
 - **Records (ESM/ESP) are loaded at runtime** into our own C++ record database. This keeps load order, ESP mods and record merging working, just like the original. It also means we do not rebuild uassets whenever a mod changes a record.
 - **Heavy art (meshes, textures, animation, terrain) is imported once** through the editor. That gives us Nanite, Lumen, virtual textures and World Partition, which runtime-generated meshes cannot use.
 - **Every asset path is overridable.** Lookup order: approved remastered asset → dev-only converted original (never packaged) → missing-asset placeholder. The remaster can land one asset at a time, and the game stays playable throughout.
@@ -147,7 +149,7 @@ The project has two halves:
 
 | Stage | What | Output |
 |---|---|---|
-| **S0 Convert** | Forge converts the original 1:1 into UE assets | Dev-only reference and fallback. Excluded from every package by the leak gate (§1.2). |
+| **S0 Original** | The original, built at runtime from the player's install (docs/architecture.md §3) | Reference and fallback. Never converted into the project, never shipped. |
 | **S1 Generate** | AI pass per asset class (see 4.2). Uses the original as conditioning input, plus a written **art bible** prompt per culture or region. | Candidate asset, with full provenance: source, model, version, seed, prompt. |
 | **S2 Auto-QA** | Automated checks. Textures: tileability, resolution, PBR value ranges, and difference from the original (it must not be the original). Meshes: poly budget, UVs, scale match, collision, skeleton compatibility. | Pass/fail plus metrics |
 | **S3 Human review** | A review tool shows original vs candidate side by side and in context (in the level, under in-game lighting). The reviewer approves, rejects with notes, or sends it back for regeneration. | Approved override asset |

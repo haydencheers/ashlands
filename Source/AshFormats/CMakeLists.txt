@@ -40,7 +40,7 @@ else()
     target_compile_options(ash_formats PRIVATE -Wall -Wextra -fno-exceptions)
 endif()
 
-add_executable(esmdump tools/esmdump.cpp tools/esmdump_scripts.cpp)
+add_executable(esmdump tools/esmdump.cpp tools/esmdump_scripts.cpp tools/esmdump_inventory.cpp)
 add_executable(nifsurvey tools/nifsurvey.cpp)
 add_executable(dialsurvey tools/dialsurvey.cpp)
 target_link_libraries(dialsurvey PRIVATE ash_formats)

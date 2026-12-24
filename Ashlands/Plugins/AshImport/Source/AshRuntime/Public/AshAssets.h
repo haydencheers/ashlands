@@ -60,6 +60,7 @@ public:
 	// (-AshRuntimeMeshes, or Ash.RuntimeMeshes). Returns the number replaced.
 	int32 ReplaceImportedMeshes(ULevel* Level);
 
+	void ConvertAll();
 	struct FStats { int32 Textures = 0, MissingTextures = 0, Materials = 0, Meshes = 0, EmptyMeshes = 0, FailedMeshes = 0, TerrainCells = 0; double Seconds = 0; };
 	const FStats& GetStats() const { return Stats; }
 

@@ -24,6 +24,9 @@
 #include "ash/nif/NifFile.h"
 #include "ash/nif/NifScene.h"
 #include "ash/vfs/FileSystem.h"
+#include "ash/esm/WorldDatabase.h"
+
+#include <set>
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshAssets, Log, All);
 
@@ -477,3 +480,36 @@ static FAutoConsoleCommandWithWorld GAshRuntimeMeshesCmd(TEXT("Ash.RuntimeMeshes
 		if (UAshAssetSubsystem* A = UAshAssetSubsystem::Get(W))
 			for (ULevel* L : W->GetLevels()) A->ReplaceImportedMeshes(L);
 	}));
+
+// Ash.ConvertAll: build every model the records place, its textures and all the terrain, and log the cost. Used to size
+// the boot conversion (docs/architecture.md §3.2).
+static FAutoConsoleCommandWithWorld GAshConvertAllCmd(TEXT("Ash.ConvertAll"), TEXT("Build every placed model and terrain cell; log time and memory"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W) {
+		UAshAssetSubsystem* A = UAshAssetSubsystem::Get(W);
+		if (A) A->ConvertAll();
+	}));
+
+void UAshAssetSubsystem::ConvertAll()
+{
+	const ash::esm::WorldDatabase* Db = Records();
+	if (!Db) return;
+	auto UsedMB = [] { return double(FPlatformMemory::GetStats().UsedPhysical) / (1024.0 * 1024.0); };
+	const double Mem0 = UsedMB(), T0 = FPlatformTime::Seconds();
+	const FStats Before = Stats;
+	std::set<std::string> Models;
+	for (const auto& [Id, B] : Db->baseObjects())
+	{
+		using ash::esm::BaseType;
+		if (B.model.empty() || B.type == BaseType::Npc || B.type == BaseType::Creature || B.type == BaseType::BodyPart) continue;
+		Models.insert(ash::esm::toLowerAscii(B.model));
+	}
+	for (const std::string& M : Models) StaticMesh(M);
+	const double T1 = FPlatformTime::Seconds(), Mem1 = UsedMB();
+	UE_LOG(LogAshAssets, Display, TEXT("Convert all: %d models -> %d meshes (%d failed), %d textures (%d missing) in %.1f s, +%.0f MB"),
+		int32(Models.size()), Stats.Meshes - Before.Meshes, Stats.FailedMeshes - Before.FailedMeshes, Stats.Textures - Before.Textures,
+		Stats.MissingTextures - Before.MissingTextures, T1 - T0, Mem1 - Mem0);
+	int32 Lands = 0;
+	for (const auto& [K, L] : Db->lands())
+		if (TerrainCell(K.first, K.second)) ++Lands;
+	UE_LOG(LogAshAssets, Display, TEXT("Convert all: %d terrain cells in %.1f s, +%.0f MB"), Lands, FPlatformTime::Seconds() - T1, UsedMB() - Mem1);
+}

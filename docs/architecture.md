@@ -59,6 +59,8 @@ Building everything from scratch on every launch is slow for whole cells, so pro
 - **What.** Our own versioned binary format: mesh buffers, collision, texture mip chains, terrain tiles, cell layouts. Never a copy of an original file.
 - **Keys.** Each entry is keyed by its virtual path, a fingerprint of the original bytes it came from (SHA-256 of the source entry), and the builder version. A new builder version or a changed source invalidates the entry.
 
+**Measured 2026-12-24** (`Ash.ConvertAll`, one thread, development machine): every placed model and its textures, 5,319 models and 2,765 textures, 14 s and about 1 GB of memory; terrain for all 1,436 land cells, 44 s and 1.8 GB. Of the 14 s, collision cooking is 3.1 s, the engine's mesh build 1.3 s, reading and textures 0.2 s, and the rest (NIF parsing, tangents, materials) about 9.7 s. So a boot-time conversion is affordable, but too big to hold in memory, and a cache only saves load time to the extent that it stores render-ready buffers and cooked collision. Preference recorded 2026-12-24: convert ahead of time at boot.
+
 ### 3.3 The security check
 
 The cache must never become a way to run the game without the original files.

@@ -65,11 +65,11 @@ void UAshCharacterSubsystem::Rebuild()
 		}
 		Character->levelProgress = LevelProgress;
 		AttributeIncreases.SetNumZeroed(ash::character::AttributeCount);
-		AttributeGains.SetNumZeroed(ash::character::AttributeCount);
 		for (int32 I = 0; I < ash::character::AttributeCount; ++I)
 		{
 			Character->attributeIncreases[I] = AttributeIncreases[I];
-			Character->attributes[I] += AttributeGains[I];
+			const int32 Grown = AttributeIncreases[I] / ash::social::kSkillPointsPerAttribute + (I == ash::character::Luck ? LevelsGained : 0);
+			Character->attributes[I] += FMath::Clamp(100 - Character->attributes[I], 0, Grown);
 		}
 		Character->level += LevelsGained;
 		if (bGained || LevelsGained) ash::character::recompute(*D, *Character);
@@ -410,23 +410,11 @@ bool UAshCharacterSubsystem::CanLevelUp()
 	return D && ash::social::canLevelUp(*D, Pc());
 }
 
-int32 UAshCharacterSubsystem::AttributeBonus(int32 Attribute)
-{
-	const ash::esm::WorldDatabase* D = Db();
-	if (!D || !AttributeIncreases.IsValidIndex(Attribute)) return 1;
-	return ash::social::levelUpMultiplier(*D, AttributeIncreases[Attribute]);
-}
-
-void UAshCharacterSubsystem::LevelUp(const TArray<int32>& Attributes)
+void UAshCharacterSubsystem::LevelUp()
 {
 	const ash::esm::WorldDatabase* D = Db();
 	if (!D || !CanLevelUp()) return;
-	AttributeGains.SetNumZeroed(ash::character::AttributeCount);
-	for (const int32 A : Attributes)
-		if (A >= 0 && A < ash::character::AttributeCount)
-			AttributeGains[A] += FMath::Min(AttributeBonus(A), FMath::Max(0, 100 - Pc().attributes[A]));
 	LevelProgress = FMath::Max(0, LevelProgress - D->gameInt("iLevelUpTotal", 10));
-	AttributeIncreases.Init(0, ash::character::AttributeCount);
 	++LevelsGained;
 	Rebuild();
 }

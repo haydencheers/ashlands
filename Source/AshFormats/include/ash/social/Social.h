@@ -109,7 +109,8 @@ ASH_API PersuasionResult persuade(Persuasion how, const Persuader& player, const
 // ---- Level-up -------------------------------------------------------------------------------------------------
 
 ASH_API bool canLevelUp(const esm::WorldDatabase& db, const character::Character& pc);
-// The bonus to an attribute after this many increases of the skills it governs (GMST iLevelUp01Mult..).
-ASH_API int32_t levelUpMultiplier(const esm::WorldDatabase& db, int32_t skillIncreases);
+// Attributes grow with use (PLAN.md section 5: no multipliers to plan around): one point for every this many points
+// gained in the skills an attribute governs.
+constexpr int32_t kSkillPointsPerAttribute = 2;
 
 }  // namespace ash::social

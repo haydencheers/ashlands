@@ -36,7 +36,6 @@ private:
 	void ShowTraining();
 	void ShowTravel();
 	void ShowRest();
-	void ShowLevelUp();
 
 	const ash::esm::WorldDatabase* Db() const;
 	const ash::esm::BaseObject* MerchantBase() const;
@@ -53,7 +52,6 @@ private:
 	FString Message;                        // the last outcome, shown in the status line
 	TSharedPtr<SAshListWindow> Window;
 	TWeakObjectPtr<UAshReferenceComponent> With;
-	TArray<int32> Chosen;                   // level-up: attributes picked
 	TMap<FString, int32> Gold;              // merchant gold, by reference key
 	TMap<FString, float> GoldAt;            // game hours when it was last changed
 };

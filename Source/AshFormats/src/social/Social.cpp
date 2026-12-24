@@ -190,12 +190,4 @@ bool canLevelUp(const esm::WorldDatabase& db, const character::Character& pc) {
     return pc.levelProgress >= db.gameInt("iLevelUpTotal", 10);
 }
 
-int32_t levelUpMultiplier(const esm::WorldDatabase& db, int32_t skillIncreases) {
-    if (skillIncreases <= 0) return 1;
-    const int32_t n = std::min(skillIncreases, 10);
-    const std::string name = std::string("iLevelUp") + (n < 10 ? "0" : "") + std::to_string(n) + "Mult";
-    static const int32_t fallback[10] = {2, 2, 2, 2, 3, 3, 3, 4, 4, 5};
-    return db.gameInt(name, fallback[n - 1]);
-}
-
 }  // namespace ash::social

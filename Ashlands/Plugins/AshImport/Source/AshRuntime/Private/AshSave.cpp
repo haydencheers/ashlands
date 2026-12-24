@@ -122,7 +122,7 @@ struct FAshSaveData
 	TSet<FString> Expelled;
 	TMap<FString, float> MerchantGoldAt;
 	int32 Reputation = 0, LevelsGained = 0;
-	TArray<int32> AttributeIncreases, AttributeGains;
+	TArray<int32> AttributeIncreases;
 
 	// For the log: enough to see at a glance that a save and its load hold the same game.
 	FString Summary() const
@@ -151,7 +151,7 @@ struct FAshSaveData
 		if (Version >= 3)
 		{
 			A << FactionRank << FactionReputation << Expelled << Reputation << FightChange;
-			A << MerchantGold << MerchantGoldAt << LevelsGained << AttributeIncreases << AttributeGains;
+			A << MerchantGold << MerchantGoldAt << LevelsGained << AttributeIncreases;
 		}
 	}
 };
@@ -332,7 +332,6 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 	const UAshCharacterSubsystem& Sheet = *GI->GetSubsystem<UAshCharacterSubsystem>();
 	D.LevelsGained = Sheet.LevelsGained;
 	D.AttributeIncreases = Sheet.AttributeIncreases;
-	D.AttributeGains = Sheet.AttributeGains;
 
 	const UAshReferenceState& R = *GI->GetSubsystem<UAshReferenceState>();
 	D.Disabled = R.Disabled;
@@ -534,7 +533,6 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	Ch.LevelProgress = D.LevelProgress;
 	Ch.LevelsGained = D.LevelsGained;
 	Ch.AttributeIncreases = D.AttributeIncreases;
-	Ch.AttributeGains = D.AttributeGains;
 	if (D.Controls.Num() == 10)
 	{
 		auto& C = Ch.Controls;

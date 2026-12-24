@@ -76,7 +76,6 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 	if (!Db() || !Dl || !GEngine || !GEngine->GameViewport) return false;
 	Close();
 	Message.Reset();
-	Chosen.Reset();
 	With = bRest ? nullptr : Dl->CurrentSpeaker();
 	Current = Service.ToLower();
 	if (!bRest)
@@ -146,7 +145,6 @@ void UAshServicesSubsystem::Refresh()
 	else if (Current == TEXT("persuade")) ShowPersuade();
 	else if (Current == TEXT("training")) ShowTraining();
 	else if (Current == TEXT("travel")) ShowTravel();
-	else if (Current == TEXT("levelup")) ShowLevelUp();
 	else ShowRest();
 }
 
@@ -432,7 +430,13 @@ void UAshServicesSubsystem::Rest(int32 Hours, bool bUntilHealed)
 	S.fatigue = S.maxFatigue;
 	Message = FString::Printf(TEXT("%d hour%s. Health %d/%d."), Hours, Hours > 1 ? TEXT("s pass") : TEXT(" passes"), int32(S.health), int32(S.maxHealth));
 	UE_LOG(LogAshServices, Display, TEXT("Rested: %s"), *Message);
-	if (Ch->CanLevelUp()) { Current = TEXT("levelup"); Chosen.Reset(); }
+	// Levels earned are taken on waking.
+	while (Ch->CanLevelUp())
+	{
+		Ch->LevelUp();
+		Message = FString::Printf(TEXT("You are now level %d."), Ch->Pc().level);
+		UE_LOG(LogAshServices, Display, TEXT("%s"), *Message);
+	}
 	Refresh();
 }
 
@@ -448,33 +452,6 @@ void UAshServicesSubsystem::ShowRest()
 	Rows.Add({TEXT("Until healed"), 0, true, [this]() { Rest(0, true); }});
 	Show(TEXT("Rest"), FString::Printf(TEXT("Day %d, %02d:00     Health %d/%d     Magicka %d/%d"), Clock->GetDay(), int32(Clock->GetHour()),
 		int32(S.health), int32(S.maxHealth), int32(S.magicka), int32(S.maxMagicka)), {}, MoveTemp(Rows));
-}
-
-void UAshServicesSubsystem::ShowLevelUp()
-{
-	UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
-	if (!Ch) { Close(); return; }
-	const ash::character::Character& Pc = Ch->Pc();
-	TArray<FAshRow> Rows;
-	for (int32 A = 0; A < ash::character::AttributeCount; ++A)
-	{
-		const bool bPicked = Chosen.Contains(A);
-		Rows.Add({FString::Printf(TEXT("%s%s %d  (+%d)"), bPicked ? TEXT("> ") : TEXT(""), UTF8_TO_TCHAR(ash::character::attributeName(A)), Pc.attributes[A], Ch->AttributeBonus(A)),
-			0, bPicked || (Chosen.Num() < 3 && Pc.attributes[A] < 100),
-			[this, A]() { if (!Chosen.Remove(A)) Chosen.Add(A); Refresh(); }});
-	}
-	Rows.Add({TEXT("Accept"), 1, Chosen.Num() == 3, [this]()
-	{
-		UAshCharacterSubsystem* C = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
-		if (!C) return;
-		C->LevelUp(Chosen);
-		Message = FString::Printf(TEXT("You are now level %d."), C->Pc().level);
-		UE_LOG(LogAshServices, Display, TEXT("%s"), *Message);
-		Chosen.Reset();
-		Current = C->CanLevelUp() ? TEXT("levelup") : TEXT("rest");
-		Refresh();
-	}});
-	Show(TEXT("You have gained a level"), TEXT("Choose three attributes to raise."), {}, MoveTemp(Rows));
 }
 
 // Ash.Service <persuade|barter|training|travel|rest>, Ash.Pick <row>, Ash.Done; Ash.Skill <index> <times> (practice).

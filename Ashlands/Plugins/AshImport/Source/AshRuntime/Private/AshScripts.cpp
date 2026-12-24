@@ -668,11 +668,20 @@ void UAshScriptSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Host = new FAshUnrealHost(*this);
 	Vm = std::make_unique<ash::script::Vm>(*Host, *Library);
 	bReady = !Db->scripts().empty();
+	StartStartScripts();
+	UE_LOG(LogAshScript, Display, TEXT("Scripts: %d start scripts"), int32(Db->startScripts().size()));
 	UE_LOG(LogAshScript, Display, TEXT("Scripts: %d scripts, %d globals, %d handle OnActivate, %d dialogue topics (%.2f s)"),
 		int32(Db->scripts().size()), int32(Globals.size()), ActivatingScripts.Num(), int32(Dialogue->topics().size()), FPlatformTime::Seconds() - T0);
 }
 
 void UAshScriptSubsystem::ResetVm() { Vm = std::make_unique<ash::script::Vm>(*Host, *Library); }
+
+void UAshScriptSubsystem::StartStartScripts()
+{
+	if (!Vm || !Db) return;
+	for (const std::string& Id : Db->startScripts())
+		if (!Vm->scriptRunning(Id) && !Vm->globalScript(Id)) Vm->startScript(Id);
+}
 
 void UAshScriptSubsystem::Deinitialize()
 {

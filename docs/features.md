@@ -39,11 +39,11 @@ This is the full list of features Ashlands needs to run the three masters, with 
 | 12. Dialogue and journal | 26 | 8 | 0 | 24 | 1 | Conversations, choices, result scripts, journal work; factions, persuasion and services missing |
 | 13. Scripting | 36 | 11 | 0 | 48 | 4 | Language complete; 82% of calls hit implemented functions; magic, factions, movement families missing |
 | 14. Items and economy | 10 | 3 | 1 | 23 | 0 | Inventory, containers, pick-up and equip; no barter, condition, locks on containers, traps, repair |
-| 15. UI | 7 | 11 | 0 | 22 | 1 | Remaster windows for inventory, dialogue, journal, chargen, HUD; no main menu, map, magic, stats, services |
+| 15. UI | 7 | 12 | 0 | 21 | 1 | Remaster windows for inventory, dialogue, journal, chargen, HUD; no main menu, map, magic, stats, services |
 | 16. Audio | 8 | 7 | 0 | 7 | 0 | SOUN, SoundGen, voices, loops, weather; no music, underwater filter, volume settings |
-| 17. Saves | 3 | 8 | 0 | 7 | 0 | Quick save, load and autosaves; references that move, AI state and a load menu missing |
+| 17. Saves | 4 | 9 | 0 | 5 | 0 | Quick save, load and autosaves; references that move, AI state and a load menu missing |
 | 18. Expansions | 2 | 4 | 1 | 10 | 0 | Tribunal quest view and Solstheim; start scripts, werewolves, Mournhold sky and BM summons missing |
-| **Total** | **204** | **146** | **25** | **440** | **18** | |
+| **Total** | **205** | **148** | **25** | **437** | **18** | |
 
 Counts are rows in the tables below; a row can merge several checklist items or several script functions.
 
@@ -917,7 +917,7 @@ All our windows are remaster presentation (Slate, I); layout is ours, content fo
 
 | Feature | Status | Data use | Notes |
 |---|---|---|---|
-| Main menu: new, load, save, options, credits, exit, return | missing | | New game starts by loading `imperial_prison_ship` |
+| Main menu: new, load, save, options, credits, exit, return | partial | | Escape menu: continue, save, load last, new game, quit; no title screen, options or save list |
 | Main menu background and logo | missing | | |
 | Chargen: name | done | | `AshChargenWindow.cpp` |
 | Chargen: race with sex toggle | partial | | No 3D head preview, face or hair choice |
@@ -1003,9 +1003,9 @@ All our windows are remaster presentation (Slate, I); layout is ours, content fo
 | Dead counts and corpse states | partial | | Counts and who is dead; corpses' poses are not kept |
 | Projectiles in flight (optional) | missing | | |
 | Leveled list changes by script | missing | ×0 | |
-| Content file list, validated on load | missing | | |
+| Content file list, validated on load | partial | | Master names and sizes; a mismatch is logged |
 | Screenshot and summary for the load menu | missing | | |
-| Start scripts restart on load | missing | | |
+| Start scripts restart on load | done | | With a new game and after loading |
 | Autosave on a timer (Remastered addition, asked for 2026-12-24) | done | | Every 5 minutes of play (`Ash.AutosaveMinutes`), not in combat, a menu or a conversation; three rotating slots |
 | Autosave on entering a new place through a door (Remastered addition, asked for 2026-12-24) | done | | A second after arriving; skipped within 60 s of the last save, or in combat |
 

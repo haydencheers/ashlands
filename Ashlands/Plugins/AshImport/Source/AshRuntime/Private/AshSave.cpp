@@ -4,6 +4,7 @@
 #include "AshCharacter.h"
 #include "AshCombat.h"
 #include "AshCombatComponent.h"
+#include "AshData.h"
 #include "AshDialogue.h"
 #include "AshDoors.h"
 #include "AshInventory.h"
@@ -16,6 +17,8 @@
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "TimerManager.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
@@ -38,7 +41,7 @@ static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinu
 namespace
 {
 constexpr uint32 kSaveMagic = 0x56534841;  // "AHSV"
-constexpr int32 kSaveVersion = 1;
+constexpr int32 kSaveVersion = 2;
 constexpr int32 kSaveAutosaveSlots = 3;
 constexpr float kSaveDoorGapSeconds = 60.f;  // no door autosave sooner than this after the last one
 
@@ -123,8 +126,13 @@ struct FAshSaveData
 			Day, Hour, Carried_, Equipped.Num(), Bounty, PlayerHealth, Disabled.Num(), Dead.Num(), Scripts.Num(), Journal.Num());
 	}
 
+	// The master files (name and size) the game was saved with.
+	TArray<FString> Content;
+	bool bFresh = false;  // not from a file: a new game
+
 	void Serialize(FArchive& A)
 	{
+		A << Content;
 		A << Map << Location << Yaw << Pitch;
 		A << Hour << ElapsedHours << TimeScale << Day << WeatherRegion << WeatherCurrent << WeatherNext << WeatherBlend << WeatherHours << WeatherAt;
 		A << Globals << Journal << Locals << Scripts << SpellsAdded << SpellsRemoved;
@@ -167,6 +175,15 @@ void LoadStacks(ash::items::Inventory& Inv, const TArray<FAshSavedStack>& Stacks
 		if (S.bCharge) State.charge = S.Charge;
 		Inv.add(SaveUtf8(S.Id), S.Count, State, S.bRestocks);
 	}
+}
+
+// The master files in use, as a save records them.
+TArray<FString> SaveContent()
+{
+	TArray<FString> Out;
+	for (const TCHAR* Master : {TEXT("Morrowind.esm"), TEXT("Tribunal.esm"), TEXT("Bloodmoon.esm")})
+		Out.Add(FString::Printf(TEXT("%s:%lld"), Master, IFileManager::Get().FileSize(*FPaths::Combine(UAshDataSubsystem::DataDir(), Master))));
+	return Out;
 }
 
 FAshSavedLocals SaveLocals(const ash::script::Locals& L)
@@ -239,16 +256,23 @@ bool UAshSaveSubsystem::InCombat() const
 bool UAshSaveSubsystem::Capture(FAshSaveData& D, FString* Why)
 {
 	if (!CanSave(Why)) return false;
-	UGameInstance* GI = GetGameInstance();
-	UWorld* W = GI->GetWorld();
+	UWorld* W = GetGameInstance()->GetWorld();
 	APlayerController* PC = W->GetFirstPlayerController();
 
 	D.Map = FAshCellBuilder::CurrentMap(W);
 	D.Location = PC->GetPawn()->GetActorLocation();
 	D.Yaw = float(PC->GetControlRotation().Yaw);
 	D.Pitch = float(FRotator::NormalizeAxis(PC->GetControlRotation().Pitch));
-
 	for (TActorIterator<AAshSky> It(W); It; ++It) It->StoreWeather();
+	CaptureState(D);
+	return true;
+}
+
+// Everything but the place: needs no world.
+void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
+{
+	UGameInstance* GI = GetGameInstance();
+	D.Content = SaveContent();
 	const UAshClockSubsystem& Clock = *GI->GetSubsystem<UAshClockSubsystem>();
 	D.Hour = Clock.Hour; D.Day = Clock.Day; D.ElapsedHours = Clock.ElapsedHours; D.TimeScale = Clock.TimeScale;
 	D.WeatherRegion = Clock.WeatherRegion; D.WeatherCurrent = Clock.SavedCurrent; D.WeatherNext = Clock.SavedNext;
@@ -310,7 +334,6 @@ bool UAshSaveSubsystem::Capture(FAshSaveData& D, FString* Why)
 	D.bWeaponReady = Co.bWeaponReady;
 	D.Bounty = Co.Bounty;
 	D.Deaths = Co.Deaths;
-	return true;
 }
 
 bool UAshSaveSubsystem::Save(const FString& Name, FString* Why)
@@ -354,12 +377,11 @@ bool UAshSaveSubsystem::Load(const FString& Name)
 		UE_LOG(LogAshSave, Warning, TEXT("Save '%s' cannot be read (version %d)"), *Name, Version);
 		return false;
 	}
+	if (D->Content != SaveContent())
+		UE_LOG(LogAshSave, Warning, TEXT("Save '%s' was made with different game files (%s, now %s)"), *Name, *FString::Join(D->Content, TEXT(", ")),
+			*FString::Join(SaveContent(), TEXT(", ")));
 	UGameInstance* GI = GetGameInstance();
-	// Anything open belongs to the game being left.
-	if (UAshDialogueSubsystem* Dl = GI->GetSubsystem<UAshDialogueSubsystem>()) Dl->End();
-	if (UAshInventorySubsystem* Inv = GI->GetSubsystem<UAshInventorySubsystem>()) Inv->CloseWindow();
-	if (UAshCharacterSubsystem* Ch = GI->GetSubsystem<UAshCharacterSubsystem>()) Ch->CloseMenu();
-	if (UAshVoiceSubsystem* V = GI->GetSubsystem<UAshVoiceSubsystem>()) V->StopAll();
+	CloseEverything();
 	Pending = D;
 	DoorSaveIn = -1.f;
 	UE_LOG(LogAshSave, Display, TEXT("Loading %s"), *Name);
@@ -369,10 +391,17 @@ bool UAshSaveSubsystem::Load(const FString& Name)
 
 void UAshSaveSubsystem::ApplyPending(UWorld* World)
 {
-	if (!Pending || !World || World->GetGameInstance() != GetGameInstance()) return;
+	if (!World || !World->IsGameWorld() || World->GetGameInstance() != GetGameInstance()) return;
+	// Before anything has happened: what a new game goes back to.
+	if (!Pristine)
+	{
+		Pristine = MakeShared<FAshSaveData>();
+		CaptureState(*Pristine);
+	}
+	if (!Pending) return;
 	const FAshSaveData D = MoveTemp(*Pending);
 	Pending.Reset();
-	SettleFrames = 3;
+	SettleFrames = D.bFresh ? 0 : 3;  // a new game begins like any first start
 	PlaySinceSave = 0.f;
 	UGameInstance* GI = GetGameInstance();
 
@@ -466,6 +495,53 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	ash::combat::Stats& Stats = Co.PlayerStats();  // taken after: rebuilding replaces them
 	Stats.health = D.PlayerHealth; Stats.magicka = D.PlayerMagicka; Stats.fatigue = D.PlayerFatigue;
 	Co.bWeaponReady = D.bWeaponReady;
+	if (D.bFresh) Co.RestorePlayer();
+	S.StartStartScripts();
+}
+
+void UAshSaveSubsystem::NewGame()
+{
+	UWorld* W = GetGameInstance()->GetWorld();
+	if (!W || !Pristine) return;
+	CloseEverything();
+	Pending = MakeShared<FAshSaveData>(*Pristine);
+	Pending->bFresh = true;
+	DoorSaveIn = -1.f;
+	UE_LOG(LogAshSave, Display, TEXT("New game"));
+	FAshCellBuilder::OpenMap(W, FAshCellBuilder::InteriorMap(TEXT("Imperial Prison Ship")));
+}
+
+// Anything open belongs to the game being left.
+void UAshSaveSubsystem::CloseEverything()
+{
+	UGameInstance* GI = GetGameInstance();
+	if (UAshDialogueSubsystem* Dl = GI->GetSubsystem<UAshDialogueSubsystem>()) Dl->End();
+	if (UAshInventorySubsystem* Inv = GI->GetSubsystem<UAshInventorySubsystem>()) Inv->CloseWindow();
+	if (UAshCharacterSubsystem* Ch = GI->GetSubsystem<UAshCharacterSubsystem>()) Ch->CloseMenu();
+	if (UAshVoiceSubsystem* V = GI->GetSubsystem<UAshVoiceSubsystem>()) V->StopAll();
+}
+
+void UAshSaveSubsystem::OpenMenu()
+{
+	UGameInstance* GI = GetGameInstance();
+	UAshMessageSubsystem* M = GI->GetSubsystem<UAshMessageSubsystem>();
+	const UAshScriptSubsystem* Sc = GI->GetSubsystem<UAshScriptSubsystem>();
+	if (!M || !Sc || Sc->IsMenuMode() || IsLoading()) return;
+	M->ShowWithCallback(TEXT("Game paused"), {TEXT("Continue"), TEXT("Save game"), TEXT("Load last save"), TEXT("New game"), TEXT("Quit")},
+		[WeakThis = TWeakObjectPtr<UAshSaveSubsystem>(this)](int32 Button)
+		{
+			UAshSaveSubsystem* Self = WeakThis.Get();
+			UWorld* W = Self ? Self->GetGameInstance()->GetWorld() : nullptr;
+			if (!W) return;
+			// After the box has gone: saving refuses while one is up.
+			W->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(Self, [Self, W, Button]()
+			{
+				if (Button == 1) Self->QuickSave();
+				else if (Button == 2) { if (!Self->Load(Self->Latest())) Self->Say(TEXT("There is no saved game.")); }
+				else if (Button == 3) Self->NewGame();
+				else if (Button == 4) UKismetSystemLibrary::QuitGame(W, W->GetFirstPlayerController(), EQuitPreference::Quit, false);
+			}));
+		});
 }
 
 FString UAshSaveSubsystem::Latest() const
@@ -533,4 +609,8 @@ static FAutoConsoleCommandWithWorldAndArgs GAshSaveCmd(TEXT("Ash.Save"), TEXT("A
 static FAutoConsoleCommandWithWorldAndArgs GAshLoadCmd(TEXT("Ash.Load"), TEXT("Ash.Load [name]: load a saved game (default: the newest)"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) {
 		if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(W)) S->Load(A.Num() ? A[0] : S->Latest());
+	}));
+static FAutoConsoleCommandWithWorldAndArgs GAshMenuCmd(TEXT("Ash.Menu"), TEXT("Ash.Menu: open the game menu (Escape)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* W) {
+		if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(W)) S->OpenMenu();
 	}));

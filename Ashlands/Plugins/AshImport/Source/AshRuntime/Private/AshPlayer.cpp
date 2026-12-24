@@ -61,6 +61,7 @@ void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::F10, IE_Pressed, this, &AAshPlayerCharacter::ToggleFly);  // development; F is Ready Item
 	Input->BindKey(EKeys::F5, IE_Pressed, this, &AAshPlayerCharacter::QuickSave);
 	Input->BindKey(EKeys::F9, IE_Pressed, this, &AAshPlayerCharacter::QuickLoad);
+	Input->BindKey(EKeys::Escape, IE_Pressed, this, &AAshPlayerCharacter::OpenGameMenu);
 	Input->BindKey(EKeys::J, IE_Pressed, this, &AAshPlayerCharacter::ToggleJournal);
 	Input->BindKey(EKeys::F, IE_Pressed, this, &AAshPlayerCharacter::ReadyWeaponPressed);
 	Input->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &AAshPlayerCharacter::AttackPressed);
@@ -69,6 +70,7 @@ void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::Tab, IE_Pressed, this, &AAshPlayerCharacter::ToggleInventory);
 }
 
+void AAshPlayerCharacter::OpenGameMenu() { if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(this)) S->OpenMenu(); }
 void AAshPlayerCharacter::QuickSave() { if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(this)) S->QuickSave(); }
 void AAshPlayerCharacter::QuickLoad() { if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(this)) S->QuickLoad(); }
 

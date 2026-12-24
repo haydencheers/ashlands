@@ -81,6 +81,7 @@ public:
 private:
 	friend class UAshSaveSubsystem;
 	void ResetVm();
+	void StartStartScripts();
 	// Script locals from a loaded save, applied when the reference's locals are first built.
 	TMap<FString, FAshSavedLocals> PendingLocals;
 	friend class FAshUnrealHost;

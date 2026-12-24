@@ -38,6 +38,7 @@ public:
 	void JumpPressed();  // Space, unless the opening has not allowed jumping yet
 	// Combat (AshCombat.h): F readies the weapon, the left mouse button winds up and swings.
 	void ReadyWeaponPressed();
+	void OpenGameMenu();
 	void QuickSave();
 	void QuickLoad();
 	void AttackPressed();

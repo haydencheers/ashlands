@@ -31,6 +31,9 @@ public:
 	FString Latest() const;
 	void QuickSave();
 	void QuickLoad();
+	// The Escape menu: continue, save, load, new game, quit.
+	void OpenMenu();
+	void NewGame();
 
 	// Called as a world is initialised, before its actors exist or begin play: puts a loaded game's state in place.
 	void ApplyPending(UWorld* World);
@@ -39,6 +42,8 @@ public:
 
 private:
 	bool Capture(FAshSaveData& Out, FString* Why);
+	void CaptureState(FAshSaveData& Out);
+	void CloseEverything();
 	bool CanSave(FString* Why) const;
 	bool InCombat() const;
 	void Autosave(const TCHAR* Reason);
@@ -46,6 +51,7 @@ private:
 	static FString Path(const FString& Name);
 
 	TSharedPtr<FAshSaveData> Pending;
+	TSharedPtr<FAshSaveData> Pristine;  // the state before anything happened
 	int32 SettleFrames = 0;
 	float PlaySinceSave = 0.f;       // seconds of play, for the timed autosave
 	float DoorSaveIn = -1.f;         // counting down after a door

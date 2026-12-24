@@ -88,6 +88,12 @@ bool WorldDatabase::addFile(const std::string& path, std::string& err) {
                 }
                 break;
             }
+            case fourcc("SSCR"): {
+                // NAME is the id of a script that runs from the start of a game.
+                for (const Subrecord& s : r.subrecords())
+                    if (s.tag == fourcc("NAME")) startScripts_.insert(toLowerAscii(s.str()));
+                break;
+            }
             case fourcc("ENCH"): {
                 EnchantmentData ed;
                 if (decodeEnchantment(r, ed)) enchantments_[toLowerAscii(ed.id)] = std::move(ed);

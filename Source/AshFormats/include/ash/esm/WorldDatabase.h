@@ -16,6 +16,7 @@
 #include <cstdio>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -107,6 +108,8 @@ public:
     // (spec/scripts.md §1).
     const std::map<std::string, script::ScriptRecord>& scripts() const { return scripts_; }
     const script::ScriptRecord* findScript(std::string_view name) const;
+    // SSCR: scripts started with a new game and after loading one, lower-cased.
+    const std::set<std::string>& startScripts() const { return startScripts_; }
     // Land textures keyed by (source file, LTEX index), in load order.
     const std::map<std::pair<uint16_t, uint32_t>, LandTexture>& landTextures() const { return landTextures_; }
 
@@ -127,6 +130,7 @@ private:
     std::unordered_map<std::string, SpellData> spells_;
     std::vector<SoundGenData> soundGens_;  // later files replace records with the same ID
     std::map<std::string, script::ScriptRecord> scripts_;
+    std::set<std::string> startScripts_;
     std::unordered_map<std::string, float> gmstFloat_;
     std::unordered_map<std::string, int32_t> gmstInt_;
     std::unordered_map<std::string, std::string> gmstString_;

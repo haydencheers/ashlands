@@ -18,7 +18,11 @@ Not saved yet:
 - Fights in progress and hostility: after loading, nobody is still attacking you.
 - Stat changes that scripts made to people other than you.
 
-There is no load menu yet. The console command `Ash.Load autosave2` loads a particular one.
+**Escape** opens a small menu: continue, save, load the last save, new game, quit. (Also untested as a key; `Ash.Menu`
+opens it.) There is no list of saves yet; the console command `Ash.Load autosave2` loads a particular one.
+
+The scripts the data files mark to run from the start of a game now run, and a save remembers which game files it was
+made with (a mismatch is logged).
 
 ## 2026-12-24, overnight
 

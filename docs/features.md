@@ -25,25 +25,25 @@ This is the full list of features Ashlands needs to run the three masters, with 
 
 | Subsystem | done | partial | parsed | missing | n/a | Verdict |
 |---|---|---|---|---|---|---|
-| 1. Data and VFS | 8 | 7 | 4 | 15 | 1 | Records load and merge; no layered VFS, no ESP features, no Morrowind.ini, fonts or video |
+| 1. Data and VFS | 12 | 8 | 4 | 10 | 1 | Records load and merge; no layered VFS, no ESP features, no Morrowind.ini, fonts or video |
 | 2. World | 13 | 10 | 1 | 16 | 0 | Cells, doors, time and weather work; no respawn, map markers, cell persistence or calendar globals |
 | 3. Rendering | 29 | 13 | 15 | 29 | 6 | Static world looks right; nothing animated inside models, no particles, sky bodies or spell effects |
-| 4. Animation | 14 | 14 | 0 | 34 | 0 | Idle, walk, turn and basic attacks play; no layering, first person, most groups or scripted animation |
-| 5. Physics and movement | 12 | 6 | 0 | 17 | 0 | Engine character controller; magic movement, drowning, projectiles and contact functions missing |
-| 6. Player | 9 | 7 | 0 | 23 | 1 | Walk, swim, use, equip and melee; no third person, sneak, rest, quick keys, travel or force functions |
-| 7. Character and stats | 9 | 7 | 0 | 16 | 1 | Chargen and skills work; no level-up, factions, reputation, vampirism, werewolves or diseases |
-| 8. Combat | 7 | 8 | 0 | 20 | 2 | Melee with armour, death and loot; no ranged, blocking, knockout, fleeing, summons or enchanted strikes |
-| 9. Magic | 43 | 15 | 0 | 44 | 0 | Casting, items and most effects work; no summons, bound items, spellmaking, enchanting, NPC casting or spell visuals |
-| 10. AI | 5 | 15 | 0 | 19 | 1 | Wander, follow, escort, travel in straight lines; no pathgrid, greetings, detection, fleeing |
+| 4. Animation | 15 | 17 | 0 | 30 | 0 | Idle, walk, turn and basic attacks play; no layering, first person, most groups or scripted animation |
+| 5. Physics and movement | 13 | 7 | 0 | 15 | 0 | Engine character controller; magic movement, drowning, projectiles and contact functions missing |
+| 6. Player | 11 | 9 | 0 | 19 | 1 | Walk, swim, use, equip and melee; no third person, sneak, rest, quick keys, travel or force functions |
+| 7. Character and stats | 12 | 9 | 0 | 11 | 1 | Chargen, skills, levels, factions; no vampirism or werewolves |
+| 8. Combat | 9 | 10 | 0 | 16 | 2 | Melee, bows and thrown, blocking, fleeing, loot; no knockout, summons or sneak attacks |
+| 9. Magic | 44 | 15 | 0 | 43 | 0 | Casting, items, NPC casting and most effects; no summons, bound items, spellmaking, enchanting or spell visuals |
+| 10. AI | 5 | 16 | 0 | 18 | 1 | Wander, follow, escort, travel over pathgrids; no greetings, detection or door opening |
 | 11. Crime | 6 | 5 | 0 | 13 | 0 | Assault, murder, arrest, fines, jail; no theft, ownership, trespass, pickpocket or expulsion |
-| 12. Dialogue and journal | 26 | 8 | 0 | 24 | 1 | Conversations, choices, result scripts, journal work; factions, persuasion and services missing |
-| 13. Scripting | 36 | 11 | 0 | 48 | 4 | Language complete; 82% of calls hit implemented functions; magic, factions, movement families missing |
+| 12. Dialogue and journal | 26 | 8 | 0 | 24 | 1 | Conversations, journal, factions, persuasion and services work; some conditions and voice lines missing |
+| 13. Scripting | 37 | 11 | 0 | 47 | 4 | Language complete; 82% of calls hit implemented functions; magic, factions, movement families missing |
 | 14. Items and economy | 10 | 3 | 1 | 23 | 0 | Inventory, containers, pick-up and equip; no barter, condition, locks on containers, traps, repair |
 | 15. UI | 7 | 12 | 0 | 21 | 1 | Remaster windows for inventory, dialogue, journal, chargen, HUD; no main menu, map, magic, stats, services |
 | 16. Audio | 8 | 8 | 0 | 6 | 0 | SOUN, SoundGen, voices, loops, weather, music; no underwater filter or volume menu |
 | 17. Saves | 4 | 9 | 0 | 5 | 0 | Quick save, load and autosaves; references that move, AI state and a load menu missing |
 | 18. Expansions | 2 | 4 | 1 | 10 | 0 | Tribunal quest view and Solstheim; start scripts, werewolves, Mournhold sky and BM summons missing |
-| **Total** | **248** | **162** | **22** | **383** | **18** | |
+| **Total** | **263** | **174** | **22** | **356** | **18** | |
 
 Counts are rows in the tables below; a row can merge several checklist items or several script functions.
 
@@ -82,7 +82,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | GLOB globals | partial | 145 GLOB | Kept as float; type letter (short/long) not applied |
 | Record types decoded: TES3, GMST, GLOB, CLAS, FACT, RACE, SOUN, SKIL, REGN, BSGN, LTEX, STAT, DOOR, MISC, WEAP, CONT, SPEL, CREA, BODY, LIGH, ENCH, NPC_, ARMO, CLOT, REPA, ACTI, APPA, LOCK, PROB, INGR, BOOK, ALCH, LEVI, LEVC, CELL, LAND, SNDG, DIAL, INFO, SCPT | done | 39 types | `ash/esm/WorldRecords`; gaps below |
 | MGEF magic effects | missing | 142 MGEF | Not decoded at all: school, cost, flags, icon, particle, visuals, sounds, light, speed, size |
-| PGRD path grids | missing | 1,386 grids, 53,771 points | Not decoded |
+| PGRD path grids | done | 1,386 grids, 53,771 points | `ash/nav`, spec/esm.md |
 | SSCR start scripts | missing | 4 (TR 3, BM 1) | Not decoded |
 | NPC_/CREA AI packages other than AI_W (AI_T, AI_F, AI_E, AI_A, CNDT) | parsed | 149+100+1 | Read as raw; not decoded into packages |
 | NPC_ travel destinations (DODT) | done | 117 destinations, 38 NPCs | |
@@ -284,7 +284,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | spellcast (self/touch/target), spellturnleft/right | missing | | |
 | handtohand, weapononehand, weapontwohand: chop/slash/thrust | done | | Sub-range clips |
 | weapontwowide, bluntonehand, blunttwohand | missing | weapontwowide in 6 files | Blunt groups do not exist in the data (correction) |
-| bowandarrow, crossbow, throwweapon (shoot) | missing | | |
+| bowandarrow, crossbow, throwweapon (shoot) | partial | | First person; NPCs swing instead |
 | Creature attack1–3 | done | | |
 | Equip/unequip sections; torch | missing | 96 equip keys, torch in 6 files | |
 | Hit reactions hit1 | done | | |
@@ -294,7 +294,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | death1 | done | | |
 | death2–death5, deathknockdown, deathknockout | missing | | |
 | Inventory doll poses | missing | 4 groups | |
-| shield (block), pickprobe | missing | 12 block keys | In data, not in the checklist (added) |
+| shield (block), pickprobe | partial | 12 block keys | First person |
 | containeropen/containerclose; activator idle/death | missing | | |
 | Creature-specific groups present in their .kf | partial | | Only the common groups are imported |
 | Text keys: group start/stop | done | | |
@@ -354,8 +354,8 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Encumbrance slows; over-encumbered cannot move | missing | | Weight totals exist (`ash/items`) |
 | Animated doors collide while turning | done | | |
 | Toggle player collision (TCL); player still blocks others | partial | | Dev fly toggles both (F10) |
-| Projectiles fly and collide; gravity for physical ones | missing | | |
-| Projectiles stick or drop for recovery | missing | | |
+| Projectiles fly and collide; gravity for physical ones | done | | Arrows, bolts, thrown, spell bolts |
+| Projectiles stick or drop for recovery | partial | | Half can be recovered from the body |
 | Ray casts for line of sight, activation, crosshair | done | | Activation and crosshair traces |
 | Activation distance limit (iMaxActivateDist); Telekinesis extends it | partial | | Fixed 3 m (remaster); no Telekinesis |
 | Actors below the world are placed safely | missing | | |
@@ -465,21 +465,21 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Armour reduces damage; armour and Unarmored skills; armour wears | partial | | `applyArmor`; no wear |
 | Shield effect adds armour rating | missing | ×35 | Needs magic |
 | Weapon and armour condition drop on hits; broken items unusable | missing | | |
-| Blocking with a shield (animation, Block skill, shield damage) | missing | | Active block planned (PLAN.md §5) |
+| Blocking with a shield (animation, Block skill, shield damage) | partial | | Active block; no shield wear or NPC animation |
 | Knockdown from strong hits | done | | `applyHit` |
 | Knockout at zero fatigue; hits on knocked-out actors | missing | OnKnockout ×5 | |
 | Paralysis freezes; attacks on paralysed actors | missing | | Needs magic |
 | Hand-to-hand damages fatigue unless knocked out or werewolf (WerewolfClawMult) | partial | | Fatigue first; no werewolf |
 | Sneak attacks and criticals with message | missing | | |
-| Ranged: bows and crossbows need ammo; thrown weapons | missing | 17 bows, 3 crossbows, 40 thrown, 86 ammo | `rangedHit` rule exists in `ash::combat` |
-| Projectile damage = launcher + ammo; enchanted ammo | partial | | Rule only |
+| Ranged: bows and crossbows need ammo; thrown weapons | done | 17 bows, 3 crossbows, 40 thrown, 86 ammo |  |
+| Projectile damage = launcher + ammo; enchanted ammo | partial | | Ammunition enchantments do nothing |
 | Ammo recovery into the target's inventory | missing | | |
 | On-strike enchantments consume charge | missing | 171 strike ENCH | |
 | Silver and enchanted weapons vs normal-weapon resistance | missing | 74 silver (BM), 519 ignore-resist | |
 | Creature attacks with their own damage ranges | done | | |
 | Creatures casting spells or using weapons | missing | | |
-| Combat AI choosing melee, ranged, spells, potions, items | partial | | Melee only (`AshCombatComponent.cpp`) |
-| Flee at low health / Demoralize | missing | | |
+| Combat AI choosing melee, ranged, spells, potions, items | partial | | Melee, ranged and spells; no potions or items |
+| Flee at low health / Demoralize | partial | | Flee; no Demoralize |
 | Talking to a hostile or yielding actor to end the fight | partial | | Arrest talk works; general yield not checked |
 | Summoned creatures fight for the summoner, vanish with an effect | missing | | |
 | Bound weapons and armour | missing | | |
@@ -522,7 +522,7 @@ The runtime is `AshMagic` over `ash/magic` (spec/rules.md §8). Spells whose eff
 | Ready a spell or enchanted item; casting animation times the effect | partial | | Picked in the magic menu (M); no casting animation |
 | Active effects on HUD and in the magic menu | partial | | Magic menu only |
 | Effect sounds and visuals per school | missing | | |
-| NPCs cast in combat and to heal | missing | | |
+| NPCs cast in combat and to heal | done | | No casting visuals |
 | Cast and ExplodeSpell from scripts | partial | ×132 / ×5 | Cast only |
 | Area spells never affect their caster | done | |  |
 | Spell crimes attributed to the player | done | | Assault and murder |
@@ -622,7 +622,7 @@ Effect numbers and counts are from inventory §5 (uses across SPEL, ENCH, ALCH, 
 
 | Feature | Status | Data use | Notes |
 |---|---|---|---|
-| AI settings Hello, Fight, Flee, Alarm per actor | partial | AIDT on every actor | Decoded; Fight and Alarm used; Hello, Flee unused |
+| AI settings Hello, Fight, Flee, Alarm per actor | partial | AIDT on every actor | Fight, Flee and Alarm used; Hello unused |
 | Set/Mod/Get Fight | missing | SetFight ×630, ModFight ×135 | Largest missing script function |
 | Set/Mod/Get Hello | partial | SetHello ×81 | Accepted as a no-op |
 | Set/Mod/Get Flee, Alarm | missing | SetFlee ×10, ModFlee ×3, GetFlee ×1, SetAlarm ×9 | |
@@ -637,11 +637,11 @@ Effect numbers and counts are from inventory §5 (uses across SPEL, ENCH, ALCH, 
 | GetAIPackageDone, GetCurrentAIPackage | done | ×99 / ×53 | |
 | Greeting: turn to the player within Hello distance, hello voice, idle2 | missing | | |
 | Idle chatter voice lines | missing | Voice DIAL 17 | |
-| Pathfinding on path grids; doors; around actors | missing | 1,386 PGRD | PLAN.md §3.3: navmesh with PGRD hints |
+| Pathfinding on path grids; doors; around actors | partial | 1,386 PGRD | Grids; doors not opened, no crowd avoidance |
 | Actors open doors; followers follow through doors | missing | | |
 | Detection of a sneaking player (Sneak, Agility, Luck, distance, facing, sight, Chameleon, Invisibility) | missing | GetDetected ×13, Detected ×4 | |
 | Line of sight and eye level (GetLOS, GetLineOfSight) | missing | ×2 | |
-| Combat AI: target, approach, attack, spells, potions, strafing, flee, pursue | partial | | Approach and melee (`AshCombatComponent.cpp`) |
+| Combat AI: target, approach, attack, spells, potions, strafing, flee, pursue | partial | | No potions or strafing |
 | Unreachable targets do not stick the AI | partial | | Gives up beyond 40 m; blocked 3 s slips through |
 | Surfacing to breathe | missing | | |
 | Fleeing from strong enemies | missing | | |

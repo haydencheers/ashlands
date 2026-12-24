@@ -1,5 +1,26 @@
 # Review notes
 
+## NPC behaviour and ranged combat (2026-12-26)
+
+Hold the right mouse button with a weapon or fists ready to block. With a bow or crossbow, hold the left button to draw.
+
+1. Block with and without a shield against someone in front of you.
+2. Buy or find a bow and arrows; shoot something near and far. Check how the bow looks in your hands and how the
+   arrow flies (I never saw one mid-flight).
+3. Try a thrown weapon and a crossbow.
+4. Attack someone in a shop and run upstairs: they should follow.
+5. Run from a fight round a building outdoors: they should find the way round.
+6. Fight a mage (Balmora, Guild of Mages, Estirdalin casts Frostbite). NPCs have no casting visuals of their own.
+7. Badly hurt a timid townsperson: they should run.
+8. Escort and follow quests: check the companion keeps up through doorways and over bridges.
+
+In my console tests: following up and down Arrille's stairs, the player's bow, blocking, an NPC archer, an NPC
+casting Frostbite and one fleeing. Not tried: the right mouse button itself, crossbows, thrown weapons, outdoor paths
+over long distances, escort quests.
+
+Known gaps: NPCs do not open doors (they slip through when stuck), do not lead or follow you between cells, and use
+a swinging animation where the original has a drawing one.
+
 ## Magic (2026-12-25)
 
 M opens the magic menu (pick a spell, scroll or enchanted item), Q casts it. Potions, ingredients and scrolls are also

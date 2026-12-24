@@ -99,3 +99,14 @@ Unless marked otherwise the rules are ours (I).
 - **Mark, Recall, Interventions** move the player; an intervention goes to the nearest marker on the map (from
   indoors, to the first one found).
 
+## 9. Fighting behaviour (ours)
+
+- **Blocking** (right mouse): only from the front. A shield takes 40% of a blow plus half a percent per Block point, a
+  weapon or bare hands 25% plus 0.35; it costs fatigue and trains Block. NPCs with a shield block now and then
+  (chance Block/200).
+- **Shooting**: bows and crossbows use the worn ammunition or the best carried; thrown weapons use themselves. The
+  missile drops with distance. Half of those that strike an actor can be taken back from it.
+- **NPCs** shoot or cast when out of reach and able to see; casters heal themselves below 45% health.
+- **Fleeing**: at once for Flee 90+ with Fight under 50; otherwise when health falls under Flee x 0.4 percent.
+- **Paths**: straight when the way is clear, otherwise over the cell's pathgrid (PGRD), grids joined at cell borders.
+

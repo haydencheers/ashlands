@@ -586,6 +586,8 @@ Merged counts are asserted by `items_masters_every_item_decodes`.
 
 **MGEF** (143 in the merged masters): INDX (`i32` effect index), MEDT (36): +0 `i32` school (0 alteration, 1 conjuration, 2 destruction, 3 illusion, 4 mysticism, 5 restoration), +4 `f32` base cost, +8 `i32` flags, +12/16/20 `i32` colour, +24 `f32` speed, +28 `f32` size, +32 `f32` size cap (U), then ITEX (icon), effect art and sound names, DESC. Code: `MagicEffectData`, `WorldDatabase::magicEffects()`.
 
+**PGRD** (`ash/nav`): DATA (12): +0 `i32` grid x, +4 `i32` grid y, +8 `i16` granularity, +10 `u16` point count; NAME (cell); PGRP: 16 bytes a point: `i32` x, y, z, then a byte of flags, a byte with the number of links and two unused; PGRC: `u32` point indices, each point's links in turn. Points are cell-local outdoors and absolute indoors. Interiors have grid 0,0 and are told apart from the outdoor cell 0,0 by name. Links run both ways (checked on Seyda Neen).
+
 ### 4.18 BSGN: birthsigns
 
 Counts: 13 / 0 / 0. Code: `BirthsignData`, `decodeBirthsign`, `WorldDatabase::birthsigns()` / `findBirthsign` (lower-cased ID; a later file replaces the earlier record). Survey: `esmdump layout <esm> BSGN`.

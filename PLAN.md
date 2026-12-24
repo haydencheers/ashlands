@@ -212,6 +212,7 @@ Full AI remodelling (image/mesh-to-3D) is reserved for important assets: landmar
 
 **Navigation**
 - Journal quest markers (default on, can be turned off), a compass and a quest log grouped by quest.
+- Where the original expects the player to ask around, the marker is a search area, not the exact spot.
 - The original written directions are still in the dialogue.
 
 **Interface**

@@ -1,6 +1,7 @@
 #include "AshInventory.h"
 
 #include "AshInventoryWindow.h"
+#include "AshDialogue.h"
 #include "AshDoors.h"
 #include "AshMessages.h"
 #include "AshReference.h"
@@ -140,6 +141,12 @@ void UAshInventorySubsystem::ToggleInventory()
 
 void UAshInventorySubsystem::CloseWindow()
 {
+	if (BookWindow.IsValid() && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(BookWindow.ToSharedRef());
+	const bool bHadBook = BookWindow.IsValid();
+	BookWindow.Reset();
+	OpenBookRef.Reset();
+	if (bHadBook && !Window.IsValid())
+		if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController()) { PC->SetShowMouseCursor(false); PC->SetInputMode(FInputModeGameOnly()); }
 	if (Window.IsValid() && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Window.ToSharedRef());
 	const bool bWasOpen = Window.IsValid();
 	Window.Reset();
@@ -313,3 +320,64 @@ bool UAshInventorySubsystem::IsCarried(const UAshReferenceComponent* R) const
 {
 	return R && Carried.Contains(R->Key());
 }
+
+bool UAshInventorySubsystem::ActivateItem(UAshReferenceComponent* R)
+{
+	const ash::esm::BaseObject* B = R ? ItemRecord(R->BaseId.ToString()) : nullptr;
+	if (B && B->type == ash::esm::BaseType::Book && B->book) { OpenBook(R); return true; }
+	return PickUp(R);
+}
+
+void UAshInventorySubsystem::ShowModal(const TSharedRef<SWidget>& W)
+{
+	if (!GEngine || !GEngine->GameViewport) return;
+	GEngine->GameViewport->AddViewportWidgetContent(W, 72);
+	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
+	{
+		PC->SetShowMouseCursor(true);
+		FInputModeUIOnly Mode;
+		Mode.SetWidgetToFocus(W);
+		PC->SetInputMode(Mode);
+	}
+	FSlateApplication::Get().SetKeyboardFocus(W);
+}
+
+void UAshInventorySubsystem::OpenBook(UAshReferenceComponent* R)
+{
+	const ash::esm::BaseObject* B = R ? ItemRecord(R->BaseId.ToString()) : nullptr;
+	if (!B || !B->book) return;
+	CloseWindow();
+	FString Text = SAshBookWindow::PlainText(FromUtf8(B->book->text));
+	// The player's details in the text (the release papers use them; the same names as dialogue text, I).
+	if (const UAshDialogueSubsystem* D = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>())
+	{
+		Text.ReplaceInline(TEXT("%PCName"), *D->Player.Name, ESearchCase::IgnoreCase);
+		Text.ReplaceInline(TEXT("%PCRace"), *D->Player.Race, ESearchCase::IgnoreCase);
+		Text.ReplaceInline(TEXT("%PCClass"), *D->Player.Class, ESearchCase::IgnoreCase);
+	}
+	OpenBookRef = R;
+	TSharedRef<SAshBookWindow> W = SNew(SAshBookWindow)
+		.Title(DisplayName(R->BaseId.ToString()))
+		.Text(Text)
+		.Scroll(B->book->scroll)
+		.CanTake(!R->IsDisabled())
+		.OnTake(FSimpleDelegate::CreateLambda([this]()
+		{
+			UAshReferenceComponent* Ref = OpenBookRef.Get();
+			CloseWindow();
+			if (Ref) PickUp(Ref);
+		}))
+		.OnClose(FSimpleDelegate::CreateUObject(this, &UAshInventorySubsystem::CloseWindow));
+	BookWindow = W;
+	ShowModal(W);
+	UE_LOG(LogAshInventory, Display, TEXT("Reading %s (%d characters)"), *DisplayName(R->BaseId.ToString()), Text.Len());
+}
+
+// Ash.Take: press Take in the open book (tests).
+static FAutoConsoleCommandWithWorld GAshTakeBookCmd(TEXT("Ash.TakeBook"), TEXT("Take the book being read"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		UAshInventorySubsystem* I = UAshInventorySubsystem::Get(W);
+		if (!I || !I->IsWindowOpen()) return;
+		I->TakeOpenBook();
+	}));

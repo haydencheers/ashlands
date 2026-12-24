@@ -30,10 +30,14 @@ public:
 	bool IsContainer(const UAshReferenceComponent* R) const;   // opened
 	// Pick an item reference up: added to the player, the reference disabled for good.
 	bool PickUp(UAshReferenceComponent* R);
+	// What E does with an item: books and scrolls open for reading (Take picks them up), anything else is picked up.
+	bool ActivateItem(UAshReferenceComponent* R);
+	void OpenBook(UAshReferenceComponent* R);
+	void TakeOpenBook() { if (UAshReferenceComponent* R = OpenBookRef.Get()) { CloseWindow(); PickUp(R); } }
 	// Open a container (or a dead actor, later): the container window. Without one, the player's inventory.
 	void OpenContainer(UAshReferenceComponent* R);
 	void ToggleInventory();
-	bool IsWindowOpen() const { return Window.IsValid(); }
+	bool IsWindowOpen() const { return Window.IsValid() || BookWindow.IsValid(); }
 	void CloseWindow();
 	void TakeAll();  // everything from the open container to the player (Take All, E in the window)
 
@@ -57,6 +61,9 @@ private:
 	ash::items::Inventory Player;
 	TMap<FString, ash::items::Inventory> Holders;  // reference key -> contents (built on first use)
 	TSharedPtr<SAshInventoryWindow> Window;
+	TSharedPtr<class SAshBookWindow> BookWindow;
+	TWeakObjectPtr<UAshReferenceComponent> OpenBookRef;
+	void ShowModal(const TSharedRef<SWidget>& W);
 	TWeakObjectPtr<UAshReferenceComponent> OpenHolder;  // the container shown on the left; null: none
 	FString OpenHolderName;
 	TSet<FString> Carried;

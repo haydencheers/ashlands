@@ -659,6 +659,11 @@ Every other function returns 0 and is logged once; `Ash.Scripts` lists counts. S
   - the engine sets the script's `OnPCAdd` local to 1 on pick-up (I: public scripting knowledge);
   - script `Enable` leaves it out of the world.
   - Not yet: carried scripts stop when their cell unloads (needs per-reference state, M8).
+- **Books and scrolls:**
+  - E opens them for reading: the BOOK TEXT on a paper-coloured panel, with Take (only for one in the world) and Close. Take or E picks it up.
+  - The markup becomes plain text. `<BR>` breaks a line and `<P>` or `<DIV>` starts a paragraph. A line break in the source shows too, except right after such a tag (O: the release papers rely on it). Other tags are dropped.
+  - `%PCName`, `%PCRace` and `%PCClass` are filled in.
+  - Not yet: images, fonts, alignment, skill books raising skills, and reading from the inventory.
 - **Script functions:** `AddItem`, `RemoveItem` and `GetItemCount`, on the player or on any loaded reference (`"crate"->AddItem ...`). Dialogue item conditions (INFO SCVR type `I`) read the player's inventory.
 - **Window (I, remaster presentation):**
   - I or Tab opens the inventory: rows of name, quantity, weight and value, sorted by name, with gold and total weight in the footer.
@@ -791,12 +796,17 @@ Enter accepts, and Up/Down moves through the list. Not yet: the class questionna
 | `Ash.NewGame` | Starts the new-game state. |
 | `Ash.Use <id>` | Now opens doors too. |
 
-**Checked in game:**
+**The opening, checked end to end in game** (the test drives it with Ash.Goto, Ash.Use, Ash.ChargenOk and Ash.Button; a player walks it):
 
 - Jiub wakes the player ("…What's your name?"), the name menu opens, and he carries on.
 - The guard comes down to the player ("This is where you get off…") and the movement tutorial plays with the real keys. He escorts the player to the ladder, and the hatch tutorial and "Get yourself up on deck" follow.
 - The hatch leads onto the boat in the rain.
 - At the dock the guard stops the player, the race menu opens, and he leads off to the office.
+- In the office the clerk ("Ahh yes, we've been expecting you…") opens the class menu, then the birthsign menu, then the review, and the game gives the Stats Menu.
+- The player reads and takes the release papers. The Inventory Menu, fighting and magic arrive (OnPCAdd), and the door guard unlocks the hall.
+- The captain takes the papers. Asked about "duties", he gives the package and directions for Caius Cosades and 87 gold, and starts the journal entry `A1_1_FindSpymaster`.
+- The exit door (`CharGenDoorExitCaptain`) unlocks the remaining menus and leads out to "Press J to use your journal… Good luck."
+- Also added along the way: `GetStandingPC` (a trace below the player). `SetHello`, `ModHello`, `EnableVanityMode`, `DontSaveObject` and `OnDeath` are placeholders until AI greetings, saves and combat.
 
 ## 11. Known gaps and next steps
 

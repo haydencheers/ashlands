@@ -280,6 +280,25 @@ public:
 				return 0;
 			}
 		}
+		// GetStandingPC: 1 if the player stands on this reference (a trace below the player hits one of its actors).
+		// DontSaveObject: nothing to do until saves (M8). OnDeath: 0 until combat (M5).
+		if (Fn == functionId("GetStandingPC"))
+		{
+			UWorld* W = World();
+			APawn* P = W && W->GetFirstPlayerController() ? W->GetFirstPlayerController()->GetPawn() : nullptr;
+			if (!P) return 0;
+			FHitResult Hit;
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(AshStandingPC), false, P);
+			const FVector From = P->GetActorLocation();
+			if (!W->LineTraceSingleByChannel(Hit, From, From - FVector(0, 0, 150), ECC_Visibility, Q) || !Hit.GetActor()) return 0;
+			for (UAshReferenceComponent* Part : Parts(C.self))
+				if (Part->GetOwner() == Hit.GetActor()) return 1;
+			return 0;
+		}
+		if (Fn == functionId("DontSaveObject")) return 0;
+		if (Fn == functionId("OnDeath")) return 0;
+		if (Fn == functionId("SetHello") || Fn == functionId("ModHello")) return 0;  // greeting distance: no AI greetings yet (later)
+		if (Fn == functionId("EnableVanityMode") || Fn == functionId("DisableVanityMode")) return 0;  // no idle third-person camera
 		// Character creation (M4): the opening scripts open each menu and wait for MenuMode to drop.
 		if (Fn == functionId("EnableNameMenu") || Fn == functionId("EnableRaceMenu") || Fn == functionId("EnableClassMenu")
 			|| Fn == functionId("EnableBirthMenu") || Fn == functionId("EnableStatReviewMenu"))
@@ -315,7 +334,7 @@ public:
 			if (UAshReferenceComponent* R = S.RefOf(C.self.id))
 				if (UAshInventorySubsystem* Inv = S.GetGameInstance()->GetSubsystem<UAshInventorySubsystem>())
 				{
-					if (Inv->IsItem(R)) { Inv->PickUp(R); return 0; }
+					if (Inv->IsItem(R)) { Inv->ActivateItem(R); return 0; }
 					if (Inv->IsContainer(R)) { Inv->OpenContainer(R); return 0; }
 				}
 			AActor* A = ActorOf(C.self);
@@ -633,7 +652,7 @@ bool UAshScriptSubsystem::HandleActivation(UAshReferenceComponent* R)
 			if (UAshDialogueSubsystem* D = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>()) return D->Start(R);
 		if (UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>())
 		{
-			if (Inv->IsItem(R)) return Inv->PickUp(R);
+			if (Inv->IsItem(R)) return Inv->ActivateItem(R);
 			if (Inv->IsContainer(R)) { Inv->OpenContainer(R); return true; }
 		}
 		return false;
@@ -675,6 +694,15 @@ void UAshScriptSubsystem::Tick(float DeltaTime)
 
 void UAshScriptSubsystem::LogStats() const
 {
+	{
+		UGameInstance* GI = GetGameInstance();
+		const UAshMessageSubsystem* M = GI->GetSubsystem<UAshMessageSubsystem>();
+		const UAshDialogueSubsystem* D = GI->GetSubsystem<UAshDialogueSubsystem>();
+		const UAshInventorySubsystem* I = GI->GetSubsystem<UAshInventorySubsystem>();
+		const UAshCharacterSubsystem* C = GI->GetSubsystem<UAshCharacterSubsystem>();
+		UE_LOG(LogAshScript, Display, TEXT("MenuMode %d: message %d, dialogue %d, journal %d, inventory %d, chargen %d"), IsMenuMode() ? 1 : 0,
+			M && M->IsMenuMode(), D && D->IsOpen(), D && D->IsJournalOpen(), I && I->IsWindowOpen(), C && C->IsMenuOpen());
+	}
 	UE_LOG(LogAshScript, Display, TEXT("Scripts: %d frames, %d object runs, %llu host calls, %llu while caps, %d global scripts, cell '%s'"),
 		Frames, ObjectRuns, Vm ? Vm->hostCalls() : 0ull, Vm ? Vm->capHits() : 0ull, Vm ? int32(Vm->globalScripts().size()) : 0, *LastPlayerCell);
 	TArray<TPair<FString, int32>> Sorted;

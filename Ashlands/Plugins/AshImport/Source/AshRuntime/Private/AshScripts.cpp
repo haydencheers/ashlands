@@ -672,6 +672,8 @@ void UAshScriptSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		int32(Db->scripts().size()), int32(Globals.size()), ActivatingScripts.Num(), int32(Dialogue->topics().size()), FPlatformTime::Seconds() - T0);
 }
 
+void UAshScriptSubsystem::ResetVm() { Vm = std::make_unique<ash::script::Vm>(*Host, *Library); }
+
 void UAshScriptSubsystem::Deinitialize()
 {
 	bReady = false;
@@ -709,7 +711,15 @@ ash::script::Locals* UAshScriptSubsystem::LocalsOf(UAshReferenceComponent* R)
 	if (It != RefLocals.end()) return &It->second;
 	const ash::script::Program* P = Library->find(TCHAR_TO_UTF8(*R->Script.ToString()));
 	if (!P) return nullptr;
-	return &RefLocals.emplace(K, ash::script::Locals(*P)).first->second;
+	ash::script::Locals& New = RefLocals.emplace(K, ash::script::Locals(*P)).first->second;
+	if (const FAshSavedLocals* Saved = PendingLocals.Find(R->Key()))
+	{
+		if (size_t(Saved->Shorts.Num()) == New.shorts.size()) New.shorts.assign(Saved->Shorts.GetData(), Saved->Shorts.GetData() + Saved->Shorts.Num());
+		if (size_t(Saved->Longs.Num()) == New.longs.size()) New.longs.assign(Saved->Longs.GetData(), Saved->Longs.GetData() + Saved->Longs.Num());
+		if (size_t(Saved->Floats.Num()) == New.floats.size()) New.floats.assign(Saved->Floats.GetData(), Saved->Floats.GetData() + Saved->Floats.Num());
+		PendingLocals.Remove(R->Key());
+	}
+	return &New;
 }
 
 FString UAshScriptSubsystem::PlayerCellName() const

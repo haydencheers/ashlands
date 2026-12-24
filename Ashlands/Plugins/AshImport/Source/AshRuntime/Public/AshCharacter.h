@@ -17,6 +17,7 @@ UCLASS()
 class ASHRUNTIME_API UAshCharacterSubsystem : public UGameInstanceSubsystem
 {
 	GENERATED_BODY()
+	friend class UAshSaveSubsystem;
 public:
 	static UAshCharacterSubsystem* Get(const UObject* WorldContext);
 

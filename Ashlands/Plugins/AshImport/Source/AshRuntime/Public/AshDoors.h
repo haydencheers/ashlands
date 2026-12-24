@@ -30,6 +30,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ash|Door") TObjectPtr<class USoundBase> LockedSound;  // "LockedDoor", when locked
 	UPROPERTY(EditAnywhere, Category = "Ash|Door") TObjectPtr<class USoundBase> UnlockSound;  // "Open Lock"
 
+	virtual void BeginPlay() override;
+
 	// No destination: a door that swings open in place.
 	UPROPERTY(EditAnywhere, Category = "Ash|Door") bool bSwing = false;
 	UPROPERTY(EditAnywhere, Category = "Ash|Door") float SwingDegrees = 90.f;
@@ -73,6 +75,11 @@ public:
 	// The default activation of a door: locked message, swing, or travel.
 	bool ActivateDoor(UAshDoorComponent* D, APlayerController* PC);
 	void Travel(const UAshDoorComponent& Door, APlayerController* PC);
+	// Loads Map and puts the player exactly there (loading a saved game).
+	void TravelTo(const FString& Map, const FVector& Location, float Yaw, float Pitch);
+	// A door has taken the player to a new place (not a loaded game).
+	FSimpleMulticastDelegate OnArrived;
+	bool IsTravelling() const { return bPendingArrival; }
 	// Where a door travel will put the player once the level has loaded, if one is under way.
 	bool GetPendingArrival(FVector& Out) const { Out = ArrivalLocation; return bPendingArrival; }
 
@@ -92,4 +99,6 @@ private:
 	FTimerHandle FadeTimer;
 	FVector ArrivalLocation = FVector::ZeroVector;
 	float ArrivalYaw = 0.f;
+	float ArrivalPitch = 0.f;
+	bool bExactArrival = false;  // a loaded game: no floor search, no autosave
 };

@@ -27,6 +27,7 @@ UCLASS()
 class ASHRUNTIME_API UAshCombatSubsystem : public UGameInstanceSubsystem, public FTickableGameObject
 {
 	GENERATED_BODY()
+	friend class UAshSaveSubsystem;
 public:
 	static UAshCombatSubsystem* Get(const UObject* WorldContext);
 	virtual void Deinitialize() override;

@@ -1,0 +1,53 @@
+// Saved games (docs/features.md §17, A4). A save holds what has changed since a new game, never original data: the
+// clock and weather, script variables and running scripts, journal and dialogue state, inventories, the character,
+// crime, the state of changed references and where the player stands. Loading replaces all of that and then opens the
+// saved place, which is built from the records as usual. Files are in Saved/SaveGames.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "Tickable.h"
+
+#include "AshSave.generated.h"
+
+struct FAshSaveData;
+
+UCLASS()
+class ASHRUNTIME_API UAshSaveSubsystem : public UGameInstanceSubsystem, public FTickableGameObject
+{
+	GENERATED_BODY()
+public:
+	static UAshSaveSubsystem* Get(const UObject* WorldContext);
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UAshSaveSubsystem, STATGROUP_Tickables); }
+	virtual bool IsTickable() const override { return !IsTemplate(); }
+
+	// Writes Saved/SaveGames/<Name>.ashsave. False (with the reason) in a menu or conversation, dead, or between places.
+	bool Save(const FString& Name, FString* Why = nullptr);
+	bool Load(const FString& Name);
+	// The newest save of any kind, or empty.
+	FString Latest() const;
+	void QuickSave();
+	void QuickLoad();
+
+	// Called as a world is initialised, before its actors exist or begin play: puts a loaded game's state in place.
+	void ApplyPending(UWorld* World);
+	// True from Load until the loaded place is running: beginning play there must not start anything afresh.
+	bool IsLoading() const { return Pending.IsValid() || SettleFrames > 0; }
+
+private:
+	bool Capture(FAshSaveData& Out, FString* Why);
+	bool CanSave(FString* Why) const;
+	bool InCombat() const;
+	void Autosave(const TCHAR* Reason);
+	void Say(const FString& Text) const;
+	static FString Path(const FString& Name);
+
+	TSharedPtr<FAshSaveData> Pending;
+	int32 SettleFrames = 0;
+	float PlaySinceSave = 0.f;       // seconds of play, for the timed autosave
+	float DoorSaveIn = -1.f;         // counting down after a door
+	FDelegateHandle ArrivedHandle;
+};

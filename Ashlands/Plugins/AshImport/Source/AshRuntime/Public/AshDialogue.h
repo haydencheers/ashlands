@@ -50,6 +50,7 @@ UCLASS()
 class ASHRUNTIME_API UAshDialogueSubsystem : public UGameInstanceSubsystem
 {
 	GENERATED_BODY()
+	friend class UAshSaveSubsystem;
 public:
 	// Opens a conversation with an NPC. False if one is already open or the speaker is unknown.
 	bool Start(UAshReferenceComponent* Speaker);

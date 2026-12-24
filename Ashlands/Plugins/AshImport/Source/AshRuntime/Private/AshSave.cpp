@@ -1,0 +1,536 @@
+#include "AshSave.h"
+
+#include "AshCells.h"
+#include "AshCharacter.h"
+#include "AshCombat.h"
+#include "AshCombatComponent.h"
+#include "AshDialogue.h"
+#include "AshDoors.h"
+#include "AshInventory.h"
+#include "AshMessages.h"
+#include "AshReference.h"
+#include "AshScripts.h"
+#include "AshSky.h"
+#include "AshVoice.h"
+
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/MemoryReader.h"
+#include "Serialization/MemoryWriter.h"
+
+#include "ash/combat/Combat.h"
+#include "ash/items/Items.h"
+#include "ash/script/Vm.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogAshSave, Log, All);
+
+static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinutes"), 5.f,
+	TEXT("Minutes of play between timed autosaves (0: off)"));
+
+namespace
+{
+constexpr uint32 kSaveMagic = 0x56534841;  // "AHSV"
+constexpr int32 kSaveVersion = 1;
+constexpr int32 kSaveAutosaveSlots = 3;
+constexpr float kSaveDoorGapSeconds = 60.f;  // no door autosave sooner than this after the last one
+
+FString SaveFromUtf8(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
+std::string SaveUtf8(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
+}
+
+struct FAshSavedStack
+{
+	FString Id, Owner, Soul;
+	int32 Count = 0, Condition = 0;
+	float Charge = 0.f;
+	bool bCondition = false, bCharge = false, bRestocks = false;
+	friend FArchive& operator<<(FArchive& A, FAshSavedStack& S)
+	{
+		return A << S.Id << S.Owner << S.Soul << S.Count << S.Condition << S.Charge << S.bCondition << S.bCharge << S.bRestocks;
+	}
+};
+
+struct FAshSavedScript
+{
+	FString Id, Target;  // target: reference key
+	bool bActive = true;
+	FAshSavedLocals Locals;
+};
+
+FArchive& operator<<(FArchive& A, FAshSavedLocals& L) { return A << L.Shorts << L.Longs << L.Floats; }
+FArchive& operator<<(FArchive& A, FAshSavedScript& S) { return A << S.Id << S.Target << S.bActive << S.Locals; }
+FArchive& operator<<(FArchive& A, FAshJournalEntry& E) { return A << E.Quest << E.Index << E.Text << E.Day; }
+
+struct FAshSaveData
+{
+	// Place.
+	FString Map;
+	FVector Location = FVector::ZeroVector;
+	float Yaw = 0.f, Pitch = 0.f;
+	// Clock and weather.
+	float Hour = 9.f, ElapsedHours = 0.f, TimeScale = 30.f;
+	int32 Day = 0;
+	FString WeatherRegion;
+	int32 WeatherCurrent = -1, WeatherNext = -1;
+	float WeatherBlend = 1.f, WeatherHours = 0.f, WeatherAt = 0.f;
+	// Scripts.
+	TMap<FString, double> Globals;
+	TMap<FString, int32> Journal;
+	TMap<FString, FAshSavedLocals> Locals;  // by reference key
+	TArray<FAshSavedScript> Scripts;        // global scripts, in start order
+	TMap<FString, TSet<FString>> SpellsAdded, SpellsRemoved;
+	// Dialogue.
+	TArray<FAshJournalEntry> Entries;
+	TSet<FString> KnownTopics, TalkedTo;
+	TMap<FString, FString> TopicNames;
+	TMap<FString, int32> Disposition;
+	// References.
+	TMap<FString, bool> Disabled;
+	TSet<FString> Dead, Carried;
+	TMap<FString, float> Health;
+	TMap<FString, int32> Locks;
+	// Items.
+	TArray<FAshSavedStack> Items;
+	TMap<FString, TArray<FAshSavedStack>> Holders;
+	TMap<FString, FString> Equipped;
+	// Character.
+	FString Name, Race, Class, Sign;
+	bool bFemale = false, bNewGame = false;
+	TArray<int32> SkillGains;
+	TArray<float> SkillProgress;
+	int32 LevelProgress = 0;
+	TArray<bool> Controls;
+	// Condition and crime.
+	float PlayerHealth = 0.f, PlayerMagicka = 0.f, PlayerFatigue = 0.f;
+	bool bWeaponReady = false;
+	int32 Bounty = 0;
+	TMap<FString, int32> Deaths;
+
+	// For the log: enough to see at a glance that a save and its load hold the same game.
+	FString Summary() const
+	{
+		int32 Carried_ = 0;
+		for (const FAshSavedStack& S : Items) Carried_ += S.Count;
+		return FString::Printf(TEXT("day %d %.2f h, %d items, %d equipped, bounty %d, health %.1f, %d disabled, %d dead, %d scripts, %d journal"),
+			Day, Hour, Carried_, Equipped.Num(), Bounty, PlayerHealth, Disabled.Num(), Dead.Num(), Scripts.Num(), Journal.Num());
+	}
+
+	void Serialize(FArchive& A)
+	{
+		A << Map << Location << Yaw << Pitch;
+		A << Hour << ElapsedHours << TimeScale << Day << WeatherRegion << WeatherCurrent << WeatherNext << WeatherBlend << WeatherHours << WeatherAt;
+		A << Globals << Journal << Locals << Scripts << SpellsAdded << SpellsRemoved;
+		A << Entries << KnownTopics << TalkedTo << TopicNames << Disposition;
+		A << Disabled << Dead << Carried << Health << Locks;
+		A << Items << Holders << Equipped;
+		A << Name << Race << Class << Sign << bFemale << bNewGame << SkillGains << SkillProgress << LevelProgress << Controls;
+		A << PlayerHealth << PlayerMagicka << PlayerFatigue << bWeaponReady << Bounty << Deaths;
+	}
+};
+
+namespace
+{
+TArray<FAshSavedStack> SaveStacks(const ash::items::Inventory& Inv)
+{
+	TArray<FAshSavedStack> Out;
+	for (const ash::items::ItemStack& I : Inv.stacks())
+	{
+		FAshSavedStack& S = Out.AddDefaulted_GetRef();
+		S.Id = SaveFromUtf8(I.id);
+		S.Owner = SaveFromUtf8(I.state.owner);
+		S.Soul = SaveFromUtf8(I.state.soul);
+		S.Count = I.count;
+		S.bRestocks = I.restocks;
+		if (I.state.condition) { S.bCondition = true; S.Condition = *I.state.condition; }
+		if (I.state.charge) { S.bCharge = true; S.Charge = *I.state.charge; }
+	}
+	return Out;
+}
+
+void LoadStacks(ash::items::Inventory& Inv, const TArray<FAshSavedStack>& Stacks)
+{
+	Inv.clear();
+	for (const FAshSavedStack& S : Stacks)
+	{
+		ash::items::StackState State;
+		State.owner = SaveUtf8(S.Owner);
+		State.soul = SaveUtf8(S.Soul);
+		if (S.bCondition) State.condition = S.Condition;
+		if (S.bCharge) State.charge = S.Charge;
+		Inv.add(SaveUtf8(S.Id), S.Count, State, S.bRestocks);
+	}
+}
+
+FAshSavedLocals SaveLocals(const ash::script::Locals& L)
+{
+	FAshSavedLocals Out;
+	Out.Shorts.Append(L.shorts.data(), int32(L.shorts.size()));
+	Out.Longs.Append(L.longs.data(), int32(L.longs.size()));
+	Out.Floats.Append(L.floats.data(), int32(L.floats.size()));
+	return Out;
+}
+}  // namespace
+
+UAshSaveSubsystem* UAshSaveSubsystem::Get(const UObject* WorldContext)
+{
+	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	return GI ? GI->GetSubsystem<UAshSaveSubsystem>() : nullptr;
+}
+
+void UAshSaveSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	if (UAshTravelSubsystem* T = Collection.InitializeDependency<UAshTravelSubsystem>())
+		ArrivedHandle = T->OnArrived.AddWeakLambda(this, [this]() { DoorSaveIn = 1.f; });
+}
+
+void UAshSaveSubsystem::Deinitialize()
+{
+	if (UAshTravelSubsystem* T = GetGameInstance()->GetSubsystem<UAshTravelSubsystem>()) T->OnArrived.Remove(ArrivedHandle);
+	Super::Deinitialize();
+}
+
+FString UAshSaveSubsystem::Path(const FString& Name)
+{
+	return FPaths::ProjectSavedDir() / TEXT("SaveGames") / (FPaths::MakeValidFileName(Name) + TEXT(".ashsave"));
+}
+
+void UAshSaveSubsystem::Say(const FString& Text) const
+{
+	if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(Text);
+}
+
+bool UAshSaveSubsystem::CanSave(FString* Why) const
+{
+	auto No = [Why](const TCHAR* R) { if (Why) *Why = R; return false; };
+	UGameInstance* GI = GetGameInstance();
+	UWorld* W = GI->GetWorld();
+	const APlayerController* PC = W && W->HasBegunPlay() ? W->GetFirstPlayerController() : nullptr;
+	if (!PC || !PC->GetPawn() || IsLoading()) return No(TEXT("nothing to save yet"));
+	const UAshTravelSubsystem* T = GI->GetSubsystem<UAshTravelSubsystem>();
+	if (T && T->IsTravelling()) return No(TEXT("between places"));
+	const UAshScriptSubsystem* Sc = GI->GetSubsystem<UAshScriptSubsystem>();
+	if (!Sc || !Sc->World()) return No(TEXT("nothing to save yet"));
+	if (Sc->IsMenuMode()) return No(TEXT("not while a menu or conversation is open"));
+	const UAshCombatSubsystem* C = GI->GetSubsystem<UAshCombatSubsystem>();
+	if (C && C->IsPlayerDead()) return No(TEXT("you are dead"));
+	return true;
+}
+
+bool UAshSaveSubsystem::InCombat() const
+{
+	UWorld* W = GetGameInstance()->GetWorld();
+	const APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	for (const UAshCombatComponent* C : UAshCombatComponent::All(W))
+		if (C->IsFighting() && C->GetTarget() == Pawn) return true;
+	return false;
+}
+
+bool UAshSaveSubsystem::Capture(FAshSaveData& D, FString* Why)
+{
+	if (!CanSave(Why)) return false;
+	UGameInstance* GI = GetGameInstance();
+	UWorld* W = GI->GetWorld();
+	APlayerController* PC = W->GetFirstPlayerController();
+
+	D.Map = FAshCellBuilder::CurrentMap(W);
+	D.Location = PC->GetPawn()->GetActorLocation();
+	D.Yaw = float(PC->GetControlRotation().Yaw);
+	D.Pitch = float(FRotator::NormalizeAxis(PC->GetControlRotation().Pitch));
+
+	for (TActorIterator<AAshSky> It(W); It; ++It) It->StoreWeather();
+	const UAshClockSubsystem& Clock = *GI->GetSubsystem<UAshClockSubsystem>();
+	D.Hour = Clock.Hour; D.Day = Clock.Day; D.ElapsedHours = Clock.ElapsedHours; D.TimeScale = Clock.TimeScale;
+	D.WeatherRegion = Clock.WeatherRegion; D.WeatherCurrent = Clock.SavedCurrent; D.WeatherNext = Clock.SavedNext;
+	D.WeatherBlend = Clock.SavedBlend; D.WeatherHours = Clock.SavedHoursToChange; D.WeatherAt = Clock.SavedAtHours;
+
+	const UAshScriptSubsystem& S = *GI->GetSubsystem<UAshScriptSubsystem>();
+	for (const auto& [Name, V] : S.Globals) D.Globals.Add(SaveFromUtf8(Name), V);
+	D.Journal = S.Journal;
+	D.Locals = S.PendingLocals;  // loaded ones whose references have not been met again yet
+	for (const auto& [Key, L] : S.RefLocals) D.Locals.Add(SaveFromUtf8(Key), SaveLocals(L));
+	TArray<TPair<uint64, FAshSavedScript>> Ordered;
+	for (const auto& [Id, G] : S.Vm->globalScripts())
+	{
+		FAshSavedScript Sv;
+		Sv.Id = SaveFromUtf8(Id);
+		Sv.bActive = G.active;
+		Sv.Locals = SaveLocals(G.locals);
+		if (G.target)
+			if (const FString* Key = S.HandleByKey.FindKey(G.target.id)) Sv.Target = *Key;
+		Ordered.Emplace(G.startOrder, MoveTemp(Sv));
+	}
+	Ordered.Sort([](const auto& A, const auto& B) { return A.Key < B.Key; });
+	for (auto& P : Ordered) D.Scripts.Add(MoveTemp(P.Value));
+	D.SpellsAdded = S.SpellsAdded;
+	D.SpellsRemoved = S.SpellsRemoved;
+
+	const UAshDialogueSubsystem& Dl = *GI->GetSubsystem<UAshDialogueSubsystem>();
+	D.Entries = Dl.JournalEntries;
+	D.KnownTopics = Dl.KnownTopics;
+	D.TalkedTo = Dl.TalkedTo;
+	D.TopicNames = Dl.TopicNames;
+	D.Disposition = Dl.DispositionChange;
+
+	const UAshReferenceState& R = *GI->GetSubsystem<UAshReferenceState>();
+	D.Disabled = R.Disabled;
+	D.Dead = R.Dead;
+	D.Health = R.Health;
+	D.Locks = R.Locks;
+
+	UAshInventorySubsystem& Inv = *GI->GetSubsystem<UAshInventorySubsystem>();
+	D.Items = SaveStacks(Inv.Player);
+	for (const auto& [Key, H] : Inv.Holders) D.Holders.Add(Key, SaveStacks(H));
+	D.Equipped = Inv.Equipped;
+	D.Carried = Inv.Carried;
+
+	const UAshCharacterSubsystem& Ch = *GI->GetSubsystem<UAshCharacterSubsystem>();
+	D.Name = Ch.Name; D.Race = Ch.RaceId; D.Class = Ch.ClassId; D.Sign = Ch.SignId;
+	D.bFemale = Ch.bFemale;
+	D.bNewGame = Ch.bNewGame;
+	D.SkillGains = Ch.SkillGains;
+	D.SkillProgress = Ch.SkillProgress;
+	D.LevelProgress = Ch.LevelProgress;
+	const auto& C = Ch.Controls;
+	D.Controls = {C.bControls, C.bJumping, C.bFighting, C.bMagic, C.bViewSwitch, C.bInventoryMenu, C.bMagicMenu, C.bMapMenu, C.bStatsMenu, C.bRest};
+
+	UAshCombatSubsystem& Co = *GI->GetSubsystem<UAshCombatSubsystem>();
+	const ash::combat::Stats& Stats = Co.PlayerStats();
+	D.PlayerHealth = Stats.health; D.PlayerMagicka = Stats.magicka; D.PlayerFatigue = Stats.fatigue;
+	D.bWeaponReady = Co.bWeaponReady;
+	D.Bounty = Co.Bounty;
+	D.Deaths = Co.Deaths;
+	return true;
+}
+
+bool UAshSaveSubsystem::Save(const FString& Name, FString* Why)
+{
+	FAshSaveData D;
+	if (!Capture(D, Why)) return false;
+	TArray<uint8> Bytes;
+	FMemoryWriter A(Bytes, /*bIsPersistent*/ true);
+	uint32 Magic = kSaveMagic;
+	int32 Version = kSaveVersion;
+	A << Magic << Version;
+	D.Serialize(A);
+	// Written beside the old file and then moved over it, so a crash never leaves half a save.
+	const FString File = Path(Name), Temp = File + TEXT(".tmp");
+	if (!FFileHelper::SaveArrayToFile(Bytes, *Temp) || !IFileManager::Get().Move(*File, *Temp))
+	{
+		if (Why) *Why = TEXT("the file could not be written");
+		return false;
+	}
+	PlaySinceSave = 0.f;
+	UE_LOG(LogAshSave, Display, TEXT("Saved %s (%d bytes) at %s: %s"), *Name, Bytes.Num(), *D.Location.ToString(), *D.Summary());
+	return true;
+}
+
+bool UAshSaveSubsystem::Load(const FString& Name)
+{
+	TArray<uint8> Bytes;
+	if (!FFileHelper::LoadFileToArray(Bytes, *Path(Name), FILEREAD_Silent))
+	{
+		UE_LOG(LogAshSave, Warning, TEXT("No save '%s'"), *Name);
+		return false;
+	}
+	FMemoryReader A(Bytes, true);
+	uint32 Magic = 0;
+	int32 Version = 0;
+	A << Magic << Version;
+	TSharedPtr<FAshSaveData> D = MakeShared<FAshSaveData>();
+	if (Magic == kSaveMagic && Version == kSaveVersion) D->Serialize(A);
+	if (Magic != kSaveMagic || Version != kSaveVersion || A.IsError() || D->Map.IsEmpty())
+	{
+		UE_LOG(LogAshSave, Warning, TEXT("Save '%s' cannot be read (version %d)"), *Name, Version);
+		return false;
+	}
+	UGameInstance* GI = GetGameInstance();
+	// Anything open belongs to the game being left.
+	if (UAshDialogueSubsystem* Dl = GI->GetSubsystem<UAshDialogueSubsystem>()) Dl->End();
+	if (UAshInventorySubsystem* Inv = GI->GetSubsystem<UAshInventorySubsystem>()) Inv->CloseWindow();
+	if (UAshCharacterSubsystem* Ch = GI->GetSubsystem<UAshCharacterSubsystem>()) Ch->CloseMenu();
+	if (UAshVoiceSubsystem* V = GI->GetSubsystem<UAshVoiceSubsystem>()) V->StopAll();
+	Pending = D;
+	DoorSaveIn = -1.f;
+	UE_LOG(LogAshSave, Display, TEXT("Loading %s"), *Name);
+	GI->GetSubsystem<UAshTravelSubsystem>()->TravelTo(D->Map, D->Location, D->Yaw, D->Pitch);
+	return true;
+}
+
+void UAshSaveSubsystem::ApplyPending(UWorld* World)
+{
+	if (!Pending || !World || World->GetGameInstance() != GetGameInstance()) return;
+	const FAshSaveData D = MoveTemp(*Pending);
+	Pending.Reset();
+	SettleFrames = 3;
+	PlaySinceSave = 0.f;
+	UGameInstance* GI = GetGameInstance();
+
+	UAshClockSubsystem& Clock = *GI->GetSubsystem<UAshClockSubsystem>();
+	Clock.bInit = true;
+	Clock.Hour = D.Hour; Clock.Day = D.Day; Clock.ElapsedHours = D.ElapsedHours; Clock.TimeScale = D.TimeScale;
+	Clock.WeatherRegion = D.WeatherRegion; Clock.SavedCurrent = D.WeatherCurrent; Clock.SavedNext = D.WeatherNext;
+	Clock.SavedBlend = D.WeatherBlend; Clock.SavedHoursToChange = D.WeatherHours; Clock.SavedAtHours = D.WeatherAt;
+
+	UAshReferenceState& R = *GI->GetSubsystem<UAshReferenceState>();
+	R.Disabled = D.Disabled;
+	R.Dead = D.Dead;
+	R.Health = D.Health;
+	R.Locks = D.Locks;
+
+	UAshScriptSubsystem& S = *GI->GetSubsystem<UAshScriptSubsystem>();
+	S.Globals.clear();
+	for (const auto& [Name, V] : D.Globals) S.Globals[SaveUtf8(Name)] = V;
+	S.Journal = D.Journal;
+	S.RefLocals.clear();
+	S.PendingLocals = D.Locals;
+	S.HandleByKey.Reset();
+	S.RefByHandle.Reset();
+	S.NextHandle = 2;
+	S.PendingActivation.Reset();
+	S.ActivationThisFrame.Reset();
+	S.StartTransforms.Reset();
+	S.LastPlayerCell.Reset();
+	S.SpellsAdded = D.SpellsAdded;
+	S.SpellsRemoved = D.SpellsRemoved;
+	S.ResetVm();  // no running scripts, then the saved ones
+	for (const FAshSavedScript& Sv : D.Scripts)
+	{
+		ash::script::RefHandle Target;
+		if (!Sv.Target.IsEmpty())
+		{
+			uint64& H = S.HandleByKey.FindOrAdd(Sv.Target, 0);
+			if (H == 0) H = S.NextHandle++;
+			Target.id = H;
+		}
+		const std::string Id = SaveUtf8(Sv.Id);
+		if (!S.Vm->startScript(Id, Target)) continue;
+		if (ash::script::GlobalInstance* G = S.Vm->globalScript(Id))
+		{
+			if (size_t(Sv.Locals.Shorts.Num()) == G->locals.shorts.size()) G->locals.shorts.assign(Sv.Locals.Shorts.GetData(), Sv.Locals.Shorts.GetData() + Sv.Locals.Shorts.Num());
+			if (size_t(Sv.Locals.Longs.Num()) == G->locals.longs.size()) G->locals.longs.assign(Sv.Locals.Longs.GetData(), Sv.Locals.Longs.GetData() + Sv.Locals.Longs.Num());
+			if (size_t(Sv.Locals.Floats.Num()) == G->locals.floats.size()) G->locals.floats.assign(Sv.Locals.Floats.GetData(), Sv.Locals.Floats.GetData() + Sv.Locals.Floats.Num());
+		}
+		if (!Sv.bActive) S.Vm->stopScript(Id);
+	}
+
+	UAshDialogueSubsystem& Dl = *GI->GetSubsystem<UAshDialogueSubsystem>();
+	Dl.JournalEntries = D.Entries;
+	Dl.KnownTopics = D.KnownTopics;
+	Dl.TalkedTo = D.TalkedTo;
+	Dl.TopicNames = D.TopicNames;
+	Dl.DispositionChange = D.Disposition;
+
+	UAshInventorySubsystem& Inv = *GI->GetSubsystem<UAshInventorySubsystem>();
+	LoadStacks(Inv.Player, D.Items);
+	Inv.Holders.Reset();
+	for (const auto& [Key, Stacks] : D.Holders) LoadStacks(Inv.Holders.Add(Key), Stacks);
+	Inv.Equipped = D.Equipped;
+	Inv.Carried = D.Carried;
+
+	UAshCharacterSubsystem& Ch = *GI->GetSubsystem<UAshCharacterSubsystem>();
+	Ch.Name = D.Name; Ch.RaceId = D.Race; Ch.ClassId = D.Class; Ch.SignId = D.Sign;
+	Ch.bFemale = D.bFemale;
+	Ch.bNewGame = D.bNewGame;
+	Ch.SkillGains = D.SkillGains;
+	Ch.SkillProgress = D.SkillProgress;
+	Ch.LevelProgress = D.LevelProgress;
+	if (D.Controls.Num() == 10)
+	{
+		auto& C = Ch.Controls;
+		bool* Flags[10] = {&C.bControls, &C.bJumping, &C.bFighting, &C.bMagic, &C.bViewSwitch, &C.bInventoryMenu, &C.bMagicMenu, &C.bMapMenu, &C.bStatsMenu, &C.bRest};
+		for (int32 I = 0; I < 10; ++I) *Flags[I] = D.Controls[I];
+	}
+
+	UAshCombatSubsystem& Co = *GI->GetSubsystem<UAshCombatSubsystem>();
+	Co.bPlayerDead = false;
+	Co.bCharGenChecked = true;
+	Co.bWindingUp = false;
+	Co.SwingTime = -1.f;
+	Co.Bounty = D.Bounty;
+	Co.Deaths = D.Deaths;
+	Co.JustDied.Reset();
+	Co.JustDiedNext.Reset();
+	Ch.Rebuild();
+	Co.OnCharacterChanged();
+	ash::combat::Stats& Stats = Co.PlayerStats();  // taken after: rebuilding replaces them
+	Stats.health = D.PlayerHealth; Stats.magicka = D.PlayerMagicka; Stats.fatigue = D.PlayerFatigue;
+	Co.bWeaponReady = D.bWeaponReady;
+}
+
+FString UAshSaveSubsystem::Latest() const
+{
+	const FString Dir = FPaths::ProjectSavedDir() / TEXT("SaveGames");
+	TArray<FString> Files;
+	IFileManager::Get().FindFiles(Files, *(Dir / TEXT("*.ashsave")), true, false);
+	FString Best;
+	FDateTime BestTime = FDateTime::MinValue();
+	for (const FString& F : Files)
+	{
+		const FDateTime T = IFileManager::Get().GetTimeStamp(*(Dir / F));
+		if (T > BestTime) { BestTime = T; Best = FPaths::GetBaseFilename(F); }
+	}
+	return Best;
+}
+
+void UAshSaveSubsystem::QuickSave()
+{
+	FString Why;
+	Say(Save(TEXT("quicksave"), &Why) ? FString(TEXT("Game saved.")) : FString::Printf(TEXT("Cannot save: %s."), *Why));
+}
+
+void UAshSaveSubsystem::QuickLoad()
+{
+	if (!Load(TEXT("quicksave"))) Say(TEXT("There is no quick save."));
+}
+
+void UAshSaveSubsystem::Autosave(const TCHAR* Reason)
+{
+	// The oldest of the rotating slots (a missing one counts as oldest), kept apart from the quick save.
+	int32 Slot = 1;
+	FDateTime Oldest = FDateTime::MaxValue();
+	for (int32 I = 1; I <= kSaveAutosaveSlots; ++I)
+	{
+		const FDateTime T = IFileManager::Get().GetTimeStamp(*Path(FString::Printf(TEXT("autosave%d"), I)));  // MinValue if absent
+		if (T < Oldest) { Oldest = T; Slot = I; }
+	}
+	if (Save(FString::Printf(TEXT("autosave%d"), Slot))) UE_LOG(LogAshSave, Display, TEXT("Autosave (%s) in slot %d"), Reason, Slot);
+}
+
+void UAshSaveSubsystem::Tick(float DeltaTime)
+{
+	UWorld* W = GetGameInstance()->GetWorld();
+	if (!W || !W->IsGameWorld() || !W->HasBegunPlay()) return;
+	if (SettleFrames > 0) { --SettleFrames; return; }
+	const float Minutes = CVarAshAutosaveMinutes.GetValueOnGameThread();
+	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	if (Sc && !Sc->IsMenuMode()) PlaySinceSave += DeltaTime;
+	if (DoorSaveIn >= 0.f && (DoorSaveIn -= DeltaTime) < 0.f && Minutes > 0.f)
+	{
+		if (PlaySinceSave >= kSaveDoorGapSeconds && !InCombat() && CanSave(nullptr)) Autosave(TEXT("door"));
+	}
+	// Due but not possible now (a fight, a menu): tried again on a later frame.
+	if (Minutes > 0.f && PlaySinceSave >= Minutes * 60.f && CanSave(nullptr) && !InCombat()) Autosave(TEXT("timer"));
+}
+
+static FAutoConsoleCommandWithWorldAndArgs GAshSaveCmd(TEXT("Ash.Save"), TEXT("Ash.Save [name]: save the game"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) {
+		UAshSaveSubsystem* S = UAshSaveSubsystem::Get(W);
+		if (!S) return;
+		FString Why;
+		if (!S->Save(A.Num() ? A[0] : FString(TEXT("quicksave")), &Why)) UE_LOG(LogAshSave, Warning, TEXT("Not saved: %s"), *Why);
+	}));
+static FAutoConsoleCommandWithWorldAndArgs GAshLoadCmd(TEXT("Ash.Load"), TEXT("Ash.Load [name]: load a saved game (default: the newest)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) {
+		if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(W)) S->Load(A.Num() ? A[0] : S->Latest());
+	}));

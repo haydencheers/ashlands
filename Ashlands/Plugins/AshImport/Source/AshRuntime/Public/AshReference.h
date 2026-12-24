@@ -67,4 +67,6 @@ public:
 	// Combat (M5): actors killed (they stay dead) and the health of wounded ones, by reference key.
 	TSet<FString> Dead;
 	TMap<FString, float> Health;
+	// Doors locked, unlocked or picked since the cell was made: the lock level now.
+	TMap<FString, int32> Locks;
 };

@@ -1,5 +1,6 @@
 #include "AshPlayer.h"
 #include "AshCells.h"
+#include "AshSave.h"
 #include "AshSound.h"
 #include "ash/esm/WorldDatabase.h"
 #include "ash/esm/Actors.h"
@@ -58,6 +59,8 @@ void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::SpaceBar, IE_Pressed, this, &AAshPlayerCharacter::JumpPressed);
 	Input->BindKey(EKeys::SpaceBar, IE_Released, this, &ACharacter::StopJumping);
 	Input->BindKey(EKeys::F10, IE_Pressed, this, &AAshPlayerCharacter::ToggleFly);  // development; F is Ready Item
+	Input->BindKey(EKeys::F5, IE_Pressed, this, &AAshPlayerCharacter::QuickSave);
+	Input->BindKey(EKeys::F9, IE_Pressed, this, &AAshPlayerCharacter::QuickLoad);
 	Input->BindKey(EKeys::J, IE_Pressed, this, &AAshPlayerCharacter::ToggleJournal);
 	Input->BindKey(EKeys::F, IE_Pressed, this, &AAshPlayerCharacter::ReadyWeaponPressed);
 	Input->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &AAshPlayerCharacter::AttackPressed);
@@ -66,12 +69,16 @@ void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::Tab, IE_Pressed, this, &AAshPlayerCharacter::ToggleInventory);
 }
 
+void AAshPlayerCharacter::QuickSave() { if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(this)) S->QuickSave(); }
+void AAshPlayerCharacter::QuickLoad() { if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(this)) S->QuickLoad(); }
+
 void AAshPlayerCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	// Waking on the prison ship is a new game: the opening scripts unlock the interface as they go.
 	if (GetWorld() && (GetWorld()->GetMapName().Contains(TEXT("imperial_prison_ship")) || FAshCellBuilder::UrlCell(GetWorld()) == TEXT("imperial_prison_ship")))
-		if (UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this)) Ch->BeginNewGame();
+		if (const UAshSaveSubsystem* Sv = UAshSaveSubsystem::Get(this); !Sv || !Sv->IsLoading())
+			if (UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this)) Ch->BeginNewGame();
 	// The player's footsteps are bare until equipment changes them; swimming uses "Swim Left/Right", wading the shared
 	// water steps (spec/esm.md §4.11 rules applied to the player, I).
 	SoundSet = NewObject<UAshSoundSet>(this);

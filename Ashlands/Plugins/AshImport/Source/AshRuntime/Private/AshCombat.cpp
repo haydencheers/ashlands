@@ -1,5 +1,6 @@
 #include "AshCombat.h"
 #include "AshCells.h"
+#include "AshSave.h"
 
 #include "AshCharacter.h"
 #include "AshCombatComponent.h"
@@ -300,12 +301,14 @@ void UAshCombatSubsystem::PlayerDies()
 	UWorld* W = GetGameInstance()->GetWorld();
 	if (APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr)
 		if (PC->PlayerCameraManager) PC->PlayerCameraManager->StartCameraFade(0.f, 0.85f, 2.f, FLinearColor(0.15f, 0.f, 0.f), false, true);
-	// No saves yet (M8): start the current place again, at full health (remaster stand-in, I).
+	// Back to the newest save; with none, the current place starts again at full health (remaster stand-in, I).
 	if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>())
 		M->ShowWithCallback(TEXT("You have died."), {TEXT("Try again")}, [WeakThis = TWeakObjectPtr<UAshCombatSubsystem>(this)](int32)
 		{
 			UAshCombatSubsystem* Self = WeakThis.Get();
 			if (!Self) return;
+			if (UAshSaveSubsystem* Sv = Self->GetGameInstance()->GetSubsystem<UAshSaveSubsystem>())
+				if (const FString Last = Sv->Latest(); !Last.IsEmpty() && Sv->Load(Last)) return;
 			UWorld* W2 = Self->GetGameInstance()->GetWorld();
 			Self->RestorePlayer();
 			Self->Bounty = 0;

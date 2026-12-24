@@ -151,7 +151,7 @@ bool AAshSky::RestoreSavedWeather()
 	return true;
 }
 
-void AAshSky::EndPlay(const EEndPlayReason::Type Reason)
+void AAshSky::StoreWeather()
 {
 	if (UGameInstance* GI = GetGameInstance())
 		if (UAshClockSubsystem* Clock = GI->GetSubsystem<UAshClockSubsystem>())
@@ -163,6 +163,11 @@ void AAshSky::EndPlay(const EEndPlayReason::Type Reason)
 			Clock->SavedHoursToChange = HoursToChange;
 			Clock->SavedAtHours = Clock->GetElapsedHours();
 		}
+}
+
+void AAshSky::EndPlay(const EEndPlayReason::Type Reason)
+{
+	StoreWeather();
 	Super::EndPlay(Reason);
 }
 

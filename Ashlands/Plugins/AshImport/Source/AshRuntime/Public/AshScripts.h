@@ -25,6 +25,14 @@
 class UAshReferenceComponent;
 class FAshUnrealHost;
 
+// A script's local variables as a save holds them.
+struct FAshSavedLocals
+{
+	TArray<int16> Shorts;
+	TArray<int32> Longs;
+	TArray<float> Floats;
+};
+
 UCLASS()
 class ASHRUNTIME_API UAshScriptSubsystem : public UGameInstanceSubsystem, public FTickableGameObject
 {
@@ -71,6 +79,10 @@ public:
 	void SetGlobal(const std::string& LowerName, double Value) { Globals[LowerName] = Value; }
 
 private:
+	friend class UAshSaveSubsystem;
+	void ResetVm();
+	// Script locals from a loaded save, applied when the reference's locals are first built.
+	TMap<FString, FAshSavedLocals> PendingLocals;
 	friend class FAshUnrealHost;
 	uint64 HandleOf(UAshReferenceComponent* R);
 	UAshReferenceComponent* RefOf(uint64 Handle) const;

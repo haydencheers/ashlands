@@ -36,6 +36,16 @@ UAshDoorComponent::UAshDoorComponent()
 void UAshDoorComponent::SetLock(int32 Level)
 {
 	LockLevel = FMath::Clamp(Level, 0, 100);
+	if (const UAshReferenceComponent* R = GetOwner() ? GetOwner()->FindComponentByClass<UAshReferenceComponent>() : nullptr)
+		if (UAshReferenceState* S = UAshReferenceState::Get(this)) S->Locks.Add(R->Key(), LockLevel);
+}
+
+void UAshDoorComponent::BeginPlay()
+{
+	Super::BeginPlay();
+	if (const UAshReferenceComponent* R = GetOwner() ? GetOwner()->FindComponentByClass<UAshReferenceComponent>() : nullptr)
+		if (const UAshReferenceState* S = UAshReferenceState::Get(this))
+			if (const int32* Level = S->Locks.Find(R->Key())) LockLevel = *Level;
 }
 
 void UAshDoorComponent::Toggle(const FVector& Opener)
@@ -146,17 +156,30 @@ void UAshTravelSubsystem::OnWorldReady(UWorld* World)
 			FHitResult Hit;
 			FCollisionQueryParams Q(TEXT("AshArrival"), false, P);
 			const FVector From = Loc + FVector(0, 0, 50), To = Loc - FVector(0, 0, 400);
-			if (World->SweepSingleByChannel(Hit, From, To, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(Radius * 0.5f), Q))
+			if (!bExactArrival && World->SweepSingleByChannel(Hit, From, To, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(Radius * 0.5f), Q))
 			{
 				Loc.Z = Hit.ImpactPoint.Z + HalfHeight + 2.f;
 				UE_LOG(LogAshDoor, Display, TEXT("Arrival floor %.0f cm below the stored point"), ArrivalLocation.Z - 100.f - Hit.ImpactPoint.Z);
 			}
 			P->SetActorLocation(Loc, false, nullptr, ETeleportType::TeleportPhysics);
 		}
-		PC->SetControlRotation(FRotator(0.f, ArrivalYaw, 0.f));
+		PC->SetControlRotation(FRotator(ArrivalPitch, ArrivalYaw, 0.f));
 		UE_LOG(LogAshDoor, Display, TEXT("Arrived at %s"), *ArrivalLocation.ToString());
+		if (!bExactArrival) OnArrived.Broadcast();
+		bExactArrival = false;
+		ArrivalPitch = 0.f;
 		if (PC->PlayerCameraManager) PC->PlayerCameraManager->StartCameraFade(1.f, 0.f, FadeSeconds * 1.5f, FLinearColor::Black, false, false);
 	}));
+}
+
+void UAshTravelSubsystem::TravelTo(const FString& Map, const FVector& Location, float Yaw, float Pitch)
+{
+	ArrivalLocation = Location;
+	ArrivalYaw = Yaw;
+	ArrivalPitch = Pitch;
+	bPendingArrival = true;
+	bExactArrival = true;
+	if (UWorld* W = GetWorld()) FAshCellBuilder::OpenMap(W, Map);
 }
 
 void UAshTravelSubsystem::BindKeys(UWorld* World)

@@ -21,6 +21,7 @@ UCLASS()
 class ASHRUNTIME_API UAshClockSubsystem : public UGameInstanceSubsystem
 {
 	GENERATED_BODY()
+	friend class UAshSaveSubsystem;
 public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
@@ -115,6 +116,8 @@ public:
 	int32 GetNextWeather() const { return Next; }
 
 	void Apply(float Hour);
+	// Puts the current weather into the clock, as leaving the level does (saving the game).
+	void StoreWeather();
 
 private:
 	float LastCaptureHour = -100.f;

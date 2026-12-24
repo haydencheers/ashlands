@@ -46,16 +46,12 @@ Other `esmdump` commands:
 - animation: `kf <bsa> <path.kf> [textkeys]` (tracks and text keys), `kfstats <bsa>` (interpolation types in use), `clips <bsa> <path.kf> [filter]` (clip ranges and root motion)
 - textures: `ls <bsa> <substring>`, `texsizes <Data Files> <names...>`, `texbmp <Data Files> <name> <out.bmp>`
 
-## Unreal project and importer
+## Unreal project
 
-`Ashlands/` is the UE 5.9 project. The `AshImport` plugin compiles the same AshFormats sources and imports cells, terrain, meshes, textures and lights into levels. See [docs/importer.md](docs/importer.md) for usage, every conversion decision, known gaps and a review checklist.
+`Ashlands/` is the UE 5.9 project. The `AshImport` plugin compiles the same AshFormats sources, reads the player's Morrowind files and builds the game from them at run time. Nothing is converted ahead of time. See [docs/architecture.md](docs/architecture.md) for the rules and [docs/importer.md](docs/importer.md) for the decisions about the data.
 
 ```powershell
 & "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Build\BatchFiles\Build.bat" AshlandsEditor Win64 Development -Project="$PWD\Ashlands\Ashlands.uproject" -WaitMutex
 ```
 
-```powershell
-& "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\Ashlands\Ashlands.uproject" -run=AshImport -Exterior=-3,-10,-1,-8 -unattended -nosplash
-```
-
-Imported assets go to `Ashlands/Content/Morrowind/`. They are derived from the original game files, so they are git-ignored and must never be distributed.
+Then run `.\launch-test.ps1`.

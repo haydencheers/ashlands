@@ -1,6 +1,6 @@
-# Unreal importer (AshImport plugin)
+# How original data becomes the game
 
-This guide covers how original game data becomes Unreal assets and levels. The formats themselves are in `spec/`. This document covers the decisions the importer makes on top of them. Every place it guesses is marked **(guess)**: check those first when something looks wrong.
+**The ahead-of-time converter was removed on 2026-12-25** (its last version is in commit 61d7b46). The game now reads the player's files and builds everything at run time (docs/architecture.md). This document is kept for the **decisions about the data**, which still apply: materials, collision, terrain, actors, lights, weather and sound. Where it says "the importer", "imports" or names a `/Game/Morrowind/...` asset, read it as history: the runtime builder does that job in memory, mainly in `AshRuntime/Private` (`AshAssets`, `AshCells`, `AshExterior`, `AshActors`, `AshSound`). Every guess is marked **(guess)**: check those first when something looks wrong. The formats themselves are in `spec/`.
 
 ## 1. Layout
 
@@ -8,47 +8,19 @@ This guide covers how original game data becomes Unreal assets and levels. The f
 |---|---|
 | `Source/AshFormats/` | Engine-independent C++20 library: ESM, BSA, NIF, DDS/TGA. CMake build with tests (`ash_formats_tests`). |
 | `Ashlands/Plugins/AshImport/Source/AshFormats/` | Unreal module compiling **the same sources** through one-line wrappers in `Private/`. `ash/Export.h` adds dllexport for editor builds. |
-| `Ashlands/Plugins/AshImport/Source/AshImportEditor/` | The importer (editor only): `AshImporter.*`, master materials (`AshMaterials.*`), axis conversion (`AshConvert.h`), the commandlet, and the console commands. |
+| `Ashlands/Plugins/AshImport/Source/AshRuntime/` | The game. |
+| `Ashlands/Plugins/AshImport/Source/AshImportEditor/` | Editor only: our own master materials (`AshMaterials.*`) and the commandlet that writes them (`-run=AshImport -Masters`). |
 | `Ashlands/Source/Ashlands/AshDevCommands.cpp` | Development console commands: `Ash.Shot`, `Ash.Goto`, `Ash.Probe`, `Ash.Delay`. |
-| `Ashlands/Content/Morrowind/` | **Generated output.** Derived from copyrighted data: git-ignored, never distribute. |
 
 ## 2. Running it
 
-**Before anything reads the data** the importer and the game run the ownership check (spec/vfs.md §5): the three masters and three archives must match a known release (today: Steam GOTY). The importer stops with the reason; the game names the files and quits. Every file then comes through one virtual file system (spec/vfs.md): archives in load order, then loose files. `launch-test.ps1` starts each run with an empty per-user cache (`-AshFreshCache`; `-KeepCache` keeps it) and passes extra arguments with `-Extra`.
+**Before anything reads the data** the game runs the ownership check (spec/vfs.md §5): the three masters and three archives must match a known release (today: Steam GOTY), or the game names the files and quits. Every file then comes through one virtual file system (spec/vfs.md): archives in load order, then loose files. `launch-test.ps1` starts each run with an empty per-user cache (`-AshFreshCache`; `-KeepCache` keeps it) and passes extra arguments with `-Extra`.
 
-Headless (recommended). From PowerShell, because Git Bash rewrites `/Game/...` arguments into Windows paths:
-
-```powershell
-& "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\Ashlands\Ashlands.uproject" -run=AshImport -Exterior=-3,-10,-1,-8 -unattended -nosplash
-```
-
-| Argument | Effect |
-|---|---|
-| `-Exterior=minX,minY,maxX,maxY` | Level `/Game/Morrowind/Maps/Exterior_<x0>_<y0>_<x1>_<y1>` (`m` = minus), with terrain, objects, lights, sea, sky and a start point |
-| `-Interior="<cell name>"` | Level `/Game/Morrowind/Maps/Interiors/<name>`. The start point is where a load door into the cell puts the player. |
-| `-World=minX,minY,maxX,maxY` | The streamed world (§10.3): a level per cell under `Maps/World/Cells`, and the persistent `Maps/World/World` with sky, sea and streamer |
-| `-NoCells` | With `-World=`: rewrite only the persistent level (sky, sea, distant land, streamer), about 30 s |
-| `-Voices` | Every voice file named by dialogue and scripts (§10.8); skips files already imported |
-| `-WithInteriors[=depth]` | With `-Exterior=` or `-World=`: also imports every interior its load doors lead to, following doors between interiors up to `depth` steps (default 3). Seyda Neen (-3,-10 to -1,-8): 17 interiors in about 36 s, including the prison ship, Nimawia Grotto, Andrano Ancestral Tomb and Addamasartus. |
-| `-Mesh="x\ex_common_house_tall_01.nif"` | One static mesh |
-| `-Data=` | The `Data Files` folder. Default order: `ASH_MW_DATA`, then the Steam path on this PC. |
-| `-Scale=` | cm per original unit. Default 1.32 (spec/units.md). |
-| `-Root=` | Content root. Default `/Game/Morrowind`. |
-
-In the editor, the console commands `Ash.ImportExterior x0 y0 x1 y1`, `Ash.ImportInterior <name>` and `Ash.ImportMesh <path>` do the same.
-
-Re-importing overwrites assets. Seyda Neen (3×3 cells) takes about 18 s and gives:
-- 1,718 objects, 69 lights, 188 static meshes, 361 textures and 383 materials;
-- 15 NPCs and 58 creatures from 19 skeletal meshes, playing 7 idle animations, 41 of them wandering;
-- 1 reference skipped (a logic marker).
-
-**Automated visual check.** Run the game on a level, script the camera, and save a screenshot:
+**Automated visual check.** Script the game and save a screenshot:
 
 ```powershell
-& "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe" "$PWD\Ashlands\Ashlands.uproject" /Game/Morrowind/Maps/Exterior_m3_m10_m1_m8 -game -windowed -ResX=1280 -ResY=720 -ExecCmds="Ash.Delay 15 Ash.Goto -12900 97297 450 -5 0, Ash.Delay 40 Ash.Probe, Ash.Shot 45 C:/temp/shot.png quit"
+.\launch-test.ps1 -ExecCmds "Ash.Delay 15 Ash.Goto -12900 97297 450 -5 0, Ash.Delay 40 Ash.Shot 0.2 C:/temp/shot.png, Ash.Delay 45 quit" -Wait
 ```
-
-`Ash.Probe` logs the actor, mesh asset and materials under the screen centre (in `Saved/Logs/Ashlands.log`). It is how the cyan boxes were traced to `editormarker_box_01` (§6).
 
 ## 3. Assets produced
 

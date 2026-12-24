@@ -9,7 +9,6 @@
 #include "GameFramework/Actor.h"
 #include "AshWorld.generated.h"
 
-class ULevelStreamingDynamic;
 class UHierarchicalInstancedStaticMeshComponent;
 
 // The distant-static instances of one cell: component index and instance index pairs, with their transforms.
@@ -32,11 +31,8 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
 
-	static constexpr const TCHAR* WorldMap = TEXT("/Game/Morrowind/Maps/World/World");
-	static constexpr const TCHAR* CellRoot = TEXT("/Game/Morrowind/Maps/World/Cells");
-	static FString CellPackage(FIntPoint Cell);
 	static bool CellExists(FIntPoint Cell);
-	// The streamed world level if the cell has been imported into it, else empty.
+	// The exterior world's URL if there is such a cell, else empty.
 	static FString WorldMapFor(FIntPoint Cell);
 
 	// Cells within LoadRadius (Chebyshev distance, in cells) of the player's cell are loaded; cells beyond
@@ -61,7 +57,6 @@ public:
 	void LogCells() const;
 
 private:
-	UPROPERTY() TMap<FIntPoint, TObjectPtr<ULevelStreamingDynamic>> Loaded;
 	// Cells built from the records (AshCells.h): the actors of each, and the cells still to build,
 	// one a tick, nearest first.
 	TMap<FIntPoint, TArray<TWeakObjectPtr<AActor>>> Built;

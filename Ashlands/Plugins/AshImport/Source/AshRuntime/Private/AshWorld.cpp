@@ -6,7 +6,6 @@
 #include "AshSky.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
-#include "Engine/LevelStreamingDynamic.h"
 #include "Engine/World.h"
 #include "Engine/Level.h"
 #include "EngineUtils.h"
@@ -14,7 +13,6 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
 #include "HAL/IConsoleManager.h"
-#include "Misc/PackageName.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -24,11 +22,6 @@ DEFINE_LOG_CATEGORY_STATIC(LogAshWorld, Log, All);
 namespace
 {
 constexpr float kCellUnits = 8192.f;  // ash::esm::kCellSize (spec/units.md)
-TMap<FIntPoint, bool>& ExistsCache()
-{
-	static TMap<FIntPoint, bool> Cache;
-	return Cache;
-}
 }
 
 AAshWorldStreamer::AAshWorldStreamer()
@@ -37,24 +30,14 @@ AAshWorldStreamer::AAshWorldStreamer()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 }
 
-FString AAshWorldStreamer::CellPackage(FIntPoint Cell)
-{
-	return FString(CellRoot) / FString::Printf(TEXT("Cell_%d_%d"), Cell.X, Cell.Y).Replace(TEXT("-"), TEXT("m"));
-}
-
 bool AAshWorldStreamer::CellExists(FIntPoint Cell)
 {
-	if (FAshCellBuilder::Enabled()) return FAshCellBuilder::ExteriorExists(Cell.X, Cell.Y);
-	if (const bool* B = ExistsCache().Find(Cell)) return *B;
-	const bool B = FPackageName::DoesPackageExist(CellPackage(Cell));
-	ExistsCache().Add(Cell, B);
-	return B;
+	return FAshCellBuilder::ExteriorExists(Cell.X, Cell.Y);
 }
 
 FString AAshWorldStreamer::WorldMapFor(FIntPoint Cell)
 {
-	if (FAshCellBuilder::Enabled()) return CellExists(Cell) ? FAshCellBuilder::ExteriorMap() : FString();
-	return CellExists(Cell) && FPackageName::DoesPackageExist(WorldMap) ? FString(WorldMap) : FString();
+	return CellExists(Cell) ? FAshCellBuilder::ExteriorMap() : FString();
 }
 
 FIntPoint AAshWorldStreamer::CellAt(const FVector& L) const
@@ -74,15 +57,12 @@ FVector AAshWorldStreamer::PlayerLocation(bool& bOk) const
 
 bool AAshWorldStreamer::IsCellVisible(FIntPoint Cell) const
 {
-	if (FAshCellBuilder::Enabled()) return Built.Contains(Cell);
-	const TObjectPtr<ULevelStreamingDynamic>* L = Loaded.Find(Cell);
-	return L && *L && (*L)->IsLevelVisible();
+	return Built.Contains(Cell);
 }
 
 void AAshWorldStreamer::BeginPlay()
 {
 	Super::BeginPlay();
-	ExistsCache().Reset();  // a re-import may have added cells
 	// Load where the player will be: a pending door arrival, else the pawn, else the player start.
 	FVector At;
 	bool bHave = false;
@@ -99,64 +79,26 @@ void AAshWorldStreamer::LoadAround(const FVector& Location, bool bBlock)
 	UWorld* W = GetWorld();
 	const FIntPoint C = CellAt(Location);
 	// Unload far cells first.
-	if (FAshCellBuilder::Enabled())
-	{
-		TArray<FIntPoint> Far;
-		for (const auto& [Cell, Actors] : Built)
-			if (FMath::Max(FMath::Abs(Cell.X - C.X), FMath::Abs(Cell.Y - C.Y)) > UnloadRadius) Far.Add(Cell);
-		for (const FIntPoint& Cell : Far) UnloadCell(Cell);
-		PendingBuild.Reset();
-		const double T0 = FPlatformTime::Seconds();
-		int32 Now = 0;
-		for (int32 DY = -LoadRadius; DY <= LoadRadius; ++DY)
-			for (int32 DX = -LoadRadius; DX <= LoadRadius; ++DX)
-			{
-				const FIntPoint Cell(C.X + DX, C.Y + DY);
-				if (Built.Contains(Cell) || !CellExists(Cell)) continue;
-				// The player's own cell and its neighbours are built at once when asked, so there is ground under the feet.
-				if (bBlock && FMath::Max(FMath::Abs(DX), FMath::Abs(DY)) <= 1) { BuildCell(Cell); ++Now; }
-				else PendingBuild.Add(Cell);
-			}
-		PendingBuild.Sort([C](const FIntPoint& A, const FIntPoint& B) { return (A - C).SizeSquared() < (B - C).SizeSquared(); });
-		if (Now > 0)
-			UE_LOG(LogAshWorld, Display, TEXT("Built around cell %d,%d: %d cells, %.2f s (%d to follow)"), C.X, C.Y, Now, FPlatformTime::Seconds() - T0, PendingBuild.Num());
-		LastCell = C;
-		if (Sky)
-			if (const uint8* R = CellRegions.Find(C)) Sky->SetRegion(*R);
-		return;
-	}
-	for (auto It = Loaded.CreateIterator(); It; ++It)
-	{
-		const FIntPoint D = It->Key - C;
-		if (FMath::Max(FMath::Abs(D.X), FMath::Abs(D.Y)) > UnloadRadius)
-		{
-			if (It->Value) It->Value->SetIsRequestingUnloadAndRemoval(true);
-			It.RemoveCurrent();
-		}
-	}
-	int32 Requested = 0;
+	TArray<FIntPoint> Far;
+	for (const auto& [Cell, Actors] : Built)
+		if (FMath::Max(FMath::Abs(Cell.X - C.X), FMath::Abs(Cell.Y - C.Y)) > UnloadRadius) Far.Add(Cell);
+	for (const FIntPoint& Cell : Far) UnloadCell(Cell);
+	PendingBuild.Reset();
+	const double T0 = FPlatformTime::Seconds();
+	int32 Now = 0;
 	for (int32 DY = -LoadRadius; DY <= LoadRadius; ++DY)
 		for (int32 DX = -LoadRadius; DX <= LoadRadius; ++DX)
 		{
 			const FIntPoint Cell(C.X + DX, C.Y + DY);
-			if (Loaded.Contains(Cell) || !CellExists(Cell)) continue;
-			bool bOk = false;
-			ULevelStreamingDynamic* L = ULevelStreamingDynamic::LoadLevelInstance(W, CellPackage(Cell), FVector::ZeroVector,
-				FRotator::ZeroRotator, bOk, FString::Printf(TEXT("AshCell_%d_%d"), Cell.X, Cell.Y).Replace(TEXT("-"), TEXT("m")));
-			if (!bOk || !L) { UE_LOG(LogAshWorld, Warning, TEXT("Could not stream %s"), *CellPackage(Cell)); continue; }
-			// The player's own cell and its neighbours block when asked, so there is ground under the feet.
-			L->bShouldBlockOnLoad = bBlock && FMath::Max(FMath::Abs(DX), FMath::Abs(DY)) <= 1;
-			Loaded.Add(Cell, L);
-			++Requested;
+			if (Built.Contains(Cell) || !CellExists(Cell)) continue;
+			// The player's own cell and its neighbours are built at once when asked, so there is ground under the feet.
+			if (bBlock && FMath::Max(FMath::Abs(DX), FMath::Abs(DY)) <= 1) { BuildCell(Cell); ++Now; }
+			else PendingBuild.Add(Cell);
 		}
-	if (bBlock && Requested > 0)
-	{
-		const double T0 = FPlatformTime::Seconds();
-		W->FlushLevelStreaming(EFlushLevelStreamingType::Full);
-		UE_LOG(LogAshWorld, Display, TEXT("Loaded around cell %d,%d: %d requested, %.2f s"), C.X, C.Y, Requested, FPlatformTime::Seconds() - T0);
-	}
+	PendingBuild.Sort([C](const FIntPoint& A, const FIntPoint& B) { return (A - C).SizeSquared() < (B - C).SizeSquared(); });
+	if (Now > 0)
+		UE_LOG(LogAshWorld, Display, TEXT("Built around cell %d,%d: %d cells, %.2f s (%d to follow)"), C.X, C.Y, Now, FPlatformTime::Seconds() - T0, PendingBuild.Num());
 	LastCell = C;
-	// The region of the player's cell drives the weather.
 	if (Sky)
 		if (const uint8* R = CellRegions.Find(C)) Sky->SetRegion(*R);
 }
@@ -273,30 +215,16 @@ void AAshWorldStreamer::UpdateDistantStatics()
 void AAshWorldStreamer::BeginPlayOfLoadedCells()
 {
 	if (!GetWorld()->HasBegunPlay()) return;
-	if (FAshCellBuilder::Enabled())
+	// Cells built during the world's own BeginPlay: their actors were spawned before play began.
+	for (auto& [Cell, Actors] : Built)
 	{
-		// Cells built during the world's own BeginPlay: their actors were spawned before play began.
-		for (auto& [Cell, Actors] : Built)
-		{
-			if (BegunCells.Contains(Cell)) continue;
-			BegunCells.Add(Cell);
-			for (const TWeakObjectPtr<AActor>& A : Actors)
-				if (A.IsValid() && A->IsActorInitialized() && !A->HasActorBegunPlay()) A->DispatchBeginPlay();
-		}
-		for (auto It = BegunCells.CreateIterator(); It; ++It)
-			if (!Built.Contains(*It)) It.RemoveCurrent();
-		return;
-	}
-	for (const auto& [Cell, L] : Loaded)
-	{
-		if (BegunCells.Contains(Cell) || !L || !L->IsLevelVisible()) continue;
+		if (BegunCells.Contains(Cell)) continue;
 		BegunCells.Add(Cell);
-		if (ULevel* Level = L->GetLoadedLevel())
-			for (AActor* A : Level->Actors)
-				if (A && A->IsActorInitialized() && !A->HasActorBegunPlay()) A->DispatchBeginPlay();
+		for (const TWeakObjectPtr<AActor>& A : Actors)
+			if (A.IsValid() && A->IsActorInitialized() && !A->HasActorBegunPlay()) A->DispatchBeginPlay();
 	}
 	for (auto It = BegunCells.CreateIterator(); It; ++It)
-		if (!Loaded.Contains(*It)) It.RemoveCurrent();
+		if (!Built.Contains(*It)) It.RemoveCurrent();
 }
 
 void AAshWorldStreamer::LogCells() const
@@ -318,8 +246,7 @@ static FAutoConsoleCommand GAshCellsCommand(
 TArray<FIntPoint> AAshWorldStreamer::LoadedCells() const
 {
 	TArray<FIntPoint> Out;
-	if (FAshCellBuilder::Enabled()) Built.GetKeys(Out);
-	else Loaded.GetKeys(Out);
+	Built.GetKeys(Out);
 	return Out;
 }
 

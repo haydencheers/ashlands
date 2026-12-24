@@ -77,10 +77,6 @@ public:
 	// Average colour of each land texture slot (for distant land).
 	const TArray<FLinearColor>& LandAverages() { LandTextures(); return LandAverage; }
 
-	// Comparison and test aid: replaces every mesh in the level that the importer converted with the one built here
-	// (-AshRuntimeMeshes, or Ash.RuntimeMeshes). Returns the number replaced.
-	int32 ReplaceImportedMeshes(ULevel* Level);
-
 	// An original sound (AshSound.h), decoded on first use. Volume and bLoop are part of the cached wave.
 	UAshSoundWave* Sound(const FString& SoundPath, bool bLoop = false, float Volume = 1.f);
 	void ConvertAll();
@@ -101,8 +97,6 @@ private:
 	UPROPERTY() TMap<FString, TObjectPtr<UAshClip>> Clips;
 	TMap<FString, FVector2f> ClipInfo;  // speed, hit time
 	TMap<FString, std::shared_ptr<FSkeletonAnim>> SkeletonAnims;
-	FString OriginalMeshFor(const UStaticMesh* Imported);
-	void OnLevelAdded(ULevel* Level, UWorld* World);
 	// Gives every water plane (tag AshWater) our water material with the player's water texture.
 	void ApplyWater(ULevel* Level);
 	void OnWorldReady(const UWorld::FActorsInitializedParams& Params);
@@ -125,7 +119,5 @@ private:
 	TMap<const ash::esm::LandTexture*, int32> LandSlots;
 	TArray<FLinearColor> LandAverage;
 	TMap<FString, bool> HardAlpha;        // resolved texture path -> cut-out friendly alpha
-	TMap<FString, FString> ImportedToOriginal;  // imported mesh package name -> original virtual path
-	FDelegateHandle LevelAddedHandle;
 	FStats Stats;
 };

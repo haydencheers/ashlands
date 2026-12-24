@@ -96,22 +96,7 @@ FString UAshDoorComponent::ResolveMap() const
 		DestMap.Split(TEXT("?"), &Path, &Options);
 		return FPackageName::DoesPackageExist(Path) ? DestMap : FString();
 	}
-	// The streamed world first, then the older block levels.
-	if (const FString W = AAshWorldStreamer::WorldMapFor(DestGrid); !W.IsEmpty()) return W;
-	// Exterior levels are named Exterior_<minX>_<minY>_<maxX>_<maxY> with "m" for minus (docs/importer.md §2).
-	TArray<FString> Files;
-	const FString Dir = FPaths::ProjectContentDir() / TEXT("Morrowind/Maps");
-	IFileManager::Get().FindFiles(Files, *(Dir / TEXT("Exterior_*.umap")), true, false);
-	for (const FString& F : Files)
-	{
-		TArray<FString> Parts;
-		FPaths::GetBaseFilename(F).Replace(TEXT("m"), TEXT("-")).ParseIntoArray(Parts, TEXT("_"));
-		if (Parts.Num() != 5) continue;
-		const int32 X0 = FCString::Atoi(*Parts[1]), Y0 = FCString::Atoi(*Parts[2]), X1 = FCString::Atoi(*Parts[3]), Y1 = FCString::Atoi(*Parts[4]);
-		if (DestGrid.X >= X0 && DestGrid.X <= X1 && DestGrid.Y >= Y0 && DestGrid.Y <= Y1)
-			return TEXT("/Game/Morrowind/Maps/") + FPaths::GetBaseFilename(F);
-	}
-	return FString();
+	return AAshWorldStreamer::WorldMapFor(DestGrid);
 }
 
 void UAshTravelSubsystem::Initialize(FSubsystemCollectionBase& Collection)

@@ -92,7 +92,7 @@ Packaging and CI fail if any shipped file, or anything inside a pack, matches an
 
 ## 6. Where we are today, and the move
 
-Today's importer predates these rules. It converts originals into Unreal assets under `Ashlands/Content/Morrowind/` (git-ignored, never distributed) and writes pre-built levels. That is a transitional state and is being replaced. The order of the move, keeping the game playable at each step:
+The first importer predated these rules: it converted originals into Unreal assets under `Ashlands/Content/Morrowind/` and wrote pre-built levels. It has been removed (step 8). The order of the move, keeping the game playable at each step:
 
 1. **VFS and ownership check**: the layered lookup (§2) and the startup hash check (§3.3), in the portable library with tests. **Done 2026-12-24** (spec/vfs.md; `ash/vfs`, `UAshDataSubsystem`). The remaster layer comes with step 9.
 2. **Textures at runtime**, used by everything that follows.
@@ -101,7 +101,7 @@ Today's importer predates these rules. It converts originals into Unreal assets 
 5. **Actors at runtime**: skinned meshes, body-part assembly and the keyframe sampler. **Done for exterior cells 2026-12-24** (`AshActors`): skinned meshes are written straight into the engine's render buffers (its own builders are editor-only), clips are sampled from the KF files and played by a pose component, and combat, wandering and footsteps work on either kind of actor. Fighting, dying, and staying dead across a cell reload were checked in game. Not yet checked: carried weapons, NPC footsteps by ear, and the frame cost of many actors (no level of detail or pose sharing yet).
 6. **Sound and voice at runtime.**
 7. **The cache** (§3.2–3.4) once the runtime path is complete, so it caches exactly what the runtime builds. **Deferred 2026-12-24.** Profiling every model showed 5.1 s of 14.2 s going on a tangent solve nothing used and 3.2 s on cooking collision; dropping the solve brought all models to 9.1 s, all terrain from 44 s to 25 s, and the first outdoor load from 5.1 s to 3.2 s. A disk cache (encrypted, gated on the originals) would now save a few seconds a session, so it waits until load times matter again, for example when remaster materials need the real solve.
-8. **Retire the converter.** The commandlet stays as a developer tool for surveys and validation only; it writes nothing into `Content/`. `Content/Morrowind/` is deleted.
+8. **Retire the converter. Done 2026-12-25:** the converter, the code that loaded its output and the converted files are deleted (last version: commit 61d7b46). The commandlet only writes our own master materials.
 9. **Remaster archives** (§4): mounting, the manifest, and the override in the VFS. **The leak gate** (§5) is in place before any pack is shared.
 
 ## 7. Clean-room inputs

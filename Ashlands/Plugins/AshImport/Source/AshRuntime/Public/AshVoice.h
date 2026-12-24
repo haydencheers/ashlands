@@ -12,11 +12,6 @@ class UAudioComponent;
 class UAshReferenceComponent;
 class USoundWave;
 
-// "vo\Misc\CharGen Class1.wav" -> "/Game/Morrowind/Sound/vo/misc/chargen_class1.chargen_class1". Scripts name .wav
-// where the install has .mp3 (O: every Say in the masters), so the extension is not part of the name.
-ASHRUNTIME_API FString AshVoiceAsset(const FString& SoundPath);
-// The package-relative part shared with the importer: "vo/misc/chargen_class1".
-ASHRUNTIME_API FString AshVoiceRelative(const FString& SoundPath);
 UCLASS()
 class ASHRUNTIME_API UAshVoiceSubsystem : public UGameInstanceSubsystem
 {

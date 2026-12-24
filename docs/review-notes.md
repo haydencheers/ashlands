@@ -46,12 +46,6 @@ A new game from the prison ship:
 .\launch-test.ps1 imperial_prison_ship
 ```
 
-The old converted levels, for comparison:
-
-```powershell
-.\launch-test.ps1 -Extra "-AshImportedCells"
-```
-
 Fixed since your last test: the first left click draws the weapon (the next one swings), and the constant creaking
 is gone.
 
@@ -74,4 +68,7 @@ is gone.
 
 - **No disk cache yet** (plan step 7). Profiling showed a third of the build time was spent on something nothing used;
   removing that bought more than a cache would for now. See architecture.md §6.
-- **The converter is still there.** I did not remove it or delete the converted content; that waits for your test.
+- **The converter is gone** (2026-12-25, as you asked), with the code that loaded its output and about 4 GB of
+  converted files. The game reads only your original files.
+- **Your hands are stand-ins**: plain shapes holding the weapon. The real first-person arms and their animations
+  come with the animation milestone.

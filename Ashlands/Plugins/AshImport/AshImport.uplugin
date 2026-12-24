@@ -3,7 +3,7 @@
 	"Version": 1,
 	"VersionName": "0.1",
 	"FriendlyName": "Ash Import",
-	"Description": "Imports the original game data (ESM/ESP, BSA, NIF, DDS/TGA) into Unreal assets and levels. Formats are documented in spec/ at the repository root.",
+	"Description": "Reads the original game data (ESM/ESP, BSA, NIF, DDS/TGA) at run time and builds the game from it. Formats are documented in spec/ at the repository root.",
 	"Category": "Ashlands",
 	"CanContainContent": true,
 	"EnabledByDefault": true,

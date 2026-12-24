@@ -15,27 +15,6 @@
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshVoice, Log, All);
 
-FString AshVoiceRelative(const FString& SoundPath)
-{
-	FString P = FPaths::SetExtension(SoundPath.Replace(TEXT("\\"), TEXT("/")), TEXT(""));
-	if (P.EndsWith(TEXT("."))) P.LeftChopInline(1);
-	FString Out;
-	for (TCHAR C : P.ToLower())
-	{
-		if (C == TEXT('/')) Out.AppendChar(C);
-		else if ((C >= TEXT('a') && C <= TEXT('z')) || (C >= TEXT('0') && C <= TEXT('9')) || C == TEXT('_')) Out.AppendChar(C);
-		else Out.AppendChar(TEXT('_'));
-	}
-	while (Out.StartsWith(TEXT("/"))) Out.RightChopInline(1);
-	return Out;
-}
-
-FString AshVoiceAsset(const FString& SoundPath)
-{
-	const FString Rel = AshVoiceRelative(SoundPath);
-	return FString::Printf(TEXT("/Game/Morrowind/Sound/%s.%s"), *Rel, *FPaths::GetCleanFilename(Rel));
-}
-
 void UAshVoiceSubsystem::Say(UAshReferenceComponent* Speaker, const FString& SoundPath, const FString& Subtitle)
 {
 	const FString Key = Speaker ? Speaker->Key() : FString(TEXT("player"));

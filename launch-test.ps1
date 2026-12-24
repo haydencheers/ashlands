@@ -21,27 +21,8 @@ param(
 $UeRoot = if ($env:UE_ROOT) { $env:UE_ROOT } else { "$env:USERPROFILE\Epic Games\UE_5.9" }
 $Engine = "$UeRoot\Engine\Binaries\Win64\UnrealEditor.exe"
 $Project = Join-Path $PSScriptRoot "Ashlands\Ashlands.uproject"
-# The game builds places itself from the data files; -Extra "-AshImportedCells" runs the converter's levels instead.
-$Imported = $Extra -match "-AshImportedCells"
-# The game does not use the converter's old output, but the engine indexes everything under Content at every start,
-# which freezes the window for up to a minute. So it is kept outside Content, and moved back for -AshImportedCells.
-$InContent = Join-Path $PSScriptRoot "Ashlands\Content\Morrowind"
-$Aside = Join-Path $PSScriptRoot "Ashlands\Converted\Morrowind"
-$From, $To = if ($Imported) { $Aside, $InContent } else { $InContent, $Aside }
-if ((Test-Path $From) -and -not (Test-Path $To)) {
-    New-Item -ItemType Directory -Force (Split-Path $To) | Out-Null
-    try { Move-Item $From $To -ErrorAction Stop }
-    catch { Write-Warning "Could not move $From (is the editor open?): $_" }
-}
-if (-not $Interior) {
-    $Map = if ($Imported) { "/Game/Morrowind/Maps/World/World" } else { "/Engine/Maps/Entry?AshWorld" }
-} elseif (-not $Imported) {
-    $Map = "/Engine/Maps/Entry?AshCell=$Interior"
-} else {
-    $Map = "/Game/Morrowind/Maps/Interiors/$Interior"
-    $File = Join-Path $PSScriptRoot "Ashlands\Content\Morrowind\Maps\Interiors\$Interior.umap"
-    if (-not (Test-Path $File)) { Write-Error "No interior map $File"; exit 1 }
-}
+# The game builds places itself from the data files.
+$Map = if ($Interior) { "/Engine/Maps/Entry?AshCell=$Interior" } else { "/Engine/Maps/Entry?AshWorld" }
 $Mode = if ($Fullscreen) { "-fullscreen" } else { "-windowed" }
 $GameArgs = @("`"$Project`"", $Map, "-game", $Mode, "-ResX=$Width", "-ResY=$Height")
 if ($ExecCmds) { $GameArgs += "-ExecCmds=`"$ExecCmds`"" }

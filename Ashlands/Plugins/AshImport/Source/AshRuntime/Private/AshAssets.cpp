@@ -55,21 +55,6 @@ constexpr uint16 kAlphaTest = 0x0200;
 constexpr double kCutoutMidFraction = 0.1;
 constexpr float kUnitScale = AshConvert::DefaultUnitScale;
 
-// The importer's asset name for an original path (AshImporter.cpp SafePath): lower case, [a-z0-9_/] kept.
-FString ImportedSafePath(const FString& In)
-{
-	FString Out;
-	Out.Reserve(In.Len());
-	for (TCHAR C : In.ToLower())
-	{
-		if (C == TEXT('\\') || C == TEXT('/')) Out.AppendChar(TEXT('/'));
-		else if ((C >= TEXT('a') && C <= TEXT('z')) || (C >= TEXT('0') && C <= TEXT('9')) || C == TEXT('_')) Out.AppendChar(C);
-		else Out.AppendChar(TEXT('_'));
-	}
-	while (Out.StartsWith(TEXT("/"))) Out.RightChopInline(1);
-	return Out;
-}
-
 // A transient texture from mip levels already in GPU layout (DXT blocks, or BGRA8 pixels).
 UTexture2D* NewRuntimeTexture(EPixelFormat Format, const TArray<TPair<FIntPoint, TArray64<uint8>>>& Mips, bool bHasAlpha)
 {
@@ -120,14 +105,11 @@ void UAshAssetSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	MasterTerrain = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshTerrain.M_AshTerrain"));
 	if (!MasterOpaque || !MasterMasked || !MasterTranslucent || !MasterTerrain)
 		UE_LOG(LogAshAssets, Error, TEXT("Master materials missing in /Game/Ashlands/Materials: run -run=AshImport -Masters"));
-	if (FParse::Param(FCommandLine::Get(), TEXT("AshRuntimeMeshes")))
-		LevelAddedHandle = FWorldDelegates::LevelAddedToWorld.AddUObject(this, &UAshAssetSubsystem::OnLevelAdded);
 	WorldReadyHandle = FWorldDelegates::OnWorldInitializedActors.AddUObject(this, &UAshAssetSubsystem::OnWorldReady);
 }
 
 void UAshAssetSubsystem::Deinitialize()
 {
-	FWorldDelegates::LevelAddedToWorld.Remove(LevelAddedHandle);
 	FWorldDelegates::OnWorldInitializedActors.Remove(WorldReadyHandle);
 	Super::Deinitialize();
 }
@@ -435,63 +417,6 @@ UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::Mes
 	}
 	return Mesh;
 }
-
-// ---------------------------------------------------------------------------------------------
-// Comparison against the importer's converted meshes
-
-FString UAshAssetSubsystem::OriginalMeshFor(const UStaticMesh* Imported)
-{
-	if (ImportedToOriginal.IsEmpty())
-		if (const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>())
-			for (size_t L = 0; L < Data->Files().layerCount(); ++L)
-				Data->Files().layer(L).forEach([this](const std::string& Path, uint64_t) {
-					if (Path.rfind("meshes/", 0) != 0 || !Path.ends_with(".nif")) return;
-					const FString Rel = AssetsFromUtf8(Path.substr(7, Path.size() - 11));  // without "meshes/" and ".nif"
-					ImportedToOriginal.Add(TEXT("/Game/Morrowind/Meshes/") + ImportedSafePath(Rel), AssetsFromUtf8(Path.substr(7)));
-				});
-	const FString* Found = Imported ? ImportedToOriginal.Find(Imported->GetOutermost()->GetName()) : nullptr;
-	return Found ? *Found : FString();
-}
-
-int32 UAshAssetSubsystem::ReplaceImportedMeshes(ULevel* Level)
-{
-	if (!Level) return 0;
-	const double T0 = FPlatformTime::Seconds();
-	const int32 MeshesBefore = Stats.Meshes, TexturesBefore = Stats.Textures;
-	int32 Replaced = 0, Unmatched = 0;
-	for (AActor* A : Level->Actors)
-	{
-		if (!A) continue;
-		TInlineComponentArray<UStaticMeshComponent*> Components(A);
-		for (UStaticMeshComponent* C : Components)
-		{
-			UStaticMesh* Old = C->GetStaticMesh();
-			if (!Old || !Old->GetOutermost()->GetName().StartsWith(TEXT("/Game/Morrowind/Meshes/"))) continue;
-			const FString Original = OriginalMeshFor(Old);
-			if (Original.IsEmpty()) { ++Unmatched; continue; }
-			const FAshRuntimeMesh& New = StaticMesh(AssetsUtf8(Original));
-			if (!New.Mesh) { ++Unmatched; continue; }
-			C->SetStaticMesh(New.Mesh);
-			++Replaced;
-		}
-	}
-	UE_LOG(LogAshAssets, Display, TEXT("Runtime meshes: replaced %d in %s (%d unmatched); built %d meshes, %d textures in %.2f s (session total %.2f s)"),
-		Replaced, *Level->GetOuter()->GetName(), Unmatched, Stats.Meshes - MeshesBefore, Stats.Textures - TexturesBefore,
-		FPlatformTime::Seconds() - T0, Stats.Seconds);
-	return Replaced;
-}
-
-void UAshAssetSubsystem::OnLevelAdded(ULevel* Level, UWorld* World)
-{
-	if (World && World->GetGameInstance() == GetGameInstance()) ReplaceImportedMeshes(Level);
-}
-
-static FAutoConsoleCommandWithWorld GAshRuntimeMeshesCmd(TEXT("Ash.RuntimeMeshes"),
-	TEXT("Replace every converted original mesh in the loaded levels with one built at runtime from the player's files"),
-	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W) {
-		if (UAshAssetSubsystem* A = UAshAssetSubsystem::Get(W))
-			for (ULevel* L : W->GetLevels()) A->ReplaceImportedMeshes(L);
-	}));
 
 // Ash.ConvertAll: build every model the records place, its textures and all the terrain, and log the cost. Used to size
 // the boot conversion (docs/architecture.md §3.2).

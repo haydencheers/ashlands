@@ -14,9 +14,6 @@ namespace ash::esm { struct MergedCell; struct CellRef; struct BaseObject; struc
 
 struct ASHRUNTIME_API FAshCellBuilder
 {
-	// True when the game builds cells itself, the default. -AshImportedCells streams the importer's levels instead
-	// (kept for comparison until the converter is retired).
-	static bool Enabled();
 	// The record database the game loaded (null before the scripts subsystem has started).
 	static const ash::esm::WorldDatabase* Records();
 

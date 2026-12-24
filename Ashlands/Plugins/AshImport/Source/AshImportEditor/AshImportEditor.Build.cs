@@ -13,16 +13,7 @@ public class AshImportEditor : ModuleRules
 			"CoreUObject",
 			"Engine",
 			"UnrealEd",
-			"AssetRegistry",
-			"AshRuntime",
-			"AssetTools",
-			"AnimationCore",
-			"SkeletalMeshDescription",
-			"SkeletalMeshUtilitiesCommon",
-			"MeshDescription",
-			"StaticMeshDescription",
 			"MaterialEditor",
-			"AshFormats",
 		});
 	}
 }

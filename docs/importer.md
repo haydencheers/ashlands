@@ -19,7 +19,7 @@ This guide covers how original game data becomes Unreal assets and levels. The f
 Headless (recommended). From PowerShell, because Git Bash rewrites `/Game/...` arguments into Windows paths:
 
 ```powershell
-& "C:\Users\macis\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "C:\Users\macis\morrowind-remastered\Ashlands\Ashlands.uproject" -run=AshImport -Exterior=-3,-10,-1,-8 -unattended -nosplash
+& "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\Ashlands\Ashlands.uproject" -run=AshImport -Exterior=-3,-10,-1,-8 -unattended -nosplash
 ```
 
 | Argument | Effect |
@@ -45,7 +45,7 @@ Re-importing overwrites assets. Seyda Neen (3×3 cells) takes about 18 s and giv
 **Automated visual check.** Run the game on a level, script the camera, and save a screenshot:
 
 ```powershell
-& "C:\Users\macis\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe" "C:\Users\macis\morrowind-remastered\Ashlands\Ashlands.uproject" /Game/Morrowind/Maps/Exterior_m3_m10_m1_m8 -game -windowed -ResX=1280 -ResY=720 -ExecCmds="Ash.Delay 15 Ash.Goto -12900 97297 450 -5 0, Ash.Delay 40 Ash.Probe, Ash.Shot 45 C:/temp/shot.png quit"
+& "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe" "$PWD\Ashlands\Ashlands.uproject" /Game/Morrowind/Maps/Exterior_m3_m10_m1_m8 -game -windowed -ResX=1280 -ResY=720 -ExecCmds="Ash.Delay 15 Ash.Goto -12900 97297 450 -5 0, Ash.Delay 40 Ash.Probe, Ash.Shot 45 C:/temp/shot.png quit"
 ```
 
 `Ash.Probe` logs the actor, mesh asset and materials under the screen centre (in `Saved/Logs/Ashlands.log`). It is how the cyan boxes were traced to `editormarker_box_01` (§6).

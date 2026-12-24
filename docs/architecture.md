@@ -121,3 +121,12 @@ Agreed on 2026-12-24: plugin loading is planned in, after the game itself is com
 - **Not supported:** mods that need the original engine's script extender (MWSE) or OpenMW-only features (Lua scripts, `.omwaddon`).
 - **Saves** record the mods that were loaded, and warn when they change.
 - **Open question:** Ashlands changes the rules (Remastered ruleset, PLAN.md §5) and will change engine behaviour further. If classic plugins come to depend on behaviour we no longer have, plugin support may be dropped rather than half-kept. The same question applies to how remaster archives are distributed: an archive is cooked for one engine version, so packs (ours and modders') need a versioning and update plan before any are shared. Decide both once the B milestones are done.
+
+## 9. The repository may become public
+
+Noted 2026-12-24. Keep it publishable at all times:
+
+- No original game files, nothing converted or derived from them (`Content/Morrowind/`, caches, screenshots of game data, quoted dialogue or script text beyond the few words needed to identify a record).
+- No personal paths, tokens or keys. Scripts and docs find Unreal through `UE_ROOT`, else `%USERPROFILE%\Epic Games\UE_5.9`.
+- Still to decide before publishing: a licence, and whether the commit history's author address should be public.
+- The game runs from the same build path whether public or not: assets are built in the game from the player's files (§3), never with the editor's converter.

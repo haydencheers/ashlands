@@ -17,7 +17,8 @@ param(
     [string]$Extra = ""       # more command-line arguments, e.g. "-Data=D:/Other/Data Files"
 )
 
-$Engine = "C:\Users\macis\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe"
+$UeRoot = if ($env:UE_ROOT) { $env:UE_ROOT } else { "$env:USERPROFILE\Epic Games\UE_5.9" }
+$Engine = "$UeRoot\Engine\Binaries\Win64\UnrealEditor.exe"
 $Project = Join-Path $PSScriptRoot "Ashlands\Ashlands.uproject"
 $Map = "/Game/Morrowind/Maps/World/World"
 if ($Interior) {

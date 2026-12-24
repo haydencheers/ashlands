@@ -51,11 +51,11 @@ Other `esmdump` commands:
 `Ashlands/` is the UE 5.9 project. The `AshImport` plugin compiles the same AshFormats sources and imports cells, terrain, meshes, textures and lights into levels. See [docs/importer.md](docs/importer.md) for usage, every conversion decision, known gaps and a review checklist.
 
 ```powershell
-& "C:\Users\macis\Epic Games\UE_5.9\Engine\Build\BatchFiles\Build.bat" AshlandsEditor Win64 Development -Project="C:\Users\macis\morrowind-remastered\Ashlands\Ashlands.uproject" -WaitMutex
+& "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Build\BatchFiles\Build.bat" AshlandsEditor Win64 Development -Project="$PWD\Ashlands\Ashlands.uproject" -WaitMutex
 ```
 
 ```powershell
-& "C:\Users\macis\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "C:\Users\macis\morrowind-remastered\Ashlands\Ashlands.uproject" -run=AshImport -Exterior=-3,-10,-1,-8 -unattended -nosplash
+& "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\Ashlands\Ashlands.uproject" -run=AshImport -Exterior=-3,-10,-1,-8 -unattended -nosplash
 ```
 
 Imported assets go to `Ashlands/Content/Morrowind/`. They are derived from the original game files, so they are git-ignored and must never be distributed.

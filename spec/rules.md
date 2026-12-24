@@ -59,3 +59,22 @@ No to-hit roll: every swing that reaches its target connects. `swing` (0..1) is 
 - Fine paid to a guard = the bounty (I). Jail = ⌈bounty / `iDaysinPrisonMod` (100)⌉ days, at least 1 for any bounty (I).
 - A witness reports when it is an NPC with AIDT alarm ≥ 50 (`kWitnessAlarm`, I); creatures never report. Guards have alarm 100.
 - `iCrimeThreshold` (1000), `iCrimeThresholdMultiplier` (10), `fCrimeGoldDiscountMult` (0.5) and `fCrimeGoldTurnInMult` (0.9) exist but are not used yet.
+
+## 7. Social rules (`ash/social`)
+
+Numbers come from GMSTs where one exists. Unless marked otherwise the formulas are ours (I), written from the data and
+public knowledge of the original.
+
+- **Rank Requirement** (dialogue function): 0 neither, 1 skills and attributes, 2 faction reputation, 3 both, for the
+  next rank. One favoured skill at the higher figure and two at the lower.
+- **Disposition**: record value and changes; +fDispRaceMod for the same race; personality against
+  fDispPersonalityBase; faction reaction scaled by rank (fDispFaction*); less for a bounty or a drawn weapon.
+- **Refusal topics** ("Service Refusal", "Info Refusal"): the disposition on a line is a ceiling, not a minimum.
+- **Barter**: mercantile, personality, luck, fatigue and disposition against the merchant's; buying is never cheaper
+  than selling. A merchant sells what they carry and what lies in containers they own; their gold refills after a day.
+- **Training**: skill x iTrainingMod before haggling; one point, two hours; never past the trainer or the governing
+  attribute.
+- **Travel**: distance / fTravelMult gold and distance / fTravelTimeMult hours; guild guides fMagesGuildTravel, no time.
+- **Persuasion**: chance from speechcraft (bribes: mercantile), personality, luck and level on both sides.
+- **Levels** (remastered, PLAN.md §5): one attribute point per two skill points in the skills it governs, as they are
+  gained; a level is taken on rest after iLevelUpTotal major or minor increases and adds Luck +1 and health.

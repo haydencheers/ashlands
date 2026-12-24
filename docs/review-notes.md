@@ -1,5 +1,40 @@
 # Review notes
 
+## Factions and services (2026-12-25)
+
+Talking to someone now shows **Persuade**, **Barter**, **Training** and **Travel** buttons when they offer them.
+**T** rests (beds too). Guilds can be joined and ranked up in, and dialogue knows your rank.
+
+One choice to check: levelling follows PLAN.md §5, so there is no attribute picker. An attribute rises by 1 for every
+2 points gained in its skills, and each level adds Luck +1. The "2" is my number.
+
+### Test list
+
+Run `.\launch-test.ps1` and use the mouse. To give yourself money, open the console (`) and type `Ash.Give gold_001 500`.
+
+| # | Do this | Expect | Checked by me |
+|---|---|---|---|
+| 1 | Seyda Neen, Arrille's Tradehouse: talk, **Barter**, buy a scroll | Item moves to you, your gold falls, theirs rises | Yes (console) |
+| 2 | Sell him something (a weapon or potion) | It moves to him, you get gold | Yes (console) |
+| 3 | **Persuade**: Admire, then Bribe 10 a few times | Success or failure line, disposition changes | Failures only |
+| 4 | Persuade: Taunt someone until disposition is very low | They may attack you; no bounty for defending | **No** |
+| 5 | Seyda Neen silt strider (Darvame Hleran): **Travel** to Balmora | You arrive on the Balmora platform, hours pass, gold paid | Yes |
+| 6 | Balmora, Guild of Fighters: ask Eydis Fire-Eye to **join** | "You have joined", greeting then calls you Associate | Yes |
+| 7 | Ask Eydis about **advancement** | Refused until you have done duties | Yes |
+| 8 | Do a Fighters Guild duty, then ask to advance | Promotion, "%PCRank" text reads correctly | **No** |
+| 9 | Hasphat Antabolis downstairs: **Training** | One skill point, two hours pass | Yes |
+| 10 | A Mages Guild guide: **Travel** | Arrive inside the other guild, no time passes | Yes (Balmora to Ald-ruhn) |
+| 11 | Press **T**, rest 8 hours | Clock moves, health and magicka return | Menu yes, key **no** |
+| 12 | Use a bed | The rest menu opens | **No** |
+| 13 | Raise major skills 10 times (fight, or `Ash.Skill 5 12`), rest | "You are now level 2" | Yes (console) |
+| 14 | F5 after joining and buying, then F9 | Rank, gold, level and stock are kept | Yes (console) |
+| 15 | Talk to people around Seyda Neen and Balmora | Greetings are sensible (disposition is now calculated) | **No** |
+
+"Console" means I drove it with console commands and read the log and screenshots; I did not click with the mouse.
+
+Not done: spells, enchanting and repair services; reputation affecting disposition; expulsion for crimes against your
+own guild; no-sleep areas and rest interruptions; followers travelling with you.
+
 ## Saved games (2026-12-25)
 
 F5 saves, F9 loads, and dying loads your newest save. The game also saves by itself every 5 minutes of play and a

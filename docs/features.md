@@ -85,7 +85,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | PGRD path grids | missing | 1,386 grids, 53,771 points | Not decoded |
 | SSCR start scripts | missing | 4 (TR 3, BM 1) | Not decoded |
 | NPC_/CREA AI packages other than AI_W (AI_T, AI_F, AI_E, AI_A, CNDT) | parsed | 149+100+1 | Read as raw; not decoded into packages |
-| NPC_ travel destinations (DODT) | missing | 117 destinations, 38 NPCs | |
+| NPC_ travel destinations (DODT) | done | 117 destinations, 38 NPCs | |
 | CREA flags (biped, walks, swims, flies, respawn, weapon and shield) | parsed | 432 CREA | Flying/swimming used by the importer only; rest unestablished (inventory §7) |
 | Leaving original files untouched; no converted originals shipped | n/a | | Architecture rule, not a game feature: architecture.md §1, §5 (leak gate) |
 
@@ -384,7 +384,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Journal (J), inventory (I/Tab) | done | | |
 | Quick save/load | done | | F5 / F9 |
 | Quick keys 1–10; assigning; previous/next weapon and spell | missing | | |
-| Rest key and menu | missing | | |
+| Rest key and menu | done | | T, and beds (ShowRestMenu) |
 | Screenshot | partial | | Dev command `Ash.Shot` only |
 | Controller support and key rebinding | missing | | PLAN.md §5 wants controller-first |
 | Camera modes: 1st person, 3rd person, vanity, preview | partial | | First person only |
@@ -398,11 +398,11 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Equip limits: two-handed blocks shield, beasts and footwear/helmets, broken items | missing | | |
 | Equip sounds | missing | | |
 | Using items: potions, ingredients, books, scrolls, tools, soul gems | partial | | Books read; nothing else |
-| Resting and waiting, where allowed (not illegal cells, enemies, air, water) | missing | 717 no-sleep cells | |
+| Resting and waiting, where allowed (not illegal cells, enemies, air, water) | partial | 717 no-sleep cells | Refused only with enemies fighting you |
 | Rest interruption by region sleep creature | missing | 13 regions | |
 | Sleeping restores health, magicka, fatigue | missing | | |
-| Level-up on rest after enough skill increases | missing | | |
-| Travel services (strider, boat, guild guide, expansion transports); time and followers | missing | 38 NPCs, 117 destinations | |
+| Level-up on rest after enough skill increases | done | | Taken on waking; T rests |
+| Travel services (strider, boat, guild guide, expansion transports); time and followers | partial | 38 NPCs, 117 destinations | Fare and hours; followers not brought |
 | GetPCInJail, GetPCTraveling, GetPCSleep | missing | ×2 (BM) / ×2 (BM) / ×14 | |
 | Disable/enable player controls, fighting, jumping, looking, magic, view switch | done | ×22 / ×21 … | `FControls` (AshCharacter) |
 | Force run/sneak/jump/move-jump and their Clear/Get | missing | ForceRun ×2, ForceSneak ×12, ClearForceSneak ×23 | Others ×0 |
@@ -429,18 +429,18 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Other skill uses (magic schools, Security, Sneak, Athletics, Acrobatics…) | missing | | Need their systems |
 | Skill increase message; level progress counter | done | | "Your Long Blade skill increased to …" |
 | Level-up with attribute choice and multipliers | n/a | | Remastered: attribute gains from skill use, no multipliers (PLAN.md §5) |
-| Remastered level-up (attribute gains from skill use, perks) | missing | | Design pending |
-| Skill training by NPCs | missing | 308 trainers | |
+| Remastered level-up (attribute gains from skill use, perks) | partial | | Attributes +1 per 2 skill points in their skills, Luck +1 per level (ratio provisional); no perks yet |
+| Skill training by NPCs | done | 308 trainers | Top three skills; capped by the trainer and the governing attribute |
 | Skill books raise a skill on first read | missing | 144 | |
 | Races: base attributes, skill bonuses, height/weight | done | 10 RACE | |
 | Racial and birthsign spells, abilities, powers take effect | missing | | Recorded only; needs magic |
 | Classes: preset | done | 21 playable | |
 | Custom class; class by questions | missing | | Questions need fallback texts |
 | Birthsigns (13) | partial | 13 | Chosen; grant nothing yet |
-| Reputation: rises with promotions and quests; capped; affects disposition | missing | ModReputation ×236, condition ×47 | |
-| Faction membership, rank, faction reputation, promotion thresholds | missing | ModPCFacRep ×576, PCRaiseRank ×115 | FACT decoded; no player membership |
-| Disposition from race, faction, reputation, personality, crime, clothing, persuasion | partial | 9,419 INFO filter | Record value + script changes; no modifiers |
-| Expulsion and PCClearExpelled | missing | PcExpelled ×419, PCClearExpelled ×28 | |
+| Reputation: rises with promotions and quests; capped; affects disposition | partial | ModReputation x236, condition x47 | Kept and tested by dialogue; not yet capped or applied to disposition |
+| Faction membership, rank, faction reputation, promotion thresholds | done | ModPCFacRep x576, PCRaiseRank x115 | |
+| Disposition from race, faction, reputation, personality, crime, clothing, persuasion | partial | 9,419 INFO filter | Race, faction, personality, bounty, drawn weapon, persuasion; no reputation or clothing |
+| Expulsion and PCClearExpelled | done | PcExpelled x419, PCClearExpelled x28 | Script functions; crimes against your own faction do not expel yet |
 | Vampirism: disease to vampire, clans, sun damage, hostility, PcVampire | missing | PcVampire ×205, VampClan in 75 conditions | PCVampire global is set by content scripts |
 | Werewolf (BM) | missing | | See §18 |
 | Corprus progression, immunity | missing | PcCorprus ×16 | |

@@ -217,6 +217,16 @@ FString FAshCellBuilder::UrlCell(const UWorld* World)
 	return World ? FString(World->URL.GetOption(TEXT("AshCell="), TEXT(""))) : FString();
 }
 
+FString FAshCellBuilder::InteriorName(const UWorld* World)
+{
+	const FString Safe = UrlCell(World);
+	const ash::esm::WorldDatabase* Db = Records();
+	if (!Safe.IsEmpty() && Db)
+		for (const auto& [Key, Cell] : Db->interiors())
+			if (CellsSafePath(CellsFromUtf8(Cell.header.name)) == Safe) return CellsFromUtf8(Cell.header.name);
+	return FString();
+}
+
 void FAshCellBuilder::OpenMap(const UObject* Context, const FString& Map)
 {
 	FString Path = Map, Options;

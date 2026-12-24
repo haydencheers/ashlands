@@ -32,6 +32,8 @@ struct ASHRUNTIME_API FAshCellBuilder
 	static void BuildFromUrl(UWorld* World);
 	// The cell the world was built from (file-safe name), or empty.
 	static FString UrlCell(const UWorld* World);
+	// The interior's own name (as in the records), or empty outdoors.
+	static FString InteriorName(const UWorld* World);
 	// OpenLevel for a map that may carry "?options".
 	static void OpenMap(const UObject* Context, const FString& Map);
 	// What to open to start the current place again.

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AshNav.h"
 #include "Components/ActorComponent.h"
 #include "AshWanderComponent.generated.h"
 
@@ -84,4 +85,5 @@ private:
 	float PackageTime = 0.f;     // Follow: seconds left (0: forever)
 	bool bPackageDone = false;
 	float SlipTime = 0.f;
+	FAshPath Path;
 };

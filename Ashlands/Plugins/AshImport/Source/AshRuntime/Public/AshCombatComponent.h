@@ -7,6 +7,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AshNav.h"
 #include "Components/ActorComponent.h"
 
 #include "AshCombatComponent.generated.h"
@@ -112,4 +113,5 @@ private:
 	bool bDead = false;
 	UObject* Playing = nullptr;
 	float ScanTimer = 0.f;
+	FAshPath Path;
 };

@@ -1,6 +1,11 @@
 #include "AshWanderComponent.h"
 
 #include "AshActors.h"
+#include "AshReference.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "UObject/UObjectIterator.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -123,17 +128,24 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	if (Package == EPackage::Follow && Other.IsValid()) Target = Other->GetActorLocation();
 	if (PackageWaits()) { StartIdle(false); return; }
 	FVector Loc = Owner->GetActorLocation();
-	FVector ToTarget = Target - Loc;
+	if (Package == EPackage::Travel || Package == EPackage::Escort) Target = Dest;
+	const float Remaining = float(FVector::Dist2D(Target, Loc));
+	// Random walks go straight; errands follow the pathgrid.
+	const FVector Steer = Package == EPackage::Wander ? Target
+		: Path.Next(Owner, Target, Package == EPackage::Follow ? Other.Get() : nullptr, DeltaTime);
+	FVector ToTarget = Steer - Loc;
 	ToTarget.Z = 0.f;
-	const float Remaining = float(ToTarget.Size());
+	const float Ahead = FMath::Max(1.f, float(ToTarget.Size()));
 	const float Speed = WalkSpeed * float(Owner->GetActorScale3D().Z);
 	const float Arrive = Package == EPackage::Follow ? FollowDistance : FMath::Max(10.f, Speed * DeltaTime);
-	if (Remaining < Arrive)
+	// Under or over the goal is not there yet, while there is still a way to walk.
+	const bool bDeckAway = Package != EPackage::Wander && !Path.IsDirect() && FMath::Abs(float(Loc.Z - Target.Z)) > 170.f && FVector::Dist2D(Steer, Loc) > 20.f;
+	if (Remaining < Arrive && !bDeckAway)
 	{
 		if (Package == EPackage::Travel || Package == EPackage::Escort)
 		{
 			bPackageDone = true;
-			// Above or below the destination (another deck: no pathfinding yet): settle on the destination's floor.
+			// Above or below the destination (another deck and no way there): settle on the destination's floor.
 			if (FMath::Abs(float(Loc.Z) - FootOffset - float(Dest.Z)) > 100.f)
 				if (const TOptional<float> DG = GroundBelow(Dest)) Owner->SetActorLocation(FVector(Dest.X, Dest.Y, *DG + FootOffset));
 		}
@@ -162,7 +174,7 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	}
 	if (FMath::Abs(Delta) > 60.f) { State = EState::Turn; return; }
 
-	const FVector Dir = ToTarget / Remaining;
+	const FVector Dir = ToTarget / Ahead;
 	const FVector Next = Loc + Dir * Speed * DeltaTime;
 	// Blocked: a wall at knee-to-chest height ahead, or no ground, or a step of more than 45 cm, or deep water.
 	FHitResult Hit;
@@ -206,6 +218,7 @@ void UAshWanderComponent::AiTravel(const FVector& InDest)
 	bPackageDone = false;
 	Other.Reset();
 	SlipTime = 0.f;
+	Path.Reset();
 	StartIdle(false);
 	Timer = 0.f;
 	UE_LOG(LogAshWander, Display, TEXT("%s travels to %s (from %s; tick %d, mesh %d, walk %d, speed %.0f)"), *GetOwner()->GetActorNameOrLabel(), *Dest.ToCompactString(),
@@ -224,6 +237,7 @@ void UAshWanderComponent::AiFollow(AActor* Who, float DurationSeconds)
 	SetComponentTickEnabled(true);
 	Package = EPackage::Follow;
 	Other = Who;
+	Path.Reset();
 	PackageTime = DurationSeconds;
 	bPackageDone = false;
 	SlipTime = 0.f;
@@ -245,7 +259,7 @@ bool UAshWanderComponent::PackageStep()
 	{
 		if (!Other.IsValid()) return false;
 		Goal = Other->GetActorLocation();
-		if (FVector::Dist2D(Goal, GetOwner()->GetActorLocation()) < FollowDistance + 60.f) return false;
+		if (FVector::Dist2D(Goal, GetOwner()->GetActorLocation()) < FollowDistance + 60.f && FMath::Abs(float(Goal.Z - GetOwner()->GetActorLocation().Z)) <= 170.f) return false;
 	}
 	else
 	{
@@ -268,3 +282,29 @@ void UAshWanderComponent::Resume()
 	StartIdle(false);
 	SetComponentTickEnabled(true);
 }
+
+// Ash.Follow <id>: a loaded actor follows the player (tests of pathfinding).
+static FAutoConsoleCommandWithWorldAndArgs GAshFollowCmd(TEXT("Ash.Follow"), TEXT("Ash.Follow <id>: the actor follows the player"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		const APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+		if (!PC || !PC->GetPawn() || !A.Num()) return;
+		const FString Id = FString::Join(A, TEXT(" "));
+		for (TObjectIterator<UAshWanderComponent> It; It; ++It)
+			if (It->GetWorld() == W && It->GetOwner())
+				if (const UAshReferenceComponent* R = It->GetOwner()->FindComponentByClass<UAshReferenceComponent>(); R && R->BaseId.ToString().Equals(Id, ESearchCase::IgnoreCase))
+				{
+					It->AiFollow(PC->GetPawn(), 0.f);
+					UE_LOG(LogAshWander, Display, TEXT("%s follows from %s"), *Id, *It->GetOwner()->GetActorLocation().ToCompactString());
+					return;
+				}
+	}));
+// Ash.Who <id>: where an actor is.
+static FAutoConsoleCommandWithWorldAndArgs GAshWhoCmd(TEXT("Ash.Who"), TEXT("Ash.Who <id>: log where an actor is"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		const FString Id = FString::Join(A, TEXT(" "));
+		for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
+			if (It->GetWorld() == W && It->GetOwner() && It->BaseId.ToString().Equals(Id, ESearchCase::IgnoreCase))
+				UE_LOG(LogAshWander, Display, TEXT("%s is at %s"), *Id, *It->GetOwner()->GetActorLocation().ToCompactString());
+	}));

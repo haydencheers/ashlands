@@ -388,15 +388,17 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		default: break;
 	}
 
-	// Chase: run straight at the target; attack once in reach and facing it.
+	// Chase: run to the target, round what is in the way; attack once in reach and facing it.
 	const FVector Loc = Owner->GetActorLocation();
 	FVector To = T->GetActorLocation() - Loc;
 	To.Z = 0.f;
 	const float Dist = float(To.Size());
-	Face(T->GetActorLocation(), DeltaTime);
+	const FVector Steer = Path.Next(Owner, T->GetActorLocation(), T, DeltaTime);
+	const bool bInReach = Dist <= Reach() * 0.9f && FMath::Abs(float(T->GetActorLocation().Z - Loc.Z)) < 180.f;
+	Face(bInReach ? T->GetActorLocation() : Steer, DeltaTime);
 	const float Want = float(To.Rotation().Yaw) + ForwardYawOffset;
 	const bool bFacing = FMath::Abs(FMath::FindDeltaAngleDegrees(float(Owner->GetActorRotation().Yaw), Want)) < 30.f;
-	if (Dist <= Reach() * 0.9f)
+	if (bInReach)
 	{
 		if (bFacing) BeginAttack();
 		return;
@@ -405,8 +407,12 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	UObject* Move = Run ? Run.Get() : (Wc ? Wc->Walk.Get() : nullptr);
 	const float Speed = (Run ? RunSpeed : (Wc ? Wc->WalkSpeed : 150.f)) * float(Owner->GetActorScale3D().Z);
 	Play(Move, true);
-	const FVector Dir = To / FMath::Max(1.f, Dist);
-	const FVector Next = Loc + Dir * FMath::Min(Speed * DeltaTime, Dist - Reach() * 0.8f);
+	FVector Dir = Steer - Loc;
+	Dir.Z = 0.f;
+	const float Ahead = float(Dir.Size());
+	if (Ahead < 1.f) return;
+	Dir /= Ahead;
+	const FVector Next = Loc + Dir * FMath::Min(Speed * DeltaTime, Path.IsDirect() ? FMath::Max(0.f, Dist - Reach() * 0.8f) : Ahead);
 	if (!bFootMeasured) { if (const TOptional<float> G0 = GroundBelow(Loc)) { FootOffset = float(Loc.Z) - *G0; bFootMeasured = true; } }
 	const TOptional<float> G = GroundBelow(FVector(Next.X, Next.Y, Loc.Z));
 	const float Ground = float(Loc.Z) - FootOffset;

@@ -516,3 +516,13 @@ TEST(items_inventory_souls) {
     CHECK(!inv.removeSoul("golden saint"));
     CHECK_EQ(inv.count("misc_soulgem_grand"), 1);
 }
+
+TEST(items_inventory_stolen) {
+    ash::items::Inventory inv;
+    ash::items::StackState theirs;
+    theirs.owner = "arrille";
+    inv.add("cup", 1);
+    inv.add("cup", 2, theirs);
+    CHECK_EQ(inv.removeStolen(), 2);
+    CHECK_EQ(inv.count("cup"), 1);
+}

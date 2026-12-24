@@ -44,6 +44,9 @@ public:
 	void AttackPressed();
 	void AttackReleased();
 	void BlockPressed();
+	void SneakPressed() { SetSneaking(true); }
+	void SneakReleased() { SetSneaking(false); }
+	void SetSneaking(bool bSneak);
 	void BlockReleased();
 	bool IsFlying() const { return bDevFly; }
 	bool IsSwimming() const { return bSwimming; }

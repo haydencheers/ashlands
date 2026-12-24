@@ -454,7 +454,7 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		if (!P || !CS || CS->IsPlayerDead()) return;
 		BuildStats();
 		const float Dist = float(FVector::Dist(P->GetActorLocation(), Owner->GetActorLocation()));
-		if (Dist < SightRange && CS->WouldAttackPlayer(*Stats, Dist) && CanSee(P)) StartCombat(P);
+		if (Dist < SightRange && CS->WouldAttackPlayer(*Stats, Dist) && CS->Notices(Owner) && CanSee(P)) StartCombat(P);
 		return;
 	}
 

@@ -50,6 +50,8 @@ AAshPlayerCharacter::AAshPlayerCharacter()
 	M->MaxStepHeight = 45.f;  // the wander component's step limit too
 	M->SetWalkableFloorAngle(50.f);
 	M->BrakingDecelerationFlying = 4000.f;
+	M->GetNavAgentPropertiesRef().bCanCrouch = true;
+	M->SetCrouchedHalfHeight(62.f);
 }
 
 void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
@@ -71,6 +73,8 @@ void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::F, IE_Pressed, this, &AAshPlayerCharacter::ReadyWeaponPressed);
 	Input->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &AAshPlayerCharacter::AttackPressed);
 	Input->BindKey(EKeys::LeftMouseButton, IE_Released, this, &AAshPlayerCharacter::AttackReleased);
+	Input->BindKey(EKeys::LeftControl, IE_Pressed, this, &AAshPlayerCharacter::SneakPressed);
+	Input->BindKey(EKeys::LeftControl, IE_Released, this, &AAshPlayerCharacter::SneakReleased);
 	Input->BindKey(EKeys::RightMouseButton, IE_Pressed, this, &AAshPlayerCharacter::BlockPressed);
 	Input->BindKey(EKeys::RightMouseButton, IE_Released, this, &AAshPlayerCharacter::BlockReleased);
 	Input->BindKey(EKeys::I, IE_Pressed, this, &AAshPlayerCharacter::ToggleInventory);
@@ -230,6 +234,19 @@ void AAshPlayerCharacter::UpdateSwimming(FVector2D In, float InUp)
 	}
 }
 
+void AAshPlayerCharacter::SetSneaking(bool bSneak)
+{
+	if (bSneak) Crouch(); else UnCrouch();
+	if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(this)) C->bSneaking = bSneak;
+}
+
+static FAutoConsoleCommandWithWorldAndArgs GAshSneakCmd(TEXT("Ash.Sneak"), TEXT("Ash.Sneak 0|1"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+		if (AAshPlayerCharacter* P = PC ? Cast<AAshPlayerCharacter>(PC->GetPawn()) : nullptr) P->SetSneaking(!A.Num() || A[0] != TEXT("0"));
+	}));
+
 void AAshPlayerCharacter::BlockPressed()
 {
 	if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(this)) C->SetBlocking(true);
@@ -341,6 +358,7 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 	const FAshMagicMovement Magic = Mg ? Mg->Movement() : FAshMagicMovement();
 	if (Magic.bParalyzed) { In = FVector2D::ZeroVector; InUp = 0.f; }
 	M->MaxWalkSpeed = bRun ? RunSpeed : WalkSpeed;
+	M->MaxWalkSpeedCrouched = WalkSpeed * 0.6f;
 	M->JumpZVelocity = 450.f * Magic.Jump;
 	M->GravityScale = Magic.bSlowFall && M->Velocity.Z < 0.f ? 0.15f : 1.f;
 	UpdateSounds(DeltaTime);

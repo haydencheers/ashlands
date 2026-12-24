@@ -73,6 +73,16 @@ int32_t Inventory::remove(std::string_view id, int32_t count) {
     return removed / mult;
 }
 
+int32_t Inventory::removeStolen() {
+    int32_t n = 0;
+    for (size_t i = stacks_.size(); i-- > 0;)
+        if (!stacks_[i].state.owner.empty()) {
+            n += stacks_[i].count;
+            stacks_.erase(stacks_.begin() + ptrdiff_t(i));
+        }
+    return n;
+}
+
 bool Inventory::hasSoul(std::string_view creature) const {
     const std::string k = toLowerAscii(creature);
     for (const ItemStack& s : stacks_)

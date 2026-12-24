@@ -22,4 +22,10 @@ ASH_API int32_t jailDays(const esm::WorldDatabase& db, int32_t bounty);
 constexpr int32_t kWitnessAlarm = 50;
 ASH_API bool witnessReports(const Stats& witness);
 
+// Sneaking (Remastered, spec/rules.md): how close, in Unreal cm, someone must be to notice a sneaking player they
+// could see. Better sneaking shrinks it; so do being behind them and keeping still.
+ASH_API float noticeRange(int32_t sneak, int32_t agility, bool behind, bool moving);
+// Whether a pocket can be picked of this: worth and weight against skill.
+ASH_API bool canLift(int32_t sneak, int32_t agility, int32_t value, float weight);
+
 }  // namespace ash::combat

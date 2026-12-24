@@ -293,6 +293,12 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 			Sky->WeatherChances = Chances;
 		return true;
 	}
+	if (Is(TEXT("GetPCSneaking")))
+	{
+		const UAshCombatSubsystem* Cb = UAshCombatSubsystem::Get(W);
+		Out = Cb && Cb->bSneaking ? 1 : 0;
+		return true;
+	}
 	if (Is(TEXT("ShowMap"))) { State->MapMarks.Add(Text(0)); return true; }  // kept for the map screen
 	if (Is(TEXT("ClearInfoActor"))) return true;  // the journal does not list who said what
 	return false;

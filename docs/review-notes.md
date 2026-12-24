@@ -1,5 +1,15 @@
 # Review notes
 
+## Theft and sneaking (2026-12-25)
+
+Hold Left Ctrl to sneak. Activate someone while sneaking to go through their pockets.
+. Take something marked (owned) with someone watching: your bounty goes up and a guard comes.. Take something with nobody looking: nothing happens, but paying a later fine still removes it.. Sneak up behind someone and lift something cheap; try from the front to get caught.. Sneak up and strike: "Critical Damage".. Rest below level 15: no assassin.
+
+In my console tests: theft seen and fined, the stolen cup removed, pickpocketing from front and back. Not tried: the
+Left Ctrl key itself, how sneaking looks and feels, sneak attacks, owned containers, faction property.
+
+Known gaps: no sneak icon, so you cannot tell whether you are noticed; owned doors and beds are free to use.
+
 ## World script functions (2026-12-25)
 
 Scripts can now move people and things, place new ones, and change weather, factions and the like. These changes are

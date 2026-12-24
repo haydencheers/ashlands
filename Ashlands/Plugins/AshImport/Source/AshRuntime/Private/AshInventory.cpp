@@ -1,4 +1,7 @@
 #include "AshInventory.h"
+#include "ash/combat/Crime.h"
+#include "AshCharacter.h"
+#include "AshCombat.h"
 #include "AshMagic.h"
 
 #include "AshInventoryWindow.h"
@@ -85,12 +88,41 @@ bool UAshInventorySubsystem::IsContainer(const UAshReferenceComponent* R) const
 	return B && B->type == ash::esm::BaseType::Container;
 }
 
+FString UAshInventorySubsystem::TheftOwner(const UAshReferenceComponent* R) const
+{
+	if (!R) return FString();
+	const UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	if (S && !R->OwnerGlobal.IsNone())
+	{
+		const auto It = S->GlobalValues().find(InvUtf8(R->OwnerGlobal.ToString().ToLower()));
+		if (It != S->GlobalValues().end() && It->second != 0) return FString();  // a bed that has been rented, say
+	}
+	if (!R->Owner.IsNone()) return R->Owner == FName(TEXT("player")) ? FString() : R->Owner.ToString().ToLower();
+	if (R->Faction.IsNone()) return FString();
+	const UAshDialogueSubsystem* D = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>();
+	const FString Faction = R->Faction.ToString().ToLower();
+	return D && D->FactionRank(Faction) >= R->FactionRank ? FString() : Faction;
+}
+
+void UAshInventorySubsystem::Stolen(const FString& Id, int32 Count)
+{
+	int32 Value = 0;
+	if (const int32 Coins = ash::items::goldDenomination(InvUtf8(Id))) Value = Coins;
+	else if (const ash::esm::BaseObject* B = ItemRecord(Id))
+		Value = B->item ? B->item->value : B->light ? B->light->value : 0;
+	if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(GetGameInstance()->GetWorld()))
+		C->CommitCrime(uint8(ash::combat::Crime::Theft), nullptr, Value * Count);
+}
+
 bool UAshInventorySubsystem::PickUp(UAshReferenceComponent* R)
 {
 	if (!IsItem(R) || R->IsDisabled()) return false;
 	const FString Id = R->BaseId.ToString();
-	Player.add(InvUtf8(Id), 1);
+	ash::items::StackState State;
+	State.owner = InvUtf8(TheftOwner(R));
+	Player.add(InvUtf8(Id), 1, State);
 	R->SetDisabled(true);
+	if (!State.owner.empty()) Stolen(Id, 1);
 	// A scripted item keeps running from the inventory (while its reference is loaded), and the engine tells it it
 	// arrived through its OnPCAdd variable (I: public scripting knowledge; scripts reset it themselves).
 	if (!R->Script.IsNone())
@@ -110,6 +142,7 @@ bool UAshInventorySubsystem::PickUp(UAshReferenceComponent* R)
 void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 {
 	CloseWindow();
+	bPickpocket = false;
 	OpenHolder = R;
 	OpenHolderName = R ? DisplayName(R->BaseId.ToString()) : FString();
 	if (R && OpenHolderName.IsEmpty()) OpenHolderName = TEXT("Container");
@@ -169,8 +202,41 @@ void UAshInventorySubsystem::Move(bool bToPlayer, const FString& Id)
 	const std::string Key = InvUtf8(Id);
 	std::vector<ash::items::ItemStack> Moving;
 	for (const ash::items::ItemStack& S : From.stacks()) if (S.id == Key) Moving.push_back(S);
-	for (const ash::items::ItemStack& S : Moving) To.add(S.id, S.count, S.state, S.restocks);
+	if (bPickpocket)
+	{
+		if (!bToPlayer) return;  // nothing is slipped into pockets
+		UAshReferenceComponent* Victim = OpenHolder.Get();
+		const ash::esm::BaseObject* B = ItemRecord(Id);
+		// What they wear and wield stays on them (I).
+		if (B && (B->type == ash::esm::BaseType::Weapon || B->type == ash::esm::BaseType::Armor || B->type == ash::esm::BaseType::Clothing)) return;
+		UAshCombatSubsystem* C = UAshCombatSubsystem::Get(GetGameInstance()->GetWorld());
+		UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
+		if (!C || !Ch || !Victim || !Victim->GetOwner()) return;
+		int32 Count = 0;
+		for (const ash::items::ItemStack& S : Moving) Count += S.count;
+		const int32 Coins = ash::items::goldDenomination(Key);
+		const int32 Value = Coins ? Coins * Count : (B && B->item ? B->item->value : 0) * Count;
+		const float Weight = B && B->item ? B->item->weight * Count : 0.f;
+		if (!C->CanPickPocket(Victim->GetOwner(), Value, Weight))
+		{
+			CloseWindow();
+			C->CommitCrime(uint8(ash::combat::Crime::Pickpocket), Victim->GetOwner());
+			if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(TEXT("You were caught."));
+			return;
+		}
+		C->PracticeSneak(1.f);
+	}
+	const FString Owner = bToPlayer ? (bPickpocket ? OpenHolder->BaseId.ToString().ToLower() : TheftOwner(OpenHolder.Get())) : FString();
+	int32 Taken = 0;
+	for (const ash::items::ItemStack& S : Moving)
+	{
+		ash::items::StackState State = S.state;
+		if (!Owner.IsEmpty()) State.owner = InvUtf8(Owner);
+		To.add(S.id, S.count, State, S.restocks);
+		Taken += S.count;
+	}
 	From.remove(Key, From.count(Key));
+	if (!Owner.IsEmpty() && !bPickpocket) Stolen(Id, Taken);
 	UE_LOG(LogAshInventory, Display, TEXT("%s %s"), bToPlayer ? TEXT("Took") : TEXT("Put"), *DisplayName(Id));
 	Refresh();
 }
@@ -241,14 +307,27 @@ static FAutoConsoleCommandWithWorldAndArgs GAshOpenCmd(TEXT("Ash.Open"), TEXT("A
 		if (Found.Num()) I->OpenContainer(Found[0]);
 	}));
 
+void UAshInventorySubsystem::OpenPockets(UAshReferenceComponent* R)
+{
+	OpenContainer(R);
+	bPickpocket = true;
+}
+
 void UAshInventorySubsystem::TakeAll()
 {
-	if (!OpenHolder.IsValid()) return;
+	if (!OpenHolder.IsValid() || bPickpocket) return;
 	TArray<FString> Ids;
 	for (const ash::items::ItemStack& S : InventoryOf(OpenHolder.Get()).stacks()) Ids.AddUnique(InvFromUtf8(S.id));
 	for (const FString& Id : Ids) Move(true, Id);
 	CloseWindow();
 }
+
+// Ash.Take <item>: take one kind of item from the open container or pocket, as a click would (tests).
+static FAutoConsoleCommandWithWorldAndArgs GAshTakeCmd(TEXT("Ash.Take"), TEXT("Ash.Take <item>"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		if (UAshInventorySubsystem* I = UAshInventorySubsystem::Get(W); I && A.Num()) I->Take(A[0].ToLower());
+	}));
 
 static FAutoConsoleCommandWithWorld GAshTakeAllCmd(TEXT("Ash.TakeAll"), TEXT("Take everything from the open container"),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
@@ -276,6 +355,7 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 					if (const int32 Coins = ash::items::goldDenomination(InvUtf8(Id))) Text = FString::Printf(TEXT("%d Gold"), Coins);
 					else Text += FString::Printf(TEXT("\nWeight %.1f   Value %d"), Wt, Val);
 				}
+			if ((IsItem(R) || IsContainer(R)) && !TheftOwner(R).IsEmpty()) Text += TEXT("\n(owned)");
 		}
 		else if (UAshDoorComponent* D = Travel ? Travel->FindDoor(PC) : nullptr)
 			Text = D->DestCellName.IsEmpty() ? FString(TEXT("Door")) : FString::Printf(TEXT("Door to %s"), *D->DestCellName);

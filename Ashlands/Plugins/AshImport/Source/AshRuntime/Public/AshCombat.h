@@ -91,6 +91,14 @@ public:
 	// The guard who came to arrest the player: dialogue's Alarmed condition is true for him.
 	bool IsArresting(const AActor* A) const { return A && Arresting.Get() == A; }
 
+	// ---- Sneaking ----
+	bool bSneaking = false;
+	// Whether this actor notices the player: always unless sneaking; then by distance, facing and skill.
+	bool Notices(const AActor* Who) const;
+	// The victim has not noticed and the player's skill is up to it.
+	bool CanPickPocket(const AActor* Victim, int32 Value, float Weight) const;
+	void PracticeSneak(float Uses);
+
 	// ---- Crime ----
 	int32 Bounty = 0;
 	// Commit a crime against a victim (null: none). Witnessed crimes add to the bounty; a victim and witnessing
@@ -119,6 +127,7 @@ private:
 	TSet<FString> JustDied;           // reference keys that died this frame (OnDeath)
 	TSet<FString> JustDiedNext;
 	TSet<FString> JustHit, JustHitNext;  // "reference key|weapon"
+	float SneakTime = 0.f;
 	float EnemyBarTime = 0.f;
 	TWeakObjectPtr<UAshCombatComponent> LastEnemy;
 	TWeakObjectPtr<AActor> Arresting; // the guard coming to arrest the player

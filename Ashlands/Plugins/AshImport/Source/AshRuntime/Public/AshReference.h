@@ -21,6 +21,9 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ash") FString Cell;      // interior name, or "x,y" for exteriors
 	UPROPERTY(EditAnywhere, Category = "Ash") int32 RefNum = 0;  // FRMR
 	UPROPERTY(EditAnywhere, Category = "Ash") bool bPersistent = false;
+	UPROPERTY(EditAnywhere, Category = "Ash") FName Faction;     // CNAM: the faction that owns it, lower case
+	UPROPERTY(EditAnywhere, Category = "Ash") int32 FactionRank = 0;  // INDX: the rank from which members may use it
+	UPROPERTY(EditAnywhere, Category = "Ash") FName OwnerGlobal; // BNAM: free to use while this global is not 0
 	UPROPERTY(EditAnywhere, Category = "Ash") FName Owner;       // ANAM: the NPC who owns it, lower case; None if nobody
 
 	// The key that identifies this reference across cell loads and saves.

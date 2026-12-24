@@ -273,6 +273,11 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 	if (bToPlayer) { PlayerTakeHit(From, Final, FatigueDamage); return; }
 
 	const bool bFromPlayer = From == ThePlayer(W);
+	if (bFromPlayer && bSneaking && !Victim->IsFighting() && !Notices(To))
+	{
+		Damage *= 4.f;  // fCombatCriticalStrikeMult (spec/rules.md)
+		if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(TEXT("Critical Damage"));
+	}
 	// Attacking someone who was not fighting the player is assault (crime: §10.12).
 	if (bFromPlayer && !Victim->IsFighting() && !Victim->bCreature) CommitCrime(uint8(ash::combat::Crime::Assault), To);
 	const bool bKilled = Victim->TakeHit(From, Final, FatigueDamage, bKnockdown);
@@ -674,6 +679,54 @@ void UAshCombatSubsystem::Provoke(AActor* Who)
 	if (C && PC && PC->GetPawn()) C->StartCombat(PC->GetPawn());
 }
 
+namespace
+{
+int32 FightSneakIndex()
+{
+	for (int32 I = 0; I < ash::character::kSkillCount; ++I)
+		if (FCStringAnsi::Stricmp(std::string(ash::character::skillName(I)).c_str(), "Sneak") == 0) return I;
+	return -1;
+}
+}  // namespace
+
+bool UAshCombatSubsystem::Notices(const AActor* Who) const
+{
+	UWorld* W = GetGameInstance()->GetWorld();
+	const APawn* P = ThePlayer(W);
+	if (!bSneaking || !Who || !P) return true;
+	const UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
+	if (!Ch) return true;
+	const ash::character::Character& Pc = const_cast<UAshCharacterSubsystem*>(Ch)->Pc();
+	const int32 Skill = FightSneakIndex();
+	const FVector To = P->GetActorLocation() - Who->GetActorLocation();
+	// Actors face their +y (the mesh), a quarter turn from the actor's yaw.
+	const FVector Facing = FRotator(0.f, Who->GetActorRotation().Yaw - 90.f, 0.f).Vector();
+	const bool bBehind = FVector::DotProduct(Facing, To.GetSafeNormal2D()) < 0.f;
+	return To.Size() <= ash::combat::noticeRange(Skill >= 0 ? Pc.skills[Skill] : 0, Pc.attributes[3], bBehind, P->GetVelocity().Size2D() > 20.f);
+}
+
+bool UAshCombatSubsystem::CanPickPocket(const AActor* Victim, int32 Value, float Weight) const
+{
+	const UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
+	if (!Ch) return false;
+	// A hand in a pocket is noticed by whoever is facing the thief; from behind, only skill and the goods matter.
+	const APawn* P = ThePlayer(GetGameInstance()->GetWorld());
+	if (!P || !Victim) return false;
+	const FVector Facing = FRotator(0.f, Victim->GetActorRotation().Yaw - 90.f, 0.f).Vector();
+	const bool bNoticed = FVector::DotProduct(Facing, (P->GetActorLocation() - Victim->GetActorLocation()).GetSafeNormal2D()) >= 0.f;
+	UE_LOG(LogAshFight, Display, TEXT("Pickpocket: %s, value %d, weight %.1f"), bNoticed ? TEXT("noticed") : TEXT("unnoticed"), Value, Weight);
+	if (bNoticed) return false;
+	const ash::character::Character& Pc = const_cast<UAshCharacterSubsystem*>(Ch)->Pc();
+	const int32 Skill = FightSneakIndex();
+	return ash::combat::canLift(Skill >= 0 ? Pc.skills[Skill] : 0, Pc.attributes[3], Value, Weight);
+}
+
+void UAshCombatSubsystem::PracticeSneak(float Uses)
+{
+	const int32 Skill = FightSneakIndex();
+	if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>(); Ch && Skill >= 0) Ch->UseSkill(Skill, Uses);
+}
+
 void UAshCombatSubsystem::CommitCrime(uint8 Crime, AActor* Victim, int32 StolenValue)
 {
 	UWorld* W = GetGameInstance()->GetWorld();
@@ -692,7 +745,7 @@ void UAshCombatSubsystem::CommitCrime(uint8 Crime, AActor* Victim, int32 StolenV
 		FCollisionQueryParams Q(SCENE_QUERY_STAT(AshWitness), false, C->GetOwner());
 		Q.AddIgnoredActor(P);
 		const bool bSees = C->GetOwner() == Victim || !W->LineTraceSingleByChannel(Hit, C->GetOwner()->GetActorLocation() + FVector(0, 0, 60), P->GetActorLocation(), ECC_Visibility, Q);
-		if (!bSees || !ash::combat::witnessReports(C->GetStats())) continue;
+		if (!bSees || (C->GetOwner() != Victim && !Notices(C->GetOwner())) || !ash::combat::witnessReports(C->GetStats())) continue;
 		bSeen = true;
 		// Guards who witness an assault or murder fight; others may too (Fight, I).
 		if ((Crime == uint8(ash::combat::Crime::Assault) || Crime == uint8(ash::combat::Crime::Murder)) && C->GetStats().ai.alarm >= 100 && C->GetOwner() != Victim)
@@ -708,7 +761,8 @@ void UAshCombatSubsystem::PayFine(bool bKeepStolen)
 {
 	// The gold itself: the guards' result scripts take it (Player->RemoveItem gold_001 ..., O), so not again here.
 	UE_LOG(LogAshFight, Display, TEXT("Fine settled (bounty %d)%s"), Bounty, bKeepStolen ? TEXT(" (keeping stolen goods)") : TEXT(""));
-	// Stolen goods: ownership is not tracked on the player's items yet (later), so nothing is taken.
+	if (!bKeepStolen)
+		if (UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>()) Inv->PlayerInventory().removeStolen();
 	Bounty = 0;
 	Arresting.Reset();
 	for (UAshCombatComponent* C : UAshCombatComponent::All(GetGameInstance()->GetWorld()))
@@ -809,6 +863,22 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 	UWorld* W = GetGameInstance()->GetWorld();
 	if (!W || !W->HasBegunPlay() || !ThePlayer(W)) return;
 	EnsureHud();
+	// Sneaking past someone who has not noticed is practice.
+	if (bSneaking)
+	{
+		SneakTime += DeltaTime;
+		if (SneakTime > 4.f)
+		{
+			SneakTime = 0.f;
+			const APawn* P = ThePlayer(GetGameInstance()->GetWorld());
+			for (UAshCombatComponent* C : UAshCombatComponent::All(GetGameInstance()->GetWorld()))
+				if (P && !C->IsDead() && !C->IsFighting() && FVector::Dist(C->GetOwner()->GetActorLocation(), P->GetActorLocation()) < 1000.f && !Notices(C->GetOwner()))
+				{
+					PracticeSneak(1.f);
+					break;
+				}
+		}
+	}
 	JustHit = MoveTemp(JustHitNext);
 	JustHitNext.Reset();
 	JustDied = MoveTemp(JustDiedNext);

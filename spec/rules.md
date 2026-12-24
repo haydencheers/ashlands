@@ -110,3 +110,14 @@ Unless marked otherwise the rules are ours (I).
 - **Fleeing**: at once for Flee 90+ with Fight under 50; otherwise when health falls under Flee x 0.4 percent.
 - **Paths**: straight when the way is clear, otherwise over the cell's pathgrid (PGRD), grids joined at cell borders.
 
+
+## 10. Sneaking, theft and pockets (ours)
+
+- A sneaking player is noticed within `noticeRange`: 1500 cm, shrunk by Sneak and Agility/5 (to a seventh at 120),
+  times 0.15 from behind and 0.7 while still. Never less than 120 cm in front, 50 cm behind. Sight lines still apply.
+- A blow on someone who has not noticed and is not fighting does four times the damage.
+- Pockets: only from behind, and `value / 10 + weight x 5 <= Sneak + Agility / 4 - 10`. Weapons, armour and clothing
+  cannot be lifted. Failing is the pickpocket crime.
+- Taking an owned item, or from an owned container, is theft. Faction property is free to members of the rank.
+  Items so taken are marked stolen; paying the fine in full removes them.
+- The Tribunal assassins leave sleepers below level 15 alone (the original sends them from level 1).

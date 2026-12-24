@@ -30,20 +30,20 @@ This is the full list of features Ashlands needs to run the three masters, with 
 | 3. Rendering | 30 | 13 | 15 | 28 | 6 | Static world looks right; nothing animated inside models, no particles, sky bodies or spell effects |
 | 4. Animation | 15 | 18 | 0 | 29 | 0 | Idle, walk, turn and basic attacks play; no layering, first person, most groups or scripted animation |
 | 5. Physics and movement | 13 | 7 | 0 | 15 | 0 | Engine character controller; magic movement, drowning, projectiles and contact functions missing |
-| 6. Player | 11 | 9 | 0 | 19 | 1 | Walk, swim, use, equip and melee; no third person, sneak, rest, quick keys, travel or force functions |
+| 6. Player | 11 | 12 | 0 | 16 | 1 | Walk, swim, use, equip and melee; no third person, sneak, rest, quick keys, travel or force functions |
 | 7. Character and stats | 12 | 9 | 0 | 11 | 1 | Chargen, skills, levels, factions; no vampirism or werewolves |
-| 8. Combat | 9 | 10 | 0 | 16 | 2 | Melee, bows and thrown, blocking, fleeing, loot; no knockout, summons or sneak attacks |
+| 8. Combat | 10 | 10 | 0 | 15 | 2 | Melee, bows and thrown, blocking, fleeing, loot; no knockout, summons or sneak attacks |
 | 9. Magic | 44 | 15 | 0 | 43 | 0 | Casting, items, NPC casting and most effects; no summons, bound items, spellmaking, enchanting or spell visuals |
-| 10. AI | 5 | 17 | 0 | 17 | 1 | Wander, follow, escort, travel over pathgrids; no greetings, detection or door opening |
-| 11. Crime | 6 | 5 | 0 | 13 | 0 | Assault, murder, arrest, fines, jail; no theft, ownership, trespass, pickpocket or expulsion |
+| 10. AI | 5 | 18 | 0 | 16 | 1 | Wander, follow, escort, travel over pathgrids; no greetings, detection or door opening |
+| 11. Crime | 9 | 5 | 0 | 10 | 0 | Assault, murder, arrest, fines, jail; no theft, ownership, trespass, pickpocket or expulsion |
 | 12. Dialogue and journal | 26 | 10 | 0 | 22 | 1 | Conversations, journal, factions, persuasion and services work; some conditions and voice lines missing |
 | 13. Scripting | 47 | 16 | 0 | 32 | 4 | Language complete; 82% of calls hit implemented functions; magic, factions, movement families missing |
-| 14. Items and economy | 10 | 3 | 1 | 23 | 0 | Inventory, containers, pick-up and equip; no barter, condition, locks on containers, traps, repair |
-| 15. UI | 7 | 12 | 0 | 21 | 1 | Remaster windows for inventory, dialogue, journal, chargen, HUD; no main menu, map, magic, stats, services |
+| 14. Items and economy | 11 | 3 | 1 | 22 | 0 | Inventory, containers, pick-up and equip; no barter, condition, locks on containers, traps, repair |
+| 15. UI | 7 | 13 | 0 | 20 | 1 | Remaster windows for inventory, dialogue, journal, chargen, HUD; no main menu, map, magic, stats, services |
 | 16. Audio | 8 | 8 | 0 | 6 | 0 | SOUN, SoundGen, voices, loops, weather, music; no underwater filter or volume menu |
 | 17. Saves | 4 | 9 | 0 | 5 | 0 | Quick save, load and autosaves; references that move, AI state and a load menu missing |
 | 18. Expansions | 2 | 4 | 1 | 10 | 0 | Tribunal quest view and Solstheim; start scripts, werewolves, Mournhold sky and BM summons missing |
-| **Total** | **277** | **184** | **22** | **332** | **18** | |
+| **Total** | **282** | **189** | **22** | **322** | **18** | |
 
 Counts are rows in the tables below; a row can merge several checklist items or several script functions.
 
@@ -375,7 +375,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Feature | Status | Data use | Notes |
 |---|---|---|---|
 | Move, strafe, mouse look, jump, run (hold) | done | | `AshPlayer.cpp`; no project input mappings |
-| Sneak (toggle or hold), crouched stance, slower | missing | | |
+| Sneak (toggle or hold), crouched stance, slower | partial | | Hold Left Ctrl; no sneak animations in view |
 | Run/walk toggle, auto-run | missing | | |
 | Activate (E) | done | | Doors, people, items, containers |
 | Ready weapon (F), attack | done | | `AshCombat.cpp` |
@@ -390,7 +390,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Camera modes: 1st person, 3rd person, vanity, preview | partial | | First person only |
 | Script forces 1st/3rd person (PCForce1stPerson etc.) | missing | ×0 | |
 | Camera collides with world (NCC blocks only the camera) | missing | | |
-| Sneak detection; sneak icon when undetected | missing | | |
+| Sneak detection; sneak icon when undetected | partial | | Distance, facing, skill and movement; no icon |
 | Running costs fatigue; walking does not | partial | | Rule in `ash::combat`; not checked in play |
 | Encumbrance limit from Strength; Feather/Burden | missing | | |
 | Inventory: weight, value, condition, charge; categories | partial | | Weight and value; no condition, charge or categories |
@@ -412,7 +412,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Pick up items | done | | |
 | Drop items into the world; place items | missing | Drop ×6 | |
 | Dragging an item puts it in the inventory at once (scripts check then) | n/a | | Click-to-move UI; pick-up already adds at once |
-| GetPCRunning, GetPCSneaking, GetPCJumping | missing | ×0 / ×2 (TR) / ×0 | |
+| GetPCRunning, GetPCSneaking, GetPCJumping | partial | ×0 / ×2 (TR) / ×0 | GetPCSneaking |
 | WakeUpPC | missing | ×24 | |
 
 ## 7. Character and stats
@@ -470,7 +470,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Knockout at zero fatigue; hits on knocked-out actors | missing | OnKnockout ×5 | |
 | Paralysis freezes; attacks on paralysed actors | missing | | Needs magic |
 | Hand-to-hand damages fatigue unless knocked out or werewolf (WerewolfClawMult) | partial | | Fatigue first; no werewolf |
-| Sneak attacks and criticals with message | missing | | |
+| Sneak attacks and criticals with message | done | | Four times damage when unnoticed |
 | Ranged: bows and crossbows need ammo; thrown weapons | done | 17 bows, 3 crossbows, 40 thrown, 86 ammo |  |
 | Projectile damage = launcher + ammo; enchanted ammo | partial | | Ammunition enchantments do nothing |
 | Ammo recovery into the target's inventory | missing | | |
@@ -639,7 +639,7 @@ Effect numbers and counts are from inventory §5 (uses across SPEL, ENCH, ALCH, 
 | Idle chatter voice lines | missing | Voice DIAL 17 | |
 | Pathfinding on path grids; doors; around actors | partial | 1,386 PGRD | Grids; doors not opened, no crowd avoidance |
 | Actors open doors; followers follow through doors | missing | | |
-| Detection of a sneaking player (Sneak, Agility, Luck, distance, facing, sight, Chameleon, Invisibility) | missing | GetDetected ×13, Detected ×4 | |
+| Detection of a sneaking player (Sneak, Agility, Luck, distance, facing, sight, Chameleon, Invisibility) | partial | GetDetected ×13, Detected ×4 | No Chameleon or Invisibility yet; GetDetected missing |
 | Line of sight and eye level (GetLOS, GetLineOfSight) | missing | ×2 | |
 | Combat AI: target, approach, attack, spells, potions, strafing, flee, pursue | partial | | No potions or strafing |
 | Unreachable targets do not stick the AI | partial | | Gives up beyond 40 m; blocked 3 s slips through |
@@ -668,8 +668,8 @@ Effect numbers and counts are from inventory §5 (uses across SPEL, ENCH, ALCH, 
 | Feature | Status | Data use | Notes |
 |---|---|---|---|
 | Assault and murder | done | | `AshCombat.cpp` |
-| Theft of owned items | missing | 42,338 NPC-owned, 2,745 faction-owned, 35 global-owned refs | |
-| Pickpocketing (chance by Sneak, value, weight) | missing | | |
+| Theft of owned items | done | 42,338 NPC-owned, 2,745 faction-owned, 35 global-owned refs | |
+| Pickpocketing (chance by Sneak, value, weight) | done | | From behind only; skill against value and weight, no dice |
 | Trespass: picking locks on owned doors/containers | missing | | |
 | Werewolf transformation in view | missing | | |
 | Attacking with spells; spell crimes on the player | missing | | |
@@ -677,9 +677,9 @@ Effect numbers and counts are from inventory §5 (uses across SPEL, ENCH, ALCH, 
 | Bounty amounts from GMSTs | done | | `ash/combat/Crime` |
 | Bounty above threshold: guards attack; below: arrest | partial | | Arrest at any bounty; threshold attack missing |
 | Guards: pay, jail, resist; Thieves Guild discount and turn-in | done | | Via the guards' own dialogue |
-| PayFine removes stolen items; PayFineThief keeps them | partial | ×4 / ×10 | Bounty cleared; no stolen items yet |
+| PayFine removes stolen items; PayFineThief keeps them | done | ×4 / ×10 | Stolen items are destroyed, not returned |
 | Jail: time passes, skills change, teleport to nearest prison marker, goods confiscated | partial | GoToJail ×2 | Days pass; released outside; no skill changes or marker |
-| Ownership by NPC or faction (min rank) for items, containers, doors | missing | | |
+| Ownership by NPC or faction (min rank) for items, containers, doors | partial | | Items and containers; not doors or beds |
 | Stolen flag; owner's merchants refuse; stolen_goods chest | missing | | |
 | Murdering a faction member: expulsion; persistent blood bounty | missing | | |
 | Expulsion with dialogue reflecting it | missing | | |
@@ -901,7 +901,7 @@ Uses are calls across scripts and result fragments (inventory §2). Functions gr
 | Scrolls cast when used | missing | 318 | |
 | Carried lights burn down; equip in left hand | missing | 165 | |
 | Soul gems empty and filled; value by soul | missing | 7 gems, 30 placed souls | |
-| Ownership tooltip | missing | | |
+| Ownership tooltip | done | | "(owned)" under the name |
 | Pickup/drop sounds per type | missing | | |
 | Dropping items in front of the player | missing | | |
 | Unique and quest items (scripts only) | done | | No engine behaviour needed |
@@ -952,7 +952,7 @@ All our windows are remaster presentation (Slate, I); layout is ours, content fo
 | Notifications: skill increase, level-up, journal, crime, rest, items added | partial | | Skill and journal done |
 | Death screen | partial | | Fade and "Try again" |
 | Quick keys window | missing | | |
-| Pickpocket window | missing | | |
+| Pickpocket window | partial | | The container window |
 | Video playback screen | missing | | |
 | #{GMST} substitution for UI strings | missing | 957 UI GMSTs | |
 | ^Action key names in messages | done | 15 | |

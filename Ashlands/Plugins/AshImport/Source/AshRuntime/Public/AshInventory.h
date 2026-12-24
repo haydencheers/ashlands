@@ -31,6 +31,10 @@ public:
 	bool IsContainer(const UAshReferenceComponent* R) const;   // opened
 	// Pick an item reference up: added to the player, the reference disabled for good.
 	bool PickUp(UAshReferenceComponent* R);
+	// Who a reference belongs to, if using it would be theft; empty if it is free to take.
+	FString TheftOwner(const UAshReferenceComponent* R) const;
+	// Go through a living NPC's pockets (sneaking).
+	void OpenPockets(UAshReferenceComponent* R);
 	// What E does with an item: books and scrolls open for reading (Take picks them up), anything else is picked up.
 	bool ActivateItem(UAshReferenceComponent* R);
 	void OpenBook(UAshReferenceComponent* R);
@@ -52,6 +56,7 @@ public:
 	void ToggleInventory();
 	bool IsWindowOpen() const { return Window.IsValid() || BookWindow.IsValid(); }
 	void CloseWindow();
+	void Take(const FString& Id) { Move(true, Id); }  // one row of the open container
 	void TakeAll();  // everything from the open container to the player (Take All, E in the window)
 
 	// Item ids as the data spells them ("Gold_001" -> "gold_001"): display name, weight, value.
@@ -70,6 +75,8 @@ private:
 	const ash::esm::WorldDatabase* Db() const;
 	void Refresh();
 	void Move(bool bToPlayer, const FString& Id);
+	bool bPickpocket = false;
+	void Stolen(const FString& Id, int32 Count);  // report the theft
 
 	ash::items::Inventory Player;
 	TMap<FString, ash::items::Inventory> Holders;  // reference key -> contents (built on first use)

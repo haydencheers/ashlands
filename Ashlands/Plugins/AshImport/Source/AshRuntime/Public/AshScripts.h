@@ -107,6 +107,7 @@ private:
 	uint64 NextHandle = 2;                                    // 1 is the player
 	TSet<uint64> PendingActivation, ActivationThisFrame, ActivationAsked;
 	void DefaultActivate(UAshReferenceComponent* R);
+	bool PickPockets(UAshReferenceComponent* R);
 	FString LastPlayerCell;
 	bool bCellChanged = false;
 	// Spells (GetSpell / AddSpell / RemoveSpell): changes from the base record's NPCS list, by reference key; "player" for the player.

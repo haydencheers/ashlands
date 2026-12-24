@@ -68,6 +68,8 @@ public:
     // Removes up to count units of the item (gold piles convert as in add), stateless stacks first,
     // then the newest. Returns how many were removed, in units of the given ID (a gold pile rounds down).
     int32_t remove(std::string_view id, int32_t count);
+    // Removes every stolen stack (one with an owner); returns how many units went.
+    int32_t removeStolen();
     // Takes one soul gem holding this creature's soul. False if there is none.
     bool removeSoul(std::string_view creature);
     bool hasSoul(std::string_view creature) const;

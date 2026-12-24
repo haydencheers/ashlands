@@ -30,4 +30,16 @@ int32_t jailDays(const esm::WorldDatabase& db, int32_t b) {
 
 bool witnessReports(const Stats& witness) { return !witness.creature && witness.ai.alarm >= kWitnessAlarm; }
 
+float noticeRange(int32_t sneak, int32_t agility, bool behind, bool moving) {
+    const float skill = std::min(float(std::max(sneak, 0)) + float(std::max(agility, 0)) * 0.2f, 120.f);
+    float range = 1500.f * (1.f - skill / 140.f);
+    if (behind) range *= 0.15f;
+    if (!moving) range *= 0.7f;
+    return std::max(range, behind ? 50.f : 120.f);
+}
+
+bool canLift(int32_t sneak, int32_t agility, int32_t value, float weight) {
+    return float(std::max(value, 0)) / 10.f + std::max(weight, 0.f) * 5.f <= float(sneak) + float(agility) / 4.f - 10.f;
+}
+
 }  // namespace ash::combat

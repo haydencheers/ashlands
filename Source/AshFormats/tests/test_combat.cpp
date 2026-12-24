@@ -413,3 +413,14 @@ TEST(combat_flee_by_temperament) {
     ai.flee = 0;
     CHECK(!ash::combat::shouldFlee(ai, 1, 50));
 }
+
+TEST(combat_sneaking_and_pockets) {
+    using namespace ash::combat;
+    CHECK(noticeRange(80, 50, false, true) < noticeRange(10, 50, false, true));
+    CHECK(noticeRange(30, 40, true, true) < noticeRange(30, 40, false, true));
+    CHECK(noticeRange(30, 40, false, false) < noticeRange(30, 40, false, true));
+    CHECK(noticeRange(100, 100, true, false) >= 50.f);
+    CHECK(canLift(30, 40, 250, 0.f));
+    CHECK(!canLift(30, 40, 500, 0.f));
+    CHECK(!canLift(5, 30, 0, 1.f));
+}

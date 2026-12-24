@@ -136,6 +136,9 @@ double StatFunction(UAshScriptSubsystem& S, AActor* A, const FString& Verb, cons
 	return 0;
 }
 
+// The level from which the Tribunal assassins attack sleepers.
+constexpr int32 kAssassinLevel = 15;
+
 // Functions handled here, by table index (looked up once).
 struct FIds
 {
@@ -309,6 +312,10 @@ public:
 					Race = ToF(B->actor->race);
 			return Race.Equals(ArgString(Args, 0), ESearchCase::IgnoreCase) ? 1 : 0;
 		}
+		// Remastered (spec/rules.md): the Dark Brotherhood does not come for a new character in their sleep.
+		if (Fn == functionId("GetPCSleep") && FString(ToF(C.script)).Equals(TEXT("dbattackScript"), ESearchCase::IgnoreCase))
+			if (const UAshCharacterSubsystem* Ch = S.GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
+				Ch && const_cast<UAshCharacterSubsystem*>(Ch)->Pc().level < kAssassinLevel) return 0;
 		// AI packages (spec/script-runtime.md): AIWander range ..., AITravel x y z, AIEscort target hours x y z, AIFollow
 		// target hours x y z, GetAIPackageDone, GetCurrentAIPackage. Hours of game time at timescale 30 = 120 s each (I).
 		{
@@ -843,7 +850,10 @@ bool UAshScriptSubsystem::HandleActivation(UAshReferenceComponent* R)
 			if (UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>()) { Inv->OpenContainer(R); return true; }
 		// The default activation of an NPC: talk (spec/dialogue.md §9). Items are picked up, containers opened.
 		if (IsNpc(R))
+		{
+			if (PickPockets(R)) return true;
 			if (UAshDialogueSubsystem* D = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>()) return D->Start(R);
+		}
 		if (UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>())
 		{
 			if (Inv->IsItem(R)) return Inv->ActivateItem(R);
@@ -858,6 +868,17 @@ bool UAshScriptSubsystem::HandleActivation(UAshReferenceComponent* R)
 
 // The usual thing for an activated reference (spec §3): the dead and containers open, people talk, items are picked
 // up, doors open, swing or travel. Other kinds come with their milestones.
+// Activating a person while sneaking goes for their pockets.
+bool UAshScriptSubsystem::PickPockets(UAshReferenceComponent* R)
+{
+	const UAshCombatSubsystem* CS = UAshCombatSubsystem::Get(GetGameInstance()->GetWorld());
+	UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	const UAshCombatComponent* CC = R && R->GetOwner() ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+	if (!CS || !CS->bSneaking || !Inv || !CC || CC->IsDead()) return false;
+	Inv->OpenPockets(R);
+	return true;
+}
+
 void UAshScriptSubsystem::DefaultActivate(UAshReferenceComponent* R)
 {
 	AActor* A = R ? R->GetOwner() : nullptr;
@@ -870,6 +891,7 @@ void UAshScriptSubsystem::DefaultActivate(UAshReferenceComponent* R)
 	}
 	if (IsNpc(R))
 	{
+		if (PickPockets(R)) return;
 		if (UAshDialogueSubsystem* Dl = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>()) Dl->Start(R);
 		return;
 	}

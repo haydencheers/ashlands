@@ -1,0 +1,101 @@
+#include "AshListWindow.h"
+
+#include "Styling/CoreStyle.h"
+#include "Widgets/Input/SButton.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/Text/STextBlock.h"
+
+namespace
+{
+const FLinearColor ListPanel(0.03f, 0.024f, 0.017f, 1.f);
+const FLinearColor ListGold(0.87f, 0.78f, 0.6f, 1.f);
+const FLinearColor ListHeading(0.95f, 0.88f, 0.55f, 1.f);
+const FLinearColor ListDim(0.45f, 0.42f, 0.36f, 1.f);
+const FLinearColor ListButton(0.22f, 0.17f, 0.11f, 1.f);
+
+FSlateFontInfo ListFont(int32 Size) { return FCoreStyle::GetDefaultFontStyle("Regular", Size); }
+}  // namespace
+
+void SAshListWindow::Construct(const FArguments& InArgs)
+{
+	OnClose = InArgs._OnClose;
+	TSharedRef<SHorizontalBox> Columns = SNew(SHorizontalBox);
+	for (int32 I = 0; I < 2; ++I)
+		Columns->AddSlot().FillWidth(1.f).Padding(I ? 8 : 0, 0, I ? 0 : 8, 0)
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 4)[SAssignNew(Heading[I], STextBlock).Font(ListFont(15)).ColorAndOpacity(ListHeading)]
+			+ SVerticalBox::Slot().FillHeight(1.f)[SAssignNew(Column[I], SScrollBox)]
+		];
+	ChildSlot
+	.HAlign(HAlign_Center)
+	.VAlign(VAlign_Center)
+	[
+		SNew(SBox).WidthOverride(980.f).HeightOverride(560.f)
+		[
+			SNew(SBorder)
+			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+			.BorderBackgroundColor(ListPanel)
+			.Padding(FMargin(18.f, 14.f))
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()[SAssignNew(TitleText, STextBlock).Font(ListFont(19)).ColorAndOpacity(ListHeading)]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 10)[SAssignNew(StatusText, STextBlock).Font(ListFont(14)).ColorAndOpacity(ListGold).AutoWrapText(true)]
+				+ SVerticalBox::Slot().FillHeight(1.f)[Columns]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0, 10, 0, 0)
+				[
+					SNew(SButton)
+					.ButtonColorAndOpacity(ListButton)
+					.OnClicked_Lambda([this]() { OnClose.ExecuteIfBound(); return FReply::Handled(); })
+					[SNew(STextBlock).Text(FText::FromString(TEXT("Done"))).Font(ListFont(15)).ColorAndOpacity(ListGold)]
+				]
+			]
+		]
+	];
+}
+
+void SAshListWindow::Set(const FString& Title, const FString& Status, const TArray<FString>& Headings, TArray<FAshRow> InRows)
+{
+	TitleText->SetText(FText::FromString(Title));
+	StatusText->SetText(FText::FromString(Status));
+	const float Offset[2] = {Column[0]->GetScrollOffset(), Column[1]->GetScrollOffset()};
+	for (int32 I = 0; I < 2; ++I)
+	{
+		Heading[I]->SetText(FText::FromString(Headings.IsValidIndex(I) ? Headings[I] : FString()));
+		Column[I]->ClearChildren();
+	}
+	Rows = MoveTemp(InRows);
+	bool bRight = Headings.Num() > 1;
+	for (int32 N = 0; N < Rows.Num(); ++N)
+	{
+		const FAshRow& R = Rows[N];
+		bRight |= R.Column == 1;
+		Column[R.Column == 1 ? 1 : 0]->AddSlot().Padding(0, 1)
+		[
+			SNew(SButton)
+			.ButtonColorAndOpacity(ListButton)
+			.IsEnabled(R.bEnabled)
+			.OnClicked_Lambda([this, N]() { Pick(N); return FReply::Handled(); })
+			[SNew(STextBlock).Text(FText::FromString(R.Label)).Font(ListFont(14)).ColorAndOpacity(R.bEnabled ? ListGold : ListDim)]
+		];
+	}
+	Column[1]->SetVisibility(bRight ? EVisibility::Visible : EVisibility::Collapsed);
+	for (int32 I = 0; I < 2; ++I) Column[I]->SetScrollOffset(Offset[I]);
+}
+
+bool SAshListWindow::Pick(int32 Index)
+{
+	if (!Rows.IsValidIndex(Index) || !Rows[Index].bEnabled || !Rows[Index].Do) return false;
+	const TFunction<void()> Do = Rows[Index].Do;  // a copy: it may replace the rows
+	Do();
+	return true;
+}
+
+FReply SAshListWindow::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key)
+{
+	if (Key.GetKey() == EKeys::Escape) { OnClose.ExecuteIfBound(); return FReply::Handled(); }
+	return FReply::Unhandled();
+}

@@ -1,0 +1,59 @@
+// The services NPCs offer (barter, persuasion, training, travel), and resting and levelling up. The rules are in
+// ash::social; this moves the items, gold and time.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+
+#include "ash/social/Social.h"
+
+#include "AshServices.generated.h"
+
+class SAshListWindow;
+class UAshReferenceComponent;
+struct FAshRow;
+
+UCLASS()
+class ASHRUNTIME_API UAshServicesSubsystem : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+	friend class UAshSaveSubsystem;
+public:
+	static UAshServicesSubsystem* Get(const UObject* WorldContext);
+
+	// "Persuade", "Barter", "Training", "Travel": with the NPC being talked to. "Rest": on the player's own.
+	bool Open(const FString& Service);
+	void Close();
+	bool IsOpen() const { return Window.IsValid(); }
+	SAshListWindow* Widget() const { return Window.Get(); }
+	void Rest(int32 Hours, bool bUntilHealed);
+
+private:
+	void Show(const FString& Title, const FString& Status, const TArray<FString>& Headings, TArray<FAshRow> Rows);
+	void Refresh();
+	void ShowBarter();
+	void ShowPersuade();
+	void ShowTraining();
+	void ShowTravel();
+	void ShowRest();
+	void ShowLevelUp();
+
+	const ash::esm::WorldDatabase* Db() const;
+	const ash::esm::BaseObject* MerchantBase() const;
+	int32 PlayerGold() const;
+	void Pay(int32 Amount);                 // from the player to the speaker
+	int32 MerchantGold();                   // restocked a day after it was last used
+	void SetMerchantGold(int32 Gold);
+	int32 Price(int32 Value, bool bBuying);
+	ash::social::Persuader PlayerPersuader() const;
+	ash::social::Persuader NpcPersuader() const;
+	void TryPersuade(ash::social::Persuasion How);
+
+	FString Current;                        // the open service
+	FString Message;                        // the last outcome, shown in the status line
+	TSharedPtr<SAshListWindow> Window;
+	TWeakObjectPtr<UAshReferenceComponent> With;
+	TArray<int32> Chosen;                   // level-up: attributes picked
+	TMap<FString, int32> Gold;              // merchant gold, by reference key
+	TMap<FString, float> GoldAt;            // game hours when it was last changed
+};

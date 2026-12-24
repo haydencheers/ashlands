@@ -445,8 +445,20 @@ bool matches(const Response& r, const DialogueContext& ctx, Reject* why, size_t*
 
 const Response* selectResponse(const Topic& topic, const DialogueContext& ctx) {
     if (topic.type == TopicType::Journal) return nullptr;
-    for (const Response& r : topic.responses)
-        if (matches(r, ctx)) return &r;
+    // The refusal topics read the disposition the other way round: the line is for someone liked less than that (I:
+    // otherwise every shopkeeper refuses a stranger of ordinary standing).
+    const std::string id = esm::toLowerAscii(topic.id);
+    const bool refusal = id == "service refusal" || id == "info refusal";
+    for (const Response& r : topic.responses) {
+        if (refusal && r.disposition > 0) {
+            if (ctx.disposition() >= r.disposition) continue;
+            Response rest = r;
+            rest.disposition = 0;
+            if (matches(rest, ctx)) return &r;
+        } else if (matches(r, ctx)) {
+            return &r;
+        }
+    }
     return nullptr;
 }
 

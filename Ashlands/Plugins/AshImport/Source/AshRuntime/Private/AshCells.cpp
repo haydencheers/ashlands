@@ -110,6 +110,7 @@ void AddReference(AActor* A, const ash::esm::CellRef& Ref, const ash::esm::BaseO
 	C->Cell = CellName;
 	C->RefNum = int32(Ref.refNum);
 	C->bPersistent = Ref.persistent;
+	if (!Ref.owner.empty()) C->Owner = FName(*CellsFromUtf8(ash::esm::toLowerAscii(Ref.owner)));
 	A->AddInstanceComponent(C);
 	C->RegisterComponent();
 }

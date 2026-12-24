@@ -8,6 +8,7 @@
 #include <span>
 
 #include "ash/script/Host.h"
+#include "ash/social/Social.h"
 
 #include "AshDialogue.generated.h"
 
@@ -77,11 +78,23 @@ public:
 	TMap<FString, FString> TopicNames;               // lower case -> as spelled
 	TMap<FString, int32> DispositionChange;          // reference key -> change from the base disposition
 	TSet<FString> TalkedTo;                          // reference keys
+	// Faction ranks, reputation and expulsions, and the player's general reputation (PcReputation).
+	ash::social::Factions Factions;
+	int32 Reputation = 0;
+	TMap<FString, int32> FightChange;                // reference key -> change to AI fight (taunts)
+
+	UAshReferenceComponent* CurrentSpeaker() const { return Speaker.Get(); }
+	// A persuasion attempt or another line from the fixed topics ("Admire Success", "Service Refusal"), if the
+	// speaker has one. False when nothing matches.
+	bool SayService(const FString& Topic, const FString& Heading);
+	void Note(const FString& Text);                  // a note in the conversation window
+	void RefreshServices();                          // which service buttons the speaker offers
 
 private:
 	friend class FAshSpeakerContext;
 	struct FShown;
 	void Show(const ash::dialogue::Line& Line, const FString& Heading);
+	bool HandleFactionCall(const FString& Function, UAshReferenceComponent* Self, std::span<const ash::script::Value> Args, double& Result);
 	void RefreshTopics();
 	void RunResult(const std::string& Script);
 	void FillVariables(ash::dialogue::MapTextVariables& Vars) const;

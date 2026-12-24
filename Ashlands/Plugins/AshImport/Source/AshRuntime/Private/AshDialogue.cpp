@@ -12,6 +12,8 @@
 #include "AshInventory.h"
 #include "AshVoice.h"
 #include "AshSky.h"
+#include "AshCharacter.h"
+#include "AshServices.h"
 
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
@@ -64,8 +66,8 @@ public:
 		Value = L->get(Slot);
 		return true;
 	}
-	bool playerInFaction(std::string_view) const override { return false; }  // factions: PLAN.md M5
-	int playerRank(std::string_view) const override { return -1; }
+	bool playerInFaction(std::string_view F) const override { return D.Factions.member(F); }
+	int playerRank(std::string_view F) const override { return D.Factions.rank(F); }
 	int itemCount(std::string_view Id) const override                         // in the player's inventory (M3)
 	{
 		const UAshInventorySubsystem* Inv = S.GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
@@ -76,7 +78,7 @@ public:
 		const int32* V = S.Journal.Find(FromUtf8(std::string(Quest)).ToLower());
 		return V ? *V : 0;
 	}
-	int deadCount(std::string_view) const override { return 0; }              // deaths: M4
+	int deadCount(std::string_view Id) const override { return Combat().DeadCount(FromUtf8(std::string(Id))); }
 	bool global(std::string_view Name, double& Value) const override
 	{
 		std::string L(Name);
@@ -115,19 +117,53 @@ public:
 		case Alarmed: V = R && Combat().IsArresting(R->GetOwner()) ? 1 : 0; return true;  // the guard who came for the player
 		case PcMagicka: V = P.Magicka; return true;
 		case PcFatigue: V = P.Fatigue; return true;
+		case ReactionLow: case ReactionHigh:
+		{
+			const ash::esm::FactionData* F = SpeakerFaction();
+			int32 Low = 0, High = 0;
+			bool Any = false;
+			if (F)
+				for (const auto& [Id, M] : D.Factions.book)
+					if (M.rank >= 0)
+					{
+						const int32 X = ash::social::reaction(*F, Id);
+						Low = Any ? FMath::Min(Low, X) : X;
+						High = Any ? FMath::Max(High, X) : X;
+						Any = true;
+					}
+			V = Code == ReactionLow ? Low : High;
+			return true;
+		}
+		case RankRequirement:
+		{
+			const ash::esm::FactionData* F = SpeakerFaction();
+			UAshCharacterSubsystem* Ch = D.GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
+			V = F && Ch ? ash::social::rankRequirement(*F, D.Factions.rank(F->id) + 1, Ch->Pc(), D.Factions.reputation(F->id)) : 0;
+			return true;
+		}
+		case Reputation: V = Actor ? Actor->stats.reputation : 0; return true;
+		case PcReputation: V = D.Reputation; return true;
+		case PcExpelled: V = D.Factions.expelled(speakerFaction()) ? 1 : 0; return true;
+		case SameFaction: V = D.Factions.member(speakerFaction()) ? 1 : 0; return true;
+		case FactionRankDifference: V = speakerFaction().empty() ? 0 : D.Factions.rank(speakerFaction()) - FMath::Max(0, speakerRank()); return true;
 		case SameSex: V = (P.bFemale == speakerFemale()) ? 1 : 0; return true;
 		case SameRace: V = FString(UTF8_TO_TCHAR(speakerRace().c_str())).Equals(P.Race, ESearchCase::IgnoreCase) ? 1 : 0; return true;
 		case Level: V = Actor ? Actor->stats.level : 1; return true;
 		case TalkedToPc: V = D.TalkedTo.Contains(R->Key()) ? 1 : 0; return true;
 		case Detected: V = 1; return true;
 		case Weather: V = 0; return true;  // clear; AAshSky knows the real one (later)
-		case Fight: case Hello: V = 30; return true;
+		case Fight: V = (Actor ? Actor->ai.fight : 30) + D.FightChange.FindRef(R->Key()); return true;
+		case Hello: V = Actor ? Actor->ai.hello : 30; return true;
 		case Choice: V = 0; return true;   // ChoiceContext answers while a choice is pending
 		default: V = 0; return true;       // reactions, reputation, crime, diseases, vampirism, AI states...
 		}
 	}
 
 	UAshCombatSubsystem& Combat() const { return *D.GetGameInstance()->GetSubsystem<UAshCombatSubsystem>(); }
+	const ash::esm::FactionData* SpeakerFaction() const
+	{
+		return Actor && !Actor->faction.empty() && S.World() ? S.World()->findFaction(Actor->faction) : nullptr;
+	}
 private:
 	const UAshDialogueSubsystem& D;
 	UAshScriptSubsystem& S;
@@ -146,9 +182,19 @@ int32 UAshDialogueSubsystem::Disposition(const UAshReferenceComponent* R) const
 {
 	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	const ash::esm::BaseObject* B = S && S->World() && R ? S->World()->findBase(ToUtf8(R->BaseId.ToString())) : nullptr;
-	const int32 Base = B && B->actor ? B->actor->stats.disposition : 50;
 	const int32* Change = R ? DispositionChange.Find(R->Key()) : nullptr;
-	return FMath::Clamp(Base + (Change ? *Change : 0), 0, 100);
+	if (!B || !B->actor) return FMath::Clamp(50 + (Change ? *Change : 0), 0, 100);
+	ash::social::DispositionInput In;
+	In.base = B->actor->stats.disposition + (Change ? *Change : 0);
+	In.sameRace = FromUtf8(B->actor->race).Equals(Player.Race, ESearchCase::IgnoreCase);
+	In.personality = Player.Attributes.IsValidIndex(6) ? Player.Attributes[6] : Player.Attribute;
+	In.npcFaction = B->actor->faction;
+	if (const UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>())
+	{
+		In.bounty = Cb->Bounty;
+		In.weaponDrawn = Cb->IsWeaponReady();
+	}
+	return ash::social::disposition(*S->World(), Factions, In);
 }
 
 void UAshDialogueSubsystem::FillVariables(ash::dialogue::MapTextVariables& Vars) const
@@ -163,9 +209,6 @@ void UAshDialogueSubsystem::FillVariables(ash::dialogue::MapTextVariables& Vars)
 	Vars.set("pcname", ToUtf8(Player.Name));
 	Vars.set("pcrace", ToUtf8(Player.Race));
 	Vars.set("pcclass", ToUtf8(Player.Class));
-	Vars.set("pcrank", "");
-	Vars.set("nextpcrank", "");
-	Vars.set("pcnextrank", "");
 	if (const UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>()) Vars.set("pccrimelevel", TCHAR_TO_UTF8(*FString::FromInt(Cb->Bounty)));
 	else Vars.set("pccrimelevel", "0");
 	Vars.set("cell", ToUtf8(CellName()));
@@ -182,6 +225,10 @@ void UAshDialogueSubsystem::FillVariables(ash::dialogue::MapTextVariables& Vars)
 	Vars.set("faction", Faction ? Faction->name : std::string());
 	Vars.set("rank", Faction ? Faction->rankName(B->actor->stats.rank) : std::string());
 	Vars.set("nextrank", Faction ? Faction->rankName(B->actor->stats.rank + 1) : std::string());
+	const int32 Mine = Faction ? Factions.rank(Faction->id) : -1;
+	Vars.set("pcrank", Faction && Mine >= 0 ? Faction->rankName(Mine) : std::string());
+	Vars.set("nextpcrank", Faction ? Faction->rankName(Mine + 1) : std::string());
+	Vars.set("pcnextrank", Faction ? Faction->rankName(Mine + 1) : std::string());
 }
 
 bool UAshDialogueSubsystem::Start(UAshReferenceComponent* InSpeaker)
@@ -197,7 +244,8 @@ bool UAshDialogueSubsystem::Start(UAshReferenceComponent* InSpeaker)
 		.SpeakerName(Name)
 		.OnTopic_Lambda([this](const FString& T) { Ask(T); })
 		.OnChoice_Lambda([this](int32 N) { Choose(N); })
-		.OnGoodbye_Lambda([this]() { End(); });
+		.OnGoodbye_Lambda([this]() { End(); })
+		.OnService_Lambda([this](const FString& Name) { if (UAshServicesSubsystem* Sv = GetGameInstance()->GetSubsystem<UAshServicesSubsystem>()) Sv->Open(Name); });
 	GEngine->GameViewport->AddViewportWidgetContent(Window.ToSharedRef(), 70);
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
 	{
@@ -215,11 +263,13 @@ bool UAshDialogueSubsystem::Start(UAshReferenceComponent* InSpeaker)
 	Show(L, FString());
 	TalkedTo.Add(InSpeaker->Key());
 	RefreshTopics();
+	RefreshServices();
 	return true;
 }
 
 void UAshDialogueSubsystem::End()
 {
+	if (UAshServicesSubsystem* Sv = GetGameInstance()->GetSubsystem<UAshServicesSubsystem>()) Sv->Close();
 	if (Window.IsValid() && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Window.ToSharedRef());
 	Window.Reset();
 	Speaker.Reset();
@@ -320,6 +370,40 @@ void UAshDialogueSubsystem::RefreshTopics()
 	if (PendingChoices.Num()) Window->SetChoices(PendingChoices);
 }
 
+bool UAshDialogueSubsystem::SayService(const FString& Topic, const FString& Heading)
+{
+	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	UAshReferenceComponent* R = Speaker.Get();
+	if (!S || !R) return false;
+	FAshSpeakerContext Ctx(*this, *S, R);
+	ash::dialogue::MapTextVariables Vars;
+	FillVariables(Vars);
+	const ash::dialogue::Line L = S->DialogueSession()->special(ToUtf8(Topic), Ctx, &Vars);
+	if (!L.response) return false;
+	Show(L, Heading);
+	RefreshTopics();
+	return true;
+}
+
+void UAshDialogueSubsystem::Note(const FString& Text)
+{
+	if (Window.IsValid()) Window->AddNote(Text);
+}
+
+void UAshDialogueSubsystem::RefreshServices()
+{
+	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	UAshReferenceComponent* R = Speaker.Get();
+	const ash::esm::BaseObject* B = S && S->World() && R ? S->World()->findBase(ToUtf8(R->BaseId.ToString())) : nullptr;
+	if (!Window.IsValid() || !B || !B->actor) return;
+	TArray<FString> Offered;
+	if (!B->actor->creature) Offered.Add(TEXT("Persuade"));
+	if (B->actor->ai.services & ash::social::kServiceBarterMask) Offered.Add(TEXT("Barter"));
+	if (B->actor->ai.services & ash::social::kServiceTraining) Offered.Add(TEXT("Training"));
+	if (!B->actor->travel.empty()) Offered.Add(TEXT("Travel"));
+	Window->SetServices(Offered);
+}
+
 bool UAshDialogueSubsystem::HandleCall(const FString& Fn, UAshReferenceComponent* Self, std::span<const ash::script::Value> Args, double& Result)
 {
 	Result = 0;
@@ -354,7 +438,56 @@ bool UAshDialogueSubsystem::HandleCall(const FString& Fn, UAshReferenceComponent
 		if (Self && !IsOpen()) Start(Self);
 		return true;
 	}
+	if (HandleFactionCall(Fn, Self, Args, Result)) return true;
 	return false;
+}
+
+bool UAshDialogueSubsystem::HandleFactionCall(const FString& Fn, UAshReferenceComponent* Self, std::span<const ash::script::Value> Args, double& Result)
+{
+	auto Is = [&Fn](const TCHAR* Name) { return Fn.Equals(Name, ESearchCase::IgnoreCase); };
+	const bool bModRep = Is(TEXT("ModPCFacRep")), bGetRank = Is(TEXT("GetPCRank")), bJoin = Is(TEXT("PCJoinFaction")), bRaise = Is(TEXT("PCRaiseRank")),
+		bExpel = Is(TEXT("PCExpell")), bExpelled = Is(TEXT("PCExpelled")), bClear = Is(TEXT("PCClearExpelled"));
+	if (Is(TEXT("ModReputation"))) { Reputation += int32(Args.size() ? Args[0].number : 0); return true; }
+	if (!bModRep && !bGetRank && !bJoin && !bRaise && !bExpel && !bExpelled && !bClear) return false;
+	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	const ash::esm::WorldDatabase* W = S ? S->World() : nullptr;
+	if (!W) return true;
+	// The faction named in the call, else the one the NPC the script runs on belongs to.
+	const size_t IdArg = bModRep ? 1 : 0;
+	std::string Id = IdArg < Args.size() && Args[IdArg].isString ? std::string(Args[IdArg].text) : std::string();
+	if (Id.empty())
+	{
+		const UAshReferenceComponent* R = Self ? Self : Speaker.Get();
+		const ash::esm::BaseObject* B = R ? W->findBase(ToUtf8(R->BaseId.ToString())) : nullptr;
+		if (B && B->actor) Id = B->actor->faction;
+	}
+	const ash::esm::FactionData* F = Id.empty() ? nullptr : W->findFaction(Id);
+	if (!F) return true;
+	const FString Name = FromUtf8(F->name.empty() ? F->id : F->name);
+	auto Tell = [this](const FString& Text)
+	{
+		if (Window.IsValid()) Window->AddNote(Text);
+		else if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(Text);
+		UE_LOG(LogAshDialogue, Display, TEXT("%s"), *Text);
+	};
+	int32 Ranks = 0;
+	for (size_t I = 0; I < F->ranks.size(); ++I) if (!F->rankName(int(I)).empty()) Ranks = int32(I) + 1;
+	if (bGetRank) Result = Factions.rank(F->id);
+	else if (bExpelled) Result = Factions.expelled(F->id) ? 1 : 0;
+	else if (bModRep) Factions.modReputation(F->id, Args.size() ? int32(Args[0].number) : 0);
+	else if (bJoin)
+	{
+		if (!Factions.member(F->id)) { Factions.join(F->id); Tell(FString::Printf(TEXT("You have joined the %s."), *Name)); }
+	}
+	else if (bRaise)
+	{
+		const int32 Before = Factions.rank(F->id);
+		Factions.raise(F->id, FMath::Max(0, Ranks - 1));
+		if (Factions.rank(F->id) != Before) Tell(FString::Printf(TEXT("%s: you are now %s."), *Name, *FromUtf8(F->rankName(Factions.rank(F->id)))));
+	}
+	else if (bExpel) { Factions.expel(F->id); Tell(FString::Printf(TEXT("You have been expelled from the %s."), *Name)); }
+	else if (bClear) Factions.clearExpelled(F->id);
+	return true;
 }
 
 void UAshDialogueSubsystem::AddJournalEntry(const FString& Quest, int32 Index)

@@ -61,6 +61,14 @@ public:
 	TArray<int32> SkillGains;     // per skill: points gained by use
 	TArray<float> SkillProgress;  // per skill: progress towards the next point
 	int32 LevelProgress = 0;
+	// Trained skill (one point), and the level-up: the attributes chosen are raised and the level goes up.
+	void RaiseSkill(int32 Skill);
+	bool CanLevelUp();
+	void LevelUp(const TArray<int32>& Attributes);
+	int32 AttributeBonus(int32 Attribute);   // what choosing it would add
+	TArray<int32> AttributeIncreases;        // per attribute: skill points gained since the last level
+	TArray<int32> AttributeGains;            // per attribute: raised by levelling
+	int32 LevelsGained = 0;
 private:
 	void Done(const FString& Value, bool bFemale);
 	TArray<FString> DetailsFor(EAshChargenMenu Menu, const FString& Key) const;

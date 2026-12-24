@@ -8,6 +8,7 @@
 #include "AshDialogue.h"
 #include "AshDoors.h"
 #include "AshInventory.h"
+#include "AshServices.h"
 #include "AshMessages.h"
 #include "AshReference.h"
 #include "AshScripts.h"
@@ -41,7 +42,7 @@ static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinu
 namespace
 {
 constexpr uint32 kSaveMagic = 0x56534841;  // "AHSV"
-constexpr int32 kSaveVersion = 2;
+constexpr int32 kSaveVersion = 3;  // 3 adds factions, level-ups and merchants; 2 is still read
 constexpr int32 kSaveAutosaveSlots = 3;
 constexpr float kSaveDoorGapSeconds = 60.f;  // no door autosave sooner than this after the last one
 
@@ -116,6 +117,12 @@ struct FAshSaveData
 	bool bWeaponReady = false;
 	int32 Bounty = 0;
 	TMap<FString, int32> Deaths;
+	// Factions, level-ups and merchants (version 3).
+	TMap<FString, int32> FactionRank, FactionReputation, FightChange, MerchantGold;
+	TSet<FString> Expelled;
+	TMap<FString, float> MerchantGoldAt;
+	int32 Reputation = 0, LevelsGained = 0;
+	TArray<int32> AttributeIncreases, AttributeGains;
 
 	// For the log: enough to see at a glance that a save and its load hold the same game.
 	FString Summary() const
@@ -130,7 +137,7 @@ struct FAshSaveData
 	TArray<FString> Content;
 	bool bFresh = false;  // not from a file: a new game
 
-	void Serialize(FArchive& A)
+	void Serialize(FArchive& A, int32 Version)
 	{
 		A << Content;
 		A << Map << Location << Yaw << Pitch;
@@ -141,6 +148,11 @@ struct FAshSaveData
 		A << Items << Holders << Equipped;
 		A << Name << Race << Class << Sign << bFemale << bNewGame << SkillGains << SkillProgress << LevelProgress << Controls;
 		A << PlayerHealth << PlayerMagicka << PlayerFatigue << bWeaponReady << Bounty << Deaths;
+		if (Version >= 3)
+		{
+			A << FactionRank << FactionReputation << Expelled << Reputation << FightChange;
+			A << MerchantGold << MerchantGoldAt << LevelsGained << AttributeIncreases << AttributeGains;
+		}
 	}
 };
 
@@ -305,6 +317,22 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 	D.TalkedTo = Dl.TalkedTo;
 	D.TopicNames = Dl.TopicNames;
 	D.Disposition = Dl.DispositionChange;
+	for (const auto& [Id, M] : Dl.Factions.book)
+	{
+		const FString Key = SaveFromUtf8(Id);
+		D.FactionRank.Add(Key, M.rank);
+		D.FactionReputation.Add(Key, M.reputation);
+		if (M.expelled) D.Expelled.Add(Key);
+	}
+	D.Reputation = Dl.Reputation;
+	D.FightChange = Dl.FightChange;
+	const UAshServicesSubsystem& Sv = *GI->GetSubsystem<UAshServicesSubsystem>();
+	D.MerchantGold = Sv.Gold;
+	D.MerchantGoldAt = Sv.GoldAt;
+	const UAshCharacterSubsystem& Sheet = *GI->GetSubsystem<UAshCharacterSubsystem>();
+	D.LevelsGained = Sheet.LevelsGained;
+	D.AttributeIncreases = Sheet.AttributeIncreases;
+	D.AttributeGains = Sheet.AttributeGains;
 
 	const UAshReferenceState& R = *GI->GetSubsystem<UAshReferenceState>();
 	D.Disabled = R.Disabled;
@@ -344,7 +372,7 @@ bool UAshSaveSubsystem::Snapshot(TArray<uint8>& Bytes, FAshSaveData& D, FString*
 	uint32 Magic = kSaveMagic;
 	int32 Version = kSaveVersion;
 	A << Magic << Version;
-	D.Serialize(A);
+	D.Serialize(A, kSaveVersion);
 	return true;
 }
 
@@ -390,8 +418,9 @@ bool UAshSaveSubsystem::LoadBytes(const TArray<uint8>& Source, const FString& Na
 	int32 Version = 0;
 	A << Magic << Version;
 	TSharedPtr<FAshSaveData> D = MakeShared<FAshSaveData>();
-	if (Magic == kSaveMagic && Version == kSaveVersion) D->Serialize(A);
-	if (Magic != kSaveMagic || Version != kSaveVersion || A.IsError() || D->Map.IsEmpty())
+	const bool bKnown = Version >= 2 && Version <= kSaveVersion;
+	if (Magic == kSaveMagic && bKnown) D->Serialize(A, Version);
+	if (Magic != kSaveMagic || !bKnown || A.IsError() || D->Map.IsEmpty())
 	{
 		UE_LOG(LogAshSave, Warning, TEXT("Save '%s' cannot be read (version %d)"), *Name, Version);
 		return false;
@@ -480,6 +509,14 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	Dl.TalkedTo = D.TalkedTo;
 	Dl.TopicNames = D.TopicNames;
 	Dl.DispositionChange = D.Disposition;
+	Dl.Factions.book.clear();
+	for (const auto& [Key, Rank] : D.FactionRank)
+		Dl.Factions.book[SaveUtf8(Key)] = {Rank, D.FactionReputation.FindRef(Key), D.Expelled.Contains(Key)};
+	Dl.Reputation = D.Reputation;
+	Dl.FightChange = D.FightChange;
+	UAshServicesSubsystem& Sv = *GI->GetSubsystem<UAshServicesSubsystem>();
+	Sv.Gold = D.MerchantGold;
+	Sv.GoldAt = D.MerchantGoldAt;
 
 	UAshInventorySubsystem& Inv = *GI->GetSubsystem<UAshInventorySubsystem>();
 	LoadStacks(Inv.Player, D.Items);
@@ -495,6 +532,9 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	Ch.SkillGains = D.SkillGains;
 	Ch.SkillProgress = D.SkillProgress;
 	Ch.LevelProgress = D.LevelProgress;
+	Ch.LevelsGained = D.LevelsGained;
+	Ch.AttributeIncreases = D.AttributeIncreases;
+	Ch.AttributeGains = D.AttributeGains;
 	if (D.Controls.Num() == 10)
 	{
 		auto& C = Ch.Controls;
@@ -537,6 +577,7 @@ void UAshSaveSubsystem::NewGame()
 void UAshSaveSubsystem::CloseEverything()
 {
 	UGameInstance* GI = GetGameInstance();
+	if (UAshServicesSubsystem* Sv = GI->GetSubsystem<UAshServicesSubsystem>()) Sv->Close();
 	if (UAshDialogueSubsystem* Dl = GI->GetSubsystem<UAshDialogueSubsystem>()) Dl->End();
 	if (UAshInventorySubsystem* Inv = GI->GetSubsystem<UAshInventorySubsystem>()) Inv->CloseWindow();
 	if (UAshCharacterSubsystem* Ch = GI->GetSubsystem<UAshCharacterSubsystem>()) Ch->CloseMenu();

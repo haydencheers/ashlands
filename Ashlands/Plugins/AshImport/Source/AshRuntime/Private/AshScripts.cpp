@@ -6,6 +6,7 @@
 #include "AshVoice.h"
 #include "AshWanderComponent.h"
 #include "AshInventory.h"
+#include "AshServices.h"
 #include "AshCharacter.h"
 #include "AshCombat.h"
 #include "AshCombatComponent.h"
@@ -580,7 +581,12 @@ public:
 					if (FString(UTF8_TO_TCHAR(Sp.c_str())).Equals(Spell, ESearchCase::IgnoreCase)) return 1;
 			return 0;
 		}
-		// Dialogue functions (Choice, Goodbye, AddTopic, dispositions, ForceGreeting).
+		if (Fn == functionId("ShowRestMenu"))  // beds
+		{
+			if (UAshServicesSubsystem* Sv = S.GetGameInstance()->GetSubsystem<UAshServicesSubsystem>()) Sv->Open(TEXT("Rest"));
+			return 0;
+		}
+		// Dialogue functions (Choice, Goodbye, AddTopic, dispositions, ForceGreeting, factions).
 		if (UAshDialogueSubsystem* Dl = S.GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>())
 		{
 			double Result = 0;
@@ -968,6 +974,7 @@ bool UAshScriptSubsystem::IsMenuMode() const
 	if (const UAshMessageSubsystem* M = GI->GetSubsystem<UAshMessageSubsystem>(); M && M->IsMenuMode()) return true;
 	if (const UAshDialogueSubsystem* D = GI->GetSubsystem<UAshDialogueSubsystem>(); D && (D->IsOpen() || D->IsJournalOpen())) return true;
 	if (const UAshInventorySubsystem* I = GI->GetSubsystem<UAshInventorySubsystem>(); I && I->IsWindowOpen()) return true;
+	if (const UAshServicesSubsystem* Sv = GI->GetSubsystem<UAshServicesSubsystem>(); Sv && Sv->IsOpen()) return true;
 	if (const UAshCharacterSubsystem* C = GI->GetSubsystem<UAshCharacterSubsystem>(); C && C->IsMenuOpen()) return true;
 	return false;
 }

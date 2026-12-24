@@ -75,6 +75,8 @@ public:
 	// The default activation of a door: locked message, swing, or travel.
 	bool ActivateDoor(UAshDoorComponent* D, APlayerController* PC);
 	void Travel(const UAshDoorComponent& Door, APlayerController* PC);
+	// A journey with a travel service: to a destination marker, arriving as through a door.
+	void Journey(APlayerController* PC, const FString& Map, const FTransform& Arrival, const FString& Title);
 	// Loads Map and puts the player exactly there (loading a saved game).
 	void TravelTo(const FString& Map, const FVector& Location, float Yaw, float Pitch);
 	// A door has taken the player to a new place (not a loaded game).
@@ -89,6 +91,7 @@ public:
 private:
 	void OnWorldReady(UWorld* World);
 	void OnActivatePressed();
+	void OnRestPressed();
 	void BindKeys(UWorld* World);
 
 	FDelegateHandle PostLoadHandle, PreLoadHandle;

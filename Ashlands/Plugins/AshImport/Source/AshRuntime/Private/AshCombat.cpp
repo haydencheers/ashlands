@@ -1,4 +1,5 @@
 #include "AshCombat.h"
+#include "UObject/UObjectIterator.h"
 
 #include "AshFirstPerson.h"
 #include "AshAssets.h"
@@ -459,6 +460,24 @@ void UAshCombatSubsystem::UpdateViewWeapon(float DeltaTime)
 }
 
 // ---- Crime --------------------------------------------------------------------------------------------------
+
+bool UAshCombatSubsystem::AnyoneFighting() const
+{
+	const UWorld* W = GetGameInstance()->GetWorld();
+	const APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+	const APawn* P = PC ? PC->GetPawn() : nullptr;
+	if (!P) return false;
+	for (TObjectIterator<UAshCombatComponent> It; It; ++It)
+		if (It->GetWorld() == W && It->IsFighting() && It->GetTarget() == P) return true;
+	return false;
+}
+
+void UAshCombatSubsystem::Provoke(AActor* Who)
+{
+	const APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController();
+	UAshCombatComponent* C = Who ? Who->FindComponentByClass<UAshCombatComponent>() : nullptr;
+	if (C && PC && PC->GetPawn()) C->StartCombat(PC->GetPawn());
+}
 
 void UAshCombatSubsystem::CommitCrime(uint8 Crime, AActor* Victim, int32 StolenValue)
 {

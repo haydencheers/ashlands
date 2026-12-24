@@ -65,6 +65,7 @@ void SAshDialogueWindow::Construct(const FArguments& InArgs)
 	OnTopic = InArgs._OnTopic;
 	OnChoice = InArgs._OnChoice;
 	OnGoodbye = InArgs._OnGoodbye;
+	OnService = InArgs._OnService;
 	ChildSlot
 	.HAlign(HAlign_Center)
 	.VAlign(VAlign_Center)
@@ -94,6 +95,7 @@ void SAshDialogueWindow::Construct(const FArguments& InArgs)
 						[
 							SNew(SScrollBox) + SScrollBox::Slot()[SAssignNew(TopicBox, SVerticalBox)]
 						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 0)[SAssignNew(ServiceBox, SVerticalBox)]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 0)
 						[
 							SNew(SButton)
@@ -183,6 +185,21 @@ void SAshDialogueWindow::SetGoodbyeOnly(bool bOnly)
 {
 	bGoodbyeOnly = bOnly;
 	SetTopics(CurrentTopics);
+	if (bOnly) SetServices({});
+}
+
+void SAshDialogueWindow::SetServices(const TArray<FString>& Services)
+{
+	ServiceBox->ClearChildren();
+	for (const FString& Name : Services)
+		ServiceBox->AddSlot().AutoHeight().Padding(0, 1)
+		[
+			SNew(SButton)
+			.HAlign(HAlign_Center)
+			.ButtonColorAndOpacity(ButtonColour)
+			.OnClicked_Lambda([this, Name]() { OnService.ExecuteIfBound(Name); return FReply::Handled(); })
+			[DlgLabel(Name, DlgHeading, 14)]
+		];
 }
 
 // Ash.DialogueWindowTest: opens the window with made-up lines (layout check).

@@ -1,4 +1,5 @@
 #include "AshDoors.h"
+#include "AshServices.h"
 #include "AshCells.h"
 #include "AshCombatComponent.h"
 #include "AshLoadingScreen.h"
@@ -157,6 +158,18 @@ void UAshTravelSubsystem::OnWorldReady(UWorld* World)
 	}));
 }
 
+void UAshTravelSubsystem::Journey(APlayerController* PC, const FString& Map, const FTransform& Arrival, const FString& Title)
+{
+	if (bTravelling || !PC) return;
+	ArrivalLocation = Arrival.GetLocation();
+	ArrivalYaw = float(Arrival.Rotator().Yaw);
+	ArrivalPitch = 0.f;
+	bPendingArrival = true;
+	bExactArrival = false;
+	LoadingTitle = Title;
+	FAshCellBuilder::OpenMap(PC, Map);
+}
+
 void UAshTravelSubsystem::TravelTo(const FString& Map, const FVector& Location, float Yaw, float Pitch)
 {
 	ArrivalLocation = Location;
@@ -178,6 +191,13 @@ void UAshTravelSubsystem::BindKeys(UWorld* World)
 		PC->PushInputComponent(PC->InputComponent);
 	}
 	PC->InputComponent->BindKey(EKeys::E, IE_Pressed, this, &UAshTravelSubsystem::OnActivatePressed);
+	PC->InputComponent->BindKey(EKeys::T, IE_Pressed, this, &UAshTravelSubsystem::OnRestPressed);
+}
+
+void UAshTravelSubsystem::OnRestPressed()
+{
+	if (const UAshScriptSubsystem* Sc = UAshScriptSubsystem::Get(this); Sc && Sc->IsMenuMode()) return;
+	if (UAshServicesSubsystem* S = UAshServicesSubsystem::Get(this)) S->Open(TEXT("Rest"));
 }
 
 void UAshTravelSubsystem::OnActivatePressed()

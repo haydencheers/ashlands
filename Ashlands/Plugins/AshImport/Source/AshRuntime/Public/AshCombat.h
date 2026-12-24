@@ -57,6 +57,11 @@ public:
 	// Whether an actor at peace goes for the player on sight (AIDT Fight, distance and bounty, I).
 	bool WouldAttackPlayer(const ash::combat::Stats& S, float Distance) const;
 
+	// Someone is fighting the player (no resting then).
+	bool AnyoneFighting() const;
+	// The player has goaded an actor into attacking: their fight, not a crime.
+	void Provoke(AActor* Who);
+
 	// ---- Deaths, for scripts ----
 	int32 DeadCount(const FString& BaseId) const;
 	bool DiedThisFrame(const FString& RefKey) const { return JustDied.Contains(RefKey); }

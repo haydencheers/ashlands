@@ -21,6 +21,7 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ash") FString Cell;      // interior name, or "x,y" for exteriors
 	UPROPERTY(EditAnywhere, Category = "Ash") int32 RefNum = 0;  // FRMR
 	UPROPERTY(EditAnywhere, Category = "Ash") bool bPersistent = false;
+	UPROPERTY(EditAnywhere, Category = "Ash") FName Owner;       // ANAM: the NPC who owns it, lower case; None if nobody
 
 	// The key that identifies this reference across cell loads and saves.
 	FString Key() const { return FString::Printf(TEXT("%s#%d#%s"), *Cell, RefNum, *BaseId.ToString()); }

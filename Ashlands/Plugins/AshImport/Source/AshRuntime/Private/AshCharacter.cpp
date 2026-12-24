@@ -1,4 +1,6 @@
 #include "AshCharacter.h"
+#include "ash/social/Social.h"
+#include <algorithm>
 
 #include "AshCombat.h"
 #include "AshDialogue.h"
@@ -62,7 +64,15 @@ void UAshCharacterSubsystem::Rebuild()
 			bGained |= SkillGains[I] != 0;
 		}
 		Character->levelProgress = LevelProgress;
-		if (bGained) ash::character::recompute(*D, *Character);
+		AttributeIncreases.SetNumZeroed(ash::character::AttributeCount);
+		AttributeGains.SetNumZeroed(ash::character::AttributeCount);
+		for (int32 I = 0; I < ash::character::AttributeCount; ++I)
+		{
+			Character->attributeIncreases[I] = AttributeIncreases[I];
+			Character->attributes[I] += AttributeGains[I];
+		}
+		Character->level += LevelsGained;
+		if (bGained || LevelsGained) ash::character::recompute(*D, *Character);
 	}
 	else
 		Character->name = CUtf8(Name);
@@ -369,8 +379,54 @@ void UAshCharacterSubsystem::UseSkill(int32 Skill, float Amount)
 	SkillProgress[Skill] = Character->skillProgress[Skill];
 	LevelProgress = Character->levelProgress;
 	if (!bRose) return;
+	AttributeIncreases.SetNumZeroed(ash::character::AttributeCount);
+	for (int32 I = 0; I < ash::character::AttributeCount; ++I) AttributeIncreases[I] = Character->attributeIncreases[I];
 	SkillGains[Skill] += Character->skills[Skill] - Before;
 	if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>())
 		M->Show(FString::Printf(TEXT("Your %s skill increased to %d."), UTF8_TO_TCHAR(ash::character::skillName(Skill)), Character->skills[Skill]));
+	Rebuild();
+}
+
+void UAshCharacterSubsystem::RaiseSkill(int32 Skill)
+{
+	const ash::esm::WorldDatabase* D = Db();
+	if (!D || Skill < 0 || Skill >= ash::character::kSkillCount) return;
+	if (!Character.IsValid()) Rebuild();
+	if (Character->skills[Skill] >= 100) return;
+	SkillGains.SetNumZeroed(ash::character::kSkillCount);
+	AttributeIncreases.SetNumZeroed(ash::character::AttributeCount);
+	++SkillGains[Skill];
+	const auto& Major = Character->majorSkills;
+	const auto& Minor = Character->minorSkills;
+	if (std::find(Major.begin(), Major.end(), Skill) != Major.end() || std::find(Minor.begin(), Minor.end(), Skill) != Minor.end()) ++LevelProgress;
+	if (Skill < int32(D->skills().size()))
+		if (const int32 A = D->skills()[Skill].attribute; A >= 0 && A < ash::character::AttributeCount) ++AttributeIncreases[A];
+	Rebuild();
+}
+
+bool UAshCharacterSubsystem::CanLevelUp()
+{
+	const ash::esm::WorldDatabase* D = Db();
+	return D && ash::social::canLevelUp(*D, Pc());
+}
+
+int32 UAshCharacterSubsystem::AttributeBonus(int32 Attribute)
+{
+	const ash::esm::WorldDatabase* D = Db();
+	if (!D || !AttributeIncreases.IsValidIndex(Attribute)) return 1;
+	return ash::social::levelUpMultiplier(*D, AttributeIncreases[Attribute]);
+}
+
+void UAshCharacterSubsystem::LevelUp(const TArray<int32>& Attributes)
+{
+	const ash::esm::WorldDatabase* D = Db();
+	if (!D || !CanLevelUp()) return;
+	AttributeGains.SetNumZeroed(ash::character::AttributeCount);
+	for (const int32 A : Attributes)
+		if (A >= 0 && A < ash::character::AttributeCount)
+			AttributeGains[A] += FMath::Min(AttributeBonus(A), FMath::Max(0, 100 - Pc().attributes[A]));
+	LevelProgress = FMath::Max(0, LevelProgress - D->gameInt("iLevelUpTotal", 10));
+	AttributeIncreases.Init(0, ash::character::AttributeCount);
+	++LevelsGained;
 	Rebuild();
 }

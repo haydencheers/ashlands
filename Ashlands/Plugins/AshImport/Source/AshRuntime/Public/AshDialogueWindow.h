@@ -21,6 +21,7 @@ public:
 		SLATE_EVENT(FOnTopic, OnTopic)      // a topic in the list or a hyperlink in the text
 		SLATE_EVENT(FOnChoice, OnChoice)
 		SLATE_EVENT(FSimpleDelegate, OnGoodbye)
+		SLATE_EVENT(FOnTopic, OnService)    // Persuade, Barter, Training, Travel
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
@@ -34,6 +35,7 @@ public:
 	void SetChoices(const TArray<TPair<FString, int32>>& Choices);
 	// Goodbye forced by a script: only the Goodbye button remains.
 	void SetGoodbyeOnly(bool bOnly);
+	void SetServices(const TArray<FString>& Services);
 
 	static const ISlateStyle& Style();
 	static FString EscapeMarkup(const FString& S);
@@ -42,6 +44,8 @@ private:
 	FOnTopic OnTopic;
 	FOnChoice OnChoice;
 	FSimpleDelegate OnGoodbye;
+	FOnTopic OnService;
+	TSharedPtr<SVerticalBox> ServiceBox;
 	TSharedPtr<SScrollBox> Lines;
 	TSharedPtr<SVerticalBox> TopicBox;
 	TSharedPtr<SVerticalBox> ChoiceBox;

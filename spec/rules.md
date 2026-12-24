@@ -1,0 +1,61 @@
+# Remastered rules: combat, fatigue, skills and crime
+
+These are **our** rules (PLAN.md §5: one Remastered ruleset, no classic mode; hits always connect, skill scales damage, stagger and stamina). They are not a description of the original engine. Where a GMST of the original exists we read it, or name it when we reuse its value as a constant; meanings of GMSTs are public modding knowledge (I). Code: `Source/AshFormats/include/ash/combat/Combat.h`, `Crime.h`. Tests: `combat_*` in `tests/test_combat.cpp`. Inspect: `esmdump combat <esm>... [actor id]`.
+
+## 1. Actor numbers (`Stats`, `statsFor`)
+
+- **NPC_, 52-byte NPDT** (spec/esm.md §4.1.1): level, attributes, skills, health, magicka and fatigue as stored.
+- **NPC_, 12-byte NPDT (autocalc, FLAG 0x10)** (I, ours): start from `character::makeCharacter(race, sex, class)` (race base + favoured attributes; skills 30/15/5 + specialization + race bonus), then with `g = level − 1`:
+  - favoured attributes + 2g, the others + g/2 (integer); skills: major + 2g, minor + g, misc + g/2; all capped at 100;
+  - health = ⌊(Strength + Endurance)/2⌋ + g × `fLevelUpHealthEndMult` (0.1) × Endurance, floored;
+  - fatigue = Strength + Willpower + Agility + Endurance; magicka = Intelligence × `fNPCbaseMagickaMult` (2).
+  - Fargoth (level 2) gets health 40; the Imperial Guard Captain (level 24) health 316.
+- **CREA** (spec/esm.md §4.2.1): level, attributes, health/magicka/fatigue and attacks as stored. Each skill gets the creature's combat, magic or stealth value by the skill's SKIL specialization.
+- **Player:** the `Character`'s attributes, skills, level and maxima.
+- Current values start at the maxima. `ai` is the record's AIDT (spec/esm.md §4.1.2).
+
+## 2. Hits (`meleeHit`, `rangedHit`, `applyHit`)
+
+No to-hit roll: every swing that reaches its target connects. `swing` (0..1) is how fully the attack was wound up.
+
+- **Factors:** strength `S = 0.5 + 0.01 × Strength` (the values of `fDamageStrengthBase` / `fDamageStrengthMult`); skill `K = 0.5 + 0.01 × skill`; fatigue `F = 0.75 + 0.25 × fatigue / maxFatigue` (1 when maxFatigue is 0). Strength 50 and skill 50 at full fatigue scale by exactly 1.
+- **Weapon:** `damage = lerp(min, max, swing) × S × K × F`, with min/max of the chosen attack (chop, slash, thrust); ranged weapons always use chop. Skill = `weaponSkill(weapon)`.
+- **Ranged shot:** `damage = (lerp(launcher chop, draw) + lerp(ammo chop, draw)) × S × K(Marksman) × F`.
+- **Creature, no weapon:** `damage = lerp(attack[i] min, max, swing) × K(combat) × F` (no S: the attack values already reflect the creature).
+- **Stagger:** every weapon or creature hit also does `fatigueDamage = 0.25 × damage`.
+- **Hand-to-hand:** `fatigueDamage = HandToHand × lerp(0.1, 0.5, swing) × S × F` (the values of `fMinHandToHandMult` / `fMaxHandToHandMult`); `damage = 0.5 × fatigueDamage` (ours; the original's `fHandtoHandHealthPer` is 0.1), flagged `handToHand`.
+- **Knockdown:** `swing ≥ 0.9` and `Strength + weapon skill ≥ 125` (creatures: their combat value as the skill). `applyHit` also reports a knockdown when the target's fatigue reaches 0.
+- **Applying (`applyHit`):** fatigue −= fatigueDamage; health −= `applyArmor(damage, rating)`, except that hand-to-hand health damage lands only on creatures or on targets whose fatigue was already 0. Both clamp at 0.
+- **Balance checks (V, `combat_masters_balance`):** a starting Dark Elf Warrior (Strength 50, Short Blade 15) with an iron dagger (4–5 / 4–5 / 5–5) kills a mudcrab (15 health) in 5–6 hits at any swing; an `Imperial Guard` (Strength 100, Long Blade 75) with a silver longsword (slash 1–20) kills that player (50 health, no armour) in 3 hits at half swing and 2 at full.
+
+## 3. Armour (`armorRating`, `applyArmor`, `armorSkill`)
+
+- **Weight class (`armorSkill`, I: the original's GMSTs for the boundaries):** slot base weight from `iHelmWeight` 5, `iCuirassWeight` 30, `iPauldronWeight` 10, `iGauntletWeight` 5 (gauntlets and bracers), `iGreavesWeight` 15, `iBootsWeight` 20, `iShieldWeight` 15. Light Armor if weight ≤ base × `fLightMaxMod` (0.6), Medium Armor if ≤ base × `fMedMaxMod` (0.9), else Heavy Armor. Checked (V): iron and steel cuirass, iron helmet, iron bracer, ebony closed helm heavy; imperial chain and bonemold cuirass medium; netch leather, glass cuirass, chitin shield light.
+- **Rating:** nine coverage slots weighted helm 0.1, cuirass 0.3, each pauldron 0.1, greaves 0.1, boots 0.1, each gauntlet/bracer 0.05, shield 0.1 (sum 1; weights I). A worn piece gives `AR × armour skill / iBaseArmorSkill (30)`; an empty slot gives Unarmored `fUnarmoredBase1 × U × fUnarmoredBase2 × U` (0.0065 U²; creatures 0). Rating = Σ weight × slot value. Two pieces in one slot: the better counts.
+- **Mitigation:** `applyArmor(d, r) = d × max(d / (d + r), 0.25)` (floor = the value of `fCombatArmorMinMult`); 0 for d ≤ 0. Item condition is not considered yet.
+
+## 4. Fatigue costs (`swingFatigueCost`, `runFatiguePerSecond`, `jumpFatigueCost`, `fatigueRegenPerSecond`)
+
+- Swing: `(2 + 0.25 × weapon weight) × (0.5 + 0.5 × swing)` (values of `fFatigueAttackBase` / `fWeaponFatigueMult`; unarmed weight 0).
+- Running: `max(1, 4 − 0.02 × Athletics)` per second. Jump: `max(2, 8 − 0.04 × Acrobatics)`.
+- Regen: `2.5 + 0.1 × Endurance + 0.05 × Willpower` per second, applied while not running (ours; `fFatigueReturnBase` is 2.5).
+
+## 5. Skill use (`useSkill`, `skillUseValue`, `skillProgressNeeded`)
+
+- Experience for one use = SKIL use value for the kind of use (spec/esm.md §4.19); the caller passes it as `amount`.
+- Needed for the next point: `(skill + 1) × m`, m = `fMajorSkillBonus` 0.75 / `fMinorSkillBonus` 1 / `fMiscSkillBonus` 1.25, × `fSpecialSkillBonus` 0.8 when the skill is of the class specialization.
+- When progress reaches it: skill + 1 (max 100), progress resets to 0 (surplus dropped), and a major or minor rise adds 1 to `Character::levelProgress`. Level-ups and attribute gains from skill use (PLAN.md §5) are not decided yet.
+
+## 6. Crime (`bounty`, `fine`, `jailDays`, `witnessReports`)
+
+| Crime | Bounty | GMST (value) |
+|---|---|---|
+| Trespass | fixed | `iCrimeTresspass` (5; the GMST is spelled so) |
+| Pickpocket | fixed | `iCrimePickPocket` (25) |
+| Theft | stolen value × `fCrimeStealing` (1), rounded, at least 1; 0 for nothing stolen | (I) |
+| Assault | fixed | `iCrimeAttack` (40) |
+| Murder | fixed | `iCrimeKilling` (1000) |
+
+- Fine paid to a guard = the bounty (I). Jail = ⌈bounty / `iDaysinPrisonMod` (100)⌉ days, at least 1 for any bounty (I).
+- A witness reports when it is an NPC with AIDT alarm ≥ 50 (`kWitnessAlarm`, I); creatures never report. Guards have alarm 100.
+- `iCrimeThreshold` (1000), `iCrimeThresholdMultiplier` (10), `fCrimeGoldDiscountMult` (0.5) and `fCrimeGoldTurnInMult` (0.9) exist but are not used yet.

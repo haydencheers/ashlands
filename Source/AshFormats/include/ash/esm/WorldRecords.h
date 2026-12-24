@@ -58,12 +58,35 @@ struct NpcStats {
 };
 constexpr uint32_t kNpcAutoCalc = 0x10;
 
+// CREA NPDT (96 bytes, all i32; spec §4.2.1).
+struct CreatureStats {
+    int32_t type = 0;            // +0: 0 creature, 1 daedra, 2 undead, 3 humanoid (I)
+    int32_t level = 1;           // +4
+    int32_t attributes[8] = {};  // +8: Strength ... Luck
+    int32_t health = 0, magicka = 0, fatigue = 0;  // +40, +44, +48
+    int32_t soul = 0;            // +52: soul size for soul gems
+    int32_t combat = 0, magic = 0, stealth = 0;    // +56, +60, +64: skill level per specialization (I)
+    int32_t attacks[3][2] = {};  // +68: min, max damage of attacks 1..3
+    int32_t gold = 0;            // +92
+};
+
+// AIDT (12 bytes, NPC_ and CREA; spec §4.1.2).
+struct AiSettings {
+    uint8_t hello = 0;      // +0: greeting distance (I)
+    uint8_t fight = 0;      // +2: 0..100; attacks on sight when high (I)
+    uint8_t flee = 0;       // +3: 0..100
+    uint8_t alarm = 0;      // +4: 0..100; reports crimes (every guard 100, V)
+    uint32_t services = 0;  // +8: barter and service flags (I)
+};
+
 struct ActorData {             // NPC_ and CREA
     std::string race;          // RNAM (NPC)
     std::string head, hair;    // BNAM, KNAM: body part IDs (NPC)
     std::string cls;           // CNAM: class (NPC); for CREA, the sound-generator creature (I)
     std::string faction;       // ANAM (NPC): faction ID; empty = none
-    NpcStats stats;            // NPDT (NPC only; CREA's 96-byte NPDT is not decoded here)
+    NpcStats stats;            // NPDT (NPC only)
+    std::optional<CreatureStats> creature;  // NPDT (CREA only, 96 bytes)
+    AiSettings ai;             // AIDT
     uint32_t flags = 0;        // FLAG. NPC: 0x1 female (V), 0x10 auto-calculated stats (V). CREA: see spec §4.2
     float scale = 1;           // XSCL (CREA)
     std::vector<std::pair<int32_t, std::string>> inventory;  // NPCO: count, item ID

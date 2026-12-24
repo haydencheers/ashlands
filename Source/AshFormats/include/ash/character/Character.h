@@ -37,6 +37,10 @@ struct Character {
     std::vector<std::string> spells;               // race + birthsign spells/abilities/powers (lower-cased ids), no duplicates
     int32_t level = 1;
     int32_t health = 0, magicka = 0, fatigue = 0;  // maxima
+    // Progress (combat::useSkill, spec/rules.md §5): experience toward each skill's next point, and
+    // major/minor skill increases since the last level-up.
+    float skillProgress[kSkillCount] = {};
+    int32_t levelProgress = 0;
 };
 
 // Starting character, with the original's starting numbers (quests and dialogue test them):

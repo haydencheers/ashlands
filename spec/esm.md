@@ -87,7 +87,8 @@ Layout: `f32 weight`, `i32 value`, `i32 time`, `i32 radius`, `u8 r, g, b, a`, `u
 | NPDT | 12 bytes (auto-calculated stats) or 52 bytes (full stats), §4.1.1 | O, V |
 | NPCO (36) | `i32 count`, then a 32-byte NUL-padded item ID. One per inventory entry | O |
 | NPCS (32) | Spell ID, 32 bytes NUL-padded | O |
-| AIDT, AI_T, AI_F, AI_E, CNDT, DODT, DNAM | AI settings and travel destinations; not used yet (AI_W: §4.7) | O |
+| AIDT (12) | AI settings: hello, fight, flee, alarm, services (§4.1.2) | O, V |
+| AI_T, AI_F, AI_E, CNDT, DODT, DNAM | AI packages and travel destinations; not used yet (AI_W: §4.7) | O |
 
 **Female flag (V, `npc_female_flag_matches_head_part`):** FLAG bit 0 matches the female bit of the NPC's head body part for all 3,041 NPCs in the masters, with 0 disagreements.
 
@@ -134,13 +135,49 @@ Survey: `dialsurvey npdt`. Code: `ActorData::faction`, `ActorData::stats` (`NpcS
 - **Value ranges (O, all three files):** disposition 0–100 (2,941 of 3,049 at 50); reputation 0–25; rank 0–9.
 - **ANAM (O, V):** every NPC_ has one; it is empty for "no faction" (1,671 / 108 / 151). In the merged masters 1,115 NPCs have a faction, every one resolves to a FACT, and every rank is below the faction's rank count. 63 of them belong to a faction with no ranks at all (Sixth House, Skaal, …) and store rank 0.
 - **Spot checks (V):** Fargoth 12-byte, level 2, disposition 50, no faction. Caius Cosades 52-byte, level 25, Blades rank 9 ("Grand Spymaster"), reputation 20. Ajira Mages Guild rank 0, 800 gold. Eydis Fire-Eye Fighters Guild rank 7 ("Guardian").
-- CREA's NPDT (96 bytes) is not decoded yet.
+- CREA's NPDT (96 bytes) is a different layout: §4.2.1.
+- **Which NPCs autocalculate (O):** the FLAG 0x10 / 12-byte form covers 1,943 of 3,049 NPC_ records (table above). Examples: autocalc Fargoth (level 2), `imperial guard captain` (level 24), `Imperial Guard_prisoner`; full stats Caius Cosades and the stock `Imperial Guard` (level 20, attributes 100 55 45 66 70 98 61 40, Long Blade 75, health 285, magicka 110, fatigue 309; V `combat_masters_decoding`, which reads as a sensible guard and so supports the attribute and skill order). `combat::statsFor` computes the autocalc numbers (spec/rules.md §1). `NpcStats` decodes every field of both forms.
+
+### 4.1.2 AIDT: AI settings (NPC_, CREA)
+
+12 bytes; one per record (every CREA; 2,674 of 2,675 NPC_ in Morrowind.esm, O). Code: `ActorData::ai` (`AiSettings`). Survey: `esmdump records <esm> NPC_ <id>`, `esmdump combat`.
+
+| Offset | Type | Field | Conf |
+|---|---|---|---|
+| 0 | u8 | Hello: greeting distance (30 on most NPCs, 0 on creatures) | O / I |
+| 1 | u8 | Always 0 in the samples | O |
+| 2 | u8 | Fight, 0–100 (mudcrab 83, daedra 90, guards 30) | O / I |
+| 3 | u8 | Flee, 0–100 (mudcrab 30) | O / I |
+| 4 | u8 | Alarm, 0–100 (guards 100, Fargoth 0) | O / V |
+| 5 | 3 bytes | Leftover memory (`73 f7 bf`, `58 6d 00`, ... repeat across records) | O |
+| 8 | u32 | Services flags. Arrille (trader of everything) 0x3FFF; guards 0. On creatures 0xA00000 appears (mudcrab, scamp, ghost), meaning unknown | O / I |
+
+- **Alarm (V, `combat_masters_decoding`):** of the 82 merged NPC_ with class `Guard`, 67 have alarm 100; the other 15 are scripted or story NPCs that happen to use the class (`chargen boat guard 2`, `redoran guard sarethi1`, `Guard_Helseth_attack` 90, ...). 1,027 of 3,041 NPCs have alarm ≥ 50.
+- Service bit meanings from public modding knowledge (I): 0x1 weapons, 0x2 armour, 0x4 clothing, 0x8 books, 0x10 ingredients, 0x20 picks, 0x40 probes, 0x80 lights, 0x100 apparatus, 0x200 repair items, 0x400 misc, 0x800 spells, 0x1000 magic items, 0x2000 potions, 0x4000 training, 0x8000 spellmaking, 0x10000 enchanting, 0x20000 repair. Not used yet.
 
 ### 4.2 CREA (creatures)
 
 Same layout family as NPC_: NAME, MODL (the creature's own skinned model, which is also its skeleton), FNAM, NPDT (96 bytes of stats), FLAG, NPCO, NPCS, AI*, SCRI, CNAM (a creature whose sounds this one uses, I), XSCL (`f32` scale, 42 records).
 
 **FLAG (O, consistent across samples; meanings I):** 0x10 swims (slaughterfish), 0x20 flies (cliff racer, netch), 0x40 walks (mudcrab, rat, guar), 0x1 biped and 0x4 uses weapon and shield (dremora: 0x0D). 0x8 is set on every sample checked. The importer rests walkers on the ground and leaves swimmers and fliers at their stored height.
+
+### 4.2.1 CREA NPDT (96 bytes)
+
+24 × `i32` (O: every CREA in the masters has exactly one, 96 bytes). Code: `ActorData::creature` (`CreatureStats`). Dump: `esmdump combat <esm>... <creature id>`. Field names from public modding knowledge (U); the values below read correctly (I/V).
+
+| Offset | Field | Conf |
+|---|---|---|
+| 0 | Type: 0 creature, 1 daedra, 2 undead, 3 humanoid | I (mudcrab 0, dremora and golden saint 1, ancestor ghost 2) |
+| 4 | Level | I (mudcrab 1, scamp 5, dremora 9, golden saint 20) |
+| 8 | 8 attributes, Strength … Luck | I (mudcrab Strength 15; cliff racer Speed 255) |
+| 40, 44, 48 | Health, magicka, fatigue | V (mudcrab 15 / 5 / 400, golden saint 250 / 755 / 700) |
+| 52 | Soul (soul gem value) | V (mudcrab 5, golden saint 400 = grand soul) |
+| 56, 60, 64 | Combat, magic, stealth skill levels | I (mudcrab 30 / 90 / 20, dremora 80 / 90 / 20) |
+| 68 | Attacks 1–3: min, max (6 × i32) | I (mudcrab 1–1 ×3, cliff racer 3–8, dremora 9–27, golden saint 20–60) |
+| 92 | Gold | O |
+
+- **Survey (V, `combat_masters_decoding`):** all 396 merged CREA decode with type 0–3, level 0–100, health ≥ 0 and every attack min ≤ max. The three attacks are equal in every sample checked.
+- `combat::statsFor` copies a creature's combat value to every combat-specialization skill, magic to the magic skills and stealth to the stealth skills (by SKIL specialization, I).
 
 ### 4.3 BODY (body parts)
 
@@ -417,6 +454,7 @@ Values used so far:
 - `iBootsWeight` = 20;
 - `fLightMaxMod` = 0.6;
 - `fMedMaxMod` = 0.9.
+- Combat and crime (spec/rules.md; `esmdump combat` prints them; merged masters): `iHelmWeight` 5, `iCuirassWeight` 30, `iPauldronWeight` 10, `iGauntletWeight` 5, `iGreavesWeight` 15, `iShieldWeight` 15, `iBaseArmorSkill` 30, `fUnarmoredBase1` 0.1, `fUnarmoredBase2` 0.065, `fNPCbaseMagickaMult` 2, `fLevelUpHealthEndMult` 0.1, `fMajorSkillBonus` 0.75, `fMinorSkillBonus` 1, `fMiscSkillBonus` 1.25, `fSpecialSkillBonus` 0.8, `iCrimeTresspass` 5 (sic), `iCrimePickPocket` 25, `iCrimeAttack` 40, `iCrimeKilling` 1000, `fCrimeStealing` 1, `iDaysinPrisonMod` 100. Present but not read (our rules use their values as constants or replace them): `fDamageStrengthBase` 0.5, `fDamageStrengthMult` 0.1, `fCombatArmorMinMult` 0.25, `fFatigueAttackBase` 2, `fWeaponFatigueMult` 0.25, `fFatigueReturnBase` 2.5, `fFatigueReturnMult` 0.02, `fMinHandToHandMult` 0.1, `fMaxHandToHandMult` 0.5, `fHandtoHandHealthPer` 0.1, `iCrimeThreshold` 1000, `iCrimeThresholdMultiplier` 10, `fCrimeGoldDiscountMult` 0.5, `fCrimeGoldTurnInMult` 0.9.
 
 ### 4.12 GLOB: global variables
 

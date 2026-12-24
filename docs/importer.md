@@ -808,6 +808,22 @@ Enter accepts, and Up/Down moves through the list. Not yet: the class questionna
 - The exit door (`CharGenDoorExitCaptain`) unlocks the remaining menus and leads out to "Press J to use your journal… Good luck."
 - Also added along the way: `GetStandingPC` (a trace below the player). `SetHello`, `ModHello`, `EnableVanityMode`, `DontSaveObject` and `OnDeath` are placeholders until AI greetings, saves and combat.
 
+### 10.11 Combat and crime rules (portable library)
+
+**Library (`Source/AshFormats`, `ash/combat/Combat.h`, `ash/combat/Crime.h`).** The rules for M5; formulas in spec/rules.md.
+
+- **Decoding (spec/esm.md §4.1.2, §4.2.1):** `ActorData::ai` (`AiSettings`: hello, fight, flee, alarm, services from AIDT) for NPC_ and CREA; `ActorData::creature` (`CreatureStats`, the 96-byte CREA NPDT: type, level, attributes, health/magicka/fatigue, soul, combat/magic/stealth, three attacks, gold). `NpcStats` already decodes both NPC_ NPDT forms.
+- **`statsFor(db, actor)` / `statsFor(db, pc)`:** one `Stats` for NPCs (stored or autocalculated from race, class and level), creatures (skills from combat/magic/stealth) and the player.
+- **Hits:** `meleeHit` (always connects; weapon range × Strength × skill × fatigue; hand-to-hand hits fatigue first; creatures use their attacks), `rangedHit` (launcher + ammunition), `applyHit` (armour, fatigue, knockdown).
+- **Armour:** `armorSkill` (light/medium/heavy from the GMST weight classes), `armorRating` (coverage-weighted pieces scaled by skill, Unarmored for empty slots), `applyArmor` (`d × max(d / (d + r), 0.25)`).
+- **Fatigue:** `swingFatigueCost`, `runFatiguePerSecond`, `jumpFatigueCost`, `fatigueRegenPerSecond`.
+- **Weapons:** `weaponSkill`, `isTwoHanded` (bows and crossbows too), `isRanged`.
+- **Skill use:** `useSkill` with `skillUseValue` / `skillProgressNeeded`; `Character` gains `skillProgress[27]` and `levelProgress`. Level-ups are not done yet.
+- **Crime:** `bounty` (GMST `iCrimeTresspass` 5, `iCrimePickPocket` 25, `iCrimeAttack` 40, `iCrimeKilling` 1000, theft = value), `fine` (= bounty), `jailDays` (⌈bounty / 100⌉), `witnessReports` (NPC alarm ≥ 50).
+- **Balance (tests):** a starting Dark Elf Warrior kills a mudcrab with an iron dagger in 5–6 hits; an Imperial Guard with a silver longsword kills that player in 2–3.
+- **Inspect:** `esmdump combat <esm>... [actor id]` (GMSTs, then Stats and sample hits; default the mudcrab, `imperial guard` and Fargoth).
+- **Tests:** `combat_*` in `tests/test_combat.cpp` (synthetic rules, decoding survey, stats, balance, armour classes, skill use, crime).
+
 ## 11. Known gaps and next steps
 
 1. **More animation and AI:** running, pathfinding and schedules, greeting the player, `Sound:` text keys, voices, female and beast overrides.

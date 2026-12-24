@@ -302,6 +302,34 @@ bool decodeBaseObject(const Record& r, BaseObject& out) {
                             st.rank = s.data[46];
                             s.read(st.gold, 48);
                         }
+                    } else if (s.data.size() >= 96) {
+                        CreatureStats& c = a.creature.emplace();
+                        int32_t v[24];
+                        std::memcpy(v, s.data.data(), sizeof v);
+                        c.type = v[0];
+                        c.level = v[1];
+                        for (int i = 0; i < 8; ++i) c.attributes[i] = v[2 + i];
+                        c.health = v[10];
+                        c.magicka = v[11];
+                        c.fatigue = v[12];
+                        c.soul = v[13];
+                        c.combat = v[14];
+                        c.magic = v[15];
+                        c.stealth = v[16];
+                        for (int i = 0; i < 3; ++i) {
+                            c.attacks[i][0] = v[17 + 2 * i];
+                            c.attacks[i][1] = v[18 + 2 * i];
+                        }
+                        c.gold = v[23];
+                    }
+                    break;
+                case T("AIDT"):  // spec §4.1.2
+                    if (s.data.size() >= 12) {
+                        a.ai.hello = s.data[0];
+                        a.ai.fight = s.data[2];
+                        a.ai.flee = s.data[3];
+                        a.ai.alarm = s.data[4];
+                        s.read(a.ai.services, 8);
                     }
                     break;
                 case T("AI_W"):

@@ -7,6 +7,7 @@
 //   esmdump layout <file> <TYPE,...>         subrecord tag/size histogram per record type
 //   esmdump items  <file> <TYPE> [filter] [max]  decoded item, container, leveled list, ENCH and SPEL stats
 //   esmdump character <file>...             races, classes, birthsigns, skills and a sample starting character
+//   esmdump combat <file>... [actor id]     an actor's combat stats and sample hits (default: mudcrab, imperial guard, fargoth)
 #include <cstdio>
 #include <algorithm>
 #include <cstdlib>
@@ -18,6 +19,7 @@
 #include "ash/esm/WorldDatabase.h"
 #include "ash/esm/WorldRecords.h"
 #include "ash/character/Character.h"
+#include "ash/combat/Combat.h"
 
 using namespace ash::esm;
 
@@ -396,11 +398,81 @@ static int cmdCharacter(int argc, char** argv) {
     return 0;
 }
 
+
+// combat <file>... [actor id]: an actor's combat Stats and sample hits (spec/rules.md); with no actor id,
+// the mudcrab, an Imperial Guard and Fargoth. The last argument is an actor id when it is not a file.
+static int cmdCombat(int argc, char** argv) {
+    namespace cb = ash::combat;
+    namespace ch = ash::character;
+    WorldDatabase db;
+    std::vector<std::string> actors;
+    for (int i = 0; i < argc; ++i) {
+        const std::string a = argv[i];
+        const std::string lower = toLowerAscii(a);
+        if (lower.size() < 4 || (lower.substr(lower.size() - 4) != ".esm" && lower.substr(lower.size() - 4) != ".esp")) {
+            actors.push_back(a);
+            continue;
+        }
+        std::string err;
+        if (!db.addFile(a, err)) {
+            std::fprintf(stderr, "%s\n", err.c_str());
+            return 1;
+        }
+    }
+    if (actors.empty()) actors = {"mudcrab", "imperial guard", "fargoth"};
+    for (const char* g : {"iCrimeTresspass", "iCrimePickPocket", "iCrimeAttack", "iCrimeKilling", "iCrimeThreshold",
+                          "iCrimeThresholdMultiplier", "iDaysinPrisonMod", "iBaseArmorSkill", "iHelmWeight", "iCuirassWeight",
+                          "iPauldronWeight", "iGauntletWeight", "iGreavesWeight", "iBootsWeight", "iShieldWeight"})
+        std::printf("%s=%d\n", g, db.gameInt(g, -1));
+    for (const char* g : {"fCrimeStealing", "fCrimeGoldDiscountMult", "fCrimeGoldTurnInMult", "fUnarmoredBase1", "fUnarmoredBase2",
+                          "fLightMaxMod", "fMedMaxMod", "fCombatArmorMinMult", "fDamageStrengthBase", "fDamageStrengthMult",
+                          "fFatigueAttackBase", "fWeaponFatigueMult", "fFatigueReturnBase", "fFatigueReturnMult",
+                          "fMinHandToHandMult", "fMaxHandToHandMult", "fHandtoHandHealthPer", "fNPCbaseMagickaMult",
+                          "fLevelUpHealthEndMult", "fMajorSkillBonus", "fMinorSkillBonus", "fMiscSkillBonus", "fSpecialSkillBonus"})
+        std::printf("%s=%g\n", g, db.gameFloat(g, -1));
+    const BaseObject* dagger = db.findBase("iron dagger");
+    const BaseObject* longsword = db.findBase("silver longsword");
+    for (const std::string& id : actors) {
+        const BaseObject* o = db.findBase(id);
+        if (!o || !o->actor) {
+            std::printf("%s: not an actor\n", id.c_str());
+            continue;
+        }
+        const cb::Stats s = cb::statsFor(db, *o);
+        std::printf("%s %s \"%s\" level %d%s health %g magicka %g fatigue %g ai hello=%d fight=%d flee=%d alarm=%d services=0x%x\n",
+                    baseTypeName(o->type), o->id.c_str(), o->name.c_str(), s.level,
+                    o->actor->creature ? "" : (o->actor->stats.autoCalc ? " (autocalc)" : " (NPDT 52)"), s.maxHealth, s.maxMagicka,
+                    s.maxFatigue, s.ai.hello, s.ai.fight, s.ai.flee, s.ai.alarm, s.ai.services);
+        if (o->actor->creature)
+            std::printf("  creature type %d soul %d combat/magic/stealth %d/%d/%d gold %d attacks %d-%d %d-%d %d-%d\n",
+                        o->actor->creature->type, o->actor->creature->soul, o->actor->creature->combat, o->actor->creature->magic,
+                        o->actor->creature->stealth, o->actor->creature->gold, s.creatureAttacks[0][0], s.creatureAttacks[0][1],
+                        s.creatureAttacks[1][0], s.creatureAttacks[1][1], s.creatureAttacks[2][0], s.creatureAttacks[2][1]);
+        std::printf("  attributes:");
+        for (int a = 0; a < ch::AttributeCount; ++a) std::printf(" %s=%d", ch::attributeName(a), s.attributes[a]);
+        std::printf("\n  skills:");
+        for (int k = 0; k < ch::kSkillCount; ++k) std::printf(" %s=%d;", ch::skillName(k), s.skills[k]);
+        std::printf("\n  armour rating (nothing worn) %.2f, regen %.2f/s, swing cost %.2f\n", cb::armorRating(db, s, {}),
+                    cb::fatigueRegenPerSecond(s), cb::swingFatigueCost(s, nullptr, 1));
+        for (float swing : {0.0f, 0.5f, 1.0f}) {
+            const cb::Hit h2h = cb::meleeHit(s, nullptr, cb::AttackType::Chop, swing);
+            std::printf("  swing %.1f: unarmed %.2f hp / %.2f fat%s", swing, h2h.damage, h2h.fatigueDamage, h2h.knockdown ? " KD" : "");
+            for (const BaseObject* w : {dagger, longsword})
+                if (w) {
+                    const cb::Hit h = cb::meleeHit(s, w, cb::AttackType::Slash, swing);
+                    std::printf(", %s slash %.2f%s", w->id.c_str(), h.damage, h.knockdown ? " KD" : "");
+                }
+            std::printf("\n");
+        }
+    }
+    return 0;
+}
+
 int cmdScriptTools(const std::string& cmd, int argc, char** argv);
 
 int main(int argc, char** argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: esmdump stats|cells|cell|refnums|world|layout|items|character <args>\n");
+        std::fprintf(stderr, "usage: esmdump stats|cells|cell|refnums|world|layout|items|character|combat <args>\n");
         return 2;
     }
     std::string cmd = argv[1];
@@ -458,6 +530,7 @@ int main(int argc, char** argv) {
     if (int rc = cmdScriptTools(cmd, argc - 2, argv + 2); rc >= 0) return rc;
     if (cmd == "world") return cmdWorld(argc - 2, argv + 2);
     if (cmd == "character") return cmdCharacter(argc - 2, argv + 2);
+    if (cmd == "combat") return cmdCombat(argc - 2, argv + 2);
     if (cmd == "framing") return cmdFraming(argv[2]);
     std::fprintf(stderr, "unknown command\n");
     return 2;

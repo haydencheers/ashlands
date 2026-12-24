@@ -210,6 +210,18 @@ struct ContainerData {         // CONT
 constexpr uint32_t kContainerOrganic = 0x1;
 constexpr uint32_t kContainerRespawns = 0x2;
 
+// MGEF (spec §4.18): one of the engine's fixed magic effects, by index.
+struct MagicEffectData {
+    int32_t index = -1;        // INDX
+    int32_t school = 0;        // MEDT +0: 0 alteration, 1 conjuration, 2 destruction, 3 illusion, 4 mysticism, 5 restoration
+    float baseCost = 0;        // +4
+    uint32_t flags = 0;        // +8: 0x200 usable in spellmaking, 0x400 in enchanting (I)
+    int32_t red = 0, green = 0, blue = 0;  // +12: the effect's colour
+    float speed = 1, size = 1, sizeCap = 1;  // +24: bolt speed, size (I)
+    std::string icon, description;
+};
+ASH_API bool decodeMagicEffectData(const Record& r, MagicEffectData& out);
+
 // ENCH (spec §4.17).
 struct EnchantmentData {
     std::string id;

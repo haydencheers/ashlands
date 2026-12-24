@@ -530,6 +530,34 @@ bool decodeBirthsign(const Record& r, BirthsignData& out) {
     return !out.id.empty();
 }
 
+bool decodeMagicEffectData(const Record& r, MagicEffectData& out) {
+    if (r.tag != T("MGEF")) return false;
+    out = {};
+    bool haveIndex = false;
+    for (const Subrecord& s : r.subrecords()) {
+        switch (s.tag) {
+            case T("INDX"): haveIndex = s.read(out.index, 0); break;
+            case T("MEDT"):
+                if (s.data.size() >= 36) {
+                    s.read(out.school, 0);
+                    s.read(out.baseCost, 4);
+                    s.read(out.flags, 8);
+                    s.read(out.red, 12);
+                    s.read(out.green, 16);
+                    s.read(out.blue, 20);
+                    s.read(out.speed, 24);
+                    s.read(out.size, 28);
+                    s.read(out.sizeCap, 32);
+                }
+                break;
+            case T("ITEX"): out.icon = s.str(); break;
+            case T("DESC"): out.description = s.str(); break;
+            default: break;
+        }
+    }
+    return haveIndex;
+}
+
 bool decodeSkill(const Record& r, SkillData& out) {
     if (r.tag != T("SKIL")) return false;
     out = {};

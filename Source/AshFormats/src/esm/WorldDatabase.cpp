@@ -61,6 +61,12 @@ bool WorldDatabase::addFile(const std::string& path, std::string& err) {
                 if (decodeBirthsign(r, bd)) birthsigns_[toLowerAscii(bd.id)] = std::move(bd);
                 break;
             }
+            case fourcc("MGEF"): {
+                MagicEffectData me;
+                if (decodeMagicEffectData(r, me) && me.index >= 0 && size_t(me.index) < magicEffects_.size())
+                    magicEffects_[size_t(me.index)] = std::move(me);
+                break;
+            }
             case fourcc("SKIL"): {
                 SkillData sk;
                 if (decodeSkill(r, sk) && sk.index < int32_t(skills_.size())) skills_[size_t(sk.index)] = std::move(sk);

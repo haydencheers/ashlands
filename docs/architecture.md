@@ -16,13 +16,18 @@ Every asset lookup goes through one virtual file system (VFS). It is a stack of 
 
 | Priority | Layer | Contents |
 |---|---|---|
-| 1 (top) | Remaster archives, in their own load order | Replacements keyed by original path (§4) |
-| 2 | Loose files in `Data Files` | `meshes\`, `textures\`, `sound\`, `music\`, ... |
-| 3 | BSA archives, in load order (later wins) | `Morrowind.bsa`, `Tribunal.bsa`, `Bloodmoon.bsa`, plugin BSAs |
+| 1 (top) | **Remastered mod assets**: archives made by modders for Ashlands, in mod order | Replacements keyed by original path, same format as ours (§4) |
+| 2 | **Our remaster archives**, in their own priority | Replacements keyed by original path (§4) |
+| 3 | **Mod assets**: each installed classic mod's loose files and BSAs, in mod order | Meshes, textures and sounds in the original formats, built at runtime like the base game's |
+| 4 (bottom) | **Base game**: loose files in `Data Files`, then `Morrowind.bsa`, `Tribunal.bsa`, `Bloodmoon.bsa` | |
+
+This order was decided on 2026-12-24: remastered mod assets, our remastered assets, mod assets, base game. A classic mod that replaces a base-game mesh therefore shows only where no remaster replaces it; a mod made for Ashlands wins over everything.
+
+- **Mods live in their own folders**, not in `Data Files`: one folder per mod (its own `meshes\`, `textures\`, plugins and BSAs), listed in mod order. Files dropped straight into `Data Files` cannot be told apart from the base game's, so only the base game's own loose folders are read there.
 
 - **Paths** are normalised before lookup: lower case, `\` becomes `/`, no leading slash. Morrowind's data is case-insensitive and Mac and Linux file systems are not, so this matters on every platform.
 - **Texture names** follow the original resolution rules already in the library (`resolveTexture`: try `.dds` before the named extension, add the `textures/` prefix).
-- **Records** (ESM/ESP) are not assets. They load into the record database in load order, as today, and stay in memory. The VFS only serves files.
+- **Records** (ESM/ESP) are not assets. They load into the record database in load order: the three masters, then each mod's plugins in mod order. They stay in memory. The VFS only serves files.
 - A lookup answers two questions: which layer holds the file, and whether a remaster replacement exists. Callers that want the remastered version ask for it; tools that need the original (the cache builder, the leak gate) ask for the original layer explicitly.
 
 ## 3. Runtime building and the local cache
@@ -104,3 +109,13 @@ The clean-room rules in PLAN.md §1.1 still hold, with one controlled exception 
 - **A functional feature checklist from a disposable auditor.** A throw-away agent may read OpenMW's source for one purpose only: to list what features and subsystems an engine needs to run the game. Its output is plain-language feature descriptions. It contains no code, formulas, constants, algorithms, file or type names, or structure. The output is reviewed before anyone working on our code reads it, the agent is discarded, and its copy of the source is deleted.
 - The checklist tells us **what** to build. **How** it behaves still comes only from the allowed sources: the data, black-box play of the original, Bethesda's documentation and permitted public write-ups, recorded in `spec/` with provenance.
 - The checklist lives in `docs/features.md`, merged with the inventory taken from the game data itself (`docs/inventory.md`).
+
+## 8. Mods (planned, with an open question)
+
+Agreed on 2026-12-24: plugin loading is planned in, after the game itself is complete (docs/features.md, milestone C1).
+
+- **Classic mods** (`.esp`/`.esm` plus their meshes, textures and sounds) load on top of the three masters, each from its own folder. They are the player's own files: the ownership check does not cover them and nothing about them ships.
+- **Remastered mods** are archives in our remaster format, made for Ashlands. They take the top of the asset stack (§2).
+- **Not supported:** mods that need the original engine's script extender (MWSE) or OpenMW-only features (Lua scripts, `.omwaddon`).
+- **Saves** record the mods that were loaded, and warn when they change.
+- **Open question:** Ashlands changes the rules (Remastered ruleset, PLAN.md §5) and will change engine behaviour further. If classic plugins come to depend on behaviour we no longer have, plugin support may be dropped rather than half-kept. The same question applies to how remaster archives are distributed: an archive is cooked for one engine version, so packs (ours and modders') need a versioning and update plan before any are shared. Decide both once the B milestones are done.

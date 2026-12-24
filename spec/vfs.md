@@ -47,13 +47,17 @@ File names with bytes above 127 do not occur in this install (O). If one did, lo
 
 The file system is an ordered list of read-only **layers**. A lookup searches from the last-added layer to the first and returns the first hit.
 
-| Order added | Layer | Kind |
-|---|---|---|
-| 1 | Morrowind.bsa | original |
-| 2 | Tribunal.bsa | original |
-| 3 | Bloodmoon.bsa | original |
-| 4 | Loose files below `Data Files` (sub-folders only) | original |
-| 5+ | Remaster archives, in their own priority (A7) | remaster |
+| Order added | Layer | Kind | Status |
+|---|---|---|---|
+| 1 | Morrowind.bsa | original | done |
+| 2 | Tribunal.bsa | original | done |
+| 3 | Bloodmoon.bsa | original | done |
+| 4 | Loose files below `Data Files` (sub-folders only) | original | done |
+| 5+ | Each classic mod's BSAs, then its loose files, one mod after another in mod order | original | planned (C1) |
+| next | Our remaster archives, in their own priority | remaster | planned (A7) |
+| last | Remastered mod archives (made for Ashlands), in mod order | remaster | planned (C1) |
+
+The order is architecture.md §2: remastered mod assets over our remastered assets over mod assets over the base game.
 
 - Archives follow the masters' load order, so a later archive replaces an earlier one's file of the same path (bsa.md, I).
 - The loose-files layer indexes every file **inside a sub-folder** of `Data Files`. Files at the top level (the masters, the archives, anything else) are not assets and are not indexed.

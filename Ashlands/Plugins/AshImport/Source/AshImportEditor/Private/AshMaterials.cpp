@@ -260,6 +260,8 @@ UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArr
 	UMaterial* M = NewObject<UMaterial>(Package, Name, RF_Public | RF_Standalone);
 	// Mesh masters also serve skinned actors (creatures, NPCs).
 	if (Kind != EKind::Terrain) M->bUsedWithSkeletalMesh = true;
+	// Distant statics are instanced; without the flag the game draws them with the default material.
+	if (Kind != EKind::Terrain) M->bUsedWithInstancedStaticMeshes = true;
 	FBuilder B{M};
 	if (Kind == EKind::Terrain) BuildTerrain(B, DefaultArray, DefaultIndex);
 	else if (Kind == EKind::Precipitation) BuildPrecipitation(B);

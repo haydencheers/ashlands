@@ -318,6 +318,7 @@ void UAshDialogueSubsystem::RunResult(const std::string& Script)
 	bInResult = true;
 	S->GetVm()->runFragment(Script, ash::script::RefHandle{S->HandleFor(R)});
 	bInResult = false;
+	for (const auto& C : PendingChoices) UE_LOG(LogAshDialogue, Display, TEXT("  choice %d: %s"), C.Value, *C.Key);
 	if (Window.IsValid())
 	{
 		Window->SetChoices(PendingChoices);

@@ -755,6 +755,12 @@ void UAshDialogueSubsystem::ToggleJournal()
 	FSlateApplication::Get().SetKeyboardFocus(Jw);
 }
 
+static FAutoConsoleCommandWithWorldAndArgs GAshFollowCmd(TEXT("Ash.Track"), TEXT("Ash.Track <quest id>: mark this quest, as the journal's Follow button does"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic([](const TArray<FString>& A, UWorld* W)
+	{
+		if (UAshReferenceState* State = UAshReferenceState::Get(W); State && A.Num()) State->FollowedQuest = A[0].ToLower();
+	}));
+
 static FAutoConsoleCommandWithWorldAndArgs GAshJournalWindowCmd(TEXT("Ash.JournalWindow"), TEXT("Ash.JournalWindow [quests]: open or close the journal window"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{

@@ -713,6 +713,38 @@ void UAshMapSubsystem::SetQuestMarkers(bool bOn)
 	SinceCheck = 1.f;
 }
 
+namespace
+{
+// The first person the text calls by name: a name only one placed NPC has.
+std::string NamedPerson(const ash::esm::WorldDatabase& Db, const ash::quest::Targets& Targets, const FString& Text)
+{
+	static TMap<FString, std::string> Found;
+	if (const std::string* Had = Found.Find(Text)) return *Had;
+	TMap<FString, TPair<int32, std::string>> Names;  // name -> how many have it, one of them
+	for (const auto& [Key, B] : Db.baseObjects())
+		if (B.type == ash::esm::BaseType::Npc && B.name.size() >= 4)
+		{
+			auto& N = Names.FindOrAdd(FString(UTF8_TO_TCHAR(B.name.c_str())));
+			++N.Key;
+			N.Value = B.id;
+		}
+	std::string Best;
+	int32 BestAt = MAX_int32;
+	for (const auto& [Name, N] : Names)
+	{
+		if (N.Key != 1) continue;
+		const int32 At = Text.Find(Name, ESearchCase::CaseSensitive);
+		if (At == INDEX_NONE || At >= BestAt) continue;
+		const int32 End = At + Name.Len();
+		if ((At > 0 && FChar::IsAlpha(Text[At - 1])) || (End < Text.Len() && FChar::IsAlpha(Text[End]))) continue;
+		if (!Targets.locate(N.Value)) continue;
+		Best = N.Value;
+		BestAt = At;
+	}
+	return Found.Add(Text, Best);
+}
+}
+
 // The newest journal entry's quest that has somewhere to go.
 void UAshMapSubsystem::UpdateQuest(const FString& Cell, const FVector2D& Here)
 {
@@ -756,7 +788,16 @@ void UAshMapSubsystem::UpdateQuest(const FString& Cell, const FVector2D& Here)
 		const std::string Id = TCHAR_TO_UTF8(*Quest);
 		const ash::dialogue::Topic* Topic = Sc->DialogueData()->find(Id);
 		if (const ash::dialogue::Response* E = Topic ? Topic->journalEntry(*Stage) : nullptr; E && E->questFinished) continue;
-		const ash::quest::Target T = Targets->next(Id, *Stage, Have);
+		ash::quest::Target T = Targets->next(Id, *Stage, Have);
+		// No later step to work from (Caius's Blades, say): the person the newest entry names.
+		if (T.kind == ash::quest::TargetKind::None)
+			for (int32 J = Dl->JournalEntries.Num() - 1; J >= 0; --J)
+				if (Dl->JournalEntries[J].Quest.Equals(Quest, ESearchCase::IgnoreCase))
+				{
+					if (const std::string Named = NamedPerson(*D, *Targets, Dl->JournalEntries[J].Text); !Named.empty())
+						T = {ash::quest::TargetKind::Actor, Named};
+					break;
+				}
 		if (T.kind == ash::quest::TargetKind::None) continue;
 		const ash::dialogue::Response* N = Topic ? Topic->questNameEntry() : nullptr;
 		Current.Quest = SAshJournalWindow::QuestTitle(N ? FString(UTF8_TO_TCHAR(N->text.c_str())) : FString(), Topic ? FString(UTF8_TO_TCHAR(Topic->id.c_str())) : Quest);

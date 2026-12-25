@@ -26,6 +26,7 @@ Causes marked "suspect" are not yet investigated. Add further test notes at the 
 | 15 | Option to show FPS | Needed before batch 3. |
 | 16 | Map wobbles when zooming | Zoom about the cursor or centre, without snapping. |
 | 17 | Inventory redesign | Modern layout: categories, icons, weight, value, damage or armour, condition, effects, compare with equipped. Sketch first for approval. |
+| 27 | Quest list on the map page | Pick the active quest there. Show every quest target: active in blue, others white or grey. |
 
 ## Batch 3: world, lighting and performance
 | # | Item | Notes |

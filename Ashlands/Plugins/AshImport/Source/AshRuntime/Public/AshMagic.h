@@ -95,6 +95,9 @@ public:
 	void SummonFor(AActor* Caster, AActor* Foe, const std::vector<ash::esm::MagicEffect>& Effects);
 	void UpdateFoeSummons(float DeltaTime);
 	// Script Cast and GetSpellEffects; Target null is the player.
+	// Scripts: add to (or set) a lasting effect, and take effects away by index (-1: any) or by their spell.
+	void ScriptEffect(UAshReferenceComponent* Ref, int32 Effect, float Magnitude, bool bSet);
+	void ScriptRemove(UAshReferenceComponent* Ref, int32 Effect, const FString& Source);
 	void ScriptCast(AActor* Target, const FString& SpellId);
 	bool Affected(const UAshReferenceComponent* Ref, const FString& SpellId) const;
 	// Something has died: under Soul Trap, its soul goes into the smallest empty gem that will hold it.

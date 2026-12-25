@@ -117,14 +117,14 @@ TEST(script_compile_slots_and_ops) {
 TEST(script_compile_name_resolution) {
     CompileOptions o;
     o.isGlobal = [](std::string_view n) { return toLowerAscii(n) == "gamehour"; };
-    CompileResult r = compileScript("Begin t\nshort x\nset x to GameHour + typo\nset typo2 to 1\nGetStat Level\nEnd\n", o);
+    CompileResult r = compileScript("Begin t\nshort x\nset x to GameHour + typo\nset typo2 to 1\nGetNothing Level\nEnd\n", o);
     CHECK(r.ok);
     if (!r.ok) return;
     std::string d = disassemble(*r.program);
     CHECK(d.find("LoadGlobal GameHour") != std::string::npos);
     CHECK(d.find("LoadName typo") != std::string::npos);
     CHECK(d.find("StoreName typo2") != std::string::npos);
-    CHECK(d.find("CallUnknown GetStat") != std::string::npos);
+    CHECK(d.find("CallUnknown GetNothing") != std::string::npos);
     size_t unresolved = 0, unknownFn = 0;
     for (const CompileNote& n : r.notes) {
         unresolved += n.kind == CompileNoteKind::UnresolvedName;

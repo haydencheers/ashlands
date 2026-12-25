@@ -669,6 +669,7 @@ bool UAshCombatComponent::GetStatValue(const FString& Name, float& Out)
 	if (N == TEXT("fight")) { Out = float(Stats->ai.fight); return true; }
 	if (N == TEXT("flee")) { Out = float(Stats->ai.flee); return true; }
 	if (N == TEXT("alarm")) { Out = float(Stats->ai.alarm); return true; }
+	if (N == TEXT("hello")) { Out = float(Stats->ai.hello); return true; }
 	if (N == TEXT("magicka")) { Out = Stats->magicka; return true; }
 	if (N == TEXT("fatigue")) { Out = Stats->fatigue; return true; }
 	for (int32 I = 0; I < ash::character::AttributeCount; ++I)
@@ -697,6 +698,7 @@ bool UAshCombatComponent::SetStatValue(const FString& Name, float Value)
 	if (N == TEXT("fight")) { Stats->ai.fight = Setting; return true; }
 	if (N == TEXT("flee")) { Stats->ai.flee = Setting; return true; }
 	if (N == TEXT("alarm")) { Stats->ai.alarm = Setting; return true; }
+	if (N == TEXT("hello")) { Stats->ai.hello = Setting; return true; }
 	if (N == TEXT("level")) { Stats->level = int32(Value); return true; }
 	if (N == TEXT("fatigue")) { Stats->fatigue = Value; return true; }
 	for (int32 I = 0; I < ash::character::AttributeCount; ++I)

@@ -67,6 +67,7 @@ class ASHRUNTIME_API AAshSky : public AActor
 {
 	GENERATED_BODY()
 public:
+	void SetMoonRed(bool bRed);  // the werewolf moon
 	AAshSky();
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;

@@ -544,6 +544,39 @@ bool UAshDialogueSubsystem::HandleFactionCall(const FString& Fn, UAshReferenceCo
 	auto Is = [&Fn](const TCHAR* Name) { return Fn.Equals(Name, ESearchCase::IgnoreCase); };
 	const bool bModRep = Is(TEXT("ModPCFacRep")), bGetRank = Is(TEXT("GetPCRank")), bJoin = Is(TEXT("PCJoinFaction")), bRaise = Is(TEXT("PCRaiseRank")),
 		bExpel = Is(TEXT("PCExpell")), bExpelled = Is(TEXT("PCExpelled")), bClear = Is(TEXT("PCClearExpelled"));
+	if (Is(TEXT("GetReputation"))) { Result = Reputation; return true; }
+	if (Is(TEXT("SetReputation"))) { Reputation = int32(Args.size() ? Args[0].number : 0); return true; }
+	if (Is(TEXT("SameFaction")) || Is(TEXT("GetPCFacRep")) || Is(TEXT("SetPCFacRep")) || Is(TEXT("PCLowerRank")) || Is(TEXT("GetFactionReaction")) || Is(TEXT("SetFactionReaction")))
+	{
+		UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+		const ash::esm::WorldDatabase* D = Sc ? Sc->World() : nullptr;
+		if (!D) return true;
+		const UAshReferenceComponent* R = Self ? Self : Speaker.Get();
+		const ash::esm::BaseObject* B = R ? D->findBase(ToUtf8(R->BaseId.ToString())) : nullptr;
+		const std::string Own = B && B->actor ? B->actor->faction : std::string();
+		auto Arg = [&](size_t I) { return I < Args.size() && Args[I].isString ? std::string(Args[I].text) : std::string(); };
+		if (Is(TEXT("SameFaction"))) { Result = !Own.empty() && D->findFaction(Own) && Factions.member(D->findFaction(Own)->id) ? 1 : 0; return true; }
+		if (Is(TEXT("GetFactionReaction")) || Is(TEXT("SetFactionReaction")))
+		{
+			const ash::esm::FactionData* Of = D->findFaction(Arg(0));
+			UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>();
+			if (!Of || !State) return true;
+			const FString Key = (FromUtf8(Arg(0)) + TEXT("|") + FromUtf8(Arg(1))).ToLower();
+			const int32 Stated = ash::social::reaction(*Of, Arg(1));
+			if (Is(TEXT("GetFactionReaction"))) Result = Stated + State->Reactions.FindRef(Key);
+			else State->Reactions.Add(Key, int32(Args.size() > 2 ? Args[2].number : 0) - Stated);
+			return true;
+		}
+		// The faction named, else the speaker's.
+		std::string Id = Arg(Is(TEXT("SetPCFacRep")) ? 1 : 0);
+		if (Id.empty()) Id = Own;
+		const ash::esm::FactionData* F = Id.empty() ? nullptr : D->findFaction(Id);
+		if (!F) return true;
+		if (Is(TEXT("GetPCFacRep"))) Result = Factions.reputation(F->id);
+		else if (Is(TEXT("SetPCFacRep"))) Factions.modReputation(F->id, int32(Args.size() ? Args[0].number : 0) - Factions.reputation(F->id));
+		else Factions.lower(F->id);
+		return true;
+	}
 	if (Is(TEXT("ModReputation"))) { Reputation += int32(Args.size() ? Args[0].number : 0); return true; }
 	if (!bModRep && !bGetRank && !bJoin && !bRaise && !bExpel && !bExpelled && !bClear) return false;
 	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();

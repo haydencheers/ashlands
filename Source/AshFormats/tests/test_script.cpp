@@ -170,7 +170,7 @@ TEST(script_tolerance_rules) {
         {"Choice", Tolerance::MissingArgument, "[(call Choice)]"},
         {"ShowMap Dren Plantation", Tolerance::UnquotedSpaces, "[(call ShowMap \"Dren Plantation\")]"},
         {"SetAngle, x, GetStartingAngle, x", Tolerance::CallAsArgument, "[(call SetAngle x (call GetStartingAngle x))]"},
-        {"set level to player->GetStat Level", Tolerance::UnknownFunction, "[(set level (call player->GetStat Level))]"},
+        {"set level to player->GetNothing Level", Tolerance::UnknownFunction, "[(set level (call player->GetNothing Level))]"},
         {"if ( Player->fakeiswere == 0 )\nendif", Tolerance::ArrowAsMember, "[(if (== Player.fakeiswere 0) [])]"},
         {"if player->(GetItemCount \"x\") == 1\nendif", Tolerance::ArrowParen, "[(if (== (call player->GetItemCount \"x\") 1) [])]"},
         {"if \"g\"->( OnDeath == 1 )\nendif", Tolerance::ArrowParen, "[(if (== (call \"g\"->OnDeath) 1) [])]"},
@@ -367,16 +367,15 @@ TEST(script_data_parse_everything) {
     CHECK_EQ(scripts, size_t(1231));
     CHECK_EQ(fragments, size_t(17144));
     CHECK_EQ(failures, size_t(0));
-    // The only call not in the function table is GetStat (Plague_Gedna), which the engine does not document.
-    CHECK_EQ(unknown.size(), size_t(1));
-    CHECK_EQ(unknown["getstat"], size_t(1));
+    // Every function the masters call is in the table.
+    CHECK_EQ(unknown.size(), size_t(0));
     // Tolerance counts across all three masters (spec/scripts.md §3).
     const std::map<Tolerance, size_t> want = {
         {Tolerance::UnterminatedString, 1}, {Tolerance::BracketAsParen, 4},  {Tolerance::StrayCharacter, 1},
         {Tolerance::HyphenInName, 14},      {Tolerance::SingleEquals, 79},   {Tolerance::ExtraEquals, 1},
         {Tolerance::CommaSeparator, 2307},  {Tolerance::ColonAfterName, 162}, {Tolerance::ExtraArgument, 9},
         {Tolerance::MissingArgument, 1},    {Tolerance::UnquotedSpaces, 4},  {Tolerance::CallAsArgument, 5},
-        {Tolerance::UnknownFunction, 1},    {Tolerance::ArrowAsMember, 1},   {Tolerance::ArrowParen, 33},
+    {Tolerance::ArrowAsMember, 1},   {Tolerance::ArrowParen, 33},
         {Tolerance::MissingMemberName, 1},  {Tolerance::ReopenedIf, 4},      {Tolerance::UnmatchedTerminator, 30},
         {Tolerance::ElseJunk, 8},           {Tolerance::JunkLine, 2},        {Tolerance::DuplicateBegin, 1},
         {Tolerance::DuplicateLocal, 1},     {Tolerance::TextAfterEnd, 3},    {Tolerance::TrailingTokens, 2},

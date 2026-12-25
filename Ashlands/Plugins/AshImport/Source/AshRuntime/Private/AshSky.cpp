@@ -555,3 +555,9 @@ static FAutoConsoleCommand GAshMatParamsCommand(
 		M->GetAllTextureParameterInfo(Infos, Ids);
 		for (const FMaterialParameterInfo& I : Infos) UE_LOG(LogAshSky, Display, TEXT("  texture %s"), *I.Name.ToString());
 	}));
+
+void AAshSky::SetMoonRed(bool bRed)
+{
+	if (ADirectionalLight* M = Cast<ADirectionalLight>(Moon))
+		M->GetComponent()->SetLightColor(bRed ? FLinearColor(1.f, 0.18f, 0.12f) : FLinearColor::White);
+}

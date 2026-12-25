@@ -61,7 +61,7 @@ The shipped scripts were accepted by the original compiler (every record has byt
 | T14 | `MissingArgument` | a result consisting of just `Choice` | Fewer arguments than required: kept as written. | R 1 | O |
 | T15 | `UnquotedSpaces` | `ShowMap Dren Plantation` | Surplus bare words after a final string parameter are joined with single spaces into that string. | R 4 | I |
 | T16 | `CallAsArgument` | `SetAngle, x, GetStartingAngle, x`; `Player->RemoveItem Gold_001 GetPCCrimeLevel` | A value function (not shadowed by a local) in command-argument position is a nested call with its own arguments. | S 3, R 2 | I |
-| T17 | `UnknownFunction` | `set level to player->GetStat Level` (Plague_Gedna) | A call to a name not in §6. In an expression a name followed (optionally after a comma) by a word, string or number is such a call, and it takes words greedily until an operator. | S 1 | U |
+| T17 | `UnknownFunction` | `set level to player->GetNothing Level` | A call to a name not in §6. In an expression a name followed (optionally after a comma) by a word, string or number is such a call, and it takes words greedily until an operator. None in the masters. | 0 | U |
 | T18 | `ArrowAsMember` | `if ( Player->fakeiswere == 0 )` (MockChangeScript) | `ref->name`, where `name` is not a function and no argument follows, reads a variable like `ref.name`. Also accepted as a `set` target. | S 1 | I |
 | T19 | `ArrowParen` | `if player->(GetItemCount "tenpaceboots") == 1`; `if "dwarven ghost_jeanne_U"->( OnDeath == 1 )` | `ref->( expr )`: the reference applies to every call inside the parentheses that has none. | S 33 | I |
 | T20 | `MissingMemberName` | `if ("Torasa Aram". == 2)` (Museum) | `ref.` with no name is a Member node with empty `text`. | S 1 | U |

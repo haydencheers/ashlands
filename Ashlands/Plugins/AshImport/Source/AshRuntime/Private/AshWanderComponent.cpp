@@ -93,6 +93,13 @@ bool UAshWanderComponent::StartWalk()
 	return true;
 }
 
+void UAshWanderComponent::GoHome()
+{
+	if (Home.IsZero() || !Mesh) return;
+	GetOwner()->SetActorLocation(Home);
+	Resume();
+}
+
 void UAshWanderComponent::StartFall()
 {
 	if (bFalling || !Mesh) return;

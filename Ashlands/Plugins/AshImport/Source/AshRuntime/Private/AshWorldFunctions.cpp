@@ -247,7 +247,7 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 					C->TakeHit(nullptr, float(Num(0)) * W->GetDeltaSeconds(), 0.f, false);
 		return true;
 	}
-	if (Is(TEXT("GetLOS")))
+	if (Is(TEXT("GetLOS")) || Is(TEXT("GetLineOfSight")))
 	{
 		AActor* Other = Player;
 		if (!Text(0).Equals(TEXT("player"), ESearchCase::IgnoreCase))

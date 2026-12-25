@@ -83,7 +83,7 @@ int32 SkillIndex(const FString& Key)
 bool IsStatName(const FString& Stat)
 {
 	const FString K = StatKey(Stat);
-	if (K == TEXT("level") || K == TEXT("fight") || K == TEXT("flee") || K == TEXT("alarm")) return true;
+	if (K == TEXT("level") || K == TEXT("fight") || K == TEXT("flee") || K == TEXT("alarm") || K == TEXT("hello")) return true;
 	return K == TEXT("health") || K == TEXT("magicka") || K == TEXT("fatigue") || AttributeIndex(K) >= 0 || SkillIndex(K) >= 0;
 }
 
@@ -105,6 +105,7 @@ double AwayStat(UAshScriptSubsystem& S, const UAshReferenceComponent* R, const F
 	else if (K == TEXT("fight")) Value = float(Base.ai.fight);
 	else if (K == TEXT("flee")) Value = float(Base.ai.flee);
 	else if (K == TEXT("alarm")) Value = float(Base.ai.alarm);
+	else if (K == TEXT("hello")) Value = float(Base.ai.hello);
 	else if (AttributeIndex(K) >= 0) Value = float(Base.attributes[AttributeIndex(K)]);
 	else if (SkillIndex(K) >= 0) Value = float(Base.skills[SkillIndex(K)]);
 	const TMap<FString, float>* Changed = State->StatChanges.Find(Key);
@@ -150,7 +151,7 @@ double StatFunction(UAshScriptSubsystem& S, AActor* A, const FString& Verb, cons
 		}
 		if (!Ch) return 0;
 		if (K == TEXT("level")) return Verb == TEXT("Get") ? Ch->Pc().level : 0;
-		if (K == TEXT("fight") || K == TEXT("flee") || K == TEXT("alarm")) return 0;
+		if (K == TEXT("fight") || K == TEXT("flee") || K == TEXT("alarm") || K == TEXT("hello")) return 0;
 		const int32 Ai = AttributeIndex(K), Si = SkillIndex(K);
 		const ash::character::Character& Pc = Ch->Pc();
 		const int32 Value = Ai >= 0 ? Pc.attributes[Ai] : Si >= 0 ? Pc.skills[Si] : 0;
@@ -435,8 +436,9 @@ public:
 		}
 		// Rotate / Move (local axes) / MoveWorld axis units-per-second, each frame; SetAtStart: back to the placed transform.
 		{
-			static const ash::script::FunctionId Rot = functionId("Rotate"), Mv = functionId("Move"), MvW = functionId("MoveWorld"), AtStart = functionId("SetAtStart");
-			if (Fn == Rot || Fn == Mv || Fn == MvW || Fn == AtStart)
+			static const ash::script::FunctionId Rot = functionId("Rotate"), Mv = functionId("Move"), MvW = functionId("MoveWorld"), AtStart = functionId("SetAtStart"),
+				RotW = functionId("RotateWorld");
+			if (Fn == Rot || Fn == RotW || Fn == Mv || Fn == MvW || Fn == AtStart)
 			{
 				AActor* A = ActorOf(C.self);
 				UWorld* W = World();
@@ -457,12 +459,13 @@ public:
 				const FString Axis = ArgString(Args, 0).ToLower();
 				const double Amount = ArgNumber(Args, 1) * W->GetDeltaSeconds();
 				const int32 Ax = Axis == TEXT("x") ? 0 : Axis == TEXT("y") ? 1 : 2;
-				if (Fn == Rot)
+				if (Fn == Rot || Fn == RotW)
 				{
 					// Degrees about the original x, y or z axis; Unreal y is mirrored, so y and z turn the other way (docs/units.md).
 					const FVector AxisVec = Ax == 0 ? FVector::XAxisVector : Ax == 1 ? -FVector::YAxisVector : FVector::ZAxisVector;
 					const double Deg = Ax == 0 ? Amount : -Amount;
-					A->AddActorLocalRotation(FQuat(AxisVec, FMath::DegreesToRadians(Deg)));
+					if (Fn == RotW) A->AddActorWorldRotation(FQuat(AxisVec, FMath::DegreesToRadians(Deg)));
+					else A->AddActorLocalRotation(FQuat(AxisVec, FMath::DegreesToRadians(Deg)));
 					if (UAshReferenceComponent* Own = A->FindComponentByClass<UAshReferenceComponent>())
 						Own->Angles[Ax] = FRotator::ClampAxis(Own->Angles[Ax] + Amount);
 				}
@@ -515,7 +518,6 @@ public:
 			return Mg ? Mg->Total(Fn == functionId("GetParalysis") ? ash::magic::fx::Paralyze : ash::magic::fx::Chameleon, Who) : 0;
 		}
 		// GetStandingPC: 1 if the player stands on this reference (a trace below the player hits one of its actors).
-		// DontSaveObject: nothing to do until saves (M8).
 		if (Fn == functionId("GetStandingPC"))
 		{
 			UWorld* W = World();
@@ -529,15 +531,12 @@ public:
 				if (Part->GetOwner() == Hit.GetActor()) return 1;
 			return 0;
 		}
-		if (Fn == functionId("DontSaveObject")) return 0;
 		if (Fn == functionId("Fall"))
 		{
 			if (AActor* A = ActorOf(C.self))
 				if (UAshWanderComponent* Wc = A->FindComponentByClass<UAshWanderComponent>()) Wc->StartFall();
 			return 0;
 		}
-		if (Fn == functionId("SetHello") || Fn == functionId("ModHello")) return 0;  // greeting distance: no AI greetings yet (later)
-		if (Fn == functionId("EnableVanityMode") || Fn == functionId("DisableVanityMode")) return 0;  // no idle third-person camera
 		// Character creation (M4): the opening scripts open each menu and wait for MenuMode to drop.
 		if (Fn == functionId("EnableNameMenu") || Fn == functionId("EnableRaceMenu") || Fn == functionId("EnableClassMenu")
 			|| Fn == functionId("EnableBirthMenu") || Fn == functionId("EnableStatReviewMenu"))
@@ -663,6 +662,7 @@ public:
 			for (const TCHAR* V : {TEXT("ModCurrent"), TEXT("Get"), TEXT("Set"), TEXT("Mod")})
 				if (Name.StartsWith(V, ESearchCase::IgnoreCase)) { Verb = V; Stat = Name.RightChop(FCString::Strlen(V)); break; }
 			if (Name.Equals(TEXT("GetHealthGetRatio"), ESearchCase::IgnoreCase)) { Verb = TEXT("Ratio"); Stat = TEXT("Health"); }
+			if (Name.Equals(TEXT("GetStat"), ESearchCase::IgnoreCase)) { Verb = TEXT("Get"); Stat = ArgString(Args, 0); }
 			if (!Verb.IsEmpty() && IsStatName(Stat) && C.self.id != PlayerHandle && !ActorOf(C.self))
 				return AwayStat(S, S.RefOf(C.self.id), Verb, Stat, Args.size() ? ArgNumber(Args, 0) : 0.0);
 			if (!Verb.IsEmpty() && IsStatName(Stat))
@@ -819,6 +819,7 @@ public:
 		{
 			double Result = 0;
 			if (AshWorldFunction(S, FString(UTF8_TO_TCHAR(ash::script::functionName(Fn))), S.RefOf(C.self.id), C.self.id == PlayerHandle, Args, Result)) return Result;
+			if (AshMoreFunction(S, FString(UTF8_TO_TCHAR(ash::script::functionName(Fn))), S.RefOf(C.self.id), C.self.id == PlayerHandle, Args, Result)) return Result;
 		}
 		// Dialogue functions (Choice, Goodbye, AddTopic, dispositions, ForceGreeting, factions).
 		if (UAshDialogueSubsystem* Dl = S.GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>())

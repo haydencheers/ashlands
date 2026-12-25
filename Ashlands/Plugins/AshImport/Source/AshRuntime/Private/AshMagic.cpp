@@ -143,6 +143,27 @@ UAshMagicSubsystem::FState& UAshMagicSubsystem::StateOf(UAshReferenceComponent* 
 	return States.FindChecked(Ref ? Ref->Key() : kPlayerKey);
 }
 
+void UAshMagicSubsystem::ScriptEffect(UAshReferenceComponent* Ref, int32 Effect, float Magnitude, bool bSet)
+{
+	FState& State = StateOf(Ref);
+	const std::string Source = "script:" + std::to_string(Effect);
+	for (ash::magic::Active& A : State.Effects.list)
+		if (A.source == Source) { A.magnitude = bSet ? Magnitude : A.magnitude + Magnitude; return; }
+	ash::magic::Active A;
+	A.effect = Effect;
+	A.magnitude = Magnitude;
+	A.constant = true;
+	A.source = Source;
+	State.Effects.list.push_back(A);
+}
+
+void UAshMagicSubsystem::ScriptRemove(UAshReferenceComponent* Ref, int32 Effect, const FString& Source)
+{
+	FState& State = StateOf(Ref);
+	if (Effect >= 0) State.Effects.removeEffect(Effect);
+	else State.Effects.removeSource(TCHAR_TO_UTF8(*Source.ToLower()));
+}
+
 void UAshMagicSubsystem::UpdateActorInnate(UAshReferenceComponent* Ref)
 {
 	const ash::esm::WorldDatabase* D = Db();

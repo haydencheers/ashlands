@@ -50,6 +50,8 @@ public:
 	virtual ETickableTickType GetTickableTickType() const override { return IsTemplate() ? ETickableTickType::Never : ETickableTickType::Conditional; }
 
 	// Activation (AshDoors.cpp): the nearest reference in reach whose script handles OnActivate.
+	// Where a script first found it before moving it; null if none has.
+	const FTransform* PlacedAt(const AActor* A) const { return StartTransforms.Find(A); }
 	UAshReferenceComponent* FindActivationTarget(APlayerController* PC, float Reach) const;
 	// True if the reference's script takes the activation: OnActivate returns 1 for it in the next run, and the
 	// engine does nothing else unless the script calls Activate.

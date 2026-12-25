@@ -63,6 +63,7 @@ public:
 	void Resume();
 	// The script function Fall: drops as soon as nothing holds him up; a long drop kills.
 	void StartFall();
+	void GoHome();  // ResetActors: back to where they were placed
 	// Plays an idle group (2..9) once, if the skeleton has it.
 	void PlayIdle(int32 Group);
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") float EscortWaitDistance = 600.f;  // cm: wait for the escorted beyond this (I)

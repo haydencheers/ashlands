@@ -1,4 +1,5 @@
 #include "AshSave.h"
+#include "AshWorldFunctions.h"
 #include "AshChatter.h"
 #include "AshPlayer.h"
 #include "AshGamepad.h"
@@ -53,7 +54,7 @@ static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinu
 namespace
 {
 constexpr uint32 kSaveMagic = 0x56534841;  // "AHSV"
-constexpr int32 kSaveVersion = 18;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water. 2 and on are read
+constexpr int32 kSaveVersion = 19;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water. 2 and on are read
 constexpr int32 kSaveAutosaveSlots = 3;
 constexpr float kSaveDoorGapSeconds = 60.f;  // no door autosave sooner than this after the last one
 
@@ -157,6 +158,7 @@ struct FAshSaveData
 	TMap<FString, TArray<uint8>> RegionChances;
 	TMap<FString, TMap<FString, float>> StatChanges;
 	TMap<FString, FString> Rolls;
+	TArray<FString> ListEdits, Flags;
 	TSet<FString> Werewolves;
 	TArray<FString> WerewolfWorn;
 	int32 WerewolfKills = 0;
@@ -217,6 +219,7 @@ struct FAshSaveData
 		if (Version >= 16) A << Werewolves << WerewolfWorn << WerewolfKills;
 		if (Version >= 17) A << Orders;
 		if (Version >= 18) A << Posed << PosedAngles << Water;
+		if (Version >= 19) A << ListEdits << Flags;
 		if (Version >= 11) A << Companions;
 		if (Version >= 12) A << DiedAt;
 		if (Version < 13 && A.IsLoading())
@@ -463,6 +466,10 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 	D.Orders = R.Orders;
 	D.Posed = R.Posed;
 	D.PosedAngles = R.PosedAngles;
+	D.ListEdits = R.ListEdits;
+	D.Flags = R.Flags.Array();
+	// DontSaveObject: these come back as placed.
+	for (const FString& Key : R.Unsaved) { D.Posed.Remove(Key); D.PosedAngles.Remove(Key); D.Moved.Remove(Key); D.Locals.Remove(Key); }
 	D.Water = R.Water;
 
 	UAshInventorySubsystem& Inv = *GI->GetSubsystem<UAshInventorySubsystem>();
@@ -610,6 +617,15 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	R.RegionChances = D.RegionChances;
 	R.StatChanges = D.StatChanges;
 	R.Rolls = D.Rolls;
+	if (const ash::esm::WorldDatabase* Records = GI->GetSubsystem<UAshScriptSubsystem>()->World())
+	{
+		// Back to the records as shipped, then what this save had changed.
+		for (int32 I = R.ListEdits.Num() - 1; I >= 0; --I) AshListEdit(*Records, R.ListEdits[I], true);
+		for (const FString& Edit : D.ListEdits) AshListEdit(*Records, Edit, false);
+	}
+	R.ListEdits = D.ListEdits;
+	R.Flags = TSet<FString>(D.Flags);
+	R.Unsaved.Reset();
 	R.Werewolves = D.Werewolves;
 	R.WerewolfWorn = D.WerewolfWorn;
 	R.WerewolfKills = D.WerewolfKills;

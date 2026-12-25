@@ -33,6 +33,7 @@
 #include "UObject/UObjectIterator.h"
 
 #include "ash/combat/Combat.h"
+#include "ash/combat/Crime.h"
 #include "ash/esm/WorldDatabase.h"
 #include "ash/items/Items.h"
 

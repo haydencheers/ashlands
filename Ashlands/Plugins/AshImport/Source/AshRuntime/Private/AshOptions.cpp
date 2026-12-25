@@ -62,3 +62,61 @@ void AshOptions::NextQuality()
 }
 
 void AshOptions::Apply() { FApp::SetVolumeMultiplier(Volume()); }
+
+float AshOptions::MusicVolume() { return Read(TEXT("MusicVolume"), 1.f); }
+float AshOptions::Difficulty() { return Read(TEXT("Difficulty"), 1.f); }
+void AshOptions::NextMusicVolume() { Cycle(TEXT("MusicVolume"), MusicVolume(), {0.f, 0.25f, 0.5f, 0.75f, 1.f}); }
+void AshOptions::NextDifficulty() { Cycle(TEXT("Difficulty"), Difficulty(), {0.5f, 0.75f, 1.f, 1.5f, 2.f}); }
+
+// ---- Bindings ----
+
+namespace
+{
+struct FBinding { const TCHAR* Name; FKey Default; };
+const TArray<FBinding>& Bindings()
+{
+	static const TArray<FBinding> All = {
+		{TEXT("Forward"), EKeys::W}, {TEXT("Back"), EKeys::S}, {TEXT("Left"), EKeys::A}, {TEXT("Right"), EKeys::D},
+		{TEXT("Jump"), EKeys::SpaceBar}, {TEXT("Run"), EKeys::LeftShift}, {TEXT("Sneak"), EKeys::LeftControl},
+		{TEXT("Attack"), EKeys::LeftMouseButton}, {TEXT("Block"), EKeys::RightMouseButton}, {TEXT("Ready weapon"), EKeys::F},
+		{TEXT("Cast"), EKeys::Q}, {TEXT("Activate"), EKeys::E}, {TEXT("Rest"), EKeys::T}, {TEXT("Inventory"), EKeys::I},
+		{TEXT("Character"), EKeys::C}, {TEXT("Magic"), EKeys::M}, {TEXT("Journal"), EKeys::J}, {TEXT("Map"), EKeys::N},
+	};
+	return All;
+}
+FString KeyEntry(const TCHAR* Action) { return FString(TEXT("Key_")) + FString(Action).Replace(TEXT(" "), TEXT("")); }
+}
+
+FKey AshOptions::Key(const TCHAR* Action)
+{
+	FString Stored;
+	if (GConfig->GetString(TEXT("Ashlands"), *KeyEntry(Action), Stored, GGameUserSettingsIni) && !Stored.IsEmpty())
+		if (const FKey Bound(*Stored); Bound.IsValid()) return Bound;
+	for (const FBinding& B : Bindings())
+		if (FCString::Stricmp(B.Name, Action) == 0) return B.Default;
+	return EKeys::Invalid;
+}
+
+void AshOptions::SetKey(const TCHAR* Action, FKey To)
+{
+	// Whatever had the key takes the one given up, so that two actions never share one.
+	const FKey Was = Key(Action);
+	for (const FBinding& B : Bindings())
+		if (FCString::Stricmp(B.Name, Action) != 0 && Key(B.Name) == To)
+			GConfig->SetString(TEXT("Ashlands"), *KeyEntry(B.Name), *Was.ToString(), GGameUserSettingsIni);
+	GConfig->SetString(TEXT("Ashlands"), *KeyEntry(Action), *To.ToString(), GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+void AshOptions::ResetKeys()
+{
+	for (const FBinding& B : Bindings()) GConfig->RemoveKey(TEXT("Ashlands"), *KeyEntry(B.Name), GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+TArray<const TCHAR*> AshOptions::BindingNames()
+{
+	TArray<const TCHAR*> Out;
+	for (const FBinding& B : Bindings()) Out.Add(B.Name);
+	return Out;
+}

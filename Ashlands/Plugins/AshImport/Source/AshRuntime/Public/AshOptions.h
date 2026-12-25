@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "InputCoreTypes.h"
 
 namespace AshOptions
 {
@@ -12,6 +13,14 @@ ASHRUNTIME_API float FieldOfView();      // degrees, across
 ASHRUNTIME_API float Volume();           // 0..1
 ASHRUNTIME_API float AutosaveMinutes();  // 0: off
 ASHRUNTIME_API int32 Quality();          // 0 low .. 3 epic
+ASHRUNTIME_API float MusicVolume();      // 0..1, of the music's own level
+ASHRUNTIME_API float Difficulty();       // a factor on the harm done to the player
+
+// Keyboard and mouse bindings, by action name (BindingNames lists them in menu order).
+ASHRUNTIME_API FKey Key(const TCHAR* Action);
+ASHRUNTIME_API void SetKey(const TCHAR* Action, FKey To);
+ASHRUNTIME_API void ResetKeys();
+ASHRUNTIME_API TArray<const TCHAR*> BindingNames();
 
 // Each moves its option to the next of its choices.
 ASHRUNTIME_API void NextLookSensitivity();
@@ -20,6 +29,8 @@ ASHRUNTIME_API void NextFieldOfView();
 ASHRUNTIME_API void NextVolume();
 ASHRUNTIME_API void NextAutosaveMinutes();
 ASHRUNTIME_API void NextQuality();
+ASHRUNTIME_API void NextMusicVolume();
+ASHRUNTIME_API void NextDifficulty();
 
 ASHRUNTIME_API void Apply();  // volume (the others are read where they are used)
 }

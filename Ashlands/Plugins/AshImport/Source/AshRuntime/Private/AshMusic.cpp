@@ -1,4 +1,5 @@
 #include "AshMusic.h"
+#include "AshOptions.h"
 
 #include "AshCombatComponent.h"
 #include "AshData.h"
@@ -62,7 +63,7 @@ void UAshMusicSubsystem::Play(const TSharedPtr<FAshPcm, ESPMode::ThreadSafe>& Pc
 	}
 	Wave = NewObject<UAshSoundWave>(this, NAME_None, RF_Transient);
 	Wave->SetPcm(Pcm, false);
-	Player = UGameplayStatics::SpawnSound2D(World, Wave, CVarAshMusicVolume.GetValueOnGameThread(), 1.f, 0.f, nullptr,
+	Player = UGameplayStatics::SpawnSound2D(World, Wave, CVarAshMusicVolume.GetValueOnGameThread() * AshOptions::MusicVolume(), 1.f, 0.f, nullptr,
 		/*bPersistAcrossLevelTransition*/ true, /*bAutoDestroy*/ false);
 	Remaining = Pcm->Seconds() + 1.f;
 	UE_LOG(LogAshMusic, Display, TEXT("Playing %s (%.0f s)"), *FPaths::GetCleanFilename(Current), Pcm->Seconds());
@@ -84,7 +85,7 @@ void UAshMusicSubsystem::Tick(float DeltaTime)
 {
 	UWorld* World = GetGameInstance()->GetWorld();
 	if (!World || !World->IsGameWorld() || !World->HasBegunPlay()) return;
-	const float Volume = CVarAshMusicVolume.GetValueOnGameThread();
+	const float Volume = CVarAshMusicVolume.GetValueOnGameThread() * AshOptions::MusicVolume();
 	if (Volume <= 0.f)
 	{
 		Stop();

@@ -1,4 +1,5 @@
 #include "AshDoors.h"
+#include "AshOptions.h"
 #include "AshMagic.h"
 #include "ash/magic/Magic.h"
 #include "AshCompanions.h"
@@ -210,9 +211,9 @@ void UAshTravelSubsystem::BindKeys(UWorld* World)
 		PC->InputComponent->RegisterComponent();
 		PC->PushInputComponent(PC->InputComponent);
 	}
-	PC->InputComponent->BindKey(EKeys::E, IE_Pressed, this, &UAshTravelSubsystem::OnActivatePressed);
+	PC->InputComponent->BindKey(AshOptions::Key(TEXT("Activate")), IE_Pressed, this, &UAshTravelSubsystem::OnActivatePressed);
 	PC->InputComponent->BindKey(EKeys::Gamepad_FaceButton_Bottom, IE_Pressed, this, &UAshTravelSubsystem::OnActivatePressed);
-	PC->InputComponent->BindKey(EKeys::T, IE_Pressed, this, &UAshTravelSubsystem::OnRestPressed);
+	PC->InputComponent->BindKey(AshOptions::Key(TEXT("Rest")), IE_Pressed, this, &UAshTravelSubsystem::OnRestPressed);
 }
 
 void UAshTravelSubsystem::OnRestPressed()
@@ -394,3 +395,11 @@ static FAutoConsoleCommand GAshLockCommand(
 	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args) {
 		AshSetLockOfDoorInFront(Args.Num() > 0 ? FCString::Atoi(*Args[0]) : 50);
 	}));
+
+void UAshTravelSubsystem::Rebind(UWorld* World)
+{
+	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	if (!PC || !PC->InputComponent) return;
+	PC->InputComponent->KeyBindings.RemoveAll([this](const FInputKeyBinding& B) { return B.KeyDelegate.IsBoundToObject(this); });
+	BindKeys(World);
+}

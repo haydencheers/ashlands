@@ -22,9 +22,9 @@ only built. Packages W1–W6 matter for playing the three games; W7–W10 are po
 - [ ] Spell readying, casting animation timing (W4), active effects on the HUD (W3)
 
 ## W3. Menus and interface
-- [ ] Title screen: new, continue, load, options, quit
-- [ ] Options: volume (master, music, effects, voice), mouse and stick sensitivity, field of view, difficulty
-- [ ] Rebinding keys and controller buttons
+- [x] Title screen (already existed; the audit missed it)
+- [x] Options: volume and music, sensitivity, field of view, difficulty; [ ] separate effects and voice volume
+- [x] Rebinding keys and mouse buttons (the menu page is unchecked); [ ] controller buttons
 - [ ] Item and spell tooltips; inventory categories, armour rating, encumbrance, split stacks
 - [ ] HUD: weapon and spell icons with condition and charge, sneak icon, active effects
 - [ ] Journal topic index and clickable topic links; disposition bar

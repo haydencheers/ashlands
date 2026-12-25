@@ -65,18 +65,18 @@ void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Super::SetupPlayerInputComponent(Input);
 	Input->BindAxisKey(EKeys::MouseX, this, &AAshPlayerCharacter::LookYaw);
 	Input->BindAxisKey(EKeys::MouseY, this, &AAshPlayerCharacter::LookPitch);
-	Input->BindKey(EKeys::LeftShift, IE_Pressed, this, &AAshPlayerCharacter::RunPressed);
-	Input->BindKey(EKeys::LeftShift, IE_Released, this, &AAshPlayerCharacter::RunReleased);
-	Input->BindKey(EKeys::SpaceBar, IE_Pressed, this, &AAshPlayerCharacter::JumpPressed);
-	Input->BindKey(EKeys::SpaceBar, IE_Released, this, &ACharacter::StopJumping);
+	Input->BindKey(AshOptions::Key(TEXT("Run")), IE_Pressed, this, &AAshPlayerCharacter::RunPressed);
+	Input->BindKey(AshOptions::Key(TEXT("Run")), IE_Released, this, &AAshPlayerCharacter::RunReleased);
+	Input->BindKey(AshOptions::Key(TEXT("Jump")), IE_Pressed, this, &AAshPlayerCharacter::JumpPressed);
+	Input->BindKey(AshOptions::Key(TEXT("Jump")), IE_Released, this, &ACharacter::StopJumping);
 	Input->BindKey(EKeys::F10, IE_Pressed, this, &AAshPlayerCharacter::ToggleFly);  // development; F is Ready Item
 	Input->BindKey(EKeys::F5, IE_Pressed, this, &AAshPlayerCharacter::QuickSave);
 	Input->BindKey(EKeys::F9, IE_Pressed, this, &AAshPlayerCharacter::QuickLoad);
 	Input->BindKey(EKeys::Escape, IE_Pressed, this, &AAshPlayerCharacter::OpenGameMenu);
-	Input->BindKey(EKeys::Q, IE_Pressed, this, &AAshPlayerCharacter::CastPressed);
-	Input->BindKey(EKeys::M, IE_Pressed, this, &AAshPlayerCharacter::OpenMagicMenu);
-	Input->BindKey(EKeys::J, IE_Pressed, this, &AAshPlayerCharacter::ToggleJournal);
-	Input->BindKey(EKeys::N, IE_Pressed, this, &AAshPlayerCharacter::ToggleMap);
+	Input->BindKey(AshOptions::Key(TEXT("Cast")), IE_Pressed, this, &AAshPlayerCharacter::CastPressed);
+	Input->BindKey(AshOptions::Key(TEXT("Magic")), IE_Pressed, this, &AAshPlayerCharacter::OpenMagicMenu);
+	Input->BindKey(AshOptions::Key(TEXT("Journal")), IE_Pressed, this, &AAshPlayerCharacter::ToggleJournal);
+	Input->BindKey(AshOptions::Key(TEXT("Map")), IE_Pressed, this, &AAshPlayerCharacter::ToggleMap);
 	// Xbox controller (AshGamepad.h; A is bound with E in AshDoors.cpp).
 	Input->BindKey(EKeys::Gamepad_FaceButton_Top, IE_Pressed, this, &AAshPlayerCharacter::JumpPressed);
 	Input->BindKey(EKeys::Gamepad_FaceButton_Top, IE_Released, this, &ACharacter::StopJumping);
@@ -96,7 +96,7 @@ void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::Gamepad_DPad_Right, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<2>);
 	Input->BindKey(EKeys::Gamepad_DPad_Down, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<3>);
 	Input->BindKey(EKeys::Gamepad_DPad_Left, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<4>);
-	Input->BindKey(EKeys::C, IE_Pressed, this, &AAshPlayerCharacter::ToggleSheet);
+	Input->BindKey(AshOptions::Key(TEXT("Character")), IE_Pressed, this, &AAshPlayerCharacter::ToggleSheet);
 	Input->BindKey(EKeys::One, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<1>);
 	Input->BindKey(EKeys::Two, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<2>);
 	Input->BindKey(EKeys::Three, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<3>);
@@ -106,15 +106,23 @@ void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::Seven, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<7>);
 	Input->BindKey(EKeys::Eight, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<8>);
 	Input->BindKey(EKeys::Nine, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<9>);
-	Input->BindKey(EKeys::F, IE_Pressed, this, &AAshPlayerCharacter::ReadyWeaponPressed);
-	Input->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &AAshPlayerCharacter::AttackPressed);
-	Input->BindKey(EKeys::LeftMouseButton, IE_Released, this, &AAshPlayerCharacter::AttackReleased);
-	Input->BindKey(EKeys::LeftControl, IE_Pressed, this, &AAshPlayerCharacter::SneakPressed);
-	Input->BindKey(EKeys::LeftControl, IE_Released, this, &AAshPlayerCharacter::SneakReleased);
-	Input->BindKey(EKeys::RightMouseButton, IE_Pressed, this, &AAshPlayerCharacter::BlockPressed);
-	Input->BindKey(EKeys::RightMouseButton, IE_Released, this, &AAshPlayerCharacter::BlockReleased);
-	Input->BindKey(EKeys::I, IE_Pressed, this, &AAshPlayerCharacter::ToggleInventory);
+	Input->BindKey(AshOptions::Key(TEXT("Ready weapon")), IE_Pressed, this, &AAshPlayerCharacter::ReadyWeaponPressed);
+	Input->BindKey(AshOptions::Key(TEXT("Attack")), IE_Pressed, this, &AAshPlayerCharacter::AttackPressed);
+	Input->BindKey(AshOptions::Key(TEXT("Attack")), IE_Released, this, &AAshPlayerCharacter::AttackReleased);
+	Input->BindKey(AshOptions::Key(TEXT("Sneak")), IE_Pressed, this, &AAshPlayerCharacter::SneakPressed);
+	Input->BindKey(AshOptions::Key(TEXT("Sneak")), IE_Released, this, &AAshPlayerCharacter::SneakReleased);
+	Input->BindKey(AshOptions::Key(TEXT("Block")), IE_Pressed, this, &AAshPlayerCharacter::BlockPressed);
+	Input->BindKey(AshOptions::Key(TEXT("Block")), IE_Released, this, &AAshPlayerCharacter::BlockReleased);
+	Input->BindKey(AshOptions::Key(TEXT("Inventory")), IE_Pressed, this, &AAshPlayerCharacter::ToggleInventory);
 	Input->BindKey(EKeys::Tab, IE_Pressed, this, &AAshPlayerCharacter::ToggleInventory);
+}
+
+void AAshPlayerCharacter::Rebind()
+{
+	if (!InputComponent) return;
+	InputComponent->KeyBindings.Reset();
+	InputComponent->AxisKeyBindings.Reset();
+	SetupPlayerInputComponent(InputComponent);
 }
 
 void AAshPlayerCharacter::OpenGameMenu() { if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(this)) S->OpenMenu(); }
@@ -394,8 +402,8 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 	float InUp = 0.f;
 	if (const APlayerController* PC = Cast<APlayerController>(GetController()))
 	{
-		In.X = float(PC->IsInputKeyDown(EKeys::W)) - float(PC->IsInputKeyDown(EKeys::S));
-		In.Y = float(PC->IsInputKeyDown(EKeys::D)) - float(PC->IsInputKeyDown(EKeys::A));
+		In.X = float(PC->IsInputKeyDown(AshOptions::Key(TEXT("Forward")))) - float(PC->IsInputKeyDown(AshOptions::Key(TEXT("Back"))));
+		In.Y = float(PC->IsInputKeyDown(AshOptions::Key(TEXT("Right")))) - float(PC->IsInputKeyDown(AshOptions::Key(TEXT("Left"))));
 		InUp = float(PC->IsInputKeyDown(EKeys::E)) - float(PC->IsInputKeyDown(EKeys::Q));
 	}
 	UpdatePad(DeltaTime, In);

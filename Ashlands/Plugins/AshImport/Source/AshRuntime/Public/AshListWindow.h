@@ -34,6 +34,9 @@ public:
 	const TArray<FAshRow>& GetRows() const { return Rows; }
 	virtual bool SupportsKeyboardFocus() const override { return true; }
 	virtual FReply OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key) override;
+	virtual FReply OnPreviewMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Mouse) override;
+	// Set to take the next key or mouse button pressed (rebinding); cleared once it has.
+	TFunction<void(FKey)> Capture;
 
 private:
 	FSimpleDelegate OnClose;

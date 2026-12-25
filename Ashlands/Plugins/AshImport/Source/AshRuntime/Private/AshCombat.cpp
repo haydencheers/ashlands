@@ -1,4 +1,5 @@
 #include "AshCombat.h"
+#include "AshOptions.h"
 #include "ash/script/Host.h"
 #include "AshGamepad.h"
 #include "AshWear.h"
@@ -322,6 +323,7 @@ void UAshCombatSubsystem::PlayerTakeHit(AActor* From, float Damage, float Fatigu
 {
 	if (bPlayerDead) return;
 	ash::combat::Stats& S = PlayerStats();
+	Damage *= AshOptions::Difficulty();
 	S.health -= Damage;
 	S.fatigue = FMath::Max(0.f, S.fatigue - FatigueDamage);
 	HitFlash = 1.f;

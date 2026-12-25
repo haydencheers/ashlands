@@ -84,6 +84,7 @@ public:
 	// A door has taken the player to a new place (not a loaded game).
 	FSimpleMulticastDelegate OnArrived;
 	bool IsTravelling() const { return bPendingArrival; }
+	void Rebind(UWorld* World);  // after the key bindings change
 	// Where a door travel will put the player once the level has loaded, if one is under way.
 	bool GetPendingArrival(FVector& Out) const { Out = ArrivalLocation; return bPendingArrival; }
 

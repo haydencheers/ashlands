@@ -70,6 +70,8 @@ private:
 	void CloseTitle();
 	void CloseOptions();
 	void FillOptions();
+	void FillBindings();
+	bool bBindingKeys = false;
 	void FocusMenu(TSharedPtr<SWidget> Widget);  // none: back to the game
 	float PlaySinceSave = 0.f;       // seconds of play, for the timed autosave
 	TArray<uint8> Checkpoint;       // the last save, load or arrival, as a save file's bytes

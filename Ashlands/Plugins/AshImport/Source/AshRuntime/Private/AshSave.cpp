@@ -1,4 +1,5 @@
 #include "AshSave.h"
+#include "AshPlayer.h"
 #include "AshGamepad.h"
 #include "Engine/GameViewportClient.h"
 #include "Framework/Application/SlateApplication.h"
@@ -978,13 +979,42 @@ void UAshSaveSubsystem::CloseOptions()
 	if (!Options.IsValid()) return;
 	if (GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Options.ToSharedRef());
 	Options.Reset();
+	bBindingKeys = false;
 	FocusMenu(nullptr);
 	if (bOptionsFromTitle) OpenTitle();
+}
+
+void UAshSaveSubsystem::FillBindings()
+{
+	const auto Apply = [this]()
+	{
+		UWorld* W = GetGameInstance()->GetWorld();
+		const APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+		if (AAshPlayerCharacter* P = PC ? Cast<AAshPlayerCharacter>(PC->GetPawn()) : nullptr) P->Rebind();
+		if (UAshTravelSubsystem* T = GetGameInstance()->GetSubsystem<UAshTravelSubsystem>()) T->Rebind(W);
+	};
+	TArray<FAshRow> Rows;
+	int32 I = 0;
+	for (const TCHAR* Name : AshOptions::BindingNames())
+		Rows.Add({FString::Printf(TEXT("%s: %s"), Name, *AshOptions::Key(Name).GetDisplayName().ToString()), I++ < 9 ? 0 : 1, true,
+			[this, Name, Apply]()
+			{
+				if (!Options.IsValid()) return;
+				Options->Capture = [this, Name, Apply](FKey To)
+				{
+					if (To != EKeys::Escape) { AshOptions::SetKey(Name, To); Apply(); }
+					FillOptions();
+				};
+			}});
+	Rows.Add({TEXT("Restore the defaults"), 0, true, [this, Apply]() { AshOptions::ResetKeys(); Apply(); FillOptions(); }});
+	Rows.Add({TEXT("Back"), 1, true, [this]() { bBindingKeys = false; FillOptions(); }});
+	Options->Set(TEXT("Key bindings"), TEXT("Click an action, then press its new key or mouse button. Escape keeps the old one."), {TEXT("Moving and fighting"), TEXT("Menus and use")}, MoveTemp(Rows));
 }
 
 void UAshSaveSubsystem::FillOptions()
 {
 	if (!Options.IsValid()) return;
+	if (bBindingKeys) { FillBindings(); return; }
 	static const TCHAR* Qualities[4] = {TEXT("low"), TEXT("medium"), TEXT("high"), TEXT("epic")};
 	const UAshMapSubsystem* Map = GetGameInstance()->GetSubsystem<UAshMapSubsystem>();
 	TArray<FAshRow> Rows;
@@ -1003,6 +1033,10 @@ void UAshSaveSubsystem::FillOptions()
 	{
 		if (UAshMapSubsystem* M = GetGameInstance()->GetSubsystem<UAshMapSubsystem>()) M->SetQuestMarkers(!M->QuestMarkers());
 	});
+	Row(0, FString::Printf(TEXT("Music: %d%%"), FMath::RoundToInt(AshOptions::MusicVolume() * 100)), []() { AshOptions::NextMusicVolume(); });
+	const float Hard = AshOptions::Difficulty();
+	Row(1, FString::Printf(TEXT("Difficulty: %s"), Hard < 0.6f ? TEXT("very easy") : Hard < 0.9f ? TEXT("easy") : Hard < 1.2f ? TEXT("normal") : Hard < 1.7f ? TEXT("hard") : TEXT("very hard")), []() { AshOptions::NextDifficulty(); });
+	Rows.Add({TEXT("Key bindings..."), 0, true, [this]() { bBindingKeys = true; FillOptions(); }});
 	Row(0, TEXT("Controls..."), [this]() { if (UAshGamepadSubsystem* G = GetGameInstance()->GetSubsystem<UAshGamepadSubsystem>()) G->ToggleGuide(); });
 	Rows.Add({TEXT("Back"), 1, true, [this]() { CloseOptions(); }});
 	Options->Set(TEXT("Options"), TEXT("Click an option to change it. Escape to go back."), {TEXT("Controls and sound"), TEXT("Game")}, MoveTemp(Rows));

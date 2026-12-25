@@ -31,10 +31,13 @@ public:
 
 	void Construct(const FArguments& InArgs);
 	virtual bool SupportsKeyboardFocus() const override { return true; }
+	virtual void Tick(const FGeometry& Geometry, const double Time, const float Delta) override;
 	virtual FReply OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key) override;
 
 	// "16 Last Seed (Day 1)": the game starts on 16 Last Seed (the master's Day and Month globals, O).
 	static FString DateText(int32 DaysSinceStart);
+	// The quest's name from its journal entries, else one made from its ID (some quests have none).
+	static FString QuestTitle(const FString& Name, const FString& Id);
 	void ShowPage(bool bQuests);  // false: Journal, true: Quests (Tab switches)
 
 private:
@@ -43,5 +46,6 @@ private:
 	FString Followed;
 	FOnFollow OnFollow;
 	TSharedPtr<SVerticalBox> Page;
+	TSharedPtr<class SScrollBox> Scroll;
 	bool bQuestPage = false;
 };

@@ -20,8 +20,8 @@ Causes marked "suspect" are not yet investigated. Add further test notes at the 
 | # | Item | Notes |
 |---|---|---|
 | 11 | Right stick scrolls every text pane | Journal, sheet, chargen details, help, lists. |
-| 12 | Cannot change the followed quest | Suspect the control is unreachable with a controller. |
-| 13 | Many quests lack proper names | Use the journal's quest-name entries; group topics that share one. |
+| 12 | Cannot change the followed quest | Done 26 Dec, to be play-tested. |
+| 13 | Many quests lack proper names | Done 26 Dec, to be play-tested. |
 | 14 | Compass shows enemies | Red dot: small when far, large when close. |
 | 15 | Option to show FPS | Needed before batch 3. |
 | 16 | Map wobbles when zooming | Zoom about the cursor or centre, without snapping. |

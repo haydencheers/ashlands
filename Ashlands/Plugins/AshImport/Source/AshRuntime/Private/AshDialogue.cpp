@@ -730,6 +730,7 @@ void UAshDialogueSubsystem::ToggleJournal()
 		{
 			E.QuestName = FromUtf8(S->DialogueSession()->questName(ToUtf8(J.Quest)));
 			E.bFinished = S->DialogueSession()->questFinished(ToUtf8(J.Quest), J.Index);
+			if (const ash::dialogue::Topic* T = S->DialogueData()->find(ToUtf8(J.Quest))) E.Quest = FromUtf8(T->id);
 		}
 		Entries.Add(E);
 	}

@@ -80,12 +80,44 @@ void SAshJournalWindow::Construct(const FArguments& InArgs)
 				]
 				+ SVerticalBox::Slot().FillHeight(1.f)
 				[
-					SNew(SScrollBox) + SScrollBox::Slot()[SAssignNew(Page, SVerticalBox)]
+					SAssignNew(Scroll, SScrollBox) + SScrollBox::Slot()[SAssignNew(Page, SVerticalBox)]
 				]
 			]
 		]
 	];
 	ShowPage(false);
+}
+
+void SAshJournalWindow::Tick(const FGeometry& Geometry, const double Time, const float Delta)
+{
+	SCompoundWidget::Tick(Geometry, Time, Delta);
+	// The right stick reads back and forth.
+	if (const float Stick = float(AshPad::RightStick().Y); Stick != 0.f && Scroll.IsValid())
+		Scroll->SetScrollOffset(FMath::Clamp(Scroll->GetScrollOffset() - Stick * 600.f * Delta, 0.f, Scroll->GetScrollOffsetOfEnd()));
+}
+
+FString SAshJournalWindow::QuestTitle(const FString& Name, const FString& Id)
+{
+	if (!Name.IsEmpty()) return Name;
+	// "MS_BarbarianBooks" -> "Barbarian Books"; "rules_blades" -> "Rules: Blades".
+	static const TPair<const TCHAR*, const TCHAR*> Groups[] = {
+		{TEXT("rules_"), TEXT("Rules: ")}, {TEXT("town_"), TEXT("About ")}, {TEXT("blades_"), TEXT("Blades: ")},
+		{TEXT("mt_s_"), TEXT("Morag Tong: ")}, {TEXT("ms_"), TEXT("")}, {TEXT("mg_"), TEXT("Mages Guild: ")},
+		{TEXT("hr_"), TEXT("Redoran: ")}, {TEXT("co_"), TEXT("East Empire: ")}, {TEXT("ic_"), TEXT("Imperial Cult: ")},
+		{TEXT("bm_"), TEXT("")}, {TEXT("va_"), TEXT("")}};
+	FString Rest = Id, Group;
+	for (const auto& [Prefix, Title] : Groups)
+		if (Id.StartsWith(Prefix)) { Group = Title; Rest = Id.Mid(FCString::Strlen(Prefix)); break; }
+	while (Rest.Len() && FChar::IsDigit(Rest[Rest.Len() - 1])) Rest.LeftChopInline(1);
+	FString Out;
+	for (int32 I = 0; I < Rest.Len(); ++I)
+	{
+		const TCHAR C = Rest[I];
+		if (C == TEXT('_') || C == TEXT(' ')) { if (Out.Len() && !Out.EndsWith(TEXT(" "))) Out += TEXT(' '); continue; }
+		if (I > 0 && FChar::IsUpper(C) && FChar::IsLower(Rest[I - 1])) Out += TEXT(' ');
+		Out += Out.IsEmpty() || Out.EndsWith(TEXT(" ")) ? FChar::ToUpper(C) : C;
+	}
+	return Group + (Out.IsEmpty() ? Id : Out.TrimEnd());
 }
 
 void SAshJournalWindow::ShowPage(bool bQuests)
@@ -112,10 +144,15 @@ void SAshJournalWindow::ShowPage(bool bQuests)
 	// Quests: in the order first written; a quest is finished once any of its entries finishes it.
 	TArray<FString> Order;
 	TMap<FString, bool> Finished;
+	TMap<FString, FString> Latest;  // name -> the ID written to last, which "Follow" points at
+	TSet<FString> FollowedNames;
 	for (const FEntry& E : Entries)
 	{
-		if (!Finished.Contains(E.Quest)) Order.Add(E.Quest);
-		Finished.FindOrAdd(E.Quest) |= E.bFinished;
+		const FString Title = QuestTitle(E.QuestName, E.Quest);
+		if (!Finished.Contains(Title)) Order.Add(Title);
+		Finished.FindOrAdd(Title) |= E.bFinished;
+		Latest.Add(Title, E.Quest);
+		if (Followed.Equals(E.Quest, ESearchCase::IgnoreCase)) FollowedNames.Add(Title);
 	}
 	for (int32 Pass = 0; Pass < 2; ++Pass)  // active, then finished
 	{
@@ -124,32 +161,33 @@ void SAshJournalWindow::ShowPage(bool bQuests)
 		{
 			if (Finished[Q] != (Pass == 1)) continue;
 			if (!bHeader) { Add(JrnLabel(Pass ? TEXT("Finished") : TEXT("Active"), JrnFaded, 13), Pass ? 18 : 0); bHeader = true; }
-			const FEntry* First = Entries.FindByPredicate([&](const FEntry& E) { return E.Quest == Q; });
-			const TSharedRef<STextBlock> Title = JrnLabel(First->QuestName.IsEmpty() ? Q : First->QuestName, Pass ? JrnFaded : JrnRed, 17);
+			const TSharedRef<STextBlock> Title = JrnLabel(Q, Pass ? JrnFaded : JrnRed, 17);
 			if (Pass)
 				Add(Title, 10);
 			else
 			{
 				// Choose which quest the compass and map point to.
-				const bool bOn = Followed.Equals(Q, ESearchCase::IgnoreCase);
+				const bool bOn = FollowedNames.Contains(Q);
+				const FString Id = Latest[Q];
 				Add(SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[Title]
 					+ SHorizontalBox::Slot().AutoWidth()
 					[
 						SNew(SButton)
 						.ButtonColorAndOpacity(bOn ? JrnRed : JrnTab)
-						.OnClicked_Lambda([this, Q, bOn]()
+						.OnClicked_Lambda([this, Id, bOn]()
 						{
-							Followed = bOn ? FString() : Q;
+							Followed = bOn ? FString() : Id;
 							OnFollow.ExecuteIfBound(Followed);
 							ShowPage(true);
 							return FReply::Handled();
 						})
 						[JrnLabel(bOn ? TEXT("Following") : TEXT("Follow"), JrnPaper, 12)]
 					], 10);
+				if (bOn) Add(JrnLabel(TEXT("The compass and map show only this quest, when a place for it is known."), JrnFaded, 12), 2);
 			}
 			for (const FEntry& E : Entries)
-				if (E.Quest == Q) Add(JrnLabel(FString::Printf(TEXT("%s: %s"), *DateText(E.Day), *E.Text), Pass ? JrnFaded : JrnInk, 14), 4);
+				if (QuestTitle(E.QuestName, E.Quest) == Q) Add(JrnLabel(FString::Printf(TEXT("%s: %s"), *DateText(E.Day), *E.Text), Pass ? JrnFaded : JrnInk, 14), 4);
 		}
 	}
 }

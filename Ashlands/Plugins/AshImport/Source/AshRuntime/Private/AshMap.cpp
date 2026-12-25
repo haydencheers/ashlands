@@ -7,6 +7,7 @@
 #include "AshGamepad.h"
 #include "AshCharacter.h"
 #include "AshDialogue.h"
+#include "AshJournalWindow.h"
 #include "AshInventory.h"
 #include "AshReference.h"
 #include "AshScripts.h"
@@ -734,7 +735,16 @@ void UAshMapSubsystem::UpdateQuest(const FString& Cell, const FVector2D& Here)
 
 	TArray<FString> Order;
 	if (const FString Followed = Dl->FollowedQuest(); !Followed.IsEmpty()) Order.Add(Followed);
-	for (int32 I = Dl->JournalEntries.Num() - 1; I >= 0; --I) Order.Add(Dl->JournalEntries[I].Quest.ToLower());
+	bool bOnlyFollowed = false;
+	if (!Order.IsEmpty())
+		if (const int32* Stage = Sc->Journal.Find(Order[0]))
+		{
+			const ash::dialogue::Topic* T = Sc->DialogueData()->find(TCHAR_TO_UTF8(*Order[0]));
+			const ash::dialogue::Response* E = T ? T->journalEntry(*Stage) : nullptr;
+			bOnlyFollowed = !(E && E->questFinished);
+		}
+	if (!bOnlyFollowed)
+		for (int32 I = Dl->JournalEntries.Num() - 1; I >= 0; --I) Order.Add(Dl->JournalEntries[I].Quest.ToLower());
 	TSet<FString> Seen;
 	for (int32 I = 0; I < Order.Num() && !Current.bValid; ++I)
 	{
@@ -748,7 +758,8 @@ void UAshMapSubsystem::UpdateQuest(const FString& Cell, const FVector2D& Here)
 		if (const ash::dialogue::Response* E = Topic ? Topic->journalEntry(*Stage) : nullptr; E && E->questFinished) continue;
 		const ash::quest::Target T = Targets->next(Id, *Stage, Have);
 		if (T.kind == ash::quest::TargetKind::None) continue;
-		if (const ash::dialogue::Response* N = Topic ? Topic->questNameEntry() : nullptr) Current.Quest = UTF8_TO_TCHAR(N->text.c_str());
+		const ash::dialogue::Response* N = Topic ? Topic->questNameEntry() : nullptr;
+		Current.Quest = SAshJournalWindow::QuestTitle(N ? FString(UTF8_TO_TCHAR(N->text.c_str())) : FString(), Topic ? FString(UTF8_TO_TCHAR(Topic->id.c_str())) : Quest);
 
 		if (T.kind == ash::quest::TargetKind::Area)
 		{

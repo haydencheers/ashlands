@@ -220,7 +220,7 @@ void AAshPlayerCharacter::Landed(const FHitResult& Hit)
 	const UAshMagicSubsystem* Mg = UAshMagicSubsystem::Get(this);
 	if (bDevFly || !Ch || Fall <= 300.f) return;
 	const float Skill = float(Ch->Pc().skills[kAcrobaticsSkill]);
-	Ch->UseSkill(kAcrobaticsSkill, 0.2f);
+	Ch->Practice(kAcrobaticsSkill, 1);  // a fall
 	if (Mg && Mg->Movement().bSlowFall) return;
 	// The height the speed amounts to; the first few metres are free, more with practice.
 	const float Height = Fall * Fall / (2.f * 980.f * FMath::Max(0.1f, GetCharacterMovement()->GravityScale));
@@ -478,7 +478,7 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 		}
 		// Practice: running ground covered.
 		if (bRun && M->IsMovingOnGround() && M->Velocity.Size2D() > WalkSpeed)
-			if ((RunPractice += DeltaTime) >= 2.f) { RunPractice = 0.f; Ch->UseSkill(kAthleticsSkill, 0.05f); }
+			if ((RunPractice += DeltaTime) >= 2.f) { RunPractice = 0.f; Ch->Practice(kAthleticsSkill, 0, 2.f); }
 		// Running tires (the combat tick gives the usual recovery back, so take that too); spent, you only walk.
 		if (Live && !bDevFly && M->IsMovingOnGround() && M->Velocity.Size2D() > WalkSpeed * Pace * 1.05f)
 			Live->fatigue = FMath::Max(0.f, Live->fatigue - (ash::combat::runFatiguePerSecond(*Live) + ash::combat::fatigueRegenPerSecond(*Live)) * DeltaTime);
@@ -668,6 +668,7 @@ void AAshPlayerCharacter::JumpPressed()
 		ash::combat::Stats& Me = Tire->PlayerStats();
 		Me.fatigue = FMath::Max(0.f, Me.fatigue - ash::combat::jumpFatigueCost(Me));
 	}
+	if (UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this); Ch && !bDevFly && GetCharacterMovement()->IsMovingOnGround()) Ch->Practice(kAcrobaticsSkill, 0);
 	Jump();
 }
 

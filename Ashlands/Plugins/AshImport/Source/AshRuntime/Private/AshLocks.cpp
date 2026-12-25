@@ -93,7 +93,7 @@ bool AshLocks::TryUnlock(UObject* Context, int32 LockLevel, const FString& KeyId
 	Say(Context, TEXT("You pick the lock."));
 	if (bOwned)
 		if (UAshCombatSubsystem* Cb = GI->GetSubsystem<UAshCombatSubsystem>()) Cb->CommitCrime(uint8(ash::combat::Crime::Trespass), nullptr);
-	if (UAshCharacterSubsystem* Ch = GI->GetSubsystem<UAshCharacterSubsystem>()) Ch->UseSkill(kSecurity, 2.f);
+	if (UAshCharacterSubsystem* Ch = GI->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kSecurity, 1);
 	Wear(GI, Pick);
 	return true;
 }
@@ -112,7 +112,7 @@ void AshLocks::SpringTrap(UObject* Context, const UAshReferenceComponent* Ref, c
 	if (Probe.Item && (!Spell || Probe.Power >= Spell->cost))
 	{
 		Say(Context, TEXT("You disarm the trap."));
-		if (UAshCharacterSubsystem* Ch = GI->GetSubsystem<UAshCharacterSubsystem>()) Ch->UseSkill(kSecurity, 3.f);
+		if (UAshCharacterSubsystem* Ch = GI->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kSecurity, 0);
 		Wear(GI, Probe);
 		return;
 	}

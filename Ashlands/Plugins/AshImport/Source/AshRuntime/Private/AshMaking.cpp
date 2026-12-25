@@ -250,7 +250,7 @@ void UAshServicesSubsystem::Enchant()
 	if (bWasWorn) Inv->Equip(MakingText(Made));
 	Message = FString::Printf(TEXT("You have made: %s."), *MakingName(D, Made));
 	UE_LOG(LogAshMaking, Display, TEXT("%s (%s)"), *Message, *MakingText(Made));
-	Ch->UseSkill(kEnchantSkill, 3.f);
+	Ch->Practice(kEnchantSkill, 2);
 	Draft.Reset();
 	Refresh();
 }

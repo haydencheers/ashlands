@@ -363,7 +363,7 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 		EnemyBarTime = 4.f;
 		// Practice (spec/rules.md): the weapon skill on a hit, the armour skills when hit.
 		if (UAshCharacterSubsystem* C = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>(); C && D)
-			C->UseSkill(ash::combat::weaponSkill(Weapon), 1.f);
+			C->Practice(ash::combat::weaponSkill(Weapon), 0);
 		if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>(); Mg && Weapon && !bKilled)
 			Mg->Strike(To, UTF8_TO_TCHAR(Weapon->id.c_str()));
 	}
@@ -399,7 +399,7 @@ void UAshCombatSubsystem::PlayerTakeHit(AActor* From, float Damage, float Fatigu
 					const int32 Type = B->wearable->type;  // bracers (9, 10) cover the hands as gauntlets do
 					if ((Type == 9 ? 6 : Type == 10 ? 7 : Type) == Spot) { Skill = ash::combat::armorSkill(*D, *B); break; }
 				}
-			if (Skill >= 0) C->UseSkill(Skill, 0.5f);
+			if (Skill >= 0) C->Practice(Skill, 0);
 		}
 	if (S.health <= 0.f) PlayerDies();
 }
@@ -469,7 +469,7 @@ float UAshCombatSubsystem::Blocked(AActor* From, AActor* To, float Damage, bool&
 	ash::combat::Stats& Mine = bPlayer ? PlayerStats() : Actor->GetStats();
 	Mine.fatigue = FMath::Max(0.f, Mine.fatigue - Damage * 0.4f);
 	if (bPlayer)
-		if (UAshCharacterSubsystem* C = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) C->UseSkill(0, 1.f);
+		if (UAshCharacterSubsystem* C = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) C->Practice(0, 0);
 	if (UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>()) V->PlayEffect(RefOf(To), bShield ? TEXT("Heavy Armor Hit") : TEXT("Light Armor Hit"));
 	UE_LOG(LogAshFight, Display, TEXT("%s blocks: %.1f of %.1f gets through"), bPlayer ? TEXT("The player") : *To->GetActorNameOrLabel(), Left, Damage);
 	return Left;
@@ -836,10 +836,10 @@ bool UAshCombatSubsystem::CanPickPocket(const AActor* Victim, int32 Value, float
 	return ash::combat::canLift(Skill >= 0 ? Pc.skills[Skill] : 0, Pc.attributes[3], Value, Weight);
 }
 
-void UAshCombatSubsystem::PracticeSneak(float Uses)
+void UAshCombatSubsystem::PracticeSneak(int32 Use)
 {
 	const int32 Skill = FightSneakIndex();
-	if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>(); Ch && Skill >= 0) Ch->UseSkill(Skill, Uses);
+	if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>(); Ch && Skill >= 0) Ch->Practice(Skill, Use);
 }
 
 void UAshCombatSubsystem::CommitCrime(uint8 Crime, AActor* Victim, int32 StolenValue)
@@ -990,7 +990,7 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 			for (UAshCombatComponent* C : UAshCombatComponent::All(GetGameInstance()->GetWorld()))
 				if (P && !C->IsDead() && !C->IsFighting() && FVector::Dist(C->GetOwner()->GetActorLocation(), P->GetActorLocation()) < 1000.f && !Notices(C->GetOwner()))
 				{
-					PracticeSneak(1.f);
+					PracticeSneak(0);
 					break;
 				}
 		}

@@ -268,7 +268,7 @@ void UAshServicesSubsystem::ShowBarter()
 					Pay(Cost);
 					SetMerchantGold(MerchantGold() + Cost);
 					Message = FString::Printf(TEXT("Bought %s for %d gold."), *ItemName(*Db(), Id), Cost);
-					if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) Ch->UseSkill(kMercantile, 0.3f);
+					if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kMercantile, 0);
 					Refresh();
 				}});
 		}
@@ -295,7 +295,7 @@ void UAshServicesSubsystem::ShowBarter()
 				I->PlayerInventory().add(ash::items::kGoldId, Get);
 				SetMerchantGold(MerchantGold() - Get);
 				Message = FString::Printf(TEXT("Sold %s for %d gold."), *ItemName(*Db(), Id), Get);
-				if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) Ch->UseSkill(kMercantile, 0.3f);
+				if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kMercantile, 0);
 				Refresh();
 			}});
 	}
@@ -336,7 +336,7 @@ void UAshServicesSubsystem::TryPersuade(ash::social::Persuasion How)
 	const TCHAR* Kind = How == Persuasion::Admire ? TEXT("Admire") : How == Persuasion::Intimidate ? TEXT("Intimidate") : How == Persuasion::Taunt ? TEXT("Taunt") : TEXT("Bribe");
 	Message = FString::Printf(TEXT("%s %s. Disposition %d -> %d."), Kind, Out.success ? TEXT("succeeded") : TEXT("failed"), Before, Dl->Disposition(With.Get()));
 	UE_LOG(LogAshServices, Display, TEXT("%s"), *Message);
-	if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>(); Ch && Out.success) Ch->UseSkill(kSpeechcraft, 1.f);
+	if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>(); Ch) Ch->Practice(kSpeechcraft, Out.success ? 0 : 1);
 	Dl->SayService(FString::Printf(TEXT("%s %s"), Kind, Out.success ? TEXT("Success") : TEXT("Fail")), Kind);
 	// An NPC taunted far enough attacks, and that fight is their doing.
 	const ash::esm::BaseObject* B = MerchantBase();
@@ -613,7 +613,7 @@ void UAshServicesSubsystem::Brew()
 	Inv->PlayerInventory().add(Potion, 1);
 	Message = FString::Printf(TEXT("You make a %s."), *Inv->DisplayName(SvF(Potion)));
 	UE_LOG(LogAshServices, Display, TEXT("%s (%s)"), *Message, *SvF(Potion));
-	Ch->UseSkill(16, 2.f);
+	Ch->Practice(16, 0);
 	// What has run out leaves the pot.
 	Ingredients.RemoveAll([Inv](const FString& Id) { return Inv->PlayerInventory().count(SvS(Id)) <= 0; });
 	Refresh();

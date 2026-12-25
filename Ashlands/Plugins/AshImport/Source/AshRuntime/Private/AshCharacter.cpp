@@ -371,6 +371,11 @@ static FAutoConsoleCommandWithWorldAndArgs GAshNewGameCmd(TEXT("Ash.NewGame"), T
 		if (UAshCharacterSubsystem* C = UAshCharacterSubsystem::Get(W)) C->BeginNewGame();
 	}));
 
+void UAshCharacterSubsystem::Practice(int32 Skill, int32 Use, float Times)
+{
+	if (const ash::esm::WorldDatabase* D = Db()) UseSkill(Skill, ash::combat::skillUseValue(*D, Skill, Use) * Times);
+}
+
 void UAshCharacterSubsystem::UseSkill(int32 Skill, float Amount)
 {
 	const ash::esm::WorldDatabase* D = Db();

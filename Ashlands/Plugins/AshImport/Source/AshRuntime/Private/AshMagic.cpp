@@ -770,7 +770,7 @@ bool UAshMagicSubsystem::Cast()
 		if (En->type == kEnchantOnce) return UseScroll(Item);
 		if (Total(fx::Paralyze) > 0.f) return false;
 		if (!SpendCharge(Item, *En)) { Say(FString::Printf(TEXT("The %s is out of charge."), *Inv->DisplayName(Item))); return false; }
-		Ch->UseSkill(kEnchant, 1.f);
+		Ch->Practice(kEnchant, 1);
 		UE_LOG(LogAshMagic, Display, TEXT("Cast from %s, charge left %.0f"), *Item, ChargeLeft(Item));
 		Deliver(En->effects, Item);
 		return true;
@@ -796,7 +796,7 @@ bool UAshMagicSubsystem::Cast()
 		if (Total(fx::Silence) > 0.f) { Say(TEXT("You are silenced.")); return false; }
 		if (S.magicka < Cost) { Say(TEXT("You do not have enough magicka.")); return false; }
 		S.magicka -= Cost;
-		Ch->UseSkill(School, 1.f);
+		Ch->Practice(School, 0);
 	}
 	UE_LOG(LogAshMagic, Display, TEXT("Cast %s for %d magicka"), *Name, Cost);
 	Deliver(Sp->effects, Selected);
@@ -834,7 +834,7 @@ bool UAshMagicSubsystem::Consume(const FString& ItemId)
 	}
 	Say(Taste.empty() ? FString::Printf(TEXT("You eat the %s."), *Name)
 		: FString::Printf(TEXT("You eat the %s: %s."), *Name, UTF8_TO_TCHAR(ash::magic::effectName(Taste[0].effect))));
-	Ch->UseSkill(kAlchemy, 0.5f);
+	Ch->Practice(kAlchemy, 1);
 	return true;
 }
 

@@ -106,7 +106,7 @@ public:
 	bool Notices(const AActor* Who) const;
 	// The victim has not noticed and the player's skill is up to it.
 	bool CanPickPocket(const AActor* Victim, int32 Value, float Weight) const;
-	void PracticeSneak(float Uses);
+	void PracticeSneak(int32 Use);  // 0 going unnoticed, 1 lifting something
 
 	// ---- Crime ----
 	int32 Bounty = 0;

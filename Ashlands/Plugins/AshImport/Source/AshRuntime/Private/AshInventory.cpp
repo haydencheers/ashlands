@@ -257,7 +257,7 @@ void UAshInventorySubsystem::Move(bool bToPlayer, const FString& Id)
 			if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(TEXT("You were caught."));
 			return;
 		}
-		C->PracticeSneak(1.f);
+		C->PracticeSneak(1);
 	}
 	const FString Owner = bToPlayer ? (bPickpocket ? OpenHolder->BaseId.ToString().ToLower() : TheftOwner(OpenHolder.Get())) : FString();
 	int32 Taken = 0;

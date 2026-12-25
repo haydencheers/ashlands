@@ -301,6 +301,9 @@ notes back to Caius. In Arkngthand the bandit attacks, you can hit back, and the
 - [ ] Invisibility and strong chameleon hide you; feather and burden change what you can carry.
 - [ ] Speed and Athletics set how fast you move, Acrobatics how high you jump; long falls hurt.
 - [ ] Dungeon creatures you killed are back when you return after three days; named people stay dead.
+- [ ] Soul Trap a creature as it dies with an empty soul gem in your pack; use the filled gem to enchant (free), or
+      pay an enchanter. Spellmakers build spells from effects you know.
+- [ ] Smiths offer Repair.
 - [ ] Every skill gain fills the level meter (major 1.5, minor 1.25, other 1; 10 makes a level). Resting brings up
       the level-up screen: pick three attributes, with x1 to x5 from what you practised. Armour skills and
       Unarmored improve according to where you are struck.

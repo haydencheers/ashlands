@@ -1,4 +1,5 @@
 #include "AshServices.h"
+#include "AshWear.h"
 #include "AshGamepad.h"
 
 #include "AshCharacter.h"
@@ -104,6 +105,7 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 		if (Current == TEXT("training") && !(MerchantBase()->actor->ai.services & ash::social::kServiceTraining)) return false;
 		if (Current == TEXT("spells") && !(MerchantBase()->actor->ai.services & ash::social::kServiceSpells)) return false;
 		if (Current == TEXT("travel") && MerchantBase()->actor->travel.empty()) return false;
+		if (Current == TEXT("repair") && !(MerchantBase()->actor->ai.services & ash::social::kServiceRepair)) return false;
 		if (Current == TEXT("spellmaking") && !(MerchantBase()->actor->ai.services & ash::social::kServiceSpellmaking)) return false;
 		if (Current == TEXT("enchanting") && !(MerchantBase()->actor->ai.services & ash::social::kServiceEnchanting)) return false;
 	}
@@ -172,6 +174,7 @@ void UAshServicesSubsystem::Refresh()
 	else if (Current == TEXT("travel")) ShowTravel();
 	else if (Current == TEXT("magic")) ShowMagic();
 	else if (Current == TEXT("alchemy")) ShowAlchemy();
+	else if (Current == TEXT("repair")) ShowRepair();
 	else if (Current == TEXT("spellmaking") || Current.StartsWith(TEXT("enchant"))) ShowMaking();
 	else ShowRest();
 }
@@ -614,6 +617,42 @@ void UAshServicesSubsystem::Brew()
 	// What has run out leaves the pot.
 	Ingredients.RemoveAll([Inv](const FString& Id) { return Inv->PlayerInventory().count(SvS(Id)) <= 0; });
 	Refresh();
+}
+
+// ---- Repair ----
+
+void UAshServicesSubsystem::ShowRepair()
+{
+	UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>();
+	if (!Inv || !State) { Close(); return; }
+	const ash::esm::WorldDatabase& D = *Db();
+	TArray<FAshRow> Rows;
+	TSet<FString> Listed;
+	for (const ash::items::ItemStack& S : Inv->PlayerInventory().stacks())
+	{
+		const FString Id = SvF(S.id).ToLower();
+		const float Condition = AshWear::Condition(GetGameInstance(), Id);
+		const ash::esm::BaseObject* Item = D.findItem(S.id);
+		if (!Item || Condition >= 1.f || Listed.Contains(Id)) continue;
+		Listed.Add(Id);
+		// The whole of a ruined thing costs half what it is worth (I).
+		const int32 Fee = Price(FMath::Max(1, FMath::CeilToInt(Item->item->value * 0.5f * (1.f - Condition))), true);
+		Rows.Add({FString::Printf(TEXT("%s  %d%%  -  %d gold"), *ItemName(D, S.id), FMath::RoundToInt(Condition * 100.f), Fee), 0, PlayerGold() >= Fee,
+			[this, Id, Fee]()
+			{
+				UAshReferenceState* RS = GetGameInstance()->GetSubsystem<UAshReferenceState>();
+				if (!RS || PlayerGold() < Fee) return;
+				Pay(Fee);
+				SetMerchantGold(MerchantGold() + Fee);
+				RS->ItemWear.Remove(Id);
+				Message = FString::Printf(TEXT("%s is as good as new."), *ItemName(*Db(), SvS(Id)));
+				Refresh();
+			}});
+	}
+	const FString Status = FString::Printf(TEXT("Your gold: %d%s"), PlayerGold(), Rows.IsEmpty() ? TEXT("     Nothing needs repair.") : TEXT(""));
+	Show(TEXT("Repair"), Status,
+		{TEXT("Damaged")}, MoveTemp(Rows));
 }
 
 // ---- Rest and level-up ----

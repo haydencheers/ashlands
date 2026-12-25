@@ -1,4 +1,5 @@
 #include "AshInventory.h"
+#include "AshSky.h"
 #include "UObject/UObjectIterator.h"
 #include "ash/script/Vm.h"
 #include "AshGamepad.h"
@@ -162,6 +163,17 @@ void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 			}
 			AshLocks::SpringTrap(GetGameInstance()->GetFirstLocalPlayerController(), R, R->TrapSpell);
 		}
+	// Plants and the like fill again some months after they were last gone through (I: the original's four).
+	if (R)
+		if (UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>())
+			if (const ash::esm::BaseObject* B = ItemRecord(R->BaseId.ToString()); B && B->container && (B->container->flags & ash::esm::kContainerRespawns))
+				if (const UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>())
+				{
+					// Kept with the death times: a container's key is never an actor's.
+					const float Now = Clock->GetDay() * 24.f + Clock->GetHour();
+					float& Since = State->DiedAt.FindOrAdd(R->Key(), Now);
+					if (Now - Since >= 120.f * 24.f) { Holders.Remove(R->Key()); Since = Now; }
+				}
 	bPickpocket = false;
 	OpenHolder = R;
 	OpenHolderName = R ? DisplayName(R->BaseId.ToString()) : FString();

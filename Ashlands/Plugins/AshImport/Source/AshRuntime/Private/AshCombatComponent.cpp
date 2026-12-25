@@ -398,10 +398,16 @@ void UAshCombatComponent::BeginAttack()
 	const TArray<float>* Times = &AttackHitTimes;
 	if (!bCreature && !W) { Set = &HandToHand; Times = &HandToHandHitTimes; }
 	else if (!bCreature && W && ash::combat::isTwoHanded(W) && TwoHand.Num() && TwoHand[0]) { Set = &TwoHand; Times = &TwoHandHitTimes; }
+	// Shooting has its own clip, by the launcher's kind (weapon types 9 bow, 10 crossbow, 11 thrown).
+	int32 Kind = -1;
+	if (bShooting && D)
+		if (const ash::esm::BaseObject* L = D->findItem(TCHAR_TO_UTF8(*Launcher)); L && L->weapon) Kind = int32(L->weapon->type) - 9;
+	const bool bShootClip = !bCreature && ShootClips.IsValidIndex(Kind) && ShootClips[Kind];
+	if (bShootClip) { Set = &ShootClips; Times = &ShootTimes; }
 	TArray<int32> Choices;
 	for (int32 I = 0; I < Set->Num(); ++I)
 		if ((*Set)[I]) Choices.Add(I);
-	AttackIndex = Choices.Num() ? Choices[FMath::RandRange(0, Choices.Num() - 1)] : 0;
+	AttackIndex = bShootClip ? Kind : Choices.Num() ? Choices[FMath::RandRange(0, Choices.Num() - 1)] : 0;
 	UObject* A = Choices.Num() ? (*Set)[AttackIndex].Get() : nullptr;
 	const float Len = A ? AshAnim::Length(A) : 0.8f;
 	const float HitTime = Times->IsValidIndex(AttackIndex) ? (*Times)[AttackIndex] : -1.f;

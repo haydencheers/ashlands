@@ -359,7 +359,7 @@ UAshClip* UAshAssetSubsystem::Clip(const std::string& SkeletonModel, const char*
 			if (!ActorsFromUtf8(E.group).Equals(Group, ESearchCase::IgnoreCase)) continue;
 			const FString Ev = ActorsFromUtf8(E.event);
 			if (T0 < 0.f && Ev.Equals(S + TEXT(" Start"), ESearchCase::IgnoreCase)) T0 = E.time;
-			else if (T0 >= 0.f && THit < 0.f && Ev.Equals(S + TEXT(" Hit"), ESearchCase::IgnoreCase)) THit = E.time;
+			else if (T0 >= 0.f && THit < 0.f && (Ev.Equals(S + TEXT(" Hit"), ESearchCase::IgnoreCase) || Ev.Equals(S + TEXT(" Release"), ESearchCase::IgnoreCase))) THit = E.time;
 			else if (T0 >= 0.f && (Ev.Equals(S + TEXT(" Small Follow Stop"), ESearchCase::IgnoreCase) || Ev.Equals(S + TEXT(" Stop"), ESearchCase::IgnoreCase))) { T1 = E.time; break; }
 		}
 	}
@@ -634,6 +634,12 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 			C->HandToHandHitTimes.Add(Hit);
 			C->TwoHand.Add(Assets->Clip(S, "WeaponTwoHand", true, Subs[I], nullptr, &Hit));
 			C->TwoHandHitTimes.Add(Hit);
+		}
+		for (const char* Group : {"BowAndArrow", "Crossbow", "ThrowWeapon"})
+		{
+			float Release = -1.f;
+			C->ShootClips.Add(Assets->Clip(S, Group, true, nullptr, nullptr, &Release));
+			C->ShootTimes.Add(Release);
 		}
 		C->CastClip = Assets->Clip(S, "SpellCast", true, "Target Start|Target Stop");
 		C->IdleOneHand = Assets->Clip(S, "Idle1h");

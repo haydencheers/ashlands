@@ -33,6 +33,9 @@ public:
 	// Every hit and death clip the skeleton has; one is taken at random.
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<TObjectPtr<UObject>> Hits;
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<TObjectPtr<UObject>> Deaths;
+	// Bow, crossbow, thrown: the clip for each, and when in it the missile leaves.
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<TObjectPtr<UObject>> ShootClips;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<float> ShootTimes;
 	// Attacks: creatures Attack1..3; NPCs one-handed Chop, Slash, Thrust. HitTimes: seconds into the clip where the
 	// blow lands ("Hit" text key), -1 unknown (then 45% of the clip, I).
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<TObjectPtr<UObject>> Attacks;

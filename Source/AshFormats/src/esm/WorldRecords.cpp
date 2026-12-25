@@ -345,6 +345,19 @@ bool decodeBaseObject(const Record& r, BaseObject& out) {
                 case T("DNAM"):
                     if (!a.travel.empty()) a.travel.back().cell = s.str();
                     break;
+                case T("AI_T"):
+                case T("AI_F"):
+                case T("AI_E"):
+                    if (!a.wanders && !a.package && s.data.size() >= 12) {
+                        a.package = s.tag == T("AI_T") ? 'T' : s.tag == T("AI_F") ? 'F' : 'E';
+                        for (int i = 0; i < 3; ++i) a.packageTo[size_t(i)] = s.get<float>(size_t(i) * 4);
+                        if (a.package != 'T' && s.data.size() >= 46) {
+                            a.packageHours = s.get<int16_t>(12);
+                            const char* id = reinterpret_cast<const char*>(s.data.data()) + 14;
+                            a.packageWho.assign(id, strnlen(id, 32));
+                        }
+                    }
+                    break;
                 case T("AI_W"):
                     if (!a.wanders && s.data.size() >= 13) {
                         a.wanders = true;

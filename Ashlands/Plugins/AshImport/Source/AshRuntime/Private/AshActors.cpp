@@ -500,6 +500,42 @@ const FAshActorAsset& UAshAssetSubsystem::FirstPersonArms(const ash::esm::BaseOb
 // ---------------------------------------------------------------------------------------------
 // Spawning
 
+// What an actor was doing: the last order a script gave them, else their record's own package.
+static void AshResumeOrder(UWorld* World, AActor* A, const ash::esm::BaseObject& Who, const FString& Key)
+{
+	UAshWanderComponent* W = A->FindComponentByClass<UAshWanderComponent>();
+	const UGameInstance* GI = World->GetGameInstance();
+	const UAshReferenceState* State = GI ? GI->GetSubsystem<UAshReferenceState>() : nullptr;
+	if (!W) return;
+	FString Order;
+	if (const FString* Kept = State ? State->Orders.Find(Key) : nullptr)
+		Order = *Kept;
+	else if (Who.actor && Who.actor->package)
+	{
+		const auto& P = *Who.actor;
+		const FString To = FString::Printf(TEXT("%f %f %f"), P.packageTo[0] * kActorScale, -P.packageTo[1] * kActorScale, P.packageTo[2] * kActorScale);
+		const FString Whom = ActorsFromUtf8(P.packageWho);
+		if (P.package == 'T') Order = TEXT("T ") + To;
+		else if (P.package == 'F') Order = FString::Printf(TEXT("F %d %s %s"), int32(P.packageHours), *To, *Whom);
+		else Order = TEXT("E ") + To + TEXT(" ") + Whom;
+	}
+	TArray<FString> Parts;
+	Order.ParseIntoArrayWS(Parts);
+	if (Parts.Num() < 2) return;
+	auto At = [&Parts](int32 I) { return Parts.IsValidIndex(I) ? FCString::Atof(*Parts[I]) : 0.f; };
+	auto Named = [&](int32 From) -> AActor* {
+		const FString Id = Parts.IsValidIndex(From) ? FString::Join(TArray<FString>(Parts.GetData() + From, Parts.Num() - From), TEXT(" ")).ToLower() : FString();
+		if (Id.IsEmpty() || Id == TEXT("player")) return UGameplayStatics::GetPlayerPawn(World, 0);
+		UAshReferenceSubsystem* Refs = UAshReferenceSubsystem::Get(World);
+		const TArray<UAshReferenceComponent*> Found = Refs ? Refs->Find(FName(*Id)) : TArray<UAshReferenceComponent*>();
+		return Found.Num() ? Found[0]->GetOwner() : nullptr;
+	};
+	if (Parts[0] == TEXT("W")) W->AiWander(At(1), At(2));
+	else if (Parts[0] == TEXT("T")) W->AiTravel(FVector(At(1), At(2), At(3)));
+	else if (Parts[0] == TEXT("F")) W->AiFollow(Named(5), At(1) * 120.f, FVector(At(2), At(3), At(4)));
+	else if (Parts[0] == TEXT("E")) W->AiEscort(Named(4), FVector(At(1), At(2), At(3)));
+}
+
 AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::esm::BaseObject& Base, const ash::esm::Cell& CH,
 	const FString& CellName)
 {
@@ -615,6 +651,7 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 		}
 		A->AddInstanceComponent(W);
 		W->RegisterComponent();
+		AshResumeOrder(World, A, *Who, RC->Key());
 	}
 	if (Idle)
 	{

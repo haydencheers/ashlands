@@ -52,7 +52,7 @@ static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinu
 namespace
 {
 constexpr uint32 kSaveMagic = 0x56534841;  // "AHSV"
-constexpr int32 kSaveVersion = 16;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves. 2 and on are read
+constexpr int32 kSaveVersion = 17;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders. 2 and on are read
 constexpr int32 kSaveAutosaveSlots = 3;
 constexpr float kSaveDoorGapSeconds = 60.f;  // no door autosave sooner than this after the last one
 
@@ -159,6 +159,7 @@ struct FAshSaveData
 	TSet<FString> Werewolves;
 	TArray<FString> WerewolfWorn;
 	int32 WerewolfKills = 0;
+	TMap<FString, FString> Orders;
 	TMap<FString, float> Scale;
 	int32 NextRefNum = 0x7000000;
 
@@ -210,6 +211,7 @@ struct FAshSaveData
 		if (Version >= 14) A << StatChanges;
 		if (Version >= 15) A << Rolls;
 		if (Version >= 16) A << Werewolves << WerewolfWorn << WerewolfKills;
+		if (Version >= 17) A << Orders;
 		if (Version >= 11) A << Companions;
 		if (Version >= 12) A << DiedAt;
 		if (Version < 13 && A.IsLoading())
@@ -453,6 +455,7 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 	D.Werewolves = R.Werewolves;
 	D.WerewolfWorn = R.WerewolfWorn;
 	D.WerewolfKills = R.WerewolfKills;
+	D.Orders = R.Orders;
 
 	UAshInventorySubsystem& Inv = *GI->GetSubsystem<UAshInventorySubsystem>();
 	D.Items = SaveStacks(Inv.Player);
@@ -602,6 +605,7 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	R.Werewolves = D.Werewolves;
 	R.WerewolfWorn = D.WerewolfWorn;
 	R.WerewolfKills = D.WerewolfKills;
+	R.Orders = D.Orders;
 
 	UAshScriptSubsystem& S = *GI->GetSubsystem<UAshScriptSubsystem>();
 	S.Globals.clear();

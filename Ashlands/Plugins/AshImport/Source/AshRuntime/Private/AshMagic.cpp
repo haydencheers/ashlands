@@ -614,7 +614,13 @@ void UAshMagicSubsystem::Teleport(int32 Effect)
 	// Intervention: the nearest marker of its kind in the outdoor world.
 	const std::string Marker = Effect == fx::DivineIntervention ? "divinemarker" : "templemarker";
 	const FVector Here = PC->GetPawn()->GetActorLocation();
-	const std::array<float, 3> From{float(Here.X / AshConvert::DefaultUnitScale), float(-Here.Y / AshConvert::DefaultUnitScale), 0.f};
+	std::array<float, 3> From{float(Here.X / AshConvert::DefaultUnitScale), float(-Here.Y / AshConvert::DefaultUnitScale), 0.f};
+	bool bKnown = !bInterior;
+	if (bInterior)  // where a door of this place comes out
+		if (const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>())
+			if (const ash::esm::MergedCell* Room = D->findInterior(MgS(Sc->CurrentCellName())))
+				for (const auto& Placed : Room->refs)
+					if (Placed.ref.door && Placed.ref.door->cell.empty()) { From = Placed.ref.door->pos; bKnown = true; break; }
 	const ash::esm::CellRef* Best = nullptr;
 	float BestDist = 0.f;
 	for (const auto& [Grid, Cell] : D->exteriors())
@@ -622,7 +628,7 @@ void UAshMagicSubsystem::Teleport(int32 Effect)
 			if (ash::esm::toLowerAscii(Placed.ref.baseId) == Marker)
 			{
 				const float Dx = Placed.ref.pos[0] - From[0], Dy = Placed.ref.pos[1] - From[1];
-				const float Dist = bInterior ? 0.f : Dx * Dx + Dy * Dy;  // indoors there is no map position to go by
+				const float Dist = bKnown ? Dx * Dx + Dy * Dy : 0.f;  // nowhere to measure from
 				if (!Best || Dist < BestDist) { Best = &Placed.ref; BestDist = Dist; }
 			}
 	if (!Best) { Say(TEXT("Nothing answers.")); return; }

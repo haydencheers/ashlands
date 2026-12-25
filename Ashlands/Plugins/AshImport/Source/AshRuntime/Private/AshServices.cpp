@@ -657,8 +657,23 @@ void UAshServicesSubsystem::ShowRepair()
 
 // ---- Rest and level-up ----
 
+bool UAshServicesSubsystem::MaySleep() const
+{
+	UWorld* W = GetGameInstance()->GetWorld();
+	const APawn* P = W && W->GetFirstPlayerController() ? W->GetFirstPlayerController()->GetPawn() : nullptr;
+	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	const ash::esm::WorldDatabase* D = Db();
+	if (!P || !Sc || !D) return true;
+	const float Size = 8192.f * AshConvert::DefaultUnitScale;
+	const ash::esm::MergedCell* Cell = FAshCellBuilder::UrlCell(W).IsEmpty()
+		? D->findExterior(FMath::FloorToInt(P->GetActorLocation().X / Size), FMath::FloorToInt(-P->GetActorLocation().Y / Size))
+		: D->findInterior(TCHAR_TO_UTF8(*Sc->CurrentCellName()));
+	return !Cell || !(Cell->header.flags & 0x4);
+}
+
 void UAshServicesSubsystem::Rest(int32 Hours, bool bUntilHealed)
 {
+	const bool bSleep = MaySleep();
 	if (UAshReferenceState* RS = GetGameInstance()->GetSubsystem<UAshReferenceState>()) RS->SleptFrame = GFrameCounter;
 	UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
 	UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>();
@@ -672,9 +687,9 @@ void UAshServicesSubsystem::Rest(int32 Hours, bool bUntilHealed)
 		Hours = FMath::Clamp(FMath::CeilToInt(FMath::Max(Heal > 0.f ? (S.maxHealth - S.health) / Heal : 0.f, Focus > 0.f ? (S.maxMagicka - S.magicka) / Focus : 0.f)), 1, 72);
 	const bool bWoken = WakeToCreature(Hours);
 	Clock->AdvanceHours(float(Hours));
-	S.health = FMath::Min(S.maxHealth, S.health + Heal * Hours);
+	S.health = FMath::Min(S.maxHealth, S.health + (bSleep ? Heal * Hours : 0.f));
 	const UAshMagicSubsystem* Stunted = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
-	if (!Stunted || Stunted->Total(136) <= 0.f) S.magicka = FMath::Min(S.maxMagicka, S.magicka + Focus * Hours);  // 136: Stunted Magicka
+	if (bSleep && (!Stunted || Stunted->Total(136) <= 0.f)) S.magicka = FMath::Min(S.maxMagicka, S.magicka + Focus * Hours);  // 136: Stunted Magicka
 	S.fatigue = S.maxFatigue;
 	Message = FString::Printf(TEXT("%d hour%s. Health %d/%d."), Hours, Hours > 1 ? TEXT("s pass") : TEXT(" passes"), int32(S.health), int32(S.maxHealth));
 	UE_LOG(LogAshServices, Display, TEXT("Rested: %s"), *Message);
@@ -686,7 +701,7 @@ void UAshServicesSubsystem::Rest(int32 Hours, bool bUntilHealed)
 	}
 	Refresh();
 	// Levels earned are taken on waking.
-	Ch->OpenLevelUp();
+	if (bSleep) Ch->OpenLevelUp();
 }
 
 bool UAshServicesSubsystem::WakeToCreature(int32& Hours)
@@ -730,8 +745,9 @@ void UAshServicesSubsystem::ShowRest()
 	TArray<FAshRow> Rows;
 	for (const int32 H : {1, 4, 8, 24})
 		Rows.Add({FString::Printf(TEXT("%d hour%s"), H, H > 1 ? TEXT("s") : TEXT("")), 0, true, [this, H]() { Rest(H, false); }});
-	Rows.Add({TEXT("Until healed"), 0, true, [this]() { Rest(0, true); }});
-	Show(TEXT("Rest"), FString::Printf(TEXT("Day %d, %02d:00     Health %d/%d     Magicka %d/%d"), Clock->GetDay(), int32(Clock->GetHour()),
+	const bool bSleep = MaySleep();
+	if (bSleep) Rows.Add({TEXT("Until healed"), 0, true, [this]() { Rest(0, true); }});
+	Show(bSleep ? TEXT("Rest") : TEXT("Wait (you may not sleep here)"), FString::Printf(TEXT("Day %d, %02d:00     Health %d/%d     Magicka %d/%d"), Clock->GetDay(), int32(Clock->GetHour()),
 		int32(S.health), int32(S.maxHealth), int32(S.magicka), int32(S.maxMagicka)), {}, MoveTemp(Rows));
 }
 

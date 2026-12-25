@@ -101,6 +101,8 @@ public:
 	TSet<FString> Werewolves;       // reference keys, and "player"
 	TArray<FString> WerewolfWorn;   // what the player takes up again
 	int32 WerewolfKills = 0;
+	// What each actor was last told to do: "T x y z", "F hours x y z who", "E x y z who", "W range".
+	TMap<FString, FString> Orders;
 	TMap<FString, FString> Rolls;  // what a placed levelled list came up with, by cell#refnum (empty: nothing)
 	// Stats scripts have changed on actors (fight, flee, an attribute ...), by reference key and then stat name.
 	TMap<FString, TMap<FString, float>> StatChanges;

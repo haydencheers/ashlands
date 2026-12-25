@@ -403,8 +403,16 @@ public:
 				auto Point = [&](size_t I) { return FVector(ArgNumber(Args, I), -ArgNumber(Args, I + 1), ArgNumber(Args, I + 2)) * UnitScale; };
 				const UAshReferenceComponent* Ordered = S.RefOf(C.self.id);
 				if (Fn == Wander || Fn == Travel) AshCompanions::Dismissed(Ordered);
-				if (Fn == Wander) Ai->AiWander(float(ArgNumber(Args, 0)) * UnitScale, float(ArgNumber(Args, 1)) * 120.f);
-				else if (Fn == Travel) Ai->AiTravel(Point(0));
+				UAshReferenceState* Kept = S.GetGameInstance()->GetSubsystem<UAshReferenceState>();
+				auto Keep = [&](const FString& Order) { if (Kept && Ordered) Kept->Orders.Add(Ordered->Key(), Order); };
+				auto Spot = [](const FVector& V) { return FString::Printf(TEXT("%f %f %f"), V.X, V.Y, V.Z); };
+				if (Fn == Wander)
+				{
+					const float Range = float(ArgNumber(Args, 0)) * UnitScale, Time = float(ArgNumber(Args, 1)) * 120.f;
+					Ai->AiWander(Range, Time);
+					Keep(FString::Printf(TEXT("W %f %f"), Range, Time));
+				}
+				else if (Fn == Travel) { Ai->AiTravel(Point(0)); Keep(TEXT("T ") + Spot(Point(0))); }
 				else
 				{
 					AActor* Who = ActorOf(findRef(Args.size() && Args[0].isString ? Args[0].text : std::string_view("player")));
@@ -414,6 +422,8 @@ public:
 					const FVector End = Point(Hours + 1);
 					if (bEscort) Ai->AiEscort(Who, End);
 					else Ai->AiFollow(Who, float(ArgNumber(Args, Hours)) * 120.f, End);
+					const FString Whom = Args.size() && Args[0].isString ? FString(UTF8_TO_TCHAR(std::string(Args[0].text).c_str())) : FString(TEXT("player"));
+					Keep(bEscort ? TEXT("E ") + Spot(End) + TEXT(" ") + Whom : FString::Printf(TEXT("F %f %s %s"), ArgNumber(Args, Hours), *Spot(End), *Whom));
 					AshCompanions::Ordered(Ordered, Who, bEscort, bEscort ? End : FVector::ZeroVector);
 				}
 				return 0;

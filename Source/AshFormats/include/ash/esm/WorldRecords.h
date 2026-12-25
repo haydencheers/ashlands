@@ -103,6 +103,11 @@ struct ActorData {             // NPC_ and CREA
     int16_t wanderDistance = 0;  // original units from the start point
     int16_t wanderDuration = 0;  // hours (I)
     uint8_t idleChances[8] = {}; // percent weights for Idle2..Idle9 (I)
+    // The first package when it is not wandering: 'T' travel, 'F' follow, 'E' escort, 0 none.
+    char package = 0;
+    std::array<float, 3> packageTo{};  // original units
+    std::string packageWho;            // F, E: the actor id
+    int16_t packageHours = 0;
 };
 constexpr uint32_t kNpcFemale = 0x1;
 

@@ -602,7 +602,8 @@ void UAshCombatSubsystem::OnActorDied(UAshCombatComponent* Who, AActor* By)
 	UAshReferenceComponent* R = Who ? RefOf(Who->GetOwner()) : nullptr;
 	if (!R) return;
 	Deaths.FindOrAdd(R->BaseId.ToString().ToLower())++;
-	JustDiedNext.Add(R->Key());
+	JustDied.Add(R->Key());
+	if (By && By == ThePlayer(By->GetWorld())) Murders.Add(R->Key());
 	if (UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>()) V->PlayEffect(R, TEXT("Body Fall Medium"));
 }
 
@@ -996,8 +997,10 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 	}
 	JustHit = MoveTemp(JustHitNext);
 	JustHitNext.Reset();
-	JustDied = MoveTemp(JustDiedNext);
-	JustDiedNext.Reset();
+	for (const FString& Key : SeenDeaths) JustDied.Remove(Key);
+	for (const FString& Key : SeenMurders) Murders.Remove(Key);
+	SeenDeaths.Reset();
+	SeenMurders.Reset();
 	ash::combat::Stats& S = PlayerStats();
 	if (!bPlayerDead)
 		S.fatigue = FMath::Min(S.maxFatigue, S.fatigue + ash::combat::fatigueRegenPerSecond(S) * DeltaTime);

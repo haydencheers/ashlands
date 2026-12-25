@@ -374,8 +374,9 @@ public:
 		// target hours x y z, GetAIPackageDone, GetCurrentAIPackage. Hours of game time at timescale 30 = 120 s each (I).
 		{
 			static const ash::script::FunctionId Wander = functionId("AIWander"), Travel = functionId("AITravel"), Escort = functionId("AIEscort"),
-				Follow = functionId("AIFollow"), Done = functionId("GetAIPackageDone"), Current = functionId("GetCurrentAIPackage");
-			if (Fn == Wander || Fn == Travel || Fn == Escort || Fn == Follow || Fn == Done || Fn == Current)
+				Follow = functionId("AIFollow"), FollowCell = functionId("AIFollowCell"),
+				EscortCell = functionId("AIEscortCell"), Done = functionId("GetAIPackageDone"), Current = functionId("GetCurrentAIPackage");
+			if (Fn == Wander || Fn == Travel || Fn == Escort || Fn == Follow || Fn == FollowCell || Fn == EscortCell || Fn == Done || Fn == Current)
 			{
 				AActor* A = ActorOf(C.self);
 				UAshWanderComponent* Ai = A ? A->FindComponentByClass<UAshWanderComponent>() : nullptr;
@@ -385,14 +386,18 @@ public:
 				auto Point = [&](size_t I) { return FVector(ArgNumber(Args, I), -ArgNumber(Args, I + 1), ArgNumber(Args, I + 2)) * UnitScale; };
 				const UAshReferenceComponent* Ordered = S.RefOf(C.self.id);
 				if (Fn == Wander || Fn == Travel) AshCompanions::Dismissed(Ordered);
-				if (Fn == Wander) Ai->AiWander(float(ArgNumber(Args, 0)) * UnitScale);
+				if (Fn == Wander) Ai->AiWander(float(ArgNumber(Args, 0)) * UnitScale, float(ArgNumber(Args, 1)) * 120.f);
 				else if (Fn == Travel) Ai->AiTravel(Point(0));
 				else
 				{
 					AActor* Who = ActorOf(findRef(Args.size() && Args[0].isString ? Args[0].text : std::string_view("player")));
-					if (Fn == Escort) Ai->AiEscort(Who, Point(2));
-					else Ai->AiFollow(Who, float(ArgNumber(Args, 1)) * 120.f);
-					AshCompanions::Ordered(Ordered, Who, Fn == Escort, Fn == Escort ? Point(2) : FVector::ZeroVector);
+					// The ...Cell forms name a cell before the hours.
+					const size_t Hours = Fn == FollowCell || Fn == EscortCell ? 2 : 1;
+					const bool bEscort = Fn == Escort || Fn == EscortCell;
+					const FVector End = Point(Hours + 1);
+					if (bEscort) Ai->AiEscort(Who, End);
+					else Ai->AiFollow(Who, float(ArgNumber(Args, Hours)) * 120.f, End);
+					AshCompanions::Ordered(Ordered, Who, bEscort, bEscort ? End : FVector::ZeroVector);
 				}
 				return 0;
 			}
@@ -588,7 +593,7 @@ public:
 			if (Fn == functionId("OnDeath") || Fn == functionId("OnMurder"))
 			{
 				UAshReferenceComponent* R = S.RefOf(C.self.id);
-				return CS && R && CS->DiedThisFrame(R->Key()) ? 1 : 0;
+				return CS && R && CS->SeeDeath(R->Key(), Fn == functionId("OnMurder")) ? 1 : 0;
 			}
 			if (Fn == functionId("OnKnockout")) return 0;
 			if (!CC) return 0;

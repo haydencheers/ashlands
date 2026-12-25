@@ -87,7 +87,13 @@ public:
 
 	// ---- Deaths, for scripts ----
 	int32 DeadCount(const FString& BaseId) const;
-	bool DiedThisFrame(const FString& RefKey) const { return JustDied.Contains(RefKey); }
+	// OnDeath / OnMurder: stays true until a script has seen it (one busy with a menu must not miss it).
+	bool SeeDeath(const FString& RefKey, bool bMurder)
+	{
+		if (!(bMurder ? Murders : JustDied).Contains(RefKey)) return false;
+		(bMurder ? SeenMurders : SeenDeaths).Add(RefKey);
+		return true;
+	}
 	// The player struck this reference with this weapon since the last frame (HitOnMe).
 	bool HitThisFrame(const FString& RefKey, const FString& Weapon) const { return JustHit.Contains((RefKey + TEXT("|") + Weapon).ToLower()); }
 	// The guard who came to arrest the player: dialogue's Alarmed condition is true for him.
@@ -127,8 +133,9 @@ private:
 	uint8 PendingType = 0;
 	bool bSwingLanded = false;
 	TMap<FString, int32> Deaths;      // base id (lower case) -> count
-	TSet<FString> JustDied;           // reference keys that died this frame (OnDeath)
-	TSet<FString> JustDiedNext;
+	TSet<FString> JustDied;           // reference keys of deaths no script has seen yet (OnDeath)
+	TSet<FString> Murders;            // those of them the player killed (OnMurder)
+	TSet<FString> SeenDeaths, SeenMurders;
 	TSet<FString> JustHit, JustHitNext;  // "reference key|weapon"
 	float SneakTime = 0.f;
 	float EnemyBarTime = 0.f;

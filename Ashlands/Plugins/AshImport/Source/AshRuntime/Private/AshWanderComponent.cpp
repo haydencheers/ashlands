@@ -117,9 +117,11 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			if (Timer <= 0.f) StartIdle(false);
 			return;
 		case EState::Idle:
+			// Orders given for a number of hours run out; following somewhere ends on arrival.
+			if ((Package == EPackage::Follow || Package == EPackage::Wander) && PackageTime > 0.f && (PackageTime -= DeltaTime) <= 0.f) bPackageDone = true;
+			if (Package == EPackage::Follow && !FollowEnd.IsZero() && FVector::Dist2D(FollowEnd, GetOwner()->GetActorLocation()) < 250.f) bPackageDone = true;
 			if (Package != EPackage::Wander)
 			{
-				if (Package == EPackage::Follow && PackageTime > 0.f && (PackageTime -= DeltaTime) <= 0.f) bPackageDone = true;
 				if (PackageStep()) return;
 			}
 			Timer -= DeltaTime;
@@ -207,8 +209,10 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	Owner->SetActorLocation(FVector(Next.X, Next.Y, *G + FootOffset));
 }
 
-void UAshWanderComponent::AiWander(float Range)
+void UAshWanderComponent::AiWander(float Range, float DurationSeconds)
 {
+	PackageTime = DurationSeconds;
+	FollowEnd = FVector::ZeroVector;
 	SetComponentTickEnabled(true);  // BeginPlay switches it off for actors that neither wander nor vary their idles
 	Package = EPackage::Wander;
 	bPackageDone = false;
@@ -239,8 +243,9 @@ void UAshWanderComponent::AiEscort(AActor* Who, const FVector& InDest)
 	Other = Who;
 }
 
-void UAshWanderComponent::AiFollow(AActor* Who, float DurationSeconds)
+void UAshWanderComponent::AiFollow(AActor* Who, float DurationSeconds, const FVector& End)
 {
+	FollowEnd = End;
 	SetComponentTickEnabled(true);
 	Package = EPackage::Follow;
 	Other = Who;

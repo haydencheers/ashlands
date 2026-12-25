@@ -685,7 +685,9 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	Co.Bounty = D.Bounty;
 	Co.Deaths = D.Deaths;
 	Co.JustDied.Reset();
-	Co.JustDiedNext.Reset();
+	Co.Murders.Reset();
+	Co.SeenDeaths.Reset();
+	Co.SeenMurders.Reset();
 	Ch.Rebuild();
 	Co.OnCharacterChanged();
 	ash::combat::Stats& Stats = Co.PlayerStats();  // taken after: rebuilding replaces them

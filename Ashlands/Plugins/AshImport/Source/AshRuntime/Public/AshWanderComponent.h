@@ -44,10 +44,11 @@ public:
 	// AI packages from scripts (AIWander, AITravel, AIEscort, AIFollow; spec/script-runtime.md). Straight-line walking: an
 	// actor blocked for StuckSlipSeconds slips past the obstacle so scripted sequences never stall (no pathfinding yet, I).
 	enum class EPackage : uint8 { Wander, Travel, Escort, Follow };
-	void AiWander(float Range);
+	void AiWander(float Range, float DurationSeconds = 0.f);
 	void AiTravel(const FVector& Dest);
 	void AiEscort(AActor* Who, const FVector& Dest);
-	void AiFollow(AActor* Who, float DurationSeconds);
+	// End: where the following is meant to lead (zero: nowhere); arriving finishes the package.
+	void AiFollow(AActor* Who, float DurationSeconds, const FVector& End = FVector::ZeroVector);
 	bool Follows(const AActor* Who) const { return Package == EPackage::Follow && Other == Who && !bPackageDone; }
 	bool IsPackageDone() const { return bPackageDone; }
 	// GetCurrentAIPackage: 0 wander, 1 travel, 2 escort, 3 follow (I).
@@ -85,7 +86,8 @@ private:
 	EPackage Package = EPackage::Wander;
 	FVector Dest = FVector::ZeroVector;
 	TWeakObjectPtr<AActor> Other;
-	float PackageTime = 0.f;     // Follow: seconds left (0: forever)
+	float PackageTime = 0.f;     // Follow, Wander: seconds left (0: forever)
+	FVector FollowEnd = FVector::ZeroVector;
 	bool bPackageDone = false;
 	float SlipTime = 0.f;
 	FAshPath Path;

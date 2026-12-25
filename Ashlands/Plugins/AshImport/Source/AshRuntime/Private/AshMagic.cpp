@@ -417,7 +417,8 @@ void UAshMagicSubsystem::AffectSelf(const std::vector<ash::esm::MagicEffect>& Ef
 		else if (E.range == ash::magic::kRangeSelf && E.effect == fx::Dispel)
 		{
 			auto& L = Me.Effects.list;
-			L.erase(std::remove_if(L.begin(), L.end(), [](const ash::magic::Active& A) { return !A.constant; }), L.end());
+			const float Chance = float(E.magnitudeMin + E.magnitudeMax) * 0.5f;
+			L.erase(std::remove_if(L.begin(), L.end(), [this, Chance](const ash::magic::Active& A) { return !A.constant && Random() * 100.f < Chance; }), L.end());
 		}
 	Me.Effects.add(MgS(Source), Effects, ash::magic::kRangeSelf, [this] { return Random(); });
 }
@@ -475,7 +476,8 @@ void UAshMagicSubsystem::Affect(AActor* Target, const std::vector<ash::esm::Magi
 		const int32 What = E.effect == fx::CurePoison ? int32(fx::Poison) : E.effect == fx::CureParalyze ? int32(fx::Paralyze) : -1;
 		if (E.effect != fx::Dispel && What < 0) continue;
 		auto& List = StateOf(R).Effects.list;
-		List.erase(std::remove_if(List.begin(), List.end(), [What](const ash::magic::Active& A) { return !A.constant && (What < 0 || A.effect == What); }), List.end());
+		const float Chance = What < 0 ? float(E.magnitudeMin + E.magnitudeMax) * 0.5f : 100.f;
+		List.erase(std::remove_if(List.begin(), List.end(), [this, What, Chance](const ash::magic::Active& A) { return !A.constant && (What < 0 || A.effect == What) && Random() * 100.f < Chance; }), List.end());
 	}
 	StateOf(R).Effects.add(MgS(Source), Effects, Range, [this] { return Random(); });
 	bool bHostile = false, bCalm = false, bFrenzy = false;

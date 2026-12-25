@@ -240,6 +240,11 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 	{
 		UAshCombatSubsystem* Cb = GI->GetSubsystem<UAshCombatSubsystem>();
 		if (Cb && Me && Player && FVector::Dist(Me->GetActorLocation(), Player->GetActorLocation()) < 200.f) Cb->HurtPlayer(float(Num(0)) * W->GetDeltaSeconds());
+		// Anyone else standing in it is burnt too.
+		if (Me)
+			for (UAshCombatComponent* C : UAshCombatComponent::All(W))
+				if (C->GetOwner() != Me && !C->IsDead() && FVector::Dist(Me->GetActorLocation(), C->GetOwner()->GetActorLocation()) < 200.f)
+					C->TakeHit(nullptr, float(Num(0)) * W->GetDeltaSeconds(), 0.f, false);
 		return true;
 	}
 	if (Is(TEXT("GetLOS")))

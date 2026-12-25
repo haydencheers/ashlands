@@ -719,7 +719,7 @@ void UAshSaveSubsystem::OpenMenu()
 			// After the box has gone: saving refuses while one is up.
 			W->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(Self, [Self, W, Button]()
 			{
-				if (Button == 1) Self->QuickSave();
+				if (Button == 1) Self->OpenSaveMenu();
 				else if (Button == 2) Self->OpenLoadMenu();
 				else if (Button == 3) Self->NewGame();
 				else if (Button == 4) UKismetSystemLibrary::QuitGame(W, W->GetFirstPlayerController(), EQuitPreference::Quit, false);
@@ -789,6 +789,59 @@ FString UAshSaveSubsystem::Latest() const
 	}
 	return Best;
 }
+
+// A new numbered save named for where the player is, or over one of the newest ones.
+void UAshSaveSubsystem::OpenSaveMenu()
+{
+	UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>();
+	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	if (!M || !Sc) return;
+	const FString Dir = SaveDir();
+	TArray<FString> Files;
+	IFileManager::Get().FindFiles(Files, *(Dir / TEXT("save *.ashsave")), true, false);
+	TArray<TPair<FDateTime, FString>> Saves;
+	int32 Highest = 0;
+	for (const FString& F : Files)
+	{
+		const FString Slot = FPaths::GetBaseFilename(F);
+		Saves.Emplace(IFileManager::Get().GetTimeStamp(*(Dir / F)), Slot);
+		Highest = FMath::Max(Highest, FCString::Atoi(*Slot.RightChop(5)));
+	}
+	Saves.Sort([](const auto& A, const auto& B) { return A.Key > B.Key; });
+	if (Saves.Num() > 7) Saves.SetNum(7);
+	const FString Place = FPaths::MakeValidFileName(Sc->PlayerCellName(), TEXT('_'));
+	const FString Fresh = FString::Printf(TEXT("save %d - %s"), Highest + 1, *Place);
+	TArray<FString> Buttons = {TEXT("New save")}, Slots = {Fresh};
+	const FTimespan Local = FDateTime::Now() - FDateTime::UtcNow();
+	for (const auto& [When, Slot] : Saves)
+	{
+		Buttons.Add(FString::Printf(TEXT("Replace %s  -  %s"), *Slot, *(When + Local).ToString(TEXT("%d/%m %H:%M"))));
+		Slots.Add(Slot);
+	}
+	Buttons.Add(TEXT("Cancel"));
+	UE_LOG(LogAshSave, Display, TEXT("Save menu: %s"), *FString::Join(Buttons, TEXT(" | ")));
+	UGameplayStatics::SetGamePaused(GetGameInstance()->GetWorld(), true);
+	M->ShowWithCallback(TEXT("Save game"), Buttons, [WeakThis = TWeakObjectPtr<UAshSaveSubsystem>(this), Slots](int32 Button)
+	{
+		UAshSaveSubsystem* Self = WeakThis.Get();
+		UWorld* W = Self ? Self->GetGameInstance()->GetWorld() : nullptr;
+		if (!W) return;
+		UGameplayStatics::SetGamePaused(W, false);
+		if (!Slots.IsValidIndex(Button)) return;
+		W->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(Self, [Self, Slot = Slots[Button]]()
+		{
+			FString Why;
+			Self->Say(Self->Save(Slot, &Why) ? FString(TEXT("Game saved.")) : FString::Printf(TEXT("Cannot save: %s."), *Why));
+		}));
+	});
+}
+
+static FAutoConsoleCommandWithWorld GAshSaveMenuCmd(TEXT("Ash.SaveMenu"), TEXT("Open the save slot menu"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		if (W && W->GetGameInstance())
+			if (UAshSaveSubsystem* S = W->GetGameInstance()->GetSubsystem<UAshSaveSubsystem>()) S->OpenSaveMenu();
+	}));
 
 void UAshSaveSubsystem::QuickSave()
 {

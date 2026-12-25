@@ -40,6 +40,7 @@ public:
 	void OpenOptions(bool bFromTitle);
 	bool IsTitleOpen() const { return Title.IsValid() || Options.IsValid(); }
 	void OpenLoadMenu();
+	void OpenSaveMenu();
 	void NewGame();
 
 	// Called as a world is initialised, before its actors exist or begin play: puts a loaded game's state in place.

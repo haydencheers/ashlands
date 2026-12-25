@@ -59,6 +59,7 @@ public:
 	bool IsDead() const { return bDead; }
 	bool IsFighting() const { return State != EState::Peace && !bDead; }
 	AActor* GetTarget() const { return Target.Get(); }
+	int32 FriendHits = 0;  // blows from the player while not yet fighting them
 
 	// A blow from Attacker (the player, or another actor) of Damage health and FatigueDamage fatigue, already reduced
 	// by armour. Starts a fight back (or flight). Returns true if it killed.

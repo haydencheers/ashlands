@@ -325,6 +325,8 @@ void UAshCombatSubsystem::PlayerTakeHit(AActor* From, float Damage, float Fatigu
 	S.health -= Damage;
 	S.fatigue = FMath::Max(0.f, S.fatigue - FatigueDamage);
 	HitFlash = 1.f;
+	if (Damage > 0.f)
+		if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>()) Mg->CatchDisease(From);
 	UE_LOG(LogAshFight, Display, TEXT("Player hit by %s for %.1f: health %.1f/%.0f"), From ? *From->GetActorNameOrLabel() : TEXT("?"), Damage, S.health, S.maxHealth);
 	// The armour skill of whatever covers the spot struck is practised; bare skin practises Unarmored.
 	if (UAshCharacterSubsystem* C = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>())

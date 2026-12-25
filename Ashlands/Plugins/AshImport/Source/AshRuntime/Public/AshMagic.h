@@ -74,6 +74,11 @@ public:
 	bool IsScroll(const FString& ItemId) const;
 	float ChargeLeft(const FString& ItemId) const;
 	void Strike(AActor* Victim, const FString& WeaponId);
+	// A blow from a diseased creature or person may pass it on.
+	void CatchDisease(const AActor* From);
+	// Whether the player suffers from a disease of this kind (ash::magic::kDisease, kBlight), or from corprus.
+	bool HasDisease(int32 Kind) const;
+	bool HasCorprus() const;
 	// An actor's own casting. ChooseSpell: a spell it can afford, to heal itself or to harm Target at this distance.
 	const ash::esm::SpellData* ChooseSpell(UAshCombatComponent* Caster, float Distance) const;
 	void ActorCast(UAshCombatComponent* Caster, const ash::esm::SpellData& Spell, AActor* Target);

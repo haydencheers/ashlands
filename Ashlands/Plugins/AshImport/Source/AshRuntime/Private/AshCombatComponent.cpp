@@ -294,6 +294,7 @@ void UAshCombatComponent::StopCombat()
 
 bool UAshCombatComponent::TakeHit(AActor* Attacker, float Damage, float FatigueDamage, bool bKnockdown)
 {
+	if (State == EState::Peace && Attacker && Attacker == PlayerPawn(GetWorld())) ++FriendHits;
 	if (bDead) return false;
 	BuildStats();
 	Stats->health -= Damage;

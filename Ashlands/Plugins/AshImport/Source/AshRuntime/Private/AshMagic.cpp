@@ -873,3 +873,51 @@ void UAshMagicSubsystem::SoulTrapped(const UAshReferenceComponent* Dead)
 	UE_LOG(LogAshMagic, Display, TEXT("Soul of %s trapped (%d)"), *Dead->BaseId.ToString(), Soul);
 	Say(TEXT("You trap a soul."));
 }
+
+// ---- Disease ----
+
+bool UAshMagicSubsystem::HasDisease(int32 Kind) const
+{
+	const ash::esm::WorldDatabase* D = Db();
+	if (!D) return false;
+	for (const FString& Id : KnownSpells())
+		if (const ash::esm::SpellData* Sp = D->findSpell(MgS(Id)); Sp && Sp->type == Kind) return true;
+	return false;
+}
+
+bool UAshMagicSubsystem::HasCorprus() const
+{
+	const ash::esm::WorldDatabase* D = Db();
+	if (!D) return false;
+	constexpr int32 kCorprusEffect = 132;  // MGEF order
+	for (const FString& Id : KnownSpells())
+		if (const ash::esm::SpellData* Sp = D->findSpell(MgS(Id)))
+			for (const ash::esm::MagicEffect& E : Sp->effects)
+				if (E.effect == kCorprusEffect) return true;
+	return false;
+}
+
+void UAshMagicSubsystem::CatchDisease(const AActor* From)
+{
+	const ash::esm::WorldDatabase* D = Db();
+	const UAshReferenceComponent* R = From ? From->FindComponentByClass<UAshReferenceComponent>() : nullptr;
+	if (!D || !R) return;
+	const ash::esm::BaseObject* B = D->findBase(MgS(R->BaseId.ToString()));
+	if (B && B->type == ash::esm::BaseType::LeveledCreature) B = ash::esm::resolveLeveledCreature(*D, *B);
+	if (!B || !B->actor) return;
+	const float Chance = D->gameFloat("fDiseaseXferChance", 2.5f) / 100.f;
+	for (const std::string& Id : B->actor->spells)
+	{
+		const ash::esm::SpellData* Sp = D->findSpell(Id);
+		if (!Sp || (Sp->type != ash::magic::kDisease && Sp->type != ash::magic::kBlight)) continue;
+		const FString Name = MgF(Sp->id).ToLower();
+		if (Knows(Name)) continue;
+		constexpr int32 kResistCommon = 94, kResistBlight = 95, kWeakCommon = 32, kWeakBlight = 33;
+		const bool bBlight = Sp->type == ash::magic::kBlight;
+		const float Resist = Total(bBlight ? kResistBlight : kResistCommon) - Total(bBlight ? kWeakBlight : kWeakCommon);
+		if (Random() >= Chance * FMath::Clamp(1.f - Resist / 100.f, 0.f, 2.f)) continue;
+		Learn(Name);
+		InnateIn = 0.f;
+		Say(FString::Printf(TEXT("You have contracted %s."), *MgF(Sp->name)));
+	}
+}

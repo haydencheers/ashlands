@@ -1,0 +1,90 @@
+# Completion plan
+
+Everything still missing or partial after the 2026-12-25 audit, in the order we will do it. Row detail is in
+[features.md](features.md). Tick a box when the work is built **and** checked (tests or in game); note "unchecked" if
+only built. Packages W1–W6 matter for playing the three games; W7–W10 are polish, expansions and the remaster goals.
+
+## W1. Main quest blockers
+- [x] Diseases: conditions (common, blight, corprus, vampire), catching them from blows (unchecked in play)
+- [x] Teleports do not keep falling speed (unchecked)
+- [x] Remaining dialogue conditions: Creature Target, Friend Hit, Should Attack, werewolf kills (unchecked)
+- [ ] Walk the main quest in game, stage by stage, to the end; fix what stops it
+- [ ] Automated quest check: drive each main-quest journal step from a script and compare indices
+
+## W2. Magic
+- [ ] Demoralize, Rally, Command (override AI)
+- [ ] Reflect, Spell Absorption, unreflectable flags, Dispel by chance
+- [ ] Detect Animal, Enchantment, Key (shown on compass and map)
+- [ ] Disintegrate Weapon and Armor; Blind; Sound; Telekinesis
+- [ ] Sun damage, Stunted Magicka and Atronach, Remove Curse, Turn Undead
+- [ ] Recharge items with soul gems; Azura's Star reusable; on-use cost reduced by skill
+- [ ] Effects from script-added actor spells; caster-linked effects end on death
+- [ ] Spell readying, casting animation timing, active effects on the HUD
+
+## W3. Menus and interface
+- [ ] Title screen: new, continue, load, options, quit
+- [ ] Options: volume (master, music, effects, voice), mouse and stick sensitivity, field of view, difficulty
+- [ ] Rebinding keys and controller buttons
+- [ ] Item and spell tooltips; inventory categories, armour rating, encumbrance, split stacks
+- [ ] HUD: weapon and spell icons with condition and charge, sneak icon, active effects
+- [ ] Journal topic index and clickable topic links; disposition bar
+- [ ] Local map with fog of war, door markers and notes
+- [ ] Book markup (images, fonts, alignment); `#{GMST}` strings; original icons in lists
+- [ ] Self-repair and recharge screens; dispose of corpse
+
+## W4. Animation
+- [ ] Layered playback: legs, torso and arms independently, with priorities
+- [ ] Directional walk and run; weapon variants; sneak; swim; jump
+- [ ] Casting and shooting for actors (spellcast, bow, crossbow, throw) and their text keys
+- [ ] Hit and death variants, knockdown, knockout
+- [ ] Female and beast clip sets; per-NPC extra files; equip and unequip
+- [ ] Object animation: keyframe controllers (silt strider, banners), UV scroll and flip-book (water, lava), morphs
+  (blinks, lips)
+- [ ] First person: bow, torch, lockpick and spell poses
+
+## W5. Combat, AI and crime
+- [ ] Knockout at no fatigue; sneak attacks; enchanted ammunition; ammunition recovery
+- [ ] Creatures and NPCs use potions; followers join fights; friendly-fire tolerance
+- [ ] Greetings and idle chatter; combat voice lines; NPCs turn to face the player
+- [ ] Wander with duration, repeat and time of day; path grids for all errands; crowd avoidance
+- [ ] Record AI packages (travel, follow, escort, activate)
+- [ ] Trespass, doors and beds ownership, faction expulsion for murder, jail skill loss and confiscation, guards
+  attack above the bounty threshold
+
+## W6. World and items
+- [ ] Condition per item, not per item type (save version bump); value scaled by condition
+- [ ] Script-moved references and lock states kept across unload and saves
+- [ ] Carried torches light and burn down
+- [ ] Interior cells that behave like exteriors (Mournhold); moons and stars
+- [ ] Merchants buy by category and restock gold daily
+
+## W7. Rendering
+- [ ] Particle systems (fires, smoke, steam, ash) and spell effect particles
+- [ ] Lights inside models, flicker and pulse, negative lights
+- [ ] Billboards, LOD and switch nodes; extra texture maps; environment maps
+- [ ] Animated water with reflections; blood; chameleon and invisibility look
+
+## W8. Data, mods and expansions
+- [ ] `Morrowind.ini` fallback values (weather, moons, level-up texts, chargen questions)
+- [ ] Custom class and class by questions
+- [ ] ESP plugins: load order, master checks, deleted and moved records
+- [ ] Bitmap fonts; splash screens; Bink videos (needs a decision: play from the install, or skip)
+- [ ] Vampirism
+- [ ] Werewolves (Bloodmoon): transformation, body, rules, scripts
+- [ ] Remaining script functions: resist and stat functions, COC, fades, others that read 0
+
+## W9. Remaster gameplay (PLAN.md §5)
+- [ ] Perks; radial quick menu; lock-on; third-person camera
+- [ ] Physics objects and free placement in houses; light-and-noise stealth
+- [ ] Balance pass; accessibility (UI scale, subtitles, colourblind)
+
+## W10. Quality and release
+- [ ] Performance pass and load-time freeze
+- [ ] macOS and Linux builds
+- [ ] Ownership check at first launch; leak gate for packaging
+- [ ] Remaster art pipeline (PLAN.md §4) — after playtesting, as agreed
+
+## Needs you
+- Playing with a real controller and keyboard: no input has been tested on hardware by me.
+- Bink videos: play them from your install, or skip them?
+- Anything that looks wrong: placeholder visuals, balance, feel.

@@ -161,6 +161,41 @@ public:
 		case Level: V = Actor ? Actor->stats.level : 1; return true;
 		case TalkedToPc: V = D.TalkedTo.Contains(R->Key()) ? 1 : 0; return true;
 		case Detected: V = R && Combat().Notices(R->GetOwner()) ? 1 : 0; return true;
+		case PcCommonDisease: case PcBlightDisease:
+		{
+			const UAshMagicSubsystem* Mg = S.GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
+			V = Mg && Mg->HasDisease(Code == PcBlightDisease ? ash::magic::kBlight : ash::magic::kDisease) ? 1 : 0;
+			return true;
+		}
+		case PcCorprus:
+		{
+			const UAshMagicSubsystem* Mg = S.GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
+			V = Mg && Mg->HasCorprus() ? 1 : 0;
+			return true;
+		}
+		case PcVampire: { double G = 0; V = global("PCVampire", G) ? int32(G) : 0; return true; }
+		case FriendHit:
+		{
+			const UAshCombatComponent* CC = R && R->GetOwner() ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+			V = CC ? CC->FriendHits : 0;
+			return true;
+		}
+		case CreatureTarget:  // the one it fights is a creature
+		{
+			const UAshCombatComponent* CC = R && R->GetOwner() ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+			const AActor* At = CC ? CC->GetTarget() : nullptr;
+			const UAshCombatComponent* Foe = At ? At->FindComponentByClass<UAshCombatComponent>() : nullptr;
+			V = Foe && Foe->bCreature ? 1 : 0;
+			return true;
+		}
+		case ShouldAttack:  // would go for the player as things stand
+		{
+			UAshCombatComponent* CC = R && R->GetOwner() ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+			V = CC && Combat().WouldAttackPlayer(CC->GetStats(), 200.f) ? 1 : 0;
+			return true;
+		}
+		case PcWerewolfKills: { double G = 0; V = global("WerewolfKills", G) ? int32(G) : 0; return true; }
+		case Werewolf: { double G = 0; V = global("PCWerewolf", G) ? int32(G) : 0; return true; }
 		case Weather:
 		{
 			TActorIterator<AAshSky> Sky(S.GetGameInstance()->GetWorld());

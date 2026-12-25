@@ -151,8 +151,19 @@ void AddReference(AActor* A, const ash::esm::CellRef& Ref, const ash::esm::BaseO
 	C->Count = FMath::Max(1, FMath::Abs(Ref.count.value_or(1)));
 	if (!Ref.faction.empty()) { C->Faction = FName(*CellsFromUtf8(ash::esm::toLowerAscii(Ref.faction))); C->FactionRank = FMath::Max(0, Ref.factionRank); }
 	if (!Ref.ownerGlobal.empty()) C->OwnerGlobal = FName(*CellsFromUtf8(ash::esm::toLowerAscii(Ref.ownerGlobal)));
+	for (int32 I = 0; I < 3; ++I) C->Angles[I] = FMath::RadiansToDegrees(Ref.rot[I]);
+	C->StartAngles = C->Angles;
 	A->AddInstanceComponent(C);
 	C->RegisterComponent();
+	// Where a script left it.
+	if (const UGameInstance* GI = A->GetGameInstance())
+		if (const UAshReferenceState* State = GI->GetSubsystem<UAshReferenceState>())
+			if (const FTransform* Left = State->Posed.Find(C->Key()))
+			{
+				if (USceneComponent* Root = A->GetRootComponent()) Root->SetMobility(EComponentMobility::Movable);
+				A->SetActorTransform(*Left);
+				if (const FVector* Turned = State->PosedAngles.Find(C->Key())) C->Angles = *Turned;
+			}
 	if (const UAshReferenceState* S = A->GetGameInstance() ? A->GetGameInstance()->GetSubsystem<UAshReferenceState>() : nullptr)
 		if (const float* Scale = S->Scale.Find(C->Key())) A->SetActorScale3D(FVector(*Scale));
 }
@@ -474,7 +485,10 @@ void FAshCellBuilder::BuildInteriorEnvironment(UWorld* World, const ash::esm::Me
 			Area += FVector2D(At.X, At.Y);
 		}
 		Area = Area.ExpandBy(1500.f * kCellsUnitScale);
-		const FVector Centre(Area.GetCenter().X, Area.GetCenter().Y, *Header.waterHeight * kCellsUnitScale);
+		FVector Centre(Area.GetCenter().X, Area.GetCenter().Y, *Header.waterHeight * kCellsUnitScale);
+		if (const UGameInstance* GI = World->GetGameInstance())
+			if (const UAshReferenceState* State = GI->GetSubsystem<UAshReferenceState>())
+				if (const float* Level = State->Water.Find(CellsFromUtf8(Header.name))) Centre.Z = *Level;
 		if (UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")))
 		{
 			AStaticMeshActor* W = SpawnMesh(World, FTransform(FQuat::Identity, Centre, FVector(Area.GetSize().X / 100.0, Area.GetSize().Y / 100.0, 1.0)), Plane);

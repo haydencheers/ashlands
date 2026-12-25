@@ -174,6 +174,23 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 			if (Text(0).Equals(TEXT("player"), ESearchCase::IgnoreCase)) { Wc->AiFollow(Player, float(Num(2)) * 120.f); AshCompanions::Ordered(Self, Player, false, FVector::ZeroVector); }
 		return true;
 	}
+	const int32 Axis = Args.size() && Text(0).Equals(TEXT("x"), ESearchCase::IgnoreCase) ? 0 : Args.size() && Text(0).Equals(TEXT("y"), ESearchCase::IgnoreCase) ? 1 : 2;
+	UAshReferenceComponent* Thing = Me && !bPlayer && !Me->FindComponentByClass<UAshCombatComponent>() ? Me->FindComponentByClass<UAshReferenceComponent>() : nullptr;
+	if (Thing && (Is(TEXT("SetAngle")) && Args.size() >= 2))
+	{
+		Thing->Angles[Axis] = Num(1);
+		const std::array<float, 3> Rad{float(FMath::DegreesToRadians(Thing->Angles.X)), float(FMath::DegreesToRadians(Thing->Angles.Y)), float(FMath::DegreesToRadians(Thing->Angles.Z))};
+		if (USceneComponent* Root = Me->GetRootComponent()) Root->SetMobility(EComponentMobility::Movable);
+		Me->SetActorRotation(AshConvert::Rotation(ash::esm::refRotationMatrix(Rad)));
+		State->Posed.Add(Thing->Key(), Me->GetActorTransform());
+		State->PosedAngles.Add(Thing->Key(), Thing->Angles);
+		return true;
+	}
+	if (Thing && (Is(TEXT("GetAngle")) || Is(TEXT("GetStartingAngle"))))
+	{
+		Out = FRotator::ClampAxis((Is(TEXT("GetAngle")) ? Thing->Angles : Thing->StartAngles)[Axis]);
+		return true;
+	}
 	if (Is(TEXT("SetAngle")) && Args.size() >= 2)
 	{
 		if (Me && Text(0).Equals(TEXT("z"), ESearchCase::IgnoreCase))
@@ -357,6 +374,7 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 			FVector At = It->GetActorLocation();
 			if (Is(TEXT("GetWaterLevel"))) { Out = At.Z / kScale; return true; }
 			At.Z = (Is(TEXT("ModWaterLevel")) ? At.Z / kScale + Num(0) : Num(0)) * kScale;
+			if (const UAshScriptSubsystem* Here = W->GetGameInstance()->GetSubsystem<UAshScriptSubsystem>()) State->Water.Add(Here->CurrentCellName(), float(At.Z));
 			if (USceneComponent* Root = It->GetRootComponent()) Root->SetMobility(EComponentMobility::Movable);
 			It->SetActorLocation(At);
 			if (AAshPlayerCharacter* Swimmer = Cast<AAshPlayerCharacter>(Player)) Swimmer->SetWaterLevel(float(At.Z));

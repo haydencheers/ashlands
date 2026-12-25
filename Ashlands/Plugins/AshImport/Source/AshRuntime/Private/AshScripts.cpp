@@ -440,6 +440,13 @@ public:
 				if (Fn == AtStart)
 				{
 					if (const FTransform* T = S.StartTransforms.Find(A)) A->SetActorTransform(*T);
+					if (UAshReferenceComponent* Own = A->FindComponentByClass<UAshReferenceComponent>())
+						if (UAshReferenceState* Kept = S.GetGameInstance()->GetSubsystem<UAshReferenceState>())
+						{
+							Own->Angles = Own->StartAngles;
+							Kept->Posed.Remove(Own->Key());
+							Kept->PosedAngles.Remove(Own->Key());
+						}
 					return 0;
 				}
 				S.StartTransforms.FindOrAdd(A, A->GetActorTransform());
@@ -452,12 +459,34 @@ public:
 					const FVector AxisVec = Ax == 0 ? FVector::XAxisVector : Ax == 1 ? -FVector::YAxisVector : FVector::ZAxisVector;
 					const double Deg = Ax == 0 ? Amount : -Amount;
 					A->AddActorLocalRotation(FQuat(AxisVec, FMath::DegreesToRadians(Deg)));
+					if (UAshReferenceComponent* Own = A->FindComponentByClass<UAshReferenceComponent>())
+						Own->Angles[Ax] = FRotator::ClampAxis(Own->Angles[Ax] + Amount);
 				}
 				else
 				{
 					FVector D = FVector::ZeroVector;
 					D[Ax] = (Ax == 1 ? -Amount : Amount) * UnitScale;
 					if (Fn == Mv) A->AddActorLocalOffset(D); else A->AddActorWorldOffset(D);
+				}
+				if (const UAshReferenceComponent* Own = A->FindComponentByClass<UAshReferenceComponent>())
+					if (UAshReferenceState* Kept = S.GetGameInstance()->GetSubsystem<UAshReferenceState>())
+					{
+						Kept->Posed.Add(Own->Key(), A->GetActorTransform());
+						Kept->PosedAngles.Add(Own->Key(), Own->Angles);
+					}
+				return 0;
+			}
+		}
+		{
+			static const ash::script::FunctionId Run = functionId("ForceRun"), NoRun = functionId("ClearForceRun"), Sneak = functionId("ForceSneak"),
+				NoSneak = functionId("ClearForceSneak");
+			if (Fn == Run || Fn == NoRun || Fn == Sneak || Fn == NoSneak)
+			{
+				AActor* A = ActorOf(C.self);
+				if (UAshWanderComponent* Walker = A ? A->FindComponentByClass<UAshWanderComponent>() : nullptr)
+				{
+					if (Fn == Run || Fn == NoRun) Walker->bForceRun = Fn == Run;
+					else Walker->bForceSneak = Fn == Sneak;
 				}
 				return 0;
 			}

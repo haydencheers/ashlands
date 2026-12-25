@@ -20,6 +20,9 @@ public:
 
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") TObjectPtr<UObject> Idle;
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") TObjectPtr<UObject> Walk;
+	bool bForceRun = false, bForceSneak = false;  // script orders
+	UPROPERTY(EditAnywhere, Category = "Ash|Wander") TObjectPtr<UObject> Sneak;
+	float SneakSpeed = 0.f;
 	TWeakObjectPtr<AActor> Watch;  // whom an idle person turns to look at
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") TObjectPtr<UObject> Run;  // for keeping up
 	float RunSpeed = 0.f;

@@ -153,8 +153,9 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	ToTarget.Z = 0.f;
 	const float Ahead = FMath::Max(1.f, float(ToTarget.Size()));
 	// A follower left well behind breaks into a run.
-	const bool bHurry = Package == EPackage::Follow && Run && RunSpeed > WalkSpeed && Remaining > FollowDistance + 350.f;
-	const float Speed = (bHurry ? RunSpeed : WalkSpeed) * float(Owner->GetActorScale3D().Z);
+	const bool bHurry = Run && RunSpeed > WalkSpeed && (bForceRun || (Package == EPackage::Follow && Remaining > FollowDistance + 350.f));
+	const bool bCreep = !bHurry && bForceSneak && Sneak && SneakSpeed > 0.f;
+	const float Speed = (bHurry ? RunSpeed : bCreep ? SneakSpeed : WalkSpeed) * float(Owner->GetActorScale3D().Z);
 	const float Arrive = Package == EPackage::Follow ? FollowDistance : FMath::Max(10.f, Speed * DeltaTime);
 	// Under or over the goal is not there yet, while there is still a way to walk.
 	const bool bDeckAway = Package != EPackage::Wander && !Path.IsDirect() && FMath::Abs(float(Loc.Z - Target.Z)) > 170.f && FVector::Dist2D(Steer, Loc) > 20.f;
@@ -190,7 +191,7 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		State = EState::Walk;
 		Play(Walk);
 	}
-	if (UObject* Gait = bHurry ? Run.Get() : Walk.Get(); Gait && Gait != Playing) Play(Gait);
+	if (UObject* Gait = bHurry ? Run.Get() : bCreep ? Sneak.Get() : Walk.Get(); Gait && Gait != Playing) Play(Gait);
 	if (FMath::Abs(Delta) > 60.f) { State = EState::Turn; return; }
 
 	const FVector Dir = ToTarget / Ahead;

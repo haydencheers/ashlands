@@ -22,6 +22,7 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ash") int32 RefNum = 0;  // FRMR
 	UPROPERTY(EditAnywhere, Category = "Ash") int32 Count = 1;   // NAM9: how many a placed stack holds
 	UPROPERTY(EditAnywhere, Category = "Ash") bool bPersistent = false;
+	FVector Angles = FVector::ZeroVector, StartAngles = FVector::ZeroVector;  // degrees about the original x, y, z
 	UPROPERTY(EditAnywhere, Category = "Ash") FName Faction;     // CNAM: the faction that owns it, lower case
 	UPROPERTY(EditAnywhere, Category = "Ash") int32 FactionRank = 0;  // INDX: the rank from which members may use it
 	UPROPERTY(EditAnywhere, Category = "Ash") FName OwnerGlobal; // BNAM: free to use while this global is not 0
@@ -103,6 +104,10 @@ public:
 	int32 WerewolfKills = 0;
 	// What each actor was last told to do: "T x y z", "F hours x y z who", "E x y z who", "W range".
 	TMap<FString, FString> Orders;
+	// Where scripts have turned or slid things to, and water they have raised or drained (by cell, Unreal height).
+	TMap<FString, FTransform> Posed;
+	TMap<FString, FVector> PosedAngles;
+	TMap<FString, float> Water;
 	TMap<FString, FString> Rolls;  // what a placed levelled list came up with, by cell#refnum (empty: nothing)
 	// Stats scripts have changed on actors (fight, flee, an attribute ...), by reference key and then stat name.
 	TMap<FString, TMap<FString, float>> StatChanges;

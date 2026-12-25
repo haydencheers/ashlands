@@ -128,6 +128,14 @@ void UAshCombatComponent::BuildStats()
 	if (Ref)
 		if (const UAshReferenceState* RS = UAshReferenceState::Get(this))
 			if (const float* H = RS->Health.Find(Ref->Key())) Stats->health = *H;
+	// And what scripts changed.
+	if (Ref)
+		if (const UAshReferenceState* RS = UAshReferenceState::Get(this))
+			if (const TMap<FString, float>* Changed = RS->StatChanges.Find(Ref->Key()))
+			{
+				const TGuardValue<bool> Quiet(bRestoring, true);
+				for (const auto& [Stat, Value] : *Changed) SetStatValue(Stat, Value);
+			}
 }
 
 ash::combat::Stats& UAshCombatComponent::GetStats()
@@ -664,6 +672,8 @@ bool UAshCombatComponent::SetStatValue(const FString& Name, float Value)
 {
 	BuildStats();
 	const FString N = Name.ToLower();
+	if (!bRestoring && Ref && N != TEXT("health") && N != TEXT("magicka") && N != TEXT("fatigue"))
+		if (UAshReferenceState* RS = UAshReferenceState::Get(this)) RS->StatChanges.FindOrAdd(Ref->Key()).Add(N, Value);
 	if (N == TEXT("health"))
 	{
 		Stats->health = Value;
@@ -672,7 +682,6 @@ bool UAshCombatComponent::SetStatValue(const FString& Name, float Value)
 		return true;
 	}
 	if (N == TEXT("magicka")) { Stats->magicka = Value; return true; }
-	// Set for as long as the actor is loaded (not saved yet).
 	const uint8 Setting = uint8(FMath::Clamp(Value, 0.f, 100.f));
 	if (N == TEXT("fight")) { Stats->ai.fight = Setting; return true; }
 	if (N == TEXT("flee")) { Stats->ai.flee = Setting; return true; }

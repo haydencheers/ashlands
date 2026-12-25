@@ -98,6 +98,8 @@ public:
 	// Combat (M5): actors killed (they stay dead) and the health of wounded ones, by reference key.
 	TSet<FString> Dead;
 	TMap<FString, float> Health;
+	// Stats scripts have changed on actors (fight, flee, an attribute ...), by reference key and then stat name.
+	TMap<FString, TMap<FString, float>> StatChanges;
 	TMap<FString, float> DiedAt;  // game hours since the first day, for those who come back
 	// Doors locked, unlocked or picked since the cell was made: the lock level now.
 	TMap<FString, int32> Locks;

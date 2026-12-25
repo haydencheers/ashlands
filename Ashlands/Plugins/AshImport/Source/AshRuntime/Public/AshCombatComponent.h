@@ -76,6 +76,7 @@ public:
 	// A badly hurt NPC drinks a healing potion it carries, once a fight.
 	void DrinkWhenHurt();
 	bool bDrank = false;
+	bool bRestoring = false;  // putting saved stat changes back
 	// Magic: lose or regain the nerve to fight.
 	void Demoralize(AActor* From);
 	void Rally();

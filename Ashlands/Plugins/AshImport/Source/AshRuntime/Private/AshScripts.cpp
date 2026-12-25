@@ -86,6 +86,40 @@ bool IsStatName(const FString& Stat)
 	return K == TEXT("health") || K == TEXT("magicka") || K == TEXT("fatigue") || AttributeIndex(K) >= 0 || SkillIndex(K) >= 0;
 }
 
+// The same for an actor whose cell is not loaded: its record, with what the game remembers of it over the top.
+// A living one never reads as having no health.
+double AwayStat(UAshScriptSubsystem& S, const UAshReferenceComponent* R, const FString& Verb, const FString& Stat, double Arg)
+{
+	UAshReferenceState* State = S.GetGameInstance()->GetSubsystem<UAshReferenceState>();
+	const ash::esm::WorldDatabase* D = S.World();
+	const ash::esm::BaseObject* B = R && D ? D->findBase(TCHAR_TO_UTF8(*R->BaseId.ToString())) : nullptr;
+	if (!State || !B || !B->actor) return 0;
+	const FString Key = R->Key(), K = StatKey(Stat).ToLower();
+	const ash::combat::Stats Base = ash::combat::statsFor(*D, *B);
+	float Value = 0.f;
+	if (K == TEXT("health")) Value = State->Dead.Contains(Key) ? 0.f : State->Health.Contains(Key) ? State->Health[Key] : Base.health;
+	else if (K == TEXT("magicka")) Value = Base.magicka;
+	else if (K == TEXT("fatigue")) Value = Base.fatigue;
+	else if (K == TEXT("level")) Value = float(Base.level);
+	else if (K == TEXT("fight")) Value = float(Base.ai.fight);
+	else if (K == TEXT("flee")) Value = float(Base.ai.flee);
+	else if (K == TEXT("alarm")) Value = float(Base.ai.alarm);
+	else if (AttributeIndex(K) >= 0) Value = float(Base.attributes[AttributeIndex(K)]);
+	else if (SkillIndex(K) >= 0) Value = float(Base.skills[SkillIndex(K)]);
+	const TMap<FString, float>* Changed = State->StatChanges.Find(Key);
+	if (Changed && Changed->Contains(K)) Value = (*Changed)[K];
+	if (Verb == TEXT("Get")) return Value;
+	if (Verb == TEXT("Ratio")) return Base.maxHealth > 0.f ? Value / Base.maxHealth : 0.0;
+	const float Now = Verb == TEXT("Set") ? float(Arg) : Value + float(Arg);
+	if (K == TEXT("health"))
+	{
+		State->Health.Add(Key, Now);
+		if (Now <= 0.f) State->Dead.Add(Key);
+	}
+	else State->StatChanges.FindOrAdd(Key).Add(K, Now);
+	return 0;
+}
+
 // Get / Set / Mod / ModCurrent / Ratio of a stat, for the player (A null) or an actor with a combat component.
 // Mod changes the base (and the current value with it), ModCurrent only the current value (I).
 double StatFunction(UAshScriptSubsystem& S, AActor* A, const FString& Verb, const FString& Stat, double Arg)
@@ -538,7 +572,8 @@ public:
 			for (const TCHAR* V : {TEXT("ModCurrent"), TEXT("Get"), TEXT("Set"), TEXT("Mod")})
 				if (Name.StartsWith(V, ESearchCase::IgnoreCase)) { Verb = V; Stat = Name.RightChop(FCString::Strlen(V)); break; }
 			if (Name.Equals(TEXT("GetHealthGetRatio"), ESearchCase::IgnoreCase)) { Verb = TEXT("Ratio"); Stat = TEXT("Health"); }
-			if (!Verb.IsEmpty() && IsStatName(Stat) && C.self.id != PlayerHandle && !ActorOf(C.self)) return 0;
+			if (!Verb.IsEmpty() && IsStatName(Stat) && C.self.id != PlayerHandle && !ActorOf(C.self))
+				return AwayStat(S, S.RefOf(C.self.id), Verb, Stat, Args.size() ? ArgNumber(Args, 0) : 0.0);
 			if (!Verb.IsEmpty() && IsStatName(Stat))
 				return StatFunction(S, C.self.id == PlayerHandle ? nullptr : ActorOf(C.self), Verb, Stat, Args.size() ? ArgNumber(Args, 0) : 0.0);
 		}
@@ -885,7 +920,7 @@ UAshReferenceComponent* UAshScriptSubsystem::FindActivationTarget(APlayerControl
 	for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
 	{
 		UAshReferenceComponent* R = *It;
-		if (R->GetWorld() != PC->GetWorld() || R->IsDisabled() || !(HandlesActivation(R) || CanTalk(R) || IsTakeable(R) || IsDeadActor(R))) continue;
+		if (R->GetWorld() != PC->GetWorld() || R->IsDisabled() || R->Cell.StartsWith(TEXT("carried:")) || !(HandlesActivation(R) || CanTalk(R) || IsTakeable(R) || IsDeadActor(R))) continue;
 		FVector Origin, Extent;
 		R->GetOwner()->GetActorBounds(true, Origin, Extent);
 		const FVector To = FBox(Origin - Extent, Origin + Extent).GetClosestPointTo(Eye) - Eye;
@@ -1014,15 +1049,15 @@ void UAshScriptSubsystem::Tick(float DeltaTime)
 	Vm->beginFrame(DeltaTime);
 	AshCompanions::Update(W);
 	Vm->runGlobalScripts();
+	SyncCarried(W);
 	// Object scripts of every enabled reference of the loaded levels (spec §3). Collected first: scripts can
 	// enable, disable and move references while they run.
-	const UAshInventorySubsystem* Inventory = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
 	TArray<UAshReferenceComponent*> Scripted;
 	for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
 		if (It->GetWorld() == W && !It->Script.IsNone() && It->HasBegunPlay()) Scripted.Add(*It);
 	for (UAshReferenceComponent* R : Scripted)
 	{
-		if (!IsValid(R) || (R->IsDisabled() && !(Inventory && Inventory->IsCarried(R)))) continue;  // carried items run too
+		if (!IsValid(R) || R->IsDisabled()) continue;  // carried items run as their stand-ins (SyncCarried)
 		if (ash::script::Locals* L = LocalsOf(R))
 		{
 			const uint64 Handle = HandleOf(R);
@@ -1180,5 +1215,65 @@ void UAshScriptSubsystem::AdvanceCalendar()
 		if (++Day->second <= Length[int32(Month->second) % 12]) continue;
 		Day->second = 1;
 		if (++Month->second >= 12) { Month->second = 0; ++Year->second; }
+	}
+}
+
+// ---- Items in the inventory ---------------------------------------------------------------------------------
+
+ash::script::Locals* UAshScriptSubsystem::CarriedLocals(const FString& ItemId, UAshReferenceComponent* From)
+{
+	UWorld* W = GetGameInstance()->GetWorld();
+	const FString Id = ItemId.ToLower();
+	const ash::esm::BaseObject* Base = Db && Library ? Db->findBase(TCHAR_TO_UTF8(*Id)) : nullptr;
+	if (!W || !Base || Base->script.empty()) return nullptr;
+	UAshReferenceComponent* C = CarriedRefs.FindRef(Id);
+	if (!IsValid(C) || C->GetWorld() != W)
+	{
+		AActor* A = W->SpawnActor<AActor>();
+		if (!A) return nullptr;
+		USceneComponent* Root = NewObject<USceneComponent>(A, TEXT("Root"));
+		A->SetRootComponent(Root);
+		Root->RegisterComponent();
+		C = NewObject<UAshReferenceComponent>(A, TEXT("Ref"));
+		C->BaseId = FName(*Id);
+		C->Script = FName(*ToF(ash::esm::toLowerAscii(Base->script)));
+		C->Cell = TEXT("carried:") + Id;
+		A->AddInstanceComponent(C);
+		C->RegisterComponent();
+		CarriedRefs.Add(Id, C);
+	}
+	if (UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>()) Inv->MarkCarried(C->Key());
+	const bool bNew = RefLocals.find(TCHAR_TO_UTF8(*C->Key())) == RefLocals.end() && !PendingLocals.Contains(C->Key());
+	ash::script::Locals* L = LocalsOf(C);
+	if (!L) return nullptr;
+	// Picked up from the world: the script's state comes with it.
+	if (From)
+		if (ash::script::Locals* Was = LocalsOf(From)) *L = *Was;
+	// Newly arrived: the engine says so through OnPCAdd (scripts reset it themselves).
+	if (bNew || From)
+		if (ash::script::LocalSlot Slot; L->find("onpcadd", Slot)) L->set(Slot, 1);
+	return L;
+}
+
+void UAshScriptSubsystem::SyncCarried(UWorld* World)
+{
+	const UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	if (!Inv) return;
+	TSet<FString> Held;
+	for (const ash::items::ItemStack& Stack : Inv->PlayerStacks())
+		if (Stack.count > 0) Held.Add(ToF(ash::esm::toLowerAscii(Stack.id)));
+	const APlayerController* PC = World->GetFirstPlayerController();
+	const APawn* Player = PC ? PC->GetPawn() : nullptr;
+	for (auto It = CarriedRefs.CreateIterator(); It; ++It)
+		if (!Held.Contains(It->Key) || !IsValid(It->Value) || It->Value->GetWorld() != World)
+		{
+			if (IsValid(It->Value) && It->Value->GetOwner()) It->Value->GetOwner()->Destroy();
+			It.RemoveCurrent();
+		}
+	for (const FString& Id : Held)
+	{
+		if (!CarriedRefs.Contains(Id)) CarriedLocals(Id);
+		// Where the player is, so distances and sounds from a carried item are right.
+		if (UAshReferenceComponent* C = CarriedRefs.FindRef(Id); C && Player) C->GetOwner()->SetActorLocation(Player->GetActorLocation());
 	}
 }

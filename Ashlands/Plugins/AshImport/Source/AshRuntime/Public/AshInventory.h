@@ -77,6 +77,8 @@ public:
 	int32 PlayerLevel = 1;  // until M4: leveled lists roll for level 1
 	// Scripted items the player picked up: their scripts keep running while the reference is loaded.
 	bool IsCarried(const UAshReferenceComponent* R) const;
+	void MarkCarried(const FString& Key) { Carried.Add(Key); }
+	const std::vector<ash::items::ItemStack>& PlayerStacks() const { return Player.stacks(); }
 	// Tells carried copies of an item's script something happened (OnPCEquip). True if one asks not to be equipped.
 	bool NotifyEquip(const FString& Id);
 	// A respawned body carries afresh what its record says.

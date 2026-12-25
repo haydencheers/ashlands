@@ -73,6 +73,9 @@ public:
 	ash::script::Vm* GetVm() const { return Vm.get(); }
 	uint64 HandleFor(UAshReferenceComponent* R) { return HandleOf(R); }
 	ash::script::Locals* LocalsFor(UAshReferenceComponent* R) { return LocalsOf(R); }
+	// Scripted items run from the player's inventory, however they got there: each has one stand-in reference.
+	// The locals of that stand-in (null: the item has no script). From: the world reference it was picked up as.
+	ash::script::Locals* CarriedLocals(const FString& ItemId, UAshReferenceComponent* From = nullptr);
 	FString CurrentCellName() const { return PlayerCellName(); }
 	bool IsNpc(const UAshReferenceComponent* R) const;
 	// People, and the few creatures the dialogue names (Vivec, Creeper, Yagrum Bagarn ...).
@@ -91,6 +94,8 @@ private:
 	TMap<FString, FAshSavedLocals> PendingLocals;
 	friend class FAshUnrealHost;
 	uint64 HandleOf(UAshReferenceComponent* R);
+	void SyncCarried(UWorld* World);
+	UPROPERTY() TMap<FString, TObjectPtr<UAshReferenceComponent>> CarriedRefs;  // by item id
 	UAshReferenceComponent* RefOf(uint64 Handle) const;
 	void AdvanceCalendar();
 	// A reference in a place that is not loaded: an actorless stand-in with the same key, so that what a script does to

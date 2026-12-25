@@ -228,5 +228,4 @@ static FAutoConsoleCommandWithWorldAndArgs GAshButtonCmd(TEXT("Ash.Button"), TEX
 	{
 		UAshMessageSubsystem* M = UAshMessageSubsystem::Get(World);
 		if (M && M->IsMenuMode()) M->Answer(Args.Num() ? FCString::Atoi(*Args[0]) : 0);
-		if (M) UE_LOG(LogAshMessages, Display, TEXT("GetButtonPressed -> %d"), M->TakeButtonPressed());
 	}));

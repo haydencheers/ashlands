@@ -8,7 +8,7 @@ only built. Packages W1–W6 matter for playing the three games; W7–W10 are po
 
 The audit's numbered items take priority over the packages below, which they overlap. Work in this order:
 
-- [ ] 1. Quest blockers: A-001, A-002 (item scripts); A-003 (unloaded actors read as dead); A-005 (diseases on actors)
+- [ ] 1. Quest blockers: [x] A-001, A-002, A-003; [ ] A-005 (diseases on actors)
 - [ ] 2. Small quest fixes: A-007 to A-009; changes to actors kept (A-011 to A-013)
 - [ ] 3. Small fixes with a large effect: A-062, A-095, A-051, A-076, A-087, A-088, A-101
 - [ ] 4. Werewolves and vampires: A-004, A-006

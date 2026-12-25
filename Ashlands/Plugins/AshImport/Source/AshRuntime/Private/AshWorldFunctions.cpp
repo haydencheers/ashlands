@@ -206,9 +206,11 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 	{
 		const UAshMagicSubsystem* Mg = GI->GetSubsystem<UAshMagicSubsystem>();
 		const int32 Kind = Is(TEXT("GetCommonDisease")) ? ash::magic::kDisease : ash::magic::kBlight;
-		if (bPlayer && Mg)
-			for (const FString& Id : Mg->KnownSpells())
-				if (const ash::esm::SpellData* Sp = Db->findSpell(WfStr(Id)); Sp && Sp->type == Kind) Out = 1;
+		const UAshScriptSubsystem* Sc = GI->GetSubsystem<UAshScriptSubsystem>();
+		const UAshReferenceComponent* Of = Me ? Me->FindComponentByClass<UAshReferenceComponent>() : nullptr;
+		const TArray<FString> Has = bPlayer ? (Mg ? Mg->KnownSpells() : TArray<FString>()) : (Sc ? Sc->ActorSpells(Of) : TArray<FString>());
+		for (const FString& Id : Has)
+			if (const ash::esm::SpellData* Sp = Db->findSpell(WfStr(Id)); Sp && Sp->type == Kind) Out = 1;
 		return true;
 	}
 	if (Is(TEXT("ExplodeSpell")))

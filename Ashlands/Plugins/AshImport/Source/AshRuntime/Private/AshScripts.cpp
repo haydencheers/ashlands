@@ -1277,3 +1277,26 @@ void UAshScriptSubsystem::SyncCarried(UWorld* World)
 		if (UAshReferenceComponent* C = CarriedRefs.FindRef(Id); C && Player) C->GetOwner()->SetActorLocation(Player->GetActorLocation());
 	}
 }
+
+TArray<FString> UAshScriptSubsystem::ActorSpells(const UAshReferenceComponent* Who) const
+{
+	TArray<FString> Out;
+	const ash::esm::BaseObject* B = Who && Db ? Db->findBase(TCHAR_TO_UTF8(*Who->BaseId.ToString())) : nullptr;
+	if (!B || !B->actor) return Out;
+	for (const std::string& Sp : B->actor->spells) Out.AddUnique(ToF(ash::esm::toLowerAscii(Sp)));
+	if (const TSet<FString>* Added = SpellsAdded.Find(Who->Key()))
+		for (const FString& Sp : *Added) Out.AddUnique(Sp);
+	if (const TSet<FString>* Removed = SpellsRemoved.Find(Who->Key()))
+		for (const FString& Sp : *Removed) Out.Remove(Sp);
+	return Out;
+}
+
+void UAshScriptSubsystem::DropActorSpells(const UAshReferenceComponent* Who, int32 Type)
+{
+	for (const FString& Id : ActorSpells(Who))
+		if (const ash::esm::SpellData* Sp = Db->findSpell(TCHAR_TO_UTF8(*Id)); Sp && Sp->type == Type)
+		{
+			SpellsRemoved.FindOrAdd(Who->Key()).Add(Id);
+			if (TSet<FString>* Added = SpellsAdded.Find(Who->Key())) Added->Remove(Id);
+		}
+}

@@ -383,6 +383,11 @@ void UAshMagicSubsystem::Affect(AActor* Target, const std::vector<ash::esm::Magi
 		}
 	UAshCombatComponent* Actor = Target->FindComponentByClass<UAshCombatComponent>();
 	if (!Actor || Actor->IsDead()) return;
+	// Cures and Remove Curse (100) on someone else take the affliction from them for good.
+	if (UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>())
+		for (const ash::esm::MagicEffect& E : Effects)
+			if (E.range == Range && (E.effect == fx::CureCommon || E.effect == fx::CureBlight || E.effect == 100))
+				Sc->DropActorSpells(R, E.effect == fx::CureCommon ? ash::magic::kDisease : E.effect == fx::CureBlight ? ash::magic::kBlight : ash::magic::kCurse);
 	bool bAtThem = false;
 	for (const ash::esm::MagicEffect& E : Effects) bAtThem |= E.range == Range && ash::magic::harmful(E.effect);
 	if (bAtThem && Turned(Effects, Range, Source, R, nullptr)) { Cb->HostileSpell(Target); return; }

@@ -76,6 +76,9 @@ public:
 	// Scripted items run from the player's inventory, however they got there: each has one stand-in reference.
 	// The locals of that stand-in (null: the item has no script). From: the world reference it was picked up as.
 	ash::script::Locals* CarriedLocals(const FString& ItemId, UAshReferenceComponent* From = nullptr);
+	// The spells an actor has now: its record's, with what scripts and cures have added and taken away.
+	TArray<FString> ActorSpells(const UAshReferenceComponent* Who) const;
+	void DropActorSpells(const UAshReferenceComponent* Who, int32 Type);  // all of one kind (a cure)
 	FString CurrentCellName() const { return PlayerCellName(); }
 	bool IsNpc(const UAshReferenceComponent* R) const;
 	// People, and the few creatures the dialogue names (Vivec, Creeper, Yagrum Bagarn ...).

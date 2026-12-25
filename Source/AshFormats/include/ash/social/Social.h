@@ -110,8 +110,13 @@ ASH_API PersuasionResult persuade(Persuasion how, const Persuader& player, const
 // ---- Level-up -------------------------------------------------------------------------------------------------
 
 ASH_API bool canLevelUp(const esm::WorldDatabase& db, const character::Character& pc);
-// Attributes grow with use (PLAN.md section 5: no multipliers to plan around): one point for every this many points
-// gained in the skills an attribute governs.
-constexpr int32_t kSkillPointsPerAttribute = 2;
+// Every skill increase moves the next level closer: a major skill by one and a half, a minor by one and a quarter, any
+// other by one. pc.levelProgress counts in quarters; iLevelUpTotal whole points make a level.
+constexpr int32_t kLevelProgressUnit = 4;
+ASH_API int32_t levelProgressFor(const character::Character& pc, int32_t skill);
+// What a level-up adds to a chosen attribute, from the increases of the skills it governs since the last one:
+// none 1, 1-4 2, 5-7 3, 8-9 4, 10 or more 5. Luck governs no skill and always gains 1.
+ASH_API int32_t levelUpGain(int32_t increases);
+constexpr int32_t kLevelUpChoices = 3;
 
 }  // namespace ash::social

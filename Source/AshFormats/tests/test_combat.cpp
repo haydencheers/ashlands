@@ -7,6 +7,7 @@
 
 #include "ash/character/Character.h"
 #include "ash/combat/Combat.h"
+#include "ash/social/Social.h"
 #include "ash/combat/Crime.h"
 #include "ash/esm/WorldDatabase.h"
 #include "test.h"
@@ -367,12 +368,15 @@ TEST(combat_masters_skill_use) {
     int uses = 0;
     while (!useSkill(pc, kLongBlade, use, *db) && uses < 10000) ++uses;
     CHECK_EQ(pc.skills[kLongBlade], before + 1);
-    CHECK_EQ(pc.levelProgress, 1);
+    CHECK_EQ(pc.levelProgress, 6);  // quarters: a major skill counts one and a half
     CHECK(near(pc.skillProgress[kLongBlade], 0));
-    // A misc skill rises without level progress.
+    // A misc skill counts too, at the standard rate.
     const int32_t misc = 16;  // Alchemy, not a Warrior skill
     while (!useSkill(pc, misc, 1000, *db)) {}
-    CHECK_EQ(pc.levelProgress, 1);
+    CHECK_EQ(pc.levelProgress, 10);
+    CHECK_EQ(ash::social::levelUpGain(0), 1);
+    CHECK_EQ(ash::social::levelUpGain(4), 2);
+    CHECK_EQ(ash::social::levelUpGain(10), 5);
     CHECK(!useSkill(pc, -1, 10, *db));
     CHECK(!useSkill(pc, kLongBlade, 0, *db));
     CHECK(near(skillUseValue(*db, 99, 0), 0));

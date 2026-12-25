@@ -51,7 +51,7 @@ static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinu
 namespace
 {
 constexpr uint32 kSaveMagic = 0x56534841;  // "AHSV"
-constexpr int32 kSaveVersion = 12;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times. 2 and on are read
+constexpr int32 kSaveVersion = 13;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels. 2 and on are read
 constexpr int32 kSaveAutosaveSlots = 3;
 constexpr float kSaveDoorGapSeconds = 60.f;  // no door autosave sooner than this after the last one
 
@@ -203,6 +203,16 @@ struct FAshSaveData
 		if (Version >= 10) A << AttributeChange;
 		if (Version >= 11) A << Companions;
 		if (Version >= 12) A << DiedAt;
+		if (Version < 13 && A.IsLoading())
+		{
+			// Level progress was in whole points; attributes grew by themselves, one per two skill points, and Luck by
+			// one a level. Those gains are kept, and counting starts afresh for the level-up screen.
+			LevelProgress *= 4;
+			AttributeChange.SetNumZeroed(8);
+			for (int32 I = 0; I < 8 && I < AttributeIncreases.Num(); ++I) AttributeChange[I] += AttributeIncreases[I] / 2;
+			AttributeChange[7] += LevelsGained;
+			AttributeIncreases.Init(0, 8);
+		}
 		if (Version >= 9) A << ItemWear;
 	}
 };

@@ -636,14 +636,9 @@ void UAshServicesSubsystem::Rest(int32 Hours, bool bUntilHealed)
 		if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(TEXT("Something has found you. You wake with a start."));
 		return;
 	}
-	// Levels earned are taken on waking.
-	while (Ch->CanLevelUp())
-	{
-		Ch->LevelUp();
-		Message = FString::Printf(TEXT("You are now level %d."), Ch->Pc().level);
-		UE_LOG(LogAshServices, Display, TEXT("%s"), *Message);
-	}
 	Refresh();
+	// Levels earned are taken on waking.
+	Ch->OpenLevelUp();
 }
 
 bool UAshServicesSubsystem::WakeToCreature(int32& Hours)

@@ -74,8 +74,6 @@ void UAshCharacterSubsystem::Rebuild()
 		for (int32 I = 0; I < ash::character::AttributeCount; ++I)
 		{
 			Character->attributeIncreases[I] = AttributeIncreases[I];
-			const int32 Grown = AttributeIncreases[I] / ash::social::kSkillPointsPerAttribute + (I == ash::character::Luck ? LevelsGained : 0);
-			Character->attributes[I] += FMath::Clamp(100 - Character->attributes[I], 0, Grown);
 		}
 		Character->level += LevelsGained;
 		if (bGained || LevelsGained) ash::character::recompute(*D, *Character);
@@ -402,9 +400,7 @@ void UAshCharacterSubsystem::RaiseSkill(int32 Skill)
 	SkillGains.SetNumZeroed(ash::character::kSkillCount);
 	AttributeIncreases.SetNumZeroed(ash::character::AttributeCount);
 	++SkillGains[Skill];
-	const auto& Major = Character->majorSkills;
-	const auto& Minor = Character->minorSkills;
-	if (std::find(Major.begin(), Major.end(), Skill) != Major.end() || std::find(Minor.begin(), Minor.end(), Skill) != Minor.end()) ++LevelProgress;
+	LevelProgress += ash::social::levelProgressFor(*Character, Skill);
 	if (Skill < int32(D->skills().size()))
 		if (const int32 A = D->skills()[Skill].attribute; A >= 0 && A < ash::character::AttributeCount) ++AttributeIncreases[A];
 	Rebuild();
@@ -416,13 +412,60 @@ bool UAshCharacterSubsystem::CanLevelUp()
 	return D && ash::social::canLevelUp(*D, Pc());
 }
 
-void UAshCharacterSubsystem::LevelUp()
+int32 UAshCharacterSubsystem::LevelGain(int32 Attribute)
+{
+	if (!Pc().attributes || !AttributeIncreases.IsValidIndex(Attribute)) AttributeIncreases.SetNumZeroed(ash::character::AttributeCount);
+	const int32 Gain = Attribute == ash::character::Luck ? 1 : ash::social::levelUpGain(AttributeIncreases[Attribute]);
+	return FMath::Clamp(100 - Pc().attributes[Attribute], 0, Gain);
+}
+
+void UAshCharacterSubsystem::LevelUp(const TArray<int32>& Chosen)
 {
 	const ash::esm::WorldDatabase* D = Db();
 	if (!D || !CanLevelUp()) return;
-	LevelProgress = FMath::Max(0, LevelProgress - D->gameInt("iLevelUpTotal", 10));
+	AttributeChange.SetNumZeroed(ash::character::AttributeCount);
+	for (const int32 A : Chosen)
+		if (A >= 0 && A < ash::character::AttributeCount) AttributeChange[A] += LevelGain(A);
+	AttributeIncreases.Init(0, ash::character::AttributeCount);
+	LevelProgress = FMath::Max(0, LevelProgress - D->gameInt("iLevelUpTotal", 10) * ash::social::kLevelProgressUnit);
 	++LevelsGained;
 	Rebuild();
+}
+
+void UAshCharacterSubsystem::OpenLevelUp(TArray<int32> Chosen)
+{
+	UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>();
+	if (!M || !CanLevelUp()) return;
+	TArray<FString> Buttons;
+	TArray<int32> Offered;
+	for (int32 A = 0; A < ash::character::AttributeCount; ++A)
+	{
+		if (Chosen.Contains(A) || LevelGain(A) <= 0) continue;
+		const int32 Now = Pc().attributes[A];
+		Buttons.Add(FString::Printf(TEXT("%s  x%d   (%d to %d)"), UTF8_TO_TCHAR(ash::character::attributeName(A)), LevelGain(A), Now, Now + LevelGain(A)));
+		Offered.Add(A);
+	}
+	// Fewer than three left below 100: the level is taken with what there was.
+	if (Chosen.Num() >= ash::social::kLevelUpChoices || Offered.IsEmpty())
+	{
+		LevelUp(Chosen);
+		M->Show(FString::Printf(TEXT("You are now level %d."), Pc().level));
+		UE_LOG(LogAshCharacter, Display, TEXT("Level %d"), Pc().level);
+		if (CanLevelUp()) OpenLevelUp();
+		return;
+	}
+	if (Chosen.Num()) Buttons.Add(TEXT("Start again"));
+	const FString Title = FString::Printf(TEXT("You have reached level %d. Raise three attributes (%d of %d)."), Pc().level + 1,
+		Chosen.Num() + 1, ash::social::kLevelUpChoices);
+	UE_LOG(LogAshCharacter, Display, TEXT("%s %s"), *Title, *FString::Join(Buttons, TEXT(" | ")));
+	M->ShowWithCallback(Title, Buttons, [WeakThis = TWeakObjectPtr<UAshCharacterSubsystem>(this), Chosen, Offered](int32 Button) mutable
+	{
+		UAshCharacterSubsystem* Self = WeakThis.Get();
+		if (!Self) return;
+		if (Offered.IsValidIndex(Button)) Chosen.Add(Offered[Button]);
+		else Chosen.Reset();
+		Self->OpenLevelUp(Chosen);
+	});
 }
 
 void UAshCharacterSubsystem::ToggleSheet()
@@ -464,7 +507,7 @@ void UAshCharacterSubsystem::ToggleSheet()
 		}
 		Left.Add(FString::Printf(TEXT("Bounty %d gold"), Cb->Bounty));
 	}
-	Left.Add(FString::Printf(TEXT("Progress to next level %d/10"), LevelProgress));
+	Left.Add(FString::Printf(TEXT("Progress to next level %g/10"), double(LevelProgress) / ash::social::kLevelProgressUnit));
 	if (Dl)
 	{
 		Left.Add(FString::Printf(TEXT("Reputation %d"), Dl->Reputation));

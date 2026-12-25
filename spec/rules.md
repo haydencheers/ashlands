@@ -44,7 +44,7 @@ No to-hit roll: every swing that reaches its target connects. `swing` (0..1) is 
 
 - Experience for one use = SKIL use value for the kind of use (spec/esm.md §4.19); the caller passes it as `amount`.
 - Needed for the next point: `(skill + 1) × m`, m = `fMajorSkillBonus` 0.75 / `fMinorSkillBonus` 1 / `fMiscSkillBonus` 1.25, × `fSpecialSkillBonus` 0.8 when the skill is of the class specialization.
-- When progress reaches it: skill + 1 (max 100), progress resets to 0 (surplus dropped), and a major or minor rise adds 1 to `Character::levelProgress`. Level-ups and attribute gains from skill use (PLAN.md §5) are not decided yet.
+- When progress reaches it: skill + 1 (max 100), progress resets to 0 (surplus dropped), and every rise adds to `Character::levelProgress` (§7, Levels).
 
 ## 6. Crime (`bounty`, `fine`, `jailDays`, `witnessReports`)
 
@@ -76,8 +76,10 @@ public knowledge of the original.
   attribute.
 - **Travel**: distance / fTravelMult gold and distance / fTravelTimeMult hours; guild guides fMagesGuildTravel, no time.
 - **Persuasion**: chance from speechcraft (bribes: mercantile), personality, luck and level on both sides.
-- **Levels** (remastered, PLAN.md §5): one attribute point per two skill points in the skills it governs, as they are
-  gained; a level is taken on rest after iLevelUpTotal major or minor increases and adds Luck +1 and health.
+- **Levels** (remastered): every skill increase counts toward the next level, a major skill 1.5, a minor 1.25, any
+  other 1; at iLevelUpTotal points the level is taken on rest. Three attributes are chosen, each raised by 1 to 5 by
+  the increases of its skills since the last level (none 1, 1-4 2, 5-7 3, 8-9 4, 10+ 5; Luck always 1). Health follows
+  Endurance and level.
 
 ## 8. Magic (`ash/magic`, `AshMagic`)
 

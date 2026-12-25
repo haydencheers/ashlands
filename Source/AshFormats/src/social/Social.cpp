@@ -187,7 +187,17 @@ PersuasionResult persuade(Persuasion how, const Persuader& player, const Persuad
 }
 
 bool canLevelUp(const esm::WorldDatabase& db, const character::Character& pc) {
-    return pc.levelProgress >= db.gameInt("iLevelUpTotal", 10);
+    return pc.levelProgress >= db.gameInt("iLevelUpTotal", 10) * kLevelProgressUnit;
+}
+
+int32_t levelProgressFor(const character::Character& pc, int32_t skill) {
+    if (std::find(pc.majorSkills.begin(), pc.majorSkills.end(), skill) != pc.majorSkills.end()) return 6;
+    if (std::find(pc.minorSkills.begin(), pc.minorSkills.end(), skill) != pc.minorSkills.end()) return 5;
+    return kLevelProgressUnit;
+}
+
+int32_t levelUpGain(int32_t increases) {
+    return increases >= 10 ? 5 : increases >= 8 ? 4 : increases >= 5 ? 3 : increases >= 1 ? 2 : 1;
 }
 
 }  // namespace ash::social

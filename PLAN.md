@@ -206,7 +206,8 @@ Full AI remodelling (image/mesh-to-3D) is reserved for important assets: landmar
 - Spells are cast directly while a weapon is drawn.
 
 **Character progression**
-- No leveling-multiplier min-maxing. Attribute gains come from overall skill use.
+- All skills count toward levels (major 1.5, minor 1.25, other 1). Level-up on rest: choose three attributes, with the
+  original's multipliers from the skills raised.
 - A small perk at each skill milestone.
 - Classes, races and birthsigns are kept and rebalanced.
 

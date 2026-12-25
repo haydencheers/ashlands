@@ -68,8 +68,12 @@ public:
 	// Trained skill (one point). Attributes grow with the skills they govern; a level (taken on rest) adds health and Luck.
 	void RaiseSkill(int32 Skill);
 	bool CanLevelUp();
-	void LevelUp();
-	TArray<int32> AttributeIncreases;        // per attribute: skill points gained, all game
+	// Takes the level with the three chosen attributes raised.
+	void LevelUp(const TArray<int32>& Chosen);
+	// The level-up screen: three choices in turn, then the level.
+	void OpenLevelUp(TArray<int32> Chosen = {});
+	int32 LevelGain(int32 Attribute);
+	TArray<int32> AttributeIncreases;        // per attribute: skill points gained since the last level
 	int32 LevelsGained = 0;
 private:
 	void Done(const FString& Value, bool bFemale);

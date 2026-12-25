@@ -1,4 +1,5 @@
 #include "AshInventory.h"
+#include "UObject/UObjectIterator.h"
 #include "ash/script/Vm.h"
 #include "AshGamepad.h"
 #include "AshWear.h"
@@ -433,6 +434,24 @@ static FAutoConsoleCommandWithWorldAndArgs GAshUseCmd(TEXT("Ash.Use"), TEXT("Ash
 		UE_LOG(LogAshInventory, Display, TEXT("Ash.Use: no enabled %s loaded"), *FString::Join(A, TEXT(" ")));
 	}));
 
+bool UAshInventorySubsystem::NotifyEquip(const FString& Id)
+{
+	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	bool bSkip = false;
+	if (!S) return false;
+	for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
+	{
+		if (!It->BaseId.ToString().Equals(Id, ESearchCase::IgnoreCase) || !Carried.Contains(It->Key())) continue;
+		if (ash::script::Locals* L = S->LocalsFor(*It))
+		{
+			ash::script::LocalSlot Slot;
+			if (L->find("onpcequip", Slot)) L->set(Slot, 1);
+			if (L->find("pcskipequip", Slot)) bSkip |= L->get(Slot) != 0;
+		}
+	}
+	return bSkip;
+}
+
 bool UAshInventorySubsystem::IsCarried(const UAshReferenceComponent* R) const
 {
 	return R && Carried.Contains(R->Key());
@@ -573,6 +592,7 @@ bool UAshInventorySubsystem::Equip(const FString& Id)
 	if (!B || Player.count(InvUtf8(Lower)) <= 0) return false;
 	const FString Slot = EquipSlot(*B);
 	if (Slot.IsEmpty()) return false;
+	if (NotifyEquip(Lower)) return false;  // the item's script refuses (PCSkipEquip)
 	Equipped.Add(Slot, Lower);
 	UE_LOG(LogAshInventory, Display, TEXT("Equipped %s (%s)"), *DisplayName(Lower), *Slot);
 	Refresh();

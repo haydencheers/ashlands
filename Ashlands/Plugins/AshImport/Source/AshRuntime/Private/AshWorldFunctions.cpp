@@ -1,4 +1,5 @@
 #include "AshWorldFunctions.h"
+#include "AshServices.h"
 
 #include "AshCells.h"
 #include "AshCombat.h"
@@ -232,7 +233,11 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 	}
 	if (Is(TEXT("GetInterior"))) { Out = FAshCellBuilder::InteriorName(W).IsEmpty() ? 0 : 1; return true; }
 	if (Is(TEXT("GetPCSleep"))) { Out = State->SleptFrame != 0 && GFrameCounter - State->SleptFrame < 3 ? 1 : 0; return true; }
-	if (Is(TEXT("WakeUpPC"))) return true;
+	if (Is(TEXT("WakeUpPC")))
+	{
+		if (UAshServicesSubsystem* Sv = GI->GetSubsystem<UAshServicesSubsystem>()) Sv->Close();
+		return true;
+	}
 	if (Is(TEXT("DisableTeleporting"))) { State->Forbidden.Add(TEXT("teleport")); return true; }
 	if (Is(TEXT("EnableTeleporting"))) { State->Forbidden.Remove(TEXT("teleport")); return true; }
 	if (Is(TEXT("DisableLevitation"))) { State->Forbidden.Add(TEXT("levitate")); return true; }

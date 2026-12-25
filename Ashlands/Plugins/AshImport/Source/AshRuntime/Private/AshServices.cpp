@@ -133,6 +133,8 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 
 void UAshServicesSubsystem::Close()
 {
+	if (UAshReferenceState* RS = GetGameInstance()->GetSubsystem<UAshReferenceState>(); RS && RS->SleptFrame && Current == TEXT("rest") && Window.IsValid())
+		RS->SleptFrame = GFrameCounter;
 	if (!Window.IsValid()) return;
 	if (GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Window.ToSharedRef());
 	Window.Reset();

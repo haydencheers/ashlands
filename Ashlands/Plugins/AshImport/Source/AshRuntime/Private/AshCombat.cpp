@@ -1,4 +1,5 @@
 #include "AshCombat.h"
+#include "ash/script/Host.h"
 #include "AshGamepad.h"
 #include "AshWear.h"
 #include "AshMagic.h"
@@ -299,6 +300,11 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 	const bool bKilled = Victim->TakeHit(From, Final, FatigueDamage, bKnockdown);
 	if (bFromPlayer)
 	{
+		// Scripts that watch for being attacked (OnPCHitMe).
+		if (UAshScriptSubsystem* Scripts = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>())
+			if (UAshReferenceComponent* Hit = To->FindComponentByClass<UAshReferenceComponent>())
+				if (ash::script::Locals* L = Scripts->LocalsFor(Hit))
+					if (ash::script::LocalSlot Slot; L->find("onpchitme", Slot)) L->set(Slot, 1);
 		LastEnemy = Victim;
 		EnemyBarTime = 4.f;
 		// Practice (spec/rules.md): the weapon skill on a hit, the armour skills when hit.

@@ -72,6 +72,8 @@ public:
 	int32 PlayerLevel = 1;  // until M4: leveled lists roll for level 1
 	// Scripted items the player picked up: their scripts keep running while the reference is loaded.
 	bool IsCarried(const UAshReferenceComponent* R) const;
+	// Tells carried copies of an item's script something happened (OnPCEquip). True if one asks not to be equipped.
+	bool NotifyEquip(const FString& Id);
 
 private:
 	const ash::esm::WorldDatabase* Db() const;

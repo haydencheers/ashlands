@@ -198,12 +198,25 @@ void AAshPlayerCharacter::UpdateSounds(float DeltaTime)
 	bLeftNext = !bLeftNext;
 }
 
+namespace { constexpr int32 kAthleticsSkill = 8, kAcrobaticsSkill = 20; }  // SKIL order
+
 void AAshPlayerCharacter::Landed(const FHitResult& Hit)
 {
 	Super::Landed(Hit);
 	const float Fall = -float(GetCharacterMovement()->Velocity.Z);
 	UE_LOG(LogAshPlayer, Verbose, TEXT("Landed at %.0f cm/s"), Fall);
 	if (SoundSet && !bDevFly && Fall > 300.f) PlayOwnSound(SoundSet->SoundFor(EAshSoundGen::Land), 0.7f);
+	UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this);
+	UAshCombatSubsystem* Combat = UAshCombatSubsystem::Get(this);
+	const UAshMagicSubsystem* Mg = UAshMagicSubsystem::Get(this);
+	if (bDevFly || !Ch || Fall <= 300.f) return;
+	const float Skill = float(Ch->Pc().skills[kAcrobaticsSkill]);
+	Ch->UseSkill(kAcrobaticsSkill, 0.2f);
+	if (Mg && Mg->Movement().bSlowFall) return;
+	// The height the speed amounts to; the first few metres are free, more with practice.
+	const float Height = Fall * Fall / (2.f * 980.f * FMath::Max(0.1f, GetCharacterMovement()->GravityScale));
+	const float Hurt = (Height - (400.f + 4.f * Skill)) * 0.07f * FMath::Max(0.4f, 1.f - Skill / 200.f);
+	if (Hurt > 0.f && Combat) Combat->HurtPlayer(Hurt);
 }
 
 void AAshPlayerCharacter::ToggleFly()
@@ -405,9 +418,25 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 	UpdateBurden(DeltaTime);
 	UpdateBreath(DeltaTime, Magic.bWaterBreath);
 	if (bOverburdened && !bDevFly) { In = FVector2D::ZeroVector; InUp = 0.f; }
-	M->MaxWalkSpeed = bRun ? RunSpeed : WalkSpeed;
-	M->MaxWalkSpeedCrouched = WalkSpeed * 0.6f;
-	M->JumpZVelocity = bOverburdened ? 0.f : 450.f * Magic.Jump;
+	// Speed, Athletics and Acrobatics set the pace and the leap; a new character (Speed 50, skills 30) moves at the
+	// base numbers.
+	float Pace = 1.f, Sprint = 1.f, Leap = 1.f;
+	if (UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this))
+	{
+		const ash::character::Character& Pc = Ch->Pc();
+		if (const int32 Speed = Pc.attributes[ash::character::Speed]; Speed > 0)
+		{
+			Pace = FMath::Clamp(0.6f + Speed * 0.008f, 0.6f, 1.8f);
+			Sprint = Pace * FMath::Clamp(0.85f + Pc.skills[kAthleticsSkill] * 0.005f, 0.85f, 1.45f);
+			Leap = FMath::Clamp(0.85f + Pc.skills[kAcrobaticsSkill] * 0.005f, 0.85f, 1.5f);
+		}
+		// Practice: running ground covered.
+		if (bRun && M->IsMovingOnGround() && M->Velocity.Size2D() > WalkSpeed)
+			if ((RunPractice += DeltaTime) >= 2.f) { RunPractice = 0.f; Ch->UseSkill(kAthleticsSkill, 0.05f); }
+	}
+	M->MaxWalkSpeed = bRun ? RunSpeed * Sprint : WalkSpeed * Pace;
+	M->MaxWalkSpeedCrouched = WalkSpeed * Pace * 0.6f;
+	M->JumpZVelocity = bOverburdened ? 0.f : 450.f * Leap * Magic.Jump;
 	M->GravityScale = Magic.bSlowFall && M->Velocity.Z < 0.f ? 0.15f : 1.f;
 	UpdateSounds(DeltaTime);
 	const FRotator Yaw(0.f, GetControlRotation().Yaw, 0.f);

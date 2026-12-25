@@ -316,6 +316,8 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 	if (bKilled && bFromPlayer && !Victim->bCreature) CommitCrime(uint8(ash::combat::Crime::Murder), To);
 }
 
+namespace { constexpr int32 kUnarmoredSkill = 17; }  // SKIL order
+
 void UAshCombatSubsystem::PlayerTakeHit(AActor* From, float Damage, float FatigueDamage)
 {
 	if (bPlayerDead) return;
@@ -324,14 +326,23 @@ void UAshCombatSubsystem::PlayerTakeHit(AActor* From, float Damage, float Fatigu
 	S.fatigue = FMath::Max(0.f, S.fatigue - FatigueDamage);
 	HitFlash = 1.f;
 	UE_LOG(LogAshFight, Display, TEXT("Player hit by %s for %.1f: health %.1f/%.0f"), From ? *From->GetActorNameOrLabel() : TEXT("?"), Damage, S.health, S.maxHealth);
+	// The armour skill of whatever covers the spot struck is practised; bare skin practises Unarmored.
 	if (UAshCharacterSubsystem* C = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>())
-		for (const FString& A : PlayerArmor())
-			if (const ash::esm::WorldDatabase* D = FightDb(GetGameInstance()))
-				if (const ash::esm::BaseObject* B = D->findItem(TCHAR_TO_UTF8(*A)); B && B->wearable)
+		if (const ash::esm::WorldDatabase* D = FightDb(GetGameInstance()))
+		{
+			// ARMO types, as often as a blow lands there: cuirass 30 %, helm, greaves, boots, pauldrons and shield
+			// 10 % each, gauntlets 5 % each (I).
+			static const int32 Spots[20] = {1, 1, 1, 1, 1, 1, 0, 0, 4, 4, 5, 5, 2, 2, 3, 3, 8, 8, 6, 7};
+			const int32 Spot = Spots[FMath::RandHelper(20)];
+			int32 Skill = kUnarmoredSkill;
+			for (const FString& A : PlayerArmor())
+				if (const ash::esm::BaseObject* B = D->findItem(TCHAR_TO_UTF8(*A)); B && B->wearable && B->wearable->armor)
 				{
-					C->UseSkill(ash::combat::armorSkill(*D, *B), 0.5f);
-					break;
+					const int32 Type = B->wearable->type;  // bracers (9, 10) cover the hands as gauntlets do
+					if ((Type == 9 ? 6 : Type == 10 ? 7 : Type) == Spot) { Skill = ash::combat::armorSkill(*D, *B); break; }
 				}
+			if (Skill >= 0) C->UseSkill(Skill, 0.5f);
+		}
 	if (S.health <= 0.f) PlayerDies();
 }
 

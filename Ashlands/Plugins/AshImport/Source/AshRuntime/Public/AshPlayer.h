@@ -89,6 +89,7 @@ private:
 	void UpdateSounds(float DeltaTime);
 	void PlayOwnSound(class USoundBase* Sound, float Volume);
 	virtual void Landed(const FHitResult& Hit) override;
+	float RunPractice = 0.f;  // seconds of running since Athletics last improved
 
 	UPROPERTY() TObjectPtr<class UAshSoundSet> SoundSet;
 	float FocusTimer = 0.f;  // next update of the crosshair name label

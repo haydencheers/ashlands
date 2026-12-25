@@ -299,5 +299,8 @@ notes back to Caius. In Arkngthand the bandit attacks, you can hit back, and the
 - [ ] Summoning spells bring a creature that follows you and fights your attackers until the spell ends.
 - [ ] Bound weapons and armour appear equipped and vanish when the spell ends.
 - [ ] Invisibility and strong chameleon hide you; feather and burden change what you can carry.
+- [ ] Speed and Athletics set how fast you move, Acrobatics how high you jump; long falls hurt.
+- [ ] Major and minor skill gains fill the level meter (10), and resting takes the level. Armour skills and
+      Unarmored improve according to where you are struck.
 - [ ] Anyone told to follow or escort you comes through doors, on journeys, and across the wilds; still with you
       after a save and load.

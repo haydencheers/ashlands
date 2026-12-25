@@ -320,3 +320,18 @@ notes back to Caius. In Arkngthand the bandit attacks, you can hit back, and the
   a follower joining in.
 - Jail: skills slip for the days served.
 - Torches: use one from the inventory to light it, again to put it out; it burns away in time.
+
+## Audit fixes to try in play (2026-12-25)
+
+- Attack a ghost with a plain weapon: it should say the weapon has no effect.
+- Wear two rings. Run until tired. Jump (costs fatigue).
+- Town: the rest key offers only waiting. Elsewhere: sleep, heal and level up.
+- Walk past townspeople: they should turn and greet you. Start a fight and listen for shouts.
+- Commit a crime in front of a witness; harm a guild member while in that guild (expulsion).
+- With a bounty of 5000 or more a guard attacks on sight. Jail should leave you outside a prison, stolen goods gone.
+- Flee a fight through a door: the enemy should follow.
+- A follower: run ahead (they run too); if their script allows it, the dialogue offers Share.
+- Cast Open on a locked chest.
+- Catch porphyric hemophilia, sleep on three days: vampire; the sun then burns.
+- Bloodmoon: the werewolf change, claws, and change back.
+- Move a quest object or drain water by script, save, leave, reload: it stays.

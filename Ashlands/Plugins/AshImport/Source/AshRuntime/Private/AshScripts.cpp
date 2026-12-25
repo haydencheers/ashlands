@@ -397,7 +397,8 @@ public:
 			{
 				AActor* A = ActorOf(C.self);
 				UAshWanderComponent* Ai = A ? A->FindComponentByClass<UAshWanderComponent>() : nullptr;
-				if (!Ai) return Fn == Current ? -1 : 0;
+				// Orders to someone elsewhere are still kept; only questions about them need them here.
+				if (!Ai && (Fn == Done || Fn == Current)) return Fn == Current ? -1 : 0;
 				if (Fn == Done) return Ai->IsPackageDone() ? 1 : 0;
 				if (Fn == Current) return Ai->PackageCode();
 				auto Point = [&](size_t I) { return FVector(ArgNumber(Args, I), -ArgNumber(Args, I + 1), ArgNumber(Args, I + 2)) * UnitScale; };
@@ -409,10 +410,10 @@ public:
 				if (Fn == Wander)
 				{
 					const float Range = float(ArgNumber(Args, 0)) * UnitScale, Time = float(ArgNumber(Args, 1)) * 120.f;
-					Ai->AiWander(Range, Time);
+					if (Ai) Ai->AiWander(Range, Time);
 					Keep(FString::Printf(TEXT("W %f %f"), Range, Time));
 				}
-				else if (Fn == Travel) { Ai->AiTravel(Point(0)); Keep(TEXT("T ") + Spot(Point(0))); }
+				else if (Fn == Travel) { if (Ai) Ai->AiTravel(Point(0)); Keep(TEXT("T ") + Spot(Point(0))); }
 				else
 				{
 					AActor* Who = ActorOf(findRef(Args.size() && Args[0].isString ? Args[0].text : std::string_view("player")));
@@ -420,8 +421,8 @@ public:
 					const size_t Hours = Fn == FollowCell || Fn == EscortCell ? 2 : 1;
 					const bool bEscort = Fn == Escort || Fn == EscortCell;
 					const FVector End = Point(Hours + 1);
-					if (bEscort) Ai->AiEscort(Who, End);
-					else Ai->AiFollow(Who, float(ArgNumber(Args, Hours)) * 120.f, End);
+					if (Ai && bEscort) Ai->AiEscort(Who, End);
+					else if (Ai) Ai->AiFollow(Who, float(ArgNumber(Args, Hours)) * 120.f, End);
 					const FString Whom = Args.size() && Args[0].isString ? FString(UTF8_TO_TCHAR(std::string(Args[0].text).c_str())) : FString(TEXT("player"));
 					Keep(bEscort ? TEXT("E ") + Spot(End) + TEXT(" ") + Whom : FString::Printf(TEXT("F %f %s %s"), ArgNumber(Args, Hours), *Spot(End), *Whom));
 					AshCompanions::Ordered(Ordered, Who, bEscort, bEscort ? End : FVector::ZeroVector);
@@ -652,7 +653,12 @@ public:
 				return CS && R && CS->SeeDeath(R->Key(), Fn == functionId("OnMurder")) ? 1 : 0;
 			}
 			if (Fn == functionId("OnKnockout")) return 0;
-			if (!CC) return 0;
+			if (!CC)
+			{
+				// Told to fight while elsewhere: they will when the player finds them.
+				if (const UAshReferenceComponent* Gone = S.RefOf(C.self.id); Gone && Fn == functionId("StartCombat")) AshCompanions::Hunt(Gone->Key());
+				return 0;
+			}
 			AActor* Other = ActorOf(findRef(Args.size() && Args[0].isString ? Args[0].text : std::string_view("player")));
 			if (Fn == functionId("GetAttacked")) return CC->IsFighting() ? 1 : 0;
 			if (Fn == functionId("GetTarget")) return CC->IsFighting() && CC->GetTarget() == Other ? 1 : 0;

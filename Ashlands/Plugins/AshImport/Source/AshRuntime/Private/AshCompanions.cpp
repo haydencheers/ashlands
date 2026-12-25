@@ -74,6 +74,8 @@ void AshCompanions::Dismissed(const UAshReferenceComponent* Who)
 	if (UAshReferenceState* State = Who ? CompanionState(Who->GetWorld()) : nullptr) State->Companions.Remove(Who->Key());
 }
 
+void AshCompanions::Hunt(const FString& RefKey) { GChasers.Add(RefKey); }
+
 void AshCompanions::Update(UWorld* W)
 {
 	UAshReferenceState* State = CompanionState(W);

@@ -1,4 +1,5 @@
 #include "AshCharacter.h"
+#include "AshListWindow.h"
 #include "AshGamepad.h"
 #include "AshMagic.h"
 #include "AshInventory.h"
@@ -250,6 +251,7 @@ void UAshCharacterSubsystem::OpenMenu(EAshChargenMenu Menu)
 	case EAshChargenMenu::Class:
 		Title = TEXT("Choose your class");
 		for (const ash::esm::ClassData* C : ash::character::playableClasses(*D)) Choices.Add({CharLower(C->id), CStr(C->name)});
+		Choices.Add({TEXT("make your own"), TEXT("Make your own...")});
 		Selected = ClassId.ToLower();
 		break;
 	case EAshChargenMenu::Birthsign:
@@ -289,6 +291,7 @@ void UAshCharacterSubsystem::OpenMenu(EAshChargenMenu Menu)
 
 void UAshCharacterSubsystem::CloseMenu()
 {
+	EndBuilder();
 	if (!Window.IsValid()) return;
 	if (GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Window.ToSharedRef());
 	Window.Reset();
@@ -306,7 +309,17 @@ void UAshCharacterSubsystem::Done(const FString& Value, bool bInFemale)
 	{
 	case EAshChargenMenu::Name: SetName(Value); break;
 	case EAshChargenMenu::Race: SetRace(Value, bInFemale); break;
-	case EAshChargenMenu::Class: SetClass(Value); break;
+	case EAshChargenMenu::Class:
+		if (Value == TEXT("make your own"))
+		{
+			CloseMenu();
+			Current = EAshChargenMenu::Class;
+			Built.Reset();
+			ShowBuilder();
+			return;
+		}
+		SetClass(Value);
+		break;
 	case EAshChargenMenu::Birthsign: SetBirthsign(Value); break;
 	default: break;
 	}
@@ -568,3 +581,77 @@ void UAshCharacterSubsystem::Rust(int32 Days)
 		else Character->skills[I] = FMath::Max(0, int32(Character->skills[I]) - 1);
 	}
 }
+
+// ---- A class of one's own ----
+
+void UAshCharacterSubsystem::ShowBuilder()
+{
+	using namespace ash::character;
+	if (!GEngine || !GEngine->GameViewport) return;
+	const int32 Step = Built.Num();
+	TArray<FAshRow> Rows;
+	FString Title;
+	if (Step == 0)
+	{
+		Title = TEXT("Choose a specialization");
+		for (int32 I = 0; I < 3; ++I) Rows.Add({UTF8_TO_TCHAR(specializationName(I)), 0, true, [this, I]() { BuildPick(I); }});
+	}
+	else if (Step < 3)
+	{
+		Title = FString::Printf(TEXT("Choose a favoured attribute (%d of 2)"), Step);
+		for (int32 I = 0; I < AttributeCount - 1; ++I)  // Luck cannot be favoured
+			Rows.Add({UTF8_TO_TCHAR(attributeName(I)), 0, Step < 2 || Built[1] != I, [this, I]() { BuildPick(I); }});
+	}
+	else
+	{
+		const bool bMajor = Step < 8;
+		Title = FString::Printf(TEXT("Choose a %s skill (%d of 5)"), bMajor ? TEXT("major") : TEXT("minor"), bMajor ? Step - 2 : Step - 7);
+		for (int32 I = 0; I < kSkillCount; ++I)
+		{
+			bool bTaken = false;
+			for (int32 N = 3; N < Step; ++N) bTaken |= Built[N] == I;
+			Rows.Add({UTF8_TO_TCHAR(skillName(I)), I % 2, !bTaken, [this, I]() { BuildPick(I); }});
+		}
+	}
+	if (!Builder.IsValid())
+	{
+		TSharedRef<SAshListWindow> W = SNew(SAshListWindow).OnClose(FSimpleDelegate::CreateWeakLambda(this, [this]() { CloseMenu(); OpenMenu(EAshChargenMenu::Class); }));
+		Builder = W;
+		GEngine->GameViewport->AddViewportWidgetContent(W, 80);
+		AshPad::Menu(W, 80);
+		if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
+		{
+			PC->SetShowMouseCursor(true);
+			PC->SetInputMode(FInputModeUIOnly());
+		}
+		FSlateApplication::Get().SetKeyboardFocus(W);
+	}
+	Builder->Set(Title, TEXT("Your own class"), {}, MoveTemp(Rows));
+}
+
+void UAshCharacterSubsystem::BuildPick(int32 Value)
+{
+	Built.Add(Value);
+	if (Built.Num() < 13) { ShowBuilder(); return; }
+	FString Id = TEXT("custom:");
+	for (const int32 V : Built) Id += FString::Printf(TEXT("%d,"), V);
+	CloseMenu();
+	SetClass(Id);
+	UE_LOG(LogAshCharacter, Display, TEXT("Made a class: %s"), *Id);
+	if (bBackToReview) OpenMenu(EAshChargenMenu::Review);
+}
+
+void UAshCharacterSubsystem::EndBuilder()
+{
+	if (!Builder.IsValid()) return;
+	if (GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Builder.ToSharedRef());
+	Builder.Reset();
+	Current = EAshChargenMenu::None;
+	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController()) AshPad::Restore(PC->GetGameInstance());
+}
+
+static FAutoConsoleCommandWithWorldAndArgs GAshBuildPickCmd(TEXT("Ash.BuildPick"), TEXT("Ash.BuildPick <value>: a choice in the class builder"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		if (UAshCharacterSubsystem* C = UAshCharacterSubsystem::Get(W); C && A.Num()) C->BuildPick(FCString::Atoi(*A[0]));
+	}));

@@ -51,6 +51,9 @@ struct Character {
 //  magicka = Intelligence * (fPCbaseMagickaMult + sum of Fortify Maximum Magicka ability magnitudes / 10) (I).
 // Unknown race/class/birthsign ids leave those parts empty (attributes and skills then miss those
 // contributions) but never crash.
+// The class written into an id by the class builder; false for an ordinary class id.
+ASH_API bool parseCustomClass(std::string_view id, esm::ClassData& out);
+
 ASH_API Character makeCharacter(const esm::WorldDatabase& db, std::string_view name, std::string_view race, bool female,
                                 std::string_view classId, std::string_view birthsign);
 // Derived maxima from the current attributes, level and spells. Health above level 1 adds

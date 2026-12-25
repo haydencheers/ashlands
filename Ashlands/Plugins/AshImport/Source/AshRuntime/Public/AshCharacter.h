@@ -28,7 +28,9 @@ public:
 
 	// The menus. Opening one while another is open replaces it. The Review menu's buttons reopen a menu and come back.
 	void OpenMenu(EAshChargenMenu Menu);
-	bool IsMenuOpen() const { return Window.IsValid(); }
+	bool IsMenuOpen() const { return Window.IsValid() || Builder.IsValid(); }
+	// The class builder's choices (tests use it directly): one row of the current step.
+	void BuildPick(int32 Value);
 	EAshChargenMenu OpenMenuKind() const { return Current; }
 	void CloseMenu();
 	SAshChargenWindow* MenuWidget() const { return Window.Get(); }
@@ -90,6 +92,10 @@ private:
 	FString ClassId = TEXT("warrior");
 	FString SignId;
 	TSharedPtr<SAshChargenWindow> Window;
+	TSharedPtr<class SAshListWindow> Builder;
+	TArray<int32> Built;  // specialization, two attributes, five major, five minor
+	void ShowBuilder();
+	void EndBuilder();
 	EAshChargenMenu Current = EAshChargenMenu::None;
 	bool bBackToReview = false;
 	TSharedPtr<class SAshSheetWindow> Sheet;

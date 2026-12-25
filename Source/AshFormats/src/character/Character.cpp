@@ -64,6 +64,37 @@ void recompute(const esm::WorldDatabase& db, Character& c) {
     c.magicka = int32_t(float(a[Intelligence]) * magickaMultiplier(db, c));
 }
 
+bool parseCustomClass(std::string_view id, esm::ClassData& out) {
+    constexpr std::string_view kPrefix = "custom:";
+    if (id.substr(0, kPrefix.size()) != kPrefix) return false;
+    std::vector<int32_t> v;
+    int32_t n = 0;
+    bool any = false;
+    for (char ch : id.substr(kPrefix.size())) {
+        if (ch >= '0' && ch <= '9') {
+            n = n * 10 + (ch - '0');
+            any = true;
+        } else if (any) {
+            v.push_back(n);
+            n = 0;
+            any = false;
+        }
+    }
+    if (any) v.push_back(n);
+    if (v.size() != 13) return false;
+    out = esm::ClassData();
+    out.id = std::string(id);
+    out.name = "Custom";
+    out.specialization = v[0];
+    out.attributes[0] = v[1];
+    out.attributes[1] = v[2];
+    for (int i = 0; i < 5; ++i) {
+        out.skills[i * 2 + 1] = v[3 + i];  // major
+        out.skills[i * 2] = v[8 + i];      // minor
+    }
+    return true;
+}
+
 Character makeCharacter(const esm::WorldDatabase& db, std::string_view name, std::string_view race, bool female,
                         std::string_view classId, std::string_view birthsign) {
     Character c;
@@ -76,7 +107,11 @@ Character makeCharacter(const esm::WorldDatabase& db, std::string_view name, std
         for (int32_t i = 0; i < AttributeCount; ++i) c.attributes[i] = r->attributes[i][female ? 1 : 0];
         for (const std::string& s : r->spells) addSpell(c, s);
     }
-    if (const esm::ClassData* k = db.findClass(classId)) {
+    // A class of the player's own is written into its id: "custom:spec,attr,attr," then five major and five minor skills.
+    esm::ClassData own;
+    const esm::ClassData* k = db.findClass(classId);
+    if (parseCustomClass(classId, own)) k = &own;
+    if (k) {
         c.classId = esm::toLowerAscii(k->id);
         for (int32_t a : k->attributes)
             if (validAttribute(a)) c.attributes[a] += kFavouredAttributeBonus;

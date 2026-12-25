@@ -1,4 +1,5 @@
 #include "AshActors.h"
+#include "AshWerewolf.h"
 
 #include "AshAssets.h"
 #include "AshSound.h"
@@ -508,7 +509,11 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 	if (!Db) return nullptr;
 	const ash::esm::BaseObject* Who = Base.type == BaseType::LeveledCreature ? ash::esm::resolveLeveledCreature(*Db, Base) : &Base;
 	if (!Who || (Who->type != BaseType::Npc && Who->type != BaseType::Creature)) return nullptr;
-	const FAshActorAsset& Asset = Assets->Actor(*Who);
+	// A werewolf wears the beast's body; everything else about them stays their own.
+	const ash::esm::BaseObject* Look = Who;
+	if (AshWerewolf::IsKey(World->GetGameInstance(), FString::Printf(TEXT("%s#%d#%s"), *CellName, int32(Ref.refNum), *ActorsFromUtf8(ash::esm::toLowerAscii(Ref.baseId)))))
+		if (const ash::esm::BaseObject* Beast = Db->findBase("bm_werewolf_default")) Look = Beast;
+	const FAshActorAsset& Asset = Assets->Actor(*Look);
 	if (!Asset.Mesh) return nullptr;
 	const FString Skel = ActorsFromUtf8(Asset.Skeleton);
 	const std::string& S = Asset.Skeleton;
@@ -558,7 +563,7 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 		const ash::esm::SoundData* SD = Db->findSound(Id);
 		return SD ? AshSoundAsset(A, ActorsFromUtf8(SD->file)) : nullptr;
 	};
-	if (Who->type == BaseType::Npc)
+	if (Look->type == BaseType::Npc)
 	{
 		const ash::esm::FootstepClass FC = ash::esm::npcFootstepClass(*Db, *Who);
 		Sounds[int32(EAshSoundGen::LeftFoot)] = Sound(ash::esm::footstepSound(FC, true));
@@ -572,7 +577,7 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 		for (int32 I = 0; I < int32(EAshSoundGen::Count); ++I)
 		{
 			if (bFlies && (I == int32(EAshSoundGen::LeftFoot) || I == int32(EAshSoundGen::RightFoot))) continue;
-			if (const ash::esm::SoundData* SD = Db->findCreatureSound(*Who, ash::esm::SoundGenType(I))) Sounds[I] = AshSoundAsset(A, ActorsFromUtf8(SD->file));
+			if (const ash::esm::SoundData* SD = Db->findCreatureSound(*Look, ash::esm::SoundGenType(I))) Sounds[I] = AshSoundAsset(A, ActorsFromUtf8(SD->file));
 		}
 	}
 	UAshSoundGenComponent* G = NewObject<UAshSoundGenComponent>(A, TEXT("SoundGen"));

@@ -1,4 +1,5 @@
 #include "AshCombat.h"
+#include "AshWerewolf.h"
 #include "AshOptions.h"
 #include "ash/script/Host.h"
 #include "AshGamepad.h"
@@ -228,6 +229,7 @@ ash::combat::Stats& UAshCombatSubsystem::PlayerStats()
 		const ash::esm::WorldDatabase* D = FightDb(GetGameInstance());
 		if (UAshCharacterSubsystem* C = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>(); C && D)
 			*Player = ash::combat::statsFor(*D, C->Pc());
+		AshWerewolf::Apply(GetGameInstance(), *Player);
 	}
 	return *Player;
 }
@@ -612,6 +614,7 @@ void UAshCombatSubsystem::OnActorDied(UAshCombatComponent* Who, AActor* By)
 	if (!R) return;
 	Deaths.FindOrAdd(R->BaseId.ToString().ToLower())++;
 	JustDied.Add(R->Key());
+	if (By && By == ThePlayer(By->GetWorld())) AshWerewolf::Killed(GetGameInstance(), R);
 	if (By && By == ThePlayer(By->GetWorld())) Murders.Add(R->Key());
 	if (UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>()) V->PlayEffect(R, TEXT("Body Fall Medium"));
 }
@@ -744,7 +747,8 @@ void UAshCombatSubsystem::LandPlayerSwing()
 		UE_LOG(LogAshFight, Display, TEXT("Swing (%.2f) hits nothing"), PendingSwing);
 		return;
 	}
-	const ash::combat::Hit H = ash::combat::meleeHit(PlayerStats(), Wp, ash::combat::AttackType(PendingType), PendingSwing);
+	ash::combat::Hit H = ash::combat::meleeHit(PlayerStats(), Wp, ash::combat::AttackType(PendingType), PendingSwing);
+	if (AshWerewolf::Is(GetGameInstance())) { H.damage = AshWerewolf::ClawDamage(GetGameInstance()) * (0.5f + 0.5f * PendingSwing); H.fatigueDamage = 0.f; }
 	UE_LOG(LogAshFight, Display, TEXT("Swing (%.2f, %s) hits %s: %.1f damage, %.1f fatigue"), PendingSwing,
 		PendingType == 0 ? TEXT("chop") : PendingType == 1 ? TEXT("slash") : TEXT("thrust"), *Best->GetOwner()->GetActorNameOrLabel(), H.damage, H.fatigueDamage);
 	const float Sharp = Wp ? AshWear::Factor(GetGameInstance(), UTF8_TO_TCHAR(Wp->id.c_str())) : 1.f;
@@ -1006,6 +1010,7 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 	}
 	JustHit = MoveTemp(JustHitNext);
 	JustHitNext.Reset();
+	AshWerewolf::Tick(GetGameInstance(), DeltaTime);
 	for (const FString& Key : SeenDeaths) JustDied.Remove(Key);
 	for (const FString& Key : SeenMurders) Murders.Remove(Key);
 	SeenDeaths.Reset();

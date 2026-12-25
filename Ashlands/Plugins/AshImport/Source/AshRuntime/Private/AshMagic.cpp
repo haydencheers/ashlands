@@ -1,4 +1,6 @@
 #include "AshMagic.h"
+#include "AshWerewolf.h"
+#include "AshWorld.h"
 #include "AshWanderComponent.h"
 #include "AshWear.h"
 #include "ash/magic/Making.h"
@@ -289,6 +291,9 @@ void UAshMagicSubsystem::Tick(float DeltaTime)
 		for (auto It = ChargeUsed.CreateIterator(); It; ++It)
 			if ((It.Value() -= Back) <= 0.f) It.RemoveCurrent();
 	}
+	if (const float Burn = Total(135); Burn > 0.f && FAshCellBuilder::UrlCell(W).IsEmpty())
+		if (const UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>(); Clock && Clock->GetHour() > 6.f && Clock->GetHour() < 20.f)
+			if (UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>()) Cb->HurtPlayer(Burn * DeltaTime);
 	InnateIn -= DeltaTime;
 	if (InnateIn <= 0.f) { InnateIn = 1.f; UpdateInnate(); }
 	TArray<FString> Keys;
@@ -762,6 +767,7 @@ bool UAshMagicSubsystem::Affected(const UAshReferenceComponent* Ref, const FStri
 
 bool UAshMagicSubsystem::Cast()
 {
+	if (AshWerewolf::Refuses(GetGameInstance())) return false;
 	const ash::esm::WorldDatabase* D = Db();
 	UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
 	UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();

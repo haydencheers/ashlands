@@ -1,4 +1,5 @@
 #include "AshInventory.h"
+#include "AshWerewolf.h"
 #include "AshSky.h"
 #include "UObject/UObjectIterator.h"
 #include "ash/script/Vm.h"
@@ -561,6 +562,7 @@ bool UAshInventorySubsystem::UseItem(const FString& Id)
 	if (!B) return false;
 	if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>(); Mg && Mg->IsScroll(Id)) return Mg->UseScroll(Id);
 	if (B->book) { OpenBookById(Id); return true; }
+	if (AshWerewolf::Refuses(GetGameInstance())) return false;
 	if (B->type == ash::esm::BaseType::RepairItem)
 	{
 		const bool bDone = AshWear::Repair(GetGameInstance(), Id);

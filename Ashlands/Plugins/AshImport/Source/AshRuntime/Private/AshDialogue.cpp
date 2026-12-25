@@ -1,4 +1,5 @@
 #include "AshDialogue.h"
+#include "AshWerewolf.h"
 #include "EngineUtils.h"
 #include "AshGamepad.h"
 #include "AshMagic.h"
@@ -290,6 +291,7 @@ bool UAshDialogueSubsystem::Start(UAshReferenceComponent* InSpeaker)
 {
 	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	if (IsOpen() || !InSpeaker || !S || !S->DialogueSession() || !GEngine || !GEngine->GameViewport) return false;
+	if (AshWerewolf::Refuses(GetGameInstance())) return false;
 	Speaker = InSpeaker;
 	bGoodbye = false;
 	PendingChoices.Reset();

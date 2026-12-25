@@ -98,6 +98,9 @@ public:
 	// Combat (M5): actors killed (they stay dead) and the health of wounded ones, by reference key.
 	TSet<FString> Dead;
 	TMap<FString, float> Health;
+	TSet<FString> Werewolves;       // reference keys, and "player"
+	TArray<FString> WerewolfWorn;   // what the player takes up again
+	int32 WerewolfKills = 0;
 	TMap<FString, FString> Rolls;  // what a placed levelled list came up with, by cell#refnum (empty: nothing)
 	// Stats scripts have changed on actors (fight, flee, an attribute ...), by reference key and then stat name.
 	TMap<FString, TMap<FString, float>> StatChanges;

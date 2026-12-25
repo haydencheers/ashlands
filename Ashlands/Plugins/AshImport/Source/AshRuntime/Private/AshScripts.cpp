@@ -1,4 +1,5 @@
 #include "AshScripts.h"
+#include "AshWerewolf.h"
 #include "AshCompanions.h"
 #include "AshSave.h"
 #include "AshMap.h"
@@ -370,6 +371,22 @@ public:
 		if (Fn == functionId("GetPCSleep") && FString(ToF(C.script)).Equals(TEXT("dbattackScript"), ESearchCase::IgnoreCase))
 			if (const UAshCharacterSubsystem* Ch = S.GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
 				Ch && const_cast<UAshCharacterSubsystem*>(Ch)->Pc().level < kAssassinLevel) return 0;
+		{
+			static const ash::script::FunctionId Become = functionId("BecomeWerewolf"), Undo = functionId("UndoWerewolf"), IsWolf = functionId("IsWerewolf"),
+				Kills = functionId("GetWerewolfKills"), Leap = functionId("SetWerewolfAcrobatics");
+			if (Fn == Become || Fn == Undo || Fn == IsWolf || Fn == Kills || Fn == Leap)
+			{
+				UGameInstance* GI = S.GetGameInstance();
+				if (Fn == Kills) return AshWerewolf::Kills(GI);
+				if (Fn == Leap) return 0;  // the beast's leap comes with its shape
+				const bool bPlayer = C.self.id == 1;
+				UAshReferenceComponent* Who = bPlayer ? nullptr : const_cast<UAshReferenceComponent*>(S.RefOf(C.self.id));
+				if (!bPlayer && !Who) return 0;
+				if (Fn == IsWolf) return AshWerewolf::Is(GI, Who) ? 1 : 0;
+				AshWerewolf::Set(GI, Who, Fn == Become);
+				return 0;
+			}
+		}
 		// AI packages (spec/script-runtime.md): AIWander range ..., AITravel x y z, AIEscort target hours x y z, AIFollow
 		// target hours x y z, GetAIPackageDone, GetCurrentAIPackage. Hours of game time at timescale 30 = 120 s each (I).
 		{

@@ -117,7 +117,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Cell map colour | parsed | | |
 | North marker defines interior map orientation | missing | | Needs the local map |
 | Special markers not rendered (prison, divine, temple, door, travel markers) | done | | Importer skips `marker_*` models |
-| Map markers: door markers, named locations revealed on discovery or ShowMap | partial | ShowMap ×543 | World map (N) and compass show places visited or named by ShowMap; no door markers or local map |
+| Map markers: door markers, named locations revealed on discovery or ShowMap | partial | ShowMap ×543 | 3D world map (N) and compass show places visited or named by ShowMap, and quest markers; no door markers or local map |
 | Mark/Recall location stored | missing | | Needs magic and saves |
 | Divine/Almsivi intervention find the nearest marker | missing | | Needs magic |
 | Respawning creatures/NPCs (flag) on cell reload after a delay | missing | | CREA flags not decoded |

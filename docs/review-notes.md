@@ -201,5 +201,28 @@ are not tested.
 
 ### Known gaps
 
-- No quest markers yet, and no local map indoors.
+- No local map indoors.
 - Hasphat's handover is under the topic "Favor", which is easy to miss (the original does the same).
+
+## Quest markers and the 3D map (2026-12-25)
+
+The map (N) is now a tilted relief: drag to move, right drag to turn and tilt, wheel to zoom from a few hills to the
+whole island. Blue marks show where the newest quest goes next; where the original expects you to ask around, it is a
+circle. Markers are worked out from your game files, with corrections in
+`Ashlands/Content/Ashlands/Data/quest-markers.txt`. The pause menu turns them off.
+
+Sharn gra-Muzgob's errand also played by script: the skull from Andrano Ancestral Tomb, the "Errand" topic, the
+notes back to Caius. In Arkngthand the bandit attacks, you can hit back, and the doors work both ways.
+
+### To try
+
+1. Open the map: drag, turn, tilt and zoom. Say if the mouse directions feel backwards.
+2. Start a new game and follow the blue mark through Caius's first two errands.
+3. Turn markers off and on from the pause menu.
+4. Walk to Arkngthand and Andrano tomb, neither of which I walked.
+
+### Known gaps
+
+- Markers follow the newest quest only; you cannot yet choose one in the journal.
+- Only the opening has hand-written corrections, so later markers may point at the wrong person.
+- The map has land and water only: no roads, buildings or names for regions.

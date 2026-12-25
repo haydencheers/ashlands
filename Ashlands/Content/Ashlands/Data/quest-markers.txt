@@ -1,0 +1,8 @@
+# Corrections to the quest targets worked out from the game data (ash/quest/Targets.h).
+#   <quest> <journal index> actor <id> | object <id> | area <place name> | none
+# "area" is for steps where the original expects the player to ask around.
+
+A1_1_FindSpymaster 1 area Balmora
+A1_1_FindSpymaster 14 actor caius cosades
+A1_1_FindSpymaster 18 actor caius cosades
+A1_4_MuzgobInformant 10 object misc_skull_llevule

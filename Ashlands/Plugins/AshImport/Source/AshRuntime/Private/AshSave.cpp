@@ -1,4 +1,5 @@
 #include "AshSave.h"
+#include "AshMap.h"
 #include "Kismet/GameplayStatics.h"
 
 #include "AshCells.h"
@@ -661,7 +662,9 @@ void UAshSaveSubsystem::OpenMenu()
 	UAshMessageSubsystem* M = GI->GetSubsystem<UAshMessageSubsystem>();
 	const UAshScriptSubsystem* Sc = GI->GetSubsystem<UAshScriptSubsystem>();
 	if (!M || !Sc || Sc->IsMenuMode() || IsLoading()) return;
-	M->ShowWithCallback(TEXT("Game paused"), {TEXT("Continue"), TEXT("Save game"), TEXT("Load last save"), TEXT("New game"), TEXT("Quit")},
+	const UAshMapSubsystem* Map = GI->GetSubsystem<UAshMapSubsystem>();
+	const FString Markers = Map && !Map->QuestMarkers() ? TEXT("Quest markers: off") : TEXT("Quest markers: on");
+	M->ShowWithCallback(TEXT("Game paused"), {TEXT("Continue"), TEXT("Save game"), TEXT("Load last save"), TEXT("New game"), TEXT("Quit"), Markers},
 		[WeakThis = TWeakObjectPtr<UAshSaveSubsystem>(this)](int32 Button)
 		{
 			UAshSaveSubsystem* Self = WeakThis.Get();
@@ -675,6 +678,8 @@ void UAshSaveSubsystem::OpenMenu()
 				else if (Button == 2) { if (!Self->Load(Self->Latest())) Self->Say(TEXT("There is no saved game.")); }
 				else if (Button == 3) Self->NewGame();
 				else if (Button == 4) UKismetSystemLibrary::QuitGame(W, W->GetFirstPlayerController(), EQuitPreference::Quit, false);
+				else if (Button == 5)
+					if (UAshMapSubsystem* Mp = Self->GetGameInstance()->GetSubsystem<UAshMapSubsystem>()) Mp->SetQuestMarkers(!Mp->QuestMarkers());
 			}));
 		});
 	// The whole world holds still behind the game menu: people, animation, physics and sound.

@@ -164,8 +164,8 @@ struct Topic {
     std::vector<uint16_t> sourceFiles;  // files with a DIAL for this topic, in load order
 
     // Journal topics.
-    const Response* questNameEntry() const;
-    const Response* journalEntry(int32_t index) const;
+    ASH_API const Response* questNameEntry() const;
+    ASH_API const Response* journalEntry(int32_t index) const;
 };
 
 // Counters filled while merging (spec §5).

@@ -69,6 +69,7 @@ public:
 	// Shared with the dialogue (AshDialogue.h).
 	const ash::esm::WorldDatabase* World() const { return Db.get(); }
 	const ash::dialogue::Session* DialogueSession() const { return Session.get(); }
+	const ash::dialogue::DialogueDatabase* DialogueData() const { return Dialogue.get(); }
 	ash::script::Vm* GetVm() const { return Vm.get(); }
 	uint64 HandleFor(UAshReferenceComponent* R) { return HandleOf(R); }
 	ash::script::Locals* LocalsFor(UAshReferenceComponent* R) { return LocalsOf(R); }

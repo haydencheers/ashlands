@@ -1,5 +1,7 @@
 #include "AshMap.h"
 #include "AshCharacter.h"
+#include "AshDialogue.h"
+#include "AshInventory.h"
 #include "AshReference.h"
 #include "AshScripts.h"
 #include "AshUnits.h"
@@ -14,11 +16,16 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "UObject/UObjectIterator.h"
 #include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
 #include "TextureResource.h"
 #include "Widgets/SLeafWidget.h"
 #include "ash/esm/WorldDatabase.h"
+#include "ash/quest/Targets.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshMap, Log, All);
 
@@ -29,6 +36,8 @@ constexpr int32 kPixels = 16;               // map pixels per cell side
 constexpr float kCompassRange = 3.f * kMapCell;  // how far a known place shows on the compass (I)
 constexpr float kHintRange = 1.25f * kMapCell;   // how far an unknown one does (I)
 const FLinearColor kInk(0.93f, 0.86f, 0.68f);
+const FLinearColor kQuest(0.35f, 0.75f, 1.f);
+constexpr float kSearchRadius = 0.8f * kMapCell;  // how wide an area to search is drawn (I)
 
 // A town's districts share the part of their names before the comma.
 FString TownName(const FString& Cell)
@@ -81,6 +90,8 @@ public:
 	};
 	float Heading = 0.f;
 	TArray<FMark> Marks;
+	bool bQuest = false;
+	FMark Quest;
 
 	void Construct(const FArguments&) { SetVisibility(EVisibility::HitTestInvisible); }
 	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(800, 600); }
@@ -112,7 +123,15 @@ public:
 			if (bKnown && Off < 8.f && (!Ahead || M.Distance < Ahead->Distance)) Ahead = &M;
 		}
 		if (Ahead) DrawLabel(Out, Layer + 4, G, {Mid, Y + 30}, Ahead->Name, 11, kInk);
-		return Layer + 5;
+		if (bQuest)
+		{
+			const float Turn = FMath::FindDeltaAngleDegrees(Heading, Quest.Bearing);
+			const double At = Mid + FMath::Clamp(Turn, -kSpan, kSpan) / kSpan * Width * 0.5;
+			DrawBox(Out, Layer + 4, G, {At, Y - 11}, {12, 12}, FLinearColor(0, 0, 0, 0.8f), PI / 4);
+			DrawBox(Out, Layer + 5, G, {At, Y - 11}, {8, 8}, kQuest, PI / 4);
+			if (FMath::Abs(Turn) < 12.f) DrawLabel(Out, Layer + 5, G, {Mid, Y + 46}, Quest.Name, 11, kQuest);
+		}
+		return Layer + 7;
 	}
 };
 
@@ -129,6 +148,10 @@ public:
 	TArray<TPair<FVector2D, FString>> Marks;  // in map pixels
 	FVector2D Player = FVector2D::ZeroVector;
 	float PlayerHeading = 0.f;
+	bool bQuest = false, bQuestArea = false;
+	FVector2D Quest = FVector2D::ZeroVector;
+	float QuestRadius = 0.f;  // map pixels
+	FString QuestLabel;
 	FVector2D Centre = FVector2D::ZeroVector;  // the map pixel at the middle of the screen
 	float Zoom = 3.f;                          // screen units per map pixel
 	FSimpleDelegate OnClose;
@@ -173,6 +196,26 @@ public:
 			DrawBox(Out, Layer + 2, G, P, {10, 10}, FLinearColor(0.02f, 0.01f, 0.f), PI / 4);
 			DrawBox(Out, Layer + 3, G, P, {6, 6}, FLinearColor(0.95f, 0.72f, 0.2f), PI / 4);
 			DrawLabel(Out, Layer + 4, G, P + FVector2D(0, -14), Name, 11, kInk);
+		}
+		if (bQuest)
+		{
+			const FVector2D Q = Screen(Quest);
+			if (bQuestArea)
+			{
+				TArray<FVector2f> Ring;
+				for (int32 I = 0; I <= 48; ++I)
+				{
+					const float A = I * 2.f * PI / 48;
+					Ring.Add(FVector2f(Q + FVector2D(FMath::Cos(A), FMath::Sin(A)) * QuestRadius * Zoom));
+				}
+				FSlateDrawElement::MakeLines(Out, Layer + 5, G.ToPaintGeometry(), Ring, ESlateDrawEffect::None, kQuest, true, 2.5f);
+			}
+			else
+			{
+				DrawBox(Out, Layer + 5, G, Q, {14, 14}, FLinearColor(0.f, 0.02f, 0.05f), PI / 4);
+				DrawBox(Out, Layer + 6, G, Q, {9, 9}, kQuest, PI / 4);
+			}
+			DrawLabel(Out, Layer + 7, G, Q + FVector2D(0, 18), QuestLabel, 11, kQuest);
 		}
 		// The player: a stroke pointing the way they face.
 		const FVector2D P = Screen(Player), Dir(FMath::Sin(FMath::DegreesToRadians(PlayerHeading)), -FMath::Cos(FMath::DegreesToRadians(PlayerHeading)));
@@ -356,6 +399,7 @@ void UAshMapSubsystem::Tick(float DeltaTime)
 
 	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	const UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
+	if (SinceCheck == 0.f) UpdateQuest(!bOutside && Sc ? Sc->CurrentCellName().ToLower() : FString(), Here);
 	// North is +Y in the original's space, which is -Y here; yaw runs clockwise from east.
 	const float Heading = float(FRotator::ClampAxis(PC->GetControlRotation().Yaw + 90.f));
 	const bool bShow = !IsOpen() && !(Sc && Sc->IsMenuMode()) && !(Ch && !Ch->Controls.bMapMenu && !Ch->Controls.bViewSwitch);
@@ -378,6 +422,14 @@ void UAshMapSubsystem::Tick(float DeltaTime)
 			if (Distance < kHintRange && Distance > 600.f && !IsKnown(P.Name))
 				Compass->Marks.Add({float(FRotator::ClampAxis(FMath::RadiansToDegrees(FMath::Atan2(To.X, To.Y)))), Distance, FString()});
 		}
+	Compass->bQuest = bShow && Current.bValid;
+	if (Compass->bQuest)
+	{
+		const FVector2D To = Current.At - Here;
+		// Inside the area to search there is no one way to point.
+		if (Current.bArea && To.Size() < kSearchRadius) Compass->bQuest = false;
+		Compass->Quest = {float(FRotator::ClampAxis(FMath::RadiansToDegrees(FMath::Atan2(To.X, To.Y)))), float(To.Size()), Current.Label};
+	}
 	Compass->Invalidate(EInvalidateWidgetReason::Paint);
 }
 
@@ -404,6 +456,14 @@ void UAshMapSubsystem::Toggle()
 	Window->Player = Pixel(bOutside ? FVector2D(L.X / AshConvert::DefaultUnitScale, -L.Y / AshConvert::DefaultUnitScale) : LastOutside);
 	Window->PlayerHeading = float(FRotator::ClampAxis(PC->GetControlRotation().Yaw + 90.f));
 	Window->Centre = Window->Player;
+	if (Current.bValid && Current.bHasOutside)
+	{
+		Window->bQuest = true;
+		Window->bQuestArea = Current.bArea;
+		Window->Quest = Pixel(Current.Outside);
+		Window->QuestRadius = kSearchRadius / kMapCell * kPixels;
+		Window->QuestLabel = Current.Label;
+	}
 	Window->OnClose = FSimpleDelegate::CreateUObject(this, &UAshMapSubsystem::Close);
 	GEngine->GameViewport->AddViewportWidgetContent(Window.ToSharedRef(), 75);
 	PC->SetShowMouseCursor(true);
@@ -431,3 +491,106 @@ static FAutoConsoleCommandWithWorldAndArgs GAshMapCmd(TEXT("Ash.Map"), TEXT("Ash
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* W) {
 		if (UAshMapSubsystem* M = UAshMapSubsystem::Get(W)) M->Toggle();
 	}));
+
+// ---- Quest markers ------------------------------------------------------------------------------------------
+
+bool UAshMapSubsystem::QuestMarkers() const
+{
+	bool bOn = true;
+	if (GConfig) GConfig->GetBool(TEXT("Ashlands"), TEXT("QuestMarkers"), bOn, GGameUserSettingsIni);
+	return bOn;
+}
+
+void UAshMapSubsystem::SetQuestMarkers(bool bOn)
+{
+	if (!GConfig) return;
+	GConfig->SetBool(TEXT("Ashlands"), TEXT("QuestMarkers"), bOn, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+	SinceCheck = 1.f;
+}
+
+// The newest journal entry's quest that has somewhere to go.
+void UAshMapSubsystem::UpdateQuest(const FString& Cell, const FVector2D& Here)
+{
+	const FString Was = Current.bValid ? Current.Quest + Current.Label : FString();
+	Current = FAshQuestMark();
+	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	const UAshDialogueSubsystem* Dl = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>();
+	UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	const ash::esm::WorldDatabase* D = MapDb(GetGameInstance());
+	if (!QuestMarkers() || !Sc || !Dl || !D || !Sc->DialogueData() || Dl->JournalEntries.IsEmpty()) return;
+	if (!Targets.IsValid())
+	{
+		Targets = MakeShared<ash::quest::Targets>();
+		Targets->build(*D, *Sc->DialogueData());
+		FString Text;
+		if (FFileHelper::LoadFileToString(Text, *(FPaths::ProjectContentDir() / TEXT("Ashlands/Data/quest-markers.txt"))))
+			UE_LOG(LogAshMap, Display, TEXT("Quest markers: %d corrections"), Targets->addOverrides(TCHAR_TO_UTF8(*Text)));
+	}
+	const auto Have = [Inv](const std::string& Id) { return Inv && Inv->PlayerInventory().count(Id) > 0; };
+
+	TSet<FString> Seen;
+	for (int32 I = Dl->JournalEntries.Num() - 1; I >= 0 && !Current.bValid; --I)
+	{
+		const FString Quest = Dl->JournalEntries[I].Quest.ToLower();
+		if (Seen.Contains(Quest)) continue;
+		Seen.Add(Quest);
+		const int32* Stage = Sc->Journal.Find(Quest);
+		if (!Stage) continue;
+		const std::string Id = TCHAR_TO_UTF8(*Quest);
+		const ash::dialogue::Topic* Topic = Sc->DialogueData()->find(Id);
+		if (const ash::dialogue::Response* E = Topic ? Topic->journalEntry(*Stage) : nullptr; E && E->questFinished) continue;
+		const ash::quest::Target T = Targets->next(Id, *Stage, Have);
+		if (T.kind == ash::quest::TargetKind::None) continue;
+		if (const ash::dialogue::Response* N = Topic ? Topic->questNameEntry() : nullptr) Current.Quest = UTF8_TO_TCHAR(N->text.c_str());
+
+		if (T.kind == ash::quest::TargetKind::Area)
+		{
+			const FString Name = UTF8_TO_TCHAR(T.id.c_str());
+			const FAshMapPlace* P = Places.FindByPredicate([&](const FAshMapPlace& A) { return A.Name.Equals(Name, ESearchCase::IgnoreCase); });
+			if (!P) continue;
+			Current.bValid = Current.bArea = Current.bHasOutside = true;
+			Current.At = Current.Outside = P->At;
+			Current.Label = TEXT("Ask around in ") + P->Name;
+			// Indoors the area is outdoors: point at the way out.
+			if (!Cell.IsEmpty())
+			{
+				const ash::quest::Place Out{std::string(), {float(P->At.X), float(P->At.Y), 0.f}};
+				if (const auto Step = Targets->route(TCHAR_TO_UTF8(*Cell), Out)) { Current.At = FVector2D(Step->pos[0], Step->pos[1]); Current.bArea = false; }
+				else Current.bValid = false;
+			}
+			continue;
+		}
+
+		const ash::esm::BaseObject* B = D->findBase(T.id);
+		Current.Label = B && !B->name.empty() ? FString(UTF8_TO_TCHAR(B->name.c_str())) : FString(UTF8_TO_TCHAR(T.id.c_str()));
+		std::optional<ash::quest::Place> Place = Targets->locate(T.id);
+		// Someone here may have walked: follow the live actor.
+		const UWorld* W = GetGameInstance()->GetWorld();
+		const FName BaseId(UTF8_TO_TCHAR(T.id.c_str()));
+		bool bLive = false;
+		for (TObjectIterator<UAshReferenceComponent> It; It && !bLive; ++It)
+			if (It->GetWorld() == W && It->BaseId == BaseId && !It->IsDisabled() && It->GetOwner())
+			{
+				const FVector L = It->GetOwner()->GetActorLocation();
+				Current.At = FVector2D(L.X / AshConvert::DefaultUnitScale, -L.Y / AshConvert::DefaultUnitScale);
+				bLive = Current.bValid = true;
+			}
+		if (!Place) continue;
+		const std::string From = TCHAR_TO_UTF8(*Cell);
+		if (!bLive)
+			if (const auto Step = Targets->route(From, *Place))
+			{
+				Current.At = FVector2D(Step->pos[0], Step->pos[1]);
+				Current.bValid = true;
+			}
+		if (const auto Out = Targets->route(std::string(), *Place))
+		{
+			Current.Outside = FVector2D(Out->pos[0], Out->pos[1]);
+			Current.bHasOutside = true;
+		}
+	}
+	if (Current.bValid && Current.Quest + Current.Label != Was)
+		UE_LOG(LogAshMap, Display, TEXT("Quest marker: %s -> %s at %.0f,%.0f%s"), *Current.Quest, *Current.Label, Current.At.X, Current.At.Y,
+			Current.bArea ? TEXT(" (area)") : TEXT(""));
+}

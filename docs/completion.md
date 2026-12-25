@@ -11,7 +11,7 @@ The audit's numbered items take priority over the packages below, which they ove
 - [ ] 1. Quest blockers: [x] A-001, A-002, A-003; [x] A-005 (diseases on actors)
 - [ ] 2. Small quest fixes: A-007 to A-009; changes to actors kept (A-011 to A-013)
 - [ ] 3. Small fixes with a large effect: A-062, A-095, A-051, A-076, A-087, A-088, A-101
-- [ ] 4. Werewolves and vampires: A-004, A-006
+- [x] 4. Werewolves and vampires: A-004, A-006 (not yet played through)
 - [ ] 5. The remaining major items, then the minor ones
 - [ ] 6. The side-by-side checks in section 4 of the audit (needs the user)
 

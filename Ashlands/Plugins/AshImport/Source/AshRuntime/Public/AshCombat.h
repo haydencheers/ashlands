@@ -80,6 +80,8 @@ public:
 	void HurtPlayer(float Damage);
 	void DeliverSpellDamage(AActor* From, AActor* To, float Damage);
 	void HostileSpell(AActor* Victim);
+	// Whoever follows the player takes up their fight.
+	void Rally(AActor* Foe);
 	// The player has goaded an actor into attacking: their fight, not a crime.
 	void Provoke(AActor* Who);
 

@@ -48,6 +48,7 @@ public:
 	void AiTravel(const FVector& Dest);
 	void AiEscort(AActor* Who, const FVector& Dest);
 	void AiFollow(AActor* Who, float DurationSeconds);
+	bool Follows(const AActor* Who) const { return Package == EPackage::Follow && Other == Who && !bPackageDone; }
 	bool IsPackageDone() const { return bPackageDone; }
 	// GetCurrentAIPackage: 0 wander, 1 travel, 2 escort, 3 follow (I).
 	int32 PackageCode() const { return int32(Package); }

@@ -44,7 +44,7 @@ only built. Packages W1–W6 matter for playing the three games; W7–W10 are po
 
 ## W5. Combat, AI and crime
 - [x] Knockout at no fatigue (unchecked); sneak attacks and arrow recovery (already existed); [ ] enchanted ammunition
-- [x] NPCs use healing potions (unchecked); [ ] followers join fights; friendly-fire tolerance
+- [x] NPCs use healing potions (unchecked); [x] followers join fights (unchecked); [ ] friendly-fire tolerance
 - [ ] Greetings and idle chatter; combat voice lines; NPCs turn to face the player
 - [ ] Wander with duration, repeat and time of day; path grids for all errands; crowd avoidance
 - [ ] Record AI packages (travel, follow, escort, activate)

@@ -307,6 +307,11 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 	if (From == ThePlayer(W) && Weapon) AshWear::Damage(GetGameInstance(), UTF8_TO_TCHAR(Weapon->id.c_str()), 1.f);
 
 	const bool bFromPlayer = From == ThePlayer(W);
+	if (bFromPlayer)
+	{
+		const UAshWanderComponent* Own = To->FindComponentByClass<UAshWanderComponent>();
+		if (!Own || !Own->Follows(From)) Rally(To);
+	}
 	if (bFromPlayer && bSneaking && !Victim->IsFighting() && !Notices(To))
 	{
 		Final *= 4.f;  // fCombatCriticalStrikeMult (spec/rules.md)
@@ -340,6 +345,7 @@ void UAshCombatSubsystem::PlayerTakeHit(AActor* From, float Damage, float Fatigu
 	if (bPlayerDead) return;
 	ash::combat::Stats& S = PlayerStats();
 	Damage *= AshOptions::Difficulty();
+	Rally(From);
 	S.health -= Damage;
 	S.fatigue = FMath::Max(0.f, S.fatigue - FatigueDamage);
 	HitFlash = 1.f;
@@ -381,6 +387,18 @@ void UAshCombatSubsystem::DeliverSpellDamage(AActor* From, AActor* To, float Dam
 	LastEnemy = Victim;
 	EnemyBarTime = 4.f;
 	if (Victim->TakeHit(From, Damage, 0.f, false) && !Victim->bCreature) CommitCrime(uint8(ash::combat::Crime::Murder), To);
+}
+
+void UAshCombatSubsystem::Rally(AActor* Foe)
+{
+	const APawn* P = Foe ? ThePlayer(Foe->GetWorld()) : nullptr;
+	if (!P || Foe == P) return;
+	for (UAshCombatComponent* C : UAshCombatComponent::All(Foe->GetWorld()))
+	{
+		AActor* Who = C->GetOwner();
+		if (Who == Foe || C->IsDead() || C->IsFighting()) continue;
+		if (const UAshWanderComponent* Wc = Who->FindComponentByClass<UAshWanderComponent>(); Wc && Wc->Follows(P)) C->StartCombat(Foe);
+	}
 }
 
 void UAshCombatSubsystem::HostileSpell(AActor* Victim)

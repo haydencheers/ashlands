@@ -139,7 +139,7 @@ double StatFunction(UAshScriptSubsystem& S, AActor* A, const FString& Verb, cons
 			float& Max = K == TEXT("health") ? P.maxHealth : K == TEXT("magicka") ? P.maxMagicka : P.maxFatigue;
 			if (Verb == TEXT("Get")) return Cur;
 			if (Verb == TEXT("Ratio")) return Max > 0.f ? Cur / Max : 0.0;
-			if (Verb == TEXT("Set")) Cur = float(Arg);
+			if (Verb == TEXT("Set")) { Cur = float(Arg); Max = FMath::Max(Max, Cur); }
 			else if (Verb == TEXT("Mod")) { Max += float(Arg); Cur += float(Arg); }
 			else Cur = FMath::Min(Max, Cur + float(Arg));
 			if (K == TEXT("health") && Cur <= 0.f) CS->DeliverHit(nullptr, S.GetGameInstance()->GetFirstLocalPlayerController()->GetPawn(), 0.001f, 0.f, false, nullptr);
@@ -492,6 +492,25 @@ public:
 				return 0;
 			}
 		}
+		if (Fn == functionId("RaiseRank") || Fn == functionId("LowerRank"))
+		{
+			const UAshReferenceComponent* Who = S.RefOf(C.self.id);
+			UAshReferenceState* Kept = S.GetGameInstance()->GetSubsystem<UAshReferenceState>();
+			const ash::esm::BaseObject* B = Who ? S.Db->findBase(TCHAR_TO_UTF8(*Who->BaseId.ToString())) : nullptr;
+			if (Kept && B && B->actor)
+			{
+				TMap<FString, float>& Changed = Kept->StatChanges.FindOrAdd(Who->Key());
+				const float Now = Changed.Contains(TEXT("rank")) ? Changed[TEXT("rank")] : float(B->actor->stats.rank);
+				Changed.Add(TEXT("rank"), FMath::Max(0.f, Now + (Fn == functionId("RaiseRank") ? 1.f : -1.f)));
+			}
+			return 0;
+		}
+		if (Fn == functionId("GetParalysis") || Fn == functionId("GetChameleon"))
+		{
+			const UAshMagicSubsystem* Mg = S.GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
+			const UAshReferenceComponent* Who = C.self.id == PlayerHandle ? nullptr : S.RefOf(C.self.id);
+			return Mg ? Mg->Total(Fn == functionId("GetParalysis") ? ash::magic::fx::Paralyze : ash::magic::fx::Chameleon, Who) : 0;
+		}
 		// GetStandingPC: 1 if the player stands on this reference (a trace below the player hits one of its actors).
 		// DontSaveObject: nothing to do until saves (M8).
 		if (Fn == functionId("GetStandingPC"))
@@ -652,7 +671,12 @@ public:
 				UAshReferenceComponent* R = S.RefOf(C.self.id);
 				return CS && R && CS->SeeDeath(R->Key(), Fn == functionId("OnMurder")) ? 1 : 0;
 			}
-			if (Fn == functionId("OnKnockout")) return 0;
+			if (Fn == functionId("OnKnockout"))
+			{
+				if (!CC || !CC->bKnockedOut) return 0;
+				CC->bKnockedOut = false;
+				return 1;
+			}
 			if (!CC)
 			{
 				// Told to fight while elsewhere: they will when the player finds them.
@@ -660,7 +684,7 @@ public:
 				return 0;
 			}
 			AActor* Other = ActorOf(findRef(Args.size() && Args[0].isString ? Args[0].text : std::string_view("player")));
-			if (Fn == functionId("GetAttacked")) return CC->IsFighting() ? 1 : 0;
+			if (Fn == functionId("GetAttacked")) return CC->bWasHit || CC->IsFighting() ? 1 : 0;
 			if (Fn == functionId("GetTarget")) return CC->IsFighting() && CC->GetTarget() == Other ? 1 : 0;
 			if (Fn == functionId("StartCombat")) { UE_LOG(LogAshScript, Display, TEXT("StartCombat %s -> %s"), *GetNameSafe(A), *GetNameSafe(Other)); CC->StartCombat(Other); }
 			else if (Fn == functionId("StopCombat")) CC->StopCombat();
@@ -683,7 +707,14 @@ public:
 		if (Fn == functionId("HasItemEquipped") || Fn == functionId("Equip"))
 		{
 			UAshInventorySubsystem* Inv = S.GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
-			if (!Inv || C.self.id != PlayerHandle) return 0;  // NPCs wear what they carry (I)
+			if (!Inv) return 0;
+			if (C.self.id != PlayerHandle)
+			{
+				// Others wear the best of what they carry: having it is wearing it (I).
+				UAshReferenceComponent* Npc = S.RefOf(C.self.id);
+				if (Fn == functionId("Equip") || !Npc) return 0;
+				return Inv->InventoryOf(Npc).count(TCHAR_TO_UTF8(*ArgString(Args, 0).ToLower())) > 0 ? 1 : 0;
+			}
 			if (Fn == functionId("Equip")) { Inv->Equip(ArgString(Args, 0)); return 0; }
 			return Inv->IsEquipped(ArgString(Args, 0)) ? 1 : 0;
 		}
@@ -727,6 +758,10 @@ public:
 			if (Fn == functionId("RemoveSpell")) { S.SpellsRemoved.FindOrAdd(Key).Add(Spell); S.SpellsAdded.FindOrAdd(Key).Remove(Spell); return 0; }
 			if (const TSet<FString>* Rm = S.SpellsRemoved.Find(Key); Rm && Rm->Contains(Spell)) return 0;
 			if (const TSet<FString>* Ad = S.SpellsAdded.Find(Key); Ad && Ad->Contains(Spell)) return 1;
+			if (C.self.id == PlayerHandle)  // what race, birthsign and class gave
+				if (const UAshMagicSubsystem* Known = S.GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
+					for (const FString& Id : Known->KnownSpells())
+						if (Id.Equals(Spell, ESearchCase::IgnoreCase)) return 1;
 			const ash::esm::BaseObject* B = R ? S.Db->findBase(TCHAR_TO_UTF8(*R->BaseId.ToString())) : nullptr;
 			if (B && B->actor)
 				for (const std::string& Sp : B->actor->spells)

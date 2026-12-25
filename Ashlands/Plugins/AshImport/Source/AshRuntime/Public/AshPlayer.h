@@ -100,6 +100,7 @@ private:
 	float StrokeTime = 0.f;
 	bool bLeftNext = true;
 
+	float Burden = 0.f, SwimPractice = 0.f;  // carried weight as a share of the limit
 	bool bRun = false;
 	bool bDevFly = false;
 	bool bSwimming = false;

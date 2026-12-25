@@ -346,7 +346,9 @@ bool UAshCombatComponent::TakeHit(AActor* Attacker, float Damage, float FatigueD
 	if (State == EState::Peace && Attacker && Attacker == PlayerPawn(GetWorld())) { ++FriendHits; bStruckFirst = true; }
 	if (bDead) return false;
 	BuildStats();
+	bWasHit |= Attacker != nullptr;
 	Stats->health -= Damage;
+	if (Stats->fatigue > 0.f && FatigueDamage >= Stats->fatigue) bKnockedOut = true;
 	Stats->fatigue = FMath::Max(0.f, Stats->fatigue - FatigueDamage);
 	if (Ref)
 		if (UAshReferenceState* RS = UAshReferenceState::Get(this)) RS->Health.Add(Ref->Key(), Stats->health);
@@ -415,7 +417,7 @@ void UAshCombatComponent::Resurrect()
 	BuildStats();
 	Stats->health = Stats->maxHealth;
 	if (Ref)
-		if (UAshReferenceState* RS = UAshReferenceState::Get(this)) { RS->Dead.Remove(Ref->Key()); RS->Health.Remove(Ref->Key()); }
+		if (UAshReferenceState* RS = UAshReferenceState::Get(this)) { RS->Dead.Remove(Ref->Key()); RS->Health.Remove(Ref->Key()); RS->DiedAt.Remove(Ref->Key()); }
 	if (UCapsuleComponent* Cap = GetOwner()->FindComponentByClass<UCapsuleComponent>()) { Cap->SetCollisionResponseToAllChannels(ECR_Block); Cap->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore); Cap->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore); }
 	if (WeaponMesh) WeaponMesh->SetVisibility(true);
 	State = EState::Peace;
@@ -678,6 +680,7 @@ bool UAshCombatComponent::SetStatValue(const FString& Name, float Value)
 		if (UAshReferenceState* RS = UAshReferenceState::Get(this)) RS->StatChanges.FindOrAdd(Ref->Key()).Add(N, Value);
 	if (N == TEXT("health"))
 	{
+		Stats->maxHealth = FMath::Max(Stats->maxHealth, Value);  // a script may set it above what it was
 		Stats->health = Value;
 		if (Ref) if (UAshReferenceState* RS = UAshReferenceState::Get(this)) RS->Health.Add(Ref->Key(), Value);
 		if (Value <= 0.f) Kill();

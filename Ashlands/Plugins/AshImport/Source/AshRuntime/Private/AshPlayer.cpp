@@ -484,7 +484,9 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 			Live->fatigue = FMath::Max(0.f, Live->fatigue - (ash::combat::runFatiguePerSecond(*Live) + ash::combat::fatigueRegenPerSecond(*Live)) * DeltaTime);
 		if (Live && Live->fatigue <= 1.f) Sprint = Pace * WalkSpeed / RunSpeed;
 	}
-	M->MaxWalkSpeed = bRun ? RunSpeed * Sprint : WalkSpeed * Pace;
+	// A heavy pack drags: up to 30% slower at the limit.
+	const float Drag = 1.f - 0.3f * FMath::Clamp(Burden, 0.f, 1.f);
+	M->MaxWalkSpeed = (bRun ? RunSpeed * Sprint : WalkSpeed * Pace) * Drag;
 	M->MaxWalkSpeedCrouched = WalkSpeed * Pace * 0.6f;
 	M->JumpZVelocity = bOverburdened ? 0.f : 450.f * Leap * Magic.Jump;
 	M->GravityScale = Magic.bSlowFall && M->Velocity.Z < 0.f ? 0.15f : 1.f;
@@ -494,7 +496,12 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 	if (bHasWater && !bDevFly)
 	{
 		UpdateSwimming(In, InUp);
-		if (bSwimming) { M->MaxFlySpeed *= Magic.Swim; return; }
+		if (bSwimming)
+		{
+			M->MaxFlySpeed *= Magic.Swim;
+			if (UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this); Ch && !In.IsNearlyZero() && (SwimPractice += DeltaTime) >= 2.f) { SwimPractice = 0.f; Ch->Practice(kAthleticsSkill, 1, 2.f); }
+			return;
+		}
 	}
 	if (IsFlying())
 	{
@@ -707,6 +714,7 @@ void AAshPlayerCharacter::UpdateBurden(float DeltaTime)
 	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
 		Weight = FMath::Max(0.f, Weight + Mg->Total(ash::magic::fx::Burden) - Mg->Total(ash::magic::fx::Feather));
 	const bool bOver = Limit > 0.f && Weight > Limit;
+	Burden = Limit > 0.f ? Weight / Limit : 0.f;
 	if (bOver && !bOverburdened)
 		if (UAshMessageSubsystem* Msg = UAshMessageSubsystem::Get(this))
 			Msg->Show(FString::Printf(TEXT("You are carrying too much to move (%.0f of %.0f)."), Weight, Limit));

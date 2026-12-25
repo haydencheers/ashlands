@@ -58,7 +58,14 @@ public:
 	std::string speakerRace() const override { return Actor ? Actor->race : std::string(); }
 	std::string speakerClass() const override { return Actor ? Actor->cls : std::string(); }
 	std::string speakerFaction() const override { return Actor ? Actor->faction : std::string(); }
-	int speakerRank() const override { return Actor && !Actor->faction.empty() ? Actor->stats.rank : -1; }
+	int speakerRank() const override
+	{
+		if (!Actor || Actor->faction.empty()) return -1;
+		if (const UAshReferenceState* Kept = S.GetGameInstance()->GetSubsystem<UAshReferenceState>())
+			if (const TMap<FString, float>* Changed = Kept->StatChanges.Find(R->Key()); Changed && Changed->Contains(TEXT("rank")))
+				return int((*Changed)[TEXT("rank")]);  // RaiseRank
+		return Actor->stats.rank;
+	}
 	bool speakerFemale() const override { return Actor && (Actor->flags & ash::esm::kNpcFemale); }
 	std::string speakerCell() const override { return ToUtf8(D.CellName()); }
 	int disposition() const override { return D.Disposition(R); }

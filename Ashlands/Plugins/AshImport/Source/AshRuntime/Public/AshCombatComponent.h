@@ -77,6 +77,8 @@ public:
 	void MarkStruckByPlayer() { if (!IsFighting()) bStruckFirst = true; }
 	bool AttackedPlayerFirst() const { return bBegan; }
 	bool bStruckFirst = false, bBegan = false;
+	bool bWasHit = false;       // GetAttacked, for good
+	bool bKnockedOut = false;   // OnKnockout: not yet seen by a script
 	// A badly hurt NPC drinks a healing potion it carries, once a fight.
 	void DrinkWhenHurt();
 	bool bDrank = false;

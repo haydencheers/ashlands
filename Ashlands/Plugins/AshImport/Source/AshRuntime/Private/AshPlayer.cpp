@@ -1,4 +1,5 @@
 #include "AshPlayer.h"
+#include "AshScripts.h"
 #include "TimerManager.h"
 #include "AshGamepad.h"
 #include "AshOptions.h"
@@ -358,6 +359,37 @@ bool AAshPlayerCharacter::UpdateMagicMovement(FVector2D In, float InUp)
 		MagicLight->SetVisibility(Magic.Light > 0.f);
 		MagicLight->SetIntensity(1500.f + 100.f * Magic.Light);
 		MagicLight->SetAttenuationRadius(600.f + 20.f * Magic.Light);
+	}
+
+	// A carried torch or lantern.
+	if (UAshInventorySubsystem* Carried = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>())
+	{
+		const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+		if (!Sc || !Sc->IsMenuMode()) Carried->Burn(GetWorld()->GetDeltaSeconds());
+		const ash::esm::WorldDatabase* D = Sc ? Sc->World() : nullptr;
+		const ash::esm::BaseObject* B = D && !Carried->LitLight().IsEmpty() ? D->findItem(TCHAR_TO_UTF8(*Carried->LitLight())) : nullptr;
+		if (B && B->light && !TorchLight)
+		{
+			TorchLight = NewObject<UPointLightComponent>(this);
+			TorchLight->SetupAttachment(Camera);
+			TorchLight->SetRelativeLocation(FVector(30.f, -40.f, -10.f));  // in the left hand
+			TorchLight->SetCastShadows(false);
+			// Lit like the lights placed in the world (AshCells.cpp).
+			TorchLight->bUseInverseSquaredFalloff = false;
+			TorchLight->SetLightFalloffExponent(2.f);
+			TorchLight->SetIntensityUnits(ELightUnits::Unitless);
+			TorchLight->RegisterComponent();
+		}
+		if (TorchLight)
+		{
+			TorchLight->SetVisibility(B && B->light);
+			if (B && B->light)
+			{
+				TorchLight->SetLightColor(FLinearColor::FromSRGBColor(FColor(B->light->r, B->light->g, B->light->b)));
+				TorchLight->SetAttenuationRadius(FMath::Max(300.f, float(B->light->radius) * 1.42f * 1.5f));
+				TorchLight->SetIntensity(1.5f);
+			}
+		}
 	}
 
 	const float FeetBelow = WaterLevel - (float(GetActorLocation().Z) - GetCapsuleComponent()->GetScaledCapsuleHalfHeight());

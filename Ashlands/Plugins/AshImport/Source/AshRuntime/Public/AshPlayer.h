@@ -88,6 +88,7 @@ private:
 	void OpenMagicMenu();
 	bool bMagicHeld = false;    // levitating or standing on water
 	UPROPERTY() TObjectPtr<class UPointLightComponent> MagicLight;
+	UPROPERTY() TObjectPtr<class UPointLightComponent> TorchLight;
 	void UpdateSounds(float DeltaTime);
 	void PlayOwnSound(class USoundBase* Sound, float Volume);
 	virtual void Landed(const FHitResult& Hit) override;

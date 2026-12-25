@@ -50,7 +50,12 @@ public:
 	void Unequip(const FString& Id);
 	bool IsEquipped(const FString& Id) const;
 	FString EquippedWeapon() const;
+	// The torch or lantern in hand (empty: none); using one lights it or puts it out.
+	const FString& LitLight() const { return Lit; }
+	void Burn(float Seconds);  // spends the lit one, which is gone when burnt out
 	TArray<FString> EquippedArmor() const;
+	FString Lit;
+	TMap<FString, float> Burnt;  // seconds used, by light id
 	TMap<FString, FString> Equipped;
 	void TakeOpenBook() { if (UAshReferenceComponent* R = OpenBookRef.Get()) { CloseWindow(); PickUp(R); } }
 	// Open a container (or a dead actor, later): the container window. Without one, the player's inventory.

@@ -595,6 +595,11 @@ bool UAshInventorySubsystem::UseItem(const FString& Id)
 		UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
 		return Mg && Mg->Consume(Id);
 	}
+	if (B->light && (B->light->flags & kLightCanCarry))
+	{
+		Lit = Lit.Equals(Id, ESearchCase::IgnoreCase) ? FString() : Id.ToLower();
+		return true;
+	}
 	if (EquipSlot(*B).IsEmpty())
 	{
 		UE_LOG(LogAshInventory, Display, TEXT("%s: nothing to do with it yet"), *DisplayName(Id));
@@ -674,3 +679,19 @@ static FAutoConsoleCommandWithWorldAndArgs GAshDropCmd(TEXT("Ash.DropItem"), TEX
 	{
 		if (UAshInventorySubsystem* I = UAshInventorySubsystem::Get(W); I && A.Num()) I->DropFromPlayer(FString::Join(A, TEXT(" ")), false);
 	}));
+
+void UAshInventorySubsystem::Burn(float Seconds)
+{
+	if (Lit.IsEmpty()) return;
+	const std::string Id = TCHAR_TO_UTF8(*Lit);
+	const ash::esm::BaseObject* B = ItemRecord(Lit);
+	if (!B || !B->light || Player.count(Id) <= 0) { Lit.Reset(); return; }
+	if (B->light->time < 0) return;  // never burns out
+	float& Used = Burnt.FindOrAdd(Lit);
+	Used += Seconds;
+	if (Used < float(B->light->time)) return;
+	Player.remove(Id, 1);
+	Burnt.Remove(Lit);
+	Lit.Reset();
+	Refresh();
+}

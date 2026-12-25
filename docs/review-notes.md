@@ -319,3 +319,4 @@ notes back to Caius. In Arkngthand the bandit attacks, you can hit back, and the
 - Fights: hit and death variety; archers' shooting animation; knockout at no fatigue; hurt NPCs drinking potions;
   a follower joining in.
 - Jail: skills slip for the days served.
+- Torches: use one from the inventory to light it, again to put it out; it burns away in time.

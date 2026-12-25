@@ -55,9 +55,9 @@ only built. Packages W1–W6 matter for playing the three games; W7–W10 are po
 ## W6. World and items
 - [ ] Condition per item, not per item type (save version bump); value scaled by condition
 - [ ] Script-moved references and lock states kept across unload and saves
-- [ ] Carried torches light and burn down
+- [x] Carried torches light and burn down (use one to light it; burn time not yet saved)
 - [ ] Interior cells that behave like exteriors (Mournhold); moons and stars
-- [ ] Merchants buy by category and restock gold daily
+- [x] Merchants buy by category and restock gold daily (already existed; the audit missed it)
 
 ## W7. Rendering
 - [ ] Particle systems (fires, smoke, steam, ash) and spell effect particles

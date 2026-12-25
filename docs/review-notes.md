@@ -358,6 +358,5 @@ Retest with the controller:
 - Activation needs the crosshair on the thing, within about 2.5 m.
 - Birthsigns and races list what each power does.
 - Doors outside name the place.
-- The prison ship stays at the dock (our choice; the original removes it).
 - The falling wizard near Seyda Neen falls (the script function Fall was missing).
 - Water: the sea now jumps to follow you far less often. Flicker not reproduced here, so please watch for it.

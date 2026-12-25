@@ -15,15 +15,6 @@ UAshReferenceComponent::UAshReferenceComponent()
 	PrimaryComponentTick.bCanEverTick = false;
 }
 
-// The prison ship stays at the dock (a choice of ours: the original has it gone once you are ashore).
-static bool IsDockedShip(FName Id)
-{
-	static const FName Ship[] = { TEXT("chargen boat"), TEXT("chargen_plank"), TEXT("chargen oar left"), TEXT("chargen oar right") };
-	for (const FName& Part : Ship)
-		if (Id == Part) return true;
-	return false;
-}
-
 void UAshReferenceComponent::BeginPlay()
 {
 	Super::BeginPlay();
@@ -31,7 +22,7 @@ void UAshReferenceComponent::BeginPlay()
 	if (UAshReferenceState* S = UAshReferenceState::Get(this))
 		if (const bool* D = S->Disabled.Find(Key()))
 		{
-			bDisabled = *D && !IsDockedShip(BaseId);  // saves from before it stayed
+			bDisabled = *D;
 			ApplyDisabled();
 		}
 }
@@ -44,7 +35,6 @@ void UAshReferenceComponent::EndPlay(EEndPlayReason::Type Reason)
 
 void UAshReferenceComponent::SetDisabled(bool bInDisabled)
 {
-	if (IsDockedShip(BaseId)) bInDisabled = false;
 	bDisabled = bInDisabled;
 	UAshReferenceState* S = UAshReferenceState::Get(this);
 	if (!S)  // an off-stage stand-in is in no world
@@ -56,7 +46,7 @@ void UAshReferenceComponent::SetDisabled(bool bInDisabled)
 void UAshReferenceComponent::Recall(const UAshReferenceState& State)
 {
 	const bool* D = State.Disabled.Find(Key());
-	bDisabled = D && *D && !IsDockedShip(BaseId);
+	bDisabled = D && *D;
 }
 
 void UAshReferenceComponent::ApplyDisabled()

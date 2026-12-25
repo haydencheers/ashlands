@@ -679,7 +679,7 @@ void UAshSaveSubsystem::OpenMenu()
 	if (!M || !Sc || Sc->IsMenuMode() || IsLoading()) return;
 	const UAshMapSubsystem* Map = GI->GetSubsystem<UAshMapSubsystem>();
 	const FString Markers = Map && !Map->QuestMarkers() ? TEXT("Quest markers: off") : TEXT("Quest markers: on");
-	M->ShowWithCallback(TEXT("Game paused"), {TEXT("Continue"), TEXT("Save game"), TEXT("Load last save"), TEXT("New game"), TEXT("Quit"), Markers},
+	M->ShowWithCallback(TEXT("Game paused"), {TEXT("Continue"), TEXT("Save game"), TEXT("Load game"), TEXT("New game"), TEXT("Quit"), Markers},
 		[WeakThis = TWeakObjectPtr<UAshSaveSubsystem>(this)](int32 Button)
 		{
 			UAshSaveSubsystem* Self = WeakThis.Get();
@@ -690,7 +690,7 @@ void UAshSaveSubsystem::OpenMenu()
 			W->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(Self, [Self, W, Button]()
 			{
 				if (Button == 1) Self->QuickSave();
-				else if (Button == 2) { if (!Self->Load(Self->Latest())) Self->Say(TEXT("There is no saved game.")); }
+				else if (Button == 2) Self->OpenLoadMenu();
 				else if (Button == 3) Self->NewGame();
 				else if (Button == 4) UKismetSystemLibrary::QuitGame(W, W->GetFirstPlayerController(), EQuitPreference::Quit, false);
 				else if (Button == 5)
@@ -699,6 +699,39 @@ void UAshSaveSubsystem::OpenMenu()
 		});
 	// The whole world holds still behind the game menu: people, animation, physics and sound.
 	UGameplayStatics::SetGamePaused(GI->GetWorld(), true);
+}
+
+// The newest saves to choose from, each with its kind and when it was written.
+void UAshSaveSubsystem::OpenLoadMenu()
+{
+	UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>();
+	const FString Dir = FPaths::ProjectSavedDir() / TEXT("SaveGames");
+	TArray<FString> Files;
+	IFileManager::Get().FindFiles(Files, *(Dir / TEXT("*.ashsave")), true, false);
+	TArray<TPair<FDateTime, FString>> Saves;
+	for (const FString& F : Files) Saves.Emplace(IFileManager::Get().GetTimeStamp(*(Dir / F)), FPaths::GetBaseFilename(F));
+	Saves.Sort([](const auto& A, const auto& B) { return A.Key > B.Key; });
+	if (!M || Saves.IsEmpty()) { Say(TEXT("There is no saved game.")); return; }
+	if (Saves.Num() > 8) Saves.SetNum(8);
+	TArray<FString> Buttons, Slots;
+	const FTimespan Local = FDateTime::Now() - FDateTime::UtcNow();
+	for (const auto& [When, Slot] : Saves)
+	{
+		Buttons.Add(FString::Printf(TEXT("%s  -  %s"), *Slot, *(When + Local).ToString(TEXT("%d/%m %H:%M"))));
+		Slots.Add(Slot);
+	}
+	Buttons.Add(TEXT("Cancel"));
+	UE_LOG(LogAshSave, Display, TEXT("Load menu: %s"), *FString::Join(Buttons, TEXT(" | ")));
+	UGameplayStatics::SetGamePaused(GetGameInstance()->GetWorld(), true);
+	M->ShowWithCallback(TEXT("Load game"), Buttons, [WeakThis = TWeakObjectPtr<UAshSaveSubsystem>(this), Slots](int32 Button)
+	{
+		UAshSaveSubsystem* Self = WeakThis.Get();
+		UWorld* W = Self ? Self->GetGameInstance()->GetWorld() : nullptr;
+		if (!W) return;
+		UGameplayStatics::SetGamePaused(W, false);
+		if (!Slots.IsValidIndex(Button)) return;
+		W->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(Self, [Self, Slot = Slots[Button]]() { Self->Load(Slot); }));
+	});
 }
 
 FString UAshSaveSubsystem::Latest() const

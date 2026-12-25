@@ -35,6 +35,7 @@ public:
 	void QuickLoad();
 	// The Escape menu: continue, save, load, new game, quit.
 	void OpenMenu();
+	void OpenLoadMenu();
 	void NewGame();
 
 	// Called as a world is initialised, before its actors exist or begin play: puts a loaded game's state in place.

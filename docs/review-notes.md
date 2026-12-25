@@ -223,6 +223,32 @@ notes back to Caius. In Arkngthand the bandit attacks, you can hit back, and the
 
 ### Known gaps
 
-- Markers follow the newest quest only; you cannot yet choose one in the journal.
 - Only the opening has hand-written corrections, so later markers may point at the wrong person.
 - The map has land and water only: no roads, buildings or names for regions.
+
+## Locks, books, carrying, drowning and loading (2026-12-25)
+
+- **Locks:** a key you carry opens its door or chest. Otherwise your best lockpick opens it if your Security (with a
+  little Agility and Luck) times the pick's quality reaches the lock level. No dice. A locked thing says how far you
+  can manage.
+- **Traps:** a probe disarms them on the same rule; without one the trap's spell hits you.
+- **Skill books** raise their skill the first time you read them.
+- **Carrying** more than five times your Strength roots you; the inventory shows the limit.
+- **Drowning:** twenty seconds of air, a warning, then harm.
+- **Journal:** the Quests page has a Follow button that picks which quest the markers show.
+- **Pause menu:** "Load game" lists your newest saves.
+
+### To try
+
+1. Pick a chest in Arrille's Tradehouse with and without a lockpick (the owner minds if you take things).
+2. Read a skill book such as "The Locked Room".
+3. Take more than you can carry, then drop something.
+4. Dive and stay under.
+5. Follow a different quest from the journal and watch the blue mark change.
+6. Load an older save from the pause menu.
+
+### Known gaps
+
+- Picking a lock in front of a guard is not a crime yet.
+- No breath meter, only the warning.
+- Still missing for longer play: alchemy, repair, recharging, respawning, and a title screen.

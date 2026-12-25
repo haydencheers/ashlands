@@ -348,10 +348,10 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Levitation; DisableLevitation/EnableLevitation | missing | ×26 effects; ×3 / ×2 | Dev fly mode only (F10) |
 | Swimming: float past a depth, Athletics and Swift Swim speed, no jumping | partial | | Remaster swimming (`AshPlayer.cpp`); no stat-based speed |
 | Swim controls (look to dive, rise) | done | | |
-| Drowning: breath meter, damage, Water Breathing | missing | | |
+| Drowning: breath meter, damage, Water Breathing | partial | | Twenty seconds of air with a warning, then damage; no meter |
 | Water Walking (and the underwater casting rule) | missing | ×11 | |
 | Movement speeds from stats and load for walk/run/sneak/swim/fly; creature speeds | partial | | Fixed player speeds (remaster); actors move at clip speed |
-| Encumbrance slows; over-encumbered cannot move | missing | | Weight totals exist (`ash/items`) |
+| Encumbrance slows; over-encumbered cannot move | partial | | Over five times Strength you cannot move; no slowing below that |
 | Animated doors collide while turning | done | | |
 | Toggle player collision (TCL); player still blocks others | partial | | Dev fly toggles both (F10) |
 | Projectiles fly and collide; gravity for physical ones | done | | Arrows, bolts, thrown, spell bolts |
@@ -400,7 +400,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Using items: potions, ingredients, books, scrolls, tools, soul gems | partial | | Books read; nothing else |
 | Resting and waiting, where allowed (not illegal cells, enemies, air, water) | partial | 717 no-sleep cells | Refused only with enemies fighting you |
 | Rest interruption by region sleep creature | missing | 13 regions | |
-| Sleeping restores health, magicka, fatigue | missing | | |
+| Sleeping restores health, magicka, fatigue | done | | |
 | Level-up on rest after enough skill increases | done | | Taken on waking; T rests |
 | Travel services (strider, boat, guild guide, expansion transports); time and followers | partial | 38 NPCs, 117 destinations | Fare and hours; followers not brought |
 | GetPCInJail, GetPCTraveling, GetPCSleep | missing | ×2 (BM) / ×2 (BM) / ×14 | |
@@ -431,7 +431,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Level-up with attribute choice and multipliers | n/a | | Remastered: attribute gains from skill use, no multipliers (PLAN.md §5) |
 | Remastered level-up (attribute gains from skill use, perks) | partial | | Attributes +1 per 2 skill points in their skills, Luck +1 per level (ratio provisional); no perks yet |
 | Skill training by NPCs | done | 308 trainers | Top three skills; capped by the trainer and the governing attribute |
-| Skill books raise a skill on first read | missing | 144 | |
+| Skill books raise a skill on first read | done | 144 | |
 | Races: base attributes, skill bonuses, height/weight | done | 10 RACE | |
 | Racial and birthsign spells, abilities, powers take effect | missing | | Recorded only; needs magic |
 | Classes: preset | done | 21 playable | |
@@ -725,7 +725,7 @@ Effect numbers and counts are from inventory §5 (uses across SPEL, ENCH, ALCH, 
 | Goodbye | done | ×1,889 | |
 | ForceGreeting | done | ×161 | |
 | ClearInfoActor | missing | ×56 | |
-| Persuasion: Admire, Intimidate, Taunt, Bribe | missing | 11 persuasion DIALs | Remastered interaction planned (PLAN.md §5) |
+| Persuasion: Admire, Intimidate, Taunt, Bribe | done | 11 persuasion DIALs | |
 | Persuasion near-success raises no disposition (original bug) | n/a | | We won't copy the bug |
 | Service Refusal and Info Refusal | missing | | |
 | Services by class/record flags: barter, spells, training, spellmaking, enchanting, repair, travel, companion, persuasion | missing | 650 NPCs, 130 creatures | AIDT service bits read (meanings I) |
@@ -880,7 +880,7 @@ Uses are calls across scripts and result fragments (inventory §2). Functions gr
 | Item condition, tool uses, enchantment charge | missing | INTV on 45,111 refs, XCHG 184 | Fields decoded; meaning per type unchecked |
 | Containers: capacity | parsed | 1,127 CONT | |
 | Locked containers | missing | 1,041 | Decoded, not imported |
-| Trapped doors/containers; probes disarm | missing | 468 trapped | Trap spell logged on doors |
+| Trapped doors/containers; probes disarm | done | 468 trapped | Sprung traps cast their spell |
 | Organic and respawning containers | missing | 143 / 108 | |
 | Corpses as containers | done | | |
 | Leveled lists by level, flags, chance none, nesting | done | 288 LEVI, 174 LEVC | `pickLeveled`; player level fixed at 1 |
@@ -895,9 +895,9 @@ Uses are calls across scripts and result fragments (inventory §2). Functions gr
 | Value scaled by condition | missing | | |
 | Repair with hammers/tongs (Armorer); NPC repair | missing | 10 REPA, 82 repairers | |
 | Keys open specific locks | partial | 305 keys, 437 keyed refs | Flag decoded; inventory keys not used on locks |
-| Lockpicking chance; lockpick wear | missing | 6 LOCK, 1,729 locked refs | Remastered interaction planned |
+| Lockpicking chance; lockpick wear | done | 6 LOCK, 1,729 locked refs | Remastered: skill and pick either reach the lock or not; keys open their locks |
 | Books open a reader | done | 667 BOOK | Plain text (`AshInventory.cpp`) |
-| Skill books raise a skill on first read | missing | 144 | |
+| Skill books raise a skill on first read | done | 144 | |
 | Scrolls cast when used | missing | 318 | |
 | Carried lights burn down; equip in left hand | missing | 165 | |
 | Soul gems empty and filled; value by soul | missing | 7 gems, 30 placed souls | |

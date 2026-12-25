@@ -100,6 +100,7 @@ void UAshCombatComponent::BeginPlay()
 				RS->Dead.Remove(Ref->Key());
 				RS->Health.Remove(Ref->Key());
 				RS->DiedAt.Remove(Ref->Key());
+				RS->Posed.Remove(Ref->Key());
 				if (UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(this)) Inv->ForgetHolder(Ref->Key());
 				UE_LOG(LogAshCombat, Display, TEXT("%s is back"), *Ref->BaseId.ToString());
 			}
@@ -407,7 +408,7 @@ void UAshCombatComponent::Die()
 	if (UCapsuleComponent* Cap = Owner->FindComponentByClass<UCapsuleComponent>()) Cap->SetCollisionResponseToAllChannels(ECR_Ignore);  // walked over, but still found by activation (bounds)
 	if (WeaponMesh) WeaponMesh->SetVisibility(false);
 	if (Ref)
-		if (UAshReferenceState* RS = UAshReferenceState::Get(this)) { RS->Dead.Add(Ref->Key()); RS->Health.Add(Ref->Key(), 0.f); RS->DiedAt.Add(Ref->Key(), CombatNow(this)); }
+		if (UAshReferenceState* RS = UAshReferenceState::Get(this)) { RS->Dead.Add(Ref->Key()); RS->Health.Add(Ref->Key(), 0.f); RS->DiedAt.Add(Ref->Key(), CombatNow(this)); RS->Posed.Add(Ref->Key(), Owner->GetActorTransform()); }  // the body stays where it fell
 	if (Ref)
 		if (UAshMagicSubsystem* Mg = UAshMagicSubsystem::Get(this)) Mg->SoulTrapped(Ref);
 	UE_LOG(LogAshCombat, Display, TEXT("%s dies"), *Owner->GetActorNameOrLabel());
@@ -421,7 +422,7 @@ void UAshCombatComponent::Resurrect()
 	BuildStats();
 	Stats->health = Stats->maxHealth;
 	if (Ref)
-		if (UAshReferenceState* RS = UAshReferenceState::Get(this)) { RS->Dead.Remove(Ref->Key()); RS->Health.Remove(Ref->Key()); RS->DiedAt.Remove(Ref->Key()); }
+		if (UAshReferenceState* RS = UAshReferenceState::Get(this)) { RS->Dead.Remove(Ref->Key()); RS->Health.Remove(Ref->Key()); RS->DiedAt.Remove(Ref->Key()); RS->Posed.Remove(Ref->Key()); }
 	if (UCapsuleComponent* Cap = GetOwner()->FindComponentByClass<UCapsuleComponent>()) { Cap->SetCollisionResponseToAllChannels(ECR_Block); Cap->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore); Cap->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore); }
 	if (WeaponMesh) WeaponMesh->SetVisibility(true);
 	State = EState::Peace;

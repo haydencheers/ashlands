@@ -181,6 +181,13 @@ float UAshMagicSubsystem::Total(int32 Effect, const UAshReferenceComponent* Ref)
 	return S ? S->Effects.total(Effect) : 0.f;
 }
 
+float UAshMagicSubsystem::NormalWeaponResist(UAshReferenceComponent* Ref)
+{
+	StateOf(Ref);  // an actor nothing has touched yet still has its innate abilities
+	constexpr int32 kWeakness = 36, kResist = 98;
+	return FMath::Clamp((Total(kResist, Ref) - Total(kWeakness, Ref)) / 100.f, 0.f, 1.f);
+}
+
 TArray<FString> UAshMagicSubsystem::Describe() const
 {
 	TArray<FString> Out;

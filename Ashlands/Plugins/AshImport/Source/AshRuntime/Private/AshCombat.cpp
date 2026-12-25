@@ -327,6 +327,15 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 	// Sanctuary: with no to-hit roll it takes the edge off a blow instead (half its magnitude, in percent).
 	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
 		Final *= 1.f - FMath::Clamp(Mg->Total(ash::magic::fx::Sanctuary, bToPlayer ? nullptr : To->FindComponentByClass<UAshReferenceComponent>()) / 200.f, 0.f, 0.75f);
+	// Ghosts, daedra and the like: only an enchanted weapon, or one marked for it, bites fully.
+	const bool bSpecial = Weapon && ((Weapon->item && !Weapon->item->enchantment.empty()) || (Weapon->weapon && (Weapon->weapon->flags & 1)));
+	if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>(); Mg && !bToPlayer && !bSpecial && Final > 0.f && (Weapon || From == ThePlayer(W)))
+		if (const float Resist = Mg->NormalWeaponResist(To->FindComponentByClass<UAshReferenceComponent>()); Resist > 0.f)
+		{
+			Final *= 1.f - Resist;
+			if (Resist >= 1.f && From == ThePlayer(W))
+				if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(TEXT("Your weapon has no effect."));
+		}
 	Final = Blocked(From, To, Final, bKnockdown);
 	if (V) V->PlayEffect(RefOf(To), HitSound(D, Armor, !Weapon && Final <= 0.f));
 

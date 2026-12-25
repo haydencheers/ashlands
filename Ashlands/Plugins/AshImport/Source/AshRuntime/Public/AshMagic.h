@@ -95,6 +95,8 @@ public:
 	static bool Works(const std::vector<ash::esm::MagicEffect>& Effects);
 	// The total magnitude of an effect on the player (Ref null) or an actor.
 	float Total(int32 Effect, const UAshReferenceComponent* Ref = nullptr) const;
+	// The share of a plain weapon's harm an actor shrugs off (0-1): Resist less Weakness to Normal Weapons.
+	float NormalWeaponResist(UAshReferenceComponent* Ref);
 	// The combat numbers were rebuilt from the character: put the standing modifiers back on them.
 	void StatsRebuilt() { States.FindOrAdd(TEXT("player")).Applied = {}; }
 	// "Fire Damage 12 (3 s)" for each effect on the player (menus, tests).

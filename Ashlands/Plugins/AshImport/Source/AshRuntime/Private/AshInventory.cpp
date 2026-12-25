@@ -154,7 +154,7 @@ void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 			const int32* Now = State->Locks.Find(R->Key());
 			if (const int32 Level = Now ? *Now : R->LockLevel; Level > 0)
 			{
-				if (AshLocks::TryUnlock(this->GetGameInstance()->GetFirstLocalPlayerController(), Level, R->KeyId)) State->Locks.Add(R->Key(), 0);
+				if (AshLocks::TryUnlock(this->GetGameInstance()->GetFirstLocalPlayerController(), Level, R->KeyId, !R->Owner.IsNone())) State->Locks.Add(R->Key(), 0);
 				return;
 			}
 			AshLocks::SpringTrap(GetGameInstance()->GetFirstLocalPlayerController(), R, R->TrapSpell);

@@ -36,6 +36,8 @@ private:
 	void ShowTraining();
 	void ShowTravel();
 	void ShowRest();
+	// Sleeping in the wilds: the region's sleep creature may find the player (REGN BNAM).
+	bool WakeToCreature(int32& Hours);
 	void ShowMagic();
 	void ShowAlchemy();
 	void Brew();

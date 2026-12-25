@@ -7,6 +7,10 @@
 #include "AshDoors.h"
 #include "AshInventory.h"
 #include "AshListWindow.h"
+#include "Misc/CommandLine.h"
+#include "EngineUtils.h"
+#include "AshWorld.h"
+#include "AshActors.h"
 #include "ash/magic/Alchemy.h"
 #include "AshQuickKeys.h"
 #include "AshMagic.h"
@@ -615,12 +619,19 @@ void UAshServicesSubsystem::Rest(int32 Hours, bool bUntilHealed)
 	const float Focus = 0.15f * S.attributes[ash::character::Intelligence];
 	if (bUntilHealed)
 		Hours = FMath::Clamp(FMath::CeilToInt(FMath::Max(Heal > 0.f ? (S.maxHealth - S.health) / Heal : 0.f, Focus > 0.f ? (S.maxMagicka - S.magicka) / Focus : 0.f)), 1, 72);
+	const bool bWoken = WakeToCreature(Hours);
 	Clock->AdvanceHours(float(Hours));
 	S.health = FMath::Min(S.maxHealth, S.health + Heal * Hours);
 	S.magicka = FMath::Min(S.maxMagicka, S.magicka + Focus * Hours);
 	S.fatigue = S.maxFatigue;
 	Message = FString::Printf(TEXT("%d hour%s. Health %d/%d."), Hours, Hours > 1 ? TEXT("s pass") : TEXT(" passes"), int32(S.health), int32(S.maxHealth));
 	UE_LOG(LogAshServices, Display, TEXT("Rested: %s"), *Message);
+	if (bWoken)
+	{
+		Close();
+		if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(TEXT("Something has found you. You wake with a start."));
+		return;
+	}
 	// Levels earned are taken on waking.
 	while (Ch->CanLevelUp())
 	{
@@ -629,6 +640,38 @@ void UAshServicesSubsystem::Rest(int32 Hours, bool bUntilHealed)
 		UE_LOG(LogAshServices, Display, TEXT("%s"), *Message);
 	}
 	Refresh();
+}
+
+bool UAshServicesSubsystem::WakeToCreature(int32& Hours)
+{
+	UWorld* W = GetGameInstance()->GetWorld();
+	APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+	const APawn* P = PC ? PC->GetPawn() : nullptr;
+	const ash::esm::WorldDatabase* D = Db();
+	if (!P || !D || Hours < 1) return false;
+	for (TActorIterator<AAshWorldStreamer> It(W); It; ++It)
+	{
+		const FIntPoint C = It->CellAt(P->GetActorLocation());
+		const ash::esm::MergedCell* Cell = D->findExterior(C.X, C.Y);
+		if (!Cell || !Cell->header.name.empty()) return false;  // not in a town
+		const ash::esm::Region* Region = D->findRegion(Cell->header.region);
+		const ash::esm::BaseObject* Beast = Region && !Region->sleepCreature.empty() ? D->findBase(Region->sleepCreature) : nullptr;
+		// One night in four (I).
+		if (!Beast || (FMath::FRand() > 0.25f && !FParse::Param(FCommandLine::Get(), TEXT("AshAlwaysWake")))) return false;
+		ash::esm::CellRef Ref;
+		Ref.refNum = 0x7F000000u + uint32(FMath::Rand() & 0xFFFFFF);
+		Ref.baseId = Beast->id;
+		const float Scale = AshConvert::DefaultUnitScale;
+		const FVector At = P->GetActorLocation() - P->GetActorForwardVector() * 350.f;
+		Ref.pos = {float(At.X) / Scale, -float(At.Y) / Scale, float(At.Z) / Scale};
+		AActor* Spawned = AshSpawnActor(W, Ref, *Beast, Cell->header, UTF8_TO_TCHAR(Region->name.c_str()));
+		if (!Spawned) return false;
+		Hours = FMath::RandRange(1, Hours);
+		UE_LOG(LogAshServices, Display, TEXT("Woken after %d h by %s"), Hours, *Spawned->GetActorNameOrLabel());
+		if (UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>()) Cb->Provoke(Spawned);
+		return true;
+	}
+	return false;
 }
 
 void UAshServicesSubsystem::ShowRest()

@@ -1,4 +1,6 @@
 #include "AshLocks.h"
+#include "AshCombat.h"
+#include "ash/combat/Crime.h"
 #include "AshCharacter.h"
 #include "AshInventory.h"
 #include "AshMagic.h"
@@ -61,7 +63,7 @@ void Wear(UGameInstance* GI, const FTool& Tool)
 }
 }  // namespace
 
-bool AshLocks::TryUnlock(UObject* Context, int32 LockLevel, const FString& KeyId)
+bool AshLocks::TryUnlock(UObject* Context, int32 LockLevel, const FString& KeyId, bool bOwned)
 {
 	UGameInstance* GI = Context && Context->GetWorld() ? Context->GetWorld()->GetGameInstance() : nullptr;
 	UAshInventorySubsystem* Inv = GI ? GI->GetSubsystem<UAshInventorySubsystem>() : nullptr;
@@ -86,6 +88,8 @@ bool AshLocks::TryUnlock(UObject* Context, int32 LockLevel, const FString& KeyId
 		return false;
 	}
 	Say(Context, TEXT("You pick the lock."));
+	if (bOwned)
+		if (UAshCombatSubsystem* Cb = GI->GetSubsystem<UAshCombatSubsystem>()) Cb->CommitCrime(uint8(ash::combat::Crime::Trespass), nullptr);
 	if (UAshCharacterSubsystem* Ch = GI->GetSubsystem<UAshCharacterSubsystem>()) Ch->UseSkill(kSecurity, 2.f);
 	Wear(GI, Pick);
 	return true;

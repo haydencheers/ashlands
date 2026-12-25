@@ -230,6 +230,14 @@ ash::combat::Stats& UAshCombatSubsystem::PlayerStats()
 		const ash::esm::WorldDatabase* D = FightDb(GetGameInstance());
 		if (UAshCharacterSubsystem* C = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>(); C && D)
 			*Player = ash::combat::statsFor(*D, C->Pc());
+		// What scripts have added to the pools for good (ModHealth, SetMagicka on the player).
+		if (const UAshReferenceState* Kept = GetGameInstance()->GetSubsystem<UAshReferenceState>())
+			if (const TMap<FString, float>* Added = Kept->StatChanges.Find(TEXT("player")))
+			{
+				Player->health = Player->maxHealth = FMath::Max(1.f, Player->maxHealth + Added->FindRef(TEXT("health")));
+				Player->magicka = Player->maxMagicka = FMath::Max(0.f, Player->maxMagicka + Added->FindRef(TEXT("magicka")));
+				Player->fatigue = Player->maxFatigue = FMath::Max(0.f, Player->maxFatigue + Added->FindRef(TEXT("fatigue")));
+			}
 		AshWerewolf::Apply(GetGameInstance(), *Player);
 	}
 	return *Player;

@@ -91,7 +91,13 @@ UTexture2DArray* UAshAssetSubsystem::LandTextures()
 		if (!bOk || Img.width == 0 || Img.height == 0)
 		{
 			++Missing;
-			UE_LOG(LogAshTerrain, Warning, TEXT("Land texture %s missing; using grey"), *TerrainFromUtf8(Names[size_t(Slice)]));
+			UE_LOG(LogAshTerrain, Warning, TEXT("Land texture %s missing; using the default ground"), *TerrainFromUtf8(Names[size_t(Slice)]));
+			const std::string Fallback = Data->Files().resolveTexture(Names[0]);  // two names in the data have no file
+			Bytes.clear();
+			bOk = !Fallback.empty() && Data->Files().read(Fallback, Bytes, Err) && ash::image::decodeTexture(Fallback, Bytes.data(), Bytes.size(), Img, Err);
+		}
+		if (!bOk || Img.width == 0 || Img.height == 0)
+		{
 			for (size_t I = 0; I < Level.rgba.size(); I += 4) { Level.rgba[I] = Level.rgba[I + 1] = Level.rgba[I + 2] = 128; Level.rgba[I + 3] = 255; }
 		}
 		else

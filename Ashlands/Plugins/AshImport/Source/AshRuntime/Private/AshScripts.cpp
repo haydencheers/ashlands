@@ -139,9 +139,12 @@ double StatFunction(UAshScriptSubsystem& S, AActor* A, const FString& Verb, cons
 			float& Max = K == TEXT("health") ? P.maxHealth : K == TEXT("magicka") ? P.maxMagicka : P.maxFatigue;
 			if (Verb == TEXT("Get")) return Cur;
 			if (Verb == TEXT("Ratio")) return Max > 0.f ? Cur / Max : 0.0;
+			const float MaxWas = Max;
 			if (Verb == TEXT("Set")) { Cur = float(Arg); Max = FMath::Max(Max, Cur); }
 			else if (Verb == TEXT("Mod")) { Max += float(Arg); Cur += float(Arg); }
 			else Cur = FMath::Min(Max, Cur + float(Arg));
+			if (Max != MaxWas)  // remembered, so that rebuilding the sheet keeps it
+				if (UAshReferenceState* Kept = GI->GetSubsystem<UAshReferenceState>()) Kept->StatChanges.FindOrAdd(TEXT("player")).FindOrAdd(K) += Max - MaxWas;
 			if (K == TEXT("health") && Cur <= 0.f) CS->DeliverHit(nullptr, S.GetGameInstance()->GetFirstLocalPlayerController()->GetPawn(), 0.001f, 0.f, false, nullptr);
 			return 0;
 		}

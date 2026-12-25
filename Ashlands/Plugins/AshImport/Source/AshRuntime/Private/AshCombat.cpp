@@ -99,7 +99,7 @@ public:
 					.Text_Lambda([this]() { return Bounty > 0 ? FText::FromString(FString::Printf(TEXT("Bounty %d"), Bounty)) : FText::GetEmpty(); })
 				]
 			]
-			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(FMargin(0, 24.f, 0, 0))
+			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(FMargin(0, 76.f, 0, 0))
 			[
 				SNew(SVerticalBox).Visibility_Lambda([this]() { return Enemy >= 0 ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)

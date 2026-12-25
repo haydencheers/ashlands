@@ -1,4 +1,5 @@
 #include "AshPlayer.h"
+#include "AshMap.h"
 #include "AshMagic.h"
 #include "AshServices.h"
 #include "Components/PointLightComponent.h"
@@ -70,6 +71,7 @@ void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::Q, IE_Pressed, this, &AAshPlayerCharacter::CastPressed);
 	Input->BindKey(EKeys::M, IE_Pressed, this, &AAshPlayerCharacter::OpenMagicMenu);
 	Input->BindKey(EKeys::J, IE_Pressed, this, &AAshPlayerCharacter::ToggleJournal);
+	Input->BindKey(EKeys::N, IE_Pressed, this, &AAshPlayerCharacter::ToggleMap);
 	Input->BindKey(EKeys::F, IE_Pressed, this, &AAshPlayerCharacter::ReadyWeaponPressed);
 	Input->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &AAshPlayerCharacter::AttackPressed);
 	Input->BindKey(EKeys::LeftMouseButton, IE_Released, this, &AAshPlayerCharacter::AttackReleased);
@@ -520,6 +522,11 @@ void AAshPlayerCharacter::ToggleJournal()
 {
 	if (UGameInstance* GI = GetGameInstance())
 		if (UAshDialogueSubsystem* D = GI->GetSubsystem<UAshDialogueSubsystem>()) D->ToggleJournal();
+}
+
+void AAshPlayerCharacter::ToggleMap()
+{
+	if (UAshMapSubsystem* M = UAshMapSubsystem::Get(this)) M->Toggle();
 }
 
 void AAshPlayerCharacter::ToggleInventory()

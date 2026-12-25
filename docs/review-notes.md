@@ -182,3 +182,24 @@ is gone.
   converted files. The game reads only your original files.
 - **First-person arms** are now the original ones: your race and sex, worn gloves and sleeves, and the original
   animations for drawing, walking and attacking. Please check how the dagger sits and how each attack reads.
+
+## Opening quests, map and compass (2026-12-25)
+
+Played by script from the prison ship to Caius's second order: character creation, Gravius, the silt strider to
+Balmora, joining the Blades, Hasphat's puzzle box from Arkngthand, the report back, and Sharn gra-Muzgob named next.
+Places were reached by console teleport, so the walks between them, the doors on the way and the fights in Arkngthand
+are not tested.
+
+### To try
+
+1. Start a new game and walk the whole chain above by hand.
+2. Press Escape outdoors: people, sounds and the clock should hold still until you choose Continue.
+3. Press N for the map once the game has given you menus. Drag, zoom with the wheel, close with N or Escape.
+4. Watch the compass along the top: gold marks are places you know, grey ones are unnamed places close by.
+5. Go into a cave or ruin from outdoors, come out, and look for its mark on the map.
+6. Distant scenery should now be textured rather than plain grey.
+
+### Known gaps
+
+- No quest markers yet, and no local map indoors.
+- Hasphat's handover is under the topic "Favor", which is easy to miss (the original does the same).

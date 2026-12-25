@@ -1,4 +1,5 @@
 #include "AshCells.h"
+#include "Containers/Ticker.h"
 #include "AshWorld.h"
 #include "EngineUtils.h"
 
@@ -47,6 +48,26 @@ DEFINE_LOG_CATEGORY_STATIC(LogAshCells, Log, All);
 
 namespace
 {
+// Lamps that flicker or pulse (LHDT flags 0x8 flicker, 0x40 slow flicker, 0x80 pulse, 0x100 slow pulse).
+void CellsFlicker(UPointLightComponent* Light, uint32 Flags)
+{
+	const bool bFlicker = (Flags & (0x8 | 0x40)) != 0, bPulse = (Flags & (0x80 | 0x100)) != 0;
+	if (!bFlicker && !bPulse) return;
+	const float Speed = (Flags & (0x40 | 0x100)) ? 0.4f : 1.f;
+	const float Full = Light->Intensity;
+	float Time = FMath::FRand() * 10.f;
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
+		[Weak = TWeakObjectPtr<UPointLightComponent>(Light), bFlicker, Speed, Full, Time](float DeltaTime) mutable
+		{
+			UPointLightComponent* L = Weak.Get();
+			if (!L) return false;
+			Time += DeltaTime * Speed;
+			const float Wave = bFlicker ? FMath::PerlinNoise1D(Time * 9.f) * 0.3f : FMath::Sin(Time * 3.f) * 0.25f;
+			L->SetIntensity(Full * (1.f + Wave));
+			return true;
+		}), 0.05f);
+}
+
 FString CellsFromUtf8(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
 constexpr float kCellsUnitScale = AshConvert::DefaultUnitScale;
 
@@ -561,6 +582,7 @@ void FAshCellBuilder::PlaceRefs(UWorld* World, const ash::esm::MergedCell& Cell,
 			C->SetIntensity(kCellsLightBrightness);
 			C->SetCastShadows(false);
 			C->SetVisibility(!(LD.flags & kCellsLightOffByDefault));
+			CellsFlicker(C, LD.flags);
 			if (!Base->sound.empty() && !(LD.flags & kCellsLightOffByDefault)) AddLoopSound(Light, Db, Base->sound);
 			AddReference(Light, Ref, *Base, CellName);
 			Out.Add(Light);

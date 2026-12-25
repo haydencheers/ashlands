@@ -90,6 +90,8 @@ void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::Gamepad_RightShoulder, IE_Pressed, this, &AAshPlayerCharacter::CastPressed);
 	Input->BindKey(EKeys::Gamepad_LeftShoulder, IE_Pressed, this, &AAshPlayerCharacter::OpenJournalPad);
 	Input->BindKey(EKeys::Gamepad_LeftThumbstick, IE_Pressed, this, &AAshPlayerCharacter::ToggleRun);
+	Input->BindKey(EKeys::CapsLock, IE_Pressed, this, &AAshPlayerCharacter::ToggleRun);    // always run
+	Input->BindKey(EKeys::Z, IE_Pressed, this, &AAshPlayerCharacter::ToggleAutoMove);
 	Input->BindKey(EKeys::Gamepad_RightThumbstick, IE_Pressed, this, &AAshPlayerCharacter::ToggleSneak);
 	Input->BindKey(EKeys::Gamepad_Special_Left, IE_Pressed, this, &AAshPlayerCharacter::ToggleMap);
 	Input->BindKey(EKeys::Gamepad_Special_Right, IE_Pressed, this, &AAshPlayerCharacter::OpenGameMenu);
@@ -439,6 +441,9 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 		InUp = float(PC->IsInputKeyDown(EKeys::E)) - float(PC->IsInputKeyDown(EKeys::Q));
 	}
 	UpdatePad(DeltaTime, In);
+	// Auto-move walks on by itself until Z again or a step back.
+	if (bAutoMove && In.X < 0.f) bAutoMove = false;
+	else if (bAutoMove) In.X = 1.f;
 	FocusTimer -= DeltaTime;
 	if (FocusTimer <= 0.f)
 	{

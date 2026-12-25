@@ -330,7 +330,7 @@ void UAshTravelSubsystem::Travel(const UAshDoorComponent& Door, APlayerControlle
 {
 	if (bTravelling) return;  // a second E during the fade
 	const FString Map = Door.ResolveMap();
-	AshCompanions::Travel(PC->GetWorld(), Map == FAshCellBuilder::ExteriorMap() ? FString() : Door.DestCellName, Door.DestLocation);
+	AshCompanions::Travel(PC->GetWorld(), Map == FAshCellBuilder::ExteriorMap() ? FString() : Door.DestCellName, Door.DestLocation, true);
 	bPendingArrival = true;
 	bTravelling = true;
 	ArrivalLocation = Door.DestLocation;

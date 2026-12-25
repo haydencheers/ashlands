@@ -45,6 +45,8 @@ void Record(UAshReferenceState& State, const UAshReferenceComponent& Ref, const 
 	State.Moved.Add(Key, P);
 }
 
+TSet<FString> GChasers;  // enemies on their way through a door after the player
+
 template <typename TFn>
 void ForCompanions(UWorld* W, UAshReferenceState& State, TFn Fn)
 {
@@ -77,6 +79,14 @@ void AshCompanions::Update(UWorld* W)
 	UAshReferenceState* State = CompanionState(W);
 	const APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
 	APawn* Player = PC ? PC->GetPawn() : nullptr;
+	if (State && Player && !GChasers.IsEmpty())
+		for (UAshCombatComponent* C : UAshCombatComponent::All(W))
+			if (const UAshReferenceComponent* Ref = C->GetOwner()->FindComponentByClass<UAshReferenceComponent>(); Ref && GChasers.Contains(Ref->Key())
+				&& FVector::Dist(C->GetOwner()->GetActorLocation(), Player->GetActorLocation()) < 800.f)
+			{
+				GChasers.Remove(Ref->Key());
+				C->StartCombat(Player);
+			}
 	if (!State || State->Companions.IsEmpty() || !Player) return;
 	AAshWorldStreamer* Streamer = nullptr;
 	for (TActorIterator<AAshWorldStreamer> It(W); It; ++It) Streamer = *It;
@@ -106,12 +116,26 @@ void AshCompanions::Update(UWorld* W)
 	for (const FString& Key : Arrived) State->Companions.Remove(Key);
 }
 
-void AshCompanions::Travel(UWorld* W, const FString& Cell, const FVector& Arrival)
+void AshCompanions::Travel(UWorld* W, const FString& Cell, const FVector& Arrival, bool bPursuit)
 {
 	UAshReferenceState* State = CompanionState(W);
 	const APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
 	const APawn* Player = PC ? PC->GetPawn() : nullptr;
-	if (!State || State->Companions.IsEmpty() || !Player) return;
+	if (!State || !Player) return;
+	if (bPursuit)
+		for (UAshCombatComponent* C : UAshCombatComponent::All(W))
+		{
+			AActor* A = C->GetOwner();
+			const UAshReferenceComponent* Ref = A->FindComponentByClass<UAshReferenceComponent>();
+			if (!Ref || Ref->IsDisabled() || C->IsDead() || !C->IsFighting() || C->GetTarget() != Player || State->Companions.Contains(Ref->Key())
+				|| FVector::Dist(A->GetActorLocation(), Player->GetActorLocation()) > 1500.f) continue;
+			const FVector Feet = Arrival + FVector(-120.f, 0.f, -90.f);
+			const FString Where = Cell.IsEmpty() ? FAshCellBuilder::CellLabel(W, CompanionOriginal(Feet), true) : Cell;
+			Record(*State, *Ref, Where, Feet, 0.f);
+			GChasers.Add(Ref->Key());
+			UE_LOG(LogAshCompanions, Display, TEXT("%s gives chase to %s"), *Ref->BaseId.ToString(), *Where);
+		}
+	if (State->Companions.IsEmpty()) return;
 	int32 Count = 0;
 	ForCompanions(W, *State, [&](UAshWanderComponent&, AActor& A, const UAshReferenceComponent& Ref, const FAshCompanion&)
 	{

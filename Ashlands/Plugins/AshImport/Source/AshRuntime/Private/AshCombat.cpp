@@ -925,6 +925,9 @@ void UAshCombatSubsystem::GoToJail()
 	for (UAshCombatComponent* C : UAshCombatComponent::All(GetGameInstance()->GetWorld()))
 		if (C->GetTarget() == ThePlayer(GetGameInstance()->GetWorld()) && !C->bCreature) C->StopCombat();
 	RestorePlayer();
+	// Stolen goods are forfeit, and the sentence ends at the gate of the nearest prison.
+	if (UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>()) Inv->PlayerInventory().removeStolen();
+	if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>()) Mg->GoToNearest("prisonmarker", TEXT("Prison"));
 	if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>())
 		M->Show(FString::Printf(TEXT("You have served %d day%s in jail."), Days, Days == 1 ? TEXT("") : TEXT("s")));
 }

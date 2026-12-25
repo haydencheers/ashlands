@@ -87,6 +87,15 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 	const bool bOwnEnchant = Service.Equals(TEXT("Enchant"), ESearchCase::IgnoreCase);  // from a filled soul gem
 	const bool bRest = bMagic || bAlchemy || bOwnEnchant || Service.Equals(TEXT("Rest"), ESearchCase::IgnoreCase);
 	if (!Db() || !Dl || !GEngine || !GEngine->GameViewport) return false;
+	if (Service.Equals(TEXT("Share"), ESearchCase::IgnoreCase))
+	{
+		UAshReferenceComponent* Carrier = Dl->CurrentSpeaker();
+		UAshInventorySubsystem* Pack = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+		if (!Carrier || !Pack) return false;
+		Dl->End();
+		Pack->OpenContainer(Carrier);
+		return true;
+	}
 	Close();
 	Message.Reset();
 	With = bRest ? nullptr : Dl->CurrentSpeaker();

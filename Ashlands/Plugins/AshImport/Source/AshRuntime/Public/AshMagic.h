@@ -85,6 +85,8 @@ public:
 	void Recharge(const FString& ItemId, float Amount);
 	// An actor's own casting. ChooseSpell: a spell it can afford, to heal itself or to harm Target at this distance.
 	const ash::esm::SpellData* ChooseSpell(UAshCombatComponent* Caster, float Distance) const;
+	// Takes the player to the nearest marker of a kind outdoors ("templemarker", "prisonmarker"...); false if there is none.
+	bool GoToNearest(const char* Marker, const FString& Title);
 	void ActorCast(UAshCombatComponent* Caster, const ash::esm::SpellData& Spell, AActor* Target);
 	// What enemy conjurers have called up, and when it goes back (game seconds left).
 	TMap<FString, float> FoeSummons;

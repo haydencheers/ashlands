@@ -623,7 +623,17 @@ void UAshMagicSubsystem::Teleport(int32 Effect)
 		return;
 	}
 	// Intervention: the nearest marker of its kind in the outdoor world.
-	const std::string Marker = Effect == fx::DivineIntervention ? "divinemarker" : "templemarker";
+	if (!GoToNearest(Effect == fx::DivineIntervention ? "divinemarker" : "templemarker", TEXT("Intervention"))) Say(TEXT("Nothing answers."));
+}
+
+bool UAshMagicSubsystem::GoToNearest(const char* Marker, const FString& Title)
+{
+	const ash::esm::WorldDatabase* D = Db();
+	APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController();
+	UAshTravelSubsystem* Travel = GetGameInstance()->GetSubsystem<UAshTravelSubsystem>();
+	UWorld* W = GetGameInstance()->GetWorld();
+	if (!D || !PC || !PC->GetPawn() || !Travel || !W) return false;
+	const bool bInterior = !FAshCellBuilder::UrlCell(W).IsEmpty();
 	const FVector Here = PC->GetPawn()->GetActorLocation();
 	std::array<float, 3> From{float(Here.X / AshConvert::DefaultUnitScale), float(-Here.Y / AshConvert::DefaultUnitScale), 0.f};
 	bool bKnown = !bInterior;
@@ -642,11 +652,12 @@ void UAshMagicSubsystem::Teleport(int32 Effect)
 				const float Dist = bKnown ? Dx * Dx + Dy * Dy : 0.f;  // nowhere to measure from
 				if (!Best || Dist < BestDist) { Best = &Placed.ref; BestDist = Dist; }
 			}
-	if (!Best) { Say(TEXT("Nothing answers.")); return; }
+	if (!Best) return false;
 	ash::esm::DoorDestination To;
 	To.pos = Best->pos;
 	To.rot = Best->rot;
-	Travel->Journey(PC, FAshCellBuilder::ExteriorMap(), FAshCellBuilder::DoorArrival(To), TEXT("Intervention"));
+	Travel->Journey(PC, FAshCellBuilder::ExteriorMap(), FAshCellBuilder::DoorArrival(To), Title);
+	return true;
 }
 
 void UAshMagicSubsystem::Cure(int32 Effect)

@@ -209,6 +209,7 @@ public:
 		if (UAshReferenceSubsystem* Reg = UAshReferenceSubsystem::Get(R))
 			for (UAshReferenceComponent* C : Reg->Find(R->BaseId))
 				if (C->Key() == R->Key()) Out.Add(C);
+		if (Out.IsEmpty()) Out.Add(R);
 		return Out;
 	}
 
@@ -243,7 +244,9 @@ public:
 		UAshReferenceSubsystem* Reg = W ? UAshReferenceSubsystem::Get(W) : nullptr;
 		if (!Reg) return {};
 		const TArray<UAshReferenceComponent*> Found = Reg->Find(FName(*ToF(L)));
-		return Found.Num() ? RefHandle{S.HandleOf(Found[0])} : RefHandle{};
+		if (Found.Num()) return RefHandle{S.HandleOf(Found[0])};
+		UAshReferenceComponent* Away = S.Offstage(ToF(L));
+		return Away ? RefHandle{S.HandleOf(Away)} : RefHandle{};
 	}
 	ash::script::Locals* localsOf(RefHandle H) override
 	{
@@ -526,6 +529,7 @@ public:
 			for (const TCHAR* V : {TEXT("ModCurrent"), TEXT("Get"), TEXT("Set"), TEXT("Mod")})
 				if (Name.StartsWith(V, ESearchCase::IgnoreCase)) { Verb = V; Stat = Name.RightChop(FCString::Strlen(V)); break; }
 			if (Name.Equals(TEXT("GetHealthGetRatio"), ESearchCase::IgnoreCase)) { Verb = TEXT("Ratio"); Stat = TEXT("Health"); }
+			if (!Verb.IsEmpty() && IsStatName(Stat) && C.self.id != PlayerHandle && !ActorOf(C.self)) return 0;
 			if (!Verb.IsEmpty() && IsStatName(Stat))
 				return StatFunction(S, C.self.id == PlayerHandle ? nullptr : ActorOf(C.self), Verb, Stat, Args.size() ? ArgNumber(Args, 0) : 0.0);
 		}
@@ -770,6 +774,52 @@ UAshReferenceComponent* UAshScriptSubsystem::RefOf(uint64 Handle) const
 {
 	const TWeakObjectPtr<UAshReferenceComponent>* R = RefByHandle.Find(Handle);
 	return R ? R->Get() : nullptr;
+}
+
+UAshReferenceComponent* UAshScriptSubsystem::Offstage(const FString& BaseId)
+{
+	const UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>();
+	const ash::esm::BaseObject* Base = Db ? Db->findBase(TCHAR_TO_UTF8(*BaseId)) : nullptr;
+	if (!Base || !State) return nullptr;
+	if (Placed.IsEmpty())
+	{
+		const auto Index = [this](const ash::esm::MergedCell& Cell, const FString& Name)
+		{
+			for (const ash::esm::PlacedRef& P : Cell.refs)
+			{
+				const FString Id = ToF(ash::esm::toLowerAscii(P.ref.baseId));
+				if (!Placed.Contains(Id)) Placed.Add(Id, MakeTuple(Name, int32(P.ref.refNum), int32(P.ref.lockLevel.value_or(0))));
+			}
+		};
+		for (const auto& [Name, Cell] : Db->interiors()) Index(Cell, ToF(Cell.header.name));
+		for (const auto& [At, Cell] : Db->exteriors()) Index(Cell, FString::Printf(TEXT("%d,%d"), At.first, At.second));
+	}
+	FString Cell;
+	int32 RefNum = 0, Lock = 0;
+	// One a script has moved or made comes before where it was placed.
+	for (const auto& [Key, P] : State->Moved)
+		if (P.BaseId.Equals(BaseId, ESearchCase::IgnoreCase)) { Cell = P.Origin; RefNum = P.RefNum; break; }
+	if (Cell.IsEmpty())
+	{
+		const TTuple<FString, int32, int32>* At = Placed.Find(BaseId.ToLower());
+		if (!At) return nullptr;
+		Cell = At->Get<0>();
+		RefNum = At->Get<1>();
+		Lock = At->Get<2>();
+	}
+	const FString Key = FString::Printf(TEXT("%s#%d#%s"), *Cell, RefNum, *BaseId.ToLower());
+	TObjectPtr<UAshReferenceComponent>& C = OffstageRefs.FindOrAdd(Key);
+	if (!C)
+	{
+		C = NewObject<UAshReferenceComponent>(this);
+		C->BaseId = FName(*BaseId.ToLower());
+		if (!Base->script.empty()) C->Script = FName(*ToF(ash::esm::toLowerAscii(Base->script)));
+		C->Cell = Cell;
+		C->RefNum = RefNum;
+		C->LockLevel = FMath::Clamp(Lock, 0, 100);
+	}
+	C->Recall(*State);
+	return C;
 }
 
 ash::script::Locals* UAshScriptSubsystem::LocalsOf(UAshReferenceComponent* R)

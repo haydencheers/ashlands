@@ -101,6 +101,7 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 			if (UAshWanderComponent* Wc = Me->FindComponentByClass<UAshWanderComponent>()) Wc->Resume();
 		}
 		else if (Me) Me->Destroy();  // it is somewhere else now
+		else if (bHere) FAshCellBuilder::Spawn(W, Key, P);  // brought here from elsewhere
 		UE_LOG(LogAshWorldFn, Display, TEXT("Moved %s to %s"), *P.BaseId, *P.Cell);
 	};
 

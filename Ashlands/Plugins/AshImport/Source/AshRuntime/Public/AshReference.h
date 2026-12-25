@@ -37,6 +37,8 @@ public:
 	bool IsDisabled() const { return bDisabled; }
 	// Enable / Disable: hidden, no collision, no tick of its behaviour components; remembered for the game.
 	void SetDisabled(bool bInDisabled);
+	// For a stand-in that never begins play: the disabled state the game remembers.
+	void Recall(const class UAshReferenceState& State);
 
 protected:
 	virtual void BeginPlay() override;

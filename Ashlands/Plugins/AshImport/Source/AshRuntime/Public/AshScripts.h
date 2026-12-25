@@ -92,6 +92,10 @@ private:
 	friend class FAshUnrealHost;
 	uint64 HandleOf(UAshReferenceComponent* R);
 	UAshReferenceComponent* RefOf(uint64 Handle) const;
+	// A reference in a place that is not loaded: an actorless stand-in with the same key, so that what a script does to
+	// it (enable, move, lock, give, set its variables) is waiting when the place is next built. Null if no such thing
+	// is placed anywhere.
+	UAshReferenceComponent* Offstage(const FString& BaseId);
 	ash::script::Locals* LocalsOf(UAshReferenceComponent* R);
 	FString PlayerCellName() const;
 	void LogStats() const;
@@ -108,6 +112,9 @@ private:
 	TSet<FName> ActivatingScripts;                            // scripts that mention OnActivate
 	TMap<FString, uint64> HandleByKey;
 	TMap<uint64, TWeakObjectPtr<UAshReferenceComponent>> RefByHandle;
+	UPROPERTY() TMap<FString, TObjectPtr<UAshReferenceComponent>> OffstageRefs;  // by key
+	// The first placement of every record, built on first use: base id -> cell, reference number, lock level.
+	TMap<FString, TTuple<FString, int32, int32>> Placed;
 	uint64 NextHandle = 2;                                    // 1 is the player
 	TSet<uint64> PendingActivation, ActivationThisFrame, ActivationAsked;
 	void DefaultActivate(UAshReferenceComponent* R);

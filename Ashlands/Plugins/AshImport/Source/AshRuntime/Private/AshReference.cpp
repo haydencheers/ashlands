@@ -36,8 +36,17 @@ void UAshReferenceComponent::EndPlay(EEndPlayReason::Type Reason)
 void UAshReferenceComponent::SetDisabled(bool bInDisabled)
 {
 	bDisabled = bInDisabled;
-	if (UAshReferenceState* S = UAshReferenceState::Get(this)) S->Disabled.Add(Key(), bDisabled);
+	UAshReferenceState* S = UAshReferenceState::Get(this);
+	if (!S)  // an off-stage stand-in is in no world
+		if (const UGameInstance* GI = GetTypedOuter<UGameInstance>()) S = GI->GetSubsystem<UAshReferenceState>();
+	if (S) S->Disabled.Add(Key(), bDisabled);
 	ApplyDisabled();
+}
+
+void UAshReferenceComponent::Recall(const UAshReferenceState& State)
+{
+	const bool* D = State.Disabled.Find(Key());
+	bDisabled = D && *D;
 }
 
 void UAshReferenceComponent::ApplyDisabled()

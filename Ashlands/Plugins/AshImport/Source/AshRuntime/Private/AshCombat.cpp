@@ -67,6 +67,40 @@ public:
 	float Flash = 0;
 	int32 Bounty = 0;
 	FString Ready, Effects, Stealth;  // what is in hand, what magic is on one, whether one is seen
+	bool bCrosshair = true;      // not while a menu is open
+
+	// The crosshair, and under it an arc that empties from both ends as the enemy loses health.
+	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& G, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 Layer,
+		const FWidgetStyle& Style, bool bEnabled) const override
+	{
+		Layer = SCompoundWidget::OnPaint(Args, G, Cull, Out, Layer, Style, bEnabled) + 1;
+		if (!bCrosshair) return Layer;
+		const FVector2f Mid = FVector2f(G.GetLocalSize()) * 0.5f;
+		const auto Line = [&](TArray<FVector2f> Points, const FLinearColor& C, float Thick, int32 At)
+		{
+			FSlateDrawElement::MakeLines(Out, At, G.ToPaintGeometry(), MoveTemp(Points), ESlateDrawEffect::None, C, true, Thick);
+		};
+		for (const FVector2f Dir : {FVector2f(1, 0), FVector2f(-1, 0), FVector2f(0, 1), FVector2f(0, -1)})
+		{
+			Line({Mid + Dir * 3.f, Mid + Dir * 9.f}, FLinearColor(0, 0, 0, 0.6f), 3.5f, Layer);
+			Line({Mid + Dir * 3.5f, Mid + Dir * 8.5f}, FLinearColor(0.92f, 0.9f, 0.82f, 0.9f), 1.5f, Layer + 1);
+		}
+		if (Enemy < 0.f) return Layer + 1;
+		// Angles from straight down, in degrees.
+		const auto Arc = [&](float Half)
+		{
+			TArray<FVector2f> P;
+			for (int32 I = 0; I <= 32; ++I)
+			{
+				const float A = FMath::DegreesToRadians(Half * (I / 16.f - 1.f));
+				P.Add(Mid + FVector2f(FMath::Sin(A), FMath::Cos(A)) * 42.f);
+			}
+			return P;
+		};
+		Line(Arc(62.f), FLinearColor(0.02f, 0.02f, 0.02f, 0.65f), 8.f, Layer + 2);
+		if (Enemy > 0.f) Line(Arc(60.f * Enemy), FLinearColor(0.8f, 0.07f, 0.04f, 0.95f), 5.f, Layer + 3);
+		return Layer + 3;
+	}
 
 	void Construct(const FArguments&)
 	{
@@ -114,12 +148,12 @@ public:
 				SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 10)).ColorAndOpacity(FLinearColor(0.75f, 0.85f, 1.f))
 				.ShadowOffset(FVector2D(1, 1)).Text_Lambda([this]() { return FText::FromString(Effects); })
 			]
-			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(FMargin(0, 90.f, 0, 0))
+			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(FMargin(0, 130.f, 0, 0))
 			[
 				SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 10)).ColorAndOpacity(FLinearColor(0.8f, 0.8f, 0.7f))
 				.ShadowOffset(FVector2D(1, 1)).Text_Lambda([this]() { return FText::FromString(Stealth); })
 			]
-			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(FMargin(0, 76.f, 0, 0))
+			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(FMargin(0, 100.f, 0, 0))
 			[
 				SNew(SVerticalBox).Visibility_Lambda([this]() { return Enemy >= 0 ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
@@ -127,8 +161,6 @@ public:
 					SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 12)).ColorAndOpacity(FLinearColor(0.9f, 0.85f, 0.75f))
 					.Text_Lambda([this]() { return FText::FromString(EnemyName); })
 				]
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
-				[Bar(TAttribute<TOptional<float>>::CreateLambda([this]() { return TOptional<float>(FMath::Max(0.f, Enemy)); }), FLinearColor(0.75f, 0.08f, 0.05f))]
 			]
 		];
 	}
@@ -1011,6 +1043,25 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 		Hud->Fatigue = S.maxFatigue > 0.f ? FMath::Clamp(S.fatigue / S.maxFatigue, 0.f, 1.f) : 0.f;
 		Hud->Flash = HitFlash;
 		Hud->Bounty = Bounty;
+		// What the crosshair rests on shows its health while it is fighting or hurt.
+		const UAshScriptSubsystem* Menus = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+		Hud->bCrosshair = !bPlayerDead && !(Menus && Menus->IsMenuMode());
+		UWorld* AimWorld = GetGameInstance()->GetWorld();
+		if (APlayerController* PC = AimWorld ? AimWorld->GetFirstPlayerController() : nullptr)
+		{
+			FVector Eye;
+			FRotator Look;
+			PC->GetPlayerViewPoint(Eye, Look);
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(AshAim), false, PC->GetPawn());
+			FHitResult Aim;
+			if (AimWorld->LineTraceSingleByChannel(Aim, Eye, Eye + Look.Vector() * 1500.f, ECC_Pawn, Q) && Aim.GetActor())
+				if (UAshCombatComponent* At = Aim.GetActor()->FindComponentByClass<UAshCombatComponent>();
+					At && !At->IsDead() && (At->IsFighting() || At->Health() < At->MaxHealth()))
+				{
+					LastEnemy = At;
+					EnemyBarTime = FMath::Max(EnemyBarTime, 0.3f);
+				}
+		}
 		// Refreshed a few times a second: the lists take a little work.
 		if ((HudTextIn -= DeltaTime) <= 0.f)
 		{

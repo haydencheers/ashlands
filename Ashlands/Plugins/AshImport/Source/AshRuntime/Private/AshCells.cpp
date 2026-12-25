@@ -5,6 +5,8 @@
 #include "AshActors.h"
 
 #include "AshAssets.h"
+#include "AshCharacter.h"
+#include "ash/items/Items.h"
 #include "AshAmbience.h"
 #include "AshDoors.h"
 #include "AshReference.h"
@@ -62,6 +64,25 @@ constexpr float kCellsGreyGain = 18.f;
 
 FAshCellBuilder::FStats GCellStats;
 bool GPlacingExtras = false;
+
+// What a placed levelled list holds: rolled for the player's level the first time, then remembered (null: nothing).
+const ash::esm::BaseObject* CellsRolled(const UWorld* World, const ash::esm::WorldDatabase& Db, const FString& CellName, int32 RefNum,
+	const ash::esm::BaseObject& List)
+{
+	UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	UAshReferenceState* State = GI ? GI->GetSubsystem<UAshReferenceState>() : nullptr;
+	if (!State) return nullptr;
+	const FString Key = FString::Printf(TEXT("%s#%d"), *CellName, RefNum);
+	const FString* Had = State->Rolls.Find(Key);
+	if (!Had)
+	{
+		UAshCharacterSubsystem* Ch = GI->GetSubsystem<UAshCharacterSubsystem>();
+		ash::items::Rng Rng(uint64(FPlatformTime::Cycles64()) ^ uint64(GetTypeHash(Key)));
+		const std::string Pick = ash::items::pickLeveled(Db, List, Ch ? Ch->Pc().level : 1, Rng);
+		Had = &State->Rolls.Add(Key, FString(UTF8_TO_TCHAR(Pick.c_str())));
+	}
+	return Had->IsEmpty() ? nullptr : Db.findBase(TCHAR_TO_UTF8(**Had));
+}
 
 // Gone from where its record put it: deleted, or moved by a script.
 bool CellsGone(const UWorld* World, const FString& CellName, const ash::esm::CellRef& Ref)
@@ -474,14 +495,14 @@ void FAshCellBuilder::PlaceRefs(UWorld* World, const ash::esm::MergedCell& Cell,
 		ash::esm::CellRef Ref = P.ref;
 		const ash::esm::BaseObject* Base = Db.findBase(Ref.baseId);
 		if (!Base) { ++GCellStats.Skipped; continue; }
-		if (CellsGone(World, CellName, Ref)) continue;
-		// A placed leveled item is whatever its list holds.
-		if (Base->type == BaseType::LeveledItem)
+		// A placed levelled list is rolled for the player's level, and stays what it came up with.
+		if (Base->type == BaseType::LeveledItem || Base->type == BaseType::LeveledCreature)
 		{
-			Base = ash::esm::resolveLeveledItem(Db, *Base);
+			Base = CellsRolled(World, Db, CellName, int32(Ref.refNum), *Base);
 			if (!Base) { ++GCellStats.Skipped; continue; }
 			Ref.baseId = Base->id;
 		}
+		if (CellsGone(World, CellName, Ref)) continue;
 		// Actors are spawned after the cell's scenery (below), so they have ground to stand on. Body parts and unknown
 		// types place nothing.
 		if (Base->type == BaseType::Npc || Base->type == BaseType::Creature || Base->type == BaseType::LeveledCreature) continue;
@@ -534,10 +555,17 @@ void FAshCellBuilder::PlaceRefs(UWorld* World, const ash::esm::MergedCell& Cell,
 	}
 	for (const ash::esm::PlacedRef& P : Cell.refs)
 	{
-		if (CellsGone(World, CellName, P.ref)) continue;
-		const ash::esm::BaseObject* Base = Db.findBase(P.ref.baseId);
+		ash::esm::CellRef Ref = P.ref;
+		const ash::esm::BaseObject* Base = Db.findBase(Ref.baseId);
 		if (!Base || (Base->type != BaseType::Npc && Base->type != BaseType::Creature && Base->type != BaseType::LeveledCreature)) continue;
-		if (AActor* A = AshSpawnActor(World, P.ref, *Base, Cell.header, CellName))
+		if (Base->type == BaseType::LeveledCreature)
+		{
+			Base = CellsRolled(World, Db, CellName, int32(Ref.refNum), *Base);
+			if (!Base) continue;  // nothing this time
+			Ref.baseId = Base->id;
+		}
+		if (CellsGone(World, CellName, Ref)) continue;
+		if (AActor* A = AshSpawnActor(World, Ref, *Base, Cell.header, CellName))
 		{
 			Out.Add(A);
 			++GCellStats.Actors;

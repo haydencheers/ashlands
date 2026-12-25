@@ -52,7 +52,7 @@ static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinu
 namespace
 {
 constexpr uint32 kSaveMagic = 0x56534841;  // "AHSV"
-constexpr int32 kSaveVersion = 14;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats. 2 and on are read
+constexpr int32 kSaveVersion = 15;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls. 2 and on are read
 constexpr int32 kSaveAutosaveSlots = 3;
 constexpr float kSaveDoorGapSeconds = 60.f;  // no door autosave sooner than this after the last one
 
@@ -155,6 +155,7 @@ struct FAshSaveData
 	TMap<FString, int32> Reactions;
 	TMap<FString, TArray<uint8>> RegionChances;
 	TMap<FString, TMap<FString, float>> StatChanges;
+	TMap<FString, FString> Rolls;
 	TMap<FString, float> Scale;
 	int32 NextRefNum = 0x7000000;
 
@@ -204,6 +205,7 @@ struct FAshSaveData
 		if (Version >= 8) A << QuickKeys;
 		if (Version >= 10) A << AttributeChange;
 		if (Version >= 14) A << StatChanges;
+		if (Version >= 15) A << Rolls;
 		if (Version >= 11) A << Companions;
 		if (Version >= 12) A << DiedAt;
 		if (Version < 13 && A.IsLoading())
@@ -443,6 +445,7 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 	D.Reactions = R.Reactions;
 	D.RegionChances = R.RegionChances;
 	D.StatChanges = R.StatChanges;
+	D.Rolls = R.Rolls;
 
 	UAshInventorySubsystem& Inv = *GI->GetSubsystem<UAshInventorySubsystem>();
 	D.Items = SaveStacks(Inv.Player);
@@ -588,6 +591,7 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	R.Reactions = D.Reactions;
 	R.RegionChances = D.RegionChances;
 	R.StatChanges = D.StatChanges;
+	R.Rolls = D.Rolls;
 
 	UAshScriptSubsystem& S = *GI->GetSubsystem<UAshScriptSubsystem>();
 	S.Globals.clear();

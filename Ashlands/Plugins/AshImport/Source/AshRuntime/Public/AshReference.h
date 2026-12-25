@@ -98,6 +98,7 @@ public:
 	// Combat (M5): actors killed (they stay dead) and the health of wounded ones, by reference key.
 	TSet<FString> Dead;
 	TMap<FString, float> Health;
+	TMap<FString, FString> Rolls;  // what a placed levelled list came up with, by cell#refnum (empty: nothing)
 	// Stats scripts have changed on actors (fight, flee, an attribute ...), by reference key and then stat name.
 	TMap<FString, TMap<FString, float>> StatChanges;
 	TMap<FString, float> DiedAt;  // game hours since the first day, for those who come back

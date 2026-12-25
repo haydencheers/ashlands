@@ -276,6 +276,15 @@ void UAshMagicSubsystem::Apply(const FString& Key, FState& State, float DeltaTim
 		Mine.magicka = FMath::Min(Mine.magicka + P.magickaToCaster, Mine.maxMagicka);
 		Mine.fatigue = FMath::Min(Mine.fatigue + P.fatigueToCaster, Mine.maxFatigue);
 	}
+	// And a creature that absorbs from the player gains what it takes.
+	if (!Actor && State.HurtBy.IsValid() && (P.healthToCaster > 0.f || P.magickaToCaster > 0.f || P.fatigueToCaster > 0.f))
+		if (UAshCombatComponent* Taker = State.HurtBy->FindComponentByClass<UAshCombatComponent>(); Taker && !Taker->IsDead())
+		{
+			ash::combat::Stats& Theirs = Taker->GetStats();
+			Theirs.health = FMath::Min(Theirs.health + P.healthToCaster, Theirs.maxHealth);
+			Theirs.magicka = FMath::Min(Theirs.magicka + P.magickaToCaster, Theirs.maxMagicka);
+			Theirs.fatigue = FMath::Min(Theirs.fatigue + P.fatigueToCaster, Theirs.maxFatigue);
+		}
 	if (P.health < 0.f)
 	{
 		if (!Actor) Cb->HurtPlayer(-P.health);
@@ -774,6 +783,14 @@ void UAshMagicSubsystem::Strike(AActor* Victim, const FString& WeaponId)
 	Affect(Victim, En->effects, ash::magic::kRangeTarget, Source);
 }
 
+void UAshMagicSubsystem::StrikePlayer(AActor* From, const FString& WeaponId)
+{
+	const ash::esm::EnchantmentData* En = EnchantmentOf(WeaponId);
+	if (!En || En->type != kEnchantStrike) return;  // theirs never run dry (I)
+	LandOnPlayer(En->effects, ash::magic::kRangeTouch, WeaponId.ToLower(), From);
+	LandOnPlayer(En->effects, ash::magic::kRangeTarget, WeaponId.ToLower(), From);
+}
+
 // ---- Actors casting ----
 
 const ash::esm::SpellData* UAshMagicSubsystem::ChooseSpell(UAshCombatComponent* Caster, float Distance) const
@@ -1139,6 +1156,7 @@ bool UAshMagicSubsystem::Turned(const std::vector<ash::esm::MagicEffect>& Effect
 void UAshMagicSubsystem::LandOnPlayer(const std::vector<ash::esm::MagicEffect>& Effects, int32 Range, const FString& Source, AActor* Caster)
 {
 	if (Turned(Effects, Range, Source, nullptr, Caster)) return;
+	StateOf(nullptr).HurtBy = Caster;
 	StateOf(nullptr).Effects.add(MgS(Source), Effects, Range, [this] { return Random(); });
 	const UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
 	if (!Inv) return;

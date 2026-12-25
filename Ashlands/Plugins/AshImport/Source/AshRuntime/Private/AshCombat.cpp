@@ -330,6 +330,9 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 	// Sanctuary: with no to-hit roll it takes the edge off a blow instead (half its magnitude, in percent).
 	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
 		Final *= 1.f - FMath::Clamp(Mg->Total(ash::magic::fx::Sanctuary, bToPlayer ? nullptr : To->FindComponentByClass<UAshReferenceComponent>()) / 200.f, 0.f, 0.75f);
+	// Fortify Attack, likewise, adds to it.
+	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
+		Final *= 1.f + FMath::Max(0.f, Mg->Total(117, From == ThePlayer(W) ? nullptr : From ? From->FindComponentByClass<UAshReferenceComponent>() : nullptr)) / 200.f;
 	// Ghosts, daedra and the like: only an enchanted weapon, or one marked for it, bites fully.
 	const bool bSpecial = Weapon && ((Weapon->item && !Weapon->item->enchantment.empty()) || (Weapon->weapon && (Weapon->weapon->flags & 1)));
 	if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>(); Mg && !bToPlayer && !bSpecial && Final > 0.f && (Weapon || From == ThePlayer(W)))
@@ -346,6 +349,8 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 	{
 		if (Armor.Num() && Damage > 0.f) AshWear::Damage(GetGameInstance(), Armor[FMath::RandHelper(Armor.Num())], Damage * 0.5f);
 		PlayerTakeHit(From, Final, FatigueDamage);
+		if (From && Weapon)
+			if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>()) Mg->StrikePlayer(From, UTF8_TO_TCHAR(Weapon->id.c_str()));
 		return;
 	}
 	if (From == ThePlayer(W) && Weapon) AshWear::Damage(GetGameInstance(), UTF8_TO_TCHAR(Weapon->id.c_str()), 1.f);
@@ -363,6 +368,10 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 	}
 	// Attacking someone who was not fighting the player is assault (crime: §10.12).
 	if (bFromPlayer && !Victim->IsFighting() && !Victim->bCreature) CommitCrime(uint8(ash::combat::Crime::Assault), To);
+	if (bFromPlayer && Weapon)
+		if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
+			Mg->Strike(To, UTF8_TO_TCHAR(Weapon->id.c_str()));
+	if (Victim->IsDead()) return;
 	const bool bKilled = Victim->TakeHit(From, Final, FatigueDamage, bKnockdown);
 	if (bFromPlayer)
 	{
@@ -376,8 +385,6 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 		// Practice (spec/rules.md): the weapon skill on a hit, the armour skills when hit.
 		if (UAshCharacterSubsystem* C = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>(); C && D)
 			C->Practice(ash::combat::weaponSkill(Weapon), 0);
-		if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>(); Mg && Weapon && !bKilled)
-			Mg->Strike(To, UTF8_TO_TCHAR(Weapon->id.c_str()));
 	}
 	if (bKilled && bFromPlayer && !Victim->bCreature && !Victim->AttackedPlayerFirst()) CommitCrime(uint8(ash::combat::Crime::Murder), To);
 }

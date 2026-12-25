@@ -74,6 +74,8 @@ public:
 	bool IsScroll(const FString& ItemId) const;
 	float ChargeLeft(const FString& ItemId) const;
 	void Strike(AActor* Victim, const FString& WeaponId);
+	// Another's enchanted weapon or arrow landing on the player.
+	void StrikePlayer(AActor* From, const FString& WeaponId);
 	// A blow from a diseased creature or person may pass it on.
 	void CatchDisease(const AActor* From);
 	// Whether the player suffers from a disease of this kind (ash::magic::kDisease, kBlight), or from corprus.

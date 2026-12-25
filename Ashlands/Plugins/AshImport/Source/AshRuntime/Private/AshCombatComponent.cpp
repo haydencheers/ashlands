@@ -152,17 +152,20 @@ const FString& UAshCombatComponent::WeaponId()
 	if (bWeaponChosen) return Weapon;
 	bWeaponChosen = true;
 	if (bCreature || !Ref) return Weapon;
-	// The best melee weapon the actor carries (by maximum damage of its best attack, I).
+	// The melee weapon that does most in this actor's hands: its best attack, weighed by the skill with it (I).
 	UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(this);
 	const ash::esm::WorldDatabase* D = CombatDb(this);
 	if (!Inv || !D) return Weapon;
+	BuildStats();
 	float Best = 0.f;
 	for (const ash::items::ItemStack& S : Inv->InventoryOf(Ref).stacks())
 	{
 		const ash::esm::BaseObject* W = D->findItem(S.id);
 		if (!W || !W->weapon || ash::combat::isRanged(W)) continue;
 		const ash::esm::WeaponData& WD = *W->weapon;
-		const float M = float(FMath::Max3(WD.chop[1], WD.slash[1], WD.thrust[1]));
+		const int32 Skill = ash::combat::weaponSkill(W);
+		const float Practised = Stats.IsValid() && Skill >= 0 && Skill < ash::character::kSkillCount ? float(Stats->skills[Skill]) : 50.f;
+		const float M = float(FMath::Max3(WD.chop[1], WD.slash[1], WD.thrust[1])) * (0.5f + Practised / 100.f);
 		if (M > Best) { Best = M; Weapon = CombatUtf8(S.id); }
 	}
 	return Weapon;
@@ -196,7 +199,8 @@ bool UAshCombatComponent::RangedChoice(FString& OutLauncher, FString& OutAmmo)
 
 void UAshCombatComponent::DrinkWhenHurt()
 {
-	if (bDrank || bCreature || !Ref || !Stats.IsValid() || Stats->health > 0.35f * Stats->maxHealth) return;
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now < NextDrink || bCreature || !Ref || !Stats.IsValid() || Stats->health > 0.35f * Stats->maxHealth) return;
 	UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(this);
 	UAshMagicSubsystem* Mg = UAshMagicSubsystem::Get(this);
 	const ash::esm::WorldDatabase* D = CombatDb(this);
@@ -209,7 +213,7 @@ void UAshCombatComponent::DrinkWhenHurt()
 		for (const ash::esm::MagicEffect& E : B->potion->effects) bHeals |= E.effect == 75;  // Restore Health
 		if (!bHeals) continue;
 		const std::string Id = Stack.id;
-		bDrank = true;
+		NextDrink = Now + 6.0;  // one at a time, while they last
 		Mg->ActorDrinks(Ref, B->potion->effects, CombatUtf8(Id));
 		Inv->InventoryOf(Ref).remove(Id, 1);
 		UE_LOG(LogAshCombat, Display, TEXT("%s drinks %s"), *GetOwner()->GetActorNameOrLabel(), *CombatUtf8(Id));
@@ -329,7 +333,7 @@ void UAshCombatComponent::Rally()
 
 void UAshCombatComponent::StopCombat()
 {
-	bDrank = false;
+	NextDrink = 0.0;
 	if (bDead || State == EState::Peace) return;
 	UE_LOG(LogAshCombat, Display, TEXT("%s stops fighting"), *GetOwner()->GetActorNameOrLabel());
 	State = EState::Peace;
@@ -549,6 +553,10 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	// Menus, conversations and message boxes stop the fight, as they stop time in the original.
 	if (const UAshScriptSubsystem* Sc = UAshScriptSubsystem::Get(this); Sc && Sc->IsMenuMode()) return;
 
+	// Fatigue comes back whether fighting or not.
+	if (Stats.IsValid())
+		Stats->fatigue = FMath::Min(Stats->maxFatigue, Stats->fatigue + ash::combat::fatigueRegenPerSecond(*Stats) * DeltaTime);
+
 	if (State == EState::Peace)
 	{
 		// Hostile creatures and NPCs (AIDT Fight high enough, I) go for the player on sight.
@@ -559,9 +567,6 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		if (Dist < SightRange && CS->WouldAttackPlayer(*Stats, Dist) && CS->Notices(Owner) && CanSee(P)) StartCombat(P);
 		return;
 	}
-
-	if (Stats.IsValid())
-		Stats->fatigue = FMath::Min(Stats->maxFatigue, Stats->fatigue + ash::combat::fatigueRegenPerSecond(*Stats) * DeltaTime);
 
 	AActor* T = Target.Get();
 	const bool bTargetGone = !T || (CS && T == PlayerPawn(GetWorld()) && CS->IsPlayerDead())

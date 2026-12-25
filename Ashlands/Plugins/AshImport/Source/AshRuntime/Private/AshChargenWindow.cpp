@@ -1,4 +1,5 @@
 #include "AshChargenWindow.h"
+#include "AshGamepad.h"
 
 #include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
@@ -84,7 +85,9 @@ void SAshChargenWindow::Construct(const FArguments& InArgs)
 				[SNew(SBox).MinDesiredWidth(110.f).HAlign(HAlign_Center)[SAssignNew(SexLabel, STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 14)).ColorAndOpacity(CgText)]]
 			];
 	}
-	Buttons->AddSlot().AutoWidth()[CgButtonWidget(TEXT("OK"), [this]() { Accept(); })];
+	if (AshPad::Active() && Menu != EAshChargenMenu::Name)
+		Buttons->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 12, 0)[CgLabel(Menu == EAshChargenMenu::Review ? TEXT("") : TEXT("or A again"), CgDim, 13)];
+	Buttons->AddSlot().AutoWidth()[CgButtonWidget(AshPad::Active() ? TEXT("OK  (X)") : TEXT("OK"), [this]() { Accept(); })];
 	Body->AddSlot().AutoHeight().Padding(0, 12, 0, 0)[Buttons];
 
 	const bool bSmall = Menu == EAshChargenMenu::Name;
@@ -139,6 +142,8 @@ void SAshChargenWindow::Refresh()
 void SAshChargenWindow::Select(int32 Index)
 {
 	if (!Choices.IsValidIndex(Index)) return;
+	// On the controller, A on the row already chosen goes on.
+	if (AshPad::Active() && Choices[Index].Id == Selected) { Accept(); return; }
 	Selected = Choices[Index].Id;
 	Refresh();
 }
@@ -162,7 +167,8 @@ TSharedPtr<SWidget> SAshChargenWindow::FocusTarget() const
 
 FReply SAshChargenWindow::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key)
 {
-	if (Key.GetKey() == EKeys::Enter) { Accept(); return FReply::Handled(); }
+	// Enter, or X on the controller (which arrives as E).
+	if (Key.GetKey() == EKeys::Enter || (Key.GetKey() == EKeys::E && Menu != EAshChargenMenu::Name)) { Accept(); return FReply::Handled(); }
 	if (Menu != EAshChargenMenu::Name && Choices.Num() && (Key.GetKey() == EKeys::Down || Key.GetKey() == EKeys::Up))
 	{
 		const int32 Cur = Choices.IndexOfByPredicate([this](const FChoice& C) { return C.Id == Selected; });

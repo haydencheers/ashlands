@@ -142,6 +142,8 @@ private:
 	float EnemyBarTime = 0.f;
 	TWeakObjectPtr<UAshCombatComponent> LastEnemy;
 	TWeakObjectPtr<AActor> Arresting; // the guard coming to arrest the player
+	FVector ArrestFrom = FVector::ZeroVector;  // where he set out from
+	void ReleaseArrest();             // he stops following and goes back
 	float ArrestScan = 0.f;
 	bool bArrestSpoken = false;       // the arresting guard has opened the conversation
 	bool bResisting = false;          // the player chose to resist: no more talk until the bounty is gone

@@ -1,4 +1,5 @@
 #include "AshDialogueWindow.h"
+#include "AshGamepad.h"
 
 #include "Framework/Text/SlateHyperlinkRun.h"
 #include "Styling/CoreStyle.h"
@@ -60,6 +61,19 @@ FString SAshDialogueWindow::EscapeMarkup(const FString& S)
 	return S.Replace(TEXT("&"), TEXT("&amp;")).Replace(TEXT("<"), TEXT("&lt;")).Replace(TEXT(">"), TEXT("&gt;")).Replace(TEXT("\""), TEXT("&quot;"));
 }
 
+void SAshDialogueWindow::Tick(const FGeometry& Geometry, const double Now, const float Delta)
+{
+	SCompoundWidget::Tick(Geometry, Now, Delta);
+	if (!Lines.IsValid()) return;
+	if (ToEnd > 0) { --ToEnd; Lines->ScrollToEnd(); }
+	// The right stick reads back and forth.
+	if (const float Stick = float(AshPad::RightStick().Y); Stick != 0.f)
+	{
+		ToEnd = 0;
+		Lines->SetScrollOffset(FMath::Clamp(Lines->GetScrollOffset() - Stick * 600.f * Delta, 0.f, Lines->GetScrollOffsetOfEnd()));
+	}
+}
+
 void SAshDialogueWindow::Construct(const FArguments& InArgs)
 {
 	OnTopic = InArgs._OnTopic;
@@ -102,7 +116,7 @@ void SAshDialogueWindow::Construct(const FArguments& InArgs)
 							.HAlign(HAlign_Center)
 							.ButtonColorAndOpacity(ButtonColour)
 							.OnClicked_Lambda([this]() { OnGoodbye.ExecuteIfBound(); return FReply::Handled(); })
-							[DlgLabel(TEXT("Goodbye"), DlgGold)]
+							[DlgLabel(AshPad::Active() ? TEXT("Goodbye  (B)") : TEXT("Goodbye"), DlgGold)]
 						]
 					]
 				]
@@ -139,12 +153,14 @@ void SAshDialogueWindow::AddLine(const FString& HeadingText, const FString& Text
 	];
 	Lines->AddSlot()[Box];
 	Lines->ScrollToEnd();
+	ToEnd = 3;
 }
 
 void SAshDialogueWindow::AddNote(const FString& Text)
 {
 	Lines->AddSlot().Padding(0, 2, 0, 6)[DlgLabel(Text, NoteGreen)];
 	Lines->ScrollToEnd();
+	ToEnd = 3;
 }
 
 void SAshDialogueWindow::SetTopics(const TArray<FString>& Topics)

@@ -1,4 +1,5 @@
 #include "AshInventoryWindow.h"
+#include "AshGamepad.h"
 #include "AshQuickKeys.h"
 
 #include "Styling/CoreStyle.h"
@@ -46,6 +47,7 @@ void SAshInventoryWindow::Construct(const FArguments& InArgs)
 	OnDrop = InArgs._OnDrop;
 	OnGive = InArgs._OnGive;
 	OnTakeAll = InArgs._OnTakeAll;
+	if (InArgs._Corpse) OnDispose = InArgs._OnDispose;
 	OnClose = InArgs._OnClose;
 	bContainer = !InArgs._ContainerName.IsEmpty();
 
@@ -66,7 +68,7 @@ void SAshInventoryWindow::Construct(const FArguments& InArgs)
 		Buttons->AddSlot().AutoWidth().Padding(0, 0, 8, 0)
 		[
 			SNew(SButton).ButtonColorAndOpacity(InvButton).OnClicked_Lambda([this]() { OnTakeAll.ExecuteIfBound(); return FReply::Handled(); })
-			[InvLabel(TEXT("Take All"), InvText)]
+			[InvLabel(AshPad::Active() ? TEXT("Take All  (X)") : TEXT("Take All  (E)"), InvText)]
 		];
 	if (InArgs._Corpse)
 	{
@@ -74,13 +76,13 @@ void SAshInventoryWindow::Construct(const FArguments& InArgs)
 		Buttons->AddSlot().AutoWidth().Padding(0, 0, 8, 0)
 		[
 			SNew(SButton).ButtonColorAndOpacity(InvButton).OnClicked_Lambda([Dispose]() { Dispose.ExecuteIfBound(); return FReply::Handled(); })
-			[InvLabel(TEXT("Dispose of Body"), InvText)]
+			[InvLabel(AshPad::Active() ? TEXT("Dispose of Body  (LB)") : TEXT("Dispose of Body"), InvText)]
 		];
 	}
 	Buttons->AddSlot().AutoWidth()
 	[
 		SNew(SButton).ButtonColorAndOpacity(InvButton).OnClicked_Lambda([this]() { OnClose.ExecuteIfBound(); return FReply::Handled(); })
-		[InvLabel(TEXT("Close"), InvText)]
+		[InvLabel(AshPad::Active() ? TEXT("Close  (B)") : TEXT("Close"), InvText)]
 	];
 
 	ChildSlot.HAlign(HAlign_Center).VAlign(VAlign_Center)
@@ -151,8 +153,16 @@ FReply SAshInventoryWindow::OnKeyDown(const FGeometry& Geometry, const FKeyEvent
 		return FReply::Handled();
 	}
 	if (Key.GetKey() == EKeys::I || Key.GetKey() == EKeys::Escape || Key.GetKey() == EKeys::Tab) { OnClose.ExecuteIfBound(); return FReply::Handled(); }
+	if (Key.GetKey() == EKeys::Gamepad_LeftShoulder && OnDispose.IsBound()) { const FSimpleDelegate Do = OnDispose; Do.Execute(); return FReply::Handled(); }
 	if (Key.GetKey() == EKeys::E && bContainer) { OnTakeAll.ExecuteIfBound(); return FReply::Handled(); }
 	return SCompoundWidget::OnKeyDown(Geometry, Key);
+}
+
+void SAshBookWindow::Tick(const FGeometry& Geometry, const double Now, const float Delta)
+{
+	SCompoundWidget::Tick(Geometry, Now, Delta);
+	if (const float Stick = float(AshPad::RightStick().Y); Stick != 0.f && Page.IsValid())
+		Page->SetScrollOffset(FMath::Clamp(Page->GetScrollOffset() - Stick * 600.f * Delta, 0.f, Page->GetScrollOffsetOfEnd()));
 }
 
 FString SAshBookWindow::PlainText(const FString& Markup)
@@ -196,12 +206,12 @@ void SAshBookWindow::Construct(const FArguments& InArgs)
 		Buttons->AddSlot().AutoWidth().Padding(0, 0, 8, 0)
 		[
 			SNew(SButton).ButtonColorAndOpacity(InvButton).OnClicked_Lambda([this]() { OnTake.ExecuteIfBound(); return FReply::Handled(); })
-			[SNew(SBox).MinDesiredWidth(80.f).HAlign(HAlign_Center)[InvLabel(TEXT("Take"), InvText)]]
+			[SNew(SBox).MinDesiredWidth(80.f).HAlign(HAlign_Center)[InvLabel(AshPad::Active() ? TEXT("Take  (X)") : TEXT("Take"), InvText)]]
 		];
 	Buttons->AddSlot().AutoWidth()
 	[
 		SNew(SButton).ButtonColorAndOpacity(InvButton).OnClicked_Lambda([this]() { OnClose.ExecuteIfBound(); return FReply::Handled(); })
-		[SNew(SBox).MinDesiredWidth(80.f).HAlign(HAlign_Center)[InvLabel(TEXT("Close"), InvText)]]
+		[SNew(SBox).MinDesiredWidth(80.f).HAlign(HAlign_Center)[InvLabel(AshPad::Active() ? TEXT("Close  (B)") : TEXT("Close"), InvText)]]
 	];
 	ChildSlot.HAlign(HAlign_Center).VAlign(VAlign_Center)
 	[
@@ -213,7 +223,7 @@ void SAshBookWindow::Construct(const FArguments& InArgs)
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 12)[InvLabel(InArgs._Title, Ink, 19)]
 				+ SVerticalBox::Slot().FillHeight(1.f)
 				[
-					SNew(SScrollBox) + SScrollBox::Slot()
+					SAssignNew(Page, SScrollBox) + SScrollBox::Slot()
 					[
 						SNew(STextBlock).Text(FText::FromString(InArgs._Text)).AutoWrapText(true)
 						.Font(FCoreStyle::GetDefaultFontStyle("Regular", 15)).ColorAndOpacity(Ink)

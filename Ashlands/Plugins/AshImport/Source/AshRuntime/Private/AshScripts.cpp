@@ -530,6 +530,12 @@ public:
 			return 0;
 		}
 		if (Fn == functionId("DontSaveObject")) return 0;
+		if (Fn == functionId("Fall"))
+		{
+			if (AActor* A = ActorOf(C.self))
+				if (UAshWanderComponent* Wc = A->FindComponentByClass<UAshWanderComponent>()) Wc->StartFall();
+			return 0;
+		}
 		if (Fn == functionId("SetHello") || Fn == functionId("ModHello")) return 0;  // greeting distance: no AI greetings yet (later)
 		if (Fn == functionId("EnableVanityMode") || Fn == functionId("DisableVanityMode")) return 0;  // no idle third-person camera
 		// Character creation (M4): the opening scripts open each menu and wait for MenuMode to drop.
@@ -1029,19 +1035,28 @@ UAshReferenceComponent* UAshScriptSubsystem::FindActivationTarget(APlayerControl
 	const FVector Fwd = Rot.Vector();
 	UAshReferenceComponent* Best = nullptr;
 	float BestScore = 0.f;
+	const FVector End = Eye + Fwd * Reach;
 	for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
 	{
 		UAshReferenceComponent* R = *It;
 		if (R->GetWorld() != PC->GetWorld() || R->IsDisabled() || R->Cell.StartsWith(TEXT("carried:")) || !(HandlesActivation(R) || CanTalk(R) || IsTakeable(R) || IsDeadActor(R))) continue;
 		FVector Origin, Extent;
 		R->GetOwner()->GetActorBounds(true, Origin, Extent);
-		const FVector To = FBox(Origin - Extent, Origin + Extent).GetClosestPointTo(Eye) - Eye;
-		const float Dist = float(To.Size());
-		if (Dist > Reach) continue;
-		const float Facing = Dist < 1.f ? 1.f : float(FVector::DotProduct(To / Dist, Fwd));
-		if (Facing < 0.5f) continue;
-		const float Score = Facing - Dist / Reach;
-		if (!Best || Score > BestScore) { Best = R; BestScore = Score; }
+		if (Extent.IsNearlyZero()) R->GetOwner()->GetActorBounds(false, Origin, Extent);
+		// The crosshair has to be on it (a little leeway for small things; more for a body lying flat).
+		const FBox Box = FBox(Origin - Extent, Origin + Extent).ExpandBy(IsDeadActor(R) ? 25.f : 6.f);
+		FVector Hit = Eye, Normal;
+		float Time = 0.f;
+		if (!Box.IsInside(Eye) && !FMath::LineExtentBoxIntersection(Box, Eye, End, FVector::ZeroVector, Hit, Normal, Time)) continue;
+		const float Dist = float(FVector::Dist(Eye, Hit));
+		// Not through walls.
+		FHitResult Wall;
+		FCollisionQueryParams Query(NAME_None, true, PC->GetPawn());
+		Query.AddIgnoredActor(R->GetOwner());
+		if (PC->GetWorld()->LineTraceSingleByChannel(Wall, Eye, Hit, ECC_Visibility, Query) && Wall.Distance < Dist - 20.f) continue;
+		// Of several along the line, the nearest; then the smallest (the cup on the table, not the table).
+		const float Score = Dist + float(Extent.GetMax()) * 0.2f;
+		if (!Best || Score < BestScore) { Best = R; BestScore = Score; }
 	}
 	return Best;
 }

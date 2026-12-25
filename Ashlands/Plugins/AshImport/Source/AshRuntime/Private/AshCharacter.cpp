@@ -1,4 +1,5 @@
 #include "AshCharacter.h"
+#include "ash/magic/Magic.h"
 #include "AshListWindow.h"
 #include "AshGamepad.h"
 #include "AshMagic.h"
@@ -186,7 +187,23 @@ TArray<FString> UAshCharacterSubsystem::DetailsFor(EAshChargenMenu Menu, const F
 		for (const std::string& S : Spells)
 		{
 			const auto* Sp = D->findSpell(S);
-			L.Add(Sp && !Sp->name.empty() ? CStr(Sp->name) : CStr(S));
+			const FString Named = Sp && !Sp->name.empty() ? CStr(Sp->name) : CStr(S);
+			if (!Sp) { L.Add(Named); continue; }
+			// What it is, then what it does.
+			const bool bAlways = Sp->type == ash::magic::kAbility, bPower = Sp->type == ash::magic::kPower;
+			L.Add(Named + (bAlways ? TEXT("  (always in effect)") : bPower ? TEXT("  (power: once a day)") : Sp->type == ash::magic::kSpell ? TEXT("  (spell)") : TEXT("  (affliction)")));
+			for (const ash::esm::MagicEffect& E : Sp->effects)
+			{
+				FString Line = UTF8_TO_TCHAR(ash::magic::effectName(E.effect));
+				if (E.attribute >= 0) Line = Line.Replace(TEXT("Attribute"), UTF8_TO_TCHAR(attributeName(E.attribute)));
+				if (E.skill >= 0) Line = Line.Replace(TEXT("Skill"), UTF8_TO_TCHAR(skillName(E.skill)));
+				if (E.effect == 84) Line += FString::Printf(TEXT(": +%.1f x Intelligence"), E.magnitudeMax / 10.f);
+				else if (E.magnitudeMax > 0) Line += E.magnitudeMin == E.magnitudeMax ? FString::Printf(TEXT(" %d"), E.magnitudeMax) : FString::Printf(TEXT(" %d-%d"), E.magnitudeMin, E.magnitudeMax);
+				if (!bAlways && E.duration > 1) Line += FString::Printf(TEXT(" for %d s"), E.duration);
+				if (E.range == ash::magic::kRangeTouch) Line += TEXT(" on touch");
+				else if (E.range == ash::magic::kRangeTarget) Line += TEXT(" on a target");
+				L.Add(TEXT("  ") + Line);
+			}
 		}
 	};
 	if (Menu == EAshChargenMenu::Race)

@@ -102,7 +102,7 @@ public:
 			Bar(Min.X - 3, Min.Y, 3, Max.Y - Min.Y);
 			Bar(Max.X, Min.Y, 3, Max.Y - Min.Y);
 		}
-		const FString Hint = TEXT("D-pad: move    A: select    B: back    X: take / take all    Y: drop    LB/RB: journal page    Right stick: set quick key");
+		const FString Hint = TEXT("D-pad: move    A: select    B: back    X: take / take all    Y: drop    LB/RB: journal page    Right stick: read / set quick key");
 		const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Regular", 12);
 		const double Width = FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Hint, Font).X;
 		FSlateDrawElement::MakeBox(Out, Layer, G.ToPaintGeometry(FVector2f(float(Width + 20), 24.f), FSlateLayoutTransform(FVector2f(float((Size.X - Width) / 2 - 10), float(Size.Y - 32)))),

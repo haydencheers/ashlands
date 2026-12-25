@@ -1,4 +1,5 @@
 #include "AshJournalWindow.h"
+#include "AshGamepad.h"
 
 #include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
@@ -74,7 +75,7 @@ void SAshJournalWindow::Construct(const FArguments& InArgs)
 						SNew(SButton)
 						.ButtonColorAndOpacity(JrnTab)
 						.OnClicked_Lambda([this]() { OnClose.ExecuteIfBound(); return FReply::Handled(); })
-						[JrnLabel(TEXT("Close"), JrnPaper, 14)]
+						[JrnLabel(AshPad::Active() ? TEXT("Close  (B)") : TEXT("Close"), JrnPaper, 14)]
 					]
 				]
 				+ SVerticalBox::Slot().FillHeight(1.f)

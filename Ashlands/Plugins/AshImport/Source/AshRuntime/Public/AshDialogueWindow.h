@@ -25,6 +25,7 @@ public:
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
+	virtual void Tick(const FGeometry& Geometry, const double Now, const float Delta) override;
 
 	struct FLink { int32 Begin = 0, End = 0; FString Topic; };  // character offsets into Text
 	// A line of the conversation: a heading (the topic asked; empty for a greeting) and the text with its links.
@@ -51,4 +52,5 @@ private:
 	TSharedPtr<SVerticalBox> ChoiceBox;
 	TArray<FString> CurrentTopics;
 	bool bGoodbyeOnly = false;
+	int32 ToEnd = 0;  // frames left in which to stay at the newest line (its height is known only once laid out)
 };

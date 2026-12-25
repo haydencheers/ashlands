@@ -50,6 +50,7 @@ private:
 	void Fill(SVerticalBox& Box, const TArray<FRow>& Rows, const FOnRow& OnClick);
 	FOnRow OnTake, OnGive;
 	FSimpleDelegate OnTakeAll, OnClose;
+	FSimpleDelegate OnDispose;  // set when the container is a body
 	bool bContainer = false;
 	TSharedPtr<SVerticalBox> ContainerBox, PlayerBox;
 	TSharedPtr<STextBlock> Footer;
@@ -71,9 +72,11 @@ public:
 	void Construct(const FArguments& InArgs);
 	virtual bool SupportsKeyboardFocus() const override { return true; }
 	virtual FReply OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key) override;
+	virtual void Tick(const FGeometry& Geometry, const double Now, const float Delta) override;
 	// BOOK TEXT markup to plain text: <BR> and <P> break lines, other tags (FONT, DIV, IMG) are dropped (I).
 	static FString PlainText(const FString& Markup);
 private:
 	FSimpleDelegate OnTake, OnClose;
 	bool bCanTake = false;
+	TSharedPtr<class SScrollBox> Page;
 };

@@ -347,3 +347,17 @@ Run `.\launch-test.ps1`, then choose New game on the main menu: it starts on the
 - Options: voice volume, subtitles, full screen, brightness.
 - Use a repair hammer: you pick what to mend. Rest offers 1 to 24 hours.
 - Open a body: "Dispose of Body". Plants and full containers refuse things.
+
+## Play-test fixes (25 Dec)
+
+Retest with the controller:
+- Race, class and birthsign menus: A on the highlighted row again, or X, goes on.
+- Window buttons now show their controller button (X, B, LB). Containers: X takes all; LB disposes of a body.
+- Right stick scrolls a conversation and a book.
+- Steal something in the census office before you have your papers: the guard should not stay on you.
+- Activation needs the crosshair on the thing, within about 2.5 m.
+- Birthsigns and races list what each power does.
+- Doors outside name the place.
+- The prison ship stays at the dock (our choice; the original removes it).
+- The falling wizard near Seyda Neen falls (the script function Fall was missing).
+- Water: the sea now jumps to follow you far less often. Flicker not reproduced here, so please watch for it.

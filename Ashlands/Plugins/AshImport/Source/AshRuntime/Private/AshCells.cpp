@@ -223,7 +223,11 @@ void AddDoor(AActor* A, const ash::esm::WorldDatabase& Db, const ash::esm::CellR
 		if (D.cell.empty())
 		{
 			C->DestGrid = FIntPoint(FMath::FloorToInt(D.pos[0] / ash::esm::kCellSize), FMath::FloorToInt(D.pos[1] / ash::esm::kCellSize));
-			C->DestCellName = FString::Printf(TEXT("exterior %d,%d"), C->DestGrid.X, C->DestGrid.Y);
+			// By the place's name, else its region's (the sea and the far wilds have neither).
+			const ash::esm::MergedCell* Out = Db.findExterior(C->DestGrid.X, C->DestGrid.Y);
+			const ash::esm::Region* Region = Out ? Db.findRegion(Out->header.region) : nullptr;
+			C->DestCellName = Out && !Out->header.name.empty() ? CellsFromUtf8(Out->header.name)
+				: Region && !Region->name.empty() ? CellsFromUtf8(Region->name) : FString(TEXT("outside"));
 		}
 		else
 		{

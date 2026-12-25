@@ -61,6 +61,8 @@ public:
 	int32 PackageCode() const { return int32(Package); }
 	// Back to its own behaviour after a fight (the combat component paused it): idle, then the package or wandering.
 	void Resume();
+	// The script function Fall: drops as soon as nothing holds him up; a long drop kills.
+	void StartFall();
 	// Plays an idle group (2..9) once, if the skeleton has it.
 	void PlayIdle(int32 Group);
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") float EscortWaitDistance = 600.f;  // cm: wait for the escorted beyond this (I)
@@ -84,6 +86,9 @@ private:
 	FVector Home = FVector::ZeroVector;
 	FVector Target = FVector::ZeroVector;
 	float FootOffset = 0.f;   // actor origin height above the ground, measured at start
+	bool bFalling = false;
+	float FallSpeed = 0.f, FallFrom = 0.f, FallWait = 0.f;
+	void Fall(float DeltaTime);
 	float Timer = 0.f;        // Idle: until the next decision; Variant: until the variant ends
 	float StuckTime = 0.f;
 	UObject* Playing = nullptr;

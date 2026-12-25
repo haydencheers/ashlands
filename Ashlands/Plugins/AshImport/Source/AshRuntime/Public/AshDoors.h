@@ -88,7 +88,7 @@ public:
 	// Where a door travel will put the player once the level has loaded, if one is under way.
 	bool GetPendingArrival(FVector& Out) const { Out = ArrivalLocation; return bPendingArrival; }
 
-	UPROPERTY(EditAnywhere, Category = "Ash|Door") float Reach = 300.f;  // cm from the player's view
+	UPROPERTY(EditAnywhere, Category = "Ash|Door") float Reach = 250.f;  // cm from the player's view
 	UPROPERTY(EditAnywhere, Category = "Ash|Door") float FadeSeconds = 0.25f;
 
 private:

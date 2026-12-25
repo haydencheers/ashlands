@@ -134,7 +134,8 @@ void AAshWorldStreamer::Tick(float DeltaTime)
 	UpdateDistantStatics();
 	BeginPlayOfLoadedCells();
 	// The sea is one plane that follows the player, snapped to its texture repeat (1024 units) so it does not swim.
-	if (Water)
+	// It jumps only now and then: every move smears a frame (the renderer reads it as motion).
+	if (Water && FVector::Dist2D(Water->GetActorLocation(), P) > 16.0 * 1024.0 * UnitScale)
 	{
 		const double Step = 1024.0 * UnitScale;
 		Water->SetActorLocation(FVector(FMath::RoundToDouble(P.X / Step) * Step, FMath::RoundToDouble(P.Y / Step) * Step, Water->GetActorLocation().Z));

@@ -252,7 +252,11 @@ UAshDoorComponent* UAshTravelSubsystem::FindDoor(APlayerController* PC, bool bAn
 		const float Dist = float(To.Size());
 		if (Dist > Reach) continue;
 		const float Facing = Dist < 1.f ? 1.f : float(FVector::DotProduct(To / Dist, Fwd));
-		if (!bAnyDirection && Facing < 0.5f) continue;  // within about 60 degrees of the view direction
+		// The crosshair has to be on the door.
+		FVector On, Normal;
+		float Time = 0.f;
+		const FBox Box = FBox(Origin - Extent, Origin + Extent).ExpandBy(6.f);
+		if (!bAnyDirection && !Box.IsInside(Eye) && !FMath::LineExtentBoxIntersection(Box, Eye, Eye + Fwd * Reach, FVector::ZeroVector, On, Normal, Time)) continue;
 		const float Score = Facing - Dist / Reach;
 		if (!Best || Score > BestScore) { Best = D; BestScore = Score; }
 	}

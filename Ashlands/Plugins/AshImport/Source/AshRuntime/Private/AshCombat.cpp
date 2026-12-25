@@ -947,9 +947,18 @@ void UAshCombatSubsystem::GoToJail()
 		M->Show(FString::Printf(TEXT("You have served %d day%s in jail."), Days, Days == 1 ? TEXT("") : TEXT("s")));
 }
 
+void UAshCombatSubsystem::ReleaseArrest()
+{
+	AActor* G = Arresting.Get();
+	Arresting.Reset();
+	UAshCombatComponent* GC = G ? G->FindComponentByClass<UAshCombatComponent>() : nullptr;
+	if (!G || (GC && (GC->IsDead() || GC->IsFighting()))) return;
+	if (UAshWanderComponent* Wc = G->FindComponentByClass<UAshWanderComponent>(); Wc && Wc->PackageCode() == 3) Wc->AiTravel(ArrestFrom);
+}
+
 void UAshCombatSubsystem::ScanForArrest(float DeltaTime)
 {
-	if (Bounty <= 0 || bPlayerDead) { Arresting.Reset(); bArrestSpoken = bResisting = false; return; }
+	if (Bounty <= 0 || bPlayerDead) { ReleaseArrest(); bArrestSpoken = bResisting = false; return; }
 	if (bResisting) return;
 	UWorld* W = GetGameInstance()->GetWorld();
 	APawn* P = ThePlayer(W);
@@ -963,7 +972,7 @@ void UAshCombatSubsystem::ScanForArrest(float DeltaTime)
 		const AActor* Spoke = Arresting.Get();
 		const UAshCombatComponent* SC = Spoke ? Spoke->FindComponentByClass<UAshCombatComponent>() : nullptr;
 		if (SC && SC->IsFighting() && SC->GetTarget() == P) bResisting = true;
-		Arresting.Reset();
+		ReleaseArrest();
 		ArrestScan = 10.f;
 		return;
 	}
@@ -983,6 +992,7 @@ void UAshCombatSubsystem::ScanForArrest(float DeltaTime)
 			if (Bounty >= 5000 && D < 2000.f && Notices(C->GetOwner())) { C->StartCombat(P); continue; }
 			if (D < Nearest) { Nearest = D; Arresting = C->GetOwner(); }
 		}
+		if (Arresting.IsValid()) ArrestFrom = Arresting->GetActorLocation();
 		if (Arresting.IsValid()) UE_LOG(LogAshFight, Display, TEXT("%s comes to arrest the player (%.0f cm, bounty %d)"), *Arresting->GetActorNameOrLabel(), Nearest, Bounty);
 	}
 	AActor* G = Arresting.Get();

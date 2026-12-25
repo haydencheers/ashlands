@@ -1,4 +1,5 @@
 #include "AshWanderComponent.h"
+#include "AshCombatComponent.h"
 #include "AshCompanions.h"
 #include "AshDoors.h"
 #include "AshScripts.h"
@@ -92,6 +93,38 @@ bool UAshWanderComponent::StartWalk()
 	return true;
 }
 
+void UAshWanderComponent::StartFall()
+{
+	if (bFalling || !Mesh) return;
+	bFalling = true;
+	FallSpeed = FallWait = 0.f;
+	FallFrom = float(GetOwner()->GetActorLocation().Z);
+	SetComponentTickEnabled(true);
+}
+
+void UAshWanderComponent::Fall(float DeltaTime)
+{
+	AActor* Owner = GetOwner();
+	const FVector At = Owner->GetActorLocation();
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(AshFall), false, Owner);
+	if (!GetWorld()->LineTraceSingleByChannel(Hit, At + FVector(0, 0, 20), At - FVector(0, 0, 30000.f), ECC_Visibility, Params)) return;
+	const float Ground = float(Hit.ImpactPoint.Z) + FootOffset;
+	if (FallSpeed == 0.f && At.Z - Ground < 20.f)
+	{
+		// Still held up (the script takes the platform away a moment later).
+		if ((FallWait += DeltaTime) > 10.f) bFalling = false;
+		return;
+	}
+	FallSpeed = FMath::Min(FallSpeed + 980.f * DeltaTime, 2500.f);
+	const float Z = FMath::Max(Ground, float(At.Z) - FallSpeed * DeltaTime);
+	Owner->SetActorLocation(FVector(At.X, At.Y, Z));
+	if (Z > Ground) return;
+	bFalling = false;
+	UE_LOG(LogAshWander, Display, TEXT("%s fell %.0f cm"), *Owner->GetActorNameOrLabel(), FallFrom - Z);
+	if (UAshCombatComponent* Body = Owner->FindComponentByClass<UAshCombatComponent>(); Body && FallFrom - Z > 1200.f) Body->Kill();
+}
+
 TOptional<float> UAshWanderComponent::GroundBelow(const FVector& At) const
 {
 	FHitResult Hit;
@@ -106,6 +139,7 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	AActor* Owner = GetOwner();
 	if (!Owner || !Mesh) return;
+	if (bFalling) { Fall(DeltaTime); return; }
 	// Nobody walks while a menu or conversation is up.
 	if (State == EState::Walk)
 		if (const UAshScriptSubsystem* Sc = UAshScriptSubsystem::Get(this); Sc && Sc->IsMenuMode()) return;

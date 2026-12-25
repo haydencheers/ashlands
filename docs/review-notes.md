@@ -36,7 +36,7 @@ Hold the right mouse button with a weapon or fists ready to block. With a bow or
 3. Try a thrown weapon and a crossbow.
 4. Attack someone in a shop and run upstairs: they should follow.
 5. Run from a fight round a building outdoors: they should find the way round.
-6. Fight a mage (Balmora, Guild of Mages, Estirdalin casts Frostbite). NPCs have no casting visuals of their own.
+6. Fight a mage (Balmora, Guild of Mages, Estirdalin casts Frostbite). Spells burst into sparks of their colour, with the school's sound (no casting animation yet).
 7. Badly hurt a timid townsperson: they should run.
 8. Escort and follow quests: check the companion keeps up through doorways and over bridges.
 

@@ -35,6 +35,15 @@ struct FAshBolt
 	FString Source;
 };
 
+USTRUCT()
+struct FAshSpark
+{
+	GENERATED_BODY()
+	UPROPERTY() TObjectPtr<AActor> Actor;
+	FVector Velocity = FVector::ZeroVector;
+	float Age = 0.f;
+};
+
 UCLASS()
 class ASHRUNTIME_API UAshMagicSubsystem : public UGameInstanceSubsystem, public FTickableGameObject
 {
@@ -110,12 +119,16 @@ private:
 	void Touch(const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source);
 	void Launch(const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source, AActor* Caster = nullptr, const AActor* At = nullptr);
 	void Burst(const FVector& At, AActor* Hit, const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source);
+	// Light, sparks and the school's sound for the first effect of this range (Where unset: at the player).
+	void Flash(const FVector& At, const std::vector<ash::esm::MagicEffect>& Effects, int32 Range, bool bHit, class UAshReferenceComponent* Where = nullptr);
+	void TickSparks(float DeltaTime);
 	void Teleport(int32 Effect);
 	void UpdateMovement();
 	void Say(const FString& Text) const;
 
 	TMap<FString, FState> States;       // "player" or a reference key
 	UPROPERTY() TArray<FAshBolt> Bolts;
+	UPROPERTY() TArray<FAshSpark> Sparks;
 	FAshMagicMovement Move;
 	FString Selected;
 	TMap<FString, float> PowerUsedAt;   // game hours

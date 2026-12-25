@@ -207,6 +207,9 @@ void UAshMagicSubsystem::Clear()
 	for (const FAshBolt& B : Bolts)
 		if (B.Actor) B.Actor->Destroy();
 	Bolts.Reset();
+	for (const FAshSpark& S : Sparks)
+		if (IsValid(S.Actor)) S.Actor->Destroy();
+	Sparks.Reset();
 	Move = {};
 	PowerUsedAt.Reset();
 	ChargeUsed.Reset();
@@ -293,6 +296,7 @@ void UAshMagicSubsystem::Tick(float DeltaTime)
 	const FState* Mine = States.Find(kPlayerKey);
 	AshConjure::Update(GetGameInstance(), Mine ? Mine->Effects.list : kNone);
 
+	TickSparks(DeltaTime);
 	for (int32 I = Bolts.Num() - 1; I >= 0; --I)
 	{
 		FAshBolt& B = Bolts[I];
@@ -313,7 +317,10 @@ void UAshMagicSubsystem::Tick(float DeltaTime)
 			for (const ash::esm::MagicEffect& E : Done.Effects)
 				if (E.range == ash::magic::kRangeTarget) Area = FMath::Max(Area, int32(E.area));
 			if (Hit.GetActor() == PC->GetPawn() || FVector::Dist(PC->GetPawn()->GetActorLocation(), Hit.ImpactPoint) <= Area * kFootCm)
+			{
 				StateOf(nullptr).Effects.add(MgS(Done.Source), Done.Effects, ash::magic::kRangeTarget, [this] { return Random(); });
+				Flash(Hit.ImpactPoint, Done.Effects, ash::magic::kRangeTarget, true);
+			}
 		}
 		else if (bHit) Burst(Hit.ImpactPoint, Hit.GetActor(), Done.Effects, Done.Source);
 		Done.Actor->Destroy();
@@ -404,7 +411,10 @@ void UAshMagicSubsystem::Touch(const std::vector<ash::esm::MagicEffect>& Effects
 	FHitResult Hit;
 	const FCollisionQueryParams Q(TEXT("AshTouch"), false, PC->GetPawn());
 	if (W->SweepSingleByChannel(Hit, Eye, Eye + Look.Vector() * kTouchReach, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(20.f), Q))
+	{
 		Affect(Hit.GetActor(), Effects, ash::magic::kRangeTouch, Source);
+		Flash(Hit.ImpactPoint, Effects, ash::magic::kRangeTouch, true);
+	}
 }
 
 void UAshMagicSubsystem::Launch(const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source, AActor* Caster, const AActor* At)
@@ -422,7 +432,7 @@ void UAshMagicSubsystem::Launch(const std::vector<ash::esm::MagicEffect>& Effect
 		if (E.range == ash::magic::kRangeTarget && E.effect >= 0 && size_t(E.effect) < D->magicEffects().size())
 		{
 			const ash::esm::MagicEffectData& Info = D->magicEffects()[size_t(E.effect)];
-			Colour = FLinearColor(Info.red / 255.f, Info.green / 255.f, Info.blue / 255.f);
+			Colour = FLinearColor::FromSRGBColor(FColor(uint8(Info.red), uint8(Info.green), uint8(Info.blue)));
 			Speed = Info.speed > 0.f ? Info.speed : 1.f;
 			break;
 		}
@@ -438,7 +448,7 @@ void UAshMagicSubsystem::Launch(const std::vector<ash::esm::MagicEffect>& Effect
 	// An unlit engine material, so the bolt shows its school's colour in the dark.
 	if (UMaterialInterface* Unlit = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineDebugMaterials/LevelColorationUnlitMaterial.LevelColorationUnlitMaterial")))
 		Ball->SetMaterial(0, Unlit);
-	if (UMaterialInstanceDynamic* Mid = Ball->CreateAndSetMaterialInstanceDynamic(0)) Mid->SetVectorParameterValue(TEXT("Color"), Colour * 4.f);
+	if (UMaterialInstanceDynamic* Mid = Ball->CreateAndSetMaterialInstanceDynamic(0)) Mid->SetVectorParameterValue(TEXT("Color"), Colour * 1.5f);
 	UPointLightComponent* Glow = NewObject<UPointLightComponent>(A);
 	Glow->SetLightColor(Colour);
 	Glow->SetIntensity(3000.f);
@@ -478,6 +488,7 @@ void UAshMagicSubsystem::Burst(const FVector& At, AActor* Hit, const std::vector
 				Targets.Add(It->GetOwner());
 	}
 	for (AActor* T : Targets) Affect(T, Effects, ash::magic::kRangeTarget, Source);
+	Flash(At, Effects, ash::magic::kRangeTarget, true);
 }
 
 // ---- Teleports ----
@@ -607,6 +618,15 @@ void UAshMagicSubsystem::Deliver(const std::vector<ash::esm::MagicEffect>& Effec
 		bTarget |= E.range == ash::magic::kRangeTarget;
 	}
 	AffectSelf(Effects, Source);
+	// At the casting hand, a little ahead of the eyes.
+	if (const APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
+	{
+		FVector Eye;
+		FRotator Look;
+		PC->GetPlayerViewPoint(Eye, Look);
+		const FVector Hand = Eye + Look.Vector() * 90.f - FVector(0, 0, 30.f);
+		Flash(Hand, Effects, bTarget ? ash::magic::kRangeTarget : bTouch ? ash::magic::kRangeTouch : ash::magic::kRangeSelf, false);
+	}
 	if (bTouch) Touch(Effects, Source);
 	if (bTarget) Launch(Effects, Source);
 }
@@ -678,6 +698,7 @@ void UAshMagicSubsystem::ActorCast(UAshCombatComponent* Caster, const ash::esm::
 		bTouch |= E.range == ash::magic::kRangeTouch;
 		bTarget |= E.range == ash::magic::kRangeTarget;
 	}
+	Flash(Owner->GetActorLocation() + FVector(0, 0, 110.f), Spell.effects, bTarget ? ash::magic::kRangeTarget : bTouch ? ash::magic::kRangeTouch : ash::magic::kRangeSelf, false, R);
 	if (R) StateOf(R).Effects.add(Spell.id, Spell.effects, ash::magic::kRangeSelf, [this] { return Random(); });
 	const APlayerController* PC = Owner->GetWorld()->GetFirstPlayerController();
 	const bool bAtPlayer = PC && Target == PC->GetPawn();

@@ -44,7 +44,7 @@ In my console tests: following up and down Arrille's stairs, the player's bow, b
 casting Frostbite and one fleeing. Not tried: the right mouse button itself, crossbows, thrown weapons, outdoor paths
 over long distances, escort quests.
 
-Known gaps: NPCs do not open doors (they slip through when stuck), do not lead or follow you between cells, and use
+Known gaps: NPCs open unlocked swinging doors when they walk into them (not yet tried in play), and use
 a swinging animation where the original has a drawing one.
 
 ## Magic (2026-12-25)

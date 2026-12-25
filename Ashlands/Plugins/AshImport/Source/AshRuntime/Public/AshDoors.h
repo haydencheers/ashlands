@@ -45,6 +45,8 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 	bool IsLocked() const { return LockLevel > 0; }
 	bool IsOpen() const { return bOpen; }
+	// Someone walking has run into Hit: opens it if it is a shut swinging door with no lock, trap or script.
+	static bool OpenForWalker(AActor* Hit, const FVector& Walker);
 	// Swinging doors: start opening (away from Opener) or closing. Plays the open or close sound.
 	void Toggle(const FVector& Opener);
 	void SetLock(int32 Level);

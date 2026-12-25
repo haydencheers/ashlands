@@ -51,6 +51,21 @@ void UAshDoorComponent::BeginPlay()
 			if (const int32* Level = S->Locks.Find(R->Key())) LockLevel = *Level;
 }
 
+bool UAshDoorComponent::OpenForWalker(AActor* Hit, const FVector& Walker)
+{
+	UAshDoorComponent* D = Hit ? Hit->FindComponentByClass<UAshDoorComponent>() : nullptr;
+	if (!D || !D->bSwing || D->bOpen || D->IsLocked() || !D->TrapSpell.IsEmpty()) return false;
+	if (const UAshReferenceComponent* Ref = Hit->FindComponentByClass<UAshReferenceComponent>())
+	{
+		// The lock the player or a script has set since wins over the placed one.
+		const UAshReferenceState* State = UAshReferenceState::Get(Hit);
+		const int32* Now = State ? State->Locks.Find(Ref->Key()) : nullptr;
+		if (!Ref->Script.IsNone() || !Ref->TrapSpell.IsEmpty() || (Now && *Now > 0)) return false;
+	}
+	D->Toggle(Walker);
+	return true;
+}
+
 void UAshDoorComponent::Toggle(const FVector& Opener)
 {
 	AActor* A = GetOwner();

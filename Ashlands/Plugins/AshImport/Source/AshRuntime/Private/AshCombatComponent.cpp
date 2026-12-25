@@ -1,4 +1,5 @@
 #include "AshCombatComponent.h"
+#include "AshDoors.h"
 #include "AshSky.h"
 
 #include "AshCharacter.h"
@@ -579,6 +580,12 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	if (!bFootMeasured) { if (const TOptional<float> G0 = GroundBelow(Loc)) { FootOffset = float(Loc.Z) - *G0; bFootMeasured = true; } }
 	const TOptional<float> G = GroundBelow(FVector(Next.X, Next.Y, Loc.Z));
 	const float Ground = float(Loc.Z) - FootOffset;
+	// A shut door in the way is opened.
+	FHitResult Way;
+	const FVector Chest(Loc.X, Loc.Y, Ground + 60.f);
+	if (GetWorld()->LineTraceSingleByChannel(Way, Chest, Chest + Dir * 90.f, ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(AshChaseDoor), false, Owner))
+		&& UAshDoorComponent::OpenForWalker(Way.GetActor(), Loc))
+		return;
 	if (G && FMath::Abs(*G - Ground) < 60.f) Owner->SetActorLocation(FVector(Next.X, Next.Y, *G + FootOffset), true);
 	else Owner->SetActorLocation(FVector(Next.X, Next.Y, Loc.Z), true);
 }

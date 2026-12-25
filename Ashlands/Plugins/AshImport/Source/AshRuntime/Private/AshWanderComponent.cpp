@@ -1,5 +1,6 @@
 #include "AshWanderComponent.h"
 #include "AshCompanions.h"
+#include "AshDoors.h"
 #include "AshScripts.h"
 
 #include "AshActors.h"
@@ -188,6 +189,7 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	const FVector Eye(Loc.X, Loc.Y, Ground + 60.f);
 	const bool bWall = GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Dir * 60.f, ECC_Visibility, Params);
 	const TOptional<float> G = GroundBelow(FVector(Next.X, Next.Y, Ground + FootOffset));
+	if (bWall && UAshDoorComponent::OpenForWalker(Hit.GetActor(), Loc)) return;  // wait for it to swing
 	if (bWall || !G || FMath::Abs(*G - Ground) > 45.f || TooDeep(*G))
 	{
 		StuckTime += DeltaTime;

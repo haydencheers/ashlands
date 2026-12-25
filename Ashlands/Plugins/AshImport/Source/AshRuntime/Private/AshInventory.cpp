@@ -1,4 +1,5 @@
 #include "AshInventory.h"
+#include "AshWear.h"
 #include "AshServices.h"
 #include "AshQuickKeys.h"
 #include "AshLocks.h"
@@ -284,7 +285,10 @@ void UAshInventorySubsystem::Refresh()
 		// The player's equipped items say so.
 		if (&Inv == &Player)
 			for (auto& [Id, Row] : ById)
+			{
+				if (const float C = AshWear::Condition(GetGameInstance(), Id); C < 1.f) Row.Name += FString::Printf(TEXT("  %d%%"), FMath::RoundToInt(100.f * C));
 				if (IsEquipped(Id)) Row.Name += TEXT("  (equipped)");
+			}
 		TArray<SAshInventoryWindow::FRow> Out;
 		ById.GenerateValueArray(Out);
 		Out.Sort([](const SAshInventoryWindow::FRow& A, const SAshInventoryWindow::FRow& B) { return A.Name < B.Name; });
@@ -530,6 +534,12 @@ bool UAshInventorySubsystem::UseItem(const FString& Id)
 	if (!B) return false;
 	if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>(); Mg && Mg->IsScroll(Id)) return Mg->UseScroll(Id);
 	if (B->book) { OpenBookById(Id); return true; }
+	if (B->type == ash::esm::BaseType::RepairItem)
+	{
+		const bool bDone = AshWear::Repair(GetGameInstance(), Id);
+		Refresh();
+		return bDone;
+	}
 	if (B->apparatusType)
 	{
 		CloseWindow();

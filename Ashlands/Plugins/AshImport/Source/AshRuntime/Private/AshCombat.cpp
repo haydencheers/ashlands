@@ -1,4 +1,5 @@
 #include "AshCombat.h"
+#include "AshWear.h"
 #include "AshMagic.h"
 #include "UObject/UObjectIterator.h"
 
@@ -256,6 +257,14 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 	std::vector<std::string> Ids;
 	for (const FString& A : Armor) Ids.push_back(TCHAR_TO_UTF8(*A));
 	const float Rating = D ? ash::combat::armorRating(*D, Wearer, Ids) : 0.f;
+	// Worn armour is weaker (the average of the pieces).
+	float WornRating = Rating;
+	if (bToPlayer && Armor.Num())
+	{
+		float Sum = 0.f;
+		for (const FString& A : Armor) Sum += AshWear::Factor(GetGameInstance(), A);
+		WornRating = Rating * Sum / Armor.Num();
+	}
 	float Shield = 0.f;
 	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
 	{
@@ -263,14 +272,20 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 		const UAshReferenceComponent* VictimRef = bToPlayer ? nullptr : To->FindComponentByClass<UAshReferenceComponent>();
 		for (const int32 E : {fx::Shield, fx::FireShield, fx::LightningShield, fx::FrostShield}) Shield += Mg->Total(E, VictimRef);
 	}
-	float Final = Damage > 0.f ? ash::combat::applyArmor(Damage, Rating + Shield) : 0.f;
+	float Final = Damage > 0.f ? ash::combat::applyArmor(Damage, WornRating + Shield) : 0.f;
 	// Sanctuary: with no to-hit roll it takes the edge off a blow instead (half its magnitude, in percent).
 	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
 		Final *= 1.f - FMath::Clamp(Mg->Total(ash::magic::fx::Sanctuary, bToPlayer ? nullptr : To->FindComponentByClass<UAshReferenceComponent>()) / 200.f, 0.f, 0.75f);
 	Final = Blocked(From, To, Final, bKnockdown);
 	if (V) V->PlayEffect(RefOf(To), HitSound(D, Armor, !Weapon && Final <= 0.f));
 
-	if (bToPlayer) { PlayerTakeHit(From, Final, FatigueDamage); return; }
+	if (bToPlayer)
+	{
+		if (Armor.Num() && Damage > 0.f) AshWear::Damage(GetGameInstance(), Armor[FMath::RandHelper(Armor.Num())], Damage * 0.5f);
+		PlayerTakeHit(From, Final, FatigueDamage);
+		return;
+	}
+	if (From == ThePlayer(W) && Weapon) AshWear::Damage(GetGameInstance(), UTF8_TO_TCHAR(Weapon->id.c_str()), 1.f);
 
 	const bool bFromPlayer = From == ThePlayer(W);
 	if (bFromPlayer && bSneaking && !Victim->IsFighting() && !Notices(To))
@@ -633,7 +648,8 @@ void UAshCombatSubsystem::LandPlayerSwing()
 	const ash::combat::Hit H = ash::combat::meleeHit(PlayerStats(), Wp, ash::combat::AttackType(PendingType), PendingSwing);
 	UE_LOG(LogAshFight, Display, TEXT("Swing (%.2f, %s) hits %s: %.1f damage, %.1f fatigue"), PendingSwing,
 		PendingType == 0 ? TEXT("chop") : PendingType == 1 ? TEXT("slash") : TEXT("thrust"), *Best->GetOwner()->GetActorNameOrLabel(), H.damage, H.fatigueDamage);
-	DeliverHit(PC->GetPawn(), Best->GetOwner(), H.damage, H.fatigueDamage, H.knockdown, Wp);
+	const float Sharp = Wp ? AshWear::Factor(GetGameInstance(), UTF8_TO_TCHAR(Wp->id.c_str())) : 1.f;
+	DeliverHit(PC->GetPawn(), Best->GetOwner(), H.damage * Sharp, H.fatigueDamage, H.knockdown, Wp);
 }
 
 void UAshCombatSubsystem::UpdateViewWeapon(float DeltaTime)

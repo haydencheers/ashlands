@@ -67,6 +67,7 @@ public:
 	bool IsSwimming() const { return bSwimming; }
 	bool HasWater() const { return bHasWater; }
 	float GetWaterLevel() const { return WaterLevel; }
+	void SetWaterLevel(float Z) { WaterLevel = Z; }
 	// Test input (Ash.Move): forward/right in -1..1 for a number of seconds.
 	void SetScriptedMove(FVector2D Axes, float Seconds) { ScriptedAxes = Axes; ScriptedTime = Seconds; }
 

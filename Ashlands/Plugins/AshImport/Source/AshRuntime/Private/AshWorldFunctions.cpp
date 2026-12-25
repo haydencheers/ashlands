@@ -8,6 +8,7 @@
 #include "AshDoors.h"
 #include "AshInventory.h"
 #include "AshMagic.h"
+#include "AshPlayer.h"
 #include "AshReference.h"
 #include "AshScripts.h"
 #include "AshSky.h"
@@ -315,6 +316,45 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 	{
 		const UAshCombatSubsystem* Cb = UAshCombatSubsystem::Get(W);
 		Out = Cb && Cb->bSneaking ? 1 : 0;
+		return true;
+	}
+	if (Is(TEXT("GetDetected")))  // does this one notice whoever is named (in practice the player)
+	{
+		const UAshCombatSubsystem* Cb = UAshCombatSubsystem::Get(W);
+		Out = Cb && Self && Cb->Notices(Self->GetOwner()) ? 1 : 0;
+		return true;
+	}
+	// Touching: the player, or anyone, on or against this thing.
+	if (Is(TEXT("GetCollidingPC")) || Is(TEXT("GetStandingActor")) || Is(TEXT("GetCollidingActor")))
+	{
+		if (!Me) return true;
+		const FBox Box = Me->GetComponentsBoundingBox(true).ExpandBy(FVector(20, 20, 40));
+		const bool bAnyone = !Is(TEXT("GetCollidingPC"));
+		if (Player && Box.Intersect(Player->GetComponentsBoundingBox())) Out = 1;
+		for (TActorIterator<APawn> It(W); bAnyone && Out == 0 && It; ++It)
+			if (*It != Me && !It->IsHidden() && Box.Intersect(It->GetComponentsBoundingBox())) Out = 1;
+		return true;
+	}
+	if (Is(TEXT("GetWeaponType")))  // of the player's weapon; -1 bare handed
+	{
+		const UAshInventorySubsystem* Inv = GI->GetSubsystem<UAshInventorySubsystem>();
+		const ash::esm::BaseObject* B = Inv && !Inv->EquippedWeapon().IsEmpty() ? Db->findItem(WfStr(Inv->EquippedWeapon())) : nullptr;
+		Out = B && B->weapon ? double(B->weapon->type) : -1.0;
+		return true;
+	}
+	// The water of the place the player is in (scripts raise and drain it; not kept over a reload).
+	if (Is(TEXT("GetWaterLevel")) || Is(TEXT("SetWaterLevel")) || Is(TEXT("ModWaterLevel")))
+	{
+		for (TActorIterator<AActor> It(W); It; ++It)
+		{
+			if (!It->ActorHasTag(TEXT("AshWater"))) continue;
+			FVector At = It->GetActorLocation();
+			if (Is(TEXT("GetWaterLevel"))) { Out = At.Z / kScale; return true; }
+			At.Z = (Is(TEXT("ModWaterLevel")) ? At.Z / kScale + Num(0) : Num(0)) * kScale;
+			if (USceneComponent* Root = It->GetRootComponent()) Root->SetMobility(EComponentMobility::Movable);
+			It->SetActorLocation(At);
+			if (AAshPlayerCharacter* Swimmer = Cast<AAshPlayerCharacter>(Player)) Swimmer->SetWaterLevel(float(At.Z));
+		}
 		return true;
 	}
 	if (Is(TEXT("ShowMap"))) { State->MapMarks.Add(Text(0)); return true; }  // kept for the map screen

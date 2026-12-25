@@ -186,6 +186,29 @@ bool UAshCombatComponent::RangedChoice(FString& OutLauncher, FString& OutAmmo)
 	return false;
 }
 
+void UAshCombatComponent::DrinkWhenHurt()
+{
+	if (bDrank || bCreature || !Ref || !Stats.IsValid() || Stats->health > 0.35f * Stats->maxHealth) return;
+	UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(this);
+	UAshMagicSubsystem* Mg = UAshMagicSubsystem::Get(this);
+	const ash::esm::WorldDatabase* D = CombatDb(this);
+	if (!Inv || !Mg || !D) return;
+	for (const ash::items::ItemStack& Stack : Inv->InventoryOf(Ref).stacks())
+	{
+		const ash::esm::BaseObject* B = D->findItem(Stack.id);
+		if (!B || !B->potion || Stack.count <= 0) continue;
+		bool bHeals = false;
+		for (const ash::esm::MagicEffect& E : B->potion->effects) bHeals |= E.effect == 75;  // Restore Health
+		if (!bHeals) continue;
+		const std::string Id = Stack.id;
+		bDrank = true;
+		Mg->ActorDrinks(Ref, B->potion->effects, CombatUtf8(Id));
+		Inv->InventoryOf(Ref).remove(Id, 1);
+		UE_LOG(LogAshCombat, Display, TEXT("%s drinks %s"), *GetOwner()->GetActorNameOrLabel(), *CombatUtf8(Id));
+		return;
+	}
+}
+
 void UAshCombatComponent::ShowWeapon()
 {
 	if (WeaponMesh || !Mesh || bCreature) return;
@@ -296,6 +319,7 @@ void UAshCombatComponent::Rally()
 
 void UAshCombatComponent::StopCombat()
 {
+	bDrank = false;
 	if (bDead || State == EState::Peace) return;
 	UE_LOG(LogAshCombat, Display, TEXT("%s stops fighting"), *GetOwner()->GetActorNameOrLabel());
 	State = EState::Peace;
@@ -532,9 +556,13 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		|| (T->FindComponentByClass<UAshCombatComponent>() && T->FindComponentByClass<UAshCombatComponent>()->IsDead());
 	if (bTargetGone || FVector::Dist(T->GetActorLocation(), Owner->GetActorLocation()) > GiveUpRange) { StopCombat(); return; }
 
+	DrinkWhenHurt();
+
 	switch (State)
 	{
 		case EState::Stagger:
+			// Out of fatigue: knocked out, down until some comes back.
+			if (Stats.IsValid() && Stats->fatigue <= 0.f) return;
 			if ((Timer -= DeltaTime) <= 0.f) { State = EState::Chase; Playing = nullptr; }
 			return;
 		case EState::Windup:

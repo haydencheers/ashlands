@@ -79,6 +79,7 @@ public:
 	// Whether the player suffers from a disease of this kind (ash::magic::kDisease, kBlight), or from corprus.
 	bool HasDisease(int32 Kind) const;
 	bool HasCorprus() const;
+	void ActorDrinks(UAshReferenceComponent* Who, const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source);
 	// Charge carried items have spent, and a soul gem putting some back.
 	TArray<FString> SpentItems() const;
 	void Recharge(const FString& ItemId, float Amount);

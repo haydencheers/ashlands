@@ -1015,3 +1015,8 @@ void UAshMagicSubsystem::Recharge(const FString& ItemId, float Amount)
 	if (float* Used = ChargeUsed.Find(ItemId.ToLower()))
 		if ((*Used -= Amount) <= 0.f) ChargeUsed.Remove(ItemId.ToLower());
 }
+
+void UAshMagicSubsystem::ActorDrinks(UAshReferenceComponent* Who, const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source)
+{
+	StateOf(Who).Effects.add(MgS(Source), Effects, ash::magic::kRangeSelf, [this] { return Random(); });
+}

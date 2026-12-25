@@ -266,7 +266,8 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 	{
 		UAshInventorySubsystem* Inv = GI->GetSubsystem<UAshInventorySubsystem>();
 		if (!Inv || !Me || (!Self && !bPlayer)) return true;
-		const int32 Count = FMath::Min(Inv->InventoryOf(bPlayer ? nullptr : Self).remove(WfStr(Text(0)), int32(Num(1))), 20);
+		// At most twenty at once, and only what is placed leaves the inventory.
+		const int32 Count = Inv->InventoryOf(bPlayer ? nullptr : Self).remove(WfStr(Text(0)), FMath::Clamp(int32(Num(1)), 0, 20));
 		const FVector Feet = ToOriginal(Me->GetActorLocation() - FVector(0, 0, bPlayer ? 90 : 0) + Me->GetActorForwardVector() * 40.f);
 		for (int32 I = 0; I < Count; ++I) Make(Text(0), FAshCellBuilder::CellLabel(W, Feet, false), Feet, 0);
 		return true;

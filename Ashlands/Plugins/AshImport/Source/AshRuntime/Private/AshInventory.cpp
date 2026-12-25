@@ -1,4 +1,5 @@
 #include "AshInventory.h"
+#include "ash/script/Vm.h"
 #include "AshGamepad.h"
 #include "AshWear.h"
 #include "AshServices.h"
@@ -126,9 +127,9 @@ bool UAshInventorySubsystem::PickUp(UAshReferenceComponent* R)
 	const FString Id = R->BaseId.ToString();
 	ash::items::StackState State;
 	State.owner = InvUtf8(TheftOwner(R));
-	Player.add(InvUtf8(Id), 1, State);
+	Player.add(InvUtf8(Id), R->Count, State);
 	R->SetDisabled(true);
-	if (!State.owner.empty()) Stolen(Id, 1);
+	if (!State.owner.empty()) Stolen(Id, R->Count);
 	// A scripted item keeps running from the inventory (while its reference is loaded), and the engine tells it it
 	// arrived through its OnPCAdd variable (I: public scripting knowledge; scripts reset it themselves).
 	if (!R->Script.IsNone())
@@ -167,6 +168,7 @@ void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 	if (!GEngine || !GEngine->GameViewport) return;
 	TSharedRef<SAshInventoryWindow> W = SNew(SAshInventoryWindow)
 		.ContainerName(OpenHolderName)
+		.OnDrop(SAshInventoryWindow::FOnDrop::CreateLambda([this](const FString& Id, bool bAll) { DropFromPlayer(Id, bAll); }))
 		.OnBind(SAshInventoryWindow::FOnBind::CreateLambda([this](int32 Number, const FString& Id) { AshQuickKeys::Bind(GetGameInstance(), Number, Id); }))
 		.OnTake(SAshInventoryWindow::FOnRow::CreateLambda([this](const FString& Id) { Move(true, Id); }))
 		.OnGive(SAshInventoryWindow::FOnRow::CreateLambda([this](const FString& Id) { if (OpenHolder.IsValid()) Move(false, Id); else UseItem(Id); }))
@@ -612,4 +614,23 @@ static FAutoConsoleCommandWithWorldAndArgs GAshEquipCmd(TEXT("Ash.Equip"), TEXT(
 	{
 		UAshInventorySubsystem* I = UAshInventorySubsystem::Get(W);
 		if (I && Args.Num()) I->UseItem(FString::Join(Args, TEXT(" ")));
+	}));
+
+void UAshInventorySubsystem::DropFromPlayer(const FString& Id, bool bAll)
+{
+	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	const int32 Have = Player.count(InvUtf8(Id));
+	if (!S || !S->GetVm() || Have <= 0) return;
+	if (IsEquipped(Id)) Unequip(Id);
+	// The script function places them at the player's feet and remembers them in saves.
+	const FString Line = FString::Printf(TEXT("Player->Drop, \"%s\", %d"), *Id, bAll ? Have : 1);
+	S->GetVm()->runFragment(TCHAR_TO_UTF8(*Line), ash::script::RefHandle{1});
+	UE_LOG(LogAshInventory, Display, TEXT("Dropped %s; %d left"), *Id, Player.count(InvUtf8(Id)));
+	Refresh();
+}
+
+static FAutoConsoleCommandWithWorldAndArgs GAshDropCmd(TEXT("Ash.DropItem"), TEXT("Ash.DropItem <item id>: drop one (tests)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		if (UAshInventorySubsystem* I = UAshInventorySubsystem::Get(W); I && A.Num()) I->DropFromPlayer(FString::Join(A, TEXT(" ")), false);
 	}));

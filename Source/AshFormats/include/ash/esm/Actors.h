@@ -62,5 +62,7 @@ ASH_API const char* footstepSound(FootstepClass c, bool left);
 // level, the first such entry on ties; "chance none" is ignored (I: shows what the list can hold, as for a
 // level 1 player). Returns null when nothing resolves.
 ASH_API const BaseObject* resolveLeveledCreature(const WorldDatabase& db, const BaseObject& list);
+// The same for a placed leveled item list: the lowest-level entry, followed through nested lists.
+ASH_API const BaseObject* resolveLeveledItem(const WorldDatabase& db, const BaseObject& list);
 
 }  // namespace ash::esm

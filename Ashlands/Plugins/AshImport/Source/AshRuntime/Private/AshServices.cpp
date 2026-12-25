@@ -271,7 +271,8 @@ void UAshServicesSubsystem::ShowBarter()
 		const int32 Get = FMath::Min(Price(ItemValue(*Item, S.state), false), TheirGold);
 		const std::string Id = S.id;
 		const ash::items::StackState State = S.state;
-		Rows.Add({FString::Printf(TEXT("%s x%d  -  %d gold"), *ItemName(D, S.id), S.count, Get), 1, TheirGold > 0,
+		const bool bTheirs = !S.state.owner.empty() && With.IsValid() && SvF(S.state.owner).Equals(With->BaseId.ToString(), ESearchCase::IgnoreCase);
+		Rows.Add({FString::Printf(TEXT("%s x%d  -  %d gold%s"), *ItemName(D, S.id), S.count, Get, bTheirs ? TEXT("  (stolen from them)") : TEXT("")), 1, TheirGold > 0 && !bTheirs,
 			[this, Id, State, Get]()
 			{
 				UAshInventorySubsystem* I = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();

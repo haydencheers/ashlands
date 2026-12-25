@@ -39,6 +39,7 @@
 #include "Sound/SoundWave.h"
 
 #include "ash/esm/WorldDatabase.h"
+#include "ash/esm/Actors.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshCells, Log, All);
 
@@ -126,6 +127,7 @@ void AddReference(AActor* A, const ash::esm::CellRef& Ref, const ash::esm::BaseO
 	C->LockLevel = FMath::Clamp(Ref.lockLevel.value_or(0), 0, 100);
 	C->KeyId = CellsFromUtf8(Ref.key);
 	C->TrapSpell = CellsFromUtf8(Ref.trap);
+	C->Count = FMath::Max(1, FMath::Abs(Ref.count.value_or(1)));
 	if (!Ref.faction.empty()) { C->Faction = FName(*CellsFromUtf8(ash::esm::toLowerAscii(Ref.faction))); C->FactionRank = FMath::Max(0, Ref.factionRank); }
 	if (!Ref.ownerGlobal.empty()) C->OwnerGlobal = FName(*CellsFromUtf8(ash::esm::toLowerAscii(Ref.ownerGlobal)));
 	A->AddInstanceComponent(C);
@@ -469,14 +471,21 @@ void FAshCellBuilder::PlaceRefs(UWorld* World, const ash::esm::MergedCell& Cell,
 	UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(World);
 	for (const ash::esm::PlacedRef& P : Cell.refs)
 	{
-		const ash::esm::CellRef& Ref = P.ref;
+		ash::esm::CellRef Ref = P.ref;
 		const ash::esm::BaseObject* Base = Db.findBase(Ref.baseId);
 		if (!Base) { ++GCellStats.Skipped; continue; }
 		if (CellsGone(World, CellName, Ref)) continue;
-		// Actors are spawned after the cell's scenery (below), so they have ground to stand on. Leveled items, body parts
-		// and unknown types place nothing.
+		// A placed leveled item is whatever its list holds.
+		if (Base->type == BaseType::LeveledItem)
+		{
+			Base = ash::esm::resolveLeveledItem(Db, *Base);
+			if (!Base) { ++GCellStats.Skipped; continue; }
+			Ref.baseId = Base->id;
+		}
+		// Actors are spawned after the cell's scenery (below), so they have ground to stand on. Body parts and unknown
+		// types place nothing.
 		if (Base->type == BaseType::Npc || Base->type == BaseType::Creature || Base->type == BaseType::LeveledCreature) continue;
-		if (Base->type == BaseType::LeveledItem || Base->type == BaseType::BodyPart || Base->type == BaseType::Unknown)
+		if (Base->type == BaseType::BodyPart || Base->type == BaseType::Unknown)
 		{
 			++GCellStats.Skipped;
 			continue;

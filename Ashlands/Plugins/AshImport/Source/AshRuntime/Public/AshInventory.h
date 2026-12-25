@@ -44,6 +44,8 @@ public:
 	// Equipment (M5): what the player wields and wears, by slot: "weapon", "armor<type>", "cloth<type>" (spec/esm.md §4.4).
 	// UseItem is a click on an inventory row: weapons, armour and clothing are equipped (again: taken off), books read.
 	bool UseItem(const FString& Id);
+	// One (or all, up to twenty at a time) onto the ground at the player's feet.
+	void DropFromPlayer(const FString& Id, bool bAll);
 	bool Equip(const FString& Id);
 	void Unequip(const FString& Id);
 	bool IsEquipped(const FString& Id) const;

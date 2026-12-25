@@ -43,6 +43,7 @@ void SAshInventoryWindow::Construct(const FArguments& InArgs)
 {
 	OnTake = InArgs._OnTake;
 	OnBind = InArgs._OnBind;
+	OnDrop = InArgs._OnDrop;
 	OnGive = InArgs._OnGive;
 	OnTakeAll = InArgs._OnTakeAll;
 	OnClose = InArgs._OnClose;
@@ -57,7 +58,7 @@ void SAshInventoryWindow::Construct(const FArguments& InArgs)
 	};
 	TSharedRef<SHorizontalBox> Panes = SNew(SHorizontalBox);
 	if (bContainer) Panes->AddSlot().FillWidth(1.f).Padding(0, 0, 16, 0)[Pane(InArgs._ContainerName, ContainerBox)];
-	Panes->AddSlot().FillWidth(1.f)[Pane(TEXT("Inventory"), PlayerBox)];
+	Panes->AddSlot().FillWidth(1.f)[Pane(TEXT("Inventory   (R or Y drops the row, 1-9 makes it a quick key)"), PlayerBox)];
 
 	TSharedRef<SHorizontalBox> Buttons = SNew(SHorizontalBox)
 		+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[SAssignNew(Footer, STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 13)).ColorAndOpacity(InvText)];
@@ -127,6 +128,12 @@ void SAshInventoryWindow::SetRows(const TArray<FRow>& Container, const TArray<FR
 
 FReply SAshInventoryWindow::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key)
 {
+	if (Key.GetKey() == EKeys::R)
+	{
+		for (const auto& [Row, Id] : PlayerRows)
+			if (const TSharedPtr<SWidget> W = Row.Pin(); W && (W->IsHovered() || W->HasKeyboardFocus())) { const FString What = Id; OnDrop.ExecuteIfBound(What, Key.IsShiftDown()); break; }
+		return FReply::Handled();
+	}
 	if (const int32 Number = AshNumberKey(Key.GetKey()))
 	{
 		for (const auto& [Row, Id] : PlayerRows)

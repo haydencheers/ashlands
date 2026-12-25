@@ -152,6 +152,19 @@ const BaseObject* resolveLeveledCreature(const WorldDatabase& db, const BaseObje
     return nullptr;
 }
 
+const BaseObject* resolveLeveledItem(const WorldDatabase& db, const BaseObject& list) {
+    const BaseObject* cur = &list;
+    for (int depth = 0; depth < 16 && cur; ++depth) {
+        if (cur->type != BaseType::LeveledItem) return cur->item ? cur : nullptr;
+        if (!cur->leveled || cur->leveled->entries.empty()) return nullptr;
+        const LeveledEntry* best = &cur->leveled->entries.front();
+        for (const auto& e : cur->leveled->entries)
+            if (e.level < best->level) best = &e;
+        cur = db.findBase(best->id);
+    }
+    return nullptr;
+}
+
 }  // namespace ash::esm
 
 namespace ash::esm {

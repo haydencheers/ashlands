@@ -21,10 +21,12 @@ public:
 		int32 Value = 0;   // each
 	};
 	DECLARE_DELEGATE_OneParam(FOnRow, const FString& /*id*/);
+	DECLARE_DELEGATE_TwoParams(FOnDrop, const FString& /*id*/, bool /*all*/);
 	DECLARE_DELEGATE_TwoParams(FOnBind, int32 /*key 1-9*/, const FString& /*id*/);
 
 	SLATE_BEGIN_ARGS(SAshInventoryWindow) {}
 		SLATE_ARGUMENT(FString, ContainerName)  // empty: the player's inventory alone
+		SLATE_EVENT(FOnDrop, OnDrop)            // R over one of the player's rows (Shift: the stack)
 		SLATE_EVENT(FOnBind, OnBind)            // a number key over one of the player's rows
 		SLATE_EVENT(FOnRow, OnTake)             // a container row clicked
 		SLATE_EVENT(FOnRow, OnGive)             // a player row clicked: with a container, give it; alone, use or equip it
@@ -39,6 +41,7 @@ public:
 
 private:
 	FOnBind OnBind;
+	FOnDrop OnDrop;
 	TArray<TPair<TWeakPtr<SWidget>, FString>> PlayerRows;
 	TSharedRef<SWidget> Header() const;
 	void Fill(SVerticalBox& Box, const TArray<FRow>& Rows, const FOnRow& OnClick);

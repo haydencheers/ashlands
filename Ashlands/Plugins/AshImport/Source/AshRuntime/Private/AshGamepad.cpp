@@ -102,7 +102,7 @@ public:
 			Bar(Min.X - 3, Min.Y, 3, Max.Y - Min.Y);
 			Bar(Max.X, Min.Y, 3, Max.Y - Min.Y);
 		}
-		const FString Hint = TEXT("D-pad: move    A: select    B: back    X: take / take all    LB/RB: journal page    Right stick: set quick key");
+		const FString Hint = TEXT("D-pad: move    A: select    B: back    X: take / take all    Y: drop    LB/RB: journal page    Right stick: set quick key");
 		const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Regular", 12);
 		const double Width = FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Hint, Font).X;
 		FSlateDrawElement::MakeBox(Out, Layer, G.ToPaintGeometry(FVector2f(float(Width + 20), 24.f), FSlateLayoutTransform(FVector2f(float((Size.X - Width) / 2 - 10), float(Size.Y - 32)))),
@@ -241,6 +241,7 @@ bool UAshGamepadSubsystem::MenuButton(const FKey& Key)
 	}
 	if (!Key.IsGamepadKey()) return false;
 	if (Key == EKeys::Gamepad_FaceButton_Left) { SendKey(EKeys::E); return true; }
+	if (Key == EKeys::Gamepad_FaceButton_Top) { SendKey(EKeys::R); return true; }
 	if (Key == EKeys::Gamepad_LeftShoulder || Key == EKeys::Gamepad_RightShoulder)
 	{
 		if (const UAshDialogueSubsystem* D = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>(); D && D->IsJournalOpen()) SendKey(EKeys::Tab);
@@ -307,10 +308,10 @@ void UAshGamepadSubsystem::ToggleGuide()
 		TEXT("A: talk, open, take"), TEXT("B: character menu (inventory, magic, map, journal, rest)"), TEXT("X: draw or put away your weapon or spell"),
 		TEXT("Y: jump"), TEXT("RT: attack (hold to wind up)"), TEXT("LT: block"), TEXT("RB: cast the readied spell"), TEXT("LB: journal"),
 		TEXT("Left stick click: run or walk"), TEXT("Right stick click: sneak"), TEXT("D-pad: quick keys 1 to 4"), TEXT("View: map"), TEXT("Menu: pause and save"),
-		TEXT("# In menus"), TEXT("D-pad or left stick: move the highlight"), TEXT("A: select    B: back"), TEXT("X: take all, or take the book"),
+		TEXT("# In menus"), TEXT("D-pad or left stick: move the highlight"), TEXT("A: select    B: back"), TEXT("X: take all, or take the book"), TEXT("Y: drop the highlighted item"),
 		TEXT("LB / RB: journal page"), TEXT("Right stick flick on a row: quick key (up 1, right 2, down 3, left 4)"), TEXT("Map: left stick moves, right stick turns, triggers zoom")};
 	const TArray<FString> Keys = {TEXT("# Keyboard and mouse"), TEXT("W A S D: move    Shift: run"), TEXT("Mouse: look"), TEXT("E: talk, open, take"),
-		TEXT("I or Tab: inventory"), TEXT("M: magic    N: map    J: journal"), TEXT("C: character    T: rest"), TEXT("F: draw or put away your weapon or spell"),
+		TEXT("I or Tab: inventory    R: drop (Shift+R: the stack)"), TEXT("M: magic    N: map    J: journal"), TEXT("C: character    T: rest"), TEXT("F: draw or put away your weapon or spell"),
 		TEXT("Space: jump    Left Ctrl: sneak"), TEXT("Left mouse: attack (hold to wind up)"), TEXT("Right mouse: block"), TEXT("Q: cast the readied spell"),
 		TEXT("1 to 9: quick keys (press over a row to set one)"), TEXT("F5: quick save    F9: quick load"), TEXT("Escape: pause and save")};
 	TSharedRef<SAshSheetWindow> W = SNew(SAshSheetWindow).Left(Pad).Right(Keys)

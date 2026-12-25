@@ -309,3 +309,13 @@ notes back to Caius. In Arkngthand the bandit attacks, you can hit back, and the
       Unarmored improve according to where you are struck.
 - [ ] Anyone told to follow or escort you comes through doors, on journeys, and across the wilds; still with you
       after a save and load.
+
+## Test list: magic, menus, animation and combat batch (none of this is checked by hand)
+
+- Magic: Demoralize, Rally, Command; Reflect and Spell Absorption; Detect Animal/Enchantment/Key (compass);
+  Disintegrate, Blind, Sound, Telekinesis; recharge at a soul gem; Azura's Star comes back empty.
+- Options: Key bindings page (rebind, restore defaults), difficulty, music volume.
+- HUD: weapon and spell names bottom right, effects top left, Hidden/Seen while sneaking.
+- Fights: hit and death variety; archers' shooting animation; knockout at no fatigue; hurt NPCs drinking potions;
+  a follower joining in.
+- Jail: skills slip for the days served.

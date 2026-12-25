@@ -50,6 +50,7 @@ only built. Packages W1–W6 matter for playing the three games; W7–W10 are po
 - [ ] Record AI packages (travel, follow, escort, activate)
 - [ ] Trespass, doors and beds ownership, faction expulsion for murder, jail skill loss and confiscation, guards
   attack above the bounty threshold
+- [x] Jail costs skills (unchecked)
 
 ## W6. World and items
 - [ ] Condition per item, not per item type (save version bump); value scaled by condition

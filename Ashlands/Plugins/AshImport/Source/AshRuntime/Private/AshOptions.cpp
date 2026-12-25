@@ -61,7 +61,34 @@ void AshOptions::NextQuality()
 	}
 }
 
-void AshOptions::Apply() { FApp::SetVolumeMultiplier(Volume()); }
+void AshOptions::Apply()
+{
+	FApp::SetVolumeMultiplier(Volume());
+	if (GEngine) GEngine->DisplayGamma = Brightness();
+}
+
+float AshOptions::VoiceVolume() { return Read(TEXT("VoiceVolume"), 1.f); }
+bool AshOptions::Subtitles() { return Read(TEXT("Subtitles"), 1.f) > 0.f; }
+float AshOptions::Brightness() { return Read(TEXT("Brightness"), 2.2f); }
+bool AshOptions::FullScreen()
+{
+	const UGameUserSettings* G = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+	return G && G->GetFullscreenMode() != EWindowMode::Windowed;
+}
+void AshOptions::NextVoiceVolume() { Cycle(TEXT("VoiceVolume"), VoiceVolume(), {0.f, 0.25f, 0.5f, 0.75f, 1.f}); }
+void AshOptions::ToggleSubtitles() { Write(TEXT("Subtitles"), Subtitles() ? 0.f : 1.f); }
+void AshOptions::NextBrightness() { Cycle(TEXT("Brightness"), Brightness(), {1.8f, 2.f, 2.2f, 2.5f, 2.8f}); Apply(); }
+void AshOptions::ToggleFullScreen()
+{
+	if (UGameUserSettings* G = GEngine ? GEngine->GetGameUserSettings() : nullptr)
+	{
+		G->SetFullscreenMode(FullScreen() ? EWindowMode::Windowed : EWindowMode::WindowedFullscreen);
+		if (!FullScreen()) G->SetScreenResolution(FIntPoint(1600, 900));
+		else G->SetScreenResolution(G->GetDesktopResolution());
+		G->ApplyResolutionSettings(false);
+		G->SaveSettings();
+	}
+}
 
 float AshOptions::MusicVolume() { return Read(TEXT("MusicVolume"), 1.f); }
 float AshOptions::Difficulty() { return Read(TEXT("Difficulty"), 1.f); }

@@ -30,6 +30,14 @@ ASHRUNTIME_API void NextVolume();
 ASHRUNTIME_API void NextAutosaveMinutes();
 ASHRUNTIME_API void NextQuality();
 ASHRUNTIME_API void NextMusicVolume();
+ASHRUNTIME_API float VoiceVolume();      // 0..1
+ASHRUNTIME_API bool Subtitles();         // of speech that can be heard
+ASHRUNTIME_API float Brightness();       // display gamma
+ASHRUNTIME_API bool FullScreen();
+ASHRUNTIME_API void NextVoiceVolume();
+ASHRUNTIME_API void ToggleSubtitles();
+ASHRUNTIME_API void NextBrightness();
+ASHRUNTIME_API void ToggleFullScreen();
 ASHRUNTIME_API void NextDifficulty();
 
 ASHRUNTIME_API void Apply();  // volume (the others are read where they are used)

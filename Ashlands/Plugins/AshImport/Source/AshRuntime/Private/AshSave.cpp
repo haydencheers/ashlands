@@ -1070,6 +1070,10 @@ void UAshSaveSubsystem::FillOptions()
 		if (UAshMapSubsystem* M = GetGameInstance()->GetSubsystem<UAshMapSubsystem>()) M->SetQuestMarkers(!M->QuestMarkers());
 	});
 	Row(0, FString::Printf(TEXT("Music: %d%%"), FMath::RoundToInt(AshOptions::MusicVolume() * 100)), []() { AshOptions::NextMusicVolume(); });
+	Row(0, FString::Printf(TEXT("Voices: %d%%"), FMath::RoundToInt(AshOptions::VoiceVolume() * 100)), []() { AshOptions::NextVoiceVolume(); });
+	Row(0, FString::Printf(TEXT("Subtitles: %s"), AshOptions::Subtitles() ? TEXT("on") : TEXT("off")), []() { AshOptions::ToggleSubtitles(); });
+	Row(1, FString::Printf(TEXT("Full screen: %s"), AshOptions::FullScreen() ? TEXT("yes") : TEXT("no")), []() { AshOptions::ToggleFullScreen(); });
+	Row(1, FString::Printf(TEXT("Brightness: %.1f"), AshOptions::Brightness()), []() { AshOptions::NextBrightness(); });
 	const float Hard = AshOptions::Difficulty();
 	Row(1, FString::Printf(TEXT("Difficulty: %s"), Hard < 0.6f ? TEXT("very easy") : Hard < 0.9f ? TEXT("easy") : Hard < 1.2f ? TEXT("normal") : Hard < 1.7f ? TEXT("hard") : TEXT("very hard")), []() { AshOptions::NextDifficulty(); });
 	Rows.Add({TEXT("Key bindings..."), 0, true, [this]() { bBindingKeys = true; FillOptions(); }});

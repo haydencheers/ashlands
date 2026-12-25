@@ -2,6 +2,7 @@
 
 #include "AshAmbience.h"
 #include "AshMessages.h"
+#include "AshOptions.h"
 #include "AshReference.h"
 #include "AshScripts.h"
 #include "AshSound.h"
@@ -27,11 +28,12 @@ void UAshVoiceSubsystem::Say(UAshReferenceComponent* Speaker, const FString& Sou
 			EAttachLocation::KeepRelativeOffset, /*bStopWhenAttachedToDestroyed*/ true);
 	else if (Wave)
 		S.Audio = UGameplayStatics::SpawnSound2D(GetGameInstance(), Wave);
+	if (S.Audio.IsValid()) S.Audio->SetVolumeMultiplier(AshOptions::VoiceVolume());
 	// Silent fallback: about 15 characters a second, at least 1.5 s.
 	S.bAudible = S.Audio.IsValid();
 	S.EndTime = FPlatformTime::Seconds() + FMath::Max(1.5, Subtitle.Len() / 15.0);
 	UE_LOG(LogAshVoice, Display, TEXT("Say %s: %s%s"), *Key, *SoundPath, Wave ? TEXT("") : TEXT(" (missing: silent)"));
-	if (!Subtitle.IsEmpty())
+	if (!Subtitle.IsEmpty() && (AshOptions::Subtitles() || !S.bAudible || AshOptions::VoiceVolume() <= 0.f))
 		if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(Subtitle);
 }
 

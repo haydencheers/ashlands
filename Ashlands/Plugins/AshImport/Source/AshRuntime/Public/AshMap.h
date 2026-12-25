@@ -48,6 +48,7 @@ public:
 
 	bool IsOpen() const { return Window.IsValid(); }
 	void Toggle();
+	void SetView(float Distance, float Yaw, float Pitch);  // of the open map (tests)
 	void Close();
 
 	// Quest markers (on unless turned off in the game menu; remembered).
@@ -70,6 +71,7 @@ private:
 	TArray<FAshMapPlace> Places;  // every named outdoor place
 	UPROPERTY() TObjectPtr<UTexture2D> Texture;
 	TSharedPtr<FSlateBrush> Brush;
+	TArray<float> Relief;  // ground height at each map pixel, in original units (the sea floor below zero)
 	FIntPoint MinCell = FIntPoint::ZeroValue, MaxCell = FIntPoint::ZeroValue;
 
 	TSharedPtr<SAshCompass> Compass;

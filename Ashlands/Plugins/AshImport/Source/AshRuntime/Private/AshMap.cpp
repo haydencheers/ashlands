@@ -32,7 +32,8 @@ DEFINE_LOG_CATEGORY_STATIC(LogAshMap, Log, All);
 namespace
 {
 constexpr float kMapCell = 8192.f;
-constexpr int32 kPixels = 16;               // map pixels per cell side
+constexpr int32 kPixels = 32;               // map pixels per cell side
+constexpr float kRise = 1.6f * kPixels / kMapCell;  // map pixels per unit of height, a little exaggerated (I)
 constexpr float kCompassRange = 3.f * kMapCell;  // how far a known place shows on the compass (I)
 constexpr float kHintRange = 1.25f * kMapCell;   // how far an unknown one does (I)
 const FLinearColor kInk(0.93f, 0.86f, 0.68f);
@@ -144,7 +145,8 @@ public:
 	SLATE_END_ARGS()
 
 	const FSlateBrush* Map = nullptr;
-	FVector2D MapSize = FVector2D(1, 1);  // pixels
+	const TArray<float>* Relief = nullptr;
+	FIntPoint MapSize = FIntPoint(1, 1);  // pixels
 	TArray<TPair<FVector2D, FString>> Marks;  // in map pixels
 	FVector2D Player = FVector2D::ZeroVector;
 	float PlayerHeading = 0.f;
@@ -152,9 +154,12 @@ public:
 	FVector2D Quest = FVector2D::ZeroVector;
 	float QuestRadius = 0.f;  // map pixels
 	FString QuestLabel;
-	FVector2D Centre = FVector2D::ZeroVector;  // the map pixel at the middle of the screen
-	float Zoom = 3.f;                          // screen units per map pixel
 	FSimpleDelegate OnClose;
+
+	// The view: the map pixel looked at, how far off, which way (degrees clockwise from north) and how steeply.
+	FVector2D Centre = FVector2D::ZeroVector;
+	double Distance = 420.0;
+	float Yaw = 0.f, Pitch = 52.f;
 
 	void Construct(const FArguments&) {}
 	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(800, 600); }
@@ -167,46 +172,124 @@ public:
 	}
 	virtual FReply OnMouseWheel(const FGeometry&, const FPointerEvent& E) override
 	{
-		Zoom = FMath::Clamp(Zoom * (E.GetWheelDelta() > 0 ? 1.25f : 0.8f), 1.f, 14.f);
+		Distance = FMath::Clamp(Distance * (E.GetWheelDelta() > 0 ? 0.8 : 1.25), 50.0, 3200.0);
 		return FReply::Handled();
 	}
-	virtual FReply OnMouseButtonDown(const FGeometry&, const FPointerEvent& E) override
-	{
-		if (E.GetEffectingButton() == EKeys::RightMouseButton) { OnClose.ExecuteIfBound(); return FReply::Handled(); }
-		return FReply::Handled().CaptureMouse(SharedThis(this));
-	}
+	virtual FReply OnMouseButtonDown(const FGeometry&, const FPointerEvent&) override { return FReply::Handled().CaptureMouse(SharedThis(this)); }
 	virtual FReply OnMouseButtonUp(const FGeometry&, const FPointerEvent&) override { return FReply::Handled().ReleaseMouseCapture(); }
 	virtual FReply OnMouseMove(const FGeometry& G, const FPointerEvent& E) override
 	{
-		if (HasMouseCapture()) Centre -= E.GetCursorDelta() / (G.Scale * Zoom);
+		if (!HasMouseCapture()) return FReply::Handled();
+		const FVector2D Delta = E.GetCursorDelta() / G.Scale;
+		if (E.IsMouseButtonDown(EKeys::RightMouseButton))
+		{
+			Yaw = FMath::UnwindDegrees(Yaw - float(Delta.X) * 0.35f);
+			Pitch = FMath::Clamp(Pitch + float(Delta.Y) * 0.3f, 25.f, 89.f);
+		}
+		else
+		{
+			// Drag the ground with the cursor.
+			const double PerUnit = Distance / Focal(G);
+			const double Rx = -Delta.X * PerUnit, Ry = -Delta.Y * PerUnit / FMath::Sin(FMath::DegreesToRadians(Pitch));
+			const double C = FMath::Cos(FMath::DegreesToRadians(Yaw)), S = FMath::Sin(FMath::DegreesToRadians(Yaw));
+			Centre += FVector2D(Rx * C - Ry * S, Rx * S + Ry * C);
+			Centre.X = FMath::Clamp(Centre.X, 0.0, double(MapSize.X));
+			Centre.Y = FMath::Clamp(Centre.Y, 0.0, double(MapSize.Y));
+		}
 		return FReply::Handled();
+	}
+
+	static double Focal(const FGeometry& G) { return G.GetLocalSize().Y * 1.2; }
+	// The sea is flat at zero.
+	double Rise(int32 X, int32 Y) const
+	{
+		if (!Relief || X < 0 || Y < 0 || X >= MapSize.X || Y >= MapSize.Y) return 0.0;
+		return FMath::Max(0.f, (*Relief)[Y * MapSize.X + X]) * kRise;
 	}
 
 	virtual int32 OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRect&, FSlateWindowElementList& Out, int32 Layer,
 		const FWidgetStyle&, bool) const override
 	{
 		const FVector2D Size = G.GetLocalSize();
-		auto Screen = [&](FVector2D P) { return Size * 0.5 + (P - Centre) * Zoom; };
+		const double F = Focal(G);
+		const double C = FMath::Cos(FMath::DegreesToRadians(Yaw)), S = FMath::Sin(FMath::DegreesToRadians(Yaw));
+		const double Cp = FMath::Cos(FMath::DegreesToRadians(Pitch)), Sp = FMath::Sin(FMath::DegreesToRadians(Pitch));
+		// Map pixel and height to screen. False behind or too close to the eye.
+		auto Project = [&](FVector2D P, double Z, FVector2D& Screen)
+		{
+			const FVector2D D = P - Centre;
+			const double Rx = D.X * C + D.Y * S, Ry = -D.X * S + D.Y * C;  // across, and towards the viewer
+			const double Depth = Distance - Ry * Cp - Z * Sp;
+			if (Depth < Distance * 0.12) return false;
+			Screen = FVector2D(Size.X * 0.5 + F * Rx / Depth, Size.Y * 0.5 - F * (Z * Cp - Ry * Sp) / Depth);
+			return true;
+		};
+		auto Ground = [&](FVector2D P, FVector2D& Screen) { return Project(P, Rise(FMath::RoundToInt32(P.X), FMath::RoundToInt32(P.Y)), Screen); };
+
 		DrawBox(Out, Layer, G, Size * 0.5, Size, FLinearColor(0.020f, 0.055f, 0.085f));
+
+		// The land: a grid over what can be seen, finer when close, drawn from the far side to the near one.
 		if (Map)
-			FSlateDrawElement::MakeBox(Out, Layer + 1, G.ToPaintGeometry(FVector2f(MapSize * Zoom), FSlateLayoutTransform(FVector2f(Screen(FVector2D::ZeroVector)))), Map);
+		{
+			const double Reach = Distance * 2.6;
+			const int32 Step = FMath::Max(1, FMath::CeilToInt32(2.0 * Reach / 300.0));
+			const int32 X0 = FMath::Max(0, FMath::FloorToInt32((Centre.X - Reach) / Step)), X1 = FMath::Min((MapSize.X - 1) / Step, FMath::CeilToInt32((Centre.X + Reach) / Step));
+			const int32 Y0 = FMath::Max(0, FMath::FloorToInt32((Centre.Y - Reach) / Step)), Y1 = FMath::Min((MapSize.Y - 1) / Step, FMath::CeilToInt32((Centre.Y + Reach) / Step));
+			const int32 Nx = X1 - X0 + 1, Ny = Y1 - Y0 + 1;
+			if (Nx > 1 && Ny > 1)
+			{
+				const FSlateRenderTransform& Xf = G.GetAccumulatedRenderTransform();
+				TArray<FSlateVertex> Verts;
+				TArray<uint8> Seen;
+				Verts.Reserve(Nx * Ny);
+				Seen.Reserve(Nx * Ny);
+				for (int32 J = 0; J < Ny; ++J)
+					for (int32 I = 0; I < Nx; ++I)
+					{
+						const int32 Px = (X0 + I) * Step, Py = (Y0 + J) * Step;
+						FVector2D At = FVector2D::ZeroVector;
+						Seen.Add(Project(FVector2D(Px, Py), Rise(Px, Py), At) ? 1 : 0);
+						Verts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Xf, FVector2f(At),
+							FVector2f((Px + 0.5f) / MapSize.X, (Py + 0.5f) / MapSize.Y), FColor::White));
+					}
+				// Painter's order: the direction towards the viewer is (-sin, cos) over the map.
+				const bool bRowsFirst = FMath::Abs(C) >= FMath::Abs(S);
+				const bool bXUp = -S > 0, bYUp = C > 0;
+				TArray<SlateIndex> Indices;
+				Indices.Reserve((Nx - 1) * (Ny - 1) * 6);
+				const int32 Outer = bRowsFirst ? Ny - 1 : Nx - 1, Inner = bRowsFirst ? Nx - 1 : Ny - 1;
+				for (int32 A = 0; A < Outer; ++A)
+					for (int32 B = 0; B < Inner; ++B)
+					{
+						const int32 Ia = bRowsFirst ? B : A, Ja = bRowsFirst ? A : B;
+						const int32 I = bXUp ? Ia : Nx - 2 - Ia, J = bYUp ? Ja : Ny - 2 - Ja;
+						const SlateIndex V = J * Nx + I;
+						if (!(Seen[V] && Seen[V + 1] && Seen[V + Nx] && Seen[V + Nx + 1])) continue;
+						Indices.Append({V, V + 1, V + SlateIndex(Nx), V + 1, V + SlateIndex(Nx) + 1, V + SlateIndex(Nx)});
+					}
+				if (Indices.Num())
+					FSlateDrawElement::MakeCustomVerts(Out, Layer + 1, FSlateApplication::Get().GetRenderer()->GetResourceHandle(*Map), Verts, Indices, nullptr, 0, 0);
+			}
+		}
+
 		for (const auto& [At, Name] : Marks)
 		{
-			const FVector2D P = Screen(At);
+			FVector2D P;
+			if (!Ground(At, P)) continue;
 			DrawBox(Out, Layer + 2, G, P, {10, 10}, FLinearColor(0.02f, 0.01f, 0.f), PI / 4);
 			DrawBox(Out, Layer + 3, G, P, {6, 6}, FLinearColor(0.95f, 0.72f, 0.2f), PI / 4);
 			DrawLabel(Out, Layer + 4, G, P + FVector2D(0, -14), Name, 11, kInk);
 		}
-		if (bQuest)
+		if (FVector2D Q; bQuest && Ground(Quest, Q))
 		{
-			const FVector2D Q = Screen(Quest);
 			if (bQuestArea)
 			{
 				TArray<FVector2f> Ring;
 				for (int32 I = 0; I <= 48; ++I)
 				{
 					const float A = I * 2.f * PI / 48;
-					Ring.Add(FVector2f(Q + FVector2D(FMath::Cos(A), FMath::Sin(A)) * QuestRadius * Zoom));
+					FVector2D P;
+					if (Ground(Quest + FVector2D(FMath::Cos(A), FMath::Sin(A)) * QuestRadius, P)) Ring.Add(FVector2f(P));
 				}
 				FSlateDrawElement::MakeLines(Out, Layer + 5, G.ToPaintGeometry(), Ring, ESlateDrawEffect::None, kQuest, true, 2.5f);
 			}
@@ -218,11 +301,15 @@ public:
 			DrawLabel(Out, Layer + 7, G, Q + FVector2D(0, 18), QuestLabel, 11, kQuest);
 		}
 		// The player: a stroke pointing the way they face.
-		const FVector2D P = Screen(Player), Dir(FMath::Sin(FMath::DegreesToRadians(PlayerHeading)), -FMath::Cos(FMath::DegreesToRadians(PlayerHeading)));
-		DrawBox(Out, Layer + 6, G, P, {10, 10}, FLinearColor(0.85f, 0.08f, 0.05f), PI / 4);
-		DrawBox(Out, Layer + 6, G, P + Dir * 10, {14, 4}, FLinearColor(0.85f, 0.08f, 0.05f), FMath::Atan2(float(Dir.Y), float(Dir.X)));
-		DrawLabel(Out, Layer + 7, G, {Size.X * 0.5, Size.Y - 24}, TEXT("Drag to move, wheel to zoom, N or Escape to close"), 11, kInk * 0.8f);
-		return Layer + 9;
+		const FVector2D Ahead(FMath::Sin(FMath::DegreesToRadians(PlayerHeading)), -FMath::Cos(FMath::DegreesToRadians(PlayerHeading)));
+		if (FVector2D P, Tip; Ground(Player, P) && Ground(Player + Ahead * (Distance * 0.03), Tip))
+		{
+			const FVector2D Dir = (Tip - P).GetSafeNormal();
+			DrawBox(Out, Layer + 6, G, P, {10, 10}, FLinearColor(0.85f, 0.08f, 0.05f), PI / 4);
+			DrawBox(Out, Layer + 6, G, P + Dir * 10, {14, 4}, FLinearColor(0.85f, 0.08f, 0.05f), FMath::Atan2(float(Dir.Y), float(Dir.X)));
+		}
+		DrawLabel(Out, Layer + 8, G, {Size.X * 0.5, Size.Y - 24}, TEXT("Drag to move, right drag to turn and tilt, wheel to zoom, N or Escape to close"), 11, kInk * 0.8f);
+		return Layer + 10;
 	}
 };
 
@@ -279,7 +366,7 @@ void UAshMapSubsystem::BuildTexture()
 	const int32 W = (MaxCell.X - MinCell.X + 1) * kPixels, H = (MaxCell.Y - MinCell.Y + 1) * kPixels;
 	if (W <= 0 || H <= 0 || W > 4096 || H > 4096) return;
 	// Heights first (sea floor where there is no land), then colour by height with a light from the north-west.
-	TArray<float> Height;
+	TArray<float>& Height = Relief;
 	Height.Init(-1024.f, W * H);
 	for (const auto& [Grid, L] : D->lands())
 	{
@@ -289,7 +376,7 @@ void UAshMapSubsystem::BuildTexture()
 			for (int32 I = 0; I < kPixels; ++I)
 			{
 				const int32 X = (Grid.first - MinCell.X) * kPixels + I, Y = (MaxCell.Y - Grid.second) * kPixels + (kPixels - 1 - J);
-				Height[Y * W + X] = Raw[(J * 4 + 2) * ash::esm::kLandVerts + I * 4 + 2] * ash::esm::kLandHeightScale;
+				Height[Y * W + X] = Raw[(J * 64 / kPixels + 1) * ash::esm::kLandVerts + I * 64 / kPixels + 1] * ash::esm::kLandHeightScale;
 			}
 	}
 	TArray<FColor> Pixels;
@@ -304,7 +391,7 @@ void UAshMapSubsystem::BuildTexture()
 			{
 				C = Z < 1500.f ? FMath::Lerp(FLinearColor(0.15f, 0.14f, 0.07f), FLinearColor(0.19f, 0.13f, 0.07f), Z / 1500.f)
 							   : FMath::Lerp(FLinearColor(0.19f, 0.13f, 0.07f), FLinearColor(0.20f, 0.17f, 0.15f), FMath::Min(1.f, (Z - 1500.f) / 5000.f));
-				const float Up = Height[FMath::Max(0, Y - 1) * W + FMath::Max(0, X - 1)];
+				const float Up = Height[FMath::Max(0, Y - 2) * W + FMath::Max(0, X - 2)];
 				C *= FMath::Clamp(1.f + (Z - FMath::Max(Up, 0.f)) / 700.f, 0.6f, 1.55f);
 			}
 			C.A = 1.f;
@@ -448,7 +535,8 @@ void UAshMapSubsystem::Toggle()
 	auto Pixel = [this](FVector2D At) { return FVector2D((At.X / kMapCell - MinCell.X) * kPixels, (MaxCell.Y + 1 - At.Y / kMapCell) * kPixels); };
 	Window = SNew(SAshMapWindow);
 	Window->Map = Brush.Get();
-	Window->MapSize = Brush->ImageSize;
+	Window->Relief = &Relief;
+	Window->MapSize = FIntPoint(int32(Brush->ImageSize.X), int32(Brush->ImageSize.Y));
 	for (const FAshMapPlace& P : KnownPlaces()) Window->Marks.Add({Pixel(P.At), P.Name});
 	const FVector L = Pawn->GetActorLocation();
 	// Indoors the arrow stays at the way in.
@@ -474,6 +562,14 @@ void UAshMapSubsystem::Toggle()
 	UE_LOG(LogAshMap, Display, TEXT("Map opened with %d places"), Window->Marks.Num());
 }
 
+void UAshMapSubsystem::SetView(float Distance, float Yaw, float Pitch)
+{
+	if (!Window.IsValid()) return;
+	Window->Distance = FMath::Clamp(Distance, 50.f, 3200.f);
+	Window->Yaw = Yaw;
+	Window->Pitch = FMath::Clamp(Pitch, 25.f, 89.f);
+}
+
 void UAshMapSubsystem::Close()
 {
 	if (!Window.IsValid()) return;
@@ -487,9 +583,12 @@ void UAshMapSubsystem::Close()
 	}
 }
 
-static FAutoConsoleCommandWithWorldAndArgs GAshMapCmd(TEXT("Ash.Map"), TEXT("Ash.Map: open or close the world map (N)"),
-	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* W) {
-		if (UAshMapSubsystem* M = UAshMapSubsystem::Get(W)) M->Toggle();
+static FAutoConsoleCommandWithWorldAndArgs GAshMapCmd(TEXT("Ash.Map"), TEXT("Ash.Map [distance yaw pitch]: open or close the world map (N), or set its view"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) {
+		UAshMapSubsystem* M = UAshMapSubsystem::Get(W);
+		if (!M) return;
+		if (A.Num() >= 3) M->SetView(FCString::Atof(*A[0]), FCString::Atof(*A[1]), FCString::Atof(*A[2]));
+		else M->Toggle();
 	}));
 
 // ---- Quest markers ------------------------------------------------------------------------------------------

@@ -1,0 +1,53 @@
+# Play-test plan (from 25 December, to action 26 December)
+
+Causes marked "suspect" are not yet investigated. Add further test notes at the bottom.
+
+## Batch 1: bugs and small rule changes
+| # | Item | Notes |
+|---|---|---|
+| 1 | Book under the fallen wizard cannot be picked up | The body takes the aim. Prefer small items over bodies when both are under the crosshair. |
+| 2 | Eating from the inventory does not lower the count until reopened | Refresh the list after use. |
+| 3 | Signposts show no town name | Show the record's name when aimed at. |
+| 4 | Emptied plants still offer to open; they never regrow | Hide the name when empty; regrow after some game days. |
+| 5 | Rest does nothing | Check the key and pad binding; say why when resting is not allowed (towns), and allow waiting. |
+| 6 | No breath under water | Drowning exists in code; suspect no meter and no visible effect. |
+| 7 | Fall damage | Verify, then fix. |
+| 8 | Sprinting should cost no stamina | Also fixes stamina rising when jumping mid-sprint; check jump cost. |
+| 9 | Health regenerates slowly by default | Add an option to turn it off. |
+| 10 | Upper arms show through robes | Suspect arm parts are not hidden under robes. |
+
+## Batch 2: interface and controller
+| # | Item | Notes |
+|---|---|---|
+| 11 | Right stick scrolls every text pane | Journal, sheet, chargen details, help, lists. |
+| 12 | Cannot change the followed quest | Suspect the control is unreachable with a controller. |
+| 13 | Many quests lack proper names | Use the journal's quest-name entries; group topics that share one. |
+| 14 | Compass shows enemies | Red dot: small when far, large when close. |
+| 15 | Option to show FPS | Needed before batch 3. |
+| 16 | Map wobbles when zooming | Zoom about the cursor or centre, without snapping. |
+| 17 | Inventory redesign | Modern layout: categories, icons, weight, value, damage or armour, condition, effects, compare with equipped. Sketch first for approval. |
+
+## Batch 3: world, lighting and performance
+| # | Item | Notes |
+|---|---|---|
+| 18 | Balmora is very dark at night (save 3) | Raise lantern reach and brightness; check night ambient. |
+| 19 | Jitter in Balmora at night | Measure first. Suspect many shadow-casting lights. |
+| 20 | Stutter leaving buildings and while moving | Suspect cell loading on the game thread; spread it over frames. |
+| 21 | Warning about lights competing for forward shading | Sun and moon: give one priority. |
+| 22 | Mud pits near Zainsipilu can be walked through silently | Compare with OpenMW by play only, then match the sound. |
+
+## Batch 4: remaster additions
+| # | Item | Notes |
+|---|---|---|
+| 23 | Zoomed map shows buildings, with house names on hover | Low-resolution top-down view between the region and local maps. |
+| 24 | More critters | Ambient, harmless creatures and insects by region. |
+| 25 | Grass and clutter | The original has none. Needs new art that we may distribute. |
+| 26 | Walking feels slow | Faster walk as an option, default to be agreed. |
+
+## To decide before batch 4
+- Art for grass, clutter and critters: simple procedural shapes now, or wait for the reviewed AI art?
+- May critters reuse the original creature models (parsed from your install), or must they be new?
+- How much faster should walking be, and on by default?
+
+## Further test notes
+

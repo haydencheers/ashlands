@@ -572,6 +572,12 @@ static FAutoConsoleCommandWithWorldAndArgs GAshFaceCmd(TEXT("Ash.Face"), TEXT("A
 		PC->SetControlRotation(Look);
 	}));
 
+FString UAshDialogueSubsystem::FollowedQuest() const
+{
+	const UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>();
+	return State ? State->FollowedQuest : FString();
+}
+
 void UAshDialogueSubsystem::ToggleJournal()
 {
 	UWorld* W = GetGameInstance()->GetWorld();
@@ -606,7 +612,12 @@ void UAshDialogueSubsystem::ToggleJournal()
 	}
 	TSharedRef<SAshJournalWindow> Jw = SNew(SAshJournalWindow)
 		.Entries(Entries)
-		.OnClose(FSimpleDelegate::CreateUObject(this, &UAshDialogueSubsystem::ToggleJournal));
+		.OnClose(FSimpleDelegate::CreateUObject(this, &UAshDialogueSubsystem::ToggleJournal))
+		.Followed(FollowedQuest())
+		.OnFollow(SAshJournalWindow::FOnFollow::CreateLambda([this](const FString& Q)
+		{
+			if (UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>()) State->FollowedQuest = Q.ToLower();
+		}));
 	JournalWindow = Jw;
 	GEngine->GameViewport->AddViewportWidgetContent(Jw, 71);
 	if (PC)

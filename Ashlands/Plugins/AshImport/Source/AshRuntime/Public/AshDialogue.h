@@ -59,6 +59,7 @@ public:
 	bool IsOpen() const { return Window.IsValid(); }
 	// The journal window (J): opens over the game with the mouse cursor; J or Escape closes it.
 	void ToggleJournal();
+	FString FollowedQuest() const;  // chosen in the journal for the markers; empty: the newest
 	bool IsJournalOpen() const { return JournalWindow.IsValid(); }
 	class SAshJournalWindow* JournalWindowWidget() const { return JournalWindow.Get(); }
 

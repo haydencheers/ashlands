@@ -92,6 +92,7 @@ public:
 	TSet<FString> Disarmed;          // traps sprung or disarmed, by reference key
 	TMap<FString, int32> ToolWear;   // uses taken from the lockpick or probe in use, by item id
 	TSet<FString> ReadBooks;         // skill books already learnt from
+	FString FollowedQuest;           // chosen in the journal for the quest markers
 	// Moved or made by scripts, by reference key; removed for good (SetDelete); rescaled.
 	TMap<FString, FAshPlacement> Moved;
 	TSet<FString> Deleted;

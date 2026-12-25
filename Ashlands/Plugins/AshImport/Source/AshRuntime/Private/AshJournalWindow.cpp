@@ -42,6 +42,8 @@ void SAshJournalWindow::Construct(const FArguments& InArgs)
 {
 	Entries = InArgs._Entries;
 	OnClose = InArgs._OnClose;
+	Followed = InArgs._Followed;
+	OnFollow = InArgs._OnFollow;
 	auto Tab = [this](const TCHAR* Name, bool bQuests)
 	{
 		return SNew(SButton)
@@ -122,7 +124,29 @@ void SAshJournalWindow::ShowPage(bool bQuests)
 			if (Finished[Q] != (Pass == 1)) continue;
 			if (!bHeader) { Add(JrnLabel(Pass ? TEXT("Finished") : TEXT("Active"), JrnFaded, 13), Pass ? 18 : 0); bHeader = true; }
 			const FEntry* First = Entries.FindByPredicate([&](const FEntry& E) { return E.Quest == Q; });
-			Add(JrnLabel(First->QuestName.IsEmpty() ? Q : First->QuestName, Pass ? JrnFaded : JrnRed, 17), 10);
+			const TSharedRef<STextBlock> Title = JrnLabel(First->QuestName.IsEmpty() ? Q : First->QuestName, Pass ? JrnFaded : JrnRed, 17);
+			if (Pass)
+				Add(Title, 10);
+			else
+			{
+				// Choose which quest the compass and map point to.
+				const bool bOn = Followed.Equals(Q, ESearchCase::IgnoreCase);
+				Add(SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[Title]
+					+ SHorizontalBox::Slot().AutoWidth()
+					[
+						SNew(SButton)
+						.ButtonColorAndOpacity(bOn ? JrnRed : JrnTab)
+						.OnClicked_Lambda([this, Q, bOn]()
+						{
+							Followed = bOn ? FString() : Q;
+							OnFollow.ExecuteIfBound(Followed);
+							ShowPage(true);
+							return FReply::Handled();
+						})
+						[JrnLabel(bOn ? TEXT("Following") : TEXT("Follow"), JrnPaper, 12)]
+					], 10);
+			}
 			for (const FEntry& E : Entries)
 				if (E.Quest == Q) Add(JrnLabel(FString::Printf(TEXT("%s: %s"), *DateText(E.Day), *E.Text), Pass ? JrnFaded : JrnInk, 14), 4);
 		}

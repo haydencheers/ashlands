@@ -20,9 +20,13 @@ public:
 		bool bFinished = false;  // this entry finishes its quest
 	};
 
+	DECLARE_DELEGATE_OneParam(FOnFollow, const FString&);
+
 	SLATE_BEGIN_ARGS(SAshJournalWindow) {}
 		SLATE_ARGUMENT(TArray<FEntry>, Entries)
 		SLATE_EVENT(FSimpleDelegate, OnClose)
+		SLATE_ARGUMENT(FString, Followed)  // the quest the markers show; empty: the newest
+		SLATE_EVENT(FOnFollow, OnFollow)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
@@ -36,6 +40,8 @@ public:
 private:
 	TArray<FEntry> Entries;
 	FSimpleDelegate OnClose;
+	FString Followed;
+	FOnFollow OnFollow;
 	TSharedPtr<SVerticalBox> Page;
 	bool bQuestPage = false;
 };

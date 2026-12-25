@@ -628,10 +628,13 @@ void UAshMapSubsystem::UpdateQuest(const FString& Cell, const FVector2D& Here)
 	}
 	const auto Have = [Inv](const std::string& Id) { return Inv && Inv->PlayerInventory().count(Id) > 0; };
 
+	TArray<FString> Order;
+	if (const FString Followed = Dl->FollowedQuest(); !Followed.IsEmpty()) Order.Add(Followed);
+	for (int32 I = Dl->JournalEntries.Num() - 1; I >= 0; --I) Order.Add(Dl->JournalEntries[I].Quest.ToLower());
 	TSet<FString> Seen;
-	for (int32 I = Dl->JournalEntries.Num() - 1; I >= 0 && !Current.bValid; --I)
+	for (int32 I = 0; I < Order.Num() && !Current.bValid; ++I)
 	{
-		const FString Quest = Dl->JournalEntries[I].Quest.ToLower();
+		const FString Quest = Order[I];
 		if (Seen.Contains(Quest)) continue;
 		Seen.Add(Quest);
 		const int32* Stage = Sc->Journal.Find(Quest);

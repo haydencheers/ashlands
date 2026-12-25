@@ -258,7 +258,20 @@ The critical path on the engine side runs through P1 → P4: the MWScript VM and
 
 ### 6.1 Road to playable (written 2026-12-23)
 
-**Status:** P1 is done. P2 is mostly done: one area (Seyda Neen and every interior its doors reach) imports with terrain, statics, lights, water, doors, day/night and regional weather. Streaming the whole map is not done. P3 is partly done: actors stand, idle, turn, walk and wander, with footsteps and collision.
+**Status (audited 2026-12-25):** every milestone below has its core in place, but none is finished to the letter. The whole exterior world streams (checked by jumping to Balmora and Vivec) and records and assets are read from the player's install at run time. Row-by-row status is in [docs/features.md](docs/features.md).
+
+| Milestone | State | Main gaps against its scope and exit test |
+|---|---|---|
+| M1 Scripts | Core done | Some functions still read 0 (werewolf, video, resist) |
+| M2 Talk | Core done | Disease and vampire conditions; no topic index or clickable links |
+| M3 Items | Core done | Wear is per item type, not per item |
+| M4 Character | Mostly done | No custom class; no perks (§5) |
+| M5 Fight | Mostly done | No knockout, sneak attacks or difficulty; animation is thin |
+| M6 Magic | Mostly done | Detect, reflect, absorb, disintegrate, demoralize, command; diseases |
+| M7 Whole world | Mostly done | The walk to Balmora has not been played; NPC schedules and greetings |
+| M8 Save and finish | Partial | No title screen or options; werewolves; main quest only walked at its start; no automated quest checks |
+
+**Not started from §5:** perks, radial menu, lock-on, physics objects and house placement, light-and-noise stealth, balance pass, mod load order.
 
 **Goal of this road:** the original game playable start to finish with its own scripts, dialogue and quest logic, on original assets, before the remaster pass. Gameplay rules follow §5 where quests do not depend on the original numbers.
 

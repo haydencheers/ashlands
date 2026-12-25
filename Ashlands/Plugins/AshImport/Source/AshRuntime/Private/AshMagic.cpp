@@ -1,4 +1,5 @@
 #include "AshMagic.h"
+#include "AshConjure.h"
 
 #include "AshCells.h"
 #include "AshCharacter.h"
@@ -91,7 +92,7 @@ bool UAshMagicSubsystem::Works(const std::vector<ash::esm::MagicEffect>& Effects
 		const bool bNone = I < 0 || I == fx::Burden || I == fx::Feather || I == fx::Invisibility || I == fx::Chameleon
 			|| (I > fx::Sanctuary && I < fx::Light) || (I > fx::FrenzyCreature && I < fx::Dispel) || (I > fx::Dispel && I < fx::Mark)
 			|| (I > fx::AlmsiviIntervention && I < fx::CureCommon) || I == fx::CureCorprus || I > fx::ResistParalysis;
-		if (!bNone) return true;
+		if (!bNone || AshConjure::Is(I) || I == fx::Burden || I == fx::Feather || I == fx::Invisibility || I == fx::Chameleon) return true;
 	}
 	return false;
 }
@@ -284,6 +285,9 @@ void UAshMagicSubsystem::Tick(float DeltaTime)
 	for (const FString& Key : Keys)
 		if (FState* S = States.Find(Key)) Apply(Key, *S, DeltaTime);
 	UpdateMovement();
+	static const std::vector<ash::magic::Active> kNone;
+	const FState* Mine = States.Find(kPlayerKey);
+	AshConjure::Update(GetGameInstance(), Mine ? Mine->Effects.list : kNone);
 
 	for (int32 I = Bolts.Num() - 1; I >= 0; --I)
 	{

@@ -617,7 +617,9 @@ void AAshPlayerCharacter::UpdateBurden(float DeltaTime)
 	const ash::esm::WorldDatabase* D = Sc ? Sc->World() : nullptr;
 	if (!Inv || !Ch || !D) return;
 	const float Limit = 5.f * Ch->Pc().attributes[ash::character::Strength];  // fEncumbranceStrMult
-	const float Weight = Inv->PlayerInventory().totalWeight(*D);
+	float Weight = Inv->PlayerInventory().totalWeight(*D);
+	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
+		Weight = FMath::Max(0.f, Weight + Mg->Total(ash::magic::fx::Burden) - Mg->Total(ash::magic::fx::Feather));
 	const bool bOver = Limit > 0.f && Weight > Limit;
 	if (bOver && !bOverburdened)
 		if (UAshMessageSubsystem* Msg = UAshMessageSubsystem::Get(this))

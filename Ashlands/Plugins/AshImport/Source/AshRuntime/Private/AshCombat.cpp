@@ -717,6 +717,12 @@ bool UAshCombatSubsystem::Notices(const AActor* Who) const
 {
 	UWorld* W = GetGameInstance()->GetWorld();
 	const APawn* P = ThePlayer(W);
+	// Unseen: invisibility hides outright, a chameleon most of the time when it is strong.
+	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>(); Mg && Who && P)
+	{
+		if (Mg->Total(ash::magic::fx::Invisibility) > 0.f) return false;
+		if (Mg->Total(ash::magic::fx::Chameleon) >= 75.f) return false;
+	}
 	if (!bSneaking || !Who || !P) return true;
 	const UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
 	if (!Ch) return true;

@@ -295,5 +295,9 @@ notes back to Caius. In Arkngthand the bandit attacks, you can hit back, and the
 - [ ] Loot placed in dungeons that comes from a random list is now there.
 - [ ] A merchant will not buy back what you stole from them.
 - [ ] Quests that move, hide or set up people far away should now work (they used to do nothing).
+- [ ] Pause menu, Save game: make a new save or replace an old one.
+- [ ] Summoning spells bring a creature that follows you and fights your attackers until the spell ends.
+- [ ] Bound weapons and armour appear equipped and vanish when the spell ends.
+- [ ] Invisibility and strong chameleon hide you; feather and burden change what you can carry.
 - [ ] Anyone told to follow or escort you comes through doors, on journeys, and across the wilds; still with you
       after a save and load.

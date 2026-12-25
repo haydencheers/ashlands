@@ -23,6 +23,8 @@ public:
 
 	// The character; built on first use with the defaults until the menus change it.
 	const ash::character::Character& Pc();
+	// Time in jail: a random skill slips each day (Sneak and Security are practised there instead).
+	void Rust(int32 Days);
 
 	// The menus. Opening one while another is open replaces it. The Review menu's buttons reopen a menu and come back.
 	void OpenMenu(EAshChargenMenu Menu);

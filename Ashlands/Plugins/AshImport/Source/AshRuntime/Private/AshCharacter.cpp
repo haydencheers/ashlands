@@ -550,3 +550,16 @@ static FAutoConsoleCommandWithWorld GAshSheetCmd(TEXT("Ash.Sheet"), TEXT("Ash.Sh
 	{
 		if (UAshCharacterSubsystem* C = UAshCharacterSubsystem::Get(W)) C->ToggleSheet();
 	}));
+
+void UAshCharacterSubsystem::Rust(int32 Days)
+{
+	Pc();  // built if it was not
+	if (!Character) return;
+	constexpr int32 kSecurity = 18, kSneak = 19;
+	for (int32 Day = 0; Day < Days; ++Day)
+	{
+		const int32 I = FMath::RandHelper(ash::character::kSkillCount);
+		if (I == kSecurity || I == kSneak) ++Character->skills[I];
+		else Character->skills[I] = FMath::Max(0, int32(Character->skills[I]) - 1);
+	}
+}

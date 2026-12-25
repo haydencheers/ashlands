@@ -857,6 +857,7 @@ void UAshCombatSubsystem::GoToJail()
 	const int32 Days = D ? ash::combat::jailDays(*D, Bounty) : 1;
 	UE_LOG(LogAshFight, Display, TEXT("Jail: %d days for a bounty of %d"), Days, Bounty);
 	if (UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>()) Clock->AdvanceHours(float(Days) * 24.f);
+	if (UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this)) Ch->Rust(Days);
 	Bounty = 0;
 	Arresting.Reset();
 	for (UAshCombatComponent* C : UAshCombatComponent::All(GetGameInstance()->GetWorld()))

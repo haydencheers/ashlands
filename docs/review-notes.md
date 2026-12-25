@@ -281,3 +281,17 @@ notes back to Caius. In Arkngthand the bandit attacks, you can hit back, and the
 - The controller was tested by injected button presses, not a real pad: stick feel and speeds need your hands.
 - The character's name cannot be typed with a controller (the default stays).
 - Condition is kept per kind of item, not per copy. Merchants do not repair yet.
+
+## Fixes and gaps closed after the plan review
+
+- [ ] Get a message box while a conversation or the inventory is open and dismiss it: the window underneath keeps
+      the cursor and the controller.
+- [ ] Controller: attack while pushing the left stick sideways (slash) or forward (thrust).
+- [ ] Sneak up and strike an unaware enemy: "Critical Damage", and it really hits four times as hard.
+- [ ] B does nothing while a conversation asks you to choose an answer.
+- [ ] Sneak through a door: you arrive standing.
+- [ ] Talk to Creeper (Ghorak Manor, Caldera).
+- [ ] Inventory: R (controller Y) drops the highlighted item, Shift+R the stack. It stays where it fell after a save.
+- [ ] Loot placed in dungeons that comes from a random list is now there.
+- [ ] A merchant will not buy back what you stole from them.
+- [ ] Quests that move, hide or set up people far away should now work (they used to do nothing).

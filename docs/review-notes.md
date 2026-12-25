@@ -252,3 +252,32 @@ notes back to Caius. In Arkngthand the bandit attacks, you can hit back, and the
 - Picking a lock in front of a guard is not a crime yet.
 - No breath meter, only the warning.
 - Still missing for longer play: alchemy, repair, recharging, respawning, and a title screen.
+
+## Controller, menus and crafting (2026-12-25)
+
+- **Xbox controller:** left stick moves, right stick looks, A uses, B opens the character menu, X draws, Y jumps,
+  RT attacks, LT blocks, RB casts, LB journal, View map, Menu pauses, D-pad quick keys, stick clicks run/sneak. In
+  menus the D-pad or left stick moves a gold highlight, A selects and B backs out. The full list is under
+  **Controls** in the pause menu and the options.
+- **Title screen** on a plain start, and an **Options** window (mouse, field of view, volume, graphics, autosave,
+  quest markers).
+- **Character sheet** (C) and **quick keys** (1 to 9 over an inventory or magic row; 1 to 4 on the D-pad).
+- **Alchemy:** use a mortar and pestle from the inventory. No failure roll.
+- **Wear and repair:** weapons and armour lose condition; use a repair hammer from the inventory.
+- **Sleeping outdoors** can wake you to a creature. **Picking an owned lock** in front of someone is a crime.
+- Test runs now keep their saves in `Saved/SaveGames/Test`.
+
+### To try with the controller
+
+1. Start the game, choose with the D-pad on the title screen.
+2. Walk, look, open a door (A), talk to someone and pick topics, leave with B.
+3. Draw (X), attack (RT), block (LT), cast (RB).
+4. B menu: inventory, magic, map (left stick moves, right stick turns, triggers zoom), journal (LB/RB pages).
+5. In magic or inventory, flick the right stick over a row, then press that D-pad direction in game.
+6. Menu button: pause, load, options, controls.
+
+### Known gaps
+
+- The controller was tested by injected button presses, not a real pad: stick feel and speeds need your hands.
+- The character's name cannot be typed with a controller (the default stays).
+- Condition is kept per kind of item, not per copy. Merchants do not repair yet.

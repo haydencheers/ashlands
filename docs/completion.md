@@ -35,8 +35,8 @@ only built. Packages W1–W6 matter for playing the three games; W7–W10 are po
 ## W4. Animation
 - [ ] Layered playback: legs, torso and arms independently, with priorities
 - [ ] Directional walk and run; weapon variants; sneak; swim; jump
-- [ ] Casting and shooting for actors (spellcast, bow, crossbow, throw) and their text keys
-- [ ] Hit and death variants, knockdown, knockout
+- [x] Casting and shooting for actors (bow, crossbow and throwing clips, unchecked)
+- [x] Hit and death variants, knockdown (unchecked); [ ] knockout pose
 - [ ] Female and beast clip sets; per-NPC extra files; equip and unequip
 - [ ] Object animation: keyframe controllers (silt strider, banners), UV scroll and flip-book (water, lava), morphs
   (blinks, lips)

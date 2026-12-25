@@ -27,6 +27,8 @@ public:
 
 	SLATE_BEGIN_ARGS(SAshInventoryWindow) {}
 		SLATE_ARGUMENT(FString, ContainerName)  // empty: the player's inventory alone
+		SLATE_ARGUMENT(bool, Corpse)
+		SLATE_EVENT(FSimpleDelegate, OnDispose)
 		SLATE_EVENT(FOnDrop, OnDrop)            // R over one of the player's rows (Shift: the stack)
 		SLATE_EVENT(FOnBind, OnBind)            // a number key over one of the player's rows
 		SLATE_EVENT(FOnRow, OnTake)             // a container row clicked

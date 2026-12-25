@@ -20,6 +20,7 @@
 #include <set>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -79,6 +80,8 @@ public:
     float globalValue(std::string_view name, float def) const;
     // Every GLOB by lower-cased name (values as stored; ratskilled is NaN in Morrowind.esm).
     const std::unordered_map<std::string, float>& globals() const { return globals_; }
+    // Declared short or long: scripts keep no fraction in it.
+    bool wholeGlobal(const std::string& lowerName) const { return wholeGlobals_.count(lowerName) != 0; }
     // Sound for a creature event (spec §4.9): SNDG for the creature ID, else for its sound-generator creature
     // (CREA CNAM), else a generic SNDG with no creature.
     const SoundData* findCreatureSound(const BaseObject& creature, SoundGenType type) const;
@@ -152,6 +155,7 @@ private:
     std::vector<SkillData> skills_ = std::vector<SkillData>(27);
     std::vector<MagicEffectData> magicEffects_ = std::vector<MagicEffectData>(143);
     std::unordered_map<std::string, float> globals_;
+    std::unordered_set<std::string> wholeGlobals_;
     // (file index, LTEX index) -> texture
     std::map<std::pair<uint16_t, uint32_t>, LandTexture> landTextures_;
 };

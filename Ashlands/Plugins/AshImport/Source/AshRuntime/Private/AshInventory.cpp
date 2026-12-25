@@ -1,4 +1,5 @@
 #include "AshInventory.h"
+#include "AshCombatComponent.h"
 #include "ash/magic/Magic.h"
 #include "AshWerewolf.h"
 #include "AshSky.h"
@@ -187,6 +188,13 @@ void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 		.OnTake(SAshInventoryWindow::FOnRow::CreateLambda([this](const FString& Id) { Move(true, Id); }))
 		.OnGive(SAshInventoryWindow::FOnRow::CreateLambda([this](const FString& Id) { if (OpenHolder.IsValid()) Move(false, Id); else UseItem(Id); }))
 		.OnTakeAll(FSimpleDelegate::CreateUObject(this, &UAshInventorySubsystem::TakeAll))
+		.Corpse(R && R->GetOwner() && R->GetOwner()->FindComponentByClass<UAshCombatComponent>() && R->GetOwner()->FindComponentByClass<UAshCombatComponent>()->IsDead())
+		.OnDispose(FSimpleDelegate::CreateLambda([this]()
+		{
+			UAshReferenceComponent* Body = OpenHolder.Get();
+			CloseWindow();
+			if (Body) Body->SetDisabled(true);
+		}))
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UAshInventorySubsystem::CloseWindow));
 	Window = W;
 	GEngine->GameViewport->AddViewportWidgetContent(W, 72);
@@ -237,6 +245,21 @@ void UAshInventorySubsystem::Move(bool bToPlayer, const FString& Id)
 	const std::string Key = InvUtf8(Id);
 	std::vector<ash::items::ItemStack> Moving;
 	for (const ash::items::ItemStack& S : From.stacks()) if (S.id == Key) Moving.push_back(S);
+	// A container holds only so much, and plants are not for storing things in.
+	if (!bToPlayer && !bPickpocket)
+		if (const ash::esm::BaseObject* Box = ItemRecord(OpenHolder->BaseId.ToString()); Box && Box->container)
+		{
+			auto Weigh = [this](const std::string& Id) { const ash::esm::BaseObject* B = ItemRecord(InvFromUtf8(Id)); return B && B->item ? B->item->weight : B && B->light ? B->light->weight : 0.f; };
+			float Weight = 0.f;
+			for (const ash::items::ItemStack& S : To.stacks()) Weight += Weigh(S.id) * S.count;
+			for (const ash::items::ItemStack& S : Moving) Weight += Weigh(S.id) * S.count;
+			const bool bPlant = (Box->container->flags & ash::esm::kContainerOrganic) != 0;
+			if (bPlant || Weight > Box->container->capacity)
+			{
+				if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(bPlant ? TEXT("You cannot put things there.") : TEXT("It will not fit."));
+				return;
+			}
+		}
 	if (bPickpocket)
 	{
 		if (!bToPlayer) return;  // nothing is slipped into pockets

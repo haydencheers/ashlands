@@ -93,6 +93,7 @@ bool WorldDatabase::addFile(const std::string& path, std::string& err) {
                 std::string name;
                 for (const Subrecord& s : r.subrecords()) {
                     if (s.tag == fourcc("NAME")) name = toLowerAscii(s.str());
+                    else if (s.tag == fourcc("FNAM") && !s.str().empty() && s.str()[0] != 'f') wholeGlobals_.insert(name);
                     else if (s.tag == fourcc("FLTV") && s.data.size() >= 4) globals_[name] = s.get<float>(0);
                 }
                 break;

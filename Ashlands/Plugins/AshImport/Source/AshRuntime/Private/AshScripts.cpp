@@ -274,7 +274,7 @@ public:
 		if (Clock && L == "timescale") { Clock->TimeScale = float(V); return true; }
 		auto It = S.Globals.find(L);
 		if (It == S.Globals.end()) return false;
-		It->second = V;  // GLOB types are not decoded yet: kept as float (spec/script-runtime.md §4)
+		It->second = S.Db->wholeGlobal(L) ? std::trunc(V) : V;
 		return true;
 	}
 	RefHandle findRef(std::string_view Id) override
@@ -623,6 +623,7 @@ public:
 			const double Lift = Axis == TEXT("z") ? A->GetActorLocation().Z - ScriptPoint(A).Z : 0.0;
 			if (Fn == I.GetPos) return (*Comp - Lift) * Sign / UnitScale;
 			*Comp = ArgNumber(Args, 1) * Sign * UnitScale + Lift;
+			S.StartTransforms.FindOrAdd(A, A->GetActorTransform());  // for SetAtStart
 			UE_LOG(LogAshScript, Verbose, TEXT("SetPos %s %s %.0f (from %s:%d)"), *GetNameSafe(A), *Axis, ArgNumber(Args, 1), *ToF(C.script), C.line);
 			A->SetActorLocation(L, false, nullptr, ETeleportType::TeleportPhysics);
 			return 0;

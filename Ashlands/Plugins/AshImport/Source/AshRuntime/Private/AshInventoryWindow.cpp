@@ -68,6 +68,15 @@ void SAshInventoryWindow::Construct(const FArguments& InArgs)
 			SNew(SButton).ButtonColorAndOpacity(InvButton).OnClicked_Lambda([this]() { OnTakeAll.ExecuteIfBound(); return FReply::Handled(); })
 			[InvLabel(TEXT("Take All"), InvText)]
 		];
+	if (InArgs._Corpse)
+	{
+		const FSimpleDelegate Dispose = InArgs._OnDispose;
+		Buttons->AddSlot().AutoWidth().Padding(0, 0, 8, 0)
+		[
+			SNew(SButton).ButtonColorAndOpacity(InvButton).OnClicked_Lambda([Dispose]() { Dispose.ExecuteIfBound(); return FReply::Handled(); })
+			[InvLabel(TEXT("Dispose of Body"), InvText)]
+		];
+	}
 	Buttons->AddSlot().AutoWidth()
 	[
 		SNew(SButton).ButtonColorAndOpacity(InvButton).OnClicked_Lambda([this]() { OnClose.ExecuteIfBound(); return FReply::Handled(); })

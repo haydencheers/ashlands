@@ -45,7 +45,7 @@ static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinu
 namespace
 {
 constexpr uint32 kSaveMagic = 0x56534841;  // "AHSV"
-constexpr int32 kSaveVersion = 5;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references. 2 and on are read
+constexpr int32 kSaveVersion = 6;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books. 2 and on are read
 constexpr int32 kSaveAutosaveSlots = 3;
 constexpr float kSaveDoorGapSeconds = 60.f;  // no door autosave sooner than this after the last one
 
@@ -150,6 +150,10 @@ struct FAshSaveData
 	TMap<FString, float> Scale;
 	int32 NextRefNum = 0x7000000;
 
+	// Version 6: sprung traps, lockpick and probe wear, skill books read.
+	TArray<FString> Disarmed, ReadBooks;
+	TMap<FString, int32> ToolWear;
+
 	// For the log: enough to see at a glance that a save and its load hold the same game.
 	FString Summary() const
 	{
@@ -181,6 +185,7 @@ struct FAshSaveData
 		}
 		if (Version >= 4) A << Effects << DamagedAttributes << DamagedSkills << PowerUsedAt << Selected << MarkMap << MarkLocation << ChargeUsed;
 		if (Version >= 5) A << Moved << Deleted << Scale << NextRefNum << Forbidden << MapMarks << Reactions << RegionChances;
+		if (Version >= 6) A << Disarmed << ReadBooks << ToolWear;
 	}
 };
 
@@ -388,6 +393,9 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 	D.NextRefNum = R.NextRefNum;
 	D.Forbidden = R.Forbidden.Array();
 	D.MapMarks = R.MapMarks.Array();
+	D.Disarmed = R.Disarmed.Array();
+	D.ReadBooks = R.ReadBooks.Array();
+	D.ToolWear = R.ToolWear;
 	D.Reactions = R.Reactions;
 	D.RegionChances = R.RegionChances;
 
@@ -523,6 +531,9 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	R.NextRefNum = D.NextRefNum;
 	R.Forbidden = TSet<FString>(D.Forbidden);
 	R.MapMarks = TSet<FString>(D.MapMarks);
+	R.Disarmed = TSet<FString>(D.Disarmed);
+	R.ReadBooks = TSet<FString>(D.ReadBooks);
+	R.ToolWear = D.ToolWear;
 	R.Reactions = D.Reactions;
 	R.RegionChances = D.RegionChances;
 

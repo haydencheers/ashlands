@@ -1,4 +1,6 @@
 #include "AshInventory.h"
+#include "AshLocks.h"
+#include "ash/character/Character.h"
 #include "ash/combat/Crime.h"
 #include "AshCharacter.h"
 #include "AshCombat.h"
@@ -142,6 +144,18 @@ bool UAshInventorySubsystem::PickUp(UAshReferenceComponent* R)
 void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 {
 	CloseWindow();
+	// A locked container stays shut until a key or a pick opens it; a trapped one bites first.
+	if (R)
+		if (UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>())
+		{
+			const int32* Now = State->Locks.Find(R->Key());
+			if (const int32 Level = Now ? *Now : R->LockLevel; Level > 0)
+			{
+				if (AshLocks::TryUnlock(this->GetGameInstance()->GetFirstLocalPlayerController(), Level, R->KeyId)) State->Locks.Add(R->Key(), 0);
+				return;
+			}
+			AshLocks::SpringTrap(GetGameInstance()->GetFirstLocalPlayerController(), R, R->TrapSpell);
+		}
 	bPickpocket = false;
 	OpenHolder = R;
 	OpenHolderName = R ? DisplayName(R->BaseId.ToString()) : FString();
@@ -297,6 +311,12 @@ static FAutoConsoleCommandWithWorldAndArgs GAshGiveCmd(TEXT("Ash.Give"), TEXT("A
 		I->PlayerInventory().add(TCHAR_TO_UTF8(*Id), Count);
 		UE_LOG(LogAshInventory, Display, TEXT("Gave %d %s"), Count, *Id);
 	}));
+static FAutoConsoleCommandWithWorldAndArgs GAshReadCmd(TEXT("Ash.Read"), TEXT("Ash.Read <book id>: open a book (tests)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		if (UAshInventorySubsystem* I = UAshInventorySubsystem::Get(W); I && A.Num()) I->OpenBookById(A[0]);
+	}));
+
 static FAutoConsoleCommandWithWorldAndArgs GAshOpenCmd(TEXT("Ash.Open"), TEXT("Ash.Open <id>: open a loaded container"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
@@ -451,6 +471,16 @@ void UAshInventorySubsystem::ShowBook(const FString& Id, UAshReferenceComponent*
 		Text.ReplaceInline(TEXT("%PCRace"), *D->Player.Race, ESearchCase::IgnoreCase);
 		Text.ReplaceInline(TEXT("%PCClass"), *D->Player.Class, ESearchCase::IgnoreCase);
 	}
+	if (UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>(); State && B->book->skill >= 0 && !State->ReadBooks.Contains(Id.ToLower()))
+		if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>())
+		{
+			State->ReadBooks.Add(Id.ToLower());
+			const int32 Before = Ch->Pc().skills[B->book->skill];
+			Ch->RaiseSkill(B->book->skill);
+			if (const int32 Now = Ch->Pc().skills[B->book->skill]; Now > Before)
+				if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>())
+					M->Show(FString::Printf(TEXT("Your %s skill increased to %d."), UTF8_TO_TCHAR(ash::character::skillName(B->book->skill)), Now));
+		}
 	OpenBookRef = R;
 	TSharedRef<SAshBookWindow> W = SNew(SAshBookWindow)
 		.Title(DisplayName(Id))

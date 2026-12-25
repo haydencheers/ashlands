@@ -25,6 +25,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ash") int32 FactionRank = 0;  // INDX: the rank from which members may use it
 	UPROPERTY(EditAnywhere, Category = "Ash") FName OwnerGlobal; // BNAM: free to use while this global is not 0
 	UPROPERTY(EditAnywhere, Category = "Ash") FName Owner;       // ANAM: the NPC who owns it, lower case; None if nobody
+	// A container's lock, key and trap as placed (doors keep theirs on the door).
+	UPROPERTY(EditAnywhere, Category = "Ash") int32 LockLevel = 0;
+	UPROPERTY(EditAnywhere, Category = "Ash") FString KeyId;
+	UPROPERTY(EditAnywhere, Category = "Ash") FString TrapSpell;
 
 	// The key that identifies this reference across cell loads and saves.
 	FString Key() const { return FString::Printf(TEXT("%s#%d#%s"), *Cell, RefNum, *BaseId.ToString()); }
@@ -85,6 +89,9 @@ public:
 	TMap<FString, float> Health;
 	// Doors locked, unlocked or picked since the cell was made: the lock level now.
 	TMap<FString, int32> Locks;
+	TSet<FString> Disarmed;          // traps sprung or disarmed, by reference key
+	TMap<FString, int32> ToolWear;   // uses taken from the lockpick or probe in use, by item id
+	TSet<FString> ReadBooks;         // skill books already learnt from
 	// Moved or made by scripts, by reference key; removed for good (SetDelete); rescaled.
 	TMap<FString, FAshPlacement> Moved;
 	TSet<FString> Deleted;

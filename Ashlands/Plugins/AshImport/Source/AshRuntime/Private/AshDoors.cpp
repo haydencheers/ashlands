@@ -1,4 +1,5 @@
 #include "AshDoors.h"
+#include "AshLocks.h"
 #include "AshServices.h"
 #include "AshCells.h"
 #include "AshCombatComponent.h"
@@ -271,17 +272,18 @@ bool UAshTravelSubsystem::Activate(APlayerController* PC, bool bAnyDirection)
 bool UAshTravelSubsystem::ActivateDoor(UAshDoorComponent* D, APlayerController* PC)
 {
 	if (!D || !PC) return false;
+	UAshReferenceComponent* Ref = D->GetOwner()->FindComponentByClass<UAshReferenceComponent>();
 	if (D->IsLocked())
 	{
-		// No lockpicks, keys or Open spells yet (PLAN.md M3/M6); Ash.Unlock stands in for them.
 		UE_LOG(LogAshDoor, Display, TEXT("%s is locked (level %d%s%s)"), *D->GetOwner()->GetActorNameOrLabel(), D->LockLevel,
 			D->KeyId.IsEmpty() ? TEXT("") : TEXT(", key "), *D->KeyId);
-		if (D->LockedSound) UGameplayStatics::PlaySoundAtLocation(D, D->LockedSound, D->GetOwner()->GetActorLocation());
-		if (UAshMessageSubsystem* M = UAshMessageSubsystem::Get(D)) M->Show(TEXT("Locked"));
-		return true;
+		const bool bOpened = AshLocks::TryUnlock(D, D->LockLevel, D->KeyId);
+		if (USoundBase* Sound = bOpened ? D->UnlockSound : D->LockedSound)
+			UGameplayStatics::PlaySoundAtLocation(D, Sound, D->GetOwner()->GetActorLocation());
+		if (bOpened) D->SetLock(0);
+		return true;  // unlocking is one press, opening the next
 	}
-	if (!D->TrapSpell.IsEmpty())
-		UE_LOG(LogAshDoor, Display, TEXT("%s is trapped with %s (not cast: no magic yet)"), *D->GetOwner()->GetActorNameOrLabel(), *D->TrapSpell);
+	AshLocks::SpringTrap(D, Ref, D->TrapSpell);
 	if (D->bSwing)
 	{
 		FVector Eye;

@@ -123,6 +123,9 @@ void AddReference(AActor* A, const ash::esm::CellRef& Ref, const ash::esm::BaseO
 	C->RefNum = int32(Ref.refNum);
 	C->bPersistent = Ref.persistent;
 	if (!Ref.owner.empty()) C->Owner = FName(*CellsFromUtf8(ash::esm::toLowerAscii(Ref.owner)));
+	C->LockLevel = FMath::Clamp(Ref.lockLevel.value_or(0), 0, 100);
+	C->KeyId = CellsFromUtf8(Ref.key);
+	C->TrapSpell = CellsFromUtf8(Ref.trap);
 	if (!Ref.faction.empty()) { C->Faction = FName(*CellsFromUtf8(ash::esm::toLowerAscii(Ref.faction))); C->FactionRank = FMath::Max(0, Ref.factionRank); }
 	if (!Ref.ownerGlobal.empty()) C->OwnerGlobal = FName(*CellsFromUtf8(ash::esm::toLowerAscii(Ref.ownerGlobal)));
 	A->AddInstanceComponent(C);

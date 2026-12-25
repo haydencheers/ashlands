@@ -438,7 +438,18 @@ public:
 		{
 			AActor* A = ActorOf(C.self);
 			UAshDoorComponent* D = A ? A->FindComponentByClass<UAshDoorComponent>() : nullptr;
-			if (!D) return 0;  // containers come with inventories (M3)
+			if (!D)
+			{
+				// A container: the lock as placed, or what has changed it since.
+				UAshReferenceComponent* R = S.RefOf(C.self.id);
+				UAshReferenceState* State = S.GetGameInstance()->GetSubsystem<UAshReferenceState>();
+				if (!R || !State) return 0;
+				const int32* Now = State->Locks.Find(R->Key());
+				const int32 Level = Now ? *Now : R->LockLevel;
+				if (Fn == I.GetLocked) return Level > 0 ? 1 : 0;
+				State->Locks.Add(R->Key(), Fn == I.Unlock ? 0 : FMath::Max(1, int32(Args.size() ? ArgNumber(Args, 0) : FMath::Max(R->LockLevel, 1))));
+				return 0;
+			}
 			if (Fn == I.GetLocked) return D->IsLocked() ? 1 : 0;
 			D->SetLock(Fn == I.Unlock ? 0 : FMath::Max(1, int32(Args.size() ? ArgNumber(Args, 0) : FMath::Max(D->LockLevel, 1))));
 			return 0;

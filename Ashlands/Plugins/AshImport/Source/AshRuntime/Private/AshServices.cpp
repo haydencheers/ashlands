@@ -85,7 +85,8 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 	const bool bMagic = Service.Equals(TEXT("Magic"), ESearchCase::IgnoreCase);
 	const bool bAlchemy = Service.Equals(TEXT("Alchemy"), ESearchCase::IgnoreCase);
 	const bool bOwnEnchant = Service.Equals(TEXT("Enchant"), ESearchCase::IgnoreCase);  // from a filled soul gem
-	const bool bRest = bMagic || bAlchemy || bOwnEnchant || Service.Equals(TEXT("Rest"), ESearchCase::IgnoreCase);
+	const bool bRest = bMagic || bAlchemy || bOwnEnchant || Service.Equals(TEXT("Rest"), ESearchCase::IgnoreCase)
+		|| Service.Equals(TEXT("Mend"), ESearchCase::IgnoreCase);
 	if (!Db() || !Dl || !GEngine || !GEngine->GameViewport) return false;
 	if (Service.Equals(TEXT("Share"), ESearchCase::IgnoreCase))
 	{
@@ -185,6 +186,7 @@ void UAshServicesSubsystem::Refresh()
 	else if (Current == TEXT("magic")) ShowMagic();
 	else if (Current == TEXT("alchemy")) ShowAlchemy();
 	else if (Current == TEXT("repair")) ShowRepair();
+	else if (Current == TEXT("mend")) ShowMend();
 	else if (Current == TEXT("spellmaking") || Current.StartsWith(TEXT("enchant"))) ShowMaking();
 	else ShowRest();
 }
@@ -704,6 +706,24 @@ void UAshServicesSubsystem::ShowRepair()
 		{TEXT("Damaged")}, MoveTemp(Rows));
 }
 
+void UAshServicesSubsystem::ShowMend()
+{
+	UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	if (!Inv || Inv->PlayerInventory().count(SvS(Hammer)) <= 0) { Close(); return; }  // the hammer broke
+	TArray<FAshRow> Rows;
+	TSet<FString> Listed;
+	for (const ash::items::ItemStack& S : Inv->PlayerInventory().stacks())
+	{
+		const FString Id = SvF(S.id).ToLower();
+		const float Condition = AshWear::Condition(GetGameInstance(), Id);
+		if (Condition >= 1.f || Listed.Contains(Id)) continue;
+		Listed.Add(Id);
+		Rows.Add({FString::Printf(TEXT("%s  %d%%"), *ItemName(*Db(), S.id), FMath::RoundToInt(Condition * 100.f)), 0, true,
+			[this, Id]() { AshWear::Repair(GetGameInstance(), Hammer, Id); Refresh(); }});
+	}
+	Show(TEXT("Repair"), Rows.IsEmpty() ? FString(TEXT("Nothing needs repair.")) : FString(TEXT("Choose what to work on.")), {TEXT("Damaged")}, MoveTemp(Rows));
+}
+
 // ---- Rest and level-up ----
 
 bool UAshServicesSubsystem::MaySleep() const
@@ -792,8 +812,8 @@ void UAshServicesSubsystem::ShowRest()
 	if (!Clock || !Cb) { Close(); return; }
 	const ash::combat::Stats& S = Cb->PlayerStats();
 	TArray<FAshRow> Rows;
-	for (const int32 H : {1, 4, 8, 24})
-		Rows.Add({FString::Printf(TEXT("%d hour%s"), H, H > 1 ? TEXT("s") : TEXT("")), 0, true, [this, H]() { Rest(H, false); }});
+	for (int32 H = 1; H <= 24; ++H)
+		Rows.Add({FString::Printf(TEXT("%d hour%s"), H, H > 1 ? TEXT("s") : TEXT("")), H > 12 ? 1 : 0, true, [this, H]() { Rest(H, false); }});
 	const bool bSleep = MaySleep();
 	if (bSleep) Rows.Add({TEXT("Until healed"), 0, true, [this]() { Rest(0, true); }});
 	Show(bSleep ? TEXT("Rest") : TEXT("Wait (you may not sleep here)"), FString::Printf(TEXT("Day %d, %02d:00     Health %d/%d     Magicka %d/%d"), Clock->GetDay(), int32(Clock->GetHour()),

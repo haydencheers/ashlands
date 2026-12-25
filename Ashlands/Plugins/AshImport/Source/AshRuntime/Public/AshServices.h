@@ -55,6 +55,10 @@ private:
 	int32 DraftType = -1;         // ENCH type: 1 on strike, 2 when used, 3 constant
 	void ShowMaking();
 	void ShowRepair();  // a smith mends what the player carries
+	void ShowMend();    // the player mends with their own hammer
+public:
+	FString Hammer;     // the one being used (set before Open("Mend"))
+private:
 	void DraftRows(TArray<struct FAshRow>& Rows);
 	std::vector<ash::esm::MagicEffect> DraftEffects(bool bEnchanting) const;
 	void MakeSpell();

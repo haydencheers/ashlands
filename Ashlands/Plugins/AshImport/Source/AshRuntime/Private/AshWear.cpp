@@ -58,7 +58,7 @@ void AshWear::Damage(UGameInstance* GI, const FString& ItemId, float Amount)
 			WearSay(GI, FString::Printf(TEXT("Your %s is badly damaged."), *Inv->DisplayName(ItemId)));
 }
 
-bool AshWear::Repair(UGameInstance* GI, const FString& HammerId)
+bool AshWear::Repair(UGameInstance* GI, const FString& HammerId, const FString& Target)
 {
 	UAshReferenceState* State = GI ? GI->GetSubsystem<UAshReferenceState>() : nullptr;
 	UAshInventorySubsystem* Inv = GI ? GI->GetSubsystem<UAshInventorySubsystem>() : nullptr;
@@ -70,7 +70,7 @@ bool AshWear::Repair(UGameInstance* GI, const FString& HammerId)
 	for (const ash::items::ItemStack& S : Inv->PlayerInventory().stacks())
 	{
 		const FString Id = UTF8_TO_TCHAR(S.id.c_str());
-		if (const float C = Condition(GI, Id); C < WorstCondition) { Worst = Id; WorstCondition = C; }
+		if (const float C = Condition(GI, Id); C < WorstCondition && (Target.IsEmpty() || Id.Equals(Target, ESearchCase::IgnoreCase))) { Worst = Id; WorstCondition = C; }
 	}
 	if (Worst.IsEmpty()) { WearSay(GI, TEXT("Nothing needs repair.")); return false; }
 	float& Lost = State->ItemWear.FindOrAdd(Worst.ToLower());

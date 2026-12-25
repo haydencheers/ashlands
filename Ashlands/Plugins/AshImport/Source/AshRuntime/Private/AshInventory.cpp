@@ -619,9 +619,11 @@ bool UAshInventorySubsystem::UseItem(const FString& Id)
 	if (AshWerewolf::Refuses(GetGameInstance())) return false;
 	if (B->type == ash::esm::BaseType::RepairItem)
 	{
-		const bool bDone = AshWear::Repair(GetGameInstance(), Id);
-		Refresh();
-		return bDone;
+		CloseWindow();
+		UAshServicesSubsystem* Sv = GetGameInstance()->GetSubsystem<UAshServicesSubsystem>();
+		if (!Sv) return false;
+		Sv->Hammer = Id;
+		return Sv->Open(TEXT("Mend"));
 	}
 	// A soul gem with something in it is for enchanting.
 	for (const ash::items::ItemStack& Stack : Player.stacks())

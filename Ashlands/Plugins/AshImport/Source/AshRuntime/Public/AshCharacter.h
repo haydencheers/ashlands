@@ -41,6 +41,9 @@ public:
 	FString BirthsignName() const;
 	// The whole sheet as lines (Review menu, Ash.Pc).
 	TArray<FString> SheetLines();
+	// The character sheet (C).
+	void ToggleSheet();
+	bool IsSheetOpen() const { return Sheet.IsValid(); }
 
 	// What the player may do (script EnablePlayerControls, EnableInventoryMenu ...). All on, except after BeginNewGame:
 	// the opening turns them on one by one (I: a new game starts with the menus, jumping, fighting and magic off).
@@ -80,5 +83,6 @@ private:
 	TSharedPtr<SAshChargenWindow> Window;
 	EAshChargenMenu Current = EAshChargenMenu::None;
 	bool bBackToReview = false;
+	TSharedPtr<class SAshSheetWindow> Sheet;
 	bool bNewGame = false;
 };

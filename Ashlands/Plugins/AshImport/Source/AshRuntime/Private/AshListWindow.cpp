@@ -1,4 +1,5 @@
 #include "AshListWindow.h"
+#include "AshQuickKeys.h"
 
 #include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
@@ -22,6 +23,7 @@ FSlateFontInfo ListFont(int32 Size) { return FCoreStyle::GetDefaultFontStyle("Re
 void SAshListWindow::Construct(const FArguments& InArgs)
 {
 	OnClose = InArgs._OnClose;
+	OnBind = InArgs._OnBind;
 	TSharedRef<SHorizontalBox> Columns = SNew(SHorizontalBox);
 	for (int32 I = 0; I < 2; ++I)
 		Columns->AddSlot().FillWidth(1.f).Padding(I ? 8 : 0, 0, I ? 0 : 8, 0)
@@ -68,19 +70,22 @@ void SAshListWindow::Set(const FString& Title, const FString& Status, const TArr
 		Column[I]->ClearChildren();
 	}
 	Rows = MoveTemp(InRows);
+	Bindable.Reset();
 	bool bRight = Headings.Num() > 1;
 	for (int32 N = 0; N < Rows.Num(); ++N)
 	{
 		const FAshRow& R = Rows[N];
 		bRight |= R.Column == 1;
+		TSharedPtr<SButton> Button;
 		Column[R.Column == 1 ? 1 : 0]->AddSlot().Padding(0, 1)
 		[
-			SNew(SButton)
+			SAssignNew(Button, SButton)
 			.ButtonColorAndOpacity(ListButton)
 			.IsEnabled(R.bEnabled)
 			.OnClicked_Lambda([this, N]() { Pick(N); return FReply::Handled(); })
 			[SNew(STextBlock).Text(FText::FromString(R.Label)).Font(ListFont(14)).ColorAndOpacity(R.bEnabled ? ListGold : ListDim)]
 		];
+		if (!R.QuickKey.IsEmpty()) Bindable.Emplace(Button, R.QuickKey);
 	}
 	Column[1]->SetVisibility(bRight ? EVisibility::Visible : EVisibility::Collapsed);
 	for (int32 I = 0; I < 2; ++I) Column[I]->SetScrollOffset(Offset[I]);
@@ -97,5 +102,12 @@ bool SAshListWindow::Pick(int32 Index)
 FReply SAshListWindow::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key)
 {
 	if (Key.GetKey() == EKeys::Escape) { OnClose.ExecuteIfBound(); return FReply::Handled(); }
+	if (const int32 Number = AshNumberKey(Key.GetKey()))
+		for (const auto& [Row, What] : Bindable)
+			if (const TSharedPtr<SWidget> W = Row.Pin(); W && W->IsHovered())
+			{
+				OnBind.ExecuteIfBound(Number, FString(What));
+				return FReply::Handled();
+			}
 	return FReply::Unhandled();
 }

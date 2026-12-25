@@ -14,13 +14,17 @@ struct FAshRow
 	int32 Column = 0;          // 0 left, 1 right
 	bool bEnabled = true;
 	TFunction<void()> Do;      // may rebuild or close the window
+	FString QuickKey;          // what a number key over this row binds (empty: nothing)
 };
 
 class ASHRUNTIME_API SAshListWindow : public SCompoundWidget
 {
 public:
+	DECLARE_DELEGATE_TwoParams(FOnBind, int32 /*key 1-9*/, const FString& /*what*/);
+
 	SLATE_BEGIN_ARGS(SAshListWindow) {}
 		SLATE_EVENT(FSimpleDelegate, OnClose)
+		SLATE_EVENT(FOnBind, OnBind)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
@@ -33,6 +37,8 @@ public:
 
 private:
 	FSimpleDelegate OnClose;
+	FOnBind OnBind;
+	TArray<TPair<TWeakPtr<SWidget>, FString>> Bindable;
 	TSharedPtr<STextBlock> TitleText, StatusText, Heading[2];
 	TSharedPtr<SScrollBox> Column[2];
 	TArray<FAshRow> Rows;

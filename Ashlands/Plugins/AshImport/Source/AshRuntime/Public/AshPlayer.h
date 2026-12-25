@@ -35,6 +35,8 @@ public:
 	void ToggleFly();
 	void ToggleJournal();
 	void ToggleMap();
+	void ToggleSheet();
+	template <int32 N> void QuickKey();
 	// Over the carry limit (five times Strength): rooted until something is dropped.
 	void UpdateBurden(float DeltaTime);
 	void UpdateBreath(float DeltaTime, bool bWaterBreath);

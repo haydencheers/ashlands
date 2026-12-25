@@ -1,4 +1,5 @@
 #include "AshPlayer.h"
+#include "AshQuickKeys.h"
 #include "AshMessages.h"
 #include "AshMap.h"
 #include "AshMagic.h"
@@ -73,6 +74,16 @@ void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::M, IE_Pressed, this, &AAshPlayerCharacter::OpenMagicMenu);
 	Input->BindKey(EKeys::J, IE_Pressed, this, &AAshPlayerCharacter::ToggleJournal);
 	Input->BindKey(EKeys::N, IE_Pressed, this, &AAshPlayerCharacter::ToggleMap);
+	Input->BindKey(EKeys::C, IE_Pressed, this, &AAshPlayerCharacter::ToggleSheet);
+	Input->BindKey(EKeys::One, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<1>);
+	Input->BindKey(EKeys::Two, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<2>);
+	Input->BindKey(EKeys::Three, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<3>);
+	Input->BindKey(EKeys::Four, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<4>);
+	Input->BindKey(EKeys::Five, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<5>);
+	Input->BindKey(EKeys::Six, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<6>);
+	Input->BindKey(EKeys::Seven, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<7>);
+	Input->BindKey(EKeys::Eight, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<8>);
+	Input->BindKey(EKeys::Nine, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<9>);
 	Input->BindKey(EKeys::F, IE_Pressed, this, &AAshPlayerCharacter::ReadyWeaponPressed);
 	Input->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &AAshPlayerCharacter::AttackPressed);
 	Input->BindKey(EKeys::LeftMouseButton, IE_Released, this, &AAshPlayerCharacter::AttackReleased);
@@ -265,6 +276,13 @@ void AAshPlayerCharacter::CastPressed()
 	// Q also sinks when flying in development.
 	if (UAshMagicSubsystem* Mg = UAshMagicSubsystem::Get(this); Mg && !bDevFly) Mg->Cast();
 }
+
+void AAshPlayerCharacter::ToggleSheet()
+{
+	if (UAshCharacterSubsystem* C = UAshCharacterSubsystem::Get(this)) C->ToggleSheet();
+}
+
+template <int32 N> void AAshPlayerCharacter::QuickKey() { AshQuickKeys::Use(GetGameInstance(), N); }
 
 void AAshPlayerCharacter::OpenMagicMenu()
 {

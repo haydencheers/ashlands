@@ -45,7 +45,7 @@ static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinu
 namespace
 {
 constexpr uint32 kSaveMagic = 0x56534841;  // "AHSV"
-constexpr int32 kSaveVersion = 7;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest. 2 and on are read
+constexpr int32 kSaveVersion = 8;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys. 2 and on are read
 constexpr int32 kSaveAutosaveSlots = 3;
 constexpr float kSaveDoorGapSeconds = 60.f;  // no door autosave sooner than this after the last one
 
@@ -154,6 +154,7 @@ struct FAshSaveData
 	TArray<FString> Disarmed, ReadBooks;
 	TMap<FString, int32> ToolWear;
 	FString FollowedQuest;  // version 7
+	TMap<int32, FString> QuickKeys;  // version 8
 
 	// For the log: enough to see at a glance that a save and its load hold the same game.
 	FString Summary() const
@@ -188,6 +189,7 @@ struct FAshSaveData
 		if (Version >= 5) A << Moved << Deleted << Scale << NextRefNum << Forbidden << MapMarks << Reactions << RegionChances;
 		if (Version >= 6) A << Disarmed << ReadBooks << ToolWear;
 		if (Version >= 7) A << FollowedQuest;
+		if (Version >= 8) A << QuickKeys;
 	}
 };
 
@@ -263,9 +265,17 @@ void UAshSaveSubsystem::Deinitialize()
 	Super::Deinitialize();
 }
 
+FString UAshSaveSubsystem::SaveDir()
+{
+	// -AshSaves=<name> keeps a test run's saves apart from the player's.
+	FString Sub;
+	const FString Base = FPaths::ProjectSavedDir() / TEXT("SaveGames");
+	return FParse::Value(FCommandLine::Get(), TEXT("AshSaves="), Sub) ? Base / FPaths::MakeValidFileName(Sub) : Base;
+}
+
 FString UAshSaveSubsystem::Path(const FString& Name)
 {
-	return FPaths::ProjectSavedDir() / TEXT("SaveGames") / (FPaths::MakeValidFileName(Name) + TEXT(".ashsave"));
+	return SaveDir() / (FPaths::MakeValidFileName(Name) + TEXT(".ashsave"));
 }
 
 void UAshSaveSubsystem::Say(const FString& Text) const
@@ -399,6 +409,7 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 	D.ReadBooks = R.ReadBooks.Array();
 	D.ToolWear = R.ToolWear;
 	D.FollowedQuest = R.FollowedQuest;
+	D.QuickKeys = R.QuickKeys;
 	D.Reactions = R.Reactions;
 	D.RegionChances = R.RegionChances;
 
@@ -538,6 +549,7 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	R.ReadBooks = TSet<FString>(D.ReadBooks);
 	R.ToolWear = D.ToolWear;
 	R.FollowedQuest = D.FollowedQuest;
+	R.QuickKeys = D.QuickKeys;
 	R.Reactions = D.Reactions;
 	R.RegionChances = D.RegionChances;
 
@@ -705,7 +717,7 @@ void UAshSaveSubsystem::OpenMenu()
 void UAshSaveSubsystem::OpenLoadMenu()
 {
 	UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>();
-	const FString Dir = FPaths::ProjectSavedDir() / TEXT("SaveGames");
+	const FString Dir = SaveDir();
 	TArray<FString> Files;
 	IFileManager::Get().FindFiles(Files, *(Dir / TEXT("*.ashsave")), true, false);
 	TArray<TPair<FDateTime, FString>> Saves;
@@ -736,7 +748,7 @@ void UAshSaveSubsystem::OpenLoadMenu()
 
 FString UAshSaveSubsystem::Latest() const
 {
-	const FString Dir = FPaths::ProjectSavedDir() / TEXT("SaveGames");
+	const FString Dir = SaveDir();
 	TArray<FString> Files;
 	IFileManager::Get().FindFiles(Files, *(Dir / TEXT("*.ashsave")), true, false);
 	FString Best;

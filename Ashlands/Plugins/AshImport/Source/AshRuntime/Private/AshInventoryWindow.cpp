@@ -1,4 +1,5 @@
 #include "AshInventoryWindow.h"
+#include "AshQuickKeys.h"
 
 #include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
@@ -41,6 +42,7 @@ TSharedRef<SWidget> SAshInventoryWindow::Header() const
 void SAshInventoryWindow::Construct(const FArguments& InArgs)
 {
 	OnTake = InArgs._OnTake;
+	OnBind = InArgs._OnBind;
 	OnGive = InArgs._OnGive;
 	OnTakeAll = InArgs._OnTakeAll;
 	OnClose = InArgs._OnClose;
@@ -88,6 +90,8 @@ void SAshInventoryWindow::Construct(const FArguments& InArgs)
 void SAshInventoryWindow::Fill(SVerticalBox& Box, const TArray<FRow>& Rows, const FOnRow& OnClick)
 {
 	Box.ClearChildren();
+	const bool bPlayers = &Box == PlayerBox.Get();
+	if (bPlayers) PlayerRows.Reset();
 	if (Rows.IsEmpty()) { Box.AddSlot().AutoHeight().Padding(6, 4)[InvLabel(TEXT("Nothing"), InvDim)]; return; }
 	for (const FRow& R : Rows)
 	{
@@ -97,18 +101,20 @@ void SAshInventoryWindow::Fill(SVerticalBox& Box, const TArray<FRow>& Rows, cons
 			InvLabel(FString::FromInt(R.Count), InvText),
 			InvLabel(FString::Printf(TEXT("%.1f"), R.Weight * R.Count), InvDim),
 			InvLabel(FString::FromInt(R.Value * R.Count), InvDim));
+		TSharedPtr<SWidget> Row;
 		// A row that moves its stack is a button; the inventory alone is a plain list (no greyed-out buttons).
 		if (OnClick.IsBound())
 			Box.AddSlot().AutoHeight().Padding(0, 1)
 			[
-				SNew(SButton).ButtonColorAndOpacity(InvRow)
+				SAssignNew(Row, SButton).ButtonColorAndOpacity(InvRow)
 				.OnClicked_Lambda([Click, Id]() { Click.ExecuteIfBound(Id); return FReply::Handled(); })[Cells]
 			];
 		else
 			Box.AddSlot().AutoHeight().Padding(0, 1)
 			[
-				SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(InvRow).Padding(FMargin(10.f, 3.f))[Cells]
+				SAssignNew(Row, SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(InvRow).Padding(FMargin(10.f, 3.f))[Cells]
 			];
+		if (bPlayers) PlayerRows.Emplace(Row, Id);
 	}
 }
 
@@ -121,6 +127,12 @@ void SAshInventoryWindow::SetRows(const TArray<FRow>& Container, const TArray<FR
 
 FReply SAshInventoryWindow::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key)
 {
+	if (const int32 Number = AshNumberKey(Key.GetKey()))
+	{
+		for (const auto& [Row, Id] : PlayerRows)
+			if (const TSharedPtr<SWidget> W = Row.Pin(); W && W->IsHovered()) { OnBind.ExecuteIfBound(Number, FString(Id)); break; }
+		return FReply::Handled();
+	}
 	if (Key.GetKey() == EKeys::I || Key.GetKey() == EKeys::Escape || Key.GetKey() == EKeys::Tab) { OnClose.ExecuteIfBound(); return FReply::Handled(); }
 	if (Key.GetKey() == EKeys::E && bContainer) { OnTakeAll.ExecuteIfBound(); return FReply::Handled(); }
 	return SCompoundWidget::OnKeyDown(Geometry, Key);

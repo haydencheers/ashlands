@@ -1,4 +1,5 @@
 #include "AshInventory.h"
+#include "AshQuickKeys.h"
 #include "AshLocks.h"
 #include "ash/character/Character.h"
 #include "ash/combat/Crime.h"
@@ -163,6 +164,7 @@ void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 	if (!GEngine || !GEngine->GameViewport) return;
 	TSharedRef<SAshInventoryWindow> W = SNew(SAshInventoryWindow)
 		.ContainerName(OpenHolderName)
+		.OnBind(SAshInventoryWindow::FOnBind::CreateLambda([this](int32 Number, const FString& Id) { AshQuickKeys::Bind(GetGameInstance(), Number, Id); }))
 		.OnTake(SAshInventoryWindow::FOnRow::CreateLambda([this](const FString& Id) { Move(true, Id); }))
 		.OnGive(SAshInventoryWindow::FOnRow::CreateLambda([this](const FString& Id) { if (OpenHolder.IsValid()) Move(false, Id); else UseItem(Id); }))
 		.OnTakeAll(FSimpleDelegate::CreateUObject(this, &UAshInventorySubsystem::TakeAll))

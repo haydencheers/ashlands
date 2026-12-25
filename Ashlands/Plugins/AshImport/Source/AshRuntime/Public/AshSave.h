@@ -53,6 +53,7 @@ private:
 	bool InCombat() const;
 	void Autosave(const TCHAR* Reason);
 	void Say(const FString& Text) const;
+	static FString SaveDir();
 	static FString Path(const FString& Name);
 
 	TSharedPtr<FAshSaveData> Pending;

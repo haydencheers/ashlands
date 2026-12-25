@@ -1,4 +1,7 @@
 #include "AshCharacter.h"
+#include "AshMagic.h"
+#include "AshInventory.h"
+#include "AshSheetWindow.h"
 #include "ash/social/Social.h"
 #include <algorithm>
 
@@ -418,3 +421,85 @@ void UAshCharacterSubsystem::LevelUp()
 	++LevelsGained;
 	Rebuild();
 }
+
+void UAshCharacterSubsystem::ToggleSheet()
+{
+	if (!GEngine || !GEngine->GameViewport) return;
+	APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController();
+	if (Sheet.IsValid())
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(Sheet.ToSharedRef());
+		Sheet.Reset();
+		if (PC) { PC->SetShowMouseCursor(false); PC->SetInputMode(FInputModeGameOnly()); }
+		return;
+	}
+	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	if (!Db() || !Controls.bStatsMenu || (Sc && Sc->IsMenuMode())) return;
+
+	// Skills and abilities on the right, the person and how they stand on the left.
+	TArray<FString> Left, Right = SheetLines();
+	const int32 Split = Right.IndexOfByPredicate([](const FString& L) { return L == TEXT("# Major skills"); });
+	if (Split != INDEX_NONE)
+	{
+		Left.Append(Right.GetData(), Split);
+		Right.RemoveAt(0, Split);
+	}
+	UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
+	UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	UAshDialogueSubsystem* Dl = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>();
+	UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
+	Left.Add(TEXT("# Now"));
+	if (Cb)
+	{
+		const ash::combat::Stats& S = Cb->PlayerStats();
+		Left.Add(FString::Printf(TEXT("Health %d/%d    Magicka %d/%d    Fatigue %d/%d"), int32(S.health), int32(S.maxHealth), int32(S.magicka), int32(S.maxMagicka), int32(S.fatigue), int32(S.maxFatigue)));
+		if (Inv)
+		{
+			std::vector<std::string> Worn;
+			for (const FString& Id : Inv->EquippedArmor()) Worn.push_back(TCHAR_TO_UTF8(*Id));
+			Left.Add(FString::Printf(TEXT("Armour rating %d"), FMath::RoundToInt(ash::combat::armorRating(*Db(), S, Worn))));
+		}
+		Left.Add(FString::Printf(TEXT("Bounty %d gold"), Cb->Bounty));
+	}
+	Left.Add(FString::Printf(TEXT("Progress to next level %d/10"), LevelProgress));
+	if (Dl)
+	{
+		Left.Add(FString::Printf(TEXT("Reputation %d"), Dl->Reputation));
+		bool bHeading = false;
+		for (const auto& [Id, Member] : Dl->Factions.book)
+		{
+			const int32 Rank = Dl->Factions.rank(Id);
+			const auto F = Db()->factions().find(Id);
+			if (Rank < 0 || F == Db()->factions().end()) continue;
+			if (!bHeading) { Left.Add(TEXT("# Factions")); bHeading = true; }
+			Left.Add(FString::Printf(TEXT("%s: %s%s"), *CStr(F->second.name),
+				*CStr(F->second.rankName(Rank)), Dl->Factions.expelled(Id) ? TEXT(" (expelled)") : TEXT("")));
+		}
+	}
+	if (Mg)
+		if (const TArray<FString> Effects = Mg->Describe(); Effects.Num())
+		{
+			Left.Add(TEXT("# Working on you"));
+			Left.Append(Effects);
+		}
+
+	TSharedRef<SAshSheetWindow> W = SNew(SAshSheetWindow).Left(Left).Right(Right)
+		.OnClose(FSimpleDelegate::CreateUObject(this, &UAshCharacterSubsystem::ToggleSheet));
+	Sheet = W;
+	GEngine->GameViewport->AddViewportWidgetContent(W, 73);
+	UE_LOG(LogAshCharacter, Display, TEXT("Sheet: %s"), *FString::Join(Left, TEXT(" / ")));
+	if (PC)
+	{
+		PC->SetShowMouseCursor(true);
+		FInputModeUIOnly Mode;
+		Mode.SetWidgetToFocus(W);
+		PC->SetInputMode(Mode);
+	}
+	FSlateApplication::Get().SetKeyboardFocus(W);
+}
+
+static FAutoConsoleCommandWithWorld GAshSheetCmd(TEXT("Ash.Sheet"), TEXT("Ash.Sheet: open or close the character sheet"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		if (UAshCharacterSubsystem* C = UAshCharacterSubsystem::Get(W)) C->ToggleSheet();
+	}));

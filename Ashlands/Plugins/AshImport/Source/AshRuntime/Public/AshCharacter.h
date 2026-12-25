@@ -62,6 +62,7 @@ public:
 	// Practice (M5): a use of a skill (ash::combat::useSkill). A rise says so and lasts through later rebuilds.
 	void UseSkill(int32 Skill, float Amount);
 	TArray<int32> SkillGains;     // per skill: points gained by use
+	TArray<int32> AttributeChange;  // per attribute: what scripts have added or taken (ModStrength ...)
 	TArray<float> SkillProgress;  // per skill: progress towards the next point
 	int32 LevelProgress = 0;
 	// Trained skill (one point). Attributes grow with the skills they govern; a level (taken on rest) adds health and Luck.

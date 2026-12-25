@@ -67,6 +67,8 @@ void UAshCharacterSubsystem::Rebuild()
 			Character->skillProgress[I] = SkillProgress[I];
 			bGained |= SkillGains[I] != 0;
 		}
+		AttributeChange.SetNumZeroed(ash::character::AttributeCount);
+		for (int32 I = 0; I < ash::character::AttributeCount; ++I) Character->attributes[I] += AttributeChange[I];
 		Character->levelProgress = LevelProgress;
 		AttributeIncreases.SetNumZeroed(ash::character::AttributeCount);
 		for (int32 I = 0; I < ash::character::AttributeCount; ++I)

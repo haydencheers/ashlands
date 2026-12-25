@@ -122,7 +122,12 @@ double StatFunction(UAshScriptSubsystem& S, AActor* A, const FString& Verb, cons
 			Ch->SkillGains[Si] += Verb == TEXT("Set") ? int32(Arg) - Value : int32(Arg);
 			Ch->Rebuild();
 		}
-		else UE_LOG(LogAshScript, Display, TEXT("%s%s on the player: attributes do not change yet (levels, later)"), *Verb, *Stat);
+		else if (Ai >= 0)
+		{
+			Ch->AttributeChange.SetNumZeroed(ash::character::AttributeCount);
+			Ch->AttributeChange[Ai] += Verb == TEXT("Set") ? int32(Arg) - Value : int32(Arg);
+			Ch->Rebuild();
+		}
 		return 0;
 	}
 	UAshCombatComponent* CC = A->FindComponentByClass<UAshCombatComponent>();
@@ -1001,6 +1006,7 @@ void UAshScriptSubsystem::Tick(float DeltaTime)
 	PendingActivation.Reset();
 	ActivationAsked.Reset();
 
+	AdvanceCalendar();
 	Vm->beginFrame(DeltaTime);
 	Vm->runGlobalScripts();
 	// Object scripts of every enabled reference of the loaded levels (spec §3). Collected first: scripts can
@@ -1154,4 +1160,20 @@ bool UAshScriptSubsystem::IsDeadActor(const UAshReferenceComponent* R)
 {
 	const UAshCombatComponent* CC = R && R->GetOwner() ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
 	return CC && CC->IsDead();
+}
+
+// Day, Month (0-based) and Year follow the days the clock has counted. The last day seen is saved with the globals.
+void UAshScriptSubsystem::AdvanceCalendar()
+{
+	const UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>();
+	const auto Day = Globals.find("day"), Month = Globals.find("month"), Year = Globals.find("year");
+	if (!Clock || Day == Globals.end() || Month == Globals.end() || Year == Globals.end()) return;
+	double& Seen = Globals.try_emplace("ash_dayscounted", 0.0).first->second;
+	static const int32 Length[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+	for (; Seen < Clock->GetDay(); ++Seen)
+	{
+		if (++Day->second <= Length[int32(Month->second) % 12]) continue;
+		Day->second = 1;
+		if (++Month->second >= 12) { Month->second = 0; ++Year->second; }
+	}
 }

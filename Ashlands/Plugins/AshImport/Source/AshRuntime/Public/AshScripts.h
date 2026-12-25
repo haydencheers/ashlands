@@ -92,6 +92,7 @@ private:
 	friend class FAshUnrealHost;
 	uint64 HandleOf(UAshReferenceComponent* R);
 	UAshReferenceComponent* RefOf(uint64 Handle) const;
+	void AdvanceCalendar();
 	// A reference in a place that is not loaded: an actorless stand-in with the same key, so that what a script does to
 	// it (enable, move, lock, give, set its variables) is waiting when the place is next built. Null if no such thing
 	// is placed anywhere.

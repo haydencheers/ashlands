@@ -1,4 +1,5 @@
 #include "AshDialogue.h"
+#include "EngineUtils.h"
 #include "AshGamepad.h"
 #include "AshMagic.h"
 #include "AshCombat.h"
@@ -85,6 +86,11 @@ public:
 	{
 		std::string L(Name);
 		for (char& C : L) C = char(std::tolower(static_cast<unsigned char>(C)));
+		if (const UAshClockSubsystem* Clock = S.GetGameInstance()->GetSubsystem<UAshClockSubsystem>())
+		{
+			if (L == "gamehour") { Value = Clock->GetHour(); return true; }
+			if (L == "dayspassed") { Value = Clock->GetDay(); return true; }
+		}
 		const auto& G = S.GlobalValues();
 		const auto It = G.find(L);
 		if (It == G.end()) return false;
@@ -154,8 +160,17 @@ public:
 		case SameRace: V = FString(UTF8_TO_TCHAR(speakerRace().c_str())).Equals(P.Race, ESearchCase::IgnoreCase) ? 1 : 0; return true;
 		case Level: V = Actor ? Actor->stats.level : 1; return true;
 		case TalkedToPc: V = D.TalkedTo.Contains(R->Key()) ? 1 : 0; return true;
-		case Detected: V = 1; return true;
-		case Weather: V = 0; return true;  // clear; AAshSky knows the real one (later)
+		case Detected: V = R && Combat().Notices(R->GetOwner()) ? 1 : 0; return true;
+		case Weather:
+		{
+			TActorIterator<AAshSky> Sky(S.GetGameInstance()->GetWorld());
+			const UAshClockSubsystem* Clock = S.GetGameInstance()->GetSubsystem<UAshClockSubsystem>();
+			V = Sky ? Sky->GetWeather() : Clock ? FMath::Max(0, Clock->SavedCurrent) : 0;
+			return true;
+		}
+		case Flee: V = Actor ? Actor->ai.flee : 0; return true;
+		case Alarm: V = Actor ? Actor->ai.alarm : 0; return true;
+		case Attacked: { const UAshCombatComponent* CC = R && R->GetOwner() ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr; V = CC && CC->IsFighting() ? 1 : 0; return true; }
 		case Fight: V = (Actor ? Actor->ai.fight : 30) + D.FightChange.FindRef(R->Key()); return true;
 		case Hello: V = Actor ? Actor->ai.hello : 30; return true;
 		case Choice: V = 0; return true;   // ChoiceContext answers while a choice is pending

@@ -51,7 +51,7 @@ static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinu
 namespace
 {
 constexpr uint32 kSaveMagic = 0x56534841;  // "AHSV"
-constexpr int32 kSaveVersion = 9;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear. 2 and on are read
+constexpr int32 kSaveVersion = 10;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes. 2 and on are read
 constexpr int32 kSaveAutosaveSlots = 3;
 constexpr float kSaveDoorGapSeconds = 60.f;  // no door autosave sooner than this after the last one
 
@@ -161,6 +161,7 @@ struct FAshSaveData
 	TMap<FString, int32> ToolWear;
 	FString FollowedQuest;  // version 7
 	TMap<int32, FString> QuickKeys;  // version 8
+	TArray<int32> AttributeChange;   // version 10
 	TMap<FString, float> ItemWear;   // version 9
 
 	// For the log: enough to see at a glance that a save and its load hold the same game.
@@ -197,6 +198,7 @@ struct FAshSaveData
 		if (Version >= 6) A << Disarmed << ReadBooks << ToolWear;
 		if (Version >= 7) A << FollowedQuest;
 		if (Version >= 8) A << QuickKeys;
+		if (Version >= 10) A << AttributeChange;
 		if (Version >= 9) A << ItemWear;
 	}
 };
@@ -433,6 +435,7 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 	D.bFemale = Ch.bFemale;
 	D.bNewGame = Ch.bNewGame;
 	D.SkillGains = Ch.SkillGains;
+	D.AttributeChange = Ch.AttributeChange;
 	D.SkillProgress = Ch.SkillProgress;
 	D.LevelProgress = Ch.LevelProgress;
 	const auto& C = Ch.Controls;
@@ -639,6 +642,7 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	Ch.bFemale = D.bFemale;
 	Ch.bNewGame = D.bNewGame;
 	Ch.SkillGains = D.SkillGains;
+	Ch.AttributeChange = D.AttributeChange;
 	Ch.SkillProgress = D.SkillProgress;
 	Ch.LevelProgress = D.LevelProgress;
 	Ch.LevelsGained = D.LevelsGained;

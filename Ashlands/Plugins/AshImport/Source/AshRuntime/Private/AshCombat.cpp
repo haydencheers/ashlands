@@ -428,9 +428,9 @@ void UAshCombatSubsystem::DeliverSpellDamage(AActor* From, AActor* To, float Dam
 {
 	UAshCombatComponent* Victim = To ? To->FindComponentByClass<UAshCombatComponent>() : nullptr;
 	if (!Victim || Victim->IsDead()) return;
-	LastEnemy = Victim;
-	EnemyBarTime = 4.f;
-	if (Victim->TakeHit(From, Damage, 0.f, false) && !Victim->bCreature && !Victim->AttackedPlayerFirst()) CommitCrime(uint8(ash::combat::Crime::Murder), To);
+	const bool bMine = From == ThePlayer(To->GetWorld());
+	if (bMine) { LastEnemy = Victim; EnemyBarTime = 4.f; }
+	if (Victim->TakeHit(From, Damage, 0.f, false) && bMine && !Victim->bCreature && !Victim->AttackedPlayerFirst()) CommitCrime(uint8(ash::combat::Crime::Murder), To);
 }
 
 void UAshCombatSubsystem::Rally(AActor* Foe)

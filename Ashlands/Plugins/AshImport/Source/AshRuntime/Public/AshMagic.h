@@ -86,6 +86,10 @@ public:
 	// An actor's own casting. ChooseSpell: a spell it can afford, to heal itself or to harm Target at this distance.
 	const ash::esm::SpellData* ChooseSpell(UAshCombatComponent* Caster, float Distance) const;
 	void ActorCast(UAshCombatComponent* Caster, const ash::esm::SpellData& Spell, AActor* Target);
+	// What enemy conjurers have called up, and when it goes back (game seconds left).
+	TMap<FString, float> FoeSummons;
+	void SummonFor(AActor* Caster, AActor* Foe, const std::vector<ash::esm::MagicEffect>& Effects);
+	void UpdateFoeSummons(float DeltaTime);
 	// Script Cast and GetSpellEffects; Target null is the player.
 	void ScriptCast(AActor* Target, const FString& SpellId);
 	bool Affected(const UAshReferenceComponent* Ref, const FString& SpellId) const;
@@ -109,6 +113,7 @@ private:
 		ash::magic::Effects Effects;
 		ash::magic::Modifiers Applied;
 		float PendingDamage = 0.f;      // small ticks of damage to an actor, dealt together
+		TWeakObjectPtr<AActor> HurtBy;  // the actor whose spell is on them; none: the player's
 		float PendingFor = 0.f;
 		bool bInnate = false;           // an actor's abilities have been added
 		TWeakObjectPtr<UAshReferenceComponent> Ref;
@@ -126,7 +131,7 @@ private:
 	void UpdateInnate();
 	void Apply(const FString& Key, FState& State, float DeltaTime);
 	// Effects of one range arriving on someone: the player (null) or an actor. The player is the caster.
-	void Affect(AActor* Target, const std::vector<ash::esm::MagicEffect>& Effects, int32 Range, const FString& Source);
+	void Affect(AActor* Target, const std::vector<ash::esm::MagicEffect>& Effects, int32 Range, const FString& Source, AActor* By = nullptr);
 	void AffectSelf(const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source);
 	void Touch(const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source);
 	void Launch(const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source, AActor* Caster = nullptr, const AActor* At = nullptr);

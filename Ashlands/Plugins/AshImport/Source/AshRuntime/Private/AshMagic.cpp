@@ -292,7 +292,7 @@ void UAshMagicSubsystem::Apply(const FString& Key, FState& State, float DeltaTim
 			const float Damage = State.PendingDamage;
 			State.PendingDamage = 0.f;
 			State.PendingFor = 0.f;
-			Cb->DeliverSpellDamage(PC ? PC->GetPawn() : nullptr, Actor->GetOwner(), Damage);
+			Cb->DeliverSpellDamage(State.HurtBy.IsValid() ? State.HurtBy.Get() : PC ? PC->GetPawn() : nullptr, Actor->GetOwner(), Damage);
 		}
 		// Paralysis stops them where they stand.
 		Actor->GetOwner()->CustomTimeDilation = State.Effects.has(fx::Paralyze) ? 0.f : 1.f;
@@ -337,6 +337,7 @@ void UAshMagicSubsystem::Tick(float DeltaTime)
 	AshConjure::Update(GetGameInstance(), Mine ? Mine->Effects.list : kNone);
 
 	TickSparks(DeltaTime);
+	UpdateFoeSummons(DeltaTime);
 	for (int32 I = Bolts.Num() - 1; I >= 0; --I)
 	{
 		FAshBolt& B = Bolts[I];
@@ -359,6 +360,11 @@ void UAshMagicSubsystem::Tick(float DeltaTime)
 			if (Hit.GetActor() == PC->GetPawn() || FVector::Dist(PC->GetPawn()->GetActorLocation(), Hit.ImpactPoint) <= Area * kFootCm)
 			{
 				LandOnPlayer(Done.Effects, ash::magic::kRangeTarget, Done.Source, Done.Caster.Get());
+				Flash(Hit.ImpactPoint, Done.Effects, ash::magic::kRangeTarget, true);
+			}
+			else if (AActor* Other = Hit.GetActor(); Other && Other->FindComponentByClass<UAshCombatComponent>())
+			{
+				Affect(Other, Done.Effects, ash::magic::kRangeTarget, Done.Source, Done.Caster.Get());
 				Flash(Hit.ImpactPoint, Done.Effects, ash::magic::kRangeTarget, true);
 			}
 		}
@@ -407,7 +413,7 @@ void UAshMagicSubsystem::AffectSelf(const std::vector<ash::esm::MagicEffect>& Ef
 	Me.Effects.add(MgS(Source), Effects, ash::magic::kRangeSelf, [this] { return Random(); });
 }
 
-void UAshMagicSubsystem::Affect(AActor* Target, const std::vector<ash::esm::MagicEffect>& Effects, int32 Range, const FString& Source)
+void UAshMagicSubsystem::Affect(AActor* Target, const std::vector<ash::esm::MagicEffect>& Effects, int32 Range, const FString& Source, AActor* By)
 {
 	UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
 	UAshReferenceComponent* R = Target ? Target->FindComponentByClass<UAshReferenceComponent>() : nullptr;
@@ -452,7 +458,8 @@ void UAshMagicSubsystem::Affect(AActor* Target, const std::vector<ash::esm::Magi
 				Sc->DropActorSpells(R, E.effect == fx::CureCommon ? ash::magic::kDisease : E.effect == fx::CureBlight ? ash::magic::kBlight : ash::magic::kCurse);
 	bool bAtThem = false;
 	for (const ash::esm::MagicEffect& E : Effects) bAtThem |= E.range == Range && ash::magic::harmful(E.effect);
-	if (bAtThem && Turned(Effects, Range, Source, R, nullptr)) { Cb->HostileSpell(Target); return; }
+	if (bAtThem && Turned(Effects, Range, Source, R, nullptr)) { if (!By) Cb->HostileSpell(Target); return; }
+	StateOf(R).HurtBy = By;
 	for (const ash::esm::MagicEffect& E : Effects)
 	{
 		if (E.range != Range) continue;
@@ -470,7 +477,11 @@ void UAshMagicSubsystem::Affect(AActor* Target, const std::vector<ash::esm::Magi
 			bCalm |= E.effect == fx::CalmHumanoid || E.effect == fx::CalmCreature;
 			bFrenzy |= E.effect == fx::FrenzyHumanoid || E.effect == fx::FrenzyCreature;
 		}
-	if (bHostile) Cb->HostileSpell(Target);
+	if (bHostile)
+	{
+		if (By) Actor->StartCombat(By);  // another's quarrel, not the player's doing
+		else Cb->HostileSpell(Target);
+	}
 	if (bCalm) Actor->StopCombat();
 	if (bFrenzy) Cb->Provoke(Target);
 	// Nerve and will (effect order in MGEF: 53-56 demoralize and rally, 101 turn undead, 118-119 command).
@@ -804,7 +815,54 @@ void UAshMagicSubsystem::ActorCast(UAshCombatComponent* Caster, const ash::esm::
 	const bool bAtPlayer = PC && Target == PC->GetPawn();
 	if (bTouch && bAtPlayer && FVector::Dist(Owner->GetActorLocation(), Target->GetActorLocation()) < kTouchReach * 1.3f)
 		LandOnPlayer(Spell.effects, ash::magic::kRangeTouch, Source, Owner);
+	else if (bTouch && !bAtPlayer && FVector::Dist(Owner->GetActorLocation(), Target->GetActorLocation()) < kTouchReach * 1.3f)
+		Affect(Target, Spell.effects, ash::magic::kRangeTouch, Source, Owner);
 	if (bTarget) Launch(Spell.effects, Source, Owner, Target);
+	SummonFor(Owner, Target, Spell.effects);
+}
+
+// ---- Enemy conjurers ----
+
+void UAshMagicSubsystem::SummonFor(AActor* Caster, AActor* Foe, const std::vector<ash::esm::MagicEffect>& Effects)
+{
+	const ash::esm::WorldDatabase* D = Db();
+	UWorld* W = Caster ? Caster->GetWorld() : nullptr;
+	UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>();
+	if (!D || !W || !State) return;
+	for (const ash::esm::MagicEffect& E : Effects)
+	{
+		const std::string Id = E.range == ash::magic::kRangeSelf ? AshConjure::Creature(*D, E.effect) : std::string();
+		if (Id.empty() || !D->findBase(Id)) continue;
+		const FVector At = Caster->GetActorLocation() + Caster->GetActorForwardVector() * 150.f;
+		FAshPlacement P;
+		P.BaseId = UTF8_TO_TCHAR(Id.c_str());
+		P.Position = FVector(At.X, -At.Y, At.Z) / AshConvert::DefaultUnitScale;
+		P.Cell = FAshCellBuilder::CellLabel(W, P.Position, true);
+		P.Origin = TEXT("foesummon");
+		P.RefNum = State->NextRefNum++;
+		const FString Key = FString::Printf(TEXT("%s#%d#%s"), *P.Origin, P.RefNum, *P.BaseId);
+		FAshCellBuilder::Spawn(W, Key, P);
+		FoeSummons.Add(Key, float(FMath::Max(1, E.duration)));
+		for (UAshCombatComponent* C : UAshCombatComponent::All(W))
+			if (const UAshReferenceComponent* Ref = C->GetOwner()->FindComponentByClass<UAshReferenceComponent>(); Ref && Ref->Key() == Key && Foe)
+				C->StartCombat(Foe);
+	}
+}
+
+void UAshMagicSubsystem::UpdateFoeSummons(float DeltaTime)
+{
+	UWorld* W = GetGameInstance()->GetWorld();
+	for (auto It = FoeSummons.CreateIterator(); It; ++It)
+	{
+		if ((It.Value() -= DeltaTime) > 0.f) continue;
+		for (UAshCombatComponent* C : UAshCombatComponent::All(W))
+			if (const UAshReferenceComponent* Ref = C->GetOwner()->FindComponentByClass<UAshReferenceComponent>(); Ref && Ref->Key() == It.Key())
+			{
+				C->GetOwner()->Destroy();
+				break;
+			}
+		It.RemoveCurrent();
+	}
 }
 
 // ---- Scripts ----

@@ -47,6 +47,13 @@ bool AshConjure::Is(int32 Effect)
 	return false;
 }
 
+std::string AshConjure::Creature(const ash::esm::WorldDatabase& Db, int32 Effect)
+{
+	for (const FConjuration& C : kSummons)
+		if (C.Effect == Effect) return ash::esm::toLowerAscii(Db.gameString(C.Setting, ""));
+	return std::string();
+}
+
 void AshConjure::Update(UGameInstance* GI, const std::vector<ash::magic::Active>& OnPlayer)
 {
 	UWorld* W = GI ? GI->GetWorld() : nullptr;

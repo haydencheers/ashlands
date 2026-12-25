@@ -801,6 +801,12 @@ public:
 		}
 		if (Fn == functionId("ShowRestMenu"))  // beds
 		{
+			const UAshInventorySubsystem* Inv = S.GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+			if (Inv && C.self.id != PlayerHandle && !Inv->TheftOwner(S.RefOf(C.self.id)).IsEmpty())
+			{
+				if (UAshMessageSubsystem* M = S.GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(TEXT("That bed is not yours to sleep in."));
+				return 0;
+			}
 			if (UAshServicesSubsystem* Sv = S.GetGameInstance()->GetSubsystem<UAshServicesSubsystem>()) Sv->Open(TEXT("Rest"));
 			return 0;
 		}

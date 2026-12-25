@@ -271,6 +271,7 @@ void UAshServicesSubsystem::ShowBarter()
 	TArray<FAshRow> Rows;
 	Rows.Add({Haggle ? FString::Printf(TEXT("Haggling for %d%% better (click to change)"), Haggle) : FString(TEXT("Paying the asking price (click to haggle)")), 0, true,
 		[this]() { Haggle = Haggle >= 20 ? 0 : Haggle + 5; Refresh(); }});
+	TSet<int32> Worn;  // one piece for each place on the merchant's body
 	for (UAshReferenceComponent* Store : Stores)
 		for (const ash::items::ItemStack& S : Inv->InventoryOf(Store).stacks())
 		{
@@ -278,13 +279,19 @@ void UAshServicesSubsystem::ShowBarter()
 			if (!Item || S.id == ash::items::kGoldId || !ash::social::dealsIn(Services, *Item)) continue;
 			// Keys are not for sale, nor the clothes off the merchant's back.
 			if (Item->misc && (Item->misc->flags & ash::esm::kMiscKey)) continue;
-			if (Store == R && !S.restocks && S.count == 1 && (Item->type == ash::esm::BaseType::Clothing || Item->type == ash::esm::BaseType::Armor)) continue;
+			int32 Held = S.count;
+			if (Store == R && !S.restocks && Item->wearable && (Item->type == ash::esm::BaseType::Clothing || Item->type == ash::esm::BaseType::Armor))
+			{
+				const int32 Place = Item->wearable->type + (Item->type == ash::esm::BaseType::Armor ? 100 : 0);
+				if (!Worn.Contains(Place)) { Worn.Add(Place); --Held; }
+			}
+			if (Held <= 0) continue;
 			const int32 Cost = FMath::Max(1, Price(ItemValue(*Item, S.state), true) * (100 - Haggle) / 100);
 			const std::string Id = S.id;
 			const ash::items::StackState State = S.state;
 			const bool bRestocks = S.restocks;
 			TWeakObjectPtr<UAshReferenceComponent> From = Store;
-			Rows.Add({FString::Printf(TEXT("%s x%d  -  %d gold"), *ItemName(D, S.id), S.count, Cost), 0, PlayerGold() >= Cost,
+			Rows.Add({FString::Printf(TEXT("%s x%d  -  %d gold"), *ItemName(D, S.id), Held, Cost), 0, PlayerGold() >= Cost,
 				[this, Id, State, bRestocks, From, Cost]()
 				{
 					UAshInventorySubsystem* I = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
@@ -313,11 +320,24 @@ void UAshServicesSubsystem::ShowBarter()
 		const std::string Id = S.id;
 		const ash::items::StackState State = S.state;
 		const bool bTheirs = !S.state.owner.empty() && With.IsValid() && SvF(S.state.owner).Equals(With->BaseId.ToString(), ESearchCase::IgnoreCase);
-		Rows.Add({FString::Printf(TEXT("%s x%d  -  %d gold%s"), *ItemName(D, S.id), S.count, Get, bTheirs ? TEXT("  (stolen from them)") : TEXT("")), 1, TheirGold > 0 && !bTheirs,
-			[this, Id, State, Get]()
+		Rows.Add({FString::Printf(TEXT("%s x%d  -  %d gold%s"), *ItemName(D, S.id), S.count, Get, bTheirs ? TEXT("  (stolen from them)") : TEXT("")), 1, TheirGold > 0 || bTheirs,
+			[this, Id, State, Get, bTheirs]()
 			{
 				UAshInventorySubsystem* I = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
 				if (!I || !With.IsValid()) return;
+				if (bTheirs)  // they know their own: it goes back, and it is theft
+				{
+					AActor* Owner = With->GetOwner();
+					if (!I->PlayerInventory().remove(Id, 1)) return;
+					ash::items::StackState Back = State;
+					Back.owner.clear();
+					I->InventoryOf(With.Get()).add(Id, 1, Back);
+					const ash::esm::BaseObject* Item = Db()->findItem(Id);
+					const int32 Worth = Item ? ItemValue(*Item, State) : 0;
+					Close();
+					if (UAshCombatSubsystem* Cb = UAshCombatSubsystem::Get(GetGameInstance()->GetWorld())) Cb->CommitCrime(uint8(ash::combat::Crime::Theft), Owner, Worth);
+					return;
+				}
 				if (!Accepts()) { Message = TEXT("\"I will not pay that much.\""); Refresh(); return; }
 				if (!I->PlayerInventory().remove(Id, 1)) return;
 				I->InventoryOf(With.Get()).add(Id, 1, State);

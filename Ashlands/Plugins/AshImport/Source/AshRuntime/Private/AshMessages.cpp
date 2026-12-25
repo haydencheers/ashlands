@@ -186,6 +186,17 @@ void UAshMessageSubsystem::Answer(int32 Index)
 	}
 }
 
+void UAshMessageSubsystem::Clear()
+{
+	if (Modal.IsValid() && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Modal.ToSharedRef());
+	Modal.Reset();
+	ModalAnswer = nullptr;
+	Pressed = -1;
+	Queue.Reset();
+	Toasts.Reset();
+	RebuildToasts();
+}
+
 int32 UAshMessageSubsystem::TakeButtonPressed()
 {
 	const int32 P = Pressed;

@@ -11,6 +11,7 @@
 class SAshCompass;
 class SAshMapWindow;
 class UTexture2D;
+class UTextureRenderTarget2D;
 struct FSlateBrush;
 namespace ash::quest { class Targets; }
 
@@ -49,6 +50,7 @@ public:
 	bool IsOpen() const { return Window.IsValid(); }
 	void Toggle();
 	void SetView(float Distance, float Yaw, float Pitch);  // of the open map (tests)
+	void ToggleLocal();  // of the open map: the surroundings from above, or the world
 	void Close();
 
 	// Quest markers (on unless turned off in the game menu; remembered).
@@ -77,6 +79,9 @@ private:
 	TSharedPtr<SAshCompass> Compass;
 	TWeakObjectPtr<UWorld> CompassWorld;
 	TSharedPtr<SAshMapWindow> Window;
+	void CaptureLocal(APawn* Pawn);
+	UPROPERTY() TObjectPtr<UTextureRenderTarget2D> LocalTarget;
+	TSharedPtr<FSlateBrush> LocalBrush;
 
 	// Where the player last stood outdoors, for marking where a dungeon's entrance is.
 	FVector2D LastOutside = FVector2D::ZeroVector;

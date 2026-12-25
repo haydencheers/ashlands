@@ -744,6 +744,7 @@ void UAshSaveSubsystem::NewGame()
 void UAshSaveSubsystem::CloseEverything()
 {
 	UGameInstance* GI = GetGameInstance();
+	if (UAshMessageSubsystem* M = GI->GetSubsystem<UAshMessageSubsystem>()) M->Clear();
 	if (UAshServicesSubsystem* Sv = GI->GetSubsystem<UAshServicesSubsystem>()) Sv->Close();
 	if (UAshMagicSubsystem* Mg = GI->GetSubsystem<UAshMagicSubsystem>()) Mg->Clear();
 	if (UAshDialogueSubsystem* Dl = GI->GetSubsystem<UAshDialogueSubsystem>()) Dl->End();
@@ -967,6 +968,8 @@ void UAshSaveSubsystem::OpenTitle()
 {
 	if (!GEngine || !GEngine->GameViewport || Title.IsValid()) return;
 	bOptionsFromTitle = false;
+	// The world behind the title is only scenery: nothing it said belongs on the menu.
+	if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Clear();
 	TArray<FString> Choices;
 	TArray<int32> Actions;  // 0 continue, 1 new, 2 load, 3 options, 4 quit
 	if (!Latest().IsEmpty()) { Choices.Add(TEXT("Continue")); Actions.Add(0); }
@@ -974,21 +977,25 @@ void UAshSaveSubsystem::OpenTitle()
 	if (!Latest().IsEmpty()) { Choices.Add(TEXT("Load game")); Actions.Add(2); }
 	Choices.Add(TEXT("Options")); Actions.Add(3);
 	Choices.Add(TEXT("Quit")); Actions.Add(4);
-	Title = SNew(SAshTitleWindow).Choices(Choices).OnChoice(SAshTitleWindow::FOnChoice::CreateLambda([this, Actions](int32 Index)
-	{
-		const int32 Action = Actions[Index];
-		UWorld* W = GetGameInstance()->GetWorld();
-		if (Action == 4) { UKismetSystemLibrary::QuitGame(W, W->GetFirstPlayerController(), EQuitPreference::Quit, false); return; }
-		CloseTitle();
-		if (Action == 0) Load(Latest());
-		else if (Action == 1) NewGame();
-		else if (Action == 2) { bOptionsFromTitle = true; OpenLoadMenu(); }
-		else OpenOptions(true);
-	}));
+	TitleActions = Actions;
+	Title = SNew(SAshTitleWindow).Choices(Choices).OnChoice(SAshTitleWindow::FOnChoice::CreateLambda([this](int32 Index) { PickTitle(Index); }));
 	GEngine->GameViewport->AddViewportWidgetContent(Title.ToSharedRef(), 90);
 	AshPad::Menu(Title.ToSharedRef(), 90);
 	UE_LOG(LogAshSave, Display, TEXT("Title: %s"), *FString::Join(Choices, TEXT(" | ")));
 	FocusMenu(Title);
+}
+
+void UAshSaveSubsystem::PickTitle(int32 Index)
+{
+	if (!Title.IsValid() || !TitleActions.IsValidIndex(Index)) return;
+	const int32 Action = TitleActions[Index];  // 0 continue, 1 new, 2 load, 3 options, 4 quit
+	UWorld* W = GetGameInstance()->GetWorld();
+	if (Action == 4) { UKismetSystemLibrary::QuitGame(W, W->GetFirstPlayerController(), EQuitPreference::Quit, false); return; }
+	CloseTitle();
+	if (Action == 0) Load(Latest());
+	else if (Action == 1) NewGame();
+	else if (Action == 2) { bOptionsFromTitle = true; OpenLoadMenu(); }
+	else OpenOptions(true);
 }
 
 void UAshSaveSubsystem::CloseTitle()
@@ -1085,6 +1092,11 @@ void UAshSaveSubsystem::FillOptions()
 static FAutoConsoleCommandWithWorld GAshTitleCmd(TEXT("Ash.Title"), TEXT("Ash.Title: show the title screen"),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W) {
 		if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(W)) S->OpenTitle();
+	}));
+// The title's buttons by number, for tests: the same path a click takes.
+static FAutoConsoleCommandWithWorldAndArgs GAshTitlePickCmd(TEXT("Ash.TitlePick"), TEXT("Ash.TitlePick <row>: choose on the title screen"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) {
+		if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(W); S && A.Num()) S->PickTitle(FCString::Atoi(*A[0]));
 	}));
 static FAutoConsoleCommandWithWorld GAshOptionsCmd(TEXT("Ash.Options"), TEXT("Ash.Options: open the options"),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W) {

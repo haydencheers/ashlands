@@ -65,6 +65,10 @@ private:
 	TSharedPtr<FAshSaveData> Pristine;  // the state before anything happened
 	int32 SettleFrames = 0;
 	TSharedPtr<class SAshTitleWindow> Title;
+	TArray<int32> TitleActions;
+public:
+	void PickTitle(int32 Index);
+private:
 	TSharedPtr<class SAshListWindow> Options;
 	bool bTitleConsidered = false, bOptionsFromTitle = false;
 	void CloseTitle();

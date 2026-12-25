@@ -21,6 +21,8 @@ public:
 	// A box whose answer goes to OnAnswer (the game's own boxes: death, jail) instead of GetButtonPressed.
 	// Picks the box's way out (Continue or Cancel), if it has one.
 	bool Cancel();
+	// Drops every box and toast: they belong to a game being left.
+	void Clear();
 	void ShowWithCallback(const FString& Text, const TArray<FString>& Buttons, TFunction<void(int32)> OnAnswer);
 	// The button index of the last answered box, once (then -1), as the script function GetButtonPressed.
 	int32 TakeButtonPressed();

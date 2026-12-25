@@ -335,3 +335,15 @@ notes back to Caius. In Arkngthand the bandit attacks, you can hit back, and the
 - Catch porphyric hemophilia, sleep on three days: vampire; the sun then burns.
 - Bloodmoon: the werewolf change, claws, and change back.
 - Move a quest object or drain water by script, save, leave, reload: it stays.
+
+## Play test from a new game (2026-12-25)
+
+Run `.\launch-test.ps1`, then choose New game on the main menu: it starts on the prison ship.
+
+- Census office: the class list ends with "Make your own...".
+- Map (N): L (or X on the pad) switches between your surroundings and the world. Indoors it opens on the surroundings.
+- Hover over items in the inventory and barter screens to see what they do. Barter's first row haggles.
+- Caps Lock toggles always run; Z walks on by itself.
+- Options: voice volume, subtitles, full screen, brightness.
+- Use a repair hammer: you pick what to mend. Rest offers 1 to 24 hours.
+- Open a body: "Dispose of Body". Plants and full containers refuse things.

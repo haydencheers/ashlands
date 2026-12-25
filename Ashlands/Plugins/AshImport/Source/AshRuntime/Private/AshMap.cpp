@@ -1,4 +1,7 @@
 #include "AshMap.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Engine/SceneCapture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "AshCombatComponent.h"
 #include "AshMagic.h"
 #include "AshGamepad.h"
@@ -164,6 +167,8 @@ public:
 	float QuestRadius = 0.f;  // map pixels
 	FString QuestLabel;
 	FSimpleDelegate OnClose;
+	const FSlateBrush* Local = nullptr;  // the surroundings from above, north up
+	bool bLocal = false;
 
 	// The view: the map pixel looked at, how far off, which way (degrees clockwise from north) and how steeply.
 	FVector2D Centre = FVector2D::ZeroVector;
@@ -190,6 +195,7 @@ public:
 	virtual FReply OnKeyDown(const FGeometry&, const FKeyEvent& Key) override
 	{
 		if (Key.GetKey() == EKeys::Escape || Key.GetKey() == EKeys::N || Key.GetKey() == EKeys::Gamepad_FaceButton_Right) OnClose.ExecuteIfBound();
+		else if (Key.GetKey() == EKeys::L || Key.GetKey() == EKeys::Gamepad_FaceButton_Left) bLocal = !bLocal;
 		return FReply::Handled();
 	}
 	virtual FReply OnMouseWheel(const FGeometry&, const FPointerEvent& E) override
@@ -233,6 +239,20 @@ public:
 		const FWidgetStyle&, bool) const override
 	{
 		const FVector2D Size = G.GetLocalSize();
+		if (bLocal && Local)
+		{
+			const double Side = FMath::Min(Size.X, Size.Y) * 0.9;
+			const FVector2D Mid = Size * 0.5, Corner = Mid - FVector2D(Side, Side) * 0.5;
+			FSlateDrawElement::MakeBox(Out, Layer, G.ToPaintGeometry(), FCoreStyle::Get().GetBrush("WhiteBrush"), ESlateDrawEffect::None, FLinearColor(0.01f, 0.01f, 0.01f, 0.97f));
+			FSlateDrawElement::MakeBox(Out, Layer + 1, G.ToPaintGeometry(FVector2D(Side, Side), FSlateLayoutTransform(Corner)), Local, ESlateDrawEffect::IgnoreTextureAlpha);
+			// The arrow, the way the player faces.
+			const double A = FMath::DegreesToRadians(PlayerHeading);
+			const FVector2D Ahead(FMath::Sin(A), -FMath::Cos(A)), Right(-Ahead.Y, Ahead.X);
+			const TArray<FVector2D> Arrow{Mid + Ahead * 14.0, Mid - Ahead * 8.0 + Right * 8.0, Mid - Ahead * 3.0, Mid - Ahead * 8.0 - Right * 8.0, Mid + Ahead * 14.0};
+			FSlateDrawElement::MakeLines(Out, Layer + 2, G.ToPaintGeometry(), Arrow, ESlateDrawEffect::None, FLinearColor(1.f, 0.85f, 0.2f), true, 3.f);
+			FSlateDrawElement::MakeText(Out, Layer + 2, G.ToPaintGeometry(FVector2D(400, 24), FSlateLayoutTransform(FVector2D(16, 12))), FString(TEXT("Surroundings   (L or X: world map)")), FCoreStyle::GetDefaultFontStyle("Regular", 14), ESlateDrawEffect::None, FLinearColor(0.9f, 0.85f, 0.7f));
+			return Layer + 2;
+		}
 		const double F = Focal(G);
 		const double C = FMath::Cos(FMath::DegreesToRadians(Yaw)), S = FMath::Sin(FMath::DegreesToRadians(Yaw));
 		const double Cp = FMath::Cos(FMath::DegreesToRadians(Pitch)), Sp = FMath::Sin(FMath::DegreesToRadians(Pitch));
@@ -595,6 +615,9 @@ void UAshMapSubsystem::Toggle()
 		Window->QuestRadius = kSearchRadius / kMapCell * kPixels;
 		Window->QuestLabel = Current.Label;
 	}
+	CaptureLocal(Pawn);
+	Window->Local = LocalBrush.Get();
+	Window->bLocal = !bOutside;  // indoors the surroundings are the useful view
 	Window->OnClose = FSimpleDelegate::CreateUObject(this, &UAshMapSubsystem::Close);
 	GEngine->GameViewport->AddViewportWidgetContent(Window.ToSharedRef(), 75);
 	AshPad::Menu(Window.ToSharedRef(), 75);
@@ -614,6 +637,39 @@ void UAshMapSubsystem::SetView(float Distance, float Yaw, float Pitch)
 	Window->Pitch = FMath::Clamp(Pitch, 25.f, 89.f);
 }
 
+void UAshMapSubsystem::ToggleLocal()
+{
+	if (Window.IsValid()) Window->bLocal = !Window->bLocal;
+}
+
+void UAshMapSubsystem::CaptureLocal(APawn* Pawn)
+{
+	UWorld* W = Pawn->GetWorld();
+	if (!LocalTarget)
+	{
+		LocalTarget = NewObject<UTextureRenderTarget2D>(this);
+		LocalTarget->RenderTargetFormat = RTF_RGBA8;
+		LocalTarget->InitAutoFormat(768, 768);
+		LocalBrush = MakeShared<FSlateBrush>();
+		LocalBrush->SetResourceObject(LocalTarget);
+		LocalBrush->ImageSize = FVector2D(768, 768);
+	}
+	// From just above the head, straight down: what is higher is cut away, so rooms read as a plan.
+	const FTransform From(FRotator(-90.f, -90.f, 0.f), Pawn->GetActorLocation() + FVector(0, 0, 180.f));
+	ASceneCapture2D* Camera = W->SpawnActor<ASceneCapture2D>(ASceneCapture2D::StaticClass(), From);
+	if (!Camera) return;
+	USceneCaptureComponent2D* C = Camera->GetCaptureComponent2D();
+	C->ProjectionType = ECameraProjectionMode::Orthographic;
+	C->OrthoWidth = 5000.f;
+	C->TextureTarget = LocalTarget;
+	C->CaptureSource = ESceneCaptureSource::SCS_BaseColor;  // plain colours, however dark the place
+	C->bCaptureEveryFrame = false;
+	C->bCaptureOnMovement = false;
+	C->HiddenActors.Add(Pawn);
+	C->CaptureScene();
+	Camera->Destroy();
+}
+
 void UAshMapSubsystem::Close()
 {
 	if (!Window.IsValid()) return;
@@ -625,6 +681,11 @@ void UAshMapSubsystem::Close()
 		AshPad::Restore(PC->GetGameInstance());
 	}
 }
+
+static FAutoConsoleCommandWithWorld GAshMapLocalCmd(TEXT("Ash.MapLocal"), TEXT("Switch the open map between surroundings and world"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W) {
+		if (UAshMapSubsystem* M = UAshMapSubsystem::Get(W)) M->ToggleLocal();
+	}));
 
 static FAutoConsoleCommandWithWorldAndArgs GAshMapCmd(TEXT("Ash.Map"), TEXT("Ash.Map [distance yaw pitch]: open or close the world map (N), or set its view"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) {

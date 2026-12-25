@@ -1,4 +1,5 @@
 #include "AshCharacter.h"
+#include "AshGamepad.h"
 #include "AshMagic.h"
 #include "AshInventory.h"
 #include "AshSheetWindow.h"
@@ -274,6 +275,7 @@ void UAshCharacterSubsystem::OpenMenu(EAshChargenMenu Menu)
 		.OnEdit(SAshChargenWindow::FOnEdit::CreateLambda([this](EAshChargenMenu M) { bBackToReview = true; OpenMenu(M); }));
 	Window = W;
 	GEngine->GameViewport->AddViewportWidgetContent(W, 80);
+	AshPad::Menu(W, 80);
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
 	{
 		PC->SetShowMouseCursor(true);
@@ -487,6 +489,7 @@ void UAshCharacterSubsystem::ToggleSheet()
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UAshCharacterSubsystem::ToggleSheet));
 	Sheet = W;
 	GEngine->GameViewport->AddViewportWidgetContent(W, 73);
+	AshPad::Menu(W, 73);
 	UE_LOG(LogAshCharacter, Display, TEXT("Sheet: %s"), *FString::Join(Left, TEXT(" / ")));
 	if (PC)
 	{

@@ -130,7 +130,7 @@ FReply SAshInventoryWindow::OnKeyDown(const FGeometry& Geometry, const FKeyEvent
 	if (const int32 Number = AshNumberKey(Key.GetKey()))
 	{
 		for (const auto& [Row, Id] : PlayerRows)
-			if (const TSharedPtr<SWidget> W = Row.Pin(); W && W->IsHovered()) { OnBind.ExecuteIfBound(Number, FString(Id)); break; }
+			if (const TSharedPtr<SWidget> W = Row.Pin(); W && (W->IsHovered() || W->HasKeyboardFocus())) { OnBind.ExecuteIfBound(Number, FString(Id)); break; }
 		return FReply::Handled();
 	}
 	if (Key.GetKey() == EKeys::I || Key.GetKey() == EKeys::Escape || Key.GetKey() == EKeys::Tab) { OnClose.ExecuteIfBound(); return FReply::Handled(); }

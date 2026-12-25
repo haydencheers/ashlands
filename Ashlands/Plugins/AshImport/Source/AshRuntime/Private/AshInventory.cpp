@@ -1,4 +1,5 @@
 #include "AshInventory.h"
+#include "AshGamepad.h"
 #include "AshWear.h"
 #include "AshServices.h"
 #include "AshQuickKeys.h"
@@ -173,6 +174,7 @@ void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UAshInventorySubsystem::CloseWindow));
 	Window = W;
 	GEngine->GameViewport->AddViewportWidgetContent(W, 72);
+	AshPad::Menu(W, 72);
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
 	{
 		PC->SetShowMouseCursor(true);
@@ -388,6 +390,7 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 		else if (UAshDoorComponent* D = Travel ? Travel->FindDoor(PC) : nullptr)
 			Text = D->DestCellName.IsEmpty() ? FString(TEXT("Door")) : FString::Printf(TEXT("Door to %s"), *D->DestCellName);
 	}
+	if (!Text.IsEmpty()) Text += AshPad::Active() ? TEXT("\n(A)") : TEXT("\n(E)");
 	if (Text == FocusText) return;
 	FocusText = Text;
 	if (!GEngine || !GEngine->GameViewport) return;
@@ -445,6 +448,7 @@ void UAshInventorySubsystem::ShowModal(const TSharedRef<SWidget>& W)
 {
 	if (!GEngine || !GEngine->GameViewport) return;
 	GEngine->GameViewport->AddViewportWidgetContent(W, 72);
+	AshPad::Menu(W, 72);
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
 	{
 		PC->SetShowMouseCursor(true);

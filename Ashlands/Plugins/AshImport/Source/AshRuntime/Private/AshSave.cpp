@@ -1,4 +1,5 @@
 #include "AshSave.h"
+#include "AshGamepad.h"
 #include "Engine/GameViewportClient.h"
 #include "Framework/Application/SlateApplication.h"
 #include "AshListWindow.h"
@@ -700,7 +701,7 @@ void UAshSaveSubsystem::OpenMenu()
 	if (!M || !Sc || Sc->IsMenuMode() || IsLoading()) return;
 	const UAshMapSubsystem* Map = GI->GetSubsystem<UAshMapSubsystem>();
 	const FString Markers = Map && !Map->QuestMarkers() ? TEXT("Quest markers: off") : TEXT("Quest markers: on");
-	M->ShowWithCallback(TEXT("Game paused"), {TEXT("Continue"), TEXT("Save game"), TEXT("Load game"), TEXT("New game"), TEXT("Quit"), Markers, TEXT("Options")},
+	M->ShowWithCallback(TEXT("Game paused"), {TEXT("Continue"), TEXT("Save game"), TEXT("Load game"), TEXT("New game"), TEXT("Quit"), Markers, TEXT("Options"), TEXT("Controls")},
 		[WeakThis = TWeakObjectPtr<UAshSaveSubsystem>(this)](int32 Button)
 		{
 			UAshSaveSubsystem* Self = WeakThis.Get();
@@ -715,6 +716,11 @@ void UAshSaveSubsystem::OpenMenu()
 				else if (Button == 3) Self->NewGame();
 				else if (Button == 4) UKismetSystemLibrary::QuitGame(W, W->GetFirstPlayerController(), EQuitPreference::Quit, false);
 				else if (Button == 6) Self->OpenOptions(false);
+				else if (Button == 7)
+				{
+					Self->OpenOptions(false);
+					if (UAshGamepadSubsystem* G = Self->GetGameInstance()->GetSubsystem<UAshGamepadSubsystem>()) G->ToggleGuide();
+				}
 				else if (Button == 5)
 					if (UAshMapSubsystem* Mp = Self->GetGameInstance()->GetSubsystem<UAshMapSubsystem>()) Mp->SetQuestMarkers(!Mp->QuestMarkers());
 			}));
@@ -868,6 +874,7 @@ void UAshSaveSubsystem::OpenTitle()
 		else OpenOptions(true);
 	}));
 	GEngine->GameViewport->AddViewportWidgetContent(Title.ToSharedRef(), 90);
+	AshPad::Menu(Title.ToSharedRef(), 90);
 	UE_LOG(LogAshSave, Display, TEXT("Title: %s"), *FString::Join(Choices, TEXT(" | ")));
 	FocusMenu(Title);
 }
@@ -886,6 +893,7 @@ void UAshSaveSubsystem::OpenOptions(bool bFromTitle)
 	bOptionsFromTitle = bFromTitle;
 	Options = SNew(SAshListWindow).OnClose(FSimpleDelegate::CreateUObject(this, &UAshSaveSubsystem::CloseOptions));
 	GEngine->GameViewport->AddViewportWidgetContent(Options.ToSharedRef(), 91);
+	AshPad::Menu(Options.ToSharedRef(), 91);
 	FillOptions();
 	FocusMenu(Options);
 }
@@ -920,6 +928,7 @@ void UAshSaveSubsystem::FillOptions()
 	{
 		if (UAshMapSubsystem* M = GetGameInstance()->GetSubsystem<UAshMapSubsystem>()) M->SetQuestMarkers(!M->QuestMarkers());
 	});
+	Row(0, TEXT("Controls..."), [this]() { if (UAshGamepadSubsystem* G = GetGameInstance()->GetSubsystem<UAshGamepadSubsystem>()) G->ToggleGuide(); });
 	Rows.Add({TEXT("Back"), 1, true, [this]() { CloseOptions(); }});
 	Options->Set(TEXT("Options"), TEXT("Click an option to change it. Escape to go back."), {TEXT("Controls and sound"), TEXT("Game")}, MoveTemp(Rows));
 }

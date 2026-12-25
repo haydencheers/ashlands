@@ -1,4 +1,5 @@
 #include "AshMessages.h"
+#include "AshGamepad.h"
 
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
@@ -79,6 +80,11 @@ static FString ExpandActionKeys(const FString& In)
 			const FString Name = In.Mid(I + 7, J - I - 7);
 			const TCHAR* Key = nullptr;
 			for (const auto& K : Keys) if (Name.Equals(K.Key, ESearchCase::IgnoreCase)) Key = K.Value;
+			// On the controller the same actions have buttons.
+			static const TPair<const TCHAR*, const TCHAR*> Pad[] = {{TEXT("Activate"), TEXT("A")}, {TEXT("Journal"), TEXT("LB")}, {TEXT("Jump"), TEXT("Y")},
+				{TEXT("Run"), TEXT("Left stick click")}, {TEXT("ReadyItem"), TEXT("X")}, {TEXT("ReadyMagic"), TEXT("RB")}, {TEXT("RestMenu"), TEXT("B, then Rest")}};
+			if (AshPad::Active())
+				for (const auto& K : Pad) if (Name.Equals(K.Key, ESearchCase::IgnoreCase)) Key = K.Value;
 			Out += Key ? FString(Key) : Name;
 			I = J;
 			continue;
@@ -145,7 +151,9 @@ void UAshMessageSubsystem::OpenNextModal()
 			]
 		];
 	Modal = M;
+	CancelButton = P.Buttons.IndexOfByPredicate([](const FString& B) { return B == TEXT("Continue") || B == TEXT("Cancel"); });
 	GEngine->GameViewport->AddViewportWidgetContent(M, 60);
+	AshPad::Menu(M, 60);
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
 	{
 		PC->SetShowMouseCursor(true);
@@ -153,6 +161,13 @@ void UAshMessageSubsystem::OpenNextModal()
 		Mode.SetWidgetToFocus(M);
 		PC->SetInputMode(Mode);
 	}
+}
+
+bool UAshMessageSubsystem::Cancel()
+{
+	if (!Modal.IsValid() || !ModalAnswer || CancelButton == INDEX_NONE) return false;
+	Answer(CancelButton);
+	return true;
 }
 
 void UAshMessageSubsystem::Answer(int32 Index)

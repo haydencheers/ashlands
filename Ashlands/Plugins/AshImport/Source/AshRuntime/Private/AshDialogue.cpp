@@ -1,4 +1,5 @@
 #include "AshDialogue.h"
+#include "AshGamepad.h"
 #include "AshMagic.h"
 #include "AshCombat.h"
 #include "AshCombatComponent.h"
@@ -251,6 +252,7 @@ bool UAshDialogueSubsystem::Start(UAshReferenceComponent* InSpeaker)
 		.OnGoodbye_Lambda([this]() { End(); })
 		.OnService_Lambda([this](const FString& Name) { if (UAshServicesSubsystem* Sv = GetGameInstance()->GetSubsystem<UAshServicesSubsystem>()) Sv->Open(Name); });
 	GEngine->GameViewport->AddViewportWidgetContent(Window.ToSharedRef(), 70);
+	AshPad::Menu(Window.ToSharedRef(), 70);
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
 	{
 		PC->SetShowMouseCursor(true);
@@ -620,6 +622,7 @@ void UAshDialogueSubsystem::ToggleJournal()
 		}));
 	JournalWindow = Jw;
 	GEngine->GameViewport->AddViewportWidgetContent(Jw, 71);
+	AshPad::Menu(Jw, 71);
 	if (PC)
 	{
 		PC->SetShowMouseCursor(true);

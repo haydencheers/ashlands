@@ -1,4 +1,6 @@
 #include "AshPlayer.h"
+#include "TimerManager.h"
+#include "AshGamepad.h"
 #include "AshOptions.h"
 #include "AshQuickKeys.h"
 #include "AshMessages.h"
@@ -75,6 +77,25 @@ void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::M, IE_Pressed, this, &AAshPlayerCharacter::OpenMagicMenu);
 	Input->BindKey(EKeys::J, IE_Pressed, this, &AAshPlayerCharacter::ToggleJournal);
 	Input->BindKey(EKeys::N, IE_Pressed, this, &AAshPlayerCharacter::ToggleMap);
+	// Xbox controller (AshGamepad.h; A is bound with E in AshDoors.cpp).
+	Input->BindKey(EKeys::Gamepad_FaceButton_Top, IE_Pressed, this, &AAshPlayerCharacter::JumpPressed);
+	Input->BindKey(EKeys::Gamepad_FaceButton_Top, IE_Released, this, &ACharacter::StopJumping);
+	Input->BindKey(EKeys::Gamepad_FaceButton_Left, IE_Pressed, this, &AAshPlayerCharacter::ReadyWeaponPressed);
+	Input->BindKey(EKeys::Gamepad_FaceButton_Right, IE_Pressed, this, &AAshPlayerCharacter::OpenCharacterMenu);
+	Input->BindKey(EKeys::Gamepad_RightTrigger, IE_Pressed, this, &AAshPlayerCharacter::AttackPressed);
+	Input->BindKey(EKeys::Gamepad_RightTrigger, IE_Released, this, &AAshPlayerCharacter::AttackReleased);
+	Input->BindKey(EKeys::Gamepad_LeftTrigger, IE_Pressed, this, &AAshPlayerCharacter::BlockPressed);
+	Input->BindKey(EKeys::Gamepad_LeftTrigger, IE_Released, this, &AAshPlayerCharacter::BlockReleased);
+	Input->BindKey(EKeys::Gamepad_RightShoulder, IE_Pressed, this, &AAshPlayerCharacter::CastPressed);
+	Input->BindKey(EKeys::Gamepad_LeftShoulder, IE_Pressed, this, &AAshPlayerCharacter::OpenJournalPad);
+	Input->BindKey(EKeys::Gamepad_LeftThumbstick, IE_Pressed, this, &AAshPlayerCharacter::ToggleRun);
+	Input->BindKey(EKeys::Gamepad_RightThumbstick, IE_Pressed, this, &AAshPlayerCharacter::ToggleSneak);
+	Input->BindKey(EKeys::Gamepad_Special_Left, IE_Pressed, this, &AAshPlayerCharacter::ToggleMap);
+	Input->BindKey(EKeys::Gamepad_Special_Right, IE_Pressed, this, &AAshPlayerCharacter::OpenGameMenu);
+	Input->BindKey(EKeys::Gamepad_DPad_Up, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<1>);
+	Input->BindKey(EKeys::Gamepad_DPad_Right, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<2>);
+	Input->BindKey(EKeys::Gamepad_DPad_Down, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<3>);
+	Input->BindKey(EKeys::Gamepad_DPad_Left, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<4>);
 	Input->BindKey(EKeys::C, IE_Pressed, this, &AAshPlayerCharacter::ToggleSheet);
 	Input->BindKey(EKeys::One, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<1>);
 	Input->BindKey(EKeys::Two, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<2>);
@@ -362,6 +383,7 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 		In.Y = float(PC->IsInputKeyDown(EKeys::D)) - float(PC->IsInputKeyDown(EKeys::A));
 		InUp = float(PC->IsInputKeyDown(EKeys::E)) - float(PC->IsInputKeyDown(EKeys::Q));
 	}
+	UpdatePad(DeltaTime, In);
 	FocusTimer -= DeltaTime;
 	if (FocusTimer <= 0.f)
 	{
@@ -620,4 +642,56 @@ void AAshPlayerCharacter::UpdateBreath(float DeltaTime, bool bWaterBreath)
 		DrownTimer -= 1.f;
 		if (UAshCombatSubsystem* Combat = UAshCombatSubsystem::Get(this)) Combat->HurtPlayer(3.f);  // fSuffocationDamage
 	}
+}
+
+void AAshPlayerCharacter::UpdatePad(float DeltaTime, FVector2D& In)
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || PC->ShouldShowMouseCursor()) return;
+	const FVector2D Move = AshPad::DeadZone(PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX), PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftY));
+	if (!Move.IsZero()) In = FVector2D(Move.Y, Move.X);
+	const FVector2D Look = AshPad::DeadZone(PC->GetInputAnalogKeyState(EKeys::Gamepad_RightX), PC->GetInputAnalogKeyState(EKeys::Gamepad_RightY));
+	if (Look.IsZero()) return;
+	// Squared for fine aim near the middle; up on the stick looks up unless inverted.
+	const float Speed = float(Look.Size()) * AshOptions::LookSensitivity() * DeltaTime;
+	FRotator R = PC->GetControlRotation();
+	R.Yaw += float(Look.X) * Speed * 170.f;
+	R.Pitch = FMath::Clamp(FRotator::NormalizeAxis(R.Pitch) + float(Look.Y) * Speed * 120.f * (bInvertY ? -1.f : 1.f), -89.f, 89.f);
+	PC->SetControlRotation(R);
+}
+
+void AAshPlayerCharacter::ToggleSneak()
+{
+	if (bPadSneak) SneakReleased();
+	else SneakPressed();
+	bPadSneak = !bPadSneak;
+}
+
+void AAshPlayerCharacter::OpenRest()
+{
+	if (UAshServicesSubsystem* S = UAshServicesSubsystem::Get(this)) S->Open(TEXT("Rest"));
+}
+
+// The controller's way to every screen (B).
+void AAshPlayerCharacter::OpenCharacterMenu()
+{
+	UAshMessageSubsystem* M = UAshMessageSubsystem::Get(this);
+	const UAshScriptSubsystem* Sc = GetGameInstance() ? GetGameInstance()->GetSubsystem<UAshScriptSubsystem>() : nullptr;
+	if (!M || !Sc || Sc->IsMenuMode()) return;
+	M->ShowWithCallback(TEXT("Character"), {TEXT("Inventory"), TEXT("Magic"), TEXT("Map"), TEXT("Journal"), TEXT("Character sheet"), TEXT("Rest"), TEXT("Cancel")},
+		[Weak = TWeakObjectPtr<AAshPlayerCharacter>(this)](int32 Button)
+		{
+			AAshPlayerCharacter* P = Weak.Get();
+			if (!P) return;
+			// Once the box has gone: the screens do not open over it.
+			P->GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(P, [P, Button]()
+			{
+				if (Button == 0) P->ToggleInventory();
+				else if (Button == 1) P->OpenMagicMenu();
+				else if (Button == 2) P->ToggleMap();
+				else if (Button == 3) P->ToggleJournal();
+				else if (Button == 4) P->ToggleSheet();
+				else if (Button == 5) P->OpenRest();
+			}));
+		});
 }

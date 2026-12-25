@@ -36,6 +36,13 @@ public:
 	void ToggleJournal();
 	void ToggleMap();
 	void ToggleSheet();
+	// The controller: sticks, and the buttons without a keyboard twin.
+	void UpdatePad(float DeltaTime, FVector2D& In);
+	void ToggleRun() { bRun = !bRun; }
+	void ToggleSneak();
+	void OpenCharacterMenu();
+	void OpenJournalPad() { ToggleJournal(); }
+	void OpenRest();
 	template <int32 N> void QuickKey();
 	// Over the carry limit (five times Strength): rooted until something is dropped.
 	void UpdateBurden(float DeltaTime);
@@ -68,6 +75,7 @@ private:
 	void LookPitch(float V) { AddControllerPitchInput(-V * LookSensitivity * OptionSensitivity * (bInvertY ? -1.f : 1.f)); }
 	float OptionSensitivity = 1.f;
 	bool bInvertY = false;
+	bool bPadSneak = false;
 	void RunPressed() { bRun = true; }
 	void RunReleased() { bRun = false; }
 

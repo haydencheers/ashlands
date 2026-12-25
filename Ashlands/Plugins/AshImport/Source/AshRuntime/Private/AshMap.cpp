@@ -1,4 +1,5 @@
 #include "AshMap.h"
+#include "AshGamepad.h"
 #include "AshCharacter.h"
 #include "AshDialogue.h"
 #include "AshInventory.h"
@@ -164,6 +165,19 @@ public:
 	void Construct(const FArguments&) {}
 	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(800, 600); }
 	virtual bool SupportsKeyboardFocus() const override { return true; }
+
+	virtual void Tick(const FGeometry& G, const double, const float Delta) override
+	{
+		const FVector2D Move = AshPad::LeftStick(), Turn = AshPad::RightStick();
+		const float Zoom = AshPad::Triggers();
+		if (FMath::Abs(Zoom) > 0.1f) Distance = FMath::Clamp(Distance * FMath::Pow(0.3, double(Zoom * Delta)), 50.0, 3200.0);
+		Yaw = FMath::UnwindDegrees(Yaw + float(Turn.X) * 90.f * Delta);
+		Pitch = FMath::Clamp(Pitch + float(Turn.Y) * 60.f * Delta, 25.f, 89.f);
+		const double C = FMath::Cos(FMath::DegreesToRadians(Yaw)), Sn = FMath::Sin(FMath::DegreesToRadians(Yaw));
+		const double Rx = Move.X * Distance * 0.8 * Delta, Ry = -Move.Y * Distance * 0.8 * Delta;
+		Centre.X = FMath::Clamp(Centre.X + Rx * C - Ry * Sn, 0.0, double(MapSize.X));
+		Centre.Y = FMath::Clamp(Centre.Y + Rx * Sn + Ry * C, 0.0, double(MapSize.Y));
+	}
 
 	virtual FReply OnKeyDown(const FGeometry&, const FKeyEvent& Key) override
 	{
@@ -554,6 +568,7 @@ void UAshMapSubsystem::Toggle()
 	}
 	Window->OnClose = FSimpleDelegate::CreateUObject(this, &UAshMapSubsystem::Close);
 	GEngine->GameViewport->AddViewportWidgetContent(Window.ToSharedRef(), 75);
+	AshPad::Menu(Window.ToSharedRef(), 75);
 	PC->SetShowMouseCursor(true);
 	FInputModeUIOnly Mode;
 	Mode.SetWidgetToFocus(Window);

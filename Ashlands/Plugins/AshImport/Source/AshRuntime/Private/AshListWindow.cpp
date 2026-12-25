@@ -104,7 +104,7 @@ FReply SAshListWindow::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key
 	if (Key.GetKey() == EKeys::Escape) { OnClose.ExecuteIfBound(); return FReply::Handled(); }
 	if (const int32 Number = AshNumberKey(Key.GetKey()))
 		for (const auto& [Row, What] : Bindable)
-			if (const TSharedPtr<SWidget> W = Row.Pin(); W && W->IsHovered())
+			if (const TSharedPtr<SWidget> W = Row.Pin(); W && (W->IsHovered() || W->HasKeyboardFocus()))
 			{
 				OnBind.ExecuteIfBound(Number, FString(What));
 				return FReply::Handled();

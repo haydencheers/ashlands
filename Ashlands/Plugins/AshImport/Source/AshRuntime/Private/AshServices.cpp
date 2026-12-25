@@ -1,4 +1,5 @@
 #include "AshServices.h"
+#include "AshGamepad.h"
 
 #include "AshCharacter.h"
 #include "AshCombat.h"
@@ -117,6 +118,7 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 		.OnBind(SAshListWindow::FOnBind::CreateLambda([this](int32 Number, const FString& What) { AshQuickKeys::Bind(GetGameInstance(), Number, What); }));
 	Window = W;
 	GEngine->GameViewport->AddViewportWidgetContent(W, 72);
+	AshPad::Menu(W, 72);
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
 	{
 		PC->SetShowMouseCursor(true);
@@ -508,7 +510,7 @@ void UAshServicesSubsystem::ShowMagic()
 		}, Key});
 	}
 	for (const FString& Line : Mg->Describe()) Rows.Add({Line, 1, false, nullptr});
-	Show(TEXT("Magic"), FString::Printf(TEXT("Magicka %d/%d. Pick a spell, then press Q to cast it. A number key over a row makes it a quick key."), int32(S.magicka), int32(S.maxMagicka)),
+	Show(TEXT("Magic"), FString::Printf(TEXT("Magicka %d/%d. %s"), int32(S.magicka), int32(S.maxMagicka), AshPad::Active() ? TEXT("Pick a spell, then RB casts it. Flick the right stick over a row for a quick key.") : TEXT("Pick a spell, then press Q to cast it. A number key over a row makes it a quick key.")),
 		{TEXT("Spells and powers"), TEXT("Working on you")}, MoveTemp(Rows));
 }
 

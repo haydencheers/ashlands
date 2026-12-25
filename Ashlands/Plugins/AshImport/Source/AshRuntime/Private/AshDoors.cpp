@@ -192,6 +192,7 @@ void UAshTravelSubsystem::BindKeys(UWorld* World)
 		PC->PushInputComponent(PC->InputComponent);
 	}
 	PC->InputComponent->BindKey(EKeys::E, IE_Pressed, this, &UAshTravelSubsystem::OnActivatePressed);
+	PC->InputComponent->BindKey(EKeys::Gamepad_FaceButton_Bottom, IE_Pressed, this, &UAshTravelSubsystem::OnActivatePressed);
 	PC->InputComponent->BindKey(EKeys::T, IE_Pressed, this, &UAshTravelSubsystem::OnRestPressed);
 }
 

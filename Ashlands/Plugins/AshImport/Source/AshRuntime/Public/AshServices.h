@@ -37,6 +37,9 @@ private:
 	void ShowTravel();
 	void ShowRest();
 	void ShowMagic();
+	void ShowAlchemy();
+	void Brew();
+	TArray<FString> Ingredients;  // picked for the next potion (ids)
 	void ShowSpells();  // spells for sale
 
 	const ash::esm::WorldDatabase* Db() const;

@@ -7,6 +7,7 @@
 #include "AshDoors.h"
 #include "AshInventory.h"
 #include "AshListWindow.h"
+#include "ash/magic/Alchemy.h"
 #include "AshQuickKeys.h"
 #include "AshMagic.h"
 #include "AshMessages.h"
@@ -76,12 +77,14 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 	UAshDialogueSubsystem* Dl = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>();
 	// Rest and the magic menu are the player's own: no one to talk to.
 	const bool bMagic = Service.Equals(TEXT("Magic"), ESearchCase::IgnoreCase);
-	const bool bRest = bMagic || Service.Equals(TEXT("Rest"), ESearchCase::IgnoreCase);
+	const bool bAlchemy = Service.Equals(TEXT("Alchemy"), ESearchCase::IgnoreCase);
+	const bool bRest = bMagic || bAlchemy || Service.Equals(TEXT("Rest"), ESearchCase::IgnoreCase);
 	if (!Db() || !Dl || !GEngine || !GEngine->GameViewport) return false;
 	Close();
 	Message.Reset();
 	With = bRest ? nullptr : Dl->CurrentSpeaker();
 	Current = Service.ToLower();
+	Ingredients.Reset();
 	if (!bRest)
 	{
 		if (!MerchantBase()) return false;
@@ -98,8 +101,8 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 		UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
 		UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
 		UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>();
-		if ((Inv && Inv->IsWindowOpen()) || (Ch && (Ch->IsMenuOpen() || !(bMagic ? Ch->Controls.bMagicMenu : Ch->Controls.bRest)))) return false;
-		if (bMagic) {}
+		if ((Inv && Inv->IsWindowOpen()) || (Ch && (Ch->IsMenuOpen() || !(bMagic ? Ch->Controls.bMagicMenu : bAlchemy ? Ch->Controls.bInventoryMenu : Ch->Controls.bRest)))) return false;
+		if (bMagic || bAlchemy) {}
 		else if (const UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>(); Cb && Cb->AnyoneFighting())
 		{
 			if (M) M->Show(TEXT("You cannot rest while enemies are nearby."));
@@ -154,6 +157,7 @@ void UAshServicesSubsystem::Refresh()
 	else if (Current == TEXT("spells")) ShowSpells();
 	else if (Current == TEXT("travel")) ShowTravel();
 	else if (Current == TEXT("magic")) ShowMagic();
+	else if (Current == TEXT("alchemy")) ShowAlchemy();
 	else ShowRest();
 }
 
@@ -502,6 +506,98 @@ void UAshServicesSubsystem::ShowMagic()
 	for (const FString& Line : Mg->Describe()) Rows.Add({Line, 1, false, nullptr});
 	Show(TEXT("Magic"), FString::Printf(TEXT("Magicka %d/%d. Pick a spell, then press Q to cast it. A number key over a row makes it a quick key."), int32(S.magicka), int32(S.maxMagicka)),
 		{TEXT("Spells and powers"), TEXT("Working on you")}, MoveTemp(Rows));
+}
+
+// ---- Alchemy ----
+
+namespace
+{
+struct FBrewing
+{
+	ash::magic::Alchemist Who;
+	std::vector<const ash::esm::IngredientData*> Parts;
+	std::vector<ash::esm::MagicEffect> Result;
+};
+
+FBrewing BrewingWith(UGameInstance* GI, const ash::esm::WorldDatabase& D, const TArray<FString>& Picked)
+{
+	FBrewing B;
+	UAshCharacterSubsystem* Ch = GI->GetSubsystem<UAshCharacterSubsystem>();
+	UAshInventorySubsystem* Inv = GI->GetSubsystem<UAshInventorySubsystem>();
+	if (!Ch || !Inv) return B;
+	B.Who.skill = Ch->Pc().skills[16];
+	B.Who.intelligence = Ch->Pc().attributes[ash::character::Intelligence];
+	B.Who.luck = Ch->Pc().attributes[ash::character::Luck];
+	// The best of each piece of apparatus carried.
+	for (const ash::items::ItemStack& S : Inv->PlayerInventory().stacks())
+		if (const ash::esm::BaseObject* O = D.findItem(S.id); O && O->apparatusType && O->item)
+		{
+			float* Slot = *O->apparatusType == 0 ? &B.Who.mortar : *O->apparatusType == 1 ? &B.Who.alembic : *O->apparatusType == 2 ? &B.Who.calcinator : &B.Who.retort;
+			*Slot = FMath::Max(*Slot, O->item->quality);
+		}
+	for (const FString& Id : Picked)
+		if (const ash::esm::BaseObject* O = D.findItem(SvS(Id)); O && O->ingredient) B.Parts.push_back(&*O->ingredient);
+	B.Result = ash::magic::brew(B.Parts, B.Who, [&D](int32 Effect)
+	{
+		return Effect >= 0 && Effect < int32(D.magicEffects().size()) ? D.magicEffects()[Effect].baseCost : 1.f;
+	});
+	return B;
+}
+}  // namespace
+
+void UAshServicesSubsystem::ShowAlchemy()
+{
+	UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	if (!Inv) { Close(); return; }
+	const ash::esm::WorldDatabase& D = *Db();
+	const FBrewing B = BrewingWith(GetGameInstance(), D, Ingredients);
+	const int32 Known = ash::magic::knownEffects(B.Who.skill);
+	TArray<FAshRow> Rows;
+	TSet<FString> Listed;
+	for (const ash::items::ItemStack& S : Inv->PlayerInventory().stacks())
+	{
+		const ash::esm::BaseObject* O = D.findItem(S.id);
+		const FString Id = SvF(S.id).ToLower();
+		if (!O || !O->ingredient || Listed.Contains(Id)) continue;
+		Listed.Add(Id);
+		FString What;
+		for (int32 I = 0; I < Known; ++I)
+			if (O->ingredient->effects[I] >= 0)
+				What += (What.IsEmpty() ? TEXT("") : TEXT(", ")) + FString(UTF8_TO_TCHAR(ash::magic::effectName(O->ingredient->effects[I])));
+		const bool bPicked = Ingredients.Contains(Id);
+		Rows.Add({FString::Printf(TEXT("%s%s (%d)  %s"), bPicked ? TEXT("> ") : TEXT(""), *Inv->DisplayName(Id), Inv->PlayerInventory().count(S.id), *What), 0,
+			bPicked || Ingredients.Num() < 4, [this, Id]()
+			{
+				if (!Ingredients.Remove(Id)) Ingredients.Add(Id);
+				Message.Reset();
+				Refresh();
+			}});
+	}
+	for (const ash::esm::MagicEffect& E : B.Result) Rows.Add({SvF(ash::magic::describe(E)), 1, false, nullptr});
+	if (B.Result.empty())
+		Rows.Add({Ingredients.Num() < 2 ? FString(TEXT("Pick two to four ingredients.")) : FString(TEXT("These share no effect.")), 1, false, nullptr});
+	Rows.Add({TEXT("Make the potion"), 1, !B.Result.empty(), [this]() { Brew(); }});
+	Show(TEXT("Alchemy"), B.Who.mortar <= 0.f ? FString(TEXT("You need a mortar and pestle.")) : Message.IsEmpty() ? FString(TEXT("Ingredients that share an effect make a potion of it.")) : Message,
+		{TEXT("Your ingredients"), TEXT("The potion")}, MoveTemp(Rows));
+}
+
+void UAshServicesSubsystem::Brew()
+{
+	UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
+	if (!Inv || !Ch) return;
+	const FBrewing B = BrewingWith(GetGameInstance(), *Db(), Ingredients);
+	if (B.Result.empty()) return;
+	for (const FString& Id : Ingredients)
+		if (!Inv->PlayerInventory().remove(SvS(Id), 1)) return;
+	const std::string Potion = ash::magic::potionId(B.Result);
+	Inv->PlayerInventory().add(Potion, 1);
+	Message = FString::Printf(TEXT("You make a %s."), *Inv->DisplayName(SvF(Potion)));
+	UE_LOG(LogAshServices, Display, TEXT("%s (%s)"), *Message, *SvF(Potion));
+	Ch->UseSkill(16, 2.f);
+	// What has run out leaves the pot.
+	Ingredients.RemoveAll([Inv](const FString& Id) { return Inv->PlayerInventory().count(SvS(Id)) <= 0; });
+	Refresh();
 }
 
 // ---- Rest and level-up ----

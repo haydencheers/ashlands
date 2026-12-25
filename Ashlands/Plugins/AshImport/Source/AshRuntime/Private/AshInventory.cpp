@@ -1,4 +1,5 @@
 #include "AshInventory.h"
+#include "AshServices.h"
 #include "AshQuickKeys.h"
 #include "AshLocks.h"
 #include "ash/character/Character.h"
@@ -529,6 +530,12 @@ bool UAshInventorySubsystem::UseItem(const FString& Id)
 	if (!B) return false;
 	if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>(); Mg && Mg->IsScroll(Id)) return Mg->UseScroll(Id);
 	if (B->book) { OpenBookById(Id); return true; }
+	if (B->apparatusType)
+	{
+		CloseWindow();
+		UAshServicesSubsystem* Sv = GetGameInstance()->GetSubsystem<UAshServicesSubsystem>();
+		return Sv && Sv->Open(TEXT("Alchemy"));
+	}
 	if (B->potion || B->ingredient)
 	{
 		UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();

@@ -126,6 +126,8 @@ private:
 
     std::vector<std::unique_ptr<EsmFile>> files_;
     std::unordered_map<std::string, BaseObject> bases_;
+    // Potions made in play, built from their ids when first asked for (ash/magic/Alchemy.h).
+    mutable std::unordered_map<std::string, BaseObject> made_;
     std::map<std::string, MergedCell> interiors_;
     std::map<std::pair<int32_t, int32_t>, MergedCell> exteriors_;
     std::map<std::pair<int32_t, int32_t>, MergedLand> lands_;

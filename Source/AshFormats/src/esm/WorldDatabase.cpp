@@ -1,4 +1,6 @@
 #include "ash/esm/WorldDatabase.h"
+#include "ash/magic/Alchemy.h"
+#include "ash/magic/Magic.h"
 
 namespace ash::esm {
 
@@ -185,9 +187,30 @@ void WorldDatabase::mergeCell(Cell&& cell, uint16_t fileIndex) {
 }
 
 const BaseObject* WorldDatabase::findBase(std::string_view id) const {
-    auto it = bases_.find(toLowerAscii(id));
-    return it == bases_.end() ? nullptr : &it->second;
+    const std::string key = toLowerAscii(id);
+    auto it = bases_.find(key);
+    if (it != bases_.end()) return &it->second;
+    std::vector<MagicEffect> effects;
+    if (!magic::potionEffects(key, effects)) return nullptr;
+    if (auto made = made_.find(key); made != made_.end()) return &made->second;
+    BaseObject potion;
+    // It looks like a potion the data already has.
+    if (auto like = bases_.find("p_restore_health_s"); like != bases_.end()) potion = like->second;
+    potion.type = BaseType::Potion;
+    potion.id = key;
+    potion.script.clear();
+    potion.item = ItemData{};
+    potion.item->weight = 0.5f;
+    potion.potion = PotionData{};
+    potion.potion->effects = effects;
+    float value = 0;
+    for (const MagicEffect& e : effects) value += float(e.magnitudeMin) * float(e.duration) / 20.f;
+    potion.item->value = std::max(1, int(value));
+    const int first = effects.front().effect;
+    potion.name = std::string("Potion of ") + magic::effectName(first);
+    return &made_.emplace(key, std::move(potion)).first->second;
 }
+
 
 float WorldDatabase::gameFloat(std::string_view name, float def) const {
     auto it = gmstFloat_.find(toLowerAscii(name));

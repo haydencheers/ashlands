@@ -144,6 +144,22 @@ void UAshServicesSubsystem::ShowMaking()
 			[this, Types]() { DraftType = Types[(Types.Find(DraftType) + 1) % Types.Num()]; Refresh(); }});
 	}
 
+	// With one's own gem: put charge back into something spent.
+	if (bEnchanting && !bForPay && !DraftGem.IsEmpty())
+		if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
+			for (const FString& Spent : Mg->SpentItems())
+				if (Inv->PlayerInventory().count(MakingUtf8(Spent)) > 0)
+					Rows.Add({FString::Printf(TEXT("Recharge %s"), *MakingName(D, MakingUtf8(Spent))), 1, true,
+						[this, Spent, Soul]()
+						{
+							UAshInventorySubsystem* I = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+							UAshMagicSubsystem* M = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
+							if (!I || !M || !UseGem(*I)) return;
+							M->Recharge(Spent, float(Soul));
+							Message = FString::Printf(TEXT("%s is charged."), *MakingName(*Db(), MakingUtf8(Spent)));
+							Refresh();
+						}});
+
 	// Each chosen effect's settings.
 	for (int32 I = 0; I < Draft.Num(); ++I)
 	{
@@ -225,7 +241,7 @@ void UAshServicesSubsystem::Enchant()
 		Pay(Fee);
 		SetMerchantGold(MerchantGold() + Fee);
 	}
-	if (!Inv->PlayerInventory().removeSoul(MakingUtf8(DraftGem))) return;
+	if (!UseGem(*Inv)) return;
 	const std::string Made = ash::magic::enchantedId(MakingUtf8(DraftItem), En);
 	const bool bWasWorn = Inv->IsEquipped(DraftItem) && Inv->PlayerInventory().count(MakingUtf8(DraftItem)) == 1;
 	if (bWasWorn) Inv->Unequip(DraftItem);
@@ -237,4 +253,16 @@ void UAshServicesSubsystem::Enchant()
 	Ch->UseSkill(kEnchantSkill, 3.f);
 	Draft.Reset();
 	Refresh();
+}
+
+// The soul of the chosen gem is spent, and the gem with it unless it is Azura's Star.
+bool UAshServicesSubsystem::UseGem(UAshInventorySubsystem& Inv)
+{
+	const std::string Soul = MakingUtf8(DraftGem);
+	bool bStar = false;
+	for (const ash::items::ItemStack& S : Inv.PlayerInventory().stacks())
+		if (S.state.soul == Soul) { bStar = S.id == "misc_soulgem_azura"; break; }
+	if (!Inv.PlayerInventory().removeSoul(Soul)) return false;
+	if (bStar) Inv.PlayerInventory().add("misc_soulgem_azura", 1);
+	return true;
 }

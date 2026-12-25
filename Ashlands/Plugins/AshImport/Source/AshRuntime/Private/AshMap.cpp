@@ -1,4 +1,6 @@
 #include "AshMap.h"
+#include "AshCombatComponent.h"
+#include "AshMagic.h"
 #include "AshGamepad.h"
 #include "AshCharacter.h"
 #include "AshDialogue.h"
@@ -92,6 +94,7 @@ public:
 	};
 	float Heading = 0.f;
 	TArray<FMark> Marks;
+	TArray<float> Sensed;  // bearings of what a Detect spell finds
 	bool bQuest = false;
 	FMark Quest;
 
@@ -116,6 +119,11 @@ public:
 			else DrawBox(Out, Layer + 1, G, {X(B), Y}, {1, 6}, kInk * 0.6f);
 		}
 		const FMark* Ahead = nullptr;
+		for (const float Bearing : Sensed)
+		{
+			const float Off = FMath::FindDeltaAngleDegrees(Heading, Bearing);
+			if (FMath::Abs(Off) < kSpan) DrawBox(Out, Layer + 3, G, {X(Bearing), Y - 4}, {6, 6}, FLinearColor(0.35f, 0.7f, 1.f), PI / 4);
+		}
 		for (const FMark& M : Marks)
 		{
 			if (!Seen(M.Bearing)) continue;
@@ -522,6 +530,27 @@ void UAshMapSubsystem::Tick(float DeltaTime)
 			const float Distance = float(To.Size());
 			if (Distance < kHintRange && Distance > 600.f && !IsKnown(P.Name))
 				Compass->Marks.Add({float(FRotator::ClampAxis(FMath::RadiansToDegrees(FMath::Atan2(To.X, To.Y)))), Distance, FString()});
+		}
+	// Detect Animal, Enchantment and Key (MGEF 64-66): magnitude is the range in feet.
+	Compass->Sensed.Reset();
+	const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
+	const APawn* Me = PC->GetPawn();
+	const float Animal = Mg ? Mg->Total(64) * 30.48f : 0.f, Charm = Mg ? Mg->Total(65) * 30.48f : 0.f, Key = Mg ? Mg->Total(66) * 30.48f : 0.f;
+	if (bShow && Me && Sc && Sc->World() && (Animal > 0.f || Charm > 0.f || Key > 0.f))
+		for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
+		{
+			const AActor* A = It->GetOwner();
+			if (!A || A->GetWorld() != PC->GetWorld() || A->IsHidden()) continue;
+			const float Away = float(FVector::Dist(A->GetActorLocation(), Me->GetActorLocation()));
+			if (Away > FMath::Max3(Animal, Charm, Key)) continue;
+			const UAshCombatComponent* Cc = A->FindComponentByClass<UAshCombatComponent>();
+			const std::string Id = TCHAR_TO_UTF8(*It->BaseId.ToString());
+			const ash::esm::BaseObject* B = Sc->World()->findItem(Id);
+			const bool bHit = (Cc && Cc->bCreature && !Cc->IsDead() && Away <= Animal) || (B && B->item && !B->item->enchantment.empty() && Away <= Charm)
+				|| (B && Id.find("key") != std::string::npos && Away <= Key);
+			if (!bHit) continue;
+			const FVector To = A->GetActorLocation() - Me->GetActorLocation();
+			Compass->Sensed.Add(float(FRotator::ClampAxis(FMath::RadiansToDegrees(FMath::Atan2(To.X, -To.Y)))));
 		}
 	Compass->bQuest = bShow && Current.bValid;
 	if (Compass->bQuest)

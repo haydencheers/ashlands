@@ -56,6 +56,7 @@ private:
 	std::vector<ash::esm::MagicEffect> DraftEffects(bool bEnchanting) const;
 	void MakeSpell();
 	void Enchant();
+	bool UseGem(class UAshInventorySubsystem& Inv);
 
 	const ash::esm::WorldDatabase* Db() const;
 	const ash::esm::BaseObject* MerchantBase() const;

@@ -333,9 +333,10 @@ bool AAshPlayerCharacter::UpdateMagicMovement(FVector2D In, float InUp)
 
 	// Night Eye and Light.
 	FPostProcessSettings& PP = Camera->PostProcessSettings;
-	PP.bOverride_AutoExposureBias = Magic.NightEye > 0.f;
-	PP.AutoExposureBias = FMath::Min(3.f, Magic.NightEye / 25.f);
-	if (Magic.NightEye > 0.f) Camera->PostProcessBlendWeight = 1.f;
+	const float Sight = Magic.NightEye - (Mg ? Mg->Total(47) * 2.f : 0.f);  // Blind (MGEF 47) darkens
+	PP.bOverride_AutoExposureBias = Sight != 0.f;
+	PP.AutoExposureBias = FMath::Clamp(Sight / 25.f, -6.f, 3.f);
+	if (Sight != 0.f) Camera->PostProcessBlendWeight = 1.f;
 	if (Magic.Light > 0.f && !MagicLight)
 	{
 		MagicLight = NewObject<UPointLightComponent>(this);

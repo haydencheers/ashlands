@@ -12,14 +12,14 @@ only built. Packages W1–W6 matter for playing the three games; W7–W10 are po
 - [ ] Automated quest check: drive each main-quest journal step from a script and compare indices
 
 ## W2. Magic
-- [ ] Demoralize, Rally, Command (override AI)
-- [ ] Reflect, Spell Absorption, unreflectable flags, Dispel by chance
-- [ ] Detect Animal, Enchantment, Key (shown on compass and map)
-- [ ] Disintegrate Weapon and Armor; Blind; Sound; Telekinesis
-- [ ] Sun damage, Stunted Magicka and Atronach, Remove Curse, Turn Undead
-- [ ] Recharge items with soul gems; Azura's Star reusable; on-use cost reduced by skill
+- [x] Demoralize, Rally, Command (override AI) (unchecked)
+- [x] Reflect, Spell Absorption (unchecked); [ ] unreflectable flags, Dispel by chance
+- [x] Detect Animal, Enchantment, Key on the compass (unchecked)
+- [x] Disintegrate, Blind, Sound, Telekinesis (unchecked)
+- [x] Stunted Magicka, Remove Curse, Turn Undead (unchecked); [ ] Sun damage (with vampirism, W8)
+- [x] Recharge with soul gems; Azura's Star reusable; on-use cost reduced by skill (unchecked)
 - [ ] Effects from script-added actor spells; caster-linked effects end on death
-- [ ] Spell readying, casting animation timing, active effects on the HUD
+- [ ] Spell readying, casting animation timing (W4), active effects on the HUD (W3)
 
 ## W3. Menus and interface
 - [ ] Title screen: new, continue, load, options, quit

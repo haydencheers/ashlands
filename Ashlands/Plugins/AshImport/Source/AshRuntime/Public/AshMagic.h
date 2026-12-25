@@ -79,6 +79,9 @@ public:
 	// Whether the player suffers from a disease of this kind (ash::magic::kDisease, kBlight), or from corprus.
 	bool HasDisease(int32 Kind) const;
 	bool HasCorprus() const;
+	// Charge carried items have spent, and a soul gem putting some back.
+	TArray<FString> SpentItems() const;
+	void Recharge(const FString& ItemId, float Amount);
 	// An actor's own casting. ChooseSpell: a spell it can afford, to heal itself or to harm Target at this distance.
 	const ash::esm::SpellData* ChooseSpell(UAshCombatComponent* Caster, float Distance) const;
 	void ActorCast(UAshCombatComponent* Caster, const ash::esm::SpellData& Spell, AActor* Target);
@@ -128,6 +131,11 @@ private:
 	void Flash(const FVector& At, const std::vector<ash::esm::MagicEffect>& Effects, int32 Range, bool bHit, class UAshReferenceComponent* Where = nullptr);
 	void TickSparks(float DeltaTime);
 	void Teleport(int32 Effect);
+	// Spell Absorption and Reflect: true when the spell does not land on the one protected. Caster unset: the player.
+	bool Turned(const std::vector<ash::esm::MagicEffect>& Effects, int32 Range, const FString& Source, UAshReferenceComponent* Protected, AActor* Caster);
+	// A spell cast at the player lands: turned aside, or taken, with what it does to worn gear.
+	void LandOnPlayer(const std::vector<ash::esm::MagicEffect>& Effects, int32 Range, const FString& Source, AActor* Caster);
+	float Magnitude(const std::vector<ash::esm::MagicEffect>& Effects, int32 Range) const;
 	void UpdateMovement();
 	void Say(const FString& Text) const;
 

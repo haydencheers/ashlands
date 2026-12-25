@@ -279,6 +279,21 @@ void UAshCombatComponent::StartCombat(AActor* Who)
 	SetComponentTickInterval(0.f);
 }
 
+void UAshCombatComponent::Demoralize(AActor* From)
+{
+	if (bDead) return;
+	if (State == EState::Peace) StartCombat(From);
+	if (State != EState::Peace) { State = EState::Flee; FledFor = 0.f; Playing = nullptr; }
+}
+
+void UAshCombatComponent::Rally()
+{
+	// Negative: will not turn to flight again this fight.
+	if (bDead || State == EState::Peace) return;
+	if (State == EState::Flee) { State = EState::Chase; Playing = nullptr; }
+	FledFor = -1.f;
+}
+
 void UAshCombatComponent::StopCombat()
 {
 	if (bDead || State == EState::Peace) return;

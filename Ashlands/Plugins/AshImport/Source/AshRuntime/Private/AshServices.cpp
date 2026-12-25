@@ -673,7 +673,8 @@ void UAshServicesSubsystem::Rest(int32 Hours, bool bUntilHealed)
 	const bool bWoken = WakeToCreature(Hours);
 	Clock->AdvanceHours(float(Hours));
 	S.health = FMath::Min(S.maxHealth, S.health + Heal * Hours);
-	S.magicka = FMath::Min(S.maxMagicka, S.magicka + Focus * Hours);
+	const UAshMagicSubsystem* Stunted = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
+	if (!Stunted || Stunted->Total(136) <= 0.f) S.magicka = FMath::Min(S.maxMagicka, S.magicka + Focus * Hours);  // 136: Stunted Magicka
 	S.fatigue = S.maxFatigue;
 	Message = FString::Printf(TEXT("%d hour%s. Health %d/%d."), Hours, Hours > 1 ? TEXT("s pass") : TEXT(" passes"), int32(S.health), int32(S.maxHealth));
 	UE_LOG(LogAshServices, Display, TEXT("Rested: %s"), *Message);

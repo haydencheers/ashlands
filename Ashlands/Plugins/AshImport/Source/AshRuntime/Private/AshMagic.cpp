@@ -1,4 +1,6 @@
 #include "AshMagic.h"
+#include "AshWanderComponent.h"
+#include "AshWear.h"
 #include "ash/magic/Making.h"
 #include "ash/esm/Actors.h"
 #include "AshConjure.h"
@@ -90,14 +92,9 @@ namespace { constexpr int32 kSoulTrap = 58; }  // MGEF order
 
 bool UAshMagicSubsystem::Works(const std::vector<ash::esm::MagicEffect>& Effects)
 {
+	// Curing corprus and vampirism are left to the quests that do it.
 	for (const ash::esm::MagicEffect& E : Effects)
-	{
-		const int32 I = E.effect;
-		const bool bNone = I < 0 || I == fx::Burden || I == fx::Feather || I == fx::Invisibility || I == fx::Chameleon
-			|| (I > fx::Sanctuary && I < fx::Light) || (I > fx::FrenzyCreature && I < fx::Dispel) || (I > fx::Dispel && I < fx::Mark)
-			|| (I > fx::AlmsiviIntervention && I < fx::CureCommon) || I == fx::CureCorprus || I > fx::ResistParalysis;
-		if (!bNone || I == kSoulTrap || AshConjure::Is(I) || I == fx::Burden || I == fx::Feather || I == fx::Invisibility || I == fx::Chameleon) return true;
-	}
+		if (E.effect >= 0 && E.effect != fx::CureCorprus) return true;
 	return false;
 }
 
@@ -318,7 +315,7 @@ void UAshMagicSubsystem::Tick(float DeltaTime)
 				if (E.range == ash::magic::kRangeTarget) Area = FMath::Max(Area, int32(E.area));
 			if (Hit.GetActor() == PC->GetPawn() || FVector::Dist(PC->GetPawn()->GetActorLocation(), Hit.ImpactPoint) <= Area * kFootCm)
 			{
-				StateOf(nullptr).Effects.add(MgS(Done.Source), Done.Effects, ash::magic::kRangeTarget, [this] { return Random(); });
+				LandOnPlayer(Done.Effects, ash::magic::kRangeTarget, Done.Source, Done.Caster.Get());
 				Flash(Hit.ImpactPoint, Done.Effects, ash::magic::kRangeTarget, true);
 			}
 		}
@@ -354,7 +351,7 @@ void UAshMagicSubsystem::AffectSelf(const std::vector<ash::esm::MagicEffect>& Ef
 {
 	FState& Me = StateOf(nullptr);
 	for (const ash::esm::MagicEffect& E : Effects)
-		if (E.range == ash::magic::kRangeSelf && E.effect >= fx::CureCommon && E.effect <= fx::CureParalyze) Cure(E.effect);
+		if (E.range == ash::magic::kRangeSelf && (E.effect == 100 || (E.effect >= fx::CureCommon && E.effect <= fx::CureParalyze))) Cure(E.effect);
 		else if (E.range == ash::magic::kRangeSelf && (E.effect == fx::Mark || E.effect == fx::Recall || E.effect == fx::DivineIntervention || E.effect == fx::AlmsiviIntervention))
 		{
 			Teleport(E.effect);
@@ -386,6 +383,9 @@ void UAshMagicSubsystem::Affect(AActor* Target, const std::vector<ash::esm::Magi
 		}
 	UAshCombatComponent* Actor = Target->FindComponentByClass<UAshCombatComponent>();
 	if (!Actor || Actor->IsDead()) return;
+	bool bAtThem = false;
+	for (const ash::esm::MagicEffect& E : Effects) bAtThem |= E.range == Range && ash::magic::harmful(E.effect);
+	if (bAtThem && Turned(Effects, Range, Source, R, nullptr)) { Cb->HostileSpell(Target); return; }
 	StateOf(R).Effects.add(MgS(Source), Effects, Range, [this] { return Random(); });
 	bool bHostile = false, bCalm = false, bFrenzy = false;
 	for (const ash::esm::MagicEffect& E : Effects)
@@ -398,6 +398,23 @@ void UAshMagicSubsystem::Affect(AActor* Target, const std::vector<ash::esm::Magi
 	if (bHostile) Cb->HostileSpell(Target);
 	if (bCalm) Actor->StopCombat();
 	if (bFrenzy) Cb->Provoke(Target);
+	// Nerve and will (effect order in MGEF: 53-56 demoralize and rally, 101 turn undead, 118-119 command).
+	const APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController();
+	APawn* Player = PC ? PC->GetPawn() : nullptr;
+	const ash::esm::WorldDatabase* D = Db();
+	const ash::esm::BaseObject* Who = D ? D->findBase(MgS(R->BaseId.ToString())) : nullptr;
+	const bool bUndead = Who && Who->actor && Who->actor->creature && Who->actor->creature->type == 2;
+	for (const ash::esm::MagicEffect& E : Effects)
+	{
+		if (E.range != Range) continue;
+		if (E.effect == 53 || E.effect == 54 || (E.effect == 101 && bUndead)) Actor->Demoralize(Player);
+		if (E.effect == 55 || E.effect == 56) Actor->Rally();
+		if (E.effect == 118 || E.effect == 119)
+		{
+			Actor->StopCombat();
+			if (UAshWanderComponent* Wc = Target->FindComponentByClass<UAshWanderComponent>(); Wc && Player) Wc->AiFollow(Player, float(FMath::Max(1, E.duration)));
+		}
+	}
 }
 
 void UAshMagicSubsystem::Touch(const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source)
@@ -553,7 +570,8 @@ void UAshMagicSubsystem::Cure(int32 Effect)
 	};
 	if (Effect == fx::CurePoison) { Drop(fx::Poison); return; }
 	if (Effect == fx::CureParalyze) { Drop(fx::Paralyze); return; }
-	const int32 Kind = Effect == fx::CureCommon ? ash::magic::kDisease : Effect == fx::CureBlight ? ash::magic::kBlight : -1;
+	constexpr int32 kRemoveCurse = 100;
+	const int32 Kind = Effect == fx::CureCommon ? ash::magic::kDisease : Effect == fx::CureBlight ? ash::magic::kBlight : Effect == kRemoveCurse ? ash::magic::kCurse : -1;
 	for (const FString& Id : KnownSpells())
 		if (const ash::esm::SpellData* Sp = D->findSpell(MgS(Id)); Sp && Sp->type == Kind)
 		{
@@ -691,6 +709,7 @@ void UAshMagicSubsystem::ActorCast(UAshCombatComponent* Caster, const ash::esm::
 	ash::combat::Stats& S = Caster->GetStats();
 	S.magicka = FMath::Max(0.f, S.magicka - ash::magic::baseCost(*D, Spell));
 	const FString Source = MgF(Spell.id).ToLower();
+	if (R && Random() * 100.f < Total(48, R)) return;  // Sound drowns out the words
 	UE_LOG(LogAshMagic, Display, TEXT("%s casts %s"), *Owner->GetActorNameOrLabel(), *MgF(Spell.name));
 	bool bTouch = false, bTarget = false;
 	for (const ash::esm::MagicEffect& E : Spell.effects)
@@ -703,7 +722,7 @@ void UAshMagicSubsystem::ActorCast(UAshCombatComponent* Caster, const ash::esm::
 	const APlayerController* PC = Owner->GetWorld()->GetFirstPlayerController();
 	const bool bAtPlayer = PC && Target == PC->GetPawn();
 	if (bTouch && bAtPlayer && FVector::Dist(Owner->GetActorLocation(), Target->GetActorLocation()) < kTouchReach * 1.3f)
-		StateOf(nullptr).Effects.add(Spell.id, Spell.effects, ash::magic::kRangeTouch, [this] { return Random(); });
+		LandOnPlayer(Spell.effects, ash::magic::kRangeTouch, Source, Owner);
 	if (bTarget) Launch(Spell.effects, Source, Owner, Target);
 }
 
@@ -920,4 +939,79 @@ void UAshMagicSubsystem::CatchDisease(const AActor* From)
 		InnateIn = 0.f;
 		Say(FString::Printf(TEXT("You have contracted %s."), *MgF(Sp->name)));
 	}
+}
+
+// ---- Turning spells aside ----
+
+float UAshMagicSubsystem::Magnitude(const std::vector<ash::esm::MagicEffect>& Effects, int32 Range) const
+{
+	float Out = 0.f;
+	for (const ash::esm::MagicEffect& E : Effects)
+		if (E.range == Range) Out += float(E.magnitudeMin + E.magnitudeMax) * 0.5f * float(FMath::Max(1, E.duration));
+	return Out;
+}
+
+bool UAshMagicSubsystem::Turned(const std::vector<ash::esm::MagicEffect>& Effects, int32 Range, const FString& Source, UAshReferenceComponent* Protected, AActor* Caster)
+{
+	constexpr int32 kAbsorption = 67, kReflect = 68;
+	if (Random() * 100.f < Total(kAbsorption, Protected))
+	{
+		// Taken as magicka: what the spell would cost to cast.
+		const ash::esm::WorldDatabase* D = Db();
+		UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
+		if (D && Cb && !Protected)
+		{
+			ash::esm::SpellData Spell;
+			Spell.effects = Effects;
+			Spell.flags = 0x1;
+			ash::combat::Stats& Mine = Cb->PlayerStats();
+			Mine.magicka = FMath::Min(Mine.maxMagicka, Mine.magicka + float(ash::magic::baseCost(*D, Spell)));
+			Say(TEXT("You absorb the spell."));
+		}
+		return true;
+	}
+	if (Random() * 100.f >= Total(kReflect, Protected)) return false;
+	// Sent back where it came from, once: the other side does not reflect it again.
+	if (Protected)
+	{
+		StateOf(nullptr).Effects.add(MgS(Source), Effects, Range, [this] { return Random(); });
+		Say(TEXT("Your spell is reflected."));
+	}
+	else if (UAshReferenceComponent* R = Caster ? Caster->FindComponentByClass<UAshReferenceComponent>() : nullptr)
+	{
+		StateOf(R).Effects.add(MgS(Source), Effects, Range, [this] { return Random(); });
+		Say(TEXT("You reflect the spell."));
+	}
+	return true;
+}
+
+void UAshMagicSubsystem::LandOnPlayer(const std::vector<ash::esm::MagicEffect>& Effects, int32 Range, const FString& Source, AActor* Caster)
+{
+	if (Turned(Effects, Range, Source, nullptr, Caster)) return;
+	StateOf(nullptr).Effects.add(MgS(Source), Effects, Range, [this] { return Random(); });
+	const UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	if (!Inv) return;
+	for (const ash::esm::MagicEffect& E : Effects)
+	{
+		if (E.range != Range) continue;
+		const float Harm = float(E.magnitudeMin + E.magnitudeMax) * 0.5f * float(FMath::Max(1, E.duration));
+		if (E.effect == 37 && !Inv->EquippedWeapon().IsEmpty()) AshWear::Damage(GetGameInstance(), Inv->EquippedWeapon(), Harm);
+		if (E.effect == 38)
+			for (const FString& A : Inv->EquippedArmor()) AshWear::Damage(GetGameInstance(), A, Harm);
+	}
+}
+
+// ---- Charge ----
+
+TArray<FString> UAshMagicSubsystem::SpentItems() const
+{
+	TArray<FString> Out;
+	ChargeUsed.GetKeys(Out);
+	return Out;
+}
+
+void UAshMagicSubsystem::Recharge(const FString& ItemId, float Amount)
+{
+	if (float* Used = ChargeUsed.Find(ItemId.ToLower()))
+		if ((*Used -= Amount) <= 0.f) ChargeUsed.Remove(ItemId.ToLower());
 }

@@ -736,6 +736,9 @@ bool UAshCombatSubsystem::Notices(const AActor* Who) const
 		if (Mg->Total(ash::magic::fx::Invisibility) > 0.f) return false;
 		if (Mg->Total(ash::magic::fx::Chameleon) >= 75.f) return false;
 	}
+	// A blinded one (MGEF 47) misses what is in front of them.
+	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>(); Mg && Who)
+		if (Mg->Total(47, Who->FindComponentByClass<UAshReferenceComponent>()) >= 50.f) return false;
 	if (!bSneaking || !Who || !P) return true;
 	const UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
 	if (!Ch) return true;

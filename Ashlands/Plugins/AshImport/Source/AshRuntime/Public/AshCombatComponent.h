@@ -67,6 +67,9 @@ public:
 	// Scripts: StartCombat / StopCombat; also used when the player commits a crime against a guard's watch.
 	void StartCombat(AActor* Who);
 	void StopCombat();
+	// Magic: lose or regain the nerve to fight.
+	void Demoralize(AActor* From);
+	void Rally();
 	void Kill(AActor* By = nullptr);
 	// Scripts: Resurrect (and tests).
 	void Resurrect();

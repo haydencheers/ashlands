@@ -73,6 +73,10 @@ public:
 	// Scripts: StartCombat / StopCombat; also used when the player commits a crime against a guard's watch.
 	void StartCombat(AActor* Who);
 	void StopCombat();
+	// The player is the one attacking them (call before they react).
+	void MarkStruckByPlayer() { if (!IsFighting()) bStruckFirst = true; }
+	bool AttackedPlayerFirst() const { return bBegan; }
+	bool bStruckFirst = false, bBegan = false;
 	// A badly hurt NPC drinks a healing potion it carries, once a fight.
 	void DrinkWhenHurt();
 	bool bDrank = false;

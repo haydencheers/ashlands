@@ -20,6 +20,8 @@ public:
 
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") TObjectPtr<UObject> Idle;
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") TObjectPtr<UObject> Walk;
+	UPROPERTY(EditAnywhere, Category = "Ash|Wander") TObjectPtr<UObject> Run;  // for keeping up
+	float RunSpeed = 0.f;
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") TObjectPtr<UObject> TurnLeft;
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") TObjectPtr<UObject> TurnRight;
 	// Idle2..Idle9 (null where the skeleton has none) and their AI_W chances (percent weights).

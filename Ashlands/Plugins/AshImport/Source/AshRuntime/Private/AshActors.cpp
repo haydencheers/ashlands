@@ -598,6 +598,7 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 		W->Idle = Idle;
 		W->Walk = Walk;
 		W->WalkSpeed = WalkSpeed;
+		W->Run = Assets->Clip(S, "RunForward", false, nullptr, &W->RunSpeed);
 		W->TurnLeft = Assets->Clip(S, "TurnLeft");
 		W->TurnRight = Assets->Clip(S, "TurnRight");
 		for (int32 I = 0; I < 8; ++I)

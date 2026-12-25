@@ -299,6 +299,8 @@ void UAshCombatComponent::StartCombat(AActor* Who)
 	Target = Who;
 	if (State == EState::Peace)
 	{
+		// Whoever goes for the player unprovoked can be killed without it being murder; a guard never can.
+		if (Who == PlayerPawn(GetWorld()) && !bStruckFirst && Stats->ai.alarm < 100) bBegan = true;
 		UE_LOG(LogAshCombat, Display, TEXT("%s fights %s (health %.0f/%.0f, weapon %s)"), *GetOwner()->GetActorNameOrLabel(),
 			*Who->GetActorNameOrLabel(), Stats->health, Stats->maxHealth, WeaponId().IsEmpty() ? TEXT("none") : *WeaponId());
 		SetWanderActive(false);
@@ -341,7 +343,7 @@ void UAshCombatComponent::StopCombat()
 
 bool UAshCombatComponent::TakeHit(AActor* Attacker, float Damage, float FatigueDamage, bool bKnockdown)
 {
-	if (State == EState::Peace && Attacker && Attacker == PlayerPawn(GetWorld())) ++FriendHits;
+	if (State == EState::Peace && Attacker && Attacker == PlayerPawn(GetWorld())) { ++FriendHits; bStruckFirst = true; }
 	if (bDead) return false;
 	BuildStats();
 	Stats->health -= Damage;

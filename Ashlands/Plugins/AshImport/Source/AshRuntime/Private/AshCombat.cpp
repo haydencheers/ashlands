@@ -378,7 +378,7 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 		if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>(); Mg && Weapon && !bKilled)
 			Mg->Strike(To, UTF8_TO_TCHAR(Weapon->id.c_str()));
 	}
-	if (bKilled && bFromPlayer && !Victim->bCreature) CommitCrime(uint8(ash::combat::Crime::Murder), To);
+	if (bKilled && bFromPlayer && !Victim->bCreature && !Victim->AttackedPlayerFirst()) CommitCrime(uint8(ash::combat::Crime::Murder), To);
 }
 
 namespace { constexpr int32 kUnarmoredSkill = 17; }  // SKIL order
@@ -429,7 +429,7 @@ void UAshCombatSubsystem::DeliverSpellDamage(AActor* From, AActor* To, float Dam
 	if (!Victim || Victim->IsDead()) return;
 	LastEnemy = Victim;
 	EnemyBarTime = 4.f;
-	if (Victim->TakeHit(From, Damage, 0.f, false) && !Victim->bCreature) CommitCrime(uint8(ash::combat::Crime::Murder), To);
+	if (Victim->TakeHit(From, Damage, 0.f, false) && !Victim->bCreature && !Victim->AttackedPlayerFirst()) CommitCrime(uint8(ash::combat::Crime::Murder), To);
 }
 
 void UAshCombatSubsystem::Rally(AActor* Foe)
@@ -447,6 +447,7 @@ void UAshCombatSubsystem::Rally(AActor* Foe)
 void UAshCombatSubsystem::HostileSpell(AActor* Victim)
 {
 	UAshCombatComponent* C = Victim ? Victim->FindComponentByClass<UAshCombatComponent>() : nullptr;
+	if (C) C->MarkStruckByPlayer();
 	if (!C || C->IsDead()) return;
 	if (!C->IsFighting() && !C->bCreature) CommitCrime(uint8(ash::combat::Crime::Assault), Victim);
 	Provoke(Victim);
@@ -614,6 +615,11 @@ void UAshCombatSubsystem::OnActorDied(UAshCombatComponent* Who, AActor* By)
 	if (!R) return;
 	Deaths.FindOrAdd(R->BaseId.ToString().ToLower())++;
 	JustDied.Add(R->Key());
+	if (const ash::esm::WorldDatabase* Records = FightDb(GetGameInstance()))
+		if (const ash::esm::BaseObject* B = Records->findBase(TCHAR_TO_UTF8(*R->BaseId.ToString())); B && B->actor
+			&& (B->actor->flags & (B->type == ash::esm::BaseType::Npc ? 0x02 : 0x80)))
+			if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>())
+				M->Show(UTF8_TO_TCHAR(Records->gameString("sKilledEssential", "Someone the main quest needs has died.").c_str()));
 	if (By && By == ThePlayer(By->GetWorld())) AshWerewolf::Killed(GetGameInstance(), R);
 	if (By && By == ThePlayer(By->GetWorld())) Murders.Add(R->Key());
 	if (UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>()) V->PlayEffect(R, TEXT("Body Fall Medium"));
@@ -880,6 +886,14 @@ void UAshCombatSubsystem::CommitCrime(uint8 Crime, AActor* Victim, int32 StolenV
 			Arresting = C->GetOwner();
 	}
 	if (!bSeen) { UE_LOG(LogAshFight, Display, TEXT("Crime %d unseen"), Crime); return; }
+	// Crimes against a member of a guild the player belongs to end the membership.
+	if (const UAshReferenceComponent* Wronged = RefOf(Victim))
+		if (const ash::esm::BaseObject* B = D->findBase(TCHAR_TO_UTF8(*Wronged->BaseId.ToString())); B && B->actor && !B->actor->faction.empty())
+			if (UAshDialogueSubsystem* Talk = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>(); Talk && Talk->Factions.member(B->actor->faction) && !Talk->Factions.expelled(B->actor->faction))
+			{
+				Talk->Factions.expel(B->actor->faction);
+				if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(TEXT("Your guild will hear of this: you have been expelled."));
+			}
 	const int32 Add = ash::combat::bounty(*D, ash::combat::Crime(Crime), StolenValue);
 	Bounty += Add;
 	UE_LOG(LogAshFight, Display, TEXT("Crime %d seen: bounty +%d = %d"), Crime, Add, Bounty);
@@ -945,6 +959,8 @@ void UAshCombatSubsystem::ScanForArrest(float DeltaTime)
 			if (C->IsDead() || C->bCreature || C->IsFighting() || C->GetStats().ai.alarm < 100) continue;
 			if (const UAshReferenceComponent* R = RefOf(C->GetOwner()); !R || R->IsDisabled()) continue;
 			const float D = float(FVector::Dist(C->GetOwner()->GetActorLocation(), P->GetActorLocation()));
+			// A price this high is a death warrant: no talk.
+			if (Bounty >= 5000 && D < 2000.f && Notices(C->GetOwner())) { C->StartCombat(P); continue; }
 			if (D < Nearest) { Nearest = D; Arresting = C->GetOwner(); }
 		}
 		if (Arresting.IsValid()) UE_LOG(LogAshFight, Display, TEXT("%s comes to arrest the player (%.0f cm, bounty %d)"), *Arresting->GetActorNameOrLabel(), Nearest, Bounty);

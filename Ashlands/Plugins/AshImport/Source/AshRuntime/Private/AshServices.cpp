@@ -140,8 +140,7 @@ void UAshServicesSubsystem::Close()
 	const UAshDialogueSubsystem* Dl = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>();
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController(); PC && !(Dl && Dl->IsOpen()))
 	{
-		PC->SetShowMouseCursor(false);
-		PC->SetInputMode(FInputModeGameOnly());
+		AshPad::Restore(PC->GetGameInstance());
 	}
 }
 

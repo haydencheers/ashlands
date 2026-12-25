@@ -68,7 +68,7 @@ static FString ExpandActionKeys(const FString& In)
 		{TEXT("Activate"), TEXT("E")}, {TEXT("Journal"), TEXT("J")}, {TEXT("Jump"), TEXT("Space")}, {TEXT("Run"), TEXT("Shift")},
 		{TEXT("MoveForward"), TEXT("W")}, {TEXT("MoveBack"), TEXT("S")}, {TEXT("MoveLeft"), TEXT("A")},
 		{TEXT("MoveRight"), TEXT("D")}, {TEXT("Forward"), TEXT("W")}, {TEXT("Back"), TEXT("S")}, {TEXT("SlideLeft"), TEXT("A")},
-		{TEXT("SlideRight"), TEXT("D")}, {TEXT("ReadyItem"), TEXT("F")}, {TEXT("ReadyMagic"), TEXT("R")}, {TEXT("RestMenu"), TEXT("T")}};  // every ^Action name in the masters
+		{TEXT("SlideRight"), TEXT("D")}, {TEXT("ReadyItem"), TEXT("F")}, {TEXT("ReadyMagic"), TEXT("Q")}, {TEXT("RestMenu"), TEXT("T")}};  // every ^Action name in the masters
 	FString Out;
 	int32 I = 0;
 	while (I < In.Len())
@@ -152,8 +152,8 @@ void UAshMessageSubsystem::OpenNextModal()
 		];
 	Modal = M;
 	CancelButton = P.Buttons.IndexOfByPredicate([](const FString& B) { return B == TEXT("Continue") || B == TEXT("Cancel"); });
-	GEngine->GameViewport->AddViewportWidgetContent(M, 60);
-	AshPad::Menu(M, 60);
+	GEngine->GameViewport->AddViewportWidgetContent(M, 85);
+	AshPad::Menu(M, 85);
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
 	{
 		PC->SetShowMouseCursor(true);
@@ -182,8 +182,7 @@ void UAshMessageSubsystem::Answer(int32 Index)
 	if (Queue.Num() > 0) { OpenNextModal(); return; }
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
 	{
-		PC->SetShowMouseCursor(false);
-		PC->SetInputMode(FInputModeGameOnly());
+		AshPad::Restore(PC->GetGameInstance());
 	}
 }
 

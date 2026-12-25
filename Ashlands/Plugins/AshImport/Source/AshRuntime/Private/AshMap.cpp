@@ -593,8 +593,7 @@ void UAshMapSubsystem::Close()
 	const UWorld* W = GetGameInstance()->GetWorld();
 	if (APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr)
 	{
-		PC->SetShowMouseCursor(false);
-		PC->SetInputMode(FInputModeGameOnly());
+		AshPad::Restore(PC->GetGameInstance());
 	}
 }
 

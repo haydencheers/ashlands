@@ -11,6 +11,7 @@
 #include "AshGamepad.generated.h"
 
 class SWidget;
+class UGameInstance;
 class FAshPadInput;
 
 namespace AshPad
@@ -18,6 +19,8 @@ namespace AshPad
 ASHRUNTIME_API bool Active();                  // the pad was touched last
 // Every menu says so when it opens: the highlight stays inside the top one (z order) that has buttons.
 ASHRUNTIME_API void Menu(const TSharedRef<SWidget>& Widget, int32 ZOrder);
+// After a menu closes: the cursor and keys go to the top menu still up, or back to the game.
+ASHRUNTIME_API void Restore(UGameInstance* GI);
 ASHRUNTIME_API FVector2D LeftStick();          // in menus (the map): x right, y up, dead zone taken out
 ASHRUNTIME_API FVector2D RightStick();
 ASHRUNTIME_API float Triggers();               // right minus left

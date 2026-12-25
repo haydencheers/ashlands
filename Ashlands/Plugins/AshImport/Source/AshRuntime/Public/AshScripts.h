@@ -75,6 +75,9 @@ public:
 	ash::script::Locals* LocalsFor(UAshReferenceComponent* R) { return LocalsOf(R); }
 	FString CurrentCellName() const { return PlayerCellName(); }
 	bool IsNpc(const UAshReferenceComponent* R) const;
+	// People, and the few creatures the dialogue names (Vivec, Creeper, Yagrum Bagarn ...).
+	bool CanTalk(const UAshReferenceComponent* R) const;
+	mutable TSet<FString> Speakers;  // every actor id a dialogue line asks for, lower case
 	const std::map<std::string, double>& GlobalValues() const { return Globals; }
 	// Globals the engine keeps up to date (M5: PCHasCrimeGold, PCHasTurnIn, CrimeGoldTurnIn, CrimeGoldDiscount). Lower case.
 	void SetGlobal(const std::string& LowerName, double Value) { Globals[LowerName] = Value; }

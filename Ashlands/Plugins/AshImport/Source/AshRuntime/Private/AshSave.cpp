@@ -848,7 +848,7 @@ void UAshSaveSubsystem::FocusMenu(TSharedPtr<SWidget> Widget)
 		PC->SetInputMode(Mode);
 		FSlateApplication::Get().SetKeyboardFocus(Widget);
 	}
-	else PC->SetInputMode(FInputModeGameOnly());
+	else AshPad::Restore(GetGameInstance());
 }
 
 void UAshSaveSubsystem::OpenTitle()

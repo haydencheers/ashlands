@@ -200,7 +200,7 @@ void UAshInventorySubsystem::CloseWindow()
 	BookWindow.Reset();
 	OpenBookRef.Reset();
 	if (bHadBook && !Window.IsValid())
-		if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController()) { PC->SetShowMouseCursor(false); PC->SetInputMode(FInputModeGameOnly()); }
+		if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController()) { AshPad::Restore(PC->GetGameInstance()); }
 	if (Window.IsValid() && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Window.ToSharedRef());
 	const bool bWasOpen = Window.IsValid();
 	Window.Reset();
@@ -208,8 +208,7 @@ void UAshInventorySubsystem::CloseWindow()
 	if (bWasOpen)
 		if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
 		{
-			PC->SetShowMouseCursor(false);
-			PC->SetInputMode(FInputModeGameOnly());
+			AshPad::Restore(PC->GetGameInstance());
 		}
 }
 

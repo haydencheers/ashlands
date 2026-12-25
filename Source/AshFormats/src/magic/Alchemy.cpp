@@ -1,4 +1,5 @@
 #include "ash/magic/Alchemy.h"
+#include "ash/magic/Magic.h"
 
 #include <algorithm>
 #include <cmath>
@@ -44,7 +45,8 @@ std::vector<esm::MagicEffect> brew(const std::vector<const esm::IngredientData*>
         e.effect = int16_t(s.effect);
         e.skill = int8_t(s.skill);
         e.attribute = int8_t(s.attribute);
-        const float magnitude = power * 0.4f / std::sqrt(cost) * (1.f + 0.25f * who.retort);
+        float magnitude = power * 0.4f / std::sqrt(cost) * (1.f + 0.25f * who.retort);
+        if (harmful(s.effect)) magnitude /= 1.f + who.alembic;  // the alembic draws off what hurts
         const float duration = (10.f + power / 2.f) * (1.f + 0.25f * who.calcinator);
         e.magnitudeMin = e.magnitudeMax = std::clamp(int(std::lround(magnitude)), 1, 100);
         e.duration = std::clamp(int(std::lround(duration)), 1, 600);

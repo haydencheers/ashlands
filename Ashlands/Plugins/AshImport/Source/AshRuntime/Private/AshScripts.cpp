@@ -826,7 +826,7 @@ UAshReferenceComponent* UAshScriptSubsystem::FindActivationTarget(APlayerControl
 	for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
 	{
 		UAshReferenceComponent* R = *It;
-		if (R->GetWorld() != PC->GetWorld() || R->IsDisabled() || !(HandlesActivation(R) || IsNpc(R) || IsTakeable(R) || IsDeadActor(R))) continue;
+		if (R->GetWorld() != PC->GetWorld() || R->IsDisabled() || !(HandlesActivation(R) || CanTalk(R) || IsTakeable(R) || IsDeadActor(R))) continue;
 		FVector Origin, Extent;
 		R->GetOwner()->GetActorBounds(true, Origin, Extent);
 		const FVector To = FBox(Origin - Extent, Origin + Extent).GetClosestPointTo(Eye) - Eye;
@@ -865,6 +865,18 @@ bool UAshScriptSubsystem::IsNpc(const UAshReferenceComponent* R) const
 	return B && B->type == ash::esm::BaseType::Npc;
 }
 
+bool UAshScriptSubsystem::CanTalk(const UAshReferenceComponent* R) const
+{
+	if (IsNpc(R)) return true;
+	const ash::esm::BaseObject* B = R && Db ? Db->findBase(TCHAR_TO_UTF8(*R->BaseId.ToString())) : nullptr;
+	if (!B || B->type != ash::esm::BaseType::Creature || !Dialogue) return false;
+	if (Speakers.IsEmpty())
+		for (const ash::dialogue::Topic& Topic : Dialogue->topics())
+			for (const ash::dialogue::Response& Line : Topic.responses)
+				if (!Line.actor.empty()) Speakers.Add(FString(UTF8_TO_TCHAR(Line.actor.c_str())).ToLower());
+	return Speakers.Contains(R->BaseId.ToString().ToLower());
+}
+
 bool UAshScriptSubsystem::HandleActivation(UAshReferenceComponent* R)
 {
 	if (!HandlesActivation(R))
@@ -873,7 +885,7 @@ bool UAshScriptSubsystem::HandleActivation(UAshReferenceComponent* R)
 		if (const UAshCombatComponent* CC = R && R->GetOwner() ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr; CC && CC->IsDead())
 			if (UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>()) { Inv->OpenContainer(R); return true; }
 		// The default activation of an NPC: talk (spec/dialogue.md §9). Items are picked up, containers opened.
-		if (IsNpc(R))
+		if (CanTalk(R))
 		{
 			if (PickPockets(R)) return true;
 			if (UAshDialogueSubsystem* D = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>()) return D->Start(R);
@@ -913,9 +925,9 @@ void UAshScriptSubsystem::DefaultActivate(UAshReferenceComponent* R)
 		if (Inv) Inv->OpenContainer(R);
 		return;
 	}
-	if (IsNpc(R))
+	if (CanTalk(R))
 	{
-		if (PickPockets(R)) return;
+		if (IsNpc(R) && PickPockets(R)) return;
 		if (UAshDialogueSubsystem* Dl = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>()) Dl->Start(R);
 		return;
 	}

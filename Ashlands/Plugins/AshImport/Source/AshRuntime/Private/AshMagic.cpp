@@ -88,7 +88,7 @@ bool UAshMagicSubsystem::Works(const std::vector<ash::esm::MagicEffect>& Effects
 	for (const ash::esm::MagicEffect& E : Effects)
 	{
 		const int32 I = E.effect;
-		const bool bNone = I < 0 || I == fx::WaterBreathing || I == fx::Burden || I == fx::Feather || I == fx::Invisibility || I == fx::Chameleon
+		const bool bNone = I < 0 || I == fx::Burden || I == fx::Feather || I == fx::Invisibility || I == fx::Chameleon
 			|| (I > fx::Sanctuary && I < fx::Light) || (I > fx::FrenzyCreature && I < fx::Dispel) || (I > fx::Dispel && I < fx::Mark)
 			|| (I > fx::AlmsiviIntervention && I < fx::CureCommon) || I == fx::CureCorprus || I > fx::ResistParalysis;
 		if (!bNone) return true;

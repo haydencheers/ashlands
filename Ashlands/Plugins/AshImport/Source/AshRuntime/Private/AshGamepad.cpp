@@ -163,6 +163,22 @@ public:
 bool AshPad::Active() { return bPadActive; }
 void AshPad::Menu(const TSharedRef<SWidget>& Widget, int32 ZOrder) { PadMenus.Emplace(Widget, ZOrder); }
 
+void AshPad::Restore(UGameInstance* GI)
+{
+	APlayerController* PC = GI ? GI->GetFirstLocalPlayerController() : nullptr;
+	if (!PC) return;
+	TSharedPtr<SWidget> Best;
+	int32 BestZ = MIN_int32;
+	for (const auto& [Weak, Z] : PadMenus)
+		if (const TSharedPtr<SWidget> W = Weak.Pin(); W && W->GetParentWidget() && Z >= BestZ) { Best = W; BestZ = Z; }
+	PC->SetShowMouseCursor(Best.IsValid());
+	if (!Best) { PC->SetInputMode(FInputModeGameOnly()); return; }
+	FInputModeUIOnly Mode;
+	Mode.SetWidgetToFocus(Best);
+	PC->SetInputMode(Mode);
+	FSlateApplication::Get().SetKeyboardFocus(Best);
+}
+
 FVector2D AshPad::DeadZone(float X, float Y)
 {
 	const FVector2D V(X, Y);
@@ -217,7 +233,7 @@ bool UAshGamepadSubsystem::MenuButton(const FKey& Key)
 		if (Key == EKeys::Escape) return false;
 		if (UAshDialogueSubsystem* D = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>(); D && D->IsOpen() && !(Messages && Messages->IsMenuMode()))
 		{
-			D->End();
+			if (!D->MustChoose()) D->End();
 			return true;
 		}
 		SendKey(EKeys::Escape);

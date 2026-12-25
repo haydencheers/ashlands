@@ -295,8 +295,7 @@ void UAshCharacterSubsystem::CloseMenu()
 	Current = EAshChargenMenu::None;
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
 	{
-		PC->SetShowMouseCursor(false);
-		PC->SetInputMode(FInputModeGameOnly());
+		AshPad::Restore(PC->GetGameInstance());
 	}
 }
 
@@ -432,7 +431,7 @@ void UAshCharacterSubsystem::ToggleSheet()
 	{
 		GEngine->GameViewport->RemoveViewportWidgetContent(Sheet.ToSharedRef());
 		Sheet.Reset();
-		if (PC) { PC->SetShowMouseCursor(false); PC->SetInputMode(FInputModeGameOnly()); }
+		if (PC) { AshPad::Restore(PC->GetGameInstance()); }
 		return;
 	}
 	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();

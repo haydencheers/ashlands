@@ -57,6 +57,7 @@ public:
 	bool Start(UAshReferenceComponent* Speaker);
 	void End();
 	bool IsOpen() const { return Window.IsValid(); }
+	bool MustChoose() const { return PendingChoices.Num() > 0; }
 	// The journal window (J): opens over the game with the mouse cursor; J or Escape closes it.
 	void ToggleJournal();
 	FString FollowedQuest() const;  // chosen in the journal for the markers; empty: the newest

@@ -281,8 +281,7 @@ void UAshDialogueSubsystem::End()
 	Speaker.Reset();
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
 	{
-		PC->SetShowMouseCursor(false);
-		PC->SetInputMode(FInputModeGameOnly());
+		AshPad::Restore(PC->GetGameInstance());
 	}
 }
 
@@ -591,8 +590,7 @@ void UAshDialogueSubsystem::ToggleJournal()
 		JournalWindow.Reset();
 		if (PC && !IsOpen())
 		{
-			PC->SetShowMouseCursor(false);
-			PC->SetInputMode(FInputModeGameOnly());
+			AshPad::Restore(PC->GetGameInstance());
 		}
 		return;
 	}

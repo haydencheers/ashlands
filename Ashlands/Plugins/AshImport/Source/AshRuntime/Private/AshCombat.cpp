@@ -1,4 +1,5 @@
 #include "AshCombat.h"
+#include "AshGamepad.h"
 #include "AshWear.h"
 #include "AshMagic.h"
 #include "UObject/UObjectIterator.h"
@@ -290,7 +291,7 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 	const bool bFromPlayer = From == ThePlayer(W);
 	if (bFromPlayer && bSneaking && !Victim->IsFighting() && !Notices(To))
 	{
-		Damage *= 4.f;  // fCombatCriticalStrikeMult (spec/rules.md)
+		Final *= 4.f;  // fCombatCriticalStrikeMult (spec/rules.md)
 		if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(TEXT("Critical Damage"));
 	}
 	// Attacking someone who was not fighting the player is assault (crime: §10.12).
@@ -569,8 +570,9 @@ uint8 UAshCombatSubsystem::AttackFromMovement() const
 	UWorld* W = GetGameInstance()->GetWorld();
 	if (APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr)
 	{
-		if (PC->IsInputKeyDown(EKeys::A) || PC->IsInputKeyDown(EKeys::D)) return uint8(ash::combat::AttackType::Slash);
-		if (PC->IsInputKeyDown(EKeys::W)) return uint8(ash::combat::AttackType::Thrust);
+		const FVector2D Stick = AshPad::DeadZone(PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX), PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftY));
+		if (PC->IsInputKeyDown(EKeys::A) || PC->IsInputKeyDown(EKeys::D) || FMath::Abs(Stick.X) > 0.5) return uint8(ash::combat::AttackType::Slash);
+		if (PC->IsInputKeyDown(EKeys::W) || FMath::Abs(Stick.Y) > 0.5) return uint8(ash::combat::AttackType::Thrust);
 	}
 	return uint8(ash::combat::AttackType::Chop);
 }

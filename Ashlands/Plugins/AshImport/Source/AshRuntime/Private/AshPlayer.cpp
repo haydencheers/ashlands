@@ -124,6 +124,7 @@ void AAshPlayerCharacter::QuickLoad() { if (UAshSaveSubsystem* S = UAshSaveSubsy
 void AAshPlayerCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	SetSneaking(false);  // a new place, a new pawn: it stands
 	// Waking on the prison ship is a new game: the opening scripts unlock the interface as they go.
 	if (GetWorld() && (GetWorld()->GetMapName().Contains(TEXT("imperial_prison_ship")) || FAshCellBuilder::UrlCell(GetWorld()) == TEXT("imperial_prison_ship")))
 		if (const UAshSaveSubsystem* Sv = UAshSaveSubsystem::Get(this); !Sv || !Sv->IsLoading())

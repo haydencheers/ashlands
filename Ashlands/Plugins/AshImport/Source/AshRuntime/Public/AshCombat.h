@@ -93,6 +93,7 @@ public:
 
 	// ---- Sneaking ----
 	bool bSneaking = false;
+	float HudTextIn = 0.f;
 	// Whether this actor notices the player: always unless sneaking; then by distance, facing and skill.
 	bool Notices(const AActor* Who) const;
 	// The victim has not noticed and the player's skill is up to it.

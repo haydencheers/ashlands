@@ -66,6 +66,7 @@ public:
 	FString EnemyName;
 	float Flash = 0;
 	int32 Bounty = 0;
+	FString Ready, Effects, Stealth;  // what is in hand, what magic is on one, whether one is seen
 
 	void Construct(const FArguments&)
 	{
@@ -102,6 +103,21 @@ public:
 					SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 12)).ColorAndOpacity(FLinearColor(0.9f, 0.75f, 0.4f))
 					.Text_Lambda([this]() { return Bounty > 0 ? FText::FromString(FString::Printf(TEXT("Bounty %d"), Bounty)) : FText::GetEmpty(); })
 				]
+			]
+			+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(FMargin(0, 0, 24.f, 24.f))
+			[
+				SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 11)).ColorAndOpacity(FLinearColor(0.9f, 0.85f, 0.75f))
+				.Justification(ETextJustify::Right).ShadowOffset(FVector2D(1, 1)).Text_Lambda([this]() { return FText::FromString(Ready); })
+			]
+			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(FMargin(24.f, 24.f, 0, 0))
+			[
+				SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 10)).ColorAndOpacity(FLinearColor(0.75f, 0.85f, 1.f))
+				.ShadowOffset(FVector2D(1, 1)).Text_Lambda([this]() { return FText::FromString(Effects); })
+			]
+			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(FMargin(0, 90.f, 0, 0))
+			[
+				SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 10)).ColorAndOpacity(FLinearColor(0.8f, 0.8f, 0.7f))
+				.ShadowOffset(FVector2D(1, 1)).Text_Lambda([this]() { return FText::FromString(Stealth); })
 			]
 			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(FMargin(0, 76.f, 0, 0))
 			[
@@ -976,6 +992,34 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 		Hud->Fatigue = S.maxFatigue > 0.f ? FMath::Clamp(S.fatigue / S.maxFatigue, 0.f, 1.f) : 0.f;
 		Hud->Flash = HitFlash;
 		Hud->Bounty = Bounty;
+		// Refreshed a few times a second: the lists take a little work.
+		if ((HudTextIn -= DeltaTime) <= 0.f)
+		{
+			HudTextIn = 0.25f;
+			const UAshInventorySubsystem* Carried = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+			const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
+			const ash::esm::WorldDatabase* Db = FightDb(GetGameInstance());
+			TArray<FString> Lines;
+			if (Carried && !Carried->EquippedWeapon().IsEmpty())
+			{
+				const FString Id = Carried->EquippedWeapon();
+				const float C = AshWear::Condition(GetGameInstance(), Id);
+				Lines.Add(C < 1.f ? FString::Printf(TEXT("%s  %d%%"), *Carried->DisplayName(Id), FMath::RoundToInt(C * 100.f)) : Carried->DisplayName(Id));
+			}
+			if (Mg && Db && !Mg->GetSelected().IsEmpty())
+			{
+				const ash::esm::SpellData* Sp = Db->findSpell(TCHAR_TO_UTF8(*Mg->GetSelected()));
+				Lines.Add(Sp ? FightUtf8(Sp->name) : Carried ? Carried->DisplayName(Mg->GetSelected()) : Mg->GetSelected());
+			}
+			Hud->Ready = FString::Join(Lines, TEXT("\n"));
+			Hud->Effects = Mg ? FString::Join(Mg->Describe(), TEXT("\n")) : FString();
+			bool bSeen = false;
+			if (bSneaking)
+				for (UAshCombatComponent* C : UAshCombatComponent::All(GetGameInstance()->GetWorld()))
+					if (const AActor* Who = C->GetOwner(); !C->IsDead() && ThePlayer(Who->GetWorld()) &&
+						FVector::Dist(Who->GetActorLocation(), ThePlayer(Who->GetWorld())->GetActorLocation()) < 2000.f && Notices(Who)) { bSeen = true; break; }
+			Hud->Stealth = !bSneaking ? FString() : bSeen ? FString(TEXT("Seen")) : FString(TEXT("Hidden"));
+		}
 		UAshCombatComponent* E = LastEnemy.Get();
 		if (E && EnemyBarTime > 0.f)
 		{

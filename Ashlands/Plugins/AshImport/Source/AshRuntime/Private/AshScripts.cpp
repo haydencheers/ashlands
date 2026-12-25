@@ -1,4 +1,5 @@
 #include "AshScripts.h"
+#include "AshSave.h"
 #include "AshMap.h"
 #include "AshWorldFunctions.h"
 #include "Components/CapsuleComponent.h"
@@ -1083,6 +1084,7 @@ bool UAshScriptSubsystem::IsMenuMode() const
 	if (const UAshServicesSubsystem* Sv = GI->GetSubsystem<UAshServicesSubsystem>(); Sv && Sv->IsOpen()) return true;
 	if (const UAshCharacterSubsystem* C = GI->GetSubsystem<UAshCharacterSubsystem>(); C && (C->IsMenuOpen() || C->IsSheetOpen())) return true;
 	if (const UAshMapSubsystem* Mp = GI->GetSubsystem<UAshMapSubsystem>(); Mp && Mp->IsOpen()) return true;
+	if (const UAshSaveSubsystem* Sa = GI->GetSubsystem<UAshSaveSubsystem>(); Sa && Sa->IsTitleOpen()) return true;
 	return false;
 }
 

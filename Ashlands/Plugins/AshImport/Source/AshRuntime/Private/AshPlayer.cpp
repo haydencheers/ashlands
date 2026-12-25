@@ -1,4 +1,5 @@
 #include "AshPlayer.h"
+#include "AshOptions.h"
 #include "AshQuickKeys.h"
 #include "AshMessages.h"
 #include "AshMap.h"
@@ -584,6 +585,9 @@ void AAshPlayerCharacter::UpdateBurden(float DeltaTime)
 	BurdenTimer -= DeltaTime;
 	if (BurdenTimer > 0.f) return;
 	BurdenTimer = 0.5f;
+	OptionSensitivity = AshOptions::LookSensitivity();
+	bInvertY = AshOptions::InvertY();
+	Camera->SetFieldOfView(AshOptions::FieldOfView());
 	UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(this);
 	UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this);
 	const UAshScriptSubsystem* Sc = GetGameInstance() ? GetGameInstance()->GetSubsystem<UAshScriptSubsystem>() : nullptr;

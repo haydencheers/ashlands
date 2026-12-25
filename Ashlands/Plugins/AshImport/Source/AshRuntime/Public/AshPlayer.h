@@ -64,8 +64,10 @@ public:
 	void SetScriptedMove(FVector2D Axes, float Seconds) { ScriptedAxes = Axes; ScriptedTime = Seconds; }
 
 private:
-	void LookYaw(float V) { AddControllerYawInput(V * LookSensitivity); }
-	void LookPitch(float V) { AddControllerPitchInput(-V * LookSensitivity); }
+	void LookYaw(float V) { AddControllerYawInput(V * LookSensitivity * OptionSensitivity); }
+	void LookPitch(float V) { AddControllerPitchInput(-V * LookSensitivity * OptionSensitivity * (bInvertY ? -1.f : 1.f)); }
+	float OptionSensitivity = 1.f;
+	bool bInvertY = false;
 	void RunPressed() { bRun = true; }
 	void RunReleased() { bRun = false; }
 

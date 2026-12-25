@@ -35,6 +35,10 @@ public:
 	void QuickLoad();
 	// The Escape menu: continue, save, load, new game, quit.
 	void OpenMenu();
+	// The title screen (shown once at a plain start) and the options window.
+	void OpenTitle();
+	void OpenOptions(bool bFromTitle);
+	bool IsTitleOpen() const { return Title.IsValid() || Options.IsValid(); }
 	void OpenLoadMenu();
 	void NewGame();
 
@@ -59,6 +63,13 @@ private:
 	TSharedPtr<FAshSaveData> Pending;
 	TSharedPtr<FAshSaveData> Pristine;  // the state before anything happened
 	int32 SettleFrames = 0;
+	TSharedPtr<class SAshTitleWindow> Title;
+	TSharedPtr<class SAshListWindow> Options;
+	bool bTitleConsidered = false, bOptionsFromTitle = false;
+	void CloseTitle();
+	void CloseOptions();
+	void FillOptions();
+	void FocusMenu(TSharedPtr<SWidget> Widget);  // none: back to the game
 	float PlaySinceSave = 0.f;       // seconds of play, for the timed autosave
 	TArray<uint8> Checkpoint;       // the last save, load or arrival, as a save file's bytes
 	bool bCheckpointDue = false;

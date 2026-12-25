@@ -1,4 +1,9 @@
 #include "AshSave.h"
+#include "Engine/GameViewportClient.h"
+#include "Framework/Application/SlateApplication.h"
+#include "AshListWindow.h"
+#include "AshTitleWindow.h"
+#include "AshOptions.h"
 #include "AshMap.h"
 #include "Kismet/GameplayStatics.h"
 
@@ -39,8 +44,8 @@
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshSave, Log, All);
 
-static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinutes"), 5.f,
-	TEXT("Minutes of play between timed autosaves (0: off)"));
+static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinutes"), -1.f,
+	TEXT("Minutes of play between timed autosaves (0: off; below 0: as set in the options)"));
 
 namespace
 {
@@ -691,7 +696,7 @@ void UAshSaveSubsystem::OpenMenu()
 	if (!M || !Sc || Sc->IsMenuMode() || IsLoading()) return;
 	const UAshMapSubsystem* Map = GI->GetSubsystem<UAshMapSubsystem>();
 	const FString Markers = Map && !Map->QuestMarkers() ? TEXT("Quest markers: off") : TEXT("Quest markers: on");
-	M->ShowWithCallback(TEXT("Game paused"), {TEXT("Continue"), TEXT("Save game"), TEXT("Load game"), TEXT("New game"), TEXT("Quit"), Markers},
+	M->ShowWithCallback(TEXT("Game paused"), {TEXT("Continue"), TEXT("Save game"), TEXT("Load game"), TEXT("New game"), TEXT("Quit"), Markers, TEXT("Options")},
 		[WeakThis = TWeakObjectPtr<UAshSaveSubsystem>(this)](int32 Button)
 		{
 			UAshSaveSubsystem* Self = WeakThis.Get();
@@ -705,6 +710,7 @@ void UAshSaveSubsystem::OpenMenu()
 				else if (Button == 2) Self->OpenLoadMenu();
 				else if (Button == 3) Self->NewGame();
 				else if (Button == 4) UKismetSystemLibrary::QuitGame(W, W->GetFirstPlayerController(), EQuitPreference::Quit, false);
+				else if (Button == 6) Self->OpenOptions(false);
 				else if (Button == 5)
 					if (UAshMapSubsystem* Mp = Self->GetGameInstance()->GetSubsystem<UAshMapSubsystem>()) Mp->SetQuestMarkers(!Mp->QuestMarkers());
 			}));
@@ -734,14 +740,19 @@ void UAshSaveSubsystem::OpenLoadMenu()
 	}
 	Buttons.Add(TEXT("Cancel"));
 	UE_LOG(LogAshSave, Display, TEXT("Load menu: %s"), *FString::Join(Buttons, TEXT(" | ")));
+	const bool bFromTitle = bOptionsFromTitle;
 	UGameplayStatics::SetGamePaused(GetGameInstance()->GetWorld(), true);
-	M->ShowWithCallback(TEXT("Load game"), Buttons, [WeakThis = TWeakObjectPtr<UAshSaveSubsystem>(this), Slots](int32 Button)
+	M->ShowWithCallback(TEXT("Load game"), Buttons, [WeakThis = TWeakObjectPtr<UAshSaveSubsystem>(this), Slots, bFromTitle](int32 Button)
 	{
 		UAshSaveSubsystem* Self = WeakThis.Get();
 		UWorld* W = Self ? Self->GetGameInstance()->GetWorld() : nullptr;
 		if (!W) return;
 		UGameplayStatics::SetGamePaused(W, false);
-		if (!Slots.IsValidIndex(Button)) return;
+		if (!Slots.IsValidIndex(Button))
+		{
+			if (bFromTitle) W->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(Self, [Self]() { Self->OpenTitle(); }));
+			return;
+		}
 		W->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(Self, [Self, Slot = Slots[Button]]() { Self->Load(Slot); }));
 	});
 }
@@ -790,7 +801,7 @@ void UAshSaveSubsystem::Tick(float DeltaTime)
 	UWorld* W = GetGameInstance()->GetWorld();
 	if (!W || !W->IsGameWorld() || !W->HasBegunPlay()) return;
 	if (SettleFrames > 0) { --SettleFrames; return; }
-	const float Minutes = CVarAshAutosaveMinutes.GetValueOnGameThread();
+	const float Minutes = CVarAshAutosaveMinutes.GetValueOnGameThread() >= 0.f ? CVarAshAutosaveMinutes.GetValueOnGameThread() : AshOptions::AutosaveMinutes();
 	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	if (Sc && !Sc->IsMenuMode()) PlaySinceSave += DeltaTime;
 	if (DoorSaveIn >= 0.f && (DoorSaveIn -= DeltaTime) < 0.f) bCheckpointDue = true;
@@ -800,6 +811,13 @@ void UAshSaveSubsystem::Tick(float DeltaTime)
 		FAshSaveData D;
 		if (Snapshot(Checkpoint, D, nullptr)) UE_LOG(LogAshSave, Display, TEXT("Checkpoint: %s"), *D.Summary());
 		bCheckpointDue = false;
+		if (!bTitleConsidered)
+		{
+			bTitleConsidered = true;
+			AshOptions::Apply();
+			const FString Line = FCommandLine::Get();
+			if (!Line.Contains(TEXT("ExecCmds=")) && !Line.Contains(TEXT("AshCell=")) && !FParse::Param(*Line, TEXT("AshNoTitle"))) OpenTitle();
+		}
 		if (Minutes > 0.f && PlaySinceSave >= kSaveDoorGapSeconds && bArrived) Autosave(TEXT("door"));
 		bArrived = false;
 	}
@@ -807,6 +825,109 @@ void UAshSaveSubsystem::Tick(float DeltaTime)
 	if (Minutes > 0.f && PlaySinceSave >= Minutes * 60.f && CanSave(nullptr) && !InCombat()) Autosave(TEXT("timer"));
 }
 
+void UAshSaveSubsystem::FocusMenu(TSharedPtr<SWidget> Widget)
+{
+	APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController();
+	UGameplayStatics::SetGamePaused(GetGameInstance()->GetWorld(), Widget.IsValid());
+	if (!PC) return;
+	PC->SetShowMouseCursor(Widget.IsValid());
+	if (Widget)
+	{
+		FInputModeUIOnly Mode;
+		Mode.SetWidgetToFocus(Widget);
+		PC->SetInputMode(Mode);
+		FSlateApplication::Get().SetKeyboardFocus(Widget);
+	}
+	else PC->SetInputMode(FInputModeGameOnly());
+}
+
+void UAshSaveSubsystem::OpenTitle()
+{
+	if (!GEngine || !GEngine->GameViewport || Title.IsValid()) return;
+	bOptionsFromTitle = false;
+	TArray<FString> Choices;
+	TArray<int32> Actions;  // 0 continue, 1 new, 2 load, 3 options, 4 quit
+	if (!Latest().IsEmpty()) { Choices.Add(TEXT("Continue")); Actions.Add(0); }
+	Choices.Add(TEXT("New game")); Actions.Add(1);
+	if (!Latest().IsEmpty()) { Choices.Add(TEXT("Load game")); Actions.Add(2); }
+	Choices.Add(TEXT("Options")); Actions.Add(3);
+	Choices.Add(TEXT("Quit")); Actions.Add(4);
+	Title = SNew(SAshTitleWindow).Choices(Choices).OnChoice(SAshTitleWindow::FOnChoice::CreateLambda([this, Actions](int32 Index)
+	{
+		const int32 Action = Actions[Index];
+		UWorld* W = GetGameInstance()->GetWorld();
+		if (Action == 4) { UKismetSystemLibrary::QuitGame(W, W->GetFirstPlayerController(), EQuitPreference::Quit, false); return; }
+		CloseTitle();
+		if (Action == 0) Load(Latest());
+		else if (Action == 1) NewGame();
+		else if (Action == 2) { bOptionsFromTitle = true; OpenLoadMenu(); }
+		else OpenOptions(true);
+	}));
+	GEngine->GameViewport->AddViewportWidgetContent(Title.ToSharedRef(), 90);
+	UE_LOG(LogAshSave, Display, TEXT("Title: %s"), *FString::Join(Choices, TEXT(" | ")));
+	FocusMenu(Title);
+}
+
+void UAshSaveSubsystem::CloseTitle()
+{
+	if (!Title.IsValid()) return;
+	if (GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Title.ToSharedRef());
+	Title.Reset();
+	FocusMenu(nullptr);
+}
+
+void UAshSaveSubsystem::OpenOptions(bool bFromTitle)
+{
+	if (!GEngine || !GEngine->GameViewport || Options.IsValid()) return;
+	bOptionsFromTitle = bFromTitle;
+	Options = SNew(SAshListWindow).OnClose(FSimpleDelegate::CreateUObject(this, &UAshSaveSubsystem::CloseOptions));
+	GEngine->GameViewport->AddViewportWidgetContent(Options.ToSharedRef(), 91);
+	FillOptions();
+	FocusMenu(Options);
+}
+
+void UAshSaveSubsystem::CloseOptions()
+{
+	if (!Options.IsValid()) return;
+	if (GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Options.ToSharedRef());
+	Options.Reset();
+	FocusMenu(nullptr);
+	if (bOptionsFromTitle) OpenTitle();
+}
+
+void UAshSaveSubsystem::FillOptions()
+{
+	if (!Options.IsValid()) return;
+	static const TCHAR* Qualities[4] = {TEXT("low"), TEXT("medium"), TEXT("high"), TEXT("epic")};
+	const UAshMapSubsystem* Map = GetGameInstance()->GetSubsystem<UAshMapSubsystem>();
+	TArray<FAshRow> Rows;
+	auto Row = [this, &Rows](int32 Column, const FString& Label, TFunction<void()> Change)
+	{
+		Rows.Add({Label, Column, true, [this, Change]() { Change(); FillOptions(); }});
+	};
+	const float Autosave = AshOptions::AutosaveMinutes();
+	Row(0, FString::Printf(TEXT("Mouse sensitivity: %d%%"), FMath::RoundToInt(AshOptions::LookSensitivity() * 100)), []() { AshOptions::NextLookSensitivity(); });
+	Row(0, FString::Printf(TEXT("Invert mouse up and down: %s"), AshOptions::InvertY() ? TEXT("yes") : TEXT("no")), []() { AshOptions::ToggleInvertY(); });
+	Row(0, FString::Printf(TEXT("Field of view: %d"), int32(AshOptions::FieldOfView())), []() { AshOptions::NextFieldOfView(); });
+	Row(0, FString::Printf(TEXT("Volume: %d%%"), FMath::RoundToInt(AshOptions::Volume() * 100)), []() { AshOptions::NextVolume(); });
+	Row(1, FString::Printf(TEXT("Graphics quality: %s"), Qualities[FMath::Clamp(AshOptions::Quality(), 0, 3)]), []() { AshOptions::NextQuality(); });
+	Row(1, Autosave > 0.f ? FString::Printf(TEXT("Autosave: every %d minutes"), int32(Autosave)) : FString(TEXT("Autosave: off")), []() { AshOptions::NextAutosaveMinutes(); });
+	Row(1, FString::Printf(TEXT("Quest markers: %s"), Map && !Map->QuestMarkers() ? TEXT("off") : TEXT("on")), [this]()
+	{
+		if (UAshMapSubsystem* M = GetGameInstance()->GetSubsystem<UAshMapSubsystem>()) M->SetQuestMarkers(!M->QuestMarkers());
+	});
+	Rows.Add({TEXT("Back"), 1, true, [this]() { CloseOptions(); }});
+	Options->Set(TEXT("Options"), TEXT("Click an option to change it. Escape to go back."), {TEXT("Controls and sound"), TEXT("Game")}, MoveTemp(Rows));
+}
+
+static FAutoConsoleCommandWithWorld GAshTitleCmd(TEXT("Ash.Title"), TEXT("Ash.Title: show the title screen"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W) {
+		if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(W)) S->OpenTitle();
+	}));
+static FAutoConsoleCommandWithWorld GAshOptionsCmd(TEXT("Ash.Options"), TEXT("Ash.Options: open the options"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W) {
+		if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(W)) S->OpenOptions(false);
+	}));
 static FAutoConsoleCommandWithWorldAndArgs GAshSaveCmd(TEXT("Ash.Save"), TEXT("Ash.Save [name]: save the game"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) {
 		UAshSaveSubsystem* S = UAshSaveSubsystem::Get(W);

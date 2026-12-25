@@ -131,8 +131,8 @@ public:
 		case PcHealth: V = int32(Combat().PlayerStats().health); return true;
 		case PcCrimeLevel: V = Combat().Bounty; return true;
 		case Alarmed: V = R && Combat().IsArresting(R->GetOwner()) ? 1 : 0; return true;  // the guard who came for the player
-		case PcMagicka: V = P.Magicka; return true;
-		case PcFatigue: V = P.Fatigue; return true;
+		case PcMagicka: V = int32(Combat().PlayerStats().magicka); return true;
+		case PcFatigue: V = int32(Combat().PlayerStats().fatigue); return true;
 		case ReactionLow: case ReactionHigh:
 		{
 			const ash::esm::FactionData* F = SpeakerFaction();
@@ -211,16 +211,23 @@ public:
 			V = Sky ? Sky->GetWeather() : Clock ? FMath::Max(0, Clock->SavedCurrent) : 0;
 			return true;
 		}
-		case Flee: V = Actor ? Actor->ai.flee : 0; return true;
-		case Alarm: V = Actor ? Actor->ai.alarm : 0; return true;
-		case Attacked: { const UAshCombatComponent* CC = R && R->GetOwner() ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr; V = CC && CC->IsFighting() ? 1 : 0; return true; }
-		case Fight: V = (Actor ? Actor->ai.fight : 30) + D.FightChange.FindRef(R->Key()); return true;
+		case Flee: V = Changed(TEXT("flee"), Actor ? Actor->ai.flee : 0); return true;
+		case Alarm: V = Changed(TEXT("alarm"), Actor ? Actor->ai.alarm : 0); return true;
+		case Attacked: { const UAshCombatComponent* CC = R && R->GetOwner() ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr; V = CC && (CC->bWasHit || CC->IsFighting()) ? 1 : 0; return true; }
+		case Fight: V = Changed(TEXT("fight"), Actor ? Actor->ai.fight : 30) + D.FightChange.FindRef(R->Key()); return true;
 		case Hello: V = Actor ? Actor->ai.hello : 30; return true;
 		case Choice: V = 0; return true;   // ChoiceContext answers while a choice is pending
 		default: V = 0; return true;       // reactions, reputation, crime, diseases, vampirism, AI states...
 		}
 	}
 
+	// A value scripts may have set since the record was read.
+	double Changed(const TCHAR* Stat, double Was) const
+	{
+		if (const UAshReferenceState* Kept = S.GetGameInstance()->GetSubsystem<UAshReferenceState>())
+			if (const TMap<FString, float>* Now = Kept->StatChanges.Find(R->Key()); Now && Now->Contains(Stat)) return (*Now)[Stat];
+		return Was;
+	}
 	UAshCombatSubsystem& Combat() const { return *D.GetGameInstance()->GetSubsystem<UAshCombatSubsystem>(); }
 	const ash::esm::FactionData* SpeakerFaction() const
 	{
@@ -257,6 +264,8 @@ int32 UAshDialogueSubsystem::Disposition(const UAshReferenceComponent* R) const
 		In.bounty = Cb->Bounty;
 		In.weaponDrawn = Cb->IsWeaponReady();
 	}
+	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
+		In.diseased = Mg->HasDisease(ash::magic::kDisease) || Mg->HasDisease(ash::magic::kBlight);
 	return ash::social::disposition(*S->World(), Factions, In);
 }
 
@@ -269,6 +278,9 @@ void UAshDialogueSubsystem::FillVariables(ash::dialogue::MapTextVariables& Vars)
 	if (S)
 		for (const char* GName : {"crimegoldturnin", "crimegolddiscount", "pchascrimegold", "pchasturnin"})
 			if (auto It = S->GlobalValues().find(GName); It != S->GlobalValues().end()) Vars.set(GName, TCHAR_TO_UTF8(*FString::FromInt(int32(It->second))));
+	if (S)
+		for (const auto& [GName, Value] : S->GlobalValues())
+			if (FMath::IsNearlyEqual(Value, FMath::RoundToDouble(Value))) Vars.set(GName.c_str(), TCHAR_TO_UTF8(*FString::Printf(TEXT("%d"), int32(FMath::RoundToDouble(Value)))));
 	Vars.set("pcname", ToUtf8(Player.Name));
 	Vars.set("pcrace", ToUtf8(Player.Race));
 	Vars.set("pcclass", ToUtf8(Player.Class));

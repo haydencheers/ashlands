@@ -162,13 +162,25 @@ Line Session::greeting(const DialogueContext& ctx, const TextVariables* vars) co
     return {};
 }
 
+// A line the speaker would give if they liked the player better: asking gets an "Info Refusal".
+static bool heldBack(const Topic& topic, const DialogueContext& ctx) {
+    if (topic.type != TopicType::Topic || selectResponse(topic, ctx)) return false;
+    for (const Response& r : topic.responses) {
+        if (ctx.disposition() >= r.disposition) continue;
+        Response rest = r;
+        rest.disposition = 0;
+        if (matches(rest, ctx)) return true;
+    }
+    return false;
+}
+
 std::vector<std::string> Session::availableTopics(const std::vector<std::string>& known, const DialogueContext& ctx) const {
     std::vector<const Topic*> found;
     for (const std::string& k : known) {
         const Topic* t = db_.find(k);
         if (!t || t->type != TopicType::Topic) continue;
         if (std::find(found.begin(), found.end(), t) != found.end()) continue;
-        if (selectResponse(*t, ctx)) found.push_back(t);
+        if (selectResponse(*t, ctx) || heldBack(*t, ctx)) found.push_back(t);
     }
     std::sort(found.begin(), found.end(), [](const Topic* a, const Topic* b) {
         const std::string la = toLowerAscii(a->id), lb = toLowerAscii(b->id);
@@ -183,6 +195,9 @@ std::vector<std::string> Session::availableTopics(const std::vector<std::string>
 Line Session::respond(std::string_view topic, const DialogueContext& ctx, const TextVariables* vars) const {
     const Topic* t = db_.find(topic);
     if (!t) return {};
+    if (heldBack(*t, ctx))
+        if (const Topic* no = db_.find("info refusal"))
+            if (const Response* r = selectResponse(*no, ctx)) return makeLine(t, r, vars);
     return makeLine(t, selectResponse(*t, ctx), vars);
 }
 

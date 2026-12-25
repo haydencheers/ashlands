@@ -91,6 +91,7 @@ int32_t disposition(const esm::WorldDatabase& db, const Factions& player, const 
              db.gameFloat("fDispFactionMod", 3.f) * float(react);
     }
     x -= std::min(25.f, float(in.bounty) / 50.f);
+    if (in.diseased) x += db.gameFloat("fDispDiseaseMod", -10.f);
     if (in.weaponDrawn) x += db.gameFloat("fDispWeaponDrawn", -5.f);
     return std::clamp(int32_t(std::floor(x)), 0, 100);
 }

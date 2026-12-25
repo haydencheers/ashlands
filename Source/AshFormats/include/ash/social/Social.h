@@ -58,6 +58,7 @@ struct DispositionInput {
     std::string npcFaction;            // "" if none
     int32_t bounty = 0;
     bool weaponDrawn = false;
+    bool diseased = false;             // the player carries a disease
 };
 ASH_API int32_t disposition(const esm::WorldDatabase& db, const Factions& player, const DispositionInput& in);
 

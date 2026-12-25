@@ -332,6 +332,7 @@ bool UAshCombatComponent::TakeHit(AActor* Attacker, float Damage, float FatigueD
 	const bool bStagger = bKnockdown || Damage >= StaggerDamage * FMath::Max(1.f, Stats->maxHealth) || Stats->fatigue <= 0.f;
 	if (bStagger && State != EState::Dead)
 	{
+		if (Hits.Num()) Hit = Hits[FMath::RandHelper(Hits.Num())];
 		UObject* A = (bKnockdown || Stats->fatigue <= 0.f) && Knockdown ? Knockdown.Get() : Hit.Get();
 		if (A)
 		{
@@ -360,6 +361,7 @@ void UAshCombatComponent::Die()
 	Target.Reset();
 	SetWanderActive(false);
 	Playing = nullptr;
+	if (Deaths.Num()) Death = Deaths[FMath::RandHelper(Deaths.Num())];
 	Play(Death ? Death.Get() : (Knockdown ? Knockdown.Get() : nullptr), false);
 	AActor* Owner = GetOwner();
 	if (UCapsuleComponent* Cap = Owner->FindComponentByClass<UCapsuleComponent>()) Cap->SetCollisionResponseToAllChannels(ECR_Ignore);  // walked over, but still found by activation (bounds)

@@ -617,6 +617,11 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 		C->Hit = Assets->Clip(S, "Hit1", true);
 		C->Death = Assets->Clip(S, "Death1", true);
 		C->Knockdown = Assets->Clip(S, "Knockdown", true);
+		for (int32 I = 1; I <= 5; ++I)
+		{
+			if (UObject* H = Assets->Clip(S, TCHAR_TO_UTF8(*FString::Printf(TEXT("Hit%d"), I)), true)) C->Hits.Add(H);
+			if (UObject* Dies = Assets->Clip(S, TCHAR_TO_UTF8(*FString::Printf(TEXT("Death%d"), I)), true)) C->Deaths.Add(Dies);
+		}
 		static const char* const Subs[3] = {"Chop", "Slash", "Thrust"};
 		for (int32 I = 0; I < 3; ++I)
 		{

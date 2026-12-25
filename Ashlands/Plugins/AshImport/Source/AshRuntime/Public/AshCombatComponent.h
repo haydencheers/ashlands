@@ -30,6 +30,9 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UObject> Hit;
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UObject> Death;
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UObject> Knockdown;
+	// Every hit and death clip the skeleton has; one is taken at random.
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<TObjectPtr<UObject>> Hits;
+	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<TObjectPtr<UObject>> Deaths;
 	// Attacks: creatures Attack1..3; NPCs one-handed Chop, Slash, Thrust. HitTimes: seconds into the clip where the
 	// blow lands ("Hit" text key), -1 unknown (then 45% of the clip, I).
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<TObjectPtr<UObject>> Attacks;

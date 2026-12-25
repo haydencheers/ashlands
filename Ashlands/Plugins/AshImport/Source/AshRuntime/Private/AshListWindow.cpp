@@ -85,6 +85,7 @@ void SAshListWindow::Set(const FString& Title, const FString& Status, const TArr
 			.OnClicked_Lambda([this, N]() { Pick(N); return FReply::Handled(); })
 			[SNew(STextBlock).Text(FText::FromString(R.Label)).Font(ListFont(14)).ColorAndOpacity(R.bEnabled ? ListGold : ListDim)]
 		];
+		if (!R.Tip.IsEmpty()) Button->SetToolTipText(FText::FromString(R.Tip));
 		if (!R.QuickKey.IsEmpty()) Bindable.Emplace(Button, R.QuickKey);
 	}
 	Column[1]->SetVisibility(bRight ? EVisibility::Visible : EVisibility::Collapsed);

@@ -115,6 +115,7 @@ void SAshInventoryWindow::Fill(SVerticalBox& Box, const TArray<FRow>& Rows, cons
 			[
 				SAssignNew(Row, SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(InvRow).Padding(FMargin(10.f, 3.f))[Cells]
 			];
+		if (Row.IsValid() && !R.Tip.IsEmpty()) Row->SetToolTipText(FText::FromString(R.Tip));
 		if (bPlayers) PlayerRows.Emplace(Row, Id);
 	}
 }

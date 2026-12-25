@@ -15,6 +15,7 @@ struct FAshRow
 	bool bEnabled = true;
 	TFunction<void()> Do;      // may rebuild or close the window
 	FString QuickKey;          // what a number key over this row binds (empty: nothing)
+	FString Tip;               // what hovering says
 };
 
 class ASHRUNTIME_API SAshListWindow : public SCompoundWidget

@@ -102,6 +102,7 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 	Current = Service.ToLower();
 	Ingredients.Reset();
 	Draft.Reset();
+	Haggle = 0;
 	DraftItem.Reset();
 	DraftGem.Reset();
 	DraftType = -1;
@@ -239,6 +240,20 @@ int32 UAshServicesSubsystem::Price(int32 Value, bool bBuying)
 
 // ---- Barter ----
 
+bool UAshServicesSubsystem::Accepts() const
+{
+	if (Haggle <= 0) return true;
+	UAshDialogueSubsystem* Dl = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>();
+	UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
+	const ash::esm::BaseObject* B = MerchantBase();
+	if (!Dl || !Cb || !B || !Db()) return true;
+	const ash::combat::Stats Theirs = ash::combat::statsFor(*Db(), *B);
+	// Our own odds (I): every point of margin costs, and a better bargainer who is liked gets away with more.
+	const float Chance = 100.f - Haggle * 4.f + (Cb->PlayerStats().skills[kMercantile] - Theirs.skills[kMercantile]) * 0.8f
+		+ (Dl->Disposition(With.Get()) - 50) * 0.5f;
+	return FMath::FRand() * 100.f < FMath::Clamp(Chance, 3.f, 95.f);
+}
+
 void UAshServicesSubsystem::ShowBarter()
 {
 	const ash::esm::BaseObject* B = MerchantBase();
@@ -254,6 +269,8 @@ void UAshServicesSubsystem::ShowBarter()
 		if (It->GetWorld() == R->GetWorld() && It->Owner == R->BaseId && Inv->IsContainer(*It)) Stores.Add(*It);
 
 	TArray<FAshRow> Rows;
+	Rows.Add({Haggle ? FString::Printf(TEXT("Haggling for %d%% better (click to change)"), Haggle) : FString(TEXT("Paying the asking price (click to haggle)")), 0, true,
+		[this]() { Haggle = Haggle >= 20 ? 0 : Haggle + 5; Refresh(); }});
 	for (UAshReferenceComponent* Store : Stores)
 		for (const ash::items::ItemStack& S : Inv->InventoryOf(Store).stacks())
 		{
@@ -262,7 +279,7 @@ void UAshServicesSubsystem::ShowBarter()
 			// Keys are not for sale, nor the clothes off the merchant's back.
 			if (Item->misc && (Item->misc->flags & ash::esm::kMiscKey)) continue;
 			if (Store == R && !S.restocks && S.count == 1 && (Item->type == ash::esm::BaseType::Clothing || Item->type == ash::esm::BaseType::Armor)) continue;
-			const int32 Cost = Price(ItemValue(*Item, S.state), true);
+			const int32 Cost = FMath::Max(1, Price(ItemValue(*Item, S.state), true) * (100 - Haggle) / 100);
 			const std::string Id = S.id;
 			const ash::items::StackState State = S.state;
 			const bool bRestocks = S.restocks;
@@ -272,6 +289,7 @@ void UAshServicesSubsystem::ShowBarter()
 				{
 					UAshInventorySubsystem* I = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
 					if (!I || !From.IsValid() || PlayerGold() < Cost) return;
+					if (!Accepts()) { Message = TEXT("\"No. I cannot let it go for that.\""); Refresh(); return; }
 					if (!bRestocks) I->InventoryOf(From.Get()).remove(Id, 1);  // restocking stock never runs out
 					I->PlayerInventory().add(Id, 1, State);
 					Pay(Cost);
@@ -280,6 +298,7 @@ void UAshServicesSubsystem::ShowBarter()
 					if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kMercantile, 0);
 					Refresh();
 				}});
+			Rows.Last().Tip = Inv->ItemTip(SvF(Id));
 		}
 	const int32 TheirGold = MerchantGold();
 	for (const ash::items::ItemStack& S : Inv->PlayerInventory().stacks())
@@ -290,7 +309,7 @@ void UAshServicesSubsystem::ShowBarter()
 		bool bWorn = false;
 		for (const auto& E : Inv->Equipped) bWorn |= E.Value.Equals(SvF(S.id), ESearchCase::IgnoreCase);
 		if (bWorn && Inv->PlayerInventory().count(S.id) <= 1) continue;
-		const int32 Get = FMath::Min(Price(ItemValue(*Item, S.state), false), TheirGold);
+		const int32 Get = FMath::Min(Price(ItemValue(*Item, S.state), false) * (100 + Haggle) / 100, TheirGold);
 		const std::string Id = S.id;
 		const ash::items::StackState State = S.state;
 		const bool bTheirs = !S.state.owner.empty() && With.IsValid() && SvF(S.state.owner).Equals(With->BaseId.ToString(), ESearchCase::IgnoreCase);
@@ -299,6 +318,7 @@ void UAshServicesSubsystem::ShowBarter()
 			{
 				UAshInventorySubsystem* I = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
 				if (!I || !With.IsValid()) return;
+				if (!Accepts()) { Message = TEXT("\"I will not pay that much.\""); Refresh(); return; }
 				if (!I->PlayerInventory().remove(Id, 1)) return;
 				I->InventoryOf(With.Get()).add(Id, 1, State);
 				I->PlayerInventory().add(ash::items::kGoldId, Get);

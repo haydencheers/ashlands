@@ -19,6 +19,7 @@ public:
 		int32 Count = 0;
 		float Weight = 0;  // each
 		int32 Value = 0;   // each
+		FString Tip;     // what hovering says
 	};
 	DECLARE_DELEGATE_OneParam(FOnRow, const FString& /*id*/);
 	DECLARE_DELEGATE_TwoParams(FOnDrop, const FString& /*id*/, bool /*all*/);

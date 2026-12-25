@@ -1,4 +1,5 @@
 #include "AshInventory.h"
+#include "ash/magic/Magic.h"
 #include "AshWerewolf.h"
 #include "AshSky.h"
 #include "UObject/UObjectIterator.h"
@@ -295,6 +296,7 @@ void UAshInventorySubsystem::Refresh()
 					else if (B->light) { R.Weight = B->light->weight; R.Value = B->light->value; }
 				}
 				if (Id == TEXT("gold_001")) { R.Weight = 0; R.Value = 1; }
+				R.Tip = ItemTip(Id);
 			}
 			R.Count += S.count;
 		}
@@ -555,6 +557,35 @@ FString EquipSlot(const ash::esm::BaseObject& B)
 	return FString();
 }
 }  // namespace
+
+FString UAshInventorySubsystem::ItemTip(const FString& Id) const
+{
+	const ash::esm::BaseObject* B = const_cast<UAshInventorySubsystem*>(this)->ItemRecord(Id);
+	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	const ash::esm::WorldDatabase* D = Sc ? Sc->World() : nullptr;
+	if (!B || !D) return FString();
+	TArray<FString> Lines{const_cast<UAshInventorySubsystem*>(this)->DisplayName(Id)};
+	if (B->weapon)
+	{
+		const auto& W = *B->weapon;
+		if (W.type >= 9) Lines.Add(FString::Printf(TEXT("Damage %d - %d"), W.chop[0], W.chop[1]));  // bows, thrown, ammunition
+		else Lines.Add(FString::Printf(TEXT("Chop %d - %d,  slash %d - %d,  thrust %d - %d"), W.chop[0], W.chop[1], W.slash[0], W.slash[1], W.thrust[0], W.thrust[1]));
+	}
+	if (B->wearable && B->wearable->armor) Lines.Add(FString::Printf(TEXT("Armour rating %d"), B->wearable->armorRating));
+	auto Describe = [](const ash::esm::MagicEffect& E) {
+		FString Line = UTF8_TO_TCHAR(ash::magic::effectName(E.effect));
+		if (E.magnitudeMax > 0) Line += E.magnitudeMin == E.magnitudeMax ? FString::Printf(TEXT(" %d"), E.magnitudeMax) : FString::Printf(TEXT(" %d-%d"), E.magnitudeMin, E.magnitudeMax);
+		if (E.duration > 1) Line += FString::Printf(TEXT(" for %d s"), E.duration);
+		return Line;
+	};
+	if (B->item && !B->item->enchantment.empty())
+		if (const ash::esm::EnchantmentData* En = D->findEnchantment(B->item->enchantment))
+			for (const ash::esm::MagicEffect& E : En->effects) Lines.Add(Describe(E));
+	const float Weight = B->item ? B->item->weight : B->light ? B->light->weight : 0.f;
+	const int32 Value = B->item ? B->item->value : B->light ? B->light->value : 0;
+	Lines.Add(FString::Printf(TEXT("Weight %.1f,  value %d"), Weight, Value));
+	return FString::Join(Lines, TEXT("\n"));
+}
 
 bool UAshInventorySubsystem::UseItem(const FString& Id)
 {

@@ -60,6 +60,8 @@ public:
 	void TakeOpenBook() { if (UAshReferenceComponent* R = OpenBookRef.Get()) { CloseWindow(); PickUp(R); } }
 	// Open a container (or a dead actor, later): the container window. Without one, the player's inventory.
 	void OpenContainer(UAshReferenceComponent* R);
+	// What an item does, for hovering over it: damage, protection, enchantment, weight and worth.
+	FString ItemTip(const FString& Id) const;
 	void ToggleInventory();
 	bool IsWindowOpen() const { return Window.IsValid() || BookWindow.IsValid(); }
 	void CloseWindow();

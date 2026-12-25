@@ -1,4 +1,5 @@
 #include "AshSave.h"
+#include "AshChatter.h"
 #include "AshPlayer.h"
 #include "AshGamepad.h"
 #include "Engine/GameViewportClient.h"
@@ -702,6 +703,7 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	Co.SwingTime = -1.f;
 	Co.Bounty = D.Bounty;
 	Co.Deaths = D.Deaths;
+	AshChatter::Reset();
 	Co.JustDied.Reset();
 	Co.Murders.Reset();
 	Co.SeenDeaths.Reset();

@@ -1,4 +1,5 @@
 #include "AshCombat.h"
+#include "AshChatter.h"
 #include "AshWerewolf.h"
 #include "AshOptions.h"
 #include "ash/script/Host.h"
@@ -880,6 +881,7 @@ void UAshCombatSubsystem::CommitCrime(uint8 Crime, AActor* Victim, int32 StolenV
 		Q.AddIgnoredActor(P);
 		const bool bSees = C->GetOwner() == Victim || !W->LineTraceSingleByChannel(Hit, C->GetOwner()->GetActorLocation() + FVector(0, 0, 60), P->GetActorLocation(), ECC_Visibility, Q);
 		if (!bSees || (C->GetOwner() != Victim && !Notices(C->GetOwner())) || !ash::combat::witnessReports(C->GetStats())) continue;
+		if (!bSeen) AshChatter::Say(C->GetOwner(), Crime == uint8(ash::combat::Crime::Murder) || Crime == uint8(ash::combat::Crime::Assault) ? "Alarm" : "Thief");
 		bSeen = true;
 		// Guards who witness an assault or murder fight; others may too (Fight, I).
 		if ((Crime == uint8(ash::combat::Crime::Assault) || Crime == uint8(ash::combat::Crime::Murder)) && C->GetStats().ai.alarm >= 100 && C->GetOwner() != Victim)
@@ -1027,6 +1029,7 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 	JustHit = MoveTemp(JustHitNext);
 	JustHitNext.Reset();
 	AshWerewolf::Tick(GetGameInstance(), DeltaTime);
+	AshChatter::Tick(GetGameInstance(), DeltaTime);
 	for (const FString& Key : SeenDeaths) JustDied.Remove(Key);
 	for (const FString& Key : SeenMurders) Murders.Remove(Key);
 	SeenDeaths.Reset();

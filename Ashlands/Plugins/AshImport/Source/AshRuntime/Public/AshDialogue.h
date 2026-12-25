@@ -82,6 +82,8 @@ public:
 	TSet<FString> TalkedTo;                          // reference keys
 	// Faction ranks, reputation and expulsions, and the player's general reputation (PcReputation).
 	ash::social::Factions Factions;
+	// A voiced line of a topic such as "Hello" or "Attack", spoken without opening a conversation.
+	bool Bark(UAshReferenceComponent* Who, const char* Topic);
 	// The player's rank in a faction, -1 if not a member.
 	int32 FactionRank(const FString& Faction) const { return Factions.rank(TCHAR_TO_UTF8(*Faction)); }
 	int32 Reputation = 0;

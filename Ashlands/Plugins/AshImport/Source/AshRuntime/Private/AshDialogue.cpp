@@ -325,6 +325,19 @@ bool UAshDialogueSubsystem::Start(UAshReferenceComponent* InSpeaker)
 	return true;
 }
 
+bool UAshDialogueSubsystem::Bark(UAshReferenceComponent* Who, const char* Topic)
+{
+	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>();
+	if (!Who || !S || !S->DialogueSession() || !V) return false;
+	const FAshSpeakerContext Ctx(*this, *S, Who);
+	const ash::dialogue::Line L = S->DialogueSession()->special(Topic, Ctx);
+	if (!L.response || L.response->sound.empty()) return false;
+	V->Say(Who, FromUtf8(L.response->sound), FString());
+	UE_LOG(LogAshDialogue, Verbose, TEXT("%s says a %s line"), *Who->BaseId.ToString(), UTF8_TO_TCHAR(Topic));
+	return true;
+}
+
 void UAshDialogueSubsystem::End()
 {
 	if (UAshServicesSubsystem* Sv = GetGameInstance()->GetSubsystem<UAshServicesSubsystem>()) Sv->Close();

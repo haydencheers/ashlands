@@ -125,6 +125,14 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 				if (PackageStep()) return;
 			}
 			Timer -= DeltaTime;
+			if (const AActor* Seen = Watch.Get(); Seen && Package == EPackage::Wander)
+			{
+				const FRotator Now = GetOwner()->GetActorRotation();
+				const float Want = float((Seen->GetActorLocation() - GetOwner()->GetActorLocation()).Rotation().Yaw) + ForwardYawOffset;
+				const float Turn = FMath::Clamp(FMath::FindDeltaAngleDegrees(float(Now.Yaw), Want), -TurnRateDegrees * DeltaTime, TurnRateDegrees * DeltaTime);
+				GetOwner()->SetActorRotation(FRotator(0.f, float(Now.Yaw) + Turn, 0.f));
+				return;
+			}
 			if (Timer > 0.f) return;
 			// Half the time wander (if allowed), otherwise idle on, maybe with a variant (I).
 			if (CanWander() && Package == EPackage::Wander && FMath::RandBool() && StartWalk()) return;  // a finished travel stays put

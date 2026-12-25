@@ -20,6 +20,7 @@ public:
 
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") TObjectPtr<UObject> Idle;
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") TObjectPtr<UObject> Walk;
+	TWeakObjectPtr<AActor> Watch;  // whom an idle person turns to look at
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") TObjectPtr<UObject> Run;  // for keeping up
 	float RunSpeed = 0.f;
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") TObjectPtr<UObject> TurnLeft;

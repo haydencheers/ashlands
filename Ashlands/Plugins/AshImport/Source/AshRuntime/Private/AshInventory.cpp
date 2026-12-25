@@ -609,7 +609,15 @@ bool UAshInventorySubsystem::Equip(const FString& Id)
 	const FString Slot = EquipSlot(*B);
 	if (Slot.IsEmpty()) return false;
 	if (NotifyEquip(Lower)) return false;  // the item's script refuses (PCSkipEquip)
-	Equipped.Add(Slot, Lower);
+	// Two rings (clothing type 8), one a hand: a third takes the place of the first.
+	FString Into = Slot;
+	if (Slot == TEXT("cloth8") && Equipped.Contains(Slot) && Equipped[Slot] != Lower)
+	{
+		const FString Other = TEXT("cloth8b");
+		if (!Equipped.Contains(Other)) Into = Other;
+		else if (Equipped[Other] == Lower) Into = Other;
+	}
+	Equipped.Add(Into, Lower);
 	UE_LOG(LogAshInventory, Display, TEXT("Equipped %s (%s)"), *DisplayName(Lower), *Slot);
 	Refresh();
 	return true;

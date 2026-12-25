@@ -41,7 +41,10 @@ FTool BestTool(UGameInstance* GI, ash::esm::BaseType Type)
 	const ash::esm::WorldDatabase* D = Sc ? Sc->World() : nullptr;
 	if (!Inv || !Ch || !D) return Best;
 	const ash::character::Character& Pc = Ch->Pc();
-	const float Skill = Pc.skills[kSecurity] + Pc.attributes[ash::character::Agility] / 5.f + Pc.attributes[ash::character::Luck] / 10.f;
+	UAshCombatSubsystem* Cb = GI->GetSubsystem<UAshCombatSubsystem>();
+	const ash::combat::Stats* Live = Cb ? &Cb->PlayerStats() : nullptr;  // magic counts
+	const float Skill = Live ? Live->skills[kSecurity] + Live->attributes[ash::character::Agility] / 5.f + Live->attributes[ash::character::Luck] / 10.f
+		: Pc.skills[kSecurity] + Pc.attributes[ash::character::Agility] / 5.f + Pc.attributes[ash::character::Luck] / 10.f;
 	for (const ash::items::ItemStack& S : Inv->PlayerInventory().stacks())
 		if (const ash::esm::BaseObject* B = D->findItem(S.id); B && B->type == Type && B->item)
 			if (const float Power = Skill * B->item->quality; Power > Best.Power) Best = {B, Power};

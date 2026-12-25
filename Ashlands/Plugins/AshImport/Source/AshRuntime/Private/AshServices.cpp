@@ -222,7 +222,7 @@ int32 UAshServicesSubsystem::Price(int32 Value, bool bBuying)
 	const ash::character::Character& Pc = Ch->Pc();
 	const ash::combat::Stats& Mine = Cb->PlayerStats();
 	const ash::combat::Stats Theirs = ash::combat::statsFor(*Db(), *B);
-	ash::social::Trader Me{Pc.skills[kMercantile], Pc.attributes[ash::character::Luck], Pc.attributes[ash::character::Personality],
+	ash::social::Trader Me{Mine.skills[kMercantile], Mine.attributes[ash::character::Luck], Mine.attributes[ash::character::Personality],
 		Mine.maxFatigue > 0.f ? Mine.fatigue / Mine.maxFatigue : 1.f};
 	ash::social::Trader Them{Theirs.skills[kMercantile], Theirs.attributes[ash::character::Luck], Theirs.attributes[ash::character::Personality], 1.f};
 	return ash::social::price(Value, bBuying, Dl->Disposition(With.Get()), Me, Them);

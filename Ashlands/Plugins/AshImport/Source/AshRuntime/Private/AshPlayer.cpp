@@ -464,16 +464,25 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 	float Pace = 1.f, Sprint = 1.f, Leap = 1.f;
 	if (UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this))
 	{
+		UAshCombatSubsystem* Cb = UAshCombatSubsystem::Get(this);
 		const ash::character::Character& Pc = Ch->Pc();
-		if (const int32 Speed = Pc.attributes[ash::character::Speed]; Speed > 0)
+		ash::combat::Stats* Live = Cb ? &Cb->PlayerStats() : nullptr;
+		const int32 Speed = Live ? Live->attributes[ash::character::Speed] : Pc.attributes[ash::character::Speed];
+		const int32 Athletics = Live ? Live->skills[kAthleticsSkill] : Pc.skills[kAthleticsSkill];
+		const int32 Acrobatics = Live ? Live->skills[kAcrobaticsSkill] : Pc.skills[kAcrobaticsSkill];
+		if (Pc.attributes[ash::character::Speed] > 0)
 		{
-			Pace = FMath::Clamp(0.6f + Speed * 0.008f, 0.6f, 1.8f);
-			Sprint = Pace * FMath::Clamp(0.85f + Pc.skills[kAthleticsSkill] * 0.005f, 0.85f, 1.45f);
-			Leap = FMath::Clamp(0.85f + Pc.skills[kAcrobaticsSkill] * 0.005f, 0.85f, 1.5f);
+			Pace = FMath::Clamp(0.6f + FMath::Max(0, Speed) * 0.008f, 0.4f, 1.8f);
+			Sprint = Pace * FMath::Clamp(0.85f + Athletics * 0.005f, 0.85f, 1.45f);
+			Leap = FMath::Clamp(0.85f + Acrobatics * 0.005f, 0.85f, 1.5f);
 		}
 		// Practice: running ground covered.
 		if (bRun && M->IsMovingOnGround() && M->Velocity.Size2D() > WalkSpeed)
 			if ((RunPractice += DeltaTime) >= 2.f) { RunPractice = 0.f; Ch->UseSkill(kAthleticsSkill, 0.05f); }
+		// Running tires (the combat tick gives the usual recovery back, so take that too); spent, you only walk.
+		if (Live && !bDevFly && M->IsMovingOnGround() && M->Velocity.Size2D() > WalkSpeed * Pace * 1.05f)
+			Live->fatigue = FMath::Max(0.f, Live->fatigue - (ash::combat::runFatiguePerSecond(*Live) + ash::combat::fatigueRegenPerSecond(*Live)) * DeltaTime);
+		if (Live && Live->fatigue <= 1.f) Sprint = Pace * WalkSpeed / RunSpeed;
 	}
 	M->MaxWalkSpeed = bRun ? RunSpeed * Sprint : WalkSpeed * Pace;
 	M->MaxWalkSpeedCrouched = WalkSpeed * Pace * 0.6f;
@@ -654,6 +663,11 @@ void AAshPlayerCharacter::ToggleInventory()
 void AAshPlayerCharacter::JumpPressed()
 {
 	if (const UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this); Ch && (!Ch->Controls.bJumping || !Ch->Controls.bControls) && !bDevFly) return;
+	if (UAshCombatSubsystem* Tire = UAshCombatSubsystem::Get(this); Tire && !bDevFly && GetCharacterMovement()->IsMovingOnGround())
+	{
+		ash::combat::Stats& Me = Tire->PlayerStats();
+		Me.fatigue = FMath::Max(0.f, Me.fatigue - ash::combat::jumpFatigueCost(Me));
+	}
 	Jump();
 }
 
@@ -686,7 +700,8 @@ void AAshPlayerCharacter::UpdateBurden(float DeltaTime)
 	const UAshScriptSubsystem* Sc = GetGameInstance() ? GetGameInstance()->GetSubsystem<UAshScriptSubsystem>() : nullptr;
 	const ash::esm::WorldDatabase* D = Sc ? Sc->World() : nullptr;
 	if (!Inv || !Ch || !D) return;
-	const float Limit = 5.f * Ch->Pc().attributes[ash::character::Strength];  // fEncumbranceStrMult
+	UAshCombatSubsystem* Cb = UAshCombatSubsystem::Get(this);
+	const float Limit = 5.f * (Cb ? Cb->PlayerStats().attributes[ash::character::Strength] : Ch->Pc().attributes[ash::character::Strength]);  // fEncumbranceStrMult
 	float Weight = Inv->PlayerInventory().totalWeight(*D);
 	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
 		Weight = FMath::Max(0.f, Weight + Mg->Total(ash::magic::fx::Burden) - Mg->Total(ash::magic::fx::Feather));

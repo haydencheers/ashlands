@@ -1,4 +1,5 @@
 #include "AshWorldFunctions.h"
+#include "AshCompanions.h"
 #include "AshServices.h"
 
 #include "AshCells.h"
@@ -165,7 +166,7 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 	{
 		// Following into the cell named: as AIFollow.
 		if (UAshWanderComponent* Wc = Me ? Me->FindComponentByClass<UAshWanderComponent>() : nullptr)
-			if (Text(0).Equals(TEXT("player"), ESearchCase::IgnoreCase)) Wc->AiFollow(Player, float(Num(2)) * 120.f);
+			if (Text(0).Equals(TEXT("player"), ESearchCase::IgnoreCase)) { Wc->AiFollow(Player, float(Num(2)) * 120.f); AshCompanions::Ordered(Self, Player, false, FVector::ZeroVector); }
 		return true;
 	}
 	if (Is(TEXT("SetAngle")) && Args.size() >= 2)

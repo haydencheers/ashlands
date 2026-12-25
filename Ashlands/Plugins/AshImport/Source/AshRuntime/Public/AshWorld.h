@@ -62,6 +62,11 @@ public:
 		if (Mine) Mine->Append(Actors);
 		return Mine != nullptr;
 	}
+	// An actor that has left its cell (a follower): the cell no longer takes it down.
+	void Release(AActor* Actor)
+	{
+		for (auto& [Cell, Actors] : Built) Actors.Remove(Actor);
+	}
 
 private:
 	// Cells built from the records (AshCells.h): the actors of each, and the cells still to build,

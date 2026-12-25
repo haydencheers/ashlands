@@ -1,4 +1,5 @@
 #include "AshDoors.h"
+#include "AshCompanions.h"
 #include "AshLocks.h"
 #include "AshServices.h"
 #include "AshCells.h"
@@ -162,6 +163,7 @@ void UAshTravelSubsystem::OnWorldReady(UWorld* World)
 void UAshTravelSubsystem::Journey(APlayerController* PC, const FString& Map, const FTransform& Arrival, const FString& Title)
 {
 	if (bTravelling || !PC) return;
+	AshCompanions::Travel(PC->GetWorld(), Map == FAshCellBuilder::ExteriorMap() ? FString() : Title, Arrival.GetLocation());
 	ArrivalLocation = Arrival.GetLocation();
 	ArrivalYaw = float(Arrival.Rotator().Yaw);
 	ArrivalPitch = 0.f;
@@ -307,6 +309,7 @@ void UAshTravelSubsystem::Travel(const UAshDoorComponent& Door, APlayerControlle
 {
 	if (bTravelling) return;  // a second E during the fade
 	const FString Map = Door.ResolveMap();
+	AshCompanions::Travel(PC->GetWorld(), Map == FAshCellBuilder::ExteriorMap() ? FString() : Door.DestCellName, Door.DestLocation);
 	bPendingArrival = true;
 	bTravelling = true;
 	ArrivalLocation = Door.DestLocation;

@@ -1,4 +1,5 @@
 #include "AshScripts.h"
+#include "AshCompanions.h"
 #include "AshSave.h"
 #include "AshMap.h"
 #include "AshWorldFunctions.h"
@@ -348,6 +349,8 @@ public:
 				if (Fn == Done) return Ai->IsPackageDone() ? 1 : 0;
 				if (Fn == Current) return Ai->PackageCode();
 				auto Point = [&](size_t I) { return FVector(ArgNumber(Args, I), -ArgNumber(Args, I + 1), ArgNumber(Args, I + 2)) * UnitScale; };
+				const UAshReferenceComponent* Ordered = S.RefOf(C.self.id);
+				if (Fn == Wander || Fn == Travel) AshCompanions::Dismissed(Ordered);
 				if (Fn == Wander) Ai->AiWander(float(ArgNumber(Args, 0)) * UnitScale);
 				else if (Fn == Travel) Ai->AiTravel(Point(0));
 				else
@@ -355,6 +358,7 @@ public:
 					AActor* Who = ActorOf(findRef(Args.size() && Args[0].isString ? Args[0].text : std::string_view("player")));
 					if (Fn == Escort) Ai->AiEscort(Who, Point(2));
 					else Ai->AiFollow(Who, float(ArgNumber(Args, 1)) * 120.f);
+					AshCompanions::Ordered(Ordered, Who, Fn == Escort, Fn == Escort ? Point(2) : FVector::ZeroVector);
 				}
 				return 0;
 			}
@@ -1008,6 +1012,7 @@ void UAshScriptSubsystem::Tick(float DeltaTime)
 
 	AdvanceCalendar();
 	Vm->beginFrame(DeltaTime);
+	AshCompanions::Update(W);
 	Vm->runGlobalScripts();
 	// Object scripts of every enabled reference of the loaded levels (spec §3). Collected first: scripts can
 	// enable, disable and move references while they run.

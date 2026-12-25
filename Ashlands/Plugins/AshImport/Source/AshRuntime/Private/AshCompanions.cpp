@@ -1,0 +1,127 @@
+#include "AshCompanions.h"
+
+#include "AshCells.h"
+#include "AshCombatComponent.h"
+#include "AshReference.h"
+#include "AshUnits.h"
+#include "AshWanderComponent.h"
+#include "AshWorld.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "UObject/UObjectIterator.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogAshCompanions, Log, All);
+
+namespace
+{
+// How near the player a companion must be to come through a door (I: the original takes them from well off).
+constexpr float kBringRadius = 2000.f;
+
+UAshReferenceState* CompanionState(const UWorld* W)
+{
+	UGameInstance* GI = W ? W->GetGameInstance() : nullptr;
+	return GI ? GI->GetSubsystem<UAshReferenceState>() : nullptr;
+}
+
+// Where a script-made placement wants it: original units, y north.
+FVector CompanionOriginal(const FVector& V) { return FVector(V.X, -V.Y, V.Z) / 1.32f; }  // cm per original unit (docs/units.md)
+
+// Records where a companion now is, so that the cell builder puts it there and not where it was first placed.
+void Record(UAshReferenceState& State, const UAshReferenceComponent& Ref, const FString& Cell, const FVector& Feet, float Yaw)
+{
+	const FString Key = Ref.Key();
+	FAshPlacement P;
+	if (const FAshPlacement* Before = State.Moved.Find(Key)) P = *Before;
+	else
+	{
+		P.BaseId = Ref.BaseId.ToString();
+		P.Origin = Ref.Cell;
+		P.RefNum = Ref.RefNum;
+	}
+	P.Cell = Cell;
+	P.Position = CompanionOriginal(Feet);
+	P.Yaw = Yaw;
+	State.Moved.Add(Key, P);
+}
+
+template <typename TFn>
+void ForCompanions(UWorld* W, UAshReferenceState& State, TFn Fn)
+{
+	for (TObjectIterator<UAshWanderComponent> It; It; ++It)
+	{
+		AActor* A = It->GetWorld() == W ? It->GetOwner() : nullptr;
+		const UAshReferenceComponent* Ref = A ? A->FindComponentByClass<UAshReferenceComponent>() : nullptr;
+		if (!Ref || !It->HasBegunPlay() || A->IsActorBeingDestroyed()) continue;
+		if (const FAshCompanion* C = State.Companions.Find(Ref->Key())) Fn(**It, *A, *Ref, *C);
+	}
+}
+}  // namespace
+
+void AshCompanions::Ordered(const UAshReferenceComponent* Who, const AActor* Target, bool bEscort, const FVector& Dest)
+{
+	const APawn* Pawn = Cast<APawn>(Target);
+	if (!Who) return;
+	if (!Pawn || !Pawn->IsPlayerControlled()) { Dismissed(Who); return; }
+	if (UAshReferenceState* State = CompanionState(Target->GetWorld()))
+		State->Companions.Add(Who->Key(), {bEscort, Dest});
+}
+
+void AshCompanions::Dismissed(const UAshReferenceComponent* Who)
+{
+	if (UAshReferenceState* State = Who ? CompanionState(Who->GetWorld()) : nullptr) State->Companions.Remove(Who->Key());
+}
+
+void AshCompanions::Update(UWorld* W)
+{
+	UAshReferenceState* State = CompanionState(W);
+	const APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+	APawn* Player = PC ? PC->GetPawn() : nullptr;
+	if (!State || State->Companions.IsEmpty() || !Player) return;
+	AAshWorldStreamer* Streamer = nullptr;
+	for (TActorIterator<AAshWorldStreamer> It(W); It; ++It) Streamer = *It;
+	TArray<FString> Arrived;
+	ForCompanions(W, *State, [&](UAshWanderComponent& Ai, AActor& A, const UAshReferenceComponent& Ref, const FAshCompanion& C)
+	{
+		const int32 Want = int32(C.bEscort ? UAshWanderComponent::EPackage::Escort : UAshWanderComponent::EPackage::Follow);
+		if (Ai.PackageCode() != Want)
+		{
+			if (C.bEscort) Ai.AiEscort(Player, C.Dest);
+			else Ai.AiFollow(Player, 0.f);
+		}
+		else if (C.bEscort && Ai.IsPackageDone()) Arrived.Add(Ref.Key());
+		if (!Streamer) return;
+		// Walked into another cell: that cell now owns the actor.
+		const FString Cell = FAshCellBuilder::CellLabel(W, CompanionOriginal(A.GetActorLocation()), true);
+		const FAshPlacement* At = State->Moved.Find(Ref.Key());
+		if (Cell == (At ? At->Cell : Ref.Cell)) return;
+		FString X, Y;
+		if (!Cell.Split(TEXT(","), &X, &Y)) return;
+		const FIntPoint Grid(FCString::Atoi(*X), FCString::Atoi(*Y));
+		if (!Streamer->Adopt(Grid, {})) return;  // not built: stays with the old cell for now
+		Streamer->Release(&A);
+		Streamer->Adopt(Grid, {&A});
+		Record(*State, Ref, Cell, A.GetActorLocation(), 0.f);
+	});
+	for (const FString& Key : Arrived) State->Companions.Remove(Key);
+}
+
+void AshCompanions::Travel(UWorld* W, const FString& Cell, const FVector& Arrival)
+{
+	UAshReferenceState* State = CompanionState(W);
+	const APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+	const APawn* Player = PC ? PC->GetPawn() : nullptr;
+	if (!State || State->Companions.IsEmpty() || !Player) return;
+	int32 Count = 0;
+	ForCompanions(W, *State, [&](UAshWanderComponent&, AActor& A, const UAshReferenceComponent& Ref, const FAshCompanion&)
+	{
+		const UAshCombatComponent* CC = A.FindComponentByClass<UAshCombatComponent>();
+		if (Ref.IsDisabled() || (CC && CC->IsDead()) || FVector::Dist(A.GetActorLocation(), Player->GetActorLocation()) > kBringRadius) return;
+		// Beside the player, a step apart from one another; feet on the floor the player's middle stands over.
+		++Count;
+		const FVector Feet = Arrival + FVector(70.f * ((Count & 1) ? Count : -Count), 70.f, -90.f);
+		const FString Where = Cell.IsEmpty() ? FAshCellBuilder::CellLabel(W, CompanionOriginal(Feet), true) : Cell;
+		Record(*State, Ref, Where, Feet, 0.f);
+		UE_LOG(LogAshCompanions, Display, TEXT("%s comes along to %s"), *Ref.BaseId.ToString(), *Where);
+	});
+}

@@ -79,6 +79,14 @@ struct FAshPlacement
 	friend FArchive& operator<<(FArchive& A, FAshPlacement& P) { return A << P.Cell << P.BaseId << P.Origin << P.RefNum << P.Position << P.Yaw; }
 };
 
+// An actor under orders to follow or escort the player.
+struct FAshCompanion
+{
+	bool bEscort = false;
+	FVector Dest = FVector::ZeroVector;  // escorts: where to (world units)
+	friend FArchive& operator<<(FArchive& A, FAshCompanion& C) { return A << C.bEscort << C.Dest; }
+};
+
 // Reference state that outlives cell levels: for now the enabled/disabled flag (M8 adds the rest).
 UCLASS()
 class ASHRUNTIME_API UAshReferenceState : public UGameInstanceSubsystem
@@ -98,6 +106,7 @@ public:
 	FString FollowedQuest;           // chosen in the journal for the quest markers
 	TMap<FString, float> ItemWear;   // condition lost by weapons and armour, by item id
 	TMap<int32, FString> QuickKeys;  // 1-9: an item id, or "spell:<id>" / "item:<id>" to ready for Q
+	TMap<FString, FAshCompanion> Companions;  // by reference key
 	// Moved or made by scripts, by reference key; removed for good (SetDelete); rescaled.
 	TMap<FString, FAshPlacement> Moved;
 	TSet<FString> Deleted;

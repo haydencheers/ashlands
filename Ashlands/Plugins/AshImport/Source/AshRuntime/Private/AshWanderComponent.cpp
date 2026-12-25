@@ -1,4 +1,5 @@
 #include "AshWanderComponent.h"
+#include "AshCompanions.h"
 #include "AshScripts.h"
 
 #include "AshActors.h"
@@ -309,6 +310,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAshFollowCmd(TEXT("Ash.Follow"), TEX
 				if (const UAshReferenceComponent* R = It->GetOwner()->FindComponentByClass<UAshReferenceComponent>(); R && R->BaseId.ToString().Equals(Id, ESearchCase::IgnoreCase))
 				{
 					It->AiFollow(PC->GetPawn(), 0.f);
+					AshCompanions::Ordered(R, PC->GetPawn(), false, FVector::ZeroVector);
 					UE_LOG(LogAshWander, Display, TEXT("%s follows from %s"), *Id, *It->GetOwner()->GetActorLocation().ToCompactString());
 					return;
 				}

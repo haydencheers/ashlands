@@ -1,4 +1,6 @@
 #include "AshMagic.h"
+#include "ash/magic/Making.h"
+#include "ash/esm/Actors.h"
 #include "AshConjure.h"
 
 #include "AshCells.h"
@@ -84,6 +86,8 @@ void UAshMagicSubsystem::Say(const FString& Text) const
 	if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(Text);
 }
 
+namespace { constexpr int32 kSoulTrap = 58; }  // MGEF order
+
 bool UAshMagicSubsystem::Works(const std::vector<ash::esm::MagicEffect>& Effects)
 {
 	for (const ash::esm::MagicEffect& E : Effects)
@@ -92,7 +96,7 @@ bool UAshMagicSubsystem::Works(const std::vector<ash::esm::MagicEffect>& Effects
 		const bool bNone = I < 0 || I == fx::Burden || I == fx::Feather || I == fx::Invisibility || I == fx::Chameleon
 			|| (I > fx::Sanctuary && I < fx::Light) || (I > fx::FrenzyCreature && I < fx::Dispel) || (I > fx::Dispel && I < fx::Mark)
 			|| (I > fx::AlmsiviIntervention && I < fx::CureCommon) || I == fx::CureCorprus || I > fx::ResistParalysis;
-		if (!bNone || AshConjure::Is(I) || I == fx::Burden || I == fx::Feather || I == fx::Invisibility || I == fx::Chameleon) return true;
+		if (!bNone || I == kSoulTrap || AshConjure::Is(I) || I == fx::Burden || I == fx::Feather || I == fx::Invisibility || I == fx::Chameleon) return true;
 	}
 	return false;
 }
@@ -819,3 +823,32 @@ static FAutoConsoleCommandWithWorldAndArgs GAshConsumeCmd(TEXT("Ash.Consume"), T
 	{
 		if (UAshMagicSubsystem* M = UAshMagicSubsystem::Get(W); M && A.Num()) M->Consume(FString::Join(A, TEXT(" ")));
 	}));
+
+void UAshMagicSubsystem::SoulTrapped(const UAshReferenceComponent* Dead)
+{
+	const ash::esm::WorldDatabase* D = Db();
+	UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	if (!Dead || !D || !Inv || Total(kSoulTrap, Dead) <= 0.f) return;
+	const ash::esm::BaseObject* B = D->findBase(MgS(Dead->BaseId.ToString()));
+	// A leveled placement's record is the list; the creature that stood there is what it resolves to.
+	if (B && B->type == ash::esm::BaseType::LeveledCreature) B = ash::esm::resolveLeveledCreature(*D, *B);
+	const int32 Soul = B && B->actor && B->actor->creature ? B->actor->creature->soul : 0;
+	if (Soul <= 0) return;
+	std::string Best;
+	int32 BestRoom = MAX_int32;
+	for (const ash::items::ItemStack& S : Inv->PlayerInventory().stacks())
+	{
+		const ash::esm::BaseObject* Gem = S.state.soul.empty() && S.id.rfind("misc_soulgem_", 0) == 0 ? D->findItem(S.id) : nullptr;
+		if (!Gem) continue;
+		const int32 Room = ash::magic::soulCapacity(*Gem->item);
+		if (Room >= Soul && Room < BestRoom) { Best = S.id; BestRoom = Room; }
+	}
+	if (Best.empty()) { Say(TEXT("You have no soul gem that will hold that soul.")); return; }
+	ash::items::StackState State;
+	State.soul = B->id;
+	for (char& C : State.soul) C = char(FChar::ToLower(C));
+	Inv->PlayerInventory().remove(Best, 1);  // takes an empty one first
+	Inv->PlayerInventory().add(Best, 1, State);
+	UE_LOG(LogAshMagic, Display, TEXT("Soul of %s trapped (%d)"), *Dead->BaseId.ToString(), Soul);
+	Say(TEXT("You trap a soul."));
+}

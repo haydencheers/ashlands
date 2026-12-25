@@ -1,5 +1,6 @@
 #include "ash/esm/WorldDatabase.h"
 #include "ash/magic/Alchemy.h"
+#include "ash/magic/Making.h"
 #include "ash/magic/Magic.h"
 
 namespace ash::esm {
@@ -190,6 +191,20 @@ const BaseObject* WorldDatabase::findBase(std::string_view id) const {
     const std::string key = toLowerAscii(id);
     auto it = bases_.find(key);
     if (it != bases_.end()) return &it->second;
+    // An item the player has enchanted: the item as it was, carrying the enchantment its id spells out.
+    std::string from;
+    EnchantmentData enchantment;
+    if (magic::enchantedParts(key, from, enchantment)) {
+        if (auto made = made_.find(key); made != made_.end()) return &made->second;
+        auto base = bases_.find(from);
+        if (base == bases_.end() || !base->second.item || enchantment.effects.empty()) return nullptr;
+        BaseObject item = base->second;
+        item.id = key;
+        item.item->enchantment = key;
+        item.item->value += enchantment.cost * 10;
+        item.name += std::string(" of ") + magic::effectName(enchantment.effects.front().effect);
+        return &made_.emplace(key, std::move(item)).first->second;
+    }
     std::vector<MagicEffect> effects;
     if (!magic::potionEffects(key, effects)) return nullptr;
     if (auto made = made_.find(key); made != made_.end()) return &made->second;
@@ -351,12 +366,26 @@ const BaseObject* WorldDatabase::findItem(std::string_view id) const {
 }
 
 const EnchantmentData* WorldDatabase::findEnchantment(std::string_view id) const {
-    auto it = enchantments_.find(toLowerAscii(id));
-    return it == enchantments_.end() ? nullptr : &it->second;
+    const std::string key = toLowerAscii(id);
+    auto it = enchantments_.find(key);
+    if (it != enchantments_.end()) return &it->second;
+    if (auto made = madeEnchantments_.find(key); made != madeEnchantments_.end()) return &made->second;
+    std::string from;
+    EnchantmentData made;
+    if (!magic::enchantedParts(key, from, made)) return nullptr;
+    return &madeEnchantments_.emplace(key, std::move(made)).first->second;
 }
 
 const SpellData* WorldDatabase::findSpell(std::string_view id) const {
-    auto it = spells_.find(toLowerAscii(id));
-    return it == spells_.end() ? nullptr : &it->second;
+    const std::string key = toLowerAscii(id);
+    auto it = spells_.find(key);
+    if (it != spells_.end()) return &it->second;
+    if (auto made = madeSpells_.find(key); made != madeSpells_.end()) return &made->second;
+    SpellData spell;
+    if (!magic::spellEffects(key, spell.effects)) return nullptr;
+    spell.id = key;
+    spell.name = std::string(magic::effectName(spell.effects.front().effect)) + " (made)";
+    spell.flags = 0x1;  // its cost comes from its effects
+    return &madeSpells_.emplace(key, std::move(spell)).first->second;
 }
 }  // namespace ash::esm

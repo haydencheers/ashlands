@@ -423,6 +423,8 @@ void UAshDialogueSubsystem::RefreshServices()
 	if (B->actor->ai.services & ash::social::kServiceSpells) Offered.Add(TEXT("Spells"));
 	if (B->actor->ai.services & ash::social::kServiceTraining) Offered.Add(TEXT("Training"));
 	if (!B->actor->travel.empty()) Offered.Add(TEXT("Travel"));
+	if (B->actor->ai.services & ash::social::kServiceSpellmaking) Offered.Add(TEXT("Spellmaking"));
+	if (B->actor->ai.services & ash::social::kServiceEnchanting) Offered.Add(TEXT("Enchanting"));
 	Window->SetServices(Offered);
 }
 

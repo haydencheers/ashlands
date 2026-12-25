@@ -3,6 +3,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include <vector>
+#include "ash/esm/WorldDatabase.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 
 #include "ash/social/Social.h"
@@ -43,6 +45,16 @@ private:
 	void Brew();
 	TArray<FString> Ingredients;  // picked for the next potion (ids)
 	void ShowSpells();  // spells for sale
+	// Spellmaking and enchanting share one workbench: effects from known spells, each with its own settings.
+	struct FDraft { int32 Effect = -1, Skill = -1, Attribute = -1, Magnitude = 1, Duration = 1, Range = 0; };
+	TArray<FDraft> Draft;
+	FString DraftGem, DraftItem;  // enchanting: the soul (creature id) and the item
+	int32 DraftType = -1;         // ENCH type: 1 on strike, 2 when used, 3 constant
+	void ShowMaking();
+	void DraftRows(TArray<struct FAshRow>& Rows);
+	std::vector<ash::esm::MagicEffect> DraftEffects(bool bEnchanting) const;
+	void MakeSpell();
+	void Enchant();
 
 	const ash::esm::WorldDatabase* Db() const;
 	const ash::esm::BaseObject* MerchantBase() const;

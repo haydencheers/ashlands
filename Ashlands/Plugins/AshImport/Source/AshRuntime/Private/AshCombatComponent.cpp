@@ -349,6 +349,8 @@ void UAshCombatComponent::Die()
 	if (WeaponMesh) WeaponMesh->SetVisibility(false);
 	if (Ref)
 		if (UAshReferenceState* RS = UAshReferenceState::Get(this)) { RS->Dead.Add(Ref->Key()); RS->Health.Add(Ref->Key(), 0.f); RS->DiedAt.Add(Ref->Key(), CombatNow(this)); }
+	if (Ref)
+		if (UAshMagicSubsystem* Mg = UAshMagicSubsystem::Get(this)) Mg->SoulTrapped(Ref);
 	UE_LOG(LogAshCombat, Display, TEXT("%s dies"), *Owner->GetActorNameOrLabel());
 	SetComponentTickEnabled(false);
 }

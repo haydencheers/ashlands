@@ -83,13 +83,18 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 	// Rest and the magic menu are the player's own: no one to talk to.
 	const bool bMagic = Service.Equals(TEXT("Magic"), ESearchCase::IgnoreCase);
 	const bool bAlchemy = Service.Equals(TEXT("Alchemy"), ESearchCase::IgnoreCase);
-	const bool bRest = bMagic || bAlchemy || Service.Equals(TEXT("Rest"), ESearchCase::IgnoreCase);
+	const bool bOwnEnchant = Service.Equals(TEXT("Enchant"), ESearchCase::IgnoreCase);  // from a filled soul gem
+	const bool bRest = bMagic || bAlchemy || bOwnEnchant || Service.Equals(TEXT("Rest"), ESearchCase::IgnoreCase);
 	if (!Db() || !Dl || !GEngine || !GEngine->GameViewport) return false;
 	Close();
 	Message.Reset();
 	With = bRest ? nullptr : Dl->CurrentSpeaker();
 	Current = Service.ToLower();
 	Ingredients.Reset();
+	Draft.Reset();
+	DraftItem.Reset();
+	DraftGem.Reset();
+	DraftType = -1;
 	if (!bRest)
 	{
 		if (!MerchantBase()) return false;
@@ -99,6 +104,8 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 		if (Current == TEXT("training") && !(MerchantBase()->actor->ai.services & ash::social::kServiceTraining)) return false;
 		if (Current == TEXT("spells") && !(MerchantBase()->actor->ai.services & ash::social::kServiceSpells)) return false;
 		if (Current == TEXT("travel") && MerchantBase()->actor->travel.empty()) return false;
+		if (Current == TEXT("spellmaking") && !(MerchantBase()->actor->ai.services & ash::social::kServiceSpellmaking)) return false;
+		if (Current == TEXT("enchanting") && !(MerchantBase()->actor->ai.services & ash::social::kServiceEnchanting)) return false;
 	}
 	else
 	{
@@ -106,8 +113,8 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 		UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
 		UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
 		UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>();
-		if ((Inv && Inv->IsWindowOpen()) || (Ch && (Ch->IsMenuOpen() || !(bMagic ? Ch->Controls.bMagicMenu : bAlchemy ? Ch->Controls.bInventoryMenu : Ch->Controls.bRest)))) return false;
-		if (bMagic || bAlchemy) {}
+		if ((Inv && Inv->IsWindowOpen()) || (Ch && (Ch->IsMenuOpen() || !(bMagic ? Ch->Controls.bMagicMenu : bAlchemy || bOwnEnchant ? Ch->Controls.bInventoryMenu : Ch->Controls.bRest)))) return false;
+		if (bMagic || bAlchemy || bOwnEnchant) {}
 		else if (const UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>(); Cb && Cb->AnyoneFighting())
 		{
 			if (M) M->Show(TEXT("You cannot rest while enemies are nearby."));
@@ -165,6 +172,7 @@ void UAshServicesSubsystem::Refresh()
 	else if (Current == TEXT("travel")) ShowTravel();
 	else if (Current == TEXT("magic")) ShowMagic();
 	else if (Current == TEXT("alchemy")) ShowAlchemy();
+	else if (Current == TEXT("spellmaking") || Current.StartsWith(TEXT("enchant"))) ShowMaking();
 	else ShowRest();
 }
 

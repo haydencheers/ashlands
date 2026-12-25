@@ -74,6 +74,7 @@ ASH_API bool dealsIn(uint32_t services, const esm::BaseObject& item);
 constexpr uint32_t kServiceBarterMask = 0x37FF;
 constexpr uint32_t kServiceSpells = 0x0800;
 constexpr uint32_t kServiceTraining = 0x4000;
+constexpr uint32_t kServiceSpellmaking = 0x8000, kServiceEnchanting = 0x10000, kServiceRepair = 0x20000;
 
 // ---- Training, travel -----------------------------------------------------------------------------------------
 

@@ -564,6 +564,14 @@ bool UAshInventorySubsystem::UseItem(const FString& Id)
 		Refresh();
 		return bDone;
 	}
+	// A soul gem with something in it is for enchanting.
+	for (const ash::items::ItemStack& Stack : Player.stacks())
+		if (!Stack.state.soul.empty() && InvFromUtf8(Stack.id).Equals(Id, ESearchCase::IgnoreCase))
+		{
+			CloseWindow();
+			UAshServicesSubsystem* Sv = GetGameInstance()->GetSubsystem<UAshServicesSubsystem>();
+			return Sv && Sv->Open(TEXT("Enchant"));
+		}
 	if (B->apparatusType)
 	{
 		CloseWindow();

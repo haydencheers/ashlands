@@ -71,6 +71,8 @@ public:
 	// Script Cast and GetSpellEffects; Target null is the player.
 	void ScriptCast(AActor* Target, const FString& SpellId);
 	bool Affected(const UAshReferenceComponent* Ref, const FString& SpellId) const;
+	// Something has died: under Soul Trap, its soul goes into the smallest empty gem that will hold it.
+	void SoulTrapped(const UAshReferenceComponent* Dead);
 	// Whether any of the effects does something in the game yet (the rest are listed as not working).
 	static bool Works(const std::vector<ash::esm::MagicEffect>& Effects);
 	// The total magnitude of an effect on the player (Ref null) or an actor.

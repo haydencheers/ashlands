@@ -35,6 +35,11 @@ public:
 	void ToggleFly();
 	void ToggleJournal();
 	void ToggleMap();
+	// Over the carry limit (five times Strength): rooted until something is dropped.
+	void UpdateBurden(float DeltaTime);
+	void UpdateBreath(float DeltaTime, bool bWaterBreath);
+	bool bOverburdened = false;
+	float BurdenTimer = 0.f, Breath = 20.f, DrownTimer = 0.f;
 	void ToggleInventory();
 	void JumpPressed();  // Space, unless the opening has not allowed jumping yet
 	// Combat (AshCombat.h): F readies the weapon, the left mouse button winds up and swings.

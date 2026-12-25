@@ -112,11 +112,11 @@ void SAshInventoryWindow::Fill(SVerticalBox& Box, const TArray<FRow>& Rows, cons
 	}
 }
 
-void SAshInventoryWindow::SetRows(const TArray<FRow>& Container, const TArray<FRow>& Player, int32 Gold, float Encumbrance)
+void SAshInventoryWindow::SetRows(const TArray<FRow>& Container, const TArray<FRow>& Player, int32 Gold, float Encumbrance, float Limit)
 {
 	if (ContainerBox.IsValid()) Fill(*ContainerBox, Container, OnTake);
 	if (PlayerBox.IsValid()) Fill(*PlayerBox, Player, OnGive);
-	if (Footer.IsValid()) Footer->SetText(FText::FromString(FString::Printf(TEXT("Gold %d     Weight %.1f"), Gold, Encumbrance)));
+	if (Footer.IsValid()) Footer->SetText(FText::FromString(Limit > 0.f ? FString::Printf(TEXT("Gold %d     Weight %.1f / %.0f"), Gold, Encumbrance, Limit) : FString::Printf(TEXT("Gold %d     Weight %.1f"), Gold, Encumbrance)));
 }
 
 FReply SAshInventoryWindow::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key)

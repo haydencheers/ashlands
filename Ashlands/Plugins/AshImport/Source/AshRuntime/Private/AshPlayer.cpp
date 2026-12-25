@@ -1,4 +1,5 @@
 #include "AshPlayer.h"
+#include "AshMessages.h"
 #include "AshMap.h"
 #include "AshMagic.h"
 #include "AshServices.h"
@@ -359,9 +360,12 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 	const UAshMagicSubsystem* Mg = UAshMagicSubsystem::Get(this);
 	const FAshMagicMovement Magic = Mg ? Mg->Movement() : FAshMagicMovement();
 	if (Magic.bParalyzed) { In = FVector2D::ZeroVector; InUp = 0.f; }
+	UpdateBurden(DeltaTime);
+	UpdateBreath(DeltaTime, Magic.bWaterBreath);
+	if (bOverburdened && !bDevFly) { In = FVector2D::ZeroVector; InUp = 0.f; }
 	M->MaxWalkSpeed = bRun ? RunSpeed : WalkSpeed;
 	M->MaxWalkSpeedCrouched = WalkSpeed * 0.6f;
-	M->JumpZVelocity = 450.f * Magic.Jump;
+	M->JumpZVelocity = bOverburdened ? 0.f : 450.f * Magic.Jump;
 	M->GravityScale = Magic.bSlowFall && M->Velocity.Z < 0.f ? 0.15f : 1.f;
 	UpdateSounds(DeltaTime);
 	const FRotator Yaw(0.f, GetControlRotation().Yaw, 0.f);
@@ -555,4 +559,43 @@ void AAshPlayerCharacter::AttackPressed()
 void AAshPlayerCharacter::AttackReleased()
 {
 	if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(this)) C->AttackReleased();
+}
+
+void AAshPlayerCharacter::UpdateBurden(float DeltaTime)
+{
+	BurdenTimer -= DeltaTime;
+	if (BurdenTimer > 0.f) return;
+	BurdenTimer = 0.5f;
+	UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(this);
+	UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this);
+	const UAshScriptSubsystem* Sc = GetGameInstance() ? GetGameInstance()->GetSubsystem<UAshScriptSubsystem>() : nullptr;
+	const ash::esm::WorldDatabase* D = Sc ? Sc->World() : nullptr;
+	if (!Inv || !Ch || !D) return;
+	const float Limit = 5.f * Ch->Pc().attributes[ash::character::Strength];  // fEncumbranceStrMult
+	const float Weight = Inv->PlayerInventory().totalWeight(*D);
+	const bool bOver = Limit > 0.f && Weight > Limit;
+	if (bOver && !bOverburdened)
+		if (UAshMessageSubsystem* Msg = UAshMessageSubsystem::Get(this))
+			Msg->Show(FString::Printf(TEXT("You are carrying too much to move (%.0f of %.0f)."), Weight, Limit));
+	bOverburdened = bOver;
+}
+
+// Twenty seconds of air under water (fHoldBreathTime), then harm every second until the head is clear.
+void AAshPlayerCharacter::UpdateBreath(float DeltaTime, bool bWaterBreath)
+{
+	const bool bUnder = bHasWater && !bDevFly && !bWaterBreath && Camera->GetComponentLocation().Z < WaterLevel;
+	const UAshScriptSubsystem* Sc = GetGameInstance() ? GetGameInstance()->GetSubsystem<UAshScriptSubsystem>() : nullptr;
+	if (Sc && Sc->IsMenuMode()) return;
+	if (!bUnder) { Breath = 20.f; DrownTimer = 0.f; return; }
+	const float Before = Breath;
+	Breath -= DeltaTime;
+	UAshMessageSubsystem* Msg = UAshMessageSubsystem::Get(this);
+	if (Msg && Before > 7.f && Breath <= 7.f) Msg->Show(TEXT("You are running out of air."));
+	if (Breath > 0.f) return;
+	DrownTimer += DeltaTime;
+	if (DrownTimer >= 1.f)
+	{
+		DrownTimer -= 1.f;
+		if (UAshCombatSubsystem* Combat = UAshCombatSubsystem::Get(this)) Combat->HurtPlayer(3.f);  // fSuffocationDamage
+	}
 }

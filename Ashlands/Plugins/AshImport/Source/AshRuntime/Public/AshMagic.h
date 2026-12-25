@@ -19,7 +19,7 @@ class UAshReferenceComponent;
 struct FAshMagicMovement
 {
 	float Speed = 1.f, Swim = 1.f, Jump = 1.f;
-	bool bLevitate = false, bWaterWalk = false, bSlowFall = false, bParalyzed = false;
+	bool bLevitate = false, bWaterWalk = false, bSlowFall = false, bParalyzed = false, bWaterBreath = false;
 	float NightEye = 0.f, Light = 0.f;
 };
 

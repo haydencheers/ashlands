@@ -324,6 +324,7 @@ void UAshMagicSubsystem::UpdateMovement()
 		M.bLevitate = E.has(fx::Levitate) && !(RS && RS->Forbidden.Contains(TEXT("levitate")));
 		M.Speed = M.bLevitate ? FMath::Clamp(0.5f + E.total(fx::Levitate) / 50.f, 0.5f, 3.f) : 1.f;
 		M.bWaterWalk = E.has(fx::WaterWalking);
+		M.bWaterBreath = E.has(fx::WaterBreathing);
 		M.bSlowFall = E.has(fx::SlowFall);
 		M.bParalyzed = E.has(fx::Paralyze);
 		M.NightEye = E.total(fx::NightEye);

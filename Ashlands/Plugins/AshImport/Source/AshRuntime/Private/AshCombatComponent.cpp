@@ -1,4 +1,5 @@
 #include "AshCombatComponent.h"
+#include "AshSky.h"
 
 #include "AshCharacter.h"
 #include "AshCombat.h"
@@ -57,6 +58,31 @@ TArray<UAshCombatComponent*> UAshCombatComponent::All(const UWorld* World)
 	return Out;
 }
 
+namespace
+{
+// Game hours before a respawning creature or person is back (I: the original's three days).
+constexpr float kRespawnHours = 72.f;
+
+float CombatNow(const UObject* Context)
+{
+	const UWorld* W = Context->GetWorld();
+	const UAshClockSubsystem* Clock = W && W->GetGameInstance() ? W->GetGameInstance()->GetSubsystem<UAshClockSubsystem>() : nullptr;
+	return Clock ? Clock->GetDay() * 24.f + Clock->GetHour() : 0.f;
+}
+
+// The record's respawn flag: 0x4 for a person, 0x2 for a creature (FLAG, I).
+bool CombatRespawns(const UObject* Context, const UAshReferenceComponent& Ref)
+{
+	const UWorld* W = Context->GetWorld();
+	const UAshScriptSubsystem* Sc = W && W->GetGameInstance() ? W->GetGameInstance()->GetSubsystem<UAshScriptSubsystem>() : nullptr;
+	const ash::esm::WorldDatabase* D = Sc ? Sc->World() : nullptr;
+	const ash::esm::BaseObject* B = D ? D->findBase(TCHAR_TO_UTF8(*Ref.BaseId.ToString())) : nullptr;
+	// Whatever a leveled list put somewhere comes back too.
+	if (B && B->type == ash::esm::BaseType::LeveledCreature) return true;
+	return B && B->actor && (B->actor->flags & (B->type == ash::esm::BaseType::Npc ? 0x4u : 0x2u)) != 0;
+}
+}  // namespace
+
 void UAshCombatComponent::BeginPlay()
 {
 	Super::BeginPlay();
@@ -64,6 +90,19 @@ void UAshCombatComponent::BeginPlay()
 	Mesh = Owner ? Owner->FindComponentByClass<USkinnedMeshComponent>() : nullptr;
 	Ref = Owner ? Owner->FindComponentByClass<UAshReferenceComponent>() : nullptr;
 	// Dead for good: actors killed earlier stay dead when the cell loads again (UAshReferenceState).
+	if (Ref)
+		if (UAshReferenceState* RS = UAshReferenceState::Get(this))
+		{
+			const float* Died = RS->DiedAt.Find(Ref->Key());
+			if (Died && CombatNow(this) - *Died >= kRespawnHours && CombatRespawns(this, *Ref))
+			{
+				RS->Dead.Remove(Ref->Key());
+				RS->Health.Remove(Ref->Key());
+				RS->DiedAt.Remove(Ref->Key());
+				if (UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(this)) Inv->ForgetHolder(Ref->Key());
+				UE_LOG(LogAshCombat, Display, TEXT("%s is back"), *Ref->BaseId.ToString());
+			}
+		}
 	if (Ref)
 		if (const UAshReferenceState* RS = UAshReferenceState::Get(this); RS && RS->Dead.Contains(Ref->Key()))
 		{
@@ -309,7 +348,7 @@ void UAshCombatComponent::Die()
 	if (UCapsuleComponent* Cap = Owner->FindComponentByClass<UCapsuleComponent>()) Cap->SetCollisionResponseToAllChannels(ECR_Ignore);  // walked over, but still found by activation (bounds)
 	if (WeaponMesh) WeaponMesh->SetVisibility(false);
 	if (Ref)
-		if (UAshReferenceState* RS = UAshReferenceState::Get(this)) { RS->Dead.Add(Ref->Key()); RS->Health.Add(Ref->Key(), 0.f); }
+		if (UAshReferenceState* RS = UAshReferenceState::Get(this)) { RS->Dead.Add(Ref->Key()); RS->Health.Add(Ref->Key(), 0.f); RS->DiedAt.Add(Ref->Key(), CombatNow(this)); }
 	UE_LOG(LogAshCombat, Display, TEXT("%s dies"), *Owner->GetActorNameOrLabel());
 	SetComponentTickEnabled(false);
 }

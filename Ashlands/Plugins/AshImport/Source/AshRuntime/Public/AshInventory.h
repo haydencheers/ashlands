@@ -74,6 +74,8 @@ public:
 	bool IsCarried(const UAshReferenceComponent* R) const;
 	// Tells carried copies of an item's script something happened (OnPCEquip). True if one asks not to be equipped.
 	bool NotifyEquip(const FString& Id);
+	// A respawned body carries afresh what its record says.
+	void ForgetHolder(const FString& Key) { Holders.Remove(Key); }
 
 private:
 	const ash::esm::WorldDatabase* Db() const;

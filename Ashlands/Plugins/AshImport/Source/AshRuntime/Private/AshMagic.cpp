@@ -138,12 +138,33 @@ UAshMagicSubsystem::FState& UAshMagicSubsystem::StateOf(UAshReferenceComponent* 
 	if (Ref && !State.bInnate && D)
 	{
 		State.bInnate = true;
-		if (const ash::esm::BaseObject* B = D->findBase(MgS(Ref->BaseId.ToString())); B && B->actor)
-			for (const std::string& Id : B->actor->spells)
-				if (const ash::esm::SpellData* Sp = D->findSpell(Id); Sp && Sp->type != ash::magic::kSpell && Sp->type != ash::magic::kPower)
-					State.Effects.add(Id, Sp->effects, ash::magic::kRangeSelf, [this] { return Random(); }, true, false);
+		UpdateActorInnate(Ref);
 	}
-	return State;
+	return States.FindChecked(Ref ? Ref->Key() : kPlayerKey);
+}
+
+void UAshMagicSubsystem::UpdateActorInnate(UAshReferenceComponent* Ref)
+{
+	const ash::esm::WorldDatabase* D = Db();
+	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	FState* State = Ref ? States.Find(Ref->Key()) : nullptr;
+	if (!D || !Sc || !State) return;
+	std::set<std::string> Have;
+	auto Keep = [&](const std::string& Source, const std::vector<ash::esm::MagicEffect>& Effects) {
+		Have.insert(Source);
+		if (!State->Effects.hasSource(Source)) State->Effects.add(Source, Effects, ash::magic::kRangeSelf, [this] { return Random(); }, true, false);
+	};
+	for (const FString& Id : Sc->ActorSpells(Ref))
+		if (const ash::esm::SpellData* Sp = D->findSpell(MgS(Id)); Sp && Sp->type != ash::magic::kSpell && Sp->type != ash::magic::kPower)
+			Keep("innate:" + MgS(Id.ToLower()), Sp->effects);
+	const UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
+	if (UAshCombatComponent* C = Ref->GetOwner() ? Ref->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr; C && Cb)
+		for (const FString& Id : Cb->ActorArmor(C))
+			if (const ash::esm::EnchantmentData* En = EnchantmentOf(Id); En && En->type == kEnchantConstant)
+				Keep("innate:" + MgS(Id.ToLower()), En->effects);
+	auto& List = State->Effects.list;
+	List.erase(std::remove_if(List.begin(), List.end(), [&Have](const ash::magic::Active& A)
+		{ return A.source.rfind("innate:", 0) == 0 && !Have.count(A.source); }), List.end());
 }
 
 // Abilities and diseases work for as long as they are known.
@@ -295,7 +316,17 @@ void UAshMagicSubsystem::Tick(float DeltaTime)
 		if (const UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>(); Clock && Clock->GetHour() > 6.f && Clock->GetHour() < 20.f)
 			if (UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>()) Cb->HurtPlayer(Burn * DeltaTime);
 	InnateIn -= DeltaTime;
-	if (InnateIn <= 0.f) { InnateIn = 1.f; UpdateInnate(); }
+	if (InnateIn <= 0.f)
+	{
+		InnateIn = 1.f;
+		UpdateInnate();
+		for (UAshCombatComponent* C : UAshCombatComponent::All(W))
+			if (UAshReferenceComponent* Who = C->GetOwner()->FindComponentByClass<UAshReferenceComponent>(); Who && !C->IsDead())
+			{
+				StateOf(Who);
+				UpdateActorInnate(Who);
+			}
+	}
 	TArray<FString> Keys;
 	States.GetKeys(Keys);
 	for (const FString& Key : Keys)
@@ -393,6 +424,25 @@ void UAshMagicSubsystem::Affect(AActor* Target, const std::vector<ash::esm::Magi
 			}
 			else if (E.effect == fx::Lock) { Door->SetLock(FMath::Max(Door->LockLevel, E.magnitudeMax)); Say(TEXT("The door locks.")); }
 		}
+	else if (UAshReferenceState* Locks = GetGameInstance()->GetSubsystem<UAshReferenceState>())  // and chests
+	{
+		const int32* Now = Locks->Locks.Find(R->Key());
+		const int32 Level = Now ? *Now : R->LockLevel;
+		for (const ash::esm::MagicEffect& E : Effects)
+		{
+			if (E.range != Range) continue;
+			if (E.effect == fx::Open && Level > 0)
+			{
+				if (E.magnitudeMax >= Level) { Locks->Locks.Add(R->Key(), 0); Say(TEXT("The lock opens.")); }
+				else Say(TEXT("The lock is too strong."));
+			}
+			else if (const UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>(); E.effect == fx::Lock && Inv && Inv->IsContainer(R))
+			{
+				Locks->Locks.Add(R->Key(), FMath::Max(Level, E.magnitudeMax));
+				Say(TEXT("The lock closes."));
+			}
+		}
+	}
 	UAshCombatComponent* Actor = Target->FindComponentByClass<UAshCombatComponent>();
 	if (!Actor || Actor->IsDead()) return;
 	// Cures and Remove Curse (100) on someone else take the affliction from them for good.
@@ -403,6 +453,14 @@ void UAshMagicSubsystem::Affect(AActor* Target, const std::vector<ash::esm::Magi
 	bool bAtThem = false;
 	for (const ash::esm::MagicEffect& E : Effects) bAtThem |= E.range == Range && ash::magic::harmful(E.effect);
 	if (bAtThem && Turned(Effects, Range, Source, R, nullptr)) { Cb->HostileSpell(Target); return; }
+	for (const ash::esm::MagicEffect& E : Effects)
+	{
+		if (E.range != Range) continue;
+		const int32 What = E.effect == fx::CurePoison ? int32(fx::Poison) : E.effect == fx::CureParalyze ? int32(fx::Paralyze) : -1;
+		if (E.effect != fx::Dispel && What < 0) continue;
+		auto& List = StateOf(R).Effects.list;
+		List.erase(std::remove_if(List.begin(), List.end(), [What](const ash::magic::Active& A) { return !A.constant && (What < 0 || A.effect == What); }), List.end());
+	}
 	StateOf(R).Effects.add(MgS(Source), Effects, Range, [this] { return Random(); });
 	bool bHostile = false, bCalm = false, bFrenzy = false;
 	for (const ash::esm::MagicEffect& E : Effects)

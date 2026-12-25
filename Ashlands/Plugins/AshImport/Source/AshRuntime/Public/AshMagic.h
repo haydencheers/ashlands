@@ -122,6 +122,7 @@ private:
 	void Cure(int32 Effect);
 	float Random() const { return FMath::FRand(); }
 	FState& StateOf(UAshReferenceComponent* Ref);
+	void UpdateActorInnate(UAshReferenceComponent* Ref);  // their abilities, afflictions and worn enchantments
 	void UpdateInnate();
 	void Apply(const FString& Key, FState& State, float DeltaTime);
 	// Effects of one range arriving on someone: the player (null) or an actor. The player is the caster.

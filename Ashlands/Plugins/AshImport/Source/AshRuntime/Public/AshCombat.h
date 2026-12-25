@@ -87,6 +87,7 @@ public:
 
 	// ---- Deaths, for scripts ----
 	int32 DeadCount(const FString& BaseId) const;
+	TArray<FString> ActorArmor(UAshCombatComponent* C) const;  // the pieces an actor wears
 	// OnDeath / OnMurder: stays true until a script has seen it (one busy with a menu must not miss it).
 	bool SeeDeath(const FString& RefKey, bool bMurder)
 	{
@@ -165,5 +166,4 @@ private:
 	void ScanForArrest(float DeltaTime);
 	const ash::esm::BaseObject* EquippedWeapon() const;
 	TArray<FString> PlayerArmor() const;
-	TArray<FString> ActorArmor(UAshCombatComponent* C) const;
 };

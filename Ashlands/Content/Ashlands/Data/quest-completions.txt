@@ -1,0 +1,6 @@
+# When to show a journal quest as finished, where the game data gives it no ending. Our addition: the game's
+# own scripts never see it. IDs only.
+#   <quest> <journal index> spoken <npc id>[,<npc id>...] without <item id>
+# Finished once the entry is written, one of those people has been spoken to and the item is gone.
+
+blades_nine_toes 1 spoken ajira,ra'virr without ingred_moon_sugar_01

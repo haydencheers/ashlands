@@ -60,6 +60,8 @@ public:
 	bool MustChoose() const { return PendingChoices.Num() > 0; }
 	// The journal window (J): opens over the game with the mouse cursor; J or Escape closes it.
 	void ToggleJournal();
+	// Quests finished by our own rules (Data/quest-completions.txt); checks the rules and remembers what passed.
+	TSet<FString> OverlayFinished();
 	FString FollowedQuest() const;  // chosen in the journal for the markers; empty: the newest
 	bool IsJournalOpen() const { return JournalWindow.IsValid(); }
 	class SAshJournalWindow* JournalWindowWidget() const { return JournalWindow.Get(); }

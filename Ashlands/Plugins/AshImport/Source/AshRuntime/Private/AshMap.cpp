@@ -756,7 +756,7 @@ void UAshMapSubsystem::UpdateQuest(const FString& Cell, const FVector2D& Here)
 	const FString Was = Current.bValid ? Current.Quest + Current.Label : FString();
 	Current = FAshQuestMark();
 	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
-	const UAshDialogueSubsystem* Dl = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>();
+	UAshDialogueSubsystem* Dl = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>();
 	UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
 	const ash::esm::WorldDatabase* D = MapDb(GetGameInstance());
 	if (!QuestMarkers() || !Sc || !Dl || !D || !Sc->DialogueData() || Dl->JournalEntries.IsEmpty()) return;
@@ -790,13 +790,14 @@ void UAshMapSubsystem::UpdateQuest(const FString& Cell, const FVector2D& Here)
 		for (int32 J = Dl->JournalEntries.Num() - 1; J >= 0; --J)
 			if (TitleOf(Dl->JournalEntries[J].Quest) == Heading) { Order[0] = Dl->JournalEntries[J].Quest.ToLower(); break; }
 	}
+	const TSet<FString> Ours = Dl->OverlayFinished();
 	bool bOnlyFollowed = false;
 	if (!Order.IsEmpty())
 		if (const int32* Stage = Sc->Journal.Find(Order[0]))
 		{
 			const ash::dialogue::Topic* T = Sc->DialogueData()->find(TCHAR_TO_UTF8(*Order[0]));
 			const ash::dialogue::Response* E = T ? T->journalEntry(*Stage) : nullptr;
-			bOnlyFollowed = !(E && E->questFinished);
+			bOnlyFollowed = !(E && E->questFinished) && !Ours.Contains(Order[0]);
 		}
 	if (!bOnlyFollowed)
 		for (int32 I = Dl->JournalEntries.Num() - 1; I >= 0; --I) Order.Add(Dl->JournalEntries[I].Quest.ToLower());
@@ -810,7 +811,7 @@ void UAshMapSubsystem::UpdateQuest(const FString& Cell, const FVector2D& Here)
 		if (!Stage) continue;
 		const std::string Id = TCHAR_TO_UTF8(*Quest);
 		const ash::dialogue::Topic* Topic = Sc->DialogueData()->find(Id);
-		if (const ash::dialogue::Response* E = Topic ? Topic->journalEntry(*Stage) : nullptr; E && E->questFinished) continue;
+		if (const ash::dialogue::Response* E = Topic ? Topic->journalEntry(*Stage) : nullptr; (E && E->questFinished) || Ours.Contains(Quest)) continue;
 		ash::quest::Target T = Targets->next(Id, *Stage, Have);
 		// No later step to work from (Caius's Blades, say): the person the newest entry names.
 		if (T.kind == ash::quest::TargetKind::None)

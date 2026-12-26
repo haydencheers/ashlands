@@ -9,6 +9,8 @@
 
 #include "AshDialogueWindow.h"
 #include "AshJournalWindow.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "Framework/Application/SlateApplication.h"
 #include "AshMessages.h"
 #include "AshReference.h"
@@ -696,6 +698,53 @@ static FAutoConsoleCommandWithWorldAndArgs GAshFaceCmd(TEXT("Ash.Face"), TEXT("A
 		PC->SetControlRotation(Look);
 	}));
 
+TSet<FString> UAshDialogueSubsystem::OverlayFinished()
+{
+	struct FRule { FString Quest, Item; int32 Index; TArray<FString> People; };
+	static TArray<FRule> Rules;
+	static bool bRead = false;
+	if (!bRead)
+	{
+		bRead = true;
+		TArray<FString> Lines;
+		FFileHelper::LoadFileToStringArray(Lines, *(FPaths::ProjectContentDir() / TEXT("Ashlands/Data/quest-completions.txt")));
+		for (const FString& Line : Lines)
+		{
+			TArray<FString> W;
+			Line.ParseIntoArrayWS(W);
+			if (W.Num() < 6 || W[0].StartsWith(TEXT("#")) || W[2] != TEXT("spoken") || W[4] != TEXT("without")) continue;
+			FRule& Rule = Rules.AddDefaulted_GetRef();
+			Rule.Quest = W[0].ToLower();
+			Rule.Index = FCString::Atoi(*W[1]);
+			W[3].ToLower().ParseIntoArray(Rule.People, TEXT(","));
+			Rule.Item = W[5].ToLower();
+		}
+	}
+	TSet<FString> Done;
+	UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>();
+	UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	if (!State || !Sc || !Inv) return Done;
+	for (const FRule& Rule : Rules)
+	{
+		// Once finished it stays so, even if the item is bought again.
+		const FString Flag = TEXT("done|") + Rule.Quest;
+		if (!State->Flags.Contains(Flag))
+		{
+			const int32* Stage = Sc->Journal.Find(Rule.Quest);
+			if (!Stage || *Stage < Rule.Index || Inv->PlayerInventory().count(ToUtf8(Rule.Item)) > 0) continue;
+			bool bSpoken = false;
+			for (const FString& Key : TalkedTo)
+				for (const FString& Id : Rule.People) bSpoken |= Key.EndsWith(TEXT("#") + Id, ESearchCase::IgnoreCase);
+			if (!bSpoken) continue;
+			State->Flags.Add(Flag);
+			UE_LOG(LogAshDialogue, Display, TEXT("Quest finished by our rules: %s"), *Rule.Quest);
+		}
+		Done.Add(Rule.Quest);
+	}
+	return Done;
+}
+
 FString UAshDialogueSubsystem::FollowedQuest() const
 {
 	const UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>();
@@ -720,6 +769,7 @@ void UAshDialogueSubsystem::ToggleJournal()
 	if (IsOpen()) return;  // not over a conversation
 	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	TArray<SAshJournalWindow::FEntry> Entries;
+	const TSet<FString> Ours = OverlayFinished();
 	for (const FAshJournalEntry& J : JournalEntries)
 	{
 		SAshJournalWindow::FEntry E;
@@ -732,6 +782,7 @@ void UAshDialogueSubsystem::ToggleJournal()
 			E.bFinished = S->DialogueSession()->questFinished(ToUtf8(J.Quest), J.Index);
 			if (const ash::dialogue::Topic* T = S->DialogueData()->find(ToUtf8(J.Quest))) E.Quest = FromUtf8(T->id);
 		}
+		E.bFinished |= Ours.Contains(J.Quest.ToLower());
 		Entries.Add(E);
 	}
 	TSharedRef<SAshJournalWindow> Jw = SNew(SAshJournalWindow)

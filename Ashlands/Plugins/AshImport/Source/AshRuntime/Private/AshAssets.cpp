@@ -275,11 +275,12 @@ UMaterialInterface* UAshAssetSubsystem::Material(const ash::nif::MeshMaterial& M
 // ---------------------------------------------------------------------------------------------
 // Static meshes (the importer's ImportStaticMesh / BuildStaticMesh, built in memory)
 
-const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPath)
+const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPath, bool bAttached)
 {
 	const FString Key = AssetsFromUtf8(ash::vfs::FileSystem::normalize("meshes/" + ModelPath));
-	if (const FAshRuntimeMesh* Found = Meshes.Find(Key)) return *Found;
-	FAshRuntimeMesh& Out = Meshes.Add(Key);
+	const FString CacheKey = bAttached ? Key + TEXT("|attached") : Key;
+	if (const FAshRuntimeMesh* Found = Meshes.Find(CacheKey)) return *Found;
+	FAshRuntimeMesh& Out = Meshes.Add(CacheKey);
 	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
 	if (!Data || !Data->IsOwned()) return Out;
 	const double T0 = FPlatformTime::Seconds();
@@ -294,7 +295,9 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 		UE_LOG(LogAshAssets, Warning, TEXT("Mesh %s: %s%s"), *Key, *AssetsFromUtf8(Err), *AssetsFromUtf8(NifErr.message));
 		return Out;
 	}
-	const std::vector<ash::nif::MeshPart> Parts = ash::nif::extractMeshes(Nif);
+	ash::nif::ExtractOptions Extract;
+	Extract.ignoreRootNodeTransform = !bAttached;
+	const std::vector<ash::nif::MeshPart> Parts = ash::nif::extractMeshes(Nif, Extract);
 	std::vector<const ash::nif::MeshPart*> Visual, Collision, EditorOnly;
 	for (const ash::nif::MeshPart& P : Parts)
 	{

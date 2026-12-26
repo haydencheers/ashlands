@@ -34,7 +34,7 @@ Causes marked "suspect" are not yet investigated. Add further test notes at the 
 | 32 | A killed NPC's body returns to its spawn point after reloading | Seen with Snowy Granius. The death position should be saved and restored (suspect the fall or ragdoll position is never recorded). |
 | 33 | A cliff racer teleports a little while being attacked | Suspect the hit reaction or its movement snapping to the ground. |
 | 34 | Fast travel to cities | From the map. Not while indoors, in combat or over-encumbered. |
-| 35 | Arkngthand, Hall of Centrifuge: the light stone ramp sits too low | The ramp is ex_dwrv_block20 (tilted 0.79 about y). Reversing the y tilt makes it meet the floor, but tilted rocks across the game fit the terrain far worse that way, so not changed. Original has the same data (-944,3120,16; angles 0,45,90); player stands at (-1035,3122,236) on top, which fits the reversed tilt (about 231). Why tilted rocks say otherwise is unexplained. |
+| 35 | Arkngthand ramp too low (done, to be play-tested) | A NiNode root transform in the model was applied on top of the placement; placed objects now ignore it. Affects about 75 models (Dwemer corridors, Velothi interiors, statues): check a few. |
 
 ## Batch 3: world, lighting and performance
 | # | Item | Notes |

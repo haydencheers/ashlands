@@ -103,6 +103,7 @@ std::vector<MeshPart> extractMeshes(const NifFile& nif, const ExtractOptions& op
             visited[size_t(ref)] = 1;
             const auto* av = static_cast<const NiAVObject*>(o);
             Transform world = parent * Transform::fromAV(*av, opts.convention);
+            if (opts.ignoreRootNodeTransform && path.empty() && isNode(o->type)) world = parent;
             hidden = hidden || (av->flags & 0x1);
             collision = collision || o->type == BlockType::RootCollisionNode;
             for (int32_t p : av->properties)

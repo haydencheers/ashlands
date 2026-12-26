@@ -71,6 +71,7 @@ struct ExtractOptions {
     bool bakeTransforms = true;   // apply toRoot to positions/normals (skinned parts are never baked)
     bool includeCollision = true;
     bool includeHidden = false;
+    bool ignoreRootNodeTransform = false;  // placed objects: the reference's transform replaces a NiNode root's (spec §9)
 };
 
 // Walks the scene from the file's roots and returns every NiTriShape as a mesh part.

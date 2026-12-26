@@ -219,7 +219,7 @@ UStaticMesh* UAshCombatSubsystem::ItemMesh(const UObject* Context, const FString
 {
 	// Built from the player's files, like everything placed in the world.
 	UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(Context);
-	return Assets && !ModelPath.IsEmpty() ? Assets->StaticMesh(TCHAR_TO_UTF8(*ModelPath)).Mesh.Get() : nullptr;
+	return Assets && !ModelPath.IsEmpty() ? Assets->StaticMesh(TCHAR_TO_UTF8(*ModelPath), true).Mesh.Get() : nullptr;
 }
 
 ash::combat::Stats& UAshCombatSubsystem::PlayerStats()

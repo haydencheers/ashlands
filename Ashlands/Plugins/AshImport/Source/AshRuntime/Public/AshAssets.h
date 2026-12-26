@@ -63,7 +63,8 @@ public:
 	// A material for a NIF shape: a dynamic instance of our own mesh masters (/Game/Ashlands/Materials).
 	UMaterialInterface* Material(const ash::nif::MeshMaterial& M);
 	// A model path as the records give it (relative to meshes\). Mesh is null if nothing visible was built.
-	const FAshRuntimeMesh& StaticMesh(const std::string& ModelPath);
+	/** As placed in the world; bAttached (held in a hand) also applies the model's own root transform. */
+	const FAshRuntimeMesh& StaticMesh(const std::string& ModelPath, bool bAttached = false);
 	// The terrain of one exterior cell, with its material (AshTerrain.cpp). Null where the cell has no heights. Kept until
 	// ForgetTerrainCell, so a cell walked out of and back into is not rebuilt.
 	UStaticMesh* TerrainCell(int32 X, int32 Y);

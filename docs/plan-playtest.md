@@ -38,6 +38,14 @@ Causes marked "suspect" are not yet investigated. Add further test notes at the 
 | 36 | Targeting small items: a dwarven cog on a desk cannot be targeted (the desk is picked); bodies lying close together are hard to loot | Prefer a small item or body near the crosshair over the furniture or scenery behind it. |
 | 37 | Lava does not hurt | Damage over time while standing in or on lava, reduced by fire resistance. |
 | 38 | NPCs look fuzzy when running into walls or down stairs | Likely jitter or motion blur from position changing each frame: check ground snapping on stairs and blocked movement, and the walk animation while blocked. |
+| 39 | Some dialogue links do nothing (Rararyn Radarys: Latest Rumours, then Odirniran) | Every highlighted word should open a reply; find why this one has none for that speaker. |
+| 40 | Sleeping passes instantly | Fade to black and back. |
+| 41 | Signs missing outside ships in Balmora | Posts with arms show no hanging sign; the Fighters and Mages Guild signs do appear. |
+| 42 | Selling one of a stack moves focus to the item above | Keep focus on the item being sold. |
+| 43 | Selling or moving stacks | Choose how many, plus a sell-all button. |
+| 44 | Hanging signs should swing | Only if it is easy and applies to all signs at once. |
+| 45 | NPCs speak too often when walked past | Compare the chance and delay of greetings with the original; make them rarer. |
+| 46 | Quest tracking needs targets for every quest | Review journal entries and triggers ahead of time: a data file of targets and conditions per stage (our own data, no game text), made by a tool that can be re-run on modded data. Egg Poachers is the first entry. |
 
 ## Batch 3: world, lighting and performance
 | # | Item | Notes |

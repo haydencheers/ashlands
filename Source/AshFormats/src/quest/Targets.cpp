@@ -110,16 +110,19 @@ int Targets::addOverrides(std::string_view text) {
         else if (kind == "object") t = {TargetKind::Object, esm::toLowerAscii(w[3])};
         else if (kind == "area") t = {TargetKind::Area, w[3]};
         else return;
-        overrides_[esm::toLowerAscii(w[0])][std::atoi(w[1].c_str())] = t;
+        overrides_[esm::toLowerAscii(w[0])][std::atoi(w[1].c_str())].push_back(t);
         ++n;
     });
     return n;
 }
 
-Target Targets::next(std::string_view quest, int stage, const std::function<bool(const std::string&)>& have) const {
+Target Targets::next(std::string_view quest, int stage, const std::function<bool(const std::string&)>& have,
+                     const std::function<bool(const std::string&)>& dead) const {
     const std::string key = esm::toLowerAscii(quest);
     if (const auto q = overrides_.find(key); q != overrides_.end())
-        if (const auto s = q->second.find(stage); s != q->second.end()) return s->second;
+        if (const auto s = q->second.find(stage); s != q->second.end())
+            for (const Target& o : s->second)
+                if (o.kind != TargetKind::Actor || !dead || !dead(o.id)) return o;  // all dead: on to the next step
     const auto it = advances_.find(key);
     if (it == advances_.end()) return {};
     // The lowest later stage; a conversation is preferred to a script for the same one.

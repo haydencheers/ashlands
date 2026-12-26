@@ -2,6 +2,7 @@
 #include "Components/SceneCaptureComponent2D.h"
 #include "Engine/SceneCapture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
+#include "AshCombat.h"
 #include "AshCombatComponent.h"
 #include "AshMagic.h"
 #include "AshGamepad.h"
@@ -815,7 +816,9 @@ void UAshMapSubsystem::UpdateQuest(const FString& Cell, const FVector2D& Here)
 		Current.QuestId = Quest;
 		const ash::dialogue::Topic* Topic = Sc->DialogueData()->find(Id);
 		if (const ash::dialogue::Response* E = Topic ? Topic->journalEntry(*Stage) : nullptr; (E && E->questFinished) || Ours.Contains(Quest)) continue;
-		ash::quest::Target T = Targets->next(Id, *Stage, Have);
+		const UAshCombatSubsystem* Fights = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
+		ash::quest::Target T = Targets->next(Id, *Stage, Have,
+			[Fights](const std::string& Who) { return Fights && Fights->DeadCount(UTF8_TO_TCHAR(Who.c_str())) > 0; });
 		// No later step to work from (Caius's Blades, say): the person the newest entry names.
 		if (T.kind == ash::quest::TargetKind::None)
 			for (int32 J = Dl->JournalEntries.Num() - 1; J >= 0; --J)

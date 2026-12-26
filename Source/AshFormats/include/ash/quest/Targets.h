@@ -39,11 +39,13 @@ class ASH_API Targets {
 public:
     void build(const esm::WorldDatabase& db, const dialogue::DialogueDatabase& dialogue);
     // Lines of "quest stage actor|object <id>", "quest stage area <cell name>" or "quest stage none"; # comments.
+    // Quote IDs with spaces. Several lines for one stage are tried in order, skipping actors who are dead.
     // Returns the number of lines understood.
     int addOverrides(std::string_view text);
 
     // Where to go from the quest's current stage. have(item) says whether the player carries it.
-    Target next(std::string_view quest, int stage, const std::function<bool(const std::string&)>& have) const;
+    Target next(std::string_view quest, int stage, const std::function<bool(const std::string&)>& have,
+                const std::function<bool(const std::string&)>& dead = {}) const;
     // The first place a base object stands, preferring a lone placement.
     std::optional<Place> locate(std::string_view id) const;
     // Where to head for to get from one cell to a place in another: the place itself when both are in the same cell
@@ -63,7 +65,7 @@ private:
         std::array<float, 3> arrive{};
     };
     std::map<std::string, std::vector<Advance>> advances_;
-    std::map<std::string, std::map<int, Target>> overrides_;
+    std::map<std::string, std::map<int, std::vector<Target>>> overrides_;
     std::map<std::string, std::vector<Place>> places_;
     std::map<std::string, std::vector<Door>> doors_;  // by the cell the door is in
 };

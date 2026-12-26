@@ -3,6 +3,12 @@
 # "area" is for steps where the original expects the player to ask around.
 
 A1_1_FindSpymaster 1 area Balmora
-A1_1_FindSpymaster 14 actor caius cosades
-A1_1_FindSpymaster 18 actor caius cosades
+A1_1_FindSpymaster 14 actor "caius cosades"
+A1_1_FindSpymaster 18 actor "caius cosades"
 A1_4_MuzgobInformant 10 object misc_skull_llevule
+
+# The poachers to deal with; once both are dead the next step (report to Eydis) takes over.
+FG_Egg_Poachers 1 actor "sevilo othan"
+FG_Egg_Poachers 1 actor "daynila valas"
+FG_Egg_Poachers 10 actor "sevilo othan"
+FG_Egg_Poachers 10 actor "daynila valas"

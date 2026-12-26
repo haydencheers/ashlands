@@ -22,6 +22,15 @@ TEST(quest_overrides) {
     CHECK(t.next("q", 9, no).kind == quest::TargetKind::None);
 }
 
+TEST(quest_overrides_skip_the_dead) {
+    quest::Targets t;
+    CHECK(t.addOverrides("q 1 actor \"a b\"\nq 1 actor c\n") == 2);
+    const auto no = [](const std::string&) { return false; };
+    CHECK(t.next("q", 1, no).id == "a b");
+    CHECK(t.next("q", 1, no, [](const std::string& id) { return id == "a b"; }).id == "c");
+    CHECK(t.next("q", 1, no, [](const std::string&) { return true; }).kind == quest::TargetKind::None);
+}
+
 TEST(quest_targets_from_the_game_data) {
     const std::string dir = ashtest::dataDir();
     if (dir.empty()) { ashtest::g_skipped = true; return; }

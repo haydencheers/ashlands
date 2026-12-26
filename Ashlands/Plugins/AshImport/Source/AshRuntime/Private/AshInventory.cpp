@@ -337,8 +337,13 @@ void UAshInventorySubsystem::Refresh()
 	};
 	const ash::esm::WorldDatabase* D = Db();
 	const TArray<SAshInventoryWindow::FRow> Left = OpenHolder.IsValid() ? Rows(InventoryOf(OpenHolder.Get())) : TArray<SAshInventoryWindow::FRow>();
-	Window->SetRows(Left, Rows(Player), Player.gold(), D ? Player.totalWeight(*D) : 0.f,
-		GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>() ? 5.f * GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()->Pc().attributes[ash::character::Strength] : 0.f);
+	// The same figures movement goes by: current Strength, and Burden and Feather on the load.
+	float Weight = D ? Player.totalWeight(*D) : 0.f;
+	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
+		Weight = FMath::Max(0.f, Weight + Mg->Total(ash::magic::fx::Burden) - Mg->Total(ash::magic::fx::Feather));
+	UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
+	const float Limit = Cb ? 5.f * Cb->PlayerStats().attributes[ash::character::Strength] : 0.f;
+	Window->SetRows(Left, Rows(Player), Player.gold(), Weight, Limit);
 }
 
 // Ash.Inventory: open the player's inventory. Ash.Give <id> [count]: add items to the player. Ash.Open <id>: open

@@ -35,6 +35,9 @@ Causes marked "suspect" are not yet investigated. Add further test notes at the 
 | 33 | A cliff racer teleports a little while being attacked | Suspect the hit reaction or its movement snapping to the ground. |
 | 34 | Fast travel to cities | From the map. Not while indoors, in combat or over-encumbered. |
 | 35 | Arkngthand ramp too low (done, to be play-tested) | A NiNode root transform in the model was applied on top of the placement; placed objects now ignore it. Affects about 75 models (Dwemer corridors, Velothi interiors, statues): check a few. |
+| 36 | Targeting small items: a dwarven cog on a desk cannot be targeted (the desk is picked); bodies lying close together are hard to loot | Prefer a small item or body near the crosshair over the furniture or scenery behind it. |
+| 37 | Lava does not hurt | Damage over time while standing in or on lava, reduced by fire resistance. |
+| 38 | NPCs look fuzzy when running into walls or down stairs | Likely jitter or motion blur from position changing each frame: check ground snapping on stairs and blocked movement, and the walk animation while blocked. |
 
 ## Batch 3: world, lighting and performance
 | # | Item | Notes |

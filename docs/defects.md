@@ -69,3 +69,5 @@ New reports go at the bottom as `open`, in the reporter's words.
 | 55 | defect | open | | Interiors may be too bright | Compare with the original. |
 | 56 | defect | open | | Too much light reflects off ground, grass, floors and rugs | These should be matte. |
 | 57 | defect | open | | Hair shows through helmets (Balmora guards) | |
+| 58 | defect | open | | Weapon enchantments: unclear whether they work, and nothing shows that a weapon is enchanted | Check that an enchanted weapon applies its effect and uses charge (add a test); show the enchantment and charge in the interface, and a glow on the weapon. |
+| 59 | request | open | | Give the player a basic restore health spell and a basic fire spell | A quality of life addition of ours; best as an option, since it changes how a new character plays. |

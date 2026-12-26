@@ -463,7 +463,6 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 	if (Magic.bParalyzed) { In = FVector2D::ZeroVector; InUp = 0.f; }
 	UpdateBurden(DeltaTime);
 	UpdateBreath(DeltaTime, Magic.bWaterBreath);
-	if (bOverburdened && !bDevFly) { In = FVector2D::ZeroVector; InUp = 0.f; }
 	// Speed, Athletics and Acrobatics set the pace and the leap; a new character (Speed 50, skills 30) moves at the
 	// base numbers.
 	float Pace = 1.f, Sprint = 1.f, Leap = 1.f;
@@ -492,9 +491,10 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 	}
 	// A heavy pack drags: up to 30% slower at the limit.
 	const float Drag = 1.f - 0.3f * FMath::Clamp(Burden, 0.f, 1.f);
-	M->MaxWalkSpeed = (bRun ? RunSpeed * Sprint : WalkSpeed * Pace) * Drag;
+	// Too heavy a load only stops you running (a remaster rule).
+	M->MaxWalkSpeed = (bRun && !bOverburdened ? RunSpeed * Sprint : WalkSpeed * Pace) * Drag;
 	M->MaxWalkSpeedCrouched = CrouchSpeed * Pace;
-	M->JumpZVelocity = bOverburdened ? 0.f : 450.f * Leap * Magic.Jump;
+	M->JumpZVelocity = 450.f * Leap * Magic.Jump;
 	M->GravityScale = Magic.bSlowFall && M->Velocity.Z < 0.f ? 0.15f : 1.f;
 	UpdateSounds(DeltaTime);
 	const FRotator Yaw(0.f, GetControlRotation().Yaw, 0.f);
@@ -723,7 +723,7 @@ void AAshPlayerCharacter::UpdateBurden(float DeltaTime)
 	Burden = Limit > 0.f ? Weight / Limit : 0.f;
 	if (bOver && !bOverburdened)
 		if (UAshMessageSubsystem* Msg = UAshMessageSubsystem::Get(this))
-			Msg->Show(FString::Printf(TEXT("You are carrying too much to move (%.0f of %.0f)."), Weight, Limit));
+			Msg->Show(FString::Printf(TEXT("You are carrying too much to run (%.0f of %.0f)."), Weight, Limit));
 	bOverburdened = bOver;
 }
 

@@ -66,3 +66,5 @@ lighting and water. Remastered or reimagined art is a separate project: an optio
 of new work only. Items 24 and 25 belong there unless they can be done from the original assets.
 Existing community mesh and texture packs are their authors' work: players install them themselves and the engine
 is to load them over the originals, in the precedence order in PLAN.md. We do not bundle them.
+Our own add-on pack is new work: modern, reimagined assets made for this project. Nothing in it is taken from
+other people's mods; community packs are only ever something a player installs for themselves.

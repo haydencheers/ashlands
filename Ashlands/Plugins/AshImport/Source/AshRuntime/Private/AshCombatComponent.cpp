@@ -656,8 +656,10 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	if (GetWorld()->LineTraceSingleByChannel(Way, Chest, Chest + Dir * 90.f, ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(AshChaseDoor), false, Owner))
 		&& UAshDoorComponent::OpenForWalker(Way.GetActor(), Loc))
 		return;
-	if (G && FMath::Abs(*G - Ground) < 60.f) Owner->SetActorLocation(FVector(Next.X, Next.Y, *G + FootOffset), true);
-	else Owner->SetActorLocation(FVector(Next.X, Next.Y, Loc.Z), true);
+	// Up a step, or down to whatever floor there is: never level out over a drop. (Far above its feet: flying.)
+	if (G && *G - Ground < 60.f)
+		Owner->SetActorLocation(FVector(Next.X, Next.Y, FMath::Max(*G + FootOffset, float(Loc.Z) - 800.f * DeltaTime)), true);
+	else if (G || FootOffset > 150.f) Owner->SetActorLocation(FVector(Next.X, Next.Y, Loc.Z), true);
 }
 
 bool UAshCombatComponent::GetStatValue(const FString& Name, float& Out)

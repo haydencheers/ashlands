@@ -17,7 +17,7 @@ New reports go at the bottom as `open`, in the reporter's words.
 | 3 | defect | open |  | Signposts show no town name | Show the record's name when aimed at. |
 | 4 | defect | open |  | Emptied plants still offer to open; they never regrow | Hide the name when empty; regrow after some game days. |
 | 5 | defect | open |  | Rest does nothing | Check the key and pad binding; say why when resting is not allowed (towns), and allow waiting. |
-| 6 | defect | open |  | No breath under water | Drowning exists in code; suspect no meter and no visible effect. |
+| 6 | defect | open |  | No breath under water | Drowning exists in code; suspect no meter and no visible effect. 27 Dec: breathing under water seems to work, but no bar shows how much is left. |
 | 7 | defect | open |  | Fall damage | Verify, then fix. |
 | 8 | defect | open |  | Sprinting should cost no stamina | Also fixes stamina rising when jumping mid-sprint; check jump cost. |
 | 9 | request | open |  | Health regenerates slowly by default | Add an option to turn it off. |
@@ -71,3 +71,22 @@ New reports go at the bottom as `open`, in the reporter's words.
 | 57 | defect | open | | Hair shows through helmets (Balmora guards) | |
 | 58 | defect | open | | Weapon enchantments: unclear whether they work, and nothing shows that a weapon is enchanted | Check that an enchanted weapon applies its effect and uses charge (add a test); show the enchantment and charge in the interface, and a glow on the weapon. |
 | 59 | request | open | | Give the player a basic restore health spell and a basic fire spell | A quality of life addition of ours; best as an option, since it changes how a new character plays. |
+| 60 | defect | open | | NPCs hold shields at the wrong angle, clipping into the body | Seen standing; unknown in combat. |
+| 61 | defect | open | | Fighters Guild, Telvanni agents: the marker points at Eydis, not the agents | Needs a quest target entry (D46). |
+| 62 | request | open | | Trading shows what is equipped, and compares armour and weapons with it | When selling and when buying. |
+| 63 | defect | open | | Seyda Neen dock: after the ship leaves, its ramp and a crate remain | |
+| 64 | defect | open | | Blades, find Elone: the quest does not complete after finding Elone | |
+| 65 | request | open | | Forage by activating the plant, without opening an inventory | Only if easy. |
+| 66 | defect | open | | Thelas Ancestral Tomb: the skeleton stands as a still model and the ghosts are invisible | |
+| 67 | defect | open | | Undersides of leaves look ghostly, with upper leaves showing through | |
+| 68 | defect | open | | Under water: looking up shows a reflection of the sea floor, not the land above; visibility goes too far | Limit how far can be seen. |
+| 69 | defect | open | | Sarys Ancestral Tomb: the bonewalker by the door falls through the floor | |
+| 70 | defect | open | | A shock attack (probably a ghost) made no sound | Sarys Ancestral Tomb, room on the right. |
+| 71 | defect | open | | An enemy's shield cannot be looted | |
+| 72 | defect | open | | Clothing taken from a body stays on its model | |
+| 73 | defect | open | | Yasamsi: torches and campfires are heard but show no flames | |
+| 74 | defect | open | | Dead creatures never despawn, and new ones do not appear | A rat killed a day earlier was still there. |
+| 75 | defect | open | | Enemies are dodged just by walking backwards | Check reach and speed against the original; may be as intended. |
+| 76 | defect | open | | Grytewake, lower level: arriving puts the player above the door, out of bounds | Should be under the hatch; suspect the arrival point is not used. |
+| 77 | defect | open | | Dialogue offers topics that should be hidden (Velfred the Outlaw: Ash Statue, but no statue) | Compare topic conditions with the original; many NPCs seem to have too many topics. |
+| 78 | defect | open | | Velfred's crew did not attack along with Velfred | Possibly a script or ally rule. |

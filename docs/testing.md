@@ -1,5 +1,9 @@
 # Testing
 
+**Standing rule:** try to test core gameplay as it is built or fixed: quests, dialogue, combat, magic, items, trade,
+saving and loading. Use a format test for rules in `Source/AshFormats`, and a scenario for anything that needs the
+running game. Not everything can be tested; where it cannot, say so.
+
 Build the game first, then:
 
 ```powershell

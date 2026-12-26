@@ -100,6 +100,7 @@ public:
 	TArray<FMark> Marks;
 	TArray<float> Sensed;  // bearings of what a Detect spell finds
 	bool bQuest = false;
+	FString Objective;  // the marked quest and what to do
 	FMark Quest;
 
 	void Construct(const FArguments&) { SetVisibility(EVisibility::HitTestInvisible); }
@@ -143,8 +144,8 @@ public:
 			const double At = Mid + FMath::Clamp(Turn, -kSpan, kSpan) / kSpan * Width * 0.5;
 			DrawBox(Out, Layer + 4, G, {At, Y - 11}, {12, 12}, FLinearColor(0, 0, 0, 0.8f), PI / 4);
 			DrawBox(Out, Layer + 5, G, {At, Y - 11}, {8, 8}, kQuest, PI / 4);
-			if (FMath::Abs(Turn) < 12.f) DrawLabel(Out, Layer + 5, G, {Mid, Y + 46}, Quest.Name, 11, kQuest);
 		}
+		if (!Objective.IsEmpty()) DrawLabel(Out, Layer + 5, G, {Mid, Y + 48}, Objective, 12, kQuest);
 		return Layer + 7;
 	}
 };
@@ -574,6 +575,7 @@ void UAshMapSubsystem::Tick(float DeltaTime)
 			Compass->Sensed.Add(float(FRotator::ClampAxis(FMath::RadiansToDegrees(FMath::Atan2(To.X, -To.Y)))));
 		}
 	Compass->bQuest = bShow && Current.bValid;
+	Compass->Objective = Compass->bQuest ? Current.Objective : FString();
 	if (Compass->bQuest)
 	{
 		const FVector2D To = Current.At - Here;
@@ -810,6 +812,7 @@ void UAshMapSubsystem::UpdateQuest(const FString& Cell, const FVector2D& Here)
 		const int32* Stage = Sc->Journal.Find(Quest);
 		if (!Stage) continue;
 		const std::string Id = TCHAR_TO_UTF8(*Quest);
+		Current.QuestId = Quest;
 		const ash::dialogue::Topic* Topic = Sc->DialogueData()->find(Id);
 		if (const ash::dialogue::Response* E = Topic ? Topic->journalEntry(*Stage) : nullptr; (E && E->questFinished) || Ours.Contains(Quest)) continue;
 		ash::quest::Target T = Targets->next(Id, *Stage, Have);
@@ -872,6 +875,8 @@ void UAshMapSubsystem::UpdateQuest(const FString& Cell, const FVector2D& Here)
 			Current.bHasOutside = true;
 		}
 	}
+	if (Current.bValid)
+		Current.Objective = Current.Quest + (Current.Label.StartsWith(TEXT("Ask ")) ? TEXT(" - ") : TEXT(" - find ")) + Current.Label;
 	if (Current.bValid && Current.Quest + Current.Label != Was)
 		UE_LOG(LogAshMap, Display, TEXT("Quest marker: %s -> %s at %.0f,%.0f%s"), *Current.Quest, *Current.Label, Current.At.X, Current.At.Y,
 			Current.bArea ? TEXT(" (area)") : TEXT(""));

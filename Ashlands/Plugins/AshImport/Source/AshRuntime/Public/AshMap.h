@@ -31,6 +31,7 @@ struct FAshQuestMark
 	bool bHasOutside = false;
 	FVector2D Outside = FVector2D::ZeroVector;  // outdoors, for the map
 	FString Label, Quest;
+	FString QuestId, Objective;  // the journal ID marked, and what to do in words
 };
 
 UCLASS()
@@ -41,6 +42,7 @@ public:
 	static UAshMapSubsystem* Get(const UObject* WorldContext);
 
 	virtual void Deinitialize() override;
+	FString MarkedQuest() const { return Current.bValid ? Current.QuestId : FString(); }
 	virtual void Tick(float DeltaTime) override;
 	virtual bool IsTickable() const override { return !IsTemplate(); }
 	virtual bool IsTickableWhenPaused() const override { return true; }

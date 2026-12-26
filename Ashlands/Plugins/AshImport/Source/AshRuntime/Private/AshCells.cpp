@@ -578,12 +578,14 @@ void FAshCellBuilder::PlaceRefs(UWorld* World, const ash::esm::MergedCell& Cell,
 			UPointLightComponent* C = Cast<UPointLightComponent>(Light->GetLightComponent());
 			C->SetMobility(EComponentMobility::Movable);
 			C->SetLightColor(FColor(LD.r, LD.g, LD.b));
-			C->SetAttenuationRadius(FMath::Max(1, LD.radius) * kCellsUnitScale * Ref.scale);
+			// Outdoors the lanterns are all there is to see by at night, so they reach further than the originals (I).
+			const bool bOpenAir = IsExteriorUrl(World);
+			C->SetAttenuationRadius(FMath::Max(1, LD.radius) * kCellsUnitScale * Ref.scale * (bOpenAir ? 2.f : 1.f));
 			// Gentle falloff across the radius, like the original lights (I), instead of inverse-square.
 			C->bUseInverseSquaredFalloff = false;
 			C->SetLightFalloffExponent(kCellsLightFalloff);
 			C->SetIntensityUnits(ELightUnits::Unitless);
-			C->SetIntensity(kCellsLightBrightness);
+			C->SetIntensity(kCellsLightBrightness * (bOpenAir ? 2.f : 1.f));
 			C->SetCastShadows(false);
 			C->SetVisibility(!(LD.flags & kCellsLightOffByDefault));
 			CellsFlicker(C, LD.flags);

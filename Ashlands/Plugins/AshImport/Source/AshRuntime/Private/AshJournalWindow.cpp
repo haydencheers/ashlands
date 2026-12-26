@@ -69,6 +69,7 @@ void SAshJournalWindow::Construct(const FArguments& InArgs)
 					SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 8, 0)[Tab(TEXT("Journal"), false)]
 					+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 8, 0)[Tab(TEXT("Quests"), true)]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[JrnLabel(AshPad::Active() ? TEXT("LB / RB") : TEXT("Tab"), JrnFaded, 12)]
 					+ SHorizontalBox::Slot().FillWidth(1.f)
 					+ SHorizontalBox::Slot().AutoWidth()
 					[

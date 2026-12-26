@@ -62,6 +62,7 @@ public:
 	void ToggleJournal();
 	// Quests finished by our own rules (Data/quest-completions.txt); checks the rules and remembers what passed.
 	TSet<FString> OverlayFinished();
+	void AnnounceFinished(const FString& Quest);  // "Quest complete: ..." on screen
 	FString FollowedQuest() const;  // chosen in the journal for the markers; empty: the newest
 	bool IsJournalOpen() const { return JournalWindow.IsValid(); }
 	class SAshJournalWindow* JournalWindowWidget() const { return JournalWindow.Get(); }

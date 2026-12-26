@@ -9,6 +9,7 @@
 
 #include "AshDialogueWindow.h"
 #include "AshJournalWindow.h"
+#include "AshMap.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Framework/Application/SlateApplication.h"
@@ -637,6 +638,7 @@ void UAshDialogueSubsystem::AddJournalEntry(const FString& Quest, int32 Index)
 	UE_LOG(LogAshDialogue, Display, TEXT("Journal %s %d: %s"), *Quest, Index, *E.Text);
 	if (Window.IsValid()) Window->AddNote(TEXT("Your journal has been updated."));
 	else if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(TEXT("Your journal has been updated."));
+	if (S->DialogueSession()->questFinished(ToUtf8(Quest), Index)) AnnounceFinished(Quest);
 }
 
 // Ash.Talk <id>: talk to the nearest loaded reference with this id. Ash.Ask <topic>, Ash.Choose <n>, Ash.Goodbye,
@@ -698,6 +700,17 @@ static FAutoConsoleCommandWithWorldAndArgs GAshFaceCmd(TEXT("Ash.Face"), TEXT("A
 		PC->SetControlRotation(Look);
 	}));
 
+void UAshDialogueSubsystem::AnnounceFinished(const FString& Quest)
+{
+	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	const ash::dialogue::Topic* T = Sc && Sc->DialogueData() ? Sc->DialogueData()->find(ToUtf8(Quest)) : nullptr;
+	const ash::dialogue::Response* N = T ? T->questNameEntry() : nullptr;
+	const FString Note = TEXT("Quest complete: ") + SAshJournalWindow::QuestTitle(N ? FString(UTF8_TO_TCHAR(N->text.c_str())) : FString(),
+		T ? FString(UTF8_TO_TCHAR(T->id.c_str())) : Quest);
+	if (Window.IsValid()) Window->AddNote(Note);
+	else if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(Note);
+}
+
 TSet<FString> UAshDialogueSubsystem::OverlayFinished()
 {
 	struct FRule { FString Quest, Item; int32 Index; TArray<FString> People; };
@@ -712,12 +725,15 @@ TSet<FString> UAshDialogueSubsystem::OverlayFinished()
 		{
 			TArray<FString> W;
 			Line.ParseIntoArrayWS(W);
-			if (W.Num() < 6 || W[0].StartsWith(TEXT("#")) || W[2] != TEXT("spoken") || W[4] != TEXT("without")) continue;
+			if (W.Num() < 2 || W[0].StartsWith(TEXT("#"))) continue;
 			FRule& Rule = Rules.AddDefaulted_GetRef();
 			Rule.Quest = W[0].ToLower();
 			Rule.Index = FCString::Atoi(*W[1]);
-			W[3].ToLower().ParseIntoArray(Rule.People, TEXT(","));
-			Rule.Item = W[5].ToLower();
+			for (int32 I = 2; I + 1 < W.Num(); I += 2)
+			{
+				if (W[I] == TEXT("spoken")) W[I + 1].ToLower().ParseIntoArray(Rule.People, TEXT(","));
+				else if (W[I] == TEXT("without")) Rule.Item = W[I + 1].ToLower();
+			}
 		}
 	}
 	TSet<FString> Done;
@@ -732,13 +748,14 @@ TSet<FString> UAshDialogueSubsystem::OverlayFinished()
 		if (!State->Flags.Contains(Flag))
 		{
 			const int32* Stage = Sc->Journal.Find(Rule.Quest);
-			if (!Stage || *Stage < Rule.Index || Inv->PlayerInventory().count(ToUtf8(Rule.Item)) > 0) continue;
-			bool bSpoken = false;
+			if (!Stage || *Stage < Rule.Index || (!Rule.Item.IsEmpty() && Inv->PlayerInventory().count(ToUtf8(Rule.Item)) > 0)) continue;
+			bool bSpoken = Rule.People.IsEmpty();
 			for (const FString& Key : TalkedTo)
 				for (const FString& Id : Rule.People) bSpoken |= Key.EndsWith(TEXT("#") + Id, ESearchCase::IgnoreCase);
 			if (!bSpoken) continue;
 			State->Flags.Add(Flag);
 			UE_LOG(LogAshDialogue, Display, TEXT("Quest finished by our rules: %s"), *Rule.Quest);
+			AnnounceFinished(Rule.Quest);
 		}
 		Done.Add(Rule.Quest);
 	}
@@ -785,10 +802,13 @@ void UAshDialogueSubsystem::ToggleJournal()
 		E.bFinished |= Ours.Contains(J.Quest.ToLower());
 		Entries.Add(E);
 	}
+	// The quest the compass is marking shows as followed, chosen or not.
+	const UAshMapSubsystem* Map = GetGameInstance()->GetSubsystem<UAshMapSubsystem>();
+	const FString Marked = Map ? Map->MarkedQuest() : FString();
 	TSharedRef<SAshJournalWindow> Jw = SNew(SAshJournalWindow)
 		.Entries(Entries)
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UAshDialogueSubsystem::ToggleJournal))
-		.Followed(FollowedQuest())
+		.Followed(Marked.IsEmpty() ? FollowedQuest() : Marked)
 		.OnFollow(SAshJournalWindow::FOnFollow::CreateLambda([this](const FString& Q)
 		{
 			if (UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>()) State->FollowedQuest = Q.ToLower();

@@ -34,7 +34,7 @@ Causes marked "suspect" are not yet investigated. Add further test notes at the 
 ## Batch 3: world, lighting and performance
 | # | Item | Notes |
 |---|---|---|
-| 18 | Balmora is very dark at night (save 3) | Raise lantern reach and brightness; check night ambient. |
+| 18 | Balmora is very dark at night (save 3) | Brightened 26 Dec (exposure, night sky, moon, outdoor lantern reach); to be play-tested. |
 | 19 | Jitter in Balmora at night | Measure first. Suspect many shadow-casting lights. |
 | 20 | Stutter leaving buildings and while moving | Suspect cell loading on the game thread; spread it over frames. |
 | 21 | Warning about lights competing for forward shading | Sun and moon: give one priority. |

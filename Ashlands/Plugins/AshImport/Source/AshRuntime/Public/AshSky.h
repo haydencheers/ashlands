@@ -81,11 +81,11 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ash|Sky") float SunsetHour = 18.f;
 	UPROPERTY(EditAnywhere, Category = "Ash|Sky") float MaxSunElevation = 65.f;  // degrees at noon
 	UPROPERTY(EditAnywhere, Category = "Ash|Sky") float SunLux = 8.f;
-	UPROPERTY(EditAnywhere, Category = "Ash|Sky") float MoonLux = 0.25f;
+	UPROPERTY(EditAnywhere, Category = "Ash|Sky") float MoonLux = 0.45f;
 	UPROPERTY(EditAnywhere, Category = "Ash|Sky") float DaySkyIntensity = 1.f;
-	UPROPERTY(EditAnywhere, Category = "Ash|Sky") float NightSkyIntensity = 0.35f;
+	UPROPERTY(EditAnywhere, Category = "Ash|Sky") float NightSkyIntensity = 1.2f;
 	// Auto-exposure would lift night back to day brightness; bias it down as the sun sets (EV).
-	UPROPERTY(EditAnywhere, Category = "Ash|Sky") float NightExposureBias = -2.f;
+	UPROPERTY(EditAnywhere, Category = "Ash|Sky") float NightExposureBias = -0.5f;
 
 	UPROPERTY(EditAnywhere, Category = "Ash|Sky") TObjectPtr<AActor> Sun;
 	UPROPERTY(EditAnywhere, Category = "Ash|Sky") TObjectPtr<AActor> Moon;

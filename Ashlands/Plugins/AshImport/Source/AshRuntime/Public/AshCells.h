@@ -48,6 +48,8 @@ struct ASHRUNTIME_API FAshCellBuilder
 
 	struct FStats { int32 Cells = 0, Statics = 0, Lights = 0, Doors = 0, Skipped = 0, Actors = 0; double Seconds = 0; };
 	static const FStats& GetStats();
+	// Ash.SweepCells: a cell's references alone, without its environment or anything scripts added.
+	static void SweepBuild(UWorld* World, const ash::esm::MergedCell& Cell, TArray<TWeakObjectPtr<AActor>>& Out);
 
 private:
 	static void PlaceRefs(UWorld* World, const ash::esm::MergedCell& Cell, const FString& CellName, TArray<TWeakObjectPtr<AActor>>& Out);

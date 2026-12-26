@@ -6,6 +6,7 @@
 #include "AshActors.h"
 
 #include "AshAssets.h"
+#include "AshCombatComponent.h"
 #include "AshCharacter.h"
 #include "ash/items/Items.h"
 #include "AshAmbience.h"
@@ -329,6 +330,11 @@ ash::esm::MergedCell CellsOne(const FAshPlacement& P)
 }
 }  // namespace
 
+void FAshCellBuilder::SweepBuild(UWorld* World, const ash::esm::MergedCell& Cell, TArray<TWeakObjectPtr<AActor>>& Out)
+{
+	PlaceRefs(World, Cell, CellsFromUtf8(Cell.header.name), Out);
+}
+
 void FAshCellBuilder::PlaceExtras(UWorld* World, const FString& CellName, TArray<TWeakObjectPtr<AActor>>& Out)
 {
 	const UAshReferenceState* S = World && World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<UAshReferenceState>() : nullptr;
@@ -616,3 +622,68 @@ void FAshCellBuilder::PlaceRefs(UWorld* World, const ash::esm::MergedCell& Cell,
 			++GCellStats.Skipped;
 	}
 }
+
+// Ash.SweepCells: build every interior in turn and report what is wrong with it (docs/testing.md): meshes that fail to
+// load, and people placed with no floor under them. Run it in a map that names no real cell. The people are judged at
+// their recorded positions, so flying creatures are left out.
+static FAutoConsoleCommandWithWorld GAshSweepCellsCmd(TEXT("Ash.SweepCells"), TEXT("Ash.SweepCells: check every interior, then log totals"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
+	{
+		const ash::esm::WorldDatabase* Db = FAshCellBuilder::Records();
+		UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(World);
+		if (!Db || !Assets) return;
+		struct FSweep
+		{
+			TArray<const ash::esm::MergedCell*> Cells;
+			TArray<TWeakObjectPtr<AActor>> Spawned;
+			int32 Next = 0, Wait = 0, Floating = 0, BadCells = 0, FailedBefore = 0;
+		};
+		TSharedRef<FSweep> S = MakeShared<FSweep>();
+		for (const auto& [Key, Cell] : Db->interiors()) S->Cells.Add(&Cell);
+		const TWeakObjectPtr<UWorld> Where(World);
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([S, Where, Db, Assets](float)
+		{
+			UWorld* W = Where.Get();
+			if (!W) return false;
+			if (S->Spawned.IsEmpty())
+			{
+				if (S->Next >= S->Cells.Num())
+				{
+					UE_LOG(LogAshCells, Display, TEXT("Sweep done: %d interiors, %d people without a floor, %d cells with failed meshes"),
+						S->Cells.Num(), S->Floating, S->BadCells);
+					return false;
+				}
+				S->FailedBefore = Assets->GetStats().FailedMeshes;
+				FAshCellBuilder::SweepBuild(W, *S->Cells[S->Next], S->Spawned);
+				S->Wait = 2;  // the physics scene takes the new bodies on its next step
+				if (S->Spawned.IsEmpty()) ++S->Next;
+				return true;
+			}
+			if (--S->Wait > 0) return true;
+			const ash::esm::MergedCell& Cell = *S->Cells[S->Next];
+			const FString Name = CellsFromUtf8(Cell.header.name);
+			if (Assets->GetStats().FailedMeshes > S->FailedBefore)
+			{
+				++S->BadCells;
+				UE_LOG(LogAshCells, Warning, TEXT("Sweep: failed meshes in '%s'"), *Name);
+			}
+			FCollisionQueryParams Params(SCENE_QUERY_STAT(AshSweep), true);
+			for (const TWeakObjectPtr<AActor>& A : S->Spawned)
+				if (A.IsValid() && A->FindComponentByClass<UAshCombatComponent>()) Params.AddIgnoredActor(A.Get());
+			for (const auto& P : Cell.refs)
+			{
+				const ash::esm::BaseObject* B = Db->findBase(P.ref.baseId);
+				if (!B || B->type != ash::esm::BaseType::Npc) continue;
+				const FVector At = AshConvert::Position(P.ref.pos, kCellsUnitScale);
+				FHitResult Hit;
+				if (W->LineTraceSingleByChannel(Hit, At + FVector(0, 0, 60), At - FVector(0, 0, 150), ECC_Visibility, Params)) continue;
+				++S->Floating;
+				UE_LOG(LogAshCells, Warning, TEXT("Sweep: no floor under %s in '%s'"), UTF8_TO_TCHAR(B->id.c_str()), *Name);
+			}
+			for (const TWeakObjectPtr<AActor>& A : S->Spawned)
+				if (A.IsValid()) A->Destroy();
+			S->Spawned.Reset();
+			++S->Next;
+			return true;
+		}));
+	}));

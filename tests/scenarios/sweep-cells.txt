@@ -1,0 +1,6 @@
+# Every interior: meshes load and people have a floor. The totals are reported; only a crash or a timeout fails it.
+cell: ash_sweep_none
+seconds: 900
+until: Sweep done
+8|Ash.SweepCells
+expect: Sweep done

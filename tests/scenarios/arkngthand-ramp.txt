@@ -1,0 +1,8 @@
+# D35: the ramp is where a player stands in the original (GetPos Z 236 there).
+cell: arkngthand__hall_of_centrifuge
+8|Ash.Button 0
+14|Ash.Goto -1366 -4121 450
+18|Ash.Where
+20|quit
+expect: Built interior 'Arkngthand, Hall of Centrifuge'
+expect: Player at X=-1366\.000 Y=-4121\.000 Z=(3[89]\d|4[01]\d)\.\d+, on ground

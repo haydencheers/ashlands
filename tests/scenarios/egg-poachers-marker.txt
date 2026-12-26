@@ -1,0 +1,7 @@
+# D48: the quest points at a poacher, not back at the quest giver.
+cell: balmora__guild_of_fighters
+8|Ash.Button 0
+12|Ash.Run Journal FG_Egg_Poachers 10
+14|Ash.Track FG_Egg_Poachers
+18|quit
+expect: Quest marker: Fighters Guild: The Egg Poachers -> Sevilo Othan

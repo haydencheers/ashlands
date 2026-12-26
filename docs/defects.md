@@ -31,7 +31,7 @@ New reports go at the bottom as `open`, in the reporter's words.
 | 17 | request | open |  | Inventory redesign | Modern layout: categories, icons, weight, value, damage or armour, condition, effects, compare with equipped. Sketch first for approval. |
 | 18 | defect | fixed |  | Balmora is very dark at night (save 3) |   |
 | 19 | defect | open |  | Jitter in Balmora at night | Measure first. Suspect many shadow-casting lights. |
-| 20 | defect | open |  | Stutter leaving buildings and while moving | Suspect cell loading on the game thread; spread it over frames. |
+| 20 | defect | open |  | Stutter leaving buildings and while moving | Suspect cell loading on the game thread; spread it over frames. Also seen when loading a save. |
 | 21 | defect | open |  | Warning about lights competing for forward shading | Sun and moon: give one priority. |
 | 22 | defect | open |  | Mud pits near Zainsipilu can be walked through silently | Compare with OpenMW by play only, then match the sound. |
 | 23 | request | open |  | Zoomed map shows buildings, with house names on hover | Low-resolution top-down view between the region and local maps. |
@@ -47,7 +47,7 @@ New reports go at the bottom as `open`, in the reporter's words.
 | 33 | defect | open |  | A cliff racer teleports a little while being attacked | Suspect the hit reaction or its movement snapping to the ground. |
 | 34 | request | open |  | Fast travel to cities | From the map. Not while indoors, in combat or over-encumbered. |
 | 35 | defect | fixed | arkngthand-ramp | Arkngthand ramp too low | A NiNode root transform in the model was applied on top of the placement; placed objects now ignore it. Affects about 75 models (Dwemer corridors, Velothi interiors, statues): check a few. Commit a0abadf. |
-| 36 | defect | open |  | Targeting small items: a dwarven cog on a desk cannot be targeted (the desk is picked); bodies lying close together are hard to loot | Prefer a small item or body near the crosshair over the furniture or scenery behind it. |
+| 36 | defect | open |  | Targeting small items: a dwarven cog on a desk cannot be targeted (the desk is picked); bodies lying close together are hard to loot | Prefer a small item or body near the crosshair over the furniture or scenery behind it. Empty containers and bodies rank below ones that still hold something. |
 | 37 | defect | open |  | Lava does not hurt | Damage over time while standing in or on lava, reduced by fire resistance. |
 | 38 | defect | open |  | NPCs look fuzzy when running into walls or down stairs | Likely jitter or motion blur from position changing each frame: check ground snapping on stairs and blocked movement, and the walk animation while blocked. |
 | 39 | defect | open | sweep links | Some dialogue links do nothing (Rararyn Radarys: Latest Rumours, then Odirniran) | Every highlighted word should open a reply; find why this one has none for that speaker. |
@@ -61,3 +61,11 @@ New reports go at the bottom as `open`, in the reporter's words.
 | 47 | defect | fixed |  | Fighting NPCs walk on air over a drop | They now drop to the floor below. Commit 9b8da93. |
 | 48 | defect | fixed | egg-poachers-marker | Egg Poachers quest points back to Eydis, not the mine | Markers can list several targets and skip the dead. Commit 79ad39d. |
 | 49 | defect | open | sweep-cells | Cell sweep: 11 placed people have no floor under them, in 10 interiors | Not yet investigated; several are corpses, which the original may place like that. Names are in build\regress\sweep-cells.log after a sweep. |
+| 50 | request | open | | Sleep or heal until rested | One option that waits as long as needed. |
+| 51 | request | open | | Show when sleeping will gain a level | Something in the interface. |
+| 52 | defect | open | | Creatures in the kwama mine make noises constantly | Like the NPC chatter (D45). |
+| 53 | defect | open | | While looting, a walking NPC still animates and sounds its steps | The game does not pause properly. |
+| 54 | defect | open | | Stamina recovers too fast during attacks; it seems impossible to become fatigued | Check the drain and recovery rates. |
+| 55 | defect | open | | Interiors may be too bright | Compare with the original. |
+| 56 | defect | open | | Too much light reflects off ground, grass, floors and rugs | These should be matte. |
+| 57 | defect | open | | Hair shows through helmets (Balmora guards) | |

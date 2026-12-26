@@ -813,7 +813,7 @@ public:
 				if (UAshMessageSubsystem* M = S.GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(TEXT("That bed is not yours to sleep in."));
 				return 0;
 			}
-			if (UAshServicesSubsystem* Sv = S.GetGameInstance()->GetSubsystem<UAshServicesSubsystem>()) Sv->Open(TEXT("Rest"));
+			if (UAshServicesSubsystem* Sv = S.GetGameInstance()->GetSubsystem<UAshServicesSubsystem>()) { Sv->Close(); Sv->bInBed = true; if (!Sv->Open(TEXT("Rest"))) Sv->bInBed = false; }
 			return 0;
 		}
 		{

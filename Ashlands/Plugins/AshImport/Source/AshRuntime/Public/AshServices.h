@@ -31,6 +31,7 @@ public:
 	void Rest(int32 Hours, bool bUntilHealed);
 	int32 Haggle = 0;  // percent better than the asking price the player is holding out for
 	bool Accepts() const;  // whether the merchant takes this deal at that margin
+	bool bInBed = false;  // the rest menu was opened from a bed, so sleeping is allowed anywhere
 	bool MaySleep() const;  // false where the cell forbids it: time can only be waited out
 
 private:

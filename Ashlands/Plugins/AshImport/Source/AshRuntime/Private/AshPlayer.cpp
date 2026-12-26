@@ -479,7 +479,8 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 		{
 			Pace = FMath::Clamp(0.6f + FMath::Max(0, Speed) * 0.008f, 0.4f, 1.8f);
 			Sprint = Pace * FMath::Clamp(0.85f + Athletics * 0.005f, 0.85f, 1.45f);
-			Leap = FMath::Clamp(0.85f + Acrobatics * 0.005f, 0.85f, 1.5f);
+			// Past what training gives, magic keeps adding height (the scrolls of Icarian Flight).
+			Leap = FMath::Clamp(0.85f + Acrobatics * 0.005f, 0.85f, 1.5f) + FMath::Max(0, Acrobatics - 130) * 0.006f;
 		}
 		// Practice: running ground covered.
 		if (bRun && M->IsMovingOnGround() && M->Velocity.Size2D() > WalkSpeed)

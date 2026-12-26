@@ -258,7 +258,10 @@ std::vector<TextSpan> Session::findLinks(std::string_view text) const {
             for (size_t k = 0; k < n && eq; ++k) eq = lowerAscii(text[i + k]) == lt.lower[k];
             if (!eq) continue;
             // Whole words: no letter may continue the match on either side.
-            if (i + n < text.size() && isWordByte(lt.lower[n - 1]) && isWordByte(text[i + n])) continue;
+            // A topic of several words may be said in the plural: "cave rats" is the topic "cave rat".
+            const bool bPlural = i + n < text.size() && lowerAscii(text[i + n]) == 's' && lt.lower.find(' ') != std::string::npos
+                && (i + n + 1 == text.size() || !isWordByte(text[i + n + 1]));
+            if (i + n < text.size() && isWordByte(lt.lower[n - 1]) && isWordByte(text[i + n]) && !bPlural) continue;
             out.push_back({i, i + n, lt.topic->id});
             matched = n;
             break;

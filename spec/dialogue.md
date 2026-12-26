@@ -318,7 +318,7 @@ Example (V, `session_available_topics`): Arrille, knowing every topic, lists `Cy
 
 `findLinks(text)` marks every Topic-type topic name in the text:
 - case-insensitive (ASCII);
-- whole words: no letter or digit directly before or after the match (non-ASCII bytes count as letters);
+- whole words: no letter or digit directly before or after the match (non-ASCII bytes count as letters), except that a topic of several words also matches its plural with `s` (`cave rats` links `cave rat`, which the Fighters Guild's first contract depends on);
 - scanning left to right, the longest topic starting at a position wins, and the scan continues after it;
 - spans are byte offsets into the substituted UTF-8 text.
 

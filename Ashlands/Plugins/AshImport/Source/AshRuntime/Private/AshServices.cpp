@@ -127,6 +127,10 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 		UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
 		UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
 		UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>();
+		// Once character creation is over (CharGenState -1) resting is the player's right. The originals unlock it from the
+		// ship's bed, which someone who never touched it does not run.
+		if (const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>(); Ch && Sc)
+			if (const auto It = Sc->GlobalValues().find("chargenstate"); It != Sc->GlobalValues().end() && It->second < 0.0) Ch->Controls.bRest = true;
 		if ((Inv && Inv->IsWindowOpen()) || (Ch && (Ch->IsMenuOpen() || !(bMagic ? Ch->Controls.bMagicMenu : bAlchemy || bOwnEnchant ? Ch->Controls.bInventoryMenu : Ch->Controls.bRest)))) return false;
 		if (bMagic || bAlchemy || bOwnEnchant) {}
 		else if (const UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>(); Cb && Cb->AnyoneFighting())
@@ -154,6 +158,7 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 
 void UAshServicesSubsystem::Close()
 {
+	if (Window.IsValid()) bInBed = false;
 	if (UAshReferenceState* RS = GetGameInstance()->GetSubsystem<UAshReferenceState>(); RS && RS->SleptFrame && Current == TEXT("rest") && Window.IsValid())
 		RS->SleptFrame = GFrameCounter;
 	if (!Window.IsValid()) return;
@@ -733,7 +738,7 @@ bool UAshServicesSubsystem::MaySleep() const
 	const APawn* P = W && W->GetFirstPlayerController() ? W->GetFirstPlayerController()->GetPawn() : nullptr;
 	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	const ash::esm::WorldDatabase* D = Db();
-	if (!P || !Sc || !D) return true;
+	if (!P || !Sc || !D || bInBed) return true;
 	const float Size = 8192.f * AshConvert::DefaultUnitScale;
 	const ash::esm::MergedCell* Cell = FAshCellBuilder::UrlCell(W).IsEmpty()
 		? D->findExterior(FMath::FloorToInt(P->GetActorLocation().X / Size), FMath::FloorToInt(-P->GetActorLocation().Y / Size))

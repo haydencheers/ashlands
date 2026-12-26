@@ -3,5 +3,11 @@
 #   <quest> <journal index> [spoken <npc id>[,<npc id>...]] [without <item id>]
 # Finished once the entry is written and, if stated, one of those people has been spoken to and the item is gone.
 
-blades_nine_toes 1 spoken ajira,ra'virr without ingred_moon_sugar_01
+# The Blades' advice: what they suggest doing is optional, so hearing it completes the visit.
+blades_elone 1
+blades_gildan 1
+blades_nine_toes 1
+blades_rithleen 1
+blades_sjorvar 1
+blades_surane 1
 blades_tyermaillin 1

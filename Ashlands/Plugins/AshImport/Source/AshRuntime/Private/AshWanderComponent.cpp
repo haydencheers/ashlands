@@ -1,4 +1,5 @@
 #include "AshWanderComponent.h"
+#include "Components/SkinnedMeshComponent.h"
 #include "AshCombatComponent.h"
 #include "AshCompanions.h"
 #include "AshDoors.h"
@@ -147,9 +148,11 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	AActor* Owner = GetOwner();
 	if (!Owner || !Mesh) return;
 	if (bFalling) { Fall(DeltaTime); return; }
-	// Nobody walks while a menu or conversation is up.
-	if (State == EState::Walk)
-		if (const UAshScriptSubsystem* Sc = UAshScriptSubsystem::Get(this); Sc && Sc->IsMenuMode()) return;
+	// Nobody walks while a menu or conversation is up, and their legs stop too.
+	const UAshScriptSubsystem* Sc = UAshScriptSubsystem::Get(this);
+	const bool bHeld = State == EState::Walk && Sc && Sc->IsMenuMode();
+	Mesh->SetComponentTickEnabled(!bHeld);
+	if (bHeld) return;
 
 	switch (State)
 	{

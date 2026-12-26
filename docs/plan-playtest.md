@@ -30,6 +30,7 @@ Causes marked "suspect" are not yet investigated. Add further test notes at the 
 | 28 | Repetitive footsteps | Alternate the left and right samples and vary pitch and volume a little each step. |
 | 29 | Journal reads newest first | Latest entry at the top. |
 | 30 | Advice-only journal entries look like unfinished quests (e.g. Nine-Toes) | Our own overlay file (IDs only, original data untouched), beside quest-markers.txt: per entry, when it counts as complete (spoken to X, has or gave item Y, at once). The journal and markers read it; the game's own scripts never see it, so mods and saves are unaffected. Built 26 Dec with the Nine-Toes rule; other entries still need rules and the Notes list. |
+| 31 | One-line summary of each quest goal on screen | Our own file of short lines per quest step (our wording), replacing "find X" where one exists. |
 
 ## Batch 3: world, lighting and performance
 | # | Item | Notes |

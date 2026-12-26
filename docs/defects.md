@@ -75,7 +75,7 @@ New reports go at the bottom as `open`, in the reporter's words.
 | 61 | defect | open | | Fighters Guild, Telvanni agents: the marker points at Eydis, not the agents | Needs a quest target entry (D46). |
 | 62 | request | open | | Trading shows what is equipped, and compares armour and weapons with it | When selling and when buying. |
 | 63 | defect | open | | Seyda Neen dock: after the ship leaves, its ramp and a crate remain | |
-| 64 | defect | open | | Blades, find Elone: the quest does not complete after finding Elone | |
+| 64 | defect | open | | Blades, find Elone: the quest does not complete after finding Elone | Nothing more is needed from Elone. Likely cause, unconfirmed: the errand has its own entry (blades_elone2 1) with no completion rule; only blades_elone 1 has one. |
 | 65 | request | open | | Forage by activating the plant, without opening an inventory | Only if easy. |
 | 66 | defect | open | | Thelas Ancestral Tomb: the skeleton stands as a still model and the ghosts are invisible | |
 | 67 | defect | open | | Undersides of leaves look ghostly, with upper leaves showing through | |

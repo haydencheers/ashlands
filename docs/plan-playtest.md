@@ -34,7 +34,7 @@ Causes marked "suspect" are not yet investigated. Add further test notes at the 
 | 32 | A killed NPC's body returns to its spawn point after reloading | Seen with Snowy Granius. The death position should be saved and restored (suspect the fall or ragdoll position is never recorded). |
 | 33 | A cliff racer teleports a little while being attacked | Suspect the hit reaction or its movement snapping to the ground. |
 | 34 | Fast travel to cities | From the map. Not while indoors, in combat or over-encumbered. |
-| 35 | Arkngthand, Hall of Centrifuge: a ramp seems to be missing and ground is seen from below | All objects load and no ramp is placed there. Compare the same spot in the original game; suspect a tilted block is turned wrongly. |
+| 35 | Arkngthand, Hall of Centrifuge: the light stone ramp sits too low | The ramp is ex_dwrv_block20 (tilted 0.79 about y). Reversing the y tilt makes it meet the floor, but tilted rocks across the game fit the terrain far worse that way, so not changed. Needs player GetPos from the original at the top and bottom of the ramp. |
 
 ## Batch 3: world, lighting and performance
 | # | Item | Notes |

@@ -32,6 +32,8 @@ Causes marked "suspect" are not yet investigated. Add further test notes at the 
 | 30 | Advice-only journal entries look like unfinished quests (e.g. Nine-Toes) | Our own overlay file (IDs only, original data untouched), beside quest-markers.txt: per entry, when it counts as complete (spoken to X, has or gave item Y, at once). The journal and markers read it; the game's own scripts never see it, so mods and saves are unaffected. Built 26 Dec with the Nine-Toes rule; other entries still need rules and the Notes list. |
 | 31 | One-line summary of each quest goal on screen | Our own file of short lines per quest step (our wording), replacing "find X" where one exists. |
 | 32 | A killed NPC's body returns to its spawn point after reloading | Seen with Snowy Granius. The death position should be saved and restored (suspect the fall or ragdoll position is never recorded). |
+| 33 | A cliff racer teleports a little while being attacked | Suspect the hit reaction or its movement snapping to the ground. |
+| 34 | Fast travel to cities | From the map. Not while indoors, in combat or over-encumbered. |
 
 ## Batch 3: world, lighting and performance
 | # | Item | Notes |
@@ -57,3 +59,10 @@ Causes marked "suspect" are not yet investigated. Add further test notes at the 
 
 ## Further test notes
 
+
+## Scope decision (26 December)
+The engine plays the player's own Morrowind and looks like the base game, with modern play conveniences and new
+lighting and water. Remastered or reimagined art is a separate project: an optional pack, switchable when installed,
+of new work only. Items 24 and 25 belong there unless they can be done from the original assets.
+Existing community mesh and texture packs are their authors' work: players install them themselves and the engine
+is to load them over the originals, in the precedence order in PLAN.md. We do not bundle them.

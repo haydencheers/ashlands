@@ -461,9 +461,10 @@ public:
 				const int32 Ax = Axis == TEXT("x") ? 0 : Axis == TEXT("y") ? 1 : 2;
 				if (Fn == Rot || Fn == RotW)
 				{
-					// Degrees about the original x, y or z axis; Unreal y is mirrored, so y and z turn the other way (docs/units.md).
-					const FVector AxisVec = Ax == 0 ? FVector::XAxisVector : Ax == 1 ? -FVector::YAxisVector : FVector::ZAxisVector;
-					const double Deg = Ax == 0 ? Amount : -Amount;
+					// Degrees about the original x, y or z axis, the same way round as a placement's angles (AshUnits::Rotation
+					// of refRotationMatrix): with y mirrored, only y comes out reversed.
+					const FVector AxisVec = Ax == 0 ? FVector::XAxisVector : Ax == 1 ? FVector::YAxisVector : FVector::ZAxisVector;
+					const double Deg = Ax == 1 ? -Amount : Amount;
 					if (Fn == RotW) A->AddActorWorldRotation(FQuat(AxisVec, FMath::DegreesToRadians(Deg)));
 					else A->AddActorLocalRotation(FQuat(AxisVec, FMath::DegreesToRadians(Deg)));
 					if (UAshReferenceComponent* Own = A->FindComponentByClass<UAshReferenceComponent>())

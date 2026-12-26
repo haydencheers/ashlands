@@ -448,6 +448,8 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 		GEngine->GameViewport->AddViewportWidgetContent(FocusWidget.ToSharedRef(), 40);
 	}
 	FocusLabel->SetText(FText::FromString(Text));
+	// Red warns that taking it is theft.
+	FocusLabel->SetColorAndOpacity(Text.Contains(TEXT("(owned)")) ? FLinearColor(0.95f, 0.16f, 0.12f, 1.f) : FLinearColor(0.92f, 0.85f, 0.66f, 1.f));
 }
 
 // Ash.Use <id>: activate the first loaded reference with this id as if the player pressed E on it (tests).

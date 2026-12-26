@@ -492,7 +492,7 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 	// A heavy pack drags: up to 30% slower at the limit.
 	const float Drag = 1.f - 0.3f * FMath::Clamp(Burden, 0.f, 1.f);
 	M->MaxWalkSpeed = (bRun ? RunSpeed * Sprint : WalkSpeed * Pace) * Drag;
-	M->MaxWalkSpeedCrouched = WalkSpeed * Pace * 0.6f;
+	M->MaxWalkSpeedCrouched = CrouchSpeed * Pace;
 	M->JumpZVelocity = bOverburdened ? 0.f : 450.f * Leap * Magic.Jump;
 	M->GravityScale = Magic.bSlowFall && M->Velocity.Z < 0.f ? 0.15f : 1.f;
 	UpdateSounds(DeltaTime);

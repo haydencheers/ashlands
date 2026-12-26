@@ -715,33 +715,38 @@ void UAshMapSubsystem::SetQuestMarkers(bool bOn)
 
 namespace
 {
-// The first person the text calls by name: a name only one placed NPC has.
-std::string NamedPerson(const ash::esm::WorldDatabase& Db, const ash::quest::Targets& Targets, const FString& Text)
+// The first person the text calls by name (a name only one NPC has) whom the player has yet to speak to.
+std::string NamedPerson(const ash::esm::WorldDatabase& Db, const ash::quest::Targets& Targets, const FString& Text, const TSet<FString>& Met)
 {
-	static TMap<FString, std::string> Found;
-	if (const std::string* Had = Found.Find(Text)) return *Had;
-	TMap<FString, TPair<int32, std::string>> Names;  // name -> how many have it, one of them
-	for (const auto& [Key, B] : Db.baseObjects())
-		if (B.type == ash::esm::BaseType::Npc && B.name.size() >= 4)
-		{
-			auto& N = Names.FindOrAdd(FString(UTF8_TO_TCHAR(B.name.c_str())));
-			++N.Key;
-			N.Value = B.id;
-		}
-	std::string Best;
-	int32 BestAt = MAX_int32;
-	for (const auto& [Name, N] : Names)
+	static TMap<FString, TArray<std::string>> Found;  // text -> the people in it, in order of mention
+	TArray<std::string>* Had = Found.Find(Text);
+	if (!Had)
 	{
-		if (N.Key != 1) continue;
-		const int32 At = Text.Find(Name, ESearchCase::CaseSensitive);
-		if (At == INDEX_NONE || At >= BestAt) continue;
-		const int32 End = At + Name.Len();
-		if ((At > 0 && FChar::IsAlpha(Text[At - 1])) || (End < Text.Len() && FChar::IsAlpha(Text[End]))) continue;
-		if (!Targets.locate(N.Value)) continue;
-		Best = N.Value;
-		BestAt = At;
+		TMap<FString, TPair<int32, std::string>> Names;  // name -> how many have it, one of them
+		for (const auto& [Key, B] : Db.baseObjects())
+			if (B.type == ash::esm::BaseType::Npc && B.name.size() >= 4)
+			{
+				auto& N = Names.FindOrAdd(FString(UTF8_TO_TCHAR(B.name.c_str())));
+				++N.Key;
+				N.Value = B.id;
+			}
+		TArray<TPair<int32, std::string>> Mentioned;
+		for (const auto& [Name, N] : Names)
+		{
+			if (N.Key != 1) continue;
+			const int32 At = Text.Find(Name, ESearchCase::CaseSensitive);
+			if (At == INDEX_NONE) continue;
+			const int32 End = At + Name.Len();
+			if ((At > 0 && FChar::IsAlpha(Text[At - 1])) || (End < Text.Len() && FChar::IsAlpha(Text[End]))) continue;
+			if (Targets.locate(N.Value)) Mentioned.Emplace(At, N.Value);
+		}
+		Mentioned.Sort([](const auto& A, const auto& B) { return A.Key < B.Key; });
+		Had = &Found.Add(Text);
+		for (const auto& M : Mentioned) Had->Add(M.Value);
 	}
-	return Found.Add(Text, Best);
+	for (const std::string& Id : *Had)
+		if (!Met.Contains(FString(UTF8_TO_TCHAR(Id.c_str())).ToLower())) return Id;
+	return {};
 }
 }
 
@@ -766,7 +771,25 @@ void UAshMapSubsystem::UpdateQuest(const FString& Cell, const FVector2D& Here)
 	const auto Have = [Inv](const std::string& Id) { return Inv && Inv->PlayerInventory().count(Id) > 0; };
 
 	TArray<FString> Order;
+	TSet<FString> Met;  // IDs of people already spoken to (keys end "#id")
+	for (const FString& Key : Dl->TalkedTo)
+	{
+		int32 At = INDEX_NONE;
+		if (Key.FindLastChar(TEXT('#'), At)) Met.Add(Key.Mid(At + 1).ToLower());
+	}
 	if (const FString Followed = Dl->FollowedQuest(); !Followed.IsEmpty()) Order.Add(Followed);
+	const auto TitleOf = [Sc](const FString& Id)
+	{
+		const ash::dialogue::Topic* T = Sc->DialogueData()->find(TCHAR_TO_UTF8(*Id));
+		const ash::dialogue::Response* N = T ? T->questNameEntry() : nullptr;
+		return SAshJournalWindow::QuestTitle(N ? FString(UTF8_TO_TCHAR(N->text.c_str())) : FString(), T ? FString(UTF8_TO_TCHAR(T->id.c_str())) : Id);
+	};
+	if (!Order.IsEmpty())
+	{
+		const FString Heading = TitleOf(Order[0]);
+		for (int32 J = Dl->JournalEntries.Num() - 1; J >= 0; --J)
+			if (TitleOf(Dl->JournalEntries[J].Quest) == Heading) { Order[0] = Dl->JournalEntries[J].Quest.ToLower(); break; }
+	}
 	bool bOnlyFollowed = false;
 	if (!Order.IsEmpty())
 		if (const int32* Stage = Sc->Journal.Find(Order[0]))
@@ -794,7 +817,7 @@ void UAshMapSubsystem::UpdateQuest(const FString& Cell, const FVector2D& Here)
 			for (int32 J = Dl->JournalEntries.Num() - 1; J >= 0; --J)
 				if (Dl->JournalEntries[J].Quest.Equals(Quest, ESearchCase::IgnoreCase))
 				{
-					if (const std::string Named = NamedPerson(*D, *Targets, Dl->JournalEntries[J].Text); !Named.empty())
+					if (const std::string Named = NamedPerson(*D, *Targets, Dl->JournalEntries[J].Text, Met); !Named.empty())
 						T = {ash::quest::TargetKind::Actor, Named};
 					break;
 				}

@@ -29,7 +29,7 @@ Causes marked "suspect" are not yet investigated. Add further test notes at the 
 | 27 | Quest list on the map page | Pick the active quest there. Show every quest target: active in blue, others white or grey. |
 | 28 | Repetitive footsteps | Alternate the left and right samples and vary pitch and volume a little each step. |
 | 29 | Journal reads newest first | Latest entry at the top. |
-| 30 | Advice-only journal entries look like unfinished quests (e.g. Nine-Toes) | They have one step and no ending. List them apart as notes, and drop the marker once the person is visited. |
+| 30 | Advice-only journal entries look like unfinished quests (e.g. Nine-Toes) | Our own overlay file (IDs only, original data untouched), beside quest-markers.txt: per entry, when it counts as complete (spoken to X, has or gave item Y, at once). The journal and markers read it; the game's own scripts never see it, so mods and saves are unaffected. |
 
 ## Batch 3: world, lighting and performance
 | # | Item | Notes |

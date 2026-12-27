@@ -1756,13 +1756,1082 @@
       "10": { "steps": [
         { "targets": [{ "actor": "bulfim_gra_shugarz", "done": "dead" }] },
         { "targets": [{ "actor": "tuls valen" }] } ] },
-      "50, 55, 99": { "targets": [{ "actor": "tuls valen" }] }
+      "50, 55, 99": { "targets": [{ "actor": "tuls valen" }] },
+      "110": { "finishes": true }
     },
     "TT_CuringTouch": {
       "10": { "steps": [
         { "targets": [{ "actor": "lette", "done": "dead" }] },
         { "targets": [{ "actor": "tharer rotheloth" }] } ] },
       "50": { "targets": [{ "actor": "tharer rotheloth" }] }
+    },
+    "TT_DagonFel": {
+      "1": { "targets": [{ "actor": "tholer saryoni" }] },
+      "10": { "targets": [{ "object": "active_dae_malacath_df" }] }
+    },
+    "TT_DiseaseCarrier": {
+      "10": { "steps": [
+        { "targets": [{ "place": "Vivec", "done": { "dead": "tanusea veloth" } }] },
+        { "targets": [{ "actor": "endryn llethan" }] } ] },
+      "30": { "steps": [
+        { "targets": [{ "actor": "tanusea veloth", "done": "dead" }] },
+        { "targets": [{ "actor": "endryn llethan" }] } ] },
+      "40, 50": { "targets": [{ "actor": "endryn llethan" }] }
+    },
+    "TT_FalseIncarnate": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "elvil vidron", "done": "dead" }] },
+        { "targets": [{ "actor": "tuls valen" }] } ] },
+      "50, 60": { "targets": [{ "actor": "tuls valen" }] }
+    },
+    "TT_FelmsCleaver": {
+      "10": { "steps": [
+        { "targets": [{ "place": "Tureynulal", "done": { "carried": "cleaverstfelms" } }] },
+        { "targets": [{ "actor": "uvoo llaren" }] } ] }
+    },
+    "TT_GalomDeus": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "raxle berne", "done": "dead" }] },
+        { "targets": [{ "actor": "tharer rotheloth" }] } ] }
+    },
+    "TT_HairShirt": {
+      "10": { "note": "Nobody at hand knows where the lost stronghold is.", "steps": [
+        { "targets": [{ "region": "Ashlands Region", "done": { "carried": "expensive_shirt_hair" } }] },
+        { "targets": [{ "actor": "uvoo llaren" }] } ] }
+    },
+    "TT_Hassour": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "dagoth fovon", "done": "dead" }] },
+        { "targets": [{ "actor": "tuls valen" }] } ] },
+      "50": { "targets": [{ "actor": "tuls valen" }] }
+    },
+    "TT_LlothisCrosier": {
+      "10": { "steps": [
+        { "targets": [{ "place": "Dagoth Ur", "done": { "carried": "crosierstllothis" } }] },
+        { "targets": [{ "actor": "uvoo llaren" }] } ] }
+    },
+    "TT_MaarGan": {
+      "10": { "targets": [{ "object": "ac_maar_gan_magic_rock" }] },
+      "20": { "targets": [{ "actor": "dremora_ttmg" }] },
+      "30": { "steps": [
+        { "targets": [{ "actor": "dremora_ttmg", "done": "dead" }] },
+        { "targets": [{ "object": "ac_maar_gan_magic_rock" }] } ] },
+      "50": { "targets": [{ "object": "ac_maar_gan_magic_rock" }] },
+      "60": { "targets": [{ "actor": "tuls valen" }] }
+    },
+    "TT_Mawia": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "delvam andarys", "done": "dead" }] },
+        { "targets": [{ "actor": "tharer rotheloth" }] } ] },
+      "50": { "targets": [{ "actor": "tharer rotheloth" }] }
+    },
+    "TT_MinistryHeathen": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "assantushansar", "done": "dead" }] },
+        { "targets": [{ "actor": "uvoo llaren" }] } ] },
+      "30, 50": { "targets": [{ "actor": "uvoo llaren" }] }
+    },
+    "TT_MountKand": {
+      "10": { "targets": [{ "place": "Mount Kand, Cavern" }] },
+      "11, 25": { "targets": [{ "actor": "atronach_frost_ttmk" }] },
+      "12, 50": { "targets": [{ "actor": "atronach_storm_ttmk" }] },
+      "13, 75": { "targets": [{ "object": "ac_mount_kand_triolith" }] },
+      "100": { "targets": [{ "actor": "tharer rotheloth", "done": { "journal": "TT_MountKand", "index": 110 } }] }
+    },
+    "TT_PilgrimsPath": { "100": { "note": "Anyone may read the book; the pilgrimage itself is TT_SevenGraces.", "targets": [] } },
+    "TT_PuzzleCanal": { "50": { "targets": [{ "object": "ac_shrine_puzzlecanal" }] } },
+    "TT_RilmsShoes": {
+      "10": { "steps": [
+        { "targets": [{ "place": "Ald Sotha", "done": { "carried": "shoes of st. rilms" } }] },
+        { "targets": [{ "actor": "endryn llethan" }] } ] }
+    },
+    "TT_SanctusShrine": {
+      "10": { "targets": [{ "actor": "endryn llethan" }] },
+      "20": { "targets": [{ "object": "ac_sanctus_shrine_triolith" }] },
+      "50, 70": { "targets": [{ "actor": "endryn llethan" }] }
+    },
+    "TT_SevenGraces": {
+      "10": { "note": "Any member of the Temple hears the report.", "steps": [
+        { "targets": [
+          { "place": "Fields of Kummu", "done": { "journal": "TT_FieldsKummu", "index": 100 } },
+          { "object": "ac_shrine_stopmoon", "done": { "journal": "TT_StopMoon", "index": 100 } },
+          { "object": "ac_shrine_palace", "done": { "journal": "TT_PalaceVivec", "index": 100 } },
+          { "place": "Vivec, Puzzle Canal", "done": { "journal": "TT_PuzzleCanal", "index": 100 } },
+          { "object": "ac_shrine_gnisis", "done": { "journal": "TT_MaskVivec", "index": 100 } },
+          { "object": "ac_shrine_koalcave", "done": { "journal": "TT_RuddyMan", "index": 100 } },
+          { "object": "furn_shrine_vivec_cure_03", "done": { "journal": "TT_Ghostgate", "index": 100 } } ] },
+        { "need": "any", "targets": [
+          { "place": "Vivec, High Fane" },
+          { "place": "Ald-ruhn, Temple" },
+          { "place": "Balmora, Temple" },
+          { "place": "Molag Mar, Temple" },
+          { "place": "Ghostgate, Temple" } ] } ] }
+    },
+    "TT_StAralor": {
+      "10": { "steps": [
+        { "targets": [{ "place": "Vivec, St. Delyn Underworks", "done": { "dead": "bjadmund" } }] },
+        { "targets": [{ "actor": "endryn llethan" }] } ] },
+      "60": { "targets": [{ "actor": "endryn llethan" }] }
+    },
+    "TT_SupplyMonk": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "sendus sathis", "done": "dead" }] },
+        { "targets": [{ "actor": "uvoo llaren" }] } ] },
+      "50": { "targets": [{ "actor": "uvoo llaren" }] }
+    },
+
+    "MT_DB_AldSotha": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "severa magia", "done": "dead" }] },
+        { "targets": [{ "actor": "eno hlaalu" }] } ] }
+    },
+    "MT_DB_Assernerairan": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "durus marius", "done": "dead" }] },
+        { "targets": [{ "actor": "eno hlaalu" }] } ] }
+    },
+    "MT_DB_Carecalmo": {
+      "10, 50": { "steps": [
+        { "targets": [{ "actor": "carecalmo", "done": "dead" }] },
+        { "targets": [{ "actor": "eno hlaalu" }] } ] }
+    },
+    "MT_DB_Contact": {
+      "10": { "targets": [{ "actor": "miun_gei" }] },
+      "50, 60, 70": { "targets": [{ "actor": "eno hlaalu" }] }
+    },
+    "MT_DB_Darys": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "movis darys", "done": "dead" }] },
+        { "targets": [{ "actor": "eno hlaalu" }] } ] },
+      "50": { "targets": [{ "actor": "eno hlaalu" }] }
+    },
+    "MT_Grandmaster": { "20": { "targets": [{ "actor": "eno hlaalu" }] } },
+    "MT_S_Fleetness": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "hrordis", "done": { "carried": "sanguinebeltfleetness" } }] },
+        { "targets": [{ "actor": "eno hlaalu" }] } ] },
+      "100": { "finishes": true }
+    },
+    "MT_S_Sublime": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "anel rethelas", "done": { "carried": "sanguineringsublimew" } }] },
+        { "targets": [{ "actor": "eno hlaalu" }] } ] },
+      "100": { "finishes": true }
+    },
+    "MT_S_BalancedArmor": { "100": { "finishes": true } },
+    "MT_S_DeepBiting": { "100": { "finishes": true } },
+    "MT_S_Denial": { "100": { "finishes": true } },
+    "MT_S_FluidEvasion": { "100": { "finishes": true } },
+    "MT_S_GlibSpeech": { "100": { "finishes": true } },
+    "MT_S_Golden": { "100": { "finishes": true } },
+    "MT_S_Green": { "100": { "finishes": true } },
+    "MT_S_Hewing": { "100": { "finishes": true } },
+    "MT_S_HornyFist": { "100": { "finishes": true } },
+    "MT_S_Impaling": { "100": { "finishes": true } },
+    "MT_S_Leaping": { "100": { "finishes": true } },
+    "MT_S_MartialCraft": { "100": { "finishes": true } },
+    "MT_S_NimbleArmor": { "100": { "finishes": true } },
+    "MT_S_Red": { "100": { "finishes": true } },
+    "MT_S_Safekeeping": { "100": { "finishes": true } },
+    "MT_S_Silver": { "100": { "finishes": true } },
+    "MT_S_Smiting": { "100": { "finishes": true } },
+    "MT_S_Stalking": { "100": { "finishes": true } },
+    "MT_S_StolidArmor": { "100": { "finishes": true } },
+    "MT_S_Sureflight": { "100": { "finishes": true } },
+    "MT_S_Swiftblade": { "100": { "finishes": true } },
+    "MT_S_Transcendent": { "100": { "finishes": true } },
+    "MT_S_Transfiguring": { "100": { "finishes": true } },
+    "MT_S_Unseen": { "100": { "finishes": true } },
+    "MT_WritBaladas": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "baladas demnevanni", "done": "dead" }] },
+        { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] } ] },
+      "80, 90": { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] }
+    },
+    "MT_WritBelvayn": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "tirer belvayn", "done": "dead" }] },
+        { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] } ] },
+      "80, 90": { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] }
+    },
+    "MT_WritBemis": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "mathyn bemis", "done": "dead" }] },
+        { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] } ] },
+      "80, 90": { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] }
+    },
+    "MT_WritBero": {
+      "10": { "steps": [
+        { "targets": [{ "place": "Vivec", "done": { "dead": "dram bero" } }] },
+        { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] } ] },
+      "80, 90": { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] }
+    },
+    "MT_WritBrilnosu": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "brilnosu llarys", "done": "dead" }] },
+        { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] } ] },
+      "80, 90": { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] }
+    },
+    "MT_WritGalasa": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "galasa uvayn", "done": "dead" }] },
+        { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] } ] },
+      "80, 90": { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] }
+    },
+    "MT_WritGuril": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "guril retheran", "done": "dead" }] },
+        { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] } ] },
+      "80, 90": { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] }
+    },
+    "MT_WritMavon": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "mavon drenim", "done": "dead" }] },
+        { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] } ] },
+      "80, 90": { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] }
+    },
+    "MT_WritNavil": {
+      "10, 75, 80, 85, 90": { "steps": [
+        { "targets": [{ "actor": "navil ienith", "done": "dead" }, { "actor": "ranes ienith", "done": "dead" }] },
+        { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] } ] }
+    },
+    "MT_WritOran": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "feruren oran", "done": "dead" }] },
+        { "targets": [{ "actor": "eno hlaalu" }] } ] },
+      "80, 90": { "targets": [{ "actor": "eno hlaalu" }] }
+    },
+    "MT_WritSadus": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "sarayn sadus", "done": "dead" }] },
+        { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] } ] },
+      "80, 90": { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] }
+    },
+    "MT_WritSaren": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "toris saren", "done": "dead" }] },
+        { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] } ] },
+      "80, 90": { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] }
+    },
+    "MT_WritTherana": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "therana", "done": "dead" }] },
+        { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] } ] },
+      "80, 90": { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] }
+    },
+    "MT_WritVarro": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "larrius varro", "done": "dead" }] },
+        { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] } ] },
+      "80, 90": { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] }
+    },
+    "MT_WritVendu": {
+      "10, 75, 80, 85, 90": { "steps": [
+        { "targets": [{ "actor": "ethal seloth", "done": "dead" }, { "actor": "idroso vendu", "done": "dead" }] },
+        { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] } ] }
+    },
+    "MT_WritYasalmibaal": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "odaishah yasalmibaal", "done": "dead" }] },
+        { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] } ] },
+      "80, 90": { "need": "any", "targets": [
+          { "place": "Vivec, Arena Hidden Area" },
+          { "place": "Ald-ruhn, Morag Tong Guildhall" },
+          { "place": "Balmora, Morag Tong Guild" },
+          { "place": "Sadrith Mora, Morag Tong Guild" } ] }
+    },
+
+    "IL_Blueprints": {
+      "10": { "targets": [{ "region": "Red Mountain Region" }], "unsure": "the plans are no item in the game, so the quest cannot be ended" }
+    },
+    "IL_Courtesy": {
+      "10": { "targets": [{ "actor": "salyn sarethi" }] },
+      "50, 70": { "targets": [{ "actor": "frald the white" }] }
+    },
+    "IL_Damsel": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "dandsa", "done": "dead" }] },
+        { "targets": [{ "actor": "radd hard-heart" }] } ] },
+      "50": { "note": "The way out of the cave.", "targets": [{ "place": "Abernanit" }] },
+      "70": { "targets": [{ "actor": "radd hard-heart" }] }
+    },
+    "IL_FalseOrdinator": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "suryn athones", "done": "dead" }] },
+        { "targets": [{ "actor": "frald the white" }] } ] }
+    },
+    "IL_GiantNetch": {
+      "10": { "steps": [
+        { "targets": [
+          { "circle": [-59000,34000,6000], "done": { "dead": "netch_betty_ilgn" } },
+          { "circle": [-59000,34000,6000], "done": { "dead": "netch_bull_ilgn" } } ] },
+        { "targets": [{ "actor": "radd hard-heart" }] } ] }
+    },
+    "IL_GnisisBlight": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "kwama queen_gnisis", "done": "dead" }] },
+        { "targets": [{ "actor": "general darius" }] } ] },
+      "50": { "targets": [{ "actor": "general darius" }] }
+    },
+    "IL_Grandmaster": { "10": { "targets": [{ "place": "Vivec, Arena Pit" }] } },
+    "IL_KnightShield": {
+      "10": { "steps": [
+        { "targets": [{ "place": "Ebonheart, Imperial Commission", "done": { "carried": "lords_cuirass_unique" } }] },
+        { "targets": [{ "actor": "varus vatinius" }] } ] },
+      "30, 40": { "steps": [
+        { "targets": [{ "actor": "furius acilius", "done": { "carried": "lords_cuirass_unique" } }] },
+        { "targets": [{ "actor": "varus vatinius" }] } ] },
+      "50": { "targets": [{ "actor": "varus vatinius" }] },
+      "60": { "note": "Told only that it is near Sadrith Mora.", "steps": [
+        { "targets": [{ "circle": [142000,30000,14000], "done": { "carried": "claymore_chrysamere_unique" } }] },
+        { "targets": [{ "actor": "varus vatinius" }] } ] },
+      "80": { "steps": [
+        { "targets": [{ "actor": "draramu hloran", "done": { "carried": "claymore_chrysamere_unique" } }] },
+        { "targets": [{ "actor": "varus vatinius" }] } ] }
+    },
+    "IL_MaidenToken": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "varona nelas", "done": [{ "carried": "expensive_glove_left_ilmeni" }, "dead"] }] },
+        { "targets": [{ "actor": "imsin the dreamer" }] } ] },
+      "50": { "need": "any", "targets": [{ "actor": "ilmeni dren" }, { "actor": "imsin the dreamer" }] },
+      "70": { "targets": [{ "actor": "imsin the dreamer" }] }
+    },
+    "IL_Necromancer": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "sorkvild the raven", "done": "dead" }] },
+        { "targets": [{ "actor": "radd hard-heart" }] } ] }
+    },
+    "IL_ProtectEntius": {
+      "10": { "targets": [{ "place": "Vivec" }] },
+      "40": { "targets": [{ "actor": "saprius entius" }] },
+      "50": { "targets": [{ "place": "Ebonheart, Hawkmoth Legion Garrison" }] },
+      "70": { "targets": [{ "actor": "frald the white" }] }
+    },
+    "IL_RescueHermit": {
+      "10": { "targets": [{ "place": "Erabenimsun Camp" }] },
+      "20": { "targets": [{ "actor": "assaba-bentus" }] },
+      "25, 30": { "targets": [{ "actor": "zennammu" }] },
+      "50": { "steps": [
+        { "targets": [{ "actor": "jocien ancois", "done": "spoken" }] },
+        { "targets": [{ "actor": "radd hard-heart" }] } ] },
+      "70": { "targets": [{ "actor": "radd hard-heart" }] }
+    },
+    "IL_RescueKnight": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "joncis dalomax", "done": "dead" }] },
+        { "targets": [{ "actor": "imsin the dreamer" }] } ] },
+      "50": { "targets": [{ "actor": "imsin the dreamer" }] }
+    },
+    "IL_RescuePilgrim": {
+      "10": { "steps": [
+        { "targets": [{ "circle": [-86000,121000,8000], "done": { "dead": "madura seran" } }] },
+        { "targets": [{ "actor": "general darius" }] } ] },
+      "40": { "targets": [{ "actor": "madura seran" }] },
+      "50": { "targets": [{ "place": "Ald Velothi, Outpost" }] },
+      "70": { "targets": [{ "actor": "general darius" }] }
+    },
+    "IL_RescueRagash": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "baladas demnevanni", "done": ["dead", { "dead": "ragash gra-shuzgub" }] }] },
+        { "targets": [{ "actor": "ragash gra-shuzgub", "done": "dead" }] },
+        { "targets": [{ "actor": "general darius" }] } ] },
+      "40": { "steps": [
+        { "targets": [{ "actor": "ragash gra-shuzgub", "done": "dead" }] },
+        { "targets": [{ "actor": "general darius" }] } ] },
+      "50": { "note": "The way out of the tower.", "targets": [{ "place": "Gnisis, Arvs-Drelen" }] },
+      "70": { "targets": [{ "actor": "general darius" }] }
+    },
+    "IL_ScrapMetal": {
+      "10": { "steps": [
+        { "targets": [{ "place": "Arkngthand", "done": { "carried": "ingred_scrap_metal_01" } }] },
+        { "targets": [{ "actor": "radd hard-heart" }] } ] }
+    },
+    "IL_Smuggler": {
+      "10": { "steps": [
+        { "targets": [{ "place": "Ald-ruhn, Drinar Varyon's House", "done": [{ "carried": "misc_dwrv_artifact_ils" }, { "dead": "drinar varyon" }] }] },
+        { "targets": [{ "actor": "imsin the dreamer" }] } ] }
+    },
+    "IL_TalosTreason": {
+      "10, 30": { "steps": [
+        { "targets": [{ "place": "Gnisis, Barracks", "done": { "carried": "bk_talostreason" } }] },
+        { "targets": [{ "actor": "general darius" }] } ] },
+      "20": { "steps": [
+        { "targets": [{ "actor": "arius rulician", "done": [{ "journal": "IL_TalosTreason", "index": 30 }, { "carried": "bk_talostreason" }] }] },
+        { "targets": [{ "actor": "general darius" }] } ] },
+      "50": { "steps": [
+        { "targets": [{ "actor": "arius rulician", "done": "dead" }, { "actor": "oritius maro", "done": "dead" }] },
+        { "targets": [{ "actor": "general darius" }] } ] }
+    },
+    "IL_TraitorWarrior": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "honthjolf", "done": "dead" }] },
+        { "targets": [{ "actor": "frald the white" }] } ] }
+    },
+    "IL_WidowLand": {
+      "10, 30": { "targets": [{ "actor": "widow vabdas" }] },
+      "40": { "targets": [{ "place": "Gnisis, Eggmine" }] },
+      "50": { "steps": [
+        { "targets": [{ "object": "lugrub's axe", "done": "carried" }] },
+        { "targets": [{ "actor": "general darius" }] } ] },
+      "70": { "steps": [
+        { "targets": [{ "actor": "lugrub gro-ogdum", "done": "dead" }] },
+        { "targets": [{ "actor": "general darius" }] } ] }
+    },
+
+    "IC_8_Nord_alms": {
+      "1": { "note": "What was collected cannot be told from the player's own gold.", "need": "any", "targets": [{ "place": "Ebonheart, Skyrim Mission" }, { "actor": "iulus truptor" }] }
+    },
+    "IC_guide": { "1, 2": { "targets": [] } },
+
+    "VA_Rimintil": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "rimintil", "done": "dead" }] },
+        { "targets": [{ "actor": "raven omayn" }] } ] }
+    },
+    "VA_Shashev": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "shashev", "done": { "carried": "key_shashev" } }] },
+        { "targets": [{ "actor": "sirilonwe" }] } ] }
+    },
+    "VA_VampAmulet": {
+      "10, 20": { "note": "Where to find the goods she wants is not said.", "targets": [{ "actor": "volrina quarra" }] }
+    },
+    "VA_VampBlood": {
+      "10": { "targets": [{ "actor": "raxle berne" }] },
+      "20": { "steps": [
+        { "targets": [{ "place": "Druscashti", "done": { "carried": "p_quarrablood_unique" } }] },
+        { "targets": [{ "actor": "raxle berne" }] } ] }
+    },
+    "VA_VampBlood2": {
+      "10": { "steps": [
+        { "targets": [{ "place": "Druscashti", "done": { "carried": "p_quarrablood_unique" } }] },
+        { "targets": [{ "actor": "raven omayn" }] } ] },
+      "15": { "steps": [
+        { "targets": [{ "actor": "raxle berne", "done": { "carried": "p_quarrablood_unique" } }] },
+        { "targets": [{ "actor": "raven omayn" }] } ] }
+    },
+    "VA_VampChild": {
+      "10, 20": { "targets": [{ "actor": "dhaunayne aundae" }] },
+      "30, 65, 66": { "targets": [{ "place": "Sadrith Mora" }] },
+      "50": { "targets": [{ "place": "Sadrith Mora, Gateway Inn" }] },
+      "60": { "targets": [{ "actor": "tusamircil" }] },
+      "70, 80": { "targets": [{ "actor": "sinyaramen" }] },
+      "90": { "targets": [{ "actor": "dhaunayne aundae" }] },
+      "100": { "steps": [
+        { "targets": [{ "actor": "kjeld", "done": "dead" }] },
+        { "targets": [{ "actor": "dhaunayne aundae" }] } ] }
+    },
+    "VA_VampCountess": {
+      "10": { "targets": [{ "actor": "raxle berne" }] },
+      "20": { "steps": [
+        { "targets": [{ "actor": "merta", "done": "dead" }] },
+        { "targets": [{ "actor": "raxle berne" }] } ] },
+      "40": { "targets": [{ "actor": "raxle berne" }] }
+    },
+    "VA_VampCult": {
+      "10": { "targets": [{ "actor": "volrina quarra" }] },
+      "20, 40": { "targets": [{ "place": "Gnisis" }] },
+      "50": { "need": "any", "targets": [{ "place": "Ginith Ancestral Tomb" }, { "place": "Rethandus Ancestral Tomb" }] },
+      "60": { "targets": [{ "circle": [-84000,105000,18000] }] },
+      "70, 80": { "steps": [
+        { "targets": [{ "actor": "irarak", "done": "dead" }] },
+        { "targets": [{ "actor": "volrina quarra" }] } ] },
+      "110": { "targets": [{ "actor": "volrina quarra" }] }
+    },
+    "VA_VampCurse": {
+      "10, 20, 30, 40, 60, 70": { "targets": [{ "actor": "mastrius" }] },
+      "55": { "steps": [
+        { "targets": [{ "place": "Bthuand", "done": { "carried": "spell_breaker_unique" } }] },
+        { "targets": [{ "actor": "mastrius" }] } ] },
+      "80": { "note": "He only fights now.", "finishes": true },
+      "90": { "note": "The entry that would end it is never written.", "targets": [{ "actor": "mastrius", "done": "dead" }], "finishes": true }
+    },
+    "VA_VampDust": { "10": { "targets": [{ "actor": "sirilonwe" }] } },
+    "VA_VampHunter": {
+      "10": { "targets": [{ "actor": "dhaunayne aundae" }] },
+      "20, 40, 50": { "steps": [
+        { "targets": [{ "place": "Ald-ruhn", "done": { "dead": "ano vando" } }] },
+        { "targets": [{ "actor": "dhaunayne aundae" }] } ] },
+      "60, 70": { "targets": [{ "actor": "dhaunayne aundae" }] }
+    },
+    "VA_VampMarara": { "10, 20, 30": { "targets": [{ "actor": "marara", "done": "dead" }] } },
+    "VA_VampRich": {
+      "20, 70": { "targets": [{ "actor": "fathasa llethri" }] },
+      "30, 50, 60, 65": { "targets": [{ "actor": "sanvyn llethri" }] },
+      "40": { "note": "Declined.", "targets": [] }
+    },
+
+    "DA_Azura": {
+      "10": { "steps": [
+        { "targets": [{ "circle": [29000,197000,8000], "done": { "dead": "golden saint_staada" } }] },
+        { "targets": [{ "actor": "golden saint_staada", "done": { "carried": "sheogorath's signet ring" } }] },
+        { "targets": [{ "object": "active_dae_azura" }] } ] },
+      "20": { "steps": [
+        { "targets": [{ "actor": "golden saint_staada", "done": { "carried": "sheogorath's signet ring" } }] },
+        { "targets": [{ "object": "active_dae_azura" }] } ] },
+      "25": { "note": "The wager is lost; no more can come of it.", "finishes": true }
+    },
+    "DA_Boethiah": {
+      "10": { "targets": [{ "circle": [-60000,-32000,14000] }] },
+      "20": { "targets": [{ "object": "active_dae_b_bo_head" }] },
+      "30": { "targets": [{ "place": "Caldera" }] },
+      "40, 45": { "targets": [{ "actor": "duma gro-lag" }] },
+      "50": { "note": "Where the book is to be found is not said.", "targets": [{ "actor": "duma gro-lag" }] },
+      "60": { "note": "Some weeks have to pass.", "targets": [] },
+      "61": { "targets": [{ "place": "Khartag Point" }] }
+    },
+    "DA_Malacath": {
+      "10": { "targets": [], "unsure": "nothing says where the name can be asked about; the people of Vivec know it" },
+      "20": { "steps": [
+        { "targets": [{ "place": "Vivec", "done": { "dead": "farvyn oreyn" } }] },
+        { "targets": [{ "object": "active_dae_malacath" }] } ] },
+      "30": { "steps": [
+        { "targets": [{ "place": "Gnaar Mok", "done": { "dead": "farvyn oreyn" } }] },
+        { "targets": [{ "object": "active_dae_malacath" }] } ] },
+      "40": { "steps": [
+        { "targets": [{ "circle": [-65000,24000,8000], "done": { "dead": "farvyn oreyn" } }] },
+        { "targets": [{ "object": "active_dae_malacath" }] } ] },
+      "50": { "steps": [
+        { "targets": [{ "actor": "farvyn oreyn", "done": "dead" }] },
+        { "targets": [{ "object": "active_dae_malacath" }] } ] },
+      "60": { "targets": [{ "object": "active_dae_malacath" }] }
+    },
+    "DA_Mehrunes": {
+      "10, 25, 30": { "targets": [{ "object": "active_dae_mehrunes" }] },
+      "20": { "steps": [
+        { "targets": [{ "place": "Alas Ancestral Tomb", "done": { "carried": "rusty_dagger_unique" } }] },
+        { "targets": [{ "object": "active_dae_mehrunes" }] } ] }
+    },
+    "DA_Mephala": {
+      "10": { "targets": [{ "actor": "taros dral" }] },
+      "30": { "note": "Declined; it is not offered again.", "finishes": true },
+      "40": { "targets": [{ "object": "active_cauldron_balyn" }] },
+      "50": { "targets": [{ "object": "active_velothi_altar_mephala" }] },
+      "55": { "note": "The priest wants no more help.", "finishes": true }
+    },
+    "DA_MolagBal": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "daedroth_menta_unique", "done": "dead" }] },
+        { "targets": [{ "object": "active_dae_molagbal" }] } ] },
+      "20": { "targets": [{ "object": "active_dae_molagbal" }] }
+    },
+    "DA_Sheogorath": {
+      "10": { "targets": [{ "place": "Dagon Fel" }] },
+      "20": { "steps": [
+        { "targets": [{ "circle": [-14000,200000,9000], "done": { "carried": "fork_horripilation_unique" } }] },
+        { "targets": [{ "circle": [0,201000,16000], "done": { "dead": "netch_giant_unique" } }] },
+        { "targets": [{ "object": "active_dae_sheogorath" }] } ] },
+      "30": { "targets": [{ "actor": "big head" }] },
+      "40": { "steps": [
+        { "targets": [{ "place": "Big Head's Shack", "done": { "carried": "fork_horripilation_unique" } }] },
+        { "targets": [{ "circle": [8000,201000,9000], "done": { "dead": "netch_giant_unique" } }] },
+        { "targets": [{ "object": "active_dae_sheogorath" }] } ] },
+      "50": { "steps": [
+        { "targets": [{ "place": "Big Head's Shack", "done": { "carried": "fork_horripilation_unique" } }] },
+        { "targets": [{ "circle": [0,201000,16000], "done": { "dead": "netch_giant_unique" } }] },
+        { "targets": [{ "object": "active_dae_sheogorath" }] } ] },
+      "60": { "targets": [{ "object": "active_dae_sheogorath" }] }
+    },
+
+    "EB_Actor": {
+      "20, 70": { "targets": [{ "actor": "miun_gei" }] },
+      "30": { "targets": [{ "actor": "marcel maurard" }] },
+      "35": { "note": "Declined.", "targets": [] },
+      "40": { "targets": [{ "place": "Vivec" }] },
+      "50, 55": { "targets": [{ "actor": "crassius curio" }] },
+      "60": { "targets": [{ "actor": "marcel maurard" }] }
+    },
+    "EB_Bone": {
+      "15, 40, 50": { "targets": [{ "actor": "balen andrano" }] },
+      "20": { "steps": [
+        { "targets": [{ "object": "com_chest_02_jeanne_u", "done": { "given": "misc_dwarfbone_unique" } }] },
+        { "targets": [{ "actor": "balen andrano" }] } ] },
+      "30": { "note": "Declined; it is not offered again.", "finishes": true },
+      "55": { "note": "Nobody asks after it once the trader has complained.", "finishes": true },
+      "80": { "targets": [{ "place": "Vivec, Jeanne: Trader" }] },
+      "90, 100": { "targets": [{ "actor": "jeanne" }] }
+    },
+    "EB_Clients": {
+      "10, 20": { "targets": [{ "actor": "bolrin" }] },
+      "30": { "steps": [
+        { "targets": [{ "place": "Vivec, Telvanni Enchanter", "done": { "carried": "bk_clientlist" } }] },
+        { "targets": [{ "actor": "bolrin" }] } ] }
+    },
+    "EB_DeadMen": {
+      "10, 20": { "targets": [{ "actor": "moroni uvelas" }] },
+      "30": { "steps": [
+        { "targets": [{ "place": "Vivec, St. Olms Underworks", "done": { "dead": "corprus_stalker_danar" } }] },
+        { "targets": [{ "actor": "moroni uvelas" }] } ] },
+      "40": { "note": "Declined.", "targets": [] },
+      "50": { "steps": [
+        { "targets": [{ "actor": "corprus_stalker_danar", "done": { "carried": "common_ring_danar" } }] },
+        { "targets": [{ "actor": "moroni uvelas" }] } ] }
+    },
+    "EB_Deed": {
+      "15, 20": { "targets": [{ "actor": "alusaron" }] },
+      "30": { "steps": [
+        { "targets": [{ "place": "Vivec, Ralen Tilvur: Smith", "done": { "carried": "bk_contract_ralen" } }] },
+        { "targets": [{ "actor": "alusaron" }] } ] }
+    },
+    "EB_Express": {
+      "10, 40": { "targets": [{ "actor": "llaalam dredil" }] },
+      "20": { "targets": [{ "actor": "j'zhirr" }] },
+      "30": { "note": "Declined; it is not offered again.", "finishes": true }
+    },
+    "EB_False": {
+      "10, 56": { "targets": [{ "actor": "aurane frernis" }] },
+      "20": { "targets": [{ "actor": "domalen" }] },
+      "30": { "need": "any", "targets": [{ "actor": "galuro belan" }, { "actor": "aurane frernis" }] },
+      "50": { "targets": [{ "actor": "galuro belan" }] }
+    },
+    "EB_Invisible": {
+      "10, 20": { "targets": [{ "actor": "cassius olcinius" }] },
+      "30, 50": { "targets": [{ "actor": "fevyn ralen" }] },
+      "40": { "note": "Declined.", "targets": [] },
+      "60, 80": { "need": "any", "targets": [{ "actor": "fevyn ralen" }, { "actor": "lucretinaus olcinius" }] },
+      "70, 100": { "targets": [{ "actor": "lucretinaus olcinius" }] },
+      "90": { "targets": [{ "actor": "fevyn ralen" }] }
+    },
+    "EB_Pest": {
+      "10, 20, 35": { "targets": [{ "actor": "audenian valius" }] },
+      "25": { "steps": [
+        { "targets": [{ "place": "Vivec, Telvanni Enchanter", "done": { "dead": "rat_telvanni_unique_2", "count": 2 } }] },
+        { "targets": [{ "actor": "audenian valius" }] } ] },
+      "26": { "note": "Declined.", "targets": [] },
+      "30": { "steps": [
+        { "targets": [{ "place": "Vivec, Telvanni Underworks", "done": { "dead": "rat_telvanni_unique", "count": 10 } }] },
+        { "targets": [{ "actor": "audenian valius" }] } ] }
+    },
+    "EB_Shipment": {
+      "10": { "targets": [{ "actor": "alarvyne indalas" }] },
+      "20": { "steps": [
+        { "targets": [
+          { "place": "Chun-Ook", "done": { "carried": "misc_lw_bowl", "count": 5 } },
+          { "place": "Chun-Ook", "done": { "carried": "misc_lw_cup", "count": 5 } } ] },
+        { "targets": [{ "actor": "alarvyne indalas" }] } ] },
+      "35": { "need": "any", "targets": [{ "actor": "alarvyne indalas" }, { "actor": "bolrin" }] }
+    },
+    "EB_TradeSpy": {
+      "10, 20": { "targets": [{ "actor": "mevure hlen" }] },
+      "30": { "steps": [
+        { "targets": [{ "place": "Ebonheart, East Empire Company Hall", "done": { "carried": "bk_letterfromllaalam2" } }] },
+        { "targets": [{ "actor": "mevure hlen" }] } ] }
+    },
+    "EB_Unrequited": {
+      "10, 40, 50, 60, 80, 90, 95": { "targets": [{ "actor": "gadayn andarys" }] },
+      "20, 70": { "targets": [{ "actor": "eraldil" }] },
+      "30": { "note": "Declined.", "targets": [] }
+    },
+
+    "Town_Ald_Bevene": {
+      "1": { "steps": [
+        { "targets": [{ "actor": "ienas sarandas", "done": { "carried": "sarandas_amulet" } }] },
+        { "targets": [{ "actor": "bevene releth" }] } ] }
+    },
+    "Town_Ald_Bivale": {
+      "1": { "steps": [
+        { "targets": [
+          { "actor": "ienas sarandas", "done": { "carried": "sarandas_pants_2" } },
+          { "actor": "ienas sarandas", "done": { "carried": "sarandas_shirt_2" } } ] },
+        { "targets": [{ "actor": "bivale teneran" }] } ] }
+    },
+    "Town_Ald_Daynes": {
+      "1": { "steps": [
+        { "targets": [
+          { "actor": "ienas sarandas", "done": { "carried": "sarandas_ring_1" } },
+          { "actor": "ienas sarandas", "done": { "carried": "sarandas_ring_2" } } ] },
+        { "targets": [{ "actor": "daynes redothril" }] } ] }
+    },
+    "Town_Ald_Llethri": {
+      "1": { "steps": [
+        { "targets": [{ "actor": "ienas sarandas", "done": { "carried": "sarandas_shoes_2" } }] },
+        { "targets": [{ "actor": "llether vari" }] } ] }
+    },
+    "Town_Ald_Tiras": {
+      "1": { "steps": [
+        { "targets": [{ "actor": "ienas sarandas", "done": { "carried": "sarandas_belt" } }] },
+        { "targets": [{ "actor": "tiras sadus" }] } ] }
+    },
+    "Town_Aldruhn": {
+      "35, 40": { "targets": [{ "actor": "ienas sarandas" }] },
+      "45": { "targets": [
+          { "actor": "bevene releth", "done": { "journal": "Town_Ald_Bevene", "index": 3 } },
+          { "actor": "bivale teneran", "done": { "journal": "Town_Ald_Bivale", "index": 3 } },
+          { "actor": "daynes redothril", "done": { "journal": "Town_Ald_Daynes", "index": 3 } },
+          { "actor": "llether vari", "done": { "journal": "Town_Ald_Llethri", "index": 3 } },
+          { "actor": "tiras sadus", "done": { "journal": "Town_Ald_Tiras", "index": 3 } } ], "finishes": true }
+    },
+    "town_ald_ienas": { "1": { "targets": [] } },
+    "town_Sadrith": {
+      "1": { "targets": [{ "place": "Sadrith Mora, Gateway Inn" }] },
+      "5, 35": { "targets": [{ "actor": "angaredhel" }] },
+      "6": { "need": "any", "targets": [{ "place": "Sadrith Mora, Gateway Inn: South Wing" }, { "actor": "arara uvulas" }] },
+      "8": { "targets": [{ "actor": "arara uvulas" }] },
+      "10": { "targets": [{ "place": "Sadrith Mora" }] },
+      "15, 20, 30": { "steps": [
+        { "targets": [{ "actor": "uleni heleran", "done": ["dead", { "journal": "town_Sadrith", "index": 35 }] }] },
+        { "targets": [{ "actor": "angaredhel" }] } ] }
+    },
+    "town_sadrith_expert": {
+      "1": { "note": "Part of town_Sadrith.", "targets": [{ "actor": "uleni heleran", "done": ["dead", { "journal": "town_Sadrith", "index": 35 }] }], "finishes": true }
+    },
+    "town_Tel_Vos": {
+      "10": { "steps": [
+        { "targets": [
+          { "place": "Zainab Camp", "done": [{ "journal": "town_Tel_Vos_she", "index": 1 }, { "journal": "town_Tel_Vos_wise", "index": 1 }] } ] },
+        { "targets": [{ "actor": "turedus talanian" }] } ] }
+    },
+    "town_Tel_Vos_ashur": { "1, 5": { "targets": [] } },
+    "town_Tel_Vos_he": { "1": { "targets": [] } },
+    "town_Tel_Vos_she": { "1": { "targets": [] } },
+    "town_Tel_Vos_wise": { "1": { "targets": [] } },
+    "town_Vivec": {
+      "1, 5": { "targets": [{ "place": "Vivec, Office of the Watch" }] },
+      "10, 15, 20": { "steps": [
+        { "targets": [{ "place": "Vivec", "done": { "dead": "dreamer prophet" } }] },
+        { "targets": [{ "actor": "elam andas" }] } ] },
+      "25": { "steps": [
+        { "targets": [{ "place": "Vivec, Foreign Quarter Underworks", "done": { "dead": "dreamer prophet" } }] },
+        { "targets": [{ "actor": "elam andas" }] } ] }
+    },
+    "town_balmora": {
+      "1, 3, 5, 10, 15": { "targets": [{ "actor": "larrius varro" }] },
+      "20": { "steps": [
+        { "targets": [
+          { "place": "Balmora", "done": { "dead": "vadusa sathryon" } },
+          { "place": "Balmora", "done": { "dead": "marasa aren" } },
+          { "place": "Balmora", "done": { "dead": "madrale thirith" } },
+          { "place": "Balmora", "done": { "dead": "sovor trandel" } },
+          { "place": "Balmora", "done": { "dead": "thanelen velas" } } ] },
+        { "targets": [{ "actor": "larrius varro" }] } ] },
+      "27": { "steps": [
+        { "targets": [
+          { "place": "Balmora, Council Club", "done": { "dead": "vadusa sathryon" } },
+          { "place": "Balmora, Council Club", "done": { "dead": "marasa aren" } },
+          { "place": "Balmora, Council Club", "done": { "dead": "madrale thirith" } },
+          { "place": "Balmora, Council Club", "done": { "dead": "sovor trandel" } },
+          { "place": "Balmora, Council Club", "done": { "dead": "thanelen velas" } } ] },
+        { "targets": [{ "actor": "larrius varro" }] } ] },
+      "29": { "steps": [
+        { "targets": [
+          { "actor": "vadusa sathryon", "done": "dead" },
+          { "actor": "marasa aren", "done": "dead" },
+          { "actor": "madrale thirith", "done": "dead" },
+          { "actor": "sovor trandel", "done": "dead" },
+          { "actor": "thanelen velas", "done": "dead" } ] },
+        { "targets": [{ "actor": "larrius varro" }] } ] }
+    },
+
+    "MS_Adulterer": {
+      "10": { "note": "He is only there at night.", "steps": [
+        { "targets": [{ "actor": "taren andoren", "done": [{ "journal": "MS_Adulterer", "index": 20 }, "dead"] }] },
+        { "targets": [{ "actor": "deldrise andoren" }] } ] },
+      "20, 30, 110, 120, 130": { "targets": [{ "actor": "deldrise andoren" }] },
+      "100": { "note": "Declined; it is not offered again.", "finishes": true }
+    },
+    "MS_Apologies": {
+      "1, 10": { "targets": [{ "actor": "tarer braryn" }] },
+      "5": { "steps": [
+        { "targets": [{ "actor": "trebonius artorius", "done": "dead" }] },
+        { "targets": [{ "actor": "tarer braryn" }] } ] },
+      "7": { "note": "Declined; it is not offered again.", "finishes": true }
+    },
+    "MS_ArenimTomb": { "10, 50": { "note": "The key and the amulet are left to the search.", "targets": [{ "actor": "satyana" }] } },
+    "MS_Armor_Crafter": { "1": { "targets": [] } },
+    "MS_BadPets": { "100, 110, 150": { "targets": [] } },
+    "MS_BarbarianBook": {
+      "10": { "targets": [{ "actor": "thrud" }] },
+      "20": { "targets": [{ "place": "Old Mournhold: Residential Sewers" }] },
+      "30, 40": { "targets": [{ "actor": "drathas nerus" }] },
+      "100": { "note": "Declined.", "targets": [] },
+      "110": { "targets": [{ "actor": "thrud", "done": { "journal": "MS_BarbarianBook", "index": 200 } }] }
+    },
+    "MS_BarbarianBook_B": { "1": { "targets": [{ "actor": "dilborn" }] } },
+    "MS_BattleBots1": {
+      "1, 10, 20": { "note": "The goods he wants are left to the search.", "targets": [{ "actor": "ignatius_flaccus" }] }
+    },
+    "MS_BattleBots2": {
+      "1": { "targets": [{ "place": "Mournhold, Ignatius Flaccus' House" }] },
+      "10": { "targets": [{ "actor": "ignatius_flaccus2" }] }
+    },
+    "MS_BlackDart": {
+      "1, 5, 10, 15": { "targets": [{ "actor": "narisa adus" }] },
+      "20": { "steps": [
+        { "targets": [{ "place": "Old Mournhold: Temple Sewers", "done": { "journal": "MS_BlackDart", "index": 25 } }] },
+        { "targets": [{ "actor": "narisa adus" }] } ] },
+      "25, 30, 35": { "steps": [
+        { "targets": [
+          { "place": "Old Mournhold: Temple Sewers West", "done": { "dead": "black dart adren" } },
+          { "place": "Old Mournhold: Temple Sewers West", "done": { "dead": "black dart gilur" } },
+          { "place": "Old Mournhold: Temple Sewers West", "done": { "dead": "black dart malar" } },
+          { "place": "Old Mournhold: Temple Sewers West", "done": { "dead": "black dart urvyn" } } ] },
+        { "targets": [{ "actor": "narisa adus" }] } ] }
+    },
+    "MS_BlackDart_B": { "1": { "targets": [] } },
+    "MS_Bouncer": {
+      "10": { "targets": [{ "place": "Mournhold, The Winged Guar" }] },
+      "20, 30, 40": { "targets": [{ "actor": "hession" }] },
+      "200": { "targets": [] }
+    },
+    "MS_Bouncer_Galms": { "50": { "targets": [] } },
+    "MS_ClutterCollector": {
+      "1, 10, 20, 30, 40": { "note": "The clutter lies all over the island.", "targets": [{ "actor": "detritus caria" }] }
+    },
+    "MS_CrimsonPlague": {
+      "10, 30, 40, 49, 60, 69": { "targets": [{ "actor": "nerile andaren" }] },
+      "20": { "steps": [
+        { "targets": [{ "actor": "geon auline", "done": "dead" }] },
+        { "targets": [{ "actor": "nerile andaren" }] } ] },
+      "50": { "steps": [
+        { "targets": [{ "actor": "athelyn malas", "done": "dead" }] },
+        { "targets": [{ "actor": "nerile andaren" }] } ] },
+      "80": { "targets": [{ "place": "Mournhold Temple: Basement" }] },
+      "100": { "targets": [{ "actor": "nerile andaren" }] },
+      "105, 110, 120": { "targets": [{ "actor": "shunari eye-fly" }] },
+      "130": { "targets": [{ "place": "Old Mournhold: Gedna Relvel's Tomb" }] },
+      "140": { "steps": [
+        { "targets": [{ "actor": "lich_relvel", "done": "dead" }] },
+        { "targets": [{ "actor": "nerile andaren" }] } ] },
+      "150": { "need": "any", "targets": [{ "actor": "shunari eye-fly" }, { "actor": "nerile andaren" }] },
+      "160": { "targets": [{ "actor": "nerile andaren" }] }
+    },
+    "MS_EstateSale": {
+      "10, 30, 40, 50": { "targets": [{ "actor": "geon auline" }] },
+      "20, 23, 25, 35": { "steps": [
+        { "targets": [{ "place": "Mournhold, Thendas Manor", "done": { "carried": "silver dagger_droth_unique" } }] },
+        { "targets": [{ "actor": "geon auline" }] } ] },
+      "80": { "targets": [] }
+    },
+    "MS_FargothRing": { "10": { "note": "Who has the ring is only a guess of his.", "targets": [{ "actor": "fargoth" }] } },
+    "MS_Gold_kanet_flower": {
+      "1": { "targets": [{ "actor": "aurane frernis" }] },
+      "5": { "steps": [
+        { "targets": [{ "circle": [59000,-73000,6000], "done": { "carried": "ingred_gold_kanet_unique", "count": 5 } }] },
+        { "targets": [{ "actor": "aurane frernis" }] } ] }
+    },
+    "MS_Hannat": {
+      "1": { "note": "The way out of the cave.", "targets": [{ "place": "Mamaea" }] },
+      "50, 60": { "targets": [{ "actor": "hassour zainsubani" }] }
+    },
+    "MS_HatandSkirt": { "1": { "targets": [{ "actor": "ingwold" }] } },
+    "MS_HentusPants": {
+      "10": { "targets": [{ "actor": "hainab lasamsi" }] },
+      "50": { "targets": [{ "actor": "hentus yansurnummu" }] }
+    },
+    "MS_HolyElf": {
+      "10, 30": { "targets": [{ "actor": "high_pockets" }] },
+      "20": { "targets": [{ "actor": "holmar" }] },
+      "160": { "targets": [{ "actor": "high_pockets", "done": { "journal": "MS_HolyElf", "index": 200 } }] }
+    },
+    "MS_JobHunt": {
+      "1": { "targets": [] },
+      "10": { "targets": [{ "place": "Mournhold" }] },
+      "20": { "targets": [{ "actor": "therdon2" }] }
+    },
+    "MS_Lookout": {
+      "10, 40": { "targets": [{ "actor": "hrisskar flat-foot" }] },
+      "20": { "note": "At night, from the lighthouse. The hiding place is left to the watcher.", "targets": [{ "place": "Seyda Neen" }] }
+    },
+    "MS_MatchMaker": {
+      "10, 20, 30, 50": { "note": "Who would suit whom is left to the player.", "targets": [{ "place": "Mournhold" }] },
+      "60": { "targets": [{ "actor": "fons beren" }] },
+      "70": { "targets": [{ "actor": "sunel hlas" }] },
+      "80": { "targets": [{ "actor": "goval ralen" }] },
+      "90, 100, 110, 118": { "targets": [{ "actor": "marena gilnith" }] }
+    },
+    "MS_Museum": { "10": { "targets": [] } },
+    "MS_Natural": { "10, 15, 20, 25": { "targets": [] } },
+    "MS_Nord_burial": {
+      "1": { "targets": [{ "circle": [102000,-91000,14000], "done": { "carried": "stormkiss" } }], "finishes": true }
+    },
+    "MS_Nuccius": { "1": { "targets": [{ "actor": "vodunius nuccius" }] } },
+    "MS_Performers": {
+      "10, 20, 50": { "targets": [{ "actor": "meryn othralas" }] },
+      "30": { "targets": [{ "object": "script_playscript" }] }
+    },
+    "MS_Piernette": {
+      "1": { "note": "The bowl names its owner but no address.", "targets": [] },
+      "10": { "targets": [{ "actor": "piernette beluelle" }] },
+      "90": { "note": "Kept.", "targets": [] }
+    },
+    "MS_RaGruzgob": {
+      "10": { "targets": [] },
+      "30": { "finishes": true }
+    },
+    "MS_ScrollSales": {
+      "10, 20, 40, 50": { "targets": [{ "actor": "ten-tongues_weerhat" }] },
+      "30, 35": { "steps": [
+        { "targets": [{ "place": "Old Mournhold: Bazaar Sewers", "done": [{ "journal": "MS_ScrollSales", "index": 40 }, { "dead": "ahnia" }] }] },
+        { "targets": [{ "actor": "ten-tongues_weerhat" }] } ] },
+      "60": { "targets": [{ "actor": "elbert nermarc" }] }
+    },
+    "MS_Summoner": {
+      "1": { "note": "The one who can tell more speaks up by himself.", "targets": [] },
+      "10": { "targets": [{ "place": "Mournhold, Velas Manor" }] },
+      "20": { "targets": [{ "actor": "gavis velas", "done": "dead" }] }
+    },
+    "MS_Thief": {
+      "10, 40": { "targets": [{ "place": "Mournhold, Sadri Manor" }] },
+      "20": { "targets": [{ "actor": "elbert nermarc" }] },
+      "30, 80": { "targets": [{ "actor": "alvan llarys" }] },
+      "50": { "targets": [{ "place": "Old Mournhold: Forgotten Sewer" }] },
+      "60": { "need": "any", "targets": [{ "place": "Mournhold, Sadri Manor" }, { "place": "Old Mournhold: Forgotten Sewer" }] }
+    },
+    "MS_Trerayna_bounty": {
+      "1": { "steps": [
+        { "targets": [{ "actor": "trerayna dalen", "done": "dead" }] },
+        { "targets": [{ "actor": "mollimo of cloudrest" }] } ] }
+    },
+    "MS_Umbra": {
+      "10": { "targets": [{ "circle": [61000,-51000,7000] }] },
+      "20, 30": { "targets": [{ "actor": "umbra" }] },
+      "40": { "note": "The entry that would end it is never written.", "targets": [{ "actor": "umbra", "done": "dead" }], "finishes": true }
+    },
+    "MS_VampireCure": {
+      "10": { "targets": [], "unsure": "the notes only name the Daedra lord, not which of the shrines" },
+      "20": { "targets": [{ "object": "active_dae_molagbal2" }] },
+      "30": { "steps": [
+        { "targets": [{ "actor": "winged twilight_grunda_", "done": "dead" }, { "actor": "atronach_frost_gwai_uni", "done": "dead" }] },
+        { "targets": [{ "object": "active_dae_molagbal2" }] } ] },
+      "40": { "targets": [{ "object": "active_dae_molagbal2" }] }
+    },
+    "MS_VassirDidanat": { "100, 110, 120": { "targets": [] } },
+    "MS_Warlords": {
+      "10, 20, 40, 70, 100": { "targets": [{ "actor": "dovor oren" }] },
+      "30": { "steps": [
+        { "targets": [
+          { "actor": "soscean", "done": { "carried": "ebony shortsword_soscean" } },
+          { "actor": "soscean", "done": { "carried": "ebony_cuirass_soscean" } } ] },
+        { "targets": [{ "actor": "dovor oren" }] } ] },
+      "50": { "targets": [{ "actor": "felvan ienith" }] },
+      "60": { "steps": [
+        { "targets": [
+          { "place": "Mournhold, Godsreach", "done": { "carried": "ebony war axe_elanande" } },
+          { "place": "Mournhold, Godsreach", "done": { "carried": "extravagant_robe_02_elanande" } } ] },
+        { "targets": [{ "actor": "felvan ienith" }] } ] },
+      "80": { "targets": [{ "actor": "olvyne dobar" }] },
+      "90": { "steps": [
+        { "targets": [
+          { "place": "Mournhold, Temple Courtyard", "done": { "carried": "silver spear_uvenim" } },
+          { "place": "Mournhold, Temple Courtyard", "done": { "carried": "silver_helm_uvenim" } } ] },
+        { "targets": [{ "actor": "olvyne dobar" }] } ] },
+      "110": { "steps": [
+        { "targets": [
+          { "actor": "suldreni salandas", "done": { "carried": "amulet_salandas" } },
+          { "actor": "suldreni salandas", "done": { "carried": "dwarven mace_salandas" } } ] },
+        { "targets": [{ "actor": "dovor oren" }] } ] }
+    },
+    "MS_Warlords_a": {
+      "10, 20, 30, 35": { "targets": [] },
+      "40": { "targets": [{ "place": "Mournhold" }] }
     }
   }
 }

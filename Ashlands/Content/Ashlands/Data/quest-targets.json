@@ -2832,6 +2832,480 @@
     "MS_Warlords_a": {
       "10, 20, 30, 35": { "targets": [] },
       "40": { "targets": [{ "place": "Mournhold" }] }
+    },
+
+    "MS_WhiteGuar": {
+      "10, 20, 70": { "targets": [{ "actor": "urshamusa rapli" }] },
+      "30": { "steps": [
+        { "targets": [{ "circle": [78000,125000,6000], "done": { "journal": "MS_WhiteGuar", "index": 50 } }] },
+        { "targets": [{ "actor": "guar_white_unique" }] } ] },
+      "50": { "targets": [{ "actor": "guar_white_unique" }] },
+      "60, 65": { "steps": [
+        { "targets": [{ "actor": "ashamanu", "done": { "carried": "amulet of ashamanu (unique)" } }] },
+        { "targets": [{ "actor": "urshamusa rapli" }] } ] }
+    },
+    "MS_propylon": { "1": { "targets": [{ "place": "Maelkashishi", "done": { "carried": "index_falen" } }], "finishes": true } },
+    "MV_AbusedHealer": {
+      "1, 10, 50": { "targets": [{ "actor": "hlormar wine-sot" }] },
+      "30": { "targets": [{ "circle": [-28000,35000,10000] }] },
+      "40": { "targets": [{ "actor": "sosia caristiana" }] },
+      "60": { "steps": [
+        { "targets": [{ "actor": "sosia caristiana", "done": { "carried": "cloudcleaver_unique" } }] },
+        { "targets": [{ "actor": "hlormar wine-sot" }] } ] },
+      "70": { "steps": [
+        { "targets": [{ "actor": "hlormar wine-sot", "done": "dead" }] },
+        { "targets": [{ "actor": "sosia caristiana" }] } ] },
+      "75": { "finishes": true }
+    },
+    "MV_AngryTrader": {
+      "5, 10, 20": { "targets": [{ "actor": "tinos drothan" }] },
+      "23": { "steps": [
+        { "targets": [{ "circle": [53000,-79000,7000], "done": { "carried": "ingred_raw_glass_tinos", "count": 10 } }] },
+        { "targets": [{ "actor": "tinos drothan" }] } ] }
+    },
+    "MV_BanditVictim": {
+      "10, 20, 25, 50": { "targets": [{ "actor": "aeta wave-breaker" }] },
+      "30": { "steps": [
+        { "targets": [
+          { "circle": [-2000,22000,7000], "done": { "carried": "expensive_amulet_aeta" } },
+          { "circle": [-2000,22000,7000], "done": { "carried": "expensive_ring_aeta" } } ] },
+        { "targets": [{ "actor": "aeta wave-breaker" }] } ] }
+    },
+    "MV_Bastard": {
+      "10": { "steps": [
+        { "targets": [{ "circle": [-47000,-33000,8000], "done": { "dead": "fjol" } }] },
+        { "targets": [{ "actor": "larrius varro" }] } ] },
+      "100": { "targets": [{ "actor": "fjol" }] }
+    },
+    "MV_BountyHunter": {
+      "10, 20, 130": { "targets": [{ "actor": "daric bielle" }] },
+      "30, 50": { "targets": [{ "place": "Suran" }] },
+      "40": { "note": "Declined.", "targets": [] },
+      "60, 70": { "targets": [{ "actor": "dranas sarathram" }] },
+      "80, 90, 100": { "need": "any", "targets": [{ "actor": "hides_his_eyes" }, { "actor": "daric bielle" }] },
+      "110": { "targets": [{ "actor": "hides_his_eyes" }] }
+    },
+    "MV_Bugrol": {
+      "10, 35, 40": { "targets": [{ "actor": "bugrol gro-bagul" }] },
+      "20, 30": { "targets": [{ "actor": "bashuk gra-bat" }] }
+    },
+    "MV_CultistVictim": {
+      "10, 20, 30, 50": { "targets": [{ "actor": "sason" }] },
+      "15, 35": { "targets": [{ "actor": "malexa" }] },
+      "40": { "steps": [
+        { "targets": [{ "circle": [-74000,126000,9000], "done": { "entered": "Ashalmawia, Shrine" } }] },
+        { "targets": [{ "actor": "malexa" }] } ] },
+      "45": { "targets": [{ "circle": [-59000,125000,5000] }] }
+    },
+    "MV_DeadTaxman": {
+      "10": { "targets": [{ "place": "Seyda Neen, Census and Excise Office" }] },
+      "20, 30, 45, 46, 90": { "targets": [{ "actor": "chargen class" }] },
+      "40": { "note": "Kept quiet.", "targets": [] },
+      "48": { "targets": [{ "place": "Seyda Neen" }] },
+      "50": { "targets": [{ "actor": "thavere vedrano" }] },
+      "60, 70": { "targets": [{ "actor": "foryn gilnith" }] },
+      "80": { "note": "Kept quiet.", "targets": [] },
+      "85": { "steps": [
+        { "targets": [{ "actor": "foryn gilnith", "done": "dead" }] },
+        { "targets": [{ "actor": "chargen class" }] } ] }
+    },
+    "MV_FakeSlave": {
+      "10, 20, 25, 60": { "targets": [{ "actor": "tul" }] },
+      "40, 55": { "targets": [{ "actor": "sterdecan" }] },
+      "45": { "targets": [{ "circle": [41000,-43000,8000] }] }
+    },
+    "MV_InnocentAshlanders": {
+      "10, 20, 80, 85": { "targets": [{ "actor": "marsus tullius" }] },
+      "30": { "need": "any", "targets": [{ "place": "Erabenimsun Camp" }, { "place": "Zainab Camp" }] },
+      "45": { "need": "any", "targets": [{ "place": "Erabenimsun Camp" }, { "place": "Ahemmusa Camp" }, { "place": "Urshilaku Camp" }] },
+      "46": { "need": "any", "targets": [{ "place": "Erabenimsun Camp" }, { "place": "Ahemmusa Camp" }] },
+      "47": { "targets": [{ "place": "Erabenimsun Camp" }] },
+      "50, 60, 70": { "need": "any", "targets": [{ "actor": "tinti" }, { "actor": "hairan" }] },
+      "75": { "steps": [
+        { "targets": [
+          { "actor": "tinti", "done": { "carried": "ingred_guar_hide_marsus", "count": 10 } },
+          { "actor": "hairan", "done": { "carried": "ingred_guar_hide_marsus", "count": 10 } } ] },
+        { "targets": [{ "actor": "marsus tullius" }] } ] },
+      "100, 105": { "targets": [{ "actor": "stentus tullius" }] }
+    },
+    "MV_LostRing": {
+      "10": { "targets": [{ "actor": "synette jeline" }] },
+      "20": { "steps": [
+        { "targets": [{ "circle": [-96300,114600,700], "done": { "carried": "expensive_ring_01_bill" } }] },
+        { "targets": [{ "actor": "synette jeline" }] } ] },
+      "30": { "note": "Declined.", "targets": [] }
+    },
+    "MV_MissingCompanion": {
+      "10, 20": { "targets": [{ "actor": "falanu indaren" }] },
+      "15, 50": { "targets": [{ "actor": "drerel indaren" }] },
+      "30": { "steps": [
+        { "targets": [{ "circle": [-26500,59000,5500], "done": { "journal": "MV_MissingCompanion", "index": 40 } }] },
+        { "targets": [{ "actor": "falanu indaren" }] } ] },
+      "35": { "targets": [{ "circle": [-22000,58000,5000] }] },
+      "40": { "targets": [{ "actor": "falanu indaren" }] }
+    },
+    "MV_MonsterDisease": {
+      "10, 20, 30, 46, 49, 50": { "targets": [{ "actor": "din" }] },
+      "40, 47": { "targets": [{ "actor": "mehra drora" }] },
+      "48": { "note": "Declined.", "targets": [] }
+    },
+    "MV_OutcastAshlanders": {
+      "10, 20, 25": { "targets": [{ "actor": "athanden girith" }] },
+      "30": { "targets": [{ "place": "Ahemmusa Camp" }] },
+      "60": { "steps": [
+        { "targets": [
+          { "actor": "emul-ran", "done": { "carried": "ingred_guar_hide_girith", "count": 10 } },
+          { "actor": "kashtes ilabael", "done": { "carried": "ingred_guar_hide_girith", "count": 10 } } ] },
+        { "targets": [{ "actor": "athanden girith" }] } ] },
+      "100, 102, 105": { "targets": [{ "actor": "berwen" }] }
+    },
+    "MV_ParalyzedBarbarian": {
+      "10, 20, 40, 60, 65": { "targets": [{ "actor": "hisin deep-raed" }] },
+      "100": { "targets": [] }
+    },
+    "MV_PoorPilgrim": {
+      "10, 90": { "targets": [{ "actor": "fonus rathryon" }] },
+      "20, 24, 25, 30, 35": { "targets": [{ "place": "Koal Cave" }] }
+    },
+    "MV_RecoverWidowmaker": {
+      "10, 20, 50, 60": { "targets": [{ "actor": "botrir" }] },
+      "30": { "steps": [
+        { "targets": [{ "circle": [99000,82500,8000], "done": { "carried": "widowmaker_unique" } }] },
+        { "targets": [{ "actor": "botrir" }] } ] }
+    },
+    "MV_RichPilgrim": {
+      "10, 95": { "targets": [{ "actor": "viatrix petilia" }] },
+      "20, 40, 50, 60": { "targets": [{ "place": "Ghostgate" }] },
+      "30": { "note": "Declined.", "targets": [] }
+    },
+    "MV_RichTrader": {
+      "10, 90": { "targets": [{ "actor": "teris raledran" }] },
+      "20, 80": { "targets": [{ "actor": "agrippina herennia" }] },
+      "120": { "note": "The game has no end for this case.", "finishes": true }
+    },
+    "MV_RunawaySlave": {
+      "10, 20": { "targets": [{ "actor": "reeh_jah" }] },
+      "30, 97": { "targets": [{ "actor": "im_kilaya" }] },
+      "35, 103": { "targets": [{ "actor": "savile imayn" }] },
+      "36": { "note": "Declined.", "targets": [] },
+      "90": { "finishes": true }
+    },
+    "MV_SkoomaCorpse": {
+      "10": { "targets": [{ "actor": "tsiya" }] },
+      "15": { "steps": [
+        { "targets": [{ "actor": "ernil omoran", "done": { "carried": "apparatus_a_spipe_tsiya" } }] },
+        { "targets": [{ "actor": "tsiya" }] } ] }
+    },
+
+    "MV_SlaveMule": {
+      "10, 20": { "targets": [{ "actor": "relam arinith" }] },
+      "30, 100, 101, 102, 103": { "targets": [{ "actor": "vorar helas" }] },
+      "40": { "note": "Declined.", "targets": [] },
+      "65, 75": { "need": "any", "targets": [{ "actor": "im_kilaya" }, { "actor": "vorar helas" }] },
+      "95, 112, 114": { "targets": [{ "actor": "im_kilaya" }] },
+      "111": { "targets": [{ "actor": "rabinna" }] }
+    },
+    "MV_StrayedPilgrim": {
+      "10": { "targets": [{ "actor": "thoronor" }] },
+      "15, 24, 27, 30": { "targets": [{ "actor": "edras oril" }] },
+      "20": { "steps": [
+        { "targets": [{ "circle": [21500,-31500,5000], "done": { "journal": "MV_StrayedPilgrim", "index": 30 } }] },
+        { "targets": [{ "actor": "thoronor" }] } ] },
+      "25, 40": { "steps": [
+        { "targets": [{ "circle": [20500,-31500,3000], "done": { "dead": "kagouti_mating", "count": 2 } }] },
+        { "targets": [{ "actor": "edras oril" }] } ] },
+      "45, 48, 90": { "targets": [{ "actor": "thoronor" }] }
+    },
+    "MV_ThiefTrader": {
+      "10, 15": { "targets": [{ "actor": "lucan ostorius" }] },
+      "20, 25": { "targets": [{ "actor": "yak gro-skandar" }] }
+    },
+    "MV_TraderAbandoned": {
+      "10, 90": { "targets": [{ "actor": "pemenie" }] },
+      "20": { "targets": [{ "place": "Gnaar Mok" }] },
+      "30": { "note": "Declined.", "targets": [] },
+      "40, 50, 60": { "need": "any", "targets": [{ "place": "Gnaar Mok" }, { "actor": "pemenie" }] },
+      "70": { "note": "The deal is off.", "targets": [] }
+    },
+    "MV_TraderLate": {
+      "10, 20": { "targets": [{ "actor": "rasha" }] },
+      "30": { "targets": [{ "actor": "bivale teneran" }] }
+    },
+    "MV_TraderMissed": {
+      "10, 20": { "targets": [{ "actor": "paur maston" }] },
+      "15": { "note": "Where the partner waits is not said.", "targets": [] },
+      "30": { "targets": [{ "place": "Molag Mar" }] },
+      "95": { "targets": [{ "actor": "vanjirra" }] }
+    },
+    "MV_VictimRomance": {
+      "10, 20, 30, 60": { "targets": [{ "actor": "maurrie aurmine" }] },
+      "40": { "targets": [{ "place": "Pelagiad" }] },
+      "100": { "targets": [{ "place": "Tel Branora" }] },
+      "105": { "targets": [{ "place": "Tel Aruhn" }] }
+    },
+    "MV_WanderingPilgrim": {
+      "10, 20, 90": { "targets": [{ "actor": "nevrasa dralor" }] },
+      "30": { "targets": [{ "circle": [12000,-37000,11000] }] },
+      "40": { "note": "Declined.", "targets": [] }
+    },
+    "Romance_Ahnassi": {
+      "1, 30, 32, 33, 37, 45, 50, 75": { "targets": [{ "actor": "ahnassi" }] },
+      "40, 42": { "steps": [
+        { "targets": [{ "actor": "daren adryn", "done": "dead" }] },
+        { "targets": [{ "actor": "ahnassi" }] } ] },
+      "60": { "note": "The tip about the treasury is left to the player.", "targets": [{ "actor": "ahnassi" }] },
+      "65": { "steps": [
+        { "targets": [{ "place": "Vivec, St. Olms", "done": { "journal": "Romance_Ahnassi", "index": 70 } }] },
+        { "targets": [{ "actor": "ahnassi" }] } ] },
+      "70": { "note": "Who knows of a cure is not said.", "targets": [] },
+      "80, 82, 83, 87": { "targets": [{ "place": "Pelagiad, Ahnassi's House" }] },
+      "81": { "need": "any", "targets": [{ "actor": "senyndie", "done": { "journal": "romance_ahnassi_A", "index": 1 } }, { "place": "Pelagiad, Ahnassi's House" }] },
+      "85": { "steps": [
+        { "targets": [{ "object": "mavon_drenim_closet", "done": { "carried": "flamemirror robe" } }] },
+        { "targets": [{ "place": "Pelagiad, Ahnassi's House" }] } ] },
+      "90": { "targets": [{ "place": "Ebonheart, Imperial Commission", "done": { "carried": "black_blindfold_glove" } }], "finishes": true }
+    },
+    "romance_ahnassi_A": { "1": { "targets": [] } },
+    "Hospitality_Papers": {
+      "1": { "targets": [{ "actor": "angaredhel", "done": { "journal": "Hospitality_Papers", "index": 50 } }] },
+      "50": { "targets": [] }
+    },
+    "book_OnMorrowind": { "1": { "targets": [] } },
+    "book_history": { "1": { "targets": [] } },
+    "rules_blades": { "1": { "targets": [] } },
+    "rules_fighters": { "1": { "targets": [] } },
+    "rules_hlaalu": { "1": { "targets": [] } },
+    "rules_legion": { "1": { "targets": [] } },
+    "rules_mages": { "1": { "targets": [] } },
+    "rules_morag": { "1": { "targets": [] } },
+    "rules_redoran": { "1": { "targets": [] } },
+    "rules_telvanni": { "1": { "targets": [] } },
+    "rules_temple": { "1": { "targets": [] } },
+    "rules_thieves": { "1": { "targets": [] } },
+    "fast_eddie": { "1": { "targets": [] } },
+    "11111 test journal": { "10": { "targets": [] } },
+
+    "IC0_Akatosh_token": { "5": { "targets": [] } },
+    "IC0_Maran_token": { "5": { "targets": [] } },
+    "IC0_Septim_token": { "5": { "targets": [] } },
+    "IC0_Stendarr_token": { "5": { "targets": [] } },
+    "IC0_ImperialCult": { "1": { "targets": [] } },
+    "IC10_Hoki": { "1": { "targets": [] } },
+    "IC10_Lirielle": { "1": { "targets": [] } },
+    "IC10_Tongue": { "1": { "targets": [] } },
+    "IC10_aengoth": { "1": { "targets": [] } },
+    "IC10_baradras": { "1": { "targets": [] } },
+    "IC10_cienne": { "1": { "targets": [] } },
+    "IC10_codus": { "1": { "targets": [] } },
+    "IC10_dular": { "1": { "targets": [] } },
+    "IC10_edwinna": { "1": { "targets": [] } },
+    "IC10_erranil": { "1": { "targets": [] } },
+    "IC10_estoril": { "1": { "targets": [] } },
+    "IC10_galthragoth": { "1": { "targets": [] } },
+    "IC10_malpenix": { "1": { "targets": [] } },
+    "IC10_merthierry": { "1": { "targets": [] } },
+    "IC10_persius": { "1": { "targets": [] } },
+    "IC10_tauryon": { "1": { "targets": [] } },
+    "IC10_yak": { "1": { "targets": [] } },
+    "IC12_Bacola": { "1": { "targets": [] } },
+    "IC12_Banor": { "1": { "targets": [] } },
+    "IC12_Dulnea": { "1": { "targets": [] } },
+    "IC12_dinner_not": { "1": { "targets": [] } },
+    "IC13_fight": { "1": { "targets": [] } },
+    "IC14_NotTell": { "1": { "targets": [] } },
+    "IC14_Okan": { "1": { "targets": [] } },
+    "IC14_Tell": { "1": { "targets": [] } },
+    "IC8_Bedraflod": { "10, 20": { "targets": [] } },
+    "IC8_Briring": { "10, 20": { "targets": [] } },
+    "IC8_Eiruki": { "10, 20": { "targets": [] } },
+    "IC8_Heidmir": { "10, 20": { "targets": [] } },
+    "IC8_Ingokning": { "10, 20": { "targets": [] } },
+    "IC1_marshmerrow": {
+      "1": { "steps": [
+        { "targets": [
+          { "actor": "balur salvu", "done": [{ "journal": "IC1_marshmerrow", "index": 10 }, { "carried": "ingred_marshmerrow_01", "count": 5 }] } ] },
+        { "targets": [{ "circle": [10700,-66200,5000], "done": { "carried": "ingred_marshmerrow_01", "count": 5 } }] },
+        { "targets": [{ "actor": "synnolian tunifus" }] } ] },
+      "10, 15": { "steps": [
+        { "targets": [{ "circle": [10700,-66200,5000], "done": { "carried": "ingred_marshmerrow_01", "count": 5 } }] },
+        { "targets": [{ "actor": "synnolian tunifus" }] } ] }
+    },
+    "IC2_Muck": {
+      "1": { "steps": [
+        { "need": "any", "targets": [
+          { "actor": "chaplain ogrul", "done": { "journal": "IC2_Muck", "index": 10 } },
+          { "circle": [-85300,92200,2000], "done": { "carried": "ingred_muck_01", "count": 5 } } ] },
+        { "targets": [{ "actor": "synnolian tunifus" }] } ] },
+      "10, 15, 20": { "steps": [
+        { "targets": [{ "circle": [-85300,92200,2000], "done": { "carried": "ingred_muck_01", "count": 5 } }] },
+        { "targets": [{ "actor": "synnolian tunifus" }] } ] }
+    },
+    "IC3_willow": {
+      "1": { "steps": [
+        { "targets": [{ "circle": [28000,-64900,4500], "done": { "carried": "ingred_willow_anther_01", "count": 5 } }] },
+        { "targets": [{ "actor": "synnolian tunifus" }] } ] }
+    },
+    "IC4_scrib": {
+      "1": { "steps": [
+        { "targets": [{ "place": "Shulk Egg Mine", "done": { "carried": "ingred_scrib_jelly_01", "count": 5 } }] },
+        { "targets": [{ "actor": "synnolian tunifus" }] } ] }
+    },
+    "IC4_scrib_A": { "1, 2": { "targets": [] } },
+    "IC5_corkbulb": {
+      "1": { "steps": [
+        { "targets": [{ "region": "Ascadian Isles Region", "done": { "carried": "ingred_corkbulb_root_01", "count": 5 } }] },
+        { "targets": [{ "actor": "synnolian tunifus" }] } ] }
+    },
+    "IC6_Rat": {
+      "1": { "steps": [
+        { "targets": [{ "place": "Vivec", "done": { "carried": "ingred_rat_meat_01", "count": 5 } }] },
+        { "targets": [{ "actor": "synnolian tunifus" }] } ] }
+    },
+    "IC7_netch": {
+      "1": { "steps": [
+        { "targets": [{ "circle": [10700,-66200,9000], "done": { "carried": "ingred_netch_leather_01" } }] },
+        { "targets": [{ "actor": "synnolian tunifus" }] } ] }
+    },
+    "IC9_Argonian_alms": {
+      "1": { "targets": [{ "place": "Ebonheart, Argonian Mission" }] },
+      "10, 20": { "targets": [{ "actor": "iulus truptor" }] }
+    },
+    "IC9_slave_hiding": { "5": { "targets": [] } },
+    "IC10_buckmoth_alms": {
+      "1": { "note": "The sum collected decides.", "need": "any", "targets": [{ "place": "Ald-ruhn" }, { "actor": "iulus truptor" }] }
+    },
+    "IC11_shirt": {
+      "1": { "note": "No clothier is named.", "targets": [{ "actor": "iulus truptor" }] },
+      "10": { "targets": [{ "actor": "iulus truptor" }] }
+    },
+    "IC12_Benunius": { "1, 5": { "targets": [] } },
+    "IC12_dinner": {
+      "1": { "steps": [
+        { "targets": [{ "place": "Balmora", "done": { "carried": "potion_cyro_brandy_01", "count": 5 } }] },
+        { "targets": [{ "actor": "iulus truptor" }] } ] }
+    },
+    "IC13_rich": {
+      "1, 10, 15": { "targets": [{ "actor": "cunius pelelius" }] },
+      "40, 42": { "targets": [{ "actor": "iulus truptor" }] }
+    },
+    "IC13_rumor": {
+      "1": { "targets": [{ "place": "Caldera Mine", "done": [{ "journal": "IC13_slave", "index": 1 }, { "journal": "IC13_rich", "index": 40 }] }] }
+    },
+    "IC13_slave": { "1": { "targets": [{ "actor": "cunius pelelius", "done": { "journal": "IC13_rich", "index": 40 } }] } },
+    "IC14_Ponius": {
+      "1, 10, 30, 35, 40": { "targets": [{ "actor": "canctunian ponius" }] },
+      "15, 18, 20": { "targets": [{ "place": "Ebonheart, East Empire Company Hall" }] },
+      "25, 45": { "targets": [{ "actor": "iulus truptor" }] }
+    },
+    "IC14_Shazgob": {
+      "1": { "targets": [
+          { "place": "Vivec, Guild of Mages", "done": [{ "journal": "IC14_Flacassia", "index": 1 }, { "journal": "IC14_Ponius", "index": 25 }] } ] }
+    },
+    "IC14_Flacassia": {
+      "1": { "targets": [
+          { "place": "Sadrith Mora", "done": [{ "journal": "IC14_Demand", "index": 1 }, { "journal": "IC14_Promise", "index": 1 }, { "journal": "IC14_Delay", "index": 1 }, { "journal": "IC14_Ponius", "index": 25 }] } ] }
+    },
+    "IC14_Sinyaramen": {
+      "1": { "targets": [
+          { "place": "Sadrith Mora", "done": [{ "journal": "IC14_Demand", "index": 1 }, { "journal": "IC14_Promise", "index": 1 }, { "journal": "IC14_Delay", "index": 1 }, { "journal": "IC14_Ponius", "index": 25 }] } ] }
+    },
+    "IC14_Delay": {
+      "1": { "targets": [
+          { "actor": "mossanon", "done": [{ "journal": "IC14_Demand", "index": 1 }, { "journal": "IC14_Promise", "index": 1 }, { "journal": "IC14_Ponius", "index": 25 }] } ] }
+    },
+    "IC14_Demand": { "1, 5": { "targets": [{ "actor": "canctunian ponius", "done": { "journal": "IC14_Ponius", "index": 25 } }] } },
+    "IC14_Promise": { "1, 5": { "targets": [{ "actor": "canctunian ponius", "done": { "journal": "IC14_Ponius", "index": 25 } }] } },
+    "IC15_Missing_Limeware": {
+      "1": { "note": "Any High Elf may know; no place is named.", "targets": [] },
+      "10, 15": { "steps": [
+        { "targets": [{ "place": "Gnaar Mok", "done": { "carried": "misc_lw_bowl_chapel" } }] },
+        { "targets": [{ "actor": "kaye" }] } ] },
+      "25": { "steps": [
+        { "targets": [{ "actor": "caryarel", "done": { "carried": "misc_lw_bowl_chapel" } }] },
+        { "targets": [{ "actor": "kaye" }] } ] }
+    },
+    "IC16_Haunting": {
+      "1": { "targets": [{ "actor": "nedhelas" }] },
+      "12": { "steps": [
+        { "targets": [{ "place": "Caldera, Nedhelas' House", "done": { "dead": "ancestor_guardian_heler" } }] },
+        { "targets": [{ "actor": "nedhelas" }] } ] },
+      "15": { "targets": [{ "actor": "kaye" }] }
+    },
+    "IC17_Witch": {
+      "1": { "steps": [
+        { "targets": [{ "actor": "thelsa dral", "done": "dead" }] },
+        { "targets": [{ "actor": "kaye" }] } ] }
+    },
+    "IC18_Silver_Staff": {
+      "1": { "steps": [
+        { "targets": [
+          { "place": "Mount Kand", "done": { "carried": "silver staff of shaming" } },
+          { "place": "Mount Kand", "done": { "carried": "linus_iulus_maran amulet" } },
+          { "place": "Mount Kand", "done": { "carried": "linus_iulus_stendarran_belt" } } ] },
+        { "targets": [{ "actor": "kaye" }] } ] },
+      "2": { "steps": [
+        { "targets": [
+          { "circle": [93000,-37500,8500], "done": { "carried": "silver staff of shaming" } },
+          { "circle": [93000,-37500,8500], "done": { "carried": "linus_iulus_maran amulet" } },
+          { "circle": [93000,-37500,8500], "done": { "carried": "linus_iulus_stendarran_belt" } } ] },
+        { "targets": [{ "actor": "kaye" }] } ] }
+    },
+    "IC19_Restless_Spirit": {
+      "1, 10": { "targets": [{ "actor": "okur" }] },
+      "15": { "steps": [
+        { "targets": [
+          { "actor": "dudley", "done": "dead" },
+          { "actor": "larisus dergius", "done": "dead" },
+          { "actor": "ralos othrenim", "done": "dead" },
+          { "actor": "thervam drelas", "done": "dead" },
+          { "place": "Yasamsi", "done": { "carried": "julielle_aumines_amulet" } } ] },
+        { "targets": [{ "actor": "okur" }] } ] },
+      "40": { "targets": [{ "actor": "kaye" }] }
+    },
+    "IC24_OracleQuest": { "1": { "targets": [{ "actor": "lalatia varian", "done": { "journal": "IC25_JonHawker", "index": 1 } }] } },
+    "IC25_JonHawker": {
+      "1": { "note": "Dunmer savants and scouts; no place is named.", "targets": [] },
+      "5, 10": { "steps": [
+        { "targets": [{ "place": "Nammu", "done": { "carried": "ring_wind_unique" } }] },
+        { "targets": [{ "actor": "lalatia varian" }] } ] }
+    },
+    "IC25_JonHawker_free": {
+      "1": { "targets": [{ "actor": "jon hawker" }] },
+      "5": { "targets": [] }
+    },
+    "IC26_AmaNin": {
+      "1, 5, 10": { "steps": [
+        { "targets": [{ "place": "Berandas", "done": { "carried": "boots_apostle_unique" } }] },
+        { "targets": [{ "actor": "lalatia varian" }] } ] }
+    },
+    "IC26_AmaNin_free": {
+      "1": { "targets": [{ "actor": "ama nin_disguisemara" }] },
+      "5": { "targets": [] }
+    },
+    "IC27_Oracle": {
+      "1": { "steps": [
+        { "targets": [{ "actor": "adusamsi assurnarairan", "done": { "journal": "IC27_Oracle_A", "index": 40 } }] },
+        { "targets": [{ "actor": "lalatia varian" }] } ] }
+    },
+    "IC27_Oracle_A": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "llaren terano", "done": { "carried": "adusamsi's_ring" } }] },
+        { "targets": [{ "actor": "adusamsi assurnarairan" }] } ] },
+      "40, 45, 50": { "targets": [] }
+    },
+    "IC28_Urjorad": {
+      "1": { "steps": [
+        { "targets": [{ "place": "Ashalmimilkala", "done": [{ "carried": "sc_fiercelyroastthyenemy_unique" }, { "dead": "carecalmo" }] }] },
+        { "targets": [{ "actor": "lalatia varian" }] } ] }
+    },
+    "IC29_Crusher": {
+      "1": { "note": "Dunmer savants and scouts; no place is named.", "targets": [] },
+      "10": { "steps": [
+        { "targets": [{ "circle": [158000,38000,15000], "done": { "carried": "warhammer_crusher_unique" } }] },
+        { "targets": [{ "actor": "lalatia varian" }] } ] },
+      "15": { "steps": [
+        { "targets": [{ "circle": [158000,38000,15000], "done": { "carried": "warhammer_crusher_unique" } }] },
+        { "targets": [{ "actor": "lalatia varian" }] } ], "unsure": "the ruin's place comes from another answer, which can be missed" }
     }
   }
 }

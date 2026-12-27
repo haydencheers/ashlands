@@ -18,6 +18,7 @@
 #include <iterator>
 #include <map>
 #include <set>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -457,6 +458,23 @@ std::string goalText(const quest::Goal& g) {
     return s;
 }
 
+// Cells that a script or an answer takes the player to: no door leads to Mournhold.
+std::set<std::string> carriedTo() {
+    std::set<std::string> cells;
+    const auto take = [&](const std::string& source) {
+        std::istringstream in(toLowerAscii(source));
+        for (std::string line; std::getline(in, line);) {
+            line = line.substr(0, line.find(';'));
+            const size_t call = line.find("player->positioncell"), open = line.find('"', call == std::string::npos ? call : call + 1);
+            if (call != std::string::npos && open != std::string::npos) cells.insert(line.substr(open + 1, line.find('"', open + 1) - open - 1));
+        }
+    };
+    for (const auto& [id, s] : db.scripts()) take(s.source);
+    for (const auto& t : dlg.topics())
+        for (const auto& r : t.responses) take(r.result);
+    return cells;
+}
+
 int checkFiles(const std::vector<std::string>& paths, const std::vector<std::string>& only, bool show) {
     quest::TargetFiles files;
     quest::TargetFiles::Report report;
@@ -471,6 +489,8 @@ int checkFiles(const std::vector<std::string>& paths, const std::vector<std::str
     int wrong = int(report.size()), unsure = 0, empty = 0, uncovered = 0, orphans = 0, total = 0;
     quest::Targets targets;
     targets.build(db, dlg);
+    std::set<std::string> starts = carriedTo();
+    starts.insert("");
     const auto bad = [&](const std::string& q, int index, const std::string& what) {
         ++wrong;
         std::printf("WRONG %s %d: %s\n", q.c_str(), index, what.c_str());
@@ -511,8 +531,9 @@ int checkFiles(const std::vector<std::string>& paths, const std::vector<std::str
                     if (spot.places.empty()) {
                         if (madeByScript(g.id)) std::printf("NOTE  %s %d: %s only appears through a script\n", t.id.c_str(), index, g.id.c_str());
                         else bad(t.id, index, g.id + " stands nowhere" + (heldBySomeone(g.id) ? " (someone holds it: point at them)" : ""));
-                    } else if (std::none_of(spot.places.begin(), spot.places.end(), [&](const auto& p) { return targets.route("", p).has_value(); })) {
-                        bad(t.id, index, "no way from outdoors to " + g.id);
+                    } else if (std::none_of(spot.places.begin(), spot.places.end(), [&](const auto& p) { return std::any_of(starts.begin(), starts.end(), [&](const std::string& from) { return targets.route(from, p).has_value(); });
+                               })) {
+                        bad(t.id, index, "no way to " + g.id);
                     }
                     for (const auto& c : g.done) {
                         const size_t stand = standing.count(c.id) ? standing[c.id].size() : 0;

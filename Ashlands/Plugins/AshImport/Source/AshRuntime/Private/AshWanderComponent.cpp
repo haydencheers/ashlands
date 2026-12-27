@@ -148,12 +148,24 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	AActor* Owner = GetOwner();
 	if (!Owner || !Mesh) return;
 	if (bFalling) { Fall(DeltaTime); return; }
-	// Nobody walks while a menu or conversation is up, and their legs stop too.
-	const UAshScriptSubsystem* Sc = UAshScriptSubsystem::Get(this);
-	const bool bHeld = State == EState::Walk && Sc && Sc->IsMenuMode();
-	Mesh->SetComponentTickEnabled(!bHeld);
-	if (bHeld) return;
+	// Nobody moves while a menu is up (the pose component holds their clips). Whoever is talked to stands, finishes a
+	// gesture and turns to look.
+	if (const UAshScriptSubsystem* Sc = UAshScriptSubsystem::Get(this); Sc && Sc->IsMenuMode())
+	{
+		if (!AshAnim::Talking(Owner)) return;
+		if (State == EState::Walk || State == EState::Turn) StartIdle(false);
+		if (State == EState::Idle) TurnToWatched(DeltaTime);
+		else if ((Timer -= DeltaTime) <= 0.f) StartIdle(false);
+		return;
+	}
+	// Where the last step was headed: the height follows smoothly, so finish it after stopping.
+	if (State == EState::Idle || State == EState::Variant)
+		if (const FVector At = Owner->GetActorLocation(); FVector::Dist2D(At, Settle) < 1.f && FMath::Abs(float(At.Z - Settle.Z)) < 80.f)
+			Owner->SetActorLocation(FVector(At.X, At.Y, AshSmoothZ(float(At.Z), float(Settle.Z), DeltaTime)));
 
+	if (Package == EPackage::Follow && !Other.IsValid() && !Leader.IsNone())
+		if (const UAshReferenceSubsystem* Refs = UAshReferenceSubsystem::Get(GetWorld()))
+			if (const TArray<UAshReferenceComponent*> Found = Refs->Find(Leader); Found.Num()) Other = Found[0]->GetOwner();
 	switch (State)
 	{
 		case EState::Variant:
@@ -169,14 +181,7 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 				if (PackageStep()) return;
 			}
 			Timer -= DeltaTime;
-			if (const AActor* Seen = Watch.Get(); Seen && Package == EPackage::Wander)
-			{
-				const FRotator Now = GetOwner()->GetActorRotation();
-				const float Want = float((Seen->GetActorLocation() - GetOwner()->GetActorLocation()).Rotation().Yaw) + ForwardYawOffset;
-				const float Turn = FMath::Clamp(FMath::FindDeltaAngleDegrees(float(Now.Yaw), Want), -TurnRateDegrees * DeltaTime, TurnRateDegrees * DeltaTime);
-				GetOwner()->SetActorRotation(FRotator(0.f, float(Now.Yaw) + Turn, 0.f));
-				return;
-			}
+			if (TurnToWatched(DeltaTime)) return;
 			if (Timer > 0.f) return;
 			// Half the time wander (if allowed), otherwise idle on, maybe with a variant (I).
 			if (CanWander() && Package == EPackage::Wander && FMath::RandBool() && StartWalk()) return;  // a finished travel stays put
@@ -233,9 +238,7 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			return;
 		}
 		State = EState::Walk;
-		Play(Walk);
 	}
-	if (UObject* Gait = bHurry ? Run.Get() : bCreep ? Sneak.Get() : Walk.Get(); Gait && Gait != Playing) Play(Gait);
 	if (FMath::Abs(Delta) > 60.f) { State = EState::Turn; return; }
 
 	const FVector Dir = ToTarget / Ahead;
@@ -243,7 +246,10 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	// Blocked: a wall at knee-to-chest height ahead, or no ground, or a step of more than 45 cm, or deep water.
 	FHitResult Hit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(AshWanderAhead), false, Owner);
-	const float Ground = float(Loc.Z) - FootOffset;
+	float Ground = float(Loc.Z) - FootOffset;
+	// The height lags behind on stairs: judge steps from the floor itself.
+	if (const TOptional<float> Here = GroundBelow(Loc); Here && FMath::Abs(*Here - Ground) < 60.f) Ground = *Here;
+	UObject* Gait = bHurry ? Run.Get() : bCreep ? Sneak.Get() : Walk.Get();
 	const FVector Eye(Loc.X, Loc.Y, Ground + 60.f);
 	const bool bWall = GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Dir * 60.f, ECC_Visibility, Params);
 	const TOptional<float> G = GroundBelow(FVector(Next.X, Next.Y, Ground + FootOffset));
@@ -254,15 +260,30 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		if (Package != EPackage::Wander)
 		{
 			// A scripted walk must arrive: after a while, slip through (keeps the ground height where there is ground).
-			if ((SlipTime += DeltaTime) < StuckSlipSeconds) return;
+			if ((SlipTime += DeltaTime) < StuckSlipSeconds) { Play(Idle); return; }  // no walking on the spot
+			Play(Gait ? Gait : Walk.Get());
 			Owner->SetActorLocation(FVector(Next.X, Next.Y, G ? *G + FootOffset : Loc.Z));
 			return;
 		}
+		Play(Idle);
 		if (StuckTime > 0.5f) StartIdle(false);
 		return;
 	}
 	SlipTime = 0.f;
-	Owner->SetActorLocation(FVector(Next.X, Next.Y, *G + FootOffset));
+	Play(Gait ? Gait : Walk.Get());
+	Settle = FVector(Next.X, Next.Y, *G + FootOffset);
+	Owner->SetActorLocation(FVector(Next.X, Next.Y, AshSmoothZ(float(Loc.Z), float(Settle.Z), DeltaTime)));
+}
+
+bool UAshWanderComponent::TurnToWatched(float DeltaTime)
+{
+	const AActor* Seen = Watch.Get();
+	if (!Seen || Package != EPackage::Wander) return false;
+	const FRotator Now = GetOwner()->GetActorRotation();
+	const float Want = float((Seen->GetActorLocation() - GetOwner()->GetActorLocation()).Rotation().Yaw) + ForwardYawOffset;
+	const float Turn = FMath::Clamp(FMath::FindDeltaAngleDegrees(float(Now.Yaw), Want), -TurnRateDegrees * DeltaTime, TurnRateDegrees * DeltaTime);
+	GetOwner()->SetActorRotation(FRotator(0.f, float(Now.Yaw) + Turn, 0.f));
+	return true;
 }
 
 void UAshWanderComponent::AiWander(float Range, float DurationSeconds)
@@ -305,6 +326,7 @@ void UAshWanderComponent::AiFollow(AActor* Who, float DurationSeconds, const FVe
 	SetComponentTickEnabled(true);
 	Package = EPackage::Follow;
 	Other = Who;
+	Leader = NAME_None;
 	Path.Reset();
 	PackageTime = DurationSeconds;
 	bPackageDone = false;
@@ -378,12 +400,12 @@ static FAutoConsoleCommandWithWorldAndArgs GAshFollowCmd(TEXT("Ash.Follow"), TEX
 					return;
 				}
 	}));
-// Ash.Who <id>: where an actor is.
-static FAutoConsoleCommandWithWorldAndArgs GAshWhoCmd(TEXT("Ash.Who"), TEXT("Ash.Who <id>: log where an actor is"),
+// Ash.Who <id>: where an actor is (* for everyone).
+static FAutoConsoleCommandWithWorldAndArgs GAshWhoCmd(TEXT("Ash.Who"), TEXT("Ash.Who <id|*>: log where an actor is"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		const FString Id = FString::Join(A, TEXT(" "));
 		for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
-			if (It->GetWorld() == W && It->GetOwner() && It->BaseId.ToString().Equals(Id, ESearchCase::IgnoreCase))
-				UE_LOG(LogAshWander, Display, TEXT("%s is at %s"), *Id, *It->GetOwner()->GetActorLocation().ToCompactString());
+			if (It->GetWorld() == W && It->GetOwner() && (Id == TEXT("*") ? It->GetOwner()->FindComponentByClass<UAshWanderComponent>() || It->GetOwner()->FindComponentByClass<UAshCombatComponent>() : It->BaseId.ToString().Equals(Id, ESearchCase::IgnoreCase)))
+				UE_LOG(LogAshWander, Display, TEXT("%s is at %s"), *It->BaseId.ToString(), *It->GetOwner()->GetActorLocation().ToCompactString());
 	}));

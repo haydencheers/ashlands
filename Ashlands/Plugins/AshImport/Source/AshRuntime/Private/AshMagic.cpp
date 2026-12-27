@@ -1,4 +1,6 @@
 #include "AshMagic.h"
+#include "AshAmbience.h"
+#include "AshSound.h"
 #include "AshWerewolf.h"
 #include "AshWorld.h"
 #include "AshWanderComponent.h"
@@ -563,12 +565,14 @@ void UAshMagicSubsystem::Launch(const std::vector<ash::esm::MagicEffect>& Effect
 	PC->GetPlayerViewPoint(Eye, Look);
 	FLinearColor Colour(0.6f, 0.7f, 1.f);
 	float Speed = 1.f;
+	FString BoltSound;
 	for (const ash::esm::MagicEffect& E : Effects)
 		if (E.range == ash::magic::kRangeTarget && E.effect >= 0 && size_t(E.effect) < D->magicEffects().size())
 		{
 			const ash::esm::MagicEffectData& Info = D->magicEffects()[size_t(E.effect)];
 			Colour = FLinearColor::FromSRGBColor(FColor(uint8(Info.red), uint8(Info.green), uint8(Info.blue)));
 			Speed = Info.speed > 0.f ? Info.speed : 1.f;
+			BoltSound = AshSpellSound(Info, Info.boltSound, TEXT("bolt"));
 			break;
 		}
 	FAshBolt Bolt;
@@ -590,6 +594,10 @@ void UAshMagicSubsystem::Launch(const std::vector<ash::esm::MagicEffect>& Effect
 	Glow->SetAttenuationRadius(500.f);
 	Glow->SetupAttachment(Ball);
 	Glow->RegisterComponent();
+	// It hums as it flies, until it is gone.
+	if (const ash::esm::SoundData* SD = D->findSound(TCHAR_TO_UTF8(*BoltSound)))
+		if (USoundWave* Wave = AshSoundAsset(this, FString(UTF8_TO_TCHAR(SD->file.c_str())), true))
+			AshAddLoopSound(A, Wave, float(SD->volume) / 255.f, 1.f, SD->minRange, SD->maxRange);
 	FVector From = Eye + Look.Vector() * 60.f - FVector(0, 0, 15.f), Way = Look.Vector();
 	if (Caster && At)
 	{
@@ -866,7 +874,10 @@ void UAshMagicSubsystem::ActorCast(UAshCombatComponent* Caster, const ash::esm::
 	const APlayerController* PC = Owner->GetWorld()->GetFirstPlayerController();
 	const bool bAtPlayer = PC && Target == PC->GetPawn();
 	if (bTouch && bAtPlayer && FVector::Dist(Owner->GetActorLocation(), Target->GetActorLocation()) < kTouchReach * 1.3f)
+	{
 		LandOnPlayer(Spell.effects, ash::magic::kRangeTouch, Source, Owner);
+		Flash(Target->GetActorLocation(), Spell.effects, ash::magic::kRangeTouch, true);
+	}
 	else if (bTouch && !bAtPlayer && FVector::Dist(Owner->GetActorLocation(), Target->GetActorLocation()) < kTouchReach * 1.3f)
 		Affect(Target, Spell.effects, ash::magic::kRangeTouch, Source, Owner);
 	if (bTarget) Launch(Spell.effects, Source, Owner, Target);

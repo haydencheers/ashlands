@@ -69,3 +69,12 @@ The first entries were written the same morning, some hours after the work, from
 ### Correction: quest targets
 - The entry above says the lead compared 14 quests with the game's text. It was 12, plus one whose targets were read afterwards
   (TR_dbHunt).
+
+### Defects, batch 2: people and creatures
+- **What:** D10, 32, 33, 38, 45, 52, 53, 57, 60, 66, 70, 74, 75, 78 and 85 fixed; part of D88; D49, 69 and 93 looked into. By a
+  helper agent, reviewed by the lead. Details are in the rows of defects.md.
+- **Why, decided:** the owner's play-test reports, and the owner's correction that the shields (D60) were still wrong.
+- **Sources:** none outside. That followers fight for whom they follow is inferred. The gaps between lines and cries, the fade time and
+  the speed limit for flyers are our own numbers.
+- **Checked by the lead:** the whole change was read; 176 format tests, ten game scenarios and the sweep of all 1,328 interiors pass; shield
+  pictures compared before and after. Not seen or heard by anyone: the walking, pausing, fading and speech changes (see the rows).

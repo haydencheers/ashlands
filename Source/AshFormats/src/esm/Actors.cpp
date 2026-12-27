@@ -16,7 +16,8 @@ constexpr std::array<SlotInfo, kSlotCount> kSlots = {{
     {"Head", false, 0},           {"Head", false, 1},            {"Neck", false, 2},
     {"Chest", false, 3},          {"Groin", false, 4},           {"Groin", false, 4},
     {"Right Hand", false, 5},     {"Left Hand", true, 5},        {"Right Wrist", false, 6},
-    {"Left Wrist", true, 6},      {"Shield", false, 6} /* O: tagged as wrist parts; no right-side counterpart, so not mirrored (I) */, {"Right Forearm", false, 7},
+    {"Left Wrist", true, 6},      {"Shield Bone", false, 6} /* O: tagged as wrist parts; no right-side counterpart, so not mirrored (I). Not the "Shield"
+        marker under it, which is turned a quarter: a shield on that faces forward through the body (O) */, {"Right Forearm", false, 7},
     {"Left Forearm", true, 7},    {"Right Upper Arm", false, 8}, {"Left Upper Arm", true, 8},
     {"Right Foot", false, 9},     {"Left Foot", true, 9},        {"Right Ankle", false, 10},
     {"Left Ankle", true, 10},     {"Right Knee", false, 11},     {"Left Knee", true, 11},
@@ -91,11 +92,20 @@ NpcLook resolveNpc(const WorldDatabase& db, const BaseObject& npc, std::vector<s
     for (const auto& key : order) {
         auto it = worn.find(key);
         if (it == worn.end()) continue;
+        // A robe's sleeves cover the upper arms, though the record does not list them (armour put on over it
+        // still shows).
+        if (!key.first && key.second == 4)
+            for (const uint8_t s : {SlotRightUpperArm, SlotLeftUpperArm}) filled[s].clear();
+        bool closed = false, ownHair = false;
         for (const WearablePart& wp : it->second->parts) {
             if (wp.slot >= kSlotCount) continue;
             filled[wp.slot] = look.female && !wp.female.empty() ? wp.female : wp.male;
             isSkin[wp.slot] = false;
+            closed |= wp.slot == SlotHead;
+            ownHair |= wp.slot == SlotHair;
         }
+        // A helmet that takes the head's place leaves no hair to poke through it.
+        if (key.first && key.second == 0 && closed && !ownHair) filled[SlotHair].clear();
     }
 
     for (uint8_t s = 0; s < kSlotCount; ++s) {

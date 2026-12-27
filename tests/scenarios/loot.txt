@@ -1,0 +1,14 @@
+# D93: what is taken from a body comes off it, at once (one thing, then the rest) and still after loading.
+8|Ash.Button 0
+12|Ash.Goto -15080 89000 450
+14|Ash.Run PlaceAtPC ~hlaalu guard~ 1 200 0
+17|Ash.Run @hlaalu_guard SetHealth 0
+22|Ash.Open hlaalu guard
+23|Ash.Take bonemold_armun-an_cuirass
+24|Ash.TakeAll
+26|Ash.Save zz_loot
+27|Ash.Load zz_loot
+36|quit
+expect: hlaalu guard is dressed without bonemold_armun-an_cuirass
+expect: hlaalu guard is dressed without .*bonemold_tshield_hlaaluguard
+expect: Loading zz_loot

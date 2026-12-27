@@ -87,6 +87,8 @@ public:
 	const FAshActorAsset& FirstPersonArms(const ash::esm::BaseObject& Who, const FString& Key);
 	UAshClip* Clip(const std::string& SkeletonModel, const char* ClipName, bool bWhole = false, const char* Sub = nullptr, float* OutSpeed = nullptr, float* OutHitTime = nullptr);
 	const ash::esm::WorldDatabase* Records() const;
+	// A two-legged creature takes the movements its own animation file lacks from the people's.
+	void SetBiped(const std::string& SkeletonModel);
 	struct FStats { int32 Textures = 0, MissingTextures = 0, Materials = 0, Meshes = 0, EmptyMeshes = 0, FailedMeshes = 0, TerrainCells = 0; double Seconds = 0; };
 	const FStats& GetStats() const { return Stats; }
 
@@ -101,6 +103,8 @@ private:
 	UPROPERTY() TMap<FString, TObjectPtr<UAshClip>> Clips;
 	TMap<FString, FVector2f> ClipInfo;  // speed, hit time
 	TMap<FString, std::shared_ptr<FSkeletonAnim>> SkeletonAnims;
+	TSet<FString> BipedSkeletons;
+	const FSkeletonAnim* LoadAnim(const std::string& SkeletonModel);
 	// Gives every water plane (tag AshWater) our water material with the player's water texture.
 	void ApplyWater(ULevel* Level);
 	void OnWorldReady(const UWorld::FActorsInitializedParams& Params);

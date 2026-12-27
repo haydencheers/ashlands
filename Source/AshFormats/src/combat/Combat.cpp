@@ -312,6 +312,17 @@ float fatigueRegenPerSecond(const Stats& s) {
     return kRegenBase + kRegenPerEndurance * float(s.attributes[character::Endurance]);
 }
 
+float runSpeed(const esm::WorldDatabase& db, int32_t speed, int32_t athletics) {
+    const float lo = db.gameFloat("fMinWalkSpeed", 100.0f), hi = db.gameFloat("fMaxWalkSpeed", 200.0f);
+    const float walk = lo + 0.01f * float(speed) * (hi - lo);
+    return walk * (db.gameFloat("fBaseRunMultiplier", 1.75f) + 0.01f * float(athletics) * db.gameFloat("fAthleticsRunBonus", 1.0f));
+}
+
+float flySpeed(const esm::WorldDatabase& db, int32_t speed) {
+    const float lo = db.gameFloat("fMinFlySpeed", 5.0f), hi = db.gameFloat("fMaxFlySpeed", 300.0f);
+    return lo + 0.01f * float(speed) * (hi - lo);
+}
+
 float fallDamage(const esm::WorldDatabase& db, float distance, int32_t acrobatics) {
     const float over = distance - db.gameFloat("fFallDamageDistanceMin", 400.0f);
     if (over <= 0) return 0;

@@ -13,6 +13,9 @@
 #include "AshMagic.generated.h"
 
 class UAshCombatComponent;
+namespace ash::esm { struct MagicEffectData; }
+// The SOUN id an effect makes: its own (MGEF CSND, BSND, HSND, ASND), else its school's cast, bolt, hit or area sound.
+FString AshSpellSound(const ash::esm::MagicEffectData& Info, const std::string& Own, const TCHAR* Kind);
 class UAshReferenceComponent;
 
 // What the effects on the player change about moving and seeing (read by the player character).

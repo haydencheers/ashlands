@@ -1326,7 +1326,7 @@ bool UAshScriptSubsystem::IsTakeable(const UAshReferenceComponent* R) const
 	return Inv && (Inv->IsItem(R) || Inv->IsContainer(R));
 }
 
-// Ash.Run [@id] <line>: run one line of script on a loaded reference or the player (tests). ' stands for " and _ in the
+// Ash.Run [@id] <line>: run one line of script on a loaded reference or the player (tests). ' or ~ stands for " and _ in the
 // id for a space.
 static FAutoConsoleCommandWithWorldAndArgs GAshRunCmd(TEXT("Ash.Run"), TEXT("Ash.Run [@id] <script line>"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& InArgs, UWorld* W)
@@ -1345,7 +1345,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAshRunCmd(TEXT("Ash.Run"), TEXT("Ash
 			Self = {S->HandleFor(Found[0])};
 			A.RemoveAt(0);
 		}
-		const FString Line = FString::Join(A, TEXT(" ")).Replace(TEXT("'"), TEXT("\""));
+		const FString Line = FString::Join(A, TEXT(" ")).Replace(TEXT("'"), TEXT("\"")).Replace(TEXT("~"), TEXT("\""));
 		const ash::script::RunStatus Status = S->GetVm()->runFragment(TCHAR_TO_UTF8(*Line), Self);
 		UE_LOG(LogAshScript, Display, TEXT("Run: %s%s"), *Line, Status == ash::script::RunStatus::Ok ? TEXT("") : TEXT(" (failed)"));
 	}));

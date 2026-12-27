@@ -203,6 +203,7 @@ Code: `ash/nif/NifSkeleton.h` (skeleton and model builder), `ash/esm/Actors.h` (
   - Over 19 race/sex combinations, the right side unmirrored shares 190 seam vertices, against 0 mirrored.
   - The left side mirrored shares 190, against 0 unmirrored.
 - **Shields (I):** shields have no right-side counterpart and are not mirrored.
+- **Shields hang on `Shield Bone` (O):** the shield meshes lie with +x along the forearm (the grip shape, `Tx_A_shieldgrip`, runs x -17.5 to 5.5), +z out of the face, and +y up when the arm is raised (tower shields reach y -35 to +22). `Shield Bone`'s stored axes put x along the forearm and z outward from the body. Its child node `Shield` is at the same place but turned: a part hung there faces forward, across the body.
 - **Multi-slot skinned files (O):** one file can serve several slots.
   - `B_N_<race>_<sex>_Skins.nif` holds the chest and both hands: `Tri Chest`, `Tri Left Hand 0..2` and `Tri Right Hand 0..2`.
   - For a slot, only shapes named `Tri <attach node>…` are used, if the file has any. Otherwise the whole file is used.

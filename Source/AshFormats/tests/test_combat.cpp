@@ -442,3 +442,10 @@ TEST(combat_sneaking_and_pockets) {
     CHECK(!canLift(30, 40, 500, 0.f));
     CHECK(!canLift(5, 30, 0, 1.f));
 }
+
+TEST(combat_running_speed) {
+    ash::esm::WorldDatabase none;
+    // Speed 50, Athletics 30: a walk of 150 units a second, run at 1.75 + 0.3 of it.
+    CHECK(std::fabs(ash::combat::runSpeed(none, 50, 30) - 307.5f) < 0.01f);
+    CHECK(std::fabs(ash::combat::flySpeed(none, 40) - 123.f) < 0.01f);
+}

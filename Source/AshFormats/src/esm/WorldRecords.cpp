@@ -563,6 +563,10 @@ bool decodeMagicEffectData(const Record& r, MagicEffectData& out) {
                     s.read(out.sizeCap, 32);
                 }
                 break;
+            case T("CSND"): out.castSound = s.str(); break;
+            case T("BSND"): out.boltSound = s.str(); break;
+            case T("HSND"): out.hitSound = s.str(); break;
+            case T("ASND"): out.areaSound = s.str(); break;
             case T("ITEX"): out.icon = s.str(); break;
             case T("DESC"): out.description = s.str(); break;
             default: break;

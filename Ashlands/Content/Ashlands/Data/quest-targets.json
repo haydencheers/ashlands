@@ -38,7 +38,7 @@
         { "note": "She asks for the book, and says to try booksellers.",
           "targets": [{ "place": "Vivec", "done": { "carried": "bk_progressoftruth" } }] },
         { "targets": [{ "actor": "caius cosades" }] } ],
-        "unsure": "the book: no shop is named, so the city is marked, not the shop that has it" },
+        "note": "No shop is named, so the city is marked; checked against a guide (UESP)." },
       "50, 55": { "targets": [{ "actor": "caius cosades", "done": { "journal": "A1_11_ZainsubaniInformant", "index": 1 } }] }
     },
     "A1_6_AddhiranirrInformant": {
@@ -357,9 +357,9 @@
     },
     "FG_FindPudai": {
       "10": { "steps": [
-        { "targets": [{ "region": "Sheogorad", "done": { "carried": "misc_uniq_egg_of_gold", "count": 7 } }] },
+        { "targets": [{ "circle": [38000,180000,15000], "done": { "carried": "misc_uniq_egg_of_gold", "count": 7 } }] },
         { "targets": [{ "actor": "hrundi" }] } ],
-        "unsure": "finding the mine is the quest, so only the region is marked, and it is very large" }
+        "note": "Finding the mine is the quest, so an area is marked; checked against a guide (UESP)." }
     },
     "FG_Sanit": {
       "10": { "note": "Left over: nothing starts this quest and its enemy stands nowhere.", "targets": [] }
@@ -835,7 +835,9 @@
         { "targets": [{ "actor": "skinkintreesshade" }] } ] }
     },
     "MG_VampireCure": {
-      "10": { "targets": [{ "actor": "skinkintreesshade" }], "unsure": "told only to ask booksellers and scholars; where the notes lie is not said" }
+      "10": { "note": "Told only to ask booksellers and scholars, so a city is marked; checked against a guide (UESP).", "steps": [
+        { "targets": [{ "place": "Vivec", "done": { "carried": "bk_galur_rithari's_papers" } }] },
+        { "targets": [{ "actor": "skinkintreesshade" }] } ] }
     },
     "MG_WarlocksRing": {
       "10": { "steps": [
@@ -2389,7 +2391,7 @@
       "61": { "targets": [{ "place": "Khartag Point" }] }
     },
     "DA_Malacath": {
-      "10": { "targets": [], "unsure": "nothing says where the name can be asked about; the people of Vivec know it" },
+      "10": { "note": "Where the name can be asked about: checked against a guide (UESP).", "targets": [{ "place": "Vivec" }] },
       "20": { "steps": [
         { "targets": [{ "place": "Vivec", "done": { "dead": "farvyn oreyn" } }] },
         { "targets": [{ "object": "active_dae_malacath" }] } ] },
@@ -2796,7 +2798,7 @@
       "40": { "note": "The entry that would end it is never written.", "targets": [{ "actor": "umbra", "done": "dead" }], "finishes": true }
     },
     "MS_VampireCure": {
-      "10": { "targets": [], "unsure": "the notes only name the Daedra lord, not which of the shrines" },
+      "10": { "note": "The notes name the Daedra lord only; which shrine: checked against a guide (UESP).", "targets": [{ "place": "Bal Ur" }] },
       "20": { "targets": [{ "object": "active_dae_molagbal2" }] },
       "30": { "steps": [
         { "targets": [{ "actor": "winged twilight_grunda_", "done": "dead" }, { "actor": "atronach_frost_gwai_uni", "done": "dead" }] },
@@ -3303,9 +3305,9 @@
       "10": { "steps": [
         { "targets": [{ "circle": [158000,38000,15000], "done": { "carried": "warhammer_crusher_unique" } }] },
         { "targets": [{ "actor": "lalatia varian" }] } ] },
-      "15": { "steps": [
+      "15": { "note": "The place comes from another answer; checked against a guide (UESP).", "steps": [
         { "targets": [{ "circle": [158000,38000,15000], "done": { "carried": "warhammer_crusher_unique" } }] },
-        { "targets": [{ "actor": "lalatia varian" }] } ], "unsure": "the ruin's place comes from another answer, which can be missed" }
+        { "targets": [{ "actor": "lalatia varian" }] } ] }
     },
 
     "TR_Assassins": {

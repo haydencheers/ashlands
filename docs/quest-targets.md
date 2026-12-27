@@ -136,15 +136,17 @@ To silence our target for an entry without giving another, use `"targets": []`. 
 
 ## Checking a file
 `questcheck check <Data Files> <file.json>... [only=<prefix>,...] [show]` (built with Source/AshFormats) reads files as the game
-does, then tests that every target stands somewhere, can be reached through doors from outdoors, and can be finished. Name
+does, then tests that every target stands somewhere, can be reached (through doors from outdoors, or from a place where a script
+or an answer puts the player), and can be finished. Name
 several files from lowest to highest priority. `only=mymod_` also lists entries that no file covers; `show` prints what was
 understood. It loads the three original masters only, so it cannot yet judge quests of a plugin.
 
 `questcheck sheet <Data Files> <quest>` prints everything that leads to and from each entry. That output is the game's text: do
-not publish it.
+not publish it. `brief` in place of `sheet` prints the same, shortened.
 
 ## How we choose, for the file that comes with the game
 - Point at what the player has been told, not at what we know. If finding the culprit is the quest, he is not marked.
 - Told who, and which building, cave or ruin: the person or thing itself. Told only a town or region: that area.
 - Two ways open: both.
-- Work only from the game's own data, and write only IDs, numbers and names of places. Never its text.
+- Work from the game's own data first. A guide to the original game may settle what it leaves open: take facts only, check them
+  against the data, and name the guide in `note`. Write only IDs, numbers and names of places. Never its text.

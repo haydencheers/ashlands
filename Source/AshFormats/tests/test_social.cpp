@@ -63,6 +63,42 @@ TEST(prices_favour_the_merchant_and_improve_with_skill) {
     CHECK_EQ(price(1, false, 50, weak, npc), 1);
 }
 
+TEST(no_round_trip_with_a_merchant_profits) {
+    for (int disp = 0; disp <= 100; disp += 25)
+        for (int mine = 0; mine <= 100; mine += 20)
+            for (int theirs = 0; theirs <= 100; theirs += 20)
+                for (int value : {1, 2, 7, 100, 30000}) {
+                    const Trader a{mine, mine, mine, 1.f}, b{theirs, theirs, theirs, 1.f};
+                    CHECK(price(value, true, disp, a, b) >= value);
+                    CHECK(price(value, false, disp, a, b) <= value);
+                }
+    // A tired haggler does worse.
+    const Trader fresh{50, 50, 50, 1.f}, tired{50, 50, 50, 0.f}, npc{50, 50, 50, 1.f};
+    CHECK(price(100, true, 50, tired, npc) > price(100, true, 50, fresh, npc));
+}
+
+TEST(disposition_weighs_factions_and_bounty) {
+    ash::esm::WorldDatabase db;  // no data: the settings' defaults
+    Factions player;
+    DispositionInput in;
+    in.base = 50;
+    in.personality = 50;
+    CHECK_EQ(disposition(db, player, in), 50);
+    in.bounty = 100;
+    const int32_t petty = disposition(db, player, in);
+    in.bounty = 5000;
+    const int32_t wanted = disposition(db, player, in);
+    CHECK(petty < 50 && wanted < petty);
+    in.bounty = 0;
+    in.npcFaction = "guild";
+    player.book["guild"].rank = 0;
+    const int32_t novice = disposition(db, player, in);
+    player.book["guild"].rank = 5;
+    CHECK(novice > 50 && disposition(db, player, in) > novice);
+    player.expel("guild");
+    CHECK(disposition(db, player, in) < 50);
+}
+
 TEST(persuasion_follows_the_roll) {
     const Persuader pc{40, 40, 50, 40, 5}, npc{40, 40, 50, 40, 5};
     CHECK_EQ(persuasionChance(Persuasion::Admire, pc, npc), 50);

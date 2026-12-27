@@ -69,11 +69,9 @@ public knowledge of the original.
 
 - **Rank Requirement** (dialogue function): 0 neither, 1 skills and attributes, 2 faction reputation, 3 both, for the
   next rank. One favoured skill at the higher figure and two at the lower.
-- **Disposition**: record value and changes; +fDispRaceMod for the same race; personality against
-  fDispPersonalityBase; faction reaction scaled by rank (fDispFaction*); less for a bounty or a drawn weapon.
+- **Disposition**: §7.1.
 - **Refusal topics** ("Service Refusal", "Info Refusal"): the disposition on a line is a ceiling, not a minimum.
-- **Barter**: mercantile, personality, luck, fatigue and disposition against the merchant's; buying is never cheaper
-  than selling. A merchant sells what they carry and what lies in containers they own; their gold refills after a day.
+- **Barter**: prices are §7.2. A merchant sells what they carry and what lies in containers they own; their gold refills after a day.
 - **Training**: skill x iTrainingMod before haggling; one point, two hours; never past the trainer or the governing
   attribute.
 - **Travel**: distance / fTravelMult gold and distance / fTravelTimeMult hours; guild guides fMagesGuildTravel, no time.
@@ -82,6 +80,24 @@ public knowledge of the original.
   other 1; at iLevelUpTotal points the level is taken on rest. Three attributes are chosen, each raised by 1 to 5 by
   the increases of its skills since the last level (none 1, 1-4 2, 5-7 3, 8-9 4, 10+ 5; Luck always 1). Health follows
   Endurance and level.
+
+### 7.1 Disposition (own design, 28 December 2026)
+Record value and past changes, then: race, disease, drawn weapon and personality from the game's settings (fDispRaceMod,
+fDispDiseaseMod, fDispWeaponDrawn, fDispPersonalityMult, fDispPersonalityBase).
+- Faction, own: 8 plus 3 per rank; expelled -20.
+- Faction, others: 4 x the recorded reaction x (1 + rank / 10) for each of the player's factions. The best and the worst
+  are added together, within 30 either way. fDispFactionMod and the fDispFactionRank settings are not used.
+- Bounty: -5 x log2(1 + bounty / 100), at most 40.
+
+### 7.2 Prices (own design, 28 December 2026)
+- Haggling, 0 to 100: 0.7 mercantile + 0.2 personality + 0.1 luck, times 0.6 when exhausted up to 1 when rested.
+- Margin = 2 to the power of -(1.5 x edge + 0.5 x warmth), from 0.1 to 4. Edge is the player's haggling less the
+  merchant's, over 100. Warmth is (disposition - 50) / 50.
+- The player pays value x (1 + 0.25 margin), rounded up, and gets value / (1 + 1.5 margin), rounded down, at least 1.
+- Buying never costs less than the value and selling never brings more, so trading back and forth cannot profit.
+
+Both replace earlier rules without a recorded source (docs/audit-originality-2026-12-28.md, H1 and M1). They were written
+from the needs above, by the lead, who has not read any other implementation's code for them.
 
 ## 8. Magic (`ash/magic`, `AshMagic`)
 

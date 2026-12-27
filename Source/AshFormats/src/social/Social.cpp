@@ -69,45 +69,52 @@ int32_t reaction(const esm::FactionData& of, std::string_view towards) {
     return 0;
 }
 
+// What someone of a faction makes of the player's memberships, in points of disposition. Within their own faction rank
+// earns respect and expulsion is held against the player. From outside, their best friend and their worst enemy among the
+// player's factions both count, each more the higher the player stands there.
+static float factionFeeling(const esm::WorldDatabase& db, const Factions& player, const std::string& theirs) {
+    if (player.expelled(theirs)) return -20.f;
+    if (player.member(theirs)) return 8.f + 3.f * float(std::max(0, player.rank(theirs)));
+    const esm::FactionData* them = db.findFaction(theirs);
+    if (!them) return 0.f;
+    float friendly = 0.f, hostile = 0.f;
+    for (const auto& [id, m] : player.book) {
+        if (m.rank < 0 || m.expelled) continue;
+        const float view = 4.f * float(reaction(*them, id)) * (1.f + 0.1f * float(m.rank));
+        friendly = std::max(friendly, view);
+        hostile = std::min(hostile, view);
+    }
+    return std::clamp(friendly + hostile, -30.f, 30.f);
+}
+
+// Our own rule (spec/rules.md §7.1). The one-step adjustments are the game's settings; factions and bounty are ours.
 int32_t disposition(const esm::WorldDatabase& db, const Factions& player, const DispositionInput& in) {
     float x = float(in.base);
     if (in.sameRace) x += db.gameFloat("fDispRaceMod", 5.f);
-    x += db.gameFloat("fDispPersonalityMult", 0.5f) * (float(in.personality) - db.gameFloat("fDispPersonalityBase", 50.f));
-    if (const esm::FactionData* theirs = in.npcFaction.empty() ? nullptr : db.findFaction(in.npcFaction)) {
-        // Their own faction's standing if the player belongs to it; else the coolest view of the player's factions.
-        int32_t react = 0, rank = 0;
-        if (player.member(in.npcFaction)) {
-            react = player.expelled(in.npcFaction) ? std::min(0, reaction(*theirs, "")) : reaction(*theirs, in.npcFaction);
-            rank = player.rank(in.npcFaction);
-        } else {
-            bool any = false;
-            for (const auto& [id, m] : player.book)
-                if (m.rank >= 0) {
-                    const int32_t r = reaction(*theirs, id);
-                    if (!any || r < react) { react = r; rank = m.rank; any = true; }
-                }
-        }
-        x += (db.gameFloat("fDispFactionRankBase", 1.f) + db.gameFloat("fDispFactionRankMult", 0.5f) * float(rank)) *
-             db.gameFloat("fDispFactionMod", 3.f) * float(react);
-    }
-    x -= std::min(25.f, float(in.bounty) / 50.f);
     if (in.diseased) x += db.gameFloat("fDispDiseaseMod", -10.f);
     if (in.weaponDrawn) x += db.gameFloat("fDispWeaponDrawn", -5.f);
-    return std::clamp(int32_t(std::floor(x)), 0, 100);
+    x += db.gameFloat("fDispPersonalityMult", 0.5f) * (float(in.personality) - db.gameFloat("fDispPersonalityBase", 50.f));
+    if (!in.npcFaction.empty()) x += factionFeeling(db, player, in.npcFaction);
+    // Each doubling of a bounty costs the same again: the first crime matters most, and a legend is feared, not hated more.
+    if (in.bounty > 0) x -= std::min(40.f, 5.f * std::log2(1.f + float(in.bounty) / 100.f));
+    return std::clamp(int32_t(std::lround(x)), 0, 100);
 }
 
+// How well someone haggles, 0..100: mostly trade, then charm, then luck. Weariness takes up to two fifths of it.
+static float haggling(const Trader& t) {
+    const float able = 0.7f * float(t.mercantile) + 0.2f * float(t.personality) + 0.1f * float(t.luck);
+    return std::clamp(able, 0.f, 100.f) * (0.6f + 0.4f * std::clamp(t.fatigueRatio, 0.f, 1.f));
+}
+
+// Our own rule (spec/rules.md §7.2): the merchant's margin halves or doubles with the difference in haggling and with how
+// they feel about the player. It is added when they sell and divided out when they buy, so no round trip can profit.
 int32_t price(int32_t value, bool playerBuys, int32_t disposition, const Trader& player, const Trader& npc) {
     if (value <= 0) return 0;
-    auto term = [](const Trader& t) {
-        return std::min(float(t.mercantile), 100.f) + std::min(0.1f * float(t.luck), 10.f) +
-               std::min(0.2f * float(t.personality), 10.f);
-    };
-    auto tired = [](const Trader& t) { return 1.25f - 0.5f * (1.f - std::clamp(t.fatigueRatio, 0.f, 1.f)); };
-    const float pc = (float(std::clamp(disposition, 0, 100)) - 50.f + term(player)) * tired(player);
-    const float them = term(npc) * tired(npc);
-    const float buy = std::max(0.5f, 0.01f * (100.f - 0.5f * (pc - them)));
-    const float sell = std::clamp(0.01f * (50.f - 0.5f * (them - pc)), 0.1f, buy);
-    return std::max(1, int32_t(std::floor(float(value) * (playerBuys ? buy : sell))));
+    const float edge = (haggling(player) - haggling(npc)) / 100.f;                 // -1..1
+    const float warmth = (float(std::clamp(disposition, 0, 100)) - 50.f) / 50.f;  // -1..1
+    const float margin = std::clamp(std::exp2(-1.5f * edge - 0.5f * warmth), 0.1f, 4.f);
+    if (playerBuys) return int32_t(std::ceil(float(value) * (1.f + 0.25f * margin)));
+    return std::max(1, int32_t(std::floor(float(value) / (1.f + 1.5f * margin))));
 }
 
 bool dealsIn(uint32_t services, const esm::BaseObject& item) {

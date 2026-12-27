@@ -125,24 +125,35 @@ void SAshDialogueWindow::Construct(const FArguments& InArgs)
 	];
 }
 
-void SAshDialogueWindow::AddLine(const FString& HeadingText, const FString& Text, const TArray<FLink>& Links)
+static FString DlgMarkup(const FString& Text, const TArray<SAshDialogueWindow::FLink>& Links)
 {
 	FString Markup;
 	int32 At = 0;
-	for (const FLink& L : Links)
+	for (const SAshDialogueWindow::FLink& L : Links)
 	{
 		if (L.Begin < At || L.End <= L.Begin || L.End > Text.Len()) continue;
-		Markup += EscapeMarkup(Text.Mid(At, L.Begin - At));
-		Markup += FString::Printf(TEXT("<a id=\"topic\" href=\"%s\" style=\"AshLink\">%s</>"), *EscapeMarkup(L.Topic), *EscapeMarkup(Text.Mid(L.Begin, L.End - L.Begin)));
+		Markup += SAshDialogueWindow::EscapeMarkup(Text.Mid(At, L.Begin - At));
+		Markup += FString::Printf(TEXT("<a id=\"topic\" href=\"%s\" style=\"AshLink\">%s</>"), *SAshDialogueWindow::EscapeMarkup(L.Topic), *SAshDialogueWindow::EscapeMarkup(Text.Mid(L.Begin, L.End - L.Begin)));
 		At = L.End;
 	}
-	Markup += EscapeMarkup(Text.Mid(At));
+	Markup += SAshDialogueWindow::EscapeMarkup(Text.Mid(At));
+	return Markup;
+}
+
+void SAshDialogueWindow::Relink(const FString& Text, const TArray<FLink>& Links)
+{
+	if (LastLine && LastText == Text) LastLine->SetText(FText::FromString(DlgMarkup(Text, Links)));
+}
+
+void SAshDialogueWindow::AddLine(const FString& HeadingText, const FString& Text, const TArray<FLink>& Links)
+{
+	LastText = Text;
 	TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
 	if (!HeadingText.IsEmpty()) Box->AddSlot().AutoHeight().Padding(0, 6, 0, 2)[DlgLabel(HeadingText, DlgHeading, 16)];
 	Box->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
 	[
-		SNew(SRichTextBlock)
-		.Text(FText::FromString(Markup))
+		SAssignNew(LastLine, SRichTextBlock)
+		.Text(FText::FromString(DlgMarkup(Text, Links)))
 		.TextStyle(Style(), "AshText")
 		.DecoratorStyleSet(&Style())
 		.AutoWrapText(true)

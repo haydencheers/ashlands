@@ -1,0 +1,27 @@
+# D4, D65: a plant is picked with no window, offers nothing when empty, and grows again after three days.
+8|Ash.Button 0
+12|Ash.Goto -21300 81490 80
+15|Ash.Aim -21442 81490 -40
+16|Ash.Focus
+17|Ash.Activate
+18|Ash.Focus
+19|Ash.Aim -21477 81422 -21
+20|Ash.Activate
+# waiting in town: nothing wakes the player there, so each rest lasts its full 24 hours
+21|Ash.Goto -15080 88577 450
+24|Ash.Service Rest
+25|Ash.Pick 23
+26|Ash.Pick 23
+27|Ash.Pick 23
+28|Ash.Pick 23
+29|Ash.Done
+30|Ash.Goto -21300 81490 80
+33|Ash.Aim -21442 81490 -40
+34|Ash.Focus
+35|Ash.Aim -21477 81422 -21
+36|Ash.Focus
+38|quit
+expect: MessageBox "Ampoule Pod added"
+# the harvest is a one-in-five roll of nothing, so two plants: at least one of them has grown pods again
+expect: Refilled .*flora_bc_podplant.*: [1-9]
+forbid: LogAshInventory: Display: Opened

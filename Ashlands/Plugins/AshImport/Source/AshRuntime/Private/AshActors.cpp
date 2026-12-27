@@ -1,4 +1,5 @@
 #include "AshActors.h"
+#include "AshInventory.h"
 #include "AshWerewolf.h"
 
 #include "AshAssets.h"
@@ -426,9 +427,9 @@ UAshClip* UAshAssetSubsystem::Clip(const std::string& SkeletonModel, const char*
 // ---------------------------------------------------------------------------------------------
 // Actor assets
 
-const FAshActorAsset& UAshAssetSubsystem::Actor(const ash::esm::BaseObject& Base)
+const FAshActorAsset& UAshAssetSubsystem::Actor(const ash::esm::BaseObject& Base, const FString& Variant)
 {
-	const FString Key = ActorsFromUtf8(ash::esm::toLowerAscii(Base.id));
+	const FString Key = ActorsFromUtf8(ash::esm::toLowerAscii(Base.id)) + Variant;
 	if (const FAshActorAsset* Found = Actors.Find(Key)) return *Found;
 	FAshActorAsset& Out = Actors.Add(Key);
 	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
@@ -534,6 +535,36 @@ static void AshResumeOrder(UWorld* World, AActor* A, const ash::esm::BaseObject&
 	else if (Parts[0] == TEXT("T")) W->AiTravel(FVector(At(1), At(2), At(3)));
 	else if (Parts[0] == TEXT("F")) W->AiFollow(Named(5), At(1) * 120.f, FVector(At(2), At(3), At(4)));
 	else if (Parts[0] == TEXT("E")) W->AiEscort(Named(4), FVector(At(1), At(2), At(3)));
+}
+
+void AshDress(AActor* A)
+{
+	const UAshReferenceComponent* RC = A ? A->FindComponentByClass<UAshReferenceComponent>() : nullptr;
+	UAshPoseComponent* Mesh = A ? A->FindComponentByClass<UAshPoseComponent>() : nullptr;
+	UAshAssetSubsystem* Assets = A ? UAshAssetSubsystem::Get(A->GetWorld()) : nullptr;
+	const ash::esm::WorldDatabase* Db = Assets ? Assets->Records() : nullptr;
+	const UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(A);
+	if (!RC || !Mesh || !Db || !Inv || AshWerewolf::IsKey(A->GetWorld()->GetGameInstance(), RC->Key())) return;
+	const ash::esm::BaseObject* Who = Db->findBase(TCHAR_TO_UTF8(*RC->BaseId.ToString()));
+	if (!Who || Who->type != ash::esm::BaseType::Npc || !Who->actor) return;
+	const ash::items::Inventory* Held = Inv->InventoryIfBuilt(RC->Key());
+	if (!Held) return;
+	// The record's clothes and armour, less what they no longer have.
+	ash::esm::BaseObject Dressed = *Who;
+	FString Gone;
+	auto& Items = Dressed.actor->inventory;
+	Items.erase(std::remove_if(Items.begin(), Items.end(), [&](const std::pair<int32_t, std::string>& Entry)
+	{
+		const ash::esm::BaseObject* Item = Db->findBase(Entry.second);
+		if (!Item || !Item->wearable || Held->count(Entry.second) > 0) return false;
+		Gone += TEXT("|") + ActorsFromUtf8(Entry.second);
+		return true;
+	}), Items.end());
+	const FAshActorAsset& Asset = Assets->Actor(Dressed, Gone);
+	if (!Asset.Mesh || Mesh->GetSkinnedAsset() == Asset.Mesh) return;
+	const float At = Mesh->GetTime();
+	Mesh->SetSkinnedAssetAndUpdate(Asset.Mesh);
+	Mesh->Seek(At);
 }
 
 AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::esm::BaseObject& Base, const ash::esm::Cell& CH,
@@ -711,5 +742,6 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 	A->AddInstanceComponent(Capsule);
 	Capsule->RegisterComponent();
 
+	AshDress(A);  // things taken from them on an earlier visit
 	return A;
 }

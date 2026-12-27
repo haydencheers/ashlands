@@ -2,6 +2,7 @@
 #include "AshGamepad.h"
 #include "AshQuickKeys.h"
 
+#include "Framework/Application/SlateApplication.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
@@ -101,9 +102,15 @@ void SAshInventoryWindow::Construct(const FArguments& InArgs)
 
 void SAshInventoryWindow::Fill(SVerticalBox& Box, const TArray<FRow>& Rows, const FOnRow& OnClick)
 {
-	Box.ClearChildren();
 	const bool bPlayers = &Box == PlayerBox.Get();
-	if (bPlayers) PlayerRows.Reset();
+	// The row with the focus keeps it when the list is rebuilt: the same item, else the same place.
+	TArray<TPair<TWeakPtr<SWidget>, FString>>& Kept = bPlayers ? PlayerRows : ContainerRows;
+	int32 FocusPlace = INDEX_NONE;
+	FString FocusId;
+	for (int32 I = 0; I < Kept.Num(); ++I)
+		if (const TSharedPtr<SWidget> W = Kept[I].Key.Pin(); W && W->HasKeyboardFocus()) { FocusPlace = I; FocusId = Kept[I].Value; }
+	Box.ClearChildren();
+	Kept.Reset();
 	if (Rows.IsEmpty()) { Box.AddSlot().AutoHeight().Padding(6, 4)[InvLabel(TEXT("Nothing"), InvDim)]; return; }
 	for (const FRow& R : Rows)
 	{
@@ -127,8 +134,12 @@ void SAshInventoryWindow::Fill(SVerticalBox& Box, const TArray<FRow>& Rows, cons
 				SAssignNew(Row, SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(InvRow).Padding(FMargin(10.f, 3.f))[Cells]
 			];
 		if (Row.IsValid() && !R.Tip.IsEmpty()) Row->SetToolTipText(FText::FromString(R.Tip));
-		if (bPlayers) PlayerRows.Emplace(Row, Id);
+		Kept.Emplace(Row, Id);
 	}
+	if (FocusPlace == INDEX_NONE || Kept.IsEmpty()) return;
+	int32 To = Kept.IndexOfByPredicate([&](const TPair<TWeakPtr<SWidget>, FString>& K) { return K.Value == FocusId; });
+	if (To == INDEX_NONE) To = FMath::Min(FocusPlace, Kept.Num() - 1);
+	if (const TSharedPtr<SWidget> W = Kept[To].Key.Pin()) FSlateApplication::Get().SetKeyboardFocus(W, EFocusCause::Navigation);
 }
 
 void SAshInventoryWindow::SetRows(const TArray<FRow>& Container, const TArray<FRow>& Player, int32 Gold, float Encumbrance, float Limit)

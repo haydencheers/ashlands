@@ -29,6 +29,13 @@ public:
 	// What activation does with a reference that has no script of its own (or whose script calls Activate).
 	bool IsItem(const UAshReferenceComponent* R) const;        // carriable: picked up
 	bool IsContainer(const UAshReferenceComponent* R) const;   // opened
+	bool IsPlant(const UAshReferenceComponent* R) const;       // an organic container: picked, not opened
+	// Whether a container or body has anything in it (a respawning one is filled first if it is due).
+	bool HoldsSomething(const UAshReferenceComponent* R);
+	// Take all a plant holds at once, under the usual rules of theft.
+	void Harvest(UAshReferenceComponent* R);
+	// Contents already built for a reference key, or null.
+	const ash::items::Inventory* InventoryIfBuilt(const FString& Key) const { return Holders.Find(Key); }
 	// Pick an item reference up: added to the player, the reference disabled for good.
 	bool PickUp(UAshReferenceComponent* R);
 	// Who a reference belongs to, if using it would be theft; empty if it is free to take.
@@ -75,6 +82,7 @@ public:
 	// The name of what the player looks at, under the crosshair (items with weight and value, doors with their
 	// destination). Called from the player tick; hidden while a window has the mouse.
 	void UpdateFocus(APlayerController* PC);
+	const FString& Focused() const { return FocusText; }
 
 	int32 PlayerLevel = 1;  // until M4: leveled lists roll for level 1
 	// Scripted items the player picked up: their scripts keep running while the reference is loaded.
@@ -89,6 +97,7 @@ public:
 private:
 	const ash::esm::WorldDatabase* Db() const;
 	void Refresh();
+	void Refill(const UAshReferenceComponent* R);
 	void Move(bool bToPlayer, const FString& Id);
 	bool bPickpocket = false;
 	void Stolen(const FString& Id, int32 Count);  // report the theft

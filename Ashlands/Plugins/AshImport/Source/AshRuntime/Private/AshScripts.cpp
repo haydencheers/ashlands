@@ -5,6 +5,7 @@
 #include "AshMap.h"
 #include "AshWorldFunctions.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkinnedMeshComponent.h"
 #include "GameFramework/Character.h"
 #include "AshMagic.h"
 #include "UObject/UObjectIterator.h"
@@ -1031,36 +1032,93 @@ FString UAshScriptSubsystem::PlayerCellName() const
 UAshReferenceComponent* UAshScriptSubsystem::FindActivationTarget(APlayerController* PC, float Reach) const
 {
 	if (!PC) return nullptr;
+	UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	if (!Inv) return nullptr;
 	FVector Eye;
 	FRotator Rot;
 	PC->GetPlayerViewPoint(Eye, Rot);
 	const FVector Fwd = Rot.Vector();
-	UAshReferenceComponent* Best = nullptr;
-	float BestScore = 0.f;
 	const FVector End = Eye + Fwd * Reach;
+	// Items first, then containers and bodies that hold something, then empty ones, then people and the rest.
+	enum { ItemRank, LoadedRank, EmptyRank, OtherRank };
+	struct FCandidate { UAshReferenceComponent* R; int32 Rank; bool bDirect, bPerson; float Along, Off; };
+	TArray<FCandidate> Found;
 	for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
 	{
 		UAshReferenceComponent* R = *It;
-		if (R->GetWorld() != PC->GetWorld() || R->IsDisabled() || R->Cell.StartsWith(TEXT("carried:")) || !(HandlesActivation(R) || CanTalk(R) || IsTakeable(R) || IsDeadActor(R))) continue;
-		FVector Origin, Extent;
-		R->GetOwner()->GetActorBounds(true, Origin, Extent);
-		if (Extent.IsNearlyZero()) R->GetOwner()->GetActorBounds(false, Origin, Extent);
-		// The crosshair has to be on it (a little leeway for small things; more for a body lying flat).
-		const FBox Box = FBox(Origin - Extent, Origin + Extent).ExpandBy(IsDeadActor(R) ? 25.f : 6.f);
+		if (R->GetWorld() != PC->GetWorld() || R->IsDisabled() || R->Cell.StartsWith(TEXT("carried:"))) continue;
+		const bool bDead = IsDeadActor(R), bItem = Inv->IsItem(R), bBox = Inv->IsContainer(R), bTalk = !bDead && CanTalk(R);
+		if (!(bDead || bItem || bBox || bTalk || HandlesActivation(R) || IsSign(R))) continue;
+		FBox Body(ForceInit);
+		// A body lies flat while its capsule still stands: go by where its bones are.
+		if (const USkinnedMeshComponent* Mesh = bDead ? R->GetOwner()->FindComponentByClass<USkinnedMeshComponent>() : nullptr)
+		{
+			for (int32 B = 1; B < Mesh->GetNumBones(); ++B) Body += Mesh->GetSocketLocation(Mesh->GetBoneName(B));
+			if (Body.IsValid) Body = Body.ExpandBy(10.f);
+		}
+		if (!Body.IsValid)
+		{
+			FVector Origin, Extent;
+			R->GetOwner()->GetActorBounds(true, Origin, Extent);
+			if (Extent.IsNearlyZero()) R->GetOwner()->GetActorBounds(false, Origin, Extent);
+			Body = FBox(Origin - Extent, Origin + Extent);
+		}
+		// The crosshair has to be on it or all but: more leeway for small things.
+		const FBox Near = Body.ExpandBy(bItem ? 10.f : bDead ? 15.f : 6.f);
 		FVector Hit = Eye, Normal;
 		float Time = 0.f;
-		if (!Box.IsInside(Eye) && !FMath::LineExtentBoxIntersection(Box, Eye, End, FVector::ZeroVector, Hit, Normal, Time)) continue;
-		const float Dist = float(FVector::Dist(Eye, Hit));
-		// Not through walls.
-		FHitResult Wall;
+		if (!Near.IsInside(Eye) && !FMath::LineExtentBoxIntersection(Near, Eye, End, FVector::ZeroVector, Hit, Normal, Time)) continue;
+		const float Along = float(FVector::Dist(Eye, Hit));
+		FVector Exact, Unused;
+		const bool bDirect = Body.IsInside(Eye) || FMath::LineExtentBoxIntersection(Body, Eye, End, FVector::ZeroVector, Exact, Unused, Time);
+		// Seen, not through walls: either where the crosshair meets it or its middle.
 		FCollisionQueryParams Query(NAME_None, true, PC->GetPawn());
 		Query.AddIgnoredActor(R->GetOwner());
-		if (PC->GetWorld()->LineTraceSingleByChannel(Wall, Eye, Hit, ECC_Visibility, Query) && Wall.Distance < Dist - 20.f) continue;
-		// Of several along the line, the nearest; then the smallest (the cup on the table, not the table).
-		const float Score = Dist + float(Extent.GetMax()) * 0.2f;
-		if (!Best || Score < BestScore) { Best = R; BestScore = Score; }
+		auto Sees = [&](const FVector& To)
+		{
+			FHitResult Wall;
+			return !PC->GetWorld()->LineTraceSingleByChannel(Wall, Eye, To, ECC_Visibility, Query) || Wall.Distance >= float(FVector::Dist(Eye, To)) - 20.f;
+		};
+		if (!Sees(Hit) && !Sees(Body.GetCenter())) continue;
+		// An emptied plant offers nothing until it has grown again.
+		const bool bPlant = bBox && Inv->IsPlant(R);
+		const bool bHolds = (bDead || bBox) && Inv->HoldsSomething(R);
+		if (bPlant && !bHolds && !HandlesActivation(R)) continue;
+		const int32 Rank = bItem ? ItemRank : bDead || bBox ? (bHolds ? LoadedRank : EmptyRank) : OtherRank;
+		const float Off = float(FMath::PointDistToLine(Body.GetCenter(), Fwd, Eye));
+		Found.Add({R, Rank, bDirect, bTalk, Along, Off});
 	}
-	return Best;
+	// Nothing behind a person looked straight at; and a near miss never takes over from a person or the like
+	// hit straight on (no stealing from the counter while meaning to talk), only from bodies and containers.
+	float Person = MAX_flt;
+	bool bDirect = false, bDirectOther = false;
+	for (const FCandidate& C : Found)
+	{
+		if (C.bDirect && C.bPerson) Person = FMath::Min(Person, C.Along);
+		bDirect |= C.bDirect;
+		bDirectOther |= C.bDirect && C.Rank == OtherRank;
+	}
+	const FCandidate* Best = nullptr;
+	for (const FCandidate& C : Found)
+	{
+		if (C.Along > Person + 5.f) continue;
+		if (!C.bDirect && (bDirectOther || (bDirect && C.Rank >= EmptyRank))) continue;
+		if (!Best || C.Rank < Best->Rank || (C.Rank == Best->Rank && (C.bDirect > Best->bDirect || (C.bDirect == Best->bDirect && C.Off < Best->Off)))) Best = &C;
+	}
+	return Best ? Best->R : nullptr;
+}
+
+bool UAshScriptSubsystem::IsSign(const UAshReferenceComponent* R) const
+{
+	const ash::esm::BaseObject* B = R && Db ? Db->findBase(TCHAR_TO_UTF8(*R->BaseId.ToString())) : nullptr;
+	return B && B->type == ash::esm::BaseType::Activator && !B->name.empty();
+}
+
+bool UAshScriptSubsystem::FightsPlayer(const UAshReferenceComponent* R)
+{
+	const UAshCombatComponent* CC = R && R->GetOwner() ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+	const APlayerController* PC = CC ? CC->GetWorld()->GetFirstPlayerController() : nullptr;
+	return PC && CC->IsFighting() && CC->GetTarget() == PC->GetPawn();
 }
 
 // Whether a script uses the OnActivate function: the whole word, so message text such as "^ActionActivate" does not count.
@@ -1110,13 +1168,19 @@ bool UAshScriptSubsystem::HandleActivation(UAshReferenceComponent* R)
 		// The default activation of an NPC: talk (spec/dialogue.md §9). Items are picked up, containers opened.
 		if (CanTalk(R))
 		{
+			if (FightsPlayer(R)) return false;  // no talking to someone who is attacking
 			if (PickPockets(R)) return true;
 			if (UAshDialogueSubsystem* D = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>()) return D->Start(R);
 		}
 		if (UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>())
 		{
 			if (Inv->IsItem(R)) return Inv->ActivateItem(R);
-			if (Inv->IsContainer(R)) { Inv->OpenContainer(R); return true; }
+			if (Inv->IsContainer(R))
+			{
+				if (Inv->IsPlant(R)) Inv->Harvest(R);
+				else Inv->OpenContainer(R);
+				return true;
+			}
 		}
 		return false;
 	}

@@ -30,6 +30,8 @@ public:
 	struct FLink { int32 Begin = 0, End = 0; FString Topic; };  // character offsets into Text
 	// A line of the conversation: a heading (the topic asked; empty for a greeting) and the text with its links.
 	void AddLine(const FString& Heading, const FString& Text, const TArray<FLink>& Links);
+	// The links of the line added last, when what can be asked has changed. Nothing if another line followed.
+	void Relink(const FString& Text, const TArray<FLink>& Links);
 	void AddNote(const FString& Text);  // a line in another colour: "Your journal has been updated." and the like
 	void SetTopics(const TArray<FString>& Topics);
 	// Choice buttons (from the result script's Choice); empty clears them. Numbers are the script's choice values.
@@ -48,6 +50,8 @@ private:
 	FOnTopic OnService;
 	TSharedPtr<SVerticalBox> ServiceBox;
 	TSharedPtr<SScrollBox> Lines;
+	TSharedPtr<class SRichTextBlock> LastLine;
+	FString LastText;
 	TSharedPtr<SVerticalBox> TopicBox;
 	TSharedPtr<SVerticalBox> ChoiceBox;
 	TArray<FString> CurrentTopics;

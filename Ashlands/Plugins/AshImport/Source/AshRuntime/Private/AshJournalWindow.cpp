@@ -133,26 +133,29 @@ void SAshJournalWindow::ShowPage(bool bQuests)
 	}
 	if (!bQuests)
 	{
+		// Newest first.
 		int32 LastDay = -1;
-		for (const FEntry& E : Entries)
+		for (int32 I = Entries.Num() - 1; I >= 0; --I)
 		{
+			const FEntry& E = Entries[I];
 			if (E.Day != LastDay) Add(JrnLabel(DateText(E.Day), JrnRed, 16), LastDay < 0 ? 0 : 14);
 			LastDay = E.Day;
 			Add(JrnLabel(E.Text, JrnInk), 4);
 		}
 		return;
 	}
-	// Quests: in the order first written; a quest is finished once any of its entries finishes it.
+	// Quests: the one written to last comes first, and its entries newest first; a quest is finished once any of its entries finishes it.
 	TArray<FString> Order;
 	TMap<FString, bool> Finished;
 	TMap<FString, FString> Latest;  // name -> the ID written to last, which "Follow" points at
 	TSet<FString> FollowedNames;
-	for (const FEntry& E : Entries)
+	for (int32 I = Entries.Num() - 1; I >= 0; --I)
 	{
+		const FEntry& E = Entries[I];
 		const FString Title = QuestTitle(E.QuestName, E.Quest);
 		if (!Finished.Contains(Title)) Order.Add(Title);
 		Finished.FindOrAdd(Title) |= E.bFinished;
-		Latest.Add(Title, E.Quest);
+		Latest.FindOrAdd(Title, E.Quest);
 		if (Followed.Equals(E.Quest, ESearchCase::IgnoreCase)) FollowedNames.Add(Title);
 	}
 	for (int32 Pass = 0; Pass < 2; ++Pass)  // active, then finished
@@ -187,8 +190,8 @@ void SAshJournalWindow::ShowPage(bool bQuests)
 					], 10);
 				if (bOn) Add(JrnLabel(TEXT("The compass and map show only this quest, when a place for it is known."), JrnFaded, 12), 2);
 			}
-			for (const FEntry& E : Entries)
-				if (QuestTitle(E.QuestName, E.Quest) == Q) Add(JrnLabel(FString::Printf(TEXT("%s: %s"), *DateText(E.Day), *E.Text), Pass ? JrnFaded : JrnInk, 14), 4);
+			for (int32 I = Entries.Num() - 1; I >= 0; --I)
+				if (const FEntry& E = Entries[I]; QuestTitle(E.QuestName, E.Quest) == Q) Add(JrnLabel(FString::Printf(TEXT("%s: %s"), *DateText(E.Day), *E.Text), Pass ? JrnFaded : JrnInk, 14), 4);
 		}
 	}
 }

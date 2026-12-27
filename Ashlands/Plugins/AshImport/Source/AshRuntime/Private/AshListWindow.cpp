@@ -1,6 +1,7 @@
 #include "AshListWindow.h"
 #include "AshQuickKeys.h"
 
+#include "Framework/Application/SlateApplication.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
@@ -61,6 +62,16 @@ void SAshListWindow::Construct(const FArguments& InArgs)
 
 void SAshListWindow::Set(const FString& Title, const FString& Status, const TArray<FString>& Headings, TArray<FAshRow> InRows)
 {
+	// The row with the focus keeps it when the list is rebuilt: found again by name (without its count), else by place.
+	auto NameOf = [](const FString& Label) { const int32 Count = Label.Find(TEXT(" x"), ESearchCase::CaseSensitive, ESearchDir::FromEnd); return Count > 0 ? Label.Left(Count) : Label; };
+	FString FocusName;
+	int32 FocusColumn = -1, FocusPlace = 0;
+	for (int32 N = 0, Place[2] = {}; N < Buttons.Num() && N < Rows.Num(); ++N)
+	{
+		const int32 C = Rows[N].Column == 1 ? 1 : 0;
+		if (const TSharedPtr<SWidget> W = Buttons[N].Pin(); W && W->HasKeyboardFocus()) { FocusName = NameOf(Rows[N].Label); FocusColumn = C; FocusPlace = Place[C]; }
+		++Place[C];
+	}
 	TitleText->SetText(FText::FromString(Title));
 	StatusText->SetText(FText::FromString(Status));
 	const float Offset[2] = {Column[0]->GetScrollOffset(), Column[1]->GetScrollOffset()};
@@ -71,6 +82,7 @@ void SAshListWindow::Set(const FString& Title, const FString& Status, const TArr
 	}
 	Rows = MoveTemp(InRows);
 	Bindable.Reset();
+	Buttons.Reset();
 	bool bRight = Headings.Num() > 1;
 	for (int32 N = 0; N < Rows.Num(); ++N)
 	{
@@ -85,11 +97,21 @@ void SAshListWindow::Set(const FString& Title, const FString& Status, const TArr
 			.OnClicked_Lambda([this, N]() { Pick(N); return FReply::Handled(); })
 			[SNew(STextBlock).Text(FText::FromString(R.Label)).Font(ListFont(14)).ColorAndOpacity(R.bEnabled ? ListGold : ListDim)]
 		];
+		Buttons.Add(Button);
 		if (!R.Tip.IsEmpty()) Button->SetToolTipText(FText::FromString(R.Tip));
 		if (!R.QuickKey.IsEmpty()) Bindable.Emplace(Button, R.QuickKey);
 	}
 	Column[1]->SetVisibility(bRight ? EVisibility::Visible : EVisibility::Collapsed);
 	for (int32 I = 0; I < 2; ++I) Column[I]->SetScrollOffset(Offset[I]);
+	if (FocusColumn < 0) return;
+	TSharedPtr<SWidget> Again, AtPlace;
+	for (int32 N = 0, Place = 0; N < Rows.Num(); ++N)
+	{
+		if ((Rows[N].Column == 1 ? 1 : 0) != FocusColumn || !Rows[N].bEnabled) { Place += (Rows[N].Column == 1 ? 1 : 0) == FocusColumn; continue; }
+		if (NameOf(Rows[N].Label) == FocusName && !Again) Again = Buttons[N].Pin();
+		if (Place++ <= FocusPlace) AtPlace = Buttons[N].Pin();
+	}
+	if (const TSharedPtr<SWidget> To = Again ? Again : AtPlace) FSlateApplication::Get().SetKeyboardFocus(To, EFocusCause::Navigation);
 }
 
 bool SAshListWindow::Pick(int32 Index)

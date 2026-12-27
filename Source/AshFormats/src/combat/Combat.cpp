@@ -34,9 +34,7 @@ constexpr float kArmorMinMult = 0.25f;      // fCombatArmorMinMult
 constexpr float kSwingBase = 2.0f;          // fFatigueAttackBase
 constexpr float kSwingPerWeight = 0.25f;    // fWeaponFatigueMult
 constexpr float kRegenBase = 2.5f;          // fFatigueReturnBase
-constexpr float kRegenPerEndurance = 0.1f;
-constexpr float kRegenPerWillpower = 0.05f;
-constexpr float kRunBase = 4.0f, kRunPerAthletics = 0.02f, kRunMin = 1.0f;
+constexpr float kRegenPerEndurance = 0.02f; // fFatigueReturnMult
 constexpr float kJumpBase = 8.0f, kJumpPerAcrobatics = 0.04f, kJumpMin = 2.0f;
 
 bool validSkill(int32_t s) { return s >= 0 && s < character::kSkillCount; }
@@ -302,11 +300,8 @@ float armorRating(const esm::WorldDatabase& db, const Stats& wearer, const std::
 
 float swingFatigueCost(const Stats& /*attacker*/, const esm::BaseObject* weapon, float swing) {
     const float weight = weapon && weapon->item ? weapon->item->weight : 0.0f;
-    return (kSwingBase + kSwingPerWeight * weight) * (0.5f + 0.5f * clamp01(swing));
-}
-
-float runFatiguePerSecond(const Stats& s) {
-    return std::max(kRunMin, kRunBase - kRunPerAthletics * float(skillOf(s, kAthletics)));
+    // The weight's share grows with how far the blow was drawn back.
+    return kSwingBase + kSwingPerWeight * weight * clamp01(swing);
 }
 
 float jumpFatigueCost(const Stats& s) {
@@ -314,8 +309,15 @@ float jumpFatigueCost(const Stats& s) {
 }
 
 float fatigueRegenPerSecond(const Stats& s) {
-    return kRegenBase + kRegenPerEndurance * float(s.attributes[character::Endurance]) +
-           kRegenPerWillpower * float(s.attributes[character::Willpower]);
+    return kRegenBase + kRegenPerEndurance * float(s.attributes[character::Endurance]);
+}
+
+float fallDamage(const esm::WorldDatabase& db, float distance, int32_t acrobatics) {
+    const float over = distance - db.gameFloat("fFallDamageDistanceMin", 400.0f);
+    if (over <= 0) return 0;
+    const float raw = db.gameFloat("fFallDistanceBase", 0.0f) + db.gameFloat("fFallDistanceMult", 0.07f) * over;
+    const float spared = float(std::clamp(100 - acrobatics, 0, 100));
+    return raw * (db.gameFloat("fFallAcroBase", 0.25f) + db.gameFloat("fFallAcroMult", 0.01f) * spared);
 }
 
 float skillUseValue(const esm::WorldDatabase& db, int32_t skill, int32_t use) {

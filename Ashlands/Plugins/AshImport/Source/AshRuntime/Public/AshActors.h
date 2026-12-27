@@ -58,6 +58,9 @@ namespace AshAnim
 	ASHRUNTIME_API float Position(const USkinnedMeshComponent* Mesh);
 }
 
+// Redresses a person after something was taken from them or given back.
+ASHRUNTIME_API void AshDress(AActor* A);
+
 // Spawns the actor a reference places (NPC, creature, or a leveled list's pick), with idle, wandering, combat,
 // footsteps and collision. Returns null if nothing could be built.
 ASHRUNTIME_API AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::esm::BaseObject& Base, const ash::esm::Cell& Cell,

@@ -62,6 +62,8 @@ public:
 	bool IsMenuMode() const;  // MenuMode: any menu or message box is up
 	// A killed NPC or creature: activation opens its inventory.
 	static bool IsDeadActor(const UAshReferenceComponent* R);
+	static bool FightsPlayer(const UAshReferenceComponent* R);  // attacking the player now
+	bool IsSign(const UAshReferenceComponent* R) const;         // an activator with a name: named when looked at
 	TMap<TWeakObjectPtr<AActor>, FTransform> StartTransforms;  // first transform of actors that Rotate or Move (SetAtStart)
 
 	// Script-visible state.

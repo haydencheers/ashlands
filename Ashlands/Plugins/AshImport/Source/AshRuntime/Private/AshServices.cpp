@@ -133,7 +133,7 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 			if (const auto It = Sc->GlobalValues().find("chargenstate"); It != Sc->GlobalValues().end() && It->second < 0.0) Ch->Controls.bRest = true;
 		if ((Inv && Inv->IsWindowOpen()) || (Ch && (Ch->IsMenuOpen() || !(bMagic ? Ch->Controls.bMagicMenu : bAlchemy || bOwnEnchant ? Ch->Controls.bInventoryMenu : Ch->Controls.bRest)))) return false;
 		if (bMagic || bAlchemy || bOwnEnchant) {}
-		else if (const UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>(); Cb && Cb->AnyoneFighting())
+		else if (const UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>(); Cb && (Cb->AnyoneFighting() || Cb->EnemyNear()))
 		{
 			if (M) M->Show(TEXT("You cannot rest while enemies are nearby."));
 			return false;

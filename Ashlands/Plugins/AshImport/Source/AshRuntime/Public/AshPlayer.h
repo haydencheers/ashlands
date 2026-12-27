@@ -40,6 +40,8 @@ public:
 	// The controller: sticks, and the buttons without a keyboard twin.
 	void UpdatePad(float DeltaTime, FVector2D& In);
 	void ToggleRun() { bRun = !bRun; }
+	static constexpr float kBreathSeconds = 20.f;  // fHoldBreathTime
+	float BreathShare() const;  // air left under water, 0 to 1; -1 while it is full
 	void ToggleSneak();
 	void OpenCharacterMenu();
 	void OpenJournalPad() { ToggleJournal(); }
@@ -49,7 +51,8 @@ public:
 	void UpdateBurden(float DeltaTime);
 	void UpdateBreath(float DeltaTime, bool bWaterBreath);
 	bool bOverburdened = false;
-	float BurdenTimer = 0.f, Breath = 20.f, DrownTimer = 0.f;
+	float BurdenTimer = 0.f, Breath = kBreathSeconds, DrownTimer = 0.f;
+	float FallTop = 0.f, LastZ = 0.f;  // for fall damage
 	void ToggleInventory();
 	void JumpPressed();  // Space, unless the opening has not allowed jumping yet
 	// Combat (AshCombat.h): F readies the weapon, the left mouse button winds up and swings.

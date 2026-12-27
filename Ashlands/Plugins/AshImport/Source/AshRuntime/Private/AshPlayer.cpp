@@ -1,4 +1,5 @@
 #include "AshPlayer.h"
+#include "AshUnits.h"
 #include "AshScripts.h"
 #include "TimerManager.h"
 #include "AshGamepad.h"
@@ -224,10 +225,14 @@ void AAshPlayerCharacter::Landed(const FHitResult& Hit)
 	const float Skill = float(Ch->Pc().skills[kAcrobaticsSkill]);
 	Ch->Practice(kAcrobaticsSkill, 1);  // a fall
 	if (Mg && Mg->Movement().bSlowFall) return;
-	// The height the speed amounts to; the first few metres are free, more with practice.
-	const float Height = Fall * Fall / (2.f * 980.f * FMath::Max(0.1f, GetCharacterMovement()->GravityScale));
-	const float Hurt = (Height - (400.f + 4.f * Skill)) * 0.07f * FMath::Max(0.4f, 1.f - Skill / 200.f);
-	if (Hurt > 0.f && Combat) Combat->HurtPlayer(Hurt);
+	// By the height fallen, not the speed at the end, which a slope or ledge struck on the way takes off.
+	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	if (!Sc || !Sc->World() || !Combat) return;
+	const float Height = FMath::Max(0.f, FallTop - float(GetActorLocation().Z));
+	const float Hurt = ash::combat::fallDamage(*Sc->World(), Height / AshConvert::DefaultUnitScale, int32(Skill));
+	if (Hurt <= 0.f) return;
+	UE_LOG(LogAshPlayer, Display, TEXT("Fell %.0f cm: %.1f damage"), Height, Hurt);
+	Combat->HurtPlayer(Hurt);
 }
 
 void AAshPlayerCharacter::ToggleFly()
@@ -458,8 +463,12 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 		ScriptedTime -= DeltaTime;
 	}
 	UCharacterMovementComponent* M = GetCharacterMovement();
+	// The highest point since leaving the ground (a teleport or slow falling starts afresh).
+	const float Z = float(GetActorLocation().Z);
 	const UAshMagicSubsystem* Mg = UAshMagicSubsystem::Get(this);
 	const FAshMagicMovement Magic = Mg ? Mg->Movement() : FAshMagicMovement();
+	FallTop = M->IsFalling() && !Magic.bSlowFall && FMath::Abs(Z - LastZ) < 1000.f ? FMath::Max(FallTop, Z) : Z;
+	LastZ = Z;
 	if (Magic.bParalyzed) { In = FVector2D::ZeroVector; InUp = 0.f; }
 	UpdateBurden(DeltaTime);
 	UpdateBreath(DeltaTime, Magic.bWaterBreath);
@@ -484,10 +493,6 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 		// Practice: running ground covered.
 		if (bRun && M->IsMovingOnGround() && M->Velocity.Size2D() > WalkSpeed)
 			if ((RunPractice += DeltaTime) >= 2.f) { RunPractice = 0.f; Ch->Practice(kAthleticsSkill, 0, 2.f); }
-		// Running tires (the combat tick gives the usual recovery back, so take that too); spent, you only walk.
-		if (Live && !bDevFly && M->IsMovingOnGround() && M->Velocity.Size2D() > WalkSpeed * Pace * 1.05f)
-			Live->fatigue = FMath::Max(0.f, Live->fatigue - (ash::combat::runFatiguePerSecond(*Live) + ash::combat::fatigueRegenPerSecond(*Live)) * DeltaTime);
-		if (Live && Live->fatigue <= 1.f) Sprint = Pace * WalkSpeed / RunSpeed;
 	}
 	// A heavy pack drags: up to 30% slower at the limit.
 	const float Drag = 1.f - 0.3f * FMath::Clamp(Burden, 0.f, 1.f);
@@ -557,6 +562,18 @@ static FAutoConsoleCommand GAshLookCommand(
 		C->SetControlRotation(R);
 	}));
 
+static FAutoConsoleCommand GAshAimCommand(
+	TEXT("Ash.Aim"), TEXT("Ash.Aim x y z: turn the view to an Unreal location (tests)"),
+	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A) {
+		AAshPlayerCharacter* P = AshPlayerCharacter();
+		APlayerController* PC = P ? Cast<APlayerController>(P->GetController()) : nullptr;
+		if (!PC || A.Num() < 3) return;
+		FVector Eye;
+		FRotator View;
+		PC->GetPlayerViewPoint(Eye, View);
+		PC->SetControlRotation((FVector(FCString::Atof(*A[0]), FCString::Atof(*A[1]), FCString::Atof(*A[2])) - Eye).Rotation());
+	}));
+
 static FAutoConsoleCommand GAshGotoCommand(
 	TEXT("Ash.Goto"), TEXT("Ash.Goto x y z: move the player to an Unreal location in cm (tests; add Ash.Fly to stay there)"),
 	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A) {
@@ -580,6 +597,8 @@ static FAutoConsoleCommand GAshWhereCommand(
 				P->GetVelocity().Size());
 		if (AAshPlayerCharacter* P = AshPlayerCharacter(); P && P->HasWater())
 			UE_LOG(LogAshPlayer, Display, TEXT("  water level %.0f, centre depth %.0f"), P->GetWaterLevel(), P->GetWaterLevel() - P->GetActorLocation().Z);
+		if (AAshPlayerCharacter* P = AshPlayerCharacter())
+			if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(P)) UE_LOG(LogAshPlayer, Display, TEXT("  %s"), *C->Describe());
 		if (AAshPlayerCharacter* P = AshPlayerCharacter(); P && GAshNearTarget.IsValid())
 			UE_LOG(LogAshPlayer, Display, TEXT("  %.0f cm (horizontal) from %s"), FVector::Dist2D(P->GetActorLocation(), GAshNearTarget->GetActorLocation()), *GAshNearTarget->GetActorNameOrLabel());
 	}));
@@ -727,13 +746,15 @@ void AAshPlayerCharacter::UpdateBurden(float DeltaTime)
 	bOverburdened = bOver;
 }
 
+float AAshPlayerCharacter::BreathShare() const { return Breath < kBreathSeconds ? FMath::Max(0.f, Breath / kBreathSeconds) : -1.f; }
+
 // Twenty seconds of air under water (fHoldBreathTime), then harm every second until the head is clear.
 void AAshPlayerCharacter::UpdateBreath(float DeltaTime, bool bWaterBreath)
 {
 	const bool bUnder = bHasWater && !bDevFly && !bWaterBreath && Camera->GetComponentLocation().Z < WaterLevel;
 	const UAshScriptSubsystem* Sc = GetGameInstance() ? GetGameInstance()->GetSubsystem<UAshScriptSubsystem>() : nullptr;
 	if (Sc && Sc->IsMenuMode()) return;
-	if (!bUnder) { Breath = 20.f; DrownTimer = 0.f; return; }
+	if (!bUnder) { Breath = kBreathSeconds; DrownTimer = 0.f; return; }
 	const float Before = Breath;
 	Breath -= DeltaTime;
 	UAshMessageSubsystem* Msg = UAshMessageSubsystem::Get(this);

@@ -118,6 +118,9 @@ private:
 	bool CanSee(const AActor* Who) const;
 	void SetWanderActive(bool bActive);
 	void ShowWeapon();
+public:
+	void DropLostWeapon();  // it has been taken from them
+private:
 
 	USkinnedMeshComponent* Mesh = nullptr;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> WeaponMesh;

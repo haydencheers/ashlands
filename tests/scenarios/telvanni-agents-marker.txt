@@ -1,0 +1,7 @@
+# D61: the marker points at the agents, not at the steward.
+cell: balmora__guild_of_fighters
+8|Ash.Button 0
+12|Ash.Run Journal FG_Telvanni_agents 1
+14|Ash.Track FG_Telvanni_agents
+18|quit
+expect: Quest marker: .*Telvanni Agents -> Alynu Aralen

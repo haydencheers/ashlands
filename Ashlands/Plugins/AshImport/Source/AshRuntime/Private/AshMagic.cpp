@@ -801,6 +801,7 @@ void UAshMagicSubsystem::Strike(AActor* Victim, const FString& WeaponId)
 	const ash::esm::EnchantmentData* En = EnchantmentOf(WeaponId);
 	if (!En || En->type != kEnchantStrike || !SpendCharge(WeaponId, *En)) return;
 	const FString Source = WeaponId.ToLower();
+	UE_LOG(LogAshMagic, Display, TEXT("Strike with %s, charge left %.0f of %d"), *Source, ChargeLeft(WeaponId), int32(En->charge));
 	AffectSelf(En->effects, Source);
 	Affect(Victim, En->effects, ash::magic::kRangeTouch, Source);
 	Affect(Victim, En->effects, ash::magic::kRangeTarget, Source);

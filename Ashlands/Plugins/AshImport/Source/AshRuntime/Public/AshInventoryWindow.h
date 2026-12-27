@@ -45,7 +45,7 @@ public:
 private:
 	FOnBind OnBind;
 	FOnDrop OnDrop;
-	TArray<TPair<TWeakPtr<SWidget>, FString>> PlayerRows;
+	TArray<TPair<TWeakPtr<SWidget>, FString>> PlayerRows, ContainerRows;
 	TSharedRef<SWidget> Header() const;
 	void Fill(SVerticalBox& Box, const TArray<FRow>& Rows, const FOnRow& OnClick);
 	FOnRow OnTake, OnGive;

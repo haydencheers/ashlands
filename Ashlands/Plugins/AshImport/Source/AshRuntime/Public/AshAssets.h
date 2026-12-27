@@ -81,7 +81,8 @@ public:
 	// An original sound (AshSound.h), decoded on first use. Volume and bLoop are part of the cached wave.
 	UAshSoundWave* Sound(const FString& SoundPath, bool bLoop = false, float Volume = 1.f);
 	void ConvertAll();
-	const FAshActorAsset& Actor(const ash::esm::BaseObject& Base);
+	// Variant tells apart looks of one record (what has been taken off).
+	const FAshActorAsset& Actor(const ash::esm::BaseObject& Base, const FString& Variant = FString());
 	// The player's arms in first person (AshFirstPerson.h); Key names race, sex and what is worn.
 	const FAshActorAsset& FirstPersonArms(const ash::esm::BaseObject& Who, const FString& Key);
 	UAshClip* Clip(const std::string& SkeletonModel, const char* ClipName, bool bWhole = false, const char* Sub = nullptr, float* OutSpeed = nullptr, float* OutHitTime = nullptr);

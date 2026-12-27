@@ -137,16 +137,30 @@ TEST(combat_rules_synthetic) {
 
     // Costs.
     CHECK(near(swingFatigueCost(s, &w, 1), 2 + 0.25f * 10));
-    CHECK(near(swingFatigueCost(s, nullptr, 0), 1));
+    CHECK(near(swingFatigueCost(s, nullptr, 0), 2));
     Stats e;
     e.attributes[ch::Endurance] = 50;
     e.attributes[ch::Willpower] = 30;
-    CHECK(near(fatigueRegenPerSecond(e), 2.5f + 5 + 1.5f));
-    e.skills[8] = 100;
+    CHECK(near(fatigueRegenPerSecond(e), 2.5f + 1));
     e.skills[20] = 100;
-    CHECK(near(runFatiguePerSecond(e), 2));
     CHECK(near(jumpFatigueCost(e), 4));
-    CHECK(near(runFatiguePerSecond(Stats{}), 4));
+
+    // An average fighter swinging a heavy weapon steadily (a blow every second and a half) runs out of breath.
+    Stats a;
+    a.attributes[ch::Endurance] = 50;
+    a.fatigue = a.maxFatigue = 180;
+    BaseObject maul = w;
+    maul.item->weight = 30;
+    int blows = 0;
+    for (; blows < 100 && a.fatigue > 0; ++blows)
+        a.fatigue = std::min(a.maxFatigue, a.fatigue + fatigueRegenPerSecond(a) * 1.5f) - swingFatigueCost(a, &maul, 1);
+    CHECK(blows < 60);
+
+    // Falls: nothing for a few metres; about 20 m (1515 units) kills a beginner; practice softens it.
+    WorldDatabase plain;
+    CHECK(near(fallDamage(plain, 390, 30), 0));
+    CHECK(fallDamage(plain, 1515, 30) > 60);
+    CHECK(fallDamage(plain, 1515, 100) < fallDamage(plain, 1515, 30) * 0.5f);
 
     // Crime with no data: defaults.
     WorldDatabase none;

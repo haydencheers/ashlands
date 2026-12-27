@@ -76,6 +76,8 @@ public:
 
 	// Someone is fighting the player (no resting then).
 	bool AnyoneFighting() const;
+	// Someone close by who would attack on sight, fighting yet or not.
+	bool EnemyNear() const;
 	// Magic's harm: to the player, to an actor (already resisted), and the hostile act itself.
 	void HurtPlayer(float Damage);
 	void DeliverSpellDamage(AActor* From, AActor* To, float Damage);

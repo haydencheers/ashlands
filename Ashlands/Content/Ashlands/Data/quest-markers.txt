@@ -12,3 +12,9 @@ FG_Egg_Poachers 1 actor "sevilo othan"
 FG_Egg_Poachers 1 actor "daynila valas"
 FG_Egg_Poachers 10 actor "sevilo othan"
 FG_Egg_Poachers 10 actor "daynila valas"
+
+# The four agents, not the guild steward who sent you; the dead are passed over.
+FG_Telvanni_agents 1 actor "alynu aralen"
+FG_Telvanni_agents 1 actor "sathasa nerothren"
+FG_Telvanni_agents 1 actor "fothyna herothran"
+FG_Telvanni_agents 1 actor alveleg

@@ -239,12 +239,31 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 	if (Is(TEXT("HurtStandingActor")) || Is(TEXT("HurtCollidingActor")))
 	{
 		UAshCombatSubsystem* Cb = GI->GetSubsystem<UAshCombatSubsystem>();
-		if (Cb && Me && Player && FVector::Dist(Me->GetActorLocation(), Player->GetActorLocation()) < 200.f) Cb->HurtPlayer(float(Num(0)) * W->GetDeltaSeconds());
+		// On it or in it, anywhere across it: a sheet of lava is many metres wide.
+		if (!Me) return true;
+		const FBox Box = Me->GetComponentsBoundingBox(true).ExpandBy(FVector(0, 0, 40));
+		// Only lava uses these in the masters, so it is fire (I): resisting fire spares.
+		const UAshMagicSubsystem* Mg = GI->GetSubsystem<UAshMagicSubsystem>();
+		auto Burn = [&](const UAshReferenceComponent* Who)
+		{
+			namespace fx = ash::magic::fx;
+			const float Share = Mg ? 1.f + (Mg->Total(fx::WeaknessFire, Who) - Mg->Total(fx::ResistFire, Who) - Mg->Total(fx::FireShield, Who)) / 100.f : 1.f;
+			return float(Num(0)) * W->GetDeltaSeconds() * FMath::Clamp(Share, 0.f, 2.f);
+		};
+		// Standing on its collision (which lies above the surface drawn), or wading in it.
+		auto StandsIn = [&](AActor* Who)
+		{
+			if (Box.Intersect(Who->GetComponentsBoundingBox(true))) return true;
+			FHitResult Under;
+			const FVector At = Who->GetActorLocation();
+			const FCollisionQueryParams Query(NAME_None, true, Who);
+			return W->LineTraceSingleByChannel(Under, At, At - FVector(0, 0, 160.f), ECC_Visibility, Query) && Under.GetActor() == Me;
+		};
+		if (Cb && Player && StandsIn(Player)) Cb->HurtPlayer(Burn(nullptr));
 		// Anyone else standing in it is burnt too.
-		if (Me)
-			for (UAshCombatComponent* C : UAshCombatComponent::All(W))
-				if (C->GetOwner() != Me && !C->IsDead() && FVector::Dist(Me->GetActorLocation(), C->GetOwner()->GetActorLocation()) < 200.f)
-					C->TakeHit(nullptr, float(Num(0)) * W->GetDeltaSeconds(), 0.f, false);
+		for (UAshCombatComponent* C : UAshCombatComponent::All(W))
+			if (C->GetOwner() != Me && !C->IsDead() && Box.IsInside(C->GetOwner()->GetActorLocation()))
+				C->TakeHit(nullptr, Burn(C->GetOwner()->FindComponentByClass<UAshReferenceComponent>()), 0.f, false);
 		return true;
 	}
 	if (Is(TEXT("GetLOS")) || Is(TEXT("GetLineOfSight")))

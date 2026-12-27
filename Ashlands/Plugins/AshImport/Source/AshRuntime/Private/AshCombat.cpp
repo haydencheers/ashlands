@@ -65,6 +65,7 @@ public:
 
 	float Health = 1, Magicka = 1, Fatigue = 1;
 	float Enemy = -1;            // < 0: hidden
+	float Breath = -1;           // share of air left; < 0: hidden (head above water)
 	FString EnemyName;
 	float Flash = 0;
 	int32 Bounty = 0;
@@ -131,6 +132,11 @@ public:
 			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(FMargin(24.f, 0, 0, 24.f))
 			[
 				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
+				[
+					SNew(SBox).Visibility_Lambda([this]() { return Breath >= 0 ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+					[Bar(TAttribute<TOptional<float>>::CreateLambda([this]() { return TOptional<float>(Breath); }), FLinearColor(0.55f, 0.85f, 0.95f))]
+				]
 				+ SVerticalBox::Slot().AutoHeight()[Bar(TAttribute<TOptional<float>>::CreateLambda([this]() { return TOptional<float>(Health); }), FLinearColor(0.75f, 0.08f, 0.05f))]
 				+ SVerticalBox::Slot().AutoHeight()[Bar(TAttribute<TOptional<float>>::CreateLambda([this]() { return TOptional<float>(Magicka); }), FLinearColor(0.1f, 0.2f, 0.85f))]
 				+ SVerticalBox::Slot().AutoHeight()[Bar(TAttribute<TOptional<float>>::CreateLambda([this]() { return TOptional<float>(Fatigue); }), FLinearColor(0.1f, 0.6f, 0.15f))]
@@ -813,6 +819,21 @@ bool UAshCombatSubsystem::AnyoneFighting() const
 	return false;
 }
 
+bool UAshCombatSubsystem::EnemyNear() const
+{
+	const UWorld* W = GetGameInstance()->GetWorld();
+	const APawn* P = ThePlayer(W);
+	if (!P) return false;
+	for (UAshCombatComponent* C : UAshCombatComponent::All(W))
+	{
+		if (C->IsDead() || !C->GetOwner()) continue;
+		const UAshReferenceComponent* R = RefOf(C->GetOwner());
+		const float Dist = float(FVector::Dist(P->GetActorLocation(), C->GetOwner()->GetActorLocation()));
+		if ((!R || !R->IsDisabled()) && Dist < C->SightRange && WouldAttackPlayer(C->GetStats(), Dist)) return true;
+	}
+	return false;
+}
+
 void UAshCombatSubsystem::Provoke(AActor* Who)
 {
 	const APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController();
@@ -1154,6 +1175,8 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 						FVector::Dist(Who->GetActorLocation(), ThePlayer(Who->GetWorld())->GetActorLocation()) < 2000.f && Notices(Who)) { bSeen = true; break; }
 			Hud->Stealth = !bSneaking ? FString() : bSeen ? FString(TEXT("Seen")) : FString(TEXT("Hidden"));
 		}
+		const AAshPlayerCharacter* Swimmer = Cast<AAshPlayerCharacter>(ThePlayer(GetGameInstance()->GetWorld()));
+		Hud->Breath = Swimmer ? Swimmer->BreathShare() : -1.f;
 		UAshCombatComponent* E = LastEnemy.Get();
 		if (E && EnemyBarTime > 0.f)
 		{

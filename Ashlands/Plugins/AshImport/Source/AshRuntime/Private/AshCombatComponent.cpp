@@ -222,6 +222,14 @@ void UAshCombatComponent::DrinkWhenHurt()
 	}
 }
 
+void UAshCombatComponent::DropLostWeapon()
+{
+	UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(this);
+	if (!WeaponMesh || !Inv || !Ref || Inv->InventoryOf(Ref).count(TCHAR_TO_UTF8(*Weapon)) > 0) return;
+	WeaponMesh->DestroyComponent();
+	WeaponMesh = nullptr;
+}
+
 void UAshCombatComponent::ShowWeapon()
 {
 	if (WeaponMesh || !Mesh || bCreature) return;

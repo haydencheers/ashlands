@@ -72,12 +72,14 @@ ASH_API float blockedShare(int32_t blockSkill, bool shield);
 // Whether a fighter breaks off (spec/rules.md §9): the timid at once, others when badly hurt, by AIDT Flee.
 ASH_API bool shouldFlee(const esm::AiSettings& ai, float health, float maxHealth);
 
-// Costs (spec/rules.md §4): fatigue per swing (scaled by weapon weight, I), per second of running, per jump;
-// regen per second (from Endurance and Willpower, I) while not running.
+// Costs (spec/rules.md §4): fatigue per swing (scaled by weapon weight and draw, I) and per jump; regen per second
+// (from Endurance). Running costs nothing.
 ASH_API float swingFatigueCost(const Stats& attacker, const esm::BaseObject* weapon, float swing);
-ASH_API float runFatiguePerSecond(const Stats& s);
 ASH_API float jumpFatigueCost(const Stats& s);
 ASH_API float fatigueRegenPerSecond(const Stats& s);
+
+// Health a fall costs (spec/rules.md §4): distance in original units, less for the practised (GMST fFall*, I).
+ASH_API float fallDamage(const esm::WorldDatabase& db, float distance, int32_t acrobatics);
 
 // Which skill a weapon uses (character skill index; hand-to-hand for null) and its weapon type.
 ASH_API int32_t weaponSkill(const esm::BaseObject* weapon);

@@ -384,18 +384,31 @@ void UAshDialogueSubsystem::Show(const ash::dialogue::Line& L, const FString& He
 	const FString Text = FromUtf8(L.text);
 	if (!L.response->sound.empty())  // voiced line (SNAM)
 		if (UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>()) V->Say(Speaker.Get(), FromUtf8(L.response->sound), FString());
-	TArray<SAshDialogueWindow::FLink> Links;
 	for (const ash::dialogue::TextSpan& Span : L.links)
 	{
 		const FString Topic = FromUtf8(Span.topic);
-		Links.Add({CharOffset(L.text, Span.begin), CharOffset(L.text, Span.end), Topic});
 		// Seeing a topic in a line adds it to the topics the player can ask about.
 		KnownTopics.Add(Topic.ToLower());
 		TopicNames.Add(Topic.ToLower(), Topic);
 	}
-	Window->AddLine(Heading, Text, Links);
+	// Only a word this speaker has something to say about is a link (or would, liking the player better).
+	auto Links = [this, &L]()
+	{
+		TArray<SAshDialogueWindow::FLink> Out;
+		UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+		UAshReferenceComponent* R = Speaker.Get();
+		if (!S || !R || !S->DialogueSession()) return Out;
+		const FAshSpeakerContext Ctx(*this, *S, R);
+		for (const ash::dialogue::TextSpan& Span : L.links)
+			if (!S->DialogueSession()->availableTopics({Span.topic}, Ctx).empty())
+				Out.Add({CharOffset(L.text, Span.begin), CharOffset(L.text, Span.end), FromUtf8(Span.topic)});
+		return Out;
+	};
+	Window->AddLine(Heading, Text, Links());
 	UE_LOG(LogAshDialogue, Display, TEXT("[%s] %s"), *CurrentTopic, *Text);
-	if (!L.result.empty()) RunResult(L.result);
+	if (L.result.empty()) return;
+	RunResult(L.result);
+	if (Window.IsValid()) Window->Relink(Text, Links());  // the result may have opened a topic
 }
 
 void UAshDialogueSubsystem::RunResult(const std::string& Script)
@@ -724,7 +737,8 @@ TSet<FString> UAshDialogueSubsystem::OverlayFinished()
 		for (const FString& Line : Lines)
 		{
 			TArray<FString> W;
-			Line.ParseIntoArrayWS(W);
+			const TCHAR* At = *Line;
+			for (FString Word; FParse::Token(At, Word, false);) W.Add(Word);  // "ids with spaces"
 			if (W.Num() < 2 || W[0].StartsWith(TEXT("#"))) continue;
 			FRule& Rule = Rules.AddDefaulted_GetRef();
 			Rule.Quest = W[0].ToLower();

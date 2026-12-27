@@ -34,11 +34,13 @@ No to-hit roll: every swing that reaches its target connects. `swing` (0..1) is 
 - **Rating:** nine coverage slots weighted helm 0.1, cuirass 0.3, each pauldron 0.1, greaves 0.1, boots 0.1, each gauntlet/bracer 0.05, shield 0.1 (sum 1; weights I). A worn piece gives `AR × armour skill / iBaseArmorSkill (30)`; an empty slot gives Unarmored `fUnarmoredBase1 × U × fUnarmoredBase2 × U` (0.0065 U²; creatures 0). Rating = Σ weight × slot value. Two pieces in one slot: the better counts.
 - **Mitigation:** `applyArmor(d, r) = d × max(d / (d + r), 0.25)` (floor = the value of `fCombatArmorMinMult`); 0 for d ≤ 0. Item condition is not considered yet.
 
-## 4. Fatigue costs (`swingFatigueCost`, `runFatiguePerSecond`, `jumpFatigueCost`, `fatigueRegenPerSecond`)
+## 4. Fatigue costs and falls (`swingFatigueCost`, `jumpFatigueCost`, `fatigueRegenPerSecond`, `fallDamage`)
 
-- Swing: `(2 + 0.25 × weapon weight) × (0.5 + 0.5 × swing)` (values of `fFatigueAttackBase` / `fWeaponFatigueMult`; unarmed weight 0).
-- Running: `max(1, 4 − 0.02 × Athletics)` per second. Jump: `max(2, 8 − 0.04 × Acrobatics)`.
-- Regen: `2.5 + 0.1 × Endurance + 0.05 × Willpower` per second, applied while not running (ours; `fFatigueReturnBase` is 2.5).
+- Swing: `2 + 0.25 × weapon weight × swing` (`fFatigueAttackBase`, `fWeaponFatigueMult`; unarmed weight 0).
+- Running and sprinting cost nothing (a remaster rule). Jump: `max(2, 8 − 0.04 × Acrobatics)` (ours).
+- Regen: `2.5 + 0.02 × Endurance` per second (`fFatigueReturnBase`, `fFatigueReturnMult`).
+- Falls: none up to `fFallDamageDistanceMin` (400 units); beyond it
+  `(fFallDistanceBase + fFallDistanceMult × excess) × (fFallAcroBase + fFallAcroMult × (100 − Acrobatics))` (I).
 
 ## 5. Skill use (`useSkill`, `skillUseValue`, `skillProgressNeeded`)
 

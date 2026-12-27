@@ -1,4 +1,5 @@
 #include "AshInventory.h"
+#include "AshActors.h"
 #include "AshCombatComponent.h"
 #include "ash/magic/Magic.h"
 #include "AshWerewolf.h"
@@ -80,7 +81,11 @@ ash::items::Inventory& UAshInventorySubsystem::InventoryOf(const UAshReferenceCo
 	if (const ash::esm::WorldDatabase* D = Db())
 		if (const ash::esm::BaseObject* B = D->findBase(InvUtf8(Holder->BaseId.ToString())))
 		{
-			ash::items::Rng Rng(FCrc::StrCrc32(*Key));  // the same roll every time for this reference
+			// The same roll every time for this reference; one that has grown again rolls afresh.
+			uint32 Seed = FCrc::StrCrc32(*Key);
+			if (const UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>(); State && B->container)
+				if (const float* Since = State->DiedAt.Find(Key)) Seed += uint32(*Since);
+			ash::items::Rng Rng(Seed);
 			Contents = ash::items::buildInventory(*D, *B, PlayerLevel, Rng);
 		}
 	return Holders.Add(Key, MoveTemp(Contents));
@@ -150,6 +155,62 @@ bool UAshInventorySubsystem::PickUp(UAshReferenceComponent* R)
 	return true;
 }
 
+bool UAshInventorySubsystem::IsPlant(const UAshReferenceComponent* R) const
+{
+	const ash::esm::BaseObject* B = R ? ItemRecord(R->BaseId.ToString()) : nullptr;
+	return B && B->container && (B->container->flags & ash::esm::kContainerOrganic);
+}
+
+bool UAshInventorySubsystem::HoldsSomething(const UAshReferenceComponent* R)
+{
+	Refill(R);
+	return !InventoryOf(R).empty();
+}
+
+// Containers that respawn fill again: plants some days after they were emptied (a remaster rule), the rest some
+// months after they were first gone through (I: the original's four).
+void UAshInventorySubsystem::Refill(const UAshReferenceComponent* R)
+{
+	UAshReferenceState* State = R ? GetGameInstance()->GetSubsystem<UAshReferenceState>() : nullptr;
+	const UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>();
+	const ash::esm::BaseObject* B = R ? ItemRecord(R->BaseId.ToString()) : nullptr;
+	if (!State || !Clock || !B || !B->container || !(B->container->flags & ash::esm::kContainerRespawns)) return;
+	const bool bPlant = IsPlant(R);
+	if (bPlant && !InventoryOf(R).empty()) return;
+	// Kept with the death times: a container's key is never an actor's.
+	const FString Key = R->Key();
+	const float Now = Clock->GetDay() * 24.f + Clock->GetHour();
+	float* Since = State->DiedAt.Find(Key);
+	if (!Since) { State->DiedAt.Add(Key, Now); return; }
+	if (Now - *Since < (bPlant ? 3.f : 120.f) * 24.f) return;
+	*Since = Now;
+	Holders.Remove(Key);
+	UE_LOG(LogAshInventory, Display, TEXT("Refilled %s: %d stacks"), *Key, int32(InventoryOf(R).stacks().size()));  // rolled again, by the time it grew
+	if (bPlant) State->DiedAt.Remove(Key);      // timed again from when it is next emptied
+}
+
+void UAshInventorySubsystem::Harvest(UAshReferenceComponent* R)
+{
+	UAshReferenceState* State = R ? GetGameInstance()->GetSubsystem<UAshReferenceState>() : nullptr;
+	if (!State) return;
+	const int32* Now = State->Locks.Find(R->Key());
+	if ((Now ? *Now : R->LockLevel) > 0 || !R->TrapSpell.IsEmpty()) { OpenContainer(R); return; }  // the window's way
+	CloseWindow();
+	Refill(R);
+	bPickpocket = false;
+	OpenHolder = R;
+	TArray<FString> Ids, Names;
+	for (const ash::items::ItemStack& S : InventoryOf(R).stacks()) Ids.AddUnique(InvFromUtf8(S.id));
+	for (const FString& Id : Ids)
+	{
+		Names.Add(DisplayName(Id));
+		Move(true, Id);
+	}
+	OpenHolder.Reset();
+	if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>())
+		M->Show(Names.Num() ? FString::Printf(TEXT("%s added"), *FString::Join(Names, TEXT(", "))) : FString(TEXT("There is nothing there.")));
+}
+
 void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 {
 	CloseWindow();
@@ -165,17 +226,7 @@ void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 			}
 			AshLocks::SpringTrap(GetGameInstance()->GetFirstLocalPlayerController(), R, R->TrapSpell);
 		}
-	// Plants and the like fill again some months after they were last gone through (I: the original's four).
-	if (R)
-		if (UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>())
-			if (const ash::esm::BaseObject* B = ItemRecord(R->BaseId.ToString()); B && B->container && (B->container->flags & ash::esm::kContainerRespawns))
-				if (const UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>())
-				{
-					// Kept with the death times: a container's key is never an actor's.
-					const float Now = Clock->GetDay() * 24.f + Clock->GetHour();
-					float& Since = State->DiedAt.FindOrAdd(R->Key(), Now);
-					if (Now - Since >= 120.f * 24.f) { Holders.Remove(R->Key()); Since = Now; }
-				}
+	Refill(R);
 	bPickpocket = false;
 	OpenHolder = R;
 	OpenHolderName = R ? DisplayName(R->BaseId.ToString()) : FString();
@@ -186,7 +237,7 @@ void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 		.OnDrop(SAshInventoryWindow::FOnDrop::CreateLambda([this](const FString& Id, bool bAll) { DropFromPlayer(Id, bAll); }))
 		.OnBind(SAshInventoryWindow::FOnBind::CreateLambda([this](int32 Number, const FString& Id) { AshQuickKeys::Bind(GetGameInstance(), Number, Id); }))
 		.OnTake(SAshInventoryWindow::FOnRow::CreateLambda([this](const FString& Id) { Move(true, Id); }))
-		.OnGive(SAshInventoryWindow::FOnRow::CreateLambda([this](const FString& Id) { if (OpenHolder.IsValid()) Move(false, Id); else UseItem(Id); }))
+		.OnGive(SAshInventoryWindow::FOnRow::CreateLambda([this](const FString& Id) { if (OpenHolder.IsValid()) Move(false, Id); else { UseItem(Id); Refresh(); } }))
 		.OnTakeAll(FSimpleDelegate::CreateUObject(this, &UAshInventorySubsystem::TakeAll))
 		.Corpse(R && R->GetOwner() && R->GetOwner()->FindComponentByClass<UAshCombatComponent>() && R->GetOwner()->FindComponentByClass<UAshCombatComponent>()->IsDead())
 		.OnDispose(FSimpleDelegate::CreateLambda([this]()
@@ -294,6 +345,13 @@ void UAshInventorySubsystem::Move(bool bToPlayer, const FString& Id)
 		Taken += S.count;
 	}
 	From.remove(Key, From.count(Key));
+	// What someone no longer has comes off their body.
+	if (AActor* Body = OpenHolder->GetOwner())
+	{
+		AshDress(Body);
+		if (UAshCombatComponent* C = Body->FindComponentByClass<UAshCombatComponent>()) C->DropLostWeapon();
+	}
+	if (IsPlant(OpenHolder.Get())) Refill(OpenHolder.Get());  // notes when it was emptied
 	if (!Owner.IsEmpty() && !bPickpocket) Stolen(Id, Taken);
 	UE_LOG(LogAshInventory, Display, TEXT("%s %s"), bToPlayer ? TEXT("Took") : TEXT("Put"), *DisplayName(Id));
 	Refresh();
@@ -400,7 +458,7 @@ void UAshInventorySubsystem::TakeAll()
 static FAutoConsoleCommandWithWorldAndArgs GAshTakeCmd(TEXT("Ash.Take"), TEXT("Ash.Take <item>"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
-		if (UAshInventorySubsystem* I = UAshInventorySubsystem::Get(W); I && A.Num()) I->Take(A[0].ToLower());
+		if (UAshInventorySubsystem* I = UAshInventorySubsystem::Get(W); I && A.Num()) I->Take(FString::Join(A, TEXT(" ")).ToLower());
 	}));
 
 static FAutoConsoleCommandWithWorld GAshTakeAllCmd(TEXT("Ash.TakeAll"), TEXT("Take everything from the open container"),
@@ -412,6 +470,7 @@ static FAutoConsoleCommandWithWorld GAshTakeAllCmd(TEXT("Ash.TakeAll"), TEXT("Ta
 void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 {
 	FString Text;
+	bool bPrompt = true;
 	if (PC && !PC->ShouldShowMouseCursor() && !Window.IsValid())
 	{
 		UAshScriptSubsystem* Scripts = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
@@ -421,6 +480,8 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 		{
 			const FString Id = R->BaseId.ToString();
 			Text = DisplayName(Id);
+			// A signpost only says its name, and someone attacking is not for talking to.
+			bPrompt = !UAshScriptSubsystem::FightsPlayer(R) && (Scripts->HandlesActivation(R) || Scripts->CanTalk(R) || Scripts->IsTakeable(R) || UAshScriptSubsystem::IsDeadActor(R));
 			if (IsItem(R))
 				if (const ash::esm::BaseObject* B = ItemRecord(Id))
 				{
@@ -434,7 +495,7 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 		else if (UAshDoorComponent* D = Travel ? Travel->FindDoor(PC) : nullptr)
 			Text = D->DestCellName.IsEmpty() ? FString(TEXT("Door")) : FString::Printf(TEXT("Door to %s"), *D->DestCellName);
 	}
-	if (!Text.IsEmpty()) Text += AshPad::Active() ? TEXT("\n(A)") : TEXT("\n(E)");
+	if (!Text.IsEmpty() && bPrompt) Text += AshPad::Active() ? TEXT("\n(A)") : TEXT("\n(E)");
 	if (Text == FocusText) return;
 	FocusText = Text;
 	if (!GEngine || !GEngine->GameViewport) return;
@@ -456,6 +517,13 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 	// Red warns that taking it is theft.
 	FocusLabel->SetColorAndOpacity(Text.Contains(TEXT("(owned)")) ? FLinearColor(0.95f, 0.16f, 0.12f, 1.f) : FLinearColor(0.92f, 0.85f, 0.66f, 1.f));
 }
+
+// Ash.Focus: log what the crosshair is on (tests).
+static FAutoConsoleCommandWithWorld GAshFocusCmd(TEXT("Ash.Focus"), TEXT("Ash.Focus: log the text under the crosshair"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+	{
+		if (UAshInventorySubsystem* I = UAshInventorySubsystem::Get(W)) UE_LOG(LogAshInventory, Display, TEXT("Focus: %s"), *I->Focused().Replace(TEXT("\n"), TEXT(" | ")));
+	}));
 
 // Ash.Use <id>: activate the first loaded reference with this id as if the player pressed E on it (tests).
 static FAutoConsoleCommandWithWorldAndArgs GAshUseCmd(TEXT("Ash.Use"), TEXT("Ash.Use <id>: activate a loaded reference by id"),
@@ -610,7 +678,14 @@ FString UAshInventorySubsystem::ItemTip(const FString& Id) const
 	};
 	if (B->item && !B->item->enchantment.empty())
 		if (const ash::esm::EnchantmentData* En = D->findEnchantment(B->item->enchantment))
+		{
+			static const TCHAR* When[4] = {TEXT("cast once"), TEXT("on a strike"), TEXT("when used"), TEXT("constant")};
+			const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
+			FString Head = FString::Printf(TEXT("Enchanted, %s"), When[FMath::Clamp(int32(En->type), 0, 3)]);
+			if (Mg && (En->type == 1 || En->type == 2)) Head += FString::Printf(TEXT(":  charge %d of %d"), int32(Mg->ChargeLeft(Id)), int32(En->charge));
+			Lines.Add(Head);
 			for (const ash::esm::MagicEffect& E : En->effects) Lines.Add(Describe(E));
+		}
 	const float Weight = B->item ? B->item->weight : B->light ? B->light->weight : 0.f;
 	const int32 Value = B->item ? B->item->value : B->light ? B->light->value : 0;
 	Lines.Add(FString::Printf(TEXT("Weight %.1f,  value %d"), Weight, Value));

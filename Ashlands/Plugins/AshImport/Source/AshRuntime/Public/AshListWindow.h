@@ -43,6 +43,7 @@ private:
 	FSimpleDelegate OnClose;
 	FOnBind OnBind;
 	TArray<TPair<TWeakPtr<SWidget>, FString>> Bindable;
+	TArray<TWeakPtr<SWidget>> Buttons;  // one for each row
 	TSharedPtr<STextBlock> TitleText, StatusText, Heading[2];
 	TSharedPtr<SScrollBox> Column[2];
 	TArray<FAshRow> Rows;

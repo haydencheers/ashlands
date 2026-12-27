@@ -99,3 +99,4 @@ New reports go at the bottom as `open`, in the reporter's words.
 | 85 | defect | open | | A slaughterfish swam out of the water to attack, in a cave | Not tried in outdoor water. |
 | 86 | defect | open | | Resting or waiting is allowed with enemies nearby | |
 | 87 | request | open | | A live test link to the running game (state and commands), possibly over MCP | After the scripted tests. For exploring and for comparing with another implementation, which is only ever run, never read. |
+| 88 | defect | open |  | Characters move stiffly | Reported 28 Dec. Clips switch at once with no fade (UAshPoseComponent::Play), and one clip drives the whole body. Fade between clips first; then upper body separate from legs, feet on slopes, heads turning. New clips come later, from packs (docs/packs-and-mods.md). |

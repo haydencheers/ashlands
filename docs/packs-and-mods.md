@@ -79,7 +79,7 @@ Data Files/Ashlands/Packs/<pack id>/
    - Lights, flames and other attachment points stay where the original has them.
    - Doors, containers and items count as static meshes; anything skinned or animated does not.
 
-Later versions: people, creatures and clothing (needs a skeleton contract), animated objects, icons, sounds, terrain.
+Everything else a pack should be able to replace, and when, is under "The full list" below.
 
 ### Files
 - **Textures: DDS**, BC7, with a full mip chain. Normal maps may be BC5. Width and height are powers of two, at most 4096.
@@ -95,6 +95,50 @@ Later versions: people, creatures and clothing (needs a skeleton contract), anim
 ### Materials
 Packs choose from the engine's own materials and only set their parameters, so they contain no shaders. The set to
 offer: `opaque`, `masked`, `translucent`, `foliage`, `glow`. These names and their parameters are part of this contract.
+
+### The full list
+In the end a pack should be able to replace everything the player sees and hears, one item at a time. A game that meets a
+`kind` it does not know skips that entry and says so.
+
+| Stage | What | Needs first |
+|---|---|---|
+| 1 | Textures, land textures, static models (buildings, rocks, plants, furniture, items, held weapons) | The loading proof |
+| 2 | **Animation** for people, then creatures | Blending in the engine; the animation contract below |
+| 3 | People: bodies, heads, hair, clothing, armour | The skeleton contract below |
+| 3 | Creatures | The same |
+| 4 | Moving objects (banners, machinery), flames, smoke and spell effects | The engine playing or drawing the originals at all |
+| 4 | Icons, book pictures, menu art, cursor, fonts, loading pictures | Little: mostly textures |
+| 4 | Sounds, music | Little. No imitation of the original voice actors |
+| 4 | Sky, sun, moons, clouds, water surface | Settling how much is the engine's own already |
+
+Never replaceable by a pack: records, scripts, quests, written text, where things stand, and timing that affects fights.
+
+### Animation (stage 2, proposal)
+The engine comes first, and helps the originals too: fade between clips instead of switching at once, let the upper body
+act while the legs walk, plant feet on slopes and stairs, turn heads towards whoever is speaking.
+
+Then a pack may replace single clips:
+```json
+{ "original": "meshes/base_anim.nif", "kind": "animation", "group": "WalkForward",
+  "file": "animations/walk_forward.glb", "strideSpeed": 1.4,
+  "events": [ { "time": 0.10, "event": "footLeft" }, { "time": 0.62, "event": "footRight" } ] }
+```
+- One entry replaces one named group of one skeleton. Groups without an entry keep the original, so a set can grow slowly.
+- Any key rate. The clip plays in place; the game moves the character. `strideSpeed` (metres per second) lets the game
+  match the feet to the actual speed.
+- Looping clips must end where they begin.
+- **Fights keep their timing.** A swing is fitted so that its hit lands at the original's moment and it ends at the
+  original's time. Looks change, balance does not.
+- Several variants per group are allowed (idles, swings), picked at random.
+
+### Skeletons (stages 2 and 3, proposal)
+New characters need more bones than the originals have, for fingers, faces and cloth. To let old and new mix:
+- The original's bones stay, with the same names, parents and joint positions. A pack may only **add** bones below them.
+- An original clip on a new body: added bones rest, following their parent.
+- A new clip on an original body or armour: movement of added bones is ignored.
+- So clothing, armour, bodies and clips can be replaced in any order, including by different packs.
+- Clothing and armour must fit the body they are worn on. A pack that changes body shape has to bring all it covers, or
+  keep the original's outline. This is the largest open question, and to be tested before stage 3 is fixed.
 
 ### Order and switching
 - Each pack can be switched on or off, and ordered. Anything without a replacement falls back to the original.

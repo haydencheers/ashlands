@@ -1,0 +1,67 @@
+# Work log
+
+What was done, why, on whose decision, with which sources, and how it was checked. Kept from 28 December 2026. Earlier work is
+reconstructed in [how-it-was-built.md](how-it-was-built.md), [decisions.md](decisions.md) and [provenance.md](provenance.md).
+
+## How it is kept
+- One entry per piece of work, added at the end when it is finished or committed. The lead session writes it; helper agents
+  report what it needs.
+- An entry is not rewritten later. A mistake is corrected by a new entry that names the old one.
+- **Decided:** "owner" only for what the owner said; everything else is "lead" (the AI session that runs the work).
+- **Sources:** anything outside the player's own game files and our own documents, including websites and AI general
+  knowledge where a rule rests on it. "None" is stated, not left out.
+- **Checked:** what was really run or looked at, and what was not.
+- No game text, no personal details, and nothing on how other engines work.
+
+The work is done by AI models (Claude) under the owner's direction. This log is written by them too, so it is a record made at the
+time, not independent proof. The git history and the session logs stand beside it.
+
+## 28 December 2026
+The first entries were written the same morning, some hours after the work, from the commits and the session.
+
+### Audit and history notes
+- **What:** an originality and licence audit (`820f8a9`), and notes on architecture, decisions and sources (`9531a43`).
+- **Why, decided:** the owner asked for both, to be ready if the project becomes public.
+- **Sources:** a separate, throwaway agent compared our code with 34 public checkouts, OpenMW among them. It was told to pass on no
+  code and to delete the checkouts, and reports that it did. Only its report came back.
+- **Checked:** no copied code found; two rules lacked a source (next entry). Its other findings are still open: our clean-room
+  record understates past exposure to OpenMW, and the claimed licence of nif.xml is not supported.
+
+### Own rules for prices and disposition
+- **What:** both replaced by our own (`b747fe6`, `d7986d6`).
+- **Why, decided:** the audit found the old ones too close to existing code, with no source recorded. Owner's decision.
+- **Sources:** none outside; our design, using the game's own settings.
+- **Checked:** format tests; buying and selling in the game.
+
+### Packs and the art project
+- **What:** the pack format (`0449683`, `300897b`), a separate art repository with a checker and a builder.
+- **Decided, owner:** priority order; portable files; textures are always new; meshes may start from an original if marked; packs keep
+  their own switch.
+- **Sources:** public descriptions of DDS and glTF, from general knowledge.
+- **Checked:** the art repository's tests. The game cannot load packs yet.
+
+### Defects, batch 1
+- **What:** 20 rows of the defect list (`6b70e42`, `2ffdd10`), by a helper agent, reviewed by the lead.
+- **Why, decided:** the owner's play-test reports; the owner asked for a helper agent.
+- **Sources:** none outside.
+- **Checked:** format tests and seven game scenarios. Not seen by a person: free sprinting, crowded bodies, enchantment details
+  on weapons, theft of owned plants.
+
+### Leak gate and reference export
+- **What:** a check that keeps original material out of our packs, and a tool that exports an original for the artist
+  (`bca9a58`, `65157fe`, `b3ce019`; not yet merged). See leak-gate.md.
+- **Decided, owner:** build it first; then loosen it, so that only clear copies are refused and likeness is a warning.
+- **Sources:** the public description of the BC7 format, from general knowledge; its tables were read off Windows' own decoder.
+- **Checked:** our decoder against Windows' on 131,072 random blocks; the gate on hundreds of changed originals and on the first
+  new art. Limits are listed in leak-gate.md.
+
+### Quest targets
+- **What:** a file format for quest markers, a reader, a checking tool, and targets for every quest of the game and both
+  expansions (branch `quest-targets` up to `97bd7b9`; not yet merged, and the game does not use it yet).
+- **Why, decided:** the owner asked for it, with the Blades errands as the model, and allowed web guides where the game's text does not
+  settle a target.
+- **Sources:** the game's dialogue, journal and scripts. For six entries UESP, a fan wiki, read only through search summaries:
+  FG_FindPudai 10, A1_V_VivecInformants 1, MG_VampireCure 10, MS_VampireCure 10, DA_Malacath 10, IC29_Crusher 15. Facts only, checked
+  against the game's data. A second site, Almar's Guides, contradicted the data and was not used.
+- **Checked:** 193 format tests; the checker finds nothing wrong and nothing uncovered; the lead compared 14 quests with the game's text.
+  12 entries are marked unsure. Nothing has been seen in play.

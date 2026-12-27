@@ -143,14 +143,14 @@ The project has two halves:
 **Decisions.**
 - Every shipped art asset is AI-remastered and then approved by a human.
 - Reinterpretation is allowed. The goal is "what this place should look like today", not a pixel-faithful upscale.
-- The original assets are used only as **input and reference** to the pipeline. They never ship.
+- **Changed 28 December 2026:** original textures are **reference only**. They are not altered, and not given to an AI model as input. Original meshes may be the **starting point** of an enhanced mesh, marked as such. Originals themselves never ship. Where the rest of this section differs, [docs/packs-and-mods.md](docs/packs-and-mods.md) is right.
 
 ### 4.1 Stages
 
 | Stage | What | Output |
 |---|---|---|
 | **S0 Original** | The original, built at runtime from the player's install (docs/architecture.md §3) | Reference and fallback. Never converted into the project, never shipped. |
-| **S1 Generate** | AI pass per asset class (see 4.2). Uses the original as conditioning input, plus a written **art bible** prompt per culture or region. | Candidate asset, with full provenance: source, model, version, seed, prompt. |
+| **S1 Generate** | AI pass per asset class (see 4.2). Works from a written **art bible** prompt per culture or region. | Candidate asset, with full provenance: source, model, version, seed, prompt. |
 | **S2 Auto-QA** | Automated checks. Textures: tileability, resolution, PBR value ranges, and difference from the original (it must not be the original). Meshes: poly budget, UVs, scale match, collision, skeleton compatibility. | Pass/fail plus metrics |
 | **S3 Human review** | A review tool shows original vs candidate side by side and in context (in the level, under in-game lighting). The reviewer approves, rejects with notes, or sends it back for regeneration. | Approved override asset |
 | **S4 Integrate** | The approved asset goes into the override layer. Its status is tracked in the asset ledger. | Ships |
@@ -161,7 +161,7 @@ The **asset ledger** is a database with one row per original asset path. It reco
 
 | Class | Count (approx.) | Approach |
 |---|---|---|
-| Environment textures | ~6,300 | Diffusion/upscale pass guided by the art bible. Generate PBR maps (normal, roughness, height, AO). Enforce tileability. Highest volume, but the most automatable. |
+| Environment textures | ~6,300 | New textures generated from the art bible, never from the original image. Generate PBR maps (normal, roughness, height, AO). Enforce tileability. Highest volume, but the most automatable. |
 | Terrain | ~160 LTEX | Re-authored as PBR terrain materials, plus grass and foliage scatter rules per region. Hand-finished. |
 | Icons and book art | ~1,470 | Re-rendered from the remastered 3D asset wherever one exists. Otherwise an AI repaint in a consistent icon style. |
 | Static and architecture meshes | ~2,800+ STAT refs | Kit-based. Cluster meshes into cultural kits (Hlaalu, Redoran, Telvanni, Imperial, Velothi, Dwemer, Daedric, Nord, caves and so on). Then AI-assisted remodelling (image/mesh-to-3D, subdivision and detail) per kit piece, keeping the original footprint and snap points so placements in the world still line up. |

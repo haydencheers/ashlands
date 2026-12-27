@@ -82,11 +82,11 @@ The cache must never become a way to run the game without the original files.
 - **The manifest** lists, for each replacement: the original virtual path (`meshes/x/ex_common_house_01.nif`), the replacement file inside the pack, the kind (mesh, texture, sound, animation set, ...), and its ledger entry (provenance, reviewer, model and version, as PLAN.md §4 requires). Packs have a priority, so a later pack can replace an earlier one.
 - **Granularity.** One original path at a time. The game stays playable at every stage: anything without a replacement falls back to the original (§3). A remastered mesh normally brings its own textures and materials inside its pack.
 - **Data changes.** Packs replace assets, not records. A remaster that needs a data change (a new scale, a different body part) says so in its manifest; the game applies it on top of the records. Records themselves stay as the masters and plugins define them.
-- **Never original data.** A pack may not contain an original file or anything decoded from one (pixels, vertices, samples). The leak gate checks every pack.
+- **Never original files.** A pack may not contain an original file, or its pixels or samples. A mesh may start from the original mesh if it is enhanced and marked so (changed 28 December 2026: [packs-and-mods.md](packs-and-mods.md)). The leak gate checks every pack.
 
 ## 5. The leak gate
 
-Packaging and CI fail if any shipped file, or anything inside a pack, matches an original asset. The checks are those in PLAN.md §1.2: byte hashes of every original file and of its decoded payload, perceptual hashes for textures, and geometry fingerprints for meshes. Two additions from this document:
+Packaging and CI fail if any shipped file, or anything inside a pack, matches an original asset. The checks are those in PLAN.md §1.2: byte hashes of every original file and of its decoded payload, perceptual hashes for textures, and geometry fingerprints for meshes. A mesh marked `"startedFrom": "original"` is listed instead of refused, unless it is the original unchanged. Two additions from this document:
 - The cache folders (§3.2) and any `Content/Morrowind/` folder must not appear in a package at all.
 - The fingerprint lists are generated from the player's own install on a developer machine and kept out of source control; only the hashes needed for the ownership check ship.
 

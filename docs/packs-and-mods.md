@@ -149,8 +149,14 @@ New characters need more bones than the originals have, for fingers, faces and c
 - Originals must still be installed and pass the ownership check, whatever a pack replaces.
 
 ### What may be in a pack
-**Provisional: whether art may start from an altered original is still open (28 December 2026).** As it stands: new work only. An upscaled or retouched original still holds the original's art, so it does not qualify; the original
-may be looked at for reference. The leak gate (docs/architecture.md §5) checks every pack.
+Decided by the owner on 28 December 2026:
+- **Textures are new.** Never an original one, never made by altering one, and originals are not given to an image
+  generator as input.
+- **Meshes are new or enhanced.** A mesh may start from the original mesh and be smoothed, reshaped and detailed.
+- `provenance.json` says which, for every `.glb`: `startedFrom` is `new` or `original`. For `original`, `basedOn` names it.
+- An enhanced mesh is still based on the original's. Such mods have long been tolerated, which is not a permission. The
+  mark keeps them easy to find, to review before anything is published and to replace or leave out if need be.
+- The leak gate (docs/architecture.md §5) refuses original textures and unchanged original meshes, and lists enhanced ones.
 
 ## The art project (separate repository)
 Set up on 28 December 2026 as `ashlands-art`, local only, beside this repository. It has the rules, a pack template, a

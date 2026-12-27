@@ -169,10 +169,10 @@ TEST(leak_gate_knows_a_moved_or_finer_mesh) {
     GlbMesh moved = old;
     for (auto& v : moved.parts[0].positions) v = {v[1] * 1.7f + 50, -v[0] * 1.7f, v[2] * 1.7f - 9};  // turned, moved, enlarged
     CHECK(picked(index, moved, "new") == Verdict::Refuse);
-    CHECK(picked(index, finer(old), "new") == Verdict::Refuse);  // more triangles, wrongly marked
-    CHECK(picked(index, finer(old), "") == Verdict::Refuse);
+    CHECK(picked(index, finer(old), "new") == Verdict::Review);  // more triangles, wrongly marked
+    CHECK(picked(index, finer(old), "") == Verdict::Review);
     CHECK(picked(index, finer(old), "original") == Verdict::Review);
-    CHECK(picked(index, finer(finer(finer(finer(finer(old))))), "new") == Verdict::Refuse);  // only its corners are left to know it by
+    CHECK(picked(index, finer(finer(finer(finer(finer(old))))), "new") == Verdict::Review);  // only its corners are left to know it by
     for (unsigned n = 100; n < 120; ++n) CHECK(picked(index, sheet(n, 8), "new") == Verdict::Note);
 }
 

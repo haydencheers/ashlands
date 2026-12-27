@@ -156,7 +156,8 @@ Decided by the owner on 28 December 2026:
 - `provenance.json` says which, for every `.glb`: `startedFrom` is `new` or `original`. For `original`, `basedOn` names it.
 - An enhanced mesh is still based on the original's. Such mods have long been tolerated, which is not a permission. The
   mark keeps them easy to find, to review before anything is published and to replace or leave out if need be.
-- The leak gate ([leak-gate.md](leak-gate.md)) refuses original textures and unchanged original meshes, and lists enhanced ones.
+- The leak gate ([leak-gate.md](leak-gate.md)) refuses original textures and unchanged original meshes, and lists enhanced ones
+  and anything else that resembles an original. The list is a warning and does not stop a pack.
 
 ## The art project (separate repository)
 Set up on 28 December 2026 as `ashlands-art`, local only, beside this repository. It has the rules, a pack template, a

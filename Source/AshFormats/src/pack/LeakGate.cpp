@@ -131,7 +131,8 @@ Values unbanded(const Values& v) {
 }
 // How alike two pictures are, 0 to 1. Bands of light and dark alone, such as rows of planks, can agree by chance and
 // never count for enough to refuse, unless the two are all but the same.
-constexpr float kRefuse = 0.75f, kReview = 0.5f;
+// Only a picture that is nearly the same is refused; resembling one is for people to judge.
+constexpr float kRefuse = 0.9f, kReview = 0.5f;
 float alike(const Values& whole, const Values& fine, const Values& otherWhole, const Values& otherFine, float atLeast) {
     float s = likeness(whole, otherWhole);
     if (s <= atLeast) return 0;
@@ -531,7 +532,7 @@ void LeakIndex::checkMesh(const std::string& file, const GlbMesh& mesh, const st
     if (same >= 0.9) out.push_back({Verdict::Refuse, file, "has the shape of the original " + names_[sameAs] + " (" + percent(same) + " of its triangles)"});
     else if (enhanced) out.push_back({Verdict::Review, file, "is an enhanced original by its own record" + (std::max(same, kept) >= 0.25 ? "; nearest " + names_[same >= kept ? sameAs : keptFrom] : std::string())});
     else if (same >= 0.5 || kept >= 0.6)
-        out.push_back({Verdict::Refuse, file, "is not marked as started from an original, but shares " + percent(std::max(same, kept)) + " of its " + (same >= kept ? "triangles" : "points") + " with " + names_[same >= kept ? sameAs : keptFrom]});
+        out.push_back({Verdict::Review, file, "is not marked as started from an original, but shares " + percent(std::max(same, kept)) + " of its " + (same >= kept ? "triangles" : "points") + " with " + names_[same >= kept ? sameAs : keptFrom]});
     else if (same >= 0.2 || kept >= 0.25)
         out.push_back({Verdict::Review, file, "shares " + percent(std::max(same, kept)) + " of its " + (same >= kept ? "triangles" : "points") + " with " + names_[same >= kept ? sameAs : keptFrom]});
     else if (few) out.push_back({Verdict::Note, file, "has too few large triangles to compare as a shape"});

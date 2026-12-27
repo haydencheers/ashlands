@@ -4,6 +4,7 @@ A clean-room Unreal Engine reimplementation and remaster of a classic open-world
 
 - **Plan:** [PLAN.md](PLAN.md)
 - **Specs:** [spec/](spec/README.md). The clean-room rules are in spec/README.md, and implementers work only from these specs.
+- **Work log:** [docs/work-log.md](docs/work-log.md): what was done, why, from which sources.
 
 ## Building the format library
 

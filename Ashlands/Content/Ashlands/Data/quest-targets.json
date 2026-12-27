@@ -42,7 +42,7 @@
         { "note": "She asks for the book, and says to try booksellers.",
           "targets": [{ "place": "Vivec", "done": { "carried": "bk_progressoftruth" } }] },
         { "targets": [{ "actor": "caius cosades" }] } ],
-        "unsure": "the book: only 'local booksellers' is said, so the city is marked, not the shop that has it" },
+        "unsure": "the book: no shop is named, so the city is marked, not the shop that has it" },
       "50, 55": { "targets": [{ "actor": "caius cosades", "done": { "journal": "A1_11_ZainsubaniInformant", "index": 1 } }] }
     },
     "A1_6_AddhiranirrInformant": {

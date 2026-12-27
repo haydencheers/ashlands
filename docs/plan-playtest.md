@@ -28,7 +28,9 @@ agent that never works on this engine, and its source is never read.
 1. **Originality, plagiarism and licensing audit.** Our code, data files and documents; third-party parts and their
    licences; no original game data or text committed; a licence for the project. Any comparison with other
    implementations is made by a throwaway agent that reports findings only and deletes their source afterwards. The
-   result is an engineering review, not legal advice.
+   result is an engineering review, not legal advice. It also confirms that no Morrowind program (.exe or .dll) was
+   decompiled or disassembled (PLAN.md forbids it). A search of the repository and session logs on 27 December found
+   none; the only such tool run listed text in Morrowind.bsa, a data archive.
 2. **Technical documentation of the architecture and how the engine was built.** Sources of each rule (game data,
    measurements, observed behaviour), with pointers to `spec/`, tests and commit history. It must be accurate about
    exposure too: an earlier throwaway agent read OpenMW's source for a feature list only, and the AI used here may

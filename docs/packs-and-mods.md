@@ -78,9 +78,10 @@ offer a small stable set: opaque, masked, translucent, foliage, glow. Their para
 
 ### Order and switching
 - Each pack can be switched on or off, and ordered. Anything without a replacement falls back to the original.
-- **Proposed change:** a pack replaces the base game's file, not whatever is in front of it. If a classic mod supplies
-  its own version of a texture or model, the mod's is used. The player chose that mod, and it may be a different object
-  altogether. (docs/architecture.md §2 puts packs above everything.)
+- **Priority, highest first (decided 28 December):** other people's art packs, our art packs, classic mods, the base game.
+  The first two are one ordered list that the player can rearrange; ours simply start below.
+- So a pack also covers a classic mod's version of the same file. Where a mod turned that file into a different object,
+  the pack's art would be wrong: the player can switch off the pack, or that single replacement.
 - Originals must still be installed and pass the ownership check, whatever a pack replaces.
 
 ### What may be in a pack

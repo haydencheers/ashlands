@@ -16,3 +16,20 @@ Existing community mesh and texture packs are their authors' work: players insta
 is to load them over the originals, in the precedence order in PLAN.md. We do not bundle them.
 Our own add-on pack is new work: modern, reimagined assets made for this project. Nothing in it is taken from
 other people's mods; community packs are only ever something a player installs for themselves.
+
+## Goal: compare gameplay mechanics by script (added 27 December)
+A scenario is written once; a script runs it on both games, records the numbers or states and compares them; an agent
+only reads the differences. Each side needs a way to set up, act and read results (row 87 of the register; MCP can be
+added over it). Dice-based results need repeats or a comparison of the chances. Start with one mechanic, fatigue drain
+(row 54), to see what the other game lets a script set up and read. The other side is a separate project, built by an
+agent that never works on this engine, and its source is never read.
+
+## Tasks for 28 December
+1. **Originality, plagiarism and licensing audit.** Our code, data files and documents; third-party parts and their
+   licences; no original game data or text committed; a licence for the project. Any comparison with other
+   implementations is made by a throwaway agent that reports findings only and deletes their source afterwards. The
+   result is an engineering review, not legal advice.
+2. **Technical documentation of the architecture and how the engine was built.** Sources of each rule (game data,
+   measurements, observed behaviour), with pointers to `spec/`, tests and commit history. It must be accurate about
+   exposure too: an earlier throwaway agent read OpenMW's source for a feature list only, and the AI used here may
+   have seen public material about it in training.

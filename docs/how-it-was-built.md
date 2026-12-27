@@ -238,7 +238,7 @@ describes things that are not built.
 
 - §3.2–3.3: the **cache was never built**. It was deferred (§6 step 7). Only the folder and the remembered hashes exist.
 - §3.4: the `-AshCacheOnly` check does not exist in the code.
-- §4 and §5: **remaster archives and the leak gate are not built.** The text "the leak gate enforces this" (§1) is a goal.
+- §4 and §5: **remaster archives are not built.** The leak gate was built on 28 December 2026 ([leak-gate.md](leak-gate.md)) and guards packs; game releases have no packaging step yet.
 - §2 and §8: only the base-game layers exist. Mods and plugins do not load.
 - §6 step 4 still names `-AshImportedCells`, removed in `31f20ec`. Step 6 (sound) is not marked done, but `27880e6` did it.
 - §7 describes one OpenMW exception for one purpose. Three agents were sent, and one also ran OpenMW.

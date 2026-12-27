@@ -1,4 +1,5 @@
 #include "ash/image/Image.h"
+#include "ash/image/Bc7.h"
 
 #include <algorithm>
 #include <cstring>
@@ -54,6 +55,8 @@ size_t mipSize(DdsFormat f, uint32_t w, uint32_t h) {
     switch (f) {
         case DdsFormat::DXT1: return size_t((w + 3) / 4) * ((h + 3) / 4) * 8;
         case DdsFormat::DXT3:
+        case DdsFormat::BC5:
+        case DdsFormat::BC7:
         case DdsFormat::DXT5: return size_t((w + 3) / 4) * ((h + 3) / 4) * 16;
         case DdsFormat::BGRA32: return size_t(w) * h * 4;
         case DdsFormat::BGR24: return size_t(w) * h * 3;
@@ -69,6 +72,8 @@ const char* ddsFormatName(DdsFormat f) {
         case DdsFormat::DXT5: return "DXT5";
         case DdsFormat::BGRA32: return "BGRA32";
         case DdsFormat::BGR24: return "BGR24";
+        case DdsFormat::BC5: return "BC5";
+        case DdsFormat::BC7: return "BC7";
         default: return "Unknown";
     }
 }
@@ -87,6 +92,11 @@ bool readDdsInfo(const uint8_t* d, size_t n, DdsInfo& info, std::string& err) {
         if (std::memcmp(d + 84, "DXT1", 4) == 0) info.format = DdsFormat::DXT1;
         else if (std::memcmp(d + 84, "DXT3", 4) == 0) info.format = DdsFormat::DXT3;
         else if (std::memcmp(d + 84, "DXT5", 4) == 0) info.format = DdsFormat::DXT5;
+        else if (std::memcmp(d + 84, "DX10", 4) == 0 && n >= 148) {  // art packs: BC7 (98, sRGB 99) and BC5 (83)
+            const uint32_t dxgi = rd32(d + 128);
+            info.format = dxgi == 98 || dxgi == 99 ? DdsFormat::BC7 : dxgi == 83 ? DdsFormat::BC5 : DdsFormat::Unknown;
+            info.dataOffset = 148;
+        }
     } else if (pfFlags & 0x40) {  // DDPF_RGB
         uint32_t bits = rd32(d + 88), rMask = rd32(d + 92), gMask = rd32(d + 96), bMask = rd32(d + 100);
         if (bits == 32 && rMask == 0x00ff0000 && gMask == 0x0000ff00 && bMask == 0x000000ff) info.format = DdsFormat::BGRA32;
@@ -133,6 +143,17 @@ bool decodeDds(const uint8_t* d, size_t n, Image& out, std::string& err, uint32_
         if (px[3] != 255) out.hasAlpha = true;
     };
     switch (info.format) {
+        case DdsFormat::BC5:
+        case DdsFormat::BC7:
+            for (uint32_t by = 0; by < (h + 3) / 4; ++by)
+                for (uint32_t bx = 0; bx < (w + 3) / 4; ++bx) {
+                    uint8_t px[64];
+                    const uint8_t* blk = src + (size_t(by) * ((w + 3) / 4) + bx) * 16;
+                    if (info.format == DdsFormat::BC7) decodeBc7Block(blk, px);
+                    else decodeBc5Block(blk, px);
+                    for (uint32_t i = 0; i < 16; ++i) put(bx * 4 + i % 4, by * 4 + i / 4, px + i * 4);
+                }
+            break;
         case DdsFormat::DXT1:
         case DdsFormat::DXT3:
         case DdsFormat::DXT5: {

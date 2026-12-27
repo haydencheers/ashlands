@@ -1,0 +1,28 @@
+// A small JSON reader for pack files (pack.json, provenance.json, the header of a .glb).
+#pragma once
+
+#include "ash/Export.h"
+
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace ash::pack {
+
+struct ASH_API Json {
+    enum class Type { Null, Bool, Number, String, Array, Object } type = Type::Null;
+    double number = 0;  // also 0 or 1 for a Bool
+    std::string text;
+    std::vector<Json> items;
+    std::vector<std::pair<std::string, Json>> fields;
+
+    // A missing field or item gives a Null value, so lookups can be chained.
+    const Json& operator[](std::string_view key) const;
+    const Json& at(size_t i) const;
+    bool isNull() const { return type == Type::Null; }
+    static bool parse(std::string_view s, Json& out);  // false if it is not whole, valid JSON
+};
+ASH_API std::string jsonString(std::string_view s);  // quoted and escaped
+
+}  // namespace ash::pack

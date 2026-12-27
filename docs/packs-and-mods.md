@@ -156,12 +156,12 @@ Decided by the owner on 28 December 2026:
 - `provenance.json` says which, for every `.glb`: `startedFrom` is `new` or `original`. For `original`, `basedOn` names it.
 - An enhanced mesh is still based on the original's. Such mods have long been tolerated, which is not a permission. The
   mark keeps them easy to find, to review before anything is published and to replace or leave out if need be.
-- The leak gate (docs/architecture.md §5) refuses original textures and unchanged original meshes, and lists enhanced ones.
+- The leak gate ([leak-gate.md](leak-gate.md)) refuses original textures and unchanged original meshes, and lists enhanced ones.
 
 ## The art project (separate repository)
 Set up on 28 December 2026 as `ashlands-art`, local only, beside this repository. It has the rules, a pack template, a
-checker and a zip builder for format 1. DDS compression, distance versions, the size comparison, the leak gate and the
-work list are still to come. What it should hold in the end:
+checker and a zip builder for format 1, which runs the leak gate. The engine's `refexport` gives the artist an original to
+look at and measure, in a folder that is never committed. The size comparison and the work list are still to come. What it should hold in the end:
 - Source art (Blender files, full-size images), one folder per pack. No Unreal project is needed.
 - A work list made on the artist's own machine from their own game: which textures and models are used most, their sizes
   and bounds. The list is not committed.

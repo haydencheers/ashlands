@@ -86,6 +86,8 @@ The cache must never become a way to run the game without the original files.
 
 ## 5. The leak gate
 
+**Built 28 December 2026** (`tools/leakgate.cpp`): what it compares, how well it does and what it cannot see are in [leak-gate.md](leak-gate.md). The pack builder will not make a pack without it. A game release has no packaging step yet; when it has, that step must run it with `--release`.
+
 Packaging and CI fail if any shipped file, or anything inside a pack, matches an original asset. The checks are those in PLAN.md §1.2: byte hashes of every original file and of its decoded payload, perceptual hashes for textures, and geometry fingerprints for meshes. A mesh marked `"startedFrom": "original"` is listed instead of refused, unless it is the original unchanged. Two additions from this document:
 - The cache folders (§3.2) and any `Content/Morrowind/` folder must not appear in a package at all.
 - The fingerprint lists are generated from the player's own install on a developer machine and kept out of source control; only the hashes needed for the ownership check ship.

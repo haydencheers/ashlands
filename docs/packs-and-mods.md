@@ -153,6 +153,9 @@ New work only. An upscaled or retouched original still holds the original's art,
 may be looked at for reference. The leak gate (docs/architecture.md §5) checks every pack.
 
 ## The art project (separate repository)
+Set up on 28 December 2026 as `ashlands-art`, local only, beside this repository. It has the rules, a pack template, a
+checker and a zip builder for format 1. DDS compression, distance versions, the size comparison, the leak gate and the
+work list are still to come. What it should hold in the end:
 - Source art (Blender files, full-size images), one folder per pack. No Unreal project is needed.
 - A work list made on the artist's own machine from their own game: which textures and models are used most, their sizes
   and bounds. The list is not committed.

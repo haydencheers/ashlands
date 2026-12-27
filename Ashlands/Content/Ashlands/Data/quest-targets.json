@@ -3419,7 +3419,7 @@
     },
     "TR_SothaSil": {
       "10": { "targets": [{ "actor": "almalexia" }] },
-      "20": { "targets": [{ "place": "Sotha Sil" }] },
+      "20": { "targets": [{ "object": "in_sotha_sil00" }] },
       "50": { "targets": [] },
       "70": { "targets": [{ "actor": "almalexia_warrior" }] },
       "110": { "finishes": true }
@@ -3474,6 +3474,515 @@
     "TR09_Granny": { "10, 20": { "targets": [] } },
     "TR09_Varis": { "50": { "targets": [] } },
     "Merc_Calvus": { "1, 10, 11, 20": { "targets": [] } },
-    "Merc_Calvus_Quit": { "1": { "targets": [] } }
+    "Merc_Calvus_Quit": { "1": { "targets": [] } },
+
+    "BM_Airship": {
+      "5, 10, 20, 30, 60": { "targets": [{ "actor": "louis beauchamp" }] },
+      "40": { "note": "A wrong name seals the barrow, and then the sponsor breaks it off.", "steps": [
+        { "targets": [
+          { "circle": [-182000,180000,50000], "done": [{ "carried": "bk_airship_captains_journal" }, { "journal": "BM_Airship_c", "index": 10 }] },
+          { "circle": [-182000,180000,50000], "done": [{ "carried": "amulet of infectious charm" }, { "journal": "BM_Airship_a", "index": 10, "below": 20 }] } ] },
+        { "targets": [{ "actor": "louis beauchamp", "done": { "journal": "BM_Airship_c", "index": 10 } }] } ], "finishes": true },
+      "70": { "note": "A wrong name seals the barrow, and then the sponsor breaks it off.", "steps": [
+        { "targets": [
+          { "circle": [-182000,180000,50000], "done": [{ "carried": "amulet of infectious charm" }, { "journal": "BM_Airship_a", "index": 10, "below": 20 }] } ] },
+        { "targets": [{ "actor": "louis beauchamp", "done": { "journal": "BM_Airship_c", "index": 10 } }] } ], "finishes": true },
+      "75, 85, 90": { "note": "The end is written with it.", "targets": [] },
+      "80": { "steps": [
+        { "targets": [{ "circle": [-182000,180000,50000], "done": { "carried": "bk_airship_captains_journal" } }] },
+        { "targets": [{ "actor": "louis beauchamp" }] } ] }
+    },
+    "BM_BearHunt1": {
+      "10": { "targets": [{ "actor": "korst wind-eye" }] },
+      "15, 20, 25, 40, 45, 55": { "targets": [{ "actor": "rolf long-tooth" }] },
+      "30": { "steps": [
+        { "targets": [{ "circle": [-173900,194900,2500], "done": { "journal": "BM_BearHunt1", "index": 40 } }] },
+        { "targets": [{ "actor": "rolf long-tooth" }] } ] },
+      "50": { "steps": [
+        { "targets": [{ "circle": [-170000,194600,2500], "done": { "journal": "BM_BearHunt1", "index": 55 } }] },
+        { "targets": [{ "actor": "rolf long-tooth" }] } ] },
+      "60": { "steps": [
+        { "targets": [{ "actor": "rolf long-tooth", "done": { "journal": "BM_BearHunt1", "index": 70 } }] },
+        { "targets": [{ "place": "Solstheim, Lake Fjalding" }] } ] },
+      "70": { "steps": [
+        { "targets": [{ "place": "Solstheim, Lake Fjalding", "done": { "carried": "bm_bearheart_unique" } }] },
+        { "targets": [{ "actor": "korst wind-eye" }] } ] },
+      "75": { "steps": [
+        { "targets": [{ "actor": "bm_bear_spr_unique", "done": { "carried": "bm_bearheart_unique" } }] },
+        { "targets": [{ "actor": "korst wind-eye" }] } ] },
+      "80": { "targets": [{ "actor": "korst wind-eye" }] }
+    },
+    "BM_BearHunt2": {
+      "10": { "steps": [
+        { "targets": [{ "place": "Solstheim, Lake Fjalding", "done": { "journal": "BM_BearHunt2", "index": 30 } }] },
+        { "targets": [{ "place": "Solstheim, Lake Fjalding" }] } ] },
+      "30": { "targets": [{ "place": "Solstheim, Lake Fjalding" }] },
+      "50": { "note": "The next dream is waited for.", "targets": [] }
+    },
+    "BM_Beasts": {
+      "10": { "targets": [{ "circle": [-159400,185000,8000] }] },
+      "20, 30, 40": { "targets": [{ "actor": "bm_bear_be_unique" }] },
+      "50": { "targets": [{ "object": "act_bm_stone_beast_01" }] }
+    },
+    "BM_Bloodskal01": { "10": { "finishes": true } },
+    "BM_BrodirGrove": {
+      "10, 30, 40, 50, 60": { "targets": [{ "actor": "ulfgar the unending" }] },
+      "20": { "steps": [
+        { "targets": [{ "circle": [-182000,180000,50000], "done": { "carried": "bk_sovngarde" } }] },
+        { "targets": [{ "actor": "ulfgar the unending" }] } ] },
+      "90": { "targets": [{ "place": "Solstheim, Brodir Grove" }] }
+    },
+    "BM_CariusGone": {
+      "10": { "need": "any", "targets": [{ "actor": "saenus lusius" }, { "actor": "gaea artoria" }] },
+      "20, 25": { "targets": [{ "place": "Skaal Village" }] },
+      "30": { "targets": [{ "actor": "tharsten heart-fang" }] }
+    },
+    "BM_Ceremony1": {
+      "10, 30": { "targets": [{ "actor": "korst wind-eye" }] },
+      "20": { "steps": [
+        { "targets": [{ "place": "Solstheim, Tombs of Skaalara", "done": { "carried": "misc_bm_clawfang_unique" } }] },
+        { "targets": [{ "actor": "korst wind-eye" }] } ] }
+    },
+    "BM_Ceremony2": {
+      "10": { "targets": [{ "place": "Solstheim, Tombs of Skaalara" }] },
+      "50": { "note": "The next dream is waited for.", "targets": [] }
+    },
+    "BM_CursedCaptain": {
+      "10": { "targets": [{ "actor": "thormoor gray-wave" }] },
+      "30": { "steps": [
+        { "targets": [{ "actor": "geilir the mumbling", "done": [{ "journal": "BM_CursedCaptain", "index": 40 }, "dead"] }] },
+        { "targets": [{ "actor": "thormoor gray-wave", "done": { "journal": "BM_CursedCaptain_a", "index": 10 } }] } ], "finishes": true },
+      "40": { "targets": [{ "actor": "thormoor gray-wave" }] },
+      "50": { "need": "any", "targets": [{ "actor": "thormoor_thirsk" }, { "actor": "thormoor_out" }] }
+    },
+    "BM_CursedCaptain_a": { "10": { "finishes": true } },
+    "BM_Draugr": {
+      "10": { "targets": [{ "actor": "tharsten heart-fang" }] },
+      "20, 30, 40, 85, 90": { "targets": [{ "circle": [-158513,195175,1500] }] },
+      "50": { "steps": [
+        { "targets": [{ "actor": "draugr_aesliip", "done": [{ "journal": "BM_Draugr", "index": 60 }, "dead"] }] },
+        { "targets": [{ "circle": [-158513,195175,1500] }] } ] },
+      "60, 62, 65, 67, 80": { "targets": [{ "actor": "draugr_aesliip" }] },
+      "70": { "steps": [
+        { "targets": [{ "place": "Solstheim, Aesliip's Lair, Caverns", "done": { "journal": "BM_Draugr", "index": 80 } }] },
+        { "targets": [{ "actor": "draugr_aesliip" }] } ] },
+      "75": { "steps": [
+        { "targets": [{ "actor": "draugr_aesliip", "done": "dead" }] },
+        { "targets": [{ "circle": [-158513,195175,1500] }] } ] }
+    },
+    "BM_Earth": {
+      "10": { "targets": [{ "place": "Solstheim, Cave of Hidden Music" }] },
+      "20, 30, 40": { "targets": [{ "place": "Solstheim, Chamber of Song" }] },
+      "50": { "targets": [{ "object": "act_bm_stone_earth_01" }] }
+    },
+    "BM_Falmer": {
+      "10, 20, 30, 40, 60": { "targets": [{ "actor": "athellor" }] },
+      "50": { "steps": [
+        { "targets": [{ "circle": [-182000,180000,50000], "done": { "carried": "bk_snowprince" } }] },
+        { "targets": [{ "actor": "athellor" }] } ] }
+    },
+    "BM_FrostGiant1": {
+      "10, 20": { "targets": [{ "actor": "korst wind-eye" }] },
+      "30, 40": { "targets": [{ "place": "Solstheim, Castle Karstaag, Caverns of Karstaag" }] },
+      "50, 60, 70": { "targets": [{ "actor": "bm_riekling_krish_uniqu" }] },
+      "75": { "steps": [
+        { "targets": [
+          { "place": "Solstheim, Castle Karstaag, Caverns of Karstaag", "done": [{ "dead": "bm_icetroll_fg_uni", "count": 8 }, { "journal": "BM_FrostGiant1", "index": 80 }] } ] },
+        { "targets": [{ "actor": "bm_riekling_krish_uniqu", "done": [{ "journal": "BM_FrostGiant1", "index": 80 }, "dead"] }] },
+        { "targets": [{ "actor": "bm_riekling_dulk_unique" }] } ] },
+      "80, 81, 85": { "targets": [{ "actor": "bm_riekling_dulk_unique" }] },
+      "90": { "targets": [{ "actor": "korst wind-eye", "done": { "journal": "BM_FrostGiant1", "index": 100 } }] }
+    },
+    "BM_FrostGiant2": {
+      "10": { "targets": [{ "place": "Solstheim, Castle Karstaag" }] },
+      "50": { "targets": [
+          { "place": "Solstheim, Castle Karstaag, Caverns of Karstaag", "done": { "dead": "bm_icetroll_fg_uni", "count": 8 } },
+          { "actor": "bm_riekling_krish_uniqu", "done": "dead" } ] },
+      "70": { "note": "The next dream is waited for.", "targets": [] }
+    },
+    "BM_FurArmor": { "5, 7, 10": { "note": "An open service; nothing to finish.", "targets": [] } },
+    "BM_Ingmar": {
+      "10, 40, 50": { "targets": [{ "actor": "ingmar" }] },
+      "30": { "steps": [
+        { "targets": [{ "place": "Solstheim, Valbrandr Barrow", "done": { "dead": "draugr_valbrandr" } }] },
+        { "targets": [{ "actor": "ingmar" }] } ] },
+      "60": { "targets": [{ "place": "Skaal Village, Ingmar's House" }] }
+    },
+    "BM_Lycanthropycure": { "10": { "targets": [{ "place": "Solstheim, Gloomy Cave" }] } },
+    "BM_MeadHall": {
+      "10, 20": { "targets": [{ "actor": "svenja snow-song" }] },
+      "30": { "steps": [
+        { "targets": [{ "place": "Solstheim, Lair of the Udyrfrykte", "done": { "dead": "bm_udyrfrykte" } }] },
+        { "targets": [{ "actor": "svenja_outside" }] } ] },
+      "40": { "steps": [
+        { "targets": [{ "place": "Solstheim, Lair of the Udyrfrykte", "done": { "carried": "ingred_udyrfrykte_heart" } }] },
+        { "targets": [{ "actor": "svenja_outside" }] } ] },
+      "50": { "targets": [{ "actor": "svenja_outside" }] },
+      "60": { "note": "A wrong name seals the barrow.", "steps": [
+        { "targets": [
+          { "circle": [-194500,205000,18000], "done": [{ "journal": "BM_MeadHall", "index": 70 }, { "journal": "BM_Airship_a", "index": 10, "below": 20 }] } ] },
+        { "targets": [{ "actor": "svenja_outside", "done": { "journal": "BM_Airship_c", "index": 20 } }] } ], "finishes": true },
+      "70": { "need": "any", "targets": [{ "actor": "svenja snow-song" }, { "actor": "svenja_outside" }] }
+    },
+    "BM_MeadHall_b": { "10": { "note": "After seven days.", "targets": [{ "actor": "svenja snow-song" }] } },
+    "BM_MeadHall_c": { "10": { "note": "After five days.", "targets": [{ "actor": "svenja snow-song" }] } },
+    "BM_Missionary": {
+      "10": { "targets": [{ "place": "Solstheim, Lake Fjalding" }] },
+      "20, 40": { "targets": [{ "place": "Solstheim, Thirsk" }] },
+      "30, 50": { "targets": [{ "actor": "mirisa" }] },
+      "60": { "targets": [{ "place": "Fort Frostmoth, Imperial Cult Shrine" }] },
+      "100, 120": { "targets": [{ "actor": "jeleen" }] }
+    },
+    "BM_MoonSugar": {
+      "10, 20, 70": { "targets": [{ "actor": "severia gratius" }] },
+      "30": { "steps": [
+        { "targets": [{ "actor": "jeleen", "done": { "journal": "BM_MoonSugar", "index": 40 } }] },
+        { "targets": [{ "circle": [-182000,180000,50000], "done": { "carried": "fur_colovian_helm_white" } }] },
+        { "targets": [{ "actor": "severia gratius" }] } ] },
+      "40": { "steps": [
+        { "targets": [{ "circle": [-182000,180000,50000], "done": { "carried": "fur_colovian_helm_white" } }] },
+        { "targets": [{ "actor": "severia gratius" }] } ] },
+      "50, 80": { "steps": [
+        { "targets": [{ "actor": "uncle sweetshare", "done": { "carried": "fur_colovian_helm_white" } }] },
+        { "targets": [{ "actor": "severia gratius" }] } ] }
+    },
+    "BM_Morale": {
+      "10, 40, 95": { "targets": [{ "actor": "falx carius" }] },
+      "20, 30, 50, 55": { "targets": [{ "place": "Fort Frostmoth" }] },
+      "60, 70": { "need": "any", "targets": [{ "actor": "antonius nuncius" }, { "place": "Fort Frostmoth, Armory" }] },
+      "80": { "steps": [
+        { "targets": [{ "actor": "antonius nuncius", "done": [{ "journal": "BM_Morale", "index": 90 }, "dead"] }] },
+        { "targets": [{ "actor": "falx carius" }] } ] },
+      "90": { "targets": [{ "actor": "antonius nuncius" }] },
+      "93": { "steps": [
+        { "targets": [{ "place": "Fort Frostmoth", "done": "entered" }] },
+        { "targets": [{ "actor": "falx carius" }] } ] },
+      "200": { "finishes": true }
+    },
+    "BM_Retribution": {
+      "10, 20, 50, 70": { "targets": [{ "actor": "kolfinna" }] },
+      "30, 40, 60": { "steps": [
+        { "targets": [{ "actor": "sigvatr the strong", "done": { "carried": "ingred_emerald_pinetear" } }] },
+        { "targets": [{ "actor": "kolfinna" }] } ] }
+    },
+    "BM_Rumors": {
+      "10": { "targets": [{ "place": "Fort Frostmoth" }] },
+      "50": { "steps": [
+        { "targets": [{ "place": "Khuul", "done": "entered" }] },
+        { "targets": [{ "place": "Fort Frostmoth" }] } ] }
+    },
+    "BM_SadSeer": {
+      "10, 20, 37, 40": { "targets": [{ "actor": "geilir the mumbling" }] },
+      "30, 35": { "steps": [
+        { "targets": [{ "place": "Solstheim, Kolbjorn Barrow", "done": { "carried": "misc_skull_oddfrid" } }] },
+        { "targets": [{ "actor": "geilir the mumbling" }] } ] }
+    },
+    "BM_SkaalAttack": {
+      "10, 20, 30": { "targets": [{ "place": "Skaal Village" }] },
+      "25": { "targets": [{ "place": "Skaal Village, The Greathall" }] },
+      "40, 50": { "targets": [{ "actor": "korst wind-eye" }] }
+    },
+    "BM_Smugglers": {
+      "10": { "targets": [{ "actor": "falx carius" }] },
+      "20": { "need": "any", "targets": [{ "actor": "saenus lusius" }, { "actor": "gaea artoria" }] },
+      "30": { "targets": [{ "actor": "saenus lusius" }] },
+      "35": { "targets": [{ "actor": "gaea artoria" }] },
+      "40, 50, 65": { "targets": [{ "actor": "zeno faustus" }] },
+      "45": { "targets": [{ "place": "Fort Frostmoth" }] },
+      "70, 80": { "targets": [{ "place": "Solstheim, Gandrung Caverns" }] },
+      "90": { "targets": [{ "actor": "gualtierus spurius" }] },
+      "93, 97": { "targets": [{ "place": "Fort Frostmoth, Carius' Chambers" }] },
+      "95": { "steps": [
+        { "targets": [{ "place": "Solstheim, Gandrung Caverns", "done": { "journal": "BM_Smugglers", "index": 97 } }] },
+        { "targets": [{ "place": "Fort Frostmoth, Carius' Chambers" }] } ] }
+    },
+    "BM_Stones": {
+      "10, 20, 80": { "targets": [{ "actor": "tharsten heart-fang" }] },
+      "30, 40": { "targets": [{ "actor": "korst wind-eye" }] },
+      "50, 60, 62, 64, 66, 68, 70": { "steps": [
+        { "targets": [
+          { "object": "act_bm_stone_water_01", "done": { "journal": "BM_Water", "index": 10 } },
+          { "object": "act_bm_stone_earth_01", "done": { "journal": "BM_Earth", "index": 10 } },
+          { "object": "act_bm_stone_tree_01", "done": { "journal": "BM_Trees", "index": 10 } },
+          { "object": "act_bm_stone_beast_01", "done": { "journal": "BM_Beasts", "index": 10 } },
+          { "object": "act_bm_stone_sun_01", "done": { "journal": "BM_Sun", "index": 10 } },
+          { "object": "act_bm_stone_wind_01", "done": { "journal": "BM_Wind", "index": 10 } } ] },
+        { "targets": [
+          { "object": "act_bm_stone_water_01", "done": { "journal": "BM_Water", "index": 100 } },
+          { "object": "act_bm_stone_earth_01", "done": { "journal": "BM_Earth", "index": 100 } },
+          { "object": "act_bm_stone_tree_01", "done": { "journal": "BM_Trees", "index": 100 } },
+          { "object": "act_bm_stone_beast_01", "done": { "journal": "BM_Beasts", "index": 100 } },
+          { "object": "act_bm_stone_sun_01", "done": { "journal": "BM_Sun", "index": 100 } },
+          { "object": "act_bm_stone_wind_01", "done": { "journal": "BM_Wind", "index": 100 } } ] },
+        { "targets": [{ "actor": "tharsten heart-fang" }] } ] }
+    },
+    "BM_Sun": {
+      "10, 20, 30": { "targets": [{ "place": "Solstheim, Halls of Penumbra" }] },
+      "40": { "targets": [{ "object": "act_bm_stone_sun_01" }] }
+    },
+    "BM_Trees": {
+      "10": { "targets": [{ "circle": [-171500,175000,5000] }] },
+      "20": { "steps": [
+        { "targets": [{ "actor": "bm_riekling_st_unique", "done": { "carried": "bm_seeds_unique" } }] },
+        { "targets": [{ "circle": [-179900,174300,1500] }] } ] },
+      "30": { "targets": [{ "circle": [-179900,174300,1500] }] },
+      "40": { "targets": [{ "object": "act_bm_stone_tree_01" }] }
+    },
+    "BM_Trial": {
+      "10, 60, 70, 80": { "targets": [{ "actor": "tharsten heart-fang" }] },
+      "200": { "finishes": true },
+      "20, 30, 45": { "targets": [{ "place": "Skaal Village" }] },
+      "40, 50": { "targets": [{ "actor": "risi ice-mane" }] },
+      "55": { "steps": [
+        { "targets": [{ "actor": "rigmor halfhand", "done": [{ "journal": "BM_Trial", "index": 60 }, "dead"] }] },
+        { "targets": [{ "actor": "tharsten heart-fang" }] } ] }
+    },
+    "BM_Tymvaul": {
+      "10, 20, 50, 60": { "targets": [{ "actor": "lassnr" }] },
+      "30": { "steps": [
+        { "targets": [{ "place": "Solstheim, Rimhull", "done": [{ "journal": "BM_Tymvaul", "index": 40 }, { "dead": "tymvaul" }] }] },
+        { "targets": [{ "actor": "lassnr" }] } ] },
+      "40": { "steps": [
+        { "targets": [{ "actor": "tymvaul", "done": [{ "journal": "BM_Tymvaul", "index": 50 }, "dead"] }] },
+        { "targets": [{ "actor": "lassnr" }] } ] }
+    },
+    "BM_Water": {
+      "10": { "targets": [{ "circle": [-216163,200700,4000] }] },
+      "50": { "targets": [{ "actor": "bm_horker_swim_unique" }] },
+      "60": { "targets": [{ "place": "Solstheim, Stahlman's Gorge" }] },
+      "70": { "targets": [{ "object": "act_bm_stone_water_01" }] }
+    },
+    "BM_WildHunt": {
+      "10": { "targets": [{ "actor": "korst wind-eye" }] },
+      "15": { "note": "The next sleep is waited for.", "targets": [] },
+      "20, 25": { "targets": [{ "actor": "bm_hircine" }] },
+      "30, 42, 49": { "targets": [{ "place": "Solstheim, Mortrag Glacier: Outer Ring" }] },
+      "44": { "targets": [{ "actor": "falx carius2" }] },
+      "50, 55, 62": { "targets": [{ "place": "Solstheim, Mortrag Glacier: Inner Ring" }] },
+      "60, 64, 65, 66": { "targets": [{ "actor": "tharsten heart-fang2" }] },
+      "69": { "steps": [
+        { "targets": [{ "actor": "tharsten heart-fang2", "done": { "carried": "key_hircine2" } }] },
+        { "targets": [{ "place": "Solstheim, Mortrag Glacier: Huntsman's Hall" }] } ] },
+      "70, 82, 85": { "targets": [{ "place": "Solstheim, Mortrag Glacier: Huntsman's Hall" }] },
+      "80": { "targets": [{ "actor": "bm_frost_giant" }] },
+      "87": { "targets": [{ "actor": "bm_hircine_straspect" }] },
+      "88": { "targets": [{ "actor": "bm_hircine_spdaspect" }] },
+      "89": { "targets": [{ "actor": "bm_hircine_huntaspect" }] },
+      "92, 93, 94": { "targets": [{ "object": "bm_mazegate_03" }] }
+    },
+    "BM_Wind": {
+      "10": { "targets": [{ "place": "Solstheim, Glenschul's Tomb" }] },
+      "50": { "targets": [{ "object": "act_bm_stone_wind_01", "done": { "journal": "BM_Wind", "index": 100 } }] }
+    },
+    "BM_WolfGiver": {
+      "10": { "targets": [{ "place": "Solstheim, Altar of Thrond" }] },
+      "20": { "targets": [{ "actor": "glenmoril_raven" }] },
+      "30": { "targets": [{ "place": "Solstheim, Gloomy Cave" }] },
+      "40": { "need": "any", "targets": [{ "actor": "glenmoril_witch_cave_2" }, { "actor": "glenmoril_witch_cave_3" }] },
+      "50": { "steps": [
+        { "targets": [
+          { "place": "Solstheim, Hvitkald Peak", "done": { "carried": "ingred_wolfsbane_01" } },
+          { "actor": "glenmoril_witch_cave_3", "done": { "journal": "BM_WolfGiver", "index": 60 } } ] },
+        { "targets": [{ "actor": "glenmoril_witch_cave_2" }] } ] },
+      "60": { "note": "The berries grow by barrows all over the island.", "steps": [
+        { "targets": [
+          { "place": "Solstheim, Hvitkald Peak", "done": [{ "carried": "ingred_wolfsbane_01" }, { "journal": "BM_WolfGiver", "index": 70 }] } ] },
+        { "targets": [
+          { "actor": "glenmoril_witch_cave_2", "done": { "journal": "BM_WolfGiver", "index": 70 } },
+          { "actor": "glenmoril_witch_cave_3", "done": { "journal": "BM_WolfGiver_a", "index": 10 } } ] } ] },
+      "70": { "steps": [
+        { "targets": [{ "actor": "glenmoril_witch_cave_3", "done": { "journal": "BM_WolfGiver_a", "index": 10 } }] },
+        { "targets": [{ "actor": "glenmoril_witch_cave" }] } ] },
+      "80, 105": { "targets": [{ "actor": "glenmoril_witch_altar_2" }] },
+      "90": { "steps": [
+        { "targets": [{ "actor": "wolfgiver_f_nord", "done": { "carried": "ingred_innocent_heart" } }] },
+        { "targets": [{ "actor": "glenmoril_witch_altar_2" }] } ] },
+      "100": { "steps": [
+        { "targets": [{ "place": "Solstheim, Altar of Thrond", "done": { "journal": "BM_WolfGiver", "index": 105 } }] },
+        { "targets": [{ "actor": "glenmoril_witch_altar_2" }] } ] },
+      "110": { "targets": [{ "place": "Solstheim, Altar of Thrond", "done": { "journal": "BM_WolfGiver", "index": 120 } }] }
+    },
+    "BM_WomanScorned": {
+      "10, 20": { "targets": [{ "actor": "kjolver" }] },
+      "30": { "steps": [
+        { "targets": [{ "place": "Skaal Village, Erna the Quiet's House", "done": { "journal": "BM_WomanScorned", "index": 40 } }] },
+        { "targets": [{ "actor": "erna the quiet" }] } ] },
+      "40, 45": { "steps": [
+        { "targets": [{ "circle": [-166429,201078,4000], "done": { "carried": "expensive_ring_erna" } }] },
+        { "targets": [{ "actor": "kjolver" }] } ] },
+      "50": { "steps": [
+        { "targets": [{ "actor": "erna the quiet", "done": { "carried": "expensive_ring_erna" } }] },
+        { "targets": [{ "actor": "kjolver" }] } ] }
+    },
+
+    "CO_1": {
+      "10": { "targets": [{ "actor": "gidar verothan" }] },
+      "20, 30": { "targets": [{ "actor": "falco galenus" }] },
+      "40": { "note": "Five pieces of ore from anywhere.", "targets": [{ "actor": "carnius magius" }] },
+      "300": { "need": "any", "targets": [{ "actor": "falco galenus" }, { "actor": "carnius magius" }] }
+    },
+    "CO_10": {
+      "10, 20": { "steps": [
+        { "targets": [{ "circle": [-192000,160700,3500], "done": { "journal": "CO_10", "index": 30 } }] },
+        { "targets": [{ "actor": "unel lloran" }] } ] },
+      "30, 55, 70, 80": { "targets": [{ "actor": "unel lloran" }] },
+      "40": { "note": "Any miner.", "targets": [{ "place": "Raven Rock, Mine" }] },
+      "50": { "steps": [
+        { "targets": [{ "place": "Raven Rock, Abandoned Mine Shaft", "done": { "journal": "CO_10", "index": 55 } }] },
+        { "targets": [{ "actor": "unel lloran" }] } ] },
+      "60": { "targets": [{ "place": "Raven Rock, Abandoned Mine Shaft" }] },
+      "90": { "need": "any", "targets": [{ "actor": "falco galenus" }, { "actor": "carnius magius" }] }
+    },
+    "CO_11": {
+      "10": { "need": "any", "targets": [{ "place": "Raven Rock" }, { "actor": "carnius magius" }] },
+      "20": { "need": "any", "targets": [{ "place": "Raven Rock" }, { "actor": "falco galenus" }] },
+      "30, 40, 50": { "note": "Up to three volunteers.", "need": "any", "targets": [{ "actor": "falco galenus" }, { "actor": "carnius magius" }, { "place": "Raven Rock" }] }
+    },
+    "CO_12": { "10, 20, 100": { "targets": [{ "actor": "falco galenus" }] } },
+    "CO_12a": {
+      "5": { "targets": [{ "actor": "carnius magius" }] },
+      "10": { "targets": [{ "object": "ac_furn_rug_colony2" }] },
+      "20, 30": { "steps": [
+        { "targets": [{ "actor": "falco galenus", "done": ["dead", { "journal": "CO_12a", "index": 40 }] }] },
+        { "targets": [{ "actor": "carnius magius" }] } ] },
+      "40": { "targets": [{ "actor": "carnius magius" }] },
+      "100": { "targets": [] }
+    },
+    "CO_13": {
+      "1": { "targets": [{ "actor": "constans atrius" }] },
+      "5, 20, 60": { "targets": [{ "actor": "falco galenus" }] },
+      "10": { "steps": [
+        { "targets": [{ "place": "Raven Rock, Mine", "done": { "carried": "bk_colony_toralf" } }] },
+        { "targets": [{ "actor": "falco galenus" }] } ] },
+      "30": { "targets": [{ "actor": "carnius magius" }] },
+      "40": { "steps": [
+        { "targets": [{ "actor": "carnius magius", "done": "dead" }] },
+        { "targets": [{ "actor": "falco galenus" }] } ] }
+    },
+    "CO_13a": {
+      "5": { "targets": [{ "actor": "carnius magius" }] },
+      "10, 25": { "targets": [{ "actor": "toralf" }] },
+      "20": { "steps": [
+        { "targets": [
+          { "actor": "bryngrim", "done": { "journal": "CO_13a", "index": 25 } },
+          { "actor": "audmund", "done": { "journal": "CO_13a", "index": 25 } },
+          { "actor": "alfbrand", "done": { "journal": "CO_13a", "index": 25 } },
+          { "actor": "valgeir", "done": { "journal": "CO_13a", "index": 25 } },
+          { "actor": "ormvard", "done": { "journal": "CO_13a", "index": 25 } } ] },
+        { "targets": [{ "actor": "toralf" }] } ] },
+      "30": { "steps": [
+        { "targets": [
+          { "actor": "toralf", "done": "dead" },
+          { "actor": "bryngrim", "done": "dead" },
+          { "actor": "audmund", "done": "dead" },
+          { "actor": "alfbrand", "done": "dead" },
+          { "actor": "valgeir", "done": "dead" },
+          { "actor": "ormvard", "done": "dead" } ] },
+        { "targets": [{ "actor": "carnius magius" }] } ] },
+      "40": { "targets": [{ "actor": "carnius magius" }] },
+      "50": { "targets": [{ "actor": "constans atrius" }] }
+    },
+    "CO_2": {
+      "10, 30, 50, 60": { "targets": [{ "actor": "falco galenus" }] },
+      "20, 40": { "targets": [{ "actor": "hroldar the strange" }] },
+      "70, 80": { "targets": [{ "actor": "carnius magius" }] }
+    },
+    "CO_3": {
+      "10, 30, 50": { "targets": [{ "actor": "falco galenus" }] },
+      "20": { "targets": [{ "place": "Raven Rock" }] },
+      "35, 40": { "targets": [{ "circle": [-214000,176000,9000] }] },
+      "60": { "targets": [{ "actor": "carnius magius" }] }
+    },
+    "CO_3a": {
+      "10": { "steps": [
+        { "targets": [{ "object": "ex_co_shipwreck", "done": { "carried": "miner's pick" } }] },
+        { "targets": [{ "actor": "falco galenus" }] } ] }
+    },
+    "CO_3b": { "10": { "targets": [{ "actor": "falco galenus" }] } },
+    "CO_4": {
+      "20": { "need": "any", "targets": [{ "place": "Raven Rock" }, { "actor": "falco galenus" }, { "actor": "carnius magius" }] },
+      "30, 40": { "targets": [{ "actor": "carnius magius" }] },
+      "50, 60, 70": { "note": "Some days have to pass.", "targets": [] },
+      "80, 90": { "targets": [{ "actor": "carnius magius" }] }
+    },
+    "CO_5": {
+      "10, 30, 60": { "targets": [{ "actor": "falco galenus" }] },
+      "20, 55": { "targets": [{ "actor": "baro egnatius" }] },
+      "40": { "targets": [{ "actor": "apronia alfena" }] },
+      "50": { "need": "any", "targets": [{ "actor": "baro egnatius" }, { "actor": "falco galenus" }] },
+      "65": { "targets": [{ "actor": "carnius magius" }] },
+      "200": { "need": "any", "targets": [{ "actor": "falco galenus" }, { "actor": "carnius magius" }] }
+    },
+    "CO_6": {
+      "10, 30, 60, 70": { "targets": [{ "actor": "falco galenus" }] },
+      "20": { "targets": [{ "place": "Raven Rock, Uryn Maren's House" }] },
+      "40, 50": { "targets": [{ "actor": "uryn maren" }] },
+      "65": { "targets": [{ "actor": "carnius magius" }] }
+    },
+    "CO_6a": {
+      "10": { "steps": [
+        { "targets": [{ "place": "Raven Rock, Uryn Maren's House", "done": { "journal": "CO_6a", "index": 20 } }] },
+        { "targets": [{ "actor": "carnius magius" }] } ] },
+      "20, 50": { "targets": [{ "actor": "carnius magius" }] },
+      "30": { "targets": [{ "actor": "uryn maren" }] },
+      "40": { "need": "any", "targets": [{ "actor": "aldam berendus" }, { "actor": "uryn maren" }] }
+    },
+    "CO_7": {
+      "10, 20, 30": { "targets": [{ "actor": "seler favelnim" }] },
+      "40": { "steps": [
+        { "targets": [{ "actor": "seler favelnim", "done": ["dead", { "journal": "CO_7", "index": 50 }] }] },
+        { "need": "any", "targets": [{ "actor": "falco galenus" }, { "actor": "carnius magius" }] } ] },
+      "50": { "targets": [{ "actor": "seler favelnim" }] },
+      "60, 70": { "need": "any", "targets": [{ "actor": "falco galenus" }, { "actor": "carnius magius" }] }
+    },
+    "CO_8": {
+      "10, 20, 40": { "targets": [{ "actor": "graring" }] },
+      "30": { "steps": [
+        { "targets": [{ "place": "Raven Rock, Mine", "done": { "carried": "ingred_raw_stalhrim_01" } }] },
+        { "targets": [{ "actor": "graring" }] } ] },
+      "50": { "targets": [{ "actor": "falco galenus" }] }
+    },
+    "CO_8a": {
+      "1": { "targets": [{ "actor": "carnius magius" }] },
+      "10": { "steps": [
+        { "targets": [{ "actor": "graring", "done": "dead" }, { "actor": "hidar", "done": "dead" }, { "actor": "aenar", "done": "dead" }] },
+        { "targets": [{ "actor": "graring", "done": { "carried": "bm nordic pick" } }] },
+        { "targets": [{ "actor": "carnius magius" }] } ] },
+      "20, 40": { "targets": [{ "actor": "carnius magius" }] },
+      "30": { "steps": [
+        { "targets": [{ "place": "Raven Rock, Mine", "done": { "carried": "ingred_raw_stalhrim_01" } }] },
+        { "targets": [{ "actor": "carnius magius" }] } ] }
+    },
+    "CO_9": {
+      "10": { "targets": [{ "place": "Fort Frostmoth, Imperial Cult Shrine" }] },
+      "20": { "targets": [{ "place": "Solstheim, Brodir Grove" }] },
+      "30": { "targets": [{ "object": "ex_co_shipwreck" }] },
+      "40": { "targets": [{ "circle": [-152000,166000,8000] }] },
+      "50, 100": { "targets": [{ "actor": "falco galenus" }] }
+    },
+    "CO_9a": {
+      "10, 20, 40": { "targets": [{ "actor": "hroldar the strange_b" }] },
+      "30": { "targets": [{ "actor": "tirvel balen" }] },
+      "50, 60": { "need": "any", "targets": [{ "actor": "carnius magius" }, { "actor": "hroldar the strange_b" }] },
+      "70": { "note": "The note in the package asks for it.", "steps": [
+        { "targets": [{ "actor": "hroldar the strange_b", "done": "dead" }] },
+        { "targets": [{ "actor": "carnius magius" }] } ] },
+      "80": { "targets": [{ "actor": "carnius magius" }] }
+    },
+    "CO_Choice": {
+      "22": { "targets": [{ "actor": "falco galenus" }] },
+      "25": { "need": "any", "targets": [{ "actor": "falco galenus" }, { "actor": "carnius magius" }] }
+    },
+    "CO_Estate": {
+      "10": { "targets": [{ "actor": "aldam berendus" }] },
+      "20, 30": { "targets": [{ "place": "Raven Rock" }] },
+      "40": { "note": "Some days have to pass.", "targets": [] }
+    },
+    "Colony_update": {
+      "10, 20": { "targets": [{ "actor": "carnius magius" }] },
+      "30, 40": { "targets": [{ "place": "Raven Rock" }] },
+      "60": { "need": "any", "targets": [{ "actor": "falco galenus" }, { "actor": "carnius magius" }] },
+      "70": { "targets": [] }
+    }
   }
 }

@@ -132,10 +132,10 @@ The rule is PLAN.md §1.1: OpenMW's source, documentation, wiki and forums are f
   route to them was OpenMW's list. The argument patterns and behaviour were written by our agent. `AshMoreFunctions.cpp`
   says names and meanings are "the Construction Set's", but **no look-up in the Construction Set or its help is recorded**.
 
-### 4.4 Fourth audit: originality (28 December) - under way
+### 4.4 Fourth audit: originality (28 December) - done
 
-An agent with access to OpenMW and other public projects is comparing them with this repository as these notes are
-written. It may report only where *our* lines look similar, not what the others contain. Its results are not known here.
+An agent with access to OpenMW and 32 other public projects compared them with commit 45312d9. It reported only where
+our lines look similar. Results and actions: [audit-originality-2026-12-28.md](audit-originality-2026-12-28.md).
 The author of these notes did not read its files.
 
 ### 4.5 What the AI models may already know

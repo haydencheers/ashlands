@@ -17,11 +17,7 @@
         { "targets": [{ "actor": "hasphat antabolis" }] } ] },
       "7, 10": { "targets": [{ "actor": "hasphat antabolis" }] },
       "15": { "targets": [{ "actor": "caius cosades" }] },
-      "20": { "targets": [{ "actor": "caius cosades", "done": { "journal": "A1_4_MuzgobInformant", "index": 1 } }] },
-      "25": { "targets": [
-        { "actor": "caius cosades", "done": { "journal": "A1_4_MuzgobInformant", "index": 1 } },
-        { "place": "Arkngthand", "done": "entered" } ],
-        "unsure": "an optional return to the ruin; showing it at all is a matter of taste" }
+      "20, 25": { "targets": [{ "actor": "caius cosades", "done": { "journal": "A1_4_MuzgobInformant", "index": 1 } }] }
     },
     "A1_4_MuzgobInformant": {
       "1": { "targets": [{ "actor": "sharn gra-muzgob" }] },
@@ -120,8 +116,7 @@
     "blades_gildan2": { "1": { "targets": [{ "actor": "gildan", "done": "spoken" }], "finishes": true } },
     "blades_nine_toes2": { "1": { "targets": [{ "actor": "nine_toes", "done": "spoken" }], "finishes": true } },
     "blades_rithleen2": { "1": { "targets": [{ "actor": "rithleen", "done": "spoken" }], "finishes": true } },
-    "blades_sjorvar2": { "1": { "targets": [{ "actor": "sjorvar horse-mouth", "done": "spoken" }], "finishes": true,
-      "unsure": "no directions are given, only a town he lives west of; marked like the other six" } },
+    "blades_sjorvar2": { "1": { "targets": [{ "actor": "sjorvar horse-mouth", "done": "spoken" }], "finishes": true } },
     "blades_surane2": { "1": { "targets": [{ "actor": "surane leoriane", "done": "spoken" }], "finishes": true } },
     "blades_tyermaillin2": { "1": { "targets": [{ "actor": "tyermaillin", "done": "spoken" }], "finishes": true } },
 
@@ -207,8 +202,7 @@
     "FG_KhajiitBounty": {
       "10, 60": { "steps": [
         { "targets": [{ "place": "Vivec, St. Olms", "done": { "dead": "dro'sakhar" } }] },
-        { "targets": [{ "actor": "lorbumol gro-aglakh" }] } ],
-        "unsure": "the entry says only the city; the canton is what the steward guesses when he gives the job" },
+        { "targets": [{ "actor": "lorbumol gro-aglakh" }] } ] },
       "30": { "steps": [
         { "targets": [{ "actor": "dro'sakhar", "done": "dead" }] },
         { "targets": [{ "actor": "lorbumol gro-aglakh" }] } ] }

@@ -2,6 +2,8 @@
 //   questcheck survey <Data Files>                    quests and entries by family
 //   questcheck sheet  <Data Files> <quest>...         work sheet: entries, what leads to and from each. SHOWS GAME TEXT:
 //                                                     keep the output out of the repository
+//   questcheck brief  <Data Files> <quest or prefix*>...  the same, short: entries, who writes each, and where every
+//                                                     person, thing and place that is named stands. Game text too
 //   questcheck where  <Data Files> <id or place>... where objects stand, who carries or spawns them; where a place is
 //   questcheck script <Data Files> <name>...          a script's source (game text too)
 //   questcheck check  <Data Files> <file.json>... [only=<prefix>,...] [show]
@@ -161,6 +163,124 @@ void sheet(const std::string& quest) {
             from = end + 1;
         }
     }
+}
+
+// Display names worth looking for in the game's text -> base ids that stand somewhere or are held.
+std::map<std::string, std::vector<std::string>> named;
+std::set<std::string> cellNames;
+
+void indexNames() {
+    for (const auto& [k, b] : db.baseObjects())
+        if (b.name.size() > 3 && (b.actor || standing.count(k) || esm::baseTypeName(b.type) != nullptr)) named[b.name].push_back(k);
+    const auto cell = [](const std::string& name) {
+        if (name.size() < 3) return;
+        cellNames.insert(name);
+        if (const size_t comma = name.find(','); comma != std::string::npos) cellNames.insert(name.substr(0, comma));
+    };
+    for (const auto& [k, c] : db.interiors()) cell(c.header.name);
+    for (const auto& [k, c] : db.exteriors()) cell(c.header.name);
+}
+
+std::string cut(std::string s, size_t n) {
+    for (char& c : s) if (c == '\n' || c == '\r') c = ' ';
+    return s.size() > n ? s.substr(0, n) + "~" : s;
+}
+
+void brief(const std::string& quest) {
+    const std::string key = toLowerAscii(quest);
+    const dialogue::Topic* q = dlg.find(quest);
+    if (!q || q->type != dialogue::TopicType::Journal) return;
+    std::string all;           // every text shown below, for the names
+    std::set<std::string> use;  // ids that conditions and commands name
+    const auto* name = q->questNameEntry();
+    std::printf("## %s \"%s\"\n", q->id.c_str(), name ? name->text.c_str() : "");
+    std::map<int, const dialogue::Response*> entries;
+    for (int index : written[key]) entries[index] = nullptr;
+    for (const auto& r : q->responses) if (!r.questName && !r.deleted) entries[r.journalIndex()] = &r;
+    std::map<int, std::vector<std::string>> by;
+    const auto commands = [&](const std::string& source) {
+        std::string out, line;
+        for (char c : source + "\n") {
+            if (c != '\n') { if (c != '\r' && c != '\t') line += c; continue; }
+            const std::string low = toLowerAscii(line);
+            if (line.size() > 2 && line[0] != ';' && low.find("journal") == std::string::npos && low.find("moddisp") == std::string::npos &&
+                low.find("facrep") == std::string::npos && low.find("goodbye") == std::string::npos && low.find("modrep") == std::string::npos &&
+                low.find("addtopic") == std::string::npos && low.find("gold_") == std::string::npos) out += (out.empty() ? "" : " | ") + line;
+            line.clear();
+        }
+        all += out + "\n";
+        return cut(out, 200);
+    };
+    for (const auto& t : dlg.topics())
+        for (const auto& r : t.responses)
+            for (const auto& [id, index] : quest::journalCalls(r.result)) {
+                if (id != key) continue;
+                std::string s = r.actor.empty() ? "anyone" : r.actor + "@" + whereShort(r.actor, 1);
+                for (const std::string* f : {&r.race, &r.cls, &r.faction, &r.cell}) if (!f->empty()) s += " /" + *f;
+                s += " <" + t.id + ">";
+                for (const auto& c : r.conditions) {
+                    std::string n = conditionText(c);
+                    if (n.rfind("journal ", 0) == 0) n = n.substr(8);
+                    if (toLowerAscii(n).rfind(key + " ", 0) == 0) n = "this" + n.substr(key.size());
+                    s += "[" + n + "]";
+                    if (c.kind == dialogue::ConditionKind::Dead || c.kind == dialogue::ConditionKind::Item) use.insert(toLowerAscii(c.name));
+                }
+                if (const auto* e = entries[index]; !e || !e->questFinished) s += " \"" + cut(r.text, 150) + "\"", all += r.text + "\n";
+                if (const std::string does = commands(r.result); !does.empty()) s += " {" + does + "}";
+                by[index].push_back(s);
+            }
+    for (const auto& [id, script] : db.scripts()) {
+        const auto calls = quest::journalCalls(script.source);
+        if (std::none_of(calls.begin(), calls.end(), [&](const auto& c) { return c.first == key; })) continue;
+        std::string on;
+        for (const auto* b : usersOf(id)) on += " " + b->id + "@" + whereShort(b->id, 1);
+        std::string line, ifs;
+        for (char c : script.source + "\n") {
+            if (c != '\n') { if (c != '\r' && c != '\t') line += c; continue; }
+            const std::string low = toLowerAscii(line);
+            const size_t at = low.find_first_not_of(' ');
+            if (at != std::string::npos && (low.compare(at, 2, "if") == 0 || low.compare(at, 6, "elseif") == 0)) {
+                ifs += line.substr(at) + "; ";
+                if (ifs.size() > 170) ifs = "~" + ifs.substr(ifs.size() - 170);
+            }
+            for (const auto& [i, index] : quest::journalCalls(line)) if (i == key) by[index].push_back("SCRIPT " + id + " on" + cut(on, 160) + ": " + ifs), all += ifs;
+            line.clear();
+        }
+    }
+    for (const auto& [index, r] : entries) {
+        const bool ended = r && r->questFinished, never = by[index].empty();
+        std::printf("%d%s%s %s\n", index, ended ? "F" : "", never ? " NEVER" : "", r ? cut(r->text, never ? 60 : ended ? 260 : 900).c_str() : "(no text)");
+        if (r) all += r->text + "\n";
+        size_t n = 0;
+        for (const std::string& s : by[index]) {
+            if (n++ < 5) std::printf("  > %s\n", s.c_str());
+        }
+        if (n > 5) std::printf("  > and %d more\n", int(n) - 5);
+    }
+    const auto id = [&](const std::string& k) {
+        std::string s = k + "@" + whereShort(k, 2);
+        if (!standing.count(k)) {
+            s = k + "@";
+            int n = 0;
+            for (const auto& [h, o] : db.baseObjects()) {
+                const auto* list = o.actor ? &o.actor->inventory : o.container ? &o.container->contents : nullptr;
+                if (list && standing.count(h))
+                    for (const auto& [c, item] : *list) if (toLowerAscii(item) == k && n++ < 2) s += "held by " + h + " (" + whereShort(h, 1) + ") ";
+            }
+            if (!n) s += "nowhere";
+        }
+        return s;
+    };
+    std::printf("NAMES");
+    for (const auto& [n, ids] : named) {
+        if (all.find(n) == std::string::npos || !mentions(all, n)) continue;
+        if (ids.size() > 6) continue;
+        for (const auto& k : ids) if (!use.count(k)) std::printf(" | %s", id(k).c_str());
+    }
+    const std::string low = toLowerAscii(all);
+    for (const auto& k : use) std::printf(" | *%s", id(k).c_str());
+    for (const auto& n : cellNames) if (all.find(n) != std::string::npos && mentions(all, n)) std::printf(" | [%s]", n.c_str());
+    std::printf("\n");
 }
 
 void where(const std::string& id) {
@@ -364,11 +484,13 @@ int checkFiles(const std::vector<std::string>& paths, const std::vector<std::str
         for (const auto& r : t.responses) if (!r.questName && !r.deleted) entries[r.journalIndex()] = &r;
         for (const auto& [index, r] : entries) {
             const bool never = !written[key].count(index), ended = r && r->questFinished;
+            if (never && !ended && wanted) std::printf("NEVER %s %d: nothing writes it\n", t.id.c_str(), index);
             ++total;
             orphans += never;
             const quest::Entry* e = files.find(key, index);
             if (!e) {
                 if (ended) continue;  // the game itself calls the quest finished
+                if (never) continue;  // cannot occur
                 ++uncovered;
                 if (wanted) std::printf("OPEN  %s %d: no file covers it\n", t.id.c_str(), index), ++wrong;
                 continue;
@@ -427,7 +549,7 @@ int checkFiles(const std::vector<std::string>& paths, const std::vector<std::str
 int main(int argc, char** argv) {
     const std::string mode = argc > 1 ? argv[1] : "";
     if (argc < 3) {
-        std::fprintf(stderr, "usage: questcheck survey|sheet|where|script|check <Data Files> ...\n");
+        std::fprintf(stderr, "usage: questcheck survey|sheet|brief|where|script|check <Data Files> ...\n");
         return 2;
     }
     std::string err;
@@ -439,6 +561,7 @@ int main(int argc, char** argv) {
         }
     indexPlaces();
     indexWriters();
+    if (mode == "brief") indexNames();
     if (mode == "survey") survey(), shapes();
     if (mode == "check") {
         std::vector<std::string> paths, only;
@@ -455,12 +578,13 @@ int main(int argc, char** argv) {
         return checkFiles(paths, only, show);
     }
     for (int i = 3; i < argc; ++i) {
-        if (mode == "sheet") {
+        if (mode == "sheet" || mode == "brief") {
+            const auto print = mode == "sheet" ? sheet : brief;
             const std::string want = toLowerAscii(argv[i]);
             if (!want.empty() && want.back() == '*') {
                 for (const auto& t : dlg.topics())
-                    if (t.type == dialogue::TopicType::Journal && toLowerAscii(t.id).rfind(want.substr(0, want.size() - 1), 0) == 0) sheet(t.id);
-            } else sheet(argv[i]);
+                    if (t.type == dialogue::TopicType::Journal && toLowerAscii(t.id).rfind(want.substr(0, want.size() - 1), 0) == 0) print(t.id);
+            } else print(argv[i]);
         } else if (mode == "where") where(argv[i]);
         else if (mode == "script") {
             const auto* s = db.findScript(argv[i]);

@@ -1,0 +1,898 @@
+// Regression cases run inside the game (docs/testing.md "Cases"). -AshCases=<file> names a plan: the case files to run
+// and, after "only", the cases wanted. Each case starts from a new game in its own cell, then does its steps one after
+// another: act, wait for something with a limit, compare the game's state with what it should be. Results go to
+// -AshResults=<file>, a line per event written at once, so a crash still says which case it was in. No case passes
+// unless it reached its end and compared something on the way.
+#include "CoreMinimal.h"
+
+#include "AshCells.h"
+#include "AshCharacter.h"
+#include "AshCombat.h"
+#include "AshCombatComponent.h"
+#include "AshDialogue.h"
+#include "AshDoors.h"
+#include "AshInventory.h"
+#include "AshListWindow.h"
+#include "AshMagic.h"
+#include "AshMessages.h"
+#include "AshOptions.h"
+#include "AshReference.h"
+#include "AshSave.h"
+#include "AshScripts.h"
+#include "AshServices.h"
+#include "AshSky.h"
+
+#include "Containers/Ticker.h"
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PawnMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
+#include "Misc/CommandLine.h"
+#include "Misc/CoreDelegates.h"
+#include "Misc/DelayedAutoRegister.h"
+#include "Misc/FileHelper.h"
+#include "Misc/OutputDevice.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+
+#include "ash/character/Character.h"
+#include "ash/combat/Combat.h"
+#include "ash/esm/WorldDatabase.h"
+#include "ash/items/Items.h"
+#include "ash/magic/Magic.h"
+#include "ash/script/Vm.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogAshCase, Log, All);
+
+namespace AshCases
+{
+std::string S8(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
+FString F8(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
+constexpr float kUnit = 1.32f;            // cm in an original unit
+constexpr float kWait = 20.f;             // game seconds a wait lasts unless it says otherwise
+constexpr double kCaseWallLimit = 240.0;  // real seconds before a case is given up
+
+// Errors anything logs, and what the game has told the player, since the case began.
+class FListener final : public FOutputDevice
+{
+public:
+	virtual bool CanBeUsedOnAnyThread() const override { return true; }
+	virtual bool CanBeUsedOnMultipleThreads() const override { return true; }
+	virtual void Serialize(const TCHAR* V, ELogVerbosity::Type Verbosity, const FName& Category) override
+	{
+		FScopeLock L(&Lock);
+		// The engine complains about its own input mode on every map change, and about focus for our windows.
+		if (const int32 Level = Verbosity & ELogVerbosity::VerbosityMask; Level > 0 && Level <= ELogVerbosity::Error && Category != TEXT("LogEnhancedInput") && Category != TEXT("LogPlayerController")) Errors.Add(Category.ToString() + TEXT(": ") + V);
+		if (Category == TEXT("LogAshMessages")) Messages.Add(V);
+		if (Category.ToString().StartsWith(TEXT("LogAsh")) && Category != TEXT("LogAshCase"))
+		{
+			Recent.Add(FString(V).Left(160));
+			if (Recent.Num() > 6) Recent.RemoveAt(0);
+		}
+	}
+	void Reset() { FScopeLock L(&Lock); Errors.Reset(); Messages.Reset(); Recent.Reset(); }
+	TArray<FString> GetErrors() { FScopeLock L(&Lock); return Errors; }
+	TArray<FString> GetRecent() { FScopeLock L(&Lock); return Recent; }
+	bool Told(const FString& What)
+	{
+		FScopeLock L(&Lock);
+		return Messages.ContainsByPredicate([&](const FString& M) { return M.Contains(What); });
+	}
+private:
+	FCriticalSection Lock;
+	TArray<FString> Errors, Messages, Recent;
+};
+
+struct FStep { FString Verb, Rest; int32 Line = 0; };
+struct FCase
+{
+	FString Name, File, Cell, Known, KnownAt;
+	TArray<FString> AllowErrors;
+	bool bRealPace = false;
+	TArray<FStep> Steps;
+};
+
+// The two sides of "query op value".
+struct FCondition { FString Query, Op, Value; bool bValid = false; };
+
+FCondition ParseCondition(const FString& Text)
+{
+	static const TCHAR* Ops[] = {TEXT("=="), TEXT("!="), TEXT(">="), TEXT("<="), TEXT(">"), TEXT("<"), TEXT("~"), TEXT("!~")};
+	FCondition C;
+	for (const TCHAR* Op : Ops)
+	{
+		const FString Mark = FString::Printf(TEXT(" %s "), Op);
+		FString L, R;
+		if (!Text.Split(Mark, &L, &R)) continue;
+		C = {L.TrimStartAndEnd(), Op, R.TrimStartAndEnd().TrimQuotes(), true};
+		break;
+	}
+	return C;
+}
+
+class FRunner
+{
+public:
+	bool Start()
+	{
+		FString Plan;
+		if (!FParse::Value(FCommandLine::Get(), TEXT("AshCases="), Plan)) return false;
+		FParse::Value(FCommandLine::Get(), TEXT("AshResults="), ResultFile);
+		GLog->AddOutputDevice(&Listener);
+		FString Problem;
+		if (!ReadPlan(Plan, Problem)) { Report(TEXT("BAD"), Problem); FPlatformMisc::RequestExit(false); return false; }
+		Report(TEXT("PLAN"), FString::FromInt(Cases.Num()));
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateRaw(this, &FRunner::Tick));
+		return true;
+	}
+
+private:
+	FListener Listener;
+	FString ResultFile;
+	TArray<FCase> Cases;
+	int32 At = -1, StepAt = 0, Compared = 0;
+	bool bOpening = false, bBegun = false;
+	TWeakObjectPtr<UWorld> LeftWorld;
+	int32 ReadyFrames = 0;
+	float StepTime = 0.f, CaseTime = 0.f, NextDo = 0.f;
+	double WallStart = 0.0;
+	TMap<FString, FString> Vars;
+	FKey Held;
+	FString Why;  // why a query had no answer
+
+	void Report(const FString& Kind, const FString& Text)
+	{
+		const FString Clean = Text.Replace(TEXT("\r"), TEXT("")).Replace(TEXT("\n"), TEXT(" / "));
+		UE_LOG(LogAshCase, Display, TEXT("%s|%s"), *Kind, *Clean);
+		if (!ResultFile.IsEmpty())
+			FFileHelper::SaveStringToFile(Kind + TEXT("|") + Clean + TEXT("\n"), *ResultFile, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
+				&IFileManager::Get(), FILEWRITE_Append | FILEWRITE_AllowRead);
+	}
+
+	// ---- Reading ----
+	bool ReadPlan(const FString& Plan, FString& Problem)
+	{
+		TArray<FString> Lines;
+		if (!FFileHelper::LoadFileToStringArray(Lines, *Plan)) { Problem = TEXT("no plan ") + Plan; return false; }
+		TArray<FString> Only;
+		for (const FString& L : Lines)
+		{
+			FString Name;
+			if (L.Split(TEXT("only "), nullptr, &Name)) Only.Add(Name.TrimStartAndEnd());
+			else if (!L.TrimStartAndEnd().IsEmpty() && !ReadCases(L.TrimStartAndEnd(), Problem)) return false;
+		}
+		TArray<FCase> Wanted;
+		for (const FString& N : Only)
+		{
+			const FCase* C = Cases.FindByPredicate([&](const FCase& X) { return X.Name == N; });
+			if (!C) { Problem = TEXT("no case ") + N; return false; }
+			Wanted.Add(*C);
+		}
+		if (Only.Num()) Cases = MoveTemp(Wanted);
+		if (Cases.IsEmpty()) { Problem = TEXT("no cases"); return false; }
+		return true;
+	}
+
+	bool ReadCases(const FString& File, FString& Problem)
+	{
+		static const TSet<FString> Verbs = {TEXT("do"), TEXT("run"), TEXT("wait"), TEXT("expect"), TEXT("hold"), TEXT("until"), TEXT("let"), TEXT("calc"),
+			TEXT("pick"), TEXT("answer"), TEXT("press"), TEXT("keep"), TEXT("go"), TEXT("pause"), TEXT("face"), TEXT("place"), TEXT("ask"), TEXT("choose"), TEXT("travelled")};
+		TArray<FString> Lines;
+		if (!FFileHelper::LoadFileToStringArray(Lines, *File)) { Problem = TEXT("no case file ") + File; return false; }
+		for (int32 I = 0; I < Lines.Num(); ++I)
+		{
+			const FString L = Lines[I].TrimStartAndEnd();
+			const FString Where = FString::Printf(TEXT("%s:%d"), *FPaths::GetCleanFilename(File), I + 1);
+			if (L.IsEmpty() || L.StartsWith(TEXT("#"))) continue;
+			FString Head, Rest;
+			if (!L.Split(TEXT(" "), &Head, &Rest)) Head = L;
+			Rest.TrimStartAndEndInline();
+			if (Head == TEXT("case:"))
+			{
+				if (Cases.ContainsByPredicate([&](const FCase& C) { return C.Name == Rest; })) { Problem = Where + TEXT(" a second case ") + Rest; return false; }
+				FCase& C = Cases.AddDefaulted_GetRef();
+				C.Name = Rest;
+				C.File = FPaths::GetCleanFilename(File);
+				continue;
+			}
+			if (Cases.IsEmpty()) { Problem = Where + TEXT(" before any case"); return false; }
+			FCase& C = Cases.Last();
+			if (Head == TEXT("cell:")) C.Cell = Rest;
+			else if (Head == TEXT("known:")) C.Known = Rest;
+			else if (Head == TEXT("known-at:")) C.KnownAt = Rest;
+			else if (Head == TEXT("allow-error:")) C.AllowErrors.Add(Rest);
+			else if (Head == TEXT("pace:") && Rest == TEXT("real")) C.bRealPace = true;
+			else if (Head == TEXT("tags:")) {}  // the runner script's
+			else if (Verbs.Contains(Head))
+			{
+				if ((Head == TEXT("expect") || Head == TEXT("wait") || Head == TEXT("hold")) && !ParseCondition(Rest).bValid)
+				{
+					Problem = Where + TEXT(" no comparison in: ") + L;
+					return false;
+				}
+				C.Steps.Add({Head, Rest, I + 1});
+			}
+			else { Problem = Where + TEXT(" not understood: ") + L; return false; }
+		}
+		return true;
+	}
+
+	// ---- The game's parts ----
+	static UWorld* World()
+	{
+		for (const FWorldContext& Ctx : GEngine->GetWorldContexts())
+			if (UWorld* W = Ctx.World(); W && W->IsGameWorld()) return W;
+		return nullptr;
+	}
+	template <class T> static T* Sub() { UWorld* W = World(); return W && W->GetGameInstance() ? W->GetGameInstance()->GetSubsystem<T>() : nullptr; }
+	static APlayerController* Pc() { UWorld* W = World(); return W ? W->GetFirstPlayerController() : nullptr; }
+	static APawn* Pawn() { APlayerController* P = Pc(); return P ? P->GetPawn() : nullptr; }
+	static const ash::esm::WorldDatabase* Db() { UAshScriptSubsystem* S = Sub<UAshScriptSubsystem>(); return S ? S->World() : nullptr; }
+
+	// By id, the nearest that is enabled (else the nearest); or by reference number, "#58087".
+	static UAshReferenceComponent* Ref(const FString& Id)
+	{
+		UWorld* W = World();
+		const APawn* P = Pawn();
+		if (!W || !P) return nullptr;
+		UAshReferenceComponent* Best = nullptr;
+		double BestScore = 1e30;
+		for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
+		{
+			UAshReferenceComponent* R = *It;
+			if (R->GetWorld() != W || !R->GetOwner() || !R->IsRegistered()) continue;
+			if (Id.StartsWith(TEXT("#")) ? R->RefNum != FCString::Atoi(*Id + 1) : !R->BaseId.ToString().Equals(Id, ESearchCase::IgnoreCase)) continue;
+			const double Score = FVector::Dist(R->GetOwner()->GetActorLocation(), P->GetActorLocation()) + (R->IsDisabled() ? 1e9 : 0.0);
+			if (Score < BestScore) { BestScore = Score; Best = R; }
+		}
+		return Best;
+	}
+	static FVector Middle(const UAshReferenceComponent* R)
+	{
+		FVector Origin, Extent;
+		R->GetOwner()->GetActorBounds(true, Origin, Extent);
+		return Extent.IsNearlyZero() ? R->GetOwner()->GetActorLocation() : Origin;
+	}
+	static int32 Index(const FString& Name, bool bSkill)
+	{
+		const int32 N = bSkill ? ash::character::kSkillCount : int32(ash::character::AttributeCount);
+		for (int32 I = 0; I < N; ++I)
+			if (Name.Equals(UTF8_TO_TCHAR(bSkill ? ash::character::skillName(I) : ash::character::attributeName(I)), ESearchCase::IgnoreCase)) return I;
+		return -1;
+	}
+	static FString Num(double V) { return FMath::IsNearlyEqual(V, FMath::RoundToDouble(V), 1e-6) ? FString::Printf(TEXT("%lld"), int64(FMath::RoundToDouble(V))) : FString::Printf(TEXT("%.3f"), V); }
+
+	static bool Ready()
+	{
+		UWorld* W = World();
+		const UAshTravelSubsystem* T = Sub<UAshTravelSubsystem>();
+		const UAshSaveSubsystem* Sv = Sub<UAshSaveSubsystem>();
+		return W && W->HasBegunPlay() && Pawn() && Db() && T && !T->IsTravelling() && Sv && !Sv->IsLoading();
+	}
+
+	// ---- Asking the game ----
+	// The answer to a query, or false with the reason in Why. Reads the state itself, not the log.
+	bool Query(const FString& Text, FString& Out)
+	{
+		FString Head, Rest;
+		if (!Text.Split(TEXT(" "), &Head, &Rest)) Head = Text;
+		Rest = Rest.TrimStartAndEnd().TrimQuotes();
+		const FString Low = Rest.ToLower();
+		Why.Reset();
+		auto No = [this](const FString& R) { Why = R; return false; };
+		auto Yes = [&Out](const FString& V) { Out = V; return true; };
+		auto N = [&Out](double V) { Out = Num(V); return true; };
+
+		UAshInventorySubsystem* Inv = Sub<UAshInventorySubsystem>();
+		UAshCombatSubsystem* Cb = Sub<UAshCombatSubsystem>();
+		UAshCharacterSubsystem* Ch = Sub<UAshCharacterSubsystem>();
+		UAshDialogueSubsystem* Dl = Sub<UAshDialogueSubsystem>();
+		UAshScriptSubsystem* Sc = Sub<UAshScriptSubsystem>();
+		UAshMagicSubsystem* Mg = Sub<UAshMagicSubsystem>();
+		UAshServicesSubsystem* Sv = Sub<UAshServicesSubsystem>();
+		UAshClockSubsystem* Clock = Sub<UAshClockSubsystem>();
+		UAshReferenceState* State = Sub<UAshReferenceState>();
+		UAshMessageSubsystem* Msg = Sub<UAshMessageSubsystem>();
+		const ash::esm::WorldDatabase* D = Db();
+		APawn* P = Pawn();
+		if (!Inv || !Cb || !Ch || !Dl || !Sc || !Mg || !Sv || !Clock || !State || !Msg || !D || !P) return No(TEXT("the game is not running"));
+
+		// The player's things.
+		if (Head == TEXT("item"))
+		{
+			FString Item = Rest, Holder;
+			if (Rest.Split(TEXT(" of "), &Item, &Holder))
+			{
+				const UAshReferenceComponent* R = Ref(Holder);
+				return R ? N(Inv->InventoryOf(R).count(S8(Item.ToLower()))) : No(TEXT("no ") + Holder + TEXT(" here"));
+			}
+			if (!D->findItem(S8(Item)) && Low != TEXT("gold_001")) return No(TEXT("no such item in the data: ") + Item);
+			return N(Inv->PlayerInventory().count(S8(Low)));
+		}
+		if (Head == TEXT("gold")) return N(Inv->PlayerInventory().gold());
+		if (Head == TEXT("stacks")) return N(double(Inv->PlayerStacks().size()));
+		if (Head == TEXT("worn")) return N(Inv->IsEquipped(Low) ? 1 : 0);
+		if (Head == TEXT("weapon")) return Yes(Inv->EquippedWeapon());
+		if (Head == TEXT("armour"))
+		{
+			std::vector<std::string> Worn;
+			for (const FString& Id : Inv->EquippedArmor()) Worn.push_back(S8(Id));
+			return N(ash::combat::armorRating(*D, Cb->PlayerStats(), Worn));
+		}
+		if (Head == TEXT("inventory-open")) return N(Inv->IsWindowOpen() ? 1 : 0);
+		if (Head == TEXT("focus")) return Yes(Inv->Focused());
+
+		// Quests and talk.
+		if (Head == TEXT("journal"))
+		{
+			if (!Sc->DialogueData() || !Sc->DialogueData()->find(S8(Rest))) return No(TEXT("no such quest in the data: ") + Rest);
+			return N(Sc->Journal.FindRef(Low));
+		}
+		if (Head == TEXT("entries"))
+		{
+			int32 Found = 0;
+			for (const FAshJournalEntry& E : Dl->JournalEntries) Found += Rest.IsEmpty() || E.Quest.Equals(Rest, ESearchCase::IgnoreCase) ? 1 : 0;
+			return N(Found);
+		}
+		if (Head == TEXT("topic")) return N(Dl->KnownTopics.Contains(Low) ? 1 : 0);
+		if (Head == TEXT("speaker")) return Yes(Dl->IsOpen() && Dl->CurrentSpeaker() ? Dl->CurrentSpeaker()->BaseId.ToString().ToLower() : FString(TEXT("nobody")));
+		if (Head == TEXT("must-choose")) return N(Dl->IsOpen() && Dl->MustChoose() ? 1 : 0);
+		if (Head == TEXT("disposition")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(Dl->Disposition(R)) : No(TEXT("no ") + Rest + TEXT(" here")); }
+		if (Head == TEXT("rank")) return N(Dl->FactionRank(Rest));
+		if (Head == TEXT("faction-reputation")) return N(Dl->Factions.reputation(S8(Rest)));
+
+		// The body: "health" is the player's, "health <id>" someone else's.
+		for (const TCHAR* Stat : {TEXT("health"), TEXT("magicka"), TEXT("fatigue")})
+		{
+			const bool bMax = Head == FString(TEXT("max-")) + Stat;
+			if (Head != Stat && !bMax) continue;
+			ash::combat::Stats* S = nullptr;
+			if (Rest.IsEmpty()) S = &Cb->PlayerStats();
+			else if (const UAshReferenceComponent* R = Ref(Rest))
+				if (UAshCombatComponent* C = R->GetOwner()->FindComponentByClass<UAshCombatComponent>()) S = &C->GetStats();
+			if (!S) return No(TEXT("no one called ") + Rest + TEXT(" here"));
+			return N(Stat[0] == 'h' ? (bMax ? S->maxHealth : S->health) : Stat[0] == 'm' ? (bMax ? S->maxMagicka : S->magicka) : (bMax ? S->maxFatigue : S->fatigue));
+		}
+		if (Head == TEXT("skill") || Head == TEXT("attribute"))
+		{
+			const int32 I = Index(Rest, Head == TEXT("skill"));
+			if (I < 0) return No(TEXT("no ") + Text);
+			return N(Head == TEXT("skill") ? Ch->Pc().skills[I] : Ch->Pc().attributes[I]);
+		}
+		if (Head == TEXT("skill-progress")) { const int32 I = Index(Rest, true); return I < 0 ? No(TEXT("no ") + Text) : N(Ch->Pc().skillProgress[I]); }
+		if (Head == TEXT("level")) return N(Ch->Pc().level);
+		if (Head == TEXT("can-level")) return N(Ch->CanLevelUp() ? 1 : 0);
+		if (Head == TEXT("name")) return Yes(F8(Ch->Pc().name));
+		if (Head == TEXT("race")) return Yes(Ch->RaceName());
+		if (Head == TEXT("class")) return Yes(Ch->ClassName());
+		if (Head == TEXT("birthsign")) return Yes(Ch->BirthsignName());
+		if (Head == TEXT("chargen-menu")) return N(Ch->IsMenuOpen() ? int32(Ch->OpenMenuKind()) : 0);
+		if (Head == TEXT("controls")) return N(Ch->Controls.bControls ? 1 : 0);
+		if (Head == TEXT("may-fight")) return N(Ch->Controls.bFighting ? 1 : 0);
+		if (Head == TEXT("may-cast")) return N(Ch->Controls.bMagic ? 1 : 0);
+		if (Head == TEXT("may-open-inventory")) return N(Ch->Controls.bInventoryMenu ? 1 : 0);
+		if (Head == TEXT("player-dead")) return N(Cb->IsPlayerDead() ? 1 : 0);
+		if (Head == TEXT("weapon-ready")) return N(Cb->IsWeaponReady() ? 1 : 0);
+		if (Head == TEXT("bounty")) return N(Cb->Bounty);
+		if (Head == TEXT("knows")) return D->findSpell(S8(Rest)) ? N(Mg->Knows(Low) ? 1 : 0) : No(TEXT("no such spell in the data: ") + Rest);
+		if (Head == TEXT("effect"))
+		{
+			FString What = Rest, On;
+			const UAshReferenceComponent* R = nullptr;
+			if (Rest.Split(TEXT(" on "), &What, &On) && !(R = Ref(On))) return No(TEXT("no ") + On + TEXT(" here"));
+			return N(Mg->Total(FCString::Atoi(*What), R));
+		}
+
+		// Others and things.
+		if (Head == TEXT("dead"))
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshCombatComponent* C = R ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+			return C ? N(C->IsDead() ? 1 : 0) : No(TEXT("no one called ") + Rest + TEXT(" here"));
+		}
+		if (Head == TEXT("fighting"))
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshCombatComponent* C = R ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+			return C ? N(C->IsFighting() && C->GetTarget() == P ? 1 : 0) : No(TEXT("no one called ") + Rest + TEXT(" here"));
+		}
+		if (Head == TEXT("deaths")) return D->findBase(S8(Rest)) ? N(Cb->DeadCount(Rest)) : No(TEXT("no such person in the data: ") + Rest);
+		if (Head == TEXT("here"))  // how many stand or lie in the loaded place, enabled
+		{
+			int32 Found = 0;
+			for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
+				if (It->GetWorld() == World() && It->IsRegistered() && !It->IsDisabled() && It->BaseId.ToString().Equals(Rest, ESearchCase::IgnoreCase)) ++Found;
+			return N(Found);
+		}
+		if (Head == TEXT("distance")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(FVector::Dist(R->GetOwner()->GetActorLocation(), P->GetActorLocation())) : No(TEXT("no ") + Rest + TEXT(" here")); }
+		if (Head == TEXT("door-open") || Head == TEXT("lock"))
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			if (!R) return No(TEXT("no ") + Rest + TEXT(" here"));
+			const UAshDoorComponent* Door = R->GetOwner()->FindComponentByClass<UAshDoorComponent>();
+			if (Head == TEXT("door-open")) return Door ? N(Door->IsOpen() ? 1 : 0) : No(Rest + TEXT(" is not a door"));
+			const int32* Now = State->Locks.Find(R->Key());
+			return N(Door ? Door->LockLevel : Now ? *Now : R->LockLevel);
+		}
+		if (Head == TEXT("local"))
+		{
+			FString Id, Var;
+			if (!Rest.Split(TEXT(" "), &Id, &Var, ESearchCase::IgnoreCase, ESearchDir::FromEnd)) return No(TEXT("local <id> <variable>"));
+			UAshReferenceComponent* R = Ref(Id.TrimQuotes());
+			ash::script::Locals* L = R ? Sc->LocalsFor(R) : nullptr;
+			ash::script::LocalSlot Slot;
+			return L && L->find(S8(Var), Slot) ? N(L->get(Slot)) : No(TEXT("no local ") + Rest);
+		}
+		if (Head == TEXT("global"))
+		{
+			const auto It = Sc->GlobalValues().find(S8(Low));
+			return It != Sc->GlobalValues().end() ? N(It->second) : No(TEXT("no global ") + Rest);
+		}
+
+		// Place and time.
+		if (Head == TEXT("cell")) return Yes(Sc->CurrentCellName());
+		if (Head == TEXT("indoors")) return N(FAshCellBuilder::UrlCell(World()).IsEmpty() ? 0 : 1);
+		if (Head == TEXT("x")) return N(P->GetActorLocation().X);
+		if (Head == TEXT("y")) return N(P->GetActorLocation().Y);
+		if (Head == TEXT("z")) return N(P->GetActorLocation().Z);
+		if (Head == TEXT("away"))  // cm over the ground from a point given in the data's own units
+		{
+			TArray<FString> A;
+			Rest.ParseIntoArrayWS(A);
+			if (A.Num() < 2) return No(TEXT("away <x> <y>"));
+			return N(FVector::Dist2D(P->GetActorLocation(), FVector(FCString::Atod(*A[0]) * kUnit, -FCString::Atod(*A[1]) * kUnit, 0)));
+		}
+		if (Head == TEXT("yaw")) return N(FRotator::ClampAxis(Pc()->GetControlRotation().Yaw));
+		if (Head == TEXT("on-ground")) return N(P->GetMovementComponent() && P->GetMovementComponent()->IsMovingOnGround() ? 1 : 0);
+		if (Head == TEXT("hour")) return N(Clock->GetHour());
+		if (Head == TEXT("day")) return N(Clock->GetDay());
+		if (Head == TEXT("hours")) return N(Clock->GetElapsedHours());
+
+		// Windows.
+		if (Head == TEXT("menu")) return N(Sc->IsMenuMode() ? 1 : 0);
+		if (Head == TEXT("box")) return N(Msg->IsMenuMode() ? 1 : 0);
+		if (Head == TEXT("told")) return N(Listener.Told(Rest) ? 1 : 0);
+		if (Head == TEXT("service")) return N(Sv->IsOpen() ? 1 : 0);
+		if (Head == TEXT("row") || Head == TEXT("price") || Head == TEXT("rows"))
+		{
+			if (!Sv->Widget()) return No(TEXT("no list is open"));
+			if (Head == TEXT("rows")) return N(Sv->Widget()->GetRows().Num());
+			const int32 I = Row(Rest);
+			if (I < 0) return No(TEXT("no row ") + Rest);
+			const FString Label = Sv->Widget()->GetRows()[I].Label;
+			if (Head == TEXT("row")) return Yes(Label);
+			FString Before;
+			if (!Label.Split(TEXT(" gold"), &Before, nullptr, ESearchCase::IgnoreCase, ESearchDir::FromEnd)) return No(TEXT("no price on: ") + Label);
+			int32 End = Before.Len();
+			while (End > 0 && FChar::IsDigit(Before[End - 1])) --End;
+			return End < Before.Len() ? Yes(Before.RightChop(End)) : No(TEXT("no price on: ") + Label);
+		}
+
+		// The data, for what should be.
+		if (Head == TEXT("gmst"))
+		{
+			const float A = D->gameFloat(S8(Rest), -12345.f), B = D->gameFloat(S8(Rest), 12345.f);
+			if (A == B) return N(A);
+			const int32 IA = D->gameInt(S8(Rest), -12345), IB = D->gameInt(S8(Rest), 12345);
+			return IA == IB ? N(IA) : No(TEXT("no setting ") + Rest);
+		}
+		if (Head == TEXT("item-value")) { const ash::esm::BaseObject* B = D->findItem(S8(Rest)); return B && B->item ? N(B->item->value) : No(TEXT("no such item in the data: ") + Rest); }
+		if (Head == TEXT("spell-cost")) { const ash::esm::SpellData* Sp = D->findSpell(S8(Rest)); return Sp ? N(ash::magic::baseCost(*D, *Sp)) : No(TEXT("no such spell in the data: ") + Rest); }
+		return No(TEXT("not a query: ") + Head);
+	}
+
+	// A row of the open list: "left <text>" or "right <text>" (the column), or just the text.
+	static int32 Row(const FString& What)
+	{
+		UAshServicesSubsystem* Sv = Sub<UAshServicesSubsystem>();
+		if (!Sv || !Sv->Widget()) return -1;
+		FString Text = What;
+		int32 Column = -1;
+		if (Text.RemoveFromStart(TEXT("left "))) Column = 0;
+		else if (Text.RemoveFromStart(TEXT("right "))) Column = 1;
+		const TArray<FAshRow>& Rows = Sv->Widget()->GetRows();
+		return Rows.IndexOfByPredicate([&](const FAshRow& R) { return (Column < 0 || R.Column == Column) && R.Label.StartsWith(Text.TrimQuotes()); });
+	}
+
+	// ---- Sums: + - * / ^ ( ), floor() ceil() min(,) max(,), numbers, $variables ----
+	struct FSum
+	{
+		const FString& T;
+		int32 I = 0;
+		bool bOk = true;
+		void Skip() { while (I < T.Len() && FChar::IsWhitespace(T[I])) ++I; }
+		bool Eat(TCHAR C) { Skip(); if (I < T.Len() && T[I] == C) { ++I; return true; } return false; }
+		double Add() { double V = Mul(); for (;;) { if (Eat('+')) V += Mul(); else if (Eat('-')) V -= Mul(); else return V; } }
+		double Mul() { double V = Pow(); for (;;) { if (Eat('*')) V *= Pow(); else if (Eat('/')) V /= Pow(); else return V; } }
+		double Pow() { const double V = Atom(); return Eat('^') ? FMath::Pow(V, Pow()) : V; }
+		double Atom()
+		{
+			if (Eat('-')) return -Atom();
+			if (Eat('(')) { const double V = Add(); bOk &= Eat(')'); return V; }
+			Skip();
+			const int32 From = I;
+			if (I < T.Len() && FChar::IsAlpha(T[I]))
+			{
+				while (I < T.Len() && FChar::IsAlpha(T[I])) ++I;
+				const FString Fn = T.Mid(From, I - From);
+				bOk &= Eat('(');
+				const double A = Add();
+				const double B = Eat(',') ? Add() : 0.0;
+				bOk &= Eat(')');
+				if (Fn == TEXT("floor")) return FMath::FloorToDouble(A + 1e-6);
+				if (Fn == TEXT("ceil")) return FMath::CeilToDouble(A - 1e-6);
+				if (Fn == TEXT("min")) return FMath::Min(A, B);
+				if (Fn == TEXT("max")) return FMath::Max(A, B);
+				bOk = false;
+				return 0.0;
+			}
+			while (I < T.Len() && (FChar::IsDigit(T[I]) || T[I] == '.')) ++I;
+			bOk &= I > From;
+			return FCString::Atod(*T.Mid(From, I - From));
+		}
+	};
+	FString Fill(FString Text) const
+	{
+		TArray<FString> Names;
+		Vars.GetKeys(Names);
+		Names.Sort([](const FString& A, const FString& B) { return A.Len() > B.Len(); });
+		for (const FString& V : Names) Text.ReplaceInline(*(TEXT("$") + V), *Vars[V], ESearchCase::CaseSensitive);
+		return Text;
+	}
+	static bool Sum(const FString& Text, double& Out)
+	{
+		FSum S{Text};
+		Out = S.Add();
+		S.Skip();
+		return S.bOk && S.I == Text.Len() && FMath::IsFinite(Out);
+	}
+
+	// Compares; Found says what there was, Wanted the right side worked out. False with bUnknown when there is no answer.
+	bool Holds(const FCondition& C, FString& Found, FString& Wanted, bool& bUnknown)
+	{
+		bUnknown = false;
+		Wanted = Fill(C.Value);
+		if (!Query(Fill(C.Query), Found)) { bUnknown = true; Found = Why; return false; }
+		if (C.Op == TEXT("~")) return Found.Contains(Wanted);
+		if (C.Op == TEXT("!~")) return !Found.Contains(Wanted);
+		double B = 0.0;
+		if (!Found.IsEmpty() && Found.IsNumeric() && Sum(Wanted, B))
+		{
+			const double A = FCString::Atod(*Found);
+			Wanted = Num(B);
+			if (C.Op == TEXT("==")) return FMath::IsNearlyEqual(A, B, 0.002);
+			if (C.Op == TEXT("!=")) return !FMath::IsNearlyEqual(A, B, 0.002);
+			return C.Op == TEXT(">=") ? A >= B - 0.002 : C.Op == TEXT("<=") ? A <= B + 0.002 : C.Op == TEXT(">") ? A > B : A < B;
+		}
+		if (C.Op == TEXT("==")) return Found.Equals(Wanted, ESearchCase::IgnoreCase);
+		if (C.Op == TEXT("!=")) return !Found.Equals(Wanted, ESearchCase::IgnoreCase);
+		bUnknown = true;
+		Found = FString::Printf(TEXT("'%s', which cannot be compared with '%s'"), *Found, *Wanted);
+		return false;
+	}
+
+	// ---- Running ----
+	enum class EStep : uint8 { Done, Again, Failed };
+	FString Expected, Actual;
+
+	EStep Bad(const FString& Want, const FString& Got) { Expected = Want; Actual = Got; return EStep::Failed; }
+
+	static bool Command(const FString& Line)
+	{
+		return IConsoleManager::Get().ProcessUserConsoleInput(*Line, *GLog, World());
+	}
+	static void Key(const FKey& K, EInputEvent E)
+	{
+		if (APlayerController* P = Pc()) P->InputKey(FInputKeyEventArgs::CreateSimulated(K, E, E == IE_Pressed ? 1.f : 0.f));
+	}
+	// Takes " <word> <number>" off the end of a line.
+	static float Tail(FString& Text, const TCHAR* Word, float Default)
+	{
+		FString L, R;
+		if (!Text.Split(FString::Printf(TEXT(" %s "), Word), &L, &R, ESearchCase::CaseSensitive, ESearchDir::FromEnd) || !R.TrimStartAndEnd().IsNumeric()) return Default;
+		Text = L;
+		return FCString::Atof(*R);
+	}
+
+	EStep Do(const FStep& S, bool bFirst)
+	{
+		FString Rest = S.Rest;
+		FString Got, Want;
+		bool bUnknown = false;
+		if (S.Verb == TEXT("expect"))
+		{
+			++Compared;
+			return Holds(ParseCondition(Rest), Got, Want, bUnknown) ? EStep::Done : Bad(Fill(Rest) + TEXT("   [") + Want + TEXT("]"), Got);
+		}
+		if (S.Verb == TEXT("wait"))
+		{
+			const float Limit = Tail(Rest, TEXT("within"), kWait);
+			if (Holds(ParseCondition(Rest), Got, Want, bUnknown)) { ++Compared; return EStep::Done; }
+			return StepTime < Limit ? EStep::Again : Bad(FString::Printf(TEXT("%s within %g s   [%s]"), *Fill(Rest), Limit, *Want), Got);
+		}
+		if (S.Verb == TEXT("hold"))  // stays true for so long
+		{
+			const float Span = Tail(Rest, TEXT("for"), 2.f);
+			if (!Holds(ParseCondition(Rest), Got, Want, bUnknown)) return Bad(FString::Printf(TEXT("%s for all of %g s"), *Fill(Rest), Span), FString::Printf(TEXT("%s after %.1f s"), *Got, StepTime));
+			if (StepTime < Span) return EStep::Again;
+			++Compared;
+			return EStep::Done;
+		}
+		if (S.Verb == TEXT("until"))  // until <condition> do <command> every <s> within <s>
+		{
+			const float Limit = Tail(Rest, TEXT("within"), 60.f), Gap = Tail(Rest, TEXT("every"), 1.f);
+			FString Cond, Cmd;
+			if (!Rest.Split(TEXT(" do "), &Cond, &Cmd) || !ParseCondition(Cond).bValid) return Bad(TEXT("until <condition> do <command>"), Rest);
+			if (Holds(ParseCondition(Cond), Got, Want, bUnknown)) { ++Compared; return EStep::Done; }
+			if (StepTime > Limit) return Bad(FString::Printf(TEXT("%s within %g s   [%s]"), *Fill(Cond), Limit, *Want), Got);
+			if (bFirst) NextDo = 0.f;
+			if (StepTime < NextDo) return EStep::Again;
+			NextDo = StepTime + Gap;
+			if (Cmd.RemoveFromStart(TEXT("face ")))
+			{
+				// Turn to them and strike: "face <id> then <command>".
+				FString Who, Then;
+				if (!Cmd.Split(TEXT(" then "), &Who, &Then)) return Bad(TEXT("face <id> then <command>"), Cmd);
+				if (const UAshReferenceComponent* R = Ref(Who)) LookAt(Middle(R));
+				Cmd = Then;
+			}
+			return Command(Fill(Cmd)) ? EStep::Again : Bad(TEXT("a console command"), Cmd);
+		}
+		if (S.Verb == TEXT("do")) return Command(Fill(Rest)) ? EStep::Done : Bad(TEXT("a console command"), TEXT("the game does not know: ") + Rest);
+		if (S.Verb == TEXT("run"))  // run [@id] <script line>
+		{
+			UAshScriptSubsystem* Sc = Sub<UAshScriptSubsystem>();
+			ash::script::RefHandle Self{1};
+			if (Rest.StartsWith(TEXT("@")))
+			{
+				FString Id, Line;
+				Rest.RightChop(1).Split(TEXT(": "), &Id, &Line);
+				UAshReferenceComponent* R = Ref(Id);
+				if (!R) return Bad(TEXT("someone called ") + Id, TEXT("nobody here"));
+				Self = {Sc->HandleFor(R)};
+				Rest = Line;
+			}
+			return Sc->GetVm()->runFragment(S8(Fill(Rest)), Self) == ash::script::RunStatus::Ok ? EStep::Done : Bad(TEXT("the script line runs: ") + Rest, TEXT("it failed"));
+		}
+		if (S.Verb == TEXT("let") || S.Verb == TEXT("calc"))
+		{
+			FString Name, Value;
+			if (!Rest.Split(TEXT(" = "), &Name, &Value)) return Bad(TEXT("<name> = <value>"), Rest);
+			if (S.Verb == TEXT("let")) { if (!Query(Fill(Value), Got)) return Bad(TEXT("an answer to: ") + Value, Why); }
+			else { double V = 0.0; if (!Sum(Fill(Value), V)) return Bad(TEXT("a sum"), Fill(Value)); Got = Num(V); }
+			Vars.Add(Name.TrimStartAndEnd(), Got);
+			UE_LOG(LogAshCase, Display, TEXT("  %s = %s"), *Name, *Got);
+			return EStep::Done;
+		}
+		if (S.Verb == TEXT("pick"))
+		{
+			const int32 I = Row(Fill(Rest));
+			if (I < 0) return StepTime < 3.f ? EStep::Again : Bad(TEXT("a row ") + Rest, Rows());
+			return Sub<UAshServicesSubsystem>()->Widget()->Pick(I) ? EStep::Done : Bad(TEXT("a row that can be clicked: ") + Rest, TEXT("it is greyed out"));
+		}
+		if (S.Verb == TEXT("answer"))  // the open box's nth button
+		{
+			UAshMessageSubsystem* M = Sub<UAshMessageSubsystem>();
+			if (!M->IsMenuMode()) return StepTime < 5.f ? EStep::Again : Bad(TEXT("a box to answer"), TEXT("none is open"));
+			M->Answer(FCString::Atoi(*Rest));
+			return EStep::Done;
+		}
+		if (S.Verb == TEXT("ask") || S.Verb == TEXT("choose"))
+		{
+			UAshDialogueSubsystem* Dl = Sub<UAshDialogueSubsystem>();
+			if (!Dl->IsOpen()) return Bad(TEXT("a conversation to ask in"), TEXT("none is open"));
+			// The window only lists what the player has heard of.
+			if (S.Verb == TEXT("ask") && !Dl->KnownTopics.Contains(Rest.ToLower())) return Bad(TEXT("the player has heard of ") + Rest, TEXT("not a topic they know"));
+			if (S.Verb == TEXT("ask") && Dl->MustChoose()) return Bad(TEXT("free to ask"), TEXT("a choice must be made first"));
+			if (S.Verb == TEXT("choose") && !Dl->MustChoose()) return Bad(TEXT("a choice to make"), TEXT("none is offered"));
+			if (S.Verb == TEXT("ask")) Dl->Ask(Rest); else Dl->Choose(FCString::Atoi(*Rest));
+			return EStep::Done;
+		}
+		if (S.Verb == TEXT("press") || S.Verb == TEXT("keep"))  // press <key>; keep <key> for <s>
+		{
+			const float Span = S.Verb == TEXT("keep") ? Tail(Rest, TEXT("for"), 0.5f) : 0.f;
+			const FKey K(*Rest);
+			if (!K.IsValid()) return Bad(TEXT("a key"), Rest);
+			if (bFirst)
+			{
+				if (Sub<UAshScriptSubsystem>()->IsMenuMode()) return Bad(TEXT("no window in the way of the key ") + Rest, TEXT("a window or box is open"));
+				Key(K, IE_Pressed);
+				Held = K;
+				return EStep::Again;
+			}
+			if (StepTime < Span) return EStep::Again;
+			Key(K, IE_Released);
+			Held = FKey();
+			return EStep::Done;
+		}
+		if (S.Verb == TEXT("face"))
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			if (!R) return Bad(TEXT("something to face: ") + Rest, TEXT("not here"));
+			LookAt(Middle(R));
+			return StepTime < 0.2f ? EStep::Again : EStep::Done;  // the crosshair needs a moment
+		}
+		if (S.Verb == TEXT("place"))  // place <x> <y> <z>, in the data's units: feet there
+		{
+			TArray<FString> A;
+			Rest.ParseIntoArrayWS(A);
+			if (A.Num() != 3) return Bad(TEXT("place <x> <y> <z>"), Rest);
+			Pawn()->SetActorLocation(FVector(FCString::Atod(*A[0]) * kUnit, -FCString::Atod(*A[1]) * kUnit, FCString::Atod(*A[2]) * kUnit + 92.0), false, nullptr, ETeleportType::TeleportPhysics);
+			return EStep::Done;
+		}
+		if (S.Verb == TEXT("go"))  // straight to another place, everything else kept
+		{
+			if (bFirst)
+			{
+				LeftWorld = World();
+				ReadyFrames = 0;
+				FAshCellBuilder::OpenMap(World(), Rest == TEXT("outdoors") ? FAshCellBuilder::ExteriorMap() : FAshCellBuilder::InteriorMap(Rest));
+				return EStep::Again;
+			}
+			return Arrived() ? EStep::Done : StepTime < 60.f ? EStep::Again : Bad(TEXT("to be in ") + Rest, TEXT("still travelling"));
+		}
+		if (S.Verb == TEXT("travelled"))  // a journey, load or door taken in the last step has ended
+		{
+			if (bFirst) { ReadyFrames = 0; }
+			if (Arrived()) return EStep::Done;
+			return StepTime < 60.f ? EStep::Again : Bad(TEXT("to arrive somewhere"), LeftWorld == World() ? TEXT("the player never left") : TEXT("still travelling"));
+		}
+		if (S.Verb == TEXT("pause")) return StepTime < FCString::Atof(*Rest) ? EStep::Again : EStep::Done;
+		return Bad(TEXT("a step"), S.Verb);
+	}
+
+	static FString Rows()
+	{
+		UAshServicesSubsystem* Sv = Sub<UAshServicesSubsystem>();
+		if (!Sv || !Sv->Widget()) return TEXT("no list is open");
+		TArray<FString> L;
+		for (const FAshRow& R : Sv->Widget()->GetRows()) L.Add(R.Label);
+		return FString::Printf(TEXT("%d rows: "), L.Num()) + FString::Join(L, TEXT("; ")).Left(300);
+	}
+	static void LookAt(const FVector& To)
+	{
+		FVector Eye;
+		FRotator Rot;
+		Pc()->GetPlayerViewPoint(Eye, Rot);
+		Pc()->SetControlRotation((To - Eye).Rotation());
+	}
+	// In a new world, everything built, and a few frames on.
+	bool Arrived()
+	{
+		if (!Ready() || LeftWorld == World()) { ReadyFrames = 0; return false; }
+		return ++ReadyFrames > 5;
+	}
+
+	void Next()
+	{
+		if (Held.IsValid()) { Key(Held, IE_Released); Held = FKey(); }
+		if (++At >= Cases.Num())
+		{
+			Report(TEXT("DONE"), FString::FromInt(Cases.Num()));
+			GLog->RemoveOutputDevice(&Listener);  // this module goes before the log does
+			FPlatformMisc::RequestExit(false);
+			return;
+		}
+		const FCase& C = Cases[At];
+		Report(TEXT("START"), C.Name);
+		StepAt = Compared = 0;
+		StepTime = CaseTime = 0.f;
+		WallStart = FPlatformTime::Seconds();
+		Vars.Reset();
+		Listener.Reset();
+		bBegun = false;
+		bOpening = true;
+		ReadyFrames = 0;
+		LeftWorld = World();
+		// The same dice every time, as far as the frames fall the same.
+		FMath::RandInit(1234);
+		FMath::SRandInit(1234);
+		const FString Map = C.Cell == TEXT("outdoors") ? FAshCellBuilder::ExteriorMap() : C.Cell == TEXT("new game") ? FString() : FAshCellBuilder::InteriorMap(C.Cell);
+		Sub<UAshSaveSubsystem>()->NewGame(Map);
+	}
+
+	// What a new game must be before a case may trust it.
+	FString NotClean()
+	{
+		const UAshScriptSubsystem* Sc = Sub<UAshScriptSubsystem>();
+		const UAshDialogueSubsystem* Dl = Sub<UAshDialogueSubsystem>();
+		UAshCombatSubsystem* Cb = Sub<UAshCombatSubsystem>();
+		const UAshInventorySubsystem* Inv = Sub<UAshInventorySubsystem>();
+		const UAshReferenceState* R = Sub<UAshReferenceState>();
+		if (!FMath::IsNearlyEqual(AshOptions::Difficulty(), 1.f)) return TEXT("the test options have another difficulty");
+		if (Inv->PlayerStacks().size()) return FString::Printf(TEXT("the player already carries %d kinds of thing"), int32(Inv->PlayerStacks().size()));
+		if (Sc->Journal.Num() || Dl->JournalEntries.Num()) return TEXT("the journal is not empty");
+		if (Cb->Bounty) return FString::Printf(TEXT("a bounty of %d"), Cb->Bounty);
+		if (Cb->PlayerStats().health < Cb->PlayerStats().maxHealth) return TEXT("the player is hurt");
+		if (R->Dead.Num() || R->Locks.Num()) return TEXT("someone is dead or a lock changed already");
+		return FString();
+	}
+
+	void Finish(bool bOk)
+	{
+		const FCase& C = Cases[At];
+		if (bOk && Compared == 0) { bOk = false; Expected = TEXT("a case that checks something"); Actual = TEXT("no comparison was made"); }
+		if (bOk)
+			for (const FString& E : Listener.GetErrors())
+				if (!C.AllowErrors.ContainsByPredicate([&](const FString& A) { return E.Contains(A); }))
+				{
+					bOk = false;
+					Expected = TEXT("no errors in the log");
+					Actual = E.Left(300);
+					break;
+				}
+		const FString Times = FString::Printf(TEXT("%.1f|%.1f"), CaseTime, FPlatformTime::Seconds() - WallStart);
+		if (bOk) Report(TEXT("PASS"), C.Name + TEXT("|") + Times);
+		else
+		{
+			const FString Step = C.Steps.IsValidIndex(StepAt) ? FString::Printf(TEXT("%s:%d"), *C.File, C.Steps[StepAt].Line) : C.File;
+			Report(TEXT("FAIL"), FString::Printf(TEXT("%s|%s|%s|%s|%s"), *C.Name, *Times, *Step, *Expected.Replace(TEXT("|"), TEXT("/")), *Actual.Replace(TEXT("|"), TEXT("/"))));
+			FString Where;
+			if (const APawn* P = Pawn())
+			{
+				FString Cell, Menu, Health;
+				Query(TEXT("cell"), Cell); Query(TEXT("menu"), Menu); Query(TEXT("health"), Health);
+				Where = FString::Printf(TEXT("in '%s' at %s, health %s, menu %s"), *Cell, *P->GetActorLocation().ToCompactString(), *Health, *Menu);
+			}
+			Report(TEXT("STATE"), C.Name + TEXT("|") + Where);
+			for (const FString& L : Listener.GetRecent()) Report(TEXT("RECENT"), C.Name + TEXT("|") + L.Replace(TEXT("|"), TEXT("/")));
+		}
+		Next();
+	}
+
+	bool Tick(float Dt)
+	{
+		if (At >= Cases.Num() || !GEngine) return At < Cases.Num();
+		if (At < 0) { if (Ready() && ++ReadyFrames > 5) Next(); return true; }
+		StepTime += Dt;
+		CaseTime += Dt;
+		// Voices play no faster than they were spoken: a case that waits on them must not let the rest of the game run ahead.
+		if (Cases[At].bRealPace)
+			if (const double Ahead = CaseTime - (FPlatformTime::Seconds() - WallStart); Ahead > 0.0) FPlatformProcess::Sleep(float(FMath::Min(Ahead, 0.1)));
+		if (FPlatformTime::Seconds() - WallStart > kCaseWallLimit)
+		{
+			Bad(FString::Printf(TEXT("the case to end within %g real seconds"), kCaseWallLimit), TEXT("still at this step"));
+			Finish(false);
+			return true;
+		}
+		if (bOpening)
+		{
+			if (!Arrived())
+			{
+				if (StepTime > 60.f) { Bad(TEXT("the case's cell to open"), Cases[At].Cell); Finish(false); }
+				return true;
+			}
+			bOpening = false;
+			StepTime = 0.f;
+			if (const FString Not = NotClean(); !Not.IsEmpty()) { Bad(TEXT("a clean new game"), Not); Finish(false); return true; }
+		}
+		// Several quick steps may pass in a frame only when they look, not when they act.
+		if (!Pawn()) { return true; }
+		const FCase& C = Cases[At];
+		while (C.Steps.IsValidIndex(StepAt))
+		{
+			const FStep& S = C.Steps[StepAt];
+			const bool bFirst = !bBegun;
+			bBegun = true;
+			// A step that acts may take the player away: remember where from, for "travelled".
+			if (bFirst && S.Verb != TEXT("travelled") && S.Verb != TEXT("expect") && S.Verb != TEXT("let")) LeftWorld = World();
+			const EStep R = Do(S, bFirst);
+			if (R == EStep::Again) return true;
+			if (R == EStep::Failed) { Finish(false); return true; }
+			++StepAt;
+			bBegun = false;
+			StepTime = 0.f;
+			if (S.Verb != TEXT("expect") && S.Verb != TEXT("let") && S.Verb != TEXT("calc")) return true;
+		}
+		Finish(true);
+		return true;
+	}
+};
+
+FRunner& Runner() { static FRunner* R = new FRunner; return *R; }
+FDelayedAutoRegisterHelper GAshCasesStart(EDelayedRegisterRunPhase::EndOfEngineInit, []() { Runner().Start(); });
+}  // namespace AshCases

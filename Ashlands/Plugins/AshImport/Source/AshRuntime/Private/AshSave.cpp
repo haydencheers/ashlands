@@ -743,17 +743,18 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	S.StartStartScripts();
 }
 
-void UAshSaveSubsystem::NewGame()
+void UAshSaveSubsystem::NewGame(const FString& Map)
 {
 	UWorld* W = GetGameInstance()->GetWorld();
 	if (!W || !Pristine) return;
 	CloseEverything();
 	Pending = MakeShared<FAshSaveData>(*Pristine);
 	Pending->bFresh = true;
+	if (!Map.IsEmpty()) Pending->Globals.Add(TEXT("chargenstate"), -1.0);
 	Checkpoint.Reset();
 	DoorSaveIn = -1.f;
 	UE_LOG(LogAshSave, Display, TEXT("New game"));
-	FAshCellBuilder::OpenMap(W, FAshCellBuilder::InteriorMap(TEXT("Imperial Prison Ship")));
+	FAshCellBuilder::OpenMap(W, Map.IsEmpty() ? FAshCellBuilder::InteriorMap(TEXT("Imperial Prison Ship")) : Map);
 }
 
 // Anything open belongs to the game being left.

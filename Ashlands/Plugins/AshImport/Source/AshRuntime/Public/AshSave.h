@@ -41,7 +41,7 @@ public:
 	bool IsTitleOpen() const { return Title.IsValid() || Options.IsValid(); }
 	void OpenLoadMenu();
 	void OpenSaveMenu();
-	void NewGame();
+	void NewGame(const FString& Map = FString());  // Map: start there with the opening behind (test cases); empty: the prison ship
 
 	// Called as a world is initialised, before its actors exist or begin play: puts a loaded game's state in place.
 	void ApplyPending(UWorld* World);

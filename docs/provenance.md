@@ -55,7 +55,7 @@ Tests are in `Source/AshFormats/tests` unless stated. Commits are the main ones,
 | Characters and creation | Data, Public | spec/esm.md §4.5, §4.15–4.19; `test_character.cpp` | `7446451` | Starting-number rules are inferred |
 | Combat, fatigue, armour | Own, with values from game settings; Public for some shapes | spec/rules.md §1–5 and §9; `test_combat.cpp` | `3ce21c4`, `6e7e021` | See §3.1. Reasons for our own constants are mostly not recorded |
 | Crime, sneaking, theft | Data (amounts), Own | spec/rules.md §6 and §10 | `3ce21c4`, `a1f241c`, `465527c` | Witness rule inferred |
-| Disposition, factions, services | Data (settings), Own, Public | spec/rules.md §7; `test_social.cpp` | `aca0232`, `3b3c348` | **Prices:** see §3.1 |
+| Disposition, factions, services | Data (settings), Own, Public | spec/rules.md §7; `test_social.cpp` | `aca0232`, `3b3c348` | Prices and disposition redesigned 28 December: see §3.1 |
 | Levelling | Owner's rule for skill weights; game settings for the attribute steps | spec/rules.md §7 | `aca0232`, `abb1379`, `fe16525` | See §3.1 |
 | Magic, alchemy, enchanting | Data (effects, costs), Own | spec/rules.md §8; `test_magic.cpp`, `test_alchemy.cpp`, `test_making.cpp` | `9ebcdb1`, `ff54a18`, `fc096cb`, `40428eb` | **Automatic spell cost:** see §3.1. Alchemy and enchanting numbers are not in the spec |
 | Werewolves and vampires | Data (scripts, records), Own | docs/audit-2026-12.md notes | `017edc8` | Beast figures are "our own estimate". No spec section |
@@ -69,7 +69,9 @@ Tests are in `Source/AshFormats/tests` unless stated. Commits are the main ones,
 These were found by reading the committed code for these notes. The remarks on resemblance are the writer's general
 knowledge. They were not checked against any page or any other implementation.
 
-- **Prices** (`price` in `Social.cpp`, since `aca0232`). The spec says the formulas are "ours", written from the data
+- **Prices and disposition: replaced on 28 December 2026** (`b747fe6`, merged in `d7986d6`) by our own design,
+  written from the needs in spec/rules.md §7.1 and §7.2. The next item describes the earlier rule, which stays in the history.
+- **Prices, earlier rule** (`price` in `Social.cpp`, since `aca0232`). The spec says the formulas are "ours", written from the data
   and public knowledge. The function has fixed constants, including caps on luck and personality, that no document
   explains. Only the fatigue part is easy to trace: it equals the settings `fFatigueBase` (1.25) and `fFatigueMult`
   (0.5). The rest looks like the formula fans have published for the original game, not a fresh design. **Source not
@@ -83,8 +85,9 @@ knowledge. They were not checked against any page or any other implementation.
   `iLevelUp10Mult`. The present version (`fe16525`) has the steps written into the code. They equal those settings in
   Morrowind.esm, checked on 28 December. Spec and code no longer name the settings.
 
-By contrast, some rules clearly differ from what the settings suggest. Fatigue recovery uses `fFatigueReturnBase`, but
-then our own factors for Endurance and Willpower instead of `fFatigueReturnMult`. The to-hit roll is gone altogether.
+By contrast, some rules clearly differ from what the settings suggest: the to-hit roll is gone altogether. Since
+28 December (`6b70e42`) swing cost, fatigue recovery and fall damage follow the game's settings by name; how those settings
+combine is inferred from their names and marked (I) in the spec where it is not certain.
 
 ## 4. Exposure to OpenMW
 

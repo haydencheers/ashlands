@@ -154,8 +154,8 @@ TEST(leak_gate_does_not_refuse_for_bands_alone) {
     image::Image old = picture(3, 64), fresh = picture(500, 64);
     for (image::Image* img : {&old, &fresh})
         for (size_t i = 0; i < img->rgba.size(); ++i)
-            if (i % 4 != 3) img->rgba[i] = uint8_t(img->rgba[i] / 12 + (i / 256 < 9 ? 190 : i / 256 > 40 && i / 256 < 46 ? 120 : 60));
-    index.addTexture("textures/planks.dds", old);
+            if (i % 4 != 3) img->rgba[i] = uint8_t(img->rgba[i] / 5 + (i / 256 < (img == &old ? 9u : 11u) ? 190 : i / 256 > 40 && i / 256 < 46 ? (img == &old ? 120 : 100) : 60));
+    index.addTexture("textures/planks.dds", old);  // the new one has bands in nearly the same places
     index.finish();
     CHECK(picked(index, old) == Verdict::Refuse);
     CHECK(picked(index, fresh) == Verdict::Review);

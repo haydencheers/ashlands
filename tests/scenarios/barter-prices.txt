@@ -1,0 +1,12 @@
+# Buying costs more than an item's value and selling brings less (spec/rules.md 7.2): scrib jerky, worth 5 gold.
+cell: seyda_neen__arrille_s_tradehouse
+8|Ash.Button 0
+11|Ash.Run Player->AddItem gold_001 1000
+12|Ash.Talk arrille
+13|Ash.Service barter
+15|Ash.Pick 1
+16|Ash.Done
+17|Ash.Goodbye
+19|quit
+expect:   1 Scrib Jerky x5  -  ([6-9]|10) gold
+expect: \[right\] Scrib Jerky x1  -  [1-4] gold

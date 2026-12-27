@@ -1,0 +1,16 @@
+# D1, D36: a small item lying in a body is aimed at first and can be taken; after that the body itself can be searched.
+8|Ash.Button 0
+12|Ash.Goto -21300 81490 80
+14|Ash.Aim -21130 81490 0
+15|Ash.Run PlaceAtPC elone 1 128 0
+17|Ash.Hurt elone 999
+21|Ash.Run PlaceAtPC food_kwama_egg_01 1 128 0
+23|Ash.Aim -21130 81490 -30
+24|Ash.Focus
+25|Ash.Activate
+27|Ash.Focus
+28|Ash.Activate
+30|quit
+expect: Focus: .*Kwama Egg
+expect: Focus: Elone
+expect: Opened .*Elone

@@ -149,7 +149,7 @@ New characters need more bones than the originals have, for fingers, faces and c
 - Originals must still be installed and pass the ownership check, whatever a pack replaces.
 
 ### What may be in a pack
-New work only. An upscaled or retouched original still holds the original's art, so it does not qualify; the original
+**Provisional: whether art may start from an altered original is still open (28 December 2026).** As it stands: new work only. An upscaled or retouched original still holds the original's art, so it does not qualify; the original
 may be looked at for reference. The leak gate (docs/architecture.md §5) checks every pack.
 
 ## The art project (separate repository)

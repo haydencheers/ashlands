@@ -1,4 +1,4 @@
-# Mods and art packs (draft 1, 28 December 2026)
+# Mods and art packs (draft 2, 28 December 2026)
 
 What the engine promises to people who make things for it. It builds on docs/architecture.md §2, §4 and §8. Nothing
 here is built yet, except the layered file system it relies on (spec/vfs.md).
@@ -8,9 +8,9 @@ here is built yet, except the layered file system it relies on (spec/vfs.md).
 | | Classic mod | Art pack |
 |---|---|---|
 | Made for | The original game | Ashlands |
-| Contains | `.esp`/`.esm`, NIF, DDS/TGA, sounds, BSA | Cooked Unreal assets and a manifest |
+| Contains | `.esp`/`.esm`, NIF, DDS/TGA, sounds, BSA | DDS textures, glTF meshes and a manifest |
 | Can change | Records, scripts, places and assets | How things look. Never records, scripts or quests |
-| Loaded by | Our parsers, at run time | Unreal, by mounting its containers |
+| Loaded by | Our parsers, at run time | Our loaders, at run time |
 | Who ships it | Its author. We never bundle one | The separate art project, or anyone else |
 
 ## Classic mods
@@ -24,20 +24,26 @@ here is built yet, except the layered file system it relies on (spec/vfs.md).
 
 ## Art packs
 
-### Why cooked Unreal assets
-Nanite meshes, compressed and streamed textures and prepared collision can only be made in the editor ahead of time.
-Loading glTF or PNG at run time would work, but it gives those up. The price: a cooked pack fits one engine version and
-one platform. So the art project keeps the uncooked sources, and packs are rebuilt when the engine moves or a platform
-is added.
+### Why portable files
+**Decided 28 December 2026:** packs hold DDS and glTF files that the game reads directly, as it reads the originals. One
+download then works on every platform and survives engine upgrades, and a pack can be made without Unreal. (Draft 1 used
+cooked Unreal assets, which fit one engine version and one platform.)
+
+What this costs, and the answer to each:
+- **No Nanite.** Unreal's Nanite builder is an editor tool. Meshes carry simpler versions for distance instead.
+- **Longer mesh loading.** Building happens at run time, so it must be measured and kept off the game thread.
+- **No automatic texture streaming.** The game needs its own rule for how much detail to load, and a memory limit.
+
+Later, an entry may also name an Unreal-native version for film-quality meshes. It would always be an extra: the portable
+file stays required, and is used wherever the native one does not fit.
 
 ### Shape
-Shared as a zip, installed as a folder. The game does not read inside the zip, because containers must be mounted from disk.
+A folder with a manifest. It is shared as a zip and unpacked to install; the game does not read inside the zip.
 
 ```
 Data Files/Ashlands/Packs/<pack id>/
     pack.json
-    Windows/<pack id>.pak .utoc .ucas
-    Linux/...  Mac/...
+    textures/...  meshes/...
 ```
 
 ```json
@@ -46,35 +52,49 @@ Data Files/Ashlands/Packs/<pack id>/
   "id": "example-dwemer",
   "name": "Example Dwemer pack",
   "version": "0.1.0",
-  "contentVersion": "5.9-1",
   "licence": "to be chosen",
+  "materials": {
+    "stone": { "type": "opaque", "baseColor": "textures/stone_bc.dds", "normal": "textures/stone_n.dds",
+               "orm": "textures/stone_orm.dds" }
+  },
   "replaces": [
-    { "original": "textures/example_stone.dds", "kind": "texture",
-      "baseColor": "/ExampleDwemer/T_Stone_BC", "normal": "/ExampleDwemer/T_Stone_N", "orm": "/ExampleDwemer/T_Stone_ORM" },
+    { "original": "textures/example_stone.dds", "kind": "texture", "material": "stone" },
     { "original": "meshes/x/example_block.nif", "kind": "mesh",
-      "asset": "/ExampleDwemer/SM_Block", "collision": "original" }
+      "lods": ["meshes/block_0.glb", "meshes/block_1.glb", "meshes/block_2.glb"], "collision": "original" }
   ]
 }
 ```
-`contentVersion` is ours: it changes when the engine version or the material contract does. A pack that does not match
-is refused with a message, not half loaded. Each entry also needs its provenance (PLAN.md §4), here or in a file beside it.
+- `format` is the version of this contract. A pack with a newer one is refused with a message, not half loaded.
+- Paths are relative and must stay inside the pack's folder.
+- A file that is missing or damaged is logged, and the original is used for that entry.
+- Each entry also needs its provenance (PLAN.md §4), here or in a file beside it.
 
 ### Version 1 replaces two kinds
-1. **Texture.** Replaces one original texture everywhere it is used, on original and new meshes: base colour, and
-   optionally normal and occlusion/roughness/metallic. This is the cheapest way to change the most.
+1. **Texture.** Replaces one original texture everywhere the originals use it: base colour, and optionally normal and
+   occlusion/roughness/metallic. This is the cheapest way to change the most.
 2. **Static mesh.** Replaces one original model. The rules keep the game itself unchanged:
-   - Same origin, facing and overall size as the original as the game places it (1 original unit is 1.32 cm, and a
-     placed model's root-node transform is ignored: spec/nif.md). A checker compares the bounds.
+   - Same origin, facing and overall size as the original as the game places it (a placed model's root-node transform is
+     ignored: spec/nif.md). A checker compares the bounds.
    - Collision comes from the original unless the entry says `own`, so walking, aiming and pathfinding do not change.
    - Lights, flames and other attachment points stay where the original has them.
-   - Nanite is allowed. Doors, containers and items count as static meshes; anything skinned or animated does not.
+   - Doors, containers and items count as static meshes; anything skinned or animated does not.
 
 Later versions: people, creatures and clothing (needs a skeleton contract), animated objects, icons, sounds, terrain.
 
+### Files
+- **Textures: DDS**, BC7, with a full mip chain. Normal maps may be BC5. Width and height are powers of two, at most 4096.
+  Base colour is sRGB; the others are linear. Normal maps follow glTF (green points up). ORM is occlusion in red,
+  roughness in green, metallic in blue, also as in glTF. Older Macs without BC7 support are not a target.
+- **Meshes: glTF 2.0 binary (`.glb`)**, in metres and with glTF's axes. One original unit is 0.0132 m, and the original's
+  (x, y, z) becomes glTF's (x, z, -y), which is what Blender writes when the model is made in the original's axes.
+- A `.glb` holds geometry only: positions, normals, tangents, one or two UV sets and optional vertex colour. Each of its
+  materials is matched by name to `materials` in the manifest. Images and materials inside the file are ignored.
+- `lods` runs from nearest to farthest. Meshes over 5,000 triangles need at least two more levels; the pack builder makes
+  them. Starting budget: 50,000 triangles for an ordinary object, to be set by the proof below.
+
 ### Materials
-Packs use the engine's own master materials and only set their parameters. New materials bring their own shaders,
-which is the hardest part to keep working from a separate project, so version 1 has none. The engine must therefore
-offer a small stable set: opaque, masked, translucent, foliage, glow. Their parameter names are part of this contract.
+Packs choose from the engine's own materials and only set their parameters, so they contain no shaders. The set to
+offer: `opaque`, `masked`, `translucent`, `foliage`, `glow`. These names and their parameters are part of this contract.
 
 ### Order and switching
 - Each pack can be switched on or off, and ordered. Anything without a replacement falls back to the original.
@@ -89,16 +109,15 @@ New work only. An upscaled or retouched original still holds the original's art,
 may be looked at for reference. The leak gate (docs/architecture.md §5) checks every pack.
 
 ## The art project (separate repository)
-- An Unreal project on the same engine version, with the shared master materials and one plugin per pack.
+- Source art (Blender files, full-size images), one folder per pack. No Unreal project is needed.
 - A work list made on the artist's own machine from their own game: which textures and models are used most, their sizes
   and bounds. The list is not committed.
-- A pack builder (cook, containers, manifest), a checker (paths exist, bounds, material parameters, provenance, leak
-  gate), and an in-game switch between original and replacement for review.
+- A pack builder (DDS compression, distance versions, manifest, zip) and a checker (paths, formats, bounds, material names,
+  provenance, leak gate). Review happens in the game, with a switch between original and replacement.
 
 ## Order of work
-1. **Proof, before any art.** Package the game itself, then mount a hand-made pack with one new texture and one new
-   Nanite mesh. So far the game runs through the editor program, and cooked packs are meant for a packaged game, so this
-   is the main technical risk.
+1. **Proof, before any art.** Load one 4096 BC7 texture and one mesh of about 50,000 triangles from a hand-made pack, and
+   measure loading time, hitching and memory. The limits above are set from the result.
 2. Fix the material set and its parameter names.
 3. Manifest loading, replacement lookup, and the on/off switch in the engine.
 4. The art project's template, builder and checker. Art can start here.

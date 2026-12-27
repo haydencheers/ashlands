@@ -38,7 +38,7 @@ This order was decided on 2026-12-24: remastered mod assets, our remastered asse
 |---|---|---|
 | DDS (DXT1/3/5) | Transient `UTexture2D` with the same block format | DXT is already a GPU format: the blocks upload as they are, with no recompression. |
 | TGA, uncompressed DDS | Transient `UTexture2D`, BGRA8 | |
-| NIF static geometry | `UStaticMesh` built at runtime from mesh descriptions | No Nanite for original meshes; remastered meshes can use it (§4). |
+| NIF static geometry | `UStaticMesh` built at runtime from mesh descriptions | No Nanite: it can only be built in the editor (§4). |
 | NIF skinned geometry | Runtime skeletal mesh, or our own skinned-mesh component | **Risk:** building `USkeletalMesh` outside the editor is limited. Prototype first. |
 | KF and NIF animation | Our own keyframe sampler driving the pose | **Risk:** runtime `UAnimSequence` creation is editor-only in parts. Our sampler keeps text keys exact. |
 | NIF materials | `UMaterialInstanceDynamic` of our master materials | The master materials are our own content and ship. |
@@ -77,9 +77,9 @@ The cache must never become a way to run the game without the original files.
 
 ## 4. Remaster archives
 
-- **Format.** Cooked Unreal content in pak/IoStore containers, mounted at runtime, plus a manifest. Cooked content gets everything the engine offers (Nanite, virtual textures, proper PBR materials, retargeted skeletons) that runtime-built originals cannot.
-- **Where.** Next to the originals, as new files, never replacing any: `Data Files/Ashlands/<pack>.pak` (plus `.utoc`/`.ucas`) and `<pack>.ashpack.json`. Installing or removing a pack never touches an original file.
-- **The manifest** lists, for each replacement: the original virtual path (`meshes/x/ex_common_house_01.nif`), the Unreal object path inside the pack, the kind (mesh, texture, sound, animation set, ...), and its ledger entry (provenance, reviewer, model and version, as PLAN.md §4 requires). Packs have a priority, so a later pack can replace an earlier one.
+- **Format (changed 28 December 2026).** Portable files the game reads directly: DDS (BC7) textures and glTF meshes, plus a manifest. One pack works on every platform and engine version. The contract is [packs-and-mods.md](packs-and-mods.md), which wins where this section differs. An Unreal-native version may later be added beside a portable file, never instead of it.
+- **Where.** Next to the originals, as new files, never replacing any: a folder per pack, `Data Files/Ashlands/Packs/<pack id>/`, with its `pack.json`. Installing or removing a pack never touches an original file.
+- **The manifest** lists, for each replacement: the original virtual path (`meshes/x/ex_common_house_01.nif`), the replacement file inside the pack, the kind (mesh, texture, sound, animation set, ...), and its ledger entry (provenance, reviewer, model and version, as PLAN.md §4 requires). Packs have a priority, so a later pack can replace an earlier one.
 - **Granularity.** One original path at a time. The game stays playable at every stage: anything without a replacement falls back to the original (§3). A remastered mesh normally brings its own textures and materials inside its pack.
 - **Data changes.** Packs replace assets, not records. A remaster that needs a data change (a new scale, a different body part) says so in its manifest; the game applies it on top of the records. Records themselves stay as the masters and plugins define them.
 - **Never original data.** A pack may not contain an original file or anything decoded from one (pixels, vertices, samples). The leak gate checks every pack.
@@ -102,7 +102,7 @@ The first importer predated these rules: it converted originals into Unreal asse
 6. **Sound and voice at runtime.**
 7. **The cache** (§3.2–3.4) once the runtime path is complete, so it caches exactly what the runtime builds. **Deferred 2026-12-24.** Profiling every model showed 5.1 s of 14.2 s going on a tangent solve nothing used and 3.2 s on cooking collision; dropping the solve brought all models to 9.1 s, all terrain from 44 s to 25 s, and the first outdoor load from 5.1 s to 3.2 s. A disk cache (encrypted, gated on the originals) would now save a few seconds a session, so it waits until load times matter again, for example when remaster materials need the real solve.
 8. **Retire the converter. Done 2026-12-25:** the converter, the code that loaded its output and the converted files are deleted (last version: commit 61d7b46). The commandlet only writes our own master materials.
-9. **Remaster archives** (§4): mounting, the manifest, and the override in the VFS. **The leak gate** (§5) is in place before any pack is shared.
+9. **Remaster archives** (§4): loading, the manifest, and the override in the VFS. **The leak gate** (§5) is in place before any pack is shared.
 
 ## 7. Clean-room inputs
 

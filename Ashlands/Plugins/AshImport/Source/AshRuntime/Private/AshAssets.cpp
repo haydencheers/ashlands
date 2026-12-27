@@ -251,7 +251,8 @@ UMaterialInterface* UAshAssetSubsystem::Material(const ash::nif::MeshMaterial& M
 	const FString TexKey = M.baseTexture.empty() ? FString() : AssetsFromUtf8(Data->Files().resolveTexture(M.baseTexture));
 	// Blending on a texture with hard-edged alpha renders as a cut-out: translucent foliage writes no depth, so it
 	// sorts badly and looks see-through (remaster rule, I; docs/importer.md "Materials").
-	const bool bCutout = M.hasAlphaProperty && (M.alphaFlags & kAlphaBlend) && !(M.alphaFlags & kAlphaTest) && !TexKey.IsEmpty() && IsHardAlpha(TexKey);
+	// Not for a see-through material (a ghost: alpha 0.45), which a cut-out would clip away altogether.
+	const bool bCutout = M.hasAlphaProperty && M.alpha > 0.99f && (M.alphaFlags & kAlphaBlend) && !(M.alphaFlags & kAlphaTest) && !TexKey.IsEmpty() && IsHardAlpha(TexKey);
 	const bool bTest = M.hasAlphaProperty && ((M.alphaFlags & kAlphaTest) || bCutout);
 	const bool bBlend = M.hasAlphaProperty && (M.alphaFlags & kAlphaBlend) && !bTest;
 	const FLinearColor Diffuse(M.diffuse[0], M.diffuse[1], M.diffuse[2]);

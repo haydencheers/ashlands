@@ -36,6 +36,7 @@ public:
 	UAshPoseComponent();
 	void Play(UAshClip* Clip, bool bLoop);
 	void Seek(float Seconds);
+	float Rate = 1.f;  // playing speed, until the next Play
 	bool bSilent = false;  // no footstep or other sounds from the clip's keys
 	float GetTime() const { return Time; }
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
@@ -46,6 +47,10 @@ private:
 	UPROPERTY() TObjectPtr<UAshClip> Current;
 	float Time = 0.f;
 	bool bLooping = true;
+	// The pose shown when the clip changed, blended out over Fade seconds so clips do not snap.
+	double NextCry = 0.0;  // platform seconds: idle moans are spaced out
+	TArray<FTransform> FadeFrom;
+	float Fade = 0.f;
 };
 
 namespace AshAnim
@@ -56,6 +61,8 @@ namespace AshAnim
 	ASHRUNTIME_API float Length(const UObject* Clip);
 	ASHRUNTIME_API void Seek(USkinnedMeshComponent* Mesh, float Seconds);
 	ASHRUNTIME_API float Position(const USkinnedMeshComponent* Mesh);
+	// The person in the open conversation: the one actor a menu does not freeze.
+	ASHRUNTIME_API bool Talking(const AActor* A);
 }
 
 // Redresses a person after something was taken from them or given back.

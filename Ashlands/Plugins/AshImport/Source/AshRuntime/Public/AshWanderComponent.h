@@ -55,6 +55,7 @@ public:
 	void AiEscort(AActor* Who, const FVector& Dest);
 	// End: where the following is meant to lead (zero: nowhere); arriving finishes the package.
 	void AiFollow(AActor* Who, float DurationSeconds, const FVector& End = FVector::ZeroVector);
+	FName Leader;  // a follow order given before the one followed was in the world: who to look for
 	bool Follows(const AActor* Who) const { return Package == EPackage::Follow && Other == Who && !bPackageDone; }
 	bool IsPackageDone() const { return bPackageDone; }
 	// GetCurrentAIPackage: 0 wander, 1 travel, 2 escort, 3 follow (I).
@@ -78,6 +79,8 @@ private:
 	bool StartWalk();
 	void Play(UObject* Anim, bool bLoop = true);
 	UObject* PickVariant() const;
+	bool TurnToWatched(float DeltaTime);
+	FVector Settle = FVector::ZeroVector;
 	TOptional<float> GroundBelow(const FVector& At) const;
 	bool TooDeep(float GroundZ) const { return bHasWaterLevel && GroundZ < WaterLevel - MaxWadeDepth; }
 	bool CanWander() const { return WanderDistance > 0.f && Walk && WalkSpeed > 0.f; }

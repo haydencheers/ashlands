@@ -50,6 +50,11 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UObject> IdleTwoHand;
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") bool bCreature = false;
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") float ForwardYawOffset = 90.f;  // as the wander component
+	// Creatures that fly, or swim and cannot walk, move freely instead of following the ground.
+	bool bFlies = false, bSwims = false;
+	UPROPERTY() TObjectPtr<UObject> Peaceful;  // the idle of one without a wander component
+	float WaterLevel = 0.f;
+	float BodyMid = 0.f, BodyTop = 0.f;  // above the actor's origin, at its scale
 
 	// Tuning (remaster rules, I).
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") float SightRange = 1500.f;     // cm: hostile creatures notice the player
@@ -108,6 +113,10 @@ public:
 private:
 	enum class EState : uint8 { Peace, Chase, Windup, Recover, Stagger, Flee, Dead };
 	void BuildStats();
+	bool RespawnDue() const;
+	void ForgetDeath(class UAshReferenceState& RS);
+	void TryReturn();
+	FTransform Placed;  // where the cell put them, for those who come back
 	void Play(UObject* Anim, bool bLoop);
 	void Die();
 	TOptional<float> GroundBelow(const FVector& At) const;
@@ -136,6 +145,14 @@ private:
 	bool bShooting = false;
 	bool TryCast(float Distance);
 	void Retreat(float DeltaTime, const AActor* From);
+	// One step towards the target; false if held where it is.
+	bool Approach(const AActor* T, float DeltaTime);
+	bool MoveFree(const FVector& Goal, float Speed, float DeltaTime);
+	UObject* MoveClip() const;
+	UObject* IdleClip();
+	FVector Heading = FVector::ZeroVector;  // of a flyer or swimmer
+	void SetPace();
+	float Pace = 0.f, PaceRate = 1.f;  // cm/s when fighting, and how fast the run clip plays to match
 	FString Casting;        // the spell being cast (id)
 	float CastIn = 1.f;     // s until another spell may be tried
 	float FledFor = 0.f;

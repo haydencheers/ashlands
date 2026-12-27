@@ -1,0 +1,35 @@
+# D32, D74: a body lies where it fell after a load; after three days those who respawn are back where they were placed
+# (a guard does, Fargoth does not), but not while the player stands there looking.
+8|Ash.Button 0
+12|Ash.Goto -15080 88577 450
+13|Ash.Run EnableRest
+14|Ash.Run PlaceAtPC ~hlaalu guard~ 1 300 0
+15|Ash.Run @fargoth SetPos X -11500
+16|Ash.Run @fargoth SetPos Y -67000
+16.5|Ash.Run @fargoth SetHealth 0
+17|Ash.Run @hlaalu_guard SetHealth 0
+17.5|Ash.Open hlaalu guard
+17.7|Ash.TakeAll
+18|Ash.Who fargoth
+19|Ash.Save zz_bodies
+20|Ash.Load zz_bodies
+26|Ash.Who fargoth
+27|Ash.Run EnableRest
+28|Ash.Service Rest
+29|Ash.Pick 23
+30|Ash.Pick 23
+31|Ash.Pick 23
+32|Ash.Pick 23
+33|Ash.Done
+# three days on: away from the body, with the back to it
+36|Ash.Goto -20500 88577 450
+36.5|Ash.Look 0 180
+42|Ash.Who fargoth
+44|quit
+expect: Loading zz_bodies
+expect: Rested
+expect: hlaalu guard is back
+expect: hlaalu guard is dressed without nothing
+forbid: fargoth is back
+# where he fell (SetPos in original units), not where he was placed
+expect: fargoth is at V\(X=-1\d+\.\d+, Y=88440

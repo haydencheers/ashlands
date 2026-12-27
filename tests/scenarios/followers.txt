@@ -1,0 +1,7 @@
+# D78: an outlaw's crew (a follow package in their record) fights beside them.
+8|Ash.Button 0
+12|Ash.Goto -72250 59300 400
+20|Ash.Run @velfred StartCombat player
+24|quit
+expect: fights AshPlayerCharacter.*weapon steel battle axe
+expect: fights AshPlayerCharacter.*weapon imperial broadsword

@@ -65,3 +65,7 @@ The first entries were written the same morning, some hours after the work, from
   against the game's data. A second site, Almar's Guides, contradicted the data and was not used.
 - **Checked:** 193 format tests; the checker finds nothing wrong and nothing uncovered; the lead compared 14 quests with the game's text.
   12 entries are marked unsure. Nothing has been seen in play.
+
+### Correction: quest targets
+- The entry above says the lead compared 14 quests with the game's text. It was 12, plus one whose targets were read afterwards
+  (TR_dbHunt).

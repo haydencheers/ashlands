@@ -1,0 +1,117 @@
+# The start of a new game, with the game's own scripts doing all of it.
+
+# The CharGen script says DisablePlayerControls; the guard who walks the player out gives them back.
+case: opening-holds-the-player
+cell: new game
+pace: real
+known: the player can walk about before the opening scripts allow it: controls are not taken at the start
+known-at: controls == 0 .*\| 1$
+wait controls == 0 within 2
+wait box == 1 within 60
+expect controls == 0
+
+case: new-game-to-the-street
+tags: quick
+cell: new game
+pace: real
+expect cell == Imperial Prison Ship
+expect may-fight == 0
+expect may-open-inventory == 0
+wait chargen-menu != 0 within 60
+do Ash.ChargenOk Tester
+expect name == Tester
+wait box == 1 within 60
+answer 0
+wait controls == 1 within 60
+place 60 -100 220
+wait box == 1 within 5
+answer 0
+expect menu == 0
+do Ash.Activate any 400
+travelled
+expect indoors == 0
+expect away -8482 -73627 < 300
+do Ash.Face chargen dock guard 90
+wait controls == 0 within 60
+wait chargen-menu != 0 within 60
+do Ash.ChargenOk
+wait controls == 1 within 60
+place -9930 -72440 150
+pause 1
+do Ash.Activate any 500
+travelled
+expect cell == Seyda Neen, Census and Excise Office
+expect lock #172860 == 100
+do Ash.Face chargen class 100
+wait chargen-menu != 0 within 60
+do Ash.ChargenOk
+wait chargen-menu != 0 within 60
+do Ash.ChargenOk
+wait chargen-menu != 0 within 60
+do Ash.ChargenOk
+wait box == 1 within 60
+answer 0
+wait box == 1 within 60
+answer 0
+wait box == 1 within 60
+answer 0
+wait here chargen statssheet == 1 within 60
+do Ash.Face chargen statssheet 90
+press E
+do Ash.TakeBook
+wait item chargen statssheet == 1 within 3
+wait box == 1 within 60
+answer 0
+wait box == 1 within 60
+answer 0
+expect may-open-inventory == 1
+do Ash.Face chargen door guard 120
+wait lock #172860 == 0 within 60
+expect may-fight == 1
+# through the hall and the stores to the yard
+place 258 300 200
+face #172860
+press E
+wait door-open #172860 == 1 within 3
+place 780 850 200
+do Ash.Activate any 300
+travelled
+expect indoors == 0
+expect away -11056 -72286 < 300
+do Ash.Face chargen barrel fatigue 120
+wait box == 1 within 10
+answer 0
+press E
+do Ash.Take ring_keley
+wait item ring_keley == 1 within 3
+do Ash.Inventory
+wait box == 1 within 10
+answer 0
+wait box == 1 within 10
+answer 0
+wait box == 1 within 10
+answer 0
+expect menu == 0
+place -10659 -71990 200
+do Ash.Activate any 300
+travelled
+# the captain; his answer on Morrowind brings up the duties
+wait box == 1 within 10
+answer 0
+do Ash.Talk chargen captain
+wait speaker == chargen captain within 5
+expect item chargen statssheet == 0
+ask morrowind
+ask duties
+expect journal A1_1_FindSpymaster == 1
+expect item bk_a1_1_caiuspackage == 1
+expect gold == 87
+do Ash.Goodbye
+place 1184 -690 200
+do Ash.Activate any 300
+travelled
+expect indoors == 0
+expect away -10199 -71534 < 300
+expect global chargenstate == -1
+expect journal A1_1_FindSpymaster == 1
+expect name == Tester

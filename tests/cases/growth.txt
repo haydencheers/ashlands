@@ -1,0 +1,54 @@
+# Skills and levels (spec/rules.md 5 and 7). The character is a Dark Elf Warrior: Long Blade is a major skill, 40.
+
+# A rise counts 1.5 for a major skill and 10 make a level: six rises are not enough, seven are. The level is taken on
+# waking. Seven rises of its skills are worth 3 on Strength, and Luck always gets 1.
+case: skills-make-a-level
+tags: quick
+cell: Vivec, Arena Pit
+expect level == 1
+expect skill long blade == 40
+let str = attribute strength
+let end = attribute endurance
+let luck = attribute luck
+let life = max-health
+do Ash.Skill 5 6
+expect skill long blade == 46
+expect can-level == 0
+do Ash.Skill 5 1
+expect skill long blade == 47
+expect can-level == 1
+expect level == 1
+run PlaceAtPC active_de_bedroll 1 100 0
+wait here active_de_bedroll == 1 within 3
+face active_de_bedroll
+press E
+wait service == 1 within 3
+pick 1 hour
+wait box == 1 within 10
+answer 0
+wait box == 1 within 5
+answer 0
+wait box == 1 within 5
+answer 0
+wait level == 2 within 5
+expect can-level == 0
+expect attribute strength == $str + 3
+expect max-health > $life
+do Ash.Done
+expect menu == 0
+
+# Blows that land train the weapon's skill, a point of use each (SKIL 5), and nothing else.
+case: blows-train-the-skill
+cell: Vivec, Arena Pit
+run Player->AddItem "iron longsword" 1
+do Ash.UseItem iron longsword
+run PlaceAtPC guar 1 200 0
+wait here guar == 1 within 5
+press F
+wait weapon-ready == 1 within 3
+expect skill-progress long blade == 0
+let axe = skill-progress axe
+until skill-progress long blade > 0 do face guar then Ash.Attack 0.2 every 1.2 within 30
+expect skill-progress long blade == 1
+expect skill-progress axe == $axe
+expect health guar < 38

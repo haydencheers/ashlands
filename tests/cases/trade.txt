@@ -1,0 +1,51 @@
+# Buying and selling (spec/rules.md 7.2). The expected price is worked out here from the rule and the data: the player is
+# the default Dark Elf Warrior (Mercantile 5, Personality 30, Luck 40), Arrille has Mercantile 20, Personality 83, Luck 40.
+
+case: buy-and-sell
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+run Player->AddItem "gold_001" 1000
+run Player->AddItem "iron longsword" 1
+expect gold == 1000
+do Ash.Talk arrille
+expect speaker == arrille
+let d = disposition arrille
+calc edge = ((0.7 * 5 + 0.2 * 30 + 0.1 * 40) - (0.7 * 20 + 0.2 * 83 + 0.1 * 40)) / 100
+calc margin = 2 ^ (0 - (1.5 * $edge + 0.5 * ($d - 50) / 50))
+let worth = item-value iron longsword
+do Ash.Service barter
+expect service == 1
+expect skill mercantile == 5
+expect attribute personality == 30
+expect attribute luck == 40
+# selling: the rule's price, one sword fewer, the merchant has it
+expect price right Iron Longsword == max(1, floor($worth / (1 + 1.5 * $margin)))
+let get = price right Iron Longsword
+let had = item iron longsword of arrille
+pick right Iron Longsword
+expect gold == 1000 + $get
+expect item iron longsword == 0
+expect item iron longsword of arrille == $had + 1
+# buying it back: the rule's price, and never less than it was sold for
+expect price left Iron Longsword == ceil($worth * (1 + 0.25 * $margin))
+let cost = price left Iron Longsword
+expect price left Iron Longsword >= $worth
+pick left Iron Longsword
+expect gold == 1000 + $get - $cost
+expect item iron longsword == 1
+do Ash.Done
+do Ash.Goodbye
+expect menu == 0
+
+case: too-poor-to-buy
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+do Ash.Talk arrille
+do Ash.Service barter
+expect service == 1
+let stacks = stacks
+# the list has something in it, and nothing on it can be had for nothing
+expect rows > 5
+do Ash.Pick 1
+expect gold == 0
+expect stacks == $stacks

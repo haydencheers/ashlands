@@ -1,0 +1,68 @@
+# Doors within a place and between places.
+
+# Out of the tradehouse to where its door leads (-12415 -70046 in the data), and in again.
+case: out-and-in-again
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+run Player->AddItem "gold_001" 7
+place -272 40 150
+pause 0.5
+face #331479
+press E
+travelled
+expect indoors == 0
+expect away -12415 -70046 < 300
+expect cell ~ Seyda Neen
+expect gold == 7
+wait on-ground == 1 within 5
+do Ash.Activate any 400
+travelled
+expect cell == Seyda Neen, Arrille's Tradehouse
+expect here arrille == 1
+expect gold == 7
+
+case: swinging-door
+tags: quick
+cell: Balmora, Drarayne Thelas' House
+expect door-open #378032 == 0
+place 330 0 10
+pause 0.5
+face #378032
+press E
+wait door-open #378032 == 1 within 3
+pause 1.5
+face #378032
+press E
+wait door-open #378032 == 0 within 3
+
+# The front door of the census office is locked at 100: it does not let the player through.
+case: locked-door-stays-shut
+tags: quick
+cell: Seyda Neen, Census and Excise Office
+expect lock #119513 == 100
+place -120 -145 210
+pause 0.5
+face #119513
+press E
+hold cell == Seyda Neen, Census and Excise Office for 3
+expect lock #119513 == 100
+
+# Hasphat's door is locked at 90; with his key one press unlocks it and the next opens it.
+case: key-opens-the-lock
+tags: quick
+cell: Balmora, Guild of Fighters
+expect lock #56718 == 90
+do Ash.Face hasphat antabolis 100
+place 800 470 -370
+pause 0.5
+face #56718
+press E
+hold door-open #56718 == 0 for 2
+expect lock #56718 == 90
+run Player->AddItem "key_hasphat_antabolis" 1
+face #56718
+press E
+wait lock #56718 == 0 within 2
+press E
+wait door-open #56718 == 1 within 3
+expect item key_hasphat_antabolis == 1

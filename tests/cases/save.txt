@@ -1,0 +1,88 @@
+# Saving and loading.
+
+case: save-keeps-the-game
+tags: quick
+cell: Balmora, Drarayne Thelas' House
+run Player->AddItem "gold_001" 123
+run Player->AddItem "iron longsword" 1
+do Ash.UseItem iron longsword
+do Ash.Learn hearth heal
+run Journal FG_RatHunt 10
+do Ash.Hurt player 20
+do Ash.Bounty 15
+do Ash.Hurt rat_cave_fgrh 999
+wait dead #477475 == 1 within 5
+expect deaths rat_cave_fgrh == 1
+place 330 0 10
+pause 1
+face #378032
+press E
+wait door-open #378032 == 1 within 3
+pause 1.5
+let life = health
+expect health < 31
+let x = x
+let y = y
+let hour = hours
+do Ash.Save one
+# go on and change everything
+run Player->RemoveItem "gold_001" 100
+run Player->AddItem "p_restore_health_s" 1
+run Journal FG_RatHunt 50
+do Ash.Hurt player 20
+do Ash.Bounty 900
+do Ash.DropItem iron longsword
+place 100 -200 10
+pause 30
+do Ash.Load one
+travelled
+expect cell == Balmora, Drarayne Thelas' House
+expect gold == 123
+expect item iron longsword == 1
+expect worn iron longsword == 1
+expect here iron longsword == 0
+expect item p_restore_health_s == 0
+expect journal FG_RatHunt == 10
+expect knows hearth heal == 1
+expect health >= $life - 0.1
+expect health <= $life + 0.1
+expect bounty == 15
+expect x >= $x - 30
+expect x <= $x + 30
+expect y >= $y - 30
+expect y <= $y + 30
+expect hours >= $hour - 0.01
+expect hours <= $hour + 0.05
+expect deaths rat_cave_fgrh == 1
+expect dead #477475 == 1
+
+# A door that was opened is still open after loading.
+case: save-keeps-doors-open
+known: a door that was opened by hand is shut again after loading
+known-at: door-open #378032 == 1 .*\| 0$
+tags: quick
+cell: Balmora, Drarayne Thelas' House
+place 330 0 10
+pause 0.5
+face #378032
+press E
+wait door-open #378032 == 1 within 3
+pause 1.5
+do Ash.Save two
+do Ash.Load two
+travelled
+expect door-open #378032 == 1
+
+# What is taken and killed in one place stays so when the player leaves and comes back.
+case: places-remember
+tags: quick
+cell: Balmora, Drarayne Thelas' Storage
+do Ash.Hurt rat_cave_fgrh 999
+wait deaths rat_cave_fgrh == 1 within 5
+go Balmora, Guild of Fighters
+go Balmora, Drarayne Thelas' Storage
+expect here rat_cave_fgrh == 2
+let a = dead #477476
+calc other = 1 - $a
+expect dead #477477 == $other
+expect deaths rat_cave_fgrh == 1

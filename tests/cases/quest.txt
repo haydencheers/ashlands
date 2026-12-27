@@ -1,0 +1,59 @@
+# A quest from being given to being paid, by real conversation: the Fighters Guild's rats (FG_RatHunt 10, 50, 100, 105).
+case: guild-rat-hunt
+tags: quick
+cell: Balmora, Guild of Fighters
+run Player->AddItem "daedric claymore" 1
+do Ash.UseItem daedric claymore
+expect journal FG_RatHunt == 0
+expect rank Fighters Guild == -1
+do Ash.Talk eydis fire-eye
+wait speaker == eydis fire-eye within 5
+ask join the fighters guild
+expect must-choose == 1
+choose 1
+expect rank Fighters Guild == 0
+ask orders
+ask cave rat
+expect journal FG_RatHunt == 10
+expect entries FG_RatHunt == 1
+do Ash.Goodbye
+go Balmora, Drarayne Thelas' House
+do Ash.Talk drarayne thelas
+wait speaker == drarayne thelas within 5
+ask cave rat
+expect journal FG_RatHunt == 50
+expect item key_drarayne_thelas == 1
+# with the rats alive she does not pay
+let gold = gold
+let liking = disposition drarayne thelas
+do Ash.Goodbye
+do Ash.Hurt rat_cave_fgrh 999
+wait deaths rat_cave_fgrh == 1 within 5
+do Ash.Talk drarayne thelas
+wait speaker == drarayne thelas within 5
+ask cave rat
+expect journal FG_RatHunt == 50
+expect gold == $gold
+do Ash.Goodbye
+go Balmora, Drarayne Thelas' Storage
+press F
+wait weapon-ready == 1 within 3
+until dead #477476 == 1 do face #477476 then Ash.Attack 0.8 every 1.3 within 40
+until dead #477477 == 1 do face #477477 then Ash.Attack 0.8 every 1.3 within 40
+expect player-dead == 0
+expect deaths rat_cave_fgrh == 3
+go Balmora, Drarayne Thelas' House
+do Ash.Talk drarayne thelas
+wait speaker == drarayne thelas within 5
+ask cave rat
+expect journal FG_RatHunt == 100
+expect gold == $gold + 100
+expect faction-reputation Fighters Guild == 5
+expect disposition drarayne thelas > $liking
+do Ash.Goodbye
+go Balmora, Guild of Fighters
+do Ash.Talk eydis fire-eye
+wait speaker == eydis fire-eye within 5
+ask cave rat
+expect journal FG_RatHunt == 105
+expect entries FG_RatHunt == 4

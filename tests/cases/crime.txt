@@ -1,0 +1,87 @@
+# Bounties (spec/rules.md 6): theft the value, assault 40, murder 1000; a witness needs alarm 50 (Arrille has 100).
+
+# The silver shortsword on the shop table is Arrille's, 80 gold.
+case: theft-seen
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+expect item-value silver shortsword == 80
+place -60 -20 150
+pause 0.5
+face silver shortsword
+expect focus ~ Silver Shortsword
+press E
+wait item silver shortsword == 1 within 2
+wait bounty == 80 within 5
+
+# The bottles in Fargoth's empty house are his, but nobody sees.
+case: theft-unseen
+tags: quick
+cell: Seyda Neen, Fargoth's House
+face #119722
+place -160 70 -100
+pause 0.5
+face #119722
+expect focus != nothing
+press E
+wait item misc_com_bottle_04 == 1 within 2
+hold bounty == 0 for 3
+
+case: assault-seen
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+do Ash.Face tolvise othralen 120
+pause 0.3
+face tolvise othralen
+press F
+wait weapon-ready == 1 within 3
+expect bounty == 0
+until bounty > 0 do face tolvise othralen then Ash.Attack 0.3 every 1.2 within 15
+expect bounty == 40
+
+# The blow comes from a console command; how a blow of the player's own is reported is assault-seen.
+case: murder-seen
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+expect bounty == 0
+run PlaceAtPC "imperial guard" 1 150 1
+wait here imperial guard == 1 within 3
+do Ash.Face tolvise othralen 120
+pause 0.5
+do Ash.Hurt tolvise othralen 999
+wait dead tolvise othralen == 1 within 5
+expect deaths tolvise othralen == 1
+expect bounty >= 1000
+expect bounty <= 1040
+
+# A guard comes to someone with a bounty; "Pay Gold." is choice 1 of the greeting for guards, "Go to Jail." 2.
+case: arrest-and-fine
+tags: quick
+cell: Vivec, Arena Pit
+run Player->AddItem "gold_001" 150
+do Ash.Bounty 100
+run PlaceAtPC "imperial guard" 1 400 0
+wait speaker == imperial guard within 30
+expect must-choose == 1
+choose 1
+expect bounty == 0
+expect gold == 50
+do Ash.Goodbye
+hold fighting imperial guard == 0 for 3
+
+# Jail is a day for every 100 of the bounty (iDaysinPrisonMod), 2 for 150.
+case: arrest-and-jail
+tags: quick
+cell: Vivec, Arena Pit
+run Player->AddItem "gold_001" 150
+do Ash.Bounty 150
+let before = hours
+run PlaceAtPC "imperial guard" 1 400 0
+wait speaker == imperial guard within 30
+expect must-choose == 1
+choose 2
+wait bounty == 0 within 10
+do Ash.Goodbye
+wait menu == 0 within 10
+expect hours >= $before + 48
+expect hours <= $before + 49
+expect gold == 150

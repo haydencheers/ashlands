@@ -1,0 +1,64 @@
+# Using, wearing, dropping and taking things.
+
+# A Standard Restore Health Potion: 10 points a second for 5 seconds (ALCH p_restore_health_s), so 50 in all.
+case: potion-heals-and-is-used-up
+tags: quick
+cell: Seyda Neen, Fargoth's House
+run Player->AddItem "p_restore_health_s" 2
+do Ash.Hurt player 45
+expect health >= 5
+expect health <= 5.3
+do Ash.UseItem p_restore_health_s
+expect item p_restore_health_s == 1
+pause 2
+expect health >= 20
+expect health <= 35
+wait health == 50 within 5
+
+case: wear-and-take-off
+tags: quick
+cell: Seyda Neen, Fargoth's House
+run Player->AddItem "iron longsword" 1
+run Player->AddItem "iron_cuirass" 1
+expect worn iron longsword == 0
+expect weapon != iron longsword
+let bare = armour
+do Ash.UseItem iron longsword
+expect worn iron longsword == 1
+expect weapon == iron longsword
+do Ash.UseItem iron_cuirass
+expect worn iron_cuirass == 1
+expect armour > $bare
+do Ash.UseItem iron_cuirass
+expect worn iron_cuirass == 0
+expect armour == $bare
+expect item iron_cuirass == 1
+expect item iron longsword == 1
+
+# The one dropped lies here, can be looked at, and comes back. It is the player's own: taking it is no theft.
+case: drop-and-pick-up
+tags: quick
+cell: Seyda Neen, Fargoth's House
+run Player->AddItem "iron dagger" 2
+expect here iron dagger == 0
+do Ash.DropItem iron dagger
+expect item iron dagger == 1
+wait here iron dagger == 1 within 2
+pause 1
+face iron dagger
+expect focus ~ Iron Dagger
+press E
+wait item iron dagger == 2 within 2
+expect here iron dagger == 0
+expect bounty == 0
+
+case: worn-thing-dropped-is-not-worn
+tags: quick
+cell: Seyda Neen, Fargoth's House
+run Player->AddItem "iron longsword" 1
+do Ash.UseItem iron longsword
+expect worn iron longsword == 1
+do Ash.DropItem iron longsword
+expect item iron longsword == 0
+expect worn iron longsword == 0
+expect weapon != iron longsword

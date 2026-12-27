@@ -1,0 +1,95 @@
+# Paid travel, and rest.
+
+# Darvame Hleran's silt strider from Seyda Neen to Balmora (NPC_ DODT). Distance / fTravelMult gold, put through the
+# price rule (spec/rules.md 7.2), and distance / fTravelTimeMult hours.
+case: silt-strider-to-balmora
+tags: quick
+cell: outdoors
+run Player->AddItem "gold_001" 500
+do Ash.Talk darvame hleran
+wait speaker == darvame hleran within 10
+do Ash.Service travel
+expect service == 1
+# the way over the ground in original units; whether part of a coin counts is not in our rules, so either is right
+let d = disposition darvame hleran
+let way = away -21319 -18232
+let settle = gmst fTravelMult
+calc edge = ((0.7 * 5 + 0.2 * 30 + 0.1 * 40) - (0.7 * 30 + 0.2 * 40 + 0.1 * 40)) / 100
+calc margin = 2 ^ (0 - (1.5 * $edge + 0.5 * ($d - 50) / 50))
+calc base = $way / 1.32 / $settle
+expect price Balmora >= ceil(floor($base) * (1 + 0.25 * $margin))
+expect price Balmora <= ceil(ceil($base) * (1 + 0.25 * $margin))
+let cost = price Balmora
+let before = hours
+pick Balmora
+travelled
+expect cell ~ Balmora
+expect gold == 500 - $cost
+calc ride = $way / 1.32 / 16000
+expect hours >= $before + floor($ride)
+expect hours <= $before + ceil($ride) + 0.1
+wait on-ground == 1 within 10
+
+# Too poor: the row cannot be chosen, and nobody goes anywhere.
+case: no-gold-no-ride
+cell: outdoors
+do Ash.Talk darvame hleran
+wait speaker == darvame hleran within 10
+do Ash.Service travel
+expect price Balmora > 0
+do Ash.Pick 0
+do Ash.Pick 1
+hold cell !~ Balmora for 3
+expect gold == 0
+
+# Eight hours in a bed. A tenth of Endurance in health and 0.15 of Intelligence (fRestMagicMult) in magicka for each.
+case: rest-eight-hours
+tags: quick
+cell: Vivec, Arena Pit
+do Ash.Learn hearth heal
+do Ash.Cast hearth heal
+wait magicka < 30 within 3
+pause 2
+do Ash.Hurt player 45
+let h = hours
+let m = magicka
+let most = max-magicka
+let end = attribute endurance
+let int = attribute intelligence
+run PlaceAtPC active_de_bedroll 1 100 0
+wait here active_de_bedroll == 1 within 3
+face active_de_bedroll
+press E
+wait service == 1 within 3
+pick 8 hours
+expect hours >= $h + 8
+expect hours <= $h + 8.2
+expect health >= min(50, 5 + 8 * 0.1 * $end) - 1
+expect health <= min(50, 5 + 8 * 0.1 * $end) + 1
+expect magicka >= min($most, $m + 8 * 0.15 * $int) - 1
+expect magicka <= min($most, $m + 8 * 0.15 * $int) + 1
+do Ash.Done
+expect menu == 0
+
+# Out of bed one may not sleep here (cell flag 4), only wait: the hours pass and nothing heals.
+case: waiting-heals-nothing
+tags: quick
+cell: Seyda Neen, Fargoth's House
+do Ash.Hurt player 45
+let h = hours
+do Ash.Service rest
+expect service == 1
+pick 8 hours
+expect hours >= $h + 8
+expect hours <= $h + 8.2
+expect health <= 5.3
+expect health > 0
+do Ash.Done
+
+# The clock runs 30 times as fast as the world.
+case: clock-runs
+cell: Seyda Neen, Fargoth's House
+let h = hours
+pause 60
+expect hours >= $h + 0.49
+expect hours <= $h + 0.52

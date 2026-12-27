@@ -1,0 +1,42 @@
+# Fights to the death, with the blows struck by the keys and by the creature itself. The arena pit has room.
+
+# A mudcrab has 15 health and Fight 83 (CREA mudcrab): it comes by itself. An iron longsword does 1-18 a slash.
+case: player-kills-mudcrab
+tags: quick
+cell: Vivec, Arena Pit
+run Player->AddItem "iron longsword" 1
+do Ash.UseItem iron longsword
+run PlaceAtPC mudcrab 1 200 0
+wait here mudcrab == 1 within 5
+expect max-health mudcrab == 15
+expect deaths mudcrab == 0
+wait fighting mudcrab == 1 within 20
+press F
+wait weapon-ready == 1 within 3
+until dead mudcrab == 1 do face mudcrab then Ash.Attack 0.6 every 1.2 within 60
+expect deaths mudcrab == 1
+expect health mudcrab == 0
+expect player-dead == 0
+expect skill-progress long blade > 0
+expect bounty == 0
+# what it carried can be taken: 2 or fewer of the record's random meat
+pause 3
+expect health > 0
+expect dead mudcrab == 1
+
+# An Imperial Guard made to attack kills a new character, who can then try again whole.
+case: player-is-killed-and-returns
+tags: quick
+cell: Vivec, Arena Pit
+run PlaceAtPC "imperial guard" 1 200 0
+wait here imperial guard == 1 within 5
+run @imperial guard: StartCombat Player
+wait health < 50 within 30
+wait player-dead == 1 within 60
+expect health == 0
+wait box == 1 within 15
+answer 0
+travelled
+expect player-dead == 0
+expect health == 50
+expect box == 0

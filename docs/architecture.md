@@ -114,6 +114,8 @@ The clean-room rules in PLAN.md §1.1 still hold, with one controlled exception 
 
 ## 8. Mods (planned, with an open question)
 
+The contract for mods and art packs is drafted in [packs-and-mods.md](packs-and-mods.md).
+
 Agreed on 2026-12-24: plugin loading is planned in, after the game itself is complete (docs/features.md, milestone C1).
 
 - **Classic mods** (`.esp`/`.esm` plus their meshes, textures and sounds) load on top of the three masters, each from its own folder. They are the player's own files: the ownership check does not cover them and nothing about them ships.

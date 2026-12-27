@@ -3306,6 +3306,174 @@
       "15": { "steps": [
         { "targets": [{ "circle": [158000,38000,15000], "done": { "carried": "warhammer_crusher_unique" } }] },
         { "targets": [{ "actor": "lalatia varian" }] } ], "unsure": "the ruin's place comes from another answer, which can be missed" }
-    }
+    },
+
+    "TR_Assassins": {
+      "10, 30": { "targets": [{ "place": "Mournhold, The Winged Guar" }] },
+      "20": { "need": "any", "targets": [{ "actor": "plitinius mero" }, { "place": "Mournhold, The Winged Guar" }] },
+      "40": { "targets": [{ "actor": "bakh gro-sham" }] },
+      "50, 60, 70, 90": { "targets": [{ "actor": "king hlaalu helseth" }] },
+      "80": { "targets": [{ "place": "Mournhold, Royal Palace: Barenziah's Chambers" }] },
+      "85": { "note": "Waiting.", "targets": [] }
+    },
+    "TR_Bamz": {
+      "10, 12, 15, 17": { "targets": [{ "place": "Bamz-Amschend" }] },
+      "50": { "need": "any", "targets": [{ "actor": "fedris hler" }, { "actor": "tienius delitian" }] }
+    },
+    "TR_Blade": {
+      "10, 15": { "targets": [{ "actor": "almalexia" }] },
+      "20, 35, 50": { "targets": [{ "place": "Mournhold" }] },
+      "25": { "steps": [
+        { "targets": [{ "actor": "king hlaalu helseth", "done": { "journal": "TR_Champion", "index": 80 } }] },
+        { "targets": [{ "actor": "karrod", "done": { "carried": "bladepiece_01" } }] },
+        { "targets": [{ "place": "Mournhold" }] } ] },
+      "30": { "steps": [
+        { "targets": [{ "actor": "karrod", "done": { "carried": "bladepiece_01" } }] },
+        { "targets": [{ "place": "Mournhold" }] } ] },
+      "40": { "targets": [{ "actor": "torasa aram" }] },
+      "45": { "note": "A smith; no name is given.", "targets": [{ "place": "Mournhold" }] },
+      "60, 65": { "targets": [{ "actor": "yagak gro-gluk" }] },
+      "70": { "targets": [{ "place": "Bamz-Amschend" }] },
+      "75, 77": { "steps": [
+        { "targets": [{ "place": "Norenen-dur", "done": { "carried": "pyroil_tar_unique" } }] },
+        { "targets": [{ "actor": "dwarven ghost_radac" }] } ] },
+      "80": { "targets": [{ "actor": "almalexia" }] }
+    },
+    "TR_Champion": {
+      "10, 20, 40, 50, 60, 80": { "targets": [{ "actor": "king hlaalu helseth" }] },
+      "30": { "need": "any", "targets": [{ "actor": "king hlaalu helseth" }, { "place": "Mournhold, The Winged Guar" }] },
+      "70": { "targets": [{ "actor": "karrod" }] },
+      "100": { "steps": [
+        { "targets": [{ "actor": "almalexia", "done": { "journal": "TR_SothaSil", "index": 110 } }] },
+        { "targets": [{ "actor": "king hlaalu helseth" }] } ] }
+    },
+    "TR_DBAttack": {
+      "10, 20": { "note": "Any guard.", "targets": [] },
+      "30": { "targets": [{ "actor": "apelles matius" }] },
+      "50": { "targets": [{ "actor": "asciene rane" }] },
+      "60": { "note": "A royal guard.", "targets": [{ "place": "Mournhold" }] }
+    },
+    "TR_DBHunt": {
+      "1": { "targets": [{ "place": "Old Mournhold: Manor District" }] },
+      "100": { "targets": [{ "place": "Old Mournhold: Moril Manor, North Building", "done": { "carried": "bk_dbcontract" } }] }
+    },
+    "TR_KillGoblins": {
+      "10": { "targets": [{ "actor": "fedris hler" }] },
+      "20, 30": { "targets": [{ "place": "Mournhold" }] },
+      "40, 50, 57, 58": { "steps": [
+        { "targets": [
+          { "place": "Old Mournhold: Residential Sewers", "done": { "dead": "goblin_warchief1" } },
+          { "place": "Old Mournhold: Residential Sewers", "done": { "dead": "goblin_warchief2" } },
+          { "place": "Old Mournhold: Residential Sewers", "done": { "dead": "armion" } },
+          { "place": "Old Mournhold: Residential Sewers", "done": { "dead": "yarnar" } } ] },
+        { "targets": [{ "actor": "fedris hler" }] } ] }
+    },
+    "TR_MHAttack": {
+      "10, 20, 25, 30": { "targets": [{ "place": "Mournhold, Plaza Brindisi Dorom" }] },
+      "100": { "targets": [{ "actor": "tienius delitian" }] },
+      "105": { "targets": [{ "actor": "fedris hler" }] }
+    },
+    "TR_MazedBand": {
+      "10, 70": { "targets": [{ "actor": "fedris hler" }] },
+      "20, 40, 50, 53, 55": { "steps": [
+        { "targets": [{ "place": "Old Mournhold: Abandoned Crypt", "done": { "carried": "mazed_band" } }] },
+        { "targets": [{ "actor": "fedris hler" }] } ] },
+      "30": { "need": "any", "targets": [{ "actor": "gavas drin" }, { "place": "Old Mournhold: Abandoned Crypt", "done": { "carried": "mazed_band" } }] },
+      "60": { "steps": [
+        { "targets": [{ "actor": "lich_barilzar", "done": { "carried": "mazed_band" } }] },
+        { "targets": [{ "actor": "fedris hler" }] } ] },
+      "80": { "targets": [{ "actor": "gavas drin" }] },
+      "90": { "targets": [{ "actor": "almalexia" }] }
+    },
+    "TR_MissingHand_01": {
+      "1, 10, 20": { "targets": [{ "actor": "salas valor" }] },
+      "90": { "targets": [] }
+    },
+    "TR_MissingHand_02": {
+      "1": { "steps": [
+        { "targets": [{ "place": "Mournhold", "done": [{ "dead": "salas valor" }, { "journal": "TR_MissingHand_02", "index": 10 }] }] },
+        { "targets": [{ "actor": "almalexia" }] } ] },
+      "10": { "steps": [
+        { "targets": [{ "actor": "salas valor", "done": "dead" }] },
+        { "targets": [{ "actor": "almalexia" }] } ] },
+      "90": { "targets": [{ "actor": "almalexia" }] }
+    },
+    "TR_ShowPower": {
+      "10, 20, 60, 70, 95": { "targets": [{ "actor": "almalexia" }] },
+      "30, 40": { "targets": [{ "actor": "meralyn othan" }] },
+      "50": { "targets": [{ "place": "Mournhold, Godsreach" }] },
+      "55": { "targets": [{ "actor": "eno romari" }] },
+      "80": { "targets": [{ "place": "Bamz-Amschend" }] },
+      "90": { "targets": [{ "object": "act_dwe_weather00" }] }
+    },
+    "TR_ShrineDead": {
+      "10, 20, 30, 60": { "targets": [{ "actor": "gavas drin" }] },
+      "40": { "steps": [
+        { "targets": [{ "place": "Old Mournhold: Temple Shrine", "done": [{ "dead": "lich_profane_unique", "count": 5 }, { "dead": "urvel dulni" }] }] },
+        { "targets": [{ "place": "Old Mournhold: Temple Shrine", "done": [{ "journal": "TR_ShrineDead", "index": 60 }, { "dead": "urvel dulni" }] }] },
+        { "targets": [{ "actor": "gavas drin" }] } ] },
+      "50": { "steps": [
+        { "targets": [{ "place": "Old Mournhold: Temple Shrine", "done": [{ "journal": "TR_ShrineDead", "index": 60 }, { "dead": "urvel dulni" }] }] },
+        { "targets": [{ "actor": "gavas drin" }] } ] },
+      "115, 116": { "finishes": true }
+    },
+    "TR_SothaSil": {
+      "10": { "targets": [{ "actor": "almalexia" }] },
+      "20": { "targets": [{ "place": "Sotha Sil" }] },
+      "50": { "targets": [] },
+      "70": { "targets": [{ "actor": "almalexia_warrior" }] },
+      "110": { "finishes": true }
+    },
+    "TR05_People": {
+      "1": { "targets": [{ "place": "Mournhold" }] },
+      "50, 100": { "targets": [{ "actor": "tienius delitian" }] }
+    },
+    "TR05_People_Ravani": { "1": { "targets": [] } },
+    "TR06_Temple": {
+      "1": { "targets": [{ "place": "Mournhold Temple: Reception Area" }] },
+      "50": { "targets": [{ "actor": "tienius delitian" }] }
+    },
+    "TR07_Guard": {
+      "1, 5, 15": { "need": "any", "targets": [
+          { "place": "Mournhold, Royal Palace Throne Room" },
+          { "place": "Mournhold, Royal Palace: Guards' Quarters" },
+          { "place": "Mournhold, Royal Palace: Courtyard" } ] },
+      "10": { "targets": [{ "actor": "aleri aren" }] },
+      "50": { "targets": [{ "actor": "tienius delitian" }] }
+    },
+    "TR08_Hlaalu": {
+      "1": { "steps": [
+        { "targets": [{ "place": "Mournhold, Llethan Manor", "done": { "carried": "bk_alen_note" } }] },
+        { "targets": [{ "actor": "tienius delitian" }] } ] },
+      "50, 60": { "targets": [{ "actor": "tienius delitian" }] },
+      "70": { "steps": [
+        { "targets": [
+          { "place": "Mournhold", "done": [{ "dead": "bedal alen" }, { "journal": "TR08_Hlaalu_Alen", "index": 1 }, { "journal": "TR08_Hlaalu_Alen_A", "index": 1 }] },
+          { "place": "Mournhold", "done": [{ "dead": "forven berano" }, { "journal": "TR08_Hlaalu_Berano", "index": 1 }, { "journal": "TR08_Hlaalu_Berano_A", "index": 1 }] },
+          { "place": "Mournhold", "done": [{ "dead": "hloggar the bloody" }, { "journal": "TR08_Hlaalu_Hloggar", "index": 1 }, { "journal": "TR08_Hlaalu_Hloggar_A", "index": 1 }] } ] },
+        { "targets": [{ "actor": "tienius delitian" }] } ] }
+    },
+    "TR08_Hlaalu_A": { "5": { "targets": [] } },
+    "TR08_Hlaalu_Alen": { "1": { "targets": [] } },
+    "TR08_Hlaalu_Alen_A": { "1, 5": { "targets": [] } },
+    "TR08_Hlaalu_Berano": { "1": { "targets": [] } },
+    "TR08_Hlaalu_Berano_A": { "1, 5": { "targets": [] } },
+    "TR08_Hlaalu_Hloggar": { "1": { "targets": [] } },
+    "TR08_Hlaalu_Hloggar_A": { "1, 5": { "targets": [] } },
+    "TR09_Journalist": {
+      "1, 90": { "targets": [{ "place": "Mournhold" }] },
+      "10": { "targets": [{ "place": "Mournhold, Pawnbroker" }] },
+      "20, 30": { "targets": [{ "place": "Mournhold, Craftsmen's Hall" }] },
+      "40": { "steps": [
+        { "targets": [{ "actor": "trels varis", "done": "dead" }] },
+        { "targets": [{ "actor": "tienius delitian" }] } ] },
+      "50": { "targets": [{ "actor": "trels varis" }] },
+      "60, 70, 80, 95": { "targets": [{ "actor": "tienius delitian" }] }
+    },
+    "TR09_Gee-Pop": { "10, 20": { "targets": [] } },
+    "TR09_Granny": { "10, 20": { "targets": [] } },
+    "TR09_Varis": { "50": { "targets": [] } },
+    "Merc_Calvus": { "1, 10, 11, 20": { "targets": [] } },
+    "Merc_Calvus_Quit": { "1": { "targets": [] } }
   }
 }

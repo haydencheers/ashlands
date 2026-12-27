@@ -1,0 +1,374 @@
+{
+  "format": 1,
+  "note": "Where each journal entry sends the player. Format: docs/quest-targets.md. IDs only, never the game's text. Check with: questcheck check",
+  "quests": {
+
+    "A1_1_FindSpymaster": {
+      "1, 2": { "targets": [{ "place": "Balmora, South Wall Cornerclub" }] },
+      "5": { "targets": [{ "actor": "bacola closcius" }] },
+      "10, 11, 12, 14": { "targets": [{ "actor": "caius cosades" }] },
+      "18, 20, 22": { "note": "Finished in the journal, but it says to come back for orders. The same further down this chain.",
+        "targets": [{ "actor": "caius cosades", "done": { "journal": "A1_2_AntabolisInformant", "index": 1 } }] }
+    },
+    "A1_2_AntabolisInformant": {
+      "1": { "targets": [{ "actor": "hasphat antabolis" }] },
+      "5": { "steps": [
+        { "targets": [{ "object": "misc_dwrv_ark_cube00", "done": "carried" }] },
+        { "targets": [{ "actor": "hasphat antabolis" }] } ] },
+      "7, 10": { "targets": [{ "actor": "hasphat antabolis" }] },
+      "15": { "targets": [{ "actor": "caius cosades" }] },
+      "20": { "targets": [{ "actor": "caius cosades", "done": { "journal": "A1_4_MuzgobInformant", "index": 1 } }] },
+      "25": { "targets": [
+        { "actor": "caius cosades", "done": { "journal": "A1_4_MuzgobInformant", "index": 1 } },
+        { "place": "Arkngthand", "done": "entered" } ],
+        "unsure": "an optional return to the ruin; showing it at all is a matter of taste" }
+    },
+    "A1_4_MuzgobInformant": {
+      "1": { "targets": [{ "actor": "sharn gra-muzgob" }] },
+      "10, 12": { "steps": [
+        { "targets": [{ "object": "misc_skull_llevule", "done": "carried" }] },
+        { "targets": [{ "actor": "sharn gra-muzgob" }] } ] },
+      "15": { "targets": [{ "actor": "sharn gra-muzgob" }] },
+      "20": { "targets": [{ "actor": "caius cosades" }] },
+      "25, 30, 55": { "targets": [{ "actor": "caius cosades", "done": { "journal": "A1_V_VivecInformants", "index": 1 } }] }
+    },
+    "A1_V_VivecInformants": {
+      "1": { "steps": [
+        { "targets": [
+          { "place": "Vivec, St. Olms", "done": [
+            { "journal": "A1_6_AddhiranirrInformant", "index": 45, "below": 53 }, { "journal": "A1_6_AddhiranirrInformant", "index": 60 } ] },
+          { "actor": "huleeya", "done": { "journal": "A1_7HuleeyaInformant", "index": 50 } },
+          { "actor": "mehra milo", "done": { "journal": "A1_10_MehraMilo", "index": 50 } } ] },
+        { "note": "She asks for the book, and says to try booksellers.",
+          "targets": [{ "place": "Vivec", "done": { "carried": "bk_progressoftruth" } }] },
+        { "targets": [{ "actor": "caius cosades" }] } ],
+        "unsure": "the book: only 'local booksellers' is said, so the city is marked, not the shop that has it" },
+      "50, 55": { "targets": [{ "actor": "caius cosades", "done": { "journal": "A1_11_ZainsubaniInformant", "index": 1 } }] }
+    },
+    "A1_6_AddhiranirrInformant": {
+      "5, 10": { "targets": [{ "actor": "addhiranirr" }] },
+      "12": { "steps": [
+        { "targets": [{ "place": "Vivec, St. Olms", "done": { "dead": "duvianus platorius" } }] },
+        { "targets": [{ "actor": "addhiranirr" }] } ] },
+      "15, 30, 53, 56": { "targets": [{ "actor": "addhiranirr" }] }
+    },
+    "A1_7HuleeyaInformant": {
+      "1": { "targets": [{ "actor": "huleeya" }] },
+      "2": { "steps": [
+        { "targets": [
+          { "actor": "favel gobor", "done": "dead" },
+          { "actor": "urven davor", "done": "dead" },
+          { "actor": "ethys savil", "done": "dead" } ] },
+        { "targets": [{ "actor": "huleeya" }] } ] },
+      "15": { "targets": [{ "actor": "huleeya" }] },
+      "18": { "targets": [{ "place": "Vivec, Jobasha's Rare Books" }] },
+      "20": { "targets": [{ "actor": "huleeya" }] }
+    },
+    "A1_10_MehraMilo": {
+      "10, 20, 30, 40": { "targets": [{ "actor": "mehra milo" }] }
+    },
+    "A1_11_ZainsubaniInformant": {
+      "1": { "steps": [
+        { "targets": [{ "place": "Ald-ruhn", "done": { "spoken": "hassour zainsubani" } }] },
+        { "targets": [{ "actor": "hassour zainsubani" }] } ] },
+      "10, 20": { "steps": [
+        { "note": "Any of the three books he accepts.",
+          "targets": [{ "place": "Ald-ruhn", "done": [
+            { "carried": "bk_ashland_hymns" }, { "carried": "bk_words_of_the_wind" }, { "carried": "bk_five_far_stars" } ] }] },
+        { "targets": [{ "actor": "hassour zainsubani" }] } ] },
+      "31, 32, 33, 34, 35": { "targets": [{ "actor": "hassour zainsubani" }] },
+      "50": { "targets": [{ "actor": "caius cosades", "done": { "journal": "A2_1_MeetSulMatuul", "index": 1 } }] }
+    },
+    "A1_11_ZainsubaniGift": { "1": { "finishes": true } },
+    "A1_SleeperDreamer02": {
+      "1": { "steps": [
+        { "targets": [{ "actor": "dreamer_talker02", "done": "dead" }] },
+        { "targets": [{ "actor": "gindrala hleran" }] } ] }
+    },
+    "A1_Dreams": {
+      "1, 5, 10": { "targets": [] },
+      "15": { "finishes": true }
+    },
+    "A1_SleepersAwake": {
+      "note": "Nobody says where the cultists are, and entry 3 does not say to tell anyone.",
+      "1, 3, 5, 7": { "targets": [] }
+    },
+    "A1_Sleepers_Alvura": { "1": { "finishes": true } },
+    "A1_Sleepers_Assi": { "1": { "finishes": true } },
+    "A1_Sleepers_Daynasa": { "1": { "finishes": true } },
+    "A1_Sleepers_Dralas": { "1": { "finishes": true } },
+    "A1_Sleepers_Drarayne": { "1": { "finishes": true } },
+    "A1_Sleepers_Dravasa": { "1": { "finishes": true } },
+    "A1_Sleepers_Endris": { "1": { "finishes": true } },
+    "A1_Sleepers_Eralane": { "1": { "finishes": true } },
+    "A1_Sleepers_Llandras": { "1": { "finishes": true } },
+    "A1_Sleepers_Neldris": { "1": { "finishes": true } },
+    "A1_Sleepers_Nelmil": { "1": { "finishes": true } },
+    "A1_Sleepers_Rararyn": { "1": { "finishes": true } },
+    "A1_Sleepers_Relur": { "1": { "finishes": true } },
+    "A1_Sleepers_Vireveri": { "1": { "finishes": true } },
+    "A1_Sleepers_Vivyne": { "1": { "finishes": true } },
+
+    "blades_elone": { "1": { "note": "Advice: hearing it is all there is. The same for the others.", "finishes": true } },
+    "blades_gildan": { "1": { "finishes": true } },
+    "blades_nine_toes": { "1": { "finishes": true } },
+    "blades_rithleen": { "1": { "finishes": true } },
+    "blades_sjorvar": { "1": { "finishes": true } },
+    "blades_surane": { "1": { "finishes": true } },
+    "blades_tyermaillin": { "1": { "finishes": true } },
+    "blades_elone2": { "1": { "targets": [{ "actor": "elone", "done": "spoken" }], "finishes": true } },
+    "blades_gildan2": { "1": { "targets": [{ "actor": "gildan", "done": "spoken" }], "finishes": true } },
+    "blades_nine_toes2": { "1": { "targets": [{ "actor": "nine_toes", "done": "spoken" }], "finishes": true } },
+    "blades_rithleen2": { "1": { "targets": [{ "actor": "rithleen", "done": "spoken" }], "finishes": true } },
+    "blades_sjorvar2": { "1": { "targets": [{ "actor": "sjorvar horse-mouth", "done": "spoken" }], "finishes": true,
+      "unsure": "no directions are given, only a town he lives west of; marked like the other six" } },
+    "blades_surane2": { "1": { "targets": [{ "actor": "surane leoriane", "done": "spoken" }], "finishes": true } },
+    "blades_tyermaillin2": { "1": { "targets": [{ "actor": "tyermaillin", "done": "spoken" }], "finishes": true } },
+
+    "FG_RatHunt": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "drarayne thelas", "done": "dead" }] },
+        { "targets": [{ "actor": "eydis fire-eye" }] } ] },
+      "50": { "steps": [
+        { "targets": [{ "actor": "rat_cave_fgrh", "done": [{ "dead": "rat_cave_fgrh", "count": 3 }, { "dead": "drarayne thelas" }] }] },
+        { "targets": [{ "actor": "drarayne thelas", "done": "dead" }] },
+        { "targets": [{ "actor": "eydis fire-eye" }] } ] },
+      "100": { "targets": [{ "actor": "eydis fire-eye" }] }
+    },
+    "FG_Egg_Poachers": {
+      "1, 10": { "steps": [
+        { "targets": [{ "actor": "sevilo othan", "done": "dead" }, { "actor": "daynila valas", "done": "dead" }] },
+        { "targets": [{ "actor": "eydis fire-eye" }] } ] }
+    },
+    "FG_Telvanni_agents": {
+      "1": { "steps": [
+        { "targets": [
+          { "actor": "alynu aralen", "done": "dead" },
+          { "actor": "sathasa nerothren", "done": "dead" },
+          { "actor": "fothyna herothran", "done": "dead" },
+          { "actor": "alveleg", "done": "dead" } ] },
+        { "targets": [{ "actor": "eydis fire-eye" }] } ] }
+    },
+    "FG_Sottilde": {
+      "10, 30": { "steps": [
+        { "targets": [{ "actor": "sottilde", "done": { "carried": "bk_sottildescodebook" } }] },
+        { "targets": [{ "actor": "eydis fire-eye" }] } ] },
+      "50": { "targets": [{ "actor": "eydis fire-eye" }] }
+    },
+    "FG_DeseleDebt": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "helviane desele", "done": "dead" }] },
+        { "targets": [{ "actor": "eydis fire-eye" }] } ] },
+      "30": { "note": "Collect the money or pay it yourself.", "steps": [
+        { "need": "any", "targets": [{ "actor": "helviane desele", "done": "dead" }, { "actor": "eydis fire-eye" }] },
+        { "targets": [{ "actor": "eydis fire-eye" }] } ] },
+      "70": { "targets": [{ "actor": "eydis fire-eye" }] }
+    },
+    "FG_OrcBounty": {
+      "10": { "note": "She lives somewhere in town; the townspeople know roughly where.", "steps": [
+        { "targets": [{ "place": "Balmora", "done": { "dead": "dura gra-bol" } }] },
+        { "targets": [{ "actor": "eydis fire-eye" }] } ] }
+    },
+    "FG_AlofsFarm": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "alof the easterner", "done": "dead" }] },
+        { "targets": [{ "actor": "eydis fire-eye" }] } ] },
+      "15": { "note": "Search around the farm. The circle is centred on it and reaches the ruin.", "steps": [
+        { "targets": [{ "circle": [17100, -34200, 20000], "done": { "dead": "burub gra-bamog" } }] },
+        { "targets": [{ "actor": "eydis fire-eye" }] } ] },
+      "30": { "steps": [
+        { "targets": [{ "actor": "burub gra-bamog", "done": "dead" }] },
+        { "need": "any", "targets": [{ "actor": "alof the easterner" }, { "actor": "eydis fire-eye" }] } ] },
+      "50": { "targets": [{ "actor": "eydis fire-eye" }] }
+    },
+    "FG_VerethiGang": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "dovres verethi", "done": "dead" }] },
+        { "targets": [{ "actor": "eydis fire-eye" }] } ] }
+    },
+    "FG_HungerLoose": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "hunger_fghl", "done": "dead" }] },
+        { "targets": [{ "actor": "eydis fire-eye" }] } ] }
+    },
+
+    "FG_DebtOrc": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "nar gro-shagramph", "done": { "carried": "juicedaw ring" } }] },
+        { "targets": [{ "actor": "lorbumol gro-aglakh" }] } ] },
+      "50": { "targets": [{ "actor": "lorbumol gro-aglakh" }] }
+    },
+    "FG_TongueToad": {
+      "10, 50": { "steps": [
+        { "targets": [{ "actor": "tongue_toad", "done": "dead" }] },
+        { "targets": [{ "actor": "lorbumol gro-aglakh" }] } ] },
+      "70": { "targets": [{ "actor": "lorbumol gro-aglakh" }] }
+    },
+    "FG_KhajiitBounty": {
+      "10, 60": { "steps": [
+        { "targets": [{ "place": "Vivec, St. Olms", "done": { "dead": "dro'sakhar" } }] },
+        { "targets": [{ "actor": "lorbumol gro-aglakh" }] } ],
+        "unsure": "the entry says only the city; the canton is what the steward guesses when he gives the job" },
+      "30": { "steps": [
+        { "targets": [{ "actor": "dro'sakhar", "done": "dead" }] },
+        { "targets": [{ "actor": "lorbumol gro-aglakh" }] } ] }
+    },
+    "FG_DebtStoine": {
+      "5": { "targets": [{ "actor": "lorbumol gro-aglakh" }] },
+      "10": { "steps": [
+        { "targets": [{ "actor": "lirielle stoine", "done": "dead" }] },
+        { "targets": [{ "actor": "lorbumol gro-aglakh" }] } ] },
+      "30, 50": { "steps": [
+        { "note": "Her brother's treasure hunt, or any other way to 2000 gold.",
+          "targets": [{ "place": "Mallapi", "done": { "carried": "gold_001", "count": 2000 } }] },
+        { "targets": [{ "actor": "lorbumol gro-aglakh" }] } ],
+        "unsure": "paying from any gold is accepted; no entry says that the money is in the cave" }
+    },
+    "FG_SilenceTaxgirl": {
+      "10, 50": { "steps": [
+        { "targets": [{ "actor": "adraria vandacia", "done": "dead" }] },
+        { "targets": [{ "actor": "lorbumol gro-aglakh" }] } ] }
+    },
+    "FG_SilenceMagistrate": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "rufinus alleius", "done": "dead" }] },
+        { "targets": [{ "actor": "lorbumol gro-aglakh" }] } ] }
+    },
+    "FG_KillBosses": {
+      "10": { "steps": [
+        { "targets": [
+          { "actor": "habasi", "done": "dead" },
+          { "actor": "aengoth", "done": "dead" },
+          { "actor": "big helende", "done": "dead" } ] },
+        { "targets": [{ "actor": "sjoring hard-heart" }] } ] }
+    },
+    "FG_BigBosses": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "stacey", "done": "dead" }] },
+        { "targets": [{ "actor": "sjoring hard-heart" }] } ] }
+    },
+
+    "FG_Vas": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "ulyne henim", "done": "dead" }] },
+        { "targets": [{ "actor": "persius mercius" }] } ] },
+      "50": { "steps": [
+        { "targets": [{ "actor": "daris adram", "done": ["dead", { "dead": "ulyne henim" }] }] },
+        { "targets": [{ "actor": "ulyne henim", "done": "dead" }] },
+        { "targets": [{ "actor": "persius mercius" }] } ] },
+      "70": { "need": "any", "targets": [{ "actor": "ulyne henim" }, { "actor": "persius mercius" }] },
+      "80, 85": { "targets": [{ "actor": "persius mercius" }] }
+    },
+    "FG_BeneranBounty": {
+      "10": { "note": "Nobody has said where the hideout is yet; the giver says to ask in this town.", "steps": [
+        { "targets": [{ "place": "Maar Gan", "done": { "dead": "nerer beneran" } }] },
+        { "targets": [{ "actor": "persius mercius" }] } ] },
+      "50": { "steps": [
+        { "targets": [{ "actor": "nerer beneran", "done": "dead" }] },
+        { "targets": [{ "actor": "persius mercius" }] } ] }
+    },
+    "FG_SuranBandits": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "avon oran", "done": "dead" }] },
+        { "targets": [{ "actor": "persius mercius" }] } ] },
+      "30": { "steps": [
+        { "targets": [{ "actor": "daldur sarys", "done": ["dead", { "dead": "avon oran" }] }] },
+        { "targets": [{ "actor": "avon oran", "done": "dead" }] },
+        { "targets": [{ "actor": "persius mercius" }] } ] }
+    },
+    "FG_ElithPalSupply": {
+      "10": { "targets": [{ "actor": "dangor" }] },
+      "50": { "targets": [{ "actor": "persius mercius" }] }
+    },
+    "FG_KillCronies": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "eydis fire-eye", "done": "dead" }] },
+        { "targets": [{ "actor": "persius mercius" }] } ] },
+      "15, 40": { "note": "40 has no text of its own: one is dead, the other remains.", "steps": [
+        { "targets": [{ "actor": "lorbumol gro-aglakh", "done": "dead" }] },
+        { "targets": [{ "actor": "persius mercius" }] } ] },
+      "60": { "note": "No text either: the other way round.", "steps": [
+        { "targets": [{ "actor": "eydis fire-eye", "done": "dead" }] },
+        { "targets": [{ "actor": "persius mercius" }] } ] }
+    },
+    "FG_KillHardHeart": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "sjoring hard-heart", "done": "dead" }] },
+        { "targets": [{ "actor": "persius mercius" }] } ] }
+    },
+
+    "FG_Nchurdamz": {
+      "10, 11": { "steps": [
+        { "targets": [{ "actor": "larienna macrina", "done": "dead" }] },
+        { "targets": [{ "actor": "hrundi" }] } ] },
+      "20": { "steps": [
+        { "targets": [{ "actor": "daedroth_fg_nchur", "done": ["dead", { "dead": "larienna macrina" }] }] },
+        { "targets": [{ "actor": "hrundi" }] } ] },
+      "23, 55, 60, 90": { "targets": [{ "actor": "hrundi" }] }
+    },
+    "FG_DissaplaMine": {
+      "10": { "targets": [{ "actor": "novor drethan" }] },
+      "30, 40": { "steps": [
+        { "targets": [{ "actor": "teres arothan", "done": ["dead", { "dead": "novor drethan" }] }] },
+        { "targets": [{ "actor": "novor drethan", "done": "dead" }] },
+        { "targets": [{ "actor": "hrundi" }] } ] },
+      "50": { "note": "Bring him to the owner by the entrance.", "steps": [
+        { "targets": [{ "actor": "novor drethan", "done": "dead" }] },
+        { "targets": [{ "actor": "hrundi" }] } ] },
+      "70": { "need": "any", "targets": [{ "actor": "novor drethan" }, { "actor": "hrundi" }] },
+      "55, 90": { "targets": [{ "actor": "hrundi" }] }
+    },
+    "FG_CorprusStalker": {
+      "1": { "steps": [
+        { "targets": [{ "actor": "corprus_stalker_fgcs", "done": "dead" }] },
+        { "targets": [{ "actor": "berwen" }] } ] },
+      "10": { "steps": [
+        { "targets": [{ "actor": "corprus_stalker_fgcs", "done": "dead" }] },
+        { "targets": [{ "actor": "hrundi" }] } ] },
+      "30": { "steps": [
+        { "targets": [{ "actor": "corprus_stalker_fgcs", "done": "dead" }] },
+        { "need": "any", "targets": [{ "actor": "berwen" }, { "actor": "hrundi" }] } ] },
+      "90": { "note": "Finished in the journal, but the pay is still to come.",
+        "targets": [{ "actor": "hrundi", "done": { "journal": "FG_CorprusStalker", "index": 100 } }] }
+    },
+    "FG_TenimBounty": {
+      "10": { "steps": [
+        { "targets": [{ "place": "Vos", "done": { "dead": "rels tenim" } }] },
+        { "targets": [{ "actor": "hrundi" }] } ],
+        "unsure": "the entry that leads from here to the next camp is never written, so the marker does not move on by itself" },
+      "40": { "steps": [
+        { "targets": [{ "place": "Ahemmusa Camp", "done": { "dead": "rels tenim" } }] },
+        { "targets": [{ "actor": "hrundi" }] } ] },
+      "60": { "steps": [
+        { "targets": [{ "actor": "rels tenim", "done": "dead" }] },
+        { "targets": [{ "actor": "hrundi" }] } ] }
+    },
+    "FG_DuniraiSupply": {
+      "10": { "targets": [{ "actor": "nelacar" }] },
+      "50": { "targets": [{ "actor": "hrundi" }] }
+    },
+    "FG_Telasero": {
+      "10, 30": { "steps": [
+        { "targets": [{ "actor": "sondaale of shimmerene", "done": "dead" }] },
+        { "targets": [{ "actor": "hrundi" }] } ] },
+      "50": { "note": "Lead her out.", "steps": [
+        { "targets": [{ "place": "Telasero", "done": { "dead": "sondaale of shimmerene" } }] },
+        { "targets": [{ "actor": "hrundi" }] } ] },
+      "70, 75": { "targets": [{ "actor": "hrundi" }] }
+    },
+    "FG_EngaerBounty": {
+      "10": { "steps": [
+        { "targets": [{ "actor": "engaer", "done": "dead" }] },
+        { "targets": [{ "actor": "hrundi" }] } ] }
+    },
+    "FG_FindPudai": {
+      "10": { "steps": [
+        { "targets": [{ "region": "Sheogorad", "done": { "carried": "misc_uniq_egg_of_gold", "count": 7 } }] },
+        { "targets": [{ "actor": "hrundi" }] } ],
+        "unsure": "finding the mine is the quest, so only the region is marked, and it is very large" }
+    },
+    "FG_Sanit": {
+      "10": { "note": "Left over: nothing starts this quest and its enemy stands nowhere.", "targets": [] }
+    }
+  }
+}

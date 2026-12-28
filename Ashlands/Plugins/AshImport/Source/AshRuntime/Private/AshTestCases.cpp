@@ -4,6 +4,8 @@
 // -AshResults=<file>, a line per event written at once, so a crash still says which case it was in. No case passes
 // unless it reached its end and compared something on the way.
 #include "CoreMinimal.h"
+#include "AshActors.h"
+#include "AshVoice.h"
 
 #include "AshCells.h"
 #include "AshCharacter.h"

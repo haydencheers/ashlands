@@ -9,6 +9,7 @@
 #include "AshAssets.h"
 #include "AshCombatComponent.h"
 #include "AshCharacter.h"
+#include "ash/character/Character.h"
 #include "ash/items/Items.h"
 #include "AshAmbience.h"
 #include "AshDoors.h"

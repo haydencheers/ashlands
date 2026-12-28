@@ -110,3 +110,7 @@ Add `-AshNoTitle` for pictures, or the title screen covers them, and `-AshSaves=
 - The map in 3D, fire and smoke, water from below, shine: these need a picture, and the usual run has no graphics.
 How things look, sound and feel needs a person. Comparing behaviour with another implementation is for later, and only
 by running it: its source is never read (clean room).
+
+## Every file on its own
+Unreal joins source files into bigger ones, which hides a missing include until another checkout joins them differently. Now and then, and
+before handing work on, build with `-DisableUnity` (add it to the line in `tools/build.sh`; about three minutes).

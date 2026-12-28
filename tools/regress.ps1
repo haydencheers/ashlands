@@ -153,6 +153,8 @@ $Restarts = 0
 
 function Start-Job2($J) {
     $script:Runs++
+    # A game that hangs in its own ending keeps its log: leave that one to it.
+    while ((Test-Path "$Out\cases-$($script:Runs).log") -and $(try { [IO.File]::Open("$Out\cases-$($script:Runs).log", "Open", "ReadWrite", "None").Close(); $false } catch { $true })) { $script:Runs++ }
     if ($J.Kind -eq "cases") {
         $Base = "$Out\cases-$($script:Runs)"
         $J.Log = "$Base.log"; $J.Results = "$Base.results"

@@ -163,6 +163,7 @@ int main(int argc, char** argv) {
         if (!nif.parse(bytes.data(), bytes.size(), ne)) return 1;
         ash::nif::ExtractOptions o;
         o.includeHidden = true;
+        o.ignoreRootNodeTransform = std::getenv("ASH_PLACED") != nullptr;
         if (std::getenv("ASH_WIND")) {
             for (auto& p : ash::nif::extractMeshes(nif, o)) {
                 if (p.collision || p.normals.size() != p.positions.size()) continue;
@@ -191,11 +192,15 @@ int main(int argc, char** argv) {
             }
             return 0;
         }
-        for (auto& p : ash::nif::extractMeshes(nif, o))
+        for (auto& p : ash::nif::extractMeshes(nif, o)) {
+            float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f};
+            for (auto& v : p.positions) for (int k = 0; k < 3; ++k) { lo[k] = std::min(lo[k], v[k]); hi[k] = std::max(hi[k], v[k]); }
+            std::printf("  box (%.0f %.0f %.1f) to (%.0f %.0f %.1f)", lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
             std::printf("  %-28s %-40s verts %5zu tris %5zu %s%s%s vc=%d alpha=%d/0x%04x tex='%s' emis=(%.2f %.2f %.2f) diff=(%.2f %.2f %.2f) amb=(%.2f %.2f %.2f)\n", p.name.c_str(),
                         p.path.c_str(), p.positions.size(), p.triangles.size(), p.collision ? "COLL " : "", p.hidden ? "HIDDEN " : "",
                         p.skinned ? "SKIN " : "", int(p.material.vertexColors), int(p.material.hasAlphaProperty), p.material.alphaFlags,
                         p.material.baseTexture.c_str(), p.material.emissive[0], p.material.emissive[1], p.material.emissive[2], p.material.diffuse[0], p.material.diffuse[1], p.material.diffuse[2], p.material.ambient[0], p.material.ambient[1], p.material.ambient[2]);
+        }
         return 0;
     }
 

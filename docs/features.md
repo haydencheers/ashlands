@@ -148,7 +148,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Editor markers not drawn (EditorMarker, Tri EditorMarker with MRK) | done | | Kept as invisible collision |
 | NCO/NC no collision; NCC camera-only collision | partial | 473 NCO models | NC done; NCC (camera only) missing |
 | RootCollisionNode: children collide, not drawn | done | 3,399 | (→ runtime) |
-| AvoidNode (AI hint, not drawn) | parsed | 7 | Treated as a plain node |
+| AvoidNode (AI hint, not drawn) | done | 7 | Left out: neither drawn nor solid |
 | Billboard nodes face the camera | parsed | 184 | Treated as plain nodes |
 | Switch nodes (one child shown; collision switch) | missing | | Not seen in the block survey; check per file |
 | LOD nodes (child by distance) | missing | | Not seen in the block survey |
@@ -156,7 +156,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Keyframe animation for skeletons (.kf, NiSequenceStreamHelper, text keys) | done | 162 .kf | Importer clips (→ runtime keyframe sampler, step 5) |
 | Skinned meshes (NiSkinInstance/NiSkinData) | done | 3,069 | Importer skeletal meshes (→ runtime, risk in architecture.md §3.1) |
 | Morph geometry (NiGeomMorpherController): blinks, lips, objects | parsed | 324 | Not played |
-| Object keyframe controllers (banners, silt strider) | parsed | 10,480 controllers | Only actor .kf clips used; objects stand in stored pose |
+| Object keyframe controllers (banners, silt strider) | parsed | 10,480 controllers | Only actor .kf clips used; objects, skins too, stand in stored pose |
 | Visibility, UV scroll, alpha, material colour, flip-book, path, roll, look-at, light colour controllers | parsed | 309 vis, 116 UV, 188 alpha, 10 colour, 42 flip, 56 path | None played |
 | Controller timing: start/stop, frequency, phase, cycle (loop, ping-pong, clamp) | parsed | | |
 | Keyframe controllers ignore the "active" flag | missing | | With object controllers |
@@ -967,7 +967,7 @@ All our windows are remaster presentation (Slate, I); layout is ours, content fo
 |---|---|---|---|
 | SOUN with volume and min/max range | partial | 607 SOUN | Volume used; range mapped by guess (→ runtime, step 6) |
 | Creature sound generators (SNDG) | done | 298 SNDG | `AshSoundGen.cpp` |
-| NPC footsteps by armour weight; water steps; swim sounds | partial | | NPCs by boots; player always bare; swim strokes done |
+| NPC footsteps by armour weight; water steps; swim sounds | partial | | By boots for everyone, no two quite alike; wading steps in mud pools; swim strokes done |
 | Region ambient sounds by chance | done | 172 entries | |
 | Light and activator loop sounds | partial | 103 lights with sound | Lights done; activators not |
 | Door open/close sounds | partial | | Close sound of load doors missing |

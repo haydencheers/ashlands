@@ -418,6 +418,41 @@ TEST(nif_editor_marker_geometry) {
     CHECK(files > 0 && files < 100);
 }
 
+// A shop's banner is a skin on bones that no actor poses: placed, it must hang (its mesh is stored lying flat).
+TEST(nif_placed_banner_hangs) {
+    REQUIRE_DATA();
+    size_t banners = 0;
+    forEachNif([&](const std::string& path, const NifFile& nif) {
+        if (BsaArchive::normalize(path) != "meshes\\f\\furn_bannerd_goods_01.nif") return;
+        ++banners;
+        ExtractOptions o;
+        o.ignoreRootNodeTransform = true;
+        for (auto& p : extractMeshes(nif, o)) {
+            CHECK(!p.skinned);
+            Vec3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
+            for (auto& v : p.positions)
+                for (size_t k = 0; k < 3; ++k) { lo[k] = std::min(lo[k], v[k]); hi[k] = std::max(hi[k], v[k]); }
+            CHECK(std::fabs(hi[2] - lo[2] - 128.f) < 8.f);
+            CHECK(std::min(hi[0] - lo[0], hi[1] - lo[1]) < 40.f);
+        }
+    });
+    CHECK_EQ(banners, size_t(1));
+}
+
+// Lava has a floor 32 units under its surface and, above it, a box for walkers to avoid: only the floor is solid.
+TEST(nif_avoid_volume_is_not_solid) {
+    REQUIRE_DATA();
+    size_t lava = 0;
+    forEachNif([&](const std::string& path, const NifFile& nif) {
+        const std::string n = BsaArchive::normalize(path);
+        if (n != "meshes\\i\\in_lava_256.nif" && n != "meshes\\i\\in_lava_1024.nif") return;
+        ++lava;
+        for (auto& p : extractMeshes(nif))
+            for (auto& v : p.positions) CHECK(p.collision ? std::fabs(v[2] + 32.f) < 0.1f : v[2] < 0.1f);
+    });
+    CHECK_EQ(lava, size_t(2));
+}
+
 // spec/nif.md §10.1: collision hints. Counts over all three archives, plus two known models.
 TEST(nif_collision_hints) {
     REQUIRE_DATA();

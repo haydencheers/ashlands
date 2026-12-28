@@ -133,6 +133,7 @@ With the (x, y, z, w) quaternion order, the first oracle matches only 18 nodes.
 - A skinned mesh's bone bind pose is `inverse(NiSkinData bone transform)`. The bone transform maps mesh space to bone space; this is verified by oracle 2.
 - Skeletons are **not** stored in bind pose. Creature files hold an animated pose, so the bind pose must come from NiSkinData, not from the node transforms.
 - An earlier test that assumed the scene was in bind pose matched 0 of 3,069 meshes, so that assumption was refuted.
+- **Skins of placed objects (O).** 56 placed models (banners, flags, silt striders, the statue of Azura) have skins on bones in the same file. There the stored node transforms do give the pose: a banner stored lying flat hangs upright, and the silt strider fits its own collision shapes. `extractMeshes` applies them when `ignoreRootNodeTransform` is set.
 - In the sample inspected, the overall NiSkinData transform is the identity. Its meaning is otherwise U.
 
 ## 9. Semantic checks and data anomalies
@@ -172,6 +173,8 @@ Positions are baked to root space except for skinned parts. Over all files this 
 - **Empty RootCollisionNode (meaning I).** A collision node replaces the visible geometry as the collision, so an empty one would mean no collision. None of the three archives has one (O, test `nif_collision_hints`).
 - **"NC" string marker (O, meaning I from public modding knowledge).** A NiStringExtraData whose text starts with `NC` (`NCO`; 473 models, e.g. `flora_ash_grass_r_01.nif`, O) marks a model with no collision.
 - `CollisionHint::hasCollisionRoot` and `noCollision` report both; the importer drops collision for either (docs/importer.md §5).
+
+- **AvoidNode (O; its purpose I from the name).** Seven models have one: six of lava, one of hot oil. It holds a box above the surface, with a separate floor below (lava: 32 units under it), so it marks a volume for walkers to keep out of. `extractMeshes` leaves it out: neither drawn nor solid.
 
 **Logic markers (I).** Door, travel, north, prison and other marker objects use `marker_*.nif` models at the top of `meshes\`. They carry data for gameplay (teleport targets and the like), not scenery.
 

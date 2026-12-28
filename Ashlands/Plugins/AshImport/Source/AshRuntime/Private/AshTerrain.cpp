@@ -2,6 +2,7 @@
 // The same layout as the importer's terrain: one 65 x 65 vertex mesh per cell, a texture array of every land texture,
 // and an 18 x 18 index per cell (16 x 16 tiles plus a border from the neighbours) that the terrain master blends.
 #include "AshAssets.h"
+#include "AshMeshBuild.h"
 
 #include "Async/Async.h"
 
@@ -325,12 +326,13 @@ UStaticMesh* UAshAssetSubsystem::BuildLand(int32 CX, int32 CY, bool bLater)
 	UMaterialInstanceDynamic* MI = NewTerrainMaterial(Index);
 
 	UStaticMesh* Mesh = NewObject<UStaticMesh>(this, NAME_None, RF_Transient);
-	Mesh->SetStaticMaterials({FStaticMaterial(MI, TEXT("terrain"), TEXT("terrain"))});
+	Mesh->SetStaticMaterials({AshMaterialSlot(MI, TEXT("terrain"))});
 	UStaticMesh::FBuildMeshDescriptionsParams Params;
 	Params.bBuildSimpleCollision = false;
 	Params.bCommitMeshDescription = false;
 	Params.bFastBuild = true;
 	Params.bAllowCpuAccess = true;  // complex collision is cooked from the CPU copy
+	Mesh->bAllowCPUAccess = Params.bAllowCpuAccess;  // the editor does without; the game itself does not
 	Mesh->BuildFromMeshDescriptions({&Desc}, Params);
 	AshMarkRuntimeMesh(Mesh);
 	Mesh->CreateBodySetup();
@@ -456,11 +458,12 @@ TArray<UStaticMesh*> UAshAssetSubsystem::DistantLandMeshes()
 		for (const FVertexInstanceID V0 : Desc.VertexInstances().GetElementIDs())
 			Tangents[V0] = FVector3f::CrossProduct(Normals[V0], FVector3f::XAxisVector).GetSafeNormal();
 		UStaticMesh* Mesh = NewObject<UStaticMesh>(this, NAME_None, RF_Transient);
-		Mesh->SetStaticMaterials({FStaticMaterial(Master, TEXT("distant"), TEXT("distant"))});
+		Mesh->SetStaticMaterials({AshMaterialSlot(Master, TEXT("distant"))});
 		UStaticMesh::FBuildMeshDescriptionsParams Params;
 		Params.bBuildSimpleCollision = false;
 		Params.bCommitMeshDescription = false;
 		Params.bFastBuild = true;
+		Mesh->bAllowCPUAccess = Params.bAllowCpuAccess;  // the editor does without; the game itself does not
 		Mesh->BuildFromMeshDescriptions({&Desc}, Params);
 		AshMarkRuntimeMesh(Mesh);
 		Out.Add(Mesh);

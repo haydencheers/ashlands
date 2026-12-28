@@ -179,7 +179,7 @@ private:
 	UStaticMesh* BuildPackMesh(const FString& ModelKey);
 	// A body part's levels from an art pack, or none. Their packMaterial is a key of Materials.
 	const std::vector<std::vector<ash::nif::MeshPart>>& PackBodyPart(const std::string& Model);
-	TMap<FString, std::vector<std::vector<ash::nif::MeshPart>>> PackBodyParts;
+	TMap<FString, std::shared_ptr<std::vector<std::vector<ash::nif::MeshPart>>>> PackBodyParts;
 	void ReadPacks(const TArray<FString>& Folders);
 	TSharedPtr<ash::pack::PackSet> Packs;
 	bool bSmooth = false;

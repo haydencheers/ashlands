@@ -313,3 +313,10 @@ The first entries were written the same morning, some hours after the work, from
   off unless chosen.
 - **Decided by:** the owner ("I was thinking we should merge the livelier world and clutter into the engine project, but yes have it off by default. The clutter will be enabled by default").
 - **Checked:** its cases and format tests with everything newer. Not checked: a long walk with it on, how many feel right.
+
+### The first game that runs without the editor
+- **What:** `tools/build-game.sh` and `tools/package.sh`; what only the editor allowed was mended. Everything runs on one queue of the graphics card now (D102).
+- **Why:** the release week; the largest unknown was tried first. The hang came back in the art project's game that morning. **Decided by:** us.
+- **Sources:** the engine's own code and logs.
+- **Checked:** started, walked, saved, talked in the package, with pictures; frame times. Solid shapes are shared rather than made twice, so the whole suite was run again.
+  Not checked: see R-4 in docs/tasks.md; that the hang is gone.

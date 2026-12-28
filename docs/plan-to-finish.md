@@ -119,7 +119,7 @@ Seyda Neen is in work: outdoors, and since 29 December indoors. Heads and hair c
 ## Stage 9. Before anyone else gets it
 
 **Decided: by 3 January 2027.** Cards R-1 to R-8: what becomes public; what the repository holds (the owner's e-mail address is in every commit); licence and names; a game that runs without
-the editor, which nobody has made yet; finding the player's own install; words for strangers; a clean machine; the last check. Mac and Linux builds and a clean-up of old
+the editor (a first version works since 29 December); finding the player's own install; words for strangers; a clean machine; the last check. Mac and Linux builds and a clean-up of old
 branches and worktrees come after.
 
 ## Waits for the owner

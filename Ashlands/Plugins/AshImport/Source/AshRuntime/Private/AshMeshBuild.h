@@ -9,6 +9,17 @@
 
 class UMaterialInterface;
 
+// A slot found by its name. The editor has a second name for the same thing.
+inline FStaticMaterial AshMaterialSlot(UMaterialInterface* Mat, FName Name)
+{
+	FStaticMaterial S(Mat, Name);
+#if WITH_EDITORONLY_DATA
+	S.ImportedMaterialSlotName = Name;
+#endif
+	S.UVChannelData = FMeshUVChannelInfo(1.f);  // how large a picture lies on it: ours do not stream, but the engine asks
+	return S;
+}
+
 // The material slots of one mesh, shared by its levels of detail.
 struct FAshMeshSlots
 {
@@ -18,7 +29,7 @@ struct FAshMeshSlots
 	{
 		for (const FStaticMaterial& M : Materials) if (M.MaterialInterface == Mat) return M.MaterialSlotName;
 		const FName Name(*FString::Printf(TEXT("slot%d"), Materials.Num()));
-		Materials.Add(FStaticMaterial(Mat, Name, Name));
+		Materials.Add(AshMaterialSlot(Mat, Name));
 		return Name;
 	}
 };

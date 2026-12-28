@@ -496,17 +496,17 @@ void AAshSky::Apply(float Hour)
 	if (ADirectionalLight* S = Cast<ADirectionalLight>(Sun))
 	{
 		S->SetActorRotation((-SunDir).Rotation());
-		S->GetComponent()->SetIntensity(SunLux * Air.Sun * SunUp * WSun + Flash * (1.f - SunUp));
-		if (bNewLook) S->GetComponent()->SetLightColor(Air.SunColour);
-		S->GetComponent()->SetVisibility(SunUp > 0.001f || Flash > 0.f);
+		S->GetLightComponent()->SetIntensity(SunLux * Air.Sun * SunUp * WSun + Flash * (1.f - SunUp));
+		if (bNewLook) S->GetLightComponent()->SetLightColor(Air.SunColour);
+		S->GetLightComponent()->SetVisibility(SunUp > 0.001f || Flash > 0.f);
 	}
 	// Clouds take less from the night than from the day: rain left a tenth of the moon, and nothing could be seen (D118).
 	const AshLook::FNight AtNight = AshLook::Night();
 	if (ADirectionalLight* M = Cast<ADirectionalLight>(Moon))
 	{
 		M->SetActorRotation((-MoonDir).Rotation());
-		M->GetComponent()->SetIntensity(MoonLux * MoonUp * AtNight.Moon * FMath::Max(WSun, AtNight.Cloud));
-		M->GetComponent()->SetVisibility(MoonUp > 0.001f);
+		M->GetLightComponent()->SetIntensity(MoonLux * MoonUp * AtNight.Moon * FMath::Max(WSun, AtNight.Cloud));
+		M->GetLightComponent()->SetVisibility(MoonUp > 0.001f);
 	}
 	if (APostProcessVolume* PP = Cast<APostProcessVolume>(PostProcess))
 	{
@@ -597,7 +597,7 @@ static FAutoConsoleCommand GAshMatParamsCommand(
 void AAshSky::SetMoonRed(bool bRed)
 {
 	if (ADirectionalLight* M = Cast<ADirectionalLight>(Moon))
-		M->GetComponent()->SetLightColor(bRed ? FLinearColor(1.f, 0.18f, 0.12f) : FLinearColor::White);
+		M->GetLightComponent()->SetLightColor(bRed ? FLinearColor(1.f, 0.18f, 0.12f) : FLinearColor::White);
 }
 
 // Ash.SunShadow <0 plain, 1 rays> [cascades] [map size]: ways to draw the sun's shadows, side by side.

@@ -35,7 +35,7 @@ The owner, 29 December: "Let's try to aim to make this public by the end of the 
 seperate project so not the end of the world)."
 
 **What must be there:** R-1 to R-8, A-1 to A-4, P-1. **Wanted, dropped if late:** P-2, P-3, E-1, Q-1 to Q-3. **Not part of it:** the new art.
-R-4 is the largest unknown and comes first: nobody has yet made a game that runs without the editor.
+R-4 was the largest unknown; its first version works since the 29th.
 
 | Day | Main work | Beside it |
 |---|---|---|
@@ -53,6 +53,7 @@ Where (GitHub under which account), and whether issues and contributions are wel
 ### R-2 What the repository holds. Lane R, M
 - Run the leak gate over every tracked file (`leakgate <Data Files> <index> <folder> --release`), and look by hand at what it cannot see: `Content/Ashlands/Data/quest-targets.json`,
   `tests/cases`, `tests/sources`, `spec/`, `docs/`. Look for sentences of the original (dialogue, journal, books); ids and names of things are facts and may stay.
+- `Ashlands/Config/DefaultEngine.ini` holds a security token that Unreal wrote for Android file transfer: take it out, and out of what is published.
 - Private things: the owner's e-mail address stands in the author line of **every commit** (306); the user name and disk paths stand in scripts and documents. Paths become
   settings or examples.
 - Propose: a public repository that begins with one fresh commit under a no-reply address, the full history staying private. This also leaves behind whatever old commits hold. The other
@@ -67,7 +68,16 @@ Done when: a list of every finding with what was done, a script `tools/public-co
   fan projects, the notices a packaged game needs (Unreal's third-party list, the MP3 reader).
 - README and title screen: needs an owned copy; not made, approved or supported by Bethesda or Microsoft; names belong to their owners. No logo or picture of the original's in our branding.
 
-### R-4 A game that runs without the editor. Lane R, L, the largest risk
+### R-4 A game that runs without the editor. Lane R. **First version works, 29 December**
+`tools/package.sh [Development|Shipping]` makes `build/package/Windows` in some 8 minutes, 1.2 GB (0.8 of it the program and its debug files). It started, built Seyda Neen with the unreal light,
+walked, saved and talked, driven over the live link. Three things only the editor had allowed were mended (shared solid shapes, reading them back, slot names). **Left:**
+- **The first start stands still for about 90 seconds** while the graphics driver prepares the ray-traced light for the card; once only. It needs a message and a moving sign before it, or it looks broken. S
+- A Shipping build: no console, no live link. Try it; look for anything that needs them. S
+- Doors, fights, loading a save, an art pack, films, closing: not tried in the package yet. The tests without a picture cannot run in it (the engine forbids it), so use the live link in a Development package. S
+- Two windows complain that they cannot take the focus (message box, conversation): see whether keys and pad reach them. S
+- Leave out debug files; look at what of the engine's own content is needed. S
+
+The first list of what to expect, for the record:
 - Today it runs as `UnrealEditor.exe -game`. Package `Ashlands` for Windows (Development first, then Shipping).
 - Expect: materials and their versions for people, instances and faces must be cooked in; the seven kinds of `Ash.*` commands the menus themselves use must not depend on the console, which Shipping
   leaves out (B-059); code under `WITH_EDITOR`; compressed face shapes (`UMorphTarget`) and meshes made at run time, which editor builds allow more freely; folders for saves and caches; the MP3 reader.

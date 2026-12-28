@@ -543,8 +543,8 @@ const std::vector<std::vector<ash::nif::MeshPart>>& UAshAssetSubsystem::PackBody
 	const ash::pack::PackMesh* Entry = bPacksOn && Packs ? Packs->mesh(Original, From) : nullptr;
 	if (!Entry) return None;
 	const FString ModelKey = PacksFromUtf8(Original);
-	if (const auto* Found = PackBodyParts.Find(ModelKey)) return *Found;
-	auto& Out = PackBodyParts.Add(ModelKey);
+	if (const auto* Found = PackBodyParts.Find(ModelKey)) return **Found;
+	auto& Out = *PackBodyParts.Add(ModelKey, std::make_shared<std::vector<std::vector<ash::nif::MeshPart>>>());
 	size_t Triangles = 0;
 	bool bMoves = false;
 	for (const std::string& File : Entry->lods)

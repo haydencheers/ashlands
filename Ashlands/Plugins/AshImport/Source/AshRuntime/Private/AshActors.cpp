@@ -606,7 +606,11 @@ USkeletalMesh* UAshAssetSubsystem::BuildSkinnedMesh(const std::vector<ash::nif::
 		Ranges.Add({BaseIndex, (uint32(Indices.Num()) - BaseIndex) / 3, BaseVertex, uint32(P.positions.size())});
 		UMaterialInterface* Skin = P.packMaterial.empty() ? Material(P.material) : Materials.FindRef(ActorsFromUtf8(P.packMaterial)).Get();
 		int32 Slot = Level == 0 ? INDEX_NONE : SkinMaterials.IndexOfByPredicate([Skin](const FSkeletalMaterial& M) { return M.MaterialInterface == Skin; });
-		if (Slot == INDEX_NONE) Slot = SkinMaterials.Add(FSkeletalMaterial(Skin, FName(*FString::Printf(TEXT("slot%d"), SkinMaterials.Num()))));
+		if (Slot == INDEX_NONE)
+		{
+			Slot = SkinMaterials.Add(FSkeletalMaterial(Skin, FName(*FString::Printf(TEXT("slot%d"), SkinMaterials.Num()))));
+			SkinMaterials[Slot].UVChannelData = FMeshUVChannelInfo(1.f);
+		}
 		Slots.Add(Slot);
 	}
 	if (Ranges.IsEmpty())

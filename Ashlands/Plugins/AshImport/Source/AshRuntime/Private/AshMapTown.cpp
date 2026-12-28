@@ -195,7 +195,7 @@ void FAshMapTown::AddGround(FIntPoint Cell, UTexture2D* Picture)
 	UMaterialInstanceDynamic* MI = UMaterialInstanceDynamic::Create(Master, Mesh);
 	MI->SetTextureParameterValue(TEXT("BaseTexture"), Picture);
 	MI->SetScalarParameterValue(TEXT("VertexColorAmount"), 1.f);
-	Mesh->SetStaticMaterials({FStaticMaterial(MI, TEXT("Land"), TEXT("Land"))});
+	Mesh->SetStaticMaterials({AshMaterialSlot(MI, TEXT("Land"))});
 	UStaticMesh::FBuildMeshDescriptionsParams Params;
 	Params.bBuildSimpleCollision = false;
 	Params.bCommitMeshDescription = false;

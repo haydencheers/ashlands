@@ -20,6 +20,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "PhysicsEngine/BodySetup.h"
+#include "Chaos/TriangleMeshImplicitObject.h"
 #include "StaticMeshAttributes.h"
 #include "StaticMeshOperations.h"
 #include "TextureResource.h"
@@ -85,7 +86,9 @@ UTexture2D* NewRuntimeTexture(EPixelFormat Format, const TArray<TPair<FIntPoint,
 	T->SRGB = true;
 	T->NeverStream = true;
 	T->LODGroup = TEXTUREGROUP_World;
+#if WITH_EDITORONLY_DATA
 	T->CompressionNoAlpha = !bHasAlpha;
+#endif
 	T->UpdateResource();
 	return T;
 }
@@ -405,12 +408,14 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 	if (Out.Mesh && !Collision.empty() && !Out.bNoCollision)
 		if (UStaticMesh* Col = BuildMesh(Collision, true, false))
 		{
-			// The dedicated collision geometry (RootCollisionNode) becomes the complex collision.
-			Out.Mesh->ComplexCollisionMesh = Col;
-			if (UBodySetup* Body = Out.Mesh->GetBodySetup())
+			// The dedicated collision geometry (RootCollisionNode) becomes the complex collision: the shape already worked out
+			// for it is shared. (UStaticMesh::ComplexCollisionMesh would do the same, but only in the editor.)
+			UBodySetup* Body = Out.Mesh->GetBodySetup();
+			if (UBodySetup* Own = Col->GetBodySetup(); Body && Own)
 			{
 				Body->InvalidatePhysicsData();
-				Body->CreatePhysicsMeshes();
+				Body->TriMeshGeometries = Own->TriMeshGeometries;
+				Body->bCreatedPhysicsMeshes = true;
 			}
 		}
 	if (Out.Mesh)
@@ -618,6 +623,7 @@ UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::Mes
 	Params.bCommitMeshDescription = false;
 	Params.bFastBuild = true;
 	Params.bAllowCpuAccess = !bNoCollision;  // complex collision is cooked from the CPU copy
+	Mesh->bAllowCPUAccess = Params.bAllowCpuAccess;  // the editor does without; the game itself does not
 	Mesh->BuildFromMeshDescriptions(Levels, Params);
 	if (FromAfar) { Mesh->GetRenderData()->ScreenSize[0] = 1.f; Mesh->GetRenderData()->ScreenSize[1] = 0.18f; }
 	if (bFires)

@@ -122,6 +122,7 @@ public:
 
 private:
 	float LastCaptureHour = -100.f;
+	int32 LookSeen = 0;  // AshLook::Version of the last dressing
 	int32 RegionIndex = -1;
 	bool RestoreSavedWeather();
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;

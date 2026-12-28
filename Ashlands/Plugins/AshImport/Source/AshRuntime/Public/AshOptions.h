@@ -39,6 +39,8 @@ ASHRUNTIME_API void ToggleSubtitles();
 ASHRUNTIME_API void NextBrightness();
 ASHRUNTIME_API void ToggleFullScreen();
 ASHRUNTIME_API void NextDifficulty();
+ASHRUNTIME_API bool UnrealLight();       // the look of light and air (AshLook.h)
+ASHRUNTIME_API void ToggleUnrealLight();
 
 ASHRUNTIME_API void Apply();  // volume (the others are read where they are used)
 }

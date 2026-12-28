@@ -1,4 +1,5 @@
 #include "AshAssets.h"
+#include "AshLook.h"
 #include "AshCells.h"
 #include "AshSave.h"
 #include "AshSkeletonAnim.h"
@@ -96,6 +97,7 @@ UAshAssetSubsystem* UAshAssetSubsystem::Get(const UObject* WorldContext)
 void UAshAssetSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	AshLook::Refresh();  // before the first place is built
 	// Collision cooked from the player's files stays in memory: never fetch it from or store it in the on-disk derived
 	// data cache (docs/architecture.md §3).
 	if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("p.BodySetupSkipDDCThreshold"))) V->Set(MAX_int32, ECVF_SetByCode);
@@ -103,9 +105,10 @@ void UAshAssetSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	// Our own masters (no original data): -run=AshImport -Masters writes them; they are committed.
 	MasterOpaque = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshMeshOpaque.M_AshMeshOpaque"));
 	MasterMasked = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshMeshMasked.M_AshMeshMasked"));
+	MasterFoliage = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshFoliage.M_AshFoliage"));
 	MasterTranslucent = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshMeshTranslucent.M_AshMeshTranslucent"));
 	MasterTerrain = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshTerrain.M_AshTerrain"));
-	if (!MasterOpaque || !MasterMasked || !MasterTranslucent || !MasterTerrain)
+	if (!MasterOpaque || !MasterMasked || !MasterFoliage || !MasterTranslucent || !MasterTerrain)
 		UE_LOG(LogAshAssets, Error, TEXT("Master materials missing in /Game/Ashlands/Materials: run -run=AshImport -Masters"));
 	OpenPacks();
 	WorldReadyHandle = FWorldDelegates::OnWorldInitializedActors.AddUObject(this, &UAshAssetSubsystem::OnWorldReady);
@@ -254,25 +257,26 @@ UMaterialInterface* UAshAssetSubsystem::Material(const ash::nif::MeshMaterial& M
 	const FString TexKey = M.baseTexture.empty() ? FString() : AssetsFromUtf8(Data->Files().resolveTexture(M.baseTexture));
 	// Blending on a texture with hard-edged alpha renders as a cut-out: translucent foliage writes no depth, so it
 	// sorts badly and looks see-through (remaster rule, I; docs/importer.md "Materials").
+	// The leaves of plants always, soft edges or not (D67).
 	// Not for a see-through material (a ghost: alpha 0.45), which a cut-out would clip away altogether.
-	const bool bCutout = M.hasAlphaProperty && M.alpha > 0.99f && (M.alphaFlags & kAlphaBlend) && !(M.alphaFlags & kAlphaTest) && !TexKey.IsEmpty() && IsHardAlpha(TexKey);
+	const bool bCutout = M.hasAlphaProperty && M.alpha > 0.99f && (M.alphaFlags & kAlphaBlend) && !(M.alphaFlags & kAlphaTest) && !TexKey.IsEmpty() && (bPlant || IsHardAlpha(TexKey));
 	const bool bTest = M.hasAlphaProperty && ((M.alphaFlags & kAlphaTest) || bCutout);
 	const bool bBlend = M.hasAlphaProperty && (M.alphaFlags & kAlphaBlend) && !bTest;
 	const FLinearColor Diffuse(M.diffuse[0], M.diffuse[1], M.diffuse[2]);
 	const FLinearColor Emissive(M.emissive[0], M.emissive[1], M.emissive[2]);
 	const ash::pack::PackMaterial* Surface = bPack ? PackFor(TexKey) : nullptr;
-	const FString Key = (Surface ? TEXT("p|") : TEXT("")) + FString::Printf(TEXT("%s|%s|%d|%s|%s|%.3f|%d"), *TexKey, bTest ? TEXT("m") : bBlend ? TEXT("t") : TEXT("o"),
+	const FString Key = (Surface ? TEXT("p|") : TEXT("")) + FString::Printf(TEXT("%s|%s|%d|%s|%s|%.3f|%d"), *TexKey, bTest ? (bPlant ? TEXT("f") : TEXT("m")) : bBlend ? TEXT("t") : TEXT("o"),
 		int(M.vertexColors), *Diffuse.ToString(), *Emissive.ToString(), M.alpha, int(M.alphaThreshold));
 	if (TObjectPtr<UMaterialInterface>* Found = Materials.Find(Key)) return *Found;
 
-	UMaterialInstanceDynamic* MI = Surface ? NewPackSurface(*Surface) : UMaterialInstanceDynamic::Create(bTest ? MasterMasked : bBlend ? MasterTranslucent : MasterOpaque, this);
+	UMaterialInstanceDynamic* MI = Surface ? NewPackSurface(*Surface) : UMaterialInstanceDynamic::Create(bTest ? (bPlant ? MasterFoliage : MasterMasked) : bBlend ? MasterTranslucent : MasterOpaque, this);
 	if (Surface) {}
 	else if (UTexture2D* Tex = M.baseTexture.empty() ? nullptr : Texture(M.baseTexture)) MI->SetTextureParameterValue(TEXT("BaseTexture"), Tex);
 	MI->SetScalarParameterValue(TEXT("VertexColorAmount"), M.vertexColors ? 1.f : 0.f);
 	MI->SetScalarParameterValue(TEXT("Alpha"), M.alpha);
 	MI->SetVectorParameterValue(TEXT("Diffuse"), Diffuse);
 	if (!Surface || Surface->type != "glow") MI->SetVectorParameterValue(TEXT("Emissive"), Emissive);
-	if (bTest) MI->SetScalarParameterValue(TEXT("ClipValue"), bCutout ? 0.5f : FMath::Max(1, int(M.alphaThreshold)) / 255.f);
+	if (bTest) MI->SetScalarParameterValue(TEXT("ClipValue"), bCutout ? (bPlant ? 0.4f : 0.5f) : FMath::Max(1, int(M.alphaThreshold)) / 255.f);
 	Materials.Add(Key, MI);
 	++Stats.Materials;
 	return MI;
@@ -292,6 +296,7 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 	FAshRuntimeMesh& Out = Meshes.Add(CacheKey);
 	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
 	if (!Data || !Data->IsOwned()) return Out;
+	TGuardValue<bool> Plant(bPlant, Key.StartsWith(TEXT("meshes/f/")));
 	const double T0 = FPlatformTime::Seconds();
 
 	std::vector<uint8_t> Bytes;

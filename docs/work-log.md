@@ -96,3 +96,18 @@ The first entries were written the same morning, some hours after the work, from
   amounts healed by resting are general knowledge, one of them matching a setting in the data.
 - **Checked:** the helper proved 33 of 36 cases able to fail by breaking the game on purpose. Two known failures remain (D96, D97).
   Not covered: look, sound, feel, and the gaps listed in docs/testing.md.
+
+### Light and air: a second look
+- **What:** the unreal look (docs/lighting.md): bounced light, lamps with shadows, a lower and warmer sun, haze and mist; an option between it
+  and the classic look. Leaves are cut out and let light through (D67). Closes D91 and D92.
+- **Why, decided:** the owner put the look first. The owner saw pictures of each step and chose the gentle daylight over the bold one. The numbers
+  are the lead's, tuned by eye.
+- **Sources:** Unreal's own settings and source. The reference pictures of the art project were not used beyond its written direction.
+- **Checked:** pictures of both looks by day, night and in rain, a tavern, a cave and a guild hall; all test cases, which have no graphics and
+  so run the classic look. Frame rate at 1920 x 1080 in Seyda Neen: the graphics card needs 9 to 12 ms a frame against 5 to 8 before; the game
+  as a whole ran at 50 to 67 frames a second, held back by the processor. Other programs were running. Not checked: other regions, storms, snow,
+  other graphics cards, long play.
+
+### Work in parallel
+- The owner asked for as much in parallel as possible. Quest markers, world fixes and menus each run in a session and branch of their own
+  since 28 December; the lead reviews and merges them. `tools/build.sh` and `tools/turn.sh` keep them from overloading the computer.

@@ -1,0 +1,30 @@
+# Light and air
+
+Two looks, chosen in the options ("Light and air") and kept apart from art packs (D91, D92).
+
+| | Classic | Unreal |
+|---|---|---|
+| Light that bounces | none: the sky lights all shade alike | Lumen, traced on the graphics card |
+| Shadows | the sun and moon | also every lamp (MegaLights); sun by virtual shadow maps |
+| Sun | up to 65 degrees | up to 40 degrees, warmer |
+| Air | height fog | also haze, low mist, and beams of light in both |
+| Rooms | mostly the even light of the cell | mostly the lamps; a little of the even light |
+
+**Decided by the owner, 28 December 2026:** the gentle of two versions for daylight; the bold one (30 degrees, much haze) was too strong.
+The mood follows the art direction of the art project; its reference pictures are used for mood only.
+
+## How it is built
+- `AshLook` holds the numbers and dresses lamps, rooms and the picture. `AshSky::Apply` asks it for the outdoor factors.
+  Every number is a factor on the classic one and a console variable, `ash.Look.*`, that shows at once.
+- `Ash.Light classic|unreal|option` switches in a running game. `Ash.Speed <seconds> <name>` logs the average frame.
+- **Needs** Windows with DirectX 12, shader model 6 and ray tracing (`Config/Windows/WindowsEngine.ini`). Without them the game
+  shows the classic look and the option says so. Mac and Linux: classic, until tried there.
+- **Light is worked out where each ray lands** (`r.Lumen.HardwareRayTracing.LightingMode 1`). The cheaper way uses cards stored with a
+  mesh, and ours are built at run time without them: such meshes would be black to it.
+- **Leaves** (blended surfaces of `meshes/f`) are cut out and let light through (`M_AshFoliage`), in both looks. As see-through surfaces
+  they showed their empty parts as pale squares.
+
+## Checking it
+`tools/look-pictures.ps1` takes both looks of the same places, or of a room with `-Room`. For frame rates run it alone:
+`bash tools/turn.sh alone powershell -NoProfile -ExecutionPolicy Bypass -File tools/look-pictures.ps1`. Test runs have no graphics, so
+they always use the classic look: how light looks needs a person.

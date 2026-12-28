@@ -174,6 +174,7 @@ public:
 	SLATE_END_ARGS()
 
 	const FAshMapPaint* Paint = nullptr;
+	TFunction<float(FVector2D)> Explored;  // how far a point of the map has been explored, 0 to 1
 	TFunction<FAshMapTown*()> Town;  // made when first looked at from close by
 	FAshMapTown* Standing = nullptr;
 	static constexpr double kNearest = 30.0;
@@ -297,7 +298,7 @@ public:
 		const double C = FMath::Cos(FMath::DegreesToRadians(Yaw)), Sn = FMath::Sin(FMath::DegreesToRadians(Yaw));
 		const double Rx = Move.X * Distance * 0.8 * Delta, Ry = -Move.Y * Distance * 0.8 * Delta;
 		MoveCentre(FVector2D(Rx * C - Ry * Sn, Rx * Sn + Ry * C));
-		if (!Standing && !bLocal && Distance < FAshMapTown::kFrom && Town) Standing = Town();
+		if (!Standing && !bLocal && Distance < FAshMapTown::kAhead && Town) Standing = Town();
 		if (Standing && !bLocal) Standing->Tick({Centre, Size * G.Scale, Distance, Yaw, Pitch}, Delta);
 	}
 	// Hills are drawn higher than they are, but not from close by, where houses stand on them in their true size.
@@ -581,7 +582,7 @@ public:
 		const FSurface Land(*this);
 		auto Ground = [&](FVector2D P, FVector2D& Screen) { return Project(P, Land.At(P), Screen); };
 
-		DrawBox(Out, Layer, G, Size * 0.5, Size, FLinearColor::FromSRGBColor(FColor(29, 64, 83)));  // the open sea
+		DrawBox(Out, Layer, G, Size * 0.5, Size, FLinearColor::FromSRGBColor(FColor(29, 64, 83)) * FLinearColor(AshMapShade(0.f)));  // the open sea beyond the world
 
 		// The land: a grid over what can be seen, finer when close, drawn from the far side to the near one.
 		Wanted.Reset();
@@ -633,7 +634,7 @@ public:
 						FVector2D At = FVector2D::ZeroVector;
 						Seen.Add(Project(FVector2D(Px, Py), Land.Vertex(Px / Step, Py / Step), At) ? 1 : 0);
 						const FVector2f Uv = Fine ? FVector2f(float(I) / Per, float(J) / Per) : FVector2f(float(Px) / MapSize.X, float(Py) / MapSize.Y);
-						Verts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Xf, FVector2f(At), Uv, FColor::White));
+						Verts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Xf, FVector2f(At), Uv, AshMapShade(Explored ? Explored(FVector2D(Px, Py)) : 1.f)));
 					}
 				InOrder(Per, Per, [&](int32 I, int32 J)
 				{
@@ -726,6 +727,7 @@ UWorld* UAshMapSubsystem::GetTickableGameObjectWorld() const { return GetGameIns
 void UAshMapSubsystem::Deinitialize()
 {
 	Close();
+	Raised.Reset();
 	Paint.Reset();
 	if (Compass.IsValid() && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Compass.ToSharedRef());
 	Compass.Reset();
@@ -835,6 +837,50 @@ void UAshMapSubsystem::Note(const FString& Mark)
 	UE_LOG(LogAshMap, Display, TEXT("Map: noted %s"), *Mark);
 }
 
+constexpr float kSquare = float(kMapCell) / 4.f;     // a side of what is remembered as explored
+constexpr float kSeenFrom = float(kMapCell) * 0.9f;  // how far around the player the land counts as seen
+
+void UAshMapSubsystem::Explore(const FVector2D& At, float Radius)
+{
+	UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>();
+	if (!State) return;
+	const int32 N = FMath::CeilToInt32(Radius / kSquare);
+	const FIntPoint Mid(FMath::FloorToInt32(At.X / kSquare), FMath::FloorToInt32(At.Y / kSquare));
+	for (int32 Y = -N; Y <= N; ++Y)
+		for (int32 X = -N; X <= N; ++X)
+			if (X * X + Y * Y <= FMath::Square(Radius / kSquare)) State->Explored.Add(Mid + FIntPoint(X, Y));
+}
+
+void UAshMapSubsystem::BuildClear()
+{
+	const UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>();
+	const int32 W = (MaxCell.X - MinCell.X + 1) * 4, H = (MaxCell.Y - MinCell.Y + 1) * 4;
+	Clear.Init(0.f, W * H);
+	if (!State) return;
+	// Each square with its neighbours, so that the edge is soft.
+	for (int32 Y = 0; Y < H; ++Y)
+		for (int32 X = 0; X < W; ++X)
+		{
+			float Sum = 0.f;
+			for (int32 J = -1; J <= 1; ++J)
+				for (int32 I = -1; I <= 1; ++I)
+					Sum += State->Explored.Contains(FIntPoint(MinCell.X * 4 + X + I, (MaxCell.Y + 1) * 4 - 1 - Y - J)) ? 1.f : 0.f;
+			Clear[Y * W + X] = Sum / 9.f;
+		}
+}
+
+float UAshMapSubsystem::SeenAt(const FVector2D& At) const
+{
+	const int32 W = (MaxCell.X - MinCell.X + 1) * 4, H = (MaxCell.Y - MinCell.Y + 1) * 4;
+	if (Clear.Num() != W * H) return 0.f;
+	const FVector2D P(At.X / kSquare - MinCell.X * 4 - 0.5, (MaxCell.Y + 1) * 4 - At.Y / kSquare - 0.5);
+	const auto V = [&](int32 X, int32 Y) { return Clear[FMath::Clamp(Y, 0, H - 1) * W + FMath::Clamp(X, 0, W - 1)]; };
+	const int32 X = FMath::FloorToInt32(P.X), Y = FMath::FloorToInt32(P.Y);
+	return FMath::BiLerp(V(X, Y), V(X + 1, Y), V(X, Y + 1), V(X + 1, Y + 1), float(P.X - X), float(P.Y - Y));
+}
+
+bool UAshMapSubsystem::Has3D() const { return Raised && Raised->IsUp(); }
+
 void UAshMapSubsystem::Tick(float DeltaTime)
 {
 	if (Paint) Paint->Tick(Window.IsValid() ? Window->Wanted : TArray<FAshMapWant>(), Window.IsValid());
@@ -867,6 +913,10 @@ void UAshMapSubsystem::Tick(float DeltaTime)
 			const bool bNamed = Places.ContainsByPredicate([&](const FAshMapPlace& P) { return P.Name == Cell; });
 			if (bNamed) Note(Cell);
 			LastOutside = Here;
+			// A game from before this was remembered: what is known of it are its places.
+			if (const UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>(); State && State->Explored.IsEmpty())
+				for (const FAshMapPlace& P : KnownPlaces()) Explore(P.At, kSeenFrom * 1.6f);
+			Explore(Here, kSeenFrom);
 			bLastOutsideNamed = bNamed;
 			bWasOutside = true;
 		}
@@ -974,12 +1024,16 @@ void UAshMapSubsystem::Toggle()
 	if (Ch && !Ch->Controls.bMapMenu) return;  // not yet given
 	BuildTexture();
 	if (!Paint) return;
+	BuildClear();
 	Window = SNew(SAshMapWindow);
 	Window->Paint = Paint.Get();
+	Window->Explored = [this](FVector2D P) { return SeenAt(FVector2D((P.X / kPixels + MinCell.X) * kMapCell, (MaxCell.Y + 1 - P.Y / kPixels) * kMapCell)); };
 	if (FApp::CanEverRender())
 		Window->Town = [this]
 		{
 			if (!Raised) Raised = MakeShared<FAshMapTown>(GetGameInstance(), *Paint, MinCell, MaxCell);
+			Raised->Seen = [this](FVector2D At) { return SeenAt(At); };
+			Raised->Look();
 			return Raised.Get();
 		};
 	Window->MinCell = MinCell;
@@ -991,7 +1045,9 @@ void UAshMapSubsystem::Toggle()
 	// Indoors the arrow stays at the way in.
 	const bool bOutside = !!TActorIterator<AAshWorldStreamer>(W);
 	Window->Player = Pixel(bOutside ? FVector2D(L.X / AshConvert::DefaultUnitScale, -L.Y / AshConvert::DefaultUnitScale) : LastOutside);
+	const int32 Before = Paint->Changes;
 	Paint->Open(GetGameInstance(), FIntPoint(MinCell.X + FMath::FloorToInt32(Window->Player.X / kPixels), MaxCell.Y - FMath::FloorToInt32(Window->Player.Y / kPixels)));
+	if (Paint->Changes != Before) Raised.Reset();  // something was built or taken away: the models with it
 	// The houses of towns the player knows. Their names begin with the town's, which the map shows anyway.
 	for (const ash::map::Doorway& Door : ash::map::doorways(*MapDb(GetGameInstance())))
 	{
@@ -1158,7 +1214,7 @@ void UAshMapSubsystem::Close()
 	if (!Window.IsValid()) return;
 	if (GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Window.ToSharedRef());
 	Window.Reset();
-	Raised.Reset();
+	if (Raised && Raised->IsLarge()) Raised.Reset();  // else kept: opening the map again shows the buildings at once
 	if (Paint) Paint->DropBare();
 	const UWorld* W = GetGameInstance()->GetWorld();
 	if (APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr)

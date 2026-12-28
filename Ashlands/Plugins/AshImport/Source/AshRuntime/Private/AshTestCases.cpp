@@ -458,6 +458,13 @@ private:
 			if (Head == TEXT("map-close-ups")) return N(Map->MapCloseUps());
 			if (Head == TEXT("map-things")) return N(Map->MapThings());
 			if (Head == TEXT("map-door-names")) return N(Map->MapDoorNames());
+			if (Head == TEXT("map-seen"))  // how far a point (original units) has been explored, as the open map shows it
+			{
+				TArray<FString> A;
+				Rest.ParseIntoArrayWS(A);
+				return A.Num() == 2 ? N(Map->SeenAt(FVector2D(FCString::Atod(*A[0]), FCString::Atod(*A[1])))) : No(TEXT("map-seen <x> <y>"));
+			}
+			if (Head == TEXT("map-3d")) return N(Map->Has3D() ? 1 : 0);
 			if (Head == TEXT("map-chosen")) return Yes(Map->MapChosen());
 			if (Head == TEXT("map-click")) return N(Map->ClickQuest(Low) ? 1 : 0);
 			if (Head == TEXT("map-x") || Head == TEXT("map-y"))  // the map point seen at a part (0-1) of the open map

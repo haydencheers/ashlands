@@ -129,6 +129,7 @@ public:
 	int32 NextRefNum = 0x7000000;  // for references scripts make
 	TSet<FString> Forbidden;       // "teleport", "levitate" (DisableTeleporting ...)
 	TSet<FString> MapMarks;        // places ShowMap revealed
+	TSet<FIntPoint> Explored;      // squares of the world seen from near by, four to a cell's side (the map shows only these)
 	TMap<FString, int32> Reactions;  // "faction|towards": what ModFactionReaction added
 	TMap<FString, TArray<uint8>> RegionChances;  // weather chances ModRegion set, by region name (lower case)
 	TSet<FString> Flags;           // switches scripts set and ask about; what was done for quests (AshQuests.h)

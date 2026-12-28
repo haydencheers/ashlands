@@ -38,6 +38,7 @@ public:
 	// The land of a cell alone, without what stands on it (for AshMapTown.h): the best there is, how fine that is, and a finer one ordered.
 	UTexture2D* Bare(FIntPoint Cell, int32 Side, int32& Has);
 	void DropBare() { Bares.Reset(); }
+	int32 Changes = 0;  // times something had come or gone since the map was last open
 	int32 Left() const;             // cells of the world still to paint
 	int32 CloseCount() const { return Tiles.Num(); }
 	bool LeftOut(const ash::esm::PlacedRef* Ref) const { return Gone.Contains(Ref); }

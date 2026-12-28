@@ -245,3 +245,18 @@ The first entries were written the same morning, some hours after the work, from
 - **Decided by:** the owner: record now, fix later; the computer is turned off at night.
 - **Sources:** the log of the play-through; one measurement of where a new game starts.
 - **Not done:** nothing of D110 to D123 is fixed.
+
+## 29 December 2026
+
+### The owner's list of 28 December, first part
+- **What:** new game, saves by character, quests that end once, the ramp, the cliff racer's leap, the night visitor's name, the map's choosing and colours,
+  nights, lamps, flames, walking, the drop button (D33, D110 to D115, D118 to D122, D124).
+- **Decided by:** the owner's list. The amounts (moon 2.2, night sky 1.8, lamps 1.3, flames 0.82, walk 470 cm/s) are mine, to be judged by the owner in play.
+- **Sources:** our own logs and measurements; the game's own data for the journal records.
+- **Checked:** by the cases named in defects.md, and pictures of night and lamps before and after.
+- **Not checked:** flames in a picture; the night visitor.
+
+### How complete the engine is
+- **What:** a comparison of behaviour with OpenMW by a separate agent (docs/audit-2026-12-29.md): 107 gaps, the twenty most worthwhile in order.
+- **Decided by:** the owner ("it must not communicate code snippets, only plain text feature descriptions"). The sources were in a folder of their own and
+  are deleted (checked); the document was searched for code before use and holds only names of ours and of the game's script functions.

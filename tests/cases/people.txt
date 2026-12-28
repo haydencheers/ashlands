@@ -19,6 +19,8 @@ run PlaceAtPC "imperial guard" 1 200 0
 wait here imperial guard == 1 within 5
 expect legs imperial guard == 0
 run @imperial guard: StartCombat Player
+# he has to be at it already when the player backs off
+pause 0.8
 do Ash.Move -1 0 8
 wait legs imperial guard > 0.9 within 15
 wait legs imperial guard == 0 within 15

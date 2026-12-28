@@ -156,6 +156,7 @@ struct FAshSaveData
 	// Version 5: what scripts moved, made, deleted and rescaled.
 	TMap<FString, FAshPlacement> Moved;
 	TArray<FString> Deleted, Forbidden, MapMarks;
+	TArray<FIntPoint> Explored;  // version 21
 	TMap<FString, int32> Reactions;
 	TMap<FString, TArray<uint8>> RegionChances;
 	TMap<FString, TMap<FString, float>> StatChanges;
@@ -242,7 +243,7 @@ struct FAshSaveData
 		if (Version >= 9) A << ItemWear;
 		if (Version >= 20) A << OpenDoors << Lit << Burnt;
 		if (Version < 20) bStartupDue = true;
-		if (Version >= 21) A << Who << Written;
+		if (Version >= 21) A << Who << Written << Explored;
 		// Before that no save said whose it was: by who they are. The same person started twice counts as one.
 		else if (A.IsLoading()) Who = TEXT("old ") + FMD5::HashAnsiString(*FString::Printf(TEXT("%s|%s|%s|%s|%d"), *Name, *Race, *Class, *Sign, bFemale ? 1 : 0).ToLower());
 	}
@@ -462,6 +463,7 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 	D.NextRefNum = R.NextRefNum;
 	D.Forbidden = R.Forbidden.Array();
 	D.MapMarks = R.MapMarks.Array();
+	D.Explored = R.Explored.Array();
 	D.Disarmed = R.Disarmed.Array();
 	D.ReadBooks = R.ReadBooks.Array();
 	D.ToolWear = R.ToolWear;
@@ -627,6 +629,7 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	R.NextRefNum = D.NextRefNum;
 	R.Forbidden = TSet<FString>(D.Forbidden);
 	R.MapMarks = TSet<FString>(D.MapMarks);
+	R.Explored = TSet<FIntPoint>(D.Explored);
 	R.Disarmed = TSet<FString>(D.Disarmed);
 	R.ReadBooks = TSet<FString>(D.ReadBooks);
 	R.ToolWear = D.ToolWear;

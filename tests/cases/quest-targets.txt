@@ -251,3 +251,25 @@ expect marked-quest == ms_warlords_a
 expect map-click fg_rathunt == 1
 expect map-chosen == fg_rathunt
 expect marked-quest == fg_rathunt
+
+# D116: the map shows the land the player has been near, and keeps it in the save; the rest is a dark shape.
+case: map-shows-what-was-explored
+tags: quick
+cell: outdoors
+wait box == 1 within 5
+answer 1
+do Ash.Goto -15080 88577 450
+pause 2
+do Ash.Map
+wait map-open == 1 within 3
+expect map-seen -11424 -67103 > 0.95
+expect map-seen 20000 60000 == 0
+do Ash.Map
+do Ash.Save explorer
+do Ash.Load explorer
+travelled
+pause 1
+do Ash.Map
+wait map-open == 1 within 3
+expect map-seen -11424 -67103 > 0.95
+expect map-seen 20000 60000 == 0

@@ -26,7 +26,7 @@ namespace
 {
 constexpr double kTownCell = 8192.0 * AshConvert::DefaultUnitScale;      // cm
 constexpr double kTownPoint = kTownCell / FAshMapPaint::kPlain;          // cm for one point of the map
-constexpr double kTownWork = 0.006;                                      // seconds a frame; the game stands still behind the map
+constexpr double kTownWork = 0.012;                                      // seconds a frame; the game stands still behind the map
 constexpr float kTownSmallest = 120.f * AshConvert::DefaultUnitScale;    // what is smaller across is not seen from up here
 constexpr int32 kTownRing = 4;                                           // cells each way
 }  // namespace
@@ -180,7 +180,7 @@ void FAshMapTown::AddGround(FIntPoint Cell, UTexture2D* Picture)
 			Attr.GetVertexInstanceNormals()[Vi] = Up;
 			Attr.GetVertexInstanceTangents()[Vi] = FVector3f(1, 0, 0);
 			Attr.GetVertexInstanceBinormalSigns()[Vi] = 1.f;
-			Attr.GetVertexInstanceColors()[Vi] = FVector4f(1, 1, 1, 1);
+			Attr.GetVertexInstanceColors()[Vi] = FVector4f(FLinearColor(AshMapShade(Seen ? Seen(FVector2D((Cell.X + double(I) / (N - 1)) * 8192.0, (Cell.Y + double(J) / (N - 1)) * 8192.0)) : 1.f)));
 			Attr.GetVertexInstanceUVs().Set(Vi, 0, FVector2f(float(I) / (N - 1), 1.f - float(J) / (N - 1)));
 			V.Add(Vi);
 		}
@@ -194,6 +194,7 @@ void FAshMapTown::AddGround(FIntPoint Cell, UTexture2D* Picture)
 	UStaticMesh* Mesh = NewObject<UStaticMesh>(GetTransientPackage(), NAME_None, RF_Transient);
 	UMaterialInstanceDynamic* MI = UMaterialInstanceDynamic::Create(Master, Mesh);
 	MI->SetTextureParameterValue(TEXT("BaseTexture"), Picture);
+	MI->SetScalarParameterValue(TEXT("VertexColorAmount"), 1.f);
 	Mesh->SetStaticMaterials({FStaticMaterial(MI, TEXT("Land"), TEXT("Land"))});
 	UStaticMesh::FBuildMeshDescriptionsParams Params;
 	Params.bBuildSimpleCollision = false;
@@ -210,26 +211,62 @@ void FAshMapTown::AddGround(FIntPoint Cell, UTexture2D* Picture)
 	Scene->AddComponent(Comp, FTransform(FVector(Cell.X * kTownCell, -Cell.Y * kTownCell, 0.0)));
 }
 
+uint32 FAshMapTown::LookOf(FIntPoint Cell, float& Share) const
+{
+	uint32 Hash = 1;
+	Share = 1.f;
+	if (!Seen) return Hash;
+	Share = 0.f;
+	for (int32 J = 0; J <= 4; ++J)
+		for (int32 I = 0; I <= 4; ++I)
+		{
+			const float S = Seen(FVector2D((Cell.X + I / 4.0) * 8192.0, (Cell.Y + J / 4.0) * 8192.0));
+			Share += S / 25.f;
+			Hash = HashCombine(Hash, uint32(S * 9.f + 0.5f));
+		}
+	return Hash;
+}
+
+void FAshMapTown::Look()
+{
+	Opened = FPlatformTime::Seconds();
+	bUp = false;
+	Last = FView();
+	for (auto& [At, C] : Cells)
+	{
+		float Share;
+		if (!C.Ground || LookOf(At, Share) == C.Look) continue;
+		if (TObjectPtr<UStaticMeshComponent>* Comp = Grounds.Find(At); Comp && *Comp) Scene->RemoveComponent(*Comp);
+		Grounds.Remove(At);
+		C.Ground = 0;
+	}
+}
+
 void FAshMapTown::Tick(const FView& View, float Delta)
 {
 	if (!Over || View.Size.X < 16 || View.Size.Y < 16) return;
 	const double T0 = FPlatformTime::Seconds();
 	const FVector2D On = View.Centre / FAshMapPaint::kPlain;  // in cells from the map's north-west corner
 	const FIntPoint Mid(Min.X + FMath::FloorToInt32(On.X), Max.Y - FMath::FloorToInt32(On.Y));
-	bool bNear = View.Distance < kFrom, bClose = bNear;
+	const bool bNear = View.Distance < kFrom;
+	bool bClose = bNear;
 	Ready = 0;
-	if (bNear)
+	if (View.Distance < kAhead)
 	{
 		// The nearest first: from the middle in rings.
 		bool bBusy = false;
-		for (int32 Ring = 0; Ring <= kTownRing; ++Ring)
+		for (int32 Ring = 0; Ring <= (bNear ? kTownRing : 1); ++Ring)
 			for (int32 Y = -Ring; Y <= Ring; ++Y)
 				for (int32 X = -Ring; X <= Ring; ++X)
 				{
 					const FIntPoint At = Mid + FIntPoint(X, Y);
 					if (FMath::Max(FMath::Abs(X), FMath::Abs(Y)) != Ring || At.X < Min.X || At.X > Max.X || At.Y < Min.Y || At.Y > Max.Y) continue;
+					float Share;
+					const uint32 Looks = LookOf(At, Share);
+					if (Share < 0.1f) { ++Ready; continue; }  // nothing of it is known
 					FCell& C = Cells.FindOrAdd(At);
-					const int32 Side = Ring <= 1 ? 1024 : 512;
+					// A coarse ground is there at once, and the buildings on it; the fine one takes its place.
+					const int32 Side = !C.Ground ? 256 : Ring <= 1 ? 1024 : 512;
 					if (C.Ground < Side)
 					{
 						int32 Has = 0;
@@ -237,22 +274,29 @@ void FAshMapTown::Tick(const FView& View, float Delta)
 						{
 							AddGround(At, T);
 							C.Ground = Has;
+							C.Look = Looks;
 							Changed = FPlatformTime::Seconds();
 							bBusy = Changed - T0 > kTownWork;
 						}
 					}
-					if (!C.bThings && !bBusy && C.Ground)
+					const bool bKnown = Share > 0.45f;  // its buildings wait until most of it has been seen
+					if (!C.bThings && !bBusy && C.Ground && bKnown)
 					{
 						C.bThings = AddThings(At, T0 + kTownWork);
 						if (C.bThings) Changed = FPlatformTime::Seconds();
 						bBusy = FPlatformTime::Seconds() - T0 > kTownWork;
 					}
-					const bool bDone = C.bThings && C.Ground;
+					const bool bDone = (C.bThings || !bKnown) && C.Ground;
 					Ready += bDone;
-					if (Ring <= 1 && !bDone) bClose = false;
+					if (Ring == 0 && !bDone) bClose = false;  // the rest joins as it comes
 				}
 	}
 	const double Now = FPlatformTime::Seconds();
+	if (bClose && !bUp)
+	{
+		bUp = true;
+		UE_LOG(LogAshMapTown, Display, TEXT("Map in 3D: the middle stands %.2f s after opening, %d cells ready"), Now - Opened, Ready);
+	}
 	Worked += Now - T0;
 	Longest = FMath::Max(Longest, Now - T0);
 

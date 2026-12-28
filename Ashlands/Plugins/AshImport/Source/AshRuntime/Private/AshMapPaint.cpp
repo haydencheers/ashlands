@@ -196,6 +196,7 @@ void FAshMapPaint::Open(const UGameInstance* GI, FIntPoint From)
 		Shared->World.Sort([From](const FMapPaintJob& A, const FMapPaintJob& B) { return (A.Cell - From).SizeSquared() > (B.Cell - From).SizeSquared(); });
 	}
 	for (const FIntPoint& C : Again) Tiles.Remove(C);
+	Changes += Again.Num() > 0;
 	bLooking = true;
 	Work();
 }

@@ -67,6 +67,13 @@ private:
 	// Known places: the named ones found or shown, then dungeons entered from outside.
 	TArray<FAshMapPlace> KnownPlaces() const;
 	void Note(const FString& Mark);
+	void Explore(const FVector2D& At, float Radius);  // original units
+	void BuildClear();
+public:
+	bool Has3D() const;  // the buildings around the open map's middle stand (tests, measuring)
+	float SeenAt(const FVector2D& At) const;  // 0 unexplored to 1 (original units)
+private:
+	TArray<float> Clear;  // the same for every square of the map, softened; made when it opens
 	void UpdateQuest();
 	void FillQuests();  // the open map's list and markers
 	FVector2D Pixel(const FVector2D& At) const;

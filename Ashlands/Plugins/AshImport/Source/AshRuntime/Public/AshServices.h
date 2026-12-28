@@ -3,10 +3,13 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include <set>
+#include <string>
 #include <vector>
 #include "ash/esm/WorldDatabase.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 
+#include "ash/items/Items.h"
 #include "ash/social/Social.h"
 
 #include "AshServices.generated.h"
@@ -26,9 +29,10 @@ public:
 	// "Persuade", "Barter", "Training", "Travel": with the NPC being talked to. "Rest": on the player's own.
 	bool Open(const FString& Service);
 	void Close();
-	bool IsOpen() const { return Window.IsValid(); }
+	bool IsOpen() const { return Window.IsValid() || bResting; }
 	SAshListWindow* Widget() const { return Window.Get(); }
-	void Rest(int32 Hours, bool bUntilHealed);
+	void Sleep(int32 Hours);  // or wait, where one may not: out of sight, behind a fade
+	int32 HoursToRest() const;  // of sleep, until health and magicka are full; 0 when they are
 	int32 Haggle = 0;  // percent better than the asking price the player is holding out for
 	bool Accepts() const;  // whether the merchant takes this deal at that margin
 	bool bInBed = false;  // the rest menu was opened from a bed, so sleeping is allowed anywhere
@@ -38,10 +42,23 @@ private:
 	void Show(const FString& Title, const FString& Status, const TArray<FString>& Headings, TArray<FAshRow> Rows);
 	void Refresh();
 	void ShowBarter();
+	void Buy(TWeakObjectPtr<UAshReferenceComponent> From, const std::string& Id, const ash::items::StackState& State, bool bRestocks, int32 Cost, int32 N);
+	void Sell(const std::string& Id, const ash::items::StackState& State, int32 N);
+	bool Theirs(const ash::items::StackState& State) const;  // stolen from the one traded with
+	int32 SellPrice(const ash::esm::BaseObject& Item, const ash::items::StackState& State);
+	// Selling everything: what this merchant takes and can pay for, never what is in use. What a quest may still want
+	// is left out unless bQuestToo; Wanted hears its names.
+	struct FLot { std::string Id; ash::items::StackState State; int32 N = 0, Each = 0; };
+	TArray<FLot> Saleable(bool bQuestToo, TArray<FString>* Wanted = nullptr);
+	void AskSellAll();
+	void SellLots(bool bQuestToo);
+	TSharedPtr<std::set<std::string>> QuestIds;  // worked out once, when first needed
 	void ShowPersuade();
 	void ShowTraining();
 	void ShowTravel();
 	void ShowRest();
+	bool bResting = false;  // from the rest box to the end of the hours
+	bool Rest(int32 Hours);  // the hours themselves; true if something woke the player
 	// Sleeping in the wilds: the region's sleep creature may find the player (REGN BNAM).
 	bool WakeToCreature(int32& Hours);
 	void ShowMagic();

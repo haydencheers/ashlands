@@ -6,6 +6,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Tickable.h"
+#include "AshQuests.h"
 #include "AshMap.generated.h"
 
 class SAshCompass;
@@ -13,25 +14,12 @@ class SAshMapWindow;
 class UTexture2D;
 class UTextureRenderTarget2D;
 struct FSlateBrush;
-namespace ash::quest { class Targets; }
 
 // A named place, in original-game units (x east, y north).
 struct FAshMapPlace
 {
 	FString Name;
 	FVector2D At = FVector2D::ZeroVector;
-};
-
-// Where the current quest goes next, as a point in the cell the player is in (or outdoors).
-struct FAshQuestMark
-{
-	bool bValid = false;
-	bool bArea = false;  // somewhere to search, not the exact spot
-	FVector2D At = FVector2D::ZeroVector;     // in the current cell
-	bool bHasOutside = false;
-	FVector2D Outside = FVector2D::ZeroVector;  // outdoors, for the map
-	FString Label, Quest;
-	FString QuestId, Objective;  // the journal ID marked, and what to do in words
 };
 
 UCLASS()
@@ -42,7 +30,7 @@ public:
 	static UAshMapSubsystem* Get(const UObject* WorldContext);
 
 	virtual void Deinitialize() override;
-	FString MarkedQuest() const { return Current.bValid ? Current.QuestId : FString(); }
+	FString MarkedQuest() const { return Current.IsSet() ? Current.QuestId : FString(); }
 	virtual void Tick(float DeltaTime) override;
 	virtual bool IsTickable() const override { return !IsTemplate(); }
 	virtual bool IsTickableWhenPaused() const override { return true; }
@@ -50,8 +38,12 @@ public:
 	virtual UWorld* GetTickableGameObjectWorld() const override;
 
 	bool IsOpen() const { return Window.IsValid(); }
+	TArray<FVector2f> EnemyDots() const;  // on the compass: degrees right of ahead, size (tests)
 	void Toggle();
 	void SetView(float Distance, float Yaw, float Pitch);  // of the open map (tests)
+	bool ScreenPoint(FVector2D Part, FVector2D& Out) const;  // the map pixel under a part (0-1) of the open map (tests)
+	void Zoom(FVector2D Part, float Notches);  // as the wheel does with the cursor there (tests)
+	void PickQuest(const FString& Quest);  // on the open map: follow it, or no longer
 	void ToggleLocal();  // of the open map: the surroundings from above, or the world
 	void Close();
 
@@ -59,6 +51,8 @@ public:
 	bool QuestMarkers() const;
 	void SetQuestMarkers(bool bOn);
 	const FAshQuestMark& QuestMark() const { return Current; }
+	int32 MapQuests() const;  // rows in the open map's list, and which is chosen (tests)
+	FString MapChosen() const;
 
 private:
 	bool BuildPlaces();
@@ -67,10 +61,14 @@ private:
 	// Known places: the named ones found or shown, then dungeons entered from outside.
 	TArray<FAshMapPlace> KnownPlaces() const;
 	void Note(const FString& Mark);
-	void UpdateQuest(const FString& Cell, const FVector2D& Here);
+	void UpdateQuest();
+	void FillQuests();  // the open map's list and markers
+	FVector2D Pixel(const FVector2D& At) const;
 
-	TSharedPtr<ash::quest::Targets> Targets;
 	FAshQuestMark Current;
+	// The interior the player is in (lower case, or empty), and where they are or last were outdoors.
+	FString QuestCell;
+	FVector2D QuestHere = FVector2D::ZeroVector;
 
 	TArray<FAshMapPlace> Places;  // every named outdoor place
 	UPROPERTY() TObjectPtr<UTexture2D> Texture;

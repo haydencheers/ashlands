@@ -20,7 +20,6 @@ public:
 	void Construct(const FArguments& InArgs);
 	virtual bool SupportsKeyboardFocus() const override { return true; }
 	virtual FReply OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key) override;
-	virtual void Tick(const FGeometry& Geometry, const double Now, const float Delta) override;
 	// BOOK TEXT markup to plain text: <BR> and <P> break lines, other tags (FONT, DIV, IMG) are dropped (I).
 	static FString PlainText(const FString& Markup);
 private:

@@ -117,8 +117,10 @@ each function does (`AshScripts`, `AshWorldFunctions`, `AshMoreFunctions`).
 The library merges the three masters' topics, picks the first response whose conditions pass, finds topic links and fills
 in names ([spec/dialogue.md](../spec/dialogue.md)). The runtime supplies the game state and runs the result scripts.
 
-Quest markers are worked out from journal calls in the data. Two small files of ours correct them:
-`quest-markers.txt` and `quest-completions.txt`. They hold IDs only. The game's own scripts never see them.
+Where a quest leads, and when one without an ending is over, comes from a file of ours, `quest-targets.json`, which mods can
+add to ([quest-targets.md](quest-targets.md)). It holds IDs only, and the game's own scripts never see it. `AshQuests` keeps
+what was done and finds where the targets stand now; `AshMap` draws them. An entry no file covers gets a guess, worked out
+from journal calls in the data.
 
 ### 2.8 Combat and magic
 

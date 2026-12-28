@@ -17,9 +17,11 @@
 #include "ash/combat/Crime.h"
 #include "AshCharacter.h"
 #include "AshCombat.h"
+#include "ash/combat/Combat.h"
 #include "AshMagic.h"
 
 #include "AshInventoryWindow.h"
+#include "AshCount.h"
 #include "AshDialogue.h"
 #include "AshDoors.h"
 #include "AshMessages.h"
@@ -254,10 +256,10 @@ void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 		.Portrait(Portrait.IsValid() ? PortraitBrush : nullptr)
 		.OnTurn(SAshBagWindow::FOnTurn::CreateLambda([this](float By) { if (Portrait.IsValid()) Portrait->Turn(By); }))
 		.ContainerName(OpenHolderName)
-		.OnDrop(SAshBagWindow::FOnDrop::CreateLambda([this](const FString& Id, bool bAll) { DropFromPlayer(Id, bAll); }))
+		.OnDrop(SAshBagWindow::FOnDrop::CreateLambda([this](const FString& Id, bool bAll) { if (bAll) DropFromPlayer(Id, true); else AskDrop(Id); }))
 		.OnBind(SAshBagWindow::FOnBind::CreateLambda([this](int32 Number, const FString& Id) { AshQuickKeys::Bind(GetGameInstance(), Number, Id); }))
-		.OnTake(SAshBagWindow::FOnRow::CreateLambda([this](const FString& Id) { Move(true, Id); }))
-		.OnGive(SAshBagWindow::FOnRow::CreateLambda([this](const FString& Id) { if (OpenHolder.IsValid()) Move(false, Id); else { UseItem(Id); Refresh(); } }))
+		.OnTake(SAshBagWindow::FOnRow::CreateLambda([this](const FString& Id) { AskMove(true, Id); }))
+		.OnGive(SAshBagWindow::FOnRow::CreateLambda([this](const FString& Id) { if (OpenHolder.IsValid()) AskMove(false, Id); else { UseItem(Id); Refresh(); } }))
 		.OnTakeAll(FSimpleDelegate::CreateUObject(this, &UAshInventorySubsystem::TakeAll))
 		.Corpse(bBody)
 		.OnDispose(FSimpleDelegate::CreateLambda([this]()
@@ -269,7 +271,8 @@ void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UAshInventorySubsystem::CloseWindow));
 	Window = W;
 	GEngine->GameViewport->AddViewportWidgetContent(W, 72);
-	AshPad::Menu(W, 72);
+	AshPad::Menu(W, 72, R ? TEXT("A: move    X: take all    Y: drop    RT: compare    LB / RB: kind    Left stick click: pictures    Right stick click: sort    LT + d-pad: quick key    B: close")
+		: TEXT("A: use or wear    Y: drop    RT: compare    LB / RB: kind    Left stick click: pictures    Right stick: turn, click to sort    LT + d-pad: quick key    B: close"));
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
 	{
 		PC->SetShowMouseCursor(true);
@@ -290,6 +293,7 @@ void UAshInventorySubsystem::ToggleInventory()
 
 void UAshInventorySubsystem::CloseWindow()
 {
+	if (Window.IsValid()) AshCount::Close();
 	if (BookWindow.IsValid() && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(BookWindow.ToSharedRef());
 	const bool bHadBook = BookWindow.IsValid();
 	BookWindow.Reset();
@@ -311,15 +315,46 @@ void UAshInventorySubsystem::CloseWindow()
 		}
 }
 
-void UAshInventorySubsystem::Move(bool bToPlayer, const FString& Id)
+void UAshInventorySubsystem::AskMove(bool bToPlayer, const FString& Id)
+{
+	if (!OpenHolder.IsValid()) return;
+	const int32 Have = (bToPlayer ? InventoryOf(OpenHolder.Get()) : Player).count(InvUtf8(Id));
+	if (Have <= 1 || (bToPlayer && Id == TEXT("gold_001"))) { Move(bToPlayer, Id); return; }
+	// The whole stack is offered, less the one in use.
+	const int32 Start = !bToPlayer && InUse(Id) ? Have - 1 : Have;
+	AshCount::Ask(GetGameInstance(), FString::Printf(TEXT("%s how many?  %s"), bToPlayer ? TEXT("Take") : TEXT("Put in"), *DisplayName(Id)), Have, Start, {},
+		[Weak = TWeakObjectPtr<UAshInventorySubsystem>(this), bToPlayer, Id](int32 N) { if (Weak.IsValid()) Weak->Move(bToPlayer, Id, N); });
+}
+
+void UAshInventorySubsystem::AskDrop(const FString& Id)
+{
+	const int32 Have = Player.count(InvUtf8(Id));
+	if (Have <= 1) { Drop(Id, Have); return; }
+	// The script function that places them takes twenty at a time.
+	AshCount::Ask(GetGameInstance(), FString::Printf(TEXT("Drop how many?  %s"), *DisplayName(Id)), FMath::Min(Have, 20), 1,
+		[Have](int32) { return Have > 20 ? FString::Printf(TEXT("You have %d; up to twenty at a time."), Have) : FString(); },
+		[Weak = TWeakObjectPtr<UAshInventorySubsystem>(this), Id](int32 N) { if (Weak.IsValid()) Weak->Drop(Id, N); });
+}
+
+void UAshInventorySubsystem::Move(bool bToPlayer, const FString& Id, int32 Most)
 {
 	if (!OpenHolder.IsValid()) return;
 	ash::items::Inventory& From = bToPlayer ? InventoryOf(OpenHolder.Get()) : Player;
 	ash::items::Inventory& To = bToPlayer ? Player : InventoryOf(OpenHolder.Get());
-	// Whole stacks, keeping their state (condition, charge, owner).
+	// Each keeps its state (condition, charge, owner). In the order Inventory::remove takes them, so that what arrives is
+	// what left: those without a state first, then the newest.
 	const std::string Key = InvUtf8(Id);
 	std::vector<ash::items::ItemStack> Moving;
-	for (const ash::items::ItemStack& S : From.stacks()) if (S.id == Key) Moving.push_back(S);
+	int32 Left = FMath::Min(Most, From.count(Key));
+	const int32 Leaving = Left;
+	for (int32 Pass = 0; Pass < 2; ++Pass)
+		for (auto S = From.stacks().rbegin(); S != From.stacks().rend() && Left > 0; ++S)
+		{
+			if (S->id != Key || (S->state == ash::items::StackState{}) != (Pass == 0)) continue;
+			Moving.push_back(*S);
+			Moving.back().count = FMath::Min(S->count, Left);
+			Left -= Moving.back().count;
+		}
 	// A container holds only so much, and plants are not for storing things in.
 	if (!bToPlayer && !bPickpocket)
 		if (const ash::esm::BaseObject* Box = ItemRecord(OpenHolder->BaseId.ToString()); Box && Box->container)
@@ -368,7 +403,7 @@ void UAshInventorySubsystem::Move(bool bToPlayer, const FString& Id)
 		To.add(S.id, S.count, State, S.restocks);
 		Taken += S.count;
 	}
-	From.remove(Key, From.count(Key));
+	From.remove(Key, Leaving);
 	// What someone no longer has comes off their body.
 	if (AActor* Body = OpenHolder->GetOwner())
 	{
@@ -715,6 +750,53 @@ FString UAshInventorySubsystem::ItemTip(const FString& Id) const
 	return FString::Join(Lines, TEXT("\n"));
 }
 
+bool UAshInventorySubsystem::Compare(const FString& Id, int32& Better, FString& Words) const
+{
+	const ash::esm::WorldDatabase* D = Db();
+	UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
+	const ash::esm::BaseObject* B = ItemRecord(Id);
+	if (!D || !Cb || !B || InUse(Id)) return false;
+	auto Worn = [this](const FString& Slot) -> const ash::esm::BaseObject*
+	{
+		const FString* W = Equipped.Find(Slot);
+		return W && Player.count(InvUtf8(*W)) > 0 ? ItemRecord(*W) : nullptr;
+	};
+	if (B->weapon)
+	{
+		// The best of its three attacks, half way between weakest and strongest; those that shoot have one figure.
+		auto Hits = [](const ash::esm::BaseObject& O)
+		{
+			const auto& W = *O.weapon;
+			int32 Sum = W.chop[0] + W.chop[1];
+			if (W.type < 9) Sum = FMath::Max3(Sum, int32(W.slash[0] + W.slash[1]), int32(W.thrust[0] + W.thrust[1]));
+			return Sum * 0.5f;
+		};
+		const bool bAmmo = B->weapon->type >= 12;
+		const ash::esm::BaseObject* Now = Worn(bAmmo ? TEXT("ammo") : TEXT("weapon"));
+		const float New = Hits(*B), Old = Now && Now->weapon ? Hits(*Now) : 0.f;
+		Better = FMath::RoundToInt(New - Old);
+		Words = FString::Printf(TEXT("Damage about %g.  "), New) + (Now ? FString::Printf(TEXT("In use: %s, about %g."), *InvFromUtf8(Now->name), Old) : FString(bAmmo ? TEXT("You have none ready.") : TEXT("You wield nothing.")));
+		return true;
+	}
+	if (!B->wearable || !B->wearable->armor) return false;
+	// What it is worth to this wearer: its rating by the skill in its weight.
+	const float Base = float(FMath::Max(1, D->gameInt("iBaseArmorSkill", 30)));
+	auto Guards = [&](const ash::esm::BaseObject& O)
+	{
+		const int32 Skill = ash::combat::armorSkill(*D, O);
+		return O.wearable->armorRating * (Skill >= 0 ? Cb->PlayerStats().skills[Skill] : 0) / Base;
+	};
+	const int32 Type = B->wearable->type;
+	const ash::esm::BaseObject* Now = Worn(FString::Printf(TEXT("armor%d"), Type));
+	// Gauntlets (6, 7) and bracers (9, 10) cover the same arm.
+	if (!Now && (Type == 6 || Type == 7)) Now = Worn(FString::Printf(TEXT("armor%d"), Type + 3));
+	if (!Now && (Type == 9 || Type == 10)) Now = Worn(FString::Printf(TEXT("armor%d"), Type - 3));
+	const int32 New = FMath::RoundToInt(Guards(*B)), Old = Now && Now->wearable ? FMath::RoundToInt(Guards(*Now)) : 0;
+	Better = New - Old;
+	Words = FString::Printf(TEXT("Protects %d with your skill.  "), New) + (Now ? FString::Printf(TEXT("Worn: %s, %d."), *InvFromUtf8(Now->name), Old) : FString(TEXT("You wear nothing there.")));
+	return true;
+}
+
 bool UAshInventorySubsystem::UseItem(const FString& Id)
 {
 	const ash::esm::BaseObject* B = ItemRecord(Id);
@@ -825,12 +907,17 @@ static FAutoConsoleCommandWithWorldAndArgs GAshEquipCmd(TEXT("Ash.Equip"), TEXT(
 
 void UAshInventorySubsystem::DropFromPlayer(const FString& Id, bool bAll)
 {
+	Drop(Id, bAll ? Player.count(InvUtf8(Id)) : 1);
+}
+
+void UAshInventorySubsystem::Drop(const FString& Id, int32 Count)
+{
 	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	const int32 Have = Player.count(InvUtf8(Id));
 	if (!S || !S->GetVm() || Have <= 0) return;
-	if (IsEquipped(Id)) Unequip(Id);
+	if (IsEquipped(Id) && Count >= Have) Unequip(Id);
 	// The script function places them at the player's feet and remembers them in saves.
-	const FString Line = FString::Printf(TEXT("Player->Drop, \"%s\", %d"), *Id, bAll ? Have : 1);
+	const FString Line = FString::Printf(TEXT("Player->Drop, \"%s\", %d"), *Id, FMath::Min(Count, Have));
 	S->GetVm()->runFragment(TCHAR_TO_UTF8(*Line), ash::script::RefHandle{1});
 	UE_LOG(LogAshInventory, Display, TEXT("Dropped %s; %d left"), *Id, Player.count(InvUtf8(Id)));
 	Refresh();

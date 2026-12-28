@@ -33,9 +33,7 @@ class ASHRUNTIME_API UAshSoundSet : public UDataAsset
 public:
 	// Indexed by EAshSoundGen, as on UAshSoundGenComponent.
 	UPROPERTY(EditAnywhere, Category = "Ash|Sound") TArray<TObjectPtr<USoundBase>> Sounds;
-	// Footsteps while wading, and the splash when falling into water.
-	UPROPERTY(EditAnywhere, Category = "Ash|Sound") TObjectPtr<USoundBase> WadeLeft;
-	UPROPERTY(EditAnywhere, Category = "Ash|Sound") TObjectPtr<USoundBase> WadeRight;
+	// The splash when falling into water.
 	UPROPERTY(EditAnywhere, Category = "Ash|Sound") TObjectPtr<USoundBase> Splash;
 	USoundBase* SoundFor(EAshSoundGen Kind) const { return Sounds.IsValidIndex(int32(Kind)) ? Sounds[int32(Kind)].Get() : nullptr; }
 };

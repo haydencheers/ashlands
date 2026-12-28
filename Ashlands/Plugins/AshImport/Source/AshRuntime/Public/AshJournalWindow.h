@@ -31,7 +31,7 @@ public:
 
 	void Construct(const FArguments& InArgs);
 	virtual bool SupportsKeyboardFocus() const override { return true; }
-	virtual void Tick(const FGeometry& Geometry, const double Time, const float Delta) override;
+	virtual FReply OnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Key) override;
 	virtual FReply OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key) override;
 
 	// "16 Last Seed (Day 1)": the game starts on 16 Last Seed (the master's Day and Month globals, O).

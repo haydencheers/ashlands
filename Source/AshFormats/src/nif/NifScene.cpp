@@ -1,6 +1,7 @@
 #include "ash/nif/NifScene.h"
 
 #include <cctype>
+#include <cmath>
 #include <functional>
 #include <map>
 
@@ -95,6 +96,7 @@ std::vector<MeshPart> extractMeshes(const NifFile& nif, const ExtractOptions& op
     std::vector<MeshPart> parts;
     std::vector<uint8_t> visited(nif.blocks().size(), 0);
     using PropMap = std::map<BlockType, const NiProperty*>;
+    std::vector<Transform> stored;  // where the file's nodes stand, for the skins of placed objects
 
     std::function<void(int32_t, const Transform&, PropMap, bool, bool, const std::string&)> walk =
         [&](int32_t ref, const Transform& parent, PropMap props, bool collision, bool hidden, const std::string& path) {
@@ -110,6 +112,8 @@ std::vector<MeshPart> extractMeshes(const NifFile& nif, const ExtractOptions& op
                 if (const NiObject* po = nif.block(p)) props[po->type] = static_cast<const NiProperty*>(po);
             std::string here = path.empty() ? av->name : path + "/" + av->name;
 
+            // A volume walkers are to keep out of (lava, hot oil), neither drawn nor solid: spec/nif.md §10.1.
+            if (o->type == BlockType::AvoidNode) return;
             if (isNode(o->type)) {
                 for (int32_t child : static_cast<const NiNode*>(o)->children)
                     walk(child, world, props, collision, hidden, here);
@@ -189,7 +193,34 @@ std::vector<MeshPart> extractMeshes(const NifFile& nif, const ExtractOptions& op
                 }
             }
 
-            if (opts.bakeTransforms && !part.skinned) {
+            // A placed object has no skeleton to pose it: its skin (a shop's banner) hangs as the file's own nodes stand.
+            if (opts.bakeTransforms && opts.ignoreRootNodeTransform && part.skinned) {
+                const auto* si = nif.get<NiSkinInstance>(shape->skin);
+                if (stored.empty()) stored = computeRootTransforms(nif, opts.convention);
+                Transform unroot;
+                for (int32_t r : nif.roots())
+                    if (const NiObject* ro = nif.block(r); ro && isNode(ro->type)) { unroot = stored[size_t(r)].inverse(); break; }
+                std::vector<Transform> pose;
+                for (size_t b = 0; b < si->bones.size(); ++b)
+                    pose.push_back(nif.block(si->bones[b]) ? unroot * stored[size_t(si->bones[b])] * part.skin.boneFromMesh[b] : world);
+                for (size_t v = 0; v < part.positions.size(); ++v) {
+                    Vec3 p{}, n{};
+                    float sum = 0;
+                    for (auto& [b, w] : part.skin.vertexWeights[v]) {
+                        const Vec3 q = pose[b].apply(part.positions[v]);
+                        const Vec3 r = v < part.normals.size() ? pose[b].applyRotation(part.normals[v]) : Vec3{};
+                        for (size_t k = 0; k < 3; ++k) { p[k] += w * q[k]; n[k] += w * r[k]; }
+                        sum += w;
+                    }
+                    if (sum <= 0) { p = world.apply(part.positions[v]); sum = 1; if (v < part.normals.size()) n = world.applyRotation(part.normals[v]); }
+                    for (size_t k = 0; k < 3; ++k) p[k] /= sum;
+                    part.positions[v] = p;
+                    const float len = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+                    if (v < part.normals.size() && len > 0) part.normals[v] = {n[0] / len, n[1] / len, n[2] / len};
+                }
+                part.skinned = false;
+                part.baked = true;
+            } else if (opts.bakeTransforms && !part.skinned) {
                 for (auto& p : part.positions) p = world.apply(p);
                 for (auto& n : part.normals) n = world.applyRotation(n);
                 part.baked = true;

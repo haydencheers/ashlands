@@ -114,6 +114,7 @@ public:
 	TMap<FString, float> DiedAt;  // game hours since the first day, for those who come back
 	// Doors locked, unlocked or picked since the cell was made: the lock level now.
 	TMap<FString, int32> Locks;
+	TMap<FString, float> OpenDoors;  // doors swung open: how far, in degrees
 	TSet<FString> Disarmed;          // traps sprung or disarmed, by reference key
 	TMap<FString, int32> ToolWear;   // uses taken from the lockpick or probe in use, by item id
 	TSet<FString> ReadBooks;         // skill books already learnt from
@@ -130,7 +131,7 @@ public:
 	TSet<FString> MapMarks;        // places ShowMap revealed
 	TMap<FString, int32> Reactions;  // "faction|towards": what ModFactionReaction added
 	TMap<FString, TArray<uint8>> RegionChances;  // weather chances ModRegion set, by region name (lower case)
-	TSet<FString> Flags;           // switches scripts set and ask about (not saved)
+	TSet<FString> Flags;           // switches scripts set and ask about; what was done for quests (AshQuests.h)
 	TSet<FString> Unsaved;         // DontSaveObject: placement and script variables are left out of saves
 	TArray<FString> ListEdits;     // levelled lists scripts have changed
 	uint64 SleptFrame = 0;         // the frame the player last slept (GetPCSleep)

@@ -73,6 +73,20 @@ int32_t Inventory::remove(std::string_view id, int32_t count) {
     return removed / mult;
 }
 
+int32_t Inventory::removeExact(std::string_view id, int32_t count, const StackState& state) {
+    const auto [key, mult] = normalise(id);
+    int32_t removed = 0;
+    for (size_t i = stacks_.size(); i-- > 0 && removed < count;) {
+        ItemStack& s = stacks_[i];
+        if (s.id != key || !(s.state == state)) continue;
+        const int32_t take = std::min(count - removed, s.count);
+        s.count -= take;
+        removed += take;
+        if (s.count == 0) stacks_.erase(stacks_.begin() + std::ptrdiff_t(i));
+    }
+    return removed;
+}
+
 int32_t Inventory::removeStolen() {
     int32_t n = 0;
     for (size_t i = stacks_.size(); i-- > 0;)

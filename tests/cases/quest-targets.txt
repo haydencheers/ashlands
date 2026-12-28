@@ -1,0 +1,169 @@
+# Where quests lead (docs/quest-targets.md): the marker, what is done towards an entry, and the quests on the map.
+# The entries' targets are those of Ashlands/Content/Ashlands/Data/quest-targets.json; places come from the data.
+
+# FG_Egg_Poachers 10: two people to deal with, then the steward. The dead are passed over.
+case: marker-shows-every-target
+tags: quick
+cell: Shulk Egg Mine, Queen's Lair
+run Journal FG_Egg_Poachers 10
+wait marked-quest == fg_egg_poachers within 5
+expect markers == 2
+expect marker-from sevilo othan < 60
+expect marker-from daynila valas < 60
+expect objective ~ Sevilo Othan and Daynila Valas
+do Ash.Hurt sevilo othan 9999
+wait marker sevilo othan == 0 within 5
+expect markers == 1
+expect marker daynila valas == 1
+do Ash.Hurt daynila valas 9999
+wait marker eydis fire-eye == 1 within 5
+expect markers == 1
+
+# FG_RatHunt 50: three rats of one ID, two of them in the storage and one in the house. The nearest that lives is marked.
+case: marker-skips-the-dead-of-many
+tags: quick
+cell: Balmora, Drarayne Thelas' Storage
+run Journal FG_RatHunt 50
+wait marker rat_cave_fgrh == 1 within 5
+expect markers == 1
+do Ash.Hurt rat_cave_fgrh 9999
+wait deaths rat_cave_fgrh == 1 within 5
+let a = dead #477476
+calc other = 477476 + $a
+# (the marker is looked at twice a second, so the one still alive may have run on a little)
+wait marker-from rat_cave_fgrh at #$other < 150 within 5
+run @#$other: SetHealth 0
+wait deaths rat_cave_fgrh == 2 within 5
+# the third is behind the door: the marker is no longer on either body
+wait marker-from rat_cave_fgrh at #477476 > 100 within 5
+expect marker rat_cave_fgrh == 1
+
+# FG_RatHunt 10 leads to Drarayne Thelas. A script moves her about, then to another house.
+case: marker-follows-who-moves
+tags: quick
+cell: Balmora, Drarayne Thelas' House
+run Journal FG_RatHunt 10
+wait marker drarayne thelas == 1 within 5
+expect marker-from drarayne thelas < 60
+let x = marker-x drarayne thelas
+run @drarayne thelas: SetPos x 330
+pause 1
+expect marker-from drarayne thelas < 60
+expect marker-x drarayne thelas != $x
+run @drarayne thelas: PositionCell 241 60 140 0 "Balmora, Guild of Fighters"
+pause 1
+expect here drarayne thelas == 0
+expect marker drarayne thelas == 1
+# at the door on the way to her, not where she used to stand
+expect marker-x drarayne thelas != $x
+go Balmora, Guild of Fighters
+wait marker-from drarayne thelas < 60 within 5
+
+# blades_elone2 1 is finished once Elone has been spoken to, counting from when the entry was written.
+case: entry-finishes-when-spoken-to
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+do Ash.Talk elone
+wait speaker == elone within 5
+do Ash.Goodbye
+run Journal blades_elone2 1
+wait marker elone == 1 within 5
+expect quest-finished blades_elone2 == 0
+do Ash.Talk elone
+wait speaker == elone within 5
+expect quest-finished blades_elone2 == 1
+do Ash.Goodbye
+wait marked-quest == none within 5
+
+# Saves from before the target files say only which quest was done.
+case: old-finished-quests-stay-finished
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+run Journal blades_elone2 1
+wait marker elone == 1 within 5
+do Ash.Noted done|blades_elone2
+wait marked-quest == none within 5
+expect quest-finished blades_elone2 == 1
+do Ash.Save three
+do Ash.Load three
+travelled
+expect quest-finished blades_elone2 == 1
+expect noted done|blades_elone2 == 1
+
+# TG_BalmoraDefenses 20: six people, five of them done with once spoken to. What was done is in the save.
+case: what-was-done-is-saved
+tags: quick
+cell: Balmora, Guild of Mages
+run Journal TG_BalmoraDefenses 20
+wait markers == 6 within 5
+do Ash.Talk estirdalin
+wait speaker == estirdalin within 5
+do Ash.Goodbye
+wait marker estirdalin == 0 within 5
+expect noted goal|tg_balmoradefenses|20|spoken|estirdalin == 1
+expect markers == 5
+do Ash.Save four
+# a new entry of the same quest has an account of its own
+run Journal TG_BalmoraDefenses 50
+wait marker habasi == 1 within 5
+do Ash.Load four
+travelled
+wait markers == 5 within 5
+expect marker estirdalin == 0
+expect noted goal|tg_balmoradefenses|20|spoken|estirdalin == 1
+
+# D27: the map lists the quests under way; the one chosen there is the one marked, and choosing it again lets it go.
+# Its keys are the arrows and Enter, or the D-pad and A (docs/decisions.md has no rule of the original here: ours).
+case: quests-are-chosen-on-the-map
+tags: quick
+cell: Balmora, Guild of Fighters
+run Journal FG_RatHunt 10
+run Journal FG_Telvanni_agents 1
+run Journal FG_Egg_Poachers 10
+# finished in the journal: not in the list
+run Journal FG_Sottilde 100
+wait marked-quest == fg_egg_poachers within 5
+do Ash.Map
+wait map-open == 1 within 3
+expect map-quests == 3
+expect map-chosen == fg_egg_poachers
+do Ash.Pad Gamepad_DPad_Down
+expect map-chosen == fg_telvanni_agents
+do Ash.Pad Down
+expect map-chosen == fg_rathunt
+expect marked-quest == fg_egg_poachers
+do Ash.Pad Gamepad_FaceButton_Bottom
+expect marked-quest == fg_rathunt
+expect marker drarayne thelas == 1
+do Ash.Pad Up
+do Ash.Pad Enter
+expect marked-quest == fg_telvanni_agents
+expect markers == 4
+do Ash.Pad Enter
+expect marked-quest == fg_egg_poachers
+do Ash.Pad Escape
+wait map-open == 0 within 3
+
+# D16: the ground under the cursor stays under it, near a mountain too, whatever the zoom; the middle likewise.
+case: map-zooms-about-the-cursor
+tags: quick
+cell: outdoors
+wait box == 1 within 5
+answer 1
+wait menu == 0 within 3
+do Ash.Map
+wait map-open == 1 within 3
+do Ash.Map 900 30 50
+let x = map-x 0.7 0.35
+let y = map-y 0.7 0.35
+do Ash.MapZoom 0.7 0.35 4
+expect map-x 0.7 0.35 >= $x - 0.5
+expect map-x 0.7 0.35 <= $x + 0.5
+expect map-y 0.7 0.35 >= $y - 0.5
+expect map-y 0.7 0.35 <= $y + 0.5
+expect map-x 0.5 0.5 != $x
+do Ash.MapZoom 0.7 0.35 -4
+expect map-x 0.7 0.35 >= $x - 0.5
+expect map-x 0.7 0.35 <= $x + 0.5
+do Ash.Map
+wait map-open == 0 within 3

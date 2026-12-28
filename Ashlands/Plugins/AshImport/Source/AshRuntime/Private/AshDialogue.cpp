@@ -10,8 +10,7 @@
 #include "AshDialogueWindow.h"
 #include "AshJournalWindow.h"
 #include "AshMap.h"
-#include "Misc/FileHelper.h"
-#include "Misc/Paths.h"
+#include "AshQuests.h"
 #include "Framework/Application/SlateApplication.h"
 #include "AshMessages.h"
 #include "AshReference.h"
@@ -336,11 +335,15 @@ bool UAshDialogueSubsystem::Start(UAshReferenceComponent* InSpeaker)
 	}
 	UE_LOG(LogAshDialogue, Display, TEXT("Talking to %s (%s), disposition %d"), *Name, *InSpeaker->BaseId.ToString(), Disposition(InSpeaker));
 
+	// Before the greeting: a talk counts for the entries that stood when it began, not for one it writes.
+	UAshQuestSubsystem* Quests = GetGameInstance()->GetSubsystem<UAshQuestSubsystem>();
+	if (Quests) Quests->Spoke(InSpeaker->BaseId.ToString());
 	FAshSpeakerContext Ctx(*this, *S, InSpeaker);
 	ash::dialogue::MapTextVariables Vars;
 	FillVariables(Vars);
 	const ash::dialogue::Line L = S->DialogueSession()->greeting(Ctx, &Vars);
 	Show(L, FString());
+	if (Quests) Quests->Finished();
 	TalkedTo.Add(InSpeaker->Key());
 	RefreshTopics();
 	RefreshServices();
@@ -724,64 +727,6 @@ void UAshDialogueSubsystem::AnnounceFinished(const FString& Quest)
 	else if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(Note);
 }
 
-TSet<FString> UAshDialogueSubsystem::OverlayFinished()
-{
-	struct FRule { FString Quest, Item; int32 Index; TArray<FString> People; };
-	static TArray<FRule> Rules;
-	static bool bRead = false;
-	if (!bRead)
-	{
-		bRead = true;
-		TArray<FString> Lines;
-		FFileHelper::LoadFileToStringArray(Lines, *(FPaths::ProjectContentDir() / TEXT("Ashlands/Data/quest-completions.txt")));
-		for (const FString& Line : Lines)
-		{
-			TArray<FString> W;
-			const TCHAR* At = *Line;
-			for (FString Word; FParse::Token(At, Word, false);) W.Add(Word);  // "ids with spaces"
-			if (W.Num() < 2 || W[0].StartsWith(TEXT("#"))) continue;
-			FRule& Rule = Rules.AddDefaulted_GetRef();
-			Rule.Quest = W[0].ToLower();
-			Rule.Index = FCString::Atoi(*W[1]);
-			for (int32 I = 2; I + 1 < W.Num(); I += 2)
-			{
-				if (W[I] == TEXT("spoken")) W[I + 1].ToLower().ParseIntoArray(Rule.People, TEXT(","));
-				else if (W[I] == TEXT("without")) Rule.Item = W[I + 1].ToLower();
-			}
-		}
-	}
-	TSet<FString> Done;
-	UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>();
-	UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
-	UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
-	if (!State || !Sc || !Inv) return Done;
-	for (const FRule& Rule : Rules)
-	{
-		// Once finished it stays so, even if the item is bought again.
-		const FString Flag = TEXT("done|") + Rule.Quest;
-		if (!State->Flags.Contains(Flag))
-		{
-			const int32* Stage = Sc->Journal.Find(Rule.Quest);
-			if (!Stage || *Stage < Rule.Index || (!Rule.Item.IsEmpty() && Inv->PlayerInventory().count(ToUtf8(Rule.Item)) > 0)) continue;
-			bool bSpoken = Rule.People.IsEmpty();
-			for (const FString& Key : TalkedTo)
-				for (const FString& Id : Rule.People) bSpoken |= Key.EndsWith(TEXT("#") + Id, ESearchCase::IgnoreCase);
-			if (!bSpoken) continue;
-			State->Flags.Add(Flag);
-			UE_LOG(LogAshDialogue, Display, TEXT("Quest finished by our rules: %s"), *Rule.Quest);
-			AnnounceFinished(Rule.Quest);
-		}
-		Done.Add(Rule.Quest);
-	}
-	return Done;
-}
-
-FString UAshDialogueSubsystem::FollowedQuest() const
-{
-	const UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>();
-	return State ? State->FollowedQuest : FString();
-}
-
 void UAshDialogueSubsystem::ToggleJournal()
 {
 	UWorld* W = GetGameInstance()->GetWorld();
@@ -800,7 +745,8 @@ void UAshDialogueSubsystem::ToggleJournal()
 	if (IsOpen()) return;  // not over a conversation
 	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	TArray<SAshJournalWindow::FEntry> Entries;
-	const TSet<FString> Ours = OverlayFinished();
+	UAshQuestSubsystem* Quests = GetGameInstance()->GetSubsystem<UAshQuestSubsystem>();
+	const TSet<FString> Ours = Quests ? Quests->Finished() : TSet<FString>();
 	for (const FAshJournalEntry& J : JournalEntries)
 	{
 		SAshJournalWindow::FEntry E;
@@ -822,14 +768,14 @@ void UAshDialogueSubsystem::ToggleJournal()
 	TSharedRef<SAshJournalWindow> Jw = SNew(SAshJournalWindow)
 		.Entries(Entries)
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UAshDialogueSubsystem::ToggleJournal))
-		.Followed(Marked.IsEmpty() ? FollowedQuest() : Marked)
+		.Followed(Marked.IsEmpty() && Quests ? Quests->Followed() : Marked)
 		.OnFollow(SAshJournalWindow::FOnFollow::CreateLambda([this](const FString& Q)
 		{
-			if (UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>()) State->FollowedQuest = Q.ToLower();
+			if (UAshQuestSubsystem* To = GetGameInstance()->GetSubsystem<UAshQuestSubsystem>()) To->Follow(Q);
 		}));
 	JournalWindow = Jw;
 	GEngine->GameViewport->AddViewportWidgetContent(Jw, 71);
-	AshPad::Menu(Jw, 71);
+	AshPad::Menu(Jw, 71, TEXT("D-pad: move    A: follow a quest    LB / RB: other page    Right stick: scroll    B: close"));
 	if (PC)
 	{
 		PC->SetShowMouseCursor(true);
@@ -839,12 +785,6 @@ void UAshDialogueSubsystem::ToggleJournal()
 	}
 	FSlateApplication::Get().SetKeyboardFocus(Jw);
 }
-
-static FAutoConsoleCommandWithWorldAndArgs GAshFollowCmd(TEXT("Ash.Track"), TEXT("Ash.Track <quest id>: mark this quest, as the journal's Follow button does"),
-	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic([](const TArray<FString>& A, UWorld* W)
-	{
-		if (UAshReferenceState* State = UAshReferenceState::Get(W); State && A.Num()) State->FollowedQuest = A[0].ToLower();
-	}));
 
 static FAutoConsoleCommandWithWorldAndArgs GAshJournalWindowCmd(TEXT("Ash.JournalWindow"), TEXT("Ash.JournalWindow [quests]: open or close the journal window"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)

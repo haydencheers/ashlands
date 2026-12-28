@@ -98,3 +98,29 @@ do Ash.Pad Gamepad_LeftShoulder
 expect bag kind != weapons
 do Ash.Pad Gamepad_FaceButton_Right
 expect inventory-open == 0
+
+# A container with a controller: right goes over to our own things, left comes back; A moves the marked one, X takes all.
+case: container-by-controller
+tags: quick
+cell: Vivec, Arena Pit
+run Player->AddItem "steel longsword" 1
+run PlaceAtPC barrel_01 1 100 0
+wait here barrel_01 == 1 within 3
+run @barrel_01: AddItem "iron dagger" 1
+run @barrel_01: AddItem "iron_shield" 1
+do Ash.Open barrel_01
+expect inventory-open == 1
+expect bag marked == iron dagger
+do Ash.Pad Gamepad_DPad_Right
+wait bag marked == steel longsword within 3
+do Ash.Pad Gamepad_FaceButton_Bottom
+expect item steel longsword == 0
+expect item steel longsword of barrel_01 == 1
+expect bag their-rows == 3
+do Ash.Pad Gamepad_FaceButton_Left
+expect item steel longsword == 1
+expect item iron dagger == 1
+expect item iron_shield == 1
+expect bag their-rows == 0
+do Ash.Pad Gamepad_FaceButton_Right
+expect inventory-open == 0

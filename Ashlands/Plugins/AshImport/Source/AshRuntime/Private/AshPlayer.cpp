@@ -1,4 +1,5 @@
 #include "AshPlayer.h"
+#include "AshReference.h"
 #include "AshUnits.h"
 #include "AshScripts.h"
 #include "TimerManager.h"
@@ -13,6 +14,7 @@
 #include "AshCells.h"
 #include "AshSave.h"
 #include "AshSound.h"
+#include "ash/combat/Combat.h"
 #include "ash/esm/WorldDatabase.h"
 #include "ash/esm/Actors.h"
 
@@ -141,8 +143,7 @@ void AAshPlayerCharacter::BeginPlay()
 	if (GetWorld() && (GetWorld()->GetMapName().Contains(TEXT("imperial_prison_ship")) || FAshCellBuilder::UrlCell(GetWorld()) == TEXT("imperial_prison_ship")))
 		if (const UAshSaveSubsystem* Sv = UAshSaveSubsystem::Get(this); !Sv || !Sv->IsLoading())
 			if (UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this)) Ch->BeginNewGame();
-	// The player's footsteps are bare until equipment changes them; swimming uses "Swim Left/Right", wading the shared
-	// water steps (spec/esm.md §4.11 rules applied to the player, I).
+	// Footsteps are chosen as they fall (Step); swimming uses "Swim Left/Right".
 	SoundSet = NewObject<UAshSoundSet>(this);
 	SoundSet->Sounds.SetNum(int32(EAshSoundGen::Count));
 	const ash::esm::WorldDatabase* Db = FAshCellBuilder::Records();
@@ -150,13 +151,9 @@ void AAshPlayerCharacter::BeginPlay()
 		const ash::esm::SoundData* SD = Db ? Db->findSound(Id) : nullptr;
 		return SD ? AshSoundAsset(this, FString(UTF8_TO_TCHAR(SD->file.c_str())), false, SD->volume / 255.f) : nullptr;
 	};
-	SoundSet->Sounds[int32(EAshSoundGen::LeftFoot)] = Own(ash::esm::footstepSound(ash::esm::FootstepClass::Bare, true));
-	SoundSet->Sounds[int32(EAshSoundGen::RightFoot)] = Own(ash::esm::footstepSound(ash::esm::FootstepClass::Bare, false));
 	SoundSet->Sounds[int32(EAshSoundGen::SwimLeft)] = Own("Swim Left");
 	SoundSet->Sounds[int32(EAshSoundGen::SwimRight)] = Own("Swim Right");
 	SoundSet->Sounds[int32(EAshSoundGen::Land)] = Own("DefaultLand");
-	SoundSet->WadeLeft = Own("FootWaterLeft");
-	SoundSet->WadeRight = Own("FootWaterRight");
 	SoundSet->Splash = Own("DefaultLandWater");
 	// Water level: the top of the level's water plane (tagged "AshWater" by the importer).
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
@@ -174,10 +171,10 @@ void AAshPlayerCharacter::BeginPlay()
 // Player sounds (remaster rules, I): a step every stride (75 cm walking, 120 cm running) on the ground, wading
 // steps when the feet are under water, a swim stroke every 0.9 s while swimming and moving, and a landing sound
 // (or a splash into water) after a fall of more than 300 cm/s. Non-spatial, so they sit in the listener's head.
-void AAshPlayerCharacter::PlayOwnSound(USoundBase* Sound, float Volume)
+void AAshPlayerCharacter::PlayOwnSound(USoundBase* Sound, float Volume, float Pitch)
 {
 	if (!Sound) return;
-	UGameplayStatics::PlaySound2D(this, Sound, Volume, FMath::FRandRange(0.95f, 1.05f));
+	UGameplayStatics::PlaySound2D(this, Sound, Volume * FMath::FRandRange(0.8f, 1.f), Pitch * FMath::FRandRange(0.93f, 1.07f));  // no two quite alike
 	UE_LOG(LogAshPlayer, Verbose, TEXT("Sound %s"), *Sound->GetName());
 }
 
@@ -204,10 +201,34 @@ void AAshPlayerCharacter::UpdateSounds(float DeltaTime)
 	StrideDistance = 0.f;
 	const float FeetZ = float(GetActorLocation().Z) - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 	const bool bWading = bHasWater && FeetZ < WaterLevel;
-	USoundBase* Step = bWading ? (bLeftNext ? SoundSet->WadeLeft : SoundSet->WadeRight).Get()
-	                           : SoundSet->SoundFor(bLeftNext ? EAshSoundGen::LeftFoot : EAshSoundGen::RightFoot);
-	PlayOwnSound(Step, 0.45f);
+	Step(bWading);
+}
+
+// Left and right by turns, by what is on the feet as for everyone else (spec/esm.md §4.11). The data has no step for mud:
+// it gets the water one, slower and so thicker (remaster rule, I).
+void AAshPlayerCharacter::Step(bool bWading)
+{
+	const ash::esm::WorldDatabase* Db = FAshCellBuilder::Records();
+	if (!Db) return;
+	const bool bMud = !bWading && InMire();
+	const UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(this);
+	const FString* Boots = Inv ? Inv->Equipped.Find(TEXT("armor5")) : nullptr;
+	const std::string Id = bWading || bMud ? (bLeftNext ? "FootWaterLeft" : "FootWaterRight")
+		: ash::esm::footstepSound(ash::esm::bootsFootstepClass(*Db, Boots ? Db->findBase(TCHAR_TO_UTF8(**Boots)) : nullptr), bLeftNext);
+	if (const ash::esm::SoundData* SD = Db->findSound(Id))
+		PlayOwnSound(AshSoundAsset(this, FString(UTF8_TO_TCHAR(SD->file.c_str())), false, SD->volume / 255.f), 0.45f, bMud ? 0.75f : 1.f);
+	LastStep = FString(UTF8_TO_TCHAR(Id.c_str())) + (bMud ? TEXT(" in mud") : TEXT(""));
 	bLeftNext = !bLeftNext;
+}
+
+bool AAshPlayerCharacter::InMire() const
+{
+	constexpr float kMudTop = 17.f * AshConvert::DefaultUnitScale;  // the mud's surface in the pool's model (O)
+	const AActor* On = GetCharacterMovement()->CurrentFloor.HitResult.GetActor();
+	const UAshReferenceComponent* R = On ? On->FindComponentByClass<UAshReferenceComponent>() : nullptr;
+	if (!R || !R->Script.ToString().Equals(TEXT("sound_mud_bubbles"), ESearchCase::IgnoreCase)) return false;
+	const FVector Feet = GetActorLocation() - FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	return On->GetActorTransform().InverseTransformPosition(Feet).Z < kMudTop;
 }
 
 namespace { constexpr int32 kAthleticsSkill = 8, kAcrobaticsSkill = 20; }  // SKIL order
@@ -497,7 +518,8 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 	// A heavy pack drags: up to 30% slower at the limit.
 	const float Drag = 1.f - 0.3f * FMath::Clamp(Burden, 0.f, 1.f);
 	// Too heavy a load only stops you running (a remaster rule).
-	M->MaxWalkSpeed = (bRun && !bOverburdened ? RunSpeed * Sprint : WalkSpeed * Pace) * Drag;
+	const float Walk = WalkSpeed * Pace * AshOptions::WalkingPace();
+	M->MaxWalkSpeed = (bRun && !bOverburdened ? FMath::Max(Walk, RunSpeed * Sprint) : Walk) * Drag;
 	M->MaxWalkSpeedCrouched = CrouchSpeed * Pace;
 	M->JumpZVelocity = 450.f * Leap * Magic.Jump;
 	M->GravityScale = Magic.bSlowFall && M->Velocity.Z < 0.f ? 0.15f : 1.f;

@@ -312,10 +312,9 @@ void SAshBagWindow::Construct(const FArguments& A)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 12)[Top]
 		+ SVerticalBox::Slot().FillHeight(1.f)[Body]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 12, 0, 0)[Bottom];
-	const TCHAR* Hint = bPad ? (bContainer ? TEXT("A: move    X: take all    Y: drop    RT: compare    LB RB: kind    Left stick click: pictures    Right stick click: sort    B: close")
-		: TEXT("A: use or wear    Y: drop    RT: compare    LB RB: kind    Left stick click: pictures    Right stick click: sort    Right stick: turn    B: close"))
-		: TEXT("Click or Enter: use or move    R: drop    1 to 9: quick key    X: compare    G: list or pictures    V: sort    Drag the figure to turn it");
-	Whole->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0, 10, 0, 0)[Label(Hint, BagDim, 12)];
+	// A controller has its buttons named along the bottom of the screen (AshPad::Menu).
+	const TCHAR* Hint = TEXT("Click or Enter: use or move    R: drop    1 to 9: quick key    X: compare    G: list or pictures    V: sort    Drag the figure to turn it");
+	if (!bPad) Whole->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0, 10, 0, 0)[Label(Hint, BagDim, 12)];
 	ChildSlot.HAlign(HAlign_Center).VAlign(VAlign_Center)
 	[
 		SNew(SBox).HeightOverride(860.f)

@@ -9,20 +9,29 @@
 #include "AshCharacter.h"
 #include "AshCombat.h"
 #include "AshCombatComponent.h"
+#include "AshCount.h"
+#include "AshFade.h"
+#include "AshGamepad.h"
+#include "AshMap.h"
 #include "AshDialogue.h"
 #include "AshDoors.h"
 #include "AshInventory.h"
 #include "AshBag.h"
 #include "AshListWindow.h"
 #include "AshMagic.h"
+#include "AshMap.h"
 #include "AshMessages.h"
 #include "AshOptions.h"
+#include "AshQuests.h"
+#include "AshPlayer.h"
 #include "AshReference.h"
 #include "AshSave.h"
 #include "AshScripts.h"
 #include "AshServices.h"
 #include "AshSky.h"
+#include "AshUnits.h"
 
+#include "Components/StaticMeshComponent.h"
 #include "Containers/Ticker.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
@@ -317,6 +326,8 @@ private:
 		if (Head == TEXT("gold")) return N(Inv->PlayerInventory().gold());
 		if (Head == TEXT("stacks")) return N(double(Inv->PlayerStacks().size()));
 		if (Head == TEXT("worn")) return N(Inv->IsEquipped(Low) ? 1 : 0);
+		if (Head == TEXT("lit")) return N(Inv->Lit.Equals(Low) ? 1 : 0);  // the light in hand
+		if (Head == TEXT("burnt")) return N(Inv->Burnt.FindRef(Low));  // seconds of it used up
 		if (Head == TEXT("weapon")) return Yes(Inv->EquippedWeapon());
 		if (Head == TEXT("armour"))
 		{
@@ -368,6 +379,41 @@ private:
 		if (Head == TEXT("disposition")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(Dl->Disposition(R)) : No(TEXT("no ") + Rest + TEXT(" here")); }
 		if (Head == TEXT("rank")) return N(Dl->FactionRank(Rest));
 		if (Head == TEXT("faction-reputation")) return N(Dl->Factions.reputation(S8(Rest)));
+
+		// Quest targets: what the compass and the map show (looked at twice a second, so wait for these).
+		if (UAshMapSubsystem* Map = Sub<UAshMapSubsystem>())
+		{
+			const FAshQuestMark& M = Map->QuestMark();
+			const FAshQuestSpot* Spot = M.Spots.FindByPredicate([&](const FAshQuestSpot& S) { return S.Id.Equals(Rest, ESearchCase::IgnoreCase); });
+			if (Head == TEXT("marked-quest")) return Yes(M.IsSet() ? M.QuestId : FString(TEXT("none")));
+			if (Head == TEXT("markers")) return N(M.Spots.Num());
+			if (Head == TEXT("marker")) return N(Spot ? 1 : 0);
+			if (Head == TEXT("marker-area")) return Spot ? N(Spot->Radius) : No(TEXT("no marker for ") + Rest);
+			if (Head == TEXT("objective")) return Yes(M.Objective);
+			if (Head == TEXT("marker-x")) return Spot && Spot->bHere ? N(Spot->At.X) : No(TEXT("no marker here for ") + Rest);
+			if (Head == TEXT("marker-from"))  // cm over the ground between the marker for someone and where they (or "at" another) stand
+			{
+				FString Who = Rest, Where = Rest;
+				Rest.Split(TEXT(" at "), &Who, &Where);
+				Spot = M.Spots.FindByPredicate([&](const FAshQuestSpot& S) { return S.Id.Equals(Who, ESearchCase::IgnoreCase); });
+				const UAshReferenceComponent* R = Ref(Where);
+				if (!Spot || !Spot->bHere || !R) return No(TEXT("no marker for ") + Who + TEXT(", or nothing to compare it with"));
+				return N(FVector::Dist2D(R->GetOwner()->GetActorLocation(), FVector(Spot->At.X, -Spot->At.Y, 0) * AshConvert::DefaultUnitScale));
+			}
+			if (Head == TEXT("map-open")) return N(Map->IsOpen() ? 1 : 0);
+			if (Head == TEXT("map-quests")) return N(Map->MapQuests());
+			if (Head == TEXT("map-chosen")) return Yes(Map->MapChosen());
+			if (Head == TEXT("map-x") || Head == TEXT("map-y"))  // the map point seen at a part (0-1) of the open map
+			{
+				TArray<FString> A;
+				Rest.ParseIntoArrayWS(A);
+				FVector2D Ground;
+				if (A.Num() != 2 || !Map->ScreenPoint(FVector2D(FCString::Atod(*A[0]), FCString::Atod(*A[1])), Ground)) return No(TEXT("no ground there, or no map open"));
+				return N(Head == TEXT("map-x") ? Ground.X : Ground.Y);
+			}
+		}
+		if (Head == TEXT("quest-finished")) { UAshQuestSubsystem* Q = Sub<UAshQuestSubsystem>(); return N(Q && Q->Finished().Contains(Low) ? 1 : 0); }
+		if (Head == TEXT("noted")) return N(State->Flags.Contains(Low) ? 1 : 0);  // a key kept for a quest target
 
 		// The body: "health" is the player's, "health <id>" someone else's.
 		for (const TCHAR* Stat : {TEXT("health"), TEXT("magicka"), TEXT("fatigue")})
@@ -433,6 +479,20 @@ private:
 			return N(Found);
 		}
 		if (Head == TEXT("distance")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(FVector::Dist(R->GetOwner()->GetActorLocation(), P->GetActorLocation())) : No(TEXT("no ") + Rest + TEXT(" here")); }
+		if (Head == TEXT("step")) { const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(P); return Yes(Me ? Me->LastStep : FString()); }  // the last footstep's sound
+		if (Head == TEXT("height"))  // cm from the lowest to the highest point drawn
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			if (!R) return No(TEXT("no ") + Rest);
+			FBox Box(ForceInit);
+			R->GetOwner()->ForEachComponent<UStaticMeshComponent>(false, [&](const UStaticMeshComponent* M) { if (M->GetStaticMesh() && M->IsVisible()) Box += M->Bounds.GetBox(); });
+			return N(Box.IsValid ? Box.GetSize().Z : 0);
+		}
+		if (Head == TEXT("tilt"))  // degrees out of the upright
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			return R ? N(FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(R->GetOwner()->GetActorUpVector().Z, -1.0, 1.0)))) : No(TEXT("no ") + Rest + TEXT(" here"));
+		}
 		if (Head == TEXT("door-open") || Head == TEXT("lock"))
 		{
 			const UAshReferenceComponent* R = Ref(Rest);
@@ -481,6 +541,28 @@ private:
 		if (Head == TEXT("box")) return N(Msg->IsMenuMode() ? 1 : 0);
 		if (Head == TEXT("told")) return N(Listener.Told(Rest) ? 1 : 0);
 		if (Head == TEXT("service")) return N(Sv->IsOpen() ? 1 : 0);
+		if (Head == TEXT("count")) return N(AshCount::Shown());  // "how many?": the number, 0 when closed
+		if (Head == TEXT("count-max")) return N(AshCount::Most());
+		if (Head == TEXT("dark")) return N(AshFade::Darkness());
+		if (Head == TEXT("scrolled")) return N(AshPad::Scrolled());
+		if (Head == TEXT("fps")) { const FString F = Cb->HudFps(); return Yes(F.IsEmpty() ? FString(TEXT("none")) : F); }
+		if (Head == TEXT("enemy-dots")) return N(Sub<UAshMapSubsystem>()->EnemyDots().Num());
+		if (Head == TEXT("enemy-dot") || Head == TEXT("enemy-off"))  // the largest: its size, its degrees off ahead
+		{
+			FVector2f Top(0.f, 0.f);
+			for (const FVector2f& Dot : Sub<UAshMapSubsystem>()->EnemyDots()) if (Dot.Y > Top.Y) Top = Dot;
+			return Top.Y > 0.f ? N(Head == TEXT("enemy-dot") ? Top.Y : FMath::Abs(Top.X)) : No(TEXT("no enemy on the compass"));
+		}
+		if (Head == TEXT("followed")) { const FString& F = Sub<UAshReferenceState>()->FollowedQuest; return Yes(F.IsEmpty() ? FString(TEXT("none")) : F); }
+		if (Head == TEXT("count-text")) return AshCount::IsOpen() ? Yes(AshCount::Text()) : No(TEXT("no such box is open"));
+		if (Head == TEXT("status")) return Sv->Widget() ? Yes(Sv->Widget()->GetStatus()) : No(TEXT("no list is open"));
+		if (Head == TEXT("note") || Head == TEXT("tip") || Head == TEXT("can-pick"))
+		{
+			const int32 I = Row(Rest);
+			if (I < 0) return No(TEXT("no row ") + Rest);
+			const FAshRow& Found = Sv->Widget()->GetRows()[I];
+			return Head == TEXT("can-pick") ? N(Found.bEnabled ? 1 : 0) : Yes(Head == TEXT("note") ? Found.Note : Found.Tip);
+		}
 		if (Head == TEXT("row") || Head == TEXT("price") || Head == TEXT("rows"))
 		{
 			if (!Sv->Widget()) return No(TEXT("no list is open"));
@@ -669,6 +751,7 @@ private:
 		if (S.Verb == TEXT("do")) return Command(Fill(Rest)) ? EStep::Done : Bad(TEXT("a console command"), TEXT("the game does not know: ") + Rest);
 		if (S.Verb == TEXT("run"))  // run [@id] <script line>
 		{
+			Rest = Fill(Rest);
 			UAshScriptSubsystem* Sc = Sub<UAshScriptSubsystem>();
 			ash::script::RefHandle Self{1};
 			if (Rest.StartsWith(TEXT("@")))
@@ -680,7 +763,7 @@ private:
 				Self = {Sc->HandleFor(R)};
 				Rest = Line;
 			}
-			return Sc->GetVm()->runFragment(S8(Fill(Rest)), Self) == ash::script::RunStatus::Ok ? EStep::Done : Bad(TEXT("the script line runs: ") + Rest, TEXT("it failed"));
+			return Sc->GetVm()->runFragment(S8(Rest), Self) == ash::script::RunStatus::Ok ? EStep::Done : Bad(TEXT("the script line runs: ") + Rest, TEXT("it failed"));
 		}
 		if (S.Verb == TEXT("let") || S.Verb == TEXT("calc"))
 		{
@@ -794,6 +877,8 @@ private:
 	void Next()
 	{
 		if (Held.IsValid()) { Key(Held, IE_Released); Held = FKey(); }
+		if (UAshDialogueSubsystem* D = Sub<UAshDialogueSubsystem>(); D && D->IsJournalOpen()) D->ToggleJournal();  // a new game leaves it open
+		AshOptions::ResetTest();  // after the last case too: other test runs share them
 		if (++At >= Cases.Num())
 		{
 			Report(TEXT("DONE"), FString::FromInt(Cases.Num()));

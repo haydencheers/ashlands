@@ -98,10 +98,3 @@ FReply SAshBookWindow::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key
 	if (Key.GetKey() == EKeys::E || Key.GetKey() == EKeys::Enter) { (bCanTake ? OnTake : OnClose).ExecuteIfBound(); return FReply::Handled(); }
 	return SCompoundWidget::OnKeyDown(Geometry, Key);
 }
-
-void SAshBookWindow::Tick(const FGeometry& Geometry, const double Now, const float Delta)
-{
-	SCompoundWidget::Tick(Geometry, Now, Delta);
-	if (const float Stick = float(AshPad::RightStick().Y); Stick != 0.f && Page.IsValid())
-		Page->SetScrollOffset(FMath::Clamp(Page->GetScrollOffset() - Stick * 600.f * Delta, 0.f, Page->GetScrollOffsetOfEnd()));
-}

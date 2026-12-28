@@ -15,6 +15,7 @@ class ASHRUNTIME_API AAshPlayerCharacter : public ACharacter
 {
 	GENERATED_BODY()
 public:
+	FString LastStep;  // the sound of the last footstep (AshTestCases)
 	AAshPlayerCharacter();
 
 	UPROPERTY(EditAnywhere, Category = "Ash|Player") float WalkSpeed = 520.f;   // cm/s, the everyday pace (the old run: a remaster choice)
@@ -94,7 +95,9 @@ private:
 	UPROPERTY() TObjectPtr<class UPointLightComponent> MagicLight;
 	UPROPERTY() TObjectPtr<class UPointLightComponent> TorchLight;
 	void UpdateSounds(float DeltaTime);
-	void PlayOwnSound(class USoundBase* Sound, float Volume);
+	void PlayOwnSound(class USoundBase* Sound, float Volume, float Pitch = 1.f);
+	void Step(bool bWading);
+	bool InMire() const;  // ankle-deep in a bubbling mud pool
 	virtual void Landed(const FHitResult& Hit) override;
 	float RunPractice = 0.f;  // seconds of running since Athletics last improved
 

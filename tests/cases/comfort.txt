@@ -1,0 +1,374 @@
+# Conveniences the original does not have (docs/defects.md 9, 11, 14, 15, 26, 40, 43, 50, 51, 59, 62, 84). What is
+# expected is what those rows ask for; amounts come from the game's data and spec/rules.md.
+
+# D43: a stack asks how many, and only that many go, each for the listed price.
+case: sell-part-of-a-stack
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+run Player->AddItem "iron dagger" 5
+do Ash.Talk arrille
+do Ash.Service barter
+expect service == 1
+let each = price right Iron Dagger
+let had = item iron dagger of arrille
+expect count == 0
+pick right Iron Dagger
+expect count == 1
+expect count-max == 5
+expect item iron dagger == 5
+do Ash.Count 3
+expect count == 0
+expect item iron dagger == 2
+expect item iron dagger of arrille == $had + 3
+expect gold == 3 * $each
+# changing one's mind sells nothing
+pick right Iron Dagger
+do Ash.Count none
+expect count == 0
+expect item iron dagger == 2
+expect gold == 3 * $each
+
+# The same with the controller alone: the d-pad changes the number, X means all, A agrees, B does not.
+case: count-by-controller
+cell: Seyda Neen, Arrille's Tradehouse
+run Player->AddItem "iron dagger" 15
+do Ash.Talk arrille
+do Ash.Service barter
+pick right Iron Dagger
+expect count == 1
+pause 0.2
+do Ash.Pad Gamepad_DPad_Right
+expect count == 2
+do Ash.Pad Gamepad_DPad_Up
+expect count == 12
+do Ash.Pad Gamepad_FaceButton_Left
+expect count == 15
+do Ash.Pad Gamepad_FaceButton_Right
+expect count == 0
+expect service == 1
+expect item iron dagger == 15
+pick right Iron Dagger
+pause 0.2
+do Ash.Pad Gamepad_DPad_Right
+do Ash.Pad Gamepad_FaceButton_Bottom
+expect count == 0
+expect item iron dagger == 13
+
+# Buying asks too, and never for more than there is gold for.
+case: buy-part-of-a-stack
+cell: Seyda Neen, Arrille's Tradehouse
+run Player->AddItem "gold_001" 50
+run Player->AddItem "iron dagger" 9
+do Ash.Talk arrille
+do Ash.Service barter
+pick right Iron Dagger
+do Ash.Count all
+let g = gold
+let cost = price left Iron Dagger
+calc can = floor($g / $cost)
+expect gold >= 2 * $cost
+pick left Iron Dagger
+expect count-max == $can
+do Ash.Count 2
+expect item iron dagger == 2
+expect gold == $g - 2 * $cost
+# B goes back a window at a time: out of the trade, not out of the talk
+pause 0.2
+do Ash.Pad Gamepad_FaceButton_Right
+expect service == 0
+expect speaker == arrille
+
+# D62: what is in use is marked and cannot be sold; a spare of it can. The rest is compared with it: a longsword hits
+# harder than a dagger (WEAP), a helmet protects more than none.
+case: trade-shows-what-is-equipped
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+run Player->AddItem "iron dagger" 1
+run Player->AddItem "iron longsword" 1
+run Player->AddItem "iron_helmet" 1
+do Ash.Equip iron dagger
+do Ash.Talk arrille
+do Ash.Service barter
+expect note right Iron Dagger == equipped
+expect can-pick right Iron Dagger == 0
+expect note right Iron Longsword ~ +
+expect tip right Iron Longsword ~ In use: Iron Dagger
+expect note right Iron Helmet ~ +
+expect can-pick right Iron Helmet == 1
+do Ash.Done
+do Ash.Equip iron longsword
+do Ash.Service barter
+expect note right Iron Dagger ~ -
+expect note right Iron Longsword == equipped
+
+# D43: selling everything keeps what is in use, what the merchant cannot pay for, and what a quest may want until told.
+case: sell-everything
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+run Player->AddItem "iron dagger" 2
+run Player->AddItem "iron longsword" 3
+run Player->AddItem "adusamsi's_ring" 1
+run Player->AddItem "daedric dai-katana" 1
+do Ash.Equip iron dagger
+do Ash.Talk arrille
+do Ash.Service barter
+pick right Sell everything
+expect box == 1
+expect item iron longsword == 3
+answer 0
+expect box == 0
+expect item iron longsword == 0
+expect item iron dagger == 2
+expect item adusamsi's_ring == 1
+expect item daedric dai-katana == 1
+expect gold > 0
+
+# D43: dropping asks, in the inventory, by the controller's Y.
+case: drop-part-of-a-stack
+cell: Vivec, Arena Pit
+run Player->AddItem "iron dagger" 5
+do Ash.Inventory
+expect inventory-open == 1
+pause 0.3
+do Ash.Pad Gamepad_FaceButton_Top
+expect count == 1
+expect count-max == 5
+do Ash.Count 2
+expect item iron dagger == 3
+wait here iron dagger >= 1 within 3
+
+# The same from a container: A on the first row takes part of the stack.
+case: take-part-of-a-stack
+cell: Vivec, Arena Pit
+run PlaceAtPC barrel_01 1 100 0
+wait here barrel_01 == 1 within 3
+run @barrel_01: AddItem "iron dagger" 7
+do Ash.Open barrel_01
+expect inventory-open == 1
+do Ash.Pad Gamepad_DPad_Down
+pause 0.3
+do Ash.Pad Gamepad_FaceButton_Bottom
+expect count == 7
+expect count-max == 7
+do Ash.Count 4
+expect item iron dagger == 4
+expect item iron dagger of barrel_01 == 3
+
+# D50, D40: X, until healed, sleeps as long as it takes, behind a black screen. A tenth of Endurance in health an hour
+# (spec/rules.md; the magicka is full).
+case: sleep-until-rested
+tags: quick
+cell: Vivec, Arena Pit
+do Ash.Option SlowHealing 0
+do Ash.Hurt player 45
+run PlaceAtPC active_de_bedroll 1 100 0
+wait here active_de_bedroll == 1 within 3
+face active_de_bedroll
+press E
+wait service == 1 within 3
+let h = hours
+let most = max-health
+let now = health
+let end = attribute endurance
+calc need = ceil(($most - $now) / (0.1 * $end))
+expect dark == 0
+expect count == 8
+expect count-max == 24
+expect count-text ~ Until healed
+pause 0.2
+do Ash.Pad Gamepad_FaceButton_Left
+expect health < $most
+wait dark == 1 within 3
+expect health == $most
+expect service == 0
+expect hours >= $h + $need
+expect hours <= $h + $need + 0.2
+wait dark == 0 within 4
+expect menu == 0
+
+# D5: where sleeping is forbidden (CELL flag 4) the window says so and offers waiting. D51: it says a level is ready,
+# and that waiting will not bring it; in a bed, that sleeping will.
+case: rest-says-why-and-what-it-brings
+tags: quick
+cell: Seyda Neen, Fargoth's House
+do Ash.Service rest
+expect service == 1
+expect count-text ~ may not sleep
+expect count-text ~ can wait
+expect count-text !~ level
+expect count-text !~ Until healed
+# X means nothing here, and B leaves without an hour passing
+let h = hours
+pause 0.2
+do Ash.Pad Gamepad_FaceButton_Left
+expect service == 1
+do Ash.Pad Gamepad_FaceButton_Right
+expect service == 0
+expect menu == 0
+expect dark == 0
+expect hours < $h + 0.1
+do Ash.Skill 5 7
+expect can-level == 1
+do Ash.Service rest
+expect count-text ~ ready for level 2
+# A waits for the hours on the slider: eight, and one more for the d-pad
+pause 0.2
+do Ash.Pad Gamepad_DPad_Right
+expect count == 9
+let h = hours
+do Ash.Pad Gamepad_FaceButton_Bottom
+wait dark == 1 within 3
+expect hours >= $h + 9
+expect hours <= $h + 9.2
+wait dark == 0 within 4
+expect level == 1
+do Ash.Done
+run PlaceAtPC active_de_bedroll 1 60 0
+wait here active_de_bedroll == 1 within 3
+face active_de_bedroll
+press E
+wait service == 1 within 3
+expect count-text ~ bring you to level 2
+expect count-text !~ may not sleep
+
+# D84: a session of training takes two hours behind the same fade, and one point is learned for the price.
+case: training-passes-time
+cell: Balmora, Guild of Fighters
+run Player->AddItem "gold_001" 5000
+run PCJoinFaction "Fighters Guild"
+do Ash.Talk wayn
+do Ash.Service training
+expect service == 1
+let h = hours
+let g = gold
+let cost = price Armorer
+do Ash.Pick 0
+expect gold == $g
+wait dark == 1 within 3
+expect hours >= $h + 2
+expect hours <= $h + 2.1
+expect gold == $g - $cost
+wait dark == 0 within 4
+expect service == 1
+
+# D9: health comes back slowly, a tenth of it a minute, and not at all with the option off.
+case: slow-healing
+tags: quick
+cell: Seyda Neen, Fargoth's House
+do Ash.Hurt player 45
+let h = health
+let most = max-health
+pause 60
+expect health >= $h + $most / 10 - 0.3
+expect health <= $h + $most / 10 + 0.3
+do Ash.Option SlowHealing 0
+let k = health
+pause 20
+expect health == $k
+
+# D15.
+case: frame-rate-shown
+cell: Seyda Neen, Fargoth's House
+pause 2
+expect fps == none
+do Ash.Option ShowFps 1
+wait fps ~ FPS within 60
+
+# D26: the option makes the walk that much quicker, and is the built speed unless changed.
+case: walking-pace
+cell: Vivec, Arena Pit
+pause 1
+let x = x
+keep W for 0.7
+let at = x
+calc slow = $x - $at
+expect x < $x - 100
+keep S for 0.7
+let at = x
+do Ash.Option WalkingPace 1.4
+keep W for 0.7
+expect x < $at - $slow * 1.3
+expect x > $at - $slow * 1.5
+
+# D59: the two basic spells are given only when asked for.
+case: basic-spells
+tags: quick
+cell: Seyda Neen, Fargoth's House
+hold knows hearth heal == 0 for 2
+expect knows fire bite == 0
+do Ash.Option StarterSpells 1
+wait knows hearth heal == 1 within 2
+expect knows fire bite == 1
+
+# D14: one who would attack is a dot on the compass, larger when near; not one at peace, one dead, or with it off.
+case: enemies-on-the-compass
+tags: quick
+cell: Vivec, Arena Pit
+run PlaceAtPC "scrib" 1 300 0
+wait here scrib == 1 within 5
+hold enemy-dots == 0 for 1
+run PlaceAtPC mudcrab 1 900 0
+wait here mudcrab == 1 within 5
+wait enemy-dots == 1 within 2
+let far = enemy-dot
+run PlaceAtPC mudcrab 1 200 0
+wait enemy-dots == 2 within 3
+expect enemy-dot > $far + 1
+do Ash.Option CompassEnemies 0
+wait enemy-dots == 0 within 1
+do Ash.Option CompassEnemies 1
+wait enemy-dots == 2 within 1
+do Ash.Hurt mudcrab 100
+wait enemy-dots == 1 within 2
+
+# D11: the right stick moves the text down and back up. Without a window nothing is laid out, so nothing can scroll.
+case: right-stick-scrolls
+tags: window
+cell: Seyda Neen, Arrille's Tradehouse
+do Ash.Talk arrille
+do Ash.Service barter
+do Ash.Pad Gamepad_DPad_Down
+pause 0.3
+expect scrolled < 5
+do Ash.PadAxis Gamepad_RightY -1
+wait scrolled > 50 within 2
+do Ash.PadAxis Gamepad_RightY 1
+wait scrolled < 1 within 3
+do Ash.PadAxis Gamepad_RightY 0
+
+# The journal's quest page by controller: the highlight starts on the newest quest, A follows it and A again does not.
+case: follow-a-quest-by-controller
+cell: Seyda Neen, Fargoth's House
+run Journal "A1_1_FindSpymaster" 1
+run Journal "MS_FargothRing" 10
+do Ash.JournalWindow quests
+do Ash.Pad Gamepad_DPad_Down
+pause 0.3
+do Ash.Pad Gamepad_FaceButton_Bottom
+expect followed == ms_fargothring
+pause 0.3
+do Ash.Pad Gamepad_FaceButton_Bottom
+expect followed == none
+# RB turns the page, so A has no quest to follow there
+pause 0.3
+do Ash.Pad Gamepad_RightShoulder
+pause 0.3
+do Ash.Pad Gamepad_FaceButton_Bottom
+expect followed == none
+
+# One press of down is one quest further, and following it moves nothing.
+case: straight-down-to-the-next-quest
+tags: window
+cell: Seyda Neen, Fargoth's House
+run Journal "A1_1_FindSpymaster" 1
+run Journal "MS_FargothRing" 10
+do Ash.JournalWindow quests
+do Ash.Pad Gamepad_FaceButton_Left
+pause 0.3
+do Ash.Pad Gamepad_DPad_Down
+pause 0.3
+let at = scrolled
+do Ash.Pad Gamepad_FaceButton_Bottom
+expect followed == a1_1_findspymaster
+pause 0.5
+expect scrolled == $at

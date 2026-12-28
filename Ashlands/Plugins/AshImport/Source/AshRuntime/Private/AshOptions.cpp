@@ -1,4 +1,5 @@
 #include "AshOptions.h"
+#include "HAL/IConsoleManager.h"
 #include "AshLook.h"
 #include "GameFramework/GameUserSettings.h"
 #include "Engine/Engine.h"
@@ -98,6 +99,24 @@ float AshOptions::Difficulty() { return Read(TEXT("Difficulty"), 1.f); }
 void AshOptions::NextMusicVolume() { Cycle(TEXT("MusicVolume"), MusicVolume(), {0.f, 0.25f, 0.5f, 0.75f, 1.f}); }
 void AshOptions::NextDifficulty() { Cycle(TEXT("Difficulty"), Difficulty(), {0.5f, 0.75f, 1.f, 1.5f, 2.f}); }
 
+bool AshOptions::ShowFps() { return Read(TEXT("ShowFps"), 0.f) > 0.f; }
+bool AshOptions::SlowHealing() { return Read(TEXT("SlowHealing"), 1.f) > 0.f; }
+float AshOptions::WalkingPace() { return Read(TEXT("WalkingPace"), 1.f); }
+bool AshOptions::StarterSpells() { return Read(TEXT("StarterSpells"), 0.f) > 0.f; }
+bool AshOptions::CompassEnemies() { return Read(TEXT("CompassEnemies"), 1.f) > 0.f; }
+void AshOptions::ToggleShowFps() { Write(TEXT("ShowFps"), ShowFps() ? 0.f : 1.f); }
+void AshOptions::ToggleSlowHealing() { Write(TEXT("SlowHealing"), SlowHealing() ? 0.f : 1.f); }
+void AshOptions::NextWalkingPace() { Cycle(TEXT("WalkingPace"), WalkingPace(), {1.f, 1.1f, 1.2f, 1.3f, 1.4f}); }
+void AshOptions::ToggleStarterSpells() { Write(TEXT("StarterSpells"), StarterSpells() ? 0.f : 1.f); }
+void AshOptions::ToggleCompassEnemies() { Write(TEXT("CompassEnemies"), CompassEnemies() ? 0.f : 1.f); }
+
+void AshOptions::Set(const FString& Name, float Value) { Write(*Name, Value); }
+
+void AshOptions::ResetTest()
+{
+	if (FString Test; GConfig && FParse::Value(FCommandLine::Get(), TEXT("AshSaves="), Test)) GConfig->EmptySection(TEXT("Ashlands.Test"), GGameUserSettingsIni);
+}
+
 // ---- Bindings ----
 
 namespace
@@ -150,3 +169,7 @@ TArray<const TCHAR*> AshOptions::BindingNames()
 	for (const FBinding& B : Bindings()) Out.Add(B.Name);
 	return Out;
 }
+
+// Ash.Option <name> <value>: set an option by its name in the settings file (tests).
+static FAutoConsoleCommand GAshOptionCmd(TEXT("Ash.Option"), TEXT("Ash.Option <name> <value>"),
+	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A) { if (A.Num() > 1) AshOptions::Set(A[0], FCString::Atof(*A[1])); }));

@@ -26,7 +26,7 @@ steps in order (`AshTestCases.cpp` runs them). Never start from a player's save.
 
 ```
 case: a-name-of-its-own
-tags: quick                     # in the quick set too
+tags: quick                     # in the quick set too; "window": only with -Window (needs a layout)
 cell: Seyda Neen, Fargoth's House   # or "outdoors", or "new game" for the prison ship
 known: why it fails now         # with known-at: a pattern for "expected | found", so failing elsewhere still counts
 pace: real                      # only for what waits on voices, which cannot be hurried
@@ -46,7 +46,7 @@ pace: real                      # only for what waits on voices, which cannot be
 | `go <cell>`, `travelled` | Moves to a place; waits for a door, journey or load to end. |
 
 Queries are listed in `FRunner::Query`: `item`, `gold`, `journal`, `health <id>`, `price <row>`, `bounty`, `lock`,
-`door-open`, `cell`, `hours` and so on. A query that has no answer fails.
+`door-open`, `cell`, `hours`, `step` (the last footstep's sound), `height` and `tilt` (of a thing as drawn), `count` ("how many?"), `note <row>`, `status`, `dark`, `markers`, `marker <id>`, `quest-finished <id>` and so on. A query that has no answer fails.
 
 **Rules for a case.** The expected value comes from the game's data, `spec/` or `docs/decisions.md`, with the source in a
 comment, never from what the game does now. Prove a new case can fail: break what it checks, see it fail, put it back.
@@ -58,21 +58,22 @@ G: format test. C: game case. S: scenario. **Gap** marks the most valuable thing
 
 | Area | Tested by | Nothing yet | Needs a person |
 |---|---|---|---|
-| New game to the street | C `new-game-to-the-street`, `opening-holds-the-player` | Choosing another race, class or sign; walking it on foot | Voices, look |
-| Saving and loading | C `save-keeps-the-game`, `save-keeps-doors-open`, `places-remember` | **Gap:** scripts' variables, effects under way, containers, factions, a save outdoors; an old save's format | |
-| Quests | C `guild-rat-hunt`; S `blades-errand-completion`, `egg-poachers-marker`, `telvanni-agents-marker`; G `quest_*` | **Gap:** the main quest and every other line | Whether markers help |
+| New game to the street | C `new-game-to-the-street`, `opening-holds-the-player`, `the-ship-leaves`, `people-of-later-wait` | Choosing another race, class or sign; walking it on foot | Voices, look |
+| Saving and loading | C `save-keeps-the-game`, `save-keeps-doors-open`, `save-keeps-the-torch`, `gates-outdoors-remember`, `places-remember` | **Gap:** scripts' variables, effects under way, containers, factions, a save outdoors; an old save's format | |
+| Quests | C `guild-rat-hunt`, `quest-targets.txt`; S `blades-errand-completion`, `egg-poachers-marker`, `telvanni-agents-marker`; G `quest_*` | **Gap:** the main quest and every other line | Whether markers help |
 | Dialogue | G `dialogue_*`, `session_*`; C through quests and arrest | Persuasion in the game, rumours | Wording, faces |
 | Fighting | G `combat_*`; C `player-kills-mudcrab`, `player-is-killed-and-returns` | **Gap:** bows, blocking, armour in a real blow, fleeing, followers | Feel, animation |
 | Magic | G `magic_*`; C `magic.txt` | **Gap:** most effects, target spells, scrolls, enchanted items, powers | Look |
 | Items | G `items_*`; C `items.txt`; S `item-on-body`, `plant-harvest` | Containers, weight limit, books, torches, repair, alchemy in the game | How worn things sit |
-| Trade | G `prices_*`; C `trade.txt`; S `barter-prices` | Haggling, a merchant's gold running out, training, spell buying | |
+| Trade | G `prices_*`; C `trade.txt`, `comfort.txt`; S `barter-prices` | Haggling, spell buying | |
 | Crime | C `crime.txt` | Pickpocketing, trespass, resisting arrest, stolen goods taken back | |
 | Skills and levels | G `character_*`, `combat_*`; C `growth.txt` | Skills other than by blows and spells | |
 | Doors and locks | C `doors.txt`; S `arkngthand-ramp` | Lockpicks, traps, containers with locks | |
-| Travel, rest, time | C `time.txt` | Guild guides, boats, being woken, weather | |
+| Travel, rest, time | C `time.txt`, `comfort.txt` | Guild guides, boats, being woken, weather | |
 | Movement | S `arkngthand-ramp` | **Gap:** walking, jumping, falling, swimming, stairs | Feel |
+| The world itself | C `world.txt`, `signs-swing`; G `nif_*` | Moving banners, other water and weather | How it looks and sounds |
 | People about their day | nothing | **Gap:** wandering, paths, following | Whether it looks alive |
-| Interface | nothing beyond what cases open | Windows driven by mouse, game pad | Layout, legibility |
+| Interface | C `comfort.txt` (controller in lists, "how many?", the compass) | Windows driven by mouse, game pad | Layout, legibility |
 | Expansions | G on the data | Tribunal and Bloodmoon in play | |
 
 ## Scenarios (`tests/scenarios/*.txt`)
@@ -87,6 +88,7 @@ These look for faults nobody has reported yet. Their counts are leads to look in
 | Sweep | Finds | Caveat |
 |---|---|---|
 | `sweep quests` | Journal steps with no quest marker | The game can still fall back to a person named in the entry. |
+| `questcheck check` | Quest target files ([quest-targets.md](quest-targets.md)): IDs, places, routes, ends, entries not covered | By hand for now: `questcheck check <Data Files> Ashlands/Content/Ashlands/Data/quest-targets.json only=<prefixes>`. |
 | `sweep links` | Highlighted words in a speaker's line that the speaker has no reply for | Judges only fixed traits. The data is full of these, so the question is whether we highlight them when we should not (D39). |
 | `sweep-cells` | Interiors with meshes that fail to load; people with no floor under them | Judged at recorded positions; creatures are left out. |
 

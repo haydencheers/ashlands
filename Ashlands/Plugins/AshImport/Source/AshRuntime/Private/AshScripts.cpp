@@ -189,6 +189,12 @@ double StatFunction(UAshScriptSubsystem& S, AActor* A, const FString& Verb, cons
 // The level from which the Tribunal assassins attack sleepers.
 constexpr int32 kAssassinLevel = 15;
 
+// Scenery is placed fixed, and the engine will not move what is fixed: it is let loose when a script first moves it.
+void LetMove(AActor* A)
+{
+	if (USceneComponent* Root = A->GetRootComponent(); Root && Root->Mobility != EComponentMobility::Movable) Root->SetMobility(EComponentMobility::Movable);
+}
+
 // Where a reference stands: actors have their origin at the feet, the player's pawn at its middle.
 FVector ScriptPoint(const AActor* A)
 {
@@ -457,6 +463,7 @@ public:
 					return 0;
 				}
 				S.StartTransforms.FindOrAdd(A, A->GetActorTransform());
+				LetMove(A);
 				const FString Axis = ArgString(Args, 0).ToLower();
 				const double Amount = ArgNumber(Args, 1) * W->GetDeltaSeconds();
 				const int32 Ax = Axis == TEXT("x") ? 0 : Axis == TEXT("y") ? 1 : 2;
@@ -635,6 +642,7 @@ public:
 			*Comp = ArgNumber(Args, 1) * Sign * UnitScale + Lift;
 			S.StartTransforms.FindOrAdd(A, A->GetActorTransform());  // for SetAtStart
 			UE_LOG(LogAshScript, Verbose, TEXT("SetPos %s %s %.0f (from %s:%d)"), *GetNameSafe(A), *Axis, ArgNumber(Args, 1), *ToF(C.script), C.line);
+			LetMove(A);
 			A->SetActorLocation(L, false, nullptr, ETeleportType::TeleportPhysics);
 			return 0;
 		}
@@ -908,8 +916,26 @@ void UAshScriptSubsystem::ResetVm() { Vm = std::make_unique<ash::script::Vm>(*Ho
 void UAshScriptSubsystem::StartStartScripts()
 {
 	if (!Vm || !Db) return;
+	// Morrowind.esm has no start-script records: its "Main" is the one the engine always runs (its own comment says so).
+	if (!Vm->globalScript("main")) Vm->startScript("main");
 	for (const std::string& Id : Db->startScripts())
 		if (!Vm->scriptRunning(Id) && !Vm->globalScript(Id)) Vm->startScript(Id);
+}
+
+void UAshScriptSubsystem::StartAfterOpening()
+{
+	if (!Vm) return;
+	SetGlobal("chargenstate", -1.0);
+	Vm->startScript("startup");
+	Vm->startScript("vampirecheck");
+}
+
+void UAshScriptSubsystem::RunOnce(const char* Id)
+{
+	const ash::script::Program* P = Library ? Library->find(Id) : nullptr;
+	if (!P || !Vm) return;
+	ash::script::Locals L(*P);
+	Vm->runObject(RefHandle{}, L);
 }
 
 void UAshScriptSubsystem::Deinitialize()
@@ -948,12 +974,17 @@ UAshReferenceComponent* UAshScriptSubsystem::Offstage(const FString& BaseId)
 	if (!Base || !State) return nullptr;
 	if (Placed.IsEmpty())
 	{
-		const auto Index = [this](const ash::esm::MergedCell& Cell, const FString& Name)
+		// Of several with one id, the first in the files' own order: the opening's ship plank and one of its crates are
+		// each placed twice, and only this order names the ones at the dock (I).
+		TMap<FString, uint32> First;
+		const auto Index = [this, &First](const ash::esm::MergedCell& Cell, const FString& Name)
 		{
 			for (const ash::esm::PlacedRef& P : Cell.refs)
 			{
 				const FString Id = ToF(ash::esm::toLowerAscii(P.ref.baseId));
-				if (!Placed.Contains(Id)) Placed.Add(Id, MakeTuple(Name, int32(P.ref.refNum), int32(P.ref.lockLevel.value_or(0))));
+				if (const uint32* Had = First.Find(Id); Had && *Had < P.order) continue;
+				First.Add(Id, P.order);
+				Placed.Add(Id, MakeTuple(Name, int32(P.ref.refNum), int32(P.ref.lockLevel.value_or(0))));
 			}
 		};
 		for (const auto& [Name, Cell] : Db->interiors()) Index(Cell, ToF(Cell.header.name));

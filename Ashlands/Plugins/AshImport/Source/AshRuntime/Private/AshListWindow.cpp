@@ -1,4 +1,5 @@
 #include "AshListWindow.h"
+#include "AshGamepad.h"
 #include "AshQuickKeys.h"
 
 #include "Framework/Application/SlateApplication.h"
@@ -16,6 +17,8 @@ const FLinearColor ListPanel(0.03f, 0.024f, 0.017f, 1.f);
 const FLinearColor ListGold(0.87f, 0.78f, 0.6f, 1.f);
 const FLinearColor ListHeading(0.95f, 0.88f, 0.55f, 1.f);
 const FLinearColor ListDim(0.45f, 0.42f, 0.36f, 1.f);
+const FLinearColor ListGood(0.4f, 0.78f, 0.35f, 1.f);
+const FLinearColor ListBad(0.9f, 0.36f, 0.26f, 1.f);
 const FLinearColor ListButton(0.22f, 0.17f, 0.11f, 1.f);
 
 FSlateFontInfo ListFont(int32 Size) { return FCoreStyle::GetDefaultFontStyle("Regular", Size); }
@@ -48,19 +51,24 @@ void SAshListWindow::Construct(const FArguments& InArgs)
 				+ SVerticalBox::Slot().AutoHeight()[SAssignNew(TitleText, STextBlock).Font(ListFont(19)).ColorAndOpacity(ListHeading)]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 10)[SAssignNew(StatusText, STextBlock).Font(ListFont(14)).ColorAndOpacity(ListGold).AutoWrapText(true)]
 				+ SVerticalBox::Slot().FillHeight(1.f)[Columns]
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0, 10, 0, 0)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 0)
 				[
-					SNew(SButton)
-					.ButtonColorAndOpacity(ListButton)
-					.OnClicked_Lambda([this]() { OnClose.ExecuteIfBound(); return FReply::Handled(); })
-					[SNew(STextBlock).Text(FText::FromString(TEXT("Done"))).Font(ListFont(15)).ColorAndOpacity(ListGold)]
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0, 0, 16, 0)[SAssignNew(DetailText, STextBlock).Font(ListFont(12)).ColorAndOpacity(ListGold).AutoWrapText(true)]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)
+					[
+						SNew(SButton)
+						.ButtonColorAndOpacity(ListButton)
+						.OnClicked_Lambda([this]() { OnClose.ExecuteIfBound(); return FReply::Handled(); })
+						[SNew(STextBlock).Text(FText::FromString(AshPad::Active() ? TEXT("Done  (B)") : TEXT("Done"))).Font(ListFont(15)).ColorAndOpacity(ListGold)]
+					]
 				]
 			]
 		]
 	];
 }
 
-void SAshListWindow::Set(const FString& Title, const FString& Status, const TArray<FString>& Headings, TArray<FAshRow> InRows)
+void SAshListWindow::Set(const FString& Title, const FString& InStatus, const TArray<FString>& Headings, TArray<FAshRow> InRows)
 {
 	// The row with the focus keeps it when the list is rebuilt: found again by name (without its count), else by place.
 	auto NameOf = [](const FString& Label) { const int32 Count = Label.Find(TEXT(" x"), ESearchCase::CaseSensitive, ESearchDir::FromEnd); return Count > 0 ? Label.Left(Count) : Label; };
@@ -73,6 +81,7 @@ void SAshListWindow::Set(const FString& Title, const FString& Status, const TArr
 		++Place[C];
 	}
 	TitleText->SetText(FText::FromString(Title));
+	Status = InStatus;
 	StatusText->SetText(FText::FromString(Status));
 	const float Offset[2] = {Column[0]->GetScrollOffset(), Column[1]->GetScrollOffset()};
 	for (int32 I = 0; I < 2; ++I)
@@ -95,12 +104,22 @@ void SAshListWindow::Set(const FString& Title, const FString& Status, const TArr
 			.ButtonColorAndOpacity(ListButton)
 			.IsEnabled(R.bEnabled)
 			.OnClicked_Lambda([this, N]() { Pick(N); return FReply::Handled(); })
-			[SNew(STextBlock).Text(FText::FromString(R.Label)).Font(ListFont(14)).ColorAndOpacity(R.bEnabled ? ListGold : ListDim)]
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().FillWidth(1.f)
+				[SNew(STextBlock).Text(FText::FromString(R.Label)).Font(ListFont(14)).ColorAndOpacity(R.bEnabled ? ListGold : ListDim).OverflowPolicy(ETextOverflowPolicy::Ellipsis)]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(R.Note.IsEmpty() ? 0 : 8, 0, 0, 0)
+				[SNew(STextBlock).Text(FText::FromString(R.Note)).Font(ListFont(14)).ColorAndOpacity(R.Tone > 0 ? ListGood : R.Tone < 0 ? ListBad : ListHeading)]
+			]
 		];
 		Buttons.Add(Button);
 		if (!R.Tip.IsEmpty()) Button->SetToolTipText(FText::FromString(R.Tip));
 		if (!R.QuickKey.IsEmpty()) Bindable.Emplace(Button, R.QuickKey);
 	}
+	// Room for the detail is kept while any row has one, so the list does not jump about.
+	DetailRow = INDEX_NONE;
+	bDetail = Rows.ContainsByPredicate([](const FAshRow& R) { return !R.Tip.IsEmpty(); });
+	DetailText->SetText(FText::FromString(bDetail ? TEXT(" \n \n ") : TEXT("")));
 	Column[1]->SetVisibility(bRight ? EVisibility::Visible : EVisibility::Collapsed);
 	for (int32 I = 0; I < 2; ++I) Column[I]->SetScrollOffset(Offset[I]);
 	if (FocusColumn < 0) return;
@@ -112,6 +131,26 @@ void SAshListWindow::Set(const FString& Title, const FString& Status, const TArr
 		if (Place++ <= FocusPlace) AtPlace = Buttons[N].Pin();
 	}
 	if (const TSharedPtr<SWidget> To = Again ? Again : AtPlace) FSlateApplication::Get().SetKeyboardFocus(To, EFocusCause::Navigation);
+}
+
+void SAshListWindow::Tick(const FGeometry& Geometry, const double Now, const float Delta)
+{
+	SCompoundWidget::Tick(Geometry, Now, Delta);
+	if (!bDetail) return;
+	int32 At = INDEX_NONE;
+	for (int32 N = 0; N < Buttons.Num() && N < Rows.Num(); ++N)
+		if (const TSharedPtr<SWidget> W = Buttons[N].Pin(); W && !Rows[N].Tip.IsEmpty())
+		{
+			if (!AshPad::Active() && W->IsHovered()) { At = N; break; }
+			if (W->HasKeyboardFocus()) At = N;
+		}
+	if (At == DetailRow) return;
+	DetailRow = At;
+	// Always three lines high: what does not fit runs on along the last.
+	TArray<FString> Lines, Shown = {TEXT(" "), TEXT(" "), TEXT(" ")};
+	if (At != INDEX_NONE) Rows[At].Tip.ParseIntoArray(Lines, TEXT("\n"));
+	for (int32 I = 0; I < Lines.Num(); ++I) if (I < 3) Shown[I] = Lines[I]; else Shown[2] += TEXT("     ") + Lines[I];
+	DetailText->SetText(FText::FromString(FString::Join(Shown, TEXT("\n"))));
 }
 
 bool SAshListWindow::Pick(int32 Index)

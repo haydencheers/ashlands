@@ -58,8 +58,6 @@ expect dead #477475 == 1
 
 # A door that was opened is still open after loading.
 case: save-keeps-doors-open
-known: a door that was opened by hand is shut again after loading
-known-at: door-open #378032 == 1 .*\| 0$
 tags: quick
 cell: Balmora, Drarayne Thelas' House
 place 330 0 10
@@ -86,3 +84,41 @@ let a = dead #477476
 calc other = 1 - $a
 expect dead #477477 == $other
 expect deaths rat_cave_fgrh == 1
+
+# A torch in hand is still in hand after loading, and has burnt no less.
+case: save-keeps-the-torch
+tags: quick
+cell: Balmora, Drarayne Thelas' House
+run Player->AddItem "torch" 1
+do Ash.UseItem torch
+wait burnt torch > 5 within 10
+let used = burnt torch
+do Ash.Save three
+do Ash.UseItem torch
+expect lit torch == 0
+do Ash.Load three
+travelled
+expect lit torch == 1
+expect burnt torch >= $used
+expect burnt torch <= $used + 2
+
+# An opened door outdoors stays open while the player is away: the cell is built again on coming back.
+case: gates-outdoors-remember
+tags: quick
+cell: outdoors
+wait box == 1 within 20
+answer 0
+place -9500 -72250 230
+wait door-open #321262 == 0 within 20
+pause 0.5
+face #321262
+expect lock #321262 == 10
+do Ash.Unlock
+press E
+wait door-open #321262 == 1 within 3
+go Seyda Neen, Census and Excise Office
+go outdoors
+place -9500 -72250 230
+wait here fargoth == 1 within 20
+expect door-open #321262 == 1
+expect lock #321262 == 0

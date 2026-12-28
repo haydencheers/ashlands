@@ -55,6 +55,7 @@ ASH_API NpcLook resolveFirstPerson(const WorldDatabase& db, const BaseObject& np
 // Footstep sounds of an NPC (spec/esm.md §4.11, I): armour boots (AODT type 5) in the inventory give their weight
 // class from GMST iBootsWeight × fLightMaxMod / fMedMaxMod; otherwise bare feet. Returns SOUN IDs.
 enum class FootstepClass { Bare, Light, Medium, Heavy };
+ASH_API FootstepClass bootsFootstepClass(const WorldDatabase& db, const BaseObject* boots);  // null: bare
 ASH_API FootstepClass npcFootstepClass(const WorldDatabase& db, const BaseObject& npc);
 ASH_API const char* footstepSound(FootstepClass c, bool left);
 

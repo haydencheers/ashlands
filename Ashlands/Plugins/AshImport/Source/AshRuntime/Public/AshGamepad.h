@@ -1,7 +1,7 @@
 // Xbox-style controller support (remaster presentation, I). In the game the player pawn and the travel subsystem bind
 // the buttons; in menus this subsystem moves the highlight between buttons (d-pad or left stick, A presses), turns
-// B / X / bumpers / right-stick flicks into the keys the windows already understand, draws the highlight and the
-// button hints, and remembers whether the player is on the pad or on keyboard and mouse.
+// B / X / bumpers into the keys the windows already understand, scrolls their text with the right stick, draws the
+// highlight and the button hints, and remembers whether the player is on the pad or on keyboard and mouse.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -18,7 +18,11 @@ namespace AshPad
 {
 ASHRUNTIME_API bool Active();                  // the pad was touched last
 // Every menu says so when it opens: the highlight stays inside the top one (z order) that has buttons.
-ASHRUNTIME_API void Menu(const TSharedRef<SWidget>& Widget, int32 ZOrder);
+// Hint: what its buttons do, along the bottom of the screen (empty: what holds everywhere).
+ASHRUNTIME_API void Menu(const TSharedRef<SWidget>& Widget, int32 ZOrder, const FString& Hint = FString());
+// Moves the text of the top menu, in pixels down: the panes with nothing to press, else the pane the highlight is in.
+ASHRUNTIME_API void Scroll(float Pixels);
+ASHRUNTIME_API float Scrolled();               // how far down that text is (tests)
 // After a menu closes: the cursor and keys go to the top menu still up, or back to the game.
 ASHRUNTIME_API void Restore(UGameInstance* GI);
 ASHRUNTIME_API FVector2D LeftStick();          // in menus (the map): x right, y up, dead zone taken out
@@ -45,11 +49,10 @@ public:
 	bool IsGuideOpen() const { return Guide.IsValid(); }
 	// A button pressed in a menu; true if it has been dealt with.
 	bool MenuButton(const FKey& Key);
+	bool InMenu() const;
 
 private:
-	bool InMenu() const;
 	TSharedPtr<FAshPadInput> Input;
 	TSharedPtr<SWidget> Overlay, Guide;
-	TWeakPtr<SWidget> Top, LastFocus;
-	int32 LastIndex = 0;
+	TWeakPtr<SWidget> LastFocus;
 };

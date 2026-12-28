@@ -111,3 +111,20 @@ The first entries were written the same morning, some hours after the work, from
 ### Work in parallel
 - The owner asked for as much in parallel as possible. Quest markers, world fixes and menus each run in a session and branch of their own
   since 28 December; the lead reviews and merges them. `tools/build.sh` and `tools/turn.sh` keep them from overloading the computer.
+
+### Quest targets in the game
+- **What:** the map, compass and journal use the quest target files (D46), with a list of quests on the map (D27) and zoom about the cursor (D16).
+- **Why:** the old marker lists covered few quests and showed one target each. Asked for by the owner.
+- **Sources:** the game's data. UESP, facts only, for six entries: FG_FindPudai 10, A1_V_VivecInformants 1, MG_VampireCure 10, MS_VampireCure 10,
+  DA_Malacath 10, IC29_Crusher 15 (docs/provenance.md).
+- **Checked:** eight new cases, each seen to fail on a broken build; `questcheck`; timing; pictures. **Not checked:** most quests in play, a mod's own
+  quest file, clicks on the list, Mournhold and Sotha Sil in the game, a real old save.
+
+### The world and the opening
+- **What:** D22, D28, D41, D63, D76, D89, D94, D96 to D99 fixed (docs/defects.md). The data's `Main` script now runs, and with it `Startup`, which hides
+  about a hundred people and things until their quests; older saves are put right when loaded. Saves are version 20. D77 is how the data has it; D71 was not
+  reproduced; D49 is partly explained.
+- **Why:** the defect list. The sound of mud and steps that vary are our own choices.
+- **Sources:** the game's data only.
+- **Checked:** twelve cases, seen to fail without the fixes; three old saves; pictures of banners and a strider. **Not checked:** how anything sounds, what
+  the original does with open doors, quests that `Startup` touches.

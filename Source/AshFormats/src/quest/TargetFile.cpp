@@ -277,7 +277,7 @@ bool TargetFiles::add(std::string_view json, const std::string& source, Report& 
     return true;
 }
 
-int TargetFiles::check(const esm::WorldDatabase& db, const dialogue::DialogueDatabase& dialogue, Report& report) {
+int TargetFiles::dropUnknown(const esm::WorldDatabase& db, const dialogue::DialogueDatabase& dialogue, Report& report) {
     std::vector<std::string> cells;
     for (const auto& [name, c] : db.interiors()) cells.push_back(name);
     for (const auto& [grid, c] : db.exteriors())

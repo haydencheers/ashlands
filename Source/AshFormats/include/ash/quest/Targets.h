@@ -1,6 +1,6 @@
 // Where a quest goes next, worked out from what moves it forward: dialogue results and scripts that call Journal.
-// The journal itself names no place (spec/dialogue.md §3), so this is an inference (a remaster convenience); a
-// hand-written override file corrects it where it goes wrong.
+// The journal itself names no place (spec/dialogue.md §3), so this is an inference (a remaster convenience), used only
+// where no quest target file (ash/quest/TargetFile.h) covers the entry. Also: where things stand, and the way there.
 #pragma once
 
 #include "ash/Export.h"
@@ -22,31 +22,26 @@ enum class TargetKind {
     None,    // show nothing
     Actor,   // a person or creature, by base ID
     Object,  // an item or activator, by base ID
-    Area,    // search a named place
 };
 
 struct Target {
     TargetKind kind = TargetKind::None;
-    std::string id;  // lower-cased base ID, or the cell name for Area
+    std::string id;  // lower-cased base ID
 };
 
 // A reference in the world. Interiors have a lower-cased cell name; outdoors it is empty.
 struct Place {
     std::string cell;
     std::array<float, 3> pos{};
+    std::string home;  // the cell as written: the interior's name, or "x,y". With ref it names the reference
+    uint32_t ref = 0;  // 0: a point, not a reference
 };
 
 class ASH_API Targets {
 public:
     void build(const esm::WorldDatabase& db, const dialogue::DialogueDatabase& dialogue);
-    // Lines of "quest stage actor|object <id>", "quest stage area <cell name>" or "quest stage none"; # comments.
-    // Quote IDs with spaces. Several lines for one stage are tried in order, skipping actors who are dead.
-    // Returns the number of lines understood.
-    int addOverrides(std::string_view text);
-
     // Where to go from the quest's current stage. have(item) says whether the player carries it.
-    Target next(std::string_view quest, int stage, const std::function<bool(const std::string&)>& have,
-                const std::function<bool(const std::string&)>& dead = {}) const;
+    Target next(std::string_view quest, int stage, const std::function<bool(const std::string&)>& have) const;
     // The first place a base object stands, preferring a lone placement.
     std::optional<Place> locate(std::string_view id) const;
     // Every place a base object stands.
@@ -60,6 +55,8 @@ public:
     Spot spot(const Goal& goal) const;
     // Where to head for to get from one cell to a place in another: the place itself when both are in the same cell
     // (or both outdoors), else the door to take. Cells are lower-cased interior names, empty outdoors.
+    // Where no door leads (Mournhold, Sotha Sil, Mortrag Glacier), the person or thing whose answer or script takes the
+    // player along stands for one.
     std::optional<Place> route(std::string_view from, const Place& to) const;
 
 private:
@@ -74,10 +71,13 @@ private:
         std::string to;  // destination cell, empty outdoors
         std::array<float, 3> arrive{};
     };
+    static std::vector<Door> journeys(const esm::WorldDatabase& db, std::string_view source);  // where it takes the player
     std::map<std::string, std::vector<Advance>> advances_;
-    std::map<std::string, std::map<int, std::vector<Target>>> overrides_;
     std::map<std::string, std::vector<Place>> places_;
     std::map<std::string, std::vector<Door>> doors_;  // by the cell the door is in
+    std::map<std::string, std::vector<Door>> passages_;  // the same for scripts that move the player
+    mutable std::map<std::pair<std::string, std::string>, std::optional<Place>> routes_;  // from, to: worked out before
+    std::optional<Place> search(const std::string& from, const std::string& to, bool passages) const;
     struct Outdoor {
         std::string name, region;  // lower-cased
         int x = 0, y = 0;

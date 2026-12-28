@@ -130,7 +130,7 @@ public:
 	TSet<FString> MapMarks;        // places ShowMap revealed
 	TMap<FString, int32> Reactions;  // "faction|towards": what ModFactionReaction added
 	TMap<FString, TArray<uint8>> RegionChances;  // weather chances ModRegion set, by region name (lower case)
-	TSet<FString> Flags;           // switches scripts set and ask about (not saved)
+	TSet<FString> Flags;           // switches scripts set and ask about; what was done for quests (AshQuests.h)
 	TSet<FString> Unsaved;         // DontSaveObject: placement and script variables are left out of saves
 	TArray<FString> ListEdits;     // levelled lists scripts have changed
 	uint64 SleptFrame = 0;         // the frame the player last slept (GetPCSleep)

@@ -71,7 +71,7 @@ public:
     bool add(std::string_view json, const std::string& source, Report& report);
     // Leaves out entries that name things the loaded game does not have, so that a file of lower priority (or the
     // guess) takes over. Entries of quests that are not loaded go without a word. Returns how many entries remain.
-    int check(const esm::WorldDatabase& db, const dialogue::DialogueDatabase& dialogue, Report& report);
+    int dropUnknown(const esm::WorldDatabase& db, const dialogue::DialogueDatabase& dialogue, Report& report);
 
     const Entry* find(std::string_view quest, int index) const;
     Progress progress(std::string_view quest, int index, const World& world) const;

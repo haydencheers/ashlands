@@ -128,7 +128,8 @@ Overview: [how-it-was-built.md](how-it-was-built.md). Evidence for rules: [prove
 - **Decided:** an overlay file of IDs says when a quest without an ending counts as complete. Game scripts never see it.
 - **Why:** the owner asked for an addition that loads on top and does not edit the original data (log, 26 Dec 11:44).
 - **Alternative recorded:** list such entries separately as notes. The plan held this until `01185b4` replaced it.
-- **Changed:** `fbb7b9e`. The marker corrections file from `db34461` works in the same way.
+- **Changed:** `fbb7b9e`. The marker corrections file from `db34461` works in the same way. On 28 December both were
+  replaced by `quest-targets.json` (quest-targets.md), which the game reads the same way and mods can add to.
 
 ### D-19 Art pack is a separate project of new work (26 December) - in force
 - **Decided:** the engine looks like the base game. Reimagined art is an optional pack, made only of new work. Community

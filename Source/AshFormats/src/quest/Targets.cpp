@@ -53,22 +53,38 @@ std::vector<std::pair<std::string, int>> journalCalls(std::string_view source) {
     return out;
 }
 
+std::vector<Targets::Door> Targets::journeys(const esm::WorldDatabase& db, std::string_view source) {
+    std::vector<Door> out;
+    forEachLine(source, [&](std::string_view line) {
+        const std::vector<std::string> w = wordsOf(line);
+        if (w.size() < 6 || esm::toLowerAscii(w[0]) != "player->positioncell") return;
+        Door d;
+        for (size_t i = 0; i < 3; ++i) d.arrive[i] = std::strtof(w[i + 1].c_str(), nullptr);
+        d.to = esm::toLowerAscii(w[5]);
+        if (!db.interiors().count(d.to)) d.to.clear();  // the name of a place outdoors
+        out.push_back(std::move(d));
+    });
+    return out;
+}
+
 void Targets::build(const esm::WorldDatabase& db, const dialogue::DialogueDatabase& dialogue) {
     advances_.clear();
     places_.clear();
     doors_.clear();
+    passages_.clear();
+    routes_.clear();
     outdoors_.clear();
 
-    const auto addRefs = [&](const esm::MergedCell& cell, const std::string& name) {
+    const auto addRefs = [&](const esm::MergedCell& cell, const std::string& name, const std::string& home) {
         for (const esm::PlacedRef& p : cell.refs) {
-            places_[esm::toLowerAscii(p.ref.baseId)].push_back({name, p.ref.pos});
+            places_[esm::toLowerAscii(p.ref.baseId)].push_back({name, p.ref.pos, home, p.ref.refNum});
             if (p.ref.door)
                 doors_[name].push_back({p.ref.pos, esm::toLowerAscii(p.ref.door->cell), p.ref.door->pos});
         }
     };
-    for (const auto& [name, cell] : db.interiors()) addRefs(cell, name);
+    for (const auto& [name, cell] : db.interiors()) addRefs(cell, name, cell.header.name);
     for (const auto& [grid, cell] : db.exteriors()) {
-        addRefs(cell, std::string());
+        addRefs(cell, std::string(), std::to_string(grid.first) + "," + std::to_string(grid.second));
         outdoors_.push_back({esm::toLowerAscii(cell.header.name), esm::toLowerAscii(cell.header.region), grid.first, grid.second});
     }
 
@@ -99,35 +115,37 @@ void Targets::build(const esm::WorldDatabase& db, const dialogue::DialogueDataba
         const Target who{base.actor ? TargetKind::Actor : TargetKind::Object, esm::toLowerAscii(base.id)};
         for (const auto& [quest, stage] : calls) advances_[quest].push_back({stage, false, who, {}});
     }
+
+    // Who or what takes the player elsewhere: a named speaker whose answer does it or starts the script that does, and
+    // things that stand in the world and run such a script.
+    const auto addPassages = [&](const std::string& id, const std::vector<Door>& to) {
+        for (const Place& at : placements(id))
+            for (Door d : to) {
+                d.pos = at.pos;
+                passages_[at.cell].push_back(std::move(d));
+            }
+    };
+    std::map<std::string, std::vector<Door>> carries;  // script -> where it takes the player
+    for (const auto& [key, rec] : db.scripts())
+        if (auto to = journeys(db, rec.source); !to.empty()) carries[key] = std::move(to);
+    for (const auto& [script, to] : carries)
+        if (const auto it = users.find(script); it != users.end())
+            for (const esm::BaseObject* base : it->second)
+                if (!base->item) addPassages(base->id, to);  // (a thing in the pack stands nowhere)
+    for (const dialogue::Topic& topic : dialogue.topics())
+        for (const dialogue::Response& r : topic.responses) {
+            if (r.actor.empty() || r.result.empty()) continue;
+            addPassages(r.actor, journeys(db, r.result));
+            forEachLine(r.result, [&](std::string_view line) {
+                const std::vector<std::string> w = wordsOf(line);
+                if (w.size() < 2 || esm::toLowerAscii(w[0]) != "startscript") return;
+                if (const auto it = carries.find(esm::toLowerAscii(w[1])); it != carries.end()) addPassages(r.actor, it->second);
+            });
+        }
 }
 
-int Targets::addOverrides(std::string_view text) {
-    int n = 0;
-    forEachLine(text, [&](std::string_view line) {
-        const size_t hash = line.find('#');
-        const std::vector<std::string> w = wordsOf(line.substr(0, hash));
-        if (w.size() < 3) return;
-        const std::string kind = esm::toLowerAscii(w[2]);
-        Target t;
-        if (kind == "none") t.kind = TargetKind::None;
-        else if (w.size() < 4) return;
-        else if (kind == "actor") t = {TargetKind::Actor, esm::toLowerAscii(w[3])};
-        else if (kind == "object") t = {TargetKind::Object, esm::toLowerAscii(w[3])};
-        else if (kind == "area") t = {TargetKind::Area, w[3]};
-        else return;
-        overrides_[esm::toLowerAscii(w[0])][std::atoi(w[1].c_str())].push_back(t);
-        ++n;
-    });
-    return n;
-}
-
-Target Targets::next(std::string_view quest, int stage, const std::function<bool(const std::string&)>& have,
-                     const std::function<bool(const std::string&)>& dead) const {
+Target Targets::next(std::string_view quest, int stage, const std::function<bool(const std::string&)>& have) const {
     const std::string key = esm::toLowerAscii(quest);
-    if (const auto q = overrides_.find(key); q != overrides_.end())
-        if (const auto s = q->second.find(stage); s != q->second.end())
-            for (const Target& o : s->second)
-                if (o.kind != TargetKind::Actor || !dead || !dead(o.id)) return o;  // all dead: on to the next step
     const auto it = advances_.find(key);
     if (it == advances_.end()) return {};
     // The lowest later stage; a conversation is preferred to a script for the same one.
@@ -190,18 +208,30 @@ Targets::Spot Targets::spot(const Goal& goal) const {
 std::optional<Place> Targets::route(std::string_view from, const Place& to) const {
     const std::string start = esm::toLowerAscii(from);
     if (start == to.cell) return to;
+    const auto [it, fresh] = routes_.try_emplace({start, to.cell});
+    if (fresh) {
+        it->second = search(start, to.cell, false);
+        if (!it->second) it->second = search(start, to.cell, true);
+    }
+    return it->second;
+}
+
+std::optional<Place> Targets::search(const std::string& from, const std::string& to, bool passages) const {
     // Breadth first through the doors; remember the first door of each path.
-    std::set<std::string> seen{start};
-    std::deque<std::pair<std::string, std::optional<Place>>> open{{start, std::nullopt}};
+    std::set<std::string> seen{from};
+    std::deque<std::pair<std::string, std::optional<Place>>> open{{from, std::nullopt}};
     while (!open.empty()) {
         const auto [cell, first] = open.front();
         open.pop_front();
-        const auto d = doors_.find(cell);
-        if (d == doors_.end()) continue;
-        for (const Door& door : d->second) {
-            const Place step = first ? *first : Place{cell, door.pos};
-            if (door.to == to.cell) return step;
-            if (seen.insert(door.to).second) open.push_back({door.to, step});
+        for (const auto* ways : {&doors_, &passages_}) {
+            if (ways == &passages_ && !passages) continue;
+            const auto d = ways->find(cell);
+            if (d == ways->end()) continue;
+            for (const Door& door : d->second) {
+                const Place step = first ? *first : Place{cell, door.pos};
+                if (door.to == to) return step;
+                if (seen.insert(door.to).second) open.push_back({door.to, step});
+            }
         }
     }
     return std::nullopt;

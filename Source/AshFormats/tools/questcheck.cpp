@@ -484,12 +484,12 @@ int checkFiles(const std::vector<std::string>& paths, const std::vector<std::str
         const std::string text{std::istreambuf_iterator<char>(in), {}};
         files.add(text, path.substr(path.find_last_of("/\\") + 1), report);
     }
-    const int covered = files.check(db, dlg, report);
+    const int covered = files.dropUnknown(db, dlg, report);
     for (const std::string& r : report) std::printf("FILE  %s\n", r.c_str());
     int wrong = int(report.size()), unsure = 0, empty = 0, uncovered = 0, orphans = 0, total = 0;
     quest::Targets targets;
     targets.build(db, dlg);
-    std::set<std::string> starts = carriedTo();
+    std::set<std::string> starts = carriedTo();  // (as route() does, but any script counts)
     starts.insert("");
     const auto bad = [&](const std::string& q, int index, const std::string& what) {
         ++wrong;

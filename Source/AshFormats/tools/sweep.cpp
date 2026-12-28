@@ -40,22 +40,16 @@ int main(int argc, char** argv) {
     if (mode == "quests") {
         quest::Targets targets;
         targets.build(db, dlg);
-        targets.addOverrides(slurp(std::string(argv[3]) + "/quest-markers.txt"));
-        std::set<std::string> done;  // "quest index" lines of our completion rules
-        std::ifstream in(std::string(argv[3]) + "/quest-completions.txt");
-        for (std::string q; in >> q;) {
-            std::string rest;
-            if (q[0] != '#') {
-                int stage = 0;
-                if (in >> stage) done.insert(esm::toLowerAscii(q) + " " + std::to_string(stage));
-            }
-            std::getline(in, rest);
-        }
+        quest::TargetFiles files;
+        quest::TargetFiles::Report report;
+        files.add(slurp(std::string(argv[3]) + "/quest-targets.json"), "quest-targets.json", report);
+        files.dropUnknown(db, dlg, report);
+        for (const std::string& line : report) std::printf("%s\n", line.c_str());
         for (const dialogue::Topic& t : dlg.topics()) {
             if (t.type != dialogue::TopicType::Journal) continue;
             for (const dialogue::Response& r : t.responses) {
                 if (r.questName || r.questFinished || r.deleted) continue;
-                if (done.count(esm::toLowerAscii(t.id) + " " + std::to_string(r.journalIndex()))) continue;
+                if (files.find(t.id, r.journalIndex())) continue;  // covered, if only to say there is nothing to point at
                 ++checked;
                 if (targets.next(t.id, r.journalIndex(), [](const std::string&) { return false; }).kind == quest::TargetKind::None) {
                     ++failed;

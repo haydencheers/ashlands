@@ -236,7 +236,7 @@ TEST(target_file_on_the_game_data) {
     TargetFiles f = ours();
     TargetFiles::Report r;
     CHECK(f.add(file(R"("FG_Egg_Poachers": { "1": { "targets": [ { "actor": "nobody at all" } ] } }, "No_Such_Quest": { "1": { "targets": [ { "actor": "x" } ] } })"), "mod", r));
-    CHECK(f.check(db, dlg, r) > 100);
+    CHECK(f.dropUnknown(db, dlg, r) > 100);
     CHECK(r.size() == 1 && says(r, "nobody at all"));
     CHECK(f.find("FG_Egg_Poachers", 1) && f.find("FG_Egg_Poachers", 1)->source == "ours");  // the next file takes over
     CHECK(!f.find("No_Such_Quest", 1));

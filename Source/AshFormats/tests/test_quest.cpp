@@ -13,25 +13,6 @@ TEST(quest_journal_calls) {
     CHECK(c[1].first == "a1_1_findspymaster" && c[1].second == 14);
 }
 
-TEST(quest_overrides) {
-    quest::Targets t;
-    CHECK(t.addOverrides("# c\nq 1 area \"Balmora\"\nq 5 none\nq 7 actor Caius Cosades\nbad\n") == 3);
-    const auto no = [](const std::string&) { return false; };
-    CHECK(t.next("Q", 1, no).kind == quest::TargetKind::Area);
-    CHECK(t.next("Q", 1, no).id == "Balmora");
-    CHECK(t.next("q", 5, no).kind == quest::TargetKind::None);
-    CHECK(t.next("q", 9, no).kind == quest::TargetKind::None);
-}
-
-TEST(quest_overrides_skip_the_dead) {
-    quest::Targets t;
-    CHECK(t.addOverrides("q 1 actor \"a b\"\nq 1 actor c\n") == 2);
-    const auto no = [](const std::string&) { return false; };
-    CHECK(t.next("q", 1, no).id == "a b");
-    CHECK(t.next("q", 1, no, [](const std::string& id) { return id == "a b"; }).id == "c");
-    CHECK(t.next("q", 1, no, [](const std::string&) { return true; }).kind == quest::TargetKind::None);
-}
-
 TEST(quest_targets_from_the_game_data) {
     const std::string dir = ashtest::dataDir();
     if (dir.empty()) { ashtest::g_skipped = true; return; }
@@ -56,4 +37,37 @@ TEST(quest_targets_from_the_game_data) {
         const auto out = t.route("balmora, caius cosades' house", *where);
         CHECK(out && out->cell == "balmora, caius cosades' house");
     }
+}
+
+// Places no door leads to: a person or a thing takes the player there.
+TEST(quest_routes_without_doors) {
+    const std::string dir = ashtest::dataDir();
+    if (dir.empty()) { ashtest::g_skipped = true; return; }
+    esm::WorldDatabase db;
+    dialogue::DialogueDatabase dlg;
+    std::string err;
+    uint16_t n = 0;
+    for (const char* f : {"/Morrowind.esm", "/Tribunal.esm", "/Bloodmoon.esm"}) {
+        if (!db.addFile(dir + f, err)) { ashtest::g_skipped = true; return; }
+        CHECK(dlg.addFile(*db.files().back(), n++, err));
+    }
+    quest::Targets t;
+    t.build(db, dlg);
+    const auto at = [&](const char* who) { const auto p = t.locate(who); CHECK(p.has_value()); return p.value_or(quest::Place{}); };
+    const auto leadsTo = [&](const std::string& from, const char* cell, const quest::Place& who) {
+        const auto r = t.route(from, quest::Place{cell, {}});
+        CHECK(r && r->cell == from && r->pos == who.pos);
+    };
+    const quest::Place mage = at("asciene rane"), back = at("effe_tei"), goddess = at("almalexia");
+    CHECK(!mage.cell.empty() && mage.ref != 0 && !mage.home.empty());
+    leadsTo(mage.cell, "mournhold, royal palace: reception area", mage);
+    leadsTo(back.cell, "ebonheart, grand council chambers", back);
+    leadsTo(goddess.cell, "sotha sil, outer flooded halls", goddess);
+    // From outdoors the first step is a door, on the way to them.
+    for (const char* cell : {"mournhold, godsreach", "sotha sil, outer flooded halls", "solstheim, mortrag glacier: entry"}) {
+        const auto r = t.route("", quest::Place{cell, {}});
+        CHECK(r && r->cell.empty());
+    }
+    // Doors come first where there are any.
+    CHECK(t.route("", quest::Place{"balmora, guild of mages", {}}).has_value());
 }

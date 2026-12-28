@@ -16,17 +16,17 @@ New reports go at the bottom as `open`, in the reporter's words.
 | 2 | defect | fixed |  | Eating from the inventory does not lower the count until reopened | Refresh the list after use. 28 Dec: Checked in the game. |
 | 3 | defect | fixed |  | Signposts show no town name | Show the record's name when aimed at. 28 Dec: Checked in the game. |
 | 4 | defect | fixed | plant-harvest | Emptied plants still offer to open; they never regrow | Hide the name when empty; regrow after some game days. 28 Dec: Plants regrow three game days after being emptied (a remaster rule). |
-| 5 | defect | open |  | Rest does nothing | Check the key and pad binding; say why when resting is not allowed (towns), and allow waiting. 28 Dec: not reproduced, resting and waiting work. Try again and say where it fails. |
+| 5 | defect | fixed | rest-says-why-and-what-it-brings | Rest does nothing | Check the key and pad binding; say why when resting is not allowed (towns), and allow waiting. 28 Dec: not reproduced, resting and waiting work. Try again and say where it fails. 28 Dec: Where sleeping is forbidden the window says why, and that waiting is possible; with enemies near, or before resting is unlocked, a line says so instead of nothing. |
 | 6 | defect | fixed |  | No breath under water | Drowning exists in code; suspect no meter and no visible effect. 27 Dec: breathing under water seems to work, but no bar shows how much is left. 28 Dec: A breath bar shows while the head is under water. |
 | 7 | defect | fixed | format test | Fall damage | Verify, then fix. 27 Dec: with fall damage on, a fall that should kill takes only a little health. 28 Dec: By height fallen and the game's fall settings: 10 m costs a beginner 30 of 50, 20 m kills. The old cause is not certain. |
 | 8 | defect | fixed |  | Sprinting should cost no stamina | Also fixes stamina rising when jumping mid-sprint; check jump cost. 28 Dec: Not checked in the game. |
-| 9 | request | open |  | Health regenerates slowly by default | Add an option to turn it off. |
+| 9 | request | fixed | slow-healing | Health regenerates slowly by default | Add an option to turn it off. 28 Dec: There was no slow healing at all, so it is new: ten minutes from nothing to full, not in a fight or a menu, on unless turned off in the options. A remaster rule. |
 | 10 | defect | fixed | format test | Upper arms show through robes | Suspect arm parts are not hidden under robes. 28 Dec: Robes now cover the upper arms. Seen in pictures. |
-| 11 | request | open |  | Right stick scrolls every text pane | Journal, sheet, chargen details, help, lists. |
+| 11 | request | fixed | right-stick-scrolls | Right stick scrolls every text pane | Journal, sheet, chargen details, help, lists. 28 Dec: Every list, sheet, journal and help text, from one place (AshGamepad); Page Up and Down do the same. Quick keys moved from the right stick to LT and the d-pad. |
 | 12 | defect | fixed |  | Cannot change the followed quest |   |
 | 13 | defect | fixed |  | Many quests lack proper names |   |
-| 14 | request | open |  | Compass shows enemies | Red dot: small when far, large when close. |
-| 15 | request | open |  | Option to show FPS | Needed before batch 3. |
+| 14 | request | fixed | enemies-on-the-compass | Compass shows enemies | Red dot: small when far, large when close. 28 Dec: Those who fight the player or would, within 40 m; a dot of 5 to 16 pixels. Option, on. |
+| 15 | request | fixed | frame-rate-shown | Option to show FPS | Needed before batch 3. 28 Dec: Option, off; top right. |
 | 16 | defect | open |  | Map wobbles when zooming | Zoom about the cursor or centre, without snapping. |
 | 17 | request | open |  | Inventory redesign | Modern layout: categories, icons, weight, value, damage or armour, condition, effects, compare with equipped. Sketch first for approval. |
 | 18 | defect | fixed |  | Balmora is very dark at night (save 3) |   |
@@ -37,7 +37,7 @@ New reports go at the bottom as `open`, in the reporter's words.
 | 23 | request | open |  | Zoomed map shows buildings, with house names on hover | Low-resolution top-down view between the region and local maps. |
 | 24 | request | open |  | More critters | Ambient, harmless creatures and insects by region. |
 | 25 | request | open |  | Grass and clutter | The original has none. Needs new art that we may distribute. |
-| 26 | request | open |  | Walking feels slow | Faster walk as an option, default to be agreed. |
+| 26 | request | fixed | walking-pace | Walking feels slow | Faster walk as an option, default to be agreed. 28 Dec: Option of 100 to 140 %; 100 % is the speed as before. |
 | 27 | request | open |  | Quest list on the map page | Pick the active quest there. Show every quest target: active in blue, others white or grey. |
 | 28 | defect | open |  | Repetitive footsteps | Alternate the left and right samples and vary pitch and volume a little each step. |
 | 29 | defect | fixed |  | Journal reads newest first | Latest entry at the top. |
@@ -51,18 +51,18 @@ New reports go at the bottom as `open`, in the reporter's words.
 | 37 | defect | fixed |  | Lava does not hurt | Damage over time while standing in or on lava, reduced by fire resistance. 28 Dec: Lava's collision lies about half a metre above its surface, so the player seems to hover (D89). |
 | 38 | defect | fixed |  | NPCs look fuzzy when running into walls or down stairs | Likely jitter or motion blur from position changing each frame: check ground snapping on stairs and blocked movement, and the walk animation while blocked. 28 Dec: Smoothed height on stairs, sliding along walls, standing when blocked. Not looked at in the game. |
 | 39 | defect | fixed | sweep links | Some dialogue links do nothing (Rararyn Radarys: Latest Rumours, then Odirniran) | Every highlighted word should open a reply; find why this one has none for that speaker. 28 Dec: Only words the speaker can answer are links. Seen in one conversation. |
-| 40 | request | open |  | Sleeping passes instantly | Fade to black and back. |
+| 40 | request | fixed | sleep-until-rested | Sleeping passes instantly | Fade to black and back. 28 Dec: Sleeping and waiting. |
 | 41 | defect | open |  | Signs missing outside ships in Balmora | Posts with arms show no hanging sign; the Fighters and Mages Guild signs do appear. |
 | 42 | defect | fixed |  | Selling one of a stack moves focus to the item above | Keep focus on the item being sold. 28 Dec: Checked with the pad. |
-| 43 | request | open |  | Selling or moving stacks | Choose how many, plus a sell-all button. |
+| 43 | request | fixed | sell-part-of-a-stack, count-by-controller, buy-part-of-a-stack, take-part-of-a-stack, drop-part-of-a-stack, sell-everything | Selling or moving stacks | Choose how many, plus a sell-all button. 28 Dec: Selling everything leaves out what is in use, what the merchant cannot pay for in full, and what a quest may still want unless told otherwise. That last list is worked out from the dialogue and scripts, so it errs on the side of asking. |
 | 44 | request | open |  | Hanging signs should swing | Only if it is easy and applies to all signs at once. |
 | 45 | defect | fixed |  | NPCs speak too often when walked past | Compare the chance and delay of greetings with the original; make them rarer. 28 Dec: Greeting distance from the game settings, with our own gaps between lines. Not listened to in the game. |
 | 46 | request | open | sweep quests | Quest tracking needs targets for every quest | Review journal entries and triggers ahead of time: a data file of targets and conditions per stage (our own data, no game text), made by a tool that can be re-run on modded data. Egg Poachers is the first entry. |
 | 47 | defect | fixed |  | Fighting NPCs walk on air over a drop | They now drop to the floor below. Commit 9b8da93. |
 | 48 | defect | fixed | egg-poachers-marker | Egg Poachers quest points back to Eydis, not the mine | Markers can list several targets and skip the dead. Commit 79ad39d. |
 | 49 | defect | open | sweep-cells | Cell sweep: 11 placed people have no floor under them, in 10 interiors | Not yet investigated; several are corpses, which the original may place like that. Names are in build\regress\sweep-cells.log after a sweep. 28 Dec: Not a fault of ours as far as found: there is a floor within reach of where people are put down. Which names remain is in the sweep log. |
-| 50 | request | open | | Sleep or heal until rested | One option that waits as long as needed. |
-| 51 | request | open | | Show when sleeping will gain a level | Something in the interface. |
+| 50 | request | fixed | sleep-until-rested | Sleep or heal until rested | One option that waits as long as needed. 28 Dec: "Until healed" (X), beside a slider for the hours, Rest (A) and Cancel (B), as the player asked. |
+| 51 | request | fixed | rest-says-why-and-what-it-brings | Show when sleeping will gain a level | Something in the interface. 28 Dec: The rest window says so, and where only waiting is possible, that waiting will not do. |
 | 52 | defect | fixed |  | Creatures in the kwama mine make noises constantly | Like the NPC chatter (D45). 28 Dec: Long gaps between cries when not fighting, and never two at once. Not listened to in the game. |
 | 53 | defect | fixed |  | While looting, a walking NPC still animates and sounds its steps | The game does not pause properly. 28 Dec: Everyone stops in menus except whoever is talked to. Not looked at in the game. |
 | 54 | defect | fixed | format test | Stamina recovers too fast during attacks; it seems impossible to become fatigued | Check the drain and recovery rates. 28 Dec: Swing cost and recovery from the game's settings. |
@@ -70,10 +70,10 @@ New reports go at the bottom as `open`, in the reporter's words.
 | 56 | defect | open | | Too much light reflects off ground, grass, floors and rugs | These should be matte. |
 | 57 | defect | fixed | format test | Hair shows through helmets (Balmora guards) | 28 Dec: Closed helmets hide the hair. Seen in pictures. |
 | 58 | defect | fixed | | Weapon enchantments: unclear whether they work, and nothing shows that a weapon is enchanted | Check that an enchanted weapon applies its effect and uses charge (add a test); show the enchantment and charge in the interface, and a glow on the weapon. 28 Dec: They did work and use charge. Item details now show enchantment and charge; not seen by eye. |
-| 59 | request | open | | Give the player a basic restore health spell and a basic fire spell | A quality of life addition of ours; best as an option, since it changes how a new character plays. |
+| 59 | request | fixed | basic-spells | Give the player a basic restore health spell and a basic fire spell | A quality of life addition of ours; best as an option, since it changes how a new character plays. 28 Dec: Option, off. The two spells are ones the data has for new characters. Turning it off again leaves them learned. |
 | 60 | defect | fixed |  | NPCs hold shields at the wrong angle, clipping into the body | Seen standing; unknown in combat. 28 Dec: The owner confirms shields go through the body. Needs screenshots from several sides. 28 Dec: They hung on a marker turned a quarter; now on the arm bone. Before and after pictures of four carriers, standing, walking and with a weapon out. Blocking not seen. Tower shields lie crosswise while the arm hangs. |
 | 61 | defect | fixed | telvanni-agents-marker | Fighters Guild, Telvanni agents: the marker points at Eydis, not the agents | Needs a quest target entry (D46). 28 Dec: First of the four agents checked. |
-| 62 | request | open | | Trading shows what is equipped, and compares armour and weapons with it | When selling and when buying. |
+| 62 | request | fixed | trade-shows-what-is-equipped | Trading shows what is equipped, and compares armour and weapons with it | When selling and when buying. 28 Dec: Armour by its rating with the skill in its weight, weapons by the average of their best attack. |
 | 63 | defect | open | | Seyda Neen dock: after the ship leaves, its ramp and a crate remain | |
 | 64 | defect | fixed | blades-errand-completion | Blades, find Elone: the quest does not complete after finding Elone | Nothing more is needed from Elone. Likely cause, unconfirmed: the errand has its own entry (blades_elone2 1) with no completion rule; only blades_elone 1 has one. 28 Dec: Rules added for all seven of these errands; Elone's checked. |
 | 65 | request | fixed | plant-harvest | Forage by activating the plant, without opening an inventory | Only if easy. 28 Dec: Theft of an owned plant not checked. |
@@ -95,7 +95,7 @@ New reports go at the bottom as `open`, in the reporter's words.
 | 81 | request | open | | Map: swamp water should not be blue, and the terrain should look as it does in game | |
 | 82 | defect | fixed | | Enemies who are attacking can be talked to | 28 Dec: Checked in the game. |
 | 83 | defect | open | | Lag when panning the camera in rain | Improved after going into a building and out again. |
-| 84 | request | open | | Training should pass time, with the same fade as sleeping (D40) | Check that the original passes time, and how much. |
+| 84 | request | fixed | training-passes-time | Training should pass time, with the same fade as sleeping (D40) | Check that the original passes time, and how much. 28 Dec: Two hours a session, as before, now behind the fade. The two hours are the rule in `spec/rules.md`; no setting in the data says it. |
 | 85 | defect | fixed |  | A slaughterfish swam out of the water to attack, in a cave | Not tried in outdoor water. 28 Dec: Fish stay in the water. Tried in open water only, not in that cave. |
 | 86 | defect | fixed | | Resting or waiting is allowed with enemies nearby | 28 Dec: Also refused when someone near would attack on sight. |
 | 87 | request | open | | A live test link to the running game (state and commands), possibly over MCP | After the scripted tests. For exploring and for comparing with another implementation, which is only ever run, never read. |

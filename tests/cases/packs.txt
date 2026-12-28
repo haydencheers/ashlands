@@ -1,24 +1,23 @@
 # Art packs with solid shapes of their own (docs/packs-and-mods.md, "Solid shapes"). tests/packs/solid-test makes a barrel a
 # small box to look at that is 2.1 m wide to walk into. The player is 34 cm thick from the middle, so 140 cm is as near as one gets;
-# the original barrel lets one come to about 75.
+# the original barrel lets one come to about 75. They are placed by numbers: their origin is their middle, and one that is half in the
+# floor can be stepped over.
 
 case: pack-shape-is-what-is-walked-into
 tags: quick
 cell: Vivec, Arena Pit
-run PlaceAtPC "barrel_01_cheapfood20" 1 350 0
+run PlaceItem "barrel_01_cheapfood20" 1523 2 -62 0
 wait here barrel_01_cheapfood20 == 1 within 5
-do face barrel_01_cheapfood20
+face barrel_01_cheapfood20
 do Ash.Move 1 0 4
-pause 4
-expect distance barrel_01_cheapfood20 < 125
+wait apart barrel_01_cheapfood20 < 100 within 4
 do Ash.Move -1 0 3
 pause 3.5
 do Ash.Packs add tests/packs
 pause 1
-do face barrel_01_cheapfood20
+face barrel_01_cheapfood20
 do Ash.Move 1 0 4
-pause 4
-expect distance barrel_01_cheapfood20 > 130
+hold apart barrel_01_cheapfood20 > 110 for 4
 do Ash.Packs off
 
 # Someone whose place is now inside something solid is moved out, and no further than needed.
@@ -26,13 +25,29 @@ case: pack-shape-lets-nobody-stay-inside
 tags: quick
 cell: Vivec, Arena Pit
 do Ash.Packs add tests/packs
-run PlaceAtPC "barrel_01_cheapfood20" 1 250 0
+run PlaceItem "barrel_01_cheapfood20" 1523 2 -62 0
 wait here barrel_01_cheapfood20 == 1 within 5
 do Ash.Free
-expect distance barrel_01_cheapfood20 > 200
+expect apart barrel_01_cheapfood20 > 200
 do Ash.PutInto barrel_01_cheapfood20
-expect distance barrel_01_cheapfood20 < 110
+expect apart barrel_01_cheapfood20 < 40
 do Ash.Free
-wait distance barrel_01_cheapfood20 > 130 within 2
-expect distance barrel_01_cheapfood20 < 260
+wait apart barrel_01_cheapfood20 > 130 within 2
+expect apart barrel_01_cheapfood20 < 260
+do Ash.Packs off
+
+# The usual case: a pack's model, the original's shape. It must be as solid as before.
+case: pack-model-keeps-the-original-shape
+tags: quick
+cell: Vivec, Arena Pit
+do Ash.Packs add tests/packs
+run PlaceItem "crate_01" 1523 2 -62 0
+wait here crate_01 == 1 within 5
+face crate_01
+do Ash.Move 1 0 5
+pause 5
+expect apart crate_01 > 60
+do Ash.Move 1 0 2
+pause 2
+expect apart crate_01 < 130
 do Ash.Packs off

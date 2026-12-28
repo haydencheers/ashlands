@@ -182,3 +182,14 @@ The first entries were written the same morning, some hours after the work, from
 - **Why:** the graphics driver hung in the virtual ones. The shine was measured by the art project: it made dry things grey in deep shade; the rule is theirs.
 - **Sources:** the engine's own warning and logs, Windows' event log. **Decided by:** us; the owner was told.
 - **Checked:** both kinds of shadow side by side in two towns. **Not checked:** that the hang is gone; interiors by eye; the shine on packs (the art project will).
+
+### Solid shapes for pack models
+- **What:** a pack's model can bring a simple shape of its own to walk into; `packcheck` tries such shapes against paths and doors; whoever would stand
+  inside one is moved to the nearest free ground. Format and rules: `docs/packs-and-mods.md`, "Solid shapes".
+- **Why:** the art project's rocks and great trees do not fit the originals' shapes. **Decided by:** the owner, who approved the four rules.
+- **Sources:** none; geometry worked out here.
+- **Checked:** format tests; `tests/cases/packs.txt`, each case about shapes seen to fail with the shape taken out; packcheck on the art project's first
+  three shapes (765 placements, nothing blocked) and on a shape made to block, which it caught. **Not checked:** walking up to a real rock or tree in
+  the game; a save made before a pack was added (the same code was tried by putting the player inside); a mod's shape winning, in the game.
+- **Also looked at:** the art project saw steps in shadows by the platform bridge in Seyda Neen. Four ways of drawing them look alike there without its
+  pack; nothing changed. `Ash.SunShadow` switches between them.

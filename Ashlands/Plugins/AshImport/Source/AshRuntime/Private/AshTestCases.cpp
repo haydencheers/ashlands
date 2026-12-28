@@ -532,6 +532,7 @@ private:
 				if (It->GetWorld() == World() && It->IsRegistered() && !It->IsDisabled() && It->BaseId.ToString().Equals(Rest, ESearchCase::IgnoreCase)) ++Found;
 			return N(Found);
 		}
+		if (Head == TEXT("apart")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(FVector::Dist2D(R->GetOwner()->GetActorLocation(), P->GetActorLocation())) : No(TEXT("no ") + Rest + TEXT(" here")); }  // along the ground
 		if (Head == TEXT("distance")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(FVector::Dist(R->GetOwner()->GetActorLocation(), P->GetActorLocation())) : No(TEXT("no ") + Rest + TEXT(" here")); }
 		if (Head == TEXT("step")) { const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(P); return Yes(Me ? Me->LastStep : FString()); }  // the last footstep's sound
 		if (Head == TEXT("height"))  // cm from the lowest to the highest point drawn

@@ -8,6 +8,8 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Engine/DirectionalLight.h"
+#include "UObject/UObjectIterator.h"
+#include "HAL/IConsoleManager.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/SkyLight.h"
@@ -595,3 +597,16 @@ void AAshSky::SetMoonRed(bool bRed)
 	if (ADirectionalLight* M = Cast<ADirectionalLight>(Moon))
 		M->GetComponent()->SetLightColor(bRed ? FLinearColor(1.f, 0.18f, 0.12f) : FLinearColor::White);
 }
+
+// Ash.SunShadow <0 plain, 1 rays> [cascades] [map size]: ways to draw the sun's shadows, side by side.
+static FAutoConsoleCommandWithWorldAndArgs GAshSunShadowCmd(TEXT("Ash.SunShadow"), TEXT("Ash.SunShadow <0 maps|1 rays> [cascades] [map size]: how the sun's shadows are drawn"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) {
+		const bool bRays = A.Num() > 0 && A[0] == TEXT("1");
+		for (TObjectIterator<UDirectionalLightComponent> It; It; ++It)
+		{
+			if (It->GetWorld() != W) continue;
+			It->SetCastRaytracedShadows(bRays ? ECastRayTracedShadow::Enabled : ECastRayTracedShadow::Disabled);
+			if (A.Num() > 1) It->SetDynamicShadowCascades(FCString::Atoi(*A[1]));
+		}
+		if (IConsoleVariable* C = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Shadow.MaxCSMResolution")); C && A.Num() > 2) C->Set(FCString::Atoi(*A[2]), ECVF_SetByConsole);
+	}));

@@ -25,7 +25,7 @@ The VM never includes Unreal headers. Tests drive it with `FakeHost`.
 |---|---|---|---|
 | Object script | the base record's SCRI (NPC, creature, container, door, activator, item…) | the reference (host-owned `Locals`) | every frame while its cell is active (loaded), also while disabled (V: 147 of the masters' scripts test `GetDisabled == 1` on themselves and then `Enable`); items in an inventory also run (I) |
 | Global script | `StartScript` / `StopScript`; Tribunal/Bloodmoon SSCR start scripts | the VM's `GlobalInstance` (one per script id) | every frame until stopped, wherever the player is |
-| Targeted global | `ref->StartScript X` | the VM's instance of X (X's own variables) | as global, but implicit reference = target (I) |
+| Targeted global | `ref->StartScript X`, or `StartScript X` in the script or dialogue of `ref` (I: the data's TeleportTanusea needs it; UESP's page on StartScript says the same) | the VM's instance of X (X's own variables) | as global, but implicit reference = target (I) |
 | Result fragment | dialogue INFO BNAM | the speaker's script locals, if any | once, when the response is chosen |
 
 - **Locals:** declared `short`, `long` and `float`, stored per instance in typed arrays in SCVR order and saved with the
@@ -37,7 +37,7 @@ The VM never includes Unreal headers. Tests drive it with `FakeHost`.
   locals on first access if the reference's base has a script (I). If no reference has that id, the VM tries a global
   script of that name (I).
 - **Implicit reference:** functions without `->` act on the instance's own reference. A global script has none
-  unless targeted (`RefHandle` 0); the host decides what a function that needs one does (planned: error plus 0).
+  unless targeted (by name, or by who started it) (`RefHandle` 0); the host decides what a function that needs one does (planned: error plus 0).
 - **Restart:** `StartScript` on a running script does nothing (a new target replaces the old one). Starting a stopped
   script reactivates its instance with the variables it had (I; U for the original).
 

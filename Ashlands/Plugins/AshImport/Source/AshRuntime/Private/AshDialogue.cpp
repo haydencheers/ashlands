@@ -127,7 +127,7 @@ public:
 		case PcPersonality: V = Attr(6); return true;
 		case PcLuck: V = Attr(7); return true;
 		case PcSex: V = P.bFemale ? 1 : 0; return true;
-		case PcClothingModifier: V = P.ClothingValue; return true;
+		case PcClothingModifier: { const UAshInventorySubsystem* Inv = S.GetGameInstance()->GetSubsystem<UAshInventorySubsystem>(); V = Inv ? Inv->WornWorth() : 0; return true; }
 		case PcHealthPercent: { const ash::combat::Stats& St = Combat().PlayerStats(); V = St.maxHealth > 0.f ? int32(100.f * St.health / St.maxHealth) : 100; return true; }
 		case HealthPercent: { const UAshCombatComponent* CC = R && R->GetOwner() ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr; V = CC ? int32(100.f * const_cast<UAshCombatComponent*>(CC)->Health() / FMath::Max(1.f, const_cast<UAshCombatComponent*>(CC)->MaxHealth())) : 100; return true; }
 		case PcHealth: V = int32(Combat().PlayerStats().health); return true;
@@ -673,8 +673,10 @@ static FAutoConsoleCommandWithWorldAndArgs GAshTalkCmd(TEXT("Ash.Talk"), TEXT("A
 		if (!R || !D || !A.Num()) return;
 		const FString Id = FString::Join(A, TEXT(" ")).ToLower();
 		const TArray<UAshReferenceComponent*> Found = R->Find(FName(*Id));
-		if (Found.Num()) D->Start(Found[0]);
-		else UE_LOG(LogAshDialogue, Display, TEXT("No loaded reference '%s'"), *Id);
+		// As a player: nobody hidden away can be spoken to.
+		UAshReferenceComponent* const* Who = Found.FindByPredicate([](const UAshReferenceComponent* X) { return !X->IsDisabled(); });
+		if (Who) D->Start(*Who);
+		else UE_LOG(LogAshDialogue, Display, TEXT("%s '%s'"), Found.Num() ? TEXT("Hidden:") : TEXT("No loaded reference"), *Id);
 	}));
 static FAutoConsoleCommandWithWorldAndArgs GAshJournalCmd(TEXT("Ash.Journal"), TEXT("Ash.Journal: list journal entries"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* W)

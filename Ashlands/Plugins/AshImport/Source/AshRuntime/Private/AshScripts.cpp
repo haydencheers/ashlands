@@ -1004,7 +1004,17 @@ uint64 UAshScriptSubsystem::HandleOf(UAshReferenceComponent* R)
 UAshReferenceComponent* UAshScriptSubsystem::RefOf(uint64 Handle) const
 {
 	const TWeakObjectPtr<UAshReferenceComponent>* R = RefByHandle.Find(Handle);
-	return R ? R->Get() : nullptr;
+	if (R && R->IsValid()) return R->Get();
+	// A script that goes on for someone after their place was left (TeleportTanusea): as they stand there now, or a stand-in.
+	const FString* Key = Handle ? HandleByKey.FindKey(Handle) : nullptr;
+	FString Rest, Base, Cell, Num;
+	if (!Key || !Key->Split(TEXT("#"), &Rest, &Base, ESearchCase::CaseSensitive, ESearchDir::FromEnd)
+		|| !Rest.Split(TEXT("#"), &Cell, &Num, ESearchCase::CaseSensitive, ESearchDir::FromEnd)) return nullptr;
+	UWorld* W = GetGameInstance()->GetWorld();
+	if (UAshReferenceSubsystem* Reg = W ? UAshReferenceSubsystem::Get(W) : nullptr)
+		for (UAshReferenceComponent* Here : Reg->Find(FName(*Base)))
+			if (Here->Key() == *Key) return Here;
+	return const_cast<UAshScriptSubsystem*>(this)->StandIn(Cell, FCString::Atoi(*Num), Base, 0);
 }
 
 UAshReferenceComponent* UAshScriptSubsystem::Offstage(const FString& BaseId)
@@ -1043,6 +1053,14 @@ UAshReferenceComponent* UAshScriptSubsystem::Offstage(const FString& BaseId)
 		RefNum = At->Get<1>();
 		Lock = At->Get<2>();
 	}
+	return StandIn(Cell, RefNum, BaseId, Lock);
+}
+
+UAshReferenceComponent* UAshScriptSubsystem::StandIn(const FString& Cell, int32 RefNum, const FString& BaseId, int32 Lock)
+{
+	const UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>();
+	const ash::esm::BaseObject* Base = Db ? Db->findBase(TCHAR_TO_UTF8(*BaseId)) : nullptr;
+	if (!Base || !State) return nullptr;
 	const FString Key = FString::Printf(TEXT("%s#%d#%s"), *Cell, RefNum, *BaseId.ToLower());
 	TObjectPtr<UAshReferenceComponent>& C = OffstageRefs.FindOrAdd(Key);
 	if (!C)

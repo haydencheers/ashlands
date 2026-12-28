@@ -984,6 +984,7 @@ private:
 		}
 		if (S.Verb == TEXT("go"))  // straight to another place, everything else kept
 		{
+			Rest = Fill(Rest);
 			if (bFirst)
 			{
 				LeftWorld = World();

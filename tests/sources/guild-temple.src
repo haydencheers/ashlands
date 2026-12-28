@@ -1,0 +1,337 @@
+# The Tribunal Temple, by who gives the work, each quest done as a player does it. Expected entries are the dialogue results and scripts
+# in Morrowind.esm (`questcheck brief "TT_*"`). Relics that lie in some ruin are given by the test where only the fetching is left out.
+
+# 1. Tuls Valen in Ald'ruhn: joining, a blighted Orc, a false prophet, the pilgrimage to Maar Gan, a cult.
+case: temple-1-tuls
+cell: Ald-ruhn, Temple
+DRESS
+T tuls valen
+D tuls valen
+A join the Temple
+choose 1
+expect rank Temple == 0
+A compassion
+J TT_Compassion 10
+expect item p_cure_blight_s == 1
+go Maelkashishi, Shrine
+R Player->SetHealth 9000
+T bulfim_gra_shugarz
+A Ash-chancre
+choose 2
+choose 4
+B
+wait journal TT_Compassion == 50 within 5
+B
+V Ald-ruhn, Temple | tuls valen
+A compassion
+J TT_Compassion 99
+choose 2
+J TT_Compassion 100
+A False Incarnate
+J TT_FalseIncarnate 10
+go outdoors by 53888 -50588 192
+T elvil vidron
+D elvil vidron
+A False Incarnate
+choose 2
+J TT_FalseIncarnate 50
+V Ald-ruhn, Temple | tuls valen
+A False Incarnate
+J TT_FalseIncarnate 100
+A Maar Gan
+J TT_MaarGan 10
+go Maar Gan, Shrine
+R Player->SetHealth 9000
+do Ash.Use ac_maar_gan_magic_rock
+wait journal TT_MaarGan == 20 within 5
+T dremora_ttmg
+ask taunt the daedra
+ask taunt the daedra
+ask taunt the daedra
+ask taunt the daedra
+J TT_MaarGan 30
+B
+wait fighting dremora_ttmg == 1 within 5
+K dremora_ttmg
+wait journal TT_MaarGan == 50 within 5
+do Ash.Use ac_maar_gan_magic_rock
+wait journal TT_MaarGan == 60 within 5
+V Ald-ruhn, Temple | tuls valen
+A Maar Gan
+J TT_MaarGan 100
+A Hassour
+J TT_Hassour 10
+go Hassour, Shrine
+K dagoth fovon
+V Ald-ruhn, Temple | tuls valen
+A Hassour
+J TT_Hassour 100
+
+# 2. The Pilgrimages of the Seven Graces, each shrine with its gift.
+case: temple-2-seven-graces
+cell: Ald-ruhn, Temple
+DRESS
+GUILD Temple|0
+T tuls valen
+A Seven Graces
+J TT_SevenGraces 10
+expect item bk_pilgrimspath == 1
+B
+I ingred_muck_01 1
+I gold_001 100
+I p_levitation_s
+I p_cure_common_s
+I ingred_dreugh_wax_01
+I misc_soulgem_petty
+I silver longsword
+go outdoors by 14595 -33300 772
+do Ash.Use furn_shrine_vivec_cure_02
+answer 0
+wait journal TT_FieldsKummu == 100 within 5
+go outdoors by 31856 -102388 1096
+do Ash.Use ac_shrine_stopmoon
+answer 0
+wait journal TT_StopMoon == 100 within 5
+expect item p_levitation_s == 0
+go outdoors by 32632 -106812 1968
+do Ash.Use ac_shrine_palace
+answer 0
+wait journal TT_PalaceVivec == 100 within 5
+expect gold == 0
+go Vivec, Puzzle Canal, Center
+T dremora_ttpc
+A silver longsword
+choose 1
+J TT_PuzzleCanal 50
+B
+do Ash.Use ac_shrine_puzzlecanal
+wait journal TT_PuzzleCanal == 100 within 5
+go Gnisis, Temple
+do Ash.Use ac_shrine_gnisis
+answer 0
+wait journal TT_MaskVivec == 100 within 5
+go Koal Cave
+do Ash.Use ac_shrine_koalcave
+answer 0
+wait journal TT_RuddyMan == 100 within 5
+go outdoors by 24439 45203 4575
+do Ash.Use furn_shrine_vivec_cure_03
+answer 0
+wait journal TT_Ghostgate == 100 within 5
+V Ald-ruhn, Temple | tuls valen
+A Seven Graces
+J TT_SevenGraces 100
+expect faction-reputation Temple == 20
+
+# 3. Tharer Rotheloth in Molag Mar: a sick trader, the riddles of Mount Kand, a necromancer, an old vampire.
+case: temple-3-tharer
+cell: Molag Mar, Temple
+DRESS
+GUILD Temple|4
+T tharer rotheloth
+D tharer rotheloth
+A Lette
+J TT_CuringTouch 10
+go outdoors by 109901 121830 82
+# what a spell on touch does to her
+R @lette: Cast "cure common disease" "lette"
+wait journal TT_CuringTouch == 50 within 10
+V Molag Mar, Temple | tharer rotheloth
+A Lette
+J TT_CuringTouch 100
+A Mount Kand
+J TT_MountKand 10
+go Mount Kand, Cavern
+R Player->SetHealth 9000
+T atronach_flame_ttmk
+A riddle
+choose 1
+J TT_MountKand 25
+T atronach_frost_ttmk
+A riddle
+choose 1
+J TT_MountKand 50
+T atronach_storm_ttmk
+A riddle
+choose 1
+J TT_MountKand 75
+B
+do Ash.Use ac_mount_kand_triolith
+wait journal TT_MountKand == 100 within 5
+V Molag Mar, Temple | tharer rotheloth
+A Mount Kand
+J TT_MountKand 110
+B
+X TT_Mawia | tharer rotheloth | Molag Mar, Temple | Delvam Andarys | 10 | delvam andarys | Mawia | 100
+X TT_GalomDeus | tharer rotheloth | Molag Mar, Temple | Galom Daeus | 10 | raxle berne | Galom Daeus, Observatory | 100
+expect item daedric warhammer_ttgd == 1
+
+# 4. Uvoo Llaren at Ghostgate: the sick outlander, the hermit, and three relics.
+case: temple-4-uvoo
+cell: Ghostgate, Temple
+DRESS
+GUILD Temple|5
+T uvoo llaren
+D uvoo llaren
+A Assantus Hansar
+J TT_MinistryHeathen 10
+go outdoors by 21774 34926 1958
+wait here assantushansar == 1 within 5
+R @assantushansar: Cast "cure common disease" "assantushansar"
+wait journal TT_MinistryHeathen == 50 within 10
+V Ghostgate, Temple | uvoo llaren
+A Assantus Hansar
+J TT_MinistryHeathen 100
+A food and drink
+J TT_SupplyMonk 10
+expect item food_kwama_egg_01 == 4
+go outdoors by 39815 154364 929
+T sendus sathis
+A food and drink
+choose 1
+J TT_SupplyMonk 50
+expect item potion_local_brew_01 == 0
+V Ghostgate, Temple | uvoo llaren
+A food and drink
+J TT_SupplyMonk 100
+A Lost Kogoruhn
+J TT_HairShirt 10
+B
+I expensive_shirt_hair
+T uvoo llaren
+A Lost Kogoruhn
+choose 1
+J TT_HairShirt 100
+A Cleaver of St. Felms
+J TT_FelmsCleaver 10
+B
+I cleaverstfelms
+T uvoo llaren
+A Cleaver of St. Felms
+choose 1
+J TT_FelmsCleaver 100
+A Crosier of St. Llothis
+J TT_LlothisCrosier 10
+B
+I crosierstllothis
+T uvoo llaren
+A Crosier of St. Llothis
+choose 1
+J TT_LlothisCrosier 100
+
+# 5. Endryn Llethan in Vivec: a carrier of the Divine Disease, the silent pilgrimage (broken, then kept), shoes, a cult.
+case: temple-5-endryn
+cell: Vivec, High Fane
+DRESS
+GUILD Temple|7
+R Journal TT_SevenGraces 100
+T endryn llethan
+D endryn llethan
+A leave Vivec City
+J TT_DiseaseCarrier 10
+B
+I bk_saryonissermons
+V Vivec, Arena Pit | tanusea veloth
+A leave Vivec City
+choose 1
+J TT_DiseaseCarrier 50
+V Vivec, High Fane | endryn llethan
+A leave Vivec City
+J TT_DiseaseCarrier 100
+# she goes when nobody looks: out of the city
+go Molag Mar, Temple
+pause 1
+V Tower of Tel Fyr, Hall of Fyr | tanusea veloth
+V Vivec, High Fane | endryn llethan
+A Sanctus Shrine
+J TT_SanctusShrine 10
+choose 1
+J TT_SanctusShrine 20
+go outdoors by 12342 173991 1850
+do Ash.Use ac_sanctus_shrine_triolith
+wait journal TT_SanctusShrine == 50 within 5
+V Vivec, High Fane | endryn llethan
+A Sanctus Shrine
+J TT_SanctusShrine 100
+A Shoes of St. Rilms
+J TT_RilmsShoes 10
+B
+I shoes of st. rilms
+T endryn llethan
+A Shoes of St. Rilms
+choose 1
+J TT_RilmsShoes 100
+B
+X TT_StAralor | endryn llethan | Vivec, High Fane | Ihinipalit | 10 | bjadmund | Ihinipalit, Shrine | 100
+T endryn llethan
+A duties
+J TT_DagonFel 1
+expect item key_archcanon_private == 1
+
+case: temple-6-the-broken-vow
+cell: Vivec, High Fane
+DRESS
+GUILD Temple|2
+T endryn llethan
+D endryn llethan
+A Sanctus Shrine
+choose 1
+J TT_SanctusShrine 20
+B
+T tholer saryoni
+J TT_SanctusShrine 70
+B
+T endryn llethan
+A Sanctus Shrine
+J TT_SanctusShrine 110
+
+# 7. The Archcanon: the Four Corners of the House of Troubles, and the Ebony Mail.
+case: temple-7-four-corners
+cell: Vivec, High Fane
+DRESS
+GUILD Temple|8
+R Journal TT_DagonFel 1
+T tholer saryoni
+D tholer saryoni
+A Four Corners
+J TT_DagonFel 10
+B
+I ingred_daedras_heart_01 4
+go outdoors by 45508 178261 1679
+do Ash.Use active_dae_malacath_df
+wait journal TT_DagonFel == 100 within 5
+expect item ingred_daedras_heart_01 == 0
+V Vivec, High Fane | tholer saryoni
+A Four Corners
+J TT_AldSotha 10
+go Ald Sotha, Shrine
+do Ash.Use active_dae_mehrunes_as
+wait journal TT_AldSotha == 100 within 5
+V Vivec, High Fane | tholer saryoni
+A Four Corners
+J TT_BalUr 10
+go Bal Ur, Underground
+do Ash.Use active_dae_molagbal2
+wait journal TT_BalUr == 100 within 5
+V Vivec, High Fane | tholer saryoni
+A Four Corners
+A Gambolpuddy
+J TT_AldDaedroth 10
+B
+I extravagant_rt_art_wild
+go Ald Daedroth, Inner Shrine
+do Ash.Use active_dae_sheogorath_ad
+wait journal TT_AldDaedroth == 100 within 5
+expect item extravagant_rt_art_wild == 0
+V Vivec, High Fane | tholer saryoni
+A Ebony Mail
+J TT_Assarnibibi 10
+go outdoors by 120194 -28335 4104
+do Ash.Use ac_shrine_assarnibibi
+wait journal TT_Assarnibibi == 100 within 5
+expect item ebon_plate_cuirass_unique == 1
+V Vivec, High Fane | tholer saryoni
+A Ebony Mail
+choose 1
+J TT_Assarnibibi 110
+expect rank Temple == 9

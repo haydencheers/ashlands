@@ -328,3 +328,79 @@ A forged land deed
 J TG_SS_Generosity2 100
 A Enamor
 J TG_SS_Enamor 10
+
+# 6. The Bal Molagmer's last works: a sword put back, a ring for a freer of slaves, books for a school, a goblet from the Ordinators.
+case: thieves-6-bal-molagmer
+cell: Vivec, Simine Fralinie: Bookseller
+DRESS
+GUILD Thieves Guild|5
+R Journal TG_SS_Generosity2 100
+I common_glove_l_balmolagmer
+I common_glove_r_balmolagmer
+T stacey
+A Enamor
+J TG_SS_Enamor 10
+expect item glass_dagger_enamor == 1
+go Ghostgate, Tower of Dusk Lower Level
+R @de_p_chest_02salynsaret: AddItem "glass_dagger_enamor" 1
+R @de_p_chest_02salynsaret: AddItem "bk_enamor" 1
+R Player->RemoveItem glass_dagger_enamor 1
+R Player->RemoveItem bk_enamor 1
+go Vivec, Simine Fralinie: Bookseller
+pause 1
+T stacey
+A Enamor
+J TG_SS_Enamor 100
+A Bal Molagmer
+J TG_SS_GreedySlaver 5
+A Brallion's Ring
+J TG_SS_GreedySlaver 10
+B
+I gold_001 500
+# once the work is given his script sends him in to Fara's, as soon as somebody comes near
+go outdoors by 145986 38878 915
+pause 1
+go Sadrith Mora, Fara's Hole in the Wall
+T brallion
+D brallion
+A Brallion's Ring
+choose 1
+J TG_SS_GreedySlaver 30
+expect item exquisite_ring_brallion == 1
+expect gold == 0
+V Vivec, St. Delyn Canal South-One | ilmeni dren
+A Brallion's Ring
+choose 3
+choose 2
+expect journal TG_SS_GreedySlaver >= 50
+V Vivec, Simine Fralinie: Bookseller | stacey
+A Brallion's Ring
+J TG_SS_GreedySlaver 100
+A history books
+J TG_SS_Plutocrats 10
+B
+I bk_briefhistoryempire1_oh
+I bk_briefhistoryempire2_oh
+I bk_briefhistoryempire3_oh
+I bk_briefhistoryempire4_oh
+V Ald-ruhn, Guild of Mages | vala catraso
+A history books
+choose 1
+choose 11
+J TG_SS_Plutocrats 50
+V Vivec, Simine Fralinie: Bookseller | stacey
+A history books
+J TG_SS_Plutocrats 100
+A Dwemer goblet
+J TG_SS_ChurchPolice 10
+B
+I misc_dwrv_goblet10_tgcp
+go outdoors by 32874 -99585 1091
+T danso indules
+A Dwemer goblet
+choose 3
+choose 2
+expect journal TG_SS_ChurchPolice >= 50
+V Vivec, Simine Fralinie: Bookseller | stacey
+A Dwemer goblet
+J TG_SS_ChurchPolice 100

@@ -1,0 +1,953 @@
+# Great House Telvanni, by who gives the work, each quest done as a player does it. Expected entries are the dialogue results and scripts
+# in Morrowind.esm (`questcheck brief "HT_*"`). Things that lie or are sold somewhere are given by the test where only the fetching is left out.
+
+# 1. The Mouths in the council house: joining, and the chores of four councillors.
+case: telvanni-1-mouths
+cell: Sadrith Mora, Telvanni Council House
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk raven omayn
+wait speaker == raven omayn within 5
+run @raven omayn: SetDisposition 100
+run AddTopic "join House Telvanni"
+ask join house telvanni
+choose 2
+choose 1
+expect rank Telvanni == 0
+run AddTopic "muck"
+ask muck
+expect journal HT_Muck == 10
+do Ash.Goodbye
+run Player->AddItem "ingred_muck_01" 5
+do Ash.Talk raven omayn
+wait speaker == raven omayn within 5
+run AddTopic "muck"
+ask muck
+choose 1
+expect journal HT_Muck == 100
+choose 4
+run AddTopic "Black Jinx"
+ask black jinx
+expect journal HT_BlackJinx == 10
+do Ash.Goodbye
+go Sadrith Mora, Morag Tong Guild
+run Player->SetHealth 9000
+do Ash.Talk alven salas
+wait speaker == alven salas within 5
+run @alven salas: SetDisposition 100
+run AddTopic "Black Jinx"
+ask black jinx
+choose 1
+do Ash.Goodbye
+wait fighting alven salas == 1 within 5
+run Player->SetHealth 9000
+run @alven salas: SetHealth 0
+wait dead alven salas == 1 within 5
+do Ash.Open alven salas
+do Ash.Take ring_blackjinx_uniq
+do Ash.Inventory
+go Sadrith Mora, Telvanni Council House
+do Ash.Talk raven omayn
+wait speaker == raven omayn within 5
+run AddTopic "Black Jinx"
+ask black jinx
+choose 1
+expect journal HT_BlackJinx == 100
+do Ash.Goodbye
+do Ash.Talk arara uvulas
+wait speaker == arara uvulas within 5
+run @arara uvulas: SetDisposition 100
+run AddTopic "Sload Soap"
+ask sload soap
+expect journal HT_SloadSoap == 10
+expect gold == 500
+do Ash.Goodbye
+run Player->AddItem "ingred_sload_soap_01" 5
+do Ash.Talk arara uvulas
+wait speaker == arara uvulas within 5
+run AddTopic "Sload Soap"
+ask sload soap
+choose 1
+expect journal HT_SloadSoap == 100
+run AddTopic "Staff of the Silver Dawn"
+ask staff of the silver dawn
+expect journal HT_SilverDawn == 10
+do Ash.Goodbye
+go Sadrith Mora, Wolverine Hall: Mage's Guild
+do Ash.Talk arielle phiencel
+wait speaker == arielle phiencel within 5
+run AddTopic "Staff of the Silver Dawn"
+ask staff of the silver dawn
+choose 1
+expect journal HT_SilverDawn == 50
+do Ash.Goodbye
+go Sadrith Mora, Telvanni Council House
+do Ash.Talk arara uvulas
+wait speaker == arara uvulas within 5
+run AddTopic "Staff of the Silver Dawn"
+ask staff of the silver dawn
+choose 1
+expect journal HT_SilverDawn == 100
+choose 3
+expect knows blind == 1
+expect item glass jinkblade == 1
+
+# 2. Felisa Ulessen and Therana; Galos Mathendis and Aryon.
+case: telvanni-2-mouths
+cell: Sadrith Mora, Telvanni Council House
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Telvanni"
+run PCRaiseRank "Telvanni"
+do Ash.Talk felisa ulessen
+wait speaker == felisa ulessen within 5
+run @felisa ulessen: SetDisposition 100
+run AddTopic "new clothes"
+ask new clothes
+expect journal HT_TheranaClothes == 10
+expect item therana's skirt == 1
+do Ash.Goodbye
+go Tel Branora, Upper Tower: Therana's Chamber
+run Player->SetHealth 9000
+do Ash.Talk ra'zahr
+wait speaker == ra'zahr within 5
+run @ra'zahr: SetDisposition 100
+run AddTopic "new clothes"
+ask new clothes
+choose 1
+expect journal HT_TheranaClothes == 72
+do Ash.Goodbye
+go Sadrith Mora, Telvanni Council House
+do Ash.Talk felisa ulessen
+wait speaker == felisa ulessen within 5
+run AddTopic "new clothes"
+ask new clothes
+expect journal HT_TheranaClothes == 100
+choose 3
+expect knows mark == 1
+run AddTopic "slave rebellion"
+ask slave rebellion
+expect journal HT_SlaveRebellion == 10
+do Ash.Goodbye
+go Abebaal Egg Mine
+run Player->SetHealth 9000
+do Ash.Talk eleedal_lei
+wait speaker == eleedal_lei within 5
+run AddTopic "slave rebellion"
+ask slave rebellion
+choose 1
+choose 3
+choose 4
+expect journal HT_SlaveRebellion == 15
+do Ash.Goodbye
+run Player->AddItem "key_abebaalslaves_01" 1
+do Ash.Talk eleedal_lei
+wait speaker == eleedal_lei within 5
+run AddTopic "go free"
+ask go free
+choose 1
+expect journal HT_SlaveRebellion == 50
+expect global freedslavescounter == 10
+do Ash.Goodbye
+go Sadrith Mora, Telvanni Council House
+do Ash.Talk felisa ulessen
+wait speaker == felisa ulessen within 5
+run AddTopic "slave rebellion"
+ask slave rebellion
+expect journal HT_SlaveRebellion == 110
+do Ash.Goodbye
+do Ash.Talk galos mathendis
+wait speaker == galos mathendis within 5
+run @galos mathendis: SetDisposition 100
+run AddTopic "coded message"
+ask coded message
+expect journal HT_FyrMessage == 10
+expect item bk_messagefrommasteraryon == 1
+do Ash.Goodbye
+go Tower of Tel Fyr, Hall of Fyr
+do Ash.Talk divayth fyr
+wait speaker == divayth fyr within 5
+run AddTopic "coded message"
+ask coded message
+choose 3
+choose 1
+expect journal HT_FyrMessage == 50
+do Ash.Goodbye
+go Sadrith Mora, Telvanni Council House
+do Ash.Talk galos mathendis
+wait speaker == galos mathendis within 5
+run AddTopic "coded message"
+ask coded message
+choose 1
+expect journal HT_FyrMessage == 100
+run AddTopic "Cure Blight"
+ask cure blight
+expect journal HT_CureBlight == 10
+do Ash.Goodbye
+go Sadrith Mora, Pierlette Rostorard: Apothecary
+do Ash.Talk pierlette rostorard
+wait speaker == pierlette rostorard within 5
+run @pierlette rostorard: SetDisposition 100
+run AddTopic "Cure Blight"
+ask cure blight
+expect journal HT_CureBlight == 40
+expect item p_cure_blight_s >= 3
+do Ash.Goodbye
+go Tel Vos, Services Tower
+do Ash.Talk andil
+wait speaker == andil within 5
+run AddTopic "Cure Blight"
+ask cure blight
+choose 1
+expect journal HT_CureBlight == 50
+do Ash.Goodbye
+go Sadrith Mora, Telvanni Council House
+do Ash.Talk galos mathendis
+wait speaker == galos mathendis within 5
+run AddTopic "Cure Blight"
+ask cure blight
+expect journal HT_CureBlight == 100
+run AddTopic "Daedra Skin"
+ask daedra skin
+expect journal HT_DaedraSkin == 10
+do Ash.Goodbye
+run Player->AddItem "ingred_daedra_skin_01" 1
+go Tel Vos, Aryon's Chambers
+do Ash.Talk aryon
+wait speaker == aryon within 5
+run AddTopic "Daedra Skin"
+ask daedra skin
+choose 1
+expect journal HT_DaedraSkin == 100
+
+# 3. Mallam Ryon for Gothren, and what Baladas Demnevanni, Neloth, Dratha and Therana want for themselves.
+case: telvanni-3-councillors
+cell: Sadrith Mora, Telvanni Council House
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+do Ash.Talk mallam ryon
+wait speaker == mallam ryon within 5
+run @mallam ryon: SetDisposition 100
+run AddTopic "chores"
+ask chores
+expect journal HT_SpyBaladas == 1
+run AddTopic "three questions"
+ask three questions
+expect journal HT_SpyBaladas == 10
+do Ash.Goodbye
+go Gnisis, Arvs-Drelen
+do Ash.Talk baladas demnevanni
+wait speaker == baladas demnevanni within 5
+run @baladas demnevanni: SetDisposition 100
+run AddTopic "Disappearance of the Dwarves"
+ask disappearance of the dwarves
+choose 1
+expect journal HT_SpyBaladas == 51
+run AddTopic "Dwemer artifacts"
+ask dwemer artifacts
+expect journal HT_SpyBaladas == 61
+run AddTopic "Dwemer language"
+ask dwemer language
+expect journal HT_SpyBaladas == 71
+do Ash.Goodbye
+go Sadrith Mora, Telvanni Council House
+do Ash.Talk mallam ryon
+wait speaker == mallam ryon within 5
+run AddTopic "three questions"
+ask three questions
+expect journal HT_SpyBaladas == 100
+run AddTopic "Nchuleft"
+ask nchuleft
+expect journal HT_NchuleftKey == 10
+do Ash.Goodbye
+run Player->AddItem "misc_dwrv_artifact40" 1
+do Ash.Talk mallam ryon
+wait speaker == mallam ryon within 5
+run AddTopic "Nchuleft"
+ask nchuleft
+choose 1
+expect journal HT_NchuleftKey == 100
+expect item cephalopod_helm_htnk == 1
+do Ash.Goodbye
+go Sadrith Mora, Tel Naga Upper Tower
+do Ash.Talk neloth
+wait speaker == neloth within 5
+run @neloth: SetDisposition 100
+run AddTopic "Drake's Pride"
+ask drake's pride
+expect journal HT_DrakePride == 10
+do Ash.Goodbye
+run Player->AddItem "exquisite_robe_drake's pride" 1
+do Ash.Talk neloth
+wait speaker == neloth within 5
+run AddTopic "Drake's Pride"
+ask drake's pride
+choose 1
+expect journal HT_DrakePride == 100
+do Ash.Goodbye
+go Tel Mora, Upper Tower
+do Ash.Talk dratha
+wait speaker == dratha within 5
+run @dratha: SetDisposition 100
+run AddTopic "Flesh Made Whole"
+ask flesh made whole
+expect journal HT_FleshAmulet == 10
+do Ash.Goodbye
+run Player->AddItem "amuletfleshmadewhole_uniq" 1
+do Ash.Talk dratha
+wait speaker == dratha within 5
+run AddTopic "Flesh Made Whole"
+ask flesh made whole
+choose 1
+expect journal HT_FleshAmulet == 100
+do Ash.Goodbye
+go Tel Branora, Upper Tower: Therana's Chamber
+do Ash.Talk therana
+wait speaker == therana within 5
+run @therana: SetDisposition 100
+run AddTopic "Ash Yams"
+ask ash yams
+expect journal HT_AurielBow == 10
+do Ash.Goodbye
+run Player->AddItem "ebony_bow_auriel" 1
+do Ash.Talk therana
+wait speaker == therana within 5
+run AddTopic "Ash Yams"
+ask ash yams
+choose 3
+choose 1
+expect journal HT_AurielBow == 100
+expect item daedric_cuirass_htab == 1
+
+# 4. Aryon as patron: Baladas for the Council, three Dwemer books and a ring.
+case: telvanni-4-baladas
+cell: Tel Vos, Aryon's Chambers
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+do Ash.Talk aryon
+wait speaker == aryon within 5
+run @aryon: SetDisposition 100
+run AddTopic "join the Council"
+ask join the council
+expect journal HT_BaladasAlly == 10
+do Ash.Goodbye
+go Gnisis, Arvs-Drelen
+do Ash.Talk baladas demnevanni
+wait speaker == baladas demnevanni within 5
+run @baladas demnevanni: SetDisposition 100
+run AddTopic "join the Council"
+ask join the council
+expect journal HT_BaladasAlly == 30
+run AddTopic "Antecedents of Dwemer Law"
+ask antecedents of dwemer law
+expect journal HT_DwemerLaw == 5
+do Ash.Goodbye
+run Player->AddItem "Gold_001" 300
+go Ald-ruhn, Arobar Manor Entrance
+do Ash.Talk ethes evos
+wait speaker == ethes evos within 5
+run @ethes evos: SetDisposition 100
+run AddTopic "Antecedents of Dwemer Law"
+ask antecedents of dwemer law
+choose 1
+expect journal HT_DwemerLaw == 50
+do Ash.Goodbye
+run Player->AddItem "bk_chroniclesnchuleft" 1
+run Player->AddItem "bk_nchunaksfireandfaith" 1
+go Gnisis, Arvs-Drelen
+do Ash.Talk baladas demnevanni
+wait speaker == baladas demnevanni within 5
+run AddTopic "Antecedents of Dwemer Law"
+ask antecedents of dwemer law
+choose 1
+expect journal HT_DwemerLaw == 100
+run AddTopic "Chronicles of Nchuleft"
+ask chronicles of nchuleft
+choose 1
+expect journal HT_ChroniclesNchuleft == 100
+run AddTopic "Fire and Faith"
+ask fire and faith
+choose 1
+expect journal HT_FireAndFaith == 100
+expect item ondusi's key == 1
+run AddTopic "join the Council"
+ask join the council
+expect journal HT_BaladasAlly == 50
+run AddTopic "Dahrk Mezalf"
+ask dahrk mezalf
+expect journal HT_DahrkMezalf == 10
+do Ash.Goodbye
+go Bthungthumz
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @dahrk mezalf: SetHealth 0
+wait dead dahrk mezalf == 1 within 5
+do Ash.Open dahrk mezalf
+do Ash.Take ring_dahrkmezalf_uniq
+do Ash.Inventory
+expect item ring_dahrkmezalf_uniq == 1
+go Gnisis, Arvs-Drelen
+do Ash.Talk baladas demnevanni
+wait speaker == baladas demnevanni within 5
+run AddTopic "Dahrk Mezalf"
+ask dahrk mezalf
+choose 1
+expect journal HT_DahrkMezalf == 100
+do Ash.Goodbye
+go Tel Vos, Aryon's Chambers
+do Ash.Talk aryon
+wait speaker == aryon within 5
+let rank = rank Telvanni
+run AddTopic "join the Council"
+ask join the council
+expect journal HT_BaladasAlly == 100
+expect rank Telvanni == $rank + 1
+expect item silver staff of peace == 1
+
+# 5. Aryon's lessons and errands, a Mouth of one's own, and the two rival strongholds.
+case: telvanni-5-aryon
+cell: Tel Vos, Aryon's Chambers
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run Journal HT_BaladasAlly 100
+run Player->AddItem "silver staff of peace" 1
+do Ash.Talk aryon
+wait speaker == aryon within 5
+run @aryon: SetDisposition 100
+run AddTopic "Mudan-Mul Egg Mine"
+ask mudan-mul egg mine
+expect journal HT_MineCure == 10
+choose 1
+expect journal HT_MineCure == 20
+expect knows cure_blight_target == 1
+do Ash.Goodbye
+go Mudan-Mul Egg Mine
+run @kwama queen_mudan: Cast "cure_blight_target" "kwama queen_mudan"
+wait journal HT_MineCure == 70 within 10
+go Tel Vos, Aryon's Chambers
+do Ash.Talk aryon
+wait speaker == aryon within 5
+run AddTopic "Mudan-Mul Egg Mine"
+ask mudan-mul egg mine
+expect journal HT_MineCure == 100
+run AddTopic "wizard spells"
+ask wizard spells
+expect journal HT_WizardSpells == 10
+do Ash.Goodbye
+run Player->AddSpell "recall"
+run Player->AddSpell "levitate"
+run Player->AddSpell "fireball"
+do Ash.Talk aryon
+wait speaker == aryon within 5
+pause 1
+run AddTopic "wizard spells"
+ask wizard spells
+expect journal HT_WizardSpells == 100
+run AddTopic "Odirniran"
+ask odirniran
+expect journal HT_Odirniran == 10
+do Ash.Goodbye
+go Odirniran, Tower
+run Player->SetHealth 9000
+do Ash.Talk milyn faram
+wait speaker == milyn faram within 5
+run AddTopic "Odirniran"
+ask odirniran
+expect journal HT_Odirniran == 30
+do Ash.Goodbye
+go Odirniran
+run Player->SetHealth 9000
+run @remasa othril: SetHealth 0
+wait dead remasa othril == 1 within 5
+go Odirniran, Tower
+do Ash.Talk milyn faram
+wait speaker == milyn faram within 5
+run AddTopic "Odirniran"
+ask odirniran
+expect journal HT_Odirniran == 50
+# his scrolls cannot be had: a well-known mistake of the original's data, where the answer to come first is always "go away"
+choose 2
+expect journal HT_Odirniran == 50
+do Ash.Goodbye
+go Tel Vos, Aryon's Chambers
+do Ash.Talk aryon
+wait speaker == aryon within 5
+run AddTopic "Odirniran"
+ask odirniran
+expect journal HT_Odirniran == 100
+run AddTopic "Mages Guild monopoly"
+ask mages guild monopoly
+expect journal HT_Monopoly == 10
+do Ash.Goodbye
+go Ald-ruhn, Morvayn Quarters
+do Ash.Talk brara morvayn
+wait speaker == brara morvayn within 5
+run @brara morvayn: SetDisposition 100
+run AddTopic "appeal to fairness"
+ask appeal to fairness
+expect journal HT_Monopoly == 31
+do Ash.Goodbye
+go Ald-ruhn, Arobar Manor Bedrooms
+do Ash.Talk miner arobar
+wait speaker == miner arobar within 5
+run @miner arobar: SetDisposition 100
+run AddTopic "appeal to fairness"
+ask appeal to fairness
+expect journal HT_Monopoly == 32
+do Ash.Goodbye
+go Ald-ruhn, Llethri Private Quarters
+do Ash.Talk garisa llethri
+wait speaker == garisa llethri within 5
+run @garisa llethri: SetDisposition 100
+run AddTopic "appeal to fairness"
+ask appeal to fairness
+expect journal HT_Monopoly == 33
+do Ash.Goodbye
+go Tel Vos, Aryon's Chambers
+do Ash.Talk aryon
+wait speaker == aryon within 5
+pause 1
+expect global monopolyvotes == 3
+run AddTopic "Mages Guild monopoly"
+ask mages guild monopoly
+expect journal HT_Monopoly == 100
+run AddTopic "Shishi"
+ask shishi
+expect journal HT_Shishi == 10
+do Ash.Goodbye
+go Shishi
+run Player->SetHealth 9000
+run @brerama selas: SetHealth 0
+wait dead brerama selas == 1 within 5
+do Ash.Talk faves andas
+wait speaker == faves andas within 5
+run AddTopic "Shishi"
+ask shishi
+expect journal HT_Shishi == 50
+do Ash.Goodbye
+go Tel Vos, Aryon's Chambers
+do Ash.Talk aryon
+wait speaker == aryon within 5
+run AddTopic "Shishi"
+ask shishi
+expect journal HT_Shishi == 100
+run AddTopic "Mouth"
+ask mouth
+expect journal HT_RecruitEddie == 10
+do Ash.Goodbye
+go Balmora, Fast Eddie's House
+do Ash.Talk edd theman
+wait speaker == edd theman within 5
+run AddTopic "Mouth"
+ask mouth
+choose 3
+choose 1
+expect journal HT_RecruitEddie == 50
+do Ash.Goodbye
+go Tel Vos, Aryon's Chambers
+do Ash.Talk aryon
+wait speaker == aryon within 5
+let rank = rank Telvanni
+run AddTopic "Mouth"
+ask mouth
+expect journal HT_RecruitEddie == 100
+expect rank Telvanni == $rank + 1
+do Ash.Goodbye
+# HT_AttackRethan
+go Tel Vos, Aryon's Chambers
+do Ash.Talk aryon
+wait speaker == aryon within 5
+run AddTopic "Raynasa Rethan"
+ask raynasa rethan
+expect journal HT_AttackRethan == 10
+do Ash.Goodbye
+go Rethan Manor
+run Player->SetHealth 9000
+run @raynasa rethan: SetHealth 0
+wait dead raynasa rethan == 1 within 5
+go Tel Vos, Aryon's Chambers
+do Ash.Talk aryon
+wait speaker == aryon within 5
+ask raynasa rethan
+expect journal HT_AttackRethan == 100
+do Ash.Goodbye
+# HT_AttackIndarys
+go Tel Vos, Aryon's Chambers
+do Ash.Talk aryon
+wait speaker == aryon within 5
+run AddTopic "Banden Indarys"
+ask banden indarys
+expect journal HT_AttackIndarys == 10
+do Ash.Goodbye
+go Indarys Manor
+run Player->SetHealth 9000
+run @banden indarys: SetHealth 0
+wait dead banden indarys == 1 within 5
+go Tel Vos, Aryon's Chambers
+do Ash.Talk aryon
+wait speaker == aryon within 5
+ask banden indarys
+expect journal HT_AttackIndarys == 100
+do Ash.Goodbye
+# his Mouth now stands in the council house, and fetches things
+go Sadrith Mora, Telvanni Council House
+do Ash.Talk edd theman
+wait speaker == edd theman within 5
+run AddTopic "Amulet of Unity"
+ask amulet of unity
+expect journal HT_EddieAmulet == 10
+do Ash.Goodbye
+run Player->AddItem "p_invisibility_s" 5
+do Ash.Talk edd theman
+wait speaker == edd theman within 5
+run AddTopic "Amulet of Unity"
+ask amulet of unity
+choose 1
+expect journal HT_EddieAmulet == 50
+do Ash.Goodbye
+go Sadrith Mora, Wolverine Hall: Mage's Guild
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+wait journal HT_EddieAmulet == 70 within 10
+go Sadrith Mora, Telvanni Council House
+do Ash.Talk edd theman
+wait speaker == edd theman within 5
+run AddTopic "Amulet of Unity"
+ask amulet of unity
+expect journal HT_EddieAmulet == 100
+expect item amulet_unity_uniq == 1
+run AddTopic "Ring of Equity"
+ask ring of equity
+expect journal HT_EddieRing == 10
+do Ash.Goodbye
+run Player->AddItem "key_nelothtelnaga" 1
+do Ash.Talk edd theman
+wait speaker == edd theman within 5
+run AddTopic "Ring of Equity"
+ask ring of equity
+choose 1
+expect journal HT_EddieRing == 50
+do Ash.Goodbye
+go Sadrith Mora, Wolverine Hall: Mage's Guild
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+wait journal HT_EddieRing == 70 within 10
+go Sadrith Mora, Telvanni Council House
+do Ash.Talk edd theman
+wait speaker == edd theman within 5
+run AddTopic "Ring of Equity"
+ask ring of equity
+expect journal HT_EddieRing == 100
+expect item ring_equity_uniq == 1
+
+# 6. Gothren toppled.
+case: telvanni-6-archmagister
+cell: Tel Vos, Aryon's Chambers
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+do Ash.Talk aryon
+wait speaker == aryon within 5
+run @aryon: SetDisposition 100
+run AddTopic "Magister"
+ask magister
+choose 2
+expect journal HT_Archmagister == 10
+expect rank Telvanni == 8
+do Ash.Goodbye
+go Tel Aruhn, Upper Tower
+run Player->SetHealth 9000
+run @gothren: SetHealth 0
+wait dead gothren == 1 within 5
+go Tel Vos, Aryon's Chambers
+do Ash.Talk aryon
+wait speaker == aryon within 5
+run AddTopic "Magister"
+ask magister
+expect rank Telvanni == 9
+run AddTopic "Magister"
+ask magister
+expect journal HT_Archmagister == 100
+
+# 7. The stronghold on Uvirith's Grave: souls, papers, plans and the book of Animunculi.
+case: telvanni-7-stronghold
+cell: Sadrith Mora, Telvanni Council House, Hermitage
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+do Ash.Talk llunela hleran
+wait speaker == llunela hleran within 5
+run @llunela hleran: SetDisposition 100
+run AddTopic "stronghold"
+ask stronghold
+expect journal HT_Stronghold == 10
+run AddTopic "strong souls"
+ask strong souls
+expect journal HT_Stronghold == 20
+do Ash.Goodbye
+go Ebonheart, Grand Council Chambers
+do Ash.Talk vedam dren
+wait speaker == vedam dren within 5
+run AddTopic "construction contract"
+ask construction contract
+choose 1
+do Ash.Goodbye
+run Player->AddSoulGem "golden saint" "misc_soulgem_grand"
+run Player->AddSoulGem "winged twilight" "misc_soulgem_grand"
+go Sadrith Mora, Telvanni Council House, Hermitage
+do Ash.Talk llunela hleran
+wait speaker == llunela hleran within 5
+pause 1
+run AddTopic "stronghold"
+ask stronghold
+choose 1
+expect journal HT_Stronghold == 50
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+wait journal HT_Stronghold == 55 within 10
+do Ash.Talk llunela hleran
+wait speaker == llunela hleran within 5
+run AddTopic "stronghold"
+ask stronghold
+expect journal HT_Stronghold == 60
+do Ash.Goodbye
+go outdoors by 85770 11252 1896
+run Player->SetHealth 9000
+do Ash.Talk gashnakh gra-mughol
+wait speaker == gashnakh gra-mughol within 5
+expect journal HT_Stronghold == 70
+do Ash.Goodbye
+go Sadrith Mora, Telvanni Council House, Hermitage
+do Ash.Talk llunela hleran
+wait speaker == llunela hleran within 5
+run AddTopic "stronghold"
+ask stronghold
+expect journal HT_Stronghold == 90
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+wait journal HT_Stronghold == 100 within 10
+do Ash.Talk llunela hleran
+wait speaker == llunela hleran within 5
+run AddTopic "stronghold"
+ask stronghold
+expect journal HT_Stronghold == 110
+do Ash.Goodbye
+run Player->AddItem "misc_dwrv_artifact70" 1
+run Player->AddItem "Gold_001" 5000
+do Ash.Talk llunela hleran
+wait speaker == llunela hleran within 5
+run AddTopic "stronghold"
+ask stronghold
+choose 3
+expect journal HT_Stronghold == 170
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+wait journal HT_Stronghold == 200 within 10
+do Ash.Talk llunela hleran
+wait speaker == llunela hleran within 5
+run AddTopic "Dwemer Animunculi"
+ask dwemer animunculi
+expect journal HT_Stronghold == 210
+do Ash.Goodbye
+run Player->AddItem "bk_secretsdwemeranimunculi" 1
+do Ash.Talk llunela hleran
+wait speaker == llunela hleran within 5
+run AddTopic "Dwemer Animunculi"
+ask dwemer animunculi
+choose 1
+expect journal HT_Stronghold == 270
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+wait journal HT_Stronghold == 300 within 10

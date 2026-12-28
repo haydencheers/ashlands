@@ -1,0 +1,529 @@
+# Vampires: the blood taken and three nights slept, what each clan's master asks, what the living ask of a vampire, and the cure.
+# Expected entries are the dialogue results and scripts in Morrowind.esm (`questcheck brief "VA_*" MS_VampireCure`). The disease is given
+# as a bite gives it; the twelve rivals a clan wants dead are counted by the test.
+
+case: vampire-1-berne
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Player->AddSpell "vampire blood berne"
+# out in the wilds, where one may sleep
+go outdoors by 14595 -33300 772
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+wait global pcvampire == 1 within 10
+# the dreams are told in boxes
+until box == 0 do Ash.Button 0 every 0.5 within 10
+hold box == 0 for 2
+expect global vampclan == 2
+expect knows vampire berne specials == 1
+expect knows vampire blood berne == 0
+go Galom Daeus, Observatory
+run Player->SetHealth 9000
+do Ash.Talk raxle berne
+wait speaker == raxle berne within 5
+expect journal VA_VampBlood == 10
+run AddTopic "serve me"
+ask serve me
+expect journal VA_VampBlood == 20
+choose 1
+do Ash.Goodbye
+run Player->AddItem "p_quarrablood_unique" 1
+do Ash.Talk raxle berne
+wait speaker == raxle berne within 5
+run AddTopic "Quarra Blood Potion"
+ask quarra blood potion
+expect journal VA_VampBlood == 50
+run AddTopic "an errand for you"
+ask an errand for you
+expect journal VA_VampCountess == 10
+choose 1
+expect journal VA_VampCountess == 20
+do Ash.Goodbye
+go Reloth Ancestral Tomb
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @merta: SetHealth 0
+wait dead merta == 1 within 5
+wait journal VA_VampCountess == 40 within 5
+go Galom Daeus, Observatory
+do Ash.Talk raxle berne
+wait speaker == raxle berne within 5
+run AddTopic "Merta"
+ask merta
+expect journal VA_VampCountess == 50
+expect item amulet_berne == 1
+run set VampKills to 12
+run AddTopic "future rewards"
+ask future rewards
+expect journal VA_VampCountess == 60
+
+case: vampire-2-aundae
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Player->AddSpell "vampire blood aundae"
+# out in the wilds, where one may sleep
+go outdoors by 14595 -33300 772
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+wait global pcvampire == 1 within 10
+# the dreams are told in boxes
+until box == 0 do Ash.Button 0 every 0.5 within 10
+hold box == 0 for 2
+expect global vampclan == 1
+go Ashmelech
+run Player->SetHealth 9000
+do Ash.Talk dhaunayne aundae
+wait speaker == dhaunayne aundae within 5
+run AddTopic "plan to serve me"
+ask plan to serve me
+expect journal VA_VampChild == 10
+run AddTopic "about my family"
+ask about my family
+expect journal VA_VampChild == 20
+choose 1
+expect journal VA_VampChild == 30
+expect item extravagant_ring_aund_uni == 1
+do Ash.Goodbye
+go Sadrith Mora, Wolverine Hall: Mage's Guild
+do Ash.Talk iniel
+wait speaker == iniel within 5
+run AddTopic "family crest"
+ask family crest
+expect journal VA_VampChild == 50
+do Ash.Goodbye
+do Ash.Talk tusamircil
+wait speaker == tusamircil within 5
+run AddTopic "family crest"
+ask family crest
+expect journal VA_VampChild == 60
+choose 1
+expect journal VA_VampChild == 66
+do Ash.Goodbye
+go Sadrith Mora, Gateway Inn
+do Ash.Talk sinyaramen
+wait speaker == sinyaramen within 5
+choose 1
+expect journal VA_VampChild == 70
+run AddTopic "killed by your kind"
+ask killed by your kind
+expect journal VA_VampChild == 80
+run AddTopic "Vilandon"
+ask vilandon
+expect journal VA_VampChild == 90
+do Ash.Goodbye
+go Ashmelech
+do Ash.Talk dhaunayne aundae
+wait speaker == dhaunayne aundae within 5
+run AddTopic "about my family"
+ask about my family
+expect journal VA_VampChild == 100
+do Ash.Goodbye
+go Druscashti, Upper Level
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @kjeld: SetHealth 0
+wait dead kjeld == 1 within 5
+go Ashmelech
+do Ash.Talk dhaunayne aundae
+wait speaker == dhaunayne aundae within 5
+run AddTopic "Kjeld"
+ask kjeld
+expect journal VA_VampChild == 120
+run AddTopic "vampire hunter"
+ask vampire hunter
+expect journal VA_VampHunter == 10
+choose 1
+expect journal VA_VampHunter == 20
+do Ash.Goodbye
+do Ash.Time 12
+go outdoors by -15873 52614 1914
+run Player->SetHealth 9000
+wait here ano vando == 1 within 5
+# he knows a vampire when one comes near, and speaks
+wait speaker == ano vando within 5
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @ano vando: SetHealth 0
+wait dead ano vando == 1 within 5
+wait journal VA_VampHunter == 70 within 5
+go Ashmelech
+do Ash.Talk dhaunayne aundae
+wait speaker == dhaunayne aundae within 5
+run AddTopic "vampire hunter"
+ask vampire hunter
+expect journal VA_VampHunter == 90
+expect item amulet_aundae == 1
+run set VampKills to 12
+run AddTopic "future rewards"
+ask future rewards
+expect journal VA_VampHunter == 100
+
+case: vampire-3-quarra
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Player->AddSpell "vampire blood quarra"
+# out in the wilds, where one may sleep
+go outdoors by 14595 -33300 772
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+wait global pcvampire == 1 within 10
+# the dreams are told in boxes
+until box == 0 do Ash.Button 0 every 0.5 within 10
+hold box == 0 for 2
+expect global vampclan == 3
+go Druscashti, Lower Level
+run Player->SetHealth 9000
+do Ash.Talk volrina quarra
+wait speaker == volrina quarra within 5
+run AddTopic "use to me"
+ask use to me
+expect journal VA_VampCult == 10
+choose 1
+expect journal VA_VampCult == 20
+do Ash.Goodbye
+go Ginith Ancestral Tomb
+run Player->SetHealth 9000
+do Ash.Talk irarak
+wait speaker == irarak within 5
+run AddTopic "material gains"
+ask material gains
+expect journal VA_VampCult == 80
+choose 2
+expect journal VA_VampCult == 90
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @irarak: SetHealth 0
+wait dead irarak == 1 within 5
+wait journal VA_VampCult == 110 within 5
+go Druscashti, Lower Level
+do Ash.Talk volrina quarra
+wait speaker == volrina quarra within 5
+run AddTopic "Lord Irarak"
+ask lord irarak
+expect journal VA_VampCult == 120
+run AddTopic "raw materials"
+ask raw materials
+expect journal VA_VampAmulet == 10
+choose 1
+expect journal VA_VampAmulet == 20
+do Ash.Goodbye
+run Player->AddItem "extravagant_amulet_01" 5
+run Player->AddItem "ingred_void_salts_01" 2
+run Player->AddItem "ingred_daedras_heart_01" 1
+run Player->AddItem "ingred_vampire_dust_01" 1
+run Player->AddItem "misc_skull10" 1
+do Ash.Talk volrina quarra
+wait speaker == volrina quarra within 5
+run AddTopic "raw materials"
+ask raw materials
+expect journal VA_VampAmulet == 30
+expect item extravagant_amulet_01 == 0
+run set VampKills to 12
+run AddTopic "future rewards"
+ask future rewards
+expect journal VA_VampAmulet == 40
+
+# 4. What others ask of a vampire: two mages, a weary one, a rich man's son, a prisoner of the Prince.
+case: vampire-4-errands
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Player->AddSpell "vampire blood quarra"
+# out in the wilds, where one may sleep
+go outdoors by 14595 -33300 772
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+wait global pcvampire == 1 within 10
+# the dreams are told in boxes
+until box == 0 do Ash.Button 0 every 0.5 within 10
+hold box == 0 for 2
+go Sadrith Mora, Telvanni Council House
+do Ash.Talk raven omayn
+wait speaker == raven omayn within 5
+run AddTopic "Rimintil"
+ask rimintil
+expect journal VA_Rimintil == 10
+do Ash.Goodbye
+go Tel Vos, Central Tower
+run Player->SetHealth 9000
+run @rimintil: SetHealth 0
+wait dead rimintil == 1 within 5
+go Sadrith Mora, Telvanni Council House
+do Ash.Talk raven omayn
+wait speaker == raven omayn within 5
+run AddTopic "Rimintil"
+ask rimintil
+expect journal VA_Rimintil == 100
+expect item flamemirror robe == 1
+run AddTopic "Quarra Blood Potion"
+ask quarra blood potion
+expect journal VA_VampBlood2 == 10
+do Ash.Goodbye
+run Player->AddItem "p_quarrablood_unique" 1
+do Ash.Talk raven omayn
+wait speaker == raven omayn within 5
+run AddTopic "Quarra Blood Potion"
+ask quarra blood potion
+expect journal VA_VampBlood2 == 100
+do Ash.Goodbye
+go Vivec, Guild of Mages
+do Ash.Talk sirilonwe
+wait speaker == sirilonwe within 5
+run AddTopic "Vampire dust"
+ask vampire dust
+expect journal VA_VampDust == 10
+do Ash.Goodbye
+run Player->AddItem "ingred_vampire_dust_01" 3
+do Ash.Talk sirilonwe
+wait speaker == sirilonwe within 5
+run AddTopic "Vampire dust"
+ask vampire dust
+expect journal VA_VampDust == 100
+do Ash.Goodbye
+do Ash.Talk sirilonwe
+wait speaker == sirilonwe within 5
+run AddTopic "someone killed"
+ask someone killed
+expect journal VA_Shashev == 10
+do Ash.Goodbye
+go Ald-ruhn, Ald Skar Inn
+run Player->SetHealth 9000
+run @shashev: SetHealth 0
+wait dead shashev == 1 within 5
+do Ash.Open shashev
+do Ash.Take key_shashev
+do Ash.Inventory
+go Vivec, Guild of Mages
+do Ash.Talk sirilonwe
+wait speaker == sirilonwe within 5
+run AddTopic "someone killed"
+ask someone killed
+expect journal VA_Shashev == 100
+do Ash.Goodbye
+go Drethan Ancestral Tomb
+run Player->SetHealth 9000
+do Ash.Talk marara
+wait speaker == marara within 5
+run AddTopic "rid me of this unlife"
+ask rid me of this unlife
+expect journal VA_VampMarara == 20
+run AddTopic "worthy enough"
+ask worthy enough
+choose 1
+expect journal VA_VampMarara == 30
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @marara: SetHealth 0
+wait dead marara == 1 within 5
+wait journal VA_VampMarara == 100 within 5
+go Ald-ruhn, Llethri Manor Bedrooms
+do Ash.Talk fathasa llethri
+wait speaker == fathasa llethri within 5
+run AddTopic "because of my son"
+ask because of my son
+expect journal VA_VampRich == 20
+choose 1
+expect journal VA_VampRich == 30
+do Ash.Goodbye
+do Ash.Talk sanvyn llethri
+wait speaker == sanvyn llethri within 5
+run AddTopic "submit myself"
+ask submit myself
+choose 2
+expect journal VA_VampRich == 50
+choose 4
+choose 6
+choose 8
+expect journal VA_VampRich == 60
+choose 10
+do Ash.Goodbye
+# he fights until the vampire is half dead, and is then convinced
+run @sanvyn llethri: StartCombat Player
+wait fighting sanvyn llethri == 1 within 5
+pause 1
+run Player->SetHealth 4000
+wait speaker == sanvyn llethri within 10
+expect journal VA_VampRich == 70
+do Ash.Goodbye
+do Ash.Talk fathasa llethri
+wait speaker == fathasa llethri within 5
+run AddTopic "convinced my son"
+ask convinced my son
+expect journal VA_VampRich == 80
+do Ash.Goodbye
+go Salvel Ancestral Tomb
+run Player->SetHealth 9000
+do Ash.Talk mastrius
+wait speaker == mastrius within 5
+expect journal VA_VampCurse == 10
+run AddTopic "my imprisonment"
+ask my imprisonment
+expect journal VA_VampCurse == 20
+run AddTopic "way to escape"
+ask way to escape
+expect journal VA_VampCurse == 30
+choose 1
+expect journal VA_VampCurse == 40
+do Ash.Goodbye
+run Player->AddItem "spell_breaker_unique" 1
+do Ash.Talk mastrius
+wait speaker == mastrius within 5
+run AddTopic "Spell Breaker"
+ask spell breaker
+expect journal VA_VampCurse == 55
+run AddTopic "one thing further"
+ask one thing further
+expect journal VA_VampCurse == 60
+choose 1
+expect journal VA_VampCurse == 70
+do Ash.Goodbye
+wait speaker == mastrius within 40
+expect journal VA_VampCurse == 90
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @mastrius: SetHealth 0
+wait dead mastrius == 1 within 5
+
+# 5. The cure: the papers, the Prince's price, his daughter's death. The Prince speaks in several parts.
+case: vampire-5-cure
+pace: real
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Player->AddSpell "vampire blood berne"
+# out in the wilds, where one may sleep
+go outdoors by 14595 -33300 772
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+wait global pcvampire == 1 within 10
+# the dreams are told in boxes
+until box == 0 do Ash.Button 0 every 0.5 within 10
+hold box == 0 for 2
+go Bal Ur, Underground
+run Player->SetHealth 9000
+do Ash.Use active_dae_molagbal2
+wait journal MS_VampireCure == 30 within 120
+go Dubdilla, Uncharted Caverns, Lower
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @winged twilight_grunda_: SetHealth 0
+wait dead winged twilight_grunda_ == 1 within 5
+run Player->SetHealth 9000
+run @atronach_frost_gwai_uni: SetHealth 0
+wait dead atronach_frost_gwai_uni == 1 within 5
+wait journal MS_VampireCure == 40 within 5
+go Bal Ur, Underground
+run Player->SetHealth 9000
+do Ash.Use active_dae_molagbal2
+wait journal MS_VampireCure == 50 within 60
+wait global pcvampire == -1 within 10
+expect knows vampire berne specials == 0
+expect knows vampire sun damage == 0

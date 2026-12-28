@@ -1,0 +1,583 @@
+# The Imperial Legion, by who gives the orders, each quest done as a player does it, in uniform. Expected entries are the dialogue
+# results and scripts in Morrowind.esm (`questcheck brief "IL_*"`). Things that lie in some ruin are given by the test where only the
+# fetching is left out. The Anumidium's plans (IL_Blueprints) are not tested: the data itself never sends anyone for them.
+
+# 1. General Darius in Gnisis: joining, the widow's land and her husband's murder, the queen, a pilgrim, a tax collector, a conspiracy.
+case: legion-1-darius
+cell: Gnisis, Madach Tradehouse
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk general darius
+wait speaker == general darius within 5
+run @general darius: SetDisposition 100
+run AddTopic "join the Imperial Legion"
+ask join the imperial legion
+choose 1
+expect rank Imperial Legion == 0
+do Ash.Goodbye
+do Ash.UseItem imperial_chain_cuirass
+expect worn imperial_chain_cuirass == 1
+do Ash.Talk general darius
+wait speaker == general darius within 5
+run AddTopic "land deed"
+ask land deed
+expect journal IL_WidowLand == 10
+do Ash.Goodbye
+go Gnisis, Vabdas Hut
+do Ash.Talk widow vabdas
+wait speaker == widow vabdas within 5
+run AddTopic "land deed"
+ask land deed
+expect journal IL_WidowLand == 30
+run AddTopic "husband was murdered"
+ask husband was murdered
+expect journal IL_WidowLand == 40
+do Ash.Goodbye
+go Gnisis, Underground Stream
+run Player->SetHealth 9000
+do Ash.Talk ancestor_ghost_vabdas
+wait speaker == ancestor_ghost_vabdas within 5
+run AddTopic "Lugrub gro-Ogdum"
+ask lugrub gro-ogdum
+expect journal IL_WidowLand == 50
+do Ash.Goodbye
+do Ash.Use lugrub's axe
+wait item lugrub's axe == 1 within 5
+go Gnisis, Madach Tradehouse
+do Ash.Talk general darius
+wait speaker == general darius within 5
+run AddTopic "proof"
+ask proof
+choose 2
+expect journal IL_WidowLand == 70
+do Ash.Goodbye
+go Gnisis, Lower Eggmine
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @lugrub gro-ogdum: SetHealth 0
+wait dead lugrub gro-ogdum == 1 within 5
+go Gnisis, Madach Tradehouse
+do Ash.Talk general darius
+wait speaker == general darius within 5
+run AddTopic "Lugrub gro-Ogdum"
+ask lugrub gro-ogdum
+expect journal IL_WidowLand == 120
+run AddTopic "Eggmine"
+ask eggmine
+expect journal IL_GnisisBlight == 10
+do Ash.Goodbye
+go Gnisis, Lower Eggmine
+run @kwama queen_gnisis: Cast "cure blight disease" "kwama queen_gnisis"
+wait journal IL_GnisisBlight == 50 within 10
+go Gnisis, Madach Tradehouse
+do Ash.Talk general darius
+wait speaker == general darius within 5
+run AddTopic "Eggmine"
+ask eggmine
+choose 1
+expect journal IL_GnisisBlight == 100
+run AddTopic "Madura Seran"
+ask madura seran
+expect journal IL_RescuePilgrim == 10
+do Ash.Goodbye
+run Player->AddItem "gold_001" 500
+go Aidanat Camp, Abassel's Yurt
+do Ash.Talk abassel asserbassalit
+wait speaker == abassel asserbassalit within 5
+run @abassel asserbassalit: SetDisposition 100
+run AddTopic "Madura Seran"
+ask madura seran
+choose 1
+expect journal IL_RescuePilgrim == 40
+do Ash.Goodbye
+do Ash.Face madura seran 120
+do Ash.Talk madura seran
+wait speaker == madura seran within 5
+run AddTopic "travel together"
+ask travel together
+choose 1
+expect journal IL_RescuePilgrim == 50
+do Ash.Goodbye
+go Ald Velothi, Outpost
+wait journal IL_RescuePilgrim == 70 within 20
+wait speaker == madura seran within 5
+do Ash.Goodbye
+go Gnisis, Madach Tradehouse
+do Ash.Talk general darius
+wait speaker == general darius within 5
+run AddTopic "Madura Seran"
+ask madura seran
+expect journal IL_RescuePilgrim == 100
+run AddTopic "Ragash gra-Shuzgub"
+ask ragash gra-shuzgub
+expect journal IL_RescueRagash == 10
+do Ash.Goodbye
+go Gnisis, Arvs-Drelen
+do Ash.Talk baladas demnevanni
+wait speaker == baladas demnevanni within 5
+run @baladas demnevanni: SetDisposition 100
+run AddTopic "Ragash gra-Shuzgub"
+ask ragash gra-shuzgub
+choose 2
+expect journal IL_RescueRagash == 40
+expect item key_arvs-drelen_cell == 1
+do Ash.Goodbye
+do Ash.Face ragash gra-shuzgub 100
+wait speaker == ragash gra-shuzgub within 5
+run AddTopic "get me out"
+ask get me out
+choose 3
+expect journal IL_RescueRagash == 50
+do Ash.Goodbye
+go outdoors by -87568 95260 1312
+wait journal IL_RescueRagash == 70 within 20
+wait speaker == ragash gra-shuzgub within 5
+do Ash.Goodbye
+go Gnisis, Madach Tradehouse
+do Ash.Talk general darius
+wait speaker == general darius within 5
+run AddTopic "Ragash gra-Shuzgub"
+ask ragash gra-shuzgub
+expect journal IL_RescueRagash == 100
+run AddTopic "Orders"
+ask orders
+expect journal IL_TalosTreason == 10
+do Ash.Goodbye
+go Gnisis, Barracks
+do Ash.Talk oritius maro
+wait speaker == oritius maro within 5
+run @oritius maro: SetDisposition 100
+run AddTopic "Talos Cult"
+ask talos cult
+choose 1
+expect journal IL_TalosTreason == 20
+do Ash.Goodbye
+do Ash.Talk arius rulician
+wait speaker == arius rulician within 5
+run @arius rulician: SetDisposition 100
+run AddTopic "Talos Cult"
+ask talos cult
+expect journal IL_TalosTreason == 30
+do Ash.Goodbye
+# the lock is an easy one
+run @chest_small_il_talos: Unlock
+do Ash.Open chest_small_il_talos
+do Ash.Take bk_talostreason
+do Ash.Inventory
+expect item bk_talostreason == 1
+go Gnisis, Madach Tradehouse
+do Ash.Talk general darius
+wait speaker == general darius within 5
+run AddTopic "conspiracy against the Emperor"
+ask conspiracy against the emperor
+expect journal IL_TalosTreason == 50
+do Ash.Goodbye
+go Gnisis, Barracks
+run Player->SetHealth 9000
+run @arius rulician: SetHealth 0
+wait dead arius rulician == 1 within 5
+run Player->SetHealth 9000
+run @oritius maro: SetHealth 0
+wait dead oritius maro == 1 within 5
+go Gnisis, Madach Tradehouse
+do Ash.Talk general darius
+wait speaker == general darius within 5
+run AddTopic "conspiracy against the Emperor"
+ask conspiracy against the emperor
+expect journal IL_TalosTreason == 100
+
+# 2. Imsin at Buckmoth and Radd Hard-Heart at Moonmoth.
+case: legion-2-imsin
+cell: Buckmoth Legion Fort, Interior
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run Player->AddItem "imperial_chain_cuirass" 1
+do Ash.UseItem imperial_chain_cuirass
+do Ash.Talk imsin the dreamer
+wait speaker == imsin the dreamer within 5
+run @imsin the dreamer: SetDisposition 100
+run AddTopic "Drinar Varyon"
+ask drinar varyon
+expect journal IL_Smuggler == 10
+do Ash.Goodbye
+run Player->AddItem "misc_dwrv_artifact_ils" 1
+do Ash.Talk imsin the dreamer
+wait speaker == imsin the dreamer within 5
+run AddTopic "Drinar Varyon"
+ask drinar varyon
+choose 1
+expect journal IL_Smuggler == 100
+run AddTopic "Joncis Dalomax"
+ask joncis dalomax
+expect journal IL_RescueKnight == 10
+do Ash.Goodbye
+go Ashurnibibi, Shrine
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @rolfish gra-dugul: SetHealth 0
+wait dead rolfish gra-dugul == 1 within 5
+run Player->SetHealth 9000
+run @durgash gro-rushub: SetHealth 0
+wait dead durgash gro-rushub == 1 within 5
+do Ash.Talk joncis dalomax
+wait speaker == joncis dalomax within 5
+expect journal IL_RescueKnight == 50
+do Ash.Goodbye
+go Buckmoth Legion Fort, Interior
+do Ash.Talk imsin the dreamer
+wait speaker == imsin the dreamer within 5
+run AddTopic "Joncis Dalomax"
+ask joncis dalomax
+expect journal IL_RescueKnight == 100
+run AddTopic "maiden's token"
+ask maiden's token
+expect journal IL_MaidenToken == 10
+do Ash.Goodbye
+go Assumanu
+do Ash.Talk varona nelas
+wait speaker == varona nelas within 5
+run @varona nelas: SetDisposition 100
+run AddTopic "maiden's token"
+ask maiden's token
+expect journal IL_MaidenToken == 50
+expect item expensive_glove_left_ilmeni == 1
+do Ash.Goodbye
+go Buckmoth Legion Fort, Interior
+do Ash.Talk imsin the dreamer
+wait speaker == imsin the dreamer within 5
+run AddTopic "maiden's token"
+ask maiden's token
+choose 1
+expect journal IL_MaidenToken == 100
+
+case: legion-3-radd
+cell: Moonmoth Legion Fort, Interior
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run Player->AddItem "imperial_chain_cuirass" 1
+do Ash.UseItem imperial_chain_cuirass
+do Ash.Talk radd hard-heart
+wait speaker == radd hard-heart within 5
+run @radd hard-heart: SetDisposition 100
+run AddTopic "scrap metal"
+ask scrap metal
+expect journal IL_ScrapMetal == 10
+do Ash.Goodbye
+run Player->AddItem "ingred_scrap_metal_01" 1
+do Ash.Talk radd hard-heart
+wait speaker == radd hard-heart within 5
+run AddTopic "scrap metal"
+ask scrap metal
+choose 1
+expect journal IL_ScrapMetal == 100
+run AddTopic "Dandsa"
+ask dandsa
+expect journal IL_Damsel == 10
+do Ash.Goodbye
+go Abernanit
+run Player->SetHealth 9000
+do Ash.Face dandsa 120
+do Ash.Talk dandsa
+wait speaker == dandsa within 5
+run AddTopic "travel together"
+ask travel together
+choose 1
+expect journal IL_Damsel == 50
+do Ash.Goodbye
+go outdoors by -52384 23184 116
+wait journal IL_Damsel == 70 within 20
+wait speaker == dandsa within 5
+do Ash.Goodbye
+go Moonmoth Legion Fort, Interior
+do Ash.Talk radd hard-heart
+wait speaker == radd hard-heart within 5
+run AddTopic "Dandsa"
+ask dandsa
+expect journal IL_Damsel == 100
+run AddTopic "Jocien Ancois"
+ask jocien ancois
+expect journal IL_RescueHermit == 10
+do Ash.Goodbye
+go Shashurari Camp, Zennammu's Yurt
+do Ash.Talk zennammu
+wait speaker == zennammu within 5
+run @zennammu: SetDisposition 100
+run AddTopic "Jocien Ancois"
+ask jocien ancois
+expect journal IL_RescueHermit == 20
+do Ash.Goodbye
+go outdoors by 109778 -4468 564
+run Player->SetHealth 9000
+do Ash.Face assaba-bentus 120
+do Ash.Talk assaba-bentus
+wait speaker == assaba-bentus within 5
+run AddTopic "mabrigash"
+ask mabrigash
+choose 4
+choose 1
+expect journal IL_RescueHermit == 25
+do Ash.Goodbye
+go outdoors by 85344 -3536 740
+wait journal IL_RescueHermit == 30 within 40
+go Shashurari Camp, Zennammu's Yurt
+do Ash.Talk zennammu
+wait speaker == zennammu within 5
+run AddTopic "Jocien Ancois"
+ask jocien ancois
+expect journal IL_RescueHermit == 50
+do Ash.Goodbye
+do Ash.Talk jocien ancois
+wait speaker == jocien ancois within 5
+expect journal IL_RescueHermit == 70
+do Ash.Goodbye
+go Moonmoth Legion Fort, Interior
+do Ash.Talk radd hard-heart
+wait speaker == radd hard-heart within 5
+run AddTopic "Jocien Ancois"
+ask jocien ancois
+expect journal IL_RescueHermit == 100
+run AddTopic "breeding netch"
+ask breeding netch
+expect journal IL_GiantNetch == 10
+do Ash.Goodbye
+go outdoors by -58736 33436 116
+run Player->SetHealth 9000
+run @netch_bull_ilgn: SetHealth 0
+wait dead netch_bull_ilgn == 1 within 5
+run Player->SetHealth 9000
+run @netch_betty_ilgn: SetHealth 0
+wait dead netch_betty_ilgn == 1 within 5
+go Moonmoth Legion Fort, Interior
+do Ash.Talk radd hard-heart
+wait speaker == radd hard-heart within 5
+run AddTopic "breeding netch"
+ask breeding netch
+expect journal IL_GiantNetch == 100
+do Ash.Goodbye
+# IL_Necromancer
+go Moonmoth Legion Fort, Interior
+do Ash.Talk radd hard-heart
+wait speaker == radd hard-heart within 5
+run AddTopic "Sorkvild the Raven"
+ask sorkvild the raven
+expect journal IL_Necromancer == 10
+do Ash.Goodbye
+go Dagon Fel, Sorkvild's Tower
+run Player->SetHealth 9000
+run @sorkvild the raven: SetHealth 0
+wait dead sorkvild the raven == 1 within 5
+go Moonmoth Legion Fort, Interior
+do Ash.Talk radd hard-heart
+wait speaker == radd hard-heart within 5
+ask sorkvild the raven
+expect journal IL_Necromancer == 100
+do Ash.Goodbye
+
+# 4. Frald the White in Ebonheart: riddles, a traitor, a false Ordinator, a man wanted by the Temple.
+case: legion-4-frald
+cell: Ebonheart, Hawkmoth Legion Garrison
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run Player->AddItem "imperial_chain_cuirass" 1
+do Ash.UseItem imperial_chain_cuirass
+do Ash.Talk frald the white
+wait speaker == frald the white within 5
+run @frald the white: SetDisposition 100
+run AddTopic "courtesy"
+ask courtesy
+expect journal IL_Courtesy == 10
+do Ash.Goodbye
+run Player->AddItem "bk_redbookofriddles" 1
+go Ghostgate, Tower of Dusk Lower Level
+do Ash.Talk salyn sarethi
+wait speaker == salyn sarethi within 5
+run AddTopic "riddle"
+ask riddle
+choose 8
+choose 6
+choose 4
+choose 2
+expect journal IL_Courtesy == 50
+do Ash.Goodbye
+go Ebonheart, Hawkmoth Legion Garrison
+do Ash.Talk frald the white
+wait speaker == frald the white within 5
+run AddTopic "courtesy"
+ask courtesy
+expect journal IL_Courtesy == 100
+do Ash.Goodbye
+# IL_TraitorWarrior
+go Ebonheart, Hawkmoth Legion Garrison
+do Ash.Talk frald the white
+wait speaker == frald the white within 5
+run AddTopic "Honthjolf"
+ask honthjolf
+expect journal IL_TraitorWarrior == 10
+do Ash.Goodbye
+go Aharnabi
+run Player->SetHealth 9000
+run @honthjolf: SetHealth 0
+wait dead honthjolf == 1 within 5
+go Ebonheart, Hawkmoth Legion Garrison
+do Ash.Talk frald the white
+wait speaker == frald the white within 5
+ask honthjolf
+expect journal IL_TraitorWarrior == 100
+do Ash.Goodbye
+# IL_FalseOrdinator
+go Ebonheart, Hawkmoth Legion Garrison
+do Ash.Talk frald the white
+wait speaker == frald the white within 5
+run AddTopic "slander"
+ask slander
+expect journal IL_FalseOrdinator == 10
+do Ash.Goodbye
+go Vivec, Justice Offices
+run Player->SetHealth 9000
+run @suryn athones: SetHealth 0
+wait dead suryn athones == 1 within 5
+go Ebonheart, Hawkmoth Legion Garrison
+do Ash.Talk frald the white
+wait speaker == frald the white within 5
+ask slander
+expect journal IL_FalseOrdinator == 100
+do Ash.Goodbye
+do Ash.Talk frald the white
+wait speaker == frald the white within 5
+run AddTopic "Saprius Entius"
+ask saprius entius
+expect journal IL_ProtectEntius == 10
+do Ash.Goodbye
+go Vivec, Arena Storage
+run Player->SetHealth 9000
+do Ash.Face saprius entius 120
+do Ash.Talk saprius entius
+wait speaker == saprius entius within 5
+expect journal IL_ProtectEntius == 40
+do Ash.Goodbye
+wait here ordinator wander_ilpe_1 == 1 within 5
+run Player->SetHealth 9000
+run @ordinator wander_ilpe_1: SetHealth 0
+wait dead ordinator wander_ilpe_1 == 1 within 5
+run Player->SetHealth 9000
+run @ordinator wander_ilpe_2: SetHealth 0
+wait dead ordinator wander_ilpe_2 == 1 within 5
+do Ash.Face saprius entius 120
+do Ash.Talk saprius entius
+wait speaker == saprius entius within 5
+run AddTopic "travel together"
+ask travel together
+choose 1
+expect journal IL_ProtectEntius == 50
+do Ash.Goodbye
+go Ebonheart, Hawkmoth Legion Garrison
+wait journal IL_ProtectEntius == 70 within 20
+do Ash.Talk frald the white
+wait speaker == frald the white within 5
+run AddTopic "Saprius Entius"
+ask saprius entius
+expect journal IL_ProtectEntius == 100
+expect item imperial_helm_frald_uniq == 1
+
+# 5. Varus Vantinius: two treasures of the knights, and the duel for his place.
+case: legion-5-varus
+cell: Ebonheart, Grand Council Chambers
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run Player->AddItem "imperial_chain_cuirass" 1
+do Ash.UseItem imperial_chain_cuirass
+do Ash.Talk varus vatinius
+wait speaker == varus vatinius within 5
+run @varus vatinius: SetDisposition 100
+run AddTopic "Lord's Mail"
+ask lord's mail
+expect journal IL_KnightShield == 10
+expect item key_ebon_tomb == 1
+do Ash.Goodbye
+go Ebonheart, Underground Caves
+run Player->SetHealth 9000
+# he attacks as he greets, before anything can be asked
+do Ash.Face furius acilius 150
+do Ash.Talk furius acilius
+wait speaker == furius acilius within 5
+do Ash.Goodbye
+wait fighting furius acilius == 1 within 5
+run Player->SetHealth 9000
+run @furius acilius: SetHealth 0
+wait dead furius acilius == 1 within 5
+do Ash.Open furius acilius
+do Ash.Take lords_cuirass_unique
+do Ash.Inventory
+go Ebonheart, Grand Council Chambers
+do Ash.Talk varus vatinius
+wait speaker == varus vatinius within 5
+run AddTopic "Lord's Mail"
+ask lord's mail
+choose 1
+expect journal IL_KnightShield == 50
+run AddTopic "Chrysamere"
+ask chrysamere
+expect journal IL_KnightShield == 60
+do Ash.Goodbye
+go Abanabi
+run Player->SetHealth 9000
+run @draramu hloran: SetHealth 0
+wait dead draramu hloran == 1 within 5
+wait journal IL_KnightShield == 80 within 5
+do Ash.Open draramu hloran
+do Ash.Take claymore_chrysamere_unique
+do Ash.Inventory
+go Ebonheart, Grand Council Chambers
+do Ash.Talk varus vatinius
+wait speaker == varus vatinius within 5
+let rank = rank Imperial Legion
+run AddTopic "Chrysamere"
+ask chrysamere
+choose 1
+expect journal IL_KnightShield == 100
+expect rank Imperial Legion == $rank + 1
+run AddTopic "duel"
+ask duel
+expect journal IL_Grandmaster == 10
+do Ash.Goodbye
+go Vivec, Arena Pit
+run Player->SetHealth 9000
+wait here varus vatinius == 1 within 10
+wait fighting varus vatinius == 1 within 20
+run @varus vatinius: SetHealth 0
+wait journal IL_Grandmaster == 100 within 10
+expect rank Imperial Legion == 9

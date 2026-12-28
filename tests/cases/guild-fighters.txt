@@ -690,6 +690,24 @@ wait speaker == lorbumol gro-aglakh within 5
 ask adraria vandacia
 expect journal FG_SilenceTaxgirl == 100
 do Ash.Goodbye
+# FG_SilenceMagistrate
+go Vivec, Guild of Fighters
+do Ash.Talk lorbumol gro-aglakh
+wait speaker == lorbumol gro-aglakh within 5
+run AddTopic "Rufinus Alleius"
+ask rufinus alleius
+expect journal FG_SilenceMagistrate == 10
+do Ash.Goodbye
+go Ebonheart, Imperial Commission
+run Player->SetHealth 9000
+run @rufinus alleius: SetHealth 0
+wait dead rufinus alleius == 1 within 5
+go Vivec, Guild of Fighters
+do Ash.Talk lorbumol gro-aglakh
+wait speaker == lorbumol gro-aglakh within 5
+ask rufinus alleius
+expect journal FG_SilenceMagistrate == 100
+do Ash.Goodbye
 
 case: fighters-8-sjoring
 cell: Vivec, Guild of Fighters

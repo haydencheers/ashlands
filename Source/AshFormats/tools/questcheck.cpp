@@ -121,6 +121,17 @@ std::vector<const esm::BaseObject*> usersOf(const std::string& script) {
     return out;
 }
 
+// Every reply to a topic, "topic@who" only one person's, "*@who" everything they alone say, whether a quest hangs on it or not.
+void topicLines(const std::string& asked) {
+    const size_t at = asked.find('@');
+    const std::string topic = toLowerAscii(asked.substr(0, at)), who = at == std::string::npos ? "" : toLowerAscii(asked.substr(at + 1));
+    for (const auto& t : dlg.topics()) {
+        if (t.type == dialogue::TopicType::Journal || (topic != "*" && toLowerAscii(t.id) != topic)) continue;
+        for (const auto& r : t.responses)
+            if (who.empty() || toLowerAscii(r.actor) == who) printResponse(t, r);
+    }
+}
+
 void sheet(const std::string& quest) {
     const std::string key = toLowerAscii(quest);
     const dialogue::Topic* q = dlg.find(quest);
@@ -573,7 +584,7 @@ int checkFiles(const std::vector<std::string>& paths, const std::vector<std::str
 int main(int argc, char** argv) {
     const std::string mode = argc > 1 ? argv[1] : "";
     if (argc < 3) {
-        std::fprintf(stderr, "usage: questcheck survey|sheet|brief|where|script|check <Data Files> ...\n");
+        std::fprintf(stderr, "usage: questcheck survey|sheet|brief|topic|where|script|check <Data Files> ...\n");
         return 2;
     }
     std::string err;
@@ -666,6 +677,7 @@ int main(int argc, char** argv) {
                     if (t.type == dialogue::TopicType::Journal && toLowerAscii(t.id).rfind(want.substr(0, want.size() - 1), 0) == 0) print(t.id);
             } else print(argv[i]);
         } else if (mode == "where") where(argv[i]);
+        else if (mode == "topic") topicLines(argv[i]);
         else if (mode == "script") {
             const auto* s = db.findScript(argv[i]);
             std::printf("======== %s\n%s\n", argv[i], s ? s->source.c_str() : "no such script");

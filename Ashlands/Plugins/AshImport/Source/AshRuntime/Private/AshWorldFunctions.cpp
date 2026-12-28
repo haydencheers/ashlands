@@ -141,7 +141,12 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 		UE_LOG(LogAshWorldFn, Display, TEXT("Placed %s in %s"), *P.BaseId, *P.Cell);
 	};
 
-	if (Is(TEXT("PositionCell")) && Args.size() >= 5) { MoveTo(Text(4), FVector(Num(0), Num(1), Num(2)), Num(3)); return true; }
+	// The place comes last. Bloodmoon's ColonySeler names it first, on every frame, and he stays where he stands all the same.
+	if (Is(TEXT("PositionCell")) && Args.size() >= 5)
+	{
+		if (Args[4].isString) MoveTo(Text(4), FVector(Num(0), Num(1), Num(2)), Num(3));
+		return true;
+	}
 	if (Is(TEXT("Position")) && Args.size() >= 4) { MoveTo(FString(), FVector(Num(0), Num(1), Num(2)), Num(3)); return true; }
 	if ((Is(TEXT("PlaceAtPC")) || Is(TEXT("PlaceAtMe"))) && Args.size() >= 4)
 	{

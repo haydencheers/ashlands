@@ -312,6 +312,9 @@ expect journal TR_ShowPower == 100
 # 9. Helseth's champion: a day to wait, a ring of nobles, a duel that stops short of death.
 case: tribunal-9-karrod
 cell: Mournhold, Royal Palace Throne Room
+# the king shows himself once Bamz-Amschend is done with
+run Journal TR_Bamz 100
+wait here king hlaalu helseth == 1 within 5
 do Ash.Talk King Hlaalu Helseth
 wait speaker == king hlaalu helseth within 5
 run AddTopic "Karrod"
@@ -370,6 +373,9 @@ expect item bladepiece_01 == 1
 # 10. The plot against Barenziah: a night outside her door.
 case: tribunal-10-assassins
 cell: Mournhold, Royal Palace Throne Room
+# the king shows himself once Bamz-Amschend is done with
+run Journal TR_Bamz 100
+wait here king hlaalu helseth == 1 within 5
 do Ash.Talk King Hlaalu Helseth
 wait speaker == king hlaalu helseth within 5
 run AddTopic "this matter"
@@ -525,6 +531,8 @@ case: tribunal-12-the-mad-god
 pace: real
 # past where Azura will stand: her script hides her until then
 cell: Mournhold, Temple Courtyard
+# the king shows himself once Bamz-Amschend is done with
+run Journal TR_Bamz 100
 pause 1
 expect here azura spirit_trib == 0
 go Mournhold Temple: High Chapel

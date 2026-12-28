@@ -222,7 +222,8 @@ double Vm::callFunction(Context& cx, const Instr& in, std::span<Value> args) {
     }
     if (fn == c.startScript) {
         std::string id = text(0);
-        if (!startScript(id, explicitRef ? self : RefHandle{}))
+        // Whose script or talk starts it is who it is about, unless another is named (TeleportTanusea, "PositionCell" with nobody named).
+        if (!startScript(id, self))
             warnOnce(cx, line, "start:" + toLowerAscii(id), "StartScript: unknown script '" + id + "'");
         return 0;
     }

@@ -279,3 +279,16 @@ The first entries were written the same morning, some hours after the work, from
   lie in SaveGames/Deleted, the last ten of them, rather than being destroyed at once; loading a save does not ask, as it takes two choices already.
 - **Sources:** the feature audit of the morning.
 - **Checked:** six new cases in tests/cases/save.txt. Not checked: a full disk.
+
+### Tests of the houses and most other quest lines, and what they found
+- **What:** cases for House Hlaalu, Redoran and Telvanni, the Temple, the Imperial Cult, the Legion, what was left of the Fighters, Mages and Thieves Guilds,
+  the seven Daedric quests, the vampire clans and the cure, Raven Rock on Falco's side, 29 people met on the road and eleven small quests of towns, written
+  short in tests/sources. `questcheck topic "<topic>[@<who>]"` prints every reply to a topic. New letters in tests/sources/gen.pl.
+- **Found and mended:** people whom the data gives no health (some 80: the dead taxman, Ralen Hlaalo, every "Corpse") stood upright and talked; what the
+  player wears counted as 20 whatever it was, so Crassius Curio could not be pleased and nobody said "Cover yourself!"; a script started from somebody's
+  talk or script did not know whom it was about; one Raven Rock man was thrown out of the world by a slip in the data's own script.
+- **Decided by:** the owner asked for the tests ("maybe that can be done in a sub agent?"). How to mend: mine.
+- **Sources:** the dialogue and scripts in the game's own files. From UESP's pages, as a web search gave them: that the clothing figure is the worth of clothes and
+  armour worn, that a script started from talk takes the speaker for its object, and that Milyn Faram's scrolls cannot be had in the original either.
+- **How the tests work, and what they do not show:** as for the guilds. They jump from place to place, are given what lies or is sold somewhere, take locks off, end
+  whom they are sent against with one command, and begin some lines at the rank and entries an earlier part leaves behind.

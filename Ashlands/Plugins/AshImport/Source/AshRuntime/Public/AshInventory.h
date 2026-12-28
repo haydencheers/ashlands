@@ -73,6 +73,7 @@ public:
 	const FString& LitLight() const { return Lit; }
 	void Burn(float Seconds);  // spends the lit one, which is gone when burnt out
 	TArray<FString> EquippedArmor() const;
+	int32 WornWorth() const;  // what the clothes and armour the player wears are worth together: how they are seen to be dressed
 	FString Lit;
 	TMap<FString, float> Burnt;  // seconds used, by light id
 	TMap<FString, FString> Equipped;

@@ -1,0 +1,404 @@
+# The Imperial Cult in Ebonheart, by who gives the work, each quest done as a player does it. They speak of it as they greet, not by topic.
+# Expected entries are the dialogue results and scripts in Morrowind.esm (`questcheck brief "IC*"`). Herbs and things that lie in some
+# ruin are given by the test where only the fetching is left out.
+
+# 1. Synnolian Tunifus: joining, and seven errands of herbs and hides.
+case: cult-1-healer
+cell: Ebonheart, Imperial Chapels
+DRESS
+I gold_001 50
+T lalatia varian
+A join the Imperial Cult
+choose 1
+expect rank Imperial Cult == 0
+expect gold == 0
+B
+T synnolian tunifus
+choose 1
+J IC1_marshmerrow 1
+expect item p_fortify_strength_q == 1
+go outdoors by 10662 -66141 304
+T balur salvu
+J IC1_marshmerrow 10
+A do you for
+choose 2
+J IC1_marshmerrow 15
+B
+I ingred_marshmerrow_01 5
+V Ebonheart, Imperial Chapels | synnolian tunifus
+J IC1_marshmerrow 50
+expect item apparatus_a_mortar_01 == 1
+B
+# he reminds of what has been earned before he gives more to do
+T synnolian tunifus
+A advancement
+expect rank Imperial Cult == 1
+B
+T synnolian tunifus
+J IC2_Muck 1
+V Gnisis, Fort Darius | chaplain ogrul
+J IC2_Muck 10
+A return your favor
+choose 1
+J IC2_Muck 15
+expect knows ogrul's_strong_again == 1
+B
+I ingred_muck_01 5
+V Ebonheart, Imperial Chapels | synnolian tunifus
+J IC2_Muck 50
+B
+T synnolian tunifus
+J IC3_willow 1
+B
+I ingred_willow_anther_01 5
+T synnolian tunifus
+J IC3_willow 50
+B
+T synnolian tunifus
+J IC4_scrib 1
+expect knows detect_creature == 1
+B
+I ingred_scrib_jelly_01 5
+T synnolian tunifus
+J IC4_scrib 50
+B
+T synnolian tunifus
+J IC5_corkbulb 1
+B
+I ingred_corkbulb_root_01 5
+T synnolian tunifus
+J IC5_corkbulb 50
+B
+T synnolian tunifus
+J IC6_Rat 1
+B
+I ingred_rat_meat_01 5
+T synnolian tunifus
+J IC6_Rat 50
+B
+T synnolian tunifus
+J IC7_netch 1
+B
+I ingred_netch_leather_01
+T synnolian tunifus
+J IC7_netch 50
+expect item belt of balyna's soothing balm == 1
+
+# 2. Iulus Truptor: alms from the missions and from Ald'ruhn, a shirt, brandy, and two rich men's promises.
+case: cult-2-almoner
+cell: Ebonheart, Imperial Chapels
+DRESS
+GUILD Imperial Cult|1
+T iulus truptor
+choose 1
+J IC_8_Nord_alms 1
+V Ebonheart, Skyrim Mission | heidmir | like
+A alms for the poor
+J IC8_Heidmir 20
+expect gold == 200
+V Ebonheart, Imperial Chapels | iulus truptor
+choose 4
+J IC_8_Nord_alms 60
+expect item shoes_of_conviction == 1
+B
+T iulus truptor
+J IC9_Argonian_alms 1
+V Ebonheart, Argonian Mission | im_kilaya | like
+A alms for the poor
+J IC9_Argonian_alms 20
+V Ebonheart, Imperial Chapels | iulus truptor
+choose 4
+J IC9_Argonian_alms 60
+B
+T iulus truptor
+J IC10_buckmoth_alms 1
+V Ald-ruhn, The Rat In The Pot | aengoth | like
+A alms for the poor
+J IC10_aengoth 1
+T lirielle stoine
+D lirielle stoine
+A alms for the poor
+J IC10_Lirielle 1
+V Ald-ruhn, Guild of Fighters | persius mercius | like
+A alms for the poor
+J IC10_persius 1
+T baradras
+D baradras
+A alms for the poor
+J IC10_baradras 1
+expect gold == 110
+V Ebonheart, Imperial Chapels | iulus truptor
+choose 3
+J IC10_buckmoth_alms 50
+B
+T iulus truptor
+J IC11_shirt 1
+V Caldera, Falanaamo: Clothier | falanaamo | like
+A shirt and vest
+J IC11_shirt 10
+V Ebonheart, Imperial Chapels | iulus truptor
+choose 3
+J IC11_shirt 50
+B
+T iulus truptor
+J IC12_dinner 1
+V Balmora, South Wall Cornerclub | bacola closcius
+A donate Cyrodilic brandy
+J IC12_Bacola 1
+V Balmora, Eight Plates | dulnea ralaal | like
+A donate Cyrodilic brandy
+J IC12_Dulnea 1
+V Balmora, Council Club | banor seran | like
+A donate Cyrodilic brandy
+J IC12_Banor 1
+V Balmora, Lucky Lockup | benunius agrudilius | like
+A donate Cyrodilic brandy
+J IC12_Benunius 5
+expect item potion_cyro_brandy_01 == 4
+B
+# the fifth is bought
+I potion_cyro_brandy_01
+V Ebonheart, Imperial Chapels | iulus truptor
+choose 3
+J IC12_dinner 50
+B
+T iulus truptor
+J IC13_rich 1
+V Caldera, Governor's Hall | olumba gro-boglar | like
+A Cunius Pelelius
+J IC13_rumor 1
+T cunius pelelius
+A donate 500 drakes
+choose 3
+J IC13_rich 10
+B
+I bk_calderarecordbook2
+T cunius pelelius
+A donate 500 drakes
+choose 9
+J IC13_rich 42
+expect item ingred_raw_ebony_01 == 3
+B
+# what the ebony fetches
+I gold_001 500
+V Ebonheart, Imperial Chapels | iulus truptor
+choose 3
+J IC13_rich 50
+B
+R Player->RemoveItem gold_001 10
+expect gold == 0
+T iulus truptor
+J IC14_Ponius 1
+V Ebonheart, East Empire Company Hall | canctunian ponius
+A 1000-drake pledge
+choose 1
+J IC14_Ponius 15
+A embezzled funds
+J IC14_Ponius 18
+A Mossanon
+J IC14_Ponius 20
+T shazgob gra-luzgan
+D shazgob gra-luzgan
+A Mossanon
+J IC14_Shazgob 1
+V Vivec, Guild of Mages | flacassia fauseius | like
+A Mossanon
+J IC14_Flacassia 1
+V Sadrith Mora, Volmyni Dral's House | mossanon | like
+A embezzled funds
+choose 1
+J IC14_Demand 5
+expect gold == 2500
+V Ebonheart, East Empire Company Hall | canctunian ponius
+A embezzled funds
+choose 1
+J IC14_Ponius 30
+A 1000-drake pledge
+J IC14_Ponius 45
+V Ebonheart, Imperial Chapels | iulus truptor
+choose 3
+J IC14_Ponius 50
+expect gold == 0
+expect item zenithar_whispers == 1
+
+# 3. Kaye: a stolen bowl, a haunted house, a witch, a staff, and a ghost's revenge.
+case: cult-3-shrine-sergeant
+cell: Ebonheart, Imperial Chapels
+DRESS
+GUILD Imperial Cult|2
+T kaye
+J IC0_Maran_token 5
+expect item maran amulet == 1
+B
+T kaye
+choose 1
+J IC15_Missing_Limeware 1
+go outdoors by -59413 26164 236
+T caryarel
+J IC15_Missing_Limeware 25
+B
+I misc_lw_bowl_chapel
+V Ebonheart, Imperial Chapels | kaye
+choose 3
+J IC15_Missing_Limeware 50
+B
+T kaye
+J IC16_Haunting 1
+go outdoors by -10070 17927 1326
+T nedhelas
+J IC16_Haunting 12
+expect item key_nedhelas == 1
+go Heleran Ancestral Tomb
+R Player->SetHealth 9000
+S ancestor_guardian_heler
+wait deaths ancestor_guardian_heler == 1 within 5
+go outdoors by -10070 17927 1326
+T nedhelas
+J IC16_Haunting 15
+V Ebonheart, Imperial Chapels | kaye
+choose 3
+J IC16_Haunting 50
+B
+T kaye
+J IC17_Witch 1
+go Asha-Ahhe Egg Mine
+K thelsa dral
+V Ebonheart, Imperial Chapels | kaye
+choose 3
+J IC17_Witch 50
+B
+T kaye
+J IC18_Silver_Staff 1
+B
+I silver staff of shaming
+T kaye
+choose 3
+J IC18_Silver_Staff 50
+B
+T kaye
+J IC19_Restless_Spirit 1
+V Hla Oad, Okur's House | okur
+J IC19_Restless_Spirit 10
+A four smugglers
+J IC19_Restless_Spirit 15
+go Yasamsi
+K dudley
+K larisus dergius
+K thervam drelas
+K ralos othrenim
+do Ash.Open ralos othrenim
+do Ash.Take julielle_aumines_amulet
+do Ash.Inventory
+V Hla Oad, Okur's House | okur
+J IC19_Restless_Spirit 40
+V Ebonheart, Imperial Chapels | kaye
+choose 3
+J IC19_Restless_Spirit 50
+
+# 4. Lalatia Varian, the Oracle: her tokens, and five relics seen in dreams.
+case: cult-4-oracle
+cell: Ebonheart, Imperial Chapels
+DRESS
+GUILD Imperial Cult|3
+T lalatia varian
+J IC0_Maran_token 5
+B
+T lalatia varian
+J IC0_Stendarr_token 5
+expect item stendarran belt == 1
+A Oracle's Quests
+choose 4
+choose 1
+J IC24_OracleQuest 1
+B
+T lalatia varian
+A Ring in Darkness
+J IC25_JonHawker 1
+expect item sc_divineintervention == 2
+V Ebonheart, Grand Council Chambers | llaalam dredil
+A Ring of the Wind
+J IC25_JonHawker 10
+go Nammu
+R Player->SetHealth 9000
+K galmis dren
+do Ash.Open galmis dren
+do Ash.Take ring_wind_unique
+do Ash.Inventory
+expect item ring_wind_unique == 1
+T jon hawker
+A Divine Intervention
+choose 1
+J IC25_JonHawker_free 5
+B
+V Ebonheart, Imperial Chapels | lalatia varian
+A Ring in Darkness
+choose 2
+J IC25_JonHawker 50
+B
+T lalatia varian
+J IC26_AmaNin 1
+V Ebonheart, Grand Council Chambers | llaalam dredil
+A Boots of the Apostle
+J IC26_AmaNin 10
+go Berandas, Underground
+R Player->SetHealth 9000
+T ama nin_disguisemara
+A Divine Intervention
+choose 1
+J IC26_AmaNin_free 5
+B
+I boots_apostle_unique
+V Ebonheart, Imperial Chapels | lalatia varian
+J IC26_AmaNin 60
+B
+T lalatia varian
+J IC27_Oracle 1
+go Rotheran, Arena
+R Player->SetHealth 9000
+T adusamsi assurnarairan
+J IC27_Oracle_A 10
+K llaren terano
+do Ash.Open llaren terano
+do Ash.Take adusamsi's_ring
+do Ash.Take claymore_iceblade_unique
+do Ash.Inventory
+T adusamsi assurnarairan
+J IC27_Oracle_A 45
+B
+V Ebonheart, Imperial Chapels | lalatia varian
+J IC27_Oracle 55
+B
+T lalatia varian
+J IC28_Urjorad 1
+go Ashalmimilkala, Shrine
+K carecalmo
+K meryaran
+V Ebonheart, Imperial Chapels | lalatia varian
+J IC28_Urjorad 55
+expect item gauntlet_of_glory_right == 1
+B
+T lalatia varian
+A Skull-Crusher
+choose 1
+choose 2
+choose 3
+J IC29_Crusher 1
+V Ebonheart, Grand Council Chambers | llaalam dredil
+A Halls of the Dead
+J IC29_Crusher 15
+B
+I warhammer_crusher_unique
+V Ebonheart, Imperial Chapels | lalatia varian
+J IC29_Crusher 50
+B
+# an old soldier on the way to Dagoth Ur, there once Vivec has sent the player on
+R "wulf"->Enable
+V Ghostgate, Tower of Dusk | wulf
+A Ghostgate
+choose 2
+choose 4
+J IC30_Imperial_veteran 1
+expect item lucky_coin == 1
+V Ebonheart, Imperial Chapels | lalatia varian
+A Wulf
+J IC30_Imperial_veteran 10

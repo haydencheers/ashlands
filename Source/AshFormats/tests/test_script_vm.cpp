@@ -327,6 +327,17 @@ TEST(script_vm_start_stop_script) {
     CHECK(!w.vm.startScript("no_such_script"));
 }
 
+// Nobody named: the started script is about whoever's script (or talk) starts it.
+TEST(script_vm_started_script_is_about_its_starter) {
+    World w;
+    w.lib.addSource("goesAway", "Begin goesAway\nDisable\nStopScript goesAway\nEnd\n");
+    RefHandle r = w.object("pilgrim", "leaves", "Begin leaves\nshort done\nif ( done == 0 )\n StartScript goesAway\n set done to 1\nendif\nEnd\n");
+    w.frame(r);
+    w.frame(r);
+    CHECK_EQ(w.host.calls.size(), size_t(1));
+    if (!w.host.calls.empty()) CHECK_STR(w.host.refId(RefHandle{w.host.calls[0].self}), "pilgrim");
+}
+
 // ---- Format strings ---------------------------------------------------------------------------
 
 TEST(script_format_strings) {

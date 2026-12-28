@@ -36,14 +36,16 @@ they have finished needs no hurry.
 | Line | Size | State |
 |---|---|---|
 | Fighters Guild (tests/cases/guild-fighters.txt; two quests played by the owner, a third begun) | M | done |
-| Mages Guild (guild-mages.txt) but for the Dwarves, the ceramic bowl and Trebonius' Telvanni | M | done |
-| Thieves Guild (guild-thieves.txt) but for the ring, the books and the goblet of the Bal Molagmer | M | done |
-| House Hlaalu, Redoran, Telvanni, with their strongholds | L each | open |
-| Temple and its pilgrimages; Imperial Cult; Imperial Legion | M each | open |
+| Mages Guild (guild-mages.txt) | M | done |
+| Thieves Guild (guild-thieves.txt) | M | done |
+| House Hlaalu, Redoran, Telvanni, with their strongholds (house-*.txt) | L each | done |
+| Temple and its pilgrimages; Imperial Cult; Imperial Legion (guild-temple, guild-imperial-cult, guild-legion.txt) | M each | done |
 | Morag Tong: joining, 16 writs, the Dark Brotherhood (guild-morag-tong.txt) but for most of the 27 Threads | M | done |
-| Vampires: catching it, three clans, the cure | M | open |
-| Daedric quests; the many small ones, by town | L | open |
-| Werewolf side of Bloodmoon; East Empire Company and Raven Rock | L | open |
+| Vampires: turning, three clans, others' errands, the cure (vampires.txt); a bite in a fight is not tested | M | done |
+| Daedric quests (daedric.txt); people on the road (roadside.txt) | L | done |
+| Small quests by town: eleven in towns.txt, the rest of `questcheck brief "MS_*"` | L | open |
+| East Empire Company and Raven Rock on Falco's side (raven-rock.txt) | L | done |
+| The same on Carnius' side; the werewolf side of Bloodmoon | L | open |
 
 Done when: every line has a case that reaches its last entry. Werewolf talk and rules (B-010, B-056) go with their line.
 

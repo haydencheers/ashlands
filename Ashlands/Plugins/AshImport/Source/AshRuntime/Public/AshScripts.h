@@ -112,6 +112,7 @@ private:
 	// it (enable, move, lock, give, set its variables) is waiting when the place is next built. Null if no such thing
 	// is placed anywhere.
 	UAshReferenceComponent* Offstage(const FString& BaseId);
+	UAshReferenceComponent* StandIn(const FString& Cell, int32 RefNum, const FString& BaseId, int32 Lock);  // for one reference that is not loaded
 	ash::script::Locals* LocalsOf(UAshReferenceComponent* R);
 	FString PlayerCellName() const;
 	void LogStats() const;

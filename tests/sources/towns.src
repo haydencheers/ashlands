@@ -1,0 +1,192 @@
+# Small quests of the towns and camps. Expected entries are the dialogue results and scripts in Morrowind.esm
+# (`questcheck brief "MS_*"`). Things that lie somewhere are given by the test where only the fetching is left out.
+
+case: town-gold-kanet
+cell: Vivec, Aurane Frernis: Apothecary
+DRESS
+T aurane frernis
+A gold kanet flower
+J MS_Gold_kanet_flower 1
+choose 2
+J MS_Gold_kanet_flower 5
+B
+I ingred_gold_kanet_unique 5
+T aurane frernis
+A gold kanet flower
+J MS_Gold_kanet_flower 100
+
+case: town-bounty-for-trerayna
+cell: Big Head's Shack
+DRESS
+Y 126838 -101472 2263 | mollimo of cloudrest
+J MS_Trerayna_bounty 1
+go outdoors by 123246 -104667 912
+K trerayna dalen
+Y 126838 -101472 2263 | mollimo of cloudrest
+J MS_Trerayna_bounty 50
+expect gold == 1000
+
+case: town-hentus-needs-pants
+cell: Big Head's Shack
+DRESS
+Y -84815 88050 -87 | hentus yansurnummu
+A pants
+J MS_HentusPants 10
+Y -87479 92127 1000 | hainab lasamsi | like
+A pants
+J MS_HentusPants 50
+Y -84815 88050 -87 | hentus yansurnummu
+A pants
+choose 1
+J MS_HentusPants 100
+expect item ingred_hackle-lo_leaf_01 == 3
+
+case: town-sad-sorcerer
+cell: Palansour
+DRESS
+T ingwold
+J MS_HatandSkirt 1
+B
+I p_levitation_s
+T ingwold
+choose 1
+J MS_HatandSkirt 50
+expect item fur_colovian_helm == 1
+
+case: town-fathers-amulet
+cell: Arenim Ancestral Tomb
+DRESS
+R Player->SetHealth 9000
+F satyana 120
+T satyana
+J MS_ArenimTomb 10
+A father's amulet
+choose 1
+J MS_ArenimTomb 50
+B
+I amulet_agustas_unique
+# she sees it on the player and speaks
+wait speaker == satyana within 15
+choose 1
+J MS_ArenimTomb 100
+
+case: town-rash-of-insults
+cell: Vivec, Office of the Watch
+DRESS
+T tarer braryn
+A Apologies
+J MS_Apologies 1
+choose 1
+J MS_Apologies 5
+expect item bk_aedra_tarer_unique == 1
+V Vivec, Guild of Mages | trebonius artorius
+A Apologies
+J MS_Apologies 10
+expect item p_cure_common_unique == 1
+V Vivec, Office of the Watch | tarer braryn
+A Apologies
+J MS_Apologies 100
+expect gold == 100
+
+case: town-white-guar
+cell: Big Head's Shack
+DRESS
+Y 94368 134363 843 | urshamusa rapli
+J MS_WhiteGuar 10
+A dreams and visions
+J MS_WhiteGuar 20
+choose 1
+J MS_WhiteGuar 30
+go outdoors by 79107 126169 965
+wait here guar_white_unique == 1 within 5
+F guar_white_unique 200
+wait journal MS_WhiteGuar == 50 within 10
+go outdoors by 70824 126374 964
+wait here ashamanu == 1 within 5
+expect dead ashamanu == 1
+F ashamanu 120
+wait journal MS_WhiteGuar >= 60 within 10
+do Ash.Open ashamanu
+do Ash.Take amulet of ashamanu (unique)
+do Ash.Inventory
+expect item amulet of ashamanu (unique) == 1
+Y 94368 134363 843 | urshamusa rapli
+A White Guar
+J MS_WhiteGuar 70
+A Amulet of Ashamanu
+J MS_WhiteGuar 80
+
+case: town-silver-bowl
+cell: Ulummusa
+DRESS
+do Ash.Use misc_beluelle_silver_bowl
+wait journal MS_Piernette == 1 within 5
+wait item misc_beluelle_silver_bowl == 1 within 5
+V Pelagiad, Fort Pelagiad | ygfa
+A Beluelle's silver bowl
+J MS_Piernette 10
+V Piernette's Farmhouse | piernette beluelle
+A missing silver bowl
+choose 1
+choose 3
+J MS_Piernette 100
+
+case: town-vodunius-nuccius
+cell: Big Head's Shack
+DRESS
+I gold_001 100
+Y -8604 -70205 831 | darvame hleran
+A Vodunius Nuccius
+J MS_Nuccius 1
+Y -11178 -70689 262 | vodunius nuccius
+A Vodunius Nuccius
+choose 1
+J MS_Nuccius 100
+expect item nuccius_ring == 1
+
+case: town-hannat
+cell: Ald-ruhn, Ald Skar Inn
+DRESS
+# his father speaks of the Ashlanders in the main quest, and of the son who went to them
+R Journal A1_11_ZainsubaniInformant 31
+T hassour zainsubani
+A Ashlanders
+J A1_11_ZainsubaniInformant 50
+go Mamaea, Sanctum of Black Hope
+R Player->SetHealth 9000
+F hannat zainsubani 120
+T hannat zainsubani
+A armed escort
+choose 1
+J MS_Hannat 1
+go Big Head's Shack
+wait journal MS_Hannat >= 50 within 20
+wait speaker == hannat zainsubani within 5
+J MS_Hannat 60
+V Ald-ruhn, Ald Skar Inn | hassour zainsubani
+A Hannat Zainsubani
+expect item ring of knuckle luck == 1
+
+case: town-umbra
+cell: Suran, Desele's House of Earthly Delights
+DRESS
+T helviane desele
+# she speaks of him now and then
+A latest rumors
+go outdoors by 61359 -51880 2815
+R Player->SetHealth 9000
+F umbra 150
+T umbra
+A name is unimportant
+J MS_Umbra 20
+A die like a warrior
+J MS_Umbra 30
+choose 1
+J MS_Umbra 40
+B
+wait fighting umbra == 1 within 5
+K umbra
+do Ash.Open umbra
+do Ash.Take longsword_umbra_unique
+do Ash.Inventory
+expect item longsword_umbra_unique == 1

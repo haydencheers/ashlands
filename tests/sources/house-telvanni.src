@@ -1,0 +1,462 @@
+# Great House Telvanni, by who gives the work, each quest done as a player does it. Expected entries are the dialogue results and scripts
+# in Morrowind.esm (`questcheck brief "HT_*"`). Things that lie or are sold somewhere are given by the test where only the fetching is left out.
+
+# 1. The Mouths in the council house: joining, and the chores of four councillors.
+case: telvanni-1-mouths
+cell: Sadrith Mora, Telvanni Council House
+DRESS
+T raven omayn
+D raven omayn
+A join House Telvanni
+choose 2
+choose 1
+expect rank Telvanni == 0
+A muck
+J HT_Muck 10
+B
+I ingred_muck_01 5
+T raven omayn
+A muck
+choose 1
+J HT_Muck 100
+choose 4
+A Black Jinx
+J HT_BlackJinx 10
+go Sadrith Mora, Morag Tong Guild
+R Player->SetHealth 9000
+T alven salas
+D alven salas
+A Black Jinx
+choose 1
+B
+wait fighting alven salas == 1 within 5
+K alven salas
+do Ash.Open alven salas
+do Ash.Take ring_blackjinx_uniq
+do Ash.Inventory
+V Sadrith Mora, Telvanni Council House | raven omayn
+A Black Jinx
+choose 1
+J HT_BlackJinx 100
+B
+T arara uvulas
+D arara uvulas
+A Sload Soap
+J HT_SloadSoap 10
+expect gold == 500
+B
+I ingred_sload_soap_01 5
+T arara uvulas
+A Sload Soap
+choose 1
+J HT_SloadSoap 100
+A Staff of the Silver Dawn
+J HT_SilverDawn 10
+V Sadrith Mora, Wolverine Hall: Mage's Guild | arielle phiencel
+A Staff of the Silver Dawn
+choose 1
+J HT_SilverDawn 50
+V Sadrith Mora, Telvanni Council House | arara uvulas
+A Staff of the Silver Dawn
+choose 1
+J HT_SilverDawn 100
+choose 3
+expect knows blind == 1
+expect item glass jinkblade == 1
+
+# 2. Felisa Ulessen and Therana; Galos Mathendis and Aryon.
+case: telvanni-2-mouths
+cell: Sadrith Mora, Telvanni Council House
+DRESS
+GUILD Telvanni|1
+T felisa ulessen
+D felisa ulessen
+A new clothes
+J HT_TheranaClothes 10
+expect item therana's skirt == 1
+go Tel Branora, Upper Tower: Therana's Chamber
+R Player->SetHealth 9000
+T ra'zahr
+D ra'zahr
+A new clothes
+choose 1
+J HT_TheranaClothes 72
+V Sadrith Mora, Telvanni Council House | felisa ulessen
+A new clothes
+J HT_TheranaClothes 100
+choose 3
+expect knows mark == 1
+A slave rebellion
+J HT_SlaveRebellion 10
+go Abebaal Egg Mine
+R Player->SetHealth 9000
+T eleedal_lei
+A slave rebellion
+choose 1
+choose 3
+choose 4
+J HT_SlaveRebellion 15
+B
+I key_abebaalslaves_01
+T eleedal_lei
+A go free
+choose 1
+J HT_SlaveRebellion 50
+expect global freedslavescounter == 10
+V Sadrith Mora, Telvanni Council House | felisa ulessen
+A slave rebellion
+J HT_SlaveRebellion 110
+B
+T galos mathendis
+D galos mathendis
+A coded message
+J HT_FyrMessage 10
+expect item bk_messagefrommasteraryon == 1
+V Tower of Tel Fyr, Hall of Fyr | divayth fyr
+A coded message
+choose 3
+choose 1
+J HT_FyrMessage 50
+V Sadrith Mora, Telvanni Council House | galos mathendis
+A coded message
+choose 1
+J HT_FyrMessage 100
+A Cure Blight
+J HT_CureBlight 10
+V Sadrith Mora, Pierlette Rostorard: Apothecary | pierlette rostorard | like
+A Cure Blight
+J HT_CureBlight 40
+expect item p_cure_blight_s >= 3
+V Tel Vos, Services Tower | andil
+A Cure Blight
+choose 1
+J HT_CureBlight 50
+V Sadrith Mora, Telvanni Council House | galos mathendis
+A Cure Blight
+J HT_CureBlight 100
+A Daedra Skin
+J HT_DaedraSkin 10
+B
+I ingred_daedra_skin_01
+V Tel Vos, Aryon's Chambers | aryon
+A Daedra Skin
+choose 1
+J HT_DaedraSkin 100
+
+# 3. Mallam Ryon for Gothren, and what Baladas Demnevanni, Neloth, Dratha and Therana want for themselves.
+case: telvanni-3-councillors
+cell: Sadrith Mora, Telvanni Council House
+DRESS
+GUILD Telvanni|2
+T mallam ryon
+D mallam ryon
+A chores
+J HT_SpyBaladas 1
+A three questions
+J HT_SpyBaladas 10
+V Gnisis, Arvs-Drelen | baladas demnevanni | like
+A Disappearance of the Dwarves
+choose 1
+J HT_SpyBaladas 51
+A Dwemer artifacts
+J HT_SpyBaladas 61
+A Dwemer language
+J HT_SpyBaladas 71
+V Sadrith Mora, Telvanni Council House | mallam ryon
+A three questions
+J HT_SpyBaladas 100
+A Nchuleft
+J HT_NchuleftKey 10
+B
+I misc_dwrv_artifact40
+T mallam ryon
+A Nchuleft
+choose 1
+J HT_NchuleftKey 100
+expect item cephalopod_helm_htnk == 1
+V Sadrith Mora, Tel Naga Upper Tower | neloth | like
+A Drake's Pride
+J HT_DrakePride 10
+B
+I exquisite_robe_drake's pride
+T neloth
+A Drake's Pride
+choose 1
+J HT_DrakePride 100
+V Tel Mora, Upper Tower | dratha | like
+A Flesh Made Whole
+J HT_FleshAmulet 10
+B
+I amuletfleshmadewhole_uniq
+T dratha
+A Flesh Made Whole
+choose 1
+J HT_FleshAmulet 100
+V Tel Branora, Upper Tower: Therana's Chamber | therana | like
+A Ash Yams
+J HT_AurielBow 10
+B
+I ebony_bow_auriel
+T therana
+A Ash Yams
+choose 3
+choose 1
+J HT_AurielBow 100
+expect item daedric_cuirass_htab == 1
+
+# 4. Aryon as patron: Baladas for the Council, three Dwemer books and a ring.
+case: telvanni-4-baladas
+cell: Tel Vos, Aryon's Chambers
+DRESS
+GUILD Telvanni|3
+T aryon
+D aryon
+A join the Council
+J HT_BaladasAlly 10
+V Gnisis, Arvs-Drelen | baladas demnevanni | like
+A join the Council
+J HT_BaladasAlly 30
+A Antecedents of Dwemer Law
+J HT_DwemerLaw 5
+B
+I Gold_001 300
+V Ald-ruhn, Arobar Manor Entrance | ethes evos | like
+A Antecedents of Dwemer Law
+choose 1
+J HT_DwemerLaw 50
+B
+I bk_chroniclesnchuleft
+I bk_nchunaksfireandfaith
+V Gnisis, Arvs-Drelen | baladas demnevanni
+A Antecedents of Dwemer Law
+choose 1
+J HT_DwemerLaw 100
+A Chronicles of Nchuleft
+choose 1
+J HT_ChroniclesNchuleft 100
+A Fire and Faith
+choose 1
+J HT_FireAndFaith 100
+expect item ondusi's key == 1
+A join the Council
+J HT_BaladasAlly 50
+A Dahrk Mezalf
+J HT_DahrkMezalf 10
+go Bthungthumz
+R Player->SetHealth 9000
+K dahrk mezalf
+do Ash.Open dahrk mezalf
+do Ash.Take ring_dahrkmezalf_uniq
+do Ash.Inventory
+expect item ring_dahrkmezalf_uniq == 1
+V Gnisis, Arvs-Drelen | baladas demnevanni
+A Dahrk Mezalf
+choose 1
+J HT_DahrkMezalf 100
+V Tel Vos, Aryon's Chambers | aryon
+let rank = rank Telvanni
+A join the Council
+J HT_BaladasAlly 100
+expect rank Telvanni == $rank + 1
+expect item silver staff of peace == 1
+
+# 5. Aryon's lessons and errands, a Mouth of one's own, and the two rival strongholds.
+case: telvanni-5-aryon
+cell: Tel Vos, Aryon's Chambers
+DRESS
+GUILD Telvanni|5
+R Journal HT_BaladasAlly 100
+I silver staff of peace
+T aryon
+D aryon
+A Mudan-Mul Egg Mine
+J HT_MineCure 10
+choose 1
+J HT_MineCure 20
+expect knows cure_blight_target == 1
+go Mudan-Mul Egg Mine
+R @kwama queen_mudan: Cast "cure_blight_target" "kwama queen_mudan"
+wait journal HT_MineCure == 70 within 10
+V Tel Vos, Aryon's Chambers | aryon
+A Mudan-Mul Egg Mine
+J HT_MineCure 100
+A wizard spells
+J HT_WizardSpells 10
+B
+R Player->AddSpell "recall"
+R Player->AddSpell "levitate"
+R Player->AddSpell "fireball"
+T aryon
+pause 1
+A wizard spells
+J HT_WizardSpells 100
+A Odirniran
+J HT_Odirniran 10
+go Odirniran, Tower
+R Player->SetHealth 9000
+T milyn faram
+A Odirniran
+J HT_Odirniran 30
+go Odirniran
+K remasa othril
+V Odirniran, Tower | milyn faram
+A Odirniran
+J HT_Odirniran 50
+# his scrolls cannot be had: a well-known mistake of the original's data, where the answer to come first is always "go away"
+choose 2
+J HT_Odirniran 50
+V Tel Vos, Aryon's Chambers | aryon
+A Odirniran
+J HT_Odirniran 100
+A Mages Guild monopoly
+J HT_Monopoly 10
+V Ald-ruhn, Morvayn Quarters | brara morvayn | like
+A appeal to fairness
+J HT_Monopoly 31
+V Ald-ruhn, Arobar Manor Bedrooms | miner arobar | like
+A appeal to fairness
+J HT_Monopoly 32
+V Ald-ruhn, Llethri Private Quarters | garisa llethri | like
+A appeal to fairness
+J HT_Monopoly 33
+V Tel Vos, Aryon's Chambers | aryon
+pause 1
+expect global monopolyvotes == 3
+A Mages Guild monopoly
+J HT_Monopoly 100
+A Shishi
+J HT_Shishi 10
+go Shishi
+K brerama selas
+T faves andas
+A Shishi
+J HT_Shishi 50
+V Tel Vos, Aryon's Chambers | aryon
+A Shishi
+J HT_Shishi 100
+A Mouth
+J HT_RecruitEddie 10
+V Balmora, Fast Eddie's House | edd theman
+A Mouth
+choose 3
+choose 1
+J HT_RecruitEddie 50
+V Tel Vos, Aryon's Chambers | aryon
+let rank = rank Telvanni
+A Mouth
+J HT_RecruitEddie 100
+expect rank Telvanni == $rank + 1
+B
+X HT_AttackRethan | aryon | Tel Vos, Aryon's Chambers | Raynasa Rethan | 10 | raynasa rethan | Rethan Manor | 100
+X HT_AttackIndarys | aryon | Tel Vos, Aryon's Chambers | Banden Indarys | 10 | banden indarys | Indarys Manor | 100
+# his Mouth now stands in the council house, and fetches things
+V Sadrith Mora, Telvanni Council House | edd theman
+A Amulet of Unity
+J HT_EddieAmulet 10
+B
+I p_invisibility_s 5
+T edd theman
+A Amulet of Unity
+choose 1
+J HT_EddieAmulet 50
+go Sadrith Mora, Wolverine Hall: Mage's Guild
+REST 6
+wait journal HT_EddieAmulet == 70 within 10
+V Sadrith Mora, Telvanni Council House | edd theman
+A Amulet of Unity
+J HT_EddieAmulet 100
+expect item amulet_unity_uniq == 1
+A Ring of Equity
+J HT_EddieRing 10
+B
+I key_nelothtelnaga
+T edd theman
+A Ring of Equity
+choose 1
+J HT_EddieRing 50
+go Sadrith Mora, Wolverine Hall: Mage's Guild
+REST 6
+wait journal HT_EddieRing == 70 within 10
+V Sadrith Mora, Telvanni Council House | edd theman
+A Ring of Equity
+J HT_EddieRing 100
+expect item ring_equity_uniq == 1
+
+# 6. Gothren toppled.
+case: telvanni-6-archmagister
+cell: Tel Vos, Aryon's Chambers
+DRESS
+GUILD Telvanni|6
+T aryon
+D aryon
+A Magister
+choose 2
+J HT_Archmagister 10
+expect rank Telvanni == 8
+go Tel Aruhn, Upper Tower
+K gothren
+V Tel Vos, Aryon's Chambers | aryon
+A Magister
+expect rank Telvanni == 9
+A Magister
+J HT_Archmagister 100
+
+# 7. The stronghold on Uvirith's Grave: souls, papers, plans and the book of Animunculi.
+case: telvanni-7-stronghold
+cell: Sadrith Mora, Telvanni Council House, Hermitage
+DRESS
+GUILD Telvanni|7
+T llunela hleran
+D llunela hleran
+A stronghold
+J HT_Stronghold 10
+A strong souls
+J HT_Stronghold 20
+V Ebonheart, Grand Council Chambers | vedam dren
+A construction contract
+choose 1
+B
+R Player->AddSoulGem "golden saint" "misc_soulgem_grand"
+R Player->AddSoulGem "winged twilight" "misc_soulgem_grand"
+V Sadrith Mora, Telvanni Council House, Hermitage | llunela hleran
+pause 1
+A stronghold
+choose 1
+J HT_Stronghold 50
+REST 5
+wait journal HT_Stronghold == 55 within 10
+T llunela hleran
+A stronghold
+J HT_Stronghold 60
+go outdoors by 85770 11252 1896
+R Player->SetHealth 9000
+T gashnakh gra-mughol
+J HT_Stronghold 70
+V Sadrith Mora, Telvanni Council House, Hermitage | llunela hleran
+A stronghold
+J HT_Stronghold 90
+REST 5
+wait journal HT_Stronghold == 100 within 10
+T llunela hleran
+A stronghold
+J HT_Stronghold 110
+B
+I misc_dwrv_artifact70
+I Gold_001 5000
+T llunela hleran
+A stronghold
+choose 3
+J HT_Stronghold 170
+REST 5
+wait journal HT_Stronghold == 200 within 10
+T llunela hleran
+A Dwemer Animunculi
+J HT_Stronghold 210
+B
+I bk_secretsdwemeranimunculi
+T llunela hleran
+A Dwemer Animunculi
+choose 1
+J HT_Stronghold 270
+REST 5
+wait journal HT_Stronghold == 300 within 10

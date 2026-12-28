@@ -145,6 +145,9 @@ expect journal A1_6_AddhiranirrInformant == 45
 # 4b. Huleeya: he has to be led to the bookshop, through the canal quarter and three thugs.
 case: main-4-huleeya
 cell: Vivec, Black Shalk Cornerclub
+# dressed: he will not call names to somebody who has nothing on
+run Player->AddItem common_shirt_01 1
+do Ash.UseItem common_shirt_01
 run Journal A1_V_VivecInformants 1
 do Ash.Talk huleeya
 wait speaker == huleeya within 5

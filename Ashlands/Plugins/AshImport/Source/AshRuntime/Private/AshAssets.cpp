@@ -1,4 +1,5 @@
 #include "AshAssets.h"
+#include "AshLook.h"
 #include "AshCells.h"
 #include "AshSave.h"
 #include "AshSkeletonAnim.h"
@@ -96,6 +97,7 @@ UAshAssetSubsystem* UAshAssetSubsystem::Get(const UObject* WorldContext)
 void UAshAssetSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	AshLook::Refresh();  // before the first place is built
 	// Collision cooked from the player's files stays in memory: never fetch it from or store it in the on-disk derived
 	// data cache (docs/architecture.md §3).
 	if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("p.BodySetupSkipDDCThreshold"))) V->Set(MAX_int32, ECVF_SetByCode);

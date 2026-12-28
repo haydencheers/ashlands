@@ -1,4 +1,5 @@
 #include "AshCells.h"
+#include "AshLook.h"
 #include "Containers/Ticker.h"
 #include "AshWorld.h"
 #include "EngineUtils.h"
@@ -18,6 +19,7 @@
 #include "AshVoice.h"
 
 #include "Components/AudioComponent.h"
+#include "Components/DirectionalLightComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
@@ -50,21 +52,23 @@ DEFINE_LOG_CATEGORY_STATIC(LogAshCells, Log, All);
 namespace
 {
 // Lamps that flicker or pulse (LHDT flags 0x8 flicker, 0x40 slow flicker, 0x80 pulse, 0x100 slow pulse).
-void CellsFlicker(UPointLightComponent* Light, uint32 Flags)
+// Also dresses it for the look in force, again whenever that changes.
+void CellsFlicker(UPointLightComponent* Light, uint32 Flags, float Full, bool bOpenAir)
 {
+	AshLook::DressLamp(Light, Full, bOpenAir);
 	const bool bFlicker = (Flags & (0x8 | 0x40)) != 0, bPulse = (Flags & (0x80 | 0x100)) != 0;
-	if (!bFlicker && !bPulse) return;
 	const float Speed = (Flags & (0x40 | 0x100)) ? 0.4f : 1.f;
-	const float Full = Light->Intensity;
 	float Time = FMath::FRand() * 10.f;
 	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
-		[Weak = TWeakObjectPtr<UPointLightComponent>(Light), bFlicker, Speed, Full, Time](float DeltaTime) mutable
+		[Weak = TWeakObjectPtr<UPointLightComponent>(Light), bFlicker, bPulse, bOpenAir, Speed, Full, Time, Look = AshLook::Version()](float DeltaTime) mutable
 		{
 			UPointLightComponent* L = Weak.Get();
 			if (!L) return false;
+			if (Look != AshLook::Version()) { Look = AshLook::Version(); AshLook::DressLamp(L, Full, bOpenAir); }
+			if (!bFlicker && !bPulse) return true;
 			Time += DeltaTime * Speed;
 			const float Wave = bFlicker ? FMath::PerlinNoise1D(Time * 9.f) * 0.3f : FMath::Sin(Time * 3.f) * 0.25f;
-			L->SetIntensity(Full * (1.f + Wave));
+			L->SetIntensity(Full * AshLook::LampScale(bOpenAir) * (1.f + Wave));
 			return true;
 		}), 0.05f);
 }
@@ -479,10 +483,11 @@ void FAshCellBuilder::BuildInteriorEnvironment(UWorld* World, const ash::esm::Me
 	SC->RecaptureSky();
 
 	// "Sunlight": the original lights interiors with an unshadowed directional light of this colour (I).
+	ULightComponent* RoomSun = nullptr;
 	if (Sunlight.GetLuminance() > 0.001f)
 	{
 		ADirectionalLight* Sun = Cast<ADirectionalLight>(SpawnAt(World, ADirectionalLight::StaticClass(), FTransform(FRotator(-60.f, 45.f, 0.f))));
-		ULightComponent* L = Sun->GetLightComponent();
+		ULightComponent* L = RoomSun = Sun->GetLightComponent();
 		L->SetMobility(EComponentMobility::Movable);
 		L->SetLightColor(Sunlight);
 		L->SetIntensity(kCellsSunlightLux);
@@ -505,6 +510,17 @@ void FAshCellBuilder::BuildInteriorEnvironment(UWorld* World, const ash::esm::Me
 	P.AutoExposureApplyPhysicalCameraExposure = false;
 	P.bOverride_AutoExposureBias = true;
 	P.AutoExposureBias = kCellsExposureBias;
+	// The look in force, now and whenever it changes.
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
+		[Weak = TWeakObjectPtr<APostProcessVolume>(PP), Even = TWeakObjectPtr<USkyLightComponent>(SC), ClassicEven = SC->Intensity,
+			RoomSun = TWeakObjectPtr<UDirectionalLightComponent>(Cast<UDirectionalLightComponent>(RoomSun)), Look = 0](float) mutable
+		{
+			if (!Weak.IsValid()) return false;
+			if (Look == AshLook::Version()) return true;
+			Look = AshLook::Version();
+			AshLook::DressRoom(Even.Get(), ClassicEven, RoomSun.Get(), kCellsSunlightLux, Weak->Settings, kCellsExposureBias);
+			return true;
+		}));
 
 	// Water (flag 0x2): a plane over the area the references cover, 20 m margin. Tagged "AshWater": the asset
 	// subsystem gives it the water material, and the player swims below it.
@@ -592,10 +608,8 @@ void FAshCellBuilder::PlaceRefs(UWorld* World, const ash::esm::MergedCell& Cell,
 			C->bUseInverseSquaredFalloff = false;
 			C->SetLightFalloffExponent(kCellsLightFalloff);
 			C->SetIntensityUnits(ELightUnits::Unitless);
-			C->SetIntensity(kCellsLightBrightness * (bOpenAir ? 2.f : 1.f));
-			C->SetCastShadows(false);
 			C->SetVisibility(!(LD.flags & kCellsLightOffByDefault));
-			CellsFlicker(C, LD.flags);
+			CellsFlicker(C, LD.flags, kCellsLightBrightness * (bOpenAir ? 2.f : 1.f), bOpenAir);
 			if (!Base->sound.empty() && !(LD.flags & kCellsLightOffByDefault)) AddLoopSound(Light, Db, Base->sound);
 			AddReference(Light, Ref, *Base, CellName);
 			Out.Add(Light);

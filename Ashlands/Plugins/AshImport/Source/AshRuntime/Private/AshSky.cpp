@@ -1,4 +1,6 @@
 #include "AshSky.h"
+#include "AshLook.h"
+#include "Components/SkyAtmosphereComponent.h"
 #include "AshScripts.h"
 #include "AshReference.h"
 
@@ -420,9 +422,12 @@ static FVector ArcDirection(float Phase, float MaxElevationDeg)
 void AAshSky::Apply(float Hour)
 {
 	const float DayLen = SunsetHour - SunriseHour;
+	const AshLook::FAir Air = AshLook::Air();
+	const bool bNewLook = LookSeen != AshLook::Version();
+	LookSeen = AshLook::Version();
 	// Sun phase runs a little past the horizon so it sinks below it rather than stopping on it.
 	const float SunPhase = (Hour - SunriseHour) / DayLen;
-	const FVector SunDir = ArcDirection(SunPhase, MaxSunElevation);
+	const FVector SunDir = ArcDirection(SunPhase, Air.bShafts ? Air.SunElevation : MaxSunElevation);
 	// Moon: the opposite arc, rising at sunset.
 	float MoonHour = Hour - SunsetHour;
 	if (MoonHour < 0.f) MoonHour += 24.f;
@@ -454,15 +459,30 @@ void AAshSky::Apply(float Hour)
 	if (AExponentialHeightFog* F = Cast<AExponentialHeightFog>(Fog))
 	{
 		UExponentialHeightFogComponent* FC = F->GetComponent();
-		FC->SetFogDensity(FMath::Lerp(A.Fog, B.Fog, Blend));
+		FC->SetFogDensity(FMath::Lerp(A.Fog, B.Fog, Blend) * Air.Fog);
 		const float Light = FMath::Lerp(0.08f, 1.f, FMath::SmoothStep(-0.35f, 0.1f, float(SunDir.Z)));  // fog darkens at night
+		if (bNewLook)
+		{
+			FC->SetVolumetricFog(Air.bShafts);
+			FC->SetVolumetricFogDistance(9000.f);
+			FC->SetVolumetricFogScatteringDistribution(0.5f);
+			FExponentialHeightFogData Low;  // the mist lies at the height of the water
+			Low.FogDensity = Air.Mist;
+			Low.FogHeightFalloff = 0.6f;
+			Low.FogHeightOffset = 0.f;
+			FC->SetSecondFogData(Low);
+			for (TActorIterator<ASkyAtmosphere> It(GetWorld()); It; ++It)
+				if (USkyAtmosphereComponent* Sky = It->GetComponent())
+					Sky->SetMieScatteringScale(GetDefault<USkyAtmosphereComponent>()->MieScatteringScale * Air.Haze);
+		}
 		FC->SetFogInscatteringColor(FLinearColor::LerpUsingHSV(A.FogColor, B.FogColor, Blend) * Light);
 	}
 
 	if (ADirectionalLight* S = Cast<ADirectionalLight>(Sun))
 	{
 		S->SetActorRotation((-SunDir).Rotation());
-		S->GetComponent()->SetIntensity(SunLux * SunUp * WSun + Flash * (1.f - SunUp));
+		S->GetComponent()->SetIntensity(SunLux * Air.Sun * SunUp * WSun + Flash * (1.f - SunUp));
+		if (bNewLook) S->GetComponent()->SetLightColor(Air.SunColour);
 		S->GetComponent()->SetVisibility(SunUp > 0.001f || Flash > 0.f);
 	}
 	if (ADirectionalLight* M = Cast<ADirectionalLight>(Moon))
@@ -473,17 +493,18 @@ void AAshSky::Apply(float Hour)
 	}
 	if (APostProcessVolume* PP = Cast<APostProcessVolume>(PostProcess))
 	{
+		if (bNewLook) AshLook::DressPicture(PP->Settings);
 		PP->Settings.bOverride_AutoExposureBias = true;
 		// Exposure follows a wider twilight band than the sun light, so dusk keeps the sky glow before the moon rises.
 		const float Twilight = FMath::SmoothStep(-0.35f, 0.1f, float(SunDir.Z));
-		PP->Settings.AutoExposureBias = FMath::Lerp(NightExposureBias, 0.f, Twilight) + WExposure;
+		PP->Settings.AutoExposureBias = FMath::Lerp(NightExposureBias, 0.f, Twilight) + WExposure + Air.Exposure;
 	}
 	if (ASkyLight* SL = Cast<ASkyLight>(SkyLight))
 	{
 		USkyLightComponent* C = SL->GetLightComponent();
 		// Twilight band, as for exposure: the sky still lights the ground for a while after sunset.
 		const float Twilight = FMath::SmoothStep(-0.35f, 0.1f, float(SunDir.Z));
-		C->SetIntensity(FMath::Lerp(NightSkyIntensity, DaySkyIntensity, Twilight) * (1.f + 1.5f * (Twilight - SunUp)) * WSky);
+		C->SetIntensity(FMath::Lerp(NightSkyIntensity, DaySkyIntensity, Twilight) * (1.f + 1.5f * (Twilight - SunUp)) * WSky * Air.Sky);
 		LastSkyLight = Twilight;
 		// Real-time capture follows the atmosphere; nudge a recapture when the hour moves on noticeably.
 		if (FMath::Abs(Hour - LastCaptureHour) > 0.1f)

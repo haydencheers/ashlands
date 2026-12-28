@@ -38,14 +38,16 @@ expect bounty == 0
 until bounty > 0 do face tolvise othralen then Ash.Attack 0.3 every 1.2 within 15
 expect bounty == 40
 
-# The blow comes from a console command; how a blow of the player's own is reported is assault-seen.
+# In the open, with a guard looking on. The blow comes from a console command; how a blow of the player's own is reported is assault-seen.
 case: murder-seen
 tags: quick
-cell: Seyda Neen, Arrille's Tradehouse
+cell: Vivec, Arena Pit
 expect bounty == 0
-run PlaceAtPC "imperial guard" 1 150 1
+run PlaceAtPC "tolvise othralen" 1 150 0
+run PlaceAtPC "imperial guard" 1 200 1
+wait here tolvise othralen == 1 within 3
 wait here imperial guard == 1 within 3
-do Ash.Face tolvise othralen 120
+face tolvise othralen
 pause 0.5
 do Ash.Hurt tolvise othralen 999
 wait dead tolvise othralen == 1 within 5

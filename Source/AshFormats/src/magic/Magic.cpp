@@ -83,7 +83,7 @@ int32_t baseCost(const esm::WorldDatabase& db, const esm::SpellData& spell) {
     for (const esm::MagicEffect& e : spell.effects) {
         if (e.effect < 0 || size_t(e.effect) >= db.magicEffects().size()) continue;
         const float base = db.magicEffects()[size_t(e.effect)].baseCost;
-        float x = base * (float(e.magnitudeMin + e.magnitudeMax) * float(e.duration + 1) + float(e.area)) / 40.f;
+        float x = base * (float(e.magnitudeMin + e.magnitudeMax) * float(std::max(1, int32_t(e.duration))) + float(e.area)) / 40.f;
         if (e.range == kRangeTarget) x *= 1.5f;
         cost += x;
     }

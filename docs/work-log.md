@@ -87,3 +87,12 @@ The first entries were written the same morning, some hours after the work, from
 - **Sources:** public descriptions of glTF and DDS from general knowledge; Unreal's own source for how its textures and meshes are built.
 - **Checked:** format tests; the trial pack in Seyda Neen, pictures of the same places before and after; a pack of plain domes, to see that relief
   bulges and does not sink. Not checked: other regions, interiors, frame rate, packs of several authors in the game.
+
+### Regression test suite, and spell costs
+- **What:** `tools/regress.ps1` runs 36 cases inside the game besides the format tests and scenarios (docs/testing.md); `-Quick` is for every
+  change. Built by a helper agent, reviewed by the lead. It found D95 to D99; the lead fixed D95 (spell costs).
+- **Why, decided:** the owner asked for a regression suite. Areas and order are the lead's.
+- **Sources:** no websites. The spell cost rule had no recorded source; it is now confirmed by the costs stored in the game's data. The
+  amounts healed by resting are general knowledge, one of them matching a setting in the data.
+- **Checked:** the helper proved 33 of 36 cases able to fail by breaking the game on purpose. Two known failures remain (D96, D97).
+  Not covered: look, sound, feel, and the gaps listed in docs/testing.md.

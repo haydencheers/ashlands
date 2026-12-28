@@ -79,7 +79,8 @@ knowledge. They were not checked against any page or any other implementation.
   recorded.** The code comment is therefore too generous if read as "our own".
 - **Automatic spell cost** (`baseCost` in `Magic.cpp`, since `9ebcdb1`). It uses the base cost from the data, plus fixed
   numbers (a divisor and an extra factor for ranged spells). It also looks like the commonly published formula.
-  **Source not recorded.**
+  Where it came from was not recorded. Since 28 December it is confirmed by the data: it gives the stored cost of all 715
+  calculated spells (`magic_calculated_costs_match_every_record`).
 - **Armour coverage and rating** (spec/rules.md §3). Some values are settings and are named. The weights for each body
   part are only marked inferred.
 - **Attribute steps on level-up.** The first version (`aca0232`) read the game settings `iLevelUp01Mult` to

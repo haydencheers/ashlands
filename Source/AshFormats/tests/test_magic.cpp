@@ -70,3 +70,21 @@ TEST(magic_masters_effects_and_costs) {
         CHECK(!describe(s->effects.at(0)).empty());
     }
 }
+
+// Calculated spells carry their cost in the data, so it is the reference for the rule.
+TEST(magic_calculated_costs_match_every_record) {
+    REQUIRE_DATA();
+    ash::esm::WorldDatabase db;
+    std::string err;
+    for (const char* f : {"/Morrowind.esm", "/Tribunal.esm", "/Bloodmoon.esm"}) CHECK(db.addFile(ashtest::dataDir() + f, err));
+    int seen = 0, off = 0;
+    for (const auto& [id, s] : db.spells()) {
+        if (!(s.flags & 0x1) || s.type != kSpell || s.cost <= 0) continue;
+        ++seen;
+        if (baseCost(db, s) != s.cost && ++off <= 8)
+            std::printf("  %s: record %d, ours %d\n", s.id.c_str(), int(s.cost), int(baseCost(db, s)));
+    }
+    std::printf("  %d calculated spells, %d off\n", seen, off);
+    CHECK(seen > 500);
+    CHECK_EQ(off, 0);
+}

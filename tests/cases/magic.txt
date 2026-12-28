@@ -34,8 +34,6 @@ hold magicka > $before - 7 for 2
 case: calculated-spell-cost
 tags: quick
 cell: Seyda Neen, Fargoth's House
-known: calculated spells cost too much: duration + 1 is used; all 708 calculated records in the data fit the duration alone
-known-at: magicka >= .* \| 9$
 do Ash.Learn hearth heal
 expect skill restoration == 5
 let before = magicka

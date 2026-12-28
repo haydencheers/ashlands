@@ -380,7 +380,9 @@ void AAshSky::UpdatePrecipitation(float DeltaTime)
 		else if (FVector::DistSquared2D(P, Cam) > R * R * 1.3f || P.Z > Cam.Z + Top + 200.f) Respawn(I, true);
 		FVector Shown = P;
 		if (Sway > 0.f) Shown.X += Sway * FMath::Sin(float(Now) * 1.3f + I);
-		T[I] = FTransform(FQuat::Identity, Shown, L.Scale);
+		// A drop right before the eye would be a white bar across the picture.
+		const bool bInEye = FVector::DistSquared2D(Shown, Cam) < FMath::Square(100.f);
+		T[I] = FTransform(FQuat::Identity, Shown, bInEye ? FVector::ZeroVector : L.Scale);
 	}
 	if (Precip->GetInstanceCount() != Count)
 	{

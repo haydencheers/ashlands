@@ -21,7 +21,7 @@ State: *done*, *next*, *open*, *owner* (waits for a decision).
 | Magic menu and character sheet | D123, B-053 | M | done |
 | Ask before saving over, New game and Quit; say when a load fails; saves offered at death; delete a save | B-002 | S | next |
 | Hours that pass (rest, wait, travel, training, jail) run magic too | B-003 | S | open |
-| A load forgets nothing: magic on others, moved things, deaths a quest waits for, weather set from afar, orders to people elsewhere | B-004, B-005, B-006, B-009, B-014 | S each | open |
+| A load forgets nothing: how badly a disease weakens (D127), magic on others, moved things, deaths a quest waits for, weather set from afar, orders to people elsewhere | B-004, B-005, B-006, B-009, B-014 | S each | open |
 | People stay where they went; several orders in turn | B-012, B-013 | M | open |
 | Goods taken on arrest are kept as evidence; a brawl among guild brothers warns first | B-016, B-015 | S | open |
 
@@ -39,7 +39,7 @@ they have finished needs no hurry.
 | Thieves Guild (guild-thieves.txt) but for the ring, the books and the goblet of the Bal Molagmer | M | done |
 | House Hlaalu, Redoran, Telvanni, with their strongholds | L each | open |
 | Temple and its pilgrimages; Imperial Cult; Imperial Legion | M each | open |
-| Morag Tong and its writs | M | open |
+| Morag Tong: joining, 16 writs, the Dark Brotherhood (guild-morag-tong.txt) but for most of the 27 Threads | M | done |
 | Vampires: catching it, three clans, the cure | M | open |
 | Daedric quests; the many small ones, by town | L | open |
 | Werewolf side of Bloodmoon; East Empire Company and Raven Rock | L | open |

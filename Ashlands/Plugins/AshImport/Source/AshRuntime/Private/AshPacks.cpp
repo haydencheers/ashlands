@@ -521,6 +521,10 @@ UStaticMesh* UAshAssetSubsystem::BuildPackMesh(const FString& ModelKey)
 	Params.bCommitMeshDescription = false;
 	Params.bFastBuild = true;
 	Params.bAllowCpuAccess = false;  // never walked into: a simple shape is
+	// Large pictures repeated along a wall: half precision steps by some 32 pixels of a 4096 picture at ten repeats.
+	UStaticMesh::FBuildMeshDescriptionsLODParams Fine;
+	Fine.bUseFullPrecisionUVs = true;
+	Params.PerLODOverrides.Init(Fine, List.Num());
 	Mesh->BuildFromMeshDescriptions(List, Params);
 	// Each level takes over when the object fills less of the screen's height than this (I).
 	const float Sizes[] = {1.f, 0.25f, 0.1f, 0.05f, 0.03f, 0.02f, 0.01f, 0.005f};

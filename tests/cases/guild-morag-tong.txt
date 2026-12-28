@@ -1,0 +1,474 @@
+# The Morag Tong: the test to join, the writs in their order, and the war with the Dark Brotherhood. Expected entries are the dialogue
+# results and scripts in Morrowind.esm (`questcheck brief "MT_*"`). An execution is 90 when nobody reports it and 80 when somebody does.
+
+case: morag-1-joining
+cell: Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "join the Morag Tong"
+ask join the morag tong
+choose 1
+expect journal MT_WritOran == 10
+do Ash.Goodbye
+go Vivec, Elven Nations Cornerclub
+run Player->SetHealth 9000
+run @feruren oran: SetHealth 0
+wait journal MT_WritOran >= 80 within 5
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "join the Morag Tong"
+ask join the morag tong
+expect journal MT_WritOran >= 100
+expect rank Morag Tong == 0
+
+case: morag-2-writs
+cell: Vivec, Arena Hidden Area
+run PCJoinFaction "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run Journal MT_WritOran 100
+# MT_WritYasalmibaal
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Odaishah Yasalmibaal"
+ask odaishah yasalmibaal
+expect journal MT_WritYasalmibaal == 10
+do Ash.Goodbye
+go Bensiberib Camp, Odaishah's Yurt
+run Player->SetHealth 9000
+run @odaishah yasalmibaal: SetHealth 0
+wait journal MT_WritYasalmibaal >= 80 within 5
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+ask odaishah yasalmibaal
+expect journal MT_WritYasalmibaal >= 100
+do Ash.Goodbye
+# MT_WritSaren
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Toris Saren"
+ask toris saren
+expect journal MT_WritSaren == 10
+do Ash.Goodbye
+go Vivec, Saren Manor
+run Player->SetHealth 9000
+run @toris saren: SetHealth 0
+wait journal MT_WritSaren >= 80 within 5
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+ask toris saren
+expect journal MT_WritSaren >= 100
+do Ash.Goodbye
+# MT_WritSadus
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Sarayn Sadus"
+ask sarayn sadus
+expect journal MT_WritSadus == 10
+do Ash.Goodbye
+go Zaintirari
+run Player->SetHealth 9000
+run @sarayn sadus: SetHealth 0
+wait journal MT_WritSadus >= 80 within 5
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+ask sarayn sadus
+expect journal MT_WritSadus >= 100
+do Ash.Goodbye
+# two on one writ
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Ethal Seloth"
+ask ethal seloth
+expect journal MT_WritVendu == 10
+do Ash.Goodbye
+go Vivec, Temporary Telvanni Housing
+run Player->SetHealth 9000
+run @ethal seloth: SetHealth 0
+wait dead ethal seloth == 1 within 5
+run Player->SetHealth 9000
+run @idroso vendu: SetHealth 0
+wait dead idroso vendu == 1 within 5
+wait journal MT_WritVendu >= 80 within 5
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Ethal Seloth"
+ask ethal seloth
+expect journal MT_WritVendu >= 100
+do Ash.Goodbye
+# MT_WritGalasa
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Galasa Uvayn"
+ask galasa uvayn
+expect journal MT_WritGalasa == 10
+do Ash.Goodbye
+go Vivec, Hlaalu Treasury
+run Player->SetHealth 9000
+run @galasa uvayn: SetHealth 0
+wait journal MT_WritGalasa >= 80 within 5
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+ask galasa uvayn
+expect journal MT_WritGalasa >= 100
+do Ash.Goodbye
+# MT_WritGuril
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Guril Retheran"
+ask guril retheran
+expect journal MT_WritGuril == 10
+do Ash.Goodbye
+go Vivec, The Flowers of Gold
+run Player->SetHealth 9000
+run @guril retheran: SetHealth 0
+wait journal MT_WritGuril >= 80 within 5
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+ask guril retheran
+expect journal MT_WritGuril >= 100
+do Ash.Goodbye
+
+case: morag-3-more-writs
+cell: Vivec, Arena Hidden Area
+run PCJoinFaction "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run Journal MT_WritGalasa 100
+run Journal MT_WritGuril 100
+# MT_WritMavon
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Mavon Drenim"
+ask mavon drenim
+expect journal MT_WritMavon == 10
+do Ash.Goodbye
+go Vivec, Telvanni Tower
+run Player->SetHealth 9000
+run @mavon drenim: SetHealth 0
+wait journal MT_WritMavon >= 80 within 5
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+ask mavon drenim
+expect journal MT_WritMavon >= 100
+do Ash.Goodbye
+# MT_WritBelvayn
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Tirer Belvayn"
+ask tirer belvayn
+expect journal MT_WritBelvayn == 10
+do Ash.Goodbye
+go Shara
+run Player->SetHealth 9000
+run @tirer belvayn: SetHealth 0
+wait journal MT_WritBelvayn >= 80 within 5
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+ask tirer belvayn
+expect journal MT_WritBelvayn >= 100
+do Ash.Goodbye
+# MT_WritBemis
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Mathyn Bemis"
+ask mathyn bemis
+expect journal MT_WritBemis == 10
+do Ash.Goodbye
+go Vivec, Hlaalu Ancestral Vaults
+run Player->SetHealth 9000
+run @mathyn bemis: SetHealth 0
+wait journal MT_WritBemis >= 80 within 5
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+ask mathyn bemis
+expect journal MT_WritBemis >= 100
+do Ash.Goodbye
+# MT_WritBrilnosu
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Brilnosu Llarys"
+ask brilnosu llarys
+expect journal MT_WritBrilnosu == 10
+do Ash.Goodbye
+go outdoors by -42540 -4450 3018
+run Player->SetHealth 9000
+run @brilnosu llarys: SetHealth 0
+wait journal MT_WritBrilnosu >= 80 within 5
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+ask brilnosu llarys
+expect journal MT_WritBrilnosu >= 100
+do Ash.Goodbye
+# the brothers
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Ienith"
+ask ienith
+expect journal MT_WritNavil == 10
+do Ash.Goodbye
+go Dren Plantation, Dren's Villa
+run Player->SetHealth 9000
+do Ash.Hurt navil ienith 1
+wait here ranes ienith == 1 within 5
+run Player->SetHealth 9000
+run @ranes ienith: SetHealth 0
+wait dead ranes ienith == 1 within 5
+run Player->SetHealth 9000
+run @navil ienith: SetHealth 0
+wait dead navil ienith == 1 within 5
+wait journal MT_WritNavil >= 80 within 5
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Ienith"
+ask ienith
+expect journal MT_WritNavil >= 100
+
+case: morag-4-hard-writs
+cell: Vivec, Arena Hidden Area
+run PCJoinFaction "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run Journal C3_DestroyDagoth 50
+run Journal MT_WritBemis 100
+run Journal MT_WritBrilnosu 100
+run Journal MT_WritNavil 100
+# MT_WritVarro
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Larrius Varro"
+ask larrius varro
+expect journal MT_WritVarro == 10
+do Ash.Goodbye
+go Moonmoth Legion Fort, Interior
+run Player->SetHealth 9000
+run @larrius varro: SetHealth 0
+wait journal MT_WritVarro >= 80 within 5
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+ask larrius varro
+expect journal MT_WritVarro >= 100
+do Ash.Goodbye
+# MT_WritBaladas
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Baladas"
+ask baladas
+expect journal MT_WritBaladas == 10
+do Ash.Goodbye
+go Gnisis, Arvs-Drelen
+run Player->SetHealth 9000
+run @baladas demnevanni: SetHealth 0
+wait journal MT_WritBaladas >= 80 within 5
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+ask baladas
+expect journal MT_WritBaladas >= 100
+do Ash.Goodbye
+# MT_WritBero
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Dram Bero"
+ask dram bero
+expect journal MT_WritBero == 10
+do Ash.Goodbye
+go Vivec, St. Olms Haunted Manor
+run Player->SetHealth 9000
+run @dram bero: SetHealth 0
+wait journal MT_WritBero >= 80 within 5
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+ask dram bero
+expect journal MT_WritBero >= 100
+do Ash.Goodbye
+# MT_WritTherana
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Mistress Therana"
+ask mistress therana
+expect journal MT_WritTherana == 10
+do Ash.Goodbye
+go Tel Branora, Upper Tower: Therana's Chamber
+run Player->SetHealth 9000
+run @therana: SetHealth 0
+wait journal MT_WritTherana >= 80 within 5
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+ask mistress therana
+expect journal MT_WritTherana >= 100
+do Ash.Goodbye
+
+case: morag-5-dark-brotherhood
+cell: Vivec, Arena Hidden Area
+run PCJoinFaction "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run Journal MT_WritOran 100
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Dark Brotherhood"
+ask dark brotherhood
+expect journal MT_DB_Contact == 10
+do Ash.Goodbye
+go Vivec, Miun-Gei: Enchanter
+do Ash.Talk miun_gei
+wait speaker == miun_gei within 5
+run @miun_gei: SetDisposition 100
+run AddTopic "Dark Brotherhood"
+ask dark brotherhood
+expect journal MT_DB_Contact == 50
+do Ash.Goodbye
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Dark Brotherhood"
+ask dark brotherhood
+expect journal MT_DB_Contact >= 100
+run AddTopic "Sanguine Fleetness"
+ask sanguine fleetness
+expect journal MT_S_Fleetness == 10
+do Ash.Goodbye
+run Player->AddItem SanguineBeltFleetness 1
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Sanguine Fleetness"
+ask sanguine fleetness
+choose 1
+expect journal MT_S_Fleetness == 100
+run AddTopic "Movis Darys"
+ask movis darys
+expect journal MT_DB_Darys == 10
+do Ash.Goodbye
+go Ald-ruhn, Guild of Mages
+do Ash.Talk movis darys
+wait speaker == movis darys within 5
+run @movis darys: SetDisposition 100
+run AddTopic "join the Morag Tong"
+ask join the morag tong
+choose 1
+expect journal MT_DB_Darys == 50
+do Ash.Goodbye
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Movis Darys"
+ask movis darys
+expect journal MT_DB_Darys >= 100
+run AddTopic "ultimatum"
+ask ultimatum
+expect journal MT_DB_Carecalmo == 10
+do Ash.Goodbye
+go Ashalmimilkala, Shrine
+run Player->SetHealth 9000
+run @carecalmo: SetHealth 0
+wait dead carecalmo == 1 within 5
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "ultimatum"
+ask ultimatum
+expect journal MT_DB_Carecalmo == 100
+run AddTopic "Sanguine Sublime Wisdom"
+ask sanguine sublime wisdom
+expect journal MT_S_Sublime == 10
+do Ash.Goodbye
+run Player->AddItem SanguineRingSublimeW 1
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Sanguine Sublime Wisdom"
+ask sanguine sublime wisdom
+choose 1
+expect journal MT_S_Sublime == 100
+do Ash.Goodbye
+# MT_DB_Assernerairan
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Assernerairan"
+ask assernerairan
+expect journal MT_DB_Assernerairan == 10
+do Ash.Goodbye
+go Assernerairan, Shrine
+run Player->SetHealth 9000
+run @durus marius: SetHealth 0
+wait dead durus marius == 1 within 5
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+ask assernerairan
+expect journal MT_DB_Assernerairan == 100
+do Ash.Goodbye
+# MT_DB_AldSotha
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Ald Sotha"
+ask ald sotha
+expect journal MT_DB_AldSotha == 10
+do Ash.Goodbye
+go Ald Sotha, Lower Level
+run Player->SetHealth 9000
+run @severa magia: SetHealth 0
+wait dead severa magia == 1 within 5
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+ask ald sotha
+expect journal MT_DB_AldSotha == 100
+do Ash.Goodbye
+expect item daedric dagger_mtas == 1
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Grandmaster"
+ask grandmaster
+expect journal MT_Grandmaster == 20
+choose 1
+expect journal MT_Grandmaster == 110
+expect rank Morag Tong == 9

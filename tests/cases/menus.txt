@@ -168,6 +168,7 @@ do Ash.UseItem p_fortify_strength_s
 pause 0.3
 do Ash.Sheet
 expect page line with magic > 0
+do Ash.Pad Gamepad_FaceButton_Right
 
 # The skills are more than the window is high, and a long description more than its panel.
 case: character-sheet-scrolls
@@ -190,4 +191,24 @@ do Ash.PadAxis Gamepad_RightY 0
 pause 0.2
 expect page in-view == 1
 do Ash.Pad Gamepad_FaceButton_Right
+expect menu == 0
+
+# A game chosen while a window is open does not begin with that window open.
+case: windows-close-with-their-game
+tags: quick
+cell: Vivec, Arena Pit
+do Ash.Sheet
+expect menu == 1
+do Ash.Anew Vivec, Arena Pit
+travelled
+expect menu == 0
+do Ash.Map
+expect map-open == 1
+do Ash.Anew Vivec, Arena Pit
+travelled
+expect map-open == 0
+do Ash.JournalWindow
+expect menu == 1
+do Ash.Anew Vivec, Arena Pit
+travelled
 expect menu == 0

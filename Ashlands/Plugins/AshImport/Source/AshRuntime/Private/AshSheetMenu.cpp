@@ -136,7 +136,7 @@ FAshPageCard UAshCharacterSubsystem::SheetCard(const FString& Key)
 		if (K) Line(TEXT("Belongs to"), UTF8_TO_TCHAR(attributeName(K->attribute)));
 		const float Need = ash::combat::skillProgressNeeded(*D, C, I), Share = Need > 0.f && SkillProgress.IsValidIndex(I) ? FMath::Clamp(SkillProgress[I] / Need, 0.f, 1.f) : 0.f;
 		Line(FString::Printf(TEXT("On the way to %d"), C.skills[I] + 1), FString::Printf(TEXT("%d %%"), FMath::FloorToInt(Share * 100.f)), 0, Share);
-		if (bMajor || bMinor) Card.Notes.Add(TEXT("Ten points gained in major and minor skills make a level."));
+		Card.Notes.Add(bMajor ? TEXT("A point gained here counts one and a half towards the ten of the next level.") : bMinor ? TEXT("A point gained here counts one and a quarter towards the ten of the next level.") : TEXT("A point gained here counts one towards the ten of the next level."));
 		if (K) Say(K->description);
 	}
 	else if (Kind == TEXT("faction"))
@@ -201,10 +201,10 @@ TArray<FAshPageRow> UAshCharacterSubsystem::SheetSide()
 	const ash::esm::WorldDatabase* D = Db();
 	if (!Cb || !Inv || !D || !Mg) return Out;
 	const ash::combat::Stats& S = Cb->PlayerStats();
-	const auto Pool = [&](const TCHAR* Name, float Now, float Most) { Out.Add(ShRow(FString(), Name, FString::Printf(TEXT("%d of %d"), int32(Now), int32(Most)), Most > 0.f && Now < Most * 0.25f ? -1 : 0, Most > 0.f ? Now / Most : 0.f)); };
-	Pool(TEXT("Health"), S.health, S.maxHealth);
-	Pool(TEXT("Magicka"), S.magicka, S.maxMagicka);
-	Pool(TEXT("Fatigue"), S.fatigue, S.maxFatigue);
+	const auto Pool = [&](const TCHAR* Name, float Now, float Most, const TCHAR* Colour) { Out.Add(ShRow(FString(), Name, FString::Printf(TEXT("%d of %d"), int32(Now), int32(Most)), Most > 0.f && Now < Most * 0.25f ? -1 : 0, Most > 0.f ? Now / Most : 0.f)); Out.Last().BarColour = FLinearColor::FromSRGBColor(FColor::FromHex(Colour)); };
+	Pool(TEXT("Health"), S.health, S.maxHealth, TEXT("c04a3a"));
+	Pool(TEXT("Magicka"), S.magicka, S.maxMagicka, TEXT("4a7ac0"));
+	Pool(TEXT("Fatigue"), S.fatigue, S.maxFatigue, TEXT("4f9a55"));
 	const float Points = float(LevelProgress) / ash::social::kLevelProgressUnit;
 	Out.Add(ShRow(FString(), CanLevelUp() ? TEXT("Rest to gain a level") : TEXT("Next level"), FString::Printf(TEXT("%g of 10"), Points), CanLevelUp() ? 2 : 0, Points / 10.f));
 	std::vector<std::string> Worn;

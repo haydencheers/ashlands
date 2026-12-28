@@ -1,0 +1,151 @@
+# The Morag Tong: the test to join, the writs in their order, and the war with the Dark Brotherhood. Expected entries are the dialogue
+# results and scripts in Morrowind.esm (`questcheck brief "MT_*"`). An execution is 90 when nobody reports it and 80 when somebody does.
+
+case: morag-1-joining
+cell: Vivec, Arena Hidden Area
+T eno hlaalu
+A join the Morag Tong
+choose 1
+J MT_WritOran 10
+B
+go Vivec, Elven Nations Cornerclub
+R Player->SetHealth 9000
+R @feruren oran: SetHealth 0
+wait journal MT_WritOran >= 80 within 5
+go Vivec, Arena Hidden Area
+T eno hlaalu
+A join the Morag Tong
+expect journal MT_WritOran >= 100
+expect rank Morag Tong == 0
+
+case: morag-2-writs
+cell: Vivec, Arena Hidden Area
+GUILD Morag Tong|2
+R Journal MT_WritOran 100
+W MT_WritYasalmibaal | Odaishah Yasalmibaal | odaishah yasalmibaal | Bensiberib Camp, Odaishah's Yurt
+W MT_WritSaren | Toris Saren | toris saren | Vivec, Saren Manor
+W MT_WritSadus | Sarayn Sadus | sarayn sadus | Zaintirari
+# two on one writ
+go Vivec, Arena Hidden Area
+T eno hlaalu
+A Ethal Seloth
+J MT_WritVendu 10
+B
+go Vivec, Temporary Telvanni Housing
+K ethal seloth
+K idroso vendu
+wait journal MT_WritVendu >= 80 within 5
+go Vivec, Arena Hidden Area
+T eno hlaalu
+A Ethal Seloth
+expect journal MT_WritVendu >= 100
+B
+W MT_WritGalasa | Galasa Uvayn | galasa uvayn | Vivec, Hlaalu Treasury
+W MT_WritGuril | Guril Retheran | guril retheran | Vivec, The Flowers of Gold
+
+case: morag-3-more-writs
+cell: Vivec, Arena Hidden Area
+GUILD Morag Tong|5
+R Journal MT_WritGalasa 100
+R Journal MT_WritGuril 100
+W MT_WritMavon | Mavon Drenim | mavon drenim | Vivec, Telvanni Tower
+W MT_WritBelvayn | Tirer Belvayn | tirer belvayn | Shara
+W MT_WritBemis | Mathyn Bemis | mathyn bemis | Vivec, Hlaalu Ancestral Vaults
+W MT_WritBrilnosu | Brilnosu Llarys | brilnosu llarys | outdoors by -42540 -4450 3018
+# the brothers
+go Vivec, Arena Hidden Area
+T eno hlaalu
+A Ienith
+J MT_WritNavil 10
+B
+go Dren Plantation, Dren's Villa
+R Player->SetHealth 9000
+do Ash.Hurt navil ienith 1
+wait here ranes ienith == 1 within 5
+K ranes ienith
+K navil ienith
+wait journal MT_WritNavil >= 80 within 5
+go Vivec, Arena Hidden Area
+T eno hlaalu
+A Ienith
+expect journal MT_WritNavil >= 100
+
+case: morag-4-hard-writs
+cell: Vivec, Arena Hidden Area
+GUILD Morag Tong|9
+R Journal C3_DestroyDagoth 50
+R Journal MT_WritBemis 100
+R Journal MT_WritBrilnosu 100
+R Journal MT_WritNavil 100
+W MT_WritVarro | Larrius Varro | larrius varro | Moonmoth Legion Fort, Interior
+W MT_WritBaladas | Baladas | baladas demnevanni | Gnisis, Arvs-Drelen
+W MT_WritBero | Dram Bero | dram bero | Vivec, St. Olms Haunted Manor
+W MT_WritTherana | Mistress Therana | therana | Tel Branora, Upper Tower: Therana's Chamber
+
+case: morag-5-dark-brotherhood
+cell: Vivec, Arena Hidden Area
+GUILD Morag Tong|8
+R Journal MT_WritOran 100
+T eno hlaalu
+A Dark Brotherhood
+J MT_DB_Contact 10
+B
+go Vivec, Miun-Gei: Enchanter
+T miun_gei
+D miun_gei
+A Dark Brotherhood
+J MT_DB_Contact 50
+B
+go Vivec, Arena Hidden Area
+T eno hlaalu
+A Dark Brotherhood
+expect journal MT_DB_Contact >= 100
+A Sanguine Fleetness
+J MT_S_Fleetness 10
+B
+R Player->AddItem SanguineBeltFleetness 1
+T eno hlaalu
+A Sanguine Fleetness
+choose 1
+J MT_S_Fleetness 100
+A Movis Darys
+J MT_DB_Darys 10
+B
+go Ald-ruhn, Guild of Mages
+T movis darys
+D movis darys
+A join the Morag Tong
+choose 1
+J MT_DB_Darys 50
+B
+go Vivec, Arena Hidden Area
+T eno hlaalu
+A Movis Darys
+expect journal MT_DB_Darys >= 100
+A ultimatum
+J MT_DB_Carecalmo 10
+B
+go Ashalmimilkala, Shrine
+K carecalmo
+go Vivec, Arena Hidden Area
+T eno hlaalu
+A ultimatum
+J MT_DB_Carecalmo 100
+A Sanguine Sublime Wisdom
+J MT_S_Sublime 10
+B
+R Player->AddItem SanguineRingSublimeW 1
+T eno hlaalu
+A Sanguine Sublime Wisdom
+choose 1
+J MT_S_Sublime 100
+B
+X MT_DB_Assernerairan | eno hlaalu | Vivec, Arena Hidden Area | Assernerairan | 10 | durus marius | Assernerairan, Shrine | 100
+X MT_DB_AldSotha | eno hlaalu | Vivec, Arena Hidden Area | Ald Sotha | 10 | severa magia | Ald Sotha, Lower Level | 100
+expect item daedric dagger_mtas == 1
+T eno hlaalu
+A Grandmaster
+J MT_Grandmaster 20
+choose 1
+J MT_Grandmaster 110
+expect rank Morag Tong == 9

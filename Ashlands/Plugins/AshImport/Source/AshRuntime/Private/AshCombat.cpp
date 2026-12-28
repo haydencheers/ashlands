@@ -1191,8 +1191,9 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 			}
 			if (Mg && Db && !Mg->GetSelected().IsEmpty())
 			{
-				const ash::esm::SpellData* Sp = Db->findSpell(TCHAR_TO_UTF8(*Mg->GetSelected()));
-				Lines.Add(Sp ? FightUtf8(Sp->name) : Carried ? Carried->DisplayName(Mg->GetSelected()) : Mg->GetSelected());
+				FString Ready = Mg->GetSelected();
+				const ash::esm::SpellData* Sp = Ready.RemoveFromStart(TEXT("item:")) ? nullptr : Db->findSpell(TCHAR_TO_UTF8(*Ready));
+				Lines.Add(Sp ? FightUtf8(Sp->name) : Carried ? Carried->DisplayName(Ready) : Ready);
 			}
 			Hud->Ready = FString::Join(Lines, TEXT("\n"));
 			Hud->Effects = Mg ? FString::Join(Mg->Describe(), TEXT("\n")) : FString();

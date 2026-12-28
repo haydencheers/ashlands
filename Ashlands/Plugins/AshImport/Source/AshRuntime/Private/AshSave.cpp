@@ -813,9 +813,18 @@ void UAshSaveSubsystem::CloseEverything()
 	if (UAshMessageSubsystem* M = GI->GetSubsystem<UAshMessageSubsystem>()) M->Clear();
 	if (UAshServicesSubsystem* Sv = GI->GetSubsystem<UAshServicesSubsystem>()) Sv->Close();
 	if (UAshMagicSubsystem* Mg = GI->GetSubsystem<UAshMagicSubsystem>()) Mg->Clear();
-	if (UAshDialogueSubsystem* Dl = GI->GetSubsystem<UAshDialogueSubsystem>()) Dl->End();
+	if (UAshDialogueSubsystem* Dl = GI->GetSubsystem<UAshDialogueSubsystem>())
+	{
+		Dl->End();
+		if (Dl->IsJournalOpen()) Dl->ToggleJournal();
+	}
 	if (UAshInventorySubsystem* Inv = GI->GetSubsystem<UAshInventorySubsystem>()) Inv->CloseWindow();
-	if (UAshCharacterSubsystem* Ch = GI->GetSubsystem<UAshCharacterSubsystem>()) Ch->CloseMenu();
+	if (UAshCharacterSubsystem* Ch = GI->GetSubsystem<UAshCharacterSubsystem>())
+	{
+		Ch->CloseMenu();
+		if (Ch->IsSheetOpen()) Ch->ToggleSheet();
+	}
+	if (UAshMapSubsystem* Mp = GI->GetSubsystem<UAshMapSubsystem>()) Mp->Close();
 	if (UAshVoiceSubsystem* V = GI->GetSubsystem<UAshVoiceSubsystem>()) V->StopAll();
 }
 

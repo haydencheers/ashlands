@@ -43,7 +43,14 @@ TSharedRef<SWidget> PageClick(const TSharedRef<SWidget>& Inside, TFunction<void(
 
 TSharedRef<SWidget> PageBarOf(float Share, const FLinearColor& Colour)
 {
-	return SNew(SBox).HeightOverride(6.f)[SNew(SProgressBar).Percent(FMath::Clamp(Share, 0.f, 1.f)).FillColorAndOpacity(Colour)];
+	// Two boxes side by side: the engine's own bar brings its blue along.
+	Share = FMath::Clamp(Share, 0.f, 1.f);
+	return SNew(SBox).HeightOverride(5.f)
+	[
+		SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().FillWidth(FMath::Max(Share, 0.0001f))[SNew(SBorder).BorderImage(PageWhite()).BorderBackgroundColor(Colour)]
+		+ SHorizontalBox::Slot().FillWidth(FMath::Max(1.f - Share, 0.0001f))[SNew(SBorder).BorderImage(PageWhite()).BorderBackgroundColor(PageLine)]
+	];
 }
 
 // A line to read: a name, a number at the right, and perhaps a bar under them.
@@ -57,7 +64,7 @@ TSharedRef<SWidget> PageLineOf(const FAshPageRow& R)
 			+ SHorizontalBox::Slot().FillWidth(1.f)[PageText(R.Name, R.Right.IsEmpty() ? PageInk : PageDim, 14, false, true)]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(10, 0, 0, 0)[PageText(R.Right, PageTone(R.Tone))]
 		];
-	if (R.Bar >= 0.f) Box->AddSlot().AutoHeight().Padding(0, 0, 0, 5)[PageBarOf(R.Bar, R.Tone == -1 ? PageBad : PageBar)];
+	if (R.Bar >= 0.f) Box->AddSlot().AutoHeight().Padding(0, 0, 0, 5)[PageBarOf(R.Bar, R.BarColour.A > 0.f ? R.BarColour : R.Tone == -1 ? PageBad : PageBar)];
 	return Box;
 }
 
@@ -229,7 +236,13 @@ void SAshPagesWindow::ShowCard()
 	if (!Detail.State.IsEmpty()) DetailBox->AddSlot().Padding(0, 2, 10, 0)[PageText(Detail.State, PageGold, 13, false, true)];
 	DetailBox->AddSlot()[SNew(SBox).HeightOverride(8.f)];
 	for (const FAshPageRow& R : Detail.Lines) DetailBox->AddSlot().Padding(0, 0, 10, 0)[PageLineOf(R)];
-	for (const FString& N : Detail.Notes) DetailBox->AddSlot().Padding(0, 6, 10, 0)[PageText(N, PageInk, 13, false, true)];
+	for (const FString& N : Detail.Notes)
+	{
+		FString Text = N;
+		const bool bHead = Text.RemoveFromStart(TEXT("# "));  // as the older lists of lines mark them
+		if (bHead && Text == Detail.Title) continue;
+		DetailBox->AddSlot().Padding(0, bHead ? 10 : 6, 10, 0)[PageText(Text, bHead ? PageGold : PageInk, 13, bHead, true)];
+	}
 	if (Detail.Action.IsEmpty()) { ActionBox->SetContent(SNullWidget::NullWidget); return; }
 	ActionBox->SetContent(SNew(SBox).Padding(FMargin(0, 10, 0, 0))[PageClick(SNew(SBox).HAlign(HAlign_Center)[PageText(AshPad::Active() ? Detail.Action + TEXT("  (A)") : Detail.Action, PageInk)],
 		[this]() { if (const TFunction<void(const FString&)> Do = Act) Do(FString(MarkedId)); }, PagePress, FMargin(10.f, 8.f))]);

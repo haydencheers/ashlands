@@ -262,8 +262,8 @@ The first entries were written the same morning, some hours after the work, from
   are deleted (checked); the document was searched for code before use and holds only names of ours and of the game's script functions.
 
 ### Magic menu, character sheet, one plan, three guilds
-- **What:** both menus as sketched (D123); docs/plan-to-finish.md, the one list of what is left; tests of the Fighters, Mages and Thieves Guild lines, and what
-  they found (D125).
+- **What:** both menus as sketched (D123); docs/plan-to-finish.md, the one list of what is left; tests of the Fighters, Mages, Thieves and Morag Tong lines, and what they and
+  the new sheet found (D125 to D127). Pack meshes keep their texture coordinates in full precision, asked for by the art project.
 - **Decided by:** the owner ("please build the magic and character menus. Just make sure scrollable bits are scrollable"; "write some tests for the guild
   quests"). Forgetting a spell asks for a second press; what one is born with cannot be forgotten: mine.
 - **Sources:** the dialogue and scripts in Morrowind.esm; the words on attributes and skills are the data's own. UESP says a Champion of the Fighters Guild is

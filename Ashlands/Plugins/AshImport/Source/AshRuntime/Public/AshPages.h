@@ -18,6 +18,7 @@ struct FAshPageRow
 	FString Name, Right;
 	int32 Tone = 0;         // of Right: 1 good, -1 bad, 2 gold, 0 plain
 	float Bar = -1.f;       // 0 to 1; below: none
+	FLinearColor BarColour = FLinearColor(0.f, 0.f, 0.f, 0.f);  // unset: gold
 	bool bHead = false, bLit = false;  // bLit: in use now
 };
 

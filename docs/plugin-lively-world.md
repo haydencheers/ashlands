@@ -137,6 +137,12 @@ Each new `.cpp` there needs a small wrapper `Ashlands/Plugins/AshImport/Source/A
 Stage 2 is done when: the cases pass with the plugin on and off; a save made with it loads without it; added deaths are not
 counted by scripts; Seyda Neen and the road to Balmora lose no more than about 2 ms a frame; and a picture has been looked at.
 
+**Measured, 28 December 2026** (1600 x 900, clear noon, virtual shadows off, "many", `tools/lively-pace.ps1`): Seyda Neen 1.1 ms a frame more, the
+way to Balmora 1.4, the open wilds with all 24 awake 1.9, so the limit of 24 should not be raised. Rolling a cell takes 1 to 2 ms, one a frame.
+**Calculated from the data, not played:** over the Bitter Coast "some" adds about a third to a half more creatures than the game has, "many" about
+60 to 90% more. They carry no gold, and all their goods together are worth about 300 on "some". Fighting them all would bring roughly a third to a
+half more practice on "some". Gold and skill for an hour of play are not measured.
+
 ## For the owner to settle
 1. How many more enemies: a little, clearly more, or a choice in the options? Proposal: a choice of off, some and many, with "some" to begin with.
 2. On or off when the game is first installed? Proposal: off until it has been played and liked.

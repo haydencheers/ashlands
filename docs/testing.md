@@ -47,7 +47,7 @@ pace: real                      # only for what waits on voices, which cannot be
 | `go <cell>`, `travelled` | Moves to a place; waits for a door, journey or load to end. |
 
 Queries are listed in `FRunner::Query`: `item`, `gold`, `journal`, `health <id>`, `price <row>`, `bounty`, `lock`,
-`added`, `added-kept`, `added-who`, `added-there <key>` (enemies added by plugins: awake, remembered, the nearest, and whether one is there; the id `added` is the nearest), `script-finds <id>`, `more-enemies`, `option-row`,
+`added`, `added-kept`, `added-who`, `added-there <key>`, `added-dead <key>` (enemies added by plugins: awake, remembered, the nearest, whether one is there, or lies there dead; the id `added` is the nearest), `script-finds <id>`, `more-enemies`, `option-row`,
 `door-open`, `cell`, `hours`, `step` (the last footstep's sound), `height` and `tilt` (of a thing as drawn), `count` ("how many?"), `note <row>`, `status`, `dark`, `markers`, `marker <id>`, `quest-finished <id>` and so on. A query that has no answer fails.
 
 **Rules for a case.** The expected value comes from the game's data, `spec/` or `docs/decisions.md`, with the source in a

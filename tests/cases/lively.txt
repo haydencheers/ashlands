@@ -66,8 +66,9 @@ tags: quick
 cell: outdoors
 wait box == 1 within 20
 answer 0
-do Ash.Lively from tests/plugins/crabs
+do Ash.Option MoreEnemies 0
 run set chargenstate to 10
+do Ash.Lively from tests/plugins/crabs
 do Ash.Option MoreEnemies 2
 hold added == 0 for 6
 expect added-kept == 0
@@ -123,7 +124,7 @@ do Ash.Lively near
 pause 0.5
 let who = added-who
 do Ash.Lively kill
-wait dead added == 1 within 3
+wait added-dead $who == 1 within 3
 wait player-dead == 0 within 1
 pause 3
 run Player->AddItem "gold_001" 77
@@ -133,7 +134,7 @@ do Ash.Save lively
 do Ash.Load lively
 travelled
 wait added-there $who == 1 within 10
-expect dead added == 1
+expect added-dead $who == 1
 expect added-kept >= $kept
 do Ash.Option MoreEnemies 0
 do Ash.Load lively
@@ -147,7 +148,8 @@ do Ash.Load lively2
 travelled
 expect gold == 77
 wait added > 0 within 20
-expect added-there $who == 0
+# all new: a number may come again by chance, but nobody of the old ones, dead or hurt
+expect dead added == 0
 
 # A group that has been killed: the body stays, and after three days (returnsAfterDays) others come, never the same.
 case: another-group-comes-after-three-days
@@ -160,20 +162,21 @@ do Ash.Option MoreEnemies 1
 wait added > 7 within 20
 let who = added-who
 do Ash.Lively kill
-wait dead added == 1 within 3
+wait added-dead $who == 1 within 3
 # away and back: still there, still dead
 place 5632 -78336 420
 wait added-there $who == 0 within 20
 place -32597 -52736 990
-wait added-there $who == 1 within 40
+wait added-dead $who == 1 within 40
 place 5632 -78336 420
 wait added-there $who == 0 within 20
 do Ash.Time 12 100000
 pause 3
 do Ash.Time 12 30
 place -32597 -52736 990
-wait added > 7 within 40
-hold added-there $who == 0 for 5
+# never seen again, and its place is taken: all of the cells around are full once more
+hold added-there $who == 0 for 20
+expect added > 7
 
 # Hours of their own: by night only (20 to 6).
 case: some-come-only-at-night

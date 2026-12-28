@@ -9,7 +9,7 @@ $Out = (Resolve-Path $Out).ProviderPath.Replace('\', '/')
 $C = @("r.Shadow.Virtual.Enable 0", "Ash.Option MoreEnemies 0", "Ash.Delay 7 Ash.Button 0", "r.VSync 0", "t.MaxFPS 0", "Ash.Delay 8 Ash.Fly", "Ash.Delay 8 Ash.Time 12 0", "Ash.Delay 8 Ash.Weather clear now")
 foreach ($S in ($Set -split "," | Where-Object { $_.Trim() })) { $C += $S.Trim() }
 $T = 9
-foreach ($P in ($Places | Where-Object { $_[0] -match $Only })) {
+foreach ($P in @($Places | Where-Object { $_[0] -match $Only })) {
     $C += "Ash.Delay $T Ash.Goto $($P[1]) $($P[2]) $($P[3])", "Ash.Delay $($T + 1) Ash.Look $($P[4]) $($P[5])"
     $C += "Ash.Delay $($T + 6) Ash.Speed 4 $($P[0])-without"
     $C += "Ash.Delay $($T + 10.5) Ash.Option MoreEnemies 2", "Ash.Delay $($T + 15.5) Ash.Lively", "Ash.Delay $($T + 16) Ash.Speed 4 $($P[0])-many"

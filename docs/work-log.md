@@ -165,3 +165,21 @@ The first entries were written the same morning, some hours after the work, from
 - **Sources:** the particle settings in the player's models, `spec/nif.md`; what the numbers mean is worked out from their names and by eye.
 - **Checked:** a test over all models; pictures of a camp fire by day and dusk, chimney smoke, and from under water. **Not checked:** the original beside it.
 - **Found:** Balmora at night (D19) and turning in rain (D83) measured smooth; both stay open for the owner to try.
+
+### The lively world plugin, stages 1 and 2
+- **What:** an add-on in a file of its own (`plugin.json`) puts more creatures in the wilds of the Bitter Coast; an option, "More enemies in the wilds":
+  off, some or many. See [plugin-lively-world.md](plugin-lively-world.md), corrected where building it proved it wrong.
+- **Why, decided:** the owner asked for a livelier world, perhaps as a plugin. Off at first, and how many, are the lead's proposals; the owner has not
+  settled them. The limit of 24 awake, the distances kept and leaving out creatures with scripts are the lead's.
+- **Sources:** the game's data; else none.
+- **Checked:** format tests; the whole suite with the plugin off and with "many"; ten cases of its own, one of them by simulated controller in a window.
+  With three safeguards taken out on purpose (deaths counted, found by scripts, left out of saves) the cases failed as they should. Frame times in three
+  places, at most 1.9 ms more; a picture of one creature.
+- **Not checked:** a long walk; a real old save (the tests make their own); a controller in the hand; how many feels right; gold and skill for an hour
+  of play; other weather.
+- **Found on the way:** one run of the suite, twice as slow as usual, failed `map-paints-the-land`, `blades-errand-completion` and `bodies`; two of
+  them had hung while the game started. All three passed in every full run after it. Repeating the cases showed that a body whose time was up could come
+  back and stay while it was looked at; it no longer does.
+- **Open:** the game often crashes a minute after it has closed (seen after three runs here; Windows has logged the like
+  since the morning, before this work); nothing was lost, the cause is not known. The graphics
+  card hung at 17:51 in a game of the art project, while it drew ordinary shadows, so turning off virtual shadows may not be enough.

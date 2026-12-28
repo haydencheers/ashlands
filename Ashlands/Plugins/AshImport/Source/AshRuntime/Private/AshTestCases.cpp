@@ -554,6 +554,9 @@ private:
 		}
 		if (Head == TEXT("added-there"))  // is the one with this key here?
 			return N(Sub<UAshLivelySubsystem>()->Here().ContainsByPredicate([&](const UAshReferenceComponent* R) { return R->Key() == Rest; }) ? 1 : 0);
+		if (Head == TEXT("added-dead"))  // is it here, and dead?
+			return N(Sub<UAshLivelySubsystem>()->Here().ContainsByPredicate([&](const UAshReferenceComponent* R)
+				{ const UAshCombatComponent* C = R->GetOwner()->FindComponentByClass<UAshCombatComponent>(); return R->Key() == Rest && C && C->IsDead(); }) ? 1 : 0);
 		if (Head == TEXT("script-finds"))  // how many a script that names this id could mean
 			return N(World()->GetSubsystem<UAshReferenceSubsystem>()->Find(FName(*Low)).Num());
 		if (Head == TEXT("distance")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(FVector::Dist(R->GetOwner()->GetActorLocation(), P->GetActorLocation())) : No(TEXT("no ") + Rest + TEXT(" here")); }

@@ -259,6 +259,7 @@ void UAshLivelySubsystem::Look(UWorld* W, AAshWorldStreamer& Streamer, const FVe
 				const bool bTime = ash::lively::isTime(*E, Hour, Weather);
 				float Died = -1.f;
 				bool bWatched = false;
+				const int32 First = Wanted.Num();
 				for (int32 I = 0; I < int32(Group.beings.size()); ++I)
 				{
 					const ash::lively::Being& B = Group.beings[size_t(I)];
@@ -278,7 +279,10 @@ void UAshLivelySubsystem::Look(UWorld* W, AAshWorldStreamer& Streamer, const FVe
 					if (One.bDead || bTime) Wanted.Add(MoveTemp(One));
 				}
 				// Once the last of them has been dead long enough, another group takes their place.
-				if (Died >= 0.f && Time - Died >= E->returnsAfterDays * 24.f && !bWatched) ToRoll.Add({C, P, int32(G)});
+				if (Died < 0.f || Time - Died < E->returnsAfterDays * 24.f) continue;
+				if (!bWatched) ToRoll.Add({C, P, int32(G)});
+				// Until there is room for them, the old bodies are gone all the same, unless they still lie here.
+				for (int32 I = Wanted.Num() - 1; I >= First; --I) if (Wanted[I].bDead && !Shown.Contains(Wanted[I].Key)) Wanted.RemoveAt(I);
 			}
 		}
 	}

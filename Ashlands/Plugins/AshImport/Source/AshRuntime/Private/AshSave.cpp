@@ -245,7 +245,7 @@ struct FAshSaveData
 		if (Version < 20) bStartupDue = true;
 		if (Version >= 21) A << Who << Written << Explored;
 		// Before that no save said whose it was: by who they are. The same person started twice counts as one.
-		else if (A.IsLoading()) Who = TEXT("old ") + FMD5::HashAnsiString(*FString::Printf(TEXT("%s|%s|%s|%s|%d"), *Name, *Race, *Class, *Sign, bFemale ? 1 : 0).ToLower());
+		else if (A.IsLoading()) Who = TEXT("old ") + FMD5::HashAnsiString(*FString::Printf(TEXT("%s|%s|%d"), *Name, *Race, bFemale ? 1 : 0).ToLower());  // not class or sign: an autosave can come before they are chosen
 	}
 };
 

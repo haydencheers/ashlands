@@ -250,11 +250,11 @@ The first entries were written the same morning, some hours after the work, from
 
 ### The owner's list of 28 December, first part
 - **What:** new game, saves by character, quests that end once, the ramp, the cliff racer's leap, the night visitor's name, the map's choosing and colours,
-  nights, lamps, flames, walking, the drop button (D33, D110 to D115, D118 to D122, D124).
+  nights, lamps, flames, walking, the drop button, the map's explored area and speed (D33, D110 to D122, D124).
 - **Decided by:** the owner's list. The amounts (moon 2.2, night sky 1.8, lamps 1.3, flames 0.82, walk 470 cm/s) are mine, to be judged by the owner in play.
 - **Sources:** our own logs and measurements; the game's own data for the journal records.
 - **Checked:** by the cases named in defects.md, and pictures of night and lamps before and after.
-- **Not checked:** flames in a picture; the night visitor.
+- **Not checked:** the night visitor; how the new amounts feel in play.
 
 ### How complete the engine is
 - **What:** a comparison of behaviour with OpenMW by a separate agent (docs/audit-2026-12-29.md): 107 gaps, the twenty most worthwhile in order.

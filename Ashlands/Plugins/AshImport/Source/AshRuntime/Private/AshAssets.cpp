@@ -435,15 +435,31 @@ bool UAshAssetSubsystem::IsBlaze(const ash::nif::ParticleSystem& P) const
 }
 
 // A box around the flame; its corners know where they are in it, and the material does the rest.
-void UAshAssetSubsystem::AppendBlaze(FMeshDescription& Into, const ash::nif::ParticleSystem& P, FName Slot, FBox3f& Reach)
+void UAshAssetSubsystem::AppendBlaze(FMeshDescription& Into, const ash::nif::ParticleSystem& P, FName Slot, FBox3f& Reach, const std::vector<const ash::nif::MeshPart*>& Holder)
 {
 	FStaticMeshAttributes Attr(Into);
 	const FPolygonGroupID Group = Into.CreatePolygonGroup();
 	Attr.GetPolygonGroupMaterialSlotNames()[Group] = Slot;
 	// As far as its particles would rise and spread before they have shrunk away.
 	const float Size = P.size * kUnitScale, Rise = P.speed * P.life * kUnitScale;
-	const float Radius = Size * 0.95f + Rise * FMath::Tan(FMath::Min(P.tiltSpread, 0.6f)) * 0.3f + FMath::Max(P.box[0], P.box[1]) * 0.5f * kUnitScale;
-	const float Height = Rise * 0.6f + Size * 1.3f;
+	float Radius = Size * 0.95f + Rise * FMath::Tan(FMath::Min(P.tiltSpread, 0.6f)) * 0.3f + FMath::Max(P.box[0], P.box[1]) * 0.5f * kUnitScale;
+	float Height = Rise * 0.6f + Size * 1.3f;
+	// No wider than what it burns on: a torch's flame stood out all round its head (the owner, D120).
+	{
+		const FVector3f At = AshConvert::Position3f(P.emitter.translation[0], P.emitter.translation[1], P.emitter.translation[2], kUnitScale);
+		float Head = 0.f;
+		for (const ash::nif::MeshPart* Part : Holder)
+			for (const auto& V : Part->positions)
+			{
+				const FVector3f Off = AshConvert::Position3f(V[0], V[1], V[2], kUnitScale) - At;
+				if (Off.Z < Size * 0.6f && Off.Z > -Size * 1.6f && Off.Size2D() < Radius * 1.6f) Head = FMath::Max(Head, float(Off.Size2D()));
+			}
+		const float Was = Radius;
+		if (Head > 0.5f) Radius = FMath::Min(Radius, FMath::Max(Head * 0.8f, Was * 0.2f));  // it sways a fifth beyond its radius
+		// A narrower flame is a lower one, but less so.
+		Height *= FMath::Sqrt(Radius / Was);
+		UE_LOG(LogAshAssets, Verbose, TEXT("Flame: %.1f cm wide on %.1f, was %.1f; %.1f high"), Radius * 2.f, Head * 2.f, Was * 2.f, Height);
+	}
 	const FVector3f Foot = AshConvert::Position3f(P.emitter.translation[0], P.emitter.translation[1], P.emitter.translation[2], kUnitScale) - FVector3f(0, 0, Size * 0.55f);
 	FVertexID Corners[8];
 	FVector3f Offs[8];
@@ -586,7 +602,7 @@ UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::Mes
 				if (bRealFire && P.adds && P.material.baseTexture.find("spark") == std::string::npos) { P.size *= kFlameSize; P.speed *= kFlameSize; }
 				const FName Slot = Slots.Slot(ParticleMaterial(P));
 				FireSlots.Add(Slot);
-				if (IsBlaze(P)) AppendBlaze(Into, P, Slot, Reach);
+				if (IsBlaze(P)) AppendBlaze(Into, P, Slot, Reach, From);
 				else AppendParticles(Into, P, Slot, Reach);
 			}
 	};

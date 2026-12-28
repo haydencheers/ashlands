@@ -356,6 +356,8 @@ New features of ours, planned as pieces of their own and no longer kept as defec
 
 ### 6.3 Next work, in order (from the owner's play-through, 28 Dec 2026, evening)
 
+**29 Dec:** rows 1 to 8 are done and wait for the owner's eye; row 9 is sketched and waits for a yes; row 10 is open. After it: the twenty items of [docs/audit-2026-12-29.md](docs/audit-2026-12-29.md), section 4.
+
 Each item is in [docs/defects.md](docs/defects.md) by its number, with what is known. The owner's words: the map is "amazing" and "an incredible start".
 
 | # | What | Defects |

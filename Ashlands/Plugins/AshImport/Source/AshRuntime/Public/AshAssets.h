@@ -138,7 +138,7 @@ private:
 	bool IsHardAlpha(const FString& ResolvedPath);
 	// Fire and smoke of the model being built (ash/nif/Particles.h), as squares the material moves.
 	const std::vector<ash::nif::ParticleSystem>* Particles = nullptr;
-	void AppendBlaze(struct FMeshDescription& Into, const ash::nif::ParticleSystem& P, FName Slot, FBox3f& Reach);
+	void AppendBlaze(struct FMeshDescription& Into, const ash::nif::ParticleSystem& P, FName Slot, FBox3f& Reach, const std::vector<const ash::nif::MeshPart*>& Holder);
 	bool bRealFire = true;
 	bool IsBlaze(const ash::nif::ParticleSystem& P) const;
 	void AppendParticles(struct FMeshDescription& Into, const ash::nif::ParticleSystem& P, FName Slot, FBox3f& Reach);

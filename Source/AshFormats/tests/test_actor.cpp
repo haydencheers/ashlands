@@ -578,3 +578,22 @@ TEST(land_edges_match) {
                 seaCells, seaCells ? edgeMinusInner / seaCells : 0.0);
     CHECK_EQ(mismatched, size_t(0));
 }
+
+TEST(npc_robes_and_closed_helmets_cover) {
+    ash::esm::WorldDatabase db;
+    std::string err;
+    if (!db.addFile(ashtest::dataDir() + "/Morrowind.esm", err)) return;
+    auto has = [&](const char* id, uint8_t slot) {
+        const ash::esm::BaseObject* npc = db.findBase(id);
+        if (!npc) return false;
+        for (const auto& p : ash::esm::resolveNpc(db, *npc).parts)
+            if (p.slot == slot) return true;
+        return false;
+    };
+    // A robed mage shows no bare upper arm; a guard in a closed helmet, no hair.
+    CHECK(has("estirdalin", ash::esm::SlotHead));
+    CHECK(!has("estirdalin", ash::esm::SlotLeftUpperArm));
+    CHECK(!has("estirdalin", ash::esm::SlotRightUpperArm));
+    CHECK(has("hlaalu guard", ash::esm::SlotHead));
+    CHECK(!has("hlaalu guard", ash::esm::SlotHair));
+}

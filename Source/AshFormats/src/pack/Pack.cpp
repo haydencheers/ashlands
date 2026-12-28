@@ -1,0 +1,163 @@
+#include "ash/pack/Pack.h"
+
+#include "ash/pack/Json.h"
+#include "ash/vfs/FileSystem.h"
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+
+namespace fs = std::filesystem;
+
+namespace ash::pack {
+namespace {
+fs::path fromUtf8(const std::string& s) { return fs::path(std::u8string(s.begin(), s.end())); }
+std::string toUtf8(const fs::path& p) {
+    const std::u8string s = p.generic_u8string();
+    return std::string(s.begin(), s.end());
+}
+bool readAll(const fs::path& p, std::string& out) {
+    std::ifstream f(p, std::ios::binary);
+    if (!f) return false;
+    out.assign(std::istreambuf_iterator<char>(f), {});
+    return true;
+}
+bool startsWith(std::string_view s, std::string_view with) { return s.substr(0, with.size()) == with; }
+
+// A relative path that stays inside the pack.
+bool inside(const std::string& p) {
+    if (p.empty() || p.find(':') != std::string::npos || p.front() == '/' || p.front() == '\\') return false;
+    for (size_t at = 0; at <= p.size();) {
+        const size_t end = std::min(p.find_first_of("/\\", at), p.size());
+        if (p.compare(at, end - at, "..") == 0) return false;
+        at = end + 1;
+    }
+    return true;
+}
+}  // namespace
+
+std::string textureKey(std::string_view path) {
+    std::string s = vfs::FileSystem::normalize(path);
+    const size_t dot = s.rfind('.'), slash = s.rfind('/');
+    if (dot != std::string::npos && (slash == std::string::npos || dot > slash)) s.resize(dot);
+    return s;
+}
+
+bool readPack(const std::string& folder, Pack& out, std::string& err) {
+    out = {};
+    out.folder = folder;
+    std::string text;
+    Json root;
+    if (!readAll(fromUtf8(folder) / "pack.json", text)) { err = "no pack.json"; return false; }
+    if (startsWith(text, "\xEF\xBB\xBF")) text.erase(0, 3);
+    if (!Json::parse(text, root) || root.type != Json::Type::Object) { err = "pack.json is not valid JSON"; return false; }
+    if (root["format"].type != Json::Type::Number || root["format"].number != 1) { err = "made for another version of the game (pack format is not 1)"; return false; }
+    out.id = root["id"].text;
+    out.name = root["name"].text;
+    out.version = root["version"].text;
+    if (out.id.empty()) { err = "pack.json has no id"; return false; }
+
+    const auto file = [&](const std::string& what, const Json& v, std::string& to) {
+        if (v.isNull()) return true;
+        std::error_code ec;
+        if (v.type != Json::Type::String || !inside(v.text)) out.notes.push_back(what + ": the path is not inside the pack");
+        else if (const fs::path p = fromUtf8(folder) / fromUtf8(v.text); !fs::is_regular_file(p, ec)) out.notes.push_back(what + ": no file " + v.text);
+        else { to = toUtf8(p); return true; }
+        return false;
+    };
+    for (const auto& [name, m] : root["materials"].fields) {
+        PackMaterial pm;
+        pm.name = name;
+        pm.type = m["type"].text;
+        const std::string what = "material " + name;
+        if (pm.type != "opaque" && pm.type != "masked" && pm.type != "translucent" && pm.type != "foliage" && pm.type != "glow") {
+            out.notes.push_back(what + ": unknown type '" + pm.type + "'");
+            continue;
+        }
+        if (!file(what, m["baseColor"], pm.baseColor) || pm.baseColor.empty()) {
+            if (m["baseColor"].isNull()) out.notes.push_back(what + ": no baseColor");
+            continue;
+        }
+        file(what, m["normal"], pm.normal);  // without one it still works, only flatter
+        file(what, m["orm"], pm.orm);
+        out.materials[name] = std::move(pm);
+    }
+    for (const Json& r : root["replaces"].items) {
+        const std::string original = vfs::FileSystem::normalize(r["original"].text), kind = r["kind"].text;
+        const std::string what = "entry " + original;
+        if (kind == "texture") {
+            if (!startsWith(original, "textures/")) out.notes.push_back(what + ": not a texture");
+            else if (!out.materials.count(r["material"].text)) out.notes.push_back(what + ": no usable material '" + r["material"].text + "'");
+            else out.textures[textureKey(original)] = r["material"].text;
+        } else if (kind == "mesh") {
+            PackMesh m;
+            m.original = original;
+            m.ownCollision = r["collision"].text == "own";
+            bool ok = startsWith(original, "meshes/") && !r["lods"].items.empty() && r["lods"].items.size() <= 8;
+            if (!ok) out.notes.push_back(what + ": needs a model under meshes/ and one to eight lods");
+            for (const Json& l : r["lods"].items) {
+                if (!ok) break;
+                ok = file(what, l, m.lods.emplace_back()) && !m.lods.back().empty();
+            }
+            if (ok) out.meshes[original] = std::move(m);
+        } else {
+            out.notes.push_back(what + ": this version does not replace '" + kind + "'");
+        }
+    }
+    return true;
+}
+
+void PackSet::open(const std::string& folder, std::vector<std::string>& log) {
+    std::error_code ec;
+    std::vector<Pack> found;
+    for (fs::directory_iterator it(fromUtf8(folder), ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code is;
+        if (!it->is_directory(is) || !fs::exists(it->path() / "pack.json", is)) continue;
+        Pack p;
+        std::string err;
+        if (readPack(toUtf8(it->path()), p, err)) found.push_back(std::move(p));
+        else log.push_back(toUtf8(it->path().filename()) + " is left out: " + err);
+    }
+    std::vector<std::string> order;
+    std::string text;
+    if (readAll(fromUtf8(folder) / "order.txt", text))
+        for (size_t at = 0; at < text.size();) {
+            const size_t end = std::min(text.find('\n', at), text.size());
+            std::string line = text.substr(at, end - at);
+            while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+            if (!line.empty()) order.push_back(line);
+            at = end + 1;
+        }
+    const auto place = [&](const Pack& p) {
+        const size_t i = size_t(std::find(order.begin(), order.end(), p.id) - order.begin());
+        return i < order.size() ? i : order.size() + (startsWith(p.id, "ashlands-") ? 1 : 0);
+    };
+    std::sort(found.begin(), found.end(), [&](const Pack& a, const Pack& b) {
+        const size_t x = place(a), y = place(b);
+        return x != y ? x < y : a.id < b.id;
+    });
+    for (Pack& p : found) {
+        if (std::find(order.begin(), order.end(), "-" + p.id) != order.end()) { log.push_back(p.id + " is switched off"); continue; }
+        if (std::any_of(packs_.begin(), packs_.end(), [&](const Pack& q) { return q.id == p.id; })) { log.push_back("a second pack called " + p.id + " is left out"); continue; }
+        for (const std::string& n : p.notes) log.push_back(p.id + ": " + n);
+        packs_.push_back(std::move(p));
+    }
+}
+
+const PackMaterial* PackSet::texture(std::string_view original) const {
+    if (packs_.empty() || original.empty()) return nullptr;
+    const std::string key = textureKey(original);
+    for (const Pack& p : packs_)
+        if (const auto it = p.textures.find(key); it != p.textures.end()) return &p.materials.find(it->second)->second;
+    return nullptr;
+}
+
+const PackMesh* PackSet::mesh(std::string_view original, const Pack*& from) const {
+    if (packs_.empty()) return nullptr;
+    const std::string key = vfs::FileSystem::normalize(original);
+    for (const Pack& p : packs_)
+        if (const auto it = p.meshes.find(key); it != p.meshes.end()) { from = &p; return &it->second; }
+    return nullptr;
+}
+}  // namespace ash::pack

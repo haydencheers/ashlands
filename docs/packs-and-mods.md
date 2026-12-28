@@ -1,7 +1,7 @@
-# Mods and art packs (draft 2, 28 December 2026)
+# Mods and art packs (draft 3, 28 December 2026)
 
-What the engine promises to people who make things for it. It builds on docs/architecture.md §2, §4 and §8. Nothing
-here is built yet, except the layered file system it relies on (spec/vfs.md).
+What the engine promises to people who make things for it. It builds on docs/architecture.md §2, §4 and §8. Built so
+far: the layered file system (spec/vfs.md), and textures, ground and static meshes from art packs ("What works today").
 
 ## Two different things
 
@@ -95,6 +95,22 @@ Everything else a pack should be able to replace, and when, is under "The full l
 ### Materials
 Packs choose from the engine's own materials and only set their parameters, so they contain no shaders. The set to
 offer: `opaque`, `masked`, `translucent`, `foliage`, `glow`. These names and their parameters are part of this contract.
+
+### What works today
+- **Where:** `Data Files/Ashlands/Packs/<folder>`, and first any folder named with `-AshPacks=<folder of packs>` (for making packs).
+  `order.txt` beside the packs sets the order: one pack id a line, highest first, `-id` for off. Packs it does not name follow by
+  name; those whose id begins with `ashlands-` come last.
+- **Textures:** `opaque`, `masked` and `translucent` with normal and ORM maps. `foliage` looks like `masked` and `glow` lights up with
+  its base colour, until they get materials of their own. A small version shows at once and the full one follows in the background.
+- **Ground:** as textures, but square and with BC7 base colour and ORM. All normal maps of ground must be of one format, BC5 or BC7: those
+  that differ from the first are left flat. Smaller ones are repeated to fill the size of the largest.
+- **Meshes:** with their simpler versions for distance, and the original's collision unless the entry says `own`.
+- **Limit:** packs may fill 4 GB of graphics memory (`ash.PackTextureMB`), the ground at most half of it. Past that, new textures load smaller.
+- **Compare:** `Ash.Packs` in the console switches between packs and originals; `-AshNoPacks` starts with the originals.
+  `tools/pack-pictures.ps1` takes both pictures of the same places.
+- **Not yet:** people and creatures, pictures in menus, water, and anything in "The full list" past stage 1. A model held in a hand takes
+  replaced textures but not a replaced mesh. No place in the options menu yet.
+
 
 ### The full list
 In the end a pack should be able to replace everything the player sees and hears, one item at a time. A game that meets a

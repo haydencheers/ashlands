@@ -180,7 +180,8 @@ void AddReference(AActor* A, const ash::esm::CellRef& Ref, const ash::esm::BaseO
 	// Where a script left it.
 	if (const UGameInstance* GI = A->GetGameInstance())
 		if (const UAshReferenceState* State = GI->GetSubsystem<UAshReferenceState>())
-			if (const FTransform* Left = State->Posed.Find(C->Key()))
+			// (A body is laid down by its combat component, which must still know the placed spot for those who come back.)
+			if (const FTransform* Left = State->Posed.Find(C->Key()); Left && !State->Dead.Contains(C->Key()))
 			{
 				if (USceneComponent* Root = A->GetRootComponent()) Root->SetMobility(EComponentMobility::Movable);
 				A->SetActorTransform(*Left);
@@ -678,7 +679,10 @@ static FAutoConsoleCommandWithWorld GAshSweepCellsCmd(TEXT("Ash.SweepCells"), TE
 				FHitResult Hit;
 				if (W->LineTraceSingleByChannel(Hit, At + FVector(0, 0, 60), At - FVector(0, 0, 150), ECC_Visibility, Params)) continue;
 				++S->Floating;
-				UE_LOG(LogAshCells, Warning, TEXT("Sweep: no floor under %s in '%s'"), UTF8_TO_TCHAR(B->id.c_str()), *Name);
+				// Spawning looks much further down (AshSpawnActor): say where they end up.
+				const bool bBelow = W->LineTraceSingleByChannel(Hit, At + FVector(0, 0, 132), At - FVector(0, 0, 1320), ECC_Visibility, Params);
+				UE_LOG(LogAshCells, Warning, TEXT("Sweep: no floor under %s in '%s' (at %s; floor %.0f cm below)"), UTF8_TO_TCHAR(B->id.c_str()), *Name,
+					*At.ToCompactString(), bBelow ? float(At.Z - Hit.ImpactPoint.Z) : -1.f);
 			}
 			for (const TWeakObjectPtr<AActor>& A : S->Spawned)
 				if (A.IsValid()) A->Destroy();

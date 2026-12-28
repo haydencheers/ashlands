@@ -4,6 +4,7 @@
 #include "AshSkeletonAnim.h"
 
 #include "AshData.h"
+#include "AshMeshBuild.h"
 #include "AshUnits.h"
 
 #include "Engine/GameInstance.h"
@@ -28,6 +29,7 @@
 #include "ash/nif/NifFile.h"
 #include "ash/nif/NifSkeleton.h"
 #include "ash/nif/NifScene.h"
+#include "ash/pack/Pack.h"
 #include "ash/vfs/FileSystem.h"
 #include "ash/esm/WorldDatabase.h"
 
@@ -105,6 +107,7 @@ void UAshAssetSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	MasterTerrain = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshTerrain.M_AshTerrain"));
 	if (!MasterOpaque || !MasterMasked || !MasterTranslucent || !MasterTerrain)
 		UE_LOG(LogAshAssets, Error, TEXT("Master materials missing in /Game/Ashlands/Materials: run -run=AshImport -Masters"));
+	OpenPacks();
 	WorldReadyHandle = FWorldDelegates::OnWorldInitializedActors.AddUObject(this, &UAshAssetSubsystem::OnWorldReady);
 }
 
@@ -244,28 +247,31 @@ bool UAshAssetSubsystem::IsHardAlpha(const FString& ResolvedPath)
 // ---------------------------------------------------------------------------------------------
 // Materials (the importer's GetMeshMaterial, as dynamic instances)
 
-UMaterialInterface* UAshAssetSubsystem::Material(const ash::nif::MeshMaterial& M)
+UMaterialInterface* UAshAssetSubsystem::Material(const ash::nif::MeshMaterial& M, bool bPack)
 {
 	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
 	if (!Data || !MasterOpaque) return nullptr;
 	const FString TexKey = M.baseTexture.empty() ? FString() : AssetsFromUtf8(Data->Files().resolveTexture(M.baseTexture));
 	// Blending on a texture with hard-edged alpha renders as a cut-out: translucent foliage writes no depth, so it
 	// sorts badly and looks see-through (remaster rule, I; docs/importer.md "Materials").
-	const bool bCutout = M.hasAlphaProperty && (M.alphaFlags & kAlphaBlend) && !(M.alphaFlags & kAlphaTest) && !TexKey.IsEmpty() && IsHardAlpha(TexKey);
+	// Not for a see-through material (a ghost: alpha 0.45), which a cut-out would clip away altogether.
+	const bool bCutout = M.hasAlphaProperty && M.alpha > 0.99f && (M.alphaFlags & kAlphaBlend) && !(M.alphaFlags & kAlphaTest) && !TexKey.IsEmpty() && IsHardAlpha(TexKey);
 	const bool bTest = M.hasAlphaProperty && ((M.alphaFlags & kAlphaTest) || bCutout);
 	const bool bBlend = M.hasAlphaProperty && (M.alphaFlags & kAlphaBlend) && !bTest;
 	const FLinearColor Diffuse(M.diffuse[0], M.diffuse[1], M.diffuse[2]);
 	const FLinearColor Emissive(M.emissive[0], M.emissive[1], M.emissive[2]);
-	const FString Key = FString::Printf(TEXT("%s|%s|%d|%s|%s|%.3f|%d"), *TexKey, bTest ? TEXT("m") : bBlend ? TEXT("t") : TEXT("o"),
+	const ash::pack::PackMaterial* Surface = bPack ? PackFor(TexKey) : nullptr;
+	const FString Key = (Surface ? TEXT("p|") : TEXT("")) + FString::Printf(TEXT("%s|%s|%d|%s|%s|%.3f|%d"), *TexKey, bTest ? TEXT("m") : bBlend ? TEXT("t") : TEXT("o"),
 		int(M.vertexColors), *Diffuse.ToString(), *Emissive.ToString(), M.alpha, int(M.alphaThreshold));
 	if (TObjectPtr<UMaterialInterface>* Found = Materials.Find(Key)) return *Found;
 
-	UMaterialInstanceDynamic* MI = UMaterialInstanceDynamic::Create(bTest ? MasterMasked : bBlend ? MasterTranslucent : MasterOpaque, this);
-	if (UTexture2D* Tex = M.baseTexture.empty() ? nullptr : Texture(M.baseTexture)) MI->SetTextureParameterValue(TEXT("BaseTexture"), Tex);
+	UMaterialInstanceDynamic* MI = Surface ? NewPackSurface(*Surface) : UMaterialInstanceDynamic::Create(bTest ? MasterMasked : bBlend ? MasterTranslucent : MasterOpaque, this);
+	if (Surface) {}
+	else if (UTexture2D* Tex = M.baseTexture.empty() ? nullptr : Texture(M.baseTexture)) MI->SetTextureParameterValue(TEXT("BaseTexture"), Tex);
 	MI->SetScalarParameterValue(TEXT("VertexColorAmount"), M.vertexColors ? 1.f : 0.f);
 	MI->SetScalarParameterValue(TEXT("Alpha"), M.alpha);
 	MI->SetVectorParameterValue(TEXT("Diffuse"), Diffuse);
-	MI->SetVectorParameterValue(TEXT("Emissive"), Emissive);
+	if (!Surface || Surface->type != "glow") MI->SetVectorParameterValue(TEXT("Emissive"), Emissive);
 	if (bTest) MI->SetScalarParameterValue(TEXT("ClipValue"), bCutout ? 0.5f : FMath::Max(1, int(M.alphaThreshold)) / 255.f);
 	Materials.Add(Key, MI);
 	++Stats.Materials;
@@ -278,7 +284,10 @@ UMaterialInterface* UAshAssetSubsystem::Material(const ash::nif::MeshMaterial& M
 const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPath, bool bAttached)
 {
 	const FString Key = AssetsFromUtf8(ash::vfs::FileSystem::normalize("meshes/" + ModelPath));
-	const FString CacheKey = bAttached ? Key + TEXT("|attached") : Key;
+	const FString PlainKey = bAttached ? Key + TEXT("|attached") : Key;
+	const FAshRuntimeMesh* Plain = Meshes.Find(PlainKey);
+	const bool bPacked = bPacksOn && HasPacks() && (!Plain || Plain->bPackable);
+	const FString CacheKey = bPacked ? PlainKey + TEXT("|pack") : PlainKey;
 	if (const FAshRuntimeMesh* Found = Meshes.Find(CacheKey)) return *Found;
 	FAshRuntimeMesh& Out = Meshes.Add(CacheKey);
 	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
@@ -319,7 +328,17 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 	const ash::nif::CollisionHint Hint = ash::nif::collisionHint(Nif);
 	const bool bScum = Key.Contains(TEXT("_scum_"));  // swamp scum: wade through it (docs/importer.md)
 	Out.bNoCollision = !Out.bEditorOnly && (bScum || Hint.noCollision || (Hint.hasCollisionRoot && Collision.empty()));
-	Out.Mesh = BuildMesh(Visual, false, Out.bNoCollision);
+	if (HasPacks())
+	{
+		const ash::pack::Pack* From = nullptr;
+		Out.bPackable = !bAttached && Packs->mesh(AssetsUtf8(Key), From);
+		for (const ash::nif::MeshPart* P : Visual)
+			Out.bPackable = Out.bPackable || (!P->material.baseTexture.empty() && Packs->texture(Data->Files().resolveTexture(P->material.baseTexture)));
+	}
+	if (bPacked && !bAttached) Out.Mesh = BuildPackMesh(Key);
+	if (!Out.Mesh) Out.Mesh = BuildMesh(Visual, false, Out.bNoCollision, bPacked);
+	else if (!PackCollides(Key) && Collision.empty()) Collision = Visual;  // the original's shape is still what is walked into
+	if (UBodySetup* Body = Out.Mesh ? Out.Mesh->GetBodySetup() : nullptr; Body && Out.bNoCollision) Body->CollisionTraceFlag = CTF_UseSimpleAsComplex;
 	if (Out.Mesh && !Collision.empty() && !Out.bNoCollision)
 		if (UStaticMesh* Col = BuildMesh(Collision, true, false))
 		{
@@ -331,77 +350,38 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 				Body->CreatePhysicsMeshes();
 			}
 		}
-	if (Out.Mesh) ++Stats.Meshes;
+	if (Out.Mesh)
+	{
+		++Stats.Meshes;
+		MeshSource.Add(Out.Mesh, {ModelPath, bAttached});
+	}
 	Stats.Seconds += FPlatformTime::Seconds() - T0;
-	return Out;
+	if (!bPacked || Out.bPackable) return Out;
+	// No pack touches it: the same mesh serves both ways.
+	const FAshRuntimeMesh Same = Out;
+	return Meshes.Add(PlainKey, Same);
 }
 
-// A tangent at right angles to the normal. No original material has a normal map, so the direction does not matter;
-// remaster materials that add one will need a real (MikkTSpace) solve for their meshes.
-static FVector3f AshAnyTangent(const FVector3f& N)
-{
-	return FVector3f::CrossProduct(N, FMath::Abs(N.X) < 0.9f ? FVector3f::XAxisVector : FVector3f::YAxisVector).GetSafeNormal();
-}
 
-UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision, bool bNoCollision)
+UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision, bool bNoCollision, bool bPack)
 {
 	FMeshDescription Desc;
 	FStaticMeshAttributes Attr(Desc);
 	Attr.Register();
-	auto Positions = Attr.GetVertexPositions();
-	auto Normals = Attr.GetVertexInstanceNormals();
-	auto Tangents = Attr.GetVertexInstanceTangents();
-	auto UVs = Attr.GetVertexInstanceUVs();
-	auto Colors = Attr.GetVertexInstanceColors();
-	auto SlotNames = Attr.GetPolygonGroupMaterialSlotNames();
-	UVs.SetNumChannels(1);
-
-	TArray<FStaticMaterial> StaticMaterials;
-	TMap<UMaterialInterface*, FPolygonGroupID> Groups;
+	Attr.GetVertexInstanceUVs().SetNumChannels(1);
+	FAshMeshSlots Slots;
+	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
 	for (const ash::nif::MeshPart* P : Parts)
 	{
-		UMaterialInterface* Mat = bForCollision ? nullptr : Material(P->material);
-		FPolygonGroupID Group;
-		if (FPolygonGroupID* G = Groups.Find(Mat)) Group = *G;
-		else
-		{
-			Group = Desc.CreatePolygonGroup();
-			const FName Slot(*FString::Printf(TEXT("slot%d"), StaticMaterials.Num()));
-			SlotNames[Group] = Slot;
-			StaticMaterials.Add(FStaticMaterial(Mat, Slot, Slot));
-			Groups.Add(Mat, Group);
-		}
-		TArray<FVertexInstanceID> Instances;
-		Instances.Reserve(int32(P->positions.size()));
-		const bool bHasNormals = P->normals.size() == P->positions.size();
-		const bool bHasColors = P->colors.size() == P->positions.size();
-		const bool bHasUV = !P->uvSets.empty() && P->uvSets[0].size() == P->positions.size();
-		for (size_t I = 0; I < P->positions.size(); ++I)
-		{
-			const auto& V = P->positions[I];
-			const FVertexID Vertex = Desc.CreateVertex();
-			Positions[Vertex] = AshConvert::Position3f(V[0], V[1], V[2], kUnitScale);
-			const FVertexInstanceID Inst = Desc.CreateVertexInstance(Vertex);
-			Normals[Inst] = bHasNormals ? AshConvert::Direction3f(P->normals[I][0], P->normals[I][1], P->normals[I][2]) : FVector3f::UpVector;
-			if (!bForCollision) Tangents[Inst] = AshAnyTangent(Normals[Inst]);
-			FVector2f UV = bHasUV ? FVector2f(P->uvSets[0][I][0], P->uvSets[0][I][1]) : FVector2f::ZeroVector;
-			if (!FMath::IsFinite(UV.X) || !FMath::IsFinite(UV.Y)) UV = FVector2f::ZeroVector;  // spec/nif.md §9
-			UVs.Set(Inst, 0, UV);
-			Colors[Inst] = bHasColors ? FVector4f(P->colors[I][0], P->colors[I][1], P->colors[I][2], P->colors[I][3]) : FVector4f(1, 1, 1, 1);
-			Instances.Add(Inst);
-		}
-		for (const auto& T : P->triangles)
-		{
-			if (T[0] == T[1] || T[1] == T[2] || T[0] == T[2]) continue;
-			if (T[0] >= Instances.Num() || T[1] >= Instances.Num() || T[2] >= Instances.Num()) continue;
-			// The Y mirror turns the original counter-clockwise front faces clockwise: Unreal's front (spec/units.md).
-			Desc.CreateTriangle(Group, TArray<FVertexInstanceID>{Instances[T[0]], Instances[T[1]], Instances[T[2]]});
-		}
+		UMaterialInterface* Mat = bForCollision ? nullptr : Material(P->material, bPack);
+		// Only a pack's surface has a normal map, which needs tangents that follow the texture.
+		const bool bTangents = bPack && !bForCollision && !P->material.baseTexture.empty() && PackFor(AssetsFromUtf8(Data->Files().resolveTexture(P->material.baseTexture)));
+		AshAppendShape(Desc, *P, P->uvSets.empty() ? nullptr : &P->uvSets[0], &P->colors, nullptr, Slots.Slot(Mat), bTangents);
 	}
 	if (Desc.Triangles().Num() == 0) return nullptr;
 
 	UStaticMesh* Mesh = NewObject<UStaticMesh>(this, NAME_None, RF_Transient);
-	Mesh->SetStaticMaterials(StaticMaterials);
+	Mesh->SetStaticMaterials(Slots.Materials);
 	UStaticMesh::FBuildMeshDescriptionsParams Params;
 	Params.bBuildSimpleCollision = false;
 	Params.bCommitMeshDescription = false;

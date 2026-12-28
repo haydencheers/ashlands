@@ -42,7 +42,7 @@ struct Glb {
     // The numbers of an accessor, `width` for each element.
     bool read(const Json& index, size_t width, std::vector<double>& out, std::string& err) const {
         const Json& a = head["accessors"].at(size_t(index.number));
-        const char* types[] = {"", "SCALAR", "VEC2", "VEC3"};
+        const char* types[] = {"", "SCALAR", "VEC2", "VEC3", "VEC4"};
         if (index.isNull() || index.number < 0 || a["type"].text != types[width]) { err = "bad accessor"; return false; }
         const Json& v = head["bufferViews"].at(size_t(a["bufferView"].number));
         if (a["bufferView"].isNull() || !a["sparse"].isNull() || v.isNull() || v["buffer"].number != 0 || !v["extensions"].isNull()) {
@@ -80,16 +80,17 @@ struct Glb {
             if (!p["extensions"].isNull()) { err = "compressed geometry"; return false; }
             GlbPart part;
             part.material = head["materials"].at(size_t(p["material"].number))["name"].text;
-            std::vector<double> pos, nor, uv, idx;
+            std::vector<double> pos, nor, tan, uv, idx;
             const Json& at = p["attributes"];
             if (!read(at["POSITION"], 3, pos, err)) return false;
             if (!at["NORMAL"].isNull() && !read(at["NORMAL"], 3, nor, err)) return false;
+            if (!at["TANGENT"].isNull() && !read(at["TANGENT"], 4, tan, err)) return false;
             if (!at["TEXCOORD_0"].isNull() && !read(at["TEXCOORD_0"], 2, uv, err)) return false;
             if (!p["indices"].isNull() && !read(p["indices"], 1, idx, err)) return false;
             const size_t n = pos.size() / 3;
-            const auto turned = [&](const std::vector<double>& v, size_t i, double w) {
+            const auto turned = [&](const std::vector<double>& v, size_t i, double w, size_t step = 3) {
                 double o[3];
-                for (size_t k = 0; k < 3; ++k) o[k] = m[k] * v[i * 3] + m[4 + k] * v[i * 3 + 1] + m[8 + k] * v[i * 3 + 2] + m[12 + k] * w;
+                for (size_t k = 0; k < 3; ++k) o[k] = m[k] * v[i * step] + m[4 + k] * v[i * step + 1] + m[8 + k] * v[i * step + 2] + m[12 + k] * w;
                 return std::array<double, 3>{o[0], -o[2], o[1]};
             };
             for (size_t i = 0; i < n; ++i) {
@@ -99,6 +100,10 @@ struct Glb {
             for (size_t i = 0; i < nor.size() / 3; ++i) {
                 const auto q = turned(nor, i, 0);
                 part.normals.push_back({float(q[0]), float(q[1]), float(q[2])});
+            }
+            for (size_t i = 0; i < tan.size() / 4; ++i) {
+                const auto q = turned(tan, i, 0, 4);
+                part.tangents.push_back({float(q[0]), float(q[1]), float(q[2]), float(tan[i * 4 + 3])});
             }
             for (size_t i = 0; i < uv.size() / 2; ++i) part.uvs.push_back({float(uv[i * 2]), float(uv[i * 2 + 1])});
             if (p["indices"].isNull()) for (size_t i = 0; i < n; ++i) idx.push_back(double(i));

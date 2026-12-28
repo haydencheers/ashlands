@@ -13,20 +13,29 @@
 
 namespace
 {
-// GMST fGreetDistanceMultiplier: the AI record's "hello" times this is the greeting distance in original units.
-constexpr float kGreetScale = 6.f * 1.4222f;  // and to centimetres
+// GMST iGreetDistanceMultiplier (6): the AI record's "hello" times it is the greeting distance in original units.
+// GMST fGreetDistanceReset (512): how far the player must go before being greeted again.
+constexpr float kUnit = 1.4222f;  // and to centimetres
+// Remaster spacing so a full street is not a chorus (I): seconds between one person's unprompted lines, and between
+// anybody's.
+constexpr float kGreetAgain = 60.f, kGreetApart = 8.f, kIdleAgain = 60.f, kIdleApart = 20.f, kIdleRoll = 10.f;
 constexpr float kHearing = 2000.f;
 
 struct FMind
 {
 	bool bGreeted = false, bFighting = false;
 	float Health = -1.f, Quiet = 0.f;
+	float Greeting = 0.f, Muttering = 0.f;  // until the next of each may come
 };
 TMap<FString, FMind> GMinds;
-float GLookIn = 0.f;
+float GLookIn = 0.f, GGreetIn = 0.f, GMutterIn = 0.f;
 }  // namespace
 
-void AshChatter::Reset() { GMinds.Reset(); }
+void AshChatter::Reset()
+{
+	GMinds.Reset();
+	GGreetIn = GMutterIn = 0.f;
+}
 
 void AshChatter::Say(AActor* Who, const char* Topic)
 {
@@ -45,6 +54,8 @@ void AshChatter::Tick(UGameInstance* GI, float DeltaTime)
 	if ((GLookIn -= DeltaTime) > 0.f) return;
 	constexpr float Step = 0.25f;
 	GLookIn = Step;
+	GGreetIn -= Step;
+	GMutterIn -= Step;
 	UWorld* W = GI->GetWorld();
 	APawn* Player = W ? UGameplayStatics::GetPlayerPawn(W, 0) : nullptr;
 	const UAshScriptSubsystem* Sc = GI->GetSubsystem<UAshScriptSubsystem>();
@@ -58,8 +69,12 @@ void AshChatter::Tick(UGameInstance* GI, float DeltaTime)
 		if (!R || C->IsDead() || R->IsDisabled() || !Sc->IsNpc(R)) continue;
 		const float Dist = float(FVector::Dist(A->GetActorLocation(), Player->GetActorLocation()));
 		if (Dist > kHearing) continue;
-		FMind& Mind = GMinds.FindOrAdd(R->Key());
+		FMind* Known = GMinds.Find(R->Key());
+		FMind& Mind = Known ? *Known : GMinds.Add(R->Key());
+		if (!Known) Mind.Muttering = FMath::FRandRange(0.f, kIdleRoll);
 		Mind.Quiet -= Step;
+		Mind.Greeting -= Step;
+		Mind.Muttering -= Step;
 		const float Health = C->GetStats().health;
 		const bool bFighting = C->IsFighting();
 		if (bFighting && !Mind.bFighting) Say(A, "Attack");
@@ -67,17 +82,32 @@ void AshChatter::Tick(UGameInstance* GI, float DeltaTime)
 		Mind.bFighting = bFighting;
 		Mind.Health = Health;
 		UAshWanderComponent* Walk = A->FindComponentByClass<UAshWanderComponent>();
-		const float Greet = C->GetStats().ai.hello * kGreetScale;
+		const float Greet = C->GetStats().ai.hello * 6.f * kUnit;
 		const bool bNear = !bFighting && Dist < FMath::Max(Greet, 150.f) && Cb->Notices(A);
 		if (Walk) Walk->Watch = bNear ? Player : nullptr;
 		if (bNear && !Mind.bGreeted && Greet > 0.f)
 		{
-			Say(A, "Hello");
 			Mind.bGreeted = true;
+			if (Mind.Greeting <= 0.f && GGreetIn <= 0.f)
+			{
+				Say(A, "Hello");
+				Mind.Greeting = kGreetAgain;
+				GGreetIn = kGreetApart;
+			}
 		}
-		else if (Dist > Greet * 2.f + 200.f)
+		else if (Dist > FMath::Max(512.f * kUnit, Greet + 200.f))
 			Mind.bGreeted = false;
-		// Now and then someone within earshot says something to nobody in particular.
-		if (!bFighting && !bNear && FMath::FRand() < 0.004f) Say(A, "Idle");
+		// Now and then someone within earshot says something to nobody in particular (GMST fVoiceIdleOdds: per cent,
+		// each time one has a mind to).
+		if (!bFighting && !bNear && Mind.Muttering <= 0.f)
+		{
+			Mind.Muttering = kIdleRoll;
+			if (GMutterIn <= 0.f && FMath::FRand() < 0.1f)
+			{
+				Say(A, "Idle");
+				Mind.Muttering = kIdleAgain;
+				GMutterIn = kIdleApart;
+			}
+		}
 	}
 }

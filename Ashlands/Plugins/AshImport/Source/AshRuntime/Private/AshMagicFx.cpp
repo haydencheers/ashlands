@@ -22,6 +22,12 @@ constexpr float kFlashGlow = 8000.f;
 const TCHAR* const kSchools[] = {TEXT("alteration"), TEXT("conjuration"), TEXT("destruction"), TEXT("illusion"), TEXT("mysticism"), TEXT("restoration")};
 }
 
+FString AshSpellSound(const ash::esm::MagicEffectData& Info, const std::string& Own, const TCHAR* Kind)
+{
+	if (!Own.empty()) return FString(UTF8_TO_TCHAR(Own.c_str()));
+	return Info.school >= 0 && Info.school < 6 ? FString::Printf(TEXT("%s %s"), kSchools[Info.school], Kind) : FString();
+}
+
 void UAshMagicSubsystem::Flash(const FVector& At, const std::vector<ash::esm::MagicEffect>& Effects, int32 Range, bool bHit, UAshReferenceComponent* Where)
 {
 	UWorld* W = GetGameInstance()->GetWorld();
@@ -36,8 +42,12 @@ void UAshMagicSubsystem::Flash(const FVector& At, const std::vector<ash::esm::Ma
 		}
 	if (!Info) return;
 	const FLinearColor Colour = FLinearColor::FromSRGBColor(FColor(uint8(Info->red), uint8(Info->green), uint8(Info->blue)));
-	if (UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>(); V && Info->school >= 0 && Info->school < 6)
-		V->PlayEffect(Where, FString::Printf(TEXT("%s %s"), kSchools[Info->school], bHit ? TEXT("hit") : TEXT("cast")));
+	if (UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>())
+	{
+		V->PlayEffect(Where, bHit ? AshSpellSound(*Info, Info->hitSound, TEXT("hit")) : AshSpellSound(*Info, Info->castSound, TEXT("cast")));
+		for (const ash::esm::MagicEffect& E : Effects)
+			if (bHit && E.range == Range && E.area > 0) { V->PlayEffect(nullptr, AshSpellSound(*Info, Info->areaSound, TEXT("area"))); break; }
+	}
 
 	UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	UMaterialInterface* Unlit = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineDebugMaterials/LevelColorationUnlitMaterial.LevelColorationUnlitMaterial"));

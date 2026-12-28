@@ -16,6 +16,7 @@ constexpr float kMetresPerUnit = 0.0132f;
 struct GlbPart {
     std::string material;
     std::vector<std::array<float, 3>> positions, normals;  // in original units and axes
+    std::vector<std::array<float, 4>> tangents;            // xyz as the normals; w is glTF's handedness
     std::vector<std::array<float, 2>> uvs;
     std::vector<std::array<uint32_t, 3>> triangles;
 };

@@ -78,6 +78,11 @@ ASH_API float swingFatigueCost(const Stats& attacker, const esm::BaseObject* wea
 ASH_API float jumpFatigueCost(const Stats& s);
 ASH_API float fatigueRegenPerSecond(const Stats& s);
 
+// How fast a person runs, and a flyer flies, in original units a second (GMST fMinWalkSpeed, fMaxWalkSpeed,
+// fBaseRunMultiplier, fAthleticsRunBonus, fMinFlySpeed, fMaxFlySpeed; no allowance for load, I).
+ASH_API float runSpeed(const esm::WorldDatabase& db, int32_t speed, int32_t athletics);
+ASH_API float flySpeed(const esm::WorldDatabase& db, int32_t speed);
+
 // Health a fall costs (spec/rules.md §4): distance in original units, less for the practised (GMST fFall*, I).
 ASH_API float fallDamage(const esm::WorldDatabase& db, float distance, int32_t acrobatics);
 

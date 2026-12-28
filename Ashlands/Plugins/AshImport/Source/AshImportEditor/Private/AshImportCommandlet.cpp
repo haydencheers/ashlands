@@ -62,12 +62,31 @@ int32 UAshImportCommandlet::Main(const FString& Params)
 			DefaultIndex->AddressY = TA_Clamp;
 			DefaultIndex->PostEditChange();
 		}
+		UPackage* LinearPackage = NewPackage(TEXT("T_AshLinearDefaultArray"));
+		UTexture2DArray* LinearArray = NewObject<UTexture2DArray>(LinearPackage, TEXT("T_AshLinearDefaultArray"), RF_Public | RF_Standalone);
+		{
+			TArray<uint8> Grey;
+			Grey.Init(128, 4 * 4 * 4);
+			LinearArray->Source.Init(4, 4, 1, 1, TSF_BGRA8, Grey.GetData());
+			LinearArray->SRGB = false;
+			LinearArray->PostEditChange();
+		}
+		Save(LinearPackage, LinearArray);
 		Save(ArrayPackage, DefaultArray);
 		Save(IndexPackage, DefaultIndex);
 		{
 			UPackage* P = NewPackage(TEXT("M_AshWater"));
 			Save(P, AshMaterials::Build(P, FName(TEXT("M_AshWater")), AshMaterials::EKind::Water));
 		}
+		for (const auto& [Name, Kind] : {TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshPackOpaque"), AshMaterials::EKind::PackOpaque},
+				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshPackMasked"), AshMaterials::EKind::PackMasked},
+				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshPackTranslucent"), AshMaterials::EKind::PackTranslucent},
+				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshPackTerrain"), AshMaterials::EKind::PackTerrain}})
+		{
+			UPackage* P = NewPackage(Name);
+			Save(P, AshMaterials::Build(P, FName(Name), Kind, DefaultArray, DefaultIndex, LinearArray));
+		}
+		if (FParse::Param(*Params, TEXT("PackMasters"))) return bOk ? 0 : 1;  // only these: the others stay byte for byte
 		{
 			UPackage* P = NewPackage(TEXT("M_AshTerrain"));
 			Save(P, AshMaterials::Build(P, FName(TEXT("M_AshTerrain")), AshMaterials::EKind::Terrain, DefaultArray, DefaultIndex));

@@ -1,4 +1,5 @@
 #include "AshActors.h"
+#include "AshDialogue.h"
 #include "AshInventory.h"
 #include "AshWerewolf.h"
 
@@ -8,6 +9,7 @@
 #include "AshCombatComponent.h"
 #include "AshData.h"
 #include "AshReference.h"
+#include "AshScripts.h"
 #include "AshSoundGen.h"
 #include "AshUnits.h"
 #include "AshVoice.h"
@@ -36,6 +38,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogAshActors, Log, All);
 namespace
 {
 constexpr int32 kClipFps = 30;
+constexpr float kFadeSeconds = 0.2f;
 constexpr float kActorScale = AshConvert::DefaultUnitScale;
 FString ActorsFromUtf8(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
 std::string ActorsUtf8(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
@@ -61,15 +64,21 @@ UAshPoseComponent::UAshPoseComponent()
 
 void UAshPoseComponent::Play(UAshClip* Clip, bool bLoop)
 {
+	// Only from a pose someone can see: an unseen actor's bones are stale.
+	const bool bFade = Clip && Current && BoneSpaceTransforms.Num() == Clip->Bones && WasRecentlyRendered(0.25f);
+	if (bFade) FadeFrom = BoneSpaceTransforms;
+	Fade = bFade ? kFadeSeconds : 0.f;
 	Current = Clip;
 	bLooping = bLoop;
 	Time = 0.f;
+	Rate = 1.f;
 	Pose();
 }
 
 void UAshPoseComponent::Seek(float Seconds)
 {
 	if (!Current) return;
+	Fade = 0.f;  // posing (corpses, scripts) is immediate
 	Time = FMath::Clamp(Seconds, 0.f, Current->Length);
 	Pose();
 }
@@ -83,6 +92,15 @@ void UAshPoseComponent::Pose()
 	const FTransform* KA = &Current->Keys[A * Current->Bones];
 	const FTransform* KB = &Current->Keys[B * Current->Bones];
 	for (int32 I = 0; I < Current->Bones; ++I) BoneSpaceTransforms[I].Blend(KA[I], KB[I], U);
+	if (Fade > 0.f && FadeFrom.Num() == Current->Bones)
+	{
+		const float Old = Fade / kFadeSeconds;
+		for (int32 I = 0; I < Current->Bones; ++I)
+		{
+			const FTransform New = BoneSpaceTransforms[I];
+			BoneSpaceTransforms[I].Blend(New, FadeFrom[I], Old);
+		}
+	}
 	RefreshBoneTransforms();
 }
 
@@ -91,19 +109,41 @@ void UAshPoseComponent::FireNotifies(float From, float To)
 	const AActor* Owner = bSilent ? nullptr : GetOwner();
 	const UAshSoundGenComponent* Gen = Owner ? Owner->FindComponentByClass<UAshSoundGenComponent>() : nullptr;
 	if (!Gen) return;
+	const UAshCombatComponent* Fight = Owner->FindComponentByClass<UAshCombatComponent>();
 	for (const UAshClip::FNotify& N : Current->Notifies)
 		if (N.Time >= From && N.Time < To)
 			if (USoundBase* S = Gen->SoundFor(EAshSoundGen(N.Kind)))
+			{
+				// A looping idle moans every few seconds: outside a fight, leave each creature (and everyone) long gaps.
+				const EAshSoundGen Kind = EAshSoundGen(N.Kind);
+				const bool bCry = Kind == EAshSoundGen::Moan || Kind == EAshSoundGen::Roar || Kind == EAshSoundGen::Scream;
+				if (bCry && bLooping && !(Fight && Fight->IsFighting()))
+				{
+					static double AnyoneNext = 0.0;
+					const double Now = FPlatformTime::Seconds();
+					if (Now < NextCry || Now < AnyoneNext) continue;
+					NextCry = Now + FMath::FRandRange(12.f, 25.f);
+					AnyoneNext = Now + 3.0;
+				}
 				UGameplayStatics::PlaySoundAtLocation(this, S, GetComponentLocation(), N.Volume, N.Pitch);
+			}
 }
 
 void UAshPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
-	if (!Current || Current->Length <= 0.f || (!bLooping && Time >= Current->Length)) return;
+	if (!Current) return;
+	// Menus stop the world, but not whoever is being talked to (and only actors: not the player's own arms).
+	const AActor* Me = GetOwner();
+	if (const UAshScriptSubsystem* Sc = UAshScriptSubsystem::Get(this); Sc && Sc->IsMenuMode()
+		&& Me && Me->FindComponentByClass<UAshReferenceComponent>() && !AshAnim::Talking(Me)) return;
+	const bool bEnded = Current->Length <= 0.f || (!bLooping && Time >= Current->Length);
+	const bool bFading = Fade > 0.f;
+	if (bEnded && !bFading) return;
+	Fade = FMath::Max(0.f, Fade - DeltaTime);
 	const float From = Time;
-	Time += DeltaTime;
-	if (Time >= Current->Length)
+	if (!bEnded) Time += DeltaTime * Rate;
+	if (!bEnded && Time >= Current->Length)
 	{
 		FireNotifies(From, Current->Length + 0.001f);
 		if (bLooping)
@@ -114,10 +154,10 @@ void UAshPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		else
 			Time = Current->Length;
 	}
-	else
+	else if (!bEnded)
 		FireNotifies(From, Time);
-	// Actors out of sight keep their clock but skip the pose.
-	if (WasRecentlyRendered(0.25f)) Pose();
+	// Actors out of sight keep their clock but skip the pose (a fade still finishes, so it never sticks half way).
+	if (bFading || WasRecentlyRendered(0.25f)) Pose();
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -140,6 +180,13 @@ void AshAnim::Seek(USkinnedMeshComponent* Mesh, float Seconds)
 {
 	if (UAshPoseComponent* P = Cast<UAshPoseComponent>(Mesh)) P->Seek(Seconds);
 	else if (USkeletalMeshComponent* S = Cast<USkeletalMeshComponent>(Mesh)) S->SetPosition(Seconds, false);
+}
+
+bool AshAnim::Talking(const AActor* A)
+{
+	const UGameInstance* GI = A && A->GetWorld() ? A->GetWorld()->GetGameInstance() : nullptr;
+	const UAshDialogueSubsystem* D = GI ? GI->GetSubsystem<UAshDialogueSubsystem>() : nullptr;
+	return D && D->IsOpen() && D->CurrentSpeaker() && D->CurrentSpeaker()->GetOwner() == A;
 }
 
 float AshAnim::Position(const USkinnedMeshComponent* Mesh)
@@ -297,23 +344,15 @@ USkeletalMesh* UAshAssetSubsystem::BuildSkinnedMesh(const ash::nif::SkinnedModel
 // ---------------------------------------------------------------------------------------------
 // Clips (the importer's ImportClip, sampled into memory)
 
-UAshClip* UAshAssetSubsystem::Clip(const std::string& SkeletonModel, const char* ClipName, bool bWhole, const char* Sub, float* OutSpeed, float* OutHitTime)
+void UAshAssetSubsystem::SetBiped(const std::string& SkeletonModel)
 {
-	const FString Key = ActorsFromUtf8(ash::vfs::FileSystem::normalize(SkeletonModel)) + TEXT("/") + ActorsFromUtf8(ClipName) + TEXT("_") + ActorsFromUtf8(Sub ? Sub : "") + (bWhole ? TEXT("_w") : TEXT(""));
-	if (const TObjectPtr<UAshClip>* Found = Clips.Find(Key))
-	{
-		const FVector2f Info = ClipInfo.FindRef(Key);
-		if (OutSpeed) *OutSpeed = Info.X;
-		if (OutHitTime) *OutHitTime = Info.Y;
-		return *Found;
-	}
-	Clips.Add(Key, nullptr);
-	ClipInfo.Add(Key, FVector2f(0.f, -1.f));
-	if (OutSpeed) *OutSpeed = 0.f;
-	if (OutHitTime) *OutHitTime = -1.f;
+	BipedSkeletons.Add(ActorsFromUtf8(ash::vfs::FileSystem::normalize(SkeletonModel)));
+}
+
+const FSkeletonAnim* UAshAssetSubsystem::LoadAnim(const std::string& SkeletonModel)
+{
 	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
 	if (!Data || !Data->IsOwned()) return nullptr;
-
 	// Animation file: same folder, "x" + skeleton file name, .kf (spec/nif.md §12.1). Parsed once per skeleton.
 	const std::string Norm = ash::vfs::FileSystem::normalize(SkeletonModel);
 	std::shared_ptr<FSkeletonAnim>& Source = SkeletonAnims.FindOrAdd(ActorsFromUtf8(Norm));
@@ -333,9 +372,34 @@ UAshClip* UAshAssetSubsystem::Clip(const std::string& SkeletonModel, const char*
 			Source->Rest = B.build();
 		}
 	}
-	const ash::nif::Animation& Anim = Source->Anim;
+	return Source.get();
+}
+
+UAshClip* UAshAssetSubsystem::Clip(const std::string& SkeletonModel, const char* ClipName, bool bWhole, const char* Sub, float* OutSpeed, float* OutHitTime)
+{
+	const FString Key = ActorsFromUtf8(ash::vfs::FileSystem::normalize(SkeletonModel)) + TEXT("/") + ActorsFromUtf8(ClipName) + TEXT("_") + ActorsFromUtf8(Sub ? Sub : "") + (bWhole ? TEXT("_w") : TEXT(""));
+	if (const TObjectPtr<UAshClip>* Found = Clips.Find(Key))
+	{
+		const FVector2f Info = ClipInfo.FindRef(Key);
+		if (OutSpeed) *OutSpeed = Info.X;
+		if (OutHitTime) *OutHitTime = Info.Y;
+		return *Found;
+	}
+	Clips.Add(Key, nullptr);
+	ClipInfo.Add(Key, FVector2f(0.f, -1.f));
+	if (OutSpeed) *OutSpeed = 0.f;
+	if (OutHitTime) *OutHitTime = -1.f;
+	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
+	if (!Data || !Data->IsOwned()) return nullptr;
+
+	const std::string Norm = ash::vfs::FileSystem::normalize(SkeletonModel);
+	const FSkeletonAnim* Source = LoadAnim(Norm);
+	if (!Source || Source->Rest.bones.empty()) return nullptr;
+	const ash::nif::Animation* Use = &Source->Anim;
+	if (BipedSkeletons.Contains(ActorsFromUtf8(Norm)) && !Use->findClip(ClipName))
+		if (const FSkeletonAnim* People = LoadAnim("base_anim.nif")) Use = &People->Anim;
+	const ash::nif::Animation& Anim = *Use;
 	const ash::nif::SkinnedModel& Rest = Source->Rest;
-	if (Rest.bones.empty()) return nullptr;
 
 	float T0 = -1.f, T1 = -1.f, THit = -1.f;
 	const FString Group = ActorsFromUtf8(ClipName);
@@ -533,7 +597,13 @@ static void AshResumeOrder(UWorld* World, AActor* A, const ash::esm::BaseObject&
 	};
 	if (Parts[0] == TEXT("W")) W->AiWander(At(1), At(2));
 	else if (Parts[0] == TEXT("T")) W->AiTravel(FVector(At(1), At(2), At(3)));
-	else if (Parts[0] == TEXT("F")) W->AiFollow(Named(5), At(1) * 120.f, FVector(At(2), At(3), At(4)));
+	else if (Parts[0] == TEXT("F"))
+	{
+		AActor* Whom = Named(5);
+		W->AiFollow(Whom, At(1) * 120.f, FVector(At(2), At(3), At(4)));
+		// A cell's people appear one by one: the one followed may come after the follower.
+		if (!Whom && Parts.Num() > 5) W->Leader = FName(*FString::Join(TArray<FString>(Parts.GetData() + 5, Parts.Num() - 5), TEXT(" ")).ToLower());
+	}
 	else if (Parts[0] == TEXT("E")) W->AiEscort(Named(4), FVector(At(1), At(2), At(3)));
 }
 
@@ -548,15 +618,14 @@ void AshDress(AActor* A)
 	const ash::esm::BaseObject* Who = Db->findBase(TCHAR_TO_UTF8(*RC->BaseId.ToString()));
 	if (!Who || Who->type != ash::esm::BaseType::Npc || !Who->actor) return;
 	const ash::items::Inventory* Held = Inv->InventoryIfBuilt(RC->Key());
-	if (!Held) return;
-	// The record's clothes and armour, less what they no longer have.
+	// The record's clothes and armour, less what they no longer have (no inventory yet: all of them).
 	ash::esm::BaseObject Dressed = *Who;
 	FString Gone;
 	auto& Items = Dressed.actor->inventory;
 	Items.erase(std::remove_if(Items.begin(), Items.end(), [&](const std::pair<int32_t, std::string>& Entry)
 	{
 		const ash::esm::BaseObject* Item = Db->findBase(Entry.second);
-		if (!Item || !Item->wearable || Held->count(Entry.second) > 0) return false;
+		if (!Held || !Item || !Item->wearable || Held->count(Entry.second) > 0) return false;
 		Gone += TEXT("|") + ActorsFromUtf8(Entry.second);
 		return true;
 	}), Items.end());
@@ -565,6 +634,7 @@ void AshDress(AActor* A)
 	const float At = Mesh->GetTime();
 	Mesh->SetSkinnedAssetAndUpdate(Asset.Mesh);
 	Mesh->Seek(At);
+	UE_LOG(LogAshActors, Display, TEXT("%s is dressed without %s"), *RC->BaseId.ToString(), Gone.IsEmpty() ? TEXT("nothing") : *Gone.RightChop(1));
 }
 
 AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::esm::BaseObject& Base, const ash::esm::Cell& CH,
@@ -584,6 +654,7 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 	if (!Asset.Mesh) return nullptr;
 	const FString Skel = ActorsFromUtf8(Asset.Skeleton);
 	const std::string& S = Asset.Skeleton;
+	if (Look->type == BaseType::Creature && Look->actor && (Look->actor->flags & 0x1)) Assets->SetBiped(S);
 
 	FActorSpawnParameters Params;
 	Params.bNoFail = true;
@@ -688,7 +759,17 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 	if (Idle)
 	{
 		UAshCombatComponent* C = NewObject<UAshCombatComponent>(A, TEXT("Combat"));
-		C->Run = Assets->Clip(S, "RunForward", false, nullptr, &C->RunSpeed);
+		C->Peaceful = Idle;
+		const uint32 CreaFlags = Who->type == BaseType::Creature && Who->actor ? Who->actor->flags : 0;
+		C->bFlies = (CreaFlags & 0x20) != 0;
+		C->bSwims = (CreaFlags & 0x70) == 0x10 && (!CH.isInterior() || ((CH.flags & 0x2) && CH.waterHeight));
+		if (C->bSwims) C->WaterLevel = (CH.isInterior() ? *CH.waterHeight : 0.f) * kActorScale;
+		const FBox Body = Asset.Mesh->GetImportedBounds().GetBox();
+		C->BodyMid = float(Body.GetCenter().Z * Scale.Z);
+		C->BodyTop = float(Body.Max.Z * Scale.Z);
+		if (C->bSwims) C->Run = Assets->Clip(S, "SwimRunForward", false, nullptr, &C->RunSpeed);
+		if (!C->Run) C->Run = Assets->Clip(S, "RunForward", false, nullptr, &C->RunSpeed);
+		if (!C->Run && (C->bFlies || C->bSwims)) C->Run = Assets->Clip(S, "WalkForward", false, nullptr, &C->RunSpeed);
 		C->Hit = Assets->Clip(S, "Hit1", true);
 		C->Death = Assets->Clip(S, "Death1", true);
 		C->Knockdown = Assets->Clip(S, "Knockdown", true);

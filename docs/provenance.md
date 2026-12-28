@@ -4,7 +4,8 @@
 > main development session log ("log" below; private, times UTC+11). It records what the evidence shows and where it
 > is thin. It is not legal advice and draws no legal conclusion.
 
-See also [how-it-was-built.md](how-it-was-built.md), [decisions.md](decisions.md) and the specs in
+See also [how-it-was-built.md](how-it-was-built.md), [decisions.md](decisions.md), the running
+[work-log.md](work-log.md) and the specs in
 [spec/](../spec/README.md).
 
 ## 1. Short version

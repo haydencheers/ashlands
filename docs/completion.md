@@ -4,6 +4,9 @@ Everything still missing or partial after the 2026-12-25 audit, in the order we 
 [features.md](features.md). Tick a box when the work is built **and** checked (tests or in game); note "unchecked" if
 only built. Packages W1–W6 matter for playing the three games; W7–W10 are polish, expansions and the remaster goals.
 
+**28 Dec 2026:** the order of work is now PLAN.md 6.3 and then its section 9; defects are in [defects.md](defects.md). Boxes were
+updated today only where a test or a fixed defect proves it, so some open boxes below may already be done: check before starting one.
+
 ## Audit actions (docs/audit-2026-12.md)
 
 The audit's numbered items take priority over the packages below, which they overlap. Work in this order:
@@ -21,6 +24,7 @@ The audit's numbered items take priority over the packages below, which they ove
 - [x] Remaining dialogue conditions: Creature Target, Friend Hit, Should Attack, werewolf kills (unchecked)
 - [x] Walk the main quest in game, stage by stage, to the end; fix what stops it (`tests/cases/main-quest.txt`; not yet played by a person)
 - [x] Automated quest check: drive each main-quest journal step from a script and compare indices
+- [x] Tribunal and Bloodmoon main quests to their ends by script (not yet played by a person; the werewolf side is untested)
 
 ## W2. Magic
 - [x] Demoralize, Rally, Command (override AI) (unchecked)
@@ -39,7 +43,7 @@ The audit's numbered items take priority over the packages below, which they ove
 - [ ] Item and spell tooltips; inventory categories, armour rating, encumbrance, split stacks
 - [ ] HUD: weapon and spell icons with condition and charge, sneak icon, active effects
 - [ ] Journal topic index and clickable topic links; disposition bar
-- [ ] Local map with fog of war, door markers and notes
+- [ ] Local map with fog of war, door markers and notes (explored area: D116)
 - [ ] Book markup (images, fonts, alignment); `#{GMST}` strings; original icons in lists
 - [ ] Self-repair and recharge screens; dispose of corpse
 
@@ -66,7 +70,7 @@ The audit's numbered items take priority over the packages below, which they ove
 ## W6. World and items
 - [ ] Condition per item, not per item type (save version bump); value scaled by condition
 - [x] Script-moved references and lock states kept across unload and saves (already existed; the audit missed it)
-- [x] Carried torches light and burn down (use one to light it; burn time not yet saved)
+- [x] Carried torches light and burn down (use one to light it; burn time saved, D99)
 - [ ] Interior cells that behave like exteriors (Mournhold); moons and stars
 - [x] Merchants buy by category and restock gold daily (already existed; the audit missed it)
 
@@ -91,6 +95,7 @@ The audit's numbered items take priority over the packages below, which they ove
 - [ ] Balance pass; accessibility (UI scale, subtitles, colourblind)
 
 ## W10. Quality and release
+- [ ] Saves and autosaves by character (D124, branch `save-groups`)
 - [ ] Performance pass and load-time freeze
 - [ ] macOS and Linux builds
 - [ ] Ownership check at first launch; leak gate for packaging

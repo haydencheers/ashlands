@@ -258,6 +258,8 @@ The critical path on the engine side runs through P1 → P4: the MWScript VM and
 
 ### 6.1 Road to playable (written 2026-12-23)
 
+**Update, 28 Dec 2026:** the main quest, Tribunal and Bloodmoon each play from start to end in automatic tests, which jump between places; no person has played them through yet. The title screen, options, autosaves, quest markers, 3D map, new inventory and approved solid shapes are in. The table below is corrected where that changes it; the rest of it is still the audit of 25 December. What comes next is in 6.3.
+
 **Status (audited 2026-12-25):** every milestone below has its core in place, but none is finished to the letter. The whole exterior world streams (checked by jumping to Balmora and Vivec) and records and assets are read from the player's install at run time. Row-by-row status is in [docs/features.md](docs/features.md).
 
 | Milestone | State | Main gaps against its scope and exit test |
@@ -269,7 +271,7 @@ The critical path on the engine side runs through P1 → P4: the MWScript VM and
 | M5 Fight | Mostly done | No knockout, sneak attacks or difficulty; animation is thin |
 | M6 Magic | Mostly done | Detect, reflect, absorb, disintegrate, demoralize, command; diseases |
 | M7 Whole world | Mostly done | The walk to Balmora has not been played; NPC schedules and greetings |
-| M8 Save and finish | Partial | No title screen or options; werewolves; main quest only walked at its start; no automated quest checks |
+| M8 Save and finish | Mostly done | All three main quests tested by script, not played by a person; the werewolf side of Bloodmoon, Raven Rock and strongholds untested; videos not shown; saves by character unfinished (D124) |
 
 **Not started from §5:** perks, radial menu, lock-on, physics objects and house placement, light-and-noise stealth, balance pass, mod load order.
 
@@ -373,11 +375,15 @@ Each item is in [docs/defects.md](docs/defects.md) by its number, with what is k
 
 ## 9. Immediate next steps
 
-1. Install the latest stable UE5 and Visual Studio 2022 (C++ game dev workload), and set up git + LFS. Install Python for the asset pipeline tooling. *(Repo and LFS done. ESM/ESP reader written in `Source/AshFormats`; see `spec/esm.md`.)*
-2. Create the repo structure: `spec/`, `Source/AshFormats`, the UE project, `tools/pipeline`, and the asset ledger.
-3. Write `spec/bsa.md` and `spec/esm-container.md` from our own hex inspection. Implement the `AshFormats` BSA and ESM readers with the §2 oracle tests.
-4. Start `spec/nif.md`, using NifTools `nif.xml` (BSD) as a cross-reference, with provenance noted. Build the NIF → StaticMesh path first: statics render most of the world.
-5. Draft art bible v0 (cultural style pillars for each faction and region). Run one pilot batch, for example 50 Hlaalu architecture textures, through generation and review to measure quality and review speed.
+The first steps written here (tools, repository, format readers) are long done. The next work is, in this order:
+
+1. The owner's play-through of 28 December: the table in 6.3, from the top.
+2. Gaps in the original game: wear per item, spell visuals, moons and stars, clickable topics.
+3. Mods: plugin load order.
+4. What is left of the expansions: the werewolf side, Raven Rock, videos.
+5. New features from section 5: perks, lock-on, quick menu.
+
+Waiting for the owner: whether to merge the livelier world (6.2, built on its own branch, switched off by default), and approval of the solid shapes of new art, model by model.
 
 ### How we'll split the work
 

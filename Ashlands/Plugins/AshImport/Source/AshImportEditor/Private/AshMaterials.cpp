@@ -244,10 +244,10 @@ UMaterialExpressionCustom* Hlsl(FBuilder& B, const TCHAR* Code, ECustomMaterialO
 }
 
 // Wet and polished things shine, dry ones hardly do: a rough surface with a full share of sky light looks grey in deep
-// shade (measured by the art project, 28 Dec). 0.1 for the rough end is a judgement (I).
+// shade (measured by the art project, 28 Dec). None from 0.6 on is a judgement (I).
 UMaterialExpression* PackShine(FBuilder& B, UMaterialExpression* Orm)
 {
-	return Hlsl(B, TEXT("return lerp(0.4, 0.1, smoothstep(0.35, 0.75, Orm.g));"), CMOT_Float1, {{TEXT("Orm"), Orm}});
+	return Hlsl(B, TEXT("return lerp(0.4, 0.0, smoothstep(0.25, 0.6, Orm.g));"), CMOT_Float1, {{TEXT("Orm"), Orm}});
 }
 
 // Art pack surfaces (docs/packs-and-mods.md "Files"): the mesh masters with a normal map (glTF: green up) and an

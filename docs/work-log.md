@@ -193,3 +193,12 @@ The first entries were written the same morning, some hours after the work, from
   the game; a save made before a pack was added (the same code was tried by putting the player inside); a mod's shape winning, in the game.
 - **Also looked at:** the art project saw steps in shadows by the platform bridge in Seyda Neen. Four ways of drawing them look alike there without its
   pack; nothing changed. `Ash.SunShadow` switches between them.
+
+### No shine on dry things, lighting steps in turn, a clean ending
+- **What:** art packs' surfaces have no shine from roughness 0.6 on, full (0.4) below 0.25 (D56); Lumen's steps no longer run beside the shadows on
+  the card (D102); the game ends itself once everything is saved and closed (D103).
+- **Why:** the owner asked for the shine to go from the ground and other dry things, and asked whether we had caused a crash. That one was the graphics
+  driver hanging in the art project's game; its session found what the hangs share.
+- **Sources:** the engine's logs and source, Windows' event log.
+- **Checked:** pictures before and after in Seyda Neen, with and without the pack; two games closed without a crash. **Not checked:** that the hangs are
+  gone; indoors and other towns; metal and glass in packs, of which there are hardly any yet.

@@ -105,7 +105,7 @@ offer: `opaque`, `masked`, `translucent`, `foliage`, `glow`. These names and the
   at 0.5 and lets light through. `glow` lights up with its base colour until it gets a material of its own. A small version shows at once and the full one follows in the background.
 - **Ground:** as textures, but square and with BC7 base colour and ORM. All normal maps of ground must be of one format, BC5 or BC7: those
   that differ from the first are left flat. Smaller ones are repeated to fill the size of the largest.
-- **Shine** follows the roughness in the ORM map: full (0.4) at 0.35 or smoother, falling to 0.1 at 0.75 or rougher. A pack sets nothing.
+- **Shine** follows the roughness in the ORM map: full (0.4) at 0.25 or smoother, falling to none at 0.6 or rougher. A pack sets nothing.
 - **Meshes:** with their simpler versions for distance, and the original's collision unless the entry brings a shape of its own ("Solid shapes").
 - **Limit:** packs may fill 4 GB of graphics memory (`ash.PackTextureMB`), the ground at most half of it. Past that, new textures load smaller.
 - **Compare:** `Ash.Packs` in the console switches between packs and originals; `-AshNoPacks` starts with the originals.

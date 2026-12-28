@@ -74,6 +74,9 @@ void AshLook::Refresh()
 	Set(TEXT("r.MegaLights.EnableForProject"), b ? 1 : 0);
 	// Light where a ray lands is worked out there: the stored kind needs mesh cards, which run-time meshes have not.
 	Set(TEXT("r.Lumen.HardwareRayTracing.LightingMode"), b ? 1 : 0);
+	// One after another on the graphics card, not beside the shadows: each time the driver hung, these steps ran at the same moment (D102).
+	for (const TCHAR* Name : {TEXT("r.Lumen.AsyncCompute"), TEXT("r.LumenScene.Lighting.AsyncCompute"), TEXT("r.Lumen.DiffuseIndirect.AsyncCompute"),
+		TEXT("r.Lumen.Reflections.AsyncCompute"), TEXT("r.Lumen.WorldCache.AsyncCompute")}) Set(Name, b ? 0 : 1);
 	if (b)
 	{
 		// A town's shapes need more than the engine's 400 MB; it says so in red on the screen from a fifth of it on.

@@ -68,6 +68,8 @@ $UeRoot = if ($env:UE_ROOT) { $env:UE_ROOT } else { "$env:USERPROFILE\Epic Games
 $Engine = "$UeRoot\Engine\Binaries\Win64\UnrealEditor.exe"
 function Start-Game([string]$Map, [string[]]$More, [string]$Log, [string]$Saves) {
     if (Test-Path $Log) { Remove-Item $Log -Force }
+    # Saves of an earlier run would be taken for more characters. Only the folder of this test run.
+    if ($Saves -match '^Regress\d+$') { Remove-Item "$Root\Ashlands\Saved\SaveGames\$Saves\*.ashsave" -ErrorAction SilentlyContinue }
     $GameArgs = @("`"$Root\Ashlands\Ashlands.uproject`"", $Map, "-game") + $script:Headless + $More + @("-AshSaves=$Saves", "-abslog=`"$Log`"")
     $P = Start-Process -FilePath $script:Engine -ArgumentList $GameArgs -PassThru
     $null = $P.Handle  # so the exit code can be read later

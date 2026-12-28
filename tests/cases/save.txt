@@ -122,3 +122,63 @@ place -9500 -72250 230
 wait here fargoth == 1 within 20
 expect door-open #321262 == 1
 expect lock #321262 == 0
+
+# Our own rule (the owner, 28 December): saves are kept by character. Each has their own quick save and autosaves, and
+# someone new never writes over another's.
+case: saves-by-character
+tags: quick
+cell: Balmora, Drarayne Thelas' House
+let people = saves-people
+expect saves-mine == 0
+do Ash.Name Ann Tester
+do Ash.Save first
+do Ash.Autosave
+do Ash.Autosave
+do Ash.Autosave
+do Ash.Autosave
+expect saves-mine == 4
+press F5
+wait saves-mine == 5 within 3
+run Player->AddItem "gold_001" 11
+press F5
+pause 1
+expect saves-mine == 5
+expect saves-people == $people + 1
+do Ash.Anew Balmora, Guild of Mages
+travelled
+expect saves-mine == 0
+do Ash.Name Bert Tester
+run Player->AddItem "gold_001" 22
+do Ash.Autosave
+press F5
+wait saves-mine == 2 within 3
+expect saves-people == $people + 2
+# whose, then which: the newest first
+do Ash.LoadMenu
+wait box == 1 within 3
+expect box-button 0 ~ Bert Tester
+expect box-button 0 ~ 2 saves
+expect box-button 1 ~ Ann Tester
+expect box-button 1 ~ 5 saves
+answer 1
+wait box == 1 within 3
+expect box-buttons == 6
+expect box-button 0 ~ Quick save
+expect box-button 5 == Back
+answer 5
+wait box == 1 within 3
+expect box-button 1 ~ Ann Tester
+answer 1
+wait box == 1 within 3
+answer 0
+travelled
+expect name == Ann Tester
+expect gold == 11
+expect saves-mine == 5
+# the save menu offers only one's own
+do Ash.SaveMenu
+wait box == 1 within 3
+expect box-button 0 == New save
+expect box-buttons == 2
+answer 0
+wait saves-mine == 6 within 5

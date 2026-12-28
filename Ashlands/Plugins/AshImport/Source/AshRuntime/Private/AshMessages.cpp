@@ -132,6 +132,7 @@ void UAshMessageSubsystem::OpenNextModal()
 	const FPending P = Queue[0];
 	Queue.RemoveAt(0);
 	ModalAsker = P.Asker;
+	ModalButtons = P.Buttons;
 	ModalAnswer = P.OnAnswer;
 	TSharedRef<SVerticalBox> Buttons = SNew(SVerticalBox);
 	for (int32 I = 0; I < P.Buttons.Num(); ++I)
@@ -153,7 +154,7 @@ void UAshMessageSubsystem::OpenNextModal()
 			]
 		];
 	Modal = M;
-	CancelButton = P.Buttons.IndexOfByPredicate([](const FString& B) { return B == TEXT("Continue") || B == TEXT("Cancel"); });
+	CancelButton = P.Buttons.IndexOfByPredicate([](const FString& B) { return B == TEXT("Continue") || B == TEXT("Cancel") || B == TEXT("Back"); });
 	GEngine->GameViewport->AddViewportWidgetContent(M, 85);
 	AshPad::Menu(M, 85);
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())

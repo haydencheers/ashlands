@@ -197,6 +197,8 @@ private:
 	int32 At = -1, StepAt = 0, Compared = 0;
 	bool bOpening = false, bBegun = false;
 	TWeakObjectPtr<UWorld> LeftWorld;
+	FVector GlideAt = FVector::ZeroVector;
+	float GlideWay = 0.f;
 	int32 ReadyFrames = 0;
 	float StepTime = 0.f, CaseTime = 0.f, NextDo = 0.f;
 	double WallStart = 0.0;
@@ -239,7 +241,7 @@ private:
 
 	bool ReadCases(const FString& File, FString& Problem)
 	{
-		static const TSet<FString> Verbs = {TEXT("do"), TEXT("run"), TEXT("wait"), TEXT("expect"), TEXT("hold"), TEXT("until"), TEXT("let"), TEXT("calc"),
+		static const TSet<FString> Verbs = {TEXT("do"), TEXT("run"), TEXT("wait"), TEXT("expect"), TEXT("hold"), TEXT("until"), TEXT("glides"), TEXT("let"), TEXT("calc"),
 			TEXT("pick"), TEXT("answer"), TEXT("press"), TEXT("keep"), TEXT("go"), TEXT("pause"), TEXT("face"), TEXT("place"), TEXT("ask"), TEXT("choose"), TEXT("travelled")};
 		TArray<FString> Lines;
 		if (!FFileHelper::LoadFileToStringArray(Lines, *File)) { Problem = TEXT("no case file ") + File; return false; }
@@ -607,6 +609,10 @@ private:
 		if (Head == TEXT("sound-pitch")) return N(Sub<UAshVoiceSubsystem>()->LastPitch());  // of the last swing, blow or fall
 		if (Head == TEXT("menu")) return N(Sc->IsMenuMode() ? 1 : 0);
 		if (Head == TEXT("box")) return N(Msg->IsMenuMode() ? 1 : 0);
+		if (Head == TEXT("box-button")) { const int32 I = FCString::Atoi(*Rest); return Msg->IsMenuMode() && Msg->Offered().IsValidIndex(I) ? Yes(Msg->Offered()[I]) : No(TEXT("no such button")); }
+		if (Head == TEXT("box-buttons")) return N(Msg->IsMenuMode() ? Msg->Offered().Num() : 0);
+		if (Head == TEXT("saves-mine")) return N(Sub<UAshSaveSubsystem>()->MySaves().Num());
+		if (Head == TEXT("saves-people")) return N(Sub<UAshSaveSubsystem>()->People());
 		if (Head == TEXT("told")) return N(Listener.Told(Rest) ? 1 : 0);
 		if (Head == TEXT("service")) return N(Sv->IsOpen() ? 1 : 0);
 		if (Head == TEXT("count")) return N(AshCount::Shown());  // "how many?": the number, 0 when closed
@@ -795,6 +801,26 @@ private:
 			if (StepTime < Span) return EStep::Again;
 			++Compared;
 			return EStep::Done;
+		}
+		if (S.Verb == TEXT("glides"))  // glides <id> under <cm a second> for <s>: no leap from one frame to the next
+		{
+			FString Who, Most;
+			const float Span = Tail(Rest, TEXT("for"), 5.f);
+			if (!Rest.Split(TEXT(" under "), &Who, &Most)) return Bad(TEXT("glides <id> under <speed> for <s>"), Rest);
+			const UAshReferenceComponent* R = Ref(Who);
+			if (!R) return Bad(TEXT("someone called ") + Who, TEXT("nobody here"));
+			const FVector Now = R->GetOwner()->GetActorLocation();
+			const float Dt = FMath::Max(0.001f, World()->GetDeltaSeconds());
+			if (bFirst) { GlideWay = 0.f; }
+			else
+			{
+				const float Step = float(FVector::Dist(Now, GlideAt));
+				GlideWay += Step;
+				if (Step / Dt > FCString::Atof(*Most)) return Bad(Who + TEXT(" to move smoothly, under ") + Most + TEXT(" cm a second"), FString::Printf(TEXT("%.0f cm in %.3f s, after %.1f s"), Step, Dt, StepTime));
+			}
+			GlideAt = Now;
+			if (StepTime < Span) return EStep::Again;
+			return GlideWay > 100.f ? EStep::Done : Bad(Who + TEXT(" to move at all"), FString::Printf(TEXT("%.0f cm in all"), GlideWay));
 		}
 		if (S.Verb == TEXT("until"))  // until <condition> do <command> every <s> within <s>
 		{

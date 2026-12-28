@@ -12,6 +12,14 @@
 
 struct FAshSaveData;
 
+// What a save file says about itself, for the menus.
+struct FAshSaveInfo
+{
+	FString Slot, Who, Name, About;  // Who: the character's identity; About: "level 5 Dark Elf Warrior"
+	FDateTime When;                  // UTC
+	bool bAuto = false, bQuick = false;
+};
+
 UCLASS()
 class ASHRUNTIME_API UAshSaveSubsystem : public UGameInstanceSubsystem, public FTickableGameObject
 {
@@ -33,6 +41,7 @@ public:
 	FString Latest() const;
 	void QuickSave();
 	void QuickLoad();
+	void Autosave(const TCHAR* Reason);
 	// The Escape menu: continue, save, load, new game, quit.
 	void OpenMenu();
 	// The title screen (shown once at a plain start) and the options window.
@@ -40,6 +49,12 @@ public:
 	void OpenOptions(bool bFromTitle);
 	bool IsTitleOpen() const { return Title.IsValid() || Options.IsValid(); }
 	void OpenLoadMenu();
+	// One character's saves, newest first, from the given one on.
+	void OpenLoadMenuOf(const FString& Who, int32 From);
+	// Every save, newest first; the same, of whoever is being played.
+	TArray<FAshSaveInfo> Saves() const;
+	TArray<FAshSaveInfo> MySaves() const;
+	int32 People() const;  // how many characters have saves
 	void OpenSaveMenu();
 	void NewGame(const FString& Map = FString());  // Map: start there with the opening behind (test cases); empty: the prison ship
 
@@ -56,9 +71,14 @@ private:
 	void CloseEverything();
 	bool CanSave(FString* Why) const;
 	bool InCombat() const;
-	void Autosave(const TCHAR* Reason);
 	void Say(const FString& Text) const;
 	static FString SaveDir();
+	// The first of "<Base>", "<Base>2"... (or from "<Base>1") that no file has yet.
+	static FString FreeName(const FString& Base, bool bFromOne);
+	void Choose(const FString& Title, const TArray<FString>& Buttons, TFunction<void(UAshSaveSubsystem&, int32)> Then);
+
+	FString Who;  // the identity of the character being played
+	mutable TMap<FString, FAshSaveInfo> Read;  // files looked into, by slot; looked into again when their time changes
 	static FString Path(const FString& Name);
 
 	TSharedPtr<FAshSaveData> Pending;

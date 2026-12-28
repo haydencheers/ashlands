@@ -55,3 +55,20 @@ expect sound-pitch <= 1.08
 do Ash.Attack 0.3
 pause 1.5
 expect sound-pitch != $a
+
+# D33: a cliff racer flies all the way, about its own business and at the player: never from one place to the next at once. The
+# fastest a flyer goes is 650 cm a second (AshCombatComponent.cpp).
+case: cliff-racers-fly
+tags: quick
+cell: outdoors
+wait box == 1 within 5
+answer 1
+run Player->SetHealth 9000
+do Ash.Goto -15080 88577 450
+pause 2
+run PlaceAtPC "cliff racer" 1 1500 0
+wait here cliff racer == 1 within 5
+wait fighting cliff racer == 1 within 20
+glides cliff racer under 1000 for 15
+do Ash.Hurt cliff racer 5
+glides cliff racer under 1000 for 8

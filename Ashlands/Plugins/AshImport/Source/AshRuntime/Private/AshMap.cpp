@@ -1,4 +1,5 @@
 #include "AshMap.h"
+#include "AshMapPaint.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Engine/SceneCapture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -30,13 +31,14 @@
 #include "TextureResource.h"
 #include "Widgets/SLeafWidget.h"
 #include "ash/esm/WorldDatabase.h"
+#include "ash/map/Painter.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshMap, Log, All);
 
 namespace
 {
 constexpr float kMapCell = 8192.f;
-constexpr int32 kPixels = 32;               // map pixels per cell side
+constexpr int32 kPixels = FAshMapPaint::kPlain;  // map units per cell side
 constexpr float kRise = 1.6f * kPixels / kMapCell;  // map pixels per unit of height, a little exaggerated (I)
 constexpr float kCompassRange = 3.f * kMapCell;  // how far a known place shows on the compass (I)
 constexpr float kHintRange = 1.25f * kMapCell;   // how far an unknown one does (I)
@@ -164,10 +166,14 @@ public:
 	SLATE_BEGIN_ARGS(SAshMapWindow) {}
 	SLATE_END_ARGS()
 
-	const FSlateBrush* Map = nullptr;
+	const FAshMapPaint* Paint = nullptr;
+	FIntPoint MinCell = FIntPoint::ZeroValue, MaxCell = FIntPoint::ZeroValue;
+	mutable TArray<FAshMapWant> Wanted;  // cells worth a finer picture, the nearest first
 	const TArray<float>* Relief = nullptr;
 	FIntPoint MapSize = FIntPoint(1, 1);  // pixels
 	TArray<TPair<FVector2D, FString>> Marks;  // in map pixels
+	TArray<TPair<FVector2D, FString>> Doors;  // the ways into known towns' houses
+	FVector2D Pointer = FVector2D(-1.0, -1.0);  // where the mouse last was
 	FVector2D Player = FVector2D::ZeroVector;
 	float PlayerHeading = 0.f;
 	struct FDot
@@ -363,6 +369,7 @@ public:
 
 	virtual FReply OnMouseMove(const FGeometry& G, const FPointerEvent& E) override
 	{
+		Pointer = G.AbsoluteToLocal(E.GetScreenSpacePosition());
 		if (!HasMouseCapture()) return FReply::Handled();
 		const FVector2D Delta = E.GetCursorDelta() / G.Scale;
 		if (E.IsMouseButtonDown(EKeys::RightMouseButton))
@@ -426,6 +433,78 @@ public:
 	};
 	double Reach() const { return Distance * 2.6; }
 
+	// Map point and height to screen. False behind or too close to the eye.
+	bool OnScreen(FVector2D Size, FVector2D P, double Z, FVector2D& Screen, double* DepthOut = nullptr) const
+	{
+		const double F = Size.Y * 1.2, C = FMath::Cos(FMath::DegreesToRadians(Yaw)), S = FMath::Sin(FMath::DegreesToRadians(Yaw));
+		const double Cp = FMath::Cos(FMath::DegreesToRadians(Pitch)), Sp = FMath::Sin(FMath::DegreesToRadians(Pitch));
+		const FVector2D D = P - Centre;
+		const double Rx = D.X * C + D.Y * S, Ry = -D.X * S + D.Y * C;  // across, and towards the viewer
+		const double Depth = Distance - Ry * Cp - Z * Sp;
+		if (DepthOut) *DepthOut = Depth;
+		if (Depth < Distance * 0.12) return false;
+		Screen = FVector2D(Size.X * 0.5 + F * Rx / Depth, Size.Y * 0.5 - F * (Z * Cp - Ry * Sp) / Depth);
+		return true;
+	}
+	// How many dots of the screen a cell is wide where it is seen; 0 when it is not.
+	double CellWide(FVector2D Size, const FSurface& Land, FIntPoint Block) const
+	{
+		const FVector2D Mid((Block.X + 0.5) * kPixels, (Block.Y + 0.5) * kPixels);
+		FVector2D At;
+		double Depth = 0.0;
+		if (!OnScreen(Size, Mid, Land.At(Mid), At, &Depth)) return 0.0;
+		const double Wide = Size.Y * 1.2 * kPixels / Depth;
+		return At.X > -Wide && At.Y > -Wide && At.X < Size.X + Wide && At.Y < Size.Y + Wide ? Wide : 0.0;
+	}
+	// The cells worth a finer picture: the largest on the screen first.
+	TArray<FAshMapWant> Wants(FVector2D Size, double Scale) const
+	{
+		TArray<TPair<double, FAshMapWant>> Close;
+		const FSurface Land(*this);
+		const double Far = FMath::Min(Reach(), 1500.0);
+		for (int32 Y = FMath::Max(0, FMath::FloorToInt32((Centre.Y - Far) / kPixels)); Y < FMath::Min(MapSize.Y / kPixels, FMath::CeilToInt32((Centre.Y + Far) / kPixels)); ++Y)
+			for (int32 X = FMath::Max(0, FMath::FloorToInt32((Centre.X - Far) / kPixels)); X < FMath::Min(MapSize.X / kPixels, FMath::CeilToInt32((Centre.X + Far) / kPixels)); ++X)
+				if (const double Across = CellWide(Size, Land, {X, Y}) * Scale; Across > 90.0)
+					Close.Emplace(-Across, FAshMapWant{FIntPoint(MinCell.X + X, MaxCell.Y - Y), Across > 340.0 ? 512 : 256});
+		Close.Sort([](const auto& A, const auto& B) { return A.Key < B.Key; });
+		TArray<FAshMapWant> Out;
+		for (int32 I = 0; I < FMath::Min(Close.Num(), 60); ++I) Out.Add(Close[I].Value);
+		return Out;
+	}
+	// The doors in view, nearest the cursor (or the middle, with a controller) first, and which of them have room for a name.
+	struct FDoor { int32 Index; FVector2D At, Name; bool bNamed; };
+	TArray<FDoor> DoorsSeen(FVector2D Size) const
+	{
+		TArray<FDoor> Out;
+		if (Distance >= 190.0) return Out;
+		const FSurface Land(*this);
+		const FVector2D Eye = AshPad::Active() || Pointer.X < 0.0 ? Size * 0.5 : Pointer;
+		for (int32 I = 0; I < Doors.Num(); ++I)
+		{
+			FVector2D At;
+			if ((Doors[I].Key - Centre).SizeSquared() > FMath::Square(Reach()) || !OnScreen(Size, Doors[I].Key, Land.At(Doors[I].Key), At)) continue;
+			if (At.X >= 0 && At.Y >= 0 && At.X <= Size.X && At.Y <= Size.Y) Out.Add({I, At, At + FVector2D(0, 13), false});
+		}
+		Out.Sort([Eye](const FDoor& A, const FDoor& B) { return FVector2D::DistSquared(A.At, Eye) < FVector2D::DistSquared(B.At, Eye); });
+		TArray<FBox2D> Taken;
+		TSet<FString> Named;
+		const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Regular", 10);
+		for (FDoor& D : Out)
+		{
+			const FString& Name = Doors[D.Index].Value;
+			if (Distance > kAllNames && FVector2D::Distance(D.At, Eye) > 90.0) break;
+			if (Named.Contains(Name)) continue;
+			const FVector2D Box = FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Name, Font);
+			const FBox2D Space(D.Name - Box * 0.5, D.Name + Box * 0.5);
+			if (Taken.ContainsByPredicate([&](const FBox2D& B) { return B.Intersect(Space); })) continue;
+			Taken.Add(Space);
+			Named.Add(Name);
+			D.bNamed = true;
+		}
+		return Out;
+	}
+	static constexpr double kAllNames = 110.0;  // nearer than this every house has its name
+
 	virtual int32 OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRect&, FSlateWindowElementList& Out, int32 Layer,
 		const FWidgetStyle&, bool) const override
 	{
@@ -448,69 +527,89 @@ public:
 		const double F = Focal(G);
 		const double C = FMath::Cos(FMath::DegreesToRadians(Yaw)), S = FMath::Sin(FMath::DegreesToRadians(Yaw));
 		const double Cp = FMath::Cos(FMath::DegreesToRadians(Pitch)), Sp = FMath::Sin(FMath::DegreesToRadians(Pitch));
-		// Map pixel and height to screen. False behind or too close to the eye.
-		auto Project = [&](FVector2D P, double Z, FVector2D& Screen)
-		{
-			const FVector2D D = P - Centre;
-			const double Rx = D.X * C + D.Y * S, Ry = -D.X * S + D.Y * C;  // across, and towards the viewer
-			const double Depth = Distance - Ry * Cp - Z * Sp;
-			if (Depth < Distance * 0.12) return false;
-			Screen = FVector2D(Size.X * 0.5 + F * Rx / Depth, Size.Y * 0.5 - F * (Z * Cp - Ry * Sp) / Depth);
-			return true;
-		};
+		auto Project = [&](FVector2D P, double Z, FVector2D& Screen) { return OnScreen(Size, P, Z, Screen); };
 		const FSurface Land(*this);
 		auto Ground = [&](FVector2D P, FVector2D& Screen) { return Project(P, Land.At(P), Screen); };
 
-		DrawBox(Out, Layer, G, Size * 0.5, Size, FLinearColor(0.020f, 0.055f, 0.085f));
+		DrawBox(Out, Layer, G, Size * 0.5, Size, FLinearColor::FromSRGBColor(FColor(29, 64, 83)));  // the open sea
 
 		// The land: a grid over what can be seen, finer when close, drawn from the far side to the near one.
-		if (Map)
+		Wanted.Reset();
+		if (Paint && Paint->World())
 		{
 			const double Reach = this->Reach();
 			const int32 Step = Land.Step;
-			const int32 X0 = FMath::Max(0, FMath::FloorToInt32((Centre.X - Reach) / Step)), X1 = FMath::Min((MapSize.X - 1) / Step, FMath::CeilToInt32((Centre.X + Reach) / Step));
-			const int32 Y0 = FMath::Max(0, FMath::FloorToInt32((Centre.Y - Reach) / Step)), Y1 = FMath::Min((MapSize.Y - 1) / Step, FMath::CeilToInt32((Centre.Y + Reach) / Step));
-			const int32 Nx = X1 - X0 + 1, Ny = Y1 - Y0 + 1;
-			if (Nx > 1 && Ny > 1)
+			// In blocks of whole cells: each shows its own close-up when there is one, or its part of the world's picture.
+			const int32 Block = FMath::Max(Step, kPixels), Per = Block / Step;
+			const int32 X0 = FMath::Max(0, FMath::FloorToInt32((Centre.X - Reach) / Block)), X1 = FMath::Min(MapSize.X / Block, FMath::CeilToInt32((Centre.X + Reach) / Block)) - 1;
+			const int32 Y0 = FMath::Max(0, FMath::FloorToInt32((Centre.Y - Reach) / Block)), Y1 = FMath::Min(MapSize.Y / Block, FMath::CeilToInt32((Centre.Y + Reach) / Block)) - 1;
+			const FSlateRenderTransform& Xf = G.GetAccumulatedRenderTransform();
+			TArray<FSlateVertex> Verts;
+			TArray<SlateIndex> Indices;
+			TArray<uint8> Seen;
+			const auto Flush = [&](const FSlateBrush* With)
 			{
-				const FSlateRenderTransform& Xf = G.GetAccumulatedRenderTransform();
-				TArray<FSlateVertex> Verts;
-				TArray<uint8> Seen;
-				Verts.Reserve(Nx * Ny);
-				Seen.Reserve(Nx * Ny);
-				for (int32 J = 0; J < Ny; ++J)
-					for (int32 I = 0; I < Nx; ++I)
+				if (Indices.Num()) FSlateDrawElement::MakeCustomVerts(Out, ++Layer, FSlateApplication::Get().GetRenderer()->GetResourceHandle(*With), Verts, Indices, nullptr, 0, 0);
+				Verts.Reset();
+				Indices.Reset();
+				Seen.Reset();
+			};
+			// Painter's order: the direction towards the viewer is (-sin, cos) over the map.
+			const bool bRowsFirst = FMath::Abs(C) >= FMath::Abs(S);
+			const bool bXUp = -S > 0, bYUp = C > 0;
+			const auto InOrder = [&](int32 Nx, int32 Ny, auto&& Do)
+			{
+				for (int32 A = 0; A < (bRowsFirst ? Ny : Nx); ++A)
+					for (int32 B = 0; B < (bRowsFirst ? Nx : Ny); ++B)
 					{
-						const int32 Px = (X0 + I) * Step, Py = (Y0 + J) * Step;
+						const int32 I = bRowsFirst ? B : A, J = bRowsFirst ? A : B;
+						Do(bXUp ? I : Nx - 1 - I, bYUp ? J : Ny - 1 - J);
+					}
+			};
+			InOrder(X1 - X0 + 1, Y1 - Y0 + 1, [&](int32 Bx, int32 By)
+			{
+				Bx += X0;
+				By += Y0;
+				const FIntPoint Cell(MinCell.X + Bx, MaxCell.Y - By);
+				const FSlateBrush* Fine = nullptr;
+				if (Block == kPixels && CellWide(Size, Land, {Bx, By}) > 0.0) Fine = Paint->Close(Cell);
+				if (Fine) Flush(Paint->World());
+				const SlateIndex First = SlateIndex(Verts.Num());
+				const int32 N = Per + 1;
+				for (int32 J = 0; J < N; ++J)
+					for (int32 I = 0; I < N; ++I)
+					{
+						const int32 Px = Bx * Block + I * Step, Py = By * Block + J * Step;
 						FVector2D At = FVector2D::ZeroVector;
-						Seen.Add(Project(FVector2D(Px, Py), Land.Vertex(X0 + I, Y0 + J), At) ? 1 : 0);
-						Verts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Xf, FVector2f(At),
-							FVector2f((Px + 0.5f) / MapSize.X, (Py + 0.5f) / MapSize.Y), FColor::White));
+						Seen.Add(Project(FVector2D(Px, Py), Land.Vertex(Px / Step, Py / Step), At) ? 1 : 0);
+						const FVector2f Uv = Fine ? FVector2f(float(I) / Per, float(J) / Per) : FVector2f(float(Px) / MapSize.X, float(Py) / MapSize.Y);
+						Verts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Xf, FVector2f(At), Uv, FColor::White));
 					}
-				// Painter's order: the direction towards the viewer is (-sin, cos) over the map.
-				const bool bRowsFirst = FMath::Abs(C) >= FMath::Abs(S);
-				const bool bXUp = -S > 0, bYUp = C > 0;
-				TArray<SlateIndex> Indices;
-				Indices.Reserve((Nx - 1) * (Ny - 1) * 6);
-				const int32 Outer = bRowsFirst ? Ny - 1 : Nx - 1, Inner = bRowsFirst ? Nx - 1 : Ny - 1;
-				for (int32 A = 0; A < Outer; ++A)
-					for (int32 B = 0; B < Inner; ++B)
-					{
-						const int32 Ia = bRowsFirst ? B : A, Ja = bRowsFirst ? A : B;
-						const int32 I = bXUp ? Ia : Nx - 2 - Ia, J = bYUp ? Ja : Ny - 2 - Ja;
-						const SlateIndex V = J * Nx + I;
-						if (!(Seen[V] && Seen[V + 1] && Seen[V + Nx] && Seen[V + Nx + 1])) continue;
-						Indices.Append({V, V + 1, V + SlateIndex(Nx), V + 1, V + SlateIndex(Nx) + 1, V + SlateIndex(Nx)});
-					}
-				if (Indices.Num())
-					FSlateDrawElement::MakeCustomVerts(Out, Layer + 1, FSlateApplication::Get().GetRenderer()->GetResourceHandle(*Map), Verts, Indices, nullptr, 0, 0);
-			}
+				InOrder(Per, Per, [&](int32 I, int32 J)
+				{
+					const SlateIndex V = First + J * N + I;
+					if (Seen[V] && Seen[V + 1] && Seen[V + N] && Seen[V + N + 1]) Indices.Append({V, V + 1, V + SlateIndex(N), V + 1, V + SlateIndex(N) + 1, V + SlateIndex(N)});
+				});
+				if (Fine) Flush(Fine);
+			});
+			Flush(Paint->World());
+			Wanted = Wants(Size, G.Scale);
 		}
+
+		// Houses, from close by: a dot at each door, and the names nearest the cursor (or the middle, with a controller).
+		for (const FDoor& D : DoorsSeen(Size))
+		{
+			DrawBox(Out, Layer + 1, G, D.At, {7, 7}, FLinearColor(0.02f, 0.01f, 0.f), PI / 4);
+			DrawBox(Out, Layer + 2, G, D.At, {4, 4}, kInk, PI / 4);
+			if (D.bNamed) DrawLabel(Out, Layer + 3, G, D.Name, Doors[D.Index].Value, 10, FLinearColor(0.95f, 0.93f, 0.86f));
+		}
+		Layer += 4;
 
 		for (const auto& [At, Name] : Marks)
 		{
 			FVector2D P;
-			if (!Ground(At, P)) continue;
+			// Among the houses' names a town's own is in the way.
+			if ((Distance < kAllNames && Doors.ContainsByPredicate([&](const auto& D) { return (D.Key - At).SizeSquared() < 400.0; })) || !Ground(At, P)) continue;
 			DrawBox(Out, Layer + 2, G, P, {10, 10}, FLinearColor(0.02f, 0.01f, 0.f), PI / 4);
 			DrawBox(Out, Layer + 3, G, P, {6, 6}, FLinearColor(0.95f, 0.72f, 0.2f), PI / 4);
 			DrawLabel(Out, Layer + 4, G, P + FVector2D(0, -14), Name, 11, kInk);
@@ -572,6 +671,7 @@ UWorld* UAshMapSubsystem::GetTickableGameObjectWorld() const { return GetGameIns
 void UAshMapSubsystem::Deinitialize()
 {
 	Close();
+	Paint.Reset();
 	if (Compass.IsValid() && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Compass.ToSharedRef());
 	Compass.Reset();
 	Super::Deinitialize();
@@ -599,7 +699,7 @@ bool UAshMapSubsystem::BuildPlaces()
 void UAshMapSubsystem::BuildTexture()
 {
 	const ash::esm::WorldDatabase* D = MapDb(GetGameInstance());
-	if (Texture || !D || D->lands().empty()) return;
+	if (Paint || !D || D->lands().empty()) return;
 	MinCell = FIntPoint(MAX_int32, MAX_int32);
 	MaxCell = FIntPoint(MIN_int32, MIN_int32);
 	for (const auto& [Grid, L] : D->lands())
@@ -610,7 +710,8 @@ void UAshMapSubsystem::BuildTexture()
 	}
 	const int32 W = (MaxCell.X - MinCell.X + 1) * kPixels, H = (MaxCell.Y - MinCell.Y + 1) * kPixels;
 	if (W <= 0 || H <= 0 || W > 4096 || H > 4096) return;
-	// Heights first (sea floor where there is no land), then colour by height with a light from the north-west.
+	// Heights at each unit's north-west corner (sea floor where there is no land). Colour by height is only what the map
+	// shows for the moment it takes to paint the land.
 	TArray<float>& Height = Relief;
 	Height.Init(-1024.f, W * H);
 	for (const auto& [Grid, L] : D->lands())
@@ -621,7 +722,7 @@ void UAshMapSubsystem::BuildTexture()
 			for (int32 I = 0; I < kPixels; ++I)
 			{
 				const int32 X = (Grid.first - MinCell.X) * kPixels + I, Y = (MaxCell.Y - Grid.second) * kPixels + (kPixels - 1 - J);
-				Height[Y * W + X] = Raw[(J * 64 / kPixels + 1) * ash::esm::kLandVerts + I * 64 / kPixels + 1] * ash::esm::kLandHeightScale;
+				Height[Y * W + X] = Raw[(J + 1) * 64 / kPixels * ash::esm::kLandVerts + I * 64 / kPixels] * ash::esm::kLandHeightScale;
 			}
 	}
 	TArray<FColor> Pixels;
@@ -631,7 +732,7 @@ void UAshMapSubsystem::BuildTexture()
 		{
 			const float Z = Height[Y * W + X];
 			FLinearColor C;
-			if (Z < 0.f) C = FMath::Lerp(FLinearColor(0.020f, 0.055f, 0.085f), FLinearColor(0.055f, 0.13f, 0.17f), FMath::Clamp(1.f + Z / 700.f, 0.f, 1.f));
+			if (Z < 0.f) C = FMath::Lerp(FLinearColor(0.012f, 0.051f, 0.087f), FLinearColor(0.055f, 0.13f, 0.17f), FMath::Clamp(1.f + Z / 700.f, 0.f, 1.f));
 			else
 			{
 				C = Z < 1500.f ? FMath::Lerp(FLinearColor(0.15f, 0.14f, 0.07f), FLinearColor(0.19f, 0.13f, 0.07f), Z / 1500.f)
@@ -642,15 +743,9 @@ void UAshMapSubsystem::BuildTexture()
 			C.A = 1.f;
 			Pixels[Y * W + X] = C.ToFColor(true);
 		}
-	Texture = UTexture2D::CreateTransient(W, H, PF_B8G8R8A8, NAME_None,
-		TConstArrayView64<uint8>(reinterpret_cast<const uint8*>(Pixels.GetData()), int64(Pixels.Num()) * sizeof(FColor)));
-	if (!Texture) return;
-	Texture->Filter = TF_Bilinear;
-	Texture->UpdateResource();
-	Brush = MakeShared<FSlateBrush>();
-	Brush->SetResourceObject(Texture);
-	Brush->ImageSize = FVector2D(W, H);
-	UE_LOG(LogAshMap, Display, TEXT("Map: painted %d x %d (cells %d,%d to %d,%d)"), W, H, MinCell.X, MinCell.Y, MaxCell.X, MaxCell.Y);
+	Paint = MakeShared<FAshMapPaint>();
+	if (!Paint->Start(GetGameInstance(), MinCell, MaxCell, Pixels)) { Paint.Reset(); return; }
+	UE_LOG(LogAshMap, Display, TEXT("Map: %d x %d (cells %d,%d to %d,%d)"), W, H, MinCell.X, MinCell.Y, MaxCell.X, MaxCell.Y);
 }
 
 bool UAshMapSubsystem::IsKnown(const FString& Name) const
@@ -687,6 +782,7 @@ void UAshMapSubsystem::Note(const FString& Mark)
 
 void UAshMapSubsystem::Tick(float DeltaTime)
 {
+	if (Paint) Paint->Tick(Window.IsValid() ? Window->Wanted : TArray<FAshMapWant>());
 	UWorld* W = GetGameInstance()->GetWorld();
 	APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
 	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
@@ -821,16 +917,26 @@ void UAshMapSubsystem::Toggle()
 	if (!Pawn || !GEngine || !GEngine->GameViewport || (Sc && Sc->IsMenuMode()) || !BuildPlaces()) return;
 	if (Ch && !Ch->Controls.bMapMenu) return;  // not yet given
 	BuildTexture();
-	if (!Brush.IsValid()) return;
+	if (!Paint) return;
 	Window = SNew(SAshMapWindow);
-	Window->Map = Brush.Get();
+	Window->Paint = Paint.Get();
+	Window->MinCell = MinCell;
+	Window->MaxCell = MaxCell;
 	Window->Relief = &Relief;
-	Window->MapSize = FIntPoint(int32(Brush->ImageSize.X), int32(Brush->ImageSize.Y));
+	Window->MapSize = FIntPoint((MaxCell.X - MinCell.X + 1) * kPixels, (MaxCell.Y - MinCell.Y + 1) * kPixels);
 	for (const FAshMapPlace& P : KnownPlaces()) Window->Marks.Add({Pixel(P.At), P.Name});
 	const FVector L = Pawn->GetActorLocation();
 	// Indoors the arrow stays at the way in.
 	const bool bOutside = !!TActorIterator<AAshWorldStreamer>(W);
 	Window->Player = Pixel(bOutside ? FVector2D(L.X / AshConvert::DefaultUnitScale, -L.Y / AshConvert::DefaultUnitScale) : LastOutside);
+	Paint->Open(GetGameInstance(), FIntPoint(MinCell.X + FMath::FloorToInt32(Window->Player.X / kPixels), MaxCell.Y - FMath::FloorToInt32(Window->Player.Y / kPixels)));
+	// The houses of towns the player knows. Their names begin with the town's, which the map shows anyway.
+	for (const ash::map::Doorway& Door : ash::map::doorways(*MapDb(GetGameInstance())))
+	{
+		const FString Place = UTF8_TO_TCHAR(Door.place.c_str()), Town = TownName(Place);
+		if (Town.Len() == Place.Len() || !IsKnown(Town)) continue;
+		Window->Doors.Add({Pixel(FVector2D(Door.x, Door.y)), Place.Mid(Town.Len() + 1).TrimStartAndEnd()});
+	}
 	Window->PlayerHeading = float(FRotator::ClampAxis(PC->GetControlRotation().Yaw + 90.f));
 	Window->Centre = Window->Player;
 	UpdateQuest();
@@ -856,6 +962,7 @@ void UAshMapSubsystem::SetView(float Distance, float Yaw, float Pitch)
 	Window->Distance = Window->WantDistance = FMath::Clamp(Distance, 50.f, 3200.f);
 	Window->Yaw = Yaw;
 	Window->Pitch = FMath::Clamp(Pitch, 25.f, 89.f);
+	Window->Wanted = Window->Wants(FVector2D(1600, 900), 1.0);  // nothing is drawn in a test
 }
 
 FVector2D UAshMapSubsystem::Pixel(const FVector2D& At) const
@@ -878,6 +985,15 @@ void UAshMapSubsystem::Zoom(FVector2D Part, float Notches)
 	Window->SetDistance(Size, Window->WantDistance);
 }
 
+int32 UAshMapSubsystem::MapUnpainted() const { return Paint ? Paint->Left() : -1; }
+int32 UAshMapSubsystem::MapCloseUps() const { return Paint ? Paint->CloseCount() : 0; }
+int32 UAshMapSubsystem::MapDoorNames() const
+{
+	int32 N = 0;
+	if (Window.IsValid())
+		for (const SAshMapWindow::FDoor& D : Window->DoorsSeen(FVector2D(1600, 900))) N += D.bNamed ? 1 : 0;
+	return N;
+}
 int32 UAshMapSubsystem::MapQuests() const { return Window.IsValid() ? Window->Rows.Num() : 0; }
 FString UAshMapSubsystem::MapChosen() const { return Window.IsValid() && Window->Rows.IsValidIndex(Window->Chosen) ? Window->Rows[Window->Chosen].Quest : FString(); }
 

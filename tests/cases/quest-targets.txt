@@ -167,3 +167,23 @@ expect map-x 0.7 0.35 >= $x - 0.5
 expect map-x 0.7 0.35 <= $x + 0.5
 do Ash.Map
 wait map-open == 0 within 3
+
+# D23, D81: the map is painted from the land itself in the background, finer where it is looked at from close by, and
+# names the houses of a town the player knows.
+case: map-paints-the-land
+tags: quick
+cell: outdoors
+wait box == 1 within 5
+answer 1
+wait menu == 0 within 3
+do Ash.Goto -29200 17500 2000
+do Ash.Map
+wait map-open == 1 within 3
+wait map-unpainted == 0 within 40
+do Ash.Map 80 0 60
+wait map-close-ups >= 4 within 10
+expect map-door-names >= 5
+do Ash.Map 900 0 60
+wait map-door-names == 0 within 2
+do Ash.Map
+wait map-open == 0 within 3

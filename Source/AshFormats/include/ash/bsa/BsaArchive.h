@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <memory>
+#include <mutex>
 #include <span>
 #include <string>
 #include <string_view>
@@ -38,6 +39,7 @@ public:
 
     // Case-insensitive lookup, '/' and '\\' equivalent. Returns null if absent.
     const BsaEntry* find(std::string_view path) const;
+    // Several threads may read at once.
     bool read(const BsaEntry& e, std::vector<uint8_t>& out, std::string& err) const;
 
     // Normalises a path for lookup: lower-case ASCII, '/' → '\\'.
@@ -46,6 +48,7 @@ public:
 private:
     std::string path_;
     std::FILE* file_ = nullptr;
+    std::unique_ptr<std::mutex> turn_ = std::make_unique<std::mutex>();  // the handle has one place in the file
     uint32_t version_ = 0;
     std::vector<BsaEntry> entries_;
     std::unordered_map<std::string, size_t> index_;

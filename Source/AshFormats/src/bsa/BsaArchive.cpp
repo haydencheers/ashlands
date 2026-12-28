@@ -117,6 +117,7 @@ const BsaEntry* BsaArchive::find(std::string_view p) const {
 }
 
 bool BsaArchive::read(const BsaEntry& e, std::vector<uint8_t>& out, std::string& err) const {
+    const std::lock_guard<std::mutex> lock(*turn_);
     out.resize(e.size);
     if (!seekTo(file_, e.offset) || (e.size && std::fread(out.data(), 1, e.size, file_) != e.size)) {
         err = path_ + ": failed reading '" + e.path + "'";

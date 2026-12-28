@@ -333,3 +333,8 @@ The first entries were written the same morning, some hours after the work, from
 - **Decided by:** the owner. Mine: the sentence that not every line has been read by a person, and that how far copyright reaches in AI-written code is not settled.
 - **Sources:** the licence text from the PolyForm project's own repository, version 1.0.0.
 - **Not checked:** building it by the README alone, in a fresh folder (R-7); today's terms of Unreal and Bethesda (R-3).
+
+### The clean room explained in the README
+- **What:** the README calls this a clean-room reimplementation with OpenMW as the reference it was audited against, and says how the wall works, what came across it, and where it fell short.
+- **Decided by:** the owner ("the agents doing the implementation dont share context with the agent doing the audits", "it didnt touch the original morrowind binaries, just assets").
+- **Sources:** provenance.md; the originality audit and the search of 27 December, neither of which found any decompiling. A search cannot prove that nothing was missed.

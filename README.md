@@ -12,12 +12,35 @@ at run time, and adds modern light, controls and comforts. It holds nothing of t
 The code, the tests and nearly all the documents here were **written by AI** (Anthropic's Claude), driven by one person who sets the goals, makes the decisions, plays the result and
 reviews the work. Please do not take that to mean that a person has read every line.
 
-How it was made is part of the project, weak spots included:
-- [docs/how-it-was-built.md](docs/how-it-was-built.md) and the [work log](docs/work-log.md): what was done, why, who decided, and what was not checked.
-- [docs/provenance.md](docs/provenance.md): where each rule came from. The engine was written as a clean-room project, from the game's own data and public knowledge. Separate AI agents did
-  look at OpenMW, a free engine for the same game, five times, to list features or compare behaviour. What they were asked, what came back and where that was weaker than it should
-  have been is in section 4.
+How it was made is part of the project: [docs/how-it-was-built.md](docs/how-it-was-built.md) and the [work log](docs/work-log.md) say what was done, why, who decided, and what was not checked.
+
+## A clean-room reimplementation
+Ashlands is a clean-room reimplementation of the Morrowind engine, with [OpenMW](https://openmw.org), the free engine for the same game, as the reference it was **audited against**. We took no code from
+OpenMW, from any other engine for this game, or from the original's programs, and on 28 December 2026 our code was compared with OpenMW and over thirty other public projects to test that
+([the report](docs/audit-originality-2026-12-28.md)).
+
+| | May look at OpenMW | Writes our code |
+|---|---|---|
+| **Auditing agents** | Yes: its source, and in one audit a running copy | No |
+| **Implementing agents** | No | Yes |
+
+- **They share no context.** Each audit was a new AI agent, started for that one task. Its conversation, its notes and the files it opened were never given to the agents that write the engine. The source
+  was downloaded to a folder of its own and deleted afterwards (for one of the five the record does not say so).
+- **Only a written report comes across:** what an engine for this game must do, or where ours behaves differently, in plain language. Code, formulas, constants and structure were forbidden in the reports,
+  which were checked for them before use. Three of the five are here: [gaps](docs/audit-2026-12.md), [originality](docs/audit-originality-2026-12-28.md),
+  [completeness](docs/audit-2026-12-29.md).
+- **What the engine is written from:** the game's own data files, measured and tested ([spec/](spec/README.md)); public knowledge of the game; design of our own; and the original game seen in play.
+- **The original's programs were never opened.** No `.exe` or `.dll` of Morrowind was read, decompiled or disassembled, and none is needed to build or run this. Only the game's data is: its records, models,
+  pictures, sounds and texts, from your own copy, at run time.
+
+**Where it fell short,** as a claim like this is only worth something with its exceptions:
+- In the first of five audits, nine of 832 lines told *how* something is worked out. The implementing agent, who checked the report, saw them before it cut them.
+- The third audit left a list of names of script functions, which was compared with ours. The names belong to the game's own script language, but for seldom used ones that was our way to them.
+- The comparison found one piece of ours, the rules for prices and for how much people like you, too much like another project's, without a source we could name. Both were designed anew.
+- The same agents often wrote both the specifications and the code. The wall stands between us and OpenMW, not between those two.
 - What the AI models had seen in their training, nobody can list.
+
+The whole account, with dates and what the record cannot prove, is in [docs/provenance.md](docs/provenance.md).
 
 ## What works
 Walking the whole world and its interiors, talking, trading, fighting, magic, crafting, crime, levelling, quests with a journal and markers, saving, with keyboard and mouse or a controller. Tests

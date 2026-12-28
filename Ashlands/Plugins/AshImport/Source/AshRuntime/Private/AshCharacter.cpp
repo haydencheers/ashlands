@@ -392,6 +392,8 @@ void UAshCharacterSubsystem::BeginNewGame()
 	Controls = FControls();
 	Controls.bJumping = Controls.bFighting = Controls.bMagic = Controls.bViewSwitch = false;
 	Controls.bInventoryMenu = Controls.bMagicMenu = Controls.bMapMenu = Controls.bStatsMenu = Controls.bRest = false;
+	// The engine's part: the data's Main script sees the 1 and starts CharGen, which takes the controls away, and Startup.
+	if (UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>()) S->SetGlobal("chargenstate", 1.0);
 	UE_LOG(LogAshCharacter, Display, TEXT("New game: menus, jumping, fighting and magic wait for the opening scripts"));
 }
 

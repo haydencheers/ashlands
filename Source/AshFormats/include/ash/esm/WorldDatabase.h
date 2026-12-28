@@ -33,6 +33,7 @@ namespace ash::esm {
 struct PlacedRef {
     CellRef ref;
     uint16_t sourceFile = 0;  // index into WorldDatabase::files()
+    uint32_t order = 0;       // place in the files' own order, over all cells
 };
 
 struct MergedCell {
@@ -128,6 +129,7 @@ private:
     void mergeCell(Cell&& cell, uint16_t fileIndex);
 
     std::vector<std::unique_ptr<EsmFile>> files_;
+    uint32_t placed_ = 0;
     std::unordered_map<std::string, BaseObject> bases_;
     // Potions made in play, built from their ids when first asked for (ash/magic/Alchemy.h).
     mutable std::unordered_map<std::string, BaseObject> made_;

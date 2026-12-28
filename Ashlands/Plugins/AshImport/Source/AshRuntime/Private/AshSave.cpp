@@ -55,7 +55,7 @@ static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinu
 namespace
 {
 constexpr uint32 kSaveMagic = 0x56534841;  // "AHSV"
-constexpr int32 kSaveVersion = 19;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water. 2 and on are read
+constexpr int32 kSaveVersion = 20;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water; 19 list edits and flags; 20 open doors, the light in hand. 2 and on are read
 constexpr int32 kSaveAutosaveSlots = 3;
 constexpr float kSaveDoorGapSeconds = 60.f;  // no door autosave sooner than this after the last one
 
@@ -179,6 +179,9 @@ struct FAshSaveData
 	TMap<FString, FAshCompanion> Companions;  // version 11
 	TMap<FString, float> DiedAt;     // version 12
 	TMap<FString, float> ItemWear;   // version 9
+	TMap<FString, float> OpenDoors, Burnt;  // version 20
+	FString Lit;
+	bool bStartupDue = false;  // from before version 20: the game's Startup script has never run
 
 	// For the log: enough to see at a glance that a save and its load hold the same game.
 	FString Summary() const
@@ -234,6 +237,8 @@ struct FAshSaveData
 			AttributeIncreases.Init(0, 8);
 		}
 		if (Version >= 9) A << ItemWear;
+		if (Version >= 20) A << OpenDoors << Lit << Burnt;
+		if (Version < 20) bStartupDue = true;
 	}
 };
 
@@ -444,6 +449,7 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 	D.DiedAt = R.DiedAt;
 	D.Health = R.Health;
 	D.Locks = R.Locks;
+	D.OpenDoors = R.OpenDoors;
 	D.Moved = R.Moved;
 	D.Deleted = R.Deleted.Array();
 	D.Scale = R.Scale;
@@ -477,6 +483,8 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 	D.Items = SaveStacks(Inv.Player);
 	for (const auto& [Key, H] : Inv.Holders) D.Holders.Add(Key, SaveStacks(H));
 	D.Equipped = Inv.Equipped;
+	D.Lit = Inv.Lit;
+	D.Burnt = Inv.Burnt;
 	D.Carried = Inv.Carried;
 
 	const UAshCharacterSubsystem& Ch = *GI->GetSubsystem<UAshCharacterSubsystem>();
@@ -601,6 +609,7 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	R.DiedAt = D.DiedAt;
 	R.Health = D.Health;
 	R.Locks = D.Locks;
+	R.OpenDoors = D.OpenDoors;
 	R.Moved = D.Moved;
 	R.Deleted = TSet<FString>(D.Deleted);
 	R.Scale = D.Scale;
@@ -704,6 +713,8 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	Inv.Holders.Reset();
 	for (const auto& [Key, Stacks] : D.Holders) LoadStacks(Inv.Holders.Add(Key), Stacks);
 	Inv.Equipped = D.Equipped;
+	Inv.Lit = D.Lit;
+	Inv.Burnt = D.Burnt;
 	Inv.Carried = D.Carried;
 
 	UAshCharacterSubsystem& Ch = *GI->GetSubsystem<UAshCharacterSubsystem>();
@@ -742,6 +753,26 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	Co.bWeaponReady = D.bWeaponReady;
 	if (D.bFresh) Co.RestorePlayer();
 	S.StartStartScripts();
+	if (const auto Opening = S.Globals.find("chargenstate"); Opening != S.Globals.end() && Opening->second < 0.0)
+	{
+		if (D.bFresh) S.StartAfterOpening();
+		else if (D.bStartupDue)
+		{
+			// Whom the script hides, unless the story has already brought them out or they have died.
+			S.RunOnce("startup");
+			S.Vm->startScript("vampirecheck");
+			for (const FString& Key : D.Dead) R.Disabled.Remove(Key);
+			R.Disabled.Append(D.Disabled);
+			// The ship has sailed: with it go the plank and the crate that stayed (another of each was hidden instead).
+			if (R.Disabled.FindRef(TEXT("-2,-9#172850#chargen boat")))
+			{
+				R.Disabled.Add(TEXT("-2,-9#397559#chargen_plank"), true);
+				R.Disabled.Add(TEXT("-1,-9#297459#chargen_crate_01_empty"), true);
+				R.Disabled.Remove(TEXT("-22,16#14696#chargen_plank"));
+			}
+			UE_LOG(LogAshSave, Display, TEXT("An older save: people the story has not brought out yet are hidden (%d, before %d)"), R.Disabled.Num(), D.Disabled.Num());
+		}
+	}
 }
 
 void UAshSaveSubsystem::NewGame(const FString& Map)

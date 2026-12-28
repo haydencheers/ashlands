@@ -4,8 +4,6 @@
 case: opening-holds-the-player
 cell: new game
 pace: real
-known: the player can walk about before the opening scripts allow it: controls are not taken at the start
-known-at: controls == 0 .*\| 1$
 wait controls == 0 within 2
 wait chargen-menu != 0 within 60
 do Ash.ChargenOk Tester
@@ -117,3 +115,34 @@ expect away -10199 -71534 < 300
 expect global chargenstate == -1
 expect journal A1_1_FindSpymaster == 1
 expect name == Tester
+
+# When the clerk first sees the player, his script has the ship and all on and by it taken away. Two of those things are
+# placed twice in the data; the ones at the dock are meant (plank #397559, crate #297459).
+case: the-ship-leaves
+tags: quick
+cell: outdoors
+# the start is by the door that brings up the note about the journal
+wait box == 1 within 20
+answer 0
+place -9100 -72960 250
+wait here chargen_plank == 1 within 20
+expect here chargen_crate_01_empty == 1
+expect here chargen boat == 1
+go Seyda Neen, Census and Excise Office
+run "CharGen Boat"->Disable
+run "CharGen_crate_01_empty"->Disable
+run "CharGen_plank"->Disable
+go outdoors
+place -9100 -72960 250
+wait here fargoth == 1 within 20
+expect here chargen boat == 0
+expect here chargen_plank == 0
+expect here chargen_crate_01_empty == 0
+
+# The data's Startup script hides people the story brings out later; Main starts it. The Dreamer Prophet is one, his
+# script and place in the data.
+case: people-of-later-wait
+tags: quick
+cell: Vivec, Foreign Quarter Underworks
+wait here dreamer prophet == 0 within 3
+wait global random100 != 0 within 5

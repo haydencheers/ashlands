@@ -179,16 +179,20 @@ const BaseObject* resolveLeveledItem(const WorldDatabase& db, const BaseObject& 
 
 namespace ash::esm {
 
+FootstepClass bootsFootstepClass(const WorldDatabase& db, const BaseObject* b) {
+    if (!b || !b->wearable || !b->wearable->armor || b->wearable->type != 5) return FootstepClass::Bare;
+    const float base = float(db.gameInt("iBootsWeight", 20));
+    const float w = b->wearable->weight;
+    if (w <= base * db.gameFloat("fLightMaxMod", 0.6f)) return FootstepClass::Light;
+    if (w <= base * db.gameFloat("fMedMaxMod", 0.9f)) return FootstepClass::Medium;
+    return FootstepClass::Heavy;
+}
+
 FootstepClass npcFootstepClass(const WorldDatabase& db, const BaseObject& npc) {
     if (!npc.actor) return FootstepClass::Bare;
     for (const auto& [count, id] : npc.actor->inventory) {
         const BaseObject* b = db.findBase(id);
-        if (!b || !b->wearable || !b->wearable->armor || b->wearable->type != 5) continue;
-        const float base = float(db.gameInt("iBootsWeight", 20));
-        const float w = b->wearable->weight;
-        if (w <= base * db.gameFloat("fLightMaxMod", 0.6f)) return FootstepClass::Light;
-        if (w <= base * db.gameFloat("fMedMaxMod", 0.9f)) return FootstepClass::Medium;
-        return FootstepClass::Heavy;
+        if (b && b->wearable && b->wearable->armor && b->wearable->type == 5) return bootsFootstepClass(db, b);
     }
     return FootstepClass::Bare;
 }

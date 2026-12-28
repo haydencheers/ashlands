@@ -125,7 +125,10 @@ void UAshPoseComponent::FireNotifies(float From, float To)
 					NextCry = Now + FMath::FRandRange(12.f, 25.f);
 					AnyoneNext = Now + 3.0;
 				}
-				UGameplayStatics::PlaySoundAtLocation(this, S, GetComponentLocation(), N.Volume, N.Pitch);
+				// No two steps quite alike.
+				const bool bStep = Kind == EAshSoundGen::LeftFoot || Kind == EAshSoundGen::RightFoot;
+				UGameplayStatics::PlaySoundAtLocation(this, S, GetComponentLocation(), N.Volume * (bStep ? FMath::FRandRange(0.8f, 1.f) : 1.f),
+					N.Pitch * (bStep ? FMath::FRandRange(0.93f, 1.07f) : 1.f));
 			}
 }
 

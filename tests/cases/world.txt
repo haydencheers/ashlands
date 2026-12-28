@@ -1,0 +1,38 @@
+# The world's things: what is drawn, what is solid and how it sounds underfoot.
+
+# Banners are skins on bones that no actor poses. 128 units from top to bottom is 169 cm.
+case: a-shop-hangs-its-banner
+tags: quick
+cell: outdoors
+wait box == 1 within 20
+answer 0
+place -22200 -15550 560
+wait here furn_bannerd_trader_ravirr > 0 within 20
+expect height #32680 > 150
+expect height #32680 < 190
+
+# Lava's surface is at 256 units (338 cm) and its floor 32 lower. The box above it is only for walkers to avoid.
+# z is the middle of the player, 90 cm above the feet.
+case: lava-is-waded-in-and-burns
+tags: quick
+cell: outdoors
+wait box == 1 within 20
+answer 0
+place 91520 2464 330
+wait on-ground == 1 within 20
+expect z < 420
+expect z > 370
+let life = health
+pause 1
+expect health < $life - 5
+
+# The bubbling mud near Zainsipilu: steps in it are heard, and not as steps on dry ground.
+case: mud-is-heard
+tags: quick
+cell: outdoors
+wait box == 1 within 20
+answer 0
+place -28080 -52519 850
+wait on-ground == 1 within 20
+keep W for 0.6
+expect step ~ in mud

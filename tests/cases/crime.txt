@@ -82,7 +82,7 @@ wait speaker == imperial guard within 30
 expect must-choose == 1
 choose 2
 wait bounty == 0 within 10
-do Ash.Goodbye
+# nobody says goodbye: the guard is not there any more
 wait menu == 0 within 10
 expect hours >= $before + 48
 expect hours <= $before + 49

@@ -16,12 +16,14 @@
 #include "AshMagic.h"
 #include "AshMessages.h"
 #include "AshOptions.h"
+#include "AshPlayer.h"
 #include "AshReference.h"
 #include "AshSave.h"
 #include "AshScripts.h"
 #include "AshServices.h"
 #include "AshSky.h"
 
+#include "Components/StaticMeshComponent.h"
 #include "Containers/Ticker.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
@@ -316,6 +318,8 @@ private:
 		if (Head == TEXT("gold")) return N(Inv->PlayerInventory().gold());
 		if (Head == TEXT("stacks")) return N(double(Inv->PlayerStacks().size()));
 		if (Head == TEXT("worn")) return N(Inv->IsEquipped(Low) ? 1 : 0);
+		if (Head == TEXT("lit")) return N(Inv->Lit.Equals(Low) ? 1 : 0);  // the light in hand
+		if (Head == TEXT("burnt")) return N(Inv->Burnt.FindRef(Low));  // seconds of it used up
 		if (Head == TEXT("weapon")) return Yes(Inv->EquippedWeapon());
 		if (Head == TEXT("armour"))
 		{
@@ -409,6 +413,20 @@ private:
 			return N(Found);
 		}
 		if (Head == TEXT("distance")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(FVector::Dist(R->GetOwner()->GetActorLocation(), P->GetActorLocation())) : No(TEXT("no ") + Rest + TEXT(" here")); }
+		if (Head == TEXT("step")) { const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(P); return Yes(Me ? Me->LastStep : FString()); }  // the last footstep's sound
+		if (Head == TEXT("height"))  // cm from the lowest to the highest point drawn
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			if (!R) return No(TEXT("no ") + Rest);
+			FBox Box(ForceInit);
+			R->GetOwner()->ForEachComponent<UStaticMeshComponent>(false, [&](const UStaticMeshComponent* M) { if (M->GetStaticMesh() && M->IsVisible()) Box += M->Bounds.GetBox(); });
+			return N(Box.IsValid ? Box.GetSize().Z : 0);
+		}
+		if (Head == TEXT("tilt"))  // degrees out of the upright
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			return R ? N(FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(R->GetOwner()->GetActorUpVector().Z, -1.0, 1.0)))) : No(TEXT("no ") + Rest + TEXT(" here"));
+		}
 		if (Head == TEXT("door-open") || Head == TEXT("lock"))
 		{
 			const UAshReferenceComponent* R = Ref(Rest);

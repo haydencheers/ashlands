@@ -93,3 +93,13 @@ let h = hours
 pause 60
 expect hours >= $h + 0.49
 expect hours <= $h + 0.52
+
+# The inn's sign swings in the wind: its script turns it two degrees a second, first one way, then the other.
+case: signs-swing
+tags: quick
+cell: outdoors
+wait box == 1 within 20
+answer 0
+place -11704 -70500 250
+wait here furn_sign_inn_arrille > 0 within 20
+wait tilt #309879 > 1 within 6

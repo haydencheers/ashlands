@@ -128,3 +128,11 @@ The first entries were written the same morning, some hours after the work, from
 - **Sources:** the game's data only.
 - **Checked:** twelve cases, seen to fail without the fixes; three old saves; pictures of banners and a strider. **Not checked:** how anything sounds, what
   the original does with open doors, quests that `Startup` touches.
+
+### The new inventory
+- **What:** a new window for the inventory, containers and bodies (D17): a list, or pictures at the press of a button; kinds; sorting; what a thing does,
+  with the difference to what is worn, and what is worn beside it in full (both rings for a ring); the player's figure, which can be turned. Every use of it
+  is on the controller, with its buttons named below; mouse and keyboard work too. Joined with the menus work (how many, quick keys).
+- **Why:** asked for by the owner, who approved a sketch first, asked for the comparison with worn things, and plays mostly with a controller.
+- **Sources:** the general layout of SkyUI and of the Oblivion remaster's menus, from memory, as the owner suggested: no files, code or art of either. Pictures
+  of things come from the player's own game data when it runs.

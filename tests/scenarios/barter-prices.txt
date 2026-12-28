@@ -5,6 +5,7 @@ cell: seyda_neen__arrille_s_tradehouse
 12|Ash.Talk arrille
 13|Ash.Service barter
 15|Ash.Pick 1
+15.5|Ash.Count 1
 16|Ash.Done
 17|Ash.Goodbye
 19|quit

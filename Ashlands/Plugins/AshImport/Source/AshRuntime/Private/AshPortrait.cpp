@@ -15,6 +15,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "ash/character/Character.h"
 #include "ash/esm/WorldDatabase.h"
 #include "ash/esm/WorldRecords.h"
@@ -110,6 +111,12 @@ AAshPortrait* AAshPortrait::Make(UWorld* World, UTextureRenderTarget2D* Into)
 	// A dark wall behind, for the lamps to fall on.
 	UStaticMeshComponent* Wall = NewObject<UStaticMeshComponent>(Me);
 	Wall->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")));
+	if (UMaterialInterface* Plain = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
+		if (UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(Plain, Me))
+		{
+			Paint->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.055f, 0.045f, 0.035f));
+			Wall->SetMaterial(0, Paint);
+		}
 	Wall->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Wall->SetVisibleInSceneCaptureOnly(true);
 	Wall->SetLightingChannels(false, true, false);

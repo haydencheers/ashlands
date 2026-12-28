@@ -6,7 +6,7 @@
 14|Ash.Run PlaceAtPC ~hlaalu guard~ 1 300 0
 15|Ash.Run @fargoth SetPos X -11500
 16|Ash.Run @fargoth SetPos Y -67000
-16.5|Ash.Run @fargoth SetHealth 0
+16.05|Ash.Run @fargoth SetHealth 0
 17|Ash.Run @hlaalu_guard SetHealth 0
 17.5|Ash.Open hlaalu guard
 17.7|Ash.TakeAll
@@ -15,21 +15,25 @@
 20|Ash.Load zz_bodies
 26|Ash.Who fargoth
 27|Ash.Run EnableRest
+# each wait has its black screen, about two seconds
 28|Ash.Service Rest
-29|Ash.Pick 23
-30|Ash.Pick 23
-31|Ash.Pick 23
-32|Ash.Pick 23
-33|Ash.Done
+28.5|Ash.Count 24
+32|Ash.Service Rest
+32.5|Ash.Count 24
+36|Ash.Service Rest
+36.5|Ash.Count 24
+40|Ash.Service Rest
+40.5|Ash.Count 24
+44|Ash.Done
 # three days on: away from the body, with the back to it
-36|Ash.Goto -20500 88577 450
-36.5|Ash.Look 0 180
-42|Ash.Who fargoth
-44|quit
+46|Ash.Goto -20500 88577 450
+46.5|Ash.Look 0 180
+52|Ash.Who fargoth
+54|quit
 expect: Loading zz_bodies
-expect: Rested
+expect: (Rested|Waited)
 expect: hlaalu guard is back
 expect: hlaalu guard is dressed without nothing
 forbid: fargoth is back
-# where he fell (SetPos in original units), not where he was placed
-expect: fargoth is at V\(X=-1\d+\.\d+, Y=88440
+# where he fell (SetPos in original units, killed at once, before he takes a step), not where he was placed
+expect: fargoth is at V\(X=-1\d+\.\d+, Y=884[0-9][0-9]

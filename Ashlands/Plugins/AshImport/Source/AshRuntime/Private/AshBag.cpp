@@ -338,7 +338,7 @@ TSharedRef<SWidget> SAshBagWindow::Pane(const FString& Title, FSide& Side)
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(3, 0, 0, 0)
 				[
 					// The font has no arrows.
-					SNew(SImage).ColorAndOpacity(BagGold).Image_Lambda([]() { return FCoreStyle::Get().GetBrush(bBagBack ? "TableView.Header.SortUpArrow" : "TableView.Header.SortDownArrow"); })
+					SNew(SImage).ColorAndOpacity(BagGold).Image_Lambda([]() { const FTableColumnHeaderStyle& H = FCoreStyle::Get().GetWidgetStyle<FHeaderRowStyle>("TableView.Header").ColumnStyle; return bBagBack ? &H.SortPrimaryAscendingImage : &H.SortPrimaryDescendingImage; })
 						.Visibility_Lambda([S]() { return BagSort == S ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 				],
 			[this, S]() { SortBy(S); }, BagBack, FMargin(0.f, 3.f))];
@@ -463,7 +463,7 @@ void SAshBagWindow::Fill(FSide& Side, bool bPlayers)
 		const FAshBagRow& R = *Shown[At];
 		const FString Id = R.Id;
 		auto Marked = [this, Id, bPlayers]() { return MarkedId == Id && bMarkedPlayers == bPlayers; };
-		TSharedRef<STextBlock> Name = SNew(STextBlock).Text(FText::FromString(R.Count > 1 ? FString::Printf(TEXT("%s  × %d"), *R.Name, R.Count) : R.Name))
+		TSharedRef<STextBlock> Name = SNew(STextBlock).Text(FText::FromString(R.Name))
 			.Font(FCoreStyle::GetDefaultFontStyle("Regular", bPictures ? 10 : 14)).OverflowPolicy(ETextOverflowPolicy::Ellipsis)
 			.ColorAndOpacity_Lambda([Marked]() { return FSlateColor(Marked() ? BagGold : BagInk); });
 		// Worn things carry a gold edge, new ones say so.
@@ -474,12 +474,18 @@ void SAshBagWindow::Fill(FSide& Side, bool bPlayers)
 			[
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().FillHeight(1.f).HAlign(HAlign_Center).VAlign(VAlign_Center)[SNew(SBox).WidthOverride(48.f).HeightOverride(48.f)[Picture]]
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[Name]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth()[SNew(SBox).MaxDesiredWidth(R.Count > 1 ? 62.f : 86.f)[Name]]
+					+ SHorizontalBox::Slot().AutoWidth()[Label(R.Count > 1 ? FString::Printf(TEXT(" × %d"), R.Count) : FString(), BagInk, 10)]
+				]
 			];
 		else
 		{
 			auto Number = [](const FString& T, float Width, const FLinearColor& C) { return SNew(SBox).WidthOverride(Width).HAlign(HAlign_Right).VAlign(VAlign_Center)[Label(T, C)]; };
 			TSharedRef<SHorizontalBox> Words = SNew(SHorizontalBox) + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SBox).MaxDesiredWidth(bContainer ? 175.f : 330.f)[Name]];
+			if (R.Count > 1) Words->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(8, 0, 0, 0)[Label(FString::Printf(TEXT("× %d"), R.Count), BagInk)];
 			if (R.bNew) Words->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(8, 0, 0, 0)[Label(TEXT("New"), BagBetter, 11)];
 			if (R.bWorn) Words->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(8, 0, 0, 0)[Label(TEXT("In use"), BagGold, 11)];
 			Inside = SNew(SHorizontalBox)

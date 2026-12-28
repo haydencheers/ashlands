@@ -46,7 +46,7 @@ run Journal FG_RatHunt 10
 wait marker drarayne thelas == 1 within 5
 expect marker-from drarayne thelas < 60
 let x = marker-x drarayne thelas
-run @drarayne thelas: PositionCell 330 0 10 0 "Balmora, Drarayne Thelas' House"
+run @drarayne thelas: SetPos x 330
 pause 1
 expect marker-from drarayne thelas < 60
 expect marker-x drarayne thelas != $x
@@ -54,6 +54,8 @@ run @drarayne thelas: PositionCell 241 60 140 0 "Balmora, Guild of Fighters"
 pause 1
 expect here drarayne thelas == 0
 expect marker drarayne thelas == 1
+# at the door on the way to her, not where she used to stand
+expect marker-x drarayne thelas != $x
 go Balmora, Guild of Fighters
 wait marker-from drarayne thelas < 60 within 5
 

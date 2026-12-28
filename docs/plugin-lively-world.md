@@ -1,0 +1,136 @@
+# The lively world plugin: handoff and specification (draft 1, 28 December 2026)
+
+For the session that builds it. Status: nothing here is built. What is marked **decided** comes from the owner; the rest
+is a proposal, to be improved by whoever builds it. What only the owner can settle is at the end.
+
+## What the owner asked for
+> "I also wanted the world to be more lively with more enemies, and potentially more NPCs in towns. Maybe that should be done as its own plugin?"
+
+- **Decided:** a plugin of its own, apart from the art. It changes how the game plays, so it has its own switch.
+- **Decided:** more enemies. **"Potentially":** more townspeople, so enemies come first.
+- Not part of this: grass and clutter (the art project), harmless critters and mounts (PLAN.md §6.2).
+
+## Rules that always apply
+1. **Clean room.** No OpenMW source, no decompiling of the original programs. Public knowledge and the game's own data are fine.
+2. **No original data in the plugin.** It names things in the player's own files by their id (a creature, a race, a
+   head, a shirt), and never contains copies of records, text, models or sounds. It must be fit to give away one day.
+3. **The original files are never changed**, nor are records in memory: the plugin only adds.
+4. **Quests come first.** Nobody added may block a quest, answer for a quest person, or be counted by a script.
+5. Everything new can be switched off, and is reachable with an Xbox controller.
+6. Tests of core play come with each change, and `docs/work-log.md` says what, why, who decided, sources, and what was not checked.
+
+## The three kinds of add-on
+
+| | Classic mod | Art pack | Ashlands plugin (this) |
+|---|---|---|---|
+| Changes | Records, scripts, places | Looks only | Adds living things by rules |
+| Format | `.esp`/`.esm` | `pack.json`, DDS, glTF | `plugin.json` |
+| Where | (loading from a list is not built yet) | `Data Files/Ashlands/Packs/<id>/` | `Data Files/Ashlands/Plugins/<id>/` |
+
+Why not an `.esp`: the game does not load mods from a list yet, an `.esp` places one thing at a time instead of by rule,
+and it could not follow time, weather or a limit on numbers.
+
+## Proposed format
+```json
+{
+  "format": 1,
+  "id": "ashlands-lively-world",
+  "name": "A livelier world",
+  "version": "0.1.0",
+  "enemies": [
+    { "id": "example-wilds",
+      "regions": ["<region id>"],
+      "list": "<levelled creature list id>",
+      "perCell": [0, 2], "group": [1, 3],
+      "hours": [20, 6], "weather": ["any"],
+      "clear": { "doors": 40, "towns": 80, "people": 25, "player": 60 },
+      "returnsAfterDays": 3 }
+  ],
+  "townspeople": [
+    { "id": "example-labourers",
+      "places": ["<cell or town name>"],
+      "count": [2, 5],
+      "looks": { "races": ["<race id>"], "clothes": [["<item id>", "<item id>"]] },
+      "names": ["<our own names>"],
+      "says": ["<our own lines>"],
+      "does": "wander", "hours": [7, 20] }
+  ]
+}
+```
+Distances are in metres, hours from 0 to 24 (a range may pass midnight), ranges are `[least, most]`.
+
+| Field | Meaning |
+|---|---|
+| `list` | A levelled list of the game, rolled for the player's level, so strength fits. Or `creatures`: ids with shares |
+| `perCell`, `group` | How many groups an outdoor cell may get, and how many in one |
+| `clear` | Distance kept from doors, towns, placed people and creatures, and the player when they appear |
+| `returnsAfterDays` | When a killed group may come back; three days, as for the game's own |
+| `looks` | Which races, heads, hair and clothes may be mixed. Only ids of the player's own game |
+| `names`, `says` | Written by us. Never quoted from the game |
+| `does` | `wander` first; later `work`, `sit`, `travel` |
+
+An unknown field, region or id skips that entry and says so in the log; the rest still loads.
+
+## How they behave
+- **Where they stand:** the game's own path points (`Source/AshFormats/include/ash/nav/PathGrid.h`), and for enemies free
+  ground near them: not in water, on steep ground, inside anything solid, or in sight of the player.
+- **The same place, the same people:** what is rolled is remembered in the save, not rolled anew at each visit.
+- **Townspeople** can be greeted and answer with a line of ours. They sell nothing, teach nothing, know no topics, are not
+  members of a faction that matters, and carry nothing worth stealing. Attacking one is a crime like any other.
+- **Enemies** give the usual loot and skill. More of them means more gold and faster levelling: measure it, and say so.
+- **A limit** on how many are awake at once, on top of the game's own. Nearest first.
+
+## Quests and scripts
+- Every added being is marked as added (a flag on its reference and a prefix such as `lively:` in its own id).
+- Script functions that count or look for people by id (`GetDeadCount`, `GetDistance` and the like) work by the original's
+  ids. Counting an added creature that uses the same id would change quests that count kills: added deaths must not count.
+- Nothing is added indoors, in the first villages before character creation is done, or near a list of quest places
+  (start from `docs/quest-targets.md`).
+
+## Saves
+- An added being is saved like any other changed or placed thing, with the plugin's id.
+- Plugin switched off or gone: its beings are left out on loading, without an error, and nothing of theirs stays behind.
+  Things the player took from them stay with the player.
+- Plugin switched on in an old save: beings appear in places not visited lately.
+- An older save without any of this must load as before.
+
+## Where to look in the code
+Runtime is `Ashlands/Plugins/AshImport/Source/AshRuntime/` (`Private/`, `Public/`).
+
+| What | Where |
+|---|---|
+| Placing a cell's people and creatures; rolling levelled lists and remembering them | `Private/AshCells.cpp` (about 94–110 and 580–660) |
+| Outdoor cells coming and going | `Private/AshWorld.cpp`, `Private/AshExterior.cpp` |
+| Bodies from a race, head, hair and clothes | `Private/AshActors.cpp` |
+| Walking about, turning, travelling | `Private/AshWanderComponent.cpp`, `Private/AshNav.cpp` |
+| Fighting, dying, coming back after three days | `Private/AshCombatComponent.cpp` |
+| Greetings | `Private/AshChatter.cpp`, `Private/AshDialogue.cpp` |
+| Reading a manifest and a folder of add-ons (a good example to follow) | `Private/AshPacks.cpp`, `Source/AshFormats/src/pack/Pack.cpp` |
+| Options menu rows | `Private/AshSave.cpp` (search "Row(1"), `Private/AshOptions.cpp` |
+| Saves | `Private/AshSave.cpp` |
+
+Rules without Unreal in them (reading `plugin.json`, choosing what goes where) belong in `Source/AshFormats`, with tests.
+Each new `.cpp` there needs a small wrapper `Ashlands/Plugins/AshImport/Source/AshFormats/Private/Ash_<Name>.cpp`.
+
+## Working here
+- Build: `bash tools/turn.sh build bash tools/build.sh`. Everything that builds or starts a game goes through `tools/turn.sh`,
+  because several sessions share this computer. Only stop programs you started.
+- Tests: `docs/testing.md`; cases are `tests/cases/*.txt`, run by `tools/regress.ps1` (`-Quick`, `-Only <regex>`).
+- `Ash.Speed <seconds> <name>` logs frame times and `Ash.Tally` counts what is in the world. `Ash.Slow` sets when the log
+  notes a slow stretch.
+- Never commit `Ashlands/Config/DefaultEngine.ini` or `.claude/`. Never push. Work on a branch; do not merge to `main` without the owner or the main session.
+
+## Stages
+1. **Format and rules.** Reading `plugin.json`, choosing places from path points, with tests without Unreal. No game change.
+2. **Enemies in one region**, the wilds around Seyda Neen, with the option, the saves and the quest safeguards. Measure frame times and
+   how much more gold and skill an hour of play gives. The owner plays it before it goes further.
+3. **Enemies everywhere**, tuned by region.
+4. **Townspeople in one town**, Balmora, then the others.
+
+Stage 2 is done when: the cases pass with the plugin on and off; a save made with it loads without it; added deaths are not
+counted by scripts; Seyda Neen and the road to Balmora lose no more than about 2 ms a frame; and a picture has been looked at.
+
+## For the owner to settle
+1. How many more enemies: a little, clearly more, or a choice in the options? Proposal: a choice of off, some and many, with "some" to begin with.
+2. On or off when the game is first installed? Proposal: off until it has been played and liked.
+3. Do townspeople only greet, or also gossip about the place? Proposal: greet first.

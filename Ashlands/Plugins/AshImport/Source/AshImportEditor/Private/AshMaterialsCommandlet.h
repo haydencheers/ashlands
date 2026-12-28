@@ -1,16 +1,16 @@
 // Writes our own master materials (no original data) into /Game/Ashlands/Materials, which is committed:
-//   UnrealEditor-Cmd.exe Ashlands.uproject -run=AshImport -Masters
+//   UnrealEditor-Cmd.exe Ashlands.uproject -run=AshMaterials
 #pragma once
 
 #include "Commandlets/Commandlet.h"
 
-#include "AshImportCommandlet.generated.h"
+#include "AshMaterialsCommandlet.generated.h"
 
 UCLASS()
-class UAshImportCommandlet : public UCommandlet
+class UAshMaterialsCommandlet : public UCommandlet
 {
 	GENERATED_BODY()
 public:
-	UAshImportCommandlet();
+	UAshMaterialsCommandlet();
 	virtual int32 Main(const FString& Params) override;
 };

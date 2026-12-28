@@ -23,6 +23,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/App.h"
 #include "Rendering/SkeletalMeshLODRenderData.h"
 #include "Rendering/SkeletalMeshRenderData.h"
 
@@ -38,7 +39,8 @@ DEFINE_LOG_CATEGORY_STATIC(LogAshActors, Log, All);
 namespace
 {
 constexpr int32 kClipFps = 30;
-constexpr float kFadeSeconds = 0.2f;
+constexpr float kFadeLoop = 0.3f, kFadeOnce = 0.15f;  // into a loop, and into a blow, which must not come late
+constexpr float kPeopleNear = 1500.f;  // cm from the eye: further off nobody sees feet and glances
 constexpr float kActorScale = AshConvert::DefaultUnitScale;
 FString ActorsFromUtf8(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
 std::string ActorsUtf8(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
@@ -60,18 +62,43 @@ bool ActorsLoadNif(const UAshDataSubsystem& Data, const std::string& Model, ash:
 UAshPoseComponent::UAshPoseComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
+	IdleRate = FMath::FRandRange(0.93f, 1.07f);
+}
+
+void UAshPoseComponent::SetSkinnedAssetAndUpdate(USkinnedAsset* NewMesh, bool bReinitPose)
+{
+	Super::SetSkinnedAssetAndUpdate(NewMesh, bReinitPose);
+	if (NewMesh) Layers.Find(NewMesh->GetRefSkeleton());
+}
+
+// Without a screen (tests) those near the player count as seen.
+bool UAshPoseComponent::IsSeen() const
+{
+	if (FApp::CanEverRender()) return WasRecentlyRendered(0.25f);
+	const APawn* P = GetWorld() ? UGameplayStatics::GetPlayerPawn(GetWorld(), 0) : nullptr;
+	return bPerson && P && FVector::DistSquared(P->GetActorLocation(), GetComponentLocation()) < FMath::Square(kPeopleNear);
 }
 
 void UAshPoseComponent::Play(UAshClip* Clip, bool bLoop)
 {
 	// Only from a pose someone can see: an unseen actor's bones are stale.
-	const bool bFade = Clip && Current && BoneSpaceTransforms.Num() == Clip->Bones && WasRecentlyRendered(0.25f);
-	if (bFade) FadeFrom = BoneSpaceTransforms;
-	Fade = bFade ? kFadeSeconds : 0.f;
+	const bool bFade = Clip && Current && Base.Num() == Clip->Bones && IsSeen();
+	if (bFade)
+	{
+		// The clip before goes on while it fades, unless it was itself still fading in: then from the pose as it is.
+		Old = Fade > 0.f ? nullptr : Current;
+		OldTime = Time;
+		OldRate = Rate;
+		FadeFrom = Base;
+	}
+	else Old = nullptr;
+	Fade = FadeLong = bFade ? (bLoop ? kFadeLoop : kFadeOnce) : 0.f;
+	// From one gait into another with the same foot forward.
+	const bool bInStep = Clip && Current && Clip->bGait && Current->bGait && Current->Length > 0.f && Clip != Current;
+	Time = bInStep ? Time / Current->Length * Clip->Length : 0.f;
 	Current = Clip;
 	bLooping = bLoop;
-	Time = 0.f;
-	Rate = 1.f;
+	Rate = Clip && bLoop && !Clip->bGait ? IdleRate : 1.f;
 	Pose();
 }
 
@@ -83,25 +110,127 @@ void UAshPoseComponent::Seek(float Seconds)
 	Pose();
 }
 
+void UAshPoseComponent::Sample(const UAshClip& Clip, float At, TArray<FTransform>& Out)
+{
+	const float F = FMath::Clamp(At * kClipFps, 0.f, float(Clip.Frames));
+	const int32 A = FMath::FloorToInt(F), B = FMath::Min(A + 1, Clip.Frames);
+	const float U = F - A;
+	const FTransform* KA = &Clip.Keys[A * Clip.Bones];
+	const FTransform* KB = &Clip.Keys[B * Clip.Bones];
+	Out.SetNum(Clip.Bones);
+	for (int32 I = 0; I < Clip.Bones; ++I) Out[I].Blend(KA[I], KB[I], U);
+}
+
 void UAshPoseComponent::Pose()
 {
 	if (!Current || !GetSkinnedAsset() || BoneSpaceTransforms.Num() != Current->Bones) return;
-	const float F = FMath::Clamp(Time * kClipFps, 0.f, float(Current->Frames));
-	const int32 A = FMath::FloorToInt(F), B = FMath::Min(A + 1, Current->Frames);
-	const float U = F - A;
-	const FTransform* KA = &Current->Keys[A * Current->Bones];
-	const FTransform* KB = &Current->Keys[B * Current->Bones];
-	for (int32 I = 0; I < Current->Bones; ++I) BoneSpaceTransforms[I].Blend(KA[I], KB[I], U);
+	Sample(*Current, Time, Base);
+	if (Under > 0.f && Gait && Gait->Bones == Current->Bones)
+	{
+		Sample(*Gait, StrideTime, Stride);
+		Layers.Legs(Base, Stride, Under);
+	}
 	if (Fade > 0.f && FadeFrom.Num() == Current->Bones)
 	{
-		const float Old = Fade / kFadeSeconds;
+		if (Old && Old->Bones == Current->Bones) Sample(*Old, OldTime, FadeFrom);
+		const float Before = FMath::SmoothStep(0.f, 1.f, Fade / FadeLong);
 		for (int32 I = 0; I < Current->Bones; ++I)
 		{
-			const FTransform New = BoneSpaceTransforms[I];
-			BoneSpaceTransforms[I].Blend(New, FadeFrom[I], Old);
+			const FTransform New = Base[I];
+			Base[I].Blend(New, FadeFrom[I], Before);
 		}
 	}
+	BoneSpaceTransforms = Base;
+	if (bPerson)
+	{
+		Layers.Look(BoneSpaceTransforms, Yaw, Pitch);
+		Layers.Feet(BoneSpaceTransforms, Lift, Slope, Ground);
+	}
 	RefreshBoneTransforms();
+}
+
+// How fast they really move, whom they look at, and the ground under each foot.
+void UAshPoseComponent::Live(float DeltaTime)
+{
+	const AActor* Me = GetOwner();
+	const FVector At = GetComponentLocation();
+	const FVector Step = WasAt.IsZero() ? FVector::ZeroVector : At - WasAt;
+	WasAt = At;
+	if (!Me || DeltaTime <= 0.f) return;
+	const FVector Ahead = -GetComponentQuat().GetAxisY();
+	const float Now = float(Step.Size2D()) / DeltaTime * ((Step | Ahead) < 0.0 ? -1.f : 1.f);
+	Pace = FMath::Abs(Now) > 1500.f ? 0.f : FMath::FInterpTo(Pace, Now, DeltaTime, 12.f);  // more than that is being moved, not walking
+
+	// Legs under a blow, a spell or a flinch.
+	const float Made = Gait ? Gait->Speed * float(GetComponentScale().Z) : 0.f;
+	const bool bWalks = Made > 1.f && !bLooping && FMath::Abs(Pace) > 50.f && Layers.HasLegs() && Layers.Upright(Base.Num() == BoneSpaceTransforms.Num() ? Base : BoneSpaceTransforms) > 0.f;
+	if (bWalks && Under <= 0.f) StrideTime = 0.f;
+	Under = FMath::FInterpConstantTo(Under, bWalks ? 1.f : 0.f, DeltaTime, 6.f);
+	if (Under > 0.f && Gait && Gait->Length > 0.f)
+	{
+		StrideTime = FMath::Fmod(StrideTime + DeltaTime * FMath::Clamp(Pace / Made, -1.5f, 1.8f), Gait->Length);
+		if (StrideTime < 0.f) StrideTime += Gait->Length;
+	}
+
+	const APawn* Player = UGameplayStatics::GetPlayerPawn(GetWorld(), 0);
+	const float Up = Base.Num() == BoneSpaceTransforms.Num() ? Layers.Upright(Base) : 0.f;
+	const bool bNear = Player && FVector::DistSquared(Player->GetActorLocation(), At) < FMath::Square(kPeopleNear);
+
+	// The one they fight, or talk to; else the player now and then, when close by and not behind them.
+	const UAshCombatComponent* Fight = Me->FindComponentByClass<UAshCombatComponent>();
+	const AActor* Whom = Fight && Fight->IsFighting() ? Fight->GetTarget() : nullptr;
+	if (!Whom && Player && FVector::DistSquared(Player->GetActorLocation(), At) < FMath::Square(500.f))
+	{
+		if (AshAnim::Talking(Me)) Whom = Player;
+		else
+		{
+			if ((Attention -= DeltaTime) <= 0.f)
+			{
+				bAttends = !bAttends;
+				Attention = bAttends ? FMath::FRandRange(3.f, 8.f) : FMath::FRandRange(2.f, 6.f);
+			}
+			if (bAttends) Whom = Player;
+		}
+	}
+	float WantYaw = 0.f, WantPitch = 0.f;
+	if (Whom && Layers.HasHead() && Up > 0.f && !(Fight && Fight->IsDead()))
+	{
+		FVector Eyes = Whom->GetActorLocation() + FVector(0, 0, Whom == Player ? 60.f : 0.f);
+		if (const UAshPoseComponent* Other = Whom->FindComponentByClass<UAshPoseComponent>(); Other && Other->bPerson && Other->Layers.HasHead())
+			Eyes = Other->GetBoneTransform(Other->Layers.Head).GetLocation();
+		const FVector To = GetComponentTransform().InverseTransformPosition(Eyes) - Layers.InBody(Base, Layers.Head).GetLocation();
+		const float Side = FMath::FindDeltaAngleDegrees(-90.f, float(To.Rotation().Yaw));
+		if (FMath::Abs(Side) < 110.f)
+		{
+			WantYaw = FMath::Clamp(Side, -65.f, 65.f);
+			WantPitch = FMath::Clamp(float(To.Rotation().Pitch), -30.f, 30.f);
+		}
+	}
+	// Quick at first and slowing, but never a snap.
+	const auto Ease = [DeltaTime](float From, float To) { return From + FMath::Clamp(FMath::FInterpTo(From, To, DeltaTime, 5.f) - From, -200.f * DeltaTime, 200.f * DeltaTime); };
+	Yaw = Ease(Yaw, WantYaw * Up);
+	Pitch = Ease(Pitch, WantPitch * Up);
+
+	const bool bStands = bNear && Up > 0.f && Layers.HasFeet() && !(Fight && Fight->IsDead());
+	Ground = FMath::FInterpConstantTo(Ground, bStands ? Up : 0.f, DeltaTime, 4.f);
+	if (!bStands) return;
+	const float Tall = float(GetComponentScale().Z);
+	const float Floor = float(At.Z) + float(GetSkinnedAsset()->GetBounds().GetBox().Min.Z) * Tall;
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(AshFeet), false, Me);
+	for (int32 I = 0; I < 2; ++I)
+	{
+		const FVector Foot = GetComponentTransform().TransformPosition(Layers.InBody(Base, Layers.Side[I].Foot).GetLocation());
+		FHitResult Hit;
+		float Want = 0.f;
+		FVector Lie = FVector::UpVector;
+		if (GetWorld()->LineTraceSingleByChannel(Hit, FVector(Foot.X, Foot.Y, Floor + 45.f), FVector(Foot.X, Foot.Y, Floor - 45.f), ECC_Visibility, Q) && !Hit.bStartPenetrating)
+		{
+			Want = FMath::Clamp(float(Hit.ImpactPoint.Z) - Floor, -30.f, 30.f) / Tall;
+			if (Hit.ImpactNormal.Z > 0.7f) Lie = GetComponentQuat().UnrotateVector(Hit.ImpactNormal);
+		}
+		Lift[I] = FMath::FInterpTo(Lift[I], Want, DeltaTime, 14.f);
+		Slope[I] = FMath::VInterpNormalRotationTo(Slope[I], Lie, DeltaTime, 240.f);
+	}
 }
 
 void UAshPoseComponent::FireNotifies(float From, float To)
@@ -142,8 +271,21 @@ void UAshPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		&& Me && Me->FindComponentByClass<UAshReferenceComponent>() && !AshAnim::Talking(Me)) return;
 	const bool bEnded = Current->Length <= 0.f || (!bLooping && Time >= Current->Length);
 	const bool bFading = Fade > 0.f;
-	if (bEnded && !bFading) return;
+	const bool bLives = bPerson && IsSeen();
+	if (bLives) Live(DeltaTime);
+	else WasAt = FVector::ZeroVector;
+	if (bEnded && !bFading)
+	{
+		if (bLives && !(Me && Me->FindComponentByClass<UAshCombatComponent>() && Me->FindComponentByClass<UAshCombatComponent>()->IsDead() && Ground <= 0.f)) Pose();
+		return;
+	}
 	Fade = FMath::Max(0.f, Fade - DeltaTime);
+	if (Fade <= 0.f) Old = nullptr;
+	if (Old && Old->Length > 0.f)
+	{
+		OldTime += DeltaTime * OldRate;
+		OldTime = Old->bGait ? FMath::Fmod(OldTime, Old->Length) : FMath::Min(OldTime, Old->Length);
+	}
 	const float From = Time;
 	if (!bEnded) Time += DeltaTime * Rate;
 	if (!bEnded && Time >= Current->Length)
@@ -160,7 +302,7 @@ void UAshPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	else if (!bEnded)
 		FireNotifies(From, Time);
 	// Actors out of sight keep their clock but skip the pose (a fade still finishes, so it never sticks half way).
-	if (bFading || WasRecentlyRendered(0.25f)) Pose();
+	if (bFading || IsSeen()) Pose();
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -485,6 +627,8 @@ UAshClip* UAshAssetSubsystem::Clip(const std::string& SkeletonModel, const char*
 	}
 	const FVector2f Info(std::sqrt(Drift[0] * Drift[0] + Drift[1] * Drift[1]) / (T1 - T0) * kActorScale, THit >= 0.f ? THit - T0 : -1.f);
 	ClipInfo.Add(Key, Info);
+	Out->Speed = Info.X;
+	Out->bGait = !Sub && (Group.StartsWith(TEXT("Walk")) || Group.StartsWith(TEXT("Run")) || Group.StartsWith(TEXT("Sneak")));
 	if (OutSpeed) *OutSpeed = Info.X;
 	if (OutHitTime) *OutHitTime = Info.Y;
 	Clips.Add(Key, Out);
@@ -664,6 +808,7 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 	AActor* A = World->SpawnActor<AActor>(Params);
 	UAshPoseComponent* Mesh = NewObject<UAshPoseComponent>(A, TEXT("Body"));
 	A->SetRootComponent(Mesh);
+	Mesh->bPerson = Look->type == BaseType::Npc;
 	Mesh->SetSkinnedAssetAndUpdate(Asset.Mesh);
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	A->AddInstanceComponent(Mesh);
@@ -802,6 +947,12 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 		}
 		C->CastClip = Assets->Clip(S, "SpellCast", true, "Target Start|Target Stop");
 		C->IdleOneHand = Assets->Clip(S, "Idle1h");
+		if (Look->type == BaseType::Npc)
+			for (const char* Held : {"hh", "1h", "2c", "2w"})
+			{
+				C->ArmedRuns.Add(Assets->Clip(S, (std::string("RunForward") + Held).c_str()));
+				C->ArmedIdles.Add(Assets->Clip(S, (std::string("Idle") + Held).c_str()));
+			}
 		C->IdleHandToHand = Assets->Clip(S, "Idlehh");
 		C->IdleTwoHand = Assets->Clip(S, "Idle2c");
 		C->bCreature = Who->type == BaseType::Creature;

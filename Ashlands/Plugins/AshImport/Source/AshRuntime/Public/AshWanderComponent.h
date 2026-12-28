@@ -57,6 +57,7 @@ public:
 	void AiFollow(AActor* Who, float DurationSeconds, const FVector& End = FVector::ZeroVector);
 	FName Leader;  // a follow order given before the one followed was in the world: who to look for
 	bool Follows(const AActor* Who) const { return Package == EPackage::Follow && Other == Who && !bPackageDone; }
+	float GetGoing() const { return Going; }  // (tests)
 	bool IsPackageDone() const { return bPackageDone; }
 	// GetCurrentAIPackage: 0 wander, 1 travel, 2 escort, 3 follow (I).
 	int32 PackageCode() const { return int32(Package); }
@@ -80,6 +81,10 @@ private:
 	void Play(UObject* Anim, bool bLoop = true);
 	UObject* PickVariant() const;
 	bool TurnToWatched(float DeltaTime);
+	float TurnBy(float Delta, float DeltaTime);  // the part of a turn made now: it gathers and slows
+	float Turning = 0.f;     // degrees a second just now
+	float Going = 0.f;       // cm/s just now
+	bool bFacing = false;    // turning the whole body to whom they watch, not only the head
 	FVector Settle = FVector::ZeroVector;
 	TOptional<float> GroundBelow(const FVector& At) const;
 	bool TooDeep(float GroundZ) const { return bHasWaterLevel && GroundZ < WaterLevel - MaxWadeDepth; }

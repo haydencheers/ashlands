@@ -27,6 +27,11 @@
 #include "Materials/MaterialExpressionSubtract.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTime.h"
+#include "Materials/MaterialExpressionPixelDepth.h"
+#include "Materials/MaterialExpressionSceneDepth.h"
+#include "Materials/MaterialExpressionTextureObject.h"
+#include "Materials/MaterialExpressionVertexInterpolator.h"
+#include "Materials/MaterialExpressionWorldPosition.h"
 #include "Materials/MaterialExpressionVertexNormalWS.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2DArray.h"
@@ -411,14 +416,19 @@ void BuildParticles(FBuilder& B, bool bAdds)
 	D->WorldPositionOffset.Connect(0, Hlsl(B, TEXT(
 		"float T = frac(Time / Life.x + Going.y) * Life.x;\n"
 		"float2 C = Corner * 2 - 1;\n"
+		"float Spin = Turning * (Going.y * 6.2831853 + T * (frac(Going.y * 7.13) - 0.5) * 2);\n"
+		"float2 R = float2(C.x * cos(Spin) - C.y * sin(Spin), C.x * sin(Spin) + C.y * cos(Spin));\n"
 		"float Grown = (Grow > 0 ? saturate(T / Grow) : 1) * (Fade > 0 ? saturate((Life.x - T) / Fade) : 1);\n"
 		"float Scale = length(TransformLocalVectorToWorld(Parameters, float3(0, 0, 1)));\n"
 		"float3 Built = TransformLocalVectorToWorld(Parameters, float3(C.x, 0, -C.y) * Size);\n"
 		"float3 Moved = Way * Going.x * T * Scale + TransformLocalVectorToWorld(Parameters, Pull.xyz * (0.5 * T * T));\n"
-		"return Moved - Built + (ResolvedView.ViewRight * C.x - ResolvedView.ViewUp * C.y) * Size * Grown * Scale;"),
+		"float P = Going.y * 61.7;\n"
+		"Moved += Stir * Scale * (T / Life.x) * float3(sin(P + T * 5.1) + 0.6 * sin(P * 1.7 + T * 11.3), cos(P * 1.3 + T * 4.3) + 0.6 * cos(P * 2.1 + T * 12.7), 0.4 * sin(P * 2.9 + T * 7.9));\n"
+		"return Moved - Built + (ResolvedView.ViewRight * R.x - ResolvedView.ViewUp * R.y) * Size * Smaller * Grown * Scale;"),
 		CMOT_Float3, {{TEXT("Corner"), Corner}, {TEXT("Going"), Going}, {TEXT("Life"), Life}, {TEXT("Time"), Time}, {TEXT("Way"), B.New<UMaterialExpressionVertexNormalWS>()},
 			{TEXT("Size"), B.Scalar(TEXT("Size"), 10.f)}, {TEXT("Grow"), B.Scalar(TEXT("Grow"), 0.f)}, {TEXT("Fade"), B.Scalar(TEXT("Fade"), 0.f)},
-			{TEXT("Pull"), B.Vector(TEXT("Pull"), FLinearColor(0, 0, 0, 0))}}));
+			{TEXT("Pull"), B.Vector(TEXT("Pull"), FLinearColor(0, 0, 0, 0))}, {TEXT("Stir"), B.Scalar(TEXT("Stir"), 0.f)},
+			{TEXT("Turning"), B.Scalar(TEXT("Turning"), 0.f)}, {TEXT("Smaller"), B.Scalar(TEXT("Smaller"), 1.f)}}));
 	auto* Tex = B.New<UMaterialExpressionTextureSampleParameter2D>();
 	Tex->ParameterName = TEXT("BaseTexture");
 	Tex->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/DefaultTexture.DefaultTexture"));
@@ -438,7 +448,10 @@ void BuildParticles(FBuilder& B, bool bAdds)
 		else for (const TCHAR* Name : {TEXT("C0"), TEXT("C1"), TEXT("C2"), TEXT("C3")}) Give(Name, B.Vector(Name, FLinearColor::White), OutRGB);
 		return C;
 	};
-	UMaterialExpression* A = B.Bin<UMaterialExpressionMultiply>(Tex, Colour(true), OutA, 0);
+	// Soft where it meets a wall or the ground, instead of a straight cut.
+	UMaterialExpression* Soft = Hlsl(B, TEXT("return Softness > 0 ? saturate((Behind - Here) / Softness) : 1;"), CMOT_Float1,
+		{{TEXT("Behind"), B.New<UMaterialExpressionSceneDepth>()}, {TEXT("Here"), B.New<UMaterialExpressionPixelDepth>()}, {TEXT("Softness"), B.Scalar(TEXT("Softness"), 0.f)}});
+	UMaterialExpression* A = B.Bin<UMaterialExpressionMultiply>(B.Bin<UMaterialExpressionMultiply>(Tex, Colour(true), OutA, 0), Soft);
 	UMaterialExpression* Shown = B.Bin<UMaterialExpressionMultiply>(B.Bin<UMaterialExpressionMultiply>(Tex, Colour(false), OutRGB, 0), B.Scalar(TEXT("Bright"), 1.f));
 	if (bAdds) D->EmissiveColor.Connect(0, Shown);
 	else
@@ -448,6 +461,71 @@ void BuildParticles(FBuilder& B, bool bAdds)
 		D->Specular.Connect(0, B.Const(0.f));
 	}
 	D->Opacity.Connect(0, A);
+}
+
+// Fire with depth: a column of burning gas looked through step by step, drawn on the far side of a box around it
+// (AshAssets.cpp AppendBlaze). It stands upright however the lamp hangs. Texture coordinates: 0 and 1.x the place in the
+// box in cm from the flame's foot, 1.y its radius, 2.x its height.
+void BuildBlaze(FBuilder& B, UTexture* Noise)
+{
+	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
+	B.M->BlendMode = BLEND_Additive;
+	B.M->SetShadingModel(MSM_Unlit);
+	B.M->TwoSided = true;
+	auto Coord = [&B](int32 I) { auto* T = B.New<UMaterialExpressionTextureCoordinate>(); T->CoordinateIndex = I; return T; };
+	auto* Place = Coord(0);
+	auto* More = Coord(1);
+	auto* Tall = Coord(2);
+	auto Across = [&B](UMaterialExpression* E) { auto* V = B.New<UMaterialExpressionVertexInterpolator>(); V->Input.Connect(0, E); return V; };
+	const TCHAR* Sized = TEXT("length(TransformLocalVectorToWorld(Parameters, float3(0, 0, 1)))");
+	D->WorldPositionOffset.Connect(0, Hlsl(B, *(FString(TEXT("float3 Off = float3(Place, More.x);\nreturn Off * ")) + Sized + TEXT(" - TransformLocalVectorToWorld(Parameters, Off);")), CMOT_Float3,
+		{{TEXT("Place"), Place}, {TEXT("More"), More}}));
+	UMaterialExpression* Off = Across(Hlsl(B, *(FString(TEXT("return float3(Place, More.x) * ")) + Sized + TEXT(";")), CMOT_Float3, {{TEXT("Place"), Place}, {TEXT("More"), More}}));
+	UMaterialExpression* Size = Across(Hlsl(B, *(FString(TEXT("return float2(More.y, Tall.x) * ")) + Sized + TEXT(";")), CMOT_Float2, {{TEXT("More"), More}, {TEXT("Tall"), Tall}}));
+	auto* Air = B.New<UMaterialExpressionTextureObject>();
+	Air->Texture = Noise;
+	Air->SamplerType = SAMPLERTYPE_LinearColor;
+	D->EmissiveColor.Connect(0, Hlsl(B, TEXT(
+		"if (Parameters.TwoSidedSign > 0) return 0;\n"
+		"float R = max(Size.x, 0.1), H = max(Size.y, 0.1);\n"
+		"float3 V = Parameters.CameraVector;\n"                    // from the far side towards the eye
+		"float Far = Here / max(0.05, dot(-V, ResolvedView.ViewForward));\n"
+		"float Hidden = max(0, (Here - Behind) / max(0.05, dot(-V, ResolvedView.ViewForward)));\n"
+		"float A = dot(V.xy, V.xy), Bq = dot(Off.xy, V.xy), Cq = dot(Off.xy, Off.xy) - R * R * 1.44;\n"
+		"float Q = Bq * Bq - A * Cq;\n"
+		"if (Q <= 0 && A > 1e-4) return 0;\n"
+		"float Root = sqrt(max(0, Q));\n"
+		"float T0 = A > 1e-4 ? (-Bq - Root) / A : 0, T1 = A > 1e-4 ? (-Bq + Root) / A : 1e5;\n"
+		"float Zi = abs(V.z) < 1e-4 ? 1e4 : 1 / V.z;\n"
+		"float Za = -Off.z * Zi, Zb = (H * 1.1 - Off.z) * Zi;\n"
+		"T0 = max(max(T0, min(Za, Zb)), Hidden); T1 = min(min(T1, max(Za, Zb)), Far - 2);\n"
+		"if (T1 <= T0) return 0;\n"
+		"const int N = 20;\n"
+		"float Step = (T1 - T0) / N;\n"
+		"float T = T0 + Step * InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);\n"
+		"float3 Foot = Seat - Off;\n"
+		"float3 Own = frac(Foot * float3(0.0031, 0.0047, 0.0039));\n"
+		"float Rush = Time * Speed / R;\n"
+		"float3 Sum = 0; float D = 0;\n"
+		"for (int I = 0; I < N; ++I, T += Step)\n"
+		"{\n"
+		"	float3 P = Off + V * T;\n"
+		"	float Up = P.z / H;\n"
+		"	float2 Lean = Texture3DSampleLevel(Air, AirSampler, float3(Own.xy, Own.z + Time * 0.23 - Up * 0.25), 0).rg - 0.5;\n"
+		"	float2 X = P.xy + Lean * R * 1.5 * Up * Up;\n"
+		"	float3 At = float3(X, P.z * 0.55) / (R * 3.4) + Own;\n"
+		"	float3 Big = Texture3DSampleLevel(Air, AirSampler, At - float3(0, 0, Rush * 0.16), 0).rgb;\n"
+		"	float Fine = Texture3DSampleLevel(Air, AirSampler, At * 2.3 + (Big - 0.5) * 0.35 - float3(0, 0, Rush * 0.42), 0).b;\n"
+		"	float Wide = R * 0.8 * smoothstep(-0.06, 0.16, Up) * pow(saturate(1.04 - Up), 0.62);\n"
+		"	float In = 1 - length(X) / max(Wide, 0.01);\n"
+		"	float Hot = saturate(In * 1.5 + (Big.r - 0.5) * (0.9 + 2.2 * Up) + (Fine - 0.5) * (1.0 + 2.0 * Up) - Up * 0.4);\n"
+		"	float3 C = lerp(float3(0.75, 0.09, 0.006), float3(1.0, 0.30, 0.035), smoothstep(0.05, 0.45, Hot));\n"
+		"	C = lerp(C, float3(1.5, 0.85, 0.24), smoothstep(0.4, 0.95, Hot));\n"
+		"	float W = Hot * Hot * (Step / R); Sum += C * W; D += W;\n"
+		"}\n"
+		"return D > 0 ? Sum / D * (1 - exp(-D * 1.5)) * Bright : 0;"), CMOT_Float3,
+		{{TEXT("Off"), Off}, {TEXT("Size"), Size}, {TEXT("Seat"), B.New<UMaterialExpressionWorldPosition>()}, {TEXT("Air"), Air}, {TEXT("Time"), B.New<UMaterialExpressionTime>()},
+			{TEXT("Behind"), B.New<UMaterialExpressionSceneDepth>()}, {TEXT("Here"), B.New<UMaterialExpressionPixelDepth>()}, {TEXT("Speed"), B.Scalar(TEXT("Speed"), 30.f)}, {TEXT("Bright"), B.Scalar(TEXT("Bright"), 0.9f)}}));
 }
 
 // The map's three-dimensional part over its flat one (AshMapTown.h). The picture's fourth channel is 1 where there is nothing.
@@ -475,6 +553,7 @@ UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArr
 	if (Kind == EKind::Terrain) BuildTerrain(B, DefaultArray, DefaultIndex);
 	else if (Kind == EKind::PackTerrain) BuildPackTerrain(B, DefaultArray, LinearArray, DefaultIndex);
 	else if (Kind == EKind::PackOpaque || Kind == EKind::PackMasked || Kind == EKind::PackFoliage || Kind == EKind::PackTranslucent) BuildPackSurface(B, Kind, DefaultIndex);
+	else if (Kind == EKind::Blaze) BuildBlaze(B, DefaultArray);
 	else if (Kind == EKind::Flame || Kind == EKind::Smoke) BuildParticles(B, Kind == EKind::Flame);
 	else if (Kind == EKind::MapOver) BuildMapOver(B);
 	else if (Kind == EKind::Precipitation) BuildPrecipitation(B);

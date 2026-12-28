@@ -42,6 +42,8 @@ ASHRUNTIME_API void NextDifficulty();
 ASHRUNTIME_API bool UnrealLight();       // the look of light and air (AshLook.h)
 ASHRUNTIME_API void ToggleUnrealLight();
 ASHRUNTIME_API bool SmoothModels();      // the originals' models rounded as they are loaded
+ASHRUNTIME_API bool RealFire();        // flames with depth instead of flat pictures
+ASHRUNTIME_API void ToggleRealFire();
 ASHRUNTIME_API void ToggleSmoothModels();
 
 // Comfort (docs/defects.md 9, 14, 15, 26, 59).

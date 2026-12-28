@@ -9,7 +9,7 @@
 | `Source/AshFormats/` | Engine-independent C++20 library: ESM, BSA, NIF, DDS/TGA. CMake build with tests (`ash_formats_tests`). |
 | `Ashlands/Plugins/AshImport/Source/AshFormats/` | Unreal module compiling **the same sources** through one-line wrappers in `Private/`. `ash/Export.h` adds dllexport for editor builds. |
 | `Ashlands/Plugins/AshImport/Source/AshRuntime/` | The game. |
-| `Ashlands/Plugins/AshImport/Source/AshImportEditor/` | Editor only: our own master materials (`AshMaterials.*`) and the commandlet that writes them (`-run=AshImport -Masters`). |
+| `Ashlands/Plugins/AshImport/Source/AshImportEditor/` | Editor only: our own master materials (`AshMaterials.*`) and the commandlet that writes them (`-run=AshMaterials`). |
 | `Ashlands/Source/Ashlands/AshDevCommands.cpp` | Development console commands: `Ash.Shot`, `Ash.Goto`, `Ash.Probe`, `Ash.Delay`. |
 
 ## 2. Running it

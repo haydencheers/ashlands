@@ -63,8 +63,15 @@ UObject* UAshWanderComponent::PickVariant() const
 	return nullptr;
 }
 
+float UAshWanderComponent::TurnBy(float Delta, float DeltaTime)
+{
+	Turning = FMath::FInterpConstantTo(Turning, FMath::Clamp(Delta * 5.f, -TurnRateDegrees, TurnRateDegrees), DeltaTime, TurnRateDegrees * 5.f);
+	return FMath::Clamp(Turning * DeltaTime, -FMath::Abs(Delta), FMath::Abs(Delta));
+}
+
 void UAshWanderComponent::StartIdle(bool bAllowVariant)
 {
+	Going = 0.f;
 	if (bAllowVariant)
 		if (UObject* V = PickVariant())
 		{
@@ -225,8 +232,7 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	const float WantYaw = float(ToTarget.Rotation().Yaw) + ForwardYawOffset;
 	FRotator Rot = Owner->GetActorRotation();
 	const float Delta = FMath::FindDeltaAngleDegrees(float(Rot.Yaw), WantYaw);
-	const float Step = FMath::Clamp(Delta, -TurnRateDegrees * DeltaTime, TurnRateDegrees * DeltaTime);
-	Owner->SetActorRotation(FRotator(0.f, float(Rot.Yaw) + Step, 0.f));
+	Owner->SetActorRotation(FRotator(0.f, float(Rot.Yaw) + TurnBy(Delta, DeltaTime), 0.f));
 	if (State == EState::Turn)
 	{
 		// Turn in place with the turn clip until roughly facing the target, then walk.
@@ -241,8 +247,13 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	}
 	if (FMath::Abs(Delta) > 60.f) { State = EState::Turn; return; }
 
+	// Up to speed over the first steps, and slower before the end.
+	const float Gather = Speed / (bHurry ? 0.6f : 0.4f);
+	const float Slowest = 0.45f * WalkSpeed * float(Owner->GetActorScale3D().Z);
+	const float Top = FMath::Clamp(FMath::Sqrt(2.f * Gather * FMath::Max(0.f, Remaining - Arrive)), FMath::Min(Slowest, Speed), Speed);
+	Going = FMath::FInterpConstantTo(FMath::Max(Going, FMath::Min(Slowest, Speed)), Top, DeltaTime, Gather);
 	const FVector Dir = ToTarget / Ahead;
-	const FVector Next = Loc + Dir * Speed * DeltaTime;
+	const FVector Next = Loc + Dir * Going * DeltaTime;
 	// Blocked: a wall at knee-to-chest height ahead, or no ground, or a step of more than 45 cm, or deep water.
 	FHitResult Hit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(AshWanderAhead), false, Owner);
@@ -271,6 +282,7 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	}
 	SlipTime = 0.f;
 	Play(Gait ? Gait : Walk.Get());
+	if (UAshPoseComponent* Pose = Cast<UAshPoseComponent>(Mesh); Pose && Speed > 1.f) Pose->Rate = FMath::Clamp(Going / Speed, 0.45f, 1.f);
 	Settle = FVector(Next.X, Next.Y, *G + FootOffset);
 	Owner->SetActorLocation(FVector(Next.X, Next.Y, AshSmoothZ(float(Loc.Z), float(Settle.Z), DeltaTime)));
 }
@@ -281,8 +293,17 @@ bool UAshWanderComponent::TurnToWatched(float DeltaTime)
 	if (!Seen || Package != EPackage::Wander) return false;
 	const FRotator Now = GetOwner()->GetActorRotation();
 	const float Want = float((Seen->GetActorLocation() - GetOwner()->GetActorLocation()).Rotation().Yaw) + ForwardYawOffset;
-	const float Turn = FMath::Clamp(FMath::FindDeltaAngleDegrees(float(Now.Yaw), Want), -TurnRateDegrees * DeltaTime, TurnRateDegrees * DeltaTime);
-	GetOwner()->SetActorRotation(FRotator(0.f, float(Now.Yaw) + Turn, 0.f));
+	// The head follows on its own (UAshPoseComponent::Live); the feet move when that is no longer comfortable.
+	const float Delta = FMath::FindDeltaAngleDegrees(float(Now.Yaw), Want);
+	if (FMath::Abs(Delta) > 40.f) bFacing = true;
+	else if (FMath::Abs(Delta) < 4.f) bFacing = false;
+	if (bFacing) GetOwner()->SetActorRotation(FRotator(0.f, float(Now.Yaw) + TurnBy(Delta, DeltaTime), 0.f));
+	else Turning = 0.f;
+	if (State == EState::Idle)
+	{
+		UObject* Step = Delta > 0.f ? TurnRight.Get() : TurnLeft.Get();
+		Play(bFacing && FMath::Abs(Delta) > 15.f && Step ? Step : Idle.Get());
+	}
 	return true;
 }
 

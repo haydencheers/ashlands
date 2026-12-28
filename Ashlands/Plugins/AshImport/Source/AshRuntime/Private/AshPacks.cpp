@@ -202,6 +202,7 @@ void UAshAssetSubsystem::OpenPacks()
 {
 	Packs = MakeShared<ash::pack::PackSet>();
 	bSmooth = AshOptions::SmoothModels();
+	bRealFire = AshOptions::RealFire();
 	bPacksOn = !FParse::Param(FCommandLine::Get(), TEXT("AshNoPacks"));
 	TArray<FString> Folders;
 	FString More;
@@ -225,7 +226,7 @@ void UAshAssetSubsystem::OpenPacks()
 	MasterPackTerrain = Load(TEXT("M_AshPackTerrain"));
 	if (!MasterPackOpaque || !MasterPackMasked || !MasterPackFoliage || !MasterPackTranslucent || !MasterPackTerrain)
 	{
-		UE_LOG(LogAshPacks, Error, TEXT("Pack materials missing in /Game/Ashlands/Materials: run -run=AshImport -Masters. Packs are off."));
+		UE_LOG(LogAshPacks, Error, TEXT("Pack materials missing in /Game/Ashlands/Materials: run -run=AshMaterials. Packs are off."));
 		Packs = MakeShared<ash::pack::PackSet>();
 	}
 }
@@ -548,6 +549,12 @@ void UAshAssetSubsystem::SetSmooth(bool bOn)
 	UE_LOG(LogAshPacks, Display, TEXT("%d models rounded"), Stats.Smoothed - Before);
 }
 
+void UAshAssetSubsystem::SetRealFire(bool bOn)
+{
+	if (bOn == bRealFire || !GetGameInstance()->GetWorld()) return;
+	SwapMeshes([this, bOn] { bRealFire = bOn; }, bOn ? TEXT("Fire with depth") : TEXT("The original's fire"));
+}
+
 void UAshAssetSubsystem::SwapMeshes(TFunctionRef<void()> Change, const TCHAR* What)
 {
 	UWorld* World = GetGameInstance()->GetWorld();
@@ -595,6 +602,11 @@ void UAshAssetSubsystem::SwapMeshes(TFunctionRef<void()> Change, const TCHAR* Wh
 static FAutoConsoleCommandWithWorldAndArgs GAshSmoothCmd(TEXT("Ash.Smooth"), TEXT("Ash.Smooth [on|off]: round the originals' models, or show them as they are"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
 		if (UAshAssetSubsystem* A = UAshAssetSubsystem::Get(W)) A->SetSmooth(Args.IsEmpty() ? !A->Smooth() : Args[0] == TEXT("on"));
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GAshFireCmd(TEXT("Ash.Fire"), TEXT("Ash.Fire [on|off]: fire with depth, or the original flat pictures of it"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		if (UAshAssetSubsystem* A = UAshAssetSubsystem::Get(W)) A->SetRealFire(Args.IsEmpty() || Args[0] == TEXT("on"));
 	}));
 
 // Ash.Packs [on|off]: show or switch the art packs, to compare them with the originals.

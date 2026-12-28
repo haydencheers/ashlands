@@ -6,6 +6,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/PoseableMeshComponent.h"
+#include "AshPoseLayers.h"
 #include "AshActors.generated.h"
 
 class UWorld;
@@ -25,6 +26,8 @@ public:
 	int32 Frames = 0, Bones = 0;
 	TArray<FTransform> Keys;  // (Frames + 1) x Bones, bone space
 	TArray<FNotify> Notifies;
+	float Speed = 0.f;     // cm/s the clip was made for, at scale 1
+	bool bGait = false;    // walking, running, sneaking: one leg after the other, starting with the same one
 };
 
 // A skinned mesh posed by UAshClip.
@@ -39,6 +42,13 @@ public:
 	float Rate = 1.f;  // playing speed, until the next Play
 	bool bSilent = false;  // no footstep or other sounds from the clip's keys
 	float GetTime() const { return Time; }
+	// A person: looks about, sets their feet on the ground, walks on under a blow (AshPoseLayers.h).
+	bool bPerson = false;
+	UPROPERTY() TObjectPtr<UAshClip> Gait;  // for the legs of one who moves while another clip plays
+	float LookYaw() const { return Yaw; }   // degrees right of ahead (tests)
+	float LegWeight() const { return Under; }
+	float FootLift(int32 Side) const { return Lift[Side]; }
+	virtual void SetSkinnedAssetAndUpdate(USkinnedAsset* NewMesh, bool bReinitPose = true) override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
@@ -49,8 +59,21 @@ private:
 	bool bLooping = true;
 	// The pose shown when the clip changed, blended out over Fade seconds so clips do not snap.
 	double NextCry = 0.0;  // platform seconds: idle moans are spaced out
-	TArray<FTransform> FadeFrom;
-	float Fade = 0.f;
+	TArray<FTransform> FadeFrom, Base, Stride;  // Base: the clips alone, before anything is laid over them
+	float Fade = 0.f, FadeLong = 0.2f;
+	UPROPERTY() TObjectPtr<UAshClip> Old;  // the clip before, still running while it fades out
+	float OldTime = 0.f, OldRate = 1.f;
+	static void Sample(const UAshClip& Clip, float At, TArray<FTransform>& Out);
+	bool IsSeen() const;
+	void Live(float DeltaTime);
+	FAshPoseLayers Layers;
+	float IdleRate = 1.f;
+	float Yaw = 0.f, Pitch = 0.f, Attention = 0.f;
+	bool bAttends = true;
+	FVector WasAt = FVector::ZeroVector;
+	float Pace = 0.f, Under = 0.f, StrideTime = 0.f;
+	float Lift[2] = {0.f, 0.f}, Ground = 0.f;
+	FVector Slope[2] = {FVector::UpVector, FVector::UpVector};
 };
 
 namespace AshAnim

@@ -104,16 +104,17 @@ void UAshAssetSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	// data cache (docs/architecture.md §3).
 	if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("p.BodySetupSkipDDCThreshold"))) V->Set(MAX_int32, ECVF_SetByCode);
 	Collection.InitializeDependency<UAshDataSubsystem>();
-	// Our own masters (no original data): -run=AshImport -Masters writes them; they are committed.
+	// Our own masters (no original data): -run=AshMaterials writes them; they are committed.
 	MasterOpaque = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshMeshOpaque.M_AshMeshOpaque"));
 	MasterMasked = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshMeshMasked.M_AshMeshMasked"));
 	MasterFoliage = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshFoliage.M_AshFoliage"));
 	MasterTranslucent = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshMeshTranslucent.M_AshMeshTranslucent"));
 	MasterFlame = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshFlame.M_AshFlame"));
+	MasterBlaze = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshBlaze.M_AshBlaze"));
 	MasterSmoke = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshSmoke.M_AshSmoke"));
 	MasterTerrain = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshTerrain.M_AshTerrain"));
 	if (!MasterOpaque || !MasterMasked || !MasterFoliage || !MasterTranslucent || !MasterTerrain || !MasterFlame || !MasterSmoke)
-		UE_LOG(LogAshAssets, Error, TEXT("Master materials missing in /Game/Ashlands/Materials: run -run=AshImport -Masters"));
+		UE_LOG(LogAshAssets, Error, TEXT("Master materials missing in /Game/Ashlands/Materials: run -run=AshMaterials"));
 	OpenPacks();
 	WorldReadyHandle = FWorldDelegates::OnWorldInitializedActors.AddUObject(this, &UAshAssetSubsystem::OnWorldReady);
 }
@@ -302,7 +303,7 @@ UMaterialInterface* UAshAssetSubsystem::Material(const ash::nif::MeshMaterial& M
 const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPath, bool bAttached)
 {
 	const FString Key = AssetsFromUtf8(ash::vfs::FileSystem::normalize("meshes/" + ModelPath));
-	const FString PlainKey = Key + (bAttached ? TEXT("|attached") : TEXT("")) + (bSmooth ? TEXT("|smooth") : TEXT(""));
+	const FString PlainKey = Key + (bAttached ? TEXT("|attached") : TEXT("")) + (bSmooth ? TEXT("|smooth") : TEXT("")) + (bRealFire ? TEXT("") : TEXT("|flatfire"));
 	const FAshRuntimeMesh* Plain = Meshes.Find(PlainKey);
 	const bool bPacked = bPacksOn && HasPacks() && (!Plain || Plain->bPackable);
 	const FString CacheKey = bPacked ? PlainKey + TEXT("|pack") : PlainKey;
@@ -408,14 +409,84 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 }
 
 
+// Burning gas, as told by its picture. Sparks, glows and spells keep their squares.
+bool UAshAssetSubsystem::IsBlaze(const ash::nif::ParticleSystem& P) const
+{
+	const std::string Picture = ash::esm::toLowerAscii(P.material.baseTexture);
+	return bRealFire && MasterBlaze && P.adds && Picture.find("firealpha") != std::string::npos && Picture.find("vfx_") == std::string::npos && std::cos(P.tilt) > 0.7f
+		&& (P.emitter.applyRotation({0.f, 0.f, 1.f})[2] > 0.7f);
+}
+
+// A box around the flame; its corners know where they are in it, and the material does the rest.
+void UAshAssetSubsystem::AppendBlaze(FMeshDescription& Into, const ash::nif::ParticleSystem& P, FName Slot, FBox3f& Reach)
+{
+	FStaticMeshAttributes Attr(Into);
+	const FPolygonGroupID Group = Into.CreatePolygonGroup();
+	Attr.GetPolygonGroupMaterialSlotNames()[Group] = Slot;
+	// As far as its particles would rise and spread before they have shrunk away.
+	const float Size = P.size * kUnitScale, Rise = P.speed * P.life * kUnitScale;
+	const float Radius = Size * 0.8f + Rise * FMath::Tan(FMath::Min(P.tiltSpread, 0.6f)) * 0.3f + FMath::Max(P.box[0], P.box[1]) * 0.5f * kUnitScale;
+	const float Height = Rise * 0.6f + Size * 1.3f;
+	const FVector3f Foot = AshConvert::Position3f(P.emitter.translation[0], P.emitter.translation[1], P.emitter.translation[2], kUnitScale) - FVector3f(0, 0, Size * 0.55f);
+	FVertexID Corners[8];
+	FVector3f Offs[8];
+	for (int32 I = 0; I < 8; ++I)
+	{
+		Offs[I] = FVector3f((I & 1 ? 1.25f : -1.25f) * Radius, (I & 2 ? 1.25f : -1.25f) * Radius, I & 4 ? Height * 1.12f : -0.02f * Height);
+		Corners[I] = Into.CreateVertex();
+		Attr.GetVertexPositions()[Corners[I]] = Foot + Offs[I];
+	}
+	static const int32 Sides[6][4] = {{0, 1, 3, 2}, {4, 6, 7, 5}, {0, 4, 5, 1}, {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 5, 7, 3}};
+	for (const auto& S : Sides)
+	{
+		FVertexInstanceID V[4];
+		const FVector3f Out = FVector3f::CrossProduct(Offs[S[2]] - Offs[S[0]], Offs[S[1]] - Offs[S[0]]).GetSafeNormal();
+		for (int32 K = 0; K < 4; ++K)
+		{
+			V[K] = Into.CreateVertexInstance(Corners[S[K]]);
+			const FVector3f& Off = Offs[S[K]];
+			Attr.GetVertexInstanceNormals()[V[K]] = Out;
+			Attr.GetVertexInstanceTangents()[V[K]] = AshAnyTangent(Out);
+			Attr.GetVertexInstanceBinormalSigns()[V[K]] = 1.f;
+			Attr.GetVertexInstanceColors()[V[K]] = FVector4f(1, 1, 1, 1);
+			Attr.GetVertexInstanceUVs().Set(V[K], 0, FVector2f(Off.X, Off.Y));
+			Attr.GetVertexInstanceUVs().Set(V[K], 1, FVector2f(Off.Z, Radius));
+			Attr.GetVertexInstanceUVs().Set(V[K], 2, FVector2f(Height, 0.f));
+		}
+		Into.CreateTriangle(Group, TArray<FVertexInstanceID>{V[0], V[1], V[2]});
+		Into.CreateTriangle(Group, TArray<FVertexInstanceID>{V[0], V[2], V[3]});
+	}
+	const float Any = FMath::Max(Height * 1.12f, Radius * 1.8f);  // it stays upright when the lamp is tilted
+	Reach += FBox3f(Foot - FVector3f(Any), Foot + FVector3f(Any));
+}
+
 UMaterialInterface* UAshAssetSubsystem::ParticleMaterial(const ash::nif::ParticleSystem& P)
 {
+	if (IsBlaze(P))
+	{
+		UMaterialInstanceDynamic* Fire = UMaterialInstanceDynamic::Create(MasterBlaze, this);
+		Fire->SetScalarParameterValue(TEXT("Speed"), FMath::Max(12.f, P.speed * kUnitScale));
+		return Fire;
+	}
 	UMaterialInstanceDynamic* MI = UMaterialInstanceDynamic::Create(P.adds ? MasterFlame : MasterSmoke, this);
+	if (bRealFire)
+	{
+		const bool bSpark = P.adds && P.material.baseTexture.find("spark") != std::string::npos;
+		// Embers are small, bright and tossed about; smoke rolls.
+		if (bSpark)
+		{
+			MI->SetScalarParameterValue(TEXT("Smaller"), 0.55f);
+			MI->SetScalarParameterValue(TEXT("Stir"), P.size * kUnitScale * 0.45f);
+		}
+		else if (!P.adds) MI->SetScalarParameterValue(TEXT("Stir"), P.size * kUnitScale * 0.25f);
+		MI->SetScalarParameterValue(TEXT("Turning"), 1.f);
+		MI->SetScalarParameterValue(TEXT("Softness"), P.size * kUnitScale * (P.adds ? 0.3f : 0.8f));
+	}
 	if (UTexture2D* T = Texture(P.material.baseTexture)) MI->SetTextureParameterValue(TEXT("BaseTexture"), T);
 	MI->SetScalarParameterValue(TEXT("Size"), P.size * kUnitScale);
 	MI->SetScalarParameterValue(TEXT("Grow"), P.grow);
 	MI->SetScalarParameterValue(TEXT("Fade"), P.fade);
-	MI->SetScalarParameterValue(TEXT("Bright"), P.adds ? 0.4f : 0.6f);  // tuned by eye: a dozen flames lie over each other
+	MI->SetScalarParameterValue(TEXT("Bright"), P.adds ? (bRealFire && P.material.baseTexture.find("spark") != std::string::npos ? 5.f : 0.4f) : 0.6f);  // tuned by eye: a dozen flames lie over each other
 	const FVector3f Pull = AshConvert::Position3f(P.pull[0], P.pull[1], P.pull[2], kUnitScale);
 	MI->SetVectorParameterValue(TEXT("Pull"), FLinearColor(Pull.X, Pull.Y, Pull.Z, 0.f));
 	const TCHAR* Names[4] = {TEXT("C0"), TEXT("C1"), TEXT("C2"), TEXT("C3")};
@@ -496,7 +567,8 @@ UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::Mes
 			{
 				const FName Slot = Slots.Slot(ParticleMaterial(P));
 				FireSlots.Add(Slot);
-				AppendParticles(Into, P, Slot, Reach);
+				if (IsBlaze(P)) AppendBlaze(Into, P, Slot, Reach);
+				else AppendParticles(Into, P, Slot, Reach);
 			}
 	};
 	Fill(Desc, Parts);

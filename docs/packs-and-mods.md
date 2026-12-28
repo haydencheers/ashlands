@@ -113,6 +113,14 @@ offer: `opaque`, `masked`, `translucent`, `foliage`, `glow`. These names and the
   replaced textures but not a replaced mesh. No place in the options menu yet.
 
 
+### Collision of pack meshes: open
+Today `own` is read but not finished: it is ignored where the original has a collision shape of its own, and otherwise the mesh is
+not prepared as a solid. No pack uses it. Proposed, not decided by the owner:
+1. A pack may give a separate simple shape; the full mesh is never used as one.
+2. `own` only where the original shape visibly fails, listed model by model for the owner, and checked: every path point and door nearby stays clear.
+3. If a mod replaces the model file, the mod's shape wins (true today, because "original" means the file that wins in the load order).
+4. On loading, whoever stands in something solid is moved to the nearest free spot.
+
 ### The full list
 In the end a pack should be able to replace everything the player sees and hears, one item at a time. A game that meets a
 `kind` it does not know skips that entry and says so.

@@ -1,0 +1,37 @@
+# How people carry themselves (D88): our own additions, so the numbers are what we meant, not the original's.
+
+# Someone close by turns the head to the player before the body: standing aside of the way they face is enough.
+case: heads-turn-to-the-player
+tags: quick
+cell: Vivec, Arena Pit
+run PlaceAtPC "imperial guard" 1 200 0
+wait here imperial guard == 1 within 5
+# placed looking to one side: the player is a quarter turn away, and a neck does about two thirds of that
+expect facing imperial guard > 60
+wait looks imperial guard > 40 within 20
+
+# A fighter who follows while striking walks on under the blow, and stands still again after it.
+case: legs-walk-under-a-blow
+tags: quick
+cell: Vivec, Arena Pit
+run Player->SetHealth 2000
+run PlaceAtPC "imperial guard" 1 200 0
+wait here imperial guard == 1 within 5
+expect legs imperial guard == 0
+run @imperial guard: StartCombat Player
+do Ash.Move -1 0 8
+wait legs imperial guard > 0.9 within 15
+wait legs imperial guard == 0 within 15
+
+# On uneven ground each foot finds its own height; on the flat they are level.
+case: feet-find-the-ground
+tags: quick
+cell: outdoors
+wait box == 1 within 5
+answer 1
+wait menu == 0 within 3
+do Ash.Goto -12500 93600 500
+pause 2
+run PlaceAtPC "caius cosades" 1 150 0
+wait here caius cosades == 1 within 5
+wait foot caius cosades > 2 within 10

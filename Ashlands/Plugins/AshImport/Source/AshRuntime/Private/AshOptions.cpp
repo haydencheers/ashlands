@@ -87,6 +87,12 @@ void AshOptions::ToggleSmoothModels()
 	Write(TEXT("SmoothModels"), SmoothModels() ? 0.f : 1.f);
 	for (TObjectIterator<UAshAssetSubsystem> It; It; ++It) if (!It->IsTemplate() && It->GetGameInstance()) It->SetSmooth(SmoothModels());
 }
+bool AshOptions::RealFire() { return Read(TEXT("RealFire"), 1.f) > 0.f; }
+void AshOptions::ToggleRealFire()
+{
+	Write(TEXT("RealFire"), RealFire() ? 0.f : 1.f);
+	for (TObjectIterator<UAshAssetSubsystem> It; It; ++It) if (!It->IsTemplate() && It->GetGameInstance()) It->SetRealFire(RealFire());
+}
 void AshOptions::ToggleUnrealLight() { Write(TEXT("UnrealLight"), UnrealLight() ? 0.f : 1.f); AshLook::Refresh(); }
 void AshOptions::ToggleSubtitles() { Write(TEXT("Subtitles"), Subtitles() ? 0.f : 1.f); }
 void AshOptions::NextBrightness() { Cycle(TEXT("Brightness"), Brightness(), {1.8f, 2.f, 2.2f, 2.5f, 2.8f}); Apply(); }

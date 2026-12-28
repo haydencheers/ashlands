@@ -1,4 +1,9 @@
 #include "AshLook.h"
+#include "EngineUtils.h"
+#include "HAL/PlatformMemory.h"
+#include "RenderTimer.h"
+#include "RHI.h"
+#include "UObject/UObjectIterator.h"
 #include "AshOptions.h"
 
 #include "Components/DirectionalLightComponent.h"
@@ -145,7 +150,10 @@ static FAutoConsoleCommand GAshSpeedCommand(
 	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A) {
 		const double Until = FPlatformTime::Seconds() + (A.Num() > 0 ? FCString::Atod(*A[0]) : 3.0);
 		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
-			[Until, From = FPlatformTime::Seconds(), Name = A.Num() > 1 ? A[1] : FString(), Frames = 0, Gpu = 0.0, Last = FPlatformTime::Seconds(), Worst = 0.0, Over25 = 0, Over50 = 0, Over100 = 0](float) mutable {
+			[Until, From = FPlatformTime::Seconds(), Name = A.Num() > 1 ? A[1] : FString(), Frames = 0, Gpu = 0.0, Last = FPlatformTime::Seconds(), Worst = 0.0, Over25 = 0, Over50 = 0, Over100 = 0, Game = 0.0, Draw = 0.0, Rhi = 0.0](float) mutable {
+				Game += FPlatformTime::ToMilliseconds(GGameThreadTime);
+				Draw += FPlatformTime::ToMilliseconds(GRenderThreadTime);
+				Rhi += FPlatformTime::ToMilliseconds(GRHIThreadTime);
 				++Frames;
 				const double Took = FPlatformTime::Seconds() - Last;
 				Last += Took;
@@ -154,7 +162,72 @@ static FAutoConsoleCommand GAshSpeedCommand(
 				Gpu += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles());
 				const double Now = FPlatformTime::Seconds();
 				if (Now < Until) return true;
-				UE_LOG(LogAshLook, Display, TEXT("Speed %s: %.1f frames a second, graphics %.1f ms, longest frame %.0f ms, over 25/50/100 ms: %d/%d/%d"), *Name, Frames / (Now - From), Gpu / Frames, Worst * 1000.0, Over25, Over50, Over100);
+				UE_LOG(LogAshLook, Display, TEXT("Speed %s: %.1f frames a second, graphics %.1f ms, longest frame %.0f ms, over 25/50/100 ms: %d/%d/%d; game %.1f, drawing %.1f, handing over %.1f ms"),
+					*Name, Frames / (Now - From), Gpu / Frames, Worst * 1000.0, Over25, Over50, Over100, Game / Frames, Draw / Frames, Rhi / Frames);
 				return false;
 			}));
 	}));
+
+// Ash.Tally [name]: what is in the world and in memory, to see what piles up on a long walk (tests).
+static void LogTally(UWorld* W, const TCHAR* Name)
+{
+		if (!W) return;
+		TMap<FName, int32> Kinds, Awake;
+		int32 Actors = 0, Components = 0, Leftover = 0;
+		for (TActorIterator<AActor> It(W); It; ++It) ++Actors;
+		for (TObjectIterator<UActorComponent> It; It; ++It)
+		{
+			if (It->GetWorld() != W) { if (!It->IsTemplate()) ++Leftover; continue; }
+			++Components;
+			++Kinds.FindOrAdd(It->GetClass()->GetFName());
+			if (It->IsComponentTickEnabled() && It->IsRegistered()) ++Awake.FindOrAdd(It->GetClass()->GetFName());
+		}
+		const auto Top = [](TMap<FName, int32>& M) {
+			M.ValueSort([](int32 L, int32 R) { return L > R; });
+			FString S;
+			int32 N = 0;
+			for (const auto& [K, V] : M) if (++N <= 9) S += FString::Printf(TEXT(" %s %d"), *K.ToString(), V);
+			return S;
+		};
+		const FPlatformMemoryStats Mem = FPlatformMemory::GetStats();
+		UE_LOG(LogAshLook, Display, TEXT("Tally %s: %d actors, %d components, %d of no world, %d objects, %llu MB; components:%s; awake:%s"), Name, Actors, Components, Leftover,
+			GUObjectArray.GetObjectArrayNumMinusAvailable(), Mem.UsedPhysical >> 20, *Top(Kinds), *Top(Awake));
+}
+
+static FAutoConsoleCommandWithWorldAndArgs GAshTallyCommand(
+	TEXT("Ash.Tally"), TEXT("Ash.Tally [name]: log how many things of each kind are in the world, and the memory in use"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) { LogTally(W, A.Num() ? *A[0] : TEXT("")); }));
+
+static TAutoConsoleVariable<float> CVarAshSlow(TEXT("Ash.Slow"), 45.f, TEXT("Below this many frames a second for three seconds, the log says what the game was doing"));
+
+// A slowdown that only comes on a long play is caught where it happens.
+void AshLook::WatchPace(UWorld* W, const FString& Where)
+{
+	static double From = 0.0, Said = -1000.0, Before = 0.0;
+	static int32 Frames = 0;
+	static double Game = 0.0, Draw = 0.0, Rhi = 0.0, Gpu = 0.0, Worst = 0.0;
+	if (!W || !FApp::CanEverRender() || W->IsPaused()) { From = 0.0; return; }
+	const double Now = FPlatformTime::Seconds();
+	const double Last = Now - Before;
+	Before = Now;
+	// Loading, or the window was left: that says nothing about the pace.
+	if (From == 0.0 || Last > 0.5) { From = Now; Frames = 0; Game = Draw = Rhi = Gpu = Worst = 0.0; return; }
+	++Frames;
+	Game += FPlatformTime::ToMilliseconds(GGameThreadTime);
+	Draw += FPlatformTime::ToMilliseconds(GRenderThreadTime);
+	Rhi += FPlatformTime::ToMilliseconds(GRHIThreadTime);
+	Gpu += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles());
+	Worst = FMath::Max(Worst, Last);
+	if (Now - From < 3.0) return;
+	const double Rate = Frames / (Now - From);
+	if (Rate < CVarAshSlow.GetValueOnGameThread() && Now - Said > 30.0)
+	{
+		Said = Now;
+		UE_LOG(LogAshLook, Warning, TEXT("Slow: %.1f frames a second at %s; game %.1f, drawing %.1f, handing over %.1f, graphics %.1f ms, longest frame %.0f ms"),
+			Rate, *Where, Game / Frames, Draw / Frames, Rhi / Frames, Gpu / Frames, Worst * 1000.0);
+		LogTally(W, TEXT("while slow"));
+	}
+	From = Now;
+	Frames = 0;
+	Game = Draw = Rhi = Gpu = Worst = 0.0;
+}

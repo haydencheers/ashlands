@@ -334,7 +334,10 @@ void UAshCombatComponent::Face(const FVector& Where, float DeltaTime, float Rate
 	const float Want = float(To.Rotation().Yaw) + ForwardYawOffset;
 	const float Yaw = float(Owner->GetActorRotation().Yaw);
 	const float Delta = FMath::FindDeltaAngleDegrees(Yaw, Want);
-	Owner->SetActorRotation(FRotator(0.f, Yaw + FMath::Clamp(Delta, -Rate * DeltaTime, Rate * DeltaTime), 0.f));
+	// The turn gathers and slows instead of starting and stopping dead.
+	Turning = FMath::FInterpConstantTo(Turning, FMath::Clamp(Delta * 9.f, -Rate, Rate), DeltaTime, Rate * 6.f);
+	const float Step = FMath::Clamp(Turning * DeltaTime, -FMath::Abs(Delta), FMath::Abs(Delta));
+	Owner->SetActorRotation(FRotator(0.f, Yaw + Step, 0.f));
 }
 
 float UAshCombatComponent::Reach() const
@@ -371,6 +374,7 @@ void UAshCombatComponent::StartCombat(AActor* Who)
 		SetWanderActive(false);
 		ShowWeapon();
 		SetPace();
+		if (UAshPoseComponent* Pose = Cast<UAshPoseComponent>(Mesh)) Pose->Gait = Cast<UAshClip>(MoveClip());
 		UE_LOG(LogAshCombat, Display, TEXT("%s runs at %.0f cm/s"), *GetOwner()->GetActorNameOrLabel(), Pace);
 		State = EState::Chase;
 		const AActor* Owner = GetOwner();
@@ -728,15 +732,26 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	else Play(IdleClip(), true);
 }
 
+int32 UAshCombatComponent::Grip()
+{
+	const ash::esm::WorldDatabase* D = CombatDb(this);
+	const ash::esm::BaseObject* W = D && !WeaponId().IsEmpty() ? D->findItem(TCHAR_TO_UTF8(*Weapon)) : nullptr;
+	if (!W || !W->weapon) return 0;
+	const int32 Type = int32(W->weapon->type);
+	return Type == 5 || Type == 6 ? 3 : Type == 2 || Type == 4 || Type == 8 ? 2 : 1;
+}
+
 UObject* UAshCombatComponent::IdleClip()
 {
+	if (!bCreature && ArmedIdles.IsValidIndex(Grip()) && ArmedIdles[Grip()]) return ArmedIdles[Grip()];
 	if (UObject* Armed = bCreature ? nullptr : (WeaponId().IsEmpty() ? IdleHandToHand.Get() : IdleOneHand.Get())) return Armed;
 	const UAshWanderComponent* Wc = GetOwner()->FindComponentByClass<UAshWanderComponent>();
 	return Wc ? Wc->Idle.Get() : Peaceful.Get();
 }
 
-UObject* UAshCombatComponent::MoveClip() const
+UObject* UAshCombatComponent::MoveClip()
 {
+	if (!bCreature && ArmedRuns.IsValidIndex(Grip()) && ArmedRuns[Grip()]) return ArmedRuns[Grip()];
 	const UAshWanderComponent* Wc = GetOwner()->FindComponentByClass<UAshWanderComponent>();
 	return Run ? Run.Get() : (Wc ? Wc->Walk.Get() : nullptr);
 }
@@ -788,6 +803,12 @@ bool UAshCombatComponent::Approach(const AActor* T, float DeltaTime)
 	const float Dist = float(FVector::Dist2D(At, Loc));
 	const FVector Steer = Path.Next(Owner, At, T, DeltaTime);
 	const float Speed = Pace;
+	// Into a run over a few steps.
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now - WentAt > 0.25) Going = 0.35f;
+	WentAt = Now;
+	Going = FMath::FInterpConstantTo(Going, 1.f, DeltaTime, 2.5f);
+	if (UAshPoseComponent* Pose = Cast<UAshPoseComponent>(Mesh); Pose && Playing && Playing == MoveClip()) Pose->Rate = FMath::Max(0.45f, PaceRate * Going);
 	if (bFlies || bSwims)
 	{
 		// Straight at it while in sight, else by the way round; the body level with the target's chest.
@@ -800,7 +821,7 @@ bool UAshCombatComponent::Approach(const AActor* T, float DeltaTime)
 	const float Ahead = float(Dir.Size());
 	if (Ahead < 1.f) return false;
 	Dir /= Ahead;
-	const float Stride = FMath::Min(Speed * DeltaTime, Path.IsDirect() ? FMath::Max(0.f, Dist - Reach() * 0.8f) : Ahead);
+	const float Stride = FMath::Min(Speed * Going * DeltaTime, Path.IsDirect() ? FMath::Max(0.f, Dist - Reach() * 0.8f) : Ahead);
 	if (!bFootMeasured) { if (const TOptional<float> G0 = GroundBelow(Loc)) { FootOffset = float(Loc.Z) - *G0; bFootMeasured = true; } }
 	float Ground = float(Loc.Z) - FootOffset;
 	// The height lags behind on stairs: judge steps from the floor itself.

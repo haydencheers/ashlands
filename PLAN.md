@@ -303,7 +303,8 @@ New features of ours, planned as pieces of their own and no longer kept as defec
 
 | Item | What | Needs first |
 |---|---|---|
-| Grass and clutter (was D25) | Ground plants by region and land texture, thinned out with distance | New art that may be distributed (art project); a way for packs to bring grass |
+| Grass, clutter and embellishments (was D25) | Ground plants and small things by region and land texture, thinned out with distance. **Belongs to the reimagined art project** (the owner, 28 Dec), which decides what grows where | A way for packs to add scattered things, which the engine side builds; its format is to be agreed first |
+| More enemies, more townspeople ([specification](docs/plugin-lively-world.md)) | A livelier world, as **a plugin of its own**: it changes how the game plays, not how it looks, so it is switched on and off apart from the art | To settle: what a plugin of ours may contain (our own data, never the original's); a limit on how many are awake at once; quest places and scripts that count people left alone |
 | More critters (was D24) | Harmless creatures and insects by region, time and weather | New models or the game's own small creatures; a limit on their number |
 | Mounts (was D80) | Riding a guar, kagouti or kwama; no horses | A seat and riding clips; how it fits with silt striders and boats |
 | Hanging signs that swing (was D44) | All hanging signs move a little in the wind. Signs the game's scripts turn already do | A rule that finds every such sign |

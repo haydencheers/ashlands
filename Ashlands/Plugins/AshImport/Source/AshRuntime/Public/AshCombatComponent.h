@@ -48,6 +48,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UObject> IdleOneHand;
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UObject> IdleHandToHand;
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UObject> IdleTwoHand;
+	// People by what they hold: bare hands, one hand, two hands close, two hands wide.
+	UPROPERTY() TArray<TObjectPtr<UObject>> ArmedRuns;
+	UPROPERTY() TArray<TObjectPtr<UObject>> ArmedIdles;
+	int32 Grip();
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") bool bCreature = false;
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") float ForwardYawOffset = 90.f;  // as the wander component
 	// Creatures that fly, or swim and cannot walk, move freely instead of following the ground.
@@ -148,10 +152,13 @@ private:
 	// One step towards the target; false if held where it is.
 	bool Approach(const AActor* T, float DeltaTime);
 	bool MoveFree(const FVector& Goal, float Speed, float DeltaTime);
-	UObject* MoveClip() const;
+	UObject* MoveClip();
 	UObject* IdleClip();
 	FVector Heading = FVector::ZeroVector;  // of a flyer or swimmer
 	void SetPace();
+	float Turning = 0.f;      // degrees a second just now
+	float Going = 0.f;        // share of the full pace just now
+	double WentAt = 0.0;
 	float Pace = 0.f, PaceRate = 1.f;  // cm/s when fighting, and how fast the run clip plays to match
 	FString Casting;        // the spell being cast (id)
 	float CastIn = 1.f;     // s until another spell may be tried

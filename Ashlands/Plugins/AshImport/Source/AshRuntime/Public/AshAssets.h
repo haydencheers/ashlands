@@ -106,6 +106,8 @@ public:
 	bool HasPacks() const;
 	bool PacksOn() const { return bPacksOn; }
 	void SetPacks(bool bOn);
+	// Fire with depth, or the original's flat pictures of it.
+	void SetRealFire(bool bOn);
 	// While the camera is under water its surface is looked through, not into (D68).
 	void LookFromUnderWater(bool bUnder);
 	// The originals' models rounded when they are loaded (ash/nif/Smooth.h; docs/architecture.md), or as they are.
@@ -131,6 +133,9 @@ private:
 	bool IsHardAlpha(const FString& ResolvedPath);
 	// Fire and smoke of the model being built (ash/nif/Particles.h), as squares the material moves.
 	const std::vector<ash::nif::ParticleSystem>* Particles = nullptr;
+	void AppendBlaze(struct FMeshDescription& Into, const ash::nif::ParticleSystem& P, FName Slot, FBox3f& Reach);
+	bool bRealFire = true;
+	bool IsBlaze(const ash::nif::ParticleSystem& P) const;
 	void AppendParticles(struct FMeshDescription& Into, const ash::nif::ParticleSystem& P, FName Slot, FBox3f& Reach);
 	UMaterialInterface* ParticleMaterial(const ash::nif::ParticleSystem& P);
 	UStaticMesh* BuildMesh(const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision, bool bNoCollision, bool bPack = false,
@@ -182,6 +187,7 @@ private:
 	UPROPERTY() TObjectPtr<UMaterial> MasterPackFoliage;
 	UPROPERTY() TObjectPtr<UMaterial> MasterFlame;
 	UPROPERTY() TObjectPtr<UMaterial> MasterSmoke;
+	UPROPERTY() TObjectPtr<UMaterial> MasterBlaze;
 	UPROPERTY() TObjectPtr<UMaterial> MasterPackTranslucent;
 	UPROPERTY() TObjectPtr<UMaterial> MasterPackTerrain;
 	TMap<UStaticMesh*, TPair<std::string, bool>> MeshSource;  // the model each built mesh came from

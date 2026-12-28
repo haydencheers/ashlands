@@ -329,6 +329,8 @@ void AAshSky::UpdatePrecipitation(float DeltaTime)
 		Precip->SetMaterial(0, PrecipMaterial);
 		Precip->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Precip->SetCastShadow(false);
+		Precip->SetVisibleInRayTracing(false);
+		Precip->SetAffectDistanceFieldLighting(false);
 		Precip->SetMobility(EComponentMobility::Movable);
 		Precip->SetUsingAbsoluteLocation(true);
 		Precip->SetupAttachment(RootComponent);
@@ -407,6 +409,8 @@ void AAshSky::Tick(float DeltaTime)
 		LastClockHour = Hour;
 		UpdateWeather(DeltaTime, Hours);
 		UpdatePrecipitation(DeltaTime);
+		if (const APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
+			AshLook::WatchPace(GetWorld(), FString::Printf(TEXT("%s, weather %d, hour %.1f, %d drops"), *PC->PlayerCameraManager->GetCameraLocation().ToCompactString(), Current, Hour, DropPos.Num()));
 	}
 	Apply(Hour);
 }

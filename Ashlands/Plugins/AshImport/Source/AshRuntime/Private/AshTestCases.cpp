@@ -545,6 +545,18 @@ private:
 			const UAshReferenceComponent* R = Ref(Rest);
 			return R ? N(FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(R->GetOwner()->GetActorUpVector().Z, -1.0, 1.0)))) : No(TEXT("no ") + Rest + TEXT(" here"));
 		}
+		if (Head == TEXT("looks") || Head == TEXT("legs") || Head == TEXT("foot") || Head == TEXT("facing"))
+		{
+			// Of a person: how far the head is turned (degrees), how much the legs go their own way (0-1), how uneven the ground
+			// under the two feet is taken to be (cm), and how far off the player is from straight ahead of the body (degrees).
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshPoseComponent* Pose = R ? R->GetOwner()->FindComponentByClass<UAshPoseComponent>() : nullptr;
+			if (!Pose) return No(TEXT("no ") + Rest);
+			if (Head == TEXT("looks")) return N(Pose->LookYaw());
+			if (Head == TEXT("legs")) return N(Pose->LegWeight());
+			if (Head == TEXT("foot")) return N(FMath::Abs(Pose->FootLift(0) - Pose->FootLift(1)));
+			return N(FMath::Abs(FMath::FindDeltaAngleDegrees(float(R->GetOwner()->GetActorRotation().Yaw) - 90.f, float((P->GetActorLocation() - R->GetOwner()->GetActorLocation()).Rotation().Yaw))));
+		}
 		if (Head == TEXT("door-open") || Head == TEXT("lock"))
 		{
 			const UAshReferenceComponent* R = Ref(Rest);

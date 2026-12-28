@@ -66,3 +66,17 @@ wait lock #56718 == 0 within 2
 press E
 wait door-open #56718 == 1 within 3
 expect item key_hasphat_antabolis == 1
+
+# Below deck the ceiling is low: arriving (2 474 -145 in the data) is under it, on the floor.
+case: arriving-below-deck
+tags: quick
+cell: Grytewake, Upper Level
+place 109 590 63
+pause 0.5
+face #299286
+press E
+travelled
+expect cell == Grytewake, Lower Level
+expect away 2 474 < 60
+wait on-ground == 1 within 3
+expect z < -60

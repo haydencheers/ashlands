@@ -180,10 +180,10 @@ void WorldDatabase::mergeCell(Cell&& cell, uint16_t fileIndex) {
     for (CellRef& ref : incoming) {
         auto hit = m.sourceFiles.size() > 1 ? byNum.find(ref.refNum & 0xffffffu) : byNum.end();
         if (hit != byNum.end()) {
-            m.refs[hit->second] = {std::move(ref), fileIndex};
+            m.refs[hit->second] = {std::move(ref), fileIndex, m.refs[hit->second].order};
         } else {
             byNum[ref.refNum & 0xffffffu] = m.refs.size();
-            m.refs.push_back({std::move(ref), fileIndex});
+            m.refs.push_back({std::move(ref), fileIndex, placed_++});
         }
     }
 }

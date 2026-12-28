@@ -69,6 +69,9 @@ public:
 	// Script-visible state.
 	TMap<FString, int32> Journal;         // quest id (lower case) -> index
 	bool bRunScripts = true;               // Ash.Scripts off stops every script (tests)
+	// A game that begins after the opening: what the data's Main script would have started during it.
+	void StartAfterOpening();
+	void RunOnce(const char* Id);  // a script from top to bottom, now, with no reference of its own (lower case)
 
 	// Shared with the dialogue (AshDialogue.h).
 	const ash::esm::WorldDatabase* World() const { return Db.get(); }

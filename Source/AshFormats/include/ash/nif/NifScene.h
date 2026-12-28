@@ -68,10 +68,10 @@ struct MeshPart {
 
 struct ExtractOptions {
     MatrixConvention convention = MatrixConvention::AsStored;  // verified, spec §8
-    bool bakeTransforms = true;   // apply toRoot to positions/normals (skinned parts are never baked)
+    bool bakeTransforms = true;   // apply toRoot to positions/normals (skinned parts only for placed objects)
     bool includeCollision = true;
     bool includeHidden = false;
-    bool ignoreRootNodeTransform = false;  // placed objects: the reference's transform replaces a NiNode root's (spec §9)
+    bool ignoreRootNodeTransform = false;  // placed objects: the reference's transform replaces a NiNode root's (spec §9), and skins stand in the stored pose
 };
 
 // Walks the scene from the file's roots and returns every NiTriShape as a mesh part.

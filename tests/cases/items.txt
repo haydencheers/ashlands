@@ -62,3 +62,39 @@ do Ash.DropItem iron longsword
 expect item iron longsword == 0
 expect worn iron longsword == 0
 expect weapon != iron longsword
+
+# The inventory with a controller: kinds on the bumpers, A wears, RT puts what is worn beside the marked thing.
+case: inventory-by-controller
+tags: quick
+cell: Seyda Neen, Fargoth's House
+run Player->AddItem "iron longsword" 1
+run Player->AddItem "steel longsword" 1
+run Player->AddItem "iron_cuirass" 1
+do Ash.UseItem iron longsword
+do Ash.Inventory
+expect bag kind == all
+do Ash.Pad Gamepad_RightShoulder
+expect bag kind == weapons
+expect bag rows == 2
+expect bag marked == iron longsword
+expect bag comparing == 0
+do Ash.Pad Gamepad_DPad_Down
+wait bag marked == steel longsword within 3
+expect bag comparing == 1
+expect gain slash: steel longsword == 2
+expect gain chop: steel longsword == 1
+do Ash.Pad Gamepad_RightTrigger
+expect bag comparing == 0
+do Ash.Pad Gamepad_RightTrigger
+expect bag comparing == 1
+# the most power first
+do Ash.Pad Gamepad_RightThumbstick
+expect bag row 1 == steel longsword
+do Ash.Pad Gamepad_FaceButton_Bottom
+expect weapon == steel longsword
+expect bag comparing == 0
+do Ash.Pad Gamepad_LeftShoulder
+do Ash.Pad Gamepad_LeftShoulder
+expect bag kind != weapons
+do Ash.Pad Gamepad_FaceButton_Right
+expect inventory-open == 0

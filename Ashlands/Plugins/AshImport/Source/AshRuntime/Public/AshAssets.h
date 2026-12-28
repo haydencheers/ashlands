@@ -75,6 +75,7 @@ public:
 
 	// A texture as the data names it (spec/vfs.md §4). Null if it does not exist or cannot be decoded.
 	UTexture2D* Texture(const std::string& NameAsReferenced);
+	UTexture2D* Icon(const std::string& NameAsReferenced);  // an item's picture
 	// A material for a NIF shape: a dynamic instance of our own mesh masters (/Game/Ashlands/Materials).
 	// bPack: an art pack's surface instead, where one replaces the texture (not for people and creatures yet).
 	UMaterialInterface* Material(const ash::nif::MeshMaterial& M, bool bPack = false);
@@ -113,6 +114,7 @@ public:
 	const FStats& GetStats() const { return Stats; }
 
 private:
+	UTexture2D* Picture(const std::string& Resolved, const std::string& NameAsReferenced);
 	TMap<FString, TSharedPtr<const FAshPcm, ESPMode::ThreadSafe>> SoundData;  // decoded files, by virtual path
 	UPROPERTY() TMap<FString, TObjectPtr<UAshSoundWave>> SoundWaves;
 	UPROPERTY() TObjectPtr<USoundAttenuation> SoundFalloff;

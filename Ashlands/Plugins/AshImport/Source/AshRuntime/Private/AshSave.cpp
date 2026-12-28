@@ -701,6 +701,7 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 
 	UAshInventorySubsystem& Inv = *GI->GetSubsystem<UAshInventorySubsystem>();
 	LoadStacks(Inv.Player, D.Items);
+	Inv.KnowAll();
 	Inv.Holders.Reset();
 	for (const auto& [Key, Stacks] : D.Holders) LoadStacks(Inv.Holders.Add(Key), Stacks);
 	Inv.Equipped = D.Equipped;

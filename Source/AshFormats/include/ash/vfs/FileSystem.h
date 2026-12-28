@@ -104,11 +104,14 @@ public:
     bool read(std::string_view path, std::vector<uint8_t>& out, std::string& err, bool originalOnly = false) const;
     // spec/vfs.md §4. Returns the virtual path ("textures/....dds"), or "" if none exists.
     std::string resolveTexture(std::string_view name, bool originalOnly = false) const;
+    // The same for an item's picture (ITEX), below "icons/".
+    std::string resolveIcon(std::string_view name, bool originalOnly = false) const;
 
     size_t layerCount() const { return layers_.size(); }
     const Layer& layer(size_t i) const { return *layers_[i]; }
 
 private:
+    std::string resolvePicture(const std::string& folder, std::string_view name, bool originalOnly) const;
     std::vector<std::unique_ptr<Layer>> layers_;
 };
 

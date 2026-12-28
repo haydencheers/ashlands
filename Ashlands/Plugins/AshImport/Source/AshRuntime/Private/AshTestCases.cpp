@@ -12,6 +12,7 @@
 #include "AshDialogue.h"
 #include "AshDoors.h"
 #include "AshInventory.h"
+#include "AshBag.h"
 #include "AshListWindow.h"
 #include "AshMagic.h"
 #include "AshMessages.h"
@@ -325,6 +326,29 @@ private:
 		}
 		if (Head == TEXT("inventory-open")) return N(Inv->IsWindowOpen() ? 1 : 0);
 		if (Head == TEXT("focus")) return Yes(Inv->Focused());
+		if (Head == TEXT("bag"))  // the open inventory: bag marked, bag kind, bag comparing, bag rows, bag their-rows, bag row <n>
+		{
+			const TSharedPtr<SAshBagWindow> Bag = Inv->Bag();
+			if (!Bag) return No(TEXT("the inventory is not open"));
+			if (Low == TEXT("marked")) return Yes(Bag->Marked());
+			if (Low == TEXT("kind")) return Yes(FString(AshBag::Name(Bag->Kind())).ToLower());
+			if (Low == TEXT("comparing")) return N(Bag->Comparing() ? 1 : 0);
+			if (Low == TEXT("rows")) return N(Bag->Shown(true).Num());
+			if (Low == TEXT("their-rows")) return N(Bag->Shown(false).Num());
+			if (Low.StartsWith(TEXT("row "))) { const TArray<FString> Ids = Bag->Shown(true); const int32 I = FCString::Atoi(*Low.Mid(4)) - 1; return Ids.IsValidIndex(I) ? Yes(Ids[I]) : No(TEXT("no such row")); }
+			return No(TEXT("unknown: bag ") + Rest);
+		}
+		if (Head == TEXT("gain"))  // gain <label>: <item>: what it adds to that line against the first thing in use there
+		{
+			FString What, Item;
+			if (!Rest.Split(TEXT(": "), &What, &Item)) return No(TEXT("gain <line>: <item>"));
+			const FAshItemFacts F = AshBag::Facts(World()->GetGameInstance(), Item.ToLower());
+			const TArray<FString> Others = AshBag::Rivals(World()->GetGameInstance(), Item.ToLower());
+			if (Others.IsEmpty()) return No(TEXT("nothing in use there"));
+			for (const FAshItemFacts::FLine& L : F.Lines)
+				if (L.Label.Equals(What, ESearchCase::IgnoreCase)) { float Difference = 0.f; AshBag::Gain(L, AshBag::Facts(World()->GetGameInstance(), Others[0]), Difference); return N(Difference); }
+			return No(TEXT("no such line"));
+		}
 
 		// Quests and talk.
 		if (Head == TEXT("journal"))

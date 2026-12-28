@@ -153,8 +153,18 @@ void UAshAssetSubsystem::ApplyWater(ULevel* Level)
 UTexture2D* UAshAssetSubsystem::Texture(const std::string& NameAsReferenced)
 {
 	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
-	if (!Data || !Data->IsOwned()) return nullptr;
-	const std::string Resolved = Data->Files().resolveTexture(NameAsReferenced);
+	return Data && Data->IsOwned() ? Picture(Data->Files().resolveTexture(NameAsReferenced), NameAsReferenced) : nullptr;
+}
+
+UTexture2D* UAshAssetSubsystem::Icon(const std::string& NameAsReferenced)
+{
+	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
+	return Data && Data->IsOwned() ? Picture(Data->Files().resolveIcon(NameAsReferenced), NameAsReferenced) : nullptr;
+}
+
+UTexture2D* UAshAssetSubsystem::Picture(const std::string& Resolved, const std::string& NameAsReferenced)
+{
+	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
 	const FString Key = AssetsFromUtf8(Resolved);
 	if (TObjectPtr<UTexture2D>* Found = Textures.Find(Key)) return *Found;
 	Textures.Add(Key, nullptr);

@@ -69,6 +69,7 @@ TEST(vfs_layers_priority_and_textures) {
     writeFile(base / "orig" / "Meshes" / "X" / "Door.NIF", "orig door");
     writeFile(base / "orig" / "Textures" / "TX_Wood.dds", "orig wood");
     writeFile(base / "orig" / "Textures" / "water" / "Water00.dds", "orig water");
+    writeFile(base / "orig" / "Icons" / "w" / "Tx_Sword.dds", "sword");
     writeFile(base / "orig" / "Top.esm", "not an asset");
     // A remaster layer replacing the door and the wood texture.
     writeFile(base / "remaster" / "meshes" / "x" / "door.nif", "new door");
@@ -92,6 +93,8 @@ TEST(vfs_layers_priority_and_textures) {
     CHECK(vfs.resolveTexture("water\\water00.tga") == "textures/water/water00.dds");
     CHECK(vfs.resolveTexture("other\\water00.tga") == "textures/water00.dds" || vfs.resolveTexture("other\\water00.tga").empty());
     CHECK(vfs.resolveTexture("nothing.tga").empty());
+    CHECK(vfs.resolveIcon("w\\Tx_Sword.tga") == "icons/w/tx_sword.dds");
+    CHECK(vfs.resolveIcon("tx_wood.tga").empty());  // a texture is no icon
 
     Hit hit;
     CHECK(vfs.find("meshes/x/door.nif", hit));

@@ -1,5 +1,7 @@
 #include "AshGamepad.h"
 #include "AshDialogue.h"
+#include "AshInventory.h"
+#include "AshBag.h"
 #include "AshMessages.h"
 #include "AshSheetWindow.h"
 
@@ -225,6 +227,10 @@ bool UAshGamepadSubsystem::MenuButton(const FKey& Key)
 {
 	if (!InMenu()) return false;
 	UAshMessageSubsystem* Messages = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>();
+	// The inventory has uses of its own for these.
+	const UAshInventorySubsystem* Things = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	if (Things && Things->Bag().IsValid() && Things->Bag()->HasAnyUserFocusOrFocusedDescendants()
+		&& (Key == EKeys::Gamepad_LeftShoulder || Key == EKeys::Gamepad_RightShoulder || (Key == EKeys::Gamepad_Special_Left && Things->BodyIsOpen()))) return false;
 	if (Key == EKeys::Escape || Key == EKeys::Gamepad_FaceButton_Right || Key == EKeys::Gamepad_Special_Right || Key == EKeys::Gamepad_Special_Left)
 	{
 		if (Guide) { ToggleGuide(); return true; }
@@ -309,11 +315,11 @@ void UAshGamepadSubsystem::ToggleGuide()
 		TEXT("Y: jump"), TEXT("RT: attack (hold to wind up)"), TEXT("LT: block"), TEXT("RB: cast the readied spell"), TEXT("LB: journal"),
 		TEXT("Left stick click: run or walk"), TEXT("Right stick click: sneak"), TEXT("D-pad: quick keys 1 to 4"), TEXT("View: map"), TEXT("Menu: pause and save"),
 		TEXT("# In menus"), TEXT("D-pad or left stick: move the highlight"), TEXT("A: select    B: back"), TEXT("X: take all, or take the book"), TEXT("Y: drop the highlighted item"),
-		TEXT("LB / RB: journal page"), TEXT("Right stick flick on a row: quick key (up 1, right 2, down 3, left 4)"), TEXT("Map: left stick moves, right stick turns, triggers zoom")};
+		TEXT("LB / RB: journal page, or kind of thing in the inventory"), TEXT("Inventory: RT compares, left stick click shows pictures, right stick click sorts"), TEXT("Right stick flick on a row: quick key (up 1, right 2, down 3, left 4)"), TEXT("Map: left stick moves, right stick turns, triggers zoom")};
 	const TArray<FString> Keys = {TEXT("# Keyboard and mouse"), TEXT("W A S D: move    Shift: run"), TEXT("Mouse: look"), TEXT("E: talk, open, take"),
 		TEXT("I or Tab: inventory    R: drop (Shift+R: the stack)"), TEXT("M: magic    N: map    J: journal"), TEXT("C: character    T: rest"), TEXT("F: draw or put away your weapon or spell"),
 		TEXT("Space: jump    Left Ctrl: sneak"), TEXT("Left mouse: attack (hold to wind up)"), TEXT("Right mouse: block"), TEXT("Q: cast the readied spell"),
-		TEXT("1 to 9: quick keys (press over a row to set one)"), TEXT("F5: quick save    F9: quick load"), TEXT("Escape: pause and save")};
+		TEXT("1 to 9: quick keys (press over a row to set one)"), TEXT("In the inventory, Q and F: kind of thing    X: compare    G: pictures    V: sort"), TEXT("F5: quick save    F9: quick load"), TEXT("Escape: pause and save")};
 	TSharedRef<SAshSheetWindow> W = SNew(SAshSheetWindow).Left(Pad).Right(Keys)
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UAshGamepadSubsystem::ToggleGuide));
 	Guide = W;

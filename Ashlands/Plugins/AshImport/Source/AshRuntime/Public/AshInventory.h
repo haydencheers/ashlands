@@ -10,7 +10,10 @@
 #include "AshInventory.generated.h"
 
 class UAshReferenceComponent;
-class SAshInventoryWindow;
+class SAshBagWindow;
+class AAshPortrait;
+class UTextureRenderTarget2D;
+struct FSlateBrush;
 namespace ash::esm { struct BaseObject; class WorldDatabase; }
 
 UCLASS()
@@ -72,6 +75,9 @@ public:
 	void ToggleInventory();
 	bool IsWindowOpen() const { return Window.IsValid() || BookWindow.IsValid(); }
 	void CloseWindow();
+	const TSharedPtr<SAshBagWindow>& Bag() const { return Window; }
+	bool BodyIsOpen() const { return Window.IsValid() && bBody; }
+	void KnowAll();  // nothing the player has is new
 	void Take(const FString& Id) { Move(true, Id); }  // one row of the open container
 	void TakeAll();  // everything from the open container to the player (Take All, E in the window)
 
@@ -99,12 +105,17 @@ private:
 	void Refresh();
 	void Refill(const UAshReferenceComponent* R);
 	void Move(bool bToPlayer, const FString& Id);
-	bool bPickpocket = false;
+	bool bPickpocket = false, bBody = false;
 	void Stolen(const FString& Id, int32 Count);  // report the theft
 
 	ash::items::Inventory Player;
 	TMap<FString, ash::items::Inventory> Holders;  // reference key -> contents (built on first use)
-	TSharedPtr<SAshInventoryWindow> Window;
+	TSharedPtr<SAshBagWindow> Window;
+	// The figure in the window, and its picture (kept: Slate may still show it for a frame after the window goes).
+	UPROPERTY() TObjectPtr<UTextureRenderTarget2D> PortraitPicture;
+	TSharedPtr<FSlateBrush> PortraitBrush;
+	TWeakObjectPtr<AAshPortrait> Portrait;
+	TSet<FString> Known;  // what the player had when the window last closed: the rest is new
 	TSharedPtr<class SAshBookWindow> BookWindow;
 	TWeakObjectPtr<UAshReferenceComponent> OpenBookRef;
 	void ShowModal(const TSharedRef<SWidget>& W);

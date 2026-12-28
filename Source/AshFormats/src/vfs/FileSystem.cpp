@@ -171,15 +171,18 @@ bool FileSystem::read(std::string_view path, std::vector<uint8_t>& out, std::str
     return h.layer->read(h.ref, out, err);
 }
 
-std::string FileSystem::resolveTexture(std::string_view name, bool originalOnly) const {
+std::string FileSystem::resolveTexture(std::string_view name, bool originalOnly) const { return resolvePicture("textures/", name, originalOnly); }
+std::string FileSystem::resolveIcon(std::string_view name, bool originalOnly) const { return resolvePicture("icons/", name, originalOnly); }
+
+std::string FileSystem::resolvePicture(const std::string& folder, std::string_view name, bool originalOnly) const {
     std::string n = normalize(name);
-    if (n.rfind("textures/", 0) == 0) n.erase(0, 9);
+    if (n.rfind(folder, 0) == 0) n.erase(0, folder.size());
     if (size_t dot = n.find_last_of('.'); dot != std::string::npos && n.find('/', dot) == std::string::npos) n.resize(dot);
     std::string stem = n;
     if (size_t slash = stem.find_last_of('/'); slash != std::string::npos) stem.erase(0, slash + 1);
     for (const std::string& base : {n, stem})
         for (const char* ext : {".dds", ".tga", ".bmp"}) {
-            std::string candidate = "textures/" + base + ext;
+            std::string candidate = folder + base + ext;
             if (exists(candidate, originalOnly)) return candidate;
         }
     return {};

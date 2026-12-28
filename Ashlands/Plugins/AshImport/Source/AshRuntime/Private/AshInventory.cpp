@@ -1,5 +1,7 @@
 #include "AshInventory.h"
 #include "AshActors.h"
+#include "AshBag.h"
+#include "AshPortrait.h"
 #include "AshCombatComponent.h"
 #include "ash/magic/Magic.h"
 #include "AshWerewolf.h"
@@ -26,6 +28,7 @@
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
@@ -232,14 +235,31 @@ void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 	OpenHolderName = R ? DisplayName(R->BaseId.ToString()) : FString();
 	if (R && OpenHolderName.IsEmpty()) OpenHolderName = TEXT("Container");
 	if (!GEngine || !GEngine->GameViewport) return;
-	TSharedRef<SAshInventoryWindow> W = SNew(SAshInventoryWindow)
+	const UAshCombatComponent* Fighter = R && R->GetOwner() ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+	bBody = Fighter && Fighter->IsDead();
+	if (!PortraitPicture && FApp::CanEverRender())
+	{
+		PortraitPicture = NewObject<UTextureRenderTarget2D>(this);
+		PortraitPicture->RenderTargetFormat = RTF_RGBA8;
+		PortraitPicture->TargetGamma = 2.2f;
+		PortraitPicture->ClearColor = FLinearColor::Black;
+		PortraitPicture->InitAutoFormat(AAshPortrait::Width, AAshPortrait::Height);
+		PortraitBrush = MakeShared<FSlateBrush>();
+		PortraitBrush->SetResourceObject(PortraitPicture);
+		PortraitBrush->ImageSize = FVector2D(AAshPortrait::Width / 2, AAshPortrait::Height / 2);
+	}
+	Portrait = R ? nullptr : AAshPortrait::Make(GetWorld(), PortraitPicture);
+	TSharedRef<SAshBagWindow> W = SNew(SAshBagWindow)
+		.Game(GetGameInstance())
+		.Portrait(Portrait.IsValid() ? PortraitBrush : nullptr)
+		.OnTurn(SAshBagWindow::FOnTurn::CreateLambda([this](float By) { if (Portrait.IsValid()) Portrait->Turn(By); }))
 		.ContainerName(OpenHolderName)
-		.OnDrop(SAshInventoryWindow::FOnDrop::CreateLambda([this](const FString& Id, bool bAll) { DropFromPlayer(Id, bAll); }))
-		.OnBind(SAshInventoryWindow::FOnBind::CreateLambda([this](int32 Number, const FString& Id) { AshQuickKeys::Bind(GetGameInstance(), Number, Id); }))
-		.OnTake(SAshInventoryWindow::FOnRow::CreateLambda([this](const FString& Id) { Move(true, Id); }))
-		.OnGive(SAshInventoryWindow::FOnRow::CreateLambda([this](const FString& Id) { if (OpenHolder.IsValid()) Move(false, Id); else { UseItem(Id); Refresh(); } }))
+		.OnDrop(SAshBagWindow::FOnDrop::CreateLambda([this](const FString& Id, bool bAll) { DropFromPlayer(Id, bAll); }))
+		.OnBind(SAshBagWindow::FOnBind::CreateLambda([this](int32 Number, const FString& Id) { AshQuickKeys::Bind(GetGameInstance(), Number, Id); }))
+		.OnTake(SAshBagWindow::FOnRow::CreateLambda([this](const FString& Id) { Move(true, Id); }))
+		.OnGive(SAshBagWindow::FOnRow::CreateLambda([this](const FString& Id) { if (OpenHolder.IsValid()) Move(false, Id); else { UseItem(Id); Refresh(); } }))
 		.OnTakeAll(FSimpleDelegate::CreateUObject(this, &UAshInventorySubsystem::TakeAll))
-		.Corpse(R && R->GetOwner() && R->GetOwner()->FindComponentByClass<UAshCombatComponent>() && R->GetOwner()->FindComponentByClass<UAshCombatComponent>()->IsDead())
+		.Corpse(bBody)
 		.OnDispose(FSimpleDelegate::CreateLambda([this]()
 		{
 			UAshReferenceComponent* Body = OpenHolder.Get();
@@ -278,6 +298,10 @@ void UAshInventorySubsystem::CloseWindow()
 		if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController()) { AshPad::Restore(PC->GetGameInstance()); }
 	if (Window.IsValid() && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Window.ToSharedRef());
 	const bool bWasOpen = Window.IsValid();
+	if (bWasOpen) KnowAll();
+	if (Portrait.IsValid()) Portrait->Destroy();
+	Portrait.Reset();
+	bBody = false;
 	Window.Reset();
 	OpenHolder.Reset();
 	if (bWasOpen)
@@ -357,51 +381,50 @@ void UAshInventorySubsystem::Move(bool bToPlayer, const FString& Id)
 	Refresh();
 }
 
+void UAshInventorySubsystem::KnowAll()
+{
+	Known.Reset();
+	for (const ash::items::ItemStack& S : Player.stacks()) Known.Add(InvFromUtf8(S.id));
+}
+
 void UAshInventorySubsystem::Refresh()
 {
 	if (!Window.IsValid()) return;
 	auto Rows = [this](const ash::items::Inventory& Inv)
 	{
-		TMap<FString, SAshInventoryWindow::FRow> ById;
+		TMap<FString, FAshBagRow> ById;
 		for (const ash::items::ItemStack& S : Inv.stacks())
 		{
 			const FString Id = InvFromUtf8(S.id);
-			SAshInventoryWindow::FRow& R = ById.FindOrAdd(Id);
+			FAshBagRow& R = ById.FindOrAdd(Id);
 			if (R.Id.IsEmpty())
 			{
-				R.Id = Id;
-				R.Name = DisplayName(Id);
-				if (const ash::esm::BaseObject* B = ItemRecord(Id))
+				R = AshBag::Row(GetGameInstance(), Id);
+				R.Condition = AshWear::Condition(GetGameInstance(), Id);
+				if (&Inv == &Player)
 				{
-					if (B->item) { R.Weight = B->item->weight; R.Value = B->item->value; }
-					else if (B->light) { R.Weight = B->light->weight; R.Value = B->light->value; }
+					R.bWorn = IsEquipped(Id) || (!Lit.IsEmpty() && Lit.Equals(Id, ESearchCase::IgnoreCase));
+					R.bNew = !Known.Contains(Id) && Id != TEXT("gold_001");
 				}
-				if (Id == TEXT("gold_001")) { R.Weight = 0; R.Value = 1; }
-				R.Tip = ItemTip(Id);
 			}
 			R.Count += S.count;
 		}
-		// The player's equipped items say so.
-		if (&Inv == &Player)
-			for (auto& [Id, Row] : ById)
-			{
-				if (const float C = AshWear::Condition(GetGameInstance(), Id); C < 1.f) Row.Name += FString::Printf(TEXT("  %d%%"), FMath::RoundToInt(100.f * C));
-				if (IsEquipped(Id)) Row.Name += TEXT("  (equipped)");
-			}
-		TArray<SAshInventoryWindow::FRow> Out;
+		TArray<FAshBagRow> Out;
 		ById.GenerateValueArray(Out);
-		Out.Sort([](const SAshInventoryWindow::FRow& A, const SAshInventoryWindow::FRow& B) { return A.Name < B.Name; });
 		return Out;
 	};
 	const ash::esm::WorldDatabase* D = Db();
-	const TArray<SAshInventoryWindow::FRow> Left = OpenHolder.IsValid() ? Rows(InventoryOf(OpenHolder.Get())) : TArray<SAshInventoryWindow::FRow>();
+	const TArray<FAshBagRow> Left = OpenHolder.IsValid() ? Rows(InventoryOf(OpenHolder.Get())) : TArray<FAshBagRow>();
 	// The same figures movement goes by: current Strength, and Burden and Feather on the load.
 	float Weight = D ? Player.totalWeight(*D) : 0.f;
 	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
 		Weight = FMath::Max(0.f, Weight + Mg->Total(ash::magic::fx::Burden) - Mg->Total(ash::magic::fx::Feather));
 	UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
 	const float Limit = Cb ? 5.f * Cb->PlayerStats().attributes[ash::character::Strength] : 0.f;
-	Window->SetRows(Left, Rows(Player), Player.gold(), Weight, Limit);
+	std::vector<std::string> Worn;
+	for (const FString& Id : EquippedArmor()) Worn.push_back(InvUtf8(Id));
+	const int32 Armour = D && Cb ? FMath::RoundToInt(ash::combat::armorRating(*D, Cb->PlayerStats(), Worn)) : 0;
+	Window->SetRows(Left, Rows(Player), Player.gold(), Weight, Limit, Armour);
 }
 
 // Ash.Inventory: open the player's inventory. Ash.Give <id> [count]: add items to the player. Ash.Open <id>: open

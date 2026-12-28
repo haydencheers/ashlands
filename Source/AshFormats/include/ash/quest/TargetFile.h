@@ -43,6 +43,7 @@ struct Step {
 struct Entry {
     std::vector<Step> steps;  // in order; none: nothing to point at
     bool finishes = false;    // the quest counts as complete once the steps are done
+    bool part = false;        // an end the journal marks is only that of a side errand, not of the quest it shares its title with
     std::string unsure;       // the author's doubt; for the checking tool
     std::string source;       // the file it came from
 };

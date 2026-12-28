@@ -18,6 +18,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Components/CapsuleComponent.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Pawn.h"
@@ -77,7 +78,19 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 				const FTransform There = FAshCellBuilder::DoorArrival(To);
 				Player->SetActorLocation(There.GetLocation(), false, nullptr, ETeleportType::TeleportPhysics);
 				// Arriving does not carry on the fall one left from.
-				if (ACharacter* Body = ::Cast<ACharacter>(Player)) Body->GetCharacterMovement()->StopMovementImmediately();
+				if (ACharacter* Body = ::Cast<ACharacter>(Player))
+				{
+					Body->GetCharacterMovement()->StopMovementImmediately();
+					// The point may hang over the floor, as in the opening: someone who stands still is not asked again what they
+					// stand on, and hung there until they could walk (D110).
+					const float Half = Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+					FCollisionQueryParams Q(NAME_None, false, Body);
+					FHitResult Floor;
+					const FVector At0 = There.GetLocation();
+					if (W->SweepSingleByChannel(Floor, At0 - FVector(0, 0, 60), At0 - FVector(0, 0, 600), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(20.f), Q) && !Floor.bStartPenetrating)
+						Body->SetActorLocation(FVector(At0.X, At0.Y, Floor.ImpactPoint.Z + Half + 2.f), false, nullptr, ETeleportType::TeleportPhysics);
+					Body->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+				}
 				PC->SetControlRotation(There.Rotator());
 				return;
 			}

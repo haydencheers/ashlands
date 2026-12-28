@@ -163,11 +163,14 @@ struct Parser {
         const Json& finishes = j["finishes"];
         if (!finishes.isNull() && finishes.type != Json::Type::Bool) return fail("\"finishes\" must be true or false");
         e.finishes = finishes.number != 0;
+        const Json& part = j["part"];
+        if (!part.isNull() && part.type != Json::Type::Bool) return fail("\"part\" must be true or false");
+        e.part = part.number != 0;
         e.unsure = j["unsure"].text;
         const bool one = !j["targets"].isNull(), many = !j["steps"].isNull();
         if (one && many) return fail("give \"targets\" or \"steps\", not both");
         if (many) {
-            known(j, "an entry", {"steps", "finishes", "unsure"});
+            known(j, "an entry", {"steps", "finishes", "part", "unsure"});
             if (j["steps"].type != Json::Type::Array || j["steps"].items.empty()) return fail("\"steps\" must be a list of steps");
             for (const Json& s : j["steps"].items) {
                 if (s.type != Json::Type::Object) return fail("a step must be an object");
@@ -176,12 +179,12 @@ struct Parser {
                 if (e.steps.back().targets.empty()) return fail("a step without targets");
             }
         } else if (one) {
-            known(j, "an entry", {"targets", "need", "goal", "finishes", "unsure"});
+            known(j, "an entry", {"targets", "need", "goal", "finishes", "part", "unsure"});
             if (!step(j, e.steps.emplace_back())) return false;
             if (e.steps.back().targets.empty()) e.steps.clear();  // knowingly nothing
         } else {
-            known(j, "an entry", {"finishes", "unsure"});
-            if (!e.finishes) return fail("no \"targets\" (write an empty list if there is nothing to point at)");
+            known(j, "an entry", {"finishes", "part", "unsure"});
+            if (!e.finishes && !e.part) return fail("no \"targets\" (write an empty list if there is nothing to point at)");
         }
         // Only the last step may wait for the journal: nothing after such a step would ever be reached.
         for (size_t i = 0; i + 1 < e.steps.size() || (e.finishes && i < e.steps.size()); ++i) {

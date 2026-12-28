@@ -67,8 +67,10 @@ run Player->SetHealth 9000
 do Ash.Goto -15080 88577 450
 pause 2
 run PlaceAtPC "cliff racer" 1 1500 0
-wait here cliff racer == 1 within 5
-wait fighting cliff racer == 1 within 20
+wait here cliff racer >= 1 within 5
+run "cliff racer"->StartCombat Player
+wait fighting cliff racer == 1 within 5
 glides cliff racer under 1000 for 15
-do Ash.Hurt cliff racer 5
+# circling in for a blow, and after the player has got away from it
+place -10290 -67100 330
 glides cliff racer under 1000 for 8

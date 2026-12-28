@@ -218,21 +218,83 @@ TSet<FString> UAshQuestSubsystem::Finished()
 		{
 			State->Flags.Add(Flag);
 			UE_LOG(LogAshQuests, Display, TEXT("Quest finished by our rules: %s"), *Quest);
-			Dl->AnnounceFinished(Quest);
 		}
 		if (State->Flags.Contains(Flag) || State->Flags.Contains(Old)) Done.Add(Quest);
 	}
+	// Told once for each title. A save from before this rule says nothing of what was over by then.
+	const FString Kept = TEXT("over|");
+	const bool bQuiet = !State->Flags.Contains(Kept);
+	if (bQuiet) State->Flags.Add(Kept);
+	for (const FString& T : OverTitles(Done))
+	{
+		const FString Flag = Kept + T.ToLower();
+		if (State->Flags.Contains(Flag)) continue;
+		State->Flags.Add(Flag);
+		if (!bQuiet) Dl->AnnounceFinished(T);
+	}
 	return Done;
+}
+
+TSet<FString> UAshQuestSubsystem::OverTitles(const TSet<FString>& Ours)
+{
+	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	const auto IsPart = [this](const FString& Quest, int32 Index)
+	{
+		const auto Q = Files->all().find(QuestS(Quest));
+		if (Q == Files->all().end()) return false;
+		const auto E = Q->second.find(Index);
+		return E != Q->second.end() && !E->second.empty() && E->second.back().part;
+	};
+	if (EndingIds.IsEmpty())
+		for (const ash::dialogue::Topic& T : Sc->DialogueData()->topics())
+			if (T.type == ash::dialogue::TopicType::Journal)
+				for (const ash::dialogue::Response& R : T.responses)
+					if (const FString Id = QuestF(T.id).ToLower(); R.questFinished && !IsPart(Id, R.journalIndex())) { EndingIds.Add(Id); EndingTitles.Add(Title(Id)); break; }
+	TSet<FString> Over, Open, Done;
+	for (const auto& [Quest, Index] : Sc->Journal)
+	{
+		const FString T = Title(Quest);
+		const bool bMarked = FinishedInJournal(Quest, Index), bPart = bMarked && IsPart(Quest, Index);
+		if (bMarked && !bPart) Over.Add(T);
+		else if (Ours.Contains(Quest))
+		{
+			// Our rule for one of several does not end a tale whose end the game marks elsewhere ("Sleepers Awake").
+			if (EndingIds.Contains(Quest) || !EndingTitles.Contains(T)) Done.Add(T);
+		}
+		else if (!bPart) Open.Add(T);
+	}
+	for (const FString& T : Done) if (!Open.Contains(T)) Over.Add(T);
+	return Over;
+}
+
+TSet<FString> UAshQuestSubsystem::Closed()
+{
+	TSet<FString> Out = Finished();
+	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	for (const auto& [Quest, Index] : Sc->Journal) if (FinishedInJournal(Quest, Index)) Out.Add(Quest);
+	return Out;
+}
+
+bool UAshQuestSubsystem::IsOver(const FString& Quest)
+{
+	if (OverFrame != GFrameCounter)
+	{
+		const TSet<FString> Ours = Finished();
+		OverNow = Files ? OverTitles(Ours) : TSet<FString>();
+		OverFrame = GFrameCounter;
+	}
+	return OverNow.Contains(Title(Quest.ToLower()));
 }
 
 // ---- Places ------------------------------------------------------------------------------------------------
 
 FString UAshQuestSubsystem::Title(const FString& Quest) const
 {
+	if (const FString* Known = TitleOf.Find(Quest)) return *Known;
 	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	const ash::dialogue::Topic* T = Sc->DialogueData()->find(QuestS(Quest));
 	const ash::dialogue::Response* N = T ? T->questNameEntry() : nullptr;
-	return SAshJournalWindow::QuestTitle(N ? QuestF(N->text) : FString(), T ? QuestF(T->id) : Quest);
+	return TitleOf.Add(Quest, SAshJournalWindow::QuestTitle(N ? QuestF(N->text) : FString(), T ? QuestF(T->id) : Quest));
 }
 
 FString UAshQuestSubsystem::LabelOf(const ash::quest::Goal& Goal) const
@@ -403,21 +465,24 @@ TArray<FString> UAshQuestSubsystem::NewestFirst() const
 
 FAshQuestMark UAshQuestSubsystem::Active(const FString& Cell, const FVector2D& Here, const FVector2D& Outdoors)
 {
-	const TSet<FString> Ours = Finished();
-	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	const TSet<FString> Ids = Closed();
 	if (!Files) return {};
+	const TSet<FString> Titles = OverTitles(Ids);
 	const FFrom From{Cell, Here, Outdoors};
 	const TArray<FString> Order = NewestFirst();
-	const auto Over = [&](const FString& Quest) { return Ours.Contains(Quest) || FinishedInJournal(Quest, Sc->Journal.FindRef(Quest)); };
+	const auto Over = [&](const FString& Quest) { return Ids.Contains(Quest) || Titles.Contains(Title(Quest)); };
 	if (FString Chosen = Followed(); !Chosen.IsEmpty())
 	{
-		// Several journal IDs can share a title; the journal shows them as one quest, so the newest of them counts.
+		// Several journal IDs can share a title; the journal shows them as one quest, so the newest of them still open counts.
 		const FString Heading = Title(Chosen);
-		if (const FString* Newest = Order.FindByPredicate([&](const FString& Q) { return Title(Q) == Heading; })) Chosen = *Newest;
-		if (Order.Contains(Chosen))
+		const FString* Newest = Order.FindByPredicate([&](const FString& Q) { return Title(Q) == Heading && !Ids.Contains(Q); });
+		if (!Newest) Newest = Order.FindByPredicate([&](const FString& Q) { return Title(Q) == Heading; });
+		if (Newest)
 		{
-			const bool bOver = Over(Chosen);
-			FAshQuestMark M = Mark(Chosen, From, bOver);
+			const bool bOver = Titles.Contains(Heading);
+			FAshQuestMark M = Mark(*Newest, From, bOver);
+			// Chosen stays chosen, with or without somewhere to go (D114).
+			if (M.Objective.IsEmpty()) M.Objective = M.Quest;
 			if (!bOver || M.Spots.Num()) return M;
 		}
 	}
@@ -431,11 +496,16 @@ FAshQuestMark UAshQuestSubsystem::Active(const FString& Cell, const FVector2D& H
 TArray<FAshQuestMark> UAshQuestSubsystem::Open(const FString& Cell, const FVector2D& Here, const FVector2D& Outdoors)
 {
 	TArray<FAshQuestMark> Out;
-	const TSet<FString> Ours = Finished();
-	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	const TSet<FString> Ids = Closed();
 	if (!Files) return Out;
-	for (const FString& Quest : NewestFirst())
-		if (!Ours.Contains(Quest) && !FinishedInJournal(Quest, Sc->Journal.FindRef(Quest))) Out.Add(Mark(Quest, {Cell, Here, Outdoors}, false));
+	const TSet<FString> Titles = OverTitles(Ids);
+	const TArray<FString> Order = NewestFirst();
+	for (const FString& Quest : Order)
+		if (!Ids.Contains(Quest) && !Titles.Contains(Title(Quest))) Out.Add(Mark(Quest, {Cell, Here, Outdoors}, false));
+	// A tale that goes on though all heard of it so far is done.
+	for (const FString& Quest : Order)
+		if (Ids.Contains(Quest) && !Titles.Contains(Title(Quest)) && !Out.ContainsByPredicate([&](const FAshQuestMark& M) { return M.Quest == Title(Quest); }))
+			Out.Add(Mark(Quest, {Cell, Here, Outdoors}, false));
 	return Out;
 }
 

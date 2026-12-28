@@ -46,6 +46,7 @@ constexpr float kCompassRange = 3.f * kMapCell;  // how far a known place shows 
 constexpr float kHintRange = 1.25f * kMapCell;   // how far an unknown one does (I)
 const FLinearColor kInk(0.93f, 0.86f, 0.68f);
 const FLinearColor kQuest(0.35f, 0.75f, 1.f);
+const FLinearColor kLitQuest(1.f, 0.82f, 0.25f);  // highlighted in the list
 const FLinearColor kOtherQuest(0.78f, 0.78f, 0.76f);  // quests not followed
 
 // A town's districts share the part of their names before the comma.
@@ -189,7 +190,7 @@ public:
 	{
 		FVector2D At = FVector2D::ZeroVector;
 		float Radius = 0.f;  // map pixels; 0 for a point
-		FString Label;
+		FString Label, Title;  // Title: of its quest, as in the list
 		bool bActive = false;
 	};
 	TArray<FDot> Dots;  // the quests' targets, the active quest's last
@@ -322,11 +323,43 @@ public:
 	virtual FReply OnMouseButtonDown(const FGeometry& G, const FPointerEvent& E) override
 	{
 		const FVector2D At = G.AbsoluteToLocal(E.GetScreenSpacePosition());
+		Dragged = 0.0;
 		if (!OnList(At, G.GetLocalSize())) return FReply::Handled().CaptureMouse(SharedThis(this));
 		if (const int32 I = RowAt(At, G.GetLocalSize()); I != INDEX_NONE && E.GetEffectingButton() == EKeys::LeftMouseButton) Pick(I);
 		return FReply::Handled();
 	}
-	virtual FReply OnMouseButtonUp(const FGeometry&, const FPointerEvent&) override { return FReply::Handled().ReleaseMouseCapture(); }
+	virtual FReply OnMouseButtonUp(const FGeometry& G, const FPointerEvent& E) override
+	{
+		// A click, not the end of a drag: on a quest's marker it chooses the quest (D115).
+		if (HasMouseCapture() && Dragged < 6.0 && !bLocal && E.GetEffectingButton() == EKeys::LeftMouseButton)
+			PickAt(G.GetLocalSize(), G.AbsoluteToLocal(E.GetScreenSpacePosition()));
+		return FReply::Handled().ReleaseMouseCapture();
+	}
+	bool ScreenOf(FVector2D Size, FVector2D P, FVector2D& Out) const { const FSurface Land(*this); return OnScreen(Size, P, Land.At(P), Out); }
+	double Dragged = 0.0;  // how far the mouse went since the button went down
+	int32 DotAt(FVector2D Size, FVector2D At) const
+	{
+		int32 Best = INDEX_NONE;
+		double Near = 20.0 * 20.0;
+		for (int32 I = 0; I < Dots.Num(); ++I)  // the mark itself, or its name below
+		{
+			FVector2D P;
+			if (!ScreenOf(Size, Dots[I].At, P)) continue;
+			const double Off = FMath::Min((P - At).SizeSquared(), FMath::Abs(P.X - At.X) < 60 && FMath::Abs(P.Y + 18 - At.Y) < 8 ? 15.0 * 15.0 : 1e9);
+			if (Off < Near) { Near = Off; Best = I; }
+		}
+		return Best;
+	}
+	bool PickAt(FVector2D Size, FVector2D At)
+	{
+		const int32 D = DotAt(Size, At);
+		if (D == INDEX_NONE) return false;
+		const int32 I = Rows.IndexOfByPredicate([&](const FRow& R) { return R.Title == Dots[D].Title; });
+		if (I == INDEX_NONE) return false;
+		Choose(I, Size);
+		if (!Rows[I].bActive) Pick(I);
+		return true;
+	}
 
 	// ---- The list of quests, on the left ----
 	static constexpr double kListX = 16, kListY = 48, kListWide = 330, kListHead = 28, kRowHigh = 24;
@@ -363,7 +396,8 @@ public:
 				FCoreStyle::GetDefaultFontStyle("Regular", Points), ESlateDrawEffect::None, C);
 		};
 		// What the chosen one asks for, along the top.
-		if (Rows.IsValidIndex(Chosen) && !Rows[Chosen].Goal.IsEmpty()) DrawLabel(Out, Layer + 1, G, {Size.X * 0.5, 24}, Rows[Chosen].Goal, 13, Rows[Chosen].bActive ? kQuest : kInk);
+		if (Rows.IsValidIndex(Chosen))
+			DrawLabel(Out, Layer + 1, G, {Size.X * 0.5, 24}, !Rows[Chosen].Goal.IsEmpty() ? Rows[Chosen].Goal : Rows[Chosen].Title + TEXT(": no place is known, see the journal"), 13, Rows[Chosen].bActive ? kQuest : kLitQuest);
 		Box(kListY, kListHead + Shown * kRowHigh, FLinearColor(0.01f, 0.01f, 0.01f, 0.72f));
 		Write(kListX + 8, kListY + 5, Rows.Num() > Shown ? FString::Printf(TEXT("Quests  %d-%d of %d"), FirstRow + 1, FMath::Min(FirstRow + Shown, Rows.Num()), Rows.Num()) : FString(TEXT("Quests")), 11, kInk * 0.8f);
 		const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Regular", 11);
@@ -373,8 +407,8 @@ public:
 			const FRow& Row = Rows[FirstRow + I];
 			const double Y = kListY + kListHead + I * kRowHigh;
 			if (FirstRow + I == Chosen) Box(Y, kRowHigh, FLinearColor(1.f, 1.f, 1.f, 0.10f));
-			// Blue: shown by the compass. White: has a place to go. Grey: none is known.
-			const FLinearColor C = Row.bActive ? kQuest : Row.bPlaced ? FLinearColor(0.92f, 0.92f, 0.9f) : FLinearColor(0.5f, 0.5f, 0.48f);
+			// Blue: shown by the compass. Yellow: highlighted. White: has a place to go. Grey: none is known.
+			const FLinearColor C = Row.bActive ? kQuest : FirstRow + I == Chosen ? kLitQuest : Row.bPlaced ? FLinearColor(0.92f, 0.92f, 0.9f) : FLinearColor(0.5f, 0.5f, 0.48f);
 			DrawBox(Out, Layer + 1, G, {kListX + 14, Y + kRowHigh * 0.5}, {7, 7}, C, PI / 4);
 			FString Title = Row.Title;
 			while (Title.Len() > 4 && Measure->Measure(Title, Font).X > kListWide - 36) Title = Title.LeftChop(4).TrimEnd() + TEXT("...");
@@ -387,6 +421,7 @@ public:
 		Pointer = G.AbsoluteToLocal(E.GetScreenSpacePosition());
 		if (!HasMouseCapture()) return FReply::Handled();
 		const FVector2D Delta = E.GetCursorDelta() / G.Scale;
+		Dragged += Delta.Size();
 		if (E.IsMouseButtonDown(EKeys::RightMouseButton))
 		{
 			WantDistance = Distance;
@@ -637,7 +672,9 @@ public:
 		{
 			FVector2D Q;
 			if (!Ground(Dot.At, Q)) continue;
-			const FLinearColor Shade = Dot.bActive ? kQuest : kOtherQuest;
+			// Blue: the one followed. Yellow: the one highlighted in the list.
+			const bool bLit = Rows.IsValidIndex(Chosen) && Rows[Chosen].Title == Dot.Title;
+			const FLinearColor Shade = Dot.bActive ? kQuest : bLit ? kLitQuest : kOtherQuest;
 			if (Dot.Radius > 0.f)
 			{
 				TArray<FVector2f> Ring;
@@ -647,18 +684,18 @@ public:
 					FVector2D P;
 					if (Ground(Dot.At + FVector2D(FMath::Cos(A), FMath::Sin(A)) * Dot.Radius, P)) Ring.Add(FVector2f(P));
 				}
-				FSlateDrawElement::MakeLines(Out, Layer + 5, G.ToPaintGeometry(), Ring, ESlateDrawEffect::None, Shade, true, Dot.bActive ? 2.5f : 1.2f);
+				FSlateDrawElement::MakeLines(Out, Layer + 5, G.ToPaintGeometry(), Ring, ESlateDrawEffect::None, Shade, true, Dot.bActive || bLit ? 2.5f : 1.2f);
 			}
 			else
 			{
-				const double Side = Dot.bActive ? 9 : 7;
+				const double Side = Dot.bActive || bLit ? 9 : 7;
 				DrawBox(Out, Layer + 5, G, Q, {Side + 5, Side + 5}, FLinearColor(0.f, 0.02f, 0.05f), PI / 4);
 				DrawBox(Out, Layer + 6, G, Q, {Side, Side}, Shade, PI / 4);
 			}
 			FVector2D Name = Q + FVector2D(0, 18);
 			while (Written.ContainsByPredicate([&](const FVector2D& W) { return FMath::Abs(W.X - Name.X) < 110 && FMath::Abs(W.Y - Name.Y) < 14; })) Name.Y += 14;
 			Written.Add(Name);
-			DrawLabel(Out, Layer + 7, G, Name, Dot.Label, Dot.bActive ? 11 : 9, Shade);
+			DrawLabel(Out, Layer + 7, G, Name, Dot.Label, Dot.bActive || bLit ? 11 : 9, Shade);
 		}
 		// The player: a stroke pointing the way they face.
 		const FVector2D Ahead(FMath::Sin(FMath::DegreesToRadians(PlayerHeading)), -FMath::Cos(FMath::DegreesToRadians(PlayerHeading)));
@@ -669,7 +706,7 @@ public:
 			DrawBox(Out, Layer + 6, G, P + Dir * 10, {14, 4}, FLinearColor(0.85f, 0.08f, 0.05f), FMath::Atan2(float(Dir.Y), float(Dir.X)));
 		}
 		if (!AshPad::Active())  // the pad overlay has its own line there
-			DrawLabel(Out, Layer + 8, G, {Size.X * 0.5, Size.Y - 24}, TEXT("Drag to move, right drag to turn and tilt, wheel to zoom, click a quest to follow it, L for the surroundings, N or Escape to close"), 11, kInk * 0.8f);
+			DrawLabel(Out, Layer + 8, G, {Size.X * 0.5, Size.Y - 24}, TEXT("Drag to move, right drag to turn and tilt, wheel to zoom, click a quest or its marker to follow it, L for the surroundings, N or Escape to close"), 11, kInk * 0.8f);
 		PaintList(Out, Layer + 10, G);
 		return Layer + 13;
 	}
@@ -1020,6 +1057,21 @@ int32 UAshMapSubsystem::MapDoorNames() const
 		for (const SAshMapWindow::FDoor& D : Window->DoorsSeen(FVector2D(1600, 900))) N += D.bNamed ? 1 : 0;
 	return N;
 }
+bool UAshMapSubsystem::ClickQuest(const FString& Quest)
+{
+	// As a click on its marker, wherever that is on the screen (tests).
+	if (!Window.IsValid()) return false;
+	const FVector2D Size(1600, 900);
+	for (const SAshMapWindow::FRow& R : Window->Rows)
+		if (R.Quest == Quest)
+			for (const SAshMapWindow::FDot& D : Window->Dots)
+				if (FVector2D P; D.Title == R.Title)
+				{
+					Window->Centre = D.At;
+					return Window->ScreenOf(Size, D.At, P) && Window->PickAt(Size, P + FVector2D(3, 3));
+				}
+	return false;
+}
 int32 UAshMapSubsystem::MapQuests() const { return Window.IsValid() ? Window->Rows.Num() : 0; }
 FString UAshMapSubsystem::MapChosen() const { return Window.IsValid() && Window->Rows.IsValidIndex(Window->Chosen) ? Window->Rows[Window->Chosen].Quest : FString(); }
 
@@ -1027,17 +1079,17 @@ void UAshMapSubsystem::FillQuests()
 {
 	UAshQuestSubsystem* Quests = GetGameInstance()->GetSubsystem<UAshQuestSubsystem>();
 	if (!Window.IsValid() || !Quests) return;
-	const FString Was = MapChosen();
+	const FString Was = Window->Rows.IsValidIndex(Window->Chosen) ? Window->Rows[Window->Chosen].Title : FString();
 	Window->Dots.Reset();
 	Window->Rows.Reset();
 	const auto Add = [this](const FAshQuestMark& M)
 	{
-		const bool bActive = Current.IsSet() && M.QuestId == Current.QuestId;
+		const bool bActive = Current.IsSet() && M.Quest == Current.Quest;
 		bool bPlaced = false;
 		for (const FAshQuestSpot& S : M.Spots)
 		{
 			bPlaced = true;
-			if (S.bOutside) Window->Dots.Add({Pixel(S.Outside), S.Radius / kMapCell * kPixels, S.Label, bActive});
+			if (S.bOutside) Window->Dots.Add({Pixel(S.Outside), S.Radius / kMapCell * kPixels, S.Label, M.Quest, bActive});
 		}
 		// IDs that share a title are one quest in the list, as in the journal: the newest stands for them.
 		if (SAshMapWindow::FRow* Row = Window->Rows.FindByPredicate([&](const SAshMapWindow::FRow& R) { return R.Title == M.Quest; }))
@@ -1054,7 +1106,7 @@ void UAshMapSubsystem::FillQuests()
 		for (const FAshQuestMark& M : Quests->Open(QuestCell, QuestHere, LastOutside)) Add(M);
 	}
 	Window->Dots.StableSort([](const SAshMapWindow::FDot& A, const SAshMapWindow::FDot& B) { return !A.bActive && B.bActive; });
-	int32 At = Window->Rows.IndexOfByPredicate([&](const SAshMapWindow::FRow& R) { return Was.IsEmpty() ? R.bActive : R.Quest == Was; });
+	int32 At = Window->Rows.IndexOfByPredicate([&](const SAshMapWindow::FRow& R) { return Was.IsEmpty() ? R.bActive : R.Title == Was; });
 	Window->Chosen = FMath::Max(0, At);
 	UE_LOG(LogAshMap, Display, TEXT("Map: %d quests, %d targets"), Window->Rows.Num(), Window->Dots.Num());
 }

@@ -52,3 +52,4 @@ until skill-progress long blade > 0 do face guar then Ash.Attack 0.2 every 1.2 w
 expect skill-progress long blade == 1
 expect skill-progress axe == $axe
 expect health guar < 38
+

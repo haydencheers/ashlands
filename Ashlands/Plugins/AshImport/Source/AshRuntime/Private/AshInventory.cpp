@@ -272,7 +272,7 @@ void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 	Window = W;
 	GEngine->GameViewport->AddViewportWidgetContent(W, 72);
 	AshPad::Menu(W, 72, R ? TEXT("A: move    X: take all    Y: drop    RT: compare    LB / RB: kind    Left stick click: pictures    Right stick click: sort    LT + d-pad: quick key    B: close")
-		: TEXT("A: use or wear    Y: drop    RT: compare    LB / RB: kind    Left stick click: pictures    Right stick: turn, click to sort    LT + d-pad: quick key    B: close"));
+		: TEXT("A: use or wear    X: drop    RT: compare    LB / RB: kind    Left stick click: pictures    Right stick: turn, click to sort    LT + d-pad: quick key    B: close"));
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
 	{
 		PC->SetShowMouseCursor(true);

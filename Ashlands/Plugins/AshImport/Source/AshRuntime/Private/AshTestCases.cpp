@@ -459,6 +459,7 @@ private:
 			if (Head == TEXT("map-things")) return N(Map->MapThings());
 			if (Head == TEXT("map-door-names")) return N(Map->MapDoorNames());
 			if (Head == TEXT("map-chosen")) return Yes(Map->MapChosen());
+			if (Head == TEXT("map-click")) return N(Map->ClickQuest(Low) ? 1 : 0);
 			if (Head == TEXT("map-x") || Head == TEXT("map-y"))  // the map point seen at a part (0-1) of the open map
 			{
 				TArray<FString> A;
@@ -468,6 +469,8 @@ private:
 				return N(Head == TEXT("map-x") ? Ground.X : Ground.Y);
 			}
 		}
+		if (Head == TEXT("quest-over")) { UAshQuestSubsystem* Q = Sub<UAshQuestSubsystem>(); return N(Q && Q->IsOver(Low) ? 1 : 0); }
+		if (Head == TEXT("quests-told")) return N(Sub<UAshDialogueSubsystem>()->Announced);
 		if (Head == TEXT("quest-finished")) { UAshQuestSubsystem* Q = Sub<UAshQuestSubsystem>(); return N(Q && Q->Finished().Contains(Low) ? 1 : 0); }
 		if (Head == TEXT("noted")) return N(State->Flags.Contains(Low) ? 1 : 0);  // a key kept for a quest target
 
@@ -519,6 +522,22 @@ private:
 			const UAshReferenceComponent* R = Ref(Rest);
 			const UAshCombatComponent* C = R ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
 			return C ? N(C->IsDead() ? 1 : 0) : No(TEXT("no one called ") + Rest + TEXT(" here"));
+		}
+		if (Head == TEXT("woken-by")) return Yes(Sub<UAshServicesSubsystem>()->WokenBy.ToLower());
+		if (Head == TEXT("sunk"))  // cm that what they walk on, as it is drawn, stands above their soles
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			if (!R) return No(TEXT("no one called ") + Rest + TEXT(" here"));
+			const AActor* A = R->GetOwner();
+			FVector Mid, Half;
+			A->GetActorBounds(true, Mid, Half);
+			const USceneComponent* Root = A->GetRootComponent();
+			const FVector Foot = Root ? Root->GetComponentLocation() : A->GetActorLocation();
+			FCollisionQueryParams Q(NAME_None, false, A);
+			FHitResult Hit;
+			const float Soles = float(Mid.Z - Half.Z);
+			const bool bHit = World()->LineTraceSingleByChannel(Hit, FVector(Foot.X, Foot.Y, Soles + 110.f), FVector(Foot.X, Foot.Y, Soles - 60.f), ECC_Visibility, Q);
+			return N(bHit ? FMath::RoundToFloat(Hit.ImpactPoint.Z - Soles) : -60.f);
 		}
 		if (Head == TEXT("fighting"))
 		{
@@ -816,7 +835,7 @@ private:
 			{
 				const float Step = float(FVector::Dist(Now, GlideAt));
 				GlideWay += Step;
-				if (Step / Dt > FCString::Atof(*Most)) return Bad(Who + TEXT(" to move smoothly, under ") + Most + TEXT(" cm a second"), FString::Printf(TEXT("%.0f cm in %.3f s, after %.1f s"), Step, Dt, StepTime));
+				if (Step / Dt > FCString::Atof(*Most)) return Bad(Who + TEXT(" to move smoothly, under ") + Most + TEXT(" cm a second"), FString::Printf(TEXT("%.0f cm in %.3f s, after %.1f s, by %s to %s"), Step, Dt, StepTime, *(Now - GlideAt).ToCompactString(), *Now.ToCompactString()));
 			}
 			GlideAt = Now;
 			if (StepTime < Span) return EStep::Again;

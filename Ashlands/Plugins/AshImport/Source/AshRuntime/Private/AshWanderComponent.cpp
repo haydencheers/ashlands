@@ -145,7 +145,7 @@ TOptional<float> UAshWanderComponent::GroundBelow(const FVector& At) const
 	FHitResult Hit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(AshWanderGround), false, GetOwner());
 	const FVector From(At.X, At.Y, At.Z + 150.f), To(At.X, At.Y, At.Z - 600.f);
-	if (GetWorld()->LineTraceSingleByChannel(Hit, From, To, ECC_Visibility, Params)) return float(Hit.ImpactPoint.Z);
+	if (GetWorld()->LineTraceSingleByChannel(Hit, From, To, ECC_Visibility, Params)) { GroundUpright = float(Hit.ImpactNormal.Z); return float(Hit.ImpactPoint.Z); }
 	return {};
 }
 
@@ -284,7 +284,7 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	Play(Gait ? Gait : Walk.Get());
 	if (UAshPoseComponent* Pose = Cast<UAshPoseComponent>(Mesh); Pose && Speed > 1.f) Pose->Rate = FMath::Clamp(Going / Speed, 0.45f, 1.f);
 	Settle = FVector(Next.X, Next.Y, *G + FootOffset);
-	Owner->SetActorLocation(FVector(Next.X, Next.Y, AshSmoothZ(float(Loc.Z), float(Settle.Z), DeltaTime)));
+	Owner->SetActorLocation(FVector(Next.X, Next.Y, AshSmoothZ(float(Loc.Z), float(Settle.Z), DeltaTime, GroundUpright)));
 }
 
 bool UAshWanderComponent::TurnToWatched(float DeltaTime)

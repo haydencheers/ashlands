@@ -964,6 +964,14 @@ bool UAshServicesSubsystem::WakeToCreature(int32& Hours)
 		const ash::esm::BaseObject* Beast = Region && !Region->sleepCreature.empty() ? D->findBase(Region->sleepCreature) : nullptr;
 		// One night in four (I).
 		if (!Beast || (FMath::FRand() > 0.25f && !FParse::Param(FCommandLine::Get(), TEXT("AshAlwaysWake")))) return false;
+		// The region names a list: roll it, so that the visitor is itself, with its own name and belongings (D113).
+		if (Beast->type == ash::esm::BaseType::LeveledCreature)
+		{
+			UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
+			ash::items::Rng Rng{uint64(FPlatformTime::Cycles64())};
+			Beast = D->findBase(ash::items::pickLeveled(*D, *Beast, Ch ? Ch->Pc().level : 1, Rng));
+			if (!Beast) return false;
+		}
 		ash::esm::CellRef Ref;
 		Ref.refNum = 0x7F000000u + uint32(FMath::Rand() & 0xFFFFFF);
 		Ref.baseId = Beast->id;
@@ -973,7 +981,8 @@ bool UAshServicesSubsystem::WakeToCreature(int32& Hours)
 		AActor* Spawned = AshSpawnActor(W, Ref, *Beast, Cell->header, UTF8_TO_TCHAR(Region->name.c_str()));
 		if (!Spawned) return false;
 		Hours = FMath::RandRange(1, Hours);
-		UE_LOG(LogAshServices, Display, TEXT("Woken after %d h by %s"), Hours, *Spawned->GetActorNameOrLabel());
+		UE_LOG(LogAshServices, Display, TEXT("Woken after %d h by %s"), Hours, UTF8_TO_TCHAR(Beast->id.c_str()));
+		WokenBy = UTF8_TO_TCHAR(Beast->id.c_str());
 		if (UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>()) Cb->Provoke(Spawned);
 		return true;
 	}

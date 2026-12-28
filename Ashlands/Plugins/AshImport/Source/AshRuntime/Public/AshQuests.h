@@ -48,6 +48,9 @@ public:
 	// Quests finished by our own rules, lower case. Also keeps what the player has just done, and announces what that
 	// finishes, so it is to be called regularly.
 	TSet<FString> Finished();
+	// Whether what the player sees as one quest is over. Several journal IDs can share a title (an errand and what comes of it, the
+	// people of one tale): it ends once, with the end the game's journal marks, else when all begun under that title are done (D112).
+	bool IsOver(const FString& Quest);
 	// The quest to show: the one followed, else the newest with somewhere to go; finished ones last. Here: the player,
 	// or where they last stood outdoors; Cell: the interior they are in, lower case, or empty.
 	FAshQuestMark Active(const FString& Cell, const FVector2D& Here, const FVector2D& Outdoors);
@@ -66,11 +69,17 @@ private:
 	FString LabelOf(const ash::quest::Goal& Goal) const;
 	FString Title(const FString& Quest) const;
 	bool FinishedInJournal(const FString& Quest, int32 Index) const;
+	TSet<FString> Closed();  // IDs that are done, by the journal or our rules
+	TSet<FString> OverTitles(const TSet<FString>& Ours);
 	TArray<FString> NewestFirst() const;
 	std::string PlayerCell();
 
 	std::shared_ptr<ash::quest::TargetFiles> Files;
 	std::shared_ptr<ash::quest::Targets> Places;
+	TSet<FString> EndingTitles, EndingIds;  // that the game's own journal can end
+	mutable TMap<FString, FString> TitleOf;
+	TSet<FString> OverNow;
+	uint64 OverFrame = 0;
 	std::string CellNow;
 	uint64 CellFrame = 0;
 };

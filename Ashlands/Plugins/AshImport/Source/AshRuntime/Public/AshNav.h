@@ -6,8 +6,10 @@
 class AActor;
 
 // The height an actor shows while its floor jumps a step: eased, and no faster down than a short fall.
-inline float AshSmoothZ(float Now, float Want, float DeltaTime)
+// On a ramp there is no step to hide: lagging behind there put the feet into it on the way up (D111).
+inline float AshSmoothZ(float Now, float Want, float DeltaTime, float Upright = 1.f)
 {
+	if (Upright < 0.985f && FMath::Abs(Want - Now) < 20.f) return Want;
 	return FMath::Max(FMath::FInterpTo(Now, Want, DeltaTime, 14.f), Now - 800.f * DeltaTime);
 }
 

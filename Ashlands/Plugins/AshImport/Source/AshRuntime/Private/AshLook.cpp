@@ -39,6 +39,10 @@ ASH_LOOK(Contrast, 1.06f, "Contrast");
 ASH_LOOK(Saturation, 1.f, "Saturation");
 ASH_LOOK(Lamp, 1.9f, "Lamps in rooms, on the classic");
 ASH_LOOK(LampOutside, 1.3f, "Lamps outdoors, on the classic");
+ASH_LOOK(LampReach, 1.3f, "How far lamps outdoors shine, on the original's");
+ASH_LOOK(NightMoon, 2.2f, "Moonlight, on the classic");
+ASH_LOOK(NightSky, 1.8f, "Light of the night sky, on the classic");
+ASH_LOOK(NightCloud, 0.6f, "How much of the night's light the worst weather leaves");
 ASH_LOOK(RoomEven, 0.55f, "Even light of rooms, on the classic");
 ASH_LOOK(RoomSun, 0.35f, "Shadowless light of rooms, on the classic");
 ASH_LOOK(RoomLeak, 0.8f, "How much even light reaches closed rooms");
@@ -85,6 +89,9 @@ void AshLook::Refresh()
 	}
 	UE_LOG(LogAshLook, Display, TEXT("Light: %s%s"), b ? TEXT("unreal") : TEXT("classic"), Supported() ? TEXT("") : TEXT(" (no ray tracing here)"));
 }
+
+float AshLook::LampReach() { return CVarLampReach.GetValueOnGameThread(); }
+AshLook::FNight AshLook::Night() { return {CVarNightMoon.GetValueOnGameThread(), CVarNightSky.GetValueOnGameThread(), CVarNightCloud.GetValueOnGameThread()}; }
 
 float AshLook::LampScale(bool bOpenAir)
 {

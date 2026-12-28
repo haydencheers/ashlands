@@ -500,10 +500,12 @@ void AAshSky::Apply(float Hour)
 		if (bNewLook) S->GetComponent()->SetLightColor(Air.SunColour);
 		S->GetComponent()->SetVisibility(SunUp > 0.001f || Flash > 0.f);
 	}
+	// Clouds take less from the night than from the day: rain left a tenth of the moon, and nothing could be seen (D118).
+	const AshLook::FNight AtNight = AshLook::Night();
 	if (ADirectionalLight* M = Cast<ADirectionalLight>(Moon))
 	{
 		M->SetActorRotation((-MoonDir).Rotation());
-		M->GetComponent()->SetIntensity(MoonLux * MoonUp * WSun);
+		M->GetComponent()->SetIntensity(MoonLux * MoonUp * AtNight.Moon * FMath::Max(WSun, AtNight.Cloud));
 		M->GetComponent()->SetVisibility(MoonUp > 0.001f);
 	}
 	if (APostProcessVolume* PP = Cast<APostProcessVolume>(PostProcess))
@@ -519,7 +521,7 @@ void AAshSky::Apply(float Hour)
 		USkyLightComponent* C = SL->GetLightComponent();
 		// Twilight band, as for exposure: the sky still lights the ground for a while after sunset.
 		const float Twilight = FMath::SmoothStep(-0.35f, 0.1f, float(SunDir.Z));
-		C->SetIntensity(FMath::Lerp(NightSkyIntensity, DaySkyIntensity, Twilight) * (1.f + 1.5f * (Twilight - SunUp)) * WSky * Air.Sky);
+		C->SetIntensity(FMath::Lerp(NightSkyIntensity * AtNight.Sky * FMath::Max(WSky, AtNight.Cloud), DaySkyIntensity * WSky, Twilight) * (1.f + 1.5f * (Twilight - SunUp)) * Air.Sky);
 		LastSkyLight = Twilight;
 		// Real-time capture follows the atmosphere; nudge a recapture when the hour moves on noticeably.
 		if (FMath::Abs(Hour - LastCaptureHour) > 0.1f)

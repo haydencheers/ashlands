@@ -63,7 +63,8 @@ public:
 	FString OfferedText() const { FString Out; for (const auto& C : PendingChoices) Out += FString::Printf(TEXT("%d %s; "), C.Value, *C.Key.Left(40)); return Out; }
 	// The journal window (J): opens over the game with the mouse cursor; J or Escape closes it.
 	void ToggleJournal();
-	void AnnounceFinished(const FString& Quest);  // "Quest complete: ..." on screen
+	void AnnounceFinished(const FString& Title);  // "Quest complete: ..." on screen
+	int32 Announced = 0;  // how often so far (tests)
 	bool IsJournalOpen() const { return JournalWindow.IsValid(); }
 	class SAshJournalWindow* JournalWindowWidget() const { return JournalWindow.Get(); }
 

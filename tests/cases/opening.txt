@@ -146,3 +146,32 @@ tags: quick
 cell: Vivec, Foreign Quarter Underworks
 wait here dreamer prophet == 0 within 3
 wait global random100 != 0 within 5
+
+# D110: a new game chosen while another is under way begins like the first: on the cabin's floor, with nobody asking for a name
+# before the prisoner has spoken. The script's own point is 1.7 m up; the floor is at -139 cm.
+case: a-new-game-starts-afresh
+tags: quick
+cell: new game
+pace: real
+wait controls == 0 within 5
+pause 0.5
+expect z < 0
+# in the middle of the prisoner's line
+do Ash.Anew
+pause 1
+wait controls == 0 within 5
+expect chargen-menu == 0
+expect z < 0
+pause 1
+expect chargen-menu == 0
+expect z < 0
+wait chargen-menu != 0 within 60
+expect z < 0
+
+# D111: the guard's soles stay on the ramp between the decks, down it here; the ground may not stand above them.
+case: guard-walks-on-the-ramp
+cell: new game
+pace: real
+wait chargen-menu != 0 within 60
+do Ash.ChargenOk Tester
+hold sunk chargen boat guard 2 < 4 for 18

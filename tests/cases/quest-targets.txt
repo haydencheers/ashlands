@@ -190,3 +190,64 @@ do Ash.Map 900 0 60
 wait map-door-names == 0 within 2
 do Ash.Map
 wait map-open == 0 within 3
+
+# D112: what the journal shows as one quest is told to be complete once. The Blades' trainers have two journal records each: where
+# they live, and what they give.
+case: a-quest-ends-once
+tags: quick
+cell: Balmora, Rithleen's House
+run Journal blades_rithleen2 1
+pause 1
+let told = quests-told
+expect quest-over blades_rithleen2 == 0
+do Ash.Talk rithleen
+wait speaker == rithleen within 5
+do Ash.Goodbye
+wait quests-told == $told + 1 within 3
+run Journal blades_rithleen 1
+pause 2
+expect quests-told == $told + 1
+expect quest-over blades_rithleen == 1
+
+# The sleepers share a title with a tale that only the end of the main quest closes, and a side errand is not the end of its quest.
+case: a-part-does-not-end-the-whole
+tags: quick
+cell: Balmora, Guild of Mages
+pause 1
+let told = quests-told
+run Journal A1_Sleepers_Drarayne 1
+run Journal A1_Sleepers_Neldris 1
+run Journal CO_3 50
+run Journal CO_3a 20
+pause 2
+expect quests-told == $told
+expect quest-over a1_sleepers_drarayne == 0
+expect quest-over co_3 == 0
+run Journal CO_3 70
+wait quests-told == $told + 1 within 3
+run Journal A1_SleepersAwake 50
+wait quests-told == $told + 2 within 3
+expect quest-over a1_sleepers_neldris == 1
+
+# D114, D115: a quest with nowhere to go stays the one chosen; a click on a marker chooses its quest.
+case: map-keeps-the-quest-chosen
+tags: quick
+cell: Balmora, Guild of Fighters
+run Journal FG_RatHunt 10
+run Journal MS_Warlords_a 10
+run Journal FG_Egg_Poachers 10
+wait marked-quest == fg_egg_poachers within 5
+do Ash.Map
+wait map-open == 1 within 3
+expect map-quests == 3
+do Ash.Pad Gamepad_DPad_Down
+expect map-chosen == ms_warlords_a
+do Ash.Pad Enter
+expect map-chosen == ms_warlords_a
+expect marked-quest == ms_warlords_a
+pause 2
+expect map-chosen == ms_warlords_a
+expect marked-quest == ms_warlords_a
+expect map-click fg_rathunt == 1
+expect map-chosen == fg_rathunt
+expect marked-quest == fg_rathunt

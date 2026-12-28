@@ -16,7 +16,7 @@ struct FAshSaveData;
 struct FAshSaveInfo
 {
 	FString Slot, Who, Name, About;  // Who: the character's identity; About: "level 5 Dark Elf Warrior"
-	FDateTime When;                  // UTC
+	FDateTime When, Stamp;           // UTC: when it was made, and the file's own time
 	bool bAuto = false, bQuick = false;
 };
 
@@ -61,6 +61,7 @@ public:
 	// Called as a world is initialised, before its actors exist or begin play: puts a loaded game's state in place.
 	void ApplyPending(UWorld* World);
 	// True from Load until the loaded place is running: beginning play there must not start anything afresh.
+	bool IsAwaited() const { return Pending.IsValid(); }  // chosen, its place not open yet
 	bool IsLoading() const { return Pending.IsValid() || SettleFrames > 0; }
 
 private:

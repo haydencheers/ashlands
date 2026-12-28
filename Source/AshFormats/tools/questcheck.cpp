@@ -606,6 +606,42 @@ int main(int argc, char** argv) {
             }
         return 0;
     }
+    if (mode == "ends") {
+        // Everything the player sees as one quest (one title) that can say more than once that it is finished.
+        std::ifstream in(argv[3], std::ios::binary);
+        const std::string json((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        quest::TargetFiles files;
+        quest::TargetFiles::Report report;
+        files.add(json, argv[3], report);
+        std::map<std::string, std::vector<std::string>> titles;
+        for (const auto& t : dlg.topics()) {
+            if (t.type != dialogue::TopicType::Journal) continue;
+            const dialogue::Response* n = t.questNameEntry();
+            std::string title = n ? n->text : toLowerAscii(t.id);
+            if (!n) while (!title.empty() && title.back() >= '0' && title.back() <= '9') title.pop_back();
+            const auto mine = files.all().find(toLowerAscii(t.id));
+            for (const auto& e : t.responses) {
+                if (e.questName) continue;
+                const int at = e.journalIndex();
+                bool ours = false;
+                if (mine != files.all().end())
+                    if (const auto it = mine->second.find(at); it != mine->second.end()) ours = it->second.back().finishes;
+                titles[title].push_back(t.id + "\t" + std::to_string(at) + (e.questFinished ? " [END data] " : ours ? " [END ours] " : " ") + e.text.substr(0, 110));
+            }
+        }
+        for (const auto& [title, list] : titles) {
+            std::map<std::string, int> ids;
+            int ends = 0;
+            for (const auto& l : list) {
+                ++ids[l.substr(0, l.find('\t'))];
+                ends += l.find("[END") != std::string::npos;
+            }
+            if (ids.size() < 2 || !ends) continue;
+            std::printf("== %s\n", title.c_str());
+            for (const auto& l : list) std::printf("   %s\n", l.c_str());
+        }
+        return 0;
+    }
     if (mode == "check") {
         std::vector<std::string> paths, only;
         bool show = false;

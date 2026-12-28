@@ -55,8 +55,9 @@ An index is the exact number a script or a dialogue result sets with `Journal`, 
 
 Without a `goal` the game words the line from the targets: "Kill ...", "Get ... from ...", "Take ... to ..." after a step that
 fetched it, "Speak to ... in ...". `questcheck goals <Data Files> <file>` prints them all; write a `goal` where one misleads.
+| `part` | `true`: where the journal marks an end here, it is only that of a side errand; the quest it shares its title with goes on. Default `false` |
 
-An entry needs `targets`, `steps` or `"finishes": true`.
+An entry needs `targets`, `steps`, `"finishes": true` or `"part": true`.
 
 Whatever the steps say, **a new journal entry always takes over**. So the last step usually needs no `done`: its target
 stays until the journal moves on.

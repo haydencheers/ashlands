@@ -2833,7 +2833,8 @@
     },
     "MS_Warlords_a": {
       "10, 20, 30, 35": { "targets": [] },
-      "40": { "targets": [{ "place": "Mournhold" }] }
+      "40": { "targets": [{ "place": "Mournhold" }] },
+      "50": { "part": true }
     },
 
     "MS_WhiteGuar": {
@@ -3478,6 +3479,7 @@
     "Merc_Calvus": { "1, 10, 11, 20": { "targets": [] } },
     "Merc_Calvus_Quit": { "1": { "targets": [] } },
 
+    "BM_Airship_a": { "10, 20": { "part": true } },
     "BM_Airship": {
       "5, 10, 20, 30, 60": { "targets": [{ "actor": "louis beauchamp" }] },
       "40": { "note": "A wrong name seals the barrow, and then the sponsor breaks it off.", "steps": [
@@ -3776,6 +3778,7 @@
       "10": { "targets": [{ "place": "Solstheim, Glenschul's Tomb" }] },
       "50": { "targets": [{ "object": "act_bm_stone_wind_01", "done": { "journal": "BM_Wind", "index": 100 } }] }
     },
+    "BM_WolfGiver_a": { "10": { "part": true } },
     "BM_WolfGiver": {
       "10": { "targets": [{ "place": "Solstheim, Altar of Thrond" }] },
       "20": { "targets": [{ "actor": "glenmoril_raven" }] },
@@ -3898,9 +3901,10 @@
     "CO_3a": {
       "10": { "steps": [
         { "targets": [{ "object": "ex_co_shipwreck", "done": { "carried": "miner's pick" } }] },
-        { "targets": [{ "actor": "falco galenus" }] } ] }
+        { "targets": [{ "actor": "falco galenus" }] } ] },
+      "20": { "part": true }
     },
-    "CO_3b": { "10": { "targets": [{ "actor": "falco galenus" }] } },
+    "CO_3b": { "10": { "targets": [{ "actor": "falco galenus" }] }, "20": { "part": true } },
     "CO_4": {
       "20": { "need": "any", "targets": [{ "place": "Raven Rock" }, { "actor": "falco galenus" }, { "actor": "carnius magius" }] },
       "30, 40": { "targets": [{ "actor": "carnius magius" }] },

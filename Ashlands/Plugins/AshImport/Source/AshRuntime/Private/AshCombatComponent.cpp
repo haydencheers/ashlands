@@ -321,7 +321,7 @@ TOptional<float> UAshCombatComponent::GroundBelow(const FVector& At) const
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(AshCombatGround), false, GetOwner());
 	if (const APawn* P = PlayerPawn(GetWorld())) Params.AddIgnoredActor(P);
 	const FVector From(At.X, At.Y, At.Z + 150.f), To(At.X, At.Y, At.Z - 600.f);
-	if (GetWorld()->LineTraceSingleByChannel(TraceHit, From, To, ECC_Visibility, Params)) return float(TraceHit.ImpactPoint.Z);
+	if (GetWorld()->LineTraceSingleByChannel(TraceHit, From, To, ECC_Visibility, Params)) { GroundUpright = float(TraceHit.ImpactNormal.Z); return float(TraceHit.ImpactPoint.Z); }
 	return {};
 }
 
@@ -639,6 +639,9 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	// Menus, conversations and message boxes stop the fight, as they stop time in the original.
 	if (const UAshScriptSubsystem* Sc = UAshScriptSubsystem::Get(this); Sc && Sc->IsMenuMode()) return;
 	if (bDead) { TryReturn(); return; }
+	// At peace this ticks four times a second; the first tick of a fight still brings that quarter second, and a cliff racer went
+	// all of it, 1.7 m, in one frame (D33).
+	if (State != EState::Peace) DeltaTime = FMath::Min(DeltaTime, GetWorld()->GetDeltaSeconds());
 
 	// Fatigue comes back whether fighting or not.
 	if (Stats.IsValid())
@@ -845,7 +848,7 @@ bool UAshCombatComponent::Approach(const AActor* T, float DeltaTime)
 	const TOptional<float> G = GroundBelow(FVector(Next.X, Next.Y, Loc.Z));
 	// Up a step, or down to whatever floor there is: never level out over a drop. (Far above its feet: flying.)
 	if (G && *G - Ground < 60.f)
-		Owner->SetActorLocation(FVector(Next.X, Next.Y, AshSmoothZ(float(Loc.Z), *G + FootOffset, DeltaTime)), true);
+		Owner->SetActorLocation(FVector(Next.X, Next.Y, AshSmoothZ(float(Loc.Z), *G + FootOffset, DeltaTime, GroundUpright)), true);
 	else if (G || FootOffset > 150.f) Owner->SetActorLocation(FVector(Next.X, Next.Y, Loc.Z), true);
 	else return false;
 	return true;

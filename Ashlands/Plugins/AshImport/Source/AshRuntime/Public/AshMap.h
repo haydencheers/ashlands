@@ -52,6 +52,7 @@ public:
 	bool QuestMarkers() const;
 	void SetQuestMarkers(bool bOn);
 	const FAshQuestMark& QuestMark() const { return Current; }
+	bool ClickQuest(const FString& Quest);
 	int32 MapQuests() const;  // rows in the open map's list, and which is chosen (tests)
 	FString MapChosen() const;
 	int32 MapUnpainted() const;  // cells of the world still to paint; -1 before the map was first opened (tests)

@@ -61,6 +61,9 @@ private:
 	bool Rest(int32 Hours);  // the hours themselves; true if something woke the player
 	// Sleeping in the wilds: the region's sleep creature may find the player (REGN BNAM).
 	bool WakeToCreature(int32& Hours);
+public:
+	FString WokenBy;  // the last visitor of a night outdoors (tests)
+private:
 	void ShowMagic();
 	void ShowAlchemy();
 	void Brew();

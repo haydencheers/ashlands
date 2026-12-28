@@ -304,6 +304,7 @@ void SAshBagWindow::Construct(const FArguments& A)
 
 	TSharedRef<SHorizontalBox> Bottom = SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[SAssignNew(FooterBox, SBox)];
 	auto Press = [&](const FString& Text, TFunction<void()> Do) { Bottom->AddSlot().AutoWidth().Padding(8, 0, 0, 0)[Click(Label(Text, BagInk), MoveTemp(Do), BagColour(TEXT("5a4522")), FMargin(14.f, 7.f))]; };
+	Press(bPad ? (bContainer ? TEXT("Drop  (Y)") : TEXT("Drop  (X)")) : TEXT("Drop  (R)"), [this]() { if (bMarkedPlayers && !MarkedId.IsEmpty()) OnDrop.ExecuteIfBound(FString(MarkedId), false); });
 	if (bContainer) Press(bPad ? TEXT("Take all  (X)") : TEXT("Take all  (E)"), [this]() { OnTakeAll.ExecuteIfBound(); });
 	if (OnDispose.IsBound()) Press(bPad ? TEXT("Dispose of body  (View)") : TEXT("Dispose of body  (Delete)"), [this]() { const FSimpleDelegate Do = OnDispose; Do.ExecuteIfBound(); });
 	Press(bPad ? TEXT("Close  (B)") : TEXT("Close"), [this]() { const FSimpleDelegate Do = OnClose; Do.ExecuteIfBound(); });
@@ -689,7 +690,7 @@ FReply SAshBagWindow::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key)
 	const FKey K = Key.GetKey();
 	const bool bMine = bMarkedPlayers && !MarkedId.IsEmpty();
 	const FString Id = MarkedId;  // the lists may be built anew while it is dealt with
-	if (K == EKeys::R) { if (bMine) OnDrop.ExecuteIfBound(Id, Key.IsShiftDown()); return FReply::Handled(); }
+	if (K == EKeys::R || (K == EKeys::E && !bContainer)) { if (bMine) OnDrop.ExecuteIfBound(Id, Key.IsShiftDown()); return FReply::Handled(); }
 	if (const int32 Number = AshNumberKey(K)) { if (bMine) OnBind.ExecuteIfBound(Number, Id); return FReply::Handled(); }
 	if (K == EKeys::I || K == EKeys::Escape || K == EKeys::Tab) { const FSimpleDelegate Do = OnClose; Do.ExecuteIfBound(); return FReply::Handled(); }
 	if (K == EKeys::Gamepad_LeftShoulder || K == EKeys::Q) { NextKind(-1); return FReply::Handled(); }
@@ -702,7 +703,7 @@ FReply SAshBagWindow::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key)
 		return FReply::Handled();
 	}
 	if ((K == EKeys::Gamepad_Special_Left || K == EKeys::Delete) && OnDispose.IsBound()) { const FSimpleDelegate Do = OnDispose; Do.Execute(); return FReply::Handled(); }
-	if (K == EKeys::E && bContainer) { OnTakeAll.ExecuteIfBound(); return FReply::Handled(); }
+	if (K == EKeys::E) { OnTakeAll.ExecuteIfBound(); return FReply::Handled(); }
 	return SCompoundWidget::OnKeyDown(Geometry, Key);
 }
 

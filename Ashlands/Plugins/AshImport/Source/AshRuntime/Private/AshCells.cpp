@@ -443,10 +443,6 @@ void FAshCellBuilder::BuildFromUrl(UWorld* World)
 	const std::string Name = ash::esm::toLowerAscii(Cell->header.name);
 	FTransform Start = FTransform::Identity;
 	ArrivalInto(CellsFromUtf8(Cell->header.name), Start);
-	// On the floor, not a metre over the stored point: under a low ceiling the pawn was pushed out of the room and fell for ever.
-	FHitResult Floor;
-	if (const FVector Point = Start.GetLocation() - FVector(0, 0, 100); World->LineTraceSingleByChannel(Floor, Point + FVector(0, 0, 60), Point - FVector(0, 0, 300), ECC_Pawn))
-		Start.SetLocation(Floor.ImpactPoint + FVector(0, 0, 93));
 	// A new game starts below deck on the prison ship, about a metre in front of Jiub, facing him (I).
 	if (Name == "imperial prison ship")
 		for (const ash::esm::PlacedRef& P : Cell->refs)
@@ -459,6 +455,10 @@ void FAshCellBuilder::BuildFromUrl(UWorld* World)
 				Start = DoorArrival(D);
 				break;
 			}
+	// On the floor, not a metre over the stored point: under a low ceiling the pawn was pushed out of the room and fell for ever.
+	FHitResult Floor;
+	if (const FVector Point = Start.GetLocation() - FVector(0, 0, 100); World->LineTraceSingleByChannel(Floor, Point + FVector(0, 0, 60), Point - FVector(0, 0, 300), ECC_Pawn))
+		Start.SetLocation(Floor.ImpactPoint + FVector(0, 0, 93));
 	// The empty map may bring a player start of its own; the game would pick between the two at random.
 	for (TActorIterator<APlayerStart> It(World); It; ++It) It->Destroy();
 	SpawnAt(World, APlayerStart::StaticClass(), Start);
@@ -635,9 +635,9 @@ bool FAshCellBuilder::PlaceSome(UWorld* World, const ash::esm::MergedCell& Cell,
 			UPointLightComponent* C = Cast<UPointLightComponent>(Light->GetLightComponent());
 			C->SetMobility(EComponentMobility::Movable);
 			C->SetLightColor(FColor(LD.r, LD.g, LD.b));
-			// Outdoors the lanterns are all there is to see by at night, so they reach further than the originals (I).
+			// Outdoors the lanterns reach a little further than the originals (I); twice as far was too much (D119).
 			const bool bOpenAir = IsExteriorUrl(World);
-			C->SetAttenuationRadius(FMath::Max(1, LD.radius) * kCellsUnitScale * Ref.scale * (bOpenAir ? 2.f : 1.f));
+			C->SetAttenuationRadius(FMath::Max(1, LD.radius) * kCellsUnitScale * Ref.scale * (bOpenAir ? AshLook::LampReach() : 1.f));
 			// Gentle falloff across the radius, like the original lights (I), instead of inverse-square.
 			C->bUseInverseSquaredFalloff = false;
 			C->SetLightFalloffExponent(kCellsLightFalloff);

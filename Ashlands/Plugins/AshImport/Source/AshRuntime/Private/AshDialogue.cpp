@@ -655,7 +655,7 @@ void UAshDialogueSubsystem::AddJournalEntry(const FString& Quest, int32 Index)
 	UE_LOG(LogAshDialogue, Display, TEXT("Journal %s %d: %s"), *Quest, Index, *E.Text);
 	if (Window.IsValid()) Window->AddNote(TEXT("Your journal has been updated."));
 	else if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(TEXT("Your journal has been updated."));
-	if (S->DialogueSession()->questFinished(ToUtf8(Quest), Index)) AnnounceFinished(Quest);
+	if (UAshQuestSubsystem* Q = GetGameInstance()->GetSubsystem<UAshQuestSubsystem>()) Q->Finished();  // tells of what this ends
 }
 
 // Ash.Talk <id>: talk to the nearest loaded reference with this id. Ash.Ask <topic>, Ash.Choose <n>, Ash.Goodbye,
@@ -717,13 +717,11 @@ static FAutoConsoleCommandWithWorldAndArgs GAshFaceCmd(TEXT("Ash.Face"), TEXT("A
 		PC->SetControlRotation(Look);
 	}));
 
-void UAshDialogueSubsystem::AnnounceFinished(const FString& Quest)
+void UAshDialogueSubsystem::AnnounceFinished(const FString& Title)
 {
-	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
-	const ash::dialogue::Topic* T = Sc && Sc->DialogueData() ? Sc->DialogueData()->find(ToUtf8(Quest)) : nullptr;
-	const ash::dialogue::Response* N = T ? T->questNameEntry() : nullptr;
-	const FString Note = TEXT("Quest complete: ") + SAshJournalWindow::QuestTitle(N ? FString(UTF8_TO_TCHAR(N->text.c_str())) : FString(),
-		T ? FString(UTF8_TO_TCHAR(T->id.c_str())) : Quest);
+	const FString Note = TEXT("Quest complete: ") + Title;
+	UE_LOG(LogAshDialogue, Display, TEXT("%s"), *Note);
+	++Announced;
 	if (Window.IsValid()) Window->AddNote(Note);
 	else if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(Note);
 }
@@ -747,7 +745,6 @@ void UAshDialogueSubsystem::ToggleJournal()
 	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	TArray<SAshJournalWindow::FEntry> Entries;
 	UAshQuestSubsystem* Quests = GetGameInstance()->GetSubsystem<UAshQuestSubsystem>();
-	const TSet<FString> Ours = Quests ? Quests->Finished() : TSet<FString>();
 	for (const FAshJournalEntry& J : JournalEntries)
 	{
 		SAshJournalWindow::FEntry E;
@@ -760,7 +757,7 @@ void UAshDialogueSubsystem::ToggleJournal()
 			E.bFinished = S->DialogueSession()->questFinished(ToUtf8(J.Quest), J.Index);
 			if (const ash::dialogue::Topic* T = S->DialogueData()->find(ToUtf8(J.Quest))) E.Quest = FromUtf8(T->id);
 		}
-		E.bFinished |= Ours.Contains(J.Quest.ToLower());
+		if (Quests) E.bFinished = Quests->IsOver(J.Quest);
 		Entries.Add(E);
 	}
 	// The quest the compass is marking shows as followed, chosen or not.

@@ -183,6 +183,7 @@ struct FAshSaveData
 	TMap<FString, float> OpenDoors, Burnt;  // version 20
 	FString Lit;
 	FString Who;               // version 21: whose game it is
+	int64 Written = 0;         // version 21: when (UTC ticks); a file's own time has whole seconds
 	bool bStartupDue = false;  // from before version 20: the game's Startup script has never run
 
 	// For the log: enough to see at a glance that a save and its load hold the same game.
@@ -241,7 +242,7 @@ struct FAshSaveData
 		if (Version >= 9) A << ItemWear;
 		if (Version >= 20) A << OpenDoors << Lit << Burnt;
 		if (Version < 20) bStartupDue = true;
-		if (Version >= 21) A << Who;
+		if (Version >= 21) A << Who << Written;
 		// Before that no save said whose it was: by who they are. The same person started twice counts as one.
 		else if (A.IsLoading()) Who = TEXT("old ") + FMD5::HashAnsiString(*FString::Printf(TEXT("%s|%s|%s|%s|%d"), *Name, *Race, *Class, *Sign, bFemale ? 1 : 0).ToLower());
 	}
@@ -495,6 +496,7 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 	const UAshCharacterSubsystem& Ch = *GI->GetSubsystem<UAshCharacterSubsystem>();
 	if (Who.IsEmpty()) Who = FGuid::NewGuid().ToString();
 	D.Who = Who;
+	D.Written = FDateTime::UtcNow().GetTicks();
 	D.Name = Ch.Name; D.Race = Ch.RaceId; D.Class = Ch.ClassId; D.Sign = Ch.SignId;
 	D.bFemale = Ch.bFemale;
 	D.bNewGame = Ch.bNewGame;
@@ -537,6 +539,7 @@ bool UAshSaveSubsystem::Save(const FString& Name, FString* Why)
 		if (Why) *Why = TEXT("the file could not be written");
 		return false;
 	}
+	Read.Remove(Name);
 	PlaySinceSave = 0.f;
 	Checkpoint = Bytes;
 	UE_LOG(LogAshSave, Display, TEXT("Saved %s (%d bytes) at %s: %s"), *Name, Bytes.Num(), *D.Location.ToString(), *D.Summary());
@@ -885,11 +888,11 @@ TArray<FAshSaveInfo> UAshSaveSubsystem::Saves() const
 		const FString Slot = FPaths::GetBaseFilename(F);
 		const FDateTime When = IFileManager::Get().GetTimeStamp(*(Dir / F));
 		FAshSaveInfo& Known = Read.FindOrAdd(Slot);
-		if (Known.Slot.IsEmpty() || Known.When != When)
+		if (Known.Slot.IsEmpty() || Known.Stamp != When)
 		{
 			Known = FAshSaveInfo();
 			Known.Slot = Slot;
-			Known.When = When;
+			Known.When = Known.Stamp = When;
 			Known.bAuto = Slot.StartsWith(TEXT("autosave"));
 			Known.bQuick = Slot.StartsWith(TEXT("quicksave"));
 			Known.Name = TEXT("Unknown");
@@ -904,6 +907,7 @@ TArray<FAshSaveInfo> UAshSaveSubsystem::Saves() const
 			if (!A.IsError() && !D.Map.IsEmpty())
 			{
 				Known.Who = D.Who;
+				if (D.Written) Known.When = FDateTime(D.Written);
 				Known.Name = D.Name;
 				const ash::esm::RaceData* Race = Db ? Db->findRace(SaveUtf8(D.Race)) : nullptr;
 				const ash::esm::ClassData* Class = Db ? Db->findClass(SaveUtf8(D.Class)) : nullptr;
@@ -1291,7 +1295,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAshLoadMenuCmd(TEXT("Ash.LoadMenu"),
 	}));
 static FAutoConsoleCommandWithWorldAndArgs GAshAnewCmd(TEXT("Ash.Anew"), TEXT("Ash.Anew <interior>: a new game there, with the opening behind (tests)"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) {
-		if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(W); S && A.Num()) S->NewGame(FAshCellBuilder::InteriorMap(FString::Join(A, TEXT(" "))));
+		if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(W)) S->NewGame(A.Num() ? FAshCellBuilder::InteriorMap(FString::Join(A, TEXT(" "))) : FString());
 	}));
 static FAutoConsoleCommandWithWorldAndArgs GAshNameCmd(TEXT("Ash.Name"), TEXT("Ash.Name <name>: name the player (tests)"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) {

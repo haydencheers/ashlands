@@ -60,6 +60,7 @@ constexpr uint16 kAlphaTest = 0x0200;
 // Hard-edged alpha: at most this share of partly transparent pixels (the importer's rule).
 constexpr double kCutoutMidFraction = 0.1;
 constexpr float kUnitScale = AshConvert::DefaultUnitScale;
+constexpr float kFlameSize = 0.82f;
 
 // A transient texture from mip levels already in GPU layout (DXT blocks, or BGRA8 pixels).
 UTexture2D* NewRuntimeTexture(EPixelFormat Format, const TArray<TPair<FIntPoint, TArray64<uint8>>>& Mips, bool bHasAlpha)
@@ -579,8 +580,10 @@ UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::Mes
 			AshAppendShape(Into, *P, P->uvSets.empty() ? nullptr : &P->uvSets[0], &P->colors, nullptr, Slots.Slot(Mat), bTangents);
 		}
 		if (bFires)
-			for (const ash::nif::ParticleSystem& P : *Particles)
+			for (ash::nif::ParticleSystem P : *Particles)
 			{
+				// Torches, hearths and candles burn a little lower than their particles would say (the owner, D120).
+				if (bRealFire && P.adds && P.material.baseTexture.find("spark") == std::string::npos) { P.size *= kFlameSize; P.speed *= kFlameSize; }
 				const FName Slot = Slots.Slot(ParticleMaterial(P));
 				FireSlots.Add(Slot);
 				if (IsBlaze(P)) AppendBlaze(Into, P, Slot, Reach);

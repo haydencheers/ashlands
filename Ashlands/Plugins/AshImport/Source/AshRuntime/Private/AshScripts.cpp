@@ -1302,6 +1302,9 @@ void UAshScriptSubsystem::Tick(float DeltaTime)
 {
 	UWorld* W = GetGameInstance()->GetWorld();
 	if (!W || !W->HasBegunPlay() || !bRunScripts) return;
+	// A new game or a save has been chosen and its place is not here yet: the game being left has ended. One more round of its scripts
+	// took the silenced voice for a finished line and asked the new game's player for a name at once (D110).
+	if (const UAshSaveSubsystem* Sv = GetGameInstance()->GetSubsystem<UAshSaveSubsystem>(); Sv && Sv->IsAwaited()) return;
 	const FString Cell = PlayerCellName();
 	bCellChanged = Cell != LastPlayerCell;
 	LastPlayerCell = Cell;

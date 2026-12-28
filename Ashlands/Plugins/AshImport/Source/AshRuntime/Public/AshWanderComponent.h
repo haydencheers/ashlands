@@ -90,6 +90,7 @@ private:
 	bool bFacing = false;    // turning the whole body to whom they watch, not only the head
 	FVector Settle = FVector::ZeroVector;
 	TOptional<float> GroundBelow(const FVector& At) const;
+	mutable float GroundUpright = 1.f;  // how level the last ground found was (1: flat)
 	bool TooDeep(float GroundZ) const { return bHasWaterLevel && GroundZ < WaterLevel - MaxWadeDepth; }
 	bool CanWander() const { return WanderDistance > 0.f && Walk && WalkSpeed > 0.f; }
 

@@ -124,6 +124,7 @@ private:
 	void Play(UObject* Anim, bool bLoop);
 	void Die();
 	TOptional<float> GroundBelow(const FVector& At) const;
+	mutable float GroundUpright = 1.f;  // how level the last ground found was (1: flat)
 	void Face(const FVector& Where, float DeltaTime, float Rate = 360.f);
 	void BeginAttack();
 	void LandAttack();

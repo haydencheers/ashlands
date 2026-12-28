@@ -120,3 +120,15 @@ do Ash.Pad Gamepad_FaceButton_Left
 expect item steel longsword == 1
 expect item iron dagger == 1
 expect inventory-open == 0
+
+# D122: X drops what is marked, when nothing but one's own things is open; at a container X takes all, as before.
+case: drop-by-controller
+tags: quick
+cell: Seyda Neen, Fargoth's House
+run Player->AddItem "iron longsword" 1
+do Ash.Inventory
+do Ash.Pad Gamepad_RightShoulder
+wait bag marked == iron longsword within 3
+do Ash.Pad Gamepad_FaceButton_Left
+wait item iron longsword == 0 within 3
+expect here iron longsword == 1

@@ -20,6 +20,9 @@ ASHRUNTIME_API void Refresh();    // after the option changed: renderer settings
 // A lamp's brightness and shadows. Classic is its brightness in the classic look.
 void DressLamp(UPointLightComponent* Lamp, float Classic, bool bOpenAir);
 float LampScale(bool bOpenAir);
+float LampReach();  // outdoors, on the original's
+struct FNight { float Moon, Sky, Cloud; };  // on the classic; Cloud: what the worst weather leaves of them
+FNight Night();
 // An interior's even light, its sunlight and its picture settings.
 void DressRoom(USkyLightComponent* Even, float ClassicEven, UDirectionalLightComponent* Sun, float ClassicSun, FPostProcessSettings& P, float ClassicExposure);
 // What both kinds of place share: contrast, colour, glow.

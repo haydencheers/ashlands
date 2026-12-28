@@ -297,6 +297,17 @@ The critical path on the engine side runs through P1 → P4: the MWScript VM and
 
 ---
 
+### 6.2 A livelier world (from the owner's requests, 28 Dec 2026)
+
+New features of ours, planned as pieces of their own and no longer kept as defects. Each is an option where it changes how the game plays.
+
+| Item | What | Needs first |
+|---|---|---|
+| Grass and clutter (was D25) | Ground plants by region and land texture, thinned out with distance | New art that may be distributed (art project); a way for packs to bring grass |
+| More critters (was D24) | Harmless creatures and insects by region, time and weather | New models or the game's own small creatures; a limit on their number |
+| Mounts (was D80) | Riding a guar, kagouti or kwama; no horses | A seat and riding clips; how it fits with silt striders and boats |
+| Hanging signs that swing (was D44) | All hanging signs move a little in the wind. Signs the game's scripts turn already do | A rule that finds every such sign |
+
 ## 7. Testing strategy
 
 - **Format oracles.** Parse every file, round-trip records byte-for-byte where possible, and check counts against §2.

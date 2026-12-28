@@ -1,6 +1,7 @@
 // Art packs in the game (docs/packs-and-mods.md "Art packs"): their materials, textures, ground and meshes, and the
 // switch between them and the originals. Textures appear small at once and in full when a background read is done.
 #include "AshAssets.h"
+#include "AshOptions.h"
 
 #include "AshData.h"
 #include "AshMeshBuild.h"
@@ -200,6 +201,7 @@ FGroundLayer BuildGroundLayer(const TArray<FString>& Files, int32 Side, TArray<u
 void UAshAssetSubsystem::OpenPacks()
 {
 	Packs = MakeShared<ash::pack::PackSet>();
+	bSmooth = AshOptions::SmoothModels();
 	bPacksOn = !FParse::Param(FCommandLine::Get(), TEXT("AshNoPacks"));
 	TArray<FString> Folders;
 	FString More;
@@ -532,11 +534,25 @@ bool UAshAssetSubsystem::PackCollides(const FString& ModelKey) const
 
 void UAshAssetSubsystem::SetPacks(bool bOn)
 {
+	if (bOn == bPacksOn || !GetGameInstance()->GetWorld()) return;
+	SwapMeshes([this, bOn] { bPacksOn = bOn; }, bOn ? TEXT("Art packs on") : TEXT("Art packs off"));
+	ApplyTerrainMaterials();
+}
+
+void UAshAssetSubsystem::SetSmooth(bool bOn)
+{
+	if (bOn == bSmooth || !GetGameInstance()->GetWorld()) return;
+	const int32 Before = Stats.Smoothed;
+	SwapMeshes([this, bOn] { bSmooth = bOn; }, bOn ? TEXT("Smooth models on") : TEXT("Smooth models off"));
+	UE_LOG(LogAshPacks, Display, TEXT("%d models rounded"), Stats.Smoothed - Before);
+}
+
+void UAshAssetSubsystem::SwapMeshes(TFunctionRef<void()> Change, const TCHAR* What)
+{
 	UWorld* World = GetGameInstance()->GetWorld();
-	if (bOn == bPacksOn || !World) return;
 	const double T0 = FPlatformTime::Seconds();
 	const TArray<UStaticMesh*> OldLand = DistantMeshes.IsEmpty() ? TArray<UStaticMesh*>() : DistantLandMeshes();
-	bPacksOn = bOn;
+	Change();
 	int32 Swapped = 0;
 	TArray<UStaticMeshComponent*> Components;
 	for (TObjectIterator<UStaticMeshComponent> It; It; ++It)
@@ -571,9 +587,14 @@ void UAshAssetSubsystem::SetPacks(bool bOn)
 		if (UHierarchicalInstancedStaticMeshComponent* H = Cast<UHierarchicalInstancedStaticMeshComponent>(C)) H->BuildTreeIfOutdated(true, true);
 		++Swapped;
 	}
-	ApplyTerrainMaterials();
-	UE_LOG(LogAshPacks, Display, TEXT("Art packs %s: %d objects changed in %.2f s"), bOn ? TEXT("on") : TEXT("off"), Swapped, FPlatformTime::Seconds() - T0);
+	UE_LOG(LogAshPacks, Display, TEXT("%s: %d objects changed in %.2f s"), What, Swapped, FPlatformTime::Seconds() - T0);
 }
+
+// Ash.Smooth [on|off]: the originals' models rounded, or as they are.
+static FAutoConsoleCommandWithWorldAndArgs GAshSmoothCmd(TEXT("Ash.Smooth"), TEXT("Ash.Smooth [on|off]: round the originals' models, or show them as they are"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		if (UAshAssetSubsystem* A = UAshAssetSubsystem::Get(W)) A->SetSmooth(Args.IsEmpty() ? !A->Smooth() : Args[0] == TEXT("on"));
+	}));
 
 // Ash.Packs [on|off]: show or switch the art packs, to compare them with the originals.
 static FAutoConsoleCommandWithWorldAndArgs GAshPacksCmd(TEXT("Ash.Packs"), TEXT("Ash.Packs [on|off]: switch art packs on or off (no word: the other way)"),

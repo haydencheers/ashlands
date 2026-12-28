@@ -16,6 +16,7 @@
 #include "AshDialogue.h"
 #include "AshDoors.h"
 #include "AshInventory.h"
+#include "AshLive.h"
 #include "AshBag.h"
 #include "AshListWindow.h"
 #include "AshMagic.h"
@@ -81,12 +82,13 @@ public:
 		if (Category.ToString().StartsWith(TEXT("LogAsh")) && Category != TEXT("LogAshCase"))
 		{
 			Recent.Add(FString(V).Left(160));
-			if (Recent.Num() > 6) Recent.RemoveAt(0);
+			if (Recent.Num() > Keep) Recent.RemoveAt(0);
 		}
 	}
 	void Reset() { FScopeLock L(&Lock); Errors.Reset(); Messages.Reset(); Recent.Reset(); }
 	TArray<FString> GetErrors() { FScopeLock L(&Lock); return Errors; }
 	TArray<FString> GetRecent() { FScopeLock L(&Lock); return Recent; }
+	int32 Keep = 6;  // recent lines
 	bool Told(const FString& What)
 	{
 		FScopeLock L(&Lock);
@@ -140,7 +142,53 @@ public:
 		return true;
 	}
 
+	// ---- One step at a time, in a game somebody plays (AshLive.h) ----
+	void LiveListen(bool bOn)
+	{
+		Listener.Keep = 60;
+		if (bOn) GLog->AddOutputDevice(&Listener); else GLog->RemoveOutputDevice(&Listener);
+	}
+	bool LiveAsk(const FString& Text, FString& Out)
+	{
+		if (!Ready()) { Out = TEXT("the player is not in a place: a title, a journey or a load"); return false; }
+		if (Query(Fill(Text), Out)) return true;
+		Out = Why;
+		return false;
+	}
+	ELive LiveStep(const FString& Line, bool bFirst, float Dt, FString& Said)
+	{
+		FStep S;
+		if (!Line.Split(TEXT(" "), &S.Verb, &S.Rest)) S.Verb = Line;
+		S.Rest.TrimStartAndEndInline();
+		if (bFirst) { StepTime = 0.f; bLiveWaited = false; } else StepTime += Dt;
+		const bool bJourney = S.Verb == TEXT("travelled") || S.Verb == TEXT("go");
+		// A console command may be what starts a game. Anything else waits until there is one.
+		if (!World() || (!Ready() && S.Verb != TEXT("do") && !(bJourney && !bFirst)))
+		{
+			bLiveWaited = true;
+			if (StepTime < 60.f) return ELive::Going;
+			Said = TEXT("the player is not in a place");
+			return ELive::Failed;
+		}
+		if (bLiveWaited) { bLiveWaited = false; bFirst = true; StepTime = 0.f; }
+		if ((S.Verb == TEXT("expect") || S.Verb == TEXT("wait") || S.Verb == TEXT("hold")) && !ParseCondition(S.Rest).bValid) { Said = TEXT("no comparison"); return ELive::Failed; }
+		if (bFirst && !bJourney && S.Verb != TEXT("expect") && S.Verb != TEXT("let")) LeftWorld = World();
+		const EStep R = Do(S, bFirst);
+		if (R == EStep::Failed) Said = TEXT("wanted ") + Expected + TEXT(", found ") + Actual;
+		return R == EStep::Done ? ELive::Done : R == EStep::Again ? ELive::Going : ELive::Failed;
+	}
+	void LiveLetGo() { if (Held.IsValid()) { Key(Held, IE_Released); Held = FKey(); } }
+	TArray<FString> LiveRecent()
+	{
+		TArray<FString> L = Listener.GetErrors();
+		if (L.Num() > 20) L.RemoveAt(0, L.Num() - 20);
+		for (FString& E : L) E = TEXT("error: ") + E.Left(300);
+		L.Append(Listener.GetRecent());
+		return L;
+	}
+
 private:
+	bool bLiveWaited = false;
 	FListener Listener;
 	FString ResultFile;
 	TArray<FCase> Cases;
@@ -693,7 +741,7 @@ private:
 
 	static bool Command(const FString& Line)
 	{
-		return IConsoleManager::Get().ProcessUserConsoleInput(*Line, *GLog, World());
+		return IConsoleManager::Get().ProcessUserConsoleInput(*Line, *GLog, World()) || GEngine->Exec(World(), *Line, *GLog);  // the engine's own, such as "quit"
 	}
 	static void Key(const FKey& K, EInputEvent E)
 	{
@@ -1007,5 +1055,12 @@ private:
 };
 
 FRunner& Runner() { static FRunner* R = new FRunner; return *R; }
+
+void Listen(bool bOn) { Runner().LiveListen(bOn); }
+bool Ask(const FString& Query, FString& Answer) { return Runner().LiveAsk(Query, Answer); }
+ELive Step(const FString& Line, bool bFirst, float Dt, FString& Said) { return Runner().LiveStep(Line, bFirst, Dt, Said); }
+void LetGo() { Runner().LiveLetGo(); }
+TArray<FString> Recent() { return Runner().LiveRecent(); }
+
 FDelayedAutoRegisterHelper GAshCasesStart(EDelayedRegisterRunPhase::EndOfEngineInit, []() { Runner().Start(); });
 }  // namespace AshCases

@@ -7,6 +7,7 @@ public class AshRuntime : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "Slate", "SlateCore", "AshFormats", "MoviePlayer", "MeshDescription", "StaticMeshDescription", "RenderCore", "RHI", "PhysicsCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "HTTPServer", "Json" });  // the live link for tests (AshLink.cpp)
 		PrivateDependencyModuleNames.Add("AudioExtensions");  // USoundWave's interfaces
 		AddEngineThirdPartyPrivateStaticDependencies(Target, "dr_libs");  // MP3 voices (public domain decoder)
 	}

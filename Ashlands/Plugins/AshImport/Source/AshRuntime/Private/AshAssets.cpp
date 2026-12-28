@@ -30,6 +30,7 @@
 #include "ash/nif/NifFile.h"
 #include "ash/nif/NifSkeleton.h"
 #include "ash/nif/NifScene.h"
+#include "ash/nif/Smooth.h"
 #include "ash/pack/Pack.h"
 #include "ash/vfs/FileSystem.h"
 #include "ash/esm/WorldDatabase.h"
@@ -298,7 +299,7 @@ UMaterialInterface* UAshAssetSubsystem::Material(const ash::nif::MeshMaterial& M
 const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPath, bool bAttached)
 {
 	const FString Key = AssetsFromUtf8(ash::vfs::FileSystem::normalize("meshes/" + ModelPath));
-	const FString PlainKey = bAttached ? Key + TEXT("|attached") : Key;
+	const FString PlainKey = Key + (bAttached ? TEXT("|attached") : TEXT("")) + (bSmooth ? TEXT("|smooth") : TEXT(""));
 	const FAshRuntimeMesh* Plain = Meshes.Find(PlainKey);
 	const bool bPacked = bPacksOn && HasPacks() && (!Plain || Plain->bPackable);
 	const FString CacheKey = bPacked ? PlainKey + TEXT("|pack") : PlainKey;
@@ -351,7 +352,23 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 			Out.bPackable = Out.bPackable || (!P->material.baseTexture.empty() && Packs->texture(Data->Files().resolveTexture(P->material.baseTexture)));
 	}
 	if (bPacked && !bAttached) Out.Mesh = BuildPackMesh(Key);
-	if (!Out.Mesh) Out.Mesh = BuildMesh(Visual, false, Out.bNoCollision, bPacked);
+	std::vector<ash::nif::MeshPart> Fine;
+	if (!Out.Mesh && bSmooth && !Out.bEditorOnly && !bPlant)
+	{
+		for (const ash::nif::MeshPart* P : Visual) Fine.push_back(*P);
+		if (ash::nif::smoothModel(Fine))
+		{
+			std::vector<const ash::nif::MeshPart*> Round;
+			for (const ash::nif::MeshPart& P : Fine) Round.push_back(&P);
+			Out.Mesh = BuildMesh(Round, false, true, bPacked, &Visual);
+			// What is walked into is the original's shape all the same.
+			if (UBodySetup* Body = Out.Mesh && !Out.bNoCollision ? Out.Mesh->GetBodySetup() : nullptr) Body->CollisionTraceFlag = CTF_UseComplexAsSimple;
+			if (Out.Mesh && Collision.empty()) Collision = Visual;
+			++Stats.Smoothed;
+		}
+	}
+	if (Out.Mesh && !Fine.empty()) {}
+	else if (!Out.Mesh) Out.Mesh = BuildMesh(Visual, false, Out.bNoCollision, bPacked);
 	else if (!PackCollides(Key) && Collision.empty()) Collision = Visual;  // the original's shape is still what is walked into
 	if (UBodySetup* Body = Out.Mesh ? Out.Mesh->GetBodySetup() : nullptr; Body && Out.bNoCollision) Body->CollisionTraceFlag = CTF_UseSimpleAsComplex;
 	if (Out.Mesh && !Collision.empty() && !Out.bNoCollision)
@@ -378,22 +395,29 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 }
 
 
-UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision, bool bNoCollision, bool bPack)
+UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision, bool bNoCollision, bool bPack,
+	const std::vector<const ash::nif::MeshPart*>* FromAfar)
 {
-	FMeshDescription Desc;
-	FStaticMeshAttributes Attr(Desc);
-	Attr.Register();
-	Attr.GetVertexInstanceUVs().SetNumChannels(1);
+	FMeshDescription Desc, Low;
 	FAshMeshSlots Slots;
 	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
-	for (const ash::nif::MeshPart* P : Parts)
+	const auto Fill = [&](FMeshDescription& Into, const std::vector<const ash::nif::MeshPart*>& From)
 	{
-		UMaterialInterface* Mat = bForCollision ? nullptr : Material(P->material, bPack);
-		// Only a pack's surface has a normal map, which needs tangents that follow the texture.
-		const bool bTangents = bPack && !bForCollision && !P->material.baseTexture.empty() && PackFor(AssetsFromUtf8(Data->Files().resolveTexture(P->material.baseTexture)));
-		AshAppendShape(Desc, *P, P->uvSets.empty() ? nullptr : &P->uvSets[0], &P->colors, nullptr, Slots.Slot(Mat), bTangents);
-	}
+		FStaticMeshAttributes Attr(Into);
+		Attr.Register();
+		Attr.GetVertexInstanceUVs().SetNumChannels(1);
+		for (const ash::nif::MeshPart* P : From)
+		{
+			UMaterialInterface* Mat = bForCollision ? nullptr : Material(P->material, bPack);
+			// Only a pack's surface has a normal map, which needs tangents that follow the texture.
+			const bool bTangents = bPack && !bForCollision && !P->material.baseTexture.empty() && PackFor(AssetsFromUtf8(Data->Files().resolveTexture(P->material.baseTexture)));
+			AshAppendShape(Into, *P, P->uvSets.empty() ? nullptr : &P->uvSets[0], &P->colors, nullptr, Slots.Slot(Mat), bTangents);
+		}
+	};
+	Fill(Desc, Parts);
 	if (Desc.Triangles().Num() == 0) return nullptr;
+	TArray<const FMeshDescription*> Levels{&Desc};
+	if (FromAfar) { Fill(Low, *FromAfar); Levels.Add(&Low); }
 
 	UStaticMesh* Mesh = NewObject<UStaticMesh>(this, NAME_None, RF_Transient);
 	Mesh->SetStaticMaterials(Slots.Materials);
@@ -402,7 +426,8 @@ UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::Mes
 	Params.bCommitMeshDescription = false;
 	Params.bFastBuild = true;
 	Params.bAllowCpuAccess = !bNoCollision;  // complex collision is cooked from the CPU copy
-	Mesh->BuildFromMeshDescriptions({&Desc}, Params);
+	Mesh->BuildFromMeshDescriptions(Levels, Params);
+	if (FromAfar) { Mesh->GetRenderData()->ScreenSize[0] = 1.f; Mesh->GetRenderData()->ScreenSize[1] = 0.18f; }
 	AshMarkRuntimeMesh(Mesh);
 	Mesh->CreateBodySetup();
 	if (UBodySetup* Body = Mesh->GetBodySetup())

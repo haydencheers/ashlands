@@ -1,6 +1,8 @@
 #include "AshOptions.h"
 #include "HAL/IConsoleManager.h"
+#include "AshAssets.h"
 #include "AshLook.h"
+#include "UObject/UObjectIterator.h"
 #include "GameFramework/GameUserSettings.h"
 #include "Engine/Engine.h"
 #include "Misc/App.h"
@@ -79,6 +81,12 @@ bool AshOptions::FullScreen()
 }
 void AshOptions::NextVoiceVolume() { Cycle(TEXT("VoiceVolume"), VoiceVolume(), {0.f, 0.25f, 0.5f, 0.75f, 1.f}); }
 bool AshOptions::UnrealLight() { return Read(TEXT("UnrealLight"), 1.f) > 0.f; }
+bool AshOptions::SmoothModels() { return Read(TEXT("SmoothModels"), 0.f) > 0.f; }
+void AshOptions::ToggleSmoothModels()
+{
+	Write(TEXT("SmoothModels"), SmoothModels() ? 0.f : 1.f);
+	for (TObjectIterator<UAshAssetSubsystem> It; It; ++It) if (!It->IsTemplate() && It->GetGameInstance()) It->SetSmooth(SmoothModels());
+}
 void AshOptions::ToggleUnrealLight() { Write(TEXT("UnrealLight"), UnrealLight() ? 0.f : 1.f); AshLook::Refresh(); }
 void AshOptions::ToggleSubtitles() { Write(TEXT("Subtitles"), Subtitles() ? 0.f : 1.f); }
 void AshOptions::NextBrightness() { Cycle(TEXT("Brightness"), Brightness(), {1.8f, 2.f, 2.2f, 2.5f, 2.8f}); Apply(); }

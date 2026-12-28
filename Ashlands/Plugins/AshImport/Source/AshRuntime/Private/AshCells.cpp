@@ -274,21 +274,32 @@ bool FAshCellBuilder::ExteriorExists(int32 X, int32 Y)
 
 bool FAshCellBuilder::BuildExterior(UWorld* World, int32 X, int32 Y, TArray<TWeakObjectPtr<AActor>>& Out)
 {
+	if (!Records() || !UAshAssetSubsystem::Get(World) || !ExteriorExists(X, Y)) return false;
+	FProgress All;
+	ContinueExterior(World, X, Y, All, DBL_MAX, Out);
+	return true;
+}
+
+bool FAshCellBuilder::ContinueExterior(UWorld* World, int32 X, int32 Y, FProgress& At, double Until, TArray<TWeakObjectPtr<AActor>>& Out)
+{
 	const ash::esm::WorldDatabase* Db = Records();
 	UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(World);
-	if (!Db || !Assets || !ExteriorExists(X, Y)) return false;
+	if (!Db || !Assets) return true;
 	const double T0 = FPlatformTime::Seconds();
-	if (UStaticMesh* Terrain = Assets->TerrainCell(X, Y))
+	const auto Later = [&]() { At.Seconds += FPlatformTime::Seconds() - T0; return false; };
+	if (!At.bLand)
 	{
-		Out.Add(SpawnMesh(World, FTransform(UAshAssetSubsystem::TerrainOrigin(X, Y)), Terrain));
+		if (Until != DBL_MAX && !Assets->LandReady(X, Y)) return Later();
+		At.bLand = true;
+		if (UStaticMesh* Terrain = Assets->TerrainCell(X, Y)) Out.Add(SpawnMesh(World, FTransform(UAshAssetSubsystem::TerrainOrigin(X, Y)), Terrain));
+		if (FPlatformTime::Seconds() >= Until) return Later();
 	}
-	if (const ash::esm::MergedCell* Cell = Db->findExterior(X, Y))
-		PlaceRefs(World, *Cell, FString::Printf(TEXT("%d,%d"), X, Y), Out);
+	if (const ash::esm::MergedCell* Cell = Db->findExterior(X, Y); Cell && !PlaceSome(World, *Cell, FString::Printf(TEXT("%d,%d"), X, Y), At, Until, Out)) return Later();
 	PlaceExtras(World, FString::Printf(TEXT("%d,%d"), X, Y), Out);
 	++GCellStats.Cells;
-	const double Dt = FPlatformTime::Seconds() - T0;
+	const double Dt = At.Seconds + FPlatformTime::Seconds() - T0;
 	GCellStats.Seconds += Dt;
-	UE_LOG(LogAshCells, Verbose, TEXT("Built cell %d,%d: %d actors, %.3f s"), X, Y, Out.Num(), Dt);
+	UE_LOG(LogAshCells, Verbose, TEXT("Built cell %d,%d: %.3f s; models and pictures so far %.3f s"), X, Y, Dt, Assets->GetStats().Seconds);
 	return true;
 }
 
@@ -549,11 +560,20 @@ void FAshCellBuilder::BuildInteriorEnvironment(UWorld* World, const ash::esm::Me
 
 void FAshCellBuilder::PlaceRefs(UWorld* World, const ash::esm::MergedCell& Cell, const FString& CellName, TArray<TWeakObjectPtr<AActor>>& Out)
 {
+	FProgress All;
+	PlaceSome(World, Cell, CellName, All, DBL_MAX, Out);
+}
+
+bool FAshCellBuilder::PlaceSome(UWorld* World, const ash::esm::MergedCell& Cell, const FString& CellName, FProgress& At, double Until, TArray<TWeakObjectPtr<AActor>>& Out)
+{
 	using ash::esm::BaseType;
 	const ash::esm::WorldDatabase& Db = *Records();
 	UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(World);
-	for (const ash::esm::PlacedRef& P : Cell.refs)
+	const int32 Count = int32(Cell.refs.size());
+	while (!At.bPeople && At.Next < Count)
 	{
+		if (FPlatformTime::Seconds() >= Until) return false;
+		const ash::esm::PlacedRef& P = Cell.refs[size_t(At.Next++)];
 		ash::esm::CellRef Ref = P.ref;
 		const ash::esm::BaseObject* Base = Db.findBase(Ref.baseId);
 		if (!Base) { ++GCellStats.Skipped; continue; }
@@ -617,8 +637,11 @@ void FAshCellBuilder::PlaceRefs(UWorld* World, const ash::esm::MergedCell& Cell,
 			++GCellStats.Lights;
 		}
 	}
-	for (const ash::esm::PlacedRef& P : Cell.refs)
+	if (!At.bPeople) { At.bPeople = true; At.Next = 0; }
+	while (At.Next < Count)
 	{
+		if (FPlatformTime::Seconds() >= Until) return false;
+		const ash::esm::PlacedRef& P = Cell.refs[size_t(At.Next++)];
 		ash::esm::CellRef Ref = P.ref;
 		const ash::esm::BaseObject* Base = Db.findBase(Ref.baseId);
 		if (!Base || (Base->type != BaseType::Npc && Base->type != BaseType::Creature && Base->type != BaseType::LeveledCreature)) continue;
@@ -637,6 +660,7 @@ void FAshCellBuilder::PlaceRefs(UWorld* World, const ash::esm::MergedCell& Cell,
 		else
 			++GCellStats.Skipped;
 	}
+	return true;
 }
 
 // Ash.SweepCells: build every interior in turn and report what is wrong with it (docs/testing.md): meshes that fail to

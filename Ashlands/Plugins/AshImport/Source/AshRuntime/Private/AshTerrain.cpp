@@ -3,6 +3,8 @@
 // and an 18 x 18 index per cell (16 x 16 tiles plus a border from the neighbours) that the terrain master blends.
 #include "AshAssets.h"
 
+#include "Async/Async.h"
+
 #include "AshData.h"
 #include "AshScripts.h"
 #include "AshUnits.h"
@@ -215,21 +217,13 @@ FVector UAshAssetSubsystem::TerrainOrigin(int32 CX, int32 CY)
 	return AshConvert::Position({CX * ash::esm::kCellSize, CY * ash::esm::kCellSize, 0.f}, AshConvert::DefaultUnitScale);
 }
 
-UStaticMesh* UAshAssetSubsystem::TerrainCell(int32 CX, int32 CY)
+// The shape of a cell's land. Any thread: it only reads the records.
+static void FillLand(const ash::esm::Land& Land, FMeshDescription& Desc)
 {
-	if (const TObjectPtr<UStaticMesh>* Found = TerrainCells.Find(FIntPoint(CX, CY))) return *Found;
-	TerrainCells.Add(FIntPoint(CX, CY), nullptr);
-	const ash::esm::WorldDatabase* Db = Records();
-	const ash::esm::MergedLand* L = Db ? Db->findLand(CX, CY) : nullptr;
-	if (!L || !L->land.hasHeights || !MasterTerrain || !LandTextures()) return nullptr;
-	const double T0 = FPlatformTime::Seconds();
-
-	const ash::esm::Land& Land = L->land;
 	const auto Heights = ash::esm::accumulateHeights(Land);
 	constexpr int32 V = ash::esm::kLandVerts;
 	const float S = AshConvert::DefaultUnitScale;
 
-	FMeshDescription Desc;
 	FStaticMeshAttributes Attr(Desc);
 	Attr.Register();
 	auto Positions = Attr.GetVertexPositions();
@@ -281,6 +275,50 @@ UStaticMesh* UAshAssetSubsystem::TerrainCell(int32 CX, int32 CY)
 		Tangents[V0] = (FVector3f::XAxisVector - Normals[V0] * Normals[V0].X).GetSafeNormal();
 		Signs[V0] = -1.f;
 	}
+}
+
+void UAshAssetSubsystem::LandAhead(int32 CX, int32 CY)
+{
+	const FIntPoint At(CX, CY);
+	const ash::esm::WorldDatabase* Db = Records();
+	const ash::esm::MergedLand* L = Db ? Db->findLand(CX, CY) : nullptr;
+	if (!L || !L->land.hasHeights || TerrainCells.Contains(At) || LandShapes.Contains(At)) return;
+	const TSharedRef<FMeshDescription> Shape = MakeShared<FMeshDescription>();
+	LandShapes.Add(At, {Shape, Async(EAsyncExecution::ThreadPool, [Shape, Land = &L->land]() { FillLand(*Land, *Shape); })});
+}
+
+bool UAshAssetSubsystem::LandReady(int32 CX, int32 CY)
+{
+	const FIntPoint At(CX, CY);
+	if (TerrainCells.Contains(At)) return !LandCooking.Contains(At);
+	LandAhead(CX, CY);
+	const FLandShape* Shape = LandShapes.Find(At);
+	if (!Shape) return true;  // there is no land
+	if (!Shape->Filled.IsReady()) return false;
+	return !BuildLand(CX, CY, true) || !LandCooking.Contains(At);
+}
+
+UStaticMesh* UAshAssetSubsystem::TerrainCell(int32 CX, int32 CY)
+{
+	const FIntPoint At(CX, CY);
+	if (LandCooking.Contains(At)) { LandCooking.Remove(At); TerrainCells.Remove(At); }  // wanted before it was ready: made anew, at once
+	if (const TObjectPtr<UStaticMesh>* Found = TerrainCells.Find(At)) return *Found;
+	return BuildLand(CX, CY, false);
+}
+
+UStaticMesh* UAshAssetSubsystem::BuildLand(int32 CX, int32 CY, bool bLater)
+{
+	const FIntPoint At(CX, CY);
+	TerrainCells.Add(At, nullptr);
+	FLandShape Ahead;
+	LandShapes.RemoveAndCopyValue(At, Ahead);
+	if (Ahead.Filled.IsValid()) Ahead.Filled.Wait();
+	const ash::esm::WorldDatabase* Db = Records();
+	const ash::esm::MergedLand* L = Db ? Db->findLand(CX, CY) : nullptr;
+	if (!L || !L->land.hasHeights || !MasterTerrain || !LandTextures()) return nullptr;
+	const double T0 = FPlatformTime::Seconds();
+	if (!Ahead.Shape) { Ahead.Shape = MakeShared<FMeshDescription>(); FillLand(L->land, *Ahead.Shape); }
+	FMeshDescription& Desc = *Ahead.Shape;
 
 	UTexture2D* Index = LandIndex(CX, CY);
 	TerrainIndex.Add(FIntPoint(CX, CY), Index);
@@ -301,7 +339,15 @@ UStaticMesh* UAshAssetSubsystem::TerrainCell(int32 CX, int32 CY)
 		Body->CollisionTraceFlag = CTF_UseComplexAsSimple;
 		Body->bMeshCollideAll = false;
 		Body->InvalidatePhysicsData();
-		Body->CreatePhysicsMeshes();
+		if (!bLater) Body->CreatePhysicsMeshes();
+		else
+		{
+			LandCooking.Add(At, Mesh);
+			Body->CreatePhysicsMeshesAsync(FOnAsyncPhysicsCookFinished::CreateWeakLambda(this, [this, At, Made = TWeakObjectPtr<UStaticMesh>(Mesh)](bool)
+			{
+				if (const TObjectPtr<UStaticMesh>* Waiting = LandCooking.Find(At); Waiting && *Waiting == Made.Get()) LandCooking.Remove(At);
+			}));
+		}
 	}
 	TerrainCells.Add(FIntPoint(CX, CY), Mesh);
 	++Stats.TerrainCells;
@@ -313,6 +359,7 @@ void UAshAssetSubsystem::ForgetTerrainCell(int32 CX, int32 CY)
 {
 	TerrainCells.Remove(FIntPoint(CX, CY));
 	TerrainIndex.Remove(FIntPoint(CX, CY));
+	LandCooking.Remove(FIntPoint(CX, CY));
 }
 
 // Distant land (docs/importer.md "Distant land"): every fourth land vertex, coloured with the average of the land

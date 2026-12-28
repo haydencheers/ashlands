@@ -6,6 +6,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AshCells.h"
 #include "GameFramework/Actor.h"
 #include "AshWorld.generated.h"
 
@@ -59,6 +60,8 @@ public:
 	bool Adopt(FIntPoint Cell, const TArray<TWeakObjectPtr<AActor>>& Actors)
 	{
 		TArray<TWeakObjectPtr<AActor>>* Mine = Built.Find(Cell);
+		if (Mine && Unfinished.Contains(Cell)) FinishCell(Cell);  // else what is still to come would bring it a second time
+		Mine = Built.Find(Cell);
 		if (Mine) Mine->Append(Actors);
 		return Mine != nullptr;
 	}
@@ -69,11 +72,15 @@ public:
 	}
 
 private:
-	// Cells built from the records (AshCells.h): the actors of each, and the cells still to build,
-	// one a tick, nearest first.
+	// Cells built from the records (AshCells.h): the actors of each, and the cells still to build, nearest first.
+	// While playing, a cell is built over many frames, a few milliseconds each, and taken down the same way (D20).
 	TMap<FIntPoint, TArray<TWeakObjectPtr<AActor>>> Built;
 	TArray<FIntPoint> PendingBuild;
+	TMap<FIntPoint, FAshCellBuilder::FProgress> Unfinished;  // begun, not all there: distant land still stands in for them
+	TArray<TWeakObjectPtr<AActor>> Leaving;                  // of unloaded cells, hidden, to be destroyed
 	void BuildCell(FIntPoint Cell);
+	void FinishCell(FIntPoint Cell);
+	void BuildSome();
 	void UnloadCell(FIntPoint Cell);
 	TArray<FIntPoint> LoadedCells() const;
 	FIntPoint LastCell = FIntPoint(MAX_int32, MAX_int32);

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Async/Future.h"
 #include "Engine/World.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 
@@ -88,6 +89,10 @@ public:
 	// Where the actor for TerrainCell stands: the cell's south-west corner (the mesh is built relative to it).
 	static FVector TerrainOrigin(int32 X, int32 Y);
 	void ForgetTerrainCell(int32 X, int32 Y);
+	// For a cell that will be wanted: LandAhead works out its shape on another thread; LandReady goes on with it and is
+	// true once TerrainCell has nothing left to do, what is stood on included.
+	void LandAhead(int32 X, int32 Y);
+	bool LandReady(int32 X, int32 Y);
 	// The sea: a square of the given half side (original units) centred on its actor, textured once per 1024 units.
 	UStaticMesh* WaterPlane(float HalfSide);
 	// Low-detail terrain of every land cell, one mesh per 8 x 8 cells, in world coordinates (actors stand at the origin).
@@ -101,6 +106,9 @@ public:
 	bool HasPacks() const;
 	bool PacksOn() const { return bPacksOn; }
 	void SetPacks(bool bOn);
+	// The originals' models rounded when they are loaded (ash/nif/Smooth.h; docs/architecture.md), or as they are.
+	bool Smooth() const { return bSmooth; }
+	void SetSmooth(bool bOn);
 	void ConvertAll();
 	// Variant tells apart looks of one record (what has been taken off).
 	const FAshActorAsset& Actor(const ash::esm::BaseObject& Base, const FString& Variant = FString());
@@ -110,7 +118,7 @@ public:
 	const ash::esm::WorldDatabase* Records() const;
 	// A two-legged creature takes the movements its own animation file lacks from the people's.
 	void SetBiped(const std::string& SkeletonModel);
-	struct FStats { int32 Textures = 0, MissingTextures = 0, Materials = 0, Meshes = 0, EmptyMeshes = 0, FailedMeshes = 0, TerrainCells = 0; double Seconds = 0; };
+	struct FStats { int32 Textures = 0, MissingTextures = 0, Materials = 0, Meshes = 0, Smoothed = 0, EmptyMeshes = 0, FailedMeshes = 0, TerrainCells = 0; double Seconds = 0; };
 	const FStats& GetStats() const { return Stats; }
 
 private:
@@ -119,7 +127,9 @@ private:
 	UPROPERTY() TMap<FString, TObjectPtr<UAshSoundWave>> SoundWaves;
 	UPROPERTY() TObjectPtr<USoundAttenuation> SoundFalloff;
 	bool IsHardAlpha(const FString& ResolvedPath);
-	UStaticMesh* BuildMesh(const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision, bool bNoCollision, bool bPack = false);
+	UStaticMesh* BuildMesh(const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision, bool bNoCollision, bool bPack = false,
+		const std::vector<const ash::nif::MeshPart*>* FromAfar = nullptr);  // the shapes to use when it is small on the screen
+	void SwapMeshes(TFunctionRef<void()> Change, const TCHAR* What);  // after the change every object shows what StaticMesh now gives
 	USkeletalMesh* BuildSkinnedMesh(const ash::nif::SkinnedModel& Model);
 	UPROPERTY() TMap<FString, FAshActorAsset> Actors;
 	UPROPERTY() TMap<FString, TObjectPtr<UAshClip>> Clips;
@@ -148,6 +158,7 @@ private:
 	UStaticMesh* BuildPackMesh(const FString& ModelKey);
 	bool PackCollides(const FString& ModelKey) const;
 	TSharedPtr<ash::pack::PackSet> Packs;
+	bool bSmooth = false;
 	bool bPacksOn = true, bPackReading = false;
 	UPROPERTY() TMap<FString, FAshPackTexture> PackTextures;
 	TArray<FString> PackQueue;
@@ -177,6 +188,10 @@ private:
 	UPROPERTY() TObjectPtr<UMaterial> MasterTerrain;
 	UPROPERTY() TObjectPtr<UTexture2DArray> LandArray;
 	UPROPERTY() TMap<FIntPoint, TObjectPtr<UStaticMesh>> TerrainCells;
+	struct FLandShape { TSharedPtr<struct FMeshDescription> Shape; TFuture<void> Filled; };
+	TMap<FIntPoint, FLandShape> LandShapes;
+	UPROPERTY() TMap<FIntPoint, TObjectPtr<UStaticMesh>> LandCooking;
+	UStaticMesh* BuildLand(int32 X, int32 Y, bool bLater);
 	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> DistantMeshes;  // kept: the exterior is rebuilt on every exit
 	TMap<const ash::esm::LandTexture*, int32> LandSlots;
 	TArray<FLinearColor> LandAverage;

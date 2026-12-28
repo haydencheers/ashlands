@@ -1131,6 +1131,7 @@ void UAshSaveSubsystem::FillOptions()
 	Row(0, FString::Printf(TEXT("Subtitles: %s"), AshOptions::Subtitles() ? TEXT("on") : TEXT("off")), []() { AshOptions::ToggleSubtitles(); });
 	Row(1, FString::Printf(TEXT("Full screen: %s"), AshOptions::FullScreen() ? TEXT("yes") : TEXT("no")), []() { AshOptions::ToggleFullScreen(); });
 	Row(1, FString::Printf(TEXT("Brightness: %.1f"), AshOptions::Brightness()), []() { AshOptions::NextBrightness(); });
+	Row(1, FString::Printf(TEXT("Smooth the original models: %s"), AshOptions::SmoothModels() ? TEXT("on") : TEXT("off")), []() { AshOptions::ToggleSmoothModels(); });
 	if (AshLook::Supported())
 		Row(1, FString::Printf(TEXT("Light and air: %s"), AshOptions::UnrealLight() ? TEXT("unreal") : TEXT("classic")), []() { AshOptions::ToggleUnrealLight(); });
 	else

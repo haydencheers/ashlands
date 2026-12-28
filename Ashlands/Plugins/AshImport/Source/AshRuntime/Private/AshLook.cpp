@@ -139,12 +139,16 @@ static FAutoConsoleCommand GAshSpeedCommand(
 	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A) {
 		const double Until = FPlatformTime::Seconds() + (A.Num() > 0 ? FCString::Atod(*A[0]) : 3.0);
 		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
-			[Until, From = FPlatformTime::Seconds(), Name = A.Num() > 1 ? A[1] : FString(), Frames = 0, Gpu = 0.0](float) mutable {
+			[Until, From = FPlatformTime::Seconds(), Name = A.Num() > 1 ? A[1] : FString(), Frames = 0, Gpu = 0.0, Last = FPlatformTime::Seconds(), Worst = 0.0, Over25 = 0, Over50 = 0, Over100 = 0](float) mutable {
 				++Frames;
+				const double Took = FPlatformTime::Seconds() - Last;
+				Last += Took;
+				Worst = FMath::Max(Worst, Took);
+				Over25 += Took > 0.025; Over50 += Took > 0.05; Over100 += Took > 0.1;
 				Gpu += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles());
 				const double Now = FPlatformTime::Seconds();
 				if (Now < Until) return true;
-				UE_LOG(LogAshLook, Display, TEXT("Speed %s: %.1f frames a second, graphics %.1f ms"), *Name, Frames / (Now - From), Gpu / Frames);
+				UE_LOG(LogAshLook, Display, TEXT("Speed %s: %.1f frames a second, graphics %.1f ms, longest frame %.0f ms, over 25/50/100 ms: %d/%d/%d"), *Name, Frames / (Now - From), Gpu / Frames, Worst * 1000.0, Over25, Over50, Over100);
 				return false;
 			}));
 	}));

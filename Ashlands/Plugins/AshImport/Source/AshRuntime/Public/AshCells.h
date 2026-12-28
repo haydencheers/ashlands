@@ -21,6 +21,9 @@ struct ASHRUNTIME_API FAshCellBuilder
 	// spawned, so the caller can destroy them when the cell unloads. Returns false if the cell has neither land nor
 	// a CELL record.
 	static bool BuildExterior(UWorld* World, int32 X, int32 Y, TArray<TWeakObjectPtr<AActor>>& Out);
+	// The same a piece at a time: goes on from where it was until the clock says Until (or the end). True when all is there.
+	struct FProgress { bool bLand = false, bPeople = false; int32 Next = 0; double Seconds = 0; };
+	static bool ContinueExterior(UWorld* World, int32 X, int32 Y, FProgress& At, double Until, TArray<TWeakObjectPtr<AActor>>& Out);
 	static bool ExteriorExists(int32 X, int32 Y);
 
 	// A runtime interior is an empty engine map filled from the cell's records: "/Engine/Maps/Entry?AshCell=<name>".
@@ -53,6 +56,7 @@ struct ASHRUNTIME_API FAshCellBuilder
 
 private:
 	static void PlaceRefs(UWorld* World, const ash::esm::MergedCell& Cell, const FString& CellName, TArray<TWeakObjectPtr<AActor>>& Out);
+	static bool PlaceSome(UWorld* World, const ash::esm::MergedCell& Cell, const FString& CellName, FProgress& At, double Until, TArray<TWeakObjectPtr<AActor>>& Out);
 	static void BuildExteriorWorld(UWorld* World);
 	// What scripts moved into or made in a cell.
 	static void PlaceExtras(UWorld* World, const FString& CellName, TArray<TWeakObjectPtr<AActor>>& Out);

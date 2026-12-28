@@ -80,3 +80,21 @@ expect cell == Grytewake, Lower Level
 expect away 2 474 < 60
 wait on-ground == 1 within 3
 expect z < -60
+
+# D90: models are rounded for the eye only. What is stood on is the original's shape.
+case: smooth-models-are-walked-on-as-before
+tags: quick
+cell: outdoors
+wait box == 1 within 5
+answer 1
+wait menu == 0 within 3
+do Ash.Goto -29200 17500 1000
+wait on-ground == 1 within 8
+let z = z
+do Ash.Smooth on
+do Ash.Goto -29200 17500 1000
+pause 0.5
+wait on-ground == 1 within 8
+expect z > $z - 1
+expect z < $z + 1
+do Ash.Smooth off

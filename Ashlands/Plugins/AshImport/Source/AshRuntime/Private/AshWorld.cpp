@@ -3,6 +3,7 @@
 #include "AshAssets.h"
 #include "AshCells.h"
 #include "AshDoors.h"
+#include "AshReference.h"
 #include "AshSky.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
@@ -22,6 +23,15 @@ DEFINE_LOG_CATEGORY_STATIC(LogAshWorld, Log, All);
 namespace
 {
 constexpr float kCellUnits = 8192.f;  // ash::esm::kCellSize (spec/units.md)
+// Says which part of a tick took long ("log LogAshWorld Verbose").
+struct FAshLong
+{
+	const TCHAR* What;
+	double From = FPlatformTime::Seconds();
+	explicit FAshLong(const TCHAR* In) : What(In) {}
+	~FAshLong() { if (const double Ms = (FPlatformTime::Seconds() - From) * 1000.0; Ms > 6.0) UE_LOG(LogAshWorld, Verbose, TEXT("%s took %.1f ms"), What, Ms); }
+};
+TAutoConsoleVariable<float> CVarBuildTime(TEXT("ash.BuildTime"), 2.5f, TEXT("Milliseconds a frame for building the cells ahead; 0 builds a whole cell at once"));
 }
 
 AAshWorldStreamer::AAshWorldStreamer()
@@ -57,7 +67,7 @@ FVector AAshWorldStreamer::PlayerLocation(bool& bOk) const
 
 bool AAshWorldStreamer::IsCellVisible(FIntPoint Cell) const
 {
-	return Built.Contains(Cell);
+	return Built.Contains(Cell) && !Unfinished.Contains(Cell);
 }
 
 void AAshWorldStreamer::BeginPlay()
@@ -90,12 +100,15 @@ void AAshWorldStreamer::LoadAround(const FVector& Location, bool bBlock)
 		for (int32 DX = -LoadRadius; DX <= LoadRadius; ++DX)
 		{
 			const FIntPoint Cell(C.X + DX, C.Y + DY);
-			if (Built.Contains(Cell) || !CellExists(Cell)) continue;
+			if (IsCellVisible(Cell) || !CellExists(Cell)) continue;
 			// The player's own cell and its neighbours are built at once when asked, so there is ground under the feet.
 			if (bBlock && FMath::Max(FMath::Abs(DX), FMath::Abs(DY)) <= 1) { BuildCell(Cell); ++Now; }
 			else PendingBuild.Add(Cell);
 		}
 	PendingBuild.Sort([C](const FIntPoint& A, const FIntPoint& B) { return (A - C).SizeSquared() < (B - C).SizeSquared(); });
+	if (CVarBuildTime.GetValueOnGameThread() > 0.f)
+		if (UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(this))
+			for (const FIntPoint& Cell : PendingBuild) Assets->LandAhead(Cell.X, Cell.Y);
 	if (Now > 0)
 		UE_LOG(LogAshWorld, Display, TEXT("Built around cell %d,%d: %d cells, %.2f s (%d to follow)"), C.X, C.Y, Now, FPlatformTime::Seconds() - T0, PendingBuild.Num());
 	LastCell = C;
@@ -121,17 +134,12 @@ void AAshWorldStreamer::Tick(float DeltaTime)
 	{
 		// Walking into a cell that is not visible yet (a teleport, or outrunning the stream): wait for it.
 		const bool bBlock = CellExists(C) && !IsCellVisible(C);
+		FAshLong Long(TEXT("Leaving and asking for cells"));
 		LoadAround(P, bBlock);
 	}
-	// Runtime cells: one more cell a tick, nearest first.
-	if (!PendingBuild.IsEmpty())
-	{
-		const FIntPoint Next = PendingBuild[0];
-		PendingBuild.RemoveAt(0);
-		if (!Built.Contains(Next)) BuildCell(Next);
-	}
+	{ FAshLong Long(TEXT("Building")); BuildSome(); }
 	UpdateDistantClip(C);
-	UpdateDistantStatics();
+	{ FAshLong Long(TEXT("Distant things")); UpdateDistantStatics(); }
 	BeginPlayOfLoadedCells();
 	// The sea is one plane that follows the player, snapped to its texture repeat (1024 units) so it does not swim.
 	// It jumps only now and then: every move smears a frame (the renderer reads it as motion).
@@ -251,8 +259,48 @@ TArray<FIntPoint> AAshWorldStreamer::LoadedCells() const
 	return Out;
 }
 
+// Nearest first, for as long as a frame can spare; what is gone from the far side goes when there is nothing to build.
+void AAshWorldStreamer::BuildSome()
+{
+	const float Spare = CVarBuildTime.GetValueOnGameThread();
+	const double Until = Spare > 0.f ? FPlatformTime::Seconds() + Spare / 1000.0 : DBL_MAX;
+	if (PendingBuild.IsEmpty())
+	{
+		while (!Leaving.IsEmpty() && FPlatformTime::Seconds() < Until)
+			if (AActor* A = Leaving.Pop(EAllowShrinking::No).Get()) A->Destroy();
+		return;
+	}
+	const FIntPoint Next = PendingBuild[0];
+	if (!IsCellVisible(Next))
+	{
+		// Its actors may come and go while it is built (a script): the list is found again after.
+		FAshCellBuilder::FProgress At = Unfinished.FindRef(Next);
+		TArray<TWeakObjectPtr<AActor>> New;
+		Built.FindOrAdd(Next);
+		Unfinished.Add(Next, At);
+		const bool bAll = FAshCellBuilder::ContinueExterior(GetWorld(), Next.X, Next.Y, At, Until, New);
+		Built.FindOrAdd(Next).Append(New);
+		if (!bAll) { Unfinished.Add(Next, At); return; }
+		Unfinished.Remove(Next);
+	}
+	PendingBuild.RemoveAt(0);
+}
+
+void AAshWorldStreamer::FinishCell(FIntPoint Cell)
+{
+	if (FAshCellBuilder::FProgress* Had = Unfinished.Find(Cell))
+	{
+		FAshCellBuilder::FProgress At = *Had;
+		Unfinished.Remove(Cell);
+		TArray<TWeakObjectPtr<AActor>> New;
+		FAshCellBuilder::ContinueExterior(GetWorld(), Cell.X, Cell.Y, At, DBL_MAX, New);
+		Built.FindOrAdd(Cell).Append(New);
+	}
+}
+
 void AAshWorldStreamer::BuildCell(FIntPoint Cell)
 {
+	if (Unfinished.Contains(Cell)) { FinishCell(Cell); return; }
 	TArray<TWeakObjectPtr<AActor>>& Actors = Built.Add(Cell);
 	FAshCellBuilder::BuildExterior(GetWorld(), Cell.X, Cell.Y, Actors);
 }
@@ -261,8 +309,16 @@ void AAshWorldStreamer::UnloadCell(FIntPoint Cell)
 {
 	if (TArray<TWeakObjectPtr<AActor>>* Actors = Built.Find(Cell))
 		for (const TWeakObjectPtr<AActor>& A : *Actors)
-			if (A.IsValid()) A->Destroy();
+			if (A.IsValid())
+			{
+				// What is there at the same place when the player turns back must not be found twice: anything with a record goes now.
+				if (CVarBuildTime.GetValueOnGameThread() <= 0.f || A->FindComponentByClass<UAshReferenceComponent>()) { A->Destroy(); continue; }
+				A->SetActorHiddenInGame(true);
+				A->SetActorEnableCollision(false);
+				Leaving.Add(A);
+			}
 	Built.Remove(Cell);
+	Unfinished.Remove(Cell);
 	if (UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(this)) Assets->ForgetTerrainCell(Cell.X, Cell.Y);
 	BegunCells.Remove(Cell);
 }

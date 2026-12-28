@@ -18,7 +18,7 @@ Implementers work **only** from the documents in this folder. Each fact in a spe
   - Black-box play of the original game.
   - Bethesda's own docs and the `Morrowind.ini` comments.
   - Permissively licensed third-party format notes, after checking their license. Cite them inline.
-- **Forbidden:** OpenMW in any form (code, docs, wiki, issues), other GPL implementations, and disassembly of the game executable.
+- **Forbidden** as a source for these specs (audits by separate agents are recorded in docs/provenance.md §4): OpenMW in any form (code, docs, wiki, issues), other GPL implementations, and disassembly of the game executable.
 - **One exception:** a disposable auditor's plain-language list of *what* features exist (docs/features.md). It never says *how*; specs never cite it. See docs/architecture.md §7.
 - When a spec is wrong, fix the spec first, then the code.
 

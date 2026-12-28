@@ -16,7 +16,7 @@ See also [how-it-was-built.md](how-it-was-built.md), [decisions.md](decisions.md
   the memory of the AI models, marked "inferred", and usually with **no page cited**.
 - **Weakest:** a few formulas with unexplained constants (§3.1), and the list of little-used script functions, whose
   names came through an audit of OpenMW (§4.3).
-- **Three agents were given OpenMW's source.** No code is recorded as coming back, but lists, descriptions and nine
+- **Five agents were given OpenMW's source**, one after another, each only to compare or to list (§4.1 to §4.5). No code is recorded as coming back, but lists, descriptions and nine
   lines of "how" did (§4).
 
 ## 2. Kinds of source
@@ -158,7 +158,15 @@ An agent with access to OpenMW and 32 other public projects compared them with c
 our lines look similar. Results and actions: [audit-originality-2026-12-28.md](audit-originality-2026-12-28.md).
 The author of these notes did not read its files.
 
-### 4.5 What the AI models may already know
+### 4.5 Fifth audit: how complete the engine is (29 December)
+
+- **Asked for:** the owner asked how complete our engine is beside OpenMW, and that the agent "must not communicate code snippets, only plain text feature descriptions".
+- **Came back:** [audit-2026-12-29.md](audit-2026-12-29.md): 107 gaps, described as what a player sees, with places in *our* code.
+- **Review:** the document was searched for code before use; it holds only names of ours and of the game's script functions. The sources lay in a folder of their own and were
+  deleted, which the main agent checked (work-log.md).
+- **Used for:** the order of work in plan-to-finish.md. The main agent did not read the auditor's notes or its files.
+
+### 4.6 What the AI models may already know
 
 The code was written by AI models. Commit messages name Claude Opus 5.5, Claude Sonnet 5.6 and Claude Opus 5.6. Their
 training may have included public material about Morrowind and OpenMW, possibly including source code. Nobody can list

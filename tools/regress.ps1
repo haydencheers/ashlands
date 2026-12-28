@@ -7,7 +7,7 @@
 # Build the game first; this does not, and refuses a game older than its sources (-Stale runs it anyway).
 # Test runs use their own save folders (Regress...) and never touch your saves.
 param(
-    [string]$Data = "D:\SteamLibrary\steamapps\common\Morrowind\Data Files",
+    [string]$Data = $(if ($env:ASH_MW_DATA) { $env:ASH_MW_DATA } else { "D:\SteamLibrary\steamapps\common\Morrowind\Data Files" }),
     [string]$Only = "",
     [switch]$Quick,
     [switch]$Sweeps,

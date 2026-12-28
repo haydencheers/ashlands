@@ -598,13 +598,13 @@ Every other function returns 0 and is logged once; `Ash.Scripts` lists counts. S
 - Fargoth greets from Greeting 5 with a `ring` link.
 - Asking about the ring gives his line and writes the MS_FargothRing journal entry through his result script.
 - The two answer choices appear.
-- Activating Fargoth with the activate key opens the conversation; answering choice 1 gives his "Darn. Well if you see it" line.
+- Activating Fargoth with the activate key opens the conversation; answering choice 1 gives his "Darn. …" line.
 
 **Journal window (J):** two pages. Journal lists every entry under its in-game date, counted from 16 Last Seed (Day 1). Quests groups entries by quest name (from the quest-name entries in the data), active quests first, then finished ones. J, Escape or Close shuts it; Tab switches pages.
 
 **Activation by script:** a script takes over activation only if it uses the OnActivate function as a whole word; message text such as `^ActionActivate` does not count (this had handed the Census Office captain to his message script, so he could not be talked to). Message boxes replace `^ActionActivate`, `^ActionJournal` and similar with the bound key (E, J).
 
-**Opening sequence status:** Sellus Gravius greets with "Who are you? Where are your papers?". The rest of the Census Office needs voice lines (`Say`, `SayDone`), item counts (M3: the papers, Fargoth's ring in the barrel) and the character-creation menus (M4).
+**Opening sequence status:** Sellus Gravius greets with "Who are you? …". The rest of the Census Office needs voice lines (`Say`, `SayDone`), item counts (M3: the papers, Fargoth's ring in the barrel) and the character-creation menus (M4).
 
 **Starting topics:** a new player knows only topics learned from links. The general topics ("latest rumors", "little advice", "my trade" and so on) are added by the Census Office captain's result script at the end of character creation (O, Morrowind.esm), so nothing seeds them here.
 
@@ -661,7 +661,7 @@ Every other function returns 0 and is logged once; `Ash.Scripts` lists counts. S
 - **Checked in game:**
   - The ring barrel in the Census Office yard (`chargen barrel fatigue`) holds the Engraved Ring of Healing plus one roll of `random_pos`. Take All moves both to the player.
   - The `chargen dagger` is taken through its script.
-  - Release Identification (`chargen statssheet`): the clerk's script `CharGenClassNPC` hides it every frame until character creation sets its state, so the test sets it with `Ash.Local chargen class state -1` (M4 does that for real). Picking it up then plays its two tutorial messages through `OnPCAdd`. The captain greets with "First, let me take your identification papers" and his result script removes them (`RemoveItem`).
+  - Release Identification (`chargen statssheet`): the clerk's script `CharGenClassNPC` hides it every frame until character creation sets its state, so the test sets it with `Ash.Local chargen class state -1` (M4 does that for real). Picking it up then plays its two tutorial messages through `OnPCAdd`. The captain greets with "First, let me take …" and his result script removes them (`RemoveItem`).
 
 **Not yet:**
 

@@ -14,10 +14,10 @@ This is an original engine. Its job is to read the player's own copy of the game
 - Our own inspection of the data files on this machine: hex dumps, statistics, round-trip tests.
 - Black-box observation of the original game: running `Morrowind.exe`, measuring behaviour and recording results.
 - Bethesda's own documentation: the Construction Set help, the readme and the `Morrowind.ini` comments.
-- Public format and game-mechanics write-ups that are **not** derived from OpenMW and are licensed for reuse. Examples: UESP wiki pages on game mechanics, and NifTools' `nif.xml` (BSD-licensed). Check each source's license before using it, and record it.
+- Public format and game-mechanics write-ups that are **not** derived from OpenMW and are licensed for reuse. Examples: UESP wiki pages on game mechanics, and NifTools' `nif.xml` (its licence is not clear to us: facts only, each checked against our own data). Check each source's license before using it, and record it.
 
 **Forbidden sources**
-- OpenMW source, documentation, wiki, issue tracker and forum code snippets. One controlled exception (2026-12-24): a disposable auditor may list *what* features an engine needs, as plain-language descriptions only. See docs/architecture.md §7.
+- OpenMW source, documentation, wiki, issue tracker and forum code snippets. The controlled exceptions are five audits by agents of their own, which may say only in plain language *what* an engine does or where ours falls short. What each was asked, what came back and where that was weak: docs/provenance.md §4.
 - Code from any other GPL engine or tool for this game.
 - Disassembly or decompilation of `Morrowind.exe`. The EULA prohibits it, and it would contaminate the clean room.
 
@@ -45,7 +45,7 @@ The build is private until the release, which the owner wants by 3 January 2027 
 
 ## 2. What is in the install
 
-The data was surveyed from `D:\SteamLibrary\steamapps\common\Morrowind` (Steam GOTY edition).
+The data was surveyed from the Steam GOTY edition, `<Steam library>\steamapps\common\Morrowind`.
 
 ### Archives (BSA v0x100)
 

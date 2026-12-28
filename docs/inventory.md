@@ -25,7 +25,7 @@ Whole systems with no runtime yet: magic (effects, casting, enchantments, potion
 
 ## How to reproduce
 
-From `D:/SteamLibrary/steamapps/common/Morrowind/Data Files/`, with `E=build/AshFormats/Release/esmdump.exe` and `N=build/AshFormats/Release/nifsurvey.exe` (paths relative to the repo):
+From the `Data Files` folder, with `E=build/AshFormats/Release/esmdump.exe` and `N=build/AshFormats/Release/nifsurvey.exe` (paths relative to the repo):
 
 ```
 $E inv-records    Morrowind.esm Tribunal.esm Bloodmoon.esm   # §1

@@ -320,3 +320,9 @@ The first entries were written the same morning, some hours after the work, from
 - **Sources:** the engine's own code and logs.
 - **Checked:** started, walked, saved, talked in the package, with pictures; frame times. Solid shapes are shared rather than made twice, so the whole suite was run again.
   Not checked: see R-4 in docs/tasks.md; that the hang is gone.
+
+### What the repository holds, checked for going public
+- **What:** a sub agent went through all tracked files and the history (docs/public-check.md). No original assets anywhere. Longer quotes of the game's text are cut to the few words that
+  identify a line; a token is gone; `tools/public-copy.ps1` makes the folder to publish and refuses private details. The documents now agree on how often OpenMW was looked at: five audits, provenance.md §4.
+- **Decided by:** the owner asked for the release and for sub agents. Which rows stay as they are is the owner's to say (O1 to O5 there).
+- **Checked:** the changes were read before they were taken over; format tests. Not checked: rephrased game text; today's terms of Unreal, Bethesda and GitHub.

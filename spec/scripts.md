@@ -45,7 +45,7 @@ The shipped scripts were accepted by the original compiler (every record has byt
 
 | # | Rule (`Tolerance::`) | Example from the data | Behaviour | Count | Conf |
 |---|---|---|---|---|---|
-| T1 | `UnterminatedString` | `Choice "Give her the land deed' 1 "Keep the land deed" 2` | A string runs to the end of the line. | R 1 | O; game result U |
+| T1 | `UnterminatedString` | `Choice "Give …' 1 "Keep …" 2` | A string runs to the end of the line. | R 1 | O; game result U |
 | T2 | `BracketAsParen` | `if [ CellChanged == 0]` (Sound_Waterfall) | `[` `]` act as `(` `)`. | S 4 | O |
 | T3 | `StrayCharacter` | ``short fir`stdream`` (MockChangeScript) | An unknown character is dropped and splits the word; the rest of the line is then junk (T8). SCVR lists `fir`, confirming it. | S 1 | V |
 | T4 | `HyphenInName` | `ShowMap Ald-ruhn`, `Player->AddItem key_arvs-drelen_cell 1`, `begin changeWater_-550_400` | `a-b` with no blanks is one name. No expression in the data writes `x-1` without blanks. | S 2, R 12 | O |
@@ -56,7 +56,7 @@ The shipped scripts were accepted by the original compiler (every record has byt
 | T9 | `ExtraCloseParen` | `if ( x == 1 ) )` | Surplus `)` at the end of a line are ignored. | 0 | O |
 | T10 | `UnclosedParen` | `if ( x == 1` | Open parentheses close at the end of the line. | 0 | O |
 | T11 | `CommaSeparator` | `Player->PositionCell, 2816.406, 7016.756, 4306.963, 180, "Ashmelech"`; `if ( GetDistance, Player < 800 )` | Commas between arguments, and between a function name and its first argument, are ignored. | S 1,287, R 1,020 | O |
-| T12 | `ColonAfterName` | `Choice: "Sell the item." 1 "Keep the item." 2` | A colon right after a command name is ignored. | R 162 | O |
+| T12 | `ColonAfterName` | `Choice: "Sell …" 1 "Keep …" 2` | A colon right after a command name is ignored. | R 162 | O |
 | T13 | `ExtraArgument` | `disable "reeh_jah"`; `if ( GetDisabled "Cimber Valerius" == 0 )`; `AddSpell Ulfgar_Ghost_sp ulfgar_ghost` | Arguments beyond the signature (§6) are dropped. In an expression, a word where an operator should follow is such an argument. | S 7, R 2 | I (meaning U) |
 | T14 | `MissingArgument` | a result consisting of just `Choice` | Fewer arguments than required: kept as written. | R 1 | O |
 | T15 | `UnquotedSpaces` | `ShowMap Dren Plantation` | Surplus bare words after a final string parameter are joined with single spaces into that string. | R 4 | I |

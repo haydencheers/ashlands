@@ -302,7 +302,7 @@ Evidence (V, `session_greeting_order`):
 - Only `Greeting 9` has a response with no filters at all. It is its last response, and its BNAM is the comment `;last greeting 9, below this unreachable code`. A catch-all in one topic only makes sense if that topic is tried last.
 - What the topics hold (O, sampled): `Greeting 0` crime, trespass and guard arrest lines; `Greeting 2` the clothing check ("Cover yourself!" with PC Clothing Modifier = 0); `Greeting 3` one Morag Tong expulsion line; `Greeting 5` NPC- and place-specific greetings (Fargoth, Elone, Arrille, …); `Greeting 9` generic lines by disposition and `Random100`.
 
-Spot checks (V, `session_greeting_seyda_neen`, fresh dressed player): Fargoth in Seyda Neen says `Greeting 5` "Are you the one that boat dropped off? …", with one link, `ring`. A naked player gets `Greeting 2` instead.
+Spot checks (V, `session_greeting_seyda_neen`, fresh dressed player): Fargoth in Seyda Neen says `Greeting 5` "Are you the one …", with one link, `ring`. A naked player gets `Greeting 2` instead.
 
 ### 9.2 Topic list
 
@@ -324,7 +324,7 @@ Example (V, `session_available_topics`): Arrille, knowing every topic, lists `Cy
 
 Conf: I. The topic set is every Topic-type DIAL (2,098 merged, V `session_link_topic_count`), including the speaker's unanswerable ones: a link only tells the game to add the topic.
 
-Examples (V, `session_links`): Elone's `Seyda Neen` answer "The Coastguard cutters of Census and Excise docked here control smuggling and piracy on the Inner Sea." links `Smuggling` and `Inner Sea`. Elone's greeting links her name, `Pelagiad`, `Balmora`, `Caldera`, `Ebonheart`, `Vivec`, and also `need` (a Morrowind.esm topic answered only by Sul-Matuul). "Balmora's" links `Balmora`; "Balmoral" and "Vivecs" link nothing.
+Examples (V, `session_links`): Elone's `Seyda Neen` answer "The Coastguard cutters …" links `Smuggling` and `Inner Sea`. Elone's greeting links her name, `Pelagiad`, `Balmora`, `Caldera`, `Ebonheart`, `Vivec`, and also `need` (a Morrowind.esm topic answered only by Sul-Matuul). "Balmora's" links `Balmora`; "Balmoral" and "Vivecs" link nothing.
 
 ### 9.4 Choice
 
@@ -336,7 +336,7 @@ A result script offers answers with `Choice "text" n "text" n …`. When the pla
 - A choice offered by a greeting is answered by running the greeting again (`greeting(ChoiceContext(ctx, n))`) (I).
 
 Verified flow (`session_choice_flow`), `murder of Processus Vitellius` with Sellus Gravius (ID `chargen class`), journal `MV_DeadTaxman` at 10, the tax record in hand:
-1. With 250 gold: "Murdered? What a waste. …", result `Journal "MV_DeadTaxman" 20` and `Choice "Yes, I found 200 septims on his body." 1 "No, he didn't have anything on him." 2`. With no gold the options are 3 and 2.
+1. With 250 gold: "Murdered? What a waste. …", result `Journal "MV_DeadTaxman" 20` and a `Choice` of two answers, "Yes, …" 1 and "No, …" 2. With no gold the options are 3 and 2.
 2. With the journal at 20: choice 1 gives "You did? How odd …", 2 "No? It figures, …", 3 "You've already spent it? …". With no choice pending none of these is picked.
 
 The answers come **before** the question in the topic's order, so a pending choice must be cleared (0) once answered, or the answer would repeat.

@@ -33,7 +33,7 @@ agent that never works on this engine, and its source is never read.
    none; the only such tool run listed text in Morrowind.bsa, a data archive.
 2. **Technical documentation of the architecture and how the engine was built.** Sources of each rule (game data,
    measurements, observed behaviour), with pointers to `spec/`, tests and commit history. It must be accurate about
-   exposure too: an earlier throwaway agent read OpenMW's source for a feature list only, and the AI used here may
+   exposure too: earlier agents of their own read OpenMW's source to list or compare features only (provenance.md §4), and the AI used here may
    have seen public material about it in training.
    Build it by reading the git history in order (and the session logs where a reason is missing), with a dated record
    of each decision and the commit it came from. Say plainly that it was written afterwards. The history itself is

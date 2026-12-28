@@ -5,8 +5,8 @@
 - **Our own data and tests:**
   - Hex inspection of files extracted with `nifsurvey extract`. Examples: `misc_com_bucket_01.nif`, `active_de_bed_06.nif`, `w_longspear_daedric.nif`, `base_anim_female.1st.nif`, `light_sotha_sparks.nif`.
   - Statistics and tests over **all 7,482** `.nif`/`.kf` files in the three master BSAs.
-- **External reference:** the first-draft layout hypotheses came from general familiarity with the NifTools project's public format description (`nif.xml`, BSD-licensed). Every layout below was then checked, and four were corrected, against our own data.
-- **Not used:** OpenMW, in any form.
+- **External reference:** the first-draft layout hypotheses came from general familiarity with the NifTools project's public format description (`nif.xml`; its licence is not clear to us, so facts only). Every layout below was then checked, and four were corrected, against our own data.
+- **Not used** for this document: OpenMW, in any form. (Audits that did look at it are in docs/provenance.md §4.)
 
 Confidence tags are defined in [README.md](README.md). **V** here means:
 - every instance in all 7,482 files parses with exact framing (§1);

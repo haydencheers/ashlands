@@ -372,7 +372,7 @@ TEST(dialogue_journals) {
         const Response* qn = t->questNameEntry();
         CHECK(qn && qn->text == "Report to Caius Cosades");
         const Response* e = t->journalEntry(1);
-        CHECK(e && e->text.rfind("My orders are to go to the town of Balmora", 0) == 0);
+        CHECK(e && e->text.rfind("My orders are to go", 0) == 0);
         const Response* last = t->journalEntry(22);
         CHECK(last && last->questFinished);
         CHECK(t->journalEntry(3) == nullptr);

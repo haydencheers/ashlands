@@ -517,6 +517,19 @@ TEST(items_inventory_souls) {
     CHECK_EQ(inv.count("misc_soulgem_grand"), 1);
 }
 
+TEST(items_inventory_remove_exact) {
+    ash::items::Inventory inv;
+    ash::items::StackState worn;
+    worn.condition = 5;
+    inv.add("helm", 3);
+    inv.add("helm", 2, worn);
+    CHECK_EQ(inv.removeExact("Helm", 5, worn), 2);
+    CHECK_EQ(inv.count("helm"), 3);
+    CHECK_EQ(inv.removeExact("helm", 1, worn), 0);
+    CHECK_EQ(inv.removeExact("helm", 1, {}), 1);
+    CHECK_EQ(inv.count("helm"), 2);
+}
+
 TEST(items_inventory_stolen) {
     ash::items::Inventory inv;
     ash::items::StackState theirs;

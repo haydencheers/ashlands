@@ -11,7 +11,11 @@
 #include "AshMagic.h"
 #include "AshServices.h"
 #include "Components/PointLightComponent.h"
+#include "AshAssets.h"
 #include "AshCells.h"
+#include "AshLook.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Engine/ExponentialHeightFog.h"
 #include "AshSave.h"
 #include "AshSound.h"
 #include "ash/combat/Combat.h"
@@ -317,7 +321,30 @@ void AAshPlayerCharacter::UpdateSwimming(FVector2D In, float InUp)
 		PP.bOverride_ColorSaturation = bUnder;
 		PP.ColorSaturation = FVector4(0.7f, 0.7f, 0.7f, 1.f);
 		Camera->PostProcessBlendWeight = 1.f;
+		if (UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(this)) Assets->LookFromUnderWater(bUnder);
+		if (!FAshCellBuilder::IsExteriorUrl(GetWorld())) MurkInside(bUnder);  // outdoors the sky sees to the fog
 		UE_LOG(LogAshPlayer, Verbose, TEXT("Camera %s water"), bUnder ? TEXT("under") : TEXT("above"));
+	}
+}
+
+// Water in a room or a cave is as murky as outside: some fifteen metres (I).
+void AAshPlayerCharacter::MurkInside(bool bUnder)
+{
+	TActorIterator<AExponentialHeightFog> It(GetWorld());
+	AExponentialHeightFog* Fog = It ? *It : bUnder ? GetWorld()->SpawnActor<AExponentialHeightFog>() : nullptr;
+	if (!Fog) return;
+	UExponentialHeightFogComponent* C = Fog->GetComponent();
+	if (bUnder)
+	{
+		DryFog = It ? C->FogDensity : 0.f;
+		DryFogColour = C->FogInscatteringLuminance;
+		C->SetFogDensity(AshLook::kMurk);
+		C->SetFogInscatteringColor(FLinearColor(0.02f, 0.05f, 0.055f));
+	}
+	else
+	{
+		C->SetFogDensity(DryFog);
+		C->SetFogInscatteringColor(DryFogColour);
 	}
 }
 

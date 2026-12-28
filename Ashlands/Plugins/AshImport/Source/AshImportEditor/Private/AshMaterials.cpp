@@ -26,6 +26,8 @@
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionSubtract.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
+#include "Materials/MaterialExpressionTime.h"
+#include "Materials/MaterialExpressionVertexNormalWS.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2DArray.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
@@ -124,8 +126,9 @@ void BuildMesh(FBuilder& B, EKind Kind)
 	UMaterialExpression* Tint = B.Lerp(Diffuse, VC, VCAmount, OutRGB, OutRGB, 0);
 	D->BaseColor.Connect(0, B.Bin<UMaterialExpressionMultiply>(Tex, Tint, OutRGB, 0));
 	D->EmissiveColor.Connect(0, B.Bin<UMaterialExpressionMultiply>(Tex, Emissive, OutRGB, OutRGB));
-	D->Roughness.Connect(0, B.Const(0.85f));
-	D->Specular.Connect(0, B.Const(0.25f));
+	// Matte: the originals have no shine anywhere, and under low light even a little shows on stone, cloth and wood (D56).
+	D->Roughness.Connect(0, B.Const(1.f));
+	D->Specular.Connect(0, B.Scalar(TEXT("Shine"), 0.f));
 
 	if (Kind != EKind::Opaque)
 	{
@@ -153,7 +156,7 @@ void BuildMesh(FBuilder& B, EKind Kind)
 			B.M->TranslucencyLightingMode = TLM_SurfacePerPixelLighting;
 			D->Opacity.Connect(0, A);
 			// The engine lets a clear surface shine all the same: without this the empty parts of a picture show as pale squares.
-			D->Specular.Connect(0, B.Bin<UMaterialExpressionMultiply>(B.Const(0.25f), A));
+			D->Specular.Connect(0, B.Bin<UMaterialExpressionMultiply>(B.Scalar(TEXT("Shine"), 0.f), A));
 		}
 		B.M->TwoSided = true;  // alpha-tested foliage and decals are thin, single-layer geometry
 	}
@@ -204,8 +207,8 @@ void BuildTerrain(FBuilder& B, UTexture* DefaultArray, UTexture* DefaultIndex)
 	UMaterialExpression* Col = B.Lerp(Row0, Row1, WY);
 	auto* VC = B.New<UMaterialExpressionVertexColor>();
 	D->BaseColor.Connect(0, B.Bin<UMaterialExpressionMultiply>(Col, VC, 0, OutRGB));
-	D->Roughness.Connect(0, B.Const(0.9f));
-	D->Specular.Connect(0, B.Const(0.2f));
+	D->Roughness.Connect(0, B.Const(1.f));
+	D->Specular.Connect(0, B.Const(0.f));
 }
 }  // namespace
 
@@ -238,7 +241,7 @@ UMaterialExpressionCustom* Hlsl(FBuilder& B, const TCHAR* Code, ECustomMaterialO
 // occlusion, roughness, metallic map. Everything an original material sets still applies.
 void BuildPackSurface(FBuilder& B, EKind Kind, UTexture* Linear)
 {
-	BuildMesh(B, Kind == EKind::PackMasked ? EKind::Masked : Kind == EKind::PackTranslucent ? EKind::Translucent : EKind::Opaque);
+	BuildMesh(B, Kind == EKind::PackFoliage ? EKind::Foliage : Kind == EKind::PackMasked ? EKind::Masked : Kind == EKind::PackTranslucent ? EKind::Translucent : EKind::Opaque);
 	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
 	B.X += 600;
 	B.Y = 0;
@@ -368,8 +371,8 @@ void BuildDistantLand(FBuilder& B)
 	B.M->OpacityMaskClipValue = 0.f;
 	auto* VC = B.New<UMaterialExpressionVertexColor>();
 	D->BaseColor.Connect(0, B.Bin<UMaterialExpressionMultiply>(VC, B.Vector(TEXT("Tint"), FLinearColor(0.7f, 0.7f, 0.7f)), OutRGB, 0));
-	D->Roughness.Connect(0, B.Const(0.95f));
-	D->Specular.Connect(0, B.Const(0.1f));
+	D->Roughness.Connect(0, B.Const(1.f));
+	D->Specular.Connect(0, B.Const(0.f));
 	auto* WP = B.New<UMaterialExpressionWorldPosition>();
 	UMaterialExpression* P = B.Mask(WP, true, true);
 	UMaterialExpression* C = B.Mask(B.Vector(TEXT("ClipCenter"), FLinearColor::Black), true, true);
@@ -391,6 +394,62 @@ void BuildPrecipitation(FBuilder& B)
 	D->Opacity.Connect(0, B.Scalar(TEXT("Opacity"), 0.3f));
 }
 
+// Fire, sparks, smoke (ash/nif/Particles.h). The mesh holds a square for each particle; where it is, how large and what
+// colour follow from the time alone. Texture coordinates: 0 the corner, 1 speed and phase, 2 life. The normal: which way it goes.
+void BuildParticles(FBuilder& B, bool bAdds)
+{
+	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
+	B.M->BlendMode = bAdds ? BLEND_Additive : BLEND_Translucent;
+	B.M->SetShadingModel(bAdds ? MSM_Unlit : MSM_DefaultLit);
+	B.M->TranslucencyLightingMode = TLM_VolumetricNonDirectional;  // smoke is as bright as the air it hangs in
+	B.M->TwoSided = true;
+	auto Coord = [&B](int32 I) { auto* T = B.New<UMaterialExpressionTextureCoordinate>(); T->CoordinateIndex = I; return T; };
+	auto* Corner = Coord(0);
+	auto* Going = Coord(1);
+	auto* Life = Coord(2);
+	auto* Time = B.New<UMaterialExpressionTime>();
+	D->WorldPositionOffset.Connect(0, Hlsl(B, TEXT(
+		"float T = frac(Time / Life.x + Going.y) * Life.x;\n"
+		"float2 C = Corner * 2 - 1;\n"
+		"float Grown = (Grow > 0 ? saturate(T / Grow) : 1) * (Fade > 0 ? saturate((Life.x - T) / Fade) : 1);\n"
+		"float Scale = length(TransformLocalVectorToWorld(Parameters, float3(0, 0, 1)));\n"
+		"float3 Built = TransformLocalVectorToWorld(Parameters, float3(C.x, 0, -C.y) * Size);\n"
+		"float3 Moved = Way * Going.x * T * Scale + TransformLocalVectorToWorld(Parameters, Pull.xyz * (0.5 * T * T));\n"
+		"return Moved - Built + (ResolvedView.ViewRight * C.x - ResolvedView.ViewUp * C.y) * Size * Grown * Scale;"),
+		CMOT_Float3, {{TEXT("Corner"), Corner}, {TEXT("Going"), Going}, {TEXT("Life"), Life}, {TEXT("Time"), Time}, {TEXT("Way"), B.New<UMaterialExpressionVertexNormalWS>()},
+			{TEXT("Size"), B.Scalar(TEXT("Size"), 10.f)}, {TEXT("Grow"), B.Scalar(TEXT("Grow"), 0.f)}, {TEXT("Fade"), B.Scalar(TEXT("Fade"), 0.f)},
+			{TEXT("Pull"), B.Vector(TEXT("Pull"), FLinearColor(0, 0, 0, 0))}}));
+	auto* Tex = B.New<UMaterialExpressionTextureSampleParameter2D>();
+	Tex->ParameterName = TEXT("BaseTexture");
+	Tex->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/DefaultTexture.DefaultTexture"));
+	auto Colour = [&](bool bAlpha) {
+		auto* C = Hlsl(B, bAlpha ? TEXT("float A = frac(Time / Life.x + Going.y) * 3;\nreturn A < 1 ? lerp(C.x, C.y, A) : A < 2 ? lerp(C.y, C.z, A - 1) : lerp(C.z, C.w, A - 2);")
+			: TEXT("float A = frac(Time / Life.x + Going.y) * 3;\nreturn A < 1 ? lerp(C0.rgb, C1.rgb, A) : A < 2 ? lerp(C1.rgb, C2.rgb, A - 1) : lerp(C2.rgb, C3.rgb, A - 2);"),
+			bAlpha ? CMOT_Float1 : CMOT_Float3, {{TEXT("Time"), Time}, {TEXT("Life"), Life}, {TEXT("Going"), Going}});
+		const auto Give = [&](const TCHAR* Name, UMaterialExpression* From, int32 Output) { FCustomInput& I = C->Inputs.AddDefaulted_GetRef(); I.InputName = Name; I.Input.Connect(Output, From); };
+		if (bAlpha)
+		{
+			auto* All = B.New<UMaterialExpressionAppendVector>();
+			auto* V = B.Vector(TEXT("Alphas"), FLinearColor(1, 1, 1, 1));
+			All->A.Connect(OutRGB, V);
+			All->B.Connect(OutA, V);
+			Give(TEXT("C"), All, 0);
+		}
+		else for (const TCHAR* Name : {TEXT("C0"), TEXT("C1"), TEXT("C2"), TEXT("C3")}) Give(Name, B.Vector(Name, FLinearColor::White), OutRGB);
+		return C;
+	};
+	UMaterialExpression* A = B.Bin<UMaterialExpressionMultiply>(Tex, Colour(true), OutA, 0);
+	UMaterialExpression* Shown = B.Bin<UMaterialExpressionMultiply>(B.Bin<UMaterialExpressionMultiply>(Tex, Colour(false), OutRGB, 0), B.Scalar(TEXT("Bright"), 1.f));
+	if (bAdds) D->EmissiveColor.Connect(0, Shown);
+	else
+	{
+		D->BaseColor.Connect(0, Shown);
+		D->Roughness.Connect(0, B.Const(1.f));
+		D->Specular.Connect(0, B.Const(0.f));
+	}
+	D->Opacity.Connect(0, A);
+}
+
 UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArray, UTexture* DefaultIndex, UTexture* LinearArray)
 {
 	UMaterial* M = NewObject<UMaterial>(Package, Name, RF_Public | RF_Standalone);
@@ -402,7 +461,8 @@ UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArr
 	FBuilder B{M};
 	if (Kind == EKind::Terrain) BuildTerrain(B, DefaultArray, DefaultIndex);
 	else if (Kind == EKind::PackTerrain) BuildPackTerrain(B, DefaultArray, LinearArray, DefaultIndex);
-	else if (Kind == EKind::PackOpaque || Kind == EKind::PackMasked || Kind == EKind::PackTranslucent) BuildPackSurface(B, Kind, DefaultIndex);
+	else if (Kind == EKind::PackOpaque || Kind == EKind::PackMasked || Kind == EKind::PackFoliage || Kind == EKind::PackTranslucent) BuildPackSurface(B, Kind, DefaultIndex);
+	else if (Kind == EKind::Flame || Kind == EKind::Smoke) BuildParticles(B, Kind == EKind::Flame);
 	else if (Kind == EKind::Precipitation) BuildPrecipitation(B);
 	else if (Kind == EKind::DistantLand) BuildDistantLand(B);
 	else if (Kind == EKind::Water) BuildWater(B);

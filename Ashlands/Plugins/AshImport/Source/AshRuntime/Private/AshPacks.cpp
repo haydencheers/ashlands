@@ -220,9 +220,10 @@ void UAshAssetSubsystem::OpenPacks()
 	auto Load = [](const TCHAR* Name) { return LoadObject<UMaterial>(nullptr, *FString::Printf(TEXT("/Game/Ashlands/Materials/%s.%s"), Name, Name)); };
 	MasterPackOpaque = Load(TEXT("M_AshPackOpaque"));
 	MasterPackMasked = Load(TEXT("M_AshPackMasked"));
+	MasterPackFoliage = Load(TEXT("M_AshPackFoliage"));
 	MasterPackTranslucent = Load(TEXT("M_AshPackTranslucent"));
 	MasterPackTerrain = Load(TEXT("M_AshPackTerrain"));
-	if (!MasterPackOpaque || !MasterPackMasked || !MasterPackTranslucent || !MasterPackTerrain)
+	if (!MasterPackOpaque || !MasterPackMasked || !MasterPackFoliage || !MasterPackTranslucent || !MasterPackTerrain)
 	{
 		UE_LOG(LogAshPacks, Error, TEXT("Pack materials missing in /Game/Ashlands/Materials: run -run=AshImport -Masters. Packs are off."));
 		Packs = MakeShared<ash::pack::PackSet>();
@@ -242,7 +243,7 @@ const ash::pack::PackMaterial* UAshAssetSubsystem::PackFor(const FString& Resolv
 UMaterialInstanceDynamic* UAshAssetSubsystem::NewPackSurface(const ash::pack::PackMaterial& M)
 {
 	const bool bSeeThrough = M.type == "translucent";
-	UMaterialInstanceDynamic* MI = UMaterialInstanceDynamic::Create(M.type == "masked" || M.type == "foliage" ? MasterPackMasked.Get()
+	UMaterialInstanceDynamic* MI = UMaterialInstanceDynamic::Create(M.type == "foliage" ? MasterPackFoliage.Get() : M.type == "masked" ? MasterPackMasked.Get()
 		: bSeeThrough ? MasterPackTranslucent.Get() : MasterPackOpaque.Get(), this);
 	if (M.type == "glow") MI->SetVectorParameterValue(TEXT("Emissive"), FLinearColor::White);
 	if (!PlainNormal)

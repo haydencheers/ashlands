@@ -23,7 +23,7 @@ class ULevel;
 class UWorld;
 class USkeletalMesh;
 class UAshClip;
-namespace ash::nif { struct MeshMaterial; struct MeshPart; struct SkinnedModel; }
+namespace ash::nif { struct MeshMaterial; struct MeshPart; struct SkinnedModel;  struct ParticleSystem; }
 namespace ash::pack { class PackSet; struct PackMaterial; }
 namespace ash::esm { class WorldDatabase; struct LandTexture; struct BaseObject; }
 struct FSkeletonAnim;
@@ -106,6 +106,8 @@ public:
 	bool HasPacks() const;
 	bool PacksOn() const { return bPacksOn; }
 	void SetPacks(bool bOn);
+	// While the camera is under water its surface is looked through, not into (D68).
+	void LookFromUnderWater(bool bUnder);
 	// The originals' models rounded when they are loaded (ash/nif/Smooth.h; docs/architecture.md), or as they are.
 	bool Smooth() const { return bSmooth; }
 	void SetSmooth(bool bOn);
@@ -127,6 +129,10 @@ private:
 	UPROPERTY() TMap<FString, TObjectPtr<UAshSoundWave>> SoundWaves;
 	UPROPERTY() TObjectPtr<USoundAttenuation> SoundFalloff;
 	bool IsHardAlpha(const FString& ResolvedPath);
+	// Fire and smoke of the model being built (ash/nif/Particles.h), as squares the material moves.
+	const std::vector<ash::nif::ParticleSystem>* Particles = nullptr;
+	void AppendParticles(struct FMeshDescription& Into, const ash::nif::ParticleSystem& P, FName Slot, FBox3f& Reach);
+	UMaterialInterface* ParticleMaterial(const ash::nif::ParticleSystem& P);
 	UStaticMesh* BuildMesh(const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision, bool bNoCollision, bool bPack = false,
 		const std::vector<const ash::nif::MeshPart*>* FromAfar = nullptr);  // the shapes to use when it is small on the screen
 	void SwapMeshes(TFunctionRef<void()> Change, const TCHAR* What);  // after the change every object shows what StaticMesh now gives
@@ -173,6 +179,9 @@ private:
 	UPROPERTY() TObjectPtr<UTexture2D> PlainOrm;
 	UPROPERTY() TObjectPtr<UMaterial> MasterPackOpaque;
 	UPROPERTY() TObjectPtr<UMaterial> MasterPackMasked;
+	UPROPERTY() TObjectPtr<UMaterial> MasterPackFoliage;
+	UPROPERTY() TObjectPtr<UMaterial> MasterFlame;
+	UPROPERTY() TObjectPtr<UMaterial> MasterSmoke;
 	UPROPERTY() TObjectPtr<UMaterial> MasterPackTranslucent;
 	UPROPERTY() TObjectPtr<UMaterial> MasterPackTerrain;
 	TMap<UStaticMesh*, TPair<std::string, bool>> MeshSource;  // the model each built mesh came from

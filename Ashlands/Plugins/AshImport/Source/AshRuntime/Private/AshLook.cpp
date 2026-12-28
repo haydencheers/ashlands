@@ -67,6 +67,12 @@ void AshLook::Refresh()
 	Set(TEXT("r.MegaLights.EnableForProject"), b ? 1 : 0);
 	// Light where a ray lands is worked out there: the stored kind needs mesh cards, which run-time meshes have not.
 	Set(TEXT("r.Lumen.HardwareRayTracing.LightingMode"), b ? 1 : 0);
+	if (b)
+	{
+		// A town's shapes need more than the engine's 400 MB; it says so in red on the screen from a fifth of it on.
+		Set(TEXT("r.RayTracing.ResidentGeometryMemoryPoolSizeInMB"), 1024);
+		Set(TEXT("r.RayTracing.Debug.GeometryMemoryPool.AlwaysResidentWarningPercentage"), 80);
+	}
 	UE_LOG(LogAshLook, Display, TEXT("Light: %s%s"), b ? TEXT("unreal") : TEXT("classic"), Supported() ? TEXT("") : TEXT(" (no ray tracing here)"));
 }
 

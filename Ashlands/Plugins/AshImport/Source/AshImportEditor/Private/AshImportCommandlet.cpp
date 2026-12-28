@@ -86,6 +86,7 @@ int32 UAshImportCommandlet::Main(const FString& Params)
 		}
 		for (const auto& [Name, Kind] : {TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshPackOpaque"), AshMaterials::EKind::PackOpaque},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshPackMasked"), AshMaterials::EKind::PackMasked},
+				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshPackFoliage"), AshMaterials::EKind::PackFoliage},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshPackTranslucent"), AshMaterials::EKind::PackTranslucent},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshPackTerrain"), AshMaterials::EKind::PackTerrain}})
 		{
@@ -101,6 +102,8 @@ int32 UAshImportCommandlet::Main(const FString& Params)
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshMeshMasked"), AshMaterials::EKind::Masked},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshFoliage"), AshMaterials::EKind::Foliage},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshMeshTranslucent"), AshMaterials::EKind::Translucent},
+				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshFlame"), AshMaterials::EKind::Flame},
+				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshSmoke"), AshMaterials::EKind::Smoke},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshDistantLand"), AshMaterials::EKind::DistantLand},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshPrecipitation"), AshMaterials::EKind::Precipitation}})
 		{

@@ -1,5 +1,6 @@
 #include "AshSky.h"
 #include "AshLook.h"
+#include "AshPlayer.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "AshScripts.h"
 #include "AshReference.h"
@@ -464,6 +465,9 @@ void AAshSky::Apply(float Hour)
 		float Thick = FMath::Lerp(A.Fog, B.Fog, Blend) * Air.Fog;
 		// Fog that takes real light is thinner to the eye: rain and storms get some back.
 		if (Air.bShafts) Thick *= 1.f + 0.6f * FMath::SmoothStep(0.03f, 0.09f, Thick);
+		const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr);
+		const bool bMurk = Me && Me->IsCameraUnder();
+		if (bMurk) Thick = AshLook::kMurk;
 		FC->SetFogDensity(Thick);
 		const float Light = FMath::Lerp(0.08f, 1.f, FMath::SmoothStep(-0.35f, 0.1f, float(SunDir.Z)));  // fog darkens at night
 		if (bNewLook)
@@ -480,7 +484,7 @@ void AAshSky::Apply(float Hour)
 				if (USkyAtmosphereComponent* Sky = It->GetComponent())
 					Sky->SetMieScatteringScale(GetDefault<USkyAtmosphereComponent>()->MieScatteringScale * Air.Haze);
 		}
-		FC->SetFogInscatteringColor(FLinearColor::LerpUsingHSV(A.FogColor, B.FogColor, Blend) * Light);
+		FC->SetFogInscatteringColor(bMurk ? FLinearColor(0.1f, 0.25f, 0.28f) * Light : FLinearColor::LerpUsingHSV(A.FogColor, B.FogColor, Blend) * Light);
 	}
 
 	if (ADirectionalLight* S = Cast<ADirectionalLight>(Sun))

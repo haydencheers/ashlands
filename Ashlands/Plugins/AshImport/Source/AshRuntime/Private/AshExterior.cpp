@@ -75,6 +75,7 @@ AAshSky* ExteriorSky(UWorld* World, const ash::esm::WorldDatabase& Db)
 	SunC->SetAtmosphereSunLight(true);
 	SunC->SetAtmosphereSunLightIndex(0);
 	SunC->SetIntensity(8.f);
+	SunC->SetForwardShadingPriority(1);  // over the moon, for what can take only one of them (D21)
 	ADirectionalLight* Moon = ExteriorSpawn<ADirectionalLight>(World, FVector::ZeroVector, FRotator(-40.f, 210.f, 0.f));
 	Moon->SetMobility(EComponentMobility::Movable);
 	UDirectionalLightComponent* MoonC = CastChecked<UDirectionalLightComponent>(Moon->GetLightComponent());

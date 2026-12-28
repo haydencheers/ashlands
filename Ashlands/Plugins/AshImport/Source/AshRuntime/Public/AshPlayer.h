@@ -15,6 +15,7 @@ class ASHRUNTIME_API AAshPlayerCharacter : public ACharacter
 {
 	GENERATED_BODY()
 public:
+	bool IsCameraUnder() const { return bCameraUnder; }  // under water
 	FString LastStep;  // the sound of the last footstep (AshTestCases)
 	AAshPlayerCharacter();
 
@@ -114,6 +115,9 @@ private:
 	bool bDevFly = false;
 	bool bSwimming = false;
 	bool bCameraUnder = false;
+	float DryFog = 0.f;
+	FLinearColor DryFogColour;
+	void MurkInside(bool bUnder);
 	bool bHasWater = false;
 	float WaterLevel = 0.f;
 	FVector2D ScriptedAxes = FVector2D::ZeroVector;

@@ -30,6 +30,7 @@
 #include "ash/nif/NifFile.h"
 #include "ash/nif/NifSkeleton.h"
 #include "ash/nif/NifScene.h"
+#include "ash/nif/Particles.h"
 #include "ash/nif/Smooth.h"
 #include "ash/pack/Pack.h"
 #include "ash/vfs/FileSystem.h"
@@ -108,8 +109,10 @@ void UAshAssetSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	MasterMasked = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshMeshMasked.M_AshMeshMasked"));
 	MasterFoliage = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshFoliage.M_AshFoliage"));
 	MasterTranslucent = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshMeshTranslucent.M_AshMeshTranslucent"));
+	MasterFlame = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshFlame.M_AshFlame"));
+	MasterSmoke = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshSmoke.M_AshSmoke"));
 	MasterTerrain = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshTerrain.M_AshTerrain"));
-	if (!MasterOpaque || !MasterMasked || !MasterFoliage || !MasterTranslucent || !MasterTerrain)
+	if (!MasterOpaque || !MasterMasked || !MasterFoliage || !MasterTranslucent || !MasterTerrain || !MasterFlame || !MasterSmoke)
 		UE_LOG(LogAshAssets, Error, TEXT("Master materials missing in /Game/Ashlands/Materials: run -run=AshImport -Masters"));
 	OpenPacks();
 	WorldReadyHandle = FWorldDelegates::OnWorldInitializedActors.AddUObject(this, &UAshAssetSubsystem::OnWorldReady);
@@ -336,7 +339,9 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 		Visual = EditorOnly;
 		Out.bEditorOnly = true;
 	}
-	if (Visual.empty())
+	const std::vector<ash::nif::ParticleSystem> Fires = MasterFlame && MasterSmoke ? ash::nif::extractParticles(Nif, Extract) : std::vector<ash::nif::ParticleSystem>();
+	TGuardValue<const std::vector<ash::nif::ParticleSystem>*> Burning(Particles, Fires.empty() ? nullptr : &Fires);
+	if (Visual.empty() && Fires.empty())
 	{
 		++Stats.EmptyMeshes;
 		return Out;
@@ -368,6 +373,14 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 		}
 	}
 	if (Out.Mesh && !Fine.empty()) {}
+	else if (!Out.Mesh && Particles)
+	{
+		// Nobody bumps into a flame: what is walked into is the solid part alone.
+		Out.Mesh = BuildMesh(Visual, false, true, bPacked);
+		if (Visual.empty()) Out.bNoCollision = true;
+		else if (Collision.empty()) Collision = Visual;
+		if (UBodySetup* Body = Out.Mesh && !Out.bNoCollision ? Out.Mesh->GetBodySetup() : nullptr) Body->CollisionTraceFlag = CTF_UseComplexAsSimple;
+	}
 	else if (!Out.Mesh) Out.Mesh = BuildMesh(Visual, false, Out.bNoCollision, bPacked);
 	else if (!PackCollides(Key) && Collision.empty()) Collision = Visual;  // the original's shape is still what is walked into
 	if (UBodySetup* Body = Out.Mesh ? Out.Mesh->GetBodySetup() : nullptr; Body && Out.bNoCollision) Body->CollisionTraceFlag = CTF_UseSimpleAsComplex;
@@ -395,17 +408,82 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 }
 
 
+UMaterialInterface* UAshAssetSubsystem::ParticleMaterial(const ash::nif::ParticleSystem& P)
+{
+	UMaterialInstanceDynamic* MI = UMaterialInstanceDynamic::Create(P.adds ? MasterFlame : MasterSmoke, this);
+	if (UTexture2D* T = Texture(P.material.baseTexture)) MI->SetTextureParameterValue(TEXT("BaseTexture"), T);
+	MI->SetScalarParameterValue(TEXT("Size"), P.size * kUnitScale);
+	MI->SetScalarParameterValue(TEXT("Grow"), P.grow);
+	MI->SetScalarParameterValue(TEXT("Fade"), P.fade);
+	MI->SetScalarParameterValue(TEXT("Bright"), P.adds ? 0.4f : 0.6f);  // tuned by eye: a dozen flames lie over each other
+	const FVector3f Pull = AshConvert::Position3f(P.pull[0], P.pull[1], P.pull[2], kUnitScale);
+	MI->SetVectorParameterValue(TEXT("Pull"), FLinearColor(Pull.X, Pull.Y, Pull.Z, 0.f));
+	const TCHAR* Names[4] = {TEXT("C0"), TEXT("C1"), TEXT("C2"), TEXT("C3")};
+	// The fire pictures are pinkish where they are thin; real flames go to orange.
+	const FLinearColor Warm = P.adds && P.material.baseTexture.find("fire") != std::string::npos ? FLinearColor(1.f, 0.7f, 0.35f) : FLinearColor::White;
+	for (int32 I = 0; I < 4; ++I) MI->SetVectorParameterValue(Names[I], FLinearColor(P.colours[I][0], P.colours[I][1], P.colours[I][2]) * Warm);
+	MI->SetVectorParameterValue(TEXT("Alphas"), FLinearColor(P.colours[0][3], P.colours[1][3], P.colours[2][3], P.colours[3][3]) * P.material.alpha);
+	return MI;
+}
+
+void UAshAssetSubsystem::AppendParticles(FMeshDescription& Into, const ash::nif::ParticleSystem& P, FName Slot, FBox3f& Reach)
+{
+	FStaticMeshAttributes Attr(Into);
+	const FPolygonGroupID Group = Into.CreatePolygonGroup();
+	Attr.GetPolygonGroupMaterialSlotNames()[Group] = Slot;
+	const float Size = P.size * kUnitScale;
+	const FVector3f Pull = AshConvert::Position3f(P.pull[0], P.pull[1], P.pull[2], kUnitScale);
+	for (const ash::nif::ParticleStart& S : ash::nif::particleStarts(P))
+	{
+		const FVector3f At = AshConvert::Position3f(S.at[0], S.at[1], S.at[2], kUnitScale);
+		const FVector3f Way = AshConvert::Direction3f(S.direction[0], S.direction[1], S.direction[2]).GetSafeNormal();
+		const float Speed = S.speed * kUnitScale;
+		FVertexInstanceID V[4];
+		for (int32 I = 0; I < 4; ++I)
+		{
+			const FVector2f C(I == 1 || I == 2 ? 1.f : 0.f, I > 1 ? 1.f : 0.f);
+			const FVertexID Vert = Into.CreateVertex();
+			Attr.GetVertexPositions()[Vert] = At + FVector3f(C.X * 2 - 1, 0.f, 1 - C.Y * 2) * Size;
+			V[I] = Into.CreateVertexInstance(Vert);
+			Attr.GetVertexInstanceNormals()[V[I]] = Way;
+			Attr.GetVertexInstanceTangents()[V[I]] = AshAnyTangent(Way);
+			Attr.GetVertexInstanceBinormalSigns()[V[I]] = 1.f;
+			Attr.GetVertexInstanceColors()[V[I]] = FVector4f(1, 1, 1, 1);
+			Attr.GetVertexInstanceUVs().Set(V[I], 0, C);
+			Attr.GetVertexInstanceUVs().Set(V[I], 1, FVector2f(Speed, S.phase));
+			Attr.GetVertexInstanceUVs().Set(V[I], 2, FVector2f(S.life, 0.f));
+		}
+		Into.CreateTriangle(Group, TArray<FVertexInstanceID>{V[0], V[1], V[2]});
+		Into.CreateTriangle(Group, TArray<FVertexInstanceID>{V[0], V[2], V[3]});
+		for (const float T : {0.f, S.life * 0.5f, S.life})
+		{
+			const FVector3f Then = At + Way * Speed * T + Pull * (0.5f * T * T);
+			Reach += FBox3f(Then - FVector3f(Size * 1.42f), Then + FVector3f(Size * 1.42f));
+		}
+	}
+}
+
+void UAshAssetSubsystem::LookFromUnderWater(bool bUnder)
+{
+	if (!Water) return;
+	Water->SetScalarParameterValue(TEXT("Specular"), bUnder ? 0.f : 0.25f);
+	Water->SetScalarParameterValue(TEXT("Roughness"), bUnder ? 1.f : 0.08f);
+}
+
 UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision, bool bNoCollision, bool bPack,
 	const std::vector<const ash::nif::MeshPart*>* FromAfar)
 {
 	FMeshDescription Desc, Low;
 	FAshMeshSlots Slots;
 	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
+	const bool bFires = Particles && !bForCollision;
+	FBox3f Reach(ForceInit);
+	TSet<FName> FireSlots;
 	const auto Fill = [&](FMeshDescription& Into, const std::vector<const ash::nif::MeshPart*>& From)
 	{
 		FStaticMeshAttributes Attr(Into);
 		Attr.Register();
-		Attr.GetVertexInstanceUVs().SetNumChannels(1);
+		Attr.GetVertexInstanceUVs().SetNumChannels(bFires ? 3 : 1);
 		for (const ash::nif::MeshPart* P : From)
 		{
 			UMaterialInterface* Mat = bForCollision ? nullptr : Material(P->material, bPack);
@@ -413,6 +491,13 @@ UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::Mes
 			const bool bTangents = bPack && !bForCollision && !P->material.baseTexture.empty() && PackFor(AssetsFromUtf8(Data->Files().resolveTexture(P->material.baseTexture)));
 			AshAppendShape(Into, *P, P->uvSets.empty() ? nullptr : &P->uvSets[0], &P->colors, nullptr, Slots.Slot(Mat), bTangents);
 		}
+		if (bFires)
+			for (const ash::nif::ParticleSystem& P : *Particles)
+			{
+				const FName Slot = Slots.Slot(ParticleMaterial(P));
+				FireSlots.Add(Slot);
+				AppendParticles(Into, P, Slot, Reach);
+			}
 	};
 	Fill(Desc, Parts);
 	if (Desc.Triangles().Num() == 0) return nullptr;
@@ -428,6 +513,17 @@ UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::Mes
 	Params.bAllowCpuAccess = !bNoCollision;  // complex collision is cooked from the CPU copy
 	Mesh->BuildFromMeshDescriptions(Levels, Params);
 	if (FromAfar) { Mesh->GetRenderData()->ScreenSize[0] = 1.f; Mesh->GetRenderData()->ScreenSize[1] = 0.18f; }
+	if (bFires)
+	{
+		// Fire throws no shadow and rays pass it by; it reaches further than the squares it is built from.
+		for (FStaticMeshLODResources& L : Mesh->GetRenderData()->LODResources)
+			for (FStaticMeshSection& S : L.Sections)
+				if (Slots.Materials.IsValidIndex(S.MaterialIndex) && FireSlots.Contains(Slots.Materials[S.MaterialIndex].MaterialSlotName)) S.bCastShadow = S.bVisibleInRayTracing = false;
+		const FBox Now = Mesh->GetBoundingBox();
+		Mesh->SetPositiveBoundsExtension(FVector::Max(FVector::ZeroVector, FVector(Reach.Max) - Now.Max));
+		Mesh->SetNegativeBoundsExtension(FVector::Max(FVector::ZeroVector, Now.Min - FVector(Reach.Min)));
+		Mesh->CalculateExtendedBounds();
+	}
 	AshMarkRuntimeMesh(Mesh);
 	Mesh->CreateBodySetup();
 	if (UBodySetup* Body = Mesh->GetBodySetup())

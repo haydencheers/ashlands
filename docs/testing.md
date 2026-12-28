@@ -7,15 +7,76 @@ running game. Not everything can be tested; where it cannot, say so.
 Build the game first, then:
 
 ```powershell
-.\tools\regress.ps1          # format tests and game scenarios
+.\tools\regress.ps1 -Quick   # format tests and the quick game cases: on every change
+.\tools\regress.ps1          # format tests, every game case and scenario
 .\tools\regress.ps1 -Sweeps  # also the sweeps over all the data
+.\tools\regress.ps1 -Only trade   # just what matches, by case, scenario or file name
+.\tools\regress.ps1 -Window  # with a window and sound, in real time, to compare
 ```
 
-Logs and reports go to `build\regress` (not committed: the reports name game records). Test runs use a separate save
-folder. A game window opens for each scenario.
+The exit code is 0 only when everything that ran passed. A case with no result, a crash, an error in the log and a game
+that ends early are failures. Known failures are listed apart and do not count; when one starts to pass the run says so.
+A game older than its sources is refused. Logs and reports go to `build\regress` (not committed: the reports name game
+records). Test runs use save folders of their own. No window opens: the game runs without graphics or sound, as fast as
+the computer allows, each frame a thirtieth of a second.
+
+## Cases (`tests/cases/*.txt`)
+Many cases to a file and to a game. Each starts from a new game in its own cell, is checked to be clean, and does its
+steps in order (`AshTestCases.cpp` runs them). Never start from a player's save.
+
+```
+case: a-name-of-its-own
+tags: quick                     # in the quick set too
+cell: Seyda Neen, Fargoth's House   # or "outdoors", or "new game" for the prison ship
+known: why it fails now         # with known-at: a pattern for "expected | found", so failing elsewhere still counts
+pace: real                      # only for what waits on voices, which cannot be hurried
+```
+
+| Step | Does |
+|---|---|
+| `expect <query> <op> <value>` | Compares once. Operators `== != < <= > >= ~ !~` (`~`: contains). |
+| `wait <comparison> within <s>` | Until it is true; fails after so many game seconds (20 if not said). |
+| `hold <comparison> for <s>` | It must stay true. |
+| `until <comparison> do <command> every <s> within <s>` | Repeats a command; `do face <id> then <command>` aims first. |
+| `let x = <query>`, `calc y = <sum>` | Remembers a value; `$x` uses it. |
+| `do <console command>`, `run [@id:] <script line>` | An unknown command or a line that does not run fails. |
+| `press <key>`, `keep <key> for <s>` | A key, as the player presses it. |
+| `face <id or #refnum>`, `place <x> <y> <z>` | Looks at something; stands somewhere (the data's units). |
+| `ask <topic>`, `choose <n>`, `pick [left or right] <row>`, `answer <n>` | Conversation, lists, message boxes. Asking needs a topic the player has heard of. |
+| `go <cell>`, `travelled` | Moves to a place; waits for a door, journey or load to end. |
+
+Queries are listed in `FRunner::Query`: `item`, `gold`, `journal`, `health <id>`, `price <row>`, `bounty`, `lock`,
+`door-open`, `cell`, `hours` and so on. A query that has no answer fails.
+
+**Rules for a case.** The expected value comes from the game's data, `spec/` or `docs/decisions.md`, with the source in a
+comment, never from what the game does now. Prove a new case can fail: break what it checks, see it fail, put it back.
+Wait for conditions, not for times. Use the player's keys where the way of doing it matters; a console command only sets
+the scene.
+
+## What is tested
+G: format test. C: game case. S: scenario. **Gap** marks the most valuable things missing.
+
+| Area | Tested by | Nothing yet | Needs a person |
+|---|---|---|---|
+| New game to the street | C `new-game-to-the-street`, `opening-holds-the-player` | Choosing another race, class or sign; walking it on foot | Voices, look |
+| Saving and loading | C `save-keeps-the-game`, `save-keeps-doors-open`, `places-remember` | **Gap:** scripts' variables, effects under way, containers, factions, a save outdoors; an old save's format | |
+| Quests | C `guild-rat-hunt`; S `blades-errand-completion`, `egg-poachers-marker`, `telvanni-agents-marker`; G `quest_*` | **Gap:** the main quest and every other line | Whether markers help |
+| Dialogue | G `dialogue_*`, `session_*`; C through quests and arrest | Persuasion in the game, rumours | Wording, faces |
+| Fighting | G `combat_*`; C `player-kills-mudcrab`, `player-is-killed-and-returns` | **Gap:** bows, blocking, armour in a real blow, fleeing, followers | Feel, animation |
+| Magic | G `magic_*`; C `magic.txt` | **Gap:** most effects, target spells, scrolls, enchanted items, powers | Look |
+| Items | G `items_*`; C `items.txt`; S `item-on-body`, `plant-harvest` | Containers, weight limit, books, torches, repair, alchemy in the game | How worn things sit |
+| Trade | G `prices_*`; C `trade.txt`; S `barter-prices` | Haggling, a merchant's gold running out, training, spell buying | |
+| Crime | C `crime.txt` | Pickpocketing, trespass, resisting arrest, stolen goods taken back | |
+| Skills and levels | G `character_*`, `combat_*`; C `growth.txt` | Skills other than by blows and spells | |
+| Doors and locks | C `doors.txt`; S `arkngthand-ramp` | Lockpicks, traps, containers with locks | |
+| Travel, rest, time | C `time.txt` | Guild guides, boats, being woken, weather | |
+| Movement | S `arkngthand-ramp` | **Gap:** walking, jumping, falling, swimming, stairs | Feel |
+| People about their day | nothing | **Gap:** wandering, paths, following | Whether it looks alive |
+| Interface | nothing beyond what cases open | Windows driven by mouse, game pad | Layout, legibility |
+| Expansions | G on the data | Tribunal and Bloodmoon in play | |
 
 ## Scenarios (`tests/scenarios/*.txt`)
-One file per behaviour that must stay working: `cell:`, then `seconds after start|console command` lines, then
+The older form, a game to each file; for new tests prefer a case. `cell:`, then `seconds after start|console command` lines, then
 `expect:` and `forbid:` patterns matched against the log. `until:` ends the run early when its pattern appears, and
 `seconds:` is the time limit. Start from a cell and console commands, never from a player's save. Add one when a defect
 is fixed and put its name in the register.

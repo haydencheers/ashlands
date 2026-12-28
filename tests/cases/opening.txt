@@ -7,6 +7,8 @@ pace: real
 known: the player can walk about before the opening scripts allow it: controls are not taken at the start
 known-at: controls == 0 .*\| 1$
 wait controls == 0 within 2
+wait chargen-menu != 0 within 60
+do Ash.ChargenOk Tester
 wait box == 1 within 60
 expect controls == 0
 

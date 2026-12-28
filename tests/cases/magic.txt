@@ -52,9 +52,12 @@ cell: Seyda Neen, Fargoth's House
 do Ash.Learn hearth heal
 do Ash.Hurt player 49
 until magicka < 12 do Ash.Cast hearth heal every 1.5 within 20
+pause 2
+expect health > 15
 let left = magicka
 do Ash.Hurt player 5
 let hurt = health
+expect player-dead == 0
 do Ash.Cast hearth heal
 hold health <= $hurt for 2
 expect magicka == $left

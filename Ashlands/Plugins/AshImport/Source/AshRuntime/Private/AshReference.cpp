@@ -18,7 +18,7 @@ UAshReferenceComponent::UAshReferenceComponent()
 void UAshReferenceComponent::BeginPlay()
 {
 	Super::BeginPlay();
-	if (UAshReferenceSubsystem* R = UAshReferenceSubsystem::Get(this)) R->Register(this);
+	if (UAshReferenceSubsystem* R = UAshReferenceSubsystem::Get(this); R && !IsAdded()) R->Register(this);
 	if (UAshReferenceState* S = UAshReferenceState::Get(this))
 		if (const bool* D = S->Disabled.Find(Key()))
 		{

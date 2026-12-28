@@ -8,10 +8,12 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "AshQuests.generated.h"
 
 namespace ash::quest { class TargetFiles; class Targets; struct Goal; struct Progress; }
+namespace ash::lively { struct Circle; }
 
 // One thing a quest points at. In original-game units (x east, y north).
 struct FAshQuestSpot
@@ -56,6 +58,9 @@ public:
 	// Follow a quest, or none in particular (empty).
 	void Follow(const FString& Quest);
 	FString Followed() const;
+
+	// Outdoor places that quests point at, which plugins keep clear of (AshLively.h).
+	std::vector<ash::lively::Circle> OutdoorPlaces();
 
 private:
 	struct FFrom { FString Cell; FVector2D Here, Outdoors; };

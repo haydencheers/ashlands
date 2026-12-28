@@ -9,6 +9,7 @@
 #include "AshListWindow.h"
 #include "AshTitleWindow.h"
 #include "AshOptions.h"
+#include "AshLively.h"
 #include "AshMap.h"
 #include "Kismet/GameplayStatics.h"
 
@@ -192,6 +193,14 @@ struct FAshSaveData
 			Day, Hour, Carried_, Equipped.Num(), Bounty, PlayerHealth, Disabled.Num(), Dead.Num(), Scripts.Num(), Journal.Num());
 	}
 
+	// Leaves out what belongs to a plugin that is switched off or gone (AshLively.h): every map kept by reference key.
+	void DropStale(const UGameInstance* GI)
+	{
+		const auto All = [GI](auto&... Of) { (AshLively::DropStale(GI, Of), ...); };
+		All(Rolls, Dead, DiedAt, Health, Disabled, Posed, PosedAngles, Holders, Locals, Carried, Locks, OpenDoors, StatChanges, Orders, Companions, Moved, Deleted,
+			Scale, SpellsAdded, SpellsRemoved, TalkedTo, Disposition, FightChange, MerchantGold, MerchantGoldAt, Werewolves);
+	}
+
 	// The master files (name and size) the game was saved with.
 	TArray<FString> Content;
 	bool bFresh = false;  // not from a file: a new game
@@ -371,6 +380,7 @@ bool UAshSaveSubsystem::Capture(FAshSaveData& D, FString* Why)
 	D.Pitch = float(FRotator::NormalizeAxis(PC->GetControlRotation().Pitch));
 	for (TActorIterator<AAshSky> It(W); It; ++It) It->StoreWeather();
 	CaptureState(D);
+	D.DropStale(GetGameInstance());
 	return true;
 }
 
@@ -591,7 +601,9 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 		CaptureState(*Pristine);
 	}
 	if (!Pending) return;
-	const FAshSaveData D = MoveTemp(*Pending);
+	FAshSaveData D = MoveTemp(*Pending);
+	D.DropStale(GetGameInstance());
+	if (UAshLivelySubsystem* L = GetGameInstance()->GetSubsystem<UAshLivelySubsystem>()) L->Reset();
 	Pending.Reset();
 	SettleFrames = D.bFresh ? 0 : 3;  // a new game begins like any first start
 	PlaySinceSave = 0.f;
@@ -1142,6 +1154,9 @@ void UAshSaveSubsystem::FillOptions()
 	Row(0, FString::Printf(TEXT("Walking speed: %d%%"), FMath::RoundToInt(AshOptions::WalkingPace() * 100)), []() { AshOptions::NextWalkingPace(); });
 	Row(1, FString::Printf(TEXT("Health comes back slowly: %s"), AshOptions::SlowHealing() ? TEXT("yes") : TEXT("no")), []() { AshOptions::ToggleSlowHealing(); });
 	Row(1, FString::Printf(TEXT("Enemies on the compass: %s"), AshOptions::CompassEnemies() ? TEXT("on") : TEXT("off")), []() { AshOptions::ToggleCompassEnemies(); });
+	static const TCHAR* const Many[3] = {TEXT("off"), TEXT("some"), TEXT("many")};
+	if (UAshLivelySubsystem* L = GetGameInstance()->GetSubsystem<UAshLivelySubsystem>(); L && L->IsInstalled())
+		Row(1, FString::Printf(TEXT("More enemies in the wilds: %s"), Many[AshOptions::MoreEnemies()]), []() { AshOptions::NextMoreEnemies(); });
 	Row(1, FString::Printf(TEXT("Basic healing and fire spell: %s"), AshOptions::StarterSpells() ? TEXT("given") : TEXT("not given")), []() { AshOptions::ToggleStarterSpells(); });
 	Row(1, FString::Printf(TEXT("Frames per second: %s"), AshOptions::ShowFps() ? TEXT("shown") : TEXT("hidden")), []() { AshOptions::ToggleShowFps(); });
 	Rows.Add({TEXT("Key bindings..."), 0, true, [this]() { bBindingKeys = true; FillOptions(); }});

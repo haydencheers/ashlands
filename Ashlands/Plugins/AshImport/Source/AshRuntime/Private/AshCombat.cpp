@@ -642,7 +642,7 @@ void UAshCombatSubsystem::OnActorDied(UAshCombatComponent* Who, AActor* By)
 {
 	UAshReferenceComponent* R = Who ? RefOf(Who->GetOwner()) : nullptr;
 	if (!R) return;
-	Deaths.FindOrAdd(R->BaseId.ToString().ToLower())++;
+	if (!R->IsAdded()) Deaths.FindOrAdd(R->BaseId.ToString().ToLower())++;  // a quest that counts kills must not count those of a plugin
 	JustDied.Add(R->Key());
 	if (const ash::esm::WorldDatabase* Records = FightDb(GetGameInstance()))
 		if (const ash::esm::BaseObject* B = Records->findBase(TCHAR_TO_UTF8(*R->BaseId.ToString())); B && B->actor

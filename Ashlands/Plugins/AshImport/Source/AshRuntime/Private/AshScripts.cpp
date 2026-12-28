@@ -808,7 +808,7 @@ public:
 			if (Target.Equals(TEXT("player"), ESearchCase::IgnoreCase)) Mg->ScriptCast(nullptr, What);
 			else
 				for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
-					if (It->GetWorld() == S.GetGameInstance()->GetWorld() && It->BaseId.ToString().Equals(Target, ESearchCase::IgnoreCase))
+					if (It->GetWorld() == S.GetGameInstance()->GetWorld() && !It->IsAdded() && It->BaseId.ToString().Equals(Target, ESearchCase::IgnoreCase))
 					{
 						Mg->ScriptCast(It->GetOwner(), What);
 						break;

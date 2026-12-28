@@ -129,7 +129,7 @@ void AshCompanions::Travel(UWorld* W, const FString& Cell, const FVector& Arriva
 		{
 			AActor* A = C->GetOwner();
 			const UAshReferenceComponent* Ref = A->FindComponentByClass<UAshReferenceComponent>();
-			if (!Ref || Ref->IsDisabled() || C->IsDead() || !C->IsFighting() || C->GetTarget() != Player || State->Companions.Contains(Ref->Key())
+			if (!Ref || Ref->IsAdded() || Ref->IsDisabled() || C->IsDead() || !C->IsFighting() || C->GetTarget() != Player || State->Companions.Contains(Ref->Key())
 				|| FVector::Dist(A->GetActorLocation(), Player->GetActorLocation()) > 1500.f) continue;
 			const FVector Feet = Arrival + FVector(-120.f, 0.f, -90.f);
 			const FString Where = Cell.IsEmpty() ? FAshCellBuilder::CellLabel(W, CompanionOriginal(Feet), true) : Cell;

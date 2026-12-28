@@ -132,7 +132,9 @@ Second part of the scatter proposal: rock pictures laid on from the side where t
 [plugin-lively-world.md](plugin-lively-world.md), stage 3. Quest places left alone.
 
 ### P-6 Heads, bodies and clothes from packs. Lanes E and P
-Heads and hair (rigid parts), with "talk" and "blink": done with the faces, 29 December. Next, undecided: parts that bend (joints and weights in `.glb`), M; a crowd measured, S.
+Heads and hair (rigid parts), with "talk" and "blink": done with the faces, 29 December. Next, undecided: parts that bend (joints and weights in `.glb`), M; surfaces for skin (light softly through it) and
+hair, asked for by the art project, M. Measured on the 29th: thirty people near by, all with a head of 12,000 and hair of 23,000 triangles, cost the graphics card 0.6 ms more than the originals (13.9 to 14.5). Not
+measured: many different textures.
 
 ---
 

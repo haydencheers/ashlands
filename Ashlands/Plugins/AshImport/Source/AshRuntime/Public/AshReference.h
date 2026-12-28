@@ -114,6 +114,7 @@ public:
 	TMap<FString, float> DiedAt;  // game hours since the first day, for those who come back
 	// Doors locked, unlocked or picked since the cell was made: the lock level now.
 	TMap<FString, int32> Locks;
+	TMap<FString, float> OpenDoors;  // doors swung open: how far, in degrees
 	TSet<FString> Disarmed;          // traps sprung or disarmed, by reference key
 	TMap<FString, int32> ToolWear;   // uses taken from the lockpick or probe in use, by item id
 	TSet<FString> ReadBooks;         // skill books already learnt from

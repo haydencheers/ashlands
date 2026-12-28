@@ -569,8 +569,9 @@ void FAshCellBuilder::PlaceRefs(UWorld* World, const ash::esm::MergedCell& Cell,
 				const bool bSwing = Base->type == BaseType::Door && !Ref.door;
 				AStaticMeshActor* A = SpawnMesh(World, T, M.Mesh, bSwing);
 				if (M.bEditorOnly) A->SetActorHiddenInGame(true);
-				if (Base->type == BaseType::Door) AddDoor(A, Db, Ref, *Base);
 				AddReference(A, Ref, *Base, CellName);
+				// After the reference: in a cell built during play a door looks up its remembered lock and swing at once.
+				if (Base->type == BaseType::Door) AddDoor(A, Db, Ref, *Base);
 				Out.Add(A);
 				++GCellStats.Statics;
 			}

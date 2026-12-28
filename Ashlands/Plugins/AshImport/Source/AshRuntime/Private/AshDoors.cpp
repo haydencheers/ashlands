@@ -51,7 +51,17 @@ void UAshDoorComponent::BeginPlay()
 	Super::BeginPlay();
 	if (const UAshReferenceComponent* R = GetOwner() ? GetOwner()->FindComponentByClass<UAshReferenceComponent>() : nullptr)
 		if (const UAshReferenceState* S = UAshReferenceState::Get(this))
+		{
 			if (const int32* Level = S->Locks.Find(R->Key())) LockLevel = *Level;
+			if (const float* Swung = bSwing ? S->OpenDoors.Find(R->Key()) : nullptr)
+			{
+				// Left open: it stands so at once, without a sound.
+				ClosedRotation = GetOwner()->GetActorQuat();
+				bHaveClosed = bOpen = true;
+				Angle = Target = *Swung;
+				GetOwner()->SetActorRotation(FQuat(FVector::UpVector, FMath::DegreesToRadians(Angle)) * ClosedRotation, ETeleportType::TeleportPhysics);
+			}
+		}
 }
 
 bool UAshDoorComponent::OpenForWalker(AActor* Hit, const FVector& Walker)
@@ -92,6 +102,12 @@ void UAshDoorComponent::Toggle(const FVector& Opener)
 	}
 	else
 		Target = 0.f;
+	if (const UAshReferenceComponent* R = A->FindComponentByClass<UAshReferenceComponent>())
+		if (UAshReferenceState* S = UAshReferenceState::Get(this))
+		{
+			if (bOpen) S->OpenDoors.Add(R->Key(), Target);
+			else S->OpenDoors.Remove(R->Key());
+		}
 	if (USoundBase* S = bOpen ? OpenSound.Get() : CloseSound.Get())
 		UGameplayStatics::PlaySoundAtLocation(this, S, A->GetActorLocation());
 	SetComponentTickEnabled(true);
@@ -161,8 +177,15 @@ void UAshTravelSubsystem::OnWorldReady(UWorld* World)
 			P->GetSimpleCollisionCylinder(Radius, HalfHeight);
 			FHitResult Hit;
 			FCollisionQueryParams Q(TEXT("AshArrival"), false, P);
-			const FVector From = Loc + FVector(0, 0, 50), To = Loc - FVector(0, 0, 400);
-			if (!bExactArrival && World->SweepSingleByChannel(Hit, From, To, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(Radius * 0.5f), Q))
+			// Looking down from the waist first: under a low deck, from higher up is from above the ceiling. Higher only
+			// where the point itself is sunk into the floor.
+			const auto Floor = [&](float Up)
+			{
+				const FVector Point = Loc - FVector(0, 0, 100);
+				return World->SweepSingleByChannel(Hit, Point + FVector(0, 0, Up), Point - FVector(0, 0, 300), FQuat::Identity, ECC_Pawn,
+					FCollisionShape::MakeSphere(Radius * 0.5f), Q) && !Hit.bStartPenetrating;
+			};
+			if (!bExactArrival && (Floor(60.f) || Floor(150.f)))
 			{
 				Loc.Z = Hit.ImpactPoint.Z + HalfHeight + 2.f;
 				UE_LOG(LogAshDoor, Display, TEXT("Arrival floor %.0f cm below the stored point"), ArrivalLocation.Z - 100.f - Hit.ImpactPoint.Z);

@@ -16,6 +16,7 @@
 
 #include "AshCharacter.h"
 #include "AshCombatComponent.h"
+#include "Containers/Ticker.h"
 #include "AshDialogue.h"
 #include "AshInventory.h"
 #include "AshMessages.h"
@@ -964,6 +965,12 @@ void UAshCombatSubsystem::GoToJail()
 	// Stolen goods are forfeit, and the sentence ends at the gate of the nearest prison.
 	if (UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>()) Inv->PlayerInventory().removeStolen();
 	if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>()) Mg->GoToNearest("prisonmarker", TEXT("Prison"));
+	// The guard stays behind. Next frame: this runs from their line, which is still being shown.
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float)
+	{
+		if (UAshDialogueSubsystem* Dl = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>(); Dl && Dl->IsOpen()) Dl->End();
+		return false;
+	}));
 	if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>())
 		M->Show(FString::Printf(TEXT("You have served %d day%s in jail."), Days, Days == 1 ? TEXT("") : TEXT("s")));
 }
@@ -1104,7 +1111,7 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 		{
 			bCharGenChecked = true;
 			const UAshCharacterSubsystem* Chr = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
-			if (Chr && !Chr->IsNewGame() && Sc->GlobalValues().at("chargenstate") == 0.0) Sc->SetGlobal("chargenstate", -1.0);
+			if (Chr && !Chr->IsNewGame() && Sc->GlobalValues().at("chargenstate") == 0.0) Sc->StartAfterOpening();
 		}
 	// The crime globals the guards' greetings read (spec/rules.md): what the player owes and whether they can pay.
 	if (UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>())

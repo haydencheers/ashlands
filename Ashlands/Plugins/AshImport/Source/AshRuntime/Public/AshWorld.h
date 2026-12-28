@@ -53,6 +53,12 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ash|World") TMap<FIntPoint, FAshCellInstances> DistantCells;
 
 	FIntPoint CellAt(const FVector& Location) const;
+	TArray<FIntPoint> ReadyCells() const  // built to the last thing
+	{
+		TArray<FIntPoint> Out;
+		for (const auto& [Cell, Actors] : Built) if (IsCellVisible(Cell)) Out.Add(Cell);
+		return Out;
+	}
 	// Requests the cells around Location. bBlock: wait until they are loaded and visible (arrival, teleports).
 	void LoadAround(const FVector& Location, bool bBlock);
 	void LogCells() const;

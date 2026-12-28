@@ -20,6 +20,7 @@
 #include "Misc/Paths.h"
 
 #include "ash/esm/WorldDatabase.h"
+#include "ash/lively/Lively.h"
 #include "ash/quest/TargetFile.h"
 #include "ash/quest/Targets.h"
 #include "ash/quest/Wording.h"
@@ -139,6 +140,11 @@ bool UAshQuestSubsystem::Load()
 	for (const std::string& Line : Report) UE_LOG(LogAshQuests, Warning, TEXT("Quest targets: %s"), *QuestF(Line));
 	UE_LOG(LogAshQuests, Display, TEXT("Quest targets: %d entries from %d files, %d problems"), Entries, Read, int32(Report.size()));
 	return true;
+}
+
+std::vector<ash::lively::Circle> UAshQuestSubsystem::OutdoorPlaces()
+{
+	return Load() ? ash::lively::questPlaces(*Files, *Places) : std::vector<ash::lively::Circle>();
 }
 
 // ---- Progress -----------------------------------------------------------------------------------------------

@@ -124,6 +124,13 @@ void AshOptions::NextWalkingPace() { Cycle(TEXT("WalkingPace"), WalkingPace(), {
 void AshOptions::ToggleStarterSpells() { Write(TEXT("StarterSpells"), StarterSpells() ? 0.f : 1.f); }
 void AshOptions::ToggleCompassEnemies() { Write(TEXT("CompassEnemies"), CompassEnemies() ? 0.f : 1.f); }
 
+int32 AshOptions::MoreEnemies()
+{
+	static const float First = []() { float V = 0.f; FParse::Value(FCommandLine::Get(), TEXT("AshLively="), V); return V; }();  // for test runs with it on
+	return FMath::Clamp(int32(Read(TEXT("MoreEnemies"), First)), 0, 2);
+}
+void AshOptions::NextMoreEnemies() { Cycle(TEXT("MoreEnemies"), float(MoreEnemies()), {0.f, 1.f, 2.f}); }
+
 void AshOptions::Set(const FString& Name, float Value) { Write(*Name, Value); }
 
 void AshOptions::ResetTest()

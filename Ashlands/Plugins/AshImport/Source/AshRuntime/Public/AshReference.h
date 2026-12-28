@@ -33,6 +33,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ash") FString TrapSpell;
 
 	// The key that identifies this reference across cell loads and saves.
+	// Added by a plugin (AshLively.h): never found, counted or addressed by scripts.
+	bool IsAdded() const { return Cell.StartsWith(TEXT("lively:"), ESearchCase::CaseSensitive); }
 	FString Key() const { return FString::Printf(TEXT("%s#%d#%s"), *Cell, RefNum, *BaseId.ToString()); }
 
 	bool IsDisabled() const { return bDisabled; }

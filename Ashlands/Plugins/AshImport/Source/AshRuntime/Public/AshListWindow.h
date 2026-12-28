@@ -36,6 +36,10 @@ public:
 	bool Pick(int32 Index);
 	const TArray<FAshRow>& GetRows() const { return Rows; }
 	FString GetStatus() const { return Status; }
+	int32 Marked() const  // the row the highlight is on (tests), or -1
+	{
+		return Buttons.IndexOfByPredicate([](const TWeakPtr<SWidget>& B) { const TSharedPtr<SWidget> W = B.Pin(); return W && (W->HasKeyboardFocus() || W->HasFocusedDescendants()); });
+	}
 	virtual bool SupportsKeyboardFocus() const override { return true; }
 	virtual void Tick(const FGeometry& Geometry, const double Now, const float Delta) override;
 	virtual FReply OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key) override;

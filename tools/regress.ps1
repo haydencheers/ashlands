@@ -13,6 +13,7 @@ param(
     [switch]$Sweeps,
     [switch]$Window,
     [switch]$Stale,
+    [string]$Extra = "",                       # more arguments for the game, e.g. "-AshLively=2": every case with many added enemies
     [ValidateRange(1, 2)][int]$Games = 2      # how many at once
 )
 $ErrorActionPreference = "Stop"
@@ -28,6 +29,7 @@ $Times = @()
 # Without a window, sound or graphics; every frame is a thirtieth of a second of game time however long it takes.
 $Headless = @("-nullrhi", "-nosound", "-UseFixedTimeStep", "-FPS=30", "-unattended", "-nosplash")
 if ($Window) { $Headless = @("-windowed", "-ResX=960", "-ResY=540", "-unattended", "-nosplash") }
+if ($Extra) { $Headless += $Extra -split " " }
 
 function Add-Failure([string]$Name, [string[]]$Lines) { $script:Failed += , @($Name, $Lines) }
 

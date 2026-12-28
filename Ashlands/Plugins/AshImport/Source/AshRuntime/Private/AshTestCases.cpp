@@ -23,6 +23,8 @@
 #include "AshBag.h"
 #include "AshPages.h"
 #include "Widgets/Layout/SScrollBox.h"
+#include "AshActors.h"
+#include "AshLively.h"
 #include "AshListWindow.h"
 #include "AshMagic.h"
 #include "AshMap.h"
@@ -36,6 +38,7 @@
 #include "AshServices.h"
 #include "AshSky.h"
 #include "AshUnits.h"
+#include "AshVoice.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "Containers/Ticker.h"
@@ -304,6 +307,11 @@ private:
 		UWorld* W = World();
 		const APawn* P = Pawn();
 		if (!W || !P) return nullptr;
+		if (Id == TEXT("added"))  // the nearest of those a plugin has added
+		{
+			const TArray<UAshReferenceComponent*> Added = Sub<UAshLivelySubsystem>()->Here();
+			return Added.Num() ? Added[0] : nullptr;
+		}
 		UAshReferenceComponent* Best = nullptr;
 		double BestScore = 1e30;
 		for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
@@ -590,6 +598,27 @@ private:
 			return N(Found);
 		}
 		if (Head == TEXT("apart")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(FVector::Dist2D(R->GetOwner()->GetActorLocation(), P->GetActorLocation())) : No(TEXT("no ") + Rest + TEXT(" here")); }  // along the ground
+		if (Head == TEXT("more-enemies")) return N(AshOptions::MoreEnemies());
+		if (Head == TEXT("option-row"))  // the row of the options the highlight is on
+		{
+			const SAshListWindow* L = Sub<UAshSaveSubsystem>()->OptionsWindow();
+			if (!L) return No(TEXT("the options are not open"));
+			return Yes(L->GetRows().IsValidIndex(L->Marked()) ? L->GetRows()[L->Marked()].Label : FString(TEXT("none")));
+		}
+		if (Head == TEXT("added")) return N(Sub<UAshLivelySubsystem>()->Here().Num());        // by plugins, alive or dead
+		if (Head == TEXT("added-kept")) return N(Sub<UAshLivelySubsystem>()->Kept());         // what the game remembers of them
+		if (Head == TEXT("added-who"))  // the nearest one's key
+		{
+			const UAshReferenceComponent* R = Ref(TEXT("added"));
+			return R ? Yes(R->Key()) : No(TEXT("nobody has been added here"));
+		}
+		if (Head == TEXT("added-there"))  // is the one with this key here?
+			return N(Sub<UAshLivelySubsystem>()->Here().ContainsByPredicate([&](const UAshReferenceComponent* R) { return R->Key() == Rest; }) ? 1 : 0);
+		if (Head == TEXT("added-dead"))  // is it here, and dead?
+			return N(Sub<UAshLivelySubsystem>()->Here().ContainsByPredicate([&](const UAshReferenceComponent* R)
+				{ const UAshCombatComponent* C = R->GetOwner()->FindComponentByClass<UAshCombatComponent>(); return R->Key() == Rest && C && C->IsDead(); }) ? 1 : 0);
+		if (Head == TEXT("script-finds"))  // how many a script that names this id could mean
+			return N(World()->GetSubsystem<UAshReferenceSubsystem>()->Find(FName(*Low)).Num());
 		if (Head == TEXT("distance")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(FVector::Dist(R->GetOwner()->GetActorLocation(), P->GetActorLocation())) : No(TEXT("no ") + Rest + TEXT(" here")); }
 		if (Head == TEXT("step")) { const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(P); return Yes(Me ? Me->LastStep : FString()); }  // the last footstep's sound
 		if (Head == TEXT("height"))  // cm from the lowest to the highest point drawn
@@ -1047,6 +1076,7 @@ private:
 		if (Held.IsValid()) { Key(Held, IE_Released); Held = FKey(); }
 		if (UAshDialogueSubsystem* D = Sub<UAshDialogueSubsystem>(); D && D->IsJournalOpen()) D->ToggleJournal();  // a new game leaves it open
 		AshOptions::ResetTest();  // after the last case too: other test runs share them
+		if (UAshLivelySubsystem* L = Sub<UAshLivelySubsystem>()) L->ReadFrom(FString());
 		if (++At >= Cases.Num())
 		{
 			Report(TEXT("DONE"), FString::FromInt(Cases.Num()));

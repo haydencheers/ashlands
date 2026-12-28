@@ -1,0 +1,221 @@
+# The lively world plugin: more enemies in the wilds (docs/plugin-lively-world.md, whose rules these are). The test plugins in
+# tests/plugins put two groups of two in every wild cell of the Bitter Coast, so that there is always someone to look at.
+# The cell -4,-7 has much open ground and no town, door or quest near.
+
+# Off, as it is at first, nothing is added.
+case: added-enemies-are-off-at-first
+tags: quick
+cell: outdoors
+wait box == 1 within 20
+answer 0
+do Ash.Option MoreEnemies 0
+do Ash.Lively from tests/plugins/crabs
+place -32597 -52736 990
+hold added == 0 for 8
+expect added-kept == 0
+
+# On, they come: only what the plugin names, 60 m off and more (clear.player) as they come; and go at once when it is switched off.
+case: added-enemies-come-to-the-wilds
+tags: quick
+cell: outdoors
+wait box == 1 within 20
+answer 0
+do Ash.Lively from tests/plugins/crabs
+place -32597 -52736 990
+pause 1
+do Ash.Option MoreEnemies 1
+wait added > 0 within 20
+expect distance added > 5500
+expect added-who ~ #mudcrab
+wait added > 7 within 20
+expect distance added > 4000
+do Ash.Option MoreEnemies 0
+wait added == 0 within 2
+
+# "Many" adds to "some": who was there stays.
+# Never more than 24 awake (ash.LivelyMost).
+case: added-enemies-have-a-limit
+cell: outdoors
+wait box == 1 within 20
+answer 0
+do Ash.Lively from tests/plugins/crabs
+place -32597 -52736 990
+do Ash.Option MoreEnemies 2
+wait added == 24 within 20
+hold added <= 24 for 8
+
+case: many-is-more-than-some
+cell: outdoors
+wait box == 1 within 20
+answer 0
+do Ash.Lively from tests/plugins/few
+place -32597 -52736 990
+do Ash.Option MoreEnemies 1
+wait added > 3 within 20
+pause 5
+let some = added
+let who = added-who
+do Ash.Option MoreEnemies 2
+wait added > $some within 20
+expect added-there $who == 1
+expect added <= 24
+
+# Not in the town, not indoors, not before the opening is over (chargenstate counts down to -1).
+case: added-enemies-keep-out-of-seyda-neen
+tags: quick
+cell: outdoors
+wait box == 1 within 20
+answer 0
+do Ash.Option MoreEnemies 0
+run set chargenstate to 10
+do Ash.Lively from tests/plugins/crabs
+do Ash.Option MoreEnemies 2
+hold added == 0 for 6
+expect added-kept == 0
+run set chargenstate to -1
+wait added > 0 within 20
+pause 5
+# The player stands in the town: its cells reach 65 m and more from here, and 30 m are kept free around them.
+expect distance added > 6000
+go Seyda Neen, Arrille's Tradehouse
+hold added == 0 for 3
+
+# Quests that count kills or ask for someone by id must not notice those added. The same creature made by a script does count.
+case: added-deaths-are-not-counted
+tags: quick
+cell: outdoors
+wait box == 1 within 20
+answer 0
+do Ash.Lively from tests/plugins/crabs
+place -32597 -52736 990
+do Ash.Option MoreEnemies 1
+wait added > 3 within 20
+# until every cell around is there
+pause 8
+let own = script-finds mudcrab
+calc all = $own + 4
+expect here mudcrab >= $all
+expect deaths mudcrab == 0
+do Ash.Lively kill
+wait added-who ~ mudcrab within 2
+pause 1
+expect deaths mudcrab == 0
+expect bounty == 0
+run PlaceAtPC mudcrab 1 200 0
+wait script-finds mudcrab == $own + 1 within 5
+# a script line that names a mudcrab reaches one of the game, whose death counts
+run "mudcrab"->SetHealth 0
+wait deaths mudcrab == 1 within 5
+do Ash.Lively kill
+pause 1
+expect deaths mudcrab == 1
+
+# Kept in a save like any other: the same ones, and the dead stay dead. Then the same save with the plugin off: all gone, without an error.
+case: added-enemies-are-saved-and-left-out
+tags: quick
+cell: outdoors
+wait box == 1 within 20
+answer 0
+do Ash.Lively from tests/plugins/crabs
+place -32597 -52736 990
+do Ash.Option MoreEnemies 1
+wait added > 7 within 20
+do Ash.Lively near
+pause 0.5
+let who = added-who
+do Ash.Lively kill
+wait added-dead $who == 1 within 3
+wait player-dead == 0 within 1
+pause 3
+run Player->AddItem "gold_001" 77
+let kept = added-kept
+expect added-kept > 1
+do Ash.Save lively
+do Ash.Load lively
+travelled
+wait added-there $who == 1 within 10
+expect added-dead $who == 1
+expect added-kept >= $kept
+do Ash.Option MoreEnemies 0
+do Ash.Load lively
+travelled
+hold added == 0 for 5
+expect added-kept == 0
+expect gold == 77
+do Ash.Save lively2
+do Ash.Option MoreEnemies 1
+do Ash.Load lively2
+travelled
+expect gold == 77
+wait added > 0 within 20
+# all new: a number may come again by chance, but nobody of the old ones, dead or hurt
+expect dead added == 0
+
+# A group that has been killed: the body stays, and after three days (returnsAfterDays) others come, never the same.
+case: another-group-comes-after-three-days
+cell: outdoors
+wait box == 1 within 20
+answer 0
+do Ash.Lively from tests/plugins/crabs
+place -32597 -52736 990
+do Ash.Option MoreEnemies 1
+wait added > 7 within 20
+let who = added-who
+do Ash.Lively kill
+wait added-dead $who == 1 within 3
+# away and back: still there, still dead
+place 5632 -78336 420
+wait added-there $who == 0 within 20
+place -32597 -52736 990
+wait added-dead $who == 1 within 40
+place 5632 -78336 420
+wait added-there $who == 0 within 20
+do Ash.Time 12 100000
+pause 3
+do Ash.Time 12 30
+place -32597 -52736 990
+# never seen again, and its place is taken: all of the cells around are full once more
+hold added-there $who == 0 for 20
+expect added > 7
+
+# Hours of their own: by night only (20 to 6).
+case: some-come-only-at-night
+cell: outdoors
+wait box == 1 within 20
+answer 0
+do Ash.Lively from tests/plugins/night
+do Ash.Time 12
+place -32597 -52736 990
+do Ash.Option MoreEnemies 1
+wait added-kept > 0 within 20
+hold added == 0 for 5
+do Ash.Time 23
+wait added > 0 within 20
+expect added-who ~ #rat
+
+# The option by controller alone: over to the right and down to its row, A changes it, B closes. Without a window nothing is laid
+# out, so there is no going over.
+case: more-enemies-by-controller
+tags: window
+cell: Seyda Neen, Fargoth's House
+do Ash.Options
+pause 0.3
+# the first press only brings the highlight
+until option-row != none do Ash.Pad Gamepad_DPad_Down every 0.3 within 5
+do Ash.Pad Gamepad_DPad_Right
+pause 0.3
+pause 0.3
+until option-row ~ More enemies do Ash.Pad Gamepad_DPad_Down every 0.2 within 15
+expect option-row ~ off
+do Ash.Pad Gamepad_FaceButton_Bottom
+expect more-enemies == 1
+pause 0.3
+expect option-row ~ some
+do Ash.Pad Gamepad_FaceButton_Bottom
+expect more-enemies == 2
+pause 0.3
+do Ash.Pad Gamepad_FaceButton_Bottom
+expect more-enemies == 0
+pause 0.3
+do Ash.Pad Gamepad_FaceButton_Right
+expect menu == 0

@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "ashlands-lively-world",
+  "name": "A livelier world",
+  "version": "0.1.0",
+  "note": "Ids only, never the game's text. Format: docs/plugin-lively-world.md. Check with: livelycheck",
+  "enemies": [
+    { "id": "bitter-coast-wilds",
+      "regions": ["Bitter Coast Region"],
+      "list": "ex_bittercoast_lev+0",
+      "perCell": [1, 2], "group": [1, 3],
+      "clear": { "doors": 40, "towns": 30, "people": 15, "player": 60, "quests": 50 },
+      "returnsAfterDays": 3 }
+  ]
+}

@@ -81,6 +81,7 @@ float CombatNow(const UObject* Context)
 // The record's respawn flag: 0x4 for a person, 0x2 for a creature (FLAG, I).
 bool CombatRespawns(const UObject* Context, const UAshReferenceComponent& Ref)
 {
+	if (Ref.IsAdded()) return false;  // AshLively brings another group
 	const UWorld* W = Context->GetWorld();
 	const UAshScriptSubsystem* Sc = W && W->GetGameInstance() ? W->GetGameInstance()->GetSubsystem<UAshScriptSubsystem>() : nullptr;
 	const ash::esm::WorldDatabase* D = Sc ? Sc->World() : nullptr;

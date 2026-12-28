@@ -96,7 +96,7 @@ Full suite; leak gate on the source folder and on the content before packing; an
 
 The owner, 29 December: the livelier world and the clutter are merged into the engine project, "I wouldn't mind if it's treated as a plugin, but in engine"; livelier world **off** by default, clutter **on**.
 
-### P-1 Merge the livelier world. Lane P, S
+### P-1 Merge the livelier world. Lane P, S. **Done 29 December**
 Branch `claude/lively-world-2aa8f8` (four commits; stages 1 and 2: more enemies around Seyda Neen). Touches combat, saves, scripts and options in a few lines each: merge by hand where both sides changed
 `AshSave.cpp`. Its save fields need a version number of their own after 22. Default off in `AshOptions.cpp`.
 Done when: its cases (`tests/cases/lively.txt`) and the full suite pass; switched off, not one added creature; an older save loads.

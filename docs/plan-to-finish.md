@@ -82,7 +82,7 @@ Done when: every line has a case that reaches its last entry. Werewolf talk and 
 | Places: intervention from anywhere, doors that stop at people, light from the flame, place names on arrival, storms that push, sound distances, music for title, level and death, a sea floor beyond the edge, quest buildings right from afar | B-075 to B-078, B-080, B-088, B-089, B-091, B-092 | S each | open |
 | Levers, machines, banners, striders, lava | B-022, B-023 | L | open |
 | Slow stretches outdoors; loading times, long play and battles measured | D19, B-105, B-106 | M | open |
-| More enemies (a plugin inside the engine project, built; off by default); townspeople later | PLAN 6.2, P-1, P-5 | S | next |
+| More enemies (a plugin inside the engine project, built; off by default); townspeople later | PLAN 6.2, P-1, P-5 | S | done; townspeople open |
 | Grass and clutter (a plugin inside the engine project; on by default): scattering, then region by region | PLAN 6.2, P-2, P-3 | L | open |
 | Rock faces on steep ground | P-4 | M | open |
 

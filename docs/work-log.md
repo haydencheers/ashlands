@@ -202,3 +202,12 @@ The first entries were written the same morning, some hours after the work, from
 - **Sources:** the engine's logs and source, Windows' event log.
 - **Checked:** pictures before and after in Seyda Neen, with and without the pack; two games closed without a crash. **Not checked:** that the hangs are
   gone; indoors and other towns; metal and glass in packs, of which there are hardly any yet.
+
+### The main quest, stages 1 to 8
+- **What:** ten cases drive the main quest from the captain's package to the corprus cure by talking, carrying and leading. Found and fixed: a crash in
+  conversations (D104); rooms with a low ceiling, opened directly, put the player outside them; `SetLevel` did nothing (the game's data never uses it).
+- **Why:** the owner chose the main quest as the next work.
+- **Sources:** the game's own dialogue and scripts, through `questcheck sheet`. No guide, no other code.
+- **Checked:** all ten pass; each compares journal entries, items, gold and ranks with the data. **Not checked:** the walks between places, as the tests go
+  straight there by the door; fights, which are cut short; fighting Dagoth Gares fairly; some topics are given to the player that in play come from
+  someone else's answer, so whether every topic can be reached is not shown.

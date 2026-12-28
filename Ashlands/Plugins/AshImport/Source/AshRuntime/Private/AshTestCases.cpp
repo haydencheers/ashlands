@@ -365,7 +365,7 @@ private:
 		if (Head == TEXT("item"))
 		{
 			FString Item = Rest, Holder;
-			if (Rest.Split(TEXT(" of "), &Item, &Holder))
+			if (!D->findItem(S8(Low)) && Rest.Split(TEXT(" of "), &Item, &Holder))
 			{
 				const UAshReferenceComponent* R = Ref(Holder);
 				return R ? N(Inv->InventoryOf(R).count(S8(Item.ToLower()))) : No(TEXT("no ") + Holder + TEXT(" here"));
@@ -905,7 +905,10 @@ private:
 			{
 				LeftWorld = World();
 				ReadyFrames = 0;
-				FAshCellBuilder::OpenMap(World(), Rest == TEXT("outdoors") ? FAshCellBuilder::ExteriorMap() : FAshCellBuilder::InteriorMap(Rest));
+				// By the door, as a player: with a floor looked for, and whoever follows coming along.
+				FTransform Door;
+				if (Rest != TEXT("outdoors") && FAshCellBuilder::ArrivalInto(Rest, Door)) Sub<UAshTravelSubsystem>()->Journey(Pc(), FAshCellBuilder::InteriorMap(Rest), Door, Rest);
+				else FAshCellBuilder::OpenMap(World(), Rest == TEXT("outdoors") ? FAshCellBuilder::ExteriorMap() : FAshCellBuilder::InteriorMap(Rest));
 				return EStep::Again;
 			}
 			return Arrived() ? EStep::Done : StepTime < 60.f ? EStep::Again : Bad(TEXT("to be in ") + Rest, TEXT("still travelling"));

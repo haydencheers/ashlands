@@ -48,6 +48,8 @@ struct ASHRUNTIME_API FAshCellBuilder
 
 	// The pawn location and facing for a door's destination (the importer's DoorArrival).
 	static FTransform DoorArrival(const ash::esm::DoorDestination& D);
+	// Where the first door into a room puts one; false when none leads there.
+	static bool ArrivalInto(const FString& Cell, FTransform& Out);
 
 	struct FStats { int32 Cells = 0, Statics = 0, Lights = 0, Doors = 0, Skipped = 0, Actors = 0; double Seconds = 0; };
 	static const FStats& GetStats();

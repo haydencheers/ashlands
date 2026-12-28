@@ -439,8 +439,9 @@ void UAshDialogueSubsystem::Ask(const FString& Topic)
 	ash::dialogue::MapTextVariables Vars;
 	FillVariables(Vars);
 	const ash::dialogue::Line L = S->DialogueSession()->respond(ToUtf8(Topic), Ctx, &Vars);
-	const FString* Name = TopicNames.Find(Topic.ToLower());
-	Show(L, Name ? *Name : Topic);
+	// A copy: showing a line adds the topics it names, which moves what the map holds (it crashed here).
+	const FString Heading = TopicNames.FindRef(Topic.ToLower());
+	Show(L, Heading.IsEmpty() ? FString(Topic) : Heading);
 	RefreshTopics();
 }
 

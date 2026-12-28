@@ -1,0 +1,375 @@
+# The main quest, stage by stage, each done as a player does it: talking, taking, fighting, leading. Expected entries and rewards are
+# the dialogue results and scripts in Morrowind.esm (`questcheck sheet "A1*"`). A stage starts where the one before ended: "run" lines
+# at its top only bring about what the earlier stage is seen to leave behind.
+
+# 1. The Census captain's package to the spymaster, and into the Blades.
+case: main-1-report-to-caius
+cell: Seyda Neen, Census and Excise Office
+do Ash.Talk chargen captain
+wait speaker == chargen captain within 5
+run AddTopic "duties"
+ask duties
+expect journal A1_1_FindSpymaster == 1
+expect item bk_a1_1_caiuspackage == 1
+do Ash.Goodbye
+go Balmora, South Wall Cornerclub
+do Ash.Talk bacola closcius
+wait speaker == bacola closcius within 5
+ask caius cosades
+expect journal A1_1_FindSpymaster == 10
+do Ash.Goodbye
+go Balmora, Caius Cosades' House
+do Ash.Talk caius cosades
+wait speaker == caius cosades within 5
+ask report to caius cosades
+choose 1
+expect item bk_a1_1_caiuspackage == 0
+choose 3
+expect journal A1_1_FindSpymaster == 14
+expect rank Blades == 0
+let gold = gold
+ask orders
+expect journal A1_1_FindSpymaster == 18
+expect gold == $gold + 200
+ask orders
+choose 1
+expect journal A1_2_AntabolisInformant == 1
+
+# 2. Hasphat's favour: the puzzle box out of Arkngthand, his notes to Caius.
+case: main-2-the-puzzle-box
+cell: Balmora, Guild of Fighters
+run PCJoinFaction "Blades"
+run Journal A1_1_FindSpymaster 18
+run Journal A1_2_AntabolisInformant 1
+do Ash.Talk hasphat antabolis
+wait speaker == hasphat antabolis within 5
+ask favor
+expect journal A1_2_AntabolisInformant == 5
+do Ash.Goodbye
+go Arkngthand, Cells of Hollow Hand
+# hostile: whoever guards the shelf
+run Player->SetHealth 2000
+place 3385 2800 14694
+pause 1
+face misc_dwrv_ark_cube00
+press E
+wait item misc_dwrv_ark_cube00 == 1 within 5
+wait journal A1_2_AntabolisInformant == 7 within 3
+go Balmora, Guild of Fighters
+do Ash.Talk hasphat antabolis
+wait speaker == hasphat antabolis within 5
+ask favor
+expect journal A1_2_AntabolisInformant == 10
+expect item misc_dwrv_ark_cube00 == 0
+ask sixth house
+expect journal A1_2_AntabolisInformant == 15
+expect item bk_a1_2_antabolistocosades == 1
+do Ash.Goodbye
+go Balmora, Caius Cosades' House
+do Ash.Talk caius cosades
+wait speaker == caius cosades within 5
+ask orders
+expect journal A1_2_AntabolisInformant == 20
+expect item bk_a1_2_antabolistocosades == 0
+ask orders
+expect journal A1_4_MuzgobInformant == 1
+
+# 3. Sharn's errand: the skull out of the Andrano tomb, her notes to Caius.
+case: main-3-the-skull
+cell: Balmora, Guild of Mages
+run PCJoinFaction "Blades"
+run Journal A1_1_FindSpymaster 18
+run Journal A1_2_AntabolisInformant 20
+run Journal A1_4_MuzgobInformant 1
+run Player->SetLevel 3
+do Ash.Talk sharn gra-muzgob
+wait speaker == sharn gra-muzgob within 5
+ask errand
+expect journal A1_4_MuzgobInformant == 10
+ask andrano ancestral tomb
+expect journal A1_4_MuzgobInformant == 12
+expect item fireblade == 1
+do Ash.Goodbye
+go Andrano Ancestral Tomb
+run Player->SetHealth 2000
+place 2560 4330 13250
+pause 1
+face misc_skull_llevule
+press E
+wait item misc_skull_llevule == 1 within 5
+go Balmora, Guild of Mages
+do Ash.Talk sharn gra-muzgob
+wait speaker == sharn gra-muzgob within 5
+ask errand
+expect journal A1_4_MuzgobInformant == 15
+expect item misc_skull_llevule == 0
+ask nerevarine cult
+expect journal A1_4_MuzgobInformant == 20
+expect item bk_a1_4_sharnsnotes == 1
+do Ash.Goodbye
+go Balmora, Caius Cosades' House
+do Ash.Talk caius cosades
+wait speaker == caius cosades within 5
+let rank = rank Blades
+ask orders
+expect journal A1_4_MuzgobInformant == 30
+expect rank Blades == $rank + 1
+let gold = gold
+ask orders
+expect journal A1_V_VivecInformants == 1
+expect gold == $gold + 200
+
+# 4a. Addhiranirr: the agent sent off, then what she knows.
+case: main-4-addhiranirr
+cell: Vivec, St. Olms Underworks
+run Journal A1_V_VivecInformants 1
+do Ash.Talk addhiranirr
+wait speaker == addhiranirr within 5
+ask census and excise agent
+expect journal A1_6_AddhiranirrInformant == 12
+do Ash.Goodbye
+go Vivec, St. Olms Waistworks
+do Ash.Talk duvianus platorius
+wait speaker == duvianus platorius within 5
+ask addhiranirr
+choose 1
+expect journal A1_6_AddhiranirrInformant == 15
+do Ash.Goodbye
+go Vivec, St. Olms Underworks
+do Ash.Talk addhiranirr
+wait speaker == addhiranirr within 5
+expect journal A1_6_AddhiranirrInformant == 30
+ask sixth house cult
+expect journal A1_6_AddhiranirrInformant == 45
+
+# 4b. Huleeya: he has to be led to the bookshop, through the canal quarter and three thugs.
+case: main-4-huleeya
+cell: Vivec, Black Shalk Cornerclub
+run Journal A1_V_VivecInformants 1
+do Ash.Talk huleeya
+wait speaker == huleeya within 5
+ask troublesome fools
+expect journal A1_7HuleeyaInformant == 2
+do Ash.Goodbye
+run @ethys savil: SetDisposition 90
+do Ash.Talk ethys savil
+wait speaker == ethys savil within 5
+ask filthy lizard
+expect journal A1_7HuleeyaInformant == 15
+do Ash.Goodbye
+do Ash.Talk huleeya
+wait speaker == huleeya within 5
+ask travel together
+choose 1
+expect journal A1_7HuleeyaInformant == 18
+do Ash.Goodbye
+pause 2
+go Vivec, Jobasha's Rare Books
+wait here huleeya == 1 within 10
+wait journal A1_7HuleeyaInformant == 20 within 30
+do Ash.Talk huleeya
+wait speaker == huleeya within 5
+ask nerevarine cult
+expect journal A1_7HuleeyaInformant == 50
+expect item bk_a1_7_huleeyainformant == 1
+
+# 4c. Mehra Milo walks off to the back of the library before she speaks.
+case: main-4-mehra-milo
+cell: Vivec, Library of Vivec
+run Journal A1_V_VivecInformants 1
+do Ash.Talk mehra milo
+wait journal A1_10_MehraMilo == 10 within 5
+do Ash.Goodbye
+wait local "mehra milo" traveldone == 1 within 60
+do Ash.Talk mehra milo
+wait speaker == mehra milo within 5
+expect journal A1_10_MehraMilo == 20
+ask progress of truth
+expect journal A1_10_MehraMilo == 30
+ask nerevarine cult
+expect journal A1_10_MehraMilo == 50
+
+# 5. The three reports, a day's rest, the trader in Ald-ruhn, and the first act's end.
+case: main-5-zainsubani
+cell: Balmora, Caius Cosades' House
+run PCJoinFaction "Blades"
+run Journal A1_1_FindSpymaster 18
+run Journal A1_2_AntabolisInformant 20
+run Journal A1_4_MuzgobInformant 30
+run Journal A1_V_VivecInformants 1
+run Journal A1_6_AddhiranirrInformant 45
+run Journal A1_7HuleeyaInformant 50
+run Journal A1_10_MehraMilo 50
+run Player->SetLevel 3
+run Player->AddItem bk_progressoftruth 1
+run Player->AddItem bk_a1_7_huleeyainformant 1
+do Ash.Talk caius cosades
+wait speaker == caius cosades within 5
+let gold = gold
+ask orders
+expect journal A1_V_VivecInformants == 50
+expect gold == $gold + 200
+do Ash.Goodbye
+let day = day
+let h = hours
+do Ash.Service rest
+do Ash.Count 18
+wait hours >= $h + 18 within 10
+expect day == $day + 1
+pause 1
+do Ash.Talk caius cosades
+wait speaker == caius cosades within 5
+ask orders
+expect journal A1_11_ZainsubaniInformant == 1
+do Ash.Goodbye
+go Ald-ruhn, Ald Skar Inn
+run Player->AddItem bk_Ashland_Hymns 1
+do Ash.Talk hassour zainsubani
+wait speaker == hassour zainsubani within 5
+ask business
+choose 1
+ask thoughtful gift
+expect journal A1_11_ZainsubaniInformant == 31
+expect item bk_ashland_hymns == 0
+ask ashlanders
+expect journal A1_11_ZainsubaniInformant == 50
+do Ash.Goodbye
+go Balmora, Caius Cosades' House
+do Ash.Talk caius cosades
+wait speaker == caius cosades within 5
+ask orders
+choose 1
+choose 2
+choose 3
+expect journal A2_1_MeetSulMatuul == 1
+expect item bk_a1_1_packagedecoded == 1
+
+# 6. The Urshilaku: a hearing by a gift of money, the burial and its bow, adopted, and the wise woman's prophecies.
+case: main-6-the-urshilaku
+cell: Urshilaku Camp, Zabamund's Yurt
+run Journal A1_11_ZainsubaniInformant 50
+run Journal A2_1_MeetSulMatuul 1
+run AddTopic "Nerevarine prophecies"
+run Player->AddItem gold_001 200
+do Ash.Talk zabamund
+wait speaker == zabamund within 5
+ask nerevarine prophecies
+choose 4
+expect journal A2_1_MeetSulMatuul == 35
+expect gold == 0
+do Ash.Goodbye
+go Urshilaku Camp, Ashkhan's Yurt
+do Ash.Talk sul-matuul
+wait speaker == sul-matuul within 5
+run AddTopic "initiation rite"
+ask initiation rite
+expect journal A2_1_MeetSulMatuul == 40
+do Ash.Goodbye
+# the bow is on the wraith of his father
+go Urshilaku, Juno Burial
+# (ordinary blows do nothing to a wraith)
+run @wraith_sul_senipul: SetHealth 0
+wait deaths wraith_sul_senipul == 1 within 5
+do Ash.Open wraith_sul_senipul
+do Ash.Take bonebiter_bow_unique
+wait item bonebiter_bow_unique == 1 within 3
+go Urshilaku Camp, Ashkhan's Yurt
+do Ash.Talk sul-matuul
+wait speaker == sul-matuul within 5
+ask initiation rite
+expect journal A2_1_MeetSulMatuul == 45
+expect rank Ashlanders == 0
+do Ash.Goodbye
+go Urshilaku Camp, Wise Woman's Yurt
+do Ash.Talk nibani maesa
+wait speaker == nibani maesa within 5
+ask nerevarine prophecies
+choose 1
+run AddTopic "pass the test"
+ask pass the test
+expect journal A2_1_MeetSulMatuul == 60
+expect item bk_a2_1_sevenvisions == 1
+expect item bk_a2_1_thestranger == 1
+
+# 7. The Sixth House base: sent there, the priest speaks first, and his death gives corprus.
+case: main-7-dagoth-gares
+cell: Balmora, Caius Cosades' House
+run PCJoinFaction "Blades"
+run Journal A1_1_FindSpymaster 18
+run Journal A1_11_ZainsubaniInformant 50
+run Journal A2_1_MeetSulMatuul 60
+run Player->SetLevel 6
+do Ash.Talk caius cosades
+wait speaker == caius cosades within 5
+let gold = gold
+ask orders
+choose 1
+choose 3
+expect journal A2_2_6thHouse == 5
+expect gold == $gold + 400
+do Ash.Goodbye
+go Buckmoth Legion Fort, Interior
+do Ash.Talk raesa pullia
+wait speaker == raesa pullia within 5
+run AddTopic "Sixth House base"
+ask sixth house base
+choose 1
+expect journal A2_2_6thHouse == 10
+do Ash.Goodbye
+go Ilunibi, Soul's Rattle
+run Player->SetHealth 5000
+place 4159 4500 12240
+wait speaker == dagoth gares within 15
+do Ash.Goodbye
+do Ash.Hurt dagoth gares 9999
+wait journal A2_2_6thHouse == 50 within 10
+expect knows corprus == 1
+wait box == 1 within 5
+answer 0
+go Balmora, Caius Cosades' House
+do Ash.Talk caius cosades
+wait speaker == caius cosades within 5
+ask orders
+choose 1
+choose 2
+expect journal A2_3_CorprusCure == 1
+expect item misc_dwrv_artifact50 == 1
+
+# 8. Divayth Fyr's cure: the artifact, the boots from below, the potion drunk before him.
+case: main-8-the-cure
+cell: Tower of Tel Fyr, Hall of Fyr
+run Journal A2_2_6thHouse 50
+run Journal A2_3_CorprusCure 1
+run Player->AddSpell corprus
+run Player->AddItem misc_dwrv_artifact50 1
+do Ash.Talk divayth fyr
+wait speaker == divayth fyr within 5
+choose 1
+expect journal A2_3_CorprusCure == 15
+expect item misc_dwrv_artifact50 == 0
+run AddTopic "corprus disease"
+ask corprus disease
+expect journal A2_3_CorprusCure == 20
+choose 1
+choose 3
+expect journal A2_3_CorprusCure == 25
+do Ash.Goodbye
+go Corprusarium Bowels
+do Ash.Talk yagrum bagarn
+wait speaker == yagrum bagarn within 5
+run AddTopic "Dwemer boots"
+ask dwemer boots
+expect journal A2_3_CorprusCure == 40
+expect item dwemer_boots of flying == 1
+do Ash.Goodbye
+go Tower of Tel Fyr, Hall of Fyr
+do Ash.Talk divayth fyr
+wait speaker == divayth fyr within 5
+run AddTopic "potion"
+ask potion
+choose 1
+choose 4
+choose 5
+expect journal A2_3_CorprusCure == 50
+expect knows corprus == 0
+expect knows corprus immunity == 1

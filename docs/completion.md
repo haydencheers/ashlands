@@ -19,7 +19,8 @@ The audit's numbered items take priority over the packages below, which they ove
 - [x] Diseases: conditions (common, blight, corprus, vampire), catching them from blows (unchecked in play)
 - [x] Teleports do not keep falling speed (unchecked)
 - [x] Remaining dialogue conditions: Creature Target, Friend Hit, Should Attack, werewolf kills (unchecked)
-- [ ] Walk the main quest in game, stage by stage, to the end; fix what stops it
+- [ ] Walk the main quest in game, stage by stage, to the end; fix what stops it. Done to the corprus cure (`tests/cases/main-quest.txt`);
+  next the lost prophecies, then the Hortator and Nerevarine titles, Vivec, and Red Mountain
 - [ ] Automated quest check: drive each main-quest journal step from a script and compare indices
 
 ## W2. Magic

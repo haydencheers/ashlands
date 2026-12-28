@@ -397,6 +397,27 @@ FString FAshCellBuilder::ExteriorMap() { return TEXT("/Engine/Maps/Entry?AshWorl
 
 bool FAshCellBuilder::IsExteriorUrl(const UWorld* World) { return World && World->URL.HasOption(TEXT("AshWorld")); }
 
+bool FAshCellBuilder::ArrivalInto(const FString& Cell, FTransform& Out)
+{
+	const ash::esm::WorldDatabase* Db = Records();
+	if (!Db) return false;
+	const std::string Name = ash::esm::toLowerAscii(TCHAR_TO_UTF8(*Cell));
+	auto FindArrival = [&](const ash::esm::MergedCell& C) {
+		for (const auto& P : C.refs)
+			if (P.ref.door && ash::esm::toLowerAscii(P.ref.door->cell) == Name)
+				if (const ash::esm::BaseObject* B = Db->findBase(P.ref.baseId); B && B->type == ash::esm::BaseType::Door &&
+					ash::esm::toLowerAscii(B->model).rfind("marker_", 0) != 0)
+				{
+					Out = DoorArrival(*P.ref.door);
+					return true;
+				}
+		return false;
+	};
+	for (const auto& [K, C] : Db->exteriors()) if (FindArrival(C)) return true;
+	for (const auto& [K, C] : Db->interiors()) if (FindArrival(C)) return true;
+	return false;
+}
+
 void FAshCellBuilder::BuildFromUrl(UWorld* World)
 {
 	if (IsExteriorUrl(World)) { BuildExteriorWorld(World); return; }
@@ -421,20 +442,11 @@ void FAshCellBuilder::BuildFromUrl(UWorld* World)
 	// destination, and the census office one points outside its rooms.
 	const std::string Name = ash::esm::toLowerAscii(Cell->header.name);
 	FTransform Start = FTransform::Identity;
-	auto FindArrival = [&](const ash::esm::MergedCell& C) {
-		for (const auto& P : C.refs)
-			if (P.ref.door && ash::esm::toLowerAscii(P.ref.door->cell) == Name)
-				if (const ash::esm::BaseObject* B = Db->findBase(P.ref.baseId); B && B->type == ash::esm::BaseType::Door &&
-					ash::esm::toLowerAscii(B->model).rfind("marker_", 0) != 0)
-				{
-					Start = DoorArrival(*P.ref.door);
-					return true;
-				}
-		return false;
-	};
-	bool bFound = false;
-	for (const auto& [K, C] : Db->exteriors()) if ((bFound = FindArrival(C))) break;
-	if (!bFound) for (const auto& [K, C] : Db->interiors()) if ((bFound = FindArrival(C))) break;
+	ArrivalInto(CellsFromUtf8(Cell->header.name), Start);
+	// On the floor, not a metre over the stored point: under a low ceiling the pawn was pushed out of the room and fell for ever.
+	FHitResult Floor;
+	if (const FVector Point = Start.GetLocation() - FVector(0, 0, 100); World->LineTraceSingleByChannel(Floor, Point + FVector(0, 0, 60), Point - FVector(0, 0, 300), ECC_Pawn))
+		Start.SetLocation(Floor.ImpactPoint + FVector(0, 0, 93));
 	// A new game starts below deck on the prison ship, about a metre in front of Jiub, facing him (I).
 	if (Name == "imperial prison ship")
 		for (const ash::esm::PlacedRef& P : Cell->refs)

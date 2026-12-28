@@ -151,7 +151,13 @@ double StatFunction(UAshScriptSubsystem& S, AActor* A, const FString& Verb, cons
 			return 0;
 		}
 		if (!Ch) return 0;
-		if (K == TEXT("level")) return Verb == TEXT("Get") ? Ch->Pc().level : 0;
+		if (K == TEXT("level"))
+		{
+			if (Verb == TEXT("Get")) return Ch->Pc().level;
+			Ch->LevelsGained = FMath::Max(0, int32(Arg) - 1 + (Verb == TEXT("Set") ? 0 : Ch->Pc().level));
+			Ch->Rebuild();
+			return 0;
+		}
 		if (K == TEXT("fight") || K == TEXT("flee") || K == TEXT("alarm") || K == TEXT("hello")) return 0;
 		const int32 Ai = AttributeIndex(K), Si = SkillIndex(K);
 		const ash::character::Character& Pc = Ch->Pc();

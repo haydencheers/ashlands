@@ -20,7 +20,8 @@ far: the layered file system (spec/vfs.md), and textures, ground and static mesh
 - Saves record the list and warn when it has changed.
 - Not supported: script extenders (MWSE), OpenMW-only formats, executable patches.
 - Today the three masters are named in code, in the save and script subsystems. Reading a list instead is the first step.
-- Our quest markers and completion rules know the base game only. Modded quests get the automatic ones.
+- Our quest targets know the base game only. A mod can bring its own ([quest-targets.md](quest-targets.md)); without them its quests get
+  the automatic ones.
 
 ## Art packs
 

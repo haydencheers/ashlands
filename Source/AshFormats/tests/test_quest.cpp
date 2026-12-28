@@ -6,8 +6,9 @@ using namespace ash;
 
 TEST(quest_journal_calls) {
     const auto c = quest::journalCalls("; Journal nope 5\r\nif ( x == 1 )\r\n\tJournal, \"A1_2_AntabolisInformant\", 10\r\nendif\r\n"
-                                       "Journal a1_1_findspymaster 14 ; done\r\nGetJournalIndex x\r\n");
-    CHECK(c.size() == 2);
+                                       "Journal a1_1_findspymaster 14 ; done\r\nGetJournalIndex x\r\nPlayer->Journal Q2 90\r\n");
+    CHECK(c.size() == 3);
+    CHECK(c[2].first == "q2" && c[2].second == 90);  // called through a reference
     CHECK(c[0].first == "a1_2_antabolisinformant" && c[0].second == 10);
     CHECK(c[1].first == "a1_1_findspymaster" && c[1].second == 14);
 }

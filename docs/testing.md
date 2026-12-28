@@ -87,6 +87,7 @@ These look for faults nobody has reported yet. Their counts are leads to look in
 | Sweep | Finds | Caveat |
 |---|---|---|
 | `sweep quests` | Journal steps with no quest marker | The game can still fall back to a person named in the entry. |
+| `questcheck check` | Quest target files ([quest-targets.md](quest-targets.md)): IDs, places, routes, ends, entries not covered | By hand for now: `questcheck check <Data Files> Ashlands/Content/Ashlands/Data/quest-targets.json only=<prefixes>`. |
 | `sweep links` | Highlighted words in a speaker's line that the speaker has no reply for | Judges only fixed traits. The data is full of these, so the question is whether we highlight them when we should not (D39). |
 | `sweep-cells` | Interiors with meshes that fail to load; people with no floor under them | Judged at recorded positions; creatures are left out. |
 

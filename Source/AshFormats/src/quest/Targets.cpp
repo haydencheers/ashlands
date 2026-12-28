@@ -3,6 +3,7 @@
 #include "ash/script/Script.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <deque>
 #include <set>
@@ -46,7 +47,7 @@ std::vector<std::pair<std::string, int>> journalCalls(std::string_view source) {
     forEachLine(source, [&](std::string_view line) {
         const std::vector<std::string> w = wordsOf(line);
         for (size_t i = 0; i + 2 < w.size(); ++i)
-            if (esm::toLowerAscii(w[i]) == "journal")
+            if (const std::string f = esm::toLowerAscii(w[i]); f == "journal" || f.ends_with("->journal"))
                 out.emplace_back(esm::toLowerAscii(w[i + 1]), std::atoi(w[i + 2].c_str()));
     });
     return out;
@@ -56,6 +57,7 @@ void Targets::build(const esm::WorldDatabase& db, const dialogue::DialogueDataba
     advances_.clear();
     places_.clear();
     doors_.clear();
+    outdoors_.clear();
 
     const auto addRefs = [&](const esm::MergedCell& cell, const std::string& name) {
         for (const esm::PlacedRef& p : cell.refs) {
@@ -65,7 +67,10 @@ void Targets::build(const esm::WorldDatabase& db, const dialogue::DialogueDataba
         }
     };
     for (const auto& [name, cell] : db.interiors()) addRefs(cell, name);
-    for (const auto& [grid, cell] : db.exteriors()) addRefs(cell, std::string());
+    for (const auto& [grid, cell] : db.exteriors()) {
+        addRefs(cell, std::string());
+        outdoors_.push_back({esm::toLowerAscii(cell.header.name), esm::toLowerAscii(cell.header.region), grid.first, grid.second});
+    }
 
     for (const dialogue::Topic& topic : dialogue.topics()) {
         if (topic.type == dialogue::TopicType::Journal) continue;
@@ -140,6 +145,46 @@ std::optional<Place> Targets::locate(std::string_view id) const {
     const auto it = places_.find(esm::toLowerAscii(id));
     if (it == places_.end() || it->second.empty()) return std::nullopt;
     return it->second.front();
+}
+
+const std::vector<Place>& Targets::placements(std::string_view id) const {
+    static const std::vector<Place> none;
+    const auto it = places_.find(esm::toLowerAscii(id));
+    return it == places_.end() ? none : it->second;
+}
+
+Targets::Spot Targets::spot(const Goal& goal) const {
+    Spot s;
+    if (goal.where == Where::Actor || goal.where == Where::Object) {
+        s.places = placements(goal.id);
+        return s;
+    }
+    if (goal.where == Where::Circle) {
+        s.places.push_back({std::string(), {goal.circle[0], goal.circle[1], 0.f}});
+        s.radius = goal.circle[2];
+        return s;
+    }
+    // Outdoors: a circle around the cells of that name or region.
+    std::vector<const Outdoor*> cells;
+    for (const Outdoor& o : outdoors_)
+        if (goal.where == Where::Region ? o.region == goal.id : partOfPlace(o.name, goal.id)) cells.push_back(&o);
+    if (!cells.empty()) {
+        constexpr float kCell = 8192.f;
+        float x = 0, y = 0;
+        for (const Outdoor* o : cells) x += (float(o->x) + 0.5f) * kCell, y += (float(o->y) + 0.5f) * kCell;
+        x /= float(cells.size());
+        y /= float(cells.size());
+        for (const Outdoor* o : cells)
+            s.radius = std::max(s.radius, std::hypot((float(o->x) + 0.5f) * kCell - x, (float(o->y) + 0.5f) * kCell - y) + kCell * 0.5f);
+        s.places.push_back({std::string(), {x, y, 0.f}});
+        return s;
+    }
+    if (goal.where == Where::Region) return s;
+    // Indoors: where its doors let you in; route() then leads to the first.
+    for (const auto& [from, doors] : doors_)
+        for (const Door& d : doors)
+            if (partOfPlace(d.to, goal.id) && !partOfPlace(from, goal.id)) s.places.push_back({d.to, d.arrive});
+    return s;
 }
 
 std::optional<Place> Targets::route(std::string_view from, const Place& to) const {

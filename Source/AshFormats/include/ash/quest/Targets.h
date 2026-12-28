@@ -6,6 +6,7 @@
 #include "ash/Export.h"
 #include "ash/dialogue/Dialogue.h"
 #include "ash/esm/WorldDatabase.h"
+#include "ash/quest/TargetFile.h"
 
 #include <array>
 #include <functional>
@@ -48,6 +49,15 @@ public:
                 const std::function<bool(const std::string&)>& dead = {}) const;
     // The first place a base object stands, preferring a lone placement.
     std::optional<Place> locate(std::string_view id) const;
+    // Every place a base object stands.
+    const std::vector<Place>& placements(std::string_view id) const;
+    // Where a target of a quest target file is: one or more places, the best of which is for the caller to choose (the
+    // nearest, or the one a route leads to). A radius above 0 means an area outdoors around the one place.
+    struct Spot {
+        std::vector<Place> places;
+        float radius = 0;
+    };
+    Spot spot(const Goal& goal) const;
     // Where to head for to get from one cell to a place in another: the place itself when both are in the same cell
     // (or both outdoors), else the door to take. Cells are lower-cased interior names, empty outdoors.
     std::optional<Place> route(std::string_view from, const Place& to) const;
@@ -68,6 +78,11 @@ private:
     std::map<std::string, std::map<int, std::vector<Target>>> overrides_;
     std::map<std::string, std::vector<Place>> places_;
     std::map<std::string, std::vector<Door>> doors_;  // by the cell the door is in
+    struct Outdoor {
+        std::string name, region;  // lower-cased
+        int x = 0, y = 0;
+    };
+    std::vector<Outdoor> outdoors_;
 };
 
 // The quest stages a script or result fragment sets: every "Journal <quest> <index>" in it.

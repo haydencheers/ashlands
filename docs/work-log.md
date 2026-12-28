@@ -136,3 +136,15 @@ The first entries were written the same morning, some hours after the work, from
 - **Why:** asked for by the owner, who approved a sketch first, asked for the comparison with worn things, and plays mostly with a controller.
 - **Sources:** the general layout of SkyUI and of the Oblivion remaster's menus, from memory, as the owner suggested: no files, code or art of either. Pictures
   of things come from the player's own game data when it runs.
+- **Checked:** `inventory-by-controller` and `container-by-controller`; pictures of the list, both kinds of view, armour and rings compared, and a barrel.
+  **Not checked:** a controller in the hand, mouse clicks, turning the figure with the mouse, a dead body's window by eye.
+
+### Menus and comfort
+- **What:** how many to move, drop, buy or sell, and sell everything (D43); trade marks what is worn and compares (D62); the right stick scrolls all text
+  (D11), each window names its buttons; a box to rest in with a slider, until healed, and a black screen between (D5, D40, D50, D51); training takes two hours
+  (D84); options for slow healing (on), the frame rate, enemy dots, walking pace and basic spells (D9, D15, D14, D26, D59); the journal by controller.
+- **Why:** the owner's lists. The rate of healing, the size of the dots and the fades are our own choices.
+- **Sources:** `spec/rules.md` for the two hours of training; else none.
+- **Checked:** cases, and pictures of most windows. **Not checked:** the new cases were not seen to fail on a broken build; mouse clicks and the slider by
+  mouse; Page Up and Down; a controller in the hand (its keys were sent by the tests).
+- **Found when joining:** four older tests had to follow the new boxes, and one new test began while the last one's black screen was still going.

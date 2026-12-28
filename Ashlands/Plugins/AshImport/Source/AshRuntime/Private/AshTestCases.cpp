@@ -867,10 +867,10 @@ private:
 		Pc()->GetPlayerViewPoint(Eye, Rot);
 		Pc()->SetControlRotation((To - Eye).Rotation());
 	}
-	// In a new world, everything built, and a few frames on.
+	// In a new world, everything built, the last case's black screen gone, and a few frames on.
 	bool Arrived()
 	{
-		if (!Ready() || LeftWorld == World()) { ReadyFrames = 0; return false; }
+		if (!Ready() || LeftWorld == World() || AshFade::Darkness() > 0.f) { ReadyFrames = 0; return false; }
 		return ++ReadyFrames > 5;
 	}
 

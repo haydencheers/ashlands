@@ -24,6 +24,7 @@ State: *done*, *next*, *open*, *owner* (waits for a decision).
 | A load forgets nothing (the player's own standing magic is kept, D127): magic on others, moved things, deaths a quest waits for, weather set from afar, orders to people elsewhere | B-004, B-005, B-006, B-009, B-014 | S each | open |
 | People stay where they went; several orders in turn | B-012, B-013 | M | open |
 | Goods taken on arrest are kept as evidence; a brawl among guild brothers warns first | B-016, B-015 | S | open |
+| Smaller: entries lower than a quest has reached (to be compared with the original first), health kept as gained at each level, bodies lying as they fell | B-008, B-093, B-094 | S each | open |
 
 Done when: a case for each; a save made in the middle of a fight, a spell and a quest gives back the same.
 
@@ -57,6 +58,7 @@ Done when: every line has a case that reaches its last entry. Werewolf talk and 
 | Fighters keep distance, circle, search, give up; casters use all they have | B-042, B-036, B-047 | L | open |
 | Spells hold and end as they should; summons bring the right creature; pools follow magic | B-034, B-035, B-037, B-039 | S each | open |
 | Smaller rules of fights, crafts and trade | B-064 to B-072, B-081, B-082, B-086, B-087 | S each | open |
+| Resting in dangerous places can be broken; corprus worsens and its effects work; script orders reach whom they are meant for | B-055, B-079, B-083 | S each | open |
 
 ## Stage 4. The world lives
 
@@ -67,6 +69,10 @@ Done when: every line has a case that reaches its last entry. Werewolf talk and 
 | Mournhold under the sky, with its weather | B-020 | M | open |
 | People make way, walk the streets, help each other, react to crime, wear their best, carry torches | B-043, B-044, B-045, B-031 | M each | open |
 | Others swim, drown, and fly when at peace; water moves | B-046, B-090 | M | open |
+| Crime and law: sleeping in another's bed, crimes heard, the player told of a report, bounties from the game's settings | B-073, B-074 | S each | open |
+| Talk: opinion shown while talking and changing with deals, remarks on dress, fleeing lines, subtitles for unprompted lines, link marks | B-060 to B-063 | S each | open |
+| Companions' own terms: a mercenary leaves unpaid, someone told to wait outside does | B-085 | S | open |
+| Places: intervention from anywhere, doors that stop at people, light from the flame, place names on arrival, storms that push, sound distances, music for title, level and death, a sea floor beyond the edge, quest buildings right from afar | B-075 to B-078, B-080, B-088, B-089, B-091, B-092 | S each | open |
 | Levers, machines, banners, striders, lava | B-022, B-023 | L | open |
 | Slow stretches outdoors; loading times, long play and battles measured | D19, B-105, B-106 | M | open |
 | More enemies and townspeople (a plugin of its own, built) | PLAN 6.2 | S | owner |
@@ -81,6 +87,7 @@ Done when: every line has a case that reaches its last entry. Werewolf talk and 
 | Spellmaking and enchanting with free numbers | B-032 | M | open |
 | Third-person view | B-025 | L | open |
 | Options for picture, sound and keys; colours and text size | B-096, B-097, B-102, B-103, B-104 | S each | open |
+| Loading screens with the game's pictures; credits | B-098 | S | open |
 | Films: play from the install, or skip | B-021 | M | owner |
 
 ## Stage 6. Mods
@@ -89,11 +96,12 @@ Done when: every line has a case that reaches its last entry. Werewolf talk and 
 |---|---|---|---|
 | Plugins in a chosen order; saves that survive a changed plugin; choosing the install | B-018, B-017, B-019 | L | open |
 | Script functions that mods use; the game's own words; a console | B-084, B-057, B-059 | M | open |
+| Picture and text forms of other language versions; bringing in original saved games | B-095, B-107 | S, L | open |
 
 ## Stage 7. New in the remaster (PLAN.md section 5)
 
 Perks; quick menu on a wheel; lock-on; light-and-noise stealth; free placing of things in houses; a pass over balance. Not begun. Spell looks (B-033), full
-movement (B-100), faces (B-099) and hands (B-101) belong here too, as they are more than the original had.
+movement (B-100), faces (B-099) and hands (B-101) belong here too, as they are more than the original had, and the extra layers of original models (B-058) unless new art makes them unnecessary.
 
 ## Stage 8. New art (its own project)
 

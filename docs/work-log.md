@@ -211,3 +211,8 @@ The first entries were written the same morning, some hours after the work, from
 - **Checked:** all ten pass; each compares journal entries, items, gold and ranks with the data. **Not checked:** the walks between places, as the tests go
   straight there by the door; fights, which are cut short; fighting Dagoth Gares fairly; some topics are given to the player that in play come from
   someone else's answer, so whether every topic can be reached is not shown.
+
+### Defects closed by the owner; looted armour looked at again
+- **What:** D19, D49, D55, D69, D71, D77, D83 and D100 are closed without a fix, to be opened again if seen. D93 (looted armour stays on) stays open.
+- **Decided by:** the owner.
+- **Checked:** D93 with pictures of two bodies before and after looting: the armour came off both. **Not checked:** many other bodies, or a controller.

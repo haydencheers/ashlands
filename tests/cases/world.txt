@@ -37,3 +37,21 @@ pause 0.5
 wait on-ground == 1 within 20
 keep W for 0.8
 expect step ~ in mud
+
+# D3: a signpost says where it points to, from the road and not only from under it. The post outside Seyda Neen.
+case: signs-say-where-they-point
+tags: quick
+cell: outdoors
+wait box == 1 within 5
+answer 1
+place -11544 -67224 260
+pause 1.5
+face active_sign_pelagiad_01
+expect focus == Pelagiad
+place -11544 -67584 300
+pause 1.5
+face active_sign_pelagiad_01
+expect distance active_sign_pelagiad_01 > 550
+expect focus == Pelagiad
+face active_sign_balmora_01
+expect focus == Balmora

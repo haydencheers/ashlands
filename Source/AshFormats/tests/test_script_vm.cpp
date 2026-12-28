@@ -672,3 +672,43 @@ TEST(script_vm_data_smoke_run) {
     CHECK_EQ(sev[Severity::Error], size_t(0));
     CHECK(capped.empty());
 }
+
+// The end of the main quest hangs on this one (DagothDoorDetector): a comma after the function's name, and a script without
+// variables of its own.
+TEST(script_vm_comma_and_no_locals) {
+    World w;
+    w.lib.addSource("ending", "Begin ending\nJournal Q 20\nStopScript ending\nEnd\n");
+    w.host.defineGlobal("Done", 1);
+    w.host.defineGlobal("Blight", 0);
+    RefHandle r = w.object("bucket", "detector",
+                           "begin detector\nif ( Done == 1 )\n\tif ( GetDistance, Player < 1200 )\n\t\tif ( Blight == 0 )\n\t\t\tStartScript ending\n\t\tendif\n\tendif\nendif\nEnd\n");
+    w.host.handler = [](const CallInfo& c, std::span<const Value>, double& out) {
+        if (c.fn != functionId("GetDistance")) return false;
+        out = 243;
+        return true;
+    };
+    w.frame(r);
+    w.frame(r);
+    CHECK(w.vm.scriptRunning("ending") || joined(w.callTexts()).find("Journal") != std::string::npos);
+}
+
+// The same with the real scripts and the real counters, which must be whole numbers for it (D106).
+TEST(script_vm_the_ending_starts) {
+    ash::esm::WorldDatabase db;
+    std::string err;
+    for (const char* f : {"Morrowind.esm", "Tribunal.esm", "Bloodmoon.esm"})
+        if (!db.addFile(ashtest::dataDir() + "/" + f, err)) return;
+    for (const auto& [name, v] : db.globals())
+        if (db.wholeGlobal(name)) CHECK(v == std::trunc(v));
+    World w;
+    for (const auto& [name, v] : db.globals()) w.host.defineGlobal(name, v);
+    w.lib.addSource("EndGame", db.findScript("EndGame")->source);
+    w.host.defineGlobal("HeartDestroyed", 1);
+    w.host.handler = [](const CallInfo& c, std::span<const Value>, double& out) {
+        if (c.fn != functionId("GetDistance")) return false;
+        out = 243;
+        return true;
+    };
+    w.frame(w.object("bucket", "DagothDoorDetector", db.findScript("DagothDoorDetector")->source));
+    CHECK(w.vm.scriptRunning("EndGame"));
+}

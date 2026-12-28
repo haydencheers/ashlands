@@ -1066,7 +1066,7 @@ FString UAshScriptSubsystem::PlayerCellName() const
 	return FString();
 }
 
-UAshReferenceComponent* UAshScriptSubsystem::FindActivationTarget(APlayerController* PC, float Reach) const
+UAshReferenceComponent* UAshScriptSubsystem::FindActivationTarget(APlayerController* PC, float Reach, bool bSignsOnly) const
 {
 	if (!PC) return nullptr;
 	UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
@@ -1084,6 +1084,7 @@ UAshReferenceComponent* UAshScriptSubsystem::FindActivationTarget(APlayerControl
 	{
 		UAshReferenceComponent* R = *It;
 		if (R->GetWorld() != PC->GetWorld() || R->IsDisabled() || R->Cell.StartsWith(TEXT("carried:"))) continue;
+		if (bSignsOnly && (FVector::DistSquared(R->GetOwner()->GetActorLocation(), Eye) > FMath::Square(Reach + 100.f) || !IsSign(R) || HandlesActivation(R))) continue;
 		const bool bDead = IsDeadActor(R), bItem = Inv->IsItem(R), bBox = Inv->IsContainer(R), bTalk = !bDead && CanTalk(R);
 		if (!(bDead || bItem || bBox || bTalk || HandlesActivation(R) || IsSign(R))) continue;
 		FBox Body(ForceInit);
@@ -1280,14 +1281,18 @@ void UAshScriptSubsystem::Tick(float DeltaTime)
 	AshCompanions::Update(W);
 	Vm->runGlobalScripts();
 	SyncCarried(W);
-	// Object scripts of every enabled reference of the loaded levels (spec §3). Collected first: scripts can
+	// Object scripts of every reference of the loaded levels (spec §3). Collected first: scripts can
 	// enable, disable and move references while they run.
 	TArray<UAshReferenceComponent*> Scripted;
 	for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
 		if (It->GetWorld() == W && !It->Script.IsNone() && It->HasBegunPlay()) Scripted.Add(*It);
+	const UAshInventorySubsystem* Carrying = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	const UAshReferenceState* Kept = GetGameInstance()->GetSubsystem<UAshReferenceState>();
 	for (UAshReferenceComponent* R : Scripted)
 	{
-		if (!IsValid(R) || R->IsDisabled()) continue;  // carried items run as their stand-ins (SyncCarried)
+		// Hidden things run on: 147 of the originals' scripts wait for the moment to show themselves (strongholds, Raven Rock, Azura at
+		// the end; D107). Not what was picked up, which runs as its stand-in (SyncCarried), nor what was taken away for good.
+		if (!IsValid(R) || (R->IsDisabled() && ((Kept && Kept->Deleted.Contains(R->Key())) || (Carrying && Carrying->IsCarried(R))))) continue;
 		if (ash::script::Locals* L = LocalsOf(R))
 		{
 			const uint64 Handle = HandleOf(R);

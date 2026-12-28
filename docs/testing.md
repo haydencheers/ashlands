@@ -60,7 +60,7 @@ G: format test. C: game case. S: scenario. **Gap** marks the most valuable thing
 |---|---|---|---|
 | New game to the street | C `new-game-to-the-street`, `opening-holds-the-player`, `the-ship-leaves`, `people-of-later-wait` | Choosing another race, class or sign; walking it on foot | Voices, look |
 | Saving and loading | C `save-keeps-the-game`, `save-keeps-doors-open`, `save-keeps-the-torch`, `gates-outdoors-remember`, `places-remember` | **Gap:** scripts' variables, effects under way, containers, factions, a save outdoors; an old save's format | |
-| Quests | C `guild-rat-hunt`, `main-quest.txt` (stages 1 to 8 of the main quest), `quest-targets.txt`; S `blades-errand-completion`, `egg-poachers-marker`, `telvanni-agents-marker`; G `quest_*` | **Gap:** the main quest from the lost prophecies on, and every other line | Whether markers help |
+| Quests | C `guild-rat-hunt`, `main-quest.txt` (the main quest from start to end), `quest-targets.txt`; S `blades-errand-completion`, `egg-poachers-marker`, `telvanni-agents-marker`; G `quest_*` | **Gap:** every other line; the main quest's other ways through (killing councillors, the back path) | Whether markers help |
 | Dialogue | G `dialogue_*`, `session_*`; C through quests and arrest | Persuasion in the game, rumours | Wording, faces |
 | Fighting | G `combat_*`; C `player-kills-mudcrab`, `player-is-killed-and-returns` | **Gap:** bows, blocking, armour in a real blow, fleeing, followers | Feel, animation |
 | Magic | G `magic_*`; C `magic.txt` | **Gap:** most effects, target spells, scrolls, enchanted items, powers | Look |

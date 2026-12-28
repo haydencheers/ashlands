@@ -23,7 +23,7 @@ The VM never includes Unreal headers. Tests drive it with `FakeHost`.
 
 | Kind | Started by | Locals live on | Runs |
 |---|---|---|---|
-| Object script | the base record's SCRI (NPC, creature, container, door, activator, item…) | the reference (host-owned `Locals`) | every frame while its cell is active (loaded); items in an inventory also run (I) |
+| Object script | the base record's SCRI (NPC, creature, container, door, activator, item…) | the reference (host-owned `Locals`) | every frame while its cell is active (loaded), also while disabled (V: 147 of the masters' scripts test `GetDisabled == 1` on themselves and then `Enable`); items in an inventory also run (I) |
 | Global script | `StartScript` / `StopScript`; Tribunal/Bloodmoon SSCR start scripts | the VM's `GlobalInstance` (one per script id) | every frame until stopped, wherever the player is |
 | Targeted global | `ref->StartScript X` | the VM's instance of X (X's own variables) | as global, but implicit reference = target (I) |
 | Result fragment | dialogue INFO BNAM | the speaker's script locals, if any | once, when the response is chosen |

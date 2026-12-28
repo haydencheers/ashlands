@@ -102,6 +102,8 @@ void AshCompanions::Update(UWorld* W)
 			else Ai.AiFollow(Player, 0.f);
 		}
 		else if (C.bEscort && Ai.IsPackageDone()) Arrived.Add(Ref.Key());
+		// Come through a door, they are there before the player is: their order names no one yet (D105).
+		if (!Ai.HasLeader()) Ai.SetLeader(Player);
 		if (!Streamer) return;
 		// Walked into another cell: that cell now owns the actor.
 		const FString Cell = FAshCellBuilder::CellLabel(W, CompanionOriginal(A.GetActorLocation()), true);

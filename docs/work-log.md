@@ -216,3 +216,13 @@ The first entries were written the same morning, some hours after the work, from
 - **What:** D19, D49, D55, D69, D71, D77, D83 and D100 are closed without a fix, to be opened again if seen. D93 (looted armour stays on) counts as fixed since 6b70e42.
 - **Decided by:** the owner.
 - **Checked:** D93 with pictures of two bodies before and after looting: the armour came off both. **Not checked:** many other bodies, or a controller.
+
+### The main quest to its end
+- **What:** fourteen more cases, from Caius' recall to Azura at the end: the lost prophecies, the trials, the three Houses, the four tribes, Vivec, Kagrenac's
+  tools, the Heart. Found and fixed: followers lost after a door (D105), an ending that never started (D106), hidden things that never came back (D107).
+  Street signs can be read from the road (D3, the owner's remark). In a case, `choose` now fails when that answer is not on offer.
+- **Why:** the owner asked for the tests to go on, and for the signs.
+- **Sources:** the game's own dialogue, scripts and counters. That scripts of hidden things run is concluded from 147 scripts that could not work otherwise.
+- **Checked:** all pass; each compares journal entries, items, gold and ranks with the data. The Heart is struck with Sunder and Keening as a player does.
+  **Not checked:** by a person; the walks between places; hard fights, which are cut short; topics a player would learn from others; the ways through that kill
+  councillors, and the one without Vivec; strongholds and Raven Rock.

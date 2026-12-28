@@ -81,7 +81,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Dangling references (e.g. leveled list naming a missing item) skipped, no crash | done | | `ash/items` skips unknown IDs; never crashes |
 | Tolerate data defects (unknown subrecords, trailing bytes, odd order, CR-terminated strings) | done | | Unknown subrecords kept raw (spec/esm.md §5.2) |
 | GMST game settings | partial | 1,652 GMST | All parsed; 27 read by our code; UI strings not yet (#{GMST} substitution) |
-| GLOB globals | partial | 145 GLOB | Kept as float; type letter (short/long) not applied |
+| GLOB globals | done | 145 GLOB | Kept as float; whole ones (short, long) are kept whole |
 | Record types decoded: TES3, GMST, GLOB, CLAS, FACT, RACE, SOUN, SKIL, REGN, BSGN, LTEX, STAT, DOOR, MISC, WEAP, CONT, SPEL, CREA, BODY, LIGH, ENCH, NPC_, ARMO, CLOT, REPA, ACTI, APPA, LOCK, PROB, INGR, BOOK, ALCH, LEVI, LEVC, CELL, LAND, SNDG, DIAL, INFO, SCPT | done | 39 types | `ash/esm/WorldRecords`; gaps below |
 | MGEF magic effects | partial | 142 MGEF | Decoded; school, cost, colour, speed used; particles and icons unused |
 | PGRD path grids | done | 1,386 grids, 53,771 points | `ash/nav`, spec/esm.md |

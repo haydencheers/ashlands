@@ -525,6 +525,9 @@ static FAutoConsoleCommandWithWorld GAshTakeAllCmd(TEXT("Ash.TakeAll"), TEXT("Ta
 		if (UAshInventorySubsystem* I = UAshInventorySubsystem::Get(W)) I->TakeAll();
 	}));
 
+// How far off the name of something that does nothing but have one can be read, cm (I).
+static constexpr float kReadReach = 900.f;
+
 void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 {
 	FString Text;
@@ -534,7 +537,10 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 		UAshScriptSubsystem* Scripts = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 		UAshTravelSubsystem* Travel = GetGameInstance()->GetSubsystem<UAshTravelSubsystem>();
 		const float Reach = Travel ? Travel->Reach : 300.f;
-		if (UAshReferenceComponent* R = Scripts ? Scripts->FindActivationTarget(PC, Reach) : nullptr)
+		UAshReferenceComponent* R = Scripts ? Scripts->FindActivationTarget(PC, Reach) : nullptr;
+		if (!R && Scripts)  // a sign is read from the road, not from under it (D3)
+			R = Scripts->FindActivationTarget(PC, kReadReach, true);
+		if (R)
 		{
 			const FString Id = R->BaseId.ToString();
 			Text = DisplayName(Id);

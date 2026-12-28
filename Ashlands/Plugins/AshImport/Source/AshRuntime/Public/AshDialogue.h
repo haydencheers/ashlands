@@ -58,6 +58,8 @@ public:
 	void End();
 	bool IsOpen() const { return Window.IsValid(); }
 	bool MustChoose() const { return PendingChoices.Num() > 0; }
+	TArray<int32> Offered() const { TArray<int32> Out; for (const auto& C : PendingChoices) Out.Add(C.Value); return Out; }  // the answers' numbers
+	FString OfferedText() const { FString Out; for (const auto& C : PendingChoices) Out += FString::Printf(TEXT("%d %s; "), C.Value, *C.Key.Left(40)); return Out; }
 	// The journal window (J): opens over the game with the mouse cursor; J or Escape closes it.
 	void ToggleJournal();
 	void AnnounceFinished(const FString& Quest);  // "Quest complete: ..." on screen

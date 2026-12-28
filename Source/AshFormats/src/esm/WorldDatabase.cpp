@@ -96,6 +96,10 @@ bool WorldDatabase::addFile(const std::string& path, std::string& err) {
                     else if (s.tag == fourcc("FNAM") && !s.str().empty() && s.str()[0] != 'f') wholeGlobals_.insert(name);
                     else if (s.tag == fourcc("FLTV") && s.data.size() >= 4) globals_[name] = s.get<float>(0);
                 }
+                // Whole numbers are kept whole: 48 of the originals' hold a stray fraction (or no number at all) where 0 is meant,
+                // and scripts ask whether they are 0. The end of the main quest does (D106).
+                if (const auto v = globals_.find(name); v != globals_.end() && wholeGlobals_.count(name))
+                    v->second = std::isnan(v->second) ? 0.f : std::trunc(v->second);
                 break;
             }
             case fourcc("PGRD"): {

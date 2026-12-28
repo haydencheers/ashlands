@@ -373,3 +373,588 @@ choose 5
 expect journal A2_3_CorprusCure == 50
 expect knows corprus == 0
 expect knows corprus immunity == 1
+
+# 9. Caius recalled: his last orders, the note, the way into the Ministry, Mehra Milo let out.
+case: main-9-mehra-milo-gone
+cell: Balmora, Caius Cosades' House
+run PCJoinFaction "Blades"
+run Journal A1_1_FindSpymaster 18
+run Journal A2_1_MeetSulMatuul 60
+run Journal A2_2_6thHouse 50
+run Journal A2_3_CorprusCure 50
+do Ash.Talk caius cosades
+wait speaker == caius cosades within 5
+let rank = rank Blades
+ask orders
+expect journal A2_4_MiloGone == 1
+expect rank Blades == $rank + 1
+do Ash.Goodbye
+go Vivec, Milo's Quarters
+place -14 200 -40
+pause 1
+face bk_NoteToAmaya
+press E
+wait journal A2_4_MiloGone == 10 within 5
+do Ash.TakeBook
+go outdoors
+do Ash.Goto 41928 133900 4500
+pause 2
+do Ash.Talk alvela saram
+wait speaker == alvela saram within 5
+run AddTopic "visit anyone"
+ask visit anyone
+choose 1
+expect journal A2_4_MiloGone == 15
+expect item key_ministry_ext == 1
+do Ash.Goodbye
+go Ministry of Truth, Holding Cells
+wait here mehra milo == 1 within 5
+run Player->AddItem sc_divineintervention 1
+do Ash.Talk mehra milo
+wait speaker == mehra milo within 5
+run AddTopic "Divine Intervention scrolls"
+ask divine intervention scrolls
+choose 1
+expect journal A2_4_MiloGone == 20
+expect item sc_divineintervention == 0
+
+# 10. The lost prophecies at Holamayan, read to the wise woman, who dreams on them for a night.
+case: main-10-the-lost-prophecies
+cell: Holamayan Monastery
+run Journal A2_1_MeetSulMatuul 60
+run Journal A2_3_CorprusCure 50
+run Journal A2_4_MiloGone 20
+do Ash.Talk gilvas barelo
+wait speaker == gilvas barelo within 5
+run AddTopic "lost prophecies"
+ask lost prophecies
+choose 1
+expect journal A2_4_MiloGone == 50
+expect item bk_thelostprophecy == 1
+expect item bk_thesevencurses == 1
+expect item bk_kagrenac'stools == 1
+do Ash.Goodbye
+go Urshilaku Camp, Wise Woman's Yurt
+do Ash.Talk nibani maesa
+wait speaker == nibani maesa within 5
+ask lost prophecies
+expect journal A2_6_Incarnate == 1
+do Ash.Goodbye
+# her script notes the day first
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+# (entry 3 is written by a script that nothing in the data starts)
+do Ash.Talk nibani maesa
+wait speaker == nibani maesa within 5
+run AddTopic "my judgement"
+ask my judgement
+choose 1
+choose 2
+expect journal A2_6_Incarnate == 5
+
+# 11. Sul-Matuul's test: three tokens out of Kogoruhn.
+case: main-11-the-third-trial
+cell: Urshilaku Camp, Ashkhan's Yurt
+run PCJoinFaction "Ashlanders"
+run Journal A2_1_MeetSulMatuul 60
+run Journal A2_4_MiloGone 50
+run Journal A2_6_Incarnate 5
+do Ash.Talk sul-matuul
+wait speaker == sul-matuul within 5
+run AddTopic "third trial"
+ask third trial
+choose 1
+choose 2
+expect journal A2_6_Incarnate == 10
+do Ash.Goodbye
+go Kogoruhn, Bleeding Heart
+run Player->SetHealth 5000
+place -6771 2190 -90
+pause 1
+face shadow_shield
+press E
+wait item shadow_shield == 1 within 5
+run Player->AddItem misc_goblet_dagoth 1
+run Player->AddItem ingred_corprus_weepings_01 1
+go Urshilaku Camp, Ashkhan's Yurt
+do Ash.Talk sul-matuul
+wait speaker == sul-matuul within 5
+ask third trial
+choose 1
+choose 2
+expect journal A2_6_Incarnate == 15
+expect item malipu_ataman's_belt == 1
+expect rank Ashlanders == 1
+
+# 12. The Cavern of the Incarnate: the ring, the title of Nerevarine, the ghosts of those who failed.
+case: main-12-moon-and-star
+cell: Cavern of the Incarnate
+run Journal A2_6_Incarnate 29
+expect here ghost_npc_peakstar == 0
+place 5 330 -140
+pause 1
+face moon_and_star
+press E
+wait journal A2_6_Incarnate == 50 within 10
+wait item moon_and_star == 1 within 5
+expect rank Nerevarine == 0
+wait here ghost_npc_peakstar == 1 within 5
+do Ash.Talk ghost_npc_peakstar
+wait speaker == ghost_npc_peakstar within 5
+ask moon-and-star
+expect journal A2_6_Incarnate == 52
+
+# 13. Hortator of House Redoran: his son's rescuer asks, four councillors agree, the fifth wants a duel in the Arena.
+case: main-13-hortator-redoran
+cell: Ald-ruhn, Sarethi Manor
+run Journal A2_6_Incarnate 50
+run Journal HR_RescueSarethi 70
+run AddTopic "Redoran Hortator"
+do Ash.Talk athyn sarethi
+wait speaker == athyn sarethi within 5
+ask redoran hortator
+expect journal B5_SarethiHort == 50
+do Ash.Goodbye
+go Ald-ruhn, Arobar Manor Bedrooms
+do Ash.Talk miner arobar
+wait speaker == miner arobar within 5
+ask redoran hortator
+expect journal B5_ArobarHort == 50
+do Ash.Goodbye
+go Ald-ruhn, Llethri Private Quarters
+do Ash.Talk garisa llethri
+wait speaker == garisa llethri within 5
+ask redoran hortator
+expect journal B5_LlethriHort == 50
+do Ash.Goodbye
+go Ald-ruhn, Ramoran Private Quarters
+do Ash.Talk hlaren ramoran
+wait speaker == hlaren ramoran within 5
+ask redoran hortator
+expect journal B5_RamoranHort == 50
+do Ash.Goodbye
+go Ald-ruhn, Morvayn Quarters
+do Ash.Talk brara morvayn
+wait speaker == brara morvayn within 5
+ask redoran hortator
+expect journal B5_MorvaynHort == 50
+do Ash.Goodbye
+go Ald-ruhn, Venim Manor Private Quarters
+do Ash.Talk bolvyn venim
+wait speaker == bolvyn venim within 5
+ask redoran hortator
+expect journal B5_VenimHort == 30
+do Ash.Goodbye
+pause 1
+go Vivec, Arena Pit
+wait here bolvyn venim == 1 within 5
+run Player->SetHealth 5000
+do Ash.Hurt bolvyn venim 9999
+wait journal B5_VenimHort == 50 within 10
+expect bounty == 0
+go Ald-ruhn, Sarethi Manor
+do Ash.Talk athyn sarethi
+wait speaker == athyn sarethi within 5
+ask redoran hortator
+choose 3
+expect journal B5_RedoranHort >= 60
+expect item hortatorring == 1
+
+# 14. Hortator of House Hlaalu: two follow Orvas Dren, one follows gold, and Curio wants to be asked nicely.
+case: main-14-hortator-hlaalu
+cell: Dren Plantation, Dren's Villa
+run Journal A2_6_Incarnate 50
+run AddTopic "Hlaalu Hortator"
+run Player->AddItem gold_001 5000
+do Ash.Talk Orvas Dren Druglord
+wait speaker == orvas dren druglord within 5
+# he only offers the way of the old gods to those he likes
+run @Orvas Dren Druglord: SetDisposition 75
+ask hlaalu hortator
+choose 2
+expect journal B6_DrenHortator == 50
+do Ash.Goodbye
+go Omani Manor
+do Ash.Talk velanda omani
+wait speaker == velanda omani within 5
+ask hlaalu hortator
+expect journal B6_OmaniHort == 50
+do Ash.Goodbye
+go Ules Manor
+do Ash.Talk nevena ules
+wait speaker == nevena ules within 5
+ask hlaalu hortator
+expect journal B6_UlesHort == 50
+do Ash.Goodbye
+go Vivec, St. Olms Haunted Manor
+do Ash.Talk dram bero
+wait speaker == dram bero within 5
+ask hlaalu hortator
+choose 2
+expect journal B6_BeroHort == 50
+do Ash.Goodbye
+go Vivec, St. Olms Yngling Manor
+do Ash.Talk yngling half-troll
+wait speaker == yngling half-troll within 5
+let gold = gold
+ask hlaalu hortator
+choose 4
+choose 1
+expect journal B6_YnglingHort == 50
+expect gold == $gold - 2000
+do Ash.Goodbye
+go Vivec, Curio Manor
+do Ash.Talk crassius curio
+wait speaker == crassius curio within 5
+ask hlaalu hortator
+choose 8
+choose 1
+expect journal B6_HlaaluHort == 50
+expect item hortatorbelt == 1
+expect gold == $gold - 3000
+
+# 15. Hortator of House Telvanni: the votes are counted by a script; Gothren's comes only over his body.
+case: main-15-hortator-telvanni
+cell: Tel Vos, Aryon's Chambers
+run Journal A2_6_Incarnate 50
+run AddTopic "Telvanni Hortator"
+do Ash.Talk aryon
+wait speaker == aryon within 5
+ask telvanni hortator
+choose 2
+expect journal B7_AryonHort >= 50
+do Ash.Goodbye
+go Gnisis, Arvs-Drelen
+run @baladas demnevanni: SetDisposition 90
+do Ash.Talk baladas demnevanni
+wait speaker == baladas demnevanni within 5
+ask telvanni hortator
+choose 2
+expect journal B7_BaladasHort == 50
+do Ash.Goodbye
+go Tel Mora, Upper Tower
+do Ash.Talk dratha
+wait speaker == dratha within 5
+run @dratha: SetDisposition 90
+ask telvanni hortator
+choose 1
+choose 4
+expect journal B7_DrathaHort == 60
+do Ash.Goodbye
+go Sadrith Mora, Tel Naga Upper Tower
+run @neloth: SetDisposition 90
+do Ash.Talk neloth
+wait speaker == neloth within 5
+ask telvanni hortator
+expect journal B7_NelothHort == 50
+do Ash.Goodbye
+go Tel Branora, Upper Tower: Therana's Chamber
+do Ash.Talk therana
+wait speaker == therana within 5
+run @therana: SetDisposition 90
+ask telvanni hortator
+choose 2
+expect journal B7_TheranaHort == 50
+do Ash.Goodbye
+go Tel Aruhn, Upper Tower
+do Ash.Talk gothren
+wait speaker == gothren within 5
+ask telvanni hortator
+choose 2
+expect journal B7_GothrenHort == 30
+do Ash.Goodbye
+run @gothren: SetHealth 0
+wait deaths gothren == 1 within 5
+go Tel Vos, Aryon's Chambers
+do Ash.Talk aryon
+wait speaker == aryon within 5
+ask telvanni hortator
+do Ash.Goodbye
+wait global HortatorVotes == 6 within 5
+do Ash.Talk aryon
+wait speaker == aryon within 5
+ask telvanni hortator
+expect journal B7_TelvanniHort == 70
+expect item hortatorrobe == 1
+
+# 16. Nerevarine of the Urshilaku: five counsels of Sul-Matuul, then the name.
+case: main-16-nerevarine-urshilaku
+cell: Urshilaku Camp, Ashkhan's Yurt
+run Journal A2_6_Incarnate 50
+do Ash.Talk sul-matuul
+wait speaker == sul-matuul within 5
+run AddTopic "counsel of Sul-Matuul"
+ask counsel of sul-matuul
+choose 1
+expect journal B1_UnifyUrshilaku == 1
+run AddTopic "need"
+run AddTopic "curse of Dagoth Ur"
+run AddTopic "False Gods"
+run AddTopic "Moon-and-Star"
+run AddTopic "duty"
+run AddTopic "Urshilaku Nerevarine"
+ask need
+expect journal B1_UnifyUrshilaku == 5
+ask curse of dagoth ur
+expect journal B1_UnifyUrshilaku == 10
+ask false gods
+expect journal B1_UnifyUrshilaku == 15
+ask moon-and-star
+expect journal B1_UnifyUrshilaku == 20
+ask duty
+expect journal B1_UnifyUrshilaku == 25
+ask urshilaku nerevarine
+expect journal B1_UnifyUrshilaku == 50
+expect item teeth == 1
+
+# 17. Nerevarine of the Ahemmusa: their wise woman led to the shrine at Ald Daedroth.
+case: main-17-nerevarine-ahemmusa
+cell: Ahemmusa Camp, Wise Woman's Yurt
+run Journal A2_6_Incarnate 50
+do Ash.Talk sinnammu mirpal
+wait speaker == sinnammu mirpal within 5
+run AddTopic "safe place"
+run AddTopic "make it safe"
+run AddTopic "accompany you"
+ask safe place
+expect journal B2_AhemmusaSafe == 1
+ask make it safe
+expect journal B2_AhemmusaSafe == 5
+ask accompany you
+expect journal B2_AhemmusaSafe == 10
+ask accompany you
+choose 1
+expect journal B2_AhemmusaWalk == 10
+do Ash.Goodbye
+pause 1
+run Player->SetHealth 5000
+go Ald Daedroth, Inner Shrine
+wait here sinnammu mirpal == 1 within 10
+# she walks the length of the shrine behind the player
+face active_dae_sheogorath_ad
+do Ash.Move 1 0 9
+wait journal B2_AhemmusaSafe == 40 within 60
+wait speaker == sinnammu mirpal within 10
+run AddTopic "name you Nerevarine"
+ask name you nerevarine
+expect journal B2_AhemmusaSafe == 50
+expect item madstone == 1
+
+# 18. Nerevarine of the Zainab: a slave dressed up as a Telvanni bride, bought and led to the ashkhan.
+case: main-18-nerevarine-zainab
+cell: Zainab Camp, Ashkhan's Yurt
+run Journal A2_6_Incarnate 50
+run AddTopic "Nerevarine"
+do Ash.Talk kaushad
+wait speaker == kaushad within 5
+ask nerevarine
+expect journal B3_ZainabBride == 1
+do Ash.Goodbye
+run Journal B3_ZainabBride 5
+# the vampire he wants dead first
+go Nerano Ancestral Tomb
+run @calvario: SetHealth 0
+wait deaths calvario == 1 within 3
+go Zainab Camp, Ashkhan's Yurt
+do Ash.Talk kaushad
+wait speaker == kaushad within 5
+ask nerevarine
+choose 3
+expect journal B3_ZainabBride == 22
+do Ash.Goodbye
+go Zainab Camp, Wise Woman's Yurt
+do Ash.Talk sonummu zabamat
+wait speaker == sonummu zabamat within 5
+run AddTopic "counsel"
+ask counsel
+expect journal B3_ZainabBride == 25
+do Ash.Goodbye
+run Player->AddItem potion_t_bug_musk_01 1
+run Player->AddItem exquisite_shirt_01 1
+run Player->AddItem exquisite_skirt_01 1
+run Player->AddItem exquisite_shoes_01 1
+run Player->AddItem gold_001 1200
+go outdoors
+# (a ship's captain who thinks the game has just begun asks something)
+wait box == 1 within 5
+answer 1
+do Ash.Goto 163974 -63392 1300
+wait here falura llervu == 1 within 20
+do Ash.Talk savile imayn
+wait speaker == savile imayn within 5
+run AddTopic "something special"
+ask something special
+expect journal B3_ZainabBride == 30
+ask something special
+expect journal B3_ZainabBride == 35
+ask something special
+choose 2
+expect journal B3_ZainabBride == 40
+expect gold == 0
+expect item key_savilecagekey == 1
+do Ash.Goodbye
+do Ash.Talk falura llervu
+wait speaker == falura llervu within 5
+run AddTopic "some presents"
+run AddTopic "travel together"
+ask some presents
+expect journal B3_ZainabBride == 45
+expect item exquisite_shirt_01 == 0
+ask travel together
+choose 5
+do Ash.Goodbye
+pause 1
+go Zainab Camp, Ashkhan's Yurt
+wait here falura llervu == 1 within 10
+wait journal B3_ZainabBride == 47 within 40
+do Ash.Goodbye
+do Ash.Talk kaushad
+wait speaker == kaushad within 5
+run AddTopic "Telvanni bride"
+ask telvanni bride
+expect journal B3_ZainabBride == 50
+expect item thong == 1
+
+# 19. Nerevarine of the Erabenimsun: the war-lovers dead, a gentle man talked into being ashkhan.
+case: main-19-nerevarine-erabenimsun
+cell: Erabenimsun Camp, Wise Woman's Yurt
+run Journal A2_6_Incarnate 50
+run AddTopic "Nerevarine prophecies"
+do Ash.Talk manirai
+wait speaker == manirai within 5
+ask nerevarine prophecies
+choose 1
+expect journal B4_KillWarLovers == 5
+do Ash.Goodbye
+go Erabenimsun Camp, Ashkhan's Yurt
+run Player->SetHealth 5000
+run @ulath-pal: SetHealth 0
+run @ahaz: SetHealth 0
+pause 1
+expect deaths ulath-pal == 1
+go Erabenimsun Camp, Han-Ammu's Yurt
+run Player->AddItem robe_of_erur_dan 1
+run Player->AddItem heart_of_fire 1
+run Player->AddItem war_axe_airan_ammu 1
+do Ash.Talk han-ammu
+wait speaker == han-ammu within 5
+run AddTopic "want to be ashkhan"
+ask want to be ashkhan
+choose 1
+ask want to be ashkhan
+choose 1
+ask want to be ashkhan
+choose 1
+expect journal B4_KillWarLovers >= 40
+run AddTopic "name you Nerevarine"
+ask name you nerevarine
+expect journal B4_KillWarLovers == 50
+
+# 20. Hortator and Nerevarine: the titles are counted, the archcanon opens the way, and Vivec gives Wraithguard for an oath.
+case: main-20-vivec
+cell: Vivec, High Fane
+run Journal A2_6_Incarnate 50
+run StartScript All_Hortator
+run StartScript All_Nerevarine
+run Journal B5_RedoranHort 60
+run Journal B6_HlaaluHort 50
+expect journal B8_All_Hortator == 0
+run Journal B7_TelvanniHort 70
+wait journal B8_All_Hortator == 50 within 5
+run Journal B1_UnifyUrshilaku 50
+run Journal B2_AhemmusaSafe 50
+run Journal B3_ZainabBride 50
+run Journal B4_KillWarLovers 50
+wait journal B8_All_Nerevarine == 50 within 5
+run Journal B8_MeetVivec 5
+do Ash.Talk tholer saryoni
+wait speaker == tholer saryoni within 5
+run AddTopic "Temple's doctrine"
+ask temple's doctrine
+choose 3
+choose 4
+expect journal B8_MeetVivec == 30
+expect item key_vivec_secret == 1
+do Ash.Goodbye
+go Vivec, Palace of Vivec
+do Ash.Talk vivec_god
+wait speaker == vivec_god within 5
+run AddTopic "business"
+ask business
+choose 1
+choose 2
+choose 5
+choose 8
+expect journal B8_MeetVivec == 50
+expect item wraithguard == 1
+run AddTopic "defeat Dagoth Ur"
+ask defeat dagoth ur
+choose 1
+expect journal B8_MeetVivec == 55
+expect item bk_vivecs_plan == 1
+
+# 21. Kagrenac's tools: Sunder is on Dagoth Vemyn, Keening lies in Odrosal; either kills whoever wields it without Wraithguard.
+case: main-21-sunder-and-keening
+cell: Vemynal, Hall of Torque
+run Journal B8_MeetVivec 55
+run Player->SetHealth 5000
+run @dagoth vemyn: SetHealth 0
+wait deaths dagoth vemyn == 1 within 5
+do Ash.Open dagoth vemyn
+do Ash.Take sunder
+wait item sunder == 1 within 3
+do Ash.Inventory
+wait menu == 0 within 3
+wait journal C0_Act_C == 15 within 5
+go Odrosal, Tower
+place -166 -240 180
+pause 1
+face keening
+press E
+wait item keening == 1 within 5
+wait menu == 0 within 3
+let h = health
+do Ash.UseItem keening
+wait health < $h - 40 within 5
+
+# 22. The end: one blow of Sunder, five of Keening, and the Heart is gone; Dagoth Ur with it; Azura waits outside.
+case: main-22-the-heart
+# the way in leads past where Azura will stand; her script hides her now and shows her at the end
+cell: Dagoth Ur, Facility Cavern
+pause 1
+expect here azura spirit == 0
+go Akulakhan's Chamber
+run Journal B8_MeetVivec 55
+run Player->AddItem wraithguard 1
+run Player->AddItem sunder 1
+run Player->AddItem keening 1
+run Player->SetHealth 20000
+run Player->SetLongBlade 100
+run Player->SetShortBlade 100
+run Player->SetBluntWeapon 100
+do Ash.UseItem wraithguard
+do Ash.UseItem sunder
+press F
+wait weapon-ready == 1 within 3
+place -12 3790 -290
+pause 1
+until local heart_akulakhan sunderhit == 1 do face heart_akulakhan then Ash.Attack 0.8 every 1.5 within 60
+do Ash.UseItem keening
+pause 1
+until global HeartDestroyed == 1 do face heart_akulakhan then Ash.Attack 0.8 every 1.5 within 90
+# back at the door
+place -87 1080 1780
+expect global HeartDestroyed == 1
+expect global DestroyBlight == 0
+wait journal C3_DestroyDagoth == 20 within 20
+wait deaths dagoth_ur_2 == 1 within 5
+go Dagoth Ur, Facility Cavern
+wait here azura spirit == 1 within 10
+place 4037 5160 14230
+wait journal C3_DestroyDagoth == 50 within 40
+wait controls == 1 within 5
+expect journal A1_SleepersAwake == 50
+expect here ring of azura == 1

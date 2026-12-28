@@ -864,6 +864,7 @@ private:
 			if (S.Verb == TEXT("ask") && !Dl->KnownTopics.Contains(Rest.ToLower())) return Bad(TEXT("the player has heard of ") + Rest, TEXT("not a topic they know"));
 			if (S.Verb == TEXT("ask") && Dl->MustChoose()) return Bad(TEXT("free to ask"), TEXT("a choice must be made first"));
 			if (S.Verb == TEXT("choose") && !Dl->MustChoose()) return Bad(TEXT("a choice to make"), TEXT("none is offered"));
+			if (S.Verb == TEXT("choose") && !Dl->Offered().Contains(FCString::Atoi(*Rest))) return Bad(TEXT("the answer ") + Rest + TEXT(" on offer"), TEXT("offered: ") + Dl->OfferedText());
 			if (S.Verb == TEXT("ask")) Dl->Ask(Rest); else Dl->Choose(FCString::Atoi(*Rest));
 			return EStep::Done;
 		}

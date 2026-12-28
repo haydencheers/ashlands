@@ -24,7 +24,13 @@ int32 UAshImportCommandlet::Main(const FString& Params)
 	if (FParse::Param(*Params, TEXT("Masters")))
 	{
 		bool bOk = true;
+		// -OnlyMasters=A+B writes just those: the others stay byte for byte.
+		FString Listed;
+		FParse::Value(*Params, TEXT("OnlyMasters="), Listed);
+		TArray<FString> Names;
+		Listed.ParseIntoArray(Names, TEXT("+"));
 		auto Save = [&](UPackage* Package, UObject* Asset) {
+			if (Names.Num() > 0 && !Names.Contains(Asset->GetName())) return;
 			FSavePackageArgs Args;
 			Args.TopLevelFlags = RF_Public | RF_Standalone;
 			Args.Error = GError;
@@ -93,6 +99,7 @@ int32 UAshImportCommandlet::Main(const FString& Params)
 		}
 		for (const auto& [Name, Kind] : {TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshMeshOpaque"), AshMaterials::EKind::Opaque},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshMeshMasked"), AshMaterials::EKind::Masked},
+				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshFoliage"), AshMaterials::EKind::Foliage},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshMeshTranslucent"), AshMaterials::EKind::Translucent},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshDistantLand"), AshMaterials::EKind::DistantLand},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshPrecipitation"), AshMaterials::EKind::Precipitation}})
@@ -100,13 +107,7 @@ int32 UAshImportCommandlet::Main(const FString& Params)
 			const FString PackageName = FString(TEXT("/Game/Ashlands/Materials/")) + Name;
 			UPackage* Package = CreatePackage(*PackageName);
 			Package->MarkAsFullyLoaded();
-			UMaterial* M = AshMaterials::Build(Package, FName(Name), Kind);
-			FSavePackageArgs Args;
-			Args.TopLevelFlags = RF_Public | RF_Standalone;
-			Args.Error = GError;
-			const FString File = FPackageName::LongPackageNameToFilename(PackageName, FPackageName::GetAssetPackageExtension());
-			bOk &= UPackage::SavePackage(Package, M, *File, Args);
-			UE_LOG(LogAshImportCommandlet, Display, TEXT("Master material %s"), *File);
+			Save(Package, AshMaterials::Build(Package, FName(Name), Kind));
 		}
 		return bOk ? 0 : 1;  // a run of its own: it needs no game data
 	}

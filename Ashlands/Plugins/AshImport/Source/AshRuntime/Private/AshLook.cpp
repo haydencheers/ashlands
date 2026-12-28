@@ -1,0 +1,150 @@
+#include "AshLook.h"
+#include "AshOptions.h"
+
+#include "Components/DirectionalLightComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Containers/Ticker.h"
+#include "DynamicRHI.h"
+#include "Engine/Engine.h"
+#include "Engine/Scene.h"
+#include "HAL/IConsoleManager.h"
+#include "RenderUtils.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogAshLook, Log, All);
+
+namespace
+{
+int32 GForced = -1;  // Ash.Light: 0 classic, 1 unreal, over the player's option
+int32 GVersion = 1;
+
+// The numbers of the unreal look, tuned by eye against the owner's references (mood only). Changing one shows at once.
+void LookChanged(IConsoleVariable*) { AshLook::Refresh(); }
+#define ASH_LOOK(Name, Value, Help) \
+	TAutoConsoleVariable<float> CVar##Name(TEXT("ash.Look." #Name), Value, TEXT(Help), FConsoleVariableDelegate::CreateStatic(&LookChanged))
+ASH_LOOK(SunElevation, 40.f, "Height of the noon sun in degrees");
+ASH_LOOK(Sun, 1.25f, "Sunlight, on the classic");
+ASH_LOOK(SunWarmth, 0.45f, "0 white, 1 very warm");
+ASH_LOOK(Sky, 1.f, "Sky light, on the classic");
+ASH_LOOK(Fog, 1.f, "Fog, on the classic");
+ASH_LOOK(Haze, 2.5f, "Haze of the atmosphere, on the engine's");
+ASH_LOOK(Mist, 0.07f, "Density of the low mist");
+ASH_LOOK(Exposure, 0.f, "Exposure outdoors, EV over the classic");
+ASH_LOOK(Contrast, 1.06f, "Contrast");
+ASH_LOOK(Saturation, 1.f, "Saturation");
+ASH_LOOK(Lamp, 1.9f, "Lamps in rooms, on the classic");
+ASH_LOOK(LampOutside, 1.3f, "Lamps outdoors, on the classic");
+ASH_LOOK(RoomEven, 0.55f, "Even light of rooms, on the classic");
+ASH_LOOK(RoomSun, 0.35f, "Shadowless light of rooms, on the classic");
+ASH_LOOK(RoomLeak, 0.8f, "How much even light reaches closed rooms");
+ASH_LOOK(RoomExposure, 0.5f, "Exposure of rooms, EV over the classic");
+#undef ASH_LOOK
+
+void Set(const TCHAR* Name, int32 V)
+{
+	if (IConsoleVariable* C = IConsoleManager::Get().FindConsoleVariable(Name)) C->Set(V, ECVF_SetByCode);
+	else UE_LOG(LogAshLook, Warning, TEXT("No engine setting %s"), Name);
+}
+}  // namespace
+
+bool AshLook::Supported() { return IsRayTracingEnabled(); }
+
+bool AshLook::Unreal()
+{
+	const bool bWanted = GForced >= 0 ? GForced == 1 : AshOptions::UnrealLight();
+	return bWanted && Supported();
+}
+
+int32 AshLook::Version() { return GVersion; }
+
+void AshLook::Refresh()
+{
+	++GVersion;
+	const bool b = Unreal();
+	Set(TEXT("r.DynamicGlobalIlluminationMethod"), b ? 1 : 0);
+	Set(TEXT("r.ReflectionMethod"), b ? 1 : 2);
+	Set(TEXT("r.Shadow.Virtual.Enable"), b ? 1 : 0);
+	Set(TEXT("r.MegaLights.EnableForProject"), b ? 1 : 0);
+	// Light where a ray lands is worked out there: the stored kind needs mesh cards, which run-time meshes have not.
+	Set(TEXT("r.Lumen.HardwareRayTracing.LightingMode"), b ? 1 : 0);
+	UE_LOG(LogAshLook, Display, TEXT("Light: %s%s"), b ? TEXT("unreal") : TEXT("classic"), Supported() ? TEXT("") : TEXT(" (no ray tracing here)"));
+}
+
+float AshLook::LampScale(bool bOpenAir)
+{
+	return !Unreal() ? 1.f : bOpenAir ? CVarLampOutside.GetValueOnGameThread() : CVarLamp.GetValueOnGameThread();
+}
+
+void AshLook::DressLamp(UPointLightComponent* Lamp, float Classic, bool bOpenAir)
+{
+	const bool b = Unreal();
+	Lamp->SetIntensity(Classic * LampScale(bOpenAir));
+	Lamp->SetCastShadows(b);
+	Lamp->SetSourceRadius(b ? 4.f : 0.f);
+	// A lamp stands inside its own mesh: shadows start outside it.
+	Lamp->SetVolumetricScatteringIntensity(b ? 1.f : 0.f);
+}
+
+void AshLook::DressPicture(FPostProcessSettings& P)
+{
+	const bool b = Unreal();
+	P.bOverride_ColorContrast = P.bOverride_ColorSaturation = b;
+	const float C = CVarContrast.GetValueOnGameThread(), S = CVarSaturation.GetValueOnGameThread();
+	P.ColorContrast = FVector4(1, 1, 1, C);
+	P.ColorSaturation = FVector4(1, 1, 1, S);
+	// Shadows stay readable beside a bright sky, without greying the whole picture.
+	P.bOverride_LocalExposureShadowContrastScale = P.bOverride_LocalExposureHighlightContrastScale = b;
+	P.LocalExposureShadowContrastScale = 0.8f;
+	P.LocalExposureHighlightContrastScale = 0.85f;
+}
+
+void AshLook::DressRoom(USkyLightComponent* Even, float ClassicEven, UDirectionalLightComponent* Sun, float ClassicSun, FPostProcessSettings& P, float ClassicExposure)
+{
+	const bool b = Unreal();
+	if (Even) Even->SetIntensity(ClassicEven * (b ? CVarRoomEven.GetValueOnGameThread() : 1.f));
+	if (Sun) Sun->SetIntensity(ClassicSun * (b ? CVarRoomSun.GetValueOnGameThread() : 1.f));
+	P.AutoExposureBias = ClassicExposure + (b ? CVarRoomExposure.GetValueOnGameThread() : 0.f);
+	P.bOverride_LumenSkylightLeaking = P.bOverride_LumenFullSkylightLeakingDistance = b;
+	P.LumenSkylightLeaking = CVarRoomLeak.GetValueOnGameThread();
+	P.LumenFullSkylightLeakingDistance = 100.f;
+	DressPicture(P);
+}
+
+AshLook::FAir AshLook::Air()
+{
+	FAir A;
+	if (!Unreal()) return A;
+	A.SunElevation = CVarSunElevation.GetValueOnGameThread();
+	A.Sun = CVarSun.GetValueOnGameThread();
+	A.Sky = CVarSky.GetValueOnGameThread();
+	A.Fog = CVarFog.GetValueOnGameThread();
+	A.Exposure = CVarExposure.GetValueOnGameThread();
+	A.SunColour = FMath::Lerp(FLinearColor::White, FLinearColor(1.f, 0.72f, 0.42f), CVarSunWarmth.GetValueOnGameThread());
+	A.Haze = CVarHaze.GetValueOnGameThread();
+	A.Mist = CVarMist.GetValueOnGameThread();
+	A.bShafts = true;
+	return A;
+}
+
+static FAutoConsoleCommand GAshLightCommand(
+	TEXT("Ash.Light"), TEXT("Ash.Light [classic|unreal|option]: show or set the look of light and air for this session"),
+	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A) {
+		if (A.Num() > 0) GForced = A[0] == TEXT("classic") ? 0 : A[0] == TEXT("unreal") ? 1 : -1;
+		AshLook::Refresh();
+	}));
+
+// Ash.Speed <seconds> [name]: the average frame over that time (tests).
+static FAutoConsoleCommand GAshSpeedCommand(
+	TEXT("Ash.Speed"), TEXT("Ash.Speed <seconds> [name]: log the average frame and graphics time over that long"),
+	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A) {
+		const double Until = FPlatformTime::Seconds() + (A.Num() > 0 ? FCString::Atod(*A[0]) : 3.0);
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
+			[Until, From = FPlatformTime::Seconds(), Name = A.Num() > 1 ? A[1] : FString(), Frames = 0, Gpu = 0.0](float) mutable {
+				++Frames;
+				Gpu += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles());
+				const double Now = FPlatformTime::Seconds();
+				if (Now < Until) return true;
+				UE_LOG(LogAshLook, Display, TEXT("Speed %s: %.1f frames a second, graphics %.1f ms"), *Name, Frames / (Now - From), Gpu / Frames);
+				return false;
+			}));
+	}));

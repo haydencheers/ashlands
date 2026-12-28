@@ -18,13 +18,16 @@
 #include "AshInventory.h"
 #include "AshListWindow.h"
 #include "AshMagic.h"
+#include "AshMap.h"
 #include "AshMessages.h"
 #include "AshOptions.h"
+#include "AshQuests.h"
 #include "AshReference.h"
 #include "AshSave.h"
 #include "AshScripts.h"
 #include "AshServices.h"
 #include "AshSky.h"
+#include "AshUnits.h"
 
 #include "Containers/Ticker.h"
 #include "Engine/Engine.h"
@@ -349,6 +352,41 @@ private:
 		if (Head == TEXT("rank")) return N(Dl->FactionRank(Rest));
 		if (Head == TEXT("faction-reputation")) return N(Dl->Factions.reputation(S8(Rest)));
 
+		// Quest targets: what the compass and the map show (looked at twice a second, so wait for these).
+		if (UAshMapSubsystem* Map = Sub<UAshMapSubsystem>())
+		{
+			const FAshQuestMark& M = Map->QuestMark();
+			const FAshQuestSpot* Spot = M.Spots.FindByPredicate([&](const FAshQuestSpot& S) { return S.Id.Equals(Rest, ESearchCase::IgnoreCase); });
+			if (Head == TEXT("marked-quest")) return Yes(M.IsSet() ? M.QuestId : FString(TEXT("none")));
+			if (Head == TEXT("markers")) return N(M.Spots.Num());
+			if (Head == TEXT("marker")) return N(Spot ? 1 : 0);
+			if (Head == TEXT("marker-area")) return Spot ? N(Spot->Radius) : No(TEXT("no marker for ") + Rest);
+			if (Head == TEXT("objective")) return Yes(M.Objective);
+			if (Head == TEXT("marker-x")) return Spot && Spot->bHere ? N(Spot->At.X) : No(TEXT("no marker here for ") + Rest);
+			if (Head == TEXT("marker-from"))  // cm over the ground between the marker for someone and where they (or "at" another) stand
+			{
+				FString Who = Rest, Where = Rest;
+				Rest.Split(TEXT(" at "), &Who, &Where);
+				Spot = M.Spots.FindByPredicate([&](const FAshQuestSpot& S) { return S.Id.Equals(Who, ESearchCase::IgnoreCase); });
+				const UAshReferenceComponent* R = Ref(Where);
+				if (!Spot || !Spot->bHere || !R) return No(TEXT("no marker for ") + Who + TEXT(", or nothing to compare it with"));
+				return N(FVector::Dist2D(R->GetOwner()->GetActorLocation(), FVector(Spot->At.X, -Spot->At.Y, 0) * AshConvert::DefaultUnitScale));
+			}
+			if (Head == TEXT("map-open")) return N(Map->IsOpen() ? 1 : 0);
+			if (Head == TEXT("map-quests")) return N(Map->MapQuests());
+			if (Head == TEXT("map-chosen")) return Yes(Map->MapChosen());
+			if (Head == TEXT("map-x") || Head == TEXT("map-y"))  // the map point seen at a part (0-1) of the open map
+			{
+				TArray<FString> A;
+				Rest.ParseIntoArrayWS(A);
+				FVector2D Ground;
+				if (A.Num() != 2 || !Map->ScreenPoint(FVector2D(FCString::Atod(*A[0]), FCString::Atod(*A[1])), Ground)) return No(TEXT("no ground there, or no map open"));
+				return N(Head == TEXT("map-x") ? Ground.X : Ground.Y);
+			}
+		}
+		if (Head == TEXT("quest-finished")) { UAshQuestSubsystem* Q = Sub<UAshQuestSubsystem>(); return N(Q && Q->Finished().Contains(Low) ? 1 : 0); }
+		if (Head == TEXT("noted")) return N(State->Flags.Contains(Low) ? 1 : 0);  // a key kept for a quest target
+
 		// The body: "health" is the player's, "health <id>" someone else's.
 		for (const TCHAR* Stat : {TEXT("health"), TEXT("magicka"), TEXT("fatigue")})
 		{
@@ -671,6 +709,7 @@ private:
 		if (S.Verb == TEXT("do")) return Command(Fill(Rest)) ? EStep::Done : Bad(TEXT("a console command"), TEXT("the game does not know: ") + Rest);
 		if (S.Verb == TEXT("run"))  // run [@id] <script line>
 		{
+			Rest = Fill(Rest);
 			UAshScriptSubsystem* Sc = Sub<UAshScriptSubsystem>();
 			ash::script::RefHandle Self{1};
 			if (Rest.StartsWith(TEXT("@")))
@@ -682,7 +721,7 @@ private:
 				Self = {Sc->HandleFor(R)};
 				Rest = Line;
 			}
-			return Sc->GetVm()->runFragment(S8(Fill(Rest)), Self) == ash::script::RunStatus::Ok ? EStep::Done : Bad(TEXT("the script line runs: ") + Rest, TEXT("it failed"));
+			return Sc->GetVm()->runFragment(S8(Rest), Self) == ash::script::RunStatus::Ok ? EStep::Done : Bad(TEXT("the script line runs: ") + Rest, TEXT("it failed"));
 		}
 		if (S.Verb == TEXT("let") || S.Verb == TEXT("calc"))
 		{

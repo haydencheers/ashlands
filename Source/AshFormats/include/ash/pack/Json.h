@@ -21,7 +21,8 @@ struct ASH_API Json {
     const Json& operator[](std::string_view key) const;
     const Json& at(size_t i) const;
     bool isNull() const { return type == Type::Null; }
-    static bool parse(std::string_view s, Json& out);  // false if it is not whole, valid JSON
+    // False if it is not whole, valid JSON; stoppedAt then says how far it got.
+    static bool parse(std::string_view s, Json& out, size_t* stoppedAt = nullptr);
 };
 ASH_API std::string jsonString(std::string_view s);  // quoted and escaped
 

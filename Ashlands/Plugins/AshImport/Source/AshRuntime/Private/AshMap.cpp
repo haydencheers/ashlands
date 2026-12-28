@@ -8,9 +8,6 @@
 #include "AshOptions.h"
 #include "AshGamepad.h"
 #include "AshCharacter.h"
-#include "AshDialogue.h"
-#include "AshJournalWindow.h"
-#include "AshInventory.h"
 #include "AshReference.h"
 #include "AshScripts.h"
 #include "AshUnits.h"
@@ -26,8 +23,6 @@
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/ConfigCacheIni.h"
-#include "Misc/FileHelper.h"
-#include "Misc/Paths.h"
 #include "UObject/UObjectIterator.h"
 #include "Rendering/DrawElements.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
@@ -35,7 +30,6 @@
 #include "TextureResource.h"
 #include "Widgets/SLeafWidget.h"
 #include "ash/esm/WorldDatabase.h"
-#include "ash/quest/Targets.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshMap, Log, All);
 
@@ -48,7 +42,7 @@ constexpr float kCompassRange = 3.f * kMapCell;  // how far a known place shows 
 constexpr float kHintRange = 1.25f * kMapCell;   // how far an unknown one does (I)
 const FLinearColor kInk(0.93f, 0.86f, 0.68f);
 const FLinearColor kQuest(0.35f, 0.75f, 1.f);
-constexpr float kSearchRadius = 0.8f * kMapCell;  // how wide an area to search is drawn (I)
+const FLinearColor kOtherQuest(0.78f, 0.78f, 0.76f);  // quests not followed
 
 // A town's districts share the part of their names before the comma.
 FString TownName(const FString& Cell)
@@ -104,9 +98,8 @@ public:
 	TArray<float> Sensed;  // bearings of what a Detect spell finds
 	struct FEnemy { float Bearing = 0.f, Size = 0.f; };
 	TArray<FEnemy> Enemies;
-	bool bQuest = false;
 	FString Objective;  // the marked quest and what to do
-	FMark Quest;
+	TArray<float> Quest;  // bearings of its targets
 
 	void Construct(const FArguments&) { SetVisibility(EVisibility::HitTestInvisible); }
 	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(800, 600); }
@@ -151,9 +144,9 @@ public:
 			if (bKnown && Off < 8.f && (!Ahead || M.Distance < Ahead->Distance)) Ahead = &M;
 		}
 		if (Ahead) DrawLabel(Out, Layer + 4, G, {Mid, Y + 30}, Ahead->Name, 11, kInk);
-		if (bQuest)
+		for (const float Bearing : Quest)
 		{
-			const float Turn = FMath::FindDeltaAngleDegrees(Heading, Quest.Bearing);
+			const float Turn = FMath::FindDeltaAngleDegrees(Heading, Bearing);
 			const double At = Mid + FMath::Clamp(Turn, -kSpan, kSpan) / kSpan * Width * 0.5;
 			DrawBox(Out, Layer + 4, G, {At, Y - 11}, {12, 12}, FLinearColor(0, 0, 0, 0.8f), PI / 4);
 			DrawBox(Out, Layer + 5, G, {At, Y - 11}, {8, 8}, kQuest, PI / 4);
@@ -177,10 +170,19 @@ public:
 	TArray<TPair<FVector2D, FString>> Marks;  // in map pixels
 	FVector2D Player = FVector2D::ZeroVector;
 	float PlayerHeading = 0.f;
-	bool bQuest = false, bQuestArea = false;
-	FVector2D Quest = FVector2D::ZeroVector;
-	float QuestRadius = 0.f;  // map pixels
-	FString QuestLabel;
+	struct FDot
+	{
+		FVector2D At = FVector2D::ZeroVector;
+		float Radius = 0.f;  // map pixels; 0 for a point
+		FString Label;
+		bool bActive = false;
+	};
+	TArray<FDot> Dots;  // the quests' targets, the active quest's last
+	struct FRow { FString Quest, Title; bool bActive = false, bPlaced = false; };
+	TArray<FRow> Rows;  // the quests to choose from
+	int32 Chosen = 0, FirstRow = 0;
+	DECLARE_DELEGATE_OneParam(FOnPick, const FString&);
+	FOnPick OnPick;
 	FSimpleDelegate OnClose;
 	const FSlateBrush* Local = nullptr;  // the surroundings from above, north up
 	bool bLocal = false;
@@ -194,50 +196,189 @@ public:
 	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(800, 600); }
 	virtual bool SupportsKeyboardFocus() const override { return true; }
 
+	// Zooming keeps one point of the ground where it is on the screen: the one under the cursor, or the middle.
+	double WantDistance = 420.0;
+	FVector2D HoldScreen = FVector2D::ZeroVector, HoldPoint = FVector2D::ZeroVector;
+	double HoldHeight = 0.0;
+
+	// The map point at height Z that is seen at a place on the screen. False above the horizon.
+	bool PointAt(FVector2D Size, FVector2D Screen, double Z, FVector2D& Out) const
+	{
+		const double F = Size.Y * 1.2, U = (Screen.X - Size.X * 0.5) / F, V = (Size.Y * 0.5 - Screen.Y) / F;
+		const double Cp = FMath::Cos(FMath::DegreesToRadians(Pitch)), Sp = FMath::Sin(FMath::DegreesToRadians(Pitch));
+		const double Under = Sp - V * Cp;
+		if (Under < 0.01) return false;
+		const double Ry = (Z * Cp - V * (Distance - Z * Sp)) / Under, Rx = U * (Distance - Ry * Cp - Z * Sp);
+		const double C = FMath::Cos(FMath::DegreesToRadians(Yaw)), S = FMath::Sin(FMath::DegreesToRadians(Yaw));
+		Out = Centre + FVector2D(Rx * C - Ry * S, Rx * S + Ry * C);
+		return true;
+	}
+	// The ground seen there: down the line of sight until it goes below the land.
+	bool GroundAt(FVector2D Size, FVector2D Screen, FVector2D& Point, double& Z) const
+	{
+		constexpr double kTop = 160.0;  // above the highest peak
+		constexpr int32 kSteps = 80;
+		const FSurface Land(*this);
+		for (int32 I = 0; I <= kSteps; ++I)
+		{
+			Z = kTop * (kSteps - I) / kSteps;
+			if (!PointAt(Size, Screen, Z, Point)) return false;
+			if (Land.At(Point) < Z) continue;
+			double Low = Z, High = Z + kTop / kSteps;
+			for (int32 J = 0; J < 8; ++J)
+			{
+				Z = (Low + High) * 0.5;
+				PointAt(Size, Screen, Z, Point);
+				(Land.At(Point) < Z ? High : Low) = Z;
+			}
+			return true;
+		}
+		Z = 0.0;
+		return PointAt(Size, Screen, Z, Point);
+	}
+	void Hold(FVector2D Size, FVector2D Screen)
+	{
+		HoldScreen = Screen;
+		if (GroundAt(Size, Screen, HoldPoint, HoldHeight)) return;
+		HoldScreen = Size * 0.5;
+		GroundAt(Size, HoldScreen, HoldPoint, HoldHeight);
+	}
+	void SetDistance(FVector2D Size, double To)
+	{
+		Distance = FMath::Clamp(To, 50.0, 3200.0);
+		if (FVector2D Now; PointAt(Size, HoldScreen, HoldHeight, Now)) MoveCentre(HoldPoint - Now);
+	}
+	void MoveCentre(FVector2D By)
+	{
+		Centre.X = FMath::Clamp(Centre.X + By.X, 0.0, double(MapSize.X));
+		Centre.Y = FMath::Clamp(Centre.Y + By.Y, 0.0, double(MapSize.Y));
+	}
+	void Wheel(FVector2D Size, FVector2D Screen, float Notches)
+	{
+		Hold(Size, Screen);
+		WantDistance = FMath::Clamp(WantDistance * FMath::Pow(0.8, double(Notches)), 50.0, 3200.0);
+	}
+
 	virtual void Tick(const FGeometry& G, const double, const float Delta) override
 	{
+		const FVector2D Size = G.GetLocalSize();
 		const FVector2D Move = AshPad::LeftStick(), Turn = AshPad::RightStick();
 		const float Zoom = AshPad::Triggers();
-		if (FMath::Abs(Zoom) > 0.1f) Distance = FMath::Clamp(Distance * FMath::Pow(0.3, double(Zoom * Delta)), 50.0, 3200.0);
+		if (!Move.IsNearlyZero() || !Turn.IsNearlyZero()) WantDistance = Distance;  // moving ends a zoom under way
+		if (FMath::Abs(Zoom) > 0.1f)
+		{
+			Hold(Size, Size * 0.5);
+			SetDistance(Size, Distance * FMath::Pow(0.3, double(Zoom * Delta)));
+			WantDistance = Distance;
+		}
+		else if (Distance != WantDistance)  // glide to where the wheel asked for
+		{
+			const double Left = WantDistance / Distance;
+			SetDistance(Size, FMath::Abs(Left - 1.0) < 0.002 ? WantDistance : Distance * FMath::Pow(Left, 1.0 - FMath::Exp(-14.0 * Delta)));
+		}
 		Yaw = FMath::UnwindDegrees(Yaw + float(Turn.X) * 90.f * Delta);
 		Pitch = FMath::Clamp(Pitch + float(Turn.Y) * 60.f * Delta, 25.f, 89.f);
 		const double C = FMath::Cos(FMath::DegreesToRadians(Yaw)), Sn = FMath::Sin(FMath::DegreesToRadians(Yaw));
 		const double Rx = Move.X * Distance * 0.8 * Delta, Ry = -Move.Y * Distance * 0.8 * Delta;
-		Centre.X = FMath::Clamp(Centre.X + Rx * C - Ry * Sn, 0.0, double(MapSize.X));
-		Centre.Y = FMath::Clamp(Centre.Y + Rx * Sn + Ry * C, 0.0, double(MapSize.Y));
+		MoveCentre(FVector2D(Rx * C - Ry * Sn, Rx * Sn + Ry * C));
 	}
 
-	virtual FReply OnKeyDown(const FGeometry&, const FKeyEvent& Key) override
+	virtual FReply OnKeyDown(const FGeometry& G, const FKeyEvent& Event) override
 	{
-		if (Key.GetKey() == EKeys::Escape || Key.GetKey() == EKeys::N || Key.GetKey() == EKeys::Gamepad_FaceButton_Right) OnClose.ExecuteIfBound();
-		else if (Key.GetKey() == EKeys::L || Key.GetKey() == EKeys::E) bLocal = !bLocal;  // X arrives as E
+		const FKey Key = Event.GetKey();
+		if (Key == EKeys::Escape || Key == EKeys::N || Key == EKeys::Gamepad_FaceButton_Right) OnClose.ExecuteIfBound();
+		else if (Key == EKeys::L || Key == EKeys::E || Key == EKeys::Gamepad_FaceButton_Left) bLocal = !bLocal;  // (the pad sends its X as E)
+		else if (Key == EKeys::Up || Key == EKeys::Gamepad_DPad_Up) Choose(Chosen - 1, G.GetLocalSize());
+		else if (Key == EKeys::Down || Key == EKeys::Gamepad_DPad_Down) Choose(Chosen + 1, G.GetLocalSize());
+		else if ((Key == EKeys::Enter || Key == EKeys::Gamepad_FaceButton_Bottom) && Rows.IsValidIndex(Chosen)) Pick(Chosen);
 		return FReply::Handled();
 	}
-	virtual FReply OnMouseWheel(const FGeometry&, const FPointerEvent& E) override
+	virtual FReply OnMouseWheel(const FGeometry& G, const FPointerEvent& E) override
 	{
-		Distance = FMath::Clamp(Distance * (E.GetWheelDelta() > 0 ? 0.8 : 1.25), 50.0, 3200.0);
+		const FVector2D At = G.AbsoluteToLocal(E.GetScreenSpacePosition()), Size = G.GetLocalSize();
+		if (OnList(At, Size)) FirstRow = FMath::Clamp(FirstRow - FMath::Sign(E.GetWheelDelta()) * 2, 0, FMath::Max(0, Rows.Num() - RowsShown(Size)));
+		else if (!bLocal) Wheel(Size, At, E.GetWheelDelta());
 		return FReply::Handled();
 	}
-	virtual FReply OnMouseButtonDown(const FGeometry&, const FPointerEvent&) override { return FReply::Handled().CaptureMouse(SharedThis(this)); }
+	virtual FReply OnMouseButtonDown(const FGeometry& G, const FPointerEvent& E) override
+	{
+		const FVector2D At = G.AbsoluteToLocal(E.GetScreenSpacePosition());
+		if (!OnList(At, G.GetLocalSize())) return FReply::Handled().CaptureMouse(SharedThis(this));
+		if (const int32 I = RowAt(At, G.GetLocalSize()); I != INDEX_NONE && E.GetEffectingButton() == EKeys::LeftMouseButton) Pick(I);
+		return FReply::Handled();
+	}
 	virtual FReply OnMouseButtonUp(const FGeometry&, const FPointerEvent&) override { return FReply::Handled().ReleaseMouseCapture(); }
+
+	// ---- The list of quests, on the left ----
+	static constexpr double kListX = 16, kListY = 48, kListWide = 330, kListHead = 28, kRowHigh = 24;
+	int32 RowsShown(FVector2D Size) const { return FMath::Clamp(int32((Size.Y - kListY - kListHead - 60) / kRowHigh), 1, FMath::Max(1, Rows.Num())); }
+	bool OnList(FVector2D At, FVector2D Size) const
+	{
+		return Rows.Num() && At.X >= kListX && At.X < kListX + kListWide && At.Y >= kListY && At.Y < kListY + kListHead + RowsShown(Size) * kRowHigh;
+	}
+	int32 RowAt(FVector2D At, FVector2D Size) const
+	{
+		const int32 I = FirstRow + FMath::FloorToInt32((At.Y - kListY - kListHead) / kRowHigh);
+		return OnList(At, Size) && At.Y >= kListY + kListHead && Rows.IsValidIndex(I) ? I : INDEX_NONE;
+	}
+	void Choose(int32 I, FVector2D Size)
+	{
+		Chosen = FMath::Clamp(I, 0, FMath::Max(0, Rows.Num() - 1));
+		FirstRow = FMath::Clamp(FirstRow, FMath::Max(0, Chosen - RowsShown(Size) + 1), Chosen);
+	}
+	void Pick(int32 I)
+	{
+		Chosen = I;
+		const FString Quest = Rows[I].Quest;  // the rows are made anew
+		OnPick.ExecuteIfBound(Quest);
+	}
+	void PaintList(FSlateWindowElementList& Out, int32 Layer, const FGeometry& G) const
+	{
+		if (Rows.IsEmpty()) return;
+		const FVector2D Size = G.GetLocalSize();
+		const int32 Shown = RowsShown(Size);
+		const auto Box = [&](double Y, double High, FLinearColor C) { DrawBox(Out, Layer, G, {kListX + kListWide * 0.5, Y + High * 0.5}, {kListWide, High}, C); };
+		const auto Write = [&](double X, double Y, const FString& Text, int32 Points, FLinearColor C)
+		{
+			FSlateDrawElement::MakeText(Out, Layer + 2, G.ToPaintGeometry(FVector2f(float(kListWide), float(kRowHigh)), FSlateLayoutTransform(FVector2f(float(X), float(Y)))), Text,
+				FCoreStyle::GetDefaultFontStyle("Regular", Points), ESlateDrawEffect::None, C);
+		};
+		Box(kListY, kListHead + Shown * kRowHigh, FLinearColor(0.01f, 0.01f, 0.01f, 0.72f));
+		Write(kListX + 8, kListY + 5, Rows.Num() > Shown ? FString::Printf(TEXT("Quests  %d-%d of %d"), FirstRow + 1, FMath::Min(FirstRow + Shown, Rows.Num()), Rows.Num()) : FString(TEXT("Quests")), 11, kInk * 0.8f);
+		const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Regular", 11);
+		const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+		for (int32 I = 0; I < Shown && Rows.IsValidIndex(FirstRow + I); ++I)
+		{
+			const FRow& Row = Rows[FirstRow + I];
+			const double Y = kListY + kListHead + I * kRowHigh;
+			if (FirstRow + I == Chosen) Box(Y, kRowHigh, FLinearColor(1.f, 1.f, 1.f, 0.10f));
+			// Blue: shown by the compass. White: has a place to go. Grey: none is known.
+			const FLinearColor C = Row.bActive ? kQuest : Row.bPlaced ? FLinearColor(0.92f, 0.92f, 0.9f) : FLinearColor(0.5f, 0.5f, 0.48f);
+			DrawBox(Out, Layer + 1, G, {kListX + 14, Y + kRowHigh * 0.5}, {7, 7}, C, PI / 4);
+			FString Title = Row.Title;
+			while (Title.Len() > 4 && Measure->Measure(Title, Font).X > kListWide - 36) Title = Title.LeftChop(4).TrimEnd() + TEXT("...");
+			Write(kListX + 26, Y + 3, Title, 11, C);
+		}
+	}
+
 	virtual FReply OnMouseMove(const FGeometry& G, const FPointerEvent& E) override
 	{
 		if (!HasMouseCapture()) return FReply::Handled();
 		const FVector2D Delta = E.GetCursorDelta() / G.Scale;
 		if (E.IsMouseButtonDown(EKeys::RightMouseButton))
 		{
+			WantDistance = Distance;
 			Yaw = FMath::UnwindDegrees(Yaw - float(Delta.X) * 0.35f);
 			Pitch = FMath::Clamp(Pitch + float(Delta.Y) * 0.3f, 25.f, 89.f);
 		}
 		else
 		{
 			// Drag the ground with the cursor.
+			WantDistance = Distance;
 			const double PerUnit = Distance / Focal(G);
 			const double Rx = -Delta.X * PerUnit, Ry = -Delta.Y * PerUnit / FMath::Sin(FMath::DegreesToRadians(Pitch));
 			const double C = FMath::Cos(FMath::DegreesToRadians(Yaw)), S = FMath::Sin(FMath::DegreesToRadians(Yaw));
-			Centre += FVector2D(Rx * C - Ry * S, Rx * S + Ry * C);
-			Centre.X = FMath::Clamp(Centre.X, 0.0, double(MapSize.X));
-			Centre.Y = FMath::Clamp(Centre.Y, 0.0, double(MapSize.Y));
+			MoveCentre(FVector2D(Rx * C - Ry * S, Rx * S + Ry * C));
 		}
 		return FReply::Handled();
 	}
@@ -249,6 +390,41 @@ public:
 		if (!Relief || X < 0 || Y < 0 || X >= MapSize.X || Y >= MapSize.Y) return 0.0;
 		return FMath::Max(0.f, (*Relief)[Y * MapSize.X + X]) * kRise;
 	}
+
+	// The land as it is drawn: a grid of every Step'th pixel, coarser from afar. The step only doubles or halves, and
+	// before it does the points about to go have already sunk into the coarser grid, so zooming never makes the hills jump.
+	struct FSurface
+	{
+		const SAshMapWindow& M;
+		int32 Step = 1;
+		double Blend = 0.0;  // 0 this grid, 1 the next coarser one
+		explicit FSurface(const SAshMapWindow& InM) : M(InM)
+		{
+			const double Level = FMath::Log2(FMath::Max(1.0, 2.0 * M.Reach() / 360.0));
+			const int32 Up = FMath::CeilToInt32(Level);
+			Step = 1 << Up;
+			Blend = Up ? FMath::SmoothStep(0.5, 1.0, Level - (Up - 1)) : 0.0;
+		}
+		double Vertex(int32 I, int32 J) const
+		{
+			const double Fine = M.Rise(I * Step, J * Step);
+			const int32 Oi = I & 1, Oj = J & 1;
+			if (Blend <= 0.0 || !(Oi || Oj)) return Fine;
+			// Midway along an edge of the coarser grid, or along the diagonal its triangles share.
+			const double Coarse = 0.5 * (M.Rise((I + Oi) * Step, (J - Oj) * Step) + M.Rise((I - Oi) * Step, (J + Oj) * Step));
+			return FMath::Lerp(Fine, Coarse, Blend);
+		}
+		double At(FVector2D P) const
+		{
+			const double X = P.X / Step, Y = P.Y / Step;
+			const int32 I = FMath::FloorToInt32(X), J = FMath::FloorToInt32(Y);
+			const double U = X - I, V = Y - J, B = Vertex(I + 1, J), C = Vertex(I, J + 1);
+			if (U + V <= 1.0) { const double A = Vertex(I, J); return A + (B - A) * U + (C - A) * V; }
+			const double D = Vertex(I + 1, J + 1);
+			return D + (C - D) * (1.0 - U) + (B - D) * (1.0 - V);
+		}
+	};
+	double Reach() const { return Distance * 2.6; }
 
 	virtual int32 OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRect&, FSlateWindowElementList& Out, int32 Layer,
 		const FWidgetStyle&, bool) const override
@@ -266,7 +442,8 @@ public:
 			const TArray<FVector2D> Arrow{Mid + Ahead * 14.0, Mid - Ahead * 8.0 + Right * 8.0, Mid - Ahead * 3.0, Mid - Ahead * 8.0 - Right * 8.0, Mid + Ahead * 14.0};
 			FSlateDrawElement::MakeLines(Out, Layer + 2, G.ToPaintGeometry(), Arrow, ESlateDrawEffect::None, FLinearColor(1.f, 0.85f, 0.2f), true, 3.f);
 			FSlateDrawElement::MakeText(Out, Layer + 2, G.ToPaintGeometry(FVector2D(400, 24), FSlateLayoutTransform(FVector2D(16, 12))), FString(TEXT("Surroundings   (L or X: world map)")), FCoreStyle::GetDefaultFontStyle("Regular", 14), ESlateDrawEffect::None, FLinearColor(0.9f, 0.85f, 0.7f));
-			return Layer + 2;
+			PaintList(Out, Layer + 3, G);
+			return Layer + 6;
 		}
 		const double F = Focal(G);
 		const double C = FMath::Cos(FMath::DegreesToRadians(Yaw)), S = FMath::Sin(FMath::DegreesToRadians(Yaw));
@@ -281,15 +458,16 @@ public:
 			Screen = FVector2D(Size.X * 0.5 + F * Rx / Depth, Size.Y * 0.5 - F * (Z * Cp - Ry * Sp) / Depth);
 			return true;
 		};
-		auto Ground = [&](FVector2D P, FVector2D& Screen) { return Project(P, Rise(FMath::RoundToInt32(P.X), FMath::RoundToInt32(P.Y)), Screen); };
+		const FSurface Land(*this);
+		auto Ground = [&](FVector2D P, FVector2D& Screen) { return Project(P, Land.At(P), Screen); };
 
 		DrawBox(Out, Layer, G, Size * 0.5, Size, FLinearColor(0.020f, 0.055f, 0.085f));
 
 		// The land: a grid over what can be seen, finer when close, drawn from the far side to the near one.
 		if (Map)
 		{
-			const double Reach = Distance * 2.6;
-			const int32 Step = FMath::Max(1, FMath::CeilToInt32(2.0 * Reach / 300.0));
+			const double Reach = this->Reach();
+			const int32 Step = Land.Step;
 			const int32 X0 = FMath::Max(0, FMath::FloorToInt32((Centre.X - Reach) / Step)), X1 = FMath::Min((MapSize.X - 1) / Step, FMath::CeilToInt32((Centre.X + Reach) / Step));
 			const int32 Y0 = FMath::Max(0, FMath::FloorToInt32((Centre.Y - Reach) / Step)), Y1 = FMath::Min((MapSize.Y - 1) / Step, FMath::CeilToInt32((Centre.Y + Reach) / Step));
 			const int32 Nx = X1 - X0 + 1, Ny = Y1 - Y0 + 1;
@@ -305,7 +483,7 @@ public:
 					{
 						const int32 Px = (X0 + I) * Step, Py = (Y0 + J) * Step;
 						FVector2D At = FVector2D::ZeroVector;
-						Seen.Add(Project(FVector2D(Px, Py), Rise(Px, Py), At) ? 1 : 0);
+						Seen.Add(Project(FVector2D(Px, Py), Land.Vertex(X0 + I, Y0 + J), At) ? 1 : 0);
 						Verts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Xf, FVector2f(At),
 							FVector2f((Px + 0.5f) / MapSize.X, (Py + 0.5f) / MapSize.Y), FColor::White));
 					}
@@ -337,25 +515,33 @@ public:
 			DrawBox(Out, Layer + 3, G, P, {6, 6}, FLinearColor(0.95f, 0.72f, 0.2f), PI / 4);
 			DrawLabel(Out, Layer + 4, G, P + FVector2D(0, -14), Name, 11, kInk);
 		}
-		if (FVector2D Q; bQuest && Ground(Quest, Q))
+		TArray<FVector2D> Written;  // several targets behind one door: their names go below each other
+		for (const FDot& Dot : Dots)
 		{
-			if (bQuestArea)
+			FVector2D Q;
+			if (!Ground(Dot.At, Q)) continue;
+			const FLinearColor Shade = Dot.bActive ? kQuest : kOtherQuest;
+			if (Dot.Radius > 0.f)
 			{
 				TArray<FVector2f> Ring;
 				for (int32 I = 0; I <= 48; ++I)
 				{
 					const float A = I * 2.f * PI / 48;
 					FVector2D P;
-					if (Ground(Quest + FVector2D(FMath::Cos(A), FMath::Sin(A)) * QuestRadius, P)) Ring.Add(FVector2f(P));
+					if (Ground(Dot.At + FVector2D(FMath::Cos(A), FMath::Sin(A)) * Dot.Radius, P)) Ring.Add(FVector2f(P));
 				}
-				FSlateDrawElement::MakeLines(Out, Layer + 5, G.ToPaintGeometry(), Ring, ESlateDrawEffect::None, kQuest, true, 2.5f);
+				FSlateDrawElement::MakeLines(Out, Layer + 5, G.ToPaintGeometry(), Ring, ESlateDrawEffect::None, Shade, true, Dot.bActive ? 2.5f : 1.2f);
 			}
 			else
 			{
-				DrawBox(Out, Layer + 5, G, Q, {14, 14}, FLinearColor(0.f, 0.02f, 0.05f), PI / 4);
-				DrawBox(Out, Layer + 6, G, Q, {9, 9}, kQuest, PI / 4);
+				const double Side = Dot.bActive ? 9 : 7;
+				DrawBox(Out, Layer + 5, G, Q, {Side + 5, Side + 5}, FLinearColor(0.f, 0.02f, 0.05f), PI / 4);
+				DrawBox(Out, Layer + 6, G, Q, {Side, Side}, Shade, PI / 4);
 			}
-			DrawLabel(Out, Layer + 7, G, Q + FVector2D(0, 18), QuestLabel, 11, kQuest);
+			FVector2D Name = Q + FVector2D(0, 18);
+			while (Written.ContainsByPredicate([&](const FVector2D& W) { return FMath::Abs(W.X - Name.X) < 110 && FMath::Abs(W.Y - Name.Y) < 14; })) Name.Y += 14;
+			Written.Add(Name);
+			DrawLabel(Out, Layer + 7, G, Name, Dot.Label, Dot.bActive ? 11 : 9, Shade);
 		}
 		// The player: a stroke pointing the way they face.
 		const FVector2D Ahead(FMath::Sin(FMath::DegreesToRadians(PlayerHeading)), -FMath::Cos(FMath::DegreesToRadians(PlayerHeading)));
@@ -365,8 +551,10 @@ public:
 			DrawBox(Out, Layer + 6, G, P, {10, 10}, FLinearColor(0.85f, 0.08f, 0.05f), PI / 4);
 			DrawBox(Out, Layer + 6, G, P + Dir * 10, {14, 4}, FLinearColor(0.85f, 0.08f, 0.05f), FMath::Atan2(float(Dir.Y), float(Dir.X)));
 		}
-		DrawLabel(Out, Layer + 8, G, {Size.X * 0.5, Size.Y - 24}, TEXT("Drag to move, right drag to turn and tilt, wheel to zoom, N or Escape to close"), 11, kInk * 0.8f);
-		return Layer + 10;
+		if (!AshPad::Active())  // the pad overlay has its own line there
+			DrawLabel(Out, Layer + 8, G, {Size.X * 0.5, Size.Y - 24}, TEXT("Drag to move, right drag to turn and tilt, wheel to zoom, click a quest to follow it, L for the surroundings, N or Escape to close"), 11, kInk * 0.8f);
+		PaintList(Out, Layer + 10, G);
+		return Layer + 13;
 	}
 };
 
@@ -543,7 +731,12 @@ void UAshMapSubsystem::Tick(float DeltaTime)
 
 	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	const UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
-	if (SinceCheck == 0.f) UpdateQuest(!bOutside && Sc ? Sc->CurrentCellName().ToLower() : FString(), Here);
+	if (SinceCheck == 0.f)
+	{
+		QuestCell = !bOutside && Sc ? Sc->CurrentCellName().ToLower() : FString();
+		QuestHere = Here;
+		UpdateQuest();
+	}
 	// North is +Y in the original's space, which is -Y here; yaw runs clockwise from east.
 	const float Heading = float(FRotator::ClampAxis(PC->GetControlRotation().Yaw + 90.f));
 	const bool bShow = !IsOpen() && !(Sc && Sc->IsMenuMode()) && !(Ch && !Ch->Controls.bMapMenu && !Ch->Controls.bViewSwitch);
@@ -596,15 +789,16 @@ void UAshMapSubsystem::Tick(float DeltaTime)
 			Compass->Enemies.Add({float(FRotator::ClampAxis(FMath::RadiansToDegrees(FMath::Atan2(To.X, -To.Y)))),
 				float(FMath::GetMappedRangeValueClamped(FVector2D(400.0, 4000.0), FVector2D(16.0, 5.0), To.Size()))});
 		}
-	Compass->bQuest = bShow && Current.bValid;
-	Compass->Objective = Compass->bQuest ? Current.Objective : FString();
-	if (Compass->bQuest)
-	{
-		const FVector2D To = Current.At - Here;
-		// Inside the area to search there is no one way to point.
-		if (Current.bArea && To.Size() < kSearchRadius) Compass->bQuest = false;
-		Compass->Quest = {float(FRotator::ClampAxis(FMath::RadiansToDegrees(FMath::Atan2(To.X, To.Y)))), float(To.Size()), Current.Label};
-	}
+	Compass->Objective = bShow ? Current.Objective : FString();
+	Compass->Quest.Reset();
+	if (bShow)
+		for (const FAshQuestSpot& S : Current.Spots)
+		{
+			const FVector2D To = S.At - Here;
+			// Inside the area to search there is no one way to point.
+			if (!S.bHere || (S.bAreaHere && To.Size() < S.Radius)) continue;
+			Compass->Quest.Add(float(FRotator::ClampAxis(FMath::RadiansToDegrees(FMath::Atan2(To.X, To.Y)))));
+		}
 	Compass->Invalidate(EInvalidateWidgetReason::Paint);
 }
 
@@ -628,7 +822,6 @@ void UAshMapSubsystem::Toggle()
 	if (Ch && !Ch->Controls.bMapMenu) return;  // not yet given
 	BuildTexture();
 	if (!Brush.IsValid()) return;
-	auto Pixel = [this](FVector2D At) { return FVector2D((At.X / kMapCell - MinCell.X) * kPixels, (MaxCell.Y + 1 - At.Y / kMapCell) * kPixels); };
 	Window = SNew(SAshMapWindow);
 	Window->Map = Brush.Get();
 	Window->Relief = &Relief;
@@ -640,20 +833,15 @@ void UAshMapSubsystem::Toggle()
 	Window->Player = Pixel(bOutside ? FVector2D(L.X / AshConvert::DefaultUnitScale, -L.Y / AshConvert::DefaultUnitScale) : LastOutside);
 	Window->PlayerHeading = float(FRotator::ClampAxis(PC->GetControlRotation().Yaw + 90.f));
 	Window->Centre = Window->Player;
-	if (Current.bValid && Current.bHasOutside)
-	{
-		Window->bQuest = true;
-		Window->bQuestArea = Current.bArea;
-		Window->Quest = Pixel(Current.Outside);
-		Window->QuestRadius = kSearchRadius / kMapCell * kPixels;
-		Window->QuestLabel = Current.Label;
-	}
+	UpdateQuest();
+	FillQuests();
+	Window->OnPick = SAshMapWindow::FOnPick::CreateUObject(this, &UAshMapSubsystem::PickQuest);
 	CaptureLocal(Pawn);
 	Window->Local = LocalBrush.Get();
 	Window->bLocal = !bOutside;  // indoors the surroundings are the useful view
 	Window->OnClose = FSimpleDelegate::CreateUObject(this, &UAshMapSubsystem::Close);
 	GEngine->GameViewport->AddViewportWidgetContent(Window.ToSharedRef(), 75);
-	AshPad::Menu(Window.ToSharedRef(), 75, TEXT("Left stick: move    Right stick: turn    LT / RT: zoom    X: surroundings or world    B: close"));
+	AshPad::Menu(Window.ToSharedRef(), 75, TEXT("Left stick: move    Right stick: turn and tilt    LT / RT: zoom    D-pad, A: quest    X: surroundings or world    B: close"));
 	PC->SetShowMouseCursor(true);
 	FInputModeUIOnly Mode;
 	Mode.SetWidgetToFocus(Window);
@@ -665,9 +853,77 @@ void UAshMapSubsystem::Toggle()
 void UAshMapSubsystem::SetView(float Distance, float Yaw, float Pitch)
 {
 	if (!Window.IsValid()) return;
-	Window->Distance = FMath::Clamp(Distance, 50.f, 3200.f);
+	Window->Distance = Window->WantDistance = FMath::Clamp(Distance, 50.f, 3200.f);
 	Window->Yaw = Yaw;
 	Window->Pitch = FMath::Clamp(Pitch, 25.f, 89.f);
+}
+
+FVector2D UAshMapSubsystem::Pixel(const FVector2D& At) const
+{
+	return FVector2D((At.X / kMapCell - MinCell.X) * kPixels, (MaxCell.Y + 1 - At.Y / kMapCell) * kPixels);
+}
+
+bool UAshMapSubsystem::ScreenPoint(FVector2D Part, FVector2D& Out) const
+{
+	double Z = 0.0;
+	const FVector2D Size(1600, 900);
+	return Window.IsValid() && Window->GroundAt(Size, Size * Part, Out, Z);
+}
+
+void UAshMapSubsystem::Zoom(FVector2D Part, float Notches)
+{
+	const FVector2D Size(1600, 900);
+	if (!Window.IsValid()) return;
+	Window->Wheel(Size, Size * Part, Notches);
+	Window->SetDistance(Size, Window->WantDistance);
+}
+
+int32 UAshMapSubsystem::MapQuests() const { return Window.IsValid() ? Window->Rows.Num() : 0; }
+FString UAshMapSubsystem::MapChosen() const { return Window.IsValid() && Window->Rows.IsValidIndex(Window->Chosen) ? Window->Rows[Window->Chosen].Quest : FString(); }
+
+void UAshMapSubsystem::FillQuests()
+{
+	UAshQuestSubsystem* Quests = GetGameInstance()->GetSubsystem<UAshQuestSubsystem>();
+	if (!Window.IsValid() || !Quests) return;
+	const FString Was = MapChosen();
+	Window->Dots.Reset();
+	Window->Rows.Reset();
+	const auto Add = [this](const FAshQuestMark& M)
+	{
+		const bool bActive = Current.IsSet() && M.QuestId == Current.QuestId;
+		bool bPlaced = false;
+		for (const FAshQuestSpot& S : M.Spots)
+		{
+			bPlaced = true;
+			if (S.bOutside) Window->Dots.Add({Pixel(S.Outside), S.Radius / kMapCell * kPixels, S.Label, bActive});
+		}
+		// IDs that share a title are one quest in the list, as in the journal: the newest stands for them.
+		if (SAshMapWindow::FRow* Row = Window->Rows.FindByPredicate([&](const SAshMapWindow::FRow& R) { return R.Title == M.Quest; }))
+		{
+			Row->bActive |= bActive;
+			Row->bPlaced |= bPlaced;
+		}
+		else Window->Rows.Add({M.QuestId, M.Quest, bActive, bPlaced});
+	};
+	if (QuestMarkers())
+	{
+		// A finished quest is listed only while it is the one shown.
+		if (Current.IsSet() && Current.bFinished) Add(Current);
+		for (const FAshQuestMark& M : Quests->Open(QuestCell, QuestHere, LastOutside)) Add(M);
+	}
+	Window->Dots.StableSort([](const SAshMapWindow::FDot& A, const SAshMapWindow::FDot& B) { return !A.bActive && B.bActive; });
+	int32 At = Window->Rows.IndexOfByPredicate([&](const SAshMapWindow::FRow& R) { return Was.IsEmpty() ? R.bActive : R.Quest == Was; });
+	Window->Chosen = FMath::Max(0, At);
+	UE_LOG(LogAshMap, Display, TEXT("Map: %d quests, %d targets"), Window->Rows.Num(), Window->Dots.Num());
+}
+
+void UAshMapSubsystem::PickQuest(const FString& Quest)
+{
+	UAshQuestSubsystem* Quests = GetGameInstance()->GetSubsystem<UAshQuestSubsystem>();
+	if (!Quests) return;
+	Quests->Follow(Quests->Followed() == Quest ? FString() : Quest);  // again: back to the newest
+	UpdateQuest();
+	FillQuests();
 }
 
 void UAshMapSubsystem::ToggleLocal()
@@ -728,6 +984,11 @@ static FAutoConsoleCommandWithWorldAndArgs GAshMapCmd(TEXT("Ash.Map"), TEXT("Ash
 		else M->Toggle();
 	}));
 
+static FAutoConsoleCommandWithWorldAndArgs GAshMapZoomCmd(TEXT("Ash.MapZoom"), TEXT("Ash.MapZoom <x> <y> <notches>: turn the wheel with the cursor at that part (0-1) of the open map (tests)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) {
+		if (UAshMapSubsystem* M = UAshMapSubsystem::Get(W); M && A.Num() == 3) M->Zoom(FVector2D(FCString::Atod(*A[0]), FCString::Atod(*A[1])), FCString::Atof(*A[2]));
+	}));
+
 // ---- Quest markers ------------------------------------------------------------------------------------------
 
 bool UAshMapSubsystem::QuestMarkers() const
@@ -745,171 +1006,15 @@ void UAshMapSubsystem::SetQuestMarkers(bool bOn)
 	SinceCheck = 1.f;
 }
 
-namespace
+void UAshMapSubsystem::UpdateQuest()
 {
-// The first person the text calls by name (a name only one NPC has) whom the player has yet to speak to.
-std::string NamedPerson(const ash::esm::WorldDatabase& Db, const ash::quest::Targets& Targets, const FString& Text, const TSet<FString>& Met)
-{
-	static TMap<FString, TArray<std::string>> Found;  // text -> the people in it, in order of mention
-	TArray<std::string>* Had = Found.Find(Text);
-	if (!Had)
-	{
-		TMap<FString, TPair<int32, std::string>> Names;  // name -> how many have it, one of them
-		for (const auto& [Key, B] : Db.baseObjects())
-			if (B.type == ash::esm::BaseType::Npc && B.name.size() >= 4)
-			{
-				auto& N = Names.FindOrAdd(FString(UTF8_TO_TCHAR(B.name.c_str())));
-				++N.Key;
-				N.Value = B.id;
-			}
-		TArray<TPair<int32, std::string>> Mentioned;
-		for (const auto& [Name, N] : Names)
-		{
-			if (N.Key != 1) continue;
-			const int32 At = Text.Find(Name, ESearchCase::CaseSensitive);
-			if (At == INDEX_NONE) continue;
-			const int32 End = At + Name.Len();
-			if ((At > 0 && FChar::IsAlpha(Text[At - 1])) || (End < Text.Len() && FChar::IsAlpha(Text[End]))) continue;
-			if (Targets.locate(N.Value)) Mentioned.Emplace(At, N.Value);
-		}
-		Mentioned.Sort([](const auto& A, const auto& B) { return A.Key < B.Key; });
-		Had = &Found.Add(Text);
-		for (const auto& M : Mentioned) Had->Add(M.Value);
-	}
-	for (const std::string& Id : *Had)
-		if (!Met.Contains(FString(UTF8_TO_TCHAR(Id.c_str())).ToLower())) return Id;
-	return {};
-}
-}
-
-// The newest journal entry's quest that has somewhere to go.
-void UAshMapSubsystem::UpdateQuest(const FString& Cell, const FVector2D& Here)
-{
-	const FString Was = Current.bValid ? Current.Quest + Current.Label : FString();
+	const FString Was = Current.QuestId + Current.Labels();
 	Current = FAshQuestMark();
-	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
-	UAshDialogueSubsystem* Dl = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>();
-	UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
-	const ash::esm::WorldDatabase* D = MapDb(GetGameInstance());
-	if (!QuestMarkers() || !Sc || !Dl || !D || !Sc->DialogueData() || Dl->JournalEntries.IsEmpty()) return;
-	if (!Targets.IsValid())
-	{
-		Targets = MakeShared<ash::quest::Targets>();
-		Targets->build(*D, *Sc->DialogueData());
-		FString Text;
-		if (FFileHelper::LoadFileToString(Text, *(FPaths::ProjectContentDir() / TEXT("Ashlands/Data/quest-markers.txt"))))
-			UE_LOG(LogAshMap, Display, TEXT("Quest markers: %d corrections"), Targets->addOverrides(TCHAR_TO_UTF8(*Text)));
-	}
-	const auto Have = [Inv](const std::string& Id) { return Inv && Inv->PlayerInventory().count(Id) > 0; };
-
-	TArray<FString> Order;
-	TSet<FString> Met;  // IDs of people already spoken to (keys end "#id")
-	for (const FString& Key : Dl->TalkedTo)
-	{
-		int32 At = INDEX_NONE;
-		if (Key.FindLastChar(TEXT('#'), At)) Met.Add(Key.Mid(At + 1).ToLower());
-	}
-	if (const FString Followed = Dl->FollowedQuest(); !Followed.IsEmpty()) Order.Add(Followed);
-	const auto TitleOf = [Sc](const FString& Id)
-	{
-		const ash::dialogue::Topic* T = Sc->DialogueData()->find(TCHAR_TO_UTF8(*Id));
-		const ash::dialogue::Response* N = T ? T->questNameEntry() : nullptr;
-		return SAshJournalWindow::QuestTitle(N ? FString(UTF8_TO_TCHAR(N->text.c_str())) : FString(), T ? FString(UTF8_TO_TCHAR(T->id.c_str())) : Id);
-	};
-	if (!Order.IsEmpty())
-	{
-		const FString Heading = TitleOf(Order[0]);
-		for (int32 J = Dl->JournalEntries.Num() - 1; J >= 0; --J)
-			if (TitleOf(Dl->JournalEntries[J].Quest) == Heading) { Order[0] = Dl->JournalEntries[J].Quest.ToLower(); break; }
-	}
-	const TSet<FString> Ours = Dl->OverlayFinished();
-	bool bOnlyFollowed = false;
-	if (!Order.IsEmpty())
-		if (const int32* Stage = Sc->Journal.Find(Order[0]))
-		{
-			const ash::dialogue::Topic* T = Sc->DialogueData()->find(TCHAR_TO_UTF8(*Order[0]));
-			const ash::dialogue::Response* E = T ? T->journalEntry(*Stage) : nullptr;
-			bOnlyFollowed = !(E && E->questFinished) && !Ours.Contains(Order[0]);
-		}
-	if (!bOnlyFollowed)
-		for (int32 I = Dl->JournalEntries.Num() - 1; I >= 0; --I) Order.Add(Dl->JournalEntries[I].Quest.ToLower());
-	TSet<FString> Seen;
-	for (int32 I = 0; I < Order.Num() && !Current.bValid; ++I)
-	{
-		const FString Quest = Order[I];
-		if (Seen.Contains(Quest)) continue;
-		Seen.Add(Quest);
-		const int32* Stage = Sc->Journal.Find(Quest);
-		if (!Stage) continue;
-		const std::string Id = TCHAR_TO_UTF8(*Quest);
-		Current.QuestId = Quest;
-		const ash::dialogue::Topic* Topic = Sc->DialogueData()->find(Id);
-		if (const ash::dialogue::Response* E = Topic ? Topic->journalEntry(*Stage) : nullptr; (E && E->questFinished) || Ours.Contains(Quest)) continue;
-		const UAshCombatSubsystem* Fights = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
-		ash::quest::Target T = Targets->next(Id, *Stage, Have,
-			[Fights](const std::string& Who) { return Fights && Fights->DeadCount(UTF8_TO_TCHAR(Who.c_str())) > 0; });
-		// No later step to work from (Caius's Blades, say): the person the newest entry names.
-		if (T.kind == ash::quest::TargetKind::None)
-			for (int32 J = Dl->JournalEntries.Num() - 1; J >= 0; --J)
-				if (Dl->JournalEntries[J].Quest.Equals(Quest, ESearchCase::IgnoreCase))
-				{
-					if (const std::string Named = NamedPerson(*D, *Targets, Dl->JournalEntries[J].Text, Met); !Named.empty())
-						T = {ash::quest::TargetKind::Actor, Named};
-					break;
-				}
-		if (T.kind == ash::quest::TargetKind::None) continue;
-		const ash::dialogue::Response* N = Topic ? Topic->questNameEntry() : nullptr;
-		Current.Quest = SAshJournalWindow::QuestTitle(N ? FString(UTF8_TO_TCHAR(N->text.c_str())) : FString(), Topic ? FString(UTF8_TO_TCHAR(Topic->id.c_str())) : Quest);
-
-		if (T.kind == ash::quest::TargetKind::Area)
-		{
-			const FString Name = UTF8_TO_TCHAR(T.id.c_str());
-			const FAshMapPlace* P = Places.FindByPredicate([&](const FAshMapPlace& A) { return A.Name.Equals(Name, ESearchCase::IgnoreCase); });
-			if (!P) continue;
-			Current.bValid = Current.bArea = Current.bHasOutside = true;
-			Current.At = Current.Outside = P->At;
-			Current.Label = TEXT("Ask around in ") + P->Name;
-			// Indoors the area is outdoors: point at the way out.
-			if (!Cell.IsEmpty())
-			{
-				const ash::quest::Place Out{std::string(), {float(P->At.X), float(P->At.Y), 0.f}};
-				if (const auto Step = Targets->route(TCHAR_TO_UTF8(*Cell), Out)) { Current.At = FVector2D(Step->pos[0], Step->pos[1]); Current.bArea = false; }
-				else Current.bValid = false;
-			}
-			continue;
-		}
-
-		const ash::esm::BaseObject* B = D->findBase(T.id);
-		Current.Label = B && !B->name.empty() ? FString(UTF8_TO_TCHAR(B->name.c_str())) : FString(UTF8_TO_TCHAR(T.id.c_str()));
-		std::optional<ash::quest::Place> Place = Targets->locate(T.id);
-		// Someone here may have walked: follow the live actor.
-		const UWorld* W = GetGameInstance()->GetWorld();
-		const FName BaseId(UTF8_TO_TCHAR(T.id.c_str()));
-		bool bLive = false;
-		for (TObjectIterator<UAshReferenceComponent> It; It && !bLive; ++It)
-			if (It->GetWorld() == W && It->BaseId == BaseId && !It->IsDisabled() && It->GetOwner())
-			{
-				const FVector L = It->GetOwner()->GetActorLocation();
-				Current.At = FVector2D(L.X / AshConvert::DefaultUnitScale, -L.Y / AshConvert::DefaultUnitScale);
-				bLive = Current.bValid = true;
-			}
-		if (!Place) continue;
-		const std::string From = TCHAR_TO_UTF8(*Cell);
-		if (!bLive)
-			if (const auto Step = Targets->route(From, *Place))
-			{
-				Current.At = FVector2D(Step->pos[0], Step->pos[1]);
-				Current.bValid = true;
-			}
-		if (const auto Out = Targets->route(std::string(), *Place))
-		{
-			Current.Outside = FVector2D(Out->pos[0], Out->pos[1]);
-			Current.bHasOutside = true;
-		}
-	}
-	if (Current.bValid)
-		Current.Objective = Current.Quest + (Current.Label.StartsWith(TEXT("Ask ")) ? TEXT(" - ") : TEXT(" - find ")) + Current.Label;
-	if (Current.bValid && Current.Quest + Current.Label != Was)
-		UE_LOG(LogAshMap, Display, TEXT("Quest marker: %s -> %s at %.0f,%.0f%s"), *Current.Quest, *Current.Label, Current.At.X, Current.At.Y,
-			Current.bArea ? TEXT(" (area)") : TEXT(""));
+	UAshQuestSubsystem* Quests = GetGameInstance()->GetSubsystem<UAshQuestSubsystem>();
+	if (!Quests) return;
+	if (QuestMarkers()) Current = Quests->Active(QuestCell, QuestHere, LastOutside);
+	else Quests->Finished();  // what the player does counts all the same
+	if (Current.Spots.Num() && Current.QuestId + Current.Labels() != Was)
+		UE_LOG(LogAshMap, Display, TEXT("Quest marker: %s -> %s at %.0f,%.0f%s"), *Current.Quest, *Current.Labels(), Current.Spots[0].At.X, Current.Spots[0].At.Y,
+			Current.Spots[0].Radius > 0.f ? TEXT(" (area)") : TEXT(""));
 }

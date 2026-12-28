@@ -61,7 +61,7 @@ Tests are in `Source/AshFormats/tests` unless stated. Commits are the main ones,
 | Magic, alchemy, enchanting | Data (effects, costs), Own | spec/rules.md §8; `test_magic.cpp`, `test_alchemy.cpp`, `test_making.cpp` | `9ebcdb1`, `ff54a18`, `fc096cb`, `40428eb` | **Automatic spell cost:** see §3.1. Alchemy and enchanting numbers are not in the spec |
 | Werewolves and vampires | Data (scripts, records), Own | docs/audit-2026-12.md notes | `017edc8` | Beast figures are "our own estimate". No spec section |
 | Path finding | Data (path grids), Own | spec/esm.md §4.17, spec/rules.md §9; `test_nav.cpp` | `cc84aec`, `d3dc714` | None major |
-| Quest markers and completion | Data, Own | `ash/quest/Targets.h`; `test_quest.cpp`; scenario `egg-poachers-marker` | `db34461`, `fbb7b9e`, `79ad39d` | No spec section |
+| Quest targets, markers and completion | Data, Own; Public (UESP) for six entries, §3.2 | docs/quest-targets.md; `test_quest.cpp`, `test_quest_file.cpp`, `questcheck`; cases in `quest-targets.txt` | `db34461`, `fbb7b9e`, `79ad39d`, `97bd7b9` | Few quests checked in the running game |
 | Map, interface, controller | Own | docs/review-notes.md | `fc48fdb`, `e5cc18b` | Few tests |
 | Saves | Own | `AshSave.cpp` | `2bc6b2d` | No spec section and no format test |
 
@@ -90,6 +90,21 @@ knowledge. They were not checked against any page or any other implementation.
 By contrast, some rules clearly differ from what the settings suggest: the to-hit roll is gone altogether. Since
 28 December (`6b70e42`) swing cost, fatigue recovery and fall damage follow the game's settings by name; how those settings
 combine is inferred from their names and marked (I) in the spec where it is not certain.
+
+### 3.2 Quest targets settled with a guide (28 December)
+
+Six entries of `quest-targets.json` say more than the game's own data settles. For these UESP, a fan wiki, was used, for facts only
+(which place or person is meant), read through search summaries. No page address was recorded. Each fact was then checked against the
+data, and none of its text was taken.
+
+| Journal entry | Fact taken |
+|---|---|
+| `FG_FindPudai` 10 | Roughly where the mine lies (an area is marked) |
+| `A1_V_VivecInformants` 1 | That the book is sold in the city |
+| `MG_VampireCure` 10 | That a city is where to ask |
+| `MS_VampireCure` 10 | Where the name can be asked about |
+| `DA_Malacath` 10 | Which shrine is meant |
+| `IC29_Crusher` 15 | The place |
 
 ## 4. Exposure to OpenMW
 
@@ -152,7 +167,7 @@ from training was allowed on purpose (decisions.md, D-06).
 
 ## 5. What the record does not show
 
-- **No public page is cited as having been read.** PLAN.md asks for each source and its licence to be recorded. The main
+- **No public page is cited as having been read**, §3.2 apart. PLAN.md asks for each source and its licence to be recorded. The main
   session log up to 27 December has no web search or page fetch. spec/dialogue.md credits UESP and Construction Set
   documentation, but no page or date is given. Helper agents' own logs were not opened for these notes, so look-ups by
   them cannot be ruled out. "Public" in §3 should be read as "from memory" unless shown otherwise.

@@ -46,7 +46,7 @@ pace: real                      # only for what waits on voices, which cannot be
 | `go <cell>`, `travelled` | Moves to a place; waits for a door, journey or load to end. |
 
 Queries are listed in `FRunner::Query`: `item`, `gold`, `journal`, `health <id>`, `price <row>`, `bounty`, `lock`,
-`door-open`, `cell`, `hours`, `count` ("how many?"), `note <row>`, `status`, `dark` and so on. A query that has no answer fails.
+`door-open`, `cell`, `hours`, `count` ("how many?"), `note <row>`, `status`, `dark`, `markers`, `marker <id>`, `quest-finished <id>` and so on. A query that has no answer fails.
 
 **Rules for a case.** The expected value comes from the game's data, `spec/` or `docs/decisions.md`, with the source in a
 comment, never from what the game does now. Prove a new case can fail: break what it checks, see it fail, put it back.
@@ -60,7 +60,7 @@ G: format test. C: game case. S: scenario. **Gap** marks the most valuable thing
 |---|---|---|---|
 | New game to the street | C `new-game-to-the-street`, `opening-holds-the-player` | Choosing another race, class or sign; walking it on foot | Voices, look |
 | Saving and loading | C `save-keeps-the-game`, `save-keeps-doors-open`, `places-remember` | **Gap:** scripts' variables, effects under way, containers, factions, a save outdoors; an old save's format | |
-| Quests | C `guild-rat-hunt`; S `blades-errand-completion`, `egg-poachers-marker`, `telvanni-agents-marker`; G `quest_*` | **Gap:** the main quest and every other line | Whether markers help |
+| Quests | C `guild-rat-hunt`, `quest-targets.txt`; S `blades-errand-completion`, `egg-poachers-marker`, `telvanni-agents-marker`; G `quest_*` | **Gap:** the main quest and every other line | Whether markers help |
 | Dialogue | G `dialogue_*`, `session_*`; C through quests and arrest | Persuasion in the game, rumours | Wording, faces |
 | Fighting | G `combat_*`; C `player-kills-mudcrab`, `player-is-killed-and-returns` | **Gap:** bows, blocking, armour in a real blow, fleeing, followers | Feel, animation |
 | Magic | G `magic_*`; C `magic.txt` | **Gap:** most effects, target spells, scrolls, enchanted items, powers | Look |
@@ -87,6 +87,7 @@ These look for faults nobody has reported yet. Their counts are leads to look in
 | Sweep | Finds | Caveat |
 |---|---|---|
 | `sweep quests` | Journal steps with no quest marker | The game can still fall back to a person named in the entry. |
+| `questcheck check` | Quest target files ([quest-targets.md](quest-targets.md)): IDs, places, routes, ends, entries not covered | By hand for now: `questcheck check <Data Files> Ashlands/Content/Ashlands/Data/quest-targets.json only=<prefixes>`. |
 | `sweep links` | Highlighted words in a speaker's line that the speaker has no reply for | Judges only fixed traits. The data is full of these, so the question is whether we highlight them when we should not (D39). |
 | `sweep-cells` | Interiors with meshes that fail to load; people with no floor under them | Judged at recorded positions; creatures are left out. |
 

@@ -208,8 +208,8 @@ are not tested.
 
 The map (N) is now a tilted relief: drag to move, right drag to turn and tilt, wheel to zoom from a few hills to the
 whole island. Blue marks show where the newest quest goes next; where the original expects you to ask around, it is a
-circle. Markers are worked out from your game files, with corrections in
-`Ashlands/Content/Ashlands/Data/quest-markers.txt`. The pause menu turns them off.
+circle. The targets are in `Ashlands/Content/Ashlands/Data/quest-targets.json` (docs/quest-targets.md). The pause menu
+turns the markers off.
 
 Sharn gra-Muzgob's errand also played by script: the skull from Andrano Ancestral Tomb, the "Errand" topic, the
 notes back to Caius. In Arkngthand the bandit attacks, you can hit back, and the doors work both ways.

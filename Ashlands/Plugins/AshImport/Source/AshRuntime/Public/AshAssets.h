@@ -169,6 +169,8 @@ private:
 	UPROPERTY() TMap<FString, FAshRuntimeMesh> Meshes;                    // by virtual path
 	UPROPERTY() TObjectPtr<UMaterial> MasterOpaque;
 	UPROPERTY() TObjectPtr<UMaterial> MasterMasked;
+	UPROPERTY() TObjectPtr<UMaterial> MasterFoliage;
+	bool bPlant = false;  // the mesh being built is one of the plants (meshes/f)
 	UPROPERTY() TObjectPtr<UMaterial> MasterTranslucent;
 	UPROPERTY() TObjectPtr<UMaterial> MasterTerrain;
 	UPROPERTY() TObjectPtr<UTexture2DArray> LandArray;

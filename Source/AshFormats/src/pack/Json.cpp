@@ -96,13 +96,15 @@ const Json& Json::operator[](std::string_view key) const {
 }
 const Json& Json::at(size_t i) const { return i < items.size() ? items[i] : kNull; }
 
-bool Json::parse(std::string_view s, Json& out) {
+bool Json::parse(std::string_view s, Json& out, size_t* stoppedAt) {
     out = {};
     Reader r{s};
     if (s.substr(0, 3) == "\xEF\xBB\xBF") r.i = 3;
-    if (!r.value(out, 0)) return false;
-    r.space();
-    return r.i == s.size();
+    bool ok = r.value(out, 0);
+    if (ok) r.space();
+    ok = ok && r.i == s.size();
+    if (stoppedAt) *stoppedAt = r.i;
+    return ok;
 }
 
 std::string jsonString(std::string_view s) {

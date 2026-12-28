@@ -131,8 +131,14 @@ void BuildMesh(FBuilder& B, EKind Kind)
 	{
 		UMaterialExpression* VCAlpha = B.Lerp(B.Const(1.f), VC, VCAmount, 0, OutA, 0);
 		UMaterialExpression* A = B.Bin<UMaterialExpressionMultiply>(B.Bin<UMaterialExpressionMultiply>(Tex, Alpha, OutA, 0), VCAlpha);
-		if (Kind == EKind::Masked)
+		if (Kind == EKind::Masked || Kind == EKind::Foliage)
 		{
+			if (Kind == EKind::Foliage)
+			{
+				// Leaves: light on one side shows through on the other.
+				B.M->SetShadingModel(MSM_TwoSidedFoliage);
+				D->SubsurfaceColor.Connect(0, B.Bin<UMaterialExpressionMultiply>(Tex, B.Scalar(TEXT("Through"), 0.5f), OutRGB, 0));
+			}
 			B.M->BlendMode = BLEND_Masked;
 			B.M->OpacityMaskClipValue = 0.5f;
 			// ClipValue moves the cut-off without overriding the material's own (dynamic instances built at runtime cannot
@@ -146,6 +152,8 @@ void BuildMesh(FBuilder& B, EKind Kind)
 			// which renders sky-lit sails and banners as flat blue.
 			B.M->TranslucencyLightingMode = TLM_SurfacePerPixelLighting;
 			D->Opacity.Connect(0, A);
+			// The engine lets a clear surface shine all the same: without this the empty parts of a picture show as pale squares.
+			D->Specular.Connect(0, B.Bin<UMaterialExpressionMultiply>(B.Const(0.25f), A));
 		}
 		B.M->TwoSided = true;  // alpha-tested foliage and decals are thin, single-layer geometry
 	}

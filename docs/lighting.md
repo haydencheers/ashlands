@@ -5,7 +5,7 @@ Two looks, chosen in the options ("Light and air") and kept apart from art packs
 | | Classic | Unreal |
 |---|---|---|
 | Light that bounces | none: the sky lights all shade alike | Lumen, traced on the graphics card |
-| Shadows | the sun and moon | also every lamp (MegaLights); sun by virtual shadow maps |
+| Shadows | the sun and moon | also every lamp (MegaLights); sun by plain shadow maps, not virtual ones (D102) |
 | Sun | up to 65 degrees | up to 40 degrees, warmer |
 | Air | height fog | also haze, low mist, and beams of light in both |
 | Rooms | mostly the even light of the cell | mostly the lamps; a little of the even light |

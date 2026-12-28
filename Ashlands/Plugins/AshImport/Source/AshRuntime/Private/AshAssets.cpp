@@ -425,7 +425,7 @@ void UAshAssetSubsystem::AppendBlaze(FMeshDescription& Into, const ash::nif::Par
 	Attr.GetPolygonGroupMaterialSlotNames()[Group] = Slot;
 	// As far as its particles would rise and spread before they have shrunk away.
 	const float Size = P.size * kUnitScale, Rise = P.speed * P.life * kUnitScale;
-	const float Radius = Size * 0.8f + Rise * FMath::Tan(FMath::Min(P.tiltSpread, 0.6f)) * 0.3f + FMath::Max(P.box[0], P.box[1]) * 0.5f * kUnitScale;
+	const float Radius = Size * 0.95f + Rise * FMath::Tan(FMath::Min(P.tiltSpread, 0.6f)) * 0.3f + FMath::Max(P.box[0], P.box[1]) * 0.5f * kUnitScale;
 	const float Height = Rise * 0.6f + Size * 1.3f;
 	const FVector3f Foot = AshConvert::Position3f(P.emitter.translation[0], P.emitter.translation[1], P.emitter.translation[2], kUnitScale) - FVector3f(0, 0, Size * 0.55f);
 	FVertexID Corners[8];

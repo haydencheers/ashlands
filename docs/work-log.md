@@ -165,3 +165,20 @@ The first entries were written the same morning, some hours after the work, from
 - **Sources:** the particle settings in the player's models, `spec/nif.md`; what the numbers mean is worked out from their names and by eye.
 - **Checked:** a test over all models; pictures of a camp fire by day and dusk, chimney smoke, and from under water. **Not checked:** the original beside it.
 - **Found:** Balmora at night (D19) and turning in rain (D83) measured smooth; both stay open for the owner to try.
+
+### Movement, fire with depth, the slowdown, and who does what next
+- **What:** people move less stiffly (D88); flames with depth, embers and softer smoke, with an option for the original's (D73); the log says what the
+  game was doing when it runs slowly outdoors (D19, D83); the program that writes our own materials is now called `AshMaterials`, as its old name looked
+  like a converter; grass and clutter go to the art project; more enemies and townspeople become a plugin, specified in `docs/plugin-lively-world.md`
+  and begun in a session of its own.
+- **Why:** the owner asked for each: movement, "it looks 2D" about the fire, the slowdown at Gnaar Mok, "I didnt think we wanted to do any AOT conversion",
+  grass with the art, and enemies "as its own plugin". The form of the plugin and of its manifest is our proposal.
+- **Sources:** general knowledge of blending movement, of reaching with two bones, and of drawing gas by looking through it in steps. No other code.
+- **Checked:** `people.txt`; pictures of a guard fighting and of fires by day and night; frame times with new and old fire (56.5 and 57.3 a second, before the shadows changed; about 90 after).
+  **Not checked:** the original's fire beside ours; feet on slopes and conversations by eye; the slowdown was not brought about.
+
+### Safer shadows, and shine that follows roughness
+- **What:** plain shadow maps instead of virtual ones in the unreal light (D102); art packs' surfaces lose most of their shine where rough.
+- **Why:** the graphics driver hung in the virtual ones. The shine was measured by the art project: it made dry things grey in deep shade; the rule is theirs.
+- **Sources:** the engine's own warning and logs, Windows' event log. **Decided by:** us; the owner was told.
+- **Checked:** both kinds of shadow side by side in two towns. **Not checked:** that the hang is gone; interiors by eye; the shine on packs (the art project will).

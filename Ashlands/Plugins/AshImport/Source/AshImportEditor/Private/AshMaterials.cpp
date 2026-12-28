@@ -27,6 +27,7 @@
 #include "Materials/MaterialExpressionSubtract.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTime.h"
+#include "Materials/MaterialExpressionEyeAdaptationInverse.h"
 #include "Materials/MaterialExpressionPixelDepth.h"
 #include "Materials/MaterialExpressionSceneDepth.h"
 #include "Materials/MaterialExpressionTextureObject.h"
@@ -242,6 +243,13 @@ UMaterialExpressionCustom* Hlsl(FBuilder& B, const TCHAR* Code, ECustomMaterialO
 	return C;
 }
 
+// Wet and polished things shine, dry ones hardly do: a rough surface with a full share of sky light looks grey in deep
+// shade (measured by the art project, 28 Dec). 0.1 for the rough end is a judgement (I).
+UMaterialExpression* PackShine(FBuilder& B, UMaterialExpression* Orm)
+{
+	return Hlsl(B, TEXT("return lerp(0.4, 0.1, smoothstep(0.35, 0.75, Orm.g));"), CMOT_Float1, {{TEXT("Orm"), Orm}});
+}
+
 // Art pack surfaces (docs/packs-and-mods.md "Files"): the mesh masters with a normal map (glTF: green up) and an
 // occlusion, roughness, metallic map. Everything an original material sets still applies.
 void BuildPackSurface(FBuilder& B, EKind Kind, UTexture* Linear)
@@ -257,7 +265,7 @@ void BuildPackSurface(FBuilder& B, EKind Kind, UTexture* Linear)
 	D->AmbientOcclusion.Connect(OutR, Orm);
 	D->Roughness.Connect(2, Orm);
 	D->Metallic.Connect(3, Orm);
-	D->Specular.Connect(0, B.Const(0.4f));
+	D->Specular.Connect(0, PackShine(B, Orm));
 }
 
 // The ground with art packs. As BuildTerrain, but each tile takes the pack's texture where it has one: LandIndex holds
@@ -340,7 +348,7 @@ return Base / Sum;)"), CMOT_Float3, {{TEXT("TC"), TC}, {TEXT("BlendWidth"), B.Sc
 	D->AmbientOcclusion.Connect(0, Part(2, true, false, false));
 	D->Roughness.Connect(0, Part(2, false, true, false));
 	D->Metallic.Connect(0, Part(2, false, false, true));
-	D->Specular.Connect(0, B.Const(0.3f));
+	D->Specular.Connect(0, PackShine(B, Part(2, true, true, true)));
 }
 
 // Water (docs/importer.md "Water", remaster presentation, I): the engine's single-layer water. The surface only
@@ -469,7 +477,8 @@ void BuildParticles(FBuilder& B, bool bAdds)
 void BuildBlaze(FBuilder& B, UTexture* Noise)
 {
 	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
-	B.M->BlendMode = BLEND_Additive;
+	B.M->BlendMode = BLEND_AlphaComposite;  // a flame hides a little of what is behind it: that is what tells near from far
+	B.M->bDisableDepthTest = true;  // the far side may lie in the wall behind; the code below stops at what is solid
 	B.M->SetShadingModel(MSM_Unlit);
 	B.M->TwoSided = true;
 	auto Coord = [&B](int32 I) { auto* T = B.New<UMaterialExpressionTextureCoordinate>(); T->CoordinateIndex = I; return T; };
@@ -485,7 +494,7 @@ void BuildBlaze(FBuilder& B, UTexture* Noise)
 	auto* Air = B.New<UMaterialExpressionTextureObject>();
 	Air->Texture = Noise;
 	Air->SamplerType = SAMPLERTYPE_LinearColor;
-	D->EmissiveColor.Connect(0, Hlsl(B, TEXT(
+	UMaterialExpression* Fire = Hlsl(B, TEXT(
 		"if (Parameters.TwoSidedSign > 0) return 0;\n"
 		"float R = max(Size.x, 0.1), H = max(Size.y, 0.1);\n"
 		"float3 V = Parameters.CameraVector;\n"                    // from the far side towards the eye
@@ -500,32 +509,63 @@ void BuildBlaze(FBuilder& B, UTexture* Noise)
 		"float Za = -Off.z * Zi, Zb = (H * 1.1 - Off.z) * Zi;\n"
 		"T0 = max(max(T0, min(Za, Zb)), Hidden); T1 = min(min(T1, max(Za, Zb)), Far - 2);\n"
 		"if (T1 <= T0) return 0;\n"
-		"const int N = 20;\n"
+		"const int N = 28;\n"
 		"float Step = (T1 - T0) / N;\n"
 		"float T = T0 + Step * InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);\n"
 		"float3 Foot = Seat - Off;\n"
 		"float3 Own = frac(Foot * float3(0.0031, 0.0047, 0.0039));\n"
 		"float Rush = Time * Speed / R;\n"
-		"float3 Sum = 0; float D = 0;\n"
+		"int Count = R > 8 ? 6 : R > 4 ? 3 : 1;\n"
+		"float3 Tongue[6]; float2 Bend[6];\n"
+		"for (int K = 0; K < Count; ++K)\n"
+		"{\n"
+		"	float Turn = K * 2.4 + Own.x * 6.28, Beat = Time * (1.7 + 0.37 * K) + K * 5.1 + Own.y * 40;\n"
+		"	float Out = K == 0 ? 0.1 : 0.42 + 0.2 * frac(K * 0.618);\n"
+		"	float Tall = K == 0 ? 0.94 : 0.42 + 0.3 * frac(K * 0.382) + 0.13 * sin(Beat) + 0.09 * sin(Beat * 2.3 + 1);\n"
+		"	Tongue[K] = float3(cos(Turn) * Out * R * (Count > 1), sin(Turn) * Out * R * (Count > 1), max(0.2, Tall) * H);\n"
+		"	Bend[K] = R * 0.42 * float2(sin(Beat * 0.83) + 0.5 * sin(Beat * 1.9), cos(Beat * 0.71) + 0.5 * cos(Beat * 2.2));\n"
+		"}\n"
+		"float3 Sum = 0; float Through = 1;\n"
 		"for (int I = 0; I < N; ++I, T += Step)\n"
 		"{\n"
 		"	float3 P = Off + V * T;\n"
-		"	float Up = P.z / H;\n"
-		"	float2 Lean = Texture3DSampleLevel(Air, AirSampler, float3(Own.xy, Own.z + Time * 0.23 - Up * 0.25), 0).rg - 0.5;\n"
-		"	float2 X = P.xy + Lean * R * 1.5 * Up * Up;\n"
-		"	float3 At = float3(X, P.z * 0.55) / (R * 3.4) + Own;\n"
-		"	float3 Big = Texture3DSampleLevel(Air, AirSampler, At - float3(0, 0, Rush * 0.16), 0).rgb;\n"
-		"	float Fine = Texture3DSampleLevel(Air, AirSampler, At * 2.3 + (Big - 0.5) * 0.35 - float3(0, 0, Rush * 0.42), 0).b;\n"
-		"	float Wide = R * 0.8 * smoothstep(-0.06, 0.16, Up) * pow(saturate(1.04 - Up), 0.62);\n"
-		"	float In = 1 - length(X) / max(Wide, 0.01);\n"
-		"	float Hot = saturate(In * 1.5 + (Big.r - 0.5) * (0.9 + 2.2 * Up) + (Fine - 0.5) * (1.0 + 2.0 * Up) - Up * 0.4);\n"
-		"	float3 C = lerp(float3(0.75, 0.09, 0.006), float3(1.0, 0.30, 0.035), smoothstep(0.05, 0.45, Hot));\n"
-		"	C = lerp(C, float3(1.5, 0.85, 0.24), smoothstep(0.4, 0.95, Hot));\n"
-		"	float W = Hot * Hot * (Step / R); Sum += C * W; D += W;\n"
+		"	float Up = saturate(P.z / H);\n"
+		"	float3 At = float3(P.xy, P.z * 0.5) / (R * 3.0) + Own;\n"
+		"	float3 Big = Texture3DSampleLevel(Air, AirSampler, At - float3(0, 0, Rush * 0.16), 0).rgb - 0.5;\n"
+		"	float Fine = Texture3DSampleLevel(Air, AirSampler, At * 2.1 + Big * 0.4 - float3(0, 0, Rush * 0.40), 0).b - 0.5;\n"
+		"	float2 X = P.xy + Big.rg * R * 0.9 * Up;\n"
+		"	float In = -1, High = 1;\n"
+		"	for (int J = 0; J < Count; ++J)\n"
+		"	{\n"
+		"		float U = P.z / Tongue[J].z;\n"
+		"		if (U > 1) continue;\n"
+		"		float2 Mid = Tongue[J].xy * (1 - 0.55 * U) + Bend[J] * U * U;\n"
+		"		float Wide = R * (Count > 1 ? 0.44 : 0.8) * smoothstep(-0.12, 0.22, U) * pow(saturate(1 - U), 0.75);\n"
+		"		float Here2 = 1 - length(X - Mid) / max(Wide, 0.01);\n"
+		"		if (Here2 > In) { In = Here2; High = U; }\n"
+		"	}\n"
+		"	In += Big.b * (0.5 + 0.9 * High) + Fine * (0.7 + 1.3 * High);\n"
+		"	float Body = smoothstep(0.0, 0.22, In);\n"
+		"	if (Body <= 0) continue;\n"
+		"	// Gas burns where it meets the air: a bright skin, darker and clearer within.\n"
+		"	float Skin = Body * (1 - 0.8 * smoothstep(0.25, 0.7, In));\n"
+		"	float Heat = saturate(1.05 - High * 0.95 + Fine * 0.7) * smoothstep(0.0, 0.3, In);\n"
+		"	float3 C = lerp(float3(0.28, 0.016, 0.001), float3(1.0, 0.17, 0.012), smoothstep(0.05, 0.5, Heat));\n"
+		"	C = lerp(C, float3(1.7, 0.72, 0.16), smoothstep(0.5, 1.0, Heat));\n"
+		"	float Stop = exp(-(Skin * 3.2 + Body * 0.5) * Step / (R * 0.44));\n"
+		"	Sum = Sum * Stop + C * (1 - Stop);\n"
+		"	Through *= Stop;\n"
 		"}\n"
-		"return D > 0 ? Sum / D * (1 - exp(-D * 1.5)) * Bright : 0;"), CMOT_Float3,
+		"return float4(Sum * Bright, 1 - Through);"), CMOT_Float4,
 		{{TEXT("Off"), Off}, {TEXT("Size"), Size}, {TEXT("Seat"), B.New<UMaterialExpressionWorldPosition>()}, {TEXT("Air"), Air}, {TEXT("Time"), B.New<UMaterialExpressionTime>()},
-			{TEXT("Behind"), B.New<UMaterialExpressionSceneDepth>()}, {TEXT("Here"), B.New<UMaterialExpressionPixelDepth>()}, {TEXT("Speed"), B.Scalar(TEXT("Speed"), 30.f)}, {TEXT("Bright"), B.Scalar(TEXT("Bright"), 0.9f)}}));
+			{TEXT("Behind"), B.New<UMaterialExpressionSceneDepth>()}, {TEXT("Here"), B.New<UMaterialExpressionPixelDepth>()}, {TEXT("Speed"), B.Scalar(TEXT("Speed"), 30.f)}, {TEXT("Bright"), B.Scalar(TEXT("Bright"), 2.3f)}});
+	auto Of = [&B, Fire](bool bColour) { auto* M = B.New<UMaterialExpressionComponentMask>(); M->Input.Connect(0, Fire); M->R = M->G = M->B = bColour; M->A = !bColour; return M; };
+	// Mostly the same on the screen by day and by night, or the night's open eye turns it white.
+	auto* Eye = B.New<UMaterialExpressionEyeAdaptationInverse>();
+	Eye->LightValueInput.Connect(0, Of(true));
+	Eye->AlphaInput.Connect(0, B.Const(0.85f));
+	D->EmissiveColor.Connect(0, Eye);
+	D->Opacity.Connect(0, Of(false));
 }
 
 // The map's three-dimensional part over its flat one (AshMapTown.h). The picture's fourth channel is 1 where there is nothing.

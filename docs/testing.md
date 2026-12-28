@@ -72,7 +72,7 @@ G: format test. C: game case. S: scenario. **Gap** marks the most valuable thing
 | Travel, rest, time | C `time.txt`, `comfort.txt` | Guild guides, boats, being woken, weather | |
 | Movement | S `arkngthand-ramp` | **Gap:** walking, jumping, falling, swimming, stairs | Feel |
 | The world itself | C `world.txt`, `signs-swing`; G `nif_*` | Moving banners, other water and weather | How it looks and sounds |
-| People about their day | nothing | **Gap:** wandering, paths, following | Whether it looks alive |
+| People about their day | C `people.txt` (queries `looks`, `legs`, `foot`, `facing <id>`) | **Gap:** wandering, paths, following | Whether it looks alive |
 | Interface | C `comfort.txt` (controller in lists, "how many?", the compass) | Windows driven by mouse, game pad | Layout, legibility |
 | Expansions | G on the data | Tribunal and Bloodmoon in play | |
 
@@ -103,6 +103,8 @@ this machine only, refuses web pages, and is not in a shipping build.
 
 Add `-AshNoTitle` for pictures, or the title screen covers them, and `-AshSaves=<name>` to keep away from the player's saves. `Ash.Speed
 <seconds> <name>` logs frames a second, the longest frame and how many took over 25, 50 and 100 ms.
+`Ash.Tally [name]` counts what is in the world and in memory. `Ash.Fire on|off` compares fire with depth and the original's. Outdoors, three seconds below
+`Ash.Slow` (45) frames a second put a line `Slow:` in the log with what the game was doing: look for it after a play test.
 
 ## Not covered
 - The map in 3D, fire and smoke, water from below, shine: these need a picture, and the usual run has no graphics.

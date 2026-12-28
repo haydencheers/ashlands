@@ -68,7 +68,9 @@ void AshLook::Refresh()
 	const bool b = Unreal();
 	Set(TEXT("r.DynamicGlobalIlluminationMethod"), b ? 1 : 0);
 	Set(TEXT("r.ReflectionMethod"), b ? 1 : 2);
-	Set(TEXT("r.Shadow.Virtual.Enable"), b ? 1 : 0);
+	// Not the engine's virtual shadow maps: they are made for Nanite. With thousands of plain meshes they cost more to draw, and the
+	// graphics driver hung in them (D102).
+	Set(TEXT("r.Shadow.Virtual.Enable"), 0);
 	Set(TEXT("r.MegaLights.EnableForProject"), b ? 1 : 0);
 	// Light where a ray lands is worked out there: the stored kind needs mesh cards, which run-time meshes have not.
 	Set(TEXT("r.Lumen.HardwareRayTracing.LightingMode"), b ? 1 : 0);

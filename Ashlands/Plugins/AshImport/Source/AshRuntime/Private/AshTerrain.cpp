@@ -78,12 +78,14 @@ UTexture2DArray* UAshAssetSubsystem::LandTextures()
 	}
 	LandAverage.Init(FLinearColor(0.2f, 0.2f, 0.2f), Slices);
 	int32 Missing = 0;
+	TArray<FString> Files;  // by slot, for art packs
 	for (int32 Slice = 0; Slice < Slices; ++Slice)
 	{
 		ash::image::Image Img;
 		std::vector<uint8_t> Bytes;
 		std::string Err;
 		const std::string Path = Data->Files().resolveTexture(Names[size_t(Slice)]);
+		Files.Add(TerrainFromUtf8(Path));
 		bool bOk = !Path.empty() && Data->Files().read(Path, Bytes, Err) && ash::image::decodeTexture(Path, Bytes.data(), Bytes.size(), Img, Err);
 		ash::image::Image Level;
 		Level.width = Level.height = kTerrainLandSize;
@@ -151,6 +153,7 @@ UTexture2DArray* UAshAssetSubsystem::LandTextures()
 	A->LODGroup = TEXTUREGROUP_World;
 	A->UpdateResource();
 	LandArray = A;
+	OpenPackGround(Files);
 	UE_LOG(LogAshTerrain, Display, TEXT("Land textures: %d slices (%d missing), %.0f MB, %.2f s"), Slices, Missing,
 		double(MipData[0].Num()) * 4.0 / 3.0 / (1024.0 * 1024.0), FPlatformTime::Seconds() - T0);
 	return LandArray;
@@ -181,6 +184,7 @@ UTexture2D* UAshAssetSubsystem::LandIndex(int32 CX, int32 CY)
 			if (L && L->land.hasTextures) Slot = LandSlot(L->sourceFile, ash::esm::landTextureAt(L->land, TX, TY));
 			uint8* P = &Pixels[(R * N + C) * 4];
 			P[2] = uint8(Slot);  // BGRA: red holds the slot
+			if (PackLandSlot.IsValidIndex(Slot)) { P[1] = uint8(PackLandSlot[Slot].X); P[0] = uint8(PackLandSlot[Slot].Y); }  // green and blue: the art pack's
 			P[3] = 255;
 		}
 
@@ -264,20 +268,24 @@ UStaticMesh* UAshAssetSubsystem::TerrainCell(int32 CX, int32 CY)
 			Desc.CreateTriangle(Group, TArray<FVertexInstanceID>{A, B, C});
 			Desc.CreateTriangle(Group, TArray<FVertexInstanceID>{A, C, D});
 		}
-	// Only a cell without stored normals needs them solved; tangents are unused (no normal maps) and set directly.
+	// Only a cell without stored normals needs them solved; tangents follow the texture: its columns run east, its rows north.
 	if (!Land.hasNormals)
 	{
 		FStaticMeshOperations::ComputeTriangleTangentsAndNormals(Desc);
 		FStaticMeshOperations::ComputeTangentsAndNormals(Desc, EComputeNTBsFlags::Normals);
 	}
 	auto Tangents = Attr.GetVertexInstanceTangents();
+	auto Signs = Attr.GetVertexInstanceBinormalSigns();
 	for (const FVertexInstanceID V0 : Inst)
-		Tangents[V0] = FVector3f::CrossProduct(Normals[V0], FVector3f::XAxisVector).GetSafeNormal();
+	{
+		Tangents[V0] = (FVector3f::XAxisVector - Normals[V0] * Normals[V0].X).GetSafeNormal();
+		Signs[V0] = -1.f;
+	}
 
-	UMaterialInstanceDynamic* MI = UMaterialInstanceDynamic::Create(MasterTerrain, this);
-	MI->SetTextureParameterValue(TEXT("LandTextures"), LandArray);
-	MI->SetTextureParameterValue(TEXT("LandIndex"), LandIndex(CX, CY));
-	
+	UTexture2D* Index = LandIndex(CX, CY);
+	TerrainIndex.Add(FIntPoint(CX, CY), Index);
+	UMaterialInstanceDynamic* MI = NewTerrainMaterial(Index);
+
 	UStaticMesh* Mesh = NewObject<UStaticMesh>(this, NAME_None, RF_Transient);
 	Mesh->SetStaticMaterials({FStaticMaterial(MI, TEXT("terrain"), TEXT("terrain"))});
 	UStaticMesh::FBuildMeshDescriptionsParams Params;
@@ -304,6 +312,7 @@ UStaticMesh* UAshAssetSubsystem::TerrainCell(int32 CX, int32 CY)
 void UAshAssetSubsystem::ForgetTerrainCell(int32 CX, int32 CY)
 {
 	TerrainCells.Remove(FIntPoint(CX, CY));
+	TerrainIndex.Remove(FIntPoint(CX, CY));
 }
 
 // Distant land (docs/importer.md "Distant land"): every fourth land vertex, coloured with the average of the land
@@ -338,14 +347,15 @@ TArray<UStaticMesh*> UAshAssetSubsystem::DistantLandMeshes()
 		const std::vector<float>& Home = *CellHeights(HomeX, HomeY);
 		return Home[FMath::Clamp(GY - HomeY * 64, 0, V - 1) * V + FMath::Clamp(GX - HomeX * 64, 0, V - 1)];
 	};
+	const TArray<FLinearColor>& Average = LandAverages();
 	auto TileColour = [&](int32 HomeX, int32 HomeY, int32 TX, int32 TY) -> FLinearColor {
 		const ash::esm::MergedLand* L = Db->findLand(FMath::FloorToInt(TX / 16.f), FMath::FloorToInt(TY / 16.f));
 		int32 CX = FMath::FloorToInt(TX / 16.f), CY = FMath::FloorToInt(TY / 16.f);
 		if (!L || !L->land.hasTextures) { CX = HomeX; CY = HomeY; L = Db->findLand(HomeX, HomeY); }
-		if (!L || !L->land.hasTextures) return LandAverage.IsValidIndex(0) ? LandAverage[0] : FLinearColor::Gray;
+		if (!L || !L->land.hasTextures) return Average.IsValidIndex(0) ? Average[0] : FLinearColor::Gray;
 		const int32 LX = FMath::Clamp(TX - CX * 16, 0, 15), LY = FMath::Clamp(TY - CY * 16, 0, 15);
 		const int32 Slot = LandSlot(L->sourceFile, ash::esm::landTextureAt(L->land, LX, LY));
-		return LandAverage.IsValidIndex(Slot) ? LandAverage[Slot] : FLinearColor::Gray;
+		return Average.IsValidIndex(Slot) ? Average[Slot] : FLinearColor::Gray;
 	};
 	for (const auto& [ChunkKey, Cells] : Chunks)
 	{

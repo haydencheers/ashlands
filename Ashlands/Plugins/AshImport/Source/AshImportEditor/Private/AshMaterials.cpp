@@ -13,6 +13,8 @@
 #include "Materials/MaterialExpressionComponentMask.h"
 #include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionConstant2Vector.h"
+#include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionTextureObjectParameter.h"
 #include "Materials/MaterialExpressionDivide.h"
 #include "Materials/MaterialExpressionFloor.h"
 #include "Materials/MaterialExpressionFrac.h"
@@ -199,6 +201,132 @@ void BuildTerrain(FBuilder& B, UTexture* DefaultArray, UTexture* DefaultIndex)
 }
 }  // namespace
 
+// A linear texture of an art pack.
+UMaterialExpressionTextureSampleParameter2D* LinearSample(FBuilder& B, const TCHAR* Name, UTexture* Default)
+{
+	auto* T = B.New<UMaterialExpressionTextureSampleParameter2D>();
+	T->ParameterName = Name;
+	T->Texture = Default;
+	T->SamplerType = SAMPLERTYPE_LinearColor;
+	return T;
+}
+
+UMaterialExpressionCustom* Hlsl(FBuilder& B, const TCHAR* Code, ECustomMaterialOutputType Type, std::initializer_list<TPair<const TCHAR*, UMaterialExpression*>> In)
+{
+	auto* C = B.New<UMaterialExpressionCustom>();
+	C->Code = Code;
+	C->OutputType = Type;
+	C->Inputs.Reset();
+	for (const auto& [Name, E] : In)
+	{
+		FCustomInput& I = C->Inputs.AddDefaulted_GetRef();
+		I.InputName = Name;
+		I.Input.Connect(0, E);
+	}
+	return C;
+}
+
+// Art pack surfaces (docs/packs-and-mods.md "Files"): the mesh masters with a normal map (glTF: green up) and an
+// occlusion, roughness, metallic map. Everything an original material sets still applies.
+void BuildPackSurface(FBuilder& B, EKind Kind, UTexture* Linear)
+{
+	BuildMesh(B, Kind == EKind::PackMasked ? EKind::Masked : Kind == EKind::PackTranslucent ? EKind::Translucent : EKind::Opaque);
+	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
+	B.X += 600;
+	B.Y = 0;
+	auto* N = LinearSample(B, TEXT("NormalMap"), Linear);
+	auto* Orm = LinearSample(B, TEXT("OrmMap"), Linear);
+	D->Normal.Connect(0, Hlsl(B, TEXT("float2 N = float2(T.x * 2 - 1, 1 - T.y * 2) * Strength;\nreturn float3(N, sqrt(saturate(1 - dot(N, N))));"),
+		CMOT_Float3, {{TEXT("T"), N}, {TEXT("Strength"), B.Scalar(TEXT("NormalStrength"), 1.f)}}));
+	D->AmbientOcclusion.Connect(OutR, Orm);
+	D->Roughness.Connect(2, Orm);
+	D->Metallic.Connect(3, Orm);
+	D->Specular.Connect(0, B.Const(0.4f));
+}
+
+// The ground with art packs. As BuildTerrain, but each tile takes the pack's texture where it has one: LandIndex holds
+// the original slot in red, the pack's slot + 1 in green (0: none) and in blue how many times its size is halved in
+// the array (smaller textures are repeated to fill a slice). Where two textures meet, the parts that stand out of the
+// ground (unoccluded) win, so stones and mud end raggedly rather than fading into each other.
+void BuildPackTerrain(FBuilder& B, UTexture* DefaultArray, UTexture* LinearArray, UTexture* DefaultIndex)
+{
+	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
+	auto Object = [&](const TCHAR* Name, UTexture* T, EMaterialSamplerType Type) {
+		auto* E = B.New<UMaterialExpressionTextureObjectParameter>();
+		E->ParameterName = Name;
+		E->Texture = T;
+		E->SamplerType = Type;
+		return E;
+	};
+	auto* TC = B.New<UMaterialExpressionTextureCoordinate>();  // tile units 0..16
+	UMaterialExpressionCustom* C = Hlsl(B, TEXT(R"(
+float2 P = TC - 0.5, Tile = floor(P), F = frac(P);
+float2 W = saturate((F - 0.5) / BlendWidth + 0.5);
+float2 DX = ddx(TC), DY = ddy(TC);
+float3 Base = 0, Orm = 0;
+float2 Bump = 0;
+float Sum = 0;
+for (int i = 0; i < 4; ++i)
+{
+	float2 O = float2(i & 1, i >> 1);
+	float2 A = lerp(1 - W, W, O);
+	float Share = A.x * A.y;
+	BRANCH
+	if (Share > 0.001)
+	{
+		float4 Idx = round(LandIndex.Load(int3(Tile + O + 1, 0)) * 255);
+		float3 C, R = float3(1, 0.9, 0);
+		float2 N = 0;
+		BRANCH
+		if (Idx.g > 0)
+		{
+			float K = exp2(-Idx.b);
+			float3 UV = float3(TC * K, Idx.g - 1);
+			C = PackBase.SampleGrad(PackBaseSampler, UV, DX * K, DY * K).rgb;
+			N = PackNormal.SampleGrad(PackNormalSampler, UV, DX * K, DY * K).rg * 2 - 1;
+			R = PackOrm.SampleGrad(PackOrmSampler, UV, DX * K, DY * K).rgb;
+		}
+		else
+			C = LandTextures.SampleGrad(LandTexturesSampler, float3(TC, Idx.r), DX, DY).rgb;
+		Share *= pow(0.05 + R.r * dot(C, float3(0.6, 1, 0.4)), 2);
+		Base += C * Share;
+		Orm += R * Share;
+		Bump += N * Share;
+		Sum += Share;
+	}
+}
+Sum = max(Sum, 1e-6);
+Orm /= Sum;
+Bump /= Sum;
+Bump.y = -Bump.y;
+OutNormal = float3(Bump, sqrt(saturate(1 - dot(Bump, Bump))));
+OutOrm = Orm;
+return Base / Sum;)"), CMOT_Float3, {{TEXT("TC"), TC}, {TEXT("BlendWidth"), B.Scalar(TEXT("BlendWidth"), 0.35f)},
+		{TEXT("LandIndex"), Object(TEXT("LandIndex"), DefaultIndex, SAMPLERTYPE_LinearColor)}, {TEXT("LandTextures"), Object(TEXT("LandTextures"), DefaultArray, SAMPLERTYPE_Color)},
+		{TEXT("PackBase"), Object(TEXT("PackBase"), DefaultArray, SAMPLERTYPE_Color)}, {TEXT("PackNormal"), Object(TEXT("PackNormal"), LinearArray, SAMPLERTYPE_LinearColor)},
+		{TEXT("PackOrm"), Object(TEXT("PackOrm"), LinearArray, SAMPLERTYPE_LinearColor)}});
+	for (const TCHAR* Name : {TEXT("OutNormal"), TEXT("OutOrm")})
+	{
+		FCustomOutput& O = C->AdditionalOutputs.AddDefaulted_GetRef();
+		O.OutputName = Name;
+		O.OutputType = CMOT_Float3;
+	}
+	C->RebuildOutputs();
+	auto Part = [&](int32 Output, bool R, bool G, bool Bl) {
+		auto* M = B.New<UMaterialExpressionComponentMask>();
+		M->Input.Connect(Output, C);
+		M->R = R; M->G = G; M->B = Bl; M->A = false;
+		return M;
+	};
+	auto* VC = B.New<UMaterialExpressionVertexColor>();
+	D->BaseColor.Connect(0, B.Bin<UMaterialExpressionMultiply>(C, VC, 0, OutRGB));
+	D->Normal.Connect(1, C);
+	D->AmbientOcclusion.Connect(0, Part(2, true, false, false));
+	D->Roughness.Connect(0, Part(2, false, true, false));
+	D->Metallic.Connect(0, Part(2, false, false, true));
+	D->Specular.Connect(0, B.Const(0.3f));
+}
+
 // Water (docs/importer.md "Water", remaster presentation, I): the engine's single-layer water. The surface only
 // reflects; light passes through it to the bed, so shadows fall on the bed and not on the surface, and the water gets
 // darker with depth by absorption and scattering (per cm). The original water texture tints the reflection a little.
@@ -255,15 +383,18 @@ void BuildPrecipitation(FBuilder& B)
 	D->Opacity.Connect(0, B.Scalar(TEXT("Opacity"), 0.3f));
 }
 
-UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArray, UTexture* DefaultIndex)
+UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArray, UTexture* DefaultIndex, UTexture* LinearArray)
 {
 	UMaterial* M = NewObject<UMaterial>(Package, Name, RF_Public | RF_Standalone);
 	// Mesh masters also serve skinned actors (creatures, NPCs).
-	if (Kind != EKind::Terrain) M->bUsedWithSkeletalMesh = true;
+	const bool bGround = Kind == EKind::Terrain || Kind == EKind::PackTerrain;
+	if (!bGround) M->bUsedWithSkeletalMesh = true;
 	// Distant statics are instanced; without the flag the game draws them with the default material.
-	if (Kind != EKind::Terrain) M->bUsedWithInstancedStaticMeshes = true;
+	if (!bGround) M->bUsedWithInstancedStaticMeshes = true;
 	FBuilder B{M};
 	if (Kind == EKind::Terrain) BuildTerrain(B, DefaultArray, DefaultIndex);
+	else if (Kind == EKind::PackTerrain) BuildPackTerrain(B, DefaultArray, LinearArray, DefaultIndex);
+	else if (Kind == EKind::PackOpaque || Kind == EKind::PackMasked || Kind == EKind::PackTranslucent) BuildPackSurface(B, Kind, DefaultIndex);
 	else if (Kind == EKind::Precipitation) BuildPrecipitation(B);
 	else if (Kind == EKind::DistantLand) BuildDistantLand(B);
 	else if (Kind == EKind::Water) BuildWater(B);

@@ -78,3 +78,12 @@ The first entries were written the same morning, some hours after the work, from
   the speed limit for flyers are our own numbers.
 - **Checked by the lead:** the whole change was read; 176 format tests, ten game scenarios and the sweep of all 1,328 interiors pass; shield
   pictures compared before and after. Not seen or heard by anyone: the walking, pausing, fading and speech changes (see the rows).
+
+### Pack loading: textures, ground and meshes
+- **What:** the game reads art packs: normal and roughness maps, ground up to 4096 x 4096, meshes with distance versions, and a switch
+  between packs and originals (branch `pack-loading`).
+- **Why, decided:** moved ahead of the quest markers and the next defects because the art session passed on that the owner wants it first. The
+  order was told to the owner. The memory limit, the way neighbouring grounds meet and the distances are the lead's.
+- **Sources:** public descriptions of glTF and DDS from general knowledge; Unreal's own source for how its textures and meshes are built.
+- **Checked:** format tests; the trial pack in Seyda Neen, pictures of the same places before and after; a pack of plain domes, to see that relief
+  bulges and does not sink. Not checked: other regions, interiors, frame rate, packs of several authors in the game.

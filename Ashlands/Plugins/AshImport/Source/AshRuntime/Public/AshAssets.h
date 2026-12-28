@@ -23,6 +23,7 @@ class UWorld;
 class USkeletalMesh;
 class UAshClip;
 namespace ash::nif { struct MeshMaterial; struct MeshPart; struct SkinnedModel; }
+namespace ash::pack { class PackSet; struct PackMaterial; }
 namespace ash::esm { class WorldDatabase; struct LandTexture; struct BaseObject; }
 struct FSkeletonAnim;
 struct FAshPcm;
@@ -40,11 +41,25 @@ struct FAshActorAsset
 };
 
 // A static mesh built from a NIF, with what the original says about how it behaves.
+// A texture of an art pack, and the materials that show it (AshPacks.cpp).
+USTRUCT()
+struct FAshPackTexture
+{
+	GENERATED_BODY()
+	UPROPERTY() TObjectPtr<UTexture2D> Texture;
+	FString File;
+	bool bColour = false;
+	int64 Bytes = 0;
+	TArray<TPair<TWeakObjectPtr<class UMaterialInstanceDynamic>, FName>> Users;
+};
+
+
 USTRUCT()
 struct FAshRuntimeMesh
 {
 	GENERATED_BODY()
 	UPROPERTY() TObjectPtr<UStaticMesh> Mesh;
+	bool bPackable = false;     // an art pack replaces it or one of its textures
 	bool bEditorOnly = false;   // only EditorMarker geometry: hidden in game, still collides (docs/importer.md "Markers")
 	bool bNoCollision = false;  // NC marker, empty RootCollisionNode or swamp scum
 };
@@ -61,7 +76,8 @@ public:
 	// A texture as the data names it (spec/vfs.md §4). Null if it does not exist or cannot be decoded.
 	UTexture2D* Texture(const std::string& NameAsReferenced);
 	// A material for a NIF shape: a dynamic instance of our own mesh masters (/Game/Ashlands/Materials).
-	UMaterialInterface* Material(const ash::nif::MeshMaterial& M);
+	// bPack: an art pack's surface instead, where one replaces the texture (not for people and creatures yet).
+	UMaterialInterface* Material(const ash::nif::MeshMaterial& M, bool bPack = false);
 	// A model path as the records give it (relative to meshes\). Mesh is null if nothing visible was built.
 	/** As placed in the world; bAttached (held in a hand) also applies the model's own root transform. */
 	const FAshRuntimeMesh& StaticMesh(const std::string& ModelPath, bool bAttached = false);
@@ -76,10 +92,14 @@ public:
 	// Low-detail terrain of every land cell, one mesh per 8 x 8 cells, in world coordinates (actors stand at the origin).
 	TArray<UStaticMesh*> DistantLandMeshes();
 	// Average colour of each land texture slot (for distant land).
-	const TArray<FLinearColor>& LandAverages() { LandTextures(); return LandAverage; }
+	const TArray<FLinearColor>& LandAverages() { LandTextures(); return bPacksOn ? LandAveragePack : LandAverage; }
 
 	// An original sound (AshSound.h), decoded on first use. Volume and bLoop are part of the cached wave.
 	UAshSoundWave* Sound(const FString& SoundPath, bool bLoop = false, float Volume = 1.f);
+	// Art packs (docs/packs-and-mods.md): whether any are installed, and showing them or the originals.
+	bool HasPacks() const;
+	bool PacksOn() const { return bPacksOn; }
+	void SetPacks(bool bOn);
 	void ConvertAll();
 	// Variant tells apart looks of one record (what has been taken off).
 	const FAshActorAsset& Actor(const ash::esm::BaseObject& Base, const FString& Variant = FString());
@@ -97,7 +117,7 @@ private:
 	UPROPERTY() TMap<FString, TObjectPtr<UAshSoundWave>> SoundWaves;
 	UPROPERTY() TObjectPtr<USoundAttenuation> SoundFalloff;
 	bool IsHardAlpha(const FString& ResolvedPath);
-	UStaticMesh* BuildMesh(const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision, bool bNoCollision);
+	UStaticMesh* BuildMesh(const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision, bool bNoCollision, bool bPack = false);
 	USkeletalMesh* BuildSkinnedMesh(const ash::nif::SkinnedModel& Model);
 	UPROPERTY() TMap<FString, FAshActorAsset> Actors;
 	UPROPERTY() TMap<FString, TObjectPtr<UAshClip>> Clips;
@@ -113,6 +133,36 @@ private:
 	UTexture2DArray* LandTextures();
 	int32 LandSlot(uint16 SourceFile, uint16 VtexValue);
 	UTexture2D* LandIndex(int32 X, int32 Y);
+
+	// Art packs (AshPacks.cpp).
+	void OpenPacks();
+	const ash::pack::PackMaterial* PackFor(const FString& ResolvedTexture) const;
+	class UMaterialInstanceDynamic* NewPackSurface(const ash::pack::PackMaterial& M);
+	void PackTexture(const std::string& File, bool bColour, class UMaterialInstanceDynamic* MI, FName Param);
+	void NextPackTexture();
+	void OpenPackGround(const TArray<FString>& Names);
+	class UMaterialInstanceDynamic* NewTerrainMaterial(UTexture2D* Index);
+	void ApplyTerrainMaterials();
+	UStaticMesh* BuildPackMesh(const FString& ModelKey);
+	bool PackCollides(const FString& ModelKey) const;
+	TSharedPtr<ash::pack::PackSet> Packs;
+	bool bPacksOn = true, bPackReading = false;
+	UPROPERTY() TMap<FString, FAshPackTexture> PackTextures;
+	TArray<FString> PackQueue;
+	int64 PackBytes = 0;
+	int32 PackReduced = 0;
+	double PackStarted = 0.0, PackHitch = 0.0;
+	UPROPERTY() TArray<TObjectPtr<UTexture2DArray>> PackGround;  // base colour, normal, occlusion/roughness/metallic
+	TArray<FIntPoint> PackLandSlot;                              // by land slot: pack slot + 1 (0: none), halvings
+	TArray<FLinearColor> LandAveragePack;
+	UPROPERTY() TMap<FIntPoint, TObjectPtr<UTexture2D>> TerrainIndex;
+	UPROPERTY() TObjectPtr<UTexture2D> PlainNormal;
+	UPROPERTY() TObjectPtr<UTexture2D> PlainOrm;
+	UPROPERTY() TObjectPtr<UMaterial> MasterPackOpaque;
+	UPROPERTY() TObjectPtr<UMaterial> MasterPackMasked;
+	UPROPERTY() TObjectPtr<UMaterial> MasterPackTranslucent;
+	UPROPERTY() TObjectPtr<UMaterial> MasterPackTerrain;
+	TMap<UStaticMesh*, TPair<std::string, bool>> MeshSource;  // the model each built mesh came from
 
 	UPROPERTY() TMap<FString, TObjectPtr<UTexture2D>> Textures;          // by resolved virtual path
 	UPROPERTY() TMap<FString, TObjectPtr<UMaterialInterface>> Materials;  // by material key

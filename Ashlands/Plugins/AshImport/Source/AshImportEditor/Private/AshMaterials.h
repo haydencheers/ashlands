@@ -20,6 +20,9 @@
 //   BlendWidth (scalar, 0.35)     fraction of a tile over which neighbouring textures blend
 //   UV0 is in tile units (0..16 across a cell). Four neighbouring tiles are sampled and blended
 //   with sharpened bilinear weights; the result is multiplied by the vertex colour (VCLR).
+//
+// Art packs (docs/packs-and-mods.md): Pack* are the same with NormalMap and OrmMap; M_AshPackTerrain adds PackBase, PackNormal
+// and PackOrm arrays, chosen per tile through LandIndex.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -29,10 +32,10 @@ class UPackage;
 
 namespace AshMaterials
 {
-enum class EKind { Opaque, Masked, Translucent, Terrain, Precipitation, DistantLand, Water };
+enum class EKind { Opaque, Masked, Translucent, Terrain, Precipitation, DistantLand, Water, PackOpaque, PackMasked, PackTranslucent, PackTerrain };
 
 // DefaultArray: default texture for the terrain master's array sampler (a material cannot compile
 // with an empty Texture2DArray sampler).
 // DefaultIndex: linear (non-sRGB) default for the LandIndex sampler.
-UMaterial* Build(UPackage* Package, FName Name, EKind Kind, class UTexture* DefaultArray = nullptr, class UTexture* DefaultIndex = nullptr);
+UMaterial* Build(UPackage* Package, FName Name, EKind Kind, class UTexture* DefaultArray = nullptr, class UTexture* DefaultIndex = nullptr, class UTexture* LinearArray = nullptr);
 }

@@ -459,7 +459,10 @@ void AAshSky::Apply(float Hour)
 	if (AExponentialHeightFog* F = Cast<AExponentialHeightFog>(Fog))
 	{
 		UExponentialHeightFogComponent* FC = F->GetComponent();
-		FC->SetFogDensity(FMath::Lerp(A.Fog, B.Fog, Blend) * Air.Fog);
+		float Thick = FMath::Lerp(A.Fog, B.Fog, Blend) * Air.Fog;
+		// Fog that takes real light is thinner to the eye: rain and storms get some back.
+		if (Air.bShafts) Thick *= 1.f + 0.6f * FMath::SmoothStep(0.03f, 0.09f, Thick);
+		FC->SetFogDensity(Thick);
 		const float Light = FMath::Lerp(0.08f, 1.f, FMath::SmoothStep(-0.35f, 0.1f, float(SunDir.Z)));  // fog darkens at night
 		if (bNewLook)
 		{

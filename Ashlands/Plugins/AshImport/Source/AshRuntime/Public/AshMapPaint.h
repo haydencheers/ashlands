@@ -30,7 +30,7 @@ public:
 	bool Start(const UGameInstance* GI, FIntPoint MinCell, FIntPoint MaxCell, const TArray<FColor>& Plain);
 	// The map opens: paints what is not painted yet, from there outwards, and again what has come or gone since.
 	void Open(const UGameInstance* GI, FIntPoint From);
-	void Tick(const TArray<FAshMapWant>& Wanted);
+	void Tick(const TArray<FAshMapWant>& Wanted, bool bOpen);
 	void Stop();
 
 	const FSlateBrush* World() const { return Brush.Get(); }
@@ -59,5 +59,5 @@ private:
 	TMap<FIntPoint, int32> Asked;     // close-ups on their way
 	TArray<FScripted> Scripted;       // outdoor things a script may take away
 	TSet<const ash::esm::PlacedRef*> Gone;
-	bool bOpened = false;
+	bool bOpened = false, bLooking = false;
 };

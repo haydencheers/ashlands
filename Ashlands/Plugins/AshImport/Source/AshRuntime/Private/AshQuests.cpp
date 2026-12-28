@@ -22,6 +22,7 @@
 #include "ash/esm/WorldDatabase.h"
 #include "ash/quest/TargetFile.h"
 #include "ash/quest/Targets.h"
+#include "ash/quest/Wording.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshQuests, Log, All);
 
@@ -371,18 +372,16 @@ FAshQuestMark UAshQuestSubsystem::Mark(const FString& Quest, const FFrom& From, 
 			Goals = {&Guess};
 		}
 	}
-	TArray<FString> Things, Around;
 	for (const ash::quest::Goal* G : Goals)
 	{
 		FAshQuestSpot S;
 		const bool bFound = Locate(*G, From, S);
-		(G->where == ash::quest::Where::Actor || G->where == ash::quest::Where::Object ? Things : Around).AddUnique(S.Label);
 		if (bFound && !M.Spots.ContainsByPredicate([&](const FAshQuestSpot& O) { return O.Same(S); })) M.Spots.Add(S);
 	}
-	FString Words = P.step ? QuestF(P.step->line) : FString();
-	if (Words.IsEmpty() && Things.Num()) Words = TEXT("find ") + QuestList(Things);
-	if (Around.Num() && !(P.step && !P.step->line.empty())) Words += (Words.IsEmpty() ? TEXT("search ") : TEXT("; search ")) + QuestList(Around);
-	if (!Words.IsEmpty()) M.Objective = M.Quest + TEXT(" - ") + Words;
+	static const ash::quest::Entry NoEntry;
+	static const ash::quest::Step NoStep;
+	M.Goal = QuestF(ash::quest::goalLine(P.entry ? *P.entry : NoEntry, P.step ? *P.step : NoStep, Goals, *Sc->World(), *Places, QuestS(From.Cell)));
+	if (!M.Goal.IsEmpty()) M.Objective = M.Quest + TEXT(" - ") + M.Goal;
 	return M;
 }
 

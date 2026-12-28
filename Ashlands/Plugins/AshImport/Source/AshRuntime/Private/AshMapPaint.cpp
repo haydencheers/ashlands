@@ -89,6 +89,7 @@ struct FAshMapPaint::FShared
 	double Spent = 0.0, Began = 0.0;  // seconds of work on the world, and when it began
 	int32 Painted = 0;
 	int32 Workers = 0;
+	FIntPoint From = FIntPoint::ZeroValue;  // where the player was
 	bool bStop = false;
 };
 
@@ -181,6 +182,7 @@ void FAshMapPaint::Open(const UGameInstance* GI, FIntPoint From)
 	{
 		FScopeLock Lock(&Shared->Guard);
 		Shared->Gone = Gone;
+		Shared->From = From;
 		if (!bOpened)
 		{
 			for (int32 Y = Min.Y; Y <= Max.Y; ++Y)
@@ -193,13 +195,14 @@ void FAshMapPaint::Open(const UGameInstance* GI, FIntPoint From)
 		Shared->World.Sort([From](const FMapPaintJob& A, const FMapPaintJob& B) { return (A.Cell - From).SizeSquared() > (B.Cell - From).SizeSquared(); });
 	}
 	for (const FIntPoint& C : Again) Tiles.Remove(C);
+	bLooking = true;
 	Work();
 }
 
-// Enough painters for what there is to do, leaving most of the processor to the game.
+// Enough painters for what there is to do. While the map is open the game stands still and has the processor to spare.
 void FAshMapPaint::Work()
 {
-	const int32 Crew = FMath::Clamp(FPlatformMisc::NumberOfCores() / 2 - 1, 1, 6);
+	const int32 Crew = bLooking ? FMath::Clamp(FPlatformMisc::NumberOfCores() - 2, 1, 8) : 2;
 	FScopeLock Lock(&Shared->Guard);
 	const int32 Need = FMath::Min(Crew, Shared->World.Num() + Shared->Near.Num());
 	for (; Shared->Workers < Need; ++Shared->Workers)
@@ -211,7 +214,9 @@ void FAshMapPaint::Work()
 				TSet<const ash::esm::PlacedRef*> Gone;
 				{
 					FScopeLock Turn(&S->Guard);
-					const bool bNear = S->Near.Num() > 0;
+					// The land around the player comes first, then what is looked at from close by, then the rest.
+					const bool bAround = S->World.Num() && (S->World.Last().Cell - S->From).SizeSquared() <= 10 * 10;
+					const bool bNear = S->Near.Num() > 0 && !bAround;
 					if (S->bStop || (!bNear && S->World.IsEmpty())) { --S->Workers; return; }
 					Job = bNear ? S->Near.Pop(EAllowShrinking::No) : S->World.Pop(EAllowShrinking::No);
 					if (!bNear) ++S->Busy;
@@ -245,9 +250,10 @@ void FAshMapPaint::Work()
 		});
 }
 
-void FAshMapPaint::Tick(const TArray<FAshMapWant>& Wanted)
+void FAshMapPaint::Tick(const TArray<FAshMapWant>& Wanted, bool bOpen)
 {
 	if (!Shared) return;
+	bLooking = bOpen;
 	const double Now = FPlatformTime::Seconds();
 	TArray<FMapPaintDone> Done;
 	{

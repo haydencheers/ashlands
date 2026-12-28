@@ -100,7 +100,7 @@ public:
 	TArray<float> Sensed;  // bearings of what a Detect spell finds
 	struct FEnemy { float Bearing = 0.f, Size = 0.f; };
 	TArray<FEnemy> Enemies;
-	FString Objective;  // the marked quest and what to do
+	FString Quested, Goal;  // the marked quest and what to do
 	TArray<float> Quest;  // bearings of its targets
 
 	void Construct(const FArguments&) { SetVisibility(EVisibility::HitTestInvisible); }
@@ -153,7 +153,11 @@ public:
 			DrawBox(Out, Layer + 4, G, {At, Y - 11}, {12, 12}, FLinearColor(0, 0, 0, 0.8f), PI / 4);
 			DrawBox(Out, Layer + 5, G, {At, Y - 11}, {8, 8}, kQuest, PI / 4);
 		}
-		if (!Objective.IsEmpty()) DrawLabel(Out, Layer + 5, G, {Mid, Y + 48}, Objective, 12, kQuest);
+		if (!Goal.IsEmpty())
+		{
+			DrawLabel(Out, Layer + 5, G, {Mid, Y + 47}, Quested, 10, kQuest * 0.75f);
+			DrawLabel(Out, Layer + 5, G, {Mid, Y + 64}, Goal, 12, kQuest);
+		}
 		return Layer + 7;
 	}
 };
@@ -184,7 +188,7 @@ public:
 		bool bActive = false;
 	};
 	TArray<FDot> Dots;  // the quests' targets, the active quest's last
-	struct FRow { FString Quest, Title; bool bActive = false, bPlaced = false; };
+	struct FRow { FString Quest, Title, Goal; bool bActive = false, bPlaced = false; };
 	TArray<FRow> Rows;  // the quests to choose from
 	int32 Chosen = 0, FirstRow = 0;
 	DECLARE_DELEGATE_OneParam(FOnPick, const FString&);
@@ -349,6 +353,8 @@ public:
 			FSlateDrawElement::MakeText(Out, Layer + 2, G.ToPaintGeometry(FVector2f(float(kListWide), float(kRowHigh)), FSlateLayoutTransform(FVector2f(float(X), float(Y)))), Text,
 				FCoreStyle::GetDefaultFontStyle("Regular", Points), ESlateDrawEffect::None, C);
 		};
+		// What the chosen one asks for, along the top.
+		if (Rows.IsValidIndex(Chosen) && !Rows[Chosen].Goal.IsEmpty()) DrawLabel(Out, Layer + 1, G, {Size.X * 0.5, 24}, Rows[Chosen].Goal, 13, Rows[Chosen].bActive ? kQuest : kInk);
 		Box(kListY, kListHead + Shown * kRowHigh, FLinearColor(0.01f, 0.01f, 0.01f, 0.72f));
 		Write(kListX + 8, kListY + 5, Rows.Num() > Shown ? FString::Printf(TEXT("Quests  %d-%d of %d"), FirstRow + 1, FMath::Min(FirstRow + Shown, Rows.Num()), Rows.Num()) : FString(TEXT("Quests")), 11, kInk * 0.8f);
 		const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Regular", 11);
@@ -782,7 +788,7 @@ void UAshMapSubsystem::Note(const FString& Mark)
 
 void UAshMapSubsystem::Tick(float DeltaTime)
 {
-	if (Paint) Paint->Tick(Window.IsValid() ? Window->Wanted : TArray<FAshMapWant>());
+	if (Paint) Paint->Tick(Window.IsValid() ? Window->Wanted : TArray<FAshMapWant>(), Window.IsValid());
 	UWorld* W = GetGameInstance()->GetWorld();
 	APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
 	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
@@ -885,7 +891,8 @@ void UAshMapSubsystem::Tick(float DeltaTime)
 			Compass->Enemies.Add({float(FRotator::ClampAxis(FMath::RadiansToDegrees(FMath::Atan2(To.X, -To.Y)))),
 				float(FMath::GetMappedRangeValueClamped(FVector2D(400.0, 4000.0), FVector2D(16.0, 5.0), To.Size()))});
 		}
-	Compass->Objective = bShow ? Current.Objective : FString();
+	Compass->Quested = Current.Quest;
+	Compass->Goal = bShow ? Current.Goal : FString();
 	Compass->Quest.Reset();
 	if (bShow)
 		for (const FAshQuestSpot& S : Current.Spots)
@@ -1019,7 +1026,7 @@ void UAshMapSubsystem::FillQuests()
 			Row->bActive |= bActive;
 			Row->bPlaced |= bPlaced;
 		}
-		else Window->Rows.Add({M.QuestId, M.Quest, bActive, bPlaced});
+		else Window->Rows.Add({M.QuestId, M.Quest, M.Goal, bActive, bPlaced});
 	};
 	if (QuestMarkers())
 	{

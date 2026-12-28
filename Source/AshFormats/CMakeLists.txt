@@ -31,6 +31,7 @@ add_library(ash_formats STATIC
     src/quest/Targets.cpp
     src/quest/QuestItems.cpp
     src/quest/TargetFile.cpp
+    src/quest/Wording.cpp
     src/items/Items.cpp
     src/character/Character.cpp
     src/combat/Combat.cpp

@@ -40,3 +40,18 @@ travelled
 expect player-dead == 0
 expect health == 50
 expect box == 0
+
+# D79: no two swings sound quite alike (ours: the original's data gives each sound one pitch).
+case: swings-differ
+tags: quick
+cell: Balmora, Guild of Fighters
+run Player->AddItem "iron longsword" 1
+do Ash.Equip iron longsword
+do Ash.Attack 0.3
+pause 1.5
+let a = sound-pitch
+expect sound-pitch >= 0.92
+expect sound-pitch <= 1.08
+do Ash.Attack 0.3
+pause 1.5
+expect sound-pitch != $a

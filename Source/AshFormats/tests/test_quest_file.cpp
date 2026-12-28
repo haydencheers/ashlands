@@ -2,6 +2,7 @@
 
 #include "ash/quest/TargetFile.h"
 #include "ash/quest/Targets.h"
+#include "ash/quest/Wording.h"
 
 #include <fstream>
 #include <iterator>
@@ -255,4 +256,39 @@ TEST(target_file_on_the_game_data) {
     CHECK(club.radius == 0 && !club.places.empty() && club.places[0].cell == "balmora, south wall cornerclub");
     CHECK(!spot(Where::Place, "arkngthand").places.empty());
     CHECK(spot(Where::Actor, "rat_cave_fgrh").places.size() == 3);
+}
+
+// The line on the screen (ash/quest/Wording.h).
+TEST(quest_goals_in_words) {
+    if (ashtest::dataDir().empty()) { ashtest::g_skipped = true; return; }
+    esm::WorldDatabase db;
+    dialogue::DialogueDatabase dlg;
+    std::string err;
+    CHECK(db.addFile(ashtest::dataDir() + "/Morrowind.esm", err));
+    Targets places;
+    places.build(db, dlg);
+    TargetFiles files;
+    TargetFiles::Report report;
+    CHECK(files.add(R"({"format": 1, "quests": {"q": {
+        "1": {"steps": [{"targets": [{"object": "misc_skull_llevule", "done": "carried"}]}, {"targets": [{"actor": "sharn gra-muzgob"}]}]},
+        "2": {"targets": [{"actor": "caius cosades"}]},
+        "3": {"targets": [{"actor": "rat", "done": {"dead": "rat", "count": 3}}]},
+        "4": {"targets": [{"place": "Suran"}, {"actor": "vivec_god"}], "need": "any"},
+        "5": {"targets": [{"place": "Suran"}], "goal": "Our own words"}
+    }}})", "test", report));
+    const auto line = [&](int index, size_t step, const char* cell = "") {
+        const Entry* e = files.find("q", index);
+        if (!e || e->steps.size() <= step) return std::string("none");
+        std::vector<const Goal*> open;
+        for (const Goal& g : e->steps[step].targets) open.push_back(&g);
+        return goalLine(*e, e->steps[step], open, db, places, cell);
+    };
+    const std::string get = line(1, 0), take = line(1, 1), speak = line(2, 0), kill = line(3, 0), either = line(4, 0);
+    CHECK(get.rfind("Get the Skull", 0) == 0);
+    CHECK(take.rfind("Take the Skull", 0) == 0 && take.find(" to Sharn gra-Muzgob in Balmora, Guild of Mages") != std::string::npos);
+    CHECK(speak == "Speak to Caius Cosades in Balmora, Caius Cosades' House");
+    CHECK(line(2, 0, "balmora, caius cosades' house") == "Speak to Caius Cosades");
+    CHECK(kill == "Kill 3 Rat");
+    CHECK(either.rfind("Look around in Suran, or speak to Vivec", 0) == 0);
+    CHECK(line(5, 0) == "Our own words");
 }

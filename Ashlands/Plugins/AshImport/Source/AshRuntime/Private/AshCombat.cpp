@@ -364,7 +364,7 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 				if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(TEXT("Your weapon has no effect."));
 		}
 	Final = Blocked(From, To, Final, bKnockdown);
-	if (V) V->PlayEffect(RefOf(To), HitSound(D, Armor, !Weapon && Final <= 0.f));
+	if (V) V->PlayVaried(RefOf(To), HitSound(D, Armor, !Weapon && Final <= 0.f));
 
 	if (bToPlayer)
 	{
@@ -511,7 +511,7 @@ float UAshCombatSubsystem::Blocked(AActor* From, AActor* To, float Damage, bool&
 	Mine.fatigue = FMath::Max(0.f, Mine.fatigue - Damage * 0.4f);
 	if (bPlayer)
 		if (UAshCharacterSubsystem* C = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) C->Practice(0, 0);
-	if (UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>()) V->PlayEffect(RefOf(To), bShield ? TEXT("Heavy Armor Hit") : TEXT("Light Armor Hit"));
+	if (UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>()) V->PlayVaried(RefOf(To), bShield ? TEXT("Heavy Armor Hit") : TEXT("Light Armor Hit"));
 	UE_LOG(LogAshFight, Display, TEXT("%s blocks: %.1f of %.1f gets through"), bPlayer ? TEXT("The player") : *To->GetActorNameOrLabel(), Left, Damage);
 	return Left;
 }
@@ -571,7 +571,7 @@ void UAshCombatSubsystem::Shoot(AActor* From, const FVector& At, const FVector& 
 		M->RegisterComponent();
 	}
 	Shot.Actor->SetActorLocationAndRotation(At, Shot.Velocity.Rotation());
-	if (UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>()) V->PlayEffect(Actor ? RefOf(From) : nullptr, TEXT("bowShoot"));
+	if (UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>()) V->PlayVaried(Actor ? RefOf(From) : nullptr, TEXT("bowShoot"));
 	UE_LOG(LogAshFight, Display, TEXT("%s shoots %s (%.1f damage)"), *From->GetActorNameOrLabel(), *(Ammo.IsEmpty() ? Launcher : Ammo), H.damage);
 	Shots.Add(Shot);
 }
@@ -651,7 +651,7 @@ void UAshCombatSubsystem::OnActorDied(UAshCombatComponent* Who, AActor* By)
 				M->Show(UTF8_TO_TCHAR(Records->gameString("sKilledEssential", "Someone the main quest needs has died.").c_str()));
 	if (By && By == ThePlayer(By->GetWorld())) AshWerewolf::Killed(GetGameInstance(), R);
 	if (By && By == ThePlayer(By->GetWorld())) Murders.Add(R->Key());
-	if (UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>()) V->PlayEffect(R, TEXT("Body Fall Medium"));
+	if (UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>()) V->PlayVaried(R, TEXT("Body Fall Medium"));
 }
 
 int32 UAshCombatSubsystem::DeadCount(const FString& BaseId) const
@@ -733,7 +733,7 @@ void UAshCombatSubsystem::AttackReleased()
 	SwingTime = 0.f;
 	bSwingLanded = false;
 	if (UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>())
-		V->PlayEffect(nullptr, PendingSwing > 0.7f ? TEXT("SwishL") : PendingSwing > 0.4f ? TEXT("SwishM") : TEXT("SwishS"));
+		V->PlayVaried(nullptr, PendingSwing > 0.7f ? TEXT("SwishL") : PendingSwing > 0.4f ? TEXT("SwishM") : TEXT("SwishS"));
 }
 
 void UAshCombatSubsystem::LandPlayerSwing()

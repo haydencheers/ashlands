@@ -11,6 +11,7 @@ expect markers == 2
 expect marker-from sevilo othan < 60
 expect marker-from daynila valas < 60
 expect objective ~ Sevilo Othan and Daynila Valas
+expect objective ~ Kill
 do Ash.Hurt sevilo othan 9999
 wait marker sevilo othan == 0 within 5
 expect markers == 1

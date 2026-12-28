@@ -4,6 +4,7 @@
 //                                                     keep the output out of the repository
 //   questcheck brief  <Data Files> <quest or prefix*>...  the same, short: entries, who writes each, and where every
 //                                                     person, thing and place that is named stands. Game text too
+//   questcheck goals  <Data Files> <file.json> [prefix]  the line shown on the screen for every entry and step
 //   questcheck where  <Data Files> <id or place>... where objects stand, who carries or spawns them; where a place is
 //   questcheck script <Data Files> <name>...          a script's source (game text too)
 //   questcheck check  <Data Files> <file.json>... [only=<prefix>,...] [show]
@@ -25,6 +26,7 @@
 #include "ash/dialogue/Dialogue.h"
 #include "ash/esm/WorldDatabase.h"
 #include "ash/quest/Targets.h"
+#include "ash/quest/Wording.h"
 
 using namespace ash;
 using esm::toLowerAscii;
@@ -584,6 +586,26 @@ int main(int argc, char** argv) {
     indexWriters();
     if (mode == "brief") indexNames();
     if (mode == "survey") survey(), shapes();
+    if (mode == "goals") {
+        std::ifstream in(argv[3], std::ios::binary);
+        const std::string json((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        quest::TargetFiles files;
+        quest::TargetFiles::Report report;
+        files.add(json, argv[3], report);
+        quest::Targets places;
+        places.build(db, dlg);
+        const std::string prefix = argc > 4 ? toLowerAscii(argv[4]) : "";
+        for (const auto& [quest, entries] : files.all())
+            for (const auto& [index, all] : entries) {
+                if (quest.rfind(prefix, 0) != 0) continue;
+                for (const quest::Step& s : all.back().steps) {
+                    std::vector<const quest::Goal*> open;
+                    for (const quest::Goal& g : s.targets) open.push_back(&g);
+                    if (!open.empty()) std::printf("%s %d\t%s\n", quest.c_str(), index, quest::goalLine(all.back(), s, open, db, places, "").c_str());
+                }
+            }
+        return 0;
+    }
     if (mode == "check") {
         std::vector<std::string> paths, only;
         bool show = false;

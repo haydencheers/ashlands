@@ -50,8 +50,11 @@ An index is the exact number a script or a dialogue result sets with `Journal`, 
 | `need` | `"all"` (default): every target has to be done. `"any"`: one is enough, as when two ways are open |
 | `steps` | Instead of `targets`: a list of steps, each with its own `targets`, `need` and `goal`. Only the first step that is not done is shown |
 | `finishes` | `true`: the quest counts as complete once all steps are done, or at once if there are no targets. For quests whose journal never marks an end. Default `false` |
-| `goal` | Optional: the goal in a few words, shown in place of "find ...". Write it yourself; do not copy the game's text. In an entry with `steps` it belongs in each step. Keep it under 60 letters |
+| `goal` | Optional: the goal in a few words, shown in place of the line the game makes itself. Write it yourself; do not copy the game's text. In an entry with `steps` it belongs in each step. Keep it under 60 letters |
 | `unsure` | Optional: why you are not certain. The game ignores it; the checking tool lists it |
+
+Without a `goal` the game words the line from the targets: "Kill ...", "Get ... from ...", "Take ... to ..." after a step that
+fetched it, "Speak to ... in ...". `questcheck goals <Data Files> <file>` prints them all; write a `goal` where one misleads.
 
 An entry needs `targets`, `steps` or `"finishes": true`.
 

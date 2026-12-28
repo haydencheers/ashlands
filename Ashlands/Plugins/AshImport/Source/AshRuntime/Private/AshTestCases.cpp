@@ -540,6 +540,7 @@ private:
 		if (Head == TEXT("hours")) return N(Clock->GetElapsedHours());
 
 		// Windows.
+		if (Head == TEXT("sound-pitch")) return N(Sub<UAshVoiceSubsystem>()->LastPitch());  // of the last swing, blow or fall
 		if (Head == TEXT("menu")) return N(Sc->IsMenuMode() ? 1 : 0);
 		if (Head == TEXT("box")) return N(Msg->IsMenuMode() ? 1 : 0);
 		if (Head == TEXT("told")) return N(Listener.Told(Rest) ? 1 : 0);

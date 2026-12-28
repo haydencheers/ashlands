@@ -94,6 +94,19 @@ void UAshVoiceSubsystem::PlayEffect(UAshReferenceComponent* Where, const FString
 	Effects.Add(Key, A);
 }
 
+void UAshVoiceSubsystem::PlayVaried(UAshReferenceComponent* Where, const FString& SoundId, float Volume)
+{
+	VariedPitch = FMath::FRandRange(0.92f, 1.08f);
+	PlayEffect(Where, SoundId, Volume * FMath::FRandRange(0.85f, 1.f), VariedPitch);
+}
+
+float UAshVoiceSubsystem::CryPitch(const AActor* Of)
+{
+	const UAshReferenceComponent* R = Of ? Of->FindComponentByClass<UAshReferenceComponent>() : nullptr;
+	const float Own = R ? float(FCrc::StrCrc32(*R->Key()) % 1000) / 999.f : 0.5f;  // the same whenever it is met
+	return FMath::Lerp(0.92f, 1.08f, Own) * FMath::FRandRange(0.97f, 1.03f);
+}
+
 void UAshVoiceSubsystem::StopEffect(const UAshReferenceComponent* Where, const FString& SoundId)
 {
 	if (TWeakObjectPtr<UAudioComponent>* A = Effects.Find(EffectKey(Where, SoundId)))

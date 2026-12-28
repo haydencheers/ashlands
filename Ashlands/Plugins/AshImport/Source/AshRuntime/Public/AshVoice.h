@@ -27,6 +27,11 @@ public:
 	// Sound effects by SOUN id (script PlaySound, PlaySound3D[VP], PlayLoopSound3D[VP], StopSound, GetSoundPlaying).
 	// Where null: 2D. The record's volume scales Volume. A loop restarts when it ends until stopped.
 	void PlayEffect(UAshReferenceComponent* Where, const FString& SoundId, float Volume = 1.f, float Pitch = 1.f, bool bLoop = false);
+	// Weapons, blows and falls: a little higher or lower each time (ours; the original's data has one pitch for each).
+	void PlayVaried(UAshReferenceComponent* Where, const FString& SoundId, float Volume = 1.f);
+	// Animals: each has a voice of its own, and no two cries of it are quite alike (ours as well).
+	static float CryPitch(const AActor* Of);
+	float LastPitch() const { return VariedPitch; }  // (tests)
 	void StopEffect(const UAshReferenceComponent* Where, const FString& SoundId);
 	bool IsEffectPlaying(const UAshReferenceComponent* Where, const FString& SoundId) const;
 
@@ -39,4 +44,5 @@ private:
 	};
 	TMap<FString, FSpeech> Speaking;  // reference key
 	TMap<FString, TWeakObjectPtr<UAudioComponent>> Effects;  // reference key + "|" + lower-case sound id
+	float VariedPitch = 1.f;
 };

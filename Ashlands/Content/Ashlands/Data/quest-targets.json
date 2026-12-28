@@ -644,15 +644,15 @@
       "30, 34, 36, 38, 40": { "targets": [{ "actor": "vivec_god" }] },
       "50, 55": { "steps": [
         { "targets": [{ "place": "Vemynal", "done": { "carried": "sunder" } }, { "place": "Odrosal", "done": { "carried": "keening" } }] },
-        { "targets": [{ "place": "Dagoth Ur", "done": { "journal": "C3_DestroyDagoth", "index": 20 } }] } ] }
+        { "targets": [{ "place": "Dagoth Ur", "done": { "journal": "C3_DestroyDagoth", "index": 20 } }], "goal": "Take Sunder and Keening to the heart of Dagoth Ur" } ] }
     },
     "B8_Nibani_2_Vivec": { "1": { "targets": [{ "actor": "tholer saryoni", "done": { "journal": "B8_MeetVivec", "index": 30 } }] } },
     "C0_Act_C": { "10, 15, 20": { "note": "B8_MeetVivec shows the way through the citadels.", "targets": [] } },
     "C0_Act_C_Expo": { "1": { "targets": [] } },
     "C2_Sunder": { "1": { "targets": [] } },
     "C3_DestroyDagoth": {
-      "5": { "targets": [{ "place": "Akulakhan's Chamber" }] },
-      "20": { "targets": [{ "place": "Dagoth Ur, Facility Cavern" }] }
+      "5": { "targets": [{ "place": "Akulakhan's Chamber" }], "goal": "Destroy the Heart with Sunder and Keening" },
+      "20": { "targets": [{ "place": "Dagoth Ur, Facility Cavern" }], "goal": "Get out of Dagoth Ur alive" }
     },
     "CX_BackPath": {
       "1, 5, 10": { "note": "Where the two books are is not said.", "targets": [{ "actor": "yagrum bagarn" }] },

@@ -28,7 +28,8 @@ struct FAshQuestSpot
 struct FAshQuestMark
 {
 	FString QuestId, Quest;  // journal ID in lower case; title
-	FString Objective;       // the title and what to do, in words; empty when nothing is known
+	FString Goal;            // what to do, in one line; empty when nothing is known
+	FString Objective;       // the title and the goal
 	TArray<FAshQuestSpot> Spots;
 	bool bFinished = false;
 	bool IsSet() const { return !Objective.IsEmpty(); }

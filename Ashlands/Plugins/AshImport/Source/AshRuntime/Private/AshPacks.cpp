@@ -535,6 +535,63 @@ UStaticMesh* UAshAssetSubsystem::BuildPackMesh(const FString& ModelKey)
 	return Mesh;
 }
 
+const std::vector<std::vector<ash::nif::MeshPart>>& UAshAssetSubsystem::PackBodyPart(const std::string& Model)
+{
+	static const std::vector<std::vector<ash::nif::MeshPart>> None;
+	const std::string Original = ash::vfs::FileSystem::normalize("meshes/" + Model);
+	const ash::pack::Pack* From = nullptr;
+	const ash::pack::PackMesh* Entry = bPacksOn && Packs ? Packs->mesh(Original, From) : nullptr;
+	if (!Entry) return None;
+	const FString ModelKey = PacksFromUtf8(Original);
+	if (const auto* Found = PackBodyParts.Find(ModelKey)) return *Found;
+	auto& Out = PackBodyParts.Add(ModelKey);
+	size_t Triangles = 0;
+	bool bMoves = false;
+	for (const std::string& File : Entry->lods)
+	{
+		TArray64<uint8> Bytes;
+		ash::pack::GlbMesh G;
+		std::string Err;
+		if (!FFileHelper::LoadFileToArray(Bytes, *PacksFromUtf8(File)))
+			Err = "cannot be read";
+		else if (ash::pack::readGlb(Bytes.GetData(), size_t(Bytes.Num()), G, Err))
+			for (const ash::pack::GlbPart& P : G.parts)
+				if (P.positions.size() > 65535) Err = "more than 65,535 corners in one part";
+				else if (!From->materials.count(P.material)) Err = "the pack has no material '" + P.material + "'";
+		if (Err.empty() && G.parts.empty()) Err = "has no triangles";
+		if (!Err.empty())
+		{
+			UE_LOG(LogAshPacks, Warning, TEXT("%s: %s; the original is used"), *PacksFromUtf8(File), *PacksFromUtf8(Err));
+			Out.clear();
+			return Out;
+		}
+		std::vector<ash::nif::MeshPart>& Level = Out.emplace_back();
+		for (ash::pack::GlbPart& P : G.parts)
+		{
+			ash::nif::MeshPart& M = Level.emplace_back();
+			const FString Key = TEXT("pack|") + PacksFromUtf8(From->id) + TEXT("|") + PacksFromUtf8(P.material);
+			if (!Materials.Contains(Key))
+			{
+				UMaterialInterface* Made = NewPackSurface(From->materials.find(P.material)->second);
+				Materials.Add(Key, Made);
+			}
+			M.packMaterial = PacksUtf8(Key);
+			M.name = P.material;
+			M.positions = std::move(P.positions);
+			M.normals = std::move(P.normals);
+			M.tangents = std::move(P.tangents);
+			if (P.uvs.size() == M.positions.size()) M.uvSets.push_back(std::move(P.uvs));
+			for (const auto& T : P.triangles) M.triangles.push_back({uint16_t(T[0]), uint16_t(T[1]), uint16_t(T[2])});
+			M.talk = {std::move(P.talk.moves), std::move(P.talk.normals)};
+			M.blink = {std::move(P.blink.moves), std::move(P.blink.normals)};
+			bMoves = bMoves || !M.talk.moves.empty() || !M.blink.moves.empty();
+			if (Out.size() == 1) Triangles += M.triangles.size();
+		}
+	}
+	UE_LOG(LogAshPacks, Display, TEXT("Pack body part for %s: %d triangles, %d levels, %s"), *ModelKey, int32(Triangles), int32(Out.size()), bMoves ? TEXT("with a face that moves") : TEXT("no moving face"));
+	return Out;
+}
+
 TSharedPtr<ash::pack::Solid> UAshAssetSubsystem::PackSolid(const FString& ModelKey) const
 {
 	const ash::pack::Pack* From = nullptr;
@@ -565,6 +622,7 @@ void UAshAssetSubsystem::SetPacks(bool bOn)
 	if (bOn == bPacksOn || !GetGameInstance()->GetWorld()) return;
 	SwapMeshes([this, bOn] { bPacksOn = bOn; }, bOn ? TEXT("Art packs on") : TEXT("Art packs off"));
 	ApplyTerrainMaterials();
+	DressAgain();
 }
 
 void UAshAssetSubsystem::SetSmooth(bool bOn)
@@ -591,6 +649,8 @@ void UAshAssetSubsystem::AddPacks(const FString& Folder)
 			else It.Value().bPackable = It.Value().bPackable || Packs->mesh(PacksUtf8(It.Key().Left(It.Key().Contains(TEXT("|")) ? It.Key().Find(TEXT("|")) : It.Key().Len())), From) != nullptr;
 	}, TEXT("Packs added"));
 	for (UStaticMesh* M : Old) { MeshSource.Remove(M); Solids.Remove(M); }
+	PackBodyParts.Reset();
+	DressAgain();
 }
 
 void UAshAssetSubsystem::SetRealFire(bool bOn)

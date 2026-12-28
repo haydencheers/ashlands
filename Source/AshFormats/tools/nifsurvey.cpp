@@ -45,6 +45,40 @@ int main(int argc, char** argv) {
     std::string err;
     std::vector<uint8_t> bytes;
 
+    if (cmd == "morphs") {
+        // Every file with changing shapes: its shapes, their keys and how far they move, and the times the file names.
+        for (int i = 2; i < argc; ++i) {
+            BsaArchive a;
+            if (!a.open(argv[i], err)) { std::fprintf(stderr, "%s\n", err.c_str()); return 1; }
+            for (const BsaEntry& e : a.entries()) {
+                ash::nif::NifFile nif;
+                ash::nif::NifError ne;
+                if (!isNifPath(e.path) || !a.read(e, bytes, err) || !nif.parse(bytes.data(), bytes.size(), ne)) continue;
+                std::string line;
+                for (size_t b = 0; b < nif.blocks().size(); ++b) {
+                    const auto* o = nif.block(int32_t(b));
+                    if (!o) continue;
+                    if (const auto* t = dynamic_cast<const ash::nif::NiTextKeyExtraData*>(o))
+                        for (const auto& k : t->keys) { line += " [" + std::to_string(k.time).substr(0, 6) + " " + k.text + "]"; }
+                    if (const auto* c = dynamic_cast<const ash::nif::NiSingleDataController*>(o); c && dynamic_cast<const ash::nif::NiMorphData*>(nif.block(c->data)))
+                        line += " (flags " + std::to_string(c->flags) + " " + std::to_string(c->startTime) + "-" + std::to_string(c->stopTime) + ")";
+                    if (const auto* m = dynamic_cast<const ash::nif::NiMorphData*>(o)) {
+                        line += " {relative " + std::to_string(m->relativeTargets) + " verts " + std::to_string(m->numVertices);
+                        for (const auto& s : m->morphs) {
+                            float far = 0;
+                            for (const auto& v : s.vertices) far = std::max(far, std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]));
+                            line += " | far " + std::to_string(far) + " ip " + std::to_string(s.keys.interpolation) + ":";
+                            for (const auto& k : s.keys.keys) line += " " + std::to_string(k.time).substr(0, 5) + "=" + std::to_string(k.value).substr(0, 5);
+                        }
+                        line += "}";
+                    }
+                }
+                if (line.find('{') != std::string::npos) std::printf("%s:%s\n", e.path.c_str(), line.c_str());
+            }
+        }
+        return 0;
+    }
+
     if (cmd == "parse") {
         // Parses every NIF/KF with ash::nif and groups failures by message.
         std::map<std::string, std::pair<size_t, std::string>> failures;  // message -> (count, example)

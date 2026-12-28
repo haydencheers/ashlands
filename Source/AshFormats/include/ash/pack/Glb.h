@@ -19,12 +19,18 @@ struct GlbPart {
     std::vector<std::array<float, 4>> tangents;            // xyz as the normals; w is glTF's handedness
     std::vector<std::array<float, 2>> uvs;
     std::vector<std::array<uint32_t, 3>> triangles;
+    // Shape keys "talk" (the mouth wide open) and "blink" (the eyes shut): changes, one for each vertex, or empty.
+    struct Shape {
+        std::vector<std::array<float, 3>> moves, normals;
+    };
+    Shape talk, blink;
 };
 struct GlbMesh {
     std::vector<GlbPart> parts;
     size_t images = 0;  // pictures inside the file, which a pack may not hold
 };
-// Reads every mesh of the scene, its nodes' transforms applied. Compressed or sparse data is an error, not skipped.
+// Reads every mesh of the scene, its nodes' transforms applied. Compressed data is an error, not skipped, and
+// so is a shape key that is neither "talk" nor "blink". Shape keys may be sparse, as Blender writes them.
 ASH_API bool readGlb(const uint8_t* data, size_t size, GlbMesh& out, std::string& err);
 ASH_API std::vector<uint8_t> writeGlb(const GlbMesh& mesh, const std::string& name);
 

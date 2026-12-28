@@ -11,6 +11,7 @@
 #include "dr_libs_mp3decoder.h"
 #endif
 
+#include "ash/audio/Loudness.h"
 #include "ash/audio/Wav.h"
 #include "ash/vfs/FileSystem.h"
 
@@ -89,6 +90,16 @@ void UAshSoundWave::SetPcm(const TSharedPtr<const FAshPcm, ESPMode::ThreadSafe>&
 	NumChannels = Pcm->Channels;
 	SetSampleRate(Pcm->Rate);
 	Duration = bLoop ? float(INDEFINITELY_LOOPING_DURATION) : Pcm->Seconds();
+}
+
+float UAshSoundWave::Loudness(float AtSeconds)
+{
+	if (!Pcm || AtSeconds < 0.f) return 0.f;
+	if (Loud.empty()) Loud = ash::audio::loudness(Pcm->Samples.GetData(), size_t(Pcm->Samples.Num()), Pcm->Channels, Pcm->Rate);
+	const float F = AtSeconds * ash::audio::kLoudnessPerSecond;
+	const size_t I = size_t(F);
+	if (I >= Loud.size()) return 0.f;
+	return FMath::Lerp(Loud[I], I + 1 < Loud.size() ? Loud[I + 1] : 0.f, F - float(I));
 }
 
 ISoundGeneratorPtr UAshSoundWave::CreateSoundGenerator(const FSoundGeneratorInitParams& InParams)

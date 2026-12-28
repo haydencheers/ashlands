@@ -14,7 +14,7 @@
 #include "ash/vfs/Ownership.h"
 
 namespace {
-int box(const char* file, float h, float t) {
+int box(const char* file, float h, float t, bool face = false) {
     ash::pack::GlbPart p;
     p.material = "box";
     static const uint32_t side[6][4] = {{0, 2, 3, 1}, {4, 5, 7, 6}, {0, 1, 5, 4}, {2, 6, 7, 3}, {0, 4, 6, 2}, {1, 3, 7, 5}};
@@ -29,6 +29,12 @@ int box(const char* file, float h, float t) {
         p.triangles.push_back({s * 4, s * 4 + 1, s * 4 + 2});
         p.triangles.push_back({s * 4, s * 4 + 2, s * 4 + 3});
     }
+    if (face)  // its lower half drops for the mouth, its upper narrows for the eyes
+        for (auto& v : p.positions) {
+            v[2] -= t / 2;
+            p.talk.moves.push_back({0.f, 0.f, v[2] < 0 ? -t / 4 : 0.f});
+            p.blink.moves.push_back({v[2] > 0 ? -v[0] / 2 : 0.f, 0.f, 0.f});
+        }
     ash::pack::GlbMesh g;
     g.parts.push_back(p);
     const auto bytes = ash::pack::writeGlb(g, "box");
@@ -41,6 +47,7 @@ int box(const char* file, float h, float t) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 5 && std::string(argv[1]) == "--face") return box(argv[2], float(std::atof(argv[3])), float(std::atof(argv[4])), true);
     if (argc == 5 && std::string(argv[1]) == "--box") return box(argv[2], float(std::atof(argv[3])), float(std::atof(argv[4])));  // for tests: half width, height
     if (argc != 3) { std::fprintf(stderr, "usage: packcheck <Data Files> <folder of packs>\n"); return 2; }
     const std::string data = argv[1];

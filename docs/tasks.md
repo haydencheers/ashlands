@@ -1,0 +1,238 @@
+# Task cards
+
+Written 29 December 2026. [plan-to-finish.md](plan-to-finish.md) says what is left and in which order; this file cuts it into pieces that one
+session or sub agent can take whole. B-numbers are in [audit-2026-12-29.md](audit-2026-12-29.md), which says for each what the original does and
+where our code falls short: **read the B-entries of a card first**. D-numbers: [defects.md](defects.md).
+
+## How to take a card
+1. A git worktree and branch of its own, from the newest main. Rules for everyone: PLAN.md §1.1 (clean room: no source of other engines, no decompiling),
+   no original data in the repository, nothing pushed, `docs/work-log.md` kept, `Ashlands/Config/DefaultEngine.ini` never committed.
+2. Two cards of the **same lane** touch the same files: one after the other. Cards of different lanes can run side by side.
+3. Every card ends with cases in `tests/cases`, the full suite (`tools/regress.ps1`) passing, and one branch to be merged by the engine session.
+   "Done when" is what those cases must show.
+4. What a card needs from the owner is asked before it starts, not at the end.
+
+Size: S an hour or two, M half a day, L a day or more, as rough guesses. `R/` is `Ashlands/Plugins/AshImport/Source/AshRuntime/Private/`, `F/` is `Source/AshFormats/src/`.
+
+| Lane | Files it owns |
+|---|---|
+| A Saves and scripts | `R/AshSave.cpp`, `AshScripts.cpp`, `AshWorldFunctions.cpp`, `AshMoreFunctions.cpp` |
+| B Fights and people | `R/AshCombat*.cpp`, `AshWanderComponent.cpp`, `AshActors.cpp`, `AshCompanions.cpp` |
+| C Magic | `R/AshMagic*.cpp`, `AshConjure.cpp`, `F/magic` |
+| D Things and trade | `R/AshInventory*.cpp`, `AshWear.cpp`, `AshMaking.cpp`, `AshLocks.cpp`, `AshServices.cpp`, `AshBag.cpp`, `F/items` |
+| E World and sky | `R/AshCells.cpp`, `AshWorld.cpp`, `AshSky.cpp`, `AshExterior.cpp`, `AshTerrain.cpp`, `AshAssets.cpp`, `AshSound.cpp`, `AshAmbience.cpp`, `AshMusic.cpp` |
+| F Screens | `R/Ash*Window.cpp`, `Ash*Menu.cpp`, `AshOptions.cpp`, `AshGamepad.cpp`, `AshCharacter.cpp`, `AshMap*.cpp` |
+| G Talk and journal | `R/AshDialogue*.cpp`, `AshChatter.cpp`, `AshJournalWindow.cpp`, `F/dialogue` |
+| Q Quest tests | `tests/sources`, `tests/cases/quest-*.txt`, `guild-*.txt` and the like |
+| R Release | `README.md`, `LICENSE`, `Ashlands/Config`, `*.Build.cs`, `tools`, `R/AshData.cpp` |
+| P Plugins | new files under `Ashlands/Plugins`, `F/lively`, `F/scatter` |
+
+---
+
+## Release week: public by Sunday 3 January 2027
+
+The owner, 29 December: "Let's try to aim to make this public by the end of the week. The asset reimagining may not be part of this (but it'll be a
+seperate project so not the end of the world)."
+
+**What must be there:** R-1 to R-8, A-1 to A-4, P-1. **Wanted, dropped if late:** P-2, P-3, E-1, Q-1 to Q-3. **Not part of it:** the new art.
+R-4 is the largest unknown and comes first: nobody has yet made a game that runs without the editor.
+
+| Day | Main work | Beside it |
+|---|---|---|
+| Tue 29 | Faces and pack heads (in work); this plan; P-1 | Q-1 (sub agent) |
+| Wed 30 | R-4 stand-alone game, first attempt | R-2 what the repository holds; Q |
+| Thu 31 | R-5 choosing the install; A-1, A-2 | P-2 scattering |
+| Fri 1 | A-3, A-4; E-1 films | R-3, R-6 texts |
+| Sat 2 | R-7 on a clean machine; what it turns up | P-3 clutter by region |
+| Sun 3 | R-8: last checks; the owner plays, decides and publishes | |
+
+### R-1 What becomes public (owner, before R-2 ends)
+The source; or the source and a game to download. Recommended: both if R-4 succeeds by Friday, else the source first and the game when it is ready.
+Where (GitHub under which account), and whether issues and contributions are welcome.
+
+### R-2 What the repository holds. Lane R, M
+- Run the leak gate over every tracked file (`leakgate <Data Files> <index> <folder> --release`), and look by hand at what it cannot see: `Content/Ashlands/Data/quest-targets.json`,
+  `tests/cases`, `tests/sources`, `spec/`, `docs/`. Look for sentences of the original (dialogue, journal, books); ids and names of things are facts and may stay.
+- Private things: the owner's e-mail address stands in the author line of **every commit** (306); the user name and disk paths stand in scripts and documents. Paths become
+  settings or examples.
+- Propose: a public repository that begins with one fresh commit under a no-reply address, the full history staying private. This also leaves behind whatever old commits hold. The other
+  way is to rewrite the history; riskier, and gains only the log.
+- Read once as a stranger would: the work log and audits quote the owner and name other people's projects. List what to leave out; the owner decides.
+
+Done when: a list of every finding with what was done, a script `tools/public-copy.ps1` that makes the folder to publish from a commit, and the leak gate passing on that folder.
+
+### R-3 Licence and names. Lane R, S. Needs: owner's choice of licence
+- `LICENSE` for our code (PolyForm Noncommercial was suggested; the owner has not decided). A separate line for the few content files of ours.
+- Check today's texts, not memory: the Unreal Engine licence (our source may be public; engine source may not be in it; what a free download must say), Bethesda's present rules for mods and
+  fan projects, the notices a packaged game needs (Unreal's third-party list, the MP3 reader).
+- README and title screen: needs an owned copy; not made, approved or supported by Bethesda or Microsoft; names belong to their owners. No logo or picture of the original's in our branding.
+
+### R-4 A game that runs without the editor. Lane R, L, the largest risk
+- Today it runs as `UnrealEditor.exe -game`. Package `Ashlands` for Windows (Development first, then Shipping).
+- Expect: materials and their versions for people, instances and faces must be cooked in; the seven kinds of `Ash.*` commands the menus themselves use must not depend on the console, which Shipping
+  leaves out (B-059); code under `WITH_EDITOR`; compressed face shapes (`UMorphTarget`) and meshes made at run time, which editor builds allow more freely; folders for saves and caches; the MP3 reader.
+- `Content/Ashlands/Data` must be packed; `Content/Morrowind` and caches must not (docs/architecture.md §4).
+- A smoke run of the packaged game: `tools/regress.ps1 -Quick` against it, or the live link in a Development package.
+
+Done when: the packaged game starts, begins a new game, saves, loads, goes through a door, fights and speaks, on this machine; its size and the steps are written down; `tools/package.ps1` makes it again.
+
+### R-5 Finding and checking the player's own game. Lane R, S (B-019)
+At first start look in the Steam and GOG places; else ask for the folder in a window that works with a pad; remember it; check with the hashes that exist (`R/AshData.cpp`). Say plainly what is
+missing or differs. A game without Tribunal or Bloodmoon: say that all three are needed for now.
+Done when: cases for found, chosen, wrong folder, one file changed.
+
+### R-6 Words for strangers. Lane R, S
+README: what it is, what works and what does not (from plan-to-finish.md, honestly), how to play, how to build, controls, how to report a fault, that it was written with Claude. Pictures only as the owner approves.
+
+### R-7 A clean machine. Lane R, M. Needs R-4, R-5; the owner or a second computer
+No Unreal, no project folder, another user name, a card by NVIDIA and one by AMD if possible. The first ten minutes of play, by hand.
+
+### R-8 The last check. Needs all above
+Full suite; leak gate on the source folder and on the content before packing; an hour of play by the owner; version number; then **the owner publishes**. No session pushes anything without the owner's word.
+
+---
+
+## P. Plugins inside the engine project
+
+The owner, 29 December: the livelier world and the clutter are merged into the engine project, "I wouldn't mind if it's treated as a plugin, but in engine"; livelier world **off** by default, clutter **on**.
+
+### P-1 Merge the livelier world. Lane P, S
+Branch `claude/lively-world-2aa8f8` (four commits; stages 1 and 2: more enemies around Seyda Neen). Touches combat, saves, scripts and options in a few lines each: merge by hand where both sides changed
+`AshSave.cpp`. Its save fields need a version number of their own after 22. Default off in `AshOptions.cpp`.
+Done when: its cases (`tests/cases/lively.txt`) and the full suite pass; switched off, not one added creature; an older save loads.
+
+### P-2 Scattering: what makes grass and clutter possible. Lane P, L
+The format is agreed: `docs/scatter-proposal.md` in the art repository, taken over into [packs-and-mods.md](packs-and-mods.md) by this card.
+1. **Rules without the game** (`F/scatter`, tested): read `scatter` lists; for a cell give the places, from ground pictures and their blend, slope, height over water, patches, distances kept from doors, path lines,
+   objects and plants one can harvest. The same place always gives the same result.
+2. **In the game**: instanced meshes for each cell round the player, made in the background, dropped with the cell; two levels, thinning out by distance; no shadow, no collision, not saved, cannot be aimed at.
+3. **Look**: foot tinted by the ground, tip moved by the wind (vertex colour 0 to 1).
+4. **Option** "Grass and clutter": off, low, medium, high; **medium at first start**.
+
+Trial with `trials/swamp-tuft` of the art repository. Done when: nothing grows on roads, in doorways, in water or indoors; `Ash.Speed` with and without it is written down (goal: under 2 ms at medium); the owner has seen it.
+
+### P-3 Clutter by region. Lane P with the art project, M. Needs P-2
+Bring in the models of `trials/biomes` as our own plugin content (CC or our licence, decided with R-3), one list for each region from `clutter-plan.md`. Bitter Coast first, then Ascadian Isles, West Gash, Grazelands.
+Goes public only if its models and pictures are wholly ours: the leak gate and their provenance notes say so.
+
+### P-4 Rock faces on steep ground. Lane P, M. After release
+Second part of the scatter proposal: rock pictures laid on from the side where the ground is steep, then outcrops. Needs the answer which slopes cannot be walked.
+
+### P-5 More townspeople; more of the wilds. Lane P, L. After release
+[plugin-lively-world.md](plugin-lively-world.md), stage 3. Quest places left alone.
+
+### P-6 Heads, bodies and clothes from packs. Lanes E and P
+Heads and hair (rigid parts), with "talk" and "blink": done with the faces, 29 December. Next, undecided: parts that bend (joints and weights in `.glb`), M; a crowd measured, S.
+
+---
+
+## A. Nothing is lost (stage 1)
+
+### A-1 Hours that pass run magic. Lanes C then A, S (B-003)
+One function "so many hours pass" that every way of passing time calls (`AshSky::Advance`): spells, potions, diseases and summons run down; what harms harms, but waiting never kills outright without a word; pools fill as in rest or waiting.
+Done when: a one-minute curse is gone after an hour's wait; a long one has the right time left; poison takes its toll; a summoned creature is gone; a constant effect stays; training, travel and jail do the same.
+
+### A-2 A save keeps what it should. Lane A, M (B-004, B-005, B-006, B-009, B-014)
+Magic on others with its time left; `SetPos` kept; a death a script waits for is kept; weather set for a region from afar; orders, `StopCombat` and `Resurrect` for people whose place is not loaded, kept until it is.
+Done when: a save in the middle of a fight, a spell and a quest gives back the same, one case for each item.
+
+### A-3 People stay where they went; orders in turn. Lane B then A, M (B-012, B-013)
+Where a living person is goes into the save and survives an unload, except for those whose record sends them home. A list of orders instead of one; "use" orders do use the thing.
+
+### A-4 Goods as evidence; a brawl warns. Lane B, S (B-016, B-015)
+Goods taken go into the evidence chest of the nearest prison where the data names one. Fellow members: warnings first, then expelled.
+
+### A-5 Smaller. Lane A, S (B-008, B-093, B-094)
+Compare B-008 with the original first (the owner has it). Health kept as gained at each level; bodies lie as they fell.
+
+---
+
+## Q. Every quest line to its end (stage 2). Lane Q
+
+Each card: read the line with `questcheck`, write `tests/sources/<line>.src`, run, mend what stops it. Pure tests need no other lane; a fault found goes to that lane's card or is mended if small.
+
+| Card | Lines | Size | State |
+|---|---|---|---|
+| Q-1 | House Hlaalu, Redoran, Telvanni, strongholds | L | in work (sub agent, 29 Dec) |
+| Q-2 | Temple, Imperial Cult, Imperial Legion | L | same agent, after Q-1 |
+| Q-3 | What the four guilds lack: Alleius' Bounty; the Dwarves, the bowl, Trebonius' Telvanni; ring, books, goblet, Enamor; most of the 27 Threads | M | same agent |
+| Q-4 | Vampires: catching it, three clans, the cure | M | open |
+| Q-5 | Daedric quests; the many small ones, by town | L | open |
+| Q-6 | Werewolf side of Bloodmoon; East Empire Company, Raven Rock; with B-010, B-056 (lane G, B) | L | open |
+
+---
+
+## B. Fights and people (stages 3 and 4)
+| Card | Do | Items | Size | Done when |
+|---|---|---|---|---|
+| B-a | The player can be staggered and knocked out; hand-to-hand takes fatigue; blocks wear shields; blood and hit sounds | B-040, B-064 to B-067 | M | At zero fatigue the player falls and gets up; fists take fatigue until it is gone |
+| B-b | Fighters keep distance, circle, search and give up; notice needs a sight line | B-042, B-047 | L | Nobody runs on the spot; an archer steps back; one who lost sight searches, then goes home |
+| B-c | Creatures use weapons and block; others' gear wears | B-041, B-028 | S | |
+| B-d | Friends and guards help; people react to crime and to a friend's blow | B-043, B-044, B-074 | M | |
+| B-e | People make way, walk by path points, keep hours, wear their best, carry torches | B-045, B-031 | M | Nobody walks through anybody; at night torches |
+| B-f | Swimming, drowning, flying at peace | B-046 | M | |
+| B-g | Mercenaries' terms | B-085 | S | |
+| B-h | Arrows stay where they hit, soul gems show their soul (lane D) | B-068, B-069 | S | |
+| B-i | Movement: strafing, jumping, swimming clips | B-100 | M | |
+
+## C. Magic (stage 3)
+| Card | Do | Items | Size |
+|---|---|---|---|
+| C-a | Spells hold and end: calm, frenzy, invisibility, chameleon | B-034, B-035 | S |
+| C-b | Casters use all they have; summons right | B-036, B-037 | M |
+| C-c | Pools follow magic; absorb, reflect and dispel both ways; potions | B-039, B-081, B-082, B-086 | M |
+| C-d | Corprus worsens; intervention from anywhere | B-079, B-075 | S |
+| C-e | Spells and enchantments with free numbers (with lane D) | B-032 | M |
+| C-f | How spells look; glow on enchanted things | B-033 | L |
+
+## D. Things and trade (stage 3)
+| Card | Do | Items | Size |
+|---|---|---|---|
+| D-a | **Each item its own condition, charge, soul and variables**; broken means broken. Changes the save, so before other D cards | B-027, B-028, B-007 | L |
+| D-b | What excludes what: two hands, shields, torches, beast feet; enchanted arrows | B-029, B-030 | S |
+| D-c | Crafts, one offer for a mixed deal, probes and traps, evidence | B-070 to B-072, B-073 | M |
+
+## E. World and sky (stage 4)
+| Card | Do | Items | Size |
+|---|---|---|---|
+| E-1 | **Films from the install** (decided: play). First find out what can read these old `.bik` files lawfully: the engine's own Bink reads newer ones, so test it; else a library under a licence that suits ours, or Windows' own. Then: full screen, sound, skipping with any button, scripts wait as in the original, a missing film is skipped. Never convert or ship one | B-021 | M |
+| E-2 | The wilds refill, bodies go | B-024 | M |
+| E-3 | Moons, stars, drifting clouds, the red moon | B-026 | M |
+| E-4 | Mournhold under the sky | B-020 | M |
+| E-5 | Things that move: levers, machines, banners, striders, lava | B-022, B-023, B-058 | L |
+| E-6 | Water moves, sea floor beyond the edge, storms push | B-090, B-091, B-080 | M |
+| E-7 | Sounds: distances, wind, under water, music for title, level and death | B-088, B-089, B-077 | S |
+| E-8 | Slow stretches, memory over hours, a sign while land loads | D19, B-105, B-106 | M |
+| E-9 | Quest buildings right from afar; doors stop at people; place names | B-092, B-076, B-078 | S |
+
+## F. Screens (stage 5)
+| Card | Do | Items | Size |
+|---|---|---|---|
+| F-a | Face, hair, the ten questions, own class name, starting spells; names typed with a pad | B-048, B-038, B-054 | L |
+| F-b | Books with pictures and Daedric letters (an open font) | B-050 | M |
+| F-c | Local map: explored rooms, doors, own notes | B-052 | M |
+| F-d | Sounds of menus and items | B-051 | S |
+| F-e | Options for picture, sound, keys, pad, colours, text size | B-096, B-097, B-102 to B-104 | M |
+| F-f | Loading pictures, credits | B-098 | S |
+| F-g | Third person (with lane B) | B-025, B-101 | L |
+
+## G. Talk and journal (stages 4 and 5)
+| Card | Do | Items | Size |
+|---|---|---|---|
+| G-a | Opinion shown and changing; remarks on dress; fleeing and following lines; subtitles; link marks | B-060 to B-063 | M |
+| G-b | Every topic heard is kept, with links | B-049 | M |
+| G-c | Script orders reach whom they are meant for; resting where it is dangerous (with A) | B-083, B-055 | S |
+
+## M. Mods (stage 6; lanes A and R)
+| Card | Do | Items | Size |
+|---|---|---|---|
+| M-a | Plugins in a chosen order; moved and deleted things; saves that survive a changed plugin | B-018, B-017 | L |
+| M-b | Functions mods use, the game's own words, a console | B-084, B-057, B-059 | M |
+| M-c | Other language versions; original saved games | B-095, B-107 | L |
+
+## N. New in the remaster (stage 7)
+Perks; a wheel of quick things; lock-on; stealth by light and noise; free placing; balance. Each needs a page of design and the owner's yes before it becomes cards.
+
+## Good sets to run side by side
+- **This week:** R-4 with Q-1 and P-2 (no shared files); then A-1/A-2 with R-2 and E-1.
+- **After release:** B-a, C-a, D-a, E-2, F-c and G-a at once is the most that keeps to its lanes; three or four are more sensible on one computer, since each builds and tests.

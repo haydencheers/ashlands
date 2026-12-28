@@ -213,3 +213,53 @@ TEST(leak_gate_fails_closed) {
     CHECK(!none.build(dir.string(), err));  // no game there
     std::filesystem::remove_all(dir);
 }
+
+TEST(glb_keeps_the_shapes_of_a_face) {
+    GlbMesh m = sheet(3, 4);
+    const size_t n = m.parts[0].positions.size();
+    m.parts[0].talk.moves.assign(n, {0, 0, -1.5f});
+    m.parts[0].blink.moves.assign(n, {0, 0, 0});
+    m.parts[0].blink.moves[2] = {0.25f, 0.5f, 0};
+    std::vector<uint8_t> file = writeGlb(m, "head");
+    GlbMesh back;
+    std::string err;
+    CHECK(readGlb(file.data(), file.size(), back, err));
+    CHECK(back.parts[0].talk.moves.size() == n && back.parts[0].blink.moves.size() == n);
+    CHECK(std::fabs(back.parts[0].talk.moves[1][2] + 1.5f) < 1e-3f);
+    CHECK(std::fabs(back.parts[0].blink.moves[2][1] - 0.5f) < 1e-3f && std::fabs(back.parts[0].blink.moves[1][1]) < 1e-6f);
+    // A shape the game knows nothing of is said, not dropped.
+    const std::string text(file.begin(), file.end());
+    file[text.find("\"blink\"") + 1] = 'w';
+    CHECK(!readGlb(file.data(), file.size(), back, err) && err.find("wlink") != std::string::npos);
+}
+
+TEST(glb_reads_sparse_shape_keys) {
+    // One triangle; "talk" moves only its second corner, as Blender writes a shape key that moves little.
+    std::vector<uint8_t> bin;
+    const auto f = [&](std::initializer_list<float> v) { for (float x : v) { const auto* p = reinterpret_cast<const uint8_t*>(&x); bin.insert(bin.end(), p, p + 4); } };
+    f({0, 0, 0, 1, 0, 0, 0, 1, 0});  // 36 bytes
+    f({0, 0.0132f, 0});              // the change, at 36
+    bin.insert(bin.end(), {1, 0, 0, 0});  // which corner, at 48
+    std::string head = R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],"materials":[{"name":"skin"}],
+"meshes":[{"extras":{"targetNames":["Talk"]},"primitives":[{"attributes":{"POSITION":0},"material":0,"targets":[{"POSITION":1}]}]}],
+"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},
+{"componentType":5126,"count":3,"type":"VEC3","sparse":{"count":1,"indices":{"bufferView":2,"componentType":5123},"values":{"bufferView":1}}}],
+"bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":12},{"buffer":0,"byteOffset":48,"byteLength":4}],
+"buffers":[{"byteLength":52}]})";
+    while (head.size() % 4) head += ' ';
+    std::vector<uint8_t> file;
+    const auto put = [&](uint32_t v) { for (int i = 0; i < 4; ++i) file.push_back(uint8_t(v >> (8 * i))); };
+    put(0x46546C67); put(2); put(uint32_t(28 + head.size() + bin.size()));
+    put(uint32_t(head.size())); put(0x4E4F534A);
+    file.insert(file.end(), head.begin(), head.end());
+    put(uint32_t(bin.size())); put(0x004E4942);
+    file.insert(file.end(), bin.begin(), bin.end());
+    GlbMesh back;
+    std::string err;
+    CHECK(readGlb(file.data(), file.size(), back, err));
+    if (!err.empty()) std::printf("    %s\n", err.c_str());
+    CHECK(back.parts.size() == 1 && back.parts[0].talk.moves.size() == 3);
+    if (back.parts.empty() || back.parts[0].talk.moves.size() != 3) return;
+    CHECK(std::fabs(back.parts[0].talk.moves[1][2] - 1) < 1e-3f);  // up is y there and z here
+    CHECK(back.parts[0].talk.moves[0][2] == 0 && back.parts[0].talk.moves[2][2] == 0);
+}

@@ -73,7 +73,7 @@ G: format test. C: game case. S: scenario. **Gap** marks the most valuable thing
 | Movement | S `arkngthand-ramp` | **Gap:** walking, jumping, falling, swimming, stairs | Feel |
 | Art packs | C `packs.txt`; G `pack_*`, `solid*`; `packcheck` on a pack before it is used | A mod's model against a pack's, in the game | How they look |
 | The world itself | C `world.txt`, `signs-swing`; G `nif_*` | Moving banners, other water and weather | How it looks and sounds |
-| People about their day | C `people.txt` (queries `looks`, `legs`, `foot`, `facing <id>`) | **Gap:** wandering, paths, following | Whether it looks alive |
+| People about their day | C `people.txt` (queries `looks`, `legs`, `foot`, `facing <id>`), `faces.txt` (`mouth`, `eyes`, `face`, `levels <id>`) | **Gap:** wandering, paths, following | Whether it looks alive |
 | Interface | C `comfort.txt` (controller in lists, "how many?", the compass) | Windows driven by mouse, game pad | Layout, legibility |
 | Expansions | C `tribunal.txt`, `bloodmoon.txt`; G on the data | Raven Rock, the werewolf's side of Bloodmoon, side quests | |
 

@@ -25,7 +25,7 @@ class USkeletalMesh;
 class UAshClip;
 namespace ash::nif { struct MeshMaterial; struct MeshPart; struct SkinnedModel;  struct ParticleSystem; }
 namespace ash::pack { class PackSet; struct PackMaterial; struct Solid; }
-namespace ash::esm { class WorldDatabase; struct LandTexture; struct BaseObject; }
+namespace ash::esm { class WorldDatabase; struct LandTexture; struct BaseObject; struct NpcLook; }
 struct FSkeletonAnim;
 struct FAshPcm;
 class UAshSoundWave;
@@ -38,6 +38,8 @@ struct FAshActorAsset
 	GENERATED_BODY()
 	UPROPERTY() TObjectPtr<USkeletalMesh> Mesh;
 	std::string Skeleton;
+	std::shared_ptr<ash::esm::NpcLook> Look;  // what a person is put together from, to do it again when art packs change
+	bool bPacked = false;                     // some of it comes from an art pack
 	FVector Scale = FVector::OneVector;
 };
 
@@ -146,7 +148,10 @@ private:
 	UStaticMesh* BuildMesh(const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision, bool bNoCollision, bool bPack = false,
 		const std::vector<const ash::nif::MeshPart*>* FromAfar = nullptr);  // the shapes to use when it is small on the screen
 	void SwapMeshes(TFunctionRef<void()> Change, const TCHAR* What);  // after the change every object shows what StaticMesh now gives
-	USkeletalMesh* BuildSkinnedMesh(const ash::nif::SkinnedModel& Model);
+	// One model for each distance, nearest first, all on the same bones.
+	USkeletalMesh* BuildSkinnedMesh(const std::vector<ash::nif::SkinnedModel>& Levels);
+	USkeletalMesh* BuildPerson(const ash::esm::NpcLook& Look, bool& bPacked);
+	void DressAgain();  // people whose parts an art pack replaces, or did
 	UPROPERTY() TMap<FString, FAshActorAsset> Actors;
 	UPROPERTY() TMap<FString, TObjectPtr<UAshClip>> Clips;
 	TMap<FString, FVector2f> ClipInfo;  // speed, hit time
@@ -172,6 +177,9 @@ private:
 	class UMaterialInstanceDynamic* NewTerrainMaterial(UTexture2D* Index);
 	void ApplyTerrainMaterials();
 	UStaticMesh* BuildPackMesh(const FString& ModelKey);
+	// A body part's levels from an art pack, or none. Their packMaterial is a key of Materials.
+	const std::vector<std::vector<ash::nif::MeshPart>>& PackBodyPart(const std::string& Model);
+	TMap<FString, std::vector<std::vector<ash::nif::MeshPart>>> PackBodyParts;
 	void ReadPacks(const TArray<FString>& Folders);
 	TSharedPtr<ash::pack::PackSet> Packs;
 	bool bSmooth = false;

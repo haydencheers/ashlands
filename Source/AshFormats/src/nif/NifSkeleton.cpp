@@ -137,6 +137,22 @@ void SkinnedModelBuilder::addMeshes(const NifFile& nif, const AddOptions& opts, 
     }
 }
 
+void SkinnedModelBuilder::addParts(std::vector<MeshPart> parts, const AddOptions& opts, const std::string& source) {
+    SkinnedModel lookup;
+    lookup.bones = bones_;
+    const int bone = lookup.findBone(opts.attachBone);
+    if (bone < 0) { warnings_.push_back(source + ": attach bone not in skeleton: " + opts.attachBone); return; }
+    for (MeshPart& part : parts) {
+        Pending p;
+        p.source = source;
+        p.mirrorX = opts.mirrorX;
+        p.attachBone = bone;
+        p.attachLocal = part.toRoot;
+        p.part = std::move(part);
+        pending_.push_back(std::move(p));
+    }
+}
+
 SkinnedModel SkinnedModelBuilder::build(std::vector<std::string>* warnings) const {
     SkinnedModel m;
     m.bones = bones_;
@@ -179,6 +195,7 @@ SkinnedModel SkinnedModelBuilder::build(std::vector<std::string>* warnings) cons
         const size_t nv = p.part.positions.size();
         out.weights.resize(nv);
         if (p.part.skinned) {
+            out.mesh.talk = out.mesh.blink = {};  // no file has a face on a skin
             std::vector<Transform> skinToRoot(p.skinBones.size());
             for (size_t s = 0; s < p.skinBones.size(); ++s)
                 if (p.skinBones[s] >= 0)
@@ -222,7 +239,25 @@ SkinnedModel SkinnedModelBuilder::build(std::vector<std::string>* warnings) cons
                     if (p.mirrorX) n = mirror(n);
                     out.mesh.normals[v] = at.applyRotation(n);
                 }
+                if (v < out.mesh.tangents.size()) {
+                    const Vec4& s = p.part.tangents[v];
+                    Vec3 n = p.attachLocal.applyRotation({s[0], s[1], s[2]});
+                    if (p.mirrorX) n = mirror(n);
+                    n = at.applyRotation(n);
+                    out.mesh.tangents[v] = {n[0], n[1], n[2], p.mirrorX ? -s[3] : s[3]};
+                }
                 out.weights[v] = {{uint16_t(p.attachBone), 1.0f}};
+            }
+            // What moves in a face turns and grows with it.
+            for (MeshPart::Shape* f : {&out.mesh.talk, &out.mesh.blink}) {
+                const auto turn = [&](Vec3& d, float grow) {
+                    Vec3 q = p.attachLocal.applyRotation(d);
+                    if (p.mirrorX) q = mirror(q);
+                    q = at.applyRotation(q);
+                    d = {q[0] * grow, q[1] * grow, q[2] * grow};
+                };
+                for (Vec3& d : f->moves) turn(d, p.attachLocal.scale * at.scale);
+                for (Vec3& d : f->normals) turn(d, 1.0f);
             }
             // A mirror reverses handedness: swap two indices to keep front faces counter-clockwise.
             if (p.mirrorX)

@@ -110,7 +110,8 @@ offer: `opaque`, `masked`, `translucent`, `foliage`, `glow`. These names and the
 - **Limit:** packs may fill 4 GB of graphics memory (`ash.PackTextureMB`), the ground at most half of it. Past that, new textures load smaller.
 - **Compare:** `Ash.Packs` in the console switches between packs and originals; `-AshNoPacks` starts with the originals.
   `tools/pack-pictures.ps1` takes both pictures of the same places.
-- **Not yet:** people and creatures, pictures in menus, water, and anything in "The full list" past stage 1. A model held in a hand takes
+- **People (29 December):** rigid body parts, such as heads and hair; see "People" below.
+- **Not yet:** parts that bend with the body, creatures, replaced textures on the originals' bodies and clothes, pictures in menus, water, and anything in "The full list" past stage 1. A model held in a hand takes
   replaced textures but not a replaced mesh. No place in the options menu yet.
 
 
@@ -164,6 +165,18 @@ Then a pack may replace single clips:
 - **Fights keep their timing.** A swing is fitted so that its hit lands at the original's moment and it ends at the
   original's time. Looks change, balance does not.
 - Several variants per group are allowed (idles, swings), picked at random.
+
+### People (rigid parts work; the rest is stage 3)
+- One `mesh` entry for each original part file, such as `meshes/b/b_n_wood elf_m_head_01.nif`, in **that file's own space**: `tools/refexport` writes it out so, with
+  its root's turn and place kept (since 29 December; before, it left them out). The game hangs it on the bone where the original hung. `"collision": "original"`.
+- For things worn on both sides make only the original's (right) one; the game mirrors it.
+- **A face:** two glTF shape keys named `talk` (the mouth wide open) and `blink` (the eyes shut), as changes of position and, better, of normals too. Any other name is an error.
+  Sparse data, as Blender writes it, is read. Without them the head stays still. The game opens the mouth as the voice is loud, to 0.8 at most, and blinks in a third of a second.
+- **Levels** as for objects: the nearest until the person fills a third of the screen's height, the next until an eighth, then 0.05. Whoever wears a part with several levels has them all;
+  their original parts stay the same in each. At most 65,535 vertices for each material.
+- Materials as everywhere: `opaque`, `masked` and `foliage` (both sides, cut at 0.5; for hair). There is no kind for skin yet.
+- An original that bends with several bones (robes, most of the body's trunk) cannot be replaced: the log says so and the original is worn.
+- `Ash.Packs` switches people too. `Ash.Sit <person> [cm]` stands the player before someone in plain light; `Ash.HoldFace <mouth> <eyes>` holds every face, 0 to 1 each.
 
 ### Skeletons (stages 2 and 3, proposal)
 New characters need more bones than the originals have, for fingers, faces and cloth. To let old and new mix:

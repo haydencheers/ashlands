@@ -2,7 +2,8 @@
 
 Written 29 December 2026 from the feature audit ([audit-2026-12-29.md](audit-2026-12-29.md), B-numbers), the defect list
 ([defects.md](defects.md), D-numbers) and PLAN.md section 5. **This is the one list to work from**; PLAN.md keeps the reasons and the
-design, completion.md is history. Work goes from the top. A stage is done when its last column holds and all tests pass.
+design, completion.md is history. **[tasks.md](tasks.md) cuts it into cards that can be handed out one by one, and has the days of the release week.**
+Work goes from the top, but what the release needs goes first. A stage is done when its last column holds and all tests pass.
 
 Size: S an hour or two of building and testing, M half a day, L a day or more, as rough guesses.
 State: *done*, *next*, *open*, *owner* (waits for a decision).
@@ -13,6 +14,12 @@ State: *done*, *next*, *open*, *owner* (waits for a decision).
   and egg poachers, several small quests of the road.
 - **Tested by script to the end:** the main quest, Tribunal, Bloodmoon (the Skaal's side). They jump from place to place.
 - **By count:** of about 330 behaviours 4 in 10 are whole, nearly 6 in 10 partly there, 1 in 30 missing.
+
+## Now: public by Sunday 3 January 2027
+
+Decided by the owner on 29 December: the engine becomes public by the end of the week, if it can be made ready; the new art is a project of its own and need not be
+part of it. Also decided that day: the original's **films are played** from the install; the **livelier world** is merged, off by default; **grass and clutter** come into the
+engine project as a plugin, on by default; faces speak and blink before new heads are made. The order until then: stage 9 (release), stage 1, the plugins, films; quest tests beside them.
 
 ## Stage 1. Nothing is lost, nothing stands still
 
@@ -75,7 +82,9 @@ Done when: every line has a case that reaches its last entry. Werewolf talk and 
 | Places: intervention from anywhere, doors that stop at people, light from the flame, place names on arrival, storms that push, sound distances, music for title, level and death, a sea floor beyond the edge, quest buildings right from afar | B-075 to B-078, B-080, B-088, B-089, B-091, B-092 | S each | open |
 | Levers, machines, banners, striders, lava | B-022, B-023 | L | open |
 | Slow stretches outdoors; loading times, long play and battles measured | D19, B-105, B-106 | M | open |
-| More enemies and townspeople (a plugin of its own, built) | PLAN 6.2 | S | owner |
+| More enemies (a plugin inside the engine project, built; off by default); townspeople later | PLAN 6.2, P-1, P-5 | S | next |
+| Grass and clutter (a plugin inside the engine project; on by default): scattering, then region by region | PLAN 6.2, P-2, P-3 | L | open |
+| Rock faces on steep ground | P-4 | M | open |
 
 ## Stage 5. Screens and the start of a character
 
@@ -88,7 +97,7 @@ Done when: every line has a case that reaches its last entry. Werewolf talk and 
 | Third-person view | B-025 | L | open |
 | Options for picture, sound and keys; colours and text size | B-096, B-097, B-102, B-103, B-104 | S each | open |
 | Loading screens with the game's pictures; credits | B-098 | S | open |
-| Films: play from the install, or skip | B-021 | M | owner |
+| Films played from the install, skipped with a button | B-021 | M | open |
 
 ## Stage 6. Mods
 
@@ -101,19 +110,20 @@ Done when: every line has a case that reaches its last entry. Werewolf talk and 
 ## Stage 7. New in the remaster (PLAN.md section 5)
 
 Perks; quick menu on a wheel; lock-on; light-and-noise stealth; free placing of things in houses; a pass over balance. Not begun. Spell looks (B-033), full
-movement (B-100), faces (B-099) and hands (B-101) belong here too, as they are more than the original had, and the extra layers of original models (B-058) unless new art makes them unnecessary.
+movement (B-100) and hands (B-101) belong here too, as they are more than the original had, and the extra layers of original models (B-058) unless new art makes them unnecessary.
 
 ## Stage 8. New art (its own project)
 
-Seyda Neen is in work: outdoors, and since 29 December indoors. Each new solid shape needs the owner's approval. The rest of the world follows town by town.
+Seyda Neen is in work: outdoors, and since 29 December indoors. Heads and hair can come from packs since that day; Fargoth's is the trial. Each new solid shape needs the owner's approval. The rest of the world follows town by town.
 
 ## Stage 9. Before anyone else gets it
 
-Mac and Linux builds; the check that the original is owned; the leak gate on the whole package; licence and names; a clean-up of old branches and
-worktrees. Only if it is to be public (undecided).
+**Decided: by 3 January 2027.** Cards R-1 to R-8: what becomes public; what the repository holds (the owner's e-mail address is in every commit); licence and names; a game that runs without
+the editor, which nobody has made yet; finding the player's own install; words for strangers; a clean machine; the last check. Mac and Linux builds and a clean-up of old
+branches and worktrees come after.
 
 ## Waits for the owner
 
-1. Merge the livelier world, switched off (6.2)?
-2. Films: play or skip?
+1. What becomes public: the source, or a game to download as well (R-1)? Under which account?
+2. The licence (R-3).
 3. The solid shapes of the new art, model by model.

@@ -320,3 +320,16 @@ Movement clips move the whole character by translating one bone. Measured with `
 - **Weapon-stance variants** (`hh`, `1h`, `2c`, `2w` suffixes) have the same speeds.
 - **Creatures vary widely**, for example rat 29, durzog 155, bonelord 125 units/s.
 - **Turns and idles** have no root displacement.
+
+## 13. Faces
+
+Observed 29 December 2026 in all 162 head files of the three archives (`nifsurvey morphs <bsa>...`); how the shapes are to be used is an inference from
+their keys (I). Every head worn by a person of the three masters has a face.
+- The head's NiTriShape has a **NiGeomMorpherController** with a **NiMorphData**: shape 0 is the head at rest, shapes 1 and 2 are changes to it (relative
+  targets 1), one vector for each vertex. No other shapes.
+- The file's **text keys** name two stretches of time: `Talk: Start` 0.0 to `Talk: Stop` 1.333, `Blink: Start` 1.4 to `Blink: Stop` 2.0.
+- One shape goes from 0 to 1 once over "Talk": the mouth, from shut to wide open. As it is a single ramp and no movement of speech, the time in it can only be
+  chosen by how loud the voice is (I). The other goes 0, 1 (at 1.667), 0 over "Blink": the eyelids.
+- **Anomalies:** ten heads hold the blink before the talk, so shapes go by their keys, not their order. Two end their talk at 1.267 although the mouth is widest at
+  1.333. Three lids close to 1.2. One 1st-person body file has a controller with an empty shape.
+- 237 of the body part files stand turned or moved in themselves (a root transform), which counts when they hang on a bone (§11.1).

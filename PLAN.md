@@ -28,7 +28,7 @@ This is an original engine. Its job is to read the player's own copy of the game
 
 ### 1.2 IP rules
 
-The build is **private**. These rules keep a later public release possible.
+The build is private until the release, which the owner wants by 3 January 2027 (docs/tasks.md, R-1 to R-8). These rules make it possible.
 
 - **No original assets are ever distributed.** The engine needs the player's own install at runtime. All game data (records, dialogue, scripts, voice, music) is read from the player's copy.
 - **Ownership check.** On first launch, verify the install against SHA-256 hashes of the original ESM and BSA files. We compute these hashes ourselves, and only the hashes ship.
@@ -305,7 +305,7 @@ New features of ours, planned as pieces of their own and no longer kept as defec
 
 | Item | What | Needs first |
 |---|---|---|
-| Grass, clutter and embellishments (was D25) | Ground plants and small things by region and land texture, thinned out with distance. **Belongs to the reimagined art project** (the owner, 28 Dec), which decides what grows where | A way for packs to add scattered things, which the engine side builds; its format is to be agreed first |
+| Grass, clutter and embellishments (was D25) | Ground plants and small things by region and land texture, thinned out with distance. **Part of the engine project, as a plugin, on by default** (the owner, 29 Dec; before that it was to belong to the art project, whose plan of what grows where stays) | A way for packs to add scattered things, which the engine side builds; its format is to be agreed first |
 | More enemies, more townspeople ([specification](docs/plugin-lively-world.md)) | A livelier world, as **a plugin of its own**: it changes how the game plays, not how it looks, so it is switched on and off apart from the art | To settle: what a plugin of ours may contain (our own data, never the original's); a limit on how many are awake at once; quest places and scripts that count people left alone |
 | More critters (was D24) | Harmless creatures and insects by region, time and weather | New models or the game's own small creatures; a limit on their number |
 | Mounts (was D80) | Riding a guar, kagouti or kwama; no horses | A seat and riding clips; how it fits with silt striders and boats |

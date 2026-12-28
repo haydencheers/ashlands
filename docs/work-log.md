@@ -279,3 +279,14 @@ The first entries were written the same morning, some hours after the work, from
   lie in SaveGames/Deleted, the last ten of them, rather than being destroyed at once; loading a save does not ask, as it takes two choices already.
 - **Sources:** the feature audit of the morning.
 - **Checked:** six new cases in tests/cases/save.txt. Not checked: a full disk.
+
+### Faces that speak and blink; heads from art packs; the plan in cards
+- **What:** the originals' heads open their mouths with the voice and blink (D128, B-099). Art packs can replace rigid body parts (heads, hair), with a face of
+  their own, levels for distance and the packs' materials; `Ash.Packs` switches people too. `docs/tasks.md` cuts the plan into cards, with the days of a release week.
+- **Decided by:** the owner: heads and hair first with Fargoth as the trial ("Go for it", told to the art project; "Yes let's prioritise this work"), then faces before that ("I can't see
+  their mouths move. They speak."). Also the owner, the same morning: the films are to be played; the livelier world merged, off; grass and clutter in the engine project as
+  a plugin, on; **public by the end of the week** without the new art if need be; quest lines tested by a sub agent. Mine: how loudness opens the mouth (each line against its own
+  loudest, to 0.8), a blink of 0.32 s every 2 to 6.5 s and now and then two, no faces beyond 15 m.
+- **Sources:** the head files themselves (spec/nif.md §13). No other engine's source.
+- **Checked:** six cases in tests/cases/faces.txt, format tests, pictures of two heads, one line with real sound. Not checked: many faces at once and their cost; how it looks on beast races.
+- **Found on the way:** a console command of mine had the name of an older one and silently did nothing; pictures looked still for that reason alone.

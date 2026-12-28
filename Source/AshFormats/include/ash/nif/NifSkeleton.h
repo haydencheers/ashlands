@@ -62,6 +62,8 @@ public:
         std::string shapePrefix;
     };
     void addMeshes(const NifFile& nif, const AddOptions& opts, const std::string& source = {});
+    // The same for parts already taken from their file (an art pack's, in their own file's space).
+    void addParts(std::vector<MeshPart> parts, const AddOptions& opts, const std::string& source = {});
 
     SkinnedModel build(std::vector<std::string>* warnings = nullptr) const;
 

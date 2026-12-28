@@ -166,6 +166,7 @@ void AAshPortrait::Dress()
 			Body->bSilent = true;
 			Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Body->SetVisibleInSceneCaptureOnly(true);
+			Body->SetForcedLOD(1);
 			Body->SetLightingChannels(false, true, false);
 			Body->SetupAttachment(RootComponent);
 			Body->SetSkinnedAssetAndUpdate(Asset.Mesh);

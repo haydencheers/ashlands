@@ -6,6 +6,8 @@
 #include "CoreMinimal.h"
 #include "Sound/SoundWaveProcedural.h"
 
+#include <vector>
+
 #include "AshSound.generated.h"
 
 struct FAshPcm
@@ -25,10 +27,13 @@ public:
 	void SetPcm(const TSharedPtr<const FAshPcm, ESPMode::ThreadSafe>& InPcm, bool bLoop);
 	// Length of one pass (Duration is "endless", as for every procedural wave).
 	float Seconds() const { return Pcm ? Pcm->Seconds() : 0.f; }
+	// How loud it is at a moment, 0 to 1 against its own loudest (ash/audio/Loudness.h). Worked out when first asked for.
+	float Loudness(float AtSeconds);
 	virtual ISoundGeneratorPtr CreateSoundGenerator(const FSoundGeneratorInitParams& InParams) override;
 
 private:
 	TSharedPtr<const FAshPcm, ESPMode::ThreadSafe> Pcm;
+	std::vector<float> Loud;
 };
 
 // Decodes a whole MP3 file from disk (music). Safe on a worker thread; null if it cannot be read.

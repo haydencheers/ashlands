@@ -587,6 +587,9 @@ UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArr
 	// Mesh masters also serve skinned actors (creatures, NPCs).
 	const bool bGround = Kind == EKind::Terrain || Kind == EKind::PackTerrain || Kind == EKind::MapOver;
 	if (!bGround) M->bUsedWithSkeletalMesh = true;
+	// Faces that speak and blink.
+	const bool bFace = Kind == EKind::Opaque || Kind == EKind::Masked || Kind == EKind::Translucent || Kind == EKind::PackOpaque || Kind == EKind::PackMasked || Kind == EKind::PackFoliage || Kind == EKind::PackTranslucent;
+	if (bFace) M->bUsedWithMorphTargets = true;
 	// Distant statics are instanced; without the flag the game draws them with the default material.
 	if (!bGround) M->bUsedWithInstancedStaticMeshes = true;
 	FBuilder B{M};

@@ -5,6 +5,7 @@
 // unless it reached its end and compared something on the way.
 #include "CoreMinimal.h"
 #include "AshActors.h"
+#include "Engine/SkeletalMesh.h"
 #include "AshVoice.h"
 
 #include "AshCells.h"
@@ -604,13 +605,17 @@ private:
 			const UAshReferenceComponent* R = Ref(Rest);
 			return R ? N(FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(R->GetOwner()->GetActorUpVector().Z, -1.0, 1.0)))) : No(TEXT("no ") + Rest + TEXT(" here"));
 		}
-		if (Head == TEXT("looks") || Head == TEXT("legs") || Head == TEXT("foot") || Head == TEXT("facing"))
+		if (Head == TEXT("looks") || Head == TEXT("legs") || Head == TEXT("foot") || Head == TEXT("facing") || Head == TEXT("mouth") || Head == TEXT("eyes") || Head == TEXT("face") || Head == TEXT("levels"))
 		{
 			// Of a person: how far the head is turned (degrees), how much the legs go their own way (0-1), how uneven the ground
 			// under the two feet is taken to be (cm), and how far off the player is from straight ahead of the body (degrees).
 			const UAshReferenceComponent* R = Ref(Rest);
 			const UAshPoseComponent* Pose = R ? R->GetOwner()->FindComponentByClass<UAshPoseComponent>() : nullptr;
 			if (!Pose) return No(TEXT("no ") + Rest);
+			if (Head == TEXT("mouth")) return N(Pose->MouthOpen());  // 0 shut to 1 wide open
+			if (Head == TEXT("eyes")) return N(Pose->EyesShut());
+			if (Head == TEXT("levels")) return N(Cast<USkeletalMesh>(Pose->GetSkinnedAsset()) ? Cast<USkeletalMesh>(Pose->GetSkinnedAsset())->GetLODNum() : 0);  // versions for distance: 1 for the original's people
+			if (Head == TEXT("face")) return N(Pose->HasFace() ? 1 : 0);
 			if (Head == TEXT("looks")) return N(Pose->LookYaw());
 			if (Head == TEXT("legs")) return N(Pose->LegWeight());
 			if (Head == TEXT("foot")) return N(FMath::Abs(Pose->FootLift(0) - Pose->FootLift(1)));

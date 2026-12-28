@@ -10,6 +10,7 @@
 
 class UAudioComponent;
 class UAshReferenceComponent;
+class UAshSoundWave;
 class USoundWave;
 
 UCLASS()
@@ -22,6 +23,8 @@ public:
 	void Say(UAshReferenceComponent* Speaker, const FString& SoundPath, const FString& Subtitle);
 	// True once the speaker's last line has finished (or it never spoke).
 	bool SayDone(const UAshReferenceComponent* Speaker) const;
+	// How loud the speaker's voice is this moment, 0 to 1 against the loudest of the line; 0 when they are silent.
+	float Loudness(const UAshReferenceComponent* Speaker) const;
 	void StopAll();
 
 	// Sound effects by SOUN id (script PlaySound, PlaySound3D[VP], PlayLoopSound3D[VP], StopSound, GetSoundPlaying).
@@ -41,6 +44,8 @@ private:
 		TWeakObjectPtr<UAudioComponent> Audio;
 		double EndTime = 0;  // platform seconds; for silent lines
 		bool bAudible = false;
+		TWeakObjectPtr<UAshSoundWave> Wave;
+		double Began = 0;  // the world's real seconds
 	};
 	TMap<FString, FSpeech> Speaking;  // reference key
 	TMap<FString, TWeakObjectPtr<UAudioComponent>> Effects;  // reference key + "|" + lower-case sound id

@@ -18,9 +18,13 @@
 #include "AshWanderComponent.h"
 
 #include "Animation/AnimSequence.h"
+#include "Animation/MorphTarget.h"
 #include "Animation/Skeleton.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/SpotLightComponent.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
@@ -28,6 +32,7 @@
 #include "Misc/App.h"
 #include "Rendering/SkeletalMeshLODRenderData.h"
 #include "Rendering/SkeletalMeshRenderData.h"
+#include "UObject/UObjectIterator.h"
 
 #include "ash/esm/Actors.h"
 #include "ash/esm/WorldDatabase.h"
@@ -42,6 +47,7 @@ namespace
 {
 constexpr int32 kClipFps = 30;
 constexpr float kFadeLoop = 0.3f, kFadeOnce = 0.15f;  // into a loop, and into a blow, which must not come late
+constexpr float kMouthWide = 0.8f, kBlinkLong = 0.32f;  // how far a loud voice opens the mouth; seconds
 constexpr float kPeopleNear = 1500.f;  // cm from the eye: further off nobody sees feet and glances
 constexpr float kActorScale = AshConvert::DefaultUnitScale;
 FString ActorsFromUtf8(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
@@ -71,6 +77,61 @@ void UAshPoseComponent::SetSkinnedAssetAndUpdate(USkinnedAsset* NewMesh, bool bR
 {
 	Super::SetSkinnedAssetAndUpdate(NewMesh, bReinitPose);
 	if (NewMesh) Layers.Find(NewMesh->GetRefSkeleton());
+	const USkeletalMesh* Own = Cast<USkeletalMesh>(NewMesh);
+	Mouth = Own ? Own->FindMorphTargetAndIndex(TEXT("talk"), MouthAt) : nullptr;
+	Eyes = Own ? Own->FindMorphTargetAndIndex(TEXT("blink"), EyesAt) : nullptr;
+	ShowFace();
+}
+
+void UAshPoseComponent::ShowFace()
+{
+	ActiveMorphTargets.Reset();
+	const USkeletalMesh* Own = Cast<USkeletalMesh>(GetSkinnedAsset());
+	MorphTargetWeights.SetNumZeroed(Own ? Own->GetMorphTargets().Num() : 0);
+	if (Mouth && Open > 0.f) { MorphTargetWeights[MouthAt] = Open; ActiveMorphTargets.Add(Mouth, MouthAt); }
+	if (Eyes && Shut > 0.f) { MorphTargetWeights[EyesAt] = Shut; ActiveMorphTargets.Add(Eyes, EyesAt); }
+	MarkRenderDynamicDataDirty();
+}
+
+// Ash.HoldFace <mouth 0-1> <eyes 0-1>: every face held so, to look at; no numbers: as they are of themselves again.
+static float GFaceHeld[2] = {-1.f, -1.f};
+static FAutoConsoleCommand GAshHoldFaceCmd(TEXT("Ash.HoldFace"), TEXT("Ash.HoldFace <mouth 0-1> <eyes 0-1>: hold every face so; Ash.HoldFace alone lets them go"),
+	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args) {
+		for (int32 I = 0; I < 2; ++I) GFaceHeld[I] = Args.IsValidIndex(I) ? FMath::Clamp(FCString::Atof(*Args[I]), 0.f, 1.f) : -1.f;
+	}));
+
+// The mouth opens as the voice is loud (the original's heads hold one shape, from shut at the start of "Talk" to wide open
+// at its end), and the eyes blink every few seconds.
+void UAshPoseComponent::Face(float DeltaTime, bool bStill)
+{
+	if (!Mouth && !Eyes) return;
+	const AActor* Me = GetOwner();
+	const APawn* Player = UGameplayStatics::GetPlayerPawn(GetWorld(), 0);
+	const UAshCombatComponent* Fight = Me ? Me->FindComponentByClass<UAshCombatComponent>() : nullptr;
+	const bool bShown = IsSeen() && Player && FVector::DistSquared(Player->GetActorLocation(), GetComponentLocation()) < FMath::Square(kPeopleNear) && !(Fight && Fight->IsDead());
+	float NowOpen = 0.f, NowShut = 0.f;
+	if (bShown)
+	{
+		const UGameInstance* GI = GetWorld()->GetGameInstance();
+		const UAshVoiceSubsystem* Voice = GI ? GI->GetSubsystem<UAshVoiceSubsystem>() : nullptr;
+		const UAshReferenceComponent* Who = Me ? Me->FindComponentByClass<UAshReferenceComponent>() : nullptr;
+		const float Want = Voice && Who && Mouth ? Voice->Loudness(Who) * kMouthWide : 0.f;
+		NowOpen = FMath::FInterpTo(Open, Want, DeltaTime, Want > Open ? 30.f : 16.f);  // lips part faster than they close
+		if (NowOpen < 0.01f) NowOpen = 0.f;
+		if (!bStill && Eyes)
+		{
+			NextBlink -= DeltaTime;
+			if (NextBlink < -kBlinkLong) NextBlink = FMath::FRand() < 0.15f ? 0.2f : FMath::FRandRange(2.f, 6.5f);  // now and then twice
+			const float At = -NextBlink / kBlinkLong;
+			if (At > 0.f) NowShut = At < 0.4f ? FMath::SmoothStep(0.f, 0.4f, At) : 1.f - FMath::SmoothStep(0.5f, 1.f, At);
+		}
+	}
+	if (GFaceHeld[0] >= 0.f && bShown) NowOpen = GFaceHeld[0];
+	if (GFaceHeld[1] >= 0.f && bShown) NowShut = GFaceHeld[1];
+	if (NowOpen == Open && NowShut == Shut) return;
+	Open = NowOpen;
+	Shut = NowShut;
+	ShowFace();
 }
 
 // Without a screen (tests) those near the player count as seen.
@@ -197,10 +258,10 @@ void UAshPoseComponent::Live(float DeltaTime)
 	float WantYaw = 0.f, WantPitch = 0.f;
 	if (Whom && Layers.HasHead() && Up > 0.f && !(Fight && Fight->IsDead()))
 	{
-		FVector Eyes = Whom->GetActorLocation() + FVector(0, 0, Whom == Player ? 60.f : 0.f);
+		FVector TheirEyes = Whom->GetActorLocation() + FVector(0, 0, Whom == Player ? 60.f : 0.f);
 		if (const UAshPoseComponent* Other = Whom->FindComponentByClass<UAshPoseComponent>(); Other && Other->bPerson && Other->Layers.HasHead())
-			Eyes = Other->GetBoneTransform(Other->Layers.Head).GetLocation();
-		const FVector To = GetComponentTransform().InverseTransformPosition(Eyes) - Layers.InBody(Base, Layers.Head).GetLocation();
+			TheirEyes = Other->GetBoneTransform(Other->Layers.Head).GetLocation();
+		const FVector To = GetComponentTransform().InverseTransformPosition(TheirEyes) - Layers.InBody(Base, Layers.Head).GetLocation();
 		const float Side = FMath::FindDeltaAngleDegrees(-90.f, float(To.Rotation().Yaw));
 		if (FMath::Abs(Side) < 110.f)
 		{
@@ -269,8 +330,10 @@ void UAshPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	if (!Current) return;
 	// Menus stop the world, but not whoever is being talked to (and only actors: not the player's own arms).
 	const AActor* Me = GetOwner();
-	if (const UAshScriptSubsystem* Sc = UAshScriptSubsystem::Get(this); Sc && Sc->IsMenuMode()
-		&& Me && Me->FindComponentByClass<UAshReferenceComponent>() && !AshAnim::Talking(Me)) return;
+	const UAshScriptSubsystem* Sc = UAshScriptSubsystem::Get(this);
+	const bool bStill = Sc && Sc->IsMenuMode() && Me && Me->FindComponentByClass<UAshReferenceComponent>() && !AshAnim::Talking(Me);
+	if (bPerson) Face(DeltaTime, bStill);  // a line once begun is heard to its end, menu or no menu
+	if (bStill) return;
 	const bool bEnded = Current->Length <= 0.f || (!bLooping && Time >= Current->Length);
 	const bool bFading = Fade > 0.f;
 	const bool bLives = bPerson && IsSeen();
@@ -306,6 +369,50 @@ void UAshPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	// Actors out of sight keep their clock but skip the pose (a fade still finishes, so it never sticks half way).
 	if (bFading || IsSeen()) Pose();
 }
+
+// Ash.Sit <person> [cm]: the player stands before someone, eye to eye, both in soft white light, to look at a face. Ash.Sit
+// alone takes the light away.
+static FAutoConsoleCommandWithWorldAndArgs GAshSitCmd(TEXT("Ash.Sit"), TEXT("Ash.Sit <person> [cm]: stand before someone in plain light, to look at their face; Ash.Sit alone: the light away"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		static TWeakObjectPtr<AActor> Lamps;
+		if (Lamps.IsValid()) Lamps->Destroy();
+		ACharacter* Me = Cast<ACharacter>(UGameplayStatics::GetPlayerPawn(W, 0));
+		if (Me && Args.IsEmpty()) Me->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+		UAshReferenceSubsystem* Refs = UAshReferenceSubsystem::Get(W);
+		const TArray<UAshReferenceComponent*> Found = Args.Num() && Refs ? Refs->Find(FName(*Args[0])) : TArray<UAshReferenceComponent*>();
+		AActor* Who = Found.Num() ? Found[0]->GetOwner() : nullptr;
+		UAshPoseComponent* Body = Who ? Who->FindComponentByClass<UAshPoseComponent>() : nullptr;
+		APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+		if (!Body || !PC || !PC->GetPawn()) return;
+		const float Far = Args.Num() > 1 ? FMath::Max(30.f, FCString::Atof(*Args[1])) : 60.f;
+		const FVector Head = Body->GetBoneLocation(TEXT("Bip01 Head")) + FVector(0, 0, 8);
+		const FVector Ahead = -Body->GetComponentQuat().GetAxisY().GetSafeNormal2D();
+		FVector Eye;
+		FRotator Dummy;
+		PC->GetPlayerViewPoint(Eye, Dummy);
+		PC->GetPawn()->SetActorLocation(PC->GetPawn()->GetActorLocation() + (Head + Ahead * Far - Eye), false, nullptr, ETeleportType::TeleportPhysics);
+		if (Me)  // held at the height of their eyes, not the player's own
+		{
+			Me->GetCharacterMovement()->StopMovementImmediately();
+			Me->GetCharacterMovement()->SetMovementMode(MOVE_Flying);
+		}
+		// A little down, so that the name in the middle of the screen stands below the chin.
+		PC->SetControlRotation((-Ahead).Rotation() + FRotator(-14.f, 0.f, 0.f));
+		Lamps = W->SpawnActor<AActor>();
+		for (const FVector& From : {Ahead * 120.f + FVector(0, 0, 60) + FVector::CrossProduct(Ahead, FVector::UpVector) * 90.f, Ahead * 140.f + FVector(0, 0, 10) - FVector::CrossProduct(Ahead, FVector::UpVector) * 110.f})
+		{
+			USpotLightComponent* L = NewObject<USpotLightComponent>(Lamps.Get());
+			L->SetMobility(EComponentMobility::Movable);
+			if (!Lamps->GetRootComponent()) Lamps->SetRootComponent(L);
+			L->IntensityUnits = ELightUnits::Candelas;
+			L->Intensity = Lamps->GetRootComponent() == L ? 5.f : 2.f;
+			L->SourceRadius = 25.f;
+			L->AttenuationRadius = 500.f;
+			L->OuterConeAngle = 40.f;
+			L->RegisterComponent();
+			L->SetWorldLocationAndRotation(Head + From, (-From).Rotation());
+		}
+	}));
 
 // ---------------------------------------------------------------------------------------------
 // Playing either kind of clip
@@ -353,8 +460,50 @@ float AshAnim::Length(const UObject* Clip)
 // ---------------------------------------------------------------------------------------------
 // Skinned meshes
 
-USkeletalMesh* UAshAssetSubsystem::BuildSkinnedMesh(const ash::nif::SkinnedModel& Model)
+namespace
 {
+// Tangents for normal maps: the pack's own, or worked out from how the texture lies on the triangles.
+void ActorTangents(const ash::nif::MeshPart& P, const FVector3f* At, const FVector3f* Normal, const FVector2f* UV, FVector3f* X, FVector3f* Y)
+{
+	const int32 N = int32(P.positions.size());
+	if (P.tangents.size() == P.positions.size())
+	{
+		for (int32 I = 0; I < N; ++I)
+		{
+			const auto& T = P.tangents[size_t(I)];
+			X[I] = AshConvert::Direction3f(T[0], T[1], T[2]).GetSafeNormal();
+			Y[I] = FVector3f::CrossProduct(Normal[I], X[I]) * (T[3] < 0.f ? -1.f : 1.f);
+		}
+		return;
+	}
+	TArray<FVector3f> U, D;
+	U.SetNumZeroed(N);
+	D.SetNumZeroed(N);
+	for (const auto& T : P.triangles)
+	{
+		if (int32(T[0]) >= N || int32(T[1]) >= N || int32(T[2]) >= N) continue;
+		const FVector3f E1 = At[T[1]] - At[T[0]], E2 = At[T[2]] - At[T[0]];
+		const FVector2f T1 = UV[T[1]] - UV[T[0]], T2 = UV[T[2]] - UV[T[0]];
+		const float Det = T1.X * T2.Y - T2.X * T1.Y;
+		if (FMath::Abs(Det) < 1e-12f) continue;
+		const float Area = FVector3f::CrossProduct(E1, E2).Size();
+		const FVector3f AlongU = ((E1 * T2.Y - E2 * T1.Y) / Det).GetSafeNormal() * Area, AlongV = ((E2 * T1.X - E1 * T2.X) / Det).GetSafeNormal() * Area;
+		for (const auto K : T) { U[K] += AlongU; D[K] += AlongV; }
+	}
+	for (int32 I = 0; I < N; ++I)
+	{
+		X[I] = (U[I] - Normal[I] * (U[I] | Normal[I])).GetSafeNormal();
+		if (X[I].IsNearlyZero()) { Normal[I].FindBestAxisVectors(X[I], Y[I]); D[I] = FVector3f::CrossProduct(Normal[I], X[I]); }
+		Y[I] = FVector3f::CrossProduct(Normal[I], X[I]);
+		if ((Y[I] | D[I]) < 0.f) Y[I] = -Y[I];
+	}
+}
+}  // namespace
+
+USkeletalMesh* UAshAssetSubsystem::BuildSkinnedMesh(const std::vector<ash::nif::SkinnedModel>& Levels)
+{
+	if (Levels.empty()) return nullptr;
+	const ash::nif::SkinnedModel& Model = Levels[0];
 	// Unreal needs one root: "AshRoot" (identity) parents the file's roots, so model bone i is bone i + 1.
 	FReferenceSkeleton RefSkel;
 	{
@@ -371,16 +520,27 @@ USkeletalMesh* UAshAssetSubsystem::BuildSkinnedMesh(const ash::nif::SkinnedModel
 	const int32 NumBones = RefSkel.GetNum();
 	if (NumBones > 255) return nullptr;
 
-	TArray<FVector3f> Positions, Normals;
+	USkeletalMesh* Mesh = NewObject<USkeletalMesh>(this, NAME_None, RF_Transient);
+	Mesh->SetRefSkeleton(RefSkel);
+	Mesh->CalculateInvRefMatrices();
+	Mesh->NeverStream = true;
+	Mesh->SetHasVertexColors(true);
+	Mesh->AllocateResourceForRendering();
+	TArray<FSkeletalMaterial> SkinMaterials;
+	FBox Box(ForceInit);
+	TArray<FMorphTargetLODModel> Shapes[2];  // the mouth, the eyes
+	for (size_t Level = 0; Level < Levels.size(); ++Level)
+	{
+	TArray<FVector3f> Positions, Normals, TangentsX, TangentsY;
 	TArray<FVector2f> UVs;
 	TArray<FColor> Colors;
 	TArray<FSkinWeightInfo> Weights;
 	TArray<uint32> Indices;
 	struct FSectionRange { uint32 BaseIndex, Triangles, BaseVertex, Vertices; };
 	TArray<FSectionRange> Ranges;
-	TArray<FSkeletalMaterial> SkinMaterials;
-	FBox Box(ForceInit);
-	for (const ash::nif::ModelPart& MP : Model.parts)
+	TArray<int32> Slots;
+	FMorphTargetLODModel Moves[2];
+	for (const ash::nif::ModelPart& MP : Levels[Level].parts)
 	{
 		const ash::nif::MeshPart& P = MP.mesh;
 		if (P.triangles.empty() || P.positions.empty() || MP.weights.size() != P.positions.size()) continue;
@@ -425,23 +585,48 @@ USkeletalMesh* UAshAssetSubsystem::BuildSkinnedMesh(const ash::nif::SkinnedModel
 			Indices.Append({BaseVertex + T[0], BaseVertex + T[1], BaseVertex + T[2]});
 		}
 		if (uint32(Indices.Num()) == BaseIndex) continue;
+		TangentsX.SetNumZeroed(Positions.Num());
+		TangentsY.SetNumZeroed(Positions.Num());
+		ActorTangents(P, &Positions[BaseVertex], &Normals[BaseVertex], &UVs[BaseVertex], &TangentsX[BaseVertex], &TangentsY[BaseVertex]);
+		for (int32 K = 0; K < 2; ++K)
+		{
+			const ash::nif::MeshPart::Shape& F = K == 0 ? P.talk : P.blink;
+			if (F.moves.size() != P.positions.size()) continue;
+			const int32 Before = Moves[K].Vertices.Num();
+			for (size_t I = 0; I < F.moves.size(); ++I)
+			{
+				FMorphTargetDelta D;
+				D.PositionDelta = AshConvert::Position3f(F.moves[I][0], F.moves[I][1], F.moves[I][2], kActorScale);
+				if (F.normals.size() == F.moves.size()) D.TangentZDelta = AshConvert::Direction3f(F.normals[I][0], F.normals[I][1], F.normals[I][2]);
+				D.SourceIdx = BaseVertex + uint32(I);
+				if (D.PositionDelta.SizeSquared() > 1e-6f || D.TangentZDelta.SizeSquared() > 1e-4f) Moves[K].Vertices.Add(D);
+			}
+			if (Moves[K].Vertices.Num() > Before) Moves[K].SectionIndices.Add(Ranges.Num());
+		}
 		Ranges.Add({BaseIndex, (uint32(Indices.Num()) - BaseIndex) / 3, BaseVertex, uint32(P.positions.size())});
-		SkinMaterials.Add(FSkeletalMaterial(Material(P.material), FName(*FString::Printf(TEXT("slot%d"), SkinMaterials.Num()))));
+		UMaterialInterface* Skin = P.packMaterial.empty() ? Material(P.material) : Materials.FindRef(ActorsFromUtf8(P.packMaterial)).Get();
+		int32 Slot = Level == 0 ? INDEX_NONE : SkinMaterials.IndexOfByPredicate([Skin](const FSkeletalMaterial& M) { return M.MaterialInterface == Skin; });
+		if (Slot == INDEX_NONE) Slot = SkinMaterials.Add(FSkeletalMaterial(Skin, FName(*FString::Printf(TEXT("slot%d"), SkinMaterials.Num()))));
+		Slots.Add(Slot);
 	}
-	if (Ranges.IsEmpty()) return nullptr;
+	if (Ranges.IsEmpty())
+	{
+		if (Level == 0) return nullptr;
+		break;
+	}
+	for (int32 K = 0; K < 2; ++K)
+	{
+		Moves[K].NumVertices = Moves[K].Vertices.Num();
+		Moves[K].NumBaseMeshVerts = Positions.Num();
+		Shapes[K].Add(MoveTemp(Moves[K]));
+	}
 
-	USkeletalMesh* Mesh = NewObject<USkeletalMesh>(this, NAME_None, RF_Transient);
-	Mesh->SetRefSkeleton(RefSkel);
-	Mesh->CalculateInvRefMatrices();
-	Mesh->NeverStream = true;
-	Mesh->SetMaterials(SkinMaterials);
-	Mesh->SetImportedBounds(FBoxSphereBounds(Box));
-	Mesh->SetHasVertexColors(true);
+	// A person fills a third of the height at some 6 m, and an eighth at 16 (I).
+	constexpr float kSizes[] = {1.f, 0.33f, 0.12f, 0.05f, 0.03f, 0.02f, 0.01f, 0.005f};
 	FSkeletalMeshLODInfo& LODInfo = Mesh->AddLODInfo();
-	LODInfo.ScreenSize = 1.f;
+	LODInfo.ScreenSize = kSizes[FMath::Min<size_t>(Level, UE_ARRAY_COUNT(kSizes) - 1)];
 	LODInfo.LODHysteresis = 0.02f;
 
-	Mesh->AllocateResourceForRendering();
 	FSkeletalMeshLODRenderData* LOD = new FSkeletalMeshLODRenderData();
 	Mesh->GetResourceForRendering()->LODRenderData.Add(LOD);
 	const int32 NumVerts = Positions.Num();
@@ -450,11 +635,8 @@ USkeletalMesh* UAshAssetSubsystem::BuildSkinnedMesh(const ash::nif::SkinnedModel
 	LOD->StaticVertexBuffers.ColorVertexBuffer.Init(NumVerts, true);
 	for (int32 I = 0; I < NumVerts; ++I)
 	{
-		FVector3f TangentX, TangentY;
-		Normals[I].FindBestAxisVectors(TangentX, TangentY);
-		TangentY = FVector3f::CrossProduct(Normals[I], TangentX);
 		LOD->StaticVertexBuffers.PositionVertexBuffer.VertexPosition(I) = Positions[I];
-		LOD->StaticVertexBuffers.StaticMeshVertexBuffer.SetVertexTangents(I, TangentX, TangentY, Normals[I]);
+		LOD->StaticVertexBuffers.StaticMeshVertexBuffer.SetVertexTangents(I, TangentsX[I], TangentsY[I], Normals[I]);
 		LOD->StaticVertexBuffers.StaticMeshVertexBuffer.SetVertexUV(I, 0, UVs[I]);
 		LOD->StaticVertexBuffers.ColorVertexBuffer.VertexColor(I) = Colors[I];
 	}
@@ -466,7 +648,7 @@ USkeletalMesh* UAshAssetSubsystem::BuildSkinnedMesh(const ash::nif::SkinnedModel
 	for (int32 S = 0; S < Ranges.Num(); ++S)
 	{
 		FSkelMeshRenderSection& Section = *new (LOD->RenderSections) FSkelMeshRenderSection();
-		Section.MaterialIndex = uint16(S);
+		Section.MaterialIndex = uint16(Slots[S]);
 		Section.BaseIndex = Ranges[S].BaseIndex;
 		Section.NumTriangles = Ranges[S].Triangles;
 		Section.BaseVertexIndex = Ranges[S].BaseVertex;
@@ -480,6 +662,23 @@ USkeletalMesh* UAshAssetSubsystem::BuildSkinnedMesh(const ash::nif::SkinnedModel
 	{
 		LOD->ActiveBoneIndices.Add(FBoneIndexType(B));
 		LOD->RequiredBones.Add(FBoneIndexType(B));
+	}
+	}  // levels
+	Mesh->SetMaterials(SkinMaterials);
+	Mesh->SetImportedBounds(FBoxSphereBounds(Box));
+	TArray<UMorphTarget*> Faces;
+	for (int32 K = 0; K < 2; ++K)
+	{
+		if (!Shapes[K].ContainsByPredicate([](const FMorphTargetLODModel& M) { return M.Vertices.Num() > 0; })) continue;
+		UMorphTarget* T = NewObject<UMorphTarget>(Mesh, K == 0 ? TEXT("talk") : TEXT("blink"), RF_Transient);
+		T->BaseSkelMesh = Mesh;
+		T->GetMorphLODModels() = MoveTemp(Shapes[K]);
+		Faces.Add(T);
+	}
+	if (Faces.Num())
+	{
+		Mesh->SetMorphTargets(Faces);
+		Mesh->InitMorphTargets();
 	}
 	USkeleton* Skel = NewObject<USkeleton>(this, NAME_None, RF_Transient);
 	Skel->MergeAllBonesToBoneTree(Mesh);
@@ -654,23 +853,12 @@ const FAshActorAsset& UAshAssetSubsystem::Actor(const ash::esm::BaseObject& Base
 	ash::nif::SkinnedModelBuilder Builder;
 	if (Base.type == ash::esm::BaseType::Npc)
 	{
-		const ash::esm::NpcLook Look = ash::esm::resolveNpc(*Db, Base);
-		ash::nif::NifFile SkelNif;
-		if (!ActorsLoadNif(*Data, Look.skeleton, SkelNif)) return Out;
-		Out.Skeleton = Look.skeleton;
-		Builder.setSkeleton(SkelNif, Look.skeleton);
-		for (const ash::esm::ActorPart& Part : Look.parts)
-		{
-			ash::nif::NifFile PartNif;
-			if (!ActorsLoadNif(*Data, Part.model, PartNif)) continue;
-			ash::nif::SkinnedModelBuilder::AddOptions O;
-			O.attachBone = Part.node;
-			O.mirrorX = Part.left;
-			O.shapePrefix = std::string("Tri ") + Part.node;
-			Builder.addMeshes(PartNif, O, Part.model);
-		}
+		Out.Look = std::make_shared<ash::esm::NpcLook>(ash::esm::resolveNpc(*Db, Base));
+		Out.Skeleton = Out.Look->skeleton;
 		// Race height and weight (I): height along z, weight along x and y.
-		Out.Scale = FVector(Look.weight, Look.weight, Look.height);
+		Out.Scale = FVector(Out.Look->weight, Out.Look->weight, Out.Look->height);
+		Out.Mesh = BuildPerson(*Out.Look, Out.bPacked);
+		return Out;
 	}
 	else
 	{
@@ -681,8 +869,75 @@ const FAshActorAsset& UAshAssetSubsystem::Actor(const ash::esm::BaseObject& Base
 		Builder.addMeshes(Nif, {}, Base.model);
 		if (Base.actor) Out.Scale = FVector(Base.actor->scale);
 	}
-	Out.Mesh = BuildSkinnedMesh(Builder.build());
+	Out.Mesh = BuildSkinnedMesh({Builder.build()});
 	return Out;
+}
+
+USkeletalMesh* UAshAssetSubsystem::BuildPerson(const ash::esm::NpcLook& Look, bool& bPacked)
+{
+	bPacked = false;
+	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
+	ash::nif::NifFile SkelNif;
+	if (!Data || !ActorsLoadNif(*Data, Look.skeleton, SkelNif)) return nullptr;
+	std::vector<ash::nif::SkinnedModelBuilder> Builders(1);
+	Builders[0].setSkeleton(SkelNif, Look.skeleton);
+	for (const ash::esm::ActorPart& Part : Look.parts)
+	{
+		ash::nif::NifFile PartNif;
+		if (!ActorsLoadNif(*Data, Part.model, PartNif)) continue;
+		ash::nif::SkinnedModelBuilder::AddOptions O;
+		O.attachBone = Part.node;
+		O.mirrorX = Part.left;
+		O.shapePrefix = std::string("Tri ") + Part.node;
+		// An art pack's mesh hangs where the original's did. One that bends with several bones cannot be replaced yet.
+		const std::vector<std::vector<ash::nif::MeshPart>>* Own = &PackBodyPart(Part.model);
+		if (!Own->empty())
+			for (const ash::nif::MeshPart& M : ash::nif::extractMeshes(PartNif))
+				if (M.skinned)
+				{
+					UE_LOG(LogAshActors, Warning, TEXT("%s bends with the body, which an art pack cannot replace yet; the original is used"), *ActorsFromUtf8(Part.model));
+					Own = nullptr;
+					break;
+				}
+		const bool bOwn = Own && !Own->empty();
+		bPacked = bPacked || bOwn;
+		while (bOwn && Builders.size() < Own->size()) Builders.push_back(ash::nif::SkinnedModelBuilder(Builders.back()));
+		for (size_t L = 0; L < Builders.size(); ++L)
+			if (bOwn) Builders[L].addParts((*Own)[FMath::Min(L, Own->size() - 1)], O, Part.model);
+			else Builders[L].addMeshes(PartNif, O, Part.model);
+	}
+	std::vector<ash::nif::SkinnedModel> Levels;
+	for (const ash::nif::SkinnedModelBuilder& B : Builders) Levels.push_back(B.build());
+	return BuildSkinnedMesh(Levels);
+}
+
+void UAshAssetSubsystem::DressAgain()
+{
+	const double T0 = FPlatformTime::Seconds();
+	TMap<USkinnedAsset*, USkeletalMesh*> New;
+	for (auto& [Key, A] : Actors)
+	{
+		if (!A.Look || !A.Mesh) continue;
+		bool bNow = false;
+		for (const ash::esm::ActorPart& P : A.Look->parts) bNow = bNow || !PackBodyPart(P.model).empty();
+		if (!bNow && !A.bPacked) continue;
+		USkeletalMesh* Mesh = BuildPerson(*A.Look, A.bPacked);
+		if (!Mesh) continue;
+		New.Add(A.Mesh, Mesh);
+		A.Mesh = Mesh;
+	}
+	if (New.IsEmpty()) return;
+	int32 Seen = 0;
+	for (TObjectIterator<UAshPoseComponent> It; It; ++It)
+	{
+		USkeletalMesh** Mesh = It->IsTemplate() ? nullptr : New.Find(It->GetSkinnedAsset());
+		if (!Mesh) continue;
+		const float At = It->GetTime();
+		It->SetSkinnedAssetAndUpdate(*Mesh);
+		It->Seek(At);
+		++Seen;
+	}
+	UE_LOG(LogAshActors, Display, TEXT("Art packs: %d kinds of people put together again, %d in sight, in %.2f s"), New.Num(), Seen, FPlatformTime::Seconds() - T0);
 }
 
 const FAshActorAsset& UAshAssetSubsystem::FirstPersonArms(const ash::esm::BaseObject& Who, const FString& Key)
@@ -693,23 +948,10 @@ const FAshActorAsset& UAshAssetSubsystem::FirstPersonArms(const ash::esm::BaseOb
 	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
 	const ash::esm::WorldDatabase* Db = Records();
 	if (!Data || !Data->IsOwned() || !Db) return Out;
-	const ash::esm::NpcLook Look = ash::esm::resolveFirstPerson(*Db, Who);
-	ash::nif::NifFile SkelNif;
-	if (Look.parts.empty() || !ActorsLoadNif(*Data, Look.skeleton, SkelNif)) return Out;
-	ash::nif::SkinnedModelBuilder Builder;
-	Builder.setSkeleton(SkelNif, Look.skeleton);
-	Out.Skeleton = Look.skeleton;
-	for (const ash::esm::ActorPart& Part : Look.parts)
-	{
-		ash::nif::NifFile PartNif;
-		if (!ActorsLoadNif(*Data, Part.model, PartNif)) continue;
-		ash::nif::SkinnedModelBuilder::AddOptions O;
-		O.attachBone = Part.node;
-		O.mirrorX = Part.left;
-		O.shapePrefix = std::string("Tri ") + Part.node;
-		Builder.addMeshes(PartNif, O, Part.model);
-	}
-	Out.Mesh = BuildSkinnedMesh(Builder.build());
+	Out.Look = std::make_shared<ash::esm::NpcLook>(ash::esm::resolveFirstPerson(*Db, Who));
+	if (Out.Look->parts.empty()) return Out;
+	Out.Skeleton = Out.Look->skeleton;
+	Out.Mesh = BuildPerson(*Out.Look, Out.bPacked);
 	return Out;
 }
 

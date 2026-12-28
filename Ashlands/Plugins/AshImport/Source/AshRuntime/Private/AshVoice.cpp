@@ -22,7 +22,10 @@ void UAshVoiceSubsystem::Say(UAshReferenceComponent* Speaker, const FString& Sou
 	FSpeech& S = Speaking.FindOrAdd(Key);
 	if (S.Audio.IsValid()) S.Audio->Stop();
 	S = FSpeech();
-	USoundWave* Wave = AshSoundAsset(this, SoundPath);
+	UAshSoundWave* Wave = AshSoundAsset(this, SoundPath);
+	const UWorld* World = GetGameInstance()->GetWorld();
+	S.Wave = Wave;
+	S.Began = World ? World->GetRealTimeSeconds() : 0.0;
 	if (Wave && Speaker && Speaker->GetOwner())
 		S.Audio = UGameplayStatics::SpawnSoundAttached(Wave, Speaker->GetOwner()->GetRootComponent(), NAME_None, FVector(0, 0, 120),
 			EAttachLocation::KeepRelativeOffset, /*bStopWhenAttachedToDestroyed*/ true);
@@ -43,6 +46,14 @@ bool UAshVoiceSubsystem::SayDone(const UAshReferenceComponent* Speaker) const
 	if (!S) return true;
 	if (S->bAudible) return !S->Audio.IsValid() || !S->Audio->IsPlaying();  // finished, or its component is gone
 	return FPlatformTime::Seconds() >= S->EndTime;
+}
+
+float UAshVoiceSubsystem::Loudness(const UAshReferenceComponent* Speaker) const
+{
+	const FSpeech* S = Speaking.Find(Speaker ? Speaker->Key() : FString(TEXT("player")));
+	const UWorld* World = GetGameInstance()->GetWorld();
+	if (!S || !World || !S->Wave.IsValid() || (S->bAudible && !(S->Audio.IsValid() && S->Audio->IsPlaying()))) return 0.f;
+	return S->Wave->Loudness(float(World->GetRealTimeSeconds() - S->Began));
 }
 
 void UAshVoiceSubsystem::StopAll()

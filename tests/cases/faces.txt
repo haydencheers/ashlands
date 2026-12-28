@@ -1,0 +1,69 @@
+# Faces that speak and blink (D128), and heads from art packs (docs/packs-and-mods.md, "People"). tests/packs-people/face-test puts a box
+# with a mouth and eyes in the place of the wood elves' heads, in two versions for distance.
+
+case: mouth-moves-with-the-voice
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+face arrille
+expect face arrille == 1
+expect mouth arrille == 0
+run "arrille"->Say "Vo\h\m\Hlo_HM001.mp3" ""
+wait mouth arrille > 0.4 within 4
+wait mouth arrille < 0.15 within 4
+wait mouth arrille > 0.3 within 5
+# When the line is over the mouth is shut, and stays so.
+wait mouth arrille == 0 within 15
+pause 3
+hold mouth arrille == 0 for 2
+
+case: a-line-with-no-sound-file-leaves-the-mouth-shut
+cell: Seyda Neen, Arrille's Tradehouse
+face arrille
+run "arrille"->Say "Vo\h\m\no_such_line.mp3" "A line with no voice"
+hold mouth arrille == 0 for 2
+
+case: eyes-blink-now-and-then
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+face arrille
+wait eyes arrille > 0.5 within 8
+wait eyes arrille == 0 within 2
+wait eyes arrille > 0.5 within 8
+
+case: the-one-talked-to-speaks-and-blinks-in-the-window
+cell: Seyda Neen, Arrille's Tradehouse
+do Ash.Talk arrille
+run "arrille"->Say "Vo\h\m\Hlo_HM001.mp3" ""
+wait mouth arrille > 0.4 within 4
+wait eyes arrille > 0.5 within 10
+
+case: the-dead-neither-speak-nor-blink
+cell: Seyda Neen, Arrille's Tradehouse
+face arrille
+run "arrille"->Say "Vo\h\m\Hlo_HM001.mp3" ""
+wait mouth arrille > 0.3 within 4
+run "arrille"->SetHealth 0
+wait mouth arrille == 0 within 2
+hold eyes arrille == 0 for 6
+
+case: pack-head-is-worn-speaks-and-comes-off
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+run PlaceAtPC "fargoth" 1 120 0
+wait here fargoth == 1 within 5
+face fargoth
+expect levels fargoth == 1
+do Ash.Packs add tests/packs-people
+expect levels fargoth == 2
+expect face fargoth == 1
+# Whom no pack touches keeps what they had.
+expect levels arrille == 1
+run "fargoth"->Say "Vo\w\m\Hlo_WM001.mp3" ""
+wait mouth fargoth > 0.4 within 4
+wait eyes fargoth > 0.5 within 8
+do Ash.Packs off
+expect levels fargoth == 1
+expect face fargoth == 1
+do Ash.Packs on
+expect levels fargoth == 2
+do Ash.Packs off

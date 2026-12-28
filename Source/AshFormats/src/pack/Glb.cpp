@@ -3,6 +3,7 @@
 #include "ash/pack/Json.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstring>
 
@@ -39,26 +40,50 @@ struct Glb {
     const uint8_t* bin = nullptr;
     size_t binSize = 0;
 
-    // The numbers of an accessor, `width` for each element.
-    bool read(const Json& index, size_t width, std::vector<double>& out, std::string& err) const {
+    // The numbers of an accessor, `width` for each element. A sparse one: zeros or its own numbers, some then replaced.
+    bool read(const Json& index, size_t width, std::vector<double>& out, std::string& err, bool maySparse = false) const {
         const Json& a = head["accessors"].at(size_t(index.number));
+        if (maySparse && !index.isNull() && index.number >= 0 && !a["sparse"].isNull()) return readSparse(a, width, out, err);
+        if (!a["sparse"].isNull()) { err = "sparse data where only a shape key may have it"; return false; }
+        return readPlain(index.isNull() || index.number < 0 ? Json() : a, width, out, err);
+    }
+
+    bool readSparse(const Json& a, size_t width, std::vector<double>& out, std::string& err) const {
+        const Json& s = a["sparse"];
+        const double count = a["count"].number;
+        if (count < 0 || count > 5e6) { err = "data outside the file"; return false; }
+        if (a["bufferView"].isNull()) out.assign(size_t(count) * width, 0.0);
+        else if (!readPlain(a, width, out, err)) return false;
+        std::vector<double> where, what;
+        if (!readRaw(s["indices"], s["count"].number, 1, false, where, err) || !readRaw(s["values"], s["count"].number, width, a["normalized"].number != 0, what, err, int(a["componentType"].number))) return false;
+        for (size_t i = 0; i < where.size(); ++i) {
+            if (where[i] >= count) { err = "data outside the file"; return false; }
+            for (size_t k = 0; k < width; ++k) out[size_t(where[i]) * width + k] = what[i * width + k];
+        }
+        return true;
+    }
+
+    bool readPlain(const Json& a, size_t width, std::vector<double>& out, std::string& err) const {
         const char* types[] = {"", "SCALAR", "VEC2", "VEC3", "VEC4"};
-        if (index.isNull() || index.number < 0 || a["type"].text != types[width]) { err = "bad accessor"; return false; }
+        if (a.isNull() || a["type"].text != types[width]) { err = "bad accessor"; return false; }
+        return readRaw(a, a["count"].number, width, a["normalized"].number != 0, out, err);
+    }
+
+    bool readRaw(const Json& a, double count, size_t width, bool norm, std::vector<double>& out, std::string& err, int kindGiven = 0) const {
         const Json& v = head["bufferViews"].at(size_t(a["bufferView"].number));
-        if (a["bufferView"].isNull() || !a["sparse"].isNull() || v.isNull() || v["buffer"].number != 0 || !v["extensions"].isNull()) {
-            err = "compressed, sparse or external data";
+        if (a["bufferView"].isNull() || v.isNull() || v["buffer"].number != 0 || !v["extensions"].isNull()) {
+            err = "compressed or external data";
             return false;
         }
-        const int kind = int(a["componentType"].number);
+        const int kind = kindGiven ? kindGiven : int(a["componentType"].number);
         const size_t bytes = kind == 5120 || kind == 5121 ? 1 : kind == 5122 || kind == 5123 ? 2 : kind == 5125 || kind == 5126 ? 4 : 0;
-        const double count = a["count"].number, from = v["byteOffset"].number + a["byteOffset"].number;
+        const double from = v["byteOffset"].number + a["byteOffset"].number;
         const double step = v["byteStride"].isNull() ? double(bytes * width) : v["byteStride"].number;
         if (!bytes || count < 0 || from < 0 || step < 0 || count > 5e7 || (count > 0 && from + step * (count - 1) + double(bytes * width) > double(binSize))) {
             err = "data outside the file";
             return false;
         }
         out.reserve(size_t(count) * width);
-        const bool norm = a["normalized"].number != 0;
         for (size_t i = 0; i < size_t(count); ++i)
             for (size_t k = 0; k < width; ++k) {
                 const uint8_t* p = bin + size_t(from) + size_t(step) * i + k * bytes;
@@ -110,6 +135,26 @@ struct Glb {
             for (size_t i = 0; i + 2 < idx.size(); i += 3) {
                 if (idx[i] >= double(n) || idx[i + 1] >= double(n) || idx[i + 2] >= double(n)) { err = "a triangle names a missing vertex"; return false; }
                 part.triangles.push_back({uint32_t(idx[i]), uint32_t(idx[i + 1]), uint32_t(idx[i + 2])});
+            }
+            // Shape keys, named as Blender names them.
+            const Json& shapes = p["targets"];
+            for (size_t s = 0; s < shapes.items.size(); ++s) {
+                std::string name = mesh["extras"]["targetNames"].at(s).text;
+                for (char& ch : name) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+                if (name != "talk" && name != "blink") { err = "a shape key that is neither \"talk\" nor \"blink\": \"" + name + "\""; return false; }
+                GlbPart::Shape& into = name == "talk" ? part.talk : part.blink;
+                std::vector<double> move, turn;
+                if (!shapes.at(s)["POSITION"].isNull() && !read(shapes.at(s)["POSITION"], 3, move, err, true)) return false;
+                if (!shapes.at(s)["NORMAL"].isNull() && !read(shapes.at(s)["NORMAL"], 3, turn, err, true)) return false;
+                if ((!move.empty() && move.size() != n * 3) || (!turn.empty() && turn.size() != n * 3)) { err = "a shape key of another size than its mesh"; return false; }
+                for (size_t i = 0; i < move.size() / 3; ++i) {
+                    const auto q = turned(move, i, 0);
+                    into.moves.push_back({float(q[0] / kMetresPerUnit), float(q[1] / kMetresPerUnit), float(q[2] / kMetresPerUnit)});
+                }
+                for (size_t i = 0; i < turn.size() / 3; ++i) {
+                    const auto q = turned(turn, i, 0);
+                    into.normals.push_back({float(q[0]), float(q[1]), float(q[2])});
+                }
             }
             out.parts.push_back(std::move(part));
         }
@@ -170,6 +215,8 @@ std::vector<uint8_t> writeGlb(const GlbMesh& mesh, const std::string& name) {
         bin.insert(bin.end(), p, p + bytes);
         return std::to_string(views_n++);
     };
+    bool shaped = false;  // every part of a mesh has the same shape keys, or none
+    for (const GlbPart& part : mesh.parts) shaped = shaped || !part.talk.moves.empty() || !part.blink.moves.empty();
     for (const GlbPart& part : mesh.parts) {
         if (part.positions.empty() || part.triangles.empty()) continue;
         std::vector<std::array<float, 3>> pos, nor;
@@ -188,15 +235,26 @@ std::vector<uint8_t> writeGlb(const GlbMesh& mesh, const std::string& name) {
         prims += std::string(prims.empty() ? "" : ",") + "{\"attributes\":{\"POSITION\":" + add(pos.data(), pos.size() * 12, pos.size(), "VEC3", 5126, box);
         if (nor.size() == pos.size()) prims += ",\"NORMAL\":" + add(nor.data(), nor.size() * 12, nor.size(), "VEC3", 5126, "");
         if (part.uvs.size() == pos.size()) prims += ",\"TEXCOORD_0\":" + add(part.uvs.data(), pos.size() * 8, pos.size(), "VEC2", 5126, "");
+        std::string targets;
+        for (const GlbPart::Shape* f : {&part.talk, &part.blink}) {
+            if (!shaped) break;
+            std::vector<std::array<float, 3>> move(pos.size(), {0, 0, 0}), turn;
+            if (f->moves.size() == pos.size())
+                for (size_t i = 0; i < pos.size(); ++i) move[i] = {f->moves[i][0] * kMetresPerUnit, f->moves[i][2] * kMetresPerUnit, -f->moves[i][1] * kMetresPerUnit};
+            std::array<float, 3> least = move[0], most = move[0];
+            for (const auto& v : move) for (size_t k = 0; k < 3; ++k) { least[k] = std::min(least[k], v[k]); most[k] = std::max(most[k], v[k]); }
+            std::snprintf(box, sizeof box, ",\"min\":[%.9g,%.9g,%.9g],\"max\":[%.9g,%.9g,%.9g]", least[0], least[1], least[2], most[0], most[1], most[2]);
+            targets += std::string(targets.empty() ? "" : ",") + "{\"POSITION\":" + add(move.data(), move.size() * 12, move.size(), "VEC3", 5126, box) + "}";
+        }
         size_t m = size_t(std::find(names.begin(), names.end(), part.material) - names.begin());
         if (m == names.size()) {
             names.push_back(part.material);
             materials += std::string(m ? "," : "") + "{\"name\":" + jsonString(part.material) + "}";
         }
-        prims += "},\"indices\":" + add(part.triangles.data(), part.triangles.size() * 12, part.triangles.size() * 3, "SCALAR", 5125, "") + ",\"material\":" + std::to_string(m) + "}";
+        prims += "},\"indices\":" + add(part.triangles.data(), part.triangles.size() * 12, part.triangles.size() * 3, "SCALAR", 5125, "") + ",\"material\":" + std::to_string(m) + (shaped ? ",\"targets\":[" + targets + "]" : "") + "}";
     }
     std::string head = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"Ashlands\"},\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"mesh\":0,\"name\":" + jsonString(name) +
-                       "}],\"meshes\":[{\"primitives\":[" + prims + "]}],\"materials\":[" + materials + "],\"accessors\":[" + accessors + "],\"bufferViews\":[" + views +
+                       "}],\"meshes\":[{" + (shaped ? "\"extras\":{\"targetNames\":[\"talk\",\"blink\"]}," : "") + "\"primitives\":[" + prims + "]}],\"materials\":[" + materials + "],\"accessors\":[" + accessors + "],\"bufferViews\":[" + views +
                        "],\"buffers\":[{\"byteLength\":" + std::to_string(bin.size()) + "}]}";
     while (head.size() % 4) head += ' ';
     std::vector<uint8_t> out;

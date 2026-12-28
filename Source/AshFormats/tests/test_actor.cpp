@@ -11,6 +11,7 @@
 #include "ash/nif/NifFile.h"
 #include "ash/nif/NifScene.h"
 #include "ash/nif/NifSkeleton.h"
+#include "ash/vfs/FileSystem.h"
 #include "test.h"
 
 using namespace ash::nif;
@@ -596,4 +597,42 @@ TEST(npc_robes_and_closed_helmets_cover) {
     CHECK(!has("estirdalin", ash::esm::SlotRightUpperArm));
     CHECK(has("hlaalu guard", ash::esm::SlotHead));
     CHECK(!has("hlaalu guard", ash::esm::SlotHair));
+}
+
+// spec/nif.md §13: every head that can be worn has a mouth and eyelids, and they sit in the front of the face.
+TEST(heads_have_faces) {
+    REQUIRE_DATA();
+    Archives a;
+    ash::esm::WorldDatabase db;
+    std::string err;
+    for (const char* m : {"/Morrowind.esm", "/Tribunal.esm", "/Bloodmoon.esm"}) db.addFile(ashtest::dataDir() + m, err);
+    size_t people = 0, without = 0, moved = 0;
+    std::map<std::string, bool> seen;
+    for (const auto& [id, o] : db.baseObjects()) {
+        if (o.type != ash::esm::BaseType::Npc) continue;
+        for (const auto& p : ash::esm::resolveNpc(db, o).parts) {
+            if (p.slot != ash::esm::SlotHead || !p.skin) continue;
+            ++people;
+            if (seen.count(p.model)) continue;
+            NifFile nif;
+            if (!a.load(ash::vfs::FileSystem::normalize("meshes/" + p.model), nif)) continue;
+            bool face = false;
+            for (const auto& m : extractMeshes(nif)) face = face || (m.talk.moves.size() == m.positions.size() && m.blink.moves.size() == m.positions.size() && !m.positions.empty());
+            seen[p.model] = face;
+            if (!face) { ++without; std::printf("    no face: %s\n", p.model.c_str()); }
+        }
+    }
+    // Body parts whose file stands turned or moved in itself: tools that write them out must keep that.
+    for (const auto& [id, o] : db.baseObjects()) if (o.type == ash::esm::BaseType::Npc)
+        for (const auto& p : ash::esm::resolveNpc(db, o).parts) {
+            NifFile nif;
+            if (seen.count("root " + p.model) || !a.load(ash::vfs::FileSystem::normalize("meshes/" + p.model), nif)) continue;
+            seen["root " + p.model] = true;
+            const auto* r = nif.roots().empty() ? nullptr : dynamic_cast<const NiAVObject*>(nif.block(nif.roots()[0]));
+            const Mat3 one{1, 0, 0, 0, 1, 0, 0, 0, 1};
+            if (r && (r->translation != Vec3{} || r->rotation != one || r->scale != 1)) ++moved;
+        }
+    std::printf("    %zu people, %zu head and part files, %zu heads without a face, %zu parts with a root of their own\n", people, seen.size(), without, moved);
+    CHECK(people > 2000);
+    CHECK_EQ(without, size_t(0));
 }

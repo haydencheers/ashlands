@@ -64,6 +64,15 @@ struct MeshPart {
     MeshMaterial material;
     bool skinned = false;
     MeshSkin skin;
+    // A face (spec/nif.md §13): how far each vertex moves for the mouth wide open and for the eyes shut, as positions are
+    // and as many as they are, or empty. The normals' changes only come with an art pack's mesh.
+    struct Shape {
+        std::vector<Vec3> moves, normals;
+    };
+    Shape talk, blink;
+    // An art pack's mesh in the place of the original's: its surface's name, and tangents (w: handedness).
+    std::string packMaterial;
+    std::vector<Vec4> tangents;
 };
 
 struct ExtractOptions {

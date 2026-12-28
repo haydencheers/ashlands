@@ -48,6 +48,9 @@ public:
 	float LookYaw() const { return Yaw; }   // degrees right of ahead (tests)
 	float LegWeight() const { return Under; }
 	float FootLift(int32 Side) const { return Lift[Side]; }
+	float MouthOpen() const { return Open; }
+	float EyesShut() const { return Shut; }
+	bool HasFace() const { return Mouth && Eyes; }
 	virtual void SetSkinnedAssetAndUpdate(USkinnedAsset* NewMesh, bool bReinitPose = true) override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
@@ -66,6 +69,12 @@ private:
 	static void Sample(const UAshClip& Clip, float At, TArray<FTransform>& Out);
 	bool IsSeen() const;
 	void Live(float DeltaTime);
+	void Face(float DeltaTime, bool bStill);
+	void ShowFace();
+	UPROPERTY() TObjectPtr<class UMorphTarget> Mouth;
+	UPROPERTY() TObjectPtr<class UMorphTarget> Eyes;
+	int32 MouthAt = 0, EyesAt = 0;  // their places in the mesh's list
+	float Open = 0.f, Shut = 0.f, NextBlink = FMath::FRandRange(0.5f, 5.f);
 	FAshPoseLayers Layers;
 	float IdleRate = 1.f;
 	float Yaw = 0.f, Pitch = 0.f, Attention = 0.f;

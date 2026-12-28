@@ -155,7 +155,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | NiBSAnimationNode / NiBSParticleNode flags (always vs on activation, loop) | parsed | 435 / 676 | Treated as nodes |
 | Keyframe animation for skeletons (.kf, NiSequenceStreamHelper, text keys) | done | 162 .kf | Importer clips (→ runtime keyframe sampler, step 5) |
 | Skinned meshes (NiSkinInstance/NiSkinData) | done | 3,069 | Importer skeletal meshes (→ runtime, risk in architecture.md §3.1) |
-| Morph geometry (NiGeomMorpherController): blinks, lips, objects | parsed | 324 | Not played |
+| Morph geometry (NiGeomMorpherController): blinks, lips, objects | partial | 324 | Faces speak and blink (spec/nif.md §13); objects, bows and creatures not played |
 | Object keyframe controllers (banners, silt strider) | parsed | 10,480 controllers | Only actor .kf clips used; objects, skins too, stand in stored pose |
 | Visibility, UV scroll, alpha, material colour, flip-book, path, roll, look-at, light colour controllers | parsed | 309 vis, 116 UV, 188 alpha, 10 colour, 42 flip, 56 path | None played |
 | Controller timing: start/stop, frequency, phase, cycle (loop, ping-pong, clamp) | parsed | | |
@@ -307,7 +307,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Text keys: block start/hit/stop | missing | 12 | In data, not in the checklist (added) |
 | Text keys: "sound: id" | missing | 494 | |
 | Text keys: "soundgen: type" (with volume/pitch) | done | 7,290 | `AshSoundGen.cpp` notifies |
-| blink and talk keys (facial animation) | missing | 334 / 334 | Needs morph controllers |
+| blink and talk keys (facial animation) | done | 334 / 334 | `UAshPoseComponent::Face`; the mouth follows the loudness of the voice |
 | Hit/knockdown/death completion keys | partial | | Hit and death clips run to their stop key |
 | Groups that always loop (movement, turning, idles, torch, jump, inventory) | partial | | Idle, walk, run, turn loop |
 | Body regions animate independently (legs, torso, left arm, head) | missing | | Single-node playback |

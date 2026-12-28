@@ -28,6 +28,7 @@ add_library(ash_formats STATIC
     src/pack/Pack.cpp
     src/pack/Solid.cpp
     src/pack/LeakGate.cpp
+    src/audio/Loudness.cpp
     src/audio/Wav.cpp
     src/dialogue/Dialogue.cpp
     src/dialogue/Session.cpp

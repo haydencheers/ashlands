@@ -92,6 +92,50 @@ std::vector<Transform> computeRootTransforms(const NifFile& nif, MatrixConventio
     return out;
 }
 
+namespace {
+// The shapes of a face. The file names two stretches of time, "Talk" and "Blink"; a shape belongs to the one in which it is
+// at its fullest (some heads hold the blink first). Files without the names (creatures, bows, magic) have no face.
+void readFace(const NifFile& nif, const NiGeometry& shape, MeshPart& part) {
+    const NiMorphData* data = nullptr;
+    int32_t at = shape.controller;
+    for (int guard = 0; at != kNullRef && guard < 16 && !data; ++guard) {
+        const auto* c = nif.get<NiTimeController>(at);
+        if (!c) break;
+        if (c->type == BlockType::NiGeomMorpherController) data = nif.get<NiMorphData>(static_cast<const NiSingleDataController*>(c)->data);
+        at = c->next;
+    }
+    if (!data || data->morphs.empty()) return;
+    float talk[2] = {0, -1}, blink[2] = {0, -1};
+    for (const auto& b : nif.blocks()) {
+        if (!b || b->type != BlockType::NiTextKeyExtraData) continue;
+        const auto* t = static_cast<const NiTextKeyExtraData*>(b.get());
+        for (const auto& k : t->keys) {
+            std::string s = k.text;
+            for (char& ch : s) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+            const auto has = [&](const char* w) { return s.find(w) != std::string::npos; };
+            if (has("talk: start")) talk[0] = k.time;
+            if (has("talk: stop")) talk[1] = k.time;
+            if (has("blink: start")) blink[0] = k.time;
+            if (has("blink: stop")) blink[1] = k.time;
+        }
+    }
+    if (talk[1] < 0 || blink[1] < 0) return;
+    const std::vector<Vec3>& base = data->morphs[0].vertices;
+    for (size_t m = 1; m < data->morphs.size(); ++m) {
+        const auto& morph = data->morphs[m];
+        if (morph.vertices.size() != part.positions.size()) continue;
+        float full = 0, when = -1;
+        for (const auto& k : morph.keys.keys) if (k.value > full) { full = k.value; when = k.time; }
+        if (full <= 0) continue;
+        // Two heads name the end of their talk a moment before the mouth is widest, so what counts is before or after the blink begins.
+        MeshPart::Shape& into = (when < blink[0]) == (talk[0] < blink[0]) ? part.talk : part.blink;
+        into.moves = morph.vertices;
+        for (size_t v = 0; v < into.moves.size(); ++v)
+            for (size_t k = 0; k < 3; ++k) into.moves[v][k] = (into.moves[v][k] - (data->relativeTargets || base.size() != into.moves.size() ? 0.f : base[v][k])) * full;
+    }
+}
+}  // namespace
+
 std::vector<MeshPart> extractMeshes(const NifFile& nif, const ExtractOptions& opts) {
     std::vector<MeshPart> parts;
     std::vector<uint8_t> visited(nif.blocks().size(), 0);
@@ -143,6 +187,7 @@ std::vector<MeshPart> extractMeshes(const NifFile& nif, const ExtractOptions& op
             part.colors = data->colors;
             part.uvSets = data->uvSets;
             part.triangles = data->triangles;
+            if (shape->controller != kNullRef) readFace(nif, *shape, part);
 
             // Material from inherited + own properties.
             MeshMaterial& m = part.material;
@@ -223,6 +268,11 @@ std::vector<MeshPart> extractMeshes(const NifFile& nif, const ExtractOptions& op
             } else if (opts.bakeTransforms && !part.skinned) {
                 for (auto& p : part.positions) p = world.apply(p);
                 for (auto& n : part.normals) n = world.applyRotation(n);
+                for (auto* f : {&part.talk, &part.blink})
+                    for (Vec3& d : f->moves) {
+                        d = world.applyRotation(d);
+                        for (float& k : d) k *= world.scale;
+                    }
                 part.baked = true;
             }
             parts.push_back(std::move(part));

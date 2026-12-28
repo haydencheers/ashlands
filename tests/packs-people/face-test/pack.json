@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "id": "face-test",
+  "name": "For tests: boxes in the place of two wood elves' heads, one with a mouth",
+  "version": "1",
+  "licence": "ours",
+  "materials": { "box": { "type": "opaque", "baseColor": "grey.dds" } },
+  "replaces": [
+    { "original": "meshes/b/b_n_wood elf_m_head_01.nif", "kind": "mesh", "lods": ["near.glb", "far.glb"], "collision": "original" },
+    { "original": "meshes/b/b_n_wood elf_m_head_02.nif", "kind": "mesh", "lods": ["near.glb", "far.glb"], "collision": "original" },
+    { "original": "meshes/b/b_n_wood elf_m_head_03.nif", "kind": "mesh", "lods": ["near.glb", "far.glb"], "collision": "original" },
+    { "original": "meshes/b/b_n_wood elf_m_head_04.nif", "kind": "mesh", "lods": ["near.glb", "far.glb"], "collision": "original" }
+  ]
+}

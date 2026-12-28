@@ -39,6 +39,8 @@ static pack::GlbMesh toMesh(const std::vector<nif::MeshPart>& parts, bool collis
         for (const auto& v : p.normals) g.normals.push_back({v[0], v[1], v[2]});
         if (!p.uvSets.empty()) for (const auto& v : p.uvSets[0]) g.uvs.push_back({v[0], v[1]});
         for (const auto& t : p.triangles) g.triangles.push_back({t[0], t[1], t[2]});
+        for (const auto& [from, to] : {std::pair{&p.talk, &g.talk}, std::pair{&p.blink, &g.blink}})
+            for (const auto& v : from->moves) to->moves.push_back({v[0], v[1], v[2]});
         m.parts.push_back(std::move(g));
     }
     return m;
@@ -100,7 +102,10 @@ int main(int argc, char** argv) {
         nif::NifError ne;
         if (!n.parse(bytes.data(), bytes.size(), ne)) { std::fprintf(stderr, "Cannot read the model\n"); return 1; }
         nif::ExtractOptions o;
-        o.ignoreRootNodeTransform = true;  // as the game places it
+        // As the game places it; but what is worn on a body hangs there with its file's own root.
+        bool worn = false;
+        for (const auto& b : db.baseObjects()) worn = worn || (b.second.body && "meshes/" + vfs::FileSystem::normalize(b.second.model) == path);
+        o.ignoreRootNodeTransform = !worn;
         const auto parts = nif::extractMeshes(n, o);
         const pack::GlbMesh shown = toMesh(parts, false), solid = toMesh(parts, true);
         size_t triangles = 0;

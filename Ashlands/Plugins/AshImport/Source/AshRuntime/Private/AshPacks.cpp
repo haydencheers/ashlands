@@ -14,6 +14,8 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/Texture2D.h"
+#include "Misc/Paths.h"
+#include "ash/pack/Solid.h"
 #include "Engine/Texture2DArray.h"
 #include "EngineUtils.h"
 #include "HAL/FileManager.h"
@@ -208,6 +210,11 @@ void UAshAssetSubsystem::OpenPacks()
 	FString More;
 	if (FParse::Value(FCommandLine::Get(), TEXT("AshPacks="), More)) Folders.Add(More);  // for making packs: theirs come first
 	Folders.Add(UAshDataSubsystem::DataDir() / TEXT("Ashlands/Packs"));
+	ReadPacks(Folders);
+}
+
+void UAshAssetSubsystem::ReadPacks(const TArray<FString>& Folders)
+{
 	for (const FString& F : Folders)
 	{
 		std::vector<std::string> Log;
@@ -513,7 +520,7 @@ UStaticMesh* UAshAssetSubsystem::BuildPackMesh(const FString& ModelKey)
 	Params.bBuildSimpleCollision = false;
 	Params.bCommitMeshDescription = false;
 	Params.bFastBuild = true;
-	Params.bAllowCpuAccess = Entry->ownCollision;
+	Params.bAllowCpuAccess = false;  // never walked into: a simple shape is
 	Mesh->BuildFromMeshDescriptions(List, Params);
 	// Each level takes over when the object fills less of the screen's height than this (I).
 	const float Sizes[] = {1.f, 0.25f, 0.1f, 0.05f, 0.03f, 0.02f, 0.01f, 0.005f};
@@ -524,11 +531,26 @@ UStaticMesh* UAshAssetSubsystem::BuildPackMesh(const FString& ModelKey)
 	return Mesh;
 }
 
-bool UAshAssetSubsystem::PackCollides(const FString& ModelKey) const
+TSharedPtr<ash::pack::Solid> UAshAssetSubsystem::PackSolid(const FString& ModelKey) const
 {
 	const ash::pack::Pack* From = nullptr;
 	const ash::pack::PackMesh* Entry = Packs ? Packs->mesh(PacksUtf8(ModelKey), From) : nullptr;
-	return Entry && Entry->ownCollision;
+	if (!Entry || !Entry->ownCollision) return nullptr;
+	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
+	if (Data && Data->Files().replacedByMod(PacksUtf8(ModelKey)))
+	{
+		UE_LOG(LogAshPacks, Display, TEXT("%s: a mod replaces this model, so its solid shape is used"), *ModelKey);
+		return nullptr;
+	}
+	TSharedPtr<ash::pack::Solid> S = MakeShared<ash::pack::Solid>();
+	std::string Err;
+	if (!ash::pack::readSolid(Entry->shape, *S, Err) || S->points.size() > 65535)
+	{
+		UE_LOG(LogAshPacks, Warning, TEXT("%s: %s; the original's solid shape is used"), *ModelKey, *PacksFromUtf8(Err));
+		return nullptr;
+	}
+	UE_LOG(LogAshPacks, Display, TEXT("%s: solid shape of %d triangles from %s"), *ModelKey, int32(S->triangles.size()), *PacksFromUtf8(From->id));
+	return S;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -547,6 +569,24 @@ void UAshAssetSubsystem::SetSmooth(bool bOn)
 	const int32 Before = Stats.Smoothed;
 	SwapMeshes([this, bOn] { bSmooth = bOn; }, bOn ? TEXT("Smooth models on") : TEXT("Smooth models off"));
 	UE_LOG(LogAshPacks, Display, TEXT("%d models rounded"), Stats.Smoothed - Before);
+}
+
+void UAshAssetSubsystem::AddPacks(const FString& Folder)
+{
+	const TSharedPtr<ash::pack::PackSet> Before = Packs;
+	const ash::pack::Pack* From = nullptr;
+	TArray<UStaticMesh*> Old;
+	SwapMeshes([&] {
+		Packs = MakeShared<ash::pack::PackSet>();
+		ReadPacks({Folder});
+		if (Before) for (const ash::pack::Pack& P : Before->packs()) Packs->add(P);
+		bPacksOn = true;
+		// What was made before may look different now.
+		for (auto It = Meshes.CreateIterator(); It; ++It)
+			if (It.Key().EndsWith(TEXT("|pack"))) { Old.Add(It.Value().Mesh); It.RemoveCurrent(); }
+			else It.Value().bPackable = It.Value().bPackable || Packs->mesh(PacksUtf8(It.Key().Left(It.Key().Contains(TEXT("|")) ? It.Key().Find(TEXT("|")) : It.Key().Len())), From) != nullptr;
+	}, TEXT("Packs added"));
+	for (UStaticMesh* M : Old) { MeshSource.Remove(M); Solids.Remove(M); }
 }
 
 void UAshAssetSubsystem::SetRealFire(bool bOn)
@@ -614,6 +654,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAshPacksCmd(TEXT("Ash.Packs"), TEXT(
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
 		UAshAssetSubsystem* A = UAshAssetSubsystem::Get(W);
 		if (!A) return;
+		if (Args.Num() > 1 && Args[0] == TEXT("add")) { A->AddPacks(FPaths::IsRelative(Args[1]) ? FPaths::ProjectDir() / TEXT("..") / Args[1] : Args[1]); return; }
 		if (!A->HasPacks()) { UE_LOG(LogAshPacks, Display, TEXT("No art packs are installed")); return; }
 		A->SetPacks(Args.IsEmpty() ? !A->PacksOn() : Args[0] == TEXT("on"));
 	}));

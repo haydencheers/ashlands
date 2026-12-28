@@ -100,6 +100,10 @@ bool readPack(const std::string& folder, Pack& out, std::string& err) {
                 if (!ok) break;
                 ok = file(what, l, m.lods.emplace_back()) && !m.lods.back().empty();
             }
+            if (ok && m.ownCollision) {
+                file(what, r["shape"], m.shape);
+                if (m.shape.empty()) { m.ownCollision = false; out.notes.push_back(what + ": own collision needs a shape; the original's is used"); }
+            }
             if (ok) out.meshes[original] = std::move(m);
         } else {
             out.notes.push_back(what + ": this version does not replace '" + kind + "'");

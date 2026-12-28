@@ -26,6 +26,7 @@ add_library(ash_formats STATIC
     src/pack/Json.cpp
     src/pack/Glb.cpp
     src/pack/Pack.cpp
+    src/pack/Solid.cpp
     src/pack/LeakGate.cpp
     src/audio/Wav.cpp
     src/dialogue/Dialogue.cpp
@@ -70,9 +71,11 @@ add_executable(questcheck tools/questcheck.cpp)
 add_executable(mappaint tools/mappaint.cpp)
 add_executable(leakgate tools/leakgate.cpp)
 add_executable(refexport tools/refexport.cpp)
+add_executable(packcheck tools/packcheck.cpp)
 target_link_libraries(mappaint PRIVATE ash_formats)
 target_link_libraries(leakgate PRIVATE ash_formats)
 target_link_libraries(refexport PRIVATE ash_formats)
+target_link_libraries(packcheck PRIVATE ash_formats)
 target_link_libraries(sweep PRIVATE ash_formats)
 target_link_libraries(questcheck PRIVATE ash_formats)
 target_link_libraries(dialsurvey PRIVATE ash_formats)
@@ -80,6 +83,6 @@ target_link_libraries(nifsurvey PRIVATE ash_formats)
 target_link_libraries(esmdump PRIVATE ash_formats)
 
 enable_testing()
-add_executable(ash_formats_tests tests/test_main.cpp tests/test_esm.cpp tests/test_bsa.cpp tests/test_nif.cpp tests/test_image.cpp tests/test_actor.cpp tests/test_anim.cpp tests/test_dialogue.cpp tests/test_session.cpp tests/test_script.cpp tests/test_script_vm.cpp tests/test_items.cpp tests/test_questitems.cpp tests/test_character.cpp tests/test_combat.cpp tests/test_vfs.cpp tests/test_audio.cpp tests/test_social.cpp tests/test_magic.cpp tests/test_nav.cpp tests/test_quest.cpp tests/test_quest_file.cpp tests/test_alchemy.cpp tests/test_making.cpp tests/test_pack.cpp tests/test_packset.cpp tests/test_map.cpp tests/test_smooth.cpp tests/test_particles.cpp)
+add_executable(ash_formats_tests tests/test_main.cpp tests/test_esm.cpp tests/test_bsa.cpp tests/test_nif.cpp tests/test_image.cpp tests/test_actor.cpp tests/test_anim.cpp tests/test_dialogue.cpp tests/test_session.cpp tests/test_script.cpp tests/test_script_vm.cpp tests/test_items.cpp tests/test_questitems.cpp tests/test_character.cpp tests/test_combat.cpp tests/test_vfs.cpp tests/test_audio.cpp tests/test_social.cpp tests/test_magic.cpp tests/test_nav.cpp tests/test_quest.cpp tests/test_quest_file.cpp tests/test_alchemy.cpp tests/test_making.cpp tests/test_pack.cpp tests/test_packset.cpp tests/test_solid.cpp tests/test_map.cpp tests/test_smooth.cpp tests/test_particles.cpp)
 target_link_libraries(ash_formats_tests PRIVATE ash_formats)
 add_test(NAME ash_formats_tests COMMAND ash_formats_tests)

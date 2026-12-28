@@ -1,0 +1,38 @@
+# Art packs with solid shapes of their own (docs/packs-and-mods.md, "Solid shapes"). tests/packs/solid-test makes a barrel a
+# small box to look at that is 2.1 m wide to walk into. The player is 34 cm thick from the middle, so 140 cm is as near as one gets;
+# the original barrel lets one come to about 75.
+
+case: pack-shape-is-what-is-walked-into
+tags: quick
+cell: Vivec, Arena Pit
+run PlaceAtPC "barrel_01_cheapfood20" 1 350 0
+wait here barrel_01_cheapfood20 == 1 within 5
+do face barrel_01_cheapfood20
+do Ash.Move 1 0 4
+pause 4
+expect distance barrel_01_cheapfood20 < 125
+do Ash.Move -1 0 3
+pause 3.5
+do Ash.Packs add tests/packs
+pause 1
+do face barrel_01_cheapfood20
+do Ash.Move 1 0 4
+pause 4
+expect distance barrel_01_cheapfood20 > 130
+do Ash.Packs off
+
+# Someone whose place is now inside something solid is moved out, and no further than needed.
+case: pack-shape-lets-nobody-stay-inside
+tags: quick
+cell: Vivec, Arena Pit
+do Ash.Packs add tests/packs
+run PlaceAtPC "barrel_01_cheapfood20" 1 250 0
+wait here barrel_01_cheapfood20 == 1 within 5
+do Ash.Free
+expect distance barrel_01_cheapfood20 > 200
+do Ash.PutInto barrel_01_cheapfood20
+expect distance barrel_01_cheapfood20 < 110
+do Ash.Free
+wait distance barrel_01_cheapfood20 > 130 within 2
+expect distance barrel_01_cheapfood20 < 260
+do Ash.Packs off

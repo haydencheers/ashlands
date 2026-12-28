@@ -24,7 +24,7 @@ class UWorld;
 class USkeletalMesh;
 class UAshClip;
 namespace ash::nif { struct MeshMaterial; struct MeshPart; struct SkinnedModel;  struct ParticleSystem; }
-namespace ash::pack { class PackSet; struct PackMaterial; }
+namespace ash::pack { class PackSet; struct PackMaterial; struct Solid; }
 namespace ash::esm { class WorldDatabase; struct LandTexture; struct BaseObject; }
 struct FSkeletonAnim;
 struct FAshPcm;
@@ -106,6 +106,11 @@ public:
 	bool HasPacks() const;
 	bool PacksOn() const { return bPacksOn; }
 	void SetPacks(bool bOn);
+	// More packs from another folder while playing, before those already there (Ash.Packs add).
+	void AddPacks(const FString& Folder);
+	// The solid shape a pack gave this mesh; null for all others.
+	const ash::pack::Solid* SolidOf(const UStaticMesh* Mesh) const { const TSharedPtr<ash::pack::Solid>* S = Solids.Find(Mesh); return S ? S->Get() : nullptr; }
+	bool HasSolids() const { return Solids.Num() > 0; }
 	// Fire with depth, or the original's flat pictures of it.
 	void SetRealFire(bool bOn);
 	// While the camera is under water its surface is looked through, not into (D68).
@@ -167,7 +172,7 @@ private:
 	class UMaterialInstanceDynamic* NewTerrainMaterial(UTexture2D* Index);
 	void ApplyTerrainMaterials();
 	UStaticMesh* BuildPackMesh(const FString& ModelKey);
-	bool PackCollides(const FString& ModelKey) const;
+	void ReadPacks(const TArray<FString>& Folders);
 	TSharedPtr<ash::pack::PackSet> Packs;
 	bool bSmooth = false;
 	bool bPacksOn = true, bPackReading = false;
@@ -190,6 +195,8 @@ private:
 	UPROPERTY() TObjectPtr<UMaterial> MasterBlaze;
 	UPROPERTY() TObjectPtr<UMaterial> MasterPackTranslucent;
 	UPROPERTY() TObjectPtr<UMaterial> MasterPackTerrain;
+	TMap<const UStaticMesh*, TSharedPtr<ash::pack::Solid>> Solids;  // those in Meshes, which keeps them
+	TSharedPtr<ash::pack::Solid> PackSolid(const FString& ModelKey) const;
 	TMap<UStaticMesh*, TPair<std::string, bool>> MeshSource;  // the model each built mesh came from
 
 	UPROPERTY() TMap<FString, TObjectPtr<UTexture2D>> Textures;          // by resolved virtual path

@@ -76,7 +76,7 @@ Data Files/Ashlands/Packs/<pack id>/
 2. **Static mesh.** Replaces one original model. The rules keep the game itself unchanged:
    - Same origin, facing and overall size as the original as the game places it (a placed model's root-node transform is
      ignored: spec/nif.md). A checker compares the bounds.
-   - Collision comes from the original unless the entry says `own`, so walking, aiming and pathfinding do not change.
+   - Collision comes from the original unless the entry brings its own ("Solid shapes"), so walking, aiming and pathfinding do not change.
    - Lights, flames and other attachment points stay where the original has them.
    - Doors, containers and items count as static meshes; anything skinned or animated does not.
 
@@ -106,7 +106,7 @@ offer: `opaque`, `masked`, `translucent`, `foliage`, `glow`. These names and the
 - **Ground:** as textures, but square and with BC7 base colour and ORM. All normal maps of ground must be of one format, BC5 or BC7: those
   that differ from the first are left flat. Smaller ones are repeated to fill the size of the largest.
 - **Shine** follows the roughness in the ORM map: full (0.4) at 0.35 or smoother, falling to 0.1 at 0.75 or rougher. A pack sets nothing.
-- **Meshes:** with their simpler versions for distance, and the original's collision unless the entry says `own`.
+- **Meshes:** with their simpler versions for distance, and the original's collision unless the entry brings a shape of its own ("Solid shapes").
 - **Limit:** packs may fill 4 GB of graphics memory (`ash.PackTextureMB`), the ground at most half of it. Past that, new textures load smaller.
 - **Compare:** `Ash.Packs` in the console switches between packs and originals; `-AshNoPacks` starts with the originals.
   `tools/pack-pictures.ps1` takes both pictures of the same places.
@@ -114,13 +114,21 @@ offer: `opaque`, `masked`, `translucent`, `foliage`, `glow`. These names and the
   replaced textures but not a replaced mesh. No place in the options menu yet.
 
 
-### Collision of pack meshes: next to be built
-Today `own` is read but not finished: it is ignored where the original has a collision shape of its own, and otherwise the mesh is
-not prepared as a solid. No pack uses it. Proposed, not decided by the owner:
-1. A pack may give a separate simple shape; the full mesh is never used as one.
-2. `own` only where the original shape visibly fails, listed model by model for the owner, and checked: every path point and door nearby stays clear.
-3. If a mod replaces the model file, the mod's shape wins (true today, because "original" means the file that wins in the load order).
-4. On loading, whoever stands in something solid is moved to the nearest free spot.
+### Solid shapes
+Decided by the owner, 28 December 2026. People walk into the original's shape unless a mesh entry brings its own:
+
+```json
+{ "original": "meshes/f/some_rock.nif", "kind": "mesh", "lods": ["meshes/rock_0.glb"], "collision": "own", "shape": "meshes/rock_solid.glb" }
+```
+- **The shape** is one `.glb` with the metres, axes and origin of the lods; only its triangles count. At most 2,000, better under 300.
+  It must be closed (several closed pieces are fine), or it is not used. The mesh that is seen is never walked into.
+- **When:** only where the original's shape clearly looks wrong, and the owner approves each model.
+- **Check:** `packcheck <Data Files> <folder of packs>` tries every placement against path points, the lines between them, and the places doors lead
+  to, and fails if the new shape blocks what the original leaves clear. It takes seconds and needs no game. People whose place is inside are only noted.
+- **Mods:** if a mod has replaced the model, its shape is used, not the pack's.
+- **Nobody stays inside:** people who would stand in such a shape, and a player whose saved place is now in anything solid, are moved to the nearest free
+  ground (`AshFree`).
+- `Ash.Packs add <folder>` brings in more packs while the game runs.
 
 ### The full list
 In the end a pack should be able to replace everything the player sees and hears, one item at a time. A game that meets a

@@ -2,6 +2,7 @@
 #include "ash/vfs/FileSystem.h"
 
 #include "ash/bsa/BsaArchive.h"
+#include "ash/vfs/Ownership.h"
 
 #include <cstdio>
 #include <filesystem>
@@ -156,6 +157,28 @@ bool FileSystem::find(std::string_view path, Hit& out, bool originalOnly) const 
             out.layerIndex = i;
             return true;
         }
+    }
+    return false;
+}
+
+bool FileSystem::replacedByMod(std::string_view path) const {
+    const std::string v = normalize(path);
+    const auto official = [](const Layer& l) {
+        const std::string n = normalize(l.name());
+        for (const std::string& a : requiredArchives()) {
+            const std::string b = normalize(a);
+            if (n.size() >= b.size() && n.compare(n.size() - b.size(), b.size(), b) == 0) return true;
+        }
+        return false;
+    };
+    Hit h;
+    if (!find(v, h) || official(*h.layer)) return false;
+    for (size_t i = h.layerIndex; i-- > 0;) {
+        FileRef r;
+        if (!official(*layers_[i]) || !layers_[i]->find(v, r)) continue;
+        std::vector<uint8_t> a, b;
+        std::string err;
+        return !layers_[i]->read(r, a, err) || !h.layer->read(h.ref, b, err) || a != b;
     }
     return false;
 }

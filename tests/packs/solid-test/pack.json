@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "id": "solid-test",
+  "name": "For tests: a small box that is much wider to walk into",
+  "version": "1",
+  "licence": "ours",
+  "materials": { "box": { "type": "opaque", "baseColor": "grey.dds" } },
+  "replaces": [
+    { "original": "meshes/o/contain_barrel_01.nif", "kind": "mesh", "lods": ["seen.glb"], "collision": "own", "shape": "solid.glb" }
+  ]
+}

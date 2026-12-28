@@ -18,7 +18,8 @@ struct PackMaterial {
 struct PackMesh {
     std::string original;           // "meshes/...", as the file system names it
     std::vector<std::string> lods;  // nearest first
-    bool ownCollision = false;
+    bool ownCollision = false;       // with a shape of its own: `shape`
+    std::string shape;
 };
 struct Pack {
     std::string id, name, version, folder;

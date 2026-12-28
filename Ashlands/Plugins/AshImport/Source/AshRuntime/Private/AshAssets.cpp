@@ -25,6 +25,7 @@
 #include "TextureResource.h"
 #include "HAL/IConsoleManager.h"
 
+#include "ash/pack/Solid.h"
 #include "ash/image/Image.h"
 #include "ash/nif/NifAnimation.h"
 #include "ash/nif/NifFile.h"
@@ -358,6 +359,17 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 			Out.bPackable = Out.bPackable || (!P->material.baseTexture.empty() && Packs->texture(Data->Files().resolveTexture(P->material.baseTexture)));
 	}
 	if (bPacked && !bAttached) Out.Mesh = BuildPackMesh(Key);
+	// A pack's own solid shape stands in for whatever the original had (docs/packs-and-mods.md, "Solid shapes").
+	ash::nif::MeshPart SolidPart;
+	if (const TSharedPtr<ash::pack::Solid> Own = Out.Mesh ? PackSolid(Key) : nullptr)
+	{
+		SolidPart.positions = Own->points;
+		SolidPart.normals.assign(Own->points.size(), {0.f, 0.f, 1.f});
+		for (const auto& T : Own->triangles) SolidPart.triangles.push_back({uint16_t(T[0]), uint16_t(T[1]), uint16_t(T[2])});
+		Collision = {&SolidPart};
+		Out.bNoCollision = false;
+		Solids.Add(Out.Mesh, Own);
+	}
 	std::vector<ash::nif::MeshPart> Fine;
 	if (!Out.Mesh && bSmooth && !Out.bEditorOnly && !bPlant)
 	{
@@ -383,7 +395,11 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 		if (UBodySetup* Body = Out.Mesh && !Out.bNoCollision ? Out.Mesh->GetBodySetup() : nullptr) Body->CollisionTraceFlag = CTF_UseComplexAsSimple;
 	}
 	else if (!Out.Mesh) Out.Mesh = BuildMesh(Visual, false, Out.bNoCollision, bPacked);
-	else if (!PackCollides(Key) && Collision.empty()) Collision = Visual;  // the original's shape is still what is walked into
+	else
+	{
+		if (Collision.empty()) Collision = Visual;  // the original's shape is still what is walked into
+		if (UBodySetup* Body = Out.Mesh->GetBodySetup()) Body->CollisionTraceFlag = CTF_UseComplexAsSimple;
+	}
 	if (UBodySetup* Body = Out.Mesh ? Out.Mesh->GetBodySetup() : nullptr; Body && Out.bNoCollision) Body->CollisionTraceFlag = CTF_UseSimpleAsComplex;
 	if (Out.Mesh && !Collision.empty() && !Out.bNoCollision)
 		if (UStaticMesh* Col = BuildMesh(Collision, true, false))

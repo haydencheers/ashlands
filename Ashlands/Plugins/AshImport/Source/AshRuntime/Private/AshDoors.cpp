@@ -1,4 +1,6 @@
 #include "AshDoors.h"
+
+#include "AshFree.h"
 #include "AshOptions.h"
 #include "AshMagic.h"
 #include "ash/magic/Magic.h"
@@ -191,6 +193,8 @@ void UAshTravelSubsystem::OnWorldReady(UWorld* World)
 				UE_LOG(LogAshDoor, Display, TEXT("Arrival floor %.0f cm below the stored point"), ArrivalLocation.Z - 100.f - Hit.ImpactPoint.Z);
 			}
 			P->SetActorLocation(Loc, false, nullptr, ETeleportType::TeleportPhysics);
+			// A saved place may be inside something now: a pack was added or taken away since.
+			AshFree::Free(P, Radius, HalfHeight * 2.f, bExactArrival);
 		}
 		PC->SetControlRotation(FRotator(ArrivalPitch, ArrivalYaw, 0.f));
 		UE_LOG(LogAshDoor, Display, TEXT("Arrived at %s"), *ArrivalLocation.ToString());

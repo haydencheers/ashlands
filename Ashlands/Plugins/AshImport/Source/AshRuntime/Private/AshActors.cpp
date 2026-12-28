@@ -1,4 +1,6 @@
 #include "AshActors.h"
+
+#include "AshFree.h"
 #include "AshDialogue.h"
 #include "AshInventory.h"
 #include "AshWerewolf.h"
@@ -830,6 +832,8 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 			A->SetActorLocation(FVector(At.X, At.Y, Hit.Location.Z - MinZ));
 		}
 	}
+
+	if (!bAirOrWater) AshFree::Free(A, 30.f, FMath::Clamp(float(Asset.Mesh->GetImportedBounds().GetBox().GetSize().Z * Scale.Z), 60.f, 180.f), false);
 
 	// A component begins play as soon as it is registered here, and wander and combat read the reference and sounds
 	// when they do: those two go on first.

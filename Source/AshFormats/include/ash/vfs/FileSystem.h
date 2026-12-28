@@ -101,6 +101,8 @@ public:
     // originalOnly skips remaster layers (cache builder, leak gate).
     bool find(std::string_view path, Hit& out, bool originalOnly = false) const;
     bool exists(std::string_view path, bool originalOnly = false) const;
+    // A loose file or another archive stands in for one of the game's own, with other contents.
+    bool replacedByMod(std::string_view path) const;
     bool read(std::string_view path, std::vector<uint8_t>& out, std::string& err, bool originalOnly = false) const;
     // spec/vfs.md §4. Returns the virtual path ("textures/....dds"), or "" if none exists.
     std::string resolveTexture(std::string_view name, bool originalOnly = false) const;

@@ -12,6 +12,7 @@
 class SAshCompass;
 class SAshMapWindow;
 class FAshMapPaint;
+class FAshMapTown;
 class UTextureRenderTarget2D;
 struct FSlateBrush;
 
@@ -55,6 +56,7 @@ public:
 	FString MapChosen() const;
 	int32 MapUnpainted() const;  // cells of the world still to paint; -1 before the map was first opened (tests)
 	int32 MapCloseUps() const;   // cells painted finer (tests)
+	int32 MapThings() const;     // buildings, rocks and trees standing on the open map (tests)
 	int32 MapDoorNames() const;  // houses named on the open map now (tests)
 
 private:
@@ -75,6 +77,7 @@ private:
 
 	TArray<FAshMapPlace> Places;  // every named outdoor place
 	TSharedPtr<FAshMapPaint> Paint;
+	TSharedPtr<FAshMapTown> Raised;  // while the map is open and has been looked at from close by
 	TArray<float> Relief;  // ground height at each map unit (32 to a cell), in original units (the sea floor below zero)
 	FIntPoint MinCell = FIntPoint::ZeroValue, MaxCell = FIntPoint::ZeroValue;
 

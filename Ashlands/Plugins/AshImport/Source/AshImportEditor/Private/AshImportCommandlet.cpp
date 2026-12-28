@@ -104,6 +104,7 @@ int32 UAshImportCommandlet::Main(const FString& Params)
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshMeshTranslucent"), AshMaterials::EKind::Translucent},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshFlame"), AshMaterials::EKind::Flame},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshSmoke"), AshMaterials::EKind::Smoke},
+				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshMapOver"), AshMaterials::EKind::MapOver},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshDistantLand"), AshMaterials::EKind::DistantLand},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshPrecipitation"), AshMaterials::EKind::Precipitation}})
 		{

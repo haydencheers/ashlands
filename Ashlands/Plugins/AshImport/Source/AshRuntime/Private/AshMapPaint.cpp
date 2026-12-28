@@ -22,11 +22,12 @@ namespace
 constexpr int64 kMapPaintKeep = 96ll << 20;  // bytes of close-ups kept
 constexpr int32 kMapPaintMips = 7;           // 64 pixels down to 1
 
-struct FMapPaintJob { FIntPoint Cell; int32 Side; };
+struct FMapPaintJob { FIntPoint Cell; int32 Side; bool bBare = false; };
 struct FMapPaintDone
 {
 	FIntPoint Cell;
 	int32 Side = 0;
+	bool bBare = false;
 	TArray<TArray<uint8>> Mips;  // BGRA
 };
 
@@ -82,7 +83,7 @@ struct FAshMapPaint::FShared
 {
 	TUniquePtr<ash::map::Painter> Painter;
 	FCriticalSection Guard;
-	TArray<FMapPaintJob> World, Near;  // the last is painted first
+	TArray<FMapPaintJob> World, Near, Bare;  // the last is painted first
 	TArray<FMapPaintDone> Done;
 	TSet<const ash::esm::PlacedRef*> Gone;
 	int32 Busy = 0;  // cells of the world being painted
@@ -204,7 +205,7 @@ void FAshMapPaint::Work()
 {
 	const int32 Crew = bLooking ? FMath::Clamp(FPlatformMisc::NumberOfCores() - 2, 1, 8) : 2;
 	FScopeLock Lock(&Shared->Guard);
-	const int32 Need = FMath::Min(Crew, Shared->World.Num() + Shared->Near.Num());
+	const int32 Need = FMath::Min(Crew, Shared->World.Num() + Shared->Near.Num() + Shared->Bare.Num());
 	for (; Shared->Workers < Need; ++Shared->Workers)
 		Async(EAsyncExecution::ThreadPool, [S = Shared]
 		{
@@ -216,9 +217,10 @@ void FAshMapPaint::Work()
 					FScopeLock Turn(&S->Guard);
 					// The land around the player comes first, then what is looked at from close by, then the rest.
 					const bool bAround = S->World.Num() && (S->World.Last().Cell - S->From).SizeSquared() <= 10 * 10;
-					const bool bNear = S->Near.Num() > 0 && !bAround;
+					const bool bBare = S->Bare.Num() > 0;
+					const bool bNear = bBare || (S->Near.Num() > 0 && !bAround);
 					if (S->bStop || (!bNear && S->World.IsEmpty())) { --S->Workers; return; }
-					Job = bNear ? S->Near.Pop(EAllowShrinking::No) : S->World.Pop(EAllowShrinking::No);
+					Job = bBare ? S->Bare.Pop(EAllowShrinking::No) : bNear ? S->Near.Pop(EAllowShrinking::No) : S->World.Pop(EAllowShrinking::No);
 					if (!bNear) ++S->Busy;
 					Gone = S->Gone;
 				}
@@ -226,8 +228,9 @@ void FAshMapPaint::Work()
 				FMapPaintDone D;
 				D.Cell = Job.Cell;
 				D.Side = Job.Side;
+				D.bBare = Job.bBare;
 				ash::image::Image Img = S->Painter->paint(Job.Cell.X, Job.Cell.Y, Job.Side, ash::esm::kCellSize / float(Job.Side) * 1.5f,
-					[&Gone](const ash::esm::PlacedRef& R) { return Gone.Contains(&R); });
+					[&Gone, &Job](const ash::esm::PlacedRef& R) { return Job.bBare || Gone.Contains(&R); });
 				for (;;)
 				{
 					MapPaintSwap(Img, D.Mips.AddDefaulted_GetRef());
@@ -266,8 +269,8 @@ void FAshMapPaint::Tick(const TArray<FAshMapWant>& Wanted, bool bOpen)
 	{
 		if (D.Side != kSide)
 		{
-			Asked.Remove(D.Cell);
-			FTile& T = Tiles.FindOrAdd(D.Cell);
+			(D.bBare ? AskedBare : Asked).Remove(D.Cell);
+			FTile& T = (D.bBare ? Bares : Tiles).FindOrAdd(D.Cell);
 			T.Texture.Reset(MapPaintTexture(FIntPoint(D.Side, D.Side), D.Mips));
 			T.Brush = MapPaintBrush(T.Texture.Get());
 			T.Side = D.Side;
@@ -313,6 +316,19 @@ void FAshMapPaint::Tick(const TArray<FAshMapWant>& Wanted, bool bOpen)
 		Tiles.Remove(Oldest);
 	}
 	Work();
+}
+
+UTexture2D* FAshMapPaint::Bare(FIntPoint Cell, int32 Side, int32& Has)
+{
+	const FTile* T = Bares.Find(Cell);
+	Has = T ? T->Side : 0;
+	if (Shared && Has < Side && AskedBare.FindRef(Cell) < Side)
+	{
+		AskedBare.Add(Cell, Side);
+		FScopeLock Lock(&Shared->Guard);
+		Shared->Bare.Insert({Cell, Side, true}, 0);  // the first asked for is painted first
+	}
+	return T ? T->Texture.Get() : nullptr;
 }
 
 const FSlateBrush* FAshMapPaint::Close(FIntPoint Cell) const

@@ -178,6 +178,7 @@ wait box == 1 within 5
 answer 1
 wait menu == 0 within 3
 do Ash.Goto -29200 17500 2000
+pause 1.5
 do Ash.Map
 wait map-open == 1 within 3
 wait map-unpainted == 0 within 40

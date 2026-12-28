@@ -92,6 +92,19 @@ These look for faults nobody has reported yet. Their counts are leads to look in
 | `sweep links` | Highlighted words in a speaker's line that the speaker has no reply for | Judges only fixed traits. The data is full of these, so the question is whether we highlight them when we should not (D39). |
 | `sweep-cells` | Interiors with meshes that fail to load; people with no floor under them | Judged at recorded positions; creatures are left out. |
 
+## The live link
+
+A game started with `-AshLink=8091` (any free port) can be looked at and steered while it runs, by a person or an agent. It answers on
+this machine only, refuses web pages, and is not in a shipping build.
+
+- `tools/link.ps1 state|ask|do|log|picture`: what is going on, a query, steps, the last lines of the log, a picture of the screen.
+- The same over HTTP: `GET /state`, `GET /log`, `POST /ask`, `POST /do` (one a line: the queries and steps of the cases above).
+- `POST /mcp`: the same five as MCP tools.
+
+Add `-AshNoTitle` for pictures, or the title screen covers them, and `-AshSaves=<name>` to keep away from the player's saves. `Ash.Speed
+<seconds> <name>` logs frames a second, the longest frame and how many took over 25, 50 and 100 ms.
+
 ## Not covered
+- The map in 3D, fire and smoke, water from below, shine: these need a picture, and the usual run has no graphics.
 How things look, sound and feel needs a person. Comparing behaviour with another implementation is for later, and only
 by running it: its source is never read (clean room).

@@ -32,6 +32,8 @@
 #include "Widgets/SLeafWidget.h"
 #include "ash/esm/WorldDatabase.h"
 #include "ash/map/Painter.h"
+#include "AshMapTown.h"
+#include "Misc/App.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshMap, Log, All);
 
@@ -171,6 +173,9 @@ public:
 	SLATE_END_ARGS()
 
 	const FAshMapPaint* Paint = nullptr;
+	TFunction<FAshMapTown*()> Town;  // made when first looked at from close by
+	FAshMapTown* Standing = nullptr;
+	static constexpr double kNearest = 30.0;
 	FIntPoint MinCell = FIntPoint::ZeroValue, MaxCell = FIntPoint::ZeroValue;
 	mutable TArray<FAshMapWant> Wanted;  // cells worth a finer picture, the nearest first
 	const TArray<float>* Relief = nullptr;
@@ -255,7 +260,7 @@ public:
 	}
 	void SetDistance(FVector2D Size, double To)
 	{
-		Distance = FMath::Clamp(To, 50.0, 3200.0);
+		Distance = FMath::Clamp(To, kNearest, 3200.0);
 		if (FVector2D Now; PointAt(Size, HoldScreen, HoldHeight, Now)) MoveCentre(HoldPoint - Now);
 	}
 	void MoveCentre(FVector2D By)
@@ -266,7 +271,7 @@ public:
 	void Wheel(FVector2D Size, FVector2D Screen, float Notches)
 	{
 		Hold(Size, Screen);
-		WantDistance = FMath::Clamp(WantDistance * FMath::Pow(0.8, double(Notches)), 50.0, 3200.0);
+		WantDistance = FMath::Clamp(WantDistance * FMath::Pow(0.8, double(Notches)), kNearest, 3200.0);
 	}
 
 	virtual void Tick(const FGeometry& G, const double, const float Delta) override
@@ -291,7 +296,11 @@ public:
 		const double C = FMath::Cos(FMath::DegreesToRadians(Yaw)), Sn = FMath::Sin(FMath::DegreesToRadians(Yaw));
 		const double Rx = Move.X * Distance * 0.8 * Delta, Ry = -Move.Y * Distance * 0.8 * Delta;
 		MoveCentre(FVector2D(Rx * C - Ry * Sn, Rx * Sn + Ry * C));
+		if (!Standing && !bLocal && Distance < FAshMapTown::kFrom && Town) Standing = Town();
+		if (Standing && !bLocal) Standing->Tick({Centre, Size * G.Scale, Distance, Yaw, Pitch}, Delta);
 	}
+	// Hills are drawn higher than they are, but not from close by, where houses stand on them in their true size.
+	double Steepness() const { return kRise * FMath::Lerp(1.0 / 1.6, 1.0, FMath::SmoothStep(FAshMapTown::kFull, FAshMapTown::kFrom, Distance)); }
 
 	virtual FReply OnKeyDown(const FGeometry& G, const FKeyEvent& Event) override
 	{
@@ -401,7 +410,7 @@ public:
 	double Rise(int32 X, int32 Y) const
 	{
 		if (!Relief || X < 0 || Y < 0 || X >= MapSize.X || Y >= MapSize.Y) return 0.0;
-		return FMath::Max(0.f, (*Relief)[Y * MapSize.X + X]) * kRise;
+		return FMath::Max(0.f, (*Relief)[Y * MapSize.X + X]) * Steepness();
 	}
 
 	// The land as it is drawn: a grid of every Step'th pixel, coarser from afar. The step only doubles or halves, and
@@ -601,6 +610,9 @@ public:
 			Flush(Paint->World());
 			Wanted = Wants(Size, G.Scale);
 		}
+
+		if (const FSlateBrush* Picture = Standing ? Standing->Picture() : nullptr)
+			FSlateDrawElement::MakeBox(Out, ++Layer, G.ToPaintGeometry(), Picture);
 
 		// Houses, from close by: a dot at each door, and the names nearest the cursor (or the middle, with a controller).
 		for (const FDoor& D : DoorsSeen(Size))
@@ -927,6 +939,12 @@ void UAshMapSubsystem::Toggle()
 	if (!Paint) return;
 	Window = SNew(SAshMapWindow);
 	Window->Paint = Paint.Get();
+	if (FApp::CanEverRender())
+		Window->Town = [this]
+		{
+			if (!Raised) Raised = MakeShared<FAshMapTown>(GetGameInstance(), *Paint, MinCell, MaxCell);
+			return Raised.Get();
+		};
 	Window->MinCell = MinCell;
 	Window->MaxCell = MaxCell;
 	Window->Relief = &Relief;
@@ -966,7 +984,7 @@ void UAshMapSubsystem::Toggle()
 void UAshMapSubsystem::SetView(float Distance, float Yaw, float Pitch)
 {
 	if (!Window.IsValid()) return;
-	Window->Distance = Window->WantDistance = FMath::Clamp(Distance, 50.f, 3200.f);
+	Window->Distance = Window->WantDistance = FMath::Clamp(Distance, float(SAshMapWindow::kNearest), 3200.f);
 	Window->Yaw = Yaw;
 	Window->Pitch = FMath::Clamp(Pitch, 25.f, 89.f);
 	Window->Wanted = Window->Wants(FVector2D(1600, 900), 1.0);  // nothing is drawn in a test
@@ -993,6 +1011,7 @@ void UAshMapSubsystem::Zoom(FVector2D Part, float Notches)
 }
 
 int32 UAshMapSubsystem::MapUnpainted() const { return Paint ? Paint->Left() : -1; }
+int32 UAshMapSubsystem::MapThings() const { return Raised ? Raised->Things() : 0; }
 int32 UAshMapSubsystem::MapCloseUps() const { return Paint ? Paint->CloseCount() : 0; }
 int32 UAshMapSubsystem::MapDoorNames() const
 {
@@ -1087,6 +1106,8 @@ void UAshMapSubsystem::Close()
 	if (!Window.IsValid()) return;
 	if (GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Window.ToSharedRef());
 	Window.Reset();
+	Raised.Reset();
+	if (Paint) Paint->DropBare();
 	const UWorld* W = GetGameInstance()->GetWorld();
 	if (APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr)
 	{

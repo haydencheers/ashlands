@@ -148,3 +148,20 @@ The first entries were written the same morning, some hours after the work, from
 - **Checked:** cases, and pictures of most windows. **Not checked:** the new cases were not seen to fail on a broken build; mouse clicks and the slider by
   mouse; Page Up and Down; a controller in the hand (its keys were sent by the tests).
 - **Found when joining:** four older tests had to follow the new boxes, and one new test began while the last one's black screen was still going.
+
+### The map, quest goals, sounds, rounding, the live link and stutter
+- **What:** the world map is painted from the land and models themselves, and from close by they stand on it in 3D (D23, D81); a line for each quest goal
+  (D31); cries and blows vary (D79); an option to round shapes meant to be round (D90); a live link for tests (D87); places are built over many frames (D20).
+- **Why:** the owner asked for each. Rounding was redone after the owner saw a hump on a flat bridge; Seyda Neen is now its test place, agreed with the art
+  project. The owner asked for buildings in 3D, raised by zooming in, and left the way of doing it to what is fastest.
+- **Sources:** the game's data; general knowledge of how such things are drawn. No other code.
+- **Checked:** format tests on every model; pictures of Balmora; frame times flying, turning and with the map moving (about 4 ms a frame for the 3D part).
+  **Not checked:** the map by mouse, on a controller in the hand, or in old saves; how the sounds sound; rounding indoors.
+
+### Fire, shine and water
+- **What:** fire, sparks and smoke are drawn, which nothing was before (D73); original surfaces are matte (D56); water seen from below (D68); light
+  through leaves of packs (D101); the sun before the moon (D21).
+- **Why:** the owner's list, and "pretty much everything" being shiny.
+- **Sources:** the particle settings in the player's models, `spec/nif.md`; what the numbers mean is worked out from their names and by eye.
+- **Checked:** a test over all models; pictures of a camp fire by day and dusk, chimney smoke, and from under water. **Not checked:** the original beside it.
+- **Found:** Balmora at night (D19) and turning in rain (D83) measured smooth; both stay open for the owner to try.

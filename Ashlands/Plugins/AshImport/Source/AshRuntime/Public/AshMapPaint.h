@@ -35,6 +35,9 @@ public:
 
 	const FSlateBrush* World() const { return Brush.Get(); }
 	const FSlateBrush* Close(FIntPoint Cell) const;
+	// The land of a cell alone, without what stands on it (for AshMapTown.h): the best there is, how fine that is, and a finer one ordered.
+	UTexture2D* Bare(FIntPoint Cell, int32 Side, int32& Has);
+	void DropBare() { Bares.Reset(); }
 	int32 Left() const;             // cells of the world still to paint
 	int32 CloseCount() const { return Tiles.Num(); }
 	bool LeftOut(const ash::esm::PlacedRef* Ref) const { return Gone.Contains(Ref); }
@@ -56,6 +59,8 @@ private:
 	TSharedPtr<FSlateBrush> Brush;
 	FIntPoint Min = FIntPoint::ZeroValue, Max = FIntPoint::ZeroValue;
 	TMap<FIntPoint, FTile> Tiles;
+	TMap<FIntPoint, FTile> Bares;
+	TMap<FIntPoint, int32> AskedBare;
 	TMap<FIntPoint, int32> Asked;     // close-ups on their way
 	TArray<FScripted> Scripted;       // outdoor things a script may take away
 	TSet<const ash::esm::PlacedRef*> Gone;

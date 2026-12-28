@@ -452,6 +452,7 @@ private:
 			if (Head == TEXT("map-quests")) return N(Map->MapQuests());
 			if (Head == TEXT("map-unpainted")) return N(Map->MapUnpainted());
 			if (Head == TEXT("map-close-ups")) return N(Map->MapCloseUps());
+			if (Head == TEXT("map-things")) return N(Map->MapThings());
 			if (Head == TEXT("map-door-names")) return N(Map->MapDoorNames());
 			if (Head == TEXT("map-chosen")) return Yes(Map->MapChosen());
 			if (Head == TEXT("map-x") || Head == TEXT("map-y"))  // the map point seen at a part (0-1) of the open map

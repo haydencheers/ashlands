@@ -450,11 +450,24 @@ void BuildParticles(FBuilder& B, bool bAdds)
 	D->Opacity.Connect(0, A);
 }
 
+// The map's three-dimensional part over its flat one (AshMapTown.h). The picture's fourth channel is 1 where there is nothing.
+void BuildMapOver(FBuilder& B)
+{
+	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
+	B.M->MaterialDomain = MD_UI;
+	B.M->BlendMode = BLEND_Translucent;
+	auto* Tex = B.New<UMaterialExpressionTextureSampleParameter2D>();
+	Tex->ParameterName = TEXT("Shown");
+	Tex->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/DefaultTexture.DefaultTexture"));
+	D->EmissiveColor.Connect(OutRGB, Tex);
+	D->Opacity.Connect(0, B.Bin<UMaterialExpressionMultiply>(B.Unary<UMaterialExpressionSaturate>(B.Bin<UMaterialExpressionSubtract>(B.Const(1.f), Tex, 0, OutA)), B.Scalar(TEXT("Much"), 1.f)));
+}
+
 UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArray, UTexture* DefaultIndex, UTexture* LinearArray)
 {
 	UMaterial* M = NewObject<UMaterial>(Package, Name, RF_Public | RF_Standalone);
 	// Mesh masters also serve skinned actors (creatures, NPCs).
-	const bool bGround = Kind == EKind::Terrain || Kind == EKind::PackTerrain;
+	const bool bGround = Kind == EKind::Terrain || Kind == EKind::PackTerrain || Kind == EKind::MapOver;
 	if (!bGround) M->bUsedWithSkeletalMesh = true;
 	// Distant statics are instanced; without the flag the game draws them with the default material.
 	if (!bGround) M->bUsedWithInstancedStaticMeshes = true;
@@ -463,6 +476,7 @@ UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArr
 	else if (Kind == EKind::PackTerrain) BuildPackTerrain(B, DefaultArray, LinearArray, DefaultIndex);
 	else if (Kind == EKind::PackOpaque || Kind == EKind::PackMasked || Kind == EKind::PackFoliage || Kind == EKind::PackTranslucent) BuildPackSurface(B, Kind, DefaultIndex);
 	else if (Kind == EKind::Flame || Kind == EKind::Smoke) BuildParticles(B, Kind == EKind::Flame);
+	else if (Kind == EKind::MapOver) BuildMapOver(B);
 	else if (Kind == EKind::Precipitation) BuildPrecipitation(B);
 	else if (Kind == EKind::DistantLand) BuildDistantLand(B);
 	else if (Kind == EKind::Water) BuildWater(B);

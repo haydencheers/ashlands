@@ -101,8 +101,8 @@ offer: `opaque`, `masked`, `translucent`, `foliage`, `glow`. These names and the
 - **Where:** `Data Files/Ashlands/Packs/<folder>`, and first any folder named with `-AshPacks=<folder of packs>` (for making packs).
   `order.txt` beside the packs sets the order: one pack id a line, highest first, `-id` for off. Packs it does not name follow by
   name; those whose id begins with `ashlands-` come last.
-- **Textures:** `opaque`, `masked` and `translucent` with normal and ORM maps. `foliage` looks like `masked` and `glow` lights up with
-  its base colour, until they get materials of their own. A small version shows at once and the full one follows in the background.
+- **Textures:** `opaque`, `masked` and `translucent` with normal and ORM maps. `foliage` draws both sides, cuts
+  at 0.5 and lets light through. `glow` lights up with its base colour until it gets a material of its own. A small version shows at once and the full one follows in the background.
 - **Ground:** as textures, but square and with BC7 base colour and ORM. All normal maps of ground must be of one format, BC5 or BC7: those
   that differ from the first are left flat. Smaller ones are repeated to fill the size of the largest.
 - **Meshes:** with their simpler versions for distance, and the original's collision unless the entry says `own`.

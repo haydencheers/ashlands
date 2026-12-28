@@ -319,19 +319,52 @@ public:
 			UE_LOG(LogAshScript, Verbose, TEXT("%s:%d: %s"), *ToF(D.script), D.line, *ToF(D.message));
 	}
 
+	// With Ash.Scripts time: what each function costs, until it is asked for again.
+	struct FSpent { double Seconds = 0.0; int32 Calls = 0; };
+	TMap<int32, FSpent> Spent;
+	double LoopSeconds = 0.0;
+	int32 LoopFrames = 0, LoopHidden = 0, LoopRuns = 0;
+	bool bTimed = false;
+
 	double call(const CallInfo& C, std::span<const Value> Args) override
 	{
+		if (!bTimed) return Carry(C, Args);
+		const double T0 = FPlatformTime::Seconds();
+		const double Out = Carry(C, Args);
+		FSpent& One = Spent.FindOrAdd(int32(C.fn));
+		One.Seconds += FPlatformTime::Seconds() - T0;
+		++One.Calls;
+		return Out;
+	}
+
+	double Carry(const CallInfo& C, std::span<const Value> Args)
+	{
+		// Asked for by dozens of scripts every frame. First, as the search through everything below for these two took 4.5 ms a frame
+		// in Balmora.
+		static const ash::script::FunctionId NoSave = ash::script::functionId("DontSaveObject"), WeatherNow = ash::script::functionId("GetCurrentWeather");
+		if (C.fn == NoSave)
+		{
+			UAshReferenceState* Kept = S.GetGameInstance()->GetSubsystem<UAshReferenceState>();
+			if (const UAshReferenceComponent* R = C.self.id != PlayerHandle && Kept ? S.RefOf(C.self.id) : nullptr) Kept->Unsaved.Add(R->Key());
+			return 0;
+		}
+		if (C.fn == WeatherNow)
+		{
+			TActorIterator<AAshSky> Sky(World());
+			return Sky ? Sky->GetWeather() : 0;
+		}
 		const FIds& I = Ids();
 		const auto Fn = C.fn;
 		UAshMessageSubsystem* Messages = S.GetGameInstance()->GetSubsystem<UAshMessageSubsystem>();
+		const auto Asker = [&C]() { return FString::Printf(TEXT("%s#%llu"), *ToF(C.script), uint64(C.caller.id)); };
 		if (Fn == I.MessageBox)
 		{
 			TArray<FString> Buttons;
 			for (size_t K = 1; K < Args.size(); ++K) Buttons.Add(ArgString(Args, K));
-			if (Messages) Messages->Show(ArgString(Args, 0), Buttons);
+			if (Messages) Messages->Show(ArgString(Args, 0), Buttons, Asker());
 			return 0;
 		}
-		if (Fn == I.GetButtonPressed) return Messages ? Messages->TakeButtonPressed() : -1;
+		if (Fn == I.GetButtonPressed) return Messages ? Messages->TakeButtonPressed(Asker()) : -1;
 		if (Fn == I.MenuMode) return S.IsMenuMode() ? 1 : 0;
 		// Sound effects by SOUN id: PlaySound[VP] (2D), PlaySound3D[VP] and PlayLoopSound3D[VP] (at the reference), StopSound,
 		// GetSoundPlaying. VP variants take volume and pitch after the id.
@@ -1277,6 +1310,7 @@ void UAshScriptSubsystem::Tick(float DeltaTime)
 	ActivationAsked.Reset();
 
 	AdvanceCalendar();
+	const double LoopFrom = FPlatformTime::Seconds();
 	Vm->beginFrame(DeltaTime);
 	AshCompanions::Update(W);
 	Vm->runGlobalScripts();
@@ -1297,6 +1331,7 @@ void UAshScriptSubsystem::Tick(float DeltaTime)
 		{
 			const uint64 Handle = HandleOf(R);
 			Vm->runObject(RefHandle{Handle}, *L);
+			if (Host->bTimed) { ++Host->LoopRuns; Host->LoopHidden += IsValid(R) && R->IsDisabled(); }
 			++ObjectRuns;
 			// A script that did not ask this time (it returned early) does not take the activation: the usual thing
 			// happens, as in the original. The opening's doors rely on this once they have been passed.
@@ -1304,6 +1339,7 @@ void UAshScriptSubsystem::Tick(float DeltaTime)
 		}
 	}
 	++Frames;
+	if (Host->bTimed) { Host->LoopSeconds += FPlatformTime::Seconds() - LoopFrom; ++Host->LoopFrames; }
 }
 
 void UAshScriptSubsystem::LogStats() const
@@ -1336,6 +1372,24 @@ struct FAshScriptCommands
 	{
 		UAshScriptSubsystem* S = UAshScriptSubsystem::Get(W);
 		if (!S) return;
+		if (A.Num() && A[0] == TEXT("time"))
+		{
+			FAshUnrealHost& H = *S->Host;
+			if (H.bTimed && H.LoopFrames)
+			{
+				const double N = H.LoopFrames;
+				UE_LOG(LogAshScript, Display, TEXT("Script time: %.2f ms a frame, %.0f runs (%.0f of hidden things)"), H.LoopSeconds * 1000.0 / N, H.LoopRuns / N, H.LoopHidden / N);
+				H.Spent.ValueSort([](const auto& X, const auto& Y) { return X.Seconds > Y.Seconds; });
+				int32 Shown = 0;
+				for (const auto& [Fn, One] : H.Spent)
+					if (Shown++ < 8) UE_LOG(LogAshScript, Display, TEXT("  %hs: %.3f ms a frame, %.1f calls"), ash::script::functionName(ash::script::FunctionId(Fn)), One.Seconds * 1000.0 / N, One.Calls / N);
+			}
+			H.bTimed = !H.bTimed;
+			H.Spent.Reset();
+			H.LoopSeconds = 0.0;
+			H.LoopFrames = H.LoopHidden = H.LoopRuns = 0;
+			return;
+		}
 		if (A.Num()) S->bRunScripts = A[0] != TEXT("off");
 		S->LogStats();
 	}

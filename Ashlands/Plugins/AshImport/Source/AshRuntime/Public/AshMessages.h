@@ -17,15 +17,16 @@ public:
 
 	// No buttons: shown for a few seconds, stacked, newest at the bottom. With buttons: modal, one at a time in
 	// order, the cursor is shown and the game is in menu mode until a button is clicked.
-	void Show(const FString& Text, const TArray<FString>& Buttons = {});
+	void Show(const FString& Text, const TArray<FString>& Buttons = {}, const FString& Asker = FString());
 	// A box whose answer goes to OnAnswer (the game's own boxes: death, jail) instead of GetButtonPressed.
 	// Picks the box's way out (Continue or Cancel), if it has one.
 	bool Cancel();
 	// Drops every box and toast: they belong to a game being left.
 	void Clear();
 	void ShowWithCallback(const FString& Text, const TArray<FString>& Buttons, TFunction<void(int32)> OnAnswer);
-	// The button index of the last answered box, once (then -1), as the script function GetButtonPressed.
-	int32 TakeButtonPressed();
+	// The button pressed in the box this script put up, once (then -1), as the script function GetButtonPressed. Not another's
+	// answer: all 48 of the originals' scripts that read one ask the question themselves (D109).
+	int32 TakeButtonPressed(const FString& Asker);
 	bool IsMenuMode() const { return Modal.IsValid(); }
 	// Answers the open box as if button Index were clicked (Ash.Button, tests).
 	void Answer(int32 Index);
@@ -37,7 +38,7 @@ public:
 	virtual ETickableTickType GetTickableTickType() const override { return IsTemplate() ? ETickableTickType::Never : ETickableTickType::Conditional; }
 
 private:
-	struct FPending { FString Text; TArray<FString> Buttons; TFunction<void(int32)> OnAnswer; };
+	struct FPending { FString Text; TArray<FString> Buttons; TFunction<void(int32)> OnAnswer; FString Asker; };
 	TFunction<void(int32)> ModalAnswer;
 	int32 CancelButton = INDEX_NONE;
 	struct FToast { FString Text; float Remaining; };
@@ -50,6 +51,7 @@ private:
 	TSharedPtr<SWidget> Overlay;
 	TSharedPtr<SVerticalBox> ToastBox;
 	TSharedPtr<SWidget> Modal;
-	int32 Pressed = -1;
+	TMap<FString, int32> Pressed;  // by who asked
+	FString ModalAsker;
 	float ToastSeconds = 4.f;
 };

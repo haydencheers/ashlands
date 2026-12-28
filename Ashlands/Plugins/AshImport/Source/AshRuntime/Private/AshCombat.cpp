@@ -1312,11 +1312,19 @@ static FAutoConsoleCommandWithWorldAndArgs GAshHurtCmd(TEXT("Ash.Hurt"), TEXT("D
 		const FString Id = FString::Join(TArray<FString>(Args.GetData(), Args.Num() - 1), TEXT(" "));
 		if (Id.Equals(TEXT("player"), ESearchCase::IgnoreCase)) { C->DeliverHit(nullptr, ThePlayer(W), Amount, 0.f, false, nullptr); return; }
 		for (UAshCombatComponent* A : UAshCombatComponent::All(W))
-			if (const UAshReferenceComponent* R = RefOf(A->GetOwner()); R && R->BaseId.ToString().Equals(Id, ESearchCase::IgnoreCase))
+			if (const UAshReferenceComponent* R = RefOf(A->GetOwner()); R && R->BaseId.ToString().Equals(Id, ESearchCase::IgnoreCase) && !A->IsDead())
 			{
 				C->DeliverHit(ThePlayer(W), A->GetOwner(), Amount, 0.f, false, nullptr);
 				return;
 			}
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GAshSlayCmd(TEXT("Ash.Slay"), TEXT("Ash.Slay <id>: every living one of these here dies, whatever they are proof against (tests)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
+	{
+		const FString Id = FString::Join(Args, TEXT(" "));
+		for (UAshCombatComponent* A : UAshCombatComponent::All(W))
+			if (const UAshReferenceComponent* R = RefOf(A->GetOwner()); R && !A->IsDead() && R->BaseId.ToString().Equals(Id, ESearchCase::IgnoreCase)) A->Kill();
 	}));
 
 static FAutoConsoleCommandWithWorldAndArgs GAshBountyCmd(TEXT("Ash.Bounty"), TEXT("Set the player's bounty: Ash.Bounty <gold>"),

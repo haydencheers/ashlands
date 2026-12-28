@@ -80,5 +80,7 @@ FVector FAshPath::Next(const AActor* Self, const FVector& Goal, const AActor* Go
 		}
 	}
 	while (Points.Num() > 1 && FVector::Dist2D(Points[0], Self->GetActorLocation()) < kArrive) Points.RemoveAt(0);
+	// The last waypoint is only near the goal: from there straight on (someone led onto a dais stayed at its foot).
+	if (Points.Num() == 1 && FVector::Dist2D(Points[0], Self->GetActorLocation()) < kArrive) return Goal;
 	return Points.Num() ? Points[0] : Goal;
 }

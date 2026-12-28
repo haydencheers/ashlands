@@ -57,6 +57,7 @@ public:
 	bool Start(UAshReferenceComponent* Speaker);
 	void End();
 	bool IsOpen() const { return Window.IsValid(); }
+	bool IsOver() const { return bGoodbye; }  // only goodbye is left to say
 	bool MustChoose() const { return PendingChoices.Num() > 0; }
 	TArray<int32> Offered() const { TArray<int32> Out; for (const auto& C : PendingChoices) Out.Add(C.Value); return Out; }  // the answers' numbers
 	FString OfferedText() const { FString Out; for (const auto& C : PendingChoices) Out += FString::Printf(TEXT("%d %s; "), C.Value, *C.Key.Left(40)); return Out; }

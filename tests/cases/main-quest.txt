@@ -712,7 +712,13 @@ expect item teeth == 1
 
 # 17. Nerevarine of the Ahemmusa: their wise woman led to the shrine at Ald Daedroth.
 case: main-17-nerevarine-ahemmusa
-cell: Ahemmusa Camp, Wise Woman's Yurt
+# the shrine is cleared first: she would fight for the player there, and can die of it
+cell: Ald Daedroth, Inner Shrine
+do Ash.Slay golden saint
+do Ash.Slay eigma
+do Ash.Slay nals indrano
+pause 1
+go Ahemmusa Camp, Wise Woman's Yurt
 run Journal A2_6_Incarnate 50
 do Ash.Talk sinnammu mirpal
 wait speaker == sinnammu mirpal within 5

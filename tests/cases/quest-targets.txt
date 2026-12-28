@@ -181,7 +181,8 @@ do Ash.Goto -29200 17500 2000
 pause 1.5
 do Ash.Map
 wait map-open == 1 within 3
-wait map-unpainted == 0 within 40
+# (painting takes real time, and the game runs faster than that here)
+wait map-unpainted == 0 within 200
 do Ash.Map 80 0 60
 wait map-close-ups >= 4 within 10
 expect map-door-names >= 5

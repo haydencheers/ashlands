@@ -511,9 +511,11 @@ const FSkeletonAnim* UAshAssetSubsystem::LoadAnim(const std::string& SkeletonMod
 		std::string File = Slash == std::string::npos ? Norm : Norm.substr(Slash + 1);
 		if (const size_t Dot = File.find_last_of('.'); Dot != std::string::npos) File.resize(Dot);
 		ash::nif::NifFile Kf, Skel;
-		if (ActorsLoadNif(*Data, Dir + "x" + File + ".kf", Kf) && ActorsLoadNif(*Data, Norm, Skel))
+		// Someone built like a person may have no clips of their own at all (the profane liches of Tribunal): they move as people do.
+		const bool bOwn = ActorsLoadNif(*Data, Dir + "x" + File + ".kf", Kf);
+		if ((bOwn || BipedSkeletons.Contains(ActorsFromUtf8(Norm))) && ActorsLoadNif(*Data, Norm, Skel))
 		{
-			Source->Anim = ash::nif::extractAnimation(Kf);
+			if (bOwn) Source->Anim = ash::nif::extractAnimation(Kf);
 			ash::nif::SkinnedModelBuilder B;
 			B.setSkeleton(Skel, Norm);
 			Source->Rest = B.build();

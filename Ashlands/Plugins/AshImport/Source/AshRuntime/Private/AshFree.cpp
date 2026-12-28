@@ -101,7 +101,9 @@ static FAutoConsoleCommandWithWorldAndArgs GAshPutIntoCmd(TEXT("Ash.PutInto"), T
 			if (const UAshReferenceComponent* R = It->FindComponentByClass<UAshReferenceComponent>(); R && R->BaseId == FName(*FString::Join(A, TEXT(" ")).ToLower()))
 			{
 				const FVector At = It->GetActorLocation();
-				P->SetActorLocation(FVector(At.X, At.Y, P->GetActorLocation().Z), false, nullptr, ETeleportType::TeleportPhysics);
+				// At the player's own height, unless the thing is on another level.
+				const double Z = P->GetActorLocation().Z;
+				P->SetActorLocation(FVector(At.X, At.Y, FMath::Abs(Z - At.Z) > 200.0 ? At.Z + 100.0 : Z), false, nullptr, ETeleportType::TeleportPhysics);
 				return;
 			}
 	}));

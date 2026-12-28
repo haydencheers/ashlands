@@ -94,7 +94,7 @@ static FString ExpandActionKeys(const FString& In)
 	return Out;
 }
 
-void UAshMessageSubsystem::Show(const FString& RawText, const TArray<FString>& Buttons)
+void UAshMessageSubsystem::Show(const FString& RawText, const TArray<FString>& Buttons, const FString& Asker)
 {
 	const FString InText = ExpandActionKeys(RawText);
 	UE_LOG(LogAshMessages, Display, TEXT("MessageBox \"%s\" (%d buttons)"), *InText, Buttons.Num());
@@ -104,7 +104,8 @@ void UAshMessageSubsystem::Show(const FString& RawText, const TArray<FString>& B
 		RebuildToasts();
 		return;
 	}
-	Queue.Add({InText, Buttons});
+	Pressed.Remove(Asker);  // a new question: an old answer no longer counts
+	Queue.Add({InText, Buttons, nullptr, Asker});
 	if (!Modal.IsValid()) OpenNextModal();
 }
 
@@ -130,6 +131,7 @@ void UAshMessageSubsystem::OpenNextModal()
 	if (Queue.Num() == 0 || !GEngine || !GEngine->GameViewport) return;
 	const FPending P = Queue[0];
 	Queue.RemoveAt(0);
+	ModalAsker = P.Asker;
 	ModalAnswer = P.OnAnswer;
 	TSharedRef<SVerticalBox> Buttons = SNew(SVerticalBox);
 	for (int32 I = 0; I < P.Buttons.Num(); ++I)
@@ -175,7 +177,7 @@ void UAshMessageSubsystem::Answer(int32 Index)
 	UE_LOG(LogAshMessages, Display, TEXT("MessageBox button %d"), Index);
 	TFunction<void(int32)> Callback = MoveTemp(ModalAnswer);
 	ModalAnswer = nullptr;
-	if (!Callback) Pressed = Index;
+	if (!Callback) Pressed.Add(ModalAsker, Index);
 	if (Modal.IsValid() && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Modal.ToSharedRef());
 	Modal.Reset();
 	if (Callback) Callback(Index);
@@ -191,16 +193,16 @@ void UAshMessageSubsystem::Clear()
 	if (Modal.IsValid() && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Modal.ToSharedRef());
 	Modal.Reset();
 	ModalAnswer = nullptr;
-	Pressed = -1;
+	Pressed.Reset();
 	Queue.Reset();
 	Toasts.Reset();
 	RebuildToasts();
 }
 
-int32 UAshMessageSubsystem::TakeButtonPressed()
+int32 UAshMessageSubsystem::TakeButtonPressed(const FString& Asker)
 {
-	const int32 P = Pressed;
-	Pressed = -1;
+	int32 P = -1;
+	Pressed.RemoveAndCopyValue(Asker, P);
 	return P;
 }
 

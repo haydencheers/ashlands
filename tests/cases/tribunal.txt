@@ -1,0 +1,572 @@
+# Tribunal's main quest, stage by stage, as in main-quest.txt. Expected entries and rewards are the dialogue results and scripts in
+# Tribunal.esm (`questcheck sheet "TR_*"`).
+
+# 1. Woken by the Dark Brotherhood, sent to Mournhold.
+case: tribunal-1-dark-brotherhood
+cell: Balmora, Caius Cosades' House
+run Player->SetLevel 40
+run Player->SetHealth 5000
+# (seven nights in ten or more at this level; the dice are the same every run)
+do Ash.Service rest
+do Ash.Count 8
+wait here db_assassin4 > 0 within 10
+run @db_assassin4: SetHealth 0
+wait journal TR_DBAttack == 10 within 5
+expect global DBAttack == 1
+go Ebonheart, Grand Council Chambers
+run Journal TR_DBAttack 50
+do Ash.Talk asciene rane
+wait speaker == asciene rane within 5
+run AddTopic "transport to Mournhold"
+ask transport to mournhold
+choose 1
+expect journal TR_DBAttack == 60
+do Ash.Goodbye
+travelled
+expect cell == Mournhold, Royal Palace: Reception Area
+
+# 2. Their leader under Old Mournhold, his last words, and the contract on his body.
+case: tribunal-2-dandras-vules
+cell: Old Mournhold: Moril Manor, North Building
+run Journal TR_DBAttack 100
+run Player->SetHealth 9000
+place 3 3050 -10
+pause 1
+do Ash.Hurt dandras vules 9999
+wait journal TR_DBHunt == 100 within 20
+do Ash.Goodbye
+wait dead dandras vules == 1 within 5
+do Ash.Open dandras vules
+do Ash.Take bk_dbcontract
+wait item bk_dbcontract == 1 within 3
+do Ash.Inventory
+wait journal TR_DBHunt == 110 within 5
+
+# 3. The steward's goblins.
+case: tribunal-3-goblins
+cell: Mournhold Temple: Reception Area
+do Ash.Talk fedris hler
+wait speaker == fedris hler within 5
+run AddTopic "new recruits"
+ask new recruits
+expect journal TR_KillGoblins == 10
+run AddTopic "goblin army"
+ask goblin army
+expect journal TR_KillGoblins == 20
+run AddTopic "Altmer trainers"
+ask altmer trainers
+expect journal TR_KillGoblins == 30
+do Ash.Goodbye
+go Old Mournhold: Tears of Amun-Shae
+run Player->SetHealth 9000
+run @goblin_warchief1: SetHealth 0
+wait dead goblin_warchief1 == 1 within 5
+run @goblin_warchief2: SetHealth 0
+wait dead goblin_warchief2 == 1 within 5
+wait journal TR_KillGoblins == 50 within 5
+go Mournhold Temple: Reception Area
+do Ash.Talk fedris hler
+wait speaker == fedris hler within 5
+let gold = gold
+run AddTopic "goblin army"
+ask goblin army
+expect journal TR_KillGoblins == 100
+expect gold == $gold + 5000
+run AddTopic "service to our Lady"
+ask service to our lady
+expect journal TR_ShrineDead == 10
+
+# 4. The shrine of the dead: five liches that hide until sent for, a curate to lead there, his rite.
+case: tribunal-4-shrine-of-the-dead
+cell: Old Mournhold: Temple Shrine
+pause 1
+expect here lich_profane_unique == 0
+go Mournhold Temple: Office of the Lord Archcanon
+run Journal TR_ShrineDead 10
+do Ash.Talk gavas drin
+wait speaker == gavas drin within 5
+run AddTopic "service to our Lady"
+ask service to our lady
+expect journal TR_ShrineDead == 20
+run AddTopic "Shrine of the Dead"
+ask shrine of the dead
+expect journal TR_ShrineDead == 30
+run AddTopic "must be cleansed"
+ask must be cleansed
+expect journal TR_ShrineDead == 40
+do Ash.Goodbye
+do Ash.Talk urvel dulni
+wait speaker == urvel dulni within 5
+run AddTopic "travel together"
+ask travel together
+choose 1
+do Ash.Goodbye
+wait apart urvel dulni < 400 within 20
+run Player->SetHealth 9000
+# in by the gardens: the catacombs come out in a lower half that has no way up
+go Old Mournhold: Temple Gardens
+wait here urvel dulni == 1 within 5
+place 1225 -3074 20
+wait apart urvel dulni < 500 within 40
+do Ash.Activate any 400
+travelled
+expect cell == Old Mournhold: Temple Shrine
+wait here lich_profane_unique > 0 within 5
+wait here urvel dulni == 1 within 5
+do Ash.Slay lich_profane_unique
+wait deaths lich_profane_unique == 5 within 5
+wait journal TR_ShrineDead == 50 within 5
+place 2232 -2350 0
+# he walks the whole way behind the player
+wait speaker == urvel dulni within 90
+do Ash.Goodbye
+wait journal TR_ShrineDead == 60 within 60
+go Mournhold Temple: Office of the Lord Archcanon
+do Ash.Talk gavas drin
+wait speaker == gavas drin within 5
+run AddTopic "Shrine of the Dead"
+ask shrine of the dead
+expect journal TR_ShrineDead == 100
+expect item ebony spear_blessed_unique == 1
+
+# 5. The mazed band from the lich who made it, to the goddess herself.
+case: tribunal-5-mazed-band
+cell: Mournhold Temple: Reception Area
+run Journal TR_MazedBand 10
+do Ash.Talk fedris hler
+wait speaker == fedris hler within 5
+run AddTopic "Barilzar's Mazed Band"
+ask barilzar's mazed band
+expect journal TR_MazedBand == 20
+do Ash.Goodbye
+go Old Mournhold: Abandoned Crypt
+run Player->SetHealth 9000
+do Ash.Talk lich_barilzar
+wait journal TR_MazedBand == 60 within 5
+do Ash.Goodbye
+run @lich_barilzar: SetHealth 0
+wait dead lich_barilzar == 1 within 5
+do Ash.Open lich_barilzar
+do Ash.Take mazed_band
+do Ash.Inventory
+wait journal TR_MazedBand == 70 within 5
+go Mournhold Temple: Office of the Lord Archcanon
+do Ash.Talk gavas drin
+wait speaker == gavas drin within 5
+run AddTopic "Barilzar's Mazed Band"
+ask barilzar's mazed band
+expect journal TR_MazedBand == 90
+run AddTopic "speak with her directly"
+ask speak with her directly
+do Ash.Goodbye
+go Mournhold Temple: High Chapel
+wait here almalexia == 1 within 5
+do Ash.Talk almalexia
+wait speaker == almalexia within 5
+run AddTopic "Barilzar's Mazed Band"
+ask barilzar's mazed band
+choose 1
+expect journal TR_MazedBand == 100
+expect item mazed_band == 0
+expect knows almalexia's light == 1
+
+# 6. The day after, fabricants break into the plaza; the guards fight beside the player.
+case: tribunal-6-attack-on-mournhold
+cell: Mournhold Temple: High Chapel
+run Journal TR_MazedBand 100
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+wait global FabAttack == 1 within 5
+run Player->SetHealth 9000
+go Mournhold, Plaza Brindisi Dorom
+wait journal TR_MHAttack >= 10 within 10
+wait here fabricant_hulkin_attack == 4 within 5
+do Ash.Slay fabricant_hulkin_attack
+wait deaths fabricant_hulkin_attack == 4 within 5
+do Ash.Slay fabricant_verm_attack
+wait deaths fabricant_verm_attack == 4 within 5
+wait journal TR_MHAttack == 30 within 5
+go Mournhold, Royal Palace Throne Room
+do Ash.Talk Tienius Delitian
+wait speaker == tienius delitian within 5
+wait journal TR_MHAttack == 110 within 3
+run AddTopic "investigate the disturbance"
+ask investigate the disturbance
+expect journal TR_Bamz == 15
+do Ash.Goodbye
+go Bamz-Amschend, Hearthfire Hall
+place 3688 3700 13460
+wait journal TR_Bamz == 50 within 10
+go Mournhold, Royal Palace Throne Room
+do Ash.Talk Tienius Delitian
+wait speaker == tienius delitian within 5
+run AddTopic "investigate the disturbance"
+ask investigate the disturbance
+expect journal TR_Bamz == 100
+
+# 7. The Hand who will not come back.
+case: tribunal-7-missing-hand
+cell: Mournhold Temple: High Chapel
+run Journal TR_MazedBand 100
+run Journal TR_Bamz 100
+run Journal TR_ShowPower 100
+# the priest has had her shown
+run almalexia->Enable
+wait here almalexia == 1 within 5
+do Ash.Talk almalexia
+wait speaker == almalexia within 5
+run AddTopic "missing Hand"
+ask missing hand
+choose 1
+expect journal TR_MissingHand_02 == 1
+do Ash.Goodbye
+go Mournhold, Godsreach
+run Player->SetHealth 9000
+do Ash.Talk Salas Valor
+wait journal TR_MissingHand_02 == 10 within 5
+do Ash.Goodbye
+# (he comes at once, and gives up on someone far off)
+do Ash.Slay Salas Valor
+wait journal TR_MissingHand_02 == 90 within 5
+go Mournhold Temple: High Chapel
+do Ash.Talk almalexia
+wait speaker == almalexia within 5
+run AddTopic "missing Hand"
+ask missing hand
+choose 2
+expect journal TR_MissingHand_02 == 100
+expect knows her_ironskin == 1
+
+# 8. A show of power: a cult looked into, and a machine that makes the weather.
+case: tribunal-8-ashstorms
+cell: Mournhold Temple: High Chapel
+run Journal TR_MazedBand 100
+run Journal TR_MHAttack 30
+run Journal TR_Bamz 100
+# the priest has had her shown
+run almalexia->Enable
+wait here almalexia == 1 within 5
+do Ash.Talk almalexia
+wait speaker == almalexia within 5
+run AddTopic "task"
+ask task
+expect journal TR_ShowPower == 10
+run AddTopic "End of Times"
+ask end of times
+expect journal TR_ShowPower == 20
+run AddTopic "found dead"
+ask found dead
+expect journal TR_ShowPower == 30
+do Ash.Goodbye
+go Mournhold, Great Bazaar
+do Ash.Talk meralyn othan
+wait speaker == meralyn othan within 5
+run AddTopic "Sevil"
+ask sevil
+expect journal TR_ShowPower == 40
+run AddTopic "End of Times"
+ask end of times
+expect journal TR_ShowPower == 50
+do Ash.Goodbye
+go Mournhold, Godsreach
+do Ash.Talk eno romari
+wait speaker == eno romari within 5
+run AddTopic "End of Times"
+ask end of times
+expect journal TR_ShowPower == 55
+run AddTopic "the Cleansing"
+ask the cleansing
+expect journal TR_ShowPower == 60
+do Ash.Goodbye
+go Mournhold Temple: High Chapel
+do Ash.Talk almalexia
+wait speaker == almalexia within 5
+run AddTopic "lesson in power"
+ask lesson in power
+expect journal TR_ShowPower == 70
+run AddTopic "Ashstorms in Mournhold"
+ask ashstorms in mournhold
+expect journal TR_ShowPower == 80
+expect item misc_dwrv_weather == 1
+do Ash.Goodbye
+go Bamz-Amschend, Skybreak Gallery
+run Player->SetHealth 9000
+do Ash.Use act_dwe_powerbox00
+wait box == 1 within 5
+answer 0
+wait journal TR_ShowPower == 90 within 5
+expect item misc_dwrv_weather == 0
+do Ash.Use act_dwe_lever_a
+wait journal TR_ShowPower == 95 within 20
+expect global MournWeather == 7
+go Mournhold Temple: High Chapel
+do Ash.Talk almalexia
+wait speaker == almalexia within 5
+run AddTopic "Karstangz-Bcharn"
+ask karstangz-bcharn
+expect journal TR_ShowPower == 100
+
+# 9. Helseth's champion: a day to wait, a ring of nobles, a duel that stops short of death.
+case: tribunal-9-karrod
+cell: Mournhold, Royal Palace Throne Room
+do Ash.Talk King Hlaalu Helseth
+wait speaker == king hlaalu helseth within 5
+run AddTopic "Karrod"
+ask karrod
+expect journal TR_Champion == 10
+run AddTopic "fight my champion"
+ask fight my champion
+expect journal TR_Champion == 20
+do Ash.Goodbye
+pause 1
+go Mournhold, The Winged Guar
+do Ash.Talk ra'tesh
+wait speaker == ra'tesh within 5
+run AddTopic "losing a new customer"
+ask losing a new customer
+choose 2
+expect journal TR_Champion == 60
+do Ash.Goodbye
+go Mournhold, Craftsmen's Hall
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+wait global KarrodFightStart == 2 within 5
+go Mournhold, Royal Palace Throne Room
+run Player->SetHealth 9000
+wait here karrod == 1 within 5
+do Ash.Talk King Hlaalu Helseth
+wait speaker == king hlaalu helseth within 5
+run AddTopic "fight my champion"
+ask fight my champion
+expect journal TR_Champion == 70
+do Ash.Goodbye
+wait fighting karrod == 1 within 90
+run @karrod: SetHealth 90
+wait global KarrodBeaten >= 1 within 10
+do Ash.Goodbye
+expect dead karrod == 0
+do Ash.Talk King Hlaalu Helseth
+wait speaker == king hlaalu helseth within 5
+run AddTopic "fight my champion"
+ask fight my champion
+expect journal TR_Champion == 80
+expect item glass dagger_symmachus_unique == 1
+run AddTopic "learn more about the attacks"
+ask learn more about the attacks
+expect journal TR_Champion == 100
+do Ash.Goodbye
+do Ash.Talk karrod
+wait speaker == karrod within 5
+run AddTopic "pieces of the blade"
+ask pieces of the blade
+expect journal TR_Blade == 35
+expect item bladepiece_01 == 1
+
+# 10. The plot against Barenziah: a night outside her door.
+case: tribunal-10-assassins
+cell: Mournhold, Royal Palace Throne Room
+do Ash.Talk King Hlaalu Helseth
+wait speaker == king hlaalu helseth within 5
+run AddTopic "this matter"
+ask this matter
+expect journal TR_Assassins == 10
+do Ash.Goodbye
+go Mournhold, The Winged Guar
+do Ash.Talk bakh gro-sham
+wait speaker == bakh gro-sham within 5
+run @bakh gro-sham: SetDisposition 80
+run AddTopic "uncle's farm"
+ask uncle's farm
+expect journal TR_Assassins == 40
+run AddTopic "disturbing information"
+ask disturbing information
+expect journal TR_Assassins == 50
+do Ash.Goodbye
+go Mournhold, Royal Palace Throne Room
+do Ash.Talk King Hlaalu Helseth
+wait speaker == king hlaalu helseth within 5
+run AddTopic "protect Barenziah"
+ask protect barenziah
+expect journal TR_Assassins == 80
+do Ash.Goodbye
+pause 1
+# to the next evening
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+do Ash.Time 21 0
+go Mournhold, Royal Palace: Barenziah's Chambers
+run Player->SetHealth 9000
+pause 1
+expect here hels_assassin1 == 0
+place 372 -300 -80
+wait journal TR_Assassins == 85 within 10
+wait here hels_assassin1 == 1 within 60
+wait fighting hels_assassin1 == 1 within 90
+do Ash.Hurt hels_assassin1 9999
+do Ash.Hurt hels_assassin2 9999
+do Ash.Hurt hels_assassin3 9999
+wait journal TR_Assassins == 90 within 10
+go Mournhold, Royal Palace Throne Room
+do Ash.Talk King Hlaalu Helseth
+wait speaker == king hlaalu helseth within 5
+run AddTopic "protect Barenziah"
+ask protect barenziah
+expect journal TR_Assassins == 100
+expect item helseth's collar == 1
+
+# 11. The Blade of Nerevar out of three pieces, two days at the forge, and a Dwemer ghost's fire.
+case: tribunal-11-trueflame
+cell: Mournhold Temple: High Chapel
+run Journal TR_MazedBand 100
+# the attack on the city lies behind
+run Journal TR_MHAttack 30
+run set MournholdAttack to -1
+run Journal TR_Bamz 100
+run Journal TR_MissingHand_02 100
+run Journal TR_Champion 100
+# the priest has had her shown
+run almalexia->Enable
+wait here almalexia == 1 within 5
+do Ash.Talk almalexia
+wait speaker == almalexia within 5
+run AddTopic "you are the one"
+ask you are the one
+expect journal TR_Blade == 10
+run AddTopic "twin blades"
+ask twin blades
+expect journal TR_Blade == 15
+run AddTopic "Trueflame"
+ask trueflame
+expect journal TR_Blade == 20
+expect item bladepiece_02 == 1
+do Ash.Goodbye
+run Player->AddItem bladepiece_01 1
+go Mournhold, Museum of Artifacts
+do Ash.Talk Torasa Aram
+wait speaker == torasa aram within 5
+run AddTopic "compensation"
+ask compensation
+expect journal TR_Blade == 40
+run set MuseumDonations to 2
+run AddTopic "compensation"
+ask compensation
+expect journal TR_Blade == 45
+expect item dwemer_shield_battle_unique == 1
+do Ash.Goodbye
+go Mournhold, Craftsmen's Hall
+do Ash.Talk yagak gro-gluk
+wait speaker == yagak gro-gluk within 5
+run AddTopic "Dwemer Battle Shield"
+ask dwemer battle shield
+expect journal TR_Blade == 50
+expect item bladepiece_03 == 1
+do Ash.Goodbye
+do Ash.Talk yagak gro-gluk
+wait speaker == yagak gro-gluk within 5
+run AddTopic "forge the blade"
+ask forge the blade
+expect journal TR_Blade == 60
+do Ash.Goodbye
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 48 within 10
+wait global bladefix == 2 within 5
+do Ash.Talk yagak gro-gluk
+wait speaker == yagak gro-gluk within 5
+run AddTopic "forge the blade"
+ask forge the blade
+expect journal TR_Blade == 65
+expect item nerevarblade_01 == 1
+do Ash.Goodbye
+do Ash.Talk yagak gro-gluk
+wait speaker == yagak gro-gluk within 5
+run AddTopic "talk to a Dwemer"
+ask talk to a dwemer
+expect journal TR_Blade == 70
+do Ash.Goodbye
+go Bamz-Amschend, Radac's Forge
+do Ash.Talk dwarven ghost_radac
+wait speaker == dwarven ghost_radac within 5
+run AddTopic "add fire"
+ask add fire
+expect journal TR_Blade == 75
+run AddTopic "Myn Dhrur"
+ask myn dhrur
+expect journal TR_Blade == 77
+run Player->AddItem pyroil_tar_unique 1
+run AddTopic "Pyroil Tar"
+ask pyroil tar
+expect journal TR_Blade == 80
+expect item nerevarblade_01_flame == 1
+do Ash.Goodbye
+go Mournhold Temple: High Chapel
+do Ash.Talk almalexia
+wait speaker == almalexia within 5
+run AddTopic "forge the blade"
+ask forge the blade
+expect journal TR_Blade == 100
+
+# 12. The Mad God: the Clockwork City, a dead god, a living one, and Azura.
+# (her speech is waited for, and voices cannot be hurried)
+case: tribunal-12-the-mad-god
+pace: real
+# past where Azura will stand: her script hides her until then
+cell: Mournhold, Temple Courtyard
+pause 1
+expect here azura spirit_trib == 0
+go Mournhold Temple: High Chapel
+run Journal TR_MazedBand 100
+run Journal TR_Blade 100
+run Journal TR_Champion 100
+# the priest has had her shown
+run almalexia->Enable
+wait here almalexia == 1 within 5
+do Ash.Talk almalexia
+wait speaker == almalexia within 5
+run AddTopic "must be stopped"
+ask must be stopped
+choose 1
+expect journal TR_SothaSil == 20
+do Ash.Goodbye
+travelled
+expect cell == Sotha Sil, Outer Flooded Halls
+run Player->SetHealth 90000
+go Sotha Sil, Dome of Sotha Sil
+expect here almalexia_warrior == 0
+do Ash.Use in_sotha_sil00
+wait journal TR_SothaSil == 50 within 5
+wait box == 1 within 5
+answer 0
+place 4048 3440 12300
+wait here almalexia_warrior == 1 within 10
+expect controls == 0
+wait journal TR_SothaSil == 70 within 150
+wait controls == 1 within 5
+wait fighting almalexia_warrior == 1 within 10
+do Ash.Slay almalexia_warrior
+wait journal TR_SothaSil == 100 within 10
+go Mournhold, Temple Courtyard
+place 9 -1800 440
+wait here azura spirit_trib == 1 within 5
+wait journal TR_SothaSil == 110 within 120
+wait controls == 1 within 5
+go Mournhold, Royal Palace Throne Room
+do Ash.Talk King Hlaalu Helseth
+wait speaker == king hlaalu helseth within 5
+run AddTopic "learn more about the attacks"
+ask learn more about the attacks
+expect journal TR_Champion == 110
+expect item helsethguard_cuirass == 1

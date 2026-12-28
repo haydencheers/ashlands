@@ -157,7 +157,7 @@ private:
     std::vector<SkillData> skills_ = std::vector<SkillData>(27);
     std::vector<MagicEffectData> magicEffects_ = std::vector<MagicEffectData>(143);
     std::unordered_map<std::string, float> globals_;
-    std::unordered_set<std::string> wholeGlobals_;
+    std::unordered_set<std::string> wholeGlobals_, shortGlobals_;
     // (file index, LTEX index) -> texture
     std::map<std::pair<uint16_t, uint32_t>, LandTexture> landTextures_;
 };

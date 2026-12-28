@@ -862,6 +862,7 @@ private:
 			if (!Dl->IsOpen()) return Bad(TEXT("a conversation to ask in"), TEXT("none is open"));
 			// The window only lists what the player has heard of.
 			if (S.Verb == TEXT("ask") && !Dl->KnownTopics.Contains(Rest.ToLower())) return Bad(TEXT("the player has heard of ") + Rest, TEXT("not a topic they know"));
+			if (S.Verb == TEXT("ask") && Dl->IsOver()) return Bad(TEXT("someone who still listens"), TEXT("they have said goodbye"));
 			if (S.Verb == TEXT("ask") && Dl->MustChoose()) return Bad(TEXT("free to ask"), TEXT("a choice must be made first"));
 			if (S.Verb == TEXT("choose") && !Dl->MustChoose()) return Bad(TEXT("a choice to make"), TEXT("none is offered"));
 			if (S.Verb == TEXT("choose") && !Dl->Offered().Contains(FCString::Atoi(*Rest))) return Bad(TEXT("the answer ") + Rest + TEXT(" on offer"), TEXT("offered: ") + Dl->OfferedText());

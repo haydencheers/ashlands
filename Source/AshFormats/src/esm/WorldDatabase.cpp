@@ -93,13 +93,16 @@ bool WorldDatabase::addFile(const std::string& path, std::string& err) {
                 std::string name;
                 for (const Subrecord& s : r.subrecords()) {
                     if (s.tag == fourcc("NAME")) name = toLowerAscii(s.str());
-                    else if (s.tag == fourcc("FNAM") && !s.str().empty() && s.str()[0] != 'f') wholeGlobals_.insert(name);
+                    else if (s.tag == fourcc("FNAM") && !s.str().empty() && s.str()[0] != 'f') {
+                        wholeGlobals_.insert(name);
+                        if (s.str()[0] == 's') shortGlobals_.insert(name);
+                    }
                     else if (s.tag == fourcc("FLTV") && s.data.size() >= 4) globals_[name] = s.get<float>(0);
                 }
-                // Whole numbers are kept whole: 48 of the originals' hold a stray fraction (or no number at all) where 0 is meant,
+                // Whole numbers are kept whole: 59 of the originals' hold a stray fraction, a number far too large or none at all where 0 is meant,
                 // and scripts ask whether they are 0. The end of the main quest does (D106).
                 if (const auto v = globals_.find(name); v != globals_.end() && wholeGlobals_.count(name))
-                    v->second = std::isnan(v->second) ? 0.f : std::trunc(v->second);
+                    v->second = v->second == v->second && std::fabs(v->second) < 2147483648.f ? float(shortGlobals_.count(name) ? int16_t(int32_t(v->second)) : int32_t(v->second)) : 0.f;
                 break;
             }
             case fourcc("PGRD"): {

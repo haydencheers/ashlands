@@ -1,0 +1,615 @@
+# Bloodmoon's main quest, stage by stage, as in main-quest.txt. Expected entries and rewards are the dialogue results and scripts in
+# Bloodmoon.esm (`questcheck sheet "BM_*"`). The way through as the Skaal's friend, not as a werewolf.
+
+# 1. Frostmoth's captain, a dry fort and a priest with a secret.
+case: bloodmoon-1-dry-fort
+cell: Fort Frostmoth, Carius' Chambers
+do Ash.Talk falx carius
+wait speaker == falx carius within 5
+run AddTopic "edgy"
+ask edgy
+expect journal BM_Morale == 10
+run AddTopic "morale has been low"
+ask morale has been low
+expect journal BM_Morale == 20
+do Ash.Goodbye
+run Journal BM_Morale 40
+do Ash.Talk falx carius
+wait speaker == falx carius within 5
+run AddTopic "morale has been low"
+ask morale has been low
+expect journal BM_Morale == 50
+do Ash.Goodbye
+go Fort Frostmoth, Imperial Cult Shrine
+run set FoundBooze to 1
+do Ash.Talk antonius nuncius
+wait speaker == antonius nuncius within 5
+run AddTopic "shipments stopped arriving"
+ask shipments stopped arriving
+expect journal BM_Morale == 90
+choose 1
+expect journal BM_Morale == 95
+do Ash.Goodbye
+go Fort Frostmoth, Carius' Chambers
+do Ash.Talk falx carius
+wait speaker == falx carius within 5
+run AddTopic "morale has been low"
+ask morale has been low
+expect journal BM_Morale == 100
+expect item silver sparkblade == 1
+
+# 2. The smugglers, and the fort burning on the way back.
+case: bloodmoon-2-smugglers
+cell: Fort Frostmoth, Carius' Chambers
+run Journal BM_Morale 100
+run Player->SetHealth 9000
+do Ash.Talk falx carius
+wait speaker == falx carius within 5
+run AddTopic "weapons being smuggled"
+ask weapons being smuggled
+expect journal BM_Smugglers == 10
+run AddTopic "bit of help"
+ask bit of help
+expect journal BM_Smugglers == 20
+do Ash.Goodbye
+go Fort Frostmoth, General Quarters
+do Ash.Talk saenus lusius
+wait speaker == saenus lusius within 5
+run AddTopic "assist you"
+ask assist you
+choose 1
+expect journal BM_Smugglers == 30
+do Ash.Goodbye
+go Solstheim, Gandrung Caverns
+place 3972 5100 14340
+wait journal BM_Smugglers == 80 within 5
+do Ash.Slay mus roscius
+do Ash.Slay sorian
+do Ash.Slay mol gro-shat
+do Ash.Slay mazorn gro-gar
+do Ash.Slay gualtierus spurius
+wait journal BM_Smugglers == 97 within 5
+go outdoors
+wait box == 1 within 5
+answer 1
+do Ash.Goto -230970 -191004 1424
+pause 2
+wait journal BM_Smugglers == 100 within 10
+go Fort Frostmoth, Carius' Chambers
+expect here falx carius == 0
+# his companion from the caves only points to the other one
+go Fort Frostmoth, General Quarters, Upper Level
+do Ash.Talk gaea artoria
+wait speaker == gaea artoria within 5
+run AddTopic "find the Captain"
+ask find the captain
+expect journal BM_CariusGone == 10
+run AddTopic "Nord village"
+ask nord village
+expect journal BM_CariusGone == 20
+expect item misc_skull_skaal == 1
+
+# 3. The Skaal: a stranger's debt, and the ritual of the gifts.
+case: bloodmoon-3-the-skaal
+cell: Skaal Village, The Greathall
+run Journal BM_CariusGone 25
+run Player->AddItem misc_skull_skaal 1
+do Ash.Talk tharsten heart-fang
+wait speaker == tharsten heart-fang within 5
+run AddTopic "your business here"
+ask your business here
+expect journal BM_Stones == 10
+expect item misc_skull_skaal == 0
+run AddTopic "attack on the Imperial fort"
+ask attack on the imperial fort
+expect journal BM_CariusGone == 100
+run AddTopic "much to atone for"
+ask much to atone for
+expect journal BM_Stones == 20
+run AddTopic "the power of the Skaal"
+ask the power of the skaal
+expect journal BM_Stones == 30
+do Ash.Goodbye
+go Skaal Village, Shaman's Hut
+do Ash.Talk korst wind-eye
+wait speaker == korst wind-eye within 5
+run AddTopic "the power of the Skaal"
+ask the power of the skaal
+expect journal BM_Stones == 40
+run AddTopic "Ritual of the Gifts"
+ask ritual of the gifts
+expect journal BM_Stones == 50
+expect item bk_bm_stonemap == 1
+
+# 4. Six standing stones, each with its deed.
+case: bloodmoon-4-six-stones
+cell: outdoors
+wait box == 1 within 5
+answer 1
+run Journal BM_Stones 50
+run Player->SetHealth 20000
+# water: the swimmer leads to the gorge
+do Ash.Goto -274613 -253968 2559
+pause 2
+do Ash.Use Act_BM_stone_water_01
+wait journal BM_Water == 10 within 5
+do Ash.Goto -285335 -264924 381
+pause 2
+wait journal BM_Water == 50 within 10
+go Solstheim, Stahlman's Gorge
+wait here bm_waterlife_unique1 == 1 within 5
+do Ash.Use BM_waterlife_UNIQUE1
+wait item bm_waterlife_unique1 == 1 within 5
+wait journal BM_Water == 70 within 5
+go outdoors
+do Ash.Goto -274613 -253968 2559
+pause 2
+do Ash.Use Act_BM_stone_water_01
+wait journal BM_Water == 100 within 5
+expect global stones == 1
+# earth: the song of the pipes, by ear
+do Ash.Goto -274115 -220176 1886
+pause 2
+do Ash.Use Act_BM_stone_earth_01
+wait journal BM_Earth == 10 within 5
+go Solstheim, Chamber of Song
+place 4432 9600 12200
+wait journal BM_Earth == 20 within 10
+do Ash.Use Act_BM_pipe_02
+wait global part == 1 within 3
+do Ash.Use Act_BM_pipe_03
+wait global part == 2 within 3
+do Ash.Use Act_BM_pipe_01
+wait global part == 3 within 3
+do Ash.Use Act_BM_pipe_03
+wait global part == 6 within 3
+expect journal BM_Earth == 40
+do Ash.Use Act_BM_pipe_01
+wait global part == 7 within 3
+do Ash.Use Act_BM_pipe_03
+wait global part == 8 within 3
+do Ash.Use Act_BM_pipe_02
+wait global part == 9 within 3
+do Ash.Use Act_BM_pipe_01
+wait journal BM_Earth == 50 within 20
+go outdoors
+do Ash.Goto -274115 -220176 1886
+pause 2
+do Ash.Use Act_BM_stone_earth_01
+wait journal BM_Earth == 100 within 5
+# beasts: a bear with an arrow in it, and those who shot it
+do Ash.Goto -210413 -264924 1833
+pause 2
+do Ash.Use Act_BM_stone_beast_01
+wait journal BM_Beasts == 10 within 5
+do Ash.Goto -209476 -242088 1120
+pause 2
+wait journal BM_Beasts == 20 within 10
+expect here bm_bear_be_unique == 1
+run set riekkilled to 5
+wait journal BM_Beasts == 30 within 5
+run Player->AddItem BM_Arrow_riekling_uni 1
+wait journal BM_Beasts == 40 within 5
+run @BM_bear_be_UNIQUE: SetHealth 1000
+wait journal BM_Beasts == 50 within 5
+do Ash.Goto -210413 -264924 1833
+pause 2
+do Ash.Use Act_BM_stone_beast_01
+wait journal BM_Beasts == 100 within 5
+# trees: stolen seeds, planted
+do Ash.Goto -235464 -229416 1899
+pause 2
+do Ash.Use Act_BM_stone_tree_01
+wait journal BM_Trees == 10 within 5
+do Ash.Goto -226417 -231528 1173
+pause 2
+wait journal BM_Trees == 20 within 10
+do Ash.Slay BM_riekling_st_UNIQUE
+run Player->AddItem BM_Seeds_UNIQUE 1
+wait journal BM_Trees == 30 within 5
+do Ash.Goto -237481 -229944 1740
+pause 2
+wait box == 1 within 10
+answer 0
+wait journal BM_Trees == 40 within 5
+expect item bm_seeds_unique == 0
+do Ash.Goto -235464 -229416 1899
+pause 2
+do Ash.Use Act_BM_stone_tree_01
+wait journal BM_Trees == 100 within 5
+# sun: a burning eye against a wall of ice
+do Ash.Goto -213510 -210408 2361
+pause 2
+do Ash.Use Act_BM_stone_sun_01
+wait journal BM_Sun == 10 within 5
+go Solstheim, Halls of Penumbra
+place -119 200 -140
+wait journal BM_Sun == 20 within 5
+place 134 7060 -1650
+wait journal BM_Sun == 30 within 5
+run Player->AddItem ingred_eyeball_unique 1
+do Ash.Use BM_Ice_Wall
+wait box == 1 within 5
+answer 0
+wait journal BM_Sun == 40 within 5
+go outdoors
+do Ash.Goto -213510 -210408 2361
+pause 2
+do Ash.Use Act_BM_stone_sun_01
+wait journal BM_Sun == 100 within 5
+# wind: let out of the greedy man's bag
+do Ash.Goto -235279 -271128 262
+pause 2
+do Ash.Use Act_BM_stone_wind_01
+wait journal BM_Wind == 10 within 5
+go Solstheim, Glenschul's Tomb
+wait here bm_greedyman == 1 within 5
+do Ash.Use BM_greedyman
+wait journal BM_Wind == 50 within 5
+go outdoors
+do Ash.Goto -235279 -271128 262
+pause 2
+do Ash.Use Act_BM_stone_wind_01
+wait journal BM_Wind == 100 within 5
+wait journal BM_Stones == 80 within 10
+go Skaal Village, The Greathall
+do Ash.Talk tharsten heart-fang
+wait speaker == tharsten heart-fang within 5
+run AddTopic "the power of the Skaal"
+ask the power of the skaal
+expect journal BM_Stones == 100
+expect item bm_mace_aevar_uni == 1
+
+# 5. A theft in the village: the note, the confession, the verdict.
+case: bloodmoon-5-the-trial
+cell: Skaal Village, The Greathall
+run Journal BM_Stones 100
+do Ash.Talk tharsten heart-fang
+wait speaker == tharsten heart-fang within 5
+run AddTopic "prove your wisdom"
+ask prove your wisdom
+expect journal BM_Trial == 10
+run AddTopic "investigate a crime"
+ask investigate a crime
+expect journal BM_Trial == 20
+do Ash.Goodbye
+go Skaal Village, Ice-Mane's Hut
+wait here bk_bmtrial_unique == 1 within 5
+do Ash.Use bk_BMtrial_unique
+wait journal BM_Trial == 50 within 5
+do Ash.TakeBook
+wait item bk_bmtrial_unique == 1 within 3
+go Skaal Village, Rigmor's Hut
+do Ash.Talk rigmor halfhand
+wait speaker == rigmor halfhand within 5
+run AddTopic "investigate a crime"
+ask investigate a crime
+expect journal BM_Trial == 60
+do Ash.Goodbye
+wait apart rigmor halfhand < 400 within 20
+go Skaal Village, The Greathall
+wait here rigmor halfhand == 1 within 5
+do Ash.Talk tharsten heart-fang
+wait speaker == tharsten heart-fang within 5
+run AddTopic "investigate a crime"
+ask investigate a crime
+expect journal BM_Trial == 70
+run AddTopic "verdict is yours"
+ask verdict is yours
+choose 1
+expect journal BM_Trial == 100
+expect item bm wolf helmet_heartfang == 1
+
+# 6. Aesliip, a draugr who holds back worse than himself.
+case: bloodmoon-6-aesliip
+cell: Skaal Village, The Greathall
+run Journal BM_Trial 100
+do Ash.Talk tharsten heart-fang
+wait speaker == tharsten heart-fang within 5
+expect journal BM_Draugr == 10
+run AddTopic "prove your strength"
+ask prove your strength
+expect journal BM_Draugr == 20
+do Ash.Goodbye
+go outdoors
+wait box == 1 within 5
+answer 1
+do Ash.Goto -209237 -257796 275
+pause 2
+wait here korst wind-eye == 1 within 10
+do Ash.Talk korst wind-eye
+wait speaker == korst wind-eye within 5
+expect journal BM_Draugr == 30
+run AddTopic "prove your strength"
+ask prove your strength
+expect journal BM_Draugr == 40
+do Ash.Goodbye
+go Solstheim, Aesliip's Lair
+run Player->SetHealth 20000
+place 854 1500 -180
+wait speaker == draugr_aesliip within 10
+run AddTopic "my story"
+ask my story
+expect journal BM_Draugr == 60
+run AddTopic "must act"
+ask must act
+expect journal BM_Draugr == 62
+run AddTopic "greater purpose"
+ask greater purpose
+choose 1
+expect journal BM_Draugr == 70
+do Ash.Goodbye
+pause 1
+go Solstheim, Aesliip's Lair, Caverns
+wait here draugr_aesliip == 1 within 5
+do Ash.Slay atronach_frost_BM
+wait journal BM_Draugr == 80 within 5
+wait speaker == draugr_aesliip within 15
+expect journal BM_Draugr == 85
+do Ash.Goodbye
+go outdoors
+do Ash.Goto -209237 -257796 275
+pause 2
+do Ash.Talk korst wind-eye
+wait speaker == korst wind-eye within 5
+run AddTopic "Aesliip"
+ask aesliip
+expect journal BM_Draugr == 100
+
+# 7. The night the werewolves come to the village.
+case: bloodmoon-7-siege
+cell: Skaal Village, The Greathall
+run Journal BM_Draugr 100
+run set SkaalAttack to 1
+run Player->SetHealth 20000
+do Ash.Talk skaal_guard2
+wait journal BM_SkaalAttack == 10 within 5
+do Ash.Goodbye
+go outdoors
+wait box == 1 within 5
+answer 1
+do Ash.Goto -210617 -280500 4064
+pause 2
+wait global SkaalAttack == 2 within 15
+do Ash.Slay BM_werewolf_skaal1A3
+do Ash.Slay BM_werewolf_skaal1B3
+do Ash.Slay BM_werewolf_skaal1C3
+do Ash.Slay BM_werewolf_skaal1D3
+do Ash.Slay BM_werewolf_skaal1E3
+do Ash.Slay BM_werewolf_skaal1F3
+do Ash.Slay BM_werewolf_skaal1G3
+wait journal BM_SkaalAttack == 20 within 10
+go Skaal Village, The Greathall
+wait here bm_werewolf_skaal2a == 2 within 5
+do Ash.Slay BM_werewolf_skaal2a
+wait journal BM_SkaalAttack == 30 within 5
+expect knows werewolf blood == 1
+
+# 8. The totem of claw and fang.
+case: bloodmoon-8-totem
+cell: Skaal Village, Shaman's Hut
+run Journal BM_SkaalAttack 100
+do Ash.Talk korst wind-eye
+wait speaker == korst wind-eye within 5
+run AddTopic "Ristaag"
+ask ristaag
+expect journal BM_Ceremony1 == 10
+run AddTopic "Totem of Claw and Fang"
+ask totem of claw and fang
+expect journal BM_Ceremony1 == 20
+do Ash.Goodbye
+go Solstheim, Tombs of Skaalara
+# (locked at 30)
+run @chest_ClawFang_UNIQUE: Unlock
+do Ash.Use chest_ClawFang_UNIQUE
+do Ash.Take misc_BM_ClawFang_UNIQUE
+wait item misc_bm_clawfang_unique == 1 within 3
+do Ash.Inventory
+wait journal BM_Ceremony1 == 30 within 5
+go Skaal Village, Shaman's Hut
+do Ash.Talk korst wind-eye
+wait speaker == korst wind-eye within 5
+run AddTopic "Totem of Claw and Fang"
+ask totem of claw and fang
+expect journal BM_Ceremony1 == 100
+expect knows bm_summonwolf == 1
+
+# 9. The Ristaag: a hunt by night that takes the hunters one by one, and the spirit bear's heart.
+case: bloodmoon-9-ristaag
+cell: Skaal Village, Shaman's Hut
+run Journal BM_Ceremony1 100
+do Ash.Talk korst wind-eye
+wait speaker == korst wind-eye within 5
+run AddTopic "please the All-Maker"
+ask please the all-maker
+expect journal BM_BearHunt1 == 10
+run AddTopic "Ristaag"
+ask ristaag
+expect journal BM_BearHunt1 == 15
+do Ash.Goodbye
+go outdoors
+wait box == 1 within 5
+answer 1
+do Ash.Time 22 0
+run Player->SetHealth 20000
+do Ash.Goto -227140 -259248 1450
+pause 2
+wait here rolf long-tooth == 1 within 10
+do Ash.Talk rolf long-tooth
+wait speaker == rolf long-tooth within 5
+run AddTopic "Ristaag"
+ask ristaag
+expect journal BM_BearHunt1 == 20
+run AddTopic "ensure our success"
+ask ensure our success
+expect journal BM_BearHunt1 == 25
+do Ash.Goodbye
+# the player keeps beside him; he waits for no one far off
+until journal BM_BearHunt1 == 30 do Ash.PutInto rolf long-tooth every 1.5 within 90
+do Ash.Goodbye
+expect dead sattir the bold == 1
+# the first body, then on
+until journal BM_BearHunt1 == 40 do Ash.PutInto sattir the bold every 1 within 10
+until journal BM_BearHunt1 == 40 do Ash.PutInto rolf long-tooth every 1 within 5
+do Ash.PutInto rolf long-tooth
+pause 1
+do Ash.Talk rolf long-tooth
+wait speaker == rolf long-tooth within 5
+expect journal BM_BearHunt1 == 45
+do Ash.Goodbye
+until journal BM_BearHunt1 == 50 do Ash.PutInto rolf long-tooth every 1.5 within 90
+do Ash.Goodbye
+until journal BM_BearHunt1 == 55 do Ash.PutInto grerid axe-wife every 1 within 10
+do Ash.PutInto rolf long-tooth
+pause 1
+do Ash.Talk rolf long-tooth
+wait speaker == rolf long-tooth within 5
+expect journal BM_BearHunt1 == 60
+do Ash.Goodbye
+until here werewolf_bearhunt == 3 do Ash.PutInto rolf long-tooth every 1.5 within 90
+do Ash.Slay werewolf_bearhunt
+wait journal BM_BearHunt1 == 70 within 10
+# the bear by the lake, and its heart
+do Ash.Goto -226692 -249348 1384
+pause 2
+wait here bm_bear_spr_unique == 1 within 10
+do Ash.Slay BM_bear_SPR_UNIQUE
+do Ash.Open BM_bear_SPR_UNIQUE
+do Ash.Take BM_bearheart_UNIQUE
+wait item bm_bearheart_unique == 1 within 3
+do Ash.Inventory
+wait journal BM_BearHunt1 >= 75 within 10
+go Skaal Village, Shaman's Hut
+do Ash.Talk korst wind-eye
+wait speaker == korst wind-eye within 5
+run AddTopic "Ristaag"
+ask ristaag
+expect journal BM_BearHunt1 == 100
+expect knows bm_summonbear == 1
+
+# 10. Castle Karstaag, and the riekling who wants it.
+case: bloodmoon-10-karstaag
+cell: Skaal Village, Shaman's Hut
+run Journal BM_BearHunt1 100
+do Ash.Talk korst wind-eye
+wait speaker == korst wind-eye within 5
+run AddTopic "ominous signs"
+ask ominous signs
+expect journal BM_FrostGiant1 == 10
+run AddTopic "Bloodmoon Prophecy"
+ask bloodmoon prophecy
+run AddTopic "Castle Karstaag"
+ask castle karstaag
+expect journal BM_FrostGiant1 == 30
+do Ash.Goodbye
+go Solstheim, Castle Karstaag, Caverns of Karstaag
+run Player->SetHealth 20000
+place -8605 7700 -2210
+wait journal BM_FrostGiant1 == 40 within 10
+do Ash.Talk BM_riekling_Krish_UNIQU
+wait speaker == bm_riekling_krish_uniqu within 5
+run AddTopic "death of the horkers"
+ask death of the horkers
+expect journal BM_FrostGiant1 == 50
+run AddTopic "my own problems"
+ask my own problems
+expect journal BM_FrostGiant1 == 60
+run AddTopic "take over"
+ask take over
+expect journal BM_FrostGiant1 == 70
+run AddTopic "get upstairs"
+ask get upstairs
+expect journal BM_FrostGiant1 == 75
+do Ash.Goodbye
+run set trollsdead to 8
+do Ash.Talk BM_riekling_Krish_UNIQU
+wait journal BM_FrostGiant1 == 80 within 5
+do Ash.Goodbye
+go Solstheim, Castle Karstaag, Throne Room
+do Ash.Talk BM_riekling_Dulk_UNIQUE
+wait speaker == bm_riekling_dulk_unique within 5
+run AddTopic "death of the horkers"
+ask death of the horkers
+expect journal BM_FrostGiant1 == 90
+do Ash.Goodbye
+go Skaal Village, Shaman's Hut
+do Ash.Talk korst wind-eye
+wait speaker == korst wind-eye within 5
+run AddTopic "death of the horkers"
+ask death of the horkers
+expect journal BM_FrostGiant1 == 100
+run AddTopic "three signs"
+ask three signs
+expect journal BM_WildHunt == 10
+run AddTopic "Hunter's plan"
+ask hunter's plan
+expect journal BM_WildHunt == 15
+
+# 11. Taken in one's sleep to the glacier: Hircine's welcome, the two others, and the Hunter himself.
+# (his speeches are waited for, and voices cannot be hurried)
+case: bloodmoon-11-hircines-hunt
+pace: real
+cell: Skaal Village, Shaman's Hut
+run Journal BM_FrostGiant1 100
+run Journal BM_WildHunt 10
+run Player->SetHealth 20000
+do Ash.Talk korst wind-eye
+wait speaker == korst wind-eye within 5
+run AddTopic "Hunter's plan"
+ask hunter's plan
+expect journal BM_WildHunt == 15
+do Ash.Goodbye
+pause 1
+do Ash.Service rest
+do Ash.Count 8
+wait cell == Solstheim, Mortrag Glacier: Entry within 40
+wait journal BM_WildHunt == 20 within 20
+wait journal BM_WildHunt == 30 within 120
+wait controls == 1 within 5
+go Solstheim, Mortrag Glacier: Outer Ring
+run Player->SetHealth 20000
+place 1285 0 -290
+wait speaker == falx carius2 within 15
+run AddTopic "find our way"
+ask find our way
+choose 1
+expect journal BM_WildHunt == 42
+do Ash.Goodbye
+go Solstheim, Mortrag Glacier: Inner Ring
+place 854 -1600 -230
+wait speaker == tharsten heart-fang2 within 15
+expect journal BM_WildHunt == 60
+run AddTopic "fight through"
+ask fight through
+choose 1
+expect journal BM_WildHunt == 62
+do Ash.Goodbye
+do Ash.Slay tharsten heart-fang2
+wait journal BM_WildHunt == 69 within 10
+expect item bm_ring_hircine == 1
+go Solstheim, Mortrag Glacier: Huntsman's Hall
+run Player->SetHealth 20000
+place -98 3700 -930
+wait journal BM_WildHunt == 80 within 10
+do Ash.Slay bm_frost_giant
+wait journal BM_WildHunt == 82 within 5
+# the Hunter asks what makes a hunter great
+place 278 5500 -960
+wait controls == 0 within 10
+wait journal BM_WildHunt == 85 within 90
+wait box == 1 within 60
+answer 0
+wait journal BM_WildHunt == 87 within 5
+wait here bm_hircine_straspect == 1 within 60
+wait controls == 1 within 5
+do Ash.Slay BM_hircine_straspect
+wait journal BM_WildHunt == 92 within 5
+do Ash.Open BM_hircine_straspect
+do Ash.Take key_hircine3
+wait item key_hircine3 == 1 within 3
+do Ash.Inventory
+wait menu == 0 within 3
+# out by the gate as the glacier falls
+do Ash.Use BM_mazegate_03
+wait journal BM_WildHunt == 100 within 60
+wait cell == Solstheim, Mortrag Glacier within 30

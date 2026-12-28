@@ -60,7 +60,7 @@ G: format test. C: game case. S: scenario. **Gap** marks the most valuable thing
 |---|---|---|---|
 | New game to the street | C `new-game-to-the-street`, `opening-holds-the-player`, `the-ship-leaves`, `people-of-later-wait` | Choosing another race, class or sign; walking it on foot | Voices, look |
 | Saving and loading | C `save-keeps-the-game`, `save-keeps-doors-open`, `save-keeps-the-torch`, `gates-outdoors-remember`, `places-remember` | **Gap:** scripts' variables, effects under way, containers, factions, a save outdoors; an old save's format | |
-| Quests | C `guild-rat-hunt`, `main-quest.txt` (the main quest from start to end), `quest-targets.txt`; S `blades-errand-completion`, `egg-poachers-marker`, `telvanni-agents-marker`; G `quest_*` | **Gap:** every other line; the main quest's other ways through (killing councillors, the back path) | Whether markers help |
+| Quests | C `guild-rat-hunt`, `main-quest.txt` , `tribunal.txt`, `bloodmoon.txt` (the three main quests from start to end), `quest-targets.txt`; S `blades-errand-completion`, `egg-poachers-marker`, `telvanni-agents-marker`; G `quest_*` | **Gap:** every other line; the main quest's other ways through (killing councillors, the back path) | Whether markers help |
 | Dialogue | G `dialogue_*`, `session_*`; C through quests and arrest | Persuasion in the game, rumours | Wording, faces |
 | Fighting | G `combat_*`; C `player-kills-mudcrab`, `player-is-killed-and-returns` | **Gap:** bows, blocking, armour in a real blow, fleeing, followers | Feel, animation |
 | Magic | G `magic_*`; C `magic.txt` | **Gap:** most effects, target spells, scrolls, enchanted items, powers | Look |
@@ -75,7 +75,7 @@ G: format test. C: game case. S: scenario. **Gap** marks the most valuable thing
 | The world itself | C `world.txt`, `signs-swing`; G `nif_*` | Moving banners, other water and weather | How it looks and sounds |
 | People about their day | C `people.txt` (queries `looks`, `legs`, `foot`, `facing <id>`) | **Gap:** wandering, paths, following | Whether it looks alive |
 | Interface | C `comfort.txt` (controller in lists, "how many?", the compass) | Windows driven by mouse, game pad | Layout, legibility |
-| Expansions | G on the data | Tribunal and Bloodmoon in play | |
+| Expansions | C `tribunal.txt`, `bloodmoon.txt`; G on the data | Raven Rock, the werewolf's side of Bloodmoon, side quests | |
 
 ## Scenarios (`tests/scenarios/*.txt`)
 The older form, a game to each file; for new tests prefer a case. `cell:`, then `seconds after start|console command` lines, then

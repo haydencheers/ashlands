@@ -699,7 +699,7 @@ TEST(script_vm_the_ending_starts) {
     for (const char* f : {"Morrowind.esm", "Tribunal.esm", "Bloodmoon.esm"})
         if (!db.addFile(ashtest::dataDir() + "/" + f, err)) return;
     for (const auto& [name, v] : db.globals())
-        if (db.wholeGlobal(name)) CHECK(v == std::trunc(v));
+        if (db.wholeGlobal(name)) CHECK(v == std::trunc(v) && std::fabs(v) < 1e9);
     World w;
     for (const auto& [name, v] : db.globals()) w.host.defineGlobal(name, v);
     w.lib.addSource("EndGame", db.findScript("EndGame")->source);

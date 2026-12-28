@@ -226,3 +226,14 @@ The first entries were written the same morning, some hours after the work, from
 - **Checked:** all pass; each compares journal entries, items, gold and ranks with the data. The Heart is struck with Sunder and Keening as a player does.
   **Not checked:** by a person; the walks between places; hard fights, which are cut short; topics a player would learn from others; the ways through that kill
   councillors, and the one without Vivec; strongholds and Raven Rock.
+
+### The main quests of Tribunal and Bloodmoon
+- **What:** 23 cases drive both to their ends: the Dark Brotherhood to Almalexia and Azura, and Frostmoth to Hircine's Hunt. Found and fixed: liches that
+  could not be fought (D108), answers that went to the wrong script (D109), and eleven more counters with absurd values (D106). A case may now slay
+  someone outright (`Ash.Slay`), and `ask` fails once the other has said goodbye.
+- **Why:** the owner asked for both.
+- **Also:** scripts took 6 ms a frame in Balmora, nearly all of it in looking up two commands by name; 1.7 ms now. `Ash.Scripts time` shows what each
+  command costs. Copies of two of the owner's saves were loaded and measured; the saves themselves were not touched.
+- **Sources:** the games' own dialogue, scripts and counters. No guide, no other code.
+- **Checked:** each stage compares journal entries, items and gold with the data. **Not checked:** by a person; walks between places; fights, which are
+  cut short; the videos the scripts call for, which are not shown; the side of Bloodmoon played as a werewolf; choices other than the ones made here.

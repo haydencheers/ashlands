@@ -352,6 +352,25 @@ New features of ours, planned as pieces of their own and no longer kept as defec
 **Still open**
 1. **Cloud GPU rental** for 3D generation batches: decide at the P2 pilot.
 
+### 6.3 Next work, in order (from the owner's play-through, 28 Dec 2026, evening)
+
+Each item is in [docs/defects.md](docs/defects.md) by its number, with what is known. The owner's words: the map is "amazing" and "an incredible start".
+
+| # | What | Defects |
+|---|---|---|
+| 1 | A new game starts afresh, on the floor, asking for the name once; both causes are found | D110 |
+| 2 | Saves by character: finish the test on branch `save-groups`, then merge. Until then a new character writes over the old one's autosaves | D124 |
+| 3 | Quests that finish twice or too early: the Blades trainers first, then a review of all ends, leaving alone what is unclear | D112 |
+| 4 | The guard on the ship's ramp; the name of the night creature; cliff racers proven to fly | D111, D113, D33 |
+| 5 | Map: a quest without a marker stays chosen; the chosen quest's marker in light blue or yellow; choosing a quest by its marker | D114, D115 |
+| 6 | Map: only explored land is shown; the 3D buildings appear sooner | D116, D117 |
+| 7 | By eye, with pictures for the owner: nights lighter, lanterns and mushrooms reaching less far, flames a little smaller, walking a little slower | D118, D119, D120, D121 |
+| 8 | Inventory: drop, X on a controller. X takes everything while a container is open, so only without one | D122 |
+| 9 | Magic menu and character sheet: a sketch for approval first | D123 |
+| 10 | Slow stretches of 38 to 45 frames a second outdoors in the same play-through. Other programs were using the processor too: measure again alone | D19, D83 (closed) |
+
+---
+
 ## 9. Immediate next steps
 
 1. Install the latest stable UE5 and Visual Studio 2022 (C++ game dev workload), and set up git + LFS. Install Python for the asset pipeline tooling. *(Repo and LFS done. ESM/ESP reader written in `Source/AshFormats`; see `spec/esm.md`.)*

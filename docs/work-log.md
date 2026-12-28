@@ -237,3 +237,11 @@ The first entries were written the same morning, some hours after the work, from
 - **Sources:** the games' own dialogue, scripts and counters. No guide, no other code.
 - **Checked:** each stage compares journal entries, items and gold with the data. **Not checked:** by a person; walks between places; fights, which are
   cut short; the videos the scripts call for, which are not shown; the side of Bloodmoon played as a werewolf; choices other than the ones made here.
+
+### The owner's play-through of the evening, recorded; work stopped for the night
+- **What:** fifteen new entries (D110 to D124) and their order in PLAN.md 6.3. Saves by character and a test for cliff racers are written on branch
+  `save-groups`; neither is finished. Copies of the owner's saves from 21:01 are in `build/owner-saves-28dec` of the `inventory` worktree, and the log of the
+  play-through is `build/owner-28dec-evening.log` there.
+- **Decided by:** the owner: record now, fix later; the computer is turned off at night.
+- **Sources:** the log of the play-through; one measurement of where a new game starts.
+- **Not done:** nothing of D110 to D123 is fixed.

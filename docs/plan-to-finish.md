@@ -124,6 +124,6 @@ branches and worktrees come after.
 
 ## Waits for the owner
 
-1. What becomes public: the source, or a game to download as well (R-1)? Under which account?
-2. The licence (R-3).
+1. Under which account the source is published, and whether issues and contributions are welcome (R-1). Decided: source only, PolyForm Noncommercial, AI authorship said openly.
+2. Whether your own words, quoted in about a dozen places, stay (public-check.md, O1).
 3. The solid shapes of the new art, model by model.

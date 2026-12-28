@@ -332,20 +332,17 @@ New features of ours, planned as pieces of their own and no longer kept as defec
   - All format and data code (`AshFormats`) is portable C++20 with no Unreal or OS dependency.
   - The Mac mini doubles as the macOS build and test machine (Metal, Apple Silicon).
   - Linux is tested via Vulkan builds.
-- **Development:** Claude, on the current subscription.
+- **Development:** Claude.
 - **Review:** done by you. To keep about 15k assets manageable:
   - Review order comes from the world database's reference counts, so the most-seen assets come first.
   - Kits and sets are reviewed as batches.
   - Auto-QA (S2) filters out obvious failures before anything reaches you.
-- **Asset work:** local first, on the three machines below.
+- **Asset work:** local first, on our own machines.
 
 ### 8.1 Hardware roles
 
-| Machine | Specs | Role |
-|---|---|---|
-| **Dev PC (this one)** | Ryzen 7 5800XT 8c/16t, 64 GB, RX 7800 XT 16 GB | Main dev machine: UE editor, C++ builds, importer, review tool. Also texture AI jobs with Vulkan-based upscalers, which run well on AMD. PyTorch on AMD under Windows (ROCm/WSL) is patchy, so test it early before relying on it. |
-| **Mac mini** | M4 Pro, 24 GB unified memory | macOS build and test. Second AI box (PyTorch MPS / MLX) for diffusion texture work and material map generation. 24 GB limits the biggest models. |
-| **Threadripper workstation** | 32c/64t, 8 GB GPU | CPU farm: batch mesh processing (headless Blender: retopology, UV, LOD), texture compression, the leak-gate fingerprinting, and the shared Unreal derived-data cache and build agent. Too little VRAM for big generative models. |
+A Windows PC for the main work, a Mac for macOS builds, and a workstation for long jobs. None has the 24 GB of graphics memory the largest models want.
+
 
 **Gap: 3D generation models.** The strongest image/mesh-to-3D models typically want 24 GB or more of VRAM, more than any machine here has.
 - Options: smaller or quantised models on the 16 GB card, the Mac's unified memory (slower), or renting a cloud GPU by the hour just for mesh-generation batches.

@@ -97,7 +97,8 @@ Verdict picked(const LeakIndex& i, const GlbMesh& m, const char* from) { std::ve
 
 TEST(json_reads_pack_files) {
     Json j;
-    CHECK(Json::parse(R"( {"a": [1, -2.5e1, true, null], "b": {"c": "x\"\u00e9\n"}} )", j));
+    const std::string text = R"( {"a": [1, -2.5e1, true, null], "b": {"c": "x\"\u00e9\n"}} )";  // apart: older compilers trip over it inside the macro
+    CHECK(Json::parse(text, j));
     CHECK(j["a"].items.size() == 4 && j["a"].at(1).number == -25 && j["a"].at(3).isNull());
     CHECK(j["b"]["c"].text == std::string("x\"\xC3\xA9\n"));
     CHECK(j["no"]["such"].at(3).isNull());

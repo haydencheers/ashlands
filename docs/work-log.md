@@ -326,3 +326,10 @@ The first entries were written the same morning, some hours after the work, from
   identify a line; a token is gone; `tools/public-copy.ps1` makes the folder to publish and refuses private details. The documents now agree on how often OpenMW was looked at: five audits, provenance.md §4.
 - **Decided by:** the owner asked for the release and for sub agents. Which rows stay as they are is the owner's to say (O1 to O5 there).
 - **Checked:** the changes were read before they were taken over; format tests. Not checked: rephrased game text; today's terms of Unreal, Bethesda and GitHub.
+
+### Decisions for the release
+- **What:** source code only, no program to download; PolyForm Noncommercial 1.0.0 (`LICENSE.md`); the README says plainly that AI wrote it, driven and reviewed by a person; the work plans may be
+  published. The README is rewritten for strangers.
+- **Decided by:** the owner. Mine: the sentence that not every line has been read by a person, and that how far copyright reaches in AI-written code is not settled.
+- **Sources:** the licence text from the PolyForm project's own repository, version 1.0.0.
+- **Not checked:** building it by the README alone, in a fresh folder (R-7); today's terms of Unreal and Bethesda (R-3).

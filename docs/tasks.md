@@ -34,23 +34,22 @@ Size: S an hour or two, M half a day, L a day or more, as rough guesses. `R/` is
 The owner, 29 December: "Let's try to aim to make this public by the end of the week. The asset reimagining may not be part of this (but it'll be a
 seperate project so not the end of the world)."
 
-**What must be there:** R-1 to R-8, A-1 to A-4, P-1. **Wanted, dropped if late:** P-2, P-3, E-1, Q-1 to Q-3. **Not part of it:** the new art.
+**What must be there:** R-1 to R-3, R-5 to R-8, A-1 to A-4, P-1. **Wanted, dropped if late:** P-2, P-3, E-1, Q-1 to Q-3. **Not part of it:** the new art.
 R-4 was the largest unknown; its first version works since the 29th.
 
 | Day | Main work | Beside it |
 |---|---|---|
 | Tue 29 | Faces and pack heads (in work); this plan; P-1 | Q-1 (sub agent) |
-| Wed 30 | R-4 stand-alone game, first attempt | R-2 what the repository holds; Q |
-| Thu 31 | R-5 choosing the install; A-1, A-2 | P-2 scattering |
-| Fri 1 | A-3, A-4; E-1 films | R-3, R-6 texts |
-| Sat 2 | R-7 on a clean machine; what it turns up | P-3 clutter by region |
+| Wed 30 | R-5 choosing the install, the message at the first start; A-1 | P-2 scattering; Q |
+| Thu 31 | A-2; R-7 built as a stranger would | Q |
+| Fri 1 | A-3, A-4; E-1 films | R-3 checks of terms |
+| Sat 2 | What all that turns up | P-3 clutter by region |
 | Sun 3 | R-8: last checks; the owner plays, decides and publishes | |
 
-### R-1 What becomes public (owner, before R-2 ends)
-The source; or the source and a game to download. Recommended: both if R-4 succeeds by Friday, else the source first and the game when it is ready.
-Where (GitHub under which account), and whether issues and contributions are welcome.
+### R-1 What becomes public. **Decided 29 December**
+"Source code only. I dont want to distribute executable artefacts." The work plans may be published too. Still the owner's: where (GitHub under which account), and whether issues and contributions are welcome.
 
-### R-2 What the repository holds. Lane R, M
+### R-2 What the repository holds. Lane R, M. **Done 29 December** ([public-check.md](public-check.md), `tools/public-copy.ps1`)
 - Run the leak gate over every tracked file (`leakgate <Data Files> <index> <folder> --release`), and look by hand at what it cannot see: `Content/Ashlands/Data/quest-targets.json`,
   `tests/cases`, `tests/sources`, `spec/`, `docs/`. Look for sentences of the original (dialogue, journal, books); ids and names of things are facts and may stay.
 - `Ashlands/Config/DefaultEngine.ini` holds a security token that Unreal wrote for Android file transfer: take it out, and out of what is published.
@@ -62,13 +61,15 @@ Where (GitHub under which account), and whether issues and contributions are wel
 
 Done when: a list of every finding with what was done, a script `tools/public-copy.ps1` that makes the folder to publish from a commit, and the leak gate passing on that folder.
 
-### R-3 Licence and names. Lane R, S. Needs: owner's choice of licence
-- `LICENSE` for our code (PolyForm Noncommercial was suggested; the owner has not decided). A separate line for the few content files of ours.
+### R-3 Licence and names. Lane R, S. Licence decided 29 December: PolyForm Noncommercial 1.0.0
+- `LICENSE.md` and the notice in the README are there. **Left:** the checks below.
 - Check today's texts, not memory: the Unreal Engine licence (our source may be public; engine source may not be in it; what a free download must say), Bethesda's present rules for mods and
   fan projects, the notices a packaged game needs (Unreal's third-party list, the MP3 reader).
 - README and title screen: needs an owned copy; not made, approved or supported by Bethesda or Microsoft; names belong to their owners. No logo or picture of the original's in our branding.
 
-### R-4 A game that runs without the editor. Lane R. **First version works, 29 December**
+### R-4 A game that runs without the editor. **Not part of the release** (R-1). First version works, 29 December
+Kept for one's own use, and because it finds faults the editor hides. What is left here waits, but for the message at the first start, which concerns everyone who builds it.
+
 `tools/package.sh [Development|Shipping]` makes `build/package/Windows` in some 8 minutes, 1.2 GB (0.8 of it the program and its debug files). It started, built Seyda Neen with the unreal light,
 walked, saved and talked, driven over the live link. Three things only the editor had allowed were mended (shared solid shapes, reading them back, slot names). **Left:**
 - **The first start stands still for about 90 seconds** while the graphics driver prepares the ray-traced light for the card; once only. It needs a message and a moving sign before it, or it looks broken. S
@@ -91,14 +92,15 @@ At first start look in the Steam and GOG places; else ask for the folder in a wi
 missing or differs. A game without Tribunal or Bloodmoon: say that all three are needed for now.
 Done when: cases for found, chosen, wrong folder, one file changed.
 
-### R-6 Words for strangers. Lane R, S
-README: what it is, what works and what does not (from plan-to-finish.md, honestly), how to play, how to build, controls, how to report a fault, that it was written with Claude. Pictures only as the owner approves.
+### R-6 Words for strangers. Lane R, S. **First version done 29 December**; pictures open
+It says plainly that AI wrote it, driven and reviewed by a person (the owner: "make it clear this is ai driven from human review"). README: what it is, what works and what does not (from plan-to-finish.md, honestly), how to play, how to build, controls, how to report a fault, that it was written with Claude. Pictures only as the owner approves.
 
-### R-7 A clean machine. Lane R, M. Needs R-4, R-5; the owner or a second computer
-No Unreal, no project folder, another user name, a card by NVIDIA and one by AMD if possible. The first ten minutes of play, by hand.
+### R-7 A clean machine. Lane R, M. Needs R-5, R-6; the owner or a second computer
+As a stranger would: a fresh copy from `tools/public-copy.ps1` in another folder, best under another user name, built by following the README and nothing else; a card by NVIDIA
+and one by AMD if possible. The first ten minutes of play, by hand. The other half of it, on this computer, can be done by a session.
 
 ### R-8 The last check. Needs all above
-Full suite; leak gate on the source folder and on the content before packing; an hour of play by the owner; version number; then **the owner publishes**. No session pushes anything without the owner's word.
+Full suite; `tools/public-copy.ps1` ending with READY; an hour of play by the owner; version number; then **the owner publishes**. No session pushes anything without the owner's word.
 
 ---
 

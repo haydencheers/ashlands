@@ -33,6 +33,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "TimerManager.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -624,13 +625,27 @@ void UAshCombatSubsystem::PlayerDies()
 	UWorld* W = GetGameInstance()->GetWorld();
 	if (APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr)
 		if (PC->PlayerCameraManager) PC->PlayerCameraManager->StartCameraFade(0.f, 0.85f, 2.f, FLinearColor(0.15f, 0.f, 0.f), false, true);
+	ShowDeath();
+}
+
+void UAshCombatSubsystem::ShowDeath()
+{
+	const UAshSaveSubsystem* Saved = GetGameInstance()->GetSubsystem<UAshSaveSubsystem>();
+	TArray<FString> Ways = {TEXT("Try again")};
+	if (Saved && !Saved->Latest().IsEmpty()) Ways.Add(TEXT("Load game"));
 	// Back to the last checkpoint (a save, a load or an arrival); failing that, this place again at full health (I).
 	if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>())
-		M->ShowWithCallback(TEXT("You have died."), {TEXT("Try again")}, [WeakThis = TWeakObjectPtr<UAshCombatSubsystem>(this)](int32)
+		M->ShowWithCallback(TEXT("You have died."), Ways, [WeakThis = TWeakObjectPtr<UAshCombatSubsystem>(this)](int32 Way)
 		{
 			UAshCombatSubsystem* Self = WeakThis.Get();
 			if (!Self) return;
-			if (UAshSaveSubsystem* Sv = Self->GetGameInstance()->GetSubsystem<UAshSaveSubsystem>(); Sv && Sv->Respawn()) return;
+			UAshSaveSubsystem* Sv = Self->GetGameInstance()->GetSubsystem<UAshSaveSubsystem>();
+			if (UWorld* Now = Self->GetGameInstance()->GetWorld(); Way == 1 && Sv && Now)  // once this box has gone
+			{
+				Now->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(Sv, [Sv]() { Sv->OpenLoadMenu(); }));
+				return;
+			}
+			if (Sv && Sv->Respawn()) return;
 			UWorld* W2 = Self->GetGameInstance()->GetWorld();
 			Self->RestorePlayer();
 			Self->Bounty = 0;

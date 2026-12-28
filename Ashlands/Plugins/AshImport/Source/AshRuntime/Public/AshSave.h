@@ -34,7 +34,7 @@ public:
 
 	// Writes Saved/SaveGames/<Name>.ashsave. False (with the reason) in a menu or conversation, dead, or between places.
 	bool Save(const FString& Name, FString* Why = nullptr);
-	bool Load(const FString& Name);
+	bool Load(const FString& Name, FString* Why = nullptr);
 	// Back to the last checkpoint (on dying). False if there is none.
 	bool Respawn();
 	// The newest save of any kind, or empty.
@@ -50,7 +50,7 @@ public:
 	bool IsTitleOpen() const { return Title.IsValid() || Options.IsValid(); }
 	void OpenLoadMenu();
 	// One character's saves, newest first, from the given one on.
-	void OpenLoadMenuOf(const FString& Who, int32 From);
+	void OpenLoadMenuOf(const FString& Who, int32 From, bool bDelete = false);  // bDelete: to throw one away
 	// Every save, newest first; the same, of whoever is being played.
 	TArray<FAshSaveInfo> Saves() const;
 	TArray<FAshSaveInfo> MySaves() const;
@@ -68,7 +68,15 @@ private:
 	bool Capture(FAshSaveData& Out, FString* Why);
 	void CaptureState(FAshSaveData& Out);
 	bool Snapshot(TArray<uint8>& Bytes, FAshSaveData& Data, FString* Why);
-	bool LoadBytes(const TArray<uint8>& Bytes, const FString& Name);
+	bool LoadBytes(const TArray<uint8>& Bytes, const FString& Name, FString* Why = nullptr);
+	// Loads what the player chose; if it cannot be, says why and then does Else.
+	void LoadOr(const FString& Slot, TFunction<void(UAshSaveSubsystem&)> Else);
+	// Before the game under way is left: Go straight away when it has only just been saved, else once the player has said so.
+	void AskBeforeLeaving(const FString& Heading, const FString& SaveFirst, const FString& Without, TFunction<void(UAshSaveSubsystem&)> Go);
+	void Quit();
+	void LeaveLoadMenu();  // back to where it was opened from: the title, or the box after a death
+	FString NextSlot() const;  // for a new save here
+	bool Discard(const FString& Slot);
 	void CloseEverything();
 	bool CanSave(FString* Why) const;
 	bool InCombat() const;
@@ -98,7 +106,9 @@ private:
 	void FillBindings();
 	bool bBindingKeys = false;
 	void FocusMenu(TSharedPtr<SWidget> Widget);  // none: back to the game
-	float PlaySinceSave = 0.f;       // seconds of play, for the timed autosave
+	float PlaySinceSave = 0.f;       // seconds of play since a file was written, for the timed autosave and the question before leaving
+	int32 AutosavesFailed = 0;       // since the last that did not
+	bool bFromCheckpoint = false;    // what is coming is from memory: the files are no nearer than before
 	TArray<uint8> Checkpoint;       // the last save, load or arrival, as a save file's bytes
 	bool bCheckpointDue = false;
 	bool bArrived = false;          // a door arrival still owed its autosave

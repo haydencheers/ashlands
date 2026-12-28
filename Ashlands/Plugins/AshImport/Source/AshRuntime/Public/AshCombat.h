@@ -55,6 +55,7 @@ public:
 	ash::combat::Stats& PlayerStats();
 	// The character changed (menus, level): new maxima, keeping the current share of each.
 	void OnCharacterChanged();
+	void ShowDeath();  // the box after it: again from the checkpoint, or another save
 	bool IsPlayerDead() const { return bPlayerDead; }
 	bool IsWeaponReady() const { return bWeaponReady; }
 	void ToggleWeapon();               // F

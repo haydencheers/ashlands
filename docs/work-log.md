@@ -270,3 +270,12 @@ The first entries were written the same morning, some hours after the work, from
   attacked by Lorbumol, which is how we read the ranks too.
 - **How the guild tests work:** they are written short in tests/sources/*.src and made into cases by tests/sources/gen.pl. They go from place to place at
   once, are given what is to be stolen or bought, and end whom they are sent against. Not tested: the walks, the fights, the thefts.
+
+### Nothing lost by a slip
+- **What:** New game and Quit from the pause menu say how long ago the last save was and offer to save first (B-002); replacing a save asks; a save that cannot
+  be loaded says why and the list comes back; the box after a death offers the saves; saves can be deleted from the load menu; a failed autosave says so;
+  a disease keeps its strength after a load (D127, save version 22).
+- **Decided by:** the owner ("yes, start on the lost-progress fixes and the disease bug"). Mine: no question within five seconds of a save; deleted saves
+  lie in SaveGames/Deleted, the last ten of them, rather than being destroyed at once; loading a save does not ask, as it takes two choices already.
+- **Sources:** the feature audit of the morning.
+- **Checked:** six new cases in tests/cases/save.txt. Not checked: a full disk.

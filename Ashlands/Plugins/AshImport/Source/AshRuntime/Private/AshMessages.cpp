@@ -133,6 +133,7 @@ void UAshMessageSubsystem::OpenNextModal()
 	Queue.RemoveAt(0);
 	ModalAsker = P.Asker;
 	ModalButtons = P.Buttons;
+	ModalText = P.Text;
 	ModalAnswer = P.OnAnswer;
 	TSharedRef<SVerticalBox> Buttons = SNew(SVerticalBox);
 	for (int32 I = 0; I < P.Buttons.Num(); ++I)

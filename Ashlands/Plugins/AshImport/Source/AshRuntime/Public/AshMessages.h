@@ -28,6 +28,7 @@ public:
 	// answer: all 48 of the originals' scripts that read one ask the question themselves (D109).
 	int32 TakeButtonPressed(const FString& Asker);
 	bool IsMenuMode() const { return Modal.IsValid(); }
+	const FString& Asked() const { return ModalText; }
 	const TArray<FString>& Offered() const { return ModalButtons; }  // what the open box says on its buttons
 	// Answers the open box as if button Index were clicked (Ash.Button, tests).
 	void Answer(int32 Index);
@@ -55,5 +56,6 @@ private:
 	TMap<FString, int32> Pressed;  // by who asked
 	FString ModalAsker;
 	TArray<FString> ModalButtons;
+	FString ModalText;
 	float ToastSeconds = 4.f;
 };

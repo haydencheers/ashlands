@@ -520,6 +520,7 @@ private:
 			if (!S) return No(TEXT("no one called ") + Rest + TEXT(" here"));
 			return N(Stat[0] == 'h' ? (bMax ? S->maxHealth : S->health) : Stat[0] == 'm' ? (bMax ? S->maxMagicka : S->magicka) : (bMax ? S->maxFatigue : S->fatigue));
 		}
+		if (Head == TEXT("attribute-now")) { const int32 I = Index(Rest, false); return I < 0 ? No(TEXT("no ") + Text) : N(Cb->PlayerStats().attributes[I]); }  // with what magic does to it
 		if (Head == TEXT("skill") || Head == TEXT("attribute"))
 		{
 			const int32 I = Index(Rest, Head == TEXT("skill"));
@@ -663,6 +664,7 @@ private:
 		if (Head == TEXT("menu")) return N(Sc->IsMenuMode() ? 1 : 0);
 		if (Head == TEXT("box")) return N(Msg->IsMenuMode() ? 1 : 0);
 		if (Head == TEXT("box-button")) { const int32 I = FCString::Atoi(*Rest); return Msg->IsMenuMode() && Msg->Offered().IsValidIndex(I) ? Yes(Msg->Offered()[I]) : No(TEXT("no such button")); }
+		if (Head == TEXT("box-text")) return Msg->IsMenuMode() ? Yes(Msg->Asked()) : No(TEXT("no box is open"));
 		if (Head == TEXT("box-buttons")) return N(Msg->IsMenuMode() ? Msg->Offered().Num() : 0);
 		if (Head == TEXT("saves-mine")) return N(Sub<UAshSaveSubsystem>()->MySaves().Num());
 		if (Head == TEXT("saves-people")) return N(Sub<UAshSaveSubsystem>()->People());

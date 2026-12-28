@@ -162,10 +162,10 @@ expect box-button 1 ~ Ann Tester
 expect box-button 1 ~ 5 saves
 answer 1
 wait box == 1 within 3
-expect box-buttons == 6
+expect box-buttons == 7
 expect box-button 0 ~ Quick save
-expect box-button 5 == Back
-answer 5
+expect box-button 6 == Back
+answer 6
 wait box == 1 within 3
 expect box-button 1 ~ Ann Tester
 answer 1
@@ -182,3 +182,192 @@ expect box-button 0 == New save
 expect box-buttons == 2
 answer 0
 wait saves-mine == 6 within 5
+
+# Nothing is lost by a slip (the audit's B-002): a new game asks first, unless there is nothing to lose, and can save on the way.
+case: leaving-asks-first
+tags: quick
+cell: Balmora, Guild of Mages
+do Ash.Name Leaver
+do Ash.Save leaver
+run Player->AddItem "gold_001" 77
+pause 6
+do Ash.Menu
+wait box == 1 within 3
+expect box-button 3 == New game
+answer 3
+wait box == 1 within 3
+expect box-buttons == 3
+expect box-button 0 ~ Save
+expect box-button 2 == Cancel
+# no: back to the menu, and the game goes on
+answer 2
+wait box == 1 within 3
+expect box-button 0 == Continue
+answer 0
+wait box == 0 within 3
+expect gold == 77
+# saved on the way: the file has the gold
+let mine = saves-mine
+do Ash.Menu
+wait box == 1 within 3
+answer 4
+wait box == 1 within 3
+expect box-button 1 ~ Quit
+answer 2
+wait box == 1 within 3
+answer 3
+wait box == 1 within 3
+answer 0
+travelled
+expect cell == Imperial Prison Ship
+expect saves-mine == 0
+do Ash.Load
+travelled
+expect name == Leaver
+expect gold == 77
+expect saves-mine == $mine + 1
+
+case: replacing-a-save-asks
+tags: quick
+cell: Balmora, Guild of Mages
+do Ash.Name Writer
+run Player->AddItem "gold_001" 5
+do Ash.SaveMenu
+wait box == 1 within 3
+answer 0
+wait saves-mine == 1 within 5
+run Player->AddItem "gold_001" 5
+do Ash.SaveMenu
+wait box == 1 within 3
+expect box-button 1 ~ Replace
+answer 1
+wait box == 1 within 3
+expect box-button 0 == Replace
+answer 1
+wait box == 1 within 3
+expect box-button 0 == New save
+answer 2
+wait box == 0 within 3
+do Ash.Load
+travelled
+expect gold == 5
+run Player->AddItem "gold_001" 1
+do Ash.SaveMenu
+wait box == 1 within 3
+answer 1
+wait box == 1 within 3
+answer 0
+wait box == 0 within 3
+pause 0.5
+do Ash.Load
+travelled
+expect gold == 6
+expect saves-mine == 1
+
+case: saves-can-be-deleted
+tags: quick
+cell: Balmora, Guild of Mages
+do Ash.Name Thrower
+do Ash.Save thrower-one
+do Ash.Save thrower-two
+expect saves-mine == 2
+do Ash.LoadMenu
+wait box == 1 within 3
+answer 0
+wait box == 1 within 3
+expect box-button 0 ~ thrower-two
+expect box-button 2 ~ Delete
+answer 2
+wait box == 1 within 3
+expect box-button 0 ~ thrower-two
+answer 0
+wait box == 1 within 3
+expect box-button 0 == Delete
+# no
+answer 1
+wait box == 1 within 3
+expect saves-mine == 2
+answer 0
+wait box == 1 within 3
+answer 0
+wait saves-mine == 1 within 3
+wait box == 1 within 3
+expect box-button 0 ~ thrower-one
+
+# A file that is no save, and one from a later version, are said to be so, and the menu comes back.
+case: a-save-that-cannot-be-loaded
+tags: quick
+cell: Balmora, Guild of Mages
+do Ash.Name Breaker
+do Ash.Save breaker
+do Ash.SpoilSave breaker
+do Ash.LoadMenu
+wait box == 1 within 3
+expect box-button 0 ~ Unknown
+answer 0
+wait box == 1 within 3
+answer 0
+wait box == 1 within 3
+expect box-buttons == 1
+expect box-text ~ cannot be loaded
+answer 0
+wait box == 1 within 3
+expect box-button 0 ~ breaker
+expect name == Breaker
+# away with it
+answer 1
+wait box == 1 within 3
+answer 0
+wait box == 1 within 3
+answer 0
+wait saves-people > 0 within 3
+
+# After a death: another try, or any save; leaving the list brings the choice back.
+case: death-offers-the-saves
+tags: quick
+cell: Balmora, Guild of Mages
+do Ash.Name Dier
+run Player->AddItem "gold_001" 9
+do Ash.Save dier
+run Player->AddItem "gold_001" 9
+run Player->SetHealth 0
+wait box == 1 within 5
+expect box-button 0 == Try again
+expect box-button 1 == Load game
+answer 1
+wait box == 1 within 3
+expect box-button 0 ~ Dier
+# B on the controller leaves the list
+do Ash.Pad Gamepad_FaceButton_Right
+wait box == 1 within 3
+expect box-button 0 == Try again
+answer 1
+wait box == 1 within 3
+answer 0
+wait box == 1 within 3
+answer 0
+travelled
+expect gold == 9
+expect health > 0
+
+# D127: what a disease takes is rolled once and stays the same after a load.
+case: a-disease-keeps-its-strength
+tags: quick
+cell: Balmora, Guild of Mages
+run Player->AddSpell "black-heart blight"
+wait attribute-now strength < 45 within 5
+let left = attribute-now strength
+let more = attribute-now endurance
+do Ash.Save sick
+do Ash.Load sick
+travelled
+pause 1
+expect attribute-now strength == $left
+expect attribute-now endurance == $more
+do Ash.Load sick
+travelled
+pause 1
+expect attribute-now strength == $left
+expect attribute-now endurance == $more
+run Player->RemoveSpell "black-heart blight"
+wait attribute-now strength > $left within 5

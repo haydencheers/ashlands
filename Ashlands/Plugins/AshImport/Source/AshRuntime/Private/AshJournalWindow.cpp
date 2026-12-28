@@ -47,7 +47,8 @@ void SAshJournalWindow::Construct(const FArguments& InArgs)
 	OnFollow = InArgs._OnFollow;
 	auto Tab = [this](const TCHAR* Name, bool bQuests)
 	{
-		return SNew(SButton)
+		// Not for the highlight, nor is Close: they have keys, and stood between it and the quests.
+		return SNew(SButton).IsFocusable(false)
 			.ButtonColorAndOpacity(JrnTab)
 			.OnClicked_Lambda([this, bQuests]() { ShowPage(bQuests); return FReply::Handled(); })
 			[JrnLabel(Name, JrnPaper, 14)];
@@ -73,7 +74,7 @@ void SAshJournalWindow::Construct(const FArguments& InArgs)
 					+ SHorizontalBox::Slot().FillWidth(1.f)
 					+ SHorizontalBox::Slot().AutoWidth()
 					[
-						SNew(SButton)
+						SNew(SButton).IsFocusable(false)
 						.ButtonColorAndOpacity(JrnTab)
 						.OnClicked_Lambda([this]() { OnClose.ExecuteIfBound(); return FReply::Handled(); })
 						[JrnLabel(AshPad::Active() ? TEXT("Close  (B)") : TEXT("Close"), JrnPaper, 14)]
@@ -87,14 +88,6 @@ void SAshJournalWindow::Construct(const FArguments& InArgs)
 		]
 	];
 	ShowPage(false);
-}
-
-void SAshJournalWindow::Tick(const FGeometry& Geometry, const double Time, const float Delta)
-{
-	SCompoundWidget::Tick(Geometry, Time, Delta);
-	// The right stick reads back and forth.
-	if (const float Stick = float(AshPad::RightStick().Y); Stick != 0.f && Scroll.IsValid())
-		Scroll->SetScrollOffset(FMath::Clamp(Scroll->GetScrollOffset() - Stick * 600.f * Delta, 0.f, Scroll->GetScrollOffsetOfEnd()));
 }
 
 FString SAshJournalWindow::QuestTitle(const FString& Name, const FString& Id)
@@ -123,6 +116,7 @@ FString SAshJournalWindow::QuestTitle(const FString& Name, const FString& Id)
 
 void SAshJournalWindow::ShowPage(bool bQuests)
 {
+	if (bQuests != bQuestPage && Scroll) Scroll->SetScrollOffset(0.f);  // each page from its top
 	bQuestPage = bQuests;
 	Page->ClearChildren();
 	auto Add = [this](const TSharedRef<SWidget>& W, float Top) { Page->AddSlot().AutoHeight().Padding(0, Top, 0, 0)[W]; };
@@ -148,7 +142,7 @@ void SAshJournalWindow::ShowPage(bool bQuests)
 	TArray<FString> Order;
 	TMap<FString, bool> Finished;
 	TMap<FString, FString> Latest;  // name -> the ID written to last, which "Follow" points at
-	TSet<FString> FollowedNames;
+	TMap<FString, TSet<FString>> Ids;  // name -> all its IDs, lower case
 	for (int32 I = Entries.Num() - 1; I >= 0; --I)
 	{
 		const FEntry& E = Entries[I];
@@ -156,39 +150,45 @@ void SAshJournalWindow::ShowPage(bool bQuests)
 		if (!Finished.Contains(Title)) Order.Add(Title);
 		Finished.FindOrAdd(Title) |= E.bFinished;
 		Latest.FindOrAdd(Title, E.Quest);
-		if (Followed.Equals(E.Quest, ESearchCase::IgnoreCase)) FollowedNames.Add(Title);
+		Ids.FindOrAdd(Title).Add(E.Quest.ToLower());
 	}
+	Add(JrnLabel(TEXT("Follow a quest, and the compass and map show only that one, when a place for it is known."), JrnFaded, 12), 0);
 	for (int32 Pass = 0; Pass < 2; ++Pass)  // active, then finished
 	{
 		bool bHeader = false;
 		for (const FString& Q : Order)
 		{
 			if (Finished[Q] != (Pass == 1)) continue;
-			if (!bHeader) { Add(JrnLabel(Pass ? TEXT("Finished") : TEXT("Active"), JrnFaded, 13), Pass ? 18 : 0); bHeader = true; }
+			if (!bHeader) { Add(JrnLabel(Pass ? TEXT("Finished") : TEXT("Active"), JrnFaded, 13), Pass ? 18 : 8); bHeader = true; }
 			const TSharedRef<STextBlock> Title = JrnLabel(Q, Pass ? JrnFaded : JrnRed, 17);
 			if (Pass)
 				Add(Title, 10);
 			else
 			{
-				// Choose which quest the compass and map point to.
-				const bool bOn = FollowedNames.Contains(Q);
+				// Choose which quest the compass and map point to. The button changes where it stands: a page built anew would
+				// lose the highlight and its place.
 				const FString Id = Latest[Q];
+				auto On = [this, Mine = Ids[Q]]() { return Mine.Contains(Followed.ToLower()); };
 				Add(SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[Title]
 					+ SHorizontalBox::Slot().AutoWidth()
 					[
 						SNew(SButton)
-						.ButtonColorAndOpacity(bOn ? JrnRed : JrnTab)
-						.OnClicked_Lambda([this, Id, bOn]()
+						.ButtonColorAndOpacity_Lambda([On]() { return FSlateColor(On() ? JrnRed : JrnTab); })
+						.OnClicked_Lambda([this, Id, On]()
 						{
-							Followed = bOn ? FString() : Id;
+							Followed = On() ? FString() : Id;
 							OnFollow.ExecuteIfBound(Followed);
-							ShowPage(true);
 							return FReply::Handled();
 						})
-						[JrnLabel(bOn ? TEXT("Following") : TEXT("Follow"), JrnPaper, 12)]
+						[
+							SNew(SBox).WidthOverride(72.f).HAlign(HAlign_Center)
+							[
+								SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 12)).ColorAndOpacity(JrnPaper)
+								.Text_Lambda([On]() { return FText::FromString(On() ? TEXT("Following") : TEXT("Follow")); })
+							]
+						]
 					], 10);
-				if (bOn) Add(JrnLabel(TEXT("The compass and map show only this quest, when a place for it is known."), JrnFaded, 12), 2);
 			}
 			for (int32 I = Entries.Num() - 1; I >= 0; --I)
 				if (const FEntry& E = Entries[I]; QuestTitle(E.QuestName, E.Quest) == Q) Add(JrnLabel(FString::Printf(TEXT("%s: %s"), *DateText(E.Day), *E.Text), Pass ? JrnFaded : JrnInk, 14), 4);
@@ -196,9 +196,16 @@ void SAshJournalWindow::ShowPage(bool bQuests)
 	}
 }
 
+// Before the button with the highlight, which would take Tab to move to the next one.
+FReply SAshJournalWindow::OnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Key)
+{
+	if (Key.GetKey() != EKeys::Tab) return SCompoundWidget::OnPreviewKeyDown(Geometry, Key);
+	ShowPage(!bQuestPage);
+	return FReply::Handled();
+}
+
 FReply SAshJournalWindow::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key)
 {
 	if (Key.GetKey() == EKeys::J || Key.GetKey() == EKeys::Escape) { OnClose.ExecuteIfBound(); return FReply::Handled(); }
-	if (Key.GetKey() == EKeys::Tab) { ShowPage(!bQuestPage); return FReply::Handled(); }
 	return SCompoundWidget::OnKeyDown(Geometry, Key);
 }

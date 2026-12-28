@@ -1,6 +1,8 @@
 #include "AshServices.h"
 #include "AshWear.h"
 #include "AshGamepad.h"
+#include "AshCount.h"
+#include "AshFade.h"
 
 #include "AshCharacter.h"
 #include "AshCombat.h"
@@ -36,6 +38,7 @@
 #include "ash/combat/Crime.h"
 #include "ash/esm/WorldDatabase.h"
 #include "ash/items/Items.h"
+#include "ash/quest/QuestItems.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshServices, Log, All);
 
@@ -44,6 +47,10 @@ namespace
 FString SvF(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
 std::string SvS(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
 constexpr int32 kMercantile = 24, kSpeechcraft = 25;
+constexpr int32 kStunted = 136;  // the effect Stunted Magicka
+// An hour's sleep mends a tenth of Endurance in health and 0.15 of Intelligence in magicka (I).
+float HealthPerHour(const ash::combat::Stats& S) { return 0.1f * S.attributes[ash::character::Endurance]; }
+float MagickaPerHour(const ash::combat::Stats& S) { return 0.15f * S.attributes[ash::character::Intelligence]; }
 
 FString ItemName(const ash::esm::WorldDatabase& D, const std::string& Id)
 {
@@ -131,19 +138,27 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 		// ship's bed, which someone who never touched it does not run.
 		if (const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>(); Ch && Sc)
 			if (const auto It = Sc->GlobalValues().find("chargenstate"); It != Sc->GlobalValues().end() && It->second < 0.0) Ch->Controls.bRest = true;
+		if (Current == TEXT("rest") && Ch && !Ch->Controls.bRest && !Ch->IsMenuOpen() && M) M->Show(TEXT("You cannot rest yet."));
 		if ((Inv && Inv->IsWindowOpen()) || (Ch && (Ch->IsMenuOpen() || !(bMagic ? Ch->Controls.bMagicMenu : bAlchemy || bOwnEnchant ? Ch->Controls.bInventoryMenu : Ch->Controls.bRest)))) return false;
 		if (bMagic || bAlchemy || bOwnEnchant) {}
 		else if (const UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>(); Cb && (Cb->AnyoneFighting() || Cb->EnemyNear()))
 		{
-			if (M) M->Show(TEXT("You cannot rest while enemies are nearby."));
+			if (M) M->Show(TEXT("You cannot rest or wait while enemies are nearby."));
 			return false;
 		}
+	}
+	if (Current == TEXT("rest"))
+	{
+		bResting = true;
+		ShowRest();
+		return bResting;
 	}
 	TSharedRef<SAshListWindow> W = SNew(SAshListWindow).OnClose(FSimpleDelegate::CreateUObject(this, &UAshServicesSubsystem::Close))
 		.OnBind(SAshListWindow::FOnBind::CreateLambda([this](int32 Number, const FString& What) { AshQuickKeys::Bind(GetGameInstance(), Number, What); }));
 	Window = W;
 	GEngine->GameViewport->AddViewportWidgetContent(W, 72);
-	AshPad::Menu(W, 72);
+	const TCHAR* Does = Current == TEXT("barter") ? TEXT("A: buy or sell") : Current == TEXT("magic") ? TEXT("A: ready it    LT + d-pad: quick key") : TEXT("A: choose");
+	AshPad::Menu(W, 72, FString(Does) + TEXT("    Right stick: scroll    B: close"));
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
 	{
 		PC->SetShowMouseCursor(true);
@@ -158,10 +173,14 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 
 void UAshServicesSubsystem::Close()
 {
-	if (Window.IsValid()) bInBed = false;
-	if (UAshReferenceState* RS = GetGameInstance()->GetSubsystem<UAshReferenceState>(); RS && RS->SleptFrame && Current == TEXT("rest") && Window.IsValid())
-		RS->SleptFrame = GFrameCounter;
+	if (bResting)
+	{
+		bResting = bInBed = false;
+		AshCount::Close();
+		return;
+	}
 	if (!Window.IsValid()) return;
+	AshCount::Close();
 	if (GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Window.ToSharedRef());
 	Window.Reset();
 	With.Reset();
@@ -194,7 +213,6 @@ void UAshServicesSubsystem::Refresh()
 	else if (Current == TEXT("repair")) ShowRepair();
 	else if (Current == TEXT("mend")) ShowMend();
 	else if (Current == TEXT("spellmaking") || Current.StartsWith(TEXT("enchant"))) ShowMaking();
-	else ShowRest();
 }
 
 // ---- Gold ----
@@ -262,6 +280,137 @@ bool UAshServicesSubsystem::Accepts() const
 	return FMath::FRand() * 100.f < FMath::Clamp(Chance, 3.f, 95.f);
 }
 
+bool UAshServicesSubsystem::Theirs(const ash::items::StackState& State) const
+{
+	return !State.owner.empty() && With.IsValid() && SvF(State.owner).Equals(With->BaseId.ToString(), ESearchCase::IgnoreCase);
+}
+
+int32 UAshServicesSubsystem::SellPrice(const ash::esm::BaseObject& Item, const ash::items::StackState& State)
+{
+	return Price(ItemValue(Item, State), false) * (100 + Haggle) / 100;
+}
+
+void UAshServicesSubsystem::Buy(TWeakObjectPtr<UAshReferenceComponent> From, const std::string& Id, const ash::items::StackState& State, bool bRestocks, int32 Cost, int32 N)
+{
+	UAshInventorySubsystem* I = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	if (!I || !From.IsValid() || N < 1 || PlayerGold() < Cost * N) return;
+	if (!Accepts()) { Message = TEXT("\"No. I cannot let it go for that.\""); Refresh(); return; }
+	if (!bRestocks && I->InventoryOf(From.Get()).removeExact(Id, N, State) < N) return;  // restocking stock never runs out
+	I->PlayerInventory().add(Id, N, State);
+	Pay(Cost * N);
+	SetMerchantGold(MerchantGold() + Cost * N);
+	Message = N > 1 ? FString::Printf(TEXT("Bought %d of %s for %d gold."), N, *ItemName(*Db(), Id), Cost * N) : FString::Printf(TEXT("Bought %s for %d gold."), *ItemName(*Db(), Id), Cost);
+	if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kMercantile, 0);
+	Refresh();
+}
+
+void UAshServicesSubsystem::Sell(const std::string& Id, const ash::items::StackState& State, int32 N)
+{
+	UAshInventorySubsystem* I = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	const ash::esm::BaseObject* Item = Db()->findItem(Id);
+	if (!I || !Item || !With.IsValid() || N < 1) return;
+	if (Theirs(State))  // they know their own: it goes back, and it is theft
+	{
+		AActor* Owner = With->GetOwner();
+		if (I->PlayerInventory().removeExact(Id, N, State) < N) return;
+		ash::items::StackState Back = State;
+		Back.owner.clear();
+		I->InventoryOf(With.Get()).add(Id, N, Back);
+		const int32 Worth = ItemValue(*Item, State) * N;
+		Close();
+		if (UAshCombatSubsystem* Cb = UAshCombatSubsystem::Get(GetGameInstance()->GetWorld())) Cb->CommitCrime(uint8(ash::combat::Crime::Theft), Owner, Worth);
+		return;
+	}
+	const int32 Get = int32(FMath::Min(int64(SellPrice(*Item, State)) * N, int64(MerchantGold())));
+	if (!Accepts()) { Message = TEXT("\"I will not pay that much.\""); Refresh(); return; }
+	if (I->PlayerInventory().removeExact(Id, N, State) < N) return;
+	I->InventoryOf(With.Get()).add(Id, N, State);
+	if (Get > 0) I->PlayerInventory().add(ash::items::kGoldId, Get);
+	SetMerchantGold(MerchantGold() - Get);
+	Message = N > 1 ? FString::Printf(TEXT("Sold %d of %s for %d gold."), N, *ItemName(*Db(), Id), Get) : FString::Printf(TEXT("Sold %s for %d gold."), *ItemName(*Db(), Id), Get);
+	if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kMercantile, 0);
+	Refresh();
+}
+
+TArray<UAshServicesSubsystem::FLot> UAshServicesSubsystem::Saleable(bool bQuestToo, TArray<FString>* Wanted)
+{
+	TArray<FLot> Out;
+	UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	const ash::esm::BaseObject* B = MerchantBase();
+	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	if (!Inv || !B || !Sc || !Sc->World()) return Out;
+	if (!QuestIds && Sc->DialogueData()) QuestIds = MakeShared<std::set<std::string>>(ash::quest::questItems(*Sc->World(), *Sc->DialogueData()));
+	int32 Purse = MerchantGold();
+	for (const ash::items::ItemStack& S : Inv->PlayerInventory().stacks())
+	{
+		const ash::esm::BaseObject* Item = Sc->World()->findItem(S.id);
+		if (!Item || S.id == ash::items::kGoldId || !ash::social::dealsIn(B->actor->ai.services, *Item)) continue;
+		if (Inv->InUse(SvF(S.id)) || Theirs(S.state) || (Item->misc && (Item->misc->flags & ash::esm::kMiscKey))) continue;
+		const int32 Each = SellPrice(*Item, S.state);
+		if (Each < 1) continue;
+		if (QuestIds && QuestIds->count(S.id))
+		{
+			if (Wanted) Wanted->AddUnique(ItemName(*Sc->World(), S.id));
+			if (!bQuestToo) continue;
+		}
+		// No more than they can pay for in full.
+		const int32 N = FMath::Min(S.count, Purse / Each);
+		if (N < 1) continue;
+		Out.Add({S.id, S.state, N, Each});
+		Purse -= N * Each;
+	}
+	return Out;
+}
+
+void UAshServicesSubsystem::SellLots(bool bQuestToo)
+{
+	UAshInventorySubsystem* I = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	if (!I || !With.IsValid() || Current != TEXT("barter")) return;
+	if (!Accepts()) { Message = TEXT("\"I will not pay that much.\""); Refresh(); return; }
+	int32 Things = 0, Get = 0;
+	for (const FLot& L : Saleable(bQuestToo))
+	{
+		const int32 N = I->PlayerInventory().removeExact(L.Id, L.N, L.State);
+		if (N < 1) continue;
+		I->InventoryOf(With.Get()).add(L.Id, N, L.State);
+		Things += N;
+		Get += N * L.Each;
+	}
+	if (Get > 0) I->PlayerInventory().add(ash::items::kGoldId, Get);
+	SetMerchantGold(MerchantGold() - Get);
+	Message = FString::Printf(TEXT("Sold %d thing%s for %d gold."), Things, Things == 1 ? TEXT("") : TEXT("s"), Get);
+	if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>(); Ch && Things) Ch->Practice(kMercantile, 0);
+	Refresh();
+}
+
+void UAshServicesSubsystem::AskSellAll()
+{
+	UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>();
+	if (!M) return;
+	auto Sum = [](const TArray<FLot>& Lots) { int32 N = 0, G = 0; for (const FLot& L : Lots) { N += L.N; G += L.N * L.Each; } return FString::Printf(TEXT("%d thing%s for %d gold"), N, N == 1 ? TEXT("") : TEXT("s"), G); };
+	TArray<FString> Wanted;
+	const TArray<FLot> Plain = Saleable(false, &Wanted), All = Saleable(true);
+	FString Text;
+	TArray<FString> Buttons;
+	TArray<int32> Means;  // of each button: 1 without the quest things, 2 with them, 0 no
+	if (Plain.Num()) { Text = FString::Printf(TEXT("Sell %s? What you wear, wield or carry lit is kept."), *Sum(Plain)); Buttons.Add(Wanted.Num() ? TEXT("Sell, but keep those") : TEXT("Sell")); Means.Add(1); }
+	if (Wanted.Num())
+	{
+		const int32 More = Wanted.Num() - 5;
+		if (More > 0) Wanted.SetNum(5);
+		Text += (Text.IsEmpty() ? TEXT("") : TEXT("\n\n")) + FString::Printf(TEXT("A quest may still want: %s%s."), *FString::Join(Wanted, TEXT(", ")), More > 0 ? *FString::Printf(TEXT(" and %d more"), More) : TEXT(""));
+		Buttons.Add(FString::Printf(TEXT("Sell those too: %s"), *Sum(All)));
+		Means.Add(2);
+	}
+	if (!All.Num()) { Message = TEXT("There is nothing they can buy."); Refresh(); return; }
+	Buttons.Add(TEXT("Cancel"));
+	Means.Add(0);
+	M->ShowWithCallback(Text, Buttons, [Weak = TWeakObjectPtr<UAshServicesSubsystem>(this), Means](int32 Answer)
+	{
+		if (Weak.IsValid() && Means.IsValidIndex(Answer) && Means[Answer]) Weak->SellLots(Means[Answer] == 2);
+	});
+}
+
 void UAshServicesSubsystem::ShowBarter()
 {
 	const ash::esm::BaseObject* B = MerchantBase();
@@ -276,8 +425,22 @@ void UAshServicesSubsystem::ShowBarter()
 	for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
 		if (It->GetWorld() == R->GetWorld() && It->Owner == R->BaseId && Inv->IsContainer(*It)) Stores.Add(*It);
 
+	// What an item is, and beside it how it compares with what is in use.
+	auto Describe = [Inv](FAshRow& Row, const FString& Id)
+	{
+		Row.Tip = Inv->ItemTip(Id);
+		int32 Better = 0;
+		FString Words;
+		if (!Inv->Compare(Id, Better, Words)) return;
+		Row.Note = Better ? FString::Printf(TEXT("%+d"), Better) : FString(TEXT("="));
+		Row.Tone = FMath::Sign(Better);
+		int32 Line = INDEX_NONE;
+		if (Row.Tip.FindChar(TEXT('\n'), Line)) Row.Tip.InsertAt(Line, TEXT("\n") + Words);
+	};
+
 	TArray<FAshRow> Rows;
-	Rows.Add({Haggle ? FString::Printf(TEXT("Haggling for %d%% better (click to change)"), Haggle) : FString(TEXT("Paying the asking price (click to haggle)")), 0, true,
+	const TCHAR* Press = AshPad::Active() ? TEXT("A") : TEXT("click");
+	Rows.Add({Haggle ? FString::Printf(TEXT("Haggling for %d%% better (%s to change)"), Haggle, Press) : FString::Printf(TEXT("Paying the asking price (%s to haggle)"), Press), 0, true,
 		[this]() { Haggle = Haggle >= 20 ? 0 : Haggle + 5; Refresh(); }});
 	TSet<int32> Worn;  // one piece for each place on the merchant's body
 	for (UAshReferenceComponent* Store : Stores)
@@ -295,69 +458,47 @@ void UAshServicesSubsystem::ShowBarter()
 			}
 			if (Held <= 0) continue;
 			const int32 Cost = FMath::Max(1, Price(ItemValue(*Item, S.state), true) * (100 - Haggle) / 100);
-			const std::string Id = S.id;
-			const ash::items::StackState State = S.state;
-			const bool bRestocks = S.restocks;
-			TWeakObjectPtr<UAshReferenceComponent> From = Store;
 			Rows.Add({FString::Printf(TEXT("%s x%d  -  %d gold"), *ItemName(D, S.id), Held, Cost), 0, PlayerGold() >= Cost,
-				[this, Id, State, bRestocks, From, Cost]()
+				[this, Id = S.id, State = S.state, bRestocks = S.restocks, From = TWeakObjectPtr<UAshReferenceComponent>(Store), Cost, Held]()
 				{
-					UAshInventorySubsystem* I = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
-					if (!I || !From.IsValid() || PlayerGold() < Cost) return;
-					if (!Accepts()) { Message = TEXT("\"No. I cannot let it go for that.\""); Refresh(); return; }
-					if (!bRestocks) I->InventoryOf(From.Get()).remove(Id, 1);  // restocking stock never runs out
-					I->PlayerInventory().add(Id, 1, State);
-					Pay(Cost);
-					SetMerchantGold(MerchantGold() + Cost);
-					Message = FString::Printf(TEXT("Bought %s for %d gold."), *ItemName(*Db(), Id), Cost);
-					if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kMercantile, 0);
-					Refresh();
+					const int32 Most = FMath::Min(Held, PlayerGold() / Cost);
+					if (Most <= 1) { Buy(From, Id, State, bRestocks, Cost, 1); return; }
+					AshCount::Ask(GetGameInstance(), FString::Printf(TEXT("Buy how many?  %s"), *ItemName(*Db(), Id)), Most, 1,
+						[this, Cost](int32 N) { return FString::Printf(TEXT("For %d of your %d gold."), Cost * N, PlayerGold()); },
+						[this, From, Id, State, bRestocks, Cost](int32 N) { Buy(From, Id, State, bRestocks, Cost, N); });
 				}});
-			Rows.Last().Tip = Inv->ItemTip(SvF(Id));
+			Describe(Rows.Last(), SvF(S.id));
 		}
 	const int32 TheirGold = MerchantGold();
+	const int32 SellAllAt = Rows.Num();
 	for (const ash::items::ItemStack& S : Inv->PlayerInventory().stacks())
 	{
 		const ash::esm::BaseObject* Item = D.findItem(S.id);
 		if (!Item || S.id == ash::items::kGoldId || !ash::social::dealsIn(Services, *Item)) continue;
-		// One unit of a worn item is kept back from sale.
-		bool bWorn = false;
-		for (const auto& E : Inv->Equipped) bWorn |= E.Value.Equals(SvF(S.id), ESearchCase::IgnoreCase);
-		if (bWorn && Inv->PlayerInventory().count(S.id) <= 1) continue;
-		const int32 Get = FMath::Min(Price(ItemValue(*Item, S.state), false) * (100 + Haggle) / 100, TheirGold);
-		const std::string Id = S.id;
-		const ash::items::StackState State = S.state;
-		const bool bTheirs = !S.state.owner.empty() && With.IsValid() && SvF(S.state.owner).Equals(With->BaseId.ToString(), ESearchCase::IgnoreCase);
-		Rows.Add({FString::Printf(TEXT("%s x%d  -  %d gold%s"), *ItemName(D, S.id), S.count, Get, bTheirs ? TEXT("  (stolen from them)") : TEXT("")), 1, TheirGold > 0 || bTheirs,
-			[this, Id, State, Get, bTheirs]()
+		// The one in use is kept back from sale, and says so.
+		const bool bUsed = Inv->InUse(SvF(S.id)), bTheirs = Theirs(S.state);
+		const int32 Most = bUsed ? FMath::Min(S.count, Inv->PlayerInventory().count(S.id) - 1) : S.count;
+		const int32 Each = SellPrice(*Item, S.state);
+		Rows.Add({FString::Printf(TEXT("%s x%d  -  %d gold%s"), *ItemName(D, S.id), S.count, FMath::Min(Each, TheirGold), bTheirs ? TEXT("  (stolen from them)") : TEXT("")), 1,
+			Most > 0 && (TheirGold > 0 || bTheirs),
+			[this, Id = S.id, State = S.state, Most, Each, bTheirs]()
 			{
-				UAshInventorySubsystem* I = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
-				if (!I || !With.IsValid()) return;
-				if (bTheirs)  // they know their own: it goes back, and it is theft
-				{
-					AActor* Owner = With->GetOwner();
-					if (!I->PlayerInventory().remove(Id, 1)) return;
-					ash::items::StackState Back = State;
-					Back.owner.clear();
-					I->InventoryOf(With.Get()).add(Id, 1, Back);
-					const ash::esm::BaseObject* Item = Db()->findItem(Id);
-					const int32 Worth = Item ? ItemValue(*Item, State) : 0;
-					Close();
-					if (UAshCombatSubsystem* Cb = UAshCombatSubsystem::Get(GetGameInstance()->GetWorld())) Cb->CommitCrime(uint8(ash::combat::Crime::Theft), Owner, Worth);
-					return;
-				}
-				if (!Accepts()) { Message = TEXT("\"I will not pay that much.\""); Refresh(); return; }
-				if (!I->PlayerInventory().remove(Id, 1)) return;
-				I->InventoryOf(With.Get()).add(Id, 1, State);
-				I->PlayerInventory().add(ash::items::kGoldId, Get);
-				SetMerchantGold(MerchantGold() - Get);
-				Message = FString::Printf(TEXT("Sold %s for %d gold."), *ItemName(*Db(), Id), Get);
-				if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kMercantile, 0);
-				Refresh();
+				if (Most <= 1) { Sell(Id, State, 1); return; }
+				AshCount::Ask(GetGameInstance(), FString::Printf(TEXT("%s how many?  %s"), bTheirs ? TEXT("Give back") : TEXT("Sell"), *ItemName(*Db(), Id)), Most, 1,
+					[this, Each, bTheirs](int32 N)
+					{
+						const int32 Gold = MerchantGold();
+						if (bTheirs) return FString(TEXT("They will know them for their own."));
+						return int64(Each) * N > Gold ? FString::Printf(TEXT("For %d gold, all they have (worth %lld)."), Gold, int64(Each) * N) : FString::Printf(TEXT("For %d gold."), Each * N);
+					},
+					[this, Id, State](int32 N) { Sell(Id, State, N); });
 			}});
+		Describe(Rows.Last(), SvF(S.id));
+		if (bUsed) { Rows.Last().Note = Inv->IsEquipped(SvF(S.id)) ? TEXT("equipped") : TEXT("lit"); Rows.Last().Tone = 0; }
 	}
+	Rows.Insert({TEXT("Sell everything they buy..."), 1, Saleable(true).Num() > 0, [this]() { AskSellAll(); }}, SellAllAt);
 	Show(FString::Printf(TEXT("Barter with %s"), *SvF(B->name)),
-		FString::Printf(TEXT("Your gold: %d     Their gold: %d     Click an item to buy or sell one."), PlayerGold(), TheirGold),
+		FString::Printf(TEXT("Your gold: %d     Their gold: %d     Pick an item to buy or sell.     +/-: against what you use now"), PlayerGold(), TheirGold),
 		{TEXT("For sale"), TEXT("Your goods")}, MoveTemp(Rows));
 }
 
@@ -447,17 +588,22 @@ void UAshServicesSubsystem::ShowTraining()
 			Why.IsEmpty() && PlayerGold() >= Cost,
 			[this, Skill, Cost]()
 			{
-				UAshCharacterSubsystem* C = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
-				if (!C || PlayerGold() < Cost) return;
-				Pay(Cost);
-				SetMerchantGold(MerchantGold() + Cost);
-				C->RaiseSkill(Skill);
-				if (UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>()) Clock->AdvanceHours(2.f);
-				Message = FString::Printf(TEXT("After two hours, your %s is %d."), UTF8_TO_TCHAR(ash::character::skillName(Skill)), C->Pc().skills[Skill]);
-				Refresh();
+				AshFade::Through(GetGameInstance(), [Weak = TWeakObjectPtr<UAshServicesSubsystem>(this), Skill, Cost]()
+				{
+					UAshServicesSubsystem* Me = Weak.Get();
+					UAshCharacterSubsystem* C = Me ? Me->GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>() : nullptr;
+					if (!C || !Me->IsOpen() || Me->Current != TEXT("training") || Me->PlayerGold() < Cost) return FString();
+					Me->Pay(Cost);
+					Me->SetMerchantGold(Me->MerchantGold() + Cost);
+					C->RaiseSkill(Skill);
+					if (UAshClockSubsystem* Clock = Me->GetGameInstance()->GetSubsystem<UAshClockSubsystem>()) Clock->AdvanceHours(2.f);
+					Me->Message = FString::Printf(TEXT("After two hours, your %s is %d."), UTF8_TO_TCHAR(ash::character::skillName(Skill)), C->Pc().skills[Skill]);
+					Me->Refresh();
+					return FString(TEXT("2 hours pass"));
+				});
 			}});
 	}
-	Show(FString::Printf(TEXT("Training with %s"), *SvF(B->name)), FString::Printf(TEXT("Your gold: %d"), PlayerGold()), {}, MoveTemp(Rows));
+	Show(FString::Printf(TEXT("Training with %s"), *SvF(B->name)), FString::Printf(TEXT("Your gold: %d     A session takes two hours."), PlayerGold()), {}, MoveTemp(Rows));
 }
 
 // ---- Spells for sale ----
@@ -580,7 +726,7 @@ void UAshServicesSubsystem::ShowMagic()
 		}, Key});
 	}
 	for (const FString& Line : Mg->Describe()) Rows.Add({Line, 1, false, nullptr});
-	Show(TEXT("Magic"), FString::Printf(TEXT("Magicka %d/%d. %s"), int32(S.magicka), int32(S.maxMagicka), AshPad::Active() ? TEXT("Pick a spell, then RB casts it. Flick the right stick over a row for a quick key.") : TEXT("Pick a spell, then press Q to cast it. A number key over a row makes it a quick key.")),
+	Show(TEXT("Magic"), FString::Printf(TEXT("Magicka %d/%d. %s"), int32(S.magicka), int32(S.maxMagicka), AshPad::Active() ? TEXT("Pick a spell, then RB casts it. On a row, hold LT and press the d-pad for a quick key.") : TEXT("Pick a spell, then press Q to cast it. A number key over a row makes it a quick key.")),
 		{TEXT("Spells and powers"), TEXT("Working on you")}, MoveTemp(Rows));
 }
 
@@ -746,37 +892,60 @@ bool UAshServicesSubsystem::MaySleep() const
 	return !Cell || !(Cell->header.flags & 0x4);
 }
 
-void UAshServicesSubsystem::Rest(int32 Hours, bool bUntilHealed)
+int32 UAshServicesSubsystem::HoursToRest() const
+{
+	UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
+	const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
+	if (!Cb) return 0;
+	const ash::combat::Stats& S = Cb->PlayerStats();
+	float Hours = S.fatigue < S.maxFatigue * 0.99f ? 1.f : 0.f;  // any sleep mends that
+	if (const float Heal = HealthPerHour(S); Heal > 0.f) Hours = FMath::Max(Hours, (S.maxHealth - S.health) / Heal);
+	if (const float Focus = MagickaPerHour(S); Focus > 0.f && !(Mg && Mg->Total(kStunted) > 0.f)) Hours = FMath::Max(Hours, (S.maxMagicka - S.magicka) / Focus);
+	return FMath::Clamp(FMath::CeilToInt(Hours - 0.01f), 0, 24 * 60);
+}
+
+void UAshServicesSubsystem::Sleep(int32 Hours)
+{
+	if (AshFade::HoldsInput()) { Close(); return; }  // hours are passing already
+	// What came of it, from the black to the light again.
+	struct FNight { bool bSlept = false, bWoken = false; };
+	const TSharedRef<FNight> Night = MakeShared<FNight>();
+	const TWeakObjectPtr<UAshServicesSubsystem> Weak(this);
+	AshFade::Through(GetGameInstance(), [Weak, Night, Hours]()
+	{
+		if (!Weak.IsValid() || !Weak->bResting) return FString();
+		Night->bSlept = Weak->MaySleep();  // asked before the bed is left
+		Night->bWoken = Weak->Rest(Hours);
+		Weak->Close();
+		return Weak->Message;
+	},
+	[Weak, Night]()
+	{
+		if (!Weak.IsValid()) return;
+		UGameInstance* GI = Weak->GetGameInstance();
+		if (Night->bWoken) { if (UAshMessageSubsystem* M = GI->GetSubsystem<UAshMessageSubsystem>()) M->Show(TEXT("Something has found you. You wake with a start.")); }
+		// Levels earned are taken on waking.
+		else if (UAshCharacterSubsystem* Ch = GI->GetSubsystem<UAshCharacterSubsystem>(); Ch && Night->bSlept) Ch->OpenLevelUp();
+	});
+}
+
+bool UAshServicesSubsystem::Rest(int32 Hours)
 {
 	const bool bSleep = MaySleep();
 	if (UAshReferenceState* RS = GetGameInstance()->GetSubsystem<UAshReferenceState>()) RS->SleptFrame = GFrameCounter;
 	UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
 	UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>();
-	UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
-	if (!Cb || !Clock || !Ch) return;
+	if (!Cb || !Clock) return false;
 	ash::combat::Stats& S = Cb->PlayerStats();
-	// An hour's rest mends a tenth of Endurance in health and a sixth of Intelligence in magicka (I); fatigue fully.
-	const float Heal = 0.1f * S.attributes[ash::character::Endurance];
-	const float Focus = 0.15f * S.attributes[ash::character::Intelligence];
-	if (bUntilHealed)
-		Hours = FMath::Clamp(FMath::CeilToInt(FMath::Max(Heal > 0.f ? (S.maxHealth - S.health) / Heal : 0.f, Focus > 0.f ? (S.maxMagicka - S.magicka) / Focus : 0.f)), 1, 72);
 	const bool bWoken = WakeToCreature(Hours);
 	Clock->AdvanceHours(float(Hours));
-	S.health = FMath::Min(S.maxHealth, S.health + (bSleep ? Heal * Hours : 0.f));
-	const UAshMagicSubsystem* Stunted = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
-	if (bSleep && (!Stunted || Stunted->Total(136) <= 0.f)) S.magicka = FMath::Min(S.maxMagicka, S.magicka + Focus * Hours);  // 136: Stunted Magicka
+	if (bSleep) S.health = FMath::Min(S.maxHealth, S.health + HealthPerHour(S) * Hours);
+	const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
+	if (bSleep && !(Mg && Mg->Total(kStunted) > 0.f)) S.magicka = FMath::Min(S.maxMagicka, S.magicka + MagickaPerHour(S) * Hours);
 	S.fatigue = S.maxFatigue;
-	Message = FString::Printf(TEXT("%d hour%s. Health %d/%d."), Hours, Hours > 1 ? TEXT("s pass") : TEXT(" passes"), int32(S.health), int32(S.maxHealth));
-	UE_LOG(LogAshServices, Display, TEXT("Rested: %s"), *Message);
-	if (bWoken)
-	{
-		Close();
-		if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(TEXT("Something has found you. You wake with a start."));
-		return;
-	}
-	Refresh();
-	// Levels earned are taken on waking.
-	if (bSleep) Ch->OpenLevelUp();
+	Message = FString::Printf(TEXT("%d hour%s"), Hours, Hours > 1 ? TEXT("s pass") : TEXT(" passes"));
+	UE_LOG(LogAshServices, Display, TEXT("%s: %s, health %d/%d"), bSleep ? TEXT("Slept") : TEXT("Waited"), *Message, int32(S.health), int32(S.maxHealth));
+	return bWoken;
 }
 
 bool UAshServicesSubsystem::WakeToCreature(int32& Hours)
@@ -811,19 +980,44 @@ bool UAshServicesSubsystem::WakeToCreature(int32& Hours)
 	return false;
 }
 
+// A slider for the hours and three buttons (the player's choice): until healed, rest, cancel.
 void UAshServicesSubsystem::ShowRest()
 {
 	const UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>();
 	UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
-	if (!Clock || !Cb) { Close(); return; }
+	UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
+	if (!Clock || !Cb || !Ch) { bResting = false; return; }
 	const ash::combat::Stats& S = Cb->PlayerStats();
-	TArray<FAshRow> Rows;
-	for (int32 H = 1; H <= 24; ++H)
-		Rows.Add({FString::Printf(TEXT("%d hour%s"), H, H > 1 ? TEXT("s") : TEXT("")), H > 12 ? 1 : 0, true, [this, H]() { Rest(H, false); }});
 	const bool bSleep = MaySleep();
-	if (bSleep) Rows.Add({TEXT("Until healed"), 0, true, [this]() { Rest(0, true); }});
-	Show(bSleep ? TEXT("Rest") : TEXT("Wait (you may not sleep here)"), FString::Printf(TEXT("Day %d, %02d:00     Health %d/%d     Magicka %d/%d"), Clock->GetDay(), int32(Clock->GetHour()),
-		int32(S.health), int32(S.maxHealth), int32(S.magicka), int32(S.maxMagicka)), {}, MoveTemp(Rows));
+	const int32 Need = bSleep ? HoursToRest() : 0, Now = int32(Clock->GetHour());
+	AshCount::FQuestion Box;
+	Box.Title = bSleep ? TEXT("Rest") : TEXT("Wait");
+	Box.Text = FString::Printf(TEXT("Day %d, %02d:00     Health %d/%d     Magicka %d/%d"), Clock->GetDay() + 1, Now, int32(S.health), int32(S.maxHealth), int32(S.magicka), int32(S.maxMagicka));
+	if (!bSleep)
+		Box.Text += FAshCellBuilder::UrlCell(GetGameInstance()->GetWorld()).IsEmpty()
+			? TEXT("\nYou may not sleep in the open in a settlement: find a bed. You can wait, but that heals nothing.")
+			: TEXT("\nYou may not sleep in this building, unless in a bed that is free. You can wait, but that heals nothing.");
+	if (Ch->CanLevelUp())
+		Box.Text += bSleep ? FString::Printf(TEXT("\nSleeping will bring you to level %d."), Ch->Pc().level + 1)
+			: FString::Printf(TEXT("\nYou are ready for level %d: it comes with sleep, not with waiting."), Ch->Pc().level + 1);
+	Box.Max = 24;
+	Box.Start = 8;
+	Box.Big = 6;
+	Box.Number = [](int32 N) { return FString::Printf(TEXT("%d hour%s"), N, N > 1 ? TEXT("s") : TEXT("")); };
+	Box.Detail = [Now, Need](int32 N)
+	{
+		return FString::Printf(TEXT("Until %02d:00%s."), (Now + N) % 24, Now + N >= 24 ? TEXT(" tomorrow") : TEXT(""))
+			+ (Need ? FString::Printf(TEXT("     Healed after %d hour%s."), Need, Need > 1 ? TEXT("s") : TEXT("")) : FString());
+	};
+	Box.Yes = bSleep ? TEXT("Rest") : TEXT("Wait");
+	Box.Third = bSleep ? TEXT("Until healed") : TEXT("");  // waiting heals nothing
+	Box.bThird = Need > 0;
+	const TWeakObjectPtr<UAshServicesSubsystem> Weak(this);
+	Box.OnThird = [Weak, Need]() { if (Weak.IsValid()) Weak->Sleep(Need); };
+	Box.Done = [Weak](int32 N) { if (Weak.IsValid()) Weak->Sleep(N); };
+	Box.Refused = [Weak]() { if (Weak.IsValid()) Weak->Close(); };
+	UE_LOG(LogAshServices, Display, TEXT("== %s | %s"), *Box.Title, *Box.Text.Replace(TEXT("\n"), TEXT(" | ")));
+	AshCount::Ask(GetGameInstance(), MoveTemp(Box));
 }
 
 // Ash.Service <persuade|barter|training|travel|rest>, Ash.Pick <row>, Ash.Done; Ash.Skill <index> <times> (practice).

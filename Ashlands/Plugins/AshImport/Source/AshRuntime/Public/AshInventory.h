@@ -53,6 +53,15 @@ public:
 	bool UseItem(const FString& Id);
 	// One (or all, up to twenty at a time) onto the ground at the player's feet.
 	void DropFromPlayer(const FString& Id, bool bAll);
+	void Drop(const FString& Id, int32 Count);
+	// The windows' way: a stack asks how many first (AshCount.h). Gold is taken whole.
+	void AskMove(bool bToPlayer, const FString& Id);
+	void AskDrop(const FString& Id);
+	// Worn, wielded or lit.
+	bool InUse(const FString& Id) const { return IsEquipped(Id) || (!Lit.IsEmpty() && Lit.Equals(Id, ESearchCase::IgnoreCase)); }
+	// How a weapon or piece of armour compares with what is used in its place. False if it is neither, or in use itself.
+	// Better is above zero when it is; Words say it in full.
+	bool Compare(const FString& Id, int32& Better, FString& Words) const;
 	bool Equip(const FString& Id);
 	void Unequip(const FString& Id);
 	bool IsEquipped(const FString& Id) const;
@@ -98,7 +107,7 @@ private:
 	const ash::esm::WorldDatabase* Db() const;
 	void Refresh();
 	void Refill(const UAshReferenceComponent* R);
-	void Move(bool bToPlayer, const FString& Id);
+	void Move(bool bToPlayer, const FString& Id, int32 Most = MAX_int32);
 	bool bPickpocket = false;
 	void Stolen(const FString& Id, int32 Count);  // report the theft
 

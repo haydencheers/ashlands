@@ -497,7 +497,8 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 	// A heavy pack drags: up to 30% slower at the limit.
 	const float Drag = 1.f - 0.3f * FMath::Clamp(Burden, 0.f, 1.f);
 	// Too heavy a load only stops you running (a remaster rule).
-	M->MaxWalkSpeed = (bRun && !bOverburdened ? RunSpeed * Sprint : WalkSpeed * Pace) * Drag;
+	const float Walk = WalkSpeed * Pace * AshOptions::WalkingPace();
+	M->MaxWalkSpeed = (bRun && !bOverburdened ? FMath::Max(Walk, RunSpeed * Sprint) : Walk) * Drag;
 	M->MaxWalkSpeedCrouched = CrouchSpeed * Pace;
 	M->JumpZVelocity = 450.f * Leap * Magic.Jump;
 	M->GravityScale = Magic.bSlowFall && M->Velocity.Z < 0.f ? 0.15f : 1.f;

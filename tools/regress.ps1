@@ -109,7 +109,8 @@ foreach ($N in $Order) {
     if ($Cases[$N].Known -and -not $Cases[$N].At) { Write-Host "$N is a known failure but has no known-at: (where it must fail)."; exit 1 }
 }
 $Wanted = @($Order | Where-Object {
-    (-not $Only -or $_ -match $Only -or $Cases[$_].File.BaseName -match $Only) -and (-not $Quick -or $Cases[$_].Tags -match '\bquick\b') })
+    (-not $Only -or $_ -match $Only -or $Cases[$_].File.BaseName -match $Only) -and (-not $Quick -or $Cases[$_].Tags -match '\bquick\b') -and
+    ($Window -or $Cases[$_].Tags -notmatch '\bwindow\b') })
 
 # Shares: the longest first by the last run's times, each to the share with least so far.
 $TimesFile = "$Out\case-times.txt"

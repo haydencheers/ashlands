@@ -23,7 +23,7 @@ wait here active_de_bedroll == 1 within 3
 face active_de_bedroll
 press E
 wait service == 1 within 3
-pick 1 hour
+do Ash.Count 1
 wait box == 1 within 10
 answer 0
 wait box == 1 within 5

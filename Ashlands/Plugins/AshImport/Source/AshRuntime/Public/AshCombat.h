@@ -78,6 +78,9 @@ public:
 	bool AnyoneFighting() const;
 	// Someone close by who would attack on sight, fighting yet or not.
 	bool EnemyNear() const;
+	// Where those are who fight the player or would (the compass).
+	TArray<FVector> Enemies(float Range) const;
+	FString HudFps() const;  // as shown, empty when it is not (tests)
 	// Magic's harm: to the player, to an actor (already resisted), and the hostile act itself.
 	void HurtPlayer(float Damage);
 	void DeliverSpellDamage(AActor* From, AActor* To, float Damage);
@@ -156,6 +159,11 @@ private:
 	TSharedPtr<class SWidget> HudWidget;
 	TWeakObjectPtr<UWorld> HudWorld;
 
+	float ComfortTime = 0.f;
+	void Comfort(float Seconds);      // slow healing and the basic spells, where the options ask for them
+	double FpsSince = 0.0;
+	int32 FpsFrames = 0;
+	float Fps = 0.f;
 	void EnsureHud();
 	void UpdateViewWeapon(float DeltaTime);
 	uint8 AttackFromMovement() const;

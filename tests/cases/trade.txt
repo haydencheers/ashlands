@@ -31,6 +31,8 @@ expect price left Iron Longsword == ceil($worth * (1 + 0.25 * $margin))
 let cost = price left Iron Longsword
 expect price left Iron Longsword >= $worth
 pick left Iron Longsword
+expect count <= 1
+do Ash.Count 1
 expect gold == 1000 + $get - $cost
 expect item iron longsword == 1
 do Ash.Done

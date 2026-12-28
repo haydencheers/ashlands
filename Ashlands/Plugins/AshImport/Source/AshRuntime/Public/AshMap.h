@@ -50,6 +50,7 @@ public:
 	virtual UWorld* GetTickableGameObjectWorld() const override;
 
 	bool IsOpen() const { return Window.IsValid(); }
+	TArray<FVector2f> EnemyDots() const;  // on the compass: degrees right of ahead, size (tests)
 	void Toggle();
 	void SetView(float Distance, float Yaw, float Pitch);  // of the open map (tests)
 	void ToggleLocal();  // of the open map: the surroundings from above, or the world

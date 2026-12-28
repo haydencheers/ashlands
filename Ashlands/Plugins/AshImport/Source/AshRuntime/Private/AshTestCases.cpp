@@ -9,6 +9,10 @@
 #include "AshCharacter.h"
 #include "AshCombat.h"
 #include "AshCombatComponent.h"
+#include "AshCount.h"
+#include "AshFade.h"
+#include "AshGamepad.h"
+#include "AshMap.h"
 #include "AshDialogue.h"
 #include "AshDoors.h"
 #include "AshInventory.h"
@@ -457,6 +461,28 @@ private:
 		if (Head == TEXT("box")) return N(Msg->IsMenuMode() ? 1 : 0);
 		if (Head == TEXT("told")) return N(Listener.Told(Rest) ? 1 : 0);
 		if (Head == TEXT("service")) return N(Sv->IsOpen() ? 1 : 0);
+		if (Head == TEXT("count")) return N(AshCount::Shown());  // "how many?": the number, 0 when closed
+		if (Head == TEXT("count-max")) return N(AshCount::Most());
+		if (Head == TEXT("dark")) return N(AshFade::Darkness());
+		if (Head == TEXT("scrolled")) return N(AshPad::Scrolled());
+		if (Head == TEXT("fps")) { const FString F = Cb->HudFps(); return Yes(F.IsEmpty() ? FString(TEXT("none")) : F); }
+		if (Head == TEXT("enemy-dots")) return N(Sub<UAshMapSubsystem>()->EnemyDots().Num());
+		if (Head == TEXT("enemy-dot") || Head == TEXT("enemy-off"))  // the largest: its size, its degrees off ahead
+		{
+			FVector2f Top(0.f, 0.f);
+			for (const FVector2f& Dot : Sub<UAshMapSubsystem>()->EnemyDots()) if (Dot.Y > Top.Y) Top = Dot;
+			return Top.Y > 0.f ? N(Head == TEXT("enemy-dot") ? Top.Y : FMath::Abs(Top.X)) : No(TEXT("no enemy on the compass"));
+		}
+		if (Head == TEXT("followed")) { const FString& F = Sub<UAshReferenceState>()->FollowedQuest; return Yes(F.IsEmpty() ? FString(TEXT("none")) : F); }
+		if (Head == TEXT("count-text")) return AshCount::IsOpen() ? Yes(AshCount::Text()) : No(TEXT("no such box is open"));
+		if (Head == TEXT("status")) return Sv->Widget() ? Yes(Sv->Widget()->GetStatus()) : No(TEXT("no list is open"));
+		if (Head == TEXT("note") || Head == TEXT("tip") || Head == TEXT("can-pick"))
+		{
+			const int32 I = Row(Rest);
+			if (I < 0) return No(TEXT("no row ") + Rest);
+			const FAshRow& Found = Sv->Widget()->GetRows()[I];
+			return Head == TEXT("can-pick") ? N(Found.bEnabled ? 1 : 0) : Yes(Head == TEXT("note") ? Found.Note : Found.Tip);
+		}
 		if (Head == TEXT("row") || Head == TEXT("price") || Head == TEXT("rows"))
 		{
 			if (!Sv->Widget()) return No(TEXT("no list is open"));
@@ -770,6 +796,8 @@ private:
 	void Next()
 	{
 		if (Held.IsValid()) { Key(Held, IE_Released); Held = FKey(); }
+		if (UAshDialogueSubsystem* D = Sub<UAshDialogueSubsystem>(); D && D->IsJournalOpen()) D->ToggleJournal();  // a new game leaves it open
+		AshOptions::ResetTest();  // after the last case too: other test runs share them
 		if (++At >= Cases.Num())
 		{
 			Report(TEXT("DONE"), FString::FromInt(Cases.Num()));

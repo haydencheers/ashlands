@@ -15,7 +15,9 @@ struct FAshRow
 	bool bEnabled = true;
 	TFunction<void()> Do;      // may rebuild or close the window
 	FString QuickKey;          // what a number key over this row binds (empty: nothing)
-	FString Tip;               // what hovering says
+	FString Tip;               // what hovering says; also shown along the bottom for the row in hand
+	FString Note;              // a word at the right end of the row
+	int32 Tone = 0;            // of the note: 1 good, -1 bad, 0 plain
 };
 
 class ASHRUNTIME_API SAshListWindow : public SCompoundWidget
@@ -33,7 +35,9 @@ public:
 	// The nth row as listed (tests); false if there is none or it is greyed out.
 	bool Pick(int32 Index);
 	const TArray<FAshRow>& GetRows() const { return Rows; }
+	FString GetStatus() const { return Status; }
 	virtual bool SupportsKeyboardFocus() const override { return true; }
+	virtual void Tick(const FGeometry& Geometry, const double Now, const float Delta) override;
 	virtual FReply OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key) override;
 	virtual FReply OnPreviewMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Mouse) override;
 	// Set to take the next key or mouse button pressed (rebinding); cleared once it has.
@@ -44,7 +48,10 @@ private:
 	FOnBind OnBind;
 	TArray<TPair<TWeakPtr<SWidget>, FString>> Bindable;
 	TArray<TWeakPtr<SWidget>> Buttons;  // one for each row
-	TSharedPtr<STextBlock> TitleText, StatusText, Heading[2];
+	TSharedPtr<STextBlock> TitleText, StatusText, Heading[2], DetailText;
+	int32 DetailRow = INDEX_NONE;
+	bool bDetail = false;
 	TSharedPtr<SScrollBox> Column[2];
 	TArray<FAshRow> Rows;
+	FString Status;
 };

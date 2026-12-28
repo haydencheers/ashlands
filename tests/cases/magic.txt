@@ -47,6 +47,7 @@ expect magicka <= $before - 13 * (1.25 - 0.5 * 0.05) + 0.6
 case: too-little-magicka
 tags: quick
 cell: Seyda Neen, Fargoth's House
+do Ash.Option SlowHealing 0
 do Ash.Learn hearth heal
 do Ash.Hurt player 49
 until magicka < 12 do Ash.Cast hearth heal every 1.5 within 20

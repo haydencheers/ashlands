@@ -21,11 +21,11 @@ namespace
 const FLinearColor PanelColour(0.04f, 0.03f, 0.02f, 0.85f);
 const FLinearColor BorderText(0.87f, 0.78f, 0.6f, 1.f);  // parchment gold
 
-TSharedRef<SWidget> Panel(TSharedRef<SWidget> Content)
+TSharedRef<SWidget> Panel(TSharedRef<SWidget> Content, float Alpha = PanelColour.A)
 {
 	return SNew(SBorder)
 		.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-		.BorderBackgroundColor(PanelColour)
+		.BorderBackgroundColor(PanelColour.CopyWithNewOpacity(Alpha))
 		.Padding(FMargin(18.f, 12.f))
 		[Content];
 }
@@ -147,7 +147,7 @@ void UAshMessageSubsystem::OpenNextModal()
 			[
 				Panel(SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 12)[Text(P.Text)]
-					+ SVerticalBox::Slot().AutoHeight()[Buttons])
+					+ SVerticalBox::Slot().AutoHeight()[Buttons], 0.98f)
 			]
 		];
 	Modal = M;

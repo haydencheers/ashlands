@@ -1100,10 +1100,15 @@ void UAshSaveSubsystem::FillOptions()
 	Row(1, FString::Printf(TEXT("Brightness: %.1f"), AshOptions::Brightness()), []() { AshOptions::NextBrightness(); });
 	const float Hard = AshOptions::Difficulty();
 	Row(1, FString::Printf(TEXT("Difficulty: %s"), Hard < 0.6f ? TEXT("very easy") : Hard < 0.9f ? TEXT("easy") : Hard < 1.2f ? TEXT("normal") : Hard < 1.7f ? TEXT("hard") : TEXT("very hard")), []() { AshOptions::NextDifficulty(); });
+	Row(0, FString::Printf(TEXT("Walking speed: %d%%"), FMath::RoundToInt(AshOptions::WalkingPace() * 100)), []() { AshOptions::NextWalkingPace(); });
+	Row(1, FString::Printf(TEXT("Health comes back slowly: %s"), AshOptions::SlowHealing() ? TEXT("yes") : TEXT("no")), []() { AshOptions::ToggleSlowHealing(); });
+	Row(1, FString::Printf(TEXT("Enemies on the compass: %s"), AshOptions::CompassEnemies() ? TEXT("on") : TEXT("off")), []() { AshOptions::ToggleCompassEnemies(); });
+	Row(1, FString::Printf(TEXT("Basic healing and fire spell: %s"), AshOptions::StarterSpells() ? TEXT("given") : TEXT("not given")), []() { AshOptions::ToggleStarterSpells(); });
+	Row(1, FString::Printf(TEXT("Frames per second: %s"), AshOptions::ShowFps() ? TEXT("shown") : TEXT("hidden")), []() { AshOptions::ToggleShowFps(); });
 	Rows.Add({TEXT("Key bindings..."), 0, true, [this]() { bBindingKeys = true; FillOptions(); }});
 	Row(0, TEXT("Controls..."), [this]() { if (UAshGamepadSubsystem* G = GetGameInstance()->GetSubsystem<UAshGamepadSubsystem>()) G->ToggleGuide(); });
 	Rows.Add({TEXT("Back"), 1, true, [this]() { CloseOptions(); }});
-	Options->Set(TEXT("Options"), TEXT("Click an option to change it. Escape to go back."), {TEXT("Controls and sound"), TEXT("Game")}, MoveTemp(Rows));
+	Options->Set(TEXT("Options"), AshPad::Active() ? TEXT("A changes an option. B goes back.") : TEXT("Click an option to change it. Escape to go back."), {TEXT("Controls and sound"), TEXT("Game")}, MoveTemp(Rows));
 }
 
 static FAutoConsoleCommandWithWorld GAshTitleCmd(TEXT("Ash.Title"), TEXT("Ash.Title: show the title screen"),

@@ -40,5 +40,20 @@ ASHRUNTIME_API void NextBrightness();
 ASHRUNTIME_API void ToggleFullScreen();
 ASHRUNTIME_API void NextDifficulty();
 
+// Comfort (docs/defects.md 9, 14, 15, 26, 59).
+ASHRUNTIME_API bool ShowFps();
+ASHRUNTIME_API bool SlowHealing();       // health comes back slowly outside a fight
+ASHRUNTIME_API float WalkingPace();      // a factor on the walk, 1 as built
+ASHRUNTIME_API bool StarterSpells();     // one basic healing and one basic fire spell for the player
+ASHRUNTIME_API bool CompassEnemies();
+ASHRUNTIME_API void ToggleShowFps();
+ASHRUNTIME_API void ToggleSlowHealing();
+ASHRUNTIME_API void NextWalkingPace();
+ASHRUNTIME_API void ToggleStarterSpells();
+ASHRUNTIME_API void ToggleCompassEnemies();
+
+ASHRUNTIME_API void Set(const FString& Name, float Value);  // by its name in the settings file (tests)
+ASHRUNTIME_API void ResetTest();  // a test run's own options, back to the defaults
+
 ASHRUNTIME_API void Apply();  // volume (the others are read where they are used)
 }

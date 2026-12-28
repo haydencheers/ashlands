@@ -61,8 +61,8 @@ wait here active_de_bedroll == 1 within 3
 face active_de_bedroll
 press E
 wait service == 1 within 3
-pick 8 hours
-expect hours >= $h + 8
+do Ash.Count 8
+wait hours >= $h + 8 within 5
 expect hours <= $h + 8.2
 expect health >= min(50, 5 + 8 * 0.1 * $end) - 1
 expect health <= min(50, 5 + 8 * 0.1 * $end) + 1
@@ -75,12 +75,13 @@ expect menu == 0
 case: waiting-heals-nothing
 tags: quick
 cell: Seyda Neen, Fargoth's House
+do Ash.Option SlowHealing 0
 do Ash.Hurt player 45
 let h = hours
 do Ash.Service rest
 expect service == 1
-pick 8 hours
-expect hours >= $h + 8
+do Ash.Count 8
+wait hours >= $h + 8 within 5
 expect hours <= $h + 8.2
 expect health <= 5.3
 expect health > 0

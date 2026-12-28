@@ -61,7 +61,7 @@ void SAshInventoryWindow::Construct(const FArguments& InArgs)
 	};
 	TSharedRef<SHorizontalBox> Panes = SNew(SHorizontalBox);
 	if (bContainer) Panes->AddSlot().FillWidth(1.f).Padding(0, 0, 16, 0)[Pane(InArgs._ContainerName, ContainerBox)];
-	Panes->AddSlot().FillWidth(1.f)[Pane(TEXT("Inventory   (R or Y drops the row, 1-9 makes it a quick key)"), PlayerBox)];
+	Panes->AddSlot().FillWidth(1.f)[Pane(AshPad::Active() ? TEXT("Inventory") : TEXT("Inventory   (R drops the row, 1-9 makes it a quick key)"), PlayerBox)];
 
 	TSharedRef<SHorizontalBox> Buttons = SNew(SHorizontalBox)
 		+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[SAssignNew(Footer, STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 13)).ColorAndOpacity(InvText)];
@@ -167,13 +167,6 @@ FReply SAshInventoryWindow::OnKeyDown(const FGeometry& Geometry, const FKeyEvent
 	if (Key.GetKey() == EKeys::Gamepad_LeftShoulder && OnDispose.IsBound()) { const FSimpleDelegate Do = OnDispose; Do.Execute(); return FReply::Handled(); }
 	if (Key.GetKey() == EKeys::E && bContainer) { OnTakeAll.ExecuteIfBound(); return FReply::Handled(); }
 	return SCompoundWidget::OnKeyDown(Geometry, Key);
-}
-
-void SAshBookWindow::Tick(const FGeometry& Geometry, const double Now, const float Delta)
-{
-	SCompoundWidget::Tick(Geometry, Now, Delta);
-	if (const float Stick = float(AshPad::RightStick().Y); Stick != 0.f && Page.IsValid())
-		Page->SetScrollOffset(FMath::Clamp(Page->GetScrollOffset() - Stick * 600.f * Delta, 0.f, Page->GetScrollOffsetOfEnd()));
 }
 
 FString SAshBookWindow::PlainText(const FString& Markup)

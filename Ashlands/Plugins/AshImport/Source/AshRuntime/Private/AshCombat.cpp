@@ -71,6 +71,7 @@ public:
 	int32 Bounty = 0;
 	FString Ready, Effects, Stealth;  // what is in hand, what magic is on one, whether one is seen
 	bool bCrosshair = true;      // not while a menu is open
+	FString Fps;                 // empty: not wanted
 
 	// The crosshair, and under it an arc that empties from both ends as the enemy loses health.
 	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& G, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 Layer,
@@ -150,6 +151,11 @@ public:
 			[
 				SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 11)).ColorAndOpacity(FLinearColor(0.9f, 0.85f, 0.75f))
 				.Justification(ETextJustify::Right).ShadowOffset(FVector2D(1, 1)).Text_Lambda([this]() { return FText::FromString(Ready); })
+			]
+			+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(FMargin(0, 10.f, 14.f, 0))
+			[
+				SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 11)).ColorAndOpacity(FLinearColor(0.85f, 0.9f, 0.7f))
+				.ShadowOffset(FVector2D(1, 1)).Text_Lambda([this]() { return FText::FromString(Fps); })
 			]
 			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(FMargin(24.f, 24.f, 0, 0))
 			[
@@ -1086,6 +1092,11 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 	ash::combat::Stats& S = PlayerStats();
 	if (!bPlayerDead)
 		S.fatigue = FMath::Min(S.maxFatigue, S.fatigue + ash::combat::fatigueRegenPerSecond(S) * DeltaTime);
+	if ((ComfortTime += DeltaTime) >= 0.25f)
+	{
+		Comfort(ComfortTime);
+		ComfortTime = 0.f;
+	}
 	if (bWindingUp) WindUp += DeltaTime;
 	if (SwingTime >= 0.f)
 	{
@@ -1128,6 +1139,16 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 		Hud->Fatigue = S.maxFatigue > 0.f ? FMath::Clamp(S.fatigue / S.maxFatigue, 0.f, 1.f) : 0.f;
 		Hud->Flash = HitFlash;
 		Hud->Bounty = Bounty;
+		// Frames counted over half a second of the real clock.
+		const double Now = FPlatformTime::Seconds();
+		++FpsFrames;
+		if (Now - FpsSince >= 0.5)
+		{
+			Fps = float(FpsFrames / (Now - FpsSince));
+			FpsSince = Now;
+			FpsFrames = 0;
+			Hud->Fps = AshOptions::ShowFps() ? FString::Printf(TEXT("%d FPS"), FMath::RoundToInt(Fps)) : FString();
+		}
 		// What the crosshair rests on shows its health while it is fighting or hurt.
 		const UAshScriptSubsystem* Menus = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 		Hud->bCrosshair = !bPlayerDead && !(Menus && Menus->IsMenuMode());
@@ -1189,6 +1210,46 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 		}
 		else Hud->Enemy = -1.f;
 	}
+}
+
+void UAshCombatSubsystem::Comfort(float Seconds)
+{
+	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	if (bPlayerDead || !Sc || Sc->IsMenuMode()) return;
+	// Health comes back by itself, ten minutes from nothing to full, but not in a fight (I).
+	ash::combat::Stats& S = PlayerStats();
+	if (S.health > 0.f && S.health < S.maxHealth && AshOptions::SlowHealing() && !AnyoneFighting())
+		S.health = FMath::Min(S.maxHealth, S.health + S.maxHealth * Seconds / 600.f);
+	// The basic healing and fire spells the data starts some characters with, once there is a magic menu to find them in.
+	if (AshOptions::StarterSpells())
+	{
+		UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
+		const UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
+		const ash::esm::WorldDatabase* D = Sc->World();
+		if (Mg && Ch && D && Ch->Controls.bMagicMenu)
+			for (const TCHAR* Id : {TEXT("hearth heal"), TEXT("fire bite")})
+				if (!Mg->Knows(Id) && D->findSpell(TCHAR_TO_UTF8(Id))) Mg->Learn(Id);
+	}
+}
+
+FString UAshCombatSubsystem::HudFps() const { return Hud.IsValid() ? Hud->Fps : FString(); }
+
+TArray<FVector> UAshCombatSubsystem::Enemies(float Range) const
+{
+	TArray<FVector> Out;
+	const UWorld* W = GetGameInstance()->GetWorld();
+	const APawn* P = ThePlayer(W);
+	if (!P) return Out;
+	for (UAshCombatComponent* C : UAshCombatComponent::All(W))
+	{
+		if (C->IsDead() || !C->GetOwner()) continue;
+		const UAshReferenceComponent* R = RefOf(C->GetOwner());
+		const float Dist = float(FVector::Dist(P->GetActorLocation(), C->GetOwner()->GetActorLocation()));
+		if (Dist > Range || (R && R->IsDisabled())) continue;
+		// One further off counts if it would attack once it noticed.
+		if ((C->IsFighting() && C->GetTarget() == P) || WouldAttackPlayer(C->GetStats(), FMath::Min(Dist, C->SightRange))) Out.Add(C->GetOwner()->GetActorLocation());
+	}
+	return Out;
 }
 
 FString UAshCombatSubsystem::Describe()

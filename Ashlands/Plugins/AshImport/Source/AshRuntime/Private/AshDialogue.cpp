@@ -829,7 +829,7 @@ void UAshDialogueSubsystem::ToggleJournal()
 		}));
 	JournalWindow = Jw;
 	GEngine->GameViewport->AddViewportWidgetContent(Jw, 71);
-	AshPad::Menu(Jw, 71);
+	AshPad::Menu(Jw, 71, TEXT("D-pad: move    A: follow a quest    LB / RB: other page    Right stick: scroll    B: close"));
 	if (PC)
 	{
 		PC->SetShowMouseCursor(true);

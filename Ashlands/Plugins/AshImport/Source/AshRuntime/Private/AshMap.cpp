@@ -5,6 +5,7 @@
 #include "AshCombat.h"
 #include "AshCombatComponent.h"
 #include "AshMagic.h"
+#include "AshOptions.h"
 #include "AshGamepad.h"
 #include "AshCharacter.h"
 #include "AshDialogue.h"
@@ -29,6 +30,7 @@
 #include "Misc/Paths.h"
 #include "UObject/UObjectIterator.h"
 #include "Rendering/DrawElements.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
 #include "Styling/CoreStyle.h"
 #include "TextureResource.h"
 #include "Widgets/SLeafWidget.h"
@@ -100,6 +102,8 @@ public:
 	float Heading = 0.f;
 	TArray<FMark> Marks;
 	TArray<float> Sensed;  // bearings of what a Detect spell finds
+	struct FEnemy { float Bearing = 0.f, Size = 0.f; };
+	TArray<FEnemy> Enemies;
 	bool bQuest = false;
 	FString Objective;  // the marked quest and what to do
 	FMark Quest;
@@ -129,6 +133,14 @@ public:
 		{
 			const float Off = FMath::FindDeltaAngleDegrees(Heading, Bearing);
 			if (FMath::Abs(Off) < kSpan) DrawBox(Out, Layer + 3, G, {X(Bearing), Y - 4}, {6, 6}, FLinearColor(0.35f, 0.7f, 1.f), PI / 4);
+		}
+		static const FSlateRoundedBoxBrush Dot{FLinearColor::White};
+		for (const FEnemy& E : Enemies)
+		{
+			if (!Seen(E.Bearing)) continue;
+			for (const float Rim : {2.f, 0.f})
+				FSlateDrawElement::MakeBox(Out, Layer + (Rim > 0.f ? 2 : 3), G.ToPaintGeometry(FVector2f(E.Size + Rim), FSlateLayoutTransform(FVector2f(FVector2D(X(E.Bearing), Y) - (E.Size + Rim) * 0.5))),
+					&Dot, ESlateDrawEffect::None, Rim > 0.f ? FLinearColor(0, 0, 0, 0.8f) : FLinearColor(0.9f, 0.05f, 0.03f));
 		}
 		for (const FMark& M : Marks)
 		{
@@ -198,7 +210,7 @@ public:
 	virtual FReply OnKeyDown(const FGeometry&, const FKeyEvent& Key) override
 	{
 		if (Key.GetKey() == EKeys::Escape || Key.GetKey() == EKeys::N || Key.GetKey() == EKeys::Gamepad_FaceButton_Right) OnClose.ExecuteIfBound();
-		else if (Key.GetKey() == EKeys::L || Key.GetKey() == EKeys::Gamepad_FaceButton_Left) bLocal = !bLocal;
+		else if (Key.GetKey() == EKeys::L || Key.GetKey() == EKeys::E) bLocal = !bLocal;  // X arrives as E
 		return FReply::Handled();
 	}
 	virtual FReply OnMouseWheel(const FGeometry&, const FPointerEvent& E) override
@@ -575,6 +587,15 @@ void UAshMapSubsystem::Tick(float DeltaTime)
 			const FVector To = A->GetActorLocation() - Me->GetActorLocation();
 			Compass->Sensed.Add(float(FRotator::ClampAxis(FMath::RadiansToDegrees(FMath::Atan2(To.X, -To.Y)))));
 		}
+	// Enemies: a dot that grows from 40 m off to 4 m.
+	Compass->Enemies.Reset();
+	if (const UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>(); Cb && bShow && Me && AshOptions::CompassEnemies())
+		for (const FVector& At : Cb->Enemies(4000.f))
+		{
+			const FVector To = At - Me->GetActorLocation();
+			Compass->Enemies.Add({float(FRotator::ClampAxis(FMath::RadiansToDegrees(FMath::Atan2(To.X, -To.Y)))),
+				float(FMath::GetMappedRangeValueClamped(FVector2D(400.0, 4000.0), FVector2D(16.0, 5.0), To.Size()))});
+		}
 	Compass->bQuest = bShow && Current.bValid;
 	Compass->Objective = Compass->bQuest ? Current.Objective : FString();
 	if (Compass->bQuest)
@@ -585,6 +606,14 @@ void UAshMapSubsystem::Tick(float DeltaTime)
 		Compass->Quest = {float(FRotator::ClampAxis(FMath::RadiansToDegrees(FMath::Atan2(To.X, To.Y)))), float(To.Size()), Current.Label};
 	}
 	Compass->Invalidate(EInvalidateWidgetReason::Paint);
+}
+
+TArray<FVector2f> UAshMapSubsystem::EnemyDots() const
+{
+	TArray<FVector2f> Out;
+	if (Compass.IsValid())
+		for (const SAshCompass::FEnemy& E : Compass->Enemies) Out.Add({FMath::FindDeltaAngleDegrees(Compass->Heading, E.Bearing), E.Size});
+	return Out;
 }
 
 void UAshMapSubsystem::Toggle()
@@ -624,7 +653,7 @@ void UAshMapSubsystem::Toggle()
 	Window->bLocal = !bOutside;  // indoors the surroundings are the useful view
 	Window->OnClose = FSimpleDelegate::CreateUObject(this, &UAshMapSubsystem::Close);
 	GEngine->GameViewport->AddViewportWidgetContent(Window.ToSharedRef(), 75);
-	AshPad::Menu(Window.ToSharedRef(), 75);
+	AshPad::Menu(Window.ToSharedRef(), 75, TEXT("Left stick: move    Right stick: turn    LT / RT: zoom    X: surroundings or world    B: close"));
 	PC->SetShowMouseCursor(true);
 	FInputModeUIOnly Mode;
 	Mode.SetWidgetToFocus(Window);

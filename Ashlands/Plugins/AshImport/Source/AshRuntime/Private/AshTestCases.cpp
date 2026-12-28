@@ -538,6 +538,13 @@ private:
 				if (It->GetWorld() == World() && It->IsRegistered() && !It->IsDisabled() && It->BaseId.ToString().Equals(Rest, ESearchCase::IgnoreCase)) ++Found;
 			return N(Found);
 		}
+		if (Head == TEXT("more-enemies")) return N(AshOptions::MoreEnemies());
+		if (Head == TEXT("option-row"))  // the row of the options the highlight is on
+		{
+			const SAshListWindow* L = Sub<UAshSaveSubsystem>()->OptionsWindow();
+			if (!L) return No(TEXT("the options are not open"));
+			return Yes(L->GetRows().IsValidIndex(L->Marked()) ? L->GetRows()[L->Marked()].Label : FString(TEXT("none")));
+		}
 		if (Head == TEXT("added")) return N(Sub<UAshLivelySubsystem>()->Here().Num());        // by plugins, alive or dead
 		if (Head == TEXT("added-kept")) return N(Sub<UAshLivelySubsystem>()->Kept());         // what the game remembers of them
 		if (Head == TEXT("added-who"))  // the nearest one's key

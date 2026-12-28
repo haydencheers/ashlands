@@ -137,6 +137,8 @@ void UAshLivelySubsystem::ReadFrom(const FString& Folder)
 	bLoaded = false;
 	Reset();
 	Load();
+	UAshReferenceState& S = *GetGameInstance()->GetSubsystem<UAshReferenceState>();
+	for (auto It = S.Rolls.CreateIterator(); It; ++It) if (AshLively::IsKey(It.Key())) It.RemoveCurrent();  // what other plugins came up with
 }
 
 void UAshLivelySubsystem::Reset()
@@ -442,7 +444,7 @@ void UAshLivelySubsystem::LogState()
 	}
 }
 
-// Ash.Lively: who has been added. Ash.Lively kill: the player strikes the nearest down. Ash.Lively near: stand 8 m from the nearest.
+// Ash.Lively: who has been added. Ash.Lively kill: the player strikes the nearest down. Ash.Lively near: stand 5 m from the nearest, looking at it.
 // Ash.Lively from [folder]: plugins of this folder alone (tests).
 static FAutoConsoleCommandWithWorldAndArgs GAshLivelyCmd(TEXT("Ash.Lively"), TEXT("Ash.Lively [kill | near | from <folder>]: the beings of plugins"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
@@ -458,7 +460,12 @@ static FAutoConsoleCommandWithWorldAndArgs GAshLivelyCmd(TEXT("Ash.Lively"), TEX
 			UAshCombatComponent* C = R->GetOwner()->FindComponentByClass<UAshCombatComponent>();
 			if (!P || !C || C->IsDead()) continue;
 			if (What == TEXT("kill")) UAshCombatSubsystem::Get(W)->DeliverHit(P, R->GetOwner(), 9999.f, 0.f, false, nullptr);
-			else if (What == TEXT("near")) P->SetActorLocation(R->GetOwner()->GetActorLocation() + FVector(800, 0, 250), false, nullptr, ETeleportType::TeleportPhysics);
+			else if (What == TEXT("near"))
+			{
+				const FVector At = R->GetOwner()->GetActorLocation(), From = At + FVector(500, 0, 200);
+				P->SetActorLocation(From, false, nullptr, ETeleportType::TeleportPhysics);
+				if (AController* C2 = P->GetController()) C2->SetControlRotation((At - P->GetPawnViewLocation()).Rotation());
+			}
 			return;
 		}
 	}));

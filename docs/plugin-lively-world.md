@@ -1,6 +1,6 @@
-# The lively world plugin: handoff and specification (draft 1, 28 December 2026)
+# The lively world plugin: handoff and specification (draft 2, 28 December 2026)
 
-For the session that builds it. Status: nothing here is built. What is marked **decided** comes from the owner; the rest
+Status: stages 1 and 2 are built (enemies in the wilds of the Bitter Coast); townspeople are not. What is marked **decided** comes from the owner; the rest
 is a proposal, to be improved by whoever builds it. What only the owner can settle is at the end.
 
 ## What the owner asked for
@@ -30,7 +30,8 @@ is a proposal, to be improved by whoever builds it. What only the owner can sett
 Why not an `.esp`: the game does not load mods from a list yet, an `.esp` places one thing at a time instead of by rule,
 and it could not follow time, weather or a limit on numbers.
 
-## Proposed format
+## Format
+The `enemies` part is what the game reads today. `townspeople` is a proposal: the game says it leaves them out.
 ```json
 {
   "format": 1,
@@ -43,7 +44,7 @@ and it could not follow time, weather or a limit on numbers.
       "list": "<levelled creature list id>",
       "perCell": [0, 2], "group": [1, 3],
       "hours": [20, 6], "weather": ["any"],
-      "clear": { "doors": 40, "towns": 80, "people": 25, "player": 60 },
+      "clear": { "doors": 40, "towns": 80, "people": 25, "player": 60, "quests": 50 },
       "returnsAfterDays": 3 }
   ],
   "townspeople": [
@@ -61,37 +62,43 @@ Distances are in metres, hours from 0 to 24 (a range may pass midnight), ranges 
 
 | Field | Meaning |
 |---|---|
-| `list` | A levelled list of the game, rolled for the player's level, so strength fits. Or `creatures`: ids with shares |
-| `perCell`, `group` | How many groups an outdoor cell may get, and how many in one |
-| `clear` | Distance kept from doors, towns, placed people and creatures, and the player when they appear |
-| `returnsAfterDays` | When a killed group may come back; three days, as for the game's own |
+| `list` | A levelled list of the game, rolled for the player's level, so strength fits. Its own chance of nobody is not used: `perCell` has said already how many come. Or `creatures`: ids, or `[id, share]` |
+| `perCell`, `group` | How many groups a wild cell gets for each share, and how many in one; at most 8 each. "Some" is one share, "many" two |
+| `clear` | Metres kept from doors, towns (cells with a name), placed people, creatures and creature lists, the player as they appear, and quest places. Many wild cells hold 5 to 20 lists, so a wide `people` leaves no room |
+| `returnsAfterDays` | Days after the last death in a group when another group takes its place; three, as for the game's own |
 | `looks` | Which races, heads, hair and clothes may be mixed. Only ids of the player's own game |
 | `names`, `says` | Written by us. Never quoted from the game |
 | `does` | `wander` first; later `work`, `sit`, `travel` |
 
 An unknown field, region or id skips that entry and says so in the log; the rest still loads.
 
+**Where:** `Data Files/Ashlands/Plugins/<id>/plugin.json`; the one that comes with the game is in `Ashlands/Content/Ashlands/Plugins/`. `-AshPlugins=<folder>` adds
+another folder, whose plugins come first. Check a plugin with `livelycheck <Data Files> <plugin.json> [quest-targets.json]`: it says what is
+wrong and how many it would add, beside what the game has there.
+
 ## How they behave
-- **Where they stand:** the game's own path points (`Source/AshFormats/include/ash/nav/PathGrid.h`), and for enemies free
-  ground near them: not in water, on steep ground, inside anything solid, or in sight of the player.
+- **Where they stand:** on open ground found from the land itself, and on path points where a cell has any. (Draft 1 used path points alone, but of the wild
+  cells around Seyda Neen hardly one has any.) Not in water, steeper than about 25 degrees, under or in anything solid, or in sight of the player.
 - **The same place, the same people:** what is rolled is remembered in the save, not rolled anew at each visit.
 - **Townspeople** can be greeted and answer with a line of ours. They sell nothing, teach nothing, know no topics, are not
   members of a faction that matters, and carry nothing worth stealing. Attacking one is a crime like any other.
 - **Enemies** give the usual loot and skill. More of them means more gold and faster levelling: measure it, and say so.
-- **A limit** on how many are awake at once, on top of the game's own. Nearest first.
+- **A limit** of 24 added beings awake at once (`ash.LivelyMost`), nearest first.
 
 ## Quests and scripts
-- Every added being is marked as added (a flag on its reference and a prefix such as `lively:` in its own id).
-- Script functions that count or look for people by id (`GetDeadCount`, `GetDistance` and the like) work by the original's
-  ids. Counting an added creature that uses the same id would change quests that count kills: added deaths must not count.
-- Nothing is added indoors, in the first villages before character creation is done, or near a list of quest places
-  (start from `docs/quest-targets.md`).
+- Every added being is marked by its reference key, `lively:<plugin>:<x>,<y>#<number>#<creature>` (`UAshReferenceComponent::IsAdded`).
+- They are not in the list scripts search by id, so no script can name, move, count or measure to one.
+- Their deaths are not added to the count behind `GetDeadCount`, the dialogue conditions and our quest targets.
+- Creatures with a script of their own are never added, nor essential ones. That leaves out all diseased and blighted animals of the lists.
+- Nothing is added indoors, before character creation is done, or within 50 m of an outdoor place that `quest-targets.json` points at.
+- They do not follow through doors, as the game's own enemies do.
 
 ## Saves
-- An added being is saved like any other changed or placed thing, with the plugin's id.
+- What a cell came up with is kept beside the rolls of the game's own levelled lists (`Rolls`), and wounds, deaths and bodies by reference key, like anyone's.
+  The save format did not have to change.
 - Plugin switched off or gone: its beings are left out on loading, without an error, and nothing of theirs stays behind.
   Things the player took from them stay with the player.
-- Plugin switched on in an old save: beings appear in places not visited lately.
+- Plugin switched on in an old save: beings appear in the cells around, out of sight and 60 m off. Which places were visited lately is not known.
 - An older save without any of this must load as before.
 
 ## Where to look in the code
@@ -121,8 +128,8 @@ Each new `.cpp` there needs a small wrapper `Ashlands/Plugins/AshImport/Source/A
 - Never commit `Ashlands/Config/DefaultEngine.ini` or `.claude/`. Never push. Work on a branch; do not merge to `main` without the owner or the main session.
 
 ## Stages
-1. **Format and rules.** Reading `plugin.json`, choosing places from path points, with tests without Unreal. No game change.
-2. **Enemies in one region**, the wilds around Seyda Neen, with the option, the saves and the quest safeguards. Measure frame times and
+1. **Done.** **Format and rules.** Reading `plugin.json`, choosing places from path points, with tests without Unreal. No game change.
+2. **Built, for the owner to play.** **Enemies in one region**, the wilds around Seyda Neen, with the option, the saves and the quest safeguards. Measure frame times and
    how much more gold and skill an hour of play gives. The owner plays it before it goes further.
 3. **Enemies everywhere**, tuned by region.
 4. **Townspeople in one town**, Balmora, then the others.

@@ -12,6 +12,7 @@ Build the game first, then:
 .\tools\regress.ps1 -Sweeps  # also the sweeps over all the data
 .\tools\regress.ps1 -Only trade   # just what matches, by case, scenario or file name
 .\tools\regress.ps1 -Window  # with a window and sound, in real time, to compare
+.\tools\regress.ps1 -Extra "-AshLively=2"   # more arguments for the game: here every case with many added enemies
 ```
 
 The exit code is 0 only when everything that ran passed. A case with no result, a crash, an error in the log and a game
@@ -46,6 +47,7 @@ pace: real                      # only for what waits on voices, which cannot be
 | `go <cell>`, `travelled` | Moves to a place; waits for a door, journey or load to end. |
 
 Queries are listed in `FRunner::Query`: `item`, `gold`, `journal`, `health <id>`, `price <row>`, `bounty`, `lock`,
+`added`, `added-kept`, `added-who`, `added-there <key>` (enemies added by plugins: awake, remembered, the nearest, and whether one is there; the id `added` is the nearest), `script-finds <id>`, `more-enemies`, `option-row`,
 `door-open`, `cell`, `hours`, `step` (the last footstep's sound), `height` and `tilt` (of a thing as drawn), `count` ("how many?"), `note <row>`, `status`, `dark`, `markers`, `marker <id>`, `quest-finished <id>` and so on. A query that has no answer fails.
 
 **Rules for a case.** The expected value comes from the game's data, `spec/` or `docs/decisions.md`, with the source in a
@@ -72,6 +74,7 @@ G: format test. C: game case. S: scenario. **Gap** marks the most valuable thing
 | Travel, rest, time | C `time.txt`, `comfort.txt` | Guild guides, boats, being woken, weather | |
 | Movement | S `arkngthand-ramp` | **Gap:** walking, jumping, falling, swimming, stairs | Feel |
 | The world itself | C `world.txt`, `signs-swing`; G `nif_*` | Moving banners, other water and weather | How it looks and sounds |
+| Added enemies | G `lively_*`; C `lively.txt` with the plugins in `tests/plugins` | A long walk, a real old save | How many feels right |
 | People about their day | nothing | **Gap:** wandering, paths, following | Whether it looks alive |
 | Interface | C `comfort.txt` (controller in lists, "how many?", the compass) | Windows driven by mouse, game pad | Layout, legibility |
 | Expansions | G on the data | Tribunal and Bloodmoon in play | |

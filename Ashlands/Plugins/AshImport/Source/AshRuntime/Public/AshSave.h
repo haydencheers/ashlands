@@ -38,6 +38,7 @@ public:
 	// The title screen (shown once at a plain start) and the options window.
 	void OpenTitle();
 	void OpenOptions(bool bFromTitle);
+	class SAshListWindow* OptionsWindow() const { return Options.Get(); }  // tests
 	bool IsTitleOpen() const { return Title.IsValid() || Options.IsValid(); }
 	void OpenLoadMenu();
 	void OpenSaveMenu();

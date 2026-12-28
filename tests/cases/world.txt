@@ -26,13 +26,14 @@ let life = health
 pause 1
 expect health < $life - 5
 
-# The bubbling mud near Zainsipilu: steps in it are heard, and not as steps on dry ground.
+# The bubbling mud near Zainsipilu: steps in it are heard, and not as steps on dry ground. Off the middle, where a peg stands.
 case: mud-is-heard
 tags: quick
 cell: outdoors
 wait box == 1 within 20
 answer 0
-place -28080 -52519 850
+place -28180 -52669 850
+pause 0.5
 wait on-ground == 1 within 20
-keep W for 0.6
+keep W for 0.8
 expect step ~ in mud

@@ -1,0 +1,330 @@
+# The Thieves Guild, by who gives the work, each quest done as a player does it. Expected entries are the dialogue results and scripts
+# in Morrowind.esm (`questcheck brief "TG_*"`). Stolen things are given by the test: only the taking of them is left out.
+
+# 1. Habasi in Balmora: a diamond, the manor key, brandy, the overdue artifacts, Bragor, the master of security.
+case: thieves-1-habasi
+cell: Balmora, South Wall Cornerclub
+GUILD Thieves Guild|1
+T habasi
+A diamond
+J TG_Diamonds 10
+B
+R Player->AddItem ingred_diamond_01 1
+T habasi
+A diamond
+choose 1
+J TG_Diamonds 100
+A Nerano Manor
+J TG_ManorKey 10
+B
+R Player->AddItem key_neranomanor 1
+T habasi
+A Nerano Manor
+choose 1
+J TG_ManorKey 100
+A Dwemer artifacts
+J TG_OverduePayments 10
+B
+R Player->AddItem misc_dwrv_artifact60 1
+R Player->AddItem misc_dwrv_goblet00 1
+R Player->AddItem misc_dwrv_bowl00 1
+T habasi
+A Dwemer artifacts
+choose 1
+J TG_OverduePayments 100
+A jobs
+J TG_VintageBrandy 5
+A Vintage Brandy
+J TG_VintageBrandy 10
+B
+R Player->AddItem p_vintagecomberrybrandy1 1
+T habasi
+A Vintage Brandy
+choose 1
+J TG_VintageBrandy 100
+A New-Shoes Bragor
+J TG_BrotherBragor 10
+B
+R Player->AddItem misc_dwrv_artifact50 1
+go Pelagiad, Fort Pelagiad
+T shadbak gra-burbug
+A New-Shoes Bragor
+choose 4
+choose 1
+J TG_BrotherBragor 50
+B
+go Balmora, South Wall Cornerclub
+T habasi
+A New-Shoes Bragor
+J TG_BrotherBragor 100
+A jobs
+J TG_BalmoraDefenses 5
+A South Wall
+J TG_BalmoraDefenses 10
+B
+go Balmora, Hecerinde's House
+T hecerinde
+A South Wall
+J TG_BalmoraDefenses 50
+B
+go Balmora, South Wall Cornerclub
+T habasi
+A South Wall
+J TG_BalmoraDefenses 100
+
+# 2. Aengoth in Ald'ruhn.
+case: thieves-2-aengoth
+cell: Ald-ruhn, The Rat In The Pot
+GUILD Thieves Guild|4
+T aengoth
+A Anareren's Devil Tanto
+J TG_LootAldruhnMG 10
+B
+R Player->AddItem devil_tanto_tgamg 1
+T aengoth
+A Anareren's Devil Tanto
+choose 4
+choose 1
+J TG_LootAldruhnMG 100
+A Withershins
+J TG_Withershins 10
+B
+R Player->AddItem bookskill_restoration1 1
+T aengoth
+A Withershins
+choose 1
+J TG_Withershins 100
+A scrap metal
+J TG_AldruhnDefenses 10
+B
+R Player->AddItem ingred_scrap_metal_01 4
+T aengoth
+A scrap metal
+choose 1
+J TG_AldruhnDefenses 100
+A Boethiah's Pillow Book
+J TG_BadGandosa 10
+B
+R Player->AddItem bk_boethiahpillowbook 1
+T aengoth
+A Boethiah's Pillow Book
+choose 1
+J TG_BadGandosa 100
+A Redoran Master Helm
+J TG_MasterHelm 10
+B
+R Player->AddItem redoran_master_helm 1
+T aengoth
+A Redoran Master Helm
+choose 1
+J TG_MasterHelm 100
+A Darts of Judgement
+J TG_DartsJudgement 10
+B
+R Player->AddItem dart_uniq_judgement 4
+T aengoth
+A Darts of Judgement
+choose 1
+J TG_DartsJudgement 100
+
+# 3. Big Helende in Sadrith Mora.
+case: thieves-3-helende
+cell: Sadrith Mora, Dirty Muriel's Cornerclub
+GUILD Thieves Guild|4
+T big helende
+A potion recipe
+J TG_CookbookAlchemy 10
+B
+R Player->AddItem bk_dispelrecipe_tgca 1
+go Sadrith Mora, Wolverine Hall: Mage's Guild
+T tusamircil
+A potion recipe
+choose 1
+J TG_CookbookAlchemy 50
+B
+go Sadrith Mora, Dirty Muriel's Cornerclub
+T big helende
+A potion recipe
+J TG_CookbookAlchemy 100
+A Redoran Cooking Secrets
+J TG_RedoranCookbook 10
+B
+R Player->AddItem bk_redorancookingsecrets 1
+go Sadrith Mora, Fara's Hole in the Wall
+T fara
+A Redoran Cooking Secrets
+choose 1
+J TG_RedoranCookbook 50
+B
+go Sadrith Mora, Dirty Muriel's Cornerclub
+T big helende
+A Redoran Cooking Secrets
+J TG_RedoranCookbook 100
+A Grandmaster's Retort
+J TG_GrandmasterRetort 10
+B
+R Player->AddItem apparatus_g_retort_01 1
+T big helende
+A Grandmaster's Retort
+choose 1
+J TG_GrandmasterRetort 100
+A hire a wizard
+J TG_SadrithMoraDefenses 10
+B
+go Sadrith Mora, Wolverine Hall: Mage's Guild
+T arielle phiencel
+A hire a wizard
+J TG_SadrithMoraDefenses 50
+B
+R Player->AddItem ingred_raw_ebony_01 4
+T arielle phiencel
+A hire a wizard
+choose 1
+J TG_SadrithMoraDefenses 70
+B
+go Sadrith Mora, Dirty Muriel's Cornerclub
+T big helende
+A hire a wizard
+J TG_SadrithMoraDefenses 100
+A Felen Maryon's staff
+choose 1
+J TG_EbonyStaff 20
+B
+R Player->AddItem "ebony staff caper" 1
+T big helende
+A Felen Maryon's staff
+J TG_EbonyStaff 20
+
+# 4. Jim Stacey in Vivec: the war with the Camonna Tong.
+case: thieves-4-stacey
+cell: Vivec, Simine Fralinie: Bookseller
+GUILD Thieves Guild|8
+T stacey
+A Nads Tharen
+J TG_BrotherThief 10
+B
+R Player->AddItem key_tgbt 1
+T stacey
+A Nads Tharen
+choose 1
+J TG_BrotherThief 100
+A help us fight
+J TG_EnemyParley 10
+B
+go Ald-ruhn, Guild of Fighters
+T persius mercius
+D persius mercius
+A help us fight
+J TG_EnemyParley 50
+choose 2
+J TG_EnemyParley 60
+choose 1
+J TG_EnemyParley 70
+B
+go Vivec, Simine Fralinie: Bookseller
+T stacey
+A help us fight
+J TG_EnemyParley 100
+A Bitter Cup
+J TG_BitterBribe 10
+B
+R Player->AddItem artifact_bittercup_01 1
+go Balmora, Guild of Fighters
+T eydis fire-eye
+A Bitter Cup
+choose 1
+J TG_BitterBribe 50
+B
+go Vivec, Simine Fralinie: Bookseller
+T stacey
+A Bitter Cup
+J TG_BitterBribe 100
+A Hrundi's woman
+J TG_Hostage 10
+B
+go Sadrith Mora, Fara's Hole in the Wall
+T falena hlaren
+D falena hlaren
+A Hrundi's woman
+J TG_Hostage 60
+B
+go Sadrith Mora, Wolverine Hall: Fighter's Guild
+T hrundi
+A join our cause
+J TG_Hostage 70
+B
+go Vivec, Simine Fralinie: Bookseller
+T stacey
+A Hrundi's woman
+J TG_Hostage 100
+A Ienith
+J TG_KillIenith 10
+B
+go Dren Plantation, Dren's Villa
+R Player->SetHealth 9000
+do Ash.Hurt navil ienith 1
+# his brother comes when he is struck
+wait here ranes ienith == 1 within 5
+K navil ienith
+K ranes ienith
+go Vivec, Simine Fralinie: Bookseller
+T stacey
+A Ienith
+J TG_KillIenith 100
+B
+X TG_KillHardHeart | stacey | Vivec, Simine Fralinie: Bookseller | Sjoring Hard-Heart | 10 | sjoring hard-heart | Vivec, Guild of Fighters | 100
+expect item skeleton_key == 1
+
+# 5. Jim Stacey again: the Bal Molagmer, who steal from the unjust and give to the poor.
+case: thieves-5-bal-molagmer
+cell: Vivec, Simine Fralinie: Bookseller
+GUILD Thieves Guild|4
+T stacey
+A Bal Molagmer
+J TG_SS_Generosity1 1
+expect item common_glove_l_balmolagmer == 1
+B
+do Ash.UseItem common_glove_l_balmolagmer
+do Ash.UseItem common_glove_r_balmolagmer
+pause 1
+T stacey
+A Hlervu Locket
+J TG_SS_Generosity1 10
+B
+R Player->AddItem exquisite_amulet_hlervu1 1
+go outdoors by -7301 53000 2379
+T braynas hlervu
+A Hlervu Locket
+choose 3
+choose 2
+J TG_SS_Generosity1 55
+B
+go Vivec, Simine Fralinie: Bookseller
+T stacey
+A Hlervu Locket
+J TG_SS_Generosity1 100
+A corruption
+J TG_SS_Yngling 10
+B
+R Player->AddItem bk_ynglingledger 1
+T stacey
+A corruption
+choose 1
+J TG_SS_Yngling 100
+A forged land deed
+J TG_SS_Generosity2 10
+B
+R Player->AddItem bk_indreledeed 1
+go outdoors by -12181 -71480 98
+T indrele rathryon
+A forged land deed
+choose 3
+choose 1
+J TG_SS_Generosity2 50
+B
+go Vivec, Simine Fralinie: Bookseller
+T stacey
+A forged land deed
+J TG_SS_Generosity2 100
+A Enamor
+J TG_SS_Enamor 10

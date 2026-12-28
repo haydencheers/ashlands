@@ -1,0 +1,401 @@
+# The Mages Guild, by who gives the work, each quest done as a player does it. Expected entries are the dialogue results and scripts in
+# Morrowind.esm (`questcheck brief "MG_*"`). Things are given by the test where only the finding of them is left out.
+
+# 1. Ajira in Balmora: mushrooms, the fake soul gem, flowers, her stolen reports, and two old treasures.
+case: mages-1-ajira
+cell: Balmora, Guild of Mages
+GUILD Mages Guild|0
+T ajira
+A mushrooms
+J MG_BCShrooms 10
+B
+R Player->AddItem "ingred_bc_hypha_facia" 1
+R Player->AddItem "ingred_coprinus_01" 1
+R Player->AddItem "ingred_russula_01" 1
+R Player->AddItem "ingred_bc_bungler's_bane" 1
+T ajira
+A mushrooms
+choose 1
+J MG_BCShrooms 100
+expect item ingred_russula_01 == 0
+A fake soul gem
+J MG_Sabotage 10
+expect item misc_fakesoulgem == 1
+B
+do Ash.Open de_p_desk_01_galbedir
+R @de_p_desk_01_galbedir: AddItem "misc_fakesoulgem" 1
+R Player->RemoveItem "misc_fakesoulgem" 1
+expect item misc_fakesoulgem == 0
+do Ash.Inventory
+pause 1
+T ajira
+A fake soul gem
+J MG_Sabotage 100
+A flowers
+J MG_Flowers 10
+B
+R Player->AddItem "ingred_gold_kanet_01" 1
+R Player->AddItem "ingred_stoneflower_petals_01" 1
+R Player->AddItem "ingred_willow_anther_01" 1
+R Player->AddItem "ingred_heather_01" 1
+T ajira
+A flowers
+choose 1
+J MG_Flowers 100
+B
+GUILD Mages Guild|6
+T ajira
+A stolen reports
+J MG_StolenReport 10
+B
+R Player->AddItem bk_ajira1 1
+R Player->AddItem bk_ajira2 1
+T ajira
+A stolen reports
+choose 1
+J MG_StolenReport 100
+A Staff of Magnus
+J MG_StaffMagnus 10
+R Player->AddItem staff_magnus_unique 1
+ask staff of magnus
+J MG_StaffMagnus 100
+A Warlock's Ring
+J MG_WarlocksRing 10
+R Player->AddItem ring_warlock_unique 1
+ask warlock's ring
+J MG_WarlocksRing 100
+
+# 2. Ranis: joining up, Manwe's dues, the Argonian's training, the scholar's notes, the healer of Maar Gan, the spy.
+case: mages-2-ranis
+cell: Balmora, Guild of Mages
+GUILD Mages Guild|2
+T ranis athrys
+A Guild Dues
+J MG_PayDues 10
+B
+go Punabi
+T manwe
+D manwe
+A Guild Dues
+choose 1
+J MG_PayDues 50
+B
+go Balmora, Guild of Mages
+R Player->AddItem Gold_001 3000
+T ranis athrys
+A Guild Dues
+choose 1
+J MG_PayDues 100
+A join us
+J MG_JoinUs 10
+B
+go Sulipund
+T llarar bereloth
+D llarar bereloth
+A join us
+J MG_JoinUs 30
+B
+go Balmora, Guild of Mages
+T ranis athrys
+A join us
+J MG_JoinUs 100
+B
+T ranis athrys
+A unsanctioned training
+J MG_StopCompetition 10
+B
+go Balmora, South Wall Cornerclub
+T onlyhestandsthere
+D onlyhestandsthere
+A unsanctioned training
+choose 2
+J MG_StopCompetition 50
+B
+go Balmora, Guild of Mages
+T ranis athrys
+A unsanctioned training
+choose 1
+J MG_StopCompetition 100
+A Itermerel's notes
+J MG_EscortScholar2 10
+B
+go Balmora, Eight Plates
+T itermerel
+A travel together
+choose 1
+J MG_EscortScholar2 50
+B
+# he has not arrived before he has set out (D125)
+pause 2
+J MG_EscortScholar2 50
+go Pelagiad, Halfway Tavern
+wait journal MG_EscortScholar2 == 70 within 20
+T itermerel
+A Itermerel's notes
+J MG_EscortScholar2 80
+expect item bk_itermerelsnotes == 1
+B
+go Balmora, Guild of Mages
+T ranis athrys
+A Itermerel's notes
+choose 1
+J MG_EscortScholar2 100
+A necromancy
+J MG_KillNecro2 10
+B
+go Maar Gan, Tashpi Ashibael's Hut
+T tashpi ashibael
+A necromancy
+J MG_KillNecro2 40
+choose 3
+choose 1
+J MG_KillNecro2 50
+B
+go Balmora, Guild of Mages
+T ranis athrys
+A necromancy
+choose 1
+J MG_KillNecro2 100
+A Telvanni spy
+J MG_SpyCatch 10
+B
+go Vivec, Guild of Mages
+T trebonius artorius
+A credentials
+J MG_SpyCatch 80
+expect item bk_tiramgadarscredentials == 1
+B
+go Balmora, Guild of Mages
+T ranis athrys
+A Telvanni spy
+J MG_SpyCatch 100
+
+# 3. Edwinna in Ald'ruhn: the books, the hut in Maar Gan, the tube, the expedition, two sets of plans.
+case: mages-3-edwinna
+cell: Ald-ruhn, Guild of Mages
+GUILD Mages Guild|4
+T edwinna elbert
+A Chronicles of Nchuleft
+choose 1
+J MG_NchuleftBook 10
+B
+R Player->AddItem bk_chroniclesnchuleft 1
+T edwinna elbert
+A Chronicles of Nchuleft
+choose 3
+J MG_NchuleftBook 100
+A Detect Creatures Potion
+J MG_Potion 10
+B
+go Sadrith Mora, Wolverine Hall: Mage's Guild
+T skinkintreesshade
+A Detect Creatures Potion
+J MG_Potion 50
+expect item p_detect_creatures_s == 1
+B
+go Ald-ruhn, Guild of Mages
+T edwinna elbert
+A Detect Creatures Potion
+choose 1
+J MG_Potion 100
+A Chimarvamidium
+choose 3
+J MG_StealBook 10
+B
+R Player->AddItem "bookskill_heavy armor3" 1
+T edwinna elbert
+A Chimarvamidium
+choose 1
+J MG_StealBook 100
+A Huleen's hut
+choose 1
+J MG_Apprentice 10
+B
+go Maar Gan, Huleen's Hut
+K scamp_mg_apprentice
+do Ash.Talk listien bierles
+wait journal MG_Apprentice == 40 within 5
+B
+go Ald-ruhn, Guild of Mages
+T edwinna elbert
+A Huleen's hut
+J MG_Apprentice 100
+A Chimarvamidium
+J MG_ReturnBook 10
+expect item bookskill_heavy armor3 == 1
+B
+go Vivec, Guild of Mages
+T sirilonwe
+A Chimarvamidium
+choose 1
+J MG_ReturnBook 30
+B
+go Ald-ruhn, Guild of Mages
+T edwinna elbert
+A Chimarvamidium
+J MG_ReturnBook 100
+A Dwemer Tube
+choose 3
+J MG_Science 10
+B
+R Player->AddItem misc_dwrv_artifact60 1
+T edwinna elbert
+A Dwemer Tube
+choose 1
+J MG_Science 100
+A excavation report
+J MG_Excavation 10
+B
+go Nchuleftingth, Upper Levels
+T senilias cadiusus
+A excavation report
+J MG_Excavation 20
+A Anes Vendu
+J MG_Excavation 30
+B
+go Nchuleftingth, Lower Levels
+do Ash.Face bk_hanginggardenswasten 100
+press E
+wait journal MG_Excavation == 40 within 5
+R Player->AddItem bk_seniliasreport 1
+go Nchuleftingth, Upper Levels
+T senilias cadiusus
+A excavation report
+J MG_Excavation 50
+B
+go Ald-ruhn, Guild of Mages
+T edwinna elbert
+A excavation report
+choose 1
+J MG_Excavation 100
+A blueprints
+J MG_Mzuleft 10
+B
+R Player->AddItem misc_dwrv_artifact10 1
+T edwinna elbert
+A blueprints
+choose 1
+J MG_Mzuleft 100
+A Bethamez
+J MG_Bethamez 10
+B
+R Player->AddItem misc_dwrv_artifact20 1
+T edwinna elbert
+A Bethamez
+choose 1
+J MG_Bethamez 100
+
+# 4. Skink in Sadrith Mora: the scholar to her ship, the rare book, the Wise Woman, the necromancer, a soul, the papers.
+case: mages-4-skink
+cell: Sadrith Mora, Wolverine Hall: Mage's Guild
+GUILD Mages Guild|7
+R Journal MG_Potion 100
+T skinkintreesshade
+A Tenyeminwe
+J MG_EscortScholar1 10
+B
+go Sadrith Mora, Dirty Muriel's Cornerclub
+T tenyeminwe
+A travel together
+choose 1
+J MG_EscortScholar1 30
+B
+go outdoors by 142130 39300 300
+wait journal MG_EscortScholar1 == 70 within 40
+T tenyeminwe
+A travel together
+J MG_EscortScholar1 80
+B
+go Sadrith Mora, Wolverine Hall: Mage's Guild
+T skinkintreesshade
+A Tenyeminwe
+J MG_EscortScholar1 100
+A Vampires of Vvardenfell
+J MG_VampVol2 10
+B
+R Player->AddItem bk_vampiresofvvardenfell2 1
+T skinkintreesshade
+A Vampires of Vvardenfell
+choose 1
+J MG_VampVol2 100
+A arrange a meeting
+J MG_WiseWoman 10
+B
+go Ahemmusa Camp, Wise Woman's Yurt
+T sinnammu mirpal
+A arrange a meeting
+J MG_WiseWoman 30
+B
+go Favel Ancestral Tomb
+T minabibi assardarainat
+A arrange a meeting
+J MG_WiseWoman 40
+B
+K ancestor_mg_wisewoman
+T minabibi assardarainat
+A arrange a meeting
+J MG_WiseWoman 70
+B
+go Ahemmusa Camp, Wise Woman's Yurt
+T sinnammu mirpal
+A arrange a meeting
+choose 1
+J MG_WiseWoman 80
+B
+go Sadrith Mora, Wolverine Hall: Mage's Guild
+expect here minabibi assardarainat == 1
+T skinkintreesshade
+A arrange a meeting
+J MG_WiseWoman 100
+B
+X MG_KillNecro1 | skinkintreesshade | Sadrith Mora, Wolverine Hall: Mage's Guild | necromancy | 10 | telura ulver | Shal | 100
+T skinkintreesshade
+A ash ghoul
+J MG_SoulGem2 10
+B
+R Player->AddSoulGem "ash_ghoul" "misc_soulgem_grand"
+pause 2
+T skinkintreesshade
+A ash ghoul
+choose 1
+J MG_SoulGem2 100
+A Galur Rithari's papers
+J MG_VampireCure 10
+B
+R Player->AddItem "bk_galur_rithari's_papers" 1
+T skinkintreesshade
+A Galur Rithari's papers
+choose 1
+J MG_VampireCure 100
+
+# 5. Trebonius: the Emperor's letter, or the duel for the guild.
+case: mages-5-the-letter
+cell: Sadrith Mora, Wolverine Hall: Mage's Guild
+GUILD Mages Guild|8
+R Journal MG_VampireCure 100
+T skinkintreesshade
+A duties
+J MG_Guildmaster 20
+expect item bk_ocato_recommendation == 1
+B
+go Vivec, Guild of Mages
+T trebonius artorius
+choose 1
+expect rank Mages Guild == 9
+
+case: mages-6-the-duel
+cell: Vivec, Guild of Mages
+GUILD Mages Guild|8
+R Journal MG_Guildmaster 10
+T trebonius artorius
+A Arch-Mage
+choose 1
+J MG_Guildmaster 50
+B
+go Vivec, Arena Pit
+R Player->SetHealth 9000
+wait here trebonius artorius == 1 within 10
+wait fighting trebonius artorius == 1 within 20
+R @trebonius artorius: SetHealth 0
+wait journal MG_Guildmaster == 100 within 10
+expect rank Mages Guild == 9

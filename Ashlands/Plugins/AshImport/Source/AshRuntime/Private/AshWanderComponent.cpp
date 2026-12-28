@@ -6,6 +6,7 @@
 #include "AshScripts.h"
 
 #include "AshActors.h"
+#include "AshCells.h"
 #include "AshReference.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
@@ -182,7 +183,7 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		case EState::Idle:
 			// Orders given for a number of hours run out; following somewhere ends on arrival.
 			if ((Package == EPackage::Follow || Package == EPackage::Wander) && PackageTime > 0.f && (PackageTime -= DeltaTime) <= 0.f) bPackageDone = true;
-			if (Package == EPackage::Follow && !FollowEnd.IsZero() && FVector::Dist2D(FollowEnd, GetOwner()->GetActorLocation()) < 250.f) bPackageDone = true;
+			if (Package == EPackage::Follow && !FollowEnd.IsZero() && (FollowCell.IsEmpty() || FAshCellBuilder::InteriorName(GetWorld()).Equals(FollowCell, ESearchCase::IgnoreCase)) && FVector::Dist2D(FollowEnd, GetOwner()->GetActorLocation()) < 250.f) bPackageDone = true;
 			if (Package != EPackage::Wander)
 			{
 				if (PackageStep()) return;
@@ -341,9 +342,10 @@ void UAshWanderComponent::AiEscort(AActor* Who, const FVector& InDest)
 	Other = Who;
 }
 
-void UAshWanderComponent::AiFollow(AActor* Who, float DurationSeconds, const FVector& End)
+void UAshWanderComponent::AiFollow(AActor* Who, float DurationSeconds, const FVector& End, const FString& EndCell)
 {
 	FollowEnd = End;
+	FollowCell = EndCell;
 	SetComponentTickEnabled(true);
 	Package = EPackage::Follow;
 	Other = Who;

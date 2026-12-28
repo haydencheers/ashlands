@@ -735,6 +735,8 @@ static void AshResumeOrder(UWorld* World, AActor* A, const ash::esm::BaseObject&
 		else if (P.package == 'F') Order = FString::Printf(TEXT("F %d %s %s"), int32(P.packageHours), *To, *Whom);
 		else Order = TEXT("E ") + To + TEXT(" ") + Whom;
 	}
+	FString EndCell;  // "F ... player@Pelagiad, Halfway Tavern"
+	if (FString Rest; Order.Split(TEXT("@"), &Rest, &EndCell)) Order = Rest;
 	TArray<FString> Parts;
 	Order.ParseIntoArrayWS(Parts);
 	if (Parts.Num() < 2) return;
@@ -751,7 +753,7 @@ static void AshResumeOrder(UWorld* World, AActor* A, const ash::esm::BaseObject&
 	else if (Parts[0] == TEXT("F"))
 	{
 		AActor* Whom = Named(5);
-		W->AiFollow(Whom, At(1) * 120.f, FVector(At(2), At(3), At(4)));
+		W->AiFollow(Whom, At(1) * 120.f, FVector(At(2), At(3), At(4)), EndCell);
 		// A cell's people appear one by one: the one followed may come after the follower.
 		if (!Whom && Parts.Num() > 5) W->Leader = FName(*FString::Join(TArray<FString>(Parts.GetData() + 5, Parts.Num() - 5), TEXT(" ")).ToLower());
 	}

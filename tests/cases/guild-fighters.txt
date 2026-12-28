@@ -1,0 +1,745 @@
+# The Fighters Guild, by who gives the work, each quest done as a player does it. Expected entries are the dialogue results and scripts
+# in Morrowind.esm (`questcheck brief "FG_*"`). Whoever is to be killed is found where they live.
+
+# 1. Eydis in Balmora: rats, egg poachers, the Telvanni agents, the code book.
+case: fighters-1-eydis
+cell: Balmora, Guild of Fighters
+run PCJoinFaction "Fighters Guild"
+do Ash.Talk eydis fire-eye
+wait speaker == eydis fire-eye within 5
+run AddTopic "orders"
+ask orders
+run AddTopic "cave rat"
+ask cave rat
+expect journal FG_RatHunt == 10
+do Ash.Goodbye
+go Balmora, Drarayne Thelas' House
+do Ash.Talk drarayne thelas
+wait speaker == drarayne thelas within 5
+run AddTopic "cave rat"
+ask cave rat
+expect journal FG_RatHunt == 50
+expect item key_drarayne_thelas == 1
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @rat_cave_fgrh: SetHealth 0
+wait dead rat_cave_fgrh == 1 within 5
+go Balmora, Drarayne Thelas' Storage
+run Player->SetHealth 9000
+run @rat_cave_fgrh: SetHealth 0
+wait dead rat_cave_fgrh == 1 within 5
+run @rat_cave_fgrh: Disable
+run @rat_cave_fgrh: SetHealth 0
+wait deaths rat_cave_fgrh == 3 within 5
+go Balmora, Drarayne Thelas' House
+do Ash.Talk drarayne thelas
+wait speaker == drarayne thelas within 5
+run AddTopic "cave rat"
+ask cave rat
+expect journal FG_RatHunt == 100
+do Ash.Goodbye
+go Balmora, Guild of Fighters
+do Ash.Talk eydis fire-eye
+wait speaker == eydis fire-eye within 5
+run AddTopic "cave rat"
+ask cave rat
+expect journal FG_RatHunt == 105
+run AddTopic "orders"
+ask orders
+run AddTopic "egg poachers"
+ask egg poachers
+expect journal FG_Egg_Poachers == 1
+run AddTopic "Shulk Egg Mine"
+ask shulk egg mine
+expect journal FG_Egg_Poachers == 10
+do Ash.Goodbye
+go Shulk Egg Mine, Queen's Lair
+run Player->SetHealth 9000
+run @sevilo othan: SetHealth 0
+wait dead sevilo othan == 1 within 5
+run Player->SetHealth 9000
+run @daynila valas: SetHealth 0
+wait dead daynila valas == 1 within 5
+go Balmora, Guild of Fighters
+do Ash.Talk eydis fire-eye
+wait speaker == eydis fire-eye within 5
+run AddTopic "egg poachers"
+ask egg poachers
+expect journal FG_Egg_Poachers == 100
+run AddTopic "Telvanni agents"
+ask telvanni agents
+expect journal FG_Telvanni_agents == 1
+do Ash.Goodbye
+go Ashanammu
+run Player->SetHealth 9000
+run @alynu aralen: SetHealth 0
+wait dead alynu aralen == 1 within 5
+run Player->SetHealth 9000
+run @fothyna herothran: SetHealth 0
+wait dead fothyna herothran == 1 within 5
+run Player->SetHealth 9000
+run @sathasa nerothren: SetHealth 0
+wait dead sathasa nerothren == 1 within 5
+go outdoors by -21660 16680 2124
+do Ash.Slay alveleg
+wait deaths alveleg == 1 within 5
+go Balmora, Guild of Fighters
+do Ash.Talk eydis fire-eye
+wait speaker == eydis fire-eye within 5
+run AddTopic "Telvanni agents"
+ask telvanni agents
+expect journal FG_Telvanni_agents == 100
+run AddTopic "code book"
+ask code book
+expect journal FG_Sottilde == 10
+do Ash.Goodbye
+go Balmora, South Wall Cornerclub
+do Ash.Talk sottilde
+wait speaker == sottilde within 5
+run @sottilde: SetDisposition 100
+run AddTopic "code book"
+ask code book
+expect journal FG_Sottilde == 50
+expect item bk_sottildescodebook == 1
+do Ash.Goodbye
+go Balmora, Guild of Fighters
+do Ash.Talk eydis fire-eye
+wait speaker == eydis fire-eye within 5
+run AddTopic "code book"
+ask code book
+choose 1
+expect journal FG_Sottilde == 100
+
+# 2. Eydis: the debt, the Orc, the gang, the Hunger, Alof's farm.
+case: fighters-2-eydis
+cell: Balmora, Guild of Fighters
+run PCJoinFaction "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run Journal FG_Sottilde 100
+do Ash.Talk eydis fire-eye
+wait speaker == eydis fire-eye within 5
+run AddTopic "debt money"
+ask debt money
+expect journal FG_DeseleDebt == 10
+do Ash.Goodbye
+go Suran, Desele's House of Earthly Delights
+run ModDisposition 0
+do Ash.Talk helviane desele
+wait speaker == helviane desele within 5
+run @helviane desele: SetDisposition 100
+run AddTopic "debt money"
+ask debt money
+expect journal FG_DeseleDebt == 70
+do Ash.Goodbye
+go Balmora, Guild of Fighters
+run Player->AddItem Gold_001 1000
+do Ash.Talk eydis fire-eye
+wait speaker == eydis fire-eye within 5
+run AddTopic "debt money"
+ask debt money
+choose 1
+expect journal FG_DeseleDebt == 100
+do Ash.Goodbye
+# FG_OrcBounty
+go Balmora, Guild of Fighters
+do Ash.Talk eydis fire-eye
+wait speaker == eydis fire-eye within 5
+run AddTopic "Dura gra-Bol"
+ask dura gra-bol
+expect journal FG_OrcBounty == 10
+do Ash.Goodbye
+go Balmora, Dura gra-Bol's House
+run Player->SetHealth 9000
+run @dura gra-bol: SetHealth 0
+wait dead dura gra-bol == 1 within 5
+go Balmora, Guild of Fighters
+do Ash.Talk eydis fire-eye
+wait speaker == eydis fire-eye within 5
+ask dura gra-bol
+expect journal FG_OrcBounty == 100
+do Ash.Goodbye
+do Ash.Talk eydis fire-eye
+wait speaker == eydis fire-eye within 5
+run AddTopic "Orcs at a Daedric ruin"
+ask orcs at a daedric ruin
+expect journal FG_AlofsFarm == 10
+do Ash.Goodbye
+go Alof's Farmhouse
+do Ash.Talk alof the easterner
+wait speaker == alof the easterner within 5
+run AddTopic "Orcs at a Daedric ruin"
+ask orcs at a daedric ruin
+expect journal FG_AlofsFarm == 30
+do Ash.Goodbye
+go Ashunartes, Shrine
+run Player->SetHealth 9000
+run @burub gra-bamog: SetHealth 0
+wait dead burub gra-bamog == 1 within 5
+go Alof's Farmhouse
+do Ash.Talk alof the easterner
+wait speaker == alof the easterner within 5
+run AddTopic "Orcs at a Daedric ruin"
+ask orcs at a daedric ruin
+expect journal FG_AlofsFarm == 50
+do Ash.Goodbye
+go Balmora, Guild of Fighters
+do Ash.Talk eydis fire-eye
+wait speaker == eydis fire-eye within 5
+run AddTopic "Orcs at a Daedric ruin"
+ask orcs at a daedric ruin
+expect journal FG_AlofsFarm == 100
+do Ash.Goodbye
+# FG_VerethiGang
+go Balmora, Guild of Fighters
+do Ash.Talk eydis fire-eye
+wait speaker == eydis fire-eye within 5
+run AddTopic "Verethi Gang"
+ask verethi gang
+expect journal FG_VerethiGang == 10
+do Ash.Goodbye
+go Mannammu
+run Player->SetHealth 9000
+run @dovres verethi: SetHealth 0
+wait dead dovres verethi == 1 within 5
+go Balmora, Guild of Fighters
+do Ash.Talk eydis fire-eye
+wait speaker == eydis fire-eye within 5
+ask verethi gang
+expect journal FG_VerethiGang == 100
+do Ash.Goodbye
+# FG_HungerLoose
+go Balmora, Guild of Fighters
+do Ash.Talk eydis fire-eye
+wait speaker == eydis fire-eye within 5
+run AddTopic "Sarano Tomb"
+ask sarano tomb
+expect journal FG_HungerLoose == 10
+do Ash.Goodbye
+go Sarano Ancestral Tomb
+run Player->SetHealth 9000
+run @hunger_fghl: SetHealth 0
+wait dead hunger_fghl == 1 within 5
+go Balmora, Guild of Fighters
+do Ash.Talk eydis fire-eye
+wait speaker == eydis fire-eye within 5
+ask sarano tomb
+expect journal FG_HungerLoose == 100
+do Ash.Goodbye
+
+# 3. Percius in Ald'ruhn: the necromancer of Vas, Beneran, Suran's bandits, flin for Elith-Pal, and the guild cleared.
+case: fighters-3-percius
+cell: Ald-ruhn, Guild of Fighters
+run PCJoinFaction "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+do Ash.Talk persius mercius
+wait speaker == persius mercius within 5
+run AddTopic "Vas"
+ask vas
+expect journal FG_Vas == 10
+do Ash.Goodbye
+go outdoors by 7718 186504 590
+do Ash.Talk ulyne henim
+wait speaker == ulyne henim within 5
+run AddTopic "fight together"
+ask fight together
+expect journal FG_Vas == 50
+do Ash.Goodbye
+go Vas, Tower
+do Ash.Slay daris adram
+wait deaths daris adram == 1 within 5
+wait journal FG_Vas >= 70 within 20
+do Ash.Talk ulyne henim
+wait speaker == ulyne henim within 5
+wait journal FG_Vas >= 80 within 5
+do Ash.Goodbye
+go Ald-ruhn, Guild of Fighters
+do Ash.Talk persius mercius
+wait speaker == persius mercius within 5
+run AddTopic "Vas"
+ask vas
+expect journal FG_Vas == 100
+do Ash.Goodbye
+# FG_BeneranBounty
+go Ald-ruhn, Guild of Fighters
+do Ash.Talk persius mercius
+wait speaker == persius mercius within 5
+run AddTopic "Nerer Beneran"
+ask nerer beneran
+expect journal FG_BeneranBounty == 10
+do Ash.Goodbye
+go Sargon
+run Player->SetHealth 9000
+run @nerer beneran: SetHealth 0
+wait dead nerer beneran == 1 within 5
+go Ald-ruhn, Guild of Fighters
+do Ash.Talk persius mercius
+wait speaker == persius mercius within 5
+ask nerer beneran
+expect journal FG_BeneranBounty == 100
+do Ash.Goodbye
+do Ash.Talk persius mercius
+wait speaker == persius mercius within 5
+run AddTopic "bandits in Suran"
+ask bandits in suran
+expect journal FG_SuranBandits == 10
+do Ash.Goodbye
+go Suran, Oran Manor
+do Ash.Talk avon oran
+wait speaker == avon oran within 5
+run AddTopic "bandits in Suran"
+ask bandits in suran
+expect journal FG_SuranBandits == 30
+do Ash.Goodbye
+go Saturan
+run Player->SetHealth 9000
+run @daldur sarys: SetHealth 0
+wait dead daldur sarys == 1 within 5
+go Suran, Oran Manor
+do Ash.Talk avon oran
+wait speaker == avon oran within 5
+run AddTopic "bandits in Suran"
+ask bandits in suran
+expect journal FG_SuranBandits == 100
+do Ash.Goodbye
+go Ald-ruhn, Guild of Fighters
+do Ash.Talk persius mercius
+wait speaker == persius mercius within 5
+run AddTopic "Elith-Pal Mine"
+ask elith-pal mine
+expect journal FG_ElithPalSupply == 10
+expect item potion_cyro_whiskey_01 == 20
+do Ash.Goodbye
+go Elith-Pal Mine
+do Ash.Talk dangor
+wait speaker == dangor within 5
+run AddTopic "flin"
+ask flin
+expect journal FG_ElithPalSupply == 50
+expect item potion_cyro_whiskey_01 == 0
+do Ash.Goodbye
+go Ald-ruhn, Guild of Fighters
+do Ash.Talk persius mercius
+wait speaker == persius mercius within 5
+run AddTopic "Elith-Pal Mine"
+ask elith-pal mine
+choose 1
+expect journal FG_ElithPalSupply == 100
+
+case: fighters-4-percius-clears-the-guild
+cell: Ald-ruhn, Guild of Fighters
+run PCJoinFaction "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run Journal FG_ElithPalSupply 100
+do Ash.Talk persius mercius
+wait speaker == persius mercius within 5
+run AddTopic "Eydis Fire-Eye"
+ask eydis fire-eye
+expect journal FG_KillCronies == 10
+run AddTopic "Lorbumol gro-Aglakh"
+ask lorbumol gro-aglakh
+expect journal FG_KillCronies == 15
+do Ash.Goodbye
+go Balmora, Guild of Fighters
+run Player->SetHealth 9000
+run @eydis fire-eye: SetHealth 0
+wait dead eydis fire-eye == 1 within 5
+go Vivec, Guild of Fighters
+run Player->SetHealth 9000
+run @lorbumol gro-aglakh: SetHealth 0
+wait dead lorbumol gro-aglakh == 1 within 5
+go Ald-ruhn, Guild of Fighters
+do Ash.Talk persius mercius
+wait speaker == persius mercius within 5
+run AddTopic "Eydis Fire-Eye"
+ask eydis fire-eye
+expect journal FG_KillCronies == 100
+do Ash.Goodbye
+# FG_KillHardHeart
+go Ald-ruhn, Guild of Fighters
+do Ash.Talk persius mercius
+wait speaker == persius mercius within 5
+run AddTopic "Sjoring Hard-Heart"
+ask sjoring hard-heart
+expect journal FG_KillHardHeart == 10
+do Ash.Goodbye
+go Vivec, Guild of Fighters
+run Player->SetHealth 9000
+run @sjoring hard-heart: SetHealth 0
+wait dead sjoring hard-heart == 1 within 5
+go Ald-ruhn, Guild of Fighters
+do Ash.Talk persius mercius
+wait speaker == persius mercius within 5
+ask sjoring hard-heart
+expect journal FG_KillHardHeart == 100
+do Ash.Goodbye
+expect rank Fighters Guild == 9
+
+# 5. Hrundi in Sadrith Mora.
+case: fighters-5-hrundi
+cell: Sadrith Mora, Wolverine Hall: Fighter's Guild
+run PCJoinFaction "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+do Ash.Talk hrundi
+wait speaker == hrundi within 5
+run AddTopic "Nchurdamz"
+ask nchurdamz
+expect journal FG_Nchurdamz == 10
+do Ash.Goodbye
+go outdoors by 143450 -45182 2663
+do Ash.Talk larienna macrina
+wait speaker == larienna macrina within 5
+run AddTopic "explore together"
+ask explore together
+choose 3
+expect journal FG_Nchurdamz == 20
+do Ash.Goodbye
+go Nchurdamz, Interior
+do Ash.Slay daedroth_fg_nchur
+wait journal FG_Nchurdamz == 90 within 10
+go Sadrith Mora, Wolverine Hall: Fighter's Guild
+do Ash.Talk hrundi
+wait speaker == hrundi within 5
+run AddTopic "Nchurdamz"
+ask nchurdamz
+expect journal FG_Nchurdamz == 100
+run AddTopic "Dissapla Mine"
+ask dissapla mine
+expect journal FG_DissaplaMine == 10
+do Ash.Goodbye
+go Dissapla Mine
+do Ash.Talk novor drethan
+wait speaker == novor drethan within 5
+run AddTopic "Dissapla Mine"
+ask dissapla mine
+expect journal FG_DissaplaMine == 30
+do Ash.Goodbye
+do Ash.Face teres arothan 120
+run Player->SetHealth 9000
+do Ash.Talk teres arothan
+wait speaker == teres arothan within 5
+run AddTopic "travel together"
+ask travel together
+choose 1
+expect journal FG_DissaplaMine == 50
+do Ash.Goodbye
+# out and in again: he comes along to the entrance, where the owner waits
+go outdoors by 103000 16000 1500
+go Dissapla Mine
+do Ash.Face novor drethan 120
+wait journal FG_DissaplaMine == 70 within 45
+do Ash.Talk novor drethan
+wait speaker == novor drethan within 5
+run AddTopic "Dissapla Mine"
+ask dissapla mine
+expect journal FG_DissaplaMine == 90
+expect item ingred_raw_glass_01 == 4
+do Ash.Goodbye
+go Sadrith Mora, Wolverine Hall: Fighter's Guild
+do Ash.Talk hrundi
+wait speaker == hrundi within 5
+run AddTopic "Dissapla Mine"
+ask dissapla mine
+expect journal FG_DissaplaMine == 100
+run AddTopic "Corprus Stalker"
+ask corprus stalker
+expect journal FG_CorprusStalker == 10
+do Ash.Goodbye
+go Tel Mora, Berwen: Trader
+do Ash.Talk berwen
+wait speaker == berwen within 5
+run AddTopic "Corprus Stalker"
+ask corprus stalker
+expect journal FG_CorprusStalker == 30
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @corprus_stalker_fgcs: SetHealth 0
+wait dead corprus_stalker_fgcs == 1 within 5
+do Ash.Talk berwen
+wait speaker == berwen within 5
+run AddTopic "Corprus Stalker"
+ask corprus stalker
+expect journal FG_CorprusStalker == 90
+do Ash.Goodbye
+go Sadrith Mora, Wolverine Hall: Fighter's Guild
+do Ash.Talk hrundi
+wait speaker == hrundi within 5
+run AddTopic "Corprus Stalker"
+ask corprus stalker
+expect journal FG_CorprusStalker == 100
+
+case: fighters-6-hrundi
+cell: Sadrith Mora, Wolverine Hall: Fighter's Guild
+run PCJoinFaction "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run Journal FG_CorprusStalker 100
+# FG_TenimBounty
+go Sadrith Mora, Wolverine Hall: Fighter's Guild
+do Ash.Talk hrundi
+wait speaker == hrundi within 5
+run AddTopic "Rels Tenim"
+ask rels tenim
+expect journal FG_TenimBounty == 10
+do Ash.Goodbye
+go Shallit
+run Player->SetHealth 9000
+run @rels tenim: SetHealth 0
+wait dead rels tenim == 1 within 5
+go Sadrith Mora, Wolverine Hall: Fighter's Guild
+do Ash.Talk hrundi
+wait speaker == hrundi within 5
+ask rels tenim
+expect journal FG_TenimBounty == 100
+do Ash.Goodbye
+do Ash.Talk hrundi
+wait speaker == hrundi within 5
+run AddTopic "Dunirai Caverns"
+ask dunirai caverns
+expect journal FG_DuniraiSupply == 10
+expect item potion_local_liquor_01 == 20
+do Ash.Goodbye
+go Dunirai Caverns
+do Ash.Talk nelacar
+wait speaker == nelacar within 5
+run AddTopic "sujamma"
+ask sujamma
+choose 1
+expect journal FG_DuniraiSupply == 50
+do Ash.Goodbye
+go Sadrith Mora, Wolverine Hall: Fighter's Guild
+do Ash.Talk hrundi
+wait speaker == hrundi within 5
+run AddTopic "Dunirai Caverns"
+ask dunirai caverns
+expect journal FG_DuniraiSupply == 100
+do Ash.Goodbye
+# FG_EngaerBounty
+go Sadrith Mora, Wolverine Hall: Fighter's Guild
+do Ash.Talk hrundi
+wait speaker == hrundi within 5
+run AddTopic "Engaer"
+ask engaer
+expect journal FG_EngaerBounty == 10
+do Ash.Goodbye
+go Sadrith Mora, Tel Naga Upper Tower
+run Player->SetHealth 9000
+run @engaer: SetHealth 0
+wait dead engaer == 1 within 5
+go Sadrith Mora, Wolverine Hall: Fighter's Guild
+do Ash.Talk hrundi
+wait speaker == hrundi within 5
+ask engaer
+expect journal FG_EngaerBounty == 100
+do Ash.Goodbye
+do Ash.Talk hrundi
+wait speaker == hrundi within 5
+run AddTopic "Sondaale of Shimmerene"
+ask sondaale of shimmerene
+expect journal FG_Telasero == 10
+do Ash.Goodbye
+go Telasero, Lower Level
+do Ash.Talk sondaale of shimmerene
+wait journal FG_Telasero == 30 within 5
+run AddTopic "travel together"
+ask travel together
+choose 1
+expect journal FG_Telasero == 50
+do Ash.Goodbye
+go Telasero, Upper Level
+go outdoors by 76222 -52880 1436
+wait journal FG_Telasero == 70 within 40
+go Sadrith Mora, Wolverine Hall: Fighter's Guild
+do Ash.Talk hrundi
+wait speaker == hrundi within 5
+run AddTopic "Sondaale of Shimmerene"
+ask sondaale of shimmerene
+expect journal FG_Telasero == 100
+run AddTopic "Pudai Egg Mine"
+ask pudai egg mine
+expect journal FG_FindPudai == 10
+do Ash.Goodbye
+run Player->AddItem misc_uniq_egg_of_gold 7
+do Ash.Talk hrundi
+wait speaker == hrundi within 5
+run AddTopic "Pudai Egg Mine"
+ask pudai egg mine
+choose 1
+expect journal FG_FindPudai == 100
+
+# 7. Lorbumol in Vivec, and Sjoring behind him.
+case: fighters-7-lorbumol
+cell: Vivec, Guild of Fighters
+run PCJoinFaction "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+do Ash.Talk lorbumol gro-aglakh
+wait speaker == lorbumol gro-aglakh within 5
+run AddTopic "Juicedaw Feather Ring"
+ask juicedaw feather ring
+expect journal FG_DebtOrc == 10
+do Ash.Goodbye
+go Vivec, Hlaalu Plaza
+do Ash.Talk nar gro-shagramph
+wait speaker == nar gro-shagramph within 5
+run @nar gro-shagramph: SetDisposition 100
+run AddTopic "Juicedaw Feather Ring"
+ask juicedaw feather ring
+expect journal FG_DebtOrc == 50
+expect item juicedaw ring == 1
+do Ash.Goodbye
+go Vivec, Guild of Fighters
+do Ash.Talk lorbumol gro-aglakh
+wait speaker == lorbumol gro-aglakh within 5
+run AddTopic "Juicedaw Feather Ring"
+ask juicedaw feather ring
+choose 1
+expect journal FG_DebtOrc == 100
+do Ash.Goodbye
+# FG_KhajiitBounty
+go Vivec, Guild of Fighters
+do Ash.Talk lorbumol gro-aglakh
+wait speaker == lorbumol gro-aglakh within 5
+run AddTopic "Dro'Sakhar"
+ask dro'sakhar
+expect journal FG_KhajiitBounty == 10
+do Ash.Goodbye
+go Vivec, St. Olms Canal South-Two
+run Player->SetHealth 9000
+run @dro'sakhar: SetHealth 0
+wait dead dro'sakhar == 1 within 5
+go Vivec, Guild of Fighters
+do Ash.Talk lorbumol gro-aglakh
+wait speaker == lorbumol gro-aglakh within 5
+ask dro'sakhar
+expect journal FG_KhajiitBounty == 100
+do Ash.Goodbye
+do Ash.Talk lorbumol gro-aglakh
+wait speaker == lorbumol gro-aglakh within 5
+run AddTopic "orders"
+ask orders
+expect journal FG_DebtStoine == 5
+run AddTopic "debt money"
+ask debt money
+expect journal FG_DebtStoine == 10
+do Ash.Goodbye
+go Ald-ruhn, The Rat In The Pot
+do Ash.Talk lirielle stoine
+wait speaker == lirielle stoine within 5
+run AddTopic "debt money"
+ask debt money
+expect journal FG_DebtStoine == 50
+do Ash.Goodbye
+go Vivec, Guild of Fighters
+run Player->AddItem Gold_001 5000
+do Ash.Talk lorbumol gro-aglakh
+wait speaker == lorbumol gro-aglakh within 5
+run AddTopic "debt money"
+ask debt money
+choose 1
+expect journal FG_DebtStoine == 100
+run AddTopic "Tongue-Toad"
+ask tongue-toad
+expect journal FG_TongueToad == 10
+do Ash.Goodbye
+go Ald-ruhn, The Rat In The Pot
+run Player->SetHealth 9000
+run @tongue_toad: SetHealth 0
+wait dead tongue_toad == 1 within 5
+go Vivec, Guild of Fighters
+do Ash.Talk lorbumol gro-aglakh
+wait speaker == lorbumol gro-aglakh within 5
+run AddTopic "Tongue-Toad"
+ask tongue-toad
+expect journal FG_TongueToad == 100
+do Ash.Goodbye
+# FG_SilenceTaxgirl
+go Vivec, Guild of Fighters
+do Ash.Talk lorbumol gro-aglakh
+wait speaker == lorbumol gro-aglakh within 5
+run AddTopic "Adraria Vandacia"
+ask adraria vandacia
+expect journal FG_SilenceTaxgirl == 10
+do Ash.Goodbye
+go Seyda Neen, Census and Excise Warehouse
+run Player->SetHealth 9000
+run @adraria vandacia: SetHealth 0
+wait dead adraria vandacia == 1 within 5
+go Vivec, Guild of Fighters
+do Ash.Talk lorbumol gro-aglakh
+wait speaker == lorbumol gro-aglakh within 5
+ask adraria vandacia
+expect journal FG_SilenceTaxgirl == 100
+do Ash.Goodbye
+
+case: fighters-8-sjoring
+cell: Vivec, Guild of Fighters
+run PCJoinFaction "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run Journal FG_SilenceMagistrate 100
+do Ash.Talk sjoring hard-heart
+wait speaker == sjoring hard-heart within 5
+run AddTopic "Thieves Guild bosses"
+ask thieves guild bosses
+expect journal FG_KillBosses == 10
+do Ash.Goodbye
+go Balmora, South Wall Cornerclub
+run Player->SetHealth 9000
+run @habasi: SetHealth 0
+wait dead habasi == 1 within 5
+go Ald-ruhn, The Rat In The Pot
+run Player->SetHealth 9000
+run @aengoth: SetHealth 0
+wait dead aengoth == 1 within 5
+go Sadrith Mora, Dirty Muriel's Cornerclub
+run Player->SetHealth 9000
+run @big helende: SetHealth 0
+wait dead big helende == 1 within 5
+go Vivec, Guild of Fighters
+let rank = rank Fighters Guild
+do Ash.Talk sjoring hard-heart
+wait speaker == sjoring hard-heart within 5
+run AddTopic "Thieves Guild bosses"
+ask thieves guild bosses
+expect journal FG_KillBosses == 100
+expect rank Fighters Guild == $rank + 1
+run AddTopic "master thief"
+ask master thief
+expect journal FG_BigBosses == 10
+do Ash.Goodbye
+go Vivec, Simine Fralinie: Bookseller
+run Player->SetHealth 9000
+run @stacey: SetHealth 0
+wait dead stacey == 1 within 5
+go Vivec, Guild of Fighters
+do Ash.Talk sjoring hard-heart
+wait speaker == sjoring hard-heart within 5
+run AddTopic "master thief"
+ask master thief
+expect journal FG_BigBosses == 100
+wait fighting sjoring hard-heart == 1 within 5

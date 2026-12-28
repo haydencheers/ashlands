@@ -1,4 +1,5 @@
 #include "AshServices.h"
+#include "AshPages.h"
 #include "AshWear.h"
 #include "AshGamepad.h"
 #include "AshCount.h"
@@ -153,11 +154,27 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 		ShowRest();
 		return bResting;
 	}
+	if (Current == TEXT("magic"))
+	{
+		MagicMenu = MakeMagicMenu();
+		GEngine->GameViewport->AddViewportWidgetContent(MagicMenu.ToSharedRef(), 72);
+		if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
+		{
+			PC->SetShowMouseCursor(true);
+			FInputModeUIOnly Mode;
+			Mode.SetWidgetToFocus(MagicMenu);
+			PC->SetInputMode(Mode);
+		}
+		AshPad::Menu(MagicMenu.ToSharedRef(), 72, TEXT("A: take in hand    X: favourite    Y: forget    LB / RB: kind    LT + d-pad: quick key    Right stick: scroll    B: close"));
+		FSlateApplication::Get().SetKeyboardFocus(MagicMenu);
+		MagicMenu->Refresh();
+		return true;
+	}
 	TSharedRef<SAshListWindow> W = SNew(SAshListWindow).OnClose(FSimpleDelegate::CreateUObject(this, &UAshServicesSubsystem::Close))
 		.OnBind(SAshListWindow::FOnBind::CreateLambda([this](int32 Number, const FString& What) { AshQuickKeys::Bind(GetGameInstance(), Number, What); }));
 	Window = W;
 	GEngine->GameViewport->AddViewportWidgetContent(W, 72);
-	const TCHAR* Does = Current == TEXT("barter") ? TEXT("A: buy or sell") : Current == TEXT("magic") ? TEXT("A: ready it    LT + d-pad: quick key") : TEXT("A: choose");
+	const TCHAR* Does = Current == TEXT("barter") ? TEXT("A: buy or sell") : TEXT("A: choose");
 	AshPad::Menu(W, 72, FString(Does) + TEXT("    Right stick: scroll    B: close"));
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
 	{
@@ -179,10 +196,15 @@ void UAshServicesSubsystem::Close()
 		AshCount::Close();
 		return;
 	}
-	if (!Window.IsValid()) return;
+	if (!Window.IsValid() && !MagicMenu.IsValid()) return;
 	AshCount::Close();
-	if (GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Window.ToSharedRef());
+	if (GEngine && GEngine->GameViewport)
+	{
+		if (Window.IsValid()) GEngine->GameViewport->RemoveViewportWidgetContent(Window.ToSharedRef());
+		if (MagicMenu.IsValid()) GEngine->GameViewport->RemoveViewportWidgetContent(MagicMenu.ToSharedRef());
+	}
 	Window.Reset();
+	MagicMenu.Reset();
 	With.Reset();
 	const UAshDialogueSubsystem* Dl = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>();
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController(); PC && !(Dl && Dl->IsOpen()))
@@ -208,7 +230,6 @@ void UAshServicesSubsystem::Refresh()
 	else if (Current == TEXT("training")) ShowTraining();
 	else if (Current == TEXT("spells")) ShowSpells();
 	else if (Current == TEXT("travel")) ShowTravel();
-	else if (Current == TEXT("magic")) ShowMagic();
 	else if (Current == TEXT("alchemy")) ShowAlchemy();
 	else if (Current == TEXT("repair")) ShowRepair();
 	else if (Current == TEXT("mend")) ShowMend();
@@ -684,51 +705,6 @@ void UAshServicesSubsystem::ShowTravel()
 }
 
 // ---- The player's spells ----
-
-void UAshServicesSubsystem::ShowMagic()
-{
-	UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
-	UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
-	if (!Mg || !Cb) { Close(); return; }
-	const ash::esm::WorldDatabase& D = *Db();
-	const ash::combat::Stats& S = Cb->PlayerStats();
-	TArray<FAshRow> Rows;
-	for (const FString& Id : Mg->KnownSpells())
-	{
-		const ash::esm::SpellData* Sp = D.findSpell(SvS(Id));
-		if (!Sp) continue;
-		FString What;
-		for (const ash::esm::MagicEffect& E : Sp->effects) What += (What.IsEmpty() ? TEXT("") : TEXT(", ")) + SvF(ash::magic::describe(E));
-		const FString Name = SvF(Sp->name.empty() ? Sp->id : Sp->name);
-		const FString Mark = Id == Mg->GetSelected() ? TEXT("> ") : TEXT("");
-		if (!UAshMagicSubsystem::Works(Sp->effects)) What += TEXT("  (not working yet)");
-		if (Sp->type == ash::magic::kSpell || Sp->type == ash::magic::kPower)
-		{
-			const int32 Cost = ash::magic::castCost(D, *Sp, S.skills[ash::magic::schoolSkill(ash::magic::schoolOf(D, Sp->effects))]);
-			Rows.Add({FString::Printf(TEXT("%s%s (%s)  %s"), *Mark, *Name, Sp->type == ash::magic::kPower ? TEXT("power") : *FString::FromInt(Cost), *What),
-				0, true, [this, Id]()
-				{
-					if (UAshMagicSubsystem* M = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>()) M->Select(Id);
-					Close();
-				}, TEXT("spell:") + Id});
-		}
-	}
-	UAshInventorySubsystem* Items = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
-	for (const FString& Id : Mg->CastableItems())
-	{
-		const FString Key = TEXT("item:") + Id;
-		const FString Mark = Key == Mg->GetSelected() ? TEXT("> ") : TEXT("");
-		const FString Detail = Mg->IsScroll(Id) ? FString(TEXT("scroll")) : FString::Printf(TEXT("charge %d"), int32(Mg->ChargeLeft(Id)));
-		Rows.Add({FString::Printf(TEXT("%s%s (%s)"), *Mark, Items ? *Items->DisplayName(Id) : *Id, *Detail), 0, true, [this, Key]()
-		{
-			if (UAshMagicSubsystem* M = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>()) M->Select(Key);
-			Close();
-		}, Key});
-	}
-	for (const FString& Line : Mg->Describe()) Rows.Add({Line, 1, false, nullptr});
-	Show(TEXT("Magic"), FString::Printf(TEXT("Magicka %d/%d. %s"), int32(S.magicka), int32(S.maxMagicka), AshPad::Active() ? TEXT("Pick a spell, then RB casts it. On a row, hold LT and press the d-pad for a quick key.") : TEXT("Pick a spell, then press Q to cast it. A number key over a row makes it a quick key.")),
-		{TEXT("Spells and powers"), TEXT("Working on you")}, MoveTemp(Rows));
-}
 
 // ---- Alchemy ----
 

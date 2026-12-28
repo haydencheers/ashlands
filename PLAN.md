@@ -377,15 +377,7 @@ Each item is in [docs/defects.md](docs/defects.md) by its number, with what is k
 
 ## 9. Immediate next steps
 
-The first steps written here (tools, repository, format readers) are long done. The next work is, in this order:
-
-1. The owner's play-through of 28 December: the table in 6.3, from the top.
-2. Gaps in the original game: wear per item, spell visuals, moons and stars, clickable topics.
-3. Mods: plugin load order.
-4. What is left of the expansions: the werewolf side, Raven Rock, videos.
-5. New features from section 5: perks, lock-on, quick menu.
-
-Waiting for the owner: whether to merge the livelier world (6.2, built on its own branch, switched off by default), and approval of the solid shapes of new art, model by model.
+**All that is left, in order, with sizes and state, is in [docs/plan-to-finish.md](docs/plan-to-finish.md).** It gathers the audit of 29 December, the defect list and section 5 above.
 
 ### How we'll split the work
 

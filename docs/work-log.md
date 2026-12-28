@@ -260,3 +260,13 @@ The first entries were written the same morning, some hours after the work, from
 - **What:** a comparison of behaviour with OpenMW by a separate agent (docs/audit-2026-12-29.md): 107 gaps, the twenty most worthwhile in order.
 - **Decided by:** the owner ("it must not communicate code snippets, only plain text feature descriptions"). The sources were in a folder of their own and
   are deleted (checked); the document was searched for code before use and holds only names of ours and of the game's script functions.
+
+### Magic menu, character sheet, one plan, three guilds
+- **What:** both menus as sketched (D123); docs/plan-to-finish.md, the one list of what is left; tests of the Fighters, Mages and Thieves Guild lines, and what
+  they found (D125).
+- **Decided by:** the owner ("please build the magic and character menus. Just make sure scrollable bits are scrollable"; "write some tests for the guild
+  quests"). Forgetting a spell asks for a second press; what one is born with cannot be forgotten: mine.
+- **Sources:** the dialogue and scripts in Morrowind.esm; the words on attributes and skills are the data's own. UESP says a Champion of the Fighters Guild is
+  attacked by Lorbumol, which is how we read the ranks too.
+- **How the guild tests work:** they are written short in tests/sources/*.src and made into cases by tests/sources/gen.pl. They go from place to place at
+  once, are given what is to be stolen or bought, and end whom they are sent against. Not tested: the walks, the fights, the thefts.

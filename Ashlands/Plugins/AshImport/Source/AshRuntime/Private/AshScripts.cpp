@@ -472,9 +472,10 @@ public:
 					const bool bEscort = Fn == Escort || Fn == EscortCell;
 					const FVector End = Point(Hours + 1);
 					if (Ai && bEscort) Ai->AiEscort(Who, End);
-					else if (Ai) Ai->AiFollow(Who, float(ArgNumber(Args, Hours)) * 120.f, End);
+					const FString EndCell = Hours == 2 && Args.size() > 1 && Args[1].isString ? FString(UTF8_TO_TCHAR(std::string(Args[1].text).c_str())) : FString();
+					if (Ai && !bEscort) Ai->AiFollow(Who, float(ArgNumber(Args, Hours)) * 120.f, End, EndCell);
 					const FString Whom = Args.size() && Args[0].isString ? FString(UTF8_TO_TCHAR(std::string(Args[0].text).c_str())) : FString(TEXT("player"));
-					Keep(bEscort ? TEXT("E ") + Spot(End) + TEXT(" ") + Whom : FString::Printf(TEXT("F %f %s %s"), ArgNumber(Args, Hours), *Spot(End), *Whom));
+					Keep(bEscort ? TEXT("E ") + Spot(End) + TEXT(" ") + Whom : FString::Printf(TEXT("F %f %s %s"), ArgNumber(Args, Hours), *Spot(End), *Whom) + (EndCell.IsEmpty() ? FString() : TEXT("@") + EndCell));
 					AshCompanions::Ordered(Ordered, Who, bEscort, bEscort ? End : FVector::ZeroVector);
 				}
 				return 0;

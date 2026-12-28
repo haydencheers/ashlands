@@ -54,7 +54,8 @@ public:
 	void AiTravel(const FVector& Dest);
 	void AiEscort(AActor* Who, const FVector& Dest);
 	// End: where the following is meant to lead (zero: nowhere); arriving finishes the package.
-	void AiFollow(AActor* Who, float DurationSeconds, const FVector& End = FVector::ZeroVector);
+	// EndCell: the place End is in, for orders that name one (AiFollowCell); they do not end anywhere else (D125).
+	void AiFollow(AActor* Who, float DurationSeconds, const FVector& End = FVector::ZeroVector, const FString& EndCell = FString());
 	FName Leader;  // a follow order given before the one followed was in the world: who to look for
 	bool Follows(const AActor* Who) const { return Package == EPackage::Follow && Other == Who && !bPackageDone; }
 	float GetGoing() const { return Going; }  // (tests)
@@ -112,6 +113,7 @@ private:
 	TWeakObjectPtr<AActor> Other;
 	float PackageTime = 0.f;     // Follow, Wander: seconds left (0: forever)
 	FVector FollowEnd = FVector::ZeroVector;
+	FString FollowCell;
 	bool bPackageDone = false;
 	float SlipTime = 0.f;
 	FAshPath Path;

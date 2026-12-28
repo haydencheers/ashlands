@@ -251,6 +251,62 @@ TArray<FString> UAshMagicSubsystem::Describe() const
 	return Out;
 }
 
+TArray<FAshWorking> UAshMagicSubsystem::Working() const
+{
+	TArray<FAshWorking> Out;
+	const FState* S = States.Find(kPlayerKey);
+	const ash::esm::WorldDatabase* D = Db();
+	const UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	if (!S || !D || !Inv) return Out;
+	for (const ash::magic::Active& A : S->Effects.list)
+	{
+		FAshWorking W;
+		W.What = UTF8_TO_TCHAR(ash::magic::effectName(A.effect));
+		const bool bAttribute = W.What.Contains(TEXT("Attribute"));
+		if (A.arg >= 0 && bAttribute) W.What.ReplaceInline(TEXT("Attribute"), UTF8_TO_TCHAR(ash::character::attributeName(A.arg)));
+		else if (A.arg >= 0 && A.arg < ash::character::kSkillCount) W.What.ReplaceInline(TEXT("Skill"), UTF8_TO_TCHAR(ash::character::skillName(A.arg)));
+		if (A.magnitude > 1.f) W.What += FString::Printf(TEXT(" %d"), FMath::RoundToInt(A.magnitude));
+		if (!A.constant) W.Left = FMath::Max(0.f, A.remaining);
+		W.bHarm = ash::magic::harmful(A.effect);
+		FString Id = MgF(A.source);
+		Id.RemoveFromStart(TEXT("innate:"));
+		if (const ash::esm::SpellData* Sp = D->findSpell(MgS(Id))) W.From = Sp->name.empty() ? FString() : MgF(Sp->name);
+		else if (D->findItem(MgS(Id))) W.From = Inv->DisplayName(Id);
+		Out.Add(W);
+	}
+	return Out;
+}
+
+float UAshMagicSubsystem::PowerWait(const FString& Id) const
+{
+	const float* Used = PowerUsedAt.Find(Id.ToLower());
+	const UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>();
+	return Used && Clock ? FMath::Max(0.f, 24.f - (Clock->GetElapsedHours() - *Used)) : 0.f;
+}
+
+bool UAshMagicSubsystem::CanForget(const FString& Id) const
+{
+	const ash::esm::WorldDatabase* D = Db();
+	const ash::esm::SpellData* Sp = D ? D->findSpell(MgS(Id)) : nullptr;
+	UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
+	if (!Sp || !Ch || Sp->type != ash::magic::kSpell || !Knows(Id)) return false;
+	for (const std::string& Born : Ch->Pc().spells) if (MgF(Born).Equals(Id, ESearchCase::IgnoreCase)) return false;
+	return true;
+}
+
+void UAshMagicSubsystem::Forget(const FString& Id)
+{
+	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	if (!S || !CanForget(Id)) return;
+	const FString Low = Id.ToLower();
+	S->SpellsAdded.FindOrAdd(kPlayerKey).Remove(Low);
+	S->SpellsRemoved.FindOrAdd(kPlayerKey).Add(Low);
+	if (Selected == Low) Selected.Reset();
+	if (UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>())
+		for (auto It = State->QuickKeys.CreateIterator(); It; ++It) if (It->Value == TEXT("spell:") + Low) It.RemoveCurrent();
+	UE_LOG(LogAshMagic, Display, TEXT("Forgot %s"), *Low);
+}
+
 void UAshMagicSubsystem::Clear()
 {
 	States.Reset();

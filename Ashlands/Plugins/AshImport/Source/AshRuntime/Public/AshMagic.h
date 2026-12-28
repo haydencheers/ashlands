@@ -26,6 +26,14 @@ struct FAshMagicMovement
 	float NightEye = 0.f, Light = 0.f;
 };
 
+// One effect on the player, for the menus.
+struct FAshWorking
+{
+	FString What, From;  // "Resist Fire 75"; the spell, item or ability it comes from
+	float Left = -1.f;   // seconds; below zero: for good
+	bool bHarm = false;
+};
+
 USTRUCT()
 struct FAshBolt
 {
@@ -115,6 +123,10 @@ public:
 	void StatsRebuilt() { States.FindOrAdd(TEXT("player")).Applied = {}; }
 	// "Fire Damage 12 (3 s)" for each effect on the player (menus, tests).
 	TArray<FString> Describe() const;
+	TArray<FAshWorking> Working() const;
+	float PowerWait(const FString& Id) const;  // game hours until a power can be used again; 0: now
+	bool CanForget(const FString& Id) const;   // a spell that was learnt, not one born with
+	void Forget(const FString& Id);
 	void Clear();
 
 private:

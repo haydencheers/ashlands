@@ -1,0 +1,578 @@
+# The Mages Guild, by who gives the work, each quest done as a player does it. Expected entries are the dialogue results and scripts in
+# Morrowind.esm (`questcheck brief "MG_*"`). Things are given by the test where only the finding of them is left out.
+
+# 1. Ajira in Balmora: mushrooms, the fake soul gem, flowers, her stolen reports, and two old treasures.
+case: mages-1-ajira
+cell: Balmora, Guild of Mages
+run PCJoinFaction "Mages Guild"
+do Ash.Talk ajira
+wait speaker == ajira within 5
+run AddTopic "mushrooms"
+ask mushrooms
+expect journal MG_BCShrooms == 10
+do Ash.Goodbye
+run Player->AddItem "ingred_bc_hypha_facia" 1
+run Player->AddItem "ingred_coprinus_01" 1
+run Player->AddItem "ingred_russula_01" 1
+run Player->AddItem "ingred_bc_bungler's_bane" 1
+do Ash.Talk ajira
+wait speaker == ajira within 5
+run AddTopic "mushrooms"
+ask mushrooms
+choose 1
+expect journal MG_BCShrooms == 100
+expect item ingred_russula_01 == 0
+run AddTopic "fake soul gem"
+ask fake soul gem
+expect journal MG_Sabotage == 10
+expect item misc_fakesoulgem == 1
+do Ash.Goodbye
+do Ash.Open de_p_desk_01_galbedir
+run @de_p_desk_01_galbedir: AddItem "misc_fakesoulgem" 1
+run Player->RemoveItem "misc_fakesoulgem" 1
+expect item misc_fakesoulgem == 0
+do Ash.Inventory
+pause 1
+do Ash.Talk ajira
+wait speaker == ajira within 5
+run AddTopic "fake soul gem"
+ask fake soul gem
+expect journal MG_Sabotage == 100
+run AddTopic "flowers"
+ask flowers
+expect journal MG_Flowers == 10
+do Ash.Goodbye
+run Player->AddItem "ingred_gold_kanet_01" 1
+run Player->AddItem "ingred_stoneflower_petals_01" 1
+run Player->AddItem "ingred_willow_anther_01" 1
+run Player->AddItem "ingred_heather_01" 1
+do Ash.Talk ajira
+wait speaker == ajira within 5
+run AddTopic "flowers"
+ask flowers
+choose 1
+expect journal MG_Flowers == 100
+do Ash.Goodbye
+run PCJoinFaction "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+do Ash.Talk ajira
+wait speaker == ajira within 5
+run AddTopic "stolen reports"
+ask stolen reports
+expect journal MG_StolenReport == 10
+do Ash.Goodbye
+run Player->AddItem bk_ajira1 1
+run Player->AddItem bk_ajira2 1
+do Ash.Talk ajira
+wait speaker == ajira within 5
+run AddTopic "stolen reports"
+ask stolen reports
+choose 1
+expect journal MG_StolenReport == 100
+run AddTopic "Staff of Magnus"
+ask staff of magnus
+expect journal MG_StaffMagnus == 10
+run Player->AddItem staff_magnus_unique 1
+ask staff of magnus
+expect journal MG_StaffMagnus == 100
+run AddTopic "Warlock's Ring"
+ask warlock's ring
+expect journal MG_WarlocksRing == 10
+run Player->AddItem ring_warlock_unique 1
+ask warlock's ring
+expect journal MG_WarlocksRing == 100
+
+# 2. Ranis: joining up, Manwe's dues, the Argonian's training, the scholar's notes, the healer of Maar Gan, the spy.
+case: mages-2-ranis
+cell: Balmora, Guild of Mages
+run PCJoinFaction "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+do Ash.Talk ranis athrys
+wait speaker == ranis athrys within 5
+run AddTopic "Guild Dues"
+ask guild dues
+expect journal MG_PayDues == 10
+do Ash.Goodbye
+go Punabi
+do Ash.Talk manwe
+wait speaker == manwe within 5
+run @manwe: SetDisposition 100
+run AddTopic "Guild Dues"
+ask guild dues
+choose 1
+expect journal MG_PayDues == 50
+do Ash.Goodbye
+go Balmora, Guild of Mages
+run Player->AddItem Gold_001 3000
+do Ash.Talk ranis athrys
+wait speaker == ranis athrys within 5
+run AddTopic "Guild Dues"
+ask guild dues
+choose 1
+expect journal MG_PayDues == 100
+run AddTopic "join us"
+ask join us
+expect journal MG_JoinUs == 10
+do Ash.Goodbye
+go Sulipund
+do Ash.Talk llarar bereloth
+wait speaker == llarar bereloth within 5
+run @llarar bereloth: SetDisposition 100
+run AddTopic "join us"
+ask join us
+expect journal MG_JoinUs == 30
+do Ash.Goodbye
+go Balmora, Guild of Mages
+do Ash.Talk ranis athrys
+wait speaker == ranis athrys within 5
+run AddTopic "join us"
+ask join us
+expect journal MG_JoinUs == 100
+do Ash.Goodbye
+do Ash.Talk ranis athrys
+wait speaker == ranis athrys within 5
+run AddTopic "unsanctioned training"
+ask unsanctioned training
+expect journal MG_StopCompetition == 10
+do Ash.Goodbye
+go Balmora, South Wall Cornerclub
+do Ash.Talk onlyhestandsthere
+wait speaker == onlyhestandsthere within 5
+run @onlyhestandsthere: SetDisposition 100
+run AddTopic "unsanctioned training"
+ask unsanctioned training
+choose 2
+expect journal MG_StopCompetition == 50
+do Ash.Goodbye
+go Balmora, Guild of Mages
+do Ash.Talk ranis athrys
+wait speaker == ranis athrys within 5
+run AddTopic "unsanctioned training"
+ask unsanctioned training
+choose 1
+expect journal MG_StopCompetition == 100
+run AddTopic "Itermerel's notes"
+ask itermerel's notes
+expect journal MG_EscortScholar2 == 10
+do Ash.Goodbye
+go Balmora, Eight Plates
+do Ash.Talk itermerel
+wait speaker == itermerel within 5
+run AddTopic "travel together"
+ask travel together
+choose 1
+expect journal MG_EscortScholar2 == 50
+do Ash.Goodbye
+# he has not arrived before he has set out (D125)
+pause 2
+expect journal MG_EscortScholar2 == 50
+go Pelagiad, Halfway Tavern
+wait journal MG_EscortScholar2 == 70 within 20
+do Ash.Talk itermerel
+wait speaker == itermerel within 5
+run AddTopic "Itermerel's notes"
+ask itermerel's notes
+expect journal MG_EscortScholar2 == 80
+expect item bk_itermerelsnotes == 1
+do Ash.Goodbye
+go Balmora, Guild of Mages
+do Ash.Talk ranis athrys
+wait speaker == ranis athrys within 5
+run AddTopic "Itermerel's notes"
+ask itermerel's notes
+choose 1
+expect journal MG_EscortScholar2 == 100
+run AddTopic "necromancy"
+ask necromancy
+expect journal MG_KillNecro2 == 10
+do Ash.Goodbye
+go Maar Gan, Tashpi Ashibael's Hut
+do Ash.Talk tashpi ashibael
+wait speaker == tashpi ashibael within 5
+run AddTopic "necromancy"
+ask necromancy
+expect journal MG_KillNecro2 == 40
+choose 3
+choose 1
+expect journal MG_KillNecro2 == 50
+do Ash.Goodbye
+go Balmora, Guild of Mages
+do Ash.Talk ranis athrys
+wait speaker == ranis athrys within 5
+run AddTopic "necromancy"
+ask necromancy
+choose 1
+expect journal MG_KillNecro2 == 100
+run AddTopic "Telvanni spy"
+ask telvanni spy
+expect journal MG_SpyCatch == 10
+do Ash.Goodbye
+go Vivec, Guild of Mages
+do Ash.Talk trebonius artorius
+wait speaker == trebonius artorius within 5
+run AddTopic "credentials"
+ask credentials
+expect journal MG_SpyCatch == 80
+expect item bk_tiramgadarscredentials == 1
+do Ash.Goodbye
+go Balmora, Guild of Mages
+do Ash.Talk ranis athrys
+wait speaker == ranis athrys within 5
+run AddTopic "Telvanni spy"
+ask telvanni spy
+expect journal MG_SpyCatch == 100
+
+# 3. Edwinna in Ald'ruhn: the books, the hut in Maar Gan, the tube, the expedition, two sets of plans.
+case: mages-3-edwinna
+cell: Ald-ruhn, Guild of Mages
+run PCJoinFaction "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+do Ash.Talk edwinna elbert
+wait speaker == edwinna elbert within 5
+run AddTopic "Chronicles of Nchuleft"
+ask chronicles of nchuleft
+choose 1
+expect journal MG_NchuleftBook == 10
+do Ash.Goodbye
+run Player->AddItem bk_chroniclesnchuleft 1
+do Ash.Talk edwinna elbert
+wait speaker == edwinna elbert within 5
+run AddTopic "Chronicles of Nchuleft"
+ask chronicles of nchuleft
+choose 3
+expect journal MG_NchuleftBook == 100
+run AddTopic "Detect Creatures Potion"
+ask detect creatures potion
+expect journal MG_Potion == 10
+do Ash.Goodbye
+go Sadrith Mora, Wolverine Hall: Mage's Guild
+do Ash.Talk skinkintreesshade
+wait speaker == skinkintreesshade within 5
+run AddTopic "Detect Creatures Potion"
+ask detect creatures potion
+expect journal MG_Potion == 50
+expect item p_detect_creatures_s == 1
+do Ash.Goodbye
+go Ald-ruhn, Guild of Mages
+do Ash.Talk edwinna elbert
+wait speaker == edwinna elbert within 5
+run AddTopic "Detect Creatures Potion"
+ask detect creatures potion
+choose 1
+expect journal MG_Potion == 100
+run AddTopic "Chimarvamidium"
+ask chimarvamidium
+choose 3
+expect journal MG_StealBook == 10
+do Ash.Goodbye
+run Player->AddItem "bookskill_heavy armor3" 1
+do Ash.Talk edwinna elbert
+wait speaker == edwinna elbert within 5
+run AddTopic "Chimarvamidium"
+ask chimarvamidium
+choose 1
+expect journal MG_StealBook == 100
+run AddTopic "Huleen's hut"
+ask huleen's hut
+choose 1
+expect journal MG_Apprentice == 10
+do Ash.Goodbye
+go Maar Gan, Huleen's Hut
+run Player->SetHealth 9000
+run @scamp_mg_apprentice: SetHealth 0
+wait dead scamp_mg_apprentice == 1 within 5
+do Ash.Talk listien bierles
+wait journal MG_Apprentice == 40 within 5
+do Ash.Goodbye
+go Ald-ruhn, Guild of Mages
+do Ash.Talk edwinna elbert
+wait speaker == edwinna elbert within 5
+run AddTopic "Huleen's hut"
+ask huleen's hut
+expect journal MG_Apprentice == 100
+run AddTopic "Chimarvamidium"
+ask chimarvamidium
+expect journal MG_ReturnBook == 10
+expect item bookskill_heavy armor3 == 1
+do Ash.Goodbye
+go Vivec, Guild of Mages
+do Ash.Talk sirilonwe
+wait speaker == sirilonwe within 5
+run AddTopic "Chimarvamidium"
+ask chimarvamidium
+choose 1
+expect journal MG_ReturnBook == 30
+do Ash.Goodbye
+go Ald-ruhn, Guild of Mages
+do Ash.Talk edwinna elbert
+wait speaker == edwinna elbert within 5
+run AddTopic "Chimarvamidium"
+ask chimarvamidium
+expect journal MG_ReturnBook == 100
+run AddTopic "Dwemer Tube"
+ask dwemer tube
+choose 3
+expect journal MG_Science == 10
+do Ash.Goodbye
+run Player->AddItem misc_dwrv_artifact60 1
+do Ash.Talk edwinna elbert
+wait speaker == edwinna elbert within 5
+run AddTopic "Dwemer Tube"
+ask dwemer tube
+choose 1
+expect journal MG_Science == 100
+run AddTopic "excavation report"
+ask excavation report
+expect journal MG_Excavation == 10
+do Ash.Goodbye
+go Nchuleftingth, Upper Levels
+do Ash.Talk senilias cadiusus
+wait speaker == senilias cadiusus within 5
+run AddTopic "excavation report"
+ask excavation report
+expect journal MG_Excavation == 20
+run AddTopic "Anes Vendu"
+ask anes vendu
+expect journal MG_Excavation == 30
+do Ash.Goodbye
+go Nchuleftingth, Lower Levels
+do Ash.Face bk_hanginggardenswasten 100
+press E
+wait journal MG_Excavation == 40 within 5
+run Player->AddItem bk_seniliasreport 1
+go Nchuleftingth, Upper Levels
+do Ash.Talk senilias cadiusus
+wait speaker == senilias cadiusus within 5
+run AddTopic "excavation report"
+ask excavation report
+expect journal MG_Excavation == 50
+do Ash.Goodbye
+go Ald-ruhn, Guild of Mages
+do Ash.Talk edwinna elbert
+wait speaker == edwinna elbert within 5
+run AddTopic "excavation report"
+ask excavation report
+choose 1
+expect journal MG_Excavation == 100
+run AddTopic "blueprints"
+ask blueprints
+expect journal MG_Mzuleft == 10
+do Ash.Goodbye
+run Player->AddItem misc_dwrv_artifact10 1
+do Ash.Talk edwinna elbert
+wait speaker == edwinna elbert within 5
+run AddTopic "blueprints"
+ask blueprints
+choose 1
+expect journal MG_Mzuleft == 100
+run AddTopic "Bethamez"
+ask bethamez
+expect journal MG_Bethamez == 10
+do Ash.Goodbye
+run Player->AddItem misc_dwrv_artifact20 1
+do Ash.Talk edwinna elbert
+wait speaker == edwinna elbert within 5
+run AddTopic "Bethamez"
+ask bethamez
+choose 1
+expect journal MG_Bethamez == 100
+
+# 4. Skink in Sadrith Mora: the scholar to her ship, the rare book, the Wise Woman, the necromancer, a soul, the papers.
+case: mages-4-skink
+cell: Sadrith Mora, Wolverine Hall: Mage's Guild
+run PCJoinFaction "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run Journal MG_Potion 100
+do Ash.Talk skinkintreesshade
+wait speaker == skinkintreesshade within 5
+run AddTopic "Tenyeminwe"
+ask tenyeminwe
+expect journal MG_EscortScholar1 == 10
+do Ash.Goodbye
+go Sadrith Mora, Dirty Muriel's Cornerclub
+do Ash.Talk tenyeminwe
+wait speaker == tenyeminwe within 5
+run AddTopic "travel together"
+ask travel together
+choose 1
+expect journal MG_EscortScholar1 == 30
+do Ash.Goodbye
+go outdoors by 142130 39300 300
+wait journal MG_EscortScholar1 == 70 within 40
+do Ash.Talk tenyeminwe
+wait speaker == tenyeminwe within 5
+run AddTopic "travel together"
+ask travel together
+expect journal MG_EscortScholar1 == 80
+do Ash.Goodbye
+go Sadrith Mora, Wolverine Hall: Mage's Guild
+do Ash.Talk skinkintreesshade
+wait speaker == skinkintreesshade within 5
+run AddTopic "Tenyeminwe"
+ask tenyeminwe
+expect journal MG_EscortScholar1 == 100
+run AddTopic "Vampires of Vvardenfell"
+ask vampires of vvardenfell
+expect journal MG_VampVol2 == 10
+do Ash.Goodbye
+run Player->AddItem bk_vampiresofvvardenfell2 1
+do Ash.Talk skinkintreesshade
+wait speaker == skinkintreesshade within 5
+run AddTopic "Vampires of Vvardenfell"
+ask vampires of vvardenfell
+choose 1
+expect journal MG_VampVol2 == 100
+run AddTopic "arrange a meeting"
+ask arrange a meeting
+expect journal MG_WiseWoman == 10
+do Ash.Goodbye
+go Ahemmusa Camp, Wise Woman's Yurt
+do Ash.Talk sinnammu mirpal
+wait speaker == sinnammu mirpal within 5
+run AddTopic "arrange a meeting"
+ask arrange a meeting
+expect journal MG_WiseWoman == 30
+do Ash.Goodbye
+go Favel Ancestral Tomb
+do Ash.Talk minabibi assardarainat
+wait speaker == minabibi assardarainat within 5
+run AddTopic "arrange a meeting"
+ask arrange a meeting
+expect journal MG_WiseWoman == 40
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @ancestor_mg_wisewoman: SetHealth 0
+wait dead ancestor_mg_wisewoman == 1 within 5
+do Ash.Talk minabibi assardarainat
+wait speaker == minabibi assardarainat within 5
+run AddTopic "arrange a meeting"
+ask arrange a meeting
+expect journal MG_WiseWoman == 70
+do Ash.Goodbye
+go Ahemmusa Camp, Wise Woman's Yurt
+do Ash.Talk sinnammu mirpal
+wait speaker == sinnammu mirpal within 5
+run AddTopic "arrange a meeting"
+ask arrange a meeting
+choose 1
+expect journal MG_WiseWoman == 80
+do Ash.Goodbye
+go Sadrith Mora, Wolverine Hall: Mage's Guild
+expect here minabibi assardarainat == 1
+do Ash.Talk skinkintreesshade
+wait speaker == skinkintreesshade within 5
+run AddTopic "arrange a meeting"
+ask arrange a meeting
+expect journal MG_WiseWoman == 100
+do Ash.Goodbye
+# MG_KillNecro1
+go Sadrith Mora, Wolverine Hall: Mage's Guild
+do Ash.Talk skinkintreesshade
+wait speaker == skinkintreesshade within 5
+run AddTopic "necromancy"
+ask necromancy
+expect journal MG_KillNecro1 == 10
+do Ash.Goodbye
+go Shal
+run Player->SetHealth 9000
+run @telura ulver: SetHealth 0
+wait dead telura ulver == 1 within 5
+go Sadrith Mora, Wolverine Hall: Mage's Guild
+do Ash.Talk skinkintreesshade
+wait speaker == skinkintreesshade within 5
+ask necromancy
+expect journal MG_KillNecro1 == 100
+do Ash.Goodbye
+do Ash.Talk skinkintreesshade
+wait speaker == skinkintreesshade within 5
+run AddTopic "ash ghoul"
+ask ash ghoul
+expect journal MG_SoulGem2 == 10
+do Ash.Goodbye
+run Player->AddSoulGem "ash_ghoul" "misc_soulgem_grand"
+pause 2
+do Ash.Talk skinkintreesshade
+wait speaker == skinkintreesshade within 5
+run AddTopic "ash ghoul"
+ask ash ghoul
+choose 1
+expect journal MG_SoulGem2 == 100
+run AddTopic "Galur Rithari's papers"
+ask galur rithari's papers
+expect journal MG_VampireCure == 10
+do Ash.Goodbye
+run Player->AddItem "bk_galur_rithari's_papers" 1
+do Ash.Talk skinkintreesshade
+wait speaker == skinkintreesshade within 5
+run AddTopic "Galur Rithari's papers"
+ask galur rithari's papers
+choose 1
+expect journal MG_VampireCure == 100
+
+# 5. Trebonius: the Emperor's letter, or the duel for the guild.
+case: mages-5-the-letter
+cell: Sadrith Mora, Wolverine Hall: Mage's Guild
+run PCJoinFaction "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run Journal MG_VampireCure 100
+do Ash.Talk skinkintreesshade
+wait speaker == skinkintreesshade within 5
+run AddTopic "duties"
+ask duties
+expect journal MG_Guildmaster == 20
+expect item bk_ocato_recommendation == 1
+do Ash.Goodbye
+go Vivec, Guild of Mages
+do Ash.Talk trebonius artorius
+wait speaker == trebonius artorius within 5
+choose 1
+expect rank Mages Guild == 9
+
+case: mages-6-the-duel
+cell: Vivec, Guild of Mages
+run PCJoinFaction "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run Journal MG_Guildmaster 10
+do Ash.Talk trebonius artorius
+wait speaker == trebonius artorius within 5
+run AddTopic "Arch-Mage"
+ask arch-mage
+choose 1
+expect journal MG_Guildmaster == 50
+do Ash.Goodbye
+go Vivec, Arena Pit
+run Player->SetHealth 9000
+wait here trebonius artorius == 1 within 10
+wait fighting trebonius artorius == 1 within 20
+run @trebonius artorius: SetHealth 0
+wait journal MG_Guildmaster == 100 within 10
+expect rank Mages Guild == 9

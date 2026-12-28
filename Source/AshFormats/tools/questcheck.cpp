@@ -101,6 +101,7 @@ void printResponse(const dialogue::Topic& t, const dialogue::Response& r) {
     if (!r.cell.empty()) std::printf(" cell=%s", r.cell.c_str());
     if (!r.pcFaction.empty()) std::printf(" pcFaction=%s", r.pcFaction.c_str());
     if (r.disposition) std::printf(" disp>=%d", r.disposition);
+    if (r.pcRank >= 0) std::printf(" pcRank>=%d", r.pcRank);
     std::printf("\n     IF ");
     for (const auto& c : r.conditions) std::printf("[%s] ", conditionText(c).c_str());
     std::printf("\n     SAYS %s\n", r.text.c_str());

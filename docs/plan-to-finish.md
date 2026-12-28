@@ -1,0 +1,111 @@
+# What is left to finish
+
+Written 29 December 2026 from the feature audit ([audit-2026-12-29.md](audit-2026-12-29.md), B-numbers), the defect list
+([defects.md](defects.md), D-numbers) and PLAN.md section 5. **This is the one list to work from**; PLAN.md keeps the reasons and the
+design, completion.md is history. Work goes from the top. A stage is done when its last column holds and all tests pass.
+
+Size: S an hour or two of building and testing, M half a day, L a day or more, as rough guesses.
+State: *done*, *next*, *open*, *owner* (waits for a decision).
+
+## Where we stand
+
+- **Played by the owner:** the opening, Seyda Neen to Balmora, Caldera and Gnaar Mok, the first main quest stages, the Fighters Guild's rats
+  and egg poachers, several small quests of the road.
+- **Tested by script to the end:** the main quest, Tribunal, Bloodmoon (the Skaal's side). They jump from place to place.
+- **By count:** of about 330 behaviours 4 in 10 are whole, nearly 6 in 10 partly there, 1 in 30 missing.
+
+## Stage 1. Nothing is lost, nothing stands still
+
+| What | Items | Size | State |
+|---|---|---|---|
+| Magic menu and character sheet | D123, B-053 | M | done |
+| Ask before saving over, New game and Quit; say when a load fails; saves offered at death; delete a save | B-002 | S | next |
+| Hours that pass (rest, wait, travel, training, jail) run magic too | B-003 | S | open |
+| A load forgets nothing: magic on others, moved things, deaths a quest waits for, weather set from afar, orders to people elsewhere | B-004, B-005, B-006, B-009, B-014 | S each | open |
+| People stay where they went; several orders in turn | B-012, B-013 | M | open |
+| Goods taken on arrest are kept as evidence; a brawl among guild brothers warns first | B-016, B-015 | S | open |
+
+Done when: a case for each; a save made in the middle of a fight, a spell and a quest gives back the same.
+
+## Stage 2. Every quest line can be finished
+
+One test for each line, stage by stage, as for the main quest. What stops one is mended there and then. The owner plays any of them at any time; what
+they have finished needs no hurry.
+
+| Line | Size | State |
+|---|---|---|
+| Fighters Guild (tests/cases/guild-fighters.txt; two quests played by the owner, a third begun) | M | done |
+| Mages Guild (guild-mages.txt) but for the Dwarves, the ceramic bowl and Trebonius' Telvanni | M | done |
+| Thieves Guild (guild-thieves.txt) but for the ring, the books and the goblet of the Bal Molagmer | M | done |
+| House Hlaalu, Redoran, Telvanni, with their strongholds | L each | open |
+| Temple and its pilgrimages; Imperial Cult; Imperial Legion | M each | open |
+| Morag Tong and its writs | M | open |
+| Vampires: catching it, three clans, the cure | M | open |
+| Daedric quests; the many small ones, by town | L | open |
+| Werewolf side of Bloodmoon; East Empire Company and Raven Rock | L | open |
+
+Done when: every line has a case that reaches its last entry. Werewolf talk and rules (B-010, B-056) go with their line.
+
+## Stage 3. Things and fights feel right
+
+| What | Items | Size | State |
+|---|---|---|---|
+| Each item has its own condition, charge and script variables; worn out means broken | B-027, B-028, B-007 | M | open |
+| Two-handed weapons, shields, torches and beast feet exclude each other; enchanted arrows work | B-029, B-030 | S | open |
+| Sounds of items, menus, level-ups, journal | B-051 | S | open |
+| The player can be staggered and knocked out; creatures use their weapons; blood and hit sounds | B-040, B-041, B-067 | M | open |
+| Fighters keep distance, circle, search, give up; casters use all they have | B-042, B-036, B-047 | L | open |
+| Spells hold and end as they should; summons bring the right creature; pools follow magic | B-034, B-035, B-037, B-039 | S each | open |
+| Smaller rules of fights, crafts and trade | B-064 to B-072, B-081, B-082, B-086, B-087 | S each | open |
+
+## Stage 4. The world lives
+
+| What | Items | Size | State |
+|---|---|---|---|
+| The wilds refill; bodies go | B-024 | M | open |
+| Moons with phases, stars, drifting clouds, the red moon | B-026 | M | open |
+| Mournhold under the sky, with its weather | B-020 | M | open |
+| People make way, walk the streets, help each other, react to crime, wear their best, carry torches | B-043, B-044, B-045, B-031 | M each | open |
+| Others swim, drown, and fly when at peace; water moves | B-046, B-090 | M | open |
+| Levers, machines, banners, striders, lava | B-022, B-023 | L | open |
+| Slow stretches outdoors; loading times, long play and battles measured | D19, B-105, B-106 | M | open |
+| More enemies and townspeople (a plugin of its own, built) | PLAN 6.2 | S | owner |
+
+## Stage 5. Screens and the start of a character
+
+| What | Items | Size | State |
+|---|---|---|---|
+| Face, hair, the ten questions, naming one's class, starting spells; the name typed with a controller | B-048, B-038, B-054 | M | open |
+| Journal: every topic heard, links; books with pictures and Daedric letters | B-049, B-050 | M | open |
+| Local map: explored rooms, doors, own notes (the world map is done, D116) | B-052 | M | open |
+| Spellmaking and enchanting with free numbers | B-032 | M | open |
+| Third-person view | B-025 | L | open |
+| Options for picture, sound and keys; colours and text size | B-096, B-097, B-102, B-103, B-104 | S each | open |
+| Films: play from the install, or skip | B-021 | M | owner |
+
+## Stage 6. Mods
+
+| What | Items | Size | State |
+|---|---|---|---|
+| Plugins in a chosen order; saves that survive a changed plugin; choosing the install | B-018, B-017, B-019 | L | open |
+| Script functions that mods use; the game's own words; a console | B-084, B-057, B-059 | M | open |
+
+## Stage 7. New in the remaster (PLAN.md section 5)
+
+Perks; quick menu on a wheel; lock-on; light-and-noise stealth; free placing of things in houses; a pass over balance. Not begun. Spell looks (B-033), full
+movement (B-100), faces (B-099) and hands (B-101) belong here too, as they are more than the original had.
+
+## Stage 8. New art (its own project)
+
+Seyda Neen is in work: outdoors, and since 29 December indoors. Each new solid shape needs the owner's approval. The rest of the world follows town by town.
+
+## Stage 9. Before anyone else gets it
+
+Mac and Linux builds; the check that the original is owned; the leak gate on the whole package; licence and names; a clean-up of old branches and
+worktrees. Only if it is to be public (undecided).
+
+## Waits for the owner
+
+1. Merge the livelier world, switched off (6.2)?
+2. Films: play or skip?
+3. The solid shapes of the new art, model by model.

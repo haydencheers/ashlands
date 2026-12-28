@@ -1,0 +1,193 @@
+# The magic menu and the character sheet (D123): three panels, each of which scrolls by itself.
+
+case: magic-menu
+tags: quick
+cell: Vivec, Arena Pit
+run Player->AddSpell "fire bite"
+run Player->AddSpell "hearth heal"
+run Player->AddSpell "water walking"
+run Player->AddSpell "bound dagger"
+run Player->AddItem "sc_divineintervention" 2
+do Ash.Service Magic
+expect service == 1
+expect menu == 1
+expect page tab == 0
+expect page has spell:fire bite == 1
+expect page has item:sc_divineintervention == 1
+# the highlight goes down the list and the card follows it
+do Ash.Pad Gamepad_DPad_Down
+let one = page marked
+do Ash.Pad Gamepad_DPad_Up
+expect page marked != $one
+# kinds
+do Ash.Pad Gamepad_RightShoulder
+expect page tab == 1
+expect page has item:sc_divineintervention == 0
+do Ash.Pad Gamepad_LeftShoulder
+expect page tab == 0
+do Ash.Pad Gamepad_RightShoulder
+# a favourite gets the first free number and comes first; again lets it go
+do Ash.Pad Gamepad_FaceButton_Left
+expect page line quick key == 1
+do Ash.Pad Gamepad_FaceButton_Left
+do Ash.Pad Gamepad_FaceButton_Left
+expect page line quick key == 1
+# A takes it in hand and closes
+let spell = page card
+do Ash.Pad Gamepad_FaceButton_Bottom
+expect service == 0
+expect menu == 0
+do Ash.Service Magic
+expect page card == $spell
+expect page state == In hand now
+do Ash.Pad Gamepad_FaceButton_Right
+expect service == 0
+
+# Forgetting asks once, and does not touch what one was born with.
+case: magic-menu-forgets
+tags: quick
+cell: Vivec, Arena Pit
+run Player->AddSpell "fire bite"
+do Ash.Service Magic
+do Ash.Pad Gamepad_RightShoulder
+expect page marked == spell:fire bite
+do Ash.Pad Gamepad_FaceButton_Top
+expect page state ~ again
+expect knows fire bite == 1
+do Ash.Pad Gamepad_FaceButton_Top
+expect knows fire bite == 0
+expect page has spell:fire bite == 0
+
+# More spells than the window is high: the highlight stays in sight, Page and End keys jump, and the stick moves the list.
+case: magic-menu-scrolls
+tags: window
+cell: Vivec, Arena Pit
+run Player->AddSpell "fire bite"
+run Player->AddSpell "hearth heal"
+run Player->AddSpell "water walking"
+run Player->AddSpell "bound dagger"
+run Player->AddSpell "bound boots"
+run Player->AddSpell "bound helm"
+run Player->AddSpell "bound shield"
+run Player->AddSpell "bound mace"
+run Player->AddSpell "bound cuirass"
+run Player->AddSpell "bound gauntlets"
+run Player->AddSpell "bound longsword"
+run Player->AddSpell "bound longbow"
+run Player->AddSpell "bound spear"
+run Player->AddSpell "bound battle-axe"
+run Player->AddSpell "shield"
+run Player->AddSpell "chameleon"
+run Player->AddSpell "sanctuary"
+run Player->AddSpell "fireball"
+run Player->AddSpell "spark"
+run Player->AddSpell "frostbite"
+run Player->AddSpell "water breathing"
+run Player->AddSpell "almsivi intervention"
+run Player->AddSpell "divine intervention"
+run Player->AddSpell "mark"
+run Player->AddSpell "recall"
+run Player->AddSpell "levitate"
+run Player->AddSpell "feather"
+run Player->AddSpell "burden"
+run Player->AddSpell "jump"
+run Player->AddSpell "slowfall"
+run Player->AddSpell "light"
+run Player->AddSpell "open"
+run Player->AddSpell "soul trap"
+run Player->AddSpell "dispel"
+run Player->AddSpell "silence"
+do Ash.Service Magic
+pause 0.3
+expect page can-scroll list > 100
+expect page scroll list == 0
+do Ash.Pad End
+pause 0.4
+expect page scroll list > 100
+expect page in-view == 1
+do Ash.Pad Home
+pause 0.4
+expect page scroll list == 0
+expect page in-view == 1
+do Ash.Pad PageDown
+do Ash.Pad PageDown
+pause 0.4
+expect page in-view == 1
+expect page scroll list > 0
+# choosing a favourite keeps the place in the list
+let at = page scroll list
+do Ash.Pad Gamepad_FaceButton_Left
+pause 0.3
+expect page in-view == 1
+do Ash.Pad Home
+pause 0.3
+do Ash.PadAxis Gamepad_RightY -1
+pause 0.6
+do Ash.PadAxis Gamepad_RightY 0
+pause 0.2
+expect page scroll list > 50
+expect page in-view == 1
+
+case: character-sheet
+tags: quick
+cell: Vivec, Arena Pit
+do Ash.Sheet
+expect menu == 1
+expect page tab == 0
+expect page side health ~ of
+expect page side next level ~ of 10
+expect page marked == attribute:0
+expect page card == Strength
+do Ash.Pad Gamepad_RightShoulder
+expect page tab == 1
+expect page rows == 27
+do Ash.Pad Gamepad_RightShoulder
+expect page tab == 2
+expect page has fame == 1
+expect page has bounty == 1
+do Ash.Pad Gamepad_RightShoulder
+expect page has race == 1
+do Ash.Pad Gamepad_FaceButton_Right
+expect menu == 0
+
+# A member sees what the next rank asks for; magic shows in the numbers.
+case: character-sheet-tells
+tags: quick
+cell: Vivec, Arena Pit
+run PCJoinFaction "Fighters Guild"
+run Player->AddItem "p_fortify_strength_s" 1
+do Ash.Sheet
+do Ash.Pad Gamepad_RightShoulder
+do Ash.Pad Gamepad_RightShoulder
+expect page has faction:fighters guild == 1
+expect page marked == faction:fighters guild
+expect page card == Fighters Guild
+expect page line standing ~ of
+do Ash.Pad Gamepad_FaceButton_Right
+do Ash.UseItem p_fortify_strength_s
+pause 0.3
+do Ash.Sheet
+expect page line with magic > 0
+
+# The skills are more than the window is high, and a long description more than its panel.
+case: character-sheet-scrolls
+tags: window
+cell: Vivec, Arena Pit
+do Ash.Sheet
+do Ash.Pad Gamepad_RightShoulder
+pause 0.4
+expect page can-scroll list > 100
+do Ash.Pad End
+pause 0.4
+expect page scroll list > 100
+expect page in-view == 1
+do Ash.Pad Home
+pause 0.4
+expect page scroll list == 0
+do Ash.PadAxis Gamepad_RightY -1
+wait page scroll list > 50 within 2
+do Ash.PadAxis Gamepad_RightY 0
+pause 0.2
+expect page in-view == 1
+do Ash.Pad Gamepad_FaceButton_Right
+expect menu == 0

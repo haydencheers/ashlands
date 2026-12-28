@@ -29,7 +29,9 @@ public:
 	// "Persuade", "Barter", "Training", "Travel": with the NPC being talked to. "Rest": on the player's own.
 	bool Open(const FString& Service);
 	void Close();
-	bool IsOpen() const { return Window.IsValid() || bResting; }
+	bool IsOpen() const { return Window.IsValid() || MagicMenu.IsValid() || bResting; }
+	TSharedPtr<class SAshPagesWindow> MagicMenu;
+	TSharedRef<class SAshPagesWindow> MakeMagicMenu();
 	SAshListWindow* Widget() const { return Window.Get(); }
 	void Sleep(int32 Hours);  // or wait, where one may not: out of sight, behind a fade
 	int32 HoursToRest() const;  // of sleep, until health and magicka are full; 0 when they are
@@ -64,7 +66,6 @@ private:
 public:
 	FString WokenBy;  // the last visitor of a night outdoors (tests)
 private:
-	void ShowMagic();
 	void ShowAlchemy();
 	void Brew();
 	TArray<FString> Ingredients;  // picked for the next potion (ids)

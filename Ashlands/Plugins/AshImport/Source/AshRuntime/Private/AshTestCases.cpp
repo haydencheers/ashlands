@@ -20,6 +20,8 @@
 #include "AshInventory.h"
 #include "AshLive.h"
 #include "AshBag.h"
+#include "AshPages.h"
+#include "Widgets/Layout/SScrollBox.h"
 #include "AshListWindow.h"
 #include "AshMagic.h"
 #include "AshMap.h"
@@ -389,6 +391,31 @@ private:
 		}
 		if (Head == TEXT("inventory-open")) return N(Inv->IsWindowOpen() ? 1 : 0);
 		if (Head == TEXT("focus")) return Yes(Inv->Focused());
+		if (Head == TEXT("page"))  // the open magic menu or character sheet: page tab, marked, rows, right <id>, card, state, line <name>, note <n>, side <name>, scroll|can-scroll <list|card|side>, in-view
+		{
+			const TSharedPtr<SAshPagesWindow> W = Sub<UAshServicesSubsystem>()->MagicMenu.IsValid() ? Sub<UAshServicesSubsystem>()->MagicMenu : Ch->SheetWindow();
+			if (!W) return No(TEXT("no such window is open"));
+			FString What, Of;
+			if (!Rest.Split(TEXT(" "), &What, &Of)) What = Rest;
+			if (What == TEXT("tab")) return N(W->Tab());
+			if (What == TEXT("marked")) return Yes(W->Marked());
+			if (What == TEXT("rows")) return N(W->Ids().Num());
+			if (What == TEXT("has")) return N(W->Ids().Contains(Of) ? 1 : 0);
+			if (What == TEXT("card")) return Yes(W->CardShown().Title);
+			if (What == TEXT("state")) return Yes(W->CardShown().State);
+			if (What == TEXT("in-view")) return N(W->MarkedInView() ? 1 : 0);
+			if (What == TEXT("line") || What == TEXT("side"))
+			{
+				for (const FAshPageRow& R : What == TEXT("line") ? W->CardShown().Lines : W->SideShown()) if (R.Name.Equals(Of, ESearchCase::IgnoreCase)) return Yes(R.Right);
+				return No(TEXT("no such line: ") + Of);
+			}
+			if (What == TEXT("scroll") || What == TEXT("can-scroll"))
+			{
+				const TSharedPtr<SScrollBox> B = W->Panel(Of == TEXT("list") ? 0 : Of == TEXT("card") ? 1 : 2);
+				return N(What == TEXT("scroll") ? B->GetScrollOffset() : B->GetScrollOffsetOfEnd());
+			}
+			return No(TEXT("unknown: page ") + Rest);
+		}
 		if (Head == TEXT("bag"))  // the open inventory: bag marked, bag kind, bag comparing, bag rows, bag their-rows, bag row <n>
 		{
 			const TSharedPtr<SAshBagWindow> Bag = Inv->Bag();
@@ -961,6 +988,15 @@ private:
 				ReadyFrames = 0;
 				// By the door, as a player: with a floor looked for, and whoever follows coming along.
 				FTransform Door;
+				TArray<FString> To;
+				if (Rest.StartsWith(TEXT("outdoors by ")) && Rest.Mid(12).ParseIntoArrayWS(To) == 3)  // out by a door that leads to there (original units)
+				{
+					ash::esm::DoorDestination D;
+					D.pos = {FCString::Atof(*To[0]), FCString::Atof(*To[1]), FCString::Atof(*To[2])};
+					D.rot = {0.f, 0.f, 0.f};
+					Sub<UAshTravelSubsystem>()->Journey(Pc(), FAshCellBuilder::ExteriorMap(), FAshCellBuilder::DoorArrival(D), TEXT("outdoors"));
+					return EStep::Again;
+				}
 				if (Rest != TEXT("outdoors") && FAshCellBuilder::ArrivalInto(Rest, Door)) Sub<UAshTravelSubsystem>()->Journey(Pc(), FAshCellBuilder::InteriorMap(Rest), Door, Rest);
 				else FAshCellBuilder::OpenMap(World(), Rest == TEXT("outdoors") ? FAshCellBuilder::ExteriorMap() : FAshCellBuilder::InteriorMap(Rest));
 				return EStep::Again;

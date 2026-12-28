@@ -48,6 +48,10 @@ public:
 	// The character sheet (C).
 	void ToggleSheet();
 	bool IsSheetOpen() const { return Sheet.IsValid(); }
+	TSharedPtr<class SAshPagesWindow> SheetWindow() const { return Sheet; }
+	TArray<struct FAshPageRow> SheetRows(int32 Tab);
+	struct FAshPageCard SheetCard(const FString& Key);
+	TArray<struct FAshPageRow> SheetSide();
 
 	// What the player may do (script EnablePlayerControls, EnableInventoryMenu ...). All on, except after BeginNewGame:
 	// the opening turns them on one by one (I: a new game starts with the menus, jumping, fighting and magic off).
@@ -98,6 +102,6 @@ private:
 	void EndBuilder();
 	EAshChargenMenu Current = EAshChargenMenu::None;
 	bool bBackToReview = false;
-	TSharedPtr<class SAshSheetWindow> Sheet;
+	TSharedPtr<class SAshPagesWindow> Sheet;
 	bool bNewGame = false;
 };

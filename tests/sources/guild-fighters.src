@@ -1,0 +1,404 @@
+# The Fighters Guild, by who gives the work, each quest done as a player does it. Expected entries are the dialogue results and scripts
+# in Morrowind.esm (`questcheck brief "FG_*"`). Whoever is to be killed is found where they live.
+
+# 1. Eydis in Balmora: rats, egg poachers, the Telvanni agents, the code book.
+case: fighters-1-eydis
+cell: Balmora, Guild of Fighters
+GUILD Fighters Guild|0
+T eydis fire-eye
+A orders
+A cave rat
+J FG_RatHunt 10
+B
+go Balmora, Drarayne Thelas' House
+T drarayne thelas
+A cave rat
+J FG_RatHunt 50
+expect item key_drarayne_thelas == 1
+B
+K rat_cave_fgrh
+go Balmora, Drarayne Thelas' Storage
+K rat_cave_fgrh
+R @rat_cave_fgrh: Disable
+R @rat_cave_fgrh: SetHealth 0
+wait deaths rat_cave_fgrh == 3 within 5
+go Balmora, Drarayne Thelas' House
+T drarayne thelas
+A cave rat
+J FG_RatHunt 100
+B
+go Balmora, Guild of Fighters
+T eydis fire-eye
+A cave rat
+J FG_RatHunt 105
+A orders
+A egg poachers
+J FG_Egg_Poachers 1
+A Shulk Egg Mine
+J FG_Egg_Poachers 10
+B
+go Shulk Egg Mine, Queen's Lair
+K sevilo othan
+K daynila valas
+go Balmora, Guild of Fighters
+T eydis fire-eye
+A egg poachers
+J FG_Egg_Poachers 100
+A Telvanni agents
+J FG_Telvanni_agents 1
+B
+go Ashanammu
+K alynu aralen
+K fothyna herothran
+K sathasa nerothren
+go outdoors by -21660 16680 2124
+do Ash.Slay alveleg
+wait deaths alveleg == 1 within 5
+go Balmora, Guild of Fighters
+T eydis fire-eye
+A Telvanni agents
+J FG_Telvanni_agents 100
+A code book
+J FG_Sottilde 10
+B
+go Balmora, South Wall Cornerclub
+T sottilde
+D sottilde
+A code book
+J FG_Sottilde 50
+expect item bk_sottildescodebook == 1
+B
+go Balmora, Guild of Fighters
+T eydis fire-eye
+A code book
+choose 1
+J FG_Sottilde 100
+
+# 2. Eydis: the debt, the Orc, the gang, the Hunger, Alof's farm.
+case: fighters-2-eydis
+cell: Balmora, Guild of Fighters
+GUILD Fighters Guild|4
+R Journal FG_Sottilde 100
+T eydis fire-eye
+A debt money
+J FG_DeseleDebt 10
+B
+go Suran, Desele's House of Earthly Delights
+R ModDisposition 0
+T helviane desele
+D helviane desele
+A debt money
+J FG_DeseleDebt 70
+B
+go Balmora, Guild of Fighters
+R Player->AddItem Gold_001 1000
+T eydis fire-eye
+A debt money
+choose 1
+J FG_DeseleDebt 100
+B
+X FG_OrcBounty | eydis fire-eye | Balmora, Guild of Fighters | Dura gra-Bol | 10 | dura gra-bol | Balmora, Dura gra-Bol's House | 100
+T eydis fire-eye
+A Orcs at a Daedric ruin
+J FG_AlofsFarm 10
+B
+go Alof's Farmhouse
+T alof the easterner
+A Orcs at a Daedric ruin
+J FG_AlofsFarm 30
+B
+go Ashunartes, Shrine
+K burub gra-bamog
+go Alof's Farmhouse
+T alof the easterner
+A Orcs at a Daedric ruin
+J FG_AlofsFarm 50
+B
+go Balmora, Guild of Fighters
+T eydis fire-eye
+A Orcs at a Daedric ruin
+J FG_AlofsFarm 100
+B
+X FG_VerethiGang | eydis fire-eye | Balmora, Guild of Fighters | Verethi Gang | 10 | dovres verethi | Mannammu | 100
+X FG_HungerLoose | eydis fire-eye | Balmora, Guild of Fighters | Sarano Tomb | 10 | hunger_fghl | Sarano Ancestral Tomb | 100
+
+# 3. Percius in Ald'ruhn: the necromancer of Vas, Beneran, Suran's bandits, flin for Elith-Pal, and the guild cleared.
+case: fighters-3-percius
+cell: Ald-ruhn, Guild of Fighters
+GUILD Fighters Guild|3
+T persius mercius
+A Vas
+J FG_Vas 10
+B
+go outdoors by 7718 186504 590
+T ulyne henim
+A fight together
+J FG_Vas 50
+B
+go Vas, Tower
+do Ash.Slay daris adram
+wait deaths daris adram == 1 within 5
+wait journal FG_Vas >= 70 within 20
+T ulyne henim
+wait journal FG_Vas >= 80 within 5
+B
+go Ald-ruhn, Guild of Fighters
+T persius mercius
+A Vas
+J FG_Vas 100
+B
+X FG_BeneranBounty | persius mercius | Ald-ruhn, Guild of Fighters | Nerer Beneran | 10 | nerer beneran | Sargon | 100
+T persius mercius
+A bandits in Suran
+J FG_SuranBandits 10
+B
+go Suran, Oran Manor
+T avon oran
+A bandits in Suran
+J FG_SuranBandits 30
+B
+go Saturan
+K daldur sarys
+go Suran, Oran Manor
+T avon oran
+A bandits in Suran
+J FG_SuranBandits 100
+B
+go Ald-ruhn, Guild of Fighters
+T persius mercius
+A Elith-Pal Mine
+J FG_ElithPalSupply 10
+expect item potion_cyro_whiskey_01 == 20
+B
+go Elith-Pal Mine
+T dangor
+A flin
+J FG_ElithPalSupply 50
+expect item potion_cyro_whiskey_01 == 0
+B
+go Ald-ruhn, Guild of Fighters
+T persius mercius
+A Elith-Pal Mine
+choose 1
+J FG_ElithPalSupply 100
+
+case: fighters-4-percius-clears-the-guild
+cell: Ald-ruhn, Guild of Fighters
+GUILD Fighters Guild|7
+R Journal FG_ElithPalSupply 100
+T persius mercius
+A Eydis Fire-Eye
+J FG_KillCronies 10
+A Lorbumol gro-Aglakh
+J FG_KillCronies 15
+B
+go Balmora, Guild of Fighters
+K eydis fire-eye
+go Vivec, Guild of Fighters
+K lorbumol gro-aglakh
+go Ald-ruhn, Guild of Fighters
+T persius mercius
+A Eydis Fire-Eye
+J FG_KillCronies 100
+B
+X FG_KillHardHeart | persius mercius | Ald-ruhn, Guild of Fighters | Sjoring Hard-Heart | 10 | sjoring hard-heart | Vivec, Guild of Fighters | 100
+expect rank Fighters Guild == 9
+
+# 5. Hrundi in Sadrith Mora.
+case: fighters-5-hrundi
+cell: Sadrith Mora, Wolverine Hall: Fighter's Guild
+GUILD Fighters Guild|1
+T hrundi
+A Nchurdamz
+J FG_Nchurdamz 10
+B
+go outdoors by 143450 -45182 2663
+T larienna macrina
+A explore together
+choose 3
+J FG_Nchurdamz 20
+B
+go Nchurdamz, Interior
+do Ash.Slay daedroth_fg_nchur
+wait journal FG_Nchurdamz == 90 within 10
+go Sadrith Mora, Wolverine Hall: Fighter's Guild
+T hrundi
+A Nchurdamz
+J FG_Nchurdamz 100
+A Dissapla Mine
+J FG_DissaplaMine 10
+B
+go Dissapla Mine
+T novor drethan
+A Dissapla Mine
+J FG_DissaplaMine 30
+B
+do Ash.Face teres arothan 120
+R Player->SetHealth 9000
+T teres arothan
+A travel together
+choose 1
+J FG_DissaplaMine 50
+B
+# out and in again: he comes along to the entrance, where the owner waits
+go outdoors by 103000 16000 1500
+go Dissapla Mine
+do Ash.Face novor drethan 120
+wait journal FG_DissaplaMine == 70 within 45
+T novor drethan
+A Dissapla Mine
+J FG_DissaplaMine 90
+expect item ingred_raw_glass_01 == 4
+B
+go Sadrith Mora, Wolverine Hall: Fighter's Guild
+T hrundi
+A Dissapla Mine
+J FG_DissaplaMine 100
+A Corprus Stalker
+J FG_CorprusStalker 10
+B
+go Tel Mora, Berwen: Trader
+T berwen
+A Corprus Stalker
+J FG_CorprusStalker 30
+B
+K corprus_stalker_fgcs
+T berwen
+A Corprus Stalker
+J FG_CorprusStalker 90
+B
+go Sadrith Mora, Wolverine Hall: Fighter's Guild
+T hrundi
+A Corprus Stalker
+J FG_CorprusStalker 100
+
+case: fighters-6-hrundi
+cell: Sadrith Mora, Wolverine Hall: Fighter's Guild
+GUILD Fighters Guild|9
+R Journal FG_CorprusStalker 100
+X FG_TenimBounty | hrundi | Sadrith Mora, Wolverine Hall: Fighter's Guild | Rels Tenim | 10 | rels tenim | Shallit | 100
+T hrundi
+A Dunirai Caverns
+J FG_DuniraiSupply 10
+expect item potion_local_liquor_01 == 20
+B
+go Dunirai Caverns
+T nelacar
+A sujamma
+choose 1
+J FG_DuniraiSupply 50
+B
+go Sadrith Mora, Wolverine Hall: Fighter's Guild
+T hrundi
+A Dunirai Caverns
+J FG_DuniraiSupply 100
+B
+X FG_EngaerBounty | hrundi | Sadrith Mora, Wolverine Hall: Fighter's Guild | Engaer | 10 | engaer | Sadrith Mora, Tel Naga Upper Tower | 100
+T hrundi
+A Sondaale of Shimmerene
+J FG_Telasero 10
+B
+go Telasero, Lower Level
+do Ash.Talk sondaale of shimmerene
+wait journal FG_Telasero == 30 within 5
+A travel together
+choose 1
+J FG_Telasero 50
+B
+go Telasero, Upper Level
+go outdoors by 76222 -52880 1436
+wait journal FG_Telasero == 70 within 40
+go Sadrith Mora, Wolverine Hall: Fighter's Guild
+T hrundi
+A Sondaale of Shimmerene
+J FG_Telasero 100
+A Pudai Egg Mine
+J FG_FindPudai 10
+B
+R Player->AddItem misc_uniq_egg_of_gold 7
+T hrundi
+A Pudai Egg Mine
+choose 1
+J FG_FindPudai 100
+
+# 7. Lorbumol in Vivec, and Sjoring behind him.
+case: fighters-7-lorbumol
+cell: Vivec, Guild of Fighters
+GUILD Fighters Guild|4
+T lorbumol gro-aglakh
+A Juicedaw Feather Ring
+J FG_DebtOrc 10
+B
+go Vivec, Hlaalu Plaza
+T nar gro-shagramph
+D nar gro-shagramph
+A Juicedaw Feather Ring
+J FG_DebtOrc 50
+expect item juicedaw ring == 1
+B
+go Vivec, Guild of Fighters
+T lorbumol gro-aglakh
+A Juicedaw Feather Ring
+choose 1
+J FG_DebtOrc 100
+B
+X FG_KhajiitBounty | lorbumol gro-aglakh | Vivec, Guild of Fighters | Dro'Sakhar | 10 | dro'sakhar | Vivec, St. Olms Canal South-Two | 100
+T lorbumol gro-aglakh
+A orders
+J FG_DebtStoine 5
+A debt money
+J FG_DebtStoine 10
+B
+go Ald-ruhn, The Rat In The Pot
+T lirielle stoine
+A debt money
+J FG_DebtStoine 50
+B
+go Vivec, Guild of Fighters
+R Player->AddItem Gold_001 5000
+T lorbumol gro-aglakh
+A debt money
+choose 1
+J FG_DebtStoine 100
+A Tongue-Toad
+J FG_TongueToad 10
+B
+go Ald-ruhn, The Rat In The Pot
+K tongue_toad
+go Vivec, Guild of Fighters
+T lorbumol gro-aglakh
+A Tongue-Toad
+J FG_TongueToad 100
+B
+X FG_SilenceTaxgirl | lorbumol gro-aglakh | Vivec, Guild of Fighters | Adraria Vandacia | 10 | adraria vandacia | Seyda Neen, Census and Excise Warehouse | 100
+
+case: fighters-8-sjoring
+cell: Vivec, Guild of Fighters
+GUILD Fighters Guild|7
+R Journal FG_SilenceMagistrate 100
+T sjoring hard-heart
+A Thieves Guild bosses
+J FG_KillBosses 10
+B
+go Balmora, South Wall Cornerclub
+K habasi
+go Ald-ruhn, The Rat In The Pot
+K aengoth
+go Sadrith Mora, Dirty Muriel's Cornerclub
+K big helende
+go Vivec, Guild of Fighters
+let rank = rank Fighters Guild
+T sjoring hard-heart
+A Thieves Guild bosses
+J FG_KillBosses 100
+expect rank Fighters Guild == $rank + 1
+A master thief
+J FG_BigBosses 10
+B
+go Vivec, Simine Fralinie: Bookseller
+K stacey
+go Vivec, Guild of Fighters
+T sjoring hard-heart
+A master thief
+J FG_BigBosses 100
+wait fighting sjoring hard-heart == 1 within 5

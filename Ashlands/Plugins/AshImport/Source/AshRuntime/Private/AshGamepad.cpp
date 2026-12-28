@@ -326,6 +326,10 @@ bool UAshGamepadSubsystem::MenuButton(const FKey& Key)
 	if (Key == EKeys::Gamepad_LeftShoulder || Key == EKeys::Gamepad_RightShoulder)
 	{
 		if (const UAshDialogueSubsystem* D = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>(); D && D->IsJournalOpen()) SendKey(EKeys::Tab);
+		// The magic menu and the character sheet turn their pages with these.
+		TArray<TSharedRef<SWidget>> Found;
+		const FPadMenu* Menu = TopMenu(Found);
+		if (const TSharedPtr<SWidget> W = Menu ? Menu->Widget.Pin() : nullptr; W && W->GetType() == FName(TEXT("SAshPagesWindow"))) SendKey(Key == EKeys::Gamepad_LeftShoulder ? EKeys::Q : EKeys::F);
 		return true;
 	}
 	// LT with the d-pad puts the row on that quick key, the one the d-pad then uses in the game.

@@ -1,0 +1,481 @@
+# The Thieves Guild, by who gives the work, each quest done as a player does it. Expected entries are the dialogue results and scripts
+# in Morrowind.esm (`questcheck brief "TG_*"`). Stolen things are given by the test: only the taking of them is left out.
+
+# 1. Habasi in Balmora: a diamond, the manor key, brandy, the overdue artifacts, Bragor, the master of security.
+case: thieves-1-habasi
+cell: Balmora, South Wall Cornerclub
+run PCJoinFaction "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+do Ash.Talk habasi
+wait speaker == habasi within 5
+run AddTopic "diamond"
+ask diamond
+expect journal TG_Diamonds == 10
+do Ash.Goodbye
+run Player->AddItem ingred_diamond_01 1
+do Ash.Talk habasi
+wait speaker == habasi within 5
+run AddTopic "diamond"
+ask diamond
+choose 1
+expect journal TG_Diamonds == 100
+run AddTopic "Nerano Manor"
+ask nerano manor
+expect journal TG_ManorKey == 10
+do Ash.Goodbye
+run Player->AddItem key_neranomanor 1
+do Ash.Talk habasi
+wait speaker == habasi within 5
+run AddTopic "Nerano Manor"
+ask nerano manor
+choose 1
+expect journal TG_ManorKey == 100
+run AddTopic "Dwemer artifacts"
+ask dwemer artifacts
+expect journal TG_OverduePayments == 10
+do Ash.Goodbye
+run Player->AddItem misc_dwrv_artifact60 1
+run Player->AddItem misc_dwrv_goblet00 1
+run Player->AddItem misc_dwrv_bowl00 1
+do Ash.Talk habasi
+wait speaker == habasi within 5
+run AddTopic "Dwemer artifacts"
+ask dwemer artifacts
+choose 1
+expect journal TG_OverduePayments == 100
+run AddTopic "jobs"
+ask jobs
+expect journal TG_VintageBrandy == 5
+run AddTopic "Vintage Brandy"
+ask vintage brandy
+expect journal TG_VintageBrandy == 10
+do Ash.Goodbye
+run Player->AddItem p_vintagecomberrybrandy1 1
+do Ash.Talk habasi
+wait speaker == habasi within 5
+run AddTopic "Vintage Brandy"
+ask vintage brandy
+choose 1
+expect journal TG_VintageBrandy == 100
+run AddTopic "New-Shoes Bragor"
+ask new-shoes bragor
+expect journal TG_BrotherBragor == 10
+do Ash.Goodbye
+run Player->AddItem misc_dwrv_artifact50 1
+go Pelagiad, Fort Pelagiad
+do Ash.Talk shadbak gra-burbug
+wait speaker == shadbak gra-burbug within 5
+run AddTopic "New-Shoes Bragor"
+ask new-shoes bragor
+choose 4
+choose 1
+expect journal TG_BrotherBragor == 50
+do Ash.Goodbye
+go Balmora, South Wall Cornerclub
+do Ash.Talk habasi
+wait speaker == habasi within 5
+run AddTopic "New-Shoes Bragor"
+ask new-shoes bragor
+expect journal TG_BrotherBragor == 100
+run AddTopic "jobs"
+ask jobs
+expect journal TG_BalmoraDefenses == 5
+run AddTopic "South Wall"
+ask south wall
+expect journal TG_BalmoraDefenses == 10
+do Ash.Goodbye
+go Balmora, Hecerinde's House
+do Ash.Talk hecerinde
+wait speaker == hecerinde within 5
+run AddTopic "South Wall"
+ask south wall
+expect journal TG_BalmoraDefenses == 50
+do Ash.Goodbye
+go Balmora, South Wall Cornerclub
+do Ash.Talk habasi
+wait speaker == habasi within 5
+run AddTopic "South Wall"
+ask south wall
+expect journal TG_BalmoraDefenses == 100
+
+# 2. Aengoth in Ald'ruhn.
+case: thieves-2-aengoth
+cell: Ald-ruhn, The Rat In The Pot
+run PCJoinFaction "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+do Ash.Talk aengoth
+wait speaker == aengoth within 5
+run AddTopic "Anareren's Devil Tanto"
+ask anareren's devil tanto
+expect journal TG_LootAldruhnMG == 10
+do Ash.Goodbye
+run Player->AddItem devil_tanto_tgamg 1
+do Ash.Talk aengoth
+wait speaker == aengoth within 5
+run AddTopic "Anareren's Devil Tanto"
+ask anareren's devil tanto
+choose 4
+choose 1
+expect journal TG_LootAldruhnMG == 100
+run AddTopic "Withershins"
+ask withershins
+expect journal TG_Withershins == 10
+do Ash.Goodbye
+run Player->AddItem bookskill_restoration1 1
+do Ash.Talk aengoth
+wait speaker == aengoth within 5
+run AddTopic "Withershins"
+ask withershins
+choose 1
+expect journal TG_Withershins == 100
+run AddTopic "scrap metal"
+ask scrap metal
+expect journal TG_AldruhnDefenses == 10
+do Ash.Goodbye
+run Player->AddItem ingred_scrap_metal_01 4
+do Ash.Talk aengoth
+wait speaker == aengoth within 5
+run AddTopic "scrap metal"
+ask scrap metal
+choose 1
+expect journal TG_AldruhnDefenses == 100
+run AddTopic "Boethiah's Pillow Book"
+ask boethiah's pillow book
+expect journal TG_BadGandosa == 10
+do Ash.Goodbye
+run Player->AddItem bk_boethiahpillowbook 1
+do Ash.Talk aengoth
+wait speaker == aengoth within 5
+run AddTopic "Boethiah's Pillow Book"
+ask boethiah's pillow book
+choose 1
+expect journal TG_BadGandosa == 100
+run AddTopic "Redoran Master Helm"
+ask redoran master helm
+expect journal TG_MasterHelm == 10
+do Ash.Goodbye
+run Player->AddItem redoran_master_helm 1
+do Ash.Talk aengoth
+wait speaker == aengoth within 5
+run AddTopic "Redoran Master Helm"
+ask redoran master helm
+choose 1
+expect journal TG_MasterHelm == 100
+run AddTopic "Darts of Judgement"
+ask darts of judgement
+expect journal TG_DartsJudgement == 10
+do Ash.Goodbye
+run Player->AddItem dart_uniq_judgement 4
+do Ash.Talk aengoth
+wait speaker == aengoth within 5
+run AddTopic "Darts of Judgement"
+ask darts of judgement
+choose 1
+expect journal TG_DartsJudgement == 100
+
+# 3. Big Helende in Sadrith Mora.
+case: thieves-3-helende
+cell: Sadrith Mora, Dirty Muriel's Cornerclub
+run PCJoinFaction "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+do Ash.Talk big helende
+wait speaker == big helende within 5
+run AddTopic "potion recipe"
+ask potion recipe
+expect journal TG_CookbookAlchemy == 10
+do Ash.Goodbye
+run Player->AddItem bk_dispelrecipe_tgca 1
+go Sadrith Mora, Wolverine Hall: Mage's Guild
+do Ash.Talk tusamircil
+wait speaker == tusamircil within 5
+run AddTopic "potion recipe"
+ask potion recipe
+choose 1
+expect journal TG_CookbookAlchemy == 50
+do Ash.Goodbye
+go Sadrith Mora, Dirty Muriel's Cornerclub
+do Ash.Talk big helende
+wait speaker == big helende within 5
+run AddTopic "potion recipe"
+ask potion recipe
+expect journal TG_CookbookAlchemy == 100
+run AddTopic "Redoran Cooking Secrets"
+ask redoran cooking secrets
+expect journal TG_RedoranCookbook == 10
+do Ash.Goodbye
+run Player->AddItem bk_redorancookingsecrets 1
+go Sadrith Mora, Fara's Hole in the Wall
+do Ash.Talk fara
+wait speaker == fara within 5
+run AddTopic "Redoran Cooking Secrets"
+ask redoran cooking secrets
+choose 1
+expect journal TG_RedoranCookbook == 50
+do Ash.Goodbye
+go Sadrith Mora, Dirty Muriel's Cornerclub
+do Ash.Talk big helende
+wait speaker == big helende within 5
+run AddTopic "Redoran Cooking Secrets"
+ask redoran cooking secrets
+expect journal TG_RedoranCookbook == 100
+run AddTopic "Grandmaster's Retort"
+ask grandmaster's retort
+expect journal TG_GrandmasterRetort == 10
+do Ash.Goodbye
+run Player->AddItem apparatus_g_retort_01 1
+do Ash.Talk big helende
+wait speaker == big helende within 5
+run AddTopic "Grandmaster's Retort"
+ask grandmaster's retort
+choose 1
+expect journal TG_GrandmasterRetort == 100
+run AddTopic "hire a wizard"
+ask hire a wizard
+expect journal TG_SadrithMoraDefenses == 10
+do Ash.Goodbye
+go Sadrith Mora, Wolverine Hall: Mage's Guild
+do Ash.Talk arielle phiencel
+wait speaker == arielle phiencel within 5
+run AddTopic "hire a wizard"
+ask hire a wizard
+expect journal TG_SadrithMoraDefenses == 50
+do Ash.Goodbye
+run Player->AddItem ingred_raw_ebony_01 4
+do Ash.Talk arielle phiencel
+wait speaker == arielle phiencel within 5
+run AddTopic "hire a wizard"
+ask hire a wizard
+choose 1
+expect journal TG_SadrithMoraDefenses == 70
+do Ash.Goodbye
+go Sadrith Mora, Dirty Muriel's Cornerclub
+do Ash.Talk big helende
+wait speaker == big helende within 5
+run AddTopic "hire a wizard"
+ask hire a wizard
+expect journal TG_SadrithMoraDefenses == 100
+run AddTopic "Felen Maryon's staff"
+ask felen maryon's staff
+choose 1
+expect journal TG_EbonyStaff == 20
+do Ash.Goodbye
+run Player->AddItem "ebony staff caper" 1
+do Ash.Talk big helende
+wait speaker == big helende within 5
+run AddTopic "Felen Maryon's staff"
+ask felen maryon's staff
+expect journal TG_EbonyStaff == 20
+
+# 4. Jim Stacey in Vivec: the war with the Camonna Tong.
+case: thieves-4-stacey
+cell: Vivec, Simine Fralinie: Bookseller
+run PCJoinFaction "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+do Ash.Talk stacey
+wait speaker == stacey within 5
+run AddTopic "Nads Tharen"
+ask nads tharen
+expect journal TG_BrotherThief == 10
+do Ash.Goodbye
+run Player->AddItem key_tgbt 1
+do Ash.Talk stacey
+wait speaker == stacey within 5
+run AddTopic "Nads Tharen"
+ask nads tharen
+choose 1
+expect journal TG_BrotherThief == 100
+run AddTopic "help us fight"
+ask help us fight
+expect journal TG_EnemyParley == 10
+do Ash.Goodbye
+go Ald-ruhn, Guild of Fighters
+do Ash.Talk persius mercius
+wait speaker == persius mercius within 5
+run @persius mercius: SetDisposition 100
+run AddTopic "help us fight"
+ask help us fight
+expect journal TG_EnemyParley == 50
+choose 2
+expect journal TG_EnemyParley == 60
+choose 1
+expect journal TG_EnemyParley == 70
+do Ash.Goodbye
+go Vivec, Simine Fralinie: Bookseller
+do Ash.Talk stacey
+wait speaker == stacey within 5
+run AddTopic "help us fight"
+ask help us fight
+expect journal TG_EnemyParley == 100
+run AddTopic "Bitter Cup"
+ask bitter cup
+expect journal TG_BitterBribe == 10
+do Ash.Goodbye
+run Player->AddItem artifact_bittercup_01 1
+go Balmora, Guild of Fighters
+do Ash.Talk eydis fire-eye
+wait speaker == eydis fire-eye within 5
+run AddTopic "Bitter Cup"
+ask bitter cup
+choose 1
+expect journal TG_BitterBribe == 50
+do Ash.Goodbye
+go Vivec, Simine Fralinie: Bookseller
+do Ash.Talk stacey
+wait speaker == stacey within 5
+run AddTopic "Bitter Cup"
+ask bitter cup
+expect journal TG_BitterBribe == 100
+run AddTopic "Hrundi's woman"
+ask hrundi's woman
+expect journal TG_Hostage == 10
+do Ash.Goodbye
+go Sadrith Mora, Fara's Hole in the Wall
+do Ash.Talk falena hlaren
+wait speaker == falena hlaren within 5
+run @falena hlaren: SetDisposition 100
+run AddTopic "Hrundi's woman"
+ask hrundi's woman
+expect journal TG_Hostage == 60
+do Ash.Goodbye
+go Sadrith Mora, Wolverine Hall: Fighter's Guild
+do Ash.Talk hrundi
+wait speaker == hrundi within 5
+run AddTopic "join our cause"
+ask join our cause
+expect journal TG_Hostage == 70
+do Ash.Goodbye
+go Vivec, Simine Fralinie: Bookseller
+do Ash.Talk stacey
+wait speaker == stacey within 5
+run AddTopic "Hrundi's woman"
+ask hrundi's woman
+expect journal TG_Hostage == 100
+run AddTopic "Ienith"
+ask ienith
+expect journal TG_KillIenith == 10
+do Ash.Goodbye
+go Dren Plantation, Dren's Villa
+run Player->SetHealth 9000
+do Ash.Hurt navil ienith 1
+# his brother comes when he is struck
+wait here ranes ienith == 1 within 5
+run Player->SetHealth 9000
+run @navil ienith: SetHealth 0
+wait dead navil ienith == 1 within 5
+run Player->SetHealth 9000
+run @ranes ienith: SetHealth 0
+wait dead ranes ienith == 1 within 5
+go Vivec, Simine Fralinie: Bookseller
+do Ash.Talk stacey
+wait speaker == stacey within 5
+run AddTopic "Ienith"
+ask ienith
+expect journal TG_KillIenith == 100
+do Ash.Goodbye
+# TG_KillHardHeart
+go Vivec, Simine Fralinie: Bookseller
+do Ash.Talk stacey
+wait speaker == stacey within 5
+run AddTopic "Sjoring Hard-Heart"
+ask sjoring hard-heart
+expect journal TG_KillHardHeart == 10
+do Ash.Goodbye
+go Vivec, Guild of Fighters
+run Player->SetHealth 9000
+run @sjoring hard-heart: SetHealth 0
+wait dead sjoring hard-heart == 1 within 5
+go Vivec, Simine Fralinie: Bookseller
+do Ash.Talk stacey
+wait speaker == stacey within 5
+ask sjoring hard-heart
+expect journal TG_KillHardHeart == 100
+do Ash.Goodbye
+expect item skeleton_key == 1
+
+# 5. Jim Stacey again: the Bal Molagmer, who steal from the unjust and give to the poor.
+case: thieves-5-bal-molagmer
+cell: Vivec, Simine Fralinie: Bookseller
+run PCJoinFaction "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+do Ash.Talk stacey
+wait speaker == stacey within 5
+run AddTopic "Bal Molagmer"
+ask bal molagmer
+expect journal TG_SS_Generosity1 == 1
+expect item common_glove_l_balmolagmer == 1
+do Ash.Goodbye
+do Ash.UseItem common_glove_l_balmolagmer
+do Ash.UseItem common_glove_r_balmolagmer
+pause 1
+do Ash.Talk stacey
+wait speaker == stacey within 5
+run AddTopic "Hlervu Locket"
+ask hlervu locket
+expect journal TG_SS_Generosity1 == 10
+do Ash.Goodbye
+run Player->AddItem exquisite_amulet_hlervu1 1
+go outdoors by -7301 53000 2379
+do Ash.Talk braynas hlervu
+wait speaker == braynas hlervu within 5
+run AddTopic "Hlervu Locket"
+ask hlervu locket
+choose 3
+choose 2
+expect journal TG_SS_Generosity1 == 55
+do Ash.Goodbye
+go Vivec, Simine Fralinie: Bookseller
+do Ash.Talk stacey
+wait speaker == stacey within 5
+run AddTopic "Hlervu Locket"
+ask hlervu locket
+expect journal TG_SS_Generosity1 == 100
+run AddTopic "corruption"
+ask corruption
+expect journal TG_SS_Yngling == 10
+do Ash.Goodbye
+run Player->AddItem bk_ynglingledger 1
+do Ash.Talk stacey
+wait speaker == stacey within 5
+run AddTopic "corruption"
+ask corruption
+choose 1
+expect journal TG_SS_Yngling == 100
+run AddTopic "forged land deed"
+ask forged land deed
+expect journal TG_SS_Generosity2 == 10
+do Ash.Goodbye
+run Player->AddItem bk_indreledeed 1
+go outdoors by -12181 -71480 98
+do Ash.Talk indrele rathryon
+wait speaker == indrele rathryon within 5
+run AddTopic "forged land deed"
+ask forged land deed
+choose 3
+choose 1
+expect journal TG_SS_Generosity2 == 50
+do Ash.Goodbye
+go Vivec, Simine Fralinie: Bookseller
+do Ash.Talk stacey
+wait speaker == stacey within 5
+run AddTopic "forged land deed"
+ask forged land deed
+expect journal TG_SS_Generosity2 == 100
+run AddTopic "Enamor"
+ask enamor
+expect journal TG_SS_Enamor == 10

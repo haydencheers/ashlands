@@ -213,6 +213,6 @@ The first entries were written the same morning, some hours after the work, from
   someone else's answer, so whether every topic can be reached is not shown.
 
 ### Defects closed by the owner; looted armour looked at again
-- **What:** D19, D49, D55, D69, D71, D77, D83 and D100 are closed without a fix, to be opened again if seen. D93 (looted armour stays on) stays open.
+- **What:** D19, D49, D55, D69, D71, D77, D83 and D100 are closed without a fix, to be opened again if seen. D93 (looted armour stays on) counts as fixed since 6b70e42.
 - **Decided by:** the owner.
 - **Checked:** D93 with pictures of two bodies before and after looting: the armour came off both. **Not checked:** many other bodies, or a controller.

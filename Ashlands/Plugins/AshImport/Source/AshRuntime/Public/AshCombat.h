@@ -118,6 +118,7 @@ public:
 	// What the player stole goes into the chest marked as evidence in the nearest prison (B-016).
 	void ImpoundStolen();
 	bool IsGuard(const class UAshReferenceComponent& Who) const;
+	const class UAshBehindComponent* GetOwnBody() const { return OwnBody; }
 	// The guard who came to arrest the player: dialogue's Alarmed condition is true for him.
 	bool IsArresting(const AActor* A) const { return A && Arresting.Get() == A; }
 
@@ -178,6 +179,7 @@ private:
 	float HitFlash = 0.f;
 
 	UPROPERTY() TObjectPtr<class UAshFirstPersonComponent> ViewArms;
+	UPROPERTY() TObjectPtr<class UAshBehindComponent> OwnBody;
 	TSharedPtr<SAshHud> Hud;
 	TSharedPtr<class SWidget> HudWidget;
 	TWeakObjectPtr<UWorld> HudWorld;

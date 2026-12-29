@@ -41,7 +41,7 @@ Written 30 December 2026, from the task cards, the feature audit (B-numbers), th
 
 | No | What | Card | Size | State |
 |---|---|---|---|---|
-| 20 | Third-person view; hands seen casting, with a torch, at a lock | F-g, B-025, B-101 | L | open |
+| 20 | Third-person view; hands seen casting, with a torch, at a lock | F-g, B-025, B-101 | L | **done 30 December** (`behind.txt`), but for hands at a lock and a werewolf's own body |
 | 21 | Choosing face and hair, the ten questions, a class of one's own with a name, starting spells, a name typed with the controller | F-a, B-048, B-038, B-054 | L | open |
 | 22 | The keys that cannot be set yet (Escape, Tab, F5, F9, Caps Lock, Z, 1 to 9); keys inside windows; windows by keyboard alone | F-e, B-104 | S | open |
 | 23 | Next and previous weapon and spell; hide the display; a key for pictures; always the best blow | F-e, B-097 | S | open |

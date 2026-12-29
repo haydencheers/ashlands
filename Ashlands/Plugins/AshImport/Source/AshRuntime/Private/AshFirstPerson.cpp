@@ -12,10 +12,8 @@
 #include "ash/character/Character.h"
 #include "ash/esm/Actors.h"
 
-namespace
-{
 // The clip name suffix and attack group of a weapon (WPDT type, spec/esm.md).
-void WeaponClips(const ash::esm::BaseObject* Weapon, FString& Suffix, FString& Group)
+void AshWeaponClips(const ash::esm::BaseObject* Weapon, FString& Suffix, FString& Group)
 {
 	Suffix = TEXT("hh");
 	Group = TEXT("HandToHand");
@@ -30,7 +28,6 @@ void WeaponClips(const ash::esm::BaseObject* Weapon, FString& Suffix, FString& G
 	default: Suffix = TEXT("1h"); Group = TEXT("WeaponOneHand"); break;
 	}
 }
-}  // namespace
 
 UAshClip* UAshFirstPersonComponent::Find(const FString& Group, const FString& Range)
 {
@@ -112,6 +109,39 @@ bool UAshFirstPersonComponent::Build(const ash::esm::BaseObject* Weapon)
 	return Arms != nullptr;
 }
 
+// A lit torch is carried in sight, weapon out or not (B-101): upright at the lower left, its handle out of the picture. The data has no
+// movement for it with the arms alone, and the whole body's puts a shoulder before the eye.
+void UAshFirstPersonComponent::Carry(const ash::esm::BaseObject* Lit, float DeltaTime)
+{
+	AAshPlayerCharacter* P = Cast<AAshPlayerCharacter>(GetOwner());
+	const FString Model = Lit ? FString(UTF8_TO_TCHAR(Lit->model.c_str())) : FString();
+	if (Model != TorchModel)
+	{
+		if (Torch) Torch->DestroyComponent();
+		Torch = nullptr;
+		TorchModel = Model;
+		if (UStaticMesh* Mesh = Lit && P ? UAshCombatSubsystem::ItemMesh(this, Model) : nullptr)
+		{
+			Torch = NewObject<UStaticMeshComponent>(P);
+			Torch->SetStaticMesh(Mesh);
+			Torch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Torch->SetCastShadow(false);
+			Torch->SetupAttachment(P->Camera);
+			Torch->RegisterComponent();
+		}
+	}
+	if (!Torch) return;
+	// Its top a little under the middle of the picture; it swings with the steps and lags behind a turn.
+	const float Top = FMath::Min(20.f, float(Torch->GetStaticMesh()->GetBoundingBox().Max.Z));  // of the wood: a flame's box reaches a metre higher
+	const float Steps = FMath::Min(1.f, float(P->GetVelocity().Size2D()) / 400.f);
+	Swing += DeltaTime * (3.f + 5.f * Steps);
+	const float View = float(P->GetControlRotation().Yaw);
+	Lag = FMath::FInterpTo(Lag + FMath::FindDeltaAngleDegrees(View, SawYaw), 0.f, DeltaTime, 7.f);
+	SawYaw = View;
+	Torch->SetRelativeLocation(FVector(58.f, -31.f - FMath::Clamp(Lag, -12.f, 12.f) * -0.5f, -9.f - Top + (0.4f + 1.4f * Steps) * FMath::Sin(Swing)));
+	Torch->SetRelativeRotation(FRotator(-6.f - FMath::Clamp(float(P->GetControlRotation().GetNormalized().Pitch), -40.f, 40.f) * 0.6f, 0.f, -7.f + (0.6f + 1.6f * Steps) * FMath::Sin(Swing * 0.5f)));
+}
+
 void UAshFirstPersonComponent::FollowEye()
 {
 	// The skeleton carries the eye point, and the clips move the body about it. The model faces 90 degrees away from
@@ -123,6 +153,7 @@ void UAshFirstPersonComponent::FollowEye()
 
 void UAshFirstPersonComponent::Update(const FAshArmsState& State, float DeltaTime)
 {
+	if (State.Cast >= 0.f) Carry(State.Torch, DeltaTime);
 	if (State.Cast >= 0.f && Build(nullptr))
 	{
 		Arms->SetVisibility(true, true);
@@ -136,6 +167,7 @@ void UAshFirstPersonComponent::Update(const FAshArmsState& State, float DeltaTim
 		FollowEye();
 		return;
 	}
+	Carry(State.Torch, DeltaTime);
 	if (!State.bReady)
 	{
 		if (Arms) Arms->SetVisibility(false, true);
@@ -145,7 +177,7 @@ void UAshFirstPersonComponent::Update(const FAshArmsState& State, float DeltaTim
 	if (!Build(State.Weapon)) return;
 	Arms->SetVisibility(true, true);
 	FString Suffix, Group;
-	WeaponClips(State.Weapon, Suffix, Group);
+	AshWeaponClips(State.Weapon, Suffix, Group);
 	const bool bShoots = State.Weapon && State.Weapon->weapon && State.Weapon->weapon->type >= 9;
 	const TCHAR* Sub = bShoots ? TEXT("Shoot") : State.Attack == 1 ? TEXT("Slash") : State.Attack == 2 ? TEXT("Thrust") : TEXT("Chop");
 	auto Range = [Sub](const TCHAR* From, const TCHAR* To) { return FString::Printf(TEXT("%s %s|%s %s"), Sub, From, Sub, To); };

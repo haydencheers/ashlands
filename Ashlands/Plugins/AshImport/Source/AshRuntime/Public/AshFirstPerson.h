@@ -12,6 +12,9 @@ class UAshClip;
 class UStaticMeshComponent;
 namespace ash::esm { struct BaseObject; }
 
+// The endings and the group of clips of what is held (null: bare hands).
+void AshWeaponClips(const ash::esm::BaseObject* Weapon, FString& Suffix, FString& Group);
+
 // What the combat rules say the arms are doing this frame.
 struct FAshArmsState
 {
@@ -22,6 +25,7 @@ struct FAshArmsState
 	bool bBlocking = false;
 	float Cast = -1.f;                             // 0..1 through the movement of a spell; the hands show for it
 	const TCHAR* CastWay = nullptr;                // Self, Touch, Target
+	const ash::esm::BaseObject* Torch = nullptr;   // a lit torch or lantern in the left hand
 	float HitAt = 0.14f, SwingEnd = 0.32f;
 	uint8 Attack = 0;                              // ash::combat::AttackType: chop, slash, thrust
 };
@@ -42,6 +46,10 @@ private:
 
 	UPROPERTY() TObjectPtr<UAshPoseComponent> Arms;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Held;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Torch;
+	FString TorchModel;
+	void Carry(const ash::esm::BaseObject* Lit, float DeltaTime);
+	float Swing = 0.f, Lag = 0.f, SawYaw = 0.f;
 	UPROPERTY() TObjectPtr<UAshClip> Playing;
 	FString Look, HeldModel, Skeleton;
 	float EquipLeft = 0.f;

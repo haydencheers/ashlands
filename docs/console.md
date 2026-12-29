@@ -52,6 +52,7 @@ The log is `Ashlands/Saved/Logs/Ashlands.log`; a packaged game has its own `Ashl
 | `Ash.Later` | `<hours>` | Lets so many hours pass at once: shops refill, the day goes on. **Saved.** | `Ash.Later 24` |
 | `Ash.Weather` | `[name] [now]` | Changes the weather outdoors: clear, cloudy, foggy, overcast, rain, thunder, ash, blight, snow, blizzard (or 0 to 9). It comes slowly, or at once with `now`; later it changes again by itself. Alone: says what it is. **Saved.** | `Ash.Weather rain now` |
 | `Ash.Strike` | `[seconds]` | A stroke of lightning now, in a thunderstorm; with a number it stands that long, for a picture. | `Ash.Strike 3` |
+| `Ash.View` | `behind|own [cm]` | Seen from behind, so many centimetres away (110 to 480), or from one's own eyes. In play: V, the wheel, or the View button held. | `Ash.View behind 300` |
 
 ### Going somewhere
 | Command | Arguments | What it does | Example |

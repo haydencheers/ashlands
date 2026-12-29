@@ -706,3 +706,10 @@ The first entries were written the same morning, some hours after the work, from
 
 ### Everything that is left, in one list
 - **What:** docs/remaining.md, 53 rows, from all plans and lists; four findings of the audit had no card. **Decided by:** the owner asked for it. Older plans still call things missing that are done; the code decided.
+
+### The view from behind (F-g), and a torch in sight
+- **What:** the player has a body, moved by the original's own clips, with what they wear and hold; a camera behind them that keeps off walls (`AshBehind`, `AAshPlayerCharacter::PlaceView`; spec/rules.md 13).
+- **Decided by:** the plan; the owner asked to go on with the list. Mine: the keys, the distances, that one who stands still can be looked at from the front.
+- **On the way:** for a torch in first person the whole body's movement put a shoulder before the eye; now only the torch is shown.
+- **Checked:** seven cases, among them what the body does move by move; pictures by day and night, standing, armed, crouched. **Not checked:** a fight from behind by hand; swimming and levitating by eye; beast races; how the wheel and the held button feel.
+- **Left:** a werewolf's own body from behind (one sees the person); hands at a lock.

@@ -252,7 +252,7 @@ void UAshPoseComponent::Live(float DeltaTime)
 	// The one they fight, or talk to; else the player now and then, when close by and not behind them.
 	const UAshCombatComponent* Fight = Me->FindComponentByClass<UAshCombatComponent>();
 	const AActor* Whom = Fight && Fight->IsFighting() ? Fight->GetTarget() : nullptr;
-	if (!Whom && Player && FVector::DistSquared(Player->GetActorLocation(), At) < FMath::Square(500.f))
+	if (!Whom && Player && Player != Me && FVector::DistSquared(Player->GetActorLocation(), At) < FMath::Square(500.f))
 	{
 		if (AshAnim::Talking(Me)) Whom = Player;
 		else
@@ -278,6 +278,12 @@ void UAshPoseComponent::Live(float DeltaTime)
 			WantYaw = FMath::Clamp(Side, -65.f, 65.f);
 			WantPitch = FMath::Clamp(float(To.Rotation().Pitch), -30.f, 30.f);
 		}
+	}
+	if (Me == Player && Player && Up > 0.f)  // the player's own body: where they look
+	{
+		const FRotator Looks = Player->GetControlRotation();
+		const float Side = FMath::FindDeltaAngleDegrees(float(Ahead.Rotation().Yaw), float(Looks.Yaw));
+		if (FMath::Abs(Side) < 115.f) { WantYaw = FMath::Clamp(Side, -70.f, 70.f); WantPitch = FMath::Clamp(FRotator::NormalizeAxis(float(Looks.Pitch)), -30.f, 35.f); }
 	}
 	// Quick at first and slowing, but never a snap.
 	const auto Ease = [DeltaTime](float From, float To) { return From + FMath::Clamp(FMath::FInterpTo(From, To, DeltaTime, 5.f) - From, -200.f * DeltaTime, 200.f * DeltaTime); };

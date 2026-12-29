@@ -10,6 +10,8 @@
 #include "AshMagic.h"
 #include "UObject/UObjectIterator.h"
 
+#include "AshBehind.h"
+#include "AshUnits.h"
 #include "AshFirstPerson.h"
 #include "AshAssets.h"
 #include "AshCells.h"
@@ -925,7 +927,7 @@ void UAshCombatSubsystem::LandPlayerSwing()
 	if (!PC) return;
 	FVector Eye;
 	FRotator Rot;
-	PC->GetPlayerViewPoint(Eye, Rot);
+	AshView::Aim(PC, Eye, Rot);
 	const FVector Fwd = Rot.Vector();
 	const ash::esm::BaseObject* Wp = EquippedWeapon();
 	if (Wp && ash::combat::isRanged(Wp))
@@ -998,6 +1000,14 @@ void UAshCombatSubsystem::UpdateViewWeapon(float DeltaTime)
 	S.SwingEnd = kSwingEnd;
 	// While winding up the attack is not chosen yet: show the one the movement keys would give.
 	S.Attack = bWindingUp ? AttackFromMovement() : PendingType;
+	if (const UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>(); Inv && !Inv->LitLight().IsEmpty() && !bPlayerDead && !bDown) S.Torch = Inv->ItemRecord(Inv->LitLight());
+	if (!OwnBody || OwnBody->GetOwner() != P)
+	{
+		OwnBody = NewObject<UAshBehindComponent>(P);
+		OwnBody->RegisterComponent();
+	}
+	OwnBody->Update(S, P->SeenFromBehind(), bPlayerDead, bDown, DeltaTime);
+	if (P->SeenFromBehind()) { S.bReady = false; S.Cast = -1.f; S.Torch = nullptr; }  // no arms before the eye
 	ViewArms->Update(S, DeltaTime);
 }
 
@@ -1460,7 +1470,7 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 		{
 			FVector Eye;
 			FRotator Look;
-			PC->GetPlayerViewPoint(Eye, Look);
+			AshView::Aim(PC, Eye, Look);
 			FCollisionQueryParams Q(SCENE_QUERY_STAT(AshAim), false, PC->GetPawn());
 			FHitResult Aim;
 			if (AimWorld->LineTraceSingleByChannel(Aim, Eye, Eye + Look.Vector() * 1500.f, ECC_Pawn, Q) && Aim.GetActor())

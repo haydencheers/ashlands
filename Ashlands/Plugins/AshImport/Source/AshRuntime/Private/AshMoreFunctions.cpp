@@ -2,6 +2,7 @@
 // Names and meanings are the Construction Set's.
 
 #include "AshWorldFunctions.h"
+#include "AshPlayer.h"
 
 #include "AshCombat.h"
 #include "AshInventory.h"
@@ -143,11 +144,16 @@ bool AshMoreFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRefe
 		if (Is(TEXT("GetPlayerMagicDisabled"))) { Out = Ch->Controls.bMagic ? 0 : 1; return true; }
 		if (Is(TEXT("GetPlayerViewSwitchDisabled"))) { Out = Ch->Controls.bViewSwitch ? 0 : 1; return true; }
 	}
-	// There is no third person or idle camera yet: the switches are kept, and the view stays first person.
+	// There is no idle camera: its switches are kept.
 	if (Is(TEXT("EnableVanityMode"))) { State->Flags.Remove(TEXT("vanityoff")); return true; }
 	if (Is(TEXT("DisableVanityMode"))) { State->Flags.Add(TEXT("vanityoff")); return true; }
 	if (Is(TEXT("GetVanityModeDisabled"))) { Out = State->Flags.Contains(TEXT("vanityoff")) ? 1 : 0; return true; }
-	if (Is(TEXT("PCForce1stPerson")) || Is(TEXT("PCForce3rdPerson")) || Is(TEXT("PCGet3rdPerson"))) return true;
+	if (AAshPlayerCharacter* Seen = Cast<AAshPlayerCharacter>(Player))
+	{
+		if (Is(TEXT("PCForce1stPerson"))) { Seen->SetBehind(false); return true; }
+		if (Is(TEXT("PCForce3rdPerson"))) { Seen->SetBehind(true); return true; }
+		if (Is(TEXT("PCGet3rdPerson"))) { Out = Seen->IsBehind() ? 1 : 0; return true; }
+	}
 	if (Is(TEXT("EnableLevelUpMenu"))) return true;  // a level is taken on resting, where the menu shows
 	if (const ACharacter* Body = Cast<ACharacter>(Player))
 	{

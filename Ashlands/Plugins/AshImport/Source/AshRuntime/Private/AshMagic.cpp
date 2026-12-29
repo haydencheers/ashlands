@@ -1,4 +1,5 @@
 #include "AshMagic.h"
+#include "AshBehind.h"
 #include "AshOptions.h"
 #include "AshAmbience.h"
 #include "AshSound.h"
@@ -837,7 +838,7 @@ void UAshMagicSubsystem::Touch(const std::vector<ash::esm::MagicEffect>& Effects
 	if (!PC || !PC->GetPawn()) return;
 	FVector Eye;
 	FRotator Look;
-	PC->GetPlayerViewPoint(Eye, Look);
+	AshView::Aim(PC, Eye, Look);
 	FHitResult Hit;
 	const FCollisionQueryParams Q(TEXT("AshTouch"), false, PC->GetPawn());
 	if (W->SweepSingleByChannel(Hit, Eye, Eye + Look.Vector() * kTouchReach, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(20.f), Q))
@@ -855,7 +856,7 @@ void UAshMagicSubsystem::Launch(const std::vector<ash::esm::MagicEffect>& Effect
 	if (!PC || !D) return;
 	FVector Eye;
 	FRotator Look;
-	PC->GetPlayerViewPoint(Eye, Look);
+	AshView::Aim(PC, Eye, Look);
 	FLinearColor Colour(0.6f, 0.7f, 1.f);
 	float Speed = 1.f;
 	FString BoltSound;
@@ -1092,7 +1093,7 @@ void UAshMagicSubsystem::Deliver(const std::vector<ash::esm::MagicEffect>& Effec
 	{
 		FVector Eye;
 		FRotator Look;
-		PC->GetPlayerViewPoint(Eye, Look);
+		AshView::Aim(PC, Eye, Look);
 		const FVector Hand = Eye + Look.Vector() * 90.f - FVector(0, 0, 30.f);
 		Flash(Hand, Effects, bTarget ? ash::magic::kRangeTarget : bTouch ? ash::magic::kRangeTouch : ash::magic::kRangeSelf, false);
 	}

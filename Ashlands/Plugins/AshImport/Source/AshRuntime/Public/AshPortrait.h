@@ -11,6 +11,10 @@ class USceneCaptureComponent2D;
 class UStaticMeshComponent;
 class UTextureRenderTarget2D;
 
+namespace ash::esm { struct BaseObject; class WorldDatabase; }
+// The player as a person's record: race, sex, face, hair and what is worn. Key names all of it. False before there is a character.
+bool AshPlayerRecord(class UGameInstance* GI, const ash::esm::WorldDatabase& Db, ash::esm::BaseObject& Me, FString& Key);
+
 UCLASS()
 class ASHRUNTIME_API AAshPortrait : public AActor
 {

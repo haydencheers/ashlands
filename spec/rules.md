@@ -185,3 +185,12 @@ Unless marked otherwise the rules are ours (I).
 - **Fish and flyers at peace** go about within their wander distance (at most 30 m), fish between bed and surface, flyers 1.8 m or more above the ground.
 - **Flight**: a way out is chosen for its room and for leading away, and kept for 0.8 s.
 - **Rings**: every 55 cm waded or swum, now and then about who stands, when somebody or an arrow falls in; twelve at once, within 40 m. Rain makes its own within 25 m.
+
+## 13. The view from behind (ours)
+
+- **V** changes the view, the mouse wheel goes nearer, into one's own eyes and out again (110 to 480 cm), the controller's View button changes it when held for 0.4 s (a tap opens the map). The view of last time is kept with the options.
+- The camera stands behind the right shoulder and comes nearer where a wall is in the way; with less than 55 cm of room one sees from one's own eyes.
+- Whoever stands still can be looked at from all sides: the body turns along only when walking, with a weapon out, or casting. The head looks where one looks.
+- Blows, shots, spells and opening start at the character's own eyes and go to what the crosshair rests on; what stands between the camera and the character is not aimed at.
+- Scripts force and forbid the view (`PCForce1stPerson`, `PCForce3rdPerson`, `DisablePlayerViewSwitch`); the opening does.
+- A lit torch is seen in one's own hand, also from one's own eyes.

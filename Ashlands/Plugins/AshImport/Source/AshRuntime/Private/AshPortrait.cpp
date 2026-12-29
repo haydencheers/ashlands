@@ -40,6 +40,29 @@ std::string FirstPart(const ash::esm::WorldDatabase& Db, const std::string& Race
 }
 }  // namespace
 
+bool AshPlayerRecord(UGameInstance* GI, const ash::esm::WorldDatabase& Db, ash::esm::BaseObject& Me, FString& Key)
+{
+	UAshCharacterSubsystem* Character = GI ? GI->GetSubsystem<UAshCharacterSubsystem>() : nullptr;
+	const UAshInventorySubsystem* Inventory = GI ? GI->GetSubsystem<UAshInventorySubsystem>() : nullptr;
+	if (!Character || !Inventory || Character->Pc().race.empty()) return false;
+	const ash::character::Character& Pc = Character->Pc();
+	Key = FString(UTF8_TO_TCHAR(Pc.race.c_str())) + (Pc.female ? TEXT("/f") : TEXT("/m"));
+	Me.id = "player";
+	Me.type = ash::esm::BaseType::Npc;
+	Me.actor.emplace();
+	Me.actor->race = Pc.race;
+	if (Pc.female) Me.actor->flags |= ash::esm::kNpcFemale;
+	for (const auto& [Slot, Id] : Inventory->Equipped)
+	{
+		if (Slot == TEXT("weapon") || Slot == TEXT("ammo") || !Inventory->IsEquipped(Id)) continue;
+		Me.actor->inventory.emplace_back(1, std::string(TCHAR_TO_UTF8(*Id)));
+		Key += TEXT("/") + Id;
+	}
+	Me.actor->head = FirstPart(Db, Pc.race, Pc.female, 0);
+	Me.actor->hair = FirstPart(Db, Pc.race, Pc.female, 1);
+	return true;
+}
+
 AAshPortrait::AAshPortrait()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -135,29 +158,14 @@ void AAshPortrait::Dress()
 {
 	UGameInstance* GI = GetGameInstance();
 	UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(this);
-	UAshCharacterSubsystem* Character = GI ? GI->GetSubsystem<UAshCharacterSubsystem>() : nullptr;
 	const UAshInventorySubsystem* Inventory = GI ? GI->GetSubsystem<UAshInventorySubsystem>() : nullptr;
 	const ash::esm::WorldDatabase* Db = Assets ? Assets->Records() : nullptr;
-	if (!Db || !Character || !Inventory || Character->Pc().race.empty()) return;
-	const ash::character::Character& Pc = Character->Pc();
-	FString Wanted = FString(UTF8_TO_TCHAR(Pc.race.c_str())) + (Pc.female ? TEXT("/f") : TEXT("/m"));
 	ash::esm::BaseObject Me;
-	Me.id = "player";
-	Me.type = ash::esm::BaseType::Npc;
-	Me.actor.emplace();
-	Me.actor->race = Pc.race;
-	if (Pc.female) Me.actor->flags |= ash::esm::kNpcFemale;
-	for (const auto& [Slot, Id] : Inventory->Equipped)
-	{
-		if (Slot == TEXT("weapon") || Slot == TEXT("ammo") || !Inventory->IsEquipped(Id)) continue;
-		Me.actor->inventory.emplace_back(1, std::string(TCHAR_TO_UTF8(*Id)));
-		Wanted += TEXT("/") + Id;
-	}
+	FString Wanted;
+	if (!Db || !Inventory || !AshPlayerRecord(GI, *Db, Me, Wanted)) return;
 	if (Wanted != Look)
 	{
 		Look = Wanted;
-		Me.actor->head = FirstPart(*Db, Pc.race, Pc.female, 0);
-		Me.actor->hair = FirstPart(*Db, Pc.race, Pc.female, 1);
 		const FAshActorAsset& Asset = Assets->Actor(Me, TEXT("#portrait/") + Wanted);
 		if (!Asset.Mesh) return;
 		if (!Body)

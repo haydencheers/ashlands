@@ -1,4 +1,5 @@
 #include "AshDoors.h"
+#include "AshBehind.h"
 #include "AshTone.h"
 
 #include "AshFree.h"
@@ -301,7 +302,7 @@ UAshDoorComponent* UAshTravelSubsystem::FindDoor(APlayerController* PC, bool bAn
 	if (!PC) return nullptr;
 	FVector Eye;
 	FRotator Rot;
-	PC->GetPlayerViewPoint(Eye, Rot);
+	AshView::Aim(PC, Eye, Rot);
 	const FVector Fwd = Rot.Vector();
 	UAshDoorComponent* Best = nullptr;
 	float BestScore = 0.f;
@@ -348,7 +349,7 @@ bool UAshTravelSubsystem::Activate(APlayerController* PC, bool bAnyDirection)
 		// Say where the nearest door is, to tell "too far" from "behind you".
 		FVector Eye;
 		FRotator Rot;
-		if (PC) PC->GetPlayerViewPoint(Eye, Rot);
+		if (PC) AshView::Aim(PC, Eye, Rot);
 		const UAshDoorComponent* Near = nullptr;
 		double NearDist = 1e30;
 		for (TObjectIterator<UAshDoorComponent> It; It; ++It)
@@ -382,7 +383,7 @@ bool UAshTravelSubsystem::ActivateDoor(UAshDoorComponent* D, APlayerController* 
 	{
 		FVector Eye;
 		FRotator Rot;
-		PC->GetPlayerViewPoint(Eye, Rot);
+		AshView::Aim(PC, Eye, Rot);
 		D->Toggle(Eye);
 		UE_LOG(LogAshDoor, Display, TEXT("%s %s"), *D->GetOwner()->GetActorNameOrLabel(), D->IsOpen() ? TEXT("opens") : TEXT("closes"));
 		return true;

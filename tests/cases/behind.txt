@@ -1,0 +1,94 @@
+# The view from behind (B-025): the body moves as the player does, the camera keeps off walls, and what is aimed at is hit all the same.
+
+case: the-view-from-behind
+tags: quick
+cell: Vivec, Arena Pit
+expect behind == 0
+press V
+pause 1.5
+expect behind == 1
+expect view-away > 100
+expect own-body == Idle
+let x = x
+keep W for 1
+expect own-body == WalkForward
+pause 0.6
+keep S for 0.6
+expect own-body == WalkBack
+press V
+pause 0.3
+expect behind == 0
+
+case: behind-with-a-weapon
+cell: Vivec, Arena Pit
+do Ash.View behind 230
+run Player->AddItem "iron longsword" 1
+do Ash.Equip iron longsword
+do Ash.Ready
+pause 1.5
+expect own-body == Idle1h
+run PlaceAtPC "guar" 1 170 0
+wait here guar == 1 within 3
+face guar
+let before = health guar
+until health guar < $before do Ash.Attack every 1.5 within 20
+
+case: a-wall-pushes-the-view-in
+cell: Seyda Neen, Fargoth's House
+do Ash.View behind 400
+pause 2
+expect view-away < 390
+
+# A door is opened from behind as from one's own eyes.
+case: doors-from-behind
+cell: Seyda Neen, Fargoth's House
+do Ash.View behind 200
+do Ash.Activate any 400
+travelled
+expect indoors == 0
+expect behind == 1
+
+# Scripts can force it, and the opening does not allow it.
+case: scripts-turn-the-view
+tags: quick
+cell: Vivec, Arena Pit
+run PCForce3rdPerson
+pause 0.2
+expect behind == 1
+run PCForce1stPerson
+pause 0.2
+expect behind == 0
+run DisablePlayerViewSwitch
+press V
+pause 0.3
+expect behind == 0
+run EnablePlayerViewSwitch
+press V
+pause 0.3
+expect behind == 1
+
+# What the body does, move by move.
+case: the-body-moves-as-the-player-does
+cell: Vivec, Arena Pit
+do Ash.Option SlowMagicka 0
+do Ash.View behind 230
+do Ash.Learn blessed touch
+do Ash.Cast blessed touch
+pause 1
+do Ash.Sneak
+pause 0.5
+expect own-body == IdleSneak
+do Ash.Sneak 0
+pause 0.5
+press Q
+pause 0.3
+expect own-body == SpellCast
+pause 1.5
+press SpaceBar
+pause 0.4
+expect own-body == Jump
+pause 1.5
+expect own-body == Idle
+do Ash.Hurt player 9999
+pause 1
+expect own-body == Death1

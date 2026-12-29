@@ -229,6 +229,10 @@ float AshOptions::WalkingPace() { return Read(TEXT("WalkingPace"), 1.f); }
 bool AshOptions::StarterSpells() { return Read(TEXT("StarterSpells"), 0.f) > 0.f; }
 bool AshOptions::CompassEnemies() { return Read(TEXT("CompassEnemies"), 1.f) > 0.f; }
 void AshOptions::ToggleShowFps() { Write(TEXT("ShowFps"), ShowFps() ? 0.f : 1.f); }
+bool AshOptions::Behind() { return Read(TEXT("Behind"), 0.f) > 0.f; }
+void AshOptions::SetBehind(bool b) { Write(TEXT("Behind"), b ? 1.f : 0.f); }
+float AshOptions::BehindAway() { return FMath::Clamp(Read(TEXT("BehindAway"), 230.f), 110.f, 480.f); }
+void AshOptions::SetBehindAway(float Cm) { Write(TEXT("BehindAway"), Cm); }
 bool AshOptions::MotionBlur() { return Read(TEXT("MotionBlur"), 0.f) > 0.f; }
 void AshOptions::ToggleMotionBlur() { Write(TEXT("MotionBlur"), MotionBlur() ? 0.f : 1.f); }
 bool AshOptions::SlowMagicka() { return Read(TEXT("SlowMagicka"), 1.f) > 0.f; }
@@ -275,6 +279,7 @@ const TArray<FBinding>& Bindings()
 		{TEXT("Attack"), EKeys::LeftMouseButton}, {TEXT("Block"), EKeys::RightMouseButton}, {TEXT("Ready weapon"), EKeys::F},
 		{TEXT("Cast"), EKeys::Q}, {TEXT("Activate"), EKeys::E}, {TEXT("Rest"), EKeys::T}, {TEXT("Inventory"), EKeys::I},
 		{TEXT("Character"), EKeys::C}, {TEXT("Magic"), EKeys::M}, {TEXT("Journal"), EKeys::J}, {TEXT("Map"), EKeys::N},
+		{TEXT("View"), EKeys::V},
 	};
 	return All;
 }

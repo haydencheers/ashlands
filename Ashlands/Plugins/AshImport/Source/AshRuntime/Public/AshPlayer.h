@@ -36,6 +36,19 @@ public:
 	virtual void Tick(float DeltaTime) override;
 
 	void ToggleFly();
+	// The view from behind (AshBehind.h).
+	bool IsBehind() const { return bBehind; }
+	bool SeenFromBehind() const { return bBehind && Away > 55.f; }
+	void SetBehind(bool b);
+	void ToggleView();
+	void ViewPressed();
+	void ViewReleased();
+	void Zoom(float By);
+	void ZoomIn() { Zoom(-1.f); }
+	void ZoomOut() { Zoom(1.f); }
+	FVector OwnEye() const;            // where their own eyes are, whatever the view
+	float SinceLeft() const { return InAir; }  // s since they left the ground
+	float ViewAway() const { return Away; }    // cm from the eye to the camera
 	void ToggleJournal();
 	void ToggleMap();
 	void ToggleSheet();
@@ -81,6 +94,11 @@ public:
 	void SetScriptedMove(FVector2D Axes, float Seconds) { ScriptedAxes = Axes; ScriptedTime = Seconds; }
 
 private:
+	void PlaceView(float DeltaTime);
+	bool bBehind = false;
+	float EyeHeight = 75.f, Away = 0.f, WantAway = 230.f, InAir = 0.f;
+	double ViewHeldSince = -1.0;
+
 	void LookYaw(float V) { AddControllerYawInput(V * LookSensitivity * OptionSensitivity); }
 	void LookPitch(float V) { AddControllerPitchInput(-V * LookSensitivity * OptionSensitivity * (bInvertY ? -1.f : 1.f)); }
 	float OptionSensitivity = 1.f;

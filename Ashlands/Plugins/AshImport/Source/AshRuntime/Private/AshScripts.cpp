@@ -1,4 +1,5 @@
 #include "AshScripts.h"
+#include "AshBehind.h"
 #include "AshScatter.h"
 #include "AshWerewolf.h"
 #include "AshCompanions.h"
@@ -1164,7 +1165,7 @@ UAshReferenceComponent* UAshScriptSubsystem::FindActivationTarget(APlayerControl
 	if (!Inv) return nullptr;
 	FVector Eye;
 	FRotator Rot;
-	PC->GetPlayerViewPoint(Eye, Rot);
+	AshView::Aim(PC, Eye, Rot);
 	const FVector Fwd = Rot.Vector();
 	const FVector End = Eye + Fwd * Reach;
 	// Items first, then containers and bodies that hold something, then empty ones, then people and the rest.

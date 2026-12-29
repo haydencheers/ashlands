@@ -102,8 +102,12 @@ void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::Gamepad_LeftThumbstick, IE_Pressed, this, &AAshPlayerCharacter::ToggleRun);
 	Input->BindKey(EKeys::CapsLock, IE_Pressed, this, &AAshPlayerCharacter::ToggleRun);    // always run
 	Input->BindKey(EKeys::Z, IE_Pressed, this, &AAshPlayerCharacter::ToggleAutoMove);
+	Input->BindKey(AshOptions::Key(TEXT("View")), IE_Pressed, this, &AAshPlayerCharacter::ToggleView);
+	Input->BindKey(EKeys::MouseScrollUp, IE_Pressed, this, &AAshPlayerCharacter::ZoomIn);
+	Input->BindKey(EKeys::MouseScrollDown, IE_Pressed, this, &AAshPlayerCharacter::ZoomOut);
 	Input->BindKey(EKeys::Gamepad_RightThumbstick, IE_Pressed, this, &AAshPlayerCharacter::ToggleSneak);
-	Input->BindKey(EKeys::Gamepad_Special_Left, IE_Pressed, this, &AAshPlayerCharacter::ToggleMap);
+	Input->BindKey(EKeys::Gamepad_Special_Left, IE_Pressed, this, &AAshPlayerCharacter::ViewPressed);
+	Input->BindKey(EKeys::Gamepad_Special_Left, IE_Released, this, &AAshPlayerCharacter::ViewReleased);
 	Input->BindKey(EKeys::Gamepad_Special_Right, IE_Pressed, this, &AAshPlayerCharacter::OpenGameMenu);
 	Input->BindKey(EKeys::Gamepad_DPad_Up, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<1>);
 	Input->BindKey(EKeys::Gamepad_DPad_Right, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<2>);
@@ -146,6 +150,9 @@ void AAshPlayerCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	SetSneaking(false);  // a new place, a new pawn: it stands
+	bBehind = AshOptions::Behind();
+	WantAway = AshOptions::BehindAway();
+	if (const UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this); Ch && !Ch->Controls.bViewSwitch) bBehind = false;
 	// Waking on the prison ship is a new game: the opening scripts unlock the interface as they go.
 	if (GetWorld() && (GetWorld()->GetMapName().Contains(TEXT("imperial_prison_ship")) || FAshCellBuilder::UrlCell(GetWorld()) == TEXT("imperial_prison_ship")))
 		if (const UAshSaveSubsystem* Sv = UAshSaveSubsystem::Get(this); !Sv || !Sv->IsLoading())
@@ -407,7 +414,8 @@ bool AAshPlayerCharacter::UpdateMagicMovement(FVector2D In, float InUp)
 	if (Magic.Light > 0.f && !MagicLight)
 	{
 		MagicLight = NewObject<UPointLightComponent>(this);
-		MagicLight->SetupAttachment(Camera);
+		MagicLight->SetupAttachment(GetCapsuleComponent());
+		MagicLight->SetRelativeLocation(FVector(0.f, 0.f, 75.f));
 		MagicLight->SetLightColor(FLinearColor(1.f, 0.9f, 0.75f));
 		MagicLight->SetCastShadows(false);
 		MagicLight->RegisterComponent();
@@ -429,8 +437,8 @@ bool AAshPlayerCharacter::UpdateMagicMovement(FVector2D In, float InUp)
 		if (B && B->light && !TorchLight)
 		{
 			TorchLight = NewObject<UPointLightComponent>(this);
-			TorchLight->SetupAttachment(Camera);
-			TorchLight->SetRelativeLocation(FVector(30.f, -40.f, -10.f));  // in the left hand
+			TorchLight->SetupAttachment(GetCapsuleComponent());
+			TorchLight->SetRelativeLocation(FVector(30.f, -40.f, 65.f));  // in the left hand
 			TorchLight->SetCastShadows(false);
 			// Lit like the lights placed in the world (AshCells.cpp).
 			TorchLight->bUseInverseSquaredFalloff = false;
@@ -494,7 +502,7 @@ void AAshPlayerCharacter::UpdateFooting(float DeltaTime, FVector2D& In, float& I
 	if (!bDown && Lying <= 0.f) return;
 	Lying = FMath::FInterpConstantTo(Lying, bDown ? 1.f : 0.f, DeltaTime, bDown ? 4.f : 1.6f);
 	const float Soft = FMath::SmoothStep(0.f, 1.f, Lying);
-	Camera->SetRelativeLocation(FVector(0.f, 0.f, FMath::Lerp(75.f, bIsCrouched ? 0.f : -45.f, Soft)));
+	EyeHeight = FMath::Lerp(75.f, bIsCrouched ? 0.f : -45.f, Soft);
 	if (AController* C = GetController())
 	{
 		FRotator View = C->GetControlRotation();
@@ -503,9 +511,71 @@ void AAshPlayerCharacter::UpdateFooting(float DeltaTime, FVector2D& In, float& I
 	}
 }
 
+FVector AAshPlayerCharacter::OwnEye() const { return GetActorLocation() + FVector(0.f, 0.f, EyeHeight); }
+
+void AAshPlayerCharacter::SetBehind(bool b)
+{
+	if (bBehind == b) return;
+	bBehind = b;
+	if (b) WantAway = AshOptions::BehindAway();
+	Away = b ? 60.f : 0.f;
+	AshOptions::SetBehind(b);
+	UE_LOG(LogAshPlayer, Display, TEXT("View from %s"), b ? TEXT("behind") : TEXT("their own eyes"));
+}
+
+void AAshPlayerCharacter::ToggleView()
+{
+	if (const UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this); Ch && !Ch->Controls.bViewSwitch) return;  // the opening, and scripts that forbid it
+	SetBehind(!bBehind);
+}
+
+// The controller's View button: a tap opens the map, held it changes the view.
+void AAshPlayerCharacter::ViewPressed() { ViewHeldSince = GetWorld()->GetRealTimeSeconds(); }
+void AAshPlayerCharacter::ViewReleased()
+{
+	if (ViewHeldSince < 0.0) return;
+	ViewHeldSince = -1.0;
+	ToggleMap();
+}
+
+// The wheel: nearer, into their own eyes, and out again.
+void AAshPlayerCharacter::Zoom(float By)
+{
+	if (const UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this); Ch && !Ch->Controls.bViewSwitch) return;
+	if (!bBehind) { if (By > 0.f) { AshOptions::SetBehindAway(130.f); SetBehind(true); } return; }
+	WantAway += By * 35.f;
+	if (WantAway < 105.f) { SetBehind(false); return; }
+	WantAway = FMath::Min(WantAway, 480.f);
+	AshOptions::SetBehindAway(WantAway);
+}
+
+// Behind the right shoulder, as far as the wheel says, and nearer where a wall is in the way: at once in, slowly out.
+void AAshPlayerCharacter::PlaceView(float DeltaTime)
+{
+	if (ViewHeldSince >= 0.0 && GetWorld()->GetRealTimeSeconds() - ViewHeldSince > 0.4) { ViewHeldSince = -1.0; ToggleView(); }
+	InAir = GetCharacterMovement()->IsFalling() ? InAir + DeltaTime : 0.f;
+	if (!bBehind) { Camera->SetRelativeLocation(FVector(0.f, 0.f, EyeHeight)); return; }
+	const FRotator View = GetControlRotation();
+	const FVector Eye = GetActorLocation() + FVector(0.f, 0.f, FMath::Max(EyeHeight, 20.f) + 8.f);
+	const float Side = FMath::GetMappedRangeValueClamped(FVector2f(120.f, 260.f), FVector2f(26.f, 42.f), WantAway);
+	const FVector Shoulder = FRotationMatrix(View).GetUnitAxis(EAxis::Y) * Side;
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(AshViewBehind), false, this);
+	const auto Free = [&](const FVector& From, const FVector& To)
+	{
+		FHitResult Hit;
+		return GetWorld()->SweepSingleByChannel(Hit, From, To, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(14.f), Q) ? (Hit.bStartPenetrating ? 0.f : Hit.Time) : 1.f;
+	};
+	const FVector Over = Eye + Shoulder * Free(Eye, Eye + Shoulder);
+	const float Room = WantAway * Free(Over, Over - View.Vector() * WantAway);
+	Away = Room < Away ? Room : FMath::FInterpTo(Away, Room, DeltaTime, 6.f);
+	// No room at all: from their own eyes, until there is.
+	Camera->SetWorldLocation(Away > 55.f ? Over - View.Vector() * Away : OwnEye());
+}
+
 void AAshPlayerCharacter::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	PlaceView(DeltaTime);
 	// Keys read directly: W/S forward, D/A right, E/Q up when flying (E also activates doors).
 	FVector2D In(0.f, 0.f);
 	float InUp = 0.f;
@@ -842,7 +912,7 @@ float AAshPlayerCharacter::BreathShare() const { return Breath < kBreathSeconds 
 // Twenty seconds of air under water (fHoldBreathTime), then harm every second until the head is clear.
 void AAshPlayerCharacter::UpdateBreath(float DeltaTime, bool bWaterBreath)
 {
-	const bool bUnder = bHasWater && !bDevFly && !bWaterBreath && Camera->GetComponentLocation().Z < WaterLevel;
+	const bool bUnder = bHasWater && !bDevFly && !bWaterBreath && OwnEye().Z < WaterLevel;
 	const UAshScriptSubsystem* Sc = GetGameInstance() ? GetGameInstance()->GetSubsystem<UAshScriptSubsystem>() : nullptr;
 	if (Sc && Sc->IsMenuMode()) return;
 	if (!bUnder) { Breath = kBreathSeconds; DrownTimer = 0.f; return; }
@@ -910,3 +980,12 @@ void AAshPlayerCharacter::OpenCharacterMenu()
 			}));
 		});
 }
+
+static FAutoConsoleCommand GAshViewCmd(TEXT("Ash.View"), TEXT("Ash.View behind|own [cm]: seen from behind (so far away) or from their own eyes"),
+	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A) {
+		AAshPlayerCharacter* P = AshPlayerCharacter();
+		if (!P || !A.Num()) return;
+		if (A.Num() > 1) AshOptions::SetBehindAway(FCString::Atof(*A[1]));
+		P->SetBehind(false);
+		if (A[0] == TEXT("behind")) { P->SetBehind(true); P->Zoom(0.f); }
+	}));

@@ -73,6 +73,10 @@ ASHRUNTIME_API bool StarterSpells();     // one basic healing and one basic fire
 ASHRUNTIME_API bool CompassEnemies();
 ASHRUNTIME_API void ToggleShowFps();
 ASHRUNTIME_API void ToggleSlowHealing();
+ASHRUNTIME_API bool Behind();            // seen from behind (kept: the view of last time)
+ASHRUNTIME_API void SetBehind(bool b);
+ASHRUNTIME_API float BehindAway();       // cm
+ASHRUNTIME_API void SetBehindAway(float Cm);
 ASHRUNTIME_API bool MotionBlur();        // what moves is smeared; off from the start, as in the original
 ASHRUNTIME_API void ToggleMotionBlur();
 ASHRUNTIME_API bool SlowMagicka();       // magicka comes back slowly

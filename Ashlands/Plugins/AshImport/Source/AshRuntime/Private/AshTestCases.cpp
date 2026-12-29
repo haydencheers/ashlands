@@ -19,6 +19,7 @@
 #include "AshFirstPerson.h"
 #include "AshCombat.h"
 #include "AshDrift.h"
+#include "AshBehind.h"
 #include "AshRipples.h"
 #include "AshStorm.h"
 #include "AshCombatComponent.h"
@@ -446,6 +447,15 @@ private:
 			const UAshReferenceComponent* R = Ref(Rest);
 			const UAshCombatComponent* Body = R ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
 			return Body ? N(Head == TEXT("air") ? Body->Air : Body->bAfloat ? 1 : 0) : No(TEXT("no ") + Rest + TEXT(" here"));
+		}
+		if (Head == TEXT("behind") || Head == TEXT("view-away") || Head == TEXT("own-body") || Head == TEXT("own-facing"))  // the view from behind; the clip of the player's own body
+		{
+			const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(Pawn());
+			const UAshBehindComponent* Body = Cb->GetOwnBody();
+			if (Head == TEXT("behind")) return N(Me && Me->IsBehind() ? 1 : 0);
+			if (Head == TEXT("view-away")) return N(Me ? Me->ViewAway() : 0.f);
+			if (Head == TEXT("own-facing")) return N(Body ? Body->Facing() : 0.f);
+			return Yes(Body && Me && Me->SeenFromBehind() ? Body->Doing : FString(TEXT("nothing")));
 		}
 		if (Head == TEXT("creaks")) { const UAshAmbienceSubsystem* A = World()->GetSubsystem<UAshAmbienceSubsystem>(); return N(A ? A->Creaks : 0); }
 		if (Head == TEXT("cast-movement"))  // the player's hands have a movement for the last spell

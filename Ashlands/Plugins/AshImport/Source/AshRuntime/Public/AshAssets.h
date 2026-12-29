@@ -142,6 +142,8 @@ public:
 	const FAshActorAsset& Actor(const ash::esm::BaseObject& Base, const FString& Variant = FString());
 	// The player's arms in first person (AshFirstPerson.h); Key names race, sex and what is worn.
 	const FAshActorAsset& FirstPersonArms(const ash::esm::BaseObject& Who, const FString& Key);
+	// What the person with this body is put together from; null for all else.
+	const ash::esm::NpcLook* LookOf(const UObject* Body) const { for (const auto& [K, A] : Actors) if (Body && (const void*)A.Mesh.Get() == (const void*)Body) return A.Look.get(); return nullptr; }
 	UAshClip* Clip(const std::string& SkeletonModel, const char* ClipName, bool bWhole = false, const char* Sub = nullptr, float* OutSpeed = nullptr, float* OutHitTime = nullptr);
 	const ash::esm::WorldDatabase* Records() const;
 	// A two-legged creature takes the movements its own animation file lacks from the people's.

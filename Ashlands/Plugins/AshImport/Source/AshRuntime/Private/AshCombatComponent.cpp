@@ -329,6 +329,7 @@ void UAshCombatComponent::SetPace()
 		else if (bFlies) Pace = FMath::Min(ash::combat::flySpeed(*D, Speed) * kActorUnit, FlyerTop);
 		else if (bSwims) Pace = FMath::Min(Clip, FlyerTop);
 	}
+	if (bLaden) Pace = FMath::Min(Pace, (Wc ? Wc->WalkSpeed : 150.f) * Scale);  // as the player: no running
 	PaceRate = Clip > 1.f ? FMath::Clamp(Pace / Clip, 0.5f, 2.f) : 1.f;
 }
 

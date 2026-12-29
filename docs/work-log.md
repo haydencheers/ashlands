@@ -706,3 +706,20 @@ The first entries were written the same morning, some hours after the work, from
 
 ### Everything that is left, in one list
 - **What:** docs/remaining.md, 53 rows, from all plans and lists; four findings of the audit had no card. **Decided by:** the owner asked for it. Older plans still call things missing that are done; the code decided.
+
+### How magic looks (B-033), and what was left of cards C-c and C-d
+- **What:** the coloured ball and its sparks are gone. Each magic effect names its own looks and particle picture in the data; they are read from the player's files and played: about the caster, in both hands until the spell leaves
+  them, on the bolt, on whoever is struck, and over the area as far as the spell reaches. Shields, burning, poison, paralysis and the like go on being seen on others while they last. Light wanders over enchanted things on the ground,
+  in the hand and worn, and over whoever is under a passing spell. The invisible and the chameleon are seen through by degrees, one's own hands too. Summoned creatures come and go with a flash. A werewolf sees in the beast's colours
+  and is heard: it howls, growls, sniffs, and its claws sound like claws (`AshSpellShow`, `ash/nif/Show.h`, five materials of our own, `AshWerewolf`).
+- **How:** a look is worked out once into a list of motes, each with its time and place of birth, and the graphics card moves them by the clock alone. At most 48 looks, 8 lamps without shadows and 8 people with a look that goes on; what is
+  further than 60 m does not begin. With 48 at once: 0.015 ms of a frame on the processor. What they cost on the graphics card has not been measured.
+- **Also:** Burden slows others as it does the player; Sun Damage burns others by day; Reflect sends back only what can be sent back, and to whoever cast it; Resist Corprus slows its growth and counts for catching it.
+- **Found and mended:** Night Eye and Blind put their brightness in the place of the room's own instead of on top of it. Cure Blight cured corprus, which is written down as a blight. A spell from one person reflected by another came
+  back upon the player.
+- **Not as the card said:** no record in the masters marks an effect as proof against Reflect. The rule is ours: what the records leave to no spellmaker and no enchanter is no spell to send back.
+- **Decided by:** the owner asked for the look of spells. Mine: the bounds, the share that is seen through, the brightness, the rule for Reflect, how resistance slows corprus.
+- **Sources:** the three masters and the models in Morrowind.bsa, read with our own reader; general knowledge of the game for hands that glow and things that shimmer.
+- **Checked:** ten cases in `spell-looks.txt`, four in `magic.txt` (these four fail without the change), five format tests.
+- **Not checked:** nobody has seen or heard any of it: brightness, size and how much the first person view is filled are guesses (`Ash.MagicBright`).
+- **Left:** shapes that bend in two of the models stand still; two or more spells in one bolt fly in one place, not in the original's pattern; pieces of art packs that are enchanted do not shimmer when worn; the werewolf's claws in first person.

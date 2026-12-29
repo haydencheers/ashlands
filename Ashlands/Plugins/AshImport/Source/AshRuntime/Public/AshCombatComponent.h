@@ -126,6 +126,8 @@ public:
 	void Rally();
 	void CalmDown();              // fear or courage given by magic is over
 	void Rearm();                 // what they carry has changed: choose anew
+	void SetLaden(bool b) { if (bLaden != b) { bLaden = b; SetPace(); } }  // carries more than they can run with (Burden)
+	bool IsLaden() const { return bLaden; }
 	void WearWeapon(float Amount);  // the weapon in their hand; broken, they take another
 	void Kill(AActor* By = nullptr);
 	// Scripts: Resurrect (and tests).
@@ -148,6 +150,7 @@ public:
 
 private:
 	bool bOut = false;
+	bool bLaden = false;
 	enum class EState : uint8 { Peace, Chase, Windup, Recover, Stagger, Flee, Dead };
 	void BuildStats();
 	bool RespawnDue() const;

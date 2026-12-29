@@ -54,6 +54,14 @@ bool instant(int e) {
            (e >= fx::CureCommon && e <= fx::CureParalyze) || e == 100;
 }
 
+bool reflectable(const esm::MagicEffectData& effect) { return (effect.flags & 0x600) != 0; }
+
+bool isCorprus(const esm::SpellData& spell) {
+    return std::any_of(spell.effects.begin(), spell.effects.end(), [](const esm::MagicEffect& e) { return e.effect == fx::Corprus; });
+}
+
+float corprusGrowth(int days, float resistance) { return 1.f + float(std::max(0, days)) * std::clamp(1.f - resistance / 100.f, 0.f, 2.f); }
+
 std::string describe(const esm::MagicEffect& e) {
     std::string out = effectName(e.effect);
     if (usesAttribute(e.effect) && e.attribute >= 0) out += std::string(" (") + character::attributeName(e.attribute) + ")";

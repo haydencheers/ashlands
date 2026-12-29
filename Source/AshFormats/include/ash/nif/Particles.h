@@ -24,6 +24,9 @@ struct ParticleSystem {
     std::array<Vec4, 4> colours{{{1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}}};  // at 0, 1/3, 2/3 and all of its life
     bool adds = false;                                 // light added to what is behind, as fire; else drawn over it, as smoke
     MeshMaterial material;
+    int32_t shape = -1, from = -1;                     // the blocks of the particles and of what they leave from
+    float begin = 0, end = 0, rate = 0;                // seconds between which they leave, and how many a second (0: as many as there is room for)
+    int room = 0;                                      // the most the file lets live at once
 };
 
 ASH_API std::vector<ParticleSystem> extractParticles(const NifFile& nif, const ExtractOptions& options = {});

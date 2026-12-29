@@ -43,6 +43,7 @@
 #include "AshListWindow.h"
 #include "AshLoadingScreen.h"
 #include "AshMagic.h"
+#include "AshSpellShow.h"
 #include "AshMap.h"
 #include "AshMessages.h"
 #include "AshOptions.h"
@@ -708,6 +709,20 @@ private:
 		{
 			const UAshReferenceComponent* R = Rest.IsEmpty() ? nullptr : Ref(Rest);
 			return !Rest.IsEmpty() && !R ? No(TEXT("no one called ") + Rest + TEXT(" here")) : N(AshWerewolf::Is(World()->GetGameInstance(), R) ? 1 : 0);
+		}
+		if (Head == TEXT("beast-eyes")) return N(AshWerewolf::Sees(World()->GetGameInstance()) ? 1 : 0);
+		if (double Looks = 0; Head == TEXT("shows") || Head == TEXT("spell-lights") || Head == TEXT("sight") || Head == TEXT("glows") || Head == TEXT("seen"))  // how magic looks (AshSpellShow.h)
+		{
+			const UAshReferenceComponent* R = Rest.IsEmpty() || Low == TEXT("player") ? nullptr : Ref(Rest);
+			APlayerController* PC = World()->GetFirstPlayerController();
+			const UAshSpellShowSubsystem* Sh = Sub<UAshSpellShowSubsystem>();
+			return Sh->Ask(Head, Low, R ? R->GetOwner() : Low == TEXT("player") && PC ? PC->GetPawn() : nullptr, Looks) ? N(Looks) : No(TEXT("no one called ") + Rest + TEXT(" here"));
+		}
+		if (Head == TEXT("laden"))
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshCombatComponent* A = R ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+			return A ? N(A->IsLaden() ? 1 : 0) : No(TEXT("no one called ") + Rest + TEXT(" here"));
 		}
 		if (Head == TEXT("werewolf-kills")) return N(AshWerewolf::Kills(World()->GetGameInstance()));
 		if (Head == TEXT("bounty")) return N(Cb->Bounty);

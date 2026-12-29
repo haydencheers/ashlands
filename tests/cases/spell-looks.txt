@@ -1,0 +1,156 @@
+# How magic looks (B-033), as far as a machine can tell: which looks play, on whom, and that they end. The names are those
+# the magic effects have in the data (MGEF: CVFX, BVFX, HVFX, AVFX). Whether it is beautiful needs a person.
+
+# The hands glow and the look of casting plays from the button on; the bolt flies, bursts, and nothing stays behind.
+case: a-fireball-is-seen
+tags: quick
+cell: Vivec, Arena Pit
+run PlaceAtPC "fargoth" 1 350 0
+wait here fargoth == 1 within 3
+run @fargoth: SetHealth 5000
+face fargoth above 90
+do Ash.Learn fireball
+do Ash.Cast fireball
+wait shows vfx_destructbolt == 1 within 1
+expect spell-lights >= 1
+wait shows vfx_destructhit == 1 within 2
+pause 5
+expect shows vfx_destructbolt == 0
+face fargoth
+press Q
+wait shows vfx_destructcast == 1 within 0.3
+wait shows vfx_hands == 2 within 0.3
+wait shows vfx_destructbolt == 1 within 1
+wait shows vfx_destructarea == 1 within 6
+wait shows vfx_hands == 0 within 2
+wait shows == 0 within 8
+expect spell-lights == 0
+
+# Lightning has no bolt of its own in the data, and takes the plain one.
+case: every-element-its-own
+tags: quick
+cell: Vivec, Arena Pit
+run PlaceAtPC "fargoth" 1 400 0
+wait here fargoth == 1 within 3
+run @fargoth: SetHealth 5000
+face fargoth
+do Ash.Learn frostball
+do Ash.Learn poison
+do Ash.Cast frostball
+wait shows vfx_frostbolt == 1 within 1
+wait shows vfx_frostarea == 1 within 6
+face fargoth
+do Ash.Cast poison
+wait shows vfx_poisonbolt == 1 within 1
+wait shows vfx_poisonarea == 1 within 6
+
+# Somebody under a shield is seen to be, with a show about them and light upon them, for as long as it lasts (30 s) and no longer.
+case: a-shield-is-seen-on-others
+cell: Vivec, Arena Pit
+run PlaceAtPC "fargoth" 1 300 0
+wait here fargoth == 1 within 3
+expect glows fargoth == 0
+run Player->Cast "shield" "fargoth"
+wait glows fargoth >= 1 within 1
+wait shows vfx_shieldhit == 2 within 1
+pause 6
+expect shows vfx_shieldhit == 1
+expect glows fargoth >= 1
+wait glows fargoth == 0 within 30
+wait shows vfx_shieldhit == 0 within 5
+
+# The invisible are nearly gone, the chameleon by as much as the spell says (0.85 of it at most), and all come back.
+case: the-hidden-are-seen-through
+tags: quick
+cell: Vivec, Arena Pit
+run PlaceAtPC "fargoth" 1 300 0
+wait here fargoth == 1 within 3
+expect seen fargoth == 1
+run Player->Cast "chameleon" "fargoth"
+wait seen fargoth < 1 within 1
+expect seen fargoth >= 0.91
+expect seen fargoth <= 0.92
+run Player->Cast "invisibility" "fargoth"
+wait seen fargoth < 0.1 within 1
+expect glows fargoth == 0
+do Ash.Slay fargoth
+wait seen fargoth == 1 within 1
+
+case: ones-own-hands-are-seen-through
+tags: quick
+cell: Vivec, Arena Pit
+press F
+wait weapon-ready == 1 within 3
+run Player->Cast "invisibility" Player
+wait seen player < 0.5 within 1
+do Ash.Attack 0.3
+wait seen player == 1 within 2
+
+# Goldbrand shimmers on the ground and in the hand; an iron sword does not. Shoes with a spell in them shine on whoever wears them.
+case: enchanted-things-shimmer
+tags: quick
+cell: Vivec, Arena Pit
+run PlaceAtPC "katana_goldbrand_unique" 1 100 0
+wait here katana_goldbrand_unique == 1 within 3
+expect glows katana_goldbrand_unique == 1
+run PlaceAtPC "iron longsword" 1 100 0
+wait here iron longsword == 1 within 3
+expect glows iron longsword == 0
+run Player->AddItem "iron longsword" 1
+do Ash.UseItem iron longsword
+press F
+wait weapon-ready == 1 within 3
+pause 1
+expect glows player == 0
+run Player->AddItem "katana_goldbrand_unique" 1
+do Ash.UseItem katana_goldbrand_unique
+wait glows player == 1 within 3
+run PlaceAtPC "ienas sarandas" 1 300 0
+wait glows ienas sarandas >= 1 within 3
+run PlaceAtPC "fargoth" 1 -300 0
+wait here fargoth == 1 within 3
+pause 1
+expect glows fargoth == 0
+
+# Blind 20 and Night-Eye 20: 1.6 stops darker, 0.8 brighter.
+case: the-blind-see-darkly
+tags: quick
+cell: Vivec, Arena Pit
+expect sight == 0
+run Player->Cast "blind" Player
+wait sight < -1.55 within 1
+expect sight > -1.65
+wait sight == 0 within 15
+run Player->Cast "night-eye" Player
+wait sight > 0.75 within 1
+expect sight < 0.85
+
+# However many are asked for, no more than 48 play and no more than 8 lamps burn.
+case: many-spells-stay-cheap
+cell: Vivec, Arena Pit
+until shows >= 48 do Ash.ShowLook VFX_ShieldHit loop every 0.03 within 20
+do Ash.ShowLook VFX_ShieldHit loop
+do Ash.ShowLook VFX_ShieldHit loop
+do Ash.ShowLook VFX_ShieldHit loop
+expect shows == 48
+wait spell-lights == 8 within 1
+do Ash.MagicLook
+pause 5
+do Ash.MagicLook
+
+# As a beast one sees as beasts do.
+case: a-beast-has-its-own-eyes
+cell: Vivec, Arena Pit
+expect beast-eyes == 0
+run Player->BecomeWerewolf
+wait beast-eyes == 1 within 5
+run Player->UndoWerewolf
+wait beast-eyes == 0 within 5
+
+# What is called comes and goes with a flash.
+case: a-summons-flashes
+tags: quick
+cell: Vivec, Arena Pit
+run Player->Cast "summon scamp" "Player"
+wait shows vfx_summon_start == 1 within 1
+wait here scamp_summon == 1 within 3

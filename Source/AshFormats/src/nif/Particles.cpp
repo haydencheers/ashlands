@@ -82,6 +82,12 @@ std::vector<ParticleSystem> extractParticles(const NifFile& nif, const ExtractOp
         const NiObject* from = nif.block(c->emitter);
         s.emitter = from && places(from->type) && visited[size_t(c->emitter)] ? stands[size_t(c->emitter)] : stands[size_t(f.shape)];
         s.life = c->lifetime;
+        s.shape = f.shape;
+        s.from = from && places(from->type) && visited[size_t(c->emitter)] ? c->emitter : f.shape;
+        s.begin = c->emitStart;
+        s.end = c->emitStop;
+        s.rate = (c->emitFlags & 1) ? 0.f : std::max(0.f, c->emitRate);
+        s.room = int(c->particles.size());
         s.lifeRandom = std::min(std::abs(c->lifetimeRandom), c->lifetime * 1.6f);
         // Flag 1: the rate is whatever keeps all of them in the air.
         const float room = float(c->particles.size());

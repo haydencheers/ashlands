@@ -9,8 +9,10 @@
 #include "AshReference.h"
 #include "AshScripts.h"
 #include "AshUnits.h"
+#include "AshVoice.h"
 #include "AshCells.h"
 #include "Engine/GameInstance.h"
+#include "Engine/PostProcessVolume.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 
@@ -25,6 +27,31 @@ constexpr float kNotice = 1500.f;  // cm within which someone who can see a were
 struct FChange { TWeakObjectPtr<UAshReferenceComponent> Who; };
 TArray<FChange> GReshape;
 float GLookIn = 0.f;
+TWeakObjectPtr<APostProcessVolume> GBeastEyes;
+float GGrowlIn = 0.f;
+
+// As a beast sees: little colour but the warm ones, the edges dark. (Seeing by night is an ability the game gives it: "werewolf vision".)
+void BeastEyes(UWorld* W, bool bOn)
+{
+	if (!bOn)
+	{
+		if (GBeastEyes.IsValid()) GBeastEyes->Destroy();
+		GBeastEyes = nullptr;
+		return;
+	}
+	if (GBeastEyes.IsValid() && GBeastEyes->GetWorld() == W) return;
+	APostProcessVolume* V = W->SpawnActor<APostProcessVolume>();
+	if (!V) return;
+	V->bUnbound = true;
+	V->Priority = 5.f;
+	FPostProcessSettings& P = V->Settings;
+	P.bOverride_ColorSaturation = P.bOverride_ColorGain = P.bOverride_VignetteIntensity = P.bOverride_SceneFringeIntensity = true;
+	P.ColorSaturation = FVector4(0.55, 0.30, 0.22, 1.0);
+	P.ColorGain = FVector4(1.12, 0.96, 0.84, 1.0);
+	P.VignetteIntensity = 0.95f;
+	P.SceneFringeIntensity = 0.8f;
+	GBeastEyes = V;
+}
 
 UAshReferenceState* State(const UGameInstance* GI) { return GI ? const_cast<UGameInstance*>(GI)->GetSubsystem<UAshReferenceState>() : nullptr; }
 const ash::esm::WorldDatabase* Records(const UGameInstance* GI)
@@ -108,6 +135,8 @@ void AshWerewolf::Set(UGameInstance* GI, UAshReferenceComponent* Who, bool bOn)
 		for (const FString& Id : S->WerewolfWorn) Inv->UseItem(Id);
 		S->WerewolfWorn.Reset();
 	}
+	if (UAshVoiceSubsystem* V = GI->GetSubsystem<UAshVoiceSubsystem>(); V && bOn) V->PlayEffect(nullptr, TEXT("werehowl"));
+	GGrowlIn = 25.f;
 	if (UAshMessageSubsystem* M = GI->GetSubsystem<UAshMessageSubsystem>())
 		M->Show(bOn ? TEXT("You become a werewolf.") : TEXT("You return to your own shape."));
 }
@@ -164,6 +193,8 @@ int32 AshWerewolf::Kills(const UGameInstance* GI)
 	return S ? S->WerewolfKills : 0;
 }
 
+bool AshWerewolf::Sees(const UGameInstance* GI) { return GI && GBeastEyes.IsValid() && GBeastEyes->GetWorld() == GI->GetWorld(); }
+
 void AshWerewolf::Tick(UGameInstance* GI, float DeltaTime)
 {
 	for (const FChange& C : TArray<FChange>(MoveTemp(GReshape)))
@@ -176,6 +207,13 @@ void AshWerewolf::Tick(UGameInstance* GI, float DeltaTime)
 	UAshScriptSubsystem* Sc = GI->GetSubsystem<UAshScriptSubsystem>();
 	if (!Player || !Sc) return;
 	const bool bPlayerBeast = Is(GI);
+	BeastEyes(W, bPlayerBeast);
+	// The beast is heard by whoever plays it: a growl now and then, or its nose at work.
+	if (bPlayerBeast && (GGrowlIn -= 1.f) <= 0.f)
+	{
+		GGrowlIn = FMath::FRandRange(25.f, 70.f);
+		if (UAshVoiceSubsystem* V = GI->GetSubsystem<UAshVoiceSubsystem>()) V->PlayEffect(nullptr, FMath::RandBool() ? TEXT("weregrowl") : TEXT("weresniff"));
+	}
 	for (UAshCombatComponent* C : UAshCombatComponent::All(W))
 	{
 		AActor* A = C->GetOwner();

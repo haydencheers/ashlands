@@ -104,3 +104,30 @@ TEST(rest_stops_before_poison_kills) {
     CHECK_EQ(e.secondsUntil(50, 100, 2, 5, 3600), 3600.f);
     CHECK(e.has(fx::Poison));  // asking changes nothing
 }
+
+TEST(corprus_grows_less_for_the_resistant) {
+    CHECK_EQ(corprusGrowth(0, 0), 1.f);
+    CHECK_EQ(corprusGrowth(4, 0), 5.f);
+    CHECK_EQ(corprusGrowth(4, 50), 3.f);
+    CHECK_EQ(corprusGrowth(4, 100), 1.f);
+    CHECK_EQ(corprusGrowth(4, 150), 1.f);
+    CHECK_EQ(corprusGrowth(4, -50), 7.f);
+}
+
+TEST(magic_masters_looks) {
+    if (ashtest::dataDir().empty()) { ashtest::g_skipped = true; return; }
+    ash::esm::WorldDatabase db;
+    std::string err;
+    for (const char* f : {"/Morrowind.esm", "/Tribunal.esm", "/Bloodmoon.esm"}) CHECK(db.addFile(ashtest::dataDir() + f, err));
+    const auto& all = db.magicEffects();
+    CHECK(all.size() >= 141);
+    CHECK(all[14].boltLook == "VFX_DestructBolt");
+    CHECK(all[14].particles == "vfx_firealpha00A.tga");
+    CHECK(all[3].hitLook == "VFX_ShieldHit");
+    CHECK(reflectable(all[14]) && reflectable(all[45]) && reflectable(all[7]));
+    CHECK(!reflectable(all[135]) && !reflectable(all[133]) && !reflectable(all[136]));
+    // Every look named is a thing with a model.
+    for (const auto& e : all)
+        for (const std::string& id : {e.castLook, e.boltLook, e.hitLook, e.areaLook})
+            if (!id.empty()) { const auto* b = db.findBase(id); CHECK(b && !b->model.empty()); }
+}

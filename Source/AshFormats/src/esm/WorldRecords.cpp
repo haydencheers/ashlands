@@ -563,6 +563,11 @@ bool decodeMagicEffectData(const Record& r, MagicEffectData& out) {
                     s.read(out.sizeCap, 32);
                 }
                 break;
+            case T("PTEX"): out.particles = s.str(); break;
+            case T("CVFX"): out.castLook = s.str(); break;
+            case T("BVFX"): out.boltLook = s.str(); break;
+            case T("HVFX"): out.hitLook = s.str(); break;
+            case T("AVFX"): out.areaLook = s.str(); break;
             case T("CSND"): out.castSound = s.str(); break;
             case T("BSND"): out.boltSound = s.str(); break;
             case T("HSND"): out.hitSound = s.str(); break;

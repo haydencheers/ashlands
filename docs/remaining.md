@@ -17,8 +17,8 @@ Written 30 December 2026, from the task cards, the feature audit (B-numbers), th
 
 | No | What | Card | Size | State |
 |---|---|---|---|---|
-| 6 | How spells look, in the hand, in flight, on hitting, on the one under them; glow on enchanted things; how the hidden look; the blinded see darkly | C-f, B-033 | L | open |
-| 7 | Burden and sun on others; what cannot be reflected; resistance to corprus | C-c, C-d | S | open |
+| 6 | How spells look, in the hand, in flight, on hitting, on the one under them; glow on enchanted things; how the hidden look; the blinded see darkly | C-f, B-033 | L | built 30 Dec (`spell-looks.txt`); nobody has seen it yet |
+| 7 | Burden and sun on others; what cannot be reflected; resistance to corprus | C-c, C-d | S | done 30 Dec (`magic.txt`) |
 | 8 | Crafts: potions named by the player; repairing and recharging can fail and teach; each pick, probe and hammer its own uses | D-c, B-070 | S | open |
 | 9 | One offer for several kinds of goods | D-c, B-071 | S | open |
 | 10 | Traps are seen, and probed before they spring; from afar they spring harmlessly | D-c, B-072 | S | open |
@@ -32,7 +32,7 @@ Written 30 December 2026, from the task cards, the feature audit (B-numbers), th
 | 13 | Banners in the wind, silt striders, flowing lava, pictures that change | E-5, B-023 | L | open |
 | 14 | Water thrown up by splashes; a sea floor beyond the edge of the land | E-6, B-091 | S | open |
 | 15 | Slow stretches outdoors; memory over long play; a sign while land loads | E-8, B-105, B-106, D19 | M | open |
-| 16 | The werewolf's sight, sounds, howl and claws | B-056 | M | open, had no card |
+| 16 | The werewolf's claws in first person; who flees and who attacks by level; the bounty of a known werewolf (its sight, howl and other sounds: built 30 Dec, not yet seen or heard) | B-056 | M | open, had no card |
 | 17 | All layers of the original's models: glow, dark and shine pictures, lights inside models, lights that darken | B-058 | L | open, had no card; matters less as new art comes |
 | 18 | The films | E-1, B-021 | L | after the release |
 | 19 | Puddles | E-10 | M | built, switched off; to be thought over |
@@ -110,7 +110,7 @@ None of these is begun. Each needs a page of design and the owner's yes first.
 
 ## Waits for the owner's eyes and ears
 
-Built and tested by machine, but not yet seen or heard by a person: sounds of menus, items, water and wind; music for levels and death; the casting movement; torches in the hand; swimmers and fights in the water; faces and mouths in talk; the opinion bar, subtitles
+Built and tested by machine, but not yet seen or heard by a person: sounds of menus, items, water and wind; music for levels and death; the casting movement; the looks of spells, the shimmer of enchanted things, people seen through, a beast's sight and sounds; torches in the hand; swimmers and fights in the water; faces and mouths in talk; the opinion bar, subtitles
 and the journal's topics; new options, larger text, change of screen size; machines and levers of Sotha Sil; guards and witnesses; weather in motion; greetings in a crowd.
 
 ## Only if somebody asks

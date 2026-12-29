@@ -249,6 +249,8 @@ None of these are saved, but for the options that some of them stand in for. The
 | `Ash.Packs` | `[on\|off]`, `add <folder>` | Art packs on or off, to compare with the original; alone: the other way. `add` takes in one more. The game stands still for a moment. | `Ash.Packs off` |
 | `Ash.Smooth` | `[on\|off]` | Rounds the original's models; alone: the other way. | `Ash.Smooth on` |
 | `Ash.Fire` | `[on\|off]` | Fire with depth (also when alone), or the original's flat pictures of it. | `Ash.Fire off` |
+| `Ash.ShowLook` | `<VFX id> [picture] [loop]` | Plays one of the looks of spells two metres ahead; `loop`: until you leave. | `Ash.ShowLook VFX_FrostHit` |
+| `Ash.MagicBright` | `<number>` | How bright the looks of spells are (1), for those not yet seen since the start. Set it first. | `Ash.MagicBright 1.5` |
 | `Ash.SunShadow` | `<0\|1> [cascades] [map size]` | The sun's shadows: 0 drawn from maps, 1 traced. | `Ash.SunShadow 1` |
 | `Ash.Shot` | `<seconds> <file.png> [quit\|ui]` | A picture after so many seconds; `ui`: with windows and compass; `quit`: ends the game after it. | `Ash.Shot 2 C:/temp/shot.png ui` |
 | `Ash.BloodTime` | `<seconds>` | How long a splash of blood stays (0.45). | `Ash.BloodTime 1` |
@@ -307,6 +309,7 @@ The answers are in the log. Nothing here is saved.
 | `Ash.Cells` | | Lists the squares of land that are loaded. | `Ash.Cells` |
 | `Ash.CellStats` | | What has been built since the start, and how long it took. | `Ash.CellStats` |
 | `Ash.Moving` | | How many things move by themselves here, and what that costs. | `Ash.Moving` |
+| `Ash.MagicLook` | | How many looks of spells play here, and what they cost. | `Ash.MagicLook` |
 | `Ash.Scatter` | | How much grass and clutter there is. | `Ash.Scatter` |
 | `Ash.Sounds` | `[cm]` | The sounds playing near you (within 2000 cm). | `Ash.Sounds 1000` |
 | `Ash.SoundTrace` | `<0\|1>` | Writes down each sound as it starts (1). | `Ash.SoundTrace 0` |

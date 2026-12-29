@@ -122,8 +122,13 @@ Unless marked otherwise the rules are ours (I).
   A blow ends calm. The frenzied go for whoever is nearest. The commanded follow the player.
 - **Hiding**: invisibility ends when the player strikes, casts, talks or takes something (a worn one does not). Chameleon shortens the distance one is noticed from by its magnitude in percent.
 - **Pools**: a change of Intelligence changes magicka by the character's own multiple, Strength, Willpower, Agility and Endurance change fatigue; health does not follow. No attribute or skill falls below 0.
+- **Reflect** sends back what harms, and of a spell's parts only those that can be: what the records leave to no spellmaker and no enchanter (Sun Damage, vampirism, stunted magicka) lands all the same, and so does
+  whatever helps (I). It goes to whoever cast it.
+- **Burden** on others: beyond five times their strength they only walk, as the player does. **Sun Damage** burns anybody outdoors between six and twenty o'clock, in any weather (I).
+- **Seeing**: Night Eye 25 is one stop brighter, three at most; Blind 12.5 one stop darker, six at most (I).
+- **Being seen through** (looks only): the invisible to 6 %, one's own hands to 30 %; the chameleon by 0.85 of its magnitude in percent (I).
 - **Elemental shields** also hurt whoever strikes from near by: magnitude x `fElementalShieldMult` (0.1), less their resistance.
-- **Corprus**: what it takes and gives grows by its own size each whole day.
+- **Corprus**: what it takes and gives grows by its own size each whole day, less in proportion to Resist Corprus and more to Weakness (I); at 100 % it stays as it began. Resist Corprus, not Resist Blight, also counts for catching it. Cure Blight does not touch it.
 - **Others' magic**: they heal below 45 % health; else, four times in ten, prepare (summon, one creature at a time; bound arms; shields, resistances, fortifying, hiding), else harm. The same with scrolls and enchanted
   things, three times in ten even if they have a spell. Potions: what they need, and in a fight whatever makes them better, one in six seconds.
 - **Making**: magnitudes 1 to 100, 1 to 1,440 seconds, up to 50 feet; no failing.

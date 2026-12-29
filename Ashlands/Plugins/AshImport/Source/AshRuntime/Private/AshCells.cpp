@@ -13,6 +13,7 @@
 #include "ash/items/Items.h"
 #include "AshAmbience.h"
 #include "AshDoors.h"
+#include "AshMoving.h"
 #include "AshReference.h"
 #include "AshRefill.h"
 #include "AshScripts.h"
@@ -656,11 +657,15 @@ bool FAshCellBuilder::PlaceSome(UWorld* World, const ash::esm::MergedCell& Cell,
 			if (M.Mesh)
 			{
 				const bool bSwing = Base->type == BaseType::Door && !Ref.door;
-				AStaticMeshActor* A = SpawnMesh(World, T, M.Mesh, bSwing);
+				// Levers, gears and the like come in pieces that move; not what is picked up or opened.
+				const FAshMovingModel* Moving = (Base->type == BaseType::Activator || Base->type == BaseType::Static) && !M.bEditorOnly ? Assets->Moving(Base->model) : nullptr;
+				AStaticMeshActor* A = SpawnMesh(World, T, Moving ? Moving->Pieces[0].Seen : M.Mesh.Get(), bSwing);
+				if (Moving) A->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 				if (M.bEditorOnly) A->SetActorHiddenInGame(true);
 				AddReference(A, Ref, *Base, CellName);
 				// After the reference: in a cell built during play a door looks up its remembered lock and swing at once.
 				if (Base->type == BaseType::Door) AddDoor(A, Db, Ref, *Base);
+				if (Moving) UAshMovingComponent::Dress(A, *Moving);
 				Out.Add(A);
 				++GCellStats.Statics;
 			}

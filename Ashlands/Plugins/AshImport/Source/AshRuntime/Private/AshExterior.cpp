@@ -31,6 +31,7 @@
 #include "Materials/Material.h"
 
 #include "ash/esm/WorldDatabase.h"
+#include "ash/script/Script.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshExterior, Log, All);
 
@@ -122,6 +123,8 @@ void ExteriorDistantStatics(UWorld* World, const ash::esm::WorldDatabase& Db, UA
 	TMap<UStaticMesh*, int32> CompOf;
 	TArray<TArray<FTransform>> Pending;
 	TArray<TArray<FIntPoint>> PendingCells;
+	TArray<TArray<TPair<FString, bool>>> PendingKeys;
+	TMap<FString, bool> PutsUp;  // scripts that can bring a thing out: it is not there until they have
 	int32 Instances = 0;
 	for (const auto& [K, C] : Db.exteriors())
 	{
@@ -130,8 +133,11 @@ void ExteriorDistantStatics(UWorld* World, const ash::esm::WorldDatabase& Db, UA
 		{
 			const ash::esm::CellRef& Ref = P.ref;
 			const ash::esm::BaseObject* Base = Db.findBase(Ref.baseId);
-			if (!Base || Base->type != ash::esm::BaseType::Static || Base->model.empty()) continue;
-			if (ash::esm::toLowerAscii(Base->model).rfind("marker_", 0) == 0) continue;
+			if (!Base || Base->model.empty()) continue;
+			const std::string Model = ash::esm::toLowerAscii(Base->model);
+			// Quest buildings are activators. Of those only buildings: the rest are clouds, glows and small things.
+			const bool bBuilding = Base->type == ash::esm::BaseType::Activator && Model.rfind("x\\", 0) == 0;
+			if ((Base->type != ash::esm::BaseType::Static && !bBuilding) || Model.rfind("marker_", 0) == 0) continue;
 			const FAshRuntimeMesh& M = Assets.StaticMesh(Base->model);
 			if (!M.Mesh || M.bEditorOnly || M.Mesh->GetBounds().SphereRadius * Ref.scale < kExteriorDistantRadius) continue;
 			int32* Index = CompOf.Find(M.Mesh);
@@ -139,9 +145,26 @@ void ExteriorDistantStatics(UWorld* World, const ash::esm::WorldDatabase& Db, UA
 			{
 				Index = &CompOf.Add(M.Mesh, Pending.AddDefaulted());
 				PendingCells.AddDefaulted();
+				PendingKeys.AddDefaulted();
 			}
 			Pending[*Index].Add(FTransform(AshConvert::Rotation(ash::esm::refRotationMatrix(Ref.rot)), AshConvert::Position(Ref.pos, AshConvert::DefaultUnitScale), FVector(Ref.scale)));
 			PendingCells[*Index].Add(Cell);
+			TPair<FString, bool>& Key = PendingKeys[*Index].AddDefaulted_GetRef();
+			Key.Value = false;
+			if (!Base->script.empty() || Ref.persistent)
+			{
+				Key.Key = FString::Printf(TEXT("%d,%d#%d#%s"), Cell.X, Cell.Y, int32(Ref.refNum), *ExteriorFromUtf8(ash::esm::toLowerAscii(Ref.baseId)));
+				if (!Base->script.empty())
+				{
+					bool* Up = PutsUp.Find(ExteriorFromUtf8(Base->script));
+					if (!Up)
+					{
+						const ash::script::ScriptRecord* S = Db.findScript(Base->script);
+						Up = &PutsUp.Add(ExteriorFromUtf8(Base->script), S && ash::esm::toLowerAscii(S->source).find("enable") != std::string::npos);
+					}
+					Key.Value = *Up;
+				}
+			}
 			++Instances;
 		}
 	}
@@ -162,6 +185,10 @@ void ExteriorDistantStatics(UWorld* World, const ash::esm::WorldDatabase& Db, UA
 			CI.Components.Add(Index);
 			CI.Instances.Add(Added[I]);
 			CI.Transforms.Add(Pending[Index][I]);
+			CI.Keys.Add(PendingKeys[Index][I].Key);
+			CI.Hides.Add(PendingKeys[Index][I].Value);
+			CI.Gone.Add(false);
+			CI.bQuests |= !PendingKeys[Index][I].Key.IsEmpty();
 		}
 		Streamer->DistantComponents[Index] = Comp;
 	}

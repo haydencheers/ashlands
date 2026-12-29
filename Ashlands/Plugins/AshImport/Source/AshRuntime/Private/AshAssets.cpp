@@ -1,4 +1,5 @@
 #include "AshAssets.h"
+#include "AshMoving.h"
 #include "AshLook.h"
 #include "AshCells.h"
 #include "AshSave.h"
@@ -437,6 +438,64 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 	return Meshes.Add(PlainKey, Same);
 }
 
+
+const FAshMovingModel* UAshAssetSubsystem::Moving(const std::string& ModelPath)
+{
+	const FString Key = AssetsFromUtf8(ash::vfs::FileSystem::normalize("meshes/" + ModelPath));
+	const bool bPacked = bPacksOn && HasPacks();
+	const FString CacheKey = Key + (bPacked ? TEXT("|pack") : TEXT("")) + (bRealFire ? TEXT("") : TEXT("|flatfire"));
+	if (const TSharedPtr<FAshMovingModel>* Found = MovingModels.Find(CacheKey)) return Found->Get();
+	MovingModels.Add(CacheKey);
+	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
+	const ash::pack::Pack* From = nullptr;
+	if (!Data || !Data->IsOwned() || (bPacked && Packs->mesh(AssetsUtf8(Key), From))) return nullptr;
+	std::vector<uint8_t> Bytes;
+	std::string Err;
+	ash::nif::NifFile Nif;
+	ash::nif::NifError NifErr;
+	if (!Data->Files().read(AssetsUtf8(Key), Bytes, Err) || !Nif.parse(Bytes.data(), Bytes.size(), NifErr)) return nullptr;
+	ash::nif::ExtractOptions Extract;
+	Extract.ignoreRootNodeTransform = true;
+	const std::vector<ash::nif::MeshPart> Parts = ash::nif::extractMeshes(Nif, Extract);
+	ash::nif::Moving Moves = ash::nif::movingParts(Nif, Parts, Extract);
+	if (!Moves.any()) return nullptr;
+
+	const ash::nif::CollisionHint Hint = ash::nif::collisionHint(Nif);
+	bool bOwnShape = false;
+	for (const ash::nif::MeshPart& P : Parts) bOwnShape |= P.collision && !P.triangles.empty();
+	const bool bSolid = !Hint.noCollision && (bOwnShape || !Hint.hasCollisionRoot);
+	TMap<int32, TPair<std::vector<const ash::nif::MeshPart*>, std::vector<const ash::nif::MeshPart*>>> Of;  // by node: seen, solid
+	Of.Add(-1);
+	bool bAnySeen = false;
+	for (size_t I = 0; I < Parts.size(); ++I)
+	{
+		const ash::nif::MeshPart& P = Parts[I];
+		if (P.skinned || (P.hidden && !P.collision) || P.triangles.empty() || (P.editorMarker && !P.collision)) continue;
+		const int32 Node = Moves.nodeOf[I];
+		if (!P.collision) { Of.FindOrAdd(Node).Key.push_back(&P); bAnySeen |= Node >= 0; }
+		// What turns for ever is walked into as it stands in the file: its outline hardly changes, and moving solid shapes is dear.
+		if (bSolid && P.collision == bOwnShape) Of.FindOrAdd(Moves.cyclesUnder(Node) ? -1 : Node).Value.push_back(&P);
+	}
+	if (!bAnySeen) return nullptr;
+	const std::vector<ash::nif::ParticleSystem> Fires = MasterFlame && MasterSmoke ? ash::nif::extractParticles(Nif, Extract) : std::vector<ash::nif::ParticleSystem>();
+	TSharedPtr<FAshMovingModel> Out = MakeShared<FAshMovingModel>();
+	for (const auto& [Node, Both] : Of)
+	{
+		FAshMovingModel::FPiece& Piece = Out->Pieces.AddDefaulted_GetRef();
+		Piece.Node = Node;
+		{
+			TGuardValue<const std::vector<ash::nif::ParticleSystem>*> Burning(Particles, Node < 0 && !Fires.empty() ? &Fires : nullptr);
+			if (!Both.Key.empty() || Particles) Piece.Seen = BuildMesh(Both.Key, false, true, bPacked);
+		}
+		if (!Both.Value.empty()) Piece.Solid = BuildMesh(Both.Value, true, false);
+		if (Piece.Seen) MovingMeshes.Add(Piece.Seen);
+		if (Piece.Solid) MovingMeshes.Add(Piece.Solid);
+		if (Node >= 0) { Out->bCycles |= Moves.cyclesUnder(Node); Out->bPlays |= Moves.playsUnder(Node); }
+	}
+	Out->Moves = MoveTemp(Moves);
+	MovingModels.Add(CacheKey, Out);
+	return Out.Get();
+}
 
 // Burning gas, as told by its picture. Sparks, glows and spells keep their squares.
 bool UAshAssetSubsystem::IsBlaze(const ash::nif::ParticleSystem& P) const

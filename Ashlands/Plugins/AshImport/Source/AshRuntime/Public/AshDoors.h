@@ -54,7 +54,11 @@ public:
 	// The level to open, or empty if it has not been imported.
 	FString ResolveMap() const;
 
+	float Swung() const { return FMath::Abs(Angle); }  // degrees from closed
+
 private:
+	bool SomeoneInTheWay(float Next, bool& bPlayer) const;
+	float Held = 0.f;  // seconds someone has kept it from turning
 	bool bOpen = false;
 	float Angle = 0.f, Target = 0.f;  // current and target swing, degrees from closed
 	FQuat ClosedRotation = FQuat::Identity;

@@ -53,6 +53,7 @@ struct MeshSkin {
 struct MeshPart {
     std::string name;
     std::string path;            // node names from root, '/' separated
+    int32_t block = -1;          // the shape's own block in the file
     Transform toRoot;            // shape → root transform (already applied to positions if baked)
     bool baked = false;
     bool collision = false;      // under RootCollisionNode

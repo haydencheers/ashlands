@@ -55,3 +55,35 @@ expect distance active_sign_pelagiad_01 > 550
 expect focus == Pelagiad
 face active_sign_balmora_01
 expect focus == Balmora
+
+# B-078: the name of a place is shown on walking into it (cell names in the data), and not again for a minute.
+case: place-names
+tags: quick
+cell: outdoors
+wait box == 1 within 5
+answer 1
+wait menu == 0 within 3
+do Ash.Goto -29200 17500 1000
+wait place-shown == Balmora within 5
+do Ash.Goto -22000 -14000 2000
+wait place-shown == West Gash Region within 5
+do Ash.Goto -29200 17500 1000
+wait cell ~ Balmora within 5
+pause 1
+expect place-shown == West Gash Region
+
+# B-092: a stronghold's tower (square 10,1 in the data; its script puts it up) stands there from afar only once it has been put up.
+case: quest-buildings-from-afar
+tags: quick
+cell: outdoors
+wait box == 1 within 5
+answer 1
+wait menu == 0 within 3
+let n = far-things 10,1
+run "ex_t_playertower_sprout_p1comp"->Enable
+calc more = $n + 1
+expect far-things 10,1 == $more
+run "ex_t_playertower_sprout_p1comp"->Disable
+expect far-things 10,1 == $n
+# The Ghostfence only ever comes down: it is there from the start.
+expect far-things 5,8 >= 9

@@ -173,6 +173,7 @@ std::vector<MeshPart> extractMeshes(const NifFile& nif, const ExtractOptions& op
             MeshPart part;
             part.name = av->name;
             part.path = here;
+            part.block = ref;
             part.toRoot = world;
             part.collision = collision;
             part.hidden = hidden;

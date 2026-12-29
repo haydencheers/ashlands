@@ -4,6 +4,9 @@
 #include "AshAssets.h"
 #include "AshCells.h"
 #include "AshDoors.h"
+#include "AshMessages.h"
+#include "AshScripts.h"
+#include "ash/esm/WorldDatabase.h"
 #include "AshReference.h"
 #include "AshSky.h"
 #include "Engine/Engine.h"
@@ -113,6 +116,8 @@ void AAshWorldStreamer::LoadAround(const FVector& Location, bool bBlock)
 	if (Now > 0)
 		UE_LOG(LogAshWorld, Display, TEXT("Built around cell %d,%d: %d cells, %.2f s (%d to follow)"), C.X, C.Y, Now, FPlatformTime::Seconds() - T0, PendingBuild.Num());
 	LastCell = C;
+	LookAgainFar();
+	ShowPlace(C);
 	if (Sky)
 		if (const uint8* R = CellRegions.Find(C)) Sky->SetRegion(*R);
 }
@@ -189,13 +194,64 @@ void AAshWorldStreamer::UpdateDistantClip(FIntPoint Centre)
 	DistantMaterial->SetVectorParameterValue(TEXT("ClipHalf"), FLinearColor(float(Half), float(Half), 0.f));
 }
 
-void AAshWorldStreamer::SetCellInstancesHidden(const FAshCellInstances& C, bool bHide)
+// The name of a place as one walks into it: the town's or landmark's, else the region's. Coming out of a door the loading screen has said it.
+void AAshWorldStreamer::ShowPlace(FIntPoint Cell)
+{
+	const ash::esm::WorldDatabase* Db = FAshCellBuilder::Records();
+	const ash::esm::MergedCell* Here = Db ? Db->findExterior(Cell.X, Cell.Y) : nullptr;
+	if (!Here) return;
+	const ash::esm::Region* Region = Here->header.name.empty() ? Db->findRegion(Here->header.region) : nullptr;
+	const FString Name(UTF8_TO_TCHAR((Region ? Region->name : Here->header.name).c_str()));
+	if (Name.IsEmpty() || Name == InPlace) return;
+	const bool bWalkedIn = !InPlace.IsEmpty();
+	InPlace = Name;
+	const double Now = GetWorld()->GetTimeSeconds();
+	const double* Told = PlaceTold.Find(Name);
+	const bool bLately = Told && Now - *Told < 60.0;
+	PlaceTold.Add(Name, Now);
+	if (!bWalkedIn || bLately) return;
+	ShownPlace = Name;
+	if (UAshMessageSubsystem* M = UAshMessageSubsystem::Get(this)) M->Show(Name);
+}
+
+bool AAshWorldStreamer::GoneFar(const FAshCellInstances& C, int32 I) const
+{
+	if (C.Keys[I].IsEmpty()) return false;
+	const UAshReferenceState* State = UAshReferenceState::Get(this);
+	const bool* Off = State ? State->Disabled.Find(C.Keys[I]) : nullptr;
+	return (Off ? *Off : C.Hides[I]) || (State && State->Deleted.Contains(C.Keys[I]));
+}
+
+int32 AAshWorldStreamer::FarThings(FIntPoint Cell) const
+{
+	int32 Out = 0;
+	if (const FAshCellInstances* C = DistantCells.Find(Cell))
+		for (int32 I = 0; I < C->Instances.Num(); ++I) Out += !GoneFar(*C, I);
+	return Out;
+}
+
+void AAshWorldStreamer::LookAgainFar()
+{
+	bool bChanged = false;
+	for (auto& [Cell, C] : DistantCells)
+	{
+		if (!C.bQuests || HiddenDistantCells.Contains(Cell)) continue;
+		for (int32 I = 0; I < C.Instances.Num(); ++I)
+			if (GoneFar(C, I) != C.Gone[I]) { SetCellInstancesHidden(C, false); bChanged = true; break; }
+	}
+	if (bChanged)
+		for (UHierarchicalInstancedStaticMeshComponent* Comp : DistantComponents)
+			if (Comp) Comp->MarkRenderStateDirty();
+}
+
+void AAshWorldStreamer::SetCellInstancesHidden(FAshCellInstances& C, bool bHide)
 {
 	for (int32 I = 0; I < C.Instances.Num(); ++I)
 		if (UHierarchicalInstancedStaticMeshComponent* Comp = DistantComponents.IsValidIndex(C.Components[I]) ? DistantComponents[C.Components[I]].Get() : nullptr)
 		{
 			FTransform T = C.Transforms[I];
-			if (bHide) T.SetScale3D(FVector::ZeroVector);
+			C.Gone[I] = GoneFar(C, I);
+			if (bHide || C.Gone[I]) T.SetScale3D(FVector::ZeroVector);
 			Comp->UpdateInstanceTransform(C.Instances[I], T, /*bWorldSpace*/ true, /*bMarkRenderStateDirty*/ false, /*bTeleport*/ true);
 		}
 }
@@ -208,13 +264,13 @@ void AAshWorldStreamer::UpdateDistantStatics()
 	for (const FIntPoint& Cell : LoadedCells())
 		if (!HiddenDistantCells.Contains(Cell) && IsCellVisible(Cell))
 		{
-			if (const FAshCellInstances* C = DistantCells.Find(Cell)) { SetCellInstancesHidden(*C, true); bChanged = true; }
+			if (FAshCellInstances* C = DistantCells.Find(Cell)) { SetCellInstancesHidden(*C, true); bChanged = true; }
 			HiddenDistantCells.Add(Cell);
 		}
 	for (auto It = HiddenDistantCells.CreateIterator(); It; ++It)
 		if (!IsCellVisible(*It))
 		{
-			if (const FAshCellInstances* C = DistantCells.Find(*It)) { SetCellInstancesHidden(*C, false); bChanged = true; }
+			if (FAshCellInstances* C = DistantCells.Find(*It)) { SetCellInstancesHidden(*C, false); bChanged = true; }
 			It.RemoveCurrent();
 		}
 	if (bChanged)

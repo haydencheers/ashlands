@@ -216,11 +216,11 @@ Each card: read the line with `questcheck`, write `tests/sources/<line>.src`, ru
 | E-2 | The wilds refill, bodies go. **Done 29 December** ([spec/world.md](../spec/world.md) §1) | B-024 | M |
 | E-3 | Moons, stars, drifting clouds, the red moon. **Done 29 December**; the owner has yet to see it ([spec/world.md](../spec/world.md) §4) | B-026 | M |
 | E-4 | Mournhold under the sky | B-020 | M |
-| E-5 | Things that move: levers, machines, banners, striders, lava | B-022, B-023, B-058 | L |
+| E-5 | Things that move: levers, machines (**done 29 December**); left: banners, striders, lava | B-022, B-023, B-058 | L |
 | E-6 | Water moves, sea floor beyond the edge, storms push | B-090, B-091, B-080 | M |
 | E-7 | Sounds: distances, wind, under water, music for title, level and death; light from the flame. **Done 29 December**; nobody has listened yet ([spec/world.md](../spec/world.md) §2, §3) | B-088, B-089, B-077 | S |
 | E-8 | Slow stretches, memory over hours, a sign while land loads | D19, B-105, B-106 | M |
-| E-9 | Quest buildings right from afar; doors stop at people; place names | B-092, B-076, B-078 | S |
+| E-9 | **Done 29 December.** Quest buildings right from afar; doors stop at people; place names | B-092, B-076, B-078 | S |
 
 ## F. Screens (stage 5)
 | Card | Do | Items | Size |

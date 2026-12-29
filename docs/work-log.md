@@ -584,3 +584,17 @@ The first entries were written the same morning, some hours after the work, from
   since a dead quest giver would stay dead.
 - **Found on the way:** a guard on his way to arrest the player counted as their companion, since he follows them: he fought for them, and a blow at him would have been no crime. Mended.
 - **Left:** crimes that are heard and not seen; the settings for how far a witness sees (mods only).
+
+### Doors stop at people, place names, quest buildings from afar, levers and machines
+- **What:** a swinging door stops at a living person in its way and goes on when they are gone (B-076). Walking into a town, a landmark or another region shows its name, not again within a minute (B-078). From afar,
+  buildings that quests put up or take away are drawn as they were left; those that only come down (the Ghostfence) stand from the start (B-092). Gears, fans and engines turn, and `PlayGroup` and `LoopGroup` move levers,
+  the doors and the bridge of the clockwork city and falling rocks, with their sounds and their solid shapes (B-022, a part of B-023). What a script moved stays so in saves.
+- **Which matter to quests:** the levers of Sotha Sil open doors that nobody could walk through before, and one lets down a bridge; the bridge to Akulakhan and Akulakhan himself; the ice wall and the force field on
+  Solstheim; the cave-ins. The weather levers of Bamz-Amschend and the torch lever only show. Banners matter to none.
+- **How:** a model with moving nodes is built in pieces (`ash/nif/NifMoving.h`, `AshMoving.cpp`). What turns for ever keeps its solid shape still. A script's last clip is kept among the script switches ("pose|"), so the save
+  format is the same.
+- **Decided by:** the plan (E-9, E-5). Mine: a door held by someone other than the player while it opens passes them after four seconds, so that nobody standing behind it locks the player out; the minute between names;
+  only activators from the outdoor models (`x`) are added to the far view, which leaves clouds and glows out.
+- **Found on the way:** blades and spikes killed anyone within the box around their whole frame, which took in the first hall of Sotha Sil; they now hurt where their moving pieces are.
+- **Checked:** five new game cases, one format test, and the 161 cases on doors, travel, the world, maps, packs and the expansions. Ten of those failed while a controller was in use on the computer, and passed with it shut out. In the Hall of Mileitho 52 things in 168 pieces cost about 0.16 ms a frame on the processor, without graphics. Not checked: how any of it looks, and what the pieces cost to draw.
+- **Left:** banners (bent shapes, which need another way of moving), silt striders, lava and water that flow, models whose clips are in a file of their own (Azura's image), pieces under smoothing and an art pack's own models.

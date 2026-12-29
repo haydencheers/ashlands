@@ -786,3 +786,4 @@ The first entries were written the same morning, some hours after the work, from
 - **Decided by:** the coordinator gave the task. Mine: the order, the mending of the misquoted line, and that `>=` counts as waited for.
 - **Sources:** the dialogue, scripts and journal of the three masters. For Milyn Faram a web search's summary of UESP pages; the pages were not read.
 - **Checked:** all `other-ends-*` and `walk-ins` together at the end: 514 passed, 0 failed. The case for Velanda failed before the mending and passes since. Not checked: the whole suite; the format tests; by a person; with graphics or sound.
+- **The whole suite with this joined, and with drawing, leaping and the rest:** 1,128 checks, all passed (30 December).

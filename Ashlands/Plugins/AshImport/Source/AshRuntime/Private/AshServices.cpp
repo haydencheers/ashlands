@@ -913,11 +913,22 @@ bool UAshServicesSubsystem::Rest(int32 Hours)
 	UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>();
 	if (!Cb || !Clock) return false;
 	ash::combat::Stats& S = Cb->PlayerStats();
-	const bool bWoken = WakeToCreature(Hours);
-	Clock->AdvanceHours(float(Hours));
-	if (bSleep) S.health = FMath::Min(S.maxHealth, S.health + HealthPerHour(S) * Hours);
 	const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
-	if (bSleep && !(Mg && Mg->Total(kStunted) > 0.f)) S.magicka = FMath::Min(S.maxMagicka, S.magicka + MagickaPerHour(S) * Hours);
+	// Poison and the like go on at work. Before it is too late one wakes, or stops waiting.
+	const float May = Mg ? Mg->HoursOfRest(float(Hours), bSleep ? HealthPerHour(S) : 0.f) : float(Hours);
+	const bool bPain = May < float(Hours) - 0.01f;
+	const bool bWoken = !bPain && WakeToCreature(Hours);
+	const float Passed = bPain ? May : float(Hours);
+	const bool bStunted = Mg && Mg->Total(kStunted) > 0.f;
+	Clock->AdvanceHours(Passed);
+	if (bSleep) S.health = FMath::Min(S.maxHealth, S.health + HealthPerHour(S) * Passed);
+	if (bSleep && !bStunted) S.magicka = FMath::Min(S.maxMagicka, S.magicka + MagickaPerHour(S) * Passed);
+	if (bPain)
+	{
+		Message = bSleep ? TEXT("Pain wakes you: something is eating at your health.") : TEXT("You cannot wait: something is eating at your health.");
+		UE_LOG(LogAshServices, Display, TEXT("Rest broken off after %.2f h of %d: health %d/%d"), Passed, Hours, int32(S.health), int32(S.maxHealth));
+		return false;
+	}
 	S.fatigue = S.maxFatigue;
 	Message = FString::Printf(TEXT("%d hour%s"), Hours, Hours > 1 ? TEXT("s pass") : TEXT(" passes"));
 	UE_LOG(LogAshServices, Display, TEXT("%s: %s, health %d/%d"), bSleep ? TEXT("Slept") : TEXT("Waited"), *Message, int32(S.health), int32(S.maxHealth));

@@ -375,3 +375,12 @@ The first entries were written the same morning, some hours after the work, from
 - **Speed** (1600 x 900, noon, eight pairs of 2.5 s in the densest places of the Bitter Coast and the Grazelands, medians): medium less off 0.07 and 0.08 ms a frame, 0.10 and 0.15 ms of it on the
   card; high 0.4 ms at most. Single runs differ more than that, as other work ran on the computer. Flying low over 150 m in seven seconds, three times each: longest frames 59, 28 and 23 ms off, 15, 18 and 20 on medium, 28, 17 and 20 on high. A cell takes some 60 ms on a worker, at most 0.45 s when busy.
 - **Not checked:** by the owner; other cards; with the art project's ground; wind in motion (only still pictures); a pack of someone else's with holes in its pictures (`M_AshGrassCut` is made, never seen).
+
+### Magic runs on while hours pass; the first build by a stranger
+- **What:** spells, potions, poison and summons run on and run out while one rests, waits, travels, trains or sits in jail (B-003). Poison breaks off a rest before it kills. Creatures summoned indoors appear at last,
+  the player's and an enemy's (D129): they had been put down in a square of land that is not there in a room. The build scripts no longer wait for an hour where there is no Git.
+- **Decided by:** the plan (A-1, R-7). Mine: an hour is as long for a spell as it is in play (two minutes at the usual clock); nobody is killed outright by passing time, and the player is woken at a tenth of their
+  health; a vampire who waits outdoors by day is not burnt for it yet.
+- **Sources:** none; found by our own tests.
+- **Checked:** five cases, a format test, the whole suite. The public copy was put into an empty folder and built and started by the README's commands alone: library, tests (241 passed), game, title, new game. It was the same
+  computer, with Unreal, Visual Studio and the driver's prepared light already there. Not checked: Visual Studio 2022; another computer; an enemy's summons indoors in play.

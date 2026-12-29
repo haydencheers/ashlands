@@ -27,7 +27,7 @@ engine project as a plugin, on by default; faces speak and blink before new head
 |---|---|---|---|
 | Magic menu and character sheet | D123, B-053 | M | done |
 | Ask before saving over, New game and Quit; say when a load fails; saves offered at death; delete a save | B-002 | S | done |
-| Hours that pass (rest, wait, travel, training, jail) run magic too | B-003 | S | next |
+| Hours that pass (rest, wait, travel, training, jail) run magic too | B-003 | S | done |
 | A load forgets nothing (the player's own standing magic is kept, D127): magic on others, moved things, deaths a quest waits for, weather set from afar, orders to people elsewhere | B-004, B-005, B-006, B-009, B-014 | S each | open |
 | People stay where they went; several orders in turn | B-012, B-013 | M | open |
 | Goods taken on arrest are kept as evidence; a brawl among guild brothers warns first | B-016, B-015 | S | open |

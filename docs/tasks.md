@@ -94,7 +94,7 @@ Done when: cases for found, chosen, wrong folder, one file changed.
 ### R-6 Words for strangers. Lane R, S. **First version done 29 December**; pictures open
 It says plainly that AI wrote it, driven and reviewed by a person, as the owner asked. README: what it is, what works and what does not (from plan-to-finish.md, honestly), how to play, how to build, controls, how to report a fault, that it was written with Claude. Pictures only as the owner approves.
 
-### R-7 A clean machine. Lane R, M. Needs R-5, R-6; the owner or a second computer
+### R-7 A clean machine. Lane R, M. Needs R-5, R-6; the owner or a second computer **This computer done 29 December; another one open**
 As a stranger would: a fresh copy from `tools/public-copy.ps1` in another folder, best under another user name, built by following the README and nothing else; a card by NVIDIA
 and one by AMD if possible. The first ten minutes of play, by hand. The other half of it, on this computer, can be done by a session.
 
@@ -141,7 +141,7 @@ measured: many different textures.
 
 ## A. Nothing is lost (stage 1)
 
-### A-1 Hours that pass run magic. Lanes C then A, S (B-003)
+### A-1 Hours that pass run magic. Lanes C then A, S (B-003) **Done 29 December**
 One function "so many hours pass" that every way of passing time calls (`AshSky::Advance`): spells, potions, diseases and summons run down; what harms harms, but waiting never kills outright without a word; pools fill as in rest or waiting.
 Done when: a one-minute curse is gone after an hour's wait; a long one has the right time left; poison takes its toll; a summoned creature is gone; a constant effect stays; training, travel and jail do the same.
 

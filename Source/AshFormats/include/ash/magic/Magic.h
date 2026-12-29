@@ -86,6 +86,8 @@ public:
     void add(std::string_view source, const std::vector<esm::MagicEffect>& effects, int32_t range, const Roll& roll,
              bool constant = false, bool resisted = true);
     Pulse tick(float seconds);
+    // How long someone with this health, healing by so much a second, can let time run before they fall to `least`; `seconds` if never.
+    float secondsUntil(float health, float maxHealth, float heals, float least, float seconds) const;
     Modifiers modifiers() const;
     float total(int effect, int arg = -1) const;
     bool has(int effect) const { return total(effect) > 0.f; }

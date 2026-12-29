@@ -88,3 +88,19 @@ TEST(magic_calculated_costs_match_every_record) {
     CHECK(seen > 500);
     CHECK_EQ(off, 0);
 }
+
+TEST(rest_stops_before_poison_kills) {
+    Effects e;
+    ash::esm::MagicEffect poison;
+    poison.effect = fx::Poison;
+    poison.magnitudeMin = poison.magnitudeMax = 2;
+    poison.duration = 30;
+    poison.range = 0;
+    e.add("p", {poison}, 0, [] { return 0.5f; });
+    // 60 in all. From 100 nobody need be woken; from 50 it is 5 health after 22 s; healing by 2 a second keeps pace.
+    CHECK_EQ(e.secondsUntil(100, 100, 0, 5, 3600), 3600.f);
+    const float t = e.secondsUntil(50, 100, 0, 5, 3600);
+    CHECK(t >= 21 && t <= 23);
+    CHECK_EQ(e.secondsUntil(50, 100, 2, 5, 3600), 3600.f);
+    CHECK(e.has(fx::Poison));  // asking changes nothing
+}

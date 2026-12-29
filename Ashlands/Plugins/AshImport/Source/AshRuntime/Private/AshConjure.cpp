@@ -104,7 +104,7 @@ void AshConjure::Update(UGameInstance* GI, const std::vector<ash::magic::Active>
 			FAshPlacement P;
 			P.BaseId = Base;
 			P.Position = FVector(Feet.X, -Feet.Y, Feet.Z) / 1.32f;  // original units (docs/units.md)
-			P.Cell = FAshCellBuilder::CellLabel(W, P.Position, true);
+			P.Cell = FAshCellBuilder::CellLabel(W, P.Position, false);  // where they stand, room or land
 			P.Origin = TEXT("summon");
 			P.RefNum = State->NextRefNum++;
 			State->Moved.Add(SummonKey(P), P);

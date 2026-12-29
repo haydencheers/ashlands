@@ -17,6 +17,8 @@ class UExponentialHeightFogComponent;
 UENUM()
 enum class EAshWeather : uint8 { Clear, Cloudy, Foggy, Overcast, Rain, Thunder, Ash, Blight, Snow, Blizzard, Count UMETA(Hidden) };
 
+DECLARE_MULTICAST_DELEGATE_OneParam(FAshHoursPassed, float);
+
 UCLASS()
 class ASHRUNTIME_API UAshClockSubsystem : public UGameInstanceSubsystem
 {
@@ -34,7 +36,10 @@ public:
 	bool bPaused = false;
 	void SetHour(float H);
 	// Time passes at once (jail, later rest and travel): hours added to the clock and the day count.
-	void AdvanceHours(float H) { Hour += H; ElapsedHours += H; while (Hour >= 24.f) { Hour -= 24.f; ++Day; } }
+	void AdvanceHours(float H) { Hour += H; ElapsedHours += H; while (Hour >= 24.f) { Hour -= 24.f; ++Day; } HoursPassed.Broadcast(H); }
+	FAshHoursPassed HoursPassed;  // for all that runs on meanwhile: magic (UAshMagicSubsystem)
+	// How long so many hours are for what is counted in seconds of play, such as a spell.
+	float SecondsOf(float Hours) const { return Hours * 3600.f / FMath::Max(1.f, TimeScale); }
 	float GetElapsedHours() const { return ElapsedHours; }
 	// The weather when the last exterior was left, so it carries on through interiors (as in the original).
 	FString WeatherRegion;

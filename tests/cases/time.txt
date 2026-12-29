@@ -104,3 +104,68 @@ answer 0
 place -11704 -70500 250
 wait here furn_sign_inn_arrille > 0 within 20
 wait tilt #309879 > 1 within 6
+
+# Magic runs on while hours pass (B-003): at 30 times the world's pace an hour is two minutes for a spell. Water walking (effect 2) lasts one;
+# the race's Resist Fire (90) is for good.
+case: a-spell-runs-out-while-waiting
+tags: quick
+cell: Seyda Neen, Fargoth's House
+run Player->Cast "water walking" "Player"
+wait effect 2 == 1 within 2
+let born = effect 90
+let h = hours
+do Ash.Service rest
+do Ash.Count 1
+wait hours >= $h + 1 within 5
+wait effect 2 == 0 within 1
+expect effect 90 == $born
+do Ash.Done
+
+# And what is longer than the wait has the rest of its time left: with a slow clock an hour is but a second.
+case: a-long-spell-outlasts-the-wait
+cell: Seyda Neen, Fargoth's House
+run set timescale to 3600
+run Player->Cast "water walking" "Player"
+wait effect 2 == 1 within 2
+let h = hours
+do Ash.Service rest
+do Ash.Count 8
+wait hours >= $h + 8 within 5
+do Ash.Done
+# (another wait can only begin when the light is back)
+pause 3
+expect effect 2 == 1
+run set timescale to 30
+let h = hours
+do Ash.Service rest
+do Ash.Count 1
+wait hours >= $h + 1 within 5
+wait effect 2 == 0 within 1
+do Ash.Done
+
+# Whoever is summoned goes when their time is up.
+case: the-summoned-leave-while-waiting
+cell: Seyda Neen, Fargoth's House
+run Player->Cast "summon scamp" "Player"
+wait here scamp_summon == 1 within 3
+let h = hours
+do Ash.Service rest
+do Ash.Count 1
+wait hours >= $h + 1 within 5
+do Ash.Done
+wait here scamp_summon == 0 within 2
+
+# Poison is not slept off for nothing, and nobody is killed by a slider: the wait breaks off in time. The spell is cast with the box open, as
+# time stands still there.
+case: poison-breaks-off-the-wait
+cell: Seyda Neen, Fargoth's House
+do Ash.Option SlowHealing 0
+do Ash.Hurt player 42
+let h = hours
+do Ash.Service rest
+run Player->Cast "deadly poison" "Player"
+do Ash.Count 8
+wait service == 0 within 5
+expect hours < $h + 1
+expect player-dead == 0
+expect health >= 1

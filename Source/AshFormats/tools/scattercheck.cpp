@@ -1,0 +1,101 @@
+// scattercheck: what the "scatter" lists of one pack do to the whole world (docs/packs-and-mods.md, "Scatter").
+//   scattercheck <Data Files> <pack folder>    notes, and for each region its ground pictures and the pieces that would grow
+//   scattercheck <Data Files>                  just the regions and their ground pictures (hectares of land above water)
+// Exit code: 0 all of it can be used, 1 there are notes, 2 could not check.
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <string>
+
+#include "ash/esm/Ground.h"
+#include "ash/esm/WorldDatabase.h"
+#include "ash/nif/NifFile.h"
+#include "ash/pack/Pack.h"
+#include "ash/scatter/Scatter.h"
+#include "ash/vfs/FileSystem.h"
+#include "ash/vfs/Ownership.h"
+
+int main(int argc, char** argv) {
+    if (argc != 2 && argc != 3) { std::fprintf(stderr, "usage: scattercheck <Data Files> [pack folder]\n"); return 2; }
+    const std::string data = argv[1];
+    std::string err;
+    ash::esm::WorldDatabase db;
+    for (const std::string& m : ash::vfs::requiredMasters())
+        if (!db.addFile(data + "/" + m, err)) { std::fprintf(stderr, "%s\n", err.c_str()); return 2; }
+    ash::vfs::FileSystem files;
+    if (!files.openDataFiles(data, ash::vfs::requiredArchives(), err)) { std::fprintf(stderr, "%s\n", err.c_str()); return 2; }
+    std::vector<ash::scatter::List> lists(1);
+    if (argc == 3) {
+        std::ifstream f(std::string(argv[2]) + "/pack.json", std::ios::binary);
+        const std::string text{std::istreambuf_iterator<char>(f), {}};
+        if (!ash::scatter::readScatter(text, argv[2], lists[0], err)) { std::fprintf(stderr, "%s\n", err.c_str()); return 2; }
+    }
+    std::vector<std::string> notes = lists[0].notes;
+
+    std::map<std::string, std::map<std::string, double>> ground;  // region, picture: m2 above water
+    std::map<std::string, bool> pictures;
+    constexpr float kMetreHere = 0.0132f;
+    for (const auto& [at, l] : db.lands()) {
+        if (!l.land.hasHeights || !l.land.hasTextures) continue;
+        const auto z = ash::esm::accumulateHeights(l.land);
+        const ash::esm::MergedCell* c = db.findExterior(at.first, at.second);
+        auto& here = ground[c ? ash::esm::toLowerAscii(c->header.region) : ""];
+        for (int y = 0; y < 64; ++y)
+            for (int x = 0; x < 64; ++x) {
+                const auto* t = db.findLandTexture(l.sourceFile, ash::esm::landTextureAt(l.land, x / 4, y / 4));
+                const std::string name = ash::pack::textureKey(t ? "textures/" + t->texture : "textures/_land_default");
+                pictures[name] = true;
+                if (z[size_t(y * 65 + x)] > 0) here[name] += 128 * kMetreHere * 128 * kMetreHere;
+            }
+    }
+    for (const auto& e : lists[0].entries) {
+        for (const std::string& t : e.on) if (!pictures.count(t)) notes.push_back("scatter \"" + e.id + "\": no land has the picture " + t);
+        for (const std::string& r : e.regions) if (!db.findRegion(r)) notes.push_back("scatter \"" + e.id + "\": no region \"" + r + "\"");
+    }
+    std::map<std::string, std::map<std::string, size_t>> grown;  // region, entry
+    std::map<std::string, std::shared_ptr<const ash::esm::GroundMesh>> known;
+    std::map<std::string, std::pair<size_t, std::array<float, 3>>> densest;  // and one of the pieces, near the middle
+    size_t all = 0, most = 0;
+    double longest = 0, seconds = 0;
+    int cells = 0;
+    if (!lists[0].entries.empty())
+        for (const auto& [at, c] : db.exteriors()) {
+            const auto t0 = std::chrono::steady_clock::now();
+            const auto places = ash::scatter::scatterCell(db, lists, at.first, at.second, [&](const std::string& model) {
+                const auto [k, fresh] = known.emplace(ash::vfs::FileSystem::normalize("meshes/" + model), nullptr);
+                std::vector<uint8_t> bytes;
+                ash::nif::NifFile n;
+                ash::nif::NifError e;
+                std::string why;
+                if (fresh && files.read(k->first, bytes, why) && n.parse(bytes.data(), bytes.size(), e)) k->second = ash::scatter::shapeOf(n);
+                return k->second;
+            });
+            if (places.empty()) continue;
+            const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+            seconds += s;
+            longest = std::max(longest, s);
+            ++cells;
+            all += places.size();
+            most = std::max(most, places.size());
+            auto& d = densest[ash::esm::toLowerAscii(c.header.region)];
+            if (places.size() > d.first) {
+                const auto off = [&](const ash::scatter::Place& p) { return std::hypot(p.at[0] - (float(at.first) + 0.5f) * 8192, p.at[1] - (float(at.second) + 0.5f) * 8192); };
+                d = {places.size(), std::min_element(places.begin(), places.end(), [&](const auto& a, const auto& b) { return off(a) < off(b); })->at};
+            }
+            for (const auto& p : places) ++grown[ash::esm::toLowerAscii(c.header.region)][lists[0].entries[p.entry].id];
+        }
+    for (const auto& [region, by] : ground) {
+        std::printf("%s\n", region.empty() ? "(no region)" : region.c_str());
+        for (const auto& [name, m2] : by) if (m2 > 2000) std::printf("    %7.1f ha  %s\n", m2 / 10000, name.c_str());
+        for (const auto& [id, n] : grown[region]) std::printf("    %9zu pieces of %s\n", n, id.c_str());
+        if (const auto d = densest.find(region); d != densest.end()) std::printf("    densest: %zu in one cell, about %.0f %.0f %.0f\n", d->second.first, d->second.second[0], d->second.second[1], d->second.second[2]);
+    }
+    for (const std::string& n : notes) std::printf("NOTE %s\n", n.c_str());
+    if (cells) std::printf("%zu pieces in %d cells, at most %zu in one; %.0f ms a cell, at most %.0f\n", all, cells, most, seconds / cells * 1000, longest * 1000);
+    return notes.empty() ? 0 : 1;
+}

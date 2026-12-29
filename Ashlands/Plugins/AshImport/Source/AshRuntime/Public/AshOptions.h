@@ -59,6 +59,8 @@ ASHRUNTIME_API void ToggleStarterSpells();
 ASHRUNTIME_API void ToggleCompassEnemies();
 ASHRUNTIME_API int32 MoreEnemies();       // of plugins (AshLively.h): 0 off, 1 some, 2 many
 ASHRUNTIME_API void NextMoreEnemies();
+ASHRUNTIME_API int32 GrassAndClutter();   // (AshScatter.h): 0 off, 1 low, 2 medium, 3 high
+ASHRUNTIME_API void NextGrassAndClutter();
 
 ASHRUNTIME_API void Set(const FString& Name, float Value);  // by its name in the settings file (tests)
 ASHRUNTIME_API void ResetTest();  // a test run's own options, back to the defaults

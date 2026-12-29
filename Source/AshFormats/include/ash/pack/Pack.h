@@ -31,6 +31,9 @@ struct Pack {
 // False, with a reason, if the pack cannot be used at all. An entry that cannot be used is left out and noted.
 ASH_API bool readPack(const std::string& folder, Pack& out, std::string& err);
 
+// A file a pack names, as a whole path on disk. False, with the reason, if it is not inside the pack or not there.
+ASH_API bool packFile(const std::string& folder, const std::string& name, std::string& to, std::string& why);
+
 // The key of a texture in Pack::textures: normalised, no extension (the game's files name .tga and .bmp for .dds files).
 ASH_API std::string textureKey(std::string_view path);
 

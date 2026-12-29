@@ -23,6 +23,10 @@
 //
 // Art packs (docs/packs-and-mods.md): Pack* are the same with NormalMap and OrmMap; M_AshPackTerrain adds PackBase, PackNormal
 // and PackOrm arrays, chosen per tile through LandIndex.
+//
+// Grass (docs/packs-and-mods.md "Scatter"), for instances with four numbers each: the ground's colour and the rank (0 to 1).
+//   The foot (vertex colour 0) takes the ground's colour by GroundTint, the tip (1) moves by Wind; pieces go one after another,
+//   the highest rank first, between FadeFrom and FadeTo (cm). M_AshGrassCut also cuts holes at half see-through.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -32,7 +36,7 @@ class UPackage;
 
 namespace AshMaterials
 {
-enum class EKind { Opaque, Masked, Translucent, Terrain, Precipitation, DistantLand, Water, PackOpaque, PackMasked, PackTranslucent, PackFoliage, Flame, Smoke, Blaze, MapOver, PackTerrain, Foliage };
+enum class EKind { Opaque, Masked, Translucent, Terrain, Precipitation, DistantLand, Water, PackOpaque, PackMasked, PackTranslucent, PackFoliage, Flame, Smoke, Blaze, MapOver, PackTerrain, Foliage, Grass, GrassCut };
 
 // DefaultArray: default texture for the terrain master's array sampler (a material cannot compile
 // with an empty Texture2DArray sampler).

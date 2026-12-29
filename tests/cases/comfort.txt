@@ -347,7 +347,8 @@ do Ash.JournalWindow quests
 do Ash.Pad Gamepad_DPad_Down
 pause 0.3
 do Ash.Pad Gamepad_FaceButton_Bottom
-expect followed == ms_fargothring
+# The button acts when it is let go, a frame or two later on a busy computer.
+wait followed == ms_fargothring within 2
 pause 0.3
 do Ash.Pad Gamepad_FaceButton_Bottom
 expect followed == none

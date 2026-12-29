@@ -10,6 +10,7 @@
 #include "AshTitleWindow.h"
 #include "AshOptions.h"
 #include "AshLively.h"
+#include "AshScatter.h"
 #include "AshMap.h"
 #include "Kismet/GameplayStatics.h"
 
@@ -1384,6 +1385,9 @@ void UAshSaveSubsystem::FillOptions()
 	static const TCHAR* const Many[3] = {TEXT("off"), TEXT("some"), TEXT("many")};
 	if (UAshLivelySubsystem* L = GetGameInstance()->GetSubsystem<UAshLivelySubsystem>(); L && L->IsInstalled())
 		Row(1, FString::Printf(TEXT("More enemies in the wilds: %s"), Many[AshOptions::MoreEnemies()]), []() { AshOptions::NextMoreEnemies(); });
+	static const TCHAR* const Dense[4] = {TEXT("off"), TEXT("low"), TEXT("medium"), TEXT("high")};
+	if (UAshScatterSubsystem* S = GetGameInstance()->GetSubsystem<UAshScatterSubsystem>(); S && S->IsInstalled())
+		Row(1, FString::Printf(TEXT("Grass and clutter: %s"), Dense[AshOptions::GrassAndClutter()]), []() { AshOptions::NextGrassAndClutter(); });
 	Row(1, FString::Printf(TEXT("Basic healing and fire spell: %s"), AshOptions::StarterSpells() ? TEXT("given") : TEXT("not given")), []() { AshOptions::ToggleStarterSpells(); });
 	Row(1, FString::Printf(TEXT("Frames per second: %s"), AshOptions::ShowFps() ? TEXT("shown") : TEXT("hidden")), []() { AshOptions::ToggleShowFps(); });
 	Rows.Add({TEXT("Key bindings..."), 0, true, [this]() { bBindingKeys = true; FillOptions(); }});

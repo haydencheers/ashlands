@@ -1,4 +1,5 @@
 #include "AshScripts.h"
+#include "AshScatter.h"
 #include "AshWerewolf.h"
 #include "AshCompanions.h"
 #include "AshSave.h"
@@ -980,6 +981,7 @@ void UAshScriptSubsystem::RunOnce(const char* Id)
 
 void UAshScriptSubsystem::Deinitialize()
 {
+	if (UAshScatterSubsystem* S = GetGameInstance()->GetSubsystem<UAshScatterSubsystem>()) S->Finish();  // a worker may still be reading the records
 	bReady = false;
 	Vm.reset();
 	delete Host;

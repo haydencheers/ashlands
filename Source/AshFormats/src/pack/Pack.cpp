@@ -44,6 +44,15 @@ std::string textureKey(std::string_view path) {
     return s;
 }
 
+bool packFile(const std::string& folder, const std::string& name, std::string& to, std::string& why) {
+    std::error_code ec;
+    if (!inside(name)) { why = "the path is not inside the pack"; return false; }
+    const fs::path p = fromUtf8(folder) / fromUtf8(name);
+    if (!fs::is_regular_file(p, ec)) { why = "no file " + name; return false; }
+    to = toUtf8(p);
+    return true;
+}
+
 bool readPack(const std::string& folder, Pack& out, std::string& err) {
     out = {};
     out.folder = folder;
@@ -60,10 +69,9 @@ bool readPack(const std::string& folder, Pack& out, std::string& err) {
 
     const auto file = [&](const std::string& what, const Json& v, std::string& to) {
         if (v.isNull()) return true;
-        std::error_code ec;
-        if (v.type != Json::Type::String || !inside(v.text)) out.notes.push_back(what + ": the path is not inside the pack");
-        else if (const fs::path p = fromUtf8(folder) / fromUtf8(v.text); !fs::is_regular_file(p, ec)) out.notes.push_back(what + ": no file " + v.text);
-        else { to = toUtf8(p); return true; }
+        std::string why;
+        if (v.type == Json::Type::String && packFile(folder, v.text, to, why)) return true;
+        out.notes.push_back(what + ": " + (why.empty() ? "the path is not inside the pack" : why));
         return false;
     };
     for (const auto& [name, m] : root["materials"].fields) {

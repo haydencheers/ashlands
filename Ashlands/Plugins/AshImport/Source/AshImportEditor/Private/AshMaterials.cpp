@@ -13,6 +13,7 @@
 #include "Materials/MaterialExpressionComponentMask.h"
 #include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionConstant2Vector.h"
+#include "Materials/MaterialExpressionConstant3Vector.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
 #include "Materials/MaterialExpressionDivide.h"
@@ -28,6 +29,8 @@
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTime.h"
 #include "Materials/MaterialExpressionEyeAdaptationInverse.h"
+#include "Materials/MaterialExpressionPerInstanceCustomData.h"
+#include "Materials/MaterialExpressionTransformPosition.h"
 #include "Materials/MaterialExpressionPixelDepth.h"
 #include "Materials/MaterialExpressionSceneDepth.h"
 #include "Materials/MaterialExpressionTextureObject.h"
@@ -568,6 +571,62 @@ void BuildBlaze(FBuilder& B, UTexture* Noise)
 	D->Opacity.Connect(0, Of(false));
 }
 
+// Grass and small clutter, thousands of instances (AshScatter.cpp): blades are real shapes, seen from both sides and lit through.
+void BuildGrass(FBuilder& B, UTexture* Linear, bool bCut)
+{
+	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
+	B.M->SetShadingModel(MSM_TwoSidedFoliage);
+	B.M->TwoSided = true;
+	auto Across = [&B](UMaterialExpression* E) { auto* V = B.New<UMaterialExpressionVertexInterpolator>(); V->Input.Connect(0, E); return V; };
+	auto* Tex = B.New<UMaterialExpressionTextureSampleParameter2D>();
+	Tex->ParameterName = TEXT("BaseTexture");
+	Tex->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/DefaultTexture.DefaultTexture"));
+	auto* N = LinearSample(B, TEXT("NormalMap"), Linear);
+	auto* Orm = LinearSample(B, TEXT("OrmMap"), Linear);
+	auto* VC = B.New<UMaterialExpressionVertexColor>();
+	auto* Ground = B.New<UMaterialExpressionPerInstanceCustomData3Vector>();
+	Ground->DataIndex = 0;
+	auto* Rank = B.New<UMaterialExpressionPerInstanceCustomData>();
+	Rank->DataIndex = 3;
+	UMaterialExpression* Colour = Hlsl(B, TEXT("return lerp(T.rgb, Ground, saturate(1 - Tip.r / 0.55) * Tint);"), CMOT_Float3,
+		{{TEXT("T"), Tex}, {TEXT("Ground"), Across(Ground)}, {TEXT("Tip"), VC}, {TEXT("Tint"), B.Scalar(TEXT("GroundTint"), 0.6f)}});
+	D->BaseColor.Connect(0, Colour);
+	D->SubsurfaceColor.Connect(0, B.Bin<UMaterialExpressionMultiply>(Colour, B.Scalar(TEXT("Through"), 0.5f)));
+	// The blades' normals lean to the sky on both sides, so the back is not to be turned over.
+	D->Normal.Connect(0, Hlsl(B, TEXT("float2 N = float2(T.x * 2 - 1, 1 - T.y * 2);\nreturn float3(N, sqrt(saturate(1 - dot(N, N)))) * Parameters.TwoSidedSign;"), CMOT_Float3, {{TEXT("T"), N}}));
+	D->AmbientOcclusion.Connect(OutR, Orm);
+	D->Roughness.Connect(2, Orm);
+	D->Metallic.Connect(3, Orm);
+	D->Specular.Connect(0, PackShine(B, Orm));
+	if (bCut)
+	{
+		B.M->BlendMode = BLEND_Masked;
+		B.M->OpacityMaskClipValue = 0.5f;
+		D->OpacityMask.Connect(OutA, Tex);
+	}
+	auto Foot = [&B](EMaterialPositionTransformSource To)
+	{
+		auto* Zero = B.New<UMaterialExpressionConstant3Vector>();
+		auto* T = B.New<UMaterialExpressionTransformPosition>();
+		T->Input.Connect(0, Zero);
+		T->TransformSourceType = TRANSFORMPOSSOURCE_Instance;
+		T->TransformType = To;
+		return T;
+	};
+	D->WorldPositionOffset.Connect(0, Hlsl(B, TEXT(
+		"float Near = saturate((FadeTo - length(FromEye)) / max(1, FadeTo - FadeFrom));\n"
+		"float Size = saturate((Near * 1.15 - Rank) / 0.15);\n"
+		"float2 Way = float2(0.83, 0.56);\n"
+		"float Along = dot(Foot.xy, Way) * 0.006 - Time * 1.7;\n"
+		"float Gust = 0.5 + 0.5 * sin(Time * 0.4 + Foot.x * 0.0009 + Foot.y * 0.0013);\n"
+		"float Sway = 0.45 + 0.4 * sin(Along) + 0.2 * sin(Along * 2.7 + Rank * 6.28);\n"
+		"float3 Lean = float3(Way * Sway + float2(-Way.y, Way.x) * 0.25 * sin(Time * 2.3 + Rank * 40), -0.15) * Wind * 14 * (0.3 + 0.7 * Gust) * Tip.r * Tip.r;\n"
+		"return (Foot - Here) * (1 - Size) + Lean * Size;"), CMOT_Float3,
+		{{TEXT("Foot"), Foot(TRANSFORMPOSSOURCE_World)}, {TEXT("FromEye"), Foot(TRANSFORMPOSSOURCE_TranslatedWorld)}, {TEXT("Here"), B.New<UMaterialExpressionWorldPosition>()}, {TEXT("Rank"), Rank},
+			{TEXT("Tip"), VC}, {TEXT("Time"), B.New<UMaterialExpressionTime>()}, {TEXT("Wind"), B.Scalar(TEXT("Wind"), 0.4f)}, {TEXT("FadeFrom"), B.Scalar(TEXT("FadeFrom"), 3500.f)},
+			{TEXT("FadeTo"), B.Scalar(TEXT("FadeTo"), 5000.f)}}));
+}
+
 // The map's three-dimensional part over its flat one (AshMapTown.h). The picture's fourth channel is 1 where there is nothing.
 void BuildMapOver(FBuilder& B)
 {
@@ -586,7 +645,8 @@ UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArr
 	UMaterial* M = NewObject<UMaterial>(Package, Name, RF_Public | RF_Standalone);
 	// Mesh masters also serve skinned actors (creatures, NPCs).
 	const bool bGround = Kind == EKind::Terrain || Kind == EKind::PackTerrain || Kind == EKind::MapOver;
-	if (!bGround) M->bUsedWithSkeletalMesh = true;
+	const bool bGrass = Kind == EKind::Grass || Kind == EKind::GrassCut;
+	if (!bGround && !bGrass) M->bUsedWithSkeletalMesh = true;
 	// Faces that speak and blink.
 	const bool bFace = Kind == EKind::Opaque || Kind == EKind::Masked || Kind == EKind::Translucent || Kind == EKind::PackOpaque || Kind == EKind::PackMasked || Kind == EKind::PackFoliage || Kind == EKind::PackTranslucent;
 	if (bFace) M->bUsedWithMorphTargets = true;
@@ -598,6 +658,7 @@ UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArr
 	else if (Kind == EKind::PackOpaque || Kind == EKind::PackMasked || Kind == EKind::PackFoliage || Kind == EKind::PackTranslucent) BuildPackSurface(B, Kind, DefaultIndex);
 	else if (Kind == EKind::Blaze) BuildBlaze(B, DefaultArray);
 	else if (Kind == EKind::Flame || Kind == EKind::Smoke) BuildParticles(B, Kind == EKind::Flame);
+	else if (bGrass) BuildGrass(B, DefaultIndex, Kind == EKind::GrassCut);
 	else if (Kind == EKind::MapOver) BuildMapOver(B);
 	else if (Kind == EKind::Precipitation) BuildPrecipitation(B);
 	else if (Kind == EKind::DistantLand) BuildDistantLand(B);

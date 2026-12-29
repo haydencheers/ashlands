@@ -25,6 +25,7 @@
 #include "Widgets/Layout/SScrollBox.h"
 #include "AshActors.h"
 #include "AshLively.h"
+#include "AshScatter.h"
 #include "AshListWindow.h"
 #include "AshMagic.h"
 #include "AshMap.h"
@@ -599,6 +600,29 @@ private:
 		}
 		if (Head == TEXT("apart")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(FVector::Dist2D(R->GetOwner()->GetActorLocation(), P->GetActorLocation())) : No(TEXT("no ") + Rest + TEXT(" here")); }  // along the ground
 		if (Head == TEXT("more-enemies")) return N(AshOptions::MoreEnemies());
+		if (Head == TEXT("grass")) return N(AshOptions::GrassAndClutter());
+		if (Head == TEXT("scattered")) return N(Sub<UAshScatterSubsystem>()->Here().Num());                // pieces of grass and clutter in the world
+		if (Head == TEXT("scattered-all")) return N(Sub<UAshScatterSubsystem>()->IsSettled() ? 1 : 0);      // nothing near is still to come
+		if (Head == TEXT("scattered-solid")) return N(Sub<UAshScatterSubsystem>()->Solid());                // groups of them that could be hit, aimed at or cast a shadow
+		if (Head == TEXT("scattered-below")) { const double Z = FCString::Atod(*Rest); return N(Sub<UAshScatterSubsystem>()->Here().FilterByPredicate([Z](const FVector& V) { return V.Z < Z; }).Num()); }
+		if (Head == TEXT("scattered-near")) { const double Cm = FCString::Atod(*Rest); return N(Sub<UAshScatterSubsystem>()->Here().FilterByPredicate([&](const FVector& V) { return FVector::Dist2D(V, P->GetActorLocation()) < Cm; }).Num()); }
+		if (Head == TEXT("scattered-near-door") || Head == TEXT("scattered-near-plant") || Head == TEXT("doors-about") || Head == TEXT("plants-about"))
+		{
+			// Within so many cm of a door, or of a plant one can harvest, of the nine cells about the player, as the data places them.
+			const double Cm = FCString::Atod(*Rest);
+			const FVector Me = P->GetActorLocation();
+			const FIntPoint C(FMath::FloorToInt(Me.X / AshConvert::DefaultUnitScale / 8192.0), FMath::FloorToInt(-Me.Y / AshConvert::DefaultUnitScale / 8192.0));
+			const bool bDoor = Head.EndsWith(TEXT("door")) || Head.StartsWith(TEXT("doors"));
+			TArray<FVector> Spots;
+			for (int32 Y = C.Y - 1; Y <= C.Y + 1; ++Y)
+				for (int32 X = C.X - 1; X <= C.X + 1; ++X)
+					if (const ash::esm::MergedCell* Cell = D->findExterior(X, Y))
+						for (const ash::esm::PlacedRef& R : Cell->refs)
+							if (const ash::esm::BaseObject* B = D->findBase(R.ref.baseId); B && (bDoor ? B->type == ash::esm::BaseType::Door : B->container && (B->container->flags & ash::esm::kContainerOrganic)))
+								Spots.Add(AshConvert::Position(R.ref.pos, AshConvert::DefaultUnitScale));
+			if (Head.EndsWith(TEXT("about"))) return N(Spots.Num());
+			return N(Sub<UAshScatterSubsystem>()->Here().FilterByPredicate([&](const FVector& V) { return Spots.ContainsByPredicate([&](const FVector& S) { return FVector::Dist2D(S, V) < Cm; }); }).Num());
+		}
 		if (Head == TEXT("option-row"))  // the row of the options the highlight is on
 		{
 			const SAshListWindow* L = Sub<UAshSaveSubsystem>()->OptionsWindow();

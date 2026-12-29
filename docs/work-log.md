@@ -357,4 +357,21 @@ The first entries were written the same morning, some hours after the work, from
 - **Decided by:** the plan (R-5). Mine: a folder that is told but wrong is reported, not replaced by another copy; the choice is kept in the user's settings folder, `Ashlands/install.txt`.
 - **Sources:** Steam's own list of libraries on this computer.
 - **Checked:** refusing, a wrong folder, the right one, each by pressing the real buttons from a script; two format tests; found through Steam. Not checked: GOG and the Windows entry (not on this
-  computer); choosing with a controller, which Windows' own window does not allow; macOS and Linux, where it only looks and does not ask.
+  computer); that the notice stays on the screen for the whole of a real standstill, as the driver knew the game already; choosing with a controller, which Windows' own window does not allow; macOS and Linux, where it only looks and does not ask.
+
+### Grass and clutter (P-2, and most of P-3)
+- **What:** packs can let grass and small clutter grow on ground pictures (`scatter`, [packs-and-mods.md](packs-and-mods.md)): the rules in `ash/scatter`, the game's side in `AshScatter.cpp`, two materials
+  of their own, an option "Grass and clutter" (off, low, medium, high; medium at first). The plugin `ashlands-clutter` brings grass for the Bitter Coast, the Ascadian Isles, the Grazelands, the West Gash, Azura's Coast
+  and Sheogorad, the Ashlands, Molag Amur and Solstheim. `scattercheck` tries a pack against the whole world without the game.
+- **Decided by:** the owner: part of the engine project, on by default. The format was agreed with the art project on 28 December. Mine: the shares and distances of low, medium and high; how
+  dense each region is, begun from the art project's plan; that nothing grows where another picture has the upper hand; that grass keeps clear of what can be *seen* of an object rather than of a circle
+  round it; that `Ash.Packs off` takes our own grass away too.
+- **Sources:** the art project's proposal, plan and trials; the engine's own source for instances. The game's data for doors, paths and plants.
+- **The models:** 30 models and 24 pictures from the art project's `trials/swamp-tuft` and `trials/biomes`. By its notes and scripts all are drawn by script, without photographs and without originals; none has a reviewer
+  yet. The pictures were made into DDS with texconv. Left out: the stand-in grounds (`*_ground_bc.png`, from photographs) and the stones, which had only a photographed surface.
+- **Checked:** nine format tests; five cases without graphics and one in a window; the whole suite (203 passed). A run before it failed four: three because pack cases leave the packs off, which the cases
+  here now allow for, and `follow-a-quest-by-controller` once, which passed alone, with its file and in the next full run: not explained. A build with every file on its own. Pictures of every region looked at.
+  The leak gate passes; it lists all 24 pictures as somewhat like various originals (77 to 90%), for a person to look at.
+- **Speed** (1600 x 900, noon, eight pairs of 2.5 s in the densest places of the Bitter Coast and the Grazelands, medians): medium less off 0.07 and 0.08 ms a frame, 0.10 and 0.15 ms of it on the
+  card; high 0.4 ms at most. Single runs differ more than that, as other work ran on the computer. Flying low over 150 m in seven seconds, three times each: longest frames 59, 28 and 23 ms off, 15, 18 and 20 on medium, 28, 17 and 20 on high. A cell takes some 60 ms on a worker, at most 0.45 s when busy.
+- **Not checked:** by the owner; other cards; with the art project's ground; wind in motion (only still pictures); a pack of someone else's with holes in its pictures (`M_AshGrassCut` is made, never seen).

@@ -131,6 +131,14 @@ int32 AshOptions::MoreEnemies()
 }
 void AshOptions::NextMoreEnemies() { Cycle(TEXT("MoreEnemies"), float(MoreEnemies()), {0.f, 1.f, 2.f}); }
 
+int32 AshOptions::GrassAndClutter()
+{
+	// Without graphics nobody sees it: test runs have it only where a case, or -AshScatter=, asks.
+	static const float First = []() { float V = FApp::CanEverRender() ? 2.f : 0.f; FParse::Value(FCommandLine::Get(), TEXT("AshScatter="), V); return V; }();
+	return FMath::Clamp(int32(Read(TEXT("GrassAndClutter"), First)), 0, 3);
+}
+void AshOptions::NextGrassAndClutter() { Cycle(TEXT("GrassAndClutter"), float(GrassAndClutter()), {0.f, 1.f, 2.f, 3.f}); }
+
 void AshOptions::Set(const FString& Name, float Value) { Write(*Name, Value); }
 
 void AshOptions::ResetTest()

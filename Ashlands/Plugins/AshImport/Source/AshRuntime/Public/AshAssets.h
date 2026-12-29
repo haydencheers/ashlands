@@ -102,10 +102,22 @@ public:
 	// Average colour of each land texture slot (for distant land).
 	const TArray<FLinearColor>& LandAverages() { LandTextures(); return bPacksOn ? LandAveragePack : LandAverage; }
 
+	// The same for one land texture; null is the default ground.
+	FLinearColor LandColour(const ash::esm::LandTexture* T)
+	{
+		const TArray<FLinearColor>& All = LandAverages();
+		const int32* Slot = T ? LandSlots.Find(T) : nullptr;
+		return All.IsValidIndex(Slot ? *Slot : 0) ? All[Slot ? *Slot : 0] : FLinearColor(0.1f, 0.1f, 0.08f);
+	}
+
 	// An original sound (AshSound.h), decoded on first use. Volume and bLoop are part of the cached wave.
 	UAshSoundWave* Sound(const FString& SoundPath, bool bLoop = false, float Volume = 1.f);
 	// Art packs (docs/packs-and-mods.md): whether any are installed, and showing them or the originals.
 	bool HasPacks() const;
+	const ash::pack::PackSet* PackList() const { return Packs.Get(); }
+	// A pack's surface on one of its kind's masters, or on the one given (AshScatter.cpp).
+	class UMaterialInstanceDynamic* NewPackSurface(const ash::pack::PackMaterial& M, UMaterial* Master = nullptr);
+	static bool HasHoles(const std::string& PictureFile);  // whether any of a pack's picture is see-through
 	bool PacksOn() const { return bPacksOn; }
 	void SetPacks(bool bOn);
 	// More packs from another folder while playing, before those already there (Ash.Packs add).
@@ -170,7 +182,6 @@ private:
 	// Art packs (AshPacks.cpp).
 	void OpenPacks();
 	const ash::pack::PackMaterial* PackFor(const FString& ResolvedTexture) const;
-	class UMaterialInstanceDynamic* NewPackSurface(const ash::pack::PackMaterial& M);
 	void PackTexture(const std::string& File, bool bColour, class UMaterialInstanceDynamic* MI, FName Param);
 	void NextPackTexture();
 	void OpenPackGround(const TArray<FString>& Names);

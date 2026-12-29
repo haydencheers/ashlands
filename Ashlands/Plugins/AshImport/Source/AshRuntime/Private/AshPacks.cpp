@@ -2,6 +2,7 @@
 // switch between them and the originals. Textures appear small at once and in full when a background read is done.
 #include "AshAssets.h"
 #include "AshOptions.h"
+#include "AshScatter.h"
 
 #include "AshData.h"
 #include "AshMeshBuild.h"
@@ -248,10 +249,10 @@ const ash::pack::PackMaterial* UAshAssetSubsystem::PackFor(const FString& Resolv
 // ---------------------------------------------------------------------------------------------
 // Surfaces
 
-UMaterialInstanceDynamic* UAshAssetSubsystem::NewPackSurface(const ash::pack::PackMaterial& M)
+UMaterialInstanceDynamic* UAshAssetSubsystem::NewPackSurface(const ash::pack::PackMaterial& M, UMaterial* Master)
 {
 	const bool bSeeThrough = M.type == "translucent";
-	UMaterialInstanceDynamic* MI = UMaterialInstanceDynamic::Create(M.type == "foliage" ? MasterPackFoliage.Get() : M.type == "masked" ? MasterPackMasked.Get()
+	UMaterialInstanceDynamic* MI = UMaterialInstanceDynamic::Create(Master ? Master : M.type == "foliage" ? MasterPackFoliage.Get() : M.type == "masked" ? MasterPackMasked.Get()
 		: bSeeThrough ? MasterPackTranslucent.Get() : MasterPackOpaque.Get(), this);
 	if (M.type == "glow") MI->SetVectorParameterValue(TEXT("Emissive"), FLinearColor::White);
 	if (!PlainNormal)
@@ -272,6 +273,16 @@ UMaterialInstanceDynamic* UAshAssetSubsystem::NewPackSurface(const ash::pack::Pa
 	PackTexture(M.normal, false, MI, TEXT("NormalMap"));
 	PackTexture(M.orm, false, MI, TEXT("OrmMap"));
 	return MI;
+}
+
+bool UAshAssetSubsystem::HasHoles(const std::string& PictureFile)
+{
+	FPackDds D;
+	FString Err;
+	if (!ReadPackDds(PacksFromUtf8(PictureFile), 4, D, Err) || D.Format != PF_BC7) return true;
+	uint8 Px[64];  // the smallest level is the average of the whole picture
+	ash::image::decodeBc7Block(D.Mips.Last().Bytes.GetData(), Px);
+	return Px[3] < 250;
 }
 
 void UAshAssetSubsystem::PackTexture(const std::string& File, bool bColour, UMaterialInstanceDynamic* MI, FName Param)
@@ -719,6 +730,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAshPacksCmd(TEXT("Ash.Packs"), TEXT(
 		UAshAssetSubsystem* A = UAshAssetSubsystem::Get(W);
 		if (!A) return;
 		if (Args.Num() > 1 && Args[0] == TEXT("add")) { A->AddPacks(FPaths::IsRelative(Args[1]) ? FPaths::ProjectDir() / TEXT("..") / Args[1] : Args[1]); return; }
-		if (!A->HasPacks()) { UE_LOG(LogAshPacks, Display, TEXT("No art packs are installed")); return; }
+		const bool bGrows = W->GetGameInstance()->GetSubsystem<UAshScatterSubsystem>()->IsInstalled();
+		if (!A->HasPacks() && !bGrows) { UE_LOG(LogAshPacks, Display, TEXT("No art packs are installed")); return; }
 		A->SetPacks(Args.IsEmpty() ? !A->PacksOn() : Args[0] == TEXT("on"));
 	}));

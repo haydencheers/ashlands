@@ -115,6 +115,41 @@ offer: `opaque`, `masked`, `translucent`, `foliage`, `glow`. These names and the
   replaced textures but not a replaced mesh. No place in the options menu yet.
 
 
+### Scatter: grass and small clutter
+Agreed with the art project on 28 December 2026 (its `docs/scatter-proposal.md`); built on 29 December. A list `scatter` beside `replaces`:
+
+```json
+{ "id": "swampgrass", "on": ["textures/tx_bc_moss.dds"], "regions": ["bitter coast region"],
+  "models": [ { "lods": ["meshes/tuft_0.glb", "meshes/tuft_1.glb"], "share": 3 } ],
+  "perSquareMetre": 5.5, "patches": { "size": 4, "cover": 0.6 }, "scale": [0.7, 1.2], "sink": 0.0,
+  "followSlope": 0.5, "maxSlope": 35, "aboveWater": [0.1, 50],
+  "clear": { "doors": 2.0, "paths": 1.0, "objects": 0.2, "harvest": 0.6 }, "fade": [35, 50], "tint": 0.6, "wind": 0.4 }
+```
+Metres and degrees throughout.
+
+| Field | Meaning; if it is left out |
+|---|---|
+| `on` | Ground pictures it grows on. Where pictures blend it thins out, and stops where another has the upper hand. Roads are kept clear by not naming them |
+| `regions` | Ids as in the game's data; everywhere |
+| `models`, `share` | One to four levels each, nearest first (the second from 11 m, then 24 and 36), and how often each model comes; 1 |
+| `perSquareMetre`, `patches` | How dense inside a patch, at most 30; how wide patches are and what share of the ground they cover; 4 and all of it |
+| `scale`, `sink` | Range of sizes; how far into the ground; 1 and 0 |
+| `followSlope`, `maxSlope` | 0 upright to 1 along the ground; none on steeper ground; 0.5 and 35 |
+| `aboveWater` | Lowest and highest place above the sea; 0.1 and 1000 |
+| `clear` | Distance kept from doors (2), path points and the lines between them (1), what can be seen of placed objects (0.2) and plants one can harvest (0.6) |
+| `fade` | From where it thins out, and where it is gone, on "high"; 35 and 50. Low reaches 70% as far and has 35% of the pieces, medium 90% and 70% |
+| `tint`, `wind` | How much of the ground's average colour the foot takes; how much the tip moves; 0.6 and 0.4 |
+
+- **Models:** 60 to 120 triangles near by, one material, **vertex colour (`COLOR_0`) 0 at the foot and 1 at the tip**. Without it nothing moves and all of it is tinted. A `foliage` or `masked` picture
+  is cut at 0.5 only if it has holes at all: blades that are real shapes are cheaper.
+- An unknown field is passed over and an entry that cannot be used is left out, each with a line in the log. `near` and `places` are for later.
+- The same place always looks the same. Nothing of it is solid, saved, aimed at or indoors, and it throws no shadow.
+- **Several packs:** the highest that names a ground picture, in that region, decides alone what grows on it. Below all packs come the small packs of plugins of ours:
+  `<Data Files>/Ashlands/Plugins/<id>/pack.json`, then `Ashlands/Content/Ashlands/Plugins`; of these only `scatter` is read. `ashlands-clutter` comes with the game.
+- **Off** with the option "Grass and clutter" or with `Ash.Packs off`. `-AshScatter=0` to `3` sets where a run begins; runs without graphics begin with 0. `Ash.Scatter` says how much is there.
+- **Check** a pack without the game: `scattercheck <Data Files> <pack folder>` says what is wrong and how much would grow in each region; without a pack, which ground pictures each region has.
+- **Code:** rules in `ash/scatter`, the game's side in `AshScatter.cpp`, the look in `M_AshGrass` and `M_AshGrassCut`.
+
 ### Solid shapes
 Decided by the owner, 28 December 2026. People walk into the original's shape unless a mesh entry brings its own:
 

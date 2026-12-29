@@ -18,6 +18,7 @@ struct GlbPart {
     std::vector<std::array<float, 3>> positions, normals;  // in original units and axes
     std::vector<std::array<float, 4>> tangents;            // xyz as the normals; w is glTF's handedness
     std::vector<std::array<float, 2>> uvs;
+    std::vector<std::array<float, 4>> colours;             // COLOR_0, as stored (linear); empty if there is none
     std::vector<std::array<uint32_t, 3>> triangles;
     // Shape keys "talk" (the mouth wide open) and "blink" (the eyes shut): changes, one for each vertex, or empty.
     struct Shape {

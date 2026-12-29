@@ -1,0 +1,1032 @@
+# Events that fire when the player walks up to somebody or something, or steps into a place. Each case starts farther off than the script
+# asks for, sees that nothing has happened, and then walks. People and quests
+# that a talk would bring about are set with "run". Distances and journal steps are those of the scripts in the three masters;
+# tools/walk-in-events.pl lists them. One unit of the data is 1.32 cm, and "distance" is in cm.
+
+# ---- The main quest ----
+
+# "Dagoth Ur welcomes you", within 800 units (1056 cm)
+case: walk-in-dagoth-ur-speaks
+cell: Dagoth Ur, Lower Facility
+run Player->SetHealth 9000
+# in by the real door
+place 126 -3321 193
+pause 1
+face #257763
+press E
+travelled
+expect cell == Dagoth Ur, Facility Cavern
+pause 1
+expect local dagoth_ur_1 state == 0
+expect distance dagoth_ur_1 > 1056
+until local dagoth_ur_1 state == 10 do face dagoth_ur_1 then Ash.Move 1 0 0.3 every 0.3 within 20
+expect distance dagoth_ur_1 < 1070
+wait subtitles ~ destiny within 3
+
+# At the heart he comes down himself, within 500 units
+case: walk-in-the-heart-is-guarded
+cell: Akulakhan's Chamber
+run Player->SetHealth 9000
+place -11 2621 -233
+pause 2
+expect local heart_akulakhan doonce == 0
+until local heart_akulakhan doonce == 1 do face heart_akulakhan then Ash.Move 1 0 0.3 every 0.3 within 30
+wait fighting dagoth_ur_2 == 1 within 5
+expect distance dagoth_ur_2 < 2600
+
+# ---- Vvardenfell ----
+
+# The sleepers in the towns speak at night, within 150 units, once the main quest has begun
+case: walk-in-a-sleeper-speaks-at-night
+cell: Big Head's Shack
+run Journal A1_2_AntabolisInformant 10
+do Ash.Time 22
+go outdoors by -22254 105390 2170
+run Player->SetHealth 9000
+pause 2
+expect speaker == nobody
+expect distance assi serimilk > 300
+until speaker == assi serimilk do face assi serimilk then Ash.Move 1 0 0.3 every 0.3 within 20
+
+case: walk-in-a-sleeper-is-quiet-by-day
+cell: Big Head's Shack
+run Journal A1_2_AntabolisInformant 10
+do Ash.Time 12
+go outdoors by -22254 105390 2170
+run Player->SetHealth 9000
+pause 1
+until distance assi serimilk < 150 do face assi serimilk then Ash.Move 1 0 0.3 every 0.3 within 20
+hold speaker == nobody for 3
+
+case: walk-in-mehrunes-sees-the-dagger
+cell: Yasammidan, Shrine
+run Player->SetHealth 90000
+run Journal DA_Mehrunes 20
+run Player->AddItem "rusty_dagger_unique" 1
+place -930 4060 -1661
+pause 1
+expect journal DA_Mehrunes == 20
+until journal DA_Mehrunes == 30 do face active_dae_mehrunes then Ash.Move 1 0 0.3 every 0.3 within 20
+
+case: walk-in-jeanne-minds-her-chest
+cell: Vivec, Jeanne: Trader
+run Journal EB_Bone 20
+place 640 10 -256
+pause 6
+expect journal EB_Bone == 20
+until journal EB_Bone >= 50 do face com_chest_02_jeanne_u then Ash.Move 1 0 0.3 every 0.3 within 30
+wait speaker == jeanne within 3
+
+case: walk-in-the-book-of-the-gardens
+cell: Nchuleftingth, Lower Levels
+run Player->SetHealth 9000
+place 1306 2786 -512
+pause 1
+# the machines about would only be in the way
+do Ash.Slay *
+expect journal MG_Excavation == 0
+until journal MG_Excavation == 40 do face bk_hanginggardenswasten then Ash.Move 1 0 0.3 every 0.3 within 20
+
+case: walk-in-cassius-calls
+cell: Vivec, St. Delyn Plaza
+place -426 101 -1796
+pause 1
+expect speaker == nobody
+expect distance cassius olcinius > 676
+until speaker == cassius olcinius do face cassius olcinius then Ash.Move 1 0 0.3 every 0.3 within 20
+
+# Greets, and draws ten seconds later
+case: walk-in-lugrub-threatens
+cell: Gnisis, Lower Eggmine
+run Player->SetHealth 9000
+place 1878 -4891 381
+pause 1
+expect speaker == nobody
+until speaker == lugrub gro-ogdum do face lugrub gro-ogdum then Ash.Move 1 0 0.3 every 0.3 within 20
+do Ash.Goodbye
+pause 2
+expect fighting lugrub gro-ogdum == 0
+wait fighting lugrub gro-ogdum == 1 within 15
+
+case: walk-in-the-ghost-in-the-stream
+cell: Gnisis, Underground Stream
+run Player->SetHealth 9000
+place 1023 4505 136
+pause 1
+expect speaker == nobody
+until speaker == ancestor_ghost_vabdas do face ancestor_ghost_vabdas then Ash.Move 1 0 0.3 every 0.3 within 20
+
+# Told to kill her, the player is met with a drawn weapon
+case: walk-in-eydis-attacks
+cell: Balmora, Guild of Fighters
+run Player->SetHealth 9000
+run Journal FG_KillCronies 10
+place 512 256 134
+pause 1
+expect speaker == nobody
+expect fighting eydis fire-eye == 0
+until speaker == eydis fire-eye do face eydis fire-eye then Ash.Move 1 0 0.3 every 0.3 within 20
+do Ash.Goodbye
+wait fighting eydis fire-eye == 1 within 3
+
+case: walk-in-lorbumol-attacks
+cell: Vivec, Guild of Fighters
+run Player->SetHealth 9000
+run Journal FG_KillCronies 10
+place 125 -614 -512
+pause 1
+expect speaker == nobody
+until speaker == lorbumol gro-aglakh do face lorbumol gro-aglakh then Ash.Move 1 0 0.3 every 0.3 within 20
+do Ash.Goodbye
+wait fighting lorbumol gro-aglakh == 1 within 3
+
+# Tarhiel falls from the sky before whoever comes along the road, within 2000 units
+case: walk-in-the-wizard-falls
+cell: Big Head's Shack
+go outdoors by -14601 -58556 500
+run Player->SetHealth 9000
+pause 2
+expect local bk_falljournal_unique fellonce == 0
+until local bk_falljournal_unique fellonce != 0 do face bk_falljournal_unique then Ash.Move 1 0 0.3 every 0.3 within 40
+wait dead agronian guy == 1 within 20
+
+case: walk-in-the-white-guar-leads
+cell: Big Head's Shack
+run Journal MS_WhiteGuar 30
+go outdoors by 79106 126900 940
+run Player->SetHealth 9000
+wait here guar_white_unique == 1 within 5
+expect journal MS_WhiteGuar == 30
+until journal MS_WhiteGuar == 50 do face guar_white_unique then Ash.Move 1 0 0.3 every 0.3 within 30
+# it goes its way
+let d = distance guar_white_unique
+wait distance guar_white_unique > $d + 60 within 20
+
+# Found without the guar: 65
+case: walk-in-ashamanu-found-alone
+cell: Big Head's Shack
+run Journal MS_WhiteGuar 30
+go outdoors by 70824 126800 910
+run Player->SetHealth 9000
+wait here ashamanu == 1 within 5
+expect journal MS_WhiteGuar == 30
+until journal MS_WhiteGuar == 65 do face ashamanu then Ash.Move 1 0 0.3 every 0.3 within 30
+
+case: walk-in-din-thanks-for-the-cure
+cell: Big Head's Shack
+run Journal MV_MonsterDisease 10
+# from the south: the camp has a fence on the other side
+go outdoors by -92608 108414 2250
+run Player->SetHealth 9000
+wait here din == 1 within 5
+# sick, he says nothing
+until distance din < 330 do face din then Ash.Move 1 0 0.3 every 0.3 within 30
+pause 1
+expect journal MV_MonsterDisease == 10
+# cured, he does
+place -92608 108414 2260
+run @din: RemoveSpell "Greenspore"
+pause 1
+expect distance din > 338
+expect journal MV_MonsterDisease == 10
+until journal MV_MonsterDisease == 49 do face din then Ash.Move 1 0 0.3 every 0.3 within 30
+wait speaker == din within 3
+
+case: walk-in-balyn-guards-his-door
+cell: Big Head's Shack
+run Journal DA_Mephala 40
+go outdoors by -16702 -12853 178
+wait here balyn omavel == 1 within 5
+# where he can see the landing: from the street on the other side the house hides it
+run @balyn omavel: SetPos x -16950
+run @balyn omavel: SetPos y -12800
+run @balyn omavel: SetPos z 170
+run @balyn omavel: AiWander 0 0 0 0
+pause 6
+expect journal DA_Mephala == 40
+# up the stairs, which run north
+do Ash.Look 0 -90
+until distance hlaalu_loaddoor_ 02_balyn < 300 do Ash.Move 1 0 0.1 every 0.1 within 20
+# he looks every five seconds
+wait journal DA_Mephala == 55 within 12
+expect speaker == balyn omavel
+
+# A vampire is spoken to by the hunter of vampires
+case: walk-in-ano-vando-knows-a-vampire
+cell: Big Head's Shack
+run set PCVampire to 1
+do Ash.Time 22
+go outdoors by -16384 52732 1840
+run Player->SetHealth 9000
+run @ano vando: Enable
+wait here ano vando == 1 within 5
+pause 1
+expect speaker == nobody
+until speaker == ano vando do face ano vando then Ash.Move 1 0 0.3 every 0.3 within 30
+do Ash.Goodbye
+# and slain by night: 60
+run Journal VA_VampHunter 20
+run @ano vando: SetHealth 0
+wait journal VA_VampHunter == 60 within 5
+
+# ---- Mournhold ----
+
+case: walk-in-the-hideout-is-found
+cell: Old Mournhold: Manor District
+run Player->SetHealth 9000
+run Journal TR_DBAttack 100
+place 2597 5312 -800
+pause 1
+expect journal TR_DBHunt == 0
+until journal TR_DBHunt == 1 do face #24793 then Ash.Move 1 0 0.3 every 0.3 within 30
+
+# They call once they have finished their war cry, so the voices need their time
+case: walk-in-the-kings-guards-call
+pace: real
+cell: Mournhold, Plaza Brindisi Dorom
+run Player->SetHealth 9000
+place -1727 621 47
+pause 1
+run set FabAttack to 1
+# (they fight and move about: whoever is nearest, and none may fall)
+run @#24392: SetHealth 9000
+run @#24393: SetHealth 9000
+run @#24395: SetHealth 9000
+expect journal TR_MHAttack < 20
+expect local guard_helseth_attack state == 0
+until local guard_helseth_attack state == -1 do face guard_helseth_attack then Ash.Move 1 0 0.3 every 0.3 within 30
+# (25 when a High Ordinator has called as well)
+expect journal TR_MHAttack >= 20
+
+case: walk-in-the-high-ordinators-call
+pace: real
+cell: Mournhold, Plaza Brindisi Dorom
+run Player->SetHealth 9000
+place 1670 -969 54
+pause 1
+run set FabAttack to 1
+run @#24382: SetHealth 9000
+run @#24394: SetHealth 9000
+run @#24396: SetHealth 9000
+expect journal TR_MHAttack < 20
+expect local guard_highord_attack state == 0
+until journal TR_MHAttack == 25 do face guard_highord_attack then Ash.Move 1 0 0.3 every 0.3 within 30
+
+case: walk-in-the-battle-of-bamz-amschend
+cell: Bamz-Amschend, Hearthfire Hall
+run Player->SetHealth 9000
+run Journal TR_Bamz 15
+place 3072 3759 13376
+pause 1
+expect journal TR_Bamz == 15
+until journal TR_Bamz == 50 do face fab_cent_fight_watcher then Ash.Move 1 0 0.3 every 0.3 within 30
+
+case: walk-in-almalexia-greets
+cell: Big Head's Shack
+run Journal TR_MazedBand 90
+go Mournhold Temple: High Chapel
+place -385 -248 -670
+pause 2
+expect local almalexia dontgreet == 0
+until local almalexia dontgreet == 1 do face almalexia then Ash.Move 1 0 0.3 every 0.3 within 30
+wait subtitles ~ Almalexia within 3
+
+case: walk-in-barilzar-wakes
+cell: Old Mournhold: Abandoned Crypt
+run Player->SetHealth 9000
+run Journal TR_MazedBand 20
+place -4096 1698 526
+pause 1
+expect speaker == nobody
+until speaker == lich_barilzar do face lich_barilzar then Ash.Move 1 0 0.3 every 0.3 within 30
+
+case: walk-in-the-stench-of-the-plague
+cell: Old Mournhold: Gedna Relvel's Tomb
+run Player->SetHealth 9000
+place -901 -118 -338
+pause 1
+expect local act_plague_starter doonce == 0
+until local act_plague_starter doonce == 1 do face act_plague_starter then Ash.Move 1 0 0.3 every 0.3 within 30
+expect told stench == 1
+
+case: walk-in-the-imperfect-wakes
+cell: Sotha Sil, Hall of Mileitho
+run Player->SetHealth 90000
+# by the farther of the two doors
+place 1024 6656 12928
+pause 1
+face #11924
+press E
+travelled
+expect cell == Sotha Sil, Dome of the Imperfect
+# whoever gave chase is only in the way
+do Ash.Slay fabricant*
+pause 1
+expect distance imperfect > 1980
+expect local imperfect state == 0
+until local imperfect state != 0 do face imperfect then Ash.Move 1 0 0.3 every 0.3 within 30
+# it stirs for eight seconds, then fights
+expect fighting imperfect == 0
+pause 8
+until fighting imperfect == 1 do face imperfect then Ash.Move 1 0 0.3 every 0.3 within 20
+
+# ---- Solstheim ----
+
+case: walk-in-karstaags-hall
+cell: Solstheim, Castle Karstaag, Caverns of Karstaag
+run Player->SetHealth 9000
+place -8550 6515 -1636
+run Journal BM_FrostGiant1 30
+pause 1
+expect journal BM_FrostGiant1 == 30
+until journal BM_FrostGiant1 == 40 do face active_bm_karstaag then Ash.Move 1 0 0.3 every 0.3 within 30
+
+case: walk-in-krish-speaks
+cell: Solstheim, Castle Karstaag, Caverns of Karstaag
+run Player->SetHealth 9000
+run Journal BM_FrostGiant1 30
+place -8670 4864 -1384
+pause 1
+expect speaker == nobody
+until speaker == bm_riekling_krish_uniqu do face bm_riekling_krish_uniqu then Ash.Move 1 0 0.3 every 0.3 within 30
+
+case: walk-in-the-smugglers-cave
+cell: Solstheim, Gandrung Caverns
+run Player->SetHealth 9000
+place 3949 4032 14336
+run Journal BM_Smugglers 30
+pause 1
+expect journal BM_Smugglers == 30
+until journal BM_Smugglers == 80 do face active_bm_smugglers then Ash.Move 1 0 0.3 every 0.3 within 30
+
+case: walk-in-the-halls-of-penumbra
+cell: Solstheim, Halls of Penumbra
+run Player->SetHealth 9000
+run Journal BM_Sun 10
+place -210 -472 -93
+pause 1
+expect journal BM_Sun == 10
+until journal BM_Sun == 20 do face active_bm_penumbra then Ash.Move 1 0 0.3 every 0.3 within 30
+place 882 7080 -1623
+pause 1
+expect journal BM_Sun == 20
+until journal BM_Sun == 30 do face active_bm_penumbra2 then Ash.Move 1 0 0.3 every 0.3 within 30
+
+case: walk-in-the-chamber-of-song
+cell: Solstheim, Chamber of Song
+run Player->SetHealth 9000
+run Journal BM_Earth 10
+place 3823 9171 11540
+pause 1
+expect journal BM_Earth == 10
+until journal BM_Earth == 20 do face act_bm_pipe_05 then Ash.Move 1 0 0.3 every 0.3 within 30
+
+case: walk-in-the-frost-giant
+cell: Solstheim, Mortrag Glacier: Huntsman's Hall
+run Player->SetHealth 90000
+run Journal BM_WildHunt 69
+place -509 2603 -1024
+pause 1
+expect journal BM_WildHunt == 69
+until journal BM_WildHunt == 80 do face bm_frost_giant then Ash.Move 1 0 0.3 every 0.3 within 30
+
+# The Hunter himself; his third question answered with the third aspect (his speeches cannot be hurried)
+case: walk-in-hircine-appears
+pace: real
+cell: Solstheim, Mortrag Glacier: Huntsman's Hall
+run Player->SetHealth 90000
+place -455 5338 -1024
+do Ash.Slay bm_frost_giant
+wait journal BM_WildHunt == 82 within 5
+expect controls == 1
+until controls == 0 do face bm_hircine2 then Ash.Move 1 0 0.3 every 0.3 within 20
+wait journal BM_WildHunt == 85 within 90
+wait box == 1 within 60
+answer 2
+wait journal BM_WildHunt == 89 within 5
+wait here bm_hircine_huntaspect == 1 within 60
+
+case: walk-in-aesliip-speaks
+cell: Solstheim, Aesliip's Lair
+run Player->SetHealth 9000
+run Journal BM_Draugr 40
+place 0 1536 -211
+pause 1
+expect speaker == nobody
+until speaker == draugr_aesliip do face draugr_aesliip then Ash.Move 1 0 0.3 every 0.3 within 30
+
+case: walk-in-the-abandoned-shaft
+cell: Raven Rock, Abandoned Mine Shaft
+run Player->SetHealth 9000
+run Journal CO_10 40
+place 4096 5397 15470
+pause 1
+expect journal CO_10 == 40
+until journal CO_10 == 55 do face act_ex_colony_root_3 then Ash.Move 1 0 0.3 every 0.3 within 30
+
+case: walk-in-the-wreck-is-sighted
+cell: Big Head's Shack
+run Journal CO_3 30
+go outdoors by -213800 177600 540
+run Player->SetHealth 9000
+pause 1
+expect journal CO_3 == 30
+until journal CO_3 == 50 do face ex_co_shipwreck then Ash.Move 1 0 0.3 every 0.3 within 40
+
+case: walk-in-the-bear-and-its-hunters
+cell: Big Head's Shack
+go outdoors by -159900 183549 720
+run Player->SetHealth 9000
+run Journal BM_Beasts 10
+pause 2
+expect journal BM_Beasts == 10
+until journal BM_Beasts == 20 do face bm_bear_be_unique then Ash.Move 1 0 0.3 every 0.3 within 40
+
+case: walk-in-the-thieves-of-seeds
+cell: Big Head's Shack
+go outdoors by -171028 174321 720
+run Player->SetHealth 9000
+run Journal BM_Trees 10
+pause 2
+expect journal BM_Trees == 10
+until journal BM_Trees == 20 do face bm_riekling_st_unique then Ash.Move 1 0 0.3 every 0.3 within 40
+
+case: walk-in-the-statue-comes-alive
+cell: Solstheim, Mortrag Glacier: Outer Ring
+run Player->SetHealth 9000
+run Player->AddItem key_hircine1 1
+place -1042 -1379 -256
+pause 1
+# those already about would only be in the way
+do Ash.Slay bm_werewolf_maze1
+pause 1
+let n = here bm_werewolf_maze1
+until here bm_werewolf_maze1 > $n do face #31910 then Ash.Move 1 0 0.3 every 0.3 within 30
+expect local #31910 doonce == 1
+
+case: walk-in-the-raven-of-thrond
+cell: Big Head's Shack
+run Journal BM_WolfGiver 10
+go outdoors by -184119 193244 1760
+run Player->SetHealth 9000
+wait here glenmoril_raven == 1 within 5
+expect speaker == nobody
+until speaker == glenmoril_raven do face glenmoril_raven then Ash.Move 1 0 0.3 every 0.3 within 30
+
+case: walk-in-ulfgars-ghost
+cell: Big Head's Shack
+run Journal BM_BrodirGrove 90
+go outdoors by -184272 168600 1020
+run Player->SetHealth 9000
+wait here ulfgar_ghost == 1 within 5
+expect speaker == nobody
+until speaker == ulfgar_ghost do face ulfgar_ghost then Ash.Move 1 0 0.3 every 0.3 within 30
+
+case: walk-in-dralora-has-news
+cell: Big Head's Shack
+run set ColonyState to 10
+run Journal CO_7 10
+go outdoors by -195788 161685 900
+run Player->SetHealth 9000
+wait here dralora favelnim == 1 within 5
+expect speaker == nobody
+until speaker == dralora favelnim do face dralora favelnim then Ash.Move 1 0 0.3 every 0.3 within 30
+
+# Swum, not walked
+case: walk-in-the-swimmer-waits
+cell: Big Head's Shack
+go outdoors by -216162 201000 100
+run Player->SetHealth 9000
+run Journal BM_Water 10
+place -216162 201700 -40
+pause 1
+expect journal BM_Water == 10
+until journal BM_Water == 50 do face bm_horker_swim_unique then Ash.Move 1 0 0.3 every 0.3 within 40
+
+# ---- Stepping into a place ----
+
+# She lives in a hut so small that whoever comes in stands before her
+case: walk-in-rayna-at-home
+cell: Big Head's Shack
+go Rayna Drolan's Shack
+wait speaker == rayna drolan within 5
+
+# Over the edge of the village on foot; Nels Llendo sits in the tavern from then on
+case: walk-in-pelagiad-and-nels
+cell: Big Head's Shack
+run Journal MV_3_Charming 90
+go outdoors by -700 -56300 1150
+run Player->SetHealth 9000
+pause 2
+expect cell != Pelagiad
+expect journal MV_3_Charming == 90
+do Ash.Look 0 0
+until journal MV_3_Charming == 140 do Ash.Move 1 0 0.3 every 0.3 within 30
+expect cell == Pelagiad
+go Pelagiad, Halfway Tavern
+wait here nels llendo == 1 within 5
+
+# Pemenie, who follows, has come where she wanted to go
+case: walk-in-gnaar-mok-with-pemenie
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Journal MV_TraderAbandoned 20
+go outdoors by -32489 31912 1380
+run Player->SetHealth 9000
+wait here pemenie == 1 within 5
+run @pemenie: AiFollow Player 0 0 0 0
+pause 1
+go outdoors by -58000 33000 110
+wait here pemenie == 1 within 5
+pause 1
+expect cell != Gnaar Mok
+expect journal MV_TraderAbandoned == 20
+do Ash.Look 0 90
+until journal MV_TraderAbandoned >= 90 do Ash.Move 1 0 0.3 every 0.3 within 30
+expect cell == Gnaar Mok
+wait speaker == pemenie within 5
+
+case: walk-in-koal-cave-with-the-pilgrim
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Journal MV_PoorPilgrim 20
+go outdoors by -34765 100166 1671
+run Player->SetHealth 9000
+wait here fonus rathryon == 1 within 5
+run @fonus rathryon: AiFollow Player 0 0 0 0
+pause 1
+go outdoors by -87063 78900 100
+wait here fonus rathryon == 1 within 5
+pause 1
+expect journal MV_PoorPilgrim == 20
+until journal MV_PoorPilgrim >= 90 do face ex_cave_door_01_koal then Ash.Move 1 0 0.3 every 0.3 within 30
+wait speaker == fonus rathryon within 5
+
+# The rich pilgrim complains every twelve minutes on the way, and leaves at the fourth time
+case: walk-in-the-pilgrim-complains
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Journal MV_RichPilgrim 20
+go outdoors by -18472 48452 1183
+run Player->SetHealth 9000
+wait here viatrix petilia == 1 within 5
+run @viatrix petilia: AiFollow Player 0 0 0 0
+run set "viatrix petilia".timer to 718
+expect journal MV_RichPilgrim == 20
+wait journal MV_RichPilgrim == 40 within 5
+do Ash.Goodbye
+run set "viatrix petilia".timer to 718
+wait journal MV_RichPilgrim == 50 within 5
+do Ash.Goodbye
+run set "viatrix petilia".timer to 718
+wait journal MV_RichPilgrim == 60 within 5
+do Ash.Goodbye
+run set "viatrix petilia".timer to 718
+wait journal MV_RichPilgrim == 120 within 5
+
+# Out of the prison by its door, with the prisoner behind
+case: walk-in-frelene-is-free
+cell: Vivec, Hlaalu Prison Cells
+run Player->SetHealth 9000
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Journal HR_Stronghold 141
+place 414 -515 128
+# (she is there once the Fighters Guild has spoken of her)
+run @frelene acques: Enable
+run @frelene acques: PositionCell 280 -515 128 0 "Vivec, Hlaalu Prison Cells"
+run @frelene acques: AiFollow Player 0 0 0 0
+pause 2
+expect journal HR_Stronghold == 141
+until distance #202652 < 180 do face #202652 then Ash.Move 1 0 0.3 every 0.3 within 20
+face #202652
+press E
+travelled
+expect cell == Vivec, Hlaalu Treasury
+wait journal HR_Stronghold == 144 within 5
+wait speaker == frelene acques within 5
+
+# Out of the cave with Hannat: the inner door does not count, the outer one does
+case: walk-in-hannat-is-out
+cell: Mamaea, Sanctum of Black Hope
+# (those who live here would only draw him into a fight)
+do Ash.Slay dreamer*
+run Player->SetHealth 9000
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Journal MS_Hannat 1
+# (he is there once his father has spoken of him)
+run @hannat zainsubani: Enable
+run @hannat zainsubani: PositionCell 4004 542 830 0 "Mamaea, Sanctum of Black Hope"
+run @hannat zainsubani: AiFollow Player 0 0 0 0
+place 3960 560 830
+pause 1
+face #382969
+press E
+travelled
+expect cell == Mamaea, Sanctum of Awakening
+do Ash.Slay dreamer*
+wait here hannat zainsubani == 1 within 5
+hold journal MS_Hannat == 1 for 3
+place 5260 4872 508
+run @hannat zainsubani: PositionCell 5290 4669 484 0 "Mamaea, Sanctum of Awakening"
+pause 1
+until distance #382687 < 200 do face #382687 then Ash.Move 1 0 0.3 every 0.3 within 20
+face #382687
+press E
+travelled
+# (50 for being out; he speaks at once, which makes it 60)
+wait speaker == hannat zainsubani within 5
+expect journal MS_Hannat == 60
+
+case: walk-in-the-letter-left-behind
+cell: Mournhold, Geon Auline's House
+run Journal MS_EstateSale 70
+do Ash.StartScript DrothPost
+hold journal MS_EstateSale == 70 for 3
+place 110 138 -128
+until distance #7672 < 200 do face #7672 then Ash.Move 1 0 0.3 every 0.3 within 20
+face #7672
+press E
+travelled
+wait journal MS_EstateSale == 80 within 5
+
+# The colony grows only behind the player's back
+case: walk-in-raven-rock-must-be-left
+cell: Big Head's Shack
+run PCJoinFaction "East Empire Company"
+go outdoors by -196800 163500 1030
+run Player->SetHealth 9000
+expect cell == Raven Rock
+run set ColonyState to 13
+do Ash.StartScript ColonyTimer
+pause 1
+do Ash.Later 24
+pause 1
+do Ash.Later 24
+pause 1
+do Ash.Later 24
+pause 1
+do Ash.Later 24
+hold journal Colony_update == 0 for 3
+do Ash.Look 0 -90
+until journal Colony_update == 50 do Ash.Move 1 0 0.3 every 0.3 within 30
+expect cell != Raven Rock
+expect global colonystate == 20
+
+# Dreams come to those who sleep in the towns, one for each step of the main quest
+case: walk-in-dreams-in-balmora
+cell: Balmora, Caius Cosades' House
+run Player->SetHealth 9000
+# (as Caius does when he gives the first orders)
+do Ash.StartScript Sleepers
+run PlaceAtPC active_de_bedroll 1 100 0
+wait here active_de_bedroll == 1 within 3
+# before the first step nobody dreams
+face active_de_bedroll
+press E
+wait service == 1 within 3
+do Ash.Count 2
+wait dark == 0 within 10
+pause 3
+expect journal A1_Dreams == 0
+do Ash.Done
+pause 1
+run Journal A1_2_AntabolisInformant 10
+face active_de_bedroll
+press E
+wait service == 1 within 3
+do Ash.Count 2
+wait journal A1_Dreams == 1 within 10
+wait box == 1 within 5
+answer 0
+wait dark == 0 within 10
+pause 3
+run Journal A1_6_AddhiranirrInformant 45
+face active_de_bedroll
+press E
+wait service == 1 within 3
+do Ash.Count 2
+wait journal A1_Dreams == 5 within 10
+wait box == 1 within 5
+answer 0
+wait dark == 0 within 10
+pause 3
+run Journal A1_10_MehraMilo 50
+face active_de_bedroll
+press E
+wait service == 1 within 3
+do Ash.Count 2
+wait journal A1_Dreams == 10 within 10
+wait box == 1 within 5
+answer 0
+wait dark == 0 within 10
+pause 3
+run Journal A1_11_ZainsubaniInformant 50
+face active_de_bedroll
+press E
+wait service == 1 within 3
+do Ash.Count 2
+wait journal A1_Dreams == 15 within 10
+wait box == 1 within 5
+answer 0
+wait dark == 0 within 10
+pause 3
+# with the Sixth House beaten its creatures come instead
+run Journal A2_2_6thHouse 50
+face active_de_bedroll
+press E
+wait service == 1 within 3
+do Ash.Count 2
+wait journal A1_SleepersAwake == 3 within 10
+wait box == 1 within 5
+answer 0
+wait here ash_zombie == 1 within 5
+
+# ---- What moves no journal ----
+
+# Whoever comes near is spoken to
+case: walk-in-a-greeting-in-passing
+pace: real
+cell: Big Head's Shack
+go outdoors by -10738 -71332 180
+pause 1
+wait here vodunius nuccius == 1 within 5
+expect distance vodunius nuccius > 900
+# 180 units; the others in the street may speak first
+until distance vodunius nuccius < 230 do face vodunius nuccius then Ash.Move 1 0 0.3 every 0.3 within 30
+until subtitles ~ Vodunius Nuccius: do face vodunius nuccius then Ash.Move 0 0 0.3 every 0.3 within 40
+
+# In by the real door of the cave near Seyda Neen, and the first smuggler attacks
+case: walk-in-the-smugglers-attack
+cell: Big Head's Shack
+go outdoors by -6734 -67063 376
+run Player->SetHealth 9000
+pause 1
+do Ash.Activate any 400
+travelled
+expect cell == Addamasartus
+wait fighting tanisie verethi == 1 within 10
+
+# A door with a trap on it: whoever opens it pays for it
+case: walk-in-a-trapped-door
+cell: Andavel Ancestral Tomb
+run Player->SetHealth 200
+place -3022 -3258 1536
+pause 1
+expect health == 200
+until distance #347606 < 180 do face #347606 then Ash.Move 1 0 0.3 every 0.3 within 20
+expect health == 200
+face #347606
+press E
+wait health < 199 within 5
+
+# ---- Not walked into: deaths that a script notices, in the same scripts ----
+
+# An execution that nobody reports: 90 (the bounty is remembered on entering, and has not risen)
+case: walk-in-writs-unseen-1
+cell: Big Head's Shack
+run Player->SetHealth 90000
+run Journal MT_WritOran 10
+go Vivec, Elven Nations Cornerclub
+wait here feruren oran == 1 within 5
+run @feruren oran: SetHealth 0
+wait journal MT_WritOran == 90 within 5
+run Journal MT_WritYasalmibaal 10
+go Bensiberib Camp, Odaishah's Yurt
+wait here odaishah yasalmibaal == 1 within 5
+run @odaishah yasalmibaal: SetHealth 0
+wait journal MT_WritYasalmibaal == 90 within 5
+run Journal MT_WritSaren 10
+go Vivec, Saren Manor
+wait here toris saren == 1 within 5
+run @toris saren: SetHealth 0
+wait journal MT_WritSaren == 90 within 5
+run Journal MT_WritSadus 10
+go Zaintirari
+wait here sarayn sadus == 1 within 5
+run @sarayn sadus: SetHealth 0
+wait journal MT_WritSadus == 90 within 5
+run Journal MT_WritGalasa 10
+go Vivec, Hlaalu Treasury
+wait here galasa uvayn == 1 within 5
+run @galasa uvayn: SetHealth 0
+wait journal MT_WritGalasa == 90 within 5
+run Journal MT_WritGuril 10
+go Vivec, The Flowers of Gold
+wait here guril retheran == 1 within 5
+run @guril retheran: SetHealth 0
+wait journal MT_WritGuril == 90 within 5
+run Journal MT_WritMavon 10
+go Vivec, Telvanni Tower
+wait here mavon drenim == 1 within 5
+run @mavon drenim: SetHealth 0
+wait journal MT_WritMavon == 90 within 5
+run Journal MT_WritBelvayn 10
+go Shara
+wait here tirer belvayn == 1 within 5
+run @tirer belvayn: SetHealth 0
+wait journal MT_WritBelvayn == 90 within 5
+
+case: walk-in-writs-unseen-2
+cell: Big Head's Shack
+run Player->SetHealth 90000
+run Journal MT_WritBemis 10
+go Vivec, Hlaalu Ancestral Vaults
+wait here mathyn bemis == 1 within 5
+run @mathyn bemis: SetHealth 0
+wait journal MT_WritBemis == 90 within 5
+run Journal MT_WritBrilnosu 10
+go outdoors by -42540 -4450 3018
+wait here brilnosu llarys == 1 within 5
+run @brilnosu llarys: SetHealth 0
+wait journal MT_WritBrilnosu == 90 within 5
+run Journal MT_WritVarro 10
+go Moonmoth Legion Fort, Interior
+wait here larrius varro == 1 within 5
+run @larrius varro: SetHealth 0
+wait journal MT_WritVarro == 90 within 5
+run Journal MT_WritBaladas 10
+go Gnisis, Arvs-Drelen
+wait here baladas demnevanni == 1 within 5
+run @baladas demnevanni: SetHealth 0
+wait journal MT_WritBaladas == 90 within 5
+run Journal MT_WritBero 10
+go Vivec, St. Olms Haunted Manor
+wait here dram bero == 1 within 5
+run @dram bero: SetHealth 0
+wait journal MT_WritBero == 90 within 5
+run Journal MT_WritTherana 10
+go Tel Branora, Upper Tower: Therana's Chamber
+wait here therana == 1 within 5
+run @therana: SetHealth 0
+wait journal MT_WritTherana == 90 within 5
+run Journal MT_WritVendu 10
+go Vivec, Temporary Telvanni Housing
+wait here idroso vendu == 1 within 5
+run @idroso vendu: SetHealth 0
+wait journal MT_WritVendu == 85 within 5
+wait here ethal seloth == 1 within 5
+run @ethal seloth: SetHealth 0
+wait journal MT_WritVendu == 90 within 5
+run Journal MT_WritNavil 10
+go Dren Plantation, Dren's Villa
+wait here navil ienith == 1 within 5
+run @navil ienith: SetHealth 0
+wait journal MT_WritNavil == 85 within 5
+wait here ranes ienith == 1 within 5
+run @ranes ienith: SetHealth 0
+wait journal MT_WritNavil == 90 within 5
+
+# Those one was to help, dead
+case: walk-in-deaths-on-the-roads
+cell: Big Head's Shack
+run Player->SetHealth 90000
+run Journal MV_MonsterDisease 10
+go outdoors by -92608 108414 2250
+wait here din == 1 within 5
+run @din: SetHealth 0
+wait journal MV_MonsterDisease == 70 within 5
+run Journal MV_TraderAbandoned 10
+go outdoors by -32489 31912 1380
+wait here pemenie == 1 within 5
+run @pemenie: SetHealth 0
+wait journal MV_TraderAbandoned == 110 within 5
+run Journal MV_TraderMissed 10
+go outdoors by 48933 -62165 1000
+wait here paur maston == 1 within 5
+run @paur maston: SetHealth 0
+wait journal MV_TraderMissed == 90 within 5
+go outdoors by 109778 -4200 600
+wait here assaba-bentus == 1 within 5
+run @assaba-bentus: SetHealth 0
+wait journal B4_ErabenimsunKill == 1 within 5
+go Ahemmusa Camp, Wise Woman's Yurt
+wait here sinnammu mirpal == 1 within 5
+run @sinnammu mirpal: SetHealth 0
+wait journal B2_AhemmusaKill == 1 within 5
+expect journal B8_Failed_Nerevarine == 1
+
+# And while they follow
+case: walk-in-deaths-of-companions
+cell: Big Head's Shack
+run Player->SetHealth 90000
+run Journal MV_PoorPilgrim 20
+go outdoors by -34765 100166 1671
+wait here fonus rathryon == 1 within 5
+run @fonus rathryon: AiFollow Player 0 0 0 0
+pause 1
+run @fonus rathryon: SetHealth 0
+wait journal MV_PoorPilgrim == 120 within 5
+run Journal MV_RichPilgrim 20
+go outdoors by -18472 48452 1183
+wait here viatrix petilia == 1 within 5
+run @viatrix petilia: AiFollow Player 0 0 0 0
+pause 1
+run @viatrix petilia: SetHealth 0
+wait journal MV_RichPilgrim == 130 within 5
+run Journal MV_RichTrader 20
+go outdoors by 31620 -54961 790
+wait here teris raledran == 1 within 5
+run @teris raledran: AiFollow Player 0 0 0 0
+pause 1
+run @teris raledran: SetHealth 0
+wait journal MV_RichTrader == 110 within 5
+run Journal MV_RunawaySlave 10
+go outdoors by 97574 -1746 720
+wait here reeh_jah == 1 within 5
+run @reeh_jah: AiFollow Player 0 0 0 0
+pause 1
+run @reeh_jah: SetHealth 0
+wait journal MV_RunawaySlave == 90 within 5
+run Journal MV_RecoverWidowmaker 20
+go outdoors by 109085 76085 850
+wait here botrir == 1 within 5
+run @botrir: AiFollow Player 0 0 0 0
+pause 1
+run @botrir: SetHealth 0
+wait journal MV_RecoverWidowmaker == 90 within 5
+run Journal MV_SlaveMule 20
+go Hla Oad, Fatleg's Drop Off
+wait here rabinna == 1 within 5
+run @rabinna: AiFollow Player 0 0 0 0
+pause 1
+run @rabinna: SetHealth 0
+wait journal MV_SlaveMule == 101 within 5
+
+case: walk-in-deaths-elsewhere
+cell: Big Head's Shack
+run Player->SetHealth 90000
+run Journal TR08_Hlaalu 70
+run Journal MS_Hannat 1
+go Mamaea, Sanctum of Black Hope
+run @hannat zainsubani: Enable
+wait here hannat zainsubani == 1 within 5
+run @hannat zainsubani: SetHealth 0
+wait journal MS_Hannat == 110 within 5
+run Journal BM_Draugr 40
+go Solstheim, Aesliip's Lair
+wait here draugr_aesliip == 1 within 5
+run @draugr_aesliip: SetHealth 0
+wait journal BM_Draugr == 90 within 5
+run Journal CO_12 10
+go outdoors by -197321 160500 880
+wait here falco galenus == 1 within 5
+run @falco galenus: SetHealth 0
+wait journal CO_12 == 200 within 5
+go Mournhold, Bookseller
+wait here bedal alen == 1 within 5
+run @bedal alen: SetHealth 0
+wait journal TR08_Hlaalu_Alen_A == 5 within 5
+go Mournhold, Temple Courtyard
+wait here forven berano == 1 within 5
+run @forven berano: SetHealth 0
+wait journal TR08_Hlaalu_Berano_A == 5 within 5
+go Old Mournhold: West Sewers
+wait here hloggar the bloody == 1 within 5
+run @hloggar the bloody: SetHealth 0
+wait journal TR08_Hlaalu_Hloggar_A == 5 within 5
+
+case: walk-in-deaths-and-duels
+cell: Big Head's Shack
+run Player->SetHealth 90000
+run Journal HR_HonorChallenge 50
+go Balmora, Nerano Manor
+wait here ondres nerano == 1 within 5
+# he yields below 50
+run @ondres nerano: SetHealth 40
+# (70 for yielding; he speaks at once, which makes it 80)
+wait speaker == ondres nerano within 5
+expect journal HR_HonorChallenge == 80
+do Ash.Goodbye
+go Solstheim, Castle Karstaag, Caverns of Karstaag
+run Journal BM_FrostGiant1 75
+wait here bm_riekling_krish_uniqu == 1 within 5
+run @bm_riekling_krish_uniqu: SetHealth 0
+wait journal BM_FrostGiant1 == 85 within 5
+run Journal BM_Beasts 10
+go outdoors by -159900 183549 720
+wait here bm_bear_be_unique == 1 within 5
+run @bm_bear_be_unique: SetHealth 0
+wait journal BM_Beasts == 105 within 5
+
+# Ulyne, who follows, has seen the necromancer dead
+case: walk-in-ulyne-is-avenged
+cell: Vas, Tower
+run Player->SetHealth 90000
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Journal FG_Vas 50
+go outdoors by 7718 186404 600
+run @ulyne henim: Enable
+wait here ulyne henim == 1 within 5
+run @ulyne henim: AiFollow Player 0 0 0 0
+hold journal FG_Vas == 50 for 3
+go Vas, Tower
+do Ash.Slay daris adram
+# (70, and 80 as she speaks)
+wait speaker == ulyne henim within 5
+expect journal FG_Vas == 80

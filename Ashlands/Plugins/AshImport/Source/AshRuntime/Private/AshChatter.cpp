@@ -16,7 +16,7 @@ namespace
 {
 // GMST iGreetDistanceMultiplier (6): the AI record's "hello" times it is the greeting distance in original units.
 // GMST fGreetDistanceReset (512): how far the player must go before being greeted again.
-constexpr float kUnit = 1.4222f;  // and to centimetres
+constexpr float kUnit = 1.32f;  // and to centimetres
 // Remaster spacing so a full street is not a chorus (I): seconds between one person's unprompted lines, and between
 // anybody's.
 constexpr float kGreetAgain = 60.f, kGreetApart = 8.f, kIdleAgain = 60.f, kIdleApart = 20.f, kIdleRoll = 10.f;
@@ -93,10 +93,12 @@ void AshChatter::Tick(UGameInstance* GI, float DeltaTime)
 		const float Greet = C->GetStats().ai.hello * 6.f * kUnit;
 		const bool bNear = !bFighting && Dist < FMath::Max(Greet, 150.f) && Cb->Notices(A);
 		if (Walk) Walk->Watch = bNear ? Player : nullptr;
-		if (bNear && !Mind.bGreeted && Greet > 0.f)
+		// Reached while somebody else has just spoken, or while at the end of a line of their own, they wait their turn: taken for greeted,
+		// they stayed silent however long one stood there.
+		if (bNear && !Mind.bGreeted && Greet > 0.f && (Mind.Greeting > 0.f || (GGreetIn <= 0.f && Mind.Quiet <= 0.f && Voice && Voice->SayDone(R))))
 		{
 			Mind.bGreeted = true;
-			if (Mind.Greeting <= 0.f && GGreetIn <= 0.f)
+			if (Mind.Greeting <= 0.f)
 			{
 				Say(A, "Hello");
 				Mind.Greeting = kGreetAgain;

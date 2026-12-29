@@ -1,0 +1,1519 @@
+# Armour and weapons made to order: every piece, from the smiths of Tribunal and Bloodmoon. What each asks for and how long it takes are
+# the dialogue results in the two files (`questcheck topic "adamantium armor@bols indalen"` and the like). The materials are given.
+
+case: smith-says-what-it-costs
+cell: Mournhold, Craftsmen's Hall
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "adamantium armor"
+ask adamantium armor
+expect journal MS_Armor_Crafter == 1
+expect item bk_custom_armor == 1
+do Ash.Goodbye
+# too little ore, too little gold; then a day too early, and one thing at a time
+run Player->AddItem "ingred_adamantium_ore_01" 3
+run Player->AddItem "gold_001" 3000
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "adamantium armor"
+ask adamantium armor
+choose 8
+expect local bols indalen busy == 0
+expect gold == 3000
+do Ash.Goodbye
+run Player->AddItem "ingred_adamantium_ore_01" 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "adamantium armor"
+ask adamantium armor
+choose 8
+expect local bols indalen busy == 1
+expect gold == 0
+do Ash.Goodbye
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "adamantium armor"
+ask adamantium armor
+expect item adamantium_helm == 0
+do Ash.Goodbye
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "glass armor"
+ask glass armor
+expect local bols indalen busy == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "adamantium armor"
+ask adamantium armor
+expect item adamantium_helm == 1
+expect local bols indalen busy == 0
+
+case: smith-adamantium
+cell: Mournhold, Craftsmen's Hall
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal MS_Armor_Crafter 1
+run Player->AddItem "ingred_adamantium_ore_01" 10
+run Player->AddItem "gold_001" 6000
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "adamantium armor"
+ask adamantium armor
+choose 1
+expect item ingred_adamantium_ore_01 == 0
+expect gold == 0
+expect local bols indalen adamantiumcuirass == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "adamantium armor"
+ask adamantium armor
+expect item adamantium_cuirass == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_adamantium_ore_01" 7
+run Player->AddItem "gold_001" 500
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "adamantium armor"
+ask adamantium armor
+choose 2
+expect item ingred_adamantium_ore_01 == 0
+expect gold == 0
+expect local bols indalen adamantiumleftpauldron == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "adamantium armor"
+ask adamantium armor
+expect item adamantium_pauldron_left == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_adamantium_ore_01" 7
+run Player->AddItem "gold_001" 500
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "adamantium armor"
+ask adamantium armor
+choose 3
+expect item ingred_adamantium_ore_01 == 0
+expect gold == 0
+expect local bols indalen adamantiumrightpauldron == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "adamantium armor"
+ask adamantium armor
+expect item adamantium_pauldron_right == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_adamantium_ore_01" 4
+run Player->AddItem "gold_001" 600
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "adamantium armor"
+ask adamantium armor
+choose 4
+expect item ingred_adamantium_ore_01 == 0
+expect gold == 0
+expect local bols indalen adamantiumleftbracer == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "adamantium armor"
+ask adamantium armor
+expect item adamantium_bracer_left == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_adamantium_ore_01" 4
+run Player->AddItem "gold_001" 600
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "adamantium armor"
+ask adamantium armor
+choose 5
+expect item ingred_adamantium_ore_01 == 0
+expect gold == 0
+expect local bols indalen adamantiumrightbracer == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "adamantium armor"
+ask adamantium armor
+expect item adamantium_bracer_right == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_adamantium_ore_01" 6
+run Player->AddItem "gold_001" 6000
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "adamantium armor"
+ask adamantium armor
+choose 6
+expect item ingred_adamantium_ore_01 == 0
+expect gold == 0
+expect local bols indalen adamantiumgreaves == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "adamantium armor"
+ask adamantium armor
+expect item adamantium_greaves == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_adamantium_ore_01" 3
+run Player->AddItem "gold_001" 4200
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "adamantium armor"
+ask adamantium armor
+choose 7
+expect item ingred_adamantium_ore_01 == 0
+expect gold == 0
+expect local bols indalen adamantiumboots == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "adamantium armor"
+ask adamantium armor
+expect item adamantium boots == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_adamantium_ore_01" 4
+run Player->AddItem "gold_001" 3000
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "adamantium armor"
+ask adamantium armor
+choose 8
+expect item ingred_adamantium_ore_01 == 0
+expect gold == 0
+expect local bols indalen adamantiumhelm == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "adamantium armor"
+ask adamantium armor
+expect item adamantium_helm == 1
+do Ash.Goodbye
+
+case: smith-glass
+cell: Mournhold, Craftsmen's Hall
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal MS_Armor_Crafter 1
+run Player->AddItem "ingred_raw_glass_01" 30
+run Player->AddItem "gold_001" 19600
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "glass armor"
+ask glass armor
+choose 1
+expect item ingred_raw_glass_01 == 0
+expect gold == 0
+expect local bols indalen glasscuirass == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "glass armor"
+ask glass armor
+expect item glass_cuirass == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_raw_glass_01" 21
+run Player->AddItem "gold_001" 13400
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "glass armor"
+ask glass armor
+choose 2
+expect item ingred_raw_glass_01 == 0
+expect gold == 0
+expect local bols indalen glassleftpauldron == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "glass armor"
+ask glass armor
+expect item glass_pauldron_left == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_raw_glass_01" 21
+run Player->AddItem "gold_001" 13400
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "glass armor"
+ask glass armor
+choose 3
+expect item ingred_raw_glass_01 == 0
+expect gold == 0
+expect local bols indalen glassrightpauldron == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "glass armor"
+ask glass armor
+expect item glass_pauldron_right == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_raw_glass_01" 12
+run Player->AddItem "gold_001" 5600
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "glass armor"
+ask glass armor
+choose 4
+expect item ingred_raw_glass_01 == 0
+expect gold == 0
+expect local bols indalen glassleftbracer == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "glass armor"
+ask glass armor
+expect item glass_bracer_left == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_raw_glass_01" 12
+run Player->AddItem "gold_001" 5600
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "glass armor"
+ask glass armor
+choose 5
+expect item ingred_raw_glass_01 == 0
+expect gold == 0
+expect local bols indalen glassrightbracer == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "glass armor"
+ask glass armor
+expect item glass_bracer_right == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_raw_glass_01" 18
+run Player->AddItem "gold_001" 12300
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "glass armor"
+ask glass armor
+choose 6
+expect item ingred_raw_glass_01 == 0
+expect gold == 0
+expect local bols indalen glassgreaves == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "glass armor"
+ask glass armor
+expect item glass_greaves == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_raw_glass_01" 9
+run Player->AddItem "gold_001" 5600
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "glass armor"
+ask glass armor
+choose 7
+expect item ingred_raw_glass_01 == 0
+expect gold == 0
+expect local bols indalen glassboots == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "glass armor"
+ask glass armor
+expect item glass_boots == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_raw_glass_01" 12
+run Player->AddItem "gold_001" 8400
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "glass armor"
+ask glass armor
+choose 8
+expect item ingred_raw_glass_01 == 0
+expect gold == 0
+expect local bols indalen glasshelm == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "glass armor"
+ask glass armor
+expect item glass_helm == 1
+do Ash.Goodbye
+
+case: smith-ebony
+cell: Mournhold, Craftsmen's Hall
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal MS_Armor_Crafter 1
+run Player->AddItem "ingred_raw_ebony_01" 30
+run Player->AddItem "gold_001" 24500
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "ebony armor"
+ask ebony armor
+choose 1
+expect item ingred_raw_ebony_01 == 0
+expect gold == 0
+expect local bols indalen ebonycuirass == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "ebony armor"
+ask ebony armor
+expect item ebony_cuirass == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_raw_ebony_01" 21
+run Player->AddItem "gold_001" 16800
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "ebony armor"
+ask ebony armor
+choose 2
+expect item ingred_raw_ebony_01 == 0
+expect gold == 0
+expect local bols indalen ebonyleftpauldron == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "ebony armor"
+ask ebony armor
+expect item ebony_pauldron_left == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_raw_ebony_01" 21
+run Player->AddItem "gold_001" 16800
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "ebony armor"
+ask ebony armor
+choose 3
+expect item ingred_raw_ebony_01 == 0
+expect gold == 0
+expect local bols indalen ebonyrightpauldron == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "ebony armor"
+ask ebony armor
+expect item ebony_pauldron_right == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_raw_ebony_01" 12
+run Player->AddItem "gold_001" 7000
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "ebony armor"
+ask ebony armor
+choose 4
+expect item ingred_raw_ebony_01 == 0
+expect gold == 0
+expect local bols indalen ebonyleftbracer == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "ebony armor"
+ask ebony armor
+expect item ebony_bracer_left == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_raw_ebony_01" 12
+run Player->AddItem "gold_001" 7000
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "ebony armor"
+ask ebony armor
+choose 5
+expect item ingred_raw_ebony_01 == 0
+expect gold == 0
+expect local bols indalen ebonyrightbracer == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "ebony armor"
+ask ebony armor
+expect item ebony_bracer_right == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_raw_ebony_01" 18
+run Player->AddItem "gold_001" 15400
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "ebony armor"
+ask ebony armor
+choose 6
+expect item ingred_raw_ebony_01 == 0
+expect gold == 0
+expect local bols indalen ebonygreaves == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "ebony armor"
+ask ebony armor
+expect item ebony_greaves == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_raw_ebony_01" 9
+run Player->AddItem "gold_001" 7000
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "ebony armor"
+ask ebony armor
+choose 7
+expect item ingred_raw_ebony_01 == 0
+expect gold == 0
+expect local bols indalen ebonyboots == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "ebony armor"
+ask ebony armor
+expect item ebony_boots == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_raw_ebony_01" 12
+run Player->AddItem "gold_001" 10500
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "ebony armor"
+ask ebony armor
+choose 8
+expect item ingred_raw_ebony_01 == 0
+expect gold == 0
+expect local bols indalen ebonyhelm == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk bols indalen
+wait speaker == bols indalen within 5
+run AddTopic "ebony armor"
+ask ebony armor
+expect item ebony_closed_helm == 1
+do Ash.Goodbye
+
+case: smith-snow-bear
+cell: Fort Frostmoth, Imperial Cult Shrine
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal BM_FurArmor 10
+go outdoors by -153022 191168 1919
+run Player->SetHealth 9000
+run Player->AddItem "ingred_snowbear_pelt_unique" 5
+run Player->AddItem "gold_001" 6000
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow bear armor"
+ask snow bear armor
+choose 1
+expect item ingred_snowbear_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowbearcuirass == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow bear armor"
+ask snow bear armor
+expect item bm_bear_cuirass_snow == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_snowbear_pelt_unique" 2
+run Player->AddItem "gold_001" 1000
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow bear armor"
+ask snow bear armor
+choose 2
+expect item ingred_snowbear_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowbearrightpauldron == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow bear armor"
+ask snow bear armor
+expect item bm_bear_right_pauldron_snow == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_snowbear_pelt_unique" 2
+run Player->AddItem "gold_001" 1000
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow bear armor"
+ask snow bear armor
+choose 3
+expect item ingred_snowbear_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowbearleftpauldron == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow bear armor"
+ask snow bear armor
+expect item bm_bear_left_pauldron_snow == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_snowbear_pelt_unique" 2
+run Player->AddItem "gold_001" 1000
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow bear armor"
+ask snow bear armor
+choose 4
+expect item ingred_snowbear_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowbearrightgauntlet == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow bear armor"
+ask snow bear armor
+expect item bm_bear_right_gauntlet_snow == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_snowbear_pelt_unique" 2
+run Player->AddItem "gold_001" 1000
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow bear armor"
+ask snow bear armor
+choose 5
+expect item ingred_snowbear_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowbearleftgauntlet == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow bear armor"
+ask snow bear armor
+expect item bm_bear_left_gauntlet_snow == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_snowbear_pelt_unique" 4
+run Player->AddItem "gold_001" 5000
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow bear armor"
+ask snow bear armor
+choose 6
+expect item ingred_snowbear_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowbeargreaves == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow bear armor"
+ask snow bear armor
+expect item bm_bear_greaves_snow == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_snowbear_pelt_unique" 3
+run Player->AddItem "gold_001" 3000
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow bear armor"
+ask snow bear armor
+choose 7
+expect item ingred_snowbear_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowbearboots == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow bear armor"
+ask snow bear armor
+expect item bm_bear_boots_snow == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_snowbear_pelt_unique" 2
+run Player->AddItem "gold_001" 2000
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow bear armor"
+ask snow bear armor
+choose 8
+expect item ingred_snowbear_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowbearhelm == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow bear armor"
+ask snow bear armor
+expect item bm_bear_helmet_snow == 1
+do Ash.Goodbye
+
+case: smith-snow-wolf
+cell: Fort Frostmoth, Imperial Cult Shrine
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal BM_FurArmor 10
+go outdoors by -153022 191168 1919
+run Player->SetHealth 9000
+run Player->AddItem "ingred_snowwolf_pelt_unique" 5
+run Player->AddItem "gold_001" 6000
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow wolf armor"
+ask snow wolf armor
+choose 1
+expect item ingred_snowwolf_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowwolfcuirass == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow wolf armor"
+ask snow wolf armor
+expect item bm_wolf_cuirass_snow == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_snowwolf_pelt_unique" 2
+run Player->AddItem "gold_001" 1000
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow wolf armor"
+ask snow wolf armor
+choose 2
+expect item ingred_snowwolf_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowwolfrightpauldron == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow wolf armor"
+ask snow wolf armor
+expect item bm_wolf_right_pauldron_snow == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_snowwolf_pelt_unique" 2
+run Player->AddItem "gold_001" 1000
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow wolf armor"
+ask snow wolf armor
+choose 3
+expect item ingred_snowwolf_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowwolfleftpauldron == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow wolf armor"
+ask snow wolf armor
+expect item bm_wolf_left_pauldron_snow == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_snowwolf_pelt_unique" 2
+run Player->AddItem "gold_001" 1000
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow wolf armor"
+ask snow wolf armor
+choose 4
+expect item ingred_snowwolf_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowwolfrightgauntlet == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow wolf armor"
+ask snow wolf armor
+expect item bm_wolf_right_gauntlet_snow == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_snowwolf_pelt_unique" 2
+run Player->AddItem "gold_001" 1000
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow wolf armor"
+ask snow wolf armor
+choose 5
+expect item ingred_snowwolf_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowwolfleftgauntlet == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow wolf armor"
+ask snow wolf armor
+expect item bm_wolf_left_gauntlet_snow == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_snowwolf_pelt_unique" 4
+run Player->AddItem "gold_001" 5000
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow wolf armor"
+ask snow wolf armor
+choose 6
+expect item ingred_snowwolf_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowwolfgreaves == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow wolf armor"
+ask snow wolf armor
+expect item bm_wolf_greaves_snow == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_snowwolf_pelt_unique" 3
+run Player->AddItem "gold_001" 3000
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow wolf armor"
+ask snow wolf armor
+choose 7
+expect item ingred_snowwolf_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowwolfboots == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow wolf armor"
+ask snow wolf armor
+expect item bm_wolf_boots_snow == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_snowwolf_pelt_unique" 2
+run Player->AddItem "gold_001" 2000
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow wolf armor"
+ask snow wolf armor
+choose 8
+expect item ingred_snowwolf_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowwolfhelm == 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk brynjolfr
+wait speaker == brynjolfr within 5
+run AddTopic "snow wolf armor"
+ask snow wolf armor
+expect item bm_wolf_helmet_snow == 1
+do Ash.Goodbye
+
+# Graring's two companions, for those who kept faith with Falco
+case: smith-stalhrim-armour
+cell: Fort Frostmoth, Imperial Cult Shrine
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal CO_8 50
+go outdoors by -171616 201705 504
+run Player->SetHealth 9000
+run Player->AddItem "ingred_raw_stalhrim_01" 1
+do Ash.Talk aenar
+wait speaker == aenar within 5
+run AddTopic "Stalhrim armor"
+ask stalhrim armor
+choose 2
+expect item ingred_raw_stalhrim_01 == 0
+expect local aenar scuirass == 1
+do Ash.Goodbye
+let d = day
+do Ash.Time 23.99
+wait day != $d within 10
+pause 0.5
+let d = day
+do Ash.Time 23.99
+wait day != $d within 10
+pause 0.5
+do Ash.Talk aenar
+wait speaker == aenar within 5
+run AddTopic "Stalhrim armor"
+ask stalhrim armor
+expect item bm_ice_cuirass == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_raw_stalhrim_01" 1
+do Ash.Talk aenar
+wait speaker == aenar within 5
+run AddTopic "Stalhrim armor"
+ask stalhrim armor
+choose 3
+expect item ingred_raw_stalhrim_01 == 0
+expect local aenar slpauld == 1
+do Ash.Goodbye
+let d = day
+do Ash.Time 23.99
+wait day != $d within 10
+pause 0.5
+let d = day
+do Ash.Time 23.99
+wait day != $d within 10
+pause 0.5
+do Ash.Talk aenar
+wait speaker == aenar within 5
+run AddTopic "Stalhrim armor"
+ask stalhrim armor
+expect item bm_ice_pauldronl == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_raw_stalhrim_01" 1
+do Ash.Talk aenar
+wait speaker == aenar within 5
+run AddTopic "Stalhrim armor"
+ask stalhrim armor
+choose 4
+expect item ingred_raw_stalhrim_01 == 0
+expect local aenar srpauld == 1
+do Ash.Goodbye
+let d = day
+do Ash.Time 23.99
+wait day != $d within 10
+pause 0.5
+let d = day
+do Ash.Time 23.99
+wait day != $d within 10
+pause 0.5
+do Ash.Talk aenar
+wait speaker == aenar within 5
+run AddTopic "Stalhrim armor"
+ask stalhrim armor
+expect item bm_ice_pauldronr == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_raw_stalhrim_01" 1
+do Ash.Talk aenar
+wait speaker == aenar within 5
+run AddTopic "Stalhrim armor"
+ask stalhrim armor
+choose 5
+expect item ingred_raw_stalhrim_01 == 0
+expect local aenar slbracer == 1
+do Ash.Goodbye
+let d = day
+do Ash.Time 23.99
+wait day != $d within 10
+pause 0.5
+let d = day
+do Ash.Time 23.99
+wait day != $d within 10
+pause 0.5
+do Ash.Talk aenar
+wait speaker == aenar within 5
+run AddTopic "Stalhrim armor"
+ask stalhrim armor
+expect item bm_ice_gauntletl == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_raw_stalhrim_01" 1
+do Ash.Talk aenar
+wait speaker == aenar within 5
+run AddTopic "Stalhrim armor"
+ask stalhrim armor
+choose 6
+expect item ingred_raw_stalhrim_01 == 0
+expect local aenar srbracer == 1
+do Ash.Goodbye
+let d = day
+do Ash.Time 23.99
+wait day != $d within 10
+pause 0.5
+let d = day
+do Ash.Time 23.99
+wait day != $d within 10
+pause 0.5
+do Ash.Talk aenar
+wait speaker == aenar within 5
+run AddTopic "Stalhrim armor"
+ask stalhrim armor
+expect item bm_ice_gauntletr == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_raw_stalhrim_01" 1
+do Ash.Talk aenar
+wait speaker == aenar within 5
+run AddTopic "Stalhrim armor"
+ask stalhrim armor
+choose 7
+expect item ingred_raw_stalhrim_01 == 0
+expect local aenar sgreaves == 1
+do Ash.Goodbye
+let d = day
+do Ash.Time 23.99
+wait day != $d within 10
+pause 0.5
+let d = day
+do Ash.Time 23.99
+wait day != $d within 10
+pause 0.5
+do Ash.Talk aenar
+wait speaker == aenar within 5
+run AddTopic "Stalhrim armor"
+ask stalhrim armor
+expect item bm_ice_greaves == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_raw_stalhrim_01" 1
+do Ash.Talk aenar
+wait speaker == aenar within 5
+run AddTopic "Stalhrim armor"
+ask stalhrim armor
+choose 8
+expect item ingred_raw_stalhrim_01 == 0
+expect local aenar sboots == 1
+do Ash.Goodbye
+let d = day
+do Ash.Time 23.99
+wait day != $d within 10
+pause 0.5
+let d = day
+do Ash.Time 23.99
+wait day != $d within 10
+pause 0.5
+do Ash.Talk aenar
+wait speaker == aenar within 5
+run AddTopic "Stalhrim armor"
+ask stalhrim armor
+expect item bm_ice_boots == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_raw_stalhrim_01" 1
+do Ash.Talk aenar
+wait speaker == aenar within 5
+run AddTopic "Stalhrim armor"
+ask stalhrim armor
+choose 9
+expect item ingred_raw_stalhrim_01 == 0
+expect local aenar shelm == 1
+do Ash.Goodbye
+let d = day
+do Ash.Time 23.99
+wait day != $d within 10
+pause 0.5
+let d = day
+do Ash.Time 23.99
+wait day != $d within 10
+pause 0.5
+do Ash.Talk aenar
+wait speaker == aenar within 5
+run AddTopic "Stalhrim armor"
+ask stalhrim armor
+expect item bm_ice_helmet == 1
+do Ash.Goodbye
+
+case: smith-stalhrim-weapons
+cell: Fort Frostmoth, Imperial Cult Shrine
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal CO_8 50
+go outdoors by -171600 202137 485
+run Player->SetHealth 9000
+run Player->AddItem "ingred_raw_stalhrim_01" 1
+do Ash.Talk hidar
+wait speaker == hidar within 5
+run AddTopic "Stalhrim weapons"
+ask stalhrim weapons
+choose 2
+expect item ingred_raw_stalhrim_01 == 0
+expect local hidar s_waraxe == 1
+do Ash.Goodbye
+let d = day
+do Ash.Time 23.99
+wait day != $d within 10
+pause 0.5
+let d = day
+do Ash.Time 23.99
+wait day != $d within 10
+pause 0.5
+do Ash.Talk hidar
+wait speaker == hidar within 5
+run AddTopic "Stalhrim weapons"
+ask stalhrim weapons
+expect item bm ice war axe == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_raw_stalhrim_01" 1
+do Ash.Talk hidar
+wait speaker == hidar within 5
+run AddTopic "Stalhrim weapons"
+ask stalhrim weapons
+choose 3
+expect item ingred_raw_stalhrim_01 == 0
+expect local hidar s_dagger == 1
+do Ash.Goodbye
+let d = day
+do Ash.Time 23.99
+wait day != $d within 10
+pause 0.5
+let d = day
+do Ash.Time 23.99
+wait day != $d within 10
+pause 0.5
+do Ash.Talk hidar
+wait speaker == hidar within 5
+run AddTopic "Stalhrim weapons"
+ask stalhrim weapons
+expect item bm ice dagger == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_raw_stalhrim_01" 1
+do Ash.Talk hidar
+wait speaker == hidar within 5
+run AddTopic "Stalhrim weapons"
+ask stalhrim weapons
+choose 4
+expect item ingred_raw_stalhrim_01 == 0
+expect local hidar s_sword == 1
+do Ash.Goodbye
+let d = day
+do Ash.Time 23.99
+wait day != $d within 10
+pause 0.5
+let d = day
+do Ash.Time 23.99
+wait day != $d within 10
+pause 0.5
+do Ash.Talk hidar
+wait speaker == hidar within 5
+run AddTopic "Stalhrim weapons"
+ask stalhrim weapons
+expect item bm ice longsword == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_raw_stalhrim_01" 1
+do Ash.Talk hidar
+wait speaker == hidar within 5
+run AddTopic "Stalhrim weapons"
+ask stalhrim weapons
+choose 5
+expect item ingred_raw_stalhrim_01 == 0
+expect local hidar s_mace == 1
+do Ash.Goodbye
+let d = day
+do Ash.Time 23.99
+wait day != $d within 10
+pause 0.5
+let d = day
+do Ash.Time 23.99
+wait day != $d within 10
+pause 0.5
+do Ash.Talk hidar
+wait speaker == hidar within 5
+run AddTopic "Stalhrim weapons"
+ask stalhrim weapons
+expect item bm ice mace == 1
+do Ash.Goodbye
+
+# Carnius has them made for two pieces of Stalhrim each, at once
+case: smith-stalhrim-from-carnius
+cell: Fort Frostmoth, Imperial Cult Shrine
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "East Empire Company"
+run PCRaiseRank "East Empire Company"
+run PCRaiseRank "East Empire Company"
+run PCRaiseRank "East Empire Company"
+run set ColonySide to 2
+run Journal CO_8a 50
+run Player->AddItem "ingred_raw_stalhrim_01" 24
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run @carnius magius: SetDisposition 100
+run AddTopic "Stalhrim armor"
+ask stalhrim armor
+run AddTopic "Stalhrim weapons"
+ask stalhrim weapons
+run AddTopic "Stalhrim"
+ask stalhrim
+choose 1
+do Ash.Goodbye
+pause 0.2
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "Stalhrim"
+ask stalhrim
+choose 1
+do Ash.Goodbye
+pause 0.2
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "Stalhrim armor"
+ask stalhrim armor
+choose 2
+expect item bm_ice_cuirass == 1
+run AddTopic "Stalhrim"
+ask stalhrim
+choose 1
+do Ash.Goodbye
+pause 0.2
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "Stalhrim"
+ask stalhrim
+choose 1
+do Ash.Goodbye
+pause 0.2
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "Stalhrim armor"
+ask stalhrim armor
+choose 3
+expect item bm_ice_pauldronl == 1
+run AddTopic "Stalhrim"
+ask stalhrim
+choose 1
+do Ash.Goodbye
+pause 0.2
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "Stalhrim"
+ask stalhrim
+choose 1
+do Ash.Goodbye
+pause 0.2
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "Stalhrim armor"
+ask stalhrim armor
+choose 4
+expect item bm_ice_pauldronr == 1
+run AddTopic "Stalhrim"
+ask stalhrim
+choose 1
+do Ash.Goodbye
+pause 0.2
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "Stalhrim"
+ask stalhrim
+choose 1
+do Ash.Goodbye
+pause 0.2
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "Stalhrim armor"
+ask stalhrim armor
+choose 5
+expect item bm_ice_gauntletl == 1
+run AddTopic "Stalhrim"
+ask stalhrim
+choose 1
+do Ash.Goodbye
+pause 0.2
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "Stalhrim"
+ask stalhrim
+choose 1
+do Ash.Goodbye
+pause 0.2
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "Stalhrim armor"
+ask stalhrim armor
+choose 6
+expect item bm_ice_gauntletr == 1
+run AddTopic "Stalhrim"
+ask stalhrim
+choose 1
+do Ash.Goodbye
+pause 0.2
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "Stalhrim"
+ask stalhrim
+choose 1
+do Ash.Goodbye
+pause 0.2
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "Stalhrim armor"
+ask stalhrim armor
+choose 7
+expect item bm_ice_greaves == 1
+run AddTopic "Stalhrim"
+ask stalhrim
+choose 1
+do Ash.Goodbye
+pause 0.2
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "Stalhrim"
+ask stalhrim
+choose 1
+do Ash.Goodbye
+pause 0.2
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "Stalhrim armor"
+ask stalhrim armor
+choose 8
+expect item bm_ice_boots == 1
+run AddTopic "Stalhrim"
+ask stalhrim
+choose 1
+do Ash.Goodbye
+pause 0.2
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "Stalhrim"
+ask stalhrim
+choose 1
+do Ash.Goodbye
+pause 0.2
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "Stalhrim armor"
+ask stalhrim armor
+choose 9
+expect item bm_ice_helmet == 1
+run AddTopic "Stalhrim"
+ask stalhrim
+choose 1
+do Ash.Goodbye
+pause 0.2
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "Stalhrim"
+ask stalhrim
+choose 1
+do Ash.Goodbye
+pause 0.2
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "Stalhrim weapons"
+ask stalhrim weapons
+choose 1
+expect item bm ice war axe == 1
+run AddTopic "Stalhrim"
+ask stalhrim
+choose 1
+do Ash.Goodbye
+pause 0.2
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "Stalhrim"
+ask stalhrim
+choose 1
+do Ash.Goodbye
+pause 0.2
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "Stalhrim weapons"
+ask stalhrim weapons
+choose 2
+expect item bm ice dagger == 1
+run AddTopic "Stalhrim"
+ask stalhrim
+choose 1
+do Ash.Goodbye
+pause 0.2
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "Stalhrim"
+ask stalhrim
+choose 1
+do Ash.Goodbye
+pause 0.2
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "Stalhrim weapons"
+ask stalhrim weapons
+choose 3
+expect item bm ice longsword == 1
+run AddTopic "Stalhrim"
+ask stalhrim
+choose 1
+do Ash.Goodbye
+pause 0.2
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "Stalhrim"
+ask stalhrim
+choose 1
+do Ash.Goodbye
+pause 0.2
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "Stalhrim weapons"
+ask stalhrim weapons
+choose 4
+expect item bm ice mace == 1
+expect item ingred_raw_stalhrim_01 == 0

@@ -172,7 +172,7 @@ Each card: read the line with `questcheck`, write `tests/sources/<line>.src`, ru
 | Q-2 | Temple, Imperial Cult, Imperial Legion | L | done 29 Dec: `guild-temple`, `guild-imperial-cult`, `guild-legion` |
 | Q-3 | What the four guilds lack: Alleius' Bounty; the Dwarves, the bowl, Trebonius' Telvanni; ring, books, goblet, Enamor; most of the 27 Threads | M | done 29 Dec: `guild-*.txt`, with 26 of the 27 Threads (`guild-morag-tong`); for the last the data has no entry |
 | Q-4 | Vampires: catching it, three clans, the cure | M | done 29 Dec: `vampires.txt`; the bite itself is given by command |
-| Q-5 | Daedric quests (done, `daedric.txt`); people of the road (done, `roadside.txt`); small quests: `towns.txt`, `vivec.txt`, `mournhold.txt`, `solstheim.txt` | L | done 29 Dec but for what the work log lists: armour made to order, the hired man Calvus, the propylon indices, a few second endings |
+| Q-5 | Daedric quests (done, `daedric.txt`); people of the road (done, `roadside.txt`); small quests: `towns.txt`, `vivec.txt`, `mournhold.txt`, `solstheim.txt` | L | done 29 Dec; then also armour made to order (`smiths`), those for hire (`hirelings`), the propylons (`propylons`) and most second endings (`other-ends-*`); the work log lists the few left |
 | Q-6 | Werewolf side of Bloodmoon, with B-010, B-056 (lane G, B); Raven Rock on Carnius' side | L | done 29 Dec: `werewolf.txt`, `raven-rock-carnius.txt`; of B-056 the looks and sounds are left |
 | Q-7 | Does waiting, not only sleeping, count as sleep to scripts? It turns a player into a vampire today. To be tried in the original by the owner | S | owner |
 

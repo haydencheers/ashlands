@@ -1,0 +1,302 @@
+# The other ways the side quests of Solstheim can go; solstheim.src has the usual ones. Expected entries are the dialogue results and scripts
+# in Bloodmoon.esm. Raven Rock's other ends follow below.
+
+case: solstheim-refusals
+cell: Solstheim, Ulfgar the Unending's Dwelling
+DRESS
+R Player->SetHealth 9000
+R Journal BM_BrodirGrove 40
+T ulfgar the unending
+D ulfgar the unending
+B
+R Journal BM_Trial 100
+V Solstheim, Thirsk | svenja snow-song | like
+A beast must be stopped
+choose 2
+J BM_MeadHall 20
+V Solstheim, Geilir the Mumbling's Dwelling | geilir the mumbling | like
+A my only friend
+choose 1
+J BM_SadSeer 20
+V Skaal Village, Lassnr's House | lassnr | like
+A old man's anguish
+choose 1
+J BM_Tymvaul 20
+V Solstheim, Kjolver's Dwelling | kjolver | like
+A dark business
+choose 2
+J BM_WomanScorned 20
+V Solstheim, Kolfinna's Dwelling | kolfinna | like
+A wergild
+choose 2
+J BM_Retribution 20
+R Journal BM_Morale 100
+Y -175147 143476 942 | severia gratius | like
+A moon sugar investigation
+A Imperial matter
+choose 2
+J BM_MoonSugar 20
+Y -159703 167754 942 | ingmar | like
+A Valbrandr draugr
+choose 1
+J BM_Ingmar 20
+R set ColonyState to 30
+V Raven Rock, Bar | athellor | like
+A some research
+A absurd notion
+A Elven ancestry
+A hire an explorer
+choose 2
+J BM_Falmer 40
+Y -14917 53136 2211 | louis beauchamp | like
+A my airship
+A crew has failed me
+choose 1
+J BM_Airship 30
+
+# The wreck found before its owner is met; the owner paid twice, for the news and for the amulet
+case: solstheim-airship-wreck-first
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+go outdoors by -189929 194916 1066
+R Player->SetHealth 9000
+do Ash.Use bk_airship_captains_journal
+wait journal BM_Airship == 5 within 5
+do Ash.TakeBook
+Y -14917 53136 2211 | louis beauchamp
+choose 8
+J BM_Airship 70
+expect gold == 500
+B
+I amulet of infectious charm
+T louis beauchamp
+choose 5
+J BM_Airship 100
+expect gold == 2000
+
+# The wolf's door: a wrong name shuts it for good, and both who hoped for the barrow hear of it; the right one opens it
+case: solstheim-wolf-door-wrong
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+R Journal BM_Airship 60
+R Journal BM_MeadHall 40
+go outdoors by -194518 209510 3032
+R Player->SetHealth 9000
+do Ash.Use bm_ic_door_pelt_wolf
+wait box == 1 within 5
+answer 0
+wait journal BM_Airship_a == 10 within 5
+Y -155027 190025 1813 | svenja_outside
+J BM_Airship_c 20
+
+case: solstheim-wolf-door-wrong-louis
+cell: Ald-ruhn, Guild of Mages
+DRESS
+R Player->SetHealth 9000
+R Journal BM_Airship 60
+R Journal BM_Airship_a 10
+Y -14917 53136 2211 | louis beauchamp
+J BM_Airship_c 10
+
+case: solstheim-wolf-door-right
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+R Journal BM_Airship 60
+go outdoors by -194518 209510 3032
+R Player->SetHealth 9000
+do Ash.Use bm_ic_door_pelt_wolf
+wait box == 1 within 5
+answer 2
+wait journal BM_Airship_a == 20 within 5
+wait box == 0 within 5
+do Ash.Use bm_ic_door_pelt_wolf
+wait cell == Solstheim, Hrothmund's Barrow within 20
+
+case: solstheim-ulfgar-refused
+cell: Solstheim, Ulfgar the Unending's Dwelling
+DRESS
+R Player->SetHealth 9000
+R Journal BM_BrodirGrove 30
+I bk_sovngarde
+F ulfgar the unending 150
+T ulfgar the unending
+choose 1
+choose 2
+J BM_BrodirGrove 50
+
+# The draugr struck by the player, and Ingmar dead beside it
+case: solstheim-ingmar-shamed
+cell: Solstheim, Valbrandr Barrow
+DRESS
+R Player->SetHealth 9000
+R Journal BM_Ingmar 30
+do Ash.Hurt draugr_valbrandr 5
+wait journal BM_Ingmar == 40 within 5
+S draugr_valbrandr
+go outdoors by -159703 167654 942
+R Player->SetHealth 9000
+# he says so and is gone to his house, in the middle of the talk
+do Ash.Talk ingmar
+wait journal BM_Ingmar == 45 within 5
+do Ash.Goodbye
+expect menu == 0
+go Skaal Village, Ingmar's House
+wait here ingmar == 1 within 5
+
+case: solstheim-ingmar-killed
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+R Journal BM_Ingmar 30
+go outdoors by -159703 167654 942
+R Player->SetHealth 9000
+R @ingmar: AiWander 0 0 0
+S ingmar
+wait journal BM_Ingmar == 35 within 5
+
+case: solstheim-svenja-killed
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+R Journal BM_Trial 100
+R Journal BM_MeadHall 60
+go outdoors by -155027 189925 1813
+R Player->SetHealth 9000
+wait here svenja_outside == 1 within 5
+K svenja_outside
+wait journal BM_MeadHall == 110 within 5
+R SetPCCrimeLevel 0
+go Solstheim, Hrothmund's Barrow
+do Ash.Use act_bm_axe_hrothmund
+wait journal BM_MeadHall == 120 within 5
+
+case: solstheim-missionary-dead
+cell: Solstheim, Thirsk
+DRESS
+R Player->SetHealth 9000
+R Journal BM_Missionary 30
+K mirisa
+wait journal BM_Missionary == 120 within 5
+R SetPCCrimeLevel 0
+V Fort Frostmoth, Imperial Cult Shrine | jeleen
+J BM_Missionary 130
+expect gold == 100
+
+case: solstheim-sweetshare-killed
+cell: Solstheim, Uncle Sweetshare's Workshop
+DRESS
+R Player->SetHealth 9000
+R Journal BM_Morale 100
+R Journal BM_MoonSugar 40
+T uncle sweetshare
+A Uncle Sweetshare
+choose 1
+B
+wait fighting uncle sweetshare == 1 within 10
+K uncle sweetshare
+wait journal BM_MoonSugar == 80 within 5
+do Ash.Open uncle sweetshare
+do Ash.Take fur_colovian_helm_white
+do Ash.Inventory
+R SetPCCrimeLevel 0
+Y -175147 143476 942 | severia gratius
+J BM_MoonSugar 100
+
+case: solstheim-seer-dead-curse-stays
+cell: Solstheim, Geilir the Mumbling's Dwelling
+DRESS
+R Player->SetHealth 9000
+R Journal BM_CursedCaptain 30
+K geilir the mumbling
+R SetPCCrimeLevel 0
+Y -217829 187222 936 | thormoor gray-wave
+J BM_CursedCaptain_a 10
+
+case: solstheim-seer-after-the-hunt
+cell: Solstheim, Geilir the Mumbling's Dwelling
+DRESS
+R Journal BM_WildHunt 100
+R Journal BM_SadSeer 40
+T geilir the mumbling
+D geilir the mumbling
+A tell your future
+J BM_SadSeer 110
+
+# Tymvaul fights for his mantle; the father is told the truth, or a lie
+case: solstheim-tymvaul-dead-and-a-lie
+cell: Solstheim, Rimhull
+DRESS
+R Player->SetHealth 9000
+R Journal BM_Tymvaul 30
+F tymvaul 150
+T tymvaul
+A Mantle of Woe
+choose 1
+B
+wait fighting tymvaul == 1 within 10
+K tymvaul
+wait journal BM_Tymvaul == 60 within 5
+R SetPCCrimeLevel 0
+V Skaal Village, Lassnr's House | lassnr | like
+A old man's anguish
+choose 5
+J BM_Tymvaul 100
+expect item ingred_snowbear_pelt_unique == 2
+
+case: solstheim-tymvaul-dead-and-the-truth
+cell: Skaal Village, Lassnr's House
+DRESS
+R Player->SetHealth 9000
+R Journal BM_Tymvaul 60
+T lassnr
+A old man's anguish
+choose 4
+B
+wait fighting lassnr == 1 within 10
+K lassnr
+wait journal BM_Tymvaul == 110 within 5
+R SetPCCrimeLevel 0
+
+case: solstheim-woman-scorned-brandr-too
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+R Journal BM_WomanScorned 30
+go outdoors by -166429 200978 144
+R Player->SetHealth 9000
+K brandr
+wait journal BM_WomanScorned == 45 within 5
+K erna the quiet
+wait journal BM_WomanScorned == 50 within 5
+R SetPCCrimeLevel 0
+
+# Pinetear by force and by stealth
+case: solstheim-pinetear-by-force
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+R Journal BM_Retribution 30
+go outdoors by -181487 190863 1063
+R Player->SetHealth 9000
+K sigvatr the strong
+wait journal BM_Retribution == 60 within 5
+do Ash.Open sigvatr the strong
+do Ash.Take ingred_emerald_pinetear
+do Ash.Inventory
+R SetPCCrimeLevel 0
+V Solstheim, Kolfinna's Dwelling | kolfinna
+A wergild
+J BM_Retribution 100
+
+case: solstheim-pinetear-by-stealth
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+R Journal BM_Retribution 30
+go outdoors by -181487 190863 1063
+R Player->SetHealth 9000
+I ingred_emerald_pinetear
+wait journal BM_Retribution == 70 within 5

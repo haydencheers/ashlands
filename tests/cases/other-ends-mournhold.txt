@@ -1,0 +1,1464 @@
+# The other ways the small quests of Mournhold can go: refusals, failures, lies and dead people. mournhold.src has the usual way of each.
+# Expected entries are the dialogue results and scripts in Tribunal.esm.
+
+case: mournhold-refusals
+cell: Mournhold, The Winged Guar
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Talk hession
+wait speaker == hession within 5
+run AddTopic "some work"
+ask some work
+choose 2
+expect journal MS_Bouncer == 200
+do Ash.Goodbye
+go Mournhold, Godsreach
+do Ash.Talk thrud
+wait speaker == thrud within 5
+run AddTopic "Dilborn"
+ask dilborn
+choose 2
+expect journal MS_BarbarianBook == 100
+do Ash.Goodbye
+do Ash.Talk high_pockets
+wait speaker == high_pockets within 5
+run AddTopic "clay-brained Nord"
+ask clay-brained nord
+run AddTopic "had my revenge"
+ask had my revenge
+choose 2
+expect journal MS_HolyElf == 110
+do Ash.Goodbye
+go Mournhold, Andoren Manor
+do Ash.Talk deldrise andoren
+wait speaker == deldrise andoren within 5
+run AddTopic "see my husband"
+ask see my husband
+choose 2
+expect journal MS_Adulterer == 100
+do Ash.Goodbye
+go Mournhold, Geon Auline's House
+do Ash.Talk geon auline
+wait speaker == geon auline within 5
+run AddTopic "collector"
+ask collector
+run AddTopic "Droth Dagger"
+ask droth dagger
+choose 2
+expect journal MS_EstateSale == 90
+do Ash.Goodbye
+go Mournhold, Great Bazaar
+do Ash.Talk meryn othralas
+wait speaker == meryn othralas within 5
+run AddTopic "looks like Tarvus"
+ask looks like tarvus
+choose 2
+expect journal MS_Performers == 100
+do Ash.Goodbye
+do Ash.Talk marena gilnith
+wait speaker == marena gilnith within 5
+run @marena gilnith: SetDisposition 100
+run AddTopic "busy"
+ask busy
+run AddTopic "Meet someone new"
+ask meet someone new
+choose 1
+choose 4
+expect journal MS_MatchMaker == 200
+do Ash.Goodbye
+go Mournhold, Vacant Manor
+do Ash.Talk dovor oren
+wait speaker == dovor oren within 5
+run @dovor oren: SetDisposition 100
+run AddTopic "business"
+ask business
+run AddTopic "assist"
+ask assist
+run AddTopic "Soscean"
+ask soscean
+choose 2
+expect journal MS_Warlords == 200
+do Ash.Goodbye
+go Mournhold, Craftsmen's Hall
+do Ash.Talk detritus caria
+wait speaker == detritus caria within 5
+run AddTopic "my collection"
+ask my collection
+choose 2
+expect journal MS_ClutterCollector == 100
+do Ash.Goodbye
+go Mournhold, Ignatius Flaccus' House
+do Ash.Talk ignatius_flaccus
+wait speaker == ignatius_flaccus within 5
+run AddTopic "repair my bots"
+ask repair my bots
+choose 2
+expect journal MS_BattleBots1 == 100
+do Ash.Goodbye
+go Old Mournhold: Bazaar Sewers
+do Ash.Talk narisa adus
+wait speaker == narisa adus within 5
+run AddTopic "Black Dart Gang"
+ask black dart gang
+choose 2
+expect journal MS_BlackDart == 15
+
+case: mournhold-bouncer-knocks-out
+cell: Mournhold, The Winged Guar
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Talk hession
+wait speaker == hession within 5
+run AddTopic "some work"
+ask some work
+choose 1
+# one of the guests has seen how he plays; whoever has not been to Solstheim hears only of that
+run Journal BM_Rumors 100
+do Ash.Goodbye
+do Ash.Talk ra'tesh
+wait speaker == ra'tesh within 5
+run @ra'tesh: SetDisposition 100
+run AddTopic "latest rumors"
+ask latest rumors
+expect local galms seles known == 1
+do Ash.Goodbye
+do Ash.Talk galms seles
+wait speaker == galms seles within 5
+run @galms seles: SetDisposition 100
+run AddTopic "game of shells"
+ask game of shells
+choose 1
+expect journal MS_Bouncer_Galms == 50
+expect local hession hessknown == 1
+do Ash.Goodbye
+do Ash.Talk denegor
+wait speaker == denegor within 5
+run AddTopic "causing problems"
+ask causing problems
+choose 2
+do Ash.Goodbye
+wait fighting denegor == 1 within 5
+# tired out, and then blows of a trained fist
+run Player->SetHandToHand 100
+run Player->SetStrength 100
+run @denegor: SetFatigue 1
+do Ash.Face denegor 90
+until journal MS_Bouncer == 30 do face denegor then Ash.Attack 0.6 every 1.5 within 30
+go Mournhold, Godsreach
+go Mournhold, The Winged Guar
+do Ash.Talk hession
+wait speaker == hession within 5
+run AddTopic "all the problems out there"
+ask all the problems out there
+choose 1
+expect journal MS_Bouncer == 120
+expect gold == 1000
+
+case: mournhold-bouncer-kills
+cell: Mournhold, The Winged Guar
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Talk hession
+wait speaker == hession within 5
+run AddTopic "some work"
+ask some work
+choose 1
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @denegor: SetHealth 0
+wait dead denegor == 1 within 5
+wait journal MS_Bouncer == 40 within 5
+run SetPCCrimeLevel 0
+do Ash.Talk hession
+wait speaker == hession within 5
+run AddTopic "all the problems out there"
+ask all the problems out there
+choose 1
+expect journal MS_Bouncer == 130
+expect gold == 100
+
+case: mournhold-dilborn-alone
+cell: Old Mournhold: Residential Sewers
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Slay drathas nerus
+pause 1
+do Ash.Slay melur savil
+pause 1
+do Ash.Slay alam merys
+pause 1
+wait journal MS_BarbarianBook_B == 1 within 5
+do Ash.Talk dilborn
+wait speaker == dilborn within 5
+expect journal MS_BarbarianBook_B == 100
+
+case: mournhold-thrud-falls
+cell: Mournhold, Godsreach
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Face thrud 150
+do Ash.Talk thrud
+wait speaker == thrud within 5
+run AddTopic "Dilborn"
+ask dilborn
+choose 1
+do Ash.Goodbye
+go Old Mournhold: Residential Sewers
+run Player->SetHealth 9000
+wait here thrud == 1 within 10
+do Ash.Slay thrud
+pause 1
+do Ash.Slay drathas nerus
+pause 1
+do Ash.Slay melur savil
+pause 1
+do Ash.Slay alam merys
+pause 1
+wait journal MS_BarbarianBook == 140 within 5
+
+case: mournhold-dilborn-falls
+cell: Mournhold, Godsreach
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Face thrud 150
+do Ash.Talk thrud
+wait speaker == thrud within 5
+run AddTopic "Dilborn"
+ask dilborn
+choose 1
+do Ash.Goodbye
+go Old Mournhold: Residential Sewers
+run Player->SetHealth 9000
+wait here thrud == 1 within 10
+do Ash.Slay dilborn
+pause 1
+do Ash.Slay drathas nerus
+pause 1
+do Ash.Slay melur savil
+pause 1
+do Ash.Slay alam merys
+pause 1
+wait journal MS_BarbarianBook == 150 within 5
+
+case: mournhold-both-fall
+cell: Mournhold, Godsreach
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Face thrud 150
+do Ash.Talk thrud
+wait speaker == thrud within 5
+run AddTopic "Dilborn"
+ask dilborn
+choose 1
+do Ash.Goodbye
+go Old Mournhold: Residential Sewers
+run Player->SetHealth 9000
+wait here thrud == 1 within 10
+do Ash.Slay dilborn
+pause 1
+do Ash.Slay thrud
+pause 1
+do Ash.Slay drathas nerus
+pause 1
+do Ash.Slay melur savil
+pause 1
+do Ash.Slay alam merys
+pause 1
+wait journal MS_BarbarianBookC == 1 within 5
+
+case: mournhold-husband-catches-the-spy
+cell: Mournhold, Andoren Manor
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Talk deldrise andoren
+wait speaker == deldrise andoren within 5
+run AddTopic "see my husband"
+ask see my husband
+choose 1
+do Ash.Goodbye
+go Mournhold, Godsreach
+run Player->SetHealth 9000
+until journal MS_Adulterer == 20 do Ash.Face taren andoren 1000 every 1 within 20
+# too near for too long
+until speaker == taren andoren do Ash.Face taren andoren 300 every 1 within 20
+expect journal MS_Adulterer == 110
+do Ash.Goodbye
+go Mournhold, Andoren Manor
+do Ash.Talk deldrise andoren
+wait speaker == deldrise andoren within 5
+run AddTopic "see my husband"
+ask see my husband
+expect journal MS_Adulterer == 170
+
+case: mournhold-husband-killed
+cell: Mournhold, Andoren Manor
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Talk deldrise andoren
+wait speaker == deldrise andoren within 5
+run AddTopic "see my husband"
+ask see my husband
+choose 1
+do Ash.Goodbye
+go Mournhold, Godsreach
+run Player->SetHealth 9000
+wait here taren andoren == 1 within 5
+run Player->SetHealth 9000
+run @taren andoren: SetHealth 0
+wait dead taren andoren == 1 within 5
+wait journal MS_Adulterer == 120 within 5
+run SetPCCrimeLevel 0
+go Mournhold, Andoren Manor
+do Ash.Talk deldrise andoren
+wait speaker == deldrise andoren within 5
+expect journal MS_Adulterer == 160
+
+case: mournhold-the-other-woman-killed
+cell: Mournhold, Andoren Manor
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Talk deldrise andoren
+wait speaker == deldrise andoren within 5
+run AddTopic "see my husband"
+ask see my husband
+choose 1
+do Ash.Goodbye
+go Mournhold, Godsreach
+run Player->SetHealth 9000
+until journal MS_Adulterer == 20 do Ash.Face taren andoren 1000 every 1 within 20
+until journal MS_Adulterer == 30 do Ash.Face taren andoren 1100 every 1 within 120
+run Player->SetHealth 9000
+run @velyna seran: SetHealth 0
+wait dead velyna seran == 1 within 5
+wait journal MS_Adulterer == 130 within 5
+run SetPCCrimeLevel 0
+go Mournhold, Andoren Manor
+do Ash.Talk deldrise andoren
+wait speaker == deldrise andoren within 5
+expect journal MS_Adulterer == 180
+expect gold == 1000
+
+case: mournhold-estate-sale-liar-caught
+cell: Mournhold, Thendas Manor
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal MS_EstateSale 20
+do Ash.Talk arnsa thendas
+wait speaker == arnsa thendas within 5
+run AddTopic "know my husband"
+ask know my husband
+choose 2
+expect journal MS_EstateSale == 25
+do Ash.Goodbye
+# she speaks no more of it; the dagger can be stolen
+run @com_chest_02_thendas1: Unlock
+do Ash.Open com_chest_02_thendas1
+do Ash.Take silver dagger_droth_unique
+do Ash.Inventory
+wait journal MS_EstateSale == 30 within 5
+run SetPCCrimeLevel 0
+go Mournhold, Geon Auline's House
+do Ash.Talk geon auline
+wait speaker == geon auline within 5
+run AddTopic "Droth Dagger"
+ask droth dagger
+choose 3
+expect journal MS_EstateSale == 70
+
+case: mournhold-estate-sale-sold-elsewhere
+cell: Mournhold, Geon Auline's House
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal MS_EstateSale 40
+run set Droth_var to 1
+do Ash.Talk geon auline
+wait speaker == geon auline within 5
+run AddTopic "Droth Dagger"
+ask droth dagger
+choose 5
+expect journal MS_EstateSale == 60
+
+case: mournhold-estate-sale-geon-killed
+cell: Mournhold, Geon Auline's House
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal MS_EstateSale 20
+run Player->SetHealth 9000
+run @geon auline: SetHealth 0
+wait dead geon auline == 1 within 5
+wait journal MS_EstateSale == 100 within 5
+run SetPCCrimeLevel 0
+
+case: mournhold-wood-elf-and-the-sermons
+cell: Mournhold, Godsreach
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->AddItem "bk_SaryonisSermons" 1
+do Ash.Talk high_pockets
+wait speaker == high_pockets within 5
+run AddTopic "clay-brained Nord"
+ask clay-brained nord
+run AddTopic "Saryoni's Sermons"
+ask saryoni's sermons
+choose 1
+expect journal MS_HolyElf == 30
+expect item bk_saryonissermons == 0
+do Ash.Goodbye
+go Mournhold, The Winged Guar
+pause 1
+go Mournhold, Godsreach
+pause 1
+do Ash.Talk high_pockets
+wait speaker == high_pockets within 5
+choose 1
+expect journal MS_HolyElf == 100
+expect item bk_saryonissermons == 1
+expect item ring of icegrip == 1
+
+case: mournhold-wood-elf-talked-down
+cell: Mournhold, Godsreach
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Face high_pockets 150
+do Ash.Talk high_pockets
+wait speaker == high_pockets within 5
+run AddTopic "clay-brained Nord"
+ask clay-brained nord
+run AddTopic "had my revenge"
+ask had my revenge
+choose 1
+do Ash.Goodbye
+go Mournhold, The Winged Guar
+wait here high_pockets == 1 within 10
+do Ash.Talk holmar
+wait speaker == holmar within 5
+run @holmar: SetDisposition 100
+run AddTopic "back for another round"
+ask back for another round
+choose 1
+expect journal MS_HolyElf == 150
+do Ash.Goodbye
+do Ash.Talk high_pockets
+wait speaker == high_pockets within 5
+expect journal MS_HolyElf == 200
+expect gold == 250
+
+case: mournhold-wood-elf-knocks-out
+cell: Mournhold, Godsreach
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Face high_pockets 150
+do Ash.Talk high_pockets
+wait speaker == high_pockets within 5
+run AddTopic "clay-brained Nord"
+ask clay-brained nord
+run AddTopic "had my revenge"
+ask had my revenge
+choose 1
+do Ash.Goodbye
+go Mournhold, The Winged Guar
+run Player->SetHealth 9000
+wait here high_pockets == 1 within 10
+do Ash.Talk holmar
+wait speaker == holmar within 5
+run AddTopic "back for another round"
+ask back for another round
+choose 2
+do Ash.Goodbye
+wait fighting holmar == 1 within 5
+run @holmar: SetFatigue -5
+wait journal MS_HolyElf == 160 within 5
+do Ash.Talk high_pockets
+wait speaker == high_pockets within 5
+expect journal MS_HolyElf == 200
+
+case: mournhold-wood-elf-kills
+cell: Mournhold, Godsreach
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Face high_pockets 150
+do Ash.Talk high_pockets
+wait speaker == high_pockets within 5
+run AddTopic "clay-brained Nord"
+ask clay-brained nord
+run AddTopic "had my revenge"
+ask had my revenge
+choose 1
+do Ash.Goodbye
+go Mournhold, The Winged Guar
+run Player->SetHealth 9000
+wait here high_pockets == 1 within 10
+run Player->SetHealth 9000
+run @holmar: SetHealth 0
+wait dead holmar == 1 within 5
+wait journal MS_HolyElf == 140 within 5
+run SetPCCrimeLevel 0
+do Ash.Talk high_pockets
+wait speaker == high_pockets within 5
+expect journal MS_HolyElf == 200
+
+case: mournhold-wood-elf-both-dead
+cell: Mournhold, Godsreach
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Face high_pockets 150
+do Ash.Talk high_pockets
+wait speaker == high_pockets within 5
+run AddTopic "clay-brained Nord"
+ask clay-brained nord
+run AddTopic "had my revenge"
+ask had my revenge
+choose 1
+do Ash.Goodbye
+go Mournhold, The Winged Guar
+run Player->SetHealth 9000
+wait here high_pockets == 1 within 10
+run Player->SetHealth 9000
+run @high_pockets: SetHealth 0
+wait dead high_pockets == 1 within 5
+pause 0.5
+run Player->SetHealth 9000
+run @holmar: SetHealth 0
+wait dead holmar == 1 within 5
+wait journal MS_HolyElf == 120 within 5
+run SetPCCrimeLevel 0
+
+# He takes and takes; struck, he is gone, and comes back luckier
+case: mournhold-the-natural-given-and-struck
+cell: Mournhold, Temple Courtyard
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 90000
+run Player->AddItem "gold_001" 11150
+do Ash.Talk gaenor
+wait speaker == gaenor within 5
+run AddTopic "Favor"
+ask favor
+choose 1
+choose 3
+choose 5
+choose 9
+choose 13
+expect journal MS_Natural == 10
+expect gold == 0
+do Ash.Goodbye
+do Ash.Hurt gaenor 1
+wait journal MS_Natural >= 15 within 5
+do Ash.Goodbye
+wait journal MS_Natural == 20 within 10
+run SetPCCrimeLevel 0
+go Mournhold, Great Bazaar
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+wait journal MS_Natural == 25 within 10
+
+case: mournhold-star-late-and-gone
+pace: real
+cell: Mournhold, Great Bazaar
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Talk meryn othralas
+wait speaker == meryn othralas within 5
+run AddTopic "looks like Tarvus"
+ask looks like tarvus
+choose 1
+do Ash.Goodbye
+run set "meryn othralas".timer to 119
+wait journal MS_Performers == 20 within 5
+do Ash.Talk meryn othralas
+wait speaker == meryn othralas within 5
+expect journal MS_Performers == 30
+do Ash.Goodbye
+expect local meryn othralas misscounter == 1
+# never on the stage: a quarter of a minute, and it is over
+place -3328 273 90
+wait journal MS_Performers == 150 within 30
+
+case: mournhold-no-leading-lady
+cell: Mournhold, Great Bazaar
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @gureryne selvilo: SetHealth 0
+wait dead gureryne selvilo == 1 within 5
+run SetPCCrimeLevel 0
+do Ash.Talk meryn othralas
+wait speaker == meryn othralas within 5
+expect journal MS_Performers == 160
+
+case: mournhold-scroll-sales-ahnia-dead-first
+cell: Mournhold, Pawnbroker
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal MS_ScrollSales 20
+do Ash.Talk ten-tongues_weerhat
+wait speaker == ten-tongues_weerhat within 5
+run @ten-tongues_weerhat: SetDisposition 100
+run AddTopic "Ahnia"
+ask ahnia
+expect journal MS_ScrollSales == 30
+do Ash.Goodbye
+go Old Mournhold: Bazaar Sewers
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @ahnia: SetHealth 0
+wait dead ahnia == 1 within 5
+wait journal MS_ScrollSales == 40 within 5
+do Ash.Use bk_ahnia
+wait journal MS_ScrollSales == 50 within 5
+do Ash.TakeBook
+run SetPCCrimeLevel 0
+go Mournhold, Pawnbroker
+do Ash.Talk ten-tongues_weerhat
+wait speaker == ten-tongues_weerhat within 5
+run @ten-tongues_weerhat: SetDisposition 100
+run AddTopic "Ahnia"
+ask ahnia
+expect journal MS_ScrollSales == 60
+
+case: mournhold-warlords-oren-killed
+cell: Mournhold, Vacant Manor
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal MS_Warlords 30
+run Player->SetHealth 9000
+run @dovor oren: SetHealth 0
+wait dead dovor oren == 1 within 5
+wait journal MS_Warlords == 210 within 5
+run SetPCCrimeLevel 0
+
+case: mournhold-enough-clutter
+cell: Mournhold, Craftsmen's Hall
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal MS_ClutterCollector 10
+do Ash.Talk detritus caria
+wait speaker == detritus caria within 5
+run AddTopic "my collection"
+ask my collection
+choose 6
+expect journal MS_ClutterCollector == 90
+
+case: mournhold-enough-clutter-twice
+cell: Mournhold, Craftsmen's Hall
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal MS_ClutterCollector 30
+do Ash.Talk detritus caria
+wait speaker == detritus caria within 5
+run AddTopic "my collection"
+ask my collection
+choose 10
+expect journal MS_ClutterCollector == 80
+
+case: mournhold-warbots-no-bet
+cell: Mournhold, Ignatius Flaccus' House
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal MS_BattleBots1 20
+run set ignatius_flaccus.BotFix to 1
+do Ash.Talk ignatius_flaccus
+wait speaker == ignatius_flaccus within 5
+run AddTopic "friendly wager"
+ask friendly wager
+choose 2
+expect journal MS_BattleBots1 == 90
+
+case: mournhold-warbots-no-money
+cell: Mournhold, Ignatius Flaccus' House
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal MS_BattleBots1 20
+run set ignatius_flaccus.BotFix to 1
+do Ash.Talk ignatius_flaccus
+wait speaker == ignatius_flaccus within 5
+run AddTopic "friendly wager"
+ask friendly wager
+choose 1
+choose 4
+choose 7
+expect journal MS_BattleBots1 == 60
+
+# What Narisa makes of the player goes by level; a ghost struck down is not forgiven
+case: mournhold-black-dart-by-level
+cell: Old Mournhold: Bazaar Sewers
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Player->SetLevel 20
+do Ash.Talk narisa adus
+wait speaker == narisa adus within 5
+run AddTopic "Black Dart Gang"
+ask black dart gang
+choose 1
+expect journal MS_BlackDart == 5
+do Ash.Goodbye
+go Old Mournhold: Temple Sewers
+run Player->SetHealth 9000
+wait here ancestor_ghost_variner == 1 within 5
+do Ash.Slay ancestor_ghost_variner
+pause 1
+wait journal MS_BlackDart_B == 1 within 5
+go Old Mournhold: Bazaar Sewers
+do Ash.Talk narisa adus
+wait speaker == narisa adus within 5
+# she says so and goodbye
+do Ash.Goodbye
+
+case: mournhold-black-dart-veteran
+cell: Old Mournhold: Bazaar Sewers
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetLevel 40
+do Ash.Talk narisa adus
+wait speaker == narisa adus within 5
+run AddTopic "Black Dart Gang"
+ask black dart gang
+choose 1
+expect journal MS_BlackDart == 10
+
+# The other two men, with the best advice for each
+case: mournhold-matchmaker-sunel
+cell: Mournhold, Great Bazaar
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal MS_MatchMaker 50
+go Mournhold, Trader
+do Ash.Talk sunel hlas
+wait speaker == sunel hlas within 5
+run @sunel hlas: SetDisposition 100
+run AddTopic "foolishness"
+ask foolishness
+run AddTopic "women"
+ask women
+choose 7
+do Ash.Goodbye
+go Mournhold, Great Bazaar
+do Ash.Talk marena gilnith
+wait speaker == marena gilnith within 5
+run @marena gilnith: SetDisposition 100
+run AddTopic "Meet someone new"
+ask meet someone new
+choose 7
+choose 10
+expect journal MS_MatchMaker == 70
+do Ash.Goodbye
+go Mournhold, Trader
+do Ash.Talk sunel hlas
+wait speaker == sunel hlas within 5
+run @sunel hlas: SetDisposition 100
+run AddTopic "Marena Gilnith"
+ask marena gilnith
+expect journal MS_MatchMaker == 100
+run AddTopic "Marena Gilnith"
+ask marena gilnith
+choose 1
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+wait journal MS_MatchMaker == 118 within 5
+# 7 or 8, by chance
+let g = global matchmakesunel
+expect global matchmakesunel >= 7
+go Mournhold, Great Bazaar
+do Ash.Talk marena gilnith
+wait speaker == marena gilnith within 5
+run AddTopic "Sunel Hlas"
+ask sunel hlas
+calc j = 120 + 30 * ($g - 7)
+expect journal MS_MatchMaker == $j
+
+case: mournhold-matchmaker-fons
+cell: Mournhold, Great Bazaar
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal MS_MatchMaker 50
+do Ash.Talk fons beren
+wait speaker == fons beren within 5
+run @fons beren: SetDisposition 100
+run AddTopic "women"
+ask women
+choose 1
+expect global matchmakefons == 2
+do Ash.Goodbye
+do Ash.Talk marena gilnith
+wait speaker == marena gilnith within 5
+run @marena gilnith: SetDisposition 100
+run AddTopic "Meet someone new"
+ask meet someone new
+choose 7
+choose 9
+expect journal MS_MatchMaker == 60
+do Ash.Goodbye
+do Ash.Talk fons beren
+wait speaker == fons beren within 5
+run AddTopic "Marena Gilnith"
+ask marena gilnith
+expect journal MS_MatchMaker == 90
+run AddTopic "Marena Gilnith"
+ask marena gilnith
+choose 3
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+wait journal MS_MatchMaker == 118 within 5
+let g = global matchmakefons
+expect global matchmakefons >= 7
+do Ash.Talk marena gilnith
+wait speaker == marena gilnith within 5
+run AddTopic "Fons Beren"
+ask fons beren
+calc j = 120 + 30 * ($g - 7)
+expect journal MS_MatchMaker == $j
+
+case: mournhold-plague-geon-dead
+cell: Mournhold, Geon Auline's House
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal MS_CrimsonPlague 20
+run Player->SetHealth 9000
+run @geon auline: SetHealth 0
+wait dead geon auline == 1 within 5
+run SetPCCrimeLevel 0
+go Mournhold Temple: Hall of Ministry
+do Ash.Talk nerile andaren
+wait speaker == nerile andaren within 5
+run @nerile andaren: SetDisposition 100
+run AddTopic "Geon Auline"
+ask geon auline
+expect journal MS_CrimsonPlague == 49
+
+case: mournhold-plague-athelyn-dead
+cell: Mournhold, Temple Courtyard
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal MS_CrimsonPlague 50
+wait here athelyn malas == 1 within 5
+run Player->SetHealth 9000
+run @athelyn malas: SetHealth 0
+wait dead athelyn malas == 1 within 5
+run SetPCCrimeLevel 0
+go Mournhold Temple: Hall of Ministry
+do Ash.Talk nerile andaren
+wait speaker == nerile andaren within 5
+run @nerile andaren: SetDisposition 100
+run AddTopic "Cure Disease potion"
+ask cure disease potion
+expect journal MS_CrimsonPlague == 69
+
+# (Entry 200, for her own death, stands in a script that nobody in the data carries.)
+
+# Paid, and the captain's pay after it; and fought, with his three helpers
+case: mournhold-journalist-paid
+cell: Mournhold, Secret Office
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Player->AddItem "gold_001" 3000
+run Journal TR09_Journalist 30
+do Ash.Talk trels varis
+wait speaker == trels varis within 5
+choose 1
+choose 7
+expect journal TR09_Journalist == 60
+expect gold == 0
+run Journal TR_DBHunt 100
+run Journal TR08_Hlaalu 100
+do Ash.Goodbye
+go Mournhold, Royal Palace Throne Room
+do Ash.Talk tienius delitian
+wait speaker == tienius delitian within 5
+run @tienius delitian: SetDisposition 100
+run AddTopic "anonymous writer"
+ask anonymous writer
+choose 5
+expect journal TR09_Journalist >= 100
+expect gold >= 3000
+
+case: mournhold-journalist-fought
+cell: Mournhold, Secret Office
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal TR09_Journalist 30
+do Ash.Talk trels varis
+wait speaker == trels varis within 5
+choose 1
+choose 5
+expect journal TR09_Journalist == 40
+do Ash.Goodbye
+wait fighting trels varis == 1 within 5
+wait fighting veros nerethi == 1 within 5
+run Player->SetHealth 9000
+run @trels varis: SetHealth 0
+wait dead trels varis == 1 within 5
+wait journal TR09_Journalist == 80 within 5
+do Ash.Slay veros nerethi
+pause 1
+do Ash.Slay feranos hlando
+pause 1
+do Ash.Slay sendel tedas
+pause 1
+run SetPCCrimeLevel 0
+run Journal TR_DBHunt 100
+run Journal TR08_Hlaalu 100
+go Mournhold, Royal Palace Throne Room
+do Ash.Talk tienius delitian
+wait speaker == tienius delitian within 5
+run @tienius delitian: SetDisposition 100
+run AddTopic "anonymous writer"
+ask anonymous writer
+expect journal TR09_Journalist == 130
+expect gold == 5000
+
+case: mournhold-journalist-dead-too-soon
+cell: Mournhold, Secret Office
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @trels varis: SetHealth 0
+wait dead trels varis == 1 within 5
+wait journal TR09_Journalist == 90 within 5
+do Ash.Slay veros nerethi
+pause 1
+do Ash.Slay feranos hlando
+pause 1
+do Ash.Slay sendel tedas
+pause 1
+run SetPCCrimeLevel 0
+go Mournhold, Pawnbroker
+do Ash.Talk ten-tongues_weerhat
+wait speaker == ten-tongues_weerhat within 5
+run @ten-tongues_weerhat: SetDisposition 100
+run AddTopic "anonymous writer"
+ask anonymous writer
+expect journal TR09_Journalist == 95
+
+case: mournhold-loyal-guard
+cell: Mournhold, Royal Palace Throne Room
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal TR07_Guard 1
+do Ash.Talk ivulen irano
+wait speaker == ivulen irano within 5
+run @ivulen irano: SetDisposition 100
+run AddTopic "join the Royal Guards"
+ask join the royal guards
+choose 2
+expect journal TR07_Guard == 5
+
+case: mournhold-salas-valor-spoken-to
+cell: Mournhold, Godsreach
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk salas valor
+wait speaker == salas valor within 5
+run AddTopic "splendid armor"
+ask splendid armor
+choose 3
+expect journal TR_MissingHand_01 == 10
+
+case: mournhold-salas-valor-left-alone
+cell: Mournhold, Godsreach
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk salas valor
+wait speaker == salas valor within 5
+run AddTopic "splendid armor"
+ask splendid armor
+choose 1
+expect journal TR_MissingHand_01 == 1
+
+case: mournhold-pets-of-the-other-kinds
+cell: Mournhold, Great Bazaar
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Player->AddItem "gold_001" 45
+do Ash.Face rerlas mon 150
+do Ash.Talk rerlas mon
+wait speaker == rerlas mon within 5
+run AddTopic "selling off"
+ask selling off
+choose 1
+expect journal MS_BadPets == 100
+do Ash.Goodbye
+wait here scrib_rerlas == 1 within 5
+do Ash.Face rerlas mon 150
+do Ash.Talk rerlas mon
+wait speaker == rerlas mon within 5
+run AddTopic "selling off"
+ask selling off
+choose 2
+do Ash.Goodbye
+expect gold == 0
+wait here rat_rerlas == 1 within 5
+
+# The three on the writs, warned (w) or killed (k): the captain's answer and his pay
+
+case: mournhold-writs-kkk
+cell: Mournhold, Royal Palace Throne Room
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal TR_DBHunt 100
+run Journal TR05_People 110
+run Journal TR06_Temple 100
+run Journal TR07_Guard 100
+run Journal TR08_Hlaalu 70
+go Mournhold, Bookseller
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @bedal alen: SetHealth 0
+wait dead bedal alen == 1 within 5
+wait journal TR08_Hlaalu_alen_A >= 1 within 5
+run SetPCCrimeLevel 0
+go Mournhold, Temple Courtyard
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @forven berano: SetHealth 0
+wait dead forven berano == 1 within 5
+wait journal TR08_Hlaalu_berano_A >= 1 within 5
+run SetPCCrimeLevel 0
+go Old Mournhold: West Sewers
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @hloggar the bloody: SetHealth 0
+wait dead hloggar the bloody == 1 within 5
+wait journal TR08_Hlaalu_hloggar_A >= 1 within 5
+run SetPCCrimeLevel 0
+go Mournhold, Royal Palace Throne Room
+do Ash.Talk tienius delitian
+wait speaker == tienius delitian within 5
+run @tienius delitian: SetDisposition 100
+run AddTopic "evidence of conspiracy"
+ask evidence of conspiracy
+expect journal TR08_Hlaalu == 170
+expect gold == 3000
+
+case: mournhold-writs-kkw
+cell: Mournhold, Royal Palace Throne Room
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal TR_DBHunt 100
+run Journal TR05_People 110
+run Journal TR06_Temple 100
+run Journal TR07_Guard 100
+run Journal TR08_Hlaalu 70
+go Mournhold, Bookseller
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @bedal alen: SetHealth 0
+wait dead bedal alen == 1 within 5
+wait journal TR08_Hlaalu_alen_A >= 1 within 5
+run SetPCCrimeLevel 0
+go Mournhold, Temple Courtyard
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @forven berano: SetHealth 0
+wait dead forven berano == 1 within 5
+wait journal TR08_Hlaalu_berano_A >= 1 within 5
+run SetPCCrimeLevel 0
+go Old Mournhold: West Sewers
+do Ash.Talk hloggar the bloody
+wait speaker == hloggar the bloody within 5
+run AddTopic "evidence of conspiracy"
+ask evidence of conspiracy
+choose 2
+expect journal TR08_Hlaalu_hloggar == 1
+do Ash.Goodbye
+wait here hloggar the bloody == 0 within 3
+go Mournhold, Royal Palace Throne Room
+do Ash.Talk tienius delitian
+wait speaker == tienius delitian within 5
+run @tienius delitian: SetDisposition 100
+run AddTopic "evidence of conspiracy"
+ask evidence of conspiracy
+expect journal TR08_Hlaalu == 150
+expect gold == 2000
+
+case: mournhold-writs-kwk
+cell: Mournhold, Royal Palace Throne Room
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal TR_DBHunt 100
+run Journal TR05_People 110
+run Journal TR06_Temple 100
+run Journal TR07_Guard 100
+run Journal TR08_Hlaalu 70
+go Mournhold, Bookseller
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @bedal alen: SetHealth 0
+wait dead bedal alen == 1 within 5
+wait journal TR08_Hlaalu_alen_A >= 1 within 5
+run SetPCCrimeLevel 0
+go Mournhold, Temple Courtyard
+do Ash.Talk forven berano
+wait speaker == forven berano within 5
+run AddTopic "evidence of conspiracy"
+ask evidence of conspiracy
+choose 2
+expect journal TR08_Hlaalu_berano == 1
+do Ash.Goodbye
+wait here forven berano == 0 within 3
+go Old Mournhold: West Sewers
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @hloggar the bloody: SetHealth 0
+wait dead hloggar the bloody == 1 within 5
+wait journal TR08_Hlaalu_hloggar_A >= 1 within 5
+run SetPCCrimeLevel 0
+go Mournhold, Royal Palace Throne Room
+do Ash.Talk tienius delitian
+wait speaker == tienius delitian within 5
+run @tienius delitian: SetDisposition 100
+run AddTopic "evidence of conspiracy"
+ask evidence of conspiracy
+expect journal TR08_Hlaalu == 160
+expect gold == 2000
+
+case: mournhold-writs-kww
+cell: Mournhold, Royal Palace Throne Room
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal TR_DBHunt 100
+run Journal TR05_People 110
+run Journal TR06_Temple 100
+run Journal TR07_Guard 100
+run Journal TR08_Hlaalu 70
+go Mournhold, Bookseller
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @bedal alen: SetHealth 0
+wait dead bedal alen == 1 within 5
+wait journal TR08_Hlaalu_alen_A >= 1 within 5
+run SetPCCrimeLevel 0
+go Mournhold, Temple Courtyard
+do Ash.Talk forven berano
+wait speaker == forven berano within 5
+run AddTopic "evidence of conspiracy"
+ask evidence of conspiracy
+choose 2
+expect journal TR08_Hlaalu_berano == 1
+do Ash.Goodbye
+wait here forven berano == 0 within 3
+go Old Mournhold: West Sewers
+do Ash.Talk hloggar the bloody
+wait speaker == hloggar the bloody within 5
+run AddTopic "evidence of conspiracy"
+ask evidence of conspiracy
+choose 2
+expect journal TR08_Hlaalu_hloggar == 1
+do Ash.Goodbye
+wait here hloggar the bloody == 0 within 3
+go Mournhold, Royal Palace Throne Room
+do Ash.Talk tienius delitian
+wait speaker == tienius delitian within 5
+run @tienius delitian: SetDisposition 100
+run AddTopic "evidence of conspiracy"
+ask evidence of conspiracy
+expect journal TR08_Hlaalu == 110
+expect gold == 1000
+
+case: mournhold-writs-wkw
+cell: Mournhold, Royal Palace Throne Room
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal TR_DBHunt 100
+run Journal TR05_People 110
+run Journal TR06_Temple 100
+run Journal TR07_Guard 100
+run Journal TR08_Hlaalu 70
+go Mournhold, Bookseller
+do Ash.Talk bedal alen
+wait speaker == bedal alen within 5
+run AddTopic "evidence of conspiracy"
+ask evidence of conspiracy
+choose 2
+expect journal TR08_Hlaalu_alen == 1
+do Ash.Goodbye
+wait here bedal alen == 0 within 3
+go Mournhold, Temple Courtyard
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @forven berano: SetHealth 0
+wait dead forven berano == 1 within 5
+wait journal TR08_Hlaalu_berano_A >= 1 within 5
+run SetPCCrimeLevel 0
+go Old Mournhold: West Sewers
+do Ash.Talk hloggar the bloody
+wait speaker == hloggar the bloody within 5
+run AddTopic "evidence of conspiracy"
+ask evidence of conspiracy
+choose 2
+expect journal TR08_Hlaalu_hloggar == 1
+do Ash.Goodbye
+wait here hloggar the bloody == 0 within 3
+go Mournhold, Royal Palace Throne Room
+do Ash.Talk tienius delitian
+wait speaker == tienius delitian within 5
+run @tienius delitian: SetDisposition 100
+run AddTopic "evidence of conspiracy"
+ask evidence of conspiracy
+expect journal TR08_Hlaalu == 120
+expect gold == 1000
+
+case: mournhold-writs-wwk
+cell: Mournhold, Royal Palace Throne Room
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal TR_DBHunt 100
+run Journal TR05_People 110
+run Journal TR06_Temple 100
+run Journal TR07_Guard 100
+run Journal TR08_Hlaalu 70
+go Mournhold, Bookseller
+do Ash.Talk bedal alen
+wait speaker == bedal alen within 5
+run AddTopic "evidence of conspiracy"
+ask evidence of conspiracy
+choose 2
+expect journal TR08_Hlaalu_alen == 1
+do Ash.Goodbye
+wait here bedal alen == 0 within 3
+go Mournhold, Temple Courtyard
+do Ash.Talk forven berano
+wait speaker == forven berano within 5
+run AddTopic "evidence of conspiracy"
+ask evidence of conspiracy
+choose 2
+expect journal TR08_Hlaalu_berano == 1
+do Ash.Goodbye
+wait here forven berano == 0 within 3
+go Old Mournhold: West Sewers
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @hloggar the bloody: SetHealth 0
+wait dead hloggar the bloody == 1 within 5
+wait journal TR08_Hlaalu_hloggar_A >= 1 within 5
+run SetPCCrimeLevel 0
+go Mournhold, Royal Palace Throne Room
+do Ash.Talk tienius delitian
+wait speaker == tienius delitian within 5
+run @tienius delitian: SetDisposition 100
+run AddTopic "evidence of conspiracy"
+ask evidence of conspiracy
+expect journal TR08_Hlaalu == 130
+expect gold == 1000
+
+case: mournhold-writs-www
+cell: Mournhold, Royal Palace Throne Room
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal TR_DBHunt 100
+run Journal TR05_People 110
+run Journal TR06_Temple 100
+run Journal TR07_Guard 100
+run Journal TR08_Hlaalu 70
+go Mournhold, Bookseller
+do Ash.Talk bedal alen
+wait speaker == bedal alen within 5
+run AddTopic "evidence of conspiracy"
+ask evidence of conspiracy
+choose 2
+expect journal TR08_Hlaalu_alen == 1
+do Ash.Goodbye
+wait here bedal alen == 0 within 3
+go Mournhold, Temple Courtyard
+do Ash.Talk forven berano
+wait speaker == forven berano within 5
+run AddTopic "evidence of conspiracy"
+ask evidence of conspiracy
+choose 2
+expect journal TR08_Hlaalu_berano == 1
+do Ash.Goodbye
+wait here forven berano == 0 within 3
+go Old Mournhold: West Sewers
+do Ash.Talk hloggar the bloody
+wait speaker == hloggar the bloody within 5
+run AddTopic "evidence of conspiracy"
+ask evidence of conspiracy
+choose 2
+expect journal TR08_Hlaalu_hloggar == 1
+do Ash.Goodbye
+wait here hloggar the bloody == 0 within 3
+go Mournhold, Royal Palace Throne Room
+do Ash.Talk tienius delitian
+wait speaker == tienius delitian within 5
+run @tienius delitian: SetDisposition 100
+run AddTopic "evidence of conspiracy"
+ask evidence of conspiracy
+expect journal TR08_Hlaalu == 100
+expect gold == 0

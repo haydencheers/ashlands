@@ -1,0 +1,958 @@
+# Armour and weapons made to order: every piece, from the smiths of Tribunal and Bloodmoon. What each asks for and how long it takes are
+# the dialogue results in the two files (`questcheck topic "adamantium armor@bols indalen"` and the like). The materials are given.
+
+case: smith-says-what-it-costs
+cell: Mournhold, Craftsmen's Hall
+DRESS
+T bols indalen
+A adamantium armor
+J MS_Armor_Crafter 1
+expect item bk_custom_armor == 1
+B
+# too little ore, too little gold; then a day too early, and one thing at a time
+I ingred_adamantium_ore_01 3
+I gold_001 3000
+T bols indalen
+A adamantium armor
+choose 8
+expect local bols indalen busy == 0
+expect gold == 3000
+B
+I ingred_adamantium_ore_01
+T bols indalen
+A adamantium armor
+choose 8
+expect local bols indalen busy == 1
+expect gold == 0
+B
+T bols indalen
+A adamantium armor
+expect item adamantium_helm == 0
+B
+T bols indalen
+A glass armor
+expect local bols indalen busy == 1
+B
+REST 1
+T bols indalen
+A adamantium armor
+expect item adamantium_helm == 1
+expect local bols indalen busy == 0
+
+case: smith-adamantium
+cell: Mournhold, Craftsmen's Hall
+DRESS
+R Journal MS_Armor_Crafter 1
+I ingred_adamantium_ore_01 10
+I gold_001 6000
+T bols indalen
+A adamantium armor
+choose 1
+expect item ingred_adamantium_ore_01 == 0
+expect gold == 0
+expect local bols indalen adamantiumcuirass == 1
+B
+REST 1
+T bols indalen
+A adamantium armor
+expect item adamantium_cuirass == 1
+B
+I ingred_adamantium_ore_01 7
+I gold_001 500
+T bols indalen
+A adamantium armor
+choose 2
+expect item ingred_adamantium_ore_01 == 0
+expect gold == 0
+expect local bols indalen adamantiumleftpauldron == 1
+B
+REST 1
+T bols indalen
+A adamantium armor
+expect item adamantium_pauldron_left == 1
+B
+I ingred_adamantium_ore_01 7
+I gold_001 500
+T bols indalen
+A adamantium armor
+choose 3
+expect item ingred_adamantium_ore_01 == 0
+expect gold == 0
+expect local bols indalen adamantiumrightpauldron == 1
+B
+REST 1
+T bols indalen
+A adamantium armor
+expect item adamantium_pauldron_right == 1
+B
+I ingred_adamantium_ore_01 4
+I gold_001 600
+T bols indalen
+A adamantium armor
+choose 4
+expect item ingred_adamantium_ore_01 == 0
+expect gold == 0
+expect local bols indalen adamantiumleftbracer == 1
+B
+REST 1
+T bols indalen
+A adamantium armor
+expect item adamantium_bracer_left == 1
+B
+I ingred_adamantium_ore_01 4
+I gold_001 600
+T bols indalen
+A adamantium armor
+choose 5
+expect item ingred_adamantium_ore_01 == 0
+expect gold == 0
+expect local bols indalen adamantiumrightbracer == 1
+B
+REST 1
+T bols indalen
+A adamantium armor
+expect item adamantium_bracer_right == 1
+B
+I ingred_adamantium_ore_01 6
+I gold_001 6000
+T bols indalen
+A adamantium armor
+choose 6
+expect item ingred_adamantium_ore_01 == 0
+expect gold == 0
+expect local bols indalen adamantiumgreaves == 1
+B
+REST 1
+T bols indalen
+A adamantium armor
+expect item adamantium_greaves == 1
+B
+I ingred_adamantium_ore_01 3
+I gold_001 4200
+T bols indalen
+A adamantium armor
+choose 7
+expect item ingred_adamantium_ore_01 == 0
+expect gold == 0
+expect local bols indalen adamantiumboots == 1
+B
+REST 1
+T bols indalen
+A adamantium armor
+expect item adamantium boots == 1
+B
+I ingred_adamantium_ore_01 4
+I gold_001 3000
+T bols indalen
+A adamantium armor
+choose 8
+expect item ingred_adamantium_ore_01 == 0
+expect gold == 0
+expect local bols indalen adamantiumhelm == 1
+B
+REST 1
+T bols indalen
+A adamantium armor
+expect item adamantium_helm == 1
+B
+
+case: smith-glass
+cell: Mournhold, Craftsmen's Hall
+DRESS
+R Journal MS_Armor_Crafter 1
+I ingred_raw_glass_01 30
+I gold_001 19600
+T bols indalen
+A glass armor
+choose 1
+expect item ingred_raw_glass_01 == 0
+expect gold == 0
+expect local bols indalen glasscuirass == 1
+B
+REST 1
+T bols indalen
+A glass armor
+expect item glass_cuirass == 1
+B
+I ingred_raw_glass_01 21
+I gold_001 13400
+T bols indalen
+A glass armor
+choose 2
+expect item ingred_raw_glass_01 == 0
+expect gold == 0
+expect local bols indalen glassleftpauldron == 1
+B
+REST 1
+T bols indalen
+A glass armor
+expect item glass_pauldron_left == 1
+B
+I ingred_raw_glass_01 21
+I gold_001 13400
+T bols indalen
+A glass armor
+choose 3
+expect item ingred_raw_glass_01 == 0
+expect gold == 0
+expect local bols indalen glassrightpauldron == 1
+B
+REST 1
+T bols indalen
+A glass armor
+expect item glass_pauldron_right == 1
+B
+I ingred_raw_glass_01 12
+I gold_001 5600
+T bols indalen
+A glass armor
+choose 4
+expect item ingred_raw_glass_01 == 0
+expect gold == 0
+expect local bols indalen glassleftbracer == 1
+B
+REST 1
+T bols indalen
+A glass armor
+expect item glass_bracer_left == 1
+B
+I ingred_raw_glass_01 12
+I gold_001 5600
+T bols indalen
+A glass armor
+choose 5
+expect item ingred_raw_glass_01 == 0
+expect gold == 0
+expect local bols indalen glassrightbracer == 1
+B
+REST 1
+T bols indalen
+A glass armor
+expect item glass_bracer_right == 1
+B
+I ingred_raw_glass_01 18
+I gold_001 12300
+T bols indalen
+A glass armor
+choose 6
+expect item ingred_raw_glass_01 == 0
+expect gold == 0
+expect local bols indalen glassgreaves == 1
+B
+REST 1
+T bols indalen
+A glass armor
+expect item glass_greaves == 1
+B
+I ingred_raw_glass_01 9
+I gold_001 5600
+T bols indalen
+A glass armor
+choose 7
+expect item ingred_raw_glass_01 == 0
+expect gold == 0
+expect local bols indalen glassboots == 1
+B
+REST 1
+T bols indalen
+A glass armor
+expect item glass_boots == 1
+B
+I ingred_raw_glass_01 12
+I gold_001 8400
+T bols indalen
+A glass armor
+choose 8
+expect item ingred_raw_glass_01 == 0
+expect gold == 0
+expect local bols indalen glasshelm == 1
+B
+REST 1
+T bols indalen
+A glass armor
+expect item glass_helm == 1
+B
+
+case: smith-ebony
+cell: Mournhold, Craftsmen's Hall
+DRESS
+R Journal MS_Armor_Crafter 1
+I ingred_raw_ebony_01 30
+I gold_001 24500
+T bols indalen
+A ebony armor
+choose 1
+expect item ingred_raw_ebony_01 == 0
+expect gold == 0
+expect local bols indalen ebonycuirass == 1
+B
+REST 1
+T bols indalen
+A ebony armor
+expect item ebony_cuirass == 1
+B
+I ingred_raw_ebony_01 21
+I gold_001 16800
+T bols indalen
+A ebony armor
+choose 2
+expect item ingred_raw_ebony_01 == 0
+expect gold == 0
+expect local bols indalen ebonyleftpauldron == 1
+B
+REST 1
+T bols indalen
+A ebony armor
+expect item ebony_pauldron_left == 1
+B
+I ingred_raw_ebony_01 21
+I gold_001 16800
+T bols indalen
+A ebony armor
+choose 3
+expect item ingred_raw_ebony_01 == 0
+expect gold == 0
+expect local bols indalen ebonyrightpauldron == 1
+B
+REST 1
+T bols indalen
+A ebony armor
+expect item ebony_pauldron_right == 1
+B
+I ingred_raw_ebony_01 12
+I gold_001 7000
+T bols indalen
+A ebony armor
+choose 4
+expect item ingred_raw_ebony_01 == 0
+expect gold == 0
+expect local bols indalen ebonyleftbracer == 1
+B
+REST 1
+T bols indalen
+A ebony armor
+expect item ebony_bracer_left == 1
+B
+I ingred_raw_ebony_01 12
+I gold_001 7000
+T bols indalen
+A ebony armor
+choose 5
+expect item ingred_raw_ebony_01 == 0
+expect gold == 0
+expect local bols indalen ebonyrightbracer == 1
+B
+REST 1
+T bols indalen
+A ebony armor
+expect item ebony_bracer_right == 1
+B
+I ingred_raw_ebony_01 18
+I gold_001 15400
+T bols indalen
+A ebony armor
+choose 6
+expect item ingred_raw_ebony_01 == 0
+expect gold == 0
+expect local bols indalen ebonygreaves == 1
+B
+REST 1
+T bols indalen
+A ebony armor
+expect item ebony_greaves == 1
+B
+I ingred_raw_ebony_01 9
+I gold_001 7000
+T bols indalen
+A ebony armor
+choose 7
+expect item ingred_raw_ebony_01 == 0
+expect gold == 0
+expect local bols indalen ebonyboots == 1
+B
+REST 1
+T bols indalen
+A ebony armor
+expect item ebony_boots == 1
+B
+I ingred_raw_ebony_01 12
+I gold_001 10500
+T bols indalen
+A ebony armor
+choose 8
+expect item ingred_raw_ebony_01 == 0
+expect gold == 0
+expect local bols indalen ebonyhelm == 1
+B
+REST 1
+T bols indalen
+A ebony armor
+expect item ebony_closed_helm == 1
+B
+
+case: smith-snow-bear
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Journal BM_FurArmor 10
+go outdoors by -153022 191168 1919
+R Player->SetHealth 9000
+I ingred_snowbear_pelt_unique 5
+I gold_001 6000
+T brynjolfr
+A snow bear armor
+choose 1
+expect item ingred_snowbear_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowbearcuirass == 1
+B
+REST 1
+T brynjolfr
+A snow bear armor
+expect item bm_bear_cuirass_snow == 1
+B
+I ingred_snowbear_pelt_unique 2
+I gold_001 1000
+T brynjolfr
+A snow bear armor
+choose 2
+expect item ingred_snowbear_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowbearrightpauldron == 1
+B
+REST 1
+T brynjolfr
+A snow bear armor
+expect item bm_bear_right_pauldron_snow == 1
+B
+I ingred_snowbear_pelt_unique 2
+I gold_001 1000
+T brynjolfr
+A snow bear armor
+choose 3
+expect item ingred_snowbear_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowbearleftpauldron == 1
+B
+REST 1
+T brynjolfr
+A snow bear armor
+expect item bm_bear_left_pauldron_snow == 1
+B
+I ingred_snowbear_pelt_unique 2
+I gold_001 1000
+T brynjolfr
+A snow bear armor
+choose 4
+expect item ingred_snowbear_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowbearrightgauntlet == 1
+B
+REST 1
+T brynjolfr
+A snow bear armor
+expect item bm_bear_right_gauntlet_snow == 1
+B
+I ingred_snowbear_pelt_unique 2
+I gold_001 1000
+T brynjolfr
+A snow bear armor
+choose 5
+expect item ingred_snowbear_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowbearleftgauntlet == 1
+B
+REST 1
+T brynjolfr
+A snow bear armor
+expect item bm_bear_left_gauntlet_snow == 1
+B
+I ingred_snowbear_pelt_unique 4
+I gold_001 5000
+T brynjolfr
+A snow bear armor
+choose 6
+expect item ingred_snowbear_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowbeargreaves == 1
+B
+REST 1
+T brynjolfr
+A snow bear armor
+expect item bm_bear_greaves_snow == 1
+B
+I ingred_snowbear_pelt_unique 3
+I gold_001 3000
+T brynjolfr
+A snow bear armor
+choose 7
+expect item ingred_snowbear_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowbearboots == 1
+B
+REST 1
+T brynjolfr
+A snow bear armor
+expect item bm_bear_boots_snow == 1
+B
+I ingred_snowbear_pelt_unique 2
+I gold_001 2000
+T brynjolfr
+A snow bear armor
+choose 8
+expect item ingred_snowbear_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowbearhelm == 1
+B
+REST 1
+T brynjolfr
+A snow bear armor
+expect item bm_bear_helmet_snow == 1
+B
+
+case: smith-snow-wolf
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Journal BM_FurArmor 10
+go outdoors by -153022 191168 1919
+R Player->SetHealth 9000
+I ingred_snowwolf_pelt_unique 5
+I gold_001 6000
+T brynjolfr
+A snow wolf armor
+choose 1
+expect item ingred_snowwolf_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowwolfcuirass == 1
+B
+REST 1
+T brynjolfr
+A snow wolf armor
+expect item bm_wolf_cuirass_snow == 1
+B
+I ingred_snowwolf_pelt_unique 2
+I gold_001 1000
+T brynjolfr
+A snow wolf armor
+choose 2
+expect item ingred_snowwolf_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowwolfrightpauldron == 1
+B
+REST 1
+T brynjolfr
+A snow wolf armor
+expect item bm_wolf_right_pauldron_snow == 1
+B
+I ingred_snowwolf_pelt_unique 2
+I gold_001 1000
+T brynjolfr
+A snow wolf armor
+choose 3
+expect item ingred_snowwolf_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowwolfleftpauldron == 1
+B
+REST 1
+T brynjolfr
+A snow wolf armor
+expect item bm_wolf_left_pauldron_snow == 1
+B
+I ingred_snowwolf_pelt_unique 2
+I gold_001 1000
+T brynjolfr
+A snow wolf armor
+choose 4
+expect item ingred_snowwolf_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowwolfrightgauntlet == 1
+B
+REST 1
+T brynjolfr
+A snow wolf armor
+expect item bm_wolf_right_gauntlet_snow == 1
+B
+I ingred_snowwolf_pelt_unique 2
+I gold_001 1000
+T brynjolfr
+A snow wolf armor
+choose 5
+expect item ingred_snowwolf_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowwolfleftgauntlet == 1
+B
+REST 1
+T brynjolfr
+A snow wolf armor
+expect item bm_wolf_left_gauntlet_snow == 1
+B
+I ingred_snowwolf_pelt_unique 4
+I gold_001 5000
+T brynjolfr
+A snow wolf armor
+choose 6
+expect item ingred_snowwolf_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowwolfgreaves == 1
+B
+REST 1
+T brynjolfr
+A snow wolf armor
+expect item bm_wolf_greaves_snow == 1
+B
+I ingred_snowwolf_pelt_unique 3
+I gold_001 3000
+T brynjolfr
+A snow wolf armor
+choose 7
+expect item ingred_snowwolf_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowwolfboots == 1
+B
+REST 1
+T brynjolfr
+A snow wolf armor
+expect item bm_wolf_boots_snow == 1
+B
+I ingred_snowwolf_pelt_unique 2
+I gold_001 2000
+T brynjolfr
+A snow wolf armor
+choose 8
+expect item ingred_snowwolf_pelt_unique == 0
+expect gold == 0
+expect local brynjolfr snowwolfhelm == 1
+B
+REST 1
+T brynjolfr
+A snow wolf armor
+expect item bm_wolf_helmet_snow == 1
+B
+
+# Graring's two companions, for those who kept faith with Falco
+case: smith-stalhrim-armour
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Journal CO_8 50
+go outdoors by -171616 201705 504
+R Player->SetHealth 9000
+I ingred_raw_stalhrim_01 1
+T aenar
+A Stalhrim armor
+choose 2
+expect item ingred_raw_stalhrim_01 == 0
+expect local aenar scuirass == 1
+B
+MIDNIGHT 2
+T aenar
+A Stalhrim armor
+expect item bm_ice_cuirass == 1
+B
+I ingred_raw_stalhrim_01 1
+T aenar
+A Stalhrim armor
+choose 3
+expect item ingred_raw_stalhrim_01 == 0
+expect local aenar slpauld == 1
+B
+MIDNIGHT 2
+T aenar
+A Stalhrim armor
+expect item bm_ice_pauldronl == 1
+B
+I ingred_raw_stalhrim_01 1
+T aenar
+A Stalhrim armor
+choose 4
+expect item ingred_raw_stalhrim_01 == 0
+expect local aenar srpauld == 1
+B
+MIDNIGHT 2
+T aenar
+A Stalhrim armor
+expect item bm_ice_pauldronr == 1
+B
+I ingred_raw_stalhrim_01 1
+T aenar
+A Stalhrim armor
+choose 5
+expect item ingred_raw_stalhrim_01 == 0
+expect local aenar slbracer == 1
+B
+MIDNIGHT 2
+T aenar
+A Stalhrim armor
+expect item bm_ice_gauntletl == 1
+B
+I ingred_raw_stalhrim_01 1
+T aenar
+A Stalhrim armor
+choose 6
+expect item ingred_raw_stalhrim_01 == 0
+expect local aenar srbracer == 1
+B
+MIDNIGHT 2
+T aenar
+A Stalhrim armor
+expect item bm_ice_gauntletr == 1
+B
+I ingred_raw_stalhrim_01 1
+T aenar
+A Stalhrim armor
+choose 7
+expect item ingred_raw_stalhrim_01 == 0
+expect local aenar sgreaves == 1
+B
+MIDNIGHT 2
+T aenar
+A Stalhrim armor
+expect item bm_ice_greaves == 1
+B
+I ingred_raw_stalhrim_01 1
+T aenar
+A Stalhrim armor
+choose 8
+expect item ingred_raw_stalhrim_01 == 0
+expect local aenar sboots == 1
+B
+MIDNIGHT 2
+T aenar
+A Stalhrim armor
+expect item bm_ice_boots == 1
+B
+I ingred_raw_stalhrim_01 1
+T aenar
+A Stalhrim armor
+choose 9
+expect item ingred_raw_stalhrim_01 == 0
+expect local aenar shelm == 1
+B
+MIDNIGHT 2
+T aenar
+A Stalhrim armor
+expect item bm_ice_helmet == 1
+B
+
+case: smith-stalhrim-weapons
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Journal CO_8 50
+go outdoors by -171600 202137 485
+R Player->SetHealth 9000
+I ingred_raw_stalhrim_01 1
+T hidar
+A Stalhrim weapons
+choose 2
+expect item ingred_raw_stalhrim_01 == 0
+expect local hidar s_waraxe == 1
+B
+MIDNIGHT 2
+T hidar
+A Stalhrim weapons
+expect item bm ice war axe == 1
+B
+I ingred_raw_stalhrim_01 1
+T hidar
+A Stalhrim weapons
+choose 3
+expect item ingred_raw_stalhrim_01 == 0
+expect local hidar s_dagger == 1
+B
+MIDNIGHT 2
+T hidar
+A Stalhrim weapons
+expect item bm ice dagger == 1
+B
+I ingred_raw_stalhrim_01 1
+T hidar
+A Stalhrim weapons
+choose 4
+expect item ingred_raw_stalhrim_01 == 0
+expect local hidar s_sword == 1
+B
+MIDNIGHT 2
+T hidar
+A Stalhrim weapons
+expect item bm ice longsword == 1
+B
+I ingred_raw_stalhrim_01 1
+T hidar
+A Stalhrim weapons
+choose 5
+expect item ingred_raw_stalhrim_01 == 0
+expect local hidar s_mace == 1
+B
+MIDNIGHT 2
+T hidar
+A Stalhrim weapons
+expect item bm ice mace == 1
+B
+
+# Carnius has them made for two pieces of Stalhrim each, at once
+case: smith-stalhrim-from-carnius
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+GUILD East Empire Company|3
+R set ColonySide to 2
+R Journal CO_8a 50
+I ingred_raw_stalhrim_01 24
+T carnius magius
+D carnius magius
+A Stalhrim armor
+A Stalhrim weapons
+A Stalhrim
+choose 1
+B
+pause 0.2
+T carnius magius
+A Stalhrim
+choose 1
+B
+pause 0.2
+T carnius magius
+A Stalhrim armor
+choose 2
+expect item bm_ice_cuirass == 1
+A Stalhrim
+choose 1
+B
+pause 0.2
+T carnius magius
+A Stalhrim
+choose 1
+B
+pause 0.2
+T carnius magius
+A Stalhrim armor
+choose 3
+expect item bm_ice_pauldronl == 1
+A Stalhrim
+choose 1
+B
+pause 0.2
+T carnius magius
+A Stalhrim
+choose 1
+B
+pause 0.2
+T carnius magius
+A Stalhrim armor
+choose 4
+expect item bm_ice_pauldronr == 1
+A Stalhrim
+choose 1
+B
+pause 0.2
+T carnius magius
+A Stalhrim
+choose 1
+B
+pause 0.2
+T carnius magius
+A Stalhrim armor
+choose 5
+expect item bm_ice_gauntletl == 1
+A Stalhrim
+choose 1
+B
+pause 0.2
+T carnius magius
+A Stalhrim
+choose 1
+B
+pause 0.2
+T carnius magius
+A Stalhrim armor
+choose 6
+expect item bm_ice_gauntletr == 1
+A Stalhrim
+choose 1
+B
+pause 0.2
+T carnius magius
+A Stalhrim
+choose 1
+B
+pause 0.2
+T carnius magius
+A Stalhrim armor
+choose 7
+expect item bm_ice_greaves == 1
+A Stalhrim
+choose 1
+B
+pause 0.2
+T carnius magius
+A Stalhrim
+choose 1
+B
+pause 0.2
+T carnius magius
+A Stalhrim armor
+choose 8
+expect item bm_ice_boots == 1
+A Stalhrim
+choose 1
+B
+pause 0.2
+T carnius magius
+A Stalhrim
+choose 1
+B
+pause 0.2
+T carnius magius
+A Stalhrim armor
+choose 9
+expect item bm_ice_helmet == 1
+A Stalhrim
+choose 1
+B
+pause 0.2
+T carnius magius
+A Stalhrim
+choose 1
+B
+pause 0.2
+T carnius magius
+A Stalhrim weapons
+choose 1
+expect item bm ice war axe == 1
+A Stalhrim
+choose 1
+B
+pause 0.2
+T carnius magius
+A Stalhrim
+choose 1
+B
+pause 0.2
+T carnius magius
+A Stalhrim weapons
+choose 2
+expect item bm ice dagger == 1
+A Stalhrim
+choose 1
+B
+pause 0.2
+T carnius magius
+A Stalhrim
+choose 1
+B
+pause 0.2
+T carnius magius
+A Stalhrim weapons
+choose 3
+expect item bm ice longsword == 1
+A Stalhrim
+choose 1
+B
+pause 0.2
+T carnius magius
+A Stalhrim
+choose 1
+B
+pause 0.2
+T carnius magius
+A Stalhrim weapons
+choose 4
+expect item bm ice mace == 1
+expect item ingred_raw_stalhrim_01 == 0

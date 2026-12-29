@@ -1,0 +1,409 @@
+# The other ways the small quests of Vivec, Ebonheart and the towns can go; vivec.src and towns.src have the usual ones.
+# Expected entries are the dialogue results and scripts in Morrowind.esm.
+
+case: vivec-refusals
+cell: Vivec, Miun-Gei: Enchanter
+DRESS
+T miun_gei
+D miun_gei
+A annoying fool
+choose 2
+J EB_Actor 35
+V Vivec, Redoran Trader | balen andrano | like
+A change her luck
+choose 2
+J EB_Bone 30
+V Ebonheart, East Empire Company Hall | bolrin | like
+A further assistance
+A information gathering
+choose 2
+J EB_Clients 40
+R Journal BM_Rumors 100
+V Vivec, St. Olms Brewers and Fishmongers Hall | moroni uvelas | like
+A latest rumors
+A gone missing
+choose 2
+J EB_DeadMen 40
+V Vivec, Alusaron: Smith | alusaron | like
+A competition
+A get that contract
+choose 2
+J EB_Deed 40
+V Ebonheart, Grand Council Chambers | llaalam dredil | like
+A running an errand
+choose 2
+J EB_Express 30
+V Vivec, St. Delyn Plaza | cassius olcinius | like
+A made invisible
+choose 2
+J EB_Invisible 40
+R Journal EB_Pest 10
+V Vivec, Telvanni Enchanter | audenian valius | like
+A rat infestation
+choose 2
+J EB_Pest 26
+V Vivec, St. Delyn Glassworker's Hall | alarvyne indalas | like
+A dwarven limeware
+choose 2
+J EB_Shipment 30
+V Vivec, St. Olms Tailors and Dyers Hall | mevure hlen | like
+A prices are a bit high
+A bureaucracy
+choose 2
+J EB_TradeSpy 40
+I bk_letterfromgadayn
+V Vivec, Hlaalu General Goods | gadayn andarys | like
+A love letter
+choose 2
+J EB_Unrequited 30
+
+case: vivec-bad-actor-killed
+cell: Vivec, Foreign Quarter Lower Waistworks
+DRESS
+R Player->SetHealth 9000
+R Journal EB_Actor 30
+K marcel maurard
+R SetPCCrimeLevel 0
+V Vivec, Miun-Gei: Enchanter | miun_gei
+A annoying fool
+J EB_Actor 90
+expect gold == 250
+
+# Seen at the chest by Jeanne; and the other way out of the haunting, by taking the bone away again
+case: vivec-dwemers-bone-seen
+cell: Vivec, Redoran Trader
+DRESS
+R Player->SetHealth 9000
+T balen andrano
+D balen andrano
+A change her luck
+choose 1
+go Vivec, Jeanne: Trader
+R Player->SetHealth 9000
+F jeanne 150
+do Ash.PutInto com_chest_02_jeanne_u
+wait journal EB_Bone >= 50 within 30
+wait speaker == jeanne within 5
+expect journal EB_Bone >= 50
+B
+V Vivec, Redoran Trader | balen andrano | like
+A change her luck
+expect journal EB_Bone >= 55
+
+case: vivec-dwemers-bone-taken-back
+cell: Vivec, Jeanne: Trader
+DRESS
+R Player->SetHealth 9000
+R Journal EB_Bone 20
+I misc_dwarfbone_unique
+R StartScript boneScript
+R @com_chest_02_jeanne_u: Unlock
+do Ash.Open com_chest_02_jeanne_u
+do Ash.Stow misc_dwarfbone_unique
+do Ash.Inventory
+wait journal EB_Bone == 40 within 5
+R Journal EB_Bone 60
+wait here dwarven ghost_jeanne_u == 1 within 5
+T jeanne
+D jeanne
+A terrible haunting
+J EB_Bone 80
+B
+do Ash.Open com_chest_02_jeanne_u
+do Ash.Take misc_dwarfbone_unique
+do Ash.Inventory
+wait journal EB_Bone == 100 within 5
+R SetPCCrimeLevel 0
+T jeanne
+A terrible haunting
+J EB_Bone 110
+
+case: vivec-apothecary-hush-money
+cell: Vivec, Telvanni Apothecary
+DRESS
+R Journal EB_False 30
+T galuro belan
+D galuro belan
+A leaflet
+choose 3
+J EB_False 55
+expect gold == 100
+
+case: vivec-invisible-son-paid-by-player
+cell: Vivec, Telvanni Mage
+DRESS
+I gold_001 400
+R Journal EB_Invisible 30
+T fevyn ralen
+D fevyn ralen
+A Cassius Olcinius
+J EB_Invisible 60
+A debt to pay
+choose 1
+J EB_Invisible 70
+expect gold == 0
+V Vivec, Lucretinaus Olcinius: Trader | lucretinaus olcinius | like
+A Cassius Olcinius
+J EB_Invisible 120
+expect gold == 500
+
+case: vivec-invisible-son-let-him-pay
+cell: Vivec, Telvanni Mage
+DRESS
+R Journal EB_Invisible 60
+T fevyn ralen
+D fevyn ralen
+A debt to pay
+choose 2
+J EB_Invisible 80
+
+case: vivec-invisible-for-good
+cell: Vivec, Telvanni Mage
+DRESS
+R Player->SetHealth 9000
+K fevyn ralen
+R SetPCCrimeLevel 0
+V Vivec, St. Delyn Plaza | cassius olcinius | like
+A made invisible
+J EB_Invisible 140
+
+case: vivec-limeware-back-to-bolrin
+cell: Ebonheart, East Empire Company Hall
+DRESS
+R Journal EB_Shipment 20
+I misc_lw_bowl 5
+I misc_lw_cup 5
+T bolrin
+D bolrin
+A dwarven limeware
+choose 4
+J EB_Shipment 35
+A dwarven limeware
+choose 3
+J EB_Shipment 50
+expect item misc_lw_bowl == 0
+
+case: vivec-the-plain-cousin
+cell: Vivec, Hlaalu General Goods
+DRESS
+R Journal EB_Unrequited 50
+T gadayn andarys
+D gadayn andarys
+A backup plan
+choose 2
+J EB_Unrequited 80
+go Vivec, Miun-Gei: Enchanter
+REST 12
+go Vivec, Hlaalu General Goods
+wait here glathel == 1 within 5
+T gadayn andarys
+D gadayn andarys
+A nothing could be better
+J EB_Unrequited 110
+expect item flamemirror robe == 1
+
+case: vivec-killings-the-belt
+cell: Vivec, Office of the Watch
+DRESS
+R Player->SetHealth 9000
+R Journal town_Vivec 10
+go Vivec, Foreign Quarter Underworks
+R Player->SetHealth 9000
+R "dreamer prophet"->Enable
+K dreamer prophet
+V Vivec, Office of the Watch | elam andas | like
+A work
+choose 3
+choose 5
+J town_Vivec 55
+expect item belt of the armor of god == 1
+
+case: town-refusals
+cell: Seyda Neen, Arrille's Tradehouse
+DRESS
+R Player->SetHealth 9000
+T hrisskar flat-foot
+A Fargoth's hiding place
+choose 2
+J MS_Lookout 30
+Y -96224 113523 618 | synette jeline
+A lady in distress
+choose 2
+J MV_LostRing 30
+R Journal Romance_Ahnassi 32
+V Pelagiad, Halfway Tavern | ahnassi | like
+A share a care
+choose 2
+J Romance_Ahnassi 33
+
+case: town-varro-with-a-price-on-ones-head
+cell: Balmora, Council Club
+DRESS
+R Player->SetHealth 9000
+S vadusa sathryon
+S marasa aren
+S madrale thirith
+S sovor trandel
+S thanelen velas
+R SetPCCrimeLevel 40
+V Moonmoth Legion Fort, Interior | larrius varro | like
+A work
+J town_balmora 30
+expect bounty == 0
+
+case: town-ahnassi-thanked-for-the-robe
+cell: Pelagiad, Halfway Tavern
+DRESS
+R Journal Romance_Ahnassi 85
+R Player->SetAgility 100
+I flamemirror robe
+T ahnassi
+D ahnassi
+A share a gift
+choose 3
+J Romance_Ahnassi 95
+expect item flamemirror robe == 1
+
+# Threatened, put off, and dead: what the five who are owed money make of it
+case: town-sarandas-put-off
+cell: Ald-ruhn, Ienas Sarandas's House
+DRESS
+R Player->SetHealth 9000
+T ienas sarandas
+A overdue payment
+choose 10
+J Town_Aldruhn 35
+A overdue payment
+choose 6
+J Town_Aldruhn 40
+
+case: town-sarandas-killed
+cell: Ald-ruhn, Ienas Sarandas's House
+DRESS
+R Player->SetHealth 9000
+R Journal Town_Ald_Bevene 1
+R Journal Town_Ald_Tiras 1
+R Journal Town_Ald_Bivale 1
+R Journal Town_Ald_Llethri 1
+R Journal Town_Ald_Daynes 1
+K ienas sarandas
+do Ash.Open ienas sarandas
+do Ash.TakeAll
+R SetPCCrimeLevel 0
+V Ald-ruhn, Bevene Releth: Clothier | bevene releth
+A work
+J Town_Ald_Bevene 10
+V Ald-ruhn, Tiras Sadus: General Merchandise | tiras sadus
+A work
+J Town_Ald_Tiras 10
+V Ald-ruhn, Bivale Teneran: Clothier | bivale teneran
+A work
+J Town_Ald_Bivale 10
+V Ald-ruhn, Llether Vari: Enchanter | llether vari
+A work
+J Town_Ald_Llethri 10
+V Ald-ruhn, Daynes Redothril: Pawnbroker | daynes redothril
+A work
+J Town_Ald_Daynes 10
+expect gold >= 200
+
+case: town-sarandas-goods-found
+cell: Ald-ruhn, Bevene Releth: Clothier
+DRESS
+R Journal Town_Ald_Bevene 1
+R Journal Town_Ald_Tiras 1
+R Journal Town_Ald_Bivale 1
+I sarandas_amulet
+I sarandas_belt
+I sarandas_shirt_2
+I sarandas_pants_2
+T bevene releth
+A work
+J Town_Ald_Bevene 5
+V Ald-ruhn, Tiras Sadus: General Merchandise | tiras sadus
+A work
+expect journal Town_Ald_Tiras >= 3
+V Ald-ruhn, Bivale Teneran: Clothier | bivale teneran
+A work
+J Town_Ald_Bivale 5
+
+# (Her name kept, entries 50 to 60, cannot be had: the reply to that answer asks for the second answer instead of the first, and is never given.)
+# Uleni Heleran's name told, told with her letter, or herself dead: a ring of three each time
+
+case: town-gateway-ghost-told-fighter_ring
+cell: Sadrith Mora, Wolverine Hall: Mage's Guild
+DRESS
+R Player->SetHealth 9000
+R Journal town_Sadrith 35
+I bk_uleni's_papers
+V Sadrith Mora, Gateway Inn | angaredhel | like
+A work
+choose 2
+choose 7
+J town_Sadrith 65
+expect item fighter_ring == 1
+
+case: town-gateway-ghost-told-mage_ring
+cell: Sadrith Mora, Wolverine Hall: Mage's Guild
+DRESS
+R Player->SetHealth 9000
+R Journal town_Sadrith 35
+I bk_uleni's_papers
+V Sadrith Mora, Gateway Inn | angaredhel | like
+A work
+choose 2
+choose 8
+J town_Sadrith 70
+expect item mage_ring == 1
+
+case: town-gateway-ghost-told-thief_ring
+cell: Sadrith Mora, Wolverine Hall: Mage's Guild
+DRESS
+R Player->SetHealth 9000
+R Journal town_Sadrith 35
+I bk_uleni's_papers
+V Sadrith Mora, Gateway Inn | angaredhel | like
+A work
+choose 2
+choose 9
+J town_Sadrith 75
+expect item thief_ring == 1
+
+case: town-gateway-ghost-dead-fighter_ring
+cell: Sadrith Mora, Wolverine Hall: Mage's Guild
+DRESS
+R Player->SetHealth 9000
+R Journal town_Sadrith 10
+K uleni heleran
+R SetPCCrimeLevel 0
+V Sadrith Mora, Gateway Inn | angaredhel | like
+A work
+choose 13
+J town_Sadrith 100
+expect item fighter_ring == 1
+
+case: town-gateway-ghost-dead-mage_ring
+cell: Sadrith Mora, Wolverine Hall: Mage's Guild
+DRESS
+R Player->SetHealth 9000
+R Journal town_Sadrith 10
+K uleni heleran
+R SetPCCrimeLevel 0
+V Sadrith Mora, Gateway Inn | angaredhel | like
+A work
+choose 14
+J town_Sadrith 105
+expect item mage_ring == 1
+
+case: town-gateway-ghost-dead-thief_ring
+cell: Sadrith Mora, Wolverine Hall: Mage's Guild
+DRESS
+R Player->SetHealth 9000
+R Journal town_Sadrith 10
+K uleni heleran
+R SetPCCrimeLevel 0
+V Sadrith Mora, Gateway Inn | angaredhel | like
+A work
+choose 15
+J town_Sadrith 110
+expect item thief_ring == 1

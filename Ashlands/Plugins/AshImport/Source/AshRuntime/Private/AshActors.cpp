@@ -1072,7 +1072,8 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 
 	// Rest on whatever is under the stored position: up to 100 units above it, 1000 below. Swimming (0x10) and flying
 	// (0x20) creatures keep their stored height (spec/esm.md §4.2).
-	const bool bAirOrWater = Who->type == BaseType::Creature && Who->actor && (Who->actor->flags & 0x30);
+	// What flies, and what only swims. Goblins and pack rats swim and walk (0x50): they are at home on the ground.
+	const bool bAirOrWater = Who->type == BaseType::Creature && Who->actor && ((Who->actor->flags & 0x20) || (Who->actor->flags & 0x70) == 0x10);
 	if (!bAirOrWater)
 	{
 		const FVector At = A->GetActorLocation();

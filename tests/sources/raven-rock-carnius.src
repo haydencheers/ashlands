@@ -490,3 +490,165 @@ go Fort Frostmoth, Imperial Cult Shrine
 REST 5
 wait journal CO_Estate == 50 within 10
 wait global colonystate == 34 within 5
+
+# 6. The messenger dies by the player's own hand, with his killer for his last enemy: another entry, and the same end of the errand.
+case: raven-rock-carnius-messenger-by-ones-own-hand
+known: someone dead has forgotten whom they fought (GetTarget), and the script asks exactly then
+known-at: CO_9a == 60
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+GUILD East Empire Company|3
+R Journal CO_8a 50
+R Journal CO_9a 30
+R set ColonySide to 2
+R set ColonyService to 5
+R set ColonyState to 12
+go outdoors by -193058 160563 1072
+R Player->SetHealth 9000
+wait here tirvel balen == 1 within 5
+do Ash.Hurt tirvel balen 1
+wait fighting tirvel balen == 1 within 5
+do Ash.Hurt tirvel balen 9999
+wait journal CO_9a == 60 within 5
+R SetPCCrimeLevel 0
+go outdoors by -174776 143116 951
+R Player->SetHealth 9000
+T hroldar the strange_b
+J CO_9a 70
+expect item bk_carniusnote == 1
+K hroldar the strange_b
+wait journal CO_9a == 80 within 5
+R SetPCCrimeLevel 0
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius
+A assignment
+J CO_9a 90
+expect gold == 1000
+
+# The rest of that errand, from the entry which the case above cannot reach yet.
+case: raven-rock-carnius-messenger-dead-by-ones-hand-reported
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+GUILD East Empire Company|3
+R Journal CO_8a 50
+R Journal CO_9a 60
+R set ColonySide to 2
+R set ColonyService to 5
+R set ColonyState to 12
+go outdoors by -174776 143116 951
+R Player->SetHealth 9000
+R @hroldar the strange_b: Enable
+T hroldar the strange_b
+J CO_9a 70
+expect item bk_carniusnote == 1
+K hroldar the strange_b
+wait journal CO_9a == 80 within 5
+R SetPCCrimeLevel 0
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius
+A assignment
+J CO_9a 90
+
+# Hroldar killed without being told to: no reward, says Carnius, and pays all the same (as the data has it)
+case: raven-rock-carnius-hroldar-too-soon
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+GUILD East Empire Company|3
+R Journal CO_8a 50
+R Journal CO_9a 60
+R set ColonySide to 2
+R set ColonyService to 5
+R set ColonyState to 12
+go outdoors by -174776 143116 951
+R Player->SetHealth 9000
+R @hroldar the strange_b: Enable
+K hroldar the strange_b
+R SetPCCrimeLevel 0
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius
+A assignment
+J CO_9a 90
+
+# Falco poisoned under the player's own eyes: seen, and the errand has failed
+case: raven-rock-carnius-assassin-seen
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+GUILD East Empire Company|5
+R set ColonySide to 2
+R set ColonyService to 5
+R set ColonyState to 20
+R Journal CO_12a 5
+T carnius magius
+D carnius magius
+A Baslod
+J CO_12a 10
+go outdoors by -201762 160844 1650
+R Player->SetHealth 9000
+do Ash.Use steel longbow_carnius
+wait item steel longbow_carnius == 1 within 3
+do Ash.UseItem steel longbow_carnius
+do Ash.PutInto ac_furn_rug_colony2
+press F
+wait journal CO_12a == 30 within 40
+do Ash.Face falco galenus 200
+wait journal CO_12a == 150 within 5
+R SetPCCrimeLevel 0
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius
+
+# The trader instead of the smith; Baro and Seler killed instead of talked to
+case: raven-rock-carnius-the-trader
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+GUILD East Empire Company|1
+R Journal CO_1 50
+R Journal CO_3 70
+R set ColonySide to 2
+R set ColonyState to 5
+R Journal CO_4 20
+T carnius magius
+A decision
+choose 5
+J CO_4 70
+REST 2
+wait journal CO_4 == 90 within 10
+T carnius magius
+A assignment
+J CO_4 110
+
+case: raven-rock-carnius-baro-killed
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+GUILD East Empire Company|2
+R set ColonySide to 2
+R set ColonyService to 5
+R set ColonyState to 5
+R Journal CO_5 30
+go outdoors by -199192 156647 223
+R Player->SetHealth 9000
+wait here baro egnatius == 1 within 5
+K baro egnatius
+wait journal CO_5 == 200 within 5
+R SetPCCrimeLevel 0
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius
+A assignment
+J CO_5 210
+
+case: raven-rock-carnius-seler-killed
+cell: Raven Rock, Bar
+DRESS
+R Player->SetHealth 9000
+GUILD East Empire Company|3
+R set ColonySide to 2
+R set ColonyState to 10
+R Journal CO_7 20
+wait here seler favelnim == 1 within 5
+K seler favelnim
+wait journal CO_7 == 70 within 5
+R SetPCCrimeLevel 0
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius
+A Seler Favelnim
+J CO_7 110
+expect gold == 2000

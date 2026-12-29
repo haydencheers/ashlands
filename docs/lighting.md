@@ -28,3 +28,7 @@ The mood follows the art direction of the art project; its reference pictures ar
 `tools/look-pictures.ps1` takes both looks of the same places, or of a room with `-Room`. For frame rates run it alone:
 `bash tools/turn.sh alone powershell -NoProfile -ExecutionPolicy Bypass -File tools/look-pictures.ps1`. Test runs have no graphics, so
 they always use the classic look: how light looks needs a person.
+
+## The night sky
+Stars and moons are on one ball round the eye (`M_AshSky`, [spec/world.md](../spec/world.md) §4) in both looks. It takes the engine's own air and sun, so day and night are otherwise as they were
+(compared with `ash.Sky.Dome 0`, 29 December). To tune by eye: `ash.Sky.Stars`, `.Moon`, `.MoonByDay`, `.MoonSize`, `.Drift`.

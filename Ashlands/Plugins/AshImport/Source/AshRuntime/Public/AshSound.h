@@ -36,7 +36,10 @@ private:
 	std::vector<float> Loud;
 };
 
-// Decodes a whole MP3 file from disk (music). Safe on a worker thread; null if it cannot be read.
+// How a sound fades between two distances in the data's units (ash/audio/Reach.h).
+void AshShapeFalloff(struct FSoundAttenuationSettings& A, float Full, float Silent);
+
+// Decodes a whole music file from disk (mp3, wav or ogg). Safe on a worker thread; null if it cannot be read.
 TSharedPtr<FAshPcm, ESPMode::ThreadSafe> AshDecodeMusic(const FString& File);
 
 // A sound file as the records name it (SOUN FNAM or a voice line, relative to Sound\). Null if it is missing.

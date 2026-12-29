@@ -527,3 +527,30 @@ The first entries were written the same morning, some hours after the work, from
   they like, so what a file says about them cannot be relied on.
 - **Checked:** 60 shapes of the originals (8,088 vertices) exported, read back and hung again stand exactly where they did (`pack_parts_that_bend_stand_as_the_originals`); a mirrored sleeve gets the left bones; a pack with a
   box for one hand on Fargoth, seen in one picture. Not checked: real art; how much thirty people dressed so cost.
+
+### The wilds refill and bodies go (E-2, B-024)
+- **What:** a creature that a placed list brought is gone three days after its death, with its body, and the list is rolled anew for the player's level then; a list that came up empty is rolled again after as long. Who has
+  the respawn mark is back as before. The summoned leave no body. Other bodies go after three days, but only when nothing asks for them: no script, no mark that the body stays, named by no script or line, nothing of a
+  quest, no key. A body in which the player has put something stays until it is taken out. The rules: spec/world.md §1. Code: `ash/world/Bodies.h`, `AshRefill`.
+- **Why:** the audit: every long game emptied the land and filled it with bodies.
+- **Decided by:** the plan. Mine: every condition for a body that goes; that what a script made from a list comes once; that people are cleared by the same rule as creatures.
+- **Sources:** the data (the settings `fCorpseRespawnDelay` and `fCorpseClearDelay`, the marks of the records, a count of who is named), public guides for what the marks mean.
+- **Changed besides:** someone with the respawn mark used to come back though the player's things lay in the body, and those were lost.
+- **Not changed:** the save's format. Creatures from lists that died in an older save are back when their place is entered.
+
+### Sounds: how far, wind, water, music; lamps shine from the flame (E-7, B-088, B-089, B-077)
+- **What:** each sound carries as far as its record and the settings `fAudio...` say; voices farther than the rest. Water laps where it is near, and is all one hears under it. The wind of a region is heard every few seconds,
+  not every half minute. Blight and blizzard have loops of their own. Music for the title, a new level and death; mp3, ogg and wav; one piece fades into the next. A lamp's light hangs at the node its model names,
+  or in the middle of its flames. The rules: spec/world.md §2 and §3.
+- **Decided by:** the plan. Mine: the shape of the fall, the two seconds between pieces, how the names in `Morrowind.ini` are read.
+- **Sources:** the data; `Morrowind.ini` (`[Water]`, `[Weather]`). The engine's own ogg reader is a new dependency (`VorbisAudioDecoder`).
+- **Not checked:** nobody has listened, and no ogg or wav piece has been played. Only what the game means to play is tested.
+
+### The night sky (E-3, B-026)
+- **What:** Masser and Secunda with the data's pictures of their phases, stars, clouds that drift by the weather, and a red Secunda that outlasts doors and saves. The night's light comes from the brighter moon. All of it is on
+  one ball round the eye (`M_AshSky`, our own material) that counts as sky for the engine. The rules: spec/world.md §4.
+- **Decided by:** the plan. Mine: when the moons first rise, how rising and phase hang together, stars of our own instead of the original's pictures, how bright everything is, the red moon full all night.
+- **Sources:** `Morrowind.ini` (`[Moons]`, `[Weather]`); "Morrowind Scripting for Dummies", as a web search quoted it, that `TurnMoonRed` turns Secunda. That search also listed pages of the OpenMW project; none was opened or used.
+- **Checked (these three):** the whole suite once at the end: 403 game cases and 10 scenarios passed; one format test failed, `world_moons`, whose expected number of nights to a phase was miscounted. It was put right and all 248 format
+  tests pass. Four short picture runs at Seyda Neen, in both kinds of light, by day and night: the sky with the ball looks as it did without it. Old: `ash.Sky.Dome 0`.
+- **Not checked:** by a person; the night sky from other places, in storms, or for its cost in frames; a save made before this change with real play in it.

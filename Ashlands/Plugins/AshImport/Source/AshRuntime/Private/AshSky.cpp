@@ -1,4 +1,6 @@
 #include "AshSky.h"
+#include "AshAmbience.h"
+#include "AshAssets.h"
 #include "AshLook.h"
 #include "AshPlayer.h"
 #include "Components/SkyAtmosphereComponent.h"
@@ -30,10 +32,22 @@
 #include "AudioDevice.h"
 #include "HAL/IConsoleManager.h"
 #include "EngineUtils.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/Texture2D.h"
+
+#include "ash/world/Moons.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshSky, Log, All);
 
 static const TCHAR* WeatherName(int32 W);
+
+static const TCHAR* const GSkyRedMoon = TEXT("moon red");  // kept with what scripts have switched on (UAshReferenceState::Flags), so in every save
+static TAutoConsoleVariable<float> CVarSkyStars(TEXT("ash.Sky.Stars"), 0.3f, TEXT("How bright the stars are"));
+static TAutoConsoleVariable<float> CVarSkyMoon(TEXT("ash.Sky.Moon"), 0.7f, TEXT("How bright the moons are at night"));
+static TAutoConsoleVariable<float> CVarSkyMoonByDay(TEXT("ash.Sky.MoonByDay"), 3.f, TEXT("How bright the moons are by day"));
+static TAutoConsoleVariable<float> CVarSkyMoonSize(TEXT("ash.Sky.MoonSize"), 0.114f, TEXT("Half the width of Masser, as a tangent"));
+static TAutoConsoleVariable<int32> CVarSkyDome(TEXT("ash.Sky.Dome"), 1, TEXT("0: the sky without stars and moons, to compare"));
+static TAutoConsoleVariable<float> CVarSkyDrift(TEXT("ash.Sky.Drift"), 32.f, TEXT("Metres a second the clouds go for each part of the weather's cloud speed"));
 
 void UAshClockSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -125,6 +139,12 @@ static FAshWeatherLook LookFor(int32 W)
 	default: break;
 	}
 	return L;
+}
+
+// How much of the moons and stars gets through what hangs in the air (I; the clouds hide them by themselves).
+static float OpenFor(int32 W)
+{
+	return W == int32(EAshWeather::Clear) ? 1.f : W == int32(EAshWeather::Cloudy) ? 0.7f : W == int32(EAshWeather::Foggy) ? 0.1f : 0.f;
 }
 
 static const TCHAR* WeatherName(int32 W)
@@ -246,11 +266,15 @@ void AAshSky::UpdateWeatherSounds(float DeltaTime)
 				UE_LOG(LogAshSky, Verbose, TEXT("Weather loop %s: %s"), *WeatherLoops[I]->GetName(), LoopComponents[I] ? TEXT("created") : TEXT("failed"));
 			}
 	}
+	const UAshAmbienceSubsystem* About = GetWorld()->GetSubsystem<UAshAmbienceSubsystem>();
+	const bool bUnder = About && About->IsUnder();
 	for (int32 I = 0; I < LoopComponents.Num(); ++I)
 		if (UAudioComponent* A = LoopComponents[I])
 		{
 			const float W = (I == Next ? Blend : 0.f) + (I == Current ? 1.f - Blend : 0.f);  // Current == Next: Blend is 1
-			A->SetVolumeMultiplier(FMath::Max(W * 0.8f, 0.001f));
+			A->SetVolumeMultiplier(FMath::Max(W * (bUnder ? 0.3f : 0.8f), 0.001f));
+			A->SetLowPassFilterEnabled(bUnder);
+			A->SetLowPassFilterFrequency(600.f);  // from under water
 			if (W > 0.01f && !A->IsPlaying()) { A->DestroyComponent(); LoopComponents[I] = nullptr; }  // rebuilt next tick
 		}
 	// Thunder: a clap every 8-25 s while thunder is the main weather, with a flash of light a moment before.
@@ -262,10 +286,10 @@ void AAshSky::UpdateWeatherSounds(float DeltaTime)
 		if (USoundBase* S = ThunderSounds[FMath::RandRange(0, ThunderSounds.Num() - 1)])
 			UGameplayStatics::PlaySound2D(this, S, FMath::FRandRange(0.6f, 1.f));
 	}
-	// Region ambient sounds: every 15-45 s, roll each sound's chance in a random order and play the first hit.
-	if (RegionSounds.Num() > 0 && (RegionSoundTimer -= DeltaTime) <= 0.f)
+	// Region ambient sounds: every 1-5 s, roll each sound's chance in a random order and play the first hit.
+	if (RegionSounds.Num() > 0 && !bUnder && (RegionSoundTimer -= DeltaTime) <= 0.f)
 	{
-		RegionSoundTimer = FMath::FRandRange(15.f, 45.f);
+		RegionSoundTimer = FMath::FRandRange(1.f, 5.f);  // Morrowind.ini, "Time Between Environmental Sounds": most of these are the wind
 		const int32 Start = FMath::RandRange(0, RegionSounds.Num() - 1);
 		for (int32 K = 0; K < RegionSounds.Num(); ++K)
 		{
@@ -355,8 +379,8 @@ void AAshSky::UpdatePrecipitation(float DeltaTime)
 	PrecipMaterial->SetVectorParameterValue(TEXT("Color"), L.Color);
 	PrecipMaterial->SetScalarParameterValue(TEXT("Opacity"), L.Opacity);
 	// Darker at night, with the sky.
-	const float Night = FMath::Clamp(LastSkyLight, 0.15f, 1.f);
-	PrecipMaterial->SetScalarParameterValue(TEXT("Brightness"), Night);
+	const float Dark = FMath::Clamp(LastSkyLight, 0.15f, 1.f);
+	PrecipMaterial->SetScalarParameterValue(TEXT("Brightness"), Dark);
 
 	const FVector Cam = PC->PlayerCameraManager->GetCameraLocation();
 	const float R = PrecipitationRadius, Top = 1000.f, Bottom = 1200.f;
@@ -416,6 +440,7 @@ void AAshSky::Tick(float DeltaTime)
 		LastClockHour = Hour;
 		UpdateWeather(DeltaTime, Hours);
 		UpdatePrecipitation(DeltaTime);
+		DriftClouds(DeltaTime);
 		if (const APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
 			AshLook::WatchPace(GetWorld(), FString::Printf(TEXT("%s, weather %d, hour %.1f, %d drops"), *PC->PlayerCameraManager->GetCameraLocation().ToCompactString(), Current, Hour, DropPos.Num()));
 	}
@@ -433,6 +458,106 @@ static FVector ArcDirection(float Phase, float MaxElevationDeg)
 	return (Horizontal.GetSafeNormal() * FMath::Cos(Elev) + FVector(0, 0, FMath::Sin(Elev))).GetSafeNormal();
 }
 
+// The night sky: a ball round the eye with the engine's own air on it, and behind that stars and the two moons (spec/world.md §4).
+// Returns where the night's light comes from: the brighter moon, else as before there were any.
+FVector AAshSky::Heavens(float Hour, float SunUp, const FVector& NoMoon)
+{
+	const UGameInstance* GI = GetGameInstance();
+	const UAshClockSubsystem* Clock = GI ? GI->GetSubsystem<UAshClockSubsystem>() : nullptr;
+	const int32 Day = Clock ? Clock->GetDay() : 0;
+	const UAshReferenceState* State = GI ? GI->GetSubsystem<UAshReferenceState>() : nullptr;
+	Night.bRed = State && State->Flags.Contains(GSkyRedMoon);
+	const float Open = FMath::Lerp(OpenFor(Current), OpenFor(Next), Blend);
+
+	ash::world::MoonNow Moons[2] = {ash::world::moonAt(ash::world::masser(), Day, Hour), ash::world::moonAt(ash::world::secunda(), Day, Hour)};
+	if (Night.bRed)
+	{
+		// The hunt's moon is full and up from dusk to dawn, whatever the day (remaster, I).
+		ash::world::MoonData Hunt = ash::world::secunda();
+		Hunt.dailyIncrement = 0.f;
+		Hunt.firstRise = 12.5f;
+		Moons[1] = ash::world::moonAt(Hunt, Day + 1, Hour);
+		Moons[1].phase = 4;
+		Moons[1].lit = 1.f;
+	}
+	Night.Stars = ash::world::starsAt(Hour, SunriseHour, SunsetHour) * (1.f - SunUp) * Open;
+	float Best = 0.05f;
+	FVector From = NoMoon;
+	for (int32 I = 0; I < 2; ++I)
+	{
+		Night.Shown[I] = Moons[I].shown * Open;
+		Night.Phase[I] = Moons[I].phase;
+		const float Gives = Moons[I].shown * Moons[I].lit * (I == 0 ? 1.f : 0.7f);
+		if (Gives > Best) { Best = Gives; From = FVector(Moons[I].to[0], Moons[I].to[1], Moons[I].to[2]); }
+	}
+	Night.Light = From == NoMoon ? 0.f : Best;
+
+	const UWorld* World = GetWorld();
+	const APlayerController* PC = World && World->IsGameWorld() ? World->GetFirstPlayerController() : nullptr;
+	if (!Dome && PC)
+	{
+		UMaterialInterface* Master = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshSky.M_AshSky"));
+		if (!Master) return From;
+		Dome = NewObject<UStaticMeshComponent>(this, TEXT("Heavens"));
+		Dome->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+		DomeMaterial = UMaterialInstanceDynamic::Create(Master, this);
+		Dome->SetMaterial(0, DomeMaterial);
+		Dome->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Dome->SetCastShadow(false);
+		Dome->SetVisibleInRayTracing(false);
+		Dome->SetAffectDistanceFieldLighting(false);
+		Dome->SetAffectDynamicIndirectLighting(false);
+		Dome->SetMobility(EComponentMobility::Movable);
+		Dome->SetUsingAbsoluteLocation(true);
+		Dome->SetUsingAbsoluteScale(true);
+		Dome->SetWorldScale3D(FVector(60000.f));  // 30 km: beyond the sea and the farthest land
+		Dome->SetupAttachment(RootComponent);
+		Dome->RegisterComponent();
+	}
+	if (!Dome || !DomeMaterial) return From;
+	Dome->SetVisibility(CVarSkyDome.GetValueOnGameThread() != 0);
+	if (PC && PC->PlayerCameraManager) Dome->SetWorldLocation(PC->PlayerCameraManager->GetCameraLocation());
+	DomeMaterial->SetScalarParameterValue(TEXT("Stars"), Night.Stars * CVarSkyStars.GetValueOnGameThread());
+	DomeMaterial->SetScalarParameterValue(TEXT("Turn"), float(FMath::Fmod((Day * 24.0 + Hour) / 24.0, 1.0) * UE_DOUBLE_TWO_PI));
+	UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(this);
+	for (int32 I = 0; I < 2; ++I)
+	{
+		const ash::world::MoonData& M = I == 0 ? ash::world::masser() : ash::world::secunda();
+		const FString Name = I == 0 ? TEXT("Masser") : TEXT("Secunda");
+		if (Assets && Night.Shown[I] > 0.f && PhaseDrawn[I] != Night.Phase[I])
+		{
+			PhaseDrawn[I] = Night.Phase[I];
+			const std::string File = std::string("tx_") + M.name + "_" + ash::world::phaseName(Night.Phase[I]) + ".tga";
+			if (UTexture2D* T = Assets->Texture(File)) DomeMaterial->SetTextureParameterValue(FName(Name + TEXT("Picture")), T);
+		}
+		const FVector To(Moons[I].to[0], Moons[I].to[1], Moons[I].to[2]);
+		// The left of its picture leads: a waxing moon is lit on the side of the sun that has gone down before it.
+		const float Lean = FMath::DegreesToRadians(M.axisOffset);
+		const FVector Side = FVector::CrossProduct(To, FVector(0, -FMath::Cos(Lean), FMath::Sin(Lean))).GetSafeNormal();
+		DomeMaterial->SetVectorParameterValue(FName(Name + TEXT("To")), FLinearColor(To));
+		DomeMaterial->SetVectorParameterValue(FName(Name + TEXT("Side")), FLinearColor(Side));
+		DomeMaterial->SetScalarParameterValue(FName(Name + TEXT("Size")), CVarSkyMoonSize.GetValueOnGameThread() * M.size / 94.f);
+		// By day it is a pale thing that has to hold its own against the blue.
+		FLinearColor Light = FLinearColor::White * (Night.Shown[I] * FMath::Lerp(CVarSkyMoon.GetValueOnGameThread(), CVarSkyMoonByDay.GetValueOnGameThread(), SunUp));
+		if (Night.Phase[I] == 0) Light = FLinearColor::Black;  // new: only the stars it covers tell
+		if (I == 1 && Night.bRed) Light *= FLinearColor(3.f, 0.2f, 0.2f);  // Morrowind.ini, [Moons] Script Color 255,20,20
+		DomeMaterial->SetVectorParameterValue(FName(Name + TEXT("Light")), Light);
+		DomeMaterial->SetScalarParameterValue(FName(Name + TEXT("Hides")), Night.Shown[I]);
+	}
+	return From;
+}
+
+// Clouds move with the weather's own speed (Morrowind.ini, "Cloud Speed"), the way ash and snow are blown. In true time: "Timescale Clouds" is 0.
+void AAshSky::DriftClouds(float DeltaTime)
+{
+	static const float Speeds[] = {1.25f, 2.f, 1.25f, 1.5f, 2.f, 3.f, 7.f, 9.f, 1.5f, 7.5f};
+	const auto Of = [](int32 W) { return Speeds[FMath::Clamp(W, 0, 9)]; };
+	const float Metres = CVarSkyDrift.GetValueOnGameThread() * FMath::Lerp(Of(Current), Of(Next), Blend) * DeltaTime;
+	CloudsMoved += Metres;
+	const FVector2D Way = FVector2D(0.92, 0.39) * (CloudsMoved / 256000.0);  // its pattern repeats every 256 km
+	if (CloudMaterial) CloudMaterial->SetVectorParameterValue(TEXT("Layout_GlobalTexturePlacement"), FLinearColor(float(-FMath::Frac(Way.X)), float(-FMath::Frac(Way.Y)), 0.f, 0.f));
+}
+
 void AAshSky::Apply(float Hour)
 {
 	const float DayLen = SunsetHour - SunriseHour;
@@ -445,10 +570,17 @@ void AAshSky::Apply(float Hour)
 	// Moon: the opposite arc, rising at sunset.
 	float MoonHour = Hour - SunsetHour;
 	if (MoonHour < 0.f) MoonHour += 24.f;
-	const FVector MoonDir = ArcDirection(MoonHour / (24.f - DayLen), 50.f);
+	FVector MoonDir = ArcDirection(MoonHour / (24.f - DayLen), 50.f);
 
 	// Daylight weight from the sun's height: 0 well below the horizon, 1 a little above it.
 	const float SunUp = FMath::SmoothStep(-0.12f, 0.15f, float(SunDir.Z));
+	// The night's light comes from a moon that can be seen; when that is another than before, it goes over to it slowly.
+	const FVector Wanted = Heavens(Hour, SunUp, MoonDir);
+	const float Passed = FMath::Abs(Hour - LitAtHour);
+	LitAtHour = Hour;
+	const bool bAtOnce = LitFrom.IsZero() || SunUp > 0.99f || (Passed > 0.2f && Passed < 23.8f);
+	LitFrom = bAtOnce ? Wanted : FMath::VInterpNormalRotationTo(LitFrom, Wanted, GetWorld()->GetDeltaSeconds(), 1.5f);
+	MoonDir = LitFrom;
 	const float MoonUp = FMath::SmoothStep(-0.05f, 0.1f, float(MoonDir.Z)) * (1.f - SunUp);
 
 	// Weather: blend the looks of the current and next weather.
@@ -510,7 +642,8 @@ void AAshSky::Apply(float Hour)
 	if (ADirectionalLight* M = Cast<ADirectionalLight>(Moon))
 	{
 		M->SetActorRotation((-MoonDir).Rotation());
-		M->GetLightComponent()->SetIntensity(MoonLux * MoonUp * AtNight.Moon * FMath::Max(WSun, AtNight.Cloud));
+		M->GetLightComponent()->SetIntensity(MoonLux * MoonUp * AtNight.Moon * (1.f + 0.35f * Night.Light) * FMath::Max(WSun, AtNight.Cloud));
+		M->GetLightComponent()->SetLightColor(FMath::Lerp(MoonColour, FLinearColor(1.f, 0.45f, 0.4f), Night.bRed ? 0.45f * Night.Shown[1] : 0.f));  // under the hunt's moon
 		M->GetLightComponent()->SetVisibility(MoonUp > 0.001f);
 	}
 	if (APostProcessVolume* PP = Cast<APostProcessVolume>(PostProcess))
@@ -601,8 +734,11 @@ static FAutoConsoleCommand GAshMatParamsCommand(
 
 void AAshSky::SetMoonRed(bool bRed)
 {
-	if (ADirectionalLight* M = Cast<ADirectionalLight>(Moon))
-		M->GetLightComponent()->SetLightColor(bRed ? FLinearColor(1.f, 0.18f, 0.12f) : FLinearColor::White);
+	if (UAshReferenceState* State = GetGameInstance() ? GetGameInstance()->GetSubsystem<UAshReferenceState>() : nullptr)
+	{
+		if (bRed) State->Flags.Add(GSkyRedMoon);
+		else State->Flags.Remove(GSkyRedMoon);
+	}
 }
 
 // Ash.SunShadow <0 plain, 1 rays> [cascades] [map size]: ways to draw the sun's shadows, side by side.

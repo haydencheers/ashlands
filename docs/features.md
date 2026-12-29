@@ -28,7 +28,7 @@ This is the full list of features Ashlands needs to run the three masters, with 
 | Subsystem | done | partial | parsed | missing | n/a | Verdict |
 |---|---|---|---|---|---|---|
 | 1. Data and VFS | 13 | 9 | 4 | 8 | 1 | Masters load and merge; ESP edit/delete rules, Morrowind.ini, bitmap fonts, video and splashes missing |
-| 2. World | 21 | 12 | 1 | 6 | 0 | Whole exterior streams, doors, time, weather, respawn; no moons, interior-as-exterior cells or cell reset |
+| 2. World | 21 | 12 | 1 | 6 | 0 | Whole exterior streams, doors, time, weather, respawn, moons; no interior-as-exterior cells or cell reset |
 | 3. Rendering | 30 | 16 | 15 | 25 | 6 | Static world right; nothing animated inside models, no particles or sky bodies |
 | 4. Animation | 15 | 18 | 0 | 29 | 0 | The weakest area: no layering, sneak, swim, jump, directional or casting animations |
 | 5. Physics and movement | 17 | 12 | 0 | 6 | 0 | Magic movement, falling, drowning work; stat-based speeds are partial |
@@ -124,9 +124,9 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Divine/Almsivi intervention find the nearest marker | done | | |
 | Respawning creatures/NPCs (flag) on cell reload after a delay | done | | |
 | Respawning containers restock; organic containers regrow | done | 108 respawn, 143 organic | |
-| Corpse cleanup after a delay; disposal and respawn times | missing | | |
+| Corpse cleanup after a delay; disposal and respawn times | done (spec/world.md §1; no "dispose of corpse" button) | | |
 | Cell reset after a while (respawn data only) | missing | | |
-| Moon phases tied to the calendar, fixed start phase and period | missing | | |
+| Moon phases tied to the calendar, fixed start phase and period | done (spec/world.md §4) | | |
 | Script-placed objects persist (PlaceAtMe, PlaceItem) | done | PlaceItem ×37, PlaceAtPC ×38 | Saved with the game |
 | Disabled objects stay disabled | done | Disable ×919 | `UAshReferenceState`, across cell reloads (not saves) |
 | Changes to a cell survive unload (moved, opened, taken) | partial | | Disabled, dead, wounded, taken and dropped kept; script-moved positions and doors not all checked |
@@ -218,7 +218,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Cloud layers per weather, scrolling with wind, cross-fade | partial | | Volumetric clouds with coverage per weather; no wind motion; original cloud textures not used |
 | Sun moving with time; glare; sunset colour | partial | | Directional sun; no disc glare |
 | Masser and Secunda: phases, rise/set, fade, dark side | missing | | |
-| TurnMoonRed / TurnMoonWhite | missing | ×2 / ×1 (BM) | |
+| TurnMoonRed / TurnMoonWhite | done | ×2 / ×1 (BM) | |
 | Star field fading in at night, slow rotation | missing | | |
 | Ten weather types (clear … blizzard) | done | | All ten have looks and sounds |
 | Rain and thunderstorm precipitation | done | | Remaster instanced drops; stops at roofs |
@@ -857,7 +857,7 @@ Uses are calls across scripts and result fragments (inventory §2). Functions gr
 | PayFine, PayFineThief, GoToJail | done | ×4 / ×10 / ×2 | |
 | PlayBink | missing | ×53 (50 BM) | |
 | ChangeWeather, ModRegion (permanent), GetCurrentWeather | done | ×14 / ×14 / ×6 | |
-| GetMasserPhase, GetSecundaPhase | missing | ×0 | |
+| GetMasserPhase, GetSecundaPhase | done (as drawn, 0 new to 7) | ×0 | |
 | ToggleSky and other toggles (ShowVars, BetaComment, OutputRefInfo, ShowSceneGraph, ToggleGodMode, ToggleScripts, ToggleWireframe, ToggleWater, ToggleWorld, TogglePathgrid, ToggleBorders, Help, ToggleFogOfWar, ToggleFullHelp, ToggleMenus, FillMap, MenuTest) | n/a | ×0 | Debug only; must parse |
 | EnableBirth/Class/Name/Race/StatReview Menu | done | ×1 each | |
 | EnableInventory/Magic/Map/Stats Menu | done | ×3 / ×4 / ×3 / ×3 | Flags only; magic, map, stats windows missing |
@@ -971,7 +971,7 @@ All our windows are remaster presentation (Slate, I); layout is ours, content fo
 | Region ambient sounds by chance | done | 172 entries | |
 | Light and activator loop sounds | partial | 103 lights with sound | Lights done; activators not |
 | Door open/close sounds | partial | | Close sound of load doors missing |
-| Music: explore, battle, death, level-up; StreamMusic | partial | StreamMusic ×1 | |
+| Music: explore, battle, title, death, level-up; StreamMusic | done | StreamMusic ×1 | |
 | Voice lines with subtitles | done | | Imported (→ runtime, step 6) |
 | 3D positional sound, attenuation | done | | |
 | Underwater muffling | missing | | |

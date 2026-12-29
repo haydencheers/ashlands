@@ -352,6 +352,7 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 		Out.bEditorOnly = true;
 	}
 	const std::vector<ash::nif::ParticleSystem> Fires = MasterFlame && MasterSmoke ? ash::nif::extractParticles(Nif, Extract) : std::vector<ash::nif::ParticleSystem>();
+	if (ash::nif::Vec3 Flame{}; (Key.StartsWith(TEXT("meshes/l/")) || !Fires.empty()) && ash::nif::lightPoint(Nif, Extract, Flame)) Out.LightAt = AshConvert::Position(Flame, AshConvert::DefaultUnitScale);
 	TGuardValue<const std::vector<ash::nif::ParticleSystem>*> Burning(Particles, Fires.empty() ? nullptr : &Fires);
 	if (Visual.empty() && Fires.empty())
 	{

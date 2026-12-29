@@ -122,7 +122,7 @@ public:
 	// Tells carried copies of an item's script something happened (OnPCEquip). True if one asks not to be equipped.
 	bool NotifyEquip(const FString& Id);
 	// A respawned body carries afresh what its record says.
-	void ForgetHolder(const FString& Key) { Holders.Remove(Key); }
+	void ForgetHolder(const FString& Key);  // with what was known of each of their things
 
 private:
 	const ash::esm::WorldDatabase* Db() const;

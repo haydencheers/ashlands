@@ -992,6 +992,15 @@ void UAshInventorySubsystem::Tidy()
 	}
 }
 
+void UAshInventorySubsystem::ForgetHolder(const FString& Key)
+{
+	if (const ash::items::Inventory* Of = InventoryIfBuilt(Key))
+		if (UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>())
+			for (const ash::items::ItemStack& S : Of->stacks())
+				if (ash::items::isSingle(S.id)) State->ItemWear.Remove(InvFromUtf8(S.id));
+	Holders.Remove(Key);
+}
+
 FString UAshInventorySubsystem::Held(const FString& Id) const
 {
 	const ash::items::ItemStack* S = Player.next(InvUtf8(Id));

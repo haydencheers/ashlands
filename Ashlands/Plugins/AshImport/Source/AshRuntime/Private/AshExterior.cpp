@@ -81,7 +81,7 @@ AAshSky* ExteriorSky(UWorld* World, const ash::esm::WorldDatabase& Db)
 	UDirectionalLightComponent* MoonC = CastChecked<UDirectionalLightComponent>(Moon->GetLightComponent());
 	MoonC->SetAtmosphereSunLight(true);
 	MoonC->SetAtmosphereSunLightIndex(1);
-	MoonC->SetLightColor(FLinearColor(0.62f, 0.72f, 1.f));
+	MoonC->SetLightColor(MoonColour);
 	MoonC->SetIntensity(0.f);
 	ExteriorSpawn<ASkyAtmosphere>(World);
 	ASkyLight* Sky = ExteriorSpawn<ASkyLight>(World);
@@ -102,8 +102,8 @@ AAshSky* ExteriorSky(UWorld* World, const ash::esm::WorldDatabase& Db)
 	Clock->Clouds = ExteriorSpawn<AVolumetricCloud>(World);
 	Clock->PrecipitationMaterial = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshPrecipitation.M_AshPrecipitation"));
 	Clock->WeatherLoops.Init(nullptr, int32(EAshWeather::Count));
-	// Weather loops (I: the SOUN ids the weather would use; Blight and the snow weathers reuse the ash storm wind).
-	const char* Loops[] = {nullptr, nullptr, nullptr, nullptr, "Rain", "rain heavy", "Ashstorm", "Ashstorm", nullptr, "Ashstorm"};
+	// What each weather sounds like all the time (Morrowind.ini, "Rain Loop Sound ID" and "Ambient Loop Sound ID"; snow has none).
+	const char* Loops[] = {nullptr, nullptr, nullptr, nullptr, "Rain", "rain heavy", "ashstorm", "Blight", nullptr, "BM Blizzard"};
 	for (int32 I = 0; I < int32(EAshWeather::Count); ++I)
 		if (Loops[I]) Clock->WeatherLoops[I] = ExteriorSound(World, Db, Loops[I], true);
 	for (const char* Thunder : {"Thunder0", "Thunder1", "Thunder2", "Thunder3"})

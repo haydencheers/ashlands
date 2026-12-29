@@ -1,0 +1,112 @@
+# The wilds refill and bodies go (spec/world.md §1). The hours are the data's own: fCorpseRespawnDelay and fCorpseClearDelay, 72 each.
+# #363382 is a list of the Bitter Coast's creatures by Seyda Neen (ex_bittercoast_lev+0, which never comes up empty), #341046 a mudcrab
+# placed as itself, with neither script nor mark.
+
+# What a list brought is back after three days, and not before.
+case: the-wilds-refill
+tags: quick
+cell: outdoors
+wait box == 1 within 20
+answer 0
+place -19128 -63000 480
+wait there #363382 == 1 within 20
+expect rolled -3,-9#363382 != nothing
+run @#363382: SetHealth 0
+wait dead #363382 == 1 within 3
+do Ash.Later 70
+place -70000 -20000 6000
+wait there #363382 == 0 within 20
+place -19128 -63000 480
+wait there #363382 == 1 within 20
+expect dead #363382 == 1
+do Ash.Later 3
+place -70000 -20000 6000
+wait there #363382 == 0 within 20
+place -19128 -63000 480
+wait there #363382 == 1 within 20
+expect dead #363382 == 0
+expect rolled -3,-9#363382 != nothing
+
+# The same for one who waits near by, out of sight: the body goes and another stands at the old place.
+case: the-wilds-refill-around-one-who-waits
+cell: outdoors
+wait box == 1 within 20
+answer 0
+place -19128 -63000 480
+wait there #363382 == 1 within 20
+run @#363382: SetHealth 0
+wait dead #363382 == 1 within 3
+do Ash.Later 73
+wait dead #363382 == 0 within 10
+expect there #363382 == 1
+
+# What the player puts into a body is never lost: the body stays until it is taken out again, and nobody comes meanwhile.
+case: a-body-with-something-of-the-players-stays
+tags: quick
+cell: outdoors
+wait box == 1 within 20
+answer 0
+place -19128 -63000 480
+wait there #363382 == 1 within 20
+let who = rolled -3,-9#363382
+run @#363382: SetHealth 0
+wait dead #363382 == 1 within 3
+run @#363382: AddItem "misc_soulgem_grand" 1
+do Ash.Later 100
+hold dead #363382 == 1 for 5
+place -70000 -20000 6000
+wait there #363382 == 0 within 20
+place -19128 -63000 480
+wait there #363382 == 1 within 20
+expect dead #363382 == 1
+run @#363382: RemoveItem "misc_soulgem_grand" 1
+wait dead #363382 == 0 within 10
+
+# One that does not come back: only the body goes, in a save too, and the death still counts.
+case: a-body-goes
+tags: quick
+cell: outdoors
+wait box == 1 within 20
+answer 0
+place -15218 -64500 1500
+wait there #341046 == 1 within 20
+run @#341046: SetHealth 0
+wait dead #341046 == 1 within 3
+do Ash.Later 70
+hold there #341046 == 1 for 4
+do Ash.Later 3
+wait there #341046 == 0 within 10
+expect deaths mudcrab == 1
+do Ash.Save zz_wilds
+pause 1
+do Ash.Load zz_wilds
+travelled
+pause 2
+expect there #341046 == 0
+expect deaths mudcrab == 1
+
+# Fargoth has a script and is named by others: he lies where he fell for as long as the game lasts.
+case: a-body-somebody-asks-about-stays
+cell: outdoors
+wait box == 1 within 20
+answer 0
+wait here fargoth == 1 within 20
+run @fargoth: SetHealth 0
+wait dead fargoth == 1 within 3
+do Ash.Later 200
+place -70000 -20000 6000
+wait here fargoth == 0 within 20
+place -11544 -70600 400
+wait here fargoth == 1 within 20
+expect dead fargoth == 1
+
+# The summoned leave no body, and killing one does not bring the next while the spell lasts.
+case: the-summoned-leave-no-body
+tags: quick
+cell: Seyda Neen, Fargoth's House
+run Player->Cast "summon scamp" "Player"
+wait here scamp_summon == 1 within 3
+run @scamp_summon: SetHealth 0
+wait here scamp_summon == 0 within 5
+expect effect 102 > 0
+hold here scamp_summon == 0 for 5

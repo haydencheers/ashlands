@@ -49,6 +49,7 @@ public:
 	void OpenOptions(bool bFromTitle);
 	class SAshListWindow* OptionsWindow() const { return Options.Get(); }  // tests
 	bool IsTitleOpen() const { return Title.IsValid() || Options.IsValid(); }
+	bool IsAtTitle() const { return Title.IsValid() || (Options.IsValid() && bOptionsFromTitle); }  // not the options of a running game
 	void OpenLoadMenu();
 	// One character's saves, newest first, from the given one on.
 	void OpenLoadMenuOf(const FString& Who, int32 From, bool bDelete = false);  // bDelete: to throw one away

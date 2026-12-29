@@ -74,15 +74,15 @@ Done when: every line has a case that reaches its last entry. Werewolf talk and 
 
 | What | Items | Size | State |
 |---|---|---|---|
-| The wilds refill; bodies go | B-024 | M | open |
-| Moons with phases, stars, drifting clouds, the red moon | B-026 | M | open |
+| The wilds refill; bodies go | B-024 | M | done 29 December |
+| Moons with phases, stars, drifting clouds, the red moon | B-026 | M | done 29 December; to be seen by the owner |
 | Mournhold under the sky, with its weather | B-020 | M | open |
 | People make way, walk the streets, help each other, react to crime, wear their best, carry torches | B-043, B-044, B-045, B-031 | M each | open |
 | Others swim, drown, and fly when at peace; water moves | B-046, B-090 | M | open |
 | Crime and law: sleeping in another's bed, crimes heard, the player told of a report, bounties from the game's settings | B-073, B-074 | S each | open |
 | Talk: opinion shown while talking and changing with deals, remarks on dress, fleeing lines, subtitles for unprompted lines, link marks | B-060 to B-063 | S each | open |
 | Companions' own terms: a mercenary leaves unpaid, someone told to wait outside does | B-085 | S | open |
-| Places: intervention from anywhere, doors that stop at people, light from the flame, place names on arrival, storms that push, sound distances, music for title, level and death, a sea floor beyond the edge, quest buildings right from afar | B-075 to B-078, B-080, B-088, B-089, B-091, B-092 | S each | open |
+| Places: intervention from anywhere, doors that stop at people, light from the flame, place names on arrival, storms that push, sound distances, music for title, level and death, a sea floor beyond the edge, quest buildings right from afar | B-075 to B-078, B-080, B-088, B-089, B-091, B-092 | S each | done 29 December: light from the flame (B-077), sound distances (B-088), music (B-089); the rest open |
 | Levers, machines, banners, striders, lava | B-022, B-023 | L | open |
 | Slow stretches outdoors; loading times, long play and battles measured | D19, B-105, B-106 | M | open |
 | More enemies (a plugin inside the engine project, built; off by default); townspeople later | PLAN 6.2, P-1, P-5 | S | done; townspeople open |

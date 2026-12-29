@@ -41,6 +41,9 @@
 #include "Materials/MaterialExpressionTextureSampleParameter2DArray.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionVertexColor.h"
+#include "Materials/MaterialExpressionCameraVectorWS.h"
+#include "Materials/MaterialExpressionSkyAtmosphereLightIlluminance.h"
+#include "Materials/MaterialExpressionSkyAtmosphereViewLuminance.h"
 
 namespace AshMaterials
 {
@@ -627,6 +630,103 @@ void BuildGrass(FBuilder& B, UTexture* Linear, bool bCut)
 			{TEXT("FadeTo"), B.Scalar(TEXT("FadeTo"), 5000.f)}}));
 }
 
+// The night sky (spec/world.md §4). Unlit, on a ball round the eye that counts as sky: the engine's clouds pass before it and the
+// sky's light is taken from it.
+void BuildSky(FBuilder& B)
+{
+	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
+	B.M->SetShadingModel(MSM_Unlit);
+	B.M->bIsSky = true;
+	B.M->TwoSided = true;
+	auto Picture = [&B](const TCHAR* Name)
+	{
+		auto* T = B.New<UMaterialExpressionTextureObjectParameter>();
+		T->ParameterName = Name;
+		T->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/DefaultTexture.DefaultTexture"));
+		return T;
+	};
+	auto* Sun = B.New<UMaterialExpressionSkyAtmosphereLightDiskLuminance>();
+	Sun->LightIndex = 0;  // the other light is a moon, which is drawn here
+	auto* Night = Hlsl(B, TEXT(R"(
+struct FNight
+{
+	static float3 Hash(float3 P)
+	{
+		P = frac(P * float3(0.1031, 0.1030, 0.0973));
+		P += dot(P, P.yxz + 33.33);
+		return frac((P.xxy + P.yxx) * P.zyx);
+	}
+	static float Noise(float3 P)
+	{
+		float3 I = floor(P), F = frac(P);
+		F = F * F * (3 - 2 * F);
+		float Sum = 0;
+		for (int K = 0; K < 8; ++K)
+		{
+			float3 O = float3(K & 1, (K >> 1) & 1, K >> 2);
+			float3 W = lerp(1 - F, F, O);
+			Sum += Hash(I + O).x * W.x * W.y * W.z;
+		}
+		return Sum;
+	}
+	// One star at most to a square of a cube's side: never nearer to its edge than it is wide.
+	static float3 Stars(float3 S, float Count, float Share, float Pixel, float Time)
+	{
+		float3 A = abs(S);
+		float Side = A.x > A.y && A.x > A.z ? 0 : A.y > A.z ? 1 : 2;
+		float3 Q = Side == 0 ? S.yzx : Side == 1 ? S.zxy : S.xyz;
+		float2 At = Q.xy / abs(Q.z) * Count;
+		float2 Cell = floor(At);
+		float3 R = Hash(float3(Cell + 517, Side * 2 + (Q.z > 0 ? 1 : 0) + Count));
+		if (R.z > Share) return 0;
+		float2 Off = (At - Cell - 0.2 - 0.6 * R.xy) / Count;
+		float3 R2 = Hash(float3(Cell.yx + 91, Side + Count * 3));
+		float Size = max(0.00075, Pixel * 0.5);
+		float Much = 0.06 + pow(R2.x, 7) * 1.6;
+		Much *= Square(0.00075 / Size) * 0.6 + 0.4;
+		float Twinkle = 1 + 0.25 * sin(Time * (2 + 5 * R2.y) + R2.z * 40);
+		float3 Tint = lerp(float3(1, 0.82, 0.66), float3(0.72, 0.84, 1), R2.y);
+		return Tint * Much * Twinkle * exp(-dot(Off, Off) / (Size * Size));
+	}
+	static float4 Moon(float3 V, float3 To, float3 Right, float Size, Texture2D T, SamplerState TS, float Level)
+	{
+		float Ahead = dot(V, To);
+		float3 Up = cross(To, Right);
+		float2 P = float2(dot(V, Right), dot(V, Up)) / max(Ahead, 0.001) / Size;
+		float Inside = Ahead > 0 ? saturate((0.985 - length(P)) / max(fwidth(length(P)), 0.002)) : 0;
+		return float4(T.SampleLevel(TS, float2(P.x, -P.y) * 0.5 + 0.5, Level).rgb * Inside, Inside);
+	}
+};
+float3 V = -Eye;
+float Pixel = length(fwidth(V));
+float3 Out = 0;
+float Clear = smoothstep(0.0, 0.3, V.z);
+float4 M1 = FNight::Moon(V, MasserTo.xyz, MasserSide.xyz, MasserSize, MasserPicture, MasserPictureSampler, 0);
+float4 M2 = FNight::Moon(V, SecundaTo.xyz, SecundaSide.xyz, SecundaSize, SecundaPicture, SecundaPictureSampler, 0);
+BRANCH
+if (Stars > 0.001 && V.z > -0.05)
+{
+	// They go round a pole in the north, two thirds of the way up.
+	float3 Pole = float3(0, -0.745, 0.667);
+	float3 S = V * cos(Turn) + cross(Pole, V) * sin(Turn) + Pole * dot(Pole, V) * (1 - cos(Turn));
+	float3 Belt = normalize(float3(0.62, 0.35, 0.7));
+	float Lane = exp(-Square(dot(S, Belt) / 0.24));
+	float Dust = FNight::Noise(S * 5) * 0.6 + FNight::Noise(S * 13) * 0.4;
+	float3 All = FNight::Stars(S, 26, 0.35, Pixel, Time) * 2.2 + FNight::Stars(S, 70, 0.2 + 0.3 * Lane, Pixel, Time) * 0.6 + FNight::Stars(S, 190, 0.06 + 0.6 * Lane, Pixel, Time) * 0.16;
+	All += lerp(float3(0.30, 0.26, 0.42), float3(0.26, 0.36, 0.50), Dust) * Lane * smoothstep(0.3, 0.8, Dust) * 0.035;
+	Out += All * Stars * Clear * (1 - M1.a * MasserHides) * (1 - M2.a * SecundaHides);
+}
+Out += M2.rgb * SecundaLight.rgb * (1 - M1.a * MasserHides) + M1.rgb * MasserLight.rgb;
+return Out;)"), CMOT_Float3,
+		{{TEXT("Eye"), B.New<UMaterialExpressionCameraVectorWS>()}, {TEXT("Time"), B.New<UMaterialExpressionTime>()}, {TEXT("Stars"), B.Scalar(TEXT("Stars"), 0.f)}, {TEXT("Turn"), B.Scalar(TEXT("Turn"), 0.f)},
+			{TEXT("MasserPicture"), Picture(TEXT("MasserPicture"))}, {TEXT("MasserTo"), B.Vector(TEXT("MasserTo"), FLinearColor(0, 0, 1))}, {TEXT("MasserSide"), B.Vector(TEXT("MasserSide"), FLinearColor(1, 0, 0))},
+			{TEXT("MasserSize"), B.Scalar(TEXT("MasserSize"), 0.1f)}, {TEXT("MasserLight"), B.Vector(TEXT("MasserLight"), FLinearColor::Black)}, {TEXT("MasserHides"), B.Scalar(TEXT("MasserHides"), 0.f)},
+			{TEXT("SecundaPicture"), Picture(TEXT("SecundaPicture"))}, {TEXT("SecundaTo"), B.Vector(TEXT("SecundaTo"), FLinearColor(0, 0, 1))}, {TEXT("SecundaSide"), B.Vector(TEXT("SecundaSide"), FLinearColor(1, 0, 0))},
+			{TEXT("SecundaSize"), B.Scalar(TEXT("SecundaSize"), 0.05f)}, {TEXT("SecundaLight"), B.Vector(TEXT("SecundaLight"), FLinearColor::Black)}, {TEXT("SecundaHides"), B.Scalar(TEXT("SecundaHides"), 0.f)}});
+	auto* Air = B.Bin<UMaterialExpressionAdd>(B.New<UMaterialExpressionSkyAtmosphereViewLuminance>(), Sun);
+	D->EmissiveColor.Connect(0, B.Bin<UMaterialExpressionAdd>(Air, Night));
+}
+
 // The map's three-dimensional part over its flat one (AshMapTown.h). The picture's fourth channel is 1 where there is nothing.
 void BuildMapOver(FBuilder& B)
 {
@@ -663,6 +763,7 @@ UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArr
 	else if (Kind == EKind::Precipitation) BuildPrecipitation(B);
 	else if (Kind == EKind::DistantLand) BuildDistantLand(B);
 	else if (Kind == EKind::Water) BuildWater(B);
+	else if (Kind == EKind::Sky) BuildSky(B);
 	else BuildMesh(B, Kind);
 	UMaterialEditingLibrary::LayoutMaterialExpressions(M);
 	UMaterialEditingLibrary::RecompileMaterial(M);

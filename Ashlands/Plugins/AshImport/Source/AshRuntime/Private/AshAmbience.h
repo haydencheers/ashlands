@@ -8,11 +8,12 @@
 
 #include "AshAmbience.generated.h"
 
+namespace ash::esm { class GroundQuery; }
 class AActor;
 class UAudioComponent;
 class USoundBase;
 
-// A looping sound on an actor, heard within the record's range (SOUN units; both 0: the default, about 25 m). The
+// A looping sound on an actor, heard within the record's range (SOUN bytes; ash/audio/Reach.h). The
 // subsystem below starts and stops it.
 UAudioComponent* AshAddLoopSound(AActor* Owner, USoundBase* Wave, float Volume, float Pitch, uint8 MinRange, uint8 MaxRange);
 
@@ -24,6 +25,18 @@ public:
 	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UAshAmbienceSubsystem, STATGROUP_Tickables); }
 	virtual void Tick(float DeltaTime) override;
 
+	// How much water there is about the player (0 to 1), and whether the ears are under it.
+	float WaterNear() const { return Water; }
+	bool IsUnder() const { return bUnder; }
+
 private:
+	void HearWater(const class APlayerController* PC, const FVector& Ear);
+	void Around(TObjectPtr<UAudioComponent>& C, const char* SoundId, float Volume, float Pitch);
+	UPROPERTY() TObjectPtr<UAudioComponent> NearWater;
+	UPROPERTY() TObjectPtr<UAudioComponent> UnderWater;
+	TSharedPtr<ash::esm::GroundQuery> Ground;
+	TSet<FIntPoint> Read;  // cells whose land it knows
+	float Water = 0.f;
+	bool bUnder = false;
 	float Timer = 0.f;
 };

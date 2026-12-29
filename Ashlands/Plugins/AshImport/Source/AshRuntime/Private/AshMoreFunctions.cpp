@@ -24,6 +24,7 @@
 
 #include "ash/combat/Combat.h"
 #include "ash/esm/WorldDatabase.h"
+#include "ash/world/Moons.h"
 #include "ash/items/Items.h"
 
 // The records are shared by every game played this run, so an edit can also be taken back.
@@ -183,8 +184,12 @@ bool AshMoreFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRefe
 	TActorIterator<AAshSky> Sky(W);
 	const UAshClockSubsystem* Clock = GI->GetSubsystem<UAshClockSubsystem>();
 	if (Is(TEXT("GetCurrentTime"))) { Out = Clock ? Clock->GetHour() : 0.f; return true; }
-	// Eight phases, three days each.
-	if (Is(TEXT("GetMasserPhase")) || Is(TEXT("GetSecundaPhase"))) { Out = Clock ? (Clock->GetDay() / 3) % 8 : 0; return true; }
+	// Eight phases, a little over three days each, as they are drawn (AshSky).
+	if (Is(TEXT("GetMasserPhase")) || Is(TEXT("GetSecundaPhase")))
+	{
+		Out = Clock ? ash::world::moonAt(Is(TEXT("GetMasserPhase")) ? ash::world::masser() : ash::world::secunda(), Clock->GetDay(), Clock->GetHour()).phase : 0;
+		return true;
+	}
 	if (Is(TEXT("GetWindSpeed")))
 	{
 		static const float Wind[] = {0.1f, 0.2f, 0.f, 0.2f, 0.3f, 0.5f, 0.8f, 0.9f, 0.f, 0.9f};  // by weather (I)

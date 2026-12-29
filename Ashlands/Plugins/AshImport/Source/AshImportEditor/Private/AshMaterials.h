@@ -27,6 +27,11 @@
 // Grass (docs/packs-and-mods.md "Scatter"), for instances with four numbers each: the ground's colour and the rank (0 to 1).
 //   The foot (vertex colour 0) takes the ground's colour by GroundTint, the tip (1) moves by Wind; pieces go one after another,
 //   the highest rank first, between FadeFrom and FadeTo (cm). M_AshGrassCut also cuts holes at half see-through.
+//
+// Sky (AshSky.cpp, spec/world.md §4), on a ball round the eye: the engine's air and sun, and behind them stars and two moons.
+//   Stars, Turn (how far the stars have gone round, radians); MasserPicture, MasserTo and MasserSide (unit vectors: towards it, and
+//   the right of its picture), MasserSize (tangent of half its width), MasserLight (its picture's colour and strength), MasserHides (how
+//   much of the stars its disc covers); the same for Secunda.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -36,7 +41,7 @@ class UPackage;
 
 namespace AshMaterials
 {
-enum class EKind { Opaque, Masked, Translucent, Terrain, Precipitation, DistantLand, Water, PackOpaque, PackMasked, PackTranslucent, PackFoliage, Flame, Smoke, Blaze, MapOver, PackTerrain, Foliage, Grass, GrassCut };
+enum class EKind { Opaque, Masked, Translucent, Terrain, Precipitation, DistantLand, Water, PackOpaque, PackMasked, PackTranslucent, PackFoliage, Flame, Smoke, Blaze, MapOver, PackTerrain, Foliage, Grass, GrassCut, Sky };
 
 // DefaultArray: default texture for the terrain master's array sampler (a material cannot compile
 // with an empty Texture2DArray sampler).

@@ -3,7 +3,10 @@
 
 #include "AshAssets.h"
 #include "AshData.h"
+#include "AshUnits.h"
 
+#include "Interfaces/IAudioFormat.h"
+#include "Decoders/VorbisAudioInfo.h"
 #include "Engine/GameInstance.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundGenerator.h"
@@ -12,6 +15,7 @@
 #endif
 
 #include "ash/audio/Loudness.h"
+#include "ash/audio/Reach.h"
 #include "ash/audio/Wav.h"
 #include "ash/vfs/FileSystem.h"
 
@@ -153,23 +157,40 @@ UAshSoundWave* UAshAssetSubsystem::Sound(const FString& SoundPath, bool bLoop, f
 			return nullptr;
 		}
 	}
-	if (!SoundFalloff)
-	{
-		// One falloff for sounds in the world (I): full volume within 2 m, silent beyond 25 m. SOUN ranges are
-		// mostly 0 (engine default) and their units are not known yet (spec/esm.md §4.8).
-		SoundFalloff = NewObject<USoundAttenuation>(this);
-		SoundFalloff->Attenuation.bAttenuate = true;
-		SoundFalloff->Attenuation.bSpatialize = true;
-		SoundFalloff->Attenuation.AttenuationShape = EAttenuationShape::Sphere;
-		SoundFalloff->Attenuation.AttenuationShapeExtents = FVector(200.f, 0.f, 0.f);
-		SoundFalloff->Attenuation.FalloffDistance = 2300.f;
-	}
 	UAshSoundWave* Wave = NewObject<UAshSoundWave>(this, NAME_None, RF_Transient);
 	Wave->SetPcm(Pcm, bLoop);
 	Wave->Volume = Volume;
-	Wave->AttenuationSettings = SoundFalloff;
+	if (const ash::esm::WorldDatabase* Db = Records())
+	{
+		const ash::audio::Reach R = ash::audio::reachOfFile(*Db, std::string(TCHAR_TO_UTF8(*SoundPath)));
+		Wave->AttenuationSettings = Falloff(R.full, R.silent);
+	}
 	SoundWaves.Add(Key, Wave);
 	return Wave;
+}
+
+// Falls off quickly and then trails to silence, as sound does: a dock is heard at the dock, not across the village (remaster, I).
+void AshShapeFalloff(FSoundAttenuationSettings& A, float Full, float Silent)
+{
+	A.bAttenuate = true;
+	A.bSpatialize = true;
+	A.AttenuationShape = EAttenuationShape::Sphere;
+	A.DistanceAlgorithm = EAttenuationDistanceModel::NaturalSound;
+	A.FalloffMode = ENaturalSoundFalloffMode::Silent;
+	A.dBAttenuationAtMax = -36.f;
+	A.AttenuationShapeExtents = FVector(Full, 0.f, 0.f) * AshConvert::DefaultUnitScale;
+	A.FalloffDistance = (Silent - Full) * AshConvert::DefaultUnitScale;
+}
+
+USoundAttenuation* UAshAssetSubsystem::Falloff(float Full, float Silent)
+{
+	TObjectPtr<USoundAttenuation>& A = SoundFalloffs.FindOrAdd(FIntPoint(FMath::RoundToInt(Full), FMath::RoundToInt(Silent)));
+	if (!A)
+	{
+		A = NewObject<USoundAttenuation>(this);
+		AshShapeFalloff(A->Attenuation, Full, Silent);
+	}
+	return A;
 }
 
 TSharedPtr<FAshPcm, ESPMode::ThreadSafe> AshDecodeMusic(const FString& File)
@@ -178,8 +199,32 @@ TSharedPtr<FAshPcm, ESPMode::ThreadSafe> AshDecodeMusic(const FString& File)
 	if (!FFileHelper::LoadFileToArray(Data, *File)) return nullptr;
 	const std::vector<uint8_t> Bytes(Data.GetData(), Data.GetData() + Data.Num());
 	TSharedPtr<FAshPcm, ESPMode::ThreadSafe> Pcm = MakeShared<FAshPcm, ESPMode::ThreadSafe>();
-	if (!AshDecodeMp3(Bytes, *Pcm)) return nullptr;
-	return Pcm;
+	const FString Kind = FPaths::GetExtension(File).ToLower();
+	if (Kind == TEXT("mp3")) return AshDecodeMp3(Bytes, *Pcm) ? Pcm : nullptr;
+	if (Kind == TEXT("wav"))
+	{
+		ash::audio::Pcm Wav;
+		std::string Err;
+		if (!ash::audio::parseWav(Bytes.data(), Bytes.size(), Wav, Err)) return nullptr;
+		Pcm->Channels = Wav.channels;
+		Pcm->Rate = Wav.sampleRate;
+		Pcm->Samples.Append(Wav.samples.data(), int32(Wav.samples.size()));
+		return Pcm;
+	}
+#if WITH_OGGVORBIS
+	if (Kind == TEXT("ogg"))
+	{
+		FVorbisAudioInfo Ogg;
+		FSoundQualityInfo Info = {};
+		if (!Ogg.ReadCompressedInfo(Data.GetData(), uint32(Data.Num()), &Info) || Info.NumChannels < 1 || Info.NumChannels > 2) return nullptr;
+		Pcm->Channels = int32(Info.NumChannels);
+		Pcm->Rate = int32(Info.SampleRate);
+		Pcm->Samples.SetNumZeroed(int32(Info.SampleDataSize / sizeof(int16)));
+		Ogg.ExpandFile(reinterpret_cast<uint8*>(Pcm->Samples.GetData()), &Info);
+		return Pcm->Samples.Num() ? Pcm : nullptr;
+	}
+#endif
+	return nullptr;
 }
 
 UAshSoundWave* AshSoundAsset(const UObject* Context, const FString& SoundPath, bool bLoop, float Volume)

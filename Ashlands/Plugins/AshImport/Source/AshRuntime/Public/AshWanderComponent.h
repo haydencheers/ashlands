@@ -73,7 +73,7 @@ public:
 	void GoHome();  // ResetActors: back to where they were placed
 	// Plays an idle group (2..9) once, if the skeleton has it.
 	void PlayIdle(int32 Group);
-	UPROPERTY(EditAnywhere, Category = "Ash|Wander") float EscortWaitDistance = 600.f;  // cm: wait for the escorted beyond this (I)
+	UPROPERTY(EditAnywhere, Category = "Ash|Wander") float EscortWaitDistance = 800.f;  // cm: wait for the escorted beyond this (I; scripts give the order at up to 512 units, 676 cm, and they set off at once)
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") float FollowDistance = 180.f;      // cm
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") float StuckSlipSeconds = 3.f;
 	virtual void BeginPlay() override;

@@ -667,3 +667,15 @@ The first entries were written the same morning, some hours after the work, from
 - **Found by the full run:** Ingmar's quest on Solstheim failed about one time in four, since his own sword's frost shield hurt the draugr and did not count as his sword (`HitOnMe`); it does now, ten of ten. People follow the paths again
   in shallow water, and go straight only where they swim.
 - **Checked:** the whole set: 601 passed, none failed (502 s).
+
+### Events that fire on walking up to something or into a place
+- **What:** 63 cases in `tests/cases/walk-ins.txt`. Most let the player walk (or swim, or go through the real door) from outside the distance the script asks for, after seeing that nothing has happened yet: Dagoth Ur's
+  welcome, the dreams, the sleepers by night, those of the roads, Mournhold, Solstheim. Six are tables of deaths that the same scripts notice, the Morag Tong's writs among them. `tools/walk-in-events.pl` lists such events.
+- **Decided by:** the owner asked for these tests. Mine: the choice of events, and the three changes below.
+- **Found and mended:** who was reached within eight seconds of somebody else's greeting counted as greeted and stayed silent however long one stood there; they wait their turn now (`AshChatter`). The distance for greetings was
+  reckoned with 1.42 cm to the unit instead of 1.32. An escort waited for the player beyond 600 cm, but the white guar is told to lead at 676 cm: it stood still until one came nearer; 800 cm now.
+- **Not events of this kind:** of 119 rows of the first, cruder list some 100 only share a script with such a question; most are deaths. The mercenary Calvus's two steps can never happen: their conditions exclude each other.
+- **Sources:** the scripts, places and path grids in the three masters.
+- **Checked:** the new file three times, 63 of 63 each; 113 neighbouring cases once, none failed (talk, people, sound, roads, towns, companions, Bloodmoon). Before that the two calls of the guards failed now and then: they wait for the end of
+  a war cry, and voices cannot be hurried, so these two run in real time now. Balyn failed once, having wandered off; he stands still now.
+- **Not checked:** nobody has heard the greetings since the change. Not the full suite.

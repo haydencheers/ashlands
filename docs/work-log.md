@@ -375,3 +375,13 @@ The first entries were written the same morning, some hours after the work, from
 - **Speed** (1600 x 900, noon, eight pairs of 2.5 s in the densest places of the Bitter Coast and the Grazelands, medians): medium less off 0.07 and 0.08 ms a frame, 0.10 and 0.15 ms of it on the
   card; high 0.4 ms at most. Single runs differ more than that, as other work ran on the computer. Flying low over 150 m in seven seconds, three times each: longest frames 59, 28 and 23 ms off, 15, 18 and 20 on medium, 28, 17 and 20 on high. A cell takes some 60 ms on a worker, at most 0.45 s when busy.
 - **Not checked:** by the owner; other cards; with the art project's ground; wind in motion (only still pictures); a pack of someone else's with holes in its pictures (`M_AshGrassCut` is made, never seen).
+
+### Films: what could play them (E-1, nothing built)
+- **What:** all 17 films are Bink 1, revision `i`. Unreal's own Bink library refuses every one ("No Bink 1 support"); Windows' Media Foundation refuses the three tried. The public descriptions explain the container, the
+  sound and most of the picture, but not four sets of constants without which no picture comes out. Found and measured facts are in [spec/bink.md](../spec/bink.md), with how the 53 script calls use films.
+- **Why it stops here:** every way left needs the owner: taking constants out of somebody's decoder, or asking players to install a library. The code is unchanged: films are still passed over and scripts carry on.
+- **Decided by:** the owner that films are played. That no decoder's source is read, and to stop if no clean way is found: the lead's brief to the sub agent, which stopped.
+- **Sources:** the files and scripts; Unreal's Bink headers; MultimediaWiki and the blog "Kostya's Boring Codec World", facts only. READMEs and licences, not source, of the decoders found. A web search returned a few lines
+  *about* FFmpeg's decoder (names of its parts, no constants); none of it is used.
+- **Checked:** two small trial programs outside the repository; every frame's offsets and lengths in all 17 files. Not checked: that the described parts really decode; any decoder found; whether MIT is truly the
+  licence of what `bonkdec` holds, which rests on its author's word; Unreal's present licence on LGPL libraries (its page refused to be read). No build and no test run, as only documents changed.

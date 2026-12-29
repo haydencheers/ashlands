@@ -35,5 +35,6 @@ Implementers work **only** from the documents in this folder. Each fact in a spe
 | [scripts.md](scripts.md) | SCPT records and the script language front end: lexer, grammar, AST, every tolerance rule the shipped scripts need, the function table |
 | [script-runtime.md](script-runtime.md) | Script execution: instances and frames, value rules, the bytecode, the VM and its host interface, format strings |
 | [rules.md](rules.md) | Our Remastered rules (not the original's): actor stats incl. NPC autocalc, melee and ranged hits, armour, fatigue, skill use, crime |
+| [bink.md](bink.md) | The films: container, what is publicly described of picture and sound, what is missing, how scripts use them |
 | [observations/subrecord-stats.md](observations/subrecord-stats.md) | Generated survey: each subrecord's tag, count and size range for every record type |
 | [observations/nif-block-types.md](observations/nif-block-types.md) | Generated survey of NIF block type names |

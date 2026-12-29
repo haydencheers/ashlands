@@ -209,7 +209,7 @@ Each card: read the line with `questcheck`, write `tests/sources/<line>.src`, ru
 ## E. World and sky (stage 4)
 | Card | Do | Items | Size |
 |---|---|---|---|
-| E-1 | **Films from the install** (decided: play). First find out what can read these old `.bik` files lawfully: the engine's own Bink reads newer ones, so test it; else a library under a licence that suits ours, or Windows' own. Then: full screen, sound, skipping with any button, scripts wait as in the original, a missing film is skipped. Never convert or ship one | B-021 | M |
+| E-1 | **Films from the install** (decided: play). First find out what can read these old `.bik` files lawfully: the engine's own Bink reads newer ones, so test it; else a library under a licence that suits ours, or Windows' own. Then: full screen, sound, skipping with any button, scripts wait as in the original, a missing film is skipped. Never convert or ship one. **29 December: looked into, not built; waits for the owner.** Neither Unreal's Bink nor Windows opens them, and the public descriptions lack four sets of constants ([spec/bink.md](../spec/bink.md)). Choices: (a) a separate agent takes only those constants from a decoder under the MIT licence into the spec, and we write our own; (b) a separately installed library under the LGPL; (c) no films in the first release | B-021 | L with (a), M with (b) |
 | E-2 | The wilds refill, bodies go | B-024 | M |
 | E-3 | Moons, stars, drifting clouds, the red moon | B-026 | M |
 | E-4 | Mournhold under the sky | B-020 | M |

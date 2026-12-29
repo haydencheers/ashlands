@@ -99,7 +99,7 @@ Done when: every line has a case that reaches its last entry. Werewolf talk and 
 | Third-person view | B-025 | L | open |
 | Options for picture, sound and keys; colours and text size | B-096, B-097, B-102, B-103, B-104 | S each | open |
 | Loading screens with the game's pictures; credits | B-098 | S | open |
-| Films played from the install, skipped with a button | B-021 | M | open |
+| Films played from the install, skipped with a button | B-021 | M to L | looked into, not built: which decoder is the owner's decision (E-1, [spec/bink.md](../spec/bink.md)) |
 
 ## Stage 6. Mods
 

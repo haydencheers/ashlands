@@ -46,6 +46,17 @@ struct FAshJournalEntry
 	UPROPERTY() int32 Day = 0;
 };
 
+// What somebody said about a topic, kept in the journal: once for each different answer, by who gave it first.
+USTRUCT()
+struct FAshHeard
+{
+	GENERATED_BODY()
+	UPROPERTY() FString Topic;  // as the data spells it
+	UPROPERTY() FString Who;    // the speaker's name
+	UPROPERTY() FString Text;
+	UPROPERTY() int32 Day = 0;
+};
+
 UCLASS()
 class ASHRUNTIME_API UAshDialogueSubsystem : public UGameInstanceSubsystem
 {
@@ -79,6 +90,8 @@ public:
 
 	UPROPERTY() FAshPlayerSheet Player;
 	UPROPERTY() TArray<FAshJournalEntry> JournalEntries;
+	UPROPERTY() TArray<FAshHeard> Heard;             // in the order it was said
+	SAshDialogueWindow* TalkWindow() const { return Window.Get(); }
 	TSet<FString> KnownTopics;                       // topic ids, lower case
 	TMap<FString, FString> TopicNames;               // lower case -> as spelled
 	TMap<FString, int32> DispositionChange;          // reference key -> change from the base disposition
@@ -106,7 +119,8 @@ private:
 	bool HandleFactionCall(const FString& Function, UAshReferenceComponent* Self, std::span<const ash::script::Value> Args, double& Result);
 	void RefreshTopics();
 	void RunResult(const std::string& Script);
-	void FillVariables(ash::dialogue::MapTextVariables& Vars) const;
+	void FillVariables(ash::dialogue::MapTextVariables& Vars, const UAshReferenceComponent* Who = nullptr) const;  // Who: else the one spoken to
+	void Remember(const ash::dialogue::Line& Line);
 	FString CellName() const;
 
 	TWeakObjectPtr<UAshReferenceComponent> Speaker;

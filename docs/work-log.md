@@ -584,3 +584,13 @@ The first entries were written the same morning, some hours after the work, from
   since a dead quest giver would stay dead.
 - **Found on the way:** a guard on his way to arrest the player counted as their companion, since he follows them: he fought for them, and a blow at him would have been no crime. Mended.
 - **Left:** crimes that are heard and not seen; the settings for how far a witness sees (mods only).
+
+### Opinion, subtitles, and what was heard (G-a in part, G-b)
+- **What:** the talk window shows the speaker's opinion as a number and a bar; a change stands beside it for five seconds. What people say aloud near the player is shown with the speaker's name and goes when the voice ends; the
+  option that was there, on from the start, turns it off. Script speeches use the same place, no longer the messages. A voice stops when its speaker dies. People who run away say so (B-062). Link marks in mods' lines work and are not
+  shown (B-063). The journal has a third page: every topic an answer was heard to, by letter, with what was said, by whom and when; words that name such a topic lead to it, there and on the page by date (B-049). Save version 28.
+- **Decided by:** the plan. Mine: 20 metres for subtitles, three at once; the same answer from a second person is not kept twice; refusals are not kept; no links on the quest page, where they would stand between the quests for a controller.
+- **Found on the way:** lines said unasked never had their names filled in (`%PCName` and the like); they have now. The three masters hold no link marks.
+- **Sources:** the audit of 29 December, the data.
+- **Left:** see the card. Topics heard before this version are not in the journal until they are asked about again.
+- **Not checked:** nobody has seen the bar, the subtitles or the new page; the links by mouse and controller; subtitles with real sound; the option turned off. A save of version 27 was tried once by hand.

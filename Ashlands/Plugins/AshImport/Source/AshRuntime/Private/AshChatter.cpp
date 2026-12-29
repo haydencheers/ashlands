@@ -24,7 +24,7 @@ constexpr float kHearing = 2000.f;
 
 struct FMind
 {
-	bool bGreeted = false, bFighting = false;
+	bool bGreeted = false, bFighting = false, bFleeing = false;
 	float Health = -1.f, Quiet = 0.f;
 	float Greeting = 0.f, Muttering = 0.f;  // until the next of each may come
 };
@@ -78,7 +78,14 @@ void AshChatter::Tick(UGameInstance* GI, float DeltaTime)
 		Mind.Muttering -= Step;
 		const float Health = C->GetStats().health;
 		const bool bFighting = C->IsFighting();
-		if (bFighting && !Mind.bFighting) Say(A, "Attack");
+		const UAshVoiceSubsystem* Voice = GI->GetSubsystem<UAshVoiceSubsystem>();
+		if (!C->IsFleeing()) Mind.bFleeing = false;
+		if (C->IsFleeing())
+		{
+			// Once for each flight, as soon as they have finished what they were saying.
+			if (!Mind.bFleeing && Mind.Quiet <= 0.f && Voice && Voice->SayDone(R)) { Mind.bFleeing = true; Say(A, "Flee"); }
+		}
+		else if (bFighting && !Mind.bFighting) Say(A, "Attack");
 		else if (Mind.Health >= 0.f && Health < Mind.Health && FMath::FRand() < 0.4f) Say(A, "Hit");
 		Mind.bFighting = bFighting;
 		Mind.Health = Health;

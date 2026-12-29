@@ -2,12 +2,18 @@
 #include "AshTone.h"
 #include "AshGamepad.h"
 
+#include "Framework/Application/SlateApplication.h"
+#include "Framework/Text/SlateHyperlinkRun.h"
 #include "Styling/CoreStyle.h"
+#include "Styling/SlateStyle.h"
+#include "Styling/SlateTypes.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/SBoxPanel.h"
+#include "Widgets/Layout/SWrapBox.h"
+#include "Widgets/Text/SRichTextBlock.h"
 #include "Widgets/Text/STextBlock.h"
 
 namespace
@@ -25,6 +31,22 @@ TSharedRef<STextBlock> JrnLabel(const FString& Text, const FLinearColor& Colour,
 		.Font(FCoreStyle::GetDefaultFontStyle("Regular", Size))
 		.ColorAndOpacity(Colour)
 		.AutoWrapText(true);
+}
+
+const FSlateStyleSet& JrnStyle()
+{
+	static const TSharedRef<FSlateStyleSet> S = []()
+	{
+		TSharedRef<FSlateStyleSet> New = MakeShared<FSlateStyleSet>(TEXT("AshJournal"));
+		const FTextBlockStyle Text = FTextBlockStyle().SetFont(FCoreStyle::GetDefaultFontStyle("Regular", 15)).SetColorAndOpacity(JrnInk);
+		FTextBlockStyle Link = Text;
+		Link.SetColorAndOpacity(FLinearColor(0.05f, 0.12f, 0.42f, 1.f));
+		const FButtonStyle Plain = FButtonStyle().SetNormal(FSlateNoResource()).SetHovered(FSlateNoResource()).SetPressed(FSlateNoResource());
+		New->Set("JrnText", Text);
+		New->Set("JrnLink", FHyperlinkStyle().SetUnderlineStyle(Plain).SetTextStyle(Link).SetPadding(FMargin(0)));
+		return New;
+	}();
+	return *S;
 }
 }  // namespace
 
@@ -46,12 +68,15 @@ void SAshJournalWindow::Construct(const FArguments& InArgs)
 	OnClose = InArgs._OnClose;
 	Followed = InArgs._Followed;
 	OnFollow = InArgs._OnFollow;
-	auto Tab = [this](const TCHAR* Name, bool bQuests)
+	Heard = InArgs._Heard;
+	Links = InArgs._Links;
+	for (const FAshHeard& H : Heard) Names.Add(H.Topic.ToLower(), H.Topic);
+	auto Tab = [this](const TCHAR* Name, EPage To)
 	{
 		// Not for the highlight, nor is Close: they have keys, and stood between it and the quests.
 		return SNew(SButton).IsFocusable(false)
 			.ButtonColorAndOpacity(JrnTab)
-			.OnClicked_Lambda([this, bQuests]() { ShowPage(bQuests); return FReply::Handled(); })
+			.OnClicked_Lambda([this, To]() { Trail.Reset(); ShowPage(To); return FReply::Handled(); })
 			[JrnLabel(Name, JrnPaper, 14)];
 	};
 	ChildSlot
@@ -69,8 +94,9 @@ void SAshJournalWindow::Construct(const FArguments& InArgs)
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 10)
 				[
 					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 8, 0)[Tab(TEXT("Journal"), false)]
-					+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 8, 0)[Tab(TEXT("Quests"), true)]
+					+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 8, 0)[Tab(TEXT("Journal"), EPage::Journal)]
+					+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 8, 0)[Tab(TEXT("Quests"), EPage::Quests)]
+					+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 8, 0)[Tab(TEXT("Topics"), EPage::Topics)]
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[JrnLabel(AshPad::Active() ? TEXT("LB / RB") : TEXT("Tab"), JrnFaded, 12)]
 					+ SHorizontalBox::Slot().FillWidth(1.f)
 					+ SHorizontalBox::Slot().AutoWidth()
@@ -88,7 +114,7 @@ void SAshJournalWindow::Construct(const FArguments& InArgs)
 			]
 		]
 	];
-	ShowPage(false);
+	Fill();
 }
 
 FString SAshJournalWindow::QuestTitle(const FString& Name, const FString& Id)
@@ -115,12 +141,130 @@ FString SAshJournalWindow::QuestTitle(const FString& Name, const FString& Id)
 	return Group + (Out.IsEmpty() ? Id : Out.TrimEnd());
 }
 
-void SAshJournalWindow::ShowPage(bool bQuests)
+void SAshJournalWindow::ShowPage(EPage To)
 {
-	if (bQuests != bQuestPage && Scroll) Scroll->SetScrollOffset(0.f);  // each page from its top
-	if (bQuests != bQuestPage) AshTone::Play(nullptr, TEXT("book page"));
-	bQuestPage = bQuests;
+	if (To != At && Scroll) Scroll->SetScrollOffset(0.f);  // each page from its top
+	if (To != At) AshTone::Play(nullptr, TEXT("book page"));
+	At = To;
+	Fill();
+}
+
+void SAshJournalWindow::OpenTopic(const FString& Topic)
+{
+	const FString* Name = Names.Find(Topic.ToLower());
+	if (!Name) return;
+	if (At != EPage::Topics) Trail.Reset();
+	if (Trail.IsEmpty() || Trail.Last() != *Name) Trail.Add(*Name);
+	At = EPage::Topics;
+	Scroll->SetScrollOffset(0.f);
+	AshTone::Play(nullptr, TEXT("book page"));
+	Fill();
+	TakeKeys();
+}
+
+void SAshJournalWindow::Back()
+{
+	if (Trail.Num()) Trail.Pop();
+	Scroll->SetScrollOffset(0.f);
+	AshTone::Play(nullptr, TEXT("book page"));
+	Fill();
+	TakeKeys();
+}
+
+void SAshJournalWindow::TakeKeys()
+{
+	if (FSlateApplication::IsInitialized()) FSlateApplication::Get().SetKeyboardFocus(SharedThis(this));
+}
+
+TSharedRef<SWidget> SAshJournalWindow::Linkable(const FString& Text, const FString& Not)
+{
+	TArray<SAshDialogueWindow::FLink> Here;
+	if (Links && Names.Num()) Here = Links(Text);
+	Here.RemoveAll([&](const SAshDialogueWindow::FLink& L) { return L.Topic.Equals(Not, ESearchCase::IgnoreCase) || !Names.Contains(L.Topic.ToLower()); });
+	for (const SAshDialogueWindow::FLink& L : Here) LinkedTopics.AddUnique(L.Topic);
+	if (Here.IsEmpty()) return JrnLabel(Text, JrnInk);
+	return SNew(SRichTextBlock)
+		.Text(FText::FromString(SAshDialogueWindow::Markup(Text, Here, TEXT("JrnLink"))))
+		.TextStyle(JrnStyle(), "JrnText")
+		.DecoratorStyleSet(&JrnStyle())
+		.AutoWrapText(true)
+		+ SRichTextBlock::HyperlinkDecorator(TEXT("topic"), FSlateHyperlinkRun::FOnClick::CreateLambda([this](const FSlateHyperlinkRun::FMetadata& M)
+		{
+			// On the next frame: the page with the word just clicked is thrown away.
+			if (const FString* T = M.Find(TEXT("href")))
+				RegisterActiveTimer(0.f, FWidgetActiveTimerDelegate::CreateLambda([this, To = *T](double, float) { OpenTopic(To); return EActiveTimerReturnType::Stop; }));
+		}));
+}
+
+void SAshJournalWindow::FillTopics()
+{
+	auto Add = [this](const TSharedRef<SWidget>& W, float Top) { Page->AddSlot().AutoHeight().Padding(0, Top, 0, 0)[W]; };
+	if (Trail.Num())
+	{
+		const FString Topic = Trail.Last();
+		Add(SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[JrnLabel(Topic, JrnRed, 18)]
+			+ SHorizontalBox::Slot().AutoWidth()
+			[
+				SNew(SButton)
+				.ButtonColorAndOpacity(JrnTab)
+				.OnClicked_Lambda([this]() { Back(); return FReply::Handled(); })
+				[JrnLabel(Trail.Num() > 1 ? TEXT("Back to ") + Trail[Trail.Num() - 2] : FString(TEXT("All topics")), JrnPaper, 14)]
+			], 0);
+		Said = Topic;
+		for (const FAshHeard& H : Heard)
+		{
+			if (H.Topic != Topic) continue;
+			Add(JrnLabel(FString::Printf(TEXT("%s, %s"), *H.Who, *DateText(H.Day)), JrnFaded, 13), 12);
+			Add(Linkable(H.Text, Topic), 2);
+			Said += FString::Printf(TEXT(" | %s: %s"), *H.Who, *H.Text);
+		}
+		return;
+	}
+	if (Names.IsEmpty())
+	{
+		Add(JrnLabel(TEXT("Nothing yet. What people tell you when you ask about a topic is kept here."), JrnFaded), 0);
+		return;
+	}
+	TArray<FString> Keys;
+	Names.GetKeys(Keys);
+	Keys.Sort([](const FString& A, const FString& B) { return A.Compare(B, ESearchCase::CaseSensitive) < 0; });
+	// The letters lead down the page. They are for the mouse: the highlight goes from topic to topic.
+	TSharedRef<SWrapBox> Letters = SNew(SWrapBox).UseAllottedSize(true);
+	Add(Letters, 0);
+	TCHAR Last = 0;
+	for (const FString& K : Keys)
+	{
+		const FString Name = Names[K];
+		const TCHAR Letter = FChar::ToUpper(K[0]);
+		if (Letter != Last)
+		{
+			const TSharedRef<SWidget> Heading = JrnLabel(FString::Chr(Letter), JrnRed, 16);
+			Letters->AddSlot().Padding(0, 0, 4, 4)
+			[
+				SNew(SButton).IsFocusable(false)
+				.ButtonColorAndOpacity(JrnTab)
+				.OnClicked_Lambda([this, To = TWeakPtr<SWidget>(Heading)]() { if (To.IsValid()) Scroll->ScrollDescendantIntoView(To.Pin(), true, EDescendantScrollDestination::TopOrLeft); return FReply::Handled(); })
+				[JrnLabel(FString::Chr(Letter), JrnPaper, 13)]
+			];
+			Add(Heading, 10);
+			Last = Letter;
+		}
+		Add(SNew(SButton)
+			.ButtonColorAndOpacity(FLinearColor::Transparent)
+			.OnClicked_Lambda([this, Name]() { OpenTopic(Name); return FReply::Handled(); })
+			[JrnLabel(Name, JrnInk)], 0);
+		Said += (Said.IsEmpty() ? TEXT("") : TEXT("; ")) + Name;
+	}
+}
+
+void SAshJournalWindow::Fill()
+{
+	const bool bQuests = At == EPage::Quests;
 	Page->ClearChildren();
+	Said.Reset();
+	LinkedTopics.Reset();
+	if (At == EPage::Topics) { FillTopics(); return; }
 	auto Add = [this](const TSharedRef<SWidget>& W, float Top) { Page->AddSlot().AutoHeight().Padding(0, Top, 0, 0)[W]; };
 	if (Entries.IsEmpty())
 	{
@@ -136,7 +280,7 @@ void SAshJournalWindow::ShowPage(bool bQuests)
 			const FEntry& E = Entries[I];
 			if (E.Day != LastDay) Add(JrnLabel(DateText(E.Day), JrnRed, 16), LastDay < 0 ? 0 : 14);
 			LastDay = E.Day;
-			Add(JrnLabel(E.Text, JrnInk), 4);
+			Add(Linkable(E.Text), 4);
 		}
 		return;
 	}
@@ -202,12 +346,14 @@ void SAshJournalWindow::ShowPage(bool bQuests)
 FReply SAshJournalWindow::OnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Key)
 {
 	if (Key.GetKey() != EKeys::Tab) return SCompoundWidget::OnPreviewKeyDown(Geometry, Key);
-	ShowPage(!bQuestPage);
+	Trail.Reset();
+	ShowPage(EPage((uint8(At) + 1) % 3));
 	return FReply::Handled();
 }
 
 FReply SAshJournalWindow::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key)
 {
+	if (Key.GetKey() == EKeys::Escape && At == EPage::Topics && Trail.Num()) { Back(); return FReply::Handled(); }
 	if (Key.GetKey() == EKeys::J || Key.GetKey() == EKeys::Escape) { OnClose.ExecuteIfBound(); return FReply::Handled(); }
 	return SCompoundWidget::OnKeyDown(Geometry, Key);
 }

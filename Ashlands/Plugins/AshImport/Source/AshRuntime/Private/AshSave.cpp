@@ -60,7 +60,7 @@ static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinu
 namespace
 {
 constexpr uint32 kSaveMagic = 0x56534841;  // "AHSV"
-constexpr int32 kSaveVersion = 27;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water; 19 list edits and flags; 20 open doors, the light in hand; 21 whose game it is; 22 the strength of standing effects; 23 magic on others, deaths not yet noticed, hunters, weather to come; 24 where the living went; 25 health by level, whose magic it is; 26 things with a history of their own; 27 rooms seen and notes on the map. 2 and on are read
+constexpr int32 kSaveVersion = 28;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water; 19 list edits and flags; 20 open doors, the light in hand; 21 whose game it is; 22 the strength of standing effects; 23 magic on others, deaths not yet noticed, hunters, weather to come; 24 where the living went; 25 health by level, whose magic it is; 26 things with a history of their own; 27 rooms seen and notes on the map; 28 what was heard of each topic. 2 and on are read
 constexpr int32 kSaveAutosaveSlots = 3;
 constexpr float kSaveDoorGapSeconds = 60.f;  // no door autosave sooner than this after the last one
 
@@ -90,6 +90,7 @@ struct FAshSavedScript
 FArchive& operator<<(FArchive& A, FAshSavedLocals& L) { return A << L.Shorts << L.Longs << L.Floats; }
 FArchive& operator<<(FArchive& A, FAshSavedScript& S) { return A << S.Id << S.Target << S.bActive << S.Locals; }
 FArchive& operator<<(FArchive& A, FAshJournalEntry& E) { return A << E.Quest << E.Index << E.Text << E.Day; }
+FArchive& operator<<(FArchive& A, FAshHeard& H) { return A << H.Topic << H.Who << H.Text << H.Day; }
 
 struct FAshSavedEffect
 {
@@ -206,6 +207,7 @@ struct FAshSaveData
 	TMap<FString, int32> WeatherToCome;
 	TMap<FString, FAshPlan> Plans;  // version 27: rooms seen and notes on the map
 	TArray<FAshMapNote> Notes;
+	TArray<FAshHeard> Heard;   // version 28: what people said of each topic
 	int64 Written = 0;         // version 21: when (UTC ticks); a file's own time has whole seconds
 	bool bStartupDue = false;  // from before version 20: the game's Startup script has never run
 
@@ -279,6 +281,7 @@ struct FAshSaveData
 		if (Version >= 25) A << LevelHealth << TheirMagic;
 		if (Version >= 26) A << NextItem << ItemSoul;
 		if (Version >= 27) A << Plans << Notes;
+		if (Version >= 28) A << Heard;
 		if (Version >= 21) A << Who << Written << Explored;
 		// Before that no save said whose it was: by who they are. The same person started twice counts as one.
 		else if (A.IsLoading()) Who = TEXT("old ") + FMD5::HashAnsiString(*FString::Printf(TEXT("%s|%s|%d"), *Name, *Race, bFemale ? 1 : 0).ToLower());  // not class or sign: an autosave can come before they are chosen
@@ -451,6 +454,7 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 
 	const UAshDialogueSubsystem& Dl = *GI->GetSubsystem<UAshDialogueSubsystem>();
 	D.Entries = Dl.JournalEntries;
+	D.Heard = Dl.Heard;
 	D.KnownTopics = Dl.KnownTopics;
 	D.TalkedTo = Dl.TalkedTo;
 	D.TopicNames = Dl.TopicNames;
@@ -776,6 +780,7 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 
 	UAshDialogueSubsystem& Dl = *GI->GetSubsystem<UAshDialogueSubsystem>();
 	Dl.JournalEntries = D.Entries;
+	Dl.Heard = D.Heard;
 	Dl.KnownTopics = D.KnownTopics;
 	Dl.TalkedTo = D.TalkedTo;
 	Dl.TopicNames = D.TopicNames;

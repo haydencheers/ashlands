@@ -236,8 +236,8 @@ Each card: read the line with `questcheck`, write `tests/sources/<line>.src`, ru
 ## G. Talk and journal (stages 4 and 5)
 | Card | Do | Items | Size |
 |---|---|---|---|
-| G-a | Opinion shown and changing; remarks on dress; fleeing and following lines; subtitles; link marks | B-060 to B-063 | M |
-| G-b | Every topic heard is kept, with links | B-049 | M |
+| G-a | Opinion shown and changing; remarks on dress; fleeing and following lines; subtitles; link marks | B-060 to B-063 | M: opinion, subtitles, fleeing lines, link marks done 29 Dec; left: what persuasion wins wearing off, deals changing opinion, player's numbers as magic has them, intruder and following lines |
+| G-b | Every topic heard is kept, with links | B-049 | M: done 29 Dec (`talk.txt`) |
 | G-c | Script orders reach whom they are meant for; resting where it is dangerous (with A) | B-083, B-055 | S |
 
 ## M. Mods (stage 6; lanes A and R): **only if somebody asks**

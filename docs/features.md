@@ -38,7 +38,7 @@ This is the full list of features Ashlands needs to run the three masters, with 
 | 9. Magic | 49 | 24 | 0 | 29 | 0 | Spellmaking and enchanting done; detect, reflect, absorb, disintegrate, demoralize and command missing |
 | 10. AI | 5 | 22 | 0 | 12 | 1 | No greetings or idle chatter; straight-line wander and escort |
 | 11. Crime | 9 | 7 | 0 | 8 | 0 | No trespass, faction murder penalties, jail skill loss or crime voice lines |
-| 12. Dialogue and journal | 38 | 13 | 0 | 7 | 1 | Factions done; disease and vampire conditions read 0; no topic index |
+| 12. Dialogue and journal | 38 | 13 | 0 | 7 | 1 | Factions done; disease and vampire conditions read 0 |
 | 13. Scripting | 53 | 18 | 0 | 24 | 4 | Werewolf, video and resist functions among the missing |
 | 14. Items and economy | 22 | 8 | 1 | 6 | 0 | Barter and services work; wear is per item type |
 | 15. UI | 10 | 18 | 0 | 12 | 1 | No title screen, options, local map or tooltips |
@@ -731,10 +731,10 @@ Effect numbers and counts are from inventory §5 (uses across SPEL, ENCH, ALCH, 
 | Persuasion near-success raises no disposition (original bug) | n/a | | We won't copy the bug |
 | Service Refusal and Info Refusal | partial | | Service Refusal asked before services; Info Refusal not checked |
 | Services by class/record flags: barter, spells, training, spellmaking, enchanting, repair, travel, companion, persuasion | partial | 650 NPCs, 130 creatures | Barter, spells, training, spellmaking, enchanting, repair, travel, persuasion; no companion share |
-| Disposition changes; disposition bar | partial | ModDisposition ×1,819, SetDisposition ×164 | Changes kept; no bar |
+| Disposition changes; disposition bar | partial | ModDisposition ×1,819, SetDisposition ×164 | Bar and number while talking, with what changed; persuasion does not wear off |
 | Voiced responses play their file | done | 6,264 voiced INFOs | `AshVoice.cpp` (→ runtime, step 6) |
 | Lip/talk animation | missing | | |
-| Voice DIAL lines (Hello, Idle, Attack, Flee, Hit, Thief, Intruder) | missing | 17 voice DIALs | |
+| Voice DIAL lines (Hello, Idle, Attack, Flee, Hit, Thief, Intruder) | partial | 17 voice DIALs | `AshChatter.cpp`, with subtitles; Intruder is never said |
 | Creature dialogue | partial | | Same path; not checked |
 | Window: name, history with links | done | | `AshDialogueWindow.cpp` (remaster) |
 | No dialogue with hostile actors except yield cases | partial | | Not enforced in general |
@@ -745,8 +745,8 @@ Effect numbers and counts are from inventory §5 (uses across SPEL, ENCH, ALCH, 
 | GetJournalIndex | done | ×1,452 | |
 | Quest name and finished flags | done | QSTN 1,238, QSTF 1,644 | Expansion files carry them, also for original quests |
 | Quest restart flag | missing | 7 | |
-| Journal UI by date; quest view | partial | | Two pages; no topic index, no link clicking |
-| Topic index (known topics with their responses) | missing | | |
+| Journal UI by date; quest view | done | | Three pages; topics heard are links on the pages by date and by topic |
+| Topic index (known topics with their responses) | done | | What was said, by whom, on which day; in the save (version 28) |
 | FillJournal | missing | ×0 | Debug |
 | "Your journal has been updated" | done | | |
 | ModReputation / SetReputation / GetReputation | partial | ×236 / ×0 / ×0 | ModReputation works; no cap |

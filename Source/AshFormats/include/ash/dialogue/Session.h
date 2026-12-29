@@ -122,6 +122,9 @@ public:
     std::string substitute(std::string_view text, const TextVariables& vars) const;
     // Hyperlinks to Topic-type topics: case-insensitive, whole words, longest topic first (spec §9.3).
     std::vector<TextSpan> findLinks(std::string_view text) const;
+    // The same for a line as written: words between '@' and '#' are links by the writer's hand. The two signs are taken
+    // out of the text; a mark that names no topic is plain text.
+    std::vector<TextSpan> takeMarks(std::string& text) const;
 
     // Journal (spec §6, §9.6). Text is UTF-8; substituted when vars is given.
     std::string journalText(std::string_view quest, int index, const TextVariables& vars) const;

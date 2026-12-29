@@ -442,6 +442,12 @@ TEST(session_links) {
     // Not inside a word.
     CHECK(s.findLinks("Vivecs").empty());
 
+    // Marks made by the writer: a link even inside a word, and the signs are not shown. An unknown name is plain text.
+    std::string line = "Un@Vivec#ian @no such topic# a@b, 3, Balmora.";
+    spans = s.takeMarks(line);
+    CHECK(line == "UnVivecian no such topic a@b, 3, Balmora.");
+    CHECK(spans.size() == 2 && spans[0].topic == "Vivec" && spans[0].begin == 2 && spans[0].end == 7 && spans[1].topic == "Balmora");
+
     // A real response: Elone on Seyda Neen.
     FakeGame e = speaker("elone", "Seyda Neen");
     MapTextVariables vars = playerVars();

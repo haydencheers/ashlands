@@ -2,7 +2,7 @@
 
 #include "AshAmbience.h"
 #include "AshAssets.h"
-#include "AshMessages.h"
+#include "AshCombatComponent.h"
 #include "AshOptions.h"
 #include "AshReference.h"
 #include "AshScripts.h"
@@ -36,10 +36,15 @@ void UAshVoiceSubsystem::Say(UAshReferenceComponent* Speaker, const FString& Sou
 	if (S.Audio.IsValid()) S.Audio->SetVolumeMultiplier(AshOptions::VoiceVolume());
 	// Silent fallback: about 15 characters a second, at least 1.5 s.
 	S.bAudible = S.Audio.IsValid();
-	S.EndTime = FPlatformTime::Seconds() + FMath::Max(1.5, Subtitle.Len() / 15.0);
+	S.EndTime = S.ReadUntil = FPlatformTime::Seconds() + FMath::Max(1.5, Subtitle.Len() / 15.0);
+	S.Who = Speaker;
+	S.Words = Subtitle;
+	const UAshCombatComponent* Body = Speaker && Speaker->GetOwner() ? Speaker->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+	S.bAlive = Body && !Body->IsDead();
+	const UAshScriptSubsystem* Scripts = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	if (const ash::esm::BaseObject* B = Speaker && Scripts && Scripts->World() ? Scripts->World()->findBase(TCHAR_TO_UTF8(*Speaker->BaseId.ToString())) : nullptr)
+		if (B->actor) S.Name = UTF8_TO_TCHAR(B->name.c_str());
 	UE_LOG(LogAshVoice, Display, TEXT("Say %s: %s%s"), *Key, *SoundPath, Wave ? TEXT("") : TEXT(" (missing: silent)"));
-	if (!Subtitle.IsEmpty() && (AshOptions::Subtitles() || !S.bAudible || AshOptions::VoiceVolume() <= 0.f))
-		if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(Subtitle);
 }
 
 bool UAshVoiceSubsystem::SayDone(const UAshReferenceComponent* Speaker) const

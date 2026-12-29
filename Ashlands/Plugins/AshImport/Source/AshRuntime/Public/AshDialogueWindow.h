@@ -18,6 +18,7 @@ public:
 
 	SLATE_BEGIN_ARGS(SAshDialogueWindow) {}
 		SLATE_ARGUMENT(FString, SpeakerName)
+		SLATE_ARGUMENT(TFunction<int32()>, Opinion)  // what the speaker thinks of the player, 0 to 100; none: not shown
 		SLATE_EVENT(FOnTopic, OnTopic)      // a topic in the list or a hyperlink in the text
 		SLATE_EVENT(FOnChoice, OnChoice)
 		SLATE_EVENT(FSimpleDelegate, OnGoodbye)
@@ -40,13 +41,22 @@ public:
 	void SetGoodbyeOnly(bool bOnly);
 	void SetServices(const TArray<FString>& Services);
 
+	// "Disposition 45", and for a few seconds after a change "Disposition 52 (+7)". Empty when none is shown.
+	FString OpinionText();
+
 	static const ISlateStyle& Style();
+	// Text with its links as rich text; the link style is looked up in the widget's own style set.
+	static FString Markup(const FString& Text, const TArray<FLink>& Links, const TCHAR* LinkStyle = TEXT("AshLink"));
 	static FString EscapeMarkup(const FString& S);
 
 private:
 	FOnTopic OnTopic;
 	FOnChoice OnChoice;
 	FSimpleDelegate OnGoodbye;
+	void NoteOpinion();  // looks again, and remembers a change for a while
+	TFunction<int32()> Opinion;
+	int32 OpinionNow = -1, OpinionChange = 0;
+	double OpinionUntil = 0;  // platform seconds
 	FOnTopic OnService;
 	TSharedPtr<SVerticalBox> ServiceBox;
 	TSharedPtr<SScrollBox> Lines;

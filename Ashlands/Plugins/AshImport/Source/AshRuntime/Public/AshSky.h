@@ -123,6 +123,9 @@ public:
 	void ForceWeather(int32 W, bool bInstant);
 	int32 GetWeather() const { return Current; }
 	int32 GetNextWeather() const { return Next; }
+	struct FAshAir Air() const;  // what is in the air now
+	void Strike(float Hold = 0.f);  // a stroke of lightning, and its clap
+	class UAshStormComponent* GetStorm() const { return Storm; }
 	float RainNow() const;  // 0 to 1: how hard it rains
 
 	void Apply(float Hour);
@@ -154,11 +157,9 @@ private:
 	int32 PhaseDrawn[2] = {-1, -1};
 	FVector LitFrom = FVector::ZeroVector;  // where the night's light comes from
 	float LitAtHour = 0.f;
-	UPROPERTY() TObjectPtr<class UInstancedStaticMeshComponent> Precip;
-	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> PrecipMaterial;
-	TArray<FVector> DropPos;
-	TArray<float> DropStopZ;
-	int32 PrecipKind = -1;
+	UPROPERTY() TObjectPtr<class UAshStormComponent> Storm;
+	bool bPutThere = true;   // the weather did not come but was there
+	float ClapIn = -1.f, ClapLoud = 1.f;
 	float LastSkyLight = 1.f;
 	int32 Current = 0, Next = 0;
 	float Blend = 1.f;                 // 0 at Current, 1 at Next

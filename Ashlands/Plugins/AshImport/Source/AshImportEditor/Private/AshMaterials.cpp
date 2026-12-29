@@ -793,18 +793,259 @@ void BuildMapOver(FBuilder& B)
 	D->Opacity.Connect(0, B.Bin<UMaterialExpressionMultiply>(B.Unary<UMaterialExpressionSaturate>(B.Bin<UMaterialExpressionSubtract>(B.Const(1.f), Tex, 0, OutA)), B.Scalar(TEXT("Much"), 1.f)));
 }
 
+// The height of the highest thing at a place; far below where the map does not reach.
+const TCHAR* const GRoof = TEXT(
+	"struct FRoof { static float At(Texture2D M, SamplerState S, float2 P, float2 Mid) {\n"
+	"	float2 O = abs(P - Mid);\n"
+	"	if (max(O.x, O.y) > 4650) return -1e9;\n"
+	"	return M.SampleLevel(S, frac(P / 9600), 0).r; } };\n");
+
+UMaterialExpression* HeightMap(FBuilder& B)
+{
+	auto* T = B.New<UMaterialExpressionTextureObjectParameter>();
+	T->ParameterName = TEXT("Map");
+	T->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/Black.Black"));
+	T->SamplerType = SAMPLERTYPE_Color;
+	return T;
+}
+
+// Patches without a grid to be seen in them: slopes at random points instead of heights, five sizes, each turned by another angle,
+// and the whole bent by itself. (Random heights on a square grid, smoothed, look like squares that were smoothed.)
+const TCHAR* const GPatches = TEXT(
+	"struct FPatch {\n"
+	"	static float2 Slope(float2 P) { float2 K = frac(sin(float2(dot(P, float2(127.1, 311.7)), dot(P, float2(269.5, 183.3))) % 6.2831853) * 43758.5453); return K * 2 - 1; }\n"
+	"	static float One(float2 P) {\n"
+	"		float2 I = floor(P), F = P - I;\n"
+	"		float2 U = F * F * F * (F * (F * 6 - 15) + 10);\n"
+	"		return lerp(lerp(dot(Slope(I), F), dot(Slope(I + float2(1, 0)), F - float2(1, 0)), U.x), lerp(dot(Slope(I + float2(0, 1)), F - float2(0, 1)), dot(Slope(I + 1), F - 1), U.x), U.y);\n"
+	"	}\n"
+	"	static float Sum(float2 P) {\n"
+	"		float S = 0, A = 0.5;\n"
+	"		for (int I = 0; I < 5; ++I) { S += One(P) * A; P = float2(P.x * 0.7986 - P.y * 0.6018, P.x * 0.6018 + P.y * 0.7986) * 2.13 + 17.3; A *= 0.52; }\n"
+	"		return S;\n"
+	"	}\n"
+	"	static float At(float2 P) { float2 Bend = float2(Sum(P * 0.7 + 3.1), Sum(P * 0.7 + 41.7)); return saturate(Sum(P + Bend * 1.6) * 0.95 + 0.5); }\n"
+	"};\n");
+
+void BuildFall(FBuilder& B)
+{
+	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
+	B.M->BlendMode = BLEND_Translucent;
+	B.M->SetShadingModel(MSM_Unlit);
+	B.M->TwoSided = true;
+	B.M->bUseTranslucencyVertexFog = false;
+	B.M->bTangentSpaceNormal = false;
+	auto Coord = [&B](int32 I) { auto* T = B.New<UMaterialExpressionTextureCoordinate>(); T->CoordinateIndex = I; return T; };
+	auto *Corner = Coord(0), *A = Coord(1), *S2 = Coord(2);
+	auto* Time = B.New<UMaterialExpressionTime>();
+	auto* Still = B.New<UMaterialExpressionWorldPosition>();
+	Still->WorldPositionShaderOffset = WPT_ExcludeAllShaderOffsets;
+	UMaterialExpression *Shape = B.Scalar(TEXT("Shape"), 0.f), *Swirl = B.Scalar(TEXT("Swirl"), 0.f);
+	FString Move = GRoof;
+	Move += TEXT(
+		"float2 C = Corner;\n"
+		"float3 Seed = float3(A, S2.x);\n"
+		"float Id = S2.y;\n"
+		"float3 Rel, Off = 0;\n"
+		"float On = Id <= Amount ? 1 : 0;\n"
+		"if (Shape > 3.5)\n"
+		"{\n"
+		"	Rel = Slide.xyz;\n"
+		"	Off = normalize(cross(Rel, float3(0, 0, 1))) * C.x * SizeA + float3(0, 0, 1) * C.y * SizeB;\n"
+		"	On = 1;\n"
+		"}\n"
+		"else if (Shape > 2.5)\n"
+		"{\n"
+		"	float T = Time * 3.4 + Id * 91.7;\n"
+		"	float K = floor(T);\n"
+		"	T -= K;\n"
+		"	float2 Place = frac(Seed.xy + K * float2(0.6180, 0.4142) + frac(sin(K * 12.9 + Id * 78.2) * 43758.5));\n"
+		"	Rel = float3((frac(Place + Slide.xy) - 0.5) * Box.xy, 0);\n"
+		"	float Roof = FRoof::At(Map, MapSampler, Eye.xy + Rel.xy, Mid.xy);\n"
+		"	Rel.z = Roof - Eye.z;\n"
+		"	if (Roof < -1e8 || Rel.z > 400) On = 0;\n"
+		"	float Wide = SizeA * (0.35 + 0.65 * sqrt(T)) * (0.6 + 0.8 * Seed.z);\n"
+		"	Off = normalize(cross(Rel + float3(0, 0, 0.01), float3(0, 0, 1))) * C.x * Wide + float3(0, 0, 1) * (C.y * 0.5 + 0.5) * Wide * 1.15;\n"
+		"	On *= saturate((1150 - length(Rel.xy)) / 300);\n"
+		"}\n"
+		"else\n"
+		"{\n"
+		"	Rel = (frac(Seed + Slide.xyz) - 0.5) * Box.xyz;\n"
+		"	if (Shape > 0.5) Rel += Swirl * float3(sin(Time * 1.7 + Id * 310), cos(Time * 1.3 + Id * 270), 0.5 * sin(Time * 2.1 + Id * 190));\n"
+		"	float Dist = length(Rel);\n"
+		"	float Roof = FRoof::At(Map, MapSampler, Eye.xy + Rel.xy, Mid.xy);\n"
+		"	On *= Eye.z + Rel.z > Roof ? 1 : 0;\n"
+		"	On *= smoothstep(45, 120, Dist);\n"
+		"	float2 Edge = saturate((0.5 - abs(Rel.xy) / Box.xy) * 12);\n"
+		"	On *= Edge.x * Edge.y;\n"
+		"	if (Shape < 0.5)\n"
+		"	{\n"
+		"		float3 Side = normalize(cross(Along.xyz, Rel + float3(0.01, 0, 0)));\n"
+		"		Off = Side * C.x * max(SizeA, Dist * 0.00045) + Along.xyz * C.y * SizeB * (0.6 + 0.8 * Seed.x);\n"
+		"	}\n"
+		"	else\n"
+		"	{\n"
+		"		float3 Side = normalize(cross(Rel, float3(0, 0, 1))), Up = normalize(cross(Side, Rel));\n"
+		"		float Turn = Id * 400 + Time * (Seed.y - 0.5) * 5;\n"
+		"		float2 P = float2(C.x * cos(Turn) - C.y * sin(Turn), C.x * sin(Turn) + C.y * cos(Turn));\n"
+		"		float Size = lerp(SizeA, SizeB, Seed.z * Seed.z);\n"
+		"		Size = max(Size, Dist * 0.0006);\n"
+		"		if (Shape < 1.5) P.x *= 0.35 + 0.65 * abs(cos(Time * 3 + Id * 170));\n"
+		"		Off = (Side * P.x + Up * P.y) * Size;\n"
+		"		// In a gale a flake is a stroke.\n"
+		"		if (Stretch > 0.01) { float3 Across = normalize(cross(Along.xyz, Rel + float3(0.01, 0, 0))); Off = lerp(Off, (Across * C.x * 0.7 + Along.xyz * C.y * (1 + Stretch * 7)) * Size, saturate(Stretch * 3)); }\n"
+		"	}\n"
+		"}\n"
+		"return Eye.xyz + Rel + Off * On - Here;");
+	D->WorldPositionOffset.Connect(0, Hlsl(B, *Move, CMOT_Float3,
+		{{TEXT("Here"), Still}, {TEXT("Corner"), Corner}, {TEXT("A"), A}, {TEXT("S2"), S2}, {TEXT("Time"), Time}, {TEXT("Shape"), Shape}, {TEXT("Swirl"), Swirl}, {TEXT("Amount"), B.Scalar(TEXT("Amount"), 1.f)}, {TEXT("Stretch"), B.Scalar(TEXT("Stretch"), 0.f)},
+			{TEXT("SizeA"), B.Scalar(TEXT("SizeA"), 1.f)}, {TEXT("SizeB"), B.Scalar(TEXT("SizeB"), 1.f)}, {TEXT("Slide"), B.Vector(TEXT("Slide"), FLinearColor::Black)}, {TEXT("Box"), B.Vector(TEXT("Box"), FLinearColor(1000, 1000, 1000))},
+			{TEXT("Along"), B.Vector(TEXT("Along"), FLinearColor(0, 0, -1))}, {TEXT("Eye"), B.Vector(TEXT("Eye"), FLinearColor::Black)}, {TEXT("Mid"), B.Vector(TEXT("Mid"), FLinearColor::Black)}, {TEXT("Map"), HeightMap(B)}}));
+	auto* Look = Hlsl(B, TEXT(
+		"float2 C = Corner;\n"
+		"float Id = S2.y;\n"
+		"if (Shape > 3.5)\n"
+		"{\n"
+		"	float Y = C.y, S = Swirl, V0 = Y + S;\n"
+		"	#define WAY(V) (0.16 * sin(V * 3.1 + S) + 0.10 * sin(V * 8.3 + S * 2.3) + 0.05 * sin(V * 21 + S * 5.1) + 0.022 * sin(V * 53 + S * 7.7) + 0.010 * sin(V * 127 + S * 3.3))\n"
+		"	float D = abs(C.x - WAY(Y));\n"
+		"	float Thin = 0.55 + 0.45 * sin(V0 * 9);\n"
+		"	float Glow = 0.0014 * Thin / (D + 0.0016) + 0.012 * exp(-D * 11);\n"
+		"	float Fork = 0.35 - frac(S * 0.37) * 0.6;\n"
+		"	for (int I = 0; I < 5; ++I)\n"
+		"	{\n"
+		"		float From = Fork - 0.3 + I * 0.27;\n"
+		"		float Down = From - Y;\n"
+		"		if (Down <= 0) continue;\n"
+		"		float Side = (frac(S * (0.71 + I * 0.23)) - 0.5) * 1.6;\n"
+		"		float D2 = abs(C.x - (WAY(From) + Side * Down + 0.05 * sin(Y * 37 + S * (I + 2)) + 0.02 * sin(Y * 91 + I)));\n"
+		"		Glow += 0.0007 / (D2 + 0.0014) * saturate(1 - Down * 1.05);\n"
+		"	}\n"
+		"	return saturate(Glow * 0.95 - 0.02) * saturate((1 - Y) * 1.6) * saturate((1 + Y) * 12) * saturate((1 - abs(C.x)) * 5);\n"
+		"}\n"
+		"if (Shape > 2.5)\n"
+		"{\n"
+		"	float T = frac(Time * 3.4 + Id * 91.7);\n"
+		"	float X = abs(C.x), Y = C.y * 0.5 + 0.5;\n"
+		// A soft puff that rises and spreads.
+		"	return exp(-X * X * 5) * exp(-Y * 3.2) * saturate(1 - Y) * saturate((1 - X) * 3) * (1 - T) * (1 - T);\n"
+		"}\n"
+		"if (Shape > 1.5) { float R = dot(C, C); return saturate(exp(-R * 4.5) * 1.25 - 0.03); }\n"
+		"if (Shape > 0.5)\n"
+		"{\n"
+		"	float W = atan2(C.y, C.x);\n"
+		"	float R = length(C) * (1.15 + 0.28 * sin(W * 3 + Id * 200) + 0.17 * sin(W * 7 + Id * 500));\n"
+		"	return smoothstep(0.95, 0.7, R);\n"
+		"}\n"
+		"return exp(-C.x * C.x * 3) * saturate((1 - abs(C.y)) * 2.2);"), CMOT_Float1,
+		{{TEXT("Corner"), Corner}, {TEXT("S2"), S2}, {TEXT("Time"), Time}, {TEXT("Shape"), Shape}, {TEXT("Swirl"), Swirl}});
+	D->EmissiveColor.Connect(0, B.Bin<UMaterialExpressionMultiply>(B.Vector(TEXT("Colour"), FLinearColor::White), B.Scalar(TEXT("Bright"), 1.f)));
+	D->Opacity.Connect(0, B.Bin<UMaterialExpressionMultiply>(Look, B.Scalar(TEXT("Opacity"), 1.f)));
+}
+
+// Dust and mist: how much hangs in each bit of the air, in clouds that the wind drives past.
+void BuildDust(FBuilder& B, UTexture* Swirl)
+{
+	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
+	B.M->MaterialDomain = MD_Volume;
+	B.M->BlendMode = BLEND_Additive;
+	auto* Air = B.New<UMaterialExpressionTextureObjectParameter>();
+	Air->ParameterName = TEXT("Air");
+	Air->Texture = Swirl;
+	Air->SamplerType = SAMPLERTYPE_LinearColor;
+	auto* Much = Hlsl(B, TEXT(
+		"float3 P = Here - Moved.xyz;\n"
+		"float3 Q = P / float3(4800, 4800, 2400);\n"
+		"float3 Bend = Air.SampleLevel(AirSampler, Q.yzx * 0.61 + 0.2, 0).rgb - 0.5;\n"
+		"Q += Bend * 0.35;\n"
+		"float3 Q2 = float3(Q.x * 0.8 - Q.y * 0.6, Q.x * 0.6 + Q.y * 0.8, Q.z);\n"
+		"float N = Air.SampleLevel(AirSampler, Q, 0).r * 0.5 + Air.SampleLevel(AirSampler, Q2 * 2.3 + 0.37, 0).g * 0.32 + Air.SampleLevel(AirSampler, Q * 5.1 + 0.71, 0).b * 0.18;\n"
+		"float Clouds = smoothstep(0.46, 0.64, N);\n"
+		"float Out = Density * (Base + (1 - Base) * Clouds * 2.6);\n"
+		"if (Thick > 0) Out *= exp(-max(0, Here.z - Floor) / Thick) * saturate((Here.z - Floor + 60) / 60);\n"
+		"return Out;"), CMOT_Float1,
+		{{TEXT("Here"), B.New<UMaterialExpressionWorldPosition>()}, {TEXT("Moved"), B.Vector(TEXT("Moved"), FLinearColor::Black)}, {TEXT("Air"), Air}, {TEXT("Density"), B.Scalar(TEXT("Density"), 0.1f)},
+			{TEXT("Base"), B.Scalar(TEXT("Base"), 0.2f)}, {TEXT("Floor"), B.Scalar(TEXT("Floor"), 0.f)}, {TEXT("Thick"), B.Scalar(TEXT("Thick"), 0.f)}});
+	D->BaseColor.Connect(0, B.Vector(TEXT("Colour"), FLinearColor(0.6f, 0.45f, 0.3f)));
+	D->SubsurfaceColor.Connect(0, Much);
+	D->EmissiveColor.Connect(0, B.Const(0.f));
+}
+
+// What lies on everything that is open to the sky. bShine: only how it shines, for the wet; else only its colour.
+void BuildCover(FBuilder& B, UTexture* Swirl, bool bShine)
+{
+	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
+	B.M->MaterialDomain = MD_DeferredDecal;
+	B.M->BlendMode = BLEND_Translucent;
+	auto* Air = B.New<UMaterialExpressionTextureObjectParameter>();
+	Air->ParameterName = TEXT("Air");
+	Air->Texture = Swirl;
+	Air->SamplerType = SAMPLERTYPE_LinearColor;
+	auto* Low = B.New<UMaterialExpressionTextureObjectParameter>();
+	Low->ParameterName = TEXT("Hollows");
+	Low->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/Black.Black"));
+	Low->SamplerType = SAMPLERTYPE_Color;
+	FString Code = GRoof;
+	Code += GPatches;
+	Code += TEXT(
+		"float3 P = Here;\n"
+		"float3 N = normalize(cross(ddy(P), ddx(P)) + float3(0, 0, 1e-5));\n"
+		"N *= dot(N, Eye.xyz - P) < 0 ? -1 : 1;\n"
+		"float Far = length(P.xy - Eye.xy);\n"
+		"float Roof = FRoof::At(Map, MapSampler, P.xy + N.xy * 40, Mid.xy);\n"
+		"float Open = P.z > Roof - 35 ? 1 : 0;\n"
+		"float N1 = FPatch::At(P.xy / 260);\n"
+		"float Fade = saturate((13500 - Far) / 3000);\n"
+		// Where the water gathers: in the hollows of the ground (AshStorm.cpp finds them, smooth; the four looks here make a curve of
+		// them), swayed by broad noise and frayed at the edge by small. Not by the lean of the surface: that is one for each triangle of the
+		// old land, and its triangles showed.
+		"float2 Tex = P.xy / 75 - 0.5, I = floor(Tex), F = Tex - I;\n"
+		"float2 W0 = (1 - F) * (1 - F) * (1 - F) / 6, W1 = (4 - 6 * F * F + 3 * F * F * F) / 6, W2 = (1 + 3 * F + 3 * F * F - 3 * F * F * F) / 6, W3 = F * F * F / 6;\n"
+		"float2 G0 = W0 + W1, G1 = W2 + W3, H0 = (I - 0.5 + W1 / G0) / 128, H1 = (I + 1.5 + W3 / G1) / 128;\n"
+		"float Low = (Hollows.SampleLevel(HollowsSampler, float2(H0.x, H0.y), 0).r * G0.x + Hollows.SampleLevel(HollowsSampler, float2(H1.x, H0.y), 0).r * G1.x) * G0.y\n"
+		"	+ (Hollows.SampleLevel(HollowsSampler, float2(H0.x, H1.y), 0).r * G0.x + Hollows.SampleLevel(HollowsSampler, float2(H1.x, H1.y), 0).r * G1.x) * G1.y;\n"
+		"float Ragged = FPatch::Sum(P.xy / 74 + 5.3) * 0.16 + FPatch::Sum(P.xy / 21) * 0.07;\n"
+		"float Water = 0.15 + Low * 0.42 + (FPatch::At(P.xy / 430 + 9.7) - 0.5) * 1.05 + Ragged + (Wet - 1) * 0.35;\n"
+		"float Close = saturate((4500 - Far) / 1500) * step(0.5, N.z);\n"
+		"float Damp = smoothstep(-0.02, 0.24, Water) * Close;\n"
+		"float Pool = smoothstep(0.13, 0.25, Water) * Close * Pools;\n");  // off for now: the coarse land gives them no good bed (the owner, 30 December)
+	const TCHAR* Shine = TEXT(
+		// Damp all over; in the patches it shines, but softly: mirrors on the old ground looked like spilt paint (the owner, 30 December).
+		"return float2(lerp(lerp(0.66 - 0.08 * N1, 0.44, Damp), 0.20, Pool), Wet * Open * Fade * (N.z > -0.2 ? lerp(lerp(0.6, 0.8, Damp), 0.93, Pool) : 0));");
+	const TCHAR* Colour = TEXT(
+		"float Up = smoothstep(0.35, 0.75, N.z);\n"
+		"float Snow = smoothstep(N1 - 0.22, N1 + 0.22, Lies * 1.3) * Up * Open * Fade * Most * saturate(Lies * 4);\n"
+		"float Dark = lerp(lerp(0.17 + 0.05 * N1, 0.40, Damp), 0.55, Pool) * Wet * Open * Fade * (N.z > -0.2 ? 1 : 0);\n"
+		"float All = 1 - (1 - Dark) * (1 - Snow);\n"
+		"return float4(Colour.rgb * Snow / max(All, 0.001), All);");
+	Code += bShine ? Shine : Colour;
+	auto* Out = Hlsl(B, *Code, bShine ? CMOT_Float2 : CMOT_Float4,
+		{{TEXT("Hollows"), Low}, {TEXT("Here"), B.New<UMaterialExpressionWorldPosition>()}, {TEXT("Eye"), B.Vector(TEXT("Eye"), FLinearColor::Black)}, {TEXT("Mid"), B.Vector(TEXT("Mid"), FLinearColor::Black)}, {TEXT("Map"), HeightMap(B)}, {TEXT("Air"), Air},
+			{TEXT("Wet"), B.Scalar(TEXT("Wet"), 0.f)}, {TEXT("Pools"), B.Scalar(TEXT("Pools"), 0.f)}, {TEXT("Lies"), B.Scalar(TEXT("Lies"), 0.f)}, {TEXT("Most"), B.Scalar(TEXT("Most"), 0.9f)}, {TEXT("Colour"), B.Vector(TEXT("Colour"), FLinearColor::White)}});
+	if (bShine)
+	{
+		D->Roughness.Connect(0, B.Mask(Out, true, false));
+		D->Specular.Connect(0, B.Const(0.32f));
+		D->Opacity.Connect(0, B.Mask(Out, false, true));
+		return;
+	}
+	D->BaseColor.Connect(0, B.Mask(Out, true, true, true));
+	D->Opacity.Connect(0, B.Mask(Out, false, false, false, true));
+}
+
 UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArray, UTexture* DefaultIndex, UTexture* LinearArray)
 {
 	UMaterial* M = NewObject<UMaterial>(Package, Name, RF_Public | RF_Standalone);
 	// Mesh masters also serve skinned actors (creatures, NPCs).
 	const bool bGround = Kind == EKind::Terrain || Kind == EKind::PackTerrain || Kind == EKind::MapOver;
 	const bool bGrass = Kind == EKind::Grass || Kind == EKind::GrassCut;
-	if (!bGround && !bGrass) M->bUsedWithSkeletalMesh = true;
+	const bool bWeather = Kind == EKind::Fall || Kind == EKind::Dust || Kind == EKind::Cover || Kind == EKind::Shine;
+	if (!bGround && !bGrass && !bWeather) M->bUsedWithSkeletalMesh = true;
 	// Faces that speak and blink.
 	const bool bFace = Kind == EKind::Opaque || Kind == EKind::Masked || Kind == EKind::Translucent || Kind == EKind::PackOpaque || Kind == EKind::PackMasked || Kind == EKind::PackFoliage || Kind == EKind::PackTranslucent;
 	if (bFace) M->bUsedWithMorphTargets = true;
 	// Distant statics are instanced; without the flag the game draws them with the default material.
-	if (!bGround) M->bUsedWithInstancedStaticMeshes = true;
+	if (!bGround && !bWeather) M->bUsedWithInstancedStaticMeshes = true;
 	FBuilder B{M};
 	if (Kind == EKind::Terrain) BuildTerrain(B, DefaultArray, DefaultIndex);
 	else if (Kind == EKind::PackTerrain) BuildPackTerrain(B, DefaultArray, LinearArray, DefaultIndex);
@@ -817,6 +1058,9 @@ UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArr
 	else if (Kind == EKind::DistantLand) BuildDistantLand(B);
 	else if (Kind == EKind::Water) BuildWater(B);
 	else if (Kind == EKind::Sky) BuildSky(B);
+	else if (Kind == EKind::Fall) BuildFall(B);
+	else if (Kind == EKind::Dust) BuildDust(B, DefaultArray);
+	else if (Kind == EKind::Cover || Kind == EKind::Shine) BuildCover(B, DefaultArray, Kind == EKind::Shine);
 	else BuildMesh(B, Kind);
 	UMaterialEditingLibrary::LayoutMaterialExpressions(M);
 	UMaterialEditingLibrary::RecompileMaterial(M);

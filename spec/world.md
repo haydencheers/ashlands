@@ -87,3 +87,13 @@ to be seen for 13 1/3 hours of each round.
 - **Clouds** drift by the weather's `Cloud Speed` (1.25 clear to 9 blight) in true time (`Timescale Clouds` is 0): 40 m a second when clear (I).
 - **The red moon** (`TurnMoonRed`, `TurnMoonWhite`): Secunda in the file's `Script Color`, 255, 20, 20. While she is red she is full and up
   from dusk to dawn (I). Kept in the save with what scripts have switched on.
+
+## 6. Weather one can feel (ours)
+
+- **A map of heights** (96 m about the eye, 75 cm to a place) knows the highest thing at each place, looked at by rays from above, a few each frame. Nothing falls under a roof, and nothing is wet there.
+- **Rain, ash and snow** are moved by the graphics card: up to 9,000 drops near and 5,000 far, 9,000 flakes of ash, 11,000 of snow. Drops splash where they land. Flakes become strokes in a gale.
+- **Dust and mist** hang in the volumetric fog as clouds that drive past: ash, blight and blizzards; mist over the water of the Bitter Coast from 3 to 10:30, and in foggy weather.
+- **The ground** is wet within 45 s of rain and dry in 4 minutes; ash lies after 2, snow after 3 to 4. It is there at once where the weather was there before the player.
+- **Ash and blight** blow away from Red Mountain. A storm slows who walks against it and hurries who walks with it by up to 22 %, not under a roof.
+- **Lightning** strikes 600 to 2,000 m away, two times in three where one looks; the clap follows by 700 m a second (twice as fast as sound, or it would seem to belong to nothing).
+- In rain there is no sun to throw shadows.

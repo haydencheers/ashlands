@@ -131,6 +131,12 @@ int32 UAshMaterialsCommandlet::Main(const FString& Params)
 			Swirl->PostEditChange();
 		}
 		Save(NoisePackage, Swirl);
+		for (const auto& [Name, Kind] : {TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshSkyfall"), AshMaterials::EKind::Fall}, TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshDust"), AshMaterials::EKind::Dust},
+				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshGround"), AshMaterials::EKind::Cover}, TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshGroundWet"), AshMaterials::EKind::Shine}})
+		{
+			UPackage* P = NewPackage(Name);
+			Save(P, AshMaterials::Build(P, FName(Name), Kind, Swirl));
+		}
 		{
 			UPackage* P = NewPackage(TEXT("M_AshBlaze"));
 			Save(P, AshMaterials::Build(P, FName(TEXT("M_AshBlaze")), AshMaterials::EKind::Blaze, Swirl));

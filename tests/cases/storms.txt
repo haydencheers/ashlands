@@ -1,0 +1,61 @@
+# Weather one can feel (E-10): what lies on the ground, shelter, and storms that push. By the west shore of Seyda Neen.
+
+case: rain-wets-and-dries
+cell: Seyda Neen, Fargoth's House
+go outdoors by -14336 -76800 100
+do Ash.Weather clear now
+pause 1
+expect ground wet == 0
+do Ash.Weather rain now
+pause 1
+expect ground wet > 0.8
+do Ash.Weather clear now
+pause 0.5
+expect ground wet == 0
+
+case: snow-lies-after-a-while
+cell: Seyda Neen, Fargoth's House
+go outdoors by -14336 -76800 100
+do Ash.Weather snow now
+pause 1
+expect ground white > 0.8
+expect ground wet == 0
+
+# Under a roof nothing falls. The height map finds it: a spot under the eaves of a house, and one in the open.
+case: a-roof-shelters
+cell: Seyda Neen, Arrille's Tradehouse
+go outdoors by -11300 -70600 200
+do Ash.Weather rain now
+pause 6
+do Ash.Goto -18923 101376 230
+pause 6
+expect sheltered == 0
+
+# An ash storm blows away from Red Mountain, which lies north: south goes faster than north.
+case: a-storm-pushes
+cell: Seyda Neen, Fargoth's House
+go outdoors by -14336 -76800 100
+do Ash.Weather clear now
+do Ash.Look 0 -90
+pause 1
+let a = y
+keep W for 2
+let b = y
+calc calm = $a - $b
+do Ash.Weather ash now
+pause 1.5
+let c = y
+keep W for 2
+let d = y
+calc against = $c - $d
+do Ash.Look 0 90
+pause 0.5
+let e = y
+keep W for 2
+let f = y
+calc with = $f - $e
+expect ground dusty > 0.8
+calc less = $against / $calm
+calc more = $with / $calm
+expect gold >= $less - 0.95
+expect gold <= $more - 1.05

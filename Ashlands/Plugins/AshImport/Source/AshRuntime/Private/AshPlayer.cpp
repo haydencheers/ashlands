@@ -1,4 +1,6 @@
 #include "AshPlayer.h"
+#include "AshStorm.h"
+#include "AshSky.h"
 #include "AshWerewolf.h"
 #include "AshReference.h"
 #include "AshUnits.h"
@@ -569,6 +571,20 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 	// Too heavy a load only stops you running (a remaster rule).
 	const float Walk = WalkSpeed * Pace * AshOptions::WalkingPace();
 	M->MaxWalkSpeed = (bRun && !bOverburdened ? FMath::Max(Walk, RunSpeed * Sprint) : Walk) * Drag;
+	// A storm holds back who walks into it and hurries who walks with it (B-080), but for whom a roof or a wall of rock shelters.
+	if ((StormIn -= DeltaTime) <= 0.f)
+	{
+		StormIn = 0.25f;
+		Gale = FVector2D::ZeroVector;
+		for (TActorIterator<AAshSky> It(GetWorld()); It; ++It)
+		{
+			float Force = 0.f;
+			const FVector2D Way = UAshStormComponent::Wind(GetWorld(), GetActorLocation(), Force);
+			if (Force > 0.05f && !(It->GetStorm() && It->GetStorm()->IsUnderRoof(GetActorLocation()))) Gale = Way * Force;
+			break;
+		}
+	}
+	if (!Gale.IsZero() && M->IsMovingOnGround()) M->MaxWalkSpeed *= 1.f + 0.22f * float(FVector2D(M->GetCurrentAcceleration().GetSafeNormal2D()) | Gale);
 	M->MaxWalkSpeedCrouched = CrouchSpeed * Pace;
 	M->JumpZVelocity = 450.f * Leap * Magic.Jump;
 	M->GravityScale = Magic.bSlowFall && M->Velocity.Z < 0.f ? 0.15f : 1.f;

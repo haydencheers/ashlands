@@ -32,6 +32,11 @@
 //   Stars, Turn (how far the stars have gone round, radians); MasserPicture, MasserTo and MasserSide (unit vectors: towards it, and
 //   the right of its picture), MasserSize (tangent of half its width), MasserLight (its picture's colour and strength), MasserHides (how
 //   much of the stars its disc covers); the same for Secunda.
+//
+// Weather (AshStorm.cpp). M_AshSkyfall: squares that lie in rows, each with four random numbers and put in place here; Shape 0 a streak, 1 ash, 2 snow,
+//   3 a splash, 4 lightning. Slide: where it has all fallen to, as a share of Box; Map: the height of the highest thing at each place
+//   (a repeating map of 96 m about Mid), under which nothing falls. M_AshDust: dust or mist in the volumetric fog. M_AshGround and
+//   M_AshGroundWet: decals that lay snow, ash or wet over what lies open to the sky, and make the wet shine.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -41,7 +46,7 @@ class UPackage;
 
 namespace AshMaterials
 {
-enum class EKind { Opaque, Masked, Translucent, Terrain, Precipitation, DistantLand, Water, PackOpaque, PackMasked, PackTranslucent, PackFoliage, Flame, Smoke, Blaze, MapOver, PackTerrain, Foliage, Grass, GrassCut, Sky };
+enum class EKind { Opaque, Masked, Translucent, Terrain, Precipitation, DistantLand, Water, PackOpaque, PackMasked, PackTranslucent, PackFoliage, Flame, Smoke, Blaze, MapOver, PackTerrain, Foliage, Grass, GrassCut, Sky, Fall, Dust, Cover, Shine };
 
 // DefaultArray: default texture for the terrain master's array sampler (a material cannot compile
 // with an empty Texture2DArray sampler).

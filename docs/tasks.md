@@ -217,11 +217,11 @@ Each card: read the line with `questcheck`, write `tests/sources/<line>.src`, ru
 | E-3 | Moons, stars, drifting clouds, the red moon. **Done 29 December**; the owner has yet to see it ([spec/world.md](../spec/world.md) §4) | B-026 | M |
 | E-4 | Mournhold under the sky | B-020 | M |
 | E-5 | Things that move: levers, machines (**done 29 December**); left: banners, striders, lava | B-022, B-023, B-058 | L |
-| E-6 | Water moves (**done 29 December**); left: splashes in the air, sea floor beyond the edge, storms push | B-090, B-091, B-080 | M |
+| E-6 | Water moves (**done 29 December**); left: splashes in the air, sea floor beyond the edge | B-090, B-091, B-080 | M |
 | E-7 | Sounds: distances, wind, under water, music for title, level and death; light from the flame. **Done 29 December**; nobody has listened yet ([spec/world.md](../spec/world.md) §2, §3) | B-088, B-089, B-077 | S |
 | E-8 | Slow stretches, memory over hours, a sign while land loads | D19, B-105, B-106 | M |
 | E-9 | **Done 29 December.** Quest buildings right from afar; doors stop at people; place names | B-092, B-076, B-078 | S |
-| E-10 | **Weather one can feel**: rain that splashes on ground and roofs, runs down and wets what it falls on; ash and blight storms as moving clouds of dust that thicken, dim the light and drive past; snow that drifts and settles on Solstheim; mist over swamps; lightning that lights the land. With the engine's own particle system (Niagara) and volumetric fog. The kinds and times of weather stay the data's. With E-6: storms push | asked for by the owner, 29 Dec; B-080 | L |
+| E-10 | **Done 30 December** (`storms.txt`; spec/world.md §6), but for puddles, which are built and switched off (`Pools` in M_AshGround): the old land is too coarse for them, and smoothing it would mean moving much that stands on it. **Weather one can feel**: rain that splashes on ground and roofs, runs down and wets what it falls on; ash and blight storms as moving clouds of dust that thicken, dim the light and drive past; snow that drifts and settles on Solstheim; mist over swamps; lightning that lights the land. With the engine's own particle system (Niagara) and volumetric fog. The kinds and times of weather stay the data's. With E-6: storms push | asked for by the owner, 29 Dec; B-080 | L |
 
 ## F. Screens (stage 5)
 | Card | Do | Items | Size |

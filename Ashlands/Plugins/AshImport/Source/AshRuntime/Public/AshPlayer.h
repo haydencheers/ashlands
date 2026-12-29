@@ -122,6 +122,8 @@ private:
 	void MurkInside(bool bUnder);
 	bool bHasWater = false;
 	float WaterLevel = 0.f;
+	FVector2D Gale = FVector2D::ZeroVector;  // which way a storm pushes, and how hard
+	float StormIn = 0.f;
 	FVector2D ScriptedAxes = FVector2D::ZeroVector;
 	float ScriptedTime = 0.f;
 };

@@ -1,0 +1,70 @@
+// Weather one can feel (docs/tasks.md E-10): rain, ash and snow that the graphics card moves, splashes where drops land, dust and
+// mist in the air, wet or covered ground, lightning. AAshSky says what the weather is; this shows it.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+
+#include "AshStorm.generated.h"
+
+class UDecalComponent;
+class UMaterialInstanceDynamic;
+class UStaticMeshComponent;
+class UTexture2D;
+
+// The weather as it is at this moment, already blended.
+struct FAshAir
+{
+	float Rain = 0.f, Ash = 0.f, Blight = 0.f, Snow = 0.f, Storm = 0.f;  // 0 to 1; Storm: how much of the snow is a blizzard
+	float Mist = 0.f;      // over the water of a swamp
+	float Light = 1.f;     // of the sky, 0 at night
+	bool bAtOnce = false;  // the weather was put there, it did not come: the ground is already wet
+};
+
+UCLASS()
+class UAshStormComponent : public UActorComponent
+{
+	GENERATED_BODY()
+public:
+	void Show(const FAshAir& Air, float DeltaTime);
+	// A stroke of lightning somewhere about; returns how far, in metres.
+	float Strike(float Hold = 0.f);  // Hold: seconds it stands, for a picture
+	FVector BoltFrom() const { return BoltAt; }  // relative to the eye
+	// Which way the storm blows, and how hard (0 to 1): walkers feel it.
+	static FVector2D Wind(const UWorld* World, const FVector& At, float& OutForce);
+
+	float Wet = 0.f, White = 0.f, Dusty = 0.f;   // of the ground (tests)
+	bool IsUnderRoof(const FVector& At) const;   // something is above it, as far as the height map knows
+	int32 Unknown() const;                       // places of the map not looked at yet (tests)
+
+private:
+	static constexpr int32 kSide = 128;
+	static constexpr float kCell = 75.f;
+	struct FLayer { TObjectPtr<UStaticMeshComponent> Mesh; TObjectPtr<UMaterialInstanceDynamic> Look; FVector Slid = FVector::ZeroVector; };
+	bool Build();
+	void LookDown(const FVector& Eye);
+	UStaticMeshComponent* Quads(int32 Layer, const TCHAR* Name);
+	void Fall(int32 Layer, const FVector& Eye, const FVector& Speed, const FVector& Box, float Amount, float DeltaTime);
+
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Meshes;          // near rain, far rain, splashes, ash, snow, bolt
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Looks;
+	TArray<FVector> Slid;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Clouds;          // dust, mist
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> CloudLooks;
+	UPROPERTY() TArray<TObjectPtr<UDecalComponent>> Layers;               // colour, shine
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> LayerLooks;
+	UPROPERTY() TObjectPtr<UTexture2D> Map;
+	UPROPERTY() TObjectPtr<UTexture2D> Hollows;  // where water would gather, smooth: above 0 lower than what is about it, below 0 steep
+	void FindHollows();
+	float HollowsIn = 0.f;
+	bool bHollowsOld = false;
+	TArray<float> Heights;
+	TArray<FIntPoint> Known;
+	TArray<FIntPoint> Order;  // from the middle outwards
+	FIntPoint Middle = FIntPoint(MAX_int32, 0);
+	int32 Cursor = 0, Again = 0;
+	FVector Blown = FVector::ZeroVector, Crept = FVector::ZeroVector;
+	FVector BoltAt = FVector::ZeroVector;
+	float BoltFor = 0.f;
+	bool bFailed = false;
+};

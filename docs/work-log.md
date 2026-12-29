@@ -667,3 +667,11 @@ The first entries were written the same morning, some hours after the work, from
 - **Found by the full run:** Ingmar's quest on Solstheim failed about one time in four, since his own sword's frost shield hurt the draugr and did not count as his sword (`HitOnMe`); it does now, ten of ten. People follow the paths again
   in shallow water, and go straight only where they swim.
 - **Checked:** the whole set: 601 passed, none failed (502 s).
+
+### Weather one can feel (E-10)
+- **What:** new rain, ash, snow, blizzards, dust in the air, morning mist, wet and covered ground, lightning, storms that push (`AshStorm`, four materials of our own; spec/world.md 6). The drops the processor moved are gone.
+- **Decided by:** the owner asked for it, and judged the pictures: puddles are switched off, splashes stay. Mine: the rest of the numbers.
+- **On the way:** wet patches were made three times. Smoothed random heights looked like squares that had been smoothed; better noise still followed the triangles of the land; hollows found from the height map cured that, but the
+  land is too coarse to hold water. The first weather of a game froze it for 82 seconds, as all squares lay in one place and the builder compared every corner with every other; they lie in rows now, 0.2 s.
+- **Looked at:** pictures of each weather in Seyda Neen, Balmora and on Solstheim. **Measured:** 84 to 87 frames a second in rain, ash and blizzard, 84 when clear, in Balmora, with two other builds running.
+- **Not checked:** how it looks in motion and sounds; a whole storm lived through; long play.

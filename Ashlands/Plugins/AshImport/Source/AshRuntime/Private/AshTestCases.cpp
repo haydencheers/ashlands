@@ -20,6 +20,7 @@
 #include "AshCombat.h"
 #include "AshDrift.h"
 #include "AshRipples.h"
+#include "AshStorm.h"
 #include "AshCombatComponent.h"
 #include "AshCount.h"
 #include "AshFade.h"
@@ -432,6 +433,12 @@ private:
 			const UAshReferenceComponent* R = Ref(Rest);
 			const UAshDriftComponent* Fr = R ? R->GetOwner()->FindComponentByClass<UAshDriftComponent>() : nullptr;
 			return Fr ? N(Fr->FromHome()) : No(Rest + TEXT(" does not drift"));
+		}
+		if (Head == TEXT("ground") || Head == TEXT("sheltered"))  // "ground wet|white|dusty": how much of it lies; whether a roof is over the player
+		{
+			for (TActorIterator<AAshSky> It(World()); It; ++It)
+				if (const UAshStormComponent* S = It->GetStorm()) return N(Head == TEXT("sheltered") ? (S->IsUnderRoof(Pawn()->GetActorLocation()) ? 1 : 0) : Rest == TEXT("white") ? S->White : Rest == TEXT("dusty") ? S->Dusty : S->Wet);
+			return N(0);
 		}
 		if (Head == TEXT("rings")) { const UAshRippleSubsystem* S = World()->GetSubsystem<UAshRippleSubsystem>(); return N(S ? S->Made : 0); }
 		if (Head == TEXT("afloat") || Head == TEXT("air"))  // whether someone swims; how long their breath lasts

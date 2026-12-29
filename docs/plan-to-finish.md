@@ -101,7 +101,7 @@ Done when: every line has a case that reaches its last entry. Werewolf talk and 
 | Loading screens with the game's pictures; credits | B-098 | S | open |
 | Films played from the install, skipped with a button | B-021 | M to L | after the release (decided 29 December)): something that can be built into the engine project to play them, or a one-time conversion on the player's own computer; both need a reader for the format, and which one is chosen then (E-1, [spec/bink.md](../spec/bink.md)) |
 
-## Stage 6. Mods
+## Stage 6. Mods (out of scope unless somebody asks; the owner, 29 December)
 
 | What | Items | Size | State |
 |---|---|---|---|

@@ -60,7 +60,7 @@ static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinu
 namespace
 {
 constexpr uint32 kSaveMagic = 0x56534841;  // "AHSV"
-constexpr int32 kSaveVersion = 25;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water; 19 list edits and flags; 20 open doors, the light in hand; 21 whose game it is; 22 the strength of standing effects; 23 magic on others, deaths not yet noticed, hunters, weather to come; 24 where the living went; 25 health by level, whose magic it is. 2 and on are read
+constexpr int32 kSaveVersion = 26;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water; 19 list edits and flags; 20 open doors, the light in hand; 21 whose game it is; 22 the strength of standing effects; 23 magic on others, deaths not yet noticed, hunters, weather to come; 24 where the living went; 25 health by level, whose magic it is; 26 things with a history of their own. 2 and on are read
 constexpr int32 kSaveAutosaveSlots = 3;
 constexpr float kSaveDoorGapSeconds = 60.f;  // no door autosave sooner than this after the last one
 
@@ -193,6 +193,8 @@ struct FAshSaveData
 	TArray<int32> AttributeChange;   // version 10
 	TMap<FString, FAshCompanion> Companions;  // version 11
 	TMap<FString, float> DiedAt;     // version 12
+	int32 NextItem = 0;              // version 26; 0: wear and charge are by kind yet
+	TMap<FString, FString> ItemSoul;
 	TMap<FString, float> ItemWear;   // version 9
 	TMap<FString, float> OpenDoors, Burnt;  // version 20
 	FString Lit;
@@ -273,6 +275,7 @@ struct FAshSaveData
 		if (Version >= 23) A << Others << JustDied << Murders << Hunters << WeatherToCome;
 		if (Version >= 24) A << Strayed;
 		if (Version >= 25) A << LevelHealth << TheirMagic;
+		if (Version >= 26) A << NextItem << ItemSoul;
 		if (Version >= 21) A << Who << Written << Explored;
 		// Before that no save said whose it was: by who they are. The same person started twice counts as one.
 		else if (A.IsLoading()) Who = TEXT("old ") + FMD5::HashAnsiString(*FString::Printf(TEXT("%s|%s|%d"), *Name, *Race, bFemale ? 1 : 0).ToLower());  // not class or sign: an autosave can come before they are chosen
@@ -520,6 +523,8 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 	D.QuickKeys = R.QuickKeys;
 	D.Companions = R.Companions;
 	D.ItemWear = R.ItemWear;
+	D.NextItem = R.NextItem;
+	D.ItemSoul = R.ItemSoul;
 	D.Reactions = R.Reactions;
 	D.RegionChances = R.RegionChances;
 	D.WeatherToCome = R.WeatherToCome;
@@ -699,6 +704,8 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	R.QuickKeys = D.QuickKeys;
 	R.Companions = D.Companions;
 	R.ItemWear = D.ItemWear;
+	R.NextItem = FMath::Max(1, D.NextItem);
+	R.ItemSoul = D.ItemSoul;
 	R.Reactions = D.Reactions;
 	R.RegionChances = D.RegionChances;
 	R.WeatherToCome = D.WeatherToCome;
@@ -809,6 +816,27 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	Inv.Lit = D.Lit;
 	Inv.Burnt = D.Burnt;
 	Inv.Carried = D.Carried;
+	// From before each thing had a history of its own: what a kind had lost is the one's in use, or the first's.
+	if (D.NextItem == 0)
+	{
+		UAshMagicSubsystem* Mg = GI->GetSubsystem<UAshMagicSubsystem>();
+		TArray<FString> Worn;
+		R.ItemWear.GetKeys(Worn);
+		for (const FString& Kind : Worn)
+		{
+			const FString One = Inv.Single(Inv.Player, Kind);
+			float Lost = 0.f;
+			if (One != Kind && R.ItemWear.RemoveAndCopyValue(Kind, Lost)) R.ItemWear.Add(One, Lost);
+			if (float Used = 0.f; One != Kind && Mg && Mg->ChargeUsed.RemoveAndCopyValue(Kind, Used)) Mg->ChargeUsed.Add(One, Used);
+		}
+		TArray<FString> Drawn;
+		if (Mg) Mg->ChargeUsed.GetKeys(Drawn);
+		for (const FString& Kind : Drawn)
+		{
+			const FString One = Inv.Single(Inv.Player, Kind);
+			if (float Used = 0.f; One != Kind && Mg->ChargeUsed.RemoveAndCopyValue(Kind, Used)) Mg->ChargeUsed.Add(One, Used);
+		}
+	}
 
 	UAshCharacterSubsystem& Ch = *GI->GetSubsystem<UAshCharacterSubsystem>();
 	Ch.Name = D.Name; Ch.RaceId = D.Race; Ch.ClassId = D.Class; Ch.SignId = D.Sign;

@@ -47,7 +47,7 @@ private:
 	void Buy(TWeakObjectPtr<UAshReferenceComponent> From, const std::string& Id, const ash::items::StackState& State, bool bRestocks, int32 Cost, int32 N);
 	void Sell(const std::string& Id, const ash::items::StackState& State, int32 N);
 	bool Theirs(const ash::items::StackState& State) const;  // stolen from the one traded with
-	int32 SellPrice(const ash::esm::BaseObject& Item, const ash::items::StackState& State);
+	int32 SellPrice(const ash::esm::BaseObject& Item, const std::string& Id);
 	// Selling everything: what this merchant takes and can pay for, never what is in use. What a quest may still want
 	// is left out unless bQuestToo; Wanted hears its names.
 	struct FLot { std::string Id; ash::items::StackState State; int32 N = 0, Each = 0; };

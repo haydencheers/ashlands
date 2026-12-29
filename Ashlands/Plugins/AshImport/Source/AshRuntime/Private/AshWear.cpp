@@ -50,12 +50,29 @@ void AshWear::Damage(UGameInstance* GI, const FString& ItemId, float Amount)
 	UAshReferenceState* State = GI ? GI->GetSubsystem<UAshReferenceState>() : nullptr;
 	const int32 Max = MaxCondition(WearItem(GI, ItemId));
 	if (!State || Max <= 0 || Amount <= 0.f) return;
-	float& Lost = State->ItemWear.FindOrAdd(ItemId.ToLower());
+	UAshInventorySubsystem* Inv = GI->GetSubsystem<UAshInventorySubsystem>();
+	if (!Inv) return;
+	const FString Id = Inv->Single(Inv->PlayerInventory(), Inv->Held(ItemId));
+	float& Lost = State->ItemWear.FindOrAdd(Id);
 	const bool bWasWhole = Lost < Max;
 	Lost = FMath::Min(float(Max), Lost + Amount);
 	if (bWasWhole && Lost >= Max)
-		if (const UAshInventorySubsystem* Inv = GI->GetSubsystem<UAshInventorySubsystem>())
-			WearSay(GI, FString::Printf(TEXT("Your %s is badly damaged."), *Inv->DisplayName(ItemId)));
+	{
+		WearSay(GI, FString::Printf(TEXT("Your %s has broken."), *Inv->DisplayName(Id)));
+		Inv->Unequip(Id);
+	}
+}
+
+FString AshWear::DamageTheirs(UGameInstance* GI, const UAshReferenceComponent* Whose, const FString& ItemId, float Amount)
+{
+	UAshReferenceState* State = GI ? GI->GetSubsystem<UAshReferenceState>() : nullptr;
+	UAshInventorySubsystem* Inv = GI ? GI->GetSubsystem<UAshInventorySubsystem>() : nullptr;
+	const int32 Max = MaxCondition(WearItem(GI, ItemId));
+	if (!State || !Inv || !Whose || Max <= 0 || Amount <= 0.f) return ItemId;
+	const FString Id = Inv->Single(Inv->InventoryOf(Whose), ItemId);
+	float& Lost = State->ItemWear.FindOrAdd(Id);
+	Lost = FMath::Min(float(Max), Lost + Amount);
+	return Id;
 }
 
 bool AshWear::Repair(UGameInstance* GI, const FString& HammerId, const FString& Target)

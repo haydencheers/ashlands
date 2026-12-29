@@ -157,6 +157,8 @@ bool UAshInventorySubsystem::PickUp(UAshReferenceComponent* R)
 	const FString Id = R->BaseId.ToString();
 	ash::items::StackState State;
 	State.owner = InvUtf8(TheftOwner(R));
+	if (UAshReferenceState* Kept = GetGameInstance()->GetSubsystem<UAshReferenceState>())
+		if (FString Soul; Kept->ItemSoul.RemoveAndCopyValue(Id.ToLower(), Soul)) State.soul = InvUtf8(Soul);
 	Player.add(InvUtf8(Id), R->Count, State);
 	R->SetDisabled(true);
 	if (!State.owner.empty()) Stolen(Id, R->Count);
@@ -333,7 +335,7 @@ void UAshInventorySubsystem::CloseWindow()
 void UAshInventorySubsystem::AskMove(bool bToPlayer, const FString& Id)
 {
 	if (!OpenHolder.IsValid()) return;
-	const int32 Have = (bToPlayer ? InventoryOf(OpenHolder.Get()) : Player).count(InvUtf8(Id));
+	const int32 Have = (bToPlayer ? InventoryOf(OpenHolder.Get()) : Player).have(InvUtf8(Id));
 	if (Have <= 1 || (bToPlayer && Id == TEXT("gold_001"))) { Move(bToPlayer, Id); return; }
 	// The whole stack is offered, less the one in use.
 	const int32 Start = !bToPlayer && InUse(Id) ? Have - 1 : Have;
@@ -343,7 +345,7 @@ void UAshInventorySubsystem::AskMove(bool bToPlayer, const FString& Id)
 
 void UAshInventorySubsystem::AskDrop(const FString& Id)
 {
-	const int32 Have = Player.count(InvUtf8(Id));
+	const int32 Have = Player.have(InvUtf8(Id));
 	if (Have <= 1) { Drop(Id, Have); return; }
 	// The script function that places them takes twenty at a time.
 	AshCount::Ask(GetGameInstance(), FString::Printf(TEXT("Drop how many?  %s"), *DisplayName(Id)), FMath::Min(Have, 20), 1,
@@ -360,8 +362,7 @@ void UAshInventorySubsystem::Move(bool bToPlayer, const FString& Id, int32 Most)
 	// what left: those without a state first, then the newest.
 	const std::string Key = InvUtf8(Id);
 	std::vector<ash::items::ItemStack> Moving;
-	int32 Left = FMath::Min(Most, From.count(Key));
-	const int32 Leaving = Left;
+	int32 Left = FMath::Min(Most, From.have(Key));
 	for (int32 Pass = 0; Pass < 2; ++Pass)
 		for (auto S = From.stacks().rbegin(); S != From.stacks().rend() && Left > 0; ++S)
 		{
@@ -418,7 +419,7 @@ void UAshInventorySubsystem::Move(bool bToPlayer, const FString& Id, int32 Most)
 		To.add(S.id, S.count, State, S.restocks);
 		Taken += S.count;
 	}
-	From.remove(Key, Leaving);
+	for (const ash::items::ItemStack& S : Moving) From.removeExact(S.id, S.count, S.state);
 	// What someone no longer has comes off their body.
 	if (AActor* Body = OpenHolder->GetOwner())
 	{
@@ -440,6 +441,7 @@ void UAshInventorySubsystem::KnowAll()
 void UAshInventorySubsystem::Refresh()
 {
 	if (!Window.IsValid()) return;
+	Tidy();
 	auto Rows = [this](const ash::items::Inventory& Inv)
 	{
 		TMap<FString, FAshBagRow> ById;
@@ -825,8 +827,9 @@ bool UAshInventorySubsystem::Compare(const FString& Id, int32& Better, FString& 
 	return true;
 }
 
-bool UAshInventorySubsystem::UseItem(const FString& Id)
+bool UAshInventorySubsystem::UseItem(const FString& Asked)
 {
+	const FString Id = IsKindEquipped(Asked) && !IsEquipped(Asked) && Player.have(InvUtf8(Asked)) <= 0 ? Held(Asked) : Player.have(InvUtf8(Asked)) > 0 ? Asked : Held(Asked);
 	const ash::esm::BaseObject* B = ItemRecord(Id);
 	if (!B) return false;
 	if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>(); Mg && Mg->IsScroll(Id)) return Mg->UseScroll(Id);
@@ -875,13 +878,97 @@ bool UAshInventorySubsystem::UseItem(const FString& Id)
 	return true;
 }
 
-bool UAshInventorySubsystem::Equip(const FString& Id)
+// ---- Things with a history of their own ----------------------------------------------------------------------
+
+void UAshInventorySubsystem::FollowUse(const FString& From, const FString& To)
+{
+	for (auto& [Slot, Item] : Equipped) if (Item == From) { Item = To; break; }
+	if (Lit.Equals(From, ESearchCase::IgnoreCase)) Lit = To;
+	if (Known.Contains(From)) Known.Add(To);
+	if (UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>())
+		for (auto& [Number, What] : State->QuickKeys)
+			for (const TCHAR* Prefix : {TEXT(""), TEXT("item:")})
+				if (What == Prefix + From) What = Prefix + To;
+	if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>()) Mg->ItemRenamed(From, To);
+}
+
+FString UAshInventorySubsystem::Single(ash::items::Inventory& Of, const FString& Id)
 {
 	const FString Lower = Id.ToLower();
+	const std::string Key = InvUtf8(Lower);
+	UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>();
+	if (!State || ash::items::isSingle(Key) || Of.have(Key) <= 0) return Lower;
+	const std::string Name = ash::items::singleId(Key, uint32(State->NextItem++));
+	if (!Of.split(Key, Name)) return Lower;
+	const FString New = InvFromUtf8(Name);
+	if (&Of == &Player)
+	{
+		if (UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>()) S->CarriedBecomes(Lower, New);
+		FollowUse(Lower, New);
+	}
+	return New;
+}
+
+void UAshInventorySubsystem::Tidy()
+{
+	const UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>();
+	const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
+	if (!State || !Mg) return;
+	TArray<FString> Whole;
+	for (const ash::items::ItemStack& S : Player.stacks())
+		if (const FString Id = InvFromUtf8(S.id); ash::items::isSingle(S.id) && !State->ItemWear.Contains(Id) && !Mg->IsPartlyUsed(Id))
+			if (const ash::esm::BaseObject* B = ItemRecord(Id); B && B->script.empty()) Whole.Add(Id);
+	for (const FString& Id : Whole)
+	{
+		const FString Kind = InvFromUtf8(std::string(ash::items::kindOf(InvUtf8(Id))));
+		Player.rename(InvUtf8(Id), InvUtf8(Kind));
+		FollowUse(Id, Kind);
+	}
+}
+
+FString UAshInventorySubsystem::Held(const FString& Id) const
+{
+	const ash::items::ItemStack* S = Player.next(InvUtf8(Id));
+	return S && Player.have(InvUtf8(Id)) <= 0 ? InvFromUtf8(S->id) : Id.ToLower();
+}
+
+FString UAshInventorySubsystem::TakeOut(ash::items::Inventory& Of, const FString& Id)
+{
+	const ash::items::ItemStack* S = Of.next(InvUtf8(Id));
+	if (!S) return FString();
+	const ash::items::ItemStack One = *S;
+	UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>();
+	FString Out = InvFromUtf8(One.id);
+	if (!One.state.soul.empty() && State)
+	{
+		if (!ash::items::isSingle(One.id)) Out = InvFromUtf8(ash::items::singleId(One.id, uint32(State->NextItem++)));
+		State->ItemSoul.Add(Out, InvFromUtf8(One.state.soul));
+	}
+	Of.removeExact(One.id, 1, One.state);
+	return Out;
+}
+
+bool UAshInventorySubsystem::IsKindEquipped(const FString& Id) const
+{
+	if (IsEquipped(Id)) return true;
+	const FString Lower = Id.ToLower();
+	for (const auto& [Slot, Item] : Equipped)
+		if (InvFromUtf8(std::string(ash::items::kindOf(InvUtf8(Item)))) == Lower && Player.have(InvUtf8(Item)) > 0) return true;
+	return false;
+}
+
+bool UAshInventorySubsystem::Equip(const FString& Asked)
+{
+	const FString Lower = Held(Asked);
 	const ash::esm::BaseObject* B = ItemRecord(Lower);
 	if (!B || Player.count(InvUtf8(Lower)) <= 0) return false;
 	const FString Slot = EquipSlot(*B);
 	if (Slot.IsEmpty()) return false;
+	if (AshWear::Condition(GetGameInstance(), Lower) <= 0.f)
+	{
+		if (UAshMessageSubsystem* Say = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) Say->Show(FString::Printf(TEXT("Your %s is broken. It has to be repaired first."), *DisplayName(Lower)));
+		return false;
+	}
 	if (NotifyEquip(Lower)) return false;  // the item's script refuses (PCSkipEquip)
 	// Two rings (clothing type 8), one a hand: a third takes the place of the first.
 	FString Into = Slot;
@@ -909,21 +996,21 @@ bool UAshInventorySubsystem::IsEquipped(const FString& Id) const
 {
 	const FString Lower = Id.ToLower();
 	for (const auto& [Slot, Item] : Equipped)
-		if (Item == Lower) return Player.count(InvUtf8(Lower)) > 0;  // given away or sold: no longer worn
+		if (Item == Lower) return Player.have(InvUtf8(Lower)) > 0;  // given away or sold: no longer worn
 	return false;
 }
 
 FString UAshInventorySubsystem::EquippedWeapon() const
 {
 	const FString* W = Equipped.Find(TEXT("weapon"));
-	return W && Player.count(InvUtf8(*W)) > 0 ? *W : FString();
+	return W && Player.have(InvUtf8(*W)) > 0 ? *W : FString();
 }
 
 TArray<FString> UAshInventorySubsystem::EquippedArmor() const
 {
 	TArray<FString> Out;
 	for (const auto& [Slot, Item] : Equipped)
-		if (Slot.StartsWith(TEXT("armor")) && Player.count(InvUtf8(Item)) > 0) Out.Add(Item);
+		if (Slot.StartsWith(TEXT("armor")) && Player.have(InvUtf8(Item)) > 0) Out.Add(Item);
 	return Out;
 }
 
@@ -945,13 +1032,13 @@ static FAutoConsoleCommandWithWorldAndArgs GAshEquipCmd(TEXT("Ash.Equip"), TEXT(
 
 void UAshInventorySubsystem::DropFromPlayer(const FString& Id, bool bAll)
 {
-	Drop(Id, bAll ? Player.count(InvUtf8(Id)) : 1);
+	Drop(Player.have(InvUtf8(Id)) > 0 ? Id : Held(Id), bAll ? Player.count(InvUtf8(Id)) : 1);
 }
 
 void UAshInventorySubsystem::Drop(const FString& Id, int32 Count)
 {
 	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
-	const int32 Have = Player.count(InvUtf8(Id));
+	const int32 Have = Player.have(InvUtf8(Id));
 	if (!S || !S->GetVm() || Have <= 0) return;
 	if (IsEquipped(Id) && Count >= Have) Unequip(Id);
 	// The script function places them at the player's feet and remembers them in saves.

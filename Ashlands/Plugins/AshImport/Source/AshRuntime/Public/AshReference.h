@@ -123,6 +123,8 @@ public:
 	TMap<FString, int32> ToolWear;   // uses taken from the lockpick or probe in use, by item id
 	TSet<FString> ReadBooks;         // skill books already learnt from
 	FString FollowedQuest;           // chosen in the journal for the quest markers
+	int32 NextItem = 1;              // the number the next single thing gets (ash/items/Items.h)
+	TMap<FString, FString> ItemSoul; // whose soul a gem lying about holds, by its ID
 	TMap<FString, float> ItemWear;   // condition lost by weapons and armour, by item id
 	TMap<int32, FString> QuickKeys;  // 1-9: an item id, or "spell:<id>" / "item:<id>" to ready for Q
 	TMap<FString, FAshCompanion> Companions;  // by reference key

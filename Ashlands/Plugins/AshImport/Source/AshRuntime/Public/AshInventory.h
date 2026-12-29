@@ -69,6 +69,16 @@ public:
 	bool Equip(const FString& Id);
 	void Unequip(const FString& Id);
 	bool IsEquipped(const FString& Id) const;
+	bool IsKindEquipped(const FString& Id) const;  // as scripts ask: this one, or any of the kind
+	// Makes one of these a thing of its own (worn, partly used), wherever it is held; what the player has it in use for follows.
+	// Returns its ID; Id itself where it already is one, or is not held.
+	FString Single(ash::items::Inventory& Of, const FString& Id);
+	// What remains of its history: nothing? Then it is like the others of its kind again.
+	void Tidy();
+	// The ID of what an order for Id would take: a plain one, else the newest single thing of the kind.
+	FString Held(const FString& Id) const;
+	// Takes one out of a holder, for the world: its ID, with the soul in it noted under that. Empty if none is held.
+	FString TakeOut(ash::items::Inventory& Of, const FString& Id);
 	FString EquippedWeapon() const;
 	// The torch or lantern in hand (empty: none); using one lights it or puts it out.
 	const FString& LitLight() const { return Lit; }
@@ -121,6 +131,7 @@ private:
 	void Stolen(const FString& Id, int32 Count);  // report the theft
 
 	ash::items::Inventory Player;
+	void FollowUse(const FString& From, const FString& To);
 	TMap<FString, ash::items::Inventory> Holders;  // reference key -> contents (built on first use)
 	TSharedPtr<SAshBagWindow> Window;
 	// The figure in the window, and its picture (kept: Slate may still show it for a frame after the window goes).

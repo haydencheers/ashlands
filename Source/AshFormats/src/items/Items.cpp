@@ -34,7 +34,19 @@ int32_t goldDenomination(std::string_view id) {
     return 0;
 }
 
+std::string_view kindOf(std::string_view id) {
+    const size_t at = id.rfind('#');
+    if (at == std::string_view::npos || at == 0 || at + 1 >= id.size()) return id;
+    for (size_t i = at + 1; i < id.size(); ++i)
+        if (id[i] < '0' || id[i] > '9') return id;
+    return id.substr(0, at);
+}
+
+std::string singleId(std::string_view id, uint32_t number) { return std::string(kindOf(id)) + "#" + std::to_string(number); }
+
 namespace {
+bool matches(const std::string& held, const std::string& asked) { return held == asked || (!isSingle(asked) && kindOf(held) == asked); }
+
 // Stored ID and unit multiplier for an ID: gold piles become one-coin gold.
 std::pair<std::string, int32_t> normalise(std::string_view id) {
     if (int32_t d = goldDenomination(id)) return {kGoldId, d};
@@ -59,11 +71,11 @@ int32_t Inventory::remove(std::string_view id, int32_t count) {
     if (count <= 0) return 0;
     auto [key, mult] = normalise(id);
     int32_t want = count * mult, removed = 0;
-    // Stateless stacks first, then the newest stacks.
+    // Plain stacks first, then the newest stacks.
     for (int pass = 0; pass < 2 && want > 0; ++pass)
         for (size_t i = stacks_.size(); i-- > 0 && want > 0;) {
             ItemStack& s = stacks_[i];
-            if (s.id != key || (pass == 0 && !(s.state == StackState{}))) continue;
+            if (!matches(s.id, key) || (pass == 0 && (s.id != key || !(s.state == StackState{})))) continue;
             const int32_t take = std::min(want, s.count);
             s.count -= take;
             want -= take;
@@ -124,8 +136,49 @@ int32_t Inventory::count(std::string_view id) const {
     auto [key, mult] = normalise(id);
     int32_t n = 0;
     for (const ItemStack& s : stacks_)
+        if (matches(s.id, key)) n += s.count;
+    return n / mult;
+}
+
+bool Inventory::split(std::string_view id, std::string_view single) {
+    const std::string key = toLowerAscii(id);
+    for (size_t i = 0; i < stacks_.size(); ++i) {
+        if (stacks_[i].id != key || stacks_[i].count <= 0) continue;
+        ItemStack one{toLowerAscii(single), 1, stacks_[i].state, stacks_[i].restocks};
+        if (--stacks_[i].count == 0) stacks_[i] = std::move(one);  // in its old place
+        else stacks_.insert(stacks_.begin() + std::ptrdiff_t(i) + 1, std::move(one));
+        return true;
+    }
+    return false;
+}
+
+int32_t Inventory::have(std::string_view id) const {
+    const auto [key, mult] = normalise(id);
+    int32_t n = 0;
+    for (const ItemStack& s : stacks_)
         if (s.id == key) n += s.count;
     return n / mult;
+}
+
+const ItemStack* Inventory::next(std::string_view id) const {
+    const std::string key = normalise(id).first;
+    for (int pass = 0; pass < 2; ++pass)
+        for (size_t i = stacks_.size(); i-- > 0;) {
+            const ItemStack& s = stacks_[i];
+            if (matches(s.id, key) && s.count > 0 && (pass == 1 || (s.id == key && s.state == StackState{}))) return &s;
+        }
+    return nullptr;
+}
+
+void Inventory::rename(std::string_view from, std::string_view to) {
+    const std::string key = toLowerAscii(from);
+    for (size_t i = 0; i < stacks_.size(); ++i)
+        if (stacks_[i].id == key) {
+            const ItemStack was = stacks_[i];
+            stacks_.erase(stacks_.begin() + std::ptrdiff_t(i));
+            add(to, was.count, was.state, was.restocks);
+            return;
+        }
 }
 
 float Inventory::totalWeight(const esm::WorldDatabase& db) const {

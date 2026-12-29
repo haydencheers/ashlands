@@ -345,9 +345,14 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 		UAshInventorySubsystem* Inv = GI->GetSubsystem<UAshInventorySubsystem>();
 		if (!Inv || !Me || (!Self && !bPlayer)) return true;
 		// At most twenty at once, and only what is placed leaves the inventory.
-		const int32 Count = Inv->InventoryOf(bPlayer ? nullptr : Self).remove(WfStr(Text(0)), FMath::Clamp(int32(Num(1)), 0, 20));
+		ash::items::Inventory& Of = Inv->InventoryOf(bPlayer ? nullptr : Self);
 		const FVector Feet = ToOriginal(Me->GetActorLocation() - FVector(0, 0, bPlayer ? 90 : 0) + Me->GetActorForwardVector() * 40.f);
-		for (int32 I = 0; I < Count; ++I) Make(Text(0), FAshCellBuilder::CellLabel(W, Feet, false), Feet, 0);
+		for (int32 I = FMath::Clamp(int32(Num(1)), 0, 20); I > 0; --I)
+		{
+			const FString One = Inv->TakeOut(Of, Text(0));  // with its wear and what is in it
+			if (One.IsEmpty()) break;
+			Make(One, FAshCellBuilder::CellLabel(W, Feet, false), Feet, 0);
+		}
 		return true;
 	}
 	if (Is(TEXT("Face")) && Args.size() >= 2)

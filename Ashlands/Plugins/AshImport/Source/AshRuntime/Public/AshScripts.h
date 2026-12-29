@@ -83,6 +83,7 @@ public:
 	// Scripted items run from the player's inventory, however they got there: each has one stand-in reference.
 	// The locals of that stand-in (null: the item has no script). From: the world reference it was picked up as.
 	ash::script::Locals* CarriedLocals(const FString& ItemId, UAshReferenceComponent* From = nullptr);
+	void CarriedBecomes(const FString& From, const FString& To);  // one carried thing goes by an ID of its own now
 	// The spells an actor has now: its record's, with what scripts and cures have added and taken away.
 	TArray<FString> ActorSpells(const UAshReferenceComponent* Who) const;
 	void DropActorSpells(const UAshReferenceComponent* Who, int32 Type);  // all of one kind (a cure)

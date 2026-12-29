@@ -469,3 +469,16 @@ The first entries were written the same morning, some hours after the work, from
 - **Decided by:** the plan (B-a to B-c). The numbers are mine and stand in spec/rules.md 2 and 6; three seconds of grace after getting up, so that nobody is kept on the ground for good.
 - **Sources:** the audit; the records' own flags and Morrowind.ini's blood models. Nothing about how the original computes a fall.
 - **Left:** others' weapons and armour do not wear yet: it needs each thing to have its own condition (D-a). A creature's shield blocks but is not drawn.
+
+### Mods: out of scope for now
+- **What:** other people's plugins (ESP), the Script Extender's functions and a Lua layer leave the plan until somebody asks. The game keeps to its own packs and plugins; replaced files in `Data Files` still work.
+- **Decided by:** the owner: it could become messy, and support can be added later with a rework.
+
+### Each thing its own
+- **What:** a thing that wears or gives of its charge becomes one of its own: it gets an ID like `iron longsword#17`, by which its wear, charge and script variables are kept wherever it goes; worn, dropped, sold, stored or
+  lost to a thief (B-027, B-007 in part). Records, scripts and quests still find it by its kind. Broken weapons and armour cannot be used until repaired. Other people's weapons and armour wear, and break, too (B-028).
+  Prices fall with wear. A soul gem dropped keeps its soul. Save version 26; from older saves the wear of a kind goes to the one in use.
+- **Decided by:** the plan (D-a). The numbered ID is mine: what is kept by ID needed no change of its own.
+- **Sources:** the audit of 29 December.
+- **Left:** lockpicks, probes and hammers are still used up by kind (of a stack of three one is in use at a time, which comes to the same unless they change hands); a stolen thing dropped and picked up again is no longer
+  known as stolen; two scripted things of one kind share their variables until one of them wears.

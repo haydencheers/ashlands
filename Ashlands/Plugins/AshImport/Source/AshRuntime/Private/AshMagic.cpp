@@ -839,6 +839,11 @@ bool UAshMagicSubsystem::IsScroll(const FString& ItemId) const
 	return En && En->type == kEnchantOnce;
 }
 
+void UAshMagicSubsystem::ItemRenamed(const FString& From, const FString& To)
+{
+	if (Selected == kItemPrefix + From) Selected = kItemPrefix + To;
+}
+
 float UAshMagicSubsystem::ChargeLeft(const FString& ItemId) const
 {
 	const ash::esm::EnchantmentData* En = EnchantmentOf(ItemId);
@@ -852,7 +857,8 @@ bool UAshMagicSubsystem::SpendCharge(const FString& ItemId, const ash::esm::Ench
 	const int32 Skill = Ch ? Ch->Pc().skills[kEnchant] : 0;
 	const float Cost = FMath::Max(1.f, float(Ench.cost) * (110 - FMath::Min(Skill, 100)) / 100.f);
 	if (ChargeLeft(ItemId) < Cost) return false;
-	ChargeUsed.FindOrAdd(ItemId.ToLower()) += Cost;
+	UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	ChargeUsed.FindOrAdd(Inv ? Inv->Single(Inv->PlayerInventory(), ItemId) : ItemId.ToLower()) += Cost;
 	return true;
 }
 

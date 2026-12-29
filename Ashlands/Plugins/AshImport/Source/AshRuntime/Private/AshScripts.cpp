@@ -812,7 +812,7 @@ public:
 				return Inv->InventoryOf(Npc).count(TCHAR_TO_UTF8(*ArgString(Args, 0).ToLower())) > 0 ? 1 : 0;
 			}
 			if (Fn == functionId("Equip")) { Inv->Equip(ArgString(Args, 0)); return 0; }
-			return Inv->IsEquipped(ArgString(Args, 0)) ? 1 : 0;
+			return Inv->IsKindEquipped(ArgString(Args, 0)) ? 1 : 0;
 		}
 		// Crime (M5): the bounty is the crime level (GetPCCrimeLevel, SetPCCrimeLevel, ModPCCrimeLevel); the guards'
 		// dialogue results call PayFine, PayFineThief and GoToJail.
@@ -1602,6 +1602,15 @@ ash::script::Locals* UAshScriptSubsystem::CarriedLocals(const FString& ItemId, U
 	if (bNew || From)
 		if (ash::script::LocalSlot Slot; L->find("onpcadd", Slot)) L->set(Slot, 1);
 	return L;
+}
+
+void UAshScriptSubsystem::CarriedBecomes(const FString& From, const FString& To)
+{
+	UAshReferenceComponent* Was = CarriedRefs.FindRef(From);
+	if (!IsValid(Was)) return;
+	const ash::script::Locals* Old = LocalsOf(Was);
+	const ash::script::Locals Copy = Old ? *Old : ash::script::Locals();
+	if (ash::script::Locals* L = CarriedLocals(To); L && Old) *L = Copy;  // the same thing under another name: nothing has arrived
 }
 
 void UAshScriptSubsystem::SyncCarried(UWorld* World)

@@ -1,4 +1,5 @@
 #include "ash/esm/WorldDatabase.h"
+#include "ash/items/Items.h"
 #include "ash/magic/Alchemy.h"
 #include "ash/magic/Making.h"
 #include "ash/magic/Magic.h"
@@ -199,6 +200,7 @@ const BaseObject* WorldDatabase::findBase(std::string_view id) const {
     const std::string key = toLowerAscii(id);
     auto it = bases_.find(key);
     if (it != bases_.end()) return &it->second;
+    if (items::isSingle(key)) return findBase(items::kindOf(key));  // one thing with a history of its own
     // An item the player has enchanted: the item as it was, carrying the enchantment its id spells out.
     std::string from;
     EnchantmentData enchantment;

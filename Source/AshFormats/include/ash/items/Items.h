@@ -40,6 +40,14 @@ inline constexpr const char* kGoldId = "gold_001";
 // equal each pile's MCDT value (spec §4.16, V).
 ASH_API int32_t goldDenomination(std::string_view id);
 
+// ---- Single things ------------------------------------------------------------------------------
+// A thing that has become different from others of its kind (worn, partly used, with variables of its own) goes by an ID of
+// its own: the kind's ID, '#' and a number, as "iron longsword#17". What is kept by ID then belongs to that one thing. The
+// records are found by either form (WorldDatabase::findBase).
+ASH_API std::string_view kindOf(std::string_view id);        // without the number
+inline bool isSingle(std::string_view id) { return kindOf(id).size() != id.size(); }
+ASH_API std::string singleId(std::string_view id, uint32_t number);
+
 // ---- Inventory -------------------------------------------------------------------------------
 
 // Per-stack state. Stacks of one item merge only when their state is equal.
@@ -67,6 +75,7 @@ public:
     int32_t add(std::string_view id, int32_t count, const StackState& state = {}, bool restocks = false);
     // Removes up to count units of the item (gold piles convert as in add), stateless stacks first,
     // then the newest. Returns how many were removed, in units of the given ID (a gold pile rounds down).
+    // A kind's ID takes plain ones first, then single things; a single thing's ID only that one.
     int32_t remove(std::string_view id, int32_t count);
     // Removes up to count units held in exactly this state. Returns how many were removed.
     int32_t removeExact(std::string_view id, int32_t count, const StackState& state);
@@ -77,9 +86,17 @@ public:
     // Takes one soul gem holding this creature's soul. False if there is none.
     bool removeSoul(std::string_view creature);
     bool hasSoul(std::string_view creature) const;
-    // Units held of an item across all stacks (gold piles convert as in add).
+    // Makes one of these a single thing under a new ID (its owner and the like stay). False if none is held.
+    bool split(std::string_view id, std::string_view single);
+    // Units held of an item across all stacks (gold piles convert as in add); of a kind, single things included.
     int32_t count(std::string_view id) const;
     int32_t gold() const { return count(kGoldId); }
+    // Units held under exactly this ID: of a kind, only its plain ones.
+    int32_t have(std::string_view id) const;
+    // The stack remove() would take the next one from; null if none is held.
+    const ItemStack* next(std::string_view id) const;
+    // Gives a single thing another ID, or back its kind's (it is like the others again).
+    void rename(std::string_view from, std::string_view to);
     bool empty() const { return stacks_.empty(); }
     void clear() { stacks_.clear(); }
     const std::vector<ItemStack>& stacks() const { return stacks_; }

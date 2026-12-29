@@ -146,3 +146,47 @@ answer 0
 wait global unsealedodral1 == 1 within 3
 wait box == 1 within 3
 answer 0
+
+# Each thing has its own history (B-027): of two swords only the one in the hand wears; dropped and picked up again it is as
+# worn as before, and a save keeps that.
+case: each-sword-wears-for-itself
+tags: quick
+cell: Vivec, Arena Pit
+run Player->AddItem "iron longsword" 2
+do Ash.UseItem iron longsword
+expect plain iron longsword == 2
+do Ash.Wear 100 iron longsword
+expect item iron longsword == 2
+expect plain iron longsword == 1
+expect worn iron longsword == 1
+expect condition iron longsword < 100
+let worn = condition iron longsword
+do Ash.Save sword
+do Ash.Load sword
+travelled
+expect item iron longsword == 2
+expect condition iron longsword == $worn
+run Player->RemoveItem "iron longsword" 1
+expect plain iron longsword == 0
+expect worn iron longsword == 1
+do Ash.DropItem iron longsword
+expect item iron longsword == 0
+wait here iron longsword == 1 within 3
+face iron longsword
+press E
+wait item iron longsword == 1 within 3
+expect plain iron longsword == 0
+expect condition iron longsword == $worn
+
+# A broken thing is of no use until it is repaired.
+case: broken-is-broken
+tags: quick
+cell: Vivec, Arena Pit
+run Player->AddItem "iron longsword" 1
+do Ash.UseItem iron longsword
+expect worn iron longsword == 1
+do Ash.Wear 100000 iron longsword
+expect condition iron longsword == 0
+expect worn iron longsword == 0
+do Ash.UseItem iron longsword
+expect worn iron longsword == 0

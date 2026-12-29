@@ -7,6 +7,7 @@
 #include "AshActors.h"
 #include "Engine/SkeletalMesh.h"
 #include "AshVoice.h"
+#include "AshWear.h"
 #include "AshWerewolf.h"
 
 #include "AshCells.h"
@@ -304,6 +305,12 @@ private:
 	static const ash::esm::WorldDatabase* Db() { UAshScriptSubsystem* S = Sub<UAshScriptSubsystem>(); return S ? S->World() : nullptr; }
 
 	// By id, the nearest that is enabled (else the nearest); or by reference number, "#58087".
+	// By its ID, or a numbered thing by its kind.
+	static bool Called(const UAshReferenceComponent* R, const FString& Id)
+	{
+		const FString Mine = R->BaseId.ToString();
+		return Mine.Equals(Id, ESearchCase::IgnoreCase) || Mine.StartsWith(Id + TEXT("#"), ESearchCase::IgnoreCase);
+	}
 	static UAshReferenceComponent* Ref(const FString& Id)
 	{
 		UWorld* W = World();
@@ -320,7 +327,7 @@ private:
 		{
 			UAshReferenceComponent* R = *It;
 			if (R->GetWorld() != W || !R->GetOwner() || !R->IsRegistered()) continue;
-			if (Id.StartsWith(TEXT("#")) ? R->RefNum != FCString::Atoi(*Id + 1) : !R->BaseId.ToString().Equals(Id, ESearchCase::IgnoreCase)) continue;
+			if (Id.StartsWith(TEXT("#")) ? R->RefNum != FCString::Atoi(*Id + 1) : !Called(R, Id)) continue;
 			const double Score = FVector::Dist(R->GetOwner()->GetActorLocation(), P->GetActorLocation()) + (R->IsDisabled() ? 1e9 : 0.0);
 			if (Score < BestScore) { BestScore = Score; Best = R; }
 		}
@@ -390,7 +397,7 @@ private:
 		}
 		if (Head == TEXT("gold")) return N(Inv->PlayerInventory().gold());
 		if (Head == TEXT("stacks")) return N(double(Inv->PlayerStacks().size()));
-		if (Head == TEXT("worn")) return N(Inv->IsEquipped(Low) ? 1 : 0);
+		if (Head == TEXT("worn")) return N(Inv->IsKindEquipped(Low) ? 1 : 0);
 		if (Head == TEXT("lit")) return N(Inv->Lit.Equals(Low) ? 1 : 0);  // the light in hand
 		if (Head == TEXT("burnt")) return N(Inv->Burnt.FindRef(Low));  // seconds of it used up
 		if (Head == TEXT("weapon-of"))
@@ -552,6 +559,13 @@ private:
 		if (Head == TEXT("race")) return Yes(Ch->RaceName());
 		if (Head == TEXT("class")) return Yes(Ch->ClassName());
 		if (Head == TEXT("birthsign")) return Yes(Ch->BirthsignName());
+		if (Head == TEXT("plain")) return N(Inv->PlayerInventory().have(S8(Rest)));  // of a kind, those without a history of their own
+		if (Head == TEXT("condition"))  // in percent: of the one in the hand or worn, else of the one an order for it would take
+		{
+			FString Which = Inv->Held(Rest);
+			for (const auto& [Slot, Item] : Inv->Equipped) if (Item == Low || Item.StartsWith(Low + TEXT("#"))) Which = Item;
+			return N(FMath::RoundToInt(100.f * AshWear::Condition(World()->GetGameInstance(), Which)));
+		}
 		if (Head == TEXT("chargen-menu")) return N(Ch->IsMenuOpen() ? int32(Ch->OpenMenuKind()) : 0);
 		if (Head == TEXT("controls")) return N(Ch->Controls.bControls ? 1 : 0);
 		if (Head == TEXT("may-fight")) return N(Ch->Controls.bFighting ? 1 : 0);
@@ -625,7 +639,7 @@ private:
 		{
 			int32 Found = 0;
 			for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
-				if (It->GetWorld() == World() && It->IsRegistered() && !It->IsDisabled() && It->BaseId.ToString().Equals(Rest, ESearchCase::IgnoreCase)) ++Found;
+				if (It->GetWorld() == World() && It->IsRegistered() && !It->IsDisabled() && Called(*It, Rest)) ++Found;
 			return N(Found);
 		}
 		if (Head == TEXT("apart")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(FVector::Dist2D(R->GetOwner()->GetActorLocation(), P->GetActorLocation())) : No(TEXT("no ") + Rest + TEXT(" here")); }  // along the ground

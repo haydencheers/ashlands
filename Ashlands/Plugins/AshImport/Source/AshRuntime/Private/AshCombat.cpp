@@ -394,7 +394,15 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 				for (const ash::esm::BaseObject* B : {Weapon, Missile}) if (B) Mg->StrikePlayer(From, UTF8_TO_TCHAR(B->id.c_str()));
 		return;
 	}
-	if (From == ThePlayer(W) && Weapon) AshWear::Damage(GetGameInstance(), UTF8_TO_TCHAR(Weapon->id.c_str()), 1.f);
+	// The very thing in the hand, not just its kind.
+	const UAshInventorySubsystem* Bag = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	const auto Mine = [&](const ash::esm::BaseObject* B)
+	{
+		const FString InHand = Bag ? Bag->EquippedWeapon() : FString(), Kind = UTF8_TO_TCHAR(B->id.c_str());
+		return InHand.Equals(Kind, ESearchCase::IgnoreCase) || InHand.StartsWith(Kind + TEXT("#"), ESearchCase::IgnoreCase) ? InHand : Kind;
+	};
+	const FString Wielded = From == ThePlayer(W) && Weapon ? Mine(Weapon) : FString();
+	if (Damage > 0.f && !bToPlayer && Armor.Num() && Victim->UsesWeapons()) AshWear::DamageTheirs(GetGameInstance(), RefOf(To), Armor[FMath::RandHelper(Armor.Num())], Damage * 0.5f);
 
 	const bool bFromPlayer = From == ThePlayer(W);
 	if (bFromPlayer)
@@ -411,7 +419,8 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 	if (bFromPlayer && !Victim->IsFighting() && !Victim->bCreature) CommitCrime(uint8(ash::combat::Crime::Assault), To);
 	if (bFromPlayer && Weapon)
 		if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
-			for (const ash::esm::BaseObject* B : {Weapon, Missile}) if (B) Mg->Strike(To, UTF8_TO_TCHAR(B->id.c_str()));
+			for (const ash::esm::BaseObject* B : {Weapon, Missile}) if (B) Mg->Strike(To, B == Weapon ? Wielded : FString(UTF8_TO_TCHAR(B->id.c_str())));
+	if (!Wielded.IsEmpty()) AshWear::Damage(GetGameInstance(), Mine(Weapon), 1.f);
 	if (Victim->IsDead()) return;
 	const bool bKilled = Victim->TakeHit(From, Final, FatigueDamage, bKnockdown);
 	if (bFromPlayer)
@@ -896,7 +905,8 @@ void UAshCombatSubsystem::LandPlayerSwing()
 	if (AshWerewolf::Is(GetGameInstance())) { H.damage = AshWerewolf::ClawDamage(GetGameInstance()) * (0.5f + 0.5f * PendingSwing); H.fatigueDamage = 0.f; }
 	UE_LOG(LogAshFight, Display, TEXT("Swing (%.2f, %s) hits %s: %.1f damage, %.1f fatigue"), PendingSwing,
 		PendingType == 0 ? TEXT("chop") : PendingType == 1 ? TEXT("slash") : TEXT("thrust"), *Best->GetOwner()->GetActorNameOrLabel(), H.damage, H.fatigueDamage);
-	const float Sharp = Wp ? AshWear::Factor(GetGameInstance(), UTF8_TO_TCHAR(Wp->id.c_str())) : 1.f;
+	const UAshInventorySubsystem* Bag = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	const float Sharp = Wp && Bag ? AshWear::Factor(GetGameInstance(), Bag->EquippedWeapon()) : 1.f;
 	DeliverHit(PC->GetPawn(), Best->GetOwner(), H.damage * Sharp, H.fatigueDamage, H.knockdown, Wp, nullptr, H.handToHand && !bClaws);
 }
 

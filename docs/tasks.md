@@ -204,7 +204,7 @@ Each card: read the line with `questcheck`, write `tests/sources/<line>.src`, ru
 ## D. Things and trade (stage 3)
 | Card | Do | Items | Size |
 |---|---|---|---|
-| D-a | **Each item its own condition, charge, soul and variables**; broken means broken. Changes the save, so before other D cards | B-027, B-028, B-007 | L |
+| D-a | **Each item its own condition, charge, soul and variables**; broken means broken. Changes the save, so before other D cards | B-027, B-028, B-007 | L | done 29 Dec (`each-sword-wears-for-itself`, `broken-is-broken`); tools still by kind |
 | D-b | What excludes what: two hands, shields, torches, beast feet; enchanted arrows | B-029, B-030 | S |
 | D-c | Crafts, one offer for a mixed deal, probes and traps, evidence | B-070 to B-072, B-073 | M |
 
@@ -239,12 +239,17 @@ Each card: read the line with `questcheck`, write `tests/sources/<line>.src`, ru
 | G-b | Every topic heard is kept, with links | B-049 | M |
 | G-c | Script orders reach whom they are meant for; resting where it is dangerous (with A) | B-083, B-055 | S |
 
-## M. Mods (stage 6; lanes A and R)
+## M. Mods (stage 6; lanes A and R): **only if somebody asks**
+
+Decided by the owner on 29 December: loading other people's plugins (ESP), the Script Extender's functions and a Lua layer are out of scope for now. The game keeps to its own packs and plugins, which grow by what the project itself
+needs; replaced files in `Data Files` still work. The cards stay as a record, for a later rework.
+
 | Card | Do | Items | Size |
 |---|---|---|---|
 | M-a | Plugins in a chosen order; moved and deleted things; saves that survive a changed plugin | B-018, B-017 | L |
 | M-b | Functions mods use, the game's own words, a console | B-084, B-057, B-059 | M |
 | M-c | Other language versions; original saved games | B-095, B-107 | L |
+| M-d | Our own small Lua layer for mods: events, rules, menus; no files, no network, its data in the save. After M-a, M-b and a trial of popular mods. Neither the Script Extender nor OpenMW's interface is copied (looking at the public documentation of the latter for a common part may come later) | - | L |
 
 ## N. New in the remaster (stage 7)
 Perks; a wheel of quick things; lock-on; stealth by light and noise; free placing; balance. Each needs a page of design and the owner's yes before it becomes cards.

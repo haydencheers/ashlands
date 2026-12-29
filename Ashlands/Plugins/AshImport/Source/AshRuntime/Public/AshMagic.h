@@ -110,6 +110,8 @@ public:
 	// Scripts: add to (or set) a lasting effect, and take effects away by index (-1: any) or by their spell.
 	void ScriptEffect(UAshReferenceComponent* Ref, int32 Effect, float Magnitude, bool bSet);
 	void ScriptRemove(UAshReferenceComponent* Ref, int32 Effect, const FString& Source);
+	void ItemRenamed(const FString& From, const FString& To);  // a thing in use goes by another ID now
+	bool IsPartlyUsed(const FString& ItemId) const { return ChargeUsed.Contains(ItemId); }
 	void ScriptCast(AActor* Target, const FString& SpellId, AActor* By = nullptr);  // By: who casts it, if not the player
 	bool Affected(const UAshReferenceComponent* Ref, const FString& SpellId) const;
 	// Something has died: under Soul Trap, its soul goes into the smallest empty gem that will hold it.

@@ -1,4 +1,5 @@
 #include "AshReference.h"
+#include "ash/items/Items.h"
 
 #include "Components/PrimitiveComponent.h"
 #include "Engine/GameInstance.h"
@@ -67,15 +68,25 @@ UAshReferenceSubsystem* UAshReferenceSubsystem::Get(const UObject* WorldContext)
 	return World ? World->GetSubsystem<UAshReferenceSubsystem>() : nullptr;
 }
 
+static FName KindName(FName Id)
+{
+	const FString S = Id.ToString();
+	int32 At;
+	if (!S.FindLastChar(TEXT('#'), At) || At <= 0) return Id;
+	return FName(*FString(UTF8_TO_TCHAR(std::string(ash::items::kindOf(TCHAR_TO_UTF8(*S))).c_str())));
+}
+
 void UAshReferenceSubsystem::Register(UAshReferenceComponent* C)
 {
 	ById.Add(C->BaseId, C);
+	if (const FName Kind = KindName(C->BaseId); Kind != C->BaseId) ById.Add(Kind, C);  // scripts know it by its kind
 	++Count;
 }
 
 void UAshReferenceSubsystem::Unregister(UAshReferenceComponent* C)
 {
 	if (ById.RemoveSingle(C->BaseId, C) > 0) --Count;
+	if (const FName Kind = KindName(C->BaseId); Kind != C->BaseId) ById.RemoveSingle(Kind, C);
 }
 
 TArray<UAshReferenceComponent*> UAshReferenceSubsystem::Find(FName BaseId) const

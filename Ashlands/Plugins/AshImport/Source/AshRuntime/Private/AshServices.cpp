@@ -60,11 +60,10 @@ FString ItemName(const ash::esm::WorldDatabase& D, const std::string& Id)
 	return B && !B->name.empty() ? SvF(B->name) : SvF(Id);
 }
 // What one unit is worth: the record's value, less for wear.
-int32 ItemValue(const ash::esm::BaseObject& B, const ash::items::StackState& State)
+int32 ItemValue(UGameInstance* GI, const ash::esm::BaseObject& B, const std::string& Id)
 {
 	if (!B.item) return 0;
-	if (State.condition && B.item->health > 0) return int32(int64(B.item->value) * FMath::Clamp(*State.condition, 0, B.item->health) / B.item->health);
-	return B.item->value;
+	return FMath::RoundToInt(float(B.item->value) * AshWear::Condition(GI, SvF(Id)));
 }
 }  // namespace
 
@@ -308,9 +307,9 @@ bool UAshServicesSubsystem::Theirs(const ash::items::StackState& State) const
 	return !State.owner.empty() && With.IsValid() && SvF(State.owner).Equals(With->BaseId.ToString(), ESearchCase::IgnoreCase);
 }
 
-int32 UAshServicesSubsystem::SellPrice(const ash::esm::BaseObject& Item, const ash::items::StackState& State)
+int32 UAshServicesSubsystem::SellPrice(const ash::esm::BaseObject& Item, const std::string& Id)
 {
-	return Price(ItemValue(Item, State), false) * (100 + Haggle) / 100;
+	return Price(ItemValue(GetGameInstance(), Item, Id), false) * (100 + Haggle) / 100;
 }
 
 void UAshServicesSubsystem::Buy(TWeakObjectPtr<UAshReferenceComponent> From, const std::string& Id, const ash::items::StackState& State, bool bRestocks, int32 Cost, int32 N)
@@ -339,12 +338,12 @@ void UAshServicesSubsystem::Sell(const std::string& Id, const ash::items::StackS
 		ash::items::StackState Back = State;
 		Back.owner.clear();
 		I->InventoryOf(With.Get()).add(Id, N, Back);
-		const int32 Worth = ItemValue(*Item, State) * N;
+		const int32 Worth = ItemValue(GetGameInstance(), *Item, Id) * N;
 		Close();
 		if (UAshCombatSubsystem* Cb = UAshCombatSubsystem::Get(GetGameInstance()->GetWorld())) Cb->CommitCrime(uint8(ash::combat::Crime::Theft), Owner, Worth);
 		return;
 	}
-	const int32 Get = int32(FMath::Min(int64(SellPrice(*Item, State)) * N, int64(MerchantGold())));
+	const int32 Get = int32(FMath::Min(int64(SellPrice(*Item, Id)) * N, int64(MerchantGold())));
 	if (!Accepts()) { Message = TEXT("\"I will not pay that much.\""); Refresh(); return; }
 	if (I->PlayerInventory().removeExact(Id, N, State) < N) return;
 	I->InventoryOf(With.Get()).add(Id, N, State);
@@ -369,7 +368,7 @@ TArray<UAshServicesSubsystem::FLot> UAshServicesSubsystem::Saleable(bool bQuestT
 		const ash::esm::BaseObject* Item = Sc->World()->findItem(S.id);
 		if (!Item || S.id == ash::items::kGoldId || !ash::social::dealsIn(B->actor->ai.services, *Item)) continue;
 		if (Inv->InUse(SvF(S.id)) || Theirs(S.state) || (Item->misc && (Item->misc->flags & ash::esm::kMiscKey))) continue;
-		const int32 Each = SellPrice(*Item, S.state);
+		const int32 Each = SellPrice(*Item, S.id);
 		if (Each < 1) continue;
 		if (QuestIds && QuestIds->count(S.id))
 		{
@@ -480,7 +479,7 @@ void UAshServicesSubsystem::ShowBarter()
 				if (!Worn.Contains(Place)) { Worn.Add(Place); --Held; }
 			}
 			if (Held <= 0) continue;
-			const int32 Cost = FMath::Max(1, Price(ItemValue(*Item, S.state), true) * (100 - Haggle) / 100);
+			const int32 Cost = FMath::Max(1, Price(ItemValue(GetGameInstance(), *Item, S.id), true) * (100 - Haggle) / 100);
 			Rows.Add({FString::Printf(TEXT("%s x%d  -  %d gold"), *ItemName(D, S.id), Held, Cost), 0, PlayerGold() >= Cost,
 				[this, Id = S.id, State = S.state, bRestocks = S.restocks, From = TWeakObjectPtr<UAshReferenceComponent>(Store), Cost, Held]()
 				{
@@ -501,7 +500,7 @@ void UAshServicesSubsystem::ShowBarter()
 		// The one in use is kept back from sale, and says so.
 		const bool bUsed = Inv->InUse(SvF(S.id)), bTheirs = Theirs(S.state);
 		const int32 Most = bUsed ? FMath::Min(S.count, Inv->PlayerInventory().count(S.id) - 1) : S.count;
-		const int32 Each = SellPrice(*Item, S.state);
+		const int32 Each = SellPrice(*Item, S.id);
 		Rows.Add({FString::Printf(TEXT("%s x%d  -  %d gold%s"), *ItemName(D, S.id), S.count, FMath::Min(Each, TheirGold), bTheirs ? TEXT("  (stolen from them)") : TEXT("")), 1,
 			Most > 0 && (TheirGold > 0 || bTheirs),
 			[this, Id = S.id, State = S.state, Most, Each, bTheirs]()

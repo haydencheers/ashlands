@@ -530,6 +530,44 @@ TEST(items_inventory_remove_exact) {
     CHECK_EQ(inv.count("helm"), 2);
 }
 
+TEST(items_single_things) {
+    CHECK(kindOf("iron longsword#17") == "iron longsword");
+    CHECK(kindOf("iron longsword") == "iron longsword");
+    CHECK(kindOf("odd#name") == "odd#name");
+    CHECK(kindOf("#5") == "#5");
+    CHECK(singleId("iron longsword#17", 3) == "iron longsword#3");
+    Inventory inv;
+    StackState stolen;
+    stolen.owner = "arrille";
+    inv.add("iron longsword", 2);
+    inv.add("iron longsword", 1, stolen);
+    CHECK(inv.split("Iron Longsword", "iron longsword#1"));
+    CHECK(inv.count("iron longsword") == 3);
+    CHECK(inv.count("iron longsword#1") == 1);
+    CHECK(inv.count("iron longsword#2") == 0);
+    CHECK(!inv.split("iron longsword#2", "iron longsword#3"));
+    CHECK(!inv.split("iron dagger", "iron dagger#3"));
+    // A kind gives its plain ones first; the one with a history goes last.
+    CHECK(inv.remove("iron longsword", 1) == 1);
+    CHECK(inv.count("iron longsword#1") == 1);
+    CHECK(inv.count("iron longsword") == 2);
+    CHECK(inv.remove("iron longsword#1", 5) == 1);
+    CHECK(inv.count("iron longsword") == 1);
+    CHECK(inv.have("iron longsword") == 1);
+    inv.add("iron longsword#9", 1);
+    CHECK(inv.have("iron longsword") == 1 && inv.count("iron longsword") == 2);
+    CHECK(inv.next("iron longsword")->id == "iron longsword#9");  // the plain one has an owner, so the newest goes first
+    inv.rename("iron longsword#9", "iron longsword");
+    CHECK(inv.have("iron longsword") == 2);
+    CHECK(inv.next("iron longsword")->state.owner.empty());
+    inv.remove("iron longsword", 1);
+    // Whose it was stays with it.
+    CHECK(inv.split("iron longsword", "iron longsword#4"));
+    CHECK(inv.stacks().size() == 1);
+    CHECK(inv.stacks()[0].state.owner == "arrille");
+    CHECK(inv.removeStolen() == 1);
+}
+
 TEST(items_inventory_stolen) {
     ash::items::Inventory inv;
     ash::items::StackState theirs;

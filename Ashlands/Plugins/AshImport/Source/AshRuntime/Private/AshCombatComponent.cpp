@@ -9,6 +9,7 @@
 #include "AshReference.h"
 #include "AshStray.h"
 #include "AshVoice.h"
+#include "AshWear.h"
 #include "AshWerewolf.h"
 #include "AshScripts.h"
 #include "AshScripts.h"
@@ -204,7 +205,7 @@ const FString& UAshCombatComponent::WeaponId()
 	for (const ash::items::ItemStack& S : Inv->InventoryOf(Ref).stacks())
 	{
 		const ash::esm::BaseObject* W = D->findItem(S.id);
-		if (!W || !W->weapon || ash::combat::isRanged(W)) continue;
+		if (!W || !W->weapon || ash::combat::isRanged(W) || AshWear::Condition(GetWorld()->GetGameInstance(), CombatUtf8(S.id)) <= 0.f) continue;
 		const ash::esm::WeaponData& WD = *W->weapon;
 		const int32 Skill = ash::combat::weaponSkill(W);
 		const float Practised = Stats.IsValid() && Skill >= 0 && Skill < ash::character::kSkillCount ? float(Stats->skills[Skill]) : 50.f;
@@ -652,6 +653,19 @@ void UAshCombatComponent::LandAttack()
 	ash::combat::Hit H = ash::combat::meleeHit(*Stats, UsesWeapons() ? W : nullptr, Type, FMath::FRandRange(0.5f, 1.f), bCreature ? AttackIndex : 0, VictimAgility);
 	if (bCreature && W)  // with a weapon, but never weaker for it
 		if (const ash::combat::Hit Own = ash::combat::meleeHit(*Stats, nullptr, Type, FMath::FRandRange(0.5f, 1.f), AttackIndex, VictimAgility); Own.damage > H.damage) H = Own;
+	if (W)
+	{
+		H.damage *= AshWear::Factor(GetWorld()->GetGameInstance(), Weapon);
+		Weapon = AshWear::DamageTheirs(GetWorld()->GetGameInstance(), Ref, Weapon, 1.f);
+		if (AshWear::Condition(GetWorld()->GetGameInstance(), Weapon) <= 0.f)  // broken: whatever else they have, or their fists
+		{
+			UE_LOG(LogAshCombat, Display, TEXT("%s breaks %s"), *GetOwner()->GetActorNameOrLabel(), *Weapon);
+			Weapon.Reset();
+			bWeaponChosen = false;
+			if (WeaponMesh) { WeaponMesh->DestroyComponent(); WeaponMesh = nullptr; }
+			ShowWeapon();
+		}
+	}
 	if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(this)) C->DeliverHit(GetOwner(), T, H.damage, H.fatigueDamage, H.knockdown, W, nullptr, H.handToHand && !AshWerewolf::Is(GetWorld()->GetGameInstance(), Ref));
 }
 

@@ -1,4 +1,5 @@
 #include "AshActors.h"
+#include "AshStreet.h"
 
 #include "AshFree.h"
 #include "AshDialogue.h"
@@ -194,6 +195,11 @@ void UAshPoseComponent::Pose()
 		Sample(*Gait, StrideTime, Stride);
 		Layers.Legs(Base, Stride, Under);
 	}
+	if (Holds > 0.f && Held && Held->Bones == Current->Bones)
+	{
+		Sample(*Held, Held->Length * 0.5f, Stride);
+		Layers.Arm(Base, Stride, Holds);
+	}
 	if (Fade > 0.f && FadeFrom.Num() == Current->Bones)
 	{
 		if (Old && Old->Bones == Current->Bones) Sample(*Old, OldTime, FadeFrom);
@@ -216,6 +222,8 @@ void UAshPoseComponent::Pose()
 // How fast they really move, whom they look at, and the ground under each foot.
 void UAshPoseComponent::Live(float DeltaTime)
 {
+	if (Holding) Held = Holding;
+	Holds = FMath::FInterpConstantTo(Holds, Holding ? 1.f : 0.f, DeltaTime, 2.5f);
 	const AActor* Me = GetOwner();
 	const FVector At = GetComponentLocation();
 	const FVector Step = WasAt.IsZero() ? FVector::ZeroVector : At - WasAt;
@@ -1054,6 +1062,18 @@ void AshDress(AActor* A)
 		Gone += TEXT("|") + ActorsFromUtf8(Entry.second);
 		return true;
 	}), Items.end());
+	if (AshStreet::HasTorch(A))
+	{
+		const auto Shield = [Db](const std::string& Id)
+		{
+			const ash::esm::BaseObject* B = Db->findBase(Id);
+			for (int32 Deep = 0; B && B->leveled && !B->leveled->entries.empty() && Deep < 8; ++Deep) B = Db->findBase(B->leveled->entries[0].id);
+			return B && B->wearable && B->wearable->armor && B->wearable->type == 8;
+		};
+		const size_t Before = Items.size();
+		Items.erase(std::remove_if(Items.begin(), Items.end(), [&](const std::pair<int32_t, std::string>& Entry) { return Shield(Entry.second); }), Items.end());
+		if (Items.size() != Before) Gone += TEXT("|the shield");
+	}
 	const FAshActorAsset& Asset = Assets->Actor(Dressed, Gone);
 	if (!Asset.Mesh || Mesh->GetSkinnedAsset() == Asset.Mesh) return;
 	const float At = Mesh->GetTime();
@@ -1229,6 +1249,7 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 		}
 		C->CastClip = Assets->Clip(S, "SpellCast", true, "Target Start|Target Stop");
 		C->IdleOneHand = Assets->Clip(S, "Idle1h");
+		C->TorchClip = Cast<UAshClip>(Assets->Clip(S, "Torch"));
 		if (Look->type == BaseType::Npc)
 			for (const char* Held : {"hh", "1h", "2c", "2w"})
 			{

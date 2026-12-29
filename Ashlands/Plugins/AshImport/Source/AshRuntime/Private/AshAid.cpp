@@ -27,8 +27,10 @@ struct FHelper
 {
 	TWeakObjectPtr<UAshCombatComponent> Who;
 	FVector From = FVector::ZeroVector;  // where they stood: they walk back
+	TWeakObjectPtr<UAshCombatComponent> Foe;
 };
 TArray<FHelper> GHelpers;
+TArray<TPair<TWeakObjectPtr<UAshCombatComponent>, TWeakObjectPtr<UAshCombatComponent>>> GGaveUp;  // who, on whom: once is enough
 
 const ash::esm::BaseObject* AidRecord(const ash::esm::WorldDatabase& D, const AActor* A)
 {
@@ -69,9 +71,12 @@ void AshAid::Tick(UGameInstance* GI, float DeltaTime)
 		UAshCombatComponent* H = GHelpers[I].Who.Get();
 		if (H && H->GetWorld() == W && !H->IsDead() && H->IsFighting()) continue;
 		if (H && H->GetWorld() == W && !H->IsDead() && FVector::Dist2D(H->GetOwner()->GetActorLocation(), GHelpers[I].From) > 300.f)
-			if (UAshWanderComponent* Wc = H->GetOwner()->FindComponentByClass<UAshWanderComponent>()) Wc->AiTravel(GHelpers[I].From);
+			if (UAshWanderComponent* Wc = H->GetOwner()->FindComponentByClass<UAshWanderComponent>()) Wc->WalkBack(GHelpers[I].From);
+		if (H && GHelpers[I].Foe.IsValid() && !GHelpers[I].Foe->IsDead()) GGaveUp.AddUnique({GHelpers[I].Who, GHelpers[I].Foe});
 		GHelpers.RemoveAt(I);
 	}
+	GGaveUp.RemoveAll([](const auto& P) { return !P.Key.IsValid() || !P.Value.IsValid(); });
+	const UAshReferenceState* State = GI->GetSubsystem<UAshReferenceState>();
 
 	const TArray<UAshCombatComponent*> All = UAshCombatComponent::All(W);
 	for (UAshCombatComponent* Foe : All)
@@ -92,13 +97,16 @@ void AshAid::Tick(UGameInstance* GI, float DeltaTime)
 			if (H == Foe || H->GetOwner() == Attacked || H->bCreature || H->IsDead() || H->IsFighting() || H->IsToldTo()) continue;
 			const UAshReferenceComponent* R = H->GetOwner()->FindComponentByClass<UAshReferenceComponent>();
 			if (!R || R->IsDisabled() || R->IsAdded() || FVector::Dist(H->GetOwner()->GetActorLocation(), Attacked->GetActorLocation()) > kAidReach) continue;
+			// Whoever has an errand from a script stays at it.
+			const UAshWanderComponent* Errand = H->GetOwner()->FindComponentByClass<UAshWanderComponent>();
+			if ((State && State->Orders.Contains(R->Key())) || (Errand && Errand->PackageCode() != 0) || GGaveUp.Contains(TPair<TWeakObjectPtr<UAshCombatComponent>, TWeakObjectPtr<UAshCombatComponent>>(H, Foe))) continue;
 			const std::string Mine = AidFaction(*D, H->GetOwner());
 			if (!Mine.empty() && Mine == Foes) continue;  // not against their own
 			const bool bGuard = Cb->IsGuard(*R);
 			const bool bBrother = !Mine.empty() && (bPlayers ? Talk->Factions.member(Mine) && !Talk->Factions.expelled(Mine) && Talk->Disposition(R) >= 50 : Mine == Theirs) && H->GetStats().ai.fight >= 30;
 			if ((!bGuard && !bBrother) || ash::combat::shouldFlee(H->GetStats().ai, H->GetStats().health, H->GetStats().maxHealth)) continue;
 			if (!H->CanSee(Attacked) && !H->CanSee(Foe->GetOwner())) continue;
-			GHelpers.Add({H, H->GetOwner()->GetActorLocation()});
+			GHelpers.Add({H, H->GetOwner()->GetActorLocation(), Foe});
 			UE_LOG(LogAshAid, Display, TEXT("%s comes to help against %s"), *R->BaseId.ToString(), *Foe->GetOwner()->GetActorNameOrLabel());
 			H->StartCombat(Foe->GetOwner());
 			H->Defends();

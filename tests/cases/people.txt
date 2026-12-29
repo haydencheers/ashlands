@@ -65,3 +65,29 @@ do Ash.Save put-back
 do Ash.Load put-back
 travelled
 expect apart arrille < $there - 60
+
+# A torch in the hand of a guard on the street after dark, and none by day (B-031).
+case: guards-carry-torches-at-night
+tags: quick
+cell: Seyda Neen, Fargoth's House
+go outdoors by -11300 -70600 200
+run PlaceAtPC "imperial guard" 1 200 0
+wait here imperial guard >= 1 within 5
+do Ash.Time 12 0
+pause 2
+expect torch imperial guard == 0
+do Ash.Time 22 0
+wait torch imperial guard == 1 within 5
+do Ash.Time 10 0
+wait torch imperial guard == 0 within 5
+
+# Whoever stands in the way steps aside when somebody walks into them (B-045).
+case: people-step-aside
+tags: quick
+cell: Vivec, Arena Pit
+run PlaceAtPC "fargoth" 1 250 1
+wait here fargoth == 1 within 3
+pause 1
+face fargoth
+do Ash.Move 1 0 6
+wait distance fargoth > 250 within 8

@@ -17,6 +17,9 @@ void FAshPoseLayers::Find(const FReferenceSkeleton& Skeleton)
 	Side[1] = {Bone(TEXT("Bip01 R Thigh")), Bone(TEXT("Bip01 R Calf")), Bone(TEXT("Bip01 R Foot"))};
 	// Parents come before their children.
 	for (int32 I = 0; I < N; ++I) Lower[I] = I != Spine && (Parents[I] == INDEX_NONE || Lower[Parents[I]]);
+	const int32 Shoulder = Bone(TEXT("Bip01 L Clavicle"));
+	LeftArm.Init(false, N);
+	for (int32 I = 0; I < N; ++I) LeftArm[I] = Shoulder > 0 && (I == Shoulder || (Parents[I] != INDEX_NONE && LeftArm[Parents[I]]));
 	for (FSide& S : Side)
 		if (S.Thigh <= 0 || S.Calf <= 0 || Parents.IsValidIndex(S.Foot) == false || Parents[S.Foot] != S.Calf || Parents[S.Calf] != S.Thigh) S = FSide();
 	if (HasFeet())
@@ -45,6 +48,13 @@ float FAshPoseLayers::Upright(const TArray<FTransform>& Pose) const
 	if (!HasFeet() || Standing <= 1.f) return 0.f;
 	const double Low = FMath::Min(InBody(Pose, Side[0].Foot).GetLocation().Z, InBody(Pose, Side[1].Foot).GetLocation().Z);
 	return FMath::Clamp((float(InBody(Pose, Pelvis).GetLocation().Z - Low) / Standing - 0.65f) / 0.15f, 0.f, 1.f);
+}
+
+void FAshPoseLayers::Arm(TArray<FTransform>& Pose, const TArray<FTransform>& Held, float Weight) const
+{
+	if (Weight <= 0.f || Held.Num() != Pose.Num() || Pose.Num() != LeftArm.Num()) return;
+	for (int32 I = 0; I < Pose.Num(); ++I)
+		if (LeftArm[I]) { const FTransform Was = Pose[I]; Pose[I].Blend(Was, Held[I], Weight); }
 }
 
 void FAshPoseLayers::Legs(TArray<FTransform>& Pose, const TArray<FTransform>& Gait, float Weight) const

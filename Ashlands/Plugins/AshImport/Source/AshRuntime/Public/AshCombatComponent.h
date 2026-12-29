@@ -96,6 +96,7 @@ public:
 	bool UsesWeapons() const { return !bCreature || bArms; }
 	// Backwards, left and right, by what is held (four grips of three).
 	UPROPERTY() TArray<TObjectPtr<UObject>> Sidles;
+	UPROPERTY() TObjectPtr<class UAshClip> TorchClip;
 	// The player is the one attacking them (call before they react).
 	void MarkStruckByPlayer() { if (!IsFighting()) bStruckFirst = true; }
 	bool AttackedPlayerFirst() const { return bBegan; }

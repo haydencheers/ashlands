@@ -30,7 +30,8 @@ $Passed = 0
 $Total = [Diagnostics.Stopwatch]::StartNew()
 $Times = @()
 # Without a window, sound or graphics; every frame is a thirtieth of a second of game time however long it takes.
-$Headless = @("-nullrhi", "-nosound", "-UseFixedTimeStep", "-FPS=30", "-unattended", "-nosplash")
+# -Multiprocess: the game does not wait for the build tool, which another build may be holding.
+$Headless = @("-nullrhi", "-Multiprocess", "-nosound", "-UseFixedTimeStep", "-FPS=30", "-unattended", "-nosplash")
 if ($Window) { $Headless = @("-windowed", "-ResX=960", "-ResY=540", "-unattended", "-nosplash") }
 if ($Extra) { $Headless += $Extra -split " " }
 

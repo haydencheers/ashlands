@@ -15,6 +15,8 @@ struct ASHRUNTIME_API FAshPoseLayers
 	// All in and out: transforms of each bone relative to its parent.
 	// The lower body of Gait under the upper body of Pose; the chest keeps the way it faces in Pose.
 	void Legs(TArray<FTransform>& Pose, const TArray<FTransform>& Gait, float Weight) const;
+	// The left arm of Held, whatever the rest does (a torch).
+	void Arm(TArray<FTransform>& Pose, const TArray<FTransform>& Held, float Weight) const;
 	// Degrees to the right and up.
 	void Look(TArray<FTransform>& Pose, float Yaw, float Pitch) const;
 	// Lift: how much higher the ground is under each foot (left, right) than under the person. Slope: its normal there.
@@ -31,7 +33,7 @@ struct ASHRUNTIME_API FAshPoseLayers
 private:
 	void Turn(TArray<FTransform>& Pose, int32 Bone, const FQuat& By) const;  // about the bone's own place, in the body's axes
 	TArray<int32> Parents;
-	TArray<bool> Lower;
+	TArray<bool> Lower, LeftArm;
 	float Standing = 0.f;  // the pelvis over the feet at rest
 	float FootRest = 0.f;
 };

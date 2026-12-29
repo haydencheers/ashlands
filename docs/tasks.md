@@ -186,7 +186,7 @@ Each card: read the line with `questcheck`, write `tests/sources/<line>.src`, ru
 | B-b | Fighters keep distance, circle, search and give up; notice needs a sight line | B-042, B-047 | L | Nobody runs on the spot; an archer steps back; one who lost sight searches, then goes home | **done 29 Dec** (`fights.txt`)
 | B-c | Creatures use weapons and block; others' gear wears | B-041, B-028 | S | | creatures done 29 Dec; wear of others' gear goes with D-a
 | B-d | Friends and guards help; people react to crime and to a friend's blow | B-043, B-044, B-074 | M | | done 29 Dec (`fights.txt`) |
-| B-e | People make way, walk by path points, keep hours, wear their best, carry torches | B-045, B-031 | M | Nobody walks through anybody; at night torches |
+| B-e | People make way, walk by path points, keep hours, wear their best, carry torches | B-045, B-031 | M | Nobody walks through anybody; at night torches | making way, paths and torches done 29 Dec; hours and best clothes open |
 | B-f | Swimming, drowning, flying at peace | B-046 | M | |
 | B-g | Mercenaries' terms | B-085 | S | |
 | B-h | Arrows stay where they hit, soul gems show their soul (lane D) | B-068, B-069 | S | | done 29 Dec (`a-missed-arrow-stays`) |

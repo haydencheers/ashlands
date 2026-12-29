@@ -11,6 +11,7 @@
 #include "AshSound.h"
 #include "AshVoice.h"
 #include "AshWear.h"
+#include "AshStreet.h"
 #include "AshWerewolf.h"
 
 #include "AshCells.h"
@@ -415,6 +416,7 @@ private:
 			const UAshCombatComponent* A = R ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
 			return A ? N(A->IsFighting() ? 1 : 0) : No(TEXT("no one called ") + Rest + TEXT(" here"));
 		}
+		if (Head == TEXT("torch")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(AshStreet::HasTorch(R->GetOwner()) ? 1 : 0) : No(TEXT("no one called ") + Rest + TEXT(" here")); }
 		if (Head == TEXT("fleeing"))
 		{
 			const UAshReferenceComponent* R = Ref(Rest);

@@ -44,6 +44,8 @@ public:
 	float GetTime() const { return Time; }
 	// A person: looks about, sets their feet on the ground, walks on under a blow (AshPoseLayers.h).
 	bool bPerson = false;
+	UPROPERTY() TObjectPtr<UAshClip> Holding;  // what the left arm does all the while: holds a torch
+	float ArmWeight() const { return Holds; }  // (tests)
 	UPROPERTY() TObjectPtr<UAshClip> Gait;  // for the legs of one who moves while another clip plays
 	float LookYaw() const { return Yaw; }   // degrees right of ahead (tests)
 	float LegWeight() const { return Under; }
@@ -82,6 +84,8 @@ private:
 	bool bAttends = true;
 	FVector WasAt = FVector::ZeroVector;
 	float Pace = 0.f, Under = 0.f, StrideTime = 0.f;
+	UPROPERTY() TObjectPtr<UAshClip> Held;  // still while the arm comes down
+	float Holds = 0.f;
 	float Lift[2] = {0.f, 0.f}, Ground = 0.f;
 	FVector Slope[2] = {FVector::UpVector, FVector::UpVector};
 };

@@ -1,4 +1,7 @@
 #include "AshWanderComponent.h"
+#include "AshStreet.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Components/SkinnedMeshComponent.h"
 #include "AshCombatComponent.h"
 #include "AshCompanions.h"
@@ -94,8 +97,69 @@ void UAshWanderComponent::StartIdle(bool bAllowVariant)
 	Play(Idle);
 }
 
+// Somebody walks into them: a step to the side, and back when the way is free.
+bool UAshWanderComponent::StepAside(float DeltaTime)
+{
+	if (Package != EPackage::Wander || !Walk || WalkSpeed <= 0.f) return false;
+	const auto Go = [this](const FVector& To)
+	{
+		const TOptional<float> G = GroundBelow(To);
+		const FVector Loc = GetOwner()->GetActorLocation();
+		FHitResult Wall;
+		const TOptional<float> Here = GroundBelow(Loc);
+		if (!G || !Here || TooDeep(*G) || FMath::Abs(*G - *Here) > 45.f) return false;
+		const FVector Waist(Loc.X, Loc.Y, *Here + 60.f);
+		if (GetWorld()->LineTraceSingleByChannel(Wall, Waist, FVector(To.X, To.Y, Waist.Z), ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(AshStepAside), false, GetOwner())))
+		{
+			UE_LOG(LogAshWander, Verbose, TEXT("%s cannot step aside: %s"), *GetOwner()->GetActorNameOrLabel(), *GetNameSafe(Wall.GetActor()));
+			return false;
+		}
+		Target = To;
+		bStroll = false;
+		State = EState::Turn;
+		StuckTime = 0.f;
+		return true;
+	};
+	FVector Aside;
+	if (AshStreet::Pressed(*GetOwner(), Aside))
+	{
+		if ((PressedFor += DeltaTime) < 0.3f) return false;
+		PressedFor = 0.f;
+		if (BackIn < 0.f) Post = GetOwner()->GetActorLocation();
+		BackIn = 5.f;
+		const FVector Loc = GetOwner()->GetActorLocation();
+		if (Go(Aside) || Go(Loc * 2.f - Aside)) return true;  // to the other side, if there is a wall on this one
+		// Between walls: back the way they are pushed.
+		const FVector Out = (Aside - Loc).GetSafeNormal2D();
+		const FVector Back(-Out.Y, Out.X, 0.f);
+		const APawn* P = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr;
+		const float Way = P && ((Loc - P->GetActorLocation()) | Back) < 0.0 ? -1.f : 1.f;
+		return Go(Loc + Back * Way * 110.f);
+	}
+	PressedFor = 0.f;
+	if (BackIn >= 0.f && (BackIn -= DeltaTime) < 0.f && FVector::Dist2D(Post, GetOwner()->GetActorLocation()) > 30.f) return Go(Post);
+	return false;
+}
+
 bool UAshWanderComponent::StartWalk()
 {
+	// Along the paths the data gives a town or a hall, where there are any in their round.
+	bStroll = false;
+	if (!bStopsKnown) { bStopsKnown = true; if (WanderDistance >= 250.f) Stops = AshStreet::Stops(*GetOwner(), Home, WanderDistance); }
+	if (Stops.Num() >= 3)
+	{
+		const FVector Stop = Stops[FMath::RandHelper(Stops.Num())];
+		const TOptional<float> G = GroundBelow(Stop + FVector(0, 0, 60.f));
+		if (G && !TooDeep(*G) && FVector::Dist2D(Stop, GetOwner()->GetActorLocation()) > 150.f)
+		{
+			Target = FVector(Stop.X, Stop.Y, *G + FootOffset);
+			State = EState::Turn;
+			StuckTime = 0.f;
+			bStroll = true;
+			Path.Reset();
+			return true;
+		}
+	}
 	// Pick a point at least a quarter of the radius away so the walk is visible.
 	const float Dist = FMath::FRandRange(0.25f, 1.f) * WanderDistance;
 	const float Angle = FMath::FRandRange(0.f, 2.f * PI);
@@ -197,6 +261,7 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			{
 				if (PackageStep()) return;
 			}
+			if (StepAside(DeltaTime)) return;
 			Timer -= DeltaTime;
 			if (TurnToWatched(DeltaTime)) return;
 			if (Timer > 0.f) return;
@@ -213,7 +278,7 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	if (Package == EPackage::Travel || Package == EPackage::Escort) Target = Dest;
 	const float Remaining = float(FVector::Dist2D(Target, Loc));
 	// Random walks go straight; errands follow the pathgrid.
-	const FVector Steer = Package == EPackage::Wander ? Target
+	const FVector Steer = Package == EPackage::Wander && !bStroll ? Target
 		: Path.Next(Owner, Target, Package == EPackage::Follow ? Other.Get() : nullptr, DeltaTime);
 	FVector ToTarget = Steer - Loc;
 	ToTarget.Z = 0.f;
@@ -262,8 +327,17 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	const float Slowest = 0.45f * WalkSpeed * float(Owner->GetActorScale3D().Z);
 	const float Top = FMath::Clamp(FMath::Sqrt(2.f * Gather * FMath::Max(0.f, Remaining - Arrive)), FMath::Min(Slowest, Speed), Speed);
 	Going = FMath::FInterpConstantTo(FMath::Max(Going, FMath::Min(Slowest, Speed)), Top, DeltaTime, Gather);
-	const FVector Dir = ToTarget / Ahead;
-	const FVector Next = Loc + Dir * Going * DeltaTime;
+	// Round whoever is in the way.
+	const FVector Straight = ToTarget / Ahead;
+	float Slow = 1.f;
+	FVector Dir = AshStreet::Round(*Owner, Straight, Package == EPackage::Follow ? Other.Get() : nullptr, Slow);
+	if (!Dir.Equals(Straight, 0.01))
+	{
+		FHitResult Side;
+		const FVector Waist = Loc - FVector(0, 0, FootOffset - 60.f);
+		if (GetWorld()->LineTraceSingleByChannel(Side, Waist, Waist + Dir * 70.f, ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(AshStreetSide), false, Owner))) Dir = Straight;  // a wall there
+	}
+	const FVector Next = Loc + Dir * Going * Slow * DeltaTime;
 	// Blocked: a wall at knee-to-chest height ahead, or no ground, or a step of more than 45 cm, or deep water.
 	FHitResult Hit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(AshWanderAhead), false, Owner);
@@ -325,8 +399,21 @@ void UAshWanderComponent::AiWander(float Range, float DurationSeconds)
 	Package = EPackage::Wander;
 	bPackageDone = false;
 	WanderDistance = Range;
+	bStopsKnown = false;
+	Stops.Reset();
 	if (AActor* Owner = GetOwner()) Home = Owner->GetActorLocation();
 	if (State == EState::Walk || State == EState::Turn) StartIdle(false);
+}
+
+void UAshWanderComponent::WalkBack(const FVector& To)
+{
+	if (Package != EPackage::Wander || !Walk || WalkSpeed <= 0.f) return;
+	const TOptional<float> G = GroundBelow(To);
+	Target = FVector(To.X, To.Y, G ? *G + FootOffset : To.Z);
+	bStroll = true;  // by the paths
+	Path.Reset();
+	State = EState::Turn;
+	StuckTime = 0.f;
 }
 
 void UAshWanderComponent::AiTravel(const FVector& InDest)

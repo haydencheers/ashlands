@@ -1,6 +1,7 @@
 #include "AshCombat.h"
 #include "AshChatter.h"
 #include "AshAid.h"
+#include "AshStreet.h"
 #include "AshWerewolf.h"
 #include "AshOptions.h"
 #include "ash/script/Host.h"
@@ -1351,6 +1352,7 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 	AshWerewolf::Tick(GetGameInstance(), DeltaTime);
 	AshChatter::Tick(GetGameInstance(), DeltaTime);
 	AshAid::Tick(GetGameInstance(), DeltaTime);
+	AshStreet::Tick(GetGameInstance(), DeltaTime);
 	for (const FString& Key : SeenDeaths) JustDied.Remove(Key);
 	for (const FString& Key : SeenMurders) Murders.Remove(Key);
 	SeenDeaths.Reset();

@@ -149,6 +149,10 @@ Unless marked otherwise the rules are ours (I).
   same house or guild with Fight 30 or more, for the player if they are a member and liked (50). Afterwards they walk back.
 - **Witnesses** of an assault think 10 less of the player, of a murder 25. With Fight 60 (their own people 40) they attack, unless Flee is 60; with Flee 30 they run. Guards arrest.
 - **Companions** let three stray blows of the player's pass in a fight, and a blow at one is no crime.
+- **Among people**: walkers steer round whoever is within some 1.5 m ahead; two who meet each keep to their right. One who stands and is walked into for 0.3 s steps aside (or back, between walls) and returns after 5 s.
+  Those who may wander 2.5 m or more stroll between the points of the data's path grid within their round.
+- **Torches**: outdoors from 20 to 6 o'clock whoever has a torch in their record (every guard of a town) holds it, in place of a shield, and one in three of those who walk about; put away to fight. At most the sixteen
+  nearest give light.
 - **Paths**: straight when the way is clear, otherwise over the cell's pathgrid (PGRD), grids joined at cell borders.
 
 

@@ -584,3 +584,11 @@ The first entries were written the same morning, some hours after the work, from
   since a dead quest giver would stay dead.
 - **Found on the way:** a guard on his way to arrest the player counted as their companion, since he follows them: he fought for them, and a blow at him would have been no crime. Mended.
 - **Left:** crimes that are heard and not seen; the settings for how far a witness sees (mods only).
+
+### People make way; torches at night
+- **What:** people steer round each other and the player, step aside when walked into, and stroll along the paths the data gives a town (B-045). After dark whoever owns a torch carries it: every town guard does, in place of
+  the shield, and some of those who walk about (B-031, in part). Walking home after helping somebody is no longer an order that stays with them.
+- **Also:** nobody leaves an errand from a script to help in a fight, nor tries twice against a foe they could not reach; both came from the mine of Raven Rock, where the miners ran to and fro.
+- **Decided by:** the plan (B-e) and the owner. Mine: the distances (spec/rules.md 9); sixteen lights at most, without shadows, as a town at night has many.
+- **Tests:** four games run at once where the computer is free (634 s instead of 1,054), and `-Multiprocess` keeps a game from waiting at its start for a build elsewhere.
+- **Left:** the hours in people's records; wearing the best they own and what they are given. **Not looked at:** how the torch sits in the hand, as no graphics runs were made; two walkers in a doorway.

@@ -51,6 +51,7 @@ public:
 	// actor blocked for StuckSlipSeconds slips past the obstacle so scripted sequences never stall (no pathfinding yet, I).
 	enum class EPackage : uint8 { Wander, Travel, Escort, Follow };
 	void AiWander(float Range, float DurationSeconds = 0.f);
+	void WalkBack(const FVector& To);  // a walk there, and then what they always do: no order
 	void AiTravel(const FVector& Dest);
 	void AiEscort(AActor* Who, const FVector& Dest);
 	// End: where the following is meant to lead (zero: nowhere); arriving finishes the package.
@@ -118,4 +119,9 @@ private:
 	bool bPackageDone = false;
 	float SlipTime = 0.f;
 	FAshPath Path;
+	TArray<FVector> Stops;       // of the streets about their home, once looked up
+	bool bStopsKnown = false, bStroll = false;
+	float PressedFor = 0.f, BackIn = -1.f;  // pushed by somebody; seconds until they go back to where they stood
+	FVector Post = FVector::ZeroVector;
+	bool StepAside(float DeltaTime);
 };

@@ -20,6 +20,10 @@ struct FAshCellInstances
 	UPROPERTY() TArray<int32> Components;
 	UPROPERTY() TArray<int32> Instances;
 	UPROPERTY() TArray<FTransform> Transforms;
+	TArray<FString> Keys;  // of what quests may put up or take away, by reference; empty for the rest
+	TArray<bool> Hides;    // such a thing is hidden until the player has been there
+	TArray<bool> Gone;     // as drawn now
+	bool bQuests = false;  // any of them has a key
 };
 class AAshSky;
 
@@ -52,6 +56,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ash|World") TArray<TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> DistantComponents;
 	UPROPERTY(EditAnywhere, Category = "Ash|World") TMap<FIntPoint, FAshCellInstances> DistantCells;
 
+	// The name of the place walked into last, as shown on the screen; empty when none was.
+	const FString& PlaceShown() const { return ShownPlace; }
+	int32 FarThings(FIntPoint Cell) const;  // shown from afar for this square, were it far (tests)
+
 	FIntPoint CellAt(const FVector& Location) const;
 	TArray<FIntPoint> ReadyCells() const  // built to the last thing
 	{
@@ -78,6 +86,11 @@ public:
 	}
 
 private:
+	void ShowPlace(FIntPoint Cell);
+	FString InPlace, ShownPlace;     // where the player is, and what was last put on the screen
+	TMap<FString, double> PlaceTold;  // when, by name: walking to and fro over a border does not repeat it
+	bool GoneFar(const FAshCellInstances& C, int32 I) const;
+	void LookAgainFar();  // quests may have put up or taken away what stands far off
 	// Cells built from the records (AshCells.h): the actors of each, and the cells still to build, nearest first.
 	// While playing, a cell is built over many frames, a few milliseconds each, and taken down the same way (D20).
 	TMap<FIntPoint, TArray<TWeakObjectPtr<AActor>>> Built;
@@ -98,7 +111,7 @@ private:
 	// never begun: start them on the first tick.
 	void BeginPlayOfLoadedCells();
 	TSet<FIntPoint> BegunCells;
-	void SetCellInstancesHidden(const FAshCellInstances& C, bool bHide);
+	void SetCellInstancesHidden(FAshCellInstances& C, bool bHide);
 	TSet<FIntPoint> HiddenDistantCells;
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> DistantMaterial;
 	int32 ClipRadius = -2;

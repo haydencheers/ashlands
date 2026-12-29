@@ -87,6 +87,8 @@ public:
 	// A model path as the records give it (relative to meshes\). Mesh is null if nothing visible was built.
 	/** As placed in the world; bAttached (held in a hand) also applies the model's own root transform. */
 	const FAshRuntimeMesh& StaticMesh(const std::string& ModelPath, bool bAttached = false);
+	// The same model in pieces, where its file moves some of them; null for the rest, and where an art pack has a model of its own.
+	const struct FAshMovingModel* Moving(const std::string& ModelPath);
 	// The terrain of one exterior cell, with its material (AshTerrain.cpp). Null where the cell has no heights. Kept until
 	// ForgetTerrainCell, so a cell walked out of and back into is not rebuilt.
 	UStaticMesh* TerrainCell(int32 X, int32 Y);
@@ -223,6 +225,8 @@ private:
 
 	UPROPERTY() TMap<FString, TObjectPtr<UTexture2D>> Textures;          // by resolved virtual path
 	UPROPERTY() TMap<FString, TObjectPtr<UMaterialInterface>> Materials;  // by material key
+	TMap<FString, TSharedPtr<struct FAshMovingModel>> MovingModels;  // null: nothing in it moves
+	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> MovingMeshes;        // keeps their pieces
 	UPROPERTY() TMap<FString, FAshRuntimeMesh> Meshes;                    // by virtual path
 	UPROPERTY() TObjectPtr<UMaterial> MasterOpaque;
 	UPROPERTY() TObjectPtr<UMaterial> MasterMasked;

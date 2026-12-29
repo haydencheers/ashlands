@@ -19,6 +19,8 @@
 #include "EngineUtils.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/InputComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/OverlapResult.h"
 #include "Sound/SoundBase.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -115,16 +117,52 @@ void UAshDoorComponent::Toggle(const FVector& Opener)
 	SetComponentTickEnabled(true);
 }
 
+// Whether turning on to Next would push the leaf into someone. Who already stands in it holds it only while it comes their way, so it
+// can always be turned back. The dead and the switched off hold nothing.
+bool UAshDoorComponent::SomeoneInTheWay(float Next, bool& bPlayer) const
+{
+	const AActor* A = GetOwner();
+	const UStaticMeshComponent* Leaf = A->FindComponentByClass<UStaticMeshComponent>();
+	if (!Leaf || !Leaf->GetStaticMesh() || FMath::IsNearlyEqual(Angle, Next)) return false;
+	const FQuat Turned = FQuat(FVector::UpVector, FMath::DegreesToRadians(Next)) * ClosedRotation;
+	const FTransform At(Turned, A->GetActorLocation(), A->GetActorScale3D());
+	const FBox Box = Leaf->GetStaticMesh()->GetBoundingBox();
+	const FVector Half = (Box.GetExtent() * A->GetActorScale3D()).GetAbs();
+	TArray<FOverlapResult> Near;
+	FCollisionQueryParams Q(TEXT("AshDoorLeaf"), false, A);
+	GetWorld()->OverlapMultiByObjectType(Near, At.TransformPosition(Box.GetCenter()), Turned, FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeBox(Half), Q);
+	for (const FOverlapResult& O : Near)
+	{
+		const AActor* Who = O.GetActor();
+		if (!Who) continue;
+		if (const UAshCombatComponent* C = Who->FindComponentByClass<UAshCombatComponent>(); C && C->IsDead()) continue;
+		// Turning by +a moves what lies at Arm from the hinge along z x Arm.
+		const FVector Middle = (At.TransformPosition(Box.GetCenter()) - A->GetActorLocation()) * FVector(1, 1, 0);
+		const FVector Way = FVector::CrossProduct(FVector::UpVector, Middle) * (Next > Angle ? 1.0 : -1.0);
+		if (FVector::DotProduct(Way, (Who->GetActorLocation() - A->GetActorLocation()) * FVector(1, 1, 0)) > 0.0) { bPlayer = Who == UGameplayStatics::GetPlayerPawn(A, 0); return true; }
+	}
+	return false;
+}
+
 void UAshDoorComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	AActor* A = GetOwner();
 	if (!A) return;
 	const float Speed = SwingDegrees / FMath::Max(SwingSeconds, 0.05f);
-	Angle = FMath::FInterpConstantTo(Angle, Target, DeltaTime, Speed);
+	const float Next = FMath::FInterpConstantTo(Angle, Target, DeltaTime, Speed);
+	bool bPlayer = false;
+	if (SomeoneInTheWay(Next, bPlayer))
+	{
+		// It waits, and goes on when they have gone. One who stands behind a door for good must not lock the player out: that one it passes in the end.
+		Held += DeltaTime;
+		if (bPlayer || !bOpen || Held < 4.f) return;
+	}
+	else Held = 0.f;
+	Angle = Next;
 	// Yaw about world up, through the door's origin (its hinge in the original meshes).
 	A->SetActorRotation(FQuat(FVector::UpVector, FMath::DegreesToRadians(Angle)) * ClosedRotation, ETeleportType::None);
-	if (FMath::IsNearlyEqual(Angle, Target)) SetComponentTickEnabled(false);
+	if (FMath::IsNearlyEqual(Angle, Target)) { Held = 0.f; SetComponentTickEnabled(false); }
 }
 
 FString UAshDoorComponent::ResolveMap() const

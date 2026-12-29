@@ -1,4 +1,5 @@
 #include "ash/nif/NifAnimation.h"
+#include "ash/nif/NifMoving.h"
 
 #include <algorithm>
 #include <cctype>
@@ -319,6 +320,112 @@ std::optional<SoundGenEvent> parseSoundGenEvent(const AnimEvent& e) {
     if (out.type < 0) return std::nullopt;
     if (words.size() > 1) out.volume = std::strtof(words[1].c_str(), nullptr);
     if (words.size() > 2) out.pitch = std::strtof(words[2].c_str(), nullptr);
+    return out;
+}
+
+// ---- Things that move by their own file (NifMoving.h) --------------------------------------------
+
+const AnimClip* Moving::findClip(const std::string& name) const {
+    for (const AnimClip& c : clips)
+        if (lower(c.name) == lower(name)) return &c;
+    return nullptr;
+}
+
+bool Moving::cyclesUnder(int node) const {
+    for (; node >= 0; node = nodes[size_t(node)].parent)
+        if (nodes[size_t(node)].cycles) return true;
+    return false;
+}
+
+bool Moving::playsUnder(int node) const {
+    for (; node >= 0; node = nodes[size_t(node)].parent)
+        if (!nodes[size_t(node)].cycles && !nodes[size_t(node)].track.empty()) return true;
+    return false;
+}
+
+Moving movingParts(const NifFile& nif, const std::vector<MeshPart>& parts, const ExtractOptions& opts) {
+    Moving out;
+    out.nodeOf.assign(parts.size(), -1);
+    Animation named;
+    for (const auto& b : nif.blocks())
+        if (b && b->type == BlockType::NiTextKeyExtraData) addEvents(*static_cast<const NiTextKeyExtraData*>(b.get()), named.events);
+    buildClips(named);
+    out.clips = named.clips;
+    for (const AnimEvent& e : named.events)
+        if (lower(e.group) == "sound" && !e.event.empty()) out.sounds.push_back(e);
+
+    std::vector<int32_t> parentOf(nif.blocks().size(), kNullRef);
+    for (size_t b = 0; b < nif.blocks().size(); ++b) {
+        const NiObject* o = nif.block(int32_t(b));
+        if (!o || !isAV(o->type) || o->type == BlockType::NiCamera || o->type == BlockType::NiTextureEffect || o->type == BlockType::NiTriShape ||
+            o->type == BlockType::NiRotatingParticles || o->type == BlockType::NiAutoNormalParticles)
+            continue;
+        for (int32_t child : static_cast<const NiNode*>(o)->children)
+            if (nif.block(child) && parentOf[size_t(child)] == kNullRef) parentOf[size_t(child)] = int32_t(b);
+    }
+    std::map<int32_t, int> known;  // block -> node of ours
+    for (size_t p = 0; p < parts.size(); ++p) {
+        if (parts[p].skinned || parts[p].block < 0) continue;
+        std::vector<int32_t> line;  // from the shape up to the root
+        for (int32_t b = parts[p].block; b != kNullRef && line.size() < 64; b = parentOf[size_t(b)]) line.push_back(b);
+        std::vector<Moving::Node> chain;
+        bool moves = false;
+        for (size_t i = line.size(); i-- > 0;) {
+            const auto* av = static_cast<const NiAVObject*>(nif.block(line[i]));
+            Moving::Node n;
+            if (!(opts.ignoreRootNodeTransform && i + 1 == line.size() && i > 0)) n.rest = Transform::fromAV(*av, opts.convention);
+            for (int32_t c = av->controller; c != kNullRef;) {
+                const auto* t = nif.get<NiTimeController>(c);
+                if (!t) break;
+                const int mode = (t->flags >> 1) & 3;  // 0 begins again, 1 goes back, 2 stops at the end
+                const bool cycles = mode != 2;
+                if (t->type == BlockType::NiKeyframeController && (t->flags & 8) && t->stopTime - t->startTime > 0.05f && (cycles || !out.clips.empty())) {
+                    n.track = trackFrom(nif, *static_cast<const NiSingleDataController*>(t), av->name);
+                    n.cycles = cycles && !n.track.empty();
+                    n.frequency = t->frequency;
+                    n.phase = t->phase;
+                }
+                c = t->next;
+            }
+            moves = moves || !n.track.empty();
+            chain.push_back(std::move(n));
+        }
+        if (!moves) continue;
+        int at = -1;
+        for (size_t i = 0; i < chain.size(); ++i) {
+            const int32_t block = line[line.size() - 1 - i];
+            auto it = known.find(block);
+            if (it == known.end()) {
+                chain[i].parent = at;
+                it = known.emplace(block, int(out.nodes.size())).first;
+                out.nodes.push_back(std::move(chain[i]));
+            }
+            at = it->second;
+        }
+        // The shapes of one node share a piece: go up from what only goes along.
+        while (at >= 0 && out.nodes[size_t(at)].track.empty()) at = out.nodes[size_t(at)].parent;
+        out.nodeOf[p] = at;
+    }
+    return out;
+}
+
+std::vector<Transform> movedBy(const Moving& m, float clipTime, double clock) {
+    std::vector<Transform> now(m.nodes.size()), rest(m.nodes.size()), out(m.nodes.size());
+    for (size_t i = 0; i < m.nodes.size(); ++i) {
+        const Moving::Node& n = m.nodes[i];
+        Transform here = n.rest;
+        if (!n.track.empty()) {
+            float t = clipTime;
+            if (n.cycles) {
+                const double length = double(n.track.stopTime) - n.track.startTime;
+                t = n.track.startTime + float(std::fmod(clock * n.frequency + n.phase, length));
+            }
+            here = sampleTrack(n.track, t, n.rest);
+        }
+        now[i] = n.parent >= 0 ? now[size_t(n.parent)] * here : here;
+        rest[i] = n.parent >= 0 ? rest[size_t(n.parent)] * n.rest : n.rest;
+        out[i] = now[i] * rest[i].inverse();
+    }
     return out;
 }
 

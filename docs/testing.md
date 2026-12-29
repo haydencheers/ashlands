@@ -21,6 +21,9 @@ A game older than its sources is refused. Logs and reports go to `build\regress`
 records). Test runs use save folders of their own. No window opens: the game runs without graphics or sound, as fast as
 the computer allows, each frame a thirtieth of a second.
 
+A controller in use on the same computer steers the test games too, window or not (people and doors are missed, skills grow): then add
+`-Extra "-DisablePlugins=XInputDevice"`. While something else builds, `-Multiprocess` keeps a game from waiting at its start.
+
 ## Cases (`tests/cases/*.txt`)
 Many cases to a file and to a game. Each starts from a new game in its own cell, is checked to be clean, and does its
 steps in order (`AshTestCases.cpp` runs them). Never start from a player's save.
@@ -48,7 +51,7 @@ pace: real                      # only for what waits on voices, which cannot be
 
 Queries are listed in `FRunner::Query`: `opinion` (as the talk window shows it), `subtitles`, `heard [topic]` (answers kept), `journal-topics` and `journal-links` (the open journal: its topics or what was said, and the words that lead on), `tone` (the last sound of a menu or a thing in the hand) and `tones`, `book <pages|page|pictures|letters|text>`, `map-notes`, `map-doors`, `room-seen <x> <y> <z>`, `written`, `item`, `gold`, `journal`, `health <id>`, `price <row>`, `bounty`, `lock`,
 `added`, `added-kept`, `added-who`, `added-there <key>`, `added-dead <key>` (enemies added by plugins: awake, remembered, the nearest, whether one is there, or lies there dead; the id `added` is the nearest), `script-finds <id>`, `more-enemies`, `option-row`,
-`door-open`, `cell`, `hours`, `step` (the last footstep's sound), `height` and `tilt` (of a thing as drawn), `count` ("how many?"), `note <row>`, `status`, `dark`, `werewolf [id]`, `werewolf-kills`, `markers`, `marker <id>`, `quest-finished <id>` and so on. A query that has no answer fails.
+`door-open`, `door-swung` (degrees), `moved <id>` and `moving <id>` (a lever or machine: how far its furthest piece has gone; whether a script has it moving), `place-shown` (the last place name shown on walking in), `far-things <x>,<y>` (how many things of a square are drawn from afar), `cell`, `hours`, `step` (the last footstep's sound), `height` and `tilt` (of a thing as drawn), `count` ("how many?"), `note <row>`, `status`, `dark`, `werewolf [id]`, `werewolf-kills`, `markers`, `marker <id>`, `quest-finished <id>` and so on. A query that has no answer fails.
 
 **Rules for a case.** The expected value comes from the game's data, `spec/` or `docs/decisions.md`, with the source in a
 comment, never from what the game does now. Prove a new case can fail: break what it checks, see it fail, put it back.
@@ -70,7 +73,7 @@ G: format test. C: game case. S: scenario. **Gap** marks the most valuable thing
 | Trade | G `prices_*`; C `trade.txt`, `comfort.txt`; S `barter-prices` | Haggling, spell buying | |
 | Crime | C `crime.txt` | Pickpocketing, trespass, resisting arrest, stolen goods taken back | |
 | Skills and levels | G `character_*`, `combat_*`; C `growth.txt` | Skills other than by blows and spells | |
-| Doors and locks | C `doors.txt`; S `arkngthand-ramp` | Lockpicks, traps, containers with locks | |
+| Doors and locks | C `doors.txt`, levers in `moving.txt`; S `arkngthand-ramp` | Lockpicks, traps, containers with locks | |
 | Travel, rest, time | C `time.txt`, `comfort.txt` | Guild guides, boats, being woken, weather | |
 | Movement | S `arkngthand-ramp` | **Gap:** walking, jumping, falling, swimming, stairs | Feel |
 | Art packs | C `packs.txt`; G `pack_*`, `solid*`; `packcheck` on a pack before it is used | A mod's model against a pack's, in the game | How they look |

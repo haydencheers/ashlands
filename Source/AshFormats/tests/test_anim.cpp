@@ -1,10 +1,12 @@
 // Tests for keyframe animation (spec/nif.md §12).
+#include <algorithm>
 #include <cmath>
 #include <map>
 
 #include "ash/bsa/BsaArchive.h"
 #include "ash/nif/NifAnimation.h"
 #include "ash/nif/NifFile.h"
+#include "ash/nif/NifMoving.h"
 #include "ash/nif/NifSkeleton.h"
 #include "test.h"
 
@@ -246,4 +248,33 @@ TEST(sounds_resolve_and_soundgen_events_map) {
     CHECK(missing <= 2);
     CHECK_EQ(unparsed, size_t(0));
     CHECK_EQ(badSound, size_t(0));
+}
+
+// A lever follows its clips, whose names stand on a node below the root; a gear turns by its own clock (counts O, from the data).
+TEST(moving_lever_and_gear) {
+    Arch a;
+    NifFile lever, gear;
+    if (!a.load("meshes\\i\\act_sotha_lever.nif", lever) || !a.load("meshes\\i\\act_sotha_gear00.nif", gear)) return;
+    ExtractOptions o;
+    o.ignoreRootNodeTransform = true;
+    const auto farthest = [](const Moving& m, float t, double clock) {
+        float most = 0;
+        const std::vector<Transform> by = movedBy(m, t, clock);
+        for (const Transform& x : by) {
+            for (int k = 0; k < 9; k += 4) most = std::max(most, std::abs(x.rotation[size_t(k)] - 1.0f));
+            most = std::max(most, std::abs(x.translation[2]) / 100.0f);  // the lever is a wheel: it goes in and turns once round
+        }
+        return most;
+    };
+    const std::vector<MeshPart> leverParts = extractMeshes(lever, o), gearParts = extractMeshes(gear, o);
+    const Moving l = movingParts(lever, leverParts, o), g = movingParts(gear, gearParts, o);
+    CHECK(l.findClip("Idle2") && l.findClip("idle3"));
+    CHECK(l.sounds.size() == 2);
+    CHECK(farthest(l, 0, 0) < 0.01f);
+    CHECK(farthest(l, l.findClip("idle2")->stop, 0) > 0.1f);
+    CHECK(farthest(l, l.findClip("idle3")->stop, 0) < 0.01f);
+    CHECK(farthest(l, 0, 5) < 0.01f);  // the clock is nothing to it
+    CHECK(g.any() && g.clips.empty());
+    CHECK(farthest(g, 0, 0.7) > 0.1f);
+    CHECK(g.nodeOf.size() == gearParts.size());
 }

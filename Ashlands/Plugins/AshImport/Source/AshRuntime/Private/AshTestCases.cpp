@@ -26,6 +26,8 @@
 #include "AshDialogueWindow.h"
 #include "AshJournalWindow.h"
 #include "AshDoors.h"
+#include "AshMoving.h"
+#include "AshWorld.h"
 #include "AshInventory.h"
 #include "AshLive.h"
 #include "AshBag.h"
@@ -834,11 +836,25 @@ private:
 			if (Head == TEXT("foot")) return N(FMath::Abs(Pose->FootLift(0) - Pose->FootLift(1)));
 			return N(FMath::Abs(FMath::FindDeltaAngleDegrees(float(R->GetOwner()->GetActorRotation().Yaw) - 90.f, float((P->GetActorLocation() - R->GetOwner()->GetActorLocation()).Rotation().Yaw))));
 		}
-		if (Head == TEXT("door-open") || Head == TEXT("lock"))
+		if (Head == TEXT("place-shown")) { TActorIterator<AAshWorldStreamer> It(World()); return Yes(It ? It->PlaceShown() : FString()); }  // the last place name shown on walking in
+		if (Head == TEXT("far-things"))  // far-things <x>,<y>: how many things of a square stand for it from afar, and are not hidden by a quest
+		{
+			FString X, Y;
+			TActorIterator<AAshWorldStreamer> It(World());
+			return It && Rest.Split(TEXT(","), &X, &Y) ? N(It->FarThings(FIntPoint(FCString::Atoi(*X), FCString::Atoi(*Y)))) : No(TEXT("no far view here"));
+		}
+		if (Head == TEXT("moved") || Head == TEXT("moving"))  // of a lever or machine: how far its furthest piece has gone (cm or degrees); whether a script has it moving
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshMovingComponent* M = R ? R->GetOwner()->FindComponentByClass<UAshMovingComponent>() : nullptr;
+			return M ? N(Head == TEXT("moved") ? M->Furthest() : M->IsMoving() ? 1 : 0) : No(Rest + TEXT(" does not move by itself"));
+		}
+		if (Head == TEXT("door-open") || Head == TEXT("door-swung") || Head == TEXT("lock"))
 		{
 			const UAshReferenceComponent* R = Ref(Rest);
 			if (!R) return No(TEXT("no ") + Rest + TEXT(" here"));
 			const UAshDoorComponent* Door = R->GetOwner()->FindComponentByClass<UAshDoorComponent>();
+			if (Head == TEXT("door-swung")) return Door ? N(Door->Swung()) : No(Rest + TEXT(" is not a door"));  // degrees
 			if (Head == TEXT("door-open")) return Door ? N(Door->IsOpen() ? 1 : 0) : No(Rest + TEXT(" is not a door"));
 			const int32* Now = State->Locks.Find(R->Key());
 			return N(Door ? Door->LockLevel : Now ? *Now : R->LockLevel);

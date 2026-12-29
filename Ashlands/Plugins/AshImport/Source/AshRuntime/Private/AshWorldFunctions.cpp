@@ -1,4 +1,5 @@
 #include "AshWorldFunctions.h"
+#include "AshMoving.h"
 #include "AshCompanions.h"
 #include "AshServices.h"
 
@@ -234,8 +235,10 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 	}
 	if (Is(TEXT("PlayGroup")) || Is(TEXT("LoopGroup")))
 	{
-		// The idle groups of people; other animated objects do not move yet.
+		// The idle groups of people, and the clips of levers and machines.
 		const FString Group = Text(0).ToLower();
+		const bool bLoop = Is(TEXT("LoopGroup"));
+		if (Self) UAshMovingComponent::Play(*State, *Self, Group, int32(Num(bLoop ? 2 : 1)), bLoop ? FMath::Max(1, int32(Num(1))) : -1);
 		if (UAshWanderComponent* Wc = Me ? Me->FindComponentByClass<UAshWanderComponent>() : nullptr)
 			if (Group.StartsWith(TEXT("idle"))) Wc->PlayIdle(FCString::Atoi(*Group.RightChop(4)));
 		return true;
@@ -274,6 +277,8 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 		// Standing on its collision (which lies above the surface drawn), or wading in it.
 		auto StandsIn = [&](AActor* Who)
 		{
+			// Blades and spikes hurt where they are, not anywhere within their whole frame.
+			if (const UAshMovingComponent* Blades = Me->FindComponentByClass<UAshMovingComponent>()) return Blades->Touches(*Who);
 			if (Box.Intersect(Who->GetComponentsBoundingBox(true))) return true;
 			FHitResult Under;
 			const FVector At = Who->GetActorLocation();

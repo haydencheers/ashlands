@@ -1,0 +1,36 @@
+# Things that move by their own file (B-022, B-023). Clips and their lengths: the text keys in the models.
+
+# A lever in the clockwork city opens the door it stands by; shut, nobody passes, open, one walks through; it is still open on coming back.
+case: lever-opens-the-clockwork-door
+tags: quick
+cell: Sotha Sil, Outer Flooded Halls
+run Player->SetHealth 9000
+expect moved act_sotha_pre_door1 < 1
+place 900 -128 -40
+pause 1
+face act_sotha_lever1b
+keep W for 4
+expect distance act_sotha_lever1b > 1000
+do Ash.Use act_sotha_lever1a
+wait moving act_sotha_lever1a == 1 within 2
+wait moving act_sotha_pre_door1 == 1 within 2
+wait moving act_sotha_pre_door1 == 0 within 15
+expect moved act_sotha_pre_door1 > 50
+place 900 -128 -40
+pause 1
+face act_sotha_lever1b
+keep W for 4
+expect distance act_sotha_lever1b < 900
+go Sotha Sil, Hall of Mileitho
+go Sotha Sil, Outer Flooded Halls
+expect moved act_sotha_pre_door1 > 50
+expect moving act_sotha_pre_door1 == 0
+
+# Gears turn by themselves.
+case: gears-turn
+tags: quick
+cell: Sotha Sil, Hall of Mileitho
+wait moved act_sotha_gear00 > 30 within 5
+do Ash.Moving
+pause 5
+do Ash.Moving

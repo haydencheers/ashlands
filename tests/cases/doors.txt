@@ -98,3 +98,23 @@ wait on-ground == 1 within 8
 expect z > $z - 1
 expect z < $z + 1
 do Ash.Smooth off
+
+# B-076: shutting it on someone who stands in its way, it stops and waits; when they step aside it shuts. (In the data the
+# hinge is at 384 64; shut, the leaf reaches south of it, open it stands in the passage to the east.)
+case: door-stops-at-a-person
+tags: quick
+cell: Balmora, Drarayne Thelas' House
+place 330 0 10
+pause 0.5
+face #378032
+press E
+wait door-swung #378032 > 89 within 3
+place 440 5 10
+pause 0.5
+face #378032
+press E
+wait door-open #378032 == 0 within 2
+pause 2
+hold door-swung #378032 > 15 for 2
+place 620 0 10
+wait door-swung #378032 == 0 within 3

@@ -1036,12 +1036,40 @@ void BuildCover(FBuilder& B, UTexture* Swirl, bool bShine)
 
 #include "AshMagicMaterials.inl"
 
+// The originals' further pictures over the base one: what darkens it, what is added, and shine of the surroundings (AshMaterials.h).
+void AddLayers(FBuilder& B)
+{
+	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
+	B.X += 600;
+	B.Y = 0;
+	auto Layer = [&](const TCHAR* Name) {
+		auto* Second = B.New<UMaterialExpressionTextureCoordinate>();
+		Second->CoordinateIndex = 1;
+		auto* T = B.New<UMaterialExpressionTextureSampleParameter2D>();
+		T->ParameterName = Name;
+		T->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/DefaultTexture.DefaultTexture"));
+		T->Coordinates.Connect(0, B.Lerp(B.New<UMaterialExpressionTextureCoordinate>(), Second, B.Scalar(*(FString(Name) + TEXT("Uv")), 0.f), 0, 0, 0));
+		return T;
+	};
+	UMaterialExpression* Dark = B.Lerp(B.Const(1.f), Layer(TEXT("Dark")), B.Scalar(TEXT("DarkAmount"), 0.f), 0, OutRGB, 0);
+	const auto Darker = [&](FExpressionInput& In) { UMaterialExpression* Was = In.Expression; In.Connect(0, B.Bin<UMaterialExpressionMultiply>(Was, Dark)); };
+	Darker(D->BaseColor);
+	Darker(D->EmissiveColor);
+	UMaterialExpression* Lit = D->EmissiveColor.Expression;
+	D->EmissiveColor.Connect(0, B.Bin<UMaterialExpressionAdd>(Lit, B.Bin<UMaterialExpressionMultiply>(Layer(TEXT("Glow")), B.Scalar(TEXT("GlowAmount"), 0.f), OutRGB, 0)));
+	UMaterialExpression* Mirror = B.Scalar(TEXT("Mirror"), 0.f);
+	D->Roughness.Connect(0, B.Lerp(B.Const(1.f), B.Const(0.22f), Mirror, 0, 0, 0));
+	D->Metallic.Connect(0, B.Bin<UMaterialExpressionMultiply>(Mirror, B.Const(0.6f)));
+	D->Specular.Connect(0, B.Bin<UMaterialExpressionMultiply>(Mirror, B.Const(0.7f)));
+}
+
 // A mesh master, an original's or a pack's, whose picture slides and whose points the graphics card moves (AshMoving.h).
 void BuildMoving(FBuilder& B, EKind Kind, UTexture* Linear)
 {
 	const bool bPack = Kind == EKind::MovePackOpaque || Kind == EKind::MovePackMasked || Kind == EKind::MovePackTranslucent;
 	if (bPack) BuildPackSurface(B, Kind == EKind::MovePackMasked ? EKind::PackMasked : Kind == EKind::MovePackTranslucent ? EKind::PackTranslucent : EKind::PackOpaque, Linear);
 	else BuildMesh(B, Kind == EKind::MoveMasked ? EKind::Masked : Kind == EKind::MoveTranslucent ? EKind::Translucent : EKind::Opaque);
+	if (!bPack) AddLayers(B);
 	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
 	UMaterialExpression* Bump = D->Normal.Expression;
 	B.X += 600;
@@ -1053,7 +1081,7 @@ void BuildMoving(FBuilder& B, EKind Kind, UTexture* Linear)
 		{{TEXT("TC"), B.New<UMaterialExpressionTextureCoordinate>()}, {TEXT("Time"), Time}});
 	All(Slide, TEXT("Flow"), B.Vector(TEXT("Flow"), FLinearColor(0, 0, 0, 0)));
 	for (UMaterialExpression* E : B.M->GetExpressions())
-		if (auto* T = Cast<UMaterialExpressionTextureSampleParameter2D>(E)) T->Coordinates.Connect(0, Slide);
+		if (auto* T = Cast<UMaterialExpressionTextureSampleParameter2D>(E); T && T->ParameterName != TEXT("Dark") && T->ParameterName != TEXT("Glow")) T->Coordinates.Connect(0, Slide);
 
 	auto Table = [&](const TCHAR* Name)
 	{
@@ -1170,6 +1198,11 @@ UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArr
 	else if (Kind == EKind::Glow) BuildGlow(B, DefaultArray);
 	else if (Kind == EKind::Veil) BuildVeil(B);
 	else if (Kind == EKind::Dust) BuildDust(B, DefaultArray);
+	else if (Kind == EKind::LayerOpaque || Kind == EKind::LayerMasked || Kind == EKind::LayerTranslucent)
+	{
+		BuildMesh(B, Kind == EKind::LayerOpaque ? EKind::Opaque : Kind == EKind::LayerMasked ? EKind::Masked : EKind::Translucent);
+		AddLayers(B);
+	}
 	else if (bMoves) BuildMoving(B, Kind, DefaultIndex);
 	else if (Kind == EKind::Splash) BuildSplash(B);
 	else if (Kind == EKind::Cover || Kind == EKind::Shine) BuildCover(B, DefaultArray, Kind == EKind::Shine);

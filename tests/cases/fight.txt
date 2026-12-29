@@ -74,3 +74,83 @@ glides cliff racer under 1000 for 15
 # circling in for a blow, and after the player has got away from it
 place -10290 -67100 330
 glides cliff racer under 1000 for 8
+
+# People draw before they strike and put their weapon away when it is over (B-100), by the data's own movements.
+case: they-draw-and-put-away
+tags: quick
+cell: Vivec, Arena Pit
+run PlaceAtPC "fargoth" 1 500 0
+wait here fargoth == 1 within 3
+run @fargoth: AddItem "iron longsword" 1
+run @fargoth: StartCombat Player
+expect drawn fargoth == 1
+expect does fargoth ~ WeaponOneHand
+expect fighting fargoth == 1
+wait does fargoth ~ RunForward within 3
+run @fargoth: StopCombat
+expect put-away fargoth == 1
+expect does fargoth ~ WeaponOneHand
+wait does fargoth == nothing within 3
+
+# The player stands on a platform of crates, too far from its edge to be struck from below: who comes for them leaps up (B-100).
+case: they-leap-a-ledge
+cell: Vivec, Arena Pit
+run Player->SetHealth 5000
+run PlaceItem "crate_01_empty" 606 250 -428 0
+run PlaceItem "crate_01_empty" 606 192 -428 0
+run PlaceItem "crate_01_empty" 606 134 -428 0
+run PlaceItem "crate_01_empty" 606 76 -428 0
+run PlaceItem "crate_01_empty" 606 18 -428 0
+run PlaceItem "crate_01_empty" 606 -40 -428 0
+run PlaceItem "crate_01_empty" 606 -98 -428 0
+run PlaceItem "crate_01_empty" 664 250 -428 0
+run PlaceItem "crate_01_empty" 664 192 -428 0
+run PlaceItem "crate_01_empty" 664 134 -428 0
+run PlaceItem "crate_01_empty" 664 76 -428 0
+run PlaceItem "crate_01_empty" 664 18 -428 0
+run PlaceItem "crate_01_empty" 664 -40 -428 0
+run PlaceItem "crate_01_empty" 664 -98 -428 0
+run PlaceItem "crate_01_empty" 722 250 -428 0
+run PlaceItem "crate_01_empty" 722 192 -428 0
+run PlaceItem "crate_01_empty" 722 134 -428 0
+run PlaceItem "crate_01_empty" 722 76 -428 0
+run PlaceItem "crate_01_empty" 722 18 -428 0
+run PlaceItem "crate_01_empty" 722 -40 -428 0
+run PlaceItem "crate_01_empty" 722 -98 -428 0
+run PlaceItem "crate_01_empty" 780 250 -428 0
+run PlaceItem "crate_01_empty" 780 192 -428 0
+run PlaceItem "crate_01_empty" 780 134 -428 0
+run PlaceItem "crate_01_empty" 780 76 -428 0
+run PlaceItem "crate_01_empty" 780 18 -428 0
+run PlaceItem "crate_01_empty" 780 -40 -428 0
+run PlaceItem "crate_01_empty" 780 -98 -428 0
+run PlaceItem "crate_01_empty" 838 250 -428 0
+run PlaceItem "crate_01_empty" 838 192 -428 0
+run PlaceItem "crate_01_empty" 838 134 -428 0
+run PlaceItem "crate_01_empty" 838 76 -428 0
+run PlaceItem "crate_01_empty" 838 18 -428 0
+run PlaceItem "crate_01_empty" 838 -40 -428 0
+run PlaceItem "crate_01_empty" 838 -98 -428 0
+run PlaceItem "crate_01_empty" 896 250 -428 0
+run PlaceItem "crate_01_empty" 896 192 -428 0
+run PlaceItem "crate_01_empty" 896 134 -428 0
+run PlaceItem "crate_01_empty" 896 76 -428 0
+run PlaceItem "crate_01_empty" 896 18 -428 0
+run PlaceItem "crate_01_empty" 896 -40 -428 0
+run PlaceItem "crate_01_empty" 896 -98 -428 0
+run PlaceItem "crate_01_empty" 954 250 -428 0
+run PlaceItem "crate_01_empty" 954 192 -428 0
+run PlaceItem "crate_01_empty" 954 134 -428 0
+run PlaceItem "crate_01_empty" 954 76 -428 0
+run PlaceItem "crate_01_empty" 954 18 -428 0
+run PlaceItem "crate_01_empty" 954 -40 -428 0
+run PlaceItem "crate_01_empty" 954 -98 -428 0
+do Ash.Goto 1180 -90 -440
+pause 1
+do Ash.Look 0 180
+run PlaceAtPC "fargoth" 1 640 0
+wait here fargoth == 1 within 3
+run @fargoth: SetFlee 0
+run @fargoth: StartCombat Player
+wait leaps fargoth > 0 within 15
+wait distance fargoth < 200 within 8

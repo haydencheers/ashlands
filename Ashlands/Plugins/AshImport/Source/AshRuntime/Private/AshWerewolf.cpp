@@ -18,6 +18,7 @@
 
 #include "ash/character/Character.h"
 #include "ash/esm/WorldDatabase.h"
+#include "ash/combat/Crime.h"
 
 namespace
 {
@@ -91,6 +92,32 @@ void Rebuild(UAshReferenceComponent* R)
 	Old->Destroy();
 	if (AActor* A = AshSpawnActor(W, Ref, *Base, Cell->header, CellName)) A->SetActorRotation(Facing);
 }
+
+// Somebody who sees the player change tells of it: known as a werewolf from then on, with a price on their head (iWereWolfBounty). The
+// game's scripts take it back when the curse is lifted.
+void SeenToChange(UGameInstance* GI)
+{
+	UWorld* W = GI->GetWorld();
+	const APawn* Player = W ? UGameplayStatics::GetPlayerPawn(W, 0) : nullptr;
+	UAshScriptSubsystem* Sc = GI->GetSubsystem<UAshScriptSubsystem>();
+	UAshCombatSubsystem* Cb = GI->GetSubsystem<UAshCombatSubsystem>();
+	const ash::esm::WorldDatabase* Db = Records(GI);
+	if (!Player || !Sc || !Cb || !Db) return;
+	if (const auto It = Sc->GlobalValues().find("pcknownwerewolf"); It != Sc->GlobalValues().end() && It->second > 0.0) return;
+	const float Far = Db->gameFloat("fAlarmRadius", 2000.f) * AshConvert::DefaultUnitScale;
+	for (UAshCombatComponent* C : UAshCombatComponent::All(W))
+	{
+		const AActor* A = C->GetOwner();
+		const UAshReferenceComponent* R = A ? A->FindComponentByClass<UAshReferenceComponent>() : nullptr;
+		if (!R || R->IsDisabled() || C->IsDead() || !Sc->IsNpc(R) || AshWerewolf::Is(GI, R)) continue;
+		if (FVector::Dist(A->GetActorLocation(), Player->GetActorLocation()) > Far || !Cb->Notices(A) || !C->CanSee(Player) || !ash::combat::witnessReports(C->GetStats())) continue;
+		Sc->SetGlobal("pcknownwerewolf", 1.0);
+		Cb->Bounty += Db->gameInt("iWereWolfBounty", 1000);
+		if (UAshMessageSubsystem* M = GI->GetSubsystem<UAshMessageSubsystem>()) M->Show(UTF8_TO_TCHAR(Db->gameString("sWerewolfAlarmMessage", "You have been detected as a known werewolf.").c_str()));
+		UE_LOG(LogTemp, Display, TEXT("%s saw the player change shape: bounty %d"), *R->BaseId.ToString(), Cb->Bounty);
+		return;
+	}
+}
 }  // namespace
 
 bool AshWerewolf::IsKey(const UGameInstance* GI, const FString& Key)
@@ -109,6 +136,7 @@ void AshWerewolf::Set(UGameInstance* GI, UAshReferenceComponent* Who, bool bOn)
 	UAshReferenceState* S = State(GI);
 	const FString Key = Who ? Who->Key() : FString(kPlayer);
 	if (!S || S->Werewolves.Contains(Key) == bOn) return;
+	if (!Who) SeenToChange(GI);  // on either way: only this makes one known, not to be met as a beast
 	if (bOn) S->Werewolves.Add(Key);
 	else S->Werewolves.Remove(Key);
 	if (Who)
@@ -206,6 +234,9 @@ void AshWerewolf::Tick(UGameInstance* GI, float DeltaTime)
 	APawn* Player = W ? UGameplayStatics::GetPlayerPawn(W, 0) : nullptr;
 	UAshScriptSubsystem* Sc = GI->GetSubsystem<UAshScriptSubsystem>();
 	if (!Player || !Sc) return;
+	const ash::esm::WorldDatabase* Db = Records(GI);
+	const UAshCombatSubsystem* Cb = GI->GetSubsystem<UAshCombatSubsystem>();
+	const int32 Brave = Db ? Db->gameInt("iWereWolfLevelToAttack", 20) : 20;
 	const bool bPlayerBeast = Is(GI);
 	BeastEyes(W, bPlayerBeast);
 	// The beast is heard by whoever plays it: a growl now and then, or its nose at work.
@@ -226,7 +257,8 @@ void AshWerewolf::Tick(UGameInstance* GI, float DeltaTime)
 		FCollisionQueryParams Query(NAME_None, false, A);
 		Query.AddIgnoredActor(Player);
 		if (W->LineTraceSingleByChannel(Hit, A->GetActorLocation(), Player->GetActorLocation(), ECC_Visibility, Query)) continue;
-		C->StartCombat(Player);
-		if (bPlayerBeast) Sc->SetGlobal("pcknownwerewolf", 1.0);
+		// Before the beast only the strong stand, those who guard others, and who would be at the player's throat in any case.
+		if (bPlayerBeast && C->GetStats().level < Brave && C->GetStats().ai.fight < 80 && !(Cb && Cb->IsGuard(*R))) C->Demoralize(Player);
+		else C->StartCombat(Player);
 	}
 }

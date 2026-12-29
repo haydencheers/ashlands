@@ -243,6 +243,7 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		else if ((Timer -= DeltaTime) <= 0.f) StartIdle(false);
 		return;
 	}
+	if (Body && Body->Leap(DeltaTime)) { Playing = nullptr; return; }
 	// In deep water: to whom or where they were going, else home. On the ground again they go on as before.
 	// Under water by some mishap: up, and to land.
 	if (Body && !Body->bAfloat && Body->bCanSwim && Body->GaspsForAir()) Body->bAfloat = true;
@@ -373,6 +374,7 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	if (bErrand && !bWall && (G ? Body->Deep(*G) : Loc.Z < WaterLevel + 30.f && bHasWaterLevel)) { Body->bAfloat = true; return; }
 	if (bWall || !G || FMath::Abs(*G - Ground) > 45.f || (TooDeep(*G) && !bErrand))
 	{
+		if (Package != EPackage::Wander && Body && Body->TryLeap(Straight, Ground)) { StuckTime = SlipTime = 0.f; return; }
 		StuckTime += DeltaTime;
 		if (Package != EPackage::Wander)
 		{

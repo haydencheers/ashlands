@@ -127,6 +127,12 @@ void UAshAssetSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 			if (!(MoveMasters[I] = LoadObject<UMaterial>(nullptr, *FString::Printf(TEXT("/Game/Ashlands/Materials/%s.%s"), Names[I], Names[I]))))
 				UE_LOG(LogAshAssets, Warning, TEXT("No %s: what it is for stands still"), Names[I]);
 	}
+	{
+		const TCHAR* const Names[3] = {TEXT("M_AshLayerOpaque"), TEXT("M_AshLayerMasked"), TEXT("M_AshLayerTranslucent")};
+		for (int32 I = 0; I < 3; ++I)
+			if (!(LayerMasters[I] = LoadObject<UMaterial>(nullptr, *FString::Printf(TEXT("/Game/Ashlands/Materials/%s.%s"), Names[I], Names[I]))))
+				UE_LOG(LogAshAssets, Warning, TEXT("No %s: what it is for shows its base picture only"), Names[I]);
+	}
 	OpenPacks();
 	StartLettingGo();
 	WorldReadyHandle = FWorldDelegates::OnWorldInitializedActors.AddUObject(this, &UAshAssetSubsystem::OnWorldReady);
@@ -309,11 +315,30 @@ UMaterialInterface* UAshAssetSubsystem::Material(const ash::nif::MeshMaterial& M
 	UMaterial* Moves = M.flows() || Bending ? MovingMaster(Surface != nullptr, bSeeThrough ? 2 : bHoles ? 1 : 0) : nullptr;
 	if (Moves && M.flows()) Key += FString::Printf(TEXT("|flow %.4f %.4f %.3f %.2f"), M.flow[0], M.flow[1], M.flow[2], M.flow[3]);
 	if (Moves && Bending) Key += TEXT("|bends ") + Bending->Key;
+	const bool bLayers = !Surface && M.layered();
+	if (bLayers) Key += FString::Printf(TEXT("|dark %s %d glow %s %d mirror %d"), *AssetsFromUtf8(M.darkTexture), int(M.darkUv), *AssetsFromUtf8(M.glowTexture), int(M.glowUv), int(M.mirror));
 	if (TObjectPtr<UMaterialInterface>* Found = Materials.Find(Key)) return *Found;
 
-	UMaterialInstanceDynamic* MI = Surface ? NewPackSurface(*Surface, Moves) : Moves ? UMaterialInstanceDynamic::Create(Moves, this) : UMaterialInstanceDynamic::Create(bTest ? (bPlant ? MasterFoliage : MasterMasked) : bBlend ? MasterTranslucent : MasterOpaque, this);
+	UMaterial* Layers = bLayers && !Moves ? LayerMasters[bBlend ? 2 : bTest ? 1 : 0].Get() : nullptr;
+	UMaterialInstanceDynamic* MI = Layers ? UMaterialInstanceDynamic::Create(Layers, this) : Surface ? NewPackSurface(*Surface, Moves) : Moves ? UMaterialInstanceDynamic::Create(Moves, this) : UMaterialInstanceDynamic::Create(bTest ? (bPlant ? MasterFoliage : MasterMasked) : bBlend ? MasterTranslucent : MasterOpaque, this);
 	if (Surface) {}
 	else if (UTexture2D* Tex = M.baseTexture.empty() ? nullptr : Texture(M.baseTexture)) MI->SetTextureParameterValue(TEXT("BaseTexture"), Tex);
+	if (bLayers)
+	{
+		// (A shape that bends keeps its table's column in the second set of coordinates.)
+		const auto Layer = [&](const TCHAR* Name, const std::string& Picture, uint8 Uv, float Amount)
+		{
+			UTexture2D* Tex = Picture.empty() || (Uv && Bending) ? nullptr : Texture(Picture);
+			if (!Tex) return;
+			MI->SetTextureParameterValue(Name, Tex);
+			MI->SetScalarParameterValue(*(FString(Name) + TEXT("Uv")), float(Uv));
+			MI->SetScalarParameterValue(*(FString(Name) + TEXT("Amount")), Amount);
+		};
+		Layer(TEXT("Dark"), M.darkTexture, M.darkUv, 1.f);
+		Layer(TEXT("Glow"), M.glowTexture, M.glowUv, 1.f);
+		MI->SetScalarParameterValue(TEXT("Mirror"), M.mirror ? 1.f : 0.f);
+		++Layered;
+	}
 	MI->SetScalarParameterValue(TEXT("VertexColorAmount"), M.vertexColors ? 1.f : 0.f);
 	MI->SetScalarParameterValue(TEXT("Alpha"), M.alpha);
 	MI->SetVectorParameterValue(TEXT("Diffuse"), Diffuse);
@@ -762,7 +787,8 @@ UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::Mes
 	{
 		FStaticMeshAttributes Attr(Into);
 		Attr.Register();
-		Attr.GetVertexInstanceUVs().SetNumChannels(bFires ? 3 : bBends ? 2 : 1);
+		const bool bSecond = !bForCollision && std::any_of(From.begin(), From.end(), [](const ash::nif::MeshPart* P) { return P->material.darkUv || P->material.glowUv; });
+		Attr.GetVertexInstanceUVs().SetNumChannels(bFires ? 3 : bBends || bSecond ? 2 : 1);
 		for (const ash::nif::MeshPart* P : From)
 		{
 			UMaterialInterface* Mat = bForCollision ? nullptr : Material(P->material, bPack);
@@ -770,6 +796,8 @@ UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::Mes
 			const bool bTangents = bPack && !bForCollision && !P->material.baseTexture.empty() && PackFor(AssetsFromUtf8(Data->Files().resolveTexture(P->material.baseTexture)));
 			const int32 Before = Into.VertexInstances().Num();
 			AshAppendShape(Into, *P, P->uvSets.empty() ? nullptr : &P->uvSets[0], &P->colors, nullptr, Slots.Slot(Mat), bTangents);
+			if (bSecond && !bBends && !bFires && P->uvSets.size() > 1 && P->uvSets[1].size() == P->positions.size())
+				for (int32 V = 0; V < int32(P->positions.size()); ++V) Attr.GetVertexInstanceUVs().Set(FVertexInstanceID(Before + V), 1, FVector2f(P->uvSets[1][V][0], P->uvSets[1][V][1]));
 			if (const int32* First = bBends ? Bending->First.Find(P) : nullptr)  // each point knows its column in the table
 				for (int32 V = 0; V < int32(P->positions.size()); ++V) Attr.GetVertexInstanceUVs().Set(FVertexInstanceID(Before + V), 1, FVector2f(float(*First + V), 0.f));
 		}

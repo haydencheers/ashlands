@@ -244,5 +244,5 @@ void UAshFirstPersonComponent::Update(const FAshArmsState& State, float DeltaTim
 
 FString UAshFirstPersonComponent::Showing() const
 {
-	return Arms && Arms->IsVisible() ? Skeleton + TEXT(" ") + (Playing ? Playing->GetName() : FString(TEXT("still"))) : FString(TEXT("none"));
+	return Arms && Arms->IsVisible() ? Skeleton + TEXT(" ") + (Playing ? Playing->Named : FString(TEXT("still"))) : FString(TEXT("none"));
 }

@@ -190,6 +190,10 @@ private:
 	const FBending* Bending = nullptr;
 	UMaterial* MovingMaster(bool bPack, int32 Blend) const;  // 0 opaque, 1 cut out, 2 see-through
 	UPROPERTY() TObjectPtr<UMaterial> MoveMasters[6];
+	UPROPERTY() TObjectPtr<UMaterial> LayerMasters[3];  // the originals' further pictures: opaque, masked, see-through
+public:
+	int32 Layered = 0;  // surfaces with one of them (tests)
+private:
 	UStaticMesh* BuildMesh(const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision, bool bNoCollision, bool bPack = false,
 		const std::vector<const ash::nif::MeshPart*>* FromAfar = nullptr);  // the shapes to use when it is small on the screen
 	void SwapMeshes(TFunctionRef<void()> Change, const TCHAR* What);  // after the change every object shows what StaticMesh now gives

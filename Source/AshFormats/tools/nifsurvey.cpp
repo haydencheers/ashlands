@@ -5,6 +5,7 @@
 //   nifsurvey find    <bsa>... <TypeName>  list files whose bytes contain the given type name
 //   nifsurvey blockfiles <bsa>...      parsed block types: instances, .nif files, .kf files
 //   nifsurvey moves <Data Files>      placed models with something that moves: how often placed, and each controller
+//   nifsurvey layers <Data Files>     models in use with more than a base picture, or facing the viewer
 //   nifsurvey textkeys <bsa>...        animation text keys: groups, key kinds, SoundGen arguments
 #include <array>
 #include <cmath>
@@ -46,6 +47,41 @@ int main(int argc, char** argv) {
     std::string cmd = argv[1];
     std::string err;
     std::vector<uint8_t> bytes;
+
+    if (cmd == "layers") {
+        using namespace ash::nif;
+        ash::esm::WorldDatabase db;
+        for (const char* f : {"Morrowind.esm", "Tribunal.esm", "Bloodmoon.esm"})
+            if (!db.addFile(std::string(argv[2]) + "/" + f, err)) { std::fprintf(stderr, "%s\n", err.c_str()); return 1; }
+        ArchiveSet set;
+        for (const char* n : {"Morrowind.bsa", "Tribunal.bsa", "Bloodmoon.bsa"}) set.add(std::string(argv[2]) + "/" + n, err);
+        std::map<std::string, int> placed;
+        for (const auto& [k, b] : db.baseObjects()) if (!b.model.empty()) placed[ash::esm::toLowerAscii(b.model)] += 0;
+        const auto count = [&](const ash::esm::MergedCell& c) { for (const auto& p : c.refs) if (const auto* b = db.findBase(p.ref.baseId); b && !b->model.empty()) ++placed[ash::esm::toLowerAscii(b->model)]; };
+        for (const auto& [k, c] : db.exteriors()) count(c);
+        for (const auto& [k, c] : db.interiors()) count(c);
+        const char* names[] = {"base", "dark", "detail", "gloss", "glow", "bump", "decal"};
+        std::map<std::string, std::array<int, 2>> sums;
+        for (const auto& [model, n] : placed) {
+            NifFile nif;
+            NifError ne;
+            if (!set.read("meshes\\" + model, bytes, err) || !nif.parse(bytes.data(), bytes.size(), ne)) continue;
+            std::set<std::string> has;
+            std::string line;
+            const auto picture = [&](int32_t ref) { const auto* s = ref >= 0 && size_t(ref) < nif.blocks().size() ? dynamic_cast<const NiSourceTexture*>(nif.blocks()[size_t(ref)].get()) : nullptr; return s ? s->fileName : std::string("-"); };
+            for (const auto& b : nif.blocks()) {
+                if (const auto* t = dynamic_cast<const NiTexturingProperty*>(b.get()))
+                    for (size_t i = 1; i < t->textures.size(); ++i)
+                        if (t->textures[i].present) { const std::string k = names[std::min<size_t>(i, 6)]; if (has.insert(k).second) line += " " + k + "=" + picture(t->textures[i].source) + "/uv" + std::to_string(t->textures[i].uvSet); }
+                if (const auto* e = dynamic_cast<const NiTextureEffect*>(b.get()); e && has.insert("effect" + std::to_string(e->effectType)).second) line += " effect" + std::to_string(e->effectType) + "=" + picture(e->sourceTexture) + "/gen" + std::to_string(e->coordGen);
+                if (b->type == BlockType::NiBillboardNode) has.insert("faces");
+            }
+            for (const auto& k : has) { ++sums[k][0]; sums[k][1] += n; }
+            if (!has.empty()) { std::string all; for (const auto& k : has) all += k + ","; std::printf("%5d %-44s %s%s\n", n, model.c_str(), all.c_str(), line.c_str()); }
+        }
+        for (const auto& [k, n] : sums) std::printf("SUM %-10s %4d models, placed %6d times\n", k.c_str(), n[0], n[1]);
+        return 0;
+    }
 
     if (cmd == "moves") {
         // Every placed model with a controller: placements outdoors and in rooms, then each controller with what it hangs on.

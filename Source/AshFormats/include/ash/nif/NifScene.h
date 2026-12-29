@@ -37,6 +37,11 @@ struct MeshMaterial {
     uint8_t alphaThreshold = 0;
     bool vertexColors = false;
     bool wireframe = false;
+    // More pictures over the base one (spec/nif.md §15): what darkens it, what is added to it, and which set of coordinates each uses.
+    std::string darkTexture, glowTexture;
+    uint8_t darkUv = 0, glowUv = 0;
+    bool mirror = false;  // a round picture of surroundings shines on it (NiTextureEffect, sphere map): glass, silver, crystal
+    bool layered() const { return mirror || !darkTexture.empty() || !glowTexture.empty(); }
     bool hasTextureAnimation = false;  // NiUVController / NiTextureEffect present
     // The picture slides over the shape for ever (lava, waterfalls; NiUVController): repeats a second across and down, then how far
     // it sways across and how many seconds one sway takes.

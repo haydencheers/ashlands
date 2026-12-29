@@ -47,6 +47,8 @@
 //   Moves, Normals (tables: a column for each point, a row for each moment), Points, Rows, Long (seconds), Turns (there is a table of
 //   normals), Rest (cm from the eye, beyond which nothing bends). The point's column is in texture coordinate 1. Custom primitive data 0
 //   to 3: the world time it began, from where in the table and how far (shares of it), and whether it goes round.
+// M_AshLayer*: the mesh masters with the originals' other pictures (spec/nif.md 15): Dark and Glow (which picture), DarkAmount and GlowAmount, DarkUv and
+//   GlowUv (0 or 1, the set of coordinates), Mirror (0 to 1: how much of the surroundings it shows). The moving masters have them as well.
 // M_AshSplash (AshRipples.cpp): water thrown up. The squares of the weather; At, Age (s), Power (cm a second).
 #pragma once
 
@@ -57,7 +59,7 @@ class UPackage;
 
 namespace AshMaterials
 {
-enum class EKind { Opaque, Masked, Translucent, Terrain, Precipitation, DistantLand, Water, PackOpaque, PackMasked, PackTranslucent, PackFoliage, Flame, Smoke, Blaze, MapOver, PackTerrain, Foliage, Grass, GrassCut, Sky, Fall, Dust, Cover, Shine, Spell, SpellMist, SpellShell, Glow, Veil, MoveOpaque, MoveMasked, MoveTranslucent, MovePackOpaque, MovePackMasked, MovePackTranslucent, Splash };
+enum class EKind { Opaque, Masked, Translucent, Terrain, Precipitation, DistantLand, Water, PackOpaque, PackMasked, PackTranslucent, PackFoliage, Flame, Smoke, Blaze, MapOver, PackTerrain, Foliage, Grass, GrassCut, Sky, Fall, Dust, Cover, Shine, Spell, SpellMist, SpellShell, Glow, Veil, MoveOpaque, MoveMasked, MoveTranslucent, MovePackOpaque, MovePackMasked, MovePackTranslucent, Splash, LayerOpaque, LayerMasked, LayerTranslucent };
 
 // DefaultArray: default texture for the terrain master's array sampler (a material cannot compile
 // with an empty Texture2DArray sampler).

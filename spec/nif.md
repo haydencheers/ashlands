@@ -354,3 +354,18 @@ Observed 30 December 2026 in every placed model of the three masters (`nifsurvey
 - **NiGeomMorpherController** on placed things that are not weapons: Sotha Sil's body and one shrine's light.
 - The still pose is the first moment of the time line (V for the five models tried, three banners, one of Vivec's and the silt strider: no point is then 0.01 units from it).
 - **How they are drawn:** every point is worked out for each moment (15 a second, at most 320) and put in a table for the graphics card. A silt strider takes 14 MB there, a banner 20 KB.
+
+## 15. More pictures than one
+
+Counted 30 December 2026 in every model that a record of the three masters names (`nifsurvey layers <Data Files>`). Slots of NiTexturingProperty beyond the base:
+
+| What | Models | How often placed | Where |
+|---|---|---|---|
+| dark (slot 1) | 13 | 401 | Sixth House statues, banners and symbols (a red jewel), the durzog, a Daedric key |
+| glow (slot 4) | 13 | 65 | a draugr's eyes, ice trolls, the parts of the standing stones of Solstheim |
+| NiTextureEffect, type 2 (sphere map), always the same picture | 32 | 249 | glass, silver, some staffs and blades, crystals, two Dwemer ruins |
+| detail, gloss, bump, decal; lights; switching nodes | 0 | 0 | |
+
+- **Coordinates:** a slot names the set it uses. The draugr and the statues use the second.
+- **Drawing (I):** dark multiplies the base picture, glow is added and needs no light. In place of the round picture of surroundings the surface mirrors what is really around it: roughness 0.22, 60 % metal. The effect counts for everything under the node that holds it.
+- Nodes that face the viewer: 19 models, all of them looks of magic but one that is placed once; magic draws its own (§14, `ash/nif/Show.h`).

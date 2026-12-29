@@ -363,6 +363,9 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 	std::vector<std::string> Ids;
 	for (const FString& A : Armor) Ids.push_back(TCHAR_TO_UTF8(*A));
 	const float Rating = D ? ash::combat::armorRating(*D, Wearer, Ids) : 0.f;
+	// Silver bites werewolves (fWereWolfSilverWeaponDamageMult).
+	if (const ash::esm::BaseObject* Edge = Missile && Missile->weapon ? Missile : Weapon; D && Edge && Edge->weapon && (Edge->weapon->flags & ash::esm::kWeaponSilver)
+		&& (bToPlayer || RefOf(To)) && AshWerewolf::Is(GetGameInstance(), bToPlayer ? nullptr : RefOf(To))) Damage *= D->gameFloat("fWereWolfSilverWeaponDamageMult", 2.f);
 	// Fists tire people out; they hurt only those who can no longer stand. Creatures feel them at once.
 	if (bFists && (bToPlayer ? !IsKnockedOut() && PlayerStats().fatigue > 0.f : !Victim->bCreature && !Victim->IsOut() && Victim->GetStats().fatigue > 0.f)) Damage = 0.f;
 	// Worn armour is weaker (the average of the pieces).
@@ -953,7 +956,7 @@ void UAshCombatSubsystem::LandPlayerSwing()
 		return;
 	}
 	const float Reach
- = 170.f * (Wp && Wp->weapon ? Wp->weapon->reach : 0.8f) + 40.f;  // + the target's body (I)
+ = 170.f * (Wp && Wp->weapon ? Wp->weapon->reach : AshWerewolf::Is(GetGameInstance()) ? 1.3f : 0.8f) + 40.f;  // + the target's body (I)
 	// The actor in front: the closest point of its bounds within reach and within ~40 degrees of the view.
 	UAshCombatComponent* Best = nullptr;
 	float BestScore = 0.f;

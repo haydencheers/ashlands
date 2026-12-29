@@ -190,6 +190,14 @@ std::vector<MeshPart> extractMeshes(const NifFile& nif, const ExtractOptions& op
             // A volume walkers are to keep out of (lava, hot oil), neither drawn nor solid: spec/nif.md §10.1.
             if (o->type == BlockType::AvoidNode) return;
             if (isNode(o->type)) {
+                // A round picture of surroundings shines on everything under the node that holds it.
+                static const NiProperty shines{};
+                const auto effect = [&](int32_t at) {
+                    const NiObject* e = nif.block(at);
+                    if (e && e->type == BlockType::NiTextureEffect && static_cast<const NiTextureEffect*>(e)->effectType == 2) props[BlockType::NiTextureEffect] = &shines;
+                };
+                for (int32_t child : static_cast<const NiNode*>(o)->children) effect(child);
+                for (int32_t e : static_cast<const NiNode*>(o)->effects) effect(e);
                 for (int32_t child : static_cast<const NiNode*>(o)->children)
                     walk(child, world, props, collision, hidden, here);
                 return;
@@ -232,6 +240,16 @@ std::vector<MeshPart> extractMeshes(const NifFile& nif, const ExtractOptions& op
                     if (const auto* src = nif.get<NiSourceTexture>(tex->textures[0].source);
                         src && nif.block(tex->textures[0].source)->type == BlockType::NiSourceTexture)
                         m.baseTexture = src->fileName;
+                const auto layer = [&](size_t slot, std::string& name, uint8_t& uv) {
+                    if (tex->textures.size() <= slot || !tex->textures[slot].present) return;
+                    const int32_t at = tex->textures[slot].source;
+                    if (const auto* src = nif.get<NiSourceTexture>(at); src && nif.block(at)->type == BlockType::NiSourceTexture) {
+                        name = src->fileName;
+                        uv = tex->textures[slot].uvSet == 1 && data->uvSets.size() > 1 ? 1 : 0;
+                    }
+                };
+                layer(1, m.darkTexture, m.darkUv);
+                layer(4, m.glowTexture, m.glowUv);
                 if (tex->controller != kNullRef) m.hasTextureAnimation = true;
             }
             if (auto it = props.find(BlockType::NiMaterialProperty); it != props.end()) {
@@ -250,6 +268,7 @@ std::vector<MeshPart> extractMeshes(const NifFile& nif, const ExtractOptions& op
                 m.alphaThreshold = a->threshold;
             }
             m.vertexColors = !data->colors.empty();
+            m.mirror = props.count(BlockType::NiTextureEffect) != 0;
             m.wireframe = props.count(BlockType::NiWireframeProperty) != 0;
 
             // Skinning (spec §8).

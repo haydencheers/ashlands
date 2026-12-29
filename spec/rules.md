@@ -214,3 +214,11 @@ Unless marked otherwise the rules are ours (I).
 - **A silt strider** goes through its `Idle` (26.6 s). `Idle2`, in which a leg travels five metres, is not used: nobody has looked whether it clears the platforms.
 - **At rest far away**: beyond 160 m, a silt strider beyond 300 m.
 - **Memory**: what nothing has shown for 10 minutes is let go of.
+
+## 18. Drawing, leaping, and how people meet a werewolf
+
+- **Drawing:** who begins a fight draws first, with the movement the data has for that way of holding (at most 1.2 s), and puts the weapon away with the other one when the fight is over. Whoever is still putting it away need not draw again.
+- **Leaping (ours):** people, not beasts, leap up a ledge of 45 to 120 cm, over a gap of up to 2.3 m, and down as much as 3.5 m, in a fight and when they follow or travel; never into deep water, nor carrying more than they can run with. Slopes and stairs are walked.
+- **A werewolf in sight:** people of level 20 or more attack (`iWereWolfLevelToAttack`), and so do guards and who would attack anyway (I); the others run.
+- **Known as a werewolf** is who is seen *changing*, either way, by somebody who reports crimes, within `fAlarmRadius`: `PCKnownWerewolf` is set, and `iWereWolfBounty` (1000) comes on their head, once. The game's scripts take it back with the curse.
+- **Silver** does `fWereWolfSilverWeaponDamageMult` (2) times the harm to a werewolf, whoever it is, before armour. The beast's reach is that of a weapon of 1.3 (`fCombatDistanceWerewolfMod` 0.3 more).

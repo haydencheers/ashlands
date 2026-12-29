@@ -9,7 +9,7 @@ Written 30 December 2026, from the task cards, the feature audit (B-numbers), th
 |---|---|---|---|---|
 | 1 | People wear the best they own, and change when given better | B-e, B-031 | M | **done 30 December** (`people-wear-their-best`) |
 | 2 | Mercenaries leave unpaid; who is told to wait outside does; things tell their scripts when dropped, repaired, used up | B-g, B-085 | S | done 30 Dec; nothing in the masters uses the item events or StayOutside, so those wait for a mod to prove them |
-| 3 | Movement for everyone: steps back and aside, jumping, women's and beasts' own sets, drawing and putting away, crouched and swimming rest, a hand before the face in storms, a pose for the unconscious | B-i, B-100 | L | partly: steps back and aside in fights, the unconscious and women's two own ways of standing are in. The data has no storm pose for people, only for beasts. Left: jumping, drawing and putting away at peace |
+| 3 | Movement for everyone: steps back and aside, jumping, women's and beasts' own sets, drawing and putting away, crouched and swimming rest, a hand before the face in storms, a pose for the unconscious | B-i, B-100 | L | **done 30 December** (`they-draw-and-put-away`, `they-leap-a-ledge`). The data has a storm pose for beasts only: not used |
 | 4 | Swimming speed follows Speed and Athletics; a heavy load lowers the jump | B-087 | S | **done 30 December** (`skill-makes-the-swimmer`) |
 | 5 | Bodies lie after a load as they fell | B-094 | S | **done 30 December** (`bodies-lie-as-they-fell`) |
 
@@ -32,8 +32,8 @@ Written 30 December 2026, from the task cards, the feature audit (B-numbers), th
 | 13 | Banners in the wind, silt striders, flowing lava, pictures that change | E-5, B-023 | L | **done 30 December**; to be looked at. Left: things that fade or appear by a clip (the ice wall, a storm's wind), clips in a file of their own (Azura's image) |
 | 14 | Water thrown up by splashes; a sea floor beyond the edge of the land | E-6, B-091 | S | **done 30 December**; to be looked at |
 | 15 | Slow stretches outdoors; memory over long play; a sign while land loads | E-8, B-105, B-106, D19 | M | **done 30 December** as far as the processor goes: no standstill was found there. The graphics card's share is unmeasured, as is an hour with an art pack |
-| 16 | Who flees from a werewolf and who attacks by level; the bounty of a known werewolf (its sight, howl, sounds, claws before the eyes and body from behind: built 30 Dec) | B-056 | M | open, had no card |
-| 17 | All layers of the original's models: glow, dark and shine pictures, lights inside models, lights that darken | B-058 | L | open, had no card; matters less as new art comes |
+| 16 | Who flees from a werewolf and who attacks by level; the bounty of a known werewolf (its sight, howl, sounds, claws before the eyes and body from behind: built 30 Dec) | B-056 | M | **done 30 December** (`the-weak-flee-the-beast`, `seen-to-change-shape`, `silver-bites-the-beast`) |
+| 17 | All layers of the original's models: glow, dark and shine pictures, lights inside models, lights that darken | B-058 | L | **done 30 December** (`pictures-over-pictures`). The data has no gloss, detail or bump pictures and no lights in models |
 | 18 | The films | E-1, B-021 | L | after the release |
 | 19 | Puddles | E-10 | M | built, switched off; to be thought over |
 

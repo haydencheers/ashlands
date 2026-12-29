@@ -570,7 +570,8 @@ USkeletalMesh* UAshAssetSubsystem::BuildSkinnedMesh(const std::vector<ash::nif::
 	for (size_t Level = 0; Level < Levels.size(); ++Level)
 	{
 	TArray<FVector3f> Positions, Normals, TangentsX, TangentsY;
-	TArray<FVector2f> UVs;
+	TArray<FVector2f> UVs, SecondUVs;
+	bool bSecond = false;
 	TArray<FColor> Colors;
 	TArray<FSkinWeightInfo> Weights;
 	TArray<uint32> Indices;
@@ -596,6 +597,8 @@ USkeletalMesh* UAshAssetSubsystem::BuildSkinnedMesh(const std::vector<ash::nif::
 			FVector2f UV = bUV ? FVector2f(P.uvSets[0][I][0], P.uvSets[0][I][1]) : FVector2f::ZeroVector;
 			if (!FMath::IsFinite(UV.X) || !FMath::IsFinite(UV.Y)) UV = FVector2f::ZeroVector;
 			UVs.Add(UV);
+			SecondUVs.Add(P.uvSets.size() > 1 && P.uvSets[1].size() == P.positions.size() ? FVector2f(P.uvSets[1][I][0], P.uvSets[1][I][1]) : UV);
+			bSecond |= P.material.darkUv || P.material.glowUv;
 			Colors.Add(bColors ? FLinearColor(P.colors[I][0], P.colors[I][1], P.colors[I][2], P.colors[I][3]).ToFColor(false) : FColor::White);
 
 			// The four strongest influences, in bytes that sum to 255.
@@ -673,13 +676,14 @@ USkeletalMesh* UAshAssetSubsystem::BuildSkinnedMesh(const std::vector<ash::nif::
 	Mesh->GetResourceForRendering()->LODRenderData.Add(LOD);
 	const int32 NumVerts = Positions.Num();
 	LOD->StaticVertexBuffers.PositionVertexBuffer.Init(NumVerts, true);
-	LOD->StaticVertexBuffers.StaticMeshVertexBuffer.Init(NumVerts, 1, true);
+	LOD->StaticVertexBuffers.StaticMeshVertexBuffer.Init(NumVerts, bSecond ? 2 : 1, true);
 	LOD->StaticVertexBuffers.ColorVertexBuffer.Init(NumVerts, true);
 	for (int32 I = 0; I < NumVerts; ++I)
 	{
 		LOD->StaticVertexBuffers.PositionVertexBuffer.VertexPosition(I) = Positions[I];
 		LOD->StaticVertexBuffers.StaticMeshVertexBuffer.SetVertexTangents(I, TangentsX[I], TangentsY[I], Normals[I]);
 		LOD->StaticVertexBuffers.StaticMeshVertexBuffer.SetVertexUV(I, 0, UVs[I]);
+		if (bSecond) LOD->StaticVertexBuffers.StaticMeshVertexBuffer.SetVertexUV(I, 1, SecondUVs[I]);
 		LOD->StaticVertexBuffers.ColorVertexBuffer.VertexColor(I) = Colors[I];
 	}
 	LOD->SkinWeightVertexBuffer.SetMaxBoneInfluences(4);
@@ -872,6 +876,7 @@ UAshClip* UAshAssetSubsystem::Clip(const std::string& SkeletonModel, const char*
 	}
 	const FVector2f Info(std::sqrt(Drift[0] * Drift[0] + Drift[1] * Drift[1]) / (T1 - T0) * kActorScale, THit >= 0.f ? THit - T0 : -1.f);
 	ClipInfo.Add(Key, Info);
+	Out->Named = Group;
 	Out->Speed = Info.X;
 	Out->bGait = !Sub && (Group.StartsWith(TEXT("Walk")) || Group.StartsWith(TEXT("Run")) || Group.StartsWith(TEXT("Sneak")));
 	if (OutSpeed) *OutSpeed = Info.X;
@@ -1344,6 +1349,15 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 				C->ArmedRuns.Add(Assets->Clip(S, (std::string("RunForward") + Held).c_str()));
 				C->ArmedIdles.Add(Assets->Clip(S, (std::string("Idle") + Held).c_str()));
 			}
+		if (Look->type == BaseType::Npc)
+		{
+			for (const char* Group : {"HandToHand", "WeaponOneHand", "WeaponTwoHand", "WeaponTwoWide"})
+			{
+				C->Draws.Add(Assets->Clip(S, Group, true, "Equip Start|Equip Stop"));
+				C->Sheathes.Add(Assets->Clip(S, Group, true, "Unequip Start|Unequip Stop"));
+			}
+			for (const char* Way : {"Jump", "Jumphh", "Jump1h", "Jump2c", "Jump2w"}) C->Jumps.Add(Assets->Clip(S, Way, true));
+		}
 		C->IdleHandToHand = Assets->Clip(S, "Idlehh");
 		C->IdleTwoHand = Assets->Clip(S, "Idle2c");
 		C->bCreature = Who->type == BaseType::Creature;

@@ -470,6 +470,27 @@ private:
 			const UAshFirstPersonComponent* Mine = Me ? Me->FindComponentByClass<UAshFirstPersonComponent>() : nullptr;
 			return Yes(Mine ? Mine->Showing() : FString(TEXT("none")));
 		}
+		if (Head == TEXT("leaps") || Head == TEXT("drawn") || Head == TEXT("put-away") || Head == TEXT("does"))  // of somebody: leaps made, weapons drawn and put away, the clip that the fight plays
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshCombatComponent* B = R ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+			if (!B) return No(TEXT("no ") + Rest + TEXT(" here"));
+			if (Head == TEXT("does")) { const UAshClip* K = Cast<UAshClip>(B->Moving()); return Yes(K ? K->Named : FString(TEXT("nothing"))); }
+			return N(Head == TEXT("leaps") ? B->Leaps : Head == TEXT("drawn") ? B->Drawn : B->PutAway);
+		}
+		if (Head == TEXT("strike-with"))  // <weapon> <id, no blanks>: what a blow of 50 with it takes from them
+		{
+			FString Arm, Whom;
+			if (!Rest.Split(TEXT(" "), &Arm, &Whom, ESearchCase::IgnoreCase, ESearchDir::FromEnd)) return No(TEXT("<weapon> <id>"));
+			const UAshReferenceComponent* R = Ref(Whom);
+			UAshCombatComponent* B = R ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+			const ash::esm::BaseObject* W = Db() ? Db()->findItem(TCHAR_TO_UTF8(*Arm)) : nullptr;
+			if (!B || !W) return No(B ? TEXT("no such weapon") : TEXT("nobody here"));
+			const float Was = B->Health();
+			Cb->DeliverHit(Pawn(), R->GetOwner(), 50.f, 0.f, false, W, nullptr, false);
+			return N(Was - B->Health());
+		}
+		if (Head == TEXT("layered")) { const UAshAssetSubsystem* A = UAshAssetSubsystem::Get(World()); return N(A ? A->Layered : 0); }  // surfaces built with more than a base picture
 		if (Head == TEXT("lies-as"))  // which way of dying a body shows, 1 to 5
 		{
 			const UAshReferenceComponent* R = Ref(Rest);

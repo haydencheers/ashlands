@@ -405,6 +405,19 @@ void UAshCombatComponent::StartCombat(AActor* Who, bool bOrdered)
 		if (UAshPoseComponent* Pose = Cast<UAshPoseComponent>(Mesh)) Pose->Gait = Cast<UAshClip>(MoveClip());
 		UE_LOG(LogAshCombat, Display, TEXT("%s runs at %.0f cm/s"), *GetOwner()->GetActorNameOrLabel(), Pace);
 		State = EState::Chase;
+		// They draw first (or raise their fists), which takes as long as the movement.
+		const int32 Held = bAfloat || bCreature ? -1 : Grip();
+		if (SheatheFor <= 0.f && Draws.IsValidIndex(Held) && Draws[Held])
+		{
+			State = EState::Draw;
+			Timer = FMath::Min(AshAnim::Length(Draws[Held]), 1.2f);
+			Playing = nullptr;
+			Play(Draws[Held], false);
+			if (WeaponMesh) WeaponMesh->SetVisibility(false);
+			++Drawn;
+		}
+		else if (WeaponMesh) WeaponMesh->SetVisibility(true);
+		SheatheFor = 0.f;
 		const AActor* Owner = GetOwner();
 		if (const TOptional<float> G = GroundBelow(Owner->GetActorLocation()); G && !bAfloat) { FootOffset = float(Owner->GetActorLocation().Z) - *G; bFootMeasured = true; }
 		// Whoever follows them by their AI package (a crew, a bodyguard) takes their side.
@@ -471,6 +484,23 @@ void UAshCombatComponent::StopCombat()
 	SearchFor = -1.f;
 	SidleFor = 0.f;
 	FledFor = 0.f;
+	const int32 Held = bAfloat || bCreature ? -1 : Grip();
+	if (Sheathes.IsValidIndex(Held) && Sheathes[Held])
+	{
+		SheatheFor = FMath::Min(AshAnim::Length(Sheathes[Held]), 1.2f);
+		Play(Sheathes[Held], false);
+		SetComponentTickInterval(0.f);
+		++PutAway;
+		return;
+	}
+	EndSheathe();
+}
+
+void UAshCombatComponent::EndSheathe()
+{
+	SheatheFor = 0.f;
+	Playing = nullptr;
+	if (WeaponMesh && Sheathes.Num()) { WeaponMesh->DestroyComponent(); WeaponMesh = nullptr; }
 	SetWanderActive(true);
 	SetComponentTickInterval(0.25f);
 }
@@ -541,6 +571,8 @@ void UAshCombatComponent::Kill(AActor* By)
 
 void UAshCombatComponent::Die()
 {
+	if (LeapFor > 0.f) { LeapFor = 0.f; GetOwner()->SetActorLocation(LeapTo); }  // nobody lies in the air
+	SheatheFor = 0.f;
 	bDead = true;
 	State = EState::Dead;
 	Fought = Target;  // their script may ask whom they fought when they fell
@@ -786,6 +818,11 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 
 	if (State == EState::Peace)
 	{
+		if (SheatheFor > 0.f)
+		{
+			if ((SheatheFor -= DeltaTime) <= 0.f) EndSheathe();
+			else if (WeaponMesh && SheatheFor < 0.45f * AshAnim::Length(Playing)) WeaponMesh->SetVisibility(false);
+		}
 		// Hostile creatures and NPCs (AIDT Fight high enough, I) go for the player on sight.
 		APawn* P = PlayerPawn(GetWorld());
 		if (!P || !CS || CS->IsPlayerDead()) return;
@@ -796,6 +833,8 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		return;
 	}
 
+	if (WeaponMesh && !WeaponMesh->IsVisible() && (State != EState::Draw || Timer < 0.55f * AshAnim::Length(Playing))) WeaponMesh->SetVisibility(true);  // in the hand by now
+	if (Leap(DeltaTime)) return;
 	AActor* T = Target.Get();
 	const bool bTargetGone = !T || (CS && T == PlayerPawn(GetWorld()) && CS->IsPlayerDead())
 		|| (T->FindComponentByClass<UAshCombatComponent>() && T->FindComponentByClass<UAshCombatComponent>()->IsDead());
@@ -814,6 +853,10 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 
 	switch (State)
 	{
+		case EState::Draw:
+			Face(T->GetActorLocation(), DeltaTime);
+			if ((Timer -= DeltaTime) <= 0.f) { State = EState::Chase; Playing = nullptr; }
+			return;
 		case EState::Stagger:
 			// Out of fatigue: knocked out, down until some comes back.
 			if (bOut && Stats.IsValid() && Stats->fatigue < 0.1f * Stats->maxFatigue)
@@ -1201,6 +1244,7 @@ bool UAshCombatComponent::ApproachNow(const AActor* T, float DeltaTime, const FV
 	float Ground = float(Loc.Z) - FootOffset;
 	// The height lags behind on stairs: judge steps from the floor itself.
 	if (const TOptional<float> Here = GroundBelow(Loc); Here && FMath::Abs(*Here - Ground) < 60.f) Ground = *Here;
+	if (LedgeAhead(Dir, Ground) && TryLeap(Dir, Ground)) return true;
 	// A shut door in the way is opened.
 	FHitResult Way;
 	const FVector Chest(Loc.X, Loc.Y, Ground + 60.f);

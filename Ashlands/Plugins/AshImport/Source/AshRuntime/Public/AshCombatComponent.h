@@ -111,6 +111,16 @@ public:
 	// Backwards, left and right, by what is held (four grips of three).
 	UPROPERTY() TArray<TObjectPtr<UObject>> Sidles;
 	UPROPERTY() TObjectPtr<class UAshClip> TorchClip;
+	// Drawing and putting away, by the four grips; jumping: at peace, then by the grips.
+	UPROPERTY() TArray<TObjectPtr<UObject>> Draws;
+	UPROPERTY() TArray<TObjectPtr<UObject>> Sheathes;
+	UPROPERTY() TArray<TObjectPtr<UObject>> Jumps;
+	// AshLeap.cpp. Ground: the height of the floor they stand on. TryLeap begins one, Leap goes on with it (false: none).
+	bool LedgeAhead(const FVector& Dir, float Ground) const;
+	bool TryLeap(const FVector& Dir, float Ground);
+	bool Leap(float DeltaTime);
+	int32 Leaps = 0, Drawn = 0, PutAway = 0;  // (tests)
+	const UObject* Moving() const { return Playing; }
 	// The player is the one attacking them (call before they react).
 	void MarkStruckByPlayer() { if (!IsFighting()) bStruckFirst = true; }
 	bool AttackedPlayerFirst() const { return bBegan; }
@@ -152,7 +162,7 @@ public:
 private:
 	bool bOut = false;
 	bool bLaden = false;
-	enum class EState : uint8 { Peace, Chase, Windup, Recover, Stagger, Flee, Dead };
+	enum class EState : uint8 { Peace, Draw, Chase, Windup, Recover, Stagger, Flee, Dead };
 	void BuildStats();
 	bool RespawnDue() const;
 	void ForgetDeath(class UAshReferenceState& RS);
@@ -197,6 +207,10 @@ private:
 	int32 Forgiven = 0;  // blows of the player's that a companion has let pass in this fight
 	double KnownTime = 0.0, CalmUntil = 0.0, StoodSince = 0.0, NextBack = 0.0;
 	FVector KnownAt = FVector::ZeroVector, SearchAt = FVector::ZeroVector, StoodAt = FVector::ZeroVector;
+	FVector LeapFrom = FVector::ZeroVector, LeapTo = FVector::ZeroVector;
+	float LeapAt = 0.f, LeapFor = 0.f, SheatheFor = 0.f;
+	double NextLeap = 0.0;
+	void EndSheathe();
 	float LookTick = 0.f, SearchFor = -1.f, LookRound = 0.f, SidleFor = 0.f;
 	bool bHitStanding = false;                         // struck while they could not get at anyone
 	FVector SidleWay = FVector::ZeroVector;            // forward, right: of the one who sidles

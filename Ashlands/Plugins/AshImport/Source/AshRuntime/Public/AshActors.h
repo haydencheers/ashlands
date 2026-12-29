@@ -22,6 +22,7 @@ class ASHRUNTIME_API UAshClip : public UObject
 	GENERATED_BODY()
 public:
 	struct FNotify { float Time = 0.f; uint8 Kind = 0; float Volume = 1.f, Pitch = 1.f; };
+	FString Named;         // its group in the data
 	float Length = 0.f;
 	int32 Frames = 0, Bones = 0;
 	TArray<FTransform> Keys;  // (Frames + 1) x Bones, bone space

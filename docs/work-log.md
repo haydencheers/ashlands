@@ -758,3 +758,11 @@ The first entries were written the same morning, some hours after the work, from
 - **New:** a werewolf is seen from behind as the beast, and has its own arms before the eyes, with the movements the data gives them (`wolf\skin.1st.nif`). Two cases. **Not seen yet by a person.**
 - **Once:** a test game ended without a word in the middle of a case and left no record; the same case ran three times after without fault. Not explained.
 - **Old plans** (features, completion, plan-to-finish) are marked as history; remaining.md is the one list.
+
+### The last of the original's own: drawing, leaping, werewolves met, pictures over pictures (B-100, B-056, B-058)
+- **What:** people draw before a fight and put away after it (until now the blade stayed in the hand for good); they leap ledges, gaps and drops; before a werewolf the weak run; only being seen to change makes one known, with 1000 on one's head; silver bites the beast twice; dark, glowing and mirroring
+  pictures of the original's models are drawn. Rules: spec/rules.md 18, spec/nif.md 15. Three new masters `M_AshLayer*`, the three `M_AshMove*` written anew.
+- **Decided by:** the owner asked for what was left of the original. Mine: how far people leap, guards stand before the beast whatever their level, the numbers of the mirror.
+- **Sources:** movements, settings (`iWereWolf...`) and models of the three masters; the count of pictures by our own `nifsurvey layers`.
+- **Found:** before this everybody attacked a werewolf and merely being seen as one made it known. The audit's lights in models, switching parts, shine and detail pictures do not exist in the data.
+- **Checked:** seven new cases; 145 neighbouring cases after drawing and leaping; a draugr's eyes, a silver blade and a crystal in pictures. **Not checked:** nobody has watched people draw or leap; the banners with a dark picture; what the new masters cost (32 models use the mirror).

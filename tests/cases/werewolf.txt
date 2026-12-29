@@ -355,3 +355,49 @@ run Journal BM_WildHunt 100
 do Ash.UseItem sc_lycanthropycure
 wait journal BM_Lycanthropycure == 20 within 5
 expect global pcwerewolf == -1
+
+# Bloodmoon's settings: who is of level 20 or more goes for a werewolf (iWereWolfLevelToAttack), the others run from it. To be met as a beast
+# makes nobody known; to be seen changing does, and puts 1000 on one's head (iWereWolfBounty).
+case: the-weak-flee-the-beast
+tags: quick
+cell: Vivec, Arena Pit
+run Player->BecomeWerewolf
+pause 0.5
+expect global PCKnownWerewolf == 0
+expect bounty == 0
+run PlaceAtPC "fargoth" 1 400 0
+run PlaceAtPC "divayth fyr" 1 200 0
+wait here divayth fyr == 1 within 3
+wait fleeing fargoth == 1 within 4
+wait fighting divayth fyr == 1 within 4
+expect fleeing divayth fyr == 0
+expect global PCKnownWerewolf == 0
+expect bounty == 0
+
+case: seen-to-change-shape
+tags: quick
+cell: Vivec, Arena Pit
+run PlaceAtPC "fargoth" 1 250 0
+wait here fargoth == 1 within 3
+run @fargoth: SetAlarm 100
+pause 0.5
+run Player->BecomeWerewolf
+expect told known werewolf == 1
+expect global PCKnownWerewolf == 1
+expect bounty == 1000
+run Player->UndoWerewolf
+expect bounty == 1000
+
+# Silver does double harm to one (fWereWolfSilverWeaponDamageMult of Bloodmoon: 2).
+case: silver-bites-the-beast
+cell: Vivec, Arena Pit
+run PlaceAtPC "fargoth" 1 150 0
+wait here fargoth == 1 within 3
+run @fargoth: SetHealth 5000
+run @fargoth: BecomeWerewolf
+pause 2
+run @fargoth: SetHealth 5000
+let iron = strike-with iron longsword fargoth
+# (armour takes its share after the doubling, so a little more than twice comes through)
+expect strike-with silver longsword fargoth >= $iron * 2
+expect strike-with silver longsword fargoth < $iron * 2.3

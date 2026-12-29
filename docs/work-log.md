@@ -647,3 +647,4 @@ The first entries were written the same morning, some hours after the work, from
 - **Decided by:** the owner asked for each, and chose the later game's rule for magicka. Mine: the times of a spell, the length of the quiet, brown for places, and which 65 people one speaks with (read from the journal's own words).
 - **Sources:** the data (alarm radius, sounds, journal); the rule for magicka from general knowledge of the later game.
 - **Not checked:** nobody has seen or heard any of it.
+- **Checked:** the whole set: 589 passed, 1 failed (490 s, four games at once, on a quiet computer). The one walked for nine seconds to the end of a shrine, which takes longer at the old pace; with the time it needs it passes.

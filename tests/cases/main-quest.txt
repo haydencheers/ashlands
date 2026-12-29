@@ -744,7 +744,7 @@ go Ald Daedroth, Inner Shrine
 wait here sinnammu mirpal == 1 within 10
 # she walks the length of the shrine behind the player
 face active_dae_sheogorath_ad
-do Ash.Move 1 0 9
+do Ash.Move 1 0 19
 wait journal B2_AhemmusaSafe == 40 within 60
 wait speaker == sinnammu mirpal within 10
 run AddTopic "name you Nerevarine"

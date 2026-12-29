@@ -1253,7 +1253,11 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 		W->TurnRight = Assets->Clip(S, "TurnRight");
 		for (int32 I = 0; I < 8; ++I)
 		{
-			W->IdleVariants.Add(Assets->Clip(S, TCHAR_TO_UTF8(*FString::Printf(TEXT("Idle%d"), I + 2)), true));
+			UAshClip* Way = Assets->Clip(S, TCHAR_TO_UTF8(*FString::Printf(TEXT("Idle%d"), I + 2)), true);
+			// Women have two of their own in the data, of the ninety-seven.
+			if (Look->type == BaseType::Npc && Look->actor && (Look->actor->flags & ash::esm::kNpcFemale) && S == "base_anim.nif")
+				if (UAshClip* Hers = Assets->Clip("base_anim_female.nif", TCHAR_TO_UTF8(*FString::Printf(TEXT("Idle%d"), I + 2)), true); Hers && Way && Hers->Bones == Way->Bones) Way = Hers;
+			W->IdleVariants.Add(Way);
 			W->IdleChances.Add(Who->actor && Who->actor->wanders ? Who->actor->idleChances[I] : 0);
 		}
 		W->WanderDistance = Who->actor && Who->actor->wanders ? float(Who->actor->wanderDistance) * kActorScale : 0.f;
@@ -1292,6 +1296,7 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 		C->Hit = Assets->Clip(S, "Hit1", true);
 		C->Death = Assets->Clip(S, "Death1", true);
 		C->Knockdown = Assets->Clip(S, "Knockdown", true);
+		C->KnockOut = Assets->Clip(S, "KnockOut");
 		for (int32 I = 1; I <= 5; ++I)
 		{
 			if (UObject* H = Assets->Clip(S, TCHAR_TO_UTF8(*FString::Printf(TEXT("Hit%d"), I)), true)) C->Hits.Add(H);

@@ -116,3 +116,25 @@ run @reemukeeus: AddItem "ebony_boots" 1
 run @reemukeeus: AddItem "ebony_cuirass" 1
 expect outfit reemukeeus ~ ebony_cuirass
 hold shakes reemukeeus >= 0 for 0.2
+
+# A body lies after a load as it fell (B-094): five ways of dying, the one that was drawn is kept.
+case: bodies-lie-as-they-fell
+cell: Vivec, Arena Pit
+run PlaceAtPC "fargoth" 1 200 1
+run PlaceAtPC "arrille" 1 260 1
+run PlaceAtPC "tolvise othralen" 1 320 1
+wait here tolvise othralen == 1 within 3
+do Ash.Slay fargoth
+do Ash.Slay arrille
+do Ash.Slay tolvise othralen
+pause 3
+let a = lies-as fargoth
+let b = lies-as arrille
+let c = lies-as tolvise othralen
+expect lies-as fargoth > 0
+do Ash.Save fell
+do Ash.Load fell
+pause 1
+expect lies-as fargoth == $a
+expect lies-as arrille == $b
+expect lies-as tolvise othralen == $c

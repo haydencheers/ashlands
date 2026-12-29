@@ -303,7 +303,7 @@ void AAshPlayerCharacter::UpdateSwimming(FVector2D In, float InUp)
 	}
 	if (bSwimming)
 	{
-		M->MaxFlySpeed = SwimSpeed * (bRun ? 1.5f : 1.f);
+		M->MaxFlySpeed = SwimSpeed * SwimShare * (bRun ? 1.5f : 1.f);
 		M->BrakingDecelerationFlying = 600.f;
 		const FRotator View = GetControlRotation();
 		AddMovementInput(View.Vector(), In.X);
@@ -656,7 +656,8 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 	}
 	if (!Gale.IsZero() && M->IsMovingOnGround()) M->MaxWalkSpeed *= 1.f + 0.22f * float(FVector2D(M->GetCurrentAcceleration().GetSafeNormal2D()) | Gale);
 	M->MaxWalkSpeedCrouched = CrouchSpeed * Pace;
-	M->JumpZVelocity = 450.f * Leap * Magic.Jump;
+	SwimShare = Sprint;
+	M->JumpZVelocity = 450.f * Leap * Magic.Jump * (1.f - 0.3f * FMath::Clamp(Burden, 0.f, 1.f));  // a heavy pack keeps one on the ground
 	M->GravityScale = Magic.bSlowFall && M->Velocity.Z < 0.f ? 0.15f : 1.f;
 	UpdateSounds(DeltaTime);
 	const FRotator Yaw(0.f, GetControlRotation().Yaw, 0.f);

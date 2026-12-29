@@ -86,3 +86,20 @@ wait distance arrille < 350 within 90
 do Ash.Goto -18923 101376 200
 wait afloat arrille == 0 within 90
 wait distance arrille < 350 within 90
+
+# Swimming speed follows Speed and Athletics, and a heavy pack keeps one on the ground (B-087).
+case: skill-makes-the-swimmer
+cell: Seyda Neen, Fargoth's House
+let light = leap
+run Player->AddItem "iron_cuirass" 5
+pause 1
+expect leap < $light - 20
+run Player->RemoveItem "iron_cuirass" 5
+go outdoors by -14336 -76800 100
+do Ash.Goto -18923 104000 -60
+pause 1.5
+let slow = swim-top
+run Player->SetAthletics 100
+run Player->SetSpeed 100
+pause 0.5
+expect swim-top > $slow * 1.4

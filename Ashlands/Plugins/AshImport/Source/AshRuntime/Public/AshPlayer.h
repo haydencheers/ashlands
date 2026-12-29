@@ -142,6 +142,7 @@ private:
 	float WaterLevel = 0.f;
 	FVector2D Gale = FVector2D::ZeroVector;  // which way a storm pushes, and how hard
 	float StormIn = 0.f;
+	float SwimShare = 1.f;  // of the swimming speed, by Speed and Athletics (B-087)
 	FVector2D ScriptedAxes = FVector2D::ZeroVector;
 	float ScriptedTime = 0.f;
 };

@@ -101,6 +101,7 @@ void UAshCombatComponent::BeginPlay()
 			State = EState::Dead;
 			SetWanderActive(false);
 			if (const FTransform* Lies = RS->Posed.Find(Ref->Key())) Owner->SetActorTransform(*Lies);  // where they fell
+			for (int32 I = 0; I < Deaths.Num(); ++I) if (RS->Flags.Contains(FellFlag(I))) Death = Deaths[I];  // and as they fell (B-094)
 			if (Mesh && Death) { AshAnim::Play(Mesh, Death, false); AshAnim::SeekEnd(Mesh, Death); }
 			if (UCapsuleComponent* Cap = Owner->FindComponentByClass<UCapsuleComponent>()) Cap->SetCollisionResponseToAllChannels(ECR_Ignore);  // walked over, but still found by activation (bounds)
 		}
@@ -114,8 +115,11 @@ bool UAshCombatComponent::RespawnDue() const
 	return Ref && GetWorld() && AshRefill::Due(GetWorld()->GetGameInstance(), Ref->Key()) == AshRefill::EDue::Returns;
 }
 
+FString UAshCombatComponent::FellFlag(int32 How) const { return FString::Printf(TEXT("fell|%s|%d"), Ref ? *Ref->Key() : TEXT(""), How); }
+
 void UAshCombatComponent::ForgetDeath(UAshReferenceState& RS)
 {
+	for (int32 I = 0; I < Deaths.Num(); ++I) RS.Flags.Remove(FellFlag(I));
 	RS.Dead.Remove(Ref->Key());
 	RS.Health.Remove(Ref->Key());
 	RS.DiedAt.Remove(Ref->Key());
@@ -542,7 +546,16 @@ void UAshCombatComponent::Die()
 	Target.Reset();
 	SetWanderActive(false);
 	Playing = nullptr;
-	if (Deaths.Num()) Death = Deaths[FMath::RandHelper(Deaths.Num())];
+	if (Deaths.Num())
+	{
+		const int32 How = FMath::RandHelper(Deaths.Num());
+		Death = Deaths[How];
+		if (UAshReferenceState* RS = Ref ? UAshReferenceState::Get(this) : nullptr)
+		{
+			for (int32 I = 0; I < Deaths.Num(); ++I) RS->Flags.Remove(FellFlag(I));
+			RS->Flags.Add(FellFlag(How));
+		}
+	}
 	Play(Death ? Death.Get() : (Knockdown ? Knockdown.Get() : nullptr), false);
 	AActor* Owner = GetOwner();
 	if (bFlies)
@@ -802,7 +815,12 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	{
 		case EState::Stagger:
 			// Out of fatigue: knocked out, down until some comes back.
-			if (bOut && Stats.IsValid() && Stats->fatigue < 0.1f * Stats->maxFatigue) { Timer = FMath::Min(Timer, 0.4f); return; }
+			if (bOut && Stats.IsValid() && Stats->fatigue < 0.1f * Stats->maxFatigue)
+			{
+				Timer = FMath::Max(FMath::Min(Timer, Timer - DeltaTime), 0.4f);
+				if (Timer <= 0.4f && KnockOut) Play(KnockOut, true);  // breathing, once they have fallen
+				return;
+			}
 			if ((Timer -= DeltaTime) <= 0.f) { bOut = false; State = EState::Chase; Playing = nullptr; }
 			return;
 		case EState::Windup:

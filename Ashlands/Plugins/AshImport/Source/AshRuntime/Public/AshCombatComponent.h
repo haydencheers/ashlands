@@ -30,6 +30,7 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UObject> Hit;
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UObject> Death;
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TObjectPtr<UObject> Knockdown;
+	UPROPERTY() TObjectPtr<UObject> KnockOut;  // lying there without their wits
 	// Every hit and death clip the skeleton has; one is taken at random.
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<TObjectPtr<UObject>> Hits;
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") TArray<TObjectPtr<UObject>> Deaths;
@@ -152,6 +153,7 @@ private:
 	void BuildStats();
 	bool RespawnDue() const;
 	void ForgetDeath(class UAshReferenceState& RS);
+	FString FellFlag(int32 How) const;
 	void TryReturn();
 	FTransform Placed;  // where the cell put them, for those who come back
 	void Play(UObject* Anim, bool bLoop);

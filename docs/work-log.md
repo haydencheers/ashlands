@@ -718,3 +718,7 @@ The first entries were written the same morning, some hours after the work, from
 - **What:** everyone puts on the best of what they have for each place, armour by rating and wear, clothes by price, nothing broken, nothing their feet or head do not fit; they change at once when given or robbed of something (`AshOutfit`).
   Guards show the helmets, pauldrons and shields that their records leave to chance. In fights the same pieces protect them.
 - **Decided by:** the plan; by price and rating as the original is known to do. **Checked:** two new cases, looting, bodies, those for hire. **Not checked:** by eye; the cost of many different outfits in memory.
+
+### Swimmers, leaps, bodies, the unconscious (B-087, B-094, a part of B-100)
+- **What:** swimming speed follows Speed and Athletics; a full pack takes 30 % off a leap; a body lies after a load in the pose it fell into; the unconscious lie and breathe; women stand in the two ways the data gives them alone.
+- **Decided by:** the list. Mine: the 30 %. **Sources:** the data's animation files: of 97 movements women have two of their own; only beast races have one for storms. **Checked:** two new cases and those near by. **Not checked:** by eye.

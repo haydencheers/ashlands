@@ -64,6 +64,8 @@
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/UserInterfaceSettings.h"
 #include "Sound/SoundClass.h"
 #include "GameFramework/Pawn.h"
@@ -457,6 +459,14 @@ private:
 			if (Head == TEXT("own-facing")) return N(Body ? Body->Facing() : 0.f);
 			return Yes(Body && Me && Me->SeenFromBehind() ? Body->Doing : FString(TEXT("nothing")));
 		}
+		if (Head == TEXT("lies-as"))  // which way of dying a body shows, 1 to 5
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshCombatComponent* Body = R ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+			return Body && Body->IsDead() ? N(Body->Deaths.IndexOfByKey(Body->Death) + 1) : No(Rest + TEXT(" is not dead"));
+		}
+		if (Head == TEXT("swim-top")) { const ACharacter* Me = Cast<ACharacter>(Pawn()); return N(Me ? Me->GetCharacterMovement()->MaxFlySpeed : 0.f); }
+		if (Head == TEXT("leap")) { const ACharacter* Me = Cast<ACharacter>(Pawn()); return N(Me ? Me->GetCharacterMovement()->JumpZVelocity : 0.f); }
 		if (Head == TEXT("outfit"))  // what somebody has put on
 		{
 			UAshReferenceComponent* R = Ref(Rest);

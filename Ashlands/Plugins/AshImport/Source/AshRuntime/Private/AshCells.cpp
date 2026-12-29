@@ -14,6 +14,7 @@
 #include "AshAmbience.h"
 #include "AshDoors.h"
 #include "AshReference.h"
+#include "AshRefill.h"
 #include "AshScripts.h"
 #include "AshSound.h"
 #include "AshUnits.h"
@@ -92,13 +93,16 @@ constexpr float kCellsGreyGain = 18.f;
 FAshCellBuilder::FStats GCellStats;
 bool GPlacingExtras = false;
 
-// What a placed levelled list holds: rolled for the player's level the first time, then remembered (null: nothing).
+// What a placed levelled list holds: rolled for the player's level the first time, then remembered (null: nothing). A list of creatures is
+// rolled anew some days after what it held has died (AshRefill).
 const ash::esm::BaseObject* CellsRolled(const UWorld* World, const ash::esm::WorldDatabase& Db, const FString& CellName, int32 RefNum,
 	const ash::esm::BaseObject& List)
 {
 	UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
 	UAshReferenceState* State = GI ? GI->GetSubsystem<UAshReferenceState>() : nullptr;
 	if (!State) return nullptr;
+	const bool bCreature = List.type == ash::esm::BaseType::LeveledCreature;
+	if (bCreature) AshRefill::SettleList(GI, CellName, RefNum);
 	const FString Key = FString::Printf(TEXT("%s#%d"), *CellName, RefNum);
 	const FString* Had = State->Rolls.Find(Key);
 	if (!Had)
@@ -107,6 +111,7 @@ const ash::esm::BaseObject* CellsRolled(const UWorld* World, const ash::esm::Wor
 		ash::items::Rng Rng(uint64(FPlatformTime::Cycles64()) ^ uint64(GetTypeHash(Key)));
 		const std::string Pick = ash::items::pickLeveled(Db, List, Ch ? Ch->Pc().level : 1, Rng);
 		Had = &State->Rolls.Add(Key, FString(UTF8_TO_TCHAR(Pick.c_str())));
+		if (bCreature && Pick.empty()) AshRefill::NoteEmpty(GI, CellName, RefNum);
 	}
 	return Had->IsEmpty() ? nullptr : Db.findBase(TCHAR_TO_UTF8(**Had));
 }
@@ -118,6 +123,17 @@ bool CellsGone(const UWorld* World, const FString& CellName, const ash::esm::Cel
 	if (!S || (S->Deleted.IsEmpty() && S->Moved.IsEmpty())) return false;
 	const FString Key = FString::Printf(TEXT("%s#%d#%s"), *CellName, int32(Ref.refNum), UTF8_TO_TCHAR(ash::esm::toLowerAscii(Ref.baseId).c_str()));
 	return S->Deleted.Contains(Key) || (!GPlacingExtras && S->Moved.Contains(Key));
+}
+
+// A body whose time is up goes before it is built (AshRefill).
+bool CellsCleared(const UWorld* World, const FString& CellName, const ash::esm::CellRef& Ref)
+{
+	UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	if (!GI) return false;
+	const FString Key = FString::Printf(TEXT("%s#%d#%s"), *CellName, int32(Ref.refNum), *FName(UTF8_TO_TCHAR(ash::esm::toLowerAscii(Ref.baseId).c_str())).ToString());
+	if (AshRefill::Due(GI, Key) != AshRefill::EDue::Goes) return false;
+	AshRefill::Clear(GI, Key);
+	return true;
 }
 
 // The importer's level-relative interior map path (SafePath of the cell name), still used by door travel until
@@ -358,9 +374,10 @@ void FAshCellBuilder::PlaceExtras(UWorld* World, const FString& CellName, TArray
 {
 	const UAshReferenceState* S = World && World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<UAshReferenceState>() : nullptr;
 	if (!S || !Records()) return;
+	AshRefill::SettleMoved(World->GetGameInstance(), CellName);
 	TGuardValue<bool> Guard(GPlacingExtras, true);
 	for (const auto& [Key, P] : S->Moved)
-		if (P.Cell.Equals(CellName, ESearchCase::IgnoreCase)) PlaceRefs(World, CellsOne(P), P.Origin, Out);
+		if (!(AshRefill::IsSummoned(Key) && S->Dead.Contains(Key)) && P.Cell.Equals(CellName, ESearchCase::IgnoreCase)) PlaceRefs(World, CellsOne(P), P.Origin, Out);
 }
 
 void FAshCellBuilder::Spawn(UWorld* World, const FString& Key, const FAshPlacement& P)
@@ -380,6 +397,26 @@ void FAshCellBuilder::Spawn(UWorld* World, const FString& Key, const FAshPlaceme
 	TGuardValue<bool> Guard(GPlacingExtras, true);
 	PlaceRefs(World, CellsOne(P), P.Origin, Out);
 	if (Streamer) Streamer->Adopt(FIntPoint(FCString::Atoi(*X), FCString::Atoi(*Y)), Out);
+}
+
+void FAshCellBuilder::BuildAgain(UWorld* World, const FString& CellName, int32 RefNum)
+{
+	const ash::esm::WorldDatabase* Db = Records();
+	if (!World || !Db) return;
+	FString X, Y;
+	const bool bOutdoors = IsExteriorUrl(World) && CellName.Split(TEXT(","), &X, &Y) && X.IsNumeric() && Y.IsNumeric();
+	const FIntPoint Grid(FCString::Atoi(*X), FCString::Atoi(*Y));
+	const ash::esm::MergedCell* Cell = bOutdoors ? Db->findExterior(Grid.X, Grid.Y) : Db->findInterior(TCHAR_TO_UTF8(*CellName));
+	if (!Cell) return;
+	TActorIterator<AAshWorldStreamer> Streamer(World);
+	if (bOutdoors ? !Streamer || !Streamer->Adopt(Grid, {}) : !InteriorName(World).Equals(CellName, ESearchCase::IgnoreCase)) return;  // built later
+	ash::esm::MergedCell One;
+	One.header = Cell->header;
+	for (const ash::esm::PlacedRef& P : Cell->refs)
+		if (int32(P.ref.refNum) == RefNum) One.refs.push_back(P);
+	TArray<TWeakObjectPtr<AActor>> Out;
+	PlaceRefs(World, One, CellName, Out);
+	if (bOutdoors) Streamer->Adopt(Grid, Out);
 }
 
 void FAshCellBuilder::OpenMap(const UObject* Context, const FString& Map)
@@ -422,6 +459,7 @@ bool FAshCellBuilder::ArrivalInto(const FString& Cell, FTransform& Out)
 
 void FAshCellBuilder::BuildFromUrl(UWorld* World)
 {
+	if (UGameInstance* GI = World ? World->GetGameInstance() : nullptr; GI && GI->GetSubsystem<UAshReferenceState>()) AshRefill::Sweep(GI);
 	if (IsExteriorUrl(World)) { BuildExteriorWorld(World); return; }
 	const FString Wanted = UrlCell(World);
 	const ash::esm::WorldDatabase* Db = Records();
@@ -633,9 +671,17 @@ bool FAshCellBuilder::PlaceSome(UWorld* World, const ash::esm::MergedCell& Cell,
 		if (Base->type == BaseType::Light && Base->light && !(Base->light->flags & kCellsLightNegative))
 		{
 			const auto& LD = *Base->light;
-			APointLight* Light = Cast<APointLight>(SpawnAt(World, APointLight::StaticClass(), FTransform(T.GetLocation())));
-			UPointLightComponent* C = Cast<UPointLightComponent>(Light->GetLightComponent());
+			// It hangs where the flame is, about the same point as the lamp itself, so that whatever moves the one moves the other alike.
+			AActor* Light = SpawnAt(World, AActor::StaticClass(), FTransform::Identity);
+			USceneComponent* Foot = NewObject<USceneComponent>(Light, TEXT("Root"));
+			Foot->SetMobility(EComponentMobility::Movable);
+			Light->SetRootComponent(Foot);
+			Foot->RegisterComponent();
+			Light->SetActorTransform(T);
+			UPointLightComponent* C = NewObject<UPointLightComponent>(Light, TEXT("Light"));
 			C->SetMobility(EComponentMobility::Movable);
+			C->SetupAttachment(Foot);
+			if (!Base->model.empty()) C->SetRelativeLocation(Assets->StaticMesh(Base->model).LightAt);
 			C->SetLightColor(FColor(LD.r, LD.g, LD.b));
 			// Outdoors the lanterns reach a little further than the originals (I); twice as far was too much (D119).
 			const bool bOpenAir = IsExteriorUrl(World);
@@ -647,6 +693,8 @@ bool FAshCellBuilder::PlaceSome(UWorld* World, const ash::esm::MergedCell& Cell,
 			C->SetVisibility(!(LD.flags & kCellsLightOffByDefault));
 			CellsFlicker(C, LD.flags, kCellsLightBrightness * (bOpenAir ? 2.f : 1.f), bOpenAir);
 			if (!Base->sound.empty() && !(LD.flags & kCellsLightOffByDefault)) AddLoopSound(Light, Db, Base->sound);
+			Light->AddInstanceComponent(C);
+			C->RegisterComponent();
 			AddReference(Light, Ref, *Base, CellName);
 			Out.Add(Light);
 			++GCellStats.Lights;
@@ -667,6 +715,7 @@ bool FAshCellBuilder::PlaceSome(UWorld* World, const ash::esm::MergedCell& Cell,
 			Ref.baseId = Base->id;
 		}
 		if (CellsGone(World, CellName, Ref)) continue;
+		if (!GPlacingExtras && CellsCleared(World, CellName, Ref)) continue;
 		if (AActor* A = AshSpawnActor(World, Ref, *Base, Cell.header, CellName))
 		{
 			Out.Add(A);

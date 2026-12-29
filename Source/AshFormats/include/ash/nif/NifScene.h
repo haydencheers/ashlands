@@ -86,6 +86,10 @@ struct ExtractOptions {
 // Walks the scene from the file's roots and returns every NiTriShape as a mesh part.
 ASH_API std::vector<MeshPart> extractMeshes(const NifFile& nif, const ExtractOptions& opts = {});
 
+// Where a lamp's light comes from, in the space extractMeshes gives with the same options (spec/world.md §3): the node AttachLight, else
+// the middle of its flames. False when it has neither: the light is then at the object's own point.
+ASH_API bool lightPoint(const NifFile& nif, const ExtractOptions& opts, Vec3& out);
+
 // How a model wants to collide (spec/nif.md §10.1). A RootCollisionNode anywhere means "this is my collision", so an empty
 // one means none (e.g. meshes\f\flora_bush_01.nif, O). A NiStringExtraData starting "NC" (NCO, seen on grass) means
 // no collision at all (I: public modding knowledge; the observed cases are small plants).

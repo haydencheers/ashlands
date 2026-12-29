@@ -1,0 +1,83 @@
+# What is heard, and from how far (spec/world.md §2 and §3). These runs have no sound: what the game means to play is asked for.
+
+# SOUN DATA times fAudioMinDistanceMult (20) and fAudioMaxDistanceMult (50), in units of 1.32 cm. LockedDoor has no range of its own:
+# the settings' 5 and 40. Water Layer has 1 and 15. A voice has 10 and 60.
+case: sounds-carry-as-far-as-recorded
+tags: quick
+cell: Seyda Neen, Fargoth's House
+expect sound-full LockedDoor == 132
+expect sound-silent LockedDoor == 2640
+expect sound-full Water Layer == 26
+expect sound-silent Water Layer == 990
+expect sound-full Vo\a\m\Atk_AM001.mp3 == 264
+expect sound-silent Vo\a\m\Atk_AM001.mp3 == 3960
+expect water-near == 0
+
+# Morrowind.ini, NearWaterRadius 1000 and NearWaterOutdoorTolerance 1024: on the shore, far inland, high above, and under the surface.
+case: water-is-heard-near-and-under-it
+tags: quick
+cell: outdoors
+wait box == 1 within 20
+answer 0
+place -11626 -79156 60
+wait water-near > 0.3 within 5
+expect ears-under == 0
+place -11626 -79156 -220
+wait ears-under == 1 within 5
+place -11626 -79156 1500
+wait ears-under == 0 within 2
+wait water-near == 0 within 2
+place -14253 -55218 1300
+wait water-near == 0 within 5
+
+# The pieces in Music/Special, by the original's names. The title has its own until a game begins.
+case: the-title-has-its-music
+tags: quick
+cell: Seyda Neen, Fargoth's House
+wait music ~ Explore/ within 10
+do Ash.Title
+wait music == Special/Morrowind Title within 5
+do Ash.TitlePick 0
+wait music ~ Explore/ within 60
+
+case: death-has-its-music
+tags: quick
+cell: Vivec, Arena Pit
+run PlaceAtPC "imperial guard" 1 200 0
+wait here imperial guard == 1 within 5
+run @imperial guard: StartCombat Player
+wait music ~ Battle/ within 10
+do Ash.Hurt player 49
+wait player-dead == 1 within 60
+wait music == Special/MW_Death within 5
+wait box == 1 within 15
+answer 0
+travelled
+wait music !~ Special/ within 10
+
+case: a-new-level-has-its-music
+tags: quick
+cell: Vivec, Arena Pit
+do Ash.Skill 5 7
+expect can-level == 1
+run PlaceAtPC active_de_bedroll 1 100 0
+wait here active_de_bedroll == 1 within 3
+face active_de_bedroll
+press E
+wait service == 1 within 3
+do Ash.Count 1
+wait box == 1 within 10
+wait music == Special/MW_Triumph within 3
+answer 0
+wait box == 1 within 5
+answer 0
+wait box == 1 within 5
+answer 0
+wait level == 2 within 5
+
+# Light_Com_Candle_07 marks where its light is (AttachLight, 9 units over its own point): 11.9 cm.
+case: light-comes-from-the-flame
+tags: quick
+cell: Seyda Neen, Fargoth's House
+expect light-above #119734 > 11
+expect light-above #119734 < 13

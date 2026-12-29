@@ -148,7 +148,8 @@ int32 UAshMaterialsCommandlet::Main(const FString& Params)
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshSmoke"), AshMaterials::EKind::Smoke},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshMapOver"), AshMaterials::EKind::MapOver},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshDistantLand"), AshMaterials::EKind::DistantLand},
-				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshPrecipitation"), AshMaterials::EKind::Precipitation}})
+				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshPrecipitation"), AshMaterials::EKind::Precipitation},
+				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshSky"), AshMaterials::EKind::Sky}})
 		{
 			const FString PackageName = FString(TEXT("/Game/Ashlands/Materials/")) + Name;
 			UPackage* Package = CreatePackage(*PackageName);

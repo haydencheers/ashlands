@@ -3,7 +3,18 @@
 #include "Components/AudioComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "AshAssets.h"
+#include "AshCells.h"
+#include "AshPlayer.h"
+#include "AshScripts.h"
 #include "AshSound.h"
+#include "AshUnits.h"
+#include "Engine/GameInstance.h"
+#include "Kismet/GameplayStatics.h"
+
+#include "ash/audio/Reach.h"
+#include "ash/esm/Ground.h"
+#include "ash/esm/WorldDatabase.h"
 #include "UObject/UObjectIterator.h"
 
 namespace
@@ -22,18 +33,11 @@ UAudioComponent* AshAddLoopSound(AActor* Owner, USoundBase* Wave, float Volume, 
 	C->bAutoActivate = false;
 	C->bAutoDestroy = false;
 	C->bOverrideAttenuation = true;
-	FSoundAttenuationSettings& Att = C->AttenuationOverrides;
-	Att.bAttenuate = true;
-	Att.bSpatialize = true;
-	Att.AttenuationShape = EAttenuationShape::Sphere;
-	// Falls off quickly, then trails to silence: a dock is heard at the dock, not across the village (remaster, I).
-	Att.DistanceAlgorithm = EAttenuationDistanceModel::NaturalSound;
-	Att.dBAttenuationAtMax = -36.f;
-	// The importer's guess (I): full volume within min x 50 cm, silent at max x 100 cm, clamped to 5-50 m.
-	const float Inner = MaxRange > 0 ? MinRange * 50.f : 200.f;
-	const float Outer = MaxRange > 0 ? FMath::Clamp(MaxRange * 100.f, 500.f, 5000.f) : 2500.f;
-	Att.AttenuationShapeExtents = FVector(Inner, 0.f, 0.f);
-	Att.FalloffDistance = FMath::Max(Outer - Inner, 100.f);
+	if (const ash::esm::WorldDatabase* Db = FAshCellBuilder::Records())
+	{
+		const ash::audio::Reach R = ash::audio::reach(*Db, MinRange, MaxRange);
+		AshShapeFalloff(C->AttenuationOverrides, R.full, R.silent);
+	}
 	// Plays again when it ends, for as long as it is in range.
 	TWeakObjectPtr<UAudioComponent> Weak(C);
 	C->OnAudioFinishedNative.AddLambda([Weak](UAudioComponent*) { if (Weak.IsValid() && Weak->ComponentHasTag(GAmbienceWanted)) Weak->Play(); });
@@ -52,6 +56,7 @@ void UAshAmbienceSubsystem::Tick(float DeltaTime)
 	if (!PC) return;
 	FVector Ear, Front, Right;
 	PC->GetAudioListenerPosition(Ear, Front, Right);
+	HearWater(PC, Ear);
 	for (TObjectIterator<UAudioComponent> It; It; ++It)
 	{
 		UAudioComponent* C = *It;
@@ -77,4 +82,57 @@ void UAshAmbienceSubsystem::Tick(float DeltaTime)
 			C->Stop();
 		}
 	}
+}
+
+// One loop about the player, faded to a volume; made when first wanted.
+void UAshAmbienceSubsystem::Around(TObjectPtr<UAudioComponent>& C, const char* SoundId, float Volume, float Pitch)
+{
+	if (!C)
+	{
+		if (Volume <= 0.f) return;
+		const ash::esm::WorldDatabase* Db = FAshCellBuilder::Records();
+		const ash::esm::SoundData* S = Db ? Db->findSound(SoundId) : nullptr;
+		UAshSoundWave* Wave = S ? AshSoundAsset(this, FString(UTF8_TO_TCHAR(S->file.c_str())), true, S->volume / 255.f) : nullptr;
+		C = Wave ? UGameplayStatics::CreateSound2D(this, Wave, 1.f, 1.f, 0.f, nullptr, false, false) : nullptr;
+		if (!C) return;
+	}
+	C->SetPitchMultiplier(Pitch);
+	if (Volume > 0.f && !C->IsPlaying()) C->FadeIn(0.5f, Volume);
+	else if (Volume > 0.f) C->AdjustVolume(0.5f, Volume);
+	else if (C->IsPlaying()) C->FadeOut(0.5f, 0.f);
+}
+
+// Water laps where it is near, and under it everything is water (spec/world.md §2; Morrowind.ini, [Water]).
+void UAshAmbienceSubsystem::HearWater(const APlayerController* PC, const FVector& Ear)
+{
+	const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(PC->GetPawn());
+	const ash::esm::WorldDatabase* Db = FAshCellBuilder::Records();
+	if (!Me || !Db) return;
+	const bool bOutdoors = FAshCellBuilder::IsExteriorUrl(GetWorld());
+	bUnder = Me->IsCameraUnder();
+	Water = 0.f;
+	if (Me->HasWater())
+	{
+		const float Above = float(Ear.Z - Me->GetWaterLevel()) / AshConvert::DefaultUnitScale, Level = Me->GetWaterLevel() / AshConvert::DefaultUnitScale;
+		if (!Ground) Ground = MakeShared<ash::esm::GroundQuery>();
+		// Outdoors where the land lies lower than the water; a room with water has it everywhere below.
+		const auto Wet = [&](float X, float Y)
+		{
+			if (!bOutdoors) return true;
+			const FIntPoint Cell(FMath::FloorToInt(X / ash::esm::kCellSize), FMath::FloorToInt(Y / ash::esm::kCellSize));
+			if (!Read.Contains(Cell))
+			{
+				if (Read.Num() > 16) { Read.Reset(); *Ground = ash::esm::GroundQuery(); }
+				Read.Add(Cell);
+				if (const ash::esm::MergedLand* L = Db->findLand(Cell.X, Cell.Y)) Ground->addLand(L->land);
+			}
+			const std::optional<float> Height = Ground->terrainHeight(X, Y);
+			return !Height || *Height < Level;  // no land at all is the open sea
+		};
+		Water = ash::audio::nearWater(float(Ear.X) / AshConvert::DefaultUnitScale, -float(Ear.Y) / AshConvert::DefaultUnitScale, Above,
+			bOutdoors ? ash::audio::kNearWaterOutdoors : ash::audio::kNearWaterIndoors, Wet);
+	}
+	constexpr float kUnderVolume = 0.9f, kUnderPitch = 0.4f;  // NearWaterUnderwaterVolume; its frequency is 0.3, the least the engine plays is 0.4
+	Around(NearWater, "Water Layer", bUnder ? kUnderVolume : Water, bUnder ? kUnderPitch : 1.f);
+	Around(UnderWater, "Underwater", bUnder ? 1.f : 0.f, 1.f);
 }

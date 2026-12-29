@@ -65,6 +65,7 @@ struct FAshRuntimeMesh
 	bool bPackable = false;     // an art pack replaces it or one of its textures
 	bool bEditorOnly = false;   // only EditorMarker geometry: hidden in game, still collides (docs/importer.md "Markers")
 	bool bNoCollision = false;  // NC marker, empty RootCollisionNode or swamp scum
+	FVector LightAt = FVector::ZeroVector;  // where a lamp's light comes from, in the mesh's own space
 };
 
 UCLASS()
@@ -112,6 +113,7 @@ public:
 
 	// An original sound (AshSound.h), decoded on first use. Volume and bLoop are part of the cached wave.
 	UAshSoundWave* Sound(const FString& SoundPath, bool bLoop = false, float Volume = 1.f);
+	USoundAttenuation* Falloff(float Full, float Silent);  // how a sound fades between these distances (the data's units)
 	// Art packs (docs/packs-and-mods.md): whether any are installed, and showing them or the originals.
 	bool HasPacks() const;
 	const ash::pack::PackSet* PackList() const { return Packs.Get(); }
@@ -148,7 +150,7 @@ private:
 	UTexture2D* Picture(const std::string& Resolved, const std::string& NameAsReferenced);
 	TMap<FString, TSharedPtr<const FAshPcm, ESPMode::ThreadSafe>> SoundData;  // decoded files, by virtual path
 	UPROPERTY() TMap<FString, TObjectPtr<UAshSoundWave>> SoundWaves;
-	UPROPERTY() TObjectPtr<USoundAttenuation> SoundFalloff;
+	UPROPERTY() TMap<FIntPoint, TObjectPtr<USoundAttenuation>> SoundFalloffs;
 	bool IsHardAlpha(const FString& ResolvedPath);
 	// Fire and smoke of the model being built (ash/nif/Particles.h), as squares the material moves.
 	const std::vector<ash::nif::ParticleSystem>* Particles = nullptr;

@@ -9,6 +9,9 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "AshSky.generated.h"
 
+// The night's own light: a cool white.
+inline const FLinearColor MoonColour(0.62f, 0.72f, 1.f);
+
 class UDirectionalLightComponent;
 class USkyLightComponent;
 class UExponentialHeightFogComponent;
@@ -122,6 +125,10 @@ public:
 	int32 GetNextWeather() const { return Next; }
 
 	void Apply(float Hour);
+	// The night sky as it is now (tests): how much of Masser and Secunda is to be seen, their phases, the stars.
+	struct FNightSky { float Shown[2] = {0.f, 0.f}, Stars = 0.f, Light = 0.f; int32 Phase[2] = {0, 0}; bool bRed = false; };
+	const FNightSky& NightSky() const { return Night; }
+	double CloudsMoved = 0.0;  // metres
 	// Puts the current weather into the clock, as leaving the level does (saving the game).
 	void StoreWeather();
 
@@ -138,6 +145,14 @@ private:
 	void UpdateWeatherSounds(float DeltaTime);
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> CloudMaterial;
 	void UpdatePrecipitation(float DeltaTime);
+	FVector Heavens(float Hour, float SunUp, const FVector& NoMoon);
+	void DriftClouds(float DeltaTime);
+	FNightSky Night;
+	UPROPERTY() TObjectPtr<class UStaticMeshComponent> Dome;
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> DomeMaterial;
+	int32 PhaseDrawn[2] = {-1, -1};
+	FVector LitFrom = FVector::ZeroVector;  // where the night's light comes from
+	float LitAtHour = 0.f;
 	UPROPERTY() TObjectPtr<class UInstancedStaticMeshComponent> Precip;
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> PrecipMaterial;
 	TArray<FVector> DropPos;

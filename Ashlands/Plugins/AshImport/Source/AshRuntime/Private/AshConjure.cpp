@@ -4,6 +4,7 @@
 #include "AshCombatComponent.h"
 #include "AshInventory.h"
 #include "AshReference.h"
+#include "AshRefill.h"
 #include "AshScripts.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -114,10 +115,7 @@ void AshConjure::Update(UGameInstance* GI, const std::vector<ash::magic::Active>
 		}
 		else if (!Active(C.Effect) && !Existing.IsEmpty())
 		{
-			State->Moved.Remove(Existing);
-			State->Companions.Remove(Existing);
-			State->Dead.Remove(Existing);
-			State->Health.Remove(Existing);
+			AshRefill::Forget(GI, Existing);
 			for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
 				if (It->GetWorld() == W && It->GetOwner() && It->Key() == Existing) It->GetOwner()->Destroy();
 			UE_LOG(LogAshConjure, Display, TEXT("%s is sent back"), *Base);

@@ -156,3 +156,39 @@ std::vector<ParticleStart> particleStarts(const ParticleSystem& s) {
 }
 
 }  // namespace ash::nif
+
+namespace ash::nif {
+
+bool lightPoint(const NifFile& nif, const ExtractOptions& opts, Vec3& out) {
+    const std::vector<Transform> world = computeRootTransforms(nif, opts.convention);
+    for (const auto& b : nif.blocks()) {
+        if (b->type != BlockType::NiNode) continue;
+        std::string name = static_cast<const NiAVObject*>(b.get())->name;
+        for (char& c : name) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
+        if (name != "attachlight") continue;
+        out = world[b->index].translation;
+        if (opts.ignoreRootNodeTransform)
+            for (int32_t r : nif.roots())
+                if (const NiObject* root = nif.block(r); root && root->type == BlockType::NiNode && r != int32_t(b->index)) {
+                    out = world[size_t(r)].inverse().apply(out);
+                    break;
+                }
+        return true;
+    }
+    const std::vector<ParticleSystem> all = extractParticles(nif, opts);
+    for (const bool flames : {true, false}) {  // what glows, before smoke
+        Vec3 sum{};
+        int n = 0;
+        for (const ParticleSystem& p : all) {
+            if (p.adds != flames) continue;
+            for (size_t k = 0; k < 3; ++k) sum[k] += p.emitter.translation[k];
+            ++n;
+        }
+        if (!n) continue;
+        for (size_t k = 0; k < 3; ++k) out[k] = sum[k] / float(n);
+        return true;
+    }
+    return false;
+}
+
+}  // namespace ash::nif

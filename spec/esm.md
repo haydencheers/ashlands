@@ -414,7 +414,7 @@ The terrain vertex spacing is 128 units. Vertex (x, y) of cell (gx, gy) is at (g
 
 **Data:**
 - 601 sounds.
-- Range bytes are 0 / 0 in 357 of the Morrowind.esm records, which we read as "use the engine default" (I). Common non-zero pairs are (30, 100), (10, 50) and (5, 30); their units are not known.
+- Range bytes are 0 / 0 in 357 of the Morrowind.esm records, which we read as "use the engine default" (I). Common non-zero pairs are (30, 100), (10, 50) and (5, 30). They are multiplied by `fAudioMinDistanceMult` and `fAudioMaxDistanceMult` (I; [world.md](world.md) §2).
 - **Missing files (O):** two FNAM files are absent from the shipped data, `Sound Test` → `Fx\Jetsons Doorbell.wav` and `spriggan resurrect` → `Cr\sggn\sggn magic.wav`.
 - **Sound files:** loose files under `Data Files\Sound` (`Fx`, `Cr`, `Vo`), 709 WAV and 6,447 MP3 (voice). They are not in the BSAs.
 

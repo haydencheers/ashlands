@@ -80,6 +80,7 @@ public:
 	ash::script::Vm* GetVm() const { return Vm.get(); }
 	uint64 HandleFor(UAshReferenceComponent* R) { return HandleOf(R); }
 	ash::script::Locals* LocalsFor(UAshReferenceComponent* R) { return LocalsOf(R); }
+	void ForgetLocals(const FString& Key) { RefLocals.erase(std::string(TCHAR_TO_UTF8(*Key))); PendingLocals.Remove(Key); }  // somebody new stands there (AshRefill)
 	// Scripted items run from the player's inventory, however they got there: each has one stand-in reference.
 	// The locals of that stand-in (null: the item has no script). From: the world reference it was picked up as.
 	ash::script::Locals* CarriedLocals(const FString& ItemId, UAshReferenceComponent* From = nullptr);

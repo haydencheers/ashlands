@@ -1,0 +1,77 @@
+# The night sky (spec/world.md §4): Morrowind.ini's [Moons] and stars. How it looks needs a person.
+
+# No stars and no moons at noon; both moons up on the first night, Masser waxing (he rose at 14) and Secunda half (she rose at 12).
+case: moons-and-stars-come-out
+tags: quick
+cell: outdoors
+wait box == 1 within 20
+answer 0
+do Ash.Weather clear now
+do Ash.Time 12
+wait stars == 0 within 1
+expect moon Masser == 0
+expect moon Secunda == 0
+do Ash.Time 22
+wait stars == 1 within 1
+expect moon Masser > 0.9
+expect moon Secunda > 0.9
+expect moon-phase Masser == 3
+expect moon-phase Secunda == 2
+do Ash.Weather rain now
+wait stars == 0 within 1
+expect moon Masser == 0
+
+# Some three days to a phase, and different ones for the two after a while.
+case: moons-change
+tags: quick
+cell: outdoors
+wait box == 1 within 20
+answer 0
+do Ash.Weather clear now
+do Ash.Time 23
+wait moon-phase Masser == 3 within 1
+do Ash.Later 72
+wait moon-phase Masser == 4 within 1
+expect moon-phase Secunda == 3
+do Ash.Later 312
+wait moon-phase Masser == 0 within 1
+
+# What a script did to the moon outlasts doors and saves (TurnMoonRed, for the hunt in Bloodmoon).
+case: the-red-moon-stays-red
+tags: quick
+cell: outdoors
+wait box == 1 within 20
+answer 0
+do Ash.Weather clear now
+do Ash.Time 21
+run TurnMoonRed
+wait moon-red == 1 within 1
+expect moon-phase Secunda == 4
+expect moon Secunda > 0.9
+do Ash.Save zz_sky
+pause 1
+run TurnMoonWhite
+wait moon-red == 0 within 1
+do Ash.Load zz_sky
+travelled
+wait moon-red == 1 within 5
+go Seyda Neen, Fargoth's House
+go outdoors
+wait moon-red == 1 within 5
+run TurnMoonWhite
+wait moon-red == 0 within 1
+
+# Morrowind.ini, Cloud Speed: 1.25 in clear weather, 7 in an ash storm.
+case: clouds-drift-with-the-weather
+cell: outdoors
+wait box == 1 within 20
+answer 0
+do Ash.Weather clear now
+let a = clouds-moved
+pause 5
+let b = clouds-moved
+expect clouds-moved > $a
+do Ash.Weather ash now
+pause 5
+calc far = $b + 4 * ($b - $a)
+expect clouds-moved > $far

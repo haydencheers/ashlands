@@ -42,6 +42,8 @@ struct ASHRUNTIME_API FAshCellBuilder
 	static FString CellLabel(const UWorld* World, const FVector& At, bool bOutdoors);
 	// Show a placement now if the cell it is in is loaded.
 	static void Spawn(UWorld* World, const FString& Key, const struct FAshPlacement& P);
+	// One placed thing of a loaded cell anew: a creature list whose last creature has died and gone (AshRefill).
+	static void BuildAgain(UWorld* World, const FString& CellName, int32 RefNum);
 	static void OpenMap(const UObject* Context, const FString& Map);
 	// What to open to start the current place again.
 	static FString CurrentMap(const UWorld* World);

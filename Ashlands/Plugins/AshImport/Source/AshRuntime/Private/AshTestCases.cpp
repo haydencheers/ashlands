@@ -6,6 +6,9 @@
 #include "CoreMinimal.h"
 #include "AshActors.h"
 #include "Engine/SkeletalMesh.h"
+#include "AshAmbience.h"
+#include "AshMusic.h"
+#include "AshSound.h"
 #include "AshVoice.h"
 #include "AshWerewolf.h"
 
@@ -42,7 +45,9 @@
 #include "AshUnits.h"
 #include "AshVoice.h"
 
+#include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Sound/SoundAttenuation.h"
 #include "Containers/Ticker.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
@@ -608,6 +613,45 @@ private:
 			for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
 				if (It->GetWorld() == World() && It->IsRegistered() && !It->IsDisabled() && It->BaseId.ToString().Equals(Rest, ESearchCase::IgnoreCase)) ++Found;
 			return N(Found);
+		}
+		if (Head == TEXT("moon") || Head == TEXT("moon-phase") || Head == TEXT("moon-red") || Head == TEXT("stars") || Head == TEXT("clouds-moved"))
+		{
+			// "moon Masser", "moon-phase Secunda" (0 new, 4 full): how much of it is to be seen, 0 to 1. Clouds: metres.
+			TActorIterator<AAshSky> Sky(World());
+			if (!Sky) return No(TEXT("no sky here"));
+			const AAshSky::FNightSky& Now = Sky->NightSky();
+			const int32 I = Low == TEXT("secunda") ? 1 : 0;
+			return N(Head == TEXT("moon") ? Now.Shown[I] : Head == TEXT("moon-phase") ? Now.Phase[I] : Head == TEXT("moon-red") ? (Now.bRed ? 1 : 0) : Head == TEXT("stars") ? Now.Stars : Sky->CloudsMoved);
+		}
+		if (Head == TEXT("music")) { const FString Now = Sub<UAshMusicSubsystem>()->Now(); return Yes(Now.IsEmpty() ? FString(TEXT("none")) : FPaths::GetCleanFilename(FPaths::GetPath(Now)) / FPaths::GetBaseFilename(Now)); }  // "Battle/MW battle1"
+		if (Head == TEXT("water-near")) return N(World()->GetSubsystem<UAshAmbienceSubsystem>()->WaterNear());  // 0 to 1, as it is heard
+		if (Head == TEXT("ears-under")) return N(World()->GetSubsystem<UAshAmbienceSubsystem>()->IsUnder() ? 1 : 0);
+		if (Head == TEXT("sound-full") || Head == TEXT("sound-silent"))  // cm to which a sound (its record's id, or a file below Sound) is at full strength, and from which it is not heard
+		{
+			const ash::esm::SoundData* Snd = D->findSound(S8(Rest));
+			const UAshSoundWave* Wave = AshSoundAsset(World(), Snd ? F8(Snd->file) : Rest);
+			if (!Wave || !Wave->AttenuationSettings) return No(TEXT("no sound ") + Rest);
+			const FSoundAttenuationSettings& A = Wave->AttenuationSettings->Attenuation;
+			return N(FMath::RoundToInt(A.AttenuationShapeExtents.X + (Head == TEXT("sound-silent") ? A.FalloffDistance : 0.f)));
+		}
+		if (Head == TEXT("light-above"))  // cm from the lamp's own point up to where its light is
+		{
+			for (TObjectIterator<UPointLightComponent> It; It; ++It)
+				if (const UAshReferenceComponent* R = It->GetWorld() == World() && It->GetOwner() ? It->GetOwner()->FindComponentByClass<UAshReferenceComponent>() : nullptr; R && Rest.StartsWith(TEXT("#")) && R->RefNum == FCString::Atoi(*Rest + 1))
+					return N(It->GetComponentLocation().Z - It->GetOwner()->GetActorLocation().Z);
+			return No(TEXT("no lamp ") + Rest);
+		}
+		if (Head == TEXT("there"))  // there #<number>: how many of the placed thing with this number are in the loaded place, enabled
+		{
+			int32 Found = 0;
+			for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
+				if (It->GetWorld() == World() && It->IsRegistered() && !It->IsDisabled() && Rest.StartsWith(TEXT("#")) && It->RefNum == FCString::Atoi(*Rest + 1)) ++Found;
+			return N(Found);
+		}
+		if (Head == TEXT("rolled"))  // rolled <cell>#<number>: what a placed levelled list holds
+		{
+			const FString* Had = State->Rolls.Find(Rest);
+			return Yes(!Had ? FString(TEXT("not read")) : Had->IsEmpty() ? FString(TEXT("nothing")) : Had->ToLower());
 		}
 		if (Head == TEXT("apart")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(FVector::Dist2D(R->GetOwner()->GetActorLocation(), P->GetActorLocation())) : No(TEXT("no ") + Rest + TEXT(" here")); }  // along the ground
 		if (Head == TEXT("more-enemies")) return N(AshOptions::MoreEnemies());

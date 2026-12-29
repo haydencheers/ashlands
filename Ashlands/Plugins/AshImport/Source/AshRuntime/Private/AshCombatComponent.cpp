@@ -7,6 +7,8 @@
 #include "AshInventory.h"
 #include "AshMagic.h"
 #include "AshReference.h"
+#include "AshCells.h"
+#include "AshRefill.h"
 #include "AshStray.h"
 #include "AshScripts.h"
 #include "AshScripts.h"
@@ -65,31 +67,11 @@ namespace
 // Original units to cm, and the fastest a flyer or fish may close (the player sprints at 750).
 constexpr float kActorUnit = 1.32f, FlyerTop = 650.f;
 
-// Game hours before a respawning creature or person is back (GMST fCorpseRespawnDelay, three days).
-float CombatRespawnHours(const UObject* Context)
-{
-	const ash::esm::WorldDatabase* D = CombatDb(Context);
-	return D ? D->gameFloat("fCorpseRespawnDelay", 72.f) : 72.f;
-}
-
 float CombatNow(const UObject* Context)
 {
 	const UWorld* W = Context->GetWorld();
 	const UAshClockSubsystem* Clock = W && W->GetGameInstance() ? W->GetGameInstance()->GetSubsystem<UAshClockSubsystem>() : nullptr;
 	return Clock ? Clock->GetDay() * 24.f + Clock->GetHour() : 0.f;
-}
-
-// The record's respawn flag: 0x4 for a person, 0x2 for a creature (FLAG, I).
-bool CombatRespawns(const UObject* Context, const UAshReferenceComponent& Ref)
-{
-	if (Ref.IsAdded()) return false;  // AshLively brings another group
-	const UWorld* W = Context->GetWorld();
-	const UAshScriptSubsystem* Sc = W && W->GetGameInstance() ? W->GetGameInstance()->GetSubsystem<UAshScriptSubsystem>() : nullptr;
-	const ash::esm::WorldDatabase* D = Sc ? Sc->World() : nullptr;
-	const ash::esm::BaseObject* B = D ? D->findBase(TCHAR_TO_UTF8(*Ref.BaseId.ToString())) : nullptr;
-	// Whatever a leveled list put somewhere comes back too.
-	if (B && B->type == ash::esm::BaseType::LeveledCreature) return true;
-	return B && B->actor && (B->actor->flags & (B->type == ash::esm::BaseType::Npc ? 0x4u : 0x2u)) != 0;
 }
 }  // namespace
 
@@ -122,11 +104,10 @@ void UAshCombatComponent::BeginPlay()
 	SetComponentTickInterval(0.25f);
 }
 
+// Whom the data brings back and after how long: AshRefill, spec/world.md.
 bool UAshCombatComponent::RespawnDue() const
 {
-	const UAshReferenceState* RS = Ref ? UAshReferenceState::Get(this) : nullptr;
-	const float* Died = RS ? RS->DiedAt.Find(Ref->Key()) : nullptr;
-	return Died && CombatNow(this) - *Died >= CombatRespawnHours(this) && CombatRespawns(this, *Ref);
+	return Ref && GetWorld() && AshRefill::Due(GetWorld()->GetGameInstance(), Ref->Key()) == AshRefill::EDue::Returns;
 }
 
 void UAshCombatComponent::ForgetDeath(UAshReferenceState& RS)
@@ -140,14 +121,35 @@ void UAshCombatComponent::ForgetDeath(UAshReferenceState& RS)
 	UE_LOG(LogAshCombat, Display, TEXT("%s is back"), *Ref->BaseId.ToString());
 }
 
-// A body whose time is up in a cell the player is still in: gone, and back where it was placed. Never while the player
-// could be watching either spot (a search is a window, and windows stop the clock).
+// A body whose time is up in a cell the player is still in: gone, and whoever is due where the data puts them. Never while the player
+// could be watching either spot (a search is a window, and windows stop the clock). The summoned leave no body, watched or not.
 void UAshCombatComponent::TryReturn()
 {
 	UAshReferenceState* RS = UAshReferenceState::Get(this);
 	const APawn* P = PlayerPawn(GetWorld());
-	if (!RS || !P || !RespawnDue() || Mesh->WasRecentlyRendered(1.f)) return;
+	if (!RS || !P || !Ref) return;
+	UGameInstance* GI = GetWorld()->GetGameInstance();
+	const FString Key = Ref->Key();
+	const AshRefill::EDue What = AshRefill::Due(GI, Key);
+	if (What == AshRefill::EDue::Nothing) return;
+	if (!AshRefill::IsSummoned(Key) && Mesh->WasRecentlyRendered(1.f)) return;
+	if (What == AshRefill::EDue::Goes)
+	{
+		if (!AshRefill::IsSummoned(Key) && FVector::Dist(P->GetActorLocation(), GetOwner()->GetActorLocation()) < 2000.f && CanSee(P)) return;
+		AshRefill::Clear(GI, Key);
+		GetOwner()->Destroy();
+		return;
+	}
 	if (FVector::Dist(P->GetActorLocation(), Placed.GetLocation()) < 2000.f && CanSee(P)) return;
+	if (What == AshRefill::EDue::Another)
+	{
+		const FString Cell = Ref->Cell;
+		const int32 Num = Ref->RefNum;
+		UWorld* W = GetWorld();
+		GetOwner()->Destroy();
+		FAshCellBuilder::BuildAgain(W, Cell, Num);  // the list is settled as it is read
+		return;
+	}
 	ForgetDeath(*RS);
 	GetOwner()->SetActorTransform(Placed);
 	Stats.Reset();

@@ -75,6 +75,9 @@ G: format test. C: game case. S: scenario. **Gap** marks the most valuable thing
 | Movement | S `arkngthand-ramp` | **Gap:** walking, jumping, falling, swimming, stairs | Feel |
 | Art packs | C `packs.txt`; G `pack_*`, `solid*`; `packcheck` on a pack before it is used | A mod's model against a pack's, in the game | How they look |
 | The world itself | C `world.txt`, `signs-swing`; G `nif_*` | Moving banners, other water and weather | How it looks and sounds |
+| The wilds and the dead | C `wilds.txt` (queries `there #<number>`: how many of a placed thing; `rolled <cell>#<number>`: what a list holds; `Ash.Later <hours>`), S `bodies`; G `world_*` | A script-made list, visitors of the night | |
+| Sound and music | C `sound.txt` (`music`, `water-near`, `ears-under`, `sound-full`, `sound-silent <record or file>`, `light-above #<number>`); G `world_*` | ogg and wav music | How it sounds |
+| The night sky | C `sky.txt` (`moon`, `moon-phase <Masser or Secunda>`, `moon-red`, `stars`, `clouds-moved`); G `world_moons` | | How it looks |
 | People about their day | C `people.txt` (queries `looks`, `legs`, `foot`, `facing <id>`), `faces.txt` (`mouth`, `eyes`, `face`, `levels <id>`) | **Gap:** wandering, paths, following | Whether it looks alive |
 | Grass and clutter | G `scatter_*`; C `scatter.txt` (queries `scattered`, `scattered-near <cm>`, `scattered-near-door <cm>`, `scattered-near-plant <cm>`, `scattered-below <cm>`, `scattered-solid`, `scattered-all`: nothing more to come); off in runs without graphics unless a case asks | Wind and tint (need graphics) | Whether it looks right in every region |
 | Added enemies | G `lively_*`; C `lively.txt` with the plugins in `tests/plugins` | A long walk, a real old save | How many feels right |

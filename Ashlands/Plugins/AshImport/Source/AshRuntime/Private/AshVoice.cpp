@@ -1,11 +1,13 @@
 #include "AshVoice.h"
 
 #include "AshAmbience.h"
+#include "AshAssets.h"
 #include "AshMessages.h"
 #include "AshOptions.h"
 #include "AshReference.h"
 #include "AshScripts.h"
 #include "AshSound.h"
+#include "ash/audio/Reach.h"
 #include "ash/esm/WorldDatabase.h"
 #include "ash/esm/WorldRecords.h"
 #include "Components/AudioComponent.h"
@@ -91,10 +93,13 @@ void UAshVoiceSubsystem::PlayEffect(UAshReferenceComponent* Where, const FString
 	}
 	if (const TWeakObjectPtr<UAudioComponent>* Old = Effects.Find(Key); Old && Old->IsValid() && (*Old)->IsPlaying())
 		(*Old)->Stop();
+	const ash::audio::Reach R = ash::audio::reach(*Db, S->minRange, S->maxRange);  // by the record: some files are in two
+	UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(this);
+	USoundAttenuation* Fades = Assets ? Assets->Falloff(R.full, R.silent) : nullptr;
 	UAudioComponent* A = nullptr;
 	if (Where && Where->GetOwner())
 		A = UGameplayStatics::SpawnSoundAttached(Wave, Where->GetOwner()->GetRootComponent(), NAME_None, FVector::ZeroVector,
-			EAttachLocation::KeepRelativeOffset, true, Vol, Pitch);
+			EAttachLocation::KeepRelativeOffset, true, Vol, Pitch, 0.f, Fades);
 	else if (UWorld* W = GetGameInstance()->GetWorld())
 		A = UGameplayStatics::SpawnSound2D(W, Wave, Vol, Pitch);
 	if (!A) return;

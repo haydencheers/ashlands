@@ -1,4 +1,5 @@
 #include "AshCharacter.h"
+#include "AshMusic.h"
 #include "AshPages.h"
 #include "ash/magic/Magic.h"
 #include "AshListWindow.h"
@@ -478,6 +479,7 @@ void UAshCharacterSubsystem::OpenLevelUp(TArray<int32> Chosen)
 {
 	UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>();
 	if (!M || !CanLevelUp()) return;
+	if (UAshMusicSubsystem* Music = Chosen.IsEmpty() ? GetGameInstance()->GetSubsystem<UAshMusicSubsystem>() : nullptr) Music->NewLevel();
 	TArray<FString> Buttons;
 	TArray<int32> Offered;
 	for (int32 A = 0; A < ash::character::AttributeCount; ++A)

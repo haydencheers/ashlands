@@ -117,7 +117,7 @@ static void ForRefs(const TArray<FString>& Args, UWorld* World, TFunctionRef<voi
 	UE_LOG(LogAshRef, Display, TEXT("  components in world: %d, begun play %d, registered %d, actors begun %d"), Objects, Begun, Registered, ActorsBegun);
 	for (UAshReferenceComponent* C : Found) Fn(C);
 }
-static FAutoConsoleCommandWithWorldAndArgs GAshRefsCmd(TEXT("Ash.Refs"), TEXT("Ash.Refs <baseId>"),
+static FAutoConsoleCommandWithWorldAndArgs GAshRefsCmd(TEXT("Ash.Refs"), TEXT("Ash.Refs <id>: log every thing or person here with this id: script, cell, hidden or not, place"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		ForRefs(Args, World, [](UAshReferenceComponent* C)
@@ -126,9 +126,9 @@ static FAutoConsoleCommandWithWorldAndArgs GAshRefsCmd(TEXT("Ash.Refs"), TEXT("A
 				C->IsDisabled() ? 1 : 0, *C->GetOwner()->GetActorLocation().ToCompactString());
 		});
 	}));
-static FAutoConsoleCommandWithWorldAndArgs GAshEnableCmd(TEXT("Ash.Enable"), TEXT("Ash.Enable <baseId>"),
+static FAutoConsoleCommandWithWorldAndArgs GAshEnableCmd(TEXT("Ash.Enable"), TEXT("Ash.Enable <id>: show every thing or person here with this id; saved"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{ ForRefs(Args, World, [](UAshReferenceComponent* C) { C->SetDisabled(false); }); }));
-static FAutoConsoleCommandWithWorldAndArgs GAshDisableCmd(TEXT("Ash.Disable"), TEXT("Ash.Disable <baseId>"),
+static FAutoConsoleCommandWithWorldAndArgs GAshDisableCmd(TEXT("Ash.Disable"), TEXT("Ash.Disable <id>: hide every thing or person here with this id; saved"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{ ForRefs(Args, World, [](UAshReferenceComponent* C) { C->SetDisabled(true); }); }));

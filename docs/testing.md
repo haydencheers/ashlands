@@ -24,6 +24,9 @@ the computer allows, each frame a thirtieth of a second.
 A controller in use on the same computer steers the test games too, window or not (people and doors are missed, skills grow): then add
 `-Extra "-DisablePlugins=XInputDevice"`. While something else builds, `-Multiprocess` keeps a game from waiting at its start.
 
+Every console command, for `do` lines and for playing: [console.md](console.md). `tools/console-check.ps1` says whether that page and the code still agree; run it
+after adding or renaming a command.
+
 ## Cases (`tests/cases/*.txt`)
 Many cases to a file and to a game. Each starts from a new game in its own cell, is checked to be clean, and does its
 steps in order (`AshTestCases.cpp` runs them). Never start from a player's save.

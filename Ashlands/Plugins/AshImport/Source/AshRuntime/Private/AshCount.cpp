@@ -232,7 +232,7 @@ void AshCount::Close()
 FString AshCount::Text() { const TSharedPtr<SAshCountWindow> W = CountOpen.Pin(); return W ? W->Box.Text + TEXT("\n") + W->Box.Third : FString(); }
 
 // Ash.Count <n|all|third|none>: answer the box (tests).
-static FAutoConsoleCommand GAshCountCmd(TEXT("Ash.Count"), TEXT("Ash.Count <n|all|none>: answer \"how many?\""),
+static FAutoConsoleCommand GAshCountCmd(TEXT("Ash.Count"), TEXT("Ash.Count <n|all|third|none>: answer \"how many?\"; third: its third button"),
 	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A)
 	{
 		const TSharedPtr<SAshCountWindow> W = CountOpen.Pin();

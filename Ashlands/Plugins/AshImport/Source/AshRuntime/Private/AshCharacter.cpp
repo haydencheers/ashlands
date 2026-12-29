@@ -365,18 +365,18 @@ static EAshChargenMenu ParseMenu(const FString& S)
 	if (S == TEXT("review")) return EAshChargenMenu::Review;
 	return EAshChargenMenu::None;
 }
-static FAutoConsoleCommandWithWorldAndArgs GAshChargenCmd(TEXT("Ash.Chargen"), TEXT("Ash.Chargen <name|race|class|birthsign|review>"),
+static FAutoConsoleCommandWithWorldAndArgs GAshChargenCmd(TEXT("Ash.Chargen"), TEXT("Ash.Chargen <name|race|class|birthsign|review>: open that window of character creation"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		if (UAshCharacterSubsystem* C = UAshCharacterSubsystem::Get(W)) C->OpenMenu(ParseMenu(A.Num() ? A[0].ToLower() : FString()));
 	}));
-static FAutoConsoleCommandWithWorldAndArgs GAshChargenPickCmd(TEXT("Ash.ChargenPick"), TEXT("Ash.ChargenPick <row>"),
+static FAutoConsoleCommandWithWorldAndArgs GAshChargenPickCmd(TEXT("Ash.ChargenPick"), TEXT("Ash.ChargenPick <row>: choose a row (from 0) in the open window of character creation (tests)"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		if (UAshCharacterSubsystem* C = UAshCharacterSubsystem::Get(W))
 			if (SAshChargenWindow* M = C->MenuWidget()) M->Select(A.Num() ? FCString::Atoi(*A[0]) : 0);
 	}));
-static FAutoConsoleCommandWithWorldAndArgs GAshChargenOkCmd(TEXT("Ash.ChargenOk"), TEXT("Ash.ChargenOk [name]"),
+static FAutoConsoleCommandWithWorldAndArgs GAshChargenOkCmd(TEXT("Ash.ChargenOk"), TEXT("Ash.ChargenOk [name]: press OK in the open window of character creation; in the name window, with this name (tests)"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		UAshCharacterSubsystem* C = UAshCharacterSubsystem::Get(W);
@@ -404,7 +404,7 @@ void UAshCharacterSubsystem::BeginNewGame()
 	UE_LOG(LogAshCharacter, Display, TEXT("New game: menus, jumping, fighting and magic wait for the opening scripts"));
 }
 
-static FAutoConsoleCommandWithWorldAndArgs GAshNewGameCmd(TEXT("Ash.NewGame"), TEXT("Ash.NewGame: start the character-creation opening state"),
+static FAutoConsoleCommandWithWorldAndArgs GAshNewGameCmd(TEXT("Ash.NewGame"), TEXT("Ash.NewGame: put the player at the start of the opening (menus, fighting and magic locked) where they stand, once in a game (tests); the title screen starts a real new game"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* W)
 	{
 		if (UAshCharacterSubsystem* C = UAshCharacterSubsystem::Get(W)) C->BeginNewGame();

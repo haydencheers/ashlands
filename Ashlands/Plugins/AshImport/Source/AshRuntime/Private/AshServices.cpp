@@ -1025,13 +1025,13 @@ void UAshServicesSubsystem::ShowRest()
 }
 
 // Ash.Service <persuade|barter|training|travel|rest>, Ash.Pick <row>, Ash.Done; Ash.Skill <index> <times> (practice).
-static FAutoConsoleCommandWithWorldAndArgs GAshServiceCmd(TEXT("Ash.Service"), TEXT("Ash.Service <persuade|barter|training|travel|rest>"),
+static FAutoConsoleCommandWithWorldAndArgs GAshServiceCmd(TEXT("Ash.Service"), TEXT("Ash.Service <name>: open a service. Talking: persuade barter training travel spells repair spellmaking enchanting share; alone: rest magic alchemy enchant mend"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		if (UAshServicesSubsystem* S = UAshServicesSubsystem::Get(W); S && A.Num())
 			if (!S->Open(A[0])) UE_LOG(LogAshServices, Display, TEXT("Service '%s' not offered"), *A[0]);
 	}));
-static FAutoConsoleCommandWithWorldAndArgs GAshPickCmd(TEXT("Ash.Pick"), TEXT("Ash.Pick <row>"),
+static FAutoConsoleCommandWithWorldAndArgs GAshPickCmd(TEXT("Ash.Pick"), TEXT("Ash.Pick <row>: choose a row (from 0) in the open service's list"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		UAshServicesSubsystem* S = UAshServicesSubsystem::Get(W);
@@ -1042,7 +1042,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAshDoneCmd(TEXT("Ash.Done"), TEXT("A
 	{
 		if (UAshServicesSubsystem* S = UAshServicesSubsystem::Get(W)) S->Close();
 	}));
-static FAutoConsoleCommandWithWorldAndArgs GAshSkillCmd(TEXT("Ash.Skill"), TEXT("Ash.Skill <skill index> <uses>: practise a skill"),
+static FAutoConsoleCommandWithWorldAndArgs GAshSkillCmd(TEXT("Ash.Skill"), TEXT("Ash.Skill <0-26> <times>: practise a skill so often, 100 points each time, in the order of the data (0 Block, 26 Hand-to-hand)"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		if (UAshCharacterSubsystem* C = UAshCharacterSubsystem::Get(W); C && A.Num() > 1)

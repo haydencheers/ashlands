@@ -1471,11 +1471,11 @@ struct FAshScriptCommands
 		UE_LOG(LogAshScript, Display, TEXT("Global %s = %g%s"), *A[0], V, bKnown ? TEXT("") : TEXT(" (unknown)"));
 	}
 };
-static FAutoConsoleCommandWithWorldAndArgs GAshScriptsCmd(TEXT("Ash.Scripts"), TEXT("Ash.Scripts [on|off]"),
+static FAutoConsoleCommandWithWorldAndArgs GAshScriptsCmd(TEXT("Ash.Scripts"), TEXT("Ash.Scripts [on|off|time]: log what the scripts do, switch them all, or time them (say it twice: start, then the answer)"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&FAshScriptCommands::Scripts));
-static FAutoConsoleCommandWithWorldAndArgs GAshStartScriptCmd(TEXT("Ash.StartScript"), TEXT("Ash.StartScript <id>"),
+static FAutoConsoleCommandWithWorldAndArgs GAshStartScriptCmd(TEXT("Ash.StartScript"), TEXT("Ash.StartScript <script id>: start a script of the game's data that runs on its own"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&FAshScriptCommands::StartScript));
-static FAutoConsoleCommandWithWorldAndArgs GAshGlobalCmd(TEXT("Ash.Global"), TEXT("Ash.Global <name> [value]"),
+static FAutoConsoleCommandWithWorldAndArgs GAshGlobalCmd(TEXT("Ash.Global"), TEXT("Ash.Global <name> [value]: log or set a global variable of the scripts"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&FAshScriptCommands::Global));
 
 bool UAshScriptSubsystem::IsTakeable(const UAshReferenceComponent* R) const
@@ -1484,9 +1484,9 @@ bool UAshScriptSubsystem::IsTakeable(const UAshReferenceComponent* R) const
 	return Inv && (Inv->IsItem(R) || Inv->IsContainer(R));
 }
 
-// Ash.Run [@id] <line>: run one line of script on a loaded reference or the player (tests). ' or ~ stands for " and _ in the
+// Ash.Run [@id] <line>: run one line of script on a loaded reference or the player (tests). ' or ~ also stands for " and _ in the
 // id for a space.
-static FAutoConsoleCommandWithWorldAndArgs GAshRunCmd(TEXT("Ash.Run"), TEXT("Ash.Run [@id] <script line>"),
+static FAutoConsoleCommandWithWorldAndArgs GAshRunCmd(TEXT("Ash.Run"), TEXT("Ash.Run [@id, _ for spaces] <script line>: run a line of the original's script language, as the player or as someone here; ids with spaces in \" or '"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& InArgs, UWorld* W)
 	{
 		UAshScriptSubsystem* S = UAshScriptSubsystem::Get(W);
@@ -1503,13 +1503,16 @@ static FAutoConsoleCommandWithWorldAndArgs GAshRunCmd(TEXT("Ash.Run"), TEXT("Ash
 			Self = {S->HandleFor(Found[0])};
 			A.RemoveAt(0);
 		}
+		// The console takes the quotes off a word it was given in quotes, and "iron dagger" would be read as two names.
+		for (FString& Word : A)
+			if (Word.Contains(TEXT(" "))) Word = TEXT("\"") + Word + TEXT("\"");
 		const FString Line = FString::Join(A, TEXT(" ")).Replace(TEXT("'"), TEXT("\"")).Replace(TEXT("~"), TEXT("\""));
 		const ash::script::RunStatus Status = S->GetVm()->runFragment(TCHAR_TO_UTF8(*Line), Self);
 		UE_LOG(LogAshScript, Display, TEXT("Run: %s%s"), *Line, Status == ash::script::RunStatus::Ok ? TEXT("") : TEXT(" (failed)"));
 	}));
 
 // Ash.Local <id with spaces> <variable> [value]: read or set a local variable of a loaded reference's script (tests).
-static FAutoConsoleCommandWithWorldAndArgs GAshLocalCmd(TEXT("Ash.Local"), TEXT("Ash.Local <id> <variable> [value]"),
+static FAutoConsoleCommandWithWorldAndArgs GAshLocalCmd(TEXT("Ash.Local"), TEXT("Ash.Local <id> <variable> [value]: log or set a variable of the script on a thing or person here"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& InArgs, UWorld* W)
 	{
 		UAshScriptSubsystem* S = UAshScriptSubsystem::Get(W);

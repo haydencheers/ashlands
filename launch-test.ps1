@@ -6,7 +6,7 @@
 # Keys: WASD move, mouse look, Shift run, Space jump, E activate (doors, people, items, containers), I or Tab inventory,
 # left click attack (hold to wind up; the first click draws the weapon), F draw or sheathe,
 # J journal, F10 fly (development), ` console. Start on the prison ship for a new game: .\launch-test imperial_prison_ship
-# Console commands start with Ash. (Ash.Where, Ash.Goto, Ash.Time, Ash.Weather, Ash.Talk ...); see docs/importer.md.
+# Console commands start with Ash. (Ash.Where, Ash.Goto, Ash.Time, Ash.Weather, Ash.Talk ...); see docs/console.md.
 param(
     [string]$Interior = "",
     [int]$Width = 1600,

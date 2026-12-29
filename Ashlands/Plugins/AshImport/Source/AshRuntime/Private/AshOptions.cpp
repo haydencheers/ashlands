@@ -337,5 +337,5 @@ TArray<const TCHAR*> AshOptions::BindingNames()
 }
 
 // Ash.Option <name> <value>: set an option by its name in the settings file (tests).
-static FAutoConsoleCommand GAshOptionCmd(TEXT("Ash.Option"), TEXT("Ash.Option <name> <value>"),
+static FAutoConsoleCommand GAshOptionCmd(TEXT("Ash.Option"), TEXT("Ash.Option <name> <value>: write an option by its name in the settings file; the name is not checked, and volume, brightness, text size and screen take effect at the next start"),
 	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A) { if (A.Num() > 1) AshOptions::Set(A[0], FCString::Atof(*A[1])); }));

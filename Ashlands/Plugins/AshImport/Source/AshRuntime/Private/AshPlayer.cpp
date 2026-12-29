@@ -677,7 +677,7 @@ static FAutoConsoleCommand GAshWhereCommand(
 // Ash.Near <actor label substring>: stand 3 m in front of the first matching actor, facing it. Ash.Where then
 // also reports the distance to it (collision tests).
 static FAutoConsoleCommand GAshNearCommand(
-	TEXT("Ash.Near"), TEXT("Ash.Near <label>: stand 3 m in front of an actor, facing it"),
+	TEXT("Ash.Near"), TEXT("Ash.Near <name>: stand 3 m from someone here, facing them; the name is Unreal's, as Ash.Combat says it (Actor_73), not the id"),
 	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A) {
 		AAshPlayerCharacter* P = AshPlayerCharacter();
 		if (!P || A.Num() < 1) return;

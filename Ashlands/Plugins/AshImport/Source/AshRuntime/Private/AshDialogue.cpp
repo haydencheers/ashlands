@@ -698,7 +698,7 @@ static UAshDialogueSubsystem* DialogueOf(UWorld* W)
 	UGameInstance* GI = W ? W->GetGameInstance() : nullptr;
 	return GI ? GI->GetSubsystem<UAshDialogueSubsystem>() : nullptr;
 }
-static FAutoConsoleCommandWithWorldAndArgs GAshTalkCmd(TEXT("Ash.Talk"), TEXT("Ash.Talk <id>"),
+static FAutoConsoleCommandWithWorldAndArgs GAshTalkCmd(TEXT("Ash.Talk"), TEXT("Ash.Talk <id>: talk to someone who is here, from any distance"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		UAshReferenceSubsystem* R = UAshReferenceSubsystem::Get(W);
@@ -711,7 +711,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAshTalkCmd(TEXT("Ash.Talk"), TEXT("A
 		if (Who) D->Start(*Who);
 		else UE_LOG(LogAshDialogue, Display, TEXT("%s '%s'"), Found.Num() ? TEXT("Hidden:") : TEXT("No loaded reference"), *Id);
 	}));
-static FAutoConsoleCommandWithWorldAndArgs GAshJournalCmd(TEXT("Ash.Journal"), TEXT("Ash.Journal: list journal entries"),
+static FAutoConsoleCommandWithWorldAndArgs GAshJournalCmd(TEXT("Ash.Journal"), TEXT("Ash.Journal: log the journal's entries with their quest ids and numbers"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* W)
 	{
 		if (UAshDialogueSubsystem* D = DialogueOf(W))
@@ -722,12 +722,12 @@ static FAutoConsoleCommandWithWorldAndArgs GAshGoodbyeCmd(TEXT("Ash.Goodbye"), T
 	{
 		if (UAshDialogueSubsystem* D = DialogueOf(W)) D->End();
 	}));
-static FAutoConsoleCommandWithWorldAndArgs GAshAskCmd(TEXT("Ash.Ask"), TEXT("Ash.Ask <topic words...>"),
+static FAutoConsoleCommandWithWorldAndArgs GAshAskCmd(TEXT("Ash.Ask"), TEXT("Ash.Ask <topic words...>: ask whoever the player is talking to, known topic or not"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		if (UAshDialogueSubsystem* D = DialogueOf(W)) D->Ask(FString::Join(A, TEXT(" ")));
 	}));
-static FAutoConsoleCommandWithWorldAndArgs GAshChooseCmd(TEXT("Ash.Choose"), TEXT("Ash.Choose <n>"),
+static FAutoConsoleCommandWithWorldAndArgs GAshChooseCmd(TEXT("Ash.Choose"), TEXT("Ash.Choose <n>: give the answer with this number (the script's number, not the row)"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		if (UAshDialogueSubsystem* D = DialogueOf(W); D && A.Num()) D->Choose(FCString::Atoi(*A[0]));

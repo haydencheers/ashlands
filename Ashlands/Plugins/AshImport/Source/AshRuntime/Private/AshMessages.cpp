@@ -232,14 +232,14 @@ void UAshMessageSubsystem::Deinitialize()
 }
 
 // Ash.Message "text" ["button" ...]: show a message box. Ash.Button: answer the open box with button N (tests).
-static FAutoConsoleCommandWithWorldAndArgs GAshMessageCmd(TEXT("Ash.Message"), TEXT("Ash.Message <text> [buttons...]"),
+static FAutoConsoleCommandWithWorldAndArgs GAshMessageCmd(TEXT("Ash.Message"), TEXT("Ash.Message <text, _ for spaces> [buttons...]: show a message, or a box with these buttons"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		if (Args.Num() == 0) return;
 		if (UAshMessageSubsystem* M = UAshMessageSubsystem::Get(World))
 			M->Show(Args[0].Replace(TEXT("_"), TEXT(" ")), TArray<FString>(Args.GetData() + 1, Args.Num() - 1));
 	}));
-static FAutoConsoleCommandWithWorldAndArgs GAshButtonCmd(TEXT("Ash.Button"), TEXT("Ash.Button <index>: click a button of the open message box"),
+static FAutoConsoleCommandWithWorldAndArgs GAshButtonCmd(TEXT("Ash.Button"), TEXT("Ash.Button <index>: click a button (from 0) of the open message box"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		UAshMessageSubsystem* M = UAshMessageSubsystem::Get(World);

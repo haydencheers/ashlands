@@ -10,7 +10,7 @@
 | `Ashlands/Plugins/AshImport/Source/AshFormats/` | Unreal module compiling **the same sources** through one-line wrappers in `Private/`. `ash/Export.h` adds dllexport for editor builds. |
 | `Ashlands/Plugins/AshImport/Source/AshRuntime/` | The game. |
 | `Ashlands/Plugins/AshImport/Source/AshImportEditor/` | Editor only: our own master materials (`AshMaterials.*`) and the commandlet that writes them (`-run=AshMaterials`). |
-| `Ashlands/Source/Ashlands/AshDevCommands.cpp` | Development console commands: `Ash.Shot`, `Ash.Goto`, `Ash.Probe`, `Ash.Delay`. |
+| `Ashlands/Source/Ashlands/AshDevCommands.cpp` | Development console commands: `Ash.Shot`, `Ash.Probe`, `Ash.Delay`. All commands: [console.md](console.md). |
 
 ## 2. Running it
 
@@ -19,7 +19,7 @@
 **Automated visual check.** Script the game and save a screenshot:
 
 ```powershell
-.\launch-test.ps1 -ExecCmds "Ash.Delay 15 Ash.Goto -12900 97297 450 -5 0, Ash.Delay 40 Ash.Shot 0.2 C:/temp/shot.png, Ash.Delay 45 quit" -Wait
+.\launch-test.ps1 -ExecCmds "Ash.Delay 15 Ash.Goto -12900 97297 450, Ash.Delay 15 Ash.Look -5 0, Ash.Delay 40 Ash.Shot 0.2 C:/temp/shot.png, Ash.Delay 45 quit" -Wait
 ```
 
 ## 3. Assets produced

@@ -549,7 +549,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAshInventoryCmd(TEXT("Ash.Inventory"
 	{
 		if (UAshInventorySubsystem* I = UAshInventorySubsystem::Get(W)) I->ToggleInventory();
 	}));
-static FAutoConsoleCommandWithWorldAndArgs GAshGiveCmd(TEXT("Ash.Give"), TEXT("Ash.Give <id> [count]"),
+static FAutoConsoleCommandWithWorldAndArgs GAshGiveCmd(TEXT("Ash.Give"), TEXT("Ash.Give <item id> [count]: put things into the player's inventory (1); the id is not checked"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		UAshInventorySubsystem* I = UAshInventorySubsystem::Get(W);
@@ -593,7 +593,7 @@ void UAshInventorySubsystem::TakeAll()
 }
 
 // Ash.Take <item>: take one kind of item from the open container or pocket, as a click would (tests).
-static FAutoConsoleCommandWithWorldAndArgs GAshTakeCmd(TEXT("Ash.Take"), TEXT("Ash.Take <item>"),
+static FAutoConsoleCommandWithWorldAndArgs GAshTakeCmd(TEXT("Ash.Take"), TEXT("Ash.Take <item id>: take this kind of thing from the open container or pocket"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		if (UAshInventorySubsystem* I = UAshInventorySubsystem::Get(W); I && A.Num()) I->Take(FString::Join(A, TEXT(" ")).ToLower());
@@ -679,7 +679,7 @@ static FAutoConsoleCommandWithWorld GAshFocusCmd(TEXT("Ash.Focus"), TEXT("Ash.Fo
 	}));
 
 // Ash.Use <id>: activate the first loaded reference with this id as if the player pressed E on it (tests).
-static FAutoConsoleCommandWithWorldAndArgs GAshUseCmd(TEXT("Ash.Use"), TEXT("Ash.Use <id>: activate a loaded reference by id"),
+static FAutoConsoleCommandWithWorldAndArgs GAshUseCmd(TEXT("Ash.Use"), TEXT("Ash.Use <id>: activate the first thing or person here with this id, as E does; one that is hidden is shown first"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		UAshReferenceSubsystem* R = UAshReferenceSubsystem::Get(W);

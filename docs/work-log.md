@@ -666,3 +666,4 @@ The first entries were written the same morning, some hours after the work, from
 - **The graphics card hung once** at the start of a picture run; D102 is open again.
 - **Found by the full run:** Ingmar's quest on Solstheim failed about one time in four, since his own sword's frost shield hurt the draugr and did not count as his sword (`HitOnMe`); it does now, ten of ten. People follow the paths again
   in shallow water, and go straight only where they swim.
+- **Checked:** the whole set: 601 passed, none failed (502 s).

@@ -303,7 +303,7 @@ void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 void UAshInventorySubsystem::ToggleInventory()
 {
 	if (Window.IsValid()) CloseWindow();
-	else OpenContainer(nullptr);
+	else if (!AshWerewolf::Refuses(GetGameInstance())) OpenContainer(nullptr);
 }
 
 void UAshInventorySubsystem::CloseWindow()
@@ -532,6 +532,13 @@ static FAutoConsoleCommandWithWorldAndArgs GAshTakeCmd(TEXT("Ash.Take"), TEXT("A
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		if (UAshInventorySubsystem* I = UAshInventorySubsystem::Get(W); I && A.Num()) I->Take(FString::Join(A, TEXT(" ")).ToLower());
+	}));
+
+// Ash.Stow <item>: put one into the open container, as a click would (tests).
+static FAutoConsoleCommandWithWorldAndArgs GAshStowCmd(TEXT("Ash.Stow"), TEXT("Ash.Stow <item>: put one into the open container (tests)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		if (UAshInventorySubsystem* I = UAshInventorySubsystem::Get(W); I && A.Num()) I->Stow(FString::Join(A, TEXT(" ")).ToLower());
 	}));
 
 static FAutoConsoleCommandWithWorld GAshTakeAllCmd(TEXT("Ash.TakeAll"), TEXT("Take everything from the open container"),
@@ -823,7 +830,8 @@ bool UAshInventorySubsystem::UseItem(const FString& Id)
 	const ash::esm::BaseObject* B = ItemRecord(Id);
 	if (!B) return false;
 	if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>(); Mg && Mg->IsScroll(Id)) return Mg->UseScroll(Id);
-	if (B->book) { OpenBookById(Id); return true; }
+	// A book whose script asks for it (PCSkipEquip) is opened by the script, which hears of it by OnPCEquip: sealed orders and the like.
+	if (B->book) { if (!NotifyEquip(Id)) OpenBookById(Id); return true; }
 	if (AshWerewolf::Refuses(GetGameInstance())) return false;
 	if (B->type == ash::esm::BaseType::RepairItem)
 	{

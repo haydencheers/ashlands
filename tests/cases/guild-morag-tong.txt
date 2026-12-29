@@ -472,3 +472,153 @@ expect journal MT_Grandmaster == 20
 choose 1
 expect journal MT_Grandmaster == 110
 expect rank Morag Tong == 9
+
+# All the Threads of the Webspinner, brought at once; whoever holds each is left out. The last of 26 earns Mephala's skill.
+case: morag-tong-the-threads
+cell: Vivec, Arena Hidden Area
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+# he takes two of them only once the Dark Brotherhood is dealt with, as in the cases above
+run Journal MT_DB_Contact 100
+run Journal MT_DB_Carecalmo 100
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run @eno hlaalu: SetDisposition 100
+run Player->AddItem "SanguineBeltBalancedArmor" 1
+run AddTopic "Sanguine Balanced Armor"
+ask sanguine balanced armor
+choose 1
+expect journal MT_S_BalancedArmor == 100
+run Player->AddItem "SanguineRingTransfigurW" 1
+run AddTopic "Sanguine Transfiguring"
+ask sanguine transfiguring
+choose 1
+expect journal MT_S_Transfiguring == 100
+run Player->AddItem "SanguineBeltMartialCraft" 1
+run AddTopic "Sanguine Martial Craft"
+ask sanguine martial craft
+choose 1
+expect journal MT_S_MartialCraft == 100
+run Player->AddItem "SanguineRingFluidEvasion" 1
+run AddTopic "Sanguine Fluid Evasion"
+ask sanguine fluid evasion
+choose 1
+expect journal MT_S_FluidEvasion == 100
+run Player->AddItem "SanguineRingTranscendW" 1
+run AddTopic "Sanguine Transcendence"
+ask sanguine transcendence
+choose 1
+expect journal MT_S_Transcendent == 100
+run Player->AddItem "SanguineBeltStolidArmor" 1
+run AddTopic "Sanguine Stolid Armor"
+ask sanguine stolid armor
+choose 1
+expect journal MT_S_StolidArmor == 100
+run Player->AddItem "SanguineLGloveSafekeeping" 1
+run AddTopic "Sanguine Safekeeping"
+ask sanguine safekeeping
+choose 1
+expect journal MT_S_Safekeeping == 100
+run Player->AddItem "SanguineAmuletNimbleArmor" 1
+run AddTopic "Sanguine Nimble Armor"
+ask sanguine nimble armor
+choose 1
+expect journal MT_S_NimbleArmor == 100
+run Player->AddItem "SanguineAmuletGlibSpeech" 1
+run AddTopic "Sanguine Glib Speech"
+ask sanguine glib speech
+choose 1
+expect journal MT_S_GlibSpeech == 100
+run Player->AddItem "SanguineBeltDeepBiting" 1
+run AddTopic "Sanguine Deep Biting"
+ask sanguine deep biting
+choose 1
+expect journal MT_S_DeepBiting == 100
+run Player->AddItem "SanguineBeltSureflight" 1
+run AddTopic "Sanguine Sureflight"
+ask sanguine sureflight
+choose 1
+expect journal MT_S_Sureflight == 100
+run Player->AddItem "SanguineRGloveSwiftblade" 1
+run AddTopic "Sanguine Swiftblade"
+ask sanguine swiftblade
+choose 1
+expect journal MT_S_Swiftblade == 100
+run Player->AddItem "SanguineBeltFleetness" 1
+run AddTopic "Sanguine Fleetness"
+ask sanguine fleetness
+choose 1
+expect journal MT_S_Fleetness == 100
+run Player->AddItem "SanguineRGloveHornyFist" 1
+run AddTopic "Sanguine Horny Fist"
+ask sanguine horny fist
+choose 1
+expect journal MT_S_HornyFist == 100
+run Player->AddItem "SanguineBeltImpaling" 1
+run AddTopic "Sanguine Impaling Thrust"
+ask sanguine impaling thrust
+choose 1
+expect journal MT_S_Impaling == 100
+run Player->AddItem "SanguineShoesStalking" 1
+run AddTopic "Sanguine Stalking"
+ask sanguine stalking
+choose 1
+expect journal MT_S_Stalking == 100
+run Player->AddItem "SanguineRingSublimeW" 1
+run AddTopic "Sanguine Sublime Wisdom"
+ask sanguine sublime wisdom
+choose 1
+expect journal MT_S_Sublime == 100
+run Player->AddItem "SanguineShoesLeaping" 1
+run AddTopic "Sanguine Leaping"
+ask sanguine leaping
+choose 1
+expect journal MT_S_Leaping == 100
+run Player->AddItem "SanguineBeltSmiting" 1
+run AddTopic "Sanguine Smiting"
+ask sanguine smiting
+choose 1
+expect journal MT_S_Smiting == 100
+run Player->AddItem "SanguineBeltDenial" 1
+run AddTopic "Sanguine Denial"
+ask sanguine denial
+choose 1
+expect journal MT_S_Denial == 100
+run Player->AddItem "SanguineRingGoldenW" 1
+run AddTopic "Sanguine Golden Wisdom"
+ask sanguine golden wisdom
+choose 1
+expect journal MT_S_Golden == 100
+run Player->AddItem "SanguineRingSilverW" 1
+run AddTopic "Sanguine Silver Wisdom"
+ask sanguine silver wisdom
+choose 1
+expect journal MT_S_Silver == 100
+run Player->AddItem "SanguineRingUnseenW" 1
+run AddTopic "Sanguine Unseen Wisdom"
+ask sanguine unseen wisdom
+choose 1
+expect journal MT_S_Unseen == 100
+run Player->AddItem "SanguineBeltHewing" 1
+run AddTopic "Sanguine Hewing"
+ask sanguine hewing
+choose 1
+expect journal MT_S_Hewing == 100
+run Player->AddItem "SanguineRingGreenW" 1
+run AddTopic "Sanguine Green Wisdom"
+ask sanguine green wisdom
+choose 1
+expect journal MT_S_Green == 100
+run Player->AddItem "SanguineRingRedW" 1
+run AddTopic "Sanguine Red Wisdom"
+ask sanguine red wisdom
+choose 1
+expect journal MT_S_Red == 100
+expect global threadswebspinner == 26
+expect knows skillmephala_sp == 1

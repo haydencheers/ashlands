@@ -7,6 +7,7 @@
 #include "AshActors.h"
 #include "Engine/SkeletalMesh.h"
 #include "AshVoice.h"
+#include "AshWerewolf.h"
 
 #include "AshCells.h"
 #include "AshCharacter.h"
@@ -552,6 +553,12 @@ private:
 		if (Head == TEXT("may-open-inventory")) return N(Ch->Controls.bInventoryMenu ? 1 : 0);
 		if (Head == TEXT("player-dead")) return N(Cb->IsPlayerDead() ? 1 : 0);
 		if (Head == TEXT("weapon-ready")) return N(Cb->IsWeaponReady() ? 1 : 0);
+		if (Head == TEXT("werewolf"))  // the player, or someone here, in the beast's shape
+		{
+			const UAshReferenceComponent* R = Rest.IsEmpty() ? nullptr : Ref(Rest);
+			return !Rest.IsEmpty() && !R ? No(TEXT("no one called ") + Rest + TEXT(" here")) : N(AshWerewolf::Is(World()->GetGameInstance(), R) ? 1 : 0);
+		}
+		if (Head == TEXT("werewolf-kills")) return N(AshWerewolf::Kills(World()->GetGameInstance()));
 		if (Head == TEXT("bounty")) return N(Cb->Bounty);
 		if (Head == TEXT("knows")) return D->findSpell(S8(Rest)) ? N(Mg->Knows(Low) ? 1 : 0) : No(TEXT("no such spell in the data: ") + Rest);
 		if (Head == TEXT("effect"))
@@ -1031,9 +1038,10 @@ private:
 		}
 		if (S.Verb == TEXT("face"))
 		{
+			const float Above = Tail(Rest, TEXT("above"), 0.f);  // cm over their middle: for an arrow, which falls on its way
 			const UAshReferenceComponent* R = Ref(Rest);
 			if (!R) return Bad(TEXT("something to face: ") + Rest, TEXT("not here"));
-			LookAt(Middle(R));
+			LookAt(Middle(R) + FVector(0, 0, Above));
 			return StepTime < 0.2f ? EStep::Again : EStep::Done;  // the crosshair needs a moment
 		}
 		if (S.Verb == TEXT("place"))  // place <x> <y> <z>, in the data's units: feet there

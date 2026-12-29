@@ -1,0 +1,327 @@
+# Side quests of Solstheim. Expected entries are the dialogue results and scripts in Bloodmoon.esm (`questcheck brief "BM_*"`).
+
+case: solstheim-the-patchwork-airship
+cell: Ald-ruhn, Guild of Mages
+DRESS
+R Player->SetHealth 9000
+Y -14917 53136 2211 | louis beauchamp | like
+A my airship
+J BM_Airship 10
+A crew has failed me
+J BM_Airship 20
+choose 2
+J BM_Airship 40
+go outdoors by -189929 194916 1066
+R Player->SetHealth 9000
+do Ash.Use bk_airship_captains_journal
+wait journal BM_Airship == 60 within 5
+do Ash.TakeBook
+expect item bk_airship_captains_journal == 1
+I amulet of infectious charm
+Y -14917 53136 2211 | louis beauchamp
+choose 4
+J BM_Airship 100
+expect gold >= 2000
+
+case: solstheim-betrayal-at-brodir-grove
+cell: Solstheim, Ulfgar the Unending's Dwelling
+DRESS
+R Player->SetHealth 9000
+F ulfgar the unending 150
+T ulfgar the unending
+D ulfgar the unending
+A barbarian's sad tale
+J BM_BrodirGrove 10
+A failed in our quest
+J BM_BrodirGrove 20
+B
+I bk_sovngarde
+pause 0.5
+do Ash.UseItem bk_sovngarde
+wait journal BM_BrodirGrove == 30 within 5
+wait menu == 1 within 5
+# (closes the book: it is the player's own already)
+do Ash.Inventory
+do Ash.Inventory
+expect menu == 0
+F ulfgar the unending 150
+T ulfgar the unending
+choose 1
+J BM_BrodirGrove 40
+choose 3
+J BM_BrodirGrove 60
+B
+T ulfgar the unending
+B
+wait fighting ulfgar the unending == 1 within 5
+R @ulfgar the unending: SetHealth 40
+wait journal BM_BrodirGrove == 90 within 5
+wait speaker == ulfgar the unending within 5
+B
+wait dead ulfgar the unending == 1 within 5
+R SetPCCrimeLevel 0
+go outdoors by -184273 167978 1019
+R Player->SetHealth 9000
+wait here ulfgar_ghost == 1 within 5
+T ulfgar_ghost
+J BM_BrodirGrove 100
+
+case: solstheim-in-search-of-the-falmer
+cell: Raven Rock, Bar
+DRESS
+R Player->SetHealth 9000
+R set ColonyState to 30
+T athellor
+D athellor
+A some research
+J BM_Falmer 10
+A absurd notion
+J BM_Falmer 20
+A Elven ancestry
+J BM_Falmer 30
+A hire an explorer
+choose 1
+J BM_Falmer 50
+go Solstheim, Jolgeirr Barrow
+R Player->SetHealth 9000
+do Ash.Use bk_snowprince
+wait journal BM_Falmer == 60 within 5
+do Ash.TakeBook
+V Raven Rock, Bar | athellor
+choose 3
+J BM_Falmer 100
+# 200 on account and 800
+expect gold == 1000
+
+case: solstheim-ingmar-in-a-bind
+cell: Skaal Village, Shaman's Hut
+DRESS
+R Player->SetHealth 9000
+go outdoors by -159703 167654 942
+R Player->SetHealth 9000
+F ingmar 150
+T ingmar
+D ingmar
+A Valbrandr draugr
+choose 2
+J BM_Ingmar 30
+go Solstheim, Valbrandr Barrow
+R Player->SetHealth 9000
+wait here ingmar == 1 within 10
+R @ingmar: SetHealth 5000
+do Ash.Face draugr_valbrandr 250
+# the draugr is his: the player draws it and does not strike
+R @ingmar: StartCombat draugr_valbrandr
+until journal BM_Ingmar == 50 do Ash.PutInto ingmar every 5 within 120
+T ingmar
+J BM_Ingmar 60
+go Skaal Village, Shaman's Hut
+pause 1
+go Skaal Village, Ingmar's House
+wait here ingmar == 1 within 10
+T ingmar
+J BM_Ingmar 100
+
+case: solstheim-mead-hall-massacre
+cell: Solstheim, Thirsk
+DRESS
+R Player->SetHealth 9000
+R Journal BM_Trial 100
+T svenja snow-song
+D svenja snow-song
+J BM_MeadHall 10
+A beast must be stopped
+choose 1
+J BM_MeadHall 30
+go Solstheim, Lair of the Udyrfrykte
+R Player->SetHealth 9000
+S bm_udyrfrykte
+wait journal BM_MeadHall == 40 within 5
+do Ash.Open bm_udyrfrykte
+do Ash.Take ingred_udyrfrykte_heart
+do Ash.Inventory
+Y -155027 190025 1813 | svenja_outside | like
+J BM_MeadHall 50
+A one more task
+J BM_MeadHall 60
+go Solstheim, Hrothmund's Barrow
+R Player->SetHealth 9000
+do Ash.Use act_bm_axe_hrothmund
+wait journal BM_MeadHall == 70 within 5
+V Solstheim, Thirsk | svenja snow-song | like
+J BM_MeadHall 100
+A mead hall business
+choose 1
+J BM_MeadHall_b 10
+A mead hall business
+choose 3
+J BM_MeadHall_c 10
+# she counts the days that the player spends in Thirsk
+REST 8
+T svenja snow-song
+A mead hall business
+choose 1
+J BM_MeadHall_b 20
+A mead hall business
+choose 3
+J BM_MeadHall_c 20
+
+case: solstheim-the-missing-missionary
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+T jeleen
+D jeleen
+A Mirisa never returned
+J BM_Missionary 10
+go outdoors by -166429 200978 144
+R Player->SetHealth 9000
+T erna the quiet
+D erna the quiet
+A Mirisa never returned
+J BM_Missionary 20
+V Solstheim, Thirsk | erich the unworthy | like
+A Mirisa never returned
+J BM_Missionary 30
+K erich the unworthy
+wait journal BM_Missionary == 40 within 5
+R SetPCCrimeLevel 0
+F mirisa 150
+T mirisa
+D mirisa
+A held prisoner
+J BM_Missionary 50
+A travel together
+choose 1
+J BM_Missionary 60
+go Fort Frostmoth, Imperial Cult Shrine
+wait journal BM_Missionary == 100 within 15
+T jeleen
+J BM_Missionary 110
+expect gold == 300
+
+case: solstheim-the-moon-sugar-mystery
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+R Journal BM_Morale 100
+Y -175147 143476 942 | severia gratius | like
+A moon sugar investigation
+J BM_MoonSugar 10
+A Imperial matter
+choose 1
+J BM_MoonSugar 30
+V Fort Frostmoth, Imperial Cult Shrine | jeleen | like
+A silly song
+J BM_MoonSugar 40
+V Solstheim, Uncle Sweetshare's Workshop | uncle sweetshare | like
+A Uncle Sweetshare
+J BM_MoonSugar 50
+choose 2
+J BM_MoonSugar 70
+expect item fur_colovian_helm_white == 1
+Y -175147 143476 942 | severia gratius
+J BM_MoonSugar 100
+
+case: solstheim-captain-and-seer
+cell: Skaal Village, Shaman's Hut
+DRESS
+R Player->SetHealth 9000
+Y -217829 187222 936 | thormoor gray-wave | like
+A that night at sea
+J BM_CursedCaptain 10
+A eternal wakefulness
+J BM_CursedCaptain 30
+V Solstheim, Geilir the Mumbling's Dwelling | geilir the mumbling | like
+A my only friend
+choose 3
+J BM_SadSeer 35
+go Solstheim, Kolbjorn Barrow
+R Player->SetHealth 9000
+do Ash.Use misc_skull_oddfrid
+wait journal BM_SadSeer == 37 within 5
+expect item misc_skull_oddfrid == 1
+V Solstheim, Geilir the Mumbling's Dwelling | geilir the mumbling | like
+J BM_SadSeer 40
+A eternal wakefulness
+J BM_CursedCaptain 40
+A tell your future
+J BM_SadSeer 100
+Y -217829 187222 936 | thormoor gray-wave
+J BM_CursedCaptain 50
+V Solstheim, Thirsk | thormoor_thirsk
+J BM_CursedCaptain 100
+expect item key_gyldenhul == 1
+
+case: solstheim-tymvaul-in-the-well
+cell: Skaal Village, Lassnr's House
+DRESS
+R Player->SetHealth 9000
+T lassnr
+D lassnr
+A old man's anguish
+J BM_Tymvaul 10
+choose 2
+J BM_Tymvaul 30
+expect item key_lassnr_well == 1
+V Solstheim, Rimhull | tymvaul | like
+A Mantle of Woe
+J BM_Tymvaul 40
+choose 2
+J BM_Tymvaul 50
+expect item mantle of woe == 1
+V Skaal Village, Lassnr's House | lassnr
+A old man's anguish
+choose 3
+J BM_Tymvaul 100
+expect item ingred_snowbear_pelt_unique == 5
+
+case: solstheim-a-woman-scorned
+cell: Solstheim, Kjolver's Dwelling
+DRESS
+R Player->SetHealth 9000
+T kjolver
+D kjolver
+A dark business
+J BM_WomanScorned 10
+choose 1
+J BM_WomanScorned 30
+go Skaal Village, Erna the Quiet's House
+do Ash.Use sc_erna
+wait journal BM_WomanScorned == 40 within 5
+do Ash.TakeBook
+go outdoors by -166429 200978 144
+R Player->SetHealth 9000
+K erna the quiet
+wait journal BM_WomanScorned == 50 within 5
+R SetPCCrimeLevel 0
+do Ash.Open erna the quiet
+do Ash.Take expensive_ring_erna
+do Ash.Inventory
+V Solstheim, Kjolver's Dwelling | kjolver
+A dark business
+choose 3
+J BM_WomanScorned 100
+expect gold == 1000
+
+case: solstheim-a-wifes-retribution
+cell: Solstheim, Kolfinna's Dwelling
+DRESS
+R Player->SetHealth 9000
+T kolfinna
+D kolfinna
+A wergild
+choose 1
+J BM_Retribution 30
+Y -181487 190963 1063 | sigvatr the strong
+A wergild
+J BM_Retribution 40
+B
+T sigvatr the strong
+D sigvatr the strong
+A wergild
+J BM_Retribution 50
+V Solstheim, Kolfinna's Dwelling | kolfinna
+A wergild
+J BM_Retribution 100
+expect item key_gustav_chest == 1

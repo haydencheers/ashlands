@@ -38,7 +38,7 @@ enum class Tolerance : uint8_t {
     MissingEndif,         // if-block still open at End / end of text
     ReopenedIf,           // elseif / else after a surplus endif rejoins the if just closed
     UnmatchedTerminator,  // endif / endwhile / elseif / else with no open block is ignored
-    ElseJunk,             // text after else is ignored
+    ElseJunk,             // text after else: a set is run, the rest ignored
     JunkLine,             // a line that cannot start a statement is ignored
     DuplicateBegin,       // a second Begin line before any statement is ignored
     DuplicateLocal,       // the same local declared twice: both get a slot, lookups use the first

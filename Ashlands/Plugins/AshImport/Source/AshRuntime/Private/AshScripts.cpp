@@ -119,7 +119,12 @@ double AwayStat(UAshScriptSubsystem& S, const UAshReferenceComponent* R, const F
 	if (K == TEXT("health"))
 	{
 		State->Health.Add(Key, Now);
-		if (Now <= 0.f) State->Dead.Add(Key);
+		if (Now <= 0.f && !State->Dead.Contains(Key))
+		{
+			State->Dead.Add(Key);
+			// Killed from afar counts among the dead too (GetDeadCount): a corpse a script has laid out asks for that.
+			if (UAshCombatSubsystem* CS = S.GetGameInstance()->GetSubsystem<UAshCombatSubsystem>()) CS->CountDead(R->BaseId.ToString());
+		}
 	}
 	else State->StatChanges.FindOrAdd(Key).Add(K, Now);
 	return 0;
@@ -1339,6 +1344,7 @@ void UAshScriptSubsystem::DefaultActivate(UAshReferenceComponent* R)
 		if (UAshDialogueSubsystem* Dl = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>()) Dl->Start(R);
 		return;
 	}
+	if (Inv && R->Cell.StartsWith(TEXT("carried:"))) { Inv->OpenBookById(R->BaseId.ToString()); return; }  // already in the bag: a book is read, nothing is picked up
 	if (Inv && Inv->IsItem(R)) { Inv->ActivateItem(R); return; }
 	if (Inv && Inv->IsContainer(R)) { Inv->OpenContainer(R); return; }
 	UAshDoorComponent* D = A->FindComponentByClass<UAshDoorComponent>();

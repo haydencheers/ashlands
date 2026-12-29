@@ -69,7 +69,7 @@ The shipped scripts were accepted by the original compiler (every record has byt
 | T22 | `MissingEndif` | `if` still open at `End` | The block closes at `End` / end of text. | 0 | U |
 | T23 | `ReopenedIf` | HentusTravel: `... set hentusmove to 8` / `endif` / *(blank)* / `elseif ( hentusmove == 8 )` | A surplus `endif` closed an if-chain early; a following `elseif`/`else` (whose block has no open if) rejoins the if statement immediately before it, if that has no `else` yet. Restores the evident intent in all four cases (HentusTravel, werewolf_connor, Werewolfwilderness, vedeleaFollow). | S 4 | I (U for the original) |
 | T24 | `UnmatchedTerminator` | a second `endif` with no open block | An `endif`/`endwhile` (or an `elseif`/`else` that T23 cannot attach) with no open block is ignored. | S 30 | I |
-| T25 | `ElseJunk` | `else set MatchMakeFons to 8` (MatchMakeFons); `else ( state == 100 )` (Sotha_Alma) | Text after `else` is ignored, consistent with T8. | S 8 | U, see §8 |
+| T25 | `ElseJunk` | `else set MatchMakeFons to 8` (MatchMakeFons); `else ( state == 100 )` (Sotha_Alma) | A `set` on the line of `else` runs as part of the branch; other text there is ignored. The matchmaking quest has an entry for a date that went badly, which only these `set`s lead to. | S 8 | I, see §8 |
 | T26 | `JunkLine` | `( GetDisabled == 1 )` with no `if` (treeliveScript, treedeadScript) | A line that cannot start a statement is ignored; its later `endif` becomes T24. | S 2 | U |
 | T27 | `DuplicateBegin` | `Begin Pub_RavenRock` then `begin` | A further `Begin` line before any statement is ignored. | S 1 | U (SCHD says `begin`) |
 | T28 | `DuplicateLocal` | `short nolore` twice (SadriFight) | Each declaration gets a slot (SCVR lists `nolore` twice); lookups resolve to the first. | S 1 | V |
@@ -425,7 +425,7 @@ Every bare name read or assigned in a SCPT is a declared local, a GLOB global or
 
 | Question | How to settle |
 |---|---|
-| T25: does `else set X to 8` run the `set` in the original? (MatchMakeFons/MatchMakeGoval decide a Mournhold matchmaking outcome.) **Implemented:** ignored, matching T8; the `else` body runs without it. | Black-box: play the Tribunal matchmaking quest repeatedly. |
+| T25: does `else set X to 8` run the `set` in the original? (MatchMakeFons/MatchMakeGoval decide a Mournhold matchmaking outcome.) **Implemented (29 December):** it runs. Without it the quest stays at 118 with no way on whenever the draw goes against the player, and entry 150 could never be written. | Black-box: play the Tribunal matchmaking quest repeatedly. |
 | T26: is `( GetDisabled == 1 )` without `if` ignored, or treated as `if`? **Implemented:** ignored (no code is emitted for the line). | Black-box: Mournhold trees during/after blight weather. |
 | T23: is the rejoin what the original did for HentusTravel? If it instead ignored the stray `elseif`, `StopScript` would run every frame. | Black-box: Hentus Yansurnummu's walk in Gnisis. |
 | T1: what text does the land-deed Choice show? | Black-box. |

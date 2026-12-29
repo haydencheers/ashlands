@@ -149,3 +149,120 @@ J MT_Grandmaster 20
 choose 1
 J MT_Grandmaster 110
 expect rank Morag Tong == 9
+
+# All the Threads of the Webspinner, brought at once; whoever holds each is left out. The last of 26 earns Mephala's skill.
+case: morag-tong-the-threads
+cell: Vivec, Arena Hidden Area
+DRESS
+GUILD Morag Tong|3
+# he takes two of them only once the Dark Brotherhood is dealt with, as in the cases above
+R Journal MT_DB_Contact 100
+R Journal MT_DB_Carecalmo 100
+T eno hlaalu
+D eno hlaalu
+I SanguineBeltBalancedArmor
+A Sanguine Balanced Armor
+choose 1
+J MT_S_BalancedArmor 100
+I SanguineRingTransfigurW
+A Sanguine Transfiguring
+choose 1
+J MT_S_Transfiguring 100
+I SanguineBeltMartialCraft
+A Sanguine Martial Craft
+choose 1
+J MT_S_MartialCraft 100
+I SanguineRingFluidEvasion
+A Sanguine Fluid Evasion
+choose 1
+J MT_S_FluidEvasion 100
+I SanguineRingTranscendW
+A Sanguine Transcendence
+choose 1
+J MT_S_Transcendent 100
+I SanguineBeltStolidArmor
+A Sanguine Stolid Armor
+choose 1
+J MT_S_StolidArmor 100
+I SanguineLGloveSafekeeping
+A Sanguine Safekeeping
+choose 1
+J MT_S_Safekeeping 100
+I SanguineAmuletNimbleArmor
+A Sanguine Nimble Armor
+choose 1
+J MT_S_NimbleArmor 100
+I SanguineAmuletGlibSpeech
+A Sanguine Glib Speech
+choose 1
+J MT_S_GlibSpeech 100
+I SanguineBeltDeepBiting
+A Sanguine Deep Biting
+choose 1
+J MT_S_DeepBiting 100
+I SanguineBeltSureflight
+A Sanguine Sureflight
+choose 1
+J MT_S_Sureflight 100
+I SanguineRGloveSwiftblade
+A Sanguine Swiftblade
+choose 1
+J MT_S_Swiftblade 100
+I SanguineBeltFleetness
+A Sanguine Fleetness
+choose 1
+J MT_S_Fleetness 100
+I SanguineRGloveHornyFist
+A Sanguine Horny Fist
+choose 1
+J MT_S_HornyFist 100
+I SanguineBeltImpaling
+A Sanguine Impaling Thrust
+choose 1
+J MT_S_Impaling 100
+I SanguineShoesStalking
+A Sanguine Stalking
+choose 1
+J MT_S_Stalking 100
+I SanguineRingSublimeW
+A Sanguine Sublime Wisdom
+choose 1
+J MT_S_Sublime 100
+I SanguineShoesLeaping
+A Sanguine Leaping
+choose 1
+J MT_S_Leaping 100
+I SanguineBeltSmiting
+A Sanguine Smiting
+choose 1
+J MT_S_Smiting 100
+I SanguineBeltDenial
+A Sanguine Denial
+choose 1
+J MT_S_Denial 100
+I SanguineRingGoldenW
+A Sanguine Golden Wisdom
+choose 1
+J MT_S_Golden 100
+I SanguineRingSilverW
+A Sanguine Silver Wisdom
+choose 1
+J MT_S_Silver 100
+I SanguineRingUnseenW
+A Sanguine Unseen Wisdom
+choose 1
+J MT_S_Unseen 100
+I SanguineBeltHewing
+A Sanguine Hewing
+choose 1
+J MT_S_Hewing 100
+I SanguineRingGreenW
+A Sanguine Green Wisdom
+choose 1
+J MT_S_Green 100
+I SanguineRingRedW
+A Sanguine Red Wisdom
+choose 1
+J MT_S_Red 100
+expect global threadswebspinner == 26
+expect knows skillmephala_sp == 1

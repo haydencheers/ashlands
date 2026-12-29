@@ -318,3 +318,609 @@ do Ash.Open umbra
 do Ash.Take longsword_umbra_unique
 do Ash.Inventory
 expect item longsword_umbra_unique == 1
+
+case: town-vassir-didanat-mine
+cell: Vivec, St. Olms Haunted Manor
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk dram bero
+wait speaker == dram bero within 5
+run AddTopic "Vassir Didanat Mine"
+ask vassir didanat mine
+choose 1
+expect journal MS_VassirDidanat == 110
+choose 5
+expect item daedric katana == 1
+
+case: town-vassir-didanat-omani
+cell: Omani Manor
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk velanda omani
+wait speaker == velanda omani within 5
+run AddTopic "Vassir Didanat Mine"
+ask vassir didanat mine
+choose 1
+expect journal MS_VassirDidanat == 100
+expect gold == 2000
+
+case: town-vassir-didanat-ules
+cell: Ules Manor
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk nevena ules
+wait speaker == nevena ules within 5
+run AddTopic "Vassir Didanat Mine"
+ask vassir didanat mine
+choose 1
+expect journal MS_VassirDidanat == 120
+
+case: town-ahnassi
+cell: Pelagiad, Halfway Tavern
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Player->SetAgility 100
+do Ash.Talk ahnassi
+wait speaker == ahnassi within 5
+run @ahnassi: SetDisposition 100
+run AddTopic "Thieves Guild"
+ask thieves guild
+expect journal Romance_Ahnassi == 1
+run AddTopic "Her profession"
+ask her profession
+choose 1
+choose 3
+expect journal Romance_Ahnassi == 32
+run AddTopic "share a gift"
+ask share a gift
+expect journal Romance_Ahnassi == 37
+run AddTopic "share a care"
+ask share a care
+choose 1
+expect journal Romance_Ahnassi == 40
+do Ash.Goodbye
+go Gnaar Mok, Nadene Rotheran's Shack
+do Ash.Talk daren adryn
+wait speaker == daren adryn within 5
+run AddTopic "Ahnassi"
+ask ahnassi
+expect journal Romance_Ahnassi == 42
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @daren adryn: SetHealth 0
+wait dead daren adryn == 1 within 5
+run SetPCCrimeLevel 0
+go Pelagiad, Halfway Tavern
+do Ash.Talk ahnassi
+wait speaker == ahnassi within 5
+run @ahnassi: SetDisposition 100
+run AddTopic "share a care"
+ask share a care
+expect journal Romance_Ahnassi == 45
+run AddTopic "share a gift"
+ask share a gift
+choose 1
+expect journal Romance_Ahnassi == 60
+expect item extravagant_shirt_02 == 1
+run AddTopic "share a care"
+ask share a care
+choose 1
+expect journal Romance_Ahnassi == 65
+do Ash.Goodbye
+go Vivec, St. Olms Canalworks
+do Ash.Talk j'dhannar
+wait speaker == j'dhannar within 5
+run AddTopic "cure skooma addict"
+ask cure skooma addict
+expect journal Romance_Ahnassi == 70
+run Player->AddItem "bk_Confessions" 1
+run @j'dhannar: SetDisposition 100
+run AddTopic "cure skooma addict"
+ask cure skooma addict
+expect journal Romance_Ahnassi == 75
+do Ash.Goodbye
+go Pelagiad, Halfway Tavern
+do Ash.Talk ahnassi
+wait speaker == ahnassi within 5
+run @ahnassi: SetDisposition 100
+run AddTopic "share a care"
+ask share a care
+choose 1
+expect journal Romance_Ahnassi == 80
+expect item key_ahnassi == 1
+do Ash.Goodbye
+go Pelagiad, Ahnassi's House
+wait here ahnassi == 1 within 10
+do Ash.Talk ahnassi
+wait speaker == ahnassi within 5
+run @ahnassi: SetDisposition 100
+run AddTopic "share a gift"
+ask share a gift
+choose 2
+expect journal Romance_Ahnassi == 81
+run AddTopic "share a gift"
+ask share a gift
+expect journal Romance_Ahnassi == 82
+run Player->AddItem "ingred_bc_coda_flower" 1
+run Player->AddItem "ingred_gold_kanet_01" 1
+run AddTopic "share a gift"
+ask share a gift
+expect journal Romance_Ahnassi == 83
+run AddTopic "share a gift"
+ask share a gift
+expect journal Romance_Ahnassi == 85
+run Player->AddItem "flamemirror robe" 1
+run AddTopic "share a gift"
+ask share a gift
+choose 4
+expect journal Romance_Ahnassi == 87
+expect item ebony throwing star == 20
+run AddTopic "share a gift"
+ask share a gift
+choose 5
+expect journal Romance_Ahnassi == 90
+
+case: town-fargoths-ring
+cell: Seyda Neen, Fargoth's House
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->AddItem "ring_keley" 1
+go outdoors by -10511 -71118 196
+run Player->SetHealth 9000
+do Ash.Face fargoth 120
+do Ash.Talk fargoth
+wait speaker == fargoth within 5
+run AddTopic "ring"
+ask ring
+choose 2
+expect journal MS_FargothRing == 100
+expect item ring_keley == 0
+
+case: town-varros-little-story
+cell: Moonmoth Legion Fort, Interior
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Talk larrius varro
+wait speaker == larrius varro within 5
+run @larrius varro: SetDisposition 100
+run AddTopic "nice present"
+ask nice present
+expect journal town_balmora == 3
+run AddTopic "little story"
+ask little story
+choose 1
+choose 2
+choose 3
+choose 4
+expect journal town_balmora == 15
+run AddTopic "bloodbath"
+ask bloodbath
+expect journal town_balmora == 20
+do Ash.Goodbye
+go Balmora, Council Club
+run Player->SetHealth 9000
+do Ash.Slay vadusa sathryon
+pause 1
+do Ash.Slay marasa aren
+pause 1
+do Ash.Slay madrale thirith
+pause 1
+do Ash.Slay sovor trandel
+pause 1
+do Ash.Slay thanelen velas
+pause 1
+run SetPCCrimeLevel 0
+go Moonmoth Legion Fort, Interior
+do Ash.Talk larrius varro
+wait speaker == larrius varro within 5
+run @larrius varro: SetDisposition 100
+run AddTopic "work"
+ask work
+expect journal town_balmora == 35
+
+case: town-tel-vos-trade-mission
+cell: Tel Vos, Aryon's Chambers
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk turedus talanian
+wait speaker == turedus talanian within 5
+run @turedus talanian: SetDisposition 100
+run AddTopic "work"
+ask work
+choose 1
+expect journal town_Tel_Vos == 10
+do Ash.Goodbye
+go Zainab Camp, Ashur-Dan's Yurt
+do Ash.Talk ashur-dan
+wait speaker == ashur-dan within 5
+run @ashur-dan: SetDisposition 100
+run AddTopic "trade goods wanted"
+ask trade goods wanted
+# a man who likes the player well enough says what any Zainab man would
+expect journal town_Tel_Vos_he == 1
+do Ash.Goodbye
+go Zainab Camp, Wise Woman's Yurt
+do Ash.Talk sonummu zabamat
+wait speaker == sonummu zabamat within 5
+run @sonummu zabamat: SetDisposition 100
+run AddTopic "trade goods wanted"
+ask trade goods wanted
+choose 1
+expect journal town_Tel_Vos_wise == 1
+do Ash.Goodbye
+go Tel Vos, Aryon's Chambers
+do Ash.Talk turedus talanian
+wait speaker == turedus talanian within 5
+run @turedus talanian: SetDisposition 100
+run AddTopic "work"
+ask work
+expect journal town_Tel_Vos == 35
+expect item amulet of levitating == 1
+
+case: town-the-ladys-ring
+cell: Gnisis, Madach Tradehouse
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+go outdoors by -96224 113623 618
+run Player->SetHealth 9000
+do Ash.Face synette jeline 120
+do Ash.Talk synette jeline
+wait speaker == synette jeline within 5
+run AddTopic "lady in distress"
+ask lady in distress
+choose 1
+expect journal MV_LostRing == 20
+do Ash.Goodbye
+run Player->AddItem "expensive_ring_01_bill" 1
+wait fighting synette jeline == 1 within 5
+# it was bait; the first blow back is what the script waits for
+do Ash.Hurt synette jeline 1
+wait journal MV_LostRing == 40 within 5
+run SetPCCrimeLevel 0
+
+case: town-ienas-sarandas
+cell: Ald-ruhn, Bevene Releth: Clothier
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk bevene releth
+wait speaker == bevene releth within 5
+run AddTopic "work"
+ask work
+expect journal Town_Ald_Bevene == 1
+do Ash.Goodbye
+go Ald-ruhn, Tiras Sadus: General Merchandise
+do Ash.Talk tiras sadus
+wait speaker == tiras sadus within 5
+run AddTopic "work"
+ask work
+expect journal Town_Ald_Tiras == 1
+do Ash.Goodbye
+go Ald-ruhn, Bivale Teneran: Clothier
+do Ash.Talk bivale teneran
+wait speaker == bivale teneran within 5
+run AddTopic "work"
+ask work
+expect journal Town_Ald_Bivale == 1
+do Ash.Goodbye
+go Ald-ruhn, Llether Vari: Enchanter
+do Ash.Talk llether vari
+wait speaker == llether vari within 5
+run AddTopic "work"
+ask work
+expect journal Town_Ald_Llethri == 1
+do Ash.Goodbye
+go Ald-ruhn, Daynes Redothril: Pawnbroker
+do Ash.Talk daynes redothril
+wait speaker == daynes redothril within 5
+run AddTopic "work"
+ask work
+expect journal Town_Ald_Daynes == 1
+run Player->AddItem "potion_cyro_brandy_01" 1
+do Ash.Goodbye
+go Ald-ruhn, Ienas Sarandas's House
+do Ash.Talk ienas sarandas
+wait speaker == ienas sarandas within 5
+run AddTopic "overdue payment"
+ask overdue payment
+choose 2
+choose 7
+choose 9
+expect journal Town_Aldruhn == 45
+do Ash.Goodbye
+go Ald-ruhn, Bevene Releth: Clothier
+do Ash.Talk bevene releth
+wait speaker == bevene releth within 5
+run AddTopic "work"
+ask work
+expect journal Town_Ald_Bevene == 3
+do Ash.Goodbye
+go Ald-ruhn, Tiras Sadus: General Merchandise
+do Ash.Talk tiras sadus
+wait speaker == tiras sadus within 5
+run AddTopic "work"
+ask work
+expect journal Town_Ald_Tiras == 3
+do Ash.Goodbye
+go Ald-ruhn, Bivale Teneran: Clothier
+do Ash.Talk bivale teneran
+wait speaker == bivale teneran within 5
+run AddTopic "work"
+ask work
+expect journal Town_Ald_Bivale == 3
+do Ash.Goodbye
+go Ald-ruhn, Llether Vari: Enchanter
+do Ash.Talk llether vari
+wait speaker == llether vari within 5
+run AddTopic "work"
+ask work
+expect journal Town_Ald_Llethri == 3
+do Ash.Goodbye
+go Ald-ruhn, Daynes Redothril: Pawnbroker
+do Ash.Talk daynes redothril
+wait speaker == daynes redothril within 5
+run AddTopic "work"
+ask work
+expect journal Town_Ald_Daynes == 3
+# 25, 25, 50 and 50: what Bivale Teneran is to pay stands in a remark of the data and is never paid
+expect gold == 150
+
+case: town-gateway-ghost
+cell: Sadrith Mora, Gateway Inn
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Talk angaredhel
+wait speaker == angaredhel within 5
+run @angaredhel: SetDisposition 100
+run AddTopic "work"
+ask work
+expect journal town_Sadrith == 5
+run AddTopic "Gateway haunting"
+ask gateway haunting
+expect journal town_Sadrith == 6
+do Ash.Goodbye
+go Sadrith Mora, Gateway Inn: South Wing
+run Player->SetHealth 9000
+do Ash.Slay gateway_haunt
+pause 1
+go Sadrith Mora, Gateway Inn
+do Ash.Talk angaredhel
+wait speaker == angaredhel within 5
+run AddTopic "work"
+ask work
+expect journal town_Sadrith == 8
+do Ash.Goodbye
+go Sadrith Mora, Telvanni Council House
+do Ash.Talk arara uvulas
+wait speaker == arara uvulas within 5
+run @arara uvulas: SetDisposition 100
+run AddTopic "Gateway haunting"
+ask gateway haunting
+expect journal town_Sadrith == 10
+do Ash.Goodbye
+go Sadrith Mora, Wolverine Hall: Mage's Guild
+do Ash.Talk uleni heleran
+wait speaker == uleni heleran within 5
+run AddTopic "Conjuration expert"
+ask conjuration expert
+run Journal town_Sadrith 15
+run @uleni heleran: SetDisposition 100
+run AddTopic "Gateway haunting"
+ask gateway haunting
+expect journal town_Sadrith == 35
+expect item bk_uleni's_papers == 1
+do Ash.Goodbye
+go Sadrith Mora, Gateway Inn
+do Ash.Talk angaredhel
+wait speaker == angaredhel within 5
+run @angaredhel: SetDisposition 100
+run AddTopic "work"
+ask work
+choose 3
+choose 11
+expect journal town_Sadrith == 85
+expect item mage_ring == 1
+
+case: town-kuraplis-vengeance
+cell: Urshilaku Camp, Kurapli's Yurt
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk kurapli
+wait speaker == kurapli within 5
+run @kurapli: SetDisposition 100
+run AddTopic "personal vengeance"
+ask personal vengeance
+expect journal A2_1_Kurapli_Zallay == 1
+run AddTopic "Zallay Subaddamael"
+ask zallay subaddamael
+expect journal A2_1_Kurapli_Zallay == 10
+do Ash.Goodbye
+go Aharasaplit Camp, Zallay's Yurt
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @zallay subaddamael: SetHealth 0
+wait dead zallay subaddamael == 1 within 5
+run SetPCCrimeLevel 0
+go Urshilaku Camp, Kurapli's Yurt
+do Ash.Talk kurapli
+wait speaker == kurapli within 5
+run @kurapli: SetDisposition 100
+run AddTopic "personal vengeance"
+ask personal vengeance
+expect journal A2_1_Kurapli_Zallay == 50
+
+case: town-ra-gruzgob
+cell: Ald Daedroth, Antechamber
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk ra'gruzgob
+wait speaker == ra'gruzgob within 5
+run @ra'gruzgob: SetDisposition 100
+run AddTopic "Khajiit"
+ask khajiit
+choose 2
+expect journal MS_RaGruzgob == 10
+run Player->AddItem "ingred_moon_sugar_01" 1
+run AddTopic "little secret"
+ask little secret
+choose 1
+expect journal MS_RaGruzgob == 30
+expect item ingred_moon_sugar_01 == 0
+
+# The watch from the lighthouse, by night, and Fargoth's round past his hiding place.
+case: town-fargoths-hiding-place
+cell: Seyda Neen, Arrille's Tradehouse
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk hrisskar flat-foot
+wait speaker == hrisskar flat-foot within 5
+run AddTopic "Fargoth's hiding place"
+ask fargoth's hiding place
+choose 1
+expect journal MS_Lookout == 20
+do Ash.Goodbye
+do Ash.Time 22.5
+go outdoors by -12090 -74375 1200
+wait global fargothwalk >= 2 within 400
+do Ash.Open flora_treestump_unique
+do Ash.Take gold_001
+do Ash.Inventory
+do Ash.Use flora_treestump_unique
+wait journal MS_Lookout == 40 within 5
+do Ash.Inventory
+expect gold == 300
+go Seyda Neen, Arrille's Tradehouse
+do Ash.Talk hrisskar flat-foot
+wait speaker == hrisskar flat-foot within 5
+run AddTopic "Fargoth's hiding place"
+ask fargoth's hiding place
+expect journal MS_Lookout == 100
+expect gold == 100
+
+case: town-strange-man-at-gindralas
+cell: Ald-ruhn, Gindrala Hleran's House
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal A2_2_6thHouse 50
+go outdoors by -11937 54393 2382
+run Player->SetHealth 9000
+do Ash.Face gindrala hleran 120
+do Ash.Talk gindrala hleran
+wait speaker == gindrala hleran within 5
+run AddTopic "strange man"
+ask strange man
+expect journal A1_SleeperDreamer02 == 1
+expect item key_gindrala == 1
+do Ash.Goodbye
+go Ald-ruhn, Gindrala Hleran's House
+run Player->SetHealth 9000
+wait here dreamer_talker02 == 1 within 5
+run Player->SetHealth 9000
+run @dreamer_talker02: SetHealth 0
+wait dead dreamer_talker02 == 1 within 5
+run SetPCCrimeLevel 0
+go outdoors by -11937 54393 2382
+run Player->SetHealth 9000
+do Ash.Face gindrala hleran 120
+do Ash.Talk gindrala hleran
+wait speaker == gindrala hleran within 5
+run AddTopic "strange man"
+ask strange man
+expect journal A1_SleeperDreamer02 == 50
+
+case: town-old-tale-for-mazte
+cell: Vivec, The Lizard's Head
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->AddItem "potion_local_brew_01" 1
+do Ash.Talk ennbjof
+wait speaker == ennbjof within 5
+run AddTopic "little secret"
+ask little secret
+choose 3
+choose 4
+choose 5
+expect journal MS_Nord_burial == 1
+expect item key_tukushapal_1 == 1
+
+case: back-path-to-wraithguard
+cell: Corprusarium Bowels
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->AddItem "misc_wraithguard_no_equip" 1
+run Player->SetHealth 250
+run Player->AddItem "bk_vivecs_plan" 1
+run Player->AddItem "bk_dagoth_urs_plans" 1
+do Ash.Talk yagrum bagarn
+wait speaker == yagrum bagarn within 5
+run @yagrum bagarn: SetDisposition 100
+run AddTopic "mythopoeic enchantments"
+ask mythopoeic enchantments
+choose 2
+choose 5
+expect journal CX_BackPath == 1
+run AddTopic "Kagrenac's Planbook"
+ask kagrenac's planbook
+expect journal CX_BackPath == 5
+run AddTopic "Kagrenac's Journals"
+ask kagrenac's journals
+expect journal CX_BackPath == 10
+run Player->AddItem "bk_kagrenac'sjournal_excl" 1
+run Player->AddItem "bk_kagrenac'splans_excl" 1
+run AddTopic "mythopoeic enchantments"
+ask mythopoeic enchantments
+expect journal CX_BackPath == 25
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk yagrum bagarn
+wait speaker == yagrum bagarn within 5
+run AddTopic "mythopoeic enchantments"
+ask mythopoeic enchantments
+choose 1
+expect journal CX_BackPath == 50
+expect item wraithguard_jury_rig == 1

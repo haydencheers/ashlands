@@ -53,7 +53,7 @@ class ASHRUNTIME_API UAshDialogueSubsystem : public UGameInstanceSubsystem
 	friend class UAshSaveSubsystem;
 public:
 	// Opens a conversation with an NPC. False if one is already open or the speaker is unknown.
-	bool Start(UAshReferenceComponent* Speaker);
+	bool Start(UAshReferenceComponent* Speaker, bool bForced = false);  // forced: they begin it (ForceGreeting)
 	void End();
 	bool IsOpen() const { return Window.IsValid(); }
 	bool IsOver() const { return bGoodbye; }  // only goodbye is left to say

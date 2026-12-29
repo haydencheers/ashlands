@@ -905,7 +905,11 @@ bool UAshMagicSubsystem::UseScroll(const FString& ItemId)
 void UAshMagicSubsystem::Strike(AActor* Victim, const FString& WeaponId)
 {
 	const ash::esm::EnchantmentData* En = EnchantmentOf(WeaponId);
-	if (!En || En->type != kEnchantStrike || !SpendCharge(WeaponId, *En)) return;
+	// An arrow, bolt or thrown weapon is spent with its magic; other weapons have a charge.
+	const ash::esm::WorldDatabase* D = Db();
+	const ash::esm::BaseObject* B = D ? D->findItem(MgS(WeaponId)) : nullptr;
+	const bool bMissile = B && B->weapon && B->weapon->type >= 11;
+	if (!En || En->type != kEnchantStrike || (!bMissile && !SpendCharge(WeaponId, *En))) return;
 	const FString Source = WeaponId.ToLower();
 	UE_LOG(LogAshMagic, Display, TEXT("Strike with %s, charge left %.0f of %d"), *Source, ChargeLeft(WeaponId), int32(En->charge));
 	AffectSelf(En->effects, Source);

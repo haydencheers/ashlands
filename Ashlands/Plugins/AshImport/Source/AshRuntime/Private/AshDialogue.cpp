@@ -204,8 +204,8 @@ public:
 			V = CC && Combat().WouldAttackPlayer(CC->GetStats(), 200.f) ? 1 : 0;
 			return true;
 		}
-		case PcWerewolfKills: { double G = 0; V = global("WerewolfKills", G) ? int32(G) : 0; return true; }
-		case Werewolf: { double G = 0; V = global("PCWerewolf", G) ? int32(G) : 0; return true; }
+		case PcWerewolfKills: V = AshWerewolf::Kills(S.GetGameInstance()); return true;
+		case Werewolf: V = R && AshWerewolf::Is(S.GetGameInstance(), R) ? 1 : 0; return true;  // the speaker: a beast growls (all seven uses in the data)
 		case Weather:
 		{
 			TActorIterator<AAshSky> Sky(S.GetGameInstance()->GetWorld());
@@ -308,11 +308,17 @@ void UAshDialogueSubsystem::FillVariables(ash::dialogue::MapTextVariables& Vars)
 	Vars.set("pcnextrank", Faction ? Faction->rankName(Mine + 1) : std::string());
 }
 
-bool UAshDialogueSubsystem::Start(UAshReferenceComponent* InSpeaker)
+bool UAshDialogueSubsystem::Start(UAshReferenceComponent* InSpeaker, bool bForced)
 {
 	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	if (IsOpen() || !InSpeaker || !S || !S->DialogueSession() || !GEngine || !GEngine->GameViewport) return false;
-	if (AshWerewolf::Refuses(GetGameInstance())) return false;
+	// Nobody talks with a werewolf, but for those whose script says that they may speak up (by having this variable).
+	if (bForced && AshWerewolf::Is(GetGameInstance()))
+	{
+		const ash::script::Locals* L = S->LocalsFor(InSpeaker);
+		if (ash::script::LocalSlot Slot; !L || !L->find("allowwerewolfforcegreeting", Slot)) return false;
+	}
+	else if (AshWerewolf::Refuses(GetGameInstance())) return false;
 	Speaker = InSpeaker;
 	bGoodbye = false;
 	PendingChoices.Reset();
@@ -552,7 +558,7 @@ bool UAshDialogueSubsystem::HandleCall(const FString& Fn, UAshReferenceComponent
 	if (Fn.Equals(TEXT("GetDisposition"), ESearchCase::IgnoreCase)) { Result = Disposition(Self); return true; }
 	if (Fn.Equals(TEXT("ForceGreeting"), ESearchCase::IgnoreCase))
 	{
-		if (Self && !IsOpen()) Start(Self);
+		if (Self && !IsOpen()) Start(Self, true);
 		return true;
 	}
 	if (HandleFactionCall(Fn, Self, Args, Result)) return true;

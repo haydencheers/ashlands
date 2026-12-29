@@ -1,0 +1,296 @@
+# Small quests of Vivec and Ebonheart. Expected entries are the dialogue results and scripts in Morrowind.esm (`questcheck brief "EB_*"`).
+# What is to be stolen is picked up with nobody looking on; the theft itself is not the test's business.
+
+case: vivec-the-bad-actor
+cell: Vivec, Miun-Gei: Enchanter
+DRESS
+T miun_gei
+D miun_gei
+A annoying fool
+choose 1
+J EB_Actor 30
+V Vivec, Foreign Quarter Lower Waistworks | marcel maurard | like
+A line of work
+choose 1
+J EB_Actor 40
+V Vivec, Curio Manor | crassius curio | like
+A theater troupe
+J EB_Actor 60
+V Vivec, Foreign Quarter Lower Waistworks | marcel maurard | like
+A theater troupe
+J EB_Actor 70
+V Vivec, Miun-Gei: Enchanter | miun_gei
+A annoying fool
+J EB_Actor 80
+expect item iron shardskewer == 1
+
+case: vivec-the-dwemers-bone
+cell: Vivec, Redoran Trader
+DRESS
+R Player->SetHealth 9000
+T balen andrano
+D balen andrano
+A change her luck
+choose 1
+J EB_Bone 20
+go Vivec, Jeanne: Trader
+R Player->SetHealth 9000
+R @com_chest_02_jeanne_u: Unlock
+do Ash.Open com_chest_02_jeanne_u
+do Ash.Stow misc_dwarfbone_unique
+do Ash.Inventory
+wait journal EB_Bone == 40 within 5
+V Vivec, Redoran Trader | balen andrano
+A change her luck
+J EB_Bone 60
+expect item sleep amulet == 1
+V Vivec, Jeanne: Trader | jeanne | like
+A terrible haunting
+J EB_Bone 80
+B
+wait here dwarven ghost_jeanne_u == 1 within 5
+S dwarven ghost_jeanne_u
+wait journal EB_Bone == 90 within 5
+T jeanne
+A terrible haunting
+J EB_Bone 110
+expect item steel shardmauler == 1
+
+case: vivec-the-client-list
+cell: Ebonheart, East Empire Company Hall
+DRESS
+T bolrin
+D bolrin
+A further assistance
+J EB_Clients 10
+A information gathering
+choose 1
+J EB_Clients 30
+I bk_clientlist
+A information gathering
+J EB_Clients 50
+expect gold == 700
+
+case: vivec-danar-uvelas
+cell: Vivec, St. Olms Brewers and Fishmongers Hall
+DRESS
+R Player->SetHealth 9000
+R Journal BM_Rumors 100
+T moroni uvelas
+D moroni uvelas
+A latest rumors
+J EB_DeadMen 10
+A gone missing
+choose 1
+J EB_DeadMen 30
+go Vivec, St. Olms Underworks
+R Player->SetHealth 9000
+S corprus_stalker_danar
+wait journal EB_DeadMen == 50 within 5
+do Ash.Open corprus_stalker_danar
+do Ash.Take common_ring_danar
+do Ash.Inventory
+V Vivec, St. Olms Brewers and Fishmongers Hall | moroni uvelas
+A gone missing
+J EB_DeadMen 60
+
+case: vivec-a-friend-in-deed
+cell: Vivec, Alusaron: Smith
+DRESS
+T alusaron
+D alusaron
+A competition
+J EB_Deed 15
+A get that contract
+choose 1
+J EB_Deed 30
+I bk_contract_ralen
+A get that contract
+J EB_Deed 50
+expect item firebite war axe == 1
+
+case: vivec-dredils-delivery
+cell: Ebonheart, Grand Council Chambers
+DRESS
+T llaalam dredil
+D llaalam dredil
+A running an errand
+choose 1
+J EB_Express 20
+V Ebonheart, East Empire Company Hall | j'zhirr | like
+A delivery for Llaalam Dredil
+J EB_Express 40
+V Ebonheart, Grand Council Chambers | llaalam dredil
+A running an errand
+J EB_Express 50
+expect gold == 75
+
+case: vivec-an-apothecary-slandered
+cell: Vivec, Foreign Quarter Plaza
+DRESS
+T domalen
+J EB_False 10
+expect item bk_leaflet_false == 1
+V Vivec, Aurane Frernis: Apothecary | aurane frernis | like
+A leaflet
+J EB_False 20
+V Vivec, Foreign Quarter Plaza | domalen | like
+A leaflet
+choose 1
+J EB_False 30
+V Vivec, Telvanni Apothecary | galuro belan | like
+A leaflet
+choose 4
+J EB_False 56
+V Vivec, Aurane Frernis: Apothecary | aurane frernis | like
+A Belan makes the leaflets
+J EB_False 60
+expect gold == 100
+
+case: vivec-an-invisible-son
+cell: Vivec, St. Delyn Plaza
+DRESS
+T cassius olcinius
+D cassius olcinius
+J EB_Invisible 10
+A made invisible
+choose 1
+J EB_Invisible 30
+V Vivec, Lucretinaus Olcinius: Trader | lucretinaus olcinius | like
+A Cassius Olcinius
+J EB_Invisible 50
+V Vivec, Telvanni Mage | fevyn ralen | like
+A Cassius Olcinius
+J EB_Invisible 60
+V Vivec, Lucretinaus Olcinius: Trader | lucretinaus olcinius | like
+A debt to pay
+J EB_Invisible 90
+expect gold >= 400
+V Vivec, Telvanni Mage | fevyn ralen | like
+A debt to pay
+J EB_Invisible 100
+V Vivec, Lucretinaus Olcinius: Trader | lucretinaus olcinius | like
+A Cassius Olcinius
+J EB_Invisible 120
+
+case: vivec-the-enchanters-rats
+cell: Vivec, Telvanni Enchanter
+DRESS
+R Player->SetHealth 9000
+R Journal EB_Pest 10
+T audenian valius
+D audenian valius
+A rat infestation
+choose 1
+J EB_Pest 25
+B
+S rat_telvanni_unique_2
+T audenian valius
+A rat infestation
+J EB_Pest 30
+go Vivec, Telvanni Underworks
+R Player->SetHealth 9000
+pause 1
+S rat_telvanni_unique
+wait journal EB_Pest == 35 within 5
+V Vivec, Telvanni Enchanter | audenian valius
+A rat infestation
+J EB_Pest 40
+
+case: vivec-liberate-the-limeware
+cell: Vivec, St. Delyn Glassworker's Hall
+DRESS
+T alarvyne indalas
+D alarvyne indalas
+A dwarven limeware
+choose 1
+J EB_Shipment 20
+I misc_lw_bowl 5
+I misc_lw_cup 5
+A dwarven limeware
+J EB_Shipment 40
+expect gold > 0
+
+case: vivec-the-price-list
+cell: Vivec, St. Olms Tailors and Dyers Hall
+DRESS
+T mevure hlen
+D mevure hlen
+A prices are a bit high
+J EB_TradeSpy 10
+A bureaucracy
+choose 1
+J EB_TradeSpy 30
+I bk_letterfromllaalam2
+let m = skill mercantile
+A setting the prices
+J EB_TradeSpy 50
+B
+expect skill mercantile >= $m + 2
+
+case: vivec-for-the-love-of-a-bosmer
+cell: Vivec, Hlaalu General Goods
+DRESS
+I bk_letterfromgadayn
+T gadayn andarys
+D gadayn andarys
+A love letter
+choose 1
+J EB_Unrequited 20
+V Vivec, Hlaalu Waistworks | eraldil | like
+A love letter
+J EB_Unrequited 40
+V Vivec, Hlaalu General Goods | gadayn andarys | like
+A spoken to Eraldil
+J EB_Unrequited 50
+A backup plan
+choose 1
+J EB_Unrequited 70
+V Vivec, Hlaalu Waistworks | eraldil | like
+A apology from Gadayn
+J EB_Unrequited 90
+V Vivec, Hlaalu General Goods | gadayn andarys | like
+A deliver the potion
+J EB_Unrequited 95
+expect item light ring == 1
+go Vivec, Miun-Gei: Enchanter
+REST 11
+V Vivec, Hlaalu General Goods | gadayn andarys
+J EB_Unrequited 100
+
+case: vivec-mysterious-killings
+cell: Vivec, Office of the Watch
+DRESS
+R Player->SetHealth 9000
+T elam andas
+D elam andas
+A work
+choose 1
+J town_Vivec 10
+A seven victims
+choose 1
+J town_Vivec 15
+A witnesses
+J town_Vivec 20
+go Vivec, Foreign Quarter Underworks
+R Player->SetHealth 9000
+wait here dreamer prophet == 1 within 5
+K dreamer prophet
+V Vivec, Office of the Watch | elam andas | like
+A work
+choose 3
+choose 4
+J town_Vivec 50
+expect item indoril cuirass == 1
+expect item indoril helmet == 1
+
+case: vivec-free-the-slaves
+cell: Vivec, Jobasha's Rare Books
+DRESS
+# the count grows with each slave set free
+R set FreedSlavesCounter to 31
+T jobasha
+D jobasha
+A Twin Lamps
+J MS_JobashaAbolitionist 100
+expect item bookskill_armorer1 == 1

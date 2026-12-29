@@ -42,13 +42,13 @@ pace: real                      # only for what waits on voices, which cannot be
 | `let x = <query>`, `calc y = <sum>` | Remembers a value; `$x` uses it. |
 | `do <console command>`, `run [@id:] <script line>` | An unknown command or a line that does not run fails. |
 | `press <key>`, `keep <key> for <s>` | A key, as the player presses it. |
-| `face <id or #refnum>`, `place <x> <y> <z>` | Looks at something; stands somewhere (the data's units). |
+| `face <id or #refnum> [above <cm>]`, `place <x> <y> <z>` | Looks at something; stands somewhere (the data's units). |
 | `ask <topic>`, `choose <n>`, `pick [left or right] <row>`, `answer <n>` | Conversation, lists, message boxes. Asking needs a topic the player has heard of. |
 | `go <cell>`, `travelled` | Moves to a place; waits for a door, journey or load to end. |
 
 Queries are listed in `FRunner::Query`: `item`, `gold`, `journal`, `health <id>`, `price <row>`, `bounty`, `lock`,
 `added`, `added-kept`, `added-who`, `added-there <key>`, `added-dead <key>` (enemies added by plugins: awake, remembered, the nearest, whether one is there, or lies there dead; the id `added` is the nearest), `script-finds <id>`, `more-enemies`, `option-row`,
-`door-open`, `cell`, `hours`, `step` (the last footstep's sound), `height` and `tilt` (of a thing as drawn), `count` ("how many?"), `note <row>`, `status`, `dark`, `markers`, `marker <id>`, `quest-finished <id>` and so on. A query that has no answer fails.
+`door-open`, `cell`, `hours`, `step` (the last footstep's sound), `height` and `tilt` (of a thing as drawn), `count` ("how many?"), `note <row>`, `status`, `dark`, `werewolf [id]`, `werewolf-kills`, `markers`, `marker <id>`, `quest-finished <id>` and so on. A query that has no answer fails.
 
 **Rules for a case.** The expected value comes from the game's data, `spec/` or `docs/decisions.md`, with the source in a
 comment, never from what the game does now. Prove a new case can fail: break what it checks, see it fail, put it back.
@@ -62,7 +62,7 @@ G: format test. C: game case. S: scenario. **Gap** marks the most valuable thing
 |---|---|---|---|
 | New game to the street | C `new-game-to-the-street`, `opening-holds-the-player`, `the-ship-leaves`, `people-of-later-wait` | Choosing another race, class or sign; walking it on foot | Voices, look |
 | Saving and loading | C `save-keeps-the-game`, `save-keeps-doors-open`, `save-keeps-the-torch`, `gates-outdoors-remember`, `places-remember` | **Gap:** scripts' variables, effects under way, containers, factions, a save outdoors; an old save's format | |
-| Quests | C `guild-rat-hunt`, `main-quest.txt` , `tribunal.txt`, `bloodmoon.txt` (the three main quests from start to end), `guild-*`, `house-*`, `daedric`, `vampires`, `raven-rock`, `roadside` and `towns.txt` (made from tests/sources), `quest-targets.txt`; S `blades-errand-completion`, `egg-poachers-marker`, `telvanni-agents-marker`; G `quest_*` | **Gap:** most quests of single towns; the main quest's other ways through (killing councillors, the back path) | Whether markers help |
+| Quests | C `guild-rat-hunt`, `main-quest.txt` , `tribunal.txt`, `bloodmoon.txt` (the three main quests from start to end), `guild-*`, `house-*`, `daedric`, `vampires`, `raven-rock`, `raven-rock-carnius`, `werewolf`, `roadside`, `towns`, `vivec`, `mournhold` and `solstheim.txt` (made from tests/sources), `quest-targets.txt`; S `blades-errand-completion`, `egg-poachers-marker`, `telvanni-agents-marker`; G `quest_*` | **Gap:** the main quest's other ways through (killing councillors; the back path is tested only up to the gauntlet); armour made to order, the hired man Calvus, second endings of small quests | Whether markers help |
 | Dialogue | G `dialogue_*`, `session_*`; C through quests and arrest | Persuasion in the game, rumours | Wording, faces |
 | Fighting | G `combat_*`; C `player-kills-mudcrab`, `player-is-killed-and-returns` | **Gap:** bows, blocking, armour in a real blow, fleeing, followers | Feel, animation |
 | Magic | G `magic_*`; C `magic.txt` | **Gap:** most effects, target spells, scrolls, enchanted items, powers | Look |
@@ -79,7 +79,7 @@ G: format test. C: game case. S: scenario. **Gap** marks the most valuable thing
 | Grass and clutter | G `scatter_*`; C `scatter.txt` (queries `scattered`, `scattered-near <cm>`, `scattered-near-door <cm>`, `scattered-near-plant <cm>`, `scattered-below <cm>`, `scattered-solid`, `scattered-all`: nothing more to come); off in runs without graphics unless a case asks | Wind and tint (need graphics) | Whether it looks right in every region |
 | Added enemies | G `lively_*`; C `lively.txt` with the plugins in `tests/plugins` | A long walk, a real old save | How many feels right |
 | Interface | C `comfort.txt` (controller in lists, "how many?", the compass) | Windows driven by mouse, game pad | Layout, legibility |
-| Expansions | C `tribunal.txt`, `bloodmoon.txt`; G on the data | Raven Rock on Carnius' side, the werewolf's side of Bloodmoon, side quests | |
+| Expansions | C `tribunal.txt`, `bloodmoon.txt`; G on the data | How the werewolf looks and sounds | |
 
 ## Scenarios (`tests/scenarios/*.txt`)
 The older form, a game to each file; for new tests prefer a case. `cell:`, then `seconds after start|console command` lines, then

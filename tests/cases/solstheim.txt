@@ -1,0 +1,550 @@
+# Side quests of Solstheim. Expected entries are the dialogue results and scripts in Bloodmoon.esm (`questcheck brief "BM_*"`).
+
+case: solstheim-the-patchwork-airship
+cell: Ald-ruhn, Guild of Mages
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+go outdoors by -14917 53236 2211
+run Player->SetHealth 9000
+do Ash.Face louis beauchamp 120
+do Ash.Talk louis beauchamp
+wait speaker == louis beauchamp within 5
+run @louis beauchamp: SetDisposition 100
+run AddTopic "my airship"
+ask my airship
+expect journal BM_Airship == 10
+run AddTopic "crew has failed me"
+ask crew has failed me
+expect journal BM_Airship == 20
+choose 2
+expect journal BM_Airship == 40
+do Ash.Goodbye
+go outdoors by -189929 194916 1066
+run Player->SetHealth 9000
+do Ash.Use bk_airship_captains_journal
+wait journal BM_Airship == 60 within 5
+do Ash.TakeBook
+expect item bk_airship_captains_journal == 1
+run Player->AddItem "amulet of infectious charm" 1
+go outdoors by -14917 53236 2211
+run Player->SetHealth 9000
+do Ash.Face louis beauchamp 120
+do Ash.Talk louis beauchamp
+wait speaker == louis beauchamp within 5
+choose 4
+expect journal BM_Airship == 100
+expect gold >= 2000
+
+case: solstheim-betrayal-at-brodir-grove
+cell: Solstheim, Ulfgar the Unending's Dwelling
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Face ulfgar the unending 150
+do Ash.Talk ulfgar the unending
+wait speaker == ulfgar the unending within 5
+run @ulfgar the unending: SetDisposition 100
+run AddTopic "barbarian's sad tale"
+ask barbarian's sad tale
+expect journal BM_BrodirGrove == 10
+run AddTopic "failed in our quest"
+ask failed in our quest
+expect journal BM_BrodirGrove == 20
+do Ash.Goodbye
+run Player->AddItem "bk_sovngarde" 1
+pause 0.5
+do Ash.UseItem bk_sovngarde
+wait journal BM_BrodirGrove == 30 within 5
+wait menu == 1 within 5
+# (closes the book: it is the player's own already)
+do Ash.Inventory
+do Ash.Inventory
+expect menu == 0
+do Ash.Face ulfgar the unending 150
+do Ash.Talk ulfgar the unending
+wait speaker == ulfgar the unending within 5
+choose 1
+expect journal BM_BrodirGrove == 40
+choose 3
+expect journal BM_BrodirGrove == 60
+do Ash.Goodbye
+do Ash.Talk ulfgar the unending
+wait speaker == ulfgar the unending within 5
+do Ash.Goodbye
+wait fighting ulfgar the unending == 1 within 5
+run @ulfgar the unending: SetHealth 40
+wait journal BM_BrodirGrove == 90 within 5
+wait speaker == ulfgar the unending within 5
+do Ash.Goodbye
+wait dead ulfgar the unending == 1 within 5
+run SetPCCrimeLevel 0
+go outdoors by -184273 167978 1019
+run Player->SetHealth 9000
+wait here ulfgar_ghost == 1 within 5
+do Ash.Talk ulfgar_ghost
+wait speaker == ulfgar_ghost within 5
+expect journal BM_BrodirGrove == 100
+
+case: solstheim-in-search-of-the-falmer
+cell: Raven Rock, Bar
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run set ColonyState to 30
+do Ash.Talk athellor
+wait speaker == athellor within 5
+run @athellor: SetDisposition 100
+run AddTopic "some research"
+ask some research
+expect journal BM_Falmer == 10
+run AddTopic "absurd notion"
+ask absurd notion
+expect journal BM_Falmer == 20
+run AddTopic "Elven ancestry"
+ask elven ancestry
+expect journal BM_Falmer == 30
+run AddTopic "hire an explorer"
+ask hire an explorer
+choose 1
+expect journal BM_Falmer == 50
+do Ash.Goodbye
+go Solstheim, Jolgeirr Barrow
+run Player->SetHealth 9000
+do Ash.Use bk_snowprince
+wait journal BM_Falmer == 60 within 5
+do Ash.TakeBook
+go Raven Rock, Bar
+do Ash.Talk athellor
+wait speaker == athellor within 5
+choose 3
+expect journal BM_Falmer == 100
+# 200 on account and 800
+expect gold == 1000
+
+case: solstheim-ingmar-in-a-bind
+cell: Skaal Village, Shaman's Hut
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+go outdoors by -159703 167654 942
+run Player->SetHealth 9000
+do Ash.Face ingmar 150
+do Ash.Talk ingmar
+wait speaker == ingmar within 5
+run @ingmar: SetDisposition 100
+run AddTopic "Valbrandr draugr"
+ask valbrandr draugr
+choose 2
+expect journal BM_Ingmar == 30
+do Ash.Goodbye
+go Solstheim, Valbrandr Barrow
+run Player->SetHealth 9000
+wait here ingmar == 1 within 10
+run @ingmar: SetHealth 5000
+do Ash.Face draugr_valbrandr 250
+# the draugr is his: the player draws it and does not strike
+run @ingmar: StartCombat draugr_valbrandr
+until journal BM_Ingmar == 50 do Ash.PutInto ingmar every 5 within 120
+do Ash.Talk ingmar
+wait speaker == ingmar within 5
+expect journal BM_Ingmar == 60
+do Ash.Goodbye
+go Skaal Village, Shaman's Hut
+pause 1
+go Skaal Village, Ingmar's House
+wait here ingmar == 1 within 10
+do Ash.Talk ingmar
+wait speaker == ingmar within 5
+expect journal BM_Ingmar == 100
+
+case: solstheim-mead-hall-massacre
+cell: Solstheim, Thirsk
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal BM_Trial 100
+do Ash.Talk svenja snow-song
+wait speaker == svenja snow-song within 5
+run @svenja snow-song: SetDisposition 100
+expect journal BM_MeadHall == 10
+run AddTopic "beast must be stopped"
+ask beast must be stopped
+choose 1
+expect journal BM_MeadHall == 30
+do Ash.Goodbye
+go Solstheim, Lair of the Udyrfrykte
+run Player->SetHealth 9000
+do Ash.Slay bm_udyrfrykte
+pause 1
+wait journal BM_MeadHall == 40 within 5
+do Ash.Open bm_udyrfrykte
+do Ash.Take ingred_udyrfrykte_heart
+do Ash.Inventory
+go outdoors by -155027 190125 1813
+run Player->SetHealth 9000
+do Ash.Face svenja_outside 120
+do Ash.Talk svenja_outside
+wait speaker == svenja_outside within 5
+run @svenja_outside: SetDisposition 100
+expect journal BM_MeadHall == 50
+run AddTopic "one more task"
+ask one more task
+expect journal BM_MeadHall == 60
+do Ash.Goodbye
+go Solstheim, Hrothmund's Barrow
+run Player->SetHealth 9000
+do Ash.Use act_bm_axe_hrothmund
+wait journal BM_MeadHall == 70 within 5
+go Solstheim, Thirsk
+do Ash.Talk svenja snow-song
+wait speaker == svenja snow-song within 5
+run @svenja snow-song: SetDisposition 100
+expect journal BM_MeadHall == 100
+run AddTopic "mead hall business"
+ask mead hall business
+choose 1
+expect journal BM_MeadHall_b == 10
+run AddTopic "mead hall business"
+ask mead hall business
+choose 3
+expect journal BM_MeadHall_c == 10
+# she counts the days that the player spends in Thirsk
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+do Ash.Talk svenja snow-song
+wait speaker == svenja snow-song within 5
+run AddTopic "mead hall business"
+ask mead hall business
+choose 1
+expect journal BM_MeadHall_b == 20
+run AddTopic "mead hall business"
+ask mead hall business
+choose 3
+expect journal BM_MeadHall_c == 20
+
+case: solstheim-the-missing-missionary
+cell: Fort Frostmoth, Imperial Cult Shrine
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Talk jeleen
+wait speaker == jeleen within 5
+run @jeleen: SetDisposition 100
+run AddTopic "Mirisa never returned"
+ask mirisa never returned
+expect journal BM_Missionary == 10
+do Ash.Goodbye
+go outdoors by -166429 200978 144
+run Player->SetHealth 9000
+do Ash.Talk erna the quiet
+wait speaker == erna the quiet within 5
+run @erna the quiet: SetDisposition 100
+run AddTopic "Mirisa never returned"
+ask mirisa never returned
+expect journal BM_Missionary == 20
+do Ash.Goodbye
+go Solstheim, Thirsk
+do Ash.Talk erich the unworthy
+wait speaker == erich the unworthy within 5
+run @erich the unworthy: SetDisposition 100
+run AddTopic "Mirisa never returned"
+ask mirisa never returned
+expect journal BM_Missionary == 30
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @erich the unworthy: SetHealth 0
+wait dead erich the unworthy == 1 within 5
+wait journal BM_Missionary == 40 within 5
+run SetPCCrimeLevel 0
+do Ash.Face mirisa 150
+do Ash.Talk mirisa
+wait speaker == mirisa within 5
+run @mirisa: SetDisposition 100
+run AddTopic "held prisoner"
+ask held prisoner
+expect journal BM_Missionary == 50
+run AddTopic "travel together"
+ask travel together
+choose 1
+expect journal BM_Missionary == 60
+do Ash.Goodbye
+go Fort Frostmoth, Imperial Cult Shrine
+wait journal BM_Missionary == 100 within 15
+do Ash.Talk jeleen
+wait speaker == jeleen within 5
+expect journal BM_Missionary == 110
+expect gold == 300
+
+case: solstheim-the-moon-sugar-mystery
+cell: Fort Frostmoth, Imperial Cult Shrine
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal BM_Morale 100
+go outdoors by -175147 143576 942
+run Player->SetHealth 9000
+do Ash.Face severia gratius 120
+do Ash.Talk severia gratius
+wait speaker == severia gratius within 5
+run @severia gratius: SetDisposition 100
+run AddTopic "moon sugar investigation"
+ask moon sugar investigation
+expect journal BM_MoonSugar == 10
+run AddTopic "Imperial matter"
+ask imperial matter
+choose 1
+expect journal BM_MoonSugar == 30
+do Ash.Goodbye
+go Fort Frostmoth, Imperial Cult Shrine
+do Ash.Talk jeleen
+wait speaker == jeleen within 5
+run @jeleen: SetDisposition 100
+run AddTopic "silly song"
+ask silly song
+expect journal BM_MoonSugar == 40
+do Ash.Goodbye
+go Solstheim, Uncle Sweetshare's Workshop
+do Ash.Talk uncle sweetshare
+wait speaker == uncle sweetshare within 5
+run @uncle sweetshare: SetDisposition 100
+run AddTopic "Uncle Sweetshare"
+ask uncle sweetshare
+expect journal BM_MoonSugar == 50
+choose 2
+expect journal BM_MoonSugar == 70
+expect item fur_colovian_helm_white == 1
+do Ash.Goodbye
+go outdoors by -175147 143576 942
+run Player->SetHealth 9000
+do Ash.Face severia gratius 120
+do Ash.Talk severia gratius
+wait speaker == severia gratius within 5
+expect journal BM_MoonSugar == 100
+
+case: solstheim-captain-and-seer
+cell: Skaal Village, Shaman's Hut
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+go outdoors by -217829 187322 936
+run Player->SetHealth 9000
+do Ash.Face thormoor gray-wave 120
+do Ash.Talk thormoor gray-wave
+wait speaker == thormoor gray-wave within 5
+run @thormoor gray-wave: SetDisposition 100
+run AddTopic "that night at sea"
+ask that night at sea
+expect journal BM_CursedCaptain == 10
+run AddTopic "eternal wakefulness"
+ask eternal wakefulness
+expect journal BM_CursedCaptain == 30
+do Ash.Goodbye
+go Solstheim, Geilir the Mumbling's Dwelling
+do Ash.Talk geilir the mumbling
+wait speaker == geilir the mumbling within 5
+run @geilir the mumbling: SetDisposition 100
+run AddTopic "my only friend"
+ask my only friend
+choose 3
+expect journal BM_SadSeer == 35
+do Ash.Goodbye
+go Solstheim, Kolbjorn Barrow
+run Player->SetHealth 9000
+do Ash.Use misc_skull_oddfrid
+wait journal BM_SadSeer == 37 within 5
+expect item misc_skull_oddfrid == 1
+go Solstheim, Geilir the Mumbling's Dwelling
+do Ash.Talk geilir the mumbling
+wait speaker == geilir the mumbling within 5
+run @geilir the mumbling: SetDisposition 100
+expect journal BM_SadSeer == 40
+run AddTopic "eternal wakefulness"
+ask eternal wakefulness
+expect journal BM_CursedCaptain == 40
+run AddTopic "tell your future"
+ask tell your future
+expect journal BM_SadSeer == 100
+do Ash.Goodbye
+go outdoors by -217829 187322 936
+run Player->SetHealth 9000
+do Ash.Face thormoor gray-wave 120
+do Ash.Talk thormoor gray-wave
+wait speaker == thormoor gray-wave within 5
+expect journal BM_CursedCaptain == 50
+do Ash.Goodbye
+go Solstheim, Thirsk
+do Ash.Talk thormoor_thirsk
+wait speaker == thormoor_thirsk within 5
+expect journal BM_CursedCaptain == 100
+expect item key_gyldenhul == 1
+
+case: solstheim-tymvaul-in-the-well
+cell: Skaal Village, Lassnr's House
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Talk lassnr
+wait speaker == lassnr within 5
+run @lassnr: SetDisposition 100
+run AddTopic "old man's anguish"
+ask old man's anguish
+expect journal BM_Tymvaul == 10
+choose 2
+expect journal BM_Tymvaul == 30
+expect item key_lassnr_well == 1
+do Ash.Goodbye
+go Solstheim, Rimhull
+do Ash.Talk tymvaul
+wait speaker == tymvaul within 5
+run @tymvaul: SetDisposition 100
+run AddTopic "Mantle of Woe"
+ask mantle of woe
+expect journal BM_Tymvaul == 40
+choose 2
+expect journal BM_Tymvaul == 50
+expect item mantle of woe == 1
+do Ash.Goodbye
+go Skaal Village, Lassnr's House
+do Ash.Talk lassnr
+wait speaker == lassnr within 5
+run AddTopic "old man's anguish"
+ask old man's anguish
+choose 3
+expect journal BM_Tymvaul == 100
+expect item ingred_snowbear_pelt_unique == 5
+
+case: solstheim-a-woman-scorned
+cell: Solstheim, Kjolver's Dwelling
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Talk kjolver
+wait speaker == kjolver within 5
+run @kjolver: SetDisposition 100
+run AddTopic "dark business"
+ask dark business
+expect journal BM_WomanScorned == 10
+choose 1
+expect journal BM_WomanScorned == 30
+do Ash.Goodbye
+go Skaal Village, Erna the Quiet's House
+do Ash.Use sc_erna
+wait journal BM_WomanScorned == 40 within 5
+do Ash.TakeBook
+go outdoors by -166429 200978 144
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @erna the quiet: SetHealth 0
+wait dead erna the quiet == 1 within 5
+wait journal BM_WomanScorned == 50 within 5
+run SetPCCrimeLevel 0
+do Ash.Open erna the quiet
+do Ash.Take expensive_ring_erna
+do Ash.Inventory
+go Solstheim, Kjolver's Dwelling
+do Ash.Talk kjolver
+wait speaker == kjolver within 5
+run AddTopic "dark business"
+ask dark business
+choose 3
+expect journal BM_WomanScorned == 100
+expect gold == 1000
+
+case: solstheim-a-wifes-retribution
+cell: Solstheim, Kolfinna's Dwelling
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Talk kolfinna
+wait speaker == kolfinna within 5
+run @kolfinna: SetDisposition 100
+run AddTopic "wergild"
+ask wergild
+choose 1
+expect journal BM_Retribution == 30
+do Ash.Goodbye
+go outdoors by -181487 191063 1063
+run Player->SetHealth 9000
+do Ash.Face sigvatr the strong 120
+do Ash.Talk sigvatr the strong
+wait speaker == sigvatr the strong within 5
+run AddTopic "wergild"
+ask wergild
+expect journal BM_Retribution == 40
+do Ash.Goodbye
+do Ash.Talk sigvatr the strong
+wait speaker == sigvatr the strong within 5
+run @sigvatr the strong: SetDisposition 100
+run AddTopic "wergild"
+ask wergild
+expect journal BM_Retribution == 50
+do Ash.Goodbye
+go Solstheim, Kolfinna's Dwelling
+do Ash.Talk kolfinna
+wait speaker == kolfinna within 5
+run AddTopic "wergild"
+ask wergild
+expect journal BM_Retribution == 100
+expect item key_gustav_chest == 1

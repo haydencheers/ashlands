@@ -314,7 +314,7 @@ TArray<FString> UAshCombatSubsystem::ActorArmor(UAshCombatComponent* C) const
 
 // ---- Hits ---------------------------------------------------------------------------------------------------
 
-void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, float FatigueDamage, bool bKnockdown, const ash::esm::BaseObject* Weapon)
+void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, float FatigueDamage, bool bKnockdown, const ash::esm::BaseObject* Weapon, const ash::esm::BaseObject* Missile)
 {
 	if (!To) return;
 	UWorld* W = To->GetWorld();
@@ -323,7 +323,7 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 	const bool bToPlayer = To == ThePlayer(W);
 	UAshCombatComponent* Victim = bToPlayer ? nullptr : To->FindComponentByClass<UAshCombatComponent>();
 	if (!bToPlayer && (!Victim || Victim->IsDead())) return;
-	if (!bToPlayer && Weapon && From == ThePlayer(W))
+	if (!bToPlayer && Weapon)  // whoever wields it (HitOnMe): Ingmar has to be seen killing his draugr
 		if (const UAshReferenceComponent* Hit = To->FindComponentByClass<UAshReferenceComponent>())
 			JustHitNext.Add((Hit->Key() + TEXT("|") + UTF8_TO_TCHAR(Weapon->id.c_str())).ToLower());
 
@@ -356,7 +356,8 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
 		Final *= 1.f + FMath::Max(0.f, Mg->Total(117, From == ThePlayer(W) ? nullptr : From ? From->FindComponentByClass<UAshReferenceComponent>() : nullptr)) / 200.f;
 	// Ghosts, daedra and the like: only an enchanted weapon, or one marked for it, bites fully.
-	const bool bSpecial = Weapon && ((Weapon->item && !Weapon->item->enchantment.empty()) || (Weapon->weapon && (Weapon->weapon->flags & 1)));
+	const auto Bites = [](const ash::esm::BaseObject* B) { return B && ((B->item && !B->item->enchantment.empty()) || (B->weapon && (B->weapon->flags & 1))); };
+	const bool bSpecial = Bites(Weapon) || Bites(Missile);
 	if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>(); Mg && !bToPlayer && !bSpecial && Final > 0.f && (Weapon || From == ThePlayer(W)))
 		if (const float Resist = Mg->NormalWeaponResist(To->FindComponentByClass<UAshReferenceComponent>()); Resist > 0.f)
 		{
@@ -372,7 +373,8 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 		if (Armor.Num() && Damage > 0.f) AshWear::Damage(GetGameInstance(), Armor[FMath::RandHelper(Armor.Num())], Damage * 0.5f);
 		PlayerTakeHit(From, Final, FatigueDamage);
 		if (From && Weapon)
-			if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>()) Mg->StrikePlayer(From, UTF8_TO_TCHAR(Weapon->id.c_str()));
+			if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
+				for (const ash::esm::BaseObject* B : {Weapon, Missile}) if (B) Mg->StrikePlayer(From, UTF8_TO_TCHAR(B->id.c_str()));
 		return;
 	}
 	if (From == ThePlayer(W) && Weapon) AshWear::Damage(GetGameInstance(), UTF8_TO_TCHAR(Weapon->id.c_str()), 1.f);
@@ -392,7 +394,7 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 	if (bFromPlayer && !Victim->IsFighting() && !Victim->bCreature) CommitCrime(uint8(ash::combat::Crime::Assault), To);
 	if (bFromPlayer && Weapon)
 		if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
-			Mg->Strike(To, UTF8_TO_TCHAR(Weapon->id.c_str()));
+			for (const ash::esm::BaseObject* B : {Weapon, Missile}) if (B) Mg->Strike(To, UTF8_TO_TCHAR(B->id.c_str()));
 	if (Victim->IsDead()) return;
 	const bool bKilled = Victim->TakeHit(From, Final, FatigueDamage, bKnockdown);
 	if (bFromPlayer)
@@ -598,6 +600,7 @@ void UAshCombatSubsystem::UpdateShots(float DeltaTime)
 		Shots.RemoveAt(I);
 		Done.Actor->Destroy();
 		AActor* Struck = bHit ? Hit.GetActor() : nullptr;
+		UE_LOG(LogAshFight, Display, TEXT("The shot ends at %s: %s"), *(bHit ? Hit.ImpactPoint : To).ToCompactString(), Struck ? *Struck->GetActorNameOrLabel() : TEXT("nothing"));
 		AActor* Shooter = Done.Shooter.Get();
 		if (!Struck || !Shooter) continue;
 		UAshCombatComponent* Victim = Struck->FindComponentByClass<UAshCombatComponent>();
@@ -609,7 +612,7 @@ void UAshCombatSubsystem::UpdateShots(float DeltaTime)
 			if (UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>())
 				if (UAshReferenceComponent* R = RefOf(Struck))
 					Inv->InventoryOf(R).add(TCHAR_TO_UTF8(*(Done.Ammo.IsEmpty() ? Done.Launcher : Done.Ammo).ToLower()), 1);
-		DeliverHit(Shooter, Struck, Done.Damage, Done.FatigueDamage, false, L);
+		DeliverHit(Shooter, Struck, Done.Damage, Done.FatigueDamage, false, L, D && !Done.Ammo.IsEmpty() ? D->findItem(TCHAR_TO_UTF8(*Done.Ammo)) : nullptr);
 	}
 }
 
@@ -1413,12 +1416,12 @@ static FAutoConsoleCommandWithWorldAndArgs GAshHurtCmd(TEXT("Ash.Hurt"), TEXT("D
 			}
 	}));
 
-static FAutoConsoleCommandWithWorldAndArgs GAshSlayCmd(TEXT("Ash.Slay"), TEXT("Ash.Slay <id>: every living one of these here dies, whatever they are proof against (tests)"),
+static FAutoConsoleCommandWithWorldAndArgs GAshSlayCmd(TEXT("Ash.Slay"), TEXT("Ash.Slay <id>: every living one of these here dies, whatever they are proof against; name* for all whose id begins so (tests)"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
 	{
 		const FString Id = FString::Join(Args, TEXT(" "));
 		for (UAshCombatComponent* A : UAshCombatComponent::All(W))
-			if (const UAshReferenceComponent* R = RefOf(A->GetOwner()); R && !A->IsDead() && R->BaseId.ToString().Equals(Id, ESearchCase::IgnoreCase)) A->Kill();
+			if (const UAshReferenceComponent* R = RefOf(A->GetOwner()); R && !A->IsDead() && (Id.EndsWith(TEXT("*")) ? R->BaseId.ToString().StartsWith(Id.LeftChop(1), ESearchCase::IgnoreCase) : R->BaseId.ToString().Equals(Id, ESearchCase::IgnoreCase))) A->Kill();
 	}));
 
 static FAutoConsoleCommandWithWorldAndArgs GAshBountyCmd(TEXT("Ash.Bounty"), TEXT("Set the player's bounty: Ash.Bounty <gold>"),

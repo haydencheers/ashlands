@@ -70,7 +70,7 @@ public:
 
 	// ---- Hits between anyone ----
 	// A blow from From to To (the player or an actor with a combat component). Armour applies here.
-	void DeliverHit(AActor* From, AActor* To, float Damage, float FatigueDamage, bool bKnockdown, const ash::esm::BaseObject* Weapon);
+	void DeliverHit(AActor* From, AActor* To, float Damage, float FatigueDamage, bool bKnockdown, const ash::esm::BaseObject* Weapon, const ash::esm::BaseObject* Missile = nullptr);
 	void OnActorDied(UAshCombatComponent* Who, AActor* By);
 	// Whether an actor at peace goes for the player on sight (AIDT Fight, distance and bounty, I).
 	bool WouldAttackPlayer(const ash::combat::Stats& S, float Distance) const;
@@ -93,6 +93,7 @@ public:
 
 	// ---- Deaths, for scripts ----
 	int32 DeadCount(const FString& BaseId) const;
+	void CountDead(const FString& BaseId) { Deaths.FindOrAdd(BaseId.ToLower())++; }  // one that died out of sight
 	TArray<FString> ActorArmor(UAshCombatComponent* C) const;  // the pieces an actor wears
 	// OnDeath / OnMurder: stays true until a script has seen it (one busy with a menu must not miss it).
 	bool SeeDeath(const FString& RefKey, bool bMurder)
@@ -102,7 +103,7 @@ public:
 		return true;
 	}
 	bool IsUnheard(const FString& RefKey) const { return JustDied.Contains(RefKey); }  // (tests)
-	// The player struck this reference with this weapon since the last frame (HitOnMe).
+	// This reference was struck with this weapon since the last frame (HitOnMe).
 	bool HitThisFrame(const FString& RefKey, const FString& Weapon) const { return JustHit.Contains((RefKey + TEXT("|") + Weapon).ToLower()); }
 	// What the player stole goes into the chest marked as evidence in the nearest prison (B-016).
 	void ImpoundStolen();

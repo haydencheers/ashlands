@@ -424,6 +424,26 @@ The first entries were written the same morning, some hours after the work, from
 - **Sources:** the data: the eight evidence chests, and that the lines of an arrest are for the class of guards alone.
 - **Checked:** three new cases and the whole suite. Not checked: a long fight or flight across cells in play; how the original warns, if it does.
 
+### Quest tests: Carnius, the werewolf, small quests, the Threads
+- **What:** 79 quest cases, and one for sealed letters (`items`). Raven Rock on Carnius' side (5, `raven-rock-carnius`); Bloodmoon as a werewolf, from the first night to the hunt and both cures (7, `werewolf`); small quests of Mournhold
+  (25), Vivec and Ebonheart (14), Solstheim (11) and other places (16 more in `towns`, with the lady's ring and the back path to Wraithguard as far as the gauntlet); 26 Threads of the Webspinner in one case.
+- **Found and mended:** an enchanted arrow struck without its magic, so Falco could not be poisoned (B-030, in part); a book whose script wants to be asked first (sealed orders, the scroll against lycanthropy, nine in all) was
+  simply opened from the bag, and its script never heard of it; somebody killed by a script while the player was elsewhere did not count as dead; `HitOnMe` knew only the player's blows, so Ingmar could never be seen to kill his draugr;
+  `else set x to 8` on one line did nothing, so the matchmaker's quest stopped for good when the draw went against the player; someone at the end of a scripted walk could be set on a beam overhead for a moment. For the werewolf: B-010, and of
+  B-056 inventory, rest, the game's own figures, who may speak to a beast, and kills counted anew each night (never before, so the hunger would have come on the first night only).
+- **Decided by:** the owner asked for the tests, by a sub agent. How to mend: mine. That a werewolf's health setting (2) is a multiple and the two others are totals, that kills count from each change, and that the `set` behind `else` runs, are
+  readings of the data, not known from the original.
+- **Sources:** the dialogue, scripts and settings in the game's own files. One page of Almar's Guides, for the chance of the matchmaker's best advice (67 %, which is what the script says). UESP refused the reader and was not read; a web search showed
+  its summary, which names the entry for a date that goes badly.
+- **What the tests do not show:** as before: they jump from place to place, are given what lies or is sold somewhere, end whom they are sent against by one command, and begin some lines at the rank and entries an earlier part leaves. The
+  messenger of Raven Rock is weakened before the wolves get him (below). In `mournhold-matchmaker` and `mournhold-dwemer-warbots` chance decides, and the case accepts what fits the draw. The voices of beasts are not
+  tested. The werewolf's sickness is given by command, not by a bite.
+- **Found, not mended:** by our own rule for people without figures (spec/rules.md §1) a commoner of level 20 has 235 health and beats two wolves meant to kill him; the quest goes on if the player ends him, but it is not as meant. A balance
+  question for all such people, so not changed here. `PlayBink` still shows nothing, so Hircine's dreams come as journal entries only (another session has it).
+- **Not tested:** armour made to order (Bols Indalen, Brynjolfr), the hired man Calvus, the propylon indices, second endings of small quests. Eight more journals (`HR_OrethiSisters`, `HT_KillNeloth`, `MT_WritNeloth`, `FG_Sanit`,
+  `TG_MissionReport`, `IL_TaxesBaladas`, `IL_TraitorCoven`, `MG_Telvanni`) stand in the data and are written by nothing: cut from the original.
+- **Checked:** the whole suite once at the end: 383 passed, none failed (241 format tests counted as one, 372 cases, 10 scenarios). Not checked: by a person; with graphics or sound; a real walk through any of these.
+
 ### Health by level, jail, and whose poison it is
 - **What:** what a level gave to health stays as it was given, with the Endurance of that day (B-093). Jail names the skills that rose and fell, and the change is for good: it had been written into the sheet only, which is
   made anew at the next skill gained or load (D131). Someone who dies of magic that another cast is no longer the player's kill, also when the caster is gone and after a load (B-094, in part). Save version 25; in older

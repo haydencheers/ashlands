@@ -252,5 +252,5 @@ them).
   in the data is known to depend on it.
 - **Restarted globals:** whether a stopped then restarted global script keeps its variables. (U) We keep them.
 - **Division by zero, `Random` range:** 0 and [0, n) are our choices. (I)
-- Decisions taken for `scripts.md` §8: T25 `ElseJunk` and T26 `JunkLine` are ignored (as parsed), unresolved names
+- Decisions taken for `scripts.md` §8: T25 `ElseJunk` (but for a `set`, which runs) and T26 `JunkLine` are ignored (as parsed), unresolved names
   read 0 with a warning; all three are implemented and covered by the smoke run.

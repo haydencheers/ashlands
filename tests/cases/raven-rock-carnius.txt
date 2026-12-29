@@ -798,3 +798,252 @@ wait hours >= $h + 24 within 10
 pause 1
 wait journal CO_Estate == 50 within 10
 wait global colonystate == 34 within 5
+
+# 6. The messenger dies by the player's own hand, with his killer for his last enemy: another entry, and the same end of the errand.
+case: raven-rock-carnius-messenger-by-ones-own-hand
+cell: Fort Frostmoth, Imperial Cult Shrine
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run PCJoinFaction "East Empire Company"
+run PCRaiseRank "East Empire Company"
+run PCRaiseRank "East Empire Company"
+run PCRaiseRank "East Empire Company"
+run Journal CO_8a 50
+run Journal CO_9a 30
+run set ColonySide to 2
+run set ColonyService to 5
+run set ColonyState to 12
+go outdoors by -193058 160563 1072
+run Player->SetHealth 9000
+wait here tirvel balen == 1 within 5
+do Ash.Hurt tirvel balen 1
+wait fighting tirvel balen == 1 within 5
+do Ash.Hurt tirvel balen 9999
+wait journal CO_9a == 60 within 5
+run SetPCCrimeLevel 0
+go outdoors by -174776 143116 951
+run Player->SetHealth 9000
+do Ash.Talk hroldar the strange_b
+wait speaker == hroldar the strange_b within 5
+expect journal CO_9a == 70
+expect item bk_carniusnote == 1
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @hroldar the strange_b: SetHealth 0
+wait dead hroldar the strange_b == 1 within 5
+wait journal CO_9a == 80 within 5
+run SetPCCrimeLevel 0
+go Fort Frostmoth, Imperial Cult Shrine
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "assignment"
+ask assignment
+expect journal CO_9a == 90
+expect gold == 1000
+
+# The rest of that errand, from the entry which the case above cannot reach yet.
+case: raven-rock-carnius-messenger-dead-by-ones-hand-reported
+cell: Fort Frostmoth, Imperial Cult Shrine
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run PCJoinFaction "East Empire Company"
+run PCRaiseRank "East Empire Company"
+run PCRaiseRank "East Empire Company"
+run PCRaiseRank "East Empire Company"
+run Journal CO_8a 50
+run Journal CO_9a 60
+run set ColonySide to 2
+run set ColonyService to 5
+run set ColonyState to 12
+go outdoors by -174776 143116 951
+run Player->SetHealth 9000
+run @hroldar the strange_b: Enable
+do Ash.Talk hroldar the strange_b
+wait speaker == hroldar the strange_b within 5
+expect journal CO_9a == 70
+expect item bk_carniusnote == 1
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @hroldar the strange_b: SetHealth 0
+wait dead hroldar the strange_b == 1 within 5
+wait journal CO_9a == 80 within 5
+run SetPCCrimeLevel 0
+go Fort Frostmoth, Imperial Cult Shrine
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "assignment"
+ask assignment
+expect journal CO_9a == 90
+
+# Hroldar killed without being told to: no reward, says Carnius, and pays all the same (as the data has it)
+case: raven-rock-carnius-hroldar-too-soon
+cell: Fort Frostmoth, Imperial Cult Shrine
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run PCJoinFaction "East Empire Company"
+run PCRaiseRank "East Empire Company"
+run PCRaiseRank "East Empire Company"
+run PCRaiseRank "East Empire Company"
+run Journal CO_8a 50
+run Journal CO_9a 60
+run set ColonySide to 2
+run set ColonyService to 5
+run set ColonyState to 12
+go outdoors by -174776 143116 951
+run Player->SetHealth 9000
+run @hroldar the strange_b: Enable
+run Player->SetHealth 9000
+run @hroldar the strange_b: SetHealth 0
+wait dead hroldar the strange_b == 1 within 5
+run SetPCCrimeLevel 0
+go Fort Frostmoth, Imperial Cult Shrine
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "assignment"
+ask assignment
+expect journal CO_9a == 90
+
+# Falco poisoned under the player's own eyes: seen, and the errand has failed
+case: raven-rock-carnius-assassin-seen
+cell: Fort Frostmoth, Imperial Cult Shrine
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run PCJoinFaction "East Empire Company"
+run PCRaiseRank "East Empire Company"
+run PCRaiseRank "East Empire Company"
+run PCRaiseRank "East Empire Company"
+run PCRaiseRank "East Empire Company"
+run PCRaiseRank "East Empire Company"
+run set ColonySide to 2
+run set ColonyService to 5
+run set ColonyState to 20
+run Journal CO_12a 5
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run @carnius magius: SetDisposition 100
+run AddTopic "Baslod"
+ask baslod
+expect journal CO_12a == 10
+do Ash.Goodbye
+go outdoors by -201762 160844 1650
+run Player->SetHealth 9000
+do Ash.Use steel longbow_carnius
+wait item steel longbow_carnius == 1 within 3
+do Ash.UseItem steel longbow_carnius
+do Ash.PutInto ac_furn_rug_colony2
+press F
+wait journal CO_12a == 30 within 40
+do Ash.Face falco galenus 200
+wait journal CO_12a == 150 within 5
+run SetPCCrimeLevel 0
+go Fort Frostmoth, Imperial Cult Shrine
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+
+# The trader instead of the smith; Baro and Seler killed instead of talked to
+case: raven-rock-carnius-the-trader
+cell: Fort Frostmoth, Imperial Cult Shrine
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run PCJoinFaction "East Empire Company"
+run PCRaiseRank "East Empire Company"
+run Journal CO_1 50
+run Journal CO_3 70
+run set ColonySide to 2
+run set ColonyState to 5
+run Journal CO_4 20
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "decision"
+ask decision
+choose 5
+expect journal CO_4 == 70
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+wait journal CO_4 == 90 within 10
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "assignment"
+ask assignment
+expect journal CO_4 == 110
+
+case: raven-rock-carnius-baro-killed
+cell: Fort Frostmoth, Imperial Cult Shrine
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run PCJoinFaction "East Empire Company"
+run PCRaiseRank "East Empire Company"
+run PCRaiseRank "East Empire Company"
+run set ColonySide to 2
+run set ColonyService to 5
+run set ColonyState to 5
+run Journal CO_5 30
+go outdoors by -199192 156647 223
+run Player->SetHealth 9000
+wait here baro egnatius == 1 within 5
+run Player->SetHealth 9000
+run @baro egnatius: SetHealth 0
+wait dead baro egnatius == 1 within 5
+wait journal CO_5 == 200 within 5
+run SetPCCrimeLevel 0
+go Fort Frostmoth, Imperial Cult Shrine
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "assignment"
+ask assignment
+expect journal CO_5 == 210
+
+case: raven-rock-carnius-seler-killed
+cell: Raven Rock, Bar
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run PCJoinFaction "East Empire Company"
+run PCRaiseRank "East Empire Company"
+run PCRaiseRank "East Empire Company"
+run PCRaiseRank "East Empire Company"
+run set ColonySide to 2
+run set ColonyState to 10
+run Journal CO_7 20
+wait here seler favelnim == 1 within 5
+run Player->SetHealth 9000
+run @seler favelnim: SetHealth 0
+wait dead seler favelnim == 1 within 5
+wait journal CO_7 == 70 within 5
+run SetPCCrimeLevel 0
+go Fort Frostmoth, Imperial Cult Shrine
+do Ash.Talk carnius magius
+wait speaker == carnius magius within 5
+run AddTopic "Seler Favelnim"
+ask seler favelnim
+expect journal CO_7 == 110
+expect gold == 2000

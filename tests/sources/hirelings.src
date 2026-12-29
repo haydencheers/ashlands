@@ -1,0 +1,174 @@
+# Those who serve for hire: Calvus Horatius of Mournhold (scripts Mercenary_Calvus and Contract_Calvus in Tribunal.esm) and the pack rats of
+# Rerlas Mon. The data has no others with a contract. That the profit moves with what is shared is the engine's part: his script only reads it.
+
+# Too poor, refused, hired, told to wait and to follow, through a door, and across a save.
+case: calvus-hired-and-kept
+cell: Mournhold, Royal Palace: Courtyard
+DRESS
+R Player->SetHealth 9000
+F calvus horatius 150
+T calvus horatius
+A available for hire
+choose 2
+expect local calvus horatius companion == 0
+B
+I gold_001 250
+T calvus horatius
+A available for hire
+choose 1
+expect gold == 250
+B
+T calvus horatius
+A available for hire
+choose 3
+J Merc_Calvus 1
+expect gold == 0
+expect local calvus horatius companion == 1
+expect local calvus horatius contract_calvus == 1
+A contract
+B
+wait global contract_calvus_days_left == 30 within 5
+go Mournhold, Great Bazaar
+R Player->SetHealth 9000
+wait here calvus horatius == 1 within 5
+# the plan: wait here, then follow
+T calvus horatius
+A change the plan
+choose 1
+B
+go Mournhold, Godsreach
+pause 1
+expect here calvus horatius == 0
+go Mournhold, Great Bazaar
+wait here calvus horatius == 1 within 5
+F calvus horatius 150
+T calvus horatius
+A change the plan
+choose 2
+B
+REST 1
+expect global contract_calvus_days_left == 29
+F calvus horatius 150
+do Ash.Save hired
+do Ash.Load hired
+travelled
+wait here calvus horatius == 1 within 5
+expect local calvus horatius companion == 1
+expect global contract_calvus_days_left == 29
+expect journal Merc_Calvus == 1
+go Mournhold, Godsreach
+wait here calvus horatius == 1 within 5
+# he comes when left behind
+place 1467 51 120
+wait apart calvus horatius < 400 within 60
+
+# The thirty days run out while he is by; he can be had again.
+case: calvus-contract-runs-out
+cell: Mournhold, Royal Palace: Courtyard
+DRESS
+R Player->SetHealth 9000
+I gold_001 500
+F calvus horatius 150
+T calvus horatius
+A available for hire
+choose 3
+B
+# by his script: in another month, and past the day of the month he was hired on
+REST 32
+wait local calvus horatius contract_calvus == 0 within 5
+expect local calvus horatius companion == 0
+T calvus horatius
+A available for hire
+choose 4
+J Merc_Calvus 11
+expect gold == 0
+expect local calvus horatius companion == 1
+wait global contract_calvus_days_left == 30 within 5
+B
+go Mournhold, Great Bazaar
+wait here calvus horatius == 1 within 5
+
+# What he is given and what is taken from him; robbed, he warns by a box and then quits for good.
+case: calvus-robbed-quits
+cell: Mournhold, Royal Palace: Courtyard
+DRESS
+R Player->SetHealth 9000
+I gold_001 250
+I ebony_cuirass
+F calvus horatius 150
+T calvus horatius
+A available for hire
+choose 3
+do Ash.Service share
+expect inventory-open == 1
+let v = item-value ebony_cuirass
+do Ash.Stow ebony_cuirass
+expect local calvus horatius minimumprofit == $v
+do Ash.Take ebony_cuirass
+expect local calvus horatius minimumprofit == 0
+expect bounty == 0
+do Ash.Inventory
+expect box == 0
+T calvus horatius
+do Ash.Service share
+do Ash.Take gold_001
+expect local calvus horatius minimumprofit < 0
+do Ash.Inventory
+wait box == 1 within 3
+expect box-buttons == 2
+answer 1
+wait inventory-open == 1 within 3
+do Ash.Inventory
+wait box == 1 within 3
+answer 0
+# his contract's script lets him go in the same frame, before his own can speak up: he says why when spoken to (spec/script-runtime.md §10)
+wait local calvus horatius companion == 0 within 5
+expect local calvus horatius contract_calvus == 0
+T calvus horatius
+J Merc_Calvus_Quit 1
+B
+T calvus horatius
+B
+go Mournhold, Great Bazaar
+pause 1
+expect here calvus horatius == 0
+
+# A pack rat carries things and comes along, through a door and a save.
+case: pack-rat-carries
+cell: Mournhold, Great Bazaar
+DRESS
+R Player->SetHealth 9000
+I gold_001 100
+I ebony_cuirass
+F rerlas mon 150
+T rerlas mon
+A selling off
+choose 3
+J MS_BadPets 110
+B
+wait here rat_pack_rerlas == 1 within 5
+do Ash.Face rat_pack_rerlas 100
+pause 1
+do Ash.Use rat_pack_rerlas
+wait speaker == rat_pack_rerlas within 5
+do Ash.Service share
+do Ash.Stow ebony_cuirass
+do Ash.Inventory
+expect item ebony_cuirass == 0
+expect box == 0
+F rat_pack_rerlas 100
+T rat_pack_rerlas
+choose 2
+B
+go Mournhold, Godsreach
+wait here rat_pack_rerlas == 1 within 5
+F rat_pack_rerlas 100
+do Ash.Save rat
+do Ash.Load rat
+travelled
+wait here rat_pack_rerlas == 1 within 5
+T rat_pack_rerlas
+do Ash.Service share
+do Ash.Take ebony_cuirass
+do Ash.Inventory
+expect item ebony_cuirass == 1

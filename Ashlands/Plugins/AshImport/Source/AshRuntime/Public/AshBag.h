@@ -73,6 +73,7 @@ public:
 	SLATE_BEGIN_ARGS(SAshBagWindow) {}
 		SLATE_ARGUMENT(TWeakObjectPtr<UGameInstance>, Game)
 		SLATE_ARGUMENT(FString, ContainerName)  // empty: the player's things alone
+		SLATE_ATTRIBUTE(FText, ContainerNote)   // a line over the container's things: what a hired companion has gained
 		SLATE_ARGUMENT(bool, Corpse)
 		SLATE_ARGUMENT(TSharedPtr<FSlateBrush>, Portrait)
 		SLATE_EVENT(FOnTurn, OnTurn)

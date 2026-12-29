@@ -233,6 +233,8 @@ void UAshInventorySubsystem::Harvest(UAshReferenceComponent* R)
 		M->Show(Names.Num() ? FString::Printf(TEXT("%s added"), *FString::Join(Names, TEXT(", "))) : FString(TEXT("There is nothing there.")));
 }
 
+static ash::script::Locals* Hired(const UAshInventorySubsystem* Inv, UAshReferenceComponent* R, ash::script::LocalSlot& Profit);
+
 void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 {
 	CloseWindow();
@@ -268,11 +270,20 @@ void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 		PortraitBrush->ImageSize = FVector2D(AAshPortrait::Width / 2, AAshPortrait::Height / 2);
 	}
 	Portrait = R ? nullptr : AAshPortrait::Make(GetWorld(), PortraitPicture);
+	TAttribute<FText> Note;
+	if (ash::script::LocalSlot Slot; Hired(this, R, Slot))
+		Note = TAttribute<FText>::CreateLambda([this, Weak = TWeakObjectPtr<UAshReferenceComponent>(R)]()
+		{
+			ash::script::LocalSlot Profit;
+			const ash::script::Locals* L = Hired(this, Weak.Get(), Profit);
+			return L && Db() ? FText::FromString(FString::Printf(TEXT("%s: %.0f"), *InvFromUtf8(Db()->gameString("sProfitValue", "Profit")), L->get(Profit))) : FText();
+		});
 	TSharedRef<SAshBagWindow> W = SNew(SAshBagWindow)
 		.Game(GetGameInstance())
 		.Portrait(Portrait.IsValid() ? PortraitBrush : nullptr)
 		.OnTurn(SAshBagWindow::FOnTurn::CreateLambda([this](float By) { if (Portrait.IsValid()) Portrait->Turn(By); }))
 		.ContainerName(OpenHolderName)
+		.ContainerNote(Note)
 		.OnDrop(SAshBagWindow::FOnDrop::CreateLambda([this](const FString& Id, bool bAll) { if (bAll) DropFromPlayer(Id, true); else AskDrop(Id); }))
 		.OnBind(SAshBagWindow::FOnBind::CreateLambda([this](int32 Number, const FString& Id) { AshQuickKeys::Bind(GetGameInstance(), Number, Id); }))
 		.OnTake(SAshBagWindow::FOnRow::CreateLambda([this](const FString& Id) { AskMove(true, Id); }))
@@ -302,6 +313,17 @@ void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 	UE_LOG(LogAshInventory, Display, TEXT("Opened %s: %d stacks"), R ? *OpenHolderName : TEXT("inventory"), R ? int32(InventoryOf(R).stacks().size()) : int32(Player.stacks().size()));
 }
 
+// A hired companion keeps count of what they have gained or lost by sharing, in the script variable minimumProfit; the script makes them quit when
+// it is below nothing.
+static ash::script::Locals* Hired(const UAshInventorySubsystem* Inv, UAshReferenceComponent* R, ash::script::LocalSlot& Profit)
+{
+	UAshScriptSubsystem* S = Inv->GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	const UAshCombatComponent* C = R && R->GetOwner() ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+	ash::script::Locals* L = S && C && !C->IsDead() ? S->LocalsFor(R) : nullptr;
+	ash::script::LocalSlot With;
+	return L && L->find("companion", With) && L->get(With) == 1.0 && L->find("minimumprofit", Profit) ? L : nullptr;
+}
+
 void UAshInventorySubsystem::ToggleInventory()
 {
 	if (Window.IsValid()) CloseWindow();
@@ -324,12 +346,24 @@ void UAshInventorySubsystem::CloseWindow()
 	Portrait.Reset();
 	bBody = false;
 	Window.Reset();
+	const TWeakObjectPtr<UAshReferenceComponent> Left = OpenHolder;
 	OpenHolder.Reset();
 	if (bWasOpen)
 		if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
 		{
 			AshPad::Restore(PC->GetGameInstance());
 		}
+	// A companion left poorer than when hired: one is warned, and may go back to sharing.
+	ash::script::LocalSlot Profit;
+	const ash::script::Locals* L = bWasOpen ? Hired(this, Left.Get(), Profit) : nullptr;
+	UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>();
+	if (const ash::esm::WorldDatabase* D = Db(); D && M && L && L->get(Profit) < 0.0)
+	{
+		auto Word = [D](const char* Key, const char* Else) { return InvFromUtf8(D->gameString(Key, Else)); };
+		M->ShowWithCallback(Word("sCompanionWarningMessage", "Your companion is poorer than when hired, and will leave you."),
+			{Word("sCompanionWarningButtonOne", "Let them go."), Word("sCompanionWarningButtonTwo", "Go back to sharing.")},
+			[Weak = TWeakObjectPtr<UAshInventorySubsystem>(this), Left](int32 Button) { if (Button == 1 && Weak.IsValid() && Left.IsValid()) Weak->OpenContainer(Left.Get()); });
+	}
 }
 
 void UAshInventorySubsystem::AskMove(bool bToPlayer, const FString& Id)
@@ -420,6 +454,13 @@ void UAshInventorySubsystem::Move(bool bToPlayer, const FString& Id, int32 Most)
 		Taken += S.count;
 	}
 	for (const ash::items::ItemStack& S : Moving) From.removeExact(S.id, S.count, S.state);
+	if (ash::script::LocalSlot Profit; ash::script::Locals* L = bPickpocket ? nullptr : Hired(this, OpenHolder.Get(), Profit))
+	{
+		const ash::esm::BaseObject* B = ItemRecord(Id);
+		const int32 Coins = ash::items::goldDenomination(Key);
+		const double Worth = double(Coins ? Coins : B && B->item ? B->item->value : B && B->light ? B->light->value : 0) * Taken;
+		L->set(Profit, L->get(Profit) + (bToPlayer ? -Worth : Worth));
+	}
 	// What someone no longer has comes off their body.
 	if (AActor* Body = OpenHolder->GetOwner())
 	{

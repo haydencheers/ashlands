@@ -74,6 +74,7 @@ public:
 	bool IsDead() const { return bDead; }
 	bool IsFighting() const { return State != EState::Peace && !bDead; }
 	AActor* GetTarget() const { return Target.Get(); }
+	AActor* FoughtLast() const { return Fought.Get(); }  // of someone dead
 	int32 FriendHits = 0;  // blows from the player while not yet fighting them
 
 	// A blow from Attacker (the player, or another actor) of Damage health and FatigueDamage fatigue, already reduced
@@ -152,7 +153,7 @@ private:
 	FString Weapon;
 	bool bWeaponChosen = false;
 	EState State = EState::Peace;
-	TWeakObjectPtr<AActor> Target;
+	TWeakObjectPtr<AActor> Target, Fought;
 	float Timer = 0.f;
 	float HitAt = 0.f;
 	int32 AttackIndex = 0;

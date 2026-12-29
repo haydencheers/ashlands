@@ -159,7 +159,7 @@ Survey: `dialsurvey npdt`. Code: `ActorData::faction`, `ActorData::stats` (`NpcS
 
 Same layout family as NPC_: NAME, MODL (the creature's own skinned model, which is also its skeleton), FNAM, NPDT (96 bytes of stats), FLAG, NPCO, NPCS, AI*, SCRI, CNAM (a creature whose sounds this one uses, I), XSCL (`f32` scale, 42 records).
 
-**FLAG (O, consistent across samples; meanings I):** 0x10 swims (slaughterfish), 0x20 flies (cliff racer, netch), 0x40 walks (mudcrab, rat, guar), 0x1 biped and 0x4 uses weapon and shield (dremora: 0x0D). 0x8 is set on every sample checked. The importer rests walkers on the ground and leaves swimmers and fliers at their stored height.
+**FLAG (O, consistent across samples; meanings I):** 0x10 swims (slaughterfish), 0x20 flies (cliff racer, netch), 0x40 walks (mudcrab, rat, guar), 0x1 biped and 0x4 uses weapon and shield (dremora: 0x0D). 0x8 is set on every sample checked. The importer rests walkers on the ground and leaves fliers, and what only swims, at their stored height. Goblins and the pack rat have 0x50, swims and walks: they are walkers.
 
 ### 4.2.1 CREA NPDT (96 bytes)
 

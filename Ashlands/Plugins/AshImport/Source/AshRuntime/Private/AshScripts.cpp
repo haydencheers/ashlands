@@ -777,7 +777,7 @@ public:
 			}
 			AActor* Other = ActorOf(findRef(Args.size() && Args[0].isString ? Args[0].text : std::string_view("player")));
 			if (Fn == functionId("GetAttacked")) return CC->bWasHit || CC->IsFighting() ? 1 : 0;
-			if (Fn == functionId("GetTarget")) return CC->IsFighting() && CC->GetTarget() == Other ? 1 : 0;
+			if (Fn == functionId("GetTarget")) return Other && (CC->IsDead() ? CC->FoughtLast() : CC->IsFighting() ? CC->GetTarget() : nullptr) == Other ? 1 : 0;
 			if (Fn == functionId("StartCombat")) { UE_LOG(LogAshScript, Display, TEXT("StartCombat %s -> %s"), *GetNameSafe(A), *GetNameSafe(Other)); CC->StartCombat(Other, true); }
 			else if (Fn == functionId("StopCombat"))
 			{

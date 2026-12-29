@@ -248,8 +248,9 @@ them).
 - **Missing implicit reference:** what does the original do when a function needs a reference and the script has
   none? (U) Planned: host error plus 0.
 - **Inventory scripts:** whether items in containers, not only the player's inventory, run their scripts. (U)
-- **Running order:** whether object scripts run before or after global scripts within a frame. (U) No script
-  in the data is known to depend on it.
+- **Running order:** whether object scripts run before or after global scripts within a frame. (U) One pair in
+  the data depends on it: `Contract_Calvus` (global) ends the contract of a robbed Calvus, and `Mercenary_Calvus` (on him) speaks up only while
+  the contract stands. We run the global first, so he says that he quits only when spoken to. To be tried in the original.
 - **Restarted globals:** whether a stopped then restarted global script keeps its variables. (U) We keep them.
 - **Division by zero, `Random` range:** 0 and [0, n) are our choices. (I)
 - Decisions taken for `scripts.md` §8: T25 `ElseJunk` (but for a `set`, which runs) and T26 `JunkLine` are ignored (as parsed), unresolved names

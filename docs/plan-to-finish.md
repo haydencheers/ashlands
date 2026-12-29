@@ -50,7 +50,7 @@ they have finished needs no hurry.
 | Morag Tong: joining, 16 writs, the Dark Brotherhood (guild-morag-tong.txt) and 26 of the 27 Threads | M | done |
 | Vampires: turning, three clans, others' errands, the cure (vampires.txt); a bite in a fight is not tested | M | done |
 | Daedric quests (daedric.txt); people on the road (roadside.txt) | L | done |
-| Small quests by town (towns, vivec, mournhold, solstheim.txt); left: armour made to order, Calvus, the propylon indices, some second endings | L | done but for those |
+| Small quests by town (towns, vivec, mournhold, solstheim.txt; smiths, hirelings, propylons, other-ends-*.txt); left: a few second endings | L | done but for those |
 | East Empire Company and Raven Rock on Falco's side (raven-rock.txt) | L | done |
 | The same on Carnius' side (raven-rock-carnius.txt); the werewolf side of Bloodmoon (werewolf.txt) | L | done |
 

@@ -481,6 +481,7 @@ void UAshCombatComponent::Kill(AActor* By)
 	if (bDead) return;
 	BuildStats();
 	Stats->health = 0.f;
+	if (!Target.IsValid() && By && By != GetOwner()) Target = By;
 	Die();
 	if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(this)) C->OnActorDied(this, By);
 }
@@ -489,6 +490,7 @@ void UAshCombatComponent::Die()
 {
 	bDead = true;
 	State = EState::Dead;
+	Fought = Target;  // their script may ask whom they fought when they fell
 	Target.Reset();
 	SetWanderActive(false);
 	Playing = nullptr;

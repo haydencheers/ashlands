@@ -1,0 +1,922 @@
+# The other ways the small quests of Mournhold can go: refusals, failures, lies and dead people. mournhold.src has the usual way of each.
+# Expected entries are the dialogue results and scripts in Tribunal.esm.
+
+case: mournhold-refusals
+cell: Mournhold, The Winged Guar
+DRESS
+R Player->SetHealth 9000
+T hession
+A some work
+choose 2
+J MS_Bouncer 200
+V Mournhold, Godsreach | thrud
+A Dilborn
+choose 2
+J MS_BarbarianBook 100
+T high_pockets
+A clay-brained Nord
+A had my revenge
+choose 2
+J MS_HolyElf 110
+V Mournhold, Andoren Manor | deldrise andoren
+A see my husband
+choose 2
+J MS_Adulterer 100
+V Mournhold, Geon Auline's House | geon auline
+A collector
+A Droth Dagger
+choose 2
+J MS_EstateSale 90
+V Mournhold, Great Bazaar | meryn othralas
+A looks like Tarvus
+choose 2
+J MS_Performers 100
+T marena gilnith
+D marena gilnith
+A busy
+A Meet someone new
+choose 1
+choose 4
+J MS_MatchMaker 200
+V Mournhold, Vacant Manor | dovor oren | like
+A business
+A assist
+A Soscean
+choose 2
+J MS_Warlords 200
+V Mournhold, Craftsmen's Hall | detritus caria
+A my collection
+choose 2
+J MS_ClutterCollector 100
+V Mournhold, Ignatius Flaccus' House | ignatius_flaccus
+A repair my bots
+choose 2
+J MS_BattleBots1 100
+V Old Mournhold: Bazaar Sewers | narisa adus
+A Black Dart Gang
+choose 2
+J MS_BlackDart 15
+
+case: mournhold-bouncer-knocks-out
+cell: Mournhold, The Winged Guar
+DRESS
+R Player->SetHealth 9000
+T hession
+A some work
+choose 1
+# one of the guests has seen how he plays; whoever has not been to Solstheim hears only of that
+R Journal BM_Rumors 100
+T ra'tesh
+D ra'tesh
+A latest rumors
+expect local galms seles known == 1
+T galms seles
+D galms seles
+A game of shells
+choose 1
+J MS_Bouncer_Galms 50
+expect local hession hessknown == 1
+T denegor
+A causing problems
+choose 2
+B
+wait fighting denegor == 1 within 5
+# tired out, and then blows of a trained fist
+R Player->SetHandToHand 100
+R Player->SetStrength 100
+R @denegor: SetFatigue 1
+F denegor 90
+until journal MS_Bouncer == 30 do face denegor then Ash.Attack 0.6 every 1.5 within 30
+go Mournhold, Godsreach
+V Mournhold, The Winged Guar | hession
+A all the problems out there
+choose 1
+J MS_Bouncer 120
+expect gold == 1000
+
+case: mournhold-bouncer-kills
+cell: Mournhold, The Winged Guar
+DRESS
+R Player->SetHealth 9000
+T hession
+A some work
+choose 1
+K denegor
+wait journal MS_Bouncer == 40 within 5
+R SetPCCrimeLevel 0
+T hession
+A all the problems out there
+choose 1
+J MS_Bouncer 130
+expect gold == 100
+
+case: mournhold-dilborn-alone
+cell: Old Mournhold: Residential Sewers
+DRESS
+R Player->SetHealth 9000
+S drathas nerus
+S melur savil
+S alam merys
+wait journal MS_BarbarianBook_B == 1 within 5
+T dilborn
+J MS_BarbarianBook_B 100
+
+case: mournhold-thrud-falls
+cell: Mournhold, Godsreach
+DRESS
+R Player->SetHealth 9000
+F thrud 150
+T thrud
+A Dilborn
+choose 1
+go Old Mournhold: Residential Sewers
+R Player->SetHealth 9000
+wait here thrud == 1 within 10
+S thrud
+S drathas nerus
+S melur savil
+S alam merys
+wait journal MS_BarbarianBook == 140 within 5
+
+case: mournhold-dilborn-falls
+cell: Mournhold, Godsreach
+DRESS
+R Player->SetHealth 9000
+F thrud 150
+T thrud
+A Dilborn
+choose 1
+go Old Mournhold: Residential Sewers
+R Player->SetHealth 9000
+wait here thrud == 1 within 10
+S dilborn
+S drathas nerus
+S melur savil
+S alam merys
+wait journal MS_BarbarianBook == 150 within 5
+
+case: mournhold-both-fall
+cell: Mournhold, Godsreach
+DRESS
+R Player->SetHealth 9000
+F thrud 150
+T thrud
+A Dilborn
+choose 1
+go Old Mournhold: Residential Sewers
+R Player->SetHealth 9000
+wait here thrud == 1 within 10
+S dilborn
+S thrud
+S drathas nerus
+S melur savil
+S alam merys
+wait journal MS_BarbarianBookC == 1 within 5
+
+case: mournhold-husband-catches-the-spy
+cell: Mournhold, Andoren Manor
+DRESS
+R Player->SetHealth 9000
+T deldrise andoren
+A see my husband
+choose 1
+go Mournhold, Godsreach
+R Player->SetHealth 9000
+until journal MS_Adulterer == 20 do Ash.Face taren andoren 1000 every 1 within 20
+# too near for too long
+until speaker == taren andoren do Ash.Face taren andoren 300 every 1 within 20
+J MS_Adulterer 110
+B
+V Mournhold, Andoren Manor | deldrise andoren
+A see my husband
+J MS_Adulterer 170
+
+case: mournhold-husband-killed
+cell: Mournhold, Andoren Manor
+DRESS
+R Player->SetHealth 9000
+T deldrise andoren
+A see my husband
+choose 1
+go Mournhold, Godsreach
+R Player->SetHealth 9000
+wait here taren andoren == 1 within 5
+K taren andoren
+wait journal MS_Adulterer == 120 within 5
+R SetPCCrimeLevel 0
+V Mournhold, Andoren Manor | deldrise andoren
+J MS_Adulterer 160
+
+case: mournhold-the-other-woman-killed
+cell: Mournhold, Andoren Manor
+DRESS
+R Player->SetHealth 9000
+T deldrise andoren
+A see my husband
+choose 1
+go Mournhold, Godsreach
+R Player->SetHealth 9000
+until journal MS_Adulterer == 20 do Ash.Face taren andoren 1000 every 1 within 20
+until journal MS_Adulterer == 30 do Ash.Face taren andoren 1100 every 1 within 120
+K velyna seran
+wait journal MS_Adulterer == 130 within 5
+R SetPCCrimeLevel 0
+V Mournhold, Andoren Manor | deldrise andoren
+J MS_Adulterer 180
+expect gold == 1000
+
+case: mournhold-estate-sale-liar-caught
+cell: Mournhold, Thendas Manor
+DRESS
+R Journal MS_EstateSale 20
+T arnsa thendas
+A know my husband
+choose 2
+J MS_EstateSale 25
+B
+# she speaks no more of it; the dagger can be stolen
+R @com_chest_02_thendas1: Unlock
+do Ash.Open com_chest_02_thendas1
+do Ash.Take silver dagger_droth_unique
+do Ash.Inventory
+wait journal MS_EstateSale == 30 within 5
+R SetPCCrimeLevel 0
+V Mournhold, Geon Auline's House | geon auline
+A Droth Dagger
+choose 3
+J MS_EstateSale 70
+
+case: mournhold-estate-sale-sold-elsewhere
+cell: Mournhold, Geon Auline's House
+DRESS
+R Player->SetHealth 9000
+R Journal MS_EstateSale 40
+R set Droth_var to 1
+T geon auline
+A Droth Dagger
+choose 5
+J MS_EstateSale 60
+
+case: mournhold-estate-sale-geon-killed
+cell: Mournhold, Geon Auline's House
+DRESS
+R Player->SetHealth 9000
+R Journal MS_EstateSale 20
+K geon auline
+wait journal MS_EstateSale == 100 within 5
+R SetPCCrimeLevel 0
+
+case: mournhold-wood-elf-and-the-sermons
+cell: Mournhold, Godsreach
+DRESS
+I bk_SaryonisSermons
+T high_pockets
+A clay-brained Nord
+A Saryoni's Sermons
+choose 1
+J MS_HolyElf 30
+expect item bk_saryonissermons == 0
+go Mournhold, The Winged Guar
+pause 1
+go Mournhold, Godsreach
+pause 1
+T high_pockets
+choose 1
+J MS_HolyElf 100
+expect item bk_saryonissermons == 1
+expect item ring of icegrip == 1
+
+case: mournhold-wood-elf-talked-down
+cell: Mournhold, Godsreach
+DRESS
+F high_pockets 150
+T high_pockets
+A clay-brained Nord
+A had my revenge
+choose 1
+go Mournhold, The Winged Guar
+wait here high_pockets == 1 within 10
+T holmar
+D holmar
+A back for another round
+choose 1
+J MS_HolyElf 150
+B
+T high_pockets
+J MS_HolyElf 200
+expect gold == 250
+
+case: mournhold-wood-elf-knocks-out
+cell: Mournhold, Godsreach
+DRESS
+R Player->SetHealth 9000
+F high_pockets 150
+T high_pockets
+A clay-brained Nord
+A had my revenge
+choose 1
+go Mournhold, The Winged Guar
+R Player->SetHealth 9000
+wait here high_pockets == 1 within 10
+T holmar
+A back for another round
+choose 2
+B
+wait fighting holmar == 1 within 5
+R @holmar: SetFatigue -5
+wait journal MS_HolyElf == 160 within 5
+T high_pockets
+J MS_HolyElf 200
+
+case: mournhold-wood-elf-kills
+cell: Mournhold, Godsreach
+DRESS
+R Player->SetHealth 9000
+F high_pockets 150
+T high_pockets
+A clay-brained Nord
+A had my revenge
+choose 1
+go Mournhold, The Winged Guar
+R Player->SetHealth 9000
+wait here high_pockets == 1 within 10
+K holmar
+wait journal MS_HolyElf == 140 within 5
+R SetPCCrimeLevel 0
+T high_pockets
+J MS_HolyElf 200
+
+case: mournhold-wood-elf-both-dead
+cell: Mournhold, Godsreach
+DRESS
+R Player->SetHealth 9000
+F high_pockets 150
+T high_pockets
+A clay-brained Nord
+A had my revenge
+choose 1
+go Mournhold, The Winged Guar
+R Player->SetHealth 9000
+wait here high_pockets == 1 within 10
+K high_pockets
+pause 0.5
+K holmar
+wait journal MS_HolyElf == 120 within 5
+R SetPCCrimeLevel 0
+
+# He takes and takes; struck, he is gone, and comes back luckier
+case: mournhold-the-natural-given-and-struck
+cell: Mournhold, Temple Courtyard
+DRESS
+R Player->SetHealth 90000
+I gold_001 11150
+T gaenor
+A Favor
+choose 1
+choose 3
+choose 5
+choose 9
+choose 13
+J MS_Natural 10
+expect gold == 0
+B
+do Ash.Hurt gaenor 1
+wait journal MS_Natural >= 15 within 5
+B
+wait journal MS_Natural == 20 within 10
+R SetPCCrimeLevel 0
+go Mournhold, Great Bazaar
+REST 3
+wait journal MS_Natural == 25 within 10
+
+case: mournhold-star-late-and-gone
+pace: real
+cell: Mournhold, Great Bazaar
+DRESS
+R Player->SetHealth 9000
+T meryn othralas
+A looks like Tarvus
+choose 1
+B
+R set "meryn othralas".timer to 119
+wait journal MS_Performers == 20 within 5
+T meryn othralas
+J MS_Performers 30
+B
+expect local meryn othralas misscounter == 1
+# never on the stage: a quarter of a minute, and it is over
+place -3328 273 90
+wait journal MS_Performers == 150 within 30
+
+case: mournhold-no-leading-lady
+cell: Mournhold, Great Bazaar
+DRESS
+R Player->SetHealth 9000
+K gureryne selvilo
+R SetPCCrimeLevel 0
+T meryn othralas
+J MS_Performers 160
+
+case: mournhold-scroll-sales-ahnia-dead-first
+cell: Mournhold, Pawnbroker
+DRESS
+R Player->SetHealth 9000
+R Journal MS_ScrollSales 20
+T ten-tongues_weerhat
+D ten-tongues_weerhat
+A Ahnia
+J MS_ScrollSales 30
+go Old Mournhold: Bazaar Sewers
+R Player->SetHealth 9000
+K ahnia
+wait journal MS_ScrollSales == 40 within 5
+do Ash.Use bk_ahnia
+wait journal MS_ScrollSales == 50 within 5
+do Ash.TakeBook
+R SetPCCrimeLevel 0
+V Mournhold, Pawnbroker | ten-tongues_weerhat | like
+A Ahnia
+J MS_ScrollSales 60
+
+case: mournhold-warlords-oren-killed
+cell: Mournhold, Vacant Manor
+DRESS
+R Player->SetHealth 9000
+R Journal MS_Warlords 30
+K dovor oren
+wait journal MS_Warlords == 210 within 5
+R SetPCCrimeLevel 0
+
+case: mournhold-enough-clutter
+cell: Mournhold, Craftsmen's Hall
+DRESS
+R Journal MS_ClutterCollector 10
+T detritus caria
+A my collection
+choose 6
+J MS_ClutterCollector 90
+
+case: mournhold-enough-clutter-twice
+cell: Mournhold, Craftsmen's Hall
+DRESS
+R Journal MS_ClutterCollector 30
+T detritus caria
+A my collection
+choose 10
+J MS_ClutterCollector 80
+
+case: mournhold-warbots-no-bet
+cell: Mournhold, Ignatius Flaccus' House
+DRESS
+R Journal MS_BattleBots1 20
+R set ignatius_flaccus.BotFix to 1
+T ignatius_flaccus
+A friendly wager
+choose 2
+J MS_BattleBots1 90
+
+case: mournhold-warbots-no-money
+cell: Mournhold, Ignatius Flaccus' House
+DRESS
+R Journal MS_BattleBots1 20
+R set ignatius_flaccus.BotFix to 1
+T ignatius_flaccus
+A friendly wager
+choose 1
+choose 4
+choose 7
+J MS_BattleBots1 60
+
+# What Narisa makes of the player goes by level; a ghost struck down is not forgiven
+case: mournhold-black-dart-by-level
+cell: Old Mournhold: Bazaar Sewers
+DRESS
+R Player->SetHealth 9000
+R Player->SetLevel 20
+T narisa adus
+A Black Dart Gang
+choose 1
+J MS_BlackDart 5
+go Old Mournhold: Temple Sewers
+R Player->SetHealth 9000
+wait here ancestor_ghost_variner == 1 within 5
+S ancestor_ghost_variner
+wait journal MS_BlackDart_B == 1 within 5
+V Old Mournhold: Bazaar Sewers | narisa adus
+# she says so and goodbye
+B
+
+case: mournhold-black-dart-veteran
+cell: Old Mournhold: Bazaar Sewers
+DRESS
+R Player->SetLevel 40
+T narisa adus
+A Black Dart Gang
+choose 1
+J MS_BlackDart 10
+
+# The other two men, with the best advice for each
+case: mournhold-matchmaker-sunel
+cell: Mournhold, Great Bazaar
+DRESS
+R Journal MS_MatchMaker 50
+V Mournhold, Trader | sunel hlas | like
+A foolishness
+A women
+choose 7
+V Mournhold, Great Bazaar | marena gilnith | like
+A Meet someone new
+choose 7
+choose 10
+J MS_MatchMaker 70
+V Mournhold, Trader | sunel hlas | like
+A Marena Gilnith
+J MS_MatchMaker 100
+A Marena Gilnith
+choose 1
+B
+REST 4
+wait journal MS_MatchMaker == 118 within 5
+# 7 or 8, by chance
+let g = global matchmakesunel
+expect global matchmakesunel >= 7
+V Mournhold, Great Bazaar | marena gilnith
+A Sunel Hlas
+calc j = 120 + 30 * ($g - 7)
+expect journal MS_MatchMaker == $j
+
+case: mournhold-matchmaker-fons
+cell: Mournhold, Great Bazaar
+DRESS
+R Journal MS_MatchMaker 50
+T fons beren
+D fons beren
+A women
+choose 1
+expect global matchmakefons == 2
+T marena gilnith
+D marena gilnith
+A Meet someone new
+choose 7
+choose 9
+J MS_MatchMaker 60
+T fons beren
+A Marena Gilnith
+J MS_MatchMaker 90
+A Marena Gilnith
+choose 3
+B
+REST 4
+wait journal MS_MatchMaker == 118 within 5
+let g = global matchmakefons
+expect global matchmakefons >= 7
+T marena gilnith
+A Fons Beren
+calc j = 120 + 30 * ($g - 7)
+expect journal MS_MatchMaker == $j
+
+case: mournhold-plague-geon-dead
+cell: Mournhold, Geon Auline's House
+DRESS
+R Player->SetHealth 9000
+R Journal MS_CrimsonPlague 20
+K geon auline
+R SetPCCrimeLevel 0
+V Mournhold Temple: Hall of Ministry | nerile andaren | like
+A Geon Auline
+J MS_CrimsonPlague 49
+
+case: mournhold-plague-athelyn-dead
+cell: Mournhold, Temple Courtyard
+DRESS
+R Player->SetHealth 9000
+R Journal MS_CrimsonPlague 50
+wait here athelyn malas == 1 within 5
+K athelyn malas
+R SetPCCrimeLevel 0
+V Mournhold Temple: Hall of Ministry | nerile andaren | like
+A Cure Disease potion
+J MS_CrimsonPlague 69
+
+# (Entry 200, for her own death, stands in a script that nobody in the data carries.)
+
+# Paid, and the captain's pay after it; and fought, with his three helpers
+case: mournhold-journalist-paid
+cell: Mournhold, Secret Office
+DRESS
+R Player->SetHealth 9000
+I gold_001 3000
+R Journal TR09_Journalist 30
+T trels varis
+choose 1
+choose 7
+J TR09_Journalist 60
+expect gold == 0
+R Journal TR_DBHunt 100
+R Journal TR08_Hlaalu 100
+V Mournhold, Royal Palace Throne Room | tienius delitian | like
+A anonymous writer
+choose 5
+expect journal TR09_Journalist >= 100
+expect gold >= 3000
+
+case: mournhold-journalist-fought
+cell: Mournhold, Secret Office
+DRESS
+R Player->SetHealth 9000
+R Journal TR09_Journalist 30
+T trels varis
+choose 1
+choose 5
+J TR09_Journalist 40
+B
+wait fighting trels varis == 1 within 5
+wait fighting veros nerethi == 1 within 5
+K trels varis
+wait journal TR09_Journalist == 80 within 5
+S veros nerethi
+S feranos hlando
+S sendel tedas
+R SetPCCrimeLevel 0
+R Journal TR_DBHunt 100
+R Journal TR08_Hlaalu 100
+V Mournhold, Royal Palace Throne Room | tienius delitian | like
+A anonymous writer
+J TR09_Journalist 130
+expect gold == 5000
+
+case: mournhold-journalist-dead-too-soon
+cell: Mournhold, Secret Office
+DRESS
+R Player->SetHealth 9000
+K trels varis
+wait journal TR09_Journalist == 90 within 5
+S veros nerethi
+S feranos hlando
+S sendel tedas
+R SetPCCrimeLevel 0
+V Mournhold, Pawnbroker | ten-tongues_weerhat | like
+A anonymous writer
+J TR09_Journalist 95
+
+case: mournhold-loyal-guard
+cell: Mournhold, Royal Palace Throne Room
+DRESS
+R Journal TR07_Guard 1
+T ivulen irano
+D ivulen irano
+A join the Royal Guards
+choose 2
+J TR07_Guard 5
+
+case: mournhold-salas-valor-spoken-to
+cell: Mournhold, Godsreach
+DRESS
+T salas valor
+A splendid armor
+choose 3
+J TR_MissingHand_01 10
+
+case: mournhold-salas-valor-left-alone
+cell: Mournhold, Godsreach
+DRESS
+T salas valor
+A splendid armor
+choose 1
+J TR_MissingHand_01 1
+
+case: mournhold-pets-of-the-other-kinds
+cell: Mournhold, Great Bazaar
+DRESS
+R Player->SetHealth 9000
+I gold_001 45
+F rerlas mon 150
+T rerlas mon
+A selling off
+choose 1
+J MS_BadPets 100
+B
+wait here scrib_rerlas == 1 within 5
+F rerlas mon 150
+T rerlas mon
+A selling off
+choose 2
+B
+expect gold == 0
+wait here rat_rerlas == 1 within 5
+
+# The three on the writs, warned (w) or killed (k): the captain's answer and his pay
+
+case: mournhold-writs-kkk
+cell: Mournhold, Royal Palace Throne Room
+DRESS
+R Player->SetHealth 9000
+R Journal TR_DBHunt 100
+R Journal TR05_People 110
+R Journal TR06_Temple 100
+R Journal TR07_Guard 100
+R Journal TR08_Hlaalu 70
+go Mournhold, Bookseller
+R Player->SetHealth 9000
+K bedal alen
+wait journal TR08_Hlaalu_alen_A >= 1 within 5
+R SetPCCrimeLevel 0
+go Mournhold, Temple Courtyard
+R Player->SetHealth 9000
+K forven berano
+wait journal TR08_Hlaalu_berano_A >= 1 within 5
+R SetPCCrimeLevel 0
+go Old Mournhold: West Sewers
+R Player->SetHealth 9000
+K hloggar the bloody
+wait journal TR08_Hlaalu_hloggar_A >= 1 within 5
+R SetPCCrimeLevel 0
+V Mournhold, Royal Palace Throne Room | tienius delitian | like
+A evidence of conspiracy
+J TR08_Hlaalu 170
+expect gold == 3000
+
+case: mournhold-writs-kkw
+cell: Mournhold, Royal Palace Throne Room
+DRESS
+R Player->SetHealth 9000
+R Journal TR_DBHunt 100
+R Journal TR05_People 110
+R Journal TR06_Temple 100
+R Journal TR07_Guard 100
+R Journal TR08_Hlaalu 70
+go Mournhold, Bookseller
+R Player->SetHealth 9000
+K bedal alen
+wait journal TR08_Hlaalu_alen_A >= 1 within 5
+R SetPCCrimeLevel 0
+go Mournhold, Temple Courtyard
+R Player->SetHealth 9000
+K forven berano
+wait journal TR08_Hlaalu_berano_A >= 1 within 5
+R SetPCCrimeLevel 0
+V Old Mournhold: West Sewers | hloggar the bloody
+A evidence of conspiracy
+choose 2
+J TR08_Hlaalu_hloggar 1
+B
+wait here hloggar the bloody == 0 within 3
+V Mournhold, Royal Palace Throne Room | tienius delitian | like
+A evidence of conspiracy
+J TR08_Hlaalu 150
+expect gold == 2000
+
+case: mournhold-writs-kwk
+cell: Mournhold, Royal Palace Throne Room
+DRESS
+R Player->SetHealth 9000
+R Journal TR_DBHunt 100
+R Journal TR05_People 110
+R Journal TR06_Temple 100
+R Journal TR07_Guard 100
+R Journal TR08_Hlaalu 70
+go Mournhold, Bookseller
+R Player->SetHealth 9000
+K bedal alen
+wait journal TR08_Hlaalu_alen_A >= 1 within 5
+R SetPCCrimeLevel 0
+V Mournhold, Temple Courtyard | forven berano
+A evidence of conspiracy
+choose 2
+J TR08_Hlaalu_berano 1
+B
+wait here forven berano == 0 within 3
+go Old Mournhold: West Sewers
+R Player->SetHealth 9000
+K hloggar the bloody
+wait journal TR08_Hlaalu_hloggar_A >= 1 within 5
+R SetPCCrimeLevel 0
+V Mournhold, Royal Palace Throne Room | tienius delitian | like
+A evidence of conspiracy
+J TR08_Hlaalu 160
+expect gold == 2000
+
+case: mournhold-writs-kww
+cell: Mournhold, Royal Palace Throne Room
+DRESS
+R Player->SetHealth 9000
+R Journal TR_DBHunt 100
+R Journal TR05_People 110
+R Journal TR06_Temple 100
+R Journal TR07_Guard 100
+R Journal TR08_Hlaalu 70
+go Mournhold, Bookseller
+R Player->SetHealth 9000
+K bedal alen
+wait journal TR08_Hlaalu_alen_A >= 1 within 5
+R SetPCCrimeLevel 0
+V Mournhold, Temple Courtyard | forven berano
+A evidence of conspiracy
+choose 2
+J TR08_Hlaalu_berano 1
+B
+wait here forven berano == 0 within 3
+V Old Mournhold: West Sewers | hloggar the bloody
+A evidence of conspiracy
+choose 2
+J TR08_Hlaalu_hloggar 1
+B
+wait here hloggar the bloody == 0 within 3
+V Mournhold, Royal Palace Throne Room | tienius delitian | like
+A evidence of conspiracy
+J TR08_Hlaalu 110
+expect gold == 1000
+
+case: mournhold-writs-wkw
+cell: Mournhold, Royal Palace Throne Room
+DRESS
+R Player->SetHealth 9000
+R Journal TR_DBHunt 100
+R Journal TR05_People 110
+R Journal TR06_Temple 100
+R Journal TR07_Guard 100
+R Journal TR08_Hlaalu 70
+V Mournhold, Bookseller | bedal alen
+A evidence of conspiracy
+choose 2
+J TR08_Hlaalu_alen 1
+B
+wait here bedal alen == 0 within 3
+go Mournhold, Temple Courtyard
+R Player->SetHealth 9000
+K forven berano
+wait journal TR08_Hlaalu_berano_A >= 1 within 5
+R SetPCCrimeLevel 0
+V Old Mournhold: West Sewers | hloggar the bloody
+A evidence of conspiracy
+choose 2
+J TR08_Hlaalu_hloggar 1
+B
+wait here hloggar the bloody == 0 within 3
+V Mournhold, Royal Palace Throne Room | tienius delitian | like
+A evidence of conspiracy
+J TR08_Hlaalu 120
+expect gold == 1000
+
+case: mournhold-writs-wwk
+cell: Mournhold, Royal Palace Throne Room
+DRESS
+R Player->SetHealth 9000
+R Journal TR_DBHunt 100
+R Journal TR05_People 110
+R Journal TR06_Temple 100
+R Journal TR07_Guard 100
+R Journal TR08_Hlaalu 70
+V Mournhold, Bookseller | bedal alen
+A evidence of conspiracy
+choose 2
+J TR08_Hlaalu_alen 1
+B
+wait here bedal alen == 0 within 3
+V Mournhold, Temple Courtyard | forven berano
+A evidence of conspiracy
+choose 2
+J TR08_Hlaalu_berano 1
+B
+wait here forven berano == 0 within 3
+go Old Mournhold: West Sewers
+R Player->SetHealth 9000
+K hloggar the bloody
+wait journal TR08_Hlaalu_hloggar_A >= 1 within 5
+R SetPCCrimeLevel 0
+V Mournhold, Royal Palace Throne Room | tienius delitian | like
+A evidence of conspiracy
+J TR08_Hlaalu 130
+expect gold == 1000
+
+case: mournhold-writs-www
+cell: Mournhold, Royal Palace Throne Room
+DRESS
+R Player->SetHealth 9000
+R Journal TR_DBHunt 100
+R Journal TR05_People 110
+R Journal TR06_Temple 100
+R Journal TR07_Guard 100
+R Journal TR08_Hlaalu 70
+V Mournhold, Bookseller | bedal alen
+A evidence of conspiracy
+choose 2
+J TR08_Hlaalu_alen 1
+B
+wait here bedal alen == 0 within 3
+V Mournhold, Temple Courtyard | forven berano
+A evidence of conspiracy
+choose 2
+J TR08_Hlaalu_berano 1
+B
+wait here forven berano == 0 within 3
+V Old Mournhold: West Sewers | hloggar the bloody
+A evidence of conspiracy
+choose 2
+J TR08_Hlaalu_hloggar 1
+B
+wait here hloggar the bloody == 0 within 3
+V Mournhold, Royal Palace Throne Room | tienius delitian | like
+A evidence of conspiracy
+J TR08_Hlaalu 100
+expect gold == 0

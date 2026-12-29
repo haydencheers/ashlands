@@ -482,3 +482,22 @@ The first entries were written the same morning, some hours after the work, from
 - **Sources:** the audit of 29 December.
 - **Left:** lockpicks, probes and hammers are still used up by kind (of a stack of three one is in use at a time, which comes to the same unless they change hands); a stolen thing dropped and picked up again is no longer
   known as stolen; two scripted things of one kind share their variables until one of them wears.
+
+### Quest tests: smiths, those for hire, propylons, other endings
+- **What:** 111 quest cases. Every piece made to order by Bols Indalen, Brynjolfr, Aenar and Hidar, and through Carnius (9, `smiths`); Calvus and Rerlas' pack rat (4, `hirelings`); the ten indices where they lie, and the ring of
+  chambers both ways, with and without the index (3, `propylons`); refusals, failures and deaths in the small quests (88, `other-ends-mournhold`, `-vivec`, `-solstheim`); Raven Rock with the messenger, Hroldar, Baro or Seler killed,
+  the trader chosen, the assassin seen (7, `raven-rock-carnius`).
+- **Found and mended:** goblins and the pack rat, which swim and walk (0x50), were taken for swimmers: they had no way to walk about or follow, and were not set on the ground (`AshActors.cpp`). What a hired man gains or loses by sharing
+  was never counted (`minimumProfit`), so Calvus could be stripped bare and stay; it is counted and shown now, and whoever leaves him poorer is warned first, with the game's own words (`AshInventory.cpp`, `AshBag.cpp`).
+- **Found, not mended:** someone dead has forgotten whom they fought (`GetTarget`), and the messenger's script asks exactly then: killed by the player's hand he gives entry 50 and not 60 (mended at the merge: the dead remember whom they fought). The case was marked as known. Graring's script
+  asks in the same way. The file was in another session's hands. And of Calvus' two scripts ours runs the contract's first, so he does not speak up when robbed, only when spoken to; the order in the original is not known (spec/script-runtime.md §10).
+- **Decided by:** the owner asked for these tests. How to mend: mine. That goods count at their plain value is my reading; the game names only the profit and the warning.
+- **Sources:** the dialogue, scripts and settings in the game's own files. None outside.
+- **The data itself:** the ghost of the Gateway Inn: keeping Uleni's name to oneself has no reply that can be given (entries 50 to 60); the script for Nerile's death (entry 200) is on nobody. The collector of indices belongs to an official
+  plugin that is not installed.
+- **What the tests do not show:** as before: jumps instead of walks, things given, people ended by one command, some lines begun at the entry an earlier part leaves. Where a case is about a fight, only its beginning and end are real. The
+  messenger's errand is tested in two halves, the second begun at entry 60. The line over a companion's things has not been looked at. Where chance decides, the case accepts what fits the draw.
+- **Not tested:** the witch refused (`BM_WolfGiver` 20); the other answers to Louis about his airship (75, 80, 90); Bereditte's book; Falco's assassin with entry 100; the seer promised help before the captain is met (`BM_SadSeer` 30);
+  Calvus dying in service.
+- **Checked:** the whole suite once at the end: 506 passed, 2 failed, 1 known (497 of 498 cases, 8 of 10 scenarios, the format tests as one). The two, `followers` and `item-on-body`, had not got past the start of the engine in their
+  two minutes, on a busy computer. Run again by themselves both passed; `followers` ran out of time once more first, while loading, and then passed three times. Not checked: by a person; with graphics or sound.

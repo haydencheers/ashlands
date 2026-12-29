@@ -286,7 +286,13 @@ void SAshBagWindow::Construct(const FArguments& A)
 
 	const bool bPad = AshPad::Active();
 	TSharedRef<SHorizontalBox> Body = SNew(SHorizontalBox);
-	if (bContainer) Body->AddSlot().AutoWidth().Padding(0, 0, 16, 0)[SNew(SBox).WidthOverride(470.f)[Pane(A._ContainerName, Theirs)]];
+	if (bContainer)
+	{
+		TSharedRef<SVerticalBox> Side = SNew(SVerticalBox);
+		if (A._ContainerNote.IsSet()) Side->AddSlot().AutoHeight().Padding(8, 0, 0, 4)[SNew(STextBlock).Text(A._ContainerNote)];
+		Side->AddSlot().FillHeight(1.f)[Pane(A._ContainerName, Theirs)];
+		Body->AddSlot().AutoWidth().Padding(0, 0, 16, 0)[SNew(SBox).WidthOverride(470.f)[Side]];
+	}
 	Body->AddSlot().AutoWidth()[SNew(SBox).WidthOverride(bContainer ? 470.f : 640.f)[Pane(bContainer ? TEXT("You") : TEXT("Inventory"), Mine)]];
 	Body->AddSlot().AutoWidth().Padding(16, 0, 0, 0)[SAssignNew(DetailBox, SBox).WidthOverride(320.f)];
 	// The figure, or what is worn in its place while comparing.

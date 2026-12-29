@@ -1,7 +1,7 @@
 # gen.pl < x.src > ../cases/x.txt. T <id>: talk; A <topic>: hear of it and ask; B: goodbye; J <quest> <n>: expect that entry; D <id>: they like you;
 # V <cell> | <id>: go there and talk to them; Y <x> <y> <z> | <id>: the same outdoors, where the data puts them (both: "| like" at the end, and they like you);
 # R <line>: run a script line; K <id>: end them; S <id>: end every one of them here; I <item> [n]: into the bag; F <id> <cm>: stand before them;
-# REST <n>: n days pass; DRESS: a shirt and trousers on, or people say "Cover yourself!"; GUILD <name>|<rank>;
+# REST <n>: n days pass; MIDNIGHT <n>: the same without sleep, for the wilds, where a sleeper may be woken; DRESS: a shirt and trousers on, or people say "Cover yourself!"; GUILD <name>|<rank>;
 # X quest | giver | their cell | topic | first entry | whom to kill | where | last entry
 my $talking=0; # a conversation is open: V, K, S, REST and go end it first
 sub bye { my $b=$talking?"do Ash.Goodbye\n":""; $talking=0; return $b }
@@ -21,6 +21,7 @@ while(<STDIN>){ s/\r?\n//;
  elsif(/^F (.+) (\d+)$/){print bye()."do Ash.Face $1 $2\n"}
  elsif(/^DRESS/){print "run Player->AddItem \"$_\" 1\ndo Ash.UseItem $_\n" for qw(common_shirt_01 common_pants_01)}
  elsif(/^REST (\d+)/){print bye(); print "let h = hours\ndo Ash.Service rest\ndo Ash.Count 24\nwait hours >= \$h + 24 within 10\npause 1\n" for 1..$1}
+ elsif(/^MIDNIGHT (\d+)/){print bye(); print "let d = day\ndo Ash.Time 23.99\nwait day != \$d within 10\npause 0.5\n" for 1..$1}
  elsif(/^A (.+)/){print "run AddTopic \"$1\"\nask \L$1\E\n"}
  elsif(/^D (.+)/){print "run \@$1: SetDisposition 100\n"}
  elsif(/^B$/){print "do Ash.Goodbye\n"; $talking=0}

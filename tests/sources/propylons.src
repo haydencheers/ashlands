@@ -1,0 +1,203 @@
+# The propylons: ten strongholds in a ring, each chamber with a stone to either neighbour, which works for whoever carries that place's index
+# (scripts Warp_* in Morrowind.esm). The collector's quest of the official plugin is not in the three games and not tested.
+
+case: propylon-indices-where-they-lie
+cell: Vivec, Simine Fralinie: Bookseller
+DRESS
+R Player->SetHealth 9000
+T arantamo
+D arantamo
+A little secret
+J MS_propylon 1
+go Hlormaren, Dome
+R Player->SetHealth 9000
+do Ash.Use index_andra
+wait item index_andra == 1 within 3
+R SetPCCrimeLevel 0
+go Gnisis, Arvs-Drelen
+R Player->SetHealth 9000
+do Ash.Use index_beran
+wait item index_beran == 1 within 3
+R SetPCCrimeLevel 0
+go Maar Gan, Shrine
+R Player->SetHealth 9000
+do Ash.Use index_falas
+wait item index_falas == 1 within 3
+R SetPCCrimeLevel 0
+go Maelkashishi, Shrine, Forgotten Galleries
+R Player->SetHealth 9000
+do Ash.Use index_falen
+wait item index_falen == 1 within 3
+R SetPCCrimeLevel 0
+go Caldera, Irgola: Pawnbroker
+R Player->SetHealth 9000
+do Ash.Use index_hlor
+wait item index_hlor == 1 within 3
+R SetPCCrimeLevel 0
+go Tower of Tel Fyr, Hall of Fyr
+R Player->SetHealth 9000
+do Ash.Use index_indo
+wait item index_indo == 1 within 3
+R SetPCCrimeLevel 0
+go Vivec, St. Olms Temple
+R Player->SetHealth 9000
+do Ash.Use index_maran
+wait item index_maran == 1 within 3
+R SetPCCrimeLevel 0
+go Telasero, Lower Level
+R Player->SetHealth 9000
+do Ash.Use index_telas
+wait item index_telas == 1 within 3
+R SetPCCrimeLevel 0
+go Urshilaku Camp, Wise Woman's Yurt
+R Player->SetHealth 9000
+do Ash.Use index_valen
+wait item index_valen == 1 within 3
+R SetPCCrimeLevel 0
+go Rotheran, Communal Hut
+R Player->SetHealth 9000
+K rols ienith
+do Ash.Open rols ienith
+do Ash.Take index_roth
+do Ash.Inventory
+expect item index_roth == 1
+R SetPCCrimeLevel 0
+
+case: propylons-once-round
+cell: Andasreth, Propylon Chamber
+R Player->SetHealth 9000
+do Ash.Use active_port_beran
+pause 0.5
+expect told You do not have the Index == 1
+expect cell == Andasreth, Propylon Chamber
+I index_beran
+do Ash.Use active_port_beran
+wait cell == Berandas, Propylon Chamber within 20
+expect on-ground == 1
+R Player->SetHealth 9000
+do Ash.Use active_port_falas
+pause 0.5
+expect cell == Berandas, Propylon Chamber
+I index_falas
+do Ash.Use active_port_falas
+wait cell == Falasmaryon, Propylon Chamber within 20
+expect on-ground == 1
+R Player->SetHealth 9000
+do Ash.Use active_port_valen
+pause 0.5
+expect cell == Falasmaryon, Propylon Chamber
+I index_valen
+do Ash.Use active_port_valen
+wait cell == Valenvaryon, Propylon Chamber within 20
+expect on-ground == 1
+R Player->SetHealth 9000
+do Ash.Use active_port_roth
+pause 0.5
+expect cell == Valenvaryon, Propylon Chamber
+I index_roth
+do Ash.Use active_port_roth
+wait cell == Rotheran, Propylon Chamber within 20
+expect on-ground == 1
+R Player->SetHealth 9000
+do Ash.Use active_port_indo
+pause 0.5
+expect cell == Rotheran, Propylon Chamber
+I index_indo
+do Ash.Use active_port_indo
+wait cell == Indoranyon, Propylon Chamber within 20
+expect on-ground == 1
+R Player->SetHealth 9000
+do Ash.Use active_port_falen
+pause 0.5
+expect cell == Indoranyon, Propylon Chamber
+I index_falen
+do Ash.Use active_port_falen
+wait cell == Falensarano, Propylon Chamber within 20
+expect on-ground == 1
+R Player->SetHealth 9000
+do Ash.Use active_port_telas
+pause 0.5
+expect cell == Falensarano, Propylon Chamber
+I index_telas
+do Ash.Use active_port_telas
+wait cell == Telasero, Propylon Chamber within 20
+expect on-ground == 1
+R Player->SetHealth 9000
+do Ash.Use active_port_maran
+pause 0.5
+expect cell == Telasero, Propylon Chamber
+I index_maran
+do Ash.Use active_port_maran
+wait cell == Marandus, Propylon Chamber within 20
+expect on-ground == 1
+R Player->SetHealth 9000
+do Ash.Use active_port_hlor
+pause 0.5
+expect cell == Marandus, Propylon Chamber
+I index_hlor
+do Ash.Use active_port_hlor
+wait cell == Hlormaren, Propylon Chamber within 20
+expect on-ground == 1
+R Player->SetHealth 9000
+do Ash.Use active_port_andra
+pause 0.5
+expect cell == Hlormaren, Propylon Chamber
+I index_andra
+do Ash.Use active_port_andra
+wait cell == Andasreth, Propylon Chamber within 20
+expect on-ground == 1
+R Player->SetHealth 9000
+
+case: propylons-and-back
+cell: Andasreth, Propylon Chamber
+R Player->SetHealth 9000
+I index_hlor
+do Ash.Use active_port_hlor
+wait cell == Hlormaren, Propylon Chamber within 20
+expect on-ground == 1
+R Player->SetHealth 9000
+I index_maran
+do Ash.Use active_port_maran
+wait cell == Marandus, Propylon Chamber within 20
+expect on-ground == 1
+R Player->SetHealth 9000
+I index_telas
+do Ash.Use active_port_telas
+wait cell == Telasero, Propylon Chamber within 20
+expect on-ground == 1
+R Player->SetHealth 9000
+I index_falen
+do Ash.Use active_port_falen
+wait cell == Falensarano, Propylon Chamber within 20
+expect on-ground == 1
+R Player->SetHealth 9000
+I index_indo
+do Ash.Use active_port_indo
+wait cell == Indoranyon, Propylon Chamber within 20
+expect on-ground == 1
+R Player->SetHealth 9000
+I index_roth
+do Ash.Use active_port_roth
+wait cell == Rotheran, Propylon Chamber within 20
+expect on-ground == 1
+R Player->SetHealth 9000
+I index_valen
+do Ash.Use active_port_valen
+wait cell == Valenvaryon, Propylon Chamber within 20
+expect on-ground == 1
+R Player->SetHealth 9000
+I index_falas
+do Ash.Use active_port_falas
+wait cell == Falasmaryon, Propylon Chamber within 20
+expect on-ground == 1
+R Player->SetHealth 9000
+I index_beran
+do Ash.Use active_port_beran
+wait cell == Berandas, Propylon Chamber within 20
+expect on-ground == 1
+R Player->SetHealth 9000
+I index_andra
+do Ash.Use active_port_andra
+wait cell == Andasreth, Propylon Chamber within 20
+expect on-ground == 1
+R Player->SetHealth 9000

@@ -460,3 +460,21 @@ The first entries were written the same morning, some hours after the work, from
 - **Cost:** none seen: 79 to 92 frames a second against 79 to 88 (Seyda Neen with the pack, two runs each; one stretch of 54 while the whole computer was slow).
 - **Decided by:** mine, as the owner wants the crash gone before other work.
 - **Sources:** Unreal's own settings and the logs. Not reported to Epic or AMD: that would be the owner's to do.
+
+### The map of the surroundings, books as written, sounds of things and menus (F-c, F-b, F-d)
+- **What, map (B-052):** indoors the map keeps every room that has been seen, storey by storey, and shows them from above; what has not been seen is dark, another storey is dimmer and can be looked at. A room counts as seen as far as walls
+  and shut doors let through. Outdoors it shows the land walked, from above the roofs. Doors carry the name of where they lead. The player's own notes are put with a double click or Y, changed with a click or Y, and taken away in the
+  same box; those outdoors stand on the world map too. The box to write in (`AshWrite`) has letters to pick with a controller, and can serve for names (B-054). Save version 26: rooms seen and notes, one block in `AshSave.cpp`.
+- **What, books (B-050):** a book opens two pages at a time, a scroll is one sheet. Centred lines, sizes, colours, pictures and Daedric letters are as the book's own marks say. The pictures come from `bookart`, the Daedric letters from
+  `Fonts/daedric_font.fnt` and its picture, all read from the player's files; no font was added to the project. Our own plain font stays for ordinary words.
+- **What, sounds (B-051):** things taken up, put down, worn and taken off by kind; drinking, eating, a torch put out; books, scrolls, pages, the journal; chests and crates; locks, picks and traps; repair, a potion made, a spell or an
+  enchantment made; paying and being paid; a skill that rises; the press of a button. One a frame: the press is not heard when what it does has a sound.
+- **Faults found on the way:** the curly quotation marks and accents of every book were lost (Windows-1252 was read as UTF-8). *Provinces of Tamriel* asks for a picture under a name the archive has only with its size behind it, and gets it
+  now. Adren's note asks for one that is in none of the files; it is left out.
+- **Decided by:** the plan (lane F). Mine: how far one sees into a room (some 20 m), storeys of 96 units, the double click for a note, two pages, that axes sound like blunt weapons, amulets like clothes, thrown weapons like arrows and
+  torches like odds and ends (they have no records of their own), which containers sound like a chest, and "up" for putting on, "down" for taking off.
+- **Sources:** the data: the marks in the 667 BOOK records, the font files' own bytes (their layout is in `ash/text/FontFile.h`), the names of the SOUN records. No other description of the font's layout was used.
+- **Checked:** ten new cases and four format tests; the whole suite once at the end: 408 passed, none failed. A save of version 23 loads. Three short looks with graphics: the plan of a guild house on two storeys, Seyda Neen from above with doors and a note, the world map, the box with letters, two books and
+  two scrolls.
+- **Not checked:** by ear, any of the sounds; by a case, those of trade, potions, spells, enchanting, repair and traps; the mouse on the map by hand; a large cave or stronghold; an unmodified older save of version 24 or 25. Water is black on the map of the surroundings. The original's sound for a level gained is
+  music and belongs to E-7; whether it sounds when the journal is updated is not known, so it does not.

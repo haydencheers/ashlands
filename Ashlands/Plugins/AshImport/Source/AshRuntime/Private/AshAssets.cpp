@@ -172,6 +172,12 @@ UTexture2D* UAshAssetSubsystem::Icon(const std::string& NameAsReferenced)
 	return Data && Data->IsOwned() ? Picture(Data->Files().resolveIcon(NameAsReferenced), NameAsReferenced) : nullptr;
 }
 
+UTexture2D* UAshAssetSubsystem::BookArt(const std::string& NameAsReferenced, int32 Width, int32 Height)
+{
+	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
+	return Data && Data->IsOwned() ? Picture(Data->Files().resolveBookArt(NameAsReferenced, Width, Height), NameAsReferenced) : nullptr;
+}
+
 UTexture2D* UAshAssetSubsystem::Picture(const std::string& Resolved, const std::string& NameAsReferenced)
 {
 	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();

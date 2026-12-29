@@ -20,6 +20,7 @@
 #include "AshSky.h"
 #include "AshCharacter.h"
 #include "AshServices.h"
+#include "AshTone.h"
 
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
@@ -743,6 +744,7 @@ void UAshDialogueSubsystem::ToggleJournal()
 	{
 		GEngine->GameViewport->RemoveViewportWidgetContent(JournalWindow.ToSharedRef());
 		JournalWindow.Reset();
+		AshTone::Play(GetGameInstance(), TEXT("book close"));
 		if (PC && !IsOpen())
 		{
 			AshPad::Restore(PC->GetGameInstance());
@@ -780,6 +782,7 @@ void UAshDialogueSubsystem::ToggleJournal()
 			if (UAshQuestSubsystem* To = GetGameInstance()->GetSubsystem<UAshQuestSubsystem>()) To->Follow(Q);
 		}));
 	JournalWindow = Jw;
+	AshTone::Play(GetGameInstance(), TEXT("book open"));
 	GEngine->GameViewport->AddViewportWidgetContent(Jw, 71);
 	AshPad::Menu(Jw, 71, TEXT("D-pad: move    A: follow a quest    LB / RB: other page    Right stick: scroll    B: close"));
 	if (PC)

@@ -1,8 +1,7 @@
 #include "AshMap.h"
 #include "AshMapPaint.h"
-#include "Components/SceneCaptureComponent2D.h"
-#include "Engine/SceneCapture2D.h"
-#include "Engine/TextureRenderTarget2D.h"
+#include "AshMapLocal.h"
+#include "AshWrite.h"
 #include "AshCombat.h"
 #include "AshCombatComponent.h"
 #include "AshMagic.h"
@@ -201,8 +200,50 @@ public:
 	DECLARE_DELEGATE_OneParam(FOnPick, const FString&);
 	FOnPick OnPick;
 	FSimpleDelegate OnClose;
-	const FSlateBrush* Local = nullptr;  // the surroundings from above, north up
 	bool bLocal = false;
+
+	// ---- The surroundings: the plan of the place, north up (AshMapLocal.h) ----
+	const FAshPlan* Plan = nullptr;  // indoors; none outdoors, where Walked says what has been seen
+	TFunction<float(FVector2D)> Walked;
+	const FAshPlanPictures* Pictures = nullptr;
+	FString Cell;                    // whose notes to show: an interior, or empty
+	TArray<FAshPlanDoor> Ways;       // the doors seen
+	const TArray<FAshMapNote>* Notes = nullptr;
+	FVector Stands = FVector::ZeroVector;        // the player's feet, original units
+	FVector2D PlanCentre = FVector2D::ZeroVector;  // original units, as all of this
+	double PlanWide = 3800.0;        // what fits in the shorter side
+	int32 Storey = 0;                // the one looked at
+	bool bFlicked = false;
+	mutable TArray<FIntVector> PlanWanted;  // pictures to take
+	DECLARE_DELEGATE_TwoParams(FOnNote, FVector, int32);
+	FOnNote OnNote;                  // write there, or change that one
+
+	static double PlanScale(FVector2D Size, double Wide) { return FMath::Min(Size.X, Size.Y) / Wide; }
+	FVector2D PlanAt(FVector2D Size, FVector2D P) const { const FVector2D D = (P - PlanCentre) * PlanScale(Size, PlanWide); return Size * 0.5 + FVector2D(D.X, -D.Y); }
+	FVector2D PlanPoint(FVector2D Size, FVector2D At) const { const FVector2D D = (At - Size * 0.5) / PlanScale(Size, PlanWide); return PlanCentre + FVector2D(D.X, -D.Y); }
+	bool OtherStorey(double Z) const { return Plan && FMath::Abs(FAshPlan::StoreyOf(Z) - Storey) > 1; }
+	void PlanZoom(FVector2D Size, FVector2D At, double By)
+	{
+		const FVector2D Held = PlanPoint(Size, At);
+		PlanWide = FMath::Clamp(PlanWide * By, 800.0, 16000.0);
+		PlanCentre += Held - PlanPoint(Size, At);
+	}
+	void PlanClimb(int32 Way) { if (Plan) Storey = Plan->Next(Storey, Way); }
+	int32 NoteAt(FVector2D Size, FVector2D At) const
+	{
+		int32 Best = INDEX_NONE;
+		double Near = 16.0 * 16.0;
+		for (int32 I = 0; Notes && I < Notes->Num(); ++I)
+			if ((*Notes)[I].Cell == Cell)
+				if (const double Off = (PlanAt(Size, FVector2D((*Notes)[I].At)) - At).SizeSquared(); Off < Near) { Near = Off; Best = I; }
+		return Best;
+	}
+	void NoteHere(FVector2D Size, FVector2D At)
+	{
+		OnNote.ExecuteIfBound(FVector(PlanPoint(Size, At), Plan ? Storey * FAshPlan::kStorey : Stands.Z), NoteAt(Size, At));
+	}
+	// Where the controller points, or the mouse.
+	FVector2D PlanCursor(FVector2D Size) const { return AshPad::Active() || Pointer.X < 0.0 ? Size * 0.5 : Pointer; }
 
 	// The view: the map pixel looked at, how far off, which way (degrees clockwise from north) and how steeply.
 	FVector2D Centre = FVector2D::ZeroVector;
@@ -281,6 +322,17 @@ public:
 		const FVector2D Size = G.GetLocalSize();
 		const FVector2D Move = AshPad::LeftStick(), Turn = AshPad::RightStick();
 		const float Zoom = AshPad::Triggers();
+		if (bLocal)
+		{
+			PlanCentre += Move * PlanWide * 0.8 * Delta;
+			if (FMath::Abs(Zoom) > 0.1f) PlanZoom(Size, Size * 0.5, FMath::Pow(0.3, double(Zoom * Delta)));
+			if (const bool bFlick = FMath::Abs(Turn.Y) > 0.6; bFlick != bFlicked)
+			{
+				bFlicked = bFlick;
+				if (bFlick) PlanClimb(Turn.Y > 0 ? 1 : -1);
+			}
+			return;
+		}
 		if (!Move.IsNearlyZero() || !Turn.IsNearlyZero()) WantDistance = Distance;  // moving ends a zoom under way
 		if (FMath::Abs(Zoom) > 0.1f)
 		{
@@ -298,8 +350,8 @@ public:
 		const double C = FMath::Cos(FMath::DegreesToRadians(Yaw)), Sn = FMath::Sin(FMath::DegreesToRadians(Yaw));
 		const double Rx = Move.X * Distance * 0.8 * Delta, Ry = -Move.Y * Distance * 0.8 * Delta;
 		MoveCentre(FVector2D(Rx * C - Ry * Sn, Rx * Sn + Ry * C));
-		if (!Standing && !bLocal && Distance < FAshMapTown::kAhead && Town) Standing = Town();
-		if (Standing && !bLocal) Standing->Tick({Centre, Size * G.Scale, Distance, Yaw, Pitch}, Delta);
+		if (!Standing && Distance < FAshMapTown::kAhead && Town) Standing = Town();
+		if (Standing) Standing->Tick({Centre, Size * G.Scale, Distance, Yaw, Pitch}, Delta);
 	}
 	// Hills are drawn higher than they are, but not from close by, where houses stand on them in their true size.
 	double Steepness() const { return kRise * FMath::Lerp(1.0 / 1.6, 1.0, FMath::SmoothStep(FAshMapTown::kFull, FAshMapTown::kFrom, Distance)); }
@@ -309,6 +361,12 @@ public:
 		const FKey Key = Event.GetKey();
 		if (Key == EKeys::Escape || Key == EKeys::N || Key == EKeys::Gamepad_FaceButton_Right) OnClose.ExecuteIfBound();
 		else if (Key == EKeys::L || Key == EKeys::E || Key == EKeys::Gamepad_FaceButton_Left) bLocal = !bLocal;  // (the pad sends its X as E)
+		else if (Key == EKeys::R && bLocal)  // (and its Y as R)
+		{
+			const FVector2D Size = G.GetLocalSize().X > 1.0 ? FVector2D(G.GetLocalSize()) : FVector2D(1600, 900);  // nothing is laid out in a test
+			NoteHere(Size, PlanCursor(Size));
+		}
+		else if ((Key == EKeys::Q || Key == EKeys::F) && bLocal) PlanClimb(Key == EKeys::F ? 1 : -1);
 		else if (Key == EKeys::Up || Key == EKeys::Gamepad_DPad_Up) Choose(Chosen - 1, G.GetLocalSize());
 		else if (Key == EKeys::Down || Key == EKeys::Gamepad_DPad_Down) Choose(Chosen + 1, G.GetLocalSize());
 		else if ((Key == EKeys::Enter || Key == EKeys::Gamepad_FaceButton_Bottom) && Rows.IsValidIndex(Chosen)) Pick(Chosen);
@@ -319,6 +377,15 @@ public:
 		const FVector2D At = G.AbsoluteToLocal(E.GetScreenSpacePosition()), Size = G.GetLocalSize();
 		if (OnList(At, Size)) FirstRow = FMath::Clamp(FirstRow - FMath::Sign(E.GetWheelDelta()) * 2, 0, FMath::Max(0, Rows.Num() - RowsShown(Size)));
 		else if (!bLocal) Wheel(Size, At, E.GetWheelDelta());
+		else if (E.IsShiftDown()) PlanClimb(E.GetWheelDelta() > 0 ? 1 : -1);
+		else PlanZoom(Size, At, FMath::Pow(0.8, double(E.GetWheelDelta())));
+		return FReply::Handled();
+	}
+	virtual FReply OnMouseButtonDoubleClick(const FGeometry& G, const FPointerEvent& E) override
+	{
+		const FVector2D At = G.AbsoluteToLocal(E.GetScreenSpacePosition());
+		if (!bLocal || E.GetEffectingButton() != EKeys::LeftMouseButton || OnList(At, G.GetLocalSize())) return OnMouseButtonDown(G, E);
+		NoteHere(G.GetLocalSize(), At);
 		return FReply::Handled();
 	}
 	virtual FReply OnMouseButtonDown(const FGeometry& G, const FPointerEvent& E) override
@@ -332,8 +399,16 @@ public:
 	virtual FReply OnMouseButtonUp(const FGeometry& G, const FPointerEvent& E) override
 	{
 		// A click, not the end of a drag: on a quest's marker it chooses the quest (D115).
-		if (HasMouseCapture() && Dragged < 6.0 && !bLocal && E.GetEffectingButton() == EKeys::LeftMouseButton)
-			PickAt(G.GetLocalSize(), G.AbsoluteToLocal(E.GetScreenSpacePosition()));
+		if (HasMouseCapture() && Dragged < 6.0 && E.GetEffectingButton() == EKeys::LeftMouseButton)
+		{
+			const FVector2D Size = G.GetLocalSize(), At = G.AbsoluteToLocal(E.GetScreenSpacePosition());
+			if (!bLocal) PickAt(Size, At);
+			else if (NoteAt(Size, At) != INDEX_NONE)  // on a note: opens it
+			{
+				NoteHere(Size, At);
+				return FReply::Handled().ReleaseMouseCapture();
+			}
+		}
 		return FReply::Handled().ReleaseMouseCapture();
 	}
 	bool ScreenOf(FVector2D Size, FVector2D P, FVector2D& Out) const { const FSurface Land(*this); return OnScreen(Size, P, Land.At(P), Out); }
@@ -423,7 +498,8 @@ public:
 		if (!HasMouseCapture()) return FReply::Handled();
 		const FVector2D Delta = E.GetCursorDelta() / G.Scale;
 		Dragged += Delta.Size();
-		if (E.IsMouseButtonDown(EKeys::RightMouseButton))
+		if (bLocal) PlanCentre += FVector2D(-Delta.X, Delta.Y) / PlanScale(G.GetLocalSize(), PlanWide);
+		else if (E.IsMouseButtonDown(EKeys::RightMouseButton))
 		{
 			WantDistance = Distance;
 			Yaw = FMath::UnwindDegrees(Yaw - float(Delta.X) * 0.35f);
@@ -556,24 +632,134 @@ public:
 	}
 	static constexpr double kAllNames = 110.0;  // nearer than this every house has its name
 
+	// The pictures of the plan in view, square by square: what has not been seen is left dark, another storey is dimmer.
+	int32 PaintPlan(const FGeometry& G, FSlateWindowElementList& Out, int32 Layer) const
+	{
+		constexpr int32 N = FAshPlan::kAcross;
+		const FVector2D Size = G.GetLocalSize(), Low = PlanPoint(Size, FVector2D(0, Size.Y)), High = PlanPoint(Size, FVector2D(Size.X, 0));
+		const FSlateRenderTransform& Xf = G.GetAccumulatedRenderTransform();
+		TArray<TPair<double, FIntVector>> Wants;
+		for (int32 Ty = FMath::FloorToInt32(Low.Y / FAshPlan::kTile); Ty <= FMath::FloorToInt32(High.Y / FAshPlan::kTile); ++Ty)
+			for (int32 Tx = FMath::FloorToInt32(Low.X / FAshPlan::kTile); Tx <= FMath::FloorToInt32(High.X / FAshPlan::kTile); ++Tx)
+			{
+				// How well each square is known (with a rim of the neighbours', for soft edges), and from which storey to show it.
+				float Known[N + 2][N + 2];
+				int32 Level[N + 2][N + 2];
+				TMap<int32, int32> Levels;
+				for (int32 J = 0; J < N + 2; ++J)
+					for (int32 I = 0; I < N + 2; ++I)
+					{
+						const FIntPoint Sq(Tx * N + I - 1, Ty * N + J - 1);
+						int32 At = 0;
+						Known[J][I] = Plan ? (Plan->Nearest(Sq, Storey, At) ? 1.f : 0.f) : Walked ? Walked((FVector2D(Sq) + 0.5) * FAshPlan::kSquare) : 1.f;
+						Level[J][I] = At;
+						if (Known[J][I] > 0.f && I && J && I <= N && J <= N) ++Levels.FindOrAdd(At);
+					}
+				const double Off = (FVector2D(Tx + 0.5, Ty + 0.5) * FAshPlan::kTile - PlanCentre).SizeSquared();
+				for (const auto& [At, Count] : Levels)
+				{
+					const FIntVector Key(Tx, Ty, At);
+					Wants.Emplace(Off, Key);
+					const FSlateBrush* Picture = Pictures ? Pictures->Find(Key) : nullptr;
+					if (!Picture) continue;
+					const float Dim = Plan && FMath::Abs(At - Storey) > 1 ? 0.45f : 1.f;
+					TArray<FSlateVertex> Verts;
+					TArray<SlateIndex> Indices;
+					for (int32 J = 1; J <= N; ++J)
+						for (int32 I = 1; I <= N; ++I)
+						{
+							if (Known[J][I] <= 0.f || Level[J][I] != At) continue;
+							const SlateIndex First = SlateIndex(Verts.Num());
+							for (int32 C = 0; C < 4; ++C)
+							{
+								const int32 X = I + (C & 1), Y = J + (C >> 1);  // the corner between four squares
+								const float Shade = 0.25f * (Known[Y][X] + Known[Y][X - 1] + Known[Y - 1][X] + Known[Y - 1][X - 1]);
+								const FVector2D P((Tx * N + X - 1) * FAshPlan::kSquare, (Ty * N + Y - 1) * FAshPlan::kSquare);
+								const uint8 V = uint8(255.f * Dim * FMath::Lerp(0.55f, 1.f, Shade));
+								Verts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Xf, FVector2f(PlanAt(Size, P)), FVector2f(float(X - 1) / N, 1.f - float(Y - 1) / N), FColor(V, V, V)));
+							}
+							Indices.Append({First, First + 1, First + 2, First + 1, First + 3, First + 2});
+						}
+					if (Indices.Num())
+						FSlateDrawElement::MakeCustomVerts(Out, Layer, FSlateApplication::Get().GetRenderer()->GetResourceHandle(*Picture), Verts, Indices, nullptr, 0, 0, ESlateDrawEffect::IgnoreTextureAlpha);
+				}
+			}
+		Wants.Sort([](const auto& A, const auto& B) { return A.Key < B.Key; });
+		PlanWanted.Reset();
+		for (const auto& W : Wants) PlanWanted.Add(W.Value);
+		return Layer + 1;
+	}
+	// Labels one below the other where they would meet; the nearest to the cursor first, and no more than fit.
+	struct FLabels
+	{
+		TArray<FBox2D> Taken;
+		bool Place(FVector2D& At, const FString& Text, int32 Points)
+		{
+			const FVector2D Half = FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, FCoreStyle::GetDefaultFontStyle("Regular", Points)) * 0.5;
+			for (int32 Try = 0; Try < 3; ++Try, At.Y += Half.Y * 2.0)
+			{
+				const FBox2D Space(At - Half, At + Half);
+				if (Taken.ContainsByPredicate([&](const FBox2D& B) { return B.Intersect(Space); })) continue;
+				Taken.Add(Space);
+				return true;
+			}
+			return false;
+		}
+	};
+	void PaintLocal(const FGeometry& G, FSlateWindowElementList& Out, int32 Layer) const
+	{
+		const FVector2D Size = G.GetLocalSize(), Cursor = PlanCursor(Size);
+		FSlateDrawElement::MakeBox(Out, Layer, G.ToPaintGeometry(), FCoreStyle::Get().GetBrush("WhiteBrush"), ESlateDrawEffect::None, FLinearColor(0.012f, 0.012f, 0.012f));
+		Layer = PaintPlan(G, Out, Layer + 1);
+		const auto Inside = [&](FVector2D P) { return P.X >= 0 && P.Y >= 0 && P.X <= Size.X && P.Y <= Size.Y; };
+		FLabels Labels;
+		struct FLabel { FVector2D At; FString Text; FLinearColor Shade; };
+		TArray<FLabel> Texts;
+		const int32 Held = NoteAt(Size, Cursor);
+		for (int32 I = 0; Notes && I < Notes->Num(); ++I)
+		{
+			const FAshMapNote& Note = (*Notes)[I];
+			const FVector2D P = PlanAt(Size, FVector2D(Note.At));
+			if (Note.Cell != Cell || !Inside(P)) continue;
+			const FLinearColor Shade = FLinearColor(0.55f, 0.9f, 0.45f) * (OtherStorey(Note.At.Z) ? 0.5f : 1.f);
+			DrawBox(Out, Layer + 1, G, P, {13, 13}, FLinearColor(0.f, 0.02f, 0.f));
+			DrawBox(Out, Layer + 2, G, P, {9, 9}, I == Held ? FLinearColor::White : Shade);
+			Texts.Add({P + FVector2D(0, -17), Note.Text.Len() > 34 && I != Held ? Note.Text.Left(32).TrimEnd() + TEXT("...") : Note.Text, Shade});
+		}
+		for (const FAshPlanDoor& D : Ways)
+		{
+			const FVector2D P = PlanAt(Size, FVector2D(D.At));
+			if (!Inside(P)) continue;
+			const FLinearColor Shade = FLinearColor(0.95f, 0.72f, 0.2f) * (OtherStorey(D.At.Z) ? 0.5f : 1.f);
+			DrawBox(Out, Layer + 1, G, P, {12, 12}, FLinearColor(0.02f, 0.01f, 0.f), PI / 4);
+			DrawBox(Out, Layer + 2, G, P, {8, 8}, Shade, PI / 4);
+			Texts.Add({P + FVector2D(0, 16), D.To, Shade});
+		}
+		Texts.StableSort([&](const FLabel& A, const FLabel& B) { return FVector2D::DistSquared(A.At, Cursor) < FVector2D::DistSquared(B.At, Cursor); });
+		for (FLabel& L : Texts) if (Labels.Place(L.At, L.Text, 11)) DrawLabel(Out, Layer + 3, G, L.At, L.Text, 11, L.Shade);
+		// The arrow, the way the player faces.
+		const double A = FMath::DegreesToRadians(PlayerHeading);
+		const FVector2D Mid = PlanAt(Size, FVector2D(Stands)), Ahead(FMath::Sin(A), -FMath::Cos(A)), Right(-Ahead.Y, Ahead.X);
+		const TArray<FVector2D> Arrow{Mid + Ahead * 14.0, Mid - Ahead * 8.0 + Right * 8.0, Mid - Ahead * 3.0, Mid - Ahead * 8.0 - Right * 8.0, Mid + Ahead * 14.0};
+		FSlateDrawElement::MakeLines(Out, Layer + 5, G.ToPaintGeometry(), Arrow, ESlateDrawEffect::None, FLinearColor(1.f, 0.85f, 0.2f), true, 3.f);
+		if (AshPad::Active())
+			for (const FVector2D Bar : {FVector2D(22, 2), FVector2D(2, 22)}) DrawBox(Out, Layer + 5, G, Size * 0.5, Bar, FLinearColor(1.f, 1.f, 1.f, 0.7f));
+		else
+			DrawLabel(Out, Layer + 5, G, {Size.X * 0.5, Size.Y - 24}, FString(TEXT("Drag to move, wheel to zoom, double click to write a note, click a note to change it, ")) + (Plan ? TEXT("Q and F for the storey below and above, ") : TEXT("")) + TEXT("L for the world, N or Escape to close"), 11, kInk * 0.8f);
+		FSlateDrawElement::MakeText(Out, Layer + 5, G.ToPaintGeometry(FVector2D(400, 24), FSlateLayoutTransform(FVector2D(16, 12))),
+			FString(TEXT("Surroundings")) + (Plan && FMath::Abs(Storey - FAshPlan::StoreyOf(Stands.Z)) > 1 ? (Storey > FAshPlan::StoreyOf(Stands.Z) ? TEXT(", higher up") : TEXT(", further down")) : TEXT("")),
+			FCoreStyle::GetDefaultFontStyle("Regular", 14), ESlateDrawEffect::None, FLinearColor(0.9f, 0.85f, 0.7f));
+		PaintList(Out, Layer + 7, G);
+	}
+
 	virtual int32 OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRect&, FSlateWindowElementList& Out, int32 Layer,
 		const FWidgetStyle&, bool) const override
 	{
 		const FVector2D Size = G.GetLocalSize();
-		if (bLocal && Local)
+		if (bLocal)
 		{
-			const double Side = FMath::Min(Size.X, Size.Y) * 0.9;
-			const FVector2D Mid = Size * 0.5, Corner = Mid - FVector2D(Side, Side) * 0.5;
-			FSlateDrawElement::MakeBox(Out, Layer, G.ToPaintGeometry(), FCoreStyle::Get().GetBrush("WhiteBrush"), ESlateDrawEffect::None, FLinearColor(0.01f, 0.01f, 0.01f, 0.97f));
-			FSlateDrawElement::MakeBox(Out, Layer + 1, G.ToPaintGeometry(FVector2D(Side, Side), FSlateLayoutTransform(Corner)), Local, ESlateDrawEffect::IgnoreTextureAlpha);
-			// The arrow, the way the player faces.
-			const double A = FMath::DegreesToRadians(PlayerHeading);
-			const FVector2D Ahead(FMath::Sin(A), -FMath::Cos(A)), Right(-Ahead.Y, Ahead.X);
-			const TArray<FVector2D> Arrow{Mid + Ahead * 14.0, Mid - Ahead * 8.0 + Right * 8.0, Mid - Ahead * 3.0, Mid - Ahead * 8.0 - Right * 8.0, Mid + Ahead * 14.0};
-			FSlateDrawElement::MakeLines(Out, Layer + 2, G.ToPaintGeometry(), Arrow, ESlateDrawEffect::None, FLinearColor(1.f, 0.85f, 0.2f), true, 3.f);
-			FSlateDrawElement::MakeText(Out, Layer + 2, G.ToPaintGeometry(FVector2D(400, 24), FSlateLayoutTransform(FVector2D(16, 12))), FString(TEXT("Surroundings   (L or X: world map)")), FCoreStyle::GetDefaultFontStyle("Regular", 14), ESlateDrawEffect::None, FLinearColor(0.9f, 0.85f, 0.7f));
-			PaintList(Out, Layer + 3, G);
-			return Layer + 6;
+			PaintLocal(G, Out, Layer);
+			return Layer + 12;
 		}
 		const double F = Focal(G);
 		const double C = FMath::Cos(FMath::DegreesToRadians(Yaw)), S = FMath::Sin(FMath::DegreesToRadians(Yaw));
@@ -667,6 +853,16 @@ public:
 			DrawBox(Out, Layer + 2, G, P, {10, 10}, FLinearColor(0.02f, 0.01f, 0.f), PI / 4);
 			DrawBox(Out, Layer + 3, G, P, {6, 6}, FLinearColor(0.95f, 0.72f, 0.2f), PI / 4);
 			DrawLabel(Out, Layer + 4, G, P + FVector2D(0, -14), Name, 11, kInk);
+		}
+		// The player's own notes on the open land.
+		for (int32 I = 0; Notes && Distance < 900.0 && I < Notes->Num(); ++I)
+		{
+			const FAshMapNote& Note = (*Notes)[I];
+			FVector2D P;
+			if (!Note.Cell.IsEmpty() || !Ground(FVector2D((Note.At.X / kMapCell - MinCell.X) * kPixels, (MaxCell.Y + 1 - Note.At.Y / kMapCell) * kPixels), P)) continue;
+			DrawBox(Out, Layer + 2, G, P, {10, 10}, FLinearColor(0.f, 0.02f, 0.f));
+			DrawBox(Out, Layer + 3, G, P, {6, 6}, FLinearColor(0.55f, 0.9f, 0.45f));
+			DrawLabel(Out, Layer + 4, G, P + FVector2D(0, -14), Note.Text.Len() > 34 ? Note.Text.Left(32).TrimEnd() + TEXT("...") : Note.Text, 10, FLinearColor(0.55f, 0.9f, 0.45f));
 		}
 		TArray<FVector2D> Written;  // several targets behind one door: their names go below each other
 		for (const FDot& Dot : Dots)
@@ -883,7 +1079,7 @@ bool UAshMapSubsystem::Has3D() const { return Raised && Raised->IsUp(); }
 
 void UAshMapSubsystem::Tick(float DeltaTime)
 {
-	if (Paint) Paint->Tick(Window.IsValid() ? Window->Wanted : TArray<FAshMapWant>(), Window.IsValid());
+	if (Paint) Paint->Tick(Window.IsValid() && !Window->bLocal ? Window->Wanted : TArray<FAshMapWant>(), Window.IsValid());
 	UWorld* W = GetGameInstance()->GetWorld();
 	APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
 	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
@@ -898,6 +1094,7 @@ void UAshMapSubsystem::Tick(float DeltaTime)
 	}
 
 	const bool bOutside = !!TActorIterator<AAshWorldStreamer>(W);
+	if (Window.IsValid() && Window->bLocal && Pictures) Pictures->Tick(W, Pawn, Window->PlanWanted, bOutside);
 	const FVector L = Pawn->GetActorLocation();
 	const FVector2D Here(L.X / AshConvert::DefaultUnitScale, -L.Y / AshConvert::DefaultUnitScale);
 
@@ -908,6 +1105,8 @@ void UAshMapSubsystem::Tick(float DeltaTime)
 		SinceCheck = 0.f;
 		UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 		const FString Cell = Sc ? TownName(Sc->CurrentCellName()) : FString();
+		if (UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>(); State && Sc && !bOutside && !Sc->CurrentCellName().IsEmpty())
+			AshPlan::Look(Pawn, State->Plans.FindOrAdd(Sc->CurrentCellName().ToLower()));
 		if (bOutside)
 		{
 			const bool bNamed = Places.ContainsByPredicate([&](const FAshMapPlace& P) { return P.Name == Cell; });
@@ -1060,12 +1259,11 @@ void UAshMapSubsystem::Toggle()
 	UpdateQuest();
 	FillQuests();
 	Window->OnPick = SAshMapWindow::FOnPick::CreateUObject(this, &UAshMapSubsystem::PickQuest);
-	CaptureLocal(Pawn);
-	Window->Local = LocalBrush.Get();
+	OpenLocal(Pawn, bOutside);
 	Window->bLocal = !bOutside;  // indoors the surroundings are the useful view
 	Window->OnClose = FSimpleDelegate::CreateUObject(this, &UAshMapSubsystem::Close);
 	GEngine->GameViewport->AddViewportWidgetContent(Window.ToSharedRef(), 75);
-	AshPad::Menu(Window.ToSharedRef(), 75, TEXT("Left stick: move    Right stick: turn and tilt    LT / RT: zoom    D-pad, A: quest    X: surroundings or world    B: close"));
+	AshPad::Menu(Window.ToSharedRef(), 75, TEXT("Left stick: move    Right stick: turn and tilt    LT / RT: zoom    D-pad, A: quest    X: surroundings or world    Y: note (surroundings)    B: close"));
 	PC->SetShowMouseCursor(true);
 	FInputModeUIOnly Mode;
 	Mode.SetWidgetToFocus(Window);
@@ -1181,39 +1379,92 @@ void UAshMapSubsystem::ToggleLocal()
 	if (Window.IsValid()) Window->bLocal = !Window->bLocal;
 }
 
-void UAshMapSubsystem::CaptureLocal(APawn* Pawn)
+void UAshMapSubsystem::OpenLocal(const APawn* Pawn, bool bOutside)
 {
-	UWorld* W = Pawn->GetWorld();
-	if (!LocalTarget)
+	UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>();
+	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	if (!State || !Sc) return;
+	SAshMapWindow& M = *Window;
+	const FVector Feet = Pawn->GetActorLocation() - FVector(0, 0, Pawn->GetDefaultHalfHeight());
+	M.Cell = bOutside ? FString() : Sc->CurrentCellName().ToLower();
+	M.Stands = FVector(Feet.X, -Feet.Y, Feet.Z) / AshConvert::DefaultUnitScale;
+	M.PlanCentre = FVector2D(M.Stands);
+	M.PlanWide = bOutside ? 6000.0 : 3800.0;
+	M.Storey = bOutside ? 0 : FAshPlan::StoreyOf(M.Stands.Z);
+	if (!bOutside)
 	{
-		LocalTarget = NewObject<UTextureRenderTarget2D>(this);
-		LocalTarget->RenderTargetFormat = RTF_RGBA8;
-		LocalTarget->InitAutoFormat(768, 768);
-		LocalBrush = MakeShared<FSlateBrush>();
-		LocalBrush->SetResourceObject(LocalTarget);
-		LocalBrush->ImageSize = FVector2D(768, 768);
+		FAshPlan& Plan = State->Plans.FindOrAdd(M.Cell);
+		AshPlan::Look(Pawn, Plan);
+		M.Plan = &State->Plans[M.Cell];
+		M.PlanWide = FMath::Clamp(AshPlan::Reach(Plan, M.PlanCentre) * 2.3, 1600.0, 4500.0);  // a small house fills the screen
 	}
-	// From just above the head, straight down: what is higher is cut away, so rooms read as a plan.
-	const FTransform From(FRotator(-90.f, -90.f, 0.f), Pawn->GetActorLocation() + FVector(0, 0, 180.f));
-	ASceneCapture2D* Camera = W->SpawnActor<ASceneCapture2D>(ASceneCapture2D::StaticClass(), From);
-	if (!Camera) return;
-	USceneCaptureComponent2D* C = Camera->GetCaptureComponent2D();
-	C->ProjectionType = ECameraProjectionMode::Orthographic;
-	C->OrthoWidth = 5000.f;
-	C->TextureTarget = LocalTarget;
-	C->CaptureSource = ESceneCaptureSource::SCS_BaseColor;  // plain colours, however dark the place
-	C->bCaptureEveryFrame = false;
-	C->bCaptureOnMovement = false;
-	C->HiddenActors.Add(Pawn);
-	C->CaptureScene();
-	Camera->Destroy();
+	else M.Walked = [this](FVector2D P) { return SeenAt(P); };
+	const FString Town = bOutside ? TownName(Sc->CurrentCellName()) + TEXT(",") : FString();
+	for (FAshPlanDoor& D : AshPlan::Doors(Pawn->GetWorld()))
+	{
+		if (Town.Len() > 1 && D.To.StartsWith(Town)) D.To = D.To.Mid(Town.Len()).TrimStart();  // in Balmora every door would say so
+		if (M.Plan ? AshPlan::DoorSeen(*M.Plan, D.At) : SeenAt(FVector2D(D.At)) > 0.4f) M.Ways.Add(MoveTemp(D));
+	}
+	Pictures = MakeShared<FAshPlanPictures>();
+	M.Pictures = Pictures.Get();
+	M.Notes = &State->Notes;
+	M.OnNote = SAshMapWindow::FOnNote::CreateUObject(this, &UAshMapSubsystem::WriteNote);
+}
+
+void UAshMapSubsystem::WriteNote(FVector At, int32 Of)
+{
+	UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>();
+	if (!State || !Window.IsValid()) return;
+	AshWrite::FQuestion Box;
+	const FString Cell = Window->Cell;
+	const bool bOld = State->Notes.IsValidIndex(Of);
+	Box.Title = bOld ? TEXT("Your note") : TEXT("A note for this place");
+	if (bOld) Box.Text = State->Notes[Of].Text;
+	if (bOld) Box.Third = TEXT("Remove");
+	Box.Done = [State, At, Of, bOld, Cell](const FString& Words)
+	{
+		if (bOld && State->Notes.IsValidIndex(Of)) State->Notes[Of].Text = Words;
+		else State->Notes.Add({Cell, At, Words});
+	};
+	Box.OnThird = [State, Of]() { if (State->Notes.IsValidIndex(Of)) State->Notes.RemoveAt(Of); };
+	AshWrite::Ask(GetGameInstance(), MoveTemp(Box));
+}
+
+bool UAshMapSubsystem::WriteAt(const FVector2D& At)
+{
+	if (!Window.IsValid() || !Window->bLocal) return false;
+	const FVector2D Size(1600, 900);
+	Window->NoteHere(Size, Window->PlanAt(Size, At));
+	return true;
+}
+
+bool UAshMapSubsystem::ShowsPlan() const { return Window.IsValid() && Window->bLocal; }
+int32 UAshMapSubsystem::PlanStorey() const { return Window.IsValid() ? Window->Storey : 0; }
+
+TArray<FString> UAshMapSubsystem::PlanDoors() const
+{
+	TArray<FString> Out;
+	if (Window.IsValid())
+		for (const FAshPlanDoor& D : Window->Ways) Out.Add(D.To);
+	return Out;
+}
+
+TArray<FString> UAshMapSubsystem::PlanNotes() const
+{
+	TArray<FString> Out;
+	if (Window.IsValid() && Window->Notes)
+		for (const FAshMapNote& N : *Window->Notes)
+			if (N.Cell == Window->Cell) Out.Add(N.Text);
+	return Out;
 }
 
 void UAshMapSubsystem::Close()
 {
 	if (!Window.IsValid()) return;
+	AshWrite::Close();
 	if (GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Window.ToSharedRef());
 	Window.Reset();
+	Pictures.Reset();
 	if (Raised && Raised->IsLarge()) Raised.Reset();  // else kept: opening the map again shows the buildings at once
 	if (Paint) Paint->DropBare();
 	const UWorld* W = GetGameInstance()->GetWorld();
@@ -1226,6 +1477,11 @@ void UAshMapSubsystem::Close()
 static FAutoConsoleCommandWithWorld GAshMapLocalCmd(TEXT("Ash.MapLocal"), TEXT("Switch the open map between surroundings and world"),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W) {
 		if (UAshMapSubsystem* M = UAshMapSubsystem::Get(W)) M->ToggleLocal();
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GAshMapNoteCmd(TEXT("Ash.MapNote"), TEXT("Ash.MapNote <x> <y>: as a double click there (original units) on the open map of the surroundings (tests)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) {
+		if (UAshMapSubsystem* M = UAshMapSubsystem::Get(W); M && A.Num() == 2) M->WriteAt(FVector2D(FCString::Atod(*A[0]), FCString::Atod(*A[1])));
 	}));
 
 static FAutoConsoleCommandWithWorldAndArgs GAshMapCmd(TEXT("Ash.Map"), TEXT("Ash.Map [distance yaw pitch]: open or close the world map (N), or set its view"),

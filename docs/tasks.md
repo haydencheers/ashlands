@@ -225,9 +225,9 @@ Each card: read the line with `questcheck`, write `tests/sources/<line>.src`, ru
 | Card | Do | Items | Size |
 |---|---|---|---|
 | F-a | Face, hair, the ten questions, own class name, starting spells; names typed with a pad | B-048, B-038, B-054 | L |
-| F-b | Books with pictures and Daedric letters (an open font) | B-050 | M |
-| F-c | Local map: explored rooms, doors, own notes | B-052 | M |
-| F-d | Sounds of menus and items | B-051 | S |
+| F-b | Books with pictures and Daedric letters. **Done 29 December** (`books.txt`; the letters are the original's own, from the player's files) | B-050 | M |
+| F-c | Local map: explored rooms, doors, own notes. **Done 29 December** (`map.txt`) | B-052 | M |
+| F-d | Sounds of menus and items. **Done 29 December** (`sounds.txt`), but for a level gained (music, with E-7); not yet heard by a person | B-051 | S |
 | F-e | Options for picture, sound, keys, pad, colours, text size | B-096, B-097, B-102 to B-104 | M |
 | F-f | Loading pictures, credits | B-098 | S |
 | F-g | Third person (with lane B) | B-025, B-101 | L |

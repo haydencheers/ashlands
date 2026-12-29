@@ -13,8 +13,7 @@ class SAshCompass;
 class SAshMapWindow;
 class FAshMapPaint;
 class FAshMapTown;
-class UTextureRenderTarget2D;
-struct FSlateBrush;
+class FAshPlanPictures;
 
 // A named place, in original-game units (x east, y north).
 struct FAshMapPlace
@@ -59,6 +58,11 @@ public:
 	int32 MapCloseUps() const;   // cells painted finer (tests)
 	int32 MapThings() const;     // buildings, rocks and trees standing on the open map (tests)
 	int32 MapDoorNames() const;  // houses named on the open map now (tests)
+	bool WriteAt(const FVector2D& At);  // as a double click there on the surroundings (original units, tests)
+	bool ShowsPlan() const;             // the open map shows the surroundings, and what it has on them (tests)
+	int32 PlanStorey() const;
+	TArray<FString> PlanDoors() const;
+	TArray<FString> PlanNotes() const;
 
 private:
 	bool BuildPlaces();
@@ -92,9 +96,10 @@ private:
 	TSharedPtr<SAshCompass> Compass;
 	TWeakObjectPtr<UWorld> CompassWorld;
 	TSharedPtr<SAshMapWindow> Window;
-	void CaptureLocal(APawn* Pawn);
-	UPROPERTY() TObjectPtr<UTextureRenderTarget2D> LocalTarget;
-	TSharedPtr<FSlateBrush> LocalBrush;
+	// The surroundings (AshMapLocal.h).
+	void OpenLocal(const APawn* Pawn, bool bOutside);
+	void WriteNote(FVector At, int32 Of);  // a new note there, or that one
+	TSharedPtr<FAshPlanPictures> Pictures;
 
 	// Where the player last stood outdoors, for marking where a dungeon's entrance is.
 	FVector2D LastOutside = FVector2D::ZeroVector;

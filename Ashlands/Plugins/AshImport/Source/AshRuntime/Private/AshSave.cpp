@@ -60,7 +60,7 @@ static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinu
 namespace
 {
 constexpr uint32 kSaveMagic = 0x56534841;  // "AHSV"
-constexpr int32 kSaveVersion = 25;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water; 19 list edits and flags; 20 open doors, the light in hand; 21 whose game it is; 22 the strength of standing effects; 23 magic on others, deaths not yet noticed, hunters, weather to come; 24 where the living went; 25 health by level, whose magic it is. 2 and on are read
+constexpr int32 kSaveVersion = 26;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water; 19 list edits and flags; 20 open doors, the light in hand; 21 whose game it is; 22 the strength of standing effects; 23 magic on others, deaths not yet noticed, hunters, weather to come; 24 where the living went; 25 health by level, whose magic it is; 26 rooms seen and notes on the map. 2 and on are read
 constexpr int32 kSaveAutosaveSlots = 3;
 constexpr float kSaveDoorGapSeconds = 60.f;  // no door autosave sooner than this after the last one
 
@@ -202,6 +202,8 @@ struct FAshSaveData
 	TSet<FString> TheirMagic;  // version 25: who is under magic that is not the player's
 	float LevelHealth = -1.f;
 	TMap<FString, int32> WeatherToCome;
+	TMap<FString, FAshPlan> Plans;  // version 26: rooms seen and notes on the map
+	TArray<FAshMapNote> Notes;
 	int64 Written = 0;         // version 21: when (UTC ticks); a file's own time has whole seconds
 	bool bStartupDue = false;  // from before version 20: the game's Startup script has never run
 
@@ -273,6 +275,7 @@ struct FAshSaveData
 		if (Version >= 23) A << Others << JustDied << Murders << Hunters << WeatherToCome;
 		if (Version >= 24) A << Strayed;
 		if (Version >= 25) A << LevelHealth << TheirMagic;
+		if (Version >= 26) A << Plans << Notes;
 		if (Version >= 21) A << Who << Written << Explored;
 		// Before that no save said whose it was: by who they are. The same person started twice counts as one.
 		else if (A.IsLoading()) Who = TEXT("old ") + FMD5::HashAnsiString(*FString::Printf(TEXT("%s|%s|%d"), *Name, *Race, bFemale ? 1 : 0).ToLower());  // not class or sign: an autosave can come before they are chosen
@@ -513,6 +516,8 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 	D.Forbidden = R.Forbidden.Array();
 	D.MapMarks = R.MapMarks.Array();
 	D.Explored = R.Explored.Array();
+	D.Plans = R.Plans;
+	D.Notes = R.Notes;
 	D.Disarmed = R.Disarmed.Array();
 	D.ReadBooks = R.ReadBooks.Array();
 	D.ToolWear = R.ToolWear;
@@ -692,6 +697,8 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	R.Forbidden = TSet<FString>(D.Forbidden);
 	R.MapMarks = TSet<FString>(D.MapMarks);
 	R.Explored = TSet<FIntPoint>(D.Explored);
+	R.Plans = D.Plans;
+	R.Notes = D.Notes;
 	R.Disarmed = TSet<FString>(D.Disarmed);
 	R.ReadBooks = TSet<FString>(D.ReadBooks);
 	R.ToolWear = D.ToolWear;

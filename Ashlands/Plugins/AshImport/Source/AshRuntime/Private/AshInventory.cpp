@@ -9,6 +9,7 @@
 #include "UObject/UObjectIterator.h"
 #include "ash/script/Vm.h"
 #include "AshGamepad.h"
+#include "AshTone.h"
 #include "AshWear.h"
 #include "AshServices.h"
 #include "AshQuickKeys.h"
@@ -158,6 +159,7 @@ bool UAshInventorySubsystem::PickUp(UAshReferenceComponent* R)
 	ash::items::StackState State;
 	State.owner = InvUtf8(TheftOwner(R));
 	Player.add(InvUtf8(Id), R->Count, State);
+	AshTone::Item(GetGameInstance(), Id, true);
 	R->SetDisabled(true);
 	if (!State.owner.empty()) Stolen(Id, R->Count);
 	// A scripted item keeps running from the inventory (while its reference is loaded), and the engine tells it it
@@ -231,6 +233,17 @@ void UAshInventorySubsystem::Harvest(UAshReferenceComponent* R)
 		M->Show(Names.Num() ? FString::Printf(TEXT("%s added"), *FString::Join(Names, TEXT(", "))) : FString(TEXT("There is nothing there.")));
 }
 
+// Whether it opens and shuts with the sound of a chest: chests and what is made of boards. Sacks, urns and bodies do not (I).
+bool UAshInventorySubsystem::HasLid(const UAshReferenceComponent* R) const
+{
+	const ash::esm::BaseObject* B = R ? ItemRecord(R->BaseId.ToString()) : nullptr;
+	if (!B || !B->container) return false;
+	const FString Model = InvFromUtf8(B->model).ToLower();
+	for (const TCHAR* Word : {TEXT("chest"), TEXT("crate"), TEXT("barrel"), TEXT("closet"), TEXT("cupboard"), TEXT("drawers"), TEXT("desk"), TEXT("table"), TEXT("hutch")})
+		if (Model.Contains(Word)) return true;
+	return false;
+}
+
 void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 {
 	CloseWindow();
@@ -241,7 +254,9 @@ void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 			const int32* Now = State->Locks.Find(R->Key());
 			if (const int32 Level = Now ? *Now : R->LockLevel; Level > 0)
 			{
-				if (AshLocks::TryUnlock(this->GetGameInstance()->GetFirstLocalPlayerController(), Level, R->KeyId, !R->Owner.IsNone())) State->Locks.Add(R->Key(), 0);
+				const bool bOpened = AshLocks::TryUnlock(this->GetGameInstance()->GetFirstLocalPlayerController(), Level, R->KeyId, !R->Owner.IsNone());
+				if (bOpened) State->Locks.Add(R->Key(), 0);
+				AshTone::Play(GetGameInstance(), bOpened ? TEXT("Open Lock") : TEXT("LockedChest"));
 				return;
 			}
 			AshLocks::SpringTrap(GetGameInstance()->GetFirstLocalPlayerController(), R, R->TrapSpell);
@@ -285,6 +300,7 @@ void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 		}))
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UAshInventorySubsystem::CloseWindow));
 	Window = W;
+	if (HasLid(R)) AshTone::Play(GetGameInstance(), TEXT("chest open"));
 	GEngine->GameViewport->AddViewportWidgetContent(W, 72);
 	AshPad::Menu(W, 72, R ? TEXT("A: move    X: take all    Y: drop    RT: compare    LB / RB: kind    Left stick click: pictures    Right stick click: sort    LT + d-pad: quick key    B: close")
 		: TEXT("A: use or wear    X: drop    RT: compare    LB / RB: kind    Left stick click: pictures    Right stick: turn, click to sort    LT + d-pad: quick key    B: close"));
@@ -313,6 +329,8 @@ void UAshInventorySubsystem::CloseWindow()
 	const bool bHadBook = BookWindow.IsValid();
 	BookWindow.Reset();
 	OpenBookRef.Reset();
+	if (bHadBook) AshTone::Play(GetGameInstance(), TEXT("book close"));
+	if (Window.IsValid() && HasLid(OpenHolder.Get())) AshTone::Play(GetGameInstance(), TEXT("chest close"));
 	if (bHadBook && !Window.IsValid())
 		if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController()) { AshPad::Restore(PC->GetGameInstance()); }
 	if (Window.IsValid() && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Window.ToSharedRef());
@@ -419,6 +437,7 @@ void UAshInventorySubsystem::Move(bool bToPlayer, const FString& Id, int32 Most)
 		Taken += S.count;
 	}
 	From.remove(Key, Leaving);
+	AshTone::Item(GetGameInstance(), Id, bToPlayer);
 	// What someone no longer has comes off their body.
 	if (AActor* Body = OpenHolder->GetOwner())
 	{
@@ -654,11 +673,11 @@ bool UAshInventorySubsystem::ActivateItem(UAshReferenceComponent* R)
 	return PickUp(R);
 }
 
-void UAshInventorySubsystem::ShowModal(const TSharedRef<SWidget>& W)
+void UAshInventorySubsystem::ShowModal(const TSharedRef<SWidget>& W, const FString& Hint)
 {
 	if (!GEngine || !GEngine->GameViewport) return;
 	GEngine->GameViewport->AddViewportWidgetContent(W, 72);
-	AshPad::Menu(W, 72);
+	AshPad::Menu(W, 72, Hint);
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
 	{
 		PC->SetShowMouseCursor(true);
@@ -685,7 +704,7 @@ void UAshInventorySubsystem::ShowBook(const FString& Id, UAshReferenceComponent*
 	const ash::esm::BaseObject* B = ItemRecord(Id);
 	if (!B || !B->book) return;
 	CloseWindow();
-	FString Text = SAshBookWindow::PlainText(InvFromUtf8(B->book->text));
+	FString Text = InvFromUtf8(ash::esm::toUtf8(B->book->text));
 	// The player's details in the text (the release papers use them; the same names as dialogue text, I).
 	if (const UAshDialogueSubsystem* D = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>())
 	{
@@ -705,8 +724,9 @@ void UAshInventorySubsystem::ShowBook(const FString& Id, UAshReferenceComponent*
 		}
 	OpenBookRef = R;
 	TSharedRef<SAshBookWindow> W = SNew(SAshBookWindow)
+		.Game(GetGameInstance())
 		.Title(DisplayName(Id))
-		.Text(Text)
+		.Markup(Text)
 		.Scroll(B->book->scroll)
 		.CanTake(R && !R->IsDisabled())
 		.OnTake(FSimpleDelegate::CreateLambda([this]()
@@ -717,7 +737,8 @@ void UAshInventorySubsystem::ShowBook(const FString& Id, UAshReferenceComponent*
 		}))
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UAshInventorySubsystem::CloseWindow));
 	BookWindow = W;
-	ShowModal(W);
+	AshTone::Play(GetGameInstance(), B->book->scroll ? TEXT("scroll") : TEXT("book open"));
+	ShowModal(W, W->Pages() > 2 ? TEXT("LB / RB: turn the page    X: take or close    B: close") : FString());
 	UE_LOG(LogAshInventory, Display, TEXT("Reading %s (%d characters)"), *DisplayName(Id), Text.Len());
 }
 
@@ -858,11 +879,14 @@ bool UAshInventorySubsystem::UseItem(const FString& Id)
 	if (B->potion || B->ingredient)
 	{
 		UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
-		return Mg && Mg->Consume(Id);
+		if (!Mg || !Mg->Consume(Id)) return false;
+		AshTone::Play(GetGameInstance(), B->potion ? TEXT("Drink") : TEXT("Swallow"));
+		return true;
 	}
 	if (B->light && (B->light->flags & kLightCanCarry))
 	{
 		Lit = Lit.Equals(Id, ESearchCase::IgnoreCase) ? FString() : Id.ToLower();
+		if (Lit.IsEmpty()) AshTone::Play(GetGameInstance(), TEXT("Torch Out")); else AshTone::Item(GetGameInstance(), Id, true);
 		return true;
 	}
 	if (EquipSlot(*B).IsEmpty())
@@ -870,8 +894,8 @@ bool UAshInventorySubsystem::UseItem(const FString& Id)
 		UE_LOG(LogAshInventory, Display, TEXT("%s: nothing to do with it yet"), *DisplayName(Id));
 		return false;
 	}
-	if (IsEquipped(Id)) Unequip(Id);
-	else Equip(Id);
+	if (IsEquipped(Id)) { Unequip(Id); AshTone::Item(GetGameInstance(), Id, false); }
+	else if (Equip(Id)) AshTone::Item(GetGameInstance(), Id, true);
 	return true;
 }
 
@@ -957,6 +981,7 @@ void UAshInventorySubsystem::Drop(const FString& Id, int32 Count)
 	// The script function places them at the player's feet and remembers them in saves.
 	const FString Line = FString::Printf(TEXT("Player->Drop, \"%s\", %d"), *Id, FMath::Min(Count, Have));
 	S->GetVm()->runFragment(TCHAR_TO_UTF8(*Line), ash::script::RefHandle{1});
+	AshTone::Item(GetGameInstance(), Id, false);
 	UE_LOG(LogAshInventory, Display, TEXT("Dropped %s; %d left"), *Id, Player.count(InvUtf8(Id)));
 	Refresh();
 }
@@ -978,6 +1003,7 @@ void UAshInventorySubsystem::Burn(float Seconds)
 	Used += Seconds;
 	if (Used < float(B->light->time)) return;
 	Player.remove(Id, 1);
+	AshTone::Play(GetGameInstance(), TEXT("Torch Out"));
 	Burnt.Remove(Lit);
 	Lit.Reset();
 	Refresh();

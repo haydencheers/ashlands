@@ -1,0 +1,133 @@
+# The sounds of menus and of things in the hand (B-051). The names are those of the SOUN records in Morrowind.esm; which
+# happening each belongs to is by its name. Nothing is heard in a test: what would be is remembered.
+
+# Every kind of thing has its own two, and the game's files hold them all.
+case: things-have-their-sounds
+tags: quick
+cell: Balmora, Guild of Fighters
+expect item-sound up iron dagger == Item Weapon Shortblade Up
+expect item-sound down iron longsword == Item Weapon Longblade Down
+expect item-sound up iron mace == Item Weapon Blunt Up
+expect item-sound up iron spear == Item Weapon Spear Up
+expect item-sound up long bow == Item Weapon Bow Up
+expect item-sound up steel crossbow == Item Weapon Crossbow Up
+expect item-sound up iron arrow == Item Ammo Up
+expect item-sound down iron_cuirass == Item Armor Heavy Down
+expect item-sound up netch_leather_cuirass == Item Armor Light Up
+expect item-sound up bonemold_cuirass == Item Armor Medium Up
+expect item-sound up common_shirt_01 == Item Clothes Up
+expect item-sound up common_ring_01 == Item Ring Up
+expect item-sound up bk_ABCs == Item Book Up
+expect item-sound up p_restore_health_s == Item Potion Up
+expect item-sound up ingred_saltrice_01 == Item Ingredient Up
+expect item-sound up apparatus_a_mortar_01 == Item Apparatus Up
+expect item-sound up pick_apprentice_01 == Item Lockpick Up
+expect item-sound up probe_apprentice_01 == Item Probe Up
+expect item-sound up hammer_repair == Item Repair Up
+expect item-sound up gold_001 == Item Gold Up
+expect item-sound up misc_com_bottle_08 == Item Misc Up
+
+# Wearing, taking off, dropping, drinking, eating, reading, a torch, by the ways a player does it.
+case: using-things-sounds
+tags: quick
+cell: Balmora, Guild of Fighters
+run Player->AddItem "iron longsword" 1
+run Player->AddItem "p_restore_health_s" 1
+run Player->AddItem "ingred_saltrice_01" 1
+run Player->AddItem "torch" 1
+pause 0.2
+do Ash.UseItem iron longsword
+wait tone == item weapon longblade up within 1
+do Ash.UseItem iron longsword
+wait tone == item weapon longblade down within 1
+do Ash.UseItem p_restore_health_s
+wait tone == drink within 1
+do Ash.UseItem ingred_saltrice_01
+wait tone == swallow within 1
+do Ash.UseItem torch
+wait tone == item misc up within 1
+do Ash.UseItem torch
+wait tone == torch out within 1
+do Ash.DropItem iron longsword
+wait tone == item weapon longblade down within 1
+do Ash.Read bk_firmament
+wait tone == book open within 1
+do Ash.Pad Right
+wait tone ~ book page within 1
+do Ash.Pad Escape
+wait tone == book close within 1
+do Ash.Read bk_messagefrommasteraryon
+wait tone == scroll within 1
+do Ash.Pad Escape
+
+# A crate opens and shuts, and what is taken from it sounds once each time, everything together too. A sack does not creak.
+case: chests-sound
+tags: quick
+cell: Balmora, Guild of Fighters
+do Ash.Open crate_01_iron_weapons
+wait tone == chest open within 1
+do Ash.Inventory
+wait tone == chest close within 1
+let n = tones
+do Ash.Open com_sack_01_ingred
+pause 0.5
+expect tones == $n
+run Player->AddItem "iron dagger" 1
+do Ash.Stow iron dagger
+wait tone == item weapon shortblade down within 1
+expect tones == $n + 1
+do Ash.TakeAll
+pause 0.5
+expect tones == $n + 2
+do Ash.Inventory
+
+# Locked, and no pick to try it with.
+case: locked-chest-sounds
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+do Ash.Open chest_small_01_gold_10
+wait tone == lockedchest within 1
+run Player->AddItem "pick_apprentice_01" 1
+let n = tones
+do Ash.Open chest_small_01_gold_10
+wait tones > $n within 1
+
+# A press of a button clicks; one that does something with a sound of its own does not. A skill that rises is always heard.
+case: buttons-click
+tags: quick
+cell: Balmora, Guild of Fighters
+run Journal "FG_RatHunt" 10
+pause 1
+do Ash.JournalWindow
+wait tone == book open within 1
+do Ash.JournalWindow
+wait tone == book close within 1
+do Ash.Read bk_ABCs
+wait tone == book open within 1
+let n = tones
+do Ash.Pad Gamepad_DPad_Up
+pause 0.3
+expect tones == $n
+do Ash.Pad Gamepad_FaceButton_Bottom
+wait book open == 0 within 1
+wait tone == book close within 1
+expect tones == $n + 1
+do Ash.Map
+wait map-open == 1 within 3
+do Ash.MapNote 640 256
+wait writing == 1 within 2
+pause 0.3
+let n = tones
+do Ash.Pad Gamepad_FaceButton_Bottom
+wait tone == menu click within 1
+expect tones == $n + 1
+do Ash.Pad Escape
+do Ash.Map
+pause 0.3
+# this one teaches: the skill and the book
+let n = tones
+do Ash.Read bookskill_alchemy1
+pause 0.3
+expect tones == $n + 2
+expect tone == book open
+do Ash.Pad Escape

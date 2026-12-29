@@ -1,4 +1,5 @@
 #include "AshLively.h"
+#include "ash/character/Character.h"
 
 #include "AshActors.h"
 #include "AshCells.h"

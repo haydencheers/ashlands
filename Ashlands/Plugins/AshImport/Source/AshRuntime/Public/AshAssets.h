@@ -79,6 +79,7 @@ public:
 	// A texture as the data names it (spec/vfs.md §4). Null if it does not exist or cannot be decoded.
 	UTexture2D* Texture(const std::string& NameAsReferenced);
 	UTexture2D* Icon(const std::string& NameAsReferenced);  // an item's picture
+	UTexture2D* BookArt(const std::string& NameAsReferenced, int32 Width, int32 Height);  // a picture in a book
 	// A material for a NIF shape: a dynamic instance of our own mesh masters (/Game/Ashlands/Materials).
 	// bPack: an art pack's surface instead, where one replaces the texture (not for people and creatures yet).
 	UMaterialInterface* Material(const ash::nif::MeshMaterial& M, bool bPack = false);

@@ -7,6 +7,7 @@
 #include "Components/ActorComponent.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "AshMapLocal.h"
 #include "AshReference.generated.h"
 
 UCLASS(ClassGroup = Ash, meta = (BlueprintSpawnableComponent))
@@ -134,6 +135,8 @@ public:
 	TSet<FString> Forbidden;       // "teleport", "levitate" (DisableTeleporting ...)
 	TSet<FString> MapMarks;        // places ShowMap revealed
 	TSet<FIntPoint> Explored;      // squares of the world seen from near by, four to a cell's side (the map shows only these)
+	TMap<FString, FAshPlan> Plans;  // the rooms seen, by interior (lower case)
+	TArray<FAshMapNote> Notes;     // the player's own, on the map
 	TMap<FString, int32> Reactions;  // "faction|towards": what ModFactionReaction added
 	TMap<FString, TArray<uint8>> RegionChances;
 	TMap<FString, int32> WeatherToCome;  // set by a script for a region (lower case) the player was not in; taken on arrival  // weather chances ModRegion set, by region name (lower case)

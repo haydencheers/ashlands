@@ -62,7 +62,7 @@ Done when: every line has a case that reaches its last entry. Werewolf talk and 
 |---|---|---|---|
 | Each item has its own condition, charge and script variables; worn out means broken | B-027, B-028, B-007 | M | open |
 | Two-handed weapons, shields, torches and beast feet exclude each other; enchanted arrows work | B-029, B-030 | S | open |
-| Sounds of items, menus, level-ups, journal | B-051 | S | open |
+| Sounds of items, menus, skills, journal (a level gained: with the music, B-077) | B-051 | S | done, to be heard |
 | The player can be staggered and knocked out; creatures use their weapons; blood and hit sounds | B-040, B-041, B-067 | M | open |
 | Fighters keep distance, circle, search, give up; casters use all they have | B-042, B-036, B-047 | L | open |
 | Spells hold and end as they should; summons bring the right creature; pools follow magic | B-034, B-035, B-037, B-039 | S each | open |
@@ -93,8 +93,9 @@ Done when: every line has a case that reaches its last entry. Werewolf talk and 
 | What | Items | Size | State |
 |---|---|---|---|
 | Face, hair, the ten questions, naming one's class, starting spells; the name typed with a controller | B-048, B-038, B-054 | M | open |
-| Journal: every topic heard, links; books with pictures and Daedric letters | B-049, B-050 | M | open |
-| Local map: explored rooms, doors, own notes (the world map is done, D116) | B-052 | M | open |
+| Journal: every topic heard, links | B-049 | M | open |
+| Books with pictures and Daedric letters | B-050 | M | done |
+| Local map: explored rooms, doors, own notes (the world map is done, D116) | B-052 | M | done |
 | Spellmaking and enchanting with free numbers | B-032 | M | open |
 | Third-person view | B-025 | L | open |
 | Options for picture, sound and keys; colours and text size | B-096, B-097, B-102, B-103, B-104 | S each | open |

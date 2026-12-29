@@ -101,6 +101,7 @@ public:
 		(bMurder ? SeenMurders : SeenDeaths).Add(RefKey);
 		return true;
 	}
+	bool IsUnheard(const FString& RefKey) const { return JustDied.Contains(RefKey); }  // (tests)
 	// The player struck this reference with this weapon since the last frame (HitOnMe).
 	bool HitThisFrame(const FString& RefKey, const FString& Weapon) const { return JustHit.Contains((RefKey + TEXT("|") + Weapon).ToLower()); }
 	// The guard who came to arrest the player: dialogue's Alarmed condition is true for him.

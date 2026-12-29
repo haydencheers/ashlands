@@ -405,3 +405,12 @@ The first entries were written the same morning, some hours after the work, from
   summary of a thread in OpenMW's forum about what licences can forbid; it was not opened or used, and held nothing on how the engine works.
 - **Checked:** the licence compared with the official text by program; the 23 `.uasset` files searched for engine paths and notices; every line of our code of 50 characters or more looked for in Unreal's source, plugins and shaders, today's grass code included: 65 of 18,030 found, all common idioms or SHA-256's public numbers.
 - **Not checked:** Epic's website, which refuses automated reading (Epic's own copy on GitHub was read instead); Epic's brand rules; trademark registers; any country's law. Not legal advice. The title screen still has its old line; nothing was built.
+
+### A save forgets less
+- **What:** kept now, in a save and when a place is left and entered again: magic on other people with the time it has left, and what scripts gave them (B-004); things a script put somewhere with `SetPos` (B-005); deaths no script has
+  heard of yet, and orders to attack somebody not met yet (B-006); weather set for a region the player is not in, which waits for them (B-009). Raising the dead and stopping a fight reach people who are elsewhere (B-014). Save
+  version 23; older saves are read.
+- **Decided by:** the plan (A-2). The films are moved to after the release, as the owner agreed.
+- **Found on the way:** someone under a spell whose place was left and entered again had the spell counted twice, or taken off numbers that never held it. Mended.
+- **Sources:** the audit of 29 December.
+- **Checked:** five new cases in tests/cases/save.txt; the whole suite. Copies of three older saves of the owner, two characters, were loaded, saved and loaded again. Not checked: Tribunal's machines and weather quests in play.

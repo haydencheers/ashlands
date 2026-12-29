@@ -685,6 +685,13 @@ public:
 			UE_LOG(LogAshScript, Verbose, TEXT("SetPos %s %s %.0f (from %s:%d)"), *GetNameSafe(A), *Axis, ArgNumber(Args, 1), *ToF(C.script), C.line);
 			LetMove(A);
 			A->SetActorLocation(L, false, nullptr, ETeleportType::TeleportPhysics);
+			// It stays there when its place is left and entered again, and in a save.
+			if (const UAshReferenceComponent* Own = A->FindComponentByClass<UAshReferenceComponent>())
+				if (UAshReferenceState* Kept = S.GetGameInstance()->GetSubsystem<UAshReferenceState>())
+				{
+					Kept->Posed.Add(Own->Key(), A->GetActorTransform());
+					Kept->PosedAngles.Add(Own->Key(), Own->Angles);
+				}
 			return 0;
 		}
 		// Items (M3): the player's inventory, or a container's or actor's (built from its record on first use).
@@ -741,14 +748,30 @@ public:
 			if (!CC)
 			{
 				// Told to fight while elsewhere: they will when the player finds them.
-				if (const UAshReferenceComponent* Gone = S.RefOf(C.self.id); Gone && Fn == functionId("StartCombat")) AshCompanions::Hunt(Gone->Key());
+				const UAshReferenceComponent* Gone = S.RefOf(C.self.id);
+				UAshReferenceState* Kept = S.GetGameInstance()->GetSubsystem<UAshReferenceState>();
+				if (!Gone || !Kept) return 0;
+				if (Fn == functionId("StartCombat")) AshCompanions::Hunt(Gone->Key());
+				else if (Fn == functionId("StopCombat")) AshCompanions::Hunters().Remove(Gone->Key());
+				else if (Fn == functionId("Resurrect") && Kept->Dead.Contains(Gone->Key()))
+				{
+					// Alive again, in their place, when the player comes there next.
+					Kept->Dead.Remove(Gone->Key());
+					Kept->Health.Remove(Gone->Key());
+					Kept->DiedAt.Remove(Gone->Key());
+					Kept->Posed.Remove(Gone->Key());
+				}
 				return 0;
 			}
 			AActor* Other = ActorOf(findRef(Args.size() && Args[0].isString ? Args[0].text : std::string_view("player")));
 			if (Fn == functionId("GetAttacked")) return CC->bWasHit || CC->IsFighting() ? 1 : 0;
 			if (Fn == functionId("GetTarget")) return CC->IsFighting() && CC->GetTarget() == Other ? 1 : 0;
 			if (Fn == functionId("StartCombat")) { UE_LOG(LogAshScript, Display, TEXT("StartCombat %s -> %s"), *GetNameSafe(A), *GetNameSafe(Other)); CC->StartCombat(Other); }
-			else if (Fn == functionId("StopCombat")) CC->StopCombat();
+			else if (Fn == functionId("StopCombat"))
+			{
+				if (const UAshReferenceComponent* Own = S.RefOf(C.self.id)) AshCompanions::Hunters().Remove(Own->Key());
+				CC->StopCombat();
+			}
 			else CC->Resurrect();
 			return 0;
 		}

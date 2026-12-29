@@ -28,7 +28,7 @@ engine project as a plugin, on by default; faces speak and blink before new head
 | Magic menu and character sheet | D123, B-053 | M | done |
 | Ask before saving over, New game and Quit; say when a load fails; saves offered at death; delete a save | B-002 | S | done |
 | Hours that pass (rest, wait, travel, training, jail) run magic too | B-003 | S | done |
-| A load forgets nothing (the player's own standing magic is kept, D127): magic on others, moved things, deaths a quest waits for, weather set from afar, orders to people elsewhere | B-004, B-005, B-006, B-009, B-014 | S each | open |
+| A load forgets nothing (the player's own standing magic is kept, D127): magic on others, moved things, deaths a quest waits for, weather set from afar, orders to people elsewhere | B-004, B-005, B-006, B-009, B-014 | S each | done |
 | People stay where they went; several orders in turn | B-012, B-013 | M | open |
 | Goods taken on arrest are kept as evidence; a brawl among guild brothers warns first | B-016, B-015 | S | open |
 | Smaller: entries lower than a quest has reached (to be compared with the original first), health kept as gained at each level, bodies lying as they fell | B-008, B-093, B-094 | S each | open |
@@ -99,7 +99,7 @@ Done when: every line has a case that reaches its last entry. Werewolf talk and 
 | Third-person view | B-025 | L | open |
 | Options for picture, sound and keys; colours and text size | B-096, B-097, B-102, B-103, B-104 | S each | open |
 | Loading screens with the game's pictures; credits | B-098 | S | open |
-| Films played from the install, skipped with a button | B-021 | M to L | looked into, not built: which decoder is the owner's decision (E-1, [spec/bink.md](../spec/bink.md)) |
+| Films played from the install, skipped with a button | B-021 | M to L | after the release (decided 29 December)): something that can be built into the engine project to play them, or a one-time conversion on the player's own computer; both need a reader for the format, and which one is chosen then (E-1, [spec/bink.md](../spec/bink.md)) |
 
 ## Stage 6. Mods
 

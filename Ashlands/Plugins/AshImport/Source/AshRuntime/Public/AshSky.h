@@ -132,6 +132,7 @@ private:
 	bool RestoreSavedWeather();
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	bool bBegun = false;
+	bool bTold = false;  // a script has said what the weather is to be on arrival
 	int32 PickWeather() const;
 	void UpdateWeather(float DeltaTime, float GameHours);
 	void UpdateWeatherSounds(float DeltaTime);

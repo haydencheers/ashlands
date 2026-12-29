@@ -144,7 +144,7 @@ Overview: [how-it-was-built.md](how-it-was-built.md). Evidence for rules: [prove
 
 ### D-21 Bink films (25 December) - open
 - **State:** scripts that play a film carry on without it. The owner decided on 29 December that films are to be played. The format needs a decoder we do not have, and neither Unreal nor Windows
-  brings one ([spec/bink.md](../spec/bink.md)). Where it comes from is the owner's to decide (E-1 in tasks.md).
+  brings one ([spec/bink.md](../spec/bink.md)). The owner agreed the same day to release without them and to add them later: with something built into the engine project that plays them, or by converting them once on the player's own computer (E-1 in tasks.md). Good play comes first.
 - **Changed:** recorded in `216a7f1`.
 
 ## 5. Reversals and corrected mistakes

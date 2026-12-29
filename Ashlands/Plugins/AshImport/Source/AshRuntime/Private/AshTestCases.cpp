@@ -584,6 +584,8 @@ private:
 			const bool bHit = World()->LineTraceSingleByChannel(Hit, FVector(Foot.X, Foot.Y, Soles + 110.f), FVector(Foot.X, Foot.Y, Soles - 60.f), ECC_Visibility, Q);
 			return N(bHit ? FMath::RoundToFloat(Hit.ImpactPoint.Z - Soles) : -60.f);
 		}
+		if (Head == TEXT("weather")) { TActorIterator<AAshSky> Sky(World()); return Sky ? N(Sky->GetNextWeather()) : No(TEXT("no sky here")); }  // the one it is or turns into (0 clear ... 9 blizzard)
+		if (Head == TEXT("unheard")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(Cb->IsUnheard(R->Key()) ? 1 : 0) : No(TEXT("no ") + Rest); }  // a death no script has seen yet
 		if (Head == TEXT("fighting"))
 		{
 			const UAshReferenceComponent* R = Ref(Rest);

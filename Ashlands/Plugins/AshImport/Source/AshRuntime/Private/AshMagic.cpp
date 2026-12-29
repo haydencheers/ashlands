@@ -141,6 +141,12 @@ void UAshMagicSubsystem::Learn(const FString& Id)
 UAshMagicSubsystem::FState& UAshMagicSubsystem::StateOf(UAshReferenceComponent* Ref)
 {
 	FState& State = States.FindOrAdd(Ref ? Ref->Key() : kPlayerKey);
+	if (Ref && State.Ref.Get() != Ref)
+	{
+		// Their place was left and entered again: the numbers they fight with are new, without what is at work on them.
+		State.bBack = State.bBack || !State.Effects.list.empty();
+		State.Applied = {};
+	}
 	State.Ref = Ref;
 	const ash::esm::WorldDatabase* D = Db();
 	if (Ref && !State.bInnate && D)
@@ -347,8 +353,11 @@ void UAshMagicSubsystem::Apply(const FString& Key, FState& State, float DeltaTim
 	}
 	else if (Cb->IsPlayerDead()) return;
 	ash::combat::Stats& S = Actor ? Actor->GetStats() : Cb->PlayerStats();
+	const float Was = S.health;
 	Shift(S, Now, State.Applied);
 	State.Applied = Now;
+	if (Actor && State.bBack) S.health = FMath::Min(Was, S.maxHealth);
+	State.bBack = false;
 
 	S.magicka = FMath::Clamp(S.magicka + P.magicka, 0.f, FMath::Max(S.maxMagicka, S.magicka));
 	S.fatigue = FMath::Clamp(S.fatigue + P.fatigue, 0.f, FMath::Max(S.maxFatigue, S.fatigue));

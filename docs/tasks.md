@@ -33,7 +33,7 @@ Size: S an hour or two, M half a day, L a day or more, as rough guesses. `R/` is
 
 Decided by the owner on 29 December. The new art may be left out: it is a project of its own.
 
-**What must be there:** R-1 to R-3, R-5 to R-8, A-1 to A-4, P-1. **Wanted, dropped if late:** P-2, P-3, E-1, Q-1 to Q-3. **Not part of it:** the new art.
+**What must be there:** R-1 to R-3, R-5 to R-8, A-1 to A-4, P-1. **Wanted, dropped if late:** P-2, P-3, Q-1 to Q-3. **Not part of it:** the new art; the films (E-1, decided 29 December).
 R-4 was the largest unknown; its first version works since the 29th.
 
 | Day | Main work | Beside it |
@@ -41,7 +41,7 @@ R-4 was the largest unknown; its first version works since the 29th.
 | Tue 29 | Faces and pack heads (in work); this plan; P-1 | Q-1 (sub agent) |
 | Wed 30 | R-5 choosing the install, the message at the first start; A-1 | P-2 scattering; Q |
 | Thu 31 | A-2; R-7 built as a stranger would | Q |
-| Fri 1 | A-3, A-4; E-1 films | R-3 checks of terms |
+| Fri 1 | A-3, A-4 | R-3 checks of terms |
 | Sat 2 | What all that turns up | P-3 clutter by region |
 | Sun 3 | R-8: last checks; the owner plays, decides and publishes | |
 
@@ -146,7 +146,7 @@ measured: many different textures.
 One function "so many hours pass" that every way of passing time calls (`AshSky::Advance`): spells, potions, diseases and summons run down; what harms harms, but waiting never kills outright without a word; pools fill as in rest or waiting.
 Done when: a one-minute curse is gone after an hour's wait; a long one has the right time left; poison takes its toll; a summoned creature is gone; a constant effect stays; training, travel and jail do the same.
 
-### A-2 A save keeps what it should. Lane A, M (B-004, B-005, B-006, B-009, B-014)
+### A-2 A save keeps what it should. Lane A, M (B-004, B-005, B-006, B-009, B-014) **Done 29 December**
 Magic on others with its time left; `SetPos` kept; a death a script waits for is kept; weather set for a region from afar; orders, `StopCombat` and `Resurrect` for people whose place is not loaded, kept until it is.
 Done when: a save in the middle of a fight, a spell and a quest gives back the same, one case for each item.
 

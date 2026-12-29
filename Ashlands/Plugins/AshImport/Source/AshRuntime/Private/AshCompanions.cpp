@@ -75,6 +75,7 @@ void AshCompanions::Dismissed(const UAshReferenceComponent* Who)
 }
 
 void AshCompanions::Hunt(const FString& RefKey) { GChasers.Add(RefKey); }
+TSet<FString>& AshCompanions::Hunters() { return GChasers; }
 
 void AshCompanions::Update(UWorld* W)
 {

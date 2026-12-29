@@ -144,6 +144,7 @@ private:
 		float PendingDamage = 0.f;      // small ticks of damage to an actor, dealt together
 		TWeakObjectPtr<AActor> HurtBy;  // the actor whose spell is on them; none: the player's
 		float PendingFor = 0.f;
+		bool bBack = false;             // from a save, or its body was built anew: what is at work is already in the health it has
 		bool bInnate = false;           // an actor's abilities have been added
 		TWeakObjectPtr<UAshReferenceComponent> Ref;
 	};

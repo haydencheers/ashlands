@@ -371,3 +371,92 @@ expect attribute-now strength == $left
 expect attribute-now endurance == $more
 run Player->RemoveSpell "black-heart blight"
 wait attribute-now strength > $left within 5
+
+# What is on other people is saved as well (B-004), and does not add to their health at each load.
+case: magic-on-others-is-kept
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+let was = health arrille
+run @arrille: Cast "water walking" "arrille"
+run @arrille: Cast "fortify health" "arrille"
+run @arrille: ModResistFire 40
+wait effect 2 on arrille == 1 within 2
+let fire = effect 90 on arrille
+expect effect 90 on arrille >= 40
+let now = health arrille
+do Ash.Save under
+do Ash.Load under
+travelled
+pause 0.5
+expect effect 2 on arrille == 1
+expect effect 90 on arrille == $fire
+expect health arrille <= $now + 0.1
+do Ash.Load under
+travelled
+pause 0.5
+expect health arrille <= $now + 0.1
+# And it goes with them when their place is left and entered again.
+go Seyda Neen, Fargoth's House
+go Seyda Neen, Arrille's Tradehouse
+wait effect 2 on arrille == 1 within 2
+expect effect 90 on arrille == $fire
+expect health arrille <= $now + 0.1
+
+# A thing a script has put somewhere stays there (B-005).
+case: a-thing-put-by-a-script-stays
+tags: quick
+cell: Seyda Neen, Fargoth's House
+let first = apart misc_com_bucket_01
+run @misc_com_bucket_01: SetPos x 150
+let put = apart misc_com_bucket_01
+expect apart misc_com_bucket_01 != $first
+do Ash.Save put
+do Ash.Load put
+travelled
+expect apart misc_com_bucket_01 >= $put - 2
+expect apart misc_com_bucket_01 <= $put + 2
+
+# A death that no script has seen yet still waits to be seen after a load (B-006), as an OnDeath in some quest may ask for it.
+case: an-unheard-death-is-kept
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+run @arrille: SetHealth 0
+wait dead arrille == 1 within 5
+expect unheard arrille == 1
+do Ash.Save unheard
+do Ash.Load unheard
+travelled
+expect dead arrille == 1
+expect unheard arrille == 1
+
+# Told to fight, to stop, and to live again, while the player is elsewhere (B-014).
+case: orders-reach-those-elsewhere
+cell: Seyda Neen, Arrille's Tradehouse
+run @arrille: SetHealth 0
+wait dead arrille == 1 within 5
+go Seyda Neen, Fargoth's House
+run "arrille"->Resurrect
+run "arrille"->StartCombat Player
+do Ash.Save elsewhere
+do Ash.Load elsewhere
+travelled
+go Seyda Neen, Arrille's Tradehouse
+expect dead arrille == 0
+face arrille
+wait fighting arrille == 1 within 8
+do Ash.Load elsewhere
+travelled
+run "arrille"->StopCombat
+go Seyda Neen, Arrille's Tradehouse
+face arrille
+hold fighting arrille == 0 for 4
+
+# Weather a script sets for a region the player is not in is there when they come, also after a load (B-009).
+case: weather-waits-for-the-player
+cell: Seyda Neen, Fargoth's House
+run ChangeWeather "Ascadian Isles Region" 5
+do Ash.Save weather
+do Ash.Load weather
+travelled
+go outdoors by 1000 -58000 1500
+wait weather == 5 within 5

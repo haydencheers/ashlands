@@ -133,7 +133,8 @@ public:
 	TSet<FString> MapMarks;        // places ShowMap revealed
 	TSet<FIntPoint> Explored;      // squares of the world seen from near by, four to a cell's side (the map shows only these)
 	TMap<FString, int32> Reactions;  // "faction|towards": what ModFactionReaction added
-	TMap<FString, TArray<uint8>> RegionChances;  // weather chances ModRegion set, by region name (lower case)
+	TMap<FString, TArray<uint8>> RegionChances;
+	TMap<FString, int32> WeatherToCome;  // set by a script for a region (lower case) the player was not in; taken on arrival  // weather chances ModRegion set, by region name (lower case)
 	TSet<FString> Flags;           // switches scripts set and ask about; what was done for quests (AshQuests.h)
 	TSet<FString> Unsaved;         // DontSaveObject: placement and script variables are left out of saves
 	TArray<FString> ListEdits;     // levelled lists scripts have changed

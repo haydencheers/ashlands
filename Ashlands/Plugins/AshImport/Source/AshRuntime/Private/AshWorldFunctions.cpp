@@ -319,12 +319,14 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 	if (Is(TEXT("ChangeWeather")) || Is(TEXT("GetCurrentWeather")))
 	{
 		TActorIterator<AAshSky> Sky(W);
-		if (Sky)
+		const bool bHere = Sky && Sky->Regions.IsValidIndex(Sky->GetRegion()) && Sky->Regions[Sky->GetRegion()].Name.Equals(Text(0), ESearchCase::IgnoreCase);
+		if (Is(TEXT("GetCurrentWeather")))
 		{
-			if (Is(TEXT("GetCurrentWeather"))) Out = Sky->GetWeather();
-			else if (Sky->Regions.IsValidIndex(Sky->GetRegion()) && Sky->Regions[Sky->GetRegion()].Name.Equals(Text(0), ESearchCase::IgnoreCase))
-				Sky->ForceWeather(int32(Num(1)), false);
+			const UAshClockSubsystem* Clock = GI->GetSubsystem<UAshClockSubsystem>();
+			Out = Sky ? Sky->GetWeather() : Clock ? FMath::Max(0, Clock->SavedCurrent) : 0;  // in a room: as it was outside
 		}
+		else if (bHere) Sky->ForceWeather(int32(Num(1)), false);
+		else if (UAshReferenceState* Kept = GI->GetSubsystem<UAshReferenceState>()) Kept->WeatherToCome.Add(Text(0).ToLower(), int32(Num(1)));  // waits for the player
 		return true;
 	}
 	if (Is(TEXT("HasSoulGem")) || Is(TEXT("RemoveSoulGem")))

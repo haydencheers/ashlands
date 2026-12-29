@@ -132,3 +132,17 @@ wait bag marked == iron longsword within 3
 do Ash.Pad Gamepad_FaceButton_Left
 wait item iron longsword == 0 within 3
 expect here iron longsword == 1
+
+# A book with a script that asks for it is not opened at once: the script hears of it (OnPCEquip) and asks first (sealedTreasuryOrders in Morrowind.esm).
+case: a-sealed-letter-asks-before-it-is-read
+cell: Seyda Neen, Fargoth's House
+run Player->AddItem "bk_treasuryorders" 1
+pause 0.5
+do Ash.UseItem bk_treasuryorders
+wait box == 1 within 3
+expect box-buttons == 2
+expect global unsealedodral1 == 0
+answer 0
+wait global unsealedodral1 == 1 within 3
+wait box == 1 within 3
+answer 0

@@ -1,0 +1,295 @@
+# Bloodmoon as a werewolf: catching it, the nights, Hircine's three errands, his hunt, and the cure of the Glenmoril witches.
+# Expected entries are the dialogue results and scripts in Bloodmoon.esm (`questcheck brief "BM_*"`), above all WereChangeScript.
+# The player changes at nine in the evening and back after six; the dreams come with the change.
+
+# 1. Three days with the sickness, the first night, what a beast may not do, and the hunger until it has fed.
+case: werewolf-1-the-first-night
+cell: Skaal Village, Shaman's Hut
+DRESS
+R Player->SetHealth 9000
+R Journal BM_SkaalAttack 50
+R Player->AddSpell "werewolf blood"
+REST 3
+wait global pcwerewolf == 1 within 10
+expect werewolf == 0
+do Ash.Time 20.95
+wait werewolf == 1 within 60
+wait controls == 1 within 20
+expect knows werewolf vision == 1
+expect knows werewolf blood == 0
+# the figures of the game's settings
+let w = gmst fWereWolfStrength
+expect attribute-now strength == $w
+expect max-fatigue == 400
+# no inventory, no rest, no talk
+press I
+pause 0.5
+expect menu == 0
+expect told You cannot do this as a werewolf == 1
+do Ash.Service rest
+pause 0.5
+expect menu == 0
+expect told You cannot rest in werewolf form == 1
+do Ash.Talk korst wind-eye
+pause 0.5
+expect menu == 0
+# the hunger bites by the hour, and ends with a kill
+do Ash.Time 22.2
+wait told The beast within you hungers == 1 within 10
+let h = health
+do Ash.Time 23.5
+wait told Your lust for blood == 1 within 10
+expect health < $h
+# by its claws
+R @korst wind-eye: SetHealth 4
+F korst wind-eye 90
+do Ash.Attack 0.6
+wait dead korst wind-eye == 1 within 5
+expect werewolf-kills == 1
+wait told The flesh and blood of your prey == 1 within 10
+expect knows werewolf regeneration == 1
+do Ash.Time 6.99
+do Ash.Time 7.1
+wait werewolf == 0 within 20
+wait controls == 1 within 20
+expect knows werewolf vision == 0
+R SetPCCrimeLevel 0
+
+# 2. Hircine's dream, the Skaal in the tombs of Skaalara, and sharper claws. It starts on the day after the first night.
+case: werewolf-2-the-totem
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+R Journal BM_SkaalAttack 50
+R set PCWerewolf to 1
+R StartScript WereChangeScript
+R set WereChangeScript.firstdream to 1
+do Ash.Time 20.95
+wait werewolf == 1 within 60
+wait journal BM_Ceremony2 == 10 within 5
+wait controls == 1 within 20
+go Solstheim, Tombs of Skaalara
+R Player->SetHealth 18000
+S skaal_hunter2
+wait global huntersdead >= 4 within 5
+# the others come three at a time, for the chest and out again
+until global huntersdead >= 12 do Ash.Slay skaal_hunter every 1 within 200
+until journal BM_Ceremony2 == 50 do Ash.Slay skaal_hunter every 1 within 20
+# the morning, and the next evening
+do Ash.Time 7.1
+wait werewolf == 0 within 20
+wait controls == 1 within 20
+do Ash.Time 20.95
+wait werewolf == 1 within 60
+wait journal BM_Ceremony2 == 100 within 5
+expect global werewolfclawmult == 35
+R SetPCCrimeLevel 0
+
+# 3. The hunters of the Spirit Bear, and the bear.
+case: werewolf-3-the-spirit-bear
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+R Journal BM_SkaalAttack 50
+R Journal BM_Ceremony2 100
+R set PCWerewolf to 1
+R StartScript WereChangeScript
+R set WereChangeScript.firstdream to 1
+R set WereChangeScript.dreamcount to 1
+do Ash.Time 20.95
+wait werewolf == 1 within 60
+wait journal BM_BearHunt2 == 10 within 5
+wait controls == 1 within 20
+go outdoors by -170941 194123 532
+R Player->SetHealth 18000
+wait here skaal_tracker >= 1 within 5
+pause 1
+until global trackersdead >= 10 do Ash.Slay skaal_tracker* every 1 within 400
+
+until journal BM_BearHunt2 == 30 do Ash.Slay skaal_tracker* every 1 within 20
+go outdoors by -171736 188916 930
+R Player->SetHealth 18000
+wait here bm_bear_spr_unique == 1 within 10
+S bm_bear_spr_unique
+wait journal BM_BearHunt2 == 50 within 10
+do Ash.Time 7.1
+wait werewolf == 0 within 20
+wait controls == 1 within 20
+do Ash.Time 20.95
+wait werewolf == 1 within 60
+wait journal BM_BearHunt2 == 100 within 5
+expect knows bm_summonbonewolf == 1
+R SetPCCrimeLevel 0
+
+# 4. The rebels in Castle Karstaag, whose steward speaks to a beast.
+case: werewolf-4-castle-karstaag
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+R Journal BM_SkaalAttack 50
+R Journal BM_Ceremony2 100
+R Journal BM_BearHunt2 100
+R set PCWerewolf to 1
+R StartScript WereChangeScript
+R set WereChangeScript.firstdream to 1
+R set WereChangeScript.dreamcount to 2
+do Ash.Time 20.95
+wait werewolf == 1 within 60
+wait journal BM_FrostGiant2 == 10 within 5
+wait controls == 1 within 20
+go Solstheim, Castle Karstaag, Throne Room
+R Player->SetHealth 18000
+F bm_riekling_dulk_unique 200
+wait speaker == bm_riekling_dulk_unique within 10
+J BM_FrostGiant2 50
+go Solstheim, Castle Karstaag, Caverns of Karstaag
+R Player->SetHealth 18000
+S bm_icetroll_fg_uni
+S bm_riekling_krish_uniqu
+wait journal BM_FrostGiant2 == 70 within 10
+do Ash.Time 7.1
+wait werewolf == 0 within 20
+wait controls == 1 within 20
+do Ash.Time 20.95
+wait werewolf == 1 within 60
+wait journal BM_FrostGiant2 == 100 within 5
+expect knows bm_hunterwind == 1
+
+# 5. The hunt, as a beast: the last dream leads to the glacier. The gates let a beast through without keys.
+# (his speeches are waited for, and voices cannot be hurried)
+case: werewolf-5-the-hunt
+pace: real
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+R Journal BM_SkaalAttack 50
+R Journal BM_Ceremony2 100
+R Journal BM_BearHunt2 100
+R Journal BM_FrostGiant2 100
+R set PCWerewolf to 1
+R StartScript WereChangeScript
+R set WereChangeScript.firstdream to 1
+R set WereChangeScript.dreamcount to 3
+do Ash.Time 20.95
+wait journal BM_WildHunt == 25 within 60
+wait cell == Solstheim, Mortrag Glacier: Entry within 20
+wait werewolf == 1 within 20
+wait journal BM_WildHunt == 30 within 120
+wait controls == 1 within 5
+go Solstheim, Mortrag Glacier: Outer Ring
+R Player->SetHealth 18000
+F falx carius2 200
+wait speaker == falx carius2 within 15
+B
+wait fighting falx carius2 == 1 within 5
+S falx carius2
+wait journal BM_WildHunt == 49 within 5
+do Ash.Use BM_mazegate_01
+wait cell == Solstheim, Mortrag Glacier: Inner Ring within 20
+R Player->SetHealth 18000
+F tharsten heart-fang2 300
+wait speaker == tharsten heart-fang2 within 15
+J BM_WildHunt 66
+B
+wait werewolf tharsten heart-fang2 == 1 within 20
+S tharsten heart-fang2
+wait journal BM_WildHunt == 69 within 10
+expect item bm_ring_hircine == 1
+do Ash.Use BM_mazegate_02
+wait cell == Solstheim, Mortrag Glacier: Huntsman's Hall within 20
+R Player->SetHealth 18000
+place -98 3700 -930
+wait journal BM_WildHunt == 80 within 10
+S bm_frost_giant
+wait journal BM_WildHunt == 82 within 5
+place 278 5500 -960
+wait controls == 0 within 10
+wait journal BM_WildHunt == 85 within 90
+wait box == 1 within 60
+answer 1
+wait journal BM_WildHunt == 88 within 5
+wait here bm_hircine_spdaspect == 1 within 60
+wait controls == 1 within 5
+S bm_hircine_spdaspect
+wait journal BM_WildHunt == 93 within 5
+do Ash.Use BM_mazegate_03
+wait journal BM_WildHunt == 100 within 60
+wait cell == Solstheim, Mortrag Glacier within 30
+
+# 6. The Rite of the Wolf Giver: the raven at the altar, two errands, an innocent's heart, and the wolf that rises from her.
+case: werewolf-6-the-rite
+cell: Solstheim, Thirsk
+DRESS
+R Player->SetHealth 9000
+R set PCWerewolf to 1
+T svenja snow-song
+A latest rumors
+J BM_WolfGiver 10
+go outdoors by -183820 193664 2002
+R Player->SetHealth 9000
+wait speaker == glenmoril_raven within 10
+choose 2
+J BM_WolfGiver 30
+B
+wait cell == Solstheim, Gloomy Cave within 20
+F glenmoril_witch_cave 150
+wait speaker == glenmoril_witch_cave within 20
+J BM_WolfGiver 40
+B
+T glenmoril_witch_cave_2
+J BM_WolfGiver 50
+T glenmoril_witch_cave_3
+J BM_WolfGiver 60
+B
+I ingred_wolfsbane_01
+I ingred_belladonna_01
+T glenmoril_witch_cave_2
+J BM_WolfGiver 70
+T glenmoril_witch_cave_3
+J BM_WolfGiver_a 10
+T glenmoril_witch_cave
+J BM_WolfGiver 80
+go outdoors by -183701 193627 2019
+R Player->SetHealth 9000
+wait speaker == glenmoril_witch_altar_2 within 10
+J BM_WolfGiver 90
+B
+K wolfgiver_f_nord
+do Ash.Open wolfgiver_f_nord
+do Ash.Take ingred_innocent_heart
+do Ash.Inventory
+T glenmoril_witch_altar_2
+J BM_WolfGiver 100
+B
+expect item ingred_wolf_heart == 1
+do Ash.Open wolfgiver_f_nord
+do Ash.Stow ingred_wolf_heart
+do Ash.Inventory
+wait journal BM_WolfGiver == 105 within 5
+T glenmoril_witch_altar_2
+J BM_WolfGiver 110
+B
+wait werewolf wolfgiver_f_nord == 1 within 10
+wait fighting wolfgiver_f_nord == 1 within 5
+S wolfgiver_f_nord
+wait journal BM_WolfGiver == 120 within 10
+expect global pcwerewolf == -1
+R SetPCCrimeLevel 0
+
+# 7. The other cure, a scroll in the witches' cave: not while Hircine still wants his hound, and then for good.
+case: werewolf-7-the-scroll
+cell: Solstheim, Gloomy Cave
+DRESS
+R Player->SetHealth 9000
+R Journal BM_SkaalAttack 50
+R set PCWerewolf to 1
+I sc_lycanthropycure
+do Ash.UseItem sc_lycanthropycure
+wait told Not yet, My Hound == 1 within 3
+expect global pcwerewolf == 1
+do Ash.TakeBook
+pause 1
+R Journal BM_WildHunt 100
+do Ash.UseItem sc_lycanthropycure
+wait journal BM_Lycanthropycure == 20 within 5
+expect global pcwerewolf == -1

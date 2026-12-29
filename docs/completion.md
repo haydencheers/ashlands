@@ -14,7 +14,7 @@ The audit's numbered items take priority over the packages below, which they ove
 - [ ] 1. Quest blockers: [x] A-001, A-002, A-003; [x] A-005 (diseases on actors)
 - [ ] 2. Small quest fixes: A-007 to A-009; changes to actors kept (A-011 to A-013)
 - [ ] 3. Small fixes with a large effect: A-062, A-095, A-051, A-076, A-087, A-088, A-101
-- [x] 4. Werewolves and vampires: A-004, A-006 (not yet played through)
+- [x] 4. Werewolves and vampires: A-004, A-006 (both by script to the end; looks and sounds of the beast are open, B-056)
 - [ ] 5. The remaining major items, then the minor ones
 - [ ] 6. The side-by-side checks in section 4 of the audit (needs the user)
 
@@ -24,7 +24,7 @@ The audit's numbered items take priority over the packages below, which they ove
 - [x] Remaining dialogue conditions: Creature Target, Friend Hit, Should Attack, werewolf kills (unchecked)
 - [x] Walk the main quest in game, stage by stage, to the end; fix what stops it (`tests/cases/main-quest.txt`; not yet played by a person)
 - [x] Automated quest check: drive each main-quest journal step from a script and compare indices
-- [x] Tribunal and Bloodmoon main quests to their ends by script (not yet played by a person; the werewolf side is untested)
+- [x] Tribunal and Bloodmoon main quests to their ends by script (not yet played by a person; both sides of Bloodmoon)
 
 ## W2. Magic
 - [x] Demoralize, Rally, Command (override AI) (unchecked)

@@ -1,0 +1,492 @@
+# The East Empire Company on Solstheim, on Carnius' side: what differs from raven-rock.src, where the days before the choice are.
+# Expected entries are the dialogue results and scripts in Bloodmoon.esm (`questcheck brief "CO_*"`).
+
+# 1. The choice, the smith, the ship's captain, a thief who is to be helped, and a man who wants to die.
+case: raven-rock-carnius-1-the-choice
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+GUILD East Empire Company|1
+R Journal CO_1 50
+R Journal CO_2 90
+R Journal CO_3b 20
+R Journal CO_3 70
+R set ColonyState to 5
+R StartScript ColonyTimer
+go outdoors by -197322 160051 869
+R Player->SetHealth 9000
+T falco galenus
+A aiding me
+J CO_Choice 22
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius | like
+A aiding me
+J CO_Choice 25
+A aiding me
+choose 3
+J CO_Choice 50
+expect global colonyside == 2
+A assignment
+A decision
+J CO_4 20
+A decision
+choose 4
+J CO_4 60
+REST 2
+wait journal CO_4 == 80 within 10
+T carnius magius
+A assignment
+J CO_4 100
+A assignment
+J CO_5 10
+go outdoors by -197322 160051 869
+R Player->SetHealth 9000
+T falco galenus
+A assignment
+J CO_5 20
+go outdoors by -199192 156647 223
+R Player->SetHealth 9000
+wait here baro egnatius == 1 within 5
+T baro egnatius
+A extra payment
+J CO_5 30
+go outdoors by -197322 160051 869
+R Player->SetHealth 9000
+T falco galenus
+A extra payment
+J CO_5 40
+B
+go outdoors by -216557 178399 342
+R Player->SetHealth 9000
+S draugr_co_3
+T apronia alfena
+A his saber
+J CO_5 50
+B
+do Ash.UseItem steel saber_elberoth
+go outdoors by -199192 156647 223
+R Player->SetHealth 9000
+F baro egnatius 150
+press F
+wait weapon-ready == 1 within 3
+pause 1
+T baro egnatius
+A his saber
+J CO_5 60
+B
+go outdoors by -197322 160051 869
+R Player->SetHealth 9000
+T falco galenus
+A extra payment
+J CO_5 65
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius
+A assignment
+J CO_5 70
+expect item p_cure_common_s == 10
+
+A assignment
+A Uryn Maren
+J CO_6a 10
+expect item key_maryn == 1
+go Raven Rock, Uryn Maren's House
+# the key opens the lock first, then the lid
+do Ash.Open com_chest_02_maryn
+pause 1
+do Ash.Open com_chest_02_maryn
+do Ash.TakeAll
+expect menu == 0
+expect item ingred_raw_ebony_01 >= 5
+wait journal CO_6a == 20 within 5
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius
+A Uryn Maren
+J CO_6a 30
+go Raven Rock, Mine
+R Player->SetHealth 9000
+T uryn maren
+A distract the guard
+J CO_6a 40
+expect item potion_cyro_whiskey_01 == 1
+F aldam berendus 120
+T aldam berendus
+A boring
+choose 1
+choose 3
+B
+expect item potion_cyro_whiskey_01 == 0
+# he drinks out of sight; Uryn comes to say so when he has the ore
+until journal CO_6a == 50 do Ash.PutInto aldam berendus every 3 within 200
+B
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius
+A Uryn Maren
+J CO_6a 60
+expect gold >= 1000
+REST 3
+wait global colonystate == 10 within 10
+T carnius magius
+A assignment
+J CO_7 20
+go outdoors by -196552 161484 880
+R Player->SetHealth 9000
+T dralora favelnim
+A my husband
+J CO_7 30
+go Raven Rock, Bar
+R Player->SetHealth 9000
+F seler favelnim 150
+wait journal CO_7 == 40 within 10
+B
+# he strikes until one of them tires
+wait journal CO_7 == 50 within 60
+wait speaker == seler favelnim within 5
+A fight me
+choose 2
+choose 3
+choose 4
+choose 5
+J CO_7 60
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius
+A Seler Favelnim
+J CO_7 100
+
+# 2. The Nords who know about Stalhrim, and the messenger who must not arrive.
+case: raven-rock-carnius-2-the-messenger
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+GUILD East Empire Company|3
+R Journal CO_1 50
+R Journal CO_2 90
+R Journal CO_3 70
+R Journal CO_4 100
+R Journal CO_5 70
+R Journal CO_6a 60
+R Journal CO_7 100
+R set ColonySide to 2
+R set ColonyService to 5
+R set ColonyState to 12
+R StartScript ColonyTimer
+T carnius magius
+D carnius magius
+A assignment
+J CO_8a 1
+A Stalhrim
+J CO_8a 10
+go outdoors by -171601 201738 612
+R Player->SetHealth 9000
+K hidar
+K aenar
+K graring
+R SetPCCrimeLevel 0
+do Ash.Open graring
+do Ash.Take BM nordic pick
+do Ash.Inventory
+expect item bm nordic pick == 1
+wait journal CO_8a == 20 within 5
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius
+A Stalhrim
+J CO_8a 30
+go Raven Rock, Mine
+R Player->SetHealth 9000
+do Ash.Use contain_bm_stalhrim_01
+wait journal CO_8a == 40 within 5
+do Ash.Take ingred_raw_stalhrim_01
+do Ash.Inventory
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius
+A Stalhrim
+J CO_8a 50
+expect gold >= 3000
+A assignment
+A messenger
+J CO_9a 10
+go outdoors by -174776 143116 951
+R Player->SetHealth 9000
+wait here hroldar the strange_b == 1 within 5
+T hroldar the strange_b
+J CO_9a 20
+B
+# he leads the way and waits for whoever falls behind
+until journal CO_9a == 30 do Ash.PutInto hroldar the strange_b every 2 within 120
+B
+go outdoors by -193058 160563 1072
+R Player->SetHealth 9000
+wait here tirvel balen == 1 within 5
+T tirvel balen
+A report
+choose 1
+J CO_9a 40
+# he comes along, to where the wolves are
+go outdoors by -178127 147051 1025
+R Player->SetHealth 9000
+wait here bm_wolf_hroldar == 2 within 5
+until health tirvel balen < 235 do Ash.Who tirvel balen every 1 within 30
+# By our own rules for the health of people without figures he has 235 and beats the wolves; here they get him weakened.
+R @tirvel balen: SetHealth 20
+wait journal CO_9a == 50 within 60
+F hroldar the strange_b 120
+T hroldar the strange_b
+J CO_9a 70
+expect item bk_carniusnote == 1
+expect item sc_savagetyranny == 3
+K hroldar the strange_b
+wait journal CO_9a == 80 within 5
+R SetPCCrimeLevel 0
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius
+A assignment
+J CO_9a 90
+
+# 3. The grove, and guards for the colony, reported to Carnius.
+case: raven-rock-carnius-3-the-grove
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+GUILD East Empire Company|4
+R Journal CO_1 50
+R Journal CO_2 90
+R Journal CO_3 70
+R Journal CO_4 100
+R Journal CO_5 70
+R Journal CO_6a 60
+R Journal CO_7 100
+R Journal CO_8a 50
+R Journal CO_9a 90
+R set ColonySide to 2
+R set ColonyService to 5
+R set ColonyState to 12
+R StartScript ColonyTimer
+T carnius magius
+D carnius magius
+A Spriggans
+J CO_10 10
+go outdoors by -195818 158275 783
+R Player->SetHealth 9000
+until deaths bm_spriggan_co1 >= 3 do Ash.Slay bm_spriggan_co1 every 2 within 60
+until deaths bm_spriggan_co2 >= 3 do Ash.Slay bm_spriggan_co2 every 2 within 60
+until deaths bm_spriggan_co3 >= 3 do Ash.Slay bm_spriggan_co3 every 2 within 60
+until deaths bm_spriggan_co4 >= 3 do Ash.Slay bm_spriggan_co4 every 2 within 60
+wait journal CO_10 == 30 within 10
+go Raven Rock, Bar
+T unel lloran
+D unel lloran
+A grove
+J CO_10 40
+go Raven Rock, Mine
+R Player->SetHealth 9000
+T aldam berendus
+D aldam berendus
+A roots
+J CO_10 50
+go Raven Rock, Bar
+F unel lloran 120
+T unel lloran
+A roots
+choose 1
+J CO_10 60
+go Raven Rock, Abandoned Mine Shaft
+R Player->SetHealth 9000
+F act_ex_colony_root_4 300
+wait journal CO_10 == 70 within 60
+wait speaker == unel lloran within 5
+A roots
+J CO_10 80
+B
+I ingred_bittergreen_petals_01 5
+T unel lloran
+A roots
+choose 3
+J CO_10 90
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius
+A assignment
+J CO_10 110
+A assignment
+A hire guards
+J CO_11 10
+go Raven Rock, Bar
+T afer flaccus
+D afer flaccus
+A hire guards
+J CO_11 30
+go Raven Rock, Mine
+R Player->SetHealth 9000
+T gratian caerellius
+D gratian caerellius
+A hire guards
+J CO_11 40
+go outdoors by -193567 159059 939
+R Player->SetHealth 9000
+T garnas uvalen
+D garnas uvalen
+A hire guards
+J CO_11 50
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius
+A hire guards
+choose 10
+choose 12
+J CO_11 70
+REST 3
+wait global colonystate == 20 within 10
+T carnius magius
+A assignment
+A assassinated
+J CO_12a 5
+
+# 4. Falco's death from the tower, false Skaal for the colony, and the end of Carnius.
+case: raven-rock-carnius-4-the-assassin
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+GUILD East Empire Company|5
+R Journal CO_1 50
+R Journal CO_2 90
+R Journal CO_3 70
+R Journal CO_4 100
+R Journal CO_5 70
+R Journal CO_6a 60
+R Journal CO_7 100
+R Journal CO_8a 50
+R Journal CO_9a 90
+R Journal CO_10 110
+R Journal CO_11 70
+R set aferguard to 1
+R set gratianguard to 1
+R set garnasguard to 1
+R set ColonySide to 2
+R set ColonyService to 5
+R set ColonyState to 20
+R StartScript ColonyGuards
+R StartScript ColonyTimer
+T carnius magius
+D carnius magius
+A assignment
+A assassinated
+J CO_12a 5
+A Baslod
+J CO_12a 10
+go outdoors by -201762 160844 1650
+R Player->SetHealth 9000
+wait here steel longbow_carnius == 1 within 5
+do Ash.Use steel longbow_carnius
+do Ash.Use steel arrow_carnius
+wait item steel longbow_carnius == 1 within 3
+wait item steel arrow_carnius >= 1 within 3
+do Ash.UseItem steel longbow_carnius
+do Ash.UseItem steel arrow_carnius
+do Ash.PutInto ac_furn_rug_colony2
+press F
+wait journal CO_12a >= 20 within 10
+wait journal CO_12a == 30 within 30
+# to the rail, or the arrow only finds that; one arrow is all there is
+place -201655 160766 1640
+pause 1
+R Player->SetMarksman 100
+R Player->SetAgility 100
+do Ash.Attack 1
+pause 0.5
+# an arrow falls some 70 cm on this way
+face falco galenus above 70
+wait journal CO_12a == 40 within 10
+expect dead falco galenus == 1
+R SetPCCrimeLevel 0
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius
+A assassinated
+J CO_12a 50
+expect item bm_ice_shield == 1
+expect gold >= 4000
+REST 2
+wait global colonystate == 21 within 10
+T carnius magius
+A assignment
+A drastic measures
+J CO_13a 5
+A slaughter
+J CO_13a 10
+B
+do Ash.Open com_sack_01_colony
+do Ash.TakeAll
+expect menu == 0
+do Ash.Open com_sack_02_colony
+do Ash.TakeAll
+expect menu == 0
+expect item bm bear cuirass >= 5
+expect item bm huntsman war axe >= 6
+expect item bm wolf cuirass >= 1
+# they come ashore between eight and ten in the evening
+do Ash.Time 21 0
+go outdoors by -156743 144387 208
+R Player->SetHealth 9000
+wait here toralf == 1 within 10
+T toralf
+A equipment
+J CO_13a 20
+T bryngrim
+A equipment
+T ormvard
+A equipment
+T audmund
+A equipment
+T alfbrand
+A equipment
+T valgeir
+A equipment
+B
+wait journal CO_13a == 25 within 5
+T toralf
+A equipment
+J CO_13a 30
+B
+wait fighting bryngrim == 1 within 5
+S bryngrim
+S ormvard
+S audmund
+S alfbrand
+S valgeir
+S toralf
+wait journal CO_13a == 40 within 10
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius
+B
+wait fighting carnius magius == 1 within 5
+K carnius magius
+wait journal CO_13a == 50 within 5
+T constans atrius
+J CO_13a 60
+expect rank East Empire Company >= 8
+
+# 5. The Factor's own house (the same on both sides but for who speaks of it).
+case: raven-rock-estate
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+GUILD East Empire Company|9
+R Journal CO_1 50
+R Journal CO_5 70
+R Journal CO_12a 50
+R Journal CO_13a 60
+K carnius magius
+R set ColonySide to 2
+R set ColonyState to 23
+R StartScript ColonyTimer
+REST 3
+wait global colonystate == 30 within 10
+T constans atrius
+A estate
+J CO_Estate 10
+go outdoors by -197491 160214 893
+R Player->SetHealth 9000
+T aldam berendus
+A estate
+J CO_Estate 20
+T aldam berendus
+A estate
+choose 1
+J CO_Estate 30
+B
+go outdoors by -201553 159578 1074
+R Player->SetHealth 9000
+wait local aldam berendus torch == 1 within 20
+F aldam berendus 120
+T aldam berendus
+A estate
+choose 3
+J CO_Estate 40
+go Fort Frostmoth, Imperial Cult Shrine
+REST 5
+wait journal CO_Estate == 50 within 10
+wait global colonystate == 34 within 5

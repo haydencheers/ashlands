@@ -89,6 +89,7 @@ public:
 	bool BodyIsOpen() const { return Window.IsValid() && bBody; }
 	void KnowAll();  // nothing the player has is new
 	void Take(const FString& Id) { Move(true, Id); }  // one row of the open container
+	void Stow(const FString& Id) { Move(false, Id, 1); }
 	void TakeAll();  // everything from the open container to the player (Take All, E in the window)
 
 	// Item ids as the data spells them ("Gold_001" -> "gold_001"): display name, weight, value.

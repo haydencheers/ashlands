@@ -284,8 +284,10 @@ private:
                 b.hasCondition = false;
                 b.line = peek().line;
                 advance();
-                if (!atEol()) note(Tolerance::ElseJunk, restOfLine());
-                nextLine();
+                // "else set x to 8": the set belongs to the branch; anything else behind the word is ignored.
+                const bool set = classify() == LineKind::Set;
+                if (!atEol()) note(Tolerance::ElseJunk, set ? peek().text : restOfLine());
+                if (!set) nextLine();
                 term = parseBlock(b.body, Block::If);
                 if (term == LineKind::ElseIf || term == LineKind::Else) return fail("else-branch followed by another branch");
             } else if (term == LineKind::EndIf) {

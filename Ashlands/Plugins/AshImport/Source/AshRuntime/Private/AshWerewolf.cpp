@@ -27,6 +27,11 @@ TArray<FChange> GReshape;
 float GLookIn = 0.f;
 
 UAshReferenceState* State(const UGameInstance* GI) { return GI ? const_cast<UGameInstance*>(GI)->GetSubsystem<UAshReferenceState>() : nullptr; }
+const ash::esm::WorldDatabase* Records(const UGameInstance* GI)
+{
+	const UAshScriptSubsystem* Sc = GI ? GI->GetSubsystem<UAshScriptSubsystem>() : nullptr;
+	return Sc ? Sc->World() : nullptr;
+}
 
 // The body is chosen when an actor is built, so a change means building it again where it stands.
 void Rebuild(UAshReferenceComponent* R)
@@ -84,6 +89,7 @@ void AshWerewolf::Set(UGameInstance* GI, UAshReferenceComponent* Who, bool bOn)
 		GReshape.Add({Who});  // not now: the order may come from the actor's own script
 		return;
 	}
+	if (bOn) S->WerewolfKills = 0;  // the hunger scripts ask whether the beast has fed tonight
 	UAshInventorySubsystem* Inv = GI->GetSubsystem<UAshInventorySubsystem>();
 	UAshCombatSubsystem* Cb = GI->GetSubsystem<UAshCombatSubsystem>();
 	if (Inv && bOn)
@@ -109,17 +115,25 @@ void AshWerewolf::Set(UGameInstance* GI, UAshReferenceComponent* Who, bool bOn)
 void AshWerewolf::Apply(const UGameInstance* GI, ash::combat::Stats& Player)
 {
 	if (!Is(GI)) return;
-	namespace ch = ash::character;
-	// The beast's own figures (I): far stronger, quicker and hardier than any man.
-	Player.attributes[ch::Strength] = 150;
-	Player.attributes[ch::Agility] = 150;
-	Player.attributes[ch::Endurance] = 150;
-	Player.attributes[ch::Speed] = 120;
-	Player.skills[8] = 90;    // athletics
-	Player.skills[20] = 100;  // acrobatics
-	Player.skills[26] = 100;  // hand to hand
-	Player.maxHealth *= 2.f;
-	Player.maxFatigue *= 2.f;
+	const ash::esm::WorldDatabase* Db = Records(GI);
+	if (!Db) return;
+	// The beast's own figures, from the game's settings, in the order of attributes and skills.
+	static const char* const Attributes[ash::character::AttributeCount] = {"Strength", "Intellegence", "WillPower", "Agility", "Speed", "Endurance", "Personality", "Luck"};
+	static const char* const Skills[ash::character::kSkillCount] = {"Block", "Armorer", "MediumArmor", "HeavyArmor", "BluntWeapon", "LongBlade", "Axe", "Spear", "Athletics",
+		"Enchant", "Destruction", "Alteration", "Illusion", "Conjuration", "Mysticism", "Restoration", "Alchemy", "Unarmored", "Security", "Sneak", "Acrobatics", "LightArmor",
+		"ShortBlade", "Marksman", "Merchantile", "Speechcraft", "HandtoHand"};
+	for (int32 I = 0; I < ash::character::AttributeCount; ++I) Player.attributes[I] = int32(Db->gameFloat(std::string("fWereWolf") + Attributes[I], float(Player.attributes[I])));
+	for (int32 I = 0; I < ash::character::kSkillCount; ++I) Player.skills[I] = int32(Db->gameFloat(std::string("fWereWolf") + Skills[I], float(Player.skills[I])));
+	// Health is a multiple (the setting is 2), the other two are totals (I).
+	Player.health = Player.maxHealth = Player.maxHealth * Db->gameFloat("fWereWolfHealth", 2.f);
+	Player.fatigue = Player.maxFatigue = Db->gameFloat("fWereWolfFatigue", 400.f);
+	Player.magicka = Player.maxMagicka = Db->gameFloat("fWereWolfMagicka", 100.f);
+}
+
+float AshWerewolf::RunFactor(const UGameInstance* GI)
+{
+	const ash::esm::WorldDatabase* Db = Is(GI) ? Records(GI) : nullptr;
+	return Db ? Db->gameFloat("fWereWolfRunMult", 1.3f) : 1.f;
 }
 
 float AshWerewolf::ClawDamage(const UGameInstance* GI)
@@ -129,10 +143,11 @@ float AshWerewolf::ClawDamage(const UGameInstance* GI)
 	return 25.f;
 }
 
-bool AshWerewolf::Refuses(UGameInstance* GI)
+bool AshWerewolf::Refuses(UGameInstance* GI, const char* Setting, const char* Words)
 {
 	if (!Is(GI)) return false;
-	if (UAshMessageSubsystem* M = GI->GetSubsystem<UAshMessageSubsystem>()) M->Show(TEXT("You cannot do that as a werewolf."));
+	const ash::esm::WorldDatabase* Db = Records(GI);
+	if (UAshMessageSubsystem* M = GI->GetSubsystem<UAshMessageSubsystem>()) M->Show(UTF8_TO_TCHAR(Db ? Db->gameString(Setting, Words).c_str() : Words));
 	return true;
 }
 

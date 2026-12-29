@@ -15,12 +15,14 @@ namespace AshWerewolf
 	ASHRUNTIME_API void Set(UGameInstance* GI, UAshReferenceComponent* Who, bool bOn);
 	// The beast's strength and speed, over the character's own.
 	void Apply(const UGameInstance* GI, ash::combat::Stats& Player);
+	// How much faster than their speed says the player runs.
+	float RunFactor(const UGameInstance* GI);
 	// Claws: what an unarmed blow does to health, at full swing.
 	float ClawDamage(const UGameInstance* GI);
-	// Says why not and returns true when the player is a beast (no equipment, spells or talk).
-	bool Refuses(UGameInstance* GI);
+	// Says why not and returns true when the player is a beast (no inventory, spells, rest or talk).
+	bool Refuses(UGameInstance* GI, const char* Setting = "sWerewolfRefusal", const char* Words = "You cannot do this as a werewolf.");
 	void Killed(UGameInstance* GI, const UAshReferenceComponent* Dead);
-	int32 Kills(const UGameInstance* GI);
+	int32 Kills(const UGameInstance* GI);  // since the player last became a beast
 	// Bodies waiting to change shape, and people noticing a werewolf.
 	void Tick(UGameInstance* GI, float DeltaTime);
 }

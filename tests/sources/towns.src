@@ -190,3 +190,363 @@ do Ash.Open umbra
 do Ash.Take longsword_umbra_unique
 do Ash.Inventory
 expect item longsword_umbra_unique == 1
+
+case: town-vassir-didanat-mine
+cell: Vivec, St. Olms Haunted Manor
+DRESS
+T dram bero
+A Vassir Didanat Mine
+choose 1
+J MS_VassirDidanat 110
+choose 5
+expect item daedric katana == 1
+
+case: town-vassir-didanat-omani
+cell: Omani Manor
+DRESS
+T velanda omani
+A Vassir Didanat Mine
+choose 1
+J MS_VassirDidanat 100
+expect gold == 2000
+
+case: town-vassir-didanat-ules
+cell: Ules Manor
+DRESS
+T nevena ules
+A Vassir Didanat Mine
+choose 1
+J MS_VassirDidanat 120
+
+case: town-ahnassi
+cell: Pelagiad, Halfway Tavern
+DRESS
+R Player->SetHealth 9000
+R Player->SetAgility 100
+T ahnassi
+D ahnassi
+A Thieves Guild
+J Romance_Ahnassi 1
+A Her profession
+choose 1
+choose 3
+J Romance_Ahnassi 32
+A share a gift
+J Romance_Ahnassi 37
+A share a care
+choose 1
+J Romance_Ahnassi 40
+V Gnaar Mok, Nadene Rotheran's Shack | daren adryn
+A Ahnassi
+J Romance_Ahnassi 42
+K daren adryn
+R SetPCCrimeLevel 0
+V Pelagiad, Halfway Tavern | ahnassi | like
+A share a care
+J Romance_Ahnassi 45
+A share a gift
+choose 1
+J Romance_Ahnassi 60
+expect item extravagant_shirt_02 == 1
+A share a care
+choose 1
+J Romance_Ahnassi 65
+V Vivec, St. Olms Canalworks | j'dhannar
+A cure skooma addict
+J Romance_Ahnassi 70
+I bk_Confessions
+D j'dhannar
+A cure skooma addict
+J Romance_Ahnassi 75
+V Pelagiad, Halfway Tavern | ahnassi | like
+A share a care
+choose 1
+J Romance_Ahnassi 80
+expect item key_ahnassi == 1
+go Pelagiad, Ahnassi's House
+wait here ahnassi == 1 within 10
+T ahnassi
+D ahnassi
+A share a gift
+choose 2
+J Romance_Ahnassi 81
+A share a gift
+J Romance_Ahnassi 82
+I ingred_bc_coda_flower
+I ingred_gold_kanet_01
+A share a gift
+J Romance_Ahnassi 83
+A share a gift
+J Romance_Ahnassi 85
+I flamemirror robe
+A share a gift
+choose 4
+J Romance_Ahnassi 87
+expect item ebony throwing star == 20
+A share a gift
+choose 5
+J Romance_Ahnassi 90
+
+case: town-fargoths-ring
+cell: Seyda Neen, Fargoth's House
+DRESS
+I ring_keley
+Y -10511 -71218 196 | fargoth
+A ring
+choose 2
+J MS_FargothRing 100
+expect item ring_keley == 0
+
+case: town-varros-little-story
+cell: Moonmoth Legion Fort, Interior
+DRESS
+R Player->SetHealth 9000
+T larrius varro
+D larrius varro
+A nice present
+J town_balmora 3
+A little story
+choose 1
+choose 2
+choose 3
+choose 4
+J town_balmora 15
+A bloodbath
+J town_balmora 20
+go Balmora, Council Club
+R Player->SetHealth 9000
+S vadusa sathryon
+S marasa aren
+S madrale thirith
+S sovor trandel
+S thanelen velas
+R SetPCCrimeLevel 0
+V Moonmoth Legion Fort, Interior | larrius varro | like
+A work
+J town_balmora 35
+
+case: town-tel-vos-trade-mission
+cell: Tel Vos, Aryon's Chambers
+DRESS
+T turedus talanian
+D turedus talanian
+A work
+choose 1
+J town_Tel_Vos 10
+V Zainab Camp, Ashur-Dan's Yurt | ashur-dan | like
+A trade goods wanted
+# a man who likes the player well enough says what any Zainab man would
+J town_Tel_Vos_he 1
+V Zainab Camp, Wise Woman's Yurt | sonummu zabamat | like
+A trade goods wanted
+choose 1
+J town_Tel_Vos_wise 1
+V Tel Vos, Aryon's Chambers | turedus talanian | like
+A work
+J town_Tel_Vos 35
+expect item amulet of levitating == 1
+
+case: town-the-ladys-ring
+cell: Gnisis, Madach Tradehouse
+DRESS
+R Player->SetHealth 9000
+Y -96224 113523 618 | synette jeline
+A lady in distress
+choose 1
+J MV_LostRing 20
+B
+I expensive_ring_01_bill
+wait fighting synette jeline == 1 within 5
+# it was bait; the first blow back is what the script waits for
+do Ash.Hurt synette jeline 1
+wait journal MV_LostRing == 40 within 5
+R SetPCCrimeLevel 0
+
+case: town-ienas-sarandas
+cell: Ald-ruhn, Bevene Releth: Clothier
+DRESS
+T bevene releth
+A work
+J Town_Ald_Bevene 1
+V Ald-ruhn, Tiras Sadus: General Merchandise | tiras sadus
+A work
+J Town_Ald_Tiras 1
+V Ald-ruhn, Bivale Teneran: Clothier | bivale teneran
+A work
+J Town_Ald_Bivale 1
+V Ald-ruhn, Llether Vari: Enchanter | llether vari
+A work
+J Town_Ald_Llethri 1
+V Ald-ruhn, Daynes Redothril: Pawnbroker | daynes redothril
+A work
+J Town_Ald_Daynes 1
+I potion_cyro_brandy_01
+V Ald-ruhn, Ienas Sarandas's House | ienas sarandas
+A overdue payment
+choose 2
+choose 7
+choose 9
+J Town_Aldruhn 45
+V Ald-ruhn, Bevene Releth: Clothier | bevene releth
+A work
+J Town_Ald_Bevene 3
+V Ald-ruhn, Tiras Sadus: General Merchandise | tiras sadus
+A work
+J Town_Ald_Tiras 3
+V Ald-ruhn, Bivale Teneran: Clothier | bivale teneran
+A work
+J Town_Ald_Bivale 3
+V Ald-ruhn, Llether Vari: Enchanter | llether vari
+A work
+J Town_Ald_Llethri 3
+V Ald-ruhn, Daynes Redothril: Pawnbroker | daynes redothril
+A work
+J Town_Ald_Daynes 3
+# 25, 25, 50 and 50: what Bivale Teneran is to pay stands in a remark of the data and is never paid
+expect gold == 150
+
+case: town-gateway-ghost
+cell: Sadrith Mora, Gateway Inn
+DRESS
+R Player->SetHealth 9000
+T angaredhel
+D angaredhel
+A work
+J town_Sadrith 5
+A Gateway haunting
+J town_Sadrith 6
+go Sadrith Mora, Gateway Inn: South Wing
+R Player->SetHealth 9000
+S gateway_haunt
+V Sadrith Mora, Gateway Inn | angaredhel
+A work
+J town_Sadrith 8
+V Sadrith Mora, Telvanni Council House | arara uvulas | like
+A Gateway haunting
+J town_Sadrith 10
+V Sadrith Mora, Wolverine Hall: Mage's Guild | uleni heleran
+A Conjuration expert
+R Journal town_Sadrith 15
+D uleni heleran
+A Gateway haunting
+J town_Sadrith 35
+expect item bk_uleni's_papers == 1
+V Sadrith Mora, Gateway Inn | angaredhel | like
+A work
+choose 3
+choose 11
+J town_Sadrith 85
+expect item mage_ring == 1
+
+case: town-kuraplis-vengeance
+cell: Urshilaku Camp, Kurapli's Yurt
+DRESS
+T kurapli
+D kurapli
+A personal vengeance
+J A2_1_Kurapli_Zallay 1
+A Zallay Subaddamael
+J A2_1_Kurapli_Zallay 10
+go Aharasaplit Camp, Zallay's Yurt
+R Player->SetHealth 9000
+K zallay subaddamael
+R SetPCCrimeLevel 0
+V Urshilaku Camp, Kurapli's Yurt | kurapli | like
+A personal vengeance
+J A2_1_Kurapli_Zallay 50
+
+case: town-ra-gruzgob
+cell: Ald Daedroth, Antechamber
+DRESS
+T ra'gruzgob
+D ra'gruzgob
+A Khajiit
+choose 2
+J MS_RaGruzgob 10
+I ingred_moon_sugar_01
+A little secret
+choose 1
+J MS_RaGruzgob 30
+expect item ingred_moon_sugar_01 == 0
+
+# The watch from the lighthouse, by night, and Fargoth's round past his hiding place.
+case: town-fargoths-hiding-place
+cell: Seyda Neen, Arrille's Tradehouse
+DRESS
+T hrisskar flat-foot
+A Fargoth's hiding place
+choose 1
+J MS_Lookout 20
+B
+do Ash.Time 22.5
+go outdoors by -12090 -74375 1200
+wait global fargothwalk >= 2 within 400
+do Ash.Open flora_treestump_unique
+do Ash.Take gold_001
+do Ash.Inventory
+do Ash.Use flora_treestump_unique
+wait journal MS_Lookout == 40 within 5
+do Ash.Inventory
+expect gold == 300
+V Seyda Neen, Arrille's Tradehouse | hrisskar flat-foot
+A Fargoth's hiding place
+J MS_Lookout 100
+expect gold == 100
+
+case: town-strange-man-at-gindralas
+cell: Ald-ruhn, Gindrala Hleran's House
+DRESS
+R Player->SetHealth 9000
+R Journal A2_2_6thHouse 50
+Y -11937 54293 2382 | gindrala hleran
+A strange man
+J A1_SleeperDreamer02 1
+expect item key_gindrala == 1
+go Ald-ruhn, Gindrala Hleran's House
+R Player->SetHealth 9000
+wait here dreamer_talker02 == 1 within 5
+K dreamer_talker02
+R SetPCCrimeLevel 0
+Y -11937 54293 2382 | gindrala hleran
+A strange man
+J A1_SleeperDreamer02 50
+
+case: town-old-tale-for-mazte
+cell: Vivec, The Lizard's Head
+DRESS
+I potion_local_brew_01
+T ennbjof
+A little secret
+choose 3
+choose 4
+choose 5
+J MS_Nord_burial 1
+expect item key_tukushapal_1 == 1
+
+case: back-path-to-wraithguard
+cell: Corprusarium Bowels
+DRESS
+I misc_wraithguard_no_equip
+R Player->SetHealth 250
+I bk_vivecs_plan
+I bk_dagoth_urs_plans
+T yagrum bagarn
+D yagrum bagarn
+A mythopoeic enchantments
+choose 2
+choose 5
+J CX_BackPath 1
+A Kagrenac's Planbook
+J CX_BackPath 5
+A Kagrenac's Journals
+J CX_BackPath 10
+I bk_kagrenac'sjournal_excl
+I bk_kagrenac'splans_excl
+A mythopoeic enchantments
+J CX_BackPath 25
+REST 2
+T yagrum bagarn
+A mythopoeic enchantments
+choose 1
+J CX_BackPath 50
+expect item wraithguard_jury_rig == 1

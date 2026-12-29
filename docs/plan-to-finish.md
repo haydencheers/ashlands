@@ -12,7 +12,7 @@ State: *done*, *next*, *open*, *owner* (waits for a decision).
 
 - **Played by the owner:** the opening, Seyda Neen to Balmora, Caldera and Gnaar Mok, the first main quest stages, the Fighters Guild's rats
   and egg poachers, several small quests of the road.
-- **Tested by script to the end:** the main quest, Tribunal, Bloodmoon (the Skaal's side). They jump from place to place.
+- **Tested by script to the end:** the main quest, Tribunal, Bloodmoon (both sides). They jump from place to place.
 - **By count:** of about 330 behaviours 4 in 10 are whole, nearly 6 in 10 partly there, 1 in 30 missing.
 
 ## Now: public by Sunday 3 January 2027
@@ -47,12 +47,12 @@ they have finished needs no hurry.
 | Thieves Guild (guild-thieves.txt) | M | done |
 | House Hlaalu, Redoran, Telvanni, with their strongholds (house-*.txt) | L each | done |
 | Temple and its pilgrimages; Imperial Cult; Imperial Legion (guild-temple, guild-imperial-cult, guild-legion.txt) | M each | done |
-| Morag Tong: joining, 16 writs, the Dark Brotherhood (guild-morag-tong.txt) but for most of the 27 Threads | M | done |
+| Morag Tong: joining, 16 writs, the Dark Brotherhood (guild-morag-tong.txt) and 26 of the 27 Threads | M | done |
 | Vampires: turning, three clans, others' errands, the cure (vampires.txt); a bite in a fight is not tested | M | done |
 | Daedric quests (daedric.txt); people on the road (roadside.txt) | L | done |
-| Small quests by town: eleven in towns.txt, the rest of `questcheck brief "MS_*"` | L | open |
+| Small quests by town (towns, vivec, mournhold, solstheim.txt); left: armour made to order, Calvus, the propylon indices, some second endings | L | done but for those |
 | East Empire Company and Raven Rock on Falco's side (raven-rock.txt) | L | done |
-| The same on Carnius' side; the werewolf side of Bloodmoon | L | open |
+| The same on Carnius' side (raven-rock-carnius.txt); the werewolf side of Bloodmoon (werewolf.txt) | L | done |
 
 Done when: every line has a case that reaches its last entry. Werewolf talk and rules (B-010, B-056) go with their line.
 

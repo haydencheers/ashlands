@@ -221,9 +221,9 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		if (Package == EPackage::Travel || Package == EPackage::Escort)
 		{
 			bPackageDone = true;
-			// Above or below the destination (another deck and no way there): settle on the destination's floor.
+			// Above or below the destination (another deck and no way there): settle on the destination's floor, not on a beam over it.
 			if (FMath::Abs(float(Loc.Z) - FootOffset - float(Dest.Z)) > 100.f)
-				if (const TOptional<float> DG = GroundBelow(Dest)) Owner->SetActorLocation(FVector(Dest.X, Dest.Y, *DG + FootOffset));
+				if (const TOptional<float> DG = GroundBelow(Dest); DG && *DG < float(Dest.Z) + 20.f) Owner->SetActorLocation(FVector(Dest.X, Dest.Y, *DG + FootOffset));
 		}
 		StartIdle(Package == EPackage::Wander);
 		return;

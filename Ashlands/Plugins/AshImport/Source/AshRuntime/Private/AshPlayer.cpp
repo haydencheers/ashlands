@@ -1,4 +1,5 @@
 #include "AshPlayer.h"
+#include "AshWerewolf.h"
 #include "AshReference.h"
 #include "AshUnits.h"
 #include "AshScripts.h"
@@ -538,6 +539,7 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 			// Past what training gives, magic keeps adding height (the scrolls of Icarian Flight).
 			Leap = FMath::Clamp(0.85f + Acrobatics * 0.005f, 0.85f, 1.5f) + FMath::Max(0, Acrobatics - 130) * 0.006f;
 		}
+		Sprint *= AshWerewolf::RunFactor(GetGameInstance());
 		// Practice: running ground covered.
 		if (bRun && M->IsMovingOnGround() && M->Velocity.Size2D() > WalkSpeed)
 			if ((RunPractice += DeltaTime) >= 2.f) { RunPractice = 0.f; Ch->Practice(kAthleticsSkill, 0, 2.f); }

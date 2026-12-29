@@ -1,4 +1,5 @@
 #include "AshServices.h"
+#include "AshWerewolf.h"
 #include "AshPages.h"
 #include "AshWear.h"
 #include "AshGamepad.h"
@@ -141,6 +142,7 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 			if (const auto It = Sc->GlobalValues().find("chargenstate"); It != Sc->GlobalValues().end() && It->second < 0.0) Ch->Controls.bRest = true;
 		if (Current == TEXT("rest") && Ch && !Ch->Controls.bRest && !Ch->IsMenuOpen() && M) M->Show(TEXT("You cannot rest yet."));
 		if ((Inv && Inv->IsWindowOpen()) || (Ch && (Ch->IsMenuOpen() || !(bMagic ? Ch->Controls.bMagicMenu : bAlchemy || bOwnEnchant ? Ch->Controls.bInventoryMenu : Ch->Controls.bRest)))) return false;
+		if (Current == TEXT("rest") && AshWerewolf::Refuses(GetGameInstance(), "sWerewolfRestMessage", "You cannot rest in werewolf form.")) return false;
 		if (bMagic || bAlchemy || bOwnEnchant) {}
 		else if (const UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>(); Cb && (Cb->AnyoneFighting() || Cb->EnemyNear()))
 		{

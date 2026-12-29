@@ -150,7 +150,7 @@ AshLook::FAir AshLook::Air()
 }
 
 static FAutoConsoleCommand GAshLightCommand(
-	TEXT("Ash.Light"), TEXT("Ash.Light [classic|unreal|option]: show or set the look of light and air for this session"),
+	TEXT("Ash.Light"), TEXT("Ash.Light [classic|unreal|option]: set the look of light and air for this session, or go back to the option; the log says which is on"),
 	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A) {
 		if (A.Num() > 0) GForced = A[0] == TEXT("classic") ? 0 : A[0] == TEXT("unreal") ? 1 : -1;
 		AshLook::Refresh();

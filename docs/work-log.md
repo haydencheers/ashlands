@@ -675,3 +675,13 @@ The first entries were written the same morning, some hours after the work, from
   land is too coarse to hold water. The first weather of a game froze it for 82 seconds, as all squares lay in one place and the builder compared every corner with every other; they lie in rows now, 0.2 s.
 - **Looked at:** pictures of each weather in Seyda Neen, Balmora and on Solstheim. **Measured:** 84 to 87 frames a second in rain, ash and blizzard, 84 when clear, in Balmora, with two other builds running.
 - **Not checked:** how it looks in motion and sounds; a whole storm lived through; long play.
+
+### A page for the console
+- **What:** docs/console.md: all 158 commands and settings, the 377 script functions `Ash.Run` can call, and a few of Unreal's, for players first. `tools/console-check.ps1` compares the page's commands with the code.
+- **Mended on the way:** 42 help texts said too little or something wrong. `Ash.Goto` was made twice, and the one that also turned the view was never reached: it is gone, and `Ash.Look` turns the view.
+  `Ash.Run` with an id with spaces in double quotes did nothing, as the console takes the quotes off; they are put back.
+- **Decided by:** the owner asked for the page. Mine: the groups, and marking what stays in a save or can break a quest.
+- **Sources:** our code, Unreal's own for its console, and the towns' places from the data. What the original's own console commands are called: general knowledge.
+- **Checked:** nearly every example on the page was run in the game without graphics, by cases taken away afterwards; for about thirty the effect was compared, for the rest only that the game took them. Not run: `Ash.NewGame`, `Ash.Anew`, `Ash.Title`, `Ash.SweepCells`, `Ash.ConvertAll`, `Ash.DialogueWindowTest`, `Ash.Shot`, `HighResShot`, `quit`. The quick set: 168 passed.
+- **Not checked:** the keys of the console, and the log shown in it, were read in Unreal's code and not tried by hand.
+- **Left:** `Ash.Combat` names people by Unreal's number instead of their id, and `Ash.Near` takes only that; `Ash.Option` writes volume, brightness and text size without putting them to work.

@@ -723,13 +723,13 @@ static FAutoConsoleCommandWithWorldAndArgs GAshSmoothCmd(TEXT("Ash.Smooth"), TEX
 		if (UAshAssetSubsystem* A = UAshAssetSubsystem::Get(W)) A->SetSmooth(Args.IsEmpty() ? !A->Smooth() : Args[0] == TEXT("on"));
 	}));
 
-static FAutoConsoleCommandWithWorldAndArgs GAshFireCmd(TEXT("Ash.Fire"), TEXT("Ash.Fire [on|off]: fire with depth, or the original flat pictures of it"),
+static FAutoConsoleCommandWithWorldAndArgs GAshFireCmd(TEXT("Ash.Fire"), TEXT("Ash.Fire [on|off]: fire with depth (also with no word), or the original flat pictures of it"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
 		if (UAshAssetSubsystem* A = UAshAssetSubsystem::Get(W)) A->SetRealFire(Args.IsEmpty() || Args[0] == TEXT("on"));
 	}));
 
 // Ash.Packs [on|off]: show or switch the art packs, to compare them with the originals.
-static FAutoConsoleCommandWithWorldAndArgs GAshPacksCmd(TEXT("Ash.Packs"), TEXT("Ash.Packs [on|off]: switch art packs on or off (no word: the other way)"),
+static FAutoConsoleCommandWithWorldAndArgs GAshPacksCmd(TEXT("Ash.Packs"), TEXT("Ash.Packs [on|off|add <folder>]: switch art packs on or off (no word: the other way), or add one for this session"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
 		UAshAssetSubsystem* A = UAshAssetSubsystem::Get(W);
 		if (!A) return;

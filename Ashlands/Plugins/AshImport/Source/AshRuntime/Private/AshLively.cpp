@@ -451,7 +451,7 @@ void UAshLivelySubsystem::LogState()
 
 // Ash.Lively: who has been added. Ash.Lively kill: the player strikes the nearest down. Ash.Lively near: stand 5 m from the nearest, looking at it.
 // Ash.Lively from [folder]: plugins of this folder alone (tests).
-static FAutoConsoleCommandWithWorldAndArgs GAshLivelyCmd(TEXT("Ash.Lively"), TEXT("Ash.Lively [kill | near | from <folder>]: the beings of plugins"),
+static FAutoConsoleCommandWithWorldAndArgs GAshLivelyCmd(TEXT("Ash.Lively"), TEXT("Ash.Lively [kill | near | from <folder>]: log the beings of plugins here, strike down the nearest, stand by it, or read plugins from this folder alone (tests)"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		UAshLivelySubsystem* L = UAshLivelySubsystem::Get(W);

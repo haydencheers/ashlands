@@ -77,7 +77,7 @@ void AshQuickKeys::Use(UGameInstance* GI, int32 Number)
 		QuickSay(GI, QuickName(GI, *What));
 }
 
-static FAutoConsoleCommandWithWorldAndArgs GAshQuickCmd(TEXT("Ash.Quick"), TEXT("Ash.Quick <1-9> [what to bind]: use or set a quick key"),
+static FAutoConsoleCommandWithWorldAndArgs GAshQuickCmd(TEXT("Ash.Quick"), TEXT("Ash.Quick <1-9> [item id | spell:<spell id> | item:<item id>]: use a quick key, or put a thing, a spell or a thing's magic on it"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		if (!W || A.IsEmpty()) return;

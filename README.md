@@ -64,6 +64,7 @@ macOS and Linux are meant to work and have not been tried.
 - [PLAN.md](PLAN.md): goals, rules and design. [docs/architecture.md](docs/architecture.md): how it fits together.
 - [spec/](spec/README.md): what we found out about the original's files.
 - [docs/testing.md](docs/testing.md): the tests, most of which play the game. [docs/tasks.md](docs/tasks.md): work cut into pieces.
+- [docs/console.md](docs/console.md): every console command, for playing and for testing.
 - [docs/packs-and-mods.md](docs/packs-and-mods.md): making new art for it.
 
 Commit numbers in the documents belong to a private repository from before the release; this one began with a single commit.

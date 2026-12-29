@@ -10,7 +10,7 @@
 
 static FAutoConsoleCommand GAshShotCommand(
 	TEXT("Ash.Shot"),
-	TEXT("Ash.Shot <delaySeconds> <file.png> [quit]: delayed screenshot for automated visual checks"),
+	TEXT("Ash.Shot <seconds> <file.png> [quit|ui]: a picture after so long; quit: then end the game; ui: with the windows on it"),
 	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args) {
 		const float Delay = Args.Num() > 0 ? FCString::Atof(*Args[0]) : 5.f;
 		const FString File = Args.Num() > 1 ? Args[1] : FString(TEXT("AshShot.png"));
@@ -29,8 +29,7 @@ static FAutoConsoleCommand GAshShotCommand(
 		}), Delay);
 	}));
 
-// Ash.Goto x y z pitch yaw : moves the player pawn and view (Unreal units/degrees).
-// Ash.Probe               : logs the actor and mesh under the screen centre.
+// Ash.Probe : logs the actor and mesh under the screen centre.
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Engine/StaticMesh.h"
@@ -47,19 +46,8 @@ static APlayerController* AshFirstPlayer()
 	return nullptr;
 }
 
-static FAutoConsoleCommand GAshGotoCommand(
-	TEXT("Ash.Goto"), TEXT("Ash.Goto x y z pitch yaw"),
-	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A) {
-		APlayerController* PC = AshFirstPlayer();
-		if (!PC || A.Num() < 5) return;
-		const FVector Loc(FCString::Atof(*A[0]), FCString::Atof(*A[1]), FCString::Atof(*A[2]));
-		const FRotator Rot(FCString::Atof(*A[3]), FCString::Atof(*A[4]), 0.f);
-		if (APawn* P = PC->GetPawn()) P->SetActorLocation(Loc, false, nullptr, ETeleportType::TeleportPhysics);
-		PC->SetControlRotation(Rot);
-	}));
-
 static FAutoConsoleCommand GAshProbeCommand(
-	TEXT("Ash.Probe"), TEXT("Logs the actor under the screen centre"),
+	TEXT("Ash.Probe"), TEXT("Ash.Probe: log the thing and the model under the middle of the screen"),
 	FConsoleCommandDelegate::CreateLambda([]() {
 		APlayerController* PC = AshFirstPlayer();
 		if (!PC) return;
@@ -84,7 +72,7 @@ static FAutoConsoleCommand GAshProbeCommand(
 
 // Ash.Delay <seconds> <command...> : runs a console command later (for -ExecCmds scripts).
 static FAutoConsoleCommand GAshDelayCommand(
-	TEXT("Ash.Delay"), TEXT("Ash.Delay <seconds> <command...>"),
+	TEXT("Ash.Delay"), TEXT("Ash.Delay <seconds> <command...>: run a console command later"),
 	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A) {
 		if (A.Num() < 2) return;
 		const float Delay = FCString::Atof(*A[0]);

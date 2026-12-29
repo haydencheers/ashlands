@@ -1557,7 +1557,7 @@ FString UAshCombatSubsystem::Describe()
 static FAutoConsoleCommandWithWorld GAshReadyCmd(TEXT("Ash.Ready"), TEXT("Ready or sheathe the weapon (F)"),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W) { if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(W)) C->ToggleWeapon(); }));
 
-static FAutoConsoleCommandWithWorldAndArgs GAshAttackCmd(TEXT("Ash.Attack"), TEXT("Swing: Ash.Attack [hold seconds] [chop|slash|thrust]"),
+static FAutoConsoleCommandWithWorldAndArgs GAshAttackCmd(TEXT("Ash.Attack"), TEXT("Ash.Attack [hold seconds]: draw the weapon if it is away, wind up for so long (0.6) and swing"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
 	{
 		UAshCombatSubsystem* C = UAshCombatSubsystem::Get(W);
@@ -1588,7 +1588,7 @@ static FAutoConsoleCommandWithWorld GAshCombatCmd(TEXT("Ash.Combat"), TEXT("Log 
 					A->IsDead() ? TEXT(" dead") : TEXT(""), A->IsFighting() ? TEXT(" fighting") : TEXT(""));
 	}));
 
-static FAutoConsoleCommandWithWorldAndArgs GAshHurtCmd(TEXT("Ash.Hurt"), TEXT("Damage an actor by id (or the player with 'player'): Ash.Hurt <id> <amount>"),
+static FAutoConsoleCommandWithWorldAndArgs GAshHurtCmd(TEXT("Ash.Hurt"), TEXT("Ash.Hurt <id|player> <amount>: a blow of this strength at the first living one with this id; armour counts, and the blow is the player's"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
 	{
 		UAshCombatSubsystem* C = UAshCombatSubsystem::Get(W);
@@ -1630,7 +1630,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAshBlockCmd(TEXT("Ash.Block"), TEXT(
 	{
 		if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(W)) C->SetBlocking(!A.Num() || FCString::Atoi(*A[0]) != 0);
 	}));
-static FAutoConsoleCommandWithWorldAndArgs GAshArmCmd(TEXT("Ash.Arm"), TEXT("Ash.Arm <actor id> <item id, _ for spaces> <count>"),
+static FAutoConsoleCommandWithWorldAndArgs GAshArmCmd(TEXT("Ash.Arm"), TEXT("Ash.Arm <actor id, _ for spaces> <item id, + for spaces> <count>: give this one a thing and have them attack the player (tests)"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		const APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;

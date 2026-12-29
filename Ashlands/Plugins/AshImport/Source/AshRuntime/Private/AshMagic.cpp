@@ -1458,7 +1458,7 @@ bool UAshMagicSubsystem::Consume(const FString& ItemId)
 }
 
 // Ash.Cast [spell id], Ash.Learn <spell id>, Ash.Effects, Ash.Consume <item id> (tests).
-static FAutoConsoleCommandWithWorldAndArgs GAshCastCmd(TEXT("Ash.Cast"), TEXT("Ash.Cast [spell id]"),
+static FAutoConsoleCommandWithWorldAndArgs GAshCastCmd(TEXT("Ash.Cast"), TEXT("Ash.Cast [spell id]: cast this spell the player knows, or the one in hand"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		if (UAshMagicSubsystem* M = UAshMagicSubsystem::Get(W))
@@ -1467,12 +1467,12 @@ static FAutoConsoleCommandWithWorldAndArgs GAshCastCmd(TEXT("Ash.Cast"), TEXT("A
 			M->Cast();
 		}
 	}));
-static FAutoConsoleCommandWithWorldAndArgs GAshLearnCmd(TEXT("Ash.Learn"), TEXT("Ash.Learn <spell id>"),
+static FAutoConsoleCommandWithWorldAndArgs GAshLearnCmd(TEXT("Ash.Learn"), TEXT("Ash.Learn <spell id>: the player knows this spell; the id is not checked"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		if (UAshMagicSubsystem* M = UAshMagicSubsystem::Get(W); M && A.Num()) M->Learn(FString::Join(A, TEXT(" ")));
 	}));
-static FAutoConsoleCommandWithWorldAndArgs GAshEffectsCmd(TEXT("Ash.Effects"), TEXT("Ash.Effects: what the player is under"),
+static FAutoConsoleCommandWithWorldAndArgs GAshEffectsCmd(TEXT("Ash.Effects"), TEXT("Ash.Effects: log the player's health, magicka and fatigue and the magic at work on them"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* W)
 	{
 		UAshMagicSubsystem* M = UAshMagicSubsystem::Get(W);
@@ -1482,7 +1482,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAshEffectsCmd(TEXT("Ash.Effects"), T
 		UE_LOG(LogAshMagic, Display, TEXT("Health %.0f/%.0f, magicka %.0f/%.0f, fatigue %.0f/%.0f | %s"), S.health, S.maxHealth, S.magicka, S.maxMagicka,
 			S.fatigue, S.maxFatigue, *FString::Join(M->Describe(), TEXT(", ")));
 	}));
-static FAutoConsoleCommandWithWorldAndArgs GAshConsumeCmd(TEXT("Ash.Consume"), TEXT("Ash.Consume <item id>"),
+static FAutoConsoleCommandWithWorldAndArgs GAshConsumeCmd(TEXT("Ash.Consume"), TEXT("Ash.Consume <item id>: drink a potion or eat an ingredient the player carries"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		if (UAshMagicSubsystem* M = UAshMagicSubsystem::Get(W); M && A.Num()) M->Consume(FString::Join(A, TEXT(" ")));

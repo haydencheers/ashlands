@@ -384,3 +384,13 @@ The first entries were written the same morning, some hours after the work, from
 - **Sources:** none; found by our own tests.
 - **Checked:** five cases, a format test, the whole suite. The public copy was put into an empty folder and built and started by the README's commands alone: library, tests (241 passed), game, title, new game. It was the same
   computer, with Unreal, Visual Studio and the driver's prepared light already there. Not checked: Visual Studio 2022; another computer; an enemy's summons indoors in play.
+
+### Films: what could play them (E-1, nothing built)
+- **What:** all 17 films are Bink 1, revision `i`. Unreal's own Bink library refuses every one ("No Bink 1 support"); Windows' Media Foundation refuses the three tried. The public descriptions explain the container, the
+  sound and most of the picture, but not four sets of constants without which no picture comes out. Found and measured facts are in [spec/bink.md](../spec/bink.md), with how the 53 script calls use films.
+- **Why it stops here:** every way left needs the owner: taking constants out of somebody's decoder, or asking players to install a library. The code is unchanged: films are still passed over and scripts carry on.
+- **Decided by:** the owner that films are played. That no decoder's source is read, and to stop if no clean way is found: the lead's brief to the sub agent, which stopped.
+- **Sources:** the files and scripts; Unreal's Bink headers; MultimediaWiki and the blog "Kostya's Boring Codec World", facts only. READMEs and licences, not source, of the decoders found. A web search returned a few lines
+  *about* FFmpeg's decoder (names of its parts, no constants); none of it is used.
+- **Checked:** two small trial programs outside the repository; every frame's offsets and lengths in all 17 files. Not checked: that the described parts really decode; any decoder found; whether MIT is truly the
+  licence of what `bonkdec` holds, which rests on its author's word; Unreal's present licence on LGPL libraries (its page refused to be read). No build and no test run, as only documents changed.

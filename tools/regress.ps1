@@ -7,7 +7,10 @@
 # Build the game first; this does not, and refuses a game older than its sources (-Stale runs it anyway).
 # Test runs use their own save folders (Regress...) and never touch your saves.
 param(
-    [string]$Data = $(if ($env:ASH_MW_DATA) { $env:ASH_MW_DATA } else { "D:\SteamLibrary\steamapps\common\Morrowind\Data Files" }),
+    [string]$Data = $(if ($env:ASH_MW_DATA) { $env:ASH_MW_DATA } else {
+        # As Steam knows it; the game itself looks the same way.
+        Select-String -Path "${env:ProgramFiles(x86)}\Steam\steamapps\libraryfolders.vdf" -Pattern '"path"\s+"(.+)"' -ErrorAction SilentlyContinue |
+            ForEach-Object { Join-Path ($_.Matches[0].Groups[1].Value -replace '\\\\', '\') "steamapps\common\Morrowind\Data Files" } | Where-Object { Test-Path "$_\Morrowind.esm" } | Select-Object -First 1 }),
     [string]$Only = "",
     [switch]$Quick,
     [switch]$Sweeps,

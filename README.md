@@ -54,9 +54,9 @@ The rules are on purpose not all the original's: blows always land, for one ([PL
 You need Windows, a graphics card that can trace rays for the full light (without, it falls back to simpler light), Unreal Engine 5.9 from the Epic Games Launcher, Visual Studio with C++, and
 Morrowind with Tribunal and Bloodmoon, in English. Only the Steam edition's files are known to the ownership check so far.
 
-1. Tell it where the original's `Data Files` folder is, once: `setx ASH_MW_DATA "<your Morrowind folder>\Data Files"`, then open a new window.
+1. Install the original. The game looks for it through Steam and in the usual folders, and asks for the folder if it finds nothing. (`ASH_MW_DATA` can name the `Data Files` folder too.)
 2. `bash tools/build.sh` (Git Bash; set `UE_ROOT` if Unreal is not in `Epic Games\UE_5.9` in your user folder).
-3. `.\launch-test.ps1`. The first start stands still for a minute or two while the graphics driver prepares the light.
+3. `.\launch-test.ps1`. The first start stands still for a minute or two while the graphics driver prepares the light, and says so.
 
 macOS and Linux are meant to work and have not been tried.
 
@@ -85,7 +85,7 @@ CMake picks the newest Visual Studio it finds; on macOS or Linux the same comman
 
 ### Running the tests
 
-Data-driven tests need the original `Data Files` folder. Set `ASH_MW_DATA` to its path. Without game data, those tests are skipped.
+Data-driven tests need the original `Data Files` folder. They look for it through Steam; `ASH_MW_DATA` names another place. Without game data, those tests are skipped.
 
 ```powershell
 build/AshFormats/Release/ash_formats_tests.exe

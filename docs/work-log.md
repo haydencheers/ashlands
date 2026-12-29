@@ -350,3 +350,11 @@ The first entries were written the same morning, some hours after the work, from
   armour worn, that a script started from talk takes the speaker for its object, and that Milyn Faram's scrolls cannot be had in the original either.
 - **How the tests work, and what they do not show:** as for the guilds. They jump from place to place, are given what lies or is sold somewhere, take locks off, end
   whom they are sent against with one command, and begin some lines at the rank and entries an earlier part leaves behind.
+
+### The player's own copy is found, or asked for; the first start explains itself
+- **What:** the game looks for the original where it is told to, where it was chosen before, through Steam, the original's own entry in Windows and GOG's usual folders; if that fails it says what is missing and
+  lets the player choose the folder (B-019). No path of one computer is left in the code. On a graphics card or driver it has not met, the first loading screen says that the light is being prepared, once.
+- **Decided by:** the plan (R-5). Mine: a folder that is told but wrong is reported, not replaced by another copy; the choice is kept in the user's settings folder, `Ashlands/install.txt`.
+- **Sources:** Steam's own list of libraries on this computer.
+- **Checked:** refusing, a wrong folder, the right one, each by pressing the real buttons from a script; two format tests; found through Steam. Not checked: GOG and the Windows entry (not on this
+  computer); choosing with a controller, which Windows' own window does not allow; macOS and Linux, where it only looks and does not ask.

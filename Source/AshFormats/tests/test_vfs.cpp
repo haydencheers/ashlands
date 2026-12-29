@@ -2,8 +2,10 @@
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <string>
 
+#include "ash/vfs/Install.h"
 #include "ash/vfs/FileSystem.h"
 #include "ash/vfs/Ownership.h"
 #include "ash/vfs/Sha256.h"
@@ -164,4 +166,34 @@ TEST(vfs_real_install) {
         for (size_t i = 0; i < 3; ++i) overlaps += vfs.layer(i).find(p, ref) ? 1 : 0;
     });
     CHECK_EQ(overlaps, size_t(0));
+}
+
+TEST(steam_libraries_are_read) {
+    const std::string vdf = "\"libraryfolders\"\n{\n\t\"0\"\n\t{\n\t\t\"path\"\t\t\"C:\\\\Program Files (x86)\\\\Steam\"\n\t\t\"label\"\t\t\"path\"\n\t\t\"apps\"\n\t\t{\n\t\t\t\"22320\"\t\t\"1\"\n\t\t}\n\t}\n"
+                            "\t\"1\"\n\t{\n\t\t\"path\"\t\t\"D:\\\\Sp\xC3\xAEle\"\n\t}\n}\n";
+    const auto l = ash::vfs::steamLibraries(vdf);
+    CHECK(l.size() == 2);
+    if (l.size() != 2) return;
+    CHECK(l[0] == "C:\\Program Files (x86)\\Steam" && l[1] == "D:\\Sp\xC3\xAEle");
+    CHECK(ash::vfs::steamLibraries("").empty() && ash::vfs::steamLibraries("\"path\"").empty() && ash::vfs::steamLibraries("\"path\" \"open").size() <= 1);
+}
+
+TEST(the_game_is_found_through_steam) {
+    namespace fs = std::filesystem;
+    const fs::path root = fs::temp_directory_path() / "ash-install-test";
+    fs::remove_all(root);
+    const fs::path lib = root / "library", game = lib / "steamapps" / "common" / "Morrowind", steam = root / "steam";
+    fs::create_directories(game / "Data Files");
+    fs::create_directories(steam / "steamapps");
+    std::string at = lib.generic_string();
+    std::ofstream(steam / "steamapps" / "libraryfolders.vdf") << "\"libraryfolders\" { \"0\" { \"path\" \"" << at << "\" } }";
+    CHECK(ash::vfs::findInSteam(steam.generic_string()).empty());  // the folder alone is not the game
+    std::ofstream(game / "Data Files" / "Morrowind.esm") << "x";
+    const auto found = ash::vfs::findInSteam(steam.generic_string());
+    CHECK(found.size() == 1 && found[0] == (game / "Data Files").generic_string());
+    // Either folder may be chosen by hand.
+    CHECK(ash::vfs::dataFilesOf(game.generic_string()) == (game / "Data Files").generic_string());
+    CHECK(ash::vfs::dataFilesOf((game / "Data Files").generic_string()) == (game / "Data Files").generic_string());
+    CHECK(ash::vfs::dataFilesOf(lib.generic_string()).empty() && ash::vfs::dataFilesOf("").empty());
+    fs::remove_all(root);
 }

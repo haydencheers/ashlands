@@ -1,6 +1,7 @@
 #include <cstdlib>
 #include <filesystem>
 
+#include "ash/vfs/Install.h"
 #include "test.h"
 
 namespace ashtest {
@@ -12,10 +13,10 @@ int g_failures = 0;
 bool g_skipped = false;
 
 std::string dataDir() {
-    // ASH_MW_DATA overrides; otherwise try the developer machine's Steam path.
+    // ASH_MW_DATA, else the player's own install as Steam knows it.
     if (const char* env = std::getenv("ASH_MW_DATA")) return std::filesystem::exists(env) ? env : "";
-    const char* fallback = "D:/SteamLibrary/steamapps/common/Morrowind/Data Files";
-    return std::filesystem::exists(std::filesystem::path(fallback) / "Morrowind.esm") ? fallback : "";
+    static const std::vector<std::string> found = ash::vfs::findInUsualPlaces();
+    return found.empty() ? "" : found[0];
 }
 }  // namespace ashtest
 

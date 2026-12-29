@@ -12,6 +12,7 @@ add_library(ash_formats STATIC
     src/esm/Ground.cpp
     src/bsa/BsaArchive.cpp
     src/vfs/Sha256.cpp
+    src/vfs/Install.cpp
     src/vfs/FileSystem.cpp
     src/vfs/Ownership.cpp
     src/nif/NifFile.cpp

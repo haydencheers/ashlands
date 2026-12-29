@@ -19,7 +19,7 @@ class ASHRUNTIME_API UAshDataSubsystem : public UGameInstanceSubsystem
 public:
 	static UAshDataSubsystem* Get(const UObject* WorldContext);
 
-	// The original "Data Files" folder: -Data=, else ASH_MW_DATA, else the development machine's Steam path.
+	// The original "Data Files" folder: told, remembered or found (AshInstall.h).
 	static FString DataDir();
 	// The per-user cache folder (spec/vfs.md §6). -AshFreshCache empties it at startup.
 	static FString CacheDir();

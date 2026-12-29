@@ -1,0 +1,154 @@
+# The options menu: volumes, screen, text size, keys, and the credits. "Ash.OptionPick <start of a row>" chooses a row as a click
+# does. What to expect is our own design (docs/work-log.md, "Options, keys, loading pictures, credits").
+
+# Each kind of sound has a volume of its own, and a change leaves the others alone. 0 stands for too quiet to hear.
+case: volumes-by-kind
+tags: quick
+cell: Seyda Neen, Fargoth's House
+expect volume-carried Fx\FOOT\walkl_lt.wav == AshFootsteps
+expect volume-carried Fx\DOORW1.wav == AshEffects
+do Ash.Options
+expect option Volume of everything ~ 100%
+expect option Footsteps ~ 100%
+do Ash.OptionPick Footsteps
+expect option Footsteps ~ 0%
+expect volume-of Fx\FOOT\walkl_lt.wav == 0
+expect volume-of Fx\DOORW1.wav == 100
+do Ash.OptionPick Effects
+do Ash.OptionPick Effects
+expect option Effects ~ 25%
+expect volume-of Fx\DOORW1.wav == 25
+expect volume-of Vo\w\f\Hlo_WF001.mp3 == 100
+do Ash.OptionPick Voices
+expect volume-of Vo\w\f\Hlo_WF001.mp3 == 0
+expect volume-music == 100
+do Ash.OptionPick Music
+do Ash.OptionPick Music
+do Ash.OptionPick Music
+expect volume-music == 50
+expect volume-of Fx\DOORW1.wav == 25
+do Ash.Pad Escape
+expect menu == 0
+
+case: field-of-view-is-used
+cell: Seyda Neen, Fargoth's House
+wait view-angle == 90 within 5
+do Ash.Options
+do Ash.OptionPick Field of view
+expect option Field of view ~ 100
+do Ash.Pad Escape
+expect menu == 0
+wait view-angle == 100 within 5
+
+# A test run only remembers the screen; its desktop counts as 2560 x 1440.
+case: window-and-full-screen
+cell: Seyda Neen, Fargoth's House
+do Ash.Options
+expect option Full screen ~ no
+expect option Window size ~ 1600 x 900
+do Ash.OptionPick Window size
+expect option Window size ~ 1920 x 1080
+do Ash.OptionPick Full screen
+expect option Full screen ~ yes
+expect option Resolution ~ 2560 x 1440
+do Ash.OptionPick Resolution
+expect option Resolution ~ 1280 x 720
+do Ash.OptionPick Full screen
+expect option Window size ~ 1600 x 900
+do Ash.Pad Escape
+expect menu == 0
+
+case: text-size-grows-the-menus
+cell: Seyda Neen, Fargoth's House
+do Ash.Options
+expect menu-scale == 100
+do Ash.OptionPick Text and menu size
+expect option Text and menu size ~ 110%
+expect menu-scale == 110
+do Ash.OptionPick Text and menu size
+do Ash.OptionPick Text and menu size
+expect menu-scale == 90
+do Ash.Pad Escape
+expect menu == 0
+
+# A free key is taken at once and works; one in use is asked about, and the two change places on the second press.
+case: keys-set-anew
+tags: quick
+cell: Seyda Neen, Fargoth's House
+do Ash.Options
+do Ash.OptionPick Key bindings
+do Ash.OptionPick Journal
+expect option-says ~ press its new key
+do Ash.Pad K
+expect option Journal == Journal: K
+do Ash.OptionPick Cast
+do Ash.Pad K
+expect option-says ~ K is used for Journal already
+expect option Journal == Journal: K
+expect option Cast == Cast: Q
+do Ash.Pad K
+expect option Cast == Cast: K
+expect option Journal == Journal: Q
+# Space is taken although it also presses the row in hand
+do Ash.OptionPick Block
+do Ash.Pad SpaceBar
+expect option-says ~ used for Jump already
+do Ash.Pad Escape
+expect option Block ~ Right Mouse
+# fixed keys and the controller's buttons are refused
+do Ash.OptionPick Block
+do Ash.Pad F5
+expect option-says ~ saves the game
+do Ash.Pad Gamepad_FaceButton_Top
+expect option-says ~ controller's buttons are fixed
+do Ash.Pad Escape
+expect option Block ~ Right Mouse
+do Ash.OptionPick Back
+do Ash.Pad Escape
+expect menu == 0
+press Q
+wait menu == 1 within 5
+
+case: keys-back-to-the-start
+cell: Seyda Neen, Fargoth's House
+do Ash.Options
+do Ash.OptionPick Key bindings
+do Ash.OptionPick Jump
+do Ash.Pad G
+expect option Jump == Jump: G
+do Ash.OptionPick Restore the defaults
+expect option Jump ~ Space
+expect option-says ~ as it was at the start
+do Ash.OptionPick Back
+do Ash.Pad Escape
+expect menu == 0
+
+# The list of controls names the keys as they are set, and the credits hold the two sentences Epic asks for (docs/terms-check.md).
+case: controls-and-credits
+cell: Seyda Neen, Fargoth's House
+do Ash.Options
+do Ash.OptionPick Key bindings
+do Ash.OptionPick Cast
+do Ash.Pad G
+do Ash.OptionPick Back
+do Ash.OptionPick Controls
+expect guide ~ G: cast the readied spell
+do Ash.Pad Escape
+expect guide == none
+do Ash.OptionPick Credits
+expect guide ~ uses Unreal
+expect guide ~ Epic Games, Inc. All rights reserved.
+expect guide ~ Written by AI, directed and reviewed by a person
+do Ash.Pad Gamepad_FaceButton_Right
+expect guide == none
+expect option Credits ~ Credits
+do Ash.Pad Escape
+expect menu == 0
+
+# spec/vfs.md: eleven pictures in Splash; the original's are 1024 x 1024.
+case: loading-pictures-are-read
+cell: Seyda Neen, Fargoth's House
+expect loading-pictures == 11
+expect loading-picture ~ 1024 x 1024
+let a = loading-picture
+expect loading-picture != $a

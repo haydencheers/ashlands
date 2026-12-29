@@ -229,8 +229,8 @@ Each card: read the line with `questcheck`, write `tests/sources/<line>.src`, ru
 | F-b | Books with pictures and Daedric letters. **Done 29 December** (`books.txt`; the letters are the original's own, from the player's files) | B-050 | M |
 | F-c | Local map: explored rooms, doors, own notes. **Done 29 December** (`map.txt`) | B-052 | M |
 | F-d | Sounds of menus and items. **Done 29 December** (`sounds.txt`), but for a level gained (music, with E-7); not yet heard by a person | B-051 | S |
-| F-e | Options for picture, sound, keys, pad, colours, text size | B-096, B-097, B-102 to B-104 | M |
-| F-f | Loading pictures, credits | B-098 | S |
+| F-e | Options for picture, sound, keys, pad, colours, text size. **Partly done 29 December** (`options.txt`): volumes by kind, window size and resolution, size of text and menus, keys with a warning. Left: Escape, Tab, F5, F9, Caps Lock, Z and the quick keys (bound in `AshPlayer.cpp`); vertical sync, frame limit, view distance, shadows; dead zone, stick speed, vibration; colours; B-097; keys inside windows | B-096, B-097, B-102 to B-104 | M |
+| F-f | Loading pictures, credits. **Done 29 December** (`options.txt`) but for a progress bar; not yet seen by a person | B-098 | S |
 | F-g | Third person (with lane B) | B-025, B-101 | L |
 
 ## G. Talk and journal (stages 4 and 5)

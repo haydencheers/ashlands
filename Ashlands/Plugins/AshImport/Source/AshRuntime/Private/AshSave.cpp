@@ -8,6 +8,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "AshListWindow.h"
 #include "AshTitleWindow.h"
+#include "AshKeyPage.h"
 #include "AshOptions.h"
 #include "AshCompanions.h"
 #include "AshStray.h"
@@ -1423,22 +1424,7 @@ void UAshSaveSubsystem::FillBindings()
 		if (AAshPlayerCharacter* P = PC ? Cast<AAshPlayerCharacter>(PC->GetPawn()) : nullptr) P->Rebind();
 		if (UAshTravelSubsystem* T = GetGameInstance()->GetSubsystem<UAshTravelSubsystem>()) T->Rebind(W);
 	};
-	TArray<FAshRow> Rows;
-	int32 I = 0;
-	for (const TCHAR* Name : AshOptions::BindingNames())
-		Rows.Add({FString::Printf(TEXT("%s: %s"), Name, *AshOptions::Key(Name).GetDisplayName().ToString()), I++ < 9 ? 0 : 1, true,
-			[this, Name, Apply]()
-			{
-				if (!Options.IsValid()) return;
-				Options->Capture = [this, Name, Apply](FKey To)
-				{
-					if (To != EKeys::Escape) { AshOptions::SetKey(Name, To); Apply(); }
-					FillOptions();
-				};
-			}});
-	Rows.Add({TEXT("Restore the defaults"), 0, true, [this, Apply]() { AshOptions::ResetKeys(); Apply(); FillOptions(); }});
-	Rows.Add({TEXT("Back"), 1, true, [this]() { bBindingKeys = false; FillOptions(); }});
-	Options->Set(TEXT("Key bindings"), TEXT("Click an action, then press its new key or mouse button. Escape keeps the old one."), {TEXT("Moving and fighting"), TEXT("Menus and use")}, MoveTemp(Rows));
+	AshKeyPage::Fill(Options.ToSharedRef(), Apply, [this]() { bBindingKeys = false; FillOptions(); });
 }
 
 void UAshSaveSubsystem::FillOptions()
@@ -1456,7 +1442,7 @@ void UAshSaveSubsystem::FillOptions()
 	Row(0, FString::Printf(TEXT("Mouse sensitivity: %d%%"), FMath::RoundToInt(AshOptions::LookSensitivity() * 100)), []() { AshOptions::NextLookSensitivity(); });
 	Row(0, FString::Printf(TEXT("Invert mouse up and down: %s"), AshOptions::InvertY() ? TEXT("yes") : TEXT("no")), []() { AshOptions::ToggleInvertY(); });
 	Row(0, FString::Printf(TEXT("Field of view: %d"), int32(AshOptions::FieldOfView())), []() { AshOptions::NextFieldOfView(); });
-	Row(0, FString::Printf(TEXT("Volume: %d%%"), FMath::RoundToInt(AshOptions::Volume() * 100)), []() { AshOptions::NextVolume(); });
+	Row(0, FString::Printf(TEXT("Volume of everything: %d%%"), FMath::RoundToInt(AshOptions::Volume() * 100)), []() { AshOptions::NextVolume(); });
 	Row(1, FString::Printf(TEXT("Graphics quality: %s"), Qualities[FMath::Clamp(AshOptions::Quality(), 0, 3)]), []() { AshOptions::NextQuality(); });
 	Row(1, Autosave > 0.f ? FString::Printf(TEXT("Autosave: every %d minutes"), int32(Autosave)) : FString(TEXT("Autosave: off")), []() { AshOptions::NextAutosaveMinutes(); });
 	Row(1, FString::Printf(TEXT("Quest markers: %s"), Map && !Map->QuestMarkers() ? TEXT("off") : TEXT("on")), [this]()
@@ -1465,8 +1451,12 @@ void UAshSaveSubsystem::FillOptions()
 	});
 	Row(0, FString::Printf(TEXT("Music: %d%%"), FMath::RoundToInt(AshOptions::MusicVolume() * 100)), []() { AshOptions::NextMusicVolume(); });
 	Row(0, FString::Printf(TEXT("Voices: %d%%"), FMath::RoundToInt(AshOptions::VoiceVolume() * 100)), []() { AshOptions::NextVoiceVolume(); });
+	Row(0, FString::Printf(TEXT("Effects: %d%%"), FMath::RoundToInt(AshOptions::EffectsVolume() * 100)), []() { AshOptions::NextEffectsVolume(); });
+	Row(0, FString::Printf(TEXT("Footsteps: %d%%"), FMath::RoundToInt(AshOptions::FootstepsVolume() * 100)), []() { AshOptions::NextFootstepsVolume(); });
 	Row(0, FString::Printf(TEXT("Subtitles: %s"), AshOptions::Subtitles() ? TEXT("on") : TEXT("off")), []() { AshOptions::ToggleSubtitles(); });
 	Row(1, FString::Printf(TEXT("Full screen: %s"), AshOptions::FullScreen() ? TEXT("yes") : TEXT("no")), []() { AshOptions::ToggleFullScreen(); });
+	Row(1, FString::Printf(TEXT("%s: %d x %d"), AshOptions::FullScreen() ? TEXT("Resolution") : TEXT("Window size"), AshOptions::Resolution().X, AshOptions::Resolution().Y), []() { AshOptions::NextResolution(); });
+	Row(1, FString::Printf(TEXT("Text and menu size: %d%%"), FMath::RoundToInt(AshOptions::TextSize() * 100)), []() { AshOptions::NextTextSize(); });
 	Row(1, FString::Printf(TEXT("Brightness: %.1f"), AshOptions::Brightness()), []() { AshOptions::NextBrightness(); });
 	Row(1, FString::Printf(TEXT("Fire: %s"), AshOptions::RealFire() ? TEXT("with depth") : TEXT("original")), []() { AshOptions::ToggleRealFire(); });
 	Row(1, FString::Printf(TEXT("Smooth the original models: %s"), AshOptions::SmoothModels() ? TEXT("on") : TEXT("off")), []() { AshOptions::ToggleSmoothModels(); });
@@ -1489,6 +1479,7 @@ void UAshSaveSubsystem::FillOptions()
 	Row(1, FString::Printf(TEXT("Frames per second: %s"), AshOptions::ShowFps() ? TEXT("shown") : TEXT("hidden")), []() { AshOptions::ToggleShowFps(); });
 	Rows.Add({TEXT("Key bindings..."), 0, true, [this]() { bBindingKeys = true; FillOptions(); }});
 	Row(0, TEXT("Controls..."), [this]() { if (UAshGamepadSubsystem* G = GetGameInstance()->GetSubsystem<UAshGamepadSubsystem>()) G->ToggleGuide(); });
+	Row(0, TEXT("Credits..."), [this]() { if (UAshGamepadSubsystem* G = GetGameInstance()->GetSubsystem<UAshGamepadSubsystem>()) G->ToggleCredits(); });
 	Rows.Add({TEXT("Back"), 1, true, [this]() { CloseOptions(); }});
 	Options->Set(TEXT("Options"), AshPad::Active() ? TEXT("A changes an option. B goes back.") : TEXT("Click an option to change it. Escape to go back."), {TEXT("Controls and sound"), TEXT("Game")}, MoveTemp(Rows));
 }
@@ -1505,6 +1496,15 @@ static FAutoConsoleCommandWithWorldAndArgs GAshTitlePickCmd(TEXT("Ash.TitlePick"
 static FAutoConsoleCommandWithWorld GAshOptionsCmd(TEXT("Ash.Options"), TEXT("Ash.Options: open the options"),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W) {
 		if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(W)) S->OpenOptions(false);
+	}));
+static FAutoConsoleCommandWithWorldAndArgs GAshOptionPickCmd(TEXT("Ash.OptionPick"), TEXT("Ash.OptionPick <start of a row>: choose it, as a click does (tests)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) {
+		UAshSaveSubsystem* S = UAshSaveSubsystem::Get(W);
+		SAshListWindow* L = S ? S->OptionsWindow() : nullptr;
+		if (!L) return;
+		const FString What = FString::Join(A, TEXT(" "));  // the whole row before one that only begins so ("Back" the way out, not the key)
+		const int32 Whole = L->GetRows().IndexOfByPredicate([&](const FAshRow& R) { return R.Label == What; });
+		L->Pick(Whole != INDEX_NONE ? Whole : L->GetRows().IndexOfByPredicate([&](const FAshRow& R) { return R.Label.StartsWith(What); }));
 	}));
 static FAutoConsoleCommandWithWorldAndArgs GAshSaveCmd(TEXT("Ash.Save"), TEXT("Ash.Save [name]: save the game"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) {

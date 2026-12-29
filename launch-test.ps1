@@ -25,6 +25,8 @@ $Project = Join-Path $PSScriptRoot "Ashlands\Ashlands.uproject"
 $Map = if ($Interior) { "/Engine/Maps/Entry?AshCell=$Interior" } else { "/Engine/Maps/Entry?AshWorld" }
 $Mode = if ($Fullscreen) { "-fullscreen" } else { "-windowed" }
 $GameArgs = @("`"$Project`"", $Map, "-game", $Mode, "-ResX=$Width", "-ResY=$Height")
+# Without a size asked for here, the one chosen in the options is set once the game is up.
+if ($PSBoundParameters.ContainsKey("Width") -or $PSBoundParameters.ContainsKey("Height") -or $Fullscreen) { $GameArgs += "-AshScreen" }
 if ($ExecCmds) { $GameArgs += "-ExecCmds=`"$ExecCmds`"" }
 if (-not $KeepCache) { $GameArgs += "-AshFreshCache" }
 if ($Extra) { $GameArgs += $Extra }

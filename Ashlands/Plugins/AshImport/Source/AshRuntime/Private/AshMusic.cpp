@@ -111,7 +111,8 @@ void UAshMusicSubsystem::Play(const TSharedPtr<FAshPcm, ESPMode::ThreadSafe>& Pc
 	}
 	Wave = NewObject<UAshSoundWave>(this, NAME_None, RF_Transient);
 	Wave->SetPcm(Pcm, false);
-	Player = UGameplayStatics::CreateSound2D(World, Wave, CVarAshMusicVolume.GetValueOnGameThread() * AshOptions::MusicVolume(), 1.f, 0.f, nullptr,
+	Wave->SoundClassObject = AshOptions::SoundClass(EAshSound::Music);
+	Player = UGameplayStatics::CreateSound2D(World, Wave, CVarAshMusicVolume.GetValueOnGameThread(), 1.f, 0.f, nullptr,
 		/*bPersistAcrossLevelTransition*/ true, /*bAutoDestroy*/ false);
 	if (Player) Player->FadeIn(MusicFade, 1.f);  // over the end of the last one
 	Remaining = Pcm->Seconds() + 1.f;

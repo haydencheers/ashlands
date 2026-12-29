@@ -1,5 +1,6 @@
 #include "AshMessages.h"
 #include "AshGamepad.h"
+#include "AshOptions.h"
 
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
@@ -61,14 +62,14 @@ void UAshMessageSubsystem::EnsureOverlay()
 }
 
 // Key placeholders in message text: "^ActionActivate" and the like name a control (O: CharGen scripts). They become
-// the key bound here (AshPlayer.cpp, AshDoors.cpp); unknown actions just lose the "^Action" prefix.
+// the key the player has set (AshOptions.h); unknown actions just lose the "^Action" prefix.
 static FString ExpandActionKeys(const FString& In)
 {
 	static const TPair<const TCHAR*, const TCHAR*> Keys[] = {
-		{TEXT("Activate"), TEXT("E")}, {TEXT("Journal"), TEXT("J")}, {TEXT("Jump"), TEXT("Space")}, {TEXT("Run"), TEXT("Shift")},
-		{TEXT("MoveForward"), TEXT("W")}, {TEXT("MoveBack"), TEXT("S")}, {TEXT("MoveLeft"), TEXT("A")},
-		{TEXT("MoveRight"), TEXT("D")}, {TEXT("Forward"), TEXT("W")}, {TEXT("Back"), TEXT("S")}, {TEXT("SlideLeft"), TEXT("A")},
-		{TEXT("SlideRight"), TEXT("D")}, {TEXT("ReadyItem"), TEXT("F")}, {TEXT("ReadyMagic"), TEXT("Q")}, {TEXT("RestMenu"), TEXT("T")}};  // every ^Action name in the masters
+		{TEXT("Activate"), TEXT("Activate")}, {TEXT("Journal"), TEXT("Journal")}, {TEXT("Jump"), TEXT("Jump")}, {TEXT("Run"), TEXT("Run")},
+		{TEXT("MoveForward"), TEXT("Forward")}, {TEXT("MoveBack"), TEXT("Back")}, {TEXT("MoveLeft"), TEXT("Left")},
+		{TEXT("MoveRight"), TEXT("Right")}, {TEXT("Forward"), TEXT("Forward")}, {TEXT("Back"), TEXT("Back")}, {TEXT("SlideLeft"), TEXT("Left")},
+		{TEXT("SlideRight"), TEXT("Right")}, {TEXT("ReadyItem"), TEXT("Ready weapon")}, {TEXT("ReadyMagic"), TEXT("Cast")}, {TEXT("RestMenu"), TEXT("Rest")}};  // every ^Action name in the masters
 	FString Out;
 	int32 I = 0;
 	while (I < In.Len())
@@ -78,14 +79,14 @@ static FString ExpandActionKeys(const FString& In)
 			int32 J = I + 7;
 			while (J < In.Len() && FChar::IsAlnum(In[J])) ++J;
 			const FString Name = In.Mid(I + 7, J - I - 7);
-			const TCHAR* Key = nullptr;
-			for (const auto& K : Keys) if (Name.Equals(K.Key, ESearchCase::IgnoreCase)) Key = K.Value;
+			FString Key;
+			for (const auto& K : Keys) if (Name.Equals(K.Key, ESearchCase::IgnoreCase)) Key = AshOptions::KeyName(K.Value);
 			// On the controller the same actions have buttons.
 			static const TPair<const TCHAR*, const TCHAR*> Pad[] = {{TEXT("Activate"), TEXT("A")}, {TEXT("Journal"), TEXT("LB")}, {TEXT("Jump"), TEXT("Y")},
 				{TEXT("Run"), TEXT("Left stick click")}, {TEXT("ReadyItem"), TEXT("X")}, {TEXT("ReadyMagic"), TEXT("RB")}, {TEXT("RestMenu"), TEXT("B, then Rest")}};
 			if (AshPad::Active())
 				for (const auto& K : Pad) if (Name.Equals(K.Key, ESearchCase::IgnoreCase)) Key = K.Value;
-			Out += Key ? FString(Key) : Name;
+			Out += Key.IsEmpty() ? Name : Key;
 			I = J;
 			continue;
 		}

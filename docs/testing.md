@@ -85,6 +85,7 @@ G: format test. C: game case. S: scenario. **Gap** marks the most valuable thing
 | Grass and clutter | G `scatter_*`; C `scatter.txt` (queries `scattered`, `scattered-near <cm>`, `scattered-near-door <cm>`, `scattered-near-plant <cm>`, `scattered-below <cm>`, `scattered-solid`, `scattered-all`: nothing more to come); off in runs without graphics unless a case asks | Wind and tint (need graphics) | Whether it looks right in every region |
 | Added enemies | G `lively_*`; C `lively.txt` with the plugins in `tests/plugins` | A long walk, a real old save | How many feels right |
 | Interface | C `comfort.txt` (controller in lists, "how many?", the compass), `map.txt` (rooms seen, doors, notes), `books.txt`, `sounds.txt` (what would be heard); G `text_*` | Windows driven by mouse, game pad | Layout, legibility |
+| Options, keys, credits, loading pictures | C `options.txt` (`Ash.OptionPick <start of a row>`; queries `option <start of a row>`, `option-says`, `volume-of <file>`, `volume-carried <file>`, `volume-music`, `menu-scale`, `view-angle`, `guide`, `loading-pictures`, `loading-picture`) | The screen really changing size; a choice kept over a restart | Loudness, look, larger windows on each screen |
 | Expansions | C `tribunal.txt`, `bloodmoon.txt`; G on the data | How the werewolf looks and sounds | |
 
 ## Scenarios (`tests/scenarios/*.txt`)

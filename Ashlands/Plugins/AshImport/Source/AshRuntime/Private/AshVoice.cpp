@@ -33,9 +33,8 @@ void UAshVoiceSubsystem::Say(UAshReferenceComponent* Speaker, const FString& Sou
 			EAttachLocation::KeepRelativeOffset, /*bStopWhenAttachedToDestroyed*/ true);
 	else if (Wave)
 		S.Audio = UGameplayStatics::SpawnSound2D(GetGameInstance(), Wave);
-	if (S.Audio.IsValid()) S.Audio->SetVolumeMultiplier(AshOptions::VoiceVolume());
 	// Silent fallback: about 15 characters a second, at least 1.5 s.
-	S.bAudible = S.Audio.IsValid();
+	S.bAudible = S.Audio.IsValid() && AshOptions::VoiceVolume() > 0.f;  // the volume itself is in the sound's class
 	S.EndTime = S.ReadUntil = FPlatformTime::Seconds() + FMath::Max(1.5, Subtitle.Len() / 15.0);
 	S.Who = Speaker;
 	S.Words = Subtitle;

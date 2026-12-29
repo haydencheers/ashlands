@@ -621,3 +621,17 @@ The first entries were written the same morning, some hours after the work, from
 - **Found on the way:** blades and spikes killed anyone within the box around their whole frame, which took in the first hall of Sotha Sil; they now hurt where their moving pieces are.
 - **Checked:** five new game cases, one format test, and the 161 cases on doors, travel, the world, maps, packs and the expansions. Ten of those failed while a controller was in use on the computer, and passed with it shut out. In the Hall of Mileitho 52 things in 168 pieces cost about 0.16 ms a frame on the processor, without graphics. Not checked: how any of it looks, and what the pieces cost to draw.
 - **Left:** banners (bent shapes, which need another way of moving), silt striders, lava and water that flow, models whose clips are in a file of their own (Azura's image), pieces under smoothing and an art pack's own models.
+
+### Options, keys, loading pictures, credits (F-e in part, F-f)
+- **What:** effects and footsteps have volumes of their own beside music, voices and the whole; a change is heard in what plays already. The window's size or the full screen's resolution can be chosen and is set again at each
+  start. One option makes all text and menus larger or smaller, from 90 to 120 percent. A key that another action has is asked about first, and on the second press the two change places; keys that are fixed, and the
+  controller's buttons, are refused with the reason. Messages and the list of controls name the keys as they are set. Loading screens show one of the pictures in the player's `Splash` folder, read at run time. Credits are in the options.
+- **Decided by:** the plan (F-e, F-f). Mine: footsteps are the files in `Fx/FOOT`, voices those in `Vo`, everything else effects; text and menus grow together, up to where the tallest window still fits the screen; a resolution
+  below the desktop's uses the card's own full screen; until the player chooses a size, the game starts as before; `launch-test.ps1` with a size or `-Fullscreen` counts for that start only.
+- **Sources:** the data's folders; the README for the credits; `docs/terms-check.md` for Epic's two sentences.
+- **Mended on the way:** Space and Enter could not be given to an action, since they pressed the row in hand instead. Test runs read and wrote the player's own keys. The music's volume was only heard with the next piece. With
+  voices at nothing, a spoken line now lasts as long as its text takes to read.
+- **Checked:** eight new cases, each seen to fail with its part broken; 52 cases on menus, options, controller, books, sound and people passed together
+  once. Later runs, with other work on the computer, failed in changing places (walking, resting in a bed, a person kept away); the code from before this change failed there too. Why is not known. Not the full suite.
+- **Not checked:** anything on a screen or by ear: the pictures, the change of size and resolution, the larger windows, the loudness. That the size chosen comes back after a restart. A progress bar was not made: the load does
+  not say how far it is.

@@ -451,3 +451,12 @@ The first entries were written the same morning, some hours after the work, from
 - **Decided by:** the plan (A-5). Mine: Endurance counts with what the level itself adds; the first part of health still follows present Strength and Endurance.
 - **Sources:** the audit of 29 December.
 - **Left:** B-008 (a journal entry with a lower number) waits for a look at the original; the pose of a body after a load.
+
+### The graphics card stops answering: what is known, and what was switched off (D102)
+- **What:** all five hangs with a readable log stopped at the same step: Lumen's first large trace, a few frames after a place had loaded, with the art pack on. Off now on Windows: compaction of ray tracing shapes, the
+  card's second queue altogether, stand-in ray tracing programs, and, with an art pack, the table of what a ray may read is made anew each frame.
+- **Not proven.** By starting the game over and over: one hang in 41 starts. Going from room to room (`build/churn.sh`, some 34 rooms a minute): old settings one hang in 353 rooms; without compaction none in 240; without the
+  second queue none in 234; with only the last two of the measures none in 240, but they are what one of the starts hung with. The numbers are too small to say which of them matters, or whether any does.
+- **Cost:** none seen: 79 to 92 frames a second against 79 to 88 (Seyda Neen with the pack, two runs each; one stretch of 54 while the whole computer was slow).
+- **Decided by:** mine, as the owner wants the crash gone before other work.
+- **Sources:** Unreal's own settings and the logs. Not reported to Epic or AMD: that would be the owner's to do.

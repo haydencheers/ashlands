@@ -1,0 +1,1327 @@
+# The main quest and Tribunal's: who else can be asked, what is refused, what a councillor says to a friend, to one of the House and to
+# a murderer. main-quest.txt and tribunal.txt have the usual way. Expected entries are the dialogue results and scripts in the masters
+# (`perl tools/untested-journal.pl show "^(a[12]_|b[0-9]|blades|book|rules|tr)"`).
+
+# 1. The Blades: whom Caius names, and what each of them has for a beginner
+case: blades-named-by-caius
+cell: Balmora, Caius Cosades' House
+GUILD Blades|0
+DRESS
+R Journal A1_1_FindSpymaster 14
+T caius cosades
+D caius cosades
+A Elone
+J blades_elone2 1
+A Gildan
+J blades_gildan2 1
+A Nine-Toes
+J blades_nine_toes2 1
+A Rithleen
+J blades_rithleen2 1
+A Sjorvar Horse-Mouth
+J blades_sjorvar2 1
+A Surane Leoriane
+J blades_surane2 1
+A Tyermaillin
+J blades_tyermaillin2 1
+A Morrowind history
+J book_history 1
+expect item bk_shorthistorymorrowind == 1
+A attacked while sleeping
+J A1_SleepersAwake 5
+A Blades Apprentice
+J A1_4_MuzgobInformant 55
+
+case: blades-trainers
+cell: Seyda Neen, Arrille's Tradehouse
+GUILD Blades|0
+DRESS
+T elone
+A Blades Trainers
+J blades_Elone 1
+A rules
+J rules_blades 1
+A Balmora
+J A1_1_FindSpymaster 2
+V Ald-ruhn, Gildan's House | gildan
+A Blades Trainers
+J blades_gildan 1
+V Balmora, Nine Toes' House | nine_toes
+A Blades Trainers
+J blades_nine_toes 1
+V Balmora, Rithleen's House | rithleen
+A Blades Trainers
+J blades_rithleen 1
+V Caldera, Surane Leoriane's House | surane leoriane
+A Blades Trainers
+J blades_surane 1
+V Balmora, Tyermaillin's House | tyermaillin
+A Blades Trainers
+J blades_tyermaillin 1
+Y -40114 34992 1238 | sjorvar horse-mouth
+A Blades Trainers
+J blades_sjorvar 1
+
+case: caius-not-yet-ready
+cell: Balmora, Caius Cosades' House
+DRESS
+I bk_a1_1_caiuspackage
+T caius cosades
+A Report to Caius Cosades
+choose 2
+J A1_1_FindSpymaster 11
+
+# 2. The rules of each guild, asked of one who may tell them
+case: rules-of-the-guilds
+cell: Balmora, Guild of Fighters
+DRESS
+GUILD Fighters Guild|0
+V Balmora, Guild of Fighters | eydis fire-eye | like
+A rules
+J rules_fighters 1
+GUILD Mages Guild|0
+V Ald-ruhn, Guild of Mages | edwinna elbert | like
+A rules
+J rules_mages 1
+GUILD Thieves Guild|0
+V Ald-ruhn, The Rat In The Pot | aengoth | like
+A rules
+J rules_thieves 1
+I imperial_chain_cuirass
+do Ash.UseItem imperial_chain_cuirass
+GUILD Imperial Legion|0
+V Moonmoth Legion Fort, Interior | radd hard-heart | like
+A rules
+J rules_legion 1
+GUILD Morag Tong|0
+V Vivec, Arena Hidden Area | eno hlaalu | like
+A rules
+J rules_morag 1
+GUILD Temple|0
+V Vivec, High Fane | endryn llethan | like
+A rules
+J rules_temple 1
+GUILD Hlaalu|0
+V Balmora, Hlaalu Council Manor | nileno dorvayn | like
+A rules
+J rules_hlaalu 1
+GUILD Redoran|0
+V Ald-ruhn, Redoran Council Entrance | neminda | like
+A rules
+J rules_redoran 1
+GUILD Telvanni|0
+V Sadrith Mora, Telvanni Council House | raven omayn | like
+A rules
+J rules_telvanni 1
+
+# 3. The sleepers: mad while their master in the Sixth House lives, thankful when all is over
+case: sleepers-wake-when-it-is-over
+cell: Tel Aruhn, Plot and Plaster
+DRESS
+R Journal C3_DestroyDagoth 50
+V Tel Aruhn, Plot and Plaster | drarayne girith | like
+A Sixth House
+J A1_Sleepers_drarayne 1
+V Ald-ruhn, Dravasa Andrethi's House | dravasa andrethi | like
+A Sixth House
+J A1_Sleepers_dravasa 1
+V Khuul, Endris Dilmyn's Shack | endris dilmyn | like
+A Sixth House
+J A1_Sleepers_endris 1
+V Vivec, St. Olms Canal North-One | eralane hledas | like
+A Sixth House
+J A1_Sleepers_eralane 1
+V Vivec, Arena Waistworks | alvura othrenim | like
+A Sixth House
+J A1_Sleepers_alvura 1
+V Vivec, Redoran Waistworks | nelmil hler | like
+A Sixth House
+J A1_Sleepers_nelmil 1
+V Vivec, Hlaalu Canalworks | relur faryon | like
+A Sixth House
+J A1_Sleepers_relur 1
+V Vivec, St. Delyn Waistworks | vivyne andrano | like
+A Sixth House
+J A1_Sleepers_vivyne 1
+Y -22151 104854 2171 | assi serimilk | like
+A Sixth House
+J A1_Sleepers_assi 1
+Y 34929 -50060 779 | daynasa telandas | like
+A Sixth House
+J A1_Sleepers_daynasa 1
+Y 1145 -56978 1400 | dralas gilu | like
+A Sixth House
+J A1_Sleepers_dralas 1
+Y -19682 -11271 202 | llandras belaal | like
+A Sixth House
+J A1_Sleepers_llandras 1
+Y -20288 -15100 173 | rararyn radarys | like
+A Sixth House
+J A1_Sleepers_rararyn 1
+Y -88020 127965 75 | vireveri darethran | like
+A Sixth House
+J A1_Sleepers_vireveri 1
+
+case: sleeper-wakes-when-her-master-is-dead
+cell: Big Head's Shack
+DRESS
+R Player->SetHealth 9000
+R Journal A1_2_AntabolisInformant 10
+R PlaceAtPC dagoth_hlevul 1 256 0
+wait here dagoth_hlevul == 1 within 5
+S dagoth_hlevul
+wait dead dagoth_hlevul == 1 within 5
+Y 56747 -54802 1192 | neldris llervu | like
+A Sixth House
+J A1_Sleepers_Neldris 1
+
+case: sleeper-speaks-the-name
+cell: Big Head's Shack
+DRESS
+R Journal A1_2_AntabolisInformant 10
+# (by day they are quiet)
+do Ash.Time 22
+go outdoors by -19682 -11171 202
+R Player->SetHealth 9000
+F llandras belaal 100
+wait speaker == llandras belaal within 10
+J A1_SleepersAwake 1
+
+# 4. The informants: other gifts for Hassour Zainsubani, and who speaks of the others
+case: informants-the-gift
+cell: Ald-ruhn, Ald Skar Inn
+DRESS
+R Journal A1_11_ZainsubaniInformant 1
+T hassour zainsubani
+R @hassour zainsubani: SetDisposition 50
+A thoughtful gift
+J A1_11_ZainsubaniInformant 20
+B
+T boderi farano
+D boderi farano
+A wanted to know
+J A1_11_ZainsubaniGift 1
+B
+I bk_words_of_the_wind
+T hassour zainsubani
+A thoughtful gift
+J A1_11_ZainsubaniInformant 32
+A Hannat Zainsubani
+J A1_11_ZainsubaniInformant 35
+
+case: informants-the-gift-of-poems
+cell: Ald-ruhn, Ald Skar Inn
+DRESS
+R Journal A1_11_ZainsubaniInformant 1
+I bk_five_far_stars
+T hassour zainsubani
+R @hassour zainsubani: SetDisposition 50
+A thoughtful gift
+J A1_11_ZainsubaniInformant 33
+expect item bk_five_far_stars == 0
+
+case: informants-no-gift-from-a-friend
+cell: Ald-ruhn, Ald Skar Inn
+DRESS
+R Journal A1_11_ZainsubaniInformant 1
+T hassour zainsubani
+D hassour zainsubani
+A thoughtful gift
+J A1_11_ZainsubaniInformant 34
+
+case: informants-asking-for-addhiranirr
+cell: Vivec, St. Olms Waistworks
+DRESS
+R Journal A1_V_VivecInformants 1
+T adaves therayn
+D adaves therayn
+A Addhiranirr
+J A1_6_AddhiranirrInformant 5
+V Vivec, St. Olms Canalworks | sevisa teran | like
+A Addhiranirr
+J A1_6_AddhiranirrInformant 10
+V Vivec, Black Shalk Cornerclub | huleeya
+A friend's bookstore
+J A1_7HuleeyaInformant 1
+
+case: informants-hasphat-and-history
+cell: Balmora, Guild of Fighters
+DRESS
+R Journal A1_2_AntabolisInformant 20
+T hasphat antabolis
+D hasphat antabolis
+A Dwemer puzzle box
+J A1_2_AntabolisInformant 25
+expect item misc_dwrv_ark_key00 == 1
+A Morrowind history
+J book_OnMorrowind 1
+
+# 5. Urshilaku and the Sixth House
+case: supplies-from-moonmoth
+cell: Moonmoth Legion Fort, Interior
+DRESS
+T somutis vunnis
+A essential supplies
+J A2_1_Supplies 5
+B
+T crulius pontanian
+A essential supplies
+J A2_1_Supplies2 5
+
+case: urshilaku-other-questions
+cell: Maar Gan, Andus Tradehouse
+DRESS
+T bugdurash gra-gashel
+A Urshilaku camp
+J A2_1_MeetSulMatuul 5
+R Journal A2_1_MeetSulMatuul 45
+V Urshilaku Camp, Wise Woman's Yurt | nibani maesa | like
+A aspect and uncertain parents
+J A2_1_MeetSulMatuul 51
+A the moon-and-star
+J A2_1_MeetSulMatuul 52
+A Sleepers
+J A2_1_MeetSulMatuul 53
+A lost prophecies
+J A2_1_MeetSulMatuul 56
+
+case: gares-other-questions
+cell: Ilunibi, Soul's Rattle
+R Player->SetHealth 9000
+R Journal A2_2_6thHouse 5
+F dagoth gares 150
+T dagoth gares
+A Dagoth Ur
+J A2_2_6thHouse 40
+A Sixth House
+J A2_2_6thHouse 42
+A Sixth House servants
+J A2_2_6thHouse 44
+A our enemy
+J A2_2_6thHouse 46
+A Ilunibi shrine
+J A2_2_6thHouse 48
+
+# 6. Tel Fyr: a rare Dwemer piece kept back, his patients harmed, his wife's wish
+case: fyr-other-piece-kept
+cell: Tower of Tel Fyr, Hall of Fyr
+DRESS
+R Journal A2_3_CorprusCure 5
+I misc_dwrv_artifact50
+T divayth fyr
+choose 2
+J A2_3_CorprusCure 10
+
+case: fyr-other-patients-killed
+cell: Corprusarium
+DRESS
+R Player->SetHealth 9000
+R Journal A2_3_CorprusCure 10
+K corprus_lame_fyr02
+V Tower of Tel Fyr, Hall of Fyr | divayth fyr
+expect journal A2_3_CorprusKiller >= 10
+
+case: fyr-other-warden-and-drum
+cell: Corprusarium
+DRESS
+R Player->SetHealth 9000
+R Journal A2_3_CorprusCure 10
+T vistha_kai
+J A2_3_Corprus_Vistha 1
+V Corprusarium Bowels | uupse fyr | like
+A corprus victims
+J A2_3_CorprusSafe 10
+I misc_de_drum_02
+A guarskin drum
+J A2_3_CorprusSafe 100
+
+# 7. Mehra Milo gone: the way to Holamayan, and what Barelo knows
+case: holamayan-other-questions
+cell: Big Head's Shack
+DRESS
+R Journal A2_4_MiloGone 20
+Y 20570 -101315 86 | blatta hateria
+A go fishing
+choose 1
+J A2_4_Milo_Hola_Go 1
+Y 160323 -35966 99 | vevrana aryon
+J A2_4_MiloGone 22
+V Holamayan Monastery | gilvas barelo
+A Nerevarine
+J A2_4_MiloGone 40
+A Dissident Priests
+J A2_4_MiloGone 42
+A Dagoth Ur
+J A2_4_MiloGone 44
+A Sixth House
+J A2_4_MiloGone 46
+A Apographa
+J A2_4_MiloGone 48
+A Nerevar
+J A2_4_MiloGone_books 1
+
+# 8. The Cavern of the Incarnate: those who failed, and their gifts
+case: failed-incarnates
+cell: Cavern of the Incarnate
+DRESS
+R Player->SetHealth 9000
+R Journal A2_6_Incarnate 50
+R @ghost_npc_peakstar: Enable
+T ghost_npc_peakstar
+A not the one
+J A2_6_Peakstar 100
+R @ghost_npc_ane teria: Enable
+T ghost_npc_ane teria
+A my story
+J A2_6_Ane_Teria 100
+R @ghost_npc_conoon chodal: Enable
+T ghost_npc_conoon chodal
+A my story
+J A2_6_Conoon 100
+R @ghost_npc_idrenie nerot: Enable
+T ghost_npc_idrenie nerot
+A my story
+J A2_6_Idrenie 100
+expect item pick_master == 1
+
+case: incarnate-other-questions
+cell: Urshilaku Camp, Wise Woman's Yurt
+DRESS
+R Journal A2_6_Incarnate 15
+T nibani maesa
+D nibani maesa
+A the star is the key
+J A2_6_Incarnate 26
+A the dream is the door
+J A2_6_Incarnate 28
+A mouth of the cave
+J A2_6_Incarnate 29
+B
+R Journal A2_6_Incarnate 50
+T nibani maesa
+A Fourth trial
+J A2_6_Incarnate 60
+A Hortator
+J A2_6_Incarnate 62
+A Fifth trial
+J A2_6_Incarnate 64
+A Nerevarine
+J A2_6_Incarnate 66
+
+# 9. The Ashlanders: whom one may ask about the Ahemmusa; the witch talked round; the bride's thanks
+case: ahemmusa-other-words
+cell: Ahemmusa Camp, Kausi's Yurt
+DRESS
+R Journal A2_6_Incarnate 50
+T kausi
+D kausi
+A Nerevarine
+J B2a_Kausi 1
+V Ahemmusa Camp, Dutadalk's Yurt | dutadalk | like
+A Nerevarine
+J B2b_Dutadalk 1
+T yenammu
+D yenammu
+A Nerevarine
+J B2c_Yenammu 1
+V Ahemmusa Camp, Wise Woman's Yurt | sinnammu mirpal | like
+A cross the water
+J B2_AhemmusaSafe 15
+R Player->SetSpeechcraft 60
+go Ald Daedroth, Antechamber
+R Player->SetHealth 9000
+F hlireni indavel 120
+T hlireni indavel
+A Player of the Game
+choose 1
+J B2_AhemmusaSafe 20
+
+case: zainab-other-bride-delivered
+cell: Zainab Camp, Wise Woman's Yurt
+DRESS
+R Journal A2_6_Incarnate 50
+R Journal B3_ZainabBride 1
+T sonummu zabamat
+D sonummu zabamat
+A Counsel
+J B3_ZainabBride 3
+B
+R Journal B3_ZainabBride 50
+go outdoors by 124223 48124 828
+R @falura llervu: Enable
+F falura llervu 120
+T falura llervu
+A my bridegroom
+J B3_ZainabBride 55
+V Zainab Camp, Ashkhan's Yurt | kaushad
+A Telvanni bride
+J B3_ZainabBride 60
+expect item exquisite_shirt_01_wedding == 1
+
+case: ashlanders-other-one-killed
+cell: Big Head's Shack
+go outdoors by -27565 150432 722
+K tussurradad
+wait journal B1_UrshilakuKill == 1 within 5
+
+# 10. Hortator. Redoran: one of the councillors murdered by the player, then two (the count of murders is set); a friend; one of the House
+case: hortator-other-redoran-murders-1
+cell: Ald-ruhn, Arobar Manor Bedrooms
+DRESS
+R Journal A2_6_Incarnate 50
+R set RedoranMurdered to 1
+V Ald-ruhn, Arobar Manor Bedrooms | miner arobar
+A Redoran Hortator
+J B5_ArobarHort 5
+V Ald-ruhn, Llethri Private Quarters | garisa llethri
+A Redoran Hortator
+J B5_LlethriHort 5
+V Ald-ruhn, Morvayn Quarters | brara morvayn
+A Redoran Hortator
+J B5_MorvaynHort 5
+V Ald-ruhn, Ramoran Private Quarters | hlaren ramoran
+A Redoran Hortator
+J B5_RamoranHort 5
+V Ald-ruhn, Sarethi Manor | athyn sarethi
+A Redoran Hortator
+J B5_SarethiHort 5
+
+case: hortator-other-redoran-murders-2
+cell: Ald-ruhn, Arobar Manor Bedrooms
+DRESS
+R Journal A2_6_Incarnate 50
+R set RedoranMurdered to 2
+V Ald-ruhn, Arobar Manor Bedrooms | miner arobar
+A Redoran Hortator
+J B5_ArobarHort 10
+V Ald-ruhn, Llethri Private Quarters | garisa llethri
+A Redoran Hortator
+J B5_LlethriHort 10
+V Ald-ruhn, Morvayn Quarters | brara morvayn
+A Redoran Hortator
+J B5_MorvaynHort 10
+V Ald-ruhn, Ramoran Private Quarters | hlaren ramoran
+A Redoran Hortator
+J B5_RamoranHort 10
+V Ald-ruhn, Sarethi Manor | athyn sarethi
+A Redoran Hortator
+J B5_SarethiHort 10
+
+case: hortator-other-redoran-friend
+cell: Ald-ruhn, Arobar Manor Bedrooms
+DRESS
+R Journal A2_6_Incarnate 50
+V Ald-ruhn, Arobar Manor Bedrooms | miner arobar | like
+A Redoran Hortator
+choose 2
+choose 3
+J B5_ArobarHort 20
+V Ald-ruhn, Llethri Private Quarters | garisa llethri | like
+A Redoran Hortator
+choose 2
+J B5_LlethriHort 20
+V Ald-ruhn, Morvayn Quarters | brara morvayn | like
+A Redoran Hortator
+choose 2
+J B5_MorvaynHort 20
+V Ald-ruhn, Ramoran Private Quarters | hlaren ramoran | like
+A Redoran Hortator
+choose 2
+J B5_RamoranHort 20
+V Ald-ruhn, Venim Manor Private Quarters | bolvyn venim | like
+A Redoran Hortator
+choose 2
+J B5_VenimHort 20
+
+case: hortator-other-redoran-of-the-house
+cell: Ald-ruhn, Arobar Manor Bedrooms
+GUILD Redoran|8
+DRESS
+R Journal A2_6_Incarnate 50
+V Ald-ruhn, Arobar Manor Bedrooms | miner arobar | like
+A Redoran Hortator
+choose 2
+choose 3
+J B5_ArobarHort 60
+V Ald-ruhn, Llethri Private Quarters | garisa llethri | like
+A Redoran Hortator
+choose 2
+J B5_LlethriHort 60
+V Ald-ruhn, Morvayn Quarters | brara morvayn | like
+A Redoran Hortator
+choose 2
+J B5_MorvaynHort 60
+V Ald-ruhn, Ramoran Private Quarters | hlaren ramoran | like
+A Redoran Hortator
+choose 2
+J B5_RamoranHort 60
+V Ald-ruhn, Redoran Council Entrance | neminda | like
+A Redoran councilors
+J B5_RedoranBook 1
+
+# Hlaalu: a councillor dead; a friend; bribes, small and large; Yngling's price
+case: hortator-other-hlaalu-one-dead
+cell: Vivec, Curio Manor
+DRESS
+R Journal A2_6_Incarnate 50
+K crassius curio
+V Vivec, St. Olms Haunted Manor | dram bero
+A Hlaalu Hortator
+J B6_BeroHort 5
+V Ules Manor | nevena ules
+A Hlaalu Hortator
+J B6_UlesHort 5
+V Omani Manor | velanda omani
+A Hlaalu Hortator
+J B6_OmaniHort 5
+V Vivec, St. Olms Yngling Manor | yngling half-troll
+A Hlaalu Hortator
+J B6_YnglingHort 5
+
+case: hortator-other-hlaalu-curio-alone
+cell: Ules Manor
+DRESS
+R Journal A2_6_Incarnate 50
+K nevena ules
+V Vivec, Curio Manor | crassius curio
+A Hlaalu Hortator
+J B6_CurioHort 5
+
+case: hortator-other-hlaalu-friend
+cell: Ules Manor
+DRESS
+R Journal A2_6_Incarnate 50
+T nevena ules
+D nevena ules
+A Hlaalu Hortator
+choose 2
+J B6_UlesHort 20
+V Omani Manor | velanda omani | like
+A Hlaalu Hortator
+choose 2
+J B6_OmaniHort 20
+V Vivec, St. Olms Yngling Manor | yngling half-troll
+A Hlaalu Hortator
+choose 4
+J B6_YnglingHort 20
+I gold_001 1000
+V Vivec, Curio Manor | crassius curio
+R @crassius curio: SetDisposition 50
+A Hlaalu Hortator
+choose 8
+choose 1
+J B6_CurioHort 65
+expect gold == 0
+
+case: hortator-other-hlaalu-of-the-house
+cell: Vivec, St. Olms Yngling Manor
+GUILD Hlaalu|1
+DRESS
+R Journal A2_6_Incarnate 50
+T yngling half-troll
+A Hlaalu Hortator
+choose 4
+J B6_YnglingHort 10
+I gold_001 500
+V Vivec, Curio Manor | crassius curio
+A Hlaalu Hortator
+choose 8
+choose 7
+choose 3
+J B6_CurioHort 50
+expect gold == 0
+V Balmora, Hlaalu Council Manor | nileno dorvayn | like
+A Hlaalu councilors
+J B6_HlaaluBook 1
+
+case: hortator-other-curio-kissed
+cell: Vivec, Curio Manor
+DRESS
+R Journal A2_6_Incarnate 50
+T crassius curio
+D crassius curio
+A Hlaalu Hortator
+choose 8
+choose 7
+choose 4
+J B6_CurioHort 60
+
+# Telvanni: the mouths speak for their masters; those who do not like the player; those who like them well
+case: hortator-other-telvanni-mouths
+cell: Sadrith Mora, Telvanni Council House
+DRESS
+R Journal A2_6_Incarnate 50
+# (away until the player sits on the council)
+R @enar releth: Enable
+T galos mathendis
+D galos mathendis
+A Telvanni Hortator
+choose 2
+J B7_AryonHort 5
+T enar releth
+D enar releth
+A Telvanni Hortator
+choose 2
+J B7_BaladasHort 5
+T raven omayn
+D raven omayn
+A Telvanni Hortator
+choose 2
+J B7_DrathaHort 10
+T mallam ryon
+D mallam ryon
+A Telvanni Hortator
+choose 2
+J B7_GothrenHort 5
+T arara uvulas
+D arara uvulas
+A Telvanni Hortator
+choose 2
+J B7_NelothHort 5
+T felisa ulessen
+D felisa ulessen
+A Telvanni Hortator
+choose 2
+J B7_TheranaHort 5
+
+case: hortator-other-telvanni-disliked
+cell: Gnisis, Arvs-Drelen
+DRESS
+R Player->SetHealth 9000
+R Journal A2_6_Incarnate 50
+V Gnisis, Arvs-Drelen | baladas demnevanni
+R @baladas demnevanni: SetDisposition 20
+A Telvanni Hortator
+choose 2
+J B7_BaladasHort 30
+V Tel Mora, Upper Tower | dratha
+R @dratha: SetDisposition 20
+A Telvanni Hortator
+J B7_DrathaHort 30
+V Sadrith Mora, Tel Naga Upper Tower | neloth
+R @neloth: SetDisposition 20
+A Telvanni Hortator
+J B7_NelothHort 30
+V Tel Branora, Upper Tower: Therana's Chamber | therana
+R @therana: SetDisposition 20
+A Telvanni Hortator
+choose 2
+J B7_TheranaHort 30
+
+case: hortator-other-telvanni-gothren-won
+cell: Tel Aruhn, Upper Tower
+DRESS
+R Player->SetHealth 9000
+R Journal A2_6_Incarnate 50
+R Journal B7_GothrenHort 30
+T gothren
+D gothren
+A Telvanni Hortator
+J B7_GothrenHort 50
+V Tel Vos, Aryon's Chambers | aryon | like
+A Telvanni Hortator
+choose 1
+J B7_AryonHort 5
+A Telvanni Hortator
+choose 2
+J B7_AryonHort 55
+A Telvanni councilors
+J B7_TelvanniBook 1
+
+case: hortator-other-telvanni-gothren-of-the-house
+cell: Tel Aruhn, Upper Tower
+GUILD Telvanni|5
+DRESS
+R Player->SetHealth 9000
+R Journal A2_6_Incarnate 50
+R Journal B7_GothrenHort 30
+T gothren
+D gothren
+A Telvanni Hortator
+J B7_GothrenHort 60
+
+case: hortator-other-dratha-and-a-woman
+cell: Big Head's Shack
+do Ash.Chargen race
+do Ash.Pad X
+do Ash.ChargenOk
+DRESS
+R Player->SetHealth 9000
+R Journal A2_6_Incarnate 50
+V Tel Mora, Upper Tower | dratha | like
+A Telvanni Hortator
+J B7_DrathaHort 50
+expect item sc_summongoldensaint == 4
+
+# 11. Vivec refused, and the questions of others
+case: vivec-other-refused
+cell: Vivec, Palace of Vivec
+DRESS
+R Journal B8_MeetVivec 30
+T vivec_god
+A business
+choose 1
+choose 3
+J B8_MeetVivec 34
+A business
+choose 4
+J B8_MeetVivec 36
+A business
+choose 2
+choose 6
+J B8_MeetVivec 38
+
+case: vivec-other-an-oath-put-off
+cell: Vivec, Palace of Vivec
+DRESS
+R Journal B8_MeetVivec 30
+T vivec_god
+A business
+choose 1
+choose 2
+choose 7
+J B8_MeetVivec 40
+
+case: nibani-sends-to-vivec
+cell: Urshilaku Camp, Wise Woman's Yurt
+DRESS
+R Journal A2_6_Incarnate 50
+R Journal B8_All_Hortator 50
+R Journal B8_All_Nerevarine 50
+T nibani maesa
+A Sixth trial
+J B8_Nibani_2_Vivec 1
+Y 32874 -99485 1091 | danso indules
+A meet the archcanon
+J B8_MeetVivec 5
+
+# The back way is opened to who is known well enough (reputation 50, level 20)
+case: back-door-people
+cell: Ald-ruhn, Sarethi Manor
+DRESS
+R Player->SetLevel 20
+R Player->ModReputation 50
+R Journal A2_6_Incarnate 50
+V Ald-ruhn, Sarethi Manor | athyn sarethi
+J B8_BackDoor1 1
+V Vivec, Curio Manor | crassius curio
+J B8_BackDoor2 1
+V Tower of Tel Fyr, Hall of Fyr | divayth fyr
+J B8_BackDoor3 1
+V Vivec, Library of Vivec | mehra milo
+J B8_BackDoor4 1
+V Holamayan Monastery | gilvas barelo
+J B8_BackDoor5 1
+V Urshilaku Camp, Wise Woman's Yurt | nibani maesa
+J B8_BackDoor6 1
+
+# 12. Red Mountain
+case: endus-shares-a-drink
+cell: Endusal, Kagrenac's study
+R Player->SetHealth 9000
+F dagoth endus 150
+T dagoth endus
+A Dagoth brandy
+choose 1
+J C2_Sunder 1
+expect item potion_ancient_brandy == 1
+
+
+# 13. More that is asked, put off or answered otherwise
+case: caius-other-put-off-and-advanced
+cell: Balmora, Caius Cosades' House
+GUILD Blades|1
+DRESS
+R Journal A2_1_MeetSulMatuul 60
+T caius cosades
+D caius cosades
+A Sixth House base
+J A2_2_6thHouse 7
+B
+R Journal A2_2_6thHouse 50
+T caius cosades
+A Tel Fyr
+J A2_3_CorprusCure 5
+
+case: caius-other-an-old-hand
+cell: Balmora, Caius Cosades' House
+GUILD Blades|0
+DRESS
+R Player->SetLevel 5
+R Journal A1_1_FindSpymaster 14
+T caius cosades
+A Orders
+J A1_1_FindSpymaster 22
+
+case: informants-other-addhiranirr-given-away
+cell: Vivec, St. Olms Waistworks
+DRESS
+R Journal A1_V_VivecInformants 1
+R Journal A1_6_AddhiranirrInformant 12
+T duvianus platorius
+A Addhiranirr
+choose 3
+J A1_6_AddhiranirrInformant 53
+B
+go Vivec, St. Olms Underworks
+R Player->SetHealth 9000
+F addhiranirr 120
+T addhiranirr
+R @addhiranirr: SetDisposition 50
+A Census and Excise agent
+J A1_6_AddhiranirrInformant 56
+D addhiranirr
+A Census and Excise agent
+J A1_6_AddhiranirrInformant 60
+
+case: gares-other-his-lords-friendship
+cell: Ilunibi, Soul's Rattle
+R Player->SetHealth 9000
+R Journal A2_2_6thHouse 5
+F dagoth gares 150
+T dagoth gares
+A Lord's friendship
+choose 1
+J A2_2_6thHouse 49
+
+case: urshilaku-other-visions-and-caverns
+cell: Urshilaku Camp, Ashkhan's Yurt
+DRESS
+R Journal A2_1_MeetSulMatuul 40
+T sul-matuul
+D sul-matuul
+A Urshilaku burial caverns
+J A2_1_MeetSulMatuul 42
+R Journal A2_1_MeetSulMatuul 45
+V Urshilaku Camp, Wise Woman's Yurt | nibani maesa | like
+A the Seven Visions
+choose 1
+choose 2
+choose 3
+choose 4
+choose 5
+J A2_1_MeetSulMatuul 55
+
+case: fyr-other-potion-put-off
+cell: Tower of Tel Fyr, Hall of Fyr
+DRESS
+R Journal A2_3_CorprusCure 25
+I dwemer_boots of flying
+T divayth fyr
+D divayth fyr
+A potion
+choose 3
+J A2_3_CorprusCure 46
+
+case: holamayan-other-prophecies-explained
+cell: Holamayan Monastery
+DRESS
+R Journal A2_4_MiloGone 20
+T gilvas barelo
+A The Lost Prophecy
+choose 1
+J A2_4_MiloGone 25
+A The Seven Curses
+choose 1
+choose 2
+J A2_4_MiloGone 30
+
+case: ahemmusa-other-witch-and-a-name
+cell: Ald Daedroth, Antechamber
+R Player->SetHealth 9000
+R Player->SetSpeechcraft 5
+R Player->SetLevel 20
+R Journal A2_6_Incarnate 50
+R Journal B2_AhemmusaSafe 10
+F hlireni indavel 120
+T hlireni indavel
+A Player of the Game
+choose 2
+J B2_AhemmusaSafe 25
+
+case: ahemmusa-other-ordinators-told-of-loot
+cell: Big Head's Shack
+DRESS
+R Journal A2_6_Incarnate 50
+R Journal B2_AhemmusaSafe 10
+Y 95934 164406 1431 | bethes sarothril
+A who are you
+choose 2
+J B2_AhemmusaSafe 35
+
+case: erabenimsun-other-heads-all-dead
+cell: Erabenimsun Camp, Ainab's Yurt
+DRESS
+R Player->SetHealth 9000
+R Journal A2_6_Incarnate 50
+R Journal B4_KillWarLovers 5
+go Erabenimsun Camp, Ashkhan's Yurt
+K ulath-pal
+K ahaz
+go Erabenimsun Camp, Ranabi's Yurt
+K ranabi
+go Erabenimsun Camp, Ashu-Ahhe's Yurt
+K ashu-ahhe
+V Erabenimsun Camp, Wise Woman's Yurt | manirai | like
+A Nerevarine prophecies
+J B4_KillWarLovers 10
+
+case: hortator-other-hlaalu-nileno-paid
+cell: Balmora, Hlaalu Council Manor
+DRESS
+I gold_001 50
+T nileno dorvayn
+A Hlaalu councilors
+choose 1
+J B6_HlaaluBook 30
+expect gold == 0
+
+case: hortator-other-yngling-killed
+cell: Vivec, St. Olms Yngling Manor
+R @yngling half-troll: SetHealth 0
+wait journal B6_YnglingHort == 70 within 5
+
+# 14. Tribunal. Who else is asked, and what the palace and the temple hear of each other's errands
+case: tribunal-other-plot
+cell: Mournhold, Royal Palace: Barenziah's Chambers
+DRESS
+R set HelAss to 1
+T barenziah
+A plot
+J TR_Assassins 20
+V Mournhold, Royal Palace: Courtyard | plitinius mero
+A plot
+J TR_Assassins 30
+R set HelAss to 2
+V Mournhold, Royal Palace: Barenziah's Chambers | barenziah
+A plot
+J TR_Assassins 60
+V Mournhold, Royal Palace: Courtyard | plitinius mero
+A plot
+J TR_Assassins 70
+
+case: tribunal-other-attack-told-to-the-temple
+cell: Mournhold Temple: Reception Area
+DRESS
+R Journal TR_MHAttack 30
+T fedris hler
+J TR_MHAttack 115
+A investigate the disturbance
+J TR_Bamz 10
+V Mournhold, Royal Palace Throne Room | tienius delitian
+J TR_Bamz 12
+R Journal TR_Bamz 50
+V Mournhold Temple: Reception Area | fedris hler
+A investigate the disturbance
+J TR_Bamz 105
+
+case: tribunal-other-attack-told-to-the-palace
+cell: Mournhold Temple: Reception Area
+DRESS
+R Journal TR_MHAttack 110
+R Journal TR_Bamz 15
+T fedris hler
+J TR_Bamz 17
+
+case: tribunal-other-karrod
+cell: Mournhold, Royal Palace: Barenziah's Chambers
+DRESS
+R Journal TR_Blade 20
+T barenziah
+A Karrod
+J TR_Blade 25
+
+V Mournhold, The Winged Guar | ra'tesh
+A losing a new customer
+J TR_Champion 40
+choose 1
+J TR_Champion 50
+expect global karrodbribe == 1
+
+case: tribunal-other-karrod-where-he-drinks
+cell: Mournhold, Royal Palace: Barenziah's Chambers
+DRESS
+R Journal TR_Champion 20
+T barenziah
+A Karrod
+J TR_Champion 30
+
+case: tribunal-other-karrod-already-beaten
+cell: Mournhold, Royal Palace: Barenziah's Chambers
+DRESS
+R Journal TR_Champion 100
+R Journal TR_Blade 20
+T barenziah
+A pieces of the blade
+J TR_Blade 30
+
+case: tribunal-other-mazed-band-asked-about
+cell: Mournhold Temple: Office of the Lord Archcanon
+DRESS
+R Journal TR_ShrineDead 100
+T gavas drin
+A service to our Lady
+J TR_MazedBand 10
+R Journal TR_MazedBand 20
+A Barilzar's Mazed Band
+J TR_MazedBand 40
+V Mournhold, Royal Palace: Barenziah's Chambers | barenziah
+A Barilzar's Mazed Band
+J TR_MazedBand 50
+V Mournhold, Royal Palace: Courtyard | plitinius mero
+A Barilzar's Mazed Band
+J TR_MazedBand 53
+V Mournhold, Museum of Artifacts | torasa aram
+A Barilzar's Mazed Band
+J TR_MazedBand 55
+R Journal TR_MazedBand 70
+I mazed_band
+V Mournhold Temple: Reception Area | fedris hler
+A Barilzar's Mazed Band
+J TR_MazedBand 80
+
+case: tribunal-other-dulni-dead-shrine-unclean
+cell: Mournhold Temple: Office of the Lord Archcanon
+DRESS
+R Journal TR_ShrineDead 50
+R set ShrineCleanse to 0
+K urvel dulni
+T gavas drin
+A Shrine of the Dead
+J TR_ShrineDead 110
+
+case: tribunal-other-dulni-dead-shrine-clean
+cell: Mournhold Temple: Office of the Lord Archcanon
+DRESS
+R Journal TR_ShrineDead 50
+R set ShrineCleanse to 1
+K urvel dulni
+T gavas drin
+A Shrine of the Dead
+J TR_ShrineDead 115
+expect gold == 5000
+
+case: tribunal-other-dulni-dead-too-soon
+cell: Mournhold Temple: Office of the Lord Archcanon
+DRESS
+R Journal TR_ShrineDead 10
+R set ShrineCleanse to 2
+K urvel dulni
+T gavas drin
+A Shrine of the Dead
+J TR_ShrineDead 116
+
+case: tribunal-other-goblins-and-their-trainers
+cell: Old Mournhold: Teran Hall, East Bldg
+DRESS
+R Player->SetHealth 9000
+R Journal TR_KillGoblins 20
+R @armion: SetHealth 0
+wait journal TR_KillGoblins == 57 within 5
+R @yarnar: SetHealth 0
+wait journal TR_KillGoblins >= 58 within 5
+
+case: tribunal-other-goblins-asked-about
+cell: Mournhold, Museum of Artifacts
+DRESS
+R Journal TR_KillGoblins 20
+V Mournhold, Trader | sunel hlas | like
+A goblins
+J TR_KillGoblins 40
+
+case: tribunal-other-salas-valor-dead
+cell: Mournhold, Godsreach
+R Player->SetHealth 9000
+R Journal TR_MissingHand_01 10
+R @salas valor: Enable
+wait here salas valor == 1 within 5
+R @salas valor: SetHealth 0
+wait journal TR_MissingHand_01 == 90 within 5
+
+case: tribunal-other-apelles-and-the-mage
+cell: Big Head's Shack
+DRESS
+R Journal TR_DBAttack 30
+Y 13613 -100424 1188 | apelles matius
+A Asciene Rane
+J TR_DBAttack 50
+
+case: tribunal-other-widow-llethan
+cell: Mournhold, Llethan Manor
+DRESS
+T ravani llethan
+A King Llethan's death
+choose 2
+J TR05_People_Ravani 1
+
+case: tribunal-other-trels-varis-let-be
+cell: Mournhold, Secret Office
+DRESS
+R Player->SetHealth 9000
+R Journal TR09_Journalist 20
+T trels varis
+choose 2
+J TR09_Journalist 50
+
+case: tribunal-other-granny-knows-better
+cell: Mournhold Temple: Reception Area
+DRESS
+R Journal TR09_Journalist 1
+R Journal TR09_Gee-Pop 10
+T granny varis
+A Trels Varis
+J TR09_Granny 20
+
+case: tribunal-other-journalist-spared-for-the-king
+cell: Mournhold, Royal Palace Throne Room
+DRESS
+R Journal TR_DBHunt 100
+R Journal TR09_Journalist 60
+T tienius delitian
+A anonymous writer
+choose 6
+J TR09_Journalist 110
+expect gold == 3000
+
+case: tribunal-other-letter-of-no-interest
+cell: Mournhold, Royal Palace Throne Room
+DRESS
+R Journal TR_DBHunt 100
+R Journal TR05_People 110
+R Journal TR06_Temple 100
+R Journal TR07_Guard 100
+T tienius delitian
+D tienius delitian
+A evidence of conspiracy
+choose 3
+J TR08_Hlaalu_A 5
+choose 1
+J TR08_Hlaalu 1
+R Journal TR08_Hlaalu 50
+I bk_alen_note
+A evidence of conspiracy
+choose 5
+J TR08_Hlaalu 60
+
+case: tribunal-other-guards-send-to-their-masters
+cell: Mournhold Temple: Infirmary
+DRESS
+R set MournholdAttack to -1
+R Journal TR_MHAttack 30
+T ordinator_mournhold
+J TR_MHAttack 105
+
+case: tribunal-other-brotherhood-asked-about
+cell: Mournhold Temple: Infirmary
+DRESS
+R Journal TR_DBAttack 60
+T ordinator_mournhold
+D ordinator_mournhold
+A Dark Brotherhood
+J TR_DBAttack 100
+
+case: tribunal-other-sotha-sil-not-yet
+cell: Mournhold Temple: High Chapel
+DRESS
+R Journal TR_MazedBand 100
+R Journal TR_Blade 100
+R Journal TR_Champion 100
+# the priest has had her shown
+R almalexia->Enable
+wait here almalexia == 1 within 5
+T almalexia
+A must be stopped
+J TR_SothaSil 10
+choose 2
+J TR_SothaSil 10
+expect cell == Mournhold Temple: High Chapel
+
+case: zainab-other-the-vampire-first
+cell: Zainab Camp, Ashkhan's Yurt
+DRESS
+R Journal A2_6_Incarnate 50
+T kaushad
+D kaushad
+A Nerevarine
+choose 2
+choose 5
+J B3_ZainabBride 5
+
+case: incarnate-other-hunters-riddles
+cell: Big Head's Shack
+DRESS
+R Journal A2_6_Incarnate 15
+Y -27565 150332 722 | tussurradad | like
+A eye of the needle
+J A2_6_Incarnate 20
+A teeth of the wind
+J A2_6_Incarnate 22
+
+case: incarnate-other-peakstars-counsel
+cell: Cavern of the Incarnate
+DRESS
+R Player->SetHealth 9000
+R Journal A2_6_Incarnate 50
+R @ghost_npc_peakstar: Enable
+T ghost_npc_peakstar
+A Hortator and Nerevarine
+choose 1
+J A2_6_Incarnate 54
+
+case: ahemmusa-other-witch-and-a-great-name
+cell: Ald Daedroth, Antechamber
+R Player->SetHealth 9000
+R Player->SetLevel 5
+R Player->ModReputation 20
+R Journal A2_6_Incarnate 50
+R Journal B2_AhemmusaSafe 10
+F hlireni indavel 120
+T hlireni indavel
+A Player of the Game
+choose 2
+J B2_AhemmusaSafe 30
+
+case: ghostgate-other-old-intelligence
+cell: Ghostgate, Tower of Dusk
+DRESS
+R Journal B8_MeetVivec 50
+T galdal omayn
+A inside the Ghostfence
+J C0_Act_C_Expo 1
+expect item bk_red_mountain_map == 1
+
+case: caius-other-fast-eddie
+cell: Balmora, Caius Cosades' House
+GUILD Blades|1
+DRESS
+R Journal A2_2_6thHouse 50
+T caius cosades
+A Fast Eddie
+J fast_eddie 1
+
+# Three gifts for Han-Ammu; with the last, and a good word, he takes heart
+case: erabenimsun-other-han-ammus-gifts
+cell: Erabenimsun Camp, Han-Ammu's Yurt
+DRESS
+R Journal A2_6_Incarnate 50
+R Journal B4_KillWarLovers 5
+I robe_of_erur_dan
+T han-ammu
+D han-ammu
+A want to be ashkhan
+choose 1
+J B4_Robe 1
+B
+I war_axe_airan_ammu
+T han-ammu
+A want to be ashkhan
+choose 1
+J B4_WarAxe 1
+B
+I heart_of_fire
+T han-ammu
+D han-ammu
+A want to be ashkhan
+choose 1
+expect journal B4_KillWarLovers >= 35
+expect journal B4_HeartFire >= 1

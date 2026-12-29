@@ -56,7 +56,7 @@ Written 30 December 2026, from the task cards, the feature audit (B-numbers), th
 | 27 | What persuasion wins wears off; deals change a merchant's opinion; the player's numbers as magic has them; intruder and following lines | G-a, B-060 to B-062 | S | done 30 Dec |
 | 28 | Script orders reach whom they are meant for | G-c, B-083 | S | done 30 Dec, but for `Equip` on others (with row 1) |
 | 29 | Rest in dangerous places can be broken; none in the air or under water | G-c, B-055 | S | done 30 Dec |
-| 30 | A few second endings of small quests, and some walk-in events, have no test | Q, work log | S | open |
+| 30 | A few second endings of small quests, and some walk-in events, have no test | Q, work log | S | **done 30 December** (`other-ends-*.txt`, 363 new cases); of 881 journal entries that no test waited for 120 are left, about 20 of which the data itself never reaches (work log) |
 
 ## 6. New in the remaster (PLAN.md section 5)
 

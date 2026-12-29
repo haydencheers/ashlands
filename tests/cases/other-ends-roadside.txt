@@ -1,0 +1,1797 @@
+# The other ways the meetings on the road can go; roadside.src has the usual ones, walk-ins.txt who dies while escorted.
+# Expected entries are the dialogue results and scripts in Morrowind.esm (`perl tools/untested-journal.pl show mv_`).
+
+# Everybody turned down
+case: road-refusals-west
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by -23067 26355 1423
+run Player->SetHealth 9000
+do Ash.Face hlormar wine-sot 120
+do Ash.Talk hlormar wine-sot
+wait speaker == hlormar wine-sot within 5
+run AddTopic "festering witch"
+ask festering witch
+choose 3
+expect journal MV_AbusedHealer == 35
+do Ash.Goodbye
+go outdoors by -6685 19566 1401
+run Player->SetHealth 9000
+do Ash.Face aeta wave-breaker 120
+do Ash.Talk aeta wave-breaker
+wait speaker == aeta wave-breaker within 5
+run AddTopic "some notorious thieves"
+ask some notorious thieves
+choose 2
+expect journal MV_BanditVictim == 40
+do Ash.Goodbye
+go outdoors by -25655 26172 1463
+run Player->SetHealth 9000
+do Ash.Face bugrol gro-bagul 120
+do Ash.Talk bugrol gro-bagul
+wait speaker == bugrol gro-bagul within 5
+run AddTopic "help me"
+ask help me
+choose 2
+expect journal MV_Bugrol == 25
+do Ash.Goodbye
+go outdoors by -57527 125166 1129
+run Player->SetHealth 9000
+do Ash.Face sason 120
+do Ash.Talk sason
+wait speaker == sason within 5
+run AddTopic "taken by cultists"
+ask taken by cultists
+run AddTopic "unholy ritual"
+ask unholy ritual
+choose 2
+expect journal MV_CultistVictim == 46
+do Ash.Goodbye
+go outdoors by -20253 57531 1609
+run Player->SetHealth 9000
+do Ash.Face falanu indaren 120
+do Ash.Talk falanu indaren
+wait speaker == falanu indaren within 5
+run AddTopic "wild nix hounds"
+ask wild nix hounds
+choose 2
+expect journal MV_MissingCompanion == 31
+do Ash.Goodbye
+go outdoors by -92608 108964 2128
+run Player->SetHealth 9000
+do Ash.Face din 120
+do Ash.Talk din
+wait speaker == din within 5
+run AddTopic "catch some slaughterfish"
+ask catch some slaughterfish
+run AddTopic "muddled"
+ask muddled
+choose 3
+expect journal MV_MonsterDisease == 48
+do Ash.Goodbye
+go outdoors by -37749 53121 2297
+run Player->SetHealth 9000
+do Ash.Face hisin deep-raed 120
+do Ash.Talk hisin deep-raed
+wait speaker == hisin deep-raed within 5
+run AddTopic "enchantment"
+ask enchantment
+choose 3
+expect journal MV_ParalyzedBarbarian == 50
+do Ash.Goodbye
+go outdoors by -18472 48452 1183
+run Player->SetHealth 9000
+do Ash.Face viatrix petilia 120
+do Ash.Talk viatrix petilia
+wait speaker == viatrix petilia within 5
+run @viatrix petilia: SetDisposition 100
+run AddTopic "escort"
+ask escort
+choose 2
+expect journal MV_RichPilgrim == 30
+do Ash.Goodbye
+go outdoors by -55935 77464 1316
+run Player->SetHealth 9000
+do Ash.Face lucan ostorius 120
+do Ash.Talk lucan ostorius
+wait speaker == lucan ostorius within 5
+run AddTopic "do me a favor"
+ask do me a favor
+choose 2
+expect journal MV_ThiefTrader == 30
+do Ash.Goodbye
+go outdoors by -32489 31912 1380
+run Player->SetHealth 9000
+do Ash.Face pemenie 120
+do Ash.Talk pemenie
+wait speaker == pemenie within 5
+run AddTopic "making a deal"
+ask making a deal
+choose 2
+expect journal MV_TraderAbandoned == 30
+do Ash.Goodbye
+go outdoors by -42088 47941 1449
+run Player->SetHealth 9000
+do Ash.Face rasha 120
+do Ash.Talk rasha
+wait speaker == rasha within 5
+run AddTopic "pressing business"
+ask pressing business
+choose 2
+expect journal MV_TraderLate == 40
+do Ash.Goodbye
+go outdoors by -10021 -42022 356
+run Player->SetHealth 9000
+do Ash.Face maurrie aurmine 120
+do Ash.Talk maurrie aurmine
+wait speaker == maurrie aurmine within 5
+run AddTopic "bandit nearby"
+ask bandit nearby
+run AddTopic "Maurrie's jewels"
+ask maurrie's jewels
+choose 2
+expect journal MV_VictimRomance == 50
+do Ash.Goodbye
+go outdoors by -23718 -46722 376
+run Player->SetHealth 9000
+do Ash.Face nevrasa dralor 120
+do Ash.Talk nevrasa dralor
+wait speaker == nevrasa dralor within 5
+run @nevrasa dralor: SetDisposition 100
+run AddTopic "holy place"
+ask holy place
+choose 2
+expect journal MV_WanderingPilgrim == 40
+# he may be asked again (24, not 20)
+do Ash.Goodbye
+go outdoors by -34765 100166 1671
+run Player->SetHealth 9000
+do Ash.Face fonus rathryon 120
+do Ash.Talk fonus rathryon
+wait speaker == fonus rathryon within 5
+run AddTopic "help a poor pilgrim"
+ask help a poor pilgrim
+choose 2
+expect journal MV_PoorPilgrim == 23
+do Ash.Goodbye
+do Ash.Talk fonus rathryon
+wait speaker == fonus rathryon within 5
+run AddTopic "help a poor pilgrim"
+ask help a poor pilgrim
+choose 1
+expect journal MV_PoorPilgrim == 24
+
+case: road-refusals-east
+cell: Suran, Desele's House of Earthly Delights
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk daric bielle
+wait speaker == daric bielle within 5
+run AddTopic "Stupid slaves"
+ask stupid slaves
+choose 2
+expect journal MV_BountyHunter == 40
+do Ash.Goodbye
+go outdoors by 45991 -73050 1232
+run Player->SetHealth 9000
+do Ash.Face tinos drothan 120
+do Ash.Talk tinos drothan
+wait speaker == tinos drothan within 5
+expect journal MV_AngryTrader == 5
+run @tinos drothan: SetDisposition 100
+do Ash.Goodbye
+do Ash.Talk tinos drothan
+wait speaker == tinos drothan within 5
+expect journal MV_AngryTrader == 10
+run AddTopic "stole all my goods"
+ask stole all my goods
+choose 2
+expect journal MV_AngryTrader == 25
+do Ash.Goodbye
+go outdoors by 95049 19921 752
+run Player->SetHealth 9000
+do Ash.Face marsus tullius 120
+do Ash.Talk marsus tullius
+wait speaker == marsus tullius within 5
+run AddTopic "thieving Ashlanders"
+ask thieving ashlanders
+choose 2
+expect journal MV_InnocentAshlanders == 40
+do Ash.Goodbye
+go outdoors by 83789 126877 914
+run Player->SetHealth 9000
+do Ash.Face athanden girith 120
+do Ash.Talk athanden girith
+wait speaker == athanden girith within 5
+run AddTopic "robbed me"
+ask robbed me
+choose 2
+expect journal MV_OutcastAshlanders == 40
+do Ash.Goodbye
+go outdoors by 109085 76086 823
+run Player->SetHealth 9000
+do Ash.Face botrir 120
+do Ash.Talk botrir
+wait speaker == botrir within 5
+run AddTopic "witch nearby"
+ask witch nearby
+choose 2
+expect journal MV_RecoverWidowmaker == 40
+do Ash.Goodbye
+go outdoors by 31620 -54961 773
+run Player->SetHealth 9000
+do Ash.Face teris raledran 120
+do Ash.Talk teris raledran
+wait speaker == teris raledran within 5
+run AddTopic "be of some use"
+ask be of some use
+choose 2
+expect journal MV_RichTrader == 25
+do Ash.Goodbye
+go outdoors by 97575 -1746 703
+run Player->SetHealth 9000
+do Ash.Face reeh_jah 120
+do Ash.Talk reeh_jah
+wait speaker == reeh_jah within 5
+run @reeh_jah: SetDisposition 100
+run AddTopic "must get home"
+ask must get home
+choose 3
+expect journal MV_RunawaySlave == 36
+do Ash.Goodbye
+go outdoors by 17079 -30964 806
+run Player->SetHealth 9000
+do Ash.Face thoronor 120
+do Ash.Talk thoronor
+wait speaker == thoronor within 5
+run AddTopic "my friend"
+ask my friend
+choose 2
+expect journal MV_StrayedPilgrim == 21
+do Ash.Goodbye
+go outdoors by 48934 -62166 988
+run Player->SetHealth 9000
+do Ash.Face paur maston 120
+do Ash.Talk paur maston
+wait speaker == paur maston within 5
+run AddTopic "business partner"
+ask business partner
+run AddTopic "dangerous trip"
+ask dangerous trip
+choose 2
+expect journal MV_TraderMissed == 40
+do Ash.Goodbye
+go outdoors by 46162 -46165 778
+run Player->SetHealth 9000
+do Ash.Face tul 120
+do Ash.Talk tul
+wait speaker == tul within 5
+run AddTopic "aid a poor Argonian"
+ask aid a poor argonian
+choose 3
+expect journal MV_FakeSlave == 50
+
+# Hlormar's side taken: the healer dies, and he gets his axe back, or he does not
+case: road-cloudcleaver-for-hlormar
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by -23067 26355 1423
+run Player->SetHealth 9000
+do Ash.Face hlormar wine-sot 120
+do Ash.Talk hlormar wine-sot
+wait speaker == hlormar wine-sot within 5
+run AddTopic "festering witch"
+ask festering witch
+choose 2
+do Ash.Goodbye
+go outdoors by -27637 37711 1861
+run Player->SetHealth 9000
+do Ash.Face sosia caristiana 120
+do Ash.Talk sosia caristiana
+wait speaker == sosia caristiana within 5
+run AddTopic "Hlormar"
+ask hlormar
+expect journal MV_AbusedHealer == 40
+run AddTopic "Cloudcleaver"
+ask cloudcleaver
+expect journal MV_AbusedHealer == 50
+do Ash.Goodbye
+do Ash.Face hlormar wine-sot 120
+do Ash.Talk hlormar wine-sot
+wait speaker == hlormar wine-sot within 5
+run AddTopic "Sosia's offer"
+ask sosia's offer
+choose 4
+expect journal MV_AbusedHealer == 60
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @sosia caristiana: SetHealth 0
+wait dead sosia caristiana == 1 within 5
+run Player->AddItem "cloudcleaver_unique" 1
+do Ash.Face hlormar wine-sot 120
+do Ash.Talk hlormar wine-sot
+wait speaker == hlormar wine-sot within 5
+run AddTopic "Cloudcleaver"
+ask cloudcleaver
+choose 6
+expect journal MV_AbusedHealer == 85
+expect item cloudcleaver_unique == 0
+
+case: road-cloudcleaver-kept
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by -23067 26355 1423
+run Player->SetHealth 9000
+do Ash.Face hlormar wine-sot 120
+do Ash.Talk hlormar wine-sot
+wait speaker == hlormar wine-sot within 5
+run AddTopic "festering witch"
+ask festering witch
+choose 2
+do Ash.Goodbye
+go outdoors by -27637 37711 1861
+run Player->SetHealth 9000
+do Ash.Face hlormar wine-sot 120
+run Journal MV_AbusedHealer 50
+do Ash.Talk hlormar wine-sot
+wait speaker == hlormar wine-sot within 5
+run AddTopic "Sosia's offer"
+ask sosia's offer
+choose 4
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @sosia caristiana: SetHealth 0
+wait dead sosia caristiana == 1 within 5
+run Player->AddItem "cloudcleaver_unique" 1
+do Ash.Face hlormar wine-sot 120
+do Ash.Talk hlormar wine-sot
+wait speaker == hlormar wine-sot within 5
+run AddTopic "Cloudcleaver"
+ask cloudcleaver
+choose 7
+expect journal MV_AbusedHealer == 80
+expect item cloudcleaver_unique == 1
+
+# The glass brought back with none of the thieves dead, with one, with both
+case: road-glass-without-blood
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by 45991 -73050 1232
+run Player->SetHealth 9000
+do Ash.Face tinos drothan 120
+do Ash.Talk tinos drothan
+wait speaker == tinos drothan within 5
+run @tinos drothan: SetDisposition 100
+run AddTopic "stole all my goods"
+ask stole all my goods
+choose 1
+do Ash.Goodbye
+run Player->AddItem "ingred_raw_glass_tinos" 10
+do Ash.Talk tinos drothan
+wait speaker == tinos drothan within 5
+run AddTopic "stole all my goods"
+ask stole all my goods
+expect journal MV_AngryTrader == 100
+expect item ingred_raw_glass_tinos == 0
+
+case: road-glass-one-thief-dead
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by 45991 -73050 1232
+run Player->SetHealth 9000
+do Ash.Face tinos drothan 120
+do Ash.Talk tinos drothan
+wait speaker == tinos drothan within 5
+run @tinos drothan: SetDisposition 100
+run AddTopic "stole all my goods"
+ask stole all my goods
+choose 1
+do Ash.Goodbye
+go Beshara
+run Player->SetHealth 9000
+run @dondir: SetHealth 0
+wait dead dondir == 1 within 5
+run Player->AddItem "ingred_raw_glass_tinos" 10
+go outdoors by 45991 -73050 1232
+run Player->SetHealth 9000
+do Ash.Face tinos drothan 120
+do Ash.Talk tinos drothan
+wait speaker == tinos drothan within 5
+run AddTopic "stole all my goods"
+ask stole all my goods
+expect journal MV_AngryTrader == 105
+
+case: road-glass-both-thieves-dead
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by 45991 -73050 1232
+run Player->SetHealth 9000
+do Ash.Face tinos drothan 120
+do Ash.Talk tinos drothan
+wait speaker == tinos drothan within 5
+run @tinos drothan: SetDisposition 100
+run AddTopic "stole all my goods"
+ask stole all my goods
+choose 1
+do Ash.Goodbye
+go Beshara
+run Player->SetHealth 9000
+run @dondir: SetHealth 0
+wait dead dondir == 1 within 5
+run Player->SetHealth 9000
+run @alvur hleran: SetHealth 0
+wait dead alvur hleran == 1 within 5
+run Player->AddItem "ingred_raw_glass_tinos" 10
+go outdoors by 45991 -73050 1232
+run Player->SetHealth 9000
+do Ash.Face tinos drothan 120
+do Ash.Talk tinos drothan
+wait speaker == tinos drothan within 5
+run AddTopic "stole all my goods"
+ask stole all my goods
+expect journal MV_AngryTrader == 110
+
+# The jewels shared with the thief: he is spared, and wants his half
+case: road-aetas-jewels-shared
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by -6685 19566 1401
+run Player->SetHealth 9000
+do Ash.Face aeta wave-breaker 120
+do Ash.Talk aeta wave-breaker
+wait speaker == aeta wave-breaker within 5
+run AddTopic "some notorious thieves"
+ask some notorious thieves
+expect journal MV_BanditVictim == 20
+choose 1
+expect journal MV_BanditVictim == 30
+do Ash.Goodbye
+go Shushishi
+run Player->SetHealth 9000
+do Ash.Face dro'zhirr 120
+do Ash.Talk dro'zhirr
+wait speaker == dro'zhirr within 5
+run @dro'zhirr: SetDisposition 100
+run AddTopic "Nord woman"
+ask nord woman
+choose 1
+expect journal MV_BanditVictim == 50
+expect item expensive_amulet_aeta == 1
+expect item expensive_ring_aeta == 1
+do Ash.Goodbye
+go outdoors by -6685 19566 1401
+run Player->SetHealth 9000
+do Ash.Face aeta wave-breaker 120
+do Ash.Talk aeta wave-breaker
+wait speaker == aeta wave-breaker within 5
+run AddTopic "family heirlooms"
+ask family heirlooms
+expect journal MV_BanditVictim == 110
+expect gold == 300
+do Ash.Goodbye
+go Shushishi
+do Ash.Face dro'zhirr 120
+do Ash.Talk dro'zhirr
+wait speaker == dro'zhirr within 5
+run AddTopic "family heirlooms"
+ask family heirlooms
+expect journal MV_BanditVictim == 120
+expect gold == 150
+
+# What was lost, asked before who took it
+case: road-aetas-heirlooms-asked
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by -6685 19566 1401
+run Player->SetHealth 9000
+do Ash.Face aeta wave-breaker 120
+do Ash.Talk aeta wave-breaker
+wait speaker == aeta wave-breaker within 5
+expect journal MV_BanditVictim == 10
+run AddTopic "family heirlooms"
+ask family heirlooms
+expect journal MV_BanditVictim == 25
+
+# The thief killed and the jewels found before their owner is met
+case: road-aetas-jewels-first
+cell: Shushishi
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run @dro'zhirr: SetHealth 0
+wait dead dro'zhirr == 1 within 5
+do Ash.Open dro'zhirr
+do Ash.Take expensive_amulet_aeta
+do Ash.Take expensive_ring_aeta
+do Ash.Inventory
+go outdoors by -6685 19566 1401
+run Player->SetHealth 9000
+do Ash.Face aeta wave-breaker 120
+do Ash.Talk aeta wave-breaker
+wait speaker == aeta wave-breaker within 5
+run AddTopic "family heirlooms"
+ask family heirlooms
+expect journal MV_BanditVictim == 105
+expect gold == 300
+
+# The robber who asks for a hundred: paid
+case: road-fjol-is-paid
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->AddItem "gold_001" 100
+go outdoors by -48791 -30474 483
+run Player->SetHealth 9000
+do Ash.Face fjol 120
+do Ash.Talk fjol
+wait speaker == fjol within 5
+run AddTopic "murderous outlaws"
+ask murderous outlaws
+expect journal MV_Bastard == 100
+choose 1
+expect journal MV_Bastard == 105
+expect gold == 0
+
+# In Suran they know little: those who like the player less, and more; then the slave is given up to his hunter
+case: road-bounty-for-haj-ei
+cell: Suran, Desele's House of Earthly Delights
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk daric bielle
+wait speaker == daric bielle within 5
+run AddTopic "Stupid slaves"
+ask stupid slaves
+choose 1
+expect journal MV_BountyHunter == 30
+do Ash.Goodbye
+do Ash.Talk helviane desele
+wait speaker == helviane desele within 5
+run @helviane desele: SetDisposition 55
+run AddTopic "Haj-Ei"
+ask haj-ei
+expect journal MV_BountyHunter == 50
+run @helviane desele: SetDisposition 65
+run AddTopic "Haj-Ei"
+ask haj-ei
+expect journal MV_BountyHunter == 60
+do Ash.Goodbye
+go Suran, Suran Slave Market
+do Ash.Talk dranas sarathram
+wait speaker == dranas sarathram within 5
+run AddTopic "Haj-Ei"
+ask haj-ei
+run AddTopic "Not his real name"
+ask not his real name
+expect journal MV_BountyHunter == 80
+do Ash.Goodbye
+go Suran, Suran Tradehouse
+do Ash.Talk hides_his_eyes
+wait speaker == hides_his_eyes within 5
+run AddTopic "Hides His Eyes is Haj-Ei"
+ask hides his eyes is haj-ei
+choose 2
+expect journal MV_BountyHunter == 130
+do Ash.Goodbye
+go Suran, Desele's House of Earthly Delights
+do Ash.Talk daric bielle
+wait speaker == daric bielle within 5
+run AddTopic "Hides His Eyes is Haj-Ei"
+ask hides his eyes is haj-ei
+expect journal MV_BountyHunter == 140
+expect gold == 150
+
+# An Argonian, and a clever one, hears at once what the name means
+case: road-haj-ei-for-an-argonian
+cell: Suran, Desele's House of Earthly Delights
+do Ash.Chargen race
+do Ash.ChargenPick 0
+do Ash.ChargenOk
+expect race == Argonian
+# the opening does this once the class is chosen (CharGenClassNPC)
+do Ash.StartScript RaceCheck
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetIntelligence 60
+do Ash.Talk daric bielle
+wait speaker == daric bielle within 5
+run AddTopic "Stupid slaves"
+ask stupid slaves
+choose 1
+expect journal MV_BountyHunter == 90
+
+case: road-haj-ei-for-a-scholar
+cell: Suran, Desele's House of Earthly Delights
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetIntelligence 95
+do Ash.Talk daric bielle
+wait speaker == daric bielle within 5
+run AddTopic "Stupid slaves"
+ask stupid slaves
+choose 1
+expect journal MV_BountyHunter == 100
+
+# The prisoner found before her husband is met
+case: road-cultists-prisoner-first
+cell: Ashalmawia, Shrine
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Face malexa 120
+do Ash.Talk malexa
+wait speaker == malexa within 5
+expect journal MV_CultistVictim == 15
+run AddTopic "unholy ritual"
+ask unholy ritual
+expect journal MV_CultistVictim == 35
+choose 3
+expect journal MV_CultistVictim == 50
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @malexa: SetHealth 0
+wait dead malexa == 1 within 5
+go outdoors by -57527 125166 1129
+run Player->SetHealth 9000
+do Ash.Face sason 120
+do Ash.Talk sason
+wait speaker == sason within 5
+run AddTopic "unholy ritual"
+ask unholy ritual
+expect journal MV_CultistVictim == 110
+
+case: road-cultists-prisoner-left
+cell: Ashalmawia, Shrine
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Face malexa 120
+do Ash.Talk malexa
+wait speaker == malexa within 5
+run AddTopic "unholy ritual"
+ask unholy ritual
+choose 4
+expect journal MV_CultistVictim == 46
+
+# The tax collector: the gold denied; the gold spent and brought after all; what the town says; the killer believed
+case: road-dead-taxman-gold-denied
+cell: Seyda Neen, Census and Excise Office
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->AddItem "bk_seydaneentaxrecord" 1
+run Player->AddItem "gold_001" 200
+do Ash.Talk chargen class
+wait speaker == chargen class within 5
+run AddTopic "murder of Processus Vitellius"
+ask murder of processus vitellius
+choose 2
+expect journal MV_DeadTaxman == 40
+expect gold == 200
+
+case: road-dead-taxman-gold-spent
+cell: Seyda Neen, Census and Excise Office
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->AddItem "bk_seydaneentaxrecord" 1
+do Ash.Talk chargen class
+wait speaker == chargen class within 5
+run AddTopic "murder of Processus Vitellius"
+ask murder of processus vitellius
+choose 3
+expect journal MV_DeadTaxman == 45
+do Ash.Goodbye
+run Player->AddItem "gold_001" 200
+do Ash.Talk chargen class
+wait speaker == chargen class within 5
+run AddTopic "murder of Processus Vitellius"
+ask murder of processus vitellius
+expect journal MV_DeadTaxman == 48
+expect gold == 0
+do Ash.Goodbye
+go outdoors by -11422 -68138 308
+run Player->SetHealth 9000
+do Ash.Face eldafire 120
+do Ash.Talk eldafire
+wait speaker == eldafire within 5
+run AddTopic "murder of Processus Vitellius"
+ask murder of processus vitellius
+expect journal MV_DeadTaxman == 50
+do Ash.Goodbye
+go Seyda Neen, Foryn Gilnith's Shack
+do Ash.Talk foryn gilnith
+wait speaker == foryn gilnith within 5
+run AddTopic "murder of Processus Vitellius"
+ask murder of processus vitellius
+choose 5
+expect journal MV_DeadTaxman == 80
+expect item exquisite_ring_processus == 1
+
+# Friends of the Twin Lamps know the farm; the hunter is let go; or he dies on the way
+case: road-tul-for-the-twin-lamps
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal HH_TwinLamps1 10
+go outdoors by 46162 -46165 778
+run Player->SetHealth 9000
+do Ash.Face tul 120
+do Ash.Talk tul
+wait speaker == tul within 5
+run AddTopic "aid a poor Argonian"
+ask aid a poor argonian
+expect journal MV_FakeSlave == 20
+choose 1
+expect journal MV_FakeSlave == 40
+do Ash.Goodbye
+pause 1
+run Player->SetHealth 9000
+run @tul: SetHealth 0
+wait dead tul == 1 within 5
+wait journal MV_FakeSlave == 90 within 5
+
+case: road-tul-is-let-go
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by 46162 -46165 778
+run Player->SetHealth 9000
+do Ash.Face tul 120
+do Ash.Talk tul
+wait speaker == tul within 5
+run AddTopic "aid a poor Argonian"
+ask aid a poor argonian
+choose 2
+do Ash.Goodbye
+go outdoors by 44692 -44021 735
+run Player->SetHealth 9000
+do Ash.Face drolora salen 120
+do Ash.Talk drolora salen
+wait speaker == drolora salen within 5
+run AddTopic "kindly Redguard"
+ask kindly redguard
+expect journal MV_FakeSlave == 55
+do Ash.Goodbye
+go outdoors by 35704 -39360 798
+do Ash.Face sterdecan 200
+wait journal MV_FakeSlave == 60 within 60
+wait speaker == tul within 5
+run AddTopic "the choice I give you"
+ask the choice i give you
+choose 2
+expect journal MV_FakeSlave == 70
+expect here sterdecan == 1
+
+# The hides: asked after in the four camps
+case: road-guar-hides-asked-in-the-camps
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by 95049 19921 752
+run Player->SetHealth 9000
+do Ash.Face marsus tullius 120
+do Ash.Talk marsus tullius
+wait speaker == marsus tullius within 5
+run AddTopic "thieving Ashlanders"
+ask thieving ashlanders
+choose 1
+expect journal MV_InnocentAshlanders == 30
+do Ash.Goodbye
+go outdoors by 77915 84679 821
+run Player->SetHealth 9000
+do Ash.Face sakulerib 120
+do Ash.Talk sakulerib
+wait speaker == sakulerib within 5
+run @sakulerib: SetDisposition 100
+run AddTopic "guar hide shipment"
+ask guar hide shipment
+expect journal MV_InnocentAshlanders == 45
+do Ash.Goodbye
+go outdoors by -27565 150432 722
+run Player->SetHealth 9000
+do Ash.Face tussurradad 120
+do Ash.Talk tussurradad
+wait speaker == tussurradad within 5
+run @tussurradad: SetDisposition 100
+run AddTopic "guar hide shipment"
+ask guar hide shipment
+expect journal MV_InnocentAshlanders == 46
+do Ash.Goodbye
+go outdoors by 94759 134825 872
+run Player->SetHealth 9000
+do Ash.Face zallit 120
+do Ash.Talk zallit
+wait speaker == zallit within 5
+run @zallit: SetDisposition 100
+run AddTopic "guar hide shipment"
+ask guar hide shipment
+expect journal MV_InnocentAshlanders == 47
+do Ash.Goodbye
+go outdoors by 109732 -3303 607
+run Player->SetHealth 9000
+do Ash.Face kummu 120
+do Ash.Talk kummu
+wait speaker == kummu within 5
+run @kummu: SetDisposition 100
+run AddTopic "guar hide shipment"
+ask guar hide shipment
+expect journal MV_InnocentAshlanders == 50
+
+# To the Ashlanders a stranger is an enemy: the two will not give the hides up
+case: road-guar-hides-taken-by-force
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by 95049 19921 752
+run Player->SetHealth 9000
+do Ash.Face marsus tullius 120
+do Ash.Talk marsus tullius
+wait speaker == marsus tullius within 5
+run AddTopic "thieving Ashlanders"
+ask thieving ashlanders
+choose 1
+do Ash.Goodbye
+go outdoors by 110763 -3875 608
+run Player->SetHealth 9000
+do Ash.Face tinti 120
+do Ash.Talk tinti
+wait speaker == tinti within 5
+run AddTopic "guar hide shipment"
+ask guar hide shipment
+expect journal MV_InnocentAshlanders == 75
+do Ash.Goodbye
+run Player->AddItem "ingred_guar_hide_marsus" 10
+go outdoors by 95049 19921 752
+run Player->SetHealth 9000
+do Ash.Face marsus tullius 120
+do Ash.Talk marsus tullius
+wait speaker == marsus tullius within 5
+run AddTopic "guar hide shipment"
+ask guar hide shipment
+expect journal MV_InnocentAshlanders == 105
+expect item ingred_guar_hide_marsus == 0
+
+# The hides left with those whose guar they were
+case: road-guar-hides-left-with-the-tribe
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal A2_1_MeetSulMatuul 45
+go outdoors by 95049 19921 752
+run Player->SetHealth 9000
+do Ash.Face marsus tullius 120
+do Ash.Talk marsus tullius
+wait speaker == marsus tullius within 5
+run AddTopic "thieving Ashlanders"
+ask thieving ashlanders
+choose 1
+do Ash.Goodbye
+go outdoors by 110777 -3982 608
+run Player->SetHealth 9000
+do Ash.Face hairan 120
+do Ash.Talk hairan
+wait speaker == hairan within 5
+run AddTopic "guar hide shipment"
+ask guar hide shipment
+choose 2
+expect journal MV_InnocentAshlanders == 80
+expect item herder's belt == 1
+do Ash.Goodbye
+go outdoors by 95049 19921 752
+run Player->SetHealth 9000
+do Ash.Face marsus tullius 120
+do Ash.Talk marsus tullius
+wait speaker == marsus tullius within 5
+run AddTopic "guar hide shipment"
+ask guar hide shipment
+expect journal MV_InnocentAshlanders == 110
+
+# The husband met first; he dies on the way
+case: road-drerel-met-first
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by -28461 59806 2331
+run Player->SetHealth 9000
+do Ash.Face drerel indaren 120
+do Ash.Talk drerel indaren
+wait speaker == drerel indaren within 5
+run AddTopic "wild nix hounds"
+ask wild nix hounds
+expect journal MV_MissingCompanion == 15
+choose 3
+expect journal MV_MissingCompanion == 35
+do Ash.Goodbye
+pause 1
+run Player->SetHealth 9000
+run @drerel indaren: SetHealth 0
+wait dead drerel indaren == 1 within 5
+wait journal MV_MissingCompanion == 70 within 5
+
+case: road-drerel-refused
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by -28461 59806 2331
+run Player->SetHealth 9000
+do Ash.Face drerel indaren 120
+do Ash.Talk drerel indaren
+wait speaker == drerel indaren within 5
+run AddTopic "wild nix hounds"
+ask wild nix hounds
+choose 4
+expect journal MV_MissingCompanion == 36
+
+# Din is told of a spell, and comes along for that
+case: road-din-and-the-spell
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by -92608 108964 2128
+run Player->SetHealth 9000
+do Ash.Face din 120
+do Ash.Talk din
+wait speaker == din within 5
+run AddTopic "catch some slaughterfish"
+ask catch some slaughterfish
+run AddTopic "muddled"
+ask muddled
+choose 2
+expect journal MV_MonsterDisease == 46
+run AddTopic "cast that spell"
+ask cast that spell
+choose 1
+expect journal MV_MonsterDisease == 47
+
+# Girith's hides without a fight; with one of the two dead; and the Ahemmusa asked first
+case: road-giriths-hides-without-blood
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by 83789 126877 914
+run Player->SetHealth 9000
+do Ash.Face athanden girith 120
+do Ash.Talk athanden girith
+wait speaker == athanden girith within 5
+run AddTopic "bastard Ashlanders"
+ask bastard ashlanders
+expect journal MV_OutcastAshlanders == 25
+run AddTopic "robbed me"
+ask robbed me
+choose 1
+expect journal MV_OutcastAshlanders == 30
+do Ash.Goodbye
+go outdoors by 94759 134825 872
+run Player->SetHealth 9000
+do Ash.Face zallit 120
+do Ash.Talk zallit
+wait speaker == zallit within 5
+run @zallit: SetDisposition 100
+run AddTopic "attack on a guar hide trader"
+ask attack on a guar hide trader
+expect journal MV_OutcastAshlanders == 60
+run Player->AddItem "ingred_guar_hide_girith" 10
+do Ash.Goodbye
+go outdoors by 83789 126877 914
+run Player->SetHealth 9000
+do Ash.Face athanden girith 120
+do Ash.Talk athanden girith
+wait speaker == athanden girith within 5
+run AddTopic "Girith's guar hides"
+ask girith's guar hides
+expect journal MV_OutcastAshlanders == 102
+do Ash.Goodbye
+go Tel Mora, Berwen: Trader
+do Ash.Talk berwen
+wait speaker == berwen within 5
+run AddTopic "Girith's guar hides"
+ask girith's guar hides
+expect journal MV_OutcastAshlanders == 110
+expect item ring of hornhand == 1
+
+case: road-giriths-hides-one-dead
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by 83789 126877 914
+run Player->SetHealth 9000
+do Ash.Face athanden girith 120
+do Ash.Talk athanden girith
+wait speaker == athanden girith within 5
+run AddTopic "robbed me"
+ask robbed me
+choose 1
+do Ash.Goodbye
+go outdoors by 97574 126251 193
+run Player->SetHealth 9000
+run @emul-ran: SetHealth 0
+wait dead emul-ran == 1 within 5
+run Player->AddItem "ingred_guar_hide_girith" 10
+go outdoors by 83789 126877 914
+run Player->SetHealth 9000
+do Ash.Face athanden girith 120
+do Ash.Talk athanden girith
+wait speaker == athanden girith within 5
+run AddTopic "Girith's guar hides"
+ask girith's guar hides
+expect journal MV_OutcastAshlanders == 105
+
+# The barbarian cured by a spell and not by a potion
+case: road-barbarian-cured-by-spell
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by -37749 53121 2297
+run Player->SetHealth 9000
+do Ash.Face hisin deep-raed 120
+do Ash.Talk hisin deep-raed
+wait speaker == hisin deep-raed within 5
+run AddTopic "enchantment"
+ask enchantment
+choose 2
+expect journal MV_ParalyzedBarbarian == 60
+do Ash.Goodbye
+do Ash.Face hisin deep-raed 120
+run @hisin deep-raed: RemoveSpell "witchwither"
+wait journal MV_ParalyzedBarbarian == 65 within 5
+wait speaker == hisin deep-raed within 5
+run AddTopic "spell to Cure Disease"
+ask spell to cure disease
+expect journal MV_ParalyzedBarbarian == 110
+expect item icecap_unique == 1
+
+# Three half days too slow for the pilgrim
+case: road-poor-pilgrim-loses-patience
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by -34765 100166 1671
+run Player->SetHealth 9000
+do Ash.Face fonus rathryon 120
+do Ash.Talk fonus rathryon
+wait speaker == fonus rathryon within 5
+run AddTopic "help a poor pilgrim"
+ask help a poor pilgrim
+choose 1
+do Ash.Goodbye
+run @fonus rathryon: set timer to 719
+wait journal MV_PoorPilgrim == 25 within 20
+do Ash.Goodbye
+run @fonus rathryon: set timer to 719
+wait journal MV_PoorPilgrim == 30 within 20
+do Ash.Goodbye
+run @fonus rathryon: set timer to 719
+wait journal MV_PoorPilgrim == 35 within 20
+do Ash.Goodbye
+run @fonus rathryon: set timer to 719
+wait journal MV_PoorPilgrim == 110 within 20
+
+# The axe kept from its owner
+case: road-widowmaker-kept
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by 109085 76086 823
+run Player->SetHealth 9000
+do Ash.Face botrir 120
+do Ash.Talk botrir
+wait speaker == botrir within 5
+run AddTopic "witch nearby"
+ask witch nearby
+choose 1
+do Ash.Goodbye
+go outdoors by 96671 83855 925
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @iveri llothri: SetHealth 0
+wait dead iveri llothri == 1 within 5
+run Player->AddItem "widowmaker_unique" 1
+do Ash.Face botrir 150
+wait speaker == botrir within 10
+run AddTopic "Widowmaker"
+ask widowmaker
+choose 2
+expect journal MV_RecoverWidowmaker == 60
+expect item widowmaker_unique == 1
+
+# Teris to the shop: he pays 200; and the death of his guar on the way (120, after which the script and the reward of 100 stay silent)
+case: road-man-and-guar-paid
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by 31620 -54961 773
+run Player->SetHealth 9000
+do Ash.Face teris raledran 120
+do Ash.Talk teris raledran
+wait speaker == teris raledran within 5
+run AddTopic "be of some use"
+ask be of some use
+choose 1
+do Ash.Goodbye
+go Vivec, Foreign Quarter Canalworks
+wait here teris raledran == 1 within 10
+place 64 600 -200
+wait journal MV_RichTrader == 90 within 60
+wait speaker == teris raledran within 5
+run AddTopic "compensation"
+ask compensation
+expect journal MV_RichTrader == 100
+expect gold == 200
+
+case: road-man-without-guar
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by 31620 -54961 773
+run Player->SetHealth 9000
+do Ash.Face teris raledran 120
+do Ash.Talk teris raledran
+wait speaker == teris raledran within 5
+run AddTopic "be of some use"
+ask be of some use
+choose 1
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @guar_rollie_unique: SetHealth 0
+wait journal MV_RichTrader == 120 within 5
+
+# The slave taken to the market, and what his own people think of it
+case: road-slave-sold-back
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by 97575 -1746 703
+run Player->SetHealth 9000
+do Ash.Face reeh_jah 120
+do Ash.Talk reeh_jah
+wait speaker == reeh_jah within 5
+run @reeh_jah: SetDisposition 100
+run AddTopic "must get home"
+ask must get home
+choose 2
+expect journal MV_RunawaySlave == 35
+do Ash.Goodbye
+go outdoors by 123964 48197 743
+run Player->SetHealth 9000
+do Ash.Face savile imayn 120
+do Ash.Talk savile imayn
+wait speaker == savile imayn within 5
+do Ash.Goodbye
+wait journal MV_RunawaySlave == 103 within 60
+do Ash.Face savile imayn 120
+do Ash.Talk savile imayn
+wait speaker == savile imayn within 5
+run AddTopic "Reeh-Jah"
+ask reeh-jah
+expect journal MV_RunawaySlave == 105
+expect gold == 150
+do Ash.Goodbye
+go Ebonheart, Argonian Mission
+do Ash.Talk im_kilaya
+wait speaker == im_kilaya within 5
+run AddTopic "Reeh-Jah"
+ask reeh-jah
+expect journal MV_RunawaySlave == 140
+
+# Tsiya: the pipe not taken along; nothing said of it
+case: road-skooma-pipe-forgotten
+cell: Balmora, Tsiya's House
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->AddItem "bk_notefromernil" 1
+do Ash.Talk tsiya
+wait speaker == tsiya within 5
+run AddTopic "Note From Ernil"
+ask note from ernil
+choose 1
+expect journal MV_SkoomaCorpse == 15
+
+case: road-skooma-pipe-denied
+cell: Balmora, Tsiya's House
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->AddItem "bk_notefromernil" 1
+run Player->AddItem "apparatus_a_spipe_tsiya" 1
+do Ash.Talk tsiya
+wait speaker == tsiya within 5
+run AddTopic "Note From Ernil"
+ask note from ernil
+choose 2
+expect journal MV_SkoomaCorpse == 30
+
+# Rabinna brought to the man who waits for her; and what he says when she is dead
+case: road-rabinna-handed-over
+cell: Hla Oad, Fatleg's Drop Off
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk relam arinith
+wait speaker == relam arinith within 5
+run AddTopic "doing some business"
+ask doing some business
+run AddTopic "deliver this slave"
+ask deliver this slave
+choose 1
+do Ash.Goodbye
+run @rabinna: SetDisposition 100
+do Ash.Face rabinna 120
+do Ash.Talk rabinna
+wait speaker == rabinna within 5
+run AddTopic "deliver the payment"
+ask deliver the payment
+expect journal MV_SlaveMule == 65
+run AddTopic "hope of escape"
+ask hope of escape
+choose 2
+expect journal MV_SlaveMule == 100
+do Ash.Goodbye
+go Balmora, Vorar Helas' House
+run Player->SetHealth 9000
+do Ash.Face vorar helas 200
+wait journal MV_SlaveMule == 102 within 60
+do Ash.Talk vorar helas
+wait speaker == vorar helas within 5
+run AddTopic "Relam Arinith"
+ask relam arinith
+expect journal MV_SlaveMule == 108
+expect gold == 400
+expect item ring of medusa's gaze == 1
+
+case: road-rabinna-dead-sugar-brought
+cell: Hla Oad, Fatleg's Drop Off
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk relam arinith
+wait speaker == relam arinith within 5
+run AddTopic "doing some business"
+ask doing some business
+run AddTopic "deliver this slave"
+ask deliver this slave
+choose 1
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @rabinna: SetHealth 0
+wait dead rabinna == 1 within 5
+wait journal MV_SlaveMule == 101 within 5
+go Balmora, Vorar Helas' House
+do Ash.Talk vorar helas
+wait speaker == vorar helas within 5
+run AddTopic "Relam Arinith"
+ask relam arinith
+expect journal MV_SlaveMule == 103
+do Ash.Goodbye
+run Player->AddItem "ingred_moon_sugar_01" 20
+do Ash.Talk vorar helas
+wait speaker == vorar helas within 5
+run AddTopic "Vorar's moon sugar"
+ask vorar's moon sugar
+expect journal MV_SlaveMule == 109
+expect gold == 200
+
+# Her buyer dead: she is thankful, and is brought to her people or goes alone
+case: road-rabinna-freed-of-helas
+cell: Hla Oad, Fatleg's Drop Off
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk relam arinith
+wait speaker == relam arinith within 5
+run AddTopic "doing some business"
+ask doing some business
+run AddTopic "deliver this slave"
+ask deliver this slave
+choose 1
+do Ash.Goodbye
+do Ash.Face rabinna 120
+pause 1
+go Balmora, Vorar Helas' House
+do Ash.Slay vorar helas
+wait here rabinna == 1 within 10
+do Ash.Face rabinna 120
+do Ash.Talk rabinna
+wait speaker == rabinna within 5
+expect journal MV_SlaveMule == 111
+run AddTopic "hope of escape"
+ask hope of escape
+choose 3
+expect journal MV_SlaveMule == 112
+
+case: road-rabinna-goes-alone
+cell: Hla Oad, Fatleg's Drop Off
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk relam arinith
+wait speaker == relam arinith within 5
+run AddTopic "doing some business"
+ask doing some business
+run AddTopic "deliver this slave"
+ask deliver this slave
+choose 1
+do Ash.Goodbye
+do Ash.Face rabinna 120
+pause 1
+go Balmora, Vorar Helas' House
+do Ash.Slay vorar helas
+wait here rabinna == 1 within 10
+do Ash.Face rabinna 120
+do Ash.Talk rabinna
+wait speaker == rabinna within 5
+run AddTopic "hope of escape"
+ask hope of escape
+choose 4
+expect journal MV_SlaveMule == 113
+
+# The scholar found first: the kagouti promised away, killed, and he comes along; his friend is dead
+case: road-edras-met-first
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by 24818 -31915 999
+run Player->SetHealth 9000
+do Ash.Face edras oril 120
+do Ash.Talk edras oril
+wait speaker == edras oril within 5
+expect journal MV_StrayedPilgrim == 15
+run AddTopic "my friend"
+ask my friend
+expect journal MV_StrayedPilgrim == 24
+choose 3
+expect journal MV_StrayedPilgrim == 25
+do Ash.Goodbye
+go outdoors by 19994 -31170 1299
+run Player->SetHealth 9000
+do Ash.Slay kagouti_mating
+pause 1
+wait deaths kagouti_mating >= 2 within 5
+go outdoors by 24818 -31915 999
+run Player->SetHealth 9000
+do Ash.Face edras oril 120
+do Ash.Talk edras oril
+wait speaker == edras oril within 5
+expect journal MV_StrayedPilgrim == 48
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @edras oril: SetHealth 0
+wait dead edras oril == 1 within 5
+go outdoors by 17079 -30964 806
+run Player->SetHealth 9000
+do Ash.Face thoronor 120
+do Ash.Talk thoronor
+wait speaker == thoronor within 5
+run AddTopic "my friend"
+ask my friend
+expect journal MV_StrayedPilgrim == 110
+
+case: road-edras-refused-then-hidden
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by 24818 -31915 999
+run Player->SetHealth 9000
+do Ash.Face edras oril 120
+do Ash.Talk edras oril
+wait speaker == edras oril within 5
+run AddTopic "my friend"
+ask my friend
+choose 4
+expect journal MV_StrayedPilgrim == 26
+do Ash.Goodbye
+do Ash.Face edras oril 120
+run @edras oril: AddSpell "invisibility"
+run @edras oril: Cast "invisibility" "edras oril"
+wait journal MV_StrayedPilgrim == 27 within 10
+wait speaker == edras oril within 5
+choose 2
+expect journal MV_StrayedPilgrim == 29
+
+case: road-edras-will-not-budge
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by 17079 -30964 806
+run Player->SetHealth 9000
+do Ash.Face thoronor 120
+do Ash.Talk thoronor
+wait speaker == thoronor within 5
+run AddTopic "my friend"
+ask my friend
+choose 1
+do Ash.Goodbye
+go outdoors by 24818 -31915 999
+run Player->SetHealth 9000
+do Ash.Face edras oril 120
+do Ash.Talk edras oril
+wait speaker == edras oril within 5
+expect journal MV_StrayedPilgrim == 30
+run AddTopic "my friend"
+ask my friend
+expect journal MV_StrayedPilgrim == 40
+choose 3
+do Ash.Goodbye
+do Ash.Face edras oril 120
+run @edras oril: AddSpell "invisibility"
+run @edras oril: Cast "invisibility" "edras oril"
+wait journal MV_StrayedPilgrim == 45 within 10
+
+case: road-edras-told-his-friend-is-dead
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by 17079 -30964 806
+run Player->SetHealth 9000
+do Ash.Face thoronor 120
+do Ash.Talk thoronor
+wait speaker == thoronor within 5
+run AddTopic "my friend"
+ask my friend
+choose 1
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @thoronor: SetHealth 0
+wait dead thoronor == 1 within 5
+go outdoors by 24818 -31915 999
+run Player->SetHealth 9000
+do Ash.Face edras oril 120
+do Ash.Talk edras oril
+wait speaker == edras oril within 5
+run AddTopic "my friend"
+ask my friend
+expect journal MV_StrayedPilgrim == 115
+
+# Among thieves there is another oath
+case: road-weapons-between-thieves
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Thieves Guild"
+go outdoors by -55935 77464 1316
+run Player->SetHealth 9000
+do Ash.Face lucan ostorius 120
+do Ash.Talk lucan ostorius
+wait speaker == lucan ostorius within 5
+run AddTopic "brother in need"
+ask brother in need
+expect journal MV_ThiefTrader == 15
+choose 1
+expect journal MV_ThiefTrader == 25
+expect item silver flameblade == 1
+run Player->AddItem "silver staff" 1
+do Ash.Goodbye
+go Ald-ruhn, The Rat In The Pot
+do Ash.Talk yak gro-skandar
+wait speaker == yak gro-skandar within 5
+run AddTopic "Lucan's shipment"
+ask lucan's shipment
+expect item silver flameblade == 0
+expect journal MV_ThiefTrader >= 100
+
+case: road-weapons-refused-by-a-thief
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Thieves Guild"
+go outdoors by -55935 77464 1316
+run Player->SetHealth 9000
+do Ash.Face lucan ostorius 120
+do Ash.Talk lucan ostorius
+wait speaker == lucan ostorius within 5
+run AddTopic "brother in need"
+ask brother in need
+choose 2
+expect journal MV_ThiefTrader == 35
+
+# The bounty on Pemenie: heard in Gnaar Mok, and denied by her three times
+case: road-pemenies-bounty
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by -32489 31912 1380
+run Player->SetHealth 9000
+do Ash.Face pemenie 120
+do Ash.Talk pemenie
+wait speaker == pemenie within 5
+run AddTopic "making a deal"
+ask making a deal
+choose 2
+do Ash.Goodbye
+go outdoors by -62280 28184 862
+run Player->SetHealth 9000
+do Ash.Face andilo thelas 120
+do Ash.Talk andilo thelas
+wait speaker == andilo thelas within 5
+run AddTopic "bounty"
+ask bounty
+expect journal MV_TraderAbandoned == 40
+do Ash.Goodbye
+go outdoors by -32489 31912 1380
+run Player->SetHealth 9000
+do Ash.Face pemenie 120
+do Ash.Talk pemenie
+wait speaker == pemenie within 5
+run @pemenie: SetDisposition 100
+run AddTopic "bounty"
+ask bounty
+expect journal MV_TraderAbandoned == 50
+run AddTopic "bounty"
+ask bounty
+expect journal MV_TraderAbandoned == 60
+run AddTopic "bounty"
+ask bounty
+expect journal MV_TraderAbandoned == 70
+
+# The shirts, delivered whole
+case: road-rashas-shirts-all
+cell: Ald-ruhn, Bivale Teneran: Clothier
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal MV_TraderLate 30
+run Player->AddItem "exquisite_shirt_01_rasha" 5
+do Ash.Talk bivale teneran
+wait speaker == bivale teneran within 5
+run AddTopic "Rasha's shirts"
+ask rasha's shirts
+expect journal MV_TraderLate == 100
+expect item belt of iron will == 1
+
+# The partner in Molag Mar met first; and told that he is dead
+case: road-vanjirra-met-first
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by 106968 -61928 780
+run Player->SetHealth 9000
+do Ash.Face vanjirra 120
+do Ash.Talk vanjirra
+wait speaker == vanjirra within 5
+run AddTopic "business partner"
+ask business partner
+expect journal MV_TraderMissed == 15
+do Ash.Goodbye
+go outdoors by 48934 -62166 988
+run Player->SetHealth 9000
+do Ash.Face paur maston 120
+do Ash.Talk paur maston
+wait speaker == paur maston within 5
+run AddTopic "dangerous trip"
+ask dangerous trip
+choose 1
+do Ash.Goodbye
+pause 1
+run Player->SetHealth 9000
+run @paur maston: SetHealth 0
+wait dead paur maston == 1 within 5
+wait journal MV_TraderMissed == 90 within 5
+go outdoors by 106968 -61928 780
+run Player->SetHealth 9000
+do Ash.Face vanjirra 120
+do Ash.Talk vanjirra
+wait speaker == vanjirra within 5
+run AddTopic "business partner"
+ask business partner
+expect journal MV_TraderMissed == 130
+expect gold == 50
+
+# To a woman Maurrie sends another suitor
+case: road-beauty-and-bandit-for-a-woman
+cell: Big Head's Shack
+do Ash.Chargen race
+do Ash.Pad X
+do Ash.ChargenOk
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by -10021 -42022 356
+run Player->SetHealth 9000
+do Ash.Face maurrie aurmine 120
+do Ash.Talk maurrie aurmine
+wait speaker == maurrie aurmine within 5
+run AddTopic "bandit nearby"
+ask bandit nearby
+run AddTopic "Maurrie's jewels"
+ask maurrie's jewels
+choose 1
+do Ash.Goodbye
+go Pelagiad, Halfway Tavern
+do Ash.Talk nelos onmar
+wait speaker == nelos onmar within 5
+run AddTopic "Maurrie's glove"
+ask maurrie's glove
+do Ash.Goodbye
+go outdoors by -10021 -42022 356
+run Player->SetHealth 9000
+do Ash.Face maurrie aurmine 120
+do Ash.Talk maurrie aurmine
+wait speaker == maurrie aurmine within 5
+run AddTopic "note from Nelos"
+ask note from nelos
+expect journal MV_VictimRomance == 100
+do Ash.Goodbye
+go Tel Branora, Sethan's Tradehouse
+do Ash.Talk barnand erelie
+wait speaker == barnand erelie within 5
+run AddTopic "Maurrie Aurmine"
+ask maurrie aurmine
+expect journal MV_VictimRomance == 110
+expect item p_restore_health_e == 3
+
+# The road to Kummu ends early
+case: road-pilgrim-to-kummu-dies
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by -23718 -46722 376
+run Player->SetHealth 9000
+do Ash.Face nevrasa dralor 120
+do Ash.Talk nevrasa dralor
+wait speaker == nevrasa dralor within 5
+run @nevrasa dralor: SetDisposition 100
+run AddTopic "holy place"
+ask holy place
+choose 1
+expect journal MV_WanderingPilgrim == 30
+do Ash.Goodbye
+pause 1
+run Player->SetHealth 9000
+run @nevrasa dralor: SetHealth 0
+wait dead nevrasa dralor == 1 within 5
+wait journal MV_WanderingPilgrim == 110 within 5
+
+# The highwayman and a lady
+case: road-nels-llendo-and-a-lady
+cell: Big Head's Shack
+do Ash.Chargen race
+do Ash.Pad X
+do Ash.ChargenOk
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by 6582 -68829 536
+run Player->SetHealth 9000
+do Ash.Face nels llendo 120
+do Ash.Talk nels llendo
+wait speaker == nels llendo within 5
+run AddTopic "kiss"
+ask kiss
+choose 1
+expect journal MV_3_Charming == 120
+
+case: road-nels-llendo-gets-no-kiss
+cell: Big Head's Shack
+do Ash.Chargen race
+do Ash.Pad X
+do Ash.ChargenOk
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by 6582 -68829 536
+run Player->SetHealth 9000
+do Ash.Face nels llendo 120
+do Ash.Talk nels llendo
+wait speaker == nels llendo within 5
+run AddTopic "kiss"
+ask kiss
+choose 2
+expect journal MV_3_Charming == 130
+
+# The lady at the pond
+case: road-synettes-ring-asked
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by -96224 113623 618
+run Player->SetHealth 9000
+do Ash.Face synette jeline 120
+do Ash.Talk synette jeline
+wait speaker == synette jeline within 5
+run AddTopic "lady in distress"
+ask lady in distress
+expect journal MV_LostRing == 10

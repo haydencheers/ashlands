@@ -1,0 +1,835 @@
+# The other ways the errands of the guilds, the Temple and the Legion can go: somebody dead who was needed, a refusal, a lie, a thing
+# kept. guild-*.src have the usual ones. Expected entries are the dialogue results and scripts in Morrowind.esm
+# (`perl tools/untested-journal.pl show "^(fg|mg|tg|tt|il)_"`). Whom the player is not sent to kill is ended by one command.
+
+# 1. The Fighters Guild
+case: fighters-other-eydis
+cell: Alof's Farmhouse
+GUILD Fighters Guild|0
+K alof the easterner
+go Balmora, Drarayne Thelas' House
+K drarayne thelas
+V Balmora, Guild of Fighters | eydis fire-eye | like
+A Orcs at a Daedric ruin
+J FG_AlofsFarm 15
+A cave rat
+J FG_RatHunt 110
+
+case: fighters-other-sjoring
+cell: Vivec, Hlaalu Plaza
+GUILD Fighters Guild|5
+GUILD Thieves Guild|9
+K nar gro-shagramph
+V Vivec, Guild of Fighters | lorbumol gro-aglakh | like
+A Juicedaw Feather Ring
+J FG_DebtOrc 200
+V Vivec, Guild of Fighters | sjoring hard-heart | like
+A master thief
+choose 1
+J FG_BigBosses 110
+wait fighting sjoring hard-heart == 1 within 5
+
+case: fighters-other-corprus-stalker
+cell: Tel Mora, Berwen: Trader
+R Player->SetHealth 9000
+T berwen
+A Corprus Stalker
+choose 1
+J FG_CorprusStalker 1
+K corprus_stalker_fgcs
+F berwen 120
+T berwen
+A Corprus Stalker
+J FG_CorprusStalker 89
+
+case: fighters-other-percius
+cell: Elith-Pal Mine
+GUILD Fighters Guild|5
+K dangor
+go Suran, Oran Manor
+K avon oran
+V Ald-ruhn, Guild of Fighters | persius mercius | like
+A Elith-Pal Mine
+J FG_ElithPalSupply 200
+A bandits in Suran
+J FG_SuranBandits 110
+A Adraria Vandacia
+J FG_SilenceTaxGirl 50
+R Journal FG_DeseleDebt 10
+A debt money
+J FG_DeseleDebt 30
+R Journal FG_KhajiitBounty 10
+A Dro'Sakhar
+J FG_KhajiitBounty 60
+
+case: fighters-other-dissapla-healer-dead
+cell: Sadrith Mora, Wolverine Hall: Fighter's Guild
+GUILD Fighters Guild|3
+R Journal FG_DissaplaMine 10
+go Dissapla Mine
+R Player->SetHealth 9000
+F novor drethan 120
+T novor drethan
+A Dissapla Mine
+J FG_DissaplaMine 30
+B
+K teres arothan
+F novor drethan 120
+T novor drethan
+A Dissapla Mine
+J FG_DissaplaMine 55
+V Sadrith Mora, Wolverine Hall: Fighter's Guild | hrundi | like
+A Dissapla Mine
+J FG_DissaplaMine 110
+
+# Who is not in the guild is asked whether he will help
+case: fighters-other-dissapla-for-a-stranger
+cell: Dissapla Mine
+R Player->SetHealth 9000
+F novor drethan 120
+T novor drethan
+A Dissapla Mine
+choose 1
+J FG_DissaplaMine 40
+
+case: fighters-other-hrundis-people-dead
+cell: Dunirai Caverns
+GUILD Fighters Guild|4
+K nelacar
+V Sadrith Mora, Wolverine Hall: Fighter's Guild | hrundi | like
+R Journal FG_TenimBounty 100
+A Dunirai Caverns
+J FG_DuniraiSupply 110
+A Nchurdamz
+J FG_Nchurdamz 10
+B
+go outdoors by 143450 -45082 2663
+R Player->SetHealth 9000
+wait here larienna macrina == 1 within 5
+F larienna macrina 120
+T larienna macrina
+D larienna macrina
+A explore together
+choose 4
+J FG_Nchurdamz 11
+K larienna macrina
+V Sadrith Mora, Wolverine Hall: Fighter's Guild | hrundi | like
+A Nchurdamz
+J FG_Nchurdamz 110
+A Sondaale of Shimmerene
+J FG_Telasero 10
+go Telasero, Lower Level
+R Player->SetHealth 9000
+K sondaale of shimmerene
+V Sadrith Mora, Wolverine Hall: Fighter's Guild | hrundi | like
+A Sondaale of Shimmerene
+J FG_Telasero 110
+
+# She is thankful once she is out (70 is given at the way out: fighters' own case)
+case: fighters-other-sondaale-thanks
+cell: Telasero, Lower Level
+R Player->SetHealth 9000
+R @sondaale of shimmerene: Enable
+R Journal FG_Telasero 70
+F sondaale of shimmerene 120
+T sondaale of shimmerene
+J FG_Telasero 75
+
+case: fighters-other-asking-the-way
+cell: Maar Gan, Andus Tradehouse
+DRESS
+T bugdurash gra-gashel
+A Sargon
+J FG_BeneranBounty 50
+Y 94759 134725 872 | zallit | like
+A Rels Tenim
+J FG_TenimBounty 60
+
+case: fighters-other-tongue-toad-leaves
+cell: Ald-ruhn, The Rat In The Pot
+DRESS
+T tongue_toad
+A kill me
+choose 4
+choose 3
+J FG_TongueToad 70
+
+case: fighters-other-vas-ulyne-thanks
+cell: Vas, Tower
+GUILD Fighters Guild|3
+R Player->SetHealth 9000
+R Journal FG_Vas 10
+K daris adram
+go outdoors by 7718 186604 590
+R @ulyne henim: Enable
+wait here ulyne henim == 1 within 5
+D ulyne henim
+F ulyne henim 120
+T ulyne henim
+J FG_Vas 85
+
+case: fighters-other-vas-ulyne-dead
+cell: Big Head's Shack
+GUILD Fighters Guild|3
+R Player->SetHealth 9000
+R Journal FG_Vas 10
+go outdoors by 7718 186604 590
+R @ulyne henim: Enable
+wait here ulyne henim == 1 within 5
+K ulyne henim
+V Ald-ruhn, Guild of Fighters | persius mercius | like
+A Vas
+J FG_Vas 105
+
+# 2. The Mages Guild: dues and staff (what a rank asks for is given by command)
+case: mages-other-dues-and-staff
+cell: Ald-ruhn, Guild of Mages
+GUILD Mages Guild|3
+R Player->SetIntelligence 100
+R Player->SetWillpower 100
+R Player->SetAlteration 100
+R Player->SetMysticism 100
+R Player->SetDestruction 100
+R Player->SetEnchant 100
+R Player->SetAlchemy 100
+R Player->SetIllusion 100
+R ModPCFacRep 200 "Mages Guild"
+T edwinna elbert
+D edwinna elbert
+A Advancement
+J MG_Advancement 10
+expect rank Mages Guild == 3
+B
+I gold_001 5200
+T edwinna elbert
+A Advancement
+choose 1
+J MG_Advancement 20
+expect rank Mages Guild == 4
+expect gold == 5000
+B
+R PCRaiseRank "Mages Guild"
+R PCRaiseRank "Mages Guild"
+T edwinna elbert
+A Advancement
+J MG_Advancement 50
+A Wizard's Staff
+choose 1
+J MG_Advancement 60
+expect gold == 0
+expect item ebony wizard's staff == 1
+A Advancement
+expect rank Mages Guild == 7
+
+case: mages-other-own-staff
+cell: Ald-ruhn, Guild of Mages
+GUILD Mages Guild|6
+R Journal MG_Advancement 50
+I ebony wizard's staff
+T edwinna elbert
+D edwinna elbert
+A Wizard's Staff
+J MG_Advancement 70
+
+case: mages-other-huleens-scamp
+cell: Maar Gan, Huleen's Hut
+GUILD Mages Guild|3
+R Player->SetHealth 9000
+R Journal MG_StealBook 100
+R Journal MG_Apprentice 10
+K scamp_mg_apprentice
+V Ald-ruhn, Guild of Mages | edwinna elbert | like
+A Huleen's hut
+J MG_Apprentice 20
+
+case: mages-other-apprentice-killed
+cell: Maar Gan, Huleen's Hut
+GUILD Mages Guild|3
+R Player->SetHealth 9000
+R Journal MG_Apprentice 10
+K listien bierles
+V Ald-ruhn, Guild of Mages | edwinna elbert | like
+A Huleen's hut
+choose 3
+J MG_Apprentice 200
+expect speaker == edwinna elbert
+B
+T edwinna elbert
+A duties
+J MG_Apprentice 200
+
+case: mages-other-guildmaster
+cell: Ald-ruhn, Guild of Mages
+GUILD Mages Guild|8
+R Journal MG_Bethamez 100
+T edwinna elbert
+D edwinna elbert
+A duties
+J MG_Guildmaster 10
+R Journal A1_2_AntabolisInformant 10
+V Balmora, Guild of Fighters | hasphat antabolis | like
+A Nchuleftingth
+J MG_Excavation 1
+expect item bk_a1_2_introtocadiusus == 1
+
+case: mages-other-ranis
+cell: Punabi
+GUILD Mages Guild|3
+R Player->SetHealth 9000
+F manwe 120
+T manwe
+R @manwe: SetDisposition 30
+A Guild Dues
+J MG_PayDues 40
+R Journal MG_StopCompetition 10
+V Balmora, South Wall Cornerclub | onlyhestandsthere | like
+A unsanctioned training
+choose 1
+J MG_StopCompetition 70
+V Balmora, Guild of Mages | ranis athrys | like
+A unsanctioned training
+choose 1
+J MG_StopCompetition 110
+
+case: mages-other-sharns-book
+cell: Balmora, Guild of Mages
+I bk_sharnslegionsofthedead
+T sharn gra-muzgob
+D sharn gra-muzgob
+A necromancers
+choose 2
+J MG_Sharn_Necro 10
+
+case: mages-other-spy-slandered
+cell: Vivec, Guild of Mages
+GUILD Mages Guild|5
+R Journal MG_SpyCatch 80
+T trebonius artorius
+D trebonius artorius
+A Telvanni spy
+choose 2
+J MG_SpyCatch 110
+B
+go Balmora, Guild of Mages
+expect here ranis athrys == 0
+
+case: mages-other-wise-women-refuse
+cell: Urshilaku Camp, Wise Woman's Yurt
+GUILD Mages Guild|3
+do Ash.StartScript RaceCheck
+R Journal MG_WiseWoman 10
+T nibani maesa
+D nibani maesa
+A arrange a meeting
+J MG_WiseWoman 25
+V Erabenimsun Camp, Wise Woman's Yurt | manirai | like
+A arrange a meeting
+J MG_WiseWoman 26
+V Zainab Camp, Wise Woman's Yurt | sonummu zabamat | like
+A arrange a meeting
+J MG_WiseWoman 27
+V Zainab Camp, Ashkhan's Yurt | kaushad | like
+A arrange a meeting
+J MG_WiseWoman 28
+
+case: mages-other-minabibis-ring
+cell: Favel Ancestral Tomb
+GUILD Mages Guild|3
+R Player->SetHealth 9000
+R Journal MG_WiseWoman 100
+F minabibi assardarainat 120
+T minabibi assardarainat
+A arrange a meeting
+J MG_WiseWoman 110
+expect item ancestor's ring == 1
+
+# 3. The Thieves Guild
+case: thieves-other-habasi
+cell: Balmora, South Wall Cornerclub
+GUILD Thieves Guild|3
+R Journal TG_BalmoraDefenses 5
+T habasi
+D habasi
+A South Wall
+J TG_BalmoraDefenses 10
+V Balmora, Dorisa Darvel: Bookseller | dorisa darvel | like
+A Altmer
+J TG_BalmoraDefenses 20
+go Balmora, Hecerinde's House
+T hecerinde
+A South Wall
+J TG_BalmoraDefenses 50
+K hecerinde
+go Pelagiad, Fort Pelagiad
+K shadbak gra-burbug
+V Balmora, South Wall Cornerclub | habasi | like
+A South Wall
+J TG_BalmoraDefenses 110
+A New-Shoes Bragor
+J TG_BrotherBragor 110
+R Journal TG_OverduePayments 30
+A Dwemer artifacts
+J TG_OverduePayments 50
+
+case: thieves-other-nerano-key
+cell: Balmora, Council Club
+GUILD Thieves Guild|1
+R Journal TG_ManorKey 10
+T sovor trandel
+D sovor trandel
+A Nerano Manor
+J TG_ManorKey 30
+B
+R Journal TG_ManorKey 50
+I key_neranomanor
+V Balmora, Nerano Manor | ondres nerano | like
+A Sovor Trandel
+choose 3
+choose 1
+J TG_ManorKey 70
+expect gold == 10
+expect item key_neranomanor == 0
+B
+go Balmora, Council Club
+expect here sovor trandel == 0
+
+case: thieves-other-bragors-shoes
+cell: Pelagiad, South Wall
+GUILD Thieves Guild|2
+R Journal TG_BrotherBragor 50
+T new_shoes bragor
+A New-Shoes Bragor
+choose 1
+J TG_BrotherBragor 70
+expect item exquisite_shoes_01 == 1
+
+case: thieves-other-bitter-cup-drunk
+cell: Ald Redaynia, Tower
+GUILD Thieves Guild|5
+R Player->SetHealth 9000
+R Journal TG_BitterBribe 10
+place 4256 4000 14873
+do Ash.Use artifact_bittercup_01
+answer 0
+wait journal TG_BitterBribe == 30 within 5
+expect item artifact_bittercup_01 == 0
+V Vivec, Simine Fralinie: Bookseller | stacey | like
+A Bitter Cup
+choose 2
+J TG_BitterBribe 110
+
+case: thieves-other-bitter-cup-unasked
+cell: Ald Redaynia, Tower
+R Player->SetHealth 9000
+place 4256 4000 14873
+do Ash.Use artifact_bittercup_01
+answer 0
+wait journal TG_BitterBribe == 25 within 5
+
+case: thieves-other-staceys-people-dead
+cell: Balmora, Guild of Fighters
+GUILD Thieves Guild|6
+K eydis fire-eye
+go Ald-ruhn, Guild of Fighters
+K persius mercius
+go Sadrith Mora, Wolverine Hall: Fighter's Guild
+K hrundi
+V Vivec, Simine Fralinie: Bookseller | stacey | like
+A Bitter Cup
+J TG_BitterBribe 120
+A help us fight
+J TG_EnemyParley 110
+A join our cause
+J TG_Hostage 110
+
+case: thieves-other-nads-tharen
+cell: Vivec, Elven Nations Cornerclub
+GUILD Thieves Guild|4
+T arvama rathri
+A Nads Tharen
+J TG_BrotherThief 50
+K arvama rathri
+I key_tgbt
+V Vivec, Simine Fralinie: Bookseller | stacey | like
+A Nads Tharen
+choose 1
+J TG_BrotherThief 110
+expect gold == 1000
+
+case: thieves-other-nads-tharen-asked
+cell: Vivec, Elven Nations Cornerclub
+DRESS
+R Journal TG_BrotherThief 10
+T sovali uvayn
+A Nads Tharen
+J TG_BrotherThief 20
+B
+T gadela andus
+D gadela andus
+A Nads Tharen
+J TG_BrotherThief 25
+
+case: thieves-other-helende-and-aengoth
+cell: Sadrith Mora, Wolverine Hall: Mage's Guild
+GUILD Thieves Guild|6
+K tusamircil
+K arielle phiencel
+V Sadrith Mora, Dirty Muriel's Cornerclub | big helende | like
+R Journal TG_CookbookAlchemy 10
+A potion recipe
+J TG_CookbookAlchemy 110
+A hire a wizard
+J TG_SadrithMoraDefenses 110
+A Felen Maryon's staff
+J TG_EbonyStaff 10
+choose 1
+J TG_EbonyStaff 20
+B
+I ebony staff caper
+T big helende
+A Felen Maryon's staff
+choose 6
+J TG_EbonyStaff 100
+expect gold == 250
+expect item ebony staff caper == 0
+I dart_uniq_judgement 4
+V Ald-ruhn, The Rat In The Pot | aengoth | like
+A Darts of Judgement
+choose 2
+J TG_DartsJudgement 105
+expect item dart_uniq_judgement == 4
+
+case: thieves-other-staff-kept
+cell: Sadrith Mora, Dirty Muriel's Cornerclub
+GUILD Thieves Guild|6
+R Journal TG_EbonyStaff 20
+I ebony staff caper
+T big helende
+D big helende
+A Felen Maryon's staff
+choose 5
+J TG_EbonyStaff 105
+expect item ebony staff caper == 1
+
+case: thieves-other-staff-refused
+cell: Sadrith Mora, Dirty Muriel's Cornerclub
+GUILD Thieves Guild|6
+T big helende
+D big helende
+A Felen Maryon's staff
+choose 2
+J TG_EbonyStaff 110
+
+case: thieves-other-dinara-gives-the-book
+cell: Ald-ruhn, Llethri Manor Entrance
+GUILD Thieves Guild|2
+DRESS
+R Journal TG_RedoranCookbook 10
+T dinara othrelas
+D dinara othrelas
+A Redoran Cooking Secrets
+J TG_RedoranCookbook 30
+expect item bk_redorancookingsecrets == 1
+
+# The Bal Molagmer: the things given back to the wrong hands, without a name, and with the gloves on
+case: thieves-other-molagmer-wrong-hands
+cell: Ald-ruhn, Venim Manor Private Quarters
+GUILD Thieves Guild|5
+DRESS
+I exquisite_amulet_hlervu1
+T bolvyn venim
+A Hlervu Locket
+choose 1
+J TG_SS_Generosity1 30
+expect item exquisite_amulet_hlervu1 == 0
+I bk_indreledeed
+V Omani Manor | velanda omani
+A forged land deed
+choose 1
+J TG_SS_Generosity2 30
+I bk_ynglingledger
+V Vivec, St. Olms Yngling Manor | yngling half-troll
+A corruption
+choose 2
+J TG_SS_Yngling 50
+V Vivec, Simine Fralinie: Bookseller | stacey | like
+A corruption
+J TG_SS_Yngling 110
+
+case: thieves-other-molagmer-gifts
+cell: Ald-ruhn, Guild of Mages
+GUILD Thieves Guild|5
+DRESS
+R Journal TG_SS_ChurchPolice 10
+I bk_briefhistoryempire1
+I bk_briefhistoryempire2
+I bk_briefhistoryempire3
+I bk_briefhistoryempire4
+T vala catraso
+A history books
+choose 2
+J TG_SS_Plutocrats 30
+I exquisite_amulet_hlervu1
+I common_glove_l_balmolagmer
+I common_glove_r_balmolagmer
+Y -7301 53067 2379 | braynas hlervu | like
+A Hlervu Locket
+choose 3
+choose 1
+J TG_SS_Generosity1 50
+I misc_dwrv_goblet10_tgcp
+Y 32874 -99485 1091 | danso indules | like
+A Dwemer goblet
+choose 3
+choose 1
+J TG_SS_ChurchPolice 60
+
+case: thieves-other-molagmer-gloves-on
+cell: Vivec, St. Delyn Canal South-One
+GUILD Thieves Guild|5
+DRESS
+R Journal TG_SS_ChurchPolice 10
+R Journal TG_SS_GreedySlaver 10
+R Journal TG_SS_Generosity2 10
+I common_glove_l_balmolagmer
+I common_glove_r_balmolagmer
+do Ash.UseItem common_glove_l_balmolagmer
+do Ash.UseItem common_glove_r_balmolagmer
+pause 1
+I exquisite_ring_brallion
+T ilmeni dren
+D ilmeni dren
+A Brallion's Ring
+choose 3
+choose 2
+J TG_SS_GreedySlaver 55
+I misc_dwrv_goblet10_tgcp
+Y 32874 -99485 1091 | danso indules | like
+A Dwemer goblet
+choose 3
+choose 2
+J TG_SS_ChurchPolice 55
+I bk_indreledeed
+Y -12181 -71530 98 | indrele rathryon | like
+A forged land deed
+choose 3
+choose 2
+J TG_SS_Generosity2 55
+
+case: thieves-other-molagmer-people-dead
+cell: Vivec, St. Delyn Canal South-One
+GUILD Thieves Guild|5
+K ilmeni dren
+go outdoors by -7301 53167 2379
+K braynas hlervu
+# he speaks of these things only to who wears the gloves
+I common_glove_l_balmolagmer
+I common_glove_r_balmolagmer
+do Ash.UseItem common_glove_l_balmolagmer
+do Ash.UseItem common_glove_r_balmolagmer
+V Vivec, Simine Fralinie: Bookseller | stacey | like
+R Journal TG_SS_Generosity1 10
+A Hlervu Locket
+J TG_SS_Generosity1 110
+R Journal TG_SS_GreedySlaver 10
+A Brallion's Ring
+J TG_SS_GreedySlaver 110
+
+case: thieves-other-brallion-dead
+cell: Big Head's Shack
+GUILD Thieves Guild|5
+go outdoors by 145986 39078 915
+K brallion
+V Vivec, Simine Fralinie: Bookseller | stacey | like
+A Brallion's Ring
+J TG_SS_GreedySlaver 120
+
+# 4. The Temple
+case: temple-other-healed-dead
+cell: Maelkashishi, Shrine
+GUILD Temple|3
+R Player->SetHealth 9000
+R Journal TT_Compassion 10
+K bulfim_gra_shugarz
+V Ald-ruhn, Temple | tuls valen | like
+A compassion
+J TT_Compassion 200
+go outdoors by 109901 122030 82
+R Journal TT_CuringTouch 10
+K lette
+V Molag Mar, Temple | tharer rotheloth | like
+A Lette
+J TT_CuringTouch 200
+
+case: temple-other-tanusea
+cell: Vivec, Arena Pit
+GUILD Temple|3
+R Player->SetHealth 9000
+R Journal TT_DiseaseCarrier 10
+T tanusea veloth
+A leave Vivec City
+choose 1
+J TT_DiseaseCarrier 30
+B
+R @tanusea veloth: SetHealth 0
+wait journal TT_DiseaseCarrier == 40 within 5
+V Vivec, High Fane | endryn llethan | like
+A leave Vivec City
+J TT_DiseaseCarrier 110
+
+case: temple-other-elvil-dead
+cell: Big Head's Shack
+GUILD Temple|3
+R Journal TT_FalseIncarnate 10
+go outdoors by 53888 -50588 192
+R Player->SetHealth 9000
+R @elvil vidron: SetHealth 0
+wait journal TT_FalseIncarnate == 60 within 5
+
+case: temple-other-relics-for-the-patriarch
+cell: Ghostgate, Temple
+GUILD Temple|9
+R Journal TT_FelmsCleaver 100
+R Journal TT_HairShirt 100
+R Journal TT_LlothisCrosier 100
+R Journal TT_RilmsShoes 100
+T uvoo llaren
+D uvoo llaren
+A Cleaver of St. Felms
+J TT_FelmsCleaver 110
+A Lost Kogoruhn
+J TT_HairShirt 110
+A Crosier of St. Llothis
+J TT_LlothisCrosier 110
+expect item cleaverstfelms == 1
+V Vivec, High Fane | endryn llethan | like
+A Shoes of St. Rilms
+J TT_RilmsShoes 110
+
+case: temple-other-monks-dead
+cell: Big Head's Shack
+GUILD Temple|4
+go outdoors by 21774 35126 1958
+K assantushansar
+go outdoors by 39815 154564 929
+K sendus sathis
+V Ghostgate, Temple | uvoo llaren | like
+A Assantus Hansar
+J TT_MinistryHeathen 200
+A food and drink
+J TT_SupplyMonk 200
+R Journal TT_SevenGraces 100
+R Journal TT_Hassour 100
+V Ald-ruhn, Temple | tuls valen | like
+A duties
+J TT_MaarGan 110
+
+case: temple-other-pilgrims-path-is-read
+cell: Ald-ruhn, Galsa Gindu's House
+do Ash.Use bk_pilgrimspath
+wait journal TT_PilgrimsPath == 100 within 5
+
+# 5. The Imperial Legion
+case: legion-other-courtesy-lost
+cell: Ghostgate, Tower of Dusk Lower Level
+GUILD Imperial Legion|4
+I imperial_chain_cuirass
+do Ash.UseItem imperial_chain_cuirass
+R Journal IL_Courtesy 10
+T salyn sarethi
+D salyn sarethi
+A riddle
+choose 8
+choose 10
+J IL_Courtesy 70
+V Ebonheart, Hawkmoth Legion Garrison | frald the white | like
+A courtesy
+J IL_Courtesy 110
+
+case: legion-other-entius-killed
+cell: Vivec, Arena Storage
+GUILD Imperial Legion|4
+I imperial_chain_cuirass
+do Ash.UseItem imperial_chain_cuirass
+R Journal IL_ProtectEntius 70
+K saprius entius
+V Ebonheart, Hawkmoth Legion Garrison | frald the white | like
+A Saprius Entius
+J IL_ProtectEntius 200
+
+
+case: legion-other-radds-people-dead
+cell: Abernanit
+GUILD Imperial Legion|4
+I imperial_chain_cuirass
+do Ash.UseItem imperial_chain_cuirass
+R Journal IL_ScrapMetal 100
+K dandsa
+go Shashurari Camp, Zennammu's Yurt
+K jocien ancois
+V Moonmoth Legion Fort, Interior | radd hard-heart | like
+A Dandsa
+J IL_Damsel 200
+A Jocien Ancois
+J IL_RescueHermit 200
+
+case: legion-other-darius-people-dead
+cell: Gnisis, Lower Eggmine
+GUILD Imperial Legion|4
+I imperial_chain_cuirass
+do Ash.UseItem imperial_chain_cuirass
+R Journal IL_GnisisBlight 10
+K kwama queen_gnisis
+go Aidanat Camp, Abassel's Yurt
+R Journal IL_RescuePilgrim 10
+K madura seran
+go Gnisis, Arvs-Drelen
+K ragash gra-shuzgub
+V Gnisis, Madach Tradehouse | general darius | like
+A Eggmine
+J IL_GnisisBlight 200
+A Madura Seran
+J IL_RescuePilgrim 200
+A Ragash gra-Shuzgub
+J IL_RescueRagash 200
+R Journal IL_WidowLand 10
+I bk_widowdeed
+A land deed
+choose 1
+J IL_WidowLand 100
+expect item imperial broadsword == 1
+
+case: legion-other-imsins-people-dead
+cell: Assumanu
+GUILD Imperial Legion|4
+I imperial_chain_cuirass
+do Ash.UseItem imperial_chain_cuirass
+K varona nelas
+go Ashurnibibi, Shrine
+K joncis dalomax
+go Ald-ruhn, Drinar Varyon's House
+K drinar varyon
+V Buckmoth Legion Fort, Interior | imsin the dreamer | like
+A maiden's token
+J IL_MaidenToken 120
+A Joncis Dalomax
+J IL_RescueKnight 200
+A Drinar Varyon
+J IL_Smuggler 200
+
+case: legion-other-glove-returned
+cell: Vivec, St. Delyn Canal South-One
+GUILD Imperial Legion|4
+DRESS
+R Journal IL_RescueKnight 100
+R Journal IL_MaidenToken 10
+I expensive_glove_left_ilmeni
+T ilmeni dren
+A my glove
+choose 1
+J IL_MaidenToken 70
+I imperial_chain_cuirass
+do Ash.UseItem imperial_chain_cuirass
+V Buckmoth Legion Fort, Interior | imsin the dreamer | like
+A maiden's token
+J IL_MaidenToken 110

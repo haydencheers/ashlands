@@ -1,0 +1,555 @@
+# More ways the small quests of the towns, of the Daedra, of Mournhold and of vampires can go; towns.src, daedric.src, mournhold.src and
+# vampires.src have the usual ones, other-ends-vivec.src and other-ends-mournhold.src further ends. Expected entries are the dialogue
+# results and scripts in the three masters (`perl tools/untested-journal.pl show "^(ms|eb|da|town|va)_"`).
+
+# 1. Turned down
+case: towns-refusals
+cell: Vivec, Office of the Watch
+DRESS
+T tarer braryn
+A Apologies
+choose 2
+J MS_Apologies 7
+Y 94368 134363 843 | urshamusa rapli | like
+A dreams and visions
+choose 2
+J MS_WhiteGuar 40
+Y 61359 -51980 2715 | umbra
+A die like a warrior
+choose 2
+J MS_Umbra 50
+V Caldera, Ghorak Manor | duma gro-lag
+R Journal DA_Boethiah 20
+A sculptor
+choose 2
+J DA_Boethiah 45
+V Vivec, Arena Hidden Area | taros dral
+A sensitive matters
+choose 2
+J DA_Mephala 30
+
+case: towns-amulet-refused
+cell: Arenim Ancestral Tomb
+DRESS
+R Player->SetHealth 9000
+F satyana 120
+T satyana
+A father's amulet
+choose 2
+J MS_ArenimTomb 110
+wait fighting satyana == 1 within 5
+
+# The bowl kept from the farmer's wife
+case: towns-silver-bowl-kept
+cell: Piernette's Farmhouse
+DRESS
+R Journal MS_Piernette 1
+I misc_beluelle_silver_bowl
+T piernette beluelle
+A missing silver bowl
+choose 1
+choose 5
+J MS_Piernette 90
+expect item misc_beluelle_silver_bowl == 1
+
+# 2. Ingwold on his rock: his skirt, his hat, or nothing
+case: towns-ingwolds-skirt
+cell: Palansour
+DRESS
+R Player->SetHealth 9000
+I p_levitation_s
+R Journal MS_HatandSkirt 1
+F ingwold 120
+T ingwold
+choose 2
+J MS_HatandSkirt 55
+expect item extravagant_skirt_02 == 1
+expect item fur_colovian_helm == 0
+
+case: towns-ingwolds-hat
+cell: Palansour
+DRESS
+R Player->SetHealth 9000
+I p_levitation_s
+R Journal MS_HatandSkirt 1
+F ingwold 120
+T ingwold
+choose 3
+J MS_HatandSkirt 60
+expect item extravagant_skirt_02 == 0
+expect item fur_colovian_helm == 1
+
+case: towns-ingwold-keeps-both
+cell: Palansour
+DRESS
+R Player->SetHealth 9000
+I p_levitation_s
+R Journal MS_HatandSkirt 1
+F ingwold 120
+T ingwold
+choose 4
+J MS_HatandSkirt 65
+expect item extravagant_skirt_02 == 0
+expect item fur_colovian_helm == 0
+
+# 3. Somebody dead, something done otherwise than asked
+case: towns-rash-stays
+cell: Vivec, Office of the Watch
+DRESS
+T tarer braryn
+A Apologies
+choose 1
+J MS_Apologies 5
+go Vivec, Guild of Mages
+K trebonius artorius
+V Vivec, Office of the Watch | tarer braryn
+A Apologies
+J MS_Apologies 110
+
+case: towns-balyn-killed-otherwise
+cell: Vivec, Arena Hidden Area
+DRESS
+T taros dral
+A sensitive matters
+choose 1
+J DA_Mephala 40
+go outdoors by -17068 -11908 226
+K balyn omavel
+V Vivec, Arena Hidden Area | taros dral
+A sensitive matters
+J DA_Mephala 57
+
+case: towns-azuras-hermit-disturbed
+cell: Big Head's Shack
+R Journal DA_Azura 10
+go Rayna Drolan's Shack
+T rayna drolan
+J DA_Azura 25
+
+# 4. What is asked and told on the way
+case: towns-fargoths-ring-not-given
+cell: Big Head's Shack
+DRESS
+Y -10511 -71218 196 | fargoth
+A ring
+J MS_FargothRing 10
+choose 1
+J MS_FargothRing 10
+
+case: towns-umbra-heard-of
+cell: Suran, Suran Tradehouse
+DRESS
+R Journal BM_Rumors 100
+T ashumanu eraishah
+D ashumanu eraishah
+A latest rumors
+J MS_Umbra 10
+
+case: towns-hospitality-papers
+cell: Sadrith Mora, Gateway Inn
+DRESS
+I gold_001 25
+T angaredhel
+A Hospitality Papers
+choose 3
+J Hospitality_Papers 1
+A Hospitality Papers
+choose 1
+J Hospitality_Papers 50
+expect gold == 0
+expect item bk_hospitality_papers == 1
+
+case: towns-gateway-ghost-asked-about
+cell: Sadrith Mora, Wolverine Hall: Mage's Guild
+DRESS
+R Journal town_Sadrith 10
+T dabienne mornardl
+A Conjuration expert
+J town_Sadrith_expert 1
+V Sadrith Mora, Wolverine Hall: Imperial Shrine | scelian plebo
+A Conjuration expert
+J town_Sadrith 15
+A Uleni Heleran
+J town_Sadrith 20
+B
+go Sadrith Mora, Wolverine Hall: Mage's Guild
+T uleni heleran
+# (from 35 up they own up at once)
+R @uleni heleran: SetDisposition 25
+A Gateway haunting
+J town_Sadrith 30
+
+case: towns-gateway-fighter-ring
+cell: Sadrith Mora, Gateway Inn
+DRESS
+R Journal town_Sadrith 35
+I bk_uleni's_papers
+T angaredhel
+A work
+choose 2
+choose 7
+J town_Sadrith 65
+expect item fighter_ring == 1
+
+case: towns-zainab-trade-goods
+cell: Zainab Camp, Ashur-Dan's Yurt
+DRESS
+R Journal town_Tel_Vos 10
+T ashur-dan
+# (from 30 up any man of the camp says the same thing)
+R @ashur-dan: SetDisposition 20
+A trade goods wanted
+J town_Tel_Vos_ashur 1
+V Zainab Camp, Tussi's Yurt | tussi | like
+A trade goods wanted
+J town_Tel_Vos_she 1
+
+case: towns-vivecs-murders-heard-of
+cell: Vivec, Telvanni Enchanter
+DRESS
+R Journal BM_Rumors 100
+Y 32874 -99485 1091 | danso indules | like
+A latest rumors
+J town_Vivec 1
+V Vivec, Simine Fralinie: Bookseller | simine fralinie | like
+A woman with a dagger
+J town_Vivec 25
+
+case: towns-varros-bad-people
+cell: Balmora, South Wall Cornerclub
+DRESS
+GUILD Thieves Guild|1
+R Journal town_balmora 20
+T chirranirr
+R @chirranirr: SetDisposition 40
+A Camonna Tong
+J town_balmora 27
+A bad people
+J town_balmora 29
+
+case: towns-vivec-asides
+cell: Vivec, Curio Manor
+DRESS
+R Journal EB_Actor 30
+T crassius curio
+D crassius curio
+A new play
+J EB_Actor 55
+expect item bk_lustyargonianmaid == 1
+V Vivec, Telvanni Apothecary | galuro belan
+R Journal EB_False 30
+A leaflet
+J EB_False 50
+choose 3
+J EB_False 55
+expect gold == 100
+
+case: towns-rats-heard-of
+cell: Big Head's Shack
+DRESS
+R Journal BM_Rumors 100
+Y 41393 -87269 605 | aron andaren | like
+A latest rumors
+J EB_Pest 10
+V Vivec, Telvanni Enchanter | audenian valius
+A rat infestation
+J EB_Pest 20
+
+case: towns-gadayns-potion
+cell: Vivec, Hlaalu General Goods
+DRESS
+R Journal EB_Unrequited 50
+T gadayn andarys
+D gadayn andarys
+A backup plan
+J EB_Unrequited 60
+
+case: towns-bone-found-out-reported
+cell: Vivec, Redoran Trader
+DRESS
+R Journal EB_Bone 50
+T balen andrano
+A change her luck
+J EB_Bone 70
+
+case: towns-senyndie
+cell: Vivec, Arena Fighters Quarters
+DRESS
+R Journal Romance_Ahnassi 80
+T senyndie
+D senyndie
+A Ahnassi
+J Romance_Ahnassi_A 1
+expect item bookskill_acrobatics4 == 1
+
+# Hannat's father hears of his son
+case: towns-hannats-father
+cell: Ald-ruhn, Ald Skar Inn
+DRESS
+R Journal MS_Hannat 60
+T hassour zainsubani
+D hassour zainsubani
+A Hannat Zainsubani
+J MS_Hannat 70
+expect item ring of knuckle luck == 1
+
+# 5. Mournhold: pets that die too often; people met before the matchmaking
+case: mournhold-pets-no-more
+cell: Mournhold, Great Bazaar
+DRESS
+R Player->SetHealth 9000
+I gold_001 1000
+R PlaceAtPC scrib_rerlas 6 256 0
+wait here scrib_rerlas >= 1 within 5
+S scrib_rerlas
+wait deaths scrib_rerlas >= 6 within 5
+T rerlas mon
+A selling off
+choose 1
+J MS_BadPets 150
+expect gold == 1000
+
+case: mournhold-single-people
+cell: Mournhold, Trader
+DRESS
+T sunel hlas
+D sunel hlas
+A foolishness
+J MS_MatchMaker 20
+V Mournhold, Temple Courtyard | goval ralen | like
+A women
+J MS_MatchMaker 30
+
+# Each of the ways the evening can end is reported (which it is, chance decides: mournhold-matchmaker)
+case: mournhold-match-well
+cell: Mournhold, Great Bazaar
+DRESS
+R Journal MS_MatchMaker 60
+R set MatchMakeSunel to 7
+T marena gilnith
+A Sunel Hlas
+J MS_MatchMaker 120
+
+case: mournhold-match-badly
+cell: Mournhold, Great Bazaar
+DRESS
+R Journal MS_MatchMaker 60
+R set MatchMakeSunel to 8
+T marena gilnith
+A Sunel Hlas
+J MS_MatchMaker 150
+
+case: mournhold-bots-bet-won
+cell: Mournhold, Ignatius Flaccus' House
+DRESS
+R Journal MS_BattleBots1 20
+R @ignatius_flaccus: set PCBotBet to 250
+R @ignatius_flaccus: set WinLose to 1
+T ignatius_flaccus
+J MS_BattleBots1 80
+expect gold == 500
+
+case: mournhold-bots-bet-lost
+cell: Mournhold, Ignatius Flaccus' House
+DRESS
+R Journal MS_BattleBots1 20
+R @ignatius_flaccus: set PCBotBet to 250
+R @ignatius_flaccus: set BotDead to 1
+R @ignatius_flaccus: set WinLose to 0
+T ignatius_flaccus
+J MS_BattleBots1 70
+expect gold == 0
+
+# 6. Vampires. (Bitten and slept in vampires.src; here the two globals it leaves are set.)
+case: vampire-other-aundae-refused
+cell: Ashmelech
+R set PCVampire to 1
+R set VampClan to 1
+R Player->SetHealth 9000
+F dhaunayne aundae 120
+T dhaunayne aundae
+A about my family
+choose 2
+J VA_VampChild 40
+B
+R Journal VA_VampChild 120
+T dhaunayne aundae
+A vampire hunter
+choose 2
+J VA_VampHunter 30
+
+case: vampire-other-aundae-hunter-dead
+cell: Druscashti, Upper Level
+R set PCVampire to 1
+R set VampClan to 1
+R Player->SetHealth 9000
+K kjeld
+go Ashmelech
+R Journal VA_VampChild 90
+F dhaunayne aundae 120
+T dhaunayne aundae
+A about my family
+# (130, for a hunter already dead, never comes: 100 stands before it and asks for less)
+J VA_VampChild 100
+B
+R Journal VA_VampChild 130
+R Journal VA_VampHunter 60
+T dhaunayne aundae
+A vampire hunter
+J VA_VampHunter 80
+
+case: vampire-other-tusamircils-potion
+cell: Sadrith Mora, Wolverine Hall: Mage's Guild
+DRESS
+R Journal VA_VampChild 30
+I extravagant_ring_aund_uni
+T tusamircil
+A family crest
+choose 2
+J VA_VampChild 65
+
+case: vampire-other-berne-refused
+cell: Galom Daeus, Observatory
+R set PCVampire to 1
+R set VampClan to 2
+R Player->SetHealth 9000
+R Journal VA_VampBlood 50
+F raxle berne 120
+T raxle berne
+A an errand for you
+choose 2
+J VA_VampCountess 30
+
+case: vampire-other-quarra-refused
+cell: Druscashti, Lower Level
+R set PCVampire to 1
+R set VampClan to 3
+R Player->SetHealth 9000
+F volrina quarra 120
+T volrina quarra
+A use to me
+choose 2
+J VA_VampCult 30
+A raw materials
+choose 2
+J VA_VampAmulet 25
+B
+R Journal VA_VampCult 70
+T volrina quarra
+A Brood of Lord Irarak
+J VA_VampCult 130
+
+case: vampire-other-irarak-asked-about
+cell: Gnisis, Temple
+DRESS
+R Journal BM_Rumors 100
+R Journal VA_VampCult 20
+T mehra drora
+D mehra drora
+A latest rumors
+J VA_VampCult 40
+A ancestral burial tombs
+J VA_VampCult 50
+# from 50 up a less polite answer, without an entry
+R @mehra drora: SetDisposition 35
+A Lord Irarak
+J VA_VampCult 60
+
+case: vampire-other-hunter-asked-about
+cell: Ald-ruhn, Guild of Mages
+DRESS
+R Journal BM_Rumors 100
+R Journal VA_VampHunter 20
+T tremona maren
+A vampire hunter
+J VA_VampHunter 50
+
+case: vampire-other-mastrius-refused
+cell: Salvel Ancestral Tomb
+R Player->SetHealth 9000
+F mastrius 120
+T mastrius
+A way to escape
+choose 2
+J VA_VampCurse 50
+
+case: vampire-other-mastrius-not-to-the-end
+cell: Salvel Ancestral Tomb
+R Player->SetHealth 9000
+R Journal VA_VampCurse 40
+F mastrius 120
+T mastrius
+A one thing further
+choose 2
+J VA_VampCurse 80
+
+case: vampire-other-marara-and-sanvyn-refused
+cell: Drethan Ancestral Tomb
+R set PCVampire to 1
+R Player->SetHealth 9000
+F marara 120
+T marara
+A worthy enough
+choose 2
+J VA_VampMarara 40
+V Ald-ruhn, Llethri Manor Bedrooms | fathasa llethri
+A because of my son
+choose 2
+J VA_VampRich 40
+
+case: vampire-other-sanvyn-dead
+cell: Ald-ruhn, Llethri Manor Bedrooms
+R Journal VA_VampRich 60
+R @sanvyn llethri: SetHealth 0
+wait journal VA_VampRich == 90 within 5
+
+case: vampire-other-cure-hoped-for
+cell: Bal Ur, Underground
+R set PCVampire to 1
+R Player->SetHealth 9000
+F derar hlervu 120
+T derar hlervu
+A lifeless one
+J MS_VampireCure 20
+
+# The clan's cattle killed: the privilege is lost (one script for all three clans)
+case: vampire-other-cattle-killed
+cell: Druscashti, Lower Level
+R set PCVampire to 1
+R set VampClan to 3
+R Player->SetHealth 9000
+R Journal VA_VampAmulet 40
+R PlaceAtPC cattle_arg_f01 1 100 0
+wait here cattle_arg_f01 >= 1 within 5
+R @cattle_arg_f01: SetHealth 0
+wait journal VA_VampAmulet == 50 within 5
+
+case: towns-asked-in-dagon-fel-and-vivec
+cell: Big Head's Shack
+DRESS
+R Journal BM_Rumors 100
+R Journal DA_Sheogorath 10
+Y 59937 183196 256 | mette | like
+A mad hermit
+J DA_Sheogorath 20
+R Journal EB_Actor 30
+V Vivec, Simine Fralinie: Bookseller | simine fralinie | like
+A theater troupe
+J EB_Actor 50
+
+case: towns-hrisskars-errand
+cell: Seyda Neen, Arrille's Tradehouse
+DRESS
+T hrisskar flat-foot
+D hrisskar flat-foot
+A Fargoth's hiding place
+J MS_Lookout 10
+choose 2
+
+case: towns-solstheim-first-heard-of
+cell: Balmora, Clagius Clanler: Outfitter
+DRESS
+T clagius clanler
+D clagius clanler
+A latest rumors
+J BM_Rumors 10

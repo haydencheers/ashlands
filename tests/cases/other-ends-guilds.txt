@@ -1,0 +1,1442 @@
+# The other ways the errands of the guilds, the Temple and the Legion can go: somebody dead who was needed, a refusal, a lie, a thing
+# kept. guild-*.src have the usual ones. Expected entries are the dialogue results and scripts in Morrowind.esm
+# (`perl tools/untested-journal.pl show "^(fg|mg|tg|tt|il)_"`). Whom the player is not sent to kill is ended by one command.
+
+# 1. The Fighters Guild
+case: fighters-other-eydis
+cell: Alof's Farmhouse
+run PCJoinFaction "Fighters Guild"
+run Player->SetHealth 9000
+run @alof the easterner: SetHealth 0
+wait dead alof the easterner == 1 within 5
+go Balmora, Drarayne Thelas' House
+run Player->SetHealth 9000
+run @drarayne thelas: SetHealth 0
+wait dead drarayne thelas == 1 within 5
+go Balmora, Guild of Fighters
+do Ash.Talk eydis fire-eye
+wait speaker == eydis fire-eye within 5
+run @eydis fire-eye: SetDisposition 100
+run AddTopic "Orcs at a Daedric ruin"
+ask orcs at a daedric ruin
+expect journal FG_AlofsFarm == 15
+run AddTopic "cave rat"
+ask cave rat
+expect journal FG_RatHunt == 110
+
+case: fighters-other-sjoring
+cell: Vivec, Hlaalu Plaza
+run PCJoinFaction "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCJoinFaction "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run Player->SetHealth 9000
+run @nar gro-shagramph: SetHealth 0
+wait dead nar gro-shagramph == 1 within 5
+go Vivec, Guild of Fighters
+do Ash.Talk lorbumol gro-aglakh
+wait speaker == lorbumol gro-aglakh within 5
+run @lorbumol gro-aglakh: SetDisposition 100
+run AddTopic "Juicedaw Feather Ring"
+ask juicedaw feather ring
+expect journal FG_DebtOrc == 200
+do Ash.Goodbye
+go Vivec, Guild of Fighters
+do Ash.Talk sjoring hard-heart
+wait speaker == sjoring hard-heart within 5
+run @sjoring hard-heart: SetDisposition 100
+run AddTopic "master thief"
+ask master thief
+choose 1
+expect journal FG_BigBosses == 110
+wait fighting sjoring hard-heart == 1 within 5
+
+case: fighters-other-corprus-stalker
+cell: Tel Mora, Berwen: Trader
+run Player->SetHealth 9000
+do Ash.Talk berwen
+wait speaker == berwen within 5
+run AddTopic "Corprus Stalker"
+ask corprus stalker
+choose 1
+expect journal FG_CorprusStalker == 1
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @corprus_stalker_fgcs: SetHealth 0
+wait dead corprus_stalker_fgcs == 1 within 5
+do Ash.Face berwen 120
+do Ash.Talk berwen
+wait speaker == berwen within 5
+run AddTopic "Corprus Stalker"
+ask corprus stalker
+expect journal FG_CorprusStalker == 89
+
+case: fighters-other-percius
+cell: Elith-Pal Mine
+run PCJoinFaction "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run Player->SetHealth 9000
+run @dangor: SetHealth 0
+wait dead dangor == 1 within 5
+go Suran, Oran Manor
+run Player->SetHealth 9000
+run @avon oran: SetHealth 0
+wait dead avon oran == 1 within 5
+go Ald-ruhn, Guild of Fighters
+do Ash.Talk persius mercius
+wait speaker == persius mercius within 5
+run @persius mercius: SetDisposition 100
+run AddTopic "Elith-Pal Mine"
+ask elith-pal mine
+expect journal FG_ElithPalSupply == 200
+run AddTopic "bandits in Suran"
+ask bandits in suran
+expect journal FG_SuranBandits == 110
+run AddTopic "Adraria Vandacia"
+ask adraria vandacia
+expect journal FG_SilenceTaxGirl == 50
+run Journal FG_DeseleDebt 10
+run AddTopic "debt money"
+ask debt money
+expect journal FG_DeseleDebt == 30
+run Journal FG_KhajiitBounty 10
+run AddTopic "Dro'Sakhar"
+ask dro'sakhar
+expect journal FG_KhajiitBounty == 60
+
+case: fighters-other-dissapla-healer-dead
+cell: Sadrith Mora, Wolverine Hall: Fighter's Guild
+run PCJoinFaction "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run Journal FG_DissaplaMine 10
+go Dissapla Mine
+run Player->SetHealth 9000
+do Ash.Face novor drethan 120
+do Ash.Talk novor drethan
+wait speaker == novor drethan within 5
+run AddTopic "Dissapla Mine"
+ask dissapla mine
+expect journal FG_DissaplaMine == 30
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @teres arothan: SetHealth 0
+wait dead teres arothan == 1 within 5
+do Ash.Face novor drethan 120
+do Ash.Talk novor drethan
+wait speaker == novor drethan within 5
+run AddTopic "Dissapla Mine"
+ask dissapla mine
+expect journal FG_DissaplaMine == 55
+do Ash.Goodbye
+go Sadrith Mora, Wolverine Hall: Fighter's Guild
+do Ash.Talk hrundi
+wait speaker == hrundi within 5
+run @hrundi: SetDisposition 100
+run AddTopic "Dissapla Mine"
+ask dissapla mine
+expect journal FG_DissaplaMine == 110
+
+# Who is not in the guild is asked whether he will help
+case: fighters-other-dissapla-for-a-stranger
+cell: Dissapla Mine
+run Player->SetHealth 9000
+do Ash.Face novor drethan 120
+do Ash.Talk novor drethan
+wait speaker == novor drethan within 5
+run AddTopic "Dissapla Mine"
+ask dissapla mine
+choose 1
+expect journal FG_DissaplaMine == 40
+
+case: fighters-other-hrundis-people-dead
+cell: Dunirai Caverns
+run PCJoinFaction "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run Player->SetHealth 9000
+run @nelacar: SetHealth 0
+wait dead nelacar == 1 within 5
+go Sadrith Mora, Wolverine Hall: Fighter's Guild
+do Ash.Talk hrundi
+wait speaker == hrundi within 5
+run @hrundi: SetDisposition 100
+run Journal FG_TenimBounty 100
+run AddTopic "Dunirai Caverns"
+ask dunirai caverns
+expect journal FG_DuniraiSupply == 110
+run AddTopic "Nchurdamz"
+ask nchurdamz
+expect journal FG_Nchurdamz == 10
+do Ash.Goodbye
+go outdoors by 143450 -45082 2663
+run Player->SetHealth 9000
+wait here larienna macrina == 1 within 5
+do Ash.Face larienna macrina 120
+do Ash.Talk larienna macrina
+wait speaker == larienna macrina within 5
+run @larienna macrina: SetDisposition 100
+run AddTopic "explore together"
+ask explore together
+choose 4
+expect journal FG_Nchurdamz == 11
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @larienna macrina: SetHealth 0
+wait dead larienna macrina == 1 within 5
+go Sadrith Mora, Wolverine Hall: Fighter's Guild
+do Ash.Talk hrundi
+wait speaker == hrundi within 5
+run @hrundi: SetDisposition 100
+run AddTopic "Nchurdamz"
+ask nchurdamz
+expect journal FG_Nchurdamz == 110
+run AddTopic "Sondaale of Shimmerene"
+ask sondaale of shimmerene
+expect journal FG_Telasero == 10
+do Ash.Goodbye
+go Telasero, Lower Level
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @sondaale of shimmerene: SetHealth 0
+wait dead sondaale of shimmerene == 1 within 5
+go Sadrith Mora, Wolverine Hall: Fighter's Guild
+do Ash.Talk hrundi
+wait speaker == hrundi within 5
+run @hrundi: SetDisposition 100
+run AddTopic "Sondaale of Shimmerene"
+ask sondaale of shimmerene
+expect journal FG_Telasero == 110
+
+# She is thankful once she is out (70 is given at the way out: fighters' own case)
+case: fighters-other-sondaale-thanks
+cell: Telasero, Lower Level
+run Player->SetHealth 9000
+run @sondaale of shimmerene: Enable
+run Journal FG_Telasero 70
+do Ash.Face sondaale of shimmerene 120
+do Ash.Talk sondaale of shimmerene
+wait speaker == sondaale of shimmerene within 5
+expect journal FG_Telasero == 75
+
+case: fighters-other-asking-the-way
+cell: Maar Gan, Andus Tradehouse
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk bugdurash gra-gashel
+wait speaker == bugdurash gra-gashel within 5
+run AddTopic "Sargon"
+ask sargon
+expect journal FG_BeneranBounty == 50
+do Ash.Goodbye
+go outdoors by 94759 134825 872
+run Player->SetHealth 9000
+do Ash.Face zallit 120
+do Ash.Talk zallit
+wait speaker == zallit within 5
+run @zallit: SetDisposition 100
+run AddTopic "Rels Tenim"
+ask rels tenim
+expect journal FG_TenimBounty == 60
+
+case: fighters-other-tongue-toad-leaves
+cell: Ald-ruhn, The Rat In The Pot
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk tongue_toad
+wait speaker == tongue_toad within 5
+run AddTopic "kill me"
+ask kill me
+choose 4
+choose 3
+expect journal FG_TongueToad == 70
+
+case: fighters-other-vas-ulyne-thanks
+cell: Vas, Tower
+run PCJoinFaction "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run Player->SetHealth 9000
+run Journal FG_Vas 10
+run Player->SetHealth 9000
+run @daris adram: SetHealth 0
+wait dead daris adram == 1 within 5
+go outdoors by 7718 186604 590
+run @ulyne henim: Enable
+wait here ulyne henim == 1 within 5
+run @ulyne henim: SetDisposition 100
+do Ash.Face ulyne henim 120
+do Ash.Talk ulyne henim
+wait speaker == ulyne henim within 5
+expect journal FG_Vas == 85
+
+case: fighters-other-vas-ulyne-dead
+cell: Big Head's Shack
+run PCJoinFaction "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run Player->SetHealth 9000
+run Journal FG_Vas 10
+go outdoors by 7718 186604 590
+run @ulyne henim: Enable
+wait here ulyne henim == 1 within 5
+run Player->SetHealth 9000
+run @ulyne henim: SetHealth 0
+wait dead ulyne henim == 1 within 5
+go Ald-ruhn, Guild of Fighters
+do Ash.Talk persius mercius
+wait speaker == persius mercius within 5
+run @persius mercius: SetDisposition 100
+run AddTopic "Vas"
+ask vas
+expect journal FG_Vas == 105
+
+# 2. The Mages Guild: dues and staff (what a rank asks for is given by command)
+case: mages-other-dues-and-staff
+cell: Ald-ruhn, Guild of Mages
+run PCJoinFaction "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run Player->SetIntelligence 100
+run Player->SetWillpower 100
+run Player->SetAlteration 100
+run Player->SetMysticism 100
+run Player->SetDestruction 100
+run Player->SetEnchant 100
+run Player->SetAlchemy 100
+run Player->SetIllusion 100
+run ModPCFacRep 200 "Mages Guild"
+do Ash.Talk edwinna elbert
+wait speaker == edwinna elbert within 5
+run @edwinna elbert: SetDisposition 100
+run AddTopic "Advancement"
+ask advancement
+expect journal MG_Advancement == 10
+expect rank Mages Guild == 3
+do Ash.Goodbye
+run Player->AddItem "gold_001" 5200
+do Ash.Talk edwinna elbert
+wait speaker == edwinna elbert within 5
+run AddTopic "Advancement"
+ask advancement
+choose 1
+expect journal MG_Advancement == 20
+expect rank Mages Guild == 4
+expect gold == 5000
+do Ash.Goodbye
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+do Ash.Talk edwinna elbert
+wait speaker == edwinna elbert within 5
+run AddTopic "Advancement"
+ask advancement
+expect journal MG_Advancement == 50
+run AddTopic "Wizard's Staff"
+ask wizard's staff
+choose 1
+expect journal MG_Advancement == 60
+expect gold == 0
+expect item ebony wizard's staff == 1
+run AddTopic "Advancement"
+ask advancement
+expect rank Mages Guild == 7
+
+case: mages-other-own-staff
+cell: Ald-ruhn, Guild of Mages
+run PCJoinFaction "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run Journal MG_Advancement 50
+run Player->AddItem "ebony wizard's staff" 1
+do Ash.Talk edwinna elbert
+wait speaker == edwinna elbert within 5
+run @edwinna elbert: SetDisposition 100
+run AddTopic "Wizard's Staff"
+ask wizard's staff
+expect journal MG_Advancement == 70
+
+case: mages-other-huleens-scamp
+cell: Maar Gan, Huleen's Hut
+run PCJoinFaction "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run Player->SetHealth 9000
+run Journal MG_StealBook 100
+run Journal MG_Apprentice 10
+run Player->SetHealth 9000
+run @scamp_mg_apprentice: SetHealth 0
+wait dead scamp_mg_apprentice == 1 within 5
+go Ald-ruhn, Guild of Mages
+do Ash.Talk edwinna elbert
+wait speaker == edwinna elbert within 5
+run @edwinna elbert: SetDisposition 100
+run AddTopic "Huleen's hut"
+ask huleen's hut
+expect journal MG_Apprentice == 20
+
+case: mages-other-apprentice-killed
+cell: Maar Gan, Huleen's Hut
+run PCJoinFaction "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run Player->SetHealth 9000
+run Journal MG_Apprentice 10
+run Player->SetHealth 9000
+run @listien bierles: SetHealth 0
+wait dead listien bierles == 1 within 5
+go Ald-ruhn, Guild of Mages
+do Ash.Talk edwinna elbert
+wait speaker == edwinna elbert within 5
+run @edwinna elbert: SetDisposition 100
+run AddTopic "Huleen's hut"
+ask huleen's hut
+choose 3
+expect journal MG_Apprentice == 200
+expect speaker == edwinna elbert
+do Ash.Goodbye
+do Ash.Talk edwinna elbert
+wait speaker == edwinna elbert within 5
+run AddTopic "duties"
+ask duties
+expect journal MG_Apprentice == 200
+
+case: mages-other-guildmaster
+cell: Ald-ruhn, Guild of Mages
+run PCJoinFaction "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run Journal MG_Bethamez 100
+do Ash.Talk edwinna elbert
+wait speaker == edwinna elbert within 5
+run @edwinna elbert: SetDisposition 100
+run AddTopic "duties"
+ask duties
+expect journal MG_Guildmaster == 10
+run Journal A1_2_AntabolisInformant 10
+do Ash.Goodbye
+go Balmora, Guild of Fighters
+do Ash.Talk hasphat antabolis
+wait speaker == hasphat antabolis within 5
+run @hasphat antabolis: SetDisposition 100
+run AddTopic "Nchuleftingth"
+ask nchuleftingth
+expect journal MG_Excavation == 1
+expect item bk_a1_2_introtocadiusus == 1
+
+case: mages-other-ranis
+cell: Punabi
+run PCJoinFaction "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run Player->SetHealth 9000
+do Ash.Face manwe 120
+do Ash.Talk manwe
+wait speaker == manwe within 5
+run @manwe: SetDisposition 30
+run AddTopic "Guild Dues"
+ask guild dues
+expect journal MG_PayDues == 40
+run Journal MG_StopCompetition 10
+do Ash.Goodbye
+go Balmora, South Wall Cornerclub
+do Ash.Talk onlyhestandsthere
+wait speaker == onlyhestandsthere within 5
+run @onlyhestandsthere: SetDisposition 100
+run AddTopic "unsanctioned training"
+ask unsanctioned training
+choose 1
+expect journal MG_StopCompetition == 70
+do Ash.Goodbye
+go Balmora, Guild of Mages
+do Ash.Talk ranis athrys
+wait speaker == ranis athrys within 5
+run @ranis athrys: SetDisposition 100
+run AddTopic "unsanctioned training"
+ask unsanctioned training
+choose 1
+expect journal MG_StopCompetition == 110
+
+case: mages-other-sharns-book
+cell: Balmora, Guild of Mages
+run Player->AddItem "bk_sharnslegionsofthedead" 1
+do Ash.Talk sharn gra-muzgob
+wait speaker == sharn gra-muzgob within 5
+run @sharn gra-muzgob: SetDisposition 100
+run AddTopic "necromancers"
+ask necromancers
+choose 2
+expect journal MG_Sharn_Necro == 10
+
+case: mages-other-spy-slandered
+cell: Vivec, Guild of Mages
+run PCJoinFaction "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run Journal MG_SpyCatch 80
+do Ash.Talk trebonius artorius
+wait speaker == trebonius artorius within 5
+run @trebonius artorius: SetDisposition 100
+run AddTopic "Telvanni spy"
+ask telvanni spy
+choose 2
+expect journal MG_SpyCatch == 110
+do Ash.Goodbye
+go Balmora, Guild of Mages
+expect here ranis athrys == 0
+
+case: mages-other-wise-women-refuse
+cell: Urshilaku Camp, Wise Woman's Yurt
+run PCJoinFaction "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+do Ash.StartScript RaceCheck
+run Journal MG_WiseWoman 10
+do Ash.Talk nibani maesa
+wait speaker == nibani maesa within 5
+run @nibani maesa: SetDisposition 100
+run AddTopic "arrange a meeting"
+ask arrange a meeting
+expect journal MG_WiseWoman == 25
+do Ash.Goodbye
+go Erabenimsun Camp, Wise Woman's Yurt
+do Ash.Talk manirai
+wait speaker == manirai within 5
+run @manirai: SetDisposition 100
+run AddTopic "arrange a meeting"
+ask arrange a meeting
+expect journal MG_WiseWoman == 26
+do Ash.Goodbye
+go Zainab Camp, Wise Woman's Yurt
+do Ash.Talk sonummu zabamat
+wait speaker == sonummu zabamat within 5
+run @sonummu zabamat: SetDisposition 100
+run AddTopic "arrange a meeting"
+ask arrange a meeting
+expect journal MG_WiseWoman == 27
+do Ash.Goodbye
+go Zainab Camp, Ashkhan's Yurt
+do Ash.Talk kaushad
+wait speaker == kaushad within 5
+run @kaushad: SetDisposition 100
+run AddTopic "arrange a meeting"
+ask arrange a meeting
+expect journal MG_WiseWoman == 28
+
+case: mages-other-minabibis-ring
+cell: Favel Ancestral Tomb
+run PCJoinFaction "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run Player->SetHealth 9000
+run Journal MG_WiseWoman 100
+do Ash.Face minabibi assardarainat 120
+do Ash.Talk minabibi assardarainat
+wait speaker == minabibi assardarainat within 5
+run AddTopic "arrange a meeting"
+ask arrange a meeting
+expect journal MG_WiseWoman == 110
+expect item ancestor's ring == 1
+
+# 3. The Thieves Guild
+case: thieves-other-habasi
+cell: Balmora, South Wall Cornerclub
+run PCJoinFaction "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run Journal TG_BalmoraDefenses 5
+do Ash.Talk habasi
+wait speaker == habasi within 5
+run @habasi: SetDisposition 100
+run AddTopic "South Wall"
+ask south wall
+expect journal TG_BalmoraDefenses == 10
+do Ash.Goodbye
+go Balmora, Dorisa Darvel: Bookseller
+do Ash.Talk dorisa darvel
+wait speaker == dorisa darvel within 5
+run @dorisa darvel: SetDisposition 100
+run AddTopic "Altmer"
+ask altmer
+expect journal TG_BalmoraDefenses == 20
+do Ash.Goodbye
+go Balmora, Hecerinde's House
+do Ash.Talk hecerinde
+wait speaker == hecerinde within 5
+run AddTopic "South Wall"
+ask south wall
+expect journal TG_BalmoraDefenses == 50
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @hecerinde: SetHealth 0
+wait dead hecerinde == 1 within 5
+go Pelagiad, Fort Pelagiad
+run Player->SetHealth 9000
+run @shadbak gra-burbug: SetHealth 0
+wait dead shadbak gra-burbug == 1 within 5
+go Balmora, South Wall Cornerclub
+do Ash.Talk habasi
+wait speaker == habasi within 5
+run @habasi: SetDisposition 100
+run AddTopic "South Wall"
+ask south wall
+expect journal TG_BalmoraDefenses == 110
+run AddTopic "New-Shoes Bragor"
+ask new-shoes bragor
+expect journal TG_BrotherBragor == 110
+run Journal TG_OverduePayments 30
+run AddTopic "Dwemer artifacts"
+ask dwemer artifacts
+expect journal TG_OverduePayments == 50
+
+case: thieves-other-nerano-key
+cell: Balmora, Council Club
+run PCJoinFaction "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run Journal TG_ManorKey 10
+do Ash.Talk sovor trandel
+wait speaker == sovor trandel within 5
+run @sovor trandel: SetDisposition 100
+run AddTopic "Nerano Manor"
+ask nerano manor
+expect journal TG_ManorKey == 30
+do Ash.Goodbye
+run Journal TG_ManorKey 50
+run Player->AddItem "key_neranomanor" 1
+go Balmora, Nerano Manor
+do Ash.Talk ondres nerano
+wait speaker == ondres nerano within 5
+run @ondres nerano: SetDisposition 100
+run AddTopic "Sovor Trandel"
+ask sovor trandel
+choose 3
+choose 1
+expect journal TG_ManorKey == 70
+expect gold == 10
+expect item key_neranomanor == 0
+do Ash.Goodbye
+go Balmora, Council Club
+expect here sovor trandel == 0
+
+case: thieves-other-bragors-shoes
+cell: Pelagiad, South Wall
+run PCJoinFaction "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run Journal TG_BrotherBragor 50
+do Ash.Talk new_shoes bragor
+wait speaker == new_shoes bragor within 5
+run AddTopic "New-Shoes Bragor"
+ask new-shoes bragor
+choose 1
+expect journal TG_BrotherBragor == 70
+expect item exquisite_shoes_01 == 1
+
+case: thieves-other-bitter-cup-drunk
+cell: Ald Redaynia, Tower
+run PCJoinFaction "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run Player->SetHealth 9000
+run Journal TG_BitterBribe 10
+place 4256 4000 14873
+do Ash.Use artifact_bittercup_01
+answer 0
+wait journal TG_BitterBribe == 30 within 5
+expect item artifact_bittercup_01 == 0
+go Vivec, Simine Fralinie: Bookseller
+do Ash.Talk stacey
+wait speaker == stacey within 5
+run @stacey: SetDisposition 100
+run AddTopic "Bitter Cup"
+ask bitter cup
+choose 2
+expect journal TG_BitterBribe == 110
+
+case: thieves-other-bitter-cup-unasked
+cell: Ald Redaynia, Tower
+run Player->SetHealth 9000
+place 4256 4000 14873
+do Ash.Use artifact_bittercup_01
+answer 0
+wait journal TG_BitterBribe == 25 within 5
+
+case: thieves-other-staceys-people-dead
+cell: Balmora, Guild of Fighters
+run PCJoinFaction "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run Player->SetHealth 9000
+run @eydis fire-eye: SetHealth 0
+wait dead eydis fire-eye == 1 within 5
+go Ald-ruhn, Guild of Fighters
+run Player->SetHealth 9000
+run @persius mercius: SetHealth 0
+wait dead persius mercius == 1 within 5
+go Sadrith Mora, Wolverine Hall: Fighter's Guild
+run Player->SetHealth 9000
+run @hrundi: SetHealth 0
+wait dead hrundi == 1 within 5
+go Vivec, Simine Fralinie: Bookseller
+do Ash.Talk stacey
+wait speaker == stacey within 5
+run @stacey: SetDisposition 100
+run AddTopic "Bitter Cup"
+ask bitter cup
+expect journal TG_BitterBribe == 120
+run AddTopic "help us fight"
+ask help us fight
+expect journal TG_EnemyParley == 110
+run AddTopic "join our cause"
+ask join our cause
+expect journal TG_Hostage == 110
+
+case: thieves-other-nads-tharen
+cell: Vivec, Elven Nations Cornerclub
+run PCJoinFaction "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+do Ash.Talk arvama rathri
+wait speaker == arvama rathri within 5
+run AddTopic "Nads Tharen"
+ask nads tharen
+expect journal TG_BrotherThief == 50
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @arvama rathri: SetHealth 0
+wait dead arvama rathri == 1 within 5
+run Player->AddItem "key_tgbt" 1
+go Vivec, Simine Fralinie: Bookseller
+do Ash.Talk stacey
+wait speaker == stacey within 5
+run @stacey: SetDisposition 100
+run AddTopic "Nads Tharen"
+ask nads tharen
+choose 1
+expect journal TG_BrotherThief == 110
+expect gold == 1000
+
+case: thieves-other-nads-tharen-asked
+cell: Vivec, Elven Nations Cornerclub
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal TG_BrotherThief 10
+do Ash.Talk sovali uvayn
+wait speaker == sovali uvayn within 5
+run AddTopic "Nads Tharen"
+ask nads tharen
+expect journal TG_BrotherThief == 20
+do Ash.Goodbye
+do Ash.Talk gadela andus
+wait speaker == gadela andus within 5
+run @gadela andus: SetDisposition 100
+run AddTopic "Nads Tharen"
+ask nads tharen
+expect journal TG_BrotherThief == 25
+
+case: thieves-other-helende-and-aengoth
+cell: Sadrith Mora, Wolverine Hall: Mage's Guild
+run PCJoinFaction "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run Player->SetHealth 9000
+run @tusamircil: SetHealth 0
+wait dead tusamircil == 1 within 5
+run Player->SetHealth 9000
+run @arielle phiencel: SetHealth 0
+wait dead arielle phiencel == 1 within 5
+go Sadrith Mora, Dirty Muriel's Cornerclub
+do Ash.Talk big helende
+wait speaker == big helende within 5
+run @big helende: SetDisposition 100
+run Journal TG_CookbookAlchemy 10
+run AddTopic "potion recipe"
+ask potion recipe
+expect journal TG_CookbookAlchemy == 110
+run AddTopic "hire a wizard"
+ask hire a wizard
+expect journal TG_SadrithMoraDefenses == 110
+run AddTopic "Felen Maryon's staff"
+ask felen maryon's staff
+expect journal TG_EbonyStaff == 10
+choose 1
+expect journal TG_EbonyStaff == 20
+do Ash.Goodbye
+run Player->AddItem "ebony staff caper" 1
+do Ash.Talk big helende
+wait speaker == big helende within 5
+run AddTopic "Felen Maryon's staff"
+ask felen maryon's staff
+choose 6
+expect journal TG_EbonyStaff == 100
+expect gold == 250
+expect item ebony staff caper == 0
+run Player->AddItem "dart_uniq_judgement" 4
+do Ash.Goodbye
+go Ald-ruhn, The Rat In The Pot
+do Ash.Talk aengoth
+wait speaker == aengoth within 5
+run @aengoth: SetDisposition 100
+run AddTopic "Darts of Judgement"
+ask darts of judgement
+choose 2
+expect journal TG_DartsJudgement == 105
+expect item dart_uniq_judgement == 4
+
+case: thieves-other-staff-kept
+cell: Sadrith Mora, Dirty Muriel's Cornerclub
+run PCJoinFaction "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run Journal TG_EbonyStaff 20
+run Player->AddItem "ebony staff caper" 1
+do Ash.Talk big helende
+wait speaker == big helende within 5
+run @big helende: SetDisposition 100
+run AddTopic "Felen Maryon's staff"
+ask felen maryon's staff
+choose 5
+expect journal TG_EbonyStaff == 105
+expect item ebony staff caper == 1
+
+case: thieves-other-staff-refused
+cell: Sadrith Mora, Dirty Muriel's Cornerclub
+run PCJoinFaction "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+do Ash.Talk big helende
+wait speaker == big helende within 5
+run @big helende: SetDisposition 100
+run AddTopic "Felen Maryon's staff"
+ask felen maryon's staff
+choose 2
+expect journal TG_EbonyStaff == 110
+
+case: thieves-other-dinara-gives-the-book
+cell: Ald-ruhn, Llethri Manor Entrance
+run PCJoinFaction "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal TG_RedoranCookbook 10
+do Ash.Talk dinara othrelas
+wait speaker == dinara othrelas within 5
+run @dinara othrelas: SetDisposition 100
+run AddTopic "Redoran Cooking Secrets"
+ask redoran cooking secrets
+expect journal TG_RedoranCookbook == 30
+expect item bk_redorancookingsecrets == 1
+
+# The Bal Molagmer: the things given back to the wrong hands, without a name, and with the gloves on
+case: thieves-other-molagmer-wrong-hands
+cell: Ald-ruhn, Venim Manor Private Quarters
+run PCJoinFaction "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->AddItem "exquisite_amulet_hlervu1" 1
+do Ash.Talk bolvyn venim
+wait speaker == bolvyn venim within 5
+run AddTopic "Hlervu Locket"
+ask hlervu locket
+choose 1
+expect journal TG_SS_Generosity1 == 30
+expect item exquisite_amulet_hlervu1 == 0
+run Player->AddItem "bk_indreledeed" 1
+do Ash.Goodbye
+go Omani Manor
+do Ash.Talk velanda omani
+wait speaker == velanda omani within 5
+run AddTopic "forged land deed"
+ask forged land deed
+choose 1
+expect journal TG_SS_Generosity2 == 30
+run Player->AddItem "bk_ynglingledger" 1
+do Ash.Goodbye
+go Vivec, St. Olms Yngling Manor
+do Ash.Talk yngling half-troll
+wait speaker == yngling half-troll within 5
+run AddTopic "corruption"
+ask corruption
+choose 2
+expect journal TG_SS_Yngling == 50
+do Ash.Goodbye
+go Vivec, Simine Fralinie: Bookseller
+do Ash.Talk stacey
+wait speaker == stacey within 5
+run @stacey: SetDisposition 100
+run AddTopic "corruption"
+ask corruption
+expect journal TG_SS_Yngling == 110
+
+case: thieves-other-molagmer-gifts
+cell: Ald-ruhn, Guild of Mages
+run PCJoinFaction "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal TG_SS_ChurchPolice 10
+run Player->AddItem "bk_briefhistoryempire1" 1
+run Player->AddItem "bk_briefhistoryempire2" 1
+run Player->AddItem "bk_briefhistoryempire3" 1
+run Player->AddItem "bk_briefhistoryempire4" 1
+do Ash.Talk vala catraso
+wait speaker == vala catraso within 5
+run AddTopic "history books"
+ask history books
+choose 2
+expect journal TG_SS_Plutocrats == 30
+run Player->AddItem "exquisite_amulet_hlervu1" 1
+run Player->AddItem "common_glove_l_balmolagmer" 1
+run Player->AddItem "common_glove_r_balmolagmer" 1
+do Ash.Goodbye
+go outdoors by -7301 53167 2379
+run Player->SetHealth 9000
+do Ash.Face braynas hlervu 120
+do Ash.Talk braynas hlervu
+wait speaker == braynas hlervu within 5
+run @braynas hlervu: SetDisposition 100
+run AddTopic "Hlervu Locket"
+ask hlervu locket
+choose 3
+choose 1
+expect journal TG_SS_Generosity1 == 50
+run Player->AddItem "misc_dwrv_goblet10_tgcp" 1
+do Ash.Goodbye
+go outdoors by 32874 -99385 1091
+run Player->SetHealth 9000
+do Ash.Face danso indules 120
+do Ash.Talk danso indules
+wait speaker == danso indules within 5
+run @danso indules: SetDisposition 100
+run AddTopic "Dwemer goblet"
+ask dwemer goblet
+choose 3
+choose 1
+expect journal TG_SS_ChurchPolice == 60
+
+case: thieves-other-molagmer-gloves-on
+cell: Vivec, St. Delyn Canal South-One
+run PCJoinFaction "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal TG_SS_ChurchPolice 10
+run Journal TG_SS_GreedySlaver 10
+run Journal TG_SS_Generosity2 10
+run Player->AddItem "common_glove_l_balmolagmer" 1
+run Player->AddItem "common_glove_r_balmolagmer" 1
+do Ash.UseItem common_glove_l_balmolagmer
+do Ash.UseItem common_glove_r_balmolagmer
+pause 1
+run Player->AddItem "exquisite_ring_brallion" 1
+do Ash.Talk ilmeni dren
+wait speaker == ilmeni dren within 5
+run @ilmeni dren: SetDisposition 100
+run AddTopic "Brallion's Ring"
+ask brallion's ring
+choose 3
+choose 2
+expect journal TG_SS_GreedySlaver == 55
+run Player->AddItem "misc_dwrv_goblet10_tgcp" 1
+do Ash.Goodbye
+go outdoors by 32874 -99385 1091
+run Player->SetHealth 9000
+do Ash.Face danso indules 120
+do Ash.Talk danso indules
+wait speaker == danso indules within 5
+run @danso indules: SetDisposition 100
+run AddTopic "Dwemer goblet"
+ask dwemer goblet
+choose 3
+choose 2
+expect journal TG_SS_ChurchPolice == 55
+run Player->AddItem "bk_indreledeed" 1
+do Ash.Goodbye
+go outdoors by -12181 -71430 98
+run Player->SetHealth 9000
+do Ash.Face indrele rathryon 120
+do Ash.Talk indrele rathryon
+wait speaker == indrele rathryon within 5
+run @indrele rathryon: SetDisposition 100
+run AddTopic "forged land deed"
+ask forged land deed
+choose 3
+choose 2
+expect journal TG_SS_Generosity2 == 55
+
+case: thieves-other-molagmer-people-dead
+cell: Vivec, St. Delyn Canal South-One
+run PCJoinFaction "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run Player->SetHealth 9000
+run @ilmeni dren: SetHealth 0
+wait dead ilmeni dren == 1 within 5
+go outdoors by -7301 53167 2379
+run Player->SetHealth 9000
+run @braynas hlervu: SetHealth 0
+wait dead braynas hlervu == 1 within 5
+# he speaks of these things only to who wears the gloves
+run Player->AddItem "common_glove_l_balmolagmer" 1
+run Player->AddItem "common_glove_r_balmolagmer" 1
+do Ash.UseItem common_glove_l_balmolagmer
+do Ash.UseItem common_glove_r_balmolagmer
+go Vivec, Simine Fralinie: Bookseller
+do Ash.Talk stacey
+wait speaker == stacey within 5
+run @stacey: SetDisposition 100
+run Journal TG_SS_Generosity1 10
+run AddTopic "Hlervu Locket"
+ask hlervu locket
+expect journal TG_SS_Generosity1 == 110
+run Journal TG_SS_GreedySlaver 10
+run AddTopic "Brallion's Ring"
+ask brallion's ring
+expect journal TG_SS_GreedySlaver == 110
+
+case: thieves-other-brallion-dead
+cell: Big Head's Shack
+run PCJoinFaction "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+go outdoors by 145986 39078 915
+run Player->SetHealth 9000
+run @brallion: SetHealth 0
+wait dead brallion == 1 within 5
+go Vivec, Simine Fralinie: Bookseller
+do Ash.Talk stacey
+wait speaker == stacey within 5
+run @stacey: SetDisposition 100
+run AddTopic "Brallion's Ring"
+ask brallion's ring
+expect journal TG_SS_GreedySlaver == 120
+
+# 4. The Temple
+case: temple-other-healed-dead
+cell: Maelkashishi, Shrine
+run PCJoinFaction "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run Player->SetHealth 9000
+run Journal TT_Compassion 10
+run Player->SetHealth 9000
+run @bulfim_gra_shugarz: SetHealth 0
+wait dead bulfim_gra_shugarz == 1 within 5
+go Ald-ruhn, Temple
+do Ash.Talk tuls valen
+wait speaker == tuls valen within 5
+run @tuls valen: SetDisposition 100
+run AddTopic "compassion"
+ask compassion
+expect journal TT_Compassion == 200
+do Ash.Goodbye
+go outdoors by 109901 122030 82
+run Journal TT_CuringTouch 10
+run Player->SetHealth 9000
+run @lette: SetHealth 0
+wait dead lette == 1 within 5
+go Molag Mar, Temple
+do Ash.Talk tharer rotheloth
+wait speaker == tharer rotheloth within 5
+run @tharer rotheloth: SetDisposition 100
+run AddTopic "Lette"
+ask lette
+expect journal TT_CuringTouch == 200
+
+case: temple-other-tanusea
+cell: Vivec, Arena Pit
+run PCJoinFaction "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run Player->SetHealth 9000
+run Journal TT_DiseaseCarrier 10
+do Ash.Talk tanusea veloth
+wait speaker == tanusea veloth within 5
+run AddTopic "leave Vivec City"
+ask leave vivec city
+choose 1
+expect journal TT_DiseaseCarrier == 30
+do Ash.Goodbye
+run @tanusea veloth: SetHealth 0
+wait journal TT_DiseaseCarrier == 40 within 5
+go Vivec, High Fane
+do Ash.Talk endryn llethan
+wait speaker == endryn llethan within 5
+run @endryn llethan: SetDisposition 100
+run AddTopic "leave Vivec City"
+ask leave vivec city
+expect journal TT_DiseaseCarrier == 110
+
+case: temple-other-elvil-dead
+cell: Big Head's Shack
+run PCJoinFaction "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run Journal TT_FalseIncarnate 10
+go outdoors by 53888 -50588 192
+run Player->SetHealth 9000
+run @elvil vidron: SetHealth 0
+wait journal TT_FalseIncarnate == 60 within 5
+
+case: temple-other-relics-for-the-patriarch
+cell: Ghostgate, Temple
+run PCJoinFaction "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run Journal TT_FelmsCleaver 100
+run Journal TT_HairShirt 100
+run Journal TT_LlothisCrosier 100
+run Journal TT_RilmsShoes 100
+do Ash.Talk uvoo llaren
+wait speaker == uvoo llaren within 5
+run @uvoo llaren: SetDisposition 100
+run AddTopic "Cleaver of St. Felms"
+ask cleaver of st. felms
+expect journal TT_FelmsCleaver == 110
+run AddTopic "Lost Kogoruhn"
+ask lost kogoruhn
+expect journal TT_HairShirt == 110
+run AddTopic "Crosier of St. Llothis"
+ask crosier of st. llothis
+expect journal TT_LlothisCrosier == 110
+expect item cleaverstfelms == 1
+do Ash.Goodbye
+go Vivec, High Fane
+do Ash.Talk endryn llethan
+wait speaker == endryn llethan within 5
+run @endryn llethan: SetDisposition 100
+run AddTopic "Shoes of St. Rilms"
+ask shoes of st. rilms
+expect journal TT_RilmsShoes == 110
+
+case: temple-other-monks-dead
+cell: Big Head's Shack
+run PCJoinFaction "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+go outdoors by 21774 35126 1958
+run Player->SetHealth 9000
+run @assantushansar: SetHealth 0
+wait dead assantushansar == 1 within 5
+go outdoors by 39815 154564 929
+run Player->SetHealth 9000
+run @sendus sathis: SetHealth 0
+wait dead sendus sathis == 1 within 5
+go Ghostgate, Temple
+do Ash.Talk uvoo llaren
+wait speaker == uvoo llaren within 5
+run @uvoo llaren: SetDisposition 100
+run AddTopic "Assantus Hansar"
+ask assantus hansar
+expect journal TT_MinistryHeathen == 200
+run AddTopic "food and drink"
+ask food and drink
+expect journal TT_SupplyMonk == 200
+run Journal TT_SevenGraces 100
+run Journal TT_Hassour 100
+do Ash.Goodbye
+go Ald-ruhn, Temple
+do Ash.Talk tuls valen
+wait speaker == tuls valen within 5
+run @tuls valen: SetDisposition 100
+run AddTopic "duties"
+ask duties
+expect journal TT_MaarGan == 110
+
+case: temple-other-pilgrims-path-is-read
+cell: Ald-ruhn, Galsa Gindu's House
+do Ash.Use bk_pilgrimspath
+wait journal TT_PilgrimsPath == 100 within 5
+
+# 5. The Imperial Legion
+case: legion-other-courtesy-lost
+cell: Ghostgate, Tower of Dusk Lower Level
+run PCJoinFaction "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run Player->AddItem "imperial_chain_cuirass" 1
+do Ash.UseItem imperial_chain_cuirass
+run Journal IL_Courtesy 10
+do Ash.Talk salyn sarethi
+wait speaker == salyn sarethi within 5
+run @salyn sarethi: SetDisposition 100
+run AddTopic "riddle"
+ask riddle
+choose 8
+choose 10
+expect journal IL_Courtesy == 70
+do Ash.Goodbye
+go Ebonheart, Hawkmoth Legion Garrison
+do Ash.Talk frald the white
+wait speaker == frald the white within 5
+run @frald the white: SetDisposition 100
+run AddTopic "courtesy"
+ask courtesy
+expect journal IL_Courtesy == 110
+
+case: legion-other-entius-killed
+cell: Vivec, Arena Storage
+run PCJoinFaction "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run Player->AddItem "imperial_chain_cuirass" 1
+do Ash.UseItem imperial_chain_cuirass
+run Journal IL_ProtectEntius 70
+run Player->SetHealth 9000
+run @saprius entius: SetHealth 0
+wait dead saprius entius == 1 within 5
+go Ebonheart, Hawkmoth Legion Garrison
+do Ash.Talk frald the white
+wait speaker == frald the white within 5
+run @frald the white: SetDisposition 100
+run AddTopic "Saprius Entius"
+ask saprius entius
+expect journal IL_ProtectEntius == 200
+
+
+case: legion-other-radds-people-dead
+cell: Abernanit
+run PCJoinFaction "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run Player->AddItem "imperial_chain_cuirass" 1
+do Ash.UseItem imperial_chain_cuirass
+run Journal IL_ScrapMetal 100
+run Player->SetHealth 9000
+run @dandsa: SetHealth 0
+wait dead dandsa == 1 within 5
+go Shashurari Camp, Zennammu's Yurt
+run Player->SetHealth 9000
+run @jocien ancois: SetHealth 0
+wait dead jocien ancois == 1 within 5
+go Moonmoth Legion Fort, Interior
+do Ash.Talk radd hard-heart
+wait speaker == radd hard-heart within 5
+run @radd hard-heart: SetDisposition 100
+run AddTopic "Dandsa"
+ask dandsa
+expect journal IL_Damsel == 200
+run AddTopic "Jocien Ancois"
+ask jocien ancois
+expect journal IL_RescueHermit == 200
+
+case: legion-other-darius-people-dead
+cell: Gnisis, Lower Eggmine
+run PCJoinFaction "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run Player->AddItem "imperial_chain_cuirass" 1
+do Ash.UseItem imperial_chain_cuirass
+run Journal IL_GnisisBlight 10
+run Player->SetHealth 9000
+run @kwama queen_gnisis: SetHealth 0
+wait dead kwama queen_gnisis == 1 within 5
+go Aidanat Camp, Abassel's Yurt
+run Journal IL_RescuePilgrim 10
+run Player->SetHealth 9000
+run @madura seran: SetHealth 0
+wait dead madura seran == 1 within 5
+go Gnisis, Arvs-Drelen
+run Player->SetHealth 9000
+run @ragash gra-shuzgub: SetHealth 0
+wait dead ragash gra-shuzgub == 1 within 5
+go Gnisis, Madach Tradehouse
+do Ash.Talk general darius
+wait speaker == general darius within 5
+run @general darius: SetDisposition 100
+run AddTopic "Eggmine"
+ask eggmine
+expect journal IL_GnisisBlight == 200
+run AddTopic "Madura Seran"
+ask madura seran
+expect journal IL_RescuePilgrim == 200
+run AddTopic "Ragash gra-Shuzgub"
+ask ragash gra-shuzgub
+expect journal IL_RescueRagash == 200
+run Journal IL_WidowLand 10
+run Player->AddItem "bk_widowdeed" 1
+run AddTopic "land deed"
+ask land deed
+choose 1
+expect journal IL_WidowLand == 100
+expect item imperial broadsword == 1
+
+case: legion-other-imsins-people-dead
+cell: Assumanu
+run PCJoinFaction "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run Player->AddItem "imperial_chain_cuirass" 1
+do Ash.UseItem imperial_chain_cuirass
+run Player->SetHealth 9000
+run @varona nelas: SetHealth 0
+wait dead varona nelas == 1 within 5
+go Ashurnibibi, Shrine
+run Player->SetHealth 9000
+run @joncis dalomax: SetHealth 0
+wait dead joncis dalomax == 1 within 5
+go Ald-ruhn, Drinar Varyon's House
+run Player->SetHealth 9000
+run @drinar varyon: SetHealth 0
+wait dead drinar varyon == 1 within 5
+go Buckmoth Legion Fort, Interior
+do Ash.Talk imsin the dreamer
+wait speaker == imsin the dreamer within 5
+run @imsin the dreamer: SetDisposition 100
+run AddTopic "maiden's token"
+ask maiden's token
+expect journal IL_MaidenToken == 120
+run AddTopic "Joncis Dalomax"
+ask joncis dalomax
+expect journal IL_RescueKnight == 200
+run AddTopic "Drinar Varyon"
+ask drinar varyon
+expect journal IL_Smuggler == 200
+
+case: legion-other-glove-returned
+cell: Vivec, St. Delyn Canal South-One
+run PCJoinFaction "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run PCRaiseRank "Imperial Legion"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IL_RescueKnight 100
+run Journal IL_MaidenToken 10
+run Player->AddItem "expensive_glove_left_ilmeni" 1
+do Ash.Talk ilmeni dren
+wait speaker == ilmeni dren within 5
+run AddTopic "my glove"
+ask my glove
+choose 1
+expect journal IL_MaidenToken == 70
+run Player->AddItem "imperial_chain_cuirass" 1
+do Ash.UseItem imperial_chain_cuirass
+do Ash.Goodbye
+go Buckmoth Legion Fort, Interior
+do Ash.Talk imsin the dreamer
+wait speaker == imsin the dreamer within 5
+run @imsin the dreamer: SetDisposition 100
+run AddTopic "maiden's token"
+ask maiden's token
+expect journal IL_MaidenToken == 110

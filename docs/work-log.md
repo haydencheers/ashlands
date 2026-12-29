@@ -758,3 +758,21 @@ The first entries were written the same morning, some hours after the work, from
 - **New:** a werewolf is seen from behind as the beast, and has its own arms before the eyes, with the movements the data gives them (`wolf\skin.1st.nif`). Two cases. **Not seen yet by a person.**
 - **Once:** a test game ended without a word in the middle of a case and left no record; the same case ran three times after without fault. Not explained.
 - **Old plans** (features, completion, plan-to-finish) are marked as history; remaining.md is the one list.
+
+### Second endings of small quests, and the walk-in events (row 30)
+- **What:** 363 cases in seven new files, made from `tests/sources`: `other-ends-roadside` (54), `-guilds` (51: Fighters, Mages, Thieves, Temple, Legion), `-houses` (47, with the Morag Tong), `-towns` (45: towns, Daedra, Mournhold, vampires),
+  `-bloodmoon` (39, with Raven Rock), `-prophecy` (84: the main quest, the Blades, Tribunal), `-cult` (43); ten more entries in `other-ends-vivec`. New: `tools/untested-journal.pl` (docs/testing.md). `tools/walk-in-events.pl` counts a case that
+  waits with `>=` too: where somebody speaks at once, only the next number can be seen.
+- **Counted:** 3,102 journal entries have words and are set by something; for 881 no case waited, now for 120. All 77 walk-in events have a test: of the seven that were listed as open six were tested already with `>=`, and `HH_BeroSupport` 200 is new.
+  The writs of the Morag Tong share one script: shown with Saren and Sadus (one name) and Vendu (two), in secret and with a price on one's head.
+- **Found and mended:** Velanda Omani's two answers over the forged deed came as three broken ones, none with the right number, so the deed could not be given back (`TG_SS_Generosity2` 30): the data closes the first with ' instead of ".
+  It is the only such line in the three masters; it is put together again as meant (`AshDialogue.cpp`).
+- **Open question:** Milyn Faram in Odirniran offers to tell of his research, but once his entry is 50 an earlier line sends the player away, so the seven scrolls (`HT_Odirniran` 60) cannot be had. We speak the first line that fits, also for an answer. A guide says the scrolls
+  are given, and that some players were sent away. Whether the original looks first among the lines that ask for the answer is not known; it was left as it is, and has no case.
+- **Out of reach in the data** (an earlier line or script asks for less, or the greeting ends the talk): `HR_OldFlame` 100, `Town_Ald_Daynes`, `_Llethri` and `_Tiras` 5, `Town_Tel_Vos_Ashur` 5, `VA_VampChild` 130, `BM_SkaalAttack` 95, `IL_KnightShield` 30, `FG_Nchurdamz` 60, `B7_AryonHort` 40,
+  `A2_4_MiloPrisonSafe` 100 by Duldrar Saren, `town_Sadrith` 50 to 60, `IL_Blueprints`. And 154 quests have entries that nothing sets (`never`).
+- **Left without a case:** rumours that chance picks (`town_balmora`, `town_vivec` 5, `VA_VampHunter` 40); what Tel Mora tells a vampire (`VA_VampMarara` 10: the one asked sent the vampire away); the Skaal hunters who get away with the totem; the murder of Ondres Nerano without a duel; the back path's three kinds of Wraithguard; Calvus dying or robbed; steps that a usual case passes without comparing them.
+- **What the tests do not show:** as before: jumps instead of walks, things given, people ended by one command, many begun at the entry an earlier part leaves. The vampire cases set the two globals instead of a bite; the murdered councillors, the matchmaker's evening and the war bots' fight are set as numbers.
+- **Decided by:** the coordinator gave the task. Mine: the order, the mending of the misquoted line, and that `>=` counts as waited for.
+- **Sources:** the dialogue, scripts and journal of the three masters. For Milyn Faram a web search's summary of UESP pages; the pages were not read.
+- **Checked:** all `other-ends-*` and `walk-ins` together at the end: 514 passed, 0 failed. The case for Velanda failed before the mending and passes since. Not checked: the whole suite; the format tests; by a person; with graphics or sound.

@@ -1,0 +1,910 @@
+# The Imperial cult: errands given up, small gifts for the alms, the pledge of Ponius and the clerk who ran, and who shows the way to the
+# relics. guild-imperial-cult.src has the usual ways. Expected entries are the dialogue results in Morrowind.esm
+# (`perl tools/untested-journal.pl show "^ic"`).
+
+# 1. Every errand can be given back
+case: cult-other-errands-given-up
+cell: Ebonheart, Imperial Chapels
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC1_marshmerrow 1
+do Ash.Talk synnolian tunifus
+wait speaker == synnolian tunifus within 5
+choose 2
+expect journal IC1_marshmerrow_not == 1
+do Ash.Goodbye
+
+case: cult-other-muck-given-up
+cell: Ebonheart, Imperial Chapels
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC2_Muck 1
+do Ash.Talk synnolian tunifus
+wait speaker == synnolian tunifus within 5
+choose 2
+expect journal IC2_Muck_not == 1
+
+case: cult-other-willow-given-up
+cell: Ebonheart, Imperial Chapels
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC3_willow 1
+do Ash.Talk synnolian tunifus
+wait speaker == synnolian tunifus within 5
+choose 2
+expect journal IC3_willow_not == 1
+
+case: cult-other-scrib-given-up
+cell: Ebonheart, Imperial Chapels
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC4_scrib 1
+do Ash.Talk synnolian tunifus
+wait speaker == synnolian tunifus within 5
+choose 2
+expect journal IC4_scrib_not == 1
+
+case: cult-other-corkbulb-given-up
+cell: Ebonheart, Imperial Chapels
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC5_corkbulb 1
+do Ash.Talk synnolian tunifus
+wait speaker == synnolian tunifus within 5
+choose 2
+expect journal IC5_corkbulb_not == 1
+
+case: cult-other-rat-given-up
+cell: Ebonheart, Imperial Chapels
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC6_Rat 1
+do Ash.Talk synnolian tunifus
+wait speaker == synnolian tunifus within 5
+choose 2
+expect journal IC6_Rat_not == 1
+
+case: cult-other-netch-given-up
+cell: Ebonheart, Imperial Chapels
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC7_netch 1
+do Ash.Talk synnolian tunifus
+wait speaker == synnolian tunifus within 5
+choose 2
+expect journal IC7_netch_not == 1
+
+case: cult-other-nord-given-up
+cell: Ebonheart, Imperial Chapels
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC_8_Nord_alms 1
+do Ash.Talk iulus truptor
+wait speaker == iulus truptor within 5
+choose 2
+expect journal IC_8_Nord_alms_not == 1
+
+case: cult-other-argonian-given-up
+cell: Ebonheart, Imperial Chapels
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC9_Argonian_alms 1
+do Ash.Talk iulus truptor
+wait speaker == iulus truptor within 5
+choose 2
+expect journal IC9_Argonian_not == 1
+
+case: cult-other-buckmoth-given-up
+cell: Ebonheart, Imperial Chapels
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC10_buckmoth_alms 1
+do Ash.Talk iulus truptor
+wait speaker == iulus truptor within 5
+choose 2
+expect journal IC10_buckmoth_not == 1
+
+case: cult-other-shirt-given-up
+cell: Ebonheart, Imperial Chapels
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC11_shirt 1
+do Ash.Talk iulus truptor
+wait speaker == iulus truptor within 5
+choose 2
+expect journal IC11_shirt_not == 1
+
+case: cult-other-rich-given-up
+cell: Ebonheart, Imperial Chapels
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC13_rich 1
+do Ash.Talk iulus truptor
+wait speaker == iulus truptor within 5
+choose 2
+expect journal IC13_rich_not == 1
+
+case: cult-other-ponius-given-up
+cell: Ebonheart, Imperial Chapels
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC14_Ponius 1
+do Ash.Talk iulus truptor
+wait speaker == iulus truptor within 5
+choose 2
+expect journal IC14_Ponius_not == 1
+
+case: cult-other-limeware-given-up
+cell: Ebonheart, Imperial Chapels
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC15_Missing_Limeware 1
+do Ash.Talk kaye
+wait speaker == kaye within 5
+choose 2
+expect journal IC15_Missing_not == 1
+
+case: cult-other-haunting-given-up
+cell: Ebonheart, Imperial Chapels
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC16_Haunting 1
+do Ash.Talk kaye
+wait speaker == kaye within 5
+choose 2
+expect journal IC16_Haunting_not == 1
+
+case: cult-other-witch-given-up
+cell: Ebonheart, Imperial Chapels
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC17_Witch 1
+do Ash.Talk kaye
+wait speaker == kaye within 5
+choose 2
+expect journal IC17_Witch_not == 1
+
+case: cult-other-silver-given-up
+cell: Ebonheart, Imperial Chapels
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC18_Silver_Staff 1
+do Ash.Talk kaye
+wait speaker == kaye within 5
+choose 2
+expect journal IC18_Silver_not == 1
+
+case: cult-other-restless-given-up
+cell: Ebonheart, Imperial Chapels
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC19_Restless_Spirit 1
+do Ash.Talk kaye
+wait speaker == kaye within 5
+choose 2
+expect journal IC19_Restless_not == 1
+
+# 2. Alms: little from strangers, more from friends; and more brought than was asked
+case: cult-other-alms-of-the-nords
+cell: Ebonheart, Skyrim Mission
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC_8_Nord_alms 1
+do Ash.Talk bedraflod
+wait speaker == bedraflod within 5
+run @bedraflod: SetDisposition 55
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC8_Bedraflod == 10
+do Ash.Goodbye
+do Ash.Talk briring
+wait speaker == briring within 5
+run @briring: SetDisposition 45
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC8_Briring == 10
+do Ash.Goodbye
+do Ash.Talk eiruki hearth-healer
+wait speaker == eiruki hearth-healer within 5
+run @eiruki hearth-healer: SetDisposition 35
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC8_Eiruki == 10
+do Ash.Goodbye
+do Ash.Talk heidmir
+wait speaker == heidmir within 5
+run @heidmir: SetDisposition 55
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC8_Heidmir == 10
+do Ash.Goodbye
+do Ash.Talk ingokning
+wait speaker == ingokning within 5
+run @ingokning: SetDisposition 55
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC8_Ingokning == 10
+do Ash.Goodbye
+
+case: cult-other-alms-of-friendly-nords
+cell: Ebonheart, Skyrim Mission
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC_8_Nord_alms 1
+do Ash.Talk bedraflod
+wait speaker == bedraflod within 5
+run @bedraflod: SetDisposition 100
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC8_Bedraflod == 20
+do Ash.Goodbye
+do Ash.Talk briring
+wait speaker == briring within 5
+run @briring: SetDisposition 100
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC8_Briring == 20
+do Ash.Goodbye
+do Ash.Talk eiruki hearth-healer
+wait speaker == eiruki hearth-healer within 5
+run @eiruki hearth-healer: SetDisposition 100
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC8_Eiruki == 20
+do Ash.Goodbye
+do Ash.Talk ingokning
+wait speaker == ingokning within 5
+run @ingokning: SetDisposition 100
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC8_Ingokning == 20
+do Ash.Goodbye
+expect gold == 80
+go Ebonheart, Imperial Chapels
+do Ash.Talk iulus truptor
+wait speaker == iulus truptor within 5
+do Ash.Goodbye
+run Player->AddItem "gold_001" 20
+do Ash.Talk iulus truptor
+wait speaker == iulus truptor within 5
+choose 3
+expect journal IC_8_Nord_alms == 50
+
+case: cult-other-alms-of-the-argonians
+cell: Ebonheart, Argonian Mission
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC_8_Nord_alms 50
+run Journal IC9_Argonian_alms 1
+do Ash.Talk im_kilaya
+wait speaker == im_kilaya within 5
+run @im_kilaya: SetDisposition 55
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC9_Argonian_alms == 10
+do Ash.Goodbye
+do Ash.Talk on_wan
+wait speaker == on_wan within 5
+run @on_wan: SetDisposition 100
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC9_slave_hiding == 5
+do Ash.Goodbye
+go Ebonheart, Imperial Chapels
+do Ash.Talk iulus truptor
+wait speaker == iulus truptor within 5
+choose 3
+expect journal IC9_Argonian_alms == 50
+expect gold == 0
+
+case: cult-other-alms-in-aldruhn
+cell: Ald-ruhn, The Rat In The Pot
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC10_buckmoth_alms 1
+go Ald-ruhn, The Rat In The Pot
+do Ash.Talk dular gro-buzga
+wait speaker == dular gro-buzga within 5
+run @dular gro-buzga: SetDisposition 100
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC10_dular == 1
+do Ash.Goodbye
+go Ald-ruhn, The Rat In The Pot
+do Ash.Talk estoril
+wait speaker == estoril within 5
+run @estoril: SetDisposition 100
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC10_estoril == 1
+do Ash.Goodbye
+go Ald-ruhn, The Rat In The Pot
+do Ash.Talk tongue_toad
+wait speaker == tongue_toad within 5
+run @tongue_toad: SetDisposition 100
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC10_tongue == 1
+do Ash.Goodbye
+go Ald-ruhn, The Rat In The Pot
+do Ash.Talk yak gro-skandar
+wait speaker == yak gro-skandar within 5
+run @yak gro-skandar: SetDisposition 100
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC10_yak == 1
+do Ash.Goodbye
+go Ald-ruhn, Cienne Sintieve: Alchemist
+do Ash.Talk cienne sintieve
+wait speaker == cienne sintieve within 5
+run @cienne sintieve: SetDisposition 100
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC10_cienne == 1
+do Ash.Goodbye
+go Ald-ruhn, Codus Callonus: Bookseller
+do Ash.Talk codus callonus
+wait speaker == codus callonus within 5
+run @codus callonus: SetDisposition 100
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC10_codus == 1
+do Ash.Goodbye
+go Ald-ruhn, Guild of Mages
+do Ash.Talk edwinna elbert
+wait speaker == edwinna elbert within 5
+run @edwinna elbert: SetDisposition 100
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC10_edwinna == 1
+do Ash.Goodbye
+go Ald-ruhn, Guild of Mages
+do Ash.Talk erranil
+wait speaker == erranil within 5
+run @erranil: SetDisposition 100
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC10_erranil == 1
+do Ash.Goodbye
+go Ald-ruhn, Galthragoth's House
+do Ash.Talk galthragoth
+wait speaker == galthragoth within 5
+run @galthragoth: SetDisposition 100
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC10_galthragoth == 1
+do Ash.Goodbye
+go Ald-ruhn, Morag Tong Guildhall
+do Ash.Talk hoki
+wait speaker == hoki within 5
+run @hoki: SetDisposition 100
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC10_hoki == 1
+do Ash.Goodbye
+go Ald-ruhn, Malpenix Blonia: Trader
+do Ash.Talk malpenix blonia
+wait speaker == malpenix blonia within 5
+run @malpenix blonia: SetDisposition 100
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC10_malpenix == 1
+do Ash.Goodbye
+go Ald-ruhn, Ald Skar Inn
+do Ash.Talk merthierry laelippe
+wait speaker == merthierry laelippe within 5
+run @merthierry laelippe: SetDisposition 100
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC10_merthierry == 1
+do Ash.Goodbye
+go outdoors by -11381 54280 2407
+run Player->SetHealth 9000
+do Ash.Face tauryon 120
+do Ash.Talk tauryon
+wait speaker == tauryon within 5
+run @tauryon: SetDisposition 100
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC10_tauryon == 1
+run Player->AddItem "gold_001" 200
+do Ash.Goodbye
+go Ebonheart, Imperial Chapels
+do Ash.Talk iulus truptor
+wait speaker == iulus truptor within 5
+choose 4
+expect journal IC10_buckmoth_alms == 60
+
+# 3. Brandy asked of the wrong man; jelly from a miner; the chaplain's spell declined
+case: cult-other-small-gifts
+cell: Balmora, Lucky Lockup
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC12_dinner 1
+do Ash.Talk benunius agrudilius
+wait speaker == benunius agrudilius within 5
+run @benunius agrudilius: SetDisposition 35
+run AddTopic "donate Cyrodilic brandy"
+ask donate cyrodilic brandy
+expect journal IC12_Benunius == 1
+expect item potion_comberry_brandy_01 == 1
+
+# 4. Pelelius: accused, threatened, shown the slave's word
+case: cult-other-pelelius-insulted
+cell: Caldera, Governor's Hall
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal IC13_rich 1
+do Ash.Talk cunius pelelius
+wait speaker == cunius pelelius within 5
+run AddTopic "donate 500 drakes"
+ask donate 500 drakes
+choose 1
+expect journal IC13_fight == 1
+wait fighting cunius pelelius == 1 within 5
+
+case: cult-other-pelelius-threatened
+cell: Caldera, Governor's Hall
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC13_rich 1
+run Journal IC13_rumor 1
+do Ash.Talk cunius pelelius
+wait speaker == cunius pelelius within 5
+run AddTopic "donate 500 drakes"
+ask donate 500 drakes
+choose 4
+expect journal IC13_rich == 15
+
+case: cult-other-pelelius-and-the-slaves-word
+cell: Caldera Mine
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal IC13_rich 1
+do Ash.Talk khazura
+wait speaker == khazura within 5
+run @khazura: SetDisposition 100
+run AddTopic "smuggling raw ebony"
+ask smuggling raw ebony
+expect journal IC13_slave == 1
+do Ash.Goodbye
+go Caldera, Governor's Hall
+do Ash.Talk cunius pelelius
+wait speaker == cunius pelelius within 5
+run AddTopic "donate 500 drakes"
+ask donate 500 drakes
+choose 5
+expect journal IC13_rich == 40
+expect item ingred_raw_ebony_01 == 3
+
+# 5. Ponius and the clerk
+case: cult-other-ponius-hears-where
+cell: Ebonheart, East Empire Company Hall
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC14_Ponius 20
+do Ash.Talk okan_shei
+wait speaker == okan_shei within 5
+run @okan_shei: SetDisposition 100
+run AddTopic "Mossanon"
+ask mossanon
+expect journal IC14_Okan == 1
+do Ash.Goodbye
+go Sadrith Mora, Gateway Inn
+do Ash.Talk sinyaramen
+wait speaker == sinyaramen within 5
+run @sinyaramen: SetDisposition 100
+run AddTopic "Mossanon"
+ask mossanon
+expect journal IC14_Sinyaramen == 1
+do Ash.Goodbye
+go Ebonheart, East Empire Company Hall
+do Ash.Talk canctunian ponius
+wait speaker == canctunian ponius within 5
+run @canctunian ponius: SetDisposition 100
+run Journal IC14_Promise 5
+run AddTopic "Mossanon"
+ask mossanon
+choose 1
+expect journal IC14_NotTell == 1
+
+case: cult-other-ponius-hears-all
+cell: Ebonheart, East Empire Company Hall
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC14_Ponius 20
+run Journal IC14_Promise 5
+do Ash.Talk canctunian ponius
+wait speaker == canctunian ponius within 5
+run AddTopic "Mossanon"
+ask mossanon
+choose 2
+expect journal IC14_Tell == 1
+
+case: cult-other-ponius-pledge-delayed
+cell: Ebonheart, East Empire Company Hall
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC14_Ponius 20
+do Ash.Talk canctunian ponius
+wait speaker == canctunian ponius within 5
+run AddTopic "embezzled funds"
+ask embezzled funds
+choose 4
+expect journal IC14_Ponius == 25
+
+case: cult-other-ponius-paid-in-part
+cell: Ebonheart, East Empire Company Hall
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC14_Ponius 20
+run Player->AddItem "gold_001" 2500
+do Ash.Talk canctunian ponius
+wait speaker == canctunian ponius within 5
+run AddTopic "embezzled funds"
+ask embezzled funds
+choose 2
+expect journal IC14_Ponius == 35
+expect gold == 500
+
+case: cult-other-ponius-paid-the-pledge
+cell: Ebonheart, East Empire Company Hall
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC14_Ponius 20
+run Player->AddItem "gold_001" 2500
+do Ash.Talk canctunian ponius
+wait speaker == canctunian ponius within 5
+run AddTopic "embezzled funds"
+ask embezzled funds
+choose 3
+expect journal IC14_Ponius == 40
+expect gold == 1500
+
+case: cult-other-mossanon-demand
+cell: Sadrith Mora, Volmyni Dral's House
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC14_Ponius 20
+do Ash.Talk mossanon
+wait speaker == mossanon within 5
+run @mossanon: SetDisposition 40
+run AddTopic "embezzled funds"
+ask embezzled funds
+choose 1
+expect journal IC14_Demand == 1
+
+case: cult-other-mossanon-promise
+cell: Sadrith Mora, Volmyni Dral's House
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC14_Ponius 20
+do Ash.Talk mossanon
+wait speaker == mossanon within 5
+run @mossanon: SetDisposition 100
+run AddTopic "embezzled funds"
+ask embezzled funds
+choose 2
+expect journal IC14_Promise == 5
+expect gold == 2500
+
+case: cult-other-mossanon-delay
+cell: Sadrith Mora, Volmyni Dral's House
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC14_Ponius 20
+do Ash.Talk mossanon
+wait speaker == mossanon within 5
+run @mossanon: SetDisposition 100
+run AddTopic "embezzled funds"
+ask embezzled funds
+choose 3
+expect journal IC14_Delay == 1
+
+# 6. Where the relics are; who guards them, and who is held there
+case: cult-other-caryarel-asked-about
+cell: Ebonheart, East Empire North Warehouse
+run PCJoinFaction "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC15_Missing_Limeware 1
+go Ald-ruhn, Guild of Mages
+do Ash.Talk anarenen
+wait speaker == anarenen within 5
+run AddTopic "Caryarel"
+ask caryarel
+expect journal IC15_Missing_Limeware == 10
+do Ash.Goodbye
+go Ebonheart, East Empire North Warehouse
+do Ash.Talk fiiriel
+wait speaker == fiiriel within 5
+run AddTopic "Caryarel"
+ask caryarel
+expect journal IC15_Missing_Limeware == 15
+
+case: cult-other-asking-the-scout
+cell: Ald-ruhn, Guild of Fighters
+run PCJoinFaction "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC25_JonHawker 1
+go Maar Gan, Outpost
+do Ash.Talk nuleno tedas
+wait speaker == nuleno tedas within 5
+run @nuleno tedas: SetDisposition 100
+run AddTopic "Ring of the Wind"
+ask ring of the wind
+expect journal IC25_JonHawker == 5
+run AddTopic "Boots of the Apostle"
+ask boots of the apostle
+expect journal IC26_AmaNin == 5
+run AddTopic "sealed Daedric ruin"
+ask sealed daedric ruin
+expect journal IC29_Crusher == 10
+
+case: cult-other-prisoners-without-a-scroll
+cell: Nammu
+run PCJoinFaction "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run Player->SetHealth 9000
+run Journal IC25_JonHawker 1
+do Ash.Face jon hawker 120
+do Ash.Talk jon hawker
+wait speaker == jon hawker within 5
+run AddTopic "Divine Intervention"
+ask divine intervention
+expect journal IC25_JonHawker_free == 1
+do Ash.Goodbye
+go Berandas, Underground
+run Player->SetHealth 9000
+run Journal IC26_AmaNin 1
+do Ash.Face ama nin_disguisemara 120
+do Ash.Talk ama nin_disguisemara
+wait speaker == ama nin_disguisemara within 5
+run AddTopic "Divine Intervention"
+ask divine intervention
+expect journal IC26_AmaNin_free == 1
+
+case: cult-other-oracle-boots
+cell: Ebonheart, Imperial Chapels
+run PCJoinFaction "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC0_Maran_token 5
+run Journal IC0_Stendarr_token 5
+run Journal IC26_AmaNin 1
+run Player->AddItem "boots_apostle_unique" 1
+do Ash.Talk lalatia varian
+wait speaker == lalatia varian within 5
+expect journal IC26_AmaNin == 50
+
+case: cult-other-oracle-scroll
+cell: Ebonheart, Imperial Chapels
+run PCJoinFaction "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC0_Maran_token 5
+run Journal IC0_Stendarr_token 5
+run Journal IC28_Urjorad 1
+run Player->AddItem "sc_fiercelyroastthyenemy_unique" 1
+do Ash.Talk lalatia varian
+wait speaker == lalatia varian within 5
+expect journal IC28_Urjorad == 50
+expect item sc_fiercelyroastthyenemy_unique == 0
+
+case: cult-other-adusamsi-free
+cell: Rotheran, Arena
+run PCJoinFaction "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal IC0_Maran_token 5
+run Journal IC0_Stendarr_token 5
+run Journal IC27_Oracle 1
+run Journal IC27_Oracle_A 10
+run Player->AddItem "adusamsi's_ring" 1
+do Ash.Face adusamsi assurnarairan 120
+do Ash.Talk adusamsi assurnarairan
+wait speaker == adusamsi assurnarairan within 5
+expect journal IC27_Oracle_A == 40
+do Ash.Goodbye
+run Journal IC25_JonHawker 50
+run Journal IC26_AmaNin 50
+go Ebonheart, Imperial Chapels
+do Ash.Talk lalatia varian
+wait speaker == lalatia varian within 5
+expect journal IC27_Oracle == 50
+expect item adusamsi's_ring == 1
+
+# 7. Joining, and the rings for those who serve well
+case: cult-other-joining
+cell: Ebonheart, Imperial Chapels
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->AddItem "gold_001" 50
+do Ash.Talk iulus truptor
+wait speaker == iulus truptor within 5
+run AddTopic "join the Imperial Cult"
+ask join the imperial cult
+expect journal IC_guide == 1
+do Ash.Goodbye
+go Ebonheart, Imperial Chapels
+do Ash.Talk lalatia varian
+wait speaker == lalatia varian within 5
+run AddTopic "join the Imperial Cult"
+ask join the imperial cult
+choose 1
+expect journal IC0_ImperialCult == 1
+expect rank Imperial Cult == 0
+expect gold == 0
+
+case: cult-other-septim-ring
+cell: Ebonheart, Imperial Chapels
+run PCJoinFaction "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC0_Maran_token 5
+run Journal IC0_Stendarr_token 5
+do Ash.Talk kaye
+wait speaker == kaye within 5
+expect journal IC0_Septim_token == 5
+expect item septim ring == 1
+
+case: cult-other-akatosh-ring
+cell: Ebonheart, Imperial Chapels
+run PCJoinFaction "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal IC0_Maran_token 5
+run Journal IC0_Stendarr_token 5
+run Journal IC0_Septim_token 5
+do Ash.Talk kaye
+wait speaker == kaye within 5
+expect journal IC0_Akatosh_token == 5
+expect item akatosh ring == 1
+

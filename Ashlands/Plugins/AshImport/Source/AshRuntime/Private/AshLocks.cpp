@@ -1,4 +1,5 @@
 #include "AshLocks.h"
+#include "AshBehind.h"
 #include "AshCombat.h"
 #include "ash/combat/Crime.h"
 #include "AshCharacter.h"
@@ -87,7 +88,7 @@ bool FromAfar(UGameInstance* GI, const UAshReferenceComponent* Ref)
 	if (!Mg || !PC || !Ref->GetOwner() || Mg->Total(ash::magic::fx::Telekinesis) <= 0.f) return false;
 	FVector Eye, Mid, Half;
 	FRotator Way;
-	PC->GetPlayerViewPoint(Eye, Way);
+	AshView::Aim(PC, Eye, Way);  // their own eyes, not the camera behind them
 	Ref->GetOwner()->GetActorBounds(false, Mid, Half);
 	return FMath::Sqrt(FBox(Mid - Half, Mid + Half).ComputeSquaredDistanceToPoint(Eye)) > kArm;
 }

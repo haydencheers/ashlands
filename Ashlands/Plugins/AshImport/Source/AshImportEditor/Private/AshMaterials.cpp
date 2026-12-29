@@ -7,6 +7,7 @@
 #include "Materials/MaterialExpressionAdd.h"
 #include "Materials/MaterialExpressionMax.h"
 #include "Materials/MaterialExpressionPixelDepth.h"
+#include "Materials/MaterialExpressionObjectPositionWS.h"
 #include "Materials/MaterialExpressionSceneDepth.h"
 #include "Materials/MaterialExpressionWorldPosition.h"
 #include "Materials/MaterialExpressionAppendVector.h"
@@ -1033,6 +1034,8 @@ void BuildCover(FBuilder& B, UTexture* Swirl, bool bShine)
 	D->Opacity.Connect(0, B.Mask(Out, false, false, false, true));
 }
 
+#include "AshMagicMaterials.inl"
+
 UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArray, UTexture* DefaultIndex, UTexture* LinearArray)
 {
 	UMaterial* M = NewObject<UMaterial>(Package, Name, RF_Public | RF_Standalone);
@@ -1040,12 +1043,13 @@ UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArr
 	const bool bGround = Kind == EKind::Terrain || Kind == EKind::PackTerrain || Kind == EKind::MapOver;
 	const bool bGrass = Kind == EKind::Grass || Kind == EKind::GrassCut;
 	const bool bWeather = Kind == EKind::Fall || Kind == EKind::Dust || Kind == EKind::Cover || Kind == EKind::Shine;
-	if (!bGround && !bGrass && !bWeather) M->bUsedWithSkeletalMesh = true;
+	const bool bSpell = Kind == EKind::Spell || Kind == EKind::SpellMist || Kind == EKind::SpellShell, bOnBodies = Kind == EKind::Glow || Kind == EKind::Veil;
+	if (!bGround && !bGrass && !bWeather && !bSpell) M->bUsedWithSkeletalMesh = true;
 	// Faces that speak and blink.
-	const bool bFace = Kind == EKind::Opaque || Kind == EKind::Masked || Kind == EKind::Translucent || Kind == EKind::PackOpaque || Kind == EKind::PackMasked || Kind == EKind::PackFoliage || Kind == EKind::PackTranslucent;
+	const bool bFace = Kind == EKind::Opaque || Kind == EKind::Masked || Kind == EKind::Translucent || Kind == EKind::PackOpaque || Kind == EKind::PackMasked || Kind == EKind::PackFoliage || Kind == EKind::PackTranslucent || bOnBodies;
 	if (bFace) M->bUsedWithMorphTargets = true;
 	// Distant statics are instanced; without the flag the game draws them with the default material.
-	if (!bGround && !bWeather) M->bUsedWithInstancedStaticMeshes = true;
+	if (!bGround && !bWeather && !bSpell && !bOnBodies) M->bUsedWithInstancedStaticMeshes = true;
 	FBuilder B{M};
 	if (Kind == EKind::Terrain) BuildTerrain(B, DefaultArray, DefaultIndex);
 	else if (Kind == EKind::PackTerrain) BuildPackTerrain(B, DefaultArray, LinearArray, DefaultIndex);
@@ -1059,6 +1063,10 @@ UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArr
 	else if (Kind == EKind::Water) BuildWater(B);
 	else if (Kind == EKind::Sky) BuildSky(B);
 	else if (Kind == EKind::Fall) BuildFall(B);
+	else if (Kind == EKind::Spell || Kind == EKind::SpellMist) BuildSpell(B, Kind == EKind::Spell);
+	else if (Kind == EKind::SpellShell) BuildSpellShell(B);
+	else if (Kind == EKind::Glow) BuildGlow(B, DefaultArray);
+	else if (Kind == EKind::Veil) BuildVeil(B);
 	else if (Kind == EKind::Dust) BuildDust(B, DefaultArray);
 	else if (Kind == EKind::Cover || Kind == EKind::Shine) BuildCover(B, DefaultArray, Kind == EKind::Shine);
 	else BuildMesh(B, Kind);

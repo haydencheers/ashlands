@@ -19,6 +19,7 @@
 #include "AshRefill.h"
 #include "AshScripts.h"
 #include "AshSound.h"
+#include "AshSpellShow.h"
 #include "AshUnits.h"
 #include "AshVoice.h"
 
@@ -181,6 +182,7 @@ AStaticMeshActor* SpawnMesh(UWorld* World, const FTransform& T, UStaticMesh* Mes
 
 void AddReference(AActor* A, const ash::esm::CellRef& Ref, const ash::esm::BaseObject& Base, const FString& CellName)
 {
+	UAshSpellShowSubsystem::Lying(A, Base);
 	// The importer's rule: plain statics carry no reference unless scripted or persistent.
 	if (Base.type == ash::esm::BaseType::Static && Base.script.empty() && !Ref.persistent) return;
 	UAshReferenceComponent* C = NewObject<UAshReferenceComponent>(A, TEXT("Reference"));

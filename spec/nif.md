@@ -112,6 +112,13 @@ Exact counts from the parser:
 | NiParticleRotation | Modifier, `u8 randomAxis`, `vec3 axis`, `f32 speed` |
 | NiPlanarCollider | Modifier, then **16** floats: bounce, width, height, `vec3 position`, `vec3 xAxis`, `vec3 yAxis`, `vec3 normal`, distance. The draft had 17; corrected from `light_sotha_sparks.nif`, where the 384 × 384 plane at z = 504.68 has distance −504.68. |
 
+### 7.2 The looks of spells (`ash/nif/Show.h`)
+
+What casts, flies, hits and spreads (MGEF, spec/esm.md §4.17) are models that play once or go round (O, 45 `magic_*` files and nine others): particles whose emitter follows keys, so that they leave a
+trail; flat squares that swell from a grain to their size and back (scale keys up to 1.4 million on a shape of a millionth of a unit); and shells whose picture slides (NiUVController) and comes and goes
+(NiAlphaController). Nothing here needs the past, so it is worked out once: a mote is born at a time and a place on its emitter's way and goes on from there; a swelling square is a mote too, one for each
+time it swells (I). A controller's flags, bits 1 and 2, are 0 for one that goes round and 2 for one that stops (I). Not read: morphs (`magic_area_conjure`, `magic_cast_restore`), points that pull.
+
 ## 8. Conventions (V)
 
 **Rotation matrices** are used **as stored**: the 9 floats are row-major, and the transform is applied as `M · v`. A node's local transform is `v' = M·(s·v) + t`, and parent ∘ child composes as usual.

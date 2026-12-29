@@ -34,13 +34,19 @@ enum : int {
     FortifyAttribute = 79, FortifyHealth = 80, FortifyMagicka = 81, FortifyFatigue = 82, FortifySkill = 83,
     FortifyMaximumMagicka = 84, AbsorbAttribute = 85, AbsorbHealth = 86, AbsorbMagicka = 87, AbsorbFatigue = 88,
     AbsorbSkill = 89, ResistFire = 90, ResistFrost = 91, ResistShock = 92, ResistMagicka = 93, ResistPoison = 97,
-    ResistParalysis = 99,
+    ResistCorprus = 96, WeaknessCorprus = 34, ResistParalysis = 99, Corprus = 132, SunDamage = 135,
 };
 }  // namespace fx
 
 ASH_API const char* effectName(int effect);              // "Fire Damage"; "" if out of range
 ASH_API bool harmful(int effect);                        // resisted, and a hostile act on someone else
 ASH_API bool instant(int effect);                        // does its work once, whatever the duration
+// Whether Reflect can send it back. The masters mark no effect as proof against it, so the rule is ours (I): what their records leave
+// to no spellmaker and no enchanter (the sun on a vampire, corprus, stunted magicka) is no spell to be thrown back.
+ASH_API bool reflectable(const esm::MagicEffectData& effect);
+ASH_API bool isCorprus(const esm::SpellData& spell);
+// How many times its first strength corprus has after so many days, for somebody with this much resistance to it (percent; weakness below 0).
+ASH_API float corprusGrowth(int days, float resistance);
 ASH_API std::string describe(const esm::MagicEffect& e);  // "Restore Health 5-10 pts for 3 s on self"
 ASH_API int32_t schoolSkill(int32_t school);             // the skill that governs a school
 // The school of a spell: that of its first effect.

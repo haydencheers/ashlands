@@ -19,6 +19,7 @@ add_library(ash_formats STATIC
     src/nif/NifScene.cpp
     src/nif/NifSkeleton.cpp
     src/nif/Particles.cpp
+    src/nif/Show.cpp
     src/nif/Smooth.cpp
     src/nif/NifAnimation.cpp
     src/image/Image.cpp
@@ -97,6 +98,6 @@ target_link_libraries(nifsurvey PRIVATE ash_formats)
 target_link_libraries(esmdump PRIVATE ash_formats)
 
 enable_testing()
-add_executable(ash_formats_tests tests/test_main.cpp tests/test_esm.cpp tests/test_bsa.cpp tests/test_nif.cpp tests/test_image.cpp tests/test_actor.cpp tests/test_anim.cpp tests/test_dialogue.cpp tests/test_session.cpp tests/test_script.cpp tests/test_script_vm.cpp tests/test_items.cpp tests/test_questitems.cpp tests/test_character.cpp tests/test_combat.cpp tests/test_vfs.cpp tests/test_audio.cpp tests/test_social.cpp tests/test_magic.cpp tests/test_nav.cpp tests/test_quest.cpp tests/test_quest_file.cpp tests/test_alchemy.cpp tests/test_making.cpp tests/test_pack.cpp tests/test_packset.cpp tests/test_solid.cpp tests/test_map.cpp tests/test_smooth.cpp tests/test_particles.cpp tests/test_lively.cpp tests/test_scatter.cpp tests/test_text.cpp tests/test_world.cpp)
+add_executable(ash_formats_tests tests/test_main.cpp tests/test_esm.cpp tests/test_bsa.cpp tests/test_nif.cpp tests/test_image.cpp tests/test_actor.cpp tests/test_anim.cpp tests/test_dialogue.cpp tests/test_session.cpp tests/test_script.cpp tests/test_script_vm.cpp tests/test_items.cpp tests/test_questitems.cpp tests/test_character.cpp tests/test_combat.cpp tests/test_vfs.cpp tests/test_audio.cpp tests/test_social.cpp tests/test_magic.cpp tests/test_nav.cpp tests/test_quest.cpp tests/test_quest_file.cpp tests/test_alchemy.cpp tests/test_making.cpp tests/test_pack.cpp tests/test_packset.cpp tests/test_solid.cpp tests/test_map.cpp tests/test_smooth.cpp tests/test_particles.cpp tests/test_show.cpp tests/test_lively.cpp tests/test_scatter.cpp tests/test_text.cpp tests/test_world.cpp)
 target_link_libraries(ash_formats_tests PRIVATE ash_formats)
 add_test(NAME ash_formats_tests COMMAND ash_formats_tests)

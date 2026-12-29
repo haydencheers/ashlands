@@ -300,3 +300,63 @@ hold magicka == $left for 0.4
 pause 1
 press Q
 wait magicka < $left within 2
+
+# Burden weighs on others as on the player (B-081): beyond five times their strength they only walk.
+case: burden-slows-others
+tags: quick
+cell: Vivec, Arena Pit
+run PlaceAtPC "fargoth" 1 300 0
+wait here fargoth == 1 within 3
+run @fargoth: SetStrength 10
+expect laden fargoth == 0
+run Player->Cast "crushing burden" "fargoth"
+wait laden fargoth == 1 within 1
+wait laden fargoth == 0 within 14
+
+# The sun burns whoever it burns, by day and under the sky (B-081). The ability of vampires takes 5 a second.
+case: the-sun-burns-others
+cell: Seyda Neen, Fargoth's House
+go outdoors by -11300 -70600 200
+do Ash.Time 23
+run PlaceAtPC "tolvise othralen" 1 300 0
+wait here tolvise othralen == 1 within 3
+run @tolvise othralen: SetHealth 500
+run @tolvise othralen: AddSpell "vampire sun damage"
+wait effect 135 on tolvise othralen >= 5 within 3
+hold health tolvise othralen == 500 for 3
+do Ash.Time 12
+wait health tolvise othralen < 495 within 5
+expect bounty == 0
+expect fighting tolvise othralen == 0
+
+# What the records leave to no spellmaker cannot be sent back (B-082): the weakness to fire returns, the sun stays.
+case: the-sun-is-not-reflected
+tags: quick
+cell: Vivec, Arena Pit
+run PlaceAtPC "fargoth" 1 300 0
+wait here fargoth == 1 within 3
+run @fargoth: AddSpell "reflect_60"
+run @fargoth: AddSpell "reflect_20"
+run @fargoth: AddSpell "almalexia's shield"
+wait effect 68 on fargoth >= 100 within 3
+run Player->Cast "vampire sun damage" "fargoth"
+expect effect 135 on fargoth == 5
+expect effect 28 on fargoth == 0
+expect effect 28 == 50
+expect effect 135 == 0
+
+# Corprus does not grow in the resistant (B-079), and is no blight that a common cure takes away, though it is written down as one.
+case: corprus-and-the-resistant
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+run Player->SetHealth 9000
+run Player->AddSpell "corprus immunity"
+wait effect 96 == 100 within 3
+run Player->AddSpell "corprus"
+wait effect 79 >= 2 within 3
+let first = effect 79
+do Ash.Later 50
+hold effect 79 == $first for 3
+run Player->Cast "cure blight_self" Player
+pause 1
+expect knows corprus == 1

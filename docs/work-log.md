@@ -708,20 +708,24 @@ The first entries were written the same morning, some hours after the work, from
 - **What:** docs/remaining.md, 53 rows, from all plans and lists; four findings of the audit had no card. **Decided by:** the owner asked for it. Older plans still call things missing that are done; the code decided.
 
 
-### The start of a character, keys, options, controller (rows 21 to 26; F-a, F-e, F-f)
-- **What, the start:** race, sex, face and hair are chosen beside a figure one can turn, near enough to see the face; ten questions lead to a class, or one is picked, or made in 13 steps (with a way back) and named; the skills of the
-  start teach spells; the name is asked for by the box that has letters for the controller. The choice shows on the figure in the inventory and, new, in the character sheet. Save version 30: face, hair, the class's name, the spells given.
-- **What, keys:** 47 actions, all of them settable, among them the menu, quick save and load, always run, walking on, the quick keys and eight keys inside windows; a key the player chose earlier is never taken by a new action. Windows still
-  know only the keys they were built with: the key pressed is exchanged for that one before it reaches them. In every window the arrows bring and move the highlight, Enter chooses; Escape now ends a conversation too.
-- **What, handy things:** next and previous weapon (] and [) and spell (= and -), H hides the display, F12 keeps a picture in Documents\Ashlands; with the controller LT held and d-pad, View, Menu, LB, left stick click. Always the best blow.
-- **What, options:** view distance, shadows, vertical sync, frame limit; stick speed, dead zone, vibration, the buttons' names (Xbox, PlayStation, Nintendo, or by the controller); colours for the colour-blind; everything reset. What the
-  player has set stays; the stick is as fast as the mouse until chosen, and the engine's settings are touched only by a choice.
-- **What, loading:** a bar under the moving dots, by the things placed so far. Before the building begins nothing is claimed.
-- **Decided by:** the coordinator's task from the owner's list. Mine: the keys, the numbers, view distance as squares of land (the engine's own setting would have changed next to nothing here), names of buttons instead of pictures, and that
-  characters made earlier are not given the spells of the start.
-- **Sources:** BODY, SPEL, CLAS and GMST records and `[Question n]` in the player's `Morrowind.ini`, read when asked, none of it copied; general knowledge of how the original counts chances; for the colours the published set of Okabe and Ito.
-  The original's table from answers to classes was not looked up: ours is another (spec/rules.md 15).
-- **Mended on the way:** a class of one's own was called by its inner code in talk and in the list of saves; the keys for slash and thrust were always A, D and W, whatever was set; the class builder did not hear Escape.
-- **Checked:** format tests; `chargen.txt` (8), `handy.txt` (5), 12 new cases in `options.txt`, and those near by, without graphics; a build with every file on its own.
-- **Not checked:** anything seen or felt: the figure and its nearness, layout, colours, the bar, vibration, which make a controller says it is, vertical sync and frame limit, the picture written. No save older than this version was loaded.
-- **Left:** the controller's buttons cannot be changed; people whose numbers are worked out still get no worked-out spells (B-038, second half); a class of one's own has no description.
+### How magic looks (B-033), and what was left of cards C-c and C-d
+- **What:** the coloured ball and its sparks are gone. Each magic effect names its own looks and particle picture in the data; they are read from the player's files and played: about the caster, in both hands until the spell leaves
+  them, on the bolt, on whoever is struck, and over the area as far as the spell reaches. Shields, burning, poison, paralysis and the like go on being seen on others while they last. Light wanders over enchanted things on the ground,
+  in the hand and worn, and over whoever is under a passing spell. The invisible and the chameleon are seen through by degrees, one's own hands too. Summoned creatures come and go with a flash. A werewolf sees in the beast's colours
+  and is heard: it howls, growls, sniffs, and its claws sound like claws (`AshSpellShow`, `ash/nif/Show.h`, five materials of our own, `AshWerewolf`).
+- **How:** a look is worked out once into a list of motes, each with its time and place of birth, and the graphics card moves them by the clock alone. At most 48 looks, 8 lamps without shadows and 8 people with a look that goes on; what is
+  further than 60 m does not begin. With 48 at once: 0.015 ms of a frame on the processor. What they cost on the graphics card has not been measured.
+- **Also:** Burden slows others as it does the player; Sun Damage burns others by day; Reflect sends back only what can be sent back, and to whoever cast it; Resist Corprus slows its growth and counts for catching it.
+- **Found and mended:** Night Eye and Blind put their brightness in the place of the room's own instead of on top of it. Cure Blight cured corprus, which is written down as a blight. A spell from one person reflected by another came
+  back upon the player.
+- **Not as the card said:** no record in the masters marks an effect as proof against Reflect. The rule is ours: what the records leave to no spellmaker and no enchanter is no spell to send back.
+- **Decided by:** the owner asked for the look of spells. Mine: the bounds, the share that is seen through, the brightness, the rule for Reflect, how resistance slows corprus.
+- **Sources:** the three masters and the models in Morrowind.bsa, read with our own reader; general knowledge of the game for hands that glow and things that shimmer.
+- **Checked:** ten cases in `spell-looks.txt`, four in `magic.txt` (these four fail without the change), four format tests.
+- **Not checked:** nobody has seen or heard any of it: brightness, size and how much the first person view is filled are guesses (`Ash.MagicBright`).
+- **Left:** shapes that bend in two of the models stand still; two or more spells in one bolt fly in one place, not in the original's pattern; pieces of art packs that are enchanted do not shimmer when worn; the werewolf's claws in first person.
+
+### Three helpers' work joined
+- **What:** crafts and dealings, the start of a character, and the look of magic, merged one after the other with the view from behind. The body seen from behind has the face and hair chosen.
+- **Found in joining:** the rule that a trap sprung from more than 3 m hits nobody measured from the camera, so from behind every trap was harmless; it measures from the player's eyes now (`a-trap-knows-the-hand-not-the-camera`). The controller's View button: a tap is
+  the map, held the other view, with LT the display.

@@ -138,3 +138,16 @@ pause 1
 expect lies-as fargoth == $a
 expect lies-as arrille == $b
 expect lies-as tolvise othralen == $c
+
+# A script's order to wear something counts more than what is better, until the thing is gone.
+case: told-to-wear-the-worse
+cell: Vivec, Arena Pit
+run PlaceAtPC "fargoth" 1 200 1
+wait here fargoth == 1 within 3
+run @fargoth: AddItem "ebony_cuirass" 1
+run @fargoth: AddItem "iron_cuirass" 1
+expect outfit fargoth ~ ebony_cuirass
+run @fargoth: Equip "iron_cuirass"
+expect outfit fargoth ~ iron_cuirass
+run @fargoth: RemoveItem "iron_cuirass" 1
+expect outfit fargoth ~ ebony_cuirass

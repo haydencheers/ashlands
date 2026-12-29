@@ -13,6 +13,7 @@
 #include "AshMessages.h"
 #include "AshMap.h"
 #include "AshMagic.h"
+#include "AshSpellShow.h"
 #include "AshServices.h"
 #include "Components/PointLightComponent.h"
 #include "AshAssets.h"
@@ -434,9 +435,10 @@ bool AAshPlayerCharacter::UpdateMagicMovement(FVector2D In, float InUp)
 
 	// Night Eye and Light.
 	FPostProcessSettings& PP = Camera->PostProcessSettings;
-	const float Sight = Magic.NightEye - (Mg ? Mg->Total(47) * 2.f : 0.f);  // Blind (MGEF 47) darkens
+	const UAshSpellShowSubsystem* Looks = UAshSpellShowSubsystem::Get(this);
+	const float Sight = Looks ? Looks->Sight() : 0.f;  // Night Eye, blindness
 	PP.bOverride_AutoExposureBias = Sight != 0.f;
-	PP.AutoExposureBias = FMath::Clamp(Sight / 25.f, -6.f, 3.f);
+	PP.AutoExposureBias = UAshSpellShowSubsystem::PlaceExposure(GetWorld()) + Sight;  // on top of what the place asks
 	if (Sight != 0.f) Camera->PostProcessBlendWeight = 1.f;
 	if (Magic.Light > 0.f && !MagicLight)
 	{

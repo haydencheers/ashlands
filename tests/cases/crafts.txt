@@ -161,3 +161,19 @@ do Ash.Save potion
 do Ash.Load potion
 travelled
 expect carries Old Friend == 2
+
+# The camera behind the player stands far off; their hands do not. (Fails if the distance is taken from the camera.)
+case: a-trap-knows-the-hand-not-the-camera
+cell: Andavel Ancestral Tomb
+run Player->SetHealth 200
+place -3022 -3258 1536
+pause 1
+until distance #347606 < 220 do face #347606 then Ash.Move 1 0 0.3 every 0.3 within 20
+do Ash.View behind 400
+face #347606
+pause 0.5
+run Player->Cast "telekinesis" "Player"
+pause 0.5
+press E
+wait health < 200 within 4
+do Ash.View own

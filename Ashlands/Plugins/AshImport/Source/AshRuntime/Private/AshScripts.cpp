@@ -813,12 +813,31 @@ public:
 			{
 				// Others wear the best of what they carry: having it is wearing it (I).
 				UAshReferenceComponent* Npc = S.RefOf(C.self.id);
-				if (Fn == functionId("Equip") || !Npc) return 0;
+				if (!Npc) return 0;
 				const std::string Asked = TCHAR_TO_UTF8(*ArgString(Args, 0).ToLower());
 				if (Inv->InventoryOf(Npc).count(Asked) <= 0) return 0;
 				// Of weapons they hold one.
 				UAshCombatComponent* Arms = Npc->GetOwner() ? Npc->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
 				const ash::esm::BaseObject* Thing = S.Db->findItem(Asked);
+				if (Fn == functionId("Equip"))
+				{
+					// Worn from now on, better or not, until it is gone or another is ordered in its place.
+					UAshReferenceState* State = UAshReferenceState::Get(&S);
+					if (!State || !Thing || !Thing->wearable) return 0;
+					const FString Mine = TEXT("told|") + Npc->Key() + TEXT("|");
+					for (auto It = State->Flags.CreateIterator(); It; ++It)
+						if (It->StartsWith(Mine))
+							if (const ash::esm::BaseObject* Old = S.Db->findItem(TCHAR_TO_UTF8(*It->Mid(Mine.Len()))); !Old || !Old->wearable || (Old->wearable->armor == Thing->wearable->armor && Old->wearable->type == Thing->wearable->type)) It.RemoveCurrent();
+					State->Flags.Add(Mine + UTF8_TO_TCHAR(Asked.c_str()));
+					AshDress(Npc->GetOwner());
+					return 0;
+				}
+				if (Thing && Thing->wearable && Arms && !Arms->bCreature)
+				{
+					if (!Thing->wearable->armor && (Thing->wearable->type == 8 || Thing->wearable->type == 9)) return 1;  // rings and amulets are not chosen among
+					for (const FString& Id : AshOutfit(*Npc)) if (ash::items::kindOf(TCHAR_TO_UTF8(*Id.ToLower())) == Asked) return 1;
+					return 0;
+				}
 				if (Arms && Thing && Thing->weapon) return ash::items::kindOf(TCHAR_TO_UTF8(*Arms->WeaponId().ToLower())) == Asked ? 1 : 0;
 				return 1;
 			}

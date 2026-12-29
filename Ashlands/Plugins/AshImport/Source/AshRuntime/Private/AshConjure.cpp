@@ -6,6 +6,7 @@
 #include "AshReference.h"
 #include "AshRefill.h"
 #include "AshScripts.h"
+#include "AshSpellShow.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -135,13 +136,18 @@ void AshConjure::Update(UGameInstance* GI, const std::vector<ash::magic::Active>
 			State->Moved.Add(SummonKey(P), P);
 			State->Companions.Add(SummonKey(P), FAshCompanion());
 			FAshCellBuilder::Spawn(W, SummonKey(P), P);
+			if (UAshSpellShowSubsystem* Looks = UAshSpellShowSubsystem::Get(W)) Looks->Once(TEXT("VFX_Summon_Start"), Feet);
 			UE_LOG(LogAshConjure, Display, TEXT("Summoned %s"), *Base);
 		}
 		else if (!Active(C.Effect) && !Existing.IsEmpty())
 		{
 			AshRefill::Forget(GI, Existing);
 			for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
-				if (It->GetWorld() == W && It->GetOwner() && It->Key() == Existing) It->GetOwner()->Destroy();
+				if (It->GetWorld() == W && It->GetOwner() && It->Key() == Existing)
+				{
+					if (UAshSpellShowSubsystem* Looks = UAshSpellShowSubsystem::Get(W)) Looks->Once(TEXT("VFX_Summon_End"), It->GetOwner()->GetActorLocation());
+					It->GetOwner()->Destroy();
+				}
 			UE_LOG(LogAshConjure, Display, TEXT("%s is sent back"), *Base);
 		}
 	}

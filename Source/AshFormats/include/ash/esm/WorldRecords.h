@@ -224,6 +224,8 @@ struct MagicEffectData {
     int32_t red = 0, green = 0, blue = 0;  // +12: the effect's colour
     float speed = 1, size = 1, sizeCap = 1;  // +24: bolt speed, size (I)
     std::string icon, description;
+    std::string particles;     // PTEX: the picture its particles show
+    std::string castLook, boltLook, hitLook, areaLook;  // CVFX, BVFX, HVFX, AVFX: ids of the things that show it (STAT, WEAP)
     std::string castSound, boltSound, hitSound, areaSound;  // SOUN ids; empty: the school's own
 };
 ASH_API bool decodeMagicEffectData(const Record& r, MagicEffectData& out);

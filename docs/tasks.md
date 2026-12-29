@@ -199,10 +199,10 @@ Each card: read the line with `questcheck`, write `tests/sources/<line>.src`, ru
 |---|---|---|---|
 | C-a | Spells hold and end: calm, frenzy, invisibility, chameleon | B-034, B-035 | S | done 29 Dec (`magic.txt`); how the hidden look goes with C-f |
 | C-b | Casters use all they have; summons right | B-036, B-037 | M | done 29 Dec |
-| C-c | Pools follow magic; absorb, reflect and dispel both ways; potions | B-039, B-081, B-082, B-086 | M | done 29 Dec, but for Burden and sun on others, and marks that a spell cannot be reflected |
-| C-d | Corprus worsens; intervention from anywhere | B-079, B-075 | S | done 29 Dec, but for resistance to corprus |
+| C-c | Pools follow magic; absorb, reflect and dispel both ways; potions | B-039, B-081, B-082, B-086 | M | done 29 and 30 Dec |
+| C-d | Corprus worsens; intervention from anywhere | B-079, B-075 | S | done 29 and 30 Dec |
 | C-e | Spells and enchantments with free numbers (with lane D) | B-032 | M | done 29 Dec; enchanting never fails (ours) |
-| C-f | How spells look; glow on enchanted things | B-033 | L |
+| C-f | How spells look; glow on enchanted things | B-033 | L | built 30 Dec (`AshSpellShow`), to be looked at |
 
 ## D. Things and trade (stage 3)
 | Card | Do | Items | Size |

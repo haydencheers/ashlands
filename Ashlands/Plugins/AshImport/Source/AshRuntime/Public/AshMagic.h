@@ -46,15 +46,6 @@ struct FAshBolt
 	FString Source;
 };
 
-USTRUCT()
-struct FAshSpark
-{
-	GENERATED_BODY()
-	UPROPERTY() TObjectPtr<AActor> Actor;
-	FVector Velocity = FVector::ZeroVector;
-	float Age = 0.f;
-};
-
 UCLASS()
 class ASHRUNTIME_API UAshMagicSubsystem : public UGameInstanceSubsystem, public FTickableGameObject
 {
@@ -139,6 +130,8 @@ public:
 	static bool Works(const std::vector<ash::esm::MagicEffect>& Effects);
 	// The total magnitude of an effect on the player (Ref null) or an actor.
 	float Total(int32 Effect, const UAshReferenceComponent* Ref = nullptr) const;
+	// All that is at work on the player (null) or an actor; null: nothing has touched them.
+	const std::vector<ash::magic::Active>* OnThem(const UAshReferenceComponent* Ref) const;
 	// The share of a plain weapon's harm an actor shrugs off (0-1): Resist less Weakness to Normal Weapons.
 	float NormalWeaponResist(UAshReferenceComponent* Ref);
 	// The combat numbers were rebuilt from the character: put the standing modifiers back on them.
@@ -166,6 +159,7 @@ private:
 		TWeakObjectPtr<AActor> HurtBy;  // the actor whose spell is on them; none: the player's
 		bool bTheirs = false;           // it is not the player's, whoever cast it (they may be gone)
 		float PendingFor = 0.f;
+		float PendingSun = 0.f;         // and what the sun does to them by their own nature
 		bool bBack = false;             // from a save, or its body was built anew: what is at work is already in the health it has
 		uint32 Bound = 0;               // the bound things they have
 		uint8 Mind = 0;                 // which spells of the mind held them a moment ago
@@ -184,7 +178,7 @@ private:
 	void UpdateActorInnate(UAshReferenceComponent* Ref);  // their abilities, afflictions and worn enchantments
 	void UpdateInnate();
 	int32 CorprusDays();
-	int32 CorprusSeen = -1;
+	float CorprusSeen = -1.f;  // how many times its first strength it last had
 	void Apply(const FString& Key, FState& State, float DeltaTime);
 	// Effects of one range arriving on someone: the player (null) or an actor. The player is the caster.
 	void Gain(const ash::esm::MagicEffect& Taken, const std::string& Source, AActor* By);
@@ -194,16 +188,19 @@ private:
 	void Touch(const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source);
 	void Launch(const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source, AActor* Caster = nullptr, const AActor* At = nullptr);
 	void Burst(const FVector& At, AActor* Hit, const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source);
-	// Light, sparks and the school's sound for the first effect of this range (Where unset: at the player).
+	// The school's sound for the first effect of this range (Where unset: at the player), and what a hit looks like (AshSpellShow.h).
 	void Flash(const FVector& At, const std::vector<ash::esm::MagicEffect>& Effects, int32 Range, bool bHit, class UAshReferenceComponent* Where = nullptr);
-	void TickSparks(float DeltaTime);
 	void Teleport(int32 Effect);
 	// Spell Absorption and Reflect: true when the spell does not land on the one protected. Caster unset: the player.
-	bool Turned(const std::vector<ash::esm::MagicEffect>& Effects, int32 Range, const FString& Source, UAshReferenceComponent* Protected, AActor* Caster);
+	// What cannot be sent back is left in Effects, and lands.
+	bool Turned(std::vector<ash::esm::MagicEffect>& Effects, int32 Range, const FString& Source, UAshReferenceComponent* Protected, AActor* Caster);
 	// A spell cast at the player lands: turned aside, or taken, with what it does to worn gear.
 	void LandOnPlayer(const std::vector<ash::esm::MagicEffect>& Effects, int32 Range, const FString& Source, AActor* Caster);
 	float Magnitude(const std::vector<ash::esm::MagicEffect>& Effects, int32 Range) const;
 	void UpdateMovement();
+	bool SunShines() const;
+	// Whether magic makes somebody's load more than they can run with.
+	bool TooHeavy(const UAshReferenceComponent& Who, UAshCombatComponent& Actor, const ash::magic::Effects& On) const;
 	void Say(const FString& Text) const;
 
 	// What holds for as long as the spell does: calm, frenzy, fear, courage, command (B-034).
@@ -214,7 +211,6 @@ private:
 
 	TMap<FString, FState> States;       // "player" or a reference key
 	UPROPERTY() TArray<FAshBolt> Bolts;
-	UPROPERTY() TArray<FAshSpark> Sparks;
 	FAshMagicMovement Move;
 	FString Selected;
 	TMap<FString, float> PowerUsedAt;   // game hours

@@ -21,6 +21,7 @@ namespace AshWerewolf
 	float ClawDamage(const UGameInstance* GI);
 	// Says why not and returns true when the player is a beast (no inventory, spells, rest or talk).
 	bool Refuses(UGameInstance* GI, const char* Setting = "sWerewolfRefusal", const char* Words = "You cannot do this as a werewolf.");
+	bool Sees(const UGameInstance* GI);  // whether the beast's way of seeing is laid over the picture (tests)
 	void Killed(UGameInstance* GI, const UAshReferenceComponent* Dead);
 	int32 Kills(const UGameInstance* GI);  // since the player last became a beast
 	// Bodies waiting to change shape, and people noticing a werewolf.

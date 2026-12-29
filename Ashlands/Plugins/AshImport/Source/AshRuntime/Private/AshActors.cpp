@@ -1079,6 +1079,7 @@ TArray<FString> AshOutfit(UAshReferenceComponent& Who)
 	if (!Inv || !Me || !Me->actor) return Out;
 	const auto Race = D->races().find(ash::esm::toLowerAscii(Me->actor->race));
 	const bool bBeast = Race != D->races().end() && (Race->second.flags & 0x2);
+	const UAshReferenceState* State = UAshReferenceState::Get(&Who);
 	struct FBest { float Good = -1.f; FString Id; };
 	TMap<int32, FBest> Places;
 	for (const ash::items::ItemStack& S : Inv->InventoryOf(&Who).stacks())
@@ -1094,7 +1095,8 @@ TArray<FString> AshOutfit(UAshReferenceComponent& Who)
 		if (W.armor && Whole <= 0.f) continue;
 		// A bracer takes the place of the gauntlet of that hand.
 		const int32 Place = (W.armor ? 100 : 0) + (W.armor && W.type >= 9 ? W.type - 3 : W.type);
-		const float Good = W.armor ? float(W.armorRating) * (0.5f + 0.5f * Whole) : float(B->item ? B->item->value : 0);
+		float Good = W.armor ? float(W.armorRating) * (0.5f + 0.5f * Whole) : float(B->item ? B->item->value : 0);
+		if (State && State->Flags.Contains(FString::Printf(TEXT("told|%s|%s"), *Who.Key(), *ActorsFromUtf8(std::string(ash::items::kindOf(S.id)))))) Good = 1e6f + Good;  // a script told them to
 		FBest& Best = Places.FindOrAdd(Place);
 		if (Good > Best.Good) Best = {Good, Id};
 	}

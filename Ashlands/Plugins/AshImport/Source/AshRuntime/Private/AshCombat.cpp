@@ -398,7 +398,7 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 		}
 	if (!bToPlayer && From == ThePlayer(W)) Final /= FMath::Max(0.1f, AshOptions::Difficulty());  // harder: what the player deals counts for less, too
 	Final = Blocked(From, To, Final, bKnockdown);
-	if (V) V->PlayVaried(RefOf(To), HitSound(D, Armor, bFists || (!Weapon && Final <= 0.f)));
+	if (V) V->PlayVaried(RefOf(To), bFists && AshWerewolf::Is(GetGameInstance(), RefOf(From)) ? FString(TEXT("WolfHit1")) : HitSound(D, Armor, bFists || (!Weapon && Final <= 0.f)));
 	if (Final > 0.f && From) Bleed(From, To);
 	// A shield of fire, frost or lightning strikes back at whoever comes near enough to hit.
 	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>(); Mg && From && !(Weapon && ash::combat::isRanged(Weapon)))
@@ -928,7 +928,7 @@ void UAshCombatSubsystem::AttackReleased()
 	SwingTime = 0.f;
 	bSwingLanded = false;
 	if (UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>())
-		V->PlayVaried(nullptr, PendingSwing > 0.7f ? TEXT("SwishL") : PendingSwing > 0.4f ? TEXT("SwishM") : TEXT("SwishS"));
+		V->PlayVaried(nullptr, AshWerewolf::Is(GetGameInstance()) ? TEXT("WolfSwing1") : PendingSwing > 0.7f ? TEXT("SwishL") : PendingSwing > 0.4f ? TEXT("SwishM") : TEXT("SwishS"));
 }
 
 void UAshCombatSubsystem::LandPlayerSwing()

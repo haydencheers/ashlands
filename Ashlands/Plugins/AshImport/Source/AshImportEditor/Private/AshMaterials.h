@@ -37,6 +37,11 @@
 //   3 a splash, 4 lightning. Slide: where it has all fallen to, as a share of Box; Map: the height of the highest thing at each place
 //   (a repeating map of 96 m about Mid), under which nothing falls. M_AshDust: dust or mist in the volumetric fog. M_AshGround and
 //   M_AshGroundWet: decals that lay snow, ash or wet over what lies open to the sky, and make the wet shine.
+//
+// Magic (AshSpellShow.cpp). M_AshSpell and M_AshSpellMist: the motes of a spell's look (ash/nif/Show.h), light added or drawn over; each square knows when
+//   it is born and how it goes, the rest follows from the time. By the component (custom primitive data): 0 Start, 1 Loop, 2 End, 3 Strength,
+//   4 to 6 Drift (cm a second it flies, so that motes stay behind). M_AshSpellShell: a shell with a sliding picture; 0 Strength, 1 and 2 the slide.
+//   M_AshGlow: laid over a thing or a person: bands of light that move; Colour, Strength. M_AshVeil: a surface seen through by degrees; 7 Share.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -46,7 +51,7 @@ class UPackage;
 
 namespace AshMaterials
 {
-enum class EKind { Opaque, Masked, Translucent, Terrain, Precipitation, DistantLand, Water, PackOpaque, PackMasked, PackTranslucent, PackFoliage, Flame, Smoke, Blaze, MapOver, PackTerrain, Foliage, Grass, GrassCut, Sky, Fall, Dust, Cover, Shine };
+enum class EKind { Opaque, Masked, Translucent, Terrain, Precipitation, DistantLand, Water, PackOpaque, PackMasked, PackTranslucent, PackFoliage, Flame, Smoke, Blaze, MapOver, PackTerrain, Foliage, Grass, GrassCut, Sky, Fall, Dust, Cover, Shine, Spell, SpellMist, SpellShell, Glow, Veil };
 
 // DefaultArray: default texture for the terrain master's array sampler (a material cannot compile
 // with an empty Texture2DArray sampler).

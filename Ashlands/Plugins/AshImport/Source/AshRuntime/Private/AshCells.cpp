@@ -297,7 +297,7 @@ bool FAshCellBuilder::ExteriorExists(int32 X, int32 Y)
 
 bool FAshCellBuilder::BuildExterior(UWorld* World, int32 X, int32 Y, TArray<TWeakObjectPtr<AActor>>& Out)
 {
-	if (!Records() || !UAshAssetSubsystem::Get(World) || !ExteriorExists(X, Y)) return false;
+	if (!Records() || !UAshAssetSubsystem::Get(World)) return false;
 	FProgress All;
 	ContinueExterior(World, X, Y, All, DBL_MAX, Out);
 	return true;
@@ -336,14 +336,42 @@ FString FAshCellBuilder::UrlCell(const UWorld* World)
 	return World ? FString(World->URL.GetOption(TEXT("AshCell="), TEXT(""))) : FString();
 }
 
+namespace
+{
+// The room the world was built from. Asked for every frame in several places, so the last answer is kept.
+const ash::esm::MergedCell* CellsRoom(const UWorld* World)
+{
+	const FString Safe = FAshCellBuilder::UrlCell(World);
+	const ash::esm::WorldDatabase* Db = FAshCellBuilder::Records();
+	if (Safe.IsEmpty() || !Db) return nullptr;
+	static FString Asked;
+	static const ash::esm::WorldDatabase* In = nullptr;
+	static const ash::esm::MergedCell* Found = nullptr;
+	if (Asked != Safe || In != Db)
+	{
+		Asked = Safe;
+		In = Db;
+		Found = nullptr;
+		for (const auto& [Key, Cell] : Db->interiors())
+			if (CellsSafePath(CellsFromUtf8(Cell.header.name)) == Safe) { Found = &Cell; break; }
+	}
+	return Found;
+}
+}  // namespace
+
 FString FAshCellBuilder::InteriorName(const UWorld* World)
 {
-	const FString Safe = UrlCell(World);
-	const ash::esm::WorldDatabase* Db = Records();
-	if (!Safe.IsEmpty() && Db)
-		for (const auto& [Key, Cell] : Db->interiors())
-			if (CellsSafePath(CellsFromUtf8(Cell.header.name)) == Safe) return CellsFromUtf8(Cell.header.name);
-	return FString();
+	const ash::esm::MergedCell* Cell = CellsRoom(World);
+	return Cell ? CellsFromUtf8(Cell->header.name) : FString();
+}
+
+bool FAshCellBuilder::HasOwnSky(const ash::esm::MergedCell& Cell) { return Cell.header.isInterior() && (Cell.header.flags & 0x80); }
+
+bool FAshCellBuilder::IsUnderSky(const UWorld* World)
+{
+	if (IsExteriorUrl(World)) return true;
+	const ash::esm::MergedCell* Cell = CellsRoom(World);
+	return Cell && HasOwnSky(*Cell);
 }
 
 FString FAshCellBuilder::CellLabel(const UWorld* World, const FVector& At, bool bOutdoors)
@@ -472,15 +500,15 @@ void FAshCellBuilder::BuildFromUrl(UWorld* World)
 	const ash::esm::WorldDatabase* Db = Records();
 	if (Wanted.IsEmpty() || !World->IsGameWorld() || !Db || !UAshAssetSubsystem::Get(World)) return;
 	const double T0 = FPlatformTime::Seconds();
-	const ash::esm::MergedCell* Cell = nullptr;
-	for (const auto& [K, C] : Db->interiors())
-		if (CellsSafePath(CellsFromUtf8(C.header.name)) == Wanted) { Cell = &C; break; }
+	const ash::esm::MergedCell* Cell = CellsRoom(World);
 	if (!Cell)
 	{
 		UE_LOG(LogAshCells, Error, TEXT("No interior cell '%s'"), *Wanted);
 		return;
 	}
-	BuildInteriorEnvironment(World, *Cell);
+	if (HasOwnSky(*Cell)) BuildRoomSky(World, *Cell);
+	else BuildInteriorEnvironment(World, *Cell);
+	BuildRoomWater(World, *Cell);
 	TArray<TWeakObjectPtr<AActor>> Spawned;  // live as long as the level does
 	SAshLoadingScreen::Begin(1);
 	PlaceRefs(World, *Cell, CellsFromUtf8(Cell->header.name), Spawned);
@@ -594,7 +622,11 @@ void FAshCellBuilder::BuildInteriorEnvironment(UWorld* World, const ash::esm::Me
 			AshLook::DressRoom(Even.Get(), ClassicEven, RoomSun.Get(), kCellsSunlightLux, Weak->Settings, kCellsExposureBias);
 			return true;
 		}));
+}
 
+void FAshCellBuilder::BuildRoomWater(UWorld* World, const ash::esm::MergedCell& Cell)
+{
+	const ash::esm::Cell& Header = Cell.header;
 	// Water (flag 0x2): a plane over the area the references cover, 20 m margin. Tagged "AshWater": the asset
 	// subsystem gives it the water material, and the player swims below it.
 	if ((Header.flags & 0x2) && Header.waterHeight && !Cell.refs.empty())
@@ -698,7 +730,7 @@ bool FAshCellBuilder::PlaceSome(UWorld* World, const ash::esm::MergedCell& Cell,
 			if (!Base->model.empty()) C->SetRelativeLocation(Assets->StaticMesh(Base->model).LightAt);
 			C->SetLightColor(FColor(LD.r, LD.g, LD.b));
 			// Outdoors the lanterns reach a little further than the originals (I); twice as far was too much (D119).
-			const bool bOpenAir = IsExteriorUrl(World);
+			const bool bOpenAir = IsUnderSky(World);
 			C->SetAttenuationRadius(FMath::Max(1, LD.radius) * kCellsUnitScale * Ref.scale * (bOpenAir ? AshLook::LampReach() : 1.f));
 			// Gentle falloff across the radius, like the original lights (I), instead of inverse-square.
 			C->bUseInverseSquaredFalloff = false;

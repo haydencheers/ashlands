@@ -105,7 +105,7 @@ void AshLook::DressLamp(UPointLightComponent* Lamp, float Classic, bool bOpenAir
 	Lamp->SetCastShadows(b);
 	Lamp->SetSourceRadius(b ? 4.f : 0.f);
 	// A lamp stands inside its own mesh: shadows start outside it.
-	Lamp->SetVolumetricScatteringIntensity(b ? 1.f : 0.f);
+	Lamp->SetVolumetricScatteringIntensity(b ? (bOpenAir ? 0.45f : 1.f) : 0.f);  // in the haze of a rainy noon the whole square glowed
 }
 
 void AshLook::DressPicture(FPostProcessSettings& P)

@@ -128,6 +128,8 @@ public:
 	class UAshStormComponent* GetStorm() const { return Storm; }
 	float RainNow() const;  // 0 to 1: how hard it rains
 
+	float Streets = 0.f;  // the height of the ground in a room under the sky, where no sea says it
+
 	void Apply(float Hour);
 	// The night sky as it is now (tests): how much of Masser and Secunda is to be seen, their phases, the stars.
 	struct FNightSky { float Shown[2] = {0.f, 0.f}, Stars = 0.f, Light = 0.f; int32 Phase[2] = {0, 0}; bool bRed = false; };

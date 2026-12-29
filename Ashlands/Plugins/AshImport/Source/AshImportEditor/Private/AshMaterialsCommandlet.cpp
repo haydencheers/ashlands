@@ -1,7 +1,11 @@
 #include "AshMaterialsCommandlet.h"
 
 #include "AshMaterials.h"
+#include "Interfaces/ITargetPlatform.h"
+#include "Interfaces/ITargetPlatformManagerModule.h"
+#include "MaterialShared.h"
 #include "Materials/Material.h"
+#include "ShaderCompiler.h"
 #include "Engine/Texture2D.h"
 #include "Engine/Texture2DArray.h"
 #include "Engine/VolumeTexture.h"
@@ -19,8 +23,38 @@ UAshMaterialsCommandlet::UAshMaterialsCommandlet()
 	LogToConsole = true;
 }
 
+// Compiles a material as a build for Windows would, which needs no graphics card, and says what the shader compiler had against it.
+static bool CheckShaders(UMaterial* M)
+{
+	ITargetPlatform* Windows = GetTargetPlatformManagerRef().FindTargetPlatform(TEXT("Windows"));
+	if (!Windows) { UE_LOG(LogAshMaterialsCommandlet, Error, TEXT("No platform to compile for")); return false; }
+	const double T0 = FPlatformTime::Seconds();
+	M->BeginCacheForCookedPlatformData(Windows);
+	while (!M->IsCachedCookedPlatformDataLoaded(Windows)) { GShaderCompilingManager->ProcessAsyncResults(false, false); FPlatformProcess::Sleep(0.02f); }
+	bool bGood = true;
+	for (const auto Platform : {SP_PCD3D_SM6, SP_PCD3D_SM5})
+		if (const FMaterialResource* R = M->GetMaterialResource(Platform))
+			for (const FString& E : R->GetCompileErrors()) { bGood = false; UE_LOG(LogAshMaterialsCommandlet, Error, TEXT("%s: %s"), *M->GetName(), *E); }
+	UE_LOG(LogAshMaterialsCommandlet, Display, TEXT("%s: shaders compiled in %.0f s%s"), *M->GetName(), FPlatformTime::Seconds() - T0, bGood ? TEXT("") : TEXT(", with errors"));
+	M->ClearAllCachedCookedPlatformData();
+	return bGood;
+}
+
 int32 UAshMaterialsCommandlet::Main(const FString& Params)
 {
+	// -Check=A+B: only tries whether these compile.
+	if (FString Checked; FParse::Value(*Params, TEXT("Check="), Checked))
+	{
+		TArray<FString> Names;
+		Checked.ParseIntoArray(Names, TEXT("+"));
+		bool bGood = true;
+		for (const FString& N : Names)
+		{
+			UMaterial* M = LoadObject<UMaterial>(nullptr, *FString::Printf(TEXT("/Game/Ashlands/Materials/%s.%s"), *N, *N));
+			bGood &= M && CheckShaders(M);
+		}
+		return bGood ? 0 : 1;
+	}
 	// The one thing this does: our own master materials (no original data) into /Game/Ashlands/Materials, which is committed.
 	// The game builds every original material as a dynamic instance of these (docs/architecture.md §3.1).
 	{
@@ -90,6 +124,13 @@ int32 UAshMaterialsCommandlet::Main(const FString& Params)
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshPackFoliage"), AshMaterials::EKind::PackFoliage},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshPackTranslucent"), AshMaterials::EKind::PackTranslucent},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshPackTerrain"), AshMaterials::EKind::PackTerrain},
+				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshMoveOpaque"), AshMaterials::EKind::MoveOpaque},
+				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshMoveMasked"), AshMaterials::EKind::MoveMasked},
+				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshMoveTranslucent"), AshMaterials::EKind::MoveTranslucent},
+				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshMovePackOpaque"), AshMaterials::EKind::MovePackOpaque},
+				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshMovePackMasked"), AshMaterials::EKind::MovePackMasked},
+				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshMovePackTranslucent"), AshMaterials::EKind::MovePackTranslucent},
+				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshSplash"), AshMaterials::EKind::Splash},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshGrass"), AshMaterials::EKind::Grass},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshGrassCut"), AshMaterials::EKind::GrassCut}})
 		{

@@ -446,6 +446,7 @@ private:
 				if (const UAshStormComponent* S = It->GetStorm()) return N(Head == TEXT("sheltered") ? (S->IsUnderRoof(Pawn()->GetActorLocation()) ? 1 : 0) : Rest == TEXT("white") ? S->White : Rest == TEXT("dusty") ? S->Dusty : S->Wet);
 			return N(0);
 		}
+		if (Head == TEXT("splashes") || Head == TEXT("splash-power")) { const UAshRippleSubsystem* S = World()->GetSubsystem<UAshRippleSubsystem>(); return N(!S ? 0.f : Head == TEXT("splashes") ? float(S->Splashes) : S->LastPower); }  // water thrown up so far; how fast the last went up
 		if (Head == TEXT("rings")) { const UAshRippleSubsystem* S = World()->GetSubsystem<UAshRippleSubsystem>(); return N(S ? S->Made : 0); }
 		if (Head == TEXT("afloat") || Head == TEXT("air"))  // whether someone swims; how long their breath lasts
 		{
@@ -935,7 +936,7 @@ private:
 			const UAshReferenceComponent* R = Ref(Rest);
 			if (!R) return No(TEXT("no ") + Rest);
 			FBox Box(ForceInit);
-			R->GetOwner()->ForEachComponent<UStaticMeshComponent>(false, [&](const UStaticMeshComponent* M) { if (M->GetStaticMesh() && M->IsVisible()) Box += M->Bounds.GetBox(); });
+			R->GetOwner()->ForEachComponent<UStaticMeshComponent>(false, [&](const UStaticMeshComponent* M) { if (M->GetStaticMesh() && M->IsVisible()) Box += M->GetStaticMesh()->GetRenderData()->Bounds.GetBox().TransformBy(M->GetComponentTransform()); });  // without the room a banner or a flame has to move in
 			return N(Box.IsValid ? Box.GetSize().Z : 0);
 		}
 		if (Head == TEXT("tilt"))  // degrees out of the upright
@@ -959,6 +960,7 @@ private:
 			if (Head == TEXT("foot")) return N(FMath::Abs(Pose->FootLift(0) - Pose->FootLift(1)));
 			return N(FMath::Abs(FMath::FindDeltaAngleDegrees(float(R->GetOwner()->GetActorRotation().Yaw) - 90.f, float((P->GetActorLocation() - R->GetOwner()->GetActorLocation()).Rotation().Yaw))));
 		}
+		if (Head == TEXT("outruns")) { TActorIterator<AAshWorldStreamer> It(World()); return N(It ? It->Outruns : 0); }  // how often the player was faster than the land
 		if (Head == TEXT("place-shown")) { TActorIterator<AAshWorldStreamer> It(World()); return Yes(It ? It->PlaceShown() : FString()); }  // the last place name shown on walking in
 		if (Head == TEXT("far-things"))  // far-things <x>,<y>: how many things of a square stand for it from afar, and are not hidden by a quest
 		{
@@ -1000,6 +1002,20 @@ private:
 		// Place and time.
 		if (Head == TEXT("cell")) return Yes(Sc->CurrentCellName());
 		if (Head == TEXT("indoors")) return N(FAshCellBuilder::UrlCell(World()).IsEmpty() ? 0 : 1);
+		if (Head == TEXT("drop"))  // cm from the player's soles down to what is solid
+		{
+			FHitResult Hit;
+			FCollisionQueryParams Q(NAME_None, false, P);
+			const FVector Soles = P->GetActorLocation() - FVector(0, 0, P->GetDefaultHalfHeight());
+			return World()->LineTraceSingleByChannel(Hit, Soles, Soles - FVector(0, 0, 100000), ECC_Pawn, Q) ? N(Hit.Distance) : No(TEXT("nothing below"));
+		}
+		if (Head == TEXT("kept"))  // kept models|pictures|materials|sounds|people|movements: in memory; "kept gone": let go of so far
+		{
+			const UAshAssetSubsystem::FKept K = UAshAssetSubsystem::Get(World())->Kept();
+			return N(Low == TEXT("models") ? K.Models : Low == TEXT("pictures") ? K.Pictures : Low == TEXT("materials") ? K.Materials : Low == TEXT("sounds") ? K.Sounds : Low == TEXT("people") ? K.People
+				: Low == TEXT("movements") ? K.Clips : UAshAssetSubsystem::Get(World())->LetGoSoFar);
+		}
+		if (Head == TEXT("under-sky")) return N(FAshCellBuilder::IsUnderSky(World()) ? 1 : 0);
 		if (Head == TEXT("x")) return N(P->GetActorLocation().X);
 		if (Head == TEXT("y")) return N(P->GetActorLocation().Y);
 		if (Head == TEXT("z")) return N(P->GetActorLocation().Z);

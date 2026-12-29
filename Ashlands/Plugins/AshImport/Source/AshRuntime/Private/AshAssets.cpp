@@ -121,12 +121,20 @@ void UAshAssetSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	MasterTerrain = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshTerrain.M_AshTerrain"));
 	if (!MasterOpaque || !MasterMasked || !MasterFoliage || !MasterTranslucent || !MasterTerrain || !MasterFlame || !MasterSmoke)
 		UE_LOG(LogAshAssets, Error, TEXT("Master materials missing in /Game/Ashlands/Materials: run -run=AshMaterials"));
+	{
+		const TCHAR* const Names[6] = {TEXT("M_AshMoveOpaque"), TEXT("M_AshMoveMasked"), TEXT("M_AshMoveTranslucent"), TEXT("M_AshMovePackOpaque"), TEXT("M_AshMovePackMasked"), TEXT("M_AshMovePackTranslucent")};
+		for (int32 I = 0; I < 6; ++I)
+			if (!(MoveMasters[I] = LoadObject<UMaterial>(nullptr, *FString::Printf(TEXT("/Game/Ashlands/Materials/%s.%s"), Names[I], Names[I]))))
+				UE_LOG(LogAshAssets, Warning, TEXT("No %s: what it is for stands still"), Names[I]);
+	}
 	OpenPacks();
+	StartLettingGo();
 	WorldReadyHandle = FWorldDelegates::OnWorldInitializedActors.AddUObject(this, &UAshAssetSubsystem::OnWorldReady);
 }
 
 void UAshAssetSubsystem::Deinitialize()
 {
+	StopLettingGo();
 	FWorldDelegates::OnWorldInitializedActors.Remove(WorldReadyHandle);
 	Super::Deinitialize();
 }
@@ -274,6 +282,8 @@ bool UAshAssetSubsystem::IsHardAlpha(const FString& ResolvedPath)
 	return bHard;
 }
 
+UMaterial* UAshAssetSubsystem::MovingMaster(bool bPack, int32 Blend) const { return MoveMasters[(bPack ? 3 : 0) + Blend]; }
+
 // ---------------------------------------------------------------------------------------------
 // Materials (the importer's GetMeshMaterial, as dynamic instances)
 
@@ -292,17 +302,33 @@ UMaterialInterface* UAshAssetSubsystem::Material(const ash::nif::MeshMaterial& M
 	const FLinearColor Diffuse(M.diffuse[0], M.diffuse[1], M.diffuse[2]);
 	const FLinearColor Emissive(M.emissive[0], M.emissive[1], M.emissive[2]);
 	const ash::pack::PackMaterial* Surface = bPack ? PackFor(TexKey) : nullptr;
-	const FString Key = (Surface ? TEXT("p|") : TEXT("")) + FString::Printf(TEXT("%s|%s|%d|%s|%s|%.3f|%d"), *TexKey, bTest ? (bPlant ? TEXT("f") : TEXT("m")) : bBlend ? TEXT("t") : TEXT("o"),
+	FString Key = (Surface ? TEXT("p|") : TEXT("")) + FString::Printf(TEXT("%s|%s|%d|%s|%s|%.3f|%d"), *TexKey, bTest ? (bPlant ? TEXT("f") : TEXT("m")) : bBlend ? TEXT("t") : TEXT("o"),
 		int(M.vertexColors), *Diffuse.ToString(), *Emissive.ToString(), M.alpha, int(M.alphaThreshold));
+	// A picture that slides over it, or a shape that bends.
+	const bool bSeeThrough = Surface ? Surface->type == "translucent" : bBlend, bHoles = Surface ? Surface->type == "masked" || Surface->type == "foliage" : bTest;
+	UMaterial* Moves = M.flows() || Bending ? MovingMaster(Surface != nullptr, bSeeThrough ? 2 : bHoles ? 1 : 0) : nullptr;
+	if (Moves && M.flows()) Key += FString::Printf(TEXT("|flow %.4f %.4f %.3f %.2f"), M.flow[0], M.flow[1], M.flow[2], M.flow[3]);
+	if (Moves && Bending) Key += TEXT("|bends ") + Bending->Key;
 	if (TObjectPtr<UMaterialInterface>* Found = Materials.Find(Key)) return *Found;
 
-	UMaterialInstanceDynamic* MI = Surface ? NewPackSurface(*Surface) : UMaterialInstanceDynamic::Create(bTest ? (bPlant ? MasterFoliage : MasterMasked) : bBlend ? MasterTranslucent : MasterOpaque, this);
+	UMaterialInstanceDynamic* MI = Surface ? NewPackSurface(*Surface, Moves) : Moves ? UMaterialInstanceDynamic::Create(Moves, this) : UMaterialInstanceDynamic::Create(bTest ? (bPlant ? MasterFoliage : MasterMasked) : bBlend ? MasterTranslucent : MasterOpaque, this);
 	if (Surface) {}
 	else if (UTexture2D* Tex = M.baseTexture.empty() ? nullptr : Texture(M.baseTexture)) MI->SetTextureParameterValue(TEXT("BaseTexture"), Tex);
 	MI->SetScalarParameterValue(TEXT("VertexColorAmount"), M.vertexColors ? 1.f : 0.f);
 	MI->SetScalarParameterValue(TEXT("Alpha"), M.alpha);
 	MI->SetVectorParameterValue(TEXT("Diffuse"), Diffuse);
 	if (!Surface || Surface->type != "glow") MI->SetVectorParameterValue(TEXT("Emissive"), Emissive);
+	if (Moves && M.flows()) MI->SetVectorParameterValue(TEXT("Flow"), FLinearColor(M.flow[0], M.flow[1], M.flow[2], M.flow[3]));
+	if (Moves && Bending)
+	{
+		MI->SetTextureParameterValue(TEXT("Moves"), Bending->Moves);
+		if (Bending->Normals) MI->SetTextureParameterValue(TEXT("Normals"), Bending->Normals);
+		MI->SetScalarParameterValue(TEXT("Points"), float(Bending->Points));
+		MI->SetScalarParameterValue(TEXT("Rows"), float(Bending->Rows));
+		MI->SetScalarParameterValue(TEXT("Long"), Bending->Long);
+		MI->SetScalarParameterValue(TEXT("Rest"), Bending->Points > 1000 ? 30000.f : 16000.f);  // a silt strider is seen from farther off
+		MI->SetScalarParameterValue(TEXT("Turns"), Bending->Normals ? 1.f : 0.f);
+	}
 	if (bTest) MI->SetScalarParameterValue(TEXT("ClipValue"), bCutout ? (bPlant ? 0.4f : 0.5f) : FMath::Max(1, int(M.alphaThreshold)) / 255.f);
 	Materials.Add(Key, MI);
 	++Stats.Materials;
@@ -457,6 +483,12 @@ const FAshMovingModel* UAshAssetSubsystem::Moving(const std::string& ModelPath)
 	ash::nif::ExtractOptions Extract;
 	Extract.ignoreRootNodeTransform = true;
 	const std::vector<ash::nif::MeshPart> Parts = ash::nif::extractMeshes(Nif, Extract);
+	if (ash::nif::Bending Bends = MovingMaster(false, 0) ? ash::nif::bendingParts(Nif, Parts, Extract) : ash::nif::Bending(); Bends.any())
+	{
+		const TSharedPtr<FAshMovingModel> Made = BendingModel(ModelPath, Key, Parts, MoveTemp(Bends), bPacked);
+		MovingModels.Add(CacheKey, Made);
+		return Made.Get();
+	}
 	ash::nif::Moving Moves = ash::nif::movingParts(Nif, Parts, Extract);
 	if (!Moves.any()) return nullptr;
 
@@ -495,6 +527,78 @@ const FAshMovingModel* UAshAssetSubsystem::Moving(const std::string& ModelPath)
 	Out->Moves = MoveTemp(Moves);
 	MovingModels.Add(CacheKey, Out);
 	return Out.Get();
+}
+
+// A table of numbers for the graphics card: a row for each moment, a column for each point.
+static UTexture2D* BendingTable(const std::vector<ash::nif::Vec3>& From, int32 Width, int32 Height, float Scale)
+{
+	UTexture2D* T = NewObject<UTexture2D>(GetTransientPackage(), NAME_None, RF_Transient);
+	FTexturePlatformData* PD = new FTexturePlatformData();
+	PD->SizeX = Width;
+	PD->SizeY = Height;
+	PD->PixelFormat = PF_FloatRGBA;
+	PD->SetNumSlices(1);
+	FTexture2DMipMap* Mip = new FTexture2DMipMap(Width, Height, 1);
+	Mip->BulkData.Lock(LOCK_READ_WRITE);
+	FFloat16Color* Out = reinterpret_cast<FFloat16Color*>(Mip->BulkData.Realloc(int64(Width) * Height * sizeof(FFloat16Color)));
+	for (int64 I = 0; I < int64(Width) * Height; ++I)
+	{
+		const FVector3f V = AshConvert::Position3f(From[size_t(I)][0], From[size_t(I)][1], From[size_t(I)][2], Scale);
+		Out[I] = FFloat16Color(FLinearColor(V.X, V.Y, V.Z, 1.f));
+	}
+	Mip->BulkData.Unlock();
+	PD->Mips.Add(Mip);
+	T->SetPlatformData(PD);
+	T->SRGB = false;
+	T->Filter = TF_Bilinear;
+	T->AddressX = T->AddressY = TA_Clamp;
+	T->NeverStream = true;
+	T->CompressionSettings = TC_HDR;
+	T->UpdateResource();
+	return T;
+}
+
+// One mesh whose points the graphics card moves. What is walked into stays as the file puts it.
+TSharedPtr<FAshMovingModel> UAshAssetSubsystem::BendingModel(const std::string& ModelPath, const FString& Key, const std::vector<ash::nif::MeshPart>& Parts, ash::nif::Bending&& Bends, bool bPacked)
+{
+	if (Bends.points > 16384) return nullptr;  // wider than a table can be; none in the data
+	const double T0 = FPlatformTime::Seconds();
+	std::vector<const ash::nif::MeshPart*> Seen;
+	FBending Table;
+	for (size_t I = 0; I < Parts.size(); ++I)
+	{
+		if (Bends.firstOf[I] >= 0 && !Parts[I].editorMarker) { Table.First.Add(&Parts[I], Bends.firstOf[I]); Seen.push_back(&Parts[I]); }
+	}
+	if (Seen.empty()) return nullptr;
+	for (const ash::nif::Vec3& M : Bends.moves) Table.Most = FMath::Max3(Table.Most, FMath::Max(FMath::Abs(M[0]), FMath::Abs(M[1])), FMath::Abs(M[2]));
+	Table.Most *= kUnitScale;
+	Table.Key = Key;
+	Table.Points = Bends.points;
+	Table.Rows = Bends.frames;
+	Table.Long = Bends.length;
+	Table.Moves = BendingTable(Bends.moves, Bends.points, Bends.frames, kUnitScale);
+	// On a big animal the light hardly shows how it leans, and its table would be megabytes.
+	if (Bends.normals.size() < 200000) Table.Normals = BendingTable(Bends.normals, Bends.points, Bends.frames, 1.f);
+	TSharedPtr<FAshMovingModel> Out = MakeShared<FAshMovingModel>();
+	FAshMovingModel::FPiece& Piece = Out->Pieces.AddDefaulted_GetRef();
+	{
+		TGuardValue<const FBending*> Now(Bending, &Table);
+		Piece.Seen = BuildMesh(Seen, false, true, bPacked);
+	}
+	if (const FAshRuntimeMesh& Still = StaticMesh(ModelPath); Still.Mesh && !Still.bNoCollision) Piece.Solid = Still.Mesh;
+
+	Out->Moves.clips = Bends.clips;
+	Out->Moves.sounds = Bends.sounds;
+	Out->bCycles = Bends.cycles;
+	Out->bPlays = !Bends.cycles;
+	Out->bCloth = Out->Moves.findClip("Idle3") && Bends.points < 1000;
+	Bends.normals = {};  // the graphics card has them
+	Bends.moves = {};
+	UE_LOG(LogAshAssets, Display, TEXT("%s bends: %d points, %d moments of %.1f s, up to %.0f cm, %.0f ms"), *Key, Bends.points, Bends.frames, Bends.length, Table.Most,
+		(FPlatformTime::Seconds() - T0) * 1000.0);
+	Out->Bend = std::make_shared<const ash::nif::Bending>(MoveTemp(Bends));
+	if (Piece.Seen) MovingMeshes.Add(Piece.Seen);
+	return Piece.Seen ? Out : nullptr;
 }
 
 // Burning gas, as told by its picture. Sparks, glows and spells keep their squares.
@@ -651,20 +755,23 @@ UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::Mes
 	FMeshDescription Desc, Low;
 	FAshMeshSlots Slots;
 	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
-	const bool bFires = Particles && !bForCollision;
+	const bool bFires = Particles && !bForCollision, bBends = Bending && !bForCollision && !Particles;
 	FBox3f Reach(ForceInit);
 	TSet<FName> FireSlots;
 	const auto Fill = [&](FMeshDescription& Into, const std::vector<const ash::nif::MeshPart*>& From)
 	{
 		FStaticMeshAttributes Attr(Into);
 		Attr.Register();
-		Attr.GetVertexInstanceUVs().SetNumChannels(bFires ? 3 : 1);
+		Attr.GetVertexInstanceUVs().SetNumChannels(bFires ? 3 : bBends ? 2 : 1);
 		for (const ash::nif::MeshPart* P : From)
 		{
 			UMaterialInterface* Mat = bForCollision ? nullptr : Material(P->material, bPack);
 			// Only a pack's surface has a normal map, which needs tangents that follow the texture.
 			const bool bTangents = bPack && !bForCollision && !P->material.baseTexture.empty() && PackFor(AssetsFromUtf8(Data->Files().resolveTexture(P->material.baseTexture)));
+			const int32 Before = Into.VertexInstances().Num();
 			AshAppendShape(Into, *P, P->uvSets.empty() ? nullptr : &P->uvSets[0], &P->colors, nullptr, Slots.Slot(Mat), bTangents);
+			if (const int32* First = bBends ? Bending->First.Find(P) : nullptr)  // each point knows its column in the table
+				for (int32 V = 0; V < int32(P->positions.size()); ++V) Attr.GetVertexInstanceUVs().Set(FVertexInstanceID(Before + V), 1, FVector2f(float(*First + V), 0.f));
 		}
 		if (bFires)
 			for (ash::nif::ParticleSystem P : *Particles)
@@ -690,7 +797,19 @@ UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::Mes
 	Params.bFastBuild = true;
 	Params.bAllowCpuAccess = !bNoCollision;  // complex collision is cooked from the CPU copy
 	Mesh->bAllowCPUAccess = Params.bAllowCpuAccess;  // the editor does without; the game itself does not
+	if (bBends)  // columns above 2048 are no whole numbers in half precision
+	{
+		UStaticMesh::FBuildMeshDescriptionsLODParams Fine;
+		Fine.bUseFullPrecisionUVs = true;
+		Params.PerLODOverrides.Init(Fine, Levels.Num());
+	}
 	Mesh->BuildFromMeshDescriptions(Levels, Params);
+	if (bBends)
+	{
+		Mesh->SetPositiveBoundsExtension(FVector(Bending->Most));
+		Mesh->SetNegativeBoundsExtension(FVector(Bending->Most));
+		Mesh->CalculateExtendedBounds();
+	}
 	if (FromAfar) { Mesh->GetRenderData()->ScreenSize[0] = 1.f; Mesh->GetRenderData()->ScreenSize[1] = 0.18f; }
 	if (bFires)
 	{

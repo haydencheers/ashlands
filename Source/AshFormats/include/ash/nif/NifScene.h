@@ -38,6 +38,10 @@ struct MeshMaterial {
     bool vertexColors = false;
     bool wireframe = false;
     bool hasTextureAnimation = false;  // NiUVController / NiTextureEffect present
+    // The picture slides over the shape for ever (lava, waterfalls; NiUVController): repeats a second across and down, then how far
+    // it sways across and how many seconds one sway takes.
+    std::array<float, 4> flow{0, 0, 0, 0};
+    bool flows() const { return flow[0] != 0 || flow[1] != 0 || flow[2] != 0; }
 };
 
 struct MeshSkin {

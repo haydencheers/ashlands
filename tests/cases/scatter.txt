@@ -87,7 +87,7 @@ place 91520 2464 330
 pause 1
 wait scattered-all == 1 within 30
 place -13056 -72126 250
-pause 1
+wait scattered-near 2500 > 0 within 30
 wait scattered-all == 1 within 30
 expect scattered-near 2500 == $near
 do Ash.Packs off

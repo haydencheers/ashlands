@@ -23,6 +23,7 @@
 
 #include "ash/esm/WorldDatabase.h"
 #include "ash/image/Image.h"
+#include "ash/world/SeaFloor.h"
 #include "ash/vfs/FileSystem.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshTerrain, Log, All);
@@ -64,6 +65,7 @@ UTexture2DArray* UAshAssetSubsystem::LandTextures()
 	std::vector<std::string> Names{"_land_default.dds"};
 	for (const auto& [Key, Tex] : Db->landTextures())
 	{
+		if (Tex.id == "Sand") SeaFloorSlot = int32(Names.size());
 		LandSlots.Add(&Tex, int32(Names.size()));
 		Names.push_back(Tex.texture);
 	}
@@ -183,7 +185,7 @@ UTexture2D* UAshAssetSubsystem::LandIndex(int32 CX, int32 CY)
 				TX = FMath::Clamp(C - 1, 0, 15);
 				TY = FMath::Clamp(R - 1, 0, 15);
 			}
-			int32 Slot = 0;
+			int32 Slot = Self ? 0 : SeaFloorSlot;
 			if (L && L->land.hasTextures) Slot = LandSlot(L->sourceFile, ash::esm::landTextureAt(L->land, TX, TY));
 			uint8* P = &Pixels[(R * N + C) * 4];
 			P[2] = uint8(Slot);  // BGRA: red holds the slot
@@ -283,9 +285,10 @@ void UAshAssetSubsystem::LandAhead(int32 CX, int32 CY)
 	const FIntPoint At(CX, CY);
 	const ash::esm::WorldDatabase* Db = Records();
 	const ash::esm::MergedLand* L = Db ? Db->findLand(CX, CY) : nullptr;
-	if (!L || !L->land.hasHeights || TerrainCells.Contains(At) || LandShapes.Contains(At)) return;
+	if (!Db || TerrainCells.Contains(At) || LandShapes.Contains(At)) return;
 	const TSharedRef<FMeshDescription> Shape = MakeShared<FMeshDescription>();
-	LandShapes.Add(At, {Shape, Async(EAsyncExecution::ThreadPool, [Shape, Land = &L->land]() { FillLand(*Land, *Shape); })});
+	const ash::esm::Land* Land = L && L->land.hasHeights ? &L->land : nullptr;
+	LandShapes.Add(At, {Shape, Async(EAsyncExecution::ThreadPool, [Shape, Land, Db, CX, CY]() { FillLand(Land ? *Land : ash::world::seaFloor(*Db, CX, CY), *Shape); })});
 }
 
 bool UAshAssetSubsystem::LandReady(int32 CX, int32 CY)
@@ -316,9 +319,11 @@ UStaticMesh* UAshAssetSubsystem::BuildLand(int32 CX, int32 CY, bool bLater)
 	if (Ahead.Filled.IsValid()) Ahead.Filled.Wait();
 	const ash::esm::WorldDatabase* Db = Records();
 	const ash::esm::MergedLand* L = Db ? Db->findLand(CX, CY) : nullptr;
-	if (!L || !L->land.hasHeights || !MasterTerrain || !LandTextures()) return nullptr;
+	if (!Db || !MasterTerrain || !LandTextures()) return nullptr;
 	const double T0 = FPlatformTime::Seconds();
-	if (!Ahead.Shape) { Ahead.Shape = MakeShared<FMeshDescription>(); FillLand(L->land, *Ahead.Shape); }
+	const bool bFloor = !L || !L->land.hasHeights;
+	if (!Ahead.Shape) { Ahead.Shape = MakeShared<FMeshDescription>(); FillLand(bFloor ? ash::world::seaFloor(*Db, CX, CY) : L->land, *Ahead.Shape); }
+	FloorCells += bFloor;
 	FMeshDescription& Desc = *Ahead.Shape;
 
 	UTexture2D* Index = LandIndex(CX, CY);

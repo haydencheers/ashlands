@@ -10,6 +10,7 @@
 #include "ash/nif/NifScene.h"
 #include "ash/world/Bodies.h"
 #include "ash/world/Moons.h"
+#include "ash/world/SeaFloor.h"
 
 using namespace ash;
 
@@ -150,4 +151,33 @@ TEST(world_moons) {
     CHECK(moonAt(secunda(), 0, 21).shown == 1);
     CHECK(std::string(phaseName(4)) == "full");
     CHECK(starsAt(12) == 0 && starsAt(18.5f) == 0 && starsAt(21) == 1 && starsAt(0) == 1 && starsAt(4) == 1 && starsAt(6) == 0);
+}
+
+// Where the data has no land the floor goes on from the land's edge without a step, and lies 2048 units deep farther out.
+TEST(world_sea_floor_beyond_the_land) {
+    const std::string dir = ashtest::dataDir();
+    if (dir.empty()) { ashtest::g_skipped = true; return; }
+    esm::WorldDatabase db;
+    std::string err;
+    CHECK(db.addFile(dir + "/Morrowind.esm", err));
+    constexpr int V = esm::kLandVerts;
+    int edges = 0, met = 0;
+    for (const auto& [at, l] : db.lands()) {
+        const auto [x, y] = at;
+        const auto land = [&](int cx) { const auto* o = db.findLand(cx, y); return o && o->land.hasHeights; };
+        if (!l.land.hasHeights || land(x + 1)) continue;
+        ++edges;
+        const auto here = esm::accumulateHeights(l.land), there = esm::accumulateHeights(world::seaFloor(db, x + 1, y));
+        int off = 0;
+        for (int i = 0; i < V; ++i) off += std::abs(here[size_t(i * V + V - 1)] - there[size_t(i * V)]) > 1.5f;
+        met += off == 0;
+        CHECK(off <= 4);  // a cliff steeper than a byte can say may take a few vertices to catch up with
+        // and the next square goes on from this one
+        if (land(x + 2)) continue;
+        const auto next = esm::accumulateHeights(world::seaFloor(db, x + 2, y));
+        for (int i = 0; i < V; ++i) CHECK(std::abs(there[size_t(i * V + V - 1)] - next[size_t(i * V)]) <= 1.5f);
+    }
+    CHECK(edges > 15 && met > edges * 3 / 4);
+    const auto far = esm::accumulateHeights(world::seaFloor(db, 300, 300));
+    for (float h : far) CHECK(std::abs(h * esm::kLandHeightScale - world::kSeaFloor) < 60);
 }

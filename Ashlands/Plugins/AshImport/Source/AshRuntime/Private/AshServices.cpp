@@ -1187,7 +1187,7 @@ void UAshServicesSubsystem::ShowRest()
 	Box.Title = bSleep ? TEXT("Rest") : TEXT("Wait");
 	Box.Text = FString::Printf(TEXT("Day %d, %02d:00     Health %d/%d     Magicka %d/%d"), Clock->GetDay() + 1, Now, int32(S.health), int32(S.maxHealth), int32(S.magicka), int32(S.maxMagicka));
 	if (!bSleep)
-		Box.Text += FAshCellBuilder::UrlCell(GetGameInstance()->GetWorld()).IsEmpty()
+		Box.Text += FAshCellBuilder::IsUnderSky(GetGameInstance()->GetWorld())
 			? TEXT("\nYou may not sleep in the open in a settlement: find a bed. You can wait, but that heals nothing.")
 			: TEXT("\nYou may not sleep in this building, unless in a bed that is free. You can wait, but that heals nothing.");
 	if (bOthersBed) Box.Text += TEXT("\nThis bed is not yours. If anybody sees you lie down in it, that is a crime.");

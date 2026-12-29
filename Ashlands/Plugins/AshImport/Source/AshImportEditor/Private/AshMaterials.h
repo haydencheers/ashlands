@@ -42,6 +42,12 @@
 //   it is born and how it goes, the rest follows from the time. By the component (custom primitive data): 0 Start, 1 Loop, 2 End, 3 Strength,
 //   4 to 6 Drift (cm a second it flies, so that motes stay behind). M_AshSpellShell: a shell with a sliding picture; 0 Strength, 1 and 2 the slide.
 //   M_AshGlow: laid over a thing or a person: bands of light that move; Colour, Strength. M_AshVeil: a surface seen through by degrees; 7 Share.
+// Things that move by their own file (AshMoving.h). M_AshMove*: the mesh masters and the packs' ones, with
+//   Flow: the picture slides, repeats a second across and down, and sways (how far, seconds for one);
+//   Moves, Normals (tables: a column for each point, a row for each moment), Points, Rows, Long (seconds), Turns (there is a table of
+//   normals), Rest (cm from the eye, beyond which nothing bends). The point's column is in texture coordinate 1. Custom primitive data 0
+//   to 3: the world time it began, from where in the table and how far (shares of it), and whether it goes round.
+// M_AshSplash (AshRipples.cpp): water thrown up. The squares of the weather; At, Age (s), Power (cm a second).
 #pragma once
 
 #include "CoreMinimal.h"
@@ -51,7 +57,7 @@ class UPackage;
 
 namespace AshMaterials
 {
-enum class EKind { Opaque, Masked, Translucent, Terrain, Precipitation, DistantLand, Water, PackOpaque, PackMasked, PackTranslucent, PackFoliage, Flame, Smoke, Blaze, MapOver, PackTerrain, Foliage, Grass, GrassCut, Sky, Fall, Dust, Cover, Shine, Spell, SpellMist, SpellShell, Glow, Veil };
+enum class EKind { Opaque, Masked, Translucent, Terrain, Precipitation, DistantLand, Water, PackOpaque, PackMasked, PackTranslucent, PackFoliage, Flame, Smoke, Blaze, MapOver, PackTerrain, Foliage, Grass, GrassCut, Sky, Fall, Dust, Cover, Shine, Spell, SpellMist, SpellShell, Glow, Veil, MoveOpaque, MoveMasked, MoveTranslucent, MovePackOpaque, MovePackMasked, MovePackTranslucent, Splash };
 
 // DefaultArray: default texture for the terrain master's array sampler (a material cannot compile
 // with an empty Texture2DArray sampler).

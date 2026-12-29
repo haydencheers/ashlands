@@ -4,6 +4,7 @@
 //   nifsurvey extract <bsa> <path> <out>   write one archived file to disk for hex inspection
 //   nifsurvey find    <bsa>... <TypeName>  list files whose bytes contain the given type name
 //   nifsurvey blockfiles <bsa>...      parsed block types: instances, .nif files, .kf files
+//   nifsurvey moves <Data Files>      placed models with something that moves: how often placed, and each controller
 //   nifsurvey textkeys <bsa>...        animation text keys: groups, key kinds, SoundGen arguments
 #include <array>
 #include <cmath>
@@ -18,6 +19,7 @@
 #include <vector>
 
 #include "ash/bsa/BsaArchive.h"
+#include "ash/esm/WorldDatabase.h"
 #include "ash/image/Image.h"
 #include "ash/nif/NifFile.h"
 #include "ash/nif/NifAnimation.h"
@@ -44,6 +46,63 @@ int main(int argc, char** argv) {
     std::string cmd = argv[1];
     std::string err;
     std::vector<uint8_t> bytes;
+
+    if (cmd == "moves") {
+        // Every placed model with a controller: placements outdoors and in rooms, then each controller with what it hangs on.
+        using namespace ash::nif;
+        ash::esm::WorldDatabase db;
+        for (const char* f : {"Morrowind.esm", "Tribunal.esm", "Bloodmoon.esm"})
+            if (!db.addFile(std::string(argv[2]) + "/" + f, err)) { std::fprintf(stderr, "%s\n", err.c_str()); return 1; }
+        ArchiveSet set;
+        for (const char* n : {"Morrowind.bsa", "Tribunal.bsa", "Bloodmoon.bsa"}) set.add(std::string(argv[2]) + "/" + n, err);
+        std::map<std::string, std::array<int, 3>> placed;
+        const auto count = [&](const ash::esm::MergedCell& c, size_t k) {
+            for (const auto& p : c.refs)
+                if (const auto* b = db.findBase(p.ref.baseId); b && !b->model.empty() && b->type != ash::esm::BaseType::Npc && b->type != ash::esm::BaseType::Creature) {
+                    auto& n = placed[ash::esm::toLowerAscii(b->model)];
+                    ++n[k];
+                    n[2] = int(b->type);
+                }
+        };
+        for (const auto& [k, c] : db.exteriors()) count(c, 0);
+        for (const auto& [k, c] : db.interiors()) {
+            count(c, 1);
+            if (c.header.flags & 0x80)
+                std::printf("OPEN ROOM '%s' flags %x region '%s' refs %zu water %g\n", c.header.name.c_str(), c.header.flags, c.header.region.c_str(), c.refs.size(), c.header.waterHeight.value_or(-1e9f));
+        }
+        for (const auto& [model, n] : placed) {
+            NifFile nif;
+            NifError ne;
+            if (!set.read("meshes\\" + model, bytes, err) || !nif.parse(bytes.data(), bytes.size(), ne)) continue;
+            std::string line;
+            int skins = 0;
+            for (const auto& b : nif.blocks()) {
+                if (b->type == BlockType::NiSkinInstance) ++skins;
+                const auto* c = dynamic_cast<const NiTimeController*>(b.get());
+                if (!c || b->type == BlockType::NiParticleSystemController || b->type == BlockType::NiBSPArrayController) continue;
+                const NiObject* target = nif.block(c->target);
+                const auto* on = dynamic_cast<const NiObjectNET*>(target);
+                char buf[300];
+                std::snprintf(buf, sizeof buf, "\n      %s on %s '%s' fl %d fr %g ph %g %g-%g", blockTypeName(b->type), target ? blockTypeName(target->type) : "?",
+                              on ? on->name.c_str() : "", c->flags, c->frequency, c->phase, c->startTime, c->stopTime);
+                line += buf;
+                const auto* s = dynamic_cast<const NiSingleDataController*>(b.get());
+                if (!s) continue;
+                if (const auto* uv = dynamic_cast<const NiUVData*>(nif.block(s->data)))
+                    for (size_t g = 0; g < 4; ++g) {
+                        line += " g" + std::to_string(g) + "(" + std::to_string(uv->groups[g].interpolation) + "):";
+                        for (const auto& k : uv->groups[g].keys) { std::snprintf(buf, sizeof buf, " %g=%g", k.time, k.value); line += buf; }
+                    }
+                if (const auto* m = dynamic_cast<const NiMorphData*>(nif.block(s->data))) {
+                    std::snprintf(buf, sizeof buf, " morphs %zu verts %u rel %d", m->morphs.size(), m->numVertices, m->relativeTargets);
+                    line += buf;
+                    for (const auto& mo : m->morphs) { std::snprintf(buf, sizeof buf, " |%zu keys ip %u", mo.keys.keys.size(), mo.keys.interpolation); line += buf; }
+                }
+            }
+            if (!line.empty()) std::printf("MODEL %s type %d out %d in %d skins %d%s\n", model.c_str(), n[2], n[0], n[1], skins, line.c_str());
+        }
+        return 0;
+    }
 
     if (cmd == "morphs") {
         // Every file with changing shapes: its shapes, their keys and how far they move, and the times the file names.

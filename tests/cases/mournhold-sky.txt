@@ -1,0 +1,71 @@
+# Mournhold's five districts are rooms in the data, marked to behave like the outdoors (flag 0x80 of Tribunal.esm's cells: Godsreach, Great
+# Bazaar, Plaza Brindisi Dorom, Royal Palace: Courtyard, Temple Courtyard; all of "Mournhold Region"). B-020.
+
+case: mournhold-lies-under-the-sky
+cell: Mournhold, Great Bazaar
+expect under-sky == 1
+# still a room to scripts: TribunalMain asks GetInterior before it forbids levitation in Mournhold
+expect indoors == 1
+do Ash.Time 23
+do Ash.Weather clear now
+pause 1
+expect stars > 0.9
+do Ash.Time 12
+pause 1
+expect stars == 0
+go Mournhold, The Winged Guar
+expect under-sky == 0
+go Mournhold, Royal Palace: Courtyard
+expect under-sky == 1
+go Mournhold, Temple Courtyard
+expect under-sky == 1
+go Mournhold, Godsreach
+expect under-sky == 1
+go Mournhold, Plaza Brindisi Dorom
+expect under-sky == 1
+
+case: rain-falls-in-mournhold
+cell: Mournhold, Plaza Brindisi Dorom
+do Ash.Weather clear now
+pause 1
+expect ground wet == 0
+do Ash.Weather rain now
+pause 6
+expect ground wet > 0.8
+# beside the plaza's middle nothing is overhead
+expect sheltered == 0
+# and it goes on while one is in a house
+go Mournhold, Craftsmen's Hall
+go Mournhold, Great Bazaar
+expect weather == 4
+
+# The machine in Bamz-Amschend (script tr_weathmachine) sets it from far away: 6 is an ash storm.
+case: the-machine-makes-mournholds-weather
+cell: Bamz-Amschend, King's Walk
+run ModRegion "Mournhold Region" 0 0 0 0 0 0 100 0
+run ChangeWeather "Mournhold Region" 6
+go Mournhold, Temple Courtyard
+expect weather == 6
+pause 1
+expect ground dusty > 0.8
+# there too a script changes it, by and by
+run ChangeWeather "Mournhold Region" 2
+expect weather == 2
+
+case: mournholds-weather-is-saved
+cell: Mournhold, Godsreach
+do Ash.Weather thunder now
+pause 1
+do Ash.Save mournhold-weather
+do Ash.Weather clear now
+do Ash.Load mournhold-weather
+travelled
+expect cell == Mournhold, Godsreach
+expect weather == 5
+
+# One waits there but does not sleep (flag 4), as in any settlement; the weather a script set for the region one starts in is not lost.
+case: weather-told-for-where-one-comes-out
+cell: Seyda Neen, Fargoth's House
+run ChangeWeather "Bitter Coast Region" 5
+go outdoors
+expect weather == 5

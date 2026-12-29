@@ -28,10 +28,10 @@ Written 30 December 2026, from the task cards, the feature audit (B-numbers), th
 
 | No | What | Card | Size | State |
 |---|---|---|---|---|
-| 12 | Mournhold under the open sky, with daylight and weather | E-4, B-020 | M | open |
-| 13 | Banners in the wind, silt striders, flowing lava, pictures that change | E-5, B-023 | L | open |
-| 14 | Water thrown up by splashes; a sea floor beyond the edge of the land | E-6, B-091 | S | open |
-| 15 | Slow stretches outdoors; memory over long play; a sign while land loads | E-8, B-105, B-106, D19 | M | open |
+| 12 | Mournhold under the open sky, with daylight and weather | E-4, B-020 | M | **done 30 December**; to be looked at |
+| 13 | Banners in the wind, silt striders, flowing lava, pictures that change | E-5, B-023 | L | **done 30 December**; to be looked at. Left: things that fade or appear by a clip (the ice wall, a storm's wind), clips in a file of their own (Azura's image) |
+| 14 | Water thrown up by splashes; a sea floor beyond the edge of the land | E-6, B-091 | S | **done 30 December**; to be looked at |
+| 15 | Slow stretches outdoors; memory over long play; a sign while land loads | E-8, B-105, B-106, D19 | M | **done 30 December** as far as the processor goes: no standstill was found there. The graphics card's share is unmeasured, as is an hour with an art pack |
 | 16 | The werewolf's claws in first person; who flees and who attacks by level; the bounty of a known werewolf (its sight, howl and other sounds: built 30 Dec, not yet seen or heard) | B-056 | M | open, had no card |
 | 17 | All layers of the original's models: glow, dark and shine pictures, lights inside models, lights that darken | B-058 | L | open, had no card; matters less as new art comes |
 | 18 | The films | E-1, B-021 | L | after the release |

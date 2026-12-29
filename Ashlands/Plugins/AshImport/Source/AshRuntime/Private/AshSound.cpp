@@ -118,6 +118,7 @@ UAshSoundWave* UAshAssetSubsystem::Sound(const FString& SoundPath, bool bLoop, f
 	if (SoundPath.IsEmpty()) return nullptr;
 	const FString Path = TEXT("sound/") + SoundPath.Replace(TEXT("\\"), TEXT("/")).ToLower();
 	const FString Key = FString::Printf(TEXT("%s|%d|%.3f"), *Path, bLoop ? 1 : 0, Volume);
+	LastSeen.Add(TEXT("w|") + Key, FPlatformTime::Seconds());
 	if (const TObjectPtr<UAshSoundWave>* Found = SoundWaves.Find(Key)) return *Found;
 	SoundWaves.Add(Key, nullptr);
 	TSharedPtr<const FAshPcm, ESPMode::ThreadSafe>& Pcm = SoundData.FindOrAdd(Path);

@@ -87,3 +87,16 @@ run "ex_t_playertower_sprout_p1comp"->Disable
 expect far-things 10,1 == $n
 # The Ghostfence only ever comes down: it is there from the start.
 expect far-things 5,8 >= 9
+
+# Whoever is faster than the land is held where they are until there is ground, with a sign on the screen (B-105): not a fall through the world.
+case: faster-than-the-land
+tags: quick
+cell: Seyda Neen, Fargoth's House
+go outdoors
+expect outruns == 0
+let high = z
+# eleven squares to the north-east, a good man's height over the hills there
+do Ash.Goto 60000 -20000 4000
+wait outruns == 1 within 3
+wait on-ground == 1 within 15
+expect z > -50

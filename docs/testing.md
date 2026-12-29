@@ -57,6 +57,9 @@ Queries are listed in `FRunner::Query`: `opinion` (as the talk window shows it),
 `chargen <face|hair|faces|hairs|selected|question|questions|step|so far|spells|about>`, `spell-ready`, `best-blow <weapon>` (0 chop, 1 slash, 2 thrust), `display-hidden`, `key-of <action>`, `pad-says <line>` (with the names of the controller in hand), `pad-stick <push>`, `pad-shakes`, `colour <health|fatigue|quest|enemy>`, `loading-share`, `squares-built`,
 `door-open`, `door-swung` (degrees), `moved <id>` and `moving <id>` (a lever or machine: how far its furthest piece has gone; whether a script has it moving), `place-shown` (the last place name shown on walking in), `far-things <x>,<y>` (how many things of a square are drawn from afar), `cell`, `hours`, `step` (the last footstep's sound), `height` and `tilt` (of a thing as drawn), `count` ("how many?"), `note <row>`, `status`, `dark`, `werewolf [id]`, `werewolf-kills`, `beast-eyes`, `shows [part of a VFX id]` (looks of spells that play), `spell-lights`, `glows <id or player>` (meshes with light laid over them), `seen <id or player>` (1 whole, 0 gone), `sight` (stops brighter), `laden <id>`, `markers`, `marker <id>`, `quest-finished <id>` and so on. A query that has no answer fails.
 
+More: `under-sky` (outdoors, or a district of Mournhold), `drop` (cm from the soles down to what is solid), `splashes` and `splash-power` (water thrown up so far; how fast the last went up, cm a second), `outruns` (how often
+the player was faster than the land), `kept <models|pictures|materials|sounds|people|movements|gone>` (in memory; let go of so far). `moved <id>` also answers for banners and silt striders, by the table the graphics card uses.
+
 **Rules for a case.** The expected value comes from the game's data, `spec/` or `docs/decisions.md`, with the source in a
 comment, never from what the game does now. Prove a new case can fail: break what it checks, see it fail, put it back.
 Wait for conditions, not for times. Use the player's keys where the way of doing it matters; a console command only sets
@@ -82,7 +85,7 @@ G: format test. C: game case. S: scenario. **Gap** marks the most valuable thing
 | Travel, rest, time | C `time.txt`, `comfort.txt`, `nights.txt` | Guild guides, boats, weather | |
 | Movement | S `arkngthand-ramp` | **Gap:** walking, jumping, falling, swimming, stairs | Feel |
 | Art packs | C `packs.txt`; G `pack_*`, `solid*`; `packcheck` on a pack before it is used | A mod's model against a pack's, in the game | How they look |
-| The world itself | C `world.txt`, `signs-swing`; G `nif_*` | Moving banners, other water and weather | How it looks and sounds |
+| The world itself | C `world.txt`, `signs-swing`, `moving.txt`, `water.txt`, `mournhold-sky.txt`, `memory.txt`; G `nif_*` | An hour's play; memory with an art pack | How it looks and sounds |
 | The wilds and the dead | C `wilds.txt` (queries `there #<number>`: how many of a placed thing; `rolled <cell>#<number>`: what a list holds; `Ash.Later <hours>`), S `bodies`; G `world_*` | A script-made list, visitors of the night | |
 | Sound and music | C `sound.txt` (`music`, `water-near`, `ears-under`, `sound-full`, `sound-silent <record or file>`, `light-above #<number>`); G `world_*` | ogg and wav music | How it sounds |
 | The night sky | C `sky.txt` (`moon`, `moon-phase <Masser or Secunda>`, `moon-red`, `stars`, `clouds-moved`); G `world_moons` | | How it looks |

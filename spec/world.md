@@ -88,6 +88,15 @@ to be seen for 13 1/3 hours of each round.
 - **The red moon** (`TurnMoonRed`, `TurnMoonWhite`): Secunda in the file's `Script Color`, 255, 20, 20. While she is red she is full and up
   from dusk to dawn (I). Kept in the save with what scripts have switched on.
 
+## 5. Mournhold
+Five cells of Tribunal.esm are rooms with the mark 0x80, "behaves like the outdoors": Godsreach, Great Bazaar, Plaza Brindisi Dorom, Royal Palace: Courtyard, Temple Courtyard (V). No other room of the three masters has it (V).
+All are of `Mournhold Region`, have the marks for water (without a height, so there is none) and for no sleeping.
+- They have the sky, daylight, moons, clouds, fog, weather and sounds of their region. Their ambient light is not used.
+- To scripts they stay rooms: `GetInterior` is 1. The script `TribunalMain` relies on it: it asks that first, and then for the cell's name, to forbid levitation there (V).
+- Weather set from afar (`ChangeWeather`, `ModRegion`: the machine in Bamz-Amschend) is there on arrival, and goes on while one is in a house.
+- Ash blows from the north-west (I: Red Mountain lies there). The sun burns vampires there as outdoors (I). Lamps reach as far as outdoors, and guards carry torches at night.
+- The arrow at the way in on the world map, the plan with the rooms seen, doors, saves, Mark and Recall and "one may not sleep here" go on treating them as rooms.
+
 ## 6. Weather one can feel (ours)
 
 - **A map of heights** (96 m about the eye, 75 cm to a place) knows the highest thing at each place, looked at by rays from above, a few each frame. Nothing falls under a roof, and nothing is wet there.

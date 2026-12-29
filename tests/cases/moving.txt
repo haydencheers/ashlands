@@ -34,3 +34,43 @@ wait moved act_sotha_gear00 > 30 within 5
 do Ash.Moving
 pause 5
 do Ash.Moving
+
+# Banners: the script OutsideBanner has them stir in fair weather (clip Idle2, up to 45 units: 60 cm) and fly in an ash storm (Idle3, up to
+# 141 units: 186 cm).
+case: banners-follow-the-wind
+tags: quick
+cell: Balmora, Eight Plates
+go outdoors by -21600 -12500 700
+do Ash.Weather clear now
+pause 3
+wait moved furn_banner_tavern_eightplates > 20 within 15
+hold moved furn_banner_tavern_eightplates < 65 for 8
+do Ash.Weather ash now
+wait moved furn_banner_tavern_eightplates > 150 within 12
+
+# One without a script does the same by itself, but hangs still in a room.
+case: flags-without-a-script-follow-the-wind
+cell: Balmora, Eight Plates
+go outdoors by -21600 -12500 700
+do Ash.Weather clear now
+run PlaceAtPC "furn_de_banner_book_01" 1 200 0
+wait moved furn_de_banner_book_01 > 20 within 15
+do Ash.Weather thunder now
+wait moved furn_de_banner_book_01 > 150 within 12
+go Balmora, Eight Plates
+run PlaceAtPC "furn_de_banner_book_01" 1 100 0
+hold moved furn_de_banner_book_01 == 0 for 6
+
+# Vivec's banners swing for ever (keys of 4 seconds that begin again), and the silt strider shifts its weight (Idle, 26 seconds).
+case: vivecs-banners-swing
+cell: Vivec, Black Shalk Cornerclub
+go outdoors by 32207 -72224 1006
+wait moved Ex_V_ban_imp_01 > 20 within 10
+do Ash.Moving
+pause 5
+do Ash.Moving
+
+case: the-silt-strider-shifts
+cell: Seyda Neen, Fargoth's House
+go outdoors by -8681 -70136 920
+wait moved a_siltstrider > 80 within 27

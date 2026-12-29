@@ -620,7 +620,7 @@ bool UAshMagicSubsystem::SunShines() const
 {
 	const UWorld* W = GetGameInstance()->GetWorld();
 	const UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>();
-	return W && Clock && FAshCellBuilder::UrlCell(W).IsEmpty() && Clock->GetHour() > 6.f && Clock->GetHour() < 20.f;
+	return W && Clock && FAshCellBuilder::IsUnderSky(W) && Clock->GetHour() > 6.f && Clock->GetHour() < 20.f;
 }
 
 bool UAshMagicSubsystem::TooHeavy(const UAshReferenceComponent& Who, UAshCombatComponent& Actor, const ash::magic::Effects& On) const

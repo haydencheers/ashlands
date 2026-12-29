@@ -340,7 +340,7 @@ void AAshPlayerCharacter::UpdateSwimming(FVector2D In, float InUp)
 		PP.ColorSaturation = FVector4(0.7f, 0.7f, 0.7f, 1.f);
 		Camera->PostProcessBlendWeight = 1.f;
 		if (UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(this)) Assets->LookFromUnderWater(bUnder);
-		if (!FAshCellBuilder::IsExteriorUrl(GetWorld())) MurkInside(bUnder);  // outdoors the sky sees to the fog
+		if (!FAshCellBuilder::IsUnderSky(GetWorld())) MurkInside(bUnder);  // outdoors the sky sees to the fog
 		UE_LOG(LogAshPlayer, Verbose, TEXT("Camera %s water"), bUnder ? TEXT("under") : TEXT("above"));
 	}
 }

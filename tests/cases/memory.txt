@@ -1,0 +1,34 @@
+# What nothing shows any more is let go of (B-106). The game waits ten minutes for it; here a moment.
+
+case: memory-levels-off
+cell: Seyda Neen, Fargoth's House
+# 30 ms by the clock on the wall, which goes slower than the game here
+do ash.LetGo 0.0005
+go Balmora, Guild of Mages
+go Balmora, Council Club
+do Ash.LetGoNow
+pause 6
+do Ash.LetGoNow
+let models = kept models
+let people = kept people
+let sounds = kept sounds
+let movements = kept movements
+go Vivec, High Fane
+go Vivec, Telvanni Waistworks
+go Sotha Sil, Hall of Mileitho
+go Ald-ruhn, Guild of Mages
+go Caldera, Guild of Mages
+expect kept gone > 100
+go Balmora, Guild of Mages
+go Balmora, Council Club
+do Ash.LetGoNow
+pause 6
+do Ash.LetGoNow
+expect kept models < $models + 60
+expect kept people < $people + 12
+expect kept movements < $movements + 60
+# and all is there as before
+expect here ajira == 0
+go Balmora, Guild of Mages
+expect here ajira == 1
+do ash.LetGo 10

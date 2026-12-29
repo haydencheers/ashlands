@@ -18,8 +18,7 @@ struct ASHRUNTIME_API FAshCellBuilder
 	static const ash::esm::WorldDatabase* Records();
 
 	// Terrain and references of exterior cell (X, Y), spawned into World's persistent level. Out receives every actor
-	// spawned, so the caller can destroy them when the cell unloads. Returns false if the cell has neither land nor
-	// a CELL record.
+	// spawned, so the caller can destroy them when the cell unloads. Where the data has neither land nor a CELL record: sea floor.
 	static bool BuildExterior(UWorld* World, int32 X, int32 Y, TArray<TWeakObjectPtr<AActor>>& Out);
 	// The same a piece at a time: goes on from where it was until the clock says Until (or the end). True when all is there.
 	struct FProgress { bool bLand = false, bPeople = false; int32 Next = 0; double Seconds = 0; };
@@ -31,6 +30,10 @@ struct ASHRUNTIME_API FAshCellBuilder
 	// The runtime exterior is the same empty map with "?AshWorld": sky, sea, distant land and the streamer (AshExterior.cpp).
 	static FString ExteriorMap();
 	static bool IsExteriorUrl(const UWorld* World);
+	// Whether the sky is overhead: outdoors, and the five districts of Mournhold, which are rooms in the data but are marked to behave
+	// like the outdoors (flag 0x80). Weather, daylight and lamps ask this; places, doors, maps and saves go by the room's name.
+	static bool IsUnderSky(const UWorld* World);
+	static bool HasOwnSky(const ash::esm::MergedCell& Cell);
 	// Fills World if its URL names a cell: references, ambient light, fog, water and the player start.
 	static void BuildFromUrl(UWorld* World);
 	// The cell the world was built from (file-safe name), or empty.
@@ -62,7 +65,9 @@ private:
 	static void PlaceRefs(UWorld* World, const ash::esm::MergedCell& Cell, const FString& CellName, TArray<TWeakObjectPtr<AActor>>& Out);
 	static bool PlaceSome(UWorld* World, const ash::esm::MergedCell& Cell, const FString& CellName, FProgress& At, double Until, TArray<TWeakObjectPtr<AActor>>& Out);
 	static void BuildExteriorWorld(UWorld* World);
+	static void BuildRoomSky(UWorld* World, const ash::esm::MergedCell& Cell);  // AshExterior.cpp
 	// What scripts moved into or made in a cell.
 	static void PlaceExtras(UWorld* World, const FString& CellName, TArray<TWeakObjectPtr<AActor>>& Out);
 	static void BuildInteriorEnvironment(UWorld* World, const ash::esm::MergedCell& Cell);
+	static void BuildRoomWater(UWorld* World, const ash::esm::MergedCell& Cell);
 };

@@ -1,4 +1,5 @@
 #include "AshCombat.h"
+#include "AshUnits.h"
 #include "AshChatter.h"
 #include "AshAid.h"
 #include "AshStreet.h"
@@ -764,7 +765,7 @@ void UAshCombatSubsystem::UpdateShots(float DeltaTime)
 		FCollisionQueryParams Q(TEXT("AshShot"), false, B.Shooter.Get());
 		Q.AddIgnoredActor(B.Actor);
 		if (const AAshPlayerCharacter* Pl = Cast<AAshPlayerCharacter>(ThePlayer(W)); Pl && Pl->HasWater() && From.Z > Pl->GetWaterLevel() && To.Z <= Pl->GetWaterLevel())
-			if (UAshRippleSubsystem* Rp = W->GetSubsystem<UAshRippleSubsystem>()) Rp->Add(FVector2D(To), 1.f);
+			if (UAshRippleSubsystem* Rp = W->GetSubsystem<UAshRippleSubsystem>()) { Rp->Add(FVector2D(To), 1.f); Rp->Splash(FVector(To.X, To.Y, Pl->GetWaterLevel()), 170.f); }
 		const bool bHit = W->SweepSingleByChannel(Hit, From, To, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(6.f), Q);
 		if (!bHit && B.Age < 4.f) { B.Actor->SetActorLocationAndRotation(To, B.Velocity.Rotation()); continue; }
 		const FAshShot Done = B;

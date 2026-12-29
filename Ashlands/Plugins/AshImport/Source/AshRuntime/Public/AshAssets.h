@@ -23,7 +23,7 @@ class ULevel;
 class UWorld;
 class USkeletalMesh;
 class UAshClip;
-namespace ash::nif { struct MeshMaterial; struct MeshPart; struct SkinnedModel;  struct ParticleSystem; }
+namespace ash::nif { struct Bending; struct MeshMaterial; struct MeshPart; struct SkinnedModel;  struct ParticleSystem; }
 namespace ash::pack { class PackSet; struct PackMaterial; struct Solid; }
 namespace ash::esm { class WorldDatabase; struct LandTexture; struct BaseObject; struct NpcLook; }
 struct FSkeletonAnim;
@@ -89,7 +89,8 @@ public:
 	const FAshRuntimeMesh& StaticMesh(const std::string& ModelPath, bool bAttached = false);
 	// The same model in pieces, where its file moves some of them; null for the rest, and where an art pack has a model of its own.
 	const struct FAshMovingModel* Moving(const std::string& ModelPath);
-	// The terrain of one exterior cell, with its material (AshTerrain.cpp). Null where the cell has no heights. Kept until
+	TSharedPtr<struct FAshMovingModel> BendingModel(const std::string& ModelPath, const FString& Key, const std::vector<ash::nif::MeshPart>& Parts, struct ash::nif::Bending&& Bends, bool bPacked);
+	// The terrain of one exterior cell, with its material (AshTerrain.cpp); where the data has none, a piece of sea floor. Kept until
 	// ForgetTerrainCell, so a cell walked out of and back into is not rebuilt.
 	UStaticMesh* TerrainCell(int32 X, int32 Y);
 	// Where the actor for TerrainCell stands: the cell's south-west corner (the mesh is built relative to it).
@@ -101,6 +102,8 @@ public:
 	bool LandReady(int32 X, int32 Y);
 	// The sea: a square of the given half side (original units) centred on its actor, textured once per 1024 units.
 	UStaticMesh* WaterPlane(float HalfSide);
+	// So many squares for the graphics card to scatter (rain, splashes; AshStorm.cpp), made once: thousands of them take a tenth of a second.
+	UStaticMesh* Squares(int32 Count, UMaterialInterface* Look);
 	// Low-detail terrain of every land cell, one mesh per 8 x 8 cells, in world coordinates (actors stand at the origin).
 	TArray<UStaticMesh*> DistantLandMeshes();
 	// Average colour of each land texture slot (for distant land).
@@ -150,8 +153,26 @@ public:
 	void SetBiped(const std::string& SkeletonModel);
 	struct FStats { int32 Textures = 0, MissingTextures = 0, Materials = 0, Meshes = 0, Smoothed = 0, EmptyMeshes = 0, FailedMeshes = 0, TerrainCells = 0; double Seconds = 0; };
 	const FStats& GetStats() const { return Stats; }
+	// What is in memory of the player's files (AshKept.cpp).
+	struct FKept { int32 Models = 0, Pictures = 0, PackPictures = 0, Materials = 0, Sounds = 0, People = 0, Clips = 0; int64 ModelBytes = 0, PictureBytes = 0, SoundBytes = 0, PeopleBytes = 0, ClipBytes = 0; };
+	FKept Kept() const;
+	// Lets go of what nothing has shown for ash.LetGo minutes; how many things.
+	int32 LetGo();
+	int32 LetGoSoFar = 0;  // (tests)
+	// Half the size of a model, cm, without keeping it in memory for that; -1: nothing to be seen.
+	float ModelRadius(const std::string& ModelPath);
+	// A model the far view stands on: it is wanted again at every step outdoors, and stays.
+	void KeepForFar(const UStaticMesh* Mesh) { FarModels.Add(Mesh); }
 
 private:
+	UPROPERTY() TMap<int32, TObjectPtr<UStaticMesh>> SquaresMade;
+	void StartLettingGo();
+	void StopLettingGo();
+	FTSTicker::FDelegateHandle LetGoTick;
+	FDelegateHandle LetGoLoad;
+	TMap<FString, double> LastSeen;  // by kind and key
+	TMap<FString, float> Radii;
+	TSet<const UStaticMesh*> FarModels;
 	UTexture2D* Picture(const std::string& Resolved, const std::string& NameAsReferenced);
 	TMap<FString, TSharedPtr<const FAshPcm, ESPMode::ThreadSafe>> SoundData;  // decoded files, by virtual path
 	UPROPERTY() TMap<FString, TObjectPtr<UAshSoundWave>> SoundWaves;
@@ -164,6 +185,11 @@ private:
 	bool IsBlaze(const ash::nif::ParticleSystem& P) const;
 	void AppendParticles(struct FMeshDescription& Into, const ash::nif::ParticleSystem& P, FName Slot, FBox3f& Reach);
 	UMaterialInterface* ParticleMaterial(const ash::nif::ParticleSystem& P);
+	// What bends in the model being built (AshMoving.h): its table on the graphics card, and each part's first point in it.
+	struct FBending { UTexture2D *Moves = nullptr, *Normals = nullptr; int32 Points = 0, Rows = 2; float Long = 1.f; TMap<const ash::nif::MeshPart*, int32> First; float Most = 0.f; FString Key; };
+	const FBending* Bending = nullptr;
+	UMaterial* MovingMaster(bool bPack, int32 Blend) const;  // 0 opaque, 1 cut out, 2 see-through
+	UPROPERTY() TObjectPtr<UMaterial> MoveMasters[6];
 	UStaticMesh* BuildMesh(const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision, bool bNoCollision, bool bPack = false,
 		const std::vector<const ash::nif::MeshPart*>* FromAfar = nullptr);  // the shapes to use when it is small on the screen
 	void SwapMeshes(TFunctionRef<void()> Change, const TCHAR* What);  // after the change every object shows what StaticMesh now gives
@@ -187,6 +213,11 @@ private:
 	FDelegateHandle WorldReadyHandle;
 	UTexture2DArray* LandTextures();
 	int32 LandSlot(uint16 SourceFile, uint16 VtexValue);
+	int32 SeaFloorSlot = 0;  // of the land textures: sand
+	int32 FloorCells = 0;    // pieces of sea floor made so far
+public:
+	int32 SeaFloorsMade() const { return FloorCells; }
+private:
 	UTexture2D* LandIndex(int32 X, int32 Y);
 
 	// Art packs (AshPacks.cpp).

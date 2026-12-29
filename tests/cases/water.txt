@@ -103,3 +103,25 @@ run Player->SetAthletics 100
 run Player->SetSpeed 100
 pause 0.5
 expect swim-top > $slow * 1.4
+
+# Out here the data has no land. The floor lies 2048 units deep (27 m), give or take its low dunes.
+case: a-sea-floor-beyond-the-land
+cell: Seyda Neen, Fargoth's House
+go outdoors by 491520 4000 -1500
+wait drop > 500 within 10
+expect drop < 800
+
+# Whoever falls in throws up water, the more the farther they fell; who wades in does not.
+case: falling-in-splashes
+tags: quick
+cell: Seyda Neen, Fargoth's House
+go outdoors by -14336 -76800 100
+do Ash.Goto -18923 102300 60
+pause 1
+let first = splashes
+do Ash.Goto -18923 104000 200
+wait splashes > $first within 5
+let low = splash-power
+pause 2
+do Ash.Goto -18923 104000 1100
+wait splash-power > $low + 100 within 6

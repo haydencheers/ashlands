@@ -108,6 +108,9 @@ public:
     std::string resolveTexture(std::string_view name, bool originalOnly = false) const;
     // The same for an item's picture (ITEX), below "icons/".
     std::string resolveIcon(std::string_view name, bool originalOnly = false) const;
+    // The same for a picture in a book, below "bookart/". One book asks for "theempire" at 377 by 253, which is there
+    // as "theempire_377_253" like its sisters: that is tried too.
+    std::string resolveBookArt(std::string_view name, int width = 0, int height = 0, bool originalOnly = false) const;
 
     size_t layerCount() const { return layers_.size(); }
     const Layer& layer(size_t i) const { return *layers_[i]; }

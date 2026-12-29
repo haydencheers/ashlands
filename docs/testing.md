@@ -46,7 +46,7 @@ pace: real                      # only for what waits on voices, which cannot be
 | `ask <topic>`, `choose <n>`, `pick [left or right] <row>`, `answer <n>` | Conversation, lists, message boxes. Asking needs a topic the player has heard of. |
 | `go <cell>`, `travelled` | Moves to a place; waits for a door, journey or load to end. |
 
-Queries are listed in `FRunner::Query`: `item`, `gold`, `journal`, `health <id>`, `price <row>`, `bounty`, `lock`,
+Queries are listed in `FRunner::Query`: `tone` (the last sound of a menu or a thing in the hand) and `tones`, `book <pages|page|pictures|letters|text>`, `map-notes`, `map-doors`, `room-seen <x> <y> <z>`, `written`, `item`, `gold`, `journal`, `health <id>`, `price <row>`, `bounty`, `lock`,
 `added`, `added-kept`, `added-who`, `added-there <key>`, `added-dead <key>` (enemies added by plugins: awake, remembered, the nearest, whether one is there, or lies there dead; the id `added` is the nearest), `script-finds <id>`, `more-enemies`, `option-row`,
 `door-open`, `cell`, `hours`, `step` (the last footstep's sound), `height` and `tilt` (of a thing as drawn), `count` ("how many?"), `note <row>`, `status`, `dark`, `werewolf [id]`, `werewolf-kills`, `markers`, `marker <id>`, `quest-finished <id>` and so on. A query that has no answer fails.
 
@@ -78,7 +78,7 @@ G: format test. C: game case. S: scenario. **Gap** marks the most valuable thing
 | People about their day | C `people.txt` (queries `looks`, `legs`, `foot`, `facing <id>`), `faces.txt` (`mouth`, `eyes`, `face`, `levels <id>`) | **Gap:** wandering, paths, following | Whether it looks alive |
 | Grass and clutter | G `scatter_*`; C `scatter.txt` (queries `scattered`, `scattered-near <cm>`, `scattered-near-door <cm>`, `scattered-near-plant <cm>`, `scattered-below <cm>`, `scattered-solid`, `scattered-all`: nothing more to come); off in runs without graphics unless a case asks | Wind and tint (need graphics) | Whether it looks right in every region |
 | Added enemies | G `lively_*`; C `lively.txt` with the plugins in `tests/plugins` | A long walk, a real old save | How many feels right |
-| Interface | C `comfort.txt` (controller in lists, "how many?", the compass) | Windows driven by mouse, game pad | Layout, legibility |
+| Interface | C `comfort.txt` (controller in lists, "how many?", the compass), `map.txt` (rooms seen, doors, notes), `books.txt`, `sounds.txt` (what would be heard); G `text_*` | Windows driven by mouse, game pad | Layout, legibility |
 | Expansions | C `tribunal.txt`, `bloodmoon.txt`; G on the data | How the werewolf looks and sounds | |
 
 ## Scenarios (`tests/scenarios/*.txt`)

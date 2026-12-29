@@ -1,4 +1,5 @@
 #include "AshJournalWindow.h"
+#include "AshTone.h"
 #include "AshGamepad.h"
 
 #include "Styling/CoreStyle.h"
@@ -117,6 +118,7 @@ FString SAshJournalWindow::QuestTitle(const FString& Name, const FString& Id)
 void SAshJournalWindow::ShowPage(bool bQuests)
 {
 	if (bQuests != bQuestPage && Scroll) Scroll->SetScrollOffset(0.f);  // each page from its top
+	if (bQuests != bQuestPage) AshTone::Play(nullptr, TEXT("book page"));
 	bQuestPage = bQuests;
 	Page->ClearChildren();
 	auto Add = [this](const TSharedRef<SWidget>& W, float Top) { Page->AddSlot().AutoHeight().Padding(0, Top, 0, 0)[W]; };

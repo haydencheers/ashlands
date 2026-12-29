@@ -1,0 +1,140 @@
+# The map of the surroundings (B-052). The places and doors are where Morrowind.esm puts them.
+
+# Balmora, Guild of Fighters: halls on the ground floor (feet at -118), a floor up (138) and a cellar (-374) with a closed bedroom (384 -384).
+case: map-keeps-rooms-seen
+tags: quick
+cell: Balmora, Guild of Fighters
+place 640 256 -100
+pause 1.5
+expect room-seen 512 256 -118 == 1
+expect room-seen 256 100 138 == 0
+expect room-seen 384 -384 -374 == 0
+do Ash.Map
+wait map-open == 1 within 3
+expect map-local == 1
+expect map-doors ~ Balmora
+let first = map-doors
+do Ash.Pad Escape
+wait map-open == 0 within 3
+# up the stairs: more is seen, and what was seen stays
+place 256 200 150
+pause 1.5
+expect room-seen 256 100 138 == 1
+expect room-seen 512 256 -118 == 1
+do Ash.Map
+wait map-open == 1 within 3
+expect map-doors != $first
+# the storey below and back, by key
+let up = map-storey
+do Ash.Pad Q
+expect map-storey < $up
+do Ash.Pad F
+expect map-storey == $up
+do Ash.Pad Escape
+wait map-open == 0 within 3
+do Ash.Save one
+do Ash.Anew Vivec, Arena Pit
+travelled
+expect room-seen 512 256 -118 == 0
+do Ash.Load one
+travelled
+expect room-seen 512 256 -118 == 1
+expect room-seen 256 100 138 == 1
+expect room-seen 384 -384 -374 == 0
+
+# Notes: put, read, changed and taken away, by keyboard and mouse and by controller; kept in the save.
+case: map-notes
+tags: quick
+cell: Balmora, Guild of Fighters
+place 640 256 -100
+pause 1
+do Ash.Map
+wait map-open == 1 within 3
+do Ash.MapNote 900 256
+wait writing == 1 within 2
+do Ash.Write good armour here
+expect written == good armour here
+do Ash.Pad Enter
+expect writing == 0
+expect map-open == 1
+expect map-notes == good armour here
+# in the same spot: that note is opened, not a second one made
+do Ash.MapNote 900 256
+wait writing == 1 within 2
+expect written == good armour here
+do Ash.Write , ask first
+do Ash.Pad Enter
+expect map-notes == good armour here, ask first
+# thought better of it
+do Ash.MapNote 640 900
+wait writing == 1 within 2
+do Ash.Write nothing
+do Ash.Pad Escape
+expect writing == 0
+expect map-notes == good armour here, ask first
+# by controller, where its cross is (the middle: the player): Y opens, letters are picked, X rubs out, Y is a space
+do Ash.Pad Gamepad_FaceButton_Top
+wait writing == 1 within 2
+pause 0.2
+do Ash.Pad Gamepad_FaceButton_Bottom
+expect written == q
+do Ash.Pad Gamepad_DPad_Right
+do Ash.Pad Gamepad_FaceButton_Bottom
+expect written == qw
+do Ash.Pad Gamepad_FaceButton_Left
+expect written == q
+do Ash.Pad Gamepad_FaceButton_Top
+do Ash.Pad Gamepad_FaceButton_Bottom
+expect written == q w
+# down to the last row, right to the button that saves, and there it is
+do Ash.Pad Gamepad_DPad_Down
+do Ash.Pad Gamepad_DPad_Down
+do Ash.Pad Gamepad_DPad_Down
+do Ash.Pad Gamepad_DPad_Down
+do Ash.Pad Gamepad_DPad_Down
+do Ash.Pad Gamepad_DPad_Right
+do Ash.Pad Gamepad_FaceButton_Bottom
+expect writing == 0
+expect map-notes == good armour here, ask first; q w
+do Ash.Pad Gamepad_FaceButton_Top
+wait writing == 1 within 2
+expect written == q w
+do Ash.Pad Gamepad_FaceButton_Right
+expect writing == 0
+expect map-open == 1
+do Ash.Pad Gamepad_FaceButton_Right
+wait map-open == 0 within 3
+do Ash.Save two
+do Ash.Anew Vivec, Arena Pit
+travelled
+do Ash.Map
+wait map-open == 1 within 3
+expect map-notes == ""
+do Ash.Map
+do Ash.Load two
+travelled
+do Ash.Map
+wait map-open == 1 within 3
+expect map-notes == good armour here, ask first; q w
+do Ash.MapNote 900 256
+wait writing == 1 within 2
+do Ash.Write third
+expect writing == 0
+expect map-notes == q w
+
+# Outdoors the plan shows the land that has been walked, with the houses' doors.
+case: map-surroundings-outdoors
+tags: quick
+cell: outdoors
+wait box == 1 within 20
+answer 1
+wait menu == 0 within 3
+pause 1
+do Ash.Map
+wait map-open == 1 within 3
+expect map-local == 0
+do Ash.Pad L
+expect map-local == 1
+expect map-doors ~ Arrille's Tradehouse
+do Ash.Pad L
+expect map-local == 0

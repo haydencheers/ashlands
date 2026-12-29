@@ -88,9 +88,11 @@ public:
 	FString Lit;
 	TMap<FString, float> Burnt;  // seconds used, by light id
 	TMap<FString, FString> Equipped;
+	const class SAshBookWindow* OpenBookWindow() const { return BookWindow.Get(); }  // tests
 	void TakeOpenBook() { if (UAshReferenceComponent* R = OpenBookRef.Get()) { CloseWindow(); PickUp(R); } }
 	// Open a container (or a dead actor, later): the container window. Without one, the player's inventory.
 	void OpenContainer(UAshReferenceComponent* R);
+	bool HasLid(const UAshReferenceComponent* R) const;
 	// What an item does, for hovering over it: damage, protection, enchantment, weight and worth.
 	FString ItemTip(const FString& Id) const;
 	void ToggleInventory();
@@ -141,7 +143,7 @@ private:
 	TSet<FString> Known;  // what the player had when the window last closed: the rest is new
 	TSharedPtr<class SAshBookWindow> BookWindow;
 	TWeakObjectPtr<UAshReferenceComponent> OpenBookRef;
-	void ShowModal(const TSharedRef<SWidget>& W);
+	void ShowModal(const TSharedRef<SWidget>& W, const FString& Hint = FString());
 	TWeakObjectPtr<UAshReferenceComponent> OpenHolder;  // the container shown on the left; null: none
 	FString OpenHolderName;
 	TSet<FString> Carried;

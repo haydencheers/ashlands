@@ -43,7 +43,7 @@ The audit's numbered items take priority over the packages below, which they ove
 - [ ] Item and spell tooltips; inventory categories, armour rating, encumbrance, split stacks
 - [ ] HUD: weapon and spell icons with condition and charge, sneak icon, active effects
 - [ ] Journal topic index and clickable topic links; disposition bar
-- [ ] Local map with fog of war, door markers and notes (explored area: D116)
+- [x] Local map with fog of war, door markers and notes (B-052)
 - [ ] Book markup (images, fonts, alignment); `#{GMST}` strings; original icons in lists
 - [ ] Self-repair and recharge screens; dispose of corpse
 

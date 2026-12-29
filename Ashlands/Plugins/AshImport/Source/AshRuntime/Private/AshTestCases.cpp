@@ -58,6 +58,10 @@
 #include "Misc/DelayedAutoRegister.h"
 #include "Misc/FileHelper.h"
 #include "Misc/OutputDevice.h"
+#include "AshInventoryWindow.h"
+#include "AshTone.h"
+#include "AshWrite.h"
+#include "EngineUtils.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 
@@ -413,6 +417,29 @@ private:
 			for (const FString& Id : Inv->EquippedArmor()) Worn.push_back(S8(Id));
 			return N(ash::combat::armorRating(*D, Cb->PlayerStats(), Worn));
 		}
+		if (Head == TEXT("book"))  // the open book: title, pages, page (the left one, from 1), pictures, missing, letters (Daedric), text (of the open pages)
+		{
+			const SAshBookWindow* B = Inv->OpenBookWindow();
+			if (!B) return Rest == TEXT("open") ? N(0) : No(TEXT("no book is open"));
+			if (Rest == TEXT("open")) return N(1);
+			if (Rest == TEXT("title")) return Yes(B->Title);
+			if (Rest == TEXT("pages")) return N(B->Pages());
+			if (Rest == TEXT("page")) return N(B->Page() + 1);
+			if (Rest == TEXT("pictures")) return N(B->Pictures());
+			if (Rest == TEXT("missing")) return N(B->PicturesMissing());
+			if (Rest == TEXT("letters")) return N(B->Letters());
+			if (Rest == TEXT("text")) return Yes(B->Shown());
+			return No(TEXT("book ") + Rest);
+		}
+		if (Head == TEXT("tone")) return Yes(AshTone::Last());    // the last sound of a menu or a thing in the hand (SOUN id)
+		if (Head == TEXT("tones")) return N(AshTone::Heard());   // how many so far
+		if (Head == TEXT("item-sound"))  // up|down <item id>: what its kind sounds like, "none" if the game has no such sound
+		{
+			FString Way, Of;
+			if (!Rest.Split(TEXT(" "), &Way, &Of)) return No(TEXT("item-sound up|down <item>"));
+			const FString Id = AshTone::ItemSound(World()->GetGameInstance(), Of, Way == TEXT("up"));
+			return Yes(D->findSound(S8(Id)) ? Id : FString(TEXT("none")));
+		}
 		if (Head == TEXT("inventory-open")) return N(Inv->IsWindowOpen() ? 1 : 0);
 		if (Head == TEXT("focus")) return Yes(Inv->Focused());
 		if (Head == TEXT("page"))  // the open magic menu or character sheet: page tab, marked, rows, right <id>, card, state, line <name>, note <n>, side <name>, scroll|can-scroll <list|card|side>, in-view
@@ -515,6 +542,20 @@ private:
 				Rest.ParseIntoArrayWS(A);
 				return A.Num() == 2 ? N(Map->SeenAt(FVector2D(FCString::Atod(*A[0]), FCString::Atod(*A[1])))) : No(TEXT("map-seen <x> <y>"));
 			}
+			if (Head == TEXT("map-local")) return N(Map->ShowsPlan() ? 1 : 0);
+			if (Head == TEXT("map-storey")) return N(Map->PlanStorey());
+			if (Head == TEXT("map-doors")) return Yes(FString::Join(Map->PlanDoors(), TEXT("; ")));
+			if (Head == TEXT("map-notes")) return Yes(FString::Join(Map->PlanNotes(), TEXT("; ")));
+			if (Head == TEXT("room-seen"))  // whether the plan of this room has a point (original units), on the storey nearest to z
+			{
+				TArray<FString> A;
+				Rest.ParseIntoArrayWS(A);
+				if (A.Num() != 3) return No(TEXT("room-seen <x> <y> <z>"));
+				const FAshPlan* Plan = State->Plans.Find(Sc->CurrentCellName().ToLower());
+				return N(Plan && AshPlan::DoorSeen(*Plan, FVector(FCString::Atod(*A[0]), FCString::Atod(*A[1]), FCString::Atod(*A[2]))) ? 1 : 0);
+			}
+			if (Head == TEXT("writing")) return N(AshWrite::IsOpen() ? 1 : 0);
+			if (Head == TEXT("written")) return Yes(AshWrite::Text());
 			if (Head == TEXT("map-3d")) return N(Map->Has3D() ? 1 : 0);
 			if (Head == TEXT("map-chosen")) return Yes(Map->MapChosen());
 			if (Head == TEXT("map-click")) return N(Map->ClickQuest(Low) ? 1 : 0);

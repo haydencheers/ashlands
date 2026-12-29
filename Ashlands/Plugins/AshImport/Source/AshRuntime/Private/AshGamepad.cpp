@@ -5,6 +5,7 @@
 #include "AshFade.h"
 #include "AshMessages.h"
 #include "AshSheetWindow.h"
+#include "AshTone.h"
 
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
@@ -193,6 +194,22 @@ public:
 		return Owner.IsValid() && !E.IsRepeat() && Owner->MenuButton(E.GetKey());
 	}
 
+	// A button that is let go has been pressed: heard at the end of the frame, unless what it did has a sound of its own.
+	virtual bool HandleKeyUpEvent(FSlateApplication& App, const FKeyEvent& E) override
+	{
+		const FKey K = E.GetKey();
+		if ((K == EKeys::Gamepad_FaceButton_Bottom || K == EKeys::Enter || K == EKeys::SpaceBar) && Owner.IsValid() && Owner->InMenu() && IsButton(App.GetUserFocusedWidget(0))) AshTone::Click();
+		return false;
+	}
+	virtual bool HandleMouseButtonUpEvent(FSlateApplication& App, const FPointerEvent& E) override
+	{
+		if (E.GetEffectingButton() != EKeys::LeftMouseButton || !Owner.IsValid() || !Owner->InMenu()) return false;
+		const FWidgetPath Under = App.LocateWindowUnderMouse(E.GetScreenSpacePosition(), App.GetInteractiveTopLevelWindows(), false, E.GetUserIndex());
+		for (int32 I = 0; I < Under.Widgets.Num(); ++I)
+			if (const TSharedRef<SWidget> W = Under.Widgets[I].Widget; W->GetType() == FName(TEXT("SButton")) && W->IsEnabled()) AshTone::Click();
+		return false;
+	}
+
 	virtual bool HandleAnalogInputEvent(FSlateApplication&, const FAnalogInputEvent& E) override
 	{
 		const FKey Key = E.GetKey();
@@ -326,10 +343,10 @@ bool UAshGamepadSubsystem::MenuButton(const FKey& Key)
 	if (Key == EKeys::Gamepad_LeftShoulder || Key == EKeys::Gamepad_RightShoulder)
 	{
 		if (const UAshDialogueSubsystem* D = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>(); D && D->IsJournalOpen()) SendKey(EKeys::Tab);
-		// The magic menu and the character sheet turn their pages with these.
+		// The magic menu, the character sheet and books turn their pages with these.
 		TArray<TSharedRef<SWidget>> Found;
 		const FPadMenu* Menu = TopMenu(Found);
-		if (const TSharedPtr<SWidget> W = Menu ? Menu->Widget.Pin() : nullptr; W && W->GetType() == FName(TEXT("SAshPagesWindow"))) SendKey(Key == EKeys::Gamepad_LeftShoulder ? EKeys::Q : EKeys::F);
+		if (const TSharedPtr<SWidget> W = Menu ? Menu->Widget.Pin() : nullptr; W && (W->GetType() == FName(TEXT("SAshPagesWindow")) || W->GetType() == FName(TEXT("SAshBookWindow")))) SendKey(Key == EKeys::Gamepad_LeftShoulder ? EKeys::Q : EKeys::F);
 		return true;
 	}
 	// LT with the d-pad puts the row on that quick key, the one the d-pad then uses in the game.
@@ -346,6 +363,7 @@ bool UAshGamepadSubsystem::MenuButton(const FKey& Key)
 
 void UAshGamepadSubsystem::Tick(float DeltaTime)
 {
+	AshTone::Tick(GetGameInstance());
 	if (!GEngine || !GEngine->GameViewport || !FSlateApplication::IsInitialized()) return;
 	if (!Overlay)
 	{
@@ -421,11 +439,11 @@ void UAshGamepadSubsystem::ToggleGuide()
 		TEXT("Y: jump"), TEXT("RT: attack (hold to wind up)"), TEXT("LT: block"), TEXT("RB: cast the readied spell"), TEXT("LB: journal"),
 		TEXT("Left stick click: run or walk"), TEXT("Right stick click: sneak"), TEXT("D-pad: quick keys 1 to 4"), TEXT("View: map"), TEXT("Menu: pause and save"),
 		TEXT("# In menus"), TEXT("D-pad or left stick: move the highlight"), TEXT("A: select    B: back"), TEXT("X: take all, or take the book"), TEXT("Y: drop the highlighted item"),
-		TEXT("LB / RB: journal page, or kind of thing in the inventory"), TEXT("Inventory: RT compares, left stick click shows pictures, right stick click sorts"), TEXT("Right stick: scroll the text or list"), TEXT("Hold LT and press the d-pad on a row: quick key (up 1, right 2, down 3, left 4)"), TEXT("Map: left stick moves, right stick turns, triggers zoom")};
+		TEXT("LB / RB: journal page, or kind of thing in the inventory"), TEXT("Inventory: RT compares, left stick click shows pictures, right stick click sorts"), TEXT("Right stick: scroll the text or list"), TEXT("Hold LT and press the d-pad on a row: quick key (up 1, right 2, down 3, left 4)"), TEXT("Map: left stick moves, right stick turns, triggers zoom; in the surroundings Y writes a note, right stick up and down changes the storey")};
 	const TArray<FString> Keys = {TEXT("# Keyboard and mouse"), TEXT("W A S D: move    Shift: run"), TEXT("Mouse: look"), TEXT("E: talk, open, take"),
 		TEXT("I or Tab: inventory    R: drop (Shift+R: the stack)"), TEXT("M: magic    N: map    J: journal"), TEXT("C: character    T: rest"), TEXT("F: draw or put away your weapon or spell"),
 		TEXT("Space: jump    Left Ctrl: sneak"), TEXT("Left mouse: attack (hold to wind up)"), TEXT("Right mouse: block"), TEXT("Q: cast the readied spell"),
-		TEXT("1 to 9: quick keys (press over a row to set one)"), TEXT("In the inventory, Q and F: kind of thing    X: compare    G: pictures    V: sort"), TEXT("F5: quick save    F9: quick load"), TEXT("Escape: pause and save"), TEXT("Page Up and Page Down: scroll the text or list")};
+		TEXT("1 to 9: quick keys (press over a row to set one)"), TEXT("On the map, L: surroundings or world    R or double click: a note there"), TEXT("In the inventory, Q and F: kind of thing    X: compare    G: pictures    V: sort"), TEXT("F5: quick save    F9: quick load"), TEXT("Escape: pause and save"), TEXT("Page Up and Page Down: scroll the text or list")};
 	TSharedRef<SAshSheetWindow> W = SNew(SAshSheetWindow).Left(Pad).Right(Keys)
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UAshGamepadSubsystem::ToggleGuide));
 	Guide = W;

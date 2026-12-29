@@ -1,0 +1,59 @@
+# Books as they are written (B-050). How many pictures and which font are in the BOOK records of Morrowind.esm.
+
+case: books-with-pictures
+tags: quick
+cell: Balmora, Guild of Fighters
+do Ash.Read bk_ABCs
+wait book open == 1 within 2
+expect book pictures == 3
+expect book missing == 0
+do Ash.Pad Escape
+expect book open == 0
+# asks for a picture whose name in the archive also has its size
+do Ash.Read bk_provinces_of_tamriel
+wait book open == 1 within 2
+expect book pictures == 1
+# (a scroll: one long sheet)
+expect book pages == 1
+do Ash.Pad Escape
+do Ash.Read bk_firmament
+wait book open == 1 within 2
+# two pages at a time, by key, by controller; not past the ends
+expect book pages > 4
+let first = book text
+do Ash.Pad Left
+expect book page == 1
+do Ash.Pad Right
+expect book page == 3
+expect book text != $first
+do Ash.Pad Gamepad_RightShoulder
+expect book page == 5
+do Ash.Pad Gamepad_LeftShoulder
+do Ash.Pad Gamepad_DPad_Left
+expect book page == 1
+expect book text == $first
+do Ash.Pad Gamepad_FaceButton_Right
+expect book open == 0
+# a picture that is in none of the game's files leaves the words
+do Ash.Read bk_adren
+wait book open == 1 within 2
+expect book pictures == 0
+expect book missing == 1
+do Ash.Pad Escape
+
+case: books-in-daedric
+tags: quick
+cell: Balmora, Guild of Fighters
+do Ash.Read sc_almsiviintervention
+wait book open == 1 within 2
+expect book letters > 15
+expect book pages == 1
+do Ash.Pad Escape
+do Ash.Read bk_messagefrommasteraryon
+wait book open == 1 within 2
+expect book letters > 80
+do Ash.Pad Escape
+do Ash.Read bk_ABCs
+wait book open == 1 within 2
+expect book letters == 0
+do Ash.Pad Escape

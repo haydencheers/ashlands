@@ -117,7 +117,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Interior water level and fog per cell | partial | 1,335 with water height | Water plane and fog done; SetWaterLevel missing |
 | Exterior cell names from region or explicit name | partial | 132 named | Used for loading screen; region-name fallback missing |
 | Cell map colour | parsed | | |
-| North marker defines interior map orientation | missing | | Needs the local map |
+| North marker defines interior map orientation | missing | | The local map and the compass take north as the data's own |
 | Special markers not rendered (prison, divine, temple, door, travel markers) | done | | Importer skips `marker_*` models |
 | Map markers: door markers, named locations revealed on discovery or ShowMap | partial | ShowMap ×543 | World map and compass show places visited or named by ShowMap; no local map |
 | Mark/Recall location stored | done | | |
@@ -898,7 +898,7 @@ Uses are calls across scripts and result fragments (inventory §2). Functions gr
 | Repair with hammers/tongs (Armorer); NPC repair | done | 10 REPA, 82 repairers | |
 | Keys open specific locks | partial | 305 keys, 437 keyed refs | Flag decoded; inventory keys not used on locks |
 | Lockpicking chance; lockpick wear | done | 6 LOCK, 1,729 locked refs | Remastered: skill and pick either reach the lock or not; keys open their locks |
-| Books open a reader | done | 667 BOOK | Plain text (`AshInventory.cpp`) |
+| Books open a reader | done | 667 BOOK | Pages, pictures, Daedric letters, as marked (`AshInventoryWindow.cpp`) |
 | Skill books raise a skill on first read | done | 144 | |
 | Scrolls cast when used | done | 318 | |
 | Carried lights burn down; equip in left hand | missing | 165 | |
@@ -930,7 +930,7 @@ All our windows are remaster presentation (Slate, I); layout is ours, content fo
 | HUD: health, magicka, fatigue bars; enemy health | done | | `AshCombat.cpp` |
 | HUD: weapon and spell icons with condition/charge, sneak icon, active effects, minimap, crosshair | partial | | Health, magicka, fatigue, compass, crosshair label; no spell or weapon icons |
 | Inventory: list, categories, 3D doll, armour rating, encumbrance, drag-and-drop | partial | | List with weight/value and equip; no doll, categories, rating or encumbrance |
-| Map window: local map, fog of war, door markers, world map, notes | partial | | World map with markers and zoom; no local map or notes |
+| Map window: local map, fog of war, door markers, world map, notes | done | | Rooms seen are kept, storey by storey (`AshMapLocal.cpp`) |
 | Magic window | partial | | Magic menu (M) with active effects |
 | Stats window | partial | | Character sheet |
 | Dialogue window: history, topics, services, disposition bar, goodbye | partial | | No services or disposition bar |

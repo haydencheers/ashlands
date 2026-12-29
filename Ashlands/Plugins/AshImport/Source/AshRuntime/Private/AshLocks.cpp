@@ -7,6 +7,7 @@
 #include "AshMessages.h"
 #include "AshReference.h"
 #include "AshScripts.h"
+#include "AshTone.h"
 #include "Engine/GameInstance.h"
 #include "ash/character/Character.h"
 #include "ash/esm/WorldDatabase.h"
@@ -87,6 +88,7 @@ bool AshLocks::TryUnlock(UObject* Context, int32 LockLevel, const FString& KeyId
 	}
 	if (Pick.Power < LockLevel)
 	{
+		AshTone::PlayAlways(GI, TEXT("Open Lock Fail"));
 		Say(Context, FString::Printf(TEXT("Locked (level %d). With the %s you can manage %d."), LockLevel, *LockName(*Pick.Item), FMath::FloorToInt32(Pick.Power)));
 		return false;
 	}
@@ -111,11 +113,13 @@ void AshLocks::SpringTrap(UObject* Context, const UAshReferenceComponent* Ref, c
 	const FTool Probe = BestTool(GI, ash::esm::BaseType::Probe);
 	if (Probe.Item && (!Spell || Probe.Power >= Spell->cost))
 	{
+		AshTone::PlayAlways(GI, TEXT("Disarm Trap"));
 		Say(Context, TEXT("You disarm the trap."));
 		if (UAshCharacterSubsystem* Ch = GI->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kSecurity, 0);
 		Wear(GI, Probe);
 		return;
 	}
+	if (Probe.Item) AshTone::PlayAlways(GI, TEXT("Disarm Trap Fail"));
 	Say(Context, TEXT("It was trapped!"));
 	if (UAshMagicSubsystem* M = GI->GetSubsystem<UAshMagicSubsystem>()) M->ScriptCast(nullptr, TrapSpell);
 }

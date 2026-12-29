@@ -25,6 +25,7 @@
 #include "AshScripts.h"
 #include "AshSky.h"
 #include "AshUnits.h"
+#include "AshTone.h"
 
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
@@ -248,7 +249,7 @@ int32 UAshServicesSubsystem::PlayerGold() const
 void UAshServicesSubsystem::Pay(int32 Amount)
 {
 	if (UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>(); Inv && Amount > 0)
-		Inv->PlayerInventory().remove(ash::items::kGoldId, Amount);
+		{ Inv->PlayerInventory().remove(ash::items::kGoldId, Amount); AshTone::Play(GetGameInstance(), TEXT("Item Gold Down")); }
 }
 
 int32 UAshServicesSubsystem::MerchantGold()
@@ -347,7 +348,7 @@ void UAshServicesSubsystem::Sell(const std::string& Id, const ash::items::StackS
 	if (!Accepts()) { Message = TEXT("\"I will not pay that much.\""); Refresh(); return; }
 	if (I->PlayerInventory().removeExact(Id, N, State) < N) return;
 	I->InventoryOf(With.Get()).add(Id, N, State);
-	if (Get > 0) I->PlayerInventory().add(ash::items::kGoldId, Get);
+	if (Get > 0) { I->PlayerInventory().add(ash::items::kGoldId, Get); AshTone::Play(GetGameInstance(), TEXT("Item Gold Up")); }
 	SetMerchantGold(MerchantGold() - Get);
 	Message = N > 1 ? FString::Printf(TEXT("Sold %d of %s for %d gold."), N, *ItemName(*Db(), Id), Get) : FString::Printf(TEXT("Sold %s for %d gold."), *ItemName(*Db(), Id), Get);
 	if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kMercantile, 0);
@@ -398,7 +399,7 @@ void UAshServicesSubsystem::SellLots(bool bQuestToo)
 		Things += N;
 		Get += N * L.Each;
 	}
-	if (Get > 0) I->PlayerInventory().add(ash::items::kGoldId, Get);
+	if (Get > 0) { I->PlayerInventory().add(ash::items::kGoldId, Get); AshTone::Play(GetGameInstance(), TEXT("Item Gold Up")); }
 	SetMerchantGold(MerchantGold() - Get);
 	Message = FString::Printf(TEXT("Sold %d thing%s for %d gold."), Things, Things == 1 ? TEXT("") : TEXT("s"), Get);
 	if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>(); Ch && Things) Ch->Practice(kMercantile, 0);
@@ -790,7 +791,7 @@ void UAshServicesSubsystem::Brew()
 	for (const FString& Id : Ingredients)
 		if (!Inv->PlayerInventory().remove(SvS(Id), 1)) return;
 	const std::string Potion = ash::magic::potionId(B.Result);
-	Inv->PlayerInventory().add(Potion, 1);
+	Inv->PlayerInventory().add(Potion, 1); AshTone::Play(GetGameInstance(), TEXT("potion success"));
 	Message = FString::Printf(TEXT("You make a %s."), *Inv->DisplayName(SvF(Potion)));
 	UE_LOG(LogAshServices, Display, TEXT("%s (%s)"), *Message, *SvF(Potion));
 	Ch->Practice(16, 0);

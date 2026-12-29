@@ -1,4 +1,5 @@
 #include "AshWear.h"
+#include "AshTone.h"
 #include "AshCharacter.h"
 #include "AshInventory.h"
 #include "AshMessages.h"
@@ -95,6 +96,7 @@ bool AshWear::Repair(UGameInstance* GI, const FString& HammerId, const FString& 
 	const FString Name = Inv->DisplayName(Worst);
 	if (Lost <= 0.f) State->ItemWear.Remove(Worst.ToLower());
 	WearSay(GI, FString::Printf(TEXT("You repair the %s: %d%%."), *Name, FMath::RoundToInt(100.f * Condition(GI, Worst))));
+	AshTone::PlayAlways(GI, TEXT("Repair"));
 	Ch->Practice(kArmorer, 0);
 	// One use of the hammer; the last breaks it.
 	int32& Used = State->ToolWear.FindOrAdd(HammerId.ToLower());

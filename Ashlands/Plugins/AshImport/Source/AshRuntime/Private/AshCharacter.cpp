@@ -13,6 +13,7 @@
 #include "AshDialogue.h"
 #include "AshMessages.h"
 #include "AshScripts.h"
+#include "AshTone.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
@@ -426,6 +427,7 @@ void UAshCharacterSubsystem::UseSkill(int32 Skill, float Amount)
 	AttributeIncreases.SetNumZeroed(ash::character::AttributeCount);
 	for (int32 I = 0; I < ash::character::AttributeCount; ++I) AttributeIncreases[I] = Character->attributeIncreases[I];
 	SkillGains[Skill] += Character->skills[Skill] - Before;
+	AshTone::PlayAlways(GetGameInstance(), TEXT("skillraise"));
 	if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>())
 		M->Show(FString::Printf(TEXT("Your %s skill increased to %d."), UTF8_TO_TCHAR(ash::character::skillName(Skill)), Character->skills[Skill]));
 	Rebuild();
@@ -440,6 +442,7 @@ void UAshCharacterSubsystem::RaiseSkill(int32 Skill)
 	SkillGains.SetNumZeroed(ash::character::kSkillCount);
 	AttributeIncreases.SetNumZeroed(ash::character::AttributeCount);
 	++SkillGains[Skill];
+	AshTone::PlayAlways(GetGameInstance(), TEXT("skillraise"));
 	LevelProgress += ash::social::levelProgressFor(*Character, Skill);
 	if (Skill < int32(D->skills().size()))
 		if (const int32 A = D->skills()[Skill].attribute; A >= 0 && A < ash::character::AttributeCount) ++AttributeIncreases[A];

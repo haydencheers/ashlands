@@ -196,6 +196,14 @@ bool FileSystem::read(std::string_view path, std::vector<uint8_t>& out, std::str
 
 std::string FileSystem::resolveTexture(std::string_view name, bool originalOnly) const { return resolvePicture("textures/", name, originalOnly); }
 std::string FileSystem::resolveIcon(std::string_view name, bool originalOnly) const { return resolvePicture("icons/", name, originalOnly); }
+std::string FileSystem::resolveBookArt(std::string_view name, int width, int height, bool originalOnly) const {
+    std::string found = resolvePicture("bookart/", name, originalOnly);
+    if (found.empty() && width > 0 && height > 0) {
+        name = name.substr(0, name.find_last_of('.'));
+        found = resolvePicture("bookart/", std::string(name) + "_" + std::to_string(width) + "_" + std::to_string(height), originalOnly);
+    }
+    return found;
+}
 
 std::string FileSystem::resolvePicture(const std::string& folder, std::string_view name, bool originalOnly) const {
     std::string n = normalize(name);

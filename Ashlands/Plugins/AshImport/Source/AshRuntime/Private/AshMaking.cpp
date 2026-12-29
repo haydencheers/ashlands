@@ -7,6 +7,7 @@
 #include "AshListWindow.h"
 #include "AshMagic.h"
 #include "AshScripts.h"
+#include "AshTone.h"
 #include "Engine/GameInstance.h"
 
 #include "ash/magic/Magic.h"
@@ -215,6 +216,7 @@ void UAshServicesSubsystem::MakeSpell()
 	const FString Id = MakingText(ash::magic::spellId(Effects));
 	Mg->Learn(Id);
 	Mg->Select(Id);
+	AshTone::Play(GetGameInstance(), TEXT("spellmake success"));
 	Message = FString::Printf(TEXT("You learn your new spell: %s."), *EffectLabel(Effects[0].effect, Effects[0].skill, Effects[0].attribute));
 	UE_LOG(LogAshMaking, Display, TEXT("%s (%s)"), *Message, *Id);
 	Draft.Reset();
@@ -250,6 +252,7 @@ void UAshServicesSubsystem::Enchant()
 	if (bWasWorn) Inv->Equip(MakingText(Made));
 	Message = FString::Printf(TEXT("You have made: %s."), *MakingName(D, Made));
 	UE_LOG(LogAshMaking, Display, TEXT("%s (%s)"), *Message, *MakingText(Made));
+	AshTone::Play(GetGameInstance(), TEXT("enchant success"));
 	Ch->Practice(kEnchantSkill, 2);
 	Draft.Reset();
 	Refresh();

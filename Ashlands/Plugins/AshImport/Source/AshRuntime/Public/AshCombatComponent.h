@@ -85,6 +85,7 @@ public:
 	void StartCombat(AActor* Who, bool bOrdered = false);
 	void StopCombat();
 	bool IsSearching() const { return SearchFor > 0.f; }
+	bool IsFleeing() const { return State == EState::Flee; }
 	bool CanSee(const AActor* Who) const;
 	// Creatures whose record says that they bear weapons and shields.
 	bool bArms = false;
@@ -105,6 +106,8 @@ public:
 	// Magic: lose or regain the nerve to fight.
 	void Demoralize(AActor* From);
 	void Rally();
+	void CalmDown();              // fear or courage given by magic is over
+	void WearWeapon(float Amount);  // the weapon in their hand; broken, they take another
 	void Kill(AActor* By = nullptr);
 	// Scripts: Resurrect (and tests).
 	void Resurrect();

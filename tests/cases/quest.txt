@@ -57,3 +57,15 @@ wait speaker == eydis fire-eye within 5
 ask cave rat
 expect journal FG_RatHunt == 105
 expect entries FG_RatHunt == 4
+
+# An entry with a lower number than the quest has reached is written down; the quest does not go back, and nothing is written twice.
+case: a-late-entry-is-still-written
+tags: quick
+cell: Vivec, Arena Pit
+run Journal A1_1_FindSpymaster 10
+expect journal-entries == 1
+run Journal A1_1_FindSpymaster 5
+expect journal A1_1_FindSpymaster == 10
+expect journal-entries == 2
+run Journal A1_1_FindSpymaster 5
+expect journal-entries == 2

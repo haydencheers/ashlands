@@ -409,6 +409,12 @@ private:
 		if (Head == TEXT("worn")) return N(Inv->IsKindEquipped(Low) ? 1 : 0);
 		if (Head == TEXT("lit")) return N(Inv->Lit.Equals(Low) ? 1 : 0);  // the light in hand
 		if (Head == TEXT("burnt")) return N(Inv->Burnt.FindRef(Low));  // seconds of it used up
+		if (Head == TEXT("fleeing"))
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshCombatComponent* A = R ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+			return A ? N(A->IsFleeing() ? 1 : 0) : No(TEXT("no one called ") + Rest + TEXT(" here"));
+		}
 		if (Head == TEXT("weapon-of"))
 		{
 			const UAshReferenceComponent* R = Ref(Rest);
@@ -574,6 +580,7 @@ private:
 			}
 		}
 		if (Head == TEXT("quest-over")) { UAshQuestSubsystem* Q = Sub<UAshQuestSubsystem>(); return N(Q && Q->IsOver(Low) ? 1 : 0); }
+		if (Head == TEXT("journal-entries")) return N(Sub<UAshDialogueSubsystem>()->JournalEntries.Num());
 		if (Head == TEXT("quests-told")) return N(Sub<UAshDialogueSubsystem>()->Announced);
 		if (Head == TEXT("quest-finished")) { UAshQuestSubsystem* Q = Sub<UAshQuestSubsystem>(); return N(Q && Q->Finished().Contains(Low) ? 1 : 0); }
 		if (Head == TEXT("noted")) return N(State->Flags.Contains(Low) ? 1 : 0);  // a key kept for a quest target

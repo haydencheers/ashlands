@@ -85,3 +85,96 @@ cell: Seyda Neen, Arrille's Tradehouse
 run Player->Cast "summon scamp" "Player"
 wait here scamp_summon == 1 within 3
 expect apart scamp_summon < 500
+
+# Spells of the mind hold as long as the spell, and no longer (B-034). A scamp is of level 5.
+case: calm-holds-and-ends
+tags: quick
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "scamp" 1 300 0
+wait fighting scamp == 1 within 10
+run Player->Cast "calm humanoid" "scamp"
+expect told no hold == 1
+expect fighting scamp == 1
+run Player->Cast "calm creature" "scamp"
+wait fighting scamp == 0 within 1
+hold fighting scamp == 0 for 6
+wait fighting scamp == 1 within 15
+
+# A blow ends the calm.
+case: a-blow-ends-the-calm
+tags: quick
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "scamp" 1 300 0
+wait fighting scamp == 1 within 10
+run Player->Cast "calm creature" "scamp"
+wait fighting scamp == 0 within 1
+do Ash.Hurt scamp 1
+wait fighting scamp == 1 within 2
+
+case: fear-holds-and-ends
+tags: quick
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "scamp" 1 300 0
+wait fighting scamp == 1 within 10
+run Player->Cast "demoralize creature" "scamp"
+wait fleeing scamp == 1 within 1
+hold fleeing scamp == 1 for 5
+wait fleeing scamp == 0 within 12
+
+# Under command they follow and leave the player alone, until it ends.
+case: command-holds-and-ends
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "scamp" 1 300 0
+wait fighting scamp == 1 within 10
+run Player->Cast "command creature" "scamp"
+wait fighting scamp == 0 within 1
+hold fighting scamp == 0 for 20
+wait fighting scamp == 1 within 30
+
+# Whoever strikes can be seen again (B-035).
+case: a-blow-ends-invisibility
+tags: quick
+cell: Vivec, Arena Pit
+run Player->AddItem "iron longsword" 1
+do Ash.UseItem iron longsword
+press F
+wait weapon-ready == 1 within 3
+run Player->Cast "invisibility" Player
+wait effect 39 == 1 within 2
+do Ash.Attack 0.3
+wait effect 39 == 0 within 2
+
+# The sphere comes: the setting that names it was asked for by a wrong name (B-037).
+case: a-centurion-can-be-summoned
+tags: quick
+cell: Vivec, Arena Pit
+run Player->Cast "summon_centurion_unique" Player
+wait here centurion_sphere_summon == 1 within 3
+
+# What is absorbed is gained (B-081), and magicka and fatigue follow the attributes (B-039).
+case: absorbed-strength-is-ours
+tags: quick
+cell: Vivec, Arena Pit
+let str = attribute strength
+let tire = max-fatigue
+run PlaceAtPC "scamp" 1 300 0
+wait here scamp == 1 within 3
+run Player->SetHealth 9000
+run Player->Cast "absorb strength" "scamp"
+wait attribute strength >= $str + 5 within 2
+expect max-fatigue >= $tire + 5
+
+# A shield of fire burns whoever strikes at it (B-081).
+case: a-fire-shield-burns
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "rat" 1 200 0
+wait here rat == 1 within 3
+run @rat: SetHealth 500
+run @rat: StartCombat Player
+run Player->Cast "strong fire shield" Player
+wait health rat < 500 within 25

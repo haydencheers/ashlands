@@ -320,6 +320,7 @@ bool UAshDialogueSubsystem::Start(UAshReferenceComponent* InSpeaker, bool bForce
 		if (ash::script::LocalSlot Slot; !L || !L->find("allowwerewolfforcegreeting", Slot)) return false;
 	}
 	else if (AshWerewolf::Refuses(GetGameInstance())) return false;
+	if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>()) Mg->Reveal();
 	Speaker = InSpeaker;
 	bGoodbye = false;
 	PendingChoices.Reset();
@@ -651,6 +652,7 @@ void UAshDialogueSubsystem::AddJournalEntry(const FString& Quest, int32 Index)
 {
 	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	if (!S || !S->DialogueSession()) return;
+	if (JournalEntries.ContainsByPredicate([&](const FAshJournalEntry& Had) { return Had.Index == Index && Had.Quest == Quest; })) return;
 	ash::dialogue::MapTextVariables Vars;
 	FillVariables(Vars);
 	FAshJournalEntry E;

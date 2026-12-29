@@ -169,3 +169,30 @@ wait service == 0 within 5
 expect hours < $h + 1
 expect player-dead == 0
 expect health >= 1
+
+# Waiting is not sleeping: whoever only waits in town does not become a vampire (the owner knows it so from the original).
+case: waiting-makes-no-vampire
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+run Player->SetHealth 9000
+run Player->AddSpell "vampire blood berne"
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+hold global pcvampire == 0 for 2

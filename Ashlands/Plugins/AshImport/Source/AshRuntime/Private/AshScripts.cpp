@@ -655,11 +655,13 @@ public:
 			const int32 Index = int32(ArgNumber(Args, 1));
 			int32& Cur = S.Journal.FindOrAdd(Quest);
 			if (Fn == I.SetJournalIndex) Cur = Index;
-			else if (Index > Cur || Cur == 0)
+			else
 			{
-				Cur = Index;
+				// A number below what the quest has reached is written down all the same, but the quest does not go back. Nothing is written twice.
+				const bool bFurther = Index > Cur || Cur == 0;
+				if (bFurther) Cur = Index;
 				if (UAshDialogueSubsystem* Dl = S.GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>()) Dl->AddJournalEntry(Quest, Index);
-				else if (Messages) Messages->Show(TEXT("Your journal has been updated."));
+				else if (Messages && bFurther) Messages->Show(TEXT("Your journal has been updated."));
 			}
 			UE_LOG(LogAshScript, Display, TEXT("Journal %s = %d"), *Quest, Cur);
 			return 0;

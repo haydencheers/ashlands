@@ -110,6 +110,11 @@ public:
 	// Scripts: add to (or set) a lasting effect, and take effects away by index (-1: any) or by their spell.
 	void ScriptEffect(UAshReferenceComponent* Ref, int32 Effect, float Magnitude, bool bSet);
 	void ScriptRemove(UAshReferenceComponent* Ref, int32 Effect, const FString& Source);
+	// The player has done something that gives them away: invisibility ends (what is worn keeps its own).
+	void Reveal();
+	// Calmed or commanded: they do not begin a fight. A blow ends the calm.
+	bool HoldsPeace(const UAshReferenceComponent* Who) const;
+	void BreakCalm(const UAshReferenceComponent* Who);
 	void ItemRenamed(const FString& From, const FString& To);  // a thing in use goes by another ID now
 	bool IsPartlyUsed(const FString& ItemId) const { return ChargeUsed.Contains(ItemId); }
 	void ScriptCast(AActor* Target, const FString& SpellId, AActor* By = nullptr);  // By: who casts it, if not the player
@@ -148,6 +153,7 @@ private:
 		bool bTheirs = false;           // it is not the player's, whoever cast it (they may be gone)
 		float PendingFor = 0.f;
 		bool bBack = false;             // from a save, or its body was built anew: what is at work is already in the health it has
+		uint8 Mind = 0;                 // which spells of the mind held them a moment ago
 		bool bInnate = false;           // an actor's abilities have been added
 		TWeakObjectPtr<UAshReferenceComponent> Ref;
 	};
@@ -164,6 +170,8 @@ private:
 	void UpdateInnate();
 	void Apply(const FString& Key, FState& State, float DeltaTime);
 	// Effects of one range arriving on someone: the player (null) or an actor. The player is the caster.
+	void Gain(const ash::esm::MagicEffect& Taken, const std::string& Source, AActor* By);
+	void Wreck(UAshCombatComponent& Actor, const UAshReferenceComponent& Ref, const ash::esm::MagicEffect& E);  // Disintegrate
 	void Affect(AActor* Target, const std::vector<ash::esm::MagicEffect>& Effects, int32 Range, const FString& Source, AActor* By = nullptr);
 	void AffectSelf(const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source);
 	void Touch(const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source);
@@ -180,6 +188,12 @@ private:
 	float Magnitude(const std::vector<ash::esm::MagicEffect>& Effects, int32 Range) const;
 	void UpdateMovement();
 	void Say(const FString& Text) const;
+
+	// What holds for as long as the spell does: calm, frenzy, fear, courage, command (B-034).
+	void UpdateMind(FState& State, UAshCombatComponent& Actor);
+	// Whether this effect of the mind works on them: the kind it names, and no higher level than its strength.
+	bool Sways(const UAshReferenceComponent& Who, int32 Effect, float Strength) const;
+	TMap<FString, TWeakObjectPtr<AActor>> FoeMasters;  // who called an enemy's summons: they go when that one dies
 
 	TMap<FString, FState> States;       // "player" or a reference key
 	UPROPERTY() TArray<FAshBolt> Bolts;

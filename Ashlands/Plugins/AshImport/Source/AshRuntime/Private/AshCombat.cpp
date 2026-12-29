@@ -373,8 +373,8 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 	// Ghosts, daedra and the like: only an enchanted weapon, or one marked for it, bites fully.
 	const auto Bites = [](const ash::esm::BaseObject* B) { return B && ((B->item && !B->item->enchantment.empty()) || (B->weapon && (B->weapon->flags & 1))); };
 	const bool bSpecial = Bites(Weapon) || Bites(Missile);
-	if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>(); Mg && !bToPlayer && !bSpecial && Final > 0.f && (Weapon || From == ThePlayer(W)))
-		if (const float Resist = Mg->NormalWeaponResist(To->FindComponentByClass<UAshReferenceComponent>()); Resist > 0.f)
+	if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>(); Mg && !bSpecial && Final > 0.f && (Weapon || From == ThePlayer(W)))
+		if (const float Resist = Mg->NormalWeaponResist(bToPlayer ? nullptr : To->FindComponentByClass<UAshReferenceComponent>()); Resist > 0.f)
 		{
 			Final *= 1.f - Resist;
 			if (Resist >= 1.f && From == ThePlayer(W))
@@ -384,6 +384,21 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 	Final = Blocked(From, To, Final, bKnockdown);
 	if (V) V->PlayVaried(RefOf(To), HitSound(D, Armor, bFists || (!Weapon && Final <= 0.f)));
 	if (Final > 0.f && From) Bleed(From, To);
+	// A shield of fire, frost or lightning strikes back at whoever comes near enough to hit.
+	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>(); Mg && From && !(Weapon && ash::combat::isRanged(Weapon)))
+	{
+		namespace fx = ash::magic::fx;
+		const UAshReferenceComponent* Mine = bToPlayer ? nullptr : RefOf(To);
+		const UAshReferenceComponent* Theirs = From == ThePlayer(W) ? nullptr : RefOf(From);
+		float Sting = 0.f;
+		for (const auto& [Guard, Against] : {std::pair<int32, int32>{fx::FireShield, fx::ResistFire}, {fx::FrostShield, fx::ResistFrost}, {fx::LightningShield, fx::ResistShock}})
+			Sting += Mg->Total(Guard, Mine) * (D ? D->gameFloat("fElementalShieldMult", 0.1f) : 0.1f) * FMath::Clamp(1.f - Mg->Total(Against, Theirs) / 100.f, 0.f, 2.f);
+		if (Sting > 0.f && (Theirs || From == ThePlayer(W)))
+		{
+			if (From == ThePlayer(W)) HurtPlayer(Sting);
+			else DeliverSpellDamage(bToPlayer ? To : nullptr, From, Sting);
+		}
+	}
 
 	if (bToPlayer)
 	{
@@ -849,6 +864,7 @@ void UAshCombatSubsystem::AttackReleased()
 	}
 	ash::combat::Stats& S = PlayerStats();
 	S.fatigue = FMath::Max(0.f, S.fatigue - ash::combat::swingFatigueCost(S, Wp, PendingSwing));
+	if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>()) Mg->Reveal();
 	SwingTime = 0.f;
 	bSwingLanded = false;
 	if (UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>())
@@ -983,15 +999,17 @@ bool UAshCombatSubsystem::Notices(const AActor* Who) const
 {
 	UWorld* W = GetGameInstance()->GetWorld();
 	const APawn* P = ThePlayer(W);
-	// Unseen: invisibility hides outright, a chameleon most of the time when it is strong.
+	// Unseen: invisibility hides outright; a chameleon is noticed from as much nearer as it blends in.
+	float Blend = 0.f;
 	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>(); Mg && Who && P)
 	{
 		if (Mg->Total(ash::magic::fx::Invisibility) > 0.f) return false;
-		if (Mg->Total(ash::magic::fx::Chameleon) >= 75.f) return false;
+		Blend = FMath::Clamp(Mg->Total(ash::magic::fx::Chameleon) / 100.f, 0.f, 1.f);
 	}
 	// A blinded one (MGEF 47) misses what is in front of them.
 	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>(); Mg && Who)
 		if (Mg->Total(47, Who->FindComponentByClass<UAshReferenceComponent>()) >= 50.f) return false;
+	if (Who && P && Blend > 0.f && FVector::Dist(Who->GetActorLocation(), P->GetActorLocation()) > FMath::Max(120.f, 1500.f * (1.f - Blend))) return false;
 	if (!bSneaking || !Who || !P) return true;
 	const UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
 	if (!Ch) return true;
@@ -1003,7 +1021,7 @@ bool UAshCombatSubsystem::Notices(const AActor* Who) const
 	const bool bBehind = FVector::DotProduct(Facing, To.GetSafeNormal2D()) < 0.f;
 	UAshCombatComponent* Watcher = const_cast<AActor*>(Who)->FindComponentByClass<UAshCombatComponent>();
 	const int32 Theirs = Watcher && !Watcher->bCreature && Skill >= 0 ? Watcher->GetStats().skills[Skill] : 50;
-	if (To.Size() > ash::combat::noticeRange(Skill >= 0 ? Pc.skills[Skill] : 0, Pc.attributes[3], bBehind, P->GetVelocity().Size2D() > 20.f, Theirs)) return false;
+	if (To.Size() > ash::combat::noticeRange(Skill >= 0 ? Pc.skills[Skill] : 0, Pc.attributes[3], bBehind, P->GetVelocity().Size2D() > 20.f, Theirs) * (1.f - 0.7f * Blend)) return false;
 	return !Watcher || Watcher->CanSee(P);  // not through a wall
 }
 

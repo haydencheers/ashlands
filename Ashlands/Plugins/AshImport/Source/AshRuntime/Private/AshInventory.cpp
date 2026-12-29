@@ -155,6 +155,7 @@ void UAshInventorySubsystem::Stolen(const FString& Id, int32 Count)
 bool UAshInventorySubsystem::PickUp(UAshReferenceComponent* R)
 {
 	if (!IsItem(R) || R->IsDisabled()) return false;
+	if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>()) Mg->Reveal();
 	const FString Id = R->BaseId.ToString();
 	ash::items::StackState State;
 	State.owner = InvUtf8(TheftOwner(R));
@@ -407,6 +408,7 @@ void UAshInventorySubsystem::AskDrop(const FString& Id)
 void UAshInventorySubsystem::Move(bool bToPlayer, const FString& Id, int32 Most)
 {
 	if (!OpenHolder.IsValid()) return;
+	if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>()) Mg->Reveal();
 	ash::items::Inventory& From = bToPlayer ? InventoryOf(OpenHolder.Get()) : Player;
 	ash::items::Inventory& To = bToPlayer ? Player : InventoryOf(OpenHolder.Get());
 	// Each keeps its state (condition, charge, owner). In the order Inventory::remove takes them, so that what arrives is

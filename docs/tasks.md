@@ -97,6 +97,7 @@ Done when: cases for found, chosen, wrong folder, one file changed.
 It says plainly that AI wrote it, driven and reviewed by a person, as the owner asked. README: what it is, what works and what does not (from plan-to-finish.md, honestly), how to play, how to build, controls, how to report a fault, that it was written with Claude. Pictures only as the owner approves.
 
 ### R-7 A clean machine. Lane R, M. Needs R-5, R-6; the owner or a second computer **This computer done 29 December; another one open**
+**After the push:** the owner has an Apple M4 Pro and an Ubuntu computer with an RX 5700 XT. On each: clone, build by the README alone, tests, then play. The second has no ray tracing, so it also tries the fallback to the classic light on a real card.
 As a stranger would: a fresh copy from `tools/public-copy.ps1` in another folder, best under another user name, built by following the README and nothing else; a card by NVIDIA
 and one by AMD if possible. The first ten minutes of play, by hand. The other half of it, on this computer, can be done by a session.
 

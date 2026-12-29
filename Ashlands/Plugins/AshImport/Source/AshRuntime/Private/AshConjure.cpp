@@ -28,8 +28,8 @@ constexpr FConjuration kSummons[] = {
 	{106, "sMagicAncestralGhostID"}, {107, "sMagicSkeletalMinionID"}, {108, "sMagicLeastBonewalkerID"},
 	{109, "sMagicGreaterBonewalkerID"}, {110, "sMagicBonelordID"}, {111, "sMagicWingedTwilightID"}, {112, "sMagicHungerID"},
 	{113, "sMagicGoldenSaintID"}, {114, "sMagicFlameAtronachID"}, {115, "sMagicFrostAtronachID"},
-	{116, "sMagicStormAtronachID"}, {134, "sMagicCenturionID"}, {137, "sMagicCreature01ID"}, {138, "sMagicCreature02ID"},
-	{139, "sMagicCreature03ID"}};
+	{116, "sMagicStormAtronachID"}, {134, "sMagicCenturionSphereID"}, {137, "sMagicFabricantID"}, {138, "sMagicCreature01ID"},
+	{139, "sMagicCreature02ID"}, {140, "sMagicCreature03ID"}, {141, "sMagicCreature04ID"}, {142, "sMagicCreature05ID"}};
 constexpr FConjuration kBound[] = {
 	{120, "sMagicBoundDaggerID"}, {121, "sMagicBoundLongswordID"}, {122, "sMagicBoundMaceID"},
 	{123, "sMagicBoundBattleAxeID"}, {124, "sMagicBoundSpearID"}, {125, "sMagicBoundLongbowID"},

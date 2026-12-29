@@ -375,6 +375,7 @@ bool UAshCombatComponent::CanSee(const AActor* Who) const
 void UAshCombatComponent::StartCombat(AActor* Who, bool bOrdered)
 {
 	if (bDead || !Who || Who == GetOwner()) return;
+	if (const UAshMagicSubsystem* Mg = UAshMagicSubsystem::Get(this); Mg && State == EState::Peace && !bOrdered && Mg->HoldsPeace(Ref)) return;  // calmed, or under command
 	bToldTo |= bOrdered;
 	KnownTime = StoodSince = GetWorld()->GetTimeSeconds();
 	KnownAt = Who->GetActorLocation();
@@ -418,6 +419,25 @@ void UAshCombatComponent::Rally()
 	FledFor = -1.f;
 }
 
+void UAshCombatComponent::CalmDown()
+{
+	FledFor = 0.f;
+	if (State == EState::Flee) { State = EState::Chase; Playing = nullptr; }
+}
+
+void UAshCombatComponent::WearWeapon(float Amount)
+{
+	if (WeaponId().IsEmpty()) return;
+	UGameInstance* GI = GetWorld()->GetGameInstance();
+	Weapon = AshWear::DamageTheirs(GI, Ref, Weapon, Amount);
+	if (AshWear::Condition(GI, Weapon) > 0.f) return;
+	UE_LOG(LogAshCombat, Display, TEXT("%s breaks %s"), *GetOwner()->GetActorNameOrLabel(), *Weapon);
+	Weapon.Reset();  // whatever else they have, or their fists
+	bWeaponChosen = false;
+	if (WeaponMesh) { WeaponMesh->DestroyComponent(); WeaponMesh = nullptr; }
+	ShowWeapon();
+}
+
 void UAshCombatComponent::StopCombat()
 {
 	NextDrink = 0.0;
@@ -450,6 +470,8 @@ bool UAshCombatComponent::TakeHit(AActor* Attacker, float Damage, float FatigueD
 		Stats->health, Stats->maxHealth);
 	if (Stats->health <= 0.f) { Kill(Attacker); return true; }
 	// Hit back: the attacker becomes the target. Actors with a low Fight and Flee over 50 run instead (I).
+	if (Attacker)
+		if (UAshMagicSubsystem* Mg = UAshMagicSubsystem::Get(this)) Mg->BreakCalm(Ref);
 	if (Attacker) StartCombat(Attacker);
 	bHitStanding |= Attacker != nullptr;
 	// Timid or badly hurt: run.
@@ -660,15 +682,7 @@ void UAshCombatComponent::LandAttack()
 	if (W)
 	{
 		H.damage *= AshWear::Factor(GetWorld()->GetGameInstance(), Weapon);
-		Weapon = AshWear::DamageTheirs(GetWorld()->GetGameInstance(), Ref, Weapon, 1.f);
-		if (AshWear::Condition(GetWorld()->GetGameInstance(), Weapon) <= 0.f)  // broken: whatever else they have, or their fists
-		{
-			UE_LOG(LogAshCombat, Display, TEXT("%s breaks %s"), *GetOwner()->GetActorNameOrLabel(), *Weapon);
-			Weapon.Reset();
-			bWeaponChosen = false;
-			if (WeaponMesh) { WeaponMesh->DestroyComponent(); WeaponMesh = nullptr; }
-			ShowWeapon();
-		}
+		WearWeapon(1.f);
 	}
 	if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(this)) C->DeliverHit(GetOwner(), T, H.damage, H.fatigueDamage, H.knockdown, W, nullptr, H.handToHand && !AshWerewolf::Is(GetWorld()->GetGameInstance(), Ref));
 }

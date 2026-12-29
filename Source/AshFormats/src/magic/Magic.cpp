@@ -123,10 +123,10 @@ void Effects::add(std::string_view source, const std::vector<esm::MagicEffect>& 
         a.magnitude = float(lo + std::min(hi - lo, int32_t(roll() * float(hi - lo + 1))));
         if (a.magnitude <= 0) a.magnitude = 1;  // effects without a magnitude (Water Walking) still count
         if (resisted && harmful(e.effect)) {
-            float more = general;
-            more += e.effect == fx::FireDamage ? fire : e.effect == fx::FrostDamage ? frost
-                  : e.effect == fx::ShockDamage ? shock : e.effect == fx::Poison ? venom
-                  : e.effect == fx::Paralyze ? stiff : 0.f;
+            // Fire, frost, shock and poison have resistances of their own; the general one is for everything else.
+            const float more = e.effect == fx::FireDamage ? fire : e.effect == fx::FrostDamage ? frost
+                             : e.effect == fx::ShockDamage ? shock : e.effect == fx::Poison ? venom
+                             : e.effect == fx::Paralyze ? general + stiff : general;
             a.magnitude *= std::max(0.f, 1.f + more / 100.f);
             if (a.magnitude <= 0) continue;
         }

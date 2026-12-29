@@ -910,7 +910,7 @@ void UAshServicesSubsystem::Sleep(int32 Hours)
 bool UAshServicesSubsystem::Rest(int32 Hours)
 {
 	const bool bSleep = MaySleep();
-	if (UAshReferenceState* RS = GetGameInstance()->GetSubsystem<UAshReferenceState>()) RS->SleptFrame = GFrameCounter;
+	if (UAshReferenceState* RS = GetGameInstance()->GetSubsystem<UAshReferenceState>(); RS && bSleep) RS->SleptFrame = GFrameCounter;  // waiting is not sleeping: no vampire comes of it
 	UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
 	UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>();
 	if (!Cb || !Clock) return false;

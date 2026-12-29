@@ -171,7 +171,7 @@ public:
 	// Typing after the controller was in use: the letters come here from whatever button has the focus.
 	virtual FReply OnKeyChar(const FGeometry&, const FCharacterEvent& E) override
 	{
-		if (AshPad::Active() || E.GetCharacter() < 32) return FReply::Unhandled();
+		if (E.GetCharacter() < 32) return FReply::Unhandled();  // a controller sends keys, never letters
 		Type(FString::Chr(E.GetCharacter()));
 		return FReply::Handled().SetUserFocus(Line.ToSharedRef(), EFocusCause::SetDirectly);
 	}

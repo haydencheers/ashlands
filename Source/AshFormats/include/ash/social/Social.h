@@ -109,6 +109,18 @@ struct PersuasionResult {
 // roll: 0..99, success when below the chance.
 ASH_API PersuasionResult persuade(Persuasion how, const Persuader& player, const Persuader& npc, int32_t roll);
 
+// What of a change of opinion lasts, and what wears off over kOpinionHours. Half of what is won with fair words or gold lasts; what is
+// won by threats wears off whole; what is lost stays lost.
+struct OpinionParts {
+    int32_t lasting = 0, passing = 0;
+};
+ASH_API OpinionParts opinionParts(Persuasion how, int32_t change);
+constexpr float kOpinionHours = 48.f;
+// How much of a passing change is left after so many hours.
+ASH_API float opinionLeft(float amount, float hours);
+// Dealing with a merchant moves their opinion by this much in all, up or down, and that wears off as well.
+constexpr int32_t kTradeOpinionMost = 5;
+
 // ---- Level-up -------------------------------------------------------------------------------------------------
 
 ASH_API bool canLevelUp(const esm::WorldDatabase& db, const character::Character& pc);

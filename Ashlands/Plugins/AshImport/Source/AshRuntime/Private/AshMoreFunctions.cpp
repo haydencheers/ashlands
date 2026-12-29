@@ -5,6 +5,7 @@
 #include "AshPlayer.h"
 
 #include "AshCombat.h"
+#include "AshCombatComponent.h"
 #include "AshInventory.h"
 #include "AshMagic.h"
 #include "AshReference.h"
@@ -234,8 +235,10 @@ bool AshMoreFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRefe
 	if (Is(TEXT("GetArmorType")))  // slot (as ARMO types) -> 0 light, 1 medium, 2 heavy, -1 nothing worn
 	{
 		Out = -1;
-		if (Inv && bPlayer)
-			for (const FString& Id : Inv->EquippedArmor())
+		UAshCombatSubsystem* Cb = UAshCombatSubsystem::Get(W);
+		UAshCombatComponent* Body = Me && !bPlayer ? Me->FindComponentByClass<UAshCombatComponent>() : nullptr;
+		if (Inv && Cb && (bPlayer || Body))
+			for (const FString& Id : bPlayer ? Inv->EquippedArmor() : Cb->ActorArmor(Body))
 				if (const ash::esm::BaseObject* B = Db->findItem(TCHAR_TO_UTF8(*Id)); B && B->wearable && B->wearable->armor && int32(B->wearable->type) == int32(Num(0)))
 				{
 					const FString Skill = UTF8_TO_TCHAR(ash::character::skillName(ash::combat::armorSkill(*Db, *B)));

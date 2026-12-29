@@ -61,7 +61,7 @@ static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinu
 namespace
 {
 constexpr uint32 kSaveMagic = 0x56534841;  // "AHSV"
-constexpr int32 kSaveVersion = 28;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water; 19 list edits and flags; 20 open doors, the light in hand; 21 whose game it is; 22 the strength of standing effects; 23 magic on others, deaths not yet noticed, hunters, weather to come; 24 where the living went; 25 health by level, whose magic it is; 26 things with a history of their own; 27 rooms seen and notes on the map; 28 what was heard of each topic. 2 and on are read
+constexpr int32 kSaveVersion = 31;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water; 19 list edits and flags; 20 open doors, the light in hand; 21 whose game it is; 22 the strength of standing effects; 23 magic on others, deaths not yet noticed, hunters, weather to come; 24 where the living went; 25 health by level, whose magic it is; 26 things with a history of their own; 27 rooms seen and notes on the map; 28 what was heard of each topic; 31 opinions that wear off. 2 and on are read
 constexpr int32 kSaveAutosaveSlots = 3;
 constexpr float kSaveDoorGapSeconds = 60.f;  // no door autosave sooner than this after the last one
 
@@ -209,6 +209,7 @@ struct FAshSaveData
 	TMap<FString, FAshPlan> Plans;  // version 27: rooms seen and notes on the map
 	TArray<FAshMapNote> Notes;
 	TArray<FAshHeard> Heard;   // version 28: what people said of each topic
+	TMap<FString, TArray<FAshPassing>> Passing;  // version 31: opinions of the player that wear off, by reference key
 	int64 Written = 0;         // version 21: when (UTC ticks); a file's own time has whole seconds
 	bool bStartupDue = false;  // from before version 20: the game's Startup script has never run
 
@@ -226,7 +227,7 @@ struct FAshSaveData
 	{
 		const auto All = [GI](auto&... Of) { (AshLively::DropStale(GI, Of), ...); };
 		All(Rolls, Dead, DiedAt, Health, Disabled, Posed, PosedAngles, Holders, Locals, Carried, Locks, OpenDoors, StatChanges, Orders, Companions, Moved, Deleted,
-			Scale, SpellsAdded, SpellsRemoved, TalkedTo, Disposition, FightChange, MerchantGold, MerchantGoldAt, Werewolves, Others, JustDied, Murders, Hunters, Strayed, TheirMagic);
+			Scale, SpellsAdded, SpellsRemoved, TalkedTo, Disposition, FightChange, MerchantGold, MerchantGoldAt, Werewolves, Others, JustDied, Murders, Hunters, Strayed, TheirMagic, Passing);
 	}
 
 	// The master files (name and size) the game was saved with.
@@ -286,6 +287,7 @@ struct FAshSaveData
 		if (Version >= 21) A << Who << Written << Explored;
 		// Before that no save said whose it was: by who they are. The same person started twice counts as one.
 		else if (A.IsLoading()) Who = TEXT("old ") + FMD5::HashAnsiString(*FString::Printf(TEXT("%s|%s|%d"), *Name, *Race, bFemale ? 1 : 0).ToLower());  // not class or sign: an autosave can come before they are chosen
+		if (Version >= 31) A << Passing;
 	}
 };
 
@@ -460,6 +462,7 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 	D.TalkedTo = Dl.TalkedTo;
 	D.TopicNames = Dl.TopicNames;
 	D.Disposition = Dl.DispositionChange;
+	D.Passing = Dl.Passing;
 	for (const auto& [Id, M] : Dl.Factions.book)
 	{
 		const FString Key = SaveFromUtf8(Id);
@@ -786,6 +789,7 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	Dl.TalkedTo = D.TalkedTo;
 	Dl.TopicNames = D.TopicNames;
 	Dl.DispositionChange = D.Disposition;
+	Dl.Passing = D.Passing;
 	Dl.Factions.book.clear();
 	for (const auto& [Key, Rank] : D.FactionRank)
 		Dl.Factions.book[SaveUtf8(Key)] = {Rank, D.FactionReputation.FindRef(Key), D.Expelled.Contains(Key)};
@@ -829,6 +833,16 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	Inv.Lit = D.Lit;
 	Inv.Burnt = D.Burnt;
 	Inv.Carried = D.Carried;
+	{
+		// Uses of tools were counted by kind until version 31.
+		TArray<FString> Begun;
+		R.ToolWear.GetKeys(Begun);
+		for (const FString& Kind : Begun)
+		{
+			const FString One = Inv.Single(Inv.Player, Kind);
+			if (int32 Used = 0; One != Kind && R.ToolWear.RemoveAndCopyValue(Kind, Used)) R.ToolWear.Add(One, Used);
+		}
+	}
 	// From before each thing had a history of its own: what a kind had lost is the one's in use, or the first's.
 	if (D.NextItem == 0)
 	{

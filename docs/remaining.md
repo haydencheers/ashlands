@@ -8,7 +8,7 @@ Written 30 December 2026, from the task cards, the feature audit (B-numbers), th
 | No | What | Card | Size | State |
 |---|---|---|---|---|
 | 1 | People wear the best they own, and change when given better | B-e, B-031 | M | **done 30 December** (`people-wear-their-best`) |
-| 2 | Mercenaries leave unpaid; who is told to wait outside does; things tell their scripts when dropped, repaired, used up | B-g, B-085 | S | open |
+| 2 | Mercenaries leave unpaid; who is told to wait outside does; things tell their scripts when dropped, repaired, used up | B-g, B-085 | S | done 30 Dec; nothing in the masters uses the item events or StayOutside, so those wait for a mod to prove them |
 | 3 | Movement for everyone: steps back and aside, jumping, women's and beasts' own sets, drawing and putting away, crouched and swimming rest, a hand before the face in storms, a pose for the unconscious | B-i, B-100 | L | partly: steps back and aside in fights, the unconscious and women's two own ways of standing are in. The data has no storm pose for people, only for beasts. Left: jumping, drawing and putting away at peace |
 | 4 | Swimming speed follows Speed and Athletics; a heavy load lowers the jump | B-087 | S | **done 30 December** (`skill-makes-the-swimmer`) |
 | 5 | Bodies lie after a load as they fell | B-094 | S | **done 30 December** (`bodies-lie-as-they-fell`) |
@@ -19,10 +19,10 @@ Written 30 December 2026, from the task cards, the feature audit (B-numbers), th
 |---|---|---|---|---|
 | 6 | How spells look, in the hand, in flight, on hitting, on the one under them; glow on enchanted things; how the hidden look; the blinded see darkly | C-f, B-033 | L | open |
 | 7 | Burden and sun on others; what cannot be reflected; resistance to corprus | C-c, C-d | S | open |
-| 8 | Crafts: potions named by the player; repairing and recharging can fail and teach; each pick, probe and hammer its own uses | D-c, B-070 | S | open |
-| 9 | One offer for several kinds of goods | D-c, B-071 | S | open |
-| 10 | Traps are seen, and probed before they spring; from afar they spring harmlessly | D-c, B-072 | S | open |
-| 11 | Sleeping in another's bed is a crime; one is told when a crime is reported; crimes can be heard | D-c, B-073 | S | open |
+| 8 | Crafts: potions named by the player; repairing and recharging can fail and teach; each pick, probe and hammer its own uses | D-c, B-070 | S | done 30 Dec |
+| 9 | One offer for several kinds of goods | D-c, B-071 | S | done 30 Dec |
+| 10 | Traps are seen, and probed before they spring; from afar they spring harmlessly | D-c, B-072 | S | done 30 Dec |
+| 11 | Sleeping in another's bed is a crime; one is told when a crime is reported; crimes can be heard | D-c, B-073 | S | done 30 Dec |
 
 ## 3. The original's own: the world
 
@@ -53,9 +53,9 @@ Written 30 December 2026, from the task cards, the feature audit (B-numbers), th
 
 | No | What | Card | Size | State |
 |---|---|---|---|---|
-| 27 | What persuasion wins wears off; deals change a merchant's opinion; the player's numbers as magic has them; intruder and following lines | G-a, B-060 to B-062 | S | open |
-| 28 | Script orders reach whom they are meant for | G-c, B-083 | S | open |
-| 29 | Rest in dangerous places can be broken; none in the air or under water | G-c, B-055 | S | open |
+| 27 | What persuasion wins wears off; deals change a merchant's opinion; the player's numbers as magic has them; intruder and following lines | G-a, B-060 to B-062 | S | done 30 Dec |
+| 28 | Script orders reach whom they are meant for | G-c, B-083 | S | done 30 Dec, but for `Equip` on others (with row 1) |
+| 29 | Rest in dangerous places can be broken; none in the air or under water | G-c, B-055 | S | done 30 Dec |
 | 30 | A few second endings of small quests, and some walk-in events, have no test | Q, work log | S | open |
 
 ## 6. New in the remaster (PLAN.md section 5)

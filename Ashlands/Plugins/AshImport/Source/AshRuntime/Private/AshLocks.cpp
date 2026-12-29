@@ -8,6 +8,12 @@
 #include "AshReference.h"
 #include "AshScripts.h"
 #include "AshTone.h"
+#include "AshChatter.h"
+#include "AshDoors.h"
+#include "AshWear.h"
+#include "GameFramework/PlayerController.h"
+#include "ash/items/Craft.h"
+#include "ash/magic/Magic.h"
 #include "Engine/GameInstance.h"
 #include "ash/character/Character.h"
 #include "ash/esm/WorldDatabase.h"
@@ -29,41 +35,61 @@ void Say(UObject* Context, const FString& Text)
 struct FTool
 {
 	const ash::esm::BaseObject* Item = nullptr;
-	float Power = 0.f;  // the highest level it can deal with
+	FString Id;             // which of them
+	float Power = 0.f;      // the highest level it can deal with
+	bool bBegun = false;    // partly used
 };
 
-// The best lockpick or probe carried, and how far the player's skill takes it.
+float SecurityPower(UGameInstance* GI)
+{
+	UAshCombatSubsystem* Cb = GI->GetSubsystem<UAshCombatSubsystem>();
+	if (!Cb) return 0.f;
+	const ash::combat::Stats& Live = Cb->PlayerStats();  // magic counts
+	return ash::items::securityPower(Live.skills[kSecurity], Live.attributes[ash::character::Agility], Live.attributes[ash::character::Luck]);
+}
+
+// The best lockpick or probe carried, and how far the player's skill takes it. Of two as good, the one begun.
 FTool BestTool(UGameInstance* GI, ash::esm::BaseType Type)
 {
 	FTool Best;
 	UAshInventorySubsystem* Inv = GI->GetSubsystem<UAshInventorySubsystem>();
-	UAshCharacterSubsystem* Ch = GI->GetSubsystem<UAshCharacterSubsystem>();
 	const UAshScriptSubsystem* Sc = GI->GetSubsystem<UAshScriptSubsystem>();
 	const ash::esm::WorldDatabase* D = Sc ? Sc->World() : nullptr;
-	if (!Inv || !Ch || !D) return Best;
-	const ash::character::Character& Pc = Ch->Pc();
-	UAshCombatSubsystem* Cb = GI->GetSubsystem<UAshCombatSubsystem>();
-	const ash::combat::Stats* Live = Cb ? &Cb->PlayerStats() : nullptr;  // magic counts
-	const float Skill = Live ? Live->skills[kSecurity] + Live->attributes[ash::character::Agility] / 5.f + Live->attributes[ash::character::Luck] / 10.f
-		: Pc.skills[kSecurity] + Pc.attributes[ash::character::Agility] / 5.f + Pc.attributes[ash::character::Luck] / 10.f;
+	if (!Inv || !D) return Best;
+	const float Skill = SecurityPower(GI);
 	for (const ash::items::ItemStack& S : Inv->PlayerInventory().stacks())
 		if (const ash::esm::BaseObject* B = D->findItem(S.id); B && B->type == Type && B->item)
-			if (const float Power = Skill * B->item->quality; Power > Best.Power) Best = {B, Power};
+		{
+			const FString Id = UTF8_TO_TCHAR(S.id.c_str());
+			const float Power = Skill * B->item->quality;
+			int32 Left = 0, Most = 0;
+			const bool bBegun = AshWear::Uses(GI, Id, Left, Most) && Left < Most;
+			if (Power > Best.Power || (Best.Item && Power == Best.Power && bBegun && !Best.bBegun)) Best = {B, Id, Power, bBegun};
+		}
 	return Best;
 }
 
-// One use of a tool; the last one breaks it.
-void Wear(UGameInstance* GI, const FTool& Tool)
+// What it takes to disarm: a stronger trap costs more to cast.
+const ash::esm::SpellData* TrapOf(UGameInstance* GI, const UAshReferenceComponent* Ref, const FString& Spell)
 {
-	UAshReferenceState* State = GI->GetSubsystem<UAshReferenceState>();
-	UAshInventorySubsystem* Inv = GI->GetSubsystem<UAshInventorySubsystem>();
-	if (!State || !Inv || !Tool.Item || Tool.Item->item->uses <= 0) return;
-	const FString Id = FString(UTF8_TO_TCHAR(Tool.Item->id.c_str())).ToLower();
-	int32& Used = State->ToolWear.FindOrAdd(Id);
-	if (++Used < Tool.Item->item->uses) return;
-	Used = 0;
-	Inv->PlayerInventory().remove(TCHAR_TO_UTF8(*Id), 1);
-	Say(Inv, FString::Printf(TEXT("Your %s has broken."), *LockName(*Tool.Item)));
+	const UAshReferenceState* State = GI ? GI->GetSubsystem<UAshReferenceState>() : nullptr;
+	const UAshScriptSubsystem* Sc = GI ? GI->GetSubsystem<UAshScriptSubsystem>() : nullptr;
+	if (!State || !Ref || Spell.IsEmpty() || State->Disarmed.Contains(Ref->Key()) || !Sc || !Sc->World()) return nullptr;
+	return Sc->World()->findSpell(TCHAR_TO_UTF8(*Spell));
+}
+
+// Opened by magic from further off than a hand reaches.
+constexpr float kArm = 300.f;
+bool FromAfar(UGameInstance* GI, const UAshReferenceComponent* Ref)
+{
+	const UAshMagicSubsystem* Mg = GI->GetSubsystem<UAshMagicSubsystem>();
+	const APlayerController* PC = GI->GetFirstLocalPlayerController();
+	if (!Mg || !PC || !Ref->GetOwner() || Mg->Total(ash::magic::fx::Telekinesis) <= 0.f) return false;
+	FVector Eye, Mid, Half;
+	FRotator Way;
+	PC->GetPlayerViewPoint(Eye, Way);
+	Ref->GetOwner()->GetActorBounds(false, Mid, Half);
+	return FMath::Sqrt(FBox(Mid - Half, Mid + Half).ComputeSquaredDistanceToPoint(Eye)) > kArm;
 }
 }  // namespace
 
@@ -96,30 +122,41 @@ bool AshLocks::TryUnlock(UObject* Context, int32 LockLevel, const FString& KeyId
 	if (bOwned)
 		if (UAshCombatSubsystem* Cb = GI->GetSubsystem<UAshCombatSubsystem>()) Cb->CommitCrime(uint8(ash::combat::Crime::Trespass), nullptr);
 	if (UAshCharacterSubsystem* Ch = GI->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kSecurity, 1);
-	Wear(GI, Pick);
+	AshWear::Spend(GI, Pick.Id);
+	if (const UAshDoorComponent* Door = Cast<UAshDoorComponent>(Context)) AshChatter::BrokeInto(Door->DestCellName);
 	return true;
 }
 
-void AshLocks::SpringTrap(UObject* Context, const UAshReferenceComponent* Ref, const FString& TrapSpell)
+FString AshLocks::TrapWords(UGameInstance* GI, const UAshReferenceComponent* Ref, const FString& TrapSpell)
+{
+	const ash::esm::SpellData* Spell = TrapOf(GI, Ref, TrapSpell);
+	if (!Spell || !ash::items::noticesTrap(SecurityPower(GI), Spell->cost)) return FString();
+	const FTool Probe = BestTool(GI, ash::esm::BaseType::Probe);
+	return !Probe.Item ? TEXT("Trapped") : Probe.Power >= Spell->cost ? TEXT("Trapped: your probe will do") : TEXT("Trapped: too much for your probe");
+}
+
+bool AshLocks::SpringTrap(UObject* Context, const UAshReferenceComponent* Ref, const FString& TrapSpell)
 {
 	UGameInstance* GI = Context && Context->GetWorld() ? Context->GetWorld()->GetGameInstance() : nullptr;
-	UAshReferenceState* State = GI ? GI->GetSubsystem<UAshReferenceState>() : nullptr;
-	const UAshScriptSubsystem* Sc = GI ? GI->GetSubsystem<UAshScriptSubsystem>() : nullptr;
-	const ash::esm::WorldDatabase* D = Sc ? Sc->World() : nullptr;
-	if (!State || !D || !Ref || TrapSpell.IsEmpty() || State->Disarmed.Contains(Ref->Key())) return;
-	State->Disarmed.Add(Ref->Key());
-	const ash::esm::SpellData* Spell = D->findSpell(TCHAR_TO_UTF8(*TrapSpell));
-	// A stronger trap costs more to cast.
+	const ash::esm::SpellData* Spell = TrapOf(GI, Ref, TrapSpell);
+	if (!Spell) return false;
+	GI->GetSubsystem<UAshReferenceState>()->Disarmed.Add(Ref->Key());
+	if (FromAfar(GI, Ref))
+	{
+		Say(Context, TEXT("It was trapped, and the trap springs on nobody."));
+		return false;
+	}
 	const FTool Probe = BestTool(GI, ash::esm::BaseType::Probe);
-	if (Probe.Item && (!Spell || Probe.Power >= Spell->cost))
+	if (Probe.Item && Probe.Power >= Spell->cost)
 	{
 		AshTone::PlayAlways(GI, TEXT("Disarm Trap"));
 		Say(Context, TEXT("You disarm the trap."));
 		if (UAshCharacterSubsystem* Ch = GI->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kSecurity, 0);
-		Wear(GI, Probe);
-		return;
+		AshWear::Spend(GI, Probe.Id);
+		return true;
 	}
 	if (Probe.Item) AshTone::PlayAlways(GI, TEXT("Disarm Trap Fail"));
 	Say(Context, TEXT("It was trapped!"));
 	if (UAshMagicSubsystem* M = GI->GetSubsystem<UAshMagicSubsystem>()) M->ScriptCast(nullptr, TrapSpell);
+	return false;
 }

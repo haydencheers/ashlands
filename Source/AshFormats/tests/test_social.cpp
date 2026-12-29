@@ -119,3 +119,14 @@ TEST(training_skills_are_the_highest_three) {
     CHECK_EQ(top[1], 4);
     CHECK_EQ(top[2], 20);
 }
+
+TEST(social_opinion_wears_off) {
+    using ash::social::Persuasion;
+    const auto fair = ash::social::opinionParts(Persuasion::Admire, 7);
+    CHECK(fair.lasting == 3 && fair.passing == 4);
+    const auto threat = ash::social::opinionParts(Persuasion::Intimidate, 9);
+    CHECK(threat.lasting == 0 && threat.passing == 9);
+    const auto lost = ash::social::opinionParts(Persuasion::Bribe10, -4);
+    CHECK(lost.lasting == -4 && lost.passing == 0);
+    CHECK(ash::social::opinionLeft(4.f, 0.f) == 4.f && ash::social::opinionLeft(4.f, 24.f) == 2.f && ash::social::opinionLeft(4.f, 100.f) == 0.f);
+}

@@ -3,6 +3,7 @@
 #include "AshBag.h"
 #include "AshPortrait.h"
 #include "AshCombatComponent.h"
+#include "AshCompanions.h"
 #include "ash/magic/Magic.h"
 #include "AshWerewolf.h"
 #include "AshSky.h"
@@ -263,7 +264,7 @@ void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 				AshTone::Play(GetGameInstance(), bOpened ? TEXT("Open Lock") : TEXT("LockedChest"));
 				return;
 			}
-			AshLocks::SpringTrap(GetGameInstance()->GetFirstLocalPlayerController(), R, R->TrapSpell);
+			if (AshLocks::SpringTrap(GetGameInstance()->GetFirstLocalPlayerController(), R, R->TrapSpell)) return;  // a probe has cleared it: the next press opens
 		}
 	Refill(R);
 	bPickpocket = false;
@@ -380,7 +381,12 @@ void UAshInventorySubsystem::CloseWindow()
 		auto Word = [D](const char* Key, const char* Else) { return InvFromUtf8(D->gameString(Key, Else)); };
 		M->ShowWithCallback(Word("sCompanionWarningMessage", "Your companion is poorer than when hired, and will leave you."),
 			{Word("sCompanionWarningButtonOne", "Let them go."), Word("sCompanionWarningButtonTwo", "Go back to sharing.")},
-			[Weak = TWeakObjectPtr<UAshInventorySubsystem>(this), Left](int32 Button) { if (Button == 1 && Weak.IsValid() && Left.IsValid()) Weak->OpenContainer(Left.Get()); });
+			[Weak = TWeakObjectPtr<UAshInventorySubsystem>(this), Left](int32 Button)
+			{
+				if (!Weak.IsValid() || !Left.IsValid()) return;
+				if (Button == 1) Weak->OpenContainer(Left.Get());
+				else AshCompanions::Quit(Left.Get());  // whether or not their own script sees to it
+			});
 	}
 }
 
@@ -623,7 +629,9 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 	{
 		UAshScriptSubsystem* Scripts = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 		UAshTravelSubsystem* Travel = GetGameInstance()->GetSubsystem<UAshTravelSubsystem>();
-		const float Reach = Travel ? Travel->Reach : 300.f;
+		const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
+		const float Arm = Mg ? Mg->Total(ash::magic::fx::Telekinesis) * 30.48f : 0.f;  // as when it is used
+		const float Reach = (Travel ? Travel->Reach : 300.f) + Arm;
 		UAshReferenceComponent* R = Scripts ? Scripts->FindActivationTarget(PC, Reach) : nullptr;
 		if (!R && Scripts)  // a sign is read from the road, not from under it (D3)
 			R = Scripts->FindActivationTarget(PC, kReadReach, true);
@@ -642,10 +650,18 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 					if (const int32 Coins = ash::items::goldDenomination(InvUtf8(Id))) Text = FString::Printf(TEXT("%d Gold"), Coins);
 					else Text += FString::Printf(TEXT("\nWeight %.1f   Value %d"), Wt, Val);
 				}
-			if ((IsItem(R) || IsContainer(R)) && !TheftOwner(R).IsEmpty()) Text += TEXT("\n(owned)");
+			if ((IsItem(R) || IsContainer(R) || Scripts->IsBed(R)) && !TheftOwner(R).IsEmpty()) Text += TEXT("\n(owned)");
+			if (const FString Trap = AshLocks::TrapWords(GetGameInstance(), R, R->TrapSpell); !Trap.IsEmpty()) Text += TEXT("\n") + Trap;
 		}
-		else if (UAshDoorComponent* D = Travel ? Travel->FindDoor(PC) : nullptr)
-			Text = D->DestCellName.IsEmpty() ? FString(TEXT("Door")) : FString::Printf(TEXT("Door to %s"), *D->DestCellName);
+		else if (Travel)
+		{
+			TGuardValue<float> Longer(Travel->Reach, Reach);
+			if (UAshDoorComponent* D = Travel->FindDoor(PC))
+			{
+				Text = D->DestCellName.IsEmpty() ? FString(TEXT("Door")) : FString::Printf(TEXT("Door to %s"), *D->DestCellName);
+				if (const FString Trap = AshLocks::TrapWords(GetGameInstance(), D->GetOwner()->FindComponentByClass<UAshReferenceComponent>(), D->TrapSpell); !Trap.IsEmpty()) Text += TEXT("\n") + Trap;
+			}
+		}
 	}
 	if (!Text.IsEmpty() && bFoe) Text.Reset();
 	if (!Text.IsEmpty() && bPrompt) Text += AshPad::Active() ? TEXT("\n(A)") : TEXT("\n(E)");
@@ -841,6 +857,7 @@ FString UAshInventorySubsystem::ItemTip(const FString& Id) const
 			Lines.Add(Head);
 			for (const ash::esm::MagicEffect& E : En->effects) Lines.Add(Describe(E));
 		}
+	if (int32 Left = 0, Most = 0; AshWear::Uses(GetGameInstance(), Id, Left, Most)) Lines.Add(FString::Printf(TEXT("Uses left %d of %d"), Left, Most));
 	const float Weight = B->item ? B->item->weight : B->light ? B->light->weight : 0.f;
 	const int32 Value = B->item ? B->item->value : B->light ? B->light->value : 0;
 	Lines.Add(FString::Printf(TEXT("Weight %.1f,  value %d"), Weight, Value));
@@ -988,7 +1005,7 @@ void UAshInventorySubsystem::Tidy()
 	if (!State || !Mg) return;
 	TArray<FString> Whole;
 	for (const ash::items::ItemStack& S : Player.stacks())
-		if (const FString Id = InvFromUtf8(S.id); ash::items::isSingle(S.id) && !State->ItemWear.Contains(Id) && !Mg->IsPartlyUsed(Id))
+		if (const FString Id = InvFromUtf8(S.id); ash::items::isSingle(S.id) && !State->ItemWear.Contains(Id) && !State->ToolWear.Contains(Id) && !Mg->IsPartlyUsed(Id))
 			if (const ash::esm::BaseObject* B = ItemRecord(Id); B && B->script.empty()) Whole.Add(Id);
 	for (const FString& Id : Whole)
 	{
@@ -1003,7 +1020,7 @@ void UAshInventorySubsystem::ForgetHolder(const FString& Key)
 	if (const ash::items::Inventory* Of = InventoryIfBuilt(Key))
 		if (UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>())
 			for (const ash::items::ItemStack& S : Of->stacks())
-				if (ash::items::isSingle(S.id)) State->ItemWear.Remove(InvFromUtf8(S.id));
+				if (ash::items::isSingle(S.id)) { State->ItemWear.Remove(InvFromUtf8(S.id)); State->ToolWear.Remove(InvFromUtf8(S.id)); }
 	Holders.Remove(Key);
 }
 

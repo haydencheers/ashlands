@@ -1,4 +1,5 @@
 #include "ash/magic/Alchemy.h"
+#include "ash/magic/Making.h"
 #include "ash/magic/Magic.h"
 
 #include <algorithm>
@@ -57,7 +58,7 @@ std::vector<esm::MagicEffect> brew(const std::vector<const esm::IngredientData*>
 
 int32_t knownEffects(int32_t skill) { return std::clamp(skill / 15, 0, 4); }
 
-std::string potionId(const std::vector<esm::MagicEffect>& effects) {
+std::string potionId(const std::vector<esm::MagicEffect>& effects, std::string_view name) {
     std::string id(kPotionPrefix);
     for (const esm::MagicEffect& e : effects) {
         char part[96];
@@ -65,7 +66,7 @@ std::string potionId(const std::vector<esm::MagicEffect>& effects) {
                       int(e.magnitudeMin));
         id += part;
     }
-    return id;
+    return id + nameSuffix(name);
 }
 
 bool potionEffects(std::string_view id, std::vector<esm::MagicEffect>& out) {
@@ -73,7 +74,7 @@ bool potionEffects(std::string_view id, std::vector<esm::MagicEffect>& out) {
     if (id.substr(0, kPotionPrefix.size()) != kPotionPrefix) return false;
     const std::string rest(id.substr(kPotionPrefix.size()));
     const char* p = rest.c_str();
-    while (*p) {
+    while (*p && *p != '~') {
         long v[5];
         for (int i = 0; i < 5; ++i) {
             char* end = nullptr;

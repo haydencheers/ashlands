@@ -1,0 +1,163 @@
+# Crafts, traps and tools (spec/rules.md 14; B-070, B-072). Ash.Roll fixes the dice: 0 is luck, 99 is not; -1 at the end of each case.
+
+# The door between the halls of this tomb has a trap of 5 (trap_shock00). To notice it takes 20 of Security + Agility/5 + Luck/10; the
+# player has 5 + 8 + 4. An apprentice's probe is worth half that figure.
+case: a-trap-is-seen-and-probed
+tags: quick
+cell: Andavel Ancestral Tomb
+run Player->SetHealth 200
+place -3022 -3258 1536
+pause 1
+until distance #347606 < 180 do face #347606 then Ash.Move 1 0 0.3 every 0.3 within 20
+face #347606
+pause 0.3
+expect focus !~ Trapped
+run Player->SetSecurity 40
+pause 0.3
+expect focus ~ Trapped
+expect focus !~ probe
+run Player->AddItem "probe_apprentice_01" 2
+pause 0.3
+expect focus ~ your probe will do
+press E
+wait told You disarm the trap == 1 within 2
+hold door-open #347606 == 0 for 1
+expect focus !~ Trapped
+expect item probe_apprentice_01 == 2
+expect plain probe_apprentice_01 == 1
+run Player->RemoveItem "probe_apprentice_01" 1
+expect condition probe_apprentice_01 == 96
+press E
+wait door-open #347606 == 1 within 3
+expect health == 200
+
+# Opened by magic from some five metres off, it hits nobody.
+case: a-trap-from-afar-hits-nobody
+tags: quick
+cell: Andavel Ancestral Tomb
+run Player->SetHealth 200
+place -3022 -3258 1536
+pause 1
+face #347606
+pause 0.3
+expect distance #347606 > 400
+run Player->Cast "telekinesis" "Player"
+pause 0.5
+press E
+wait told springs on nobody == 1 within 2
+wait door-open #347606 == 1 within 3
+hold health == 200 for 2
+
+# A hammer has its own uses; mending fails or works, takes a use either way, and teaches only when it works.
+case: mending-can-fail
+tags: quick
+cell: Vivec, Arena Pit
+run Player->AddItem "hammer_repair" 2
+run Player->AddItem "iron longsword" 1
+do Ash.Wear 100 iron longsword
+let worn = condition iron longsword
+let learnt = skill-progress armorer
+do Ash.Roll 99
+do Ash.UseItem hammer_repair
+pick iron longsword
+expect condition iron longsword == $worn
+expect skill-progress armorer == $learnt
+expect told You fail to repair == 1
+expect item hammer_repair == 2
+expect plain hammer_repair == 1
+do Ash.Roll 0
+pick iron longsword
+expect condition iron longsword > $worn
+expect skill-progress armorer > $learnt
+expect plain hammer_repair == 1
+do Ash.Done
+do Ash.Roll -1
+run Player->RemoveItem "hammer_repair" 1
+expect plain hammer_repair == 0
+expect condition hammer_repair == 90
+do Ash.Save hammer
+do Ash.Load hammer
+travelled
+expect condition hammer_repair == 90
+
+# The last use breaks that one, and the next is taken up.
+case: a-hammer-breaks-alone
+cell: Vivec, Arena Pit
+run Player->AddItem "repair_grandmaster_01" 2
+run Player->AddItem "iron longsword" 1
+do Ash.Wear 100000 iron longsword
+do Ash.Roll 99
+do Ash.UseItem repair_grandmaster_01
+pick iron longsword
+pick iron longsword
+pick iron longsword
+pick iron longsword
+pick iron longsword
+pick iron longsword
+pick iron longsword
+pick iron longsword
+pick iron longsword
+expect item repair_grandmaster_01 == 2
+pick iron longsword
+expect item repair_grandmaster_01 == 1
+expect condition repair_grandmaster_01 == 100
+expect service == 1
+do Ash.Done
+do Ash.Roll -1
+
+# A soul put into something spent can be lost. Azura's Star comes back, once.
+case: recharging-can-fail
+tags: quick
+cell: Vivec, Arena Pit
+run Player->AddItem "cruel sparksword" 1
+run Player->AddSoulGem "scamp" "misc_soulgem_petty"
+run Player->AddSoulGem "golden saint" "misc_soulgem_azura"
+do Ash.UseItem cruel sparksword
+run PlaceAtPC "guar" 1 120 0
+wait here guar == 1 within 3
+run @guar: SetHealth 9000
+face guar
+press F
+wait weapon-ready == 1 within 3
+until condition cruel sparksword < 100 do face guar then Ash.Attack 0.5 every 1.2 within 15
+do Ash.Slay guar
+pause 2
+let learnt = skill-progress enchant
+do Ash.Roll 99
+do Ash.Service enchant
+pick Recharge
+expect item misc_soulgem_petty == 0
+expect skill-progress enchant == $learnt
+do Ash.Roll 0
+pick Recharge
+expect skill-progress enchant > $learnt
+expect item misc_soulgem_azura == 1
+do Ash.Done
+pause 1
+expect item misc_soulgem_azura == 1
+do Ash.Roll -1
+
+# A potion by the player's own name for it.
+case: a-potion-of-ones-own-name
+tags: quick
+cell: Vivec, Arena Pit
+run Player->AddItem "apparatus_a_mortar_01" 1
+run Player->AddItem "ingred_marshmerrow_01" 2
+run Player->AddItem "ingred_wickwheat_01" 2
+do Ash.Service alchemy
+pick Marshmerrow
+pick Wickwheat
+pick Give it a name
+wait writing == 1 within 2
+do Ash.Write Old Friend
+do Ash.Pad Enter
+wait writing == 0 within 2
+pick Make the potion
+expect carries Old Friend == 1
+pick Make the potion
+expect carries Old Friend == 2
+do Ash.Done
+do Ash.Save potion
+do Ash.Load potion
+travelled
+expect carries Old Friend == 2

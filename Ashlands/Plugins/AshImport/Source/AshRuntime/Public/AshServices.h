@@ -37,6 +37,7 @@ public:
 	int32 HoursToRest() const;  // of sleep, until health and magicka are full; 0 when they are
 	int32 Haggle = 0;  // percent better than the asking price the player is holding out for
 	bool Accepts() const;  // whether the merchant takes this deal at that margin
+	bool bOthersBed = false;  // and the bed is somebody else's
 	bool bInBed = false;  // the rest menu was opened from a bed, so sleeping is allowed anywhere
 	bool MaySleep() const;  // false where the cell forbids it: time can only be waited out
 
@@ -47,6 +48,23 @@ private:
 	void Buy(TWeakObjectPtr<UAshReferenceComponent> From, const std::string& Id, const ash::items::StackState& State, bool bRestocks, int32 Cost, int32 N);
 	void Sell(const std::string& Id, const ash::items::StackState& State, int32 N);
 	bool Theirs(const ash::items::StackState& State) const;  // stolen from the one traded with
+	int32 BuyPrice(const ash::esm::BaseObject& Item, const std::string& Id, const std::string& Soul = {});
+	// One offer for several kinds of goods: what is picked goes into it, or out again, and one total is agreed on.
+	struct FOffered
+	{
+		bool bBuy = false;
+		TWeakObjectPtr<UAshReferenceComponent> From;  // of what is bought: who or what holds it
+		std::string Id;
+		ash::items::StackState State;
+		bool bRestocks = false;
+		int32 N = 0;
+	};
+	TArray<FOffered> Offer;
+	bool bTogether = false;
+	void PutIn(const FOffered& What, int32 Most);
+	int64 OfferTotal();  // gold for the player; below nothing: to pay
+	void StrikeDeal();
+	int32 Struck = 0, Refused = 0;  // deals and refusals of this visit
 	int32 SellPrice(const ash::esm::BaseObject& Item, const std::string& Id, const std::string& Soul = {});
 	// Selling everything: what this merchant takes and can pay for, never what is in use. What a quest may still want
 	// is left out unless bQuestToo; Wanted hears its names.
@@ -63,12 +81,15 @@ private:
 	bool Rest(int32 Hours);  // the hours themselves; true if something woke the player
 	// Sleeping in the wilds: the region's sleep creature may find the player (REGN BNAM).
 	bool WakeToCreature(int32& Hours);
+	bool WakeToDweller(int32& Hours);  // indoors: one of those who live there
+	bool OnFirmGround() const;  // neither in the air nor in the water
 public:
 	FString WokenBy;  // the last visitor of a night outdoors (tests)
 private:
 	void ShowAlchemy();
 	void Brew();
 	TArray<FString> Ingredients;  // picked for the next potion (ids)
+	FString PotionName;
 	void ShowSpells();  // spells for sale
 	// Spellmaking and enchanting share one workbench: effects from known spells, each with its own settings.
 	struct FDraft { int32 Effect = -1, Skill = -1, Attribute = -1, Least = 10, Most = 10, Seconds = 5, Area = 0, Range = 0; };

@@ -9,6 +9,10 @@
 #include "AshScripts.h"
 #include "AshTone.h"
 #include "AshCount.h"
+#include "AshChance.h"
+#include "AshCombat.h"
+#include "ash/combat/Combat.h"
+#include "ash/items/Craft.h"
 #include "AshWrite.h"
 #include "Engine/GameInstance.h"
 
@@ -162,9 +166,19 @@ void UAshServicesSubsystem::ShowMaking()
 						{
 							UAshInventorySubsystem* I = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
 							UAshMagicSubsystem* M = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
-							if (!I || !M || !UseGem(*I)) return;
-							M->Recharge(Spent, float(Soul));
-							Message = FString::Printf(TEXT("%s is charged."), *MakingName(*Db(), MakingUtf8(Spent)));
+							UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
+							if (!I || !M || !Cb || !UseGem(*I)) return;
+							const ash::combat::Stats& S = Cb->PlayerStats();
+							const bool bDone = AshChance::Comes(ash::items::rechargeChance(S.skills[kEnchantSkill], S.attributes[ash::character::Intelligence], S.attributes[ash::character::Luck]));
+							if (bDone)
+							{
+								M->Recharge(Spent, float(Soul));
+								if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kEnchantSkill, 0);
+							}
+							AshTone::Play(GetGameInstance(), bDone ? TEXT("enchant success") : TEXT("enchant fail"));
+							const FString Name = MakingName(*Db(), MakingUtf8(Spent));
+							Message = bDone ? FString::Printf(TEXT("%s is charged."), *Name) : FString::Printf(TEXT("The soul escapes you, and %s stays as it was."), *Name);
+							UE_LOG(LogAshMaking, Display, TEXT("%s"), *Message);
 							Refresh();
 						}});
 
@@ -291,14 +305,17 @@ void UAshServicesSubsystem::Enchant()
 	Refresh();
 }
 
-// The soul of the chosen gem is spent, and the gem with it unless it is Azura's Star.
+// The soul of the chosen gem is spent, and the gem with it.
 bool UAshServicesSubsystem::UseGem(UAshInventorySubsystem& Inv)
 {
 	const std::string Soul = MakingUtf8(DraftGem);
-	bool bStar = false;
+	std::string Gem;
 	for (const ash::items::ItemStack& S : Inv.PlayerInventory().stacks())
-		if (S.state.soul == Soul) { bStar = S.id == "misc_soulgem_azura"; break; }
+		if (S.state.soul == Soul) { Gem = S.id; break; }
 	if (!Inv.PlayerInventory().removeSoul(Soul)) return false;
-	if (bStar) Inv.PlayerInventory().add("misc_soulgem_azura", 1);
+	// Its script hears of it. Azura's Star comes back: the data has a script for that, but does not name it on the thing itself.
+	UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	const bool bTold = Sc && Sc->TellCarried(MakingText(Gem), "onpcsoulgemuse", true);
+	if (!bTold && ash::items::kindOf(Gem) == "misc_soulgem_azura") Inv.PlayerInventory().add("misc_soulgem_azura", 1);
 	return true;
 }

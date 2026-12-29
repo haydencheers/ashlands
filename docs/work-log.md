@@ -722,3 +722,16 @@ The first entries were written the same morning, some hours after the work, from
 ### Swimmers, leaps, bodies, the unconscious (B-087, B-094, a part of B-100)
 - **What:** swimming speed follows Speed and Athletics; a full pack takes 30 % off a leap; a body lies after a load in the pose it fell into; the unconscious lie and breathe; women stand in the two ways the data gives them alone.
 - **Decided by:** the list. Mine: the 30 %. **Sources:** the data's animation files: of 97 movements women have two of their own; only beast races have one for storms. **Checked:** two new cases and those near by. **Not checked:** by eye.
+
+### Crafts, dealings and nights (rows 2, 8 to 11 and 27 to 29 of remaining.md)
+- **What:** potions with a name; mending and recharging that can fail; picks, probes and hammers with uses of their own; one offer for several goods; traps that are seen, probed first, and harmless from afar; others' beds, crimes heard and
+  told; opinions that wear off; dialogue by the player's numbers as magic has them; lines for intruders and for those left behind; script functions that reach their target; rest broken indoors and refused in air and water; companions who
+  stay outside or leave unpaid; item events for dropping, repairing and spending a soul gem. Rules: spec/rules.md 6, 7.3, 7.4 and 14. Save version 31.
+- **Decided by:** the owner asked for the rows of the list; every number and the form of the one offer are mine.
+- **Sources:** the records, scripts and dialogue of the three masters; general knowledge of the game and of its editor's names for script variables (OnPCDrop, OnPCRepair, StayOutside). Nothing else.
+- **Found in the data:** no script uses OnPCDrop, OnPCRepair or StayOutside; Azura's Star has a script in the data that its record does not name, so the Star is still handled by us. There is no topic for following: those lines are only
+  used by scripts, and are taken from there.
+- **Mended on the way:** the window for mending said "Nothing needs repair" over a full list (AshServices.cpp, the rows were moved away before they were counted).
+- **Checked:** 24 new cases (`crafts.txt`, `dealings.txt`, `nights.txt`), and 287 neighbouring cases and 4 scenarios once, none failed; the format tests, 258, none failed. A save of version 23 loads, and is written again as 31. The new cases were not run against the game as it was before. Not the full suite.
+- **Not checked:** an old save with a half used pick, loaded (its uses go over to one pick); the item events, for want of a script that asks; how the longer text under the crosshair and the offer look; nobody has heard the new lines.
+- **Left:** `Equip` aimed at others does nothing yet (belongs to row 1).

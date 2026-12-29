@@ -1,6 +1,8 @@
 #include "AshCompanions.h"
 
 #include "AshCells.h"
+#include "AshScripts.h"
+#include "ash/esm/WorldDatabase.h"
 #include "AshCombatComponent.h"
 #include "AshReference.h"
 #include "AshStray.h"
@@ -76,6 +78,60 @@ void AshCompanions::Dismissed(const UAshReferenceComponent* Who)
 	if (UAshReferenceState* State = Who ? CompanionState(Who->GetWorld()) : nullptr) State->Companions.Remove(Who->Key());
 }
 
+namespace
+{
+// Told to stay outside: the variable StayOutside of their own script, or the same said by hand (Ash.StayOutside).
+bool StaysOutside(const UWorld* W, const UAshReferenceState& State, const UAshReferenceComponent& Ref)
+{
+	if (State.Flags.Contains(TEXT("stayoutside|") + Ref.Key())) return true;
+	UAshScriptSubsystem* S = W->GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	ash::script::LocalSlot Slot;
+	const ash::script::Locals* L = S ? S->LocalsFor(const_cast<UAshReferenceComponent*>(&Ref)) : nullptr;
+	return L && L->find("stayoutside", Slot) && L->get(Slot) != 0.0;
+}
+
+// A place with a roof: not the open air, nor Mournhold's squares, which are rooms by name only (cell flag 0x80).
+bool HasRoof(const UWorld* W, const FString& Cell)
+{
+	const UAshScriptSubsystem* S = W->GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	const ash::esm::MergedCell* Room = S && S->World() && !Cell.IsEmpty() ? S->World()->findInterior(TCHAR_TO_UTF8(*Cell)) : nullptr;
+	return Room && !(Room->header.flags & 0x80);
+}
+}  // namespace
+
+bool AshCompanions::Follows(const UAshReferenceComponent* Who)
+{
+	const UAshReferenceState* State = Who ? CompanionState(Who->GetWorld()) : nullptr;
+	return State && State->Companions.Contains(Who->Key());
+}
+
+void AshCompanions::Quit(UAshReferenceComponent* Who)
+{
+	UAshReferenceState* State = Who ? CompanionState(Who->GetWorld()) : nullptr;
+	UAshScriptSubsystem* S = Who ? UAshScriptSubsystem::Get(Who) : nullptr;
+	if (!State || !S) return;
+	ash::script::LocalSlot Slot;
+	if (ash::script::Locals* L = S->LocalsFor(Who); L && L->find("companion", Slot)) L->set(Slot, 0);
+	Dismissed(Who);
+	State->Orders.Remove(Who->Key());
+	if (UAshWanderComponent* Walk = Who->GetOwner() ? Who->GetOwner()->FindComponentByClass<UAshWanderComponent>() : nullptr) Walk->AiWander(170.f, 0.f);
+	UE_LOG(LogAshCompanions, Display, TEXT("%s has had enough and serves no longer"), *Who->BaseId.ToString());
+}
+
+static FAutoConsoleCommandWithWorldAndArgs GAshStayOutsideCmd(TEXT("Ash.StayOutside"), TEXT("Ash.StayOutside <id>: a companion waits at the door of every house, or comes in again (as their script's StayOutside does)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		const UAshReferenceSubsystem* Reg = UAshReferenceSubsystem::Get(W);
+		UAshReferenceState* State = CompanionState(W);
+		if (!Reg || !State || !A.Num()) return;
+		for (const UAshReferenceComponent* R : Reg->Find(FName(*FString::Join(A, TEXT(" ")).ToLower())))
+		{
+			const FString Flag = TEXT("stayoutside|") + R->Key();
+			if (!State->Flags.Remove(Flag)) State->Flags.Add(Flag);
+			return;
+		}
+	}));
+
 void AshCompanions::Hunt(const FString& RefKey) { GChasers.Add(RefKey); }
 TSet<FString>& AshCompanions::Hunters() { return GChasers; }
 
@@ -148,6 +204,7 @@ void AshCompanions::Travel(UWorld* W, const FString& Cell, const FVector& Arriva
 	{
 		const UAshCombatComponent* CC = A.FindComponentByClass<UAshCombatComponent>();
 		if (Ref.IsDisabled() || (CC && CC->IsDead()) || FVector::Dist(A.GetActorLocation(), Player->GetActorLocation()) > kBringRadius) return;
+		if (HasRoof(W, Cell) && StaysOutside(W, *State, Ref)) { UE_LOG(LogAshCompanions, Display, TEXT("%s stays outside"), *Ref.BaseId.ToString()); return; }
 		// Beside the player, a step apart from one another; feet on the floor the player's middle stands over.
 		++Count;
 		const FVector Feet = Arrival + FVector(70.f * ((Count & 1) ? Count : -Count), 70.f, -90.f);

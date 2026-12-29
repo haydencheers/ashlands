@@ -814,7 +814,13 @@ public:
 				// Others wear the best of what they carry: having it is wearing it (I).
 				UAshReferenceComponent* Npc = S.RefOf(C.self.id);
 				if (Fn == functionId("Equip") || !Npc) return 0;
-				return Inv->InventoryOf(Npc).count(TCHAR_TO_UTF8(*ArgString(Args, 0).ToLower())) > 0 ? 1 : 0;
+				const std::string Asked = TCHAR_TO_UTF8(*ArgString(Args, 0).ToLower());
+				if (Inv->InventoryOf(Npc).count(Asked) <= 0) return 0;
+				// Of weapons they hold one.
+				UAshCombatComponent* Arms = Npc->GetOwner() ? Npc->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+				const ash::esm::BaseObject* Thing = S.Db->findItem(Asked);
+				if (Arms && Thing && Thing->weapon) return ash::items::kindOf(TCHAR_TO_UTF8(*Arms->WeaponId().ToLower())) == Asked ? 1 : 0;
+				return 1;
 			}
 			if (Fn == functionId("Equip")) { Inv->Equip(ArgString(Args, 0)); return 0; }
 			return Inv->IsKindEquipped(ArgString(Args, 0)) ? 1 : 0;
@@ -899,12 +905,15 @@ public:
 		if (Fn == functionId("ShowRestMenu"))  // beds
 		{
 			const UAshInventorySubsystem* Inv = S.GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
-			if (Inv && C.self.id != PlayerHandle && !Inv->TheftOwner(S.RefOf(C.self.id)).IsEmpty())
+			// Somebody else's may be slept in at one's own risk (B-073).
+			const bool bOthers = Inv && C.self.id != PlayerHandle && !Inv->TheftOwner(S.RefOf(C.self.id)).IsEmpty();
+			if (UAshServicesSubsystem* Sv = S.GetGameInstance()->GetSubsystem<UAshServicesSubsystem>())
 			{
-				if (UAshMessageSubsystem* M = S.GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(TEXT("That bed is not yours to sleep in."));
-				return 0;
+				Sv->Close();
+				Sv->bInBed = true;
+				Sv->bOthersBed = bOthers;
+				if (!Sv->Open(TEXT("Rest"))) Sv->bInBed = Sv->bOthersBed = false;
 			}
-			if (UAshServicesSubsystem* Sv = S.GetGameInstance()->GetSubsystem<UAshServicesSubsystem>()) { Sv->Close(); Sv->bInBed = true; if (!Sv->Open(TEXT("Rest"))) Sv->bInBed = false; }
 			return 0;
 		}
 		{
@@ -1610,6 +1619,31 @@ ash::script::Locals* UAshScriptSubsystem::CarriedLocals(const FString& ItemId, U
 	if (bNew || From)
 		if (ash::script::LocalSlot Slot; L->find("onpcadd", Slot)) L->set(Slot, 1);
 	return L;
+}
+
+bool UAshScriptSubsystem::TellCarried(const FString& ItemId, const char* Variable, bool bAtOnce)
+{
+	ash::script::LocalSlot Slot;
+	ash::script::Locals* L = CarriedLocals(ItemId);
+	if (!L || !L->find(Variable, Slot)) return false;
+	L->set(Slot, 1);
+	UE_LOG(LogAshScript, Display, TEXT("%s hears of it: %hs"), *ItemId, Variable);
+	UAshReferenceComponent* C = CarriedRefs.FindRef(ItemId.ToLower());
+	if (!bAtOnce || !Vm || !C) return true;
+	Vm->runObject(RefHandle{HandleOf(C)}, *L);
+	if (ash::script::Locals* After = CarriedLocals(ItemId); After && After->find(Variable, Slot)) After->set(Slot, 0);
+	return true;
+}
+
+bool UAshScriptSubsystem::IsBed(const UAshReferenceComponent* R) const
+{
+	if (!R || R->Script.IsNone() || !Db) return false;
+	static TMap<FName, bool> Known;  // the records are the same for every game played
+	if (const bool* Is = Known.Find(R->Script)) return *Is;
+	bool bBed = false;
+	for (const auto& [Id, Rec] : Db->scripts())
+		if (FName(*ToF(Lower(Id))) == R->Script) { bBed = Lower(Rec.source).find("showrestmenu") != std::string::npos; break; }
+	return Known.Add(R->Script, bBed);
 }
 
 void UAshScriptSubsystem::CarriedBecomes(const FString& From, const FString& To)

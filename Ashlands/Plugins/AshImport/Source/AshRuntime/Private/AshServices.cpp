@@ -4,6 +4,11 @@
 #include "AshWear.h"
 #include "AshGamepad.h"
 #include "AshCount.h"
+#include "AshChance.h"
+#include "AshPlayer.h"
+#include "AshWrite.h"
+#include "AshCombatComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "AshFade.h"
 
 #include "AshCharacter.h"
@@ -117,7 +122,10 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 	Current = Service.ToLower();
 	Ingredients.Reset();
 	Draft.Reset();
-	Haggle = 0;
+	Haggle = Struck = Refused = 0;
+	bTogether = false;
+	Offer.Reset();
+	PotionName.Reset();
 	DraftItem.Reset();
 	DraftGem.Reset();
 	DraftType = -1;
@@ -153,6 +161,11 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 			if (M) M->Show(TEXT("You cannot rest or wait while enemies are nearby."));
 			return false;
 		}
+	}
+	if (Current == TEXT("rest") && !bInBed && !OnFirmGround())
+	{
+		if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(SvF(Db()->gameString("sNotifyMessage1", "You can only rest on solid ground.")));
+		return false;
 	}
 	if (Current == TEXT("rest"))
 	{
@@ -198,11 +211,17 @@ void UAshServicesSubsystem::Close()
 {
 	if (bResting)
 	{
-		bResting = bInBed = false;
+		bResting = bInBed = bOthersBed = false;
 		AshCount::Close();
 		return;
 	}
 	if (!Window.IsValid() && !MagicMenu.IsValid()) return;
+	// What the visit has done to a merchant's opinion of the player: a deal pleases, an offer refused does not (B-060). Only now, or
+	// the prices would move under one's hands.
+	if (Current == TEXT("barter") && With.IsValid() && (Struck || Refused) && Db())
+		if (UAshDialogueSubsystem* Talk = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>())
+			Talk->Impress(With.Get(), float((Struck ? Db()->gameInt("iBarterSuccessDisposition", 1) : 0) + Refused * Db()->gameInt("iBarterFailDisposition", -1)), true);
+	Struck = Refused = 0;
 	AshCount::Close();
 	if (GEngine && GEngine->GameViewport)
 	{
@@ -321,11 +340,12 @@ void UAshServicesSubsystem::Buy(TWeakObjectPtr<UAshReferenceComponent> From, con
 {
 	UAshInventorySubsystem* I = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
 	if (!I || !From.IsValid() || N < 1 || PlayerGold() < Cost * N) return;
-	if (!Accepts()) { Message = TEXT("\"No. I cannot let it go for that.\""); Refresh(); return; }
+	if (!Accepts()) { ++Refused; Message = TEXT("\"No. I cannot let it go for that.\""); Refresh(); return; }
 	if (!bRestocks && I->InventoryOf(From.Get()).removeExact(Id, N, State) < N) return;  // restocking stock never runs out
 	I->PlayerInventory().add(Id, N, State);
 	Pay(Cost * N);
 	SetMerchantGold(MerchantGold() + Cost * N);
+	++Struck;
 	Message = N > 1 ? FString::Printf(TEXT("Bought %d of %s for %d gold."), N, *ItemName(*Db(), Id), Cost * N) : FString::Printf(TEXT("Bought %s for %d gold."), *ItemName(*Db(), Id), Cost);
 	if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kMercantile, 0);
 	Refresh();
@@ -349,11 +369,12 @@ void UAshServicesSubsystem::Sell(const std::string& Id, const ash::items::StackS
 		return;
 	}
 	const int32 Get = int32(FMath::Min(int64(SellPrice(*Item, Id, State.soul)) * N, int64(MerchantGold())));
-	if (!Accepts()) { Message = TEXT("\"I will not pay that much.\""); Refresh(); return; }
+	if (!Accepts()) { ++Refused; Message = TEXT("\"I will not pay that much.\""); Refresh(); return; }
 	if (I->PlayerInventory().removeExact(Id, N, State) < N) return;
 	I->InventoryOf(With.Get()).add(Id, N, State);
 	if (Get > 0) { I->PlayerInventory().add(ash::items::kGoldId, Get); AshTone::Play(GetGameInstance(), TEXT("Item Gold Up")); }
 	SetMerchantGold(MerchantGold() - Get);
+	++Struck;
 	Message = N > 1 ? FString::Printf(TEXT("Sold %d of %s for %d gold."), N, *ItemName(*Db(), Id), Get) : FString::Printf(TEXT("Sold %s for %d gold."), *ItemName(*Db(), Id), Get);
 	if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kMercantile, 0);
 	Refresh();
@@ -393,7 +414,7 @@ void UAshServicesSubsystem::SellLots(bool bQuestToo)
 {
 	UAshInventorySubsystem* I = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
 	if (!I || !With.IsValid() || Current != TEXT("barter")) return;
-	if (!Accepts()) { Message = TEXT("\"I will not pay that much.\""); Refresh(); return; }
+	if (!Accepts()) { ++Refused; Message = TEXT("\"I will not pay that much.\""); Refresh(); return; }
 	int32 Things = 0, Get = 0;
 	for (const FLot& L : Saleable(bQuestToo))
 	{
@@ -405,6 +426,7 @@ void UAshServicesSubsystem::SellLots(bool bQuestToo)
 	}
 	if (Get > 0) { I->PlayerInventory().add(ash::items::kGoldId, Get); AshTone::Play(GetGameInstance(), TEXT("Item Gold Up")); }
 	SetMerchantGold(MerchantGold() - Get);
+	Struck += Things > 0;
 	Message = FString::Printf(TEXT("Sold %d thing%s for %d gold."), Things, Things == 1 ? TEXT("") : TEXT("s"), Get);
 	if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>(); Ch && Things) Ch->Practice(kMercantile, 0);
 	Refresh();
@@ -438,6 +460,65 @@ void UAshServicesSubsystem::AskSellAll()
 	});
 }
 
+int32 UAshServicesSubsystem::BuyPrice(const ash::esm::BaseObject& Item, const std::string& Id, const std::string& Soul)
+{
+	return FMath::Max(1, Price(ItemValue(GetGameInstance(), Item, Id, Soul), true) * (100 - Haggle) / 100);
+}
+
+// ---- One offer for several kinds of goods (B-071) ----
+
+void UAshServicesSubsystem::PutIn(const FOffered& What, int32 Most)
+{
+	const int32 At = Offer.IndexOfByPredicate([&](const FOffered& O) { return O.bBuy == What.bBuy && O.Id == What.Id && O.State == What.State && O.From == What.From; });
+	Message.Reset();
+	if (At != INDEX_NONE) { Offer.RemoveAt(At); Refresh(); return; }
+	if (Most <= 1) { Offer.Add(What); Offer.Last().N = 1; Refresh(); return; }
+	AshCount::Ask(GetGameInstance(), FString::Printf(TEXT("%s how many?  %s"), What.bBuy ? TEXT("Ask for") : TEXT("Offer"), *ItemName(*Db(), What.Id)), Most, 1, {},
+		[this, What](int32 N) { Offer.Add(What); Offer.Last().N = N; Refresh(); });
+}
+
+int64 UAshServicesSubsystem::OfferTotal()
+{
+	int64 Sum = 0;
+	for (const FOffered& O : Offer)
+		if (const ash::esm::BaseObject* Item = Db()->findItem(O.Id)) Sum += O.bBuy ? -int64(BuyPrice(*Item, O.Id, O.State.soul)) * O.N : int64(SellPrice(*Item, O.Id, O.State.soul)) * O.N;
+	return Sum;
+}
+
+void UAshServicesSubsystem::StrikeDeal()
+{
+	UAshInventorySubsystem* I = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	const int64 Total = OfferTotal();
+	if (!I || !With.IsValid() || Offer.IsEmpty() || -Total > PlayerGold()) return;
+	if (!Accepts()) { ++Refused; Message = TEXT("\"No. Not for that.\""); Refresh(); return; }
+	int32 Given = 0, Got = 0;
+	for (const FOffered& O : Offer)
+	{
+		if (!O.bBuy)
+		{
+			const int32 N = I->PlayerInventory().removeExact(O.Id, O.N, O.State);
+			I->InventoryOf(With.Get()).add(O.Id, N, O.State);
+			Given += N;
+		}
+		else if (O.From.IsValid())
+		{
+			const int32 N = O.bRestocks ? O.N : I->InventoryOf(O.From.Get()).removeExact(O.Id, O.N, O.State);
+			I->PlayerInventory().add(O.Id, N, O.State);
+			Got += N;
+		}
+	}
+	const int32 Coins = int32(FMath::Min(Total, int64(MerchantGold())));  // below nothing: the player pays
+	if (Coins > 0) { I->PlayerInventory().add(ash::items::kGoldId, Coins); AshTone::Play(GetGameInstance(), TEXT("Item Gold Up")); }
+	else Pay(-Coins);
+	SetMerchantGold(MerchantGold() - Coins);
+	++Struck;
+	Offer.Reset();
+	const FString Money = Coins > 0 ? FString::Printf(TEXT("and got %d gold"), Coins) : Coins < 0 ? FString::Printf(TEXT("and paid %d gold"), -Coins) : FString(TEXT("and no gold changed hands"));
+	Message = FString::Printf(TEXT("A deal: you gave %d thing%s for %d, %s."), Given, Given == 1 ? TEXT("") : TEXT("s"), Got, *Money);
+	if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kMercantile, 0);
+	Refresh();
+}
+
 void UAshServicesSubsystem::ShowBarter()
 {
 	const ash::esm::BaseObject* B = MerchantBase();
@@ -465,6 +546,12 @@ void UAshServicesSubsystem::ShowBarter()
 		if (Row.Tip.FindChar(TEXT('\n'), Line)) Row.Tip.InsertAt(Line, TEXT("\n") + Words);
 	};
 
+	const auto Offered = [this](FAshRow& Row, bool bBuy, const UAshReferenceComponent* From, const ash::items::ItemStack& S)
+	{
+		for (const FOffered& O : Offer)
+			if (O.bBuy == bBuy && O.Id == S.id && O.State == S.state && O.From.Get() == From) { Row.Note = FString::Printf(TEXT("in the offer: %d"), O.N); Row.Tone = 1; }
+	};
+
 	TArray<FAshRow> Rows;
 	const TCHAR* Press = AshPad::Active() ? TEXT("A") : TEXT("click");
 	Rows.Add({Haggle ? FString::Printf(TEXT("Haggling for %d%% better (%s to change)"), Haggle, Press) : FString::Printf(TEXT("Paying the asking price (%s to haggle)"), Press), 0, true,
@@ -484,10 +571,11 @@ void UAshServicesSubsystem::ShowBarter()
 				if (!Worn.Contains(Place)) { Worn.Add(Place); --Held; }
 			}
 			if (Held <= 0) continue;
-			const int32 Cost = FMath::Max(1, Price(ItemValue(GetGameInstance(), *Item, S.id, S.state.soul), true) * (100 - Haggle) / 100);
-			Rows.Add({FString::Printf(TEXT("%s x%d  -  %d gold"), *ItemName(D, S.id), Held, Cost), 0, PlayerGold() >= Cost,
+			const int32 Cost = BuyPrice(*Item, S.id, S.state.soul);
+			Rows.Add({FString::Printf(TEXT("%s x%d  -  %d gold"), *ItemName(D, S.id), Held, Cost), 0, bTogether || PlayerGold() >= Cost,
 				[this, Id = S.id, State = S.state, bRestocks = S.restocks, From = TWeakObjectPtr<UAshReferenceComponent>(Store), Cost, Held]()
 				{
+					if (bTogether) { PutIn({true, From, Id, State, bRestocks}, Held); return; }
 					const int32 Most = FMath::Min(Held, PlayerGold() / Cost);
 					if (Most <= 1) { Buy(From, Id, State, bRestocks, Cost, 1); return; }
 					AshCount::Ask(GetGameInstance(), FString::Printf(TEXT("Buy how many?  %s"), *ItemName(*Db(), Id)), Most, 1,
@@ -495,6 +583,7 @@ void UAshServicesSubsystem::ShowBarter()
 						[this, From, Id, State, bRestocks, Cost](int32 N) { Buy(From, Id, State, bRestocks, Cost, N); });
 				}});
 			Describe(Rows.Last(), SvF(S.id));
+			Offered(Rows.Last(), true, Store, S);
 		}
 	const int32 TheirGold = MerchantGold();
 	const int32 SellAllAt = Rows.Num();
@@ -507,9 +596,10 @@ void UAshServicesSubsystem::ShowBarter()
 		const int32 Most = bUsed ? FMath::Min(S.count, Inv->PlayerInventory().count(S.id) - 1) : S.count;
 		const int32 Each = SellPrice(*Item, S.id, S.state.soul);
 		Rows.Add({FString::Printf(TEXT("%s x%d  -  %d gold%s"), *ItemName(D, S.id), S.count, FMath::Min(Each, TheirGold), bTheirs ? TEXT("  (stolen from them)") : TEXT("")), 1,
-			Most > 0 && (TheirGold > 0 || bTheirs),
+			Most > 0 && (bTogether ? !bTheirs : TheirGold > 0 || bTheirs),
 			[this, Id = S.id, State = S.state, Most, Each, bTheirs]()
 			{
+				if (bTogether) { PutIn({false, nullptr, Id, State, false}, Most); return; }
 				if (Most <= 1) { Sell(Id, State, 1); return; }
 				AshCount::Ask(GetGameInstance(), FString::Printf(TEXT("%s how many?  %s"), bTheirs ? TEXT("Give back") : TEXT("Sell"), *ItemName(*Db(), Id)), Most, 1,
 					[this, Each, bTheirs](int32 N)
@@ -522,10 +612,27 @@ void UAshServicesSubsystem::ShowBarter()
 			}});
 		Describe(Rows.Last(), SvF(S.id));
 		if (bUsed) { Rows.Last().Note = Inv->IsEquipped(SvF(S.id)) ? TEXT("equipped") : TEXT("lit"); Rows.Last().Tone = 0; }
+		Offered(Rows.Last(), false, nullptr, S);
 	}
-	Rows.Insert({TEXT("Sell everything they buy..."), 1, Saleable(true).Num() > 0, [this]() { AskSellAll(); }}, SellAllAt);
+	TArray<FAshRow> Top;
+	if (bTogether)
+	{
+		const int64 Total = OfferTotal();
+		const int64 Paid = FMath::Min(Total, int64(TheirGold));
+		const FString Money = Offer.IsEmpty() ? FString(TEXT("choose what to give and to take")) : Total < 0 ? FString::Printf(TEXT("you pay %lld gold"), -Total) : Paid < Total
+			? FString::Printf(TEXT("worth %lld, they have only %lld gold"), Total, Paid) : Total > 0 ? FString::Printf(TEXT("you get %lld gold"), Total) : FString(TEXT("nobody pays"));
+		Top.Add({FString::Printf(TEXT("Strike the deal: %s"), *Money), 1, !Offer.IsEmpty() && -Total <= PlayerGold(), [this]() { StrikeDeal(); }});
+		Top.Add({TEXT("No offer after all: one thing at a time"), 1, true, [this]() { bTogether = false; Offer.Reset(); Message.Reset(); Refresh(); }});
+	}
+	else
+	{
+		Top.Add({TEXT("Several things in one offer..."), 1, true, [this]() { bTogether = true; Message.Reset(); Refresh(); }});
+		Top.Add({TEXT("Sell everything they buy..."), 1, Saleable(true).Num() > 0, [this]() { AskSellAll(); }});
+	}
+	Rows.Insert(Top, SellAllAt);
 	Show(FString::Printf(TEXT("Barter with %s"), *SvF(B->name)),
-		FString::Printf(TEXT("Your gold: %d     Their gold: %d     Pick an item to buy or sell.     +/-: against what you use now"), PlayerGold(), TheirGold),
+		FString::Printf(TEXT("Your gold: %d     Their gold: %d     %s     +/-: against what you use now"), PlayerGold(), TheirGold,
+			bTogether ? TEXT("Pick what goes into the offer; again to take it out.") : TEXT("Pick an item to buy or sell.")),
 		{TEXT("For sale"), TEXT("Your goods")}, MoveTemp(Rows));
 }
 
@@ -533,9 +640,9 @@ void UAshServicesSubsystem::ShowBarter()
 
 ash::social::Persuader UAshServicesSubsystem::PlayerPersuader() const
 {
-	UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
-	if (!Ch) return {};
-	const ash::character::Character& Pc = Ch->Pc();
+	UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
+	if (!Cb) return {};
+	const ash::combat::Stats& Pc = Cb->PlayerStats();  // as magic has them
 	return {Pc.skills[kSpeechcraft], Pc.skills[kMercantile], Pc.attributes[ash::character::Personality], Pc.attributes[ash::character::Luck], Pc.level};
 }
 
@@ -556,7 +663,9 @@ void UAshServicesSubsystem::TryPersuade(ash::social::Persuasion How)
 	Pay(Out.gold);
 	const FString Key = With->Key();
 	const int32 Before = Dl->Disposition(With.Get());
-	Dl->DispositionChange.FindOrAdd(Key) += Out.disposition;
+	const ash::social::OpinionParts Won = ash::social::opinionParts(How, Out.disposition);
+	Dl->DispositionChange.FindOrAdd(Key) += Won.lasting;
+	Dl->Impress(With.Get(), float(Won.passing), false);
 	Dl->FightChange.FindOrAdd(Key) += Out.fight;
 	const TCHAR* Kind = How == Persuasion::Admire ? TEXT("Admire") : How == Persuasion::Intimidate ? TEXT("Intimidate") : How == Persuasion::Taunt ? TEXT("Taunt") : TEXT("Bribe");
 	Message = FString::Printf(TEXT("%s %s. Disposition %d -> %d."), Kind, Out.success ? TEXT("succeeded") : TEXT("failed"), Before, Dl->Disposition(With.Get()));
@@ -773,6 +882,7 @@ void UAshServicesSubsystem::ShowAlchemy()
 			bPicked || Ingredients.Num() < 4, [this, Id]()
 			{
 				if (!Ingredients.Remove(Id)) Ingredients.Add(Id);
+				PotionName.Reset();  // another potion
 				Message.Reset();
 				Refresh();
 			}});
@@ -780,6 +890,17 @@ void UAshServicesSubsystem::ShowAlchemy()
 	for (const ash::esm::MagicEffect& E : B.Result) Rows.Add({SvF(ash::magic::describe(E)), 1, false, nullptr});
 	if (B.Result.empty())
 		Rows.Add({Ingredients.Num() < 2 ? FString(TEXT("Pick two to four ingredients.")) : FString(TEXT("These share no effect.")), 1, false, nullptr});
+	if (!B.Result.empty())
+		Rows.Add({PotionName.IsEmpty() ? FString(TEXT("Give it a name")) : FString::Printf(TEXT("Name: %s"), *PotionName), 1, true, [this]()
+		{
+			AshWrite::FQuestion Q;
+			Q.Title = TEXT("What shall it be called?");
+			Q.Text = PotionName;
+			Q.Max = 31;
+			Q.Yes = TEXT("OK");
+			Q.Done = [this](const FString& Words) { PotionName = Words; Refresh(); };
+			AshWrite::Ask(GetGameInstance(), MoveTemp(Q));
+		}});
 	Rows.Add({TEXT("Make the potion"), 1, !B.Result.empty(), [this]() { Brew(); }});
 	Show(TEXT("Alchemy"), B.Who.mortar <= 0.f ? FString(TEXT("You need a mortar and pestle.")) : Message.IsEmpty() ? FString(TEXT("Ingredients that share an effect make a potion of it.")) : Message,
 		{TEXT("Your ingredients"), TEXT("The potion")}, MoveTemp(Rows));
@@ -794,9 +915,9 @@ void UAshServicesSubsystem::Brew()
 	if (B.Result.empty()) return;
 	for (const FString& Id : Ingredients)
 		if (!Inv->PlayerInventory().remove(SvS(Id), 1)) return;
-	const std::string Potion = ash::magic::potionId(B.Result);
+	const std::string Potion = ash::magic::potionId(B.Result, SvS(PotionName));
 	Inv->PlayerInventory().add(Potion, 1); AshTone::Play(GetGameInstance(), TEXT("potion success"));
-	Message = FString::Printf(TEXT("You make a %s."), *Inv->DisplayName(SvF(Potion)));
+	Message = FString::Printf(TEXT("You make %s%s."), PotionName.IsEmpty() ? TEXT("a ") : TEXT(""), *Inv->DisplayName(SvF(Potion)));
 	UE_LOG(LogAshServices, Display, TEXT("%s (%s)"), *Message, *SvF(Potion));
 	Ch->Practice(16, 0);
 	// What has run out leaves the pot.
@@ -817,7 +938,7 @@ void UAshServicesSubsystem::ShowRepair()
 	for (const ash::items::ItemStack& S : Inv->PlayerInventory().stacks())
 	{
 		const FString Id = SvF(S.id).ToLower();
-		const float Condition = AshWear::Condition(GetGameInstance(), Id);
+		const float Condition = AshWear::Mends(GetGameInstance(), Id) ? AshWear::Condition(GetGameInstance(), Id) : 1.f;
 		const ash::esm::BaseObject* Item = D.findItem(S.id);
 		if (!Item || Condition >= 1.f || Listed.Contains(Id)) continue;
 		Listed.Add(Id);
@@ -849,16 +970,35 @@ void UAshServicesSubsystem::ShowMend()
 	for (const ash::items::ItemStack& S : Inv->PlayerInventory().stacks())
 	{
 		const FString Id = SvF(S.id).ToLower();
-		const float Condition = AshWear::Condition(GetGameInstance(), Id);
+		const float Condition = AshWear::Mends(GetGameInstance(), Id) ? AshWear::Condition(GetGameInstance(), Id) : 1.f;
 		if (Condition >= 1.f || Listed.Contains(Id)) continue;
 		Listed.Add(Id);
 		Rows.Add({FString::Printf(TEXT("%s  %d%%"), *ItemName(*Db(), S.id), FMath::RoundToInt(Condition * 100.f)), 0, true,
 			[this, Id]() { AshWear::Repair(GetGameInstance(), Hammer, Id); Refresh(); }});
 	}
-	Show(TEXT("Repair"), Rows.IsEmpty() ? FString(TEXT("Nothing needs repair.")) : FString(TEXT("Choose what to work on.")), {TEXT("Damaged")}, MoveTemp(Rows));
+	int32 Left = 0, Most = 0;
+	AshWear::Uses(GetGameInstance(), Inv->Held(Hammer), Left, Most);
+	// (before the rows are handed over: in the call itself they were gone already)
+	const FString Status = Rows.IsEmpty() ? FString(TEXT("Nothing needs repair.")) : FString::Printf(TEXT("Choose what to work on. Your %s has %d of %d uses left."), *ItemName(*Db(), SvS(Hammer)), Left, Most);
+	Show(TEXT("Repair"), Status, {TEXT("Damaged")}, MoveTemp(Rows));
 }
 
 // ---- Rest and level-up ----
+
+bool UAshServicesSubsystem::OnFirmGround() const
+{
+	UWorld* W = GetGameInstance()->GetWorld();
+	const APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+	const AAshPlayerCharacter* P = PC ? Cast<AAshPlayerCharacter>(PC->GetPawn()) : nullptr;
+	if (!P) return true;
+	if (P->IsSwimming()) return false;
+	if (P->GetCharacterMovement()->IsMovingOnGround()) return true;
+	// Between two steps, or a hand's breadth above the floor: near enough.
+	FHitResult Floor;
+	const FCollisionQueryParams Q(NAME_None, false, P);
+	const FVector At = P->GetActorLocation();
+	return W->LineTraceSingleByChannel(Floor, At, At - FVector(0, 0, P->GetSimpleCollisionHalfHeight() + 60.f), ECC_Pawn, Q);
+}
 
 bool UAshServicesSubsystem::MaySleep() const
 {
@@ -889,6 +1029,14 @@ int32 UAshServicesSubsystem::HoursToRest() const
 void UAshServicesSubsystem::Sleep(int32 Hours)
 {
 	if (AshFade::HoldsInput()) { Close(); return; }  // hours are passing already
+	// Another's bed: trespass, if anybody sees (B-073). Then there is no sleep in it either.
+	if (bOthersBed)
+		if (UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>())
+		{
+			const int32 Before = Cb->Bounty;
+			Cb->CommitCrime(uint8(ash::combat::Crime::Trespass), nullptr);
+			if (Cb->Bounty > Before) { Close(); return; }
+		}
 	// What came of it, from the black to the light again.
 	struct FNight { bool bSlept = false, bWoken = false; };
 	const TSharedRef<FNight> Night = MakeShared<FNight>();
@@ -958,7 +1106,7 @@ bool UAshServicesSubsystem::WakeToCreature(int32& Hours)
 		const ash::esm::Region* Region = D->findRegion(Cell->header.region);
 		const ash::esm::BaseObject* Beast = Region && !Region->sleepCreature.empty() ? D->findBase(Region->sleepCreature) : nullptr;
 		// One night in four (I).
-		if (!Beast || (FMath::FRand() > 0.25f && !FParse::Param(FCommandLine::Get(), TEXT("AshAlwaysWake")))) return false;
+		if (!Beast || (!AshChance::Comes(25) && !FParse::Param(FCommandLine::Get(), TEXT("AshAlwaysWake")))) return false;
 		// The region names a list: roll it, so that the visitor is itself, with its own name and belongings (D113).
 		if (Beast->type == ash::esm::BaseType::LeveledCreature)
 		{
@@ -981,7 +1129,48 @@ bool UAshServicesSubsystem::WakeToCreature(int32& Hours)
 		if (UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>()) Cb->Provoke(Spawned);
 		return true;
 	}
-	return false;
+	return WakeToDweller(Hours);
+}
+
+// Under a roof there is no region to send anybody: whoever lives there and would attack comes by, one rest in four (I). Where they are
+// all dead one sleeps in peace.
+bool UAshServicesSubsystem::WakeToDweller(int32& Hours)
+{
+	UWorld* W = GetGameInstance()->GetWorld();
+	const APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+	const APawn* P = PC ? PC->GetPawn() : nullptr;
+	UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
+	const UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>();
+	if (!P || !Cb || !State || FAshCellBuilder::UrlCell(W).IsEmpty()) return false;
+	UAshCombatComponent* Who = nullptr;
+	const UAshReferenceComponent* Whose = nullptr;
+	float Near = 0.f;
+	for (UAshCombatComponent* C : UAshCombatComponent::All(W))
+	{
+		const UAshReferenceComponent* R = C->GetOwner() ? C->GetOwner()->FindComponentByClass<UAshReferenceComponent>() : nullptr;
+		if (!R || C->IsDead() || C->bSwims || C->IsFighting() || R->IsDisabled() || State->Companions.Contains(R->Key()) || !Cb->WouldAttackPlayer(C->GetStats(), 0.f)) continue;
+		const float Far = float(FVector::Dist(C->GetOwner()->GetActorLocation(), P->GetActorLocation()));
+		if (!Who || Far < Near) { Who = C; Whose = R; Near = Far; }
+	}
+	if (!Who || (!AshChance::Comes(25) && !FParse::Param(FCommandLine::Get(), TEXT("AshAlwaysWake")))) return false;
+	// They stand a few steps off, behind first, where there is room and a floor; else they come from where they are.
+	FCollisionQueryParams Q(NAME_None, false, P);
+	Q.AddIgnoredActor(Who->GetOwner());
+	const FVector Mid = P->GetActorLocation();
+	for (const float Turn : {180.f, 135.f, 225.f, 90.f, 270.f, 45.f, 315.f, 0.f})
+	{
+		const FVector At = Mid + FRotator(0.f, P->GetActorRotation().Yaw + Turn, 0.f).Vector() * 320.f;
+		FHitResult Hit;
+		if (W->SweepSingleByChannel(Hit, Mid, At, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(35.f), Q)
+			|| !W->LineTraceSingleByChannel(Hit, At, At - FVector(0, 0, 220.f), ECC_Visibility, Q)) continue;
+		Who->GetOwner()->SetActorLocation(Hit.ImpactPoint, false, nullptr, ETeleportType::TeleportPhysics);
+		break;
+	}
+	Hours = FMath::RandRange(1, Hours);
+	WokenBy = Whose->BaseId.ToString();
+	UE_LOG(LogAshServices, Display, TEXT("Woken after %d h by %s, who lives here"), Hours, *WokenBy);
+	Cb->Provoke(Who->GetOwner());
+	return true;
 }
 
 // A slider for the hours and three buttons (the player's choice): until healed, rest, cancel.
@@ -1001,6 +1190,7 @@ void UAshServicesSubsystem::ShowRest()
 		Box.Text += FAshCellBuilder::UrlCell(GetGameInstance()->GetWorld()).IsEmpty()
 			? TEXT("\nYou may not sleep in the open in a settlement: find a bed. You can wait, but that heals nothing.")
 			: TEXT("\nYou may not sleep in this building, unless in a bed that is free. You can wait, but that heals nothing.");
+	if (bOthersBed) Box.Text += TEXT("\nThis bed is not yours. If anybody sees you lie down in it, that is a crime.");
 	if (Ch->CanLevelUp())
 		Box.Text += bSleep ? FString::Printf(TEXT("\nSleeping will bring you to level %d."), Ch->Pc().level + 1)
 			: FString::Printf(TEXT("\nYou are ready for level %d: it comes with sleep, not with waiting."), Ch->Pc().level + 1);

@@ -1,5 +1,9 @@
 #include "AshWear.h"
 #include "AshTone.h"
+#include "AshChance.h"
+#include "AshCombat.h"
+#include "ash/combat/Combat.h"
+#include "ash/items/Craft.h"
 #include "AshCharacter.h"
 #include "AshInventory.h"
 #include "AshMessages.h"
@@ -37,11 +41,40 @@ void WearSay(UGameInstance* GI, const FString& Text)
 
 float AshWear::Condition(UGameInstance* GI, const FString& ItemId)
 {
+	if (int32 Left = 0, Most = 0; Uses(GI, ItemId, Left, Most)) return float(Left) / Most;
 	const UAshReferenceState* State = GI ? GI->GetSubsystem<UAshReferenceState>() : nullptr;
 	const float* Lost = State ? State->ItemWear.Find(ItemId.ToLower()) : nullptr;
 	if (!Lost) return 1.f;
 	const int32 Max = MaxCondition(WearItem(GI, ItemId));
 	return Max > 0 ? FMath::Clamp(1.f - *Lost / Max, 0.f, 1.f) : 1.f;
+}
+
+bool AshWear::Mends(UGameInstance* GI, const FString& ItemId) { return MaxCondition(WearItem(GI, ItemId)) > 0; }
+
+bool AshWear::Uses(UGameInstance* GI, const FString& ItemId, int32& Left, int32& Most)
+{
+	using ash::esm::BaseType;
+	const UAshReferenceState* State = GI ? GI->GetSubsystem<UAshReferenceState>() : nullptr;
+	const ash::esm::BaseObject* B = WearItem(GI, ItemId);
+	if (!State || !B || !B->item || B->item->uses <= 0 || (B->type != BaseType::Lockpick && B->type != BaseType::Probe && B->type != BaseType::RepairItem)) return false;
+	Most = B->item->uses;
+	Left = FMath::Clamp(Most - State->ToolWear.FindRef(ItemId.ToLower()), 0, Most);
+	return true;
+}
+
+FString AshWear::Spend(UGameInstance* GI, const FString& ItemId)
+{
+	UAshReferenceState* State = GI ? GI->GetSubsystem<UAshReferenceState>() : nullptr;
+	UAshInventorySubsystem* Inv = GI ? GI->GetSubsystem<UAshInventorySubsystem>() : nullptr;
+	int32 Left = 0, Most = 0;
+	if (!State || !Inv || !Uses(GI, ItemId, Left, Most)) return ItemId.ToLower();
+	const FString Id = Inv->Single(Inv->PlayerInventory(), Inv->Held(ItemId));
+	if (++State->ToolWear.FindOrAdd(Id) < Most) return Id;
+	const FString Name = Inv->DisplayName(Id);
+	State->ToolWear.Remove(Id);
+	Inv->PlayerInventory().remove(TCHAR_TO_UTF8(*Id), 1);
+	WearSay(GI, FString::Printf(TEXT("Your %s has broken."), *Name));
+	return FString();
 }
 
 float AshWear::Factor(UGameInstance* GI, const FString& ItemId) { return 0.5f + 0.5f * Condition(GI, ItemId); }
@@ -76,7 +109,7 @@ FString AshWear::DamageTheirs(UGameInstance* GI, const UAshReferenceComponent* W
 	return Id;
 }
 
-bool AshWear::Repair(UGameInstance* GI, const FString& HammerId, const FString& Target)
+bool AshWear::Repair(UGameInstance* GI, FString& HammerId, const FString& Target)
 {
 	UAshReferenceState* State = GI ? GI->GetSubsystem<UAshReferenceState>() : nullptr;
 	UAshInventorySubsystem* Inv = GI ? GI->GetSubsystem<UAshInventorySubsystem>() : nullptr;
@@ -88,24 +121,32 @@ bool AshWear::Repair(UGameInstance* GI, const FString& HammerId, const FString& 
 	for (const ash::items::ItemStack& S : Inv->PlayerInventory().stacks())
 	{
 		const FString Id = UTF8_TO_TCHAR(S.id.c_str());
-		if (const float C = Condition(GI, Id); C < WorstCondition && (Target.IsEmpty() || Id.Equals(Target, ESearchCase::IgnoreCase))) { Worst = Id; WorstCondition = C; }
+		if (const float C = Mends(GI, Id) ? Condition(GI, Id) : 1.f; C < WorstCondition && (Target.IsEmpty() || Id.Equals(Target, ESearchCase::IgnoreCase))) { Worst = Id; WorstCondition = C; }
 	}
 	if (Worst.IsEmpty()) { WearSay(GI, TEXT("Nothing needs repair.")); return false; }
-	float& Lost = State->ItemWear.FindOrAdd(Worst.ToLower());
-	Lost = FMath::Max(0.f, Lost - Hammer->item->quality * (10.f + Ch->Pc().skills[kArmorer]));
-	const FString Name = Inv->DisplayName(Worst);
-	if (Lost <= 0.f) State->ItemWear.Remove(Worst.ToLower());
-	WearSay(GI, FString::Printf(TEXT("You repair the %s: %d%%."), *Name, FMath::RoundToInt(100.f * Condition(GI, Worst))));
-	AshTone::PlayAlways(GI, TEXT("Repair"));
-	Ch->Practice(kArmorer, 0);
-	// One use of the hammer; the last breaks it.
-	int32& Used = State->ToolWear.FindOrAdd(HammerId.ToLower());
-	if (Hammer->item->uses > 0 && ++Used >= Hammer->item->uses)
+	UAshCombatSubsystem* Cb = GI->GetSubsystem<UAshCombatSubsystem>();
+	const FString Name = Inv->DisplayName(Worst), Kind = HammerId;
+	const int32 Skill = Cb ? Cb->PlayerStats().skills[kArmorer] : Ch->Pc().skills[kArmorer];
+	const int32 Chance = Cb ? ash::items::mendChance(Skill, Cb->PlayerStats().attributes[ash::character::Strength], Cb->PlayerStats().attributes[ash::character::Luck],
+		Cb->PlayerStats().maxFatigue > 0.f ? Cb->PlayerStats().fatigue / Cb->PlayerStats().maxFatigue : 1.f) : 50;
+	if (AshChance::Comes(Chance))
 	{
-		Used = 0;
-		Inv->PlayerInventory().remove(TCHAR_TO_UTF8(*HammerId.ToLower()), 1);
-		WearSay(GI, TEXT("Your repair tool has broken."));
+		float& Lost = State->ItemWear.FindOrAdd(Worst.ToLower());
+		Lost = FMath::Max(0.f, Lost - Hammer->item->quality * (10.f + Skill));
+		if (Lost <= 0.f) State->ItemWear.Remove(Worst.ToLower());
+		WearSay(GI, FString::Printf(TEXT("You repair the %s: %d%%."), *Name, FMath::RoundToInt(100.f * Condition(GI, Worst))));
+		AshTone::PlayAlways(GI, TEXT("Repair"));
+		Ch->Practice(kArmorer, 0);
+		if (UAshScriptSubsystem* Sc = GI->GetSubsystem<UAshScriptSubsystem>()) Sc->TellCarried(Worst, "onpcrepair");
 	}
+	else
+	{
+		WearSay(GI, FString::Printf(TEXT("You fail to repair the %s."), *Name));
+		AshTone::PlayAlways(GI, TEXT("repair fail"));
+	}
+	// One use of the hammer either way. When it breaks the next of its kind is taken up, if there is one.
+	const FString Now = Spend(GI, HammerId);
+	HammerId = Now.IsEmpty() ? FString(UTF8_TO_TCHAR(std::string(ash::items::kindOf(TCHAR_TO_UTF8(*Kind))).c_str())) : Now;
 	return true;
 }
 

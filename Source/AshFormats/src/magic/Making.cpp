@@ -1,4 +1,5 @@
 #include "ash/magic/Making.h"
+#include "ash/magic/Alchemy.h"
 #include "ash/magic/Magic.h"
 
 #include <algorithm>
@@ -67,10 +68,13 @@ bool readEffects(const char* p, std::vector<esm::MagicEffect>& out) {
 
 }  // namespace
 
+std::string nameSuffix(std::string_view name) { return writeName(name); }
+
 std::string spellId(const std::vector<esm::MagicEffect>& effects, std::string_view name) { return std::string(kSpellPrefix) + writeEffects(effects) + writeName(name); }
 
 std::string makersName(std::string_view id) {
-    if (id.substr(0, kSpellPrefix.size()) != kSpellPrefix && id.substr(0, kEnchantedPrefix.size()) != kEnchantedPrefix) return {};
+    if (id.substr(0, kSpellPrefix.size()) != kSpellPrefix && id.substr(0, kEnchantedPrefix.size()) != kEnchantedPrefix &&
+        id.substr(0, kPotionPrefix.size()) != kPotionPrefix) return {};
     const size_t at = id.find('~'), end = std::min(id.find('|'), id.size());
     std::string out;
     if (at == std::string_view::npos || at > end) return out;

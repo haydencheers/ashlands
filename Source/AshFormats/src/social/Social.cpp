@@ -194,6 +194,14 @@ PersuasionResult persuade(Persuasion how, const Persuader& player, const Persuad
     return r;
 }
 
+OpinionParts opinionParts(Persuasion how, int32_t change) {
+    if (change <= 0) return {change, 0};
+    if (how == Persuasion::Intimidate) return {0, change};
+    return {change / 2, change - change / 2};
+}
+
+float opinionLeft(float amount, float hours) { return amount * std::clamp(1.f - hours / kOpinionHours, 0.f, 1.f); }
+
 bool canLevelUp(const esm::WorldDatabase& db, const character::Character& pc) {
     return pc.levelProgress >= db.gameInt("iLevelUpTotal", 10) * kLevelProgressUnit;
 }

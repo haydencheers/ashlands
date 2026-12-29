@@ -236,6 +236,11 @@ FAshItemFacts AshBag::Facts(UGameInstance* GI, const FString& Id)
 		F.Condition = AshWear::Condition(GI, Id);
 		F.ConditionText = FString::Printf(TEXT("%d of %d"), FMath::RoundToInt(F.Condition * B->item->health), B->item->health);
 	}
+	if (int32 Left = 0, Most = 0; AshWear::Uses(GI, Id, Left, Most))
+	{
+		F.Condition = float(Left) / Most;
+		F.ConditionText = FString::Printf(TEXT("%d of %d uses"), Left, Most);
+	}
 	return F;
 }
 

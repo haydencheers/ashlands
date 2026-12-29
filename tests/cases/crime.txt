@@ -195,6 +195,7 @@ run PlaceAtPC "imperial guard" 1 400 0
 wait speaker == imperial guard within 30
 expect must-choose == 1
 choose 3
+do Ash.Goodbye
 wait fighting imperial guard == 1 within 10
 do Ash.Slay imperial guard
 wait dead imperial guard == 1 within 5
@@ -206,5 +207,6 @@ pause 1
 do Ash.Hurt tolvise othralen 999
 wait dead tolvise othralen == 1 within 5
 expect bounty >= 1000
-# whichever guard is nearest
+expect menu == 0
 wait must-choose == 1 within 40
+expect speaker == ordinator wander

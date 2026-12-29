@@ -702,3 +702,4 @@ The first entries were written the same morning, some hours after the work, from
 - **What:** refusing arrest once kept every guard away until the bounty was paid; now only while guards fight the player, and 15 seconds more. **Decided by:** the owner reported the murder nobody minded; the cause is my reading of it.
 - **Checked:** the whole set before it, with the weather and the walk-ins: 668 passed, none failed. The cases on crime after it.
 - **Found:** the data gives hours to five of 3,310 people and creatures; daily hours are struck off the plan.
+- **Corrected:** the first form of the new case proved nothing, as the first guard was still talking; it passes now with the change and fails without it.

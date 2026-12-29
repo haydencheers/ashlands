@@ -12,6 +12,7 @@
 #include "ash/esm/WorldDatabase.h"
 #include "ash/image/Image.h"
 #include "ash/nif/NifScene.h"
+#include "ash/nif/NifSkeleton.h"
 #include "ash/pack/Glb.h"
 #include "ash/pack/Json.h"
 #include "ash/vfs/FileSystem.h"
@@ -136,7 +137,25 @@ int main(int argc, char** argv) {
             info += "  \"bends\": true,\n  \"shapes\": [" + slots + "],\n  \"bones\": [";
             bool one = true;
             for (const std::string& b : bones) { info += (one ? "" : ", ") + pack::jsonString(b); one = false; }
-            info += "],\n";
+            info += "],\n  \"parents\": {";
+            // Each bone's parent up to the root, those in between included, from the skeletons people have (the last one is the beast races').
+            nif::SkinnedModel tree;
+            std::map<std::string, std::string> parents;
+            for (const char* s : {"meshes/base_anim.nif", "meshes/base_animkna.nif"}) {
+                nif::NifFile sk;
+                if (!hasNif(files, s, sk)) continue;
+                nif::SkinnedModelBuilder b;
+                b.setSkeleton(sk, s);
+                tree = b.build();
+                for (const std::string& name : bones)
+                    for (int at = tree.findBone(name); at >= 0; at = tree.bones[size_t(at)].parent) {
+                        const int up = tree.bones[size_t(at)].parent;
+                        parents.emplace(tree.bones[size_t(at)].name, up < 0 ? "" : tree.bones[size_t(up)].name);
+                    }
+            }
+            one = true;
+            for (const auto& [name, up] : parents) { info += (one ? "" : ", ") + pack::jsonString(name) + ": " + (up.empty() ? "null" : pack::jsonString(up)); one = false; }
+            info += "},\n";
         }
         info += "  \"axes\": \"glTF: y is up; the origin is the original's\",\n  \"textures\": [";
         bool first = true;

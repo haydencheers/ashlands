@@ -211,7 +211,7 @@ Then a pack may replace single clips:
   their original parts stay the same in each. At most 65,535 vertices for each material.
 - Materials as everywhere: `opaque`, `masked` and `foliage` (both sides, cut at 0.5; for hair). There is no kind for skin yet.
 - **Parts that bend** (trunk, hands, robes, many shirts and skirts, some cuirasses). The `.glb` has a glTF skin with the original's bone names (`Bip01 Spine1`), at most four bones for a vertex, weights that sum to 1.
-  `refexport` writes an original with its bones, weights and the names of its shapes, to measure by. How the bones are turned in your file does not matter: the game takes that from the original, by name. Stand in the
+  `refexport` writes an original with its bones, weights and the names of its shapes, to measure by; `parents` in its `.json` names the bone each one hangs from. How the bones are turned in your file does not matter: the game takes that from the original, by name. Stand in the
   original's rest pose and space.
 - **One object for each slot, named as the original's shape.** A file can hold several: `b_n_wood elf_m_skins.nif` has both hands and the chest. An object named `Tri Left Hand` stands for `Tri Left Hand 0` to `2` (the
   original splits them by texture; you need not). A slot you leave out stays the original's. **Such files hold both sides, so nothing is mirrored: make both.**

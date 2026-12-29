@@ -378,6 +378,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAshSitCmd(TEXT("Ash.Sit"), TEXT("Ash
 		static TWeakObjectPtr<AActor> Lamps;
 		if (Lamps.IsValid()) Lamps->Destroy();
 		ACharacter* Me = Cast<ACharacter>(UGameplayStatics::GetPlayerPawn(W, 0));
+		if (Me) Me->SetActorEnableCollision(Args.IsEmpty());  // no wall pushes the eye aside while looking
 		if (Me && Args.IsEmpty()) Me->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
 		UAshReferenceSubsystem* Refs = UAshReferenceSubsystem::Get(W);
 		const TArray<UAshReferenceComponent*> Found = Args.Num() && Refs ? Refs->Find(FName(*Args[0])) : TArray<UAshReferenceComponent*>();

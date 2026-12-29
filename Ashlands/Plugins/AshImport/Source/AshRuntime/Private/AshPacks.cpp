@@ -226,6 +226,9 @@ void UAshAssetSubsystem::ReadPacks(const TArray<FString>& Folders)
 		UE_LOG(LogAshPacks, Display, TEXT("Art pack %s %s: %d textures, %d meshes (%s)"), *PacksFromUtf8(P.id), *PacksFromUtf8(P.version), int32(P.textures.size()),
 			int32(P.meshes.size()), *PacksFromUtf8(P.folder));
 	if (Packs->packs().empty()) return;
+	// A pack's pictures come small at first and are exchanged one after another while the game runs. Twice the graphics card hung in ray tracing during
+	// that (D102): the engine keeps its table of what a ray may read from frame to frame. Made anew each frame it costs some 0.8 ms.
+	if (IConsoleVariable* Table = IConsoleManager::Get().FindConsoleVariable(TEXT("r.RayTracing.PersistentSBT"))) Table->Set(0, ECVF_SetByGameSetting);
 	auto Load = [](const TCHAR* Name) { return LoadObject<UMaterial>(nullptr, *FString::Printf(TEXT("/Game/Ashlands/Materials/%s.%s"), Name, Name)); };
 	MasterPackOpaque = Load(TEXT("M_AshPackOpaque"));
 	MasterPackMasked = Load(TEXT("M_AshPackMasked"));

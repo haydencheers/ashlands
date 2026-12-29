@@ -79,6 +79,8 @@ void UAshCharacterSubsystem::Rebuild()
 			Character->attributeIncreases[I] = AttributeIncreases[I];
 		}
 		Character->level += LevelsGained;
+		if (LevelHealth < 0.f) LevelHealth = float(LevelsGained) * D->gameFloat("fLevelUpHealthEndMult", 0.1f) * float(Character->attributes[ash::character::Endurance]);
+		Character->levelHealth = LevelHealth;
 		if (bGained || LevelsGained) ash::character::recompute(*D, *Character);
 	}
 	else
@@ -468,6 +470,8 @@ void UAshCharacterSubsystem::LevelUp(const TArray<int32>& Chosen)
 	LevelProgress = FMath::Max(0, LevelProgress - D->gameInt("iLevelUpTotal", 10) * ash::social::kLevelProgressUnit);
 	++LevelsGained;
 	Rebuild();
+	LevelHealth += D->gameFloat("fLevelUpHealthEndMult", 0.1f) * float(Character->attributes[ash::character::Endurance]);  // with what was just added
+	Rebuild();
 }
 
 void UAshCharacterSubsystem::OpenLevelUp(TArray<int32> Chosen)
@@ -551,17 +555,24 @@ static FAutoConsoleCommandWithWorld GAshSheetCmd(TEXT("Ash.Sheet"), TEXT("Ash.Sh
 		if (UAshCharacterSubsystem* C = UAshCharacterSubsystem::Get(W)) C->ToggleSheet();
 	}));
 
-void UAshCharacterSubsystem::Rust(int32 Days)
+TArray<FString> UAshCharacterSubsystem::Rust(int32 Days)
 {
 	Pc();  // built if it was not
-	if (!Character) return;
+	TArray<FString> Told;
+	if (!Character) return Told;
+	const TArray<int32> Before = SkillGains;  // what is kept; the sheet is made from it
 	constexpr int32 kSecurity = 18, kSneak = 19;
 	for (int32 Day = 0; Day < Days; ++Day)
 	{
 		const int32 I = FMath::RandHelper(ash::character::kSkillCount);
-		if (I == kSecurity || I == kSneak) ++Character->skills[I];
-		else Character->skills[I] = FMath::Max(0, int32(Character->skills[I]) - 1);
+		if (I == kSecurity || I == kSneak) ++SkillGains[I];
+		else if (Character->skills[I] + SkillGains[I] - Before[I] > 0) --SkillGains[I];
 	}
+	Rebuild();
+	for (int32 I = 0; I < ash::character::kSkillCount; ++I)
+		if (SkillGains[I] != Before[I])
+			Told.Add(FString::Printf(TEXT("%s %s to %d."), UTF8_TO_TCHAR(ash::character::skillName(I)), SkillGains[I] > Before[I] ? TEXT("rose") : TEXT("fell"), int32(Character->skills[I])));
+	return Told;
 }
 
 // ---- A class of one's own ----

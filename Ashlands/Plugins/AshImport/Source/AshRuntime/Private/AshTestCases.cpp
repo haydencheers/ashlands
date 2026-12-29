@@ -539,6 +539,7 @@ private:
 		}
 		if (Head == TEXT("skill-progress")) { const int32 I = Index(Rest, true); return I < 0 ? No(TEXT("no ") + Text) : N(Ch->Pc().skillProgress[I]); }
 		if (Head == TEXT("level")) return N(Ch->Pc().level);
+		if (Head == TEXT("skills")) { int32 All = 0; for (const int32 S : Ch->Pc().skills) All += S; return N(All); }  // all of them together
 		if (Head == TEXT("can-level")) return N(Ch->CanLevelUp() ? 1 : 0);
 		if (Head == TEXT("name")) return Yes(F8(Ch->Pc().name));
 		if (Head == TEXT("race")) return Yes(Ch->RaceName());

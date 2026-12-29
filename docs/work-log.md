@@ -423,3 +423,11 @@ The first entries were written the same morning, some hours after the work, from
   games hardly have the first and never the second; it goes with mods.
 - **Sources:** the data: the eight evidence chests, and that the lines of an arrest are for the class of guards alone.
 - **Checked:** three new cases and the whole suite. Not checked: a long fight or flight across cells in play; how the original warns, if it does.
+
+### Health by level, jail, and whose poison it is
+- **What:** what a level gave to health stays as it was given, with the Endurance of that day (B-093). Jail names the skills that rose and fell, and the change is for good: it had been written into the sheet only, which is
+  made anew at the next skill gained or load (D131). Someone who dies of magic that another cast is no longer the player's kill, also when the caster is gone and after a load (B-094, in part). Save version 25; in older
+  saves the levels' health is worked out once from present Endurance, as before.
+- **Decided by:** the plan (A-5). Mine: Endurance counts with what the level itself adds; the first part of health still follows present Strength and Endurance.
+- **Sources:** the audit of 29 December.
+- **Left:** B-008 (a journal entry with a lower number) waits for a look at the original; the pose of a body after a load.

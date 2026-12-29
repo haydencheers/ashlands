@@ -157,6 +157,7 @@ double StatFunction(UAshScriptSubsystem& S, AActor* A, const FString& Verb, cons
 		{
 			if (Verb == TEXT("Get")) return Ch->Pc().level;
 			Ch->LevelsGained = FMath::Max(0, int32(Arg) - 1 + (Verb == TEXT("Set") ? 0 : Ch->Pc().level));
+			Ch->LevelHealth = -1.f;
 			Ch->Rebuild();
 			return 0;
 		}
@@ -879,7 +880,7 @@ public:
 				for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
 					if (It->GetWorld() == S.GetGameInstance()->GetWorld() && !It->IsAdded() && It->BaseId.ToString().Equals(Target, ESearchCase::IgnoreCase))
 					{
-						Mg->ScriptCast(It->GetOwner(), What);
+						Mg->ScriptCast(It->GetOwner(), What, R ? R->GetOwner() : nullptr);
 						break;
 					}
 			return 0;

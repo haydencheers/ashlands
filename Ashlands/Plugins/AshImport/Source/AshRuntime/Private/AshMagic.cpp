@@ -395,7 +395,7 @@ void UAshMagicSubsystem::Apply(const FString& Key, FState& State, float DeltaTim
 			const float Damage = State.PendingDamage;
 			State.PendingDamage = 0.f;
 			State.PendingFor = 0.f;
-			Cb->DeliverSpellDamage(State.HurtBy.IsValid() ? State.HurtBy.Get() : PC ? PC->GetPawn() : nullptr, Actor->GetOwner(), Damage);
+			Cb->DeliverSpellDamage(State.HurtBy.IsValid() ? State.HurtBy.Get() : PC && !State.bTheirs ? PC->GetPawn() : nullptr, Actor->GetOwner(), Damage);
 		}
 		// Paralysis stops them where they stand.
 		Actor->GetOwner()->CustomTimeDilation = State.Effects.has(fx::Paralyze) ? 0.f : 1.f;
@@ -590,6 +590,7 @@ void UAshMagicSubsystem::Affect(AActor* Target, const std::vector<ash::esm::Magi
 	for (const ash::esm::MagicEffect& E : Effects) bAtThem |= E.range == Range && ash::magic::harmful(E.effect);
 	if (bAtThem && Turned(Effects, Range, Source, R, nullptr)) { if (!By) Cb->HostileSpell(Target); return; }
 	StateOf(R).HurtBy = By;
+	StateOf(R).bTheirs = By != nullptr;
 	for (const ash::esm::MagicEffect& E : Effects)
 	{
 		if (E.range != Range) continue;
@@ -1027,7 +1028,7 @@ void UAshMagicSubsystem::UpdateFoeSummons(float DeltaTime)
 
 // ---- Scripts ----
 
-void UAshMagicSubsystem::ScriptCast(AActor* Target, const FString& SpellId)
+void UAshMagicSubsystem::ScriptCast(AActor* Target, const FString& SpellId, AActor* By)
 {
 	const ash::esm::WorldDatabase* D = Db();
 	const ash::esm::SpellData* Sp = D ? D->findSpell(MgS(SpellId)) : nullptr;
@@ -1035,7 +1036,7 @@ void UAshMagicSubsystem::ScriptCast(AActor* Target, const FString& SpellId)
 	std::vector<ash::esm::MagicEffect> Effects = Sp->effects;
 	for (ash::esm::MagicEffect& E : Effects) E.range = ash::magic::kRangeSelf;  // it lands where the script says
 	if (!Target) AffectSelf(Effects, SpellId.ToLower());
-	else Affect(Target, Effects, ash::magic::kRangeSelf, SpellId.ToLower());
+	else Affect(Target, Effects, ash::magic::kRangeSelf, SpellId.ToLower(), By);
 }
 
 bool UAshMagicSubsystem::Affected(const UAshReferenceComponent* Ref, const FString& SpellId) const

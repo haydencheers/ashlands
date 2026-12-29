@@ -1045,7 +1045,8 @@ void UAshCombatSubsystem::GoToJail()
 	const int32 Days = D ? ash::combat::jailDays(*D, Bounty) : 1;
 	UE_LOG(LogAshFight, Display, TEXT("Jail: %d days for a bounty of %d"), Days, Bounty);
 	if (UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>()) Clock->AdvanceHours(float(Days) * 24.f);
-	if (UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this)) Ch->Rust(Days);
+	TArray<FString> Told = {FString::Printf(TEXT("You have served %d day%s in jail."), Days, Days == 1 ? TEXT("") : TEXT("s"))};
+	if (UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this)) Told.Append(Ch->Rust(Days));
 	Bounty = 0;
 	Arresting.Reset();
 	for (UAshCombatComponent* C : UAshCombatComponent::All(GetGameInstance()->GetWorld()))
@@ -1061,7 +1062,7 @@ void UAshCombatSubsystem::GoToJail()
 		return false;
 	}));
 	if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>())
-		M->Show(FString::Printf(TEXT("You have served %d day%s in jail."), Days, Days == 1 ? TEXT("") : TEXT("s")));
+		M->Show(FString::Join(Told, TEXT("\n")));
 }
 
 void UAshCombatSubsystem::ReleaseArrest()

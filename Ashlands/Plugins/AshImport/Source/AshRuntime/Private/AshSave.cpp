@@ -60,7 +60,7 @@ static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinu
 namespace
 {
 constexpr uint32 kSaveMagic = 0x56534841;  // "AHSV"
-constexpr int32 kSaveVersion = 24;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water; 19 list edits and flags; 20 open doors, the light in hand; 21 whose game it is; 22 the strength of standing effects; 23 magic on others, deaths not yet noticed, hunters, weather to come; 24 where the living went. 2 and on are read
+constexpr int32 kSaveVersion = 25;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water; 19 list edits and flags; 20 open doors, the light in hand; 21 whose game it is; 22 the strength of standing effects; 23 magic on others, deaths not yet noticed, hunters, weather to come; 24 where the living went; 25 health by level, whose magic it is. 2 and on are read
 constexpr int32 kSaveAutosaveSlots = 3;
 constexpr float kSaveDoorGapSeconds = 60.f;  // no door autosave sooner than this after the last one
 
@@ -199,6 +199,8 @@ struct FAshSaveData
 	FString Who;               // version 21: whose game it is
 	TMap<FString, FAshSavedUnder> Others;     // version 23, by reference key
 	TSet<FString> JustDied, Murders, Hunters;
+	TSet<FString> TheirMagic;  // version 25: who is under magic that is not the player's
+	float LevelHealth = -1.f;
 	TMap<FString, int32> WeatherToCome;
 	int64 Written = 0;         // version 21: when (UTC ticks); a file's own time has whole seconds
 	bool bStartupDue = false;  // from before version 20: the game's Startup script has never run
@@ -217,7 +219,7 @@ struct FAshSaveData
 	{
 		const auto All = [GI](auto&... Of) { (AshLively::DropStale(GI, Of), ...); };
 		All(Rolls, Dead, DiedAt, Health, Disabled, Posed, PosedAngles, Holders, Locals, Carried, Locks, OpenDoors, StatChanges, Orders, Companions, Moved, Deleted,
-			Scale, SpellsAdded, SpellsRemoved, TalkedTo, Disposition, FightChange, MerchantGold, MerchantGoldAt, Werewolves, Others, JustDied, Murders, Hunters, Strayed);
+			Scale, SpellsAdded, SpellsRemoved, TalkedTo, Disposition, FightChange, MerchantGold, MerchantGoldAt, Werewolves, Others, JustDied, Murders, Hunters, Strayed, TheirMagic);
 	}
 
 	// The master files (name and size) the game was saved with.
@@ -270,6 +272,7 @@ struct FAshSaveData
 		if (Version >= 22) A << Standing;
 		if (Version >= 23) A << Others << JustDied << Murders << Hunters << WeatherToCome;
 		if (Version >= 24) A << Strayed;
+		if (Version >= 25) A << LevelHealth << TheirMagic;
 		if (Version >= 21) A << Who << Written << Explored;
 		// Before that no save said whose it was: by who they are. The same person started twice counts as one.
 		else if (A.IsLoading()) Who = TEXT("old ") + FMD5::HashAnsiString(*FString::Printf(TEXT("%s|%s|%d"), *Name, *Race, bFemale ? 1 : 0).ToLower());  // not class or sign: an autosave can come before they are chosen
@@ -478,6 +481,7 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 				U.DamagedAttributes.Append(State.Effects.damagedAttribute, ash::character::AttributeCount);
 				U.DamagedSkills.Append(State.Effects.damagedSkill, ash::character::kSkillCount);
 			}
+			if (State.bTheirs && U.Passing.Num()) D.TheirMagic.Add(Key);
 			if (bHurt || U.Passing.Num() || U.Given.Num()) D.Others.Add(Key, MoveTemp(U));
 		}
 		D.PowerUsedAt = Mg->PowerUsedAt;
@@ -492,6 +496,7 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 	D.MerchantGoldAt = Sv.GoldAt;
 	const UAshCharacterSubsystem& Sheet = *GI->GetSubsystem<UAshCharacterSubsystem>();
 	D.LevelsGained = Sheet.LevelsGained;
+	D.LevelHealth = Sheet.LevelHealth;
 	D.AttributeIncreases = Sheet.AttributeIncreases;
 
 	const UAshReferenceState& R = *GI->GetSubsystem<UAshReferenceState>();
@@ -782,6 +787,7 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 			for (int32 I = 0; I < FMath::Min(U.DamagedAttributes.Num(), int32(ash::character::AttributeCount)); ++I) State.Effects.damagedAttribute[I] = U.DamagedAttributes[I];
 			for (int32 I = 0; I < FMath::Min(U.DamagedSkills.Num(), int32(ash::character::kSkillCount)); ++I) State.Effects.damagedSkill[I] = U.DamagedSkills[I];
 			State.bBack = true;
+			State.bTheirs = D.TheirMagic.Contains(Key);
 		}
 		Mg->PowerUsedAt = D.PowerUsedAt;
 		Mg->Selected = D.Selected;
@@ -813,6 +819,7 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	Ch.SkillProgress = D.SkillProgress;
 	Ch.LevelProgress = D.LevelProgress;
 	Ch.LevelsGained = D.LevelsGained;
+	Ch.LevelHealth = D.LevelHealth;
 	Ch.AttributeIncreases = D.AttributeIncreases;
 	if (D.Controls.Num() == 10)
 	{

@@ -24,7 +24,7 @@ public:
 	// The character; built on first use with the defaults until the menus change it.
 	const ash::character::Character& Pc();
 	// Time in jail: a random skill slips each day (Sneak and Security are practised there instead).
-	void Rust(int32 Days);
+	TArray<FString> Rust(int32 Days);  // says what rose and fell
 
 	// The menus. Opening one while another is open replaces it. The Review menu's buttons reopen a menu and come back.
 	void OpenMenu(EAshChargenMenu Menu);
@@ -85,6 +85,7 @@ public:
 	int32 LevelGain(int32 Attribute);
 	TArray<int32> AttributeIncreases;        // per attribute: skill points gained since the last level
 	int32 LevelsGained = 0;
+	float LevelHealth = -1.f;  // what those levels gave to health, each with the Endurance of its day; below 0: to be worked out
 private:
 	void Done(const FString& Value, bool bFemale);
 	TArray<FString> DetailsFor(EAshChargenMenu Menu, const FString& Key) const;

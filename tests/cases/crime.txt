@@ -125,3 +125,39 @@ do Ash.Face flaenia amiulusus 110
 pause 0.3
 until bounty > $once do face flaenia amiulusus then Ash.Attack 0.3 every 1.2 within 20
 expect expelled fighters guild == 1
+
+# Skills rust in jail (Security and Sneak grow), and stay so: they used to come back with the next save or skill gained.
+case: jail-costs-skills-for-good
+tags: quick
+cell: Vivec, Arena Pit
+do Ash.Bounty 1500
+let before = skills
+run PlaceAtPC "imperial guard" 1 400 0
+wait speaker == imperial guard within 30
+choose 2
+wait bounty == 0 within 10
+pause 2
+let after = skills
+expect skills < $before
+expect told fell to == 1
+do Ash.Save jail
+do Ash.Load jail
+pause 1
+expect skills == $after
+
+# Poison by somebody else that kills is not the player's murder, even when the poisoner is gone and after a load.
+case: anothers-poison-is-not-ours
+tags: quick
+cell: Vivec, Arena Pit
+run PlaceAtPC "fargoth" 1 200 0
+run PlaceAtPC "guar" 1 300 1
+wait here fargoth == 1 within 5
+wait here guar == 1 within 5
+run @fargoth: SetHealth 30
+run @guar: Cast "poisonbloom" "fargoth"
+wait effect 27 on fargoth > 0 within 3
+do Ash.Slay guar
+do Ash.Save poison
+do Ash.Load poison
+wait dead fargoth == 1 within 60
+expect bounty == 0

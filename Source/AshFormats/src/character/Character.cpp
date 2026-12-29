@@ -59,7 +59,8 @@ float magickaMultiplier(const esm::WorldDatabase& db, const Character& c) {
 void recompute(const esm::WorldDatabase& db, Character& c) {
     const int32_t* a = c.attributes;
     c.health = (a[Strength] + a[Endurance]) / 2;
-    if (c.level > 1) c.health += int32_t(float(c.level - 1) * db.gameFloat("fLevelUpHealthEndMult", 0.1f) * float(a[Endurance]));
+    if (c.levelHealth >= 0) c.health += int32_t(c.levelHealth);
+    else if (c.level > 1) c.health += int32_t(float(c.level - 1) * db.gameFloat("fLevelUpHealthEndMult", 0.1f) * float(a[Endurance]));
     c.fatigue = a[Strength] + a[Willpower] + a[Agility] + a[Endurance];
     c.magicka = int32_t(float(a[Intelligence]) * magickaMultiplier(db, c));
 }

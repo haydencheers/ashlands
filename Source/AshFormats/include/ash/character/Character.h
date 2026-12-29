@@ -36,6 +36,7 @@ struct Character {
     std::vector<int32_t> majorSkills, minorSkills;  // 5 each
     std::vector<std::string> spells;               // race + birthsign spells/abilities/powers (lower-cased ids), no duplicates
     int32_t level = 1;
+    float levelHealth = -1;  // health the levels have given, each with the Endurance of its day; below 0: not known, worked out
     int32_t health = 0, magicka = 0, fatigue = 0;  // maxima
     // Progress (combat::useSkill, spec/rules.md §5): experience toward each skill's next point, and
     // major/minor skill increases since the last level-up.
@@ -57,8 +58,7 @@ ASH_API bool parseCustomClass(std::string_view id, esm::ClassData& out);
 ASH_API Character makeCharacter(const esm::WorldDatabase& db, std::string_view name, std::string_view race, bool female,
                                 std::string_view classId, std::string_view birthsign);
 // Derived maxima from the current attributes, level and spells. Health above level 1 adds
-// fLevelUpHealthEndMult x Endurance per level gained (I; the original adds it at each level-up with
-// the Endurance of that moment, so this is exact only when Endurance has not changed since).
+// what its levels gave (levelHealth); where that is not known, fLevelUpHealthEndMult x present Endurance per level (I).
 ASH_API void recompute(const esm::WorldDatabase& db, Character& c);
 // The magicka multiplier of a character (fPCbaseMagickaMult plus Fortify Maximum Magicka abilities / 10).
 ASH_API float magickaMultiplier(const esm::WorldDatabase& db, const Character& c);

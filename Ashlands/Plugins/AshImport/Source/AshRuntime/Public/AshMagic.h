@@ -110,7 +110,7 @@ public:
 	// Scripts: add to (or set) a lasting effect, and take effects away by index (-1: any) or by their spell.
 	void ScriptEffect(UAshReferenceComponent* Ref, int32 Effect, float Magnitude, bool bSet);
 	void ScriptRemove(UAshReferenceComponent* Ref, int32 Effect, const FString& Source);
-	void ScriptCast(AActor* Target, const FString& SpellId);
+	void ScriptCast(AActor* Target, const FString& SpellId, AActor* By = nullptr);  // By: who casts it, if not the player
 	bool Affected(const UAshReferenceComponent* Ref, const FString& SpellId) const;
 	// Something has died: under Soul Trap, its soul goes into the smallest empty gem that will hold it.
 	void SoulTrapped(const UAshReferenceComponent* Dead);
@@ -143,6 +143,7 @@ private:
 		ash::magic::Modifiers Applied;
 		float PendingDamage = 0.f;      // small ticks of damage to an actor, dealt together
 		TWeakObjectPtr<AActor> HurtBy;  // the actor whose spell is on them; none: the player's
+		bool bTheirs = false;           // it is not the player's, whoever cast it (they may be gone)
 		float PendingFor = 0.f;
 		bool bBack = false;             // from a save, or its body was built anew: what is at work is already in the health it has
 		bool bInnate = false;           // an actor's abilities have been added

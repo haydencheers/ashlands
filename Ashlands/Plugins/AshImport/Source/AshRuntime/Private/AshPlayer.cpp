@@ -482,6 +482,25 @@ bool AAshPlayerCharacter::UpdateMagicMovement(FVector2D In, float InUp)
 	return true;
 }
 
+// On the ground when knocked down: nothing moves them, and they see the world from there, tilted.
+void AAshPlayerCharacter::UpdateFooting(float DeltaTime, FVector2D& In, float& InUp)
+{
+	const UAshCombatSubsystem* Cb = UAshCombatSubsystem::Get(this);
+	const bool bDown = Cb && Cb->IsDown();
+	if (bDown) { In = FVector2D::ZeroVector; InUp = 0.f; bAutoMove = false; }
+	else if (Cb && Cb->IsStaggered()) In *= 0.25f;
+	if (!bDown && Lying <= 0.f) return;
+	Lying = FMath::FInterpConstantTo(Lying, bDown ? 1.f : 0.f, DeltaTime, bDown ? 4.f : 1.6f);
+	const float Soft = FMath::SmoothStep(0.f, 1.f, Lying);
+	Camera->SetRelativeLocation(FVector(0.f, 0.f, FMath::Lerp(75.f, bIsCrouched ? 0.f : -45.f, Soft)));
+	if (AController* C = GetController())
+	{
+		FRotator View = C->GetControlRotation();
+		View.Roll = 28.f * Soft;
+		C->SetControlRotation(View);
+	}
+}
+
 void AAshPlayerCharacter::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
@@ -519,6 +538,7 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 	FallTop = M->IsFalling() && !Magic.bSlowFall && FMath::Abs(Z - LastZ) < 1000.f ? FMath::Max(FallTop, Z) : Z;
 	LastZ = Z;
 	if (Magic.bParalyzed) { In = FVector2D::ZeroVector; InUp = 0.f; }
+	UpdateFooting(DeltaTime, In, InUp);
 	UpdateBurden(DeltaTime);
 	UpdateBreath(DeltaTime, Magic.bWaterBreath);
 	// Speed, Athletics and Acrobatics set the pace and the leap; a new character (Speed 50, skills 30) moves at the
@@ -746,6 +766,7 @@ void AAshPlayerCharacter::ToggleInventory()
 void AAshPlayerCharacter::JumpPressed()
 {
 	if (const UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this); Ch && (!Ch->Controls.bJumping || !Ch->Controls.bControls) && !bDevFly) return;
+	if (const UAshCombatSubsystem* Cb = UAshCombatSubsystem::Get(this); Cb && (Cb->IsDown() || Cb->IsStaggered())) return;
 	if (UAshCombatSubsystem* Tire = UAshCombatSubsystem::Get(this); Tire && !bDevFly && GetCharacterMovement()->IsMovingOnGround())
 	{
 		ash::combat::Stats& Me = Tire->PlayerStats();

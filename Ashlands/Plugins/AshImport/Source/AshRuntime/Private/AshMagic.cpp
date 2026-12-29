@@ -1,4 +1,5 @@
 #include "AshMagic.h"
+#include "AshOptions.h"
 #include "AshAmbience.h"
 #include "AshSound.h"
 #include "AshWerewolf.h"
@@ -381,7 +382,8 @@ void UAshMagicSubsystem::Apply(const FString& Key, FState& State, float DeltaTim
 		}
 	if (P.health < 0.f)
 	{
-		if (!Actor) Cb->HurtPlayer(bPassing ? FMath::Clamp(-P.health, 0.f, FMath::Max(0.f, S.health - 1.f)) : -P.health);
+		const float Harm = -P.health * (!Actor && State.HurtBy.IsValid() ? AshOptions::Difficulty() : 1.f);  // somebody's spell, as with their blows
+		if (!Actor) Cb->HurtPlayer(bPassing ? FMath::Clamp(Harm, 0.f, FMath::Max(0.f, S.health - 1.f)) : Harm);
 		else { State.PendingDamage -= P.health; }
 	}
 	if (Actor)
@@ -1060,7 +1062,7 @@ bool UAshMagicSubsystem::Cast()
 	UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
 	UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>();
 	const UAshScriptSubsystem* Scripts = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
-	if (!D || !Cb || !Ch || !Clock || !Scripts || Scripts->IsMenuMode() || Cb->IsPlayerDead() || !Ch->Controls.bMagic) return false;
+	if (!D || !Cb || !Ch || !Clock || !Scripts || Scripts->IsMenuMode() || Cb->IsPlayerDead() || Cb->IsDown() || Cb->IsStaggered() || !Ch->Controls.bMagic) return false;
 	if (Selected.StartsWith(kItemPrefix))
 	{
 		const FString Item = Selected.RightChop(kItemPrefix.Len());

@@ -63,6 +63,12 @@ public:
 	void AttackReleased();             // left mouse up
 	void SetBlocking(bool bOn);        // right mouse
 	bool IsBlocking() const { return bBlocking; }
+	// Knocked down, or out: no moving, fighting, casting or jumping until they are up again (spec/rules.md 2).
+	bool IsDown() const { return bDown; }
+	bool IsKnockedOut() const { return bDown && bOut; }
+	bool IsStaggered() const { return StaggerFor > 0.f; }
+	bool SeeKnockout() { const bool b = bOutNews; bOutNews = false; return b; }  // OnKnockout
+	void GetUp();  // at once (a new place, a load)
 	// Send a missile on its way: an arrow or bolt (Ammo) from a Launcher, or a thrown weapon (Ammo empty).
 	void Shoot(AActor* From, const FVector& At, const FVector& Direction, float Draw, const FString& Launcher, const FString& Ammo);
 	// Heal fully (rest later; tests and the new game).
@@ -70,7 +76,7 @@ public:
 
 	// ---- Hits between anyone ----
 	// A blow from From to To (the player or an actor with a combat component). Armour applies here.
-	void DeliverHit(AActor* From, AActor* To, float Damage, float FatigueDamage, bool bKnockdown, const ash::esm::BaseObject* Weapon, const ash::esm::BaseObject* Missile = nullptr);
+	void DeliverHit(AActor* From, AActor* To, float Damage, float FatigueDamage, bool bKnockdown, const ash::esm::BaseObject* Weapon, const ash::esm::BaseObject* Missile = nullptr, bool bFists = false);
 	void OnActorDied(UAshCombatComponent* Who, AActor* By);
 	// Whether an actor at peace goes for the player on sight (AIDT Fight, distance and bounty, I).
 	bool WouldAttackPlayer(const ash::combat::Stats& S, float Distance) const;
@@ -138,6 +144,12 @@ private:
 	bool bWeaponReady = false;
 	bool bWindingUp = false;
 	bool bBlocking = false;
+	bool bDown = false, bOut = false, bOutNews = false;
+	float DownTime = 0.f, SteadyFor = 0.f, StaggerFor = 0.f;  // seconds down; seconds in which nothing knocks them over again
+	void Topple(bool bKnockout);
+	void LoseGrip();                  // whatever they were about to do comes to nothing
+	bool MayAct() const;
+	void Bleed(AActor* From, AActor* To);
 	UPROPERTY() TArray<FAshShot> Shots;
 	float WindUp = 0.f;               // seconds held
 	float SwingTime = -1.f;           // >= 0 while the swing plays
@@ -179,7 +191,7 @@ private:
 	FString PlayerAmmo(const ash::esm::BaseObject& Launcher) const;
 	// What is left of a blow after a block, if From is in front of To and To blocks.
 	float Blocked(AActor* From, AActor* To, float Damage, bool& bKnockdown);
-	void PlayerTakeHit(AActor* From, float Damage, float FatigueDamage);
+	void PlayerTakeHit(AActor* From, float Damage, float FatigueDamage, bool bKnockdown);
 	void PlayerDies();
 	void ScanForArrest(float DeltaTime);
 	const ash::esm::BaseObject* EquippedWeapon() const;

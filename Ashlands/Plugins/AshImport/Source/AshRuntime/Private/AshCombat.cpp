@@ -202,15 +202,27 @@ APawn* ThePlayer(const UWorld* W)
 
 UAshReferenceComponent* RefOf(const AActor* A) { return A ? A->FindComponentByClass<UAshReferenceComponent>() : nullptr; }
 
-// The armour hit sound for the heaviest piece worn (I), else flesh.
+// ARMO types, as often as a blow lands there: cuirass 30 %, helm, greaves, boots, pauldrons and shield 10 % each, gauntlets
+// 5 % each (I).
+int32 StruckSpot()
+{
+	static const int32 Spots[20] = {1, 1, 1, 1, 1, 1, 0, 0, 4, 4, 5, 5, 2, 2, 3, 3, 8, 8, 6, 7};
+	return Spots[FMath::RandHelper(20)];
+}
+
+// The sound of the piece that covers the spot struck, by its weight; flesh where nothing does.
 FString HitSound(const ash::esm::WorldDatabase* D, const TArray<FString>& Armor, bool bHandToHand)
 {
 	if (bHandToHand) return TEXT("Hand To Hand Hit");
 	if (!D || Armor.IsEmpty()) return TEXT("Health Damage");
-	float Heaviest = 0.f;
+	const int32 Spot = StruckSpot();
 	for (const FString& A : Armor)
-		if (const ash::esm::BaseObject* B = D->findItem(TCHAR_TO_UTF8(*A)); B && B->wearable) Heaviest = FMath::Max(Heaviest, B->wearable->weight);
-	return Heaviest >= 20.f ? TEXT("Heavy Armor Hit") : Heaviest >= 10.f ? TEXT("Medium Armor Hit") : TEXT("Light Armor Hit");  // I
+		if (const ash::esm::BaseObject* B = D->findItem(TCHAR_TO_UTF8(*A)); B && B->wearable && B->wearable->armor && (B->wearable->type == 9 ? 6 : B->wearable->type == 10 ? 7 : int32(B->wearable->type)) == Spot)
+		{
+			const int32 Skill = ash::combat::armorSkill(*D, *B);
+			return Skill == 3 ? TEXT("Heavy Armor Hit") : Skill == 2 ? TEXT("Medium Armor Hit") : TEXT("Light Armor Hit");
+		}
+	return TEXT("Health Damage");
 }
 }  // namespace
 
@@ -277,6 +289,7 @@ void UAshCombatSubsystem::RestorePlayer()
 	S.magicka = S.maxMagicka;
 	S.fatigue = S.maxFatigue;
 	bPlayerDead = false;
+	GetUp();
 }
 
 const ash::esm::BaseObject* UAshCombatSubsystem::EquippedWeapon() const
@@ -314,7 +327,7 @@ TArray<FString> UAshCombatSubsystem::ActorArmor(UAshCombatComponent* C) const
 
 // ---- Hits ---------------------------------------------------------------------------------------------------
 
-void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, float FatigueDamage, bool bKnockdown, const ash::esm::BaseObject* Weapon, const ash::esm::BaseObject* Missile)
+void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, float FatigueDamage, bool bKnockdown, const ash::esm::BaseObject* Weapon, const ash::esm::BaseObject* Missile, bool bFists)
 {
 	if (!To) return;
 	UWorld* W = To->GetWorld();
@@ -333,6 +346,8 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 	std::vector<std::string> Ids;
 	for (const FString& A : Armor) Ids.push_back(TCHAR_TO_UTF8(*A));
 	const float Rating = D ? ash::combat::armorRating(*D, Wearer, Ids) : 0.f;
+	// Fists tire people out; they hurt only those who can no longer stand. Creatures feel them at once.
+	if (bFists && (bToPlayer ? !IsKnockedOut() && PlayerStats().fatigue > 0.f : !Victim->bCreature && !Victim->IsOut() && Victim->GetStats().fatigue > 0.f)) Damage = 0.f;
 	// Worn armour is weaker (the average of the pieces).
 	float WornRating = Rating;
 	if (bToPlayer && Armor.Num())
@@ -365,13 +380,15 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 			if (Resist >= 1.f && From == ThePlayer(W))
 				if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(TEXT("Your weapon has no effect."));
 		}
+	if (!bToPlayer && From == ThePlayer(W)) Final /= FMath::Max(0.1f, AshOptions::Difficulty());  // harder: what the player deals counts for less, too
 	Final = Blocked(From, To, Final, bKnockdown);
-	if (V) V->PlayVaried(RefOf(To), HitSound(D, Armor, !Weapon && Final <= 0.f));
+	if (V) V->PlayVaried(RefOf(To), HitSound(D, Armor, bFists || (!Weapon && Final <= 0.f)));
+	if (Final > 0.f && From) Bleed(From, To);
 
 	if (bToPlayer)
 	{
 		if (Armor.Num() && Damage > 0.f) AshWear::Damage(GetGameInstance(), Armor[FMath::RandHelper(Armor.Num())], Damage * 0.5f);
-		PlayerTakeHit(From, Final, FatigueDamage);
+		PlayerTakeHit(From, Final, FatigueDamage, bKnockdown);
 		if (From && Weapon)
 			if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
 				for (const ash::esm::BaseObject* B : {Weapon, Missile}) if (B) Mg->StrikePlayer(From, UTF8_TO_TCHAR(B->id.c_str()));
@@ -415,15 +432,85 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 
 namespace { constexpr int32 kUnarmoredSkill = 17; }  // SKIL order
 
-void UAshCombatSubsystem::PlayerTakeHit(AActor* From, float Damage, float FatigueDamage)
+// ---- The player loses their feet -----------------------------------------------------------------------------
+
+void UAshCombatSubsystem::LoseGrip()
+{
+	bWindingUp = bBlocking = false;
+	SwingTime = -1.f;
+}
+
+void UAshCombatSubsystem::Topple(bool bKnockout)
+{
+	if (bDown || bPlayerDead) { bOut |= bKnockout && bDown; return; }
+	if (SteadyFor > 0.f || AshWerewolf::Is(GetGameInstance())) return;
+	bDown = true;
+	bOut = bKnockout;
+	bOutNews |= bKnockout;
+	DownTime = 0.f;
+	LoseGrip();
+	UE_LOG(LogAshFight, Display, TEXT("The player is knocked %s"), bKnockout ? TEXT("out") : TEXT("down"));
+}
+
+void UAshCombatSubsystem::GetUp()
+{
+	bDown = bOut = bOutNews = false;
+	DownTime = SteadyFor = StaggerFor = 0.f;
+}
+
+bool UAshCombatSubsystem::MayAct() const
+{
+	const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
+	return !bPlayerDead && !bDown && StaggerFor <= 0.f && !(Mg && Mg->Movement().bParalyzed);
+}
+
+// Red from flesh, white dust from bones, sparks from metal, as the record says. The game's own splashes.
+void UAshCombatSubsystem::Bleed(AActor* From, AActor* To)
+{
+	UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(To);
+	const ash::esm::WorldDatabase* D = FightDb(GetGameInstance());
+	const UAshReferenceComponent* R = RefOf(To);
+	if (!Assets || !D || !FApp::CanEverRender()) return;
+	const ash::esm::BaseObject* B = R ? D->findBase(TCHAR_TO_UTF8(*R->BaseId.ToString())) : nullptr;
+	const uint32 Kind = B && B->actor ? uint32(B->actor->flags) : 0;
+	static const char* const Models[3] = {"bloodsplat.nif", "bloodsplat2.nif", "bloodsplat3.nif"};
+	UStaticMesh* Mesh = Assets->StaticMesh(Models[FMath::RandHelper(3)]).Mesh.Get();
+	if (!Mesh) return;
+	FVector Origin, Extent;
+	To->GetActorBounds(true, Origin, Extent);
+	const FVector Way = (From->GetActorLocation() - Origin).GetSafeNormal2D();
+	const FVector At = To == ThePlayer(To->GetWorld()) ? Origin + Way * 60.f : Origin + Way * FMath::Min(Extent.X, Extent.Y) * 0.7f + FVector(0, 0, Extent.Z * 0.3f);
+	AActor* Splash = To->GetWorld()->SpawnActor<AActor>();
+	if (!Splash) return;
+	UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(Splash);
+	Splash->SetRootComponent(M);
+	M->SetStaticMesh(Mesh);
+	M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	M->SetCastShadow(false);
+	M->SetVisibleInRayTracing(false);
+	M->RegisterComponent();
+	if (UTexture2D* Dust = Kind & 0xC00 ? Assets->Texture(Kind & 0x400 ? "tx_blood_white.tga" : "tx_blood_gold.tga") : nullptr)
+		for (int32 I = 0; I < M->GetNumMaterials(); ++I)
+			if (UMaterialInstanceDynamic* Mine = M->CreateDynamicMaterialInstance(I)) Mine->SetTextureParameterValue(TEXT("BaseTexture"), Dust);
+	Splash->SetActorLocationAndRotation(At, Way.Rotation());
+	Splash->SetLifeSpan(0.45f);
+}
+
+void UAshCombatSubsystem::PlayerTakeHit(AActor* From, float Damage, float FatigueDamage, bool bKnockdown)
 {
 	if (bPlayerDead) return;
 	ash::combat::Stats& S = PlayerStats();
 	Damage *= AshOptions::Difficulty();
 	Rally(From);
 	S.health -= Damage;
+	const bool bSpent = S.fatigue > 0.f && FatigueDamage >= S.fatigue;
 	S.fatigue = FMath::Max(0.f, S.fatigue - FatigueDamage);
 	HitFlash = 1.f;
+	if (S.health > 0.f)
+	{
+		if (bSpent || bKnockdown) Topple(bSpent);
+		else if (Damage >= 0.2f * FMath::Max(1.f, S.maxHealth) && SteadyFor <= 0.f && !bDown) { LoseGrip(); StaggerFor = 0.35f; SteadyFor = 1.5f; }  // the same fifth as for everyone else
+	}
 	if (Damage > 0.f)
 		if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>()) Mg->CatchDisease(From);
 	UE_LOG(LogAshFight, Display, TEXT("Player hit by %s for %.1f: health %.1f/%.0f"), From ? *From->GetActorNameOrLabel() : TEXT("?"), Damage, S.health, S.maxHealth);
@@ -431,10 +518,7 @@ void UAshCombatSubsystem::PlayerTakeHit(AActor* From, float Damage, float Fatigu
 	if (UAshCharacterSubsystem* C = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>())
 		if (const ash::esm::WorldDatabase* D = FightDb(GetGameInstance()))
 		{
-			// ARMO types, as often as a blow lands there: cuirass 30 %, helm, greaves, boots, pauldrons and shield
-			// 10 % each, gauntlets 5 % each (I).
-			static const int32 Spots[20] = {1, 1, 1, 1, 1, 1, 0, 0, 4, 4, 5, 5, 2, 2, 3, 3, 8, 8, 6, 7};
-			const int32 Spot = Spots[FMath::RandHelper(20)];
+			const int32 Spot = StruckSpot();
 			int32 Skill = kUnarmoredSkill;
 			for (const FString& A : PlayerArmor())
 				if (const ash::esm::BaseObject* B = D->findItem(TCHAR_TO_UTF8(*A)); B && B->wearable && B->wearable->armor)
@@ -460,6 +544,7 @@ void UAshCombatSubsystem::DeliverSpellDamage(AActor* From, AActor* To, float Dam
 	UAshCombatComponent* Victim = To ? To->FindComponentByClass<UAshCombatComponent>() : nullptr;
 	if (!Victim || Victim->IsDead()) return;
 	const bool bMine = From == ThePlayer(To->GetWorld());
+	if (bMine) Damage /= FMath::Max(0.1f, AshOptions::Difficulty());
 	if (bMine) { LastEnemy = Victim; EnemyBarTime = 4.f; }
 	if (Victim->TakeHit(From, Damage, 0.f, false) && bMine && !Victim->bCreature && !Victim->AttackedPlayerFirst()) CommitCrime(uint8(ash::combat::Crime::Murder), To);
 }
@@ -494,8 +579,9 @@ float UAshCombatSubsystem::Blocked(AActor* From, AActor* To, float Damage, bool&
 	const ash::esm::WorldDatabase* D = FightDb(GetGameInstance());
 	if (!D || (bPlayer ? !bBlocking : !Actor)) return Damage;
 	bool bShield = false;
+	FString ShieldId;
 	for (const FString& Id : bPlayer ? PlayerArmor() : ActorArmor(Actor))
-		if (const ash::esm::BaseObject* B = D->findItem(TCHAR_TO_UTF8(*Id)); B && B->wearable && B->wearable->armor && B->wearable->type == 8) bShield = true;
+		if (const ash::esm::BaseObject* B = D->findItem(TCHAR_TO_UTF8(*Id)); B && B->wearable && B->wearable->armor && B->wearable->type == 8) { bShield = true; ShieldId = Id; }
 	// Only from the front.
 	FVector Facing = To->GetActorForwardVector();
 	if (bPlayer)
@@ -510,6 +596,7 @@ float UAshCombatSubsystem::Blocked(AActor* From, AActor* To, float Damage, bool&
 	if (!bPlayer && (!bShield || Actor->bCreature || FMath::FRand() > S.skills[0] / 200.f)) return Damage;
 	const float Left = Damage * (1.f - ash::combat::blockedShare(S.skills[0], bShield));
 	bKnockdown = false;
+	if (bPlayer && bShield) AshWear::Damage(GetGameInstance(), ShieldId, Damage - Left);  // it takes what it keeps off
 	ash::combat::Stats& Mine = bPlayer ? PlayerStats() : Actor->GetStats();
 	Mine.fatigue = FMath::Max(0.f, Mine.fatigue - Damage * 0.4f);
 	if (bPlayer)
@@ -574,7 +661,8 @@ void UAshCombatSubsystem::Shoot(AActor* From, const FVector& At, const FVector& 
 		M->RegisterComponent();
 	}
 	Shot.Actor->SetActorLocationAndRotation(At, Shot.Velocity.Rotation());
-	if (UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>()) V->PlayVaried(Actor ? RefOf(From) : nullptr, TEXT("bowShoot"));
+	if (UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>()) V->PlayVaried(Actor ? RefOf(From) : nullptr,
+		L->weapon->type == 10 ? TEXT("crossbowShoot") : L->weapon->type == 11 ? TEXT("SwishM") : TEXT("bowShoot"));
 	UE_LOG(LogAshFight, Display, TEXT("%s shoots %s (%.1f damage)"), *From->GetActorNameOrLabel(), *(Ammo.IsEmpty() ? Launcher : Ammo), H.damage);
 	Shots.Add(Shot);
 }
@@ -702,12 +790,12 @@ void UAshCombatSubsystem::ToggleWeapon()
 
 void UAshCombatSubsystem::SetBlocking(bool bOn)
 {
-	bBlocking = bOn && !bPlayerDead && bWeaponReady && !bWindingUp;
+	bBlocking = bOn && MayAct() && bWeaponReady && !bWindingUp;
 }
 
 void UAshCombatSubsystem::AttackPressed()
 {
-	if (bPlayerDead || SwingTime >= 0.f || bBlocking) return;
+	if (!MayAct() || SwingTime >= 0.f || bBlocking) return;
 	// Attacking with the weapon away draws it; the next press swings (F still draws and sheathes).
 	if (!bWeaponReady)
 	{
@@ -734,6 +822,7 @@ void UAshCombatSubsystem::AttackReleased()
 {
 	if (!bWindingUp) return;
 	bWindingUp = false;
+	if (!MayAct()) return;
 	const ash::esm::BaseObject* Wp = EquippedWeapon();
 	const float Speed = Wp && Wp->weapon ? FMath::Max(0.3f, Wp->weapon->speed) : 1.5f;
 	// A full wind-up takes 0.6 s at weapon speed 1 (I); a tap still swings at a quarter.
@@ -800,12 +889,13 @@ void UAshCombatSubsystem::LandPlayerSwing()
 		UE_LOG(LogAshFight, Display, TEXT("Swing (%.2f) hits nothing"), PendingSwing);
 		return;
 	}
-	ash::combat::Hit H = ash::combat::meleeHit(PlayerStats(), Wp, ash::combat::AttackType(PendingType), PendingSwing);
+	ash::combat::Hit H = ash::combat::meleeHit(PlayerStats(), Wp, ash::combat::AttackType(PendingType), PendingSwing, 0, Best->GetStats().attributes[ash::character::Agility]);
+	const bool bClaws = AshWerewolf::Is(GetGameInstance());
 	if (AshWerewolf::Is(GetGameInstance())) { H.damage = AshWerewolf::ClawDamage(GetGameInstance()) * (0.5f + 0.5f * PendingSwing); H.fatigueDamage = 0.f; }
 	UE_LOG(LogAshFight, Display, TEXT("Swing (%.2f, %s) hits %s: %.1f damage, %.1f fatigue"), PendingSwing,
 		PendingType == 0 ? TEXT("chop") : PendingType == 1 ? TEXT("slash") : TEXT("thrust"), *Best->GetOwner()->GetActorNameOrLabel(), H.damage, H.fatigueDamage);
 	const float Sharp = Wp ? AshWear::Factor(GetGameInstance(), UTF8_TO_TCHAR(Wp->id.c_str())) : 1.f;
-	DeliverHit(PC->GetPawn(), Best->GetOwner(), H.damage * Sharp, H.fatigueDamage, H.knockdown, Wp);
+	DeliverHit(PC->GetPawn(), Best->GetOwner(), H.damage * Sharp, H.fatigueDamage, H.knockdown, Wp, nullptr, H.handToHand && !bClaws);
 }
 
 void UAshCombatSubsystem::UpdateViewWeapon(float DeltaTime)
@@ -819,7 +909,7 @@ void UAshCombatSubsystem::UpdateViewWeapon(float DeltaTime)
 		ViewArms->RegisterComponent();
 	}
 	FAshArmsState S;
-	S.bReady = bWeaponReady && !bPlayerDead;
+	S.bReady = bWeaponReady && !bPlayerDead && !bDown;
 	S.Weapon = EquippedWeapon();
 	S.bBlocking = bBlocking;
 	S.WindUp = bWindingUp ? FMath::Clamp(WindUp / 0.6f, 0.f, 1.f) : -1.f;
@@ -1200,6 +1290,13 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 		Comfort(ComfortTime);
 		ComfortTime = 0.f;
 	}
+	SteadyFor = FMath::Max(0.f, SteadyFor - DeltaTime);
+	StaggerFor = FMath::Max(0.f, StaggerFor - DeltaTime);
+	if (bDown && ((DownTime += DeltaTime) >= 1.4f) && (!bOut || S.fatigue >= 0.1f * S.maxFatigue || bPlayerDead))
+	{
+		GetUp();
+		SteadyFor = 3.f;  // time to turn round or run: nobody is kept on the ground for good
+	}
 	if (bWindingUp) WindUp += DeltaTime;
 	if (SwingTime >= 0.f)
 	{
@@ -1414,6 +1511,12 @@ static FAutoConsoleCommandWithWorldAndArgs GAshHurtCmd(TEXT("Ash.Hurt"), TEXT("D
 				C->DeliverHit(ThePlayer(W), A->GetOwner(), Amount, 0.f, false, nullptr);
 				return;
 			}
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GAshTireCmd(TEXT("Ash.Tire"), TEXT("Ash.Tire <n>: the player's fatigue is this now (tests)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(W)) C->PlayerStats().fatigue = A.Num() ? FCString::Atof(*A[0]) : 0.f;
 	}));
 
 static FAutoConsoleCommandWithWorldAndArgs GAshSlayCmd(TEXT("Ash.Slay"), TEXT("Ash.Slay <id>: every living one of these here dies, whatever they are proof against; name* for all whose id begins so (tests)"),

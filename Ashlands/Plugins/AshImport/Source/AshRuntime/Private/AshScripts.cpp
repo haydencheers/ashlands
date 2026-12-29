@@ -752,6 +752,7 @@ public:
 			}
 			if (Fn == functionId("OnKnockout"))
 			{
+				if (C.self.id == PlayerHandle) return CS && CS->SeeKnockout() ? 1 : 0;
 				if (!CC || !CC->bKnockedOut) return 0;
 				CC->bKnockedOut = false;
 				return 1;

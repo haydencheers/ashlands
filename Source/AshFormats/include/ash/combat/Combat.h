@@ -47,8 +47,10 @@ struct Hit {
 // Remastered melee (spec/rules.md §2): always connects. Base = lerp(weapon min, max of that attack, swing 0..1);
 // scaled by Strength and the weapon's skill, and by the attacker's fatigue ratio. Hand-to-hand (weapon null) does
 // fatigue damage, and health damage once the target's fatigue is 0 or the target is a creature. Creatures with
-// no weapon use creatureAttacks[creatureAttack] (0..2). Ranged weapons use their chop damage.
-ASH_API Hit meleeHit(const Stats& attacker, const esm::BaseObject* weapon, AttackType type, float swing, int32_t creatureAttack = 0);
+// no weapon use creatureAttacks[creatureAttack] (0..2). Ranged weapons use their chop damage. The nimbler the
+// victim, the more it takes to knock them down.
+ASH_API Hit meleeHit(const Stats& attacker, const esm::BaseObject* weapon, AttackType type, float swing, int32_t creatureAttack = 0,
+                     int32_t victimAgility = 50);
 // A bow or crossbow shot (spec/rules.md §2): launcher chop + ammunition chop (thrown weapons: ammo null),
 // scaled like meleeHit with Marksman. draw 0..1.
 ASH_API Hit rangedHit(const Stats& attacker, const esm::BaseObject* launcher, const esm::BaseObject* ammo, float draw);

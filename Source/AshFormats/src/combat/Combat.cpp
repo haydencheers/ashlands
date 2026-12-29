@@ -29,7 +29,7 @@ constexpr float kHandToHandMin = 0.1f;      // fMinHandToHandMult
 constexpr float kHandToHandMax = 0.5f;      // fMaxHandToHandMult
 constexpr float kHandToHandHealth = 0.5f;   // health damage per point of fatigue damage (ours; fHandtoHandHealthPer is 0.1)
 constexpr float kKnockdownSwing = 0.9f;
-constexpr int32_t kKnockdownPower = 125;    // Strength + weapon skill
+constexpr int32_t kKnockdownPower = 75;     // Strength + weapon skill must reach this and the victim's Agility
 constexpr float kArmorMinMult = 0.25f;      // fCombatArmorMinMult
 constexpr float kSwingBase = 2.0f;          // fFatigueAttackBase
 constexpr float kSwingPerWeight = 0.25f;    // fWeaponFatigueMult
@@ -202,8 +202,9 @@ bool shouldFlee(const esm::AiSettings& ai, float health, float maxHealth) {
     return maxHealth > 0 && health / maxHealth < float(std::min<int>(ai.flee, 100)) * 0.004f;
 }
 
-Hit meleeHit(const Stats& attacker, const esm::BaseObject* weapon, AttackType type, float swing, int32_t creatureAttack) {
+Hit meleeHit(const Stats& attacker, const esm::BaseObject* weapon, AttackType type, float swing, int32_t creatureAttack, int32_t victimAgility) {
     Hit h;
+    const int32_t firm = kKnockdownPower + victimAgility;
     swing = clamp01(swing);
     const float fat = fatigueFactor(attacker);
     const bool armed = weapon && weapon->weapon;
@@ -213,7 +214,7 @@ Hit meleeHit(const Stats& attacker, const esm::BaseObject* weapon, AttackType ty
         // Creature attack values already reflect the creature's strength: only skill and fatigue scale them.
         h.damage = base * skillFactor(skillOf(attacker, kHandToHand)) * fat;
         h.fatigueDamage = h.damage * kWeaponStagger;
-        h.knockdown = swing >= kKnockdownSwing && attacker.attributes[character::Strength] + skillOf(attacker, kHandToHand) >= kKnockdownPower;
+        h.knockdown = swing >= kKnockdownSwing && attacker.attributes[character::Strength] + skillOf(attacker, kHandToHand) >= firm;
         return h;
     }
     const int32_t skill = skillOf(attacker, weaponSkill(armed ? weapon : nullptr));
@@ -228,7 +229,7 @@ Hit meleeHit(const Stats& attacker, const esm::BaseObject* weapon, AttackType ty
         h.damage = lerp(lo, hi, swing) * strengthFactor(attacker) * skillFactor(skill) * fat;
         h.fatigueDamage = h.damage * kWeaponStagger;
     }
-    h.knockdown = swing >= kKnockdownSwing && attacker.attributes[character::Strength] + skill >= kKnockdownPower;
+    h.knockdown = swing >= kKnockdownSwing && attacker.attributes[character::Strength] + skill >= firm;
     return h;
 }
 

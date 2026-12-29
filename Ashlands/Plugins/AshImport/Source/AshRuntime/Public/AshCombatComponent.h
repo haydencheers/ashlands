@@ -87,6 +87,7 @@ public:
 	bool AttackedPlayerFirst() const { return bBegan; }
 	bool bStruckFirst = false, bBegan = false;
 	bool bWasHit = false;       // GetAttacked, for good
+	bool IsOut() const { return bOut; }  // unconscious: down until a tenth of their fatigue is back
 	bool bKnockedOut = false;   // OnKnockout: not yet seen by a script
 	// A badly hurt NPC drinks a healing potion it carries, once a fight.
 	void DrinkWhenHurt();
@@ -115,6 +116,7 @@ public:
 	static TArray<UAshCombatComponent*> All(const UWorld* World);
 
 private:
+	bool bOut = false;
 	enum class EState : uint8 { Peace, Chase, Windup, Recover, Stagger, Flee, Dead };
 	void BuildStats();
 	bool RespawnDue() const;

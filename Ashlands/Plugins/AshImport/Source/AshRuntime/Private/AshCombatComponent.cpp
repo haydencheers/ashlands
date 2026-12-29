@@ -8,6 +8,8 @@
 #include "AshMagic.h"
 #include "AshReference.h"
 #include "AshStray.h"
+#include "AshVoice.h"
+#include "AshWerewolf.h"
 #include "AshScripts.h"
 #include "AshScripts.h"
 #include "AshWanderComponent.h"
@@ -152,7 +154,7 @@ void UAshCombatComponent::TryReturn()
 	GetOwner()->SetActorTransform(Placed);
 	Stats.Reset();
 	bWeaponChosen = false;
-	bKnockedOut = bWasHit = bStruckFirst = bBegan = false;
+	bOut = bKnockedOut = bWasHit = bStruckFirst = bBegan = false;
 	FriendHits = 0;
 	Resurrect();
 	AshDress(GetOwner());  // in their own clothes again
@@ -430,7 +432,7 @@ bool UAshCombatComponent::TakeHit(AActor* Attacker, float Damage, float FatigueD
 	BuildStats();
 	bWasHit |= Attacker != nullptr;
 	Stats->health -= Damage;
-	if (Stats->fatigue > 0.f && FatigueDamage >= Stats->fatigue) bKnockedOut = true;
+	if (Stats->fatigue > 0.f && FatigueDamage >= Stats->fatigue) bKnockedOut = bOut = true;
 	Stats->fatigue = FMath::Max(0.f, Stats->fatigue - FatigueDamage);
 	if (Ref)
 		if (UAshReferenceState* RS = UAshReferenceState::Get(this)) RS->Health.Add(Ref->Key(), Stats->health);
@@ -447,6 +449,7 @@ bool UAshCombatComponent::TakeHit(AActor* Attacker, float Damage, float FatigueD
 		Playing = nullptr;
 		return false;
 	}
+	if (State == EState::Stagger && Playing == Knockdown && Knockdown) return false;  // already lying there
 	const bool bStagger = bKnockdown || Damage >= StaggerDamage * FMath::Max(1.f, Stats->maxHealth) || Stats->fatigue <= 0.f;
 	if (bStagger && State != EState::Dead)
 	{
@@ -457,6 +460,7 @@ bool UAshCombatComponent::TakeHit(AActor* Attacker, float Damage, float FatigueD
 			Playing = nullptr;
 			Play(A, false);
 			Timer = AshAnim::Length(A);
+			Playing = A;
 			State = EState::Stagger;
 		}
 	}
@@ -543,6 +547,8 @@ void UAshCombatComponent::BeginAttack()
 	Playing = nullptr;
 	if (A) Play(A, false);
 	State = EState::Windup;
+	if (!bCreature && !bShooting)
+		if (UAshVoiceSubsystem* V = GetWorld()->GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>()) V->PlayVaried(Ref, TEXT("SwishM"), 0.6f);
 	// Swinging tires (spec/rules.md).
 	if (Stats.IsValid()) Stats->fatigue = FMath::Max(0.f, Stats->fatigue - ash::combat::swingFatigueCost(*Stats, W, 0.75f));
 }
@@ -632,8 +638,11 @@ void UAshCombatComponent::LandAttack()
 	const ash::esm::WorldDatabase* D = CombatDb(this);
 	const ash::esm::BaseObject* W = D && !Weapon.IsEmpty() ? D->findItem(TCHAR_TO_UTF8(*Weapon)) : nullptr;
 	const ash::combat::AttackType Type = ash::combat::AttackType(FMath::Clamp(AttackIndex, 0, 2));
-	const ash::combat::Hit H = ash::combat::meleeHit(*Stats, bCreature ? nullptr : W, Type, FMath::FRandRange(0.5f, 1.f), bCreature ? AttackIndex : 0);
-	if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(this)) C->DeliverHit(GetOwner(), T, H.damage, H.fatigueDamage, H.knockdown, W);
+	UAshCombatComponent* Foe = T->FindComponentByClass<UAshCombatComponent>();
+	UAshCombatSubsystem* Fight = UAshCombatSubsystem::Get(this);
+	const int32 VictimAgility = Foe ? Foe->GetStats().attributes[ash::character::Agility] : Fight ? Fight->PlayerStats().attributes[ash::character::Agility] : 50;
+	const ash::combat::Hit H = ash::combat::meleeHit(*Stats, bCreature ? nullptr : W, Type, FMath::FRandRange(0.5f, 1.f), bCreature ? AttackIndex : 0, VictimAgility);
+	if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(this)) C->DeliverHit(GetOwner(), T, H.damage, H.fatigueDamage, H.knockdown, W, nullptr, H.handToHand && !AshWerewolf::Is(GetWorld()->GetGameInstance(), Ref));
 }
 
 void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -676,8 +685,8 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	{
 		case EState::Stagger:
 			// Out of fatigue: knocked out, down until some comes back.
-			if (Stats.IsValid() && Stats->fatigue <= 0.f) return;
-			if ((Timer -= DeltaTime) <= 0.f) { State = EState::Chase; Playing = nullptr; }
+			if (bOut && Stats.IsValid() && Stats->fatigue < 0.1f * Stats->maxFatigue) { Timer = FMath::Min(Timer, 0.4f); return; }
+			if ((Timer -= DeltaTime) <= 0.f) { bOut = false; State = EState::Chase; Playing = nullptr; }
 			return;
 		case EState::Windup:
 			Face(T->GetActorLocation(), DeltaTime, 180.f);

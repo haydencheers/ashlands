@@ -830,6 +830,7 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 
 	UAshCombatSubsystem& Co = *GI->GetSubsystem<UAshCombatSubsystem>();
 	Co.bPlayerDead = false;
+	Co.GetUp();
 	Co.bCharGenChecked = true;
 	Co.bWindingUp = false;
 	Co.SwingTime = -1.f;

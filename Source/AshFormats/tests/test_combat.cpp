@@ -93,6 +93,8 @@ TEST(combat_rules_synthetic) {
     CHECK(near(meleeHit(s, &w, AttackType::Slash, 1).damage, 22.5f));
     CHECK(meleeHit(s, &w, AttackType::Slash, 1).knockdown);
     CHECK(!meleeHit(s, &w, AttackType::Slash, 0.5f).knockdown);
+    CHECK(meleeHit(s, &w, AttackType::Slash, 1, 0, 125).knockdown);   // 200 against 75 and Agility
+    CHECK(!meleeHit(s, &w, AttackType::Slash, 1, 0, 126).knockdown);
 
     // Hand-to-hand: fatigue first; health only on creatures or exhausted targets.
     s.skills[kHandToHand] = 50;

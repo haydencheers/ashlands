@@ -552,6 +552,13 @@ private:
 		if (Head == TEXT("may-cast")) return N(Ch->Controls.bMagic ? 1 : 0);
 		if (Head == TEXT("may-open-inventory")) return N(Ch->Controls.bInventoryMenu ? 1 : 0);
 		if (Head == TEXT("player-dead")) return N(Cb->IsPlayerDead() ? 1 : 0);
+		if (Head == TEXT("player-down")) return N(Cb->IsKnockedOut() ? 2 : Cb->IsDown() ? 1 : 0);
+		if (Head == TEXT("out")) 
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshCombatComponent* A = R ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+			return A ? N(A->IsOut() ? 1 : 0) : No(TEXT("no one called ") + Rest + TEXT(" here"));
+		}
 		if (Head == TEXT("weapon-ready")) return N(Cb->IsWeaponReady() ? 1 : 0);
 		if (Head == TEXT("werewolf"))  // the player, or someone here, in the beast's shape
 		{

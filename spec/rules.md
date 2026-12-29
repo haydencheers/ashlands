@@ -24,8 +24,11 @@ No to-hit roll: every swing that reaches its target connects. `swing` (0..1) is 
 - **Creature, no weapon:** `damage = lerp(attack[i] min, max, swing) × K(combat) × F` (no S: the attack values already reflect the creature).
 - **Stagger:** every weapon or creature hit also does `fatigueDamage = 0.25 × damage`.
 - **Hand-to-hand:** `fatigueDamage = HandToHand × lerp(0.1, 0.5, swing) × S × F` (the values of `fMinHandToHandMult` / `fMaxHandToHandMult`); `damage = 0.5 × fatigueDamage` (ours; the original's `fHandtoHandHealthPer` is 0.1), flagged `handToHand`.
-- **Knockdown:** `swing ≥ 0.9` and `Strength + weapon skill ≥ 125` (creatures: their combat value as the skill). `applyHit` also reports a knockdown when the target's fatigue reaches 0.
-- **Applying (`applyHit`):** fatigue −= fatigueDamage; health −= `applyArmor(damage, rating)`, except that hand-to-hand health damage lands only on creatures or on targets whose fatigue was already 0. Both clamp at 0.
+- **Knockdown:** `swing ≥ 0.9` and `Strength + weapon skill ≥ 75 + the victim's Agility` (creatures: their combat value as the skill; ours). `applyHit` also reports a knockdown when the target's fatigue reaches 0.
+- **On the ground (ours):** a blow that takes the last fatigue knocks out: down until a tenth of the fatigue is back, for the player and everyone else. Knocked down, the player lies 1.4 s; a blow of a fifth of the
+  health or more makes them reel for 0.35 s. Both break off a swing or a guard. After getting up nothing knocks the player over for 3 s, so that nobody is kept on the ground for good.
+- **Difficulty:** blows and spells the player takes from others are multiplied by it, what the player deals is divided by it. Falls, hunger for air and lava are not touched.
+- **Applying (`applyHit`):** fatigue −= fatigueDamage; health −= `applyArmor(damage, rating)`, except that hand-to-hand health damage lands only on creatures or on targets whose fatigue was already 0 or who are knocked out. Both clamp at 0.
 - **Balance checks (V, `combat_masters_balance`):** a starting Dark Elf Warrior (Strength 50, Short Blade 15) with an iron dagger (4–5 / 4–5 / 5–5) kills a mudcrab (15 health) in 5–6 hits at any swing; an `Imperial Guard` (Strength 100, Long Blade 75) with a silver longsword (slash 1–20) kills that player (50 health, no armour) in 3 hits at half swing and 2 at full.
 
 ## 3. Armour (`armorRating`, `applyArmor`, `armorSkill`)

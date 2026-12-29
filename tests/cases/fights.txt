@@ -1,0 +1,39 @@
+# Fights with bite (B-040, B-064 to B-066; spec/rules.md 2).
+
+# A blow that takes the last fatigue knocks the player out; they lie there, cannot fight, and get up again.
+case: the-player-can-be-knocked-out
+tags: quick
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run Player->AddItem "iron longsword" 1
+do Ash.UseItem iron longsword
+press F
+wait weapon-ready == 1 within 3
+run PlaceAtPC "imperial guard" 1 150 0
+wait here imperial guard == 1 within 5
+run @imperial guard: StartCombat Player
+until player-down == 2 do Ash.Tire 0.5 every 0.1 within 40
+expect health imperial guard > 0
+let theirs = health imperial guard
+do Ash.Attack 0.2
+pause 0.6
+expect health imperial guard == $theirs
+wait player-down == 0 within 20
+expect fatigue > 5
+
+# Fists tire people out and leave their health alone until they can no longer stand.
+case: fists-tire-before-they-hurt
+tags: quick
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run Player->SetHandToHand 60
+run PlaceAtPC "fargoth" 1 120 0
+wait here fargoth == 1 within 5
+run @fargoth: SetFight 0
+run @fargoth: SetFlee 0
+let life = health fargoth
+press F
+wait weapon-ready == 1 within 3
+until out fargoth == 1 do face fargoth then Ash.Attack 0.6 every 1.2 within 60
+expect health fargoth == $life
+until health fargoth < $life do face fargoth then Ash.Attack 0.6 every 1 within 30

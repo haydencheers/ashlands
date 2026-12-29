@@ -51,6 +51,8 @@ public:
 	template <int32 N> void QuickKey();
 	// Over the carry limit (five times Strength): rooted until something is dropped.
 	void UpdateBurden(float DeltaTime);
+	void UpdateFooting(float DeltaTime, FVector2D& In, float& InUp);
+	float Lying = 0.f;  // 0 on their feet, 1 on the ground
 	void UpdateBreath(float DeltaTime, bool bWaterBreath);
 	bool bOverburdened = false;
 	float BurdenTimer = 0.f, Breath = kBreathSeconds, DrownTimer = 0.f;

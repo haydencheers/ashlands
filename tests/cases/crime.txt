@@ -185,3 +185,26 @@ pause 1
 do Ash.Hurt tolvise othralen 999
 wait dead tolvise othralen == 1 within 5
 expect bounty >= 1000
+
+# D138: whoever refuses arrest once is not free for ever. When that guard is dead, a murder in sight of another brings the next.
+case: guards-come-again-after-resisting
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+do Ash.Bounty 100
+run PlaceAtPC "imperial guard" 1 400 0
+wait speaker == imperial guard within 30
+expect must-choose == 1
+choose 3
+wait fighting imperial guard == 1 within 10
+do Ash.Slay imperial guard
+wait dead imperial guard == 1 within 5
+pause 2
+run PlaceAtPC "tolvise othralen" 1 150 0
+run PlaceAtPC "ordinator wander" 1 350 1
+wait here ordinator wander == 1 within 3
+pause 1
+do Ash.Hurt tolvise othralen 999
+wait dead tolvise othralen == 1 within 5
+expect bounty >= 1000
+# whichever guard is nearest
+wait must-choose == 1 within 40

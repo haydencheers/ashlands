@@ -173,7 +173,8 @@ private:
 	void ReleaseArrest();             // he stops following and goes back
 	float ArrestScan = 0.f;
 	bool bArrestSpoken = false;       // the arresting guard has opened the conversation
-	bool bResisting = false;          // the player chose to resist: no more talk until the bounty is gone
+	bool bResisting = false;          // the player chose to resist: no more talk while guards fight them
+	float LetGoFor = 0.f;             // s since the last guard let go
 	float HitFlash = 0.f;
 
 	UPROPERTY() TObjectPtr<class UAshFirstPersonComponent> ViewArms;

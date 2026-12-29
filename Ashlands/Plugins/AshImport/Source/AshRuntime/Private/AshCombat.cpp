@@ -1141,6 +1141,7 @@ void UAshCombatSubsystem::CommitCrime(uint8 Crime, AActor* Victim, int32 StolenV
 				if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>())
 					M->Show(bFirst ? TEXT("Your guild will hear of this. Do it again and you will be expelled.") : TEXT("Your guild will hear of this: you have been expelled."));
 			}
+	LetGoFor = FMath::Max(LetGoFor, 12.f);  // seen at it again: they do not wait long
 	const int32 Add = ash::combat::bounty(*D, ash::combat::Crime(Crime), StolenValue);
 	Bounty += Add;
 	UE_LOG(LogAshFight, Display, TEXT("Crime %d seen: bounty +%d = %d"), Crime, Add, Bounty);
@@ -1266,9 +1267,20 @@ bool UAshCombatSubsystem::IsGuard(const UAshReferenceComponent& Who) const
 void UAshCombatSubsystem::ScanForArrest(float DeltaTime)
 {
 	if (Bounty <= 0 || bPlayerDead) { ReleaseArrest(); bArrestSpoken = bResisting = false; return; }
-	if (bResisting) return;
 	UWorld* W = GetGameInstance()->GetWorld();
 	APawn* P = ThePlayer(W);
+	if (bResisting)
+	{
+		// As long as guards fight the player there is no talking. Fifteen seconds after the last of them has let go, or is dead, the
+		// next guard asks again. (It held until the bounty was gone: whoever had resisted once could murder in front of guards, D138.)
+		bool bStill = !P;
+		for (UAshCombatComponent* C : UAshCombatComponent::All(W))
+			if (P && !C->IsDead() && C->IsFighting() && C->GetTarget() == P && RefOf(C->GetOwner()) && IsGuard(*RefOf(C->GetOwner()))) { bStill = true; break; }
+		LetGoFor = bStill ? 0.f : LetGoFor + DeltaTime;
+		if (LetGoFor < 15.f) return;
+		bResisting = false;
+		LetGoFor = 0.f;
+	}
 	UAshDialogueSubsystem* Dl = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>();
 	UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	if (!P || !Dl || (Sc && Sc->IsMenuMode())) return;

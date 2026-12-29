@@ -51,6 +51,7 @@ The log is `Ashlands/Saved/Logs/Ashlands.log`; a packaged game has its own `Ashl
 | `Ash.Time` | `<hour> [speed]`, `pause`, `resume` | Sets the hour (0 to 24), without a new day. Speed is how much faster than ours time goes: 30 is normal, 0 stops it. Alone: says the time and day. **Saved.** | `Ash.Time 8` |
 | `Ash.Later` | `<hours>` | Lets so many hours pass at once: shops refill, the day goes on. **Saved.** | `Ash.Later 24` |
 | `Ash.Weather` | `[name] [now]` | Changes the weather outdoors: clear, cloudy, foggy, overcast, rain, thunder, ash, blight, snow, blizzard (or 0 to 9). It comes slowly, or at once with `now`; later it changes again by itself. Alone: says what it is. **Saved.** | `Ash.Weather rain now` |
+| `Ash.Strike` | `[seconds]` | A stroke of lightning now, in a thunderstorm; with a number it stands that long, for a picture. | `Ash.Strike 3` |
 
 ### Going somewhere
 | Command | Arguments | What it does | Example |

@@ -697,3 +697,8 @@ The first entries were written the same morning, some hours after the work, from
 - **Checked:** the new file three times, 63 of 63 each; 113 neighbouring cases once, none failed (talk, people, sound, roads, towns, companions, Bloodmoon). Before that the two calls of the guards failed now and then: they wait for the end of
   a war cry, and voices cannot be hurried, so these two run in real time now. Balyn failed once, having wandered off; he stands still now.
 - **Not checked:** nobody has heard the greetings since the change. Not the full suite.
+
+### Guards after a refused arrest (D138)
+- **What:** refusing arrest once kept every guard away until the bounty was paid; now only while guards fight the player, and 15 seconds more. **Decided by:** the owner reported the murder nobody minded; the cause is my reading of it.
+- **Checked:** the whole set before it, with the weather and the walk-ins: 668 passed, none failed. The cases on crime after it.
+- **Found:** the data gives hours to five of 3,310 people and creatures; daily hours are struck off the plan.

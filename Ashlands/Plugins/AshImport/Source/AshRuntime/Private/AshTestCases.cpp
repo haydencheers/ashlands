@@ -454,14 +454,21 @@ private:
 			const UAshCombatComponent* Body = R ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
 			return Body ? N(Head == TEXT("air") ? Body->Air : Body->bAfloat ? 1 : 0) : No(TEXT("no ") + Rest + TEXT(" here"));
 		}
-		if (Head == TEXT("behind") || Head == TEXT("view-away") || Head == TEXT("own-body") || Head == TEXT("own-facing"))  // the view from behind; the clip of the player's own body
+		if (Head == TEXT("behind") || Head == TEXT("view-away") || Head == TEXT("own-body") || Head == TEXT("own-facing") || Head == TEXT("own-body-of"))  // the view from behind; the clip of the player's own body
 		{
 			const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(Pawn());
 			const UAshBehindComponent* Body = Cb->GetOwnBody();
 			if (Head == TEXT("behind")) return N(Me && Me->IsBehind() ? 1 : 0);
 			if (Head == TEXT("view-away")) return N(Me ? Me->ViewAway() : 0.f);
 			if (Head == TEXT("own-facing")) return N(Body ? Body->Facing() : 0.f);
+			if (Head == TEXT("own-body-of")) return Yes(Body ? Body->BuiltOn() : FString());
 			return Yes(Body && Me && Me->SeenFromBehind() ? Body->Doing : FString(TEXT("nothing")));
+		}
+		if (Head == TEXT("arms-of"))  // whose arms are in sight from one's own eyes, and their movement
+		{
+			const APawn* Me = Pawn();
+			const UAshFirstPersonComponent* Mine = Me ? Me->FindComponentByClass<UAshFirstPersonComponent>() : nullptr;
+			return Yes(Mine ? Mine->Showing() : FString(TEXT("none")));
 		}
 		if (Head == TEXT("lies-as"))  // which way of dying a body shows, 1 to 5
 		{

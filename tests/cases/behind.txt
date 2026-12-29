@@ -92,3 +92,32 @@ expect own-body == Idle
 do Ash.Hurt player 9999
 pause 1
 expect own-body == Death1
+
+# Whoever becomes a werewolf is one from behind as well, and themself again after.
+case: the-beast-from-behind
+cell: Vivec, Arena Pit
+do Ash.View behind 250
+pause 0.5
+expect own-body-of !~ wolf
+run Player->BecomeWerewolf
+pause 1.5
+expect behind == 1
+expect own-body-of ~ wolf
+let x = x
+keep W for 1
+expect own-body ~ Forward
+run Player->UndoWerewolf
+pause 1.5
+expect own-body-of !~ wolf
+
+# The beast's own arms before one's eyes, from the data (Bloodmoon: wolf\skin.1st.nif), and one's own again after.
+case: claws-before-the-eyes
+cell: Vivec, Arena Pit
+run Player->BecomeWerewolf
+pause 1.5
+until arms-of ~ wolf do Ash.Ready every 1 within 5
+do Ash.Attack
+wait arms-of ~ wolf within 2
+run Player->UndoWerewolf
+pause 1.5
+until arms-of ~ base_anim do Ash.Ready every 1 within 5

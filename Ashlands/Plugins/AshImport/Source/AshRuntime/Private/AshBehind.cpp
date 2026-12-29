@@ -1,4 +1,5 @@
 #include "AshBehind.h"
+#include "AshWerewolf.h"
 
 #include "AshActors.h"
 #include "AshAssets.h"
@@ -83,10 +84,12 @@ bool UAshBehindComponent::Build(const ash::esm::BaseObject* Weapon, bool bWeapon
 	ash::esm::BaseObject Me;
 	FString Wanted;
 	if (!AshPlayerRecord(GI, *Db, Me, Wanted)) return false;
+	const ash::esm::BaseObject* Beast = AshWerewolf::Is(GI) ? Db->findBase("bm_werewolf_default") : nullptr;
+	if (Beast) Wanted = TEXT("werewolf");
 	if (Wanted != Look || !Body)
 	{
 		Look = Wanted;
-		const FAshActorAsset& Asset = Assets->Actor(Me, TEXT("#behind/") + Wanted);
+		const FAshActorAsset& Asset = Assets->Actor(Beast ? *Beast : Me, TEXT("#behind/") + Wanted);
 		if (!Asset.Mesh) return false;
 		Skeleton = UTF8_TO_TCHAR(Asset.Skeleton.c_str());
 		if (!Body)

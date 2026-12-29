@@ -6,6 +6,7 @@
 #include "AshCombat.h"
 #include "AshInventory.h"
 #include "AshPlayer.h"
+#include "AshWerewolf.h"
 #include "Camera/CameraComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/GameInstance.h"
@@ -66,6 +67,12 @@ bool UAshFirstPersonComponent::Build(const ash::esm::BaseObject* Weapon)
 		if (Slot == TEXT("weapon")) continue;
 		Me.actor->inventory.emplace_back(1, std::string(TCHAR_TO_UTF8(*Id)));
 		Wanted += TEXT("/") + Id;
+	}
+	if (AshWerewolf::Is(GI))
+	{
+		Wanted = TEXT("werewolf");
+		Me.type = ash::esm::BaseType::Creature;
+		Weapon = nullptr;
 	}
 	if (Wanted != Look || !Arms)
 	{
@@ -233,4 +240,9 @@ void UAshFirstPersonComponent::Update(const FAshArmsState& State, float DeltaTim
 		PlayOnce(Clip, true);
 	}
 	FollowEye();
+}
+
+FString UAshFirstPersonComponent::Showing() const
+{
+	return Arms && Arms->IsVisible() ? Skeleton + TEXT(" ") + (Playing ? Playing->GetName() : FString(TEXT("still"))) : FString(TEXT("none"));
 }

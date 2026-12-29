@@ -32,6 +32,7 @@ public:
 	void Update(const FAshArmsState& State, bool bShown, bool bDead, bool bDown, float DeltaTime);
 	UAshPoseComponent* GetBody() const { return Body; }
 	FString Doing;            // the group of the clip that plays (tests)
+	const FString& BuiltOn() const { return Skeleton; }  // the model whose bones it has
 	float Facing() const { return Yaw; }  // where the body faces, degrees
 
 private:

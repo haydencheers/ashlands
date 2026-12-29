@@ -751,3 +751,10 @@ The first entries were written the same morning, some hours after the work, from
 - **Seen in pictures:** the shields of fire and of force, invisibility, shimmer, lightning, frost in the hand, Mournhold by day, in rain and by night with its banners, the Ghostfence, lava, a waterfall. **Changed after looking:** smoke and untinted flashes of spells were blinding white; shimmer
   a third weaker; lamps in the open light the haze less than half as much, since Mournhold's square glowed orange at noon.
 - **Not seen yet:** a bolt in flight, splashes, the strider, the offer of several goods.
+
+### After the whole suite: rest, the beast's own body and claws
+- **Whole suite with everything joined:** 757 checks, 755 passed. The two others: Thirsk, where the tests' shortcut came in by the door that is under repair, which no player can use, and fell (before today one could rest while falling, so nobody noticed); the cases now stand where the mended door
+  leads. And the werewolf's first night, a single blow at somebody who moves; it strikes until it hits. Who is just settling on a floor may rest.
+- **New:** a werewolf is seen from behind as the beast, and has its own arms before the eyes, with the movements the data gives them (`wolf\skin.1st.nif`). Two cases. **Not seen yet by a person.**
+- **Once:** a test game ended without a word in the middle of a case and left no record; the same case ran three times after without fault. Not explained.
+- **Old plans** (features, completion, plan-to-finish) are marked as history; remaining.md is the one list.

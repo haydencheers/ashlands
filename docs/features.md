@@ -1,5 +1,7 @@
 # Feature map: what the engine must do to run Morrowind, Tribunal and Bloodmoon
 
+> **Of its time.** The list of what the engine must do still holds, but its column of what is there was written on 25 December 2026 and was corrected only here and there since: much that it calls missing or partial is done. What is really left stands in [remaining.md](remaining.md); what was done and how it was checked, in [work-log.md](work-log.md).
+
 This is the full list of features Ashlands needs to run the three masters, with our status for each one. It tells us **what** to build. **How** each feature behaves still comes only from the allowed sources (the data, black-box play, Bethesda's documentation, permitted write-ups), recorded in `spec/` with provenance (docs/architecture.md §7). Where the original's rule and our Remastered ruleset differ (PLAN.md §5), the row says so.
 
 **Sources**

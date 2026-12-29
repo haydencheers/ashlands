@@ -1,5 +1,7 @@
 # Completion plan
 
+> **History since 30 December 2026.** Nobody works from this list any more: [remaining.md](remaining.md) says what is left. Open boxes below may well be done.
+
 Everything still missing or partial after the 2026-12-25 audit, in the order we will do it. Row detail is in
 [features.md](features.md). Tick a box when the work is built **and** checked (tests or in game); note "unchecked" if
 only built. Packages W1–W6 matter for playing the three games; W7–W10 are polish, expansions and the remaster goals.

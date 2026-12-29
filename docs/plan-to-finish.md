@@ -1,5 +1,7 @@
 # What is left to finish
 
+> **History since 30 December 2026.** Its open rows went into [remaining.md](remaining.md), which is the one list to work from now.
+
 Written 29 December 2026 from the feature audit ([audit-2026-12-29.md](audit-2026-12-29.md), B-numbers), the defect list
 ([defects.md](defects.md), D-numbers) and PLAN.md section 5. **This is the one list to work from**; PLAN.md keeps the reasons and the
 design, completion.md is history. **[tasks.md](tasks.md) cuts it into cards that can be handed out one by one, and has the days of the release week.**

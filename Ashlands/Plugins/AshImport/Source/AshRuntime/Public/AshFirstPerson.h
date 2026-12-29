@@ -37,6 +37,7 @@ class ASHRUNTIME_API UAshFirstPersonComponent : public UActorComponent
 public:
 	void Update(const FAshArmsState& State, float DeltaTime);
 	UPROPERTY() TObjectPtr<UAshClip> LastCast;  // the movement of the last spell (tests)
+	FString Showing() const;  // whose arms are in sight, and their movement (tests)
 
 private:
 	bool Build(const ash::esm::BaseObject* Weapon);

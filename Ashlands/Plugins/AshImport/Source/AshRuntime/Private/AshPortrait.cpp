@@ -124,7 +124,7 @@ AAshPortrait* AAshPortrait::Make(UWorld* World, UTextureRenderTarget2D* Into, bo
 	if (!Me) return nullptr;
 	Me->Camera->TextureTarget = Into;
 	Me->bNear = bClose;
-	if (bClose) Me->Camera->FOVAngle = 7.5f;  // some 55 cm across
+	if (bClose) Me->Camera->FOVAngle = 6.6f;  // some 48 cm across
 	// A dark wall behind, for the lamps to fall on.
 	UStaticMeshComponent* Wall = NewObject<UStaticMeshComponent>(Me);
 	Wall->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")));
@@ -208,7 +208,7 @@ void AAshPortrait::Dress()
 		// Feet on the floor of the picture.
 		Body->SetRelativeLocation(FVector(0, 0, -float(Asset.Mesh->GetImportedBounds().GetBox().Min.Z) * float(Asset.Scale.Z)));
 		const float Tall = float(Asset.Mesh->GetImportedBounds().GetBox().GetSize().Z * Asset.Scale.Z);
-		if (bNear) Camera->SetRelativeLocation(FVector(430.f, 0.f, Tall - 24.f));
+		if (bNear) Camera->SetRelativeLocation(FVector(430.f, 0.f, Tall - 33.f));
 		Idle = Assets->Clip(Asset.Skeleton, "Idle");
 		AshAnim::Play(Body, Idle, true);
 	}

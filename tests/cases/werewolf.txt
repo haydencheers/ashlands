@@ -61,8 +61,8 @@ expect health < $h
 # by its claws
 run @korst wind-eye: SetHealth 4
 do Ash.Face korst wind-eye 90
-do Ash.Attack 0.6
-wait dead korst wind-eye == 1 within 5
+# he moves: as often as it takes
+until dead korst wind-eye == 1 do face korst wind-eye then Ash.Attack 0.6 every 1 within 20
 expect werewolf-kills == 1
 wait told The flesh and blood of your prey == 1 within 10
 expect knows werewolf regeneration == 1

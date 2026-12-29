@@ -207,6 +207,8 @@ run Player->SetHealth 9000
 do Ash.Use act_bm_axe_hrothmund
 wait journal BM_MeadHall == 70 within 5
 go Solstheim, Thirsk
+# the first door of the data is the one under repair, which never opens and leads outside the hall; this is where the mended one leads
+do Ash.Goto -169 -983 -190
 do Ash.Talk svenja snow-song
 wait speaker == svenja snow-song within 5
 run @svenja snow-song: SetDisposition 100
@@ -296,6 +298,8 @@ ask mirisa never returned
 expect journal BM_Missionary == 20
 do Ash.Goodbye
 go Solstheim, Thirsk
+# the first door of the data is the one under repair, which never opens and leads outside the hall; this is where the mended one leads
+do Ash.Goto -169 -983 -190
 do Ash.Talk erich the unworthy
 wait speaker == erich the unworthy within 5
 run @erich the unworthy: SetDisposition 100
@@ -429,6 +433,8 @@ wait speaker == thormoor gray-wave within 5
 expect journal BM_CursedCaptain == 50
 do Ash.Goodbye
 go Solstheim, Thirsk
+# the first door of the data is the one under repair, which never opens and leads outside the hall; this is where the mended one leads
+do Ash.Goto -169 -983 -190
 do Ash.Talk thormoor_thirsk
 wait speaker == thormoor_thirsk within 5
 expect journal BM_CursedCaptain == 100

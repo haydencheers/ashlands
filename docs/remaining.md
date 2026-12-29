@@ -17,7 +17,7 @@ Written 30 December 2026, from the task cards, the feature audit (B-numbers), th
 
 | No | What | Card | Size | State |
 |---|---|---|---|---|
-| 6 | How spells look, in the hand, in flight, on hitting, on the one under them; glow on enchanted things; how the hidden look; the blinded see darkly | C-f, B-033 | L | built 30 Dec (`spell-looks.txt`); nobody has seen it yet |
+| 6 | How spells look, in the hand, in flight, on hitting, on the one under them; glow on enchanted things; how the hidden look; the blinded see darkly | C-f, B-033 | L | built 30 Dec (`spell-looks.txt`); seen in pictures 30 Dec, all but a bolt in flight |
 | 7 | Burden and sun on others; what cannot be reflected; resistance to corprus | C-c, C-d | S | done 30 Dec (`magic.txt`) |
 | 8 | Crafts: potions named by the player; repairing and recharging can fail and teach; each pick, probe and hammer its own uses | D-c, B-070 | S | done 30 Dec |
 | 9 | One offer for several kinds of goods | D-c, B-071 | S | done 30 Dec |
@@ -32,7 +32,7 @@ Written 30 December 2026, from the task cards, the feature audit (B-numbers), th
 | 13 | Banners in the wind, silt striders, flowing lava, pictures that change | E-5, B-023 | L | **done 30 December**; to be looked at. Left: things that fade or appear by a clip (the ice wall, a storm's wind), clips in a file of their own (Azura's image) |
 | 14 | Water thrown up by splashes; a sea floor beyond the edge of the land | E-6, B-091 | S | **done 30 December**; to be looked at |
 | 15 | Slow stretches outdoors; memory over long play; a sign while land loads | E-8, B-105, B-106, D19 | M | **done 30 December** as far as the processor goes: no standstill was found there. The graphics card's share is unmeasured, as is an hour with an art pack |
-| 16 | The werewolf's claws in first person; who flees and who attacks by level; the bounty of a known werewolf (its sight, howl and other sounds: built 30 Dec, not yet seen or heard) | B-056 | M | open, had no card |
+| 16 | Who flees from a werewolf and who attacks by level; the bounty of a known werewolf (its sight, howl, sounds, claws before the eyes and body from behind: built 30 Dec) | B-056 | M | open, had no card |
 | 17 | All layers of the original's models: glow, dark and shine pictures, lights inside models, lights that darken | B-058 | L | open, had no card; matters less as new art comes |
 | 18 | The films | E-1, B-021 | L | after the release |
 | 19 | Puddles | E-10 | M | built, switched off; to be thought over |
@@ -104,7 +104,7 @@ None of these is begun. Each needs a page of design and the owner's yes first.
 
 | No | What | Size |
 |---|---|---|
-| 51 | `features.md`, `completion.md` and `plan-to-finish.md` say "missing" of much that is done: bring up to date or retire | S |
+| 51 | `features.md`, `completion.md` and `plan-to-finish.md` say "missing" of much that is done: bring up to date or retire | S | **done 30 December**: marked as history |
 | 52 | Old branches and working copies | S |
 | 53 | A pass over speed and loading times, with numbers | M |
 

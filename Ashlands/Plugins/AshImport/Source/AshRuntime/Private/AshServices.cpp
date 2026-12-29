@@ -997,7 +997,9 @@ bool UAshServicesSubsystem::OnFirmGround() const
 	FHitResult Floor;
 	const FCollisionQueryParams Q(NAME_None, false, P);
 	const FVector At = P->GetActorLocation();
-	return W->LineTraceSingleByChannel(Floor, At, At - FVector(0, 0, P->GetSimpleCollisionHalfHeight() + 60.f), ECC_Pawn, Q);
+	// Who has just come into a place may still be settling on its floor.
+	const float Near = P->GetCharacterMovement()->IsFalling() ? 220.f : 60.f;
+	return W->LineTraceSingleByChannel(Floor, At, At - FVector(0, 0, P->GetSimpleCollisionHalfHeight() + Near), ECC_Pawn, Q);
 }
 
 bool UAshServicesSubsystem::MaySleep() const

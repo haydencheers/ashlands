@@ -1014,6 +1014,18 @@ const FAshActorAsset& UAshAssetSubsystem::FirstPersonArms(const ash::esm::BaseOb
 	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
 	const ash::esm::WorldDatabase* Db = Records();
 	if (!Data || !Data->IsOwned() || !Db) return Out;
+	if (Who.type == ash::esm::BaseType::Creature)
+	{
+		// The werewolf: one model of claws on bones and movements of its own (Bloodmoon).
+		ash::nif::NifFile Bones, Claws;
+		if (!ActorsLoadNif(*Data, "wolf\\skin.1st.nif", Bones) || !ActorsLoadNif(*Data, "a\\a_wolf_1st.nif", Claws)) return Out;
+		ash::nif::SkinnedModelBuilder Builder;
+		Builder.setSkeleton(Bones, "wolf\\skin.1st.nif");
+		Builder.addMeshes(Claws, {}, "a\\a_wolf_1st.nif");
+		Out.Skeleton = "wolf\\skin.1st.nif";
+		Out.Mesh = BuildSkinnedMesh({Builder.build()});
+		return Out;
+	}
 	Out.Look = std::make_shared<ash::esm::NpcLook>(ash::esm::resolveFirstPerson(*Db, Who));
 	if (Out.Look->parts.empty()) return Out;
 	Out.Skeleton = Out.Look->skeleton;

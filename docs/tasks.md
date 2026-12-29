@@ -157,7 +157,7 @@ Where a living person is goes into the save and survives an unload, except for t
 ### A-4 Goods as evidence; a brawl warns. Lane B, S (B-016, B-015) **Done 29 December**
 Goods taken go into the evidence chest of the nearest prison where the data names one. Fellow members: warnings first, then expelled.
 
-### A-5 Smaller. Lane A, S (B-008, B-093, B-094)
+### A-5 Smaller. Lane A, S (B-008, B-093, B-094) **Done 29 December**, but for B-008 (waits for a look at the original) and how bodies lie after a load
 Compare B-008 with the original first (the owner has it). Health kept as gained at each level; bodies lie as they fell.
 
 ---

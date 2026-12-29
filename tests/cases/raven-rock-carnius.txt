@@ -337,8 +337,8 @@ go outdoors by -178127 147051 1025
 run Player->SetHealth 9000
 wait here bm_wolf_hroldar == 2 within 5
 until health tirvel balen < 235 do Ash.Who tirvel balen every 1 within 30
-# By our own rules for the health of people without figures he has 235 and beats the wolves; here they get him weakened.
-run @tirvel balen: SetHealth 20
+# By our own rules for the health of people without figures he has 235 and beats the wolves; here they get him so weak that one bite is enough: with more he may outrun them.
+run @tirvel balen: SetHealth 3
 wait journal CO_9a == 50 within 60
 do Ash.Face hroldar the strange_b 120
 do Ash.Talk hroldar the strange_b

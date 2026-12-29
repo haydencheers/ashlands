@@ -394,3 +394,14 @@ The first entries were written the same morning, some hours after the work, from
   *about* FFmpeg's decoder (names of its parts, no constants); none of it is used.
 - **Checked:** two small trial programs outside the repository; every frame's offsets and lengths in all 17 files. Not checked: that the described parts really decode; any decoder found; whether MIT is truly the
   licence of what `bonkdec` holds, which rests on its author's word; Unreal's present licence on LGPL libraries (its page refused to be read). No build and no test run, as only documents changed.
+
+### The terms of others, read for the release (R-3)
+- **What:** [terms-check.md](terms-check.md): what Unreal's, Bethesda's, ZeniMax's, Steam's, Microsoft's, GitHub's and PolyForm's texts say about publishing our source, each point marked as fact, our reading or
+  a question for others. The README names the trademarks and their owner, carries Unreal's notices and says what our licence does not cover; the head of LICENSE.md says the same of Epic's code; PLAN.md no longer has the original's name in its title.
+- **Why:** card R-3. The terms had been known only from memory or from an old copy, and Epic changed its own on 10 December 2026.
+- **Found:** Epic leaves our code to us. Nothing of Bethesda's permits or names an engine like this, and one sentence of Morrowind's licence can be read against it: the largest open risk. Our licence text is the official one.
+- **Decided by:** the check was planned by the owner and the lead. The wording is the helper agent's. What to do about the open risks is the owner's, and undecided.
+- **Sources:** the official pages listed in terms-check.md; `license.txt` in the player's own install; Epic's component record in the installed engine. Web searches were used to find them. One search also returned a
+  summary of a thread in OpenMW's forum about what licences can forbid; it was not opened or used, and held nothing on how the engine works.
+- **Checked:** the licence compared with the official text by program; the 23 `.uasset` files searched for engine paths and notices; every line of our code of 50 characters or more looked for in Unreal's source, plugins and shaders, today's grass code included: 65 of 18,030 found, all common idioms or SHA-256's public numbers.
+- **Not checked:** Epic's website, which refuses automated reading (Epic's own copy on GitHub was read instead); Epic's brand rules; trademark registers; any country's law. Not legal advice. The title screen still has its old line; nothing was built.

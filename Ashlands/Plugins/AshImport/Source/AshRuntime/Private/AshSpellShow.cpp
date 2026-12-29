@@ -219,8 +219,8 @@ const FAshShowModel* UAshSpellShowSubsystem::ModelOf(const FString& Look, const 
 			if (Tex) MI->SetTextureParameterValue(TEXT("BaseTexture"), Tex);
 			const TCHAR* Names[4] = {TEXT("C0"), TEXT("C1"), TEXT("C2"), TEXT("C3")};
 			for (int32 I = 0; I < 4; ++I) MI->SetVectorParameterValue(Names[I], FLinearColor(C.colours[I][0], C.colours[I][1], C.colours[I][2]));
-			MI->SetVectorParameterValue(TEXT("Alphas"), FLinearColor(C.colours[0][3], C.colours[1][3], C.colours[2][3], C.colours[3][3]) * C.material.alpha);
-			MI->SetScalarParameterValue(TEXT("Bright"), Bright * (C.adds ? 0.8f : 0.6f));
+			MI->SetVectorParameterValue(TEXT("Alphas"), FLinearColor(C.colours[0][3], C.colours[1][3], C.colours[2][3], C.colours[3][3]) * C.material.alpha * (C.adds ? 1.f : 0.5f));
+			MI->SetScalarParameterValue(TEXT("Bright"), Bright * (C.flash ? 0.2f : C.adds ? 0.8f : 0.2f));
 			const FVector3f Pull = AshConvert::Position3f(C.pull[0], C.pull[1], C.pull[2], kShowUnit);
 			MI->SetVectorParameterValue(TEXT("Pull"), FLinearColor(Pull.X, Pull.Y, Pull.Z, 0.f));
 			MI->SetScalarParameterValue(TEXT("Softness"), C.motes.empty() ? 8.f : FMath::Clamp(C.motes[0].size * kShowUnit * 0.4f, 1.f, 30.f));
@@ -668,7 +668,7 @@ UMaterialInterface* UAshSpellShowSubsystem::Glow(int32 Effect, float Strength)
 	if (!Master) return nullptr;
 	MI = UMaterialInstanceDynamic::Create(Master, this);
 	MI->SetVectorParameterValue(TEXT("Colour"), ColourOf(*I));
-	MI->SetScalarParameterValue(TEXT("Strength"), Strength * CVarMagicBright.GetValueOnGameThread());
+	MI->SetScalarParameterValue(TEXT("Strength"), 0.65f * Strength * CVarMagicBright.GetValueOnGameThread());
 	return MI;
 }
 

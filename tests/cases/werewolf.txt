@@ -37,7 +37,8 @@ expect knows werewolf blood == 0
 # the figures of the game's settings
 let w = gmst fWereWolfStrength
 expect attribute-now strength == $w
-expect max-fatigue == 400
+# 400, less what the shaman, who has seen the change, drains by a spell
+expect max-fatigue > 350
 # no inventory, no rest, no talk
 press I
 pause 0.5

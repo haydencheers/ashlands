@@ -635,3 +635,8 @@ The first entries were written the same morning, some hours after the work, from
   once. Later runs, with other work on the computer, failed in changing places (walking, resting in a bed, a person kept away); the code from before this change failed there too. Why is not known. Not the full suite.
 - **Not checked:** anything on a screen or by ear: the pictures, the change of size and resolution, the larger windows, the loudness. That the size chosen comes back after a restart. A progress bar was not made: the load does
   not say how far it is.
+
+### Everything together, 29 December, evening
+- **Checked:** the whole set on the merged version: 583 passed, 2 failed. Both were the cases' own numbers and pass now: a poison whose strength is drawn by chance and was not always enough for its victim;
+  and a werewolf's fatigue while the shaman who saw the change drains it. Three runs at once, with controllers off.
+- **Not checked:** nothing of this day's evening work has been seen or heard by a person; no graphics runs were made.

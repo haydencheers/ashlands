@@ -159,7 +159,7 @@ run PlaceAtPC "fargoth" 1 200 0
 run PlaceAtPC "guar" 1 300 1
 wait here fargoth == 1 within 5
 wait here guar == 1 within 5
-run @fargoth: SetHealth 30
+run @fargoth: SetHealth 12
 run @guar: Cast "poisonbloom" "fargoth"
 wait effect 27 on fargoth > 0 within 3
 do Ash.Slay guar

@@ -64,7 +64,8 @@ Done when: a list of every finding with what was done, a script `tools/public-co
 - Licence: PolyForm Noncommercial 1.0.0, decided 29 December; our copy is the official text. README and `LICENSE.md` carry the notices and say what the licence does not cover.
 - Read from the official texts: Unreal (new terms of 10 December 2026), Bethesda and ZeniMax, Steam, Microsoft, GitHub, PolyForm, dr_libs. Nothing found forbids publishing our source; nothing found of Bethesda's permits it by name.
 - The title screen says that this is an unofficial engine (29 December).
-- **Left, owner:** the open risk with the original's licence; a name or address in the `Required Notice`; a repository name without the original's; contributions; no pictures, or knowingly.
+- **Decided 29 December:** the owner knows the open risk with the original's licence and goes on; other engines for this game have been public for many years. That is tolerance, not permission.
+- **Left, owner:** a name or address in the `Required Notice`; a repository name without the original's; contributions; no pictures, or knowingly.
 - **Later:** Unreal's two sentences in the credits (F-f). Third-party notices only if a built game is ever given out.
 
 ### R-4 A game that runs without the editor. **Not part of the release** (R-1). First version works, 29 December

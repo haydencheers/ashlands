@@ -1,6 +1,6 @@
 Required Notice: Copyright 2026 the author of Project Ashlands
 
-This licence covers our own source code, documents and content files. It gives no rights to the original game, to Unreal Engine, or to anything
+This licence covers our own source code, documents and content files, the grass and clutter included. It gives no rights to the original game, to Unreal Engine, or to anything
 else that belongs to others.
 
 ---

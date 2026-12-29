@@ -24,7 +24,7 @@ Size: S an hour or two, M half a day, L a day or more, as rough guesses. `R/` is
 | F Screens | `R/Ash*Window.cpp`, `Ash*Menu.cpp`, `AshOptions.cpp`, `AshGamepad.cpp`, `AshCharacter.cpp`, `AshMap*.cpp` |
 | G Talk and journal | `R/AshDialogue*.cpp`, `AshChatter.cpp`, `AshJournalWindow.cpp`, `F/dialogue` |
 | Q Quest tests | `tests/sources`, `tests/cases/quest-*.txt`, `guild-*.txt` and the like |
-| R Release | `README.md`, `LICENSE`, `Ashlands/Config`, `*.Build.cs`, `tools`, `R/AshData.cpp` |
+| R Release | `README.md`, `LICENSE.md`, `Ashlands/Config`, `*.Build.cs`, `tools`, `R/AshData.cpp` |
 | P Plugins | new files under `Ashlands/Plugins`, `F/lively`, `F/scatter` |
 
 ---
@@ -123,7 +123,7 @@ The format is agreed: `docs/scatter-proposal.md` in the art repository, taken ov
 Trial with `trials/swamp-tuft` of the art repository. Done when: nothing grows on roads, in doorways, in water or indoors; `Ash.Speed` with and without it is written down (goal: under 2 ms at medium); the owner has seen it.
 
 ### P-3 Clutter by region. Lane P with the art project, M. Needs P-2. **Grass for eight regions is in; left: litter (stones, leaves, twigs), water's edge, the owner's eye on each region**
-Bring in the models of `trials/biomes` as our own plugin content (CC or our licence, decided with R-3), one list for each region from `clutter-plan.md`. Bitter Coast first, then Ascadian Isles, West Gash, Grazelands.
+Bring in the models of `trials/biomes` as our own plugin content (under the licence of the code, decided by the owner on 29 December), one list for each region from `clutter-plan.md`. Bitter Coast first, then Ascadian Isles, West Gash, Grazelands.
 Goes public only if its models and pictures are wholly ours: the leak gate and their provenance notes say so.
 
 ### P-4 Rock faces on steep ground. Lane P, M. After release

@@ -3,7 +3,7 @@
   "id": "ashlands-clutter",
   "name": "Grass and clutter",
   "version": "0.1.0",
-  "licence": "to be chosen",
+  "licence": "PolyForm Noncommercial 1.0.0",
   "note": "Grass that comes with the game. Its models and pictures are our own, drawn by script: provenance.json.",
   "materials": {
     "tuft": { "type": "foliage", "baseColor": "textures/tuft_bc.dds", "normal": "textures/tuft_n.dds", "orm": "textures/tuft_orm.dds" },

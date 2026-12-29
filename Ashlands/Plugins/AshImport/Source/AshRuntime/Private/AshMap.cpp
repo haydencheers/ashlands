@@ -6,6 +6,8 @@
 #include "AshCombatComponent.h"
 #include "AshMagic.h"
 #include "AshOptions.h"
+#include "AshColours.h"
+#include "AshHandy.h"
 #include "AshGamepad.h"
 #include "AshCharacter.h"
 #include "AshReference.h"
@@ -44,8 +46,8 @@ constexpr float kRise = 1.6f * kPixels / kMapCell;  // map pixels per unit of he
 constexpr float kCompassRange = 3.f * kMapCell;  // how far a known place shows on the compass (I)
 constexpr float kHintRange = 1.25f * kMapCell;   // how far an unknown one does (I)
 const FLinearColor kInk(0.93f, 0.86f, 0.68f);
-const FLinearColor kPlace(0.62f, 0.27f, 0.10f);  // buildings, ways and towns: never the colour of a quest
-const FLinearColor kQuest(0.35f, 0.75f, 1.f);
+const FLinearColor& kPlace = AshColours::Place;  // buildings, ways and towns: never the colour of a quest
+const FLinearColor& kQuest = AshColours::Quest;
 const FLinearColor kLitQuest(1.f, 0.82f, 0.25f);  // highlighted in the list
 const FLinearColor kOtherQuest(0.78f, 0.78f, 0.76f);  // quests not followed
 
@@ -138,7 +140,7 @@ public:
 			if (!Seen(E.Bearing)) continue;
 			for (const float Rim : {2.f, 0.f})
 				FSlateDrawElement::MakeBox(Out, Layer + (Rim > 0.f ? 2 : 3), G.ToPaintGeometry(FVector2f(E.Size + Rim), FSlateLayoutTransform(FVector2f(FVector2D(X(E.Bearing), Y) - (E.Size + Rim) * 0.5))),
-					&Dot, ESlateDrawEffect::None, Rim > 0.f ? FLinearColor(0, 0, 0, 0.8f) : FLinearColor(0.9f, 0.05f, 0.03f));
+					&Dot, ESlateDrawEffect::None, Rim > 0.f ? FLinearColor(0, 0, 0, 0.8f) : AshColours::Enemy);
 		}
 		for (const FMark& M : Marks)
 		{
@@ -1140,7 +1142,7 @@ void UAshMapSubsystem::Tick(float DeltaTime)
 	}
 	// North is +Y in the original's space, which is -Y here; yaw runs clockwise from east.
 	const float Heading = float(FRotator::ClampAxis(PC->GetControlRotation().Yaw + 90.f));
-	const bool bShow = !IsOpen() && !(Sc && Sc->IsMenuMode()) && !(Ch && !Ch->Controls.bMapMenu && !Ch->Controls.bViewSwitch);
+	const bool bShow = !AshHandy::DisplayHidden() && !IsOpen() && !(Sc && Sc->IsMenuMode()) && !(Ch && !Ch->Controls.bMapMenu && !Ch->Controls.bViewSwitch);
 	Compass->SetVisibility(bShow ? EVisibility::HitTestInvisible : EVisibility::Collapsed);
 	Compass->Heading = Heading;
 	Compass->Marks.Reset();

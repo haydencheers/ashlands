@@ -199,25 +199,19 @@ Unless marked otherwise the rules are ours (I).
 - **Flight**: a way out is chosen for its room and for leading away, and kept for 0.8 s.
 - **Rings**: every 55 cm waded or swum, now and then about who stands, when somebody or an arrow falls in; twelve at once, within 40 m. Rain makes its own within 25 m.
 
-## 13. The view from behind (ours)
 
-- **V** changes the view, the mouse wheel goes nearer, into one's own eyes and out again (110 to 480 cm), the controller's View button changes it when held for 0.4 s (a tap opens the map). The view of last time is kept with the options.
-- The camera stands behind the right shoulder and comes nearer where a wall is in the way; with less than 55 cm of room one sees from one's own eyes.
-- Whoever stands still can be looked at from all sides: the body turns along only when walking, with a weapon out, or casting. The head looks where one looks.
-- Blows, shots, spells and opening start at the character's own eyes and go to what the crosshair rests on; what stands between the camera and the character is not aimed at.
-- Scripts force and forbid the view (`PCForce1stPerson`, `PCForce3rdPerson`, `DisablePlayerViewSwitch`); the opening does.
-- A lit torch is seen in one's own hand, also from one's own eyes.
+## 15. The start of a character (`ash/character`)
 
-## 14. Tools, traps and the night (ours, I)
+- **Face and hair:** any BODY of type skin, part head or hair, of the player's race and sex, that is neither a vampire's nor marked as not for players (flag 0x2). Until one is chosen: the first by id (I).
+- **Spells of the start** (`startingSpells`): of the spells the data marks for it (SPDT flag 0x2), those that cost no more than the new character's magicka and that the original's way of casting would bring off with a chance of at least
+  `fAutoPCSpellChance` (50): 2 × skill of the school + Willpower / 5 + Luck / 10 − cost. Spells for one attribute or skill need the school's skill at `iAutoSpellAttSkillMin` (70); no more than `iAutoPCSpellMax` (100).
+  The settings are the data's; that they are used so is general knowledge of the game and (I). The spells are given with race, class and sign, and taken back when one of these is changed.
+- **Ten questions** (`classForAnswers`): the words are read from the player's own `Morrowind.ini`; the first answer counts for combat, the second for magic, the third for stealth (I). Seven of a kind: Warrior, Mage, Thief. Else the playable class
+  whose skills are mixed most like the answers: a major skill counts 2, a minor 1, the specialization 4; the least sum of squared differences wins (ours, not the original's table). It is a proposal; any other class may be taken.
+- **A class of one's own** is called what the player likes; until named, what the setting `sCustomClassName` says.
 
-- **Uses**: every pick, probe and hammer has its own; the one begun is used first, and its worth falls with its uses.
-- **Repairing** with a hammer works in `(35 + Armorer + Strength / 10 + Luck / 10) x (0.75 + 0.25 x rest)` per cent of tries, 5 to 100. It then mends `quality x (10 + Armorer)` and teaches. A try that fails costs the use and teaches nothing.
-  A smith never fails.
-- **Recharging** from one's own soul gem works in `30 + Enchant + Intelligence / 10 + Luck / 10` per cent, 5 to 100, and then teaches Enchant. A failure costs the soul.
-- **Traps**: skill is `Security + Agility / 5 + Luck / 10`, as for locks. A trap is noticed, and named under the crosshair, with a skill of 15 more than its spell costs. A probe disarms when `quality x skill` reaches that cost;
-  it does so before the trap springs, seen or not, and the thing stays shut until the next press. Too weak a probe saves nobody.
-- **From afar**: a trapped thing opened with telekinesis from more than 3 m springs on nobody.
-- **Rest** is refused in the air and in the water. Outdoors, away from towns, the region's own visitor comes one rest in four. Under a roof it is whoever lives there and would attack; when they are dead one rests in peace.
-- **Intruders**: those in a place whose door the player has picked greet them as one, until the game is loaded anew; so does a witness of trespass.
-- **Followers** who are left more than 12 m behind for 2 s call out once, with lines the data's scripts have for their race and sex (ten of the twenty have none).
-- **Companions** whose script sets `StayOutside` do not come under a roof. One for hire who is left with less than when hired, and is let go, serves no longer.
+## 16. Comfort at the controls (ours)
+
+- **Always the best blow:** the attack whose least and greatest harm add up to most; chop before slash before thrust where equal.
+- **Dead zone:** a push below it counts for nothing, from there it grows evenly to the full at 95 hundredths. **Vibration:** a wound of 1 or more, by the share of health it takes; an own blow that lands, by its swing.
+- **View distance:** squares of land each way that have everything on them: 1, 2 (as built), 3 or 4.

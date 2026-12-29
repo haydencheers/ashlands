@@ -55,6 +55,9 @@ public:
 	// The controller: sticks, and the buttons without a keyboard twin.
 	void UpdatePad(float DeltaTime, FVector2D& In);
 	void ToggleRun() { bRun = !bRun; }
+	void ToggleAutoMove() { bAutoMove = !bAutoMove; }
+	template <int32 N> void HandyKey();  // AshHandy.h
+	template <int32 N> void PadKey();    // a button that does something else while LT is held
 	static constexpr float kBreathSeconds = 20.f;  // fHoldBreathTime
 	float BreathShare() const;  // air left under water, 0 to 1; -1 while it is full
 	void ToggleSneak();
@@ -130,7 +133,6 @@ private:
 
 	float Burden = 0.f, SwimPractice = 0.f;  // carried weight as a share of the limit
 	bool bAutoMove = false;
-	void ToggleAutoMove() { bAutoMove = !bAutoMove; }
 	bool bRun = false;
 	bool bDevFly = false;
 	bool bSwimming = false;

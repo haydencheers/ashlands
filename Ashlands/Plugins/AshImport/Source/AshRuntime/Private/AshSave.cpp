@@ -209,6 +209,8 @@ struct FAshSaveData
 	TMap<FString, FAshPlan> Plans;  // version 27: rooms seen and notes on the map
 	TArray<FAshMapNote> Notes;
 	TArray<FAshHeard> Heard;   // version 28: what people said of each topic
+	FString Face, Hair, OwnClass;  // version 30
+	TArray<FString> StartSpells;
 	TMap<FString, TArray<FAshPassing>> Passing;  // version 31: opinions of the player that wear off, by reference key
 	int64 Written = 0;         // version 21: when (UTC ticks); a file's own time has whole seconds
 	bool bStartupDue = false;  // from before version 20: the game's Startup script has never run
@@ -287,6 +289,7 @@ struct FAshSaveData
 		if (Version >= 21) A << Who << Written << Explored;
 		// Before that no save said whose it was: by who they are. The same person started twice counts as one.
 		else if (A.IsLoading()) Who = TEXT("old ") + FMD5::HashAnsiString(*FString::Printf(TEXT("%s|%s|%d"), *Name, *Race, bFemale ? 1 : 0).ToLower());  // not class or sign: an autosave can come before they are chosen
+		if (Version >= 30) A << Face << Hair << OwnClass << StartSpells;
 		if (Version >= 31) A << Passing;
 	}
 };
@@ -571,6 +574,7 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 	if (Who.IsEmpty()) Who = FGuid::NewGuid().ToString();
 	D.Who = Who;
 	D.Written = FDateTime::UtcNow().GetTicks();
+	D.Face = Ch.FaceId; D.Hair = Ch.HairId; D.OwnClass = Ch.OwnClass; D.StartSpells = Ch.StartSpells;
 	D.Name = Ch.Name; D.Race = Ch.RaceId; D.Class = Ch.ClassId; D.Sign = Ch.SignId;
 	D.bFemale = Ch.bFemale;
 	D.bNewGame = Ch.bNewGame;
@@ -866,6 +870,7 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	}
 
 	UAshCharacterSubsystem& Ch = *GI->GetSubsystem<UAshCharacterSubsystem>();
+	Ch.FaceId = D.Face; Ch.HairId = D.Hair; Ch.OwnClass = D.OwnClass; Ch.StartSpells = D.StartSpells;
 	Ch.Name = D.Name; Ch.RaceId = D.Race; Ch.ClassId = D.Class; Ch.SignId = D.Sign;
 	Ch.bFemale = D.bFemale;
 	Ch.bNewGame = D.bNewGame;
@@ -1058,7 +1063,7 @@ TArray<FAshSaveInfo> UAshSaveSubsystem::Saves() const
 				const ash::esm::RaceData* Race = Db ? Db->findRace(SaveUtf8(D.Race)) : nullptr;
 				const ash::esm::ClassData* Class = Db ? Db->findClass(SaveUtf8(D.Class)) : nullptr;
 				Known.About = FString::Printf(TEXT("level %d %s %s"), D.LevelsGained + 1, Race && !Race->name.empty() ? *SaveFromUtf8(Race->name) : *SaveWords(D.Race),
-					Class && !Class->name.empty() ? *SaveFromUtf8(Class->name) : *SaveWords(D.Class));
+					Class && !Class->name.empty() ? *SaveFromUtf8(Class->name) : D.Class.StartsWith(TEXT("custom:")) ? (D.OwnClass.IsEmpty() ? TEXT("of an own class") : *D.OwnClass) : *SaveWords(D.Class));
 			}
 		}
 		Out.Add(Known);
@@ -1452,7 +1457,7 @@ void UAshSaveSubsystem::CloseOptions()
 	if (!Options.IsValid()) return;
 	if (GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Options.ToSharedRef());
 	Options.Reset();
-	bBindingKeys = false;
+	bBindingKeys = bResetOptions = false;
 	FocusMenu(nullptr);
 	if (bOptionsFromTitle) OpenTitle();
 }
@@ -1481,12 +1486,28 @@ void UAshSaveSubsystem::FillOptions()
 		Rows.Add({Label, Column, true, [this, Change]() { Change(); FillOptions(); }});
 	};
 	const float Autosave = AshOptions::AutosaveMinutes();
+	const bool bResetAsked = bResetOptions;  // the next press of anything else forgets that it was asked
+	bResetOptions = false;
+	const auto Level = [](int32 L) { return L < 0 ? TEXT("as the quality") : Qualities[FMath::Clamp(L, 0, 3)]; };
+	const auto Hundredths = [](float V) { return FMath::RoundToInt(V * 100.f); };
 	Row(0, FString::Printf(TEXT("Mouse sensitivity: %d%%"), FMath::RoundToInt(AshOptions::LookSensitivity() * 100)), []() { AshOptions::NextLookSensitivity(); });
 	Row(0, FString::Printf(TEXT("Invert mouse up and down: %s"), AshOptions::InvertY() ? TEXT("yes") : TEXT("no")), []() { AshOptions::ToggleInvertY(); });
+	Row(0, FString::Printf(TEXT("Stick speed: %d%%"), Hundredths(AshOptions::StickSpeed())), []() { AshOptions::NextStickSpeed(); });
+	Row(0, FString::Printf(TEXT("Dead zone of the sticks: %d%%"), Hundredths(AshOptions::DeadZone())), []() { AshOptions::NextDeadZone(); });
+	Row(0, AshOptions::Vibration() > 0.f ? FString::Printf(TEXT("Vibration: %d%%"), Hundredths(AshOptions::Vibration())) : FString(TEXT("Vibration: off")), []() { AshOptions::NextVibration(); });
+	static const TCHAR* const Makes[4] = {TEXT("by the controller"), TEXT("Xbox"), TEXT("PlayStation"), TEXT("Nintendo")};
+	Row(0, FString::Printf(TEXT("Names of the buttons: %s"), Makes[AshOptions::PadNames() + 1]), []() { AshOptions::NextPadNames(); });
+	Row(0, FString::Printf(TEXT("Always the best blow: %s"), AshOptions::BestBlow() ? TEXT("yes") : TEXT("no")), []() { AshOptions::ToggleBestBlow(); });
 	Row(0, FString::Printf(TEXT("Field of view: %d"), int32(AshOptions::FieldOfView())), []() { AshOptions::NextFieldOfView(); });
 	Row(0, FString::Printf(TEXT("Motion blur: %s"), AshOptions::MotionBlur() ? TEXT("yes") : TEXT("no")), []() { AshOptions::ToggleMotionBlur(); });
 	Row(0, FString::Printf(TEXT("Volume of everything: %d%%"), FMath::RoundToInt(AshOptions::Volume() * 100)), []() { AshOptions::NextVolume(); });
 	Row(1, FString::Printf(TEXT("Graphics quality: %s"), Qualities[FMath::Clamp(AshOptions::Quality(), 0, 3)]), []() { AshOptions::NextQuality(); });
+	static const TCHAR* const Reach[4] = {TEXT("near"), TEXT("usual"), TEXT("far (slower)"), TEXT("very far (much slower)")};
+	Row(1, FString::Printf(TEXT("View distance: %s"), Reach[AshOptions::ViewDistance() - 1]), []() { AshOptions::NextViewDistance(); });
+	Row(1, FString::Printf(TEXT("Shadows: %s"), Level(AshOptions::Shadows())), []() { AshOptions::NextShadows(); });
+	Row(1, FString::Printf(TEXT("Vertical sync: %s"), AshOptions::VSync() ? TEXT("on") : TEXT("off")), []() { AshOptions::ToggleVSync(); });
+	Row(1, AshOptions::FrameLimit() > 0 ? FString::Printf(TEXT("Frame limit: %d"), AshOptions::FrameLimit()) : FString(TEXT("Frame limit: none")), []() { AshOptions::NextFrameLimit(); });
+	Row(1, FString::Printf(TEXT("Colours for the colour-blind: %s"), AshOptions::PlainColours() ? TEXT("on") : TEXT("off")), []() { AshOptions::TogglePlainColours(); });
 	Row(1, Autosave > 0.f ? FString::Printf(TEXT("Autosave: every %d minutes"), int32(Autosave)) : FString(TEXT("Autosave: off")), []() { AshOptions::NextAutosaveMinutes(); });
 	Row(1, FString::Printf(TEXT("Quest markers: %s"), Map && !Map->QuestMarkers() ? TEXT("off") : TEXT("on")), [this]()
 	{
@@ -1524,8 +1545,14 @@ void UAshSaveSubsystem::FillOptions()
 	Rows.Add({TEXT("Key bindings..."), 0, true, [this]() { bBindingKeys = true; FillOptions(); }});
 	Row(0, TEXT("Controls..."), [this]() { if (UAshGamepadSubsystem* G = GetGameInstance()->GetSubsystem<UAshGamepadSubsystem>()) G->ToggleGuide(); });
 	Row(0, TEXT("Credits..."), [this]() { if (UAshGamepadSubsystem* G = GetGameInstance()->GetSubsystem<UAshGamepadSubsystem>()) G->ToggleCredits(); });
+	Rows.Add({bResetAsked ? TEXT("Reset the options: press again to do it") : TEXT("Reset the options (not keys and screen)"), 1, true, [this, bResetAsked]()
+	{
+		if (bResetAsked) AshOptions::ResetAll();
+		else bResetOptions = true;
+		FillOptions();
+	}});
 	Rows.Add({TEXT("Back"), 1, true, [this]() { CloseOptions(); }});
-	Options->Set(TEXT("Options"), AshPad::Active() ? TEXT("A changes an option. B goes back.") : TEXT("Click an option to change it. Escape to go back."), {TEXT("Controls and sound"), TEXT("Game")}, MoveTemp(Rows));
+	Options->Set(TEXT("Options"), AshPad::Active() ? AshPad::Say(TEXT("A: change an option    B: go back")) : FString(TEXT("Click an option, or go to it with the arrows and press Enter, to change it. Escape to go back.")), {TEXT("Controls and sound"), TEXT("Game")}, MoveTemp(Rows));
 }
 
 static FAutoConsoleCommandWithWorld GAshTitleCmd(TEXT("Ash.Title"), TEXT("Ash.Title: show the title screen"),

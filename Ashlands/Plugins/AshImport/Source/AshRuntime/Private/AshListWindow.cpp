@@ -1,4 +1,5 @@
 #include "AshListWindow.h"
+#include "AshColours.h"
 #include "AshGamepad.h"
 #include "AshQuickKeys.h"
 
@@ -17,8 +18,6 @@ const FLinearColor ListPanel(0.03f, 0.024f, 0.017f, 1.f);
 const FLinearColor ListGold(0.87f, 0.78f, 0.6f, 1.f);
 const FLinearColor ListHeading(0.95f, 0.88f, 0.55f, 1.f);
 const FLinearColor ListDim(0.45f, 0.42f, 0.36f, 1.f);
-const FLinearColor ListGood(0.4f, 0.78f, 0.35f, 1.f);
-const FLinearColor ListBad(0.9f, 0.36f, 0.26f, 1.f);
 const FLinearColor ListButton(0.22f, 0.17f, 0.11f, 1.f);
 
 FSlateFontInfo ListFont(int32 Size) { return FCoreStyle::GetDefaultFontStyle("Regular", Size); }
@@ -60,7 +59,7 @@ void SAshListWindow::Construct(const FArguments& InArgs)
 						SNew(SButton)
 						.ButtonColorAndOpacity(ListButton)
 						.OnClicked_Lambda([this]() { OnClose.ExecuteIfBound(); return FReply::Handled(); })
-						[SNew(STextBlock).Text(FText::FromString(AshPad::Active() ? TEXT("Done  (B)") : TEXT("Done"))).Font(ListFont(15)).ColorAndOpacity(ListGold)]
+						[SNew(STextBlock).Text(FText::FromString(AshPad::Say(AshPad::Active() ? TEXT("Done  (B)") : TEXT("Done")))).Font(ListFont(15)).ColorAndOpacity(ListGold)]
 					]
 				]
 			]
@@ -109,7 +108,7 @@ void SAshListWindow::Set(const FString& Title, const FString& InStatus, const TA
 				+ SHorizontalBox::Slot().FillWidth(1.f)
 				[SNew(STextBlock).Text(FText::FromString(R.Label)).Font(ListFont(14)).ColorAndOpacity(R.bEnabled ? ListGold : ListDim).OverflowPolicy(ETextOverflowPolicy::Ellipsis)]
 				+ SHorizontalBox::Slot().AutoWidth().Padding(R.Note.IsEmpty() ? 0 : 8, 0, 0, 0)
-				[SNew(STextBlock).Text(FText::FromString(R.Note)).Font(ListFont(14)).ColorAndOpacity(R.Tone > 0 ? ListGood : R.Tone < 0 ? ListBad : ListHeading)]
+				[SNew(STextBlock).Text(FText::FromString(R.Note)).Font(ListFont(14)).ColorAndOpacity(R.Tone > 0 ? AshColours::Good : R.Tone < 0 ? AshColours::Bad : ListHeading)]
 			]
 		];
 		Buttons.Add(Button);

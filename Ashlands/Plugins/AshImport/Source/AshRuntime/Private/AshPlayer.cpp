@@ -7,6 +7,7 @@
 #include "AshScripts.h"
 #include "TimerManager.h"
 #include "AshGamepad.h"
+#include "AshHandy.h"
 #include "AshOptions.h"
 #include "AshQuickKeys.h"
 #include "AshMessages.h"
@@ -81,9 +82,9 @@ void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(AshOptions::Key(TEXT("Jump")), IE_Pressed, this, &AAshPlayerCharacter::JumpPressed);
 	Input->BindKey(AshOptions::Key(TEXT("Jump")), IE_Released, this, &ACharacter::StopJumping);
 	Input->BindKey(EKeys::F10, IE_Pressed, this, &AAshPlayerCharacter::ToggleFly);  // development; F is Ready Item
-	Input->BindKey(EKeys::F5, IE_Pressed, this, &AAshPlayerCharacter::QuickSave);
-	Input->BindKey(EKeys::F9, IE_Pressed, this, &AAshPlayerCharacter::QuickLoad);
-	Input->BindKey(EKeys::Escape, IE_Pressed, this, &AAshPlayerCharacter::OpenGameMenu);
+	Input->BindKey(AshOptions::Key(TEXT("Quick save")), IE_Pressed, this, &AAshPlayerCharacter::QuickSave);
+	Input->BindKey(AshOptions::Key(TEXT("Quick load")), IE_Pressed, this, &AAshPlayerCharacter::QuickLoad);
+	Input->BindKey(AshOptions::Key(TEXT("Game menu")), IE_Pressed, this, &AAshPlayerCharacter::OpenGameMenu);
 	Input->BindKey(AshOptions::Key(TEXT("Cast")), IE_Pressed, this, &AAshPlayerCharacter::CastPressed);
 	Input->BindKey(AshOptions::Key(TEXT("Magic")), IE_Pressed, this, &AAshPlayerCharacter::OpenMagicMenu);
 	Input->BindKey(AshOptions::Key(TEXT("Journal")), IE_Pressed, this, &AAshPlayerCharacter::ToggleJournal);
@@ -98,31 +99,37 @@ void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::Gamepad_LeftTrigger, IE_Pressed, this, &AAshPlayerCharacter::BlockPressed);
 	Input->BindKey(EKeys::Gamepad_LeftTrigger, IE_Released, this, &AAshPlayerCharacter::BlockReleased);
 	Input->BindKey(EKeys::Gamepad_RightShoulder, IE_Pressed, this, &AAshPlayerCharacter::CastPressed);
-	Input->BindKey(EKeys::Gamepad_LeftShoulder, IE_Pressed, this, &AAshPlayerCharacter::OpenJournalPad);
-	Input->BindKey(EKeys::Gamepad_LeftThumbstick, IE_Pressed, this, &AAshPlayerCharacter::ToggleRun);
-	Input->BindKey(EKeys::CapsLock, IE_Pressed, this, &AAshPlayerCharacter::ToggleRun);    // always run
-	Input->BindKey(EKeys::Z, IE_Pressed, this, &AAshPlayerCharacter::ToggleAutoMove);
+	Input->BindKey(EKeys::Gamepad_LeftShoulder, IE_Pressed, this, &AAshPlayerCharacter::PadKey<5>);
+	Input->BindKey(EKeys::Gamepad_LeftThumbstick, IE_Pressed, this, &AAshPlayerCharacter::PadKey<6>);
+	Input->BindKey(AshOptions::Key(TEXT("Next weapon")), IE_Pressed, this, &AAshPlayerCharacter::HandyKey<1>);
+	Input->BindKey(AshOptions::Key(TEXT("Previous weapon")), IE_Pressed, this, &AAshPlayerCharacter::HandyKey<2>);
+	Input->BindKey(AshOptions::Key(TEXT("Next spell")), IE_Pressed, this, &AAshPlayerCharacter::HandyKey<3>);
+	Input->BindKey(AshOptions::Key(TEXT("Previous spell")), IE_Pressed, this, &AAshPlayerCharacter::HandyKey<4>);
+	Input->BindKey(AshOptions::Key(TEXT("Hide the display")), IE_Pressed, this, &AAshPlayerCharacter::HandyKey<5>);
+	Input->BindKey(AshOptions::Key(TEXT("Take a picture")), IE_Pressed, this, &AAshPlayerCharacter::HandyKey<6>);
+	Input->BindKey(AshOptions::Key(TEXT("Always run")), IE_Pressed, this, &AAshPlayerCharacter::ToggleRun);    // always run
+	Input->BindKey(AshOptions::Key(TEXT("Walk on by itself")), IE_Pressed, this, &AAshPlayerCharacter::ToggleAutoMove);
 	Input->BindKey(AshOptions::Key(TEXT("View")), IE_Pressed, this, &AAshPlayerCharacter::ToggleView);
 	Input->BindKey(EKeys::MouseScrollUp, IE_Pressed, this, &AAshPlayerCharacter::ZoomIn);
 	Input->BindKey(EKeys::MouseScrollDown, IE_Pressed, this, &AAshPlayerCharacter::ZoomOut);
 	Input->BindKey(EKeys::Gamepad_RightThumbstick, IE_Pressed, this, &AAshPlayerCharacter::ToggleSneak);
-	Input->BindKey(EKeys::Gamepad_Special_Left, IE_Pressed, this, &AAshPlayerCharacter::ViewPressed);
+	Input->BindKey(EKeys::Gamepad_Special_Left, IE_Pressed, this, &AAshPlayerCharacter::PadKey<7>);
 	Input->BindKey(EKeys::Gamepad_Special_Left, IE_Released, this, &AAshPlayerCharacter::ViewReleased);
-	Input->BindKey(EKeys::Gamepad_Special_Right, IE_Pressed, this, &AAshPlayerCharacter::OpenGameMenu);
-	Input->BindKey(EKeys::Gamepad_DPad_Up, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<1>);
-	Input->BindKey(EKeys::Gamepad_DPad_Right, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<2>);
-	Input->BindKey(EKeys::Gamepad_DPad_Down, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<3>);
-	Input->BindKey(EKeys::Gamepad_DPad_Left, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<4>);
+	Input->BindKey(EKeys::Gamepad_Special_Right, IE_Pressed, this, &AAshPlayerCharacter::PadKey<8>);
+	Input->BindKey(EKeys::Gamepad_DPad_Up, IE_Pressed, this, &AAshPlayerCharacter::PadKey<1>);
+	Input->BindKey(EKeys::Gamepad_DPad_Right, IE_Pressed, this, &AAshPlayerCharacter::PadKey<2>);
+	Input->BindKey(EKeys::Gamepad_DPad_Down, IE_Pressed, this, &AAshPlayerCharacter::PadKey<3>);
+	Input->BindKey(EKeys::Gamepad_DPad_Left, IE_Pressed, this, &AAshPlayerCharacter::PadKey<4>);
 	Input->BindKey(AshOptions::Key(TEXT("Character")), IE_Pressed, this, &AAshPlayerCharacter::ToggleSheet);
-	Input->BindKey(EKeys::One, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<1>);
-	Input->BindKey(EKeys::Two, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<2>);
-	Input->BindKey(EKeys::Three, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<3>);
-	Input->BindKey(EKeys::Four, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<4>);
-	Input->BindKey(EKeys::Five, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<5>);
-	Input->BindKey(EKeys::Six, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<6>);
-	Input->BindKey(EKeys::Seven, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<7>);
-	Input->BindKey(EKeys::Eight, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<8>);
-	Input->BindKey(EKeys::Nine, IE_Pressed, this, &AAshPlayerCharacter::QuickKey<9>);
+	Input->BindKey(AshOptions::Key(TEXT("Quick key 1")), IE_Pressed, this, &AAshPlayerCharacter::QuickKey<1>);
+	Input->BindKey(AshOptions::Key(TEXT("Quick key 2")), IE_Pressed, this, &AAshPlayerCharacter::QuickKey<2>);
+	Input->BindKey(AshOptions::Key(TEXT("Quick key 3")), IE_Pressed, this, &AAshPlayerCharacter::QuickKey<3>);
+	Input->BindKey(AshOptions::Key(TEXT("Quick key 4")), IE_Pressed, this, &AAshPlayerCharacter::QuickKey<4>);
+	Input->BindKey(AshOptions::Key(TEXT("Quick key 5")), IE_Pressed, this, &AAshPlayerCharacter::QuickKey<5>);
+	Input->BindKey(AshOptions::Key(TEXT("Quick key 6")), IE_Pressed, this, &AAshPlayerCharacter::QuickKey<6>);
+	Input->BindKey(AshOptions::Key(TEXT("Quick key 7")), IE_Pressed, this, &AAshPlayerCharacter::QuickKey<7>);
+	Input->BindKey(AshOptions::Key(TEXT("Quick key 8")), IE_Pressed, this, &AAshPlayerCharacter::QuickKey<8>);
+	Input->BindKey(AshOptions::Key(TEXT("Quick key 9")), IE_Pressed, this, &AAshPlayerCharacter::QuickKey<9>);
 	Input->BindKey(AshOptions::Key(TEXT("Ready weapon")), IE_Pressed, this, &AAshPlayerCharacter::ReadyWeaponPressed);
 	Input->BindKey(AshOptions::Key(TEXT("Attack")), IE_Pressed, this, &AAshPlayerCharacter::AttackPressed);
 	Input->BindKey(AshOptions::Key(TEXT("Attack")), IE_Released, this, &AAshPlayerCharacter::AttackReleased);
@@ -131,7 +138,7 @@ void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(AshOptions::Key(TEXT("Block")), IE_Pressed, this, &AAshPlayerCharacter::BlockPressed);
 	Input->BindKey(AshOptions::Key(TEXT("Block")), IE_Released, this, &AAshPlayerCharacter::BlockReleased);
 	Input->BindKey(AshOptions::Key(TEXT("Inventory")), IE_Pressed, this, &AAshPlayerCharacter::ToggleInventory);
-	Input->BindKey(EKeys::Tab, IE_Pressed, this, &AAshPlayerCharacter::ToggleInventory);
+	Input->BindKey(AshOptions::Key(TEXT("Inventory, second key")), IE_Pressed, this, &AAshPlayerCharacter::ToggleInventory);
 }
 
 void AAshPlayerCharacter::Rebind()
@@ -393,6 +400,26 @@ void AAshPlayerCharacter::ToggleSheet()
 }
 
 template <int32 N> void AAshPlayerCharacter::QuickKey() { AshQuickKeys::Use(GetGameInstance(), N); }
+
+template <int32 N> void AAshPlayerCharacter::HandyKey()
+{
+	if (N <= 2) AshHandy::NextWeapon(GetGameInstance(), N == 1 ? 1 : -1);
+	else if (N <= 4) AshHandy::NextSpell(GetGameInstance(), N == 3 ? 1 : -1);
+	else if (N == 5) AshHandy::ToggleDisplay(GetGameInstance());
+	else AshHandy::TakePicture(GetGameInstance());
+}
+
+template <int32 N> void AAshPlayerCharacter::PadKey()
+{
+	static const FKey Keys[] = {EKeys::Gamepad_DPad_Up, EKeys::Gamepad_DPad_Right, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_LeftShoulder, EKeys::Gamepad_LeftThumbstick,
+		EKeys::Gamepad_Special_Left, EKeys::Gamepad_Special_Right};
+	if (AshHandy::WithTrigger(Cast<APlayerController>(GetController()), Keys[N - 1])) return;
+	if (N <= 4) AshQuickKeys::Use(GetGameInstance(), N);
+	else if (N == 5) OpenJournalPad();
+	else if (N == 6) ToggleRun();
+	else if (N == 7) ViewPressed();  // let go: the map; held: the other view
+	else OpenGameMenu();
+}
 
 void AAshPlayerCharacter::OpenMagicMenu()
 {
@@ -939,7 +966,7 @@ void AAshPlayerCharacter::UpdatePad(float DeltaTime, FVector2D& In)
 	const FVector2D Look = AshPad::DeadZone(PC->GetInputAnalogKeyState(EKeys::Gamepad_RightX), PC->GetInputAnalogKeyState(EKeys::Gamepad_RightY));
 	if (Look.IsZero()) return;
 	// Squared for fine aim near the middle; up on the stick looks up unless inverted.
-	const float Speed = float(Look.Size()) * AshOptions::LookSensitivity() * DeltaTime;
+	const float Speed = float(Look.Size()) * AshOptions::StickSpeed() * DeltaTime;
 	FRotator R = PC->GetControlRotation();
 	R.Yaw += float(Look.X) * Speed * 170.f;
 	R.Pitch = FMath::Clamp(FRotator::NormalizeAxis(R.Pitch) + float(Look.Y) * Speed * 120.f * (bInvertY ? -1.f : 1.f), -89.f, 89.f);

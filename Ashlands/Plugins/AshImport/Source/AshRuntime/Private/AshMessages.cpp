@@ -85,7 +85,7 @@ static FString ExpandActionKeys(const FString& In)
 			static const TPair<const TCHAR*, const TCHAR*> Pad[] = {{TEXT("Activate"), TEXT("A")}, {TEXT("Journal"), TEXT("LB")}, {TEXT("Jump"), TEXT("Y")},
 				{TEXT("Run"), TEXT("Left stick click")}, {TEXT("ReadyItem"), TEXT("X")}, {TEXT("ReadyMagic"), TEXT("RB")}, {TEXT("RestMenu"), TEXT("B, then Rest")}};
 			if (AshPad::Active())
-				for (const auto& K : Pad) if (Name.Equals(K.Key, ESearchCase::IgnoreCase)) Key = K.Value;
+				for (const auto& K : Pad) if (Name.Equals(K.Key, ESearchCase::IgnoreCase)) Key = AshPad::Button(K.Value);
 			Out += Key.IsEmpty() ? Name : Key;
 			I = J;
 			continue;

@@ -6,6 +6,9 @@
 #include "AshOptions.h"
 #include "ash/script/Host.h"
 #include "AshGamepad.h"
+#include "AshColours.h"
+#include "AshUnits.h"
+#include "AshHandy.h"
 #include "AshWear.h"
 #include "AshMagic.h"
 #include "UObject/UObjectIterator.h"
@@ -58,6 +61,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogAshFight, Log, All);
 
 namespace
 {
+const FLinearColor HudBreath(0.55f, 0.85f, 0.95f);
 constexpr float kSwingHit = 0.14f, kSwingEnd = 0.32f;  // seconds after release (I)
 }
 
@@ -116,7 +120,7 @@ public:
 
 	void Construct(const FArguments&)
 	{
-		auto Bar = [](TAttribute<TOptional<float>> Pct, FLinearColor C) -> TSharedRef<SWidget>
+		auto Bar = [](TAttribute<TOptional<float>> Pct, const FLinearColor& C) -> TSharedRef<SWidget>
 		{
 			// A dark track with a coloured fill whose width follows the value.
 			return SNew(SBox).WidthOverride(180.f).HeightOverride(9.f).Padding(FMargin(0, 1))
@@ -125,7 +129,7 @@ public:
 				.HAlign(HAlign_Left)
 				[
 					SNew(SBox).WidthOverride_Lambda([Pct]() { return 180.f * FMath::Clamp(Pct.Get().Get(0.f), 0.f, 1.f); })
-					[SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(C)]
+					[SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor_Lambda([Now = &C]() { return FSlateColor(*Now); })]
 				]
 			];
 		};
@@ -144,11 +148,11 @@ public:
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
 				[
 					SNew(SBox).Visibility_Lambda([this]() { return Breath >= 0 ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-					[Bar(TAttribute<TOptional<float>>::CreateLambda([this]() { return TOptional<float>(Breath); }), FLinearColor(0.55f, 0.85f, 0.95f))]
+					[Bar(TAttribute<TOptional<float>>::CreateLambda([this]() { return TOptional<float>(Breath); }), HudBreath)]
 				]
-				+ SVerticalBox::Slot().AutoHeight()[Bar(TAttribute<TOptional<float>>::CreateLambda([this]() { return TOptional<float>(Health); }), FLinearColor(0.75f, 0.08f, 0.05f))]
-				+ SVerticalBox::Slot().AutoHeight()[Bar(TAttribute<TOptional<float>>::CreateLambda([this]() { return TOptional<float>(Magicka); }), FLinearColor(0.1f, 0.2f, 0.85f))]
-				+ SVerticalBox::Slot().AutoHeight()[Bar(TAttribute<TOptional<float>>::CreateLambda([this]() { return TOptional<float>(Fatigue); }), FLinearColor(0.1f, 0.6f, 0.15f))]
+				+ SVerticalBox::Slot().AutoHeight()[Bar(TAttribute<TOptional<float>>::CreateLambda([this]() { return TOptional<float>(Health); }), AshColours::Health)]
+				+ SVerticalBox::Slot().AutoHeight()[Bar(TAttribute<TOptional<float>>::CreateLambda([this]() { return TOptional<float>(Magicka); }), AshColours::Magicka)]
+				+ SVerticalBox::Slot().AutoHeight()[Bar(TAttribute<TOptional<float>>::CreateLambda([this]() { return TOptional<float>(Fatigue); }), AshColours::Fatigue)]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 0)
 				[
 					SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 12)).ColorAndOpacity(FLinearColor(0.9f, 0.75f, 0.4f))
@@ -890,12 +894,13 @@ void UAshCombatSubsystem::AttackPressed()
 
 uint8 UAshCombatSubsystem::AttackFromMovement() const
 {
+	if (AshOptions::BestBlow()) return AshHandy::BestBlow(EquippedWeapon());
 	UWorld* W = GetGameInstance()->GetWorld();
 	if (APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr)
 	{
 		const FVector2D Stick = AshPad::DeadZone(PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX), PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftY));
-		if (PC->IsInputKeyDown(EKeys::A) || PC->IsInputKeyDown(EKeys::D) || FMath::Abs(Stick.X) > 0.5) return uint8(ash::combat::AttackType::Slash);
-		if (PC->IsInputKeyDown(EKeys::W) || FMath::Abs(Stick.Y) > 0.5) return uint8(ash::combat::AttackType::Thrust);
+		if (PC->IsInputKeyDown(AshOptions::Key(TEXT("Left"))) || PC->IsInputKeyDown(AshOptions::Key(TEXT("Right"))) || FMath::Abs(Stick.X) > 0.5) return uint8(ash::combat::AttackType::Slash);
+		if (PC->IsInputKeyDown(AshOptions::Key(TEXT("Forward"))) || FMath::Abs(Stick.Y) > 0.5) return uint8(ash::combat::AttackType::Thrust);
 	}
 	return uint8(ash::combat::AttackType::Chop);
 }
@@ -979,6 +984,7 @@ void UAshCombatSubsystem::LandPlayerSwing()
 		PendingType == 0 ? TEXT("chop") : PendingType == 1 ? TEXT("slash") : TEXT("thrust"), *Best->GetOwner()->GetActorNameOrLabel(), H.damage, H.fatigueDamage);
 	const UAshInventorySubsystem* Bag = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
 	const float Sharp = Wp && Bag ? AshWear::Factor(GetGameInstance(), Bag->EquippedWeapon()) : 1.f;
+	AshPad::Shake(0.25f + 0.25f * PendingSwing, 0.1f);
 	DeliverHit(PC->GetPawn(), Best->GetOwner(), H.damage * Sharp, H.fatigueDamage, H.knockdown, Wp, nullptr, H.handToHand && !bClaws);
 }
 
@@ -1461,7 +1467,7 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 	if (Hud.IsValid())
 	{
 		Hud->Health = S.maxHealth > 0.f ? FMath::Clamp(S.health / S.maxHealth, 0.f, 1.f) : 0.f;
-		if (const UAshSaveSubsystem* Sa = GetGameInstance()->GetSubsystem<UAshSaveSubsystem>()) Hud->SetVisibility(Sa->IsTitleOpen() || Sa->WantsScenery() ? EVisibility::Collapsed : EVisibility::HitTestInvisible);
+		if (const UAshSaveSubsystem* Sa = GetGameInstance()->GetSubsystem<UAshSaveSubsystem>()) Hud->SetVisibility(AshHandy::DisplayHidden() || Sa->IsTitleOpen() || Sa->WantsScenery() ? EVisibility::Collapsed : EVisibility::HitTestInvisible);
 		Hud->Magicka = S.maxMagicka > 0.f ? FMath::Clamp(S.magicka / S.maxMagicka, 0.f, 1.f) : 0.f;
 		Hud->Fatigue = S.maxFatigue > 0.f ? FMath::Clamp(S.fatigue / S.maxFatigue, 0.f, 1.f) : 0.f;
 		Hud->Flash = HitFlash;

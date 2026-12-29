@@ -707,31 +707,21 @@ The first entries were written the same morning, some hours after the work, from
 ### Everything that is left, in one list
 - **What:** docs/remaining.md, 53 rows, from all plans and lists; four findings of the audit had no card. **Decided by:** the owner asked for it. Older plans still call things missing that are done; the code decided.
 
-### The view from behind (F-g), and a torch in sight
-- **What:** the player has a body, moved by the original's own clips, with what they wear and hold; a camera behind them that keeps off walls (`AshBehind`, `AAshPlayerCharacter::PlaceView`; spec/rules.md 13).
-- **Decided by:** the plan; the owner asked to go on with the list. Mine: the keys, the distances, that one who stands still can be looked at from the front.
-- **On the way:** for a torch in first person the whole body's movement put a shoulder before the eye; now only the torch is shown.
-- **Checked:** seven cases, among them what the body does move by move; pictures by day and night, standing, armed, crouched. **Not checked:** a fight from behind by hand; swimming and levitating by eye; beast races; how the wheel and the held button feel.
-- **Left:** a werewolf's own body from behind (one sees the person); hands at a lock.
 
-### People wear the best they own (B-031)
-- **What:** everyone puts on the best of what they have for each place, armour by rating and wear, clothes by price, nothing broken, nothing their feet or head do not fit; they change at once when given or robbed of something (`AshOutfit`).
-  Guards show the helmets, pauldrons and shields that their records leave to chance. In fights the same pieces protect them.
-- **Decided by:** the plan; by price and rating as the original is known to do. **Checked:** two new cases, looting, bodies, those for hire. **Not checked:** by eye; the cost of many different outfits in memory.
-
-### Swimmers, leaps, bodies, the unconscious (B-087, B-094, a part of B-100)
-- **What:** swimming speed follows Speed and Athletics; a full pack takes 30 % off a leap; a body lies after a load in the pose it fell into; the unconscious lie and breathe; women stand in the two ways the data gives them alone.
-- **Decided by:** the list. Mine: the 30 %. **Sources:** the data's animation files: of 97 movements women have two of their own; only beast races have one for storms. **Checked:** two new cases and those near by. **Not checked:** by eye.
-
-### Crafts, dealings and nights (rows 2, 8 to 11 and 27 to 29 of remaining.md)
-- **What:** potions with a name; mending and recharging that can fail; picks, probes and hammers with uses of their own; one offer for several goods; traps that are seen, probed first, and harmless from afar; others' beds, crimes heard and
-  told; opinions that wear off; dialogue by the player's numbers as magic has them; lines for intruders and for those left behind; script functions that reach their target; rest broken indoors and refused in air and water; companions who
-  stay outside or leave unpaid; item events for dropping, repairing and spending a soul gem. Rules: spec/rules.md 6, 7.3, 7.4 and 14. Save version 31.
-- **Decided by:** the owner asked for the rows of the list; every number and the form of the one offer are mine.
-- **Sources:** the records, scripts and dialogue of the three masters; general knowledge of the game and of its editor's names for script variables (OnPCDrop, OnPCRepair, StayOutside). Nothing else.
-- **Found in the data:** no script uses OnPCDrop, OnPCRepair or StayOutside; Azura's Star has a script in the data that its record does not name, so the Star is still handled by us. There is no topic for following: those lines are only
-  used by scripts, and are taken from there.
-- **Mended on the way:** the window for mending said "Nothing needs repair" over a full list (AshServices.cpp, the rows were moved away before they were counted).
-- **Checked:** 24 new cases (`crafts.txt`, `dealings.txt`, `nights.txt`), and 287 neighbouring cases and 4 scenarios once, none failed; the format tests, 258, none failed. A save of version 23 loads, and is written again as 31. The new cases were not run against the game as it was before. Not the full suite.
-- **Not checked:** an old save with a half used pick, loaded (its uses go over to one pick); the item events, for want of a script that asks; how the longer text under the crosshair and the offer look; nobody has heard the new lines.
-- **Left:** `Equip` aimed at others does nothing yet (belongs to row 1).
+### The start of a character, keys, options, controller (rows 21 to 26; F-a, F-e, F-f)
+- **What, the start:** race, sex, face and hair are chosen beside a figure one can turn, near enough to see the face; ten questions lead to a class, or one is picked, or made in 13 steps (with a way back) and named; the skills of the
+  start teach spells; the name is asked for by the box that has letters for the controller. The choice shows on the figure in the inventory and, new, in the character sheet. Save version 30: face, hair, the class's name, the spells given.
+- **What, keys:** 47 actions, all of them settable, among them the menu, quick save and load, always run, walking on, the quick keys and eight keys inside windows; a key the player chose earlier is never taken by a new action. Windows still
+  know only the keys they were built with: the key pressed is exchanged for that one before it reaches them. In every window the arrows bring and move the highlight, Enter chooses; Escape now ends a conversation too.
+- **What, handy things:** next and previous weapon (] and [) and spell (= and -), H hides the display, F12 keeps a picture in Documents\Ashlands; with the controller LT held and d-pad, View, Menu, LB, left stick click. Always the best blow.
+- **What, options:** view distance, shadows, vertical sync, frame limit; stick speed, dead zone, vibration, the buttons' names (Xbox, PlayStation, Nintendo, or by the controller); colours for the colour-blind; everything reset. What the
+  player has set stays; the stick is as fast as the mouse until chosen, and the engine's settings are touched only by a choice.
+- **What, loading:** a bar under the moving dots, by the things placed so far. Before the building begins nothing is claimed.
+- **Decided by:** the coordinator's task from the owner's list. Mine: the keys, the numbers, view distance as squares of land (the engine's own setting would have changed next to nothing here), names of buttons instead of pictures, and that
+  characters made earlier are not given the spells of the start.
+- **Sources:** BODY, SPEL, CLAS and GMST records and `[Question n]` in the player's `Morrowind.ini`, read when asked, none of it copied; general knowledge of how the original counts chances; for the colours the published set of Okabe and Ito.
+  The original's table from answers to classes was not looked up: ours is another (spec/rules.md 15).
+- **Mended on the way:** a class of one's own was called by its inner code in talk and in the list of saves; the keys for slash and thrust were always A, D and W, whatever was set; the class builder did not hear Escape.
+- **Checked:** format tests; `chargen.txt` (8), `handy.txt` (5), 12 new cases in `options.txt`, and those near by, without graphics; a build with every file on its own.
+- **Not checked:** anything seen or felt: the figure and its nearness, layout, colours, the bar, vibration, which make a controller says it is, vertical sync and frame limit, the picture written. No save older than this version was loaded.
+- **Left:** the controller's buttons cannot be changed; people whose numbers are worked out still get no worked-out spells (B-038, second half); a class of one's own has no description.

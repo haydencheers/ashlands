@@ -24,42 +24,34 @@ namespace
 {
 TAutoConsoleVariable<float> CVarPortraitLight(TEXT("ash.Portrait.Light"), 1.f, TEXT("Brightness of the figure in the inventory"));
 constexpr float kPortraitAway = 60000.f;  // cm above the player
-
-// The player has chosen no face yet: the first of their race and sex.
-std::string FirstPart(const ash::esm::WorldDatabase& Db, const std::string& Race, bool bFemale, int32 Part)
-{
-	std::string Best;
-	for (const auto& [Key, B] : Db.baseObjects())
-	{
-		if (!B.body || B.body->type != 0 || B.body->vampire || B.body->part != Part || ((B.body->flags & 1) != 0) != bFemale) continue;
-		if (B.body->flags & 2) continue;  // not for players
-		if (ash::esm::toLowerAscii(B.body->race) != ash::esm::toLowerAscii(Race) || FString(UTF8_TO_TCHAR(Key.c_str())).EndsWith(TEXT(".1st"))) continue;
-		if (Best.empty() || Key < ash::esm::toLowerAscii(Best)) Best = B.id;
-	}
-	return Best;
-}
 }  // namespace
 
-bool AshPlayerRecord(UGameInstance* GI, const ash::esm::WorldDatabase& Db, ash::esm::BaseObject& Me, FString& Key)
+bool AshPlayerRecord(UGameInstance* GI, const ash::esm::WorldDatabase& Db, ash::esm::BaseObject& Me, FString& Key, const FAshTriedLook* Tried)
 {
 	UAshCharacterSubsystem* Character = GI ? GI->GetSubsystem<UAshCharacterSubsystem>() : nullptr;
 	const UAshInventorySubsystem* Inventory = GI ? GI->GetSubsystem<UAshInventorySubsystem>() : nullptr;
 	if (!Character || !Inventory || Character->Pc().race.empty()) return false;
 	const ash::character::Character& Pc = Character->Pc();
-	Key = FString(UTF8_TO_TCHAR(Pc.race.c_str())) + (Pc.female ? TEXT("/f") : TEXT("/m"));
+	const std::string Race = Tried ? std::string(TCHAR_TO_UTF8(*Tried->Race)) : Pc.race;
+	const bool bFemale = Tried ? Tried->bFemale : Pc.female;
+	const FString Face = Tried ? Tried->Face : Character->Face(), Hair = Tried ? Tried->Hair : Character->Hair();
+	const ash::esm::RaceData* Kind = Db.findRace(Race);
+	const bool bBeast = Kind && (Kind->flags & ash::esm::kRaceBeast);
+	Key = FString(UTF8_TO_TCHAR(Race.c_str())) + (bFemale ? TEXT("/f/") : TEXT("/m/")) + Face + TEXT("/") + Hair;
 	Me.id = "player";
 	Me.type = ash::esm::BaseType::Npc;
 	Me.actor.emplace();
-	Me.actor->race = Pc.race;
-	if (Pc.female) Me.actor->flags |= ash::esm::kNpcFemale;
+	Me.actor->race = Race;
+	if (bFemale) Me.actor->flags |= ash::esm::kNpcFemale;
 	for (const auto& [Slot, Id] : Inventory->Equipped)
 	{
 		if (Slot == TEXT("weapon") || Slot == TEXT("ammo") || !Inventory->IsEquipped(Id)) continue;
+		if (Tried && bBeast && (Slot == TEXT("cloth1") || Slot == TEXT("armor5") || Slot == TEXT("armor0"))) continue;  // what they could not put on
 		Me.actor->inventory.emplace_back(1, std::string(TCHAR_TO_UTF8(*Id)));
 		Key += TEXT("/") + Id;
 	}
-	Me.actor->head = FirstPart(Db, Pc.race, Pc.female, 0);
-	Me.actor->hair = FirstPart(Db, Pc.race, Pc.female, 1);
+	Me.actor->head = TCHAR_TO_UTF8(*Face);
+	Me.actor->hair = TCHAR_TO_UTF8(*Hair);
 	return true;
 }
 
@@ -121,7 +113,7 @@ AAshPortrait::AAshPortrait()
 	}
 }
 
-AAshPortrait* AAshPortrait::Make(UWorld* World, UTextureRenderTarget2D* Into)
+AAshPortrait* AAshPortrait::Make(UWorld* World, UTextureRenderTarget2D* Into, bool bClose)
 {
 	const APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
 	if (!FApp::CanEverRender() || !Into || !PC || !PC->GetPawn()) return nullptr;
@@ -131,6 +123,8 @@ AAshPortrait* AAshPortrait::Make(UWorld* World, UTextureRenderTarget2D* Into)
 	AAshPortrait* Me = World->SpawnActor<AAshPortrait>(PC->GetPawn()->GetActorLocation() + FVector(0, 0, kPortraitAway), FRotator::ZeroRotator, Params);
 	if (!Me) return nullptr;
 	Me->Camera->TextureTarget = Into;
+	Me->bNear = bClose;
+	if (bClose) Me->Camera->FOVAngle = 7.5f;  // some 55 cm across
 	// A dark wall behind, for the lamps to fall on.
 	UStaticMeshComponent* Wall = NewObject<UStaticMeshComponent>(Me);
 	Wall->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")));
@@ -154,6 +148,33 @@ AAshPortrait* AAshPortrait::Make(UWorld* World, UTextureRenderTarget2D* Into)
 	return Me;
 }
 
+void AAshPortrait::Try(const FString& Race, bool bFemale, const FString& Face, const FString& Hair) { Tried = FAshTriedLook{Race, Face, Hair, bFemale}; }
+
+TSharedPtr<FSlateBrush> FAshFigure::Open(UWorld* World, bool bClose)
+{
+	Close();
+	if (!World || !FApp::CanEverRender()) return nullptr;
+	if (!Picture)
+	{
+		Picture = TStrongObjectPtr<UTextureRenderTarget2D>(NewObject<UTextureRenderTarget2D>(GetTransientPackage()));
+		Picture->RenderTargetFormat = RTF_RGBA8;
+		Picture->TargetGamma = 2.2f;
+		Picture->ClearColor = FLinearColor::Black;
+		Picture->InitAutoFormat(AAshPortrait::Width, AAshPortrait::Height);
+		Brush = MakeShared<FSlateBrush>();
+		Brush->SetResourceObject(Picture.Get());
+		Brush->ImageSize = FVector2D(AAshPortrait::Width / 2, AAshPortrait::Height / 2);
+	}
+	Actor = AAshPortrait::Make(World, Picture.Get(), bClose);
+	return Actor.IsValid() ? Brush : nullptr;
+}
+
+void FAshFigure::Close()
+{
+	if (Actor.IsValid()) Actor->Destroy();
+	Actor.Reset();
+}
+
 void AAshPortrait::Dress()
 {
 	UGameInstance* GI = GetGameInstance();
@@ -162,7 +183,7 @@ void AAshPortrait::Dress()
 	const ash::esm::WorldDatabase* Db = Assets ? Assets->Records() : nullptr;
 	ash::esm::BaseObject Me;
 	FString Wanted;
-	if (!Db || !Inventory || !AshPlayerRecord(GI, *Db, Me, Wanted)) return;
+	if (!Db || !Inventory || !AshPlayerRecord(GI, *Db, Me, Wanted, Tried.GetPtrOrNull())) return;
 	if (Wanted != Look)
 	{
 		Look = Wanted;
@@ -186,6 +207,8 @@ void AAshPortrait::Dress()
 		Body->SetRelativeScale3D(Asset.Scale);
 		// Feet on the floor of the picture.
 		Body->SetRelativeLocation(FVector(0, 0, -float(Asset.Mesh->GetImportedBounds().GetBox().Min.Z) * float(Asset.Scale.Z)));
+		const float Tall = float(Asset.Mesh->GetImportedBounds().GetBox().GetSize().Z * Asset.Scale.Z);
+		if (bNear) Camera->SetRelativeLocation(FVector(430.f, 0.f, Tall - 24.f));
 		Idle = Assets->Clip(Asset.Skeleton, "Idle");
 		AshAnim::Play(Body, Idle, true);
 	}

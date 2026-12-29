@@ -2,6 +2,8 @@
 #include "AshActors.h"
 #include "AshBag.h"
 #include "AshPortrait.h"
+#include "AshHandy.h"
+#include "AshOptions.h"
 #include "AshCombatComponent.h"
 #include "AshCompanions.h"
 #include "ash/magic/Magic.h"
@@ -664,7 +666,8 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 		}
 	}
 	if (!Text.IsEmpty() && bFoe) Text.Reset();
-	if (!Text.IsEmpty() && bPrompt) Text += AshPad::Active() ? TEXT("\n(A)") : TEXT("\n(E)");
+	if (!Text.IsEmpty() && bPrompt) Text += FString::Printf(TEXT("\n(%s)"), AshPad::Active() ? *AshPad::Button(TEXT("A")) : *AshOptions::KeyName(TEXT("Activate")));
+	if (AshHandy::DisplayHidden()) Text.Reset();
 	if (Text == FocusText) return;
 	FocusText = Text;
 	if (!GEngine || !GEngine->GameViewport) return;

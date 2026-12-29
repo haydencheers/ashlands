@@ -271,3 +271,51 @@ TEST(character_masters_make_character) {
     recompute(*db, c);
     CHECK_EQ(c.magicka, 140);
 }
+
+// The counts are the BODY records' own (type skin, part head or hair, not a vampire's, not kept from players).
+TEST(character_looks) {
+    const WorldDatabase* db = masters();
+    if (!db) return;
+    CHECK_EQ(int(looks(*db, "Dark Elf", false, 0).size()), 17);
+    CHECK_EQ(int(looks(*db, "Argonian", true, 0).size()), 3);
+    for (const RaceData* r : playableRaces(*db))
+        for (int32_t part : {0, 1})
+            for (bool female : {false, true}) {
+                const auto v = looks(*db, r->id, female, part);
+                CHECK(v.size() >= 3);
+                for (const std::string& id : v) {
+                    const BaseObject* b = db->findBase(id);
+                    CHECK(b && b->body && !b->body->vampire && toLowerAscii(b->body->race) == toLowerAscii(r->id));
+                }
+            }
+}
+
+TEST(character_starting_spells) {
+    const WorldDatabase* db = masters();
+    if (!db) return;
+    const auto has = [](const std::vector<std::string>& v, const char* id) { return std::find(v.begin(), v.end(), id) != v.end(); };
+    const auto mage = startingSpells(*db, makeCharacter(*db, "a", "high elf", false, "mage", ""));
+    CHECK(has(mage, "fire bite"));     // Destruction is a mage's major skill, the spell costs 6
+    CHECK(!has(mage, "tap energy"));   // costs more than anybody starts with
+    CHECK(mage.size() >= 4);
+    CHECK(startingSpells(*db, makeCharacter(*db, "a", "nord", false, "warrior", "")).empty());
+    for (const std::string& id : mage) CHECK((db->findSpell(id)->flags & 2u) != 0);
+}
+
+TEST(character_answers) {
+    const WorldDatabase* db = masters();
+    if (!db) return;
+    CHECK(classForAnswers(*db, 10, 0, 0) == "warrior");
+    CHECK(classForAnswers(*db, 1, 7, 2) == "mage");
+    CHECK(classForAnswers(*db, 0, 3, 7) == "thief");
+    // Every way to answer leads to a class one could have picked, and most of the classes can be reached.
+    std::vector<std::string> seen;
+    for (int c = 0; c <= 10; ++c)
+        for (int m = 0; m + c <= 10; ++m) {
+            const std::string id = classForAnswers(*db, c, m, 10 - c - m);
+            const ClassData* k = db->findClass(id);
+            CHECK(k && (k->playable & 1u));
+            if (std::find(seen.begin(), seen.end(), id) == seen.end()) seen.push_back(id);
+        }
+    CHECK(seen.size() >= 10);
+}

@@ -80,14 +80,14 @@ public:
 		[
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(2.f)[Button(TEXT("Capitals"), [this]() { bLarge = !bLarge; })]
-			+ SHorizontalBox::Slot().FillWidth(2.f).Padding(2.f)[Button(TEXT("Space  (Y)"), [this]() { Type(TEXT(" ")); })]
-			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(2.f)[Button(TEXT("Rub out  (X)"), [this]() { RubOut(); })]
+			+ SHorizontalBox::Slot().FillWidth(2.f).Padding(2.f)[Button(AshPad::Say(TEXT("Space  (Y)")), [this]() { Type(TEXT(" ")); })]
+			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(2.f)[Button(AshPad::Say(TEXT("Rub out  (X)")), [this]() { RubOut(); })]
 		];
 		Grid.AddDefaulted();
 		const TSharedRef<SHorizontalBox> Answers = SNew(SHorizontalBox);
 		if (!Box.Third.IsEmpty()) Answers->AddSlot().AutoWidth()[Button(Box.Third, [this]() { Finish(EAnswer::Third); })];
 		Answers->AddSlot().FillWidth(1.f)[SNullWidget::NullWidget];
-		Answers->AddSlot().AutoWidth().Padding(0, 0, 8, 0)[Button(TEXT("Cancel"), [this]() { Finish(EAnswer::No); })];
+		if (!Box.bMust) Answers->AddSlot().AutoWidth().Padding(0, 0, 8, 0)[Button(TEXT("Cancel"), [this]() { Finish(EAnswer::No); })];
 		Answers->AddSlot().AutoWidth()[Button(Box.Yes, [this]() { Finish(EAnswer::Yes); })];
 		ChildSlot
 		[
@@ -104,15 +104,15 @@ public:
 						+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(Box.Title)).AutoWrapText(true).Font(FCoreStyle::GetDefaultFontStyle("Regular", 17)).ColorAndOpacity(WriteHeading)]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0, 12, 0, 10)
 						[
-							SAssignNew(Line, SEditableTextBox).Font(FCoreStyle::GetDefaultFontStyle("Regular", 15)).SelectAllTextWhenFocused(false)
+							SAssignNew(Line, SEditableTextBox).Font(FCoreStyle::GetDefaultFontStyle("Regular", 15)).SelectAllTextWhenFocused_Lambda([this]() { return Box.bReplace; })
 							.Text_Lambda([this]() { return FText::FromString(Words); })
-							.OnTextChanged_Lambda([this](const FText& T) { Words = T.ToString().Left(Box.Max); })
+							.OnTextChanged_Lambda([this](const FText& T) { if (Words != T.ToString()) Box.bReplace = false; Words = T.ToString().Left(Box.Max); })
 						]
 						+ SVerticalBox::Slot().AutoHeight()[Letters]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 10)
 						[
 							SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 11)).ColorAndOpacity(WriteDim)
-							.Text_Lambda([this]() { return FText::FromString(FString::Printf(TEXT("%d of %d letters"), Words.Len(), Box.Max) + (AshPad::Active() ? TEXT("") : TEXT("     Enter: save     Escape: cancel"))); })
+							.Text_Lambda([this]() { return FText::FromString(FString::Printf(TEXT("%d of %d letters"), Words.Len(), Box.Max) + (AshPad::Active() ? TEXT("") : *(FString(TEXT("     Enter: ")) + Box.Yes.ToLower() + (Box.bMust ? TEXT("") : TEXT("     Escape: cancel"))))); })
 						]
 						+ SVerticalBox::Slot().AutoHeight()[Answers]
 					]
@@ -123,6 +123,7 @@ public:
 
 	void Type(const FString& What)
 	{
+		if (Box.bReplace) { Words.Reset(); Box.bReplace = false; }
 		if (Words.Len() + What.Len() > Box.Max) return;
 		Words += What;
 		bLarge = false;
@@ -144,7 +145,8 @@ public:
 	}
 	void RubOut()
 	{
-		Words.LeftChopInline(1);
+		if (Box.bReplace) Words.Reset(); else Words.LeftChopInline(1);
+		Box.bReplace = false;
 		if (Words.IsEmpty()) bLarge = true;
 	}
 
@@ -182,7 +184,7 @@ TWeakPtr<SAshWriteWindow> WriteOpen;  // the viewport keeps it alive
 void SAshWriteWindow::Finish(EAnswer Answer)
 {
 	Words.TrimStartAndEndInline();
-	if (Answer == EAnswer::Yes && Words.IsEmpty()) return;
+	if ((Answer == EAnswer::Yes && Words.IsEmpty()) || (Answer == EAnswer::No && Box.bMust)) return;
 	const TSharedRef<SWidget> Keep = AsShared();
 	if (GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Keep);
 	WriteOpen.Reset();
@@ -200,11 +202,12 @@ void AshWrite::Ask(UGameInstance* GI, FQuestion Box)
 {
 	Close();
 	if (!GI || !GEngine || !GEngine->GameViewport) return;
+	const bool bMust = Box.bMust;
 	const TSharedRef<SAshWriteWindow> W = SNew(SAshWriteWindow).Box(MoveTemp(Box));
 	W->GI = GI;
 	WriteOpen = W;
 	GEngine->GameViewport->AddViewportWidgetContent(W, kWriteZ);
-	AshPad::Menu(W, kWriteZ, TEXT("D-pad, A: letter    X: rub out    Y: space    B: cancel"));
+	AshPad::Menu(W, kWriteZ, bMust ? TEXT("D-pad, A: letter    X: rub out    Y: space") : TEXT("D-pad, A: letter    X: rub out    Y: space    B: cancel"));
 	AshPad::Restore(GI);
 	FSlateApplication::Get().SetKeyboardFocus(AshPad::Active() ? StaticCastSharedPtr<SWidget>(W->FirstKey) : StaticCastSharedPtr<SWidget>(W->Line), EFocusCause::Navigation);
 }
@@ -213,7 +216,15 @@ bool AshWrite::IsOpen() { return WriteOpen.IsValid(); }
 FString AshWrite::Text() { const TSharedPtr<SAshWriteWindow> W = WriteOpen.Pin(); return W ? W->Words : FString(); }
 void AshWrite::Close()
 {
-	if (const TSharedPtr<SAshWriteWindow> W = WriteOpen.Pin()) W->Finish(SAshWriteWindow::EAnswer::No);
+	if (const TSharedPtr<SAshWriteWindow> W = WriteOpen.Pin()) { W->Box.bMust = false; W->Finish(SAshWriteWindow::EAnswer::No); }
+}
+
+void AshWrite::Answer(const FString& Words)
+{
+	const TSharedPtr<SAshWriteWindow> W = WriteOpen.Pin();
+	if (!W) return;
+	if (!Words.IsEmpty()) W->Words = Words.Left(W->Box.Max);
+	W->Finish(SAshWriteWindow::EAnswer::Yes);
 }
 
 // As typed on a keyboard, a letter at a time, or one of the buttons (tests).

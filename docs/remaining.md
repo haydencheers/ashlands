@@ -42,12 +42,12 @@ Written 30 December 2026, from the task cards, the feature audit (B-numbers), th
 | No | What | Card | Size | State |
 |---|---|---|---|---|
 | 20 | Third-person view; hands seen casting, with a torch, at a lock | F-g, B-025, B-101 | L | **done 30 December** (`behind.txt`), but for hands at a lock and a werewolf's own body |
-| 21 | Choosing face and hair, the ten questions, a class of one's own with a name, starting spells, a name typed with the controller | F-a, B-048, B-038, B-054 | L | open |
-| 22 | The keys that cannot be set yet (Escape, Tab, F5, F9, Caps Lock, Z, 1 to 9); keys inside windows; windows by keyboard alone | F-e, B-104 | S | open |
-| 23 | Next and previous weapon and spell; hide the display; a key for pictures; always the best blow | F-e, B-097 | S | open |
-| 24 | Vertical sync, frame limit, view distance, shadows | F-e, B-096 | S | open |
-| 25 | Controller: dead zone, stick speed, vibration, its own button pictures; colours for the colour-blind | F-e, B-102, B-103 | S | open |
-| 26 | A progress bar while loading | F-f, B-098 | S | open |
+| 21 | Choosing face and hair, the ten questions, a class of one's own with a name, starting spells, a name typed with the controller | F-a, B-048, B-038, B-054 | L | done 30 December (`chargen.txt`); to be looked at |
+| 22 | The keys that cannot be set yet (Escape, Tab, F5, F9, Caps Lock, Z, 1 to 9); keys inside windows; windows by keyboard alone | F-e, B-104 | S | done 30 December (`options.txt`) |
+| 23 | Next and previous weapon and spell; hide the display; a key for pictures; always the best blow | F-e, B-097 | S | done 30 December (`handy.txt`) |
+| 24 | Vertical sync, frame limit, view distance, shadows | F-e, B-096 | S | done 30 December (`options.txt`); to be tried on a screen |
+| 25 | Controller: dead zone, stick speed, vibration, its own button pictures; colours for the colour-blind | F-e, B-102, B-103 | S | done 30 December (`options.txt`), names instead of pictures; to be felt with a controller. The controller's buttons cannot be changed yet |
+| 26 | A progress bar while loading | F-f, B-098 | S | done 30 December (`options.txt`); to be looked at |
 
 ## 5. The original's own: talk and scripts
 

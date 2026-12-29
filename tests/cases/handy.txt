@@ -1,0 +1,71 @@
+# The next weapon and spell, the display, pictures and the best blow (B-097). The weapons' numbers are the data's; the rest is our design.
+
+case: next-weapon-by-key
+tags: quick
+cell: Seyda Neen, Fargoth's House
+run Player->AddItem "iron dagger" 1
+run Player->AddItem "chitin club" 1
+run Player->AddItem "iron arrow" 5
+expect weapon == ""
+press RightBracket
+expect weapon == chitin club
+press RightBracket
+expect weapon == iron dagger
+# arrows are no weapon: round to the first
+press RightBracket
+expect weapon == chitin club
+press LeftBracket
+expect weapon == iron dagger
+
+case: next-spell-by-key
+tags: quick
+cell: Seyda Neen, Fargoth's House
+run Player->AddSpell "fire bite"
+run Player->AddSpell "hearth heal"
+expect spell-ready == none
+let start = spell-ready
+until spell-ready == fire bite do Ash.Handy spell every 0.1 within 3
+press Equals
+expect spell-ready != fire bite
+press Hyphen
+expect spell-ready == fire bite
+
+# LT held gives the d-pad and others a second use; without it they do what they did.
+case: handy-by-controller
+cell: Seyda Neen, Fargoth's House
+run Player->AddItem "iron dagger" 1
+run Player->AddSpell "fire bite"
+press Gamepad_DPad_Right
+expect weapon == ""
+do Ash.PadAxis Gamepad_LeftTriggerAxis 1
+press Gamepad_DPad_Right
+expect weapon == iron dagger
+press Gamepad_DPad_Down
+expect spell-ready != none
+press Gamepad_Special_Left
+expect display-hidden == 1
+press Gamepad_Special_Left
+expect display-hidden == 0
+do Ash.PadAxis Gamepad_LeftTriggerAxis 0
+
+case: display-can-be-hidden
+tags: quick
+cell: Seyda Neen, Fargoth's House
+expect display-hidden == 0
+press H
+expect display-hidden == 1
+press H
+expect display-hidden == 0
+
+# WEAP records, by the middle of what each can do: iron longsword chop 2-13, slash 1-18, thrust 4-16; chitin club chop 3-3; iron spear thrust 6-15.
+case: best-blow
+cell: Seyda Neen, Fargoth's House
+expect best-blow iron longsword == 2
+expect best-blow iron spear == 2
+expect best-blow iron broadsword == 0
+expect best-blow chitin club == 0
+do Ash.Options
+expect option Always the best blow ~ no
+do Ash.OptionPick Always the best blow
+expect option Always the best blow ~ yes
+do Ash.Pad Escape

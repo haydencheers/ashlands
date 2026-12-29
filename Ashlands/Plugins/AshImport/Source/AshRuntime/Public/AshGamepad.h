@@ -28,7 +28,15 @@ ASHRUNTIME_API void Restore(UGameInstance* GI);
 ASHRUNTIME_API FVector2D LeftStick();          // in menus (the map): x right, y up, dead zone taken out
 ASHRUNTIME_API FVector2D RightStick();
 ASHRUNTIME_API float Triggers();               // right minus left
+ASHRUNTIME_API bool TriggerHeld();             // the left one
 ASHRUNTIME_API FVector2D DeadZone(float X, float Y);
+// The Xbox name of a button (A, LB, View, Menu ...) as it is called on the controller in hand, and the same for every button named in a
+// line ("A: select    LB / RB: page", "Close  (B)"); from a keyboard, a key in brackets as the player has set it.
+ASHRUNTIME_API FString Button(const FString& Xbox);
+ASHRUNTIME_API FString Say(const FString& Line);
+ASHRUNTIME_API void Shake(float Strength, float Seconds);  // the controller, if it is in use and the player wants it
+ASHRUNTIME_API int32 Shakes();                 // how often (tests)
+ASHRUNTIME_API bool ByKeys();                  // the arrows were used last in a menu: the highlight shows for the keyboard too
 }
 
 UCLASS()
@@ -51,6 +59,7 @@ public:
 	const FString& GuideText() const { return Said; }  // tests
 	// A button pressed in a menu; true if it has been dealt with.
 	bool MenuButton(const FKey& Key);
+	bool MenuArrow(const FKey& Key);  // the keyboard's
 	bool InMenu() const;
 
 private:
@@ -59,4 +68,5 @@ private:
 	FString Said;
 	void ToggleSheet(const TArray<FString>& Left, const TArray<FString>& Right);
 	TWeakPtr<SWidget> LastFocus;
+	float LastHealth = -1.f;  // to feel a wound
 };

@@ -63,6 +63,18 @@ ASH_API void recompute(const esm::WorldDatabase& db, Character& c);
 // The magicka multiplier of a character (fPCbaseMagickaMult plus Fortify Maximum Magicka abilities / 10).
 ASH_API float magickaMultiplier(const esm::WorldDatabase& db, const Character& c);
 
+// The faces (part 0) or heads of hair (part 1) a player of this race and sex can have, by id, sorted: a vampire's and those the data keeps
+// from players are left out.
+ASH_API std::vector<std::string> looks(const esm::WorldDatabase& db, std::string_view race, bool female, int32_t part);
+
+// The spells a new character knows from their skills (ids, lower-cased, sorted): of those the data marks for it (SPDT flag 0x2), the ones they
+// could pay for and, by the original's way of casting, would bring off with a chance of fAutoPCSpellChance (I; spec/rules.md).
+ASH_API std::vector<std::string> startingSpells(const esm::WorldDatabase& db, const Character& c);
+
+// The class that ten answers lead to, by how many were a fighter's, a mage's and a thief's: seven of a kind give the plain one of it, else the
+// playable class whose skills are mixed most like the answers (I). "" without classes.
+ASH_API std::string classForAnswers(const esm::WorldDatabase& db, int32_t combat, int32_t magic, int32_t stealth);
+
 // Choices for the menus, sorted by display name: playable races, playable classes, all birthsigns.
 ASH_API std::vector<const esm::RaceData*> playableRaces(const esm::WorldDatabase& db);
 ASH_API std::vector<const esm::ClassData*> playableClasses(const esm::WorldDatabase& db);

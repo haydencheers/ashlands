@@ -45,6 +45,8 @@ public:
 		SLATE_ARGUMENT(FString, Title)
 		SLATE_ARGUMENT(TArray<FString>, Tabs)
 		SLATE_ARGUMENT(bool, bSideFirst)  // the panel to read on the left
+		SLATE_ARGUMENT(TSharedPtr<struct FSlateBrush>, Figure)  // over the panel to read; none: no room is kept
+		SLATE_ARGUMENT(TFunction<void(float)>, OnTurn)
 		SLATE_ARGUMENT(FKey, CloseKey)
 		SLATE_ARGUMENT(TArray<FAshPageKey>, Keys)
 		SLATE_ARGUMENT(TFunction<FString()>, Top)  // at the right of the title
@@ -62,6 +64,7 @@ public:
 	virtual bool SupportsKeyboardFocus() const override { return true; }
 	virtual FReply OnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Key) override;
 	virtual FReply OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key) override;
+	virtual FReply OnMouseMove(const FGeometry& Geometry, const FPointerEvent& Mouse) override;
 	virtual FReply OnMouseButtonDown(const FGeometry&, const FPointerEvent&) override { return FReply::Handled(); }
 	virtual void Tick(const FGeometry& Geometry, const double Now, const float DeltaTime) override;
 
@@ -78,6 +81,8 @@ private:
 	TArray<FString> TabNames;
 	TArray<FAshPageKey> Keys;
 	FKey CloseKey;
+	TFunction<void(float)> OnTurn;
+	TSharedPtr<SWidget> FigureBox;
 	TFunction<FString()> Top;
 	TFunction<TArray<FAshPageRow>(int32)> RowsOf;
 	TFunction<TArray<FAshPageRow>()> SideOf;

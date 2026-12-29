@@ -399,3 +399,55 @@ wait fighting trebonius artorius == 1 within 20
 R @trebonius artorius: SetHealth 0
 wait journal MG_Guildmaster == 100 within 10
 expect rank Mages Guild == 9
+
+# 7. Trebonius' own notions: where the Dwarves went, and an end to the Telvanni; and what Ajira and Sharn ask besides.
+case: mages-7-trebonius
+cell: Vivec, Guild of Mages
+DRESS
+GUILD Mages Guild|6
+T trebonius artorius
+D trebonius artorius
+A duties
+J MG_Dwarves 10
+B
+I bk_divinemetaphysics
+I bk_hanginggardenswasten
+I bk_eggoftime
+V Gnisis, Arvs-Drelen | baladas demnevanni | like
+A Divine Metaphysics
+J MG_Dwarves 70
+V Vivec, Guild of Mages | trebonius artorius
+A Disappearance of the Dwarves
+J MG_Dwarves 100
+B
+R Journal C3_DestroyDagoth 50
+T trebonius artorius
+A House Telvanni
+J MG_KillTelvanni 10
+go Tel Vos, Aryon's Chambers
+K aryon
+go Tel Mora, Upper Tower
+K dratha
+go Tel Aruhn, Upper Tower
+K gothren
+go Sadrith Mora, Tel Naga Upper Tower
+K neloth
+go Tel Branora, Upper Tower: Therana's Chamber
+K therana
+V Vivec, Guild of Mages | trebonius artorius
+A House Telvanni
+J MG_KillTelvanni 100
+expect item necromancers_amulet_uniq == 1
+V Balmora, Guild of Mages | ajira | like
+A ceramic bowl
+J MG_Bowl 10
+B
+I misc_de_bowl_orange_green_01
+T ajira
+A ceramic bowl
+choose 1
+J MG_Bowl 100
+T sharn gra-muzgob
+D sharn gra-muzgob
+A necromancers
+J MG_Sharn_Necro 1

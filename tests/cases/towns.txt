@@ -1,0 +1,320 @@
+# Small quests of the towns and camps. Expected entries are the dialogue results and scripts in Morrowind.esm
+# (`questcheck brief "MS_*"`). Things that lie somewhere are given by the test where only the fetching is left out.
+
+case: town-gold-kanet
+cell: Vivec, Aurane Frernis: Apothecary
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk aurane frernis
+wait speaker == aurane frernis within 5
+run AddTopic "gold kanet flower"
+ask gold kanet flower
+expect journal MS_Gold_kanet_flower == 1
+choose 2
+expect journal MS_Gold_kanet_flower == 5
+do Ash.Goodbye
+run Player->AddItem "ingred_gold_kanet_unique" 5
+do Ash.Talk aurane frernis
+wait speaker == aurane frernis within 5
+run AddTopic "gold kanet flower"
+ask gold kanet flower
+expect journal MS_Gold_kanet_flower == 100
+
+case: town-bounty-for-trerayna
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by 126838 -101372 2263
+run Player->SetHealth 9000
+do Ash.Face mollimo of cloudrest 120
+do Ash.Talk mollimo of cloudrest
+wait speaker == mollimo of cloudrest within 5
+expect journal MS_Trerayna_bounty == 1
+do Ash.Goodbye
+go outdoors by 123246 -104667 912
+run Player->SetHealth 9000
+run @trerayna dalen: SetHealth 0
+wait dead trerayna dalen == 1 within 5
+go outdoors by 126838 -101372 2263
+run Player->SetHealth 9000
+do Ash.Face mollimo of cloudrest 120
+do Ash.Talk mollimo of cloudrest
+wait speaker == mollimo of cloudrest within 5
+expect journal MS_Trerayna_bounty == 50
+expect gold == 1000
+
+case: town-hentus-needs-pants
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by -84815 88150 -87
+run Player->SetHealth 9000
+do Ash.Face hentus yansurnummu 120
+do Ash.Talk hentus yansurnummu
+wait speaker == hentus yansurnummu within 5
+run AddTopic "pants"
+ask pants
+expect journal MS_HentusPants == 10
+do Ash.Goodbye
+go outdoors by -87479 92227 1000
+run Player->SetHealth 9000
+do Ash.Face hainab lasamsi 120
+do Ash.Talk hainab lasamsi
+wait speaker == hainab lasamsi within 5
+run @hainab lasamsi: SetDisposition 100
+run AddTopic "pants"
+ask pants
+expect journal MS_HentusPants == 50
+do Ash.Goodbye
+go outdoors by -84815 88150 -87
+run Player->SetHealth 9000
+do Ash.Face hentus yansurnummu 120
+do Ash.Talk hentus yansurnummu
+wait speaker == hentus yansurnummu within 5
+run AddTopic "pants"
+ask pants
+choose 1
+expect journal MS_HentusPants == 100
+expect item ingred_hackle-lo_leaf_01 == 3
+
+case: town-sad-sorcerer
+cell: Palansour
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk ingwold
+wait speaker == ingwold within 5
+expect journal MS_HatandSkirt == 1
+do Ash.Goodbye
+run Player->AddItem "p_levitation_s" 1
+do Ash.Talk ingwold
+wait speaker == ingwold within 5
+choose 1
+expect journal MS_HatandSkirt == 50
+expect item fur_colovian_helm == 1
+
+case: town-fathers-amulet
+cell: Arenim Ancestral Tomb
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Face satyana 120
+do Ash.Talk satyana
+wait speaker == satyana within 5
+expect journal MS_ArenimTomb == 10
+run AddTopic "father's amulet"
+ask father's amulet
+choose 1
+expect journal MS_ArenimTomb == 50
+do Ash.Goodbye
+run Player->AddItem "amulet_agustas_unique" 1
+# she sees it on the player and speaks
+wait speaker == satyana within 15
+choose 1
+expect journal MS_ArenimTomb == 100
+
+case: town-rash-of-insults
+cell: Vivec, Office of the Watch
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk tarer braryn
+wait speaker == tarer braryn within 5
+run AddTopic "Apologies"
+ask apologies
+expect journal MS_Apologies == 1
+choose 1
+expect journal MS_Apologies == 5
+expect item bk_aedra_tarer_unique == 1
+do Ash.Goodbye
+go Vivec, Guild of Mages
+do Ash.Talk trebonius artorius
+wait speaker == trebonius artorius within 5
+run AddTopic "Apologies"
+ask apologies
+expect journal MS_Apologies == 10
+expect item p_cure_common_unique == 1
+do Ash.Goodbye
+go Vivec, Office of the Watch
+do Ash.Talk tarer braryn
+wait speaker == tarer braryn within 5
+run AddTopic "Apologies"
+ask apologies
+expect journal MS_Apologies == 100
+expect gold == 100
+
+case: town-white-guar
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by 94368 134463 843
+run Player->SetHealth 9000
+do Ash.Face urshamusa rapli 120
+do Ash.Talk urshamusa rapli
+wait speaker == urshamusa rapli within 5
+expect journal MS_WhiteGuar == 10
+run AddTopic "dreams and visions"
+ask dreams and visions
+expect journal MS_WhiteGuar == 20
+choose 1
+expect journal MS_WhiteGuar == 30
+do Ash.Goodbye
+go outdoors by 79107 126169 965
+wait here guar_white_unique == 1 within 5
+do Ash.Face guar_white_unique 200
+wait journal MS_WhiteGuar == 50 within 10
+go outdoors by 70824 126374 964
+wait here ashamanu == 1 within 5
+expect dead ashamanu == 1
+do Ash.Face ashamanu 120
+wait journal MS_WhiteGuar >= 60 within 10
+do Ash.Open ashamanu
+do Ash.Take amulet of ashamanu (unique)
+do Ash.Inventory
+expect item amulet of ashamanu (unique) == 1
+go outdoors by 94368 134463 843
+run Player->SetHealth 9000
+do Ash.Face urshamusa rapli 120
+do Ash.Talk urshamusa rapli
+wait speaker == urshamusa rapli within 5
+run AddTopic "White Guar"
+ask white guar
+expect journal MS_WhiteGuar == 70
+run AddTopic "Amulet of Ashamanu"
+ask amulet of ashamanu
+expect journal MS_WhiteGuar == 80
+
+case: town-silver-bowl
+cell: Ulummusa
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Use misc_beluelle_silver_bowl
+wait journal MS_Piernette == 1 within 5
+wait item misc_beluelle_silver_bowl == 1 within 5
+go Pelagiad, Fort Pelagiad
+do Ash.Talk ygfa
+wait speaker == ygfa within 5
+run AddTopic "Beluelle's silver bowl"
+ask beluelle's silver bowl
+expect journal MS_Piernette == 10
+do Ash.Goodbye
+go Piernette's Farmhouse
+do Ash.Talk piernette beluelle
+wait speaker == piernette beluelle within 5
+run AddTopic "missing silver bowl"
+ask missing silver bowl
+choose 1
+choose 3
+expect journal MS_Piernette == 100
+
+case: town-vodunius-nuccius
+cell: Big Head's Shack
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->AddItem "gold_001" 100
+go outdoors by -8604 -70105 831
+run Player->SetHealth 9000
+do Ash.Face darvame hleran 120
+do Ash.Talk darvame hleran
+wait speaker == darvame hleran within 5
+run AddTopic "Vodunius Nuccius"
+ask vodunius nuccius
+expect journal MS_Nuccius == 1
+do Ash.Goodbye
+go outdoors by -11178 -70589 262
+run Player->SetHealth 9000
+do Ash.Face vodunius nuccius 120
+do Ash.Talk vodunius nuccius
+wait speaker == vodunius nuccius within 5
+run AddTopic "Vodunius Nuccius"
+ask vodunius nuccius
+choose 1
+expect journal MS_Nuccius == 100
+expect item nuccius_ring == 1
+
+case: town-hannat
+cell: Ald-ruhn, Ald Skar Inn
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+# his father speaks of the Ashlanders in the main quest, and of the son who went to them
+run Journal A1_11_ZainsubaniInformant 31
+do Ash.Talk hassour zainsubani
+wait speaker == hassour zainsubani within 5
+run AddTopic "Ashlanders"
+ask ashlanders
+expect journal A1_11_ZainsubaniInformant == 50
+do Ash.Goodbye
+go Mamaea, Sanctum of Black Hope
+run Player->SetHealth 9000
+do Ash.Face hannat zainsubani 120
+do Ash.Talk hannat zainsubani
+wait speaker == hannat zainsubani within 5
+run AddTopic "armed escort"
+ask armed escort
+choose 1
+expect journal MS_Hannat == 1
+do Ash.Goodbye
+go Big Head's Shack
+wait journal MS_Hannat >= 50 within 20
+wait speaker == hannat zainsubani within 5
+expect journal MS_Hannat == 60
+do Ash.Goodbye
+go Ald-ruhn, Ald Skar Inn
+do Ash.Talk hassour zainsubani
+wait speaker == hassour zainsubani within 5
+run AddTopic "Hannat Zainsubani"
+ask hannat zainsubani
+expect item ring of knuckle luck == 1
+
+case: town-umbra
+cell: Suran, Desele's House of Earthly Delights
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk helviane desele
+wait speaker == helviane desele within 5
+# she speaks of him now and then
+run AddTopic "latest rumors"
+ask latest rumors
+do Ash.Goodbye
+go outdoors by 61359 -51880 2815
+run Player->SetHealth 9000
+do Ash.Face umbra 150
+do Ash.Talk umbra
+wait speaker == umbra within 5
+run AddTopic "name is unimportant"
+ask name is unimportant
+expect journal MS_Umbra == 20
+run AddTopic "die like a warrior"
+ask die like a warrior
+expect journal MS_Umbra == 30
+choose 1
+expect journal MS_Umbra == 40
+do Ash.Goodbye
+wait fighting umbra == 1 within 5
+run Player->SetHealth 9000
+run @umbra: SetHealth 0
+wait dead umbra == 1 within 5
+do Ash.Open umbra
+do Ash.Take longsword_umbra_unique
+do Ash.Inventory
+expect item longsword_umbra_unique == 1

@@ -1,0 +1,660 @@
+# The Imperial Cult in Ebonheart, by who gives the work, each quest done as a player does it. They speak of it as they greet, not by topic.
+# Expected entries are the dialogue results and scripts in Morrowind.esm (`questcheck brief "IC*"`). Herbs and things that lie in some
+# ruin are given by the test where only the fetching is left out.
+
+# 1. Synnolian Tunifus: joining, and seven errands of herbs and hides.
+case: cult-1-healer
+cell: Ebonheart, Imperial Chapels
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->AddItem "gold_001" 50
+do Ash.Talk lalatia varian
+wait speaker == lalatia varian within 5
+run AddTopic "join the Imperial Cult"
+ask join the imperial cult
+choose 1
+expect rank Imperial Cult == 0
+expect gold == 0
+do Ash.Goodbye
+do Ash.Talk synnolian tunifus
+wait speaker == synnolian tunifus within 5
+choose 1
+expect journal IC1_marshmerrow == 1
+expect item p_fortify_strength_q == 1
+do Ash.Goodbye
+go outdoors by 10662 -66141 304
+do Ash.Talk balur salvu
+wait speaker == balur salvu within 5
+expect journal IC1_marshmerrow == 10
+run AddTopic "do you for"
+ask do you for
+choose 2
+expect journal IC1_marshmerrow == 15
+do Ash.Goodbye
+run Player->AddItem "ingred_marshmerrow_01" 5
+go Ebonheart, Imperial Chapels
+do Ash.Talk synnolian tunifus
+wait speaker == synnolian tunifus within 5
+expect journal IC1_marshmerrow == 50
+expect item apparatus_a_mortar_01 == 1
+do Ash.Goodbye
+# he reminds of what has been earned before he gives more to do
+do Ash.Talk synnolian tunifus
+wait speaker == synnolian tunifus within 5
+run AddTopic "advancement"
+ask advancement
+expect rank Imperial Cult == 1
+do Ash.Goodbye
+do Ash.Talk synnolian tunifus
+wait speaker == synnolian tunifus within 5
+expect journal IC2_Muck == 1
+do Ash.Goodbye
+go Gnisis, Fort Darius
+do Ash.Talk chaplain ogrul
+wait speaker == chaplain ogrul within 5
+expect journal IC2_Muck == 10
+run AddTopic "return your favor"
+ask return your favor
+choose 1
+expect journal IC2_Muck == 15
+expect knows ogrul's_strong_again == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_muck_01" 5
+go Ebonheart, Imperial Chapels
+do Ash.Talk synnolian tunifus
+wait speaker == synnolian tunifus within 5
+expect journal IC2_Muck == 50
+do Ash.Goodbye
+do Ash.Talk synnolian tunifus
+wait speaker == synnolian tunifus within 5
+expect journal IC3_willow == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_willow_anther_01" 5
+do Ash.Talk synnolian tunifus
+wait speaker == synnolian tunifus within 5
+expect journal IC3_willow == 50
+do Ash.Goodbye
+do Ash.Talk synnolian tunifus
+wait speaker == synnolian tunifus within 5
+expect journal IC4_scrib == 1
+expect knows detect_creature == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_scrib_jelly_01" 5
+do Ash.Talk synnolian tunifus
+wait speaker == synnolian tunifus within 5
+expect journal IC4_scrib == 50
+do Ash.Goodbye
+do Ash.Talk synnolian tunifus
+wait speaker == synnolian tunifus within 5
+expect journal IC5_corkbulb == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_corkbulb_root_01" 5
+do Ash.Talk synnolian tunifus
+wait speaker == synnolian tunifus within 5
+expect journal IC5_corkbulb == 50
+do Ash.Goodbye
+do Ash.Talk synnolian tunifus
+wait speaker == synnolian tunifus within 5
+expect journal IC6_Rat == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_rat_meat_01" 5
+do Ash.Talk synnolian tunifus
+wait speaker == synnolian tunifus within 5
+expect journal IC6_Rat == 50
+do Ash.Goodbye
+do Ash.Talk synnolian tunifus
+wait speaker == synnolian tunifus within 5
+expect journal IC7_netch == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_netch_leather_01" 1
+do Ash.Talk synnolian tunifus
+wait speaker == synnolian tunifus within 5
+expect journal IC7_netch == 50
+expect item belt of balyna's soothing balm == 1
+
+# 2. Iulus Truptor: alms from the missions and from Ald'ruhn, a shirt, brandy, and two rich men's promises.
+case: cult-2-almoner
+cell: Ebonheart, Imperial Chapels
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+do Ash.Talk iulus truptor
+wait speaker == iulus truptor within 5
+choose 1
+expect journal IC_8_Nord_alms == 1
+do Ash.Goodbye
+go Ebonheart, Skyrim Mission
+do Ash.Talk heidmir
+wait speaker == heidmir within 5
+run @heidmir: SetDisposition 100
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC8_Heidmir == 20
+expect gold == 200
+do Ash.Goodbye
+go Ebonheart, Imperial Chapels
+do Ash.Talk iulus truptor
+wait speaker == iulus truptor within 5
+choose 4
+expect journal IC_8_Nord_alms == 60
+expect item shoes_of_conviction == 1
+do Ash.Goodbye
+do Ash.Talk iulus truptor
+wait speaker == iulus truptor within 5
+expect journal IC9_Argonian_alms == 1
+do Ash.Goodbye
+go Ebonheart, Argonian Mission
+do Ash.Talk im_kilaya
+wait speaker == im_kilaya within 5
+run @im_kilaya: SetDisposition 100
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC9_Argonian_alms == 20
+do Ash.Goodbye
+go Ebonheart, Imperial Chapels
+do Ash.Talk iulus truptor
+wait speaker == iulus truptor within 5
+choose 4
+expect journal IC9_Argonian_alms == 60
+do Ash.Goodbye
+do Ash.Talk iulus truptor
+wait speaker == iulus truptor within 5
+expect journal IC10_buckmoth_alms == 1
+do Ash.Goodbye
+go Ald-ruhn, The Rat In The Pot
+do Ash.Talk aengoth
+wait speaker == aengoth within 5
+run @aengoth: SetDisposition 100
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC10_aengoth == 1
+do Ash.Goodbye
+do Ash.Talk lirielle stoine
+wait speaker == lirielle stoine within 5
+run @lirielle stoine: SetDisposition 100
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC10_Lirielle == 1
+do Ash.Goodbye
+go Ald-ruhn, Guild of Fighters
+do Ash.Talk persius mercius
+wait speaker == persius mercius within 5
+run @persius mercius: SetDisposition 100
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC10_persius == 1
+do Ash.Goodbye
+do Ash.Talk baradras
+wait speaker == baradras within 5
+run @baradras: SetDisposition 100
+run AddTopic "alms for the poor"
+ask alms for the poor
+expect journal IC10_baradras == 1
+expect gold == 110
+do Ash.Goodbye
+go Ebonheart, Imperial Chapels
+do Ash.Talk iulus truptor
+wait speaker == iulus truptor within 5
+choose 3
+expect journal IC10_buckmoth_alms == 50
+do Ash.Goodbye
+do Ash.Talk iulus truptor
+wait speaker == iulus truptor within 5
+expect journal IC11_shirt == 1
+do Ash.Goodbye
+go Caldera, Falanaamo: Clothier
+do Ash.Talk falanaamo
+wait speaker == falanaamo within 5
+run @falanaamo: SetDisposition 100
+run AddTopic "shirt and vest"
+ask shirt and vest
+expect journal IC11_shirt == 10
+do Ash.Goodbye
+go Ebonheart, Imperial Chapels
+do Ash.Talk iulus truptor
+wait speaker == iulus truptor within 5
+choose 3
+expect journal IC11_shirt == 50
+do Ash.Goodbye
+do Ash.Talk iulus truptor
+wait speaker == iulus truptor within 5
+expect journal IC12_dinner == 1
+do Ash.Goodbye
+go Balmora, South Wall Cornerclub
+do Ash.Talk bacola closcius
+wait speaker == bacola closcius within 5
+run AddTopic "donate Cyrodilic brandy"
+ask donate cyrodilic brandy
+expect journal IC12_Bacola == 1
+do Ash.Goodbye
+go Balmora, Eight Plates
+do Ash.Talk dulnea ralaal
+wait speaker == dulnea ralaal within 5
+run @dulnea ralaal: SetDisposition 100
+run AddTopic "donate Cyrodilic brandy"
+ask donate cyrodilic brandy
+expect journal IC12_Dulnea == 1
+do Ash.Goodbye
+go Balmora, Council Club
+do Ash.Talk banor seran
+wait speaker == banor seran within 5
+run @banor seran: SetDisposition 100
+run AddTopic "donate Cyrodilic brandy"
+ask donate cyrodilic brandy
+expect journal IC12_Banor == 1
+do Ash.Goodbye
+go Balmora, Lucky Lockup
+do Ash.Talk benunius agrudilius
+wait speaker == benunius agrudilius within 5
+run @benunius agrudilius: SetDisposition 100
+run AddTopic "donate Cyrodilic brandy"
+ask donate cyrodilic brandy
+expect journal IC12_Benunius == 5
+expect item potion_cyro_brandy_01 == 4
+do Ash.Goodbye
+# the fifth is bought
+run Player->AddItem "potion_cyro_brandy_01" 1
+go Ebonheart, Imperial Chapels
+do Ash.Talk iulus truptor
+wait speaker == iulus truptor within 5
+choose 3
+expect journal IC12_dinner == 50
+do Ash.Goodbye
+do Ash.Talk iulus truptor
+wait speaker == iulus truptor within 5
+expect journal IC13_rich == 1
+do Ash.Goodbye
+go Caldera, Governor's Hall
+do Ash.Talk olumba gro-boglar
+wait speaker == olumba gro-boglar within 5
+run @olumba gro-boglar: SetDisposition 100
+run AddTopic "Cunius Pelelius"
+ask cunius pelelius
+expect journal IC13_rumor == 1
+do Ash.Goodbye
+do Ash.Talk cunius pelelius
+wait speaker == cunius pelelius within 5
+run AddTopic "donate 500 drakes"
+ask donate 500 drakes
+choose 3
+expect journal IC13_rich == 10
+do Ash.Goodbye
+run Player->AddItem "bk_calderarecordbook2" 1
+do Ash.Talk cunius pelelius
+wait speaker == cunius pelelius within 5
+run AddTopic "donate 500 drakes"
+ask donate 500 drakes
+choose 9
+expect journal IC13_rich == 42
+expect item ingred_raw_ebony_01 == 3
+do Ash.Goodbye
+# what the ebony fetches
+run Player->AddItem "gold_001" 500
+go Ebonheart, Imperial Chapels
+do Ash.Talk iulus truptor
+wait speaker == iulus truptor within 5
+choose 3
+expect journal IC13_rich == 50
+do Ash.Goodbye
+run Player->RemoveItem gold_001 10
+expect gold == 0
+do Ash.Talk iulus truptor
+wait speaker == iulus truptor within 5
+expect journal IC14_Ponius == 1
+do Ash.Goodbye
+go Ebonheart, East Empire Company Hall
+do Ash.Talk canctunian ponius
+wait speaker == canctunian ponius within 5
+run AddTopic "1000-drake pledge"
+ask 1000-drake pledge
+choose 1
+expect journal IC14_Ponius == 15
+run AddTopic "embezzled funds"
+ask embezzled funds
+expect journal IC14_Ponius == 18
+run AddTopic "Mossanon"
+ask mossanon
+expect journal IC14_Ponius == 20
+do Ash.Goodbye
+do Ash.Talk shazgob gra-luzgan
+wait speaker == shazgob gra-luzgan within 5
+run @shazgob gra-luzgan: SetDisposition 100
+run AddTopic "Mossanon"
+ask mossanon
+expect journal IC14_Shazgob == 1
+do Ash.Goodbye
+go Vivec, Guild of Mages
+do Ash.Talk flacassia fauseius
+wait speaker == flacassia fauseius within 5
+run @flacassia fauseius: SetDisposition 100
+run AddTopic "Mossanon"
+ask mossanon
+expect journal IC14_Flacassia == 1
+do Ash.Goodbye
+go Sadrith Mora, Volmyni Dral's House
+do Ash.Talk mossanon
+wait speaker == mossanon within 5
+run @mossanon: SetDisposition 100
+run AddTopic "embezzled funds"
+ask embezzled funds
+choose 1
+expect journal IC14_Demand == 5
+expect gold == 2500
+do Ash.Goodbye
+go Ebonheart, East Empire Company Hall
+do Ash.Talk canctunian ponius
+wait speaker == canctunian ponius within 5
+run AddTopic "embezzled funds"
+ask embezzled funds
+choose 1
+expect journal IC14_Ponius == 30
+run AddTopic "1000-drake pledge"
+ask 1000-drake pledge
+expect journal IC14_Ponius == 45
+do Ash.Goodbye
+go Ebonheart, Imperial Chapels
+do Ash.Talk iulus truptor
+wait speaker == iulus truptor within 5
+choose 3
+expect journal IC14_Ponius == 50
+expect gold == 0
+expect item zenithar_whispers == 1
+
+# 3. Kaye: a stolen bowl, a haunted house, a witch, a staff, and a ghost's revenge.
+case: cult-3-shrine-sergeant
+cell: Ebonheart, Imperial Chapels
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+do Ash.Talk kaye
+wait speaker == kaye within 5
+expect journal IC0_Maran_token == 5
+expect item maran amulet == 1
+do Ash.Goodbye
+do Ash.Talk kaye
+wait speaker == kaye within 5
+choose 1
+expect journal IC15_Missing_Limeware == 1
+do Ash.Goodbye
+go outdoors by -59413 26164 236
+do Ash.Talk caryarel
+wait speaker == caryarel within 5
+expect journal IC15_Missing_Limeware == 25
+do Ash.Goodbye
+run Player->AddItem "misc_lw_bowl_chapel" 1
+go Ebonheart, Imperial Chapels
+do Ash.Talk kaye
+wait speaker == kaye within 5
+choose 3
+expect journal IC15_Missing_Limeware == 50
+do Ash.Goodbye
+do Ash.Talk kaye
+wait speaker == kaye within 5
+expect journal IC16_Haunting == 1
+do Ash.Goodbye
+go outdoors by -10070 17927 1326
+do Ash.Talk nedhelas
+wait speaker == nedhelas within 5
+expect journal IC16_Haunting == 12
+expect item key_nedhelas == 1
+do Ash.Goodbye
+go Heleran Ancestral Tomb
+run Player->SetHealth 9000
+do Ash.Slay ancestor_guardian_heler
+pause 1
+wait deaths ancestor_guardian_heler == 1 within 5
+go outdoors by -10070 17927 1326
+do Ash.Talk nedhelas
+wait speaker == nedhelas within 5
+expect journal IC16_Haunting == 15
+do Ash.Goodbye
+go Ebonheart, Imperial Chapels
+do Ash.Talk kaye
+wait speaker == kaye within 5
+choose 3
+expect journal IC16_Haunting == 50
+do Ash.Goodbye
+do Ash.Talk kaye
+wait speaker == kaye within 5
+expect journal IC17_Witch == 1
+do Ash.Goodbye
+go Asha-Ahhe Egg Mine
+run Player->SetHealth 9000
+run @thelsa dral: SetHealth 0
+wait dead thelsa dral == 1 within 5
+go Ebonheart, Imperial Chapels
+do Ash.Talk kaye
+wait speaker == kaye within 5
+choose 3
+expect journal IC17_Witch == 50
+do Ash.Goodbye
+do Ash.Talk kaye
+wait speaker == kaye within 5
+expect journal IC18_Silver_Staff == 1
+do Ash.Goodbye
+run Player->AddItem "silver staff of shaming" 1
+do Ash.Talk kaye
+wait speaker == kaye within 5
+choose 3
+expect journal IC18_Silver_Staff == 50
+do Ash.Goodbye
+do Ash.Talk kaye
+wait speaker == kaye within 5
+expect journal IC19_Restless_Spirit == 1
+do Ash.Goodbye
+go Hla Oad, Okur's House
+do Ash.Talk okur
+wait speaker == okur within 5
+expect journal IC19_Restless_Spirit == 10
+run AddTopic "four smugglers"
+ask four smugglers
+expect journal IC19_Restless_Spirit == 15
+do Ash.Goodbye
+go Yasamsi
+run Player->SetHealth 9000
+run @dudley: SetHealth 0
+wait dead dudley == 1 within 5
+run Player->SetHealth 9000
+run @larisus dergius: SetHealth 0
+wait dead larisus dergius == 1 within 5
+run Player->SetHealth 9000
+run @thervam drelas: SetHealth 0
+wait dead thervam drelas == 1 within 5
+run Player->SetHealth 9000
+run @ralos othrenim: SetHealth 0
+wait dead ralos othrenim == 1 within 5
+do Ash.Open ralos othrenim
+do Ash.Take julielle_aumines_amulet
+do Ash.Inventory
+go Hla Oad, Okur's House
+do Ash.Talk okur
+wait speaker == okur within 5
+expect journal IC19_Restless_Spirit == 40
+do Ash.Goodbye
+go Ebonheart, Imperial Chapels
+do Ash.Talk kaye
+wait speaker == kaye within 5
+choose 3
+expect journal IC19_Restless_Spirit == 50
+
+# 4. Lalatia Varian, the Oracle: her tokens, and five relics seen in dreams.
+case: cult-4-oracle
+cell: Ebonheart, Imperial Chapels
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+run PCRaiseRank "Imperial Cult"
+do Ash.Talk lalatia varian
+wait speaker == lalatia varian within 5
+expect journal IC0_Maran_token == 5
+do Ash.Goodbye
+do Ash.Talk lalatia varian
+wait speaker == lalatia varian within 5
+expect journal IC0_Stendarr_token == 5
+expect item stendarran belt == 1
+run AddTopic "Oracle's Quests"
+ask oracle's quests
+choose 4
+choose 1
+expect journal IC24_OracleQuest == 1
+do Ash.Goodbye
+do Ash.Talk lalatia varian
+wait speaker == lalatia varian within 5
+run AddTopic "Ring in Darkness"
+ask ring in darkness
+expect journal IC25_JonHawker == 1
+expect item sc_divineintervention == 2
+do Ash.Goodbye
+go Ebonheart, Grand Council Chambers
+do Ash.Talk llaalam dredil
+wait speaker == llaalam dredil within 5
+run AddTopic "Ring of the Wind"
+ask ring of the wind
+expect journal IC25_JonHawker == 10
+do Ash.Goodbye
+go Nammu
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @galmis dren: SetHealth 0
+wait dead galmis dren == 1 within 5
+do Ash.Open galmis dren
+do Ash.Take ring_wind_unique
+do Ash.Inventory
+expect item ring_wind_unique == 1
+do Ash.Talk jon hawker
+wait speaker == jon hawker within 5
+run AddTopic "Divine Intervention"
+ask divine intervention
+choose 1
+expect journal IC25_JonHawker_free == 5
+do Ash.Goodbye
+go Ebonheart, Imperial Chapels
+do Ash.Talk lalatia varian
+wait speaker == lalatia varian within 5
+run AddTopic "Ring in Darkness"
+ask ring in darkness
+choose 2
+expect journal IC25_JonHawker == 50
+do Ash.Goodbye
+do Ash.Talk lalatia varian
+wait speaker == lalatia varian within 5
+expect journal IC26_AmaNin == 1
+do Ash.Goodbye
+go Ebonheart, Grand Council Chambers
+do Ash.Talk llaalam dredil
+wait speaker == llaalam dredil within 5
+run AddTopic "Boots of the Apostle"
+ask boots of the apostle
+expect journal IC26_AmaNin == 10
+do Ash.Goodbye
+go Berandas, Underground
+run Player->SetHealth 9000
+do Ash.Talk ama nin_disguisemara
+wait speaker == ama nin_disguisemara within 5
+run AddTopic "Divine Intervention"
+ask divine intervention
+choose 1
+expect journal IC26_AmaNin_free == 5
+do Ash.Goodbye
+run Player->AddItem "boots_apostle_unique" 1
+go Ebonheart, Imperial Chapels
+do Ash.Talk lalatia varian
+wait speaker == lalatia varian within 5
+expect journal IC26_AmaNin == 60
+do Ash.Goodbye
+do Ash.Talk lalatia varian
+wait speaker == lalatia varian within 5
+expect journal IC27_Oracle == 1
+do Ash.Goodbye
+go Rotheran, Arena
+run Player->SetHealth 9000
+do Ash.Talk adusamsi assurnarairan
+wait speaker == adusamsi assurnarairan within 5
+expect journal IC27_Oracle_A == 10
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @llaren terano: SetHealth 0
+wait dead llaren terano == 1 within 5
+do Ash.Open llaren terano
+do Ash.Take adusamsi's_ring
+do Ash.Take claymore_iceblade_unique
+do Ash.Inventory
+do Ash.Talk adusamsi assurnarairan
+wait speaker == adusamsi assurnarairan within 5
+expect journal IC27_Oracle_A == 45
+do Ash.Goodbye
+go Ebonheart, Imperial Chapels
+do Ash.Talk lalatia varian
+wait speaker == lalatia varian within 5
+expect journal IC27_Oracle == 55
+do Ash.Goodbye
+do Ash.Talk lalatia varian
+wait speaker == lalatia varian within 5
+expect journal IC28_Urjorad == 1
+do Ash.Goodbye
+go Ashalmimilkala, Shrine
+run Player->SetHealth 9000
+run @carecalmo: SetHealth 0
+wait dead carecalmo == 1 within 5
+run Player->SetHealth 9000
+run @meryaran: SetHealth 0
+wait dead meryaran == 1 within 5
+go Ebonheart, Imperial Chapels
+do Ash.Talk lalatia varian
+wait speaker == lalatia varian within 5
+expect journal IC28_Urjorad == 55
+expect item gauntlet_of_glory_right == 1
+do Ash.Goodbye
+do Ash.Talk lalatia varian
+wait speaker == lalatia varian within 5
+run AddTopic "Skull-Crusher"
+ask skull-crusher
+choose 1
+choose 2
+choose 3
+expect journal IC29_Crusher == 1
+do Ash.Goodbye
+go Ebonheart, Grand Council Chambers
+do Ash.Talk llaalam dredil
+wait speaker == llaalam dredil within 5
+run AddTopic "Halls of the Dead"
+ask halls of the dead
+expect journal IC29_Crusher == 15
+do Ash.Goodbye
+run Player->AddItem "warhammer_crusher_unique" 1
+go Ebonheart, Imperial Chapels
+do Ash.Talk lalatia varian
+wait speaker == lalatia varian within 5
+expect journal IC29_Crusher == 50
+do Ash.Goodbye
+# an old soldier on the way to Dagoth Ur, there once Vivec has sent the player on
+run "wulf"->Enable
+go Ghostgate, Tower of Dusk
+do Ash.Talk wulf
+wait speaker == wulf within 5
+run AddTopic "Ghostgate"
+ask ghostgate
+choose 2
+choose 4
+expect journal IC30_Imperial_veteran == 1
+expect item lucky_coin == 1
+do Ash.Goodbye
+go Ebonheart, Imperial Chapels
+do Ash.Talk lalatia varian
+wait speaker == lalatia varian within 5
+run AddTopic "Wulf"
+ask wulf
+expect journal IC30_Imperial_veteran == 10

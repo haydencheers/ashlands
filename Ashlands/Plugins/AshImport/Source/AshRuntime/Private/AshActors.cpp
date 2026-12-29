@@ -87,7 +87,7 @@ void UAshPoseComponent::ShowFace()
 {
 	ActiveMorphTargets.Reset();
 	const USkeletalMesh* Own = Cast<USkeletalMesh>(GetSkinnedAsset());
-	MorphTargetWeights.SetNumZeroed(Own ? Own->GetMorphTargets().Num() : 0);
+	MorphTargetWeights.Init(0.f, Own ? Own->GetMorphTargets().Num() : 0);  // all of them: the card applies every weight, listed as active or not
 	if (Mouth && Open > 0.f) { MorphTargetWeights[MouthAt] = Open; ActiveMorphTargets.Add(Mouth, MouthAt); }
 	if (Eyes && Shut > 0.f) { MorphTargetWeights[EyesAt] = Shut; ActiveMorphTargets.Add(Eyes, EyesAt); }
 	MarkRenderDynamicDataDirty();

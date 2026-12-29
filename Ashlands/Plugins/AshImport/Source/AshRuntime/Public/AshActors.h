@@ -48,8 +48,9 @@ public:
 	float LookYaw() const { return Yaw; }   // degrees right of ahead (tests)
 	float LegWeight() const { return Under; }
 	float FootLift(int32 Side) const { return Lift[Side]; }
-	float MouthOpen() const { return Open; }
-	float EyesShut() const { return Shut; }
+	// As the graphics card is told, not as we mean it (tests).
+	float MouthOpen() const { return Mouth && MorphTargetWeights.IsValidIndex(MouthAt) ? MorphTargetWeights[MouthAt] : 0.f; }
+	float EyesShut() const { return Eyes && MorphTargetWeights.IsValidIndex(EyesAt) ? MorphTargetWeights[EyesAt] : 0.f; }
 	bool HasFace() const { return Mouth && Eyes; }
 	virtual void SetSkinnedAssetAndUpdate(USkinnedAsset* NewMesh, bool bReinitPose = true) override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;

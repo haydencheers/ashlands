@@ -67,3 +67,18 @@ expect face fargoth == 1
 do Ash.Packs on
 expect levels fargoth == 2
 do Ash.Packs off
+
+# One movement goes back to rest while the other is at work: seen by the art project, eyes that stayed shut while talking.
+case: mouth-and-eyes-do-not-hold-each-other
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+face arrille
+do Ash.HoldFace 0.8 0
+wait mouth arrille > 0.7 within 2
+do Ash.HoldFace 0 1
+wait eyes arrille > 0.9 within 2
+expect mouth arrille == 0
+do Ash.HoldFace 0.4 0
+wait mouth arrille > 0.3 within 2
+expect eyes arrille == 0
+do Ash.HoldFace

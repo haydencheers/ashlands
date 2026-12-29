@@ -4,10 +4,10 @@ Status: stages 1 and 2 are built (enemies in the wilds of the Bitter Coast); tow
 is a proposal, to be improved by whoever builds it. What only the owner can settle is at the end.
 
 ## What the owner asked for
-> "I also wanted the world to be more lively with more enemies, and potentially more NPCs in towns. Maybe that should be done as its own plugin?"
+A livelier world, with more enemies and perhaps more people in towns, possibly as a plugin of its own.
 
 - **Decided:** a plugin of its own, apart from the art. It changes how the game plays, so it has its own switch.
-- **Decided:** more enemies. **"Potentially":** more townspeople, so enemies come first.
+- **Decided:** more enemies. Perhaps more townspeople, so enemies come first.
 - Not part of this: grass and clutter (the art project), harmless critters and mounts (PLAN.md §6.2).
 
 ## Rules that always apply

@@ -1,0 +1,511 @@
+# The East Empire Company on Solstheim, on Falco's side. Expected entries are the dialogue results and scripts in Bloodmoon.esm
+# (`questcheck brief "CO_*"`). The colony grows by days, which the test waits for in Fort Frostmoth.
+
+# 1. Joining, the first ore, the man in the doorway, the lost ship, the choice of sides, and the smith.
+case: raven-rock-1-founding
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+T carnius magius
+D carnius magius
+A join the East Empire Company
+choose 1
+expect rank East Empire Company == 0
+A assignment
+J CO_1 10
+go outdoors by -174437 138703 383
+R Player->SetHealth 9000
+F gidar verothan 120
+T gidar verothan
+A ready to go
+choose 1
+J CO_1 20
+go outdoors by -197322 160051 869
+R Player->SetHealth 9000
+wait journal CO_1 == 30 within 40
+wait speaker == gidar verothan within 5
+B
+T falco galenus
+A assignment
+J CO_1 40
+expect item ingred_raw_ebony_01 == 1
+B
+I ingred_raw_ebony_01 4
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius
+A assignment
+J CO_1 50
+expect item bk_bm_stockcert == 1
+REST 3
+wait global colonystate == 2 within 10
+T carnius magius
+A assignment
+J CO_2 10
+go outdoors by -197322 160051 869
+R Player->SetHealth 9000
+T falco galenus
+A get rid of him
+J CO_2 20
+B
+wait here hroldar the strange == 1 within 5
+T hroldar the strange
+J CO_2 30
+B
+T falco galenus
+A get rid of him
+choose 1
+J CO_2 40
+B
+# fists tire him: he gives in when he can hardly stand
+F hroldar the strange 100
+pause 1
+R @hroldar the strange: SetFatigue 100
+do Ash.Hurt hroldar the strange 1
+pause 1
+do Ash.Hurt hroldar the strange 1
+wait speaker == hroldar the strange within 5
+B
+R @hroldar the strange: SetFatigue 40
+do Ash.Hurt hroldar the strange 1
+wait journal CO_2 == 50 within 10
+# Somebody may have seen the blows and told on the player.
+R SetPCCrimeLevel 0
+B
+T falco galenus
+A get rid of him
+J CO_2 70
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius
+A assignment
+J CO_2 90
+REST 3
+wait global colonystate == 3 within 10
+T carnius magius
+A assignment
+J CO_3 10
+go outdoors by -197322 160051 869
+R Player->SetHealth 9000
+T falco galenus
+A assignment
+J CO_3 20
+B
+T gamin girith
+A seen anything
+J CO_3 30
+B
+T falco galenus
+A seen anything
+J CO_3 40
+go outdoors by -216557 178399 342
+R Player->SetHealth 9000
+wait journal CO_3 == 50 within 10
+# she listens once the dead that beset her lie still
+S draugr_co_3
+F apronia alfena 120
+T apronia alfena
+A go with you
+choose 1
+J CO_3b 10
+go outdoors by -197322 160051 869
+R Player->SetHealth 9000
+wait journal CO_3b == 20 within 40
+wait speaker == apronia alfena within 5
+B
+T falco galenus
+A seen anything
+J CO_3 60
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius
+A assignment
+J CO_3 70
+REST 3
+wait global colonystate == 5 within 10
+go outdoors by -197322 160051 869
+R Player->SetHealth 9000
+T falco galenus
+A aiding me
+J CO_Choice 22
+A aiding me
+choose 1
+J CO_Choice 40
+expect global colonyside == 1
+A decision
+J CO_4 20
+A decision
+choose 1
+choose 4
+J CO_4 30
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius
+A decision
+J CO_4 50
+REST 2
+wait journal CO_4 == 80 within 10
+T carnius magius
+J CO_4 100
+
+# 2. Baro and the dead man's saber, a thief in the mine, and a man who wants to die.
+case: raven-rock-2-troubles
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+GUILD East Empire Company|2
+R Journal CO_1 50
+R Journal CO_2 90
+R Journal CO_3b 20
+R Journal CO_3 70
+R Journal CO_4 100
+R set ColonySide to 1
+R set ColonyService to 5
+R set ColonyState to 5
+R StartScript ColonyTimer
+go outdoors by -197322 160051 869
+R Player->SetHealth 9000
+T falco galenus
+D falco galenus
+A extra payment
+J CO_5 20
+go outdoors by -199192 156647 223
+R Player->SetHealth 9000
+wait here baro egnatius == 1 within 5
+T baro egnatius
+A extra payment
+J CO_5 30
+B
+go outdoors by -197322 160051 869
+R Player->SetHealth 9000
+T falco galenus
+A extra payment
+J CO_5 40
+B
+go outdoors by -216557 178399 342
+R Player->SetHealth 9000
+S draugr_co_3
+T apronia alfena
+A his saber
+J CO_5 50
+expect item steel saber_elberoth == 1
+B
+do Ash.UseItem steel saber_elberoth
+go outdoors by -199192 156647 223
+R Player->SetHealth 9000
+F baro egnatius 150
+press F
+wait weapon-ready == 1 within 3
+pause 1
+T baro egnatius
+A his saber
+J CO_5 60
+B
+go outdoors by -197322 160051 869
+R Player->SetHealth 9000
+T falco galenus
+A extra payment
+J CO_5 80
+A assignment
+J CO_6 10
+A Uryn Maren
+J CO_6 20
+expect item key_maryn == 1
+go Raven Rock, Uryn Maren's House
+do Ash.Use com_chest_02_maryn
+wait journal CO_6 == 30 within 5
+expect menu == 0
+go outdoors by -197322 160051 869
+R Player->SetHealth 9000
+T falco galenus
+A Uryn Maren
+J CO_6 40
+go Raven Rock, Mine
+R Player->SetHealth 9000
+F uryn maren 300
+# he goes to where nobody looks; one must stay near and out of his sight
+until journal CO_6 >= 50 do Ash.Face uryn maren 500 every 3 within 200
+J CO_6 50
+T uryn maren
+A explanation
+J CO_6 60
+go outdoors by -197322 160051 869
+R Player->SetHealth 9000
+T falco galenus
+A Uryn Maren
+J CO_6 65
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius
+A explanation
+J CO_6 70
+go outdoors by -197322 160051 869
+R Player->SetHealth 9000
+T falco galenus
+A Uryn Maren
+J CO_6 80
+go Fort Frostmoth, Imperial Cult Shrine
+REST 3
+wait global colonystate == 10 within 10
+go outdoors by -197322 160051 869
+R Player->SetHealth 9000
+T falco galenus
+A Seler Favelnim
+J CO_7 10
+B
+T dralora favelnim
+A my husband
+J CO_7 30
+go Raven Rock, Bar
+R Player->SetHealth 9000
+F seler favelnim 150
+wait journal CO_7 == 40 within 10
+B
+# he strikes until one of them tires
+wait journal CO_7 == 50 within 60
+wait speaker == seler favelnim within 5
+A fight me
+choose 2
+choose 3
+choose 4
+choose 5
+J CO_7 60
+go outdoors by -197322 160051 869
+R Player->SetHealth 9000
+T falco galenus
+A Seler Favelnim
+J CO_7 80
+
+# 3. The Stalhrim in the mine, and Falco's report against Carnius.
+case: raven-rock-3-the-report
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+GUILD East Empire Company|3
+R Journal CO_1 50
+R Journal CO_2 90
+R Journal CO_3 70
+R Journal CO_4 100
+R Journal CO_5 80
+R Journal CO_6 80
+R Journal CO_7 80
+R set ColonySide to 1
+R set ColonyService to 5
+R set ColonyState to 12
+R StartScript ColonyTimer
+go outdoors by -197322 160051 869
+R Player->SetHealth 9000
+T falco galenus
+D falco galenus
+A assignment
+J CO_8 10
+go outdoors by -171601 201738 612
+R Player->SetHealth 9000
+wait here coventina celata == 1 within 5
+R @graring: SetHealth 5000
+K coventina celata
+wait journal CO_8 == 20 within 5
+F graring 150
+T graring
+A misuse it
+J CO_8 30
+expect item bm nordic pick == 1
+go Raven Rock, Mine
+R Player->SetHealth 9000
+do Ash.Use contain_bm_stalhrim_01
+wait journal CO_8 == 40 within 5
+do Ash.Take ingred_raw_stalhrim_01
+do Ash.Inventory
+expect item ingred_raw_stalhrim_01 >= 1
+go outdoors by -171601 201738 612
+R Player->SetHealth 9000
+T graring
+A Stalhrim
+J CO_8 50
+go outdoors by -197322 160051 869
+R Player->SetHealth 9000
+T falco galenus
+A assignment
+J CO_8 60
+A report
+J CO_9 10
+expect item bk_colonyreport == 1
+go Fort Frostmoth, Imperial Cult Shrine
+pause 1
+T constans atrius
+A report
+expect journal CO_9 >= 20
+B
+# Carnius is off to one of three places, by chance: Constans said which
+let where = global carniusloc
+calc x = 0 - (182810 * (1 - min($where, 1)) + 215704 * min($where, 1) * (2 - $where) + 151707 * max($where - 1, 0))
+calc y = 170392 * (1 - min($where, 1)) + 178040 * min($where, 1) * (2 - $where) + 164680 * max($where - 1, 0)
+go outdoors by $x $y 1000
+R Player->SetHealth 9000
+wait here carnius magius == 1 within 5
+T carnius magius
+A report
+J CO_9 50
+go outdoors by -197322 160051 869
+R Player->SetHealth 9000
+T falco galenus
+A report
+J CO_9 60
+
+# 4. The grove and its roots, guards for the colony, Falco's life, and the siege.
+case: raven-rock-4-under-siege
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Player->SetHealth 9000
+GUILD East Empire Company|4
+R Journal CO_1 50
+R Journal CO_2 90
+R Journal CO_3 70
+R Journal CO_4 100
+R Journal CO_5 80
+R Journal CO_6 80
+R Journal CO_7 80
+R Journal CO_8 60
+R Journal CO_9 60
+R set ColonySide to 1
+R set ColonyService to 5
+R set ColonyState to 12
+R StartScript ColonyTimer
+go outdoors by -197322 160051 869
+R Player->SetHealth 9000
+T falco galenus
+D falco galenus
+A Spriggans
+J CO_10 20
+# each rises twice
+go outdoors by -195818 158275 783
+R Player->SetHealth 9000
+until deaths bm_spriggan_co1 >= 3 do Ash.Slay bm_spriggan_co1 every 2 within 60
+until deaths bm_spriggan_co2 >= 3 do Ash.Slay bm_spriggan_co2 every 2 within 60
+until deaths bm_spriggan_co3 >= 3 do Ash.Slay bm_spriggan_co3 every 2 within 60
+until deaths bm_spriggan_co4 >= 3 do Ash.Slay bm_spriggan_co4 every 2 within 60
+wait journal CO_10 == 30 within 10
+go Raven Rock, Bar
+T unel lloran
+D unel lloran
+A grove
+J CO_10 40
+go Raven Rock, Mine
+R Player->SetHealth 9000
+T aldam berendus
+D aldam berendus
+A roots
+J CO_10 50
+go Raven Rock, Bar
+F unel lloran 120
+T unel lloran
+A roots
+choose 1
+J CO_10 60
+go Raven Rock, Abandoned Mine Shaft
+R Player->SetHealth 9000
+F act_ex_colony_root_4 300
+wait journal CO_10 == 70 within 60
+wait speaker == unel lloran within 5
+A roots
+J CO_10 80
+B
+I ingred_bittergreen_petals_01 5
+T unel lloran
+A roots
+choose 3
+J CO_10 90
+go outdoors by -197322 160051 869
+R Player->SetHealth 9000
+T falco galenus
+A grove
+J CO_10 100
+A hire guards
+J CO_11 20
+go Raven Rock, Bar
+T afer flaccus
+D afer flaccus
+A hire guards
+J CO_11 30
+go Raven Rock, Mine
+R Player->SetHealth 9000
+T gratian caerellius
+D gratian caerellius
+A hire guards
+J CO_11 40
+go outdoors by -193567 159059 939
+R Player->SetHealth 9000
+T garnas uvalen
+D garnas uvalen
+A hire guards
+J CO_11 50
+go outdoors by -197322 160051 869
+R Player->SetHealth 9000
+T falco galenus
+A hire guards
+choose 1
+choose 3
+J CO_11 60
+go Fort Frostmoth, Imperial Cult Shrine
+REST 3
+wait global colonystate == 20 within 10
+go outdoors by -199788 160087 995
+R Player->SetHealth 9000
+F falco galenus 200
+T falco galenus
+A assassinated
+J CO_12 10
+B
+F falco galenus 200
+wait journal CO_12 == 20 within 60
+pause 5
+S baslod
+until deaths capiton popillius == 1 do Ash.Slay capiton popillius every 3 within 60
+until deaths cimber valerius == 1 do Ash.Slay cimber valerius every 3 within 60
+wait journal CO_12 == 100 within 20
+do Ash.Goodbye
+T falco galenus
+A assassinated
+J CO_12 110
+expect item bm_ice_shield == 1
+go Fort Frostmoth, Imperial Cult Shrine
+REST 3
+wait global colonystate == 21 within 10
+go outdoors by -199788 160087 995
+R Player->SetHealth 9000
+T falco galenus
+J CO_13 1
+go Fort Frostmoth, Imperial Cult Shrine
+T constans atrius
+J CO_13 5
+expect item silver longsword == 3
+go outdoors by -199788 160087 995
+R Player->SetHealth 9000
+T falco galenus
+A Skaal attack
+J CO_13 10
+go Raven Rock, Mine
+R Player->SetHealth 9000
+S toralf_b
+S valgeir_b
+S ormvard_b
+S bryngrim_b
+S alfbrand_b
+S audmund_b
+S balfring
+S eifid
+S fjorkvar
+S vigunn
+wait global colonynord == 10 within 5
+do Ash.Open toralf_b
+do Ash.Take bk_colony_toralf
+do Ash.Inventory
+expect item bk_colony_toralf == 1
+go outdoors by -199788 160087 995
+R Player->SetHealth 9000
+T falco galenus
+A Skaal attack
+J CO_13 20
+B
+T falco galenus
+J CO_13 30
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius
+A Skaal attack
+J CO_13 40
+K carnius magius
+wait journal CO_13 == 60 within 5
+go outdoors by -199788 160087 995
+R Player->SetHealth 9000
+T falco galenus
+J CO_13 70
+expect rank East Empire Company >= 8

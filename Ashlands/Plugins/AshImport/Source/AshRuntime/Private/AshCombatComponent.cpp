@@ -103,8 +103,12 @@ void UAshCombatComponent::BeginPlay()
 	if (Ref)
 		if (UAshReferenceState* RS = UAshReferenceState::Get(this))
 			if (RespawnDue()) ForgetDeath(*RS);
+	// And some are dead from the start: the data gives them no health at all (the taxman, Ralen Hlaalo, every "Corpse").
+	const ash::esm::WorldDatabase* D = Ref ? CombatDb(this) : nullptr;
+	const ash::esm::BaseObject* B = D ? D->findBase(TCHAR_TO_UTF8(*Ref->BaseId.ToString())) : nullptr;
+	const bool bNeverLived = B && B->type == ash::esm::BaseType::Npc && B->actor && B->actor->stats.size == 52 && B->actor->stats.health == 0;
 	if (Ref)
-		if (const UAshReferenceState* RS = UAshReferenceState::Get(this); RS && RS->Dead.Contains(Ref->Key()))
+		if (const UAshReferenceState* RS = UAshReferenceState::Get(this); RS && (RS->Dead.Contains(Ref->Key()) || (bNeverLived && !RS->Health.Contains(Ref->Key()))))
 		{
 			bDead = true;
 			State = EState::Dead;

@@ -1,0 +1,1155 @@
+# Great House Hlaalu, by who gives the work, each quest done as a player does it. Expected entries are the dialogue results and scripts
+# in Morrowind.esm (`questcheck brief "HH_*"`). Things that lie or are sold somewhere are given by the test where only the fetching is left out.
+
+# 1. Nileno Dorvayn in Balmora: joining, the formulas, the queen of Inanius, guar hides, the scroll, Ralen Hlaalo, the ebony trade.
+case: hlaalu-1-nileno
+cell: Balmora, Hlaalu Council Manor
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk nileno dorvayn
+wait speaker == nileno dorvayn within 5
+run AddTopic "join House Hlaalu"
+ask join house hlaalu
+choose 1
+expect rank Hlaalu == 0
+run AddTopic "alchemical formulas"
+ask alchemical formulas
+expect journal HH_IndEsp1 == 10
+do Ash.Goodbye
+run Player->AddItem "bk_AuraneFrernis1" 1
+do Ash.Talk nileno dorvayn
+wait speaker == nileno dorvayn within 5
+run AddTopic "alchemical formulas"
+ask alchemical formulas
+choose 1
+expect journal HH_IndEsp1 == 100
+run AddTopic "Inanius egg mine"
+ask inanius egg mine
+expect journal HH_EggMine == 10
+do Ash.Goodbye
+go Inanius Egg Mine
+run Player->SetHealth 9000
+run @kwama queen_hhem: SetHealth 0
+wait dead kwama queen_hhem == 1 within 5
+go Balmora, Hlaalu Council Manor
+do Ash.Talk nileno dorvayn
+wait speaker == nileno dorvayn within 5
+let gold = gold
+run AddTopic "Inanius egg mine"
+ask inanius egg mine
+expect journal HH_EggMine == 100
+expect gold == $gold + 500
+run AddTopic "guar hides"
+ask guar hides
+expect journal HH_IndEsp2 == 10
+do Ash.Goodbye
+go Vivec, Foreign Quarter Upper Waistworks
+do Ash.Talk rolasa oren
+wait speaker == rolasa oren within 5
+run @rolasa oren: SetDisposition 100
+run AddTopic "guar hides"
+ask guar hides
+expect journal HH_IndEsp2 == 50
+do Ash.Goodbye
+go Balmora, Hlaalu Council Manor
+do Ash.Talk nileno dorvayn
+wait speaker == nileno dorvayn within 5
+run AddTopic "guar hides"
+ask guar hides
+expect journal HH_IndEsp2 == 100
+run AddTopic "Bivale Teneran"
+ask bivale teneran
+expect journal HH_IndEsp3 == 10
+expect item bk_ordersforbivaleteneran == 1
+do Ash.Goodbye
+go Ald-ruhn, Bivale Teneran: Clothier
+do Ash.Talk bivale teneran
+wait speaker == bivale teneran within 5
+run AddTopic "scroll"
+ask scroll
+choose 1
+expect journal HH_IndEsp3 == 50
+do Ash.Goodbye
+go Balmora, Hlaalu Council Manor
+do Ash.Talk nileno dorvayn
+wait speaker == nileno dorvayn within 5
+run AddTopic "Bivale Teneran"
+ask bivale teneran
+expect journal HH_IndEsp3 == 100
+run AddTopic "Ralen Hlaalo"
+ask ralen hlaalo
+expect journal HH_Retaliation == 10
+expect item key_hlaalo_manor == 1
+do Ash.Goodbye
+go Balmora, Hlaalo Manor
+do Ash.Talk uryne nirith
+wait speaker == uryne nirith within 5
+run AddTopic "murderer's description"
+ask murderer's description
+expect journal HH_Retaliation == 50
+do Ash.Goodbye
+go Balmora, Council Club
+run Player->SetHealth 9000
+run @thanelen velas: SetHealth 0
+wait dead thanelen velas == 1 within 5
+go Balmora, Hlaalu Council Manor
+do Ash.Talk nileno dorvayn
+wait speaker == nileno dorvayn within 5
+run AddTopic "Ralen Hlaalo"
+ask ralen hlaalo
+expect journal HH_Retaliation == 110
+run AddTopic "ebony trade"
+ask ebony trade
+expect journal HH_IndEsp4 == 10
+run AddTopic "Sudanit mine"
+ask sudanit mine
+expect journal HH_IndEsp4 == 20
+do Ash.Goodbye
+go Sudanit Mine
+run Player->SetHealth 9000
+run @darns tedalen: SetHealth 0
+wait dead darns tedalen == 1 within 5
+go Ebonheart, East Empire Company Hall
+do Ash.Talk canctunian ponius
+wait speaker == canctunian ponius within 5
+run @canctunian ponius: SetDisposition 100
+run AddTopic "ebony trade"
+ask ebony trade
+expect journal HH_IndEsp4 == 50
+do Ash.Goodbye
+go Balmora, Hlaalu Council Manor
+do Ash.Talk nileno dorvayn
+wait speaker == nileno dorvayn within 5
+run AddTopic "ebony trade"
+ask ebony trade
+expect journal HH_IndEsp4 == 110
+expect item glass_cuirass == 1
+
+# The helm of a dead Redoran, and the orders got with it.
+case: hlaalu-2-disguise
+cell: Balmora, Hlaalu Council Manor
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+do Ash.Talk nileno dorvayn
+wait speaker == nileno dorvayn within 5
+run @nileno dorvayn: SetDisposition 100
+run AddTopic "say that again"
+ask say that again
+choose 1
+expect journal HH_DisguisedArmor >= 10
+expect item bonemold_gah-julan_hhda == 1
+do Ash.Goodbye
+do Ash.UseItem bonemold_gah-julan_hhda
+run Player->AddItem "exquisite_robe_01" 1
+do Ash.UseItem exquisite_robe_01
+pause 1
+go Ald-ruhn, Redoran Council Entrance
+do Ash.Talk neminda
+wait speaker == neminda within 5
+run AddTopic "Orphan of Arnesia"
+ask orphan of arnesia
+expect journal HH_DisguisedArmor == 50
+expect item bk_nemindasorders == 1
+do Ash.Goodbye
+go Balmora, Hlaalu Council Manor
+do Ash.Talk nileno dorvayn
+wait speaker == nileno dorvayn within 5
+run AddTopic "Orphan of Arnesia"
+ask orphan of arnesia
+choose 1
+expect journal HH_DisguisedArmor == 100
+
+# 3. Edryno Arethi in Vivec.
+case: hlaalu-3-edryno
+cell: Vivec, Hlaalu Edryno Arethi's House
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+do Ash.Talk edryno arethi
+wait speaker == edryno arethi within 5
+run @edryno arethi: SetDisposition 100
+run AddTopic "sealed report"
+ask sealed report
+expect journal HH_BankCourier == 10
+expect item bk_treasuryreport == 1
+do Ash.Goodbye
+go Vivec, Hlaalu Vaults
+do Ash.Talk baren alen
+wait speaker == baren alen within 5
+run AddTopic "sealed report"
+ask sealed report
+choose 1
+expect journal HH_BankCourier == 50
+do Ash.Goodbye
+go Vivec, Hlaalu Edryno Arethi's House
+do Ash.Talk edryno arethi
+wait speaker == edryno arethi within 5
+run AddTopic "sealed report"
+ask sealed report
+expect journal HH_BankCourier == 100
+run AddTopic "Murudius Flaeus"
+ask murudius flaeus
+expect journal HH_BuriedTreasure == 10
+do Ash.Goodbye
+go Hla Oad, Murudius Flaeus's House
+do Ash.Talk murudius flaeus
+wait speaker == murudius flaeus within 5
+run @murudius flaeus: SetDisposition 100
+run AddTopic "debt money"
+ask debt money
+expect journal HH_BuriedTreasure == 50
+expect item key_murudius_01 == 1
+do Ash.Goodbye
+run Player->AddItem "Gold_001" 800
+go Vivec, Hlaalu Edryno Arethi's House
+do Ash.Talk edryno arethi
+wait speaker == edryno arethi within 5
+run AddTopic "Murudius Flaeus"
+ask murudius flaeus
+choose 1
+expect journal HH_BuriedTreasure == 100
+run AddTopic "Tarvyn Faren"
+ask tarvyn faren
+expect journal HH_EscortMerchant == 10
+do Ash.Goodbye
+go outdoors by 29672 -73138 465
+do Ash.Talk tarvyn faren
+wait speaker == tarvyn faren within 5
+run AddTopic "travel together"
+ask travel together
+choose 1
+expect journal HH_EscortMerchant == 50
+do Ash.Goodbye
+go Pelagiad, Halfway Tavern
+wait journal HH_EscortMerchant == 70 within 20
+go Vivec, Hlaalu Edryno Arethi's House
+do Ash.Talk edryno arethi
+wait speaker == edryno arethi within 5
+run AddTopic "Tarvyn Faren"
+ask tarvyn faren
+expect journal HH_EscortMerchant == 100
+run AddTopic "Odirniran"
+ask odirniran
+expect journal HH_Odirniran == 10
+do Ash.Goodbye
+go Odirniran, Tower
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @milyn faram: SetHealth 0
+wait dead milyn faram == 1 within 5
+do Ash.Face vedelea othril 120
+do Ash.Talk vedelea othril
+wait speaker == vedelea othril within 5
+run AddTopic "travel together"
+ask travel together
+choose 1
+expect journal HH_Odirniran == 50
+do Ash.Goodbye
+go Odirniran
+do Ash.Face remasa othril 120
+wait journal HH_Odirniran == 70 within 45
+do Ash.Talk remasa othril
+wait speaker == remasa othril within 5
+run AddTopic "Odirniran"
+ask odirniran
+expect journal HH_Odirniran == 90
+do Ash.Goodbye
+go Vivec, Hlaalu Edryno Arethi's House
+do Ash.Talk edryno arethi
+wait speaker == edryno arethi within 5
+run AddTopic "Odirniran"
+ask odirniran
+expect journal HH_Odirniran == 100
+run AddTopic "game rats"
+ask game rats
+expect journal HH_TheExterminator == 10
+expect item key_yinglingbasement == 1
+do Ash.Goodbye
+go Vivec, St. Olms Yngling Manor Basement
+do Ash.Slay rat_cave_hhte2
+pause 1
+wait deaths rat_cave_hhte2 == 3 within 5
+go Vivec, Hlaalu Edryno Arethi's House
+do Ash.Talk edryno arethi
+wait speaker == edryno arethi within 5
+let gold = gold
+run AddTopic "game rats"
+ask game rats
+expect journal HH_TheExterminator == 100
+expect gold == $gold + 1000
+run AddTopic "ebony trade"
+ask ebony trade
+expect journal HH_AshlanderEbony == 10
+do Ash.Goodbye
+go Zainab Camp, Ashibaal's Yurt
+do Ash.Talk ashibaal
+wait speaker == ashibaal within 5
+run @ashibaal: SetDisposition 100
+run AddTopic "ebony trade"
+ask ebony trade
+choose 3
+choose 1
+expect journal HH_AshlanderEbony == 50
+do Ash.Goodbye
+go Vivec, Hlaalu Edryno Arethi's House
+do Ash.Talk edryno arethi
+wait speaker == edryno arethi within 5
+run AddTopic "ebony trade"
+ask ebony trade
+expect journal HH_AshlanderEbony == 100
+run AddTopic "Prelude"
+ask prelude
+expect journal HH_SunkenTreasure == 10
+do Ash.Goodbye
+run Player->AddItem "daedric wakizashi_hhst" 1
+do Ash.Talk edryno arethi
+wait speaker == edryno arethi within 5
+run AddTopic "Prelude"
+ask prelude
+choose 1
+expect journal HH_SunkenTreasure == 100
+run AddTopic "Ralen Tilvur"
+ask ralen tilvur
+expect journal HH_GuardMerchant == 10
+do Ash.Goodbye
+go Vivec, Ralen Tilvur: Smith
+run Player->SetHealth 9000
+do Ash.Talk ralen tilvur
+wait speaker == ralen tilvur within 5
+expect journal HH_GuardMerchant == 50
+wait here drarel andus == 1 within 5
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @drarel andus: SetHealth 0
+wait dead drarel andus == 1 within 5
+go Vivec, Hlaalu Edryno Arethi's House
+do Ash.Talk edryno arethi
+wait speaker == edryno arethi within 5
+run AddTopic "Ralen Tilvur"
+ask ralen tilvur
+expect journal HH_GuardMerchant == 100
+
+# 4. Crassius Curio's favour, then Odral Helvi in Caldera, served as he wishes.
+case: hlaalu-4-odral
+cell: Vivec, Curio Manor
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+do Ash.Talk crassius curio
+wait speaker == crassius curio within 5
+expect journal HH_Crassius == 10
+do Ash.Goodbye
+do Ash.UseItem common_shirt_01
+do Ash.UseItem common_pants_01
+do Ash.Talk crassius curio
+wait speaker == crassius curio within 5
+expect journal HH_Crassius == 100
+expect rank Hlaalu == 4
+do Ash.Goodbye
+do Ash.UseItem common_shirt_01
+do Ash.UseItem common_pants_01
+do Ash.Talk crassius curio
+wait speaker == crassius curio within 5
+run @crassius curio: SetDisposition 100
+run AddTopic "business"
+ask business
+expect journal HH_BankFraud == 5
+do Ash.Goodbye
+go Caldera, Governor's Hall
+do Ash.Talk odral helvi
+wait speaker == odral helvi within 5
+run @odral helvi: SetDisposition 100
+run AddTopic "sealed orders"
+ask sealed orders
+expect journal HH_BankFraud == 10
+expect item bk_treasuryorders == 1
+do Ash.Goodbye
+go Vivec, Hlaalu Vaults
+do Ash.Talk tenisi lladri
+wait speaker == tenisi lladri within 5
+run @tenisi lladri: SetDisposition 100
+run AddTopic "sealed orders"
+ask sealed orders
+choose 1
+expect journal HH_BankFraud == 50
+do Ash.Goodbye
+go Caldera, Governor's Hall
+do Ash.Talk odral helvi
+wait speaker == odral helvi within 5
+run AddTopic "sealed orders"
+ask sealed orders
+expect journal HH_BankFraud == 100
+run AddTopic "Caldera mining contracts"
+ask caldera mining contracts
+expect journal HH_CaptureSpy == 10
+do Ash.Goodbye
+go Caldera, Elmussa Damori's House
+do Ash.Talk elmussa damori
+wait speaker == elmussa damori within 5
+run @elmussa damori: SetDisposition 100
+run AddTopic "Caldera mining contracts"
+ask caldera mining contracts
+expect journal HH_CaptureSpy == 40
+expect item key_elmussadamori == 1
+do Ash.Goodbye
+# the first try turns the key, the second opens
+do Ash.Open com_chest_01_elmussa
+pause 1
+do Ash.Open com_chest_01_elmussa
+do Ash.Take bk_calderaminingcontract
+do Ash.Inventory
+expect item bk_calderaminingcontract == 1
+expect bounty == 0
+go Caldera, Governor's Hall
+do Ash.Talk odral helvi
+wait speaker == odral helvi within 5
+run AddTopic "Caldera mining contracts"
+ask caldera mining contracts
+choose 1
+expect journal HH_CaptureSpy == 110
+run AddTopic "erroneous documents"
+ask erroneous documents
+expect journal HH_ReplaceDocs == 10
+expect item bk_landdeedfake_hhrd == 1
+do Ash.Goodbye
+go Vivec, Hlaalu Records
+run @chest_small_02_hhrd: AddItem "bk_landdeedfake_hhrd" 1
+run Player->RemoveItem "bk_landdeedfake_hhrd" 1
+run @chest_small_02_hhrd: RemoveItem "bk_landdeed_hhrd" 1
+run Player->AddItem "bk_landdeed_hhrd" 1
+pause 1
+go Caldera, Governor's Hall
+do Ash.Talk odral helvi
+wait speaker == odral helvi within 5
+run AddTopic "erroneous documents"
+ask erroneous documents
+choose 1
+expect journal HH_ReplaceDocs == 100
+run AddTopic "rent and taxes"
+ask rent and taxes
+expect journal HH_RentCollector == 10
+do Ash.Goodbye
+go outdoors by 14355 -56922 156
+do Ash.Talk llovyn andus
+wait speaker == llovyn andus within 5
+run AddTopic "rent and taxes"
+ask rent and taxes
+expect journal HH_RentCollector == 50
+do Ash.Goodbye
+go outdoors by 29335 -45970 699
+do Ash.Talk manat varnan-adda
+wait speaker == manat varnan-adda within 5
+run AddTopic "rent and taxes"
+ask rent and taxes
+expect journal HH_RentCollector == 60
+do Ash.Goodbye
+go outdoors by 19584 -42460 192
+do Ash.Talk rovone arvel
+wait speaker == rovone arvel within 5
+run AddTopic "rent and taxes"
+ask rent and taxes
+expect journal HH_RentCollector == 65
+do Ash.Goodbye
+go Caldera, Governor's Hall
+do Ash.Talk odral helvi
+wait speaker == odral helvi within 5
+run AddTopic "rent and taxes"
+ask rent and taxes
+choose 1
+expect journal HH_RentCollector == 100
+run AddTopic "shipment of ebony"
+ask shipment of ebony
+expect journal HH_EbonyDelivery == 10
+expect item ingred_raw_ebony_01 == 5
+do Ash.Goodbye
+go Ald-ruhn, Drinar Varyon's House
+do Ash.Talk drinar varyon
+wait speaker == drinar varyon within 5
+run AddTopic "shipment of ebony"
+ask shipment of ebony
+choose 7
+expect journal HH_EbonyDelivery == 50
+do Ash.Goodbye
+go Caldera, Governor's Hall
+do Ash.Talk odral helvi
+wait speaker == odral helvi within 5
+run AddTopic "shipment of ebony"
+ask shipment of ebony
+expect journal HH_EbonyDelivery == 100
+
+# 5. The same errands, each brought to Crassius instead, until Odral is arrested.
+case: hlaalu-5-odral-betrayed
+cell: Caldera, Governor's Hall
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run Journal HH_Crassius 100
+run Journal HH_BankFraud 5
+do Ash.Talk odral helvi
+wait speaker == odral helvi within 5
+run @odral helvi: SetDisposition 100
+run AddTopic "sealed orders"
+ask sealed orders
+expect journal HH_BankFraud == 10
+do Ash.Goodbye
+go Vivec, Curio Manor
+do Ash.Talk crassius curio
+wait speaker == crassius curio within 5
+run @crassius curio: SetDisposition 100
+run AddTopic "sealed orders"
+ask sealed orders
+choose 1
+expect journal HH_BankFraud == 55
+do Ash.Goodbye
+go Caldera, Governor's Hall
+do Ash.Talk odral helvi
+wait speaker == odral helvi within 5
+run AddTopic "sealed orders"
+ask sealed orders
+# he takes them for delivered
+expect journal HH_BankFraud == 100
+run @odral helvi: SetDisposition 100
+run AddTopic "Caldera mining contracts"
+ask caldera mining contracts
+expect journal HH_CaptureSpy == 10
+do Ash.Goodbye
+go Caldera, Elmussa Damori's House
+do Ash.Talk elmussa damori
+wait speaker == elmussa damori within 5
+run @elmussa damori: SetDisposition 100
+run AddTopic "Caldera mining contracts"
+ask caldera mining contracts
+expect journal HH_CaptureSpy == 40
+do Ash.Goodbye
+go Vivec, Curio Manor
+do Ash.Talk crassius curio
+wait speaker == crassius curio within 5
+run AddTopic "Caldera mining contracts"
+ask caldera mining contracts
+choose 1
+expect journal HH_CaptureSpy == 50
+do Ash.Goodbye
+run Player->AddItem "bk_calderaminingcontract" 1
+go Caldera, Governor's Hall
+do Ash.Talk odral helvi
+wait speaker == odral helvi within 5
+run AddTopic "Caldera mining contracts"
+ask caldera mining contracts
+choose 2
+expect journal HH_CaptureSpy == 100
+run AddTopic "erroneous documents"
+ask erroneous documents
+expect journal HH_ReplaceDocs == 10
+do Ash.Goodbye
+go Vivec, Curio Manor
+do Ash.Talk crassius curio
+wait speaker == crassius curio within 5
+run AddTopic "erroneous documents"
+ask erroneous documents
+choose 1
+expect journal HH_ReplaceDocs == 50
+do Ash.Goodbye
+go Vivec, Hlaalu Vaults
+do Ash.Talk baren alen
+wait speaker == baren alen within 5
+run AddTopic "erroneous documents"
+ask erroneous documents
+choose 1
+expect item bk_landdeed_hhrd == 1
+do Ash.Goodbye
+go Caldera, Governor's Hall
+do Ash.Talk odral helvi
+wait speaker == odral helvi within 5
+run AddTopic "erroneous documents"
+ask erroneous documents
+choose 1
+expect journal HH_ReplaceDocs == 100
+run AddTopic "rent and taxes"
+ask rent and taxes
+expect journal HH_RentCollector == 10
+do Ash.Goodbye
+go Vivec, Curio Manor
+do Ash.Talk crassius curio
+wait speaker == crassius curio within 5
+run AddTopic "rent and taxes"
+ask rent and taxes
+expect journal HH_RentCollector == 70
+do Ash.Goodbye
+go Caldera, Governor's Hall
+do Ash.Talk odral helvi
+wait speaker == odral helvi within 5
+run AddTopic "rent and taxes"
+ask rent and taxes
+choose 1
+expect journal HH_RentCollector == 100
+run AddTopic "shipment of ebony"
+ask shipment of ebony
+expect journal HH_EbonyDelivery == 10
+do Ash.Goodbye
+go Vivec, Curio Manor
+do Ash.Talk crassius curio
+wait speaker == crassius curio within 5
+run AddTopic "shipment of ebony"
+ask shipment of ebony
+expect journal HH_EbonyDelivery == 20
+do Ash.Goodbye
+go Buckmoth Legion Fort, Interior
+do Ash.Talk segunivus mantedius
+wait speaker == segunivus mantedius within 5
+run AddTopic "shipment of ebony"
+ask shipment of ebony
+choose 5
+choose 3
+choose 1
+expect journal HH_EbonyDelivery == 60
+do Ash.Goodbye
+go Vivec, Curio Manor
+do Ash.Talk crassius curio
+wait speaker == crassius curio within 5
+run AddTopic "shipment of ebony"
+ask shipment of ebony
+expect journal HH_EbonyDelivery == 110
+do Ash.Goodbye
+go Caldera, Governor's Hall
+expect here odral helvi == 0
+
+# 6. Crassius' own business: Velfred, two rival strongholds, and the duel for Bero's vote.
+case: hlaalu-6-crassius
+cell: Vivec, Curio Manor
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run Journal HH_Crassius 100
+run Journal HH_EbonyDelivery 110
+run Journal HH_Stronghold 200
+do Ash.Talk crassius curio
+wait speaker == crassius curio within 5
+run @crassius curio: SetDisposition 100
+run AddTopic "Velfred the Outlaw"
+ask velfred the outlaw
+expect journal HH_NordSmugglers == 10
+do Ash.Goodbye
+go outdoors by -54632 -44743 178
+do Ash.Talk velfred
+wait speaker == velfred within 5
+run @velfred: SetDisposition 100
+run AddTopic "respect House Hlaalu"
+ask respect house hlaalu
+expect journal HH_NordSmugglers == 50
+do Ash.Goodbye
+go Vivec, Curio Manor
+do Ash.Talk crassius curio
+wait speaker == crassius curio within 5
+run AddTopic "Velfred the Outlaw"
+ask velfred the outlaw
+expect journal HH_NordSmugglers == 100
+do Ash.Goodbye
+# HH_DestroyIndarysManor
+go Vivec, Curio Manor
+do Ash.Talk crassius curio
+wait speaker == crassius curio within 5
+run AddTopic "Banden Indarys"
+ask banden indarys
+expect journal HH_DestroyIndarysManor == 10
+do Ash.Goodbye
+go Indarys Manor
+run Player->SetHealth 9000
+run @banden indarys: SetHealth 0
+wait dead banden indarys == 1 within 5
+go Vivec, Curio Manor
+do Ash.Talk crassius curio
+wait speaker == crassius curio within 5
+ask banden indarys
+expect journal HH_DestroyIndarysManor == 100
+do Ash.Goodbye
+do Ash.Talk crassius curio
+wait speaker == crassius curio within 5
+run AddTopic "business"
+ask business
+expect journal HH_BeroSupport == 10
+do Ash.Goodbye
+go Vivec, St. Olms Haunted Manor
+do Ash.Talk dram bero
+wait speaker == dram bero within 5
+run @dram bero: SetDisposition 100
+run AddTopic "support on the Council"
+ask support on the council
+choose 1
+expect journal HH_BeroSupport == 50
+do Ash.Goodbye
+go Vivec, Arena Pit
+run Player->SetHealth 9000
+wait here garding == 1 within 10
+wait fighting garding == 1 within 20
+run @garding: SetHealth 60
+wait journal HH_BeroSupport == 70 within 10
+# he yields and speaks
+wait speaker == garding within 5
+do Ash.Goodbye
+go Vivec, St. Olms Haunted Manor
+do Ash.Talk dram bero
+wait speaker == dram bero within 5
+run AddTopic "support on the Council"
+ask support on the council
+expect journal HH_BeroSupport == 100
+do Ash.Goodbye
+# HH_DestroyTelUvirith
+go Vivec, Curio Manor
+do Ash.Talk crassius curio
+wait speaker == crassius curio within 5
+run AddTopic "Reynel Uvirith"
+ask reynel uvirith
+expect journal HH_DestroyTelUvirith == 10
+do Ash.Goodbye
+go Tel Uvirith, Tower Lower
+run Player->SetHealth 9000
+run @reynel uvirith: SetHealth 0
+wait dead reynel uvirith == 1 within 5
+go Vivec, Curio Manor
+do Ash.Talk crassius curio
+wait speaker == crassius curio within 5
+ask reynel uvirith
+expect journal HH_DestroyTelUvirith == 100
+do Ash.Goodbye
+
+# 7. The Duke: the Ordinators, his brother, and the head of the House.
+case: hlaalu-7-the-duke
+cell: Ebonheart, Grand Council Chambers
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+do Ash.Talk vedam dren
+wait speaker == vedam dren within 5
+run @vedam dren: SetDisposition 100
+run AddTopic "control the Ordinators"
+ask control the ordinators
+expect journal HH_WinSaryoni == 10
+expect item key_archcanon_private == 1
+do Ash.Goodbye
+go Vivec, High Fane
+do Ash.Talk tholer saryoni
+wait speaker == tholer saryoni within 5
+run @tholer saryoni: SetDisposition 100
+run AddTopic "Ordinators have failed"
+ask ordinators have failed
+expect journal HH_WinSaryoni == 50
+do Ash.Goodbye
+go Assemanu, Shrine
+run @de_r_chest_01_assemanu: Unlock
+do Ash.Open de_r_chest_01_assemanu
+do Ash.Take robe of st roris
+do Ash.Inventory
+expect item robe of st roris == 1
+go Vivec, High Fane
+do Ash.Talk tholer saryoni
+wait speaker == tholer saryoni within 5
+run AddTopic "control the Ordinators"
+ask control the ordinators
+choose 1
+expect journal HH_WinSaryoni == 70
+do Ash.Goodbye
+go Ebonheart, Grand Council Chambers
+do Ash.Talk vedam dren
+wait speaker == vedam dren within 5
+run AddTopic "control the Ordinators"
+ask control the ordinators
+expect journal HH_WinSaryoni == 100
+run AddTopic "Camonna Tong"
+ask camonna tong
+expect journal HH_WinCamonna == 10
+do Ash.Goodbye
+go Dren Plantation, Dren's Villa
+run @chest_small_dren: Unlock
+do Ash.Open chest_small_dren
+do Ash.Take bk_drenblackmail
+do Ash.Inventory
+do Ash.Talk orvas dren druglord
+wait speaker == orvas dren druglord within 5
+run AddTopic "Camonna Tong"
+ask camonna tong
+choose 3
+expect journal HH_WinCamonna == 50
+do Ash.Goodbye
+go Ebonheart, Grand Council Chambers
+do Ash.Talk vedam dren
+wait speaker == vedam dren within 5
+run AddTopic "Camonna Tong"
+ask camonna tong
+expect journal HH_WinCamonna == 100
+expect rank Hlaalu == 9
+
+# 8. The stronghold, from the papers to the bandits' end.
+case: hlaalu-8-stronghold
+cell: Balmora, Hlaalu Council Manor
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+do Ash.Talk dondos driler
+wait speaker == dondos driler within 5
+run @dondos driler: SetDisposition 100
+run AddTopic "stronghold"
+ask stronghold
+expect journal HH_Stronghold == 10
+do Ash.Goodbye
+go Ebonheart, Grand Council Chambers
+do Ash.Talk vedam dren
+wait speaker == vedam dren within 5
+run AddTopic "construction contract"
+ask construction contract
+choose 1
+expect item bk_stronghold_c_hlaalu == 1
+do Ash.Goodbye
+run Player->AddItem "Gold_001" 10000
+go Vivec, Hlaalu Vaults
+do Ash.Talk baren alen
+wait speaker == baren alen within 5
+run AddTopic "land deed"
+ask land deed
+do Ash.Service barter
+expect service == 1
+pick left Rethan Manor Land Deed
+do Ash.Done
+expect item bk_stronghold_ld_hlaalu == 1
+do Ash.Goodbye
+go Balmora, Hlaalu Council Manor
+do Ash.Talk dondos driler
+wait speaker == dondos driler within 5
+run AddTopic "stronghold"
+ask stronghold
+choose 1
+expect journal HH_Stronghold == 50
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+wait journal HH_Stronghold == 55 within 10
+do Ash.Talk dondos driler
+wait speaker == dondos driler within 5
+run AddTopic "stronghold"
+ask stronghold
+expect journal HH_Stronghold == 60
+do Ash.Goodbye
+go outdoors by -35423 -36769 1906
+do Ash.Talk durbul gro-rush
+wait speaker == durbul gro-rush within 5
+expect journal HH_Stronghold == 70
+do Ash.Goodbye
+go Balmora, Hlaalu Council Manor
+do Ash.Talk dondos driler
+wait speaker == dondos driler within 5
+run AddTopic "stronghold"
+ask stronghold
+expect journal HH_Stronghold == 90
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+wait journal HH_Stronghold == 100 within 10
+do Ash.Talk dondos driler
+wait speaker == dondos driler within 5
+run AddTopic "egg mining"
+ask egg mining
+expect journal HH_Stronghold == 110
+run AddTopic "Shurdan-Raplay"
+ask shurdan-raplay
+expect journal HH_Stronghold == 120
+run AddTopic "recruit some miners"
+ask recruit some miners
+expect journal HH_Stronghold == 130
+do Ash.Goodbye
+go Shurdan-Raplay Egg Mine
+do Ash.Learn cure blight disease
+run @kwama queen_shurdan: Cast "cure blight disease" "kwama queen_shurdan"
+wait journal HH_Stronghold == 140 within 10
+go Gnisis, Tansumiran Cave Dwelling
+do Ash.Talk ilasour tansumiran
+wait speaker == ilasour tansumiran within 5
+run @ilasour tansumiran: SetDisposition 100
+run AddTopic "recruit some miners"
+ask recruit some miners
+choose 1
+expect journal HH_Stronghold == 150
+do Ash.Goodbye
+go Balmora, Hlaalu Council Manor
+do Ash.Talk dondos driler
+wait speaker == dondos driler within 5
+run AddTopic "stronghold"
+ask stronghold
+expect journal HH_Stronghold == 170
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+wait journal HH_Stronghold == 200 within 10
+do Ash.Talk dondos driler
+wait speaker == dondos driler within 5
+run AddTopic "guard against bandits"
+ask guard against bandits
+expect journal HH_Stronghold == 210
+do Ash.Goodbye
+go Balmora, Guild of Fighters
+do Ash.Talk flaenia amiulusus
+wait speaker == flaenia amiulusus within 5
+run AddTopic "guard against bandits"
+ask guard against bandits
+choose 1
+expect journal HH_Stronghold == 220
+do Ash.Goodbye
+go outdoors by -35037 -35104 1803
+do Ash.Talk fjorgeir
+wait speaker == fjorgeir within 5
+run AddTopic "fight together"
+ask fight together
+choose 1
+expect journal HH_Stronghold == 250
+do Ash.Goodbye
+go Zainsipilu
+run Player->SetHealth 9000
+run @maros gimayn: SetHealth 0
+wait dead maros gimayn == 1 within 5
+go Balmora, Hlaalu Council Manor
+do Ash.Talk dondos driler
+wait speaker == dondos driler within 5
+run AddTopic "guard against bandits"
+ask guard against bandits
+expect journal HH_Stronghold == 270
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+wait journal HH_Stronghold == 300 within 10
+
+# 9. Ilmeni Dren: books for those who cannot read, and two slaves led to freedom.
+case: hlaalu-9-ilmeni
+cell: Vivec, St. Delyn Canal South-One
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+do Ash.Talk ilmeni dren
+wait speaker == ilmeni dren within 5
+run @ilmeni dren: SetDisposition 100
+run AddTopic "people cannot read"
+ask people cannot read
+expect journal HH_LiteracyCampaign == 10
+do Ash.Goodbye
+run Player->AddItem "bk_ABCs" 1
+run Player->AddItem "bk_AnnotatedAnuad" 1
+go Ald-ruhn, Guild of Mages
+do Ash.Talk vala catraso
+wait speaker == vala catraso within 5
+run @vala catraso: SetDisposition 100
+run AddTopic "people cannot read"
+ask people cannot read
+choose 1
+expect journal HH_LiteracyCampaign == 50
+expect item bk_abcs == 0
+do Ash.Goodbye
+go Vivec, St. Delyn Canal South-One
+do Ash.Talk ilmeni dren
+wait speaker == ilmeni dren within 5
+run AddTopic "people cannot read"
+ask people cannot read
+expect journal HH_LiteracyCampaign == 100
+do Ash.Goodbye
+run set FreedSlavesCounter to 21
+go Vivec, Jobasha's Rare Books
+do Ash.Talk jobasha
+wait speaker == jobasha within 5
+run @jobasha: SetDisposition 100
+run AddTopic "Twin Lamps"
+ask twin lamps
+expect journal HH_TwinLamps1 == 5
+do Ash.Goodbye
+go Vivec, St. Delyn Canal South-One
+do Ash.Talk ilmeni dren
+wait speaker == ilmeni dren within 5
+run AddTopic "slavery"
+ask slavery
+choose 4
+expect journal HH_TwinLamps1 == 10
+do Ash.Goodbye
+go outdoors by -88710 128329 62
+run Player->SetHealth 9000
+do Ash.Talk galyn arvel
+wait speaker == galyn arvel within 5
+run @galyn arvel: SetDisposition 100
+run AddTopic "slavery"
+ask slavery
+expect journal HH_TwinLamps1 == 30
+do Ash.Goodbye
+go outdoors by -78230 125095 1906
+wait here j_saddha == 1 within 5
+do Ash.Talk j_saddha
+wait speaker == j_saddha within 5
+run AddTopic "travel together"
+ask travel together
+choose 1
+expect journal HH_TwinLamps1 == 50
+do Ash.Goodbye
+go outdoors by -88710 128329 62
+wait journal HH_TwinLamps1 == 70 within 45
+go Vivec, St. Delyn Canal South-One
+do Ash.Talk ilmeni dren
+wait speaker == ilmeni dren within 5
+run AddTopic "slavery"
+ask slavery
+expect journal HH_TwinLamps1 == 100
+run AddTopic "slavery"
+ask slavery
+expect journal HH_TwinLamps3 == 10
+do Ash.Goodbye
+go outdoors by 18181 -56693 639
+run Player->SetHealth 9000
+do Ash.Talk hides_his_foot
+wait speaker == hides_his_foot within 5
+run AddTopic "travel together"
+ask travel together
+choose 1
+expect journal HH_TwinLamps3 == 50
+do Ash.Goodbye
+go outdoors by 34770 -38050 680
+wait journal HH_TwinLamps3 == 70 within 45
+go Vivec, St. Delyn Canal South-One
+do Ash.Talk ilmeni dren
+wait speaker == ilmeni dren within 5
+run AddTopic "slavery"
+ask slavery
+expect journal HH_TwinLamps3 == 100

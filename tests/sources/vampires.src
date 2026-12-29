@@ -1,0 +1,308 @@
+# Vampires: the blood taken and three nights slept, what each clan's master asks, what the living ask of a vampire, and the cure.
+# Expected entries are the dialogue results and scripts in Morrowind.esm (`questcheck brief "VA_*" MS_VampireCure`). The disease is given
+# as a bite gives it; the twelve rivals a clan wants dead are counted by the test.
+
+case: vampire-1-berne
+cell: Big Head's Shack
+DRESS
+R Player->SetHealth 9000
+R Player->AddSpell "vampire blood berne"
+# out in the wilds, where one may sleep
+go outdoors by 14595 -33300 772
+REST 4
+wait global pcvampire == 1 within 10
+# the dreams are told in boxes
+until box == 0 do Ash.Button 0 every 0.5 within 10
+hold box == 0 for 2
+expect global vampclan == 2
+expect knows vampire berne specials == 1
+expect knows vampire blood berne == 0
+go Galom Daeus, Observatory
+R Player->SetHealth 9000
+T raxle berne
+J VA_VampBlood 10
+A serve me
+J VA_VampBlood 20
+choose 1
+B
+I p_quarrablood_unique
+T raxle berne
+A Quarra Blood Potion
+J VA_VampBlood 50
+A an errand for you
+J VA_VampCountess 10
+choose 1
+J VA_VampCountess 20
+go Reloth Ancestral Tomb
+R Player->SetHealth 9000
+K merta
+wait journal VA_VampCountess == 40 within 5
+V Galom Daeus, Observatory | raxle berne
+A Merta
+J VA_VampCountess 50
+expect item amulet_berne == 1
+R set VampKills to 12
+A future rewards
+J VA_VampCountess 60
+
+case: vampire-2-aundae
+cell: Big Head's Shack
+DRESS
+R Player->SetHealth 9000
+R Player->AddSpell "vampire blood aundae"
+# out in the wilds, where one may sleep
+go outdoors by 14595 -33300 772
+REST 4
+wait global pcvampire == 1 within 10
+# the dreams are told in boxes
+until box == 0 do Ash.Button 0 every 0.5 within 10
+hold box == 0 for 2
+expect global vampclan == 1
+go Ashmelech
+R Player->SetHealth 9000
+T dhaunayne aundae
+A plan to serve me
+J VA_VampChild 10
+A about my family
+J VA_VampChild 20
+choose 1
+J VA_VampChild 30
+expect item extravagant_ring_aund_uni == 1
+go Sadrith Mora, Wolverine Hall: Mage's Guild
+T iniel
+A family crest
+J VA_VampChild 50
+T tusamircil
+A family crest
+J VA_VampChild 60
+choose 1
+J VA_VampChild 66
+go Sadrith Mora, Gateway Inn
+T sinyaramen
+choose 1
+J VA_VampChild 70
+A killed by your kind
+J VA_VampChild 80
+A Vilandon
+J VA_VampChild 90
+V Ashmelech | dhaunayne aundae
+A about my family
+J VA_VampChild 100
+go Druscashti, Upper Level
+R Player->SetHealth 9000
+K kjeld
+V Ashmelech | dhaunayne aundae
+A Kjeld
+J VA_VampChild 120
+A vampire hunter
+J VA_VampHunter 10
+choose 1
+J VA_VampHunter 20
+B
+do Ash.Time 12
+go outdoors by -15873 52614 1914
+R Player->SetHealth 9000
+wait here ano vando == 1 within 5
+# he knows a vampire when one comes near, and speaks
+wait speaker == ano vando within 5
+B
+K ano vando
+wait journal VA_VampHunter == 70 within 5
+V Ashmelech | dhaunayne aundae
+A vampire hunter
+J VA_VampHunter 90
+expect item amulet_aundae == 1
+R set VampKills to 12
+A future rewards
+J VA_VampHunter 100
+
+case: vampire-3-quarra
+cell: Big Head's Shack
+DRESS
+R Player->SetHealth 9000
+R Player->AddSpell "vampire blood quarra"
+# out in the wilds, where one may sleep
+go outdoors by 14595 -33300 772
+REST 4
+wait global pcvampire == 1 within 10
+# the dreams are told in boxes
+until box == 0 do Ash.Button 0 every 0.5 within 10
+hold box == 0 for 2
+expect global vampclan == 3
+go Druscashti, Lower Level
+R Player->SetHealth 9000
+T volrina quarra
+A use to me
+J VA_VampCult 10
+choose 1
+J VA_VampCult 20
+go Ginith Ancestral Tomb
+R Player->SetHealth 9000
+T irarak
+A material gains
+J VA_VampCult 80
+choose 2
+J VA_VampCult 90
+K irarak
+wait journal VA_VampCult == 110 within 5
+V Druscashti, Lower Level | volrina quarra
+A Lord Irarak
+J VA_VampCult 120
+A raw materials
+J VA_VampAmulet 10
+choose 1
+J VA_VampAmulet 20
+B
+I extravagant_amulet_01 5
+I ingred_void_salts_01 2
+I ingred_daedras_heart_01
+I ingred_vampire_dust_01
+I misc_skull10
+T volrina quarra
+A raw materials
+J VA_VampAmulet 30
+expect item extravagant_amulet_01 == 0
+R set VampKills to 12
+A future rewards
+J VA_VampAmulet 40
+
+# 4. What others ask of a vampire: two mages, a weary one, a rich man's son, a prisoner of the Prince.
+case: vampire-4-errands
+cell: Big Head's Shack
+DRESS
+R Player->SetHealth 9000
+R Player->AddSpell "vampire blood quarra"
+# out in the wilds, where one may sleep
+go outdoors by 14595 -33300 772
+REST 4
+wait global pcvampire == 1 within 10
+# the dreams are told in boxes
+until box == 0 do Ash.Button 0 every 0.5 within 10
+hold box == 0 for 2
+V Sadrith Mora, Telvanni Council House | raven omayn
+A Rimintil
+J VA_Rimintil 10
+go Tel Vos, Central Tower
+K rimintil
+V Sadrith Mora, Telvanni Council House | raven omayn
+A Rimintil
+J VA_Rimintil 100
+expect item flamemirror robe == 1
+A Quarra Blood Potion
+J VA_VampBlood2 10
+B
+I p_quarrablood_unique
+T raven omayn
+A Quarra Blood Potion
+J VA_VampBlood2 100
+V Vivec, Guild of Mages | sirilonwe
+A Vampire dust
+J VA_VampDust 10
+B
+I ingred_vampire_dust_01 3
+T sirilonwe
+A Vampire dust
+J VA_VampDust 100
+B
+T sirilonwe
+A someone killed
+J VA_Shashev 10
+go Ald-ruhn, Ald Skar Inn
+K shashev
+do Ash.Open shashev
+do Ash.Take key_shashev
+do Ash.Inventory
+V Vivec, Guild of Mages | sirilonwe
+A someone killed
+J VA_Shashev 100
+go Drethan Ancestral Tomb
+R Player->SetHealth 9000
+T marara
+A rid me of this unlife
+J VA_VampMarara 20
+A worthy enough
+choose 1
+J VA_VampMarara 30
+K marara
+wait journal VA_VampMarara == 100 within 5
+V Ald-ruhn, Llethri Manor Bedrooms | fathasa llethri
+A because of my son
+J VA_VampRich 20
+choose 1
+J VA_VampRich 30
+T sanvyn llethri
+A submit myself
+choose 2
+J VA_VampRich 50
+choose 4
+choose 6
+choose 8
+J VA_VampRich 60
+choose 10
+B
+# he fights until the vampire is half dead, and is then convinced
+R @sanvyn llethri: StartCombat Player
+wait fighting sanvyn llethri == 1 within 5
+pause 1
+R Player->SetHealth 4000
+wait speaker == sanvyn llethri within 10
+J VA_VampRich 70
+B
+T fathasa llethri
+A convinced my son
+J VA_VampRich 80
+go Salvel Ancestral Tomb
+R Player->SetHealth 9000
+T mastrius
+J VA_VampCurse 10
+A my imprisonment
+J VA_VampCurse 20
+A way to escape
+J VA_VampCurse 30
+choose 1
+J VA_VampCurse 40
+B
+I spell_breaker_unique
+T mastrius
+A Spell Breaker
+J VA_VampCurse 55
+A one thing further
+J VA_VampCurse 60
+choose 1
+J VA_VampCurse 70
+B
+wait speaker == mastrius within 40
+J VA_VampCurse 90
+B
+K mastrius
+
+# 5. The cure: the papers, the Prince's price, his daughter's death. The Prince speaks in several parts.
+case: vampire-5-cure
+pace: real
+cell: Big Head's Shack
+DRESS
+R Player->SetHealth 9000
+R Player->AddSpell "vampire blood berne"
+# out in the wilds, where one may sleep
+go outdoors by 14595 -33300 772
+REST 4
+wait global pcvampire == 1 within 10
+# the dreams are told in boxes
+until box == 0 do Ash.Button 0 every 0.5 within 10
+hold box == 0 for 2
+go Bal Ur, Underground
+R Player->SetHealth 9000
+do Ash.Use active_dae_molagbal2
+wait journal MS_VampireCure == 30 within 120
+go Dubdilla, Uncharted Caverns, Lower
+R Player->SetHealth 9000
+K winged twilight_grunda_
+K atronach_frost_gwai_uni
+wait journal MS_VampireCure == 40 within 5
+go Bal Ur, Underground
+R Player->SetHealth 9000
+do Ash.Use active_dae_molagbal2
+wait journal MS_VampireCure == 50 within 60
+wait global pcvampire == -1 within 10
+expect knows vampire berne specials == 0
+expect knows vampire sun damage == 0

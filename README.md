@@ -44,7 +44,7 @@ The whole account, with dates and what the record cannot prove, is in [docs/prov
 
 ## What works
 Walking the whole world and its interiors, talking, trading, fighting, magic, crafting, crime, levelling, quests with a journal and markers, saving, with keyboard and mouse or a controller. Tests
-play the main quest and those of both expansions to their ends. By our own count about 4 in 10 behaviours of the original are whole, nearly 6 in 10 partly there, and a
+play the main quest, those of both expansions, the three Great Houses and most guilds to their ends, jumping from place to place. By our own count about 4 in 10 behaviours of the original are whole, nearly 6 in 10 partly there, and a
 few missing. What is left: [docs/plan-to-finish.md](docs/plan-to-finish.md); known faults: [docs/defects.md](docs/defects.md).
 Expect bugs, and keep your saves.
 

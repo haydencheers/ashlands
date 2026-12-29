@@ -1,0 +1,336 @@
+# The Daedric Princes' quests, from their statues' first words to the artefact. Expected entries are the scripts and dialogue results in
+# Morrowind.esm (`questcheck brief "DA_*"`). A Prince speaks in several parts: the waits are for the voice.
+
+case: daedric-1-azura
+pace: real
+cell: Shrine of Azura
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Use active_dae_azura
+wait journal DA_Azura == 10 within 120
+go outdoors by 29315 196827 598
+run Player->SetHealth 9000
+wait here golden saint_staada == 1 within 5
+run Player->SetHealth 9000
+run @golden saint_staada: SetHealth 0
+wait dead golden saint_staada == 1 within 5
+wait journal DA_Azura == 20 within 5
+do Ash.Open golden saint_staada
+do Ash.Take sheogorath's signet ring
+do Ash.Inventory
+expect item sheogorath's signet ring == 1
+go Shrine of Azura
+do Ash.Use active_dae_azura
+wait journal DA_Azura == 30 within 60
+expect item misc_soulgem_azura == 1
+
+case: daedric-2-sheogorath
+pace: real
+cell: Ihinipalit, Shrine
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Use active_dae_sheogorath
+wait journal DA_Sheogorath == 10 within 120
+go Big Head's Shack
+do Ash.Talk big head
+wait speaker == big head within 5
+expect journal DA_Sheogorath == 30
+run AddTopic "giant bull netch"
+ask giant bull netch
+expect journal DA_Sheogorath == 40
+run AddTopic "Fork of Horripilation"
+ask fork of horripilation
+expect journal DA_Sheogorath == 50
+do Ash.Goodbye
+do Ash.Use fork_horripilation_unique
+wait item fork_horripilation_unique == 1 within 5
+do Ash.UseItem fork_horripilation_unique
+expect weapon == fork_horripilation_unique
+go outdoors by 10621 200464 379
+wait here netch_giant_unique == 1 within 5
+run Player->SetHealth 9000
+run @netch_giant_unique: SetHealth 0
+wait dead netch_giant_unique == 1 within 5
+wait journal DA_Sheogorath == 60 within 5
+go Ihinipalit, Shrine
+do Ash.Use active_dae_sheogorath
+wait journal DA_Sheogorath == 70 within 60
+expect item spear_mercy_unique == 1
+
+case: daedric-3-molag-bal
+pace: real
+cell: Yansirramus, Shrine
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Use active_dae_molagbal
+wait journal DA_MolagBal == 10 within 120
+expect item key_menta_na == 1
+go Kora-Dur
+wait here daedroth_menta_unique == 1 within 5
+run Player->SetHealth 9000
+run @daedroth_menta_unique: SetHealth 0
+wait dead daedroth_menta_unique == 1 within 5
+wait journal DA_MolagBal == 20 within 5
+go Yansirramus, Shrine
+do Ash.Use active_dae_molagbal
+wait journal DA_MolagBal == 30 within 60
+expect item mace of molag bal_unique == 1
+
+case: daedric-4-mehrunes-dagon
+pace: real
+cell: Yasammidan, Shrine
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Use active_dae_mehrunes
+wait journal DA_Mehrunes == 10 within 120
+answer 0
+wait journal DA_Mehrunes == 20 within 60
+run Player->AddItem "rusty_dagger_unique" 1
+do Ash.Face active_dae_mehrunes 200
+wait journal DA_Mehrunes == 30 within 10
+# touched again once he has done speaking
+until journal DA_Mehrunes == 40 do Ash.Use active_dae_mehrunes every 5 within 120
+expect item mehrunes'_razor_unique == 1
+expect item rusty_dagger_unique == 0
+
+case: daedric-5-malacath
+pace: real
+cell: Assurdirapal, Inner Shrine
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+do Ash.Use active_dae_malacath
+wait journal DA_Malacath == 10 within 60
+go Vivec, Simine Fralinie: Bookseller
+do Ash.Talk simine fralinie
+wait speaker == simine fralinie within 5
+run AddTopic "Oreyn Bearclaw"
+ask oreyn bearclaw
+expect journal DA_Malacath == 20
+run AddTopic "Farvyn Oreyn"
+ask farvyn oreyn
+expect journal DA_Malacath == 30
+do Ash.Goodbye
+go outdoors by -59413 26164 236
+do Ash.Talk caryarel
+wait speaker == caryarel within 5
+run AddTopic "Farvyn Oreyn"
+ask farvyn oreyn
+expect journal DA_Malacath == 40
+do Ash.Goodbye
+go outdoors by -65116 21510 117
+run Player->SetHealth 9000
+wait here farvyn oreyn == 1 within 5
+do Ash.Talk farvyn oreyn
+wait speaker == farvyn oreyn within 5
+run AddTopic "Kharag gro-Khar"
+ask kharag gro-khar
+expect journal DA_Malacath == 50
+choose 1
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @farvyn oreyn: SetHealth 0
+wait dead farvyn oreyn == 1 within 5
+wait journal DA_Malacath == 60 within 5
+go Assurdirapal, Inner Shrine
+do Ash.Use active_dae_malacath
+wait journal DA_Malacath == 70 within 60
+expect item helm_bearclaw_unique == 1
+
+case: daedric-6-mephala
+pace: real
+cell: Vivec, Arena Hidden Area
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk taros dral
+wait speaker == taros dral within 5
+run @taros dral: SetDisposition 100
+run AddTopic "sensitive matters"
+ask sensitive matters
+expect journal DA_Mephala == 10
+choose 1
+expect journal DA_Mephala == 40
+expect item ingred_treated_bittergreen_uniq == 5
+do Ash.Goodbye
+go Balmora, Balyn Omarel's House
+do Ash.Use active_cauldron_balyn
+answer 0
+wait journal DA_Mephala == 50 within 5
+expect item ingred_treated_bittergreen_uniq == 0
+go Vivec, Arena Hidden Area
+do Ash.Use active_velothi_altar_mephala
+wait journal DA_Mephala == 60 within 60
+expect item ring_khajiit_unique == 1
+
+# 7. A shrine rebuilt: three weeks of building, seen when they are over.
+case: daedric-7-boethiah
+pace: real
+cell: Caldera, Ghorak Manor
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+go outdoors by 76086 177774 335
+do Ash.Talk m'aiq
+wait speaker == m'aiq within 5
+run AddTopic "Shrine of Boethiah"
+ask shrine of boethiah
+expect journal DA_Boethiah == 10
+do Ash.Goodbye
+go outdoors by -65653 -26934 0
+do Ash.Use active_dae_b_bo_head
+wait journal DA_Boethiah == 30 within 120
+go Caldera, Ghorak Manor
+do Ash.Talk duma gro-lag
+wait speaker == duma gro-lag within 5
+run AddTopic "sculptor"
+ask sculptor
+expect journal DA_Boethiah == 40
+choose 1
+expect journal DA_Boethiah == 50
+do Ash.Goodbye
+run Player->AddItem "gold_001" 2000
+run Player->AddItem "bk_boethiah's glory_unique" 1
+do Ash.Talk duma gro-lag
+wait speaker == duma gro-lag within 5
+run AddTopic "sculptor"
+ask sculptor
+expect journal DA_Boethiah == 60
+expect gold == 0
+do Ash.Goodbye
+go Balmora, Guild of Mages
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+go outdoors by -70302 40823 540
+wait here ex_dae_boethiah_fixed == 1 within 5
+do Ash.Talk duma gro-lag2
+wait speaker == duma gro-lag2 within 5
+expect journal DA_Boethiah == 61
+do Ash.Goodbye
+do Ash.Use ex_dae_boethiah_fixed
+wait journal DA_Boethiah == 70 within 60
+expect item katana_goldbrand_unique == 1

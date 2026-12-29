@@ -1,0 +1,1236 @@
+# Great House Redoran, by who gives the work, each quest done as a player does it. Expected entries are the dialogue results and scripts
+# in Morrowind.esm (`questcheck brief "HR_*"`). Things that lie somewhere are given by the test where only the fetching is left out.
+
+# 1. Neminda in Ald'ruhn: joining, mudcrabs, a potion, the lost trader, the Founder's Helm, bandits, and Sarethi's assassins.
+case: redoran-1-neminda
+cell: Ald-ruhn, Redoran Council Entrance
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk neminda
+wait speaker == neminda within 5
+run @neminda: SetDisposition 100
+run AddTopic "join House Redoran"
+ask join house redoran
+choose 1
+choose 2
+expect rank Redoran == 0
+run AddTopic "hostile mudcrabs"
+ask hostile mudcrabs
+expect journal HR_MudcrabNest == 10
+run AddTopic "Drulene Falen"
+ask drulene falen
+expect journal HR_MudcrabNest == 20
+do Ash.Goodbye
+go outdoors by -51947 51212 1473
+do Ash.Talk drulene falen
+wait speaker == drulene falen within 5
+run @drulene falen: SetDisposition 100
+run AddTopic "hostile mudcrabs"
+ask hostile mudcrabs
+expect journal HR_MudcrabNest == 30
+do Ash.Goodbye
+go outdoors by -58880 40396 304
+do Ash.Slay mudcrab_hrmudcrabnest
+pause 1
+wait deaths mudcrab_hrmudcrabnest == 2 within 5
+go outdoors by -51947 51212 1473
+do Ash.Talk drulene falen
+wait speaker == drulene falen within 5
+run AddTopic "hostile mudcrabs"
+ask hostile mudcrabs
+choose 1
+expect journal HR_MudcrabNest == 40
+do Ash.Goodbye
+go Ald-ruhn, Redoran Council Entrance
+do Ash.Talk neminda
+wait speaker == neminda within 5
+run AddTopic "hostile mudcrabs"
+ask hostile mudcrabs
+expect journal HR_MudcrabNest == 100
+# the requirements of a Retainer are met by then
+run AddTopic "advancement"
+ask advancement
+expect rank Redoran == 1
+run AddTopic "Cure Disease potion"
+ask cure disease potion
+expect journal HR_Courier == 10
+do Ash.Goodbye
+go Ald Velothi, Outpost
+do Ash.Talk theldyn virith
+wait speaker == theldyn virith within 5
+run AddTopic "Cure Disease potion"
+ask cure disease potion
+choose 1
+expect journal HR_Courier == 40
+do Ash.Goodbye
+go Ald-ruhn, Redoran Council Entrance
+do Ash.Talk neminda
+wait speaker == neminda within 5
+run AddTopic "Cure Disease potion"
+ask cure disease potion
+expect journal HR_Courier == 100
+run AddTopic "Mathis Dalobar"
+ask mathis dalobar
+expect journal HR_FindDalobar == 10
+do Ash.Goodbye
+go Rothan Ancestral Tomb
+do Ash.Face mathis dalobar 120
+do Ash.Talk mathis dalobar
+wait speaker == mathis dalobar within 5
+run AddTopic "travel together"
+ask travel together
+choose 1
+expect journal HR_FindDalobar == 50
+do Ash.Goodbye
+go Maar Gan, Shrine
+wait journal HR_FindDalobar == 70 within 20
+go Ald-ruhn, Redoran Council Entrance
+do Ash.Talk neminda
+wait speaker == neminda within 5
+run AddTopic "Mathis Dalobar"
+ask mathis dalobar
+expect journal HR_FindDalobar == 100
+run AddTopic "Founder's Helm"
+ask founder's helm
+expect journal HR_FoundersHelm == 10
+do Ash.Goodbye
+go Balmora, Eight Plates
+do Ash.Talk alvis teri
+wait speaker == alvis teri within 5
+run @alvis teri: SetDisposition 100
+run AddTopic "Founder's Helm"
+ask founder's helm
+expect journal HR_FoundersHelm == 50
+expect item bonemold_founders_helm == 1
+do Ash.Goodbye
+go Ald-ruhn, Redoran Council Entrance
+do Ash.Talk neminda
+wait speaker == neminda within 5
+run AddTopic "Founder's Helm"
+ask founder's helm
+choose 1
+expect journal HR_FoundersHelm == 100
+run AddTopic "trouble with bandits"
+ask trouble with bandits
+expect journal HR_GuardGuarHerds == 10
+do Ash.Goodbye
+go outdoors by -51947 51212 1473
+do Ash.Talk drulene falen
+wait speaker == drulene falen within 5
+run AddTopic "trouble with bandits"
+ask trouble with bandits
+expect journal HR_GuardGuarHerds == 20
+do Ash.Goodbye
+go Telvayn Ancestral Tomb
+run Player->SetHealth 9000
+run @bandit_scarred_de_hrggh: SetHealth 0
+wait dead bandit_scarred_de_hrggh == 1 within 5
+run Player->SetHealth 9000
+run @bandit_scruffy_de_hrggh: SetHealth 0
+wait dead bandit_scruffy_de_hrggh == 1 within 5
+go outdoors by -51947 51212 1473
+do Ash.Talk drulene falen
+wait speaker == drulene falen within 5
+run AddTopic "trouble with bandits"
+ask trouble with bandits
+choose 1
+expect journal HR_GuardGuarHerds == 50
+do Ash.Goodbye
+go Ald-ruhn, Redoran Council Entrance
+do Ash.Talk neminda
+wait speaker == neminda within 5
+run AddTopic "trouble with bandits"
+ask trouble with bandits
+expect journal HR_GuardGuarHerds == 100
+do Ash.Goodbye
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+do Ash.Talk neminda
+wait speaker == neminda within 5
+run AddTopic "Athyn Sarethi"
+ask athyn sarethi
+expect journal HR_GuardSarethi == 10
+do Ash.Goodbye
+go Ald-ruhn, Sarethi Manor
+run Player->SetHealth 9000
+do Ash.Face athyn sarethi 150
+do Ash.Talk athyn sarethi
+wait speaker == athyn sarethi within 5
+do Ash.Goodbye
+wait here arsyn salas == 1 within 5
+wait here gragus lleran == 1 within 5
+run Player->SetHealth 9000
+run @arsyn salas: SetHealth 0
+wait dead arsyn salas == 1 within 5
+run Player->SetHealth 9000
+run @gragus lleran: SetHealth 0
+wait dead gragus lleran == 1 within 5
+do Ash.Talk athyn sarethi
+wait speaker == athyn sarethi within 5
+expect journal HR_GuardSarethi == 50
+do Ash.Goodbye
+go Ald-ruhn, Redoran Council Entrance
+do Ash.Talk neminda
+wait speaker == neminda within 5
+run AddTopic "Athyn Sarethi"
+ask athyn sarethi
+expect journal HR_GuardSarethi == 100
+
+# 2. Athyn Sarethi: his son out of Venim Manor and cleared, a duel, smugglers, the Mad Lord and his daughter.
+case: redoran-2-sarethi
+cell: Ald-ruhn, Sarethi Manor
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run Journal HR_GuardSarethi 100
+do Ash.Talk athyn sarethi
+wait speaker == athyn sarethi within 5
+run @athyn sarethi: SetDisposition 100
+run AddTopic "Varvur Sarethi"
+ask varvur sarethi
+expect journal HR_RescueSarethi == 10
+do Ash.Goodbye
+go Ald-ruhn, Venim Manor Right Wing
+run Player->SetHealth 9000
+do Ash.Face varvur sarethi 120
+do Ash.Talk varvur sarethi
+wait speaker == varvur sarethi within 5
+run AddTopic "travel together"
+ask travel together
+choose 1
+expect journal HR_RescueSarethi == 50
+do Ash.Goodbye
+go Ald-ruhn, Sarethi Manor
+do Ash.Face athyn sarethi 150
+wait journal HR_RescueSarethi == 70 within 30
+let rank = rank Redoran
+do Ash.Talk athyn sarethi
+wait speaker == athyn sarethi within 5
+run AddTopic "Varvur Sarethi"
+ask varvur sarethi
+expect journal HR_RescueSarethi == 100
+expect rank Redoran == $rank + 1
+run AddTopic "Bralen Carvaren"
+ask bralen carvaren
+expect journal HR_ClearSarethi == 10
+do Ash.Goodbye
+go Ald-ruhn, Sarethi Guard Quarters
+do Ash.Use misc_6th_ash_hrcs
+wait item misc_6th_ash_hrcs == 1 within 5
+# he moves here when his father's hall is entered again
+go Ald-ruhn, Sarethi Manor
+pause 1
+go Ald-ruhn, Sarethi Guard Quarters
+do Ash.Talk varvur sarethi
+wait speaker == varvur sarethi within 5
+run AddTopic "Bralen Carvaren"
+ask bralen carvaren
+expect journal HR_ClearSarethi == 20
+run AddTopic "ash statue"
+ask ash statue
+expect journal HR_ClearSarethi == 30
+do Ash.Goodbye
+go Ald-ruhn, Temple
+do Ash.Talk lloros sarano
+wait speaker == lloros sarano within 5
+run @lloros sarano: SetDisposition 100
+run AddTopic "Bralen Carvaren"
+ask bralen carvaren
+choose 1
+expect journal HR_ClearSarethi == 90
+do Ash.Goodbye
+go Ald-ruhn, Sarethi Guard Quarters
+do Ash.Talk varvur sarethi
+wait speaker == varvur sarethi within 5
+expect journal HR_ClearSarethi == 95
+do Ash.Goodbye
+go Ald-ruhn, Sarethi Manor
+do Ash.Talk athyn sarethi
+wait speaker == athyn sarethi within 5
+run AddTopic "Bralen Carvaren"
+ask bralen carvaren
+expect journal HR_ClearSarethi == 100
+run AddTopic "slander"
+ask slander
+expect journal HR_HonorChallenge == 10
+do Ash.Goodbye
+go Balmora, Nerano Manor
+run Player->SetHealth 9000
+do Ash.Talk ondres nerano
+wait speaker == ondres nerano within 5
+run AddTopic "slander"
+ask slander
+choose 1
+expect journal HR_HonorChallenge == 50
+do Ash.Goodbye
+wait fighting ondres nerano == 1 within 10
+run @ondres nerano: SetHealth 40
+wait journal HR_HonorChallenge >= 70 within 10
+wait speaker == ondres nerano within 5
+expect journal HR_HonorChallenge == 80
+do Ash.Goodbye
+go Ald-ruhn, Sarethi Manor
+do Ash.Talk athyn sarethi
+wait speaker == athyn sarethi within 5
+run AddTopic "slander"
+ask slander
+expect journal HR_HonorChallenge == 100
+run AddTopic "Shurinbaal"
+ask shurinbaal
+expect journal HR_Shurinbaal == 10
+do Ash.Goodbye
+go Shurinbaal
+run Player->SetHealth 9000
+run @daroder helni: SetHealth 0
+wait dead daroder helni == 1 within 5
+run Player->SetHealth 9000
+run @enjine: SetHealth 0
+wait dead enjine == 1 within 5
+go Ald-ruhn, Sarethi Manor
+do Ash.Talk athyn sarethi
+wait speaker == athyn sarethi within 5
+run AddTopic "Shurinbaal"
+ask shurinbaal
+expect journal HR_Shurinbaal == 100
+run AddTopic "Arethan Mandas"
+ask arethan mandas
+choose 1
+expect journal HR_MadMilk == 10
+do Ash.Goodbye
+go Ebonheart, Grand Council Chambers
+do Ash.Talk llerar mandas
+wait speaker == llerar mandas within 5
+run @llerar mandas: SetDisposition 100
+run AddTopic "Delyna Mandas"
+ask delyna mandas
+expect journal HR_RansomMandas == 20
+do Ash.Goodbye
+go Milk
+run Player->SetHealth 9000
+do Ash.Talk arethan mandas
+wait speaker == arethan mandas within 5
+expect journal HR_RansomMandas == 30
+do Ash.Goodbye
+go Tower of Tel Fyr, Onyx Hall
+do Ash.Face delyna mandas 120
+do Ash.Talk delyna mandas
+wait speaker == delyna mandas within 5
+run AddTopic "travel together"
+ask travel together
+choose 1
+expect journal HR_RansomMandas == 50
+do Ash.Goodbye
+go outdoors by 125150 13400 700
+wait journal HR_RansomMandas == 70 within 20
+wait speaker == delyna mandas within 5
+run AddTopic "my locket"
+ask my locket
+expect journal HR_RansomMandas == 90
+expect item expensive_amulet_delyna == 1
+do Ash.Goodbye
+go Milk
+do Ash.Talk arethan mandas
+wait speaker == arethan mandas within 5
+run AddTopic "Delyna Mandas"
+ask delyna mandas
+choose 1
+expect journal HR_MadMilk == 70
+do Ash.Goodbye
+go Ald-ruhn, Sarethi Manor
+do Ash.Talk athyn sarethi
+wait speaker == athyn sarethi within 5
+run AddTopic "Arethan Mandas"
+ask arethan mandas
+expect journal HR_MadMilk == 110
+do Ash.Goodbye
+go Ebonheart, Grand Council Chambers
+do Ash.Talk llerar mandas
+wait speaker == llerar mandas within 5
+run AddTopic "Delyna Mandas"
+ask delyna mandas
+expect journal HR_RansomMandas == 100
+
+# 3. Lloros Sarano at the Temple: lost pilgrims, the shields of Andasreth, and where the statues come from.
+case: redoran-3-lloros
+cell: Ald-ruhn, Temple
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run Journal HR_ClearSarethi 100
+do Ash.Talk lloros sarano
+wait speaker == lloros sarano within 5
+run @lloros sarano: SetDisposition 100
+run AddTopic "Fedris Tharen"
+ask fedris tharen
+expect journal HR_FindTharen == 10
+do Ash.Goodbye
+go outdoors by -85239 79305 1004
+wait here fedris tharen == 1 within 5
+do Ash.Talk fedris tharen
+wait speaker == fedris tharen within 5
+expect journal HR_FindTharen == 50
+do Ash.Goodbye
+# healed with a potion's own spell
+run @fedris tharen: Cast "cure common disease" "fedris tharen"
+wait journal HR_FindTharen == 70 within 10
+go Ald-ruhn, Temple
+do Ash.Talk lloros sarano
+wait speaker == lloros sarano within 5
+run AddTopic "Fedris Tharen"
+ask fedris tharen
+expect journal HR_FindTharen == 110
+run AddTopic "Beden Giladren"
+ask beden giladren
+expect journal HR_FindGiladren == 10
+do Ash.Goodbye
+go Maar Gan, Shrine
+do Ash.Talk tralas rendas
+wait speaker == tralas rendas within 5
+run AddTopic "Beden Giladren"
+ask beden giladren
+expect journal HR_FindGiladren == 30
+do Ash.Goodbye
+run Player->AddItem "Gold_001" 100
+go Mila-Nipal, Manat's Yurt
+do Ash.Talk manat shimmabadas
+wait speaker == manat shimmabadas within 5
+run AddTopic "Beden Giladren"
+ask beden giladren
+choose 3
+choose 4
+expect journal HR_FindGiladren == 55
+do Ash.Goodbye
+do Ash.Talk beden giladren
+wait speaker == beden giladren within 5
+run AddTopic "Beden Giladren"
+ask beden giladren
+expect journal HR_FindGiladren == 60
+do Ash.Goodbye
+do Ash.Talk manat shimmabadas
+wait speaker == manat shimmabadas within 5
+run AddTopic "Beden Giladren"
+ask beden giladren
+choose 5
+expect journal HR_FindGiladren == 70
+do Ash.Goodbye
+do Ash.Talk beden giladren
+wait speaker == beden giladren within 5
+expect journal HR_FindGiladren == 90
+do Ash.Goodbye
+go Ald-ruhn, Temple
+do Ash.Talk lloros sarano
+wait speaker == lloros sarano within 5
+run AddTopic "Beden Giladren"
+ask beden giladren
+expect journal HR_FindGiladren == 100
+run AddTopic "Andasreth"
+ask andasreth
+expect journal HR_LostBanner == 10
+do Ash.Goodbye
+run Player->AddItem "bonemold_tshield_hrlb" 4
+do Ash.Talk lloros sarano
+wait speaker == lloros sarano within 5
+run AddTopic "Andasreth"
+ask andasreth
+choose 1
+expect journal HR_LostBanner == 100
+expect item bonemold_tshield_hrlb == 1
+run AddTopic "ash statue"
+ask ash statue
+expect journal HR_SixthHouseBase == 10
+do Ash.Goodbye
+go Ald-ruhn, The Rat In The Pot
+run Player->SetHealth 9000
+do Ash.Talk galtis guvron
+wait speaker == galtis guvron within 5
+run AddTopic "ash statue"
+ask ash statue
+expect journal HR_SixthHouseBase == 50
+do Ash.Goodbye
+wait fighting galtis guvron == 1 within 5
+run Player->SetHealth 9000
+run @galtis guvron: SetHealth 0
+wait dead galtis guvron == 1 within 5
+do Ash.Open galtis guvron
+do Ash.Take bk_galtisguvronsnote
+do Ash.Inventory
+expect item bk_galtisguvronsnote == 1
+go Ald-ruhn, Temple
+do Ash.Talk lloros sarano
+wait speaker == lloros sarano within 5
+run AddTopic "ash statue"
+ask ash statue
+expect journal HR_SixthHouseBase == 60
+do Ash.Goodbye
+go Ald-ruhn, Hanarai Assutlanipal's House
+run Player->SetHealth 9000
+do Ash.Talk hanarai assutlanipal
+wait speaker == hanarai assutlanipal within 5
+run AddTopic "ash statue"
+ask ash statue
+expect journal HR_SixthHouseBase == 80
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @hanarai assutlanipal: SetHealth 0
+wait dead hanarai assutlanipal == 1 within 5
+go Ald-ruhn, Temple
+do Ash.Talk lloros sarano
+wait speaker == lloros sarano within 5
+run AddTopic "ash statue"
+ask ash statue
+expect journal HR_SixthHouseBase == 100
+
+# 4. Theldyn Virith in Ald Velothi.
+case: redoran-4-theldyn
+cell: Ald Velothi, Outpost
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+do Ash.Talk theldyn virith
+wait speaker == theldyn virith within 5
+run @theldyn virith: SetDisposition 100
+run AddTopic "Kagouti den"
+ask kagouti den
+expect journal HR_Kagouti == 10
+do Ash.Goodbye
+go outdoors by -60911 68449 1861
+do Ash.Slay kagouti_hrk
+pause 1
+wait deaths kagouti_hrk >= 1 within 5
+go Ald Velothi, Outpost
+do Ash.Talk theldyn virith
+wait speaker == theldyn virith within 5
+run AddTopic "Kagouti den"
+ask kagouti den
+expect journal HR_Kagouti == 100
+run AddTopic "Ashimanu Mine"
+ask ashimanu mine
+expect journal HR_AshimanuMine == 10
+do Ash.Goodbye
+go Ashimanu Egg Mine, Queen's Lair
+run Player->SetHealth 9000
+run @shalk_diseased_hram: SetHealth 0
+wait dead shalk_diseased_hram == 1 within 5
+go Ald Velothi, Outpost
+do Ash.Talk theldyn virith
+wait speaker == theldyn virith within 5
+run AddTopic "Ashimanu Mine"
+ask ashimanu mine
+expect journal HR_AshimanuMine == 100
+run AddTopic "Old Blue Fin"
+ask old blue fin
+expect journal HR_OldBlueFin == 20
+do Ash.Goodbye
+go outdoors by -86475 130058 0
+wait here slaughterfish_hr_sfavd == 1 within 5
+do Ash.Slay slaughterfish_hr_sfavd
+pause 1
+go Ald Velothi, Outpost
+do Ash.Talk theldyn virith
+wait speaker == theldyn virith within 5
+run AddTopic "Old Blue Fin"
+ask old blue fin
+expect journal HR_OldBlueFin == 100
+run AddTopic "Shishi report"
+ask shishi report
+expect journal HR_ShishiReport == 10
+do Ash.Goodbye
+go Shishi
+run Player->SetHealth 9000
+do Ash.Talk brerama selas
+wait speaker == brerama selas within 5
+run AddTopic "Shishi report"
+ask shishi report
+expect journal HR_ShishiReport == 30
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @faves andas: SetHealth 0
+wait dead faves andas == 1 within 5
+go Ald Velothi, Outpost
+do Ash.Talk theldyn virith
+wait speaker == theldyn virith within 5
+run AddTopic "Shishi report"
+ask shishi report
+choose 1
+expect journal HR_ShishiReport == 110
+run AddTopic "Ashalmawia"
+ask ashalmawia
+expect journal HR_CultElimination == 10
+do Ash.Goodbye
+go Ashalmawia, Shrine, Sunken Vaults
+run Player->SetHealth 9000
+run @gordol: SetHealth 0
+wait dead gordol == 1 within 5
+go Ald Velothi, Outpost
+do Ash.Talk theldyn virith
+wait speaker == theldyn virith within 5
+run AddTopic "Ashalmawia"
+ask ashalmawia
+expect journal HR_CultElimination == 100
+expect item ebony spear_hrce_unique == 1
+
+# 5. Faral Retheran in Vivec.
+case: redoran-5-faral
+cell: Vivec, Redoran Treasury
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+do Ash.Talk faral retheran
+wait speaker == faral retheran within 5
+run @faral retheran: SetDisposition 100
+run AddTopic "slander"
+ask slander
+expect journal HR_HlaanoSlanders == 10
+do Ash.Goodbye
+go Balmora, Eight Plates
+do Ash.Talk meril hlaano
+wait speaker == meril hlaano within 5
+run @meril hlaano: SetDisposition 100
+run AddTopic "slander"
+ask slander
+expect journal HR_HlaanoSlanders == 50
+do Ash.Goodbye
+go Vivec, Redoran Treasury
+do Ash.Talk faral retheran
+wait speaker == faral retheran within 5
+run AddTopic "slander"
+ask slander
+expect journal HR_HlaanoSlanders == 100
+expect item holy_shield == 1
+run AddTopic "Redas Tomb"
+ask redas tomb
+expect journal HR_RedasTomb == 10
+do Ash.Goodbye
+run Player->AddItem "misc_de_goblet_01_redas" 1
+run Player->AddItem "extravagant_robe_01_red" 1
+run Player->AddItem "dwarven war axe_redas" 1
+do Ash.Talk faral retheran
+wait speaker == faral retheran within 5
+run AddTopic "Redas Tomb"
+ask redas tomb
+choose 1
+expect journal HR_RedasTomb == 100
+run AddTopic "duel"
+ask duel
+expect journal HR_CowardDisgrace == 10
+do Ash.Goodbye
+run Player->AddItem "p_restore_health_s" 10
+go Vivec, The Flowers of Gold
+do Ash.Talk rothis nethan
+wait speaker == rothis nethan within 5
+run @rothis nethan: SetDisposition 100
+run AddTopic "duel"
+ask duel
+choose 1
+expect journal HR_CowardDisgrace == 50
+do Ash.Goodbye
+go Vivec, Arena Pit
+wait here rothis nethan == 1 within 10
+wait here brethas deras == 1 within 10
+# one falls to the other; which, is up to them
+wait journal HR_CowardDisgrace == 70 within 240
+go Vivec, Redoran Treasury
+do Ash.Talk faral retheran
+wait speaker == faral retheran within 5
+run AddTopic "duel"
+ask duel
+expect journal HR_CowardDisgrace == 100
+run AddTopic "Dagoth Tanis"
+ask dagoth tanis
+expect journal HR_DagothTanis == 10
+do Ash.Goodbye
+go Falasmaryon, Lower Level
+run Player->SetHealth 9000
+run @dagoth tanis: SetHealth 0
+wait dead dagoth tanis == 1 within 5
+do Ash.Open irer nervion
+do Ash.Take expensive_ring_01_hrdt
+do Ash.Inventory
+expect item expensive_ring_01_hrdt == 1
+go Vivec, Redoran Treasury
+do Ash.Talk faral retheran
+wait speaker == faral retheran within 5
+run AddTopic "Dagoth Tanis"
+ask dagoth tanis
+choose 1
+expect journal HR_DagothTanis == 100
+expect item ancestor's ring == 1
+do Ash.Goodbye
+# HR_AttackUvirith
+go Vivec, Redoran Treasury
+do Ash.Talk faral retheran
+wait speaker == faral retheran within 5
+run AddTopic "Reynel Uvirith"
+ask reynel uvirith
+expect journal HR_AttackUvirith == 10
+do Ash.Goodbye
+go Tel Uvirith, Tower Lower
+run Player->SetHealth 9000
+run @reynel uvirith: SetHealth 0
+wait dead reynel uvirith == 1 within 5
+go Vivec, Redoran Treasury
+do Ash.Talk faral retheran
+wait speaker == faral retheran within 5
+ask reynel uvirith
+expect journal HR_AttackUvirith == 100
+do Ash.Goodbye
+# HR_AttackRethan
+go Vivec, Redoran Treasury
+do Ash.Talk faral retheran
+wait speaker == faral retheran within 5
+run AddTopic "Raynasa Rethan"
+ask raynasa rethan
+expect journal HR_AttackRethan == 10
+do Ash.Goodbye
+go Rethan Manor
+run Player->SetHealth 9000
+run @raynasa rethan: SetHealth 0
+wait dead raynasa rethan == 1 within 5
+go Vivec, Redoran Treasury
+do Ash.Talk faral retheran
+wait speaker == faral retheran within 5
+ask raynasa rethan
+expect journal HR_AttackRethan == 100
+do Ash.Goodbye
+
+# 6. Tuveso Beleth the smith: her son's pilgrimage and a debt among brothers.
+case: redoran-6-tuveso
+cell: Ald-ruhn, Tuveso Beleth: Smith
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+do Ash.Talk tuveso beleth
+wait speaker == tuveso beleth within 5
+run @tuveso beleth: SetDisposition 100
+run AddTopic "Koal Cave"
+ask koal cave
+expect journal HR_KoalCave == 10
+do Ash.Goodbye
+do Ash.Face deval beleth 120
+do Ash.Talk deval beleth
+wait speaker == deval beleth within 5
+run AddTopic "travel together"
+ask travel together
+choose 1
+expect journal HR_KoalCave == 50
+do Ash.Goodbye
+go Koal Cave
+wait journal HR_KoalCave == 70 within 20
+go Ald-ruhn, Tuveso Beleth: Smith
+do Ash.Talk tuveso beleth
+wait speaker == tuveso beleth within 5
+run AddTopic "Koal Cave"
+ask koal cave
+expect journal HR_KoalCave == 100
+run AddTopic "armor repair debts"
+ask armor repair debts
+expect journal HR_BillCollect == 10
+do Ash.Goodbye
+go Molag Mar, Armigers Stronghold
+run Player->SetHealth 9000
+do Ash.Talk giras indaram
+wait speaker == giras indaram within 5
+run AddTopic "armor repair debts"
+ask armor repair debts
+expect journal HR_BillCollect == 20
+do Ash.Goodbye
+do Ash.Talk tidros indaram
+wait speaker == tidros indaram within 5
+run AddTopic "armor repair debts"
+ask armor repair debts
+choose 1
+expect journal HR_BillCollect == 50
+do Ash.Goodbye
+do Ash.Talk giras indaram
+wait speaker == giras indaram within 5
+run AddTopic "armor repair debts"
+ask armor repair debts
+choose 1
+expect journal HR_BillCollect == 70
+do Ash.Goodbye
+wait fighting giras indaram == 1 within 5
+run @giras indaram: SetHealth 60
+wait journal HR_BillCollect == 90 within 10
+wait speaker == giras indaram within 10
+expect gold >= 2000
+do Ash.Goodbye
+go Ald-ruhn, Tuveso Beleth: Smith
+do Ash.Talk tuveso beleth
+wait speaker == tuveso beleth within 5
+run AddTopic "armor repair debts"
+ask armor repair debts
+choose 1
+expect journal HR_BillCollect == 100
+expect item glass frostsword == 1
+
+# 7. The councillors' support: Ramoran's taxes and old flame, Morvayn's manor, Llethri and the ebony mines, Arobar's daughter.
+case: redoran-7-councillors
+cell: Ald-ruhn, Ramoran Private Quarters
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run Journal HR_Shurinbaal 100
+run Journal HR_MadMilk 100
+do Ash.Talk hlaren ramoran
+wait speaker == hlaren ramoran within 5
+run @hlaren ramoran: SetDisposition 100
+run AddTopic "taxes from Gnisis"
+ask taxes from gnisis
+expect journal HR_TaxCollector == 10
+do Ash.Goodbye
+go Gnisis, Abelmawia Hut
+do Ash.Talk hetman abelmawia
+wait speaker == hetman abelmawia within 5
+run AddTopic "taxes from Gnisis"
+ask taxes from gnisis
+expect journal HR_TaxCollector == 50
+do Ash.Goodbye
+go Ald-ruhn, Ramoran Private Quarters
+do Ash.Talk hlaren ramoran
+wait speaker == hlaren ramoran within 5
+run AddTopic "taxes from Gnisis"
+ask taxes from gnisis
+choose 1
+expect journal HR_TaxCollector == 100
+run AddTopic "Nalvilie Saren"
+ask nalvilie saren
+expect journal HR_OldFlame == 10
+do Ash.Goodbye
+go Vivec, Saren Manor
+do Ash.Talk toris saren
+wait speaker == toris saren within 5
+run @toris saren: SetDisposition 100
+run AddTopic "Nalvilie Saren"
+ask nalvilie saren
+choose 1
+expect journal HR_OldFlame == 40
+do Ash.Goodbye
+go Vivec, St. Olms Canal South-One
+do Ash.Talk nalvilie saren
+wait speaker == nalvilie saren within 5
+expect journal HR_OldFlame == 50
+do Ash.Goodbye
+go Ald-ruhn, Ramoran Private Quarters
+do Ash.Talk hlaren ramoran
+wait speaker == hlaren ramoran within 5
+run AddTopic "Nalvilie Saren"
+ask nalvilie saren
+# 101, not 100: the original's own data takes her for dead whatever happened
+expect journal HR_OldFlame == 101
+run AddTopic "Nalvyna Sarinith"
+ask nalvyna sarinith
+choose 3
+choose 1
+expect journal HR_OldFlame == 110
+do Ash.Goodbye
+go Ald-ruhn, Morvayn Quarters
+do Ash.Talk brara morvayn
+wait speaker == brara morvayn within 5
+run @brara morvayn: SetDisposition 100
+run AddTopic "Morvayn Manor"
+ask morvayn manor
+expect journal HR_MorvaynManor == 10
+expect item key_morvaynmanor == 1
+do Ash.Goodbye
+go Morvayn Manor
+run Player->SetHealth 9000
+do Ash.Use misc_6th_ash_hrmm
+wait item misc_6th_ash_hrmm == 1 within 5
+go Ald-ruhn, Temple
+do Ash.Talk lloros sarano
+wait speaker == lloros sarano within 5
+run AddTopic "ash statue"
+ask ash statue
+choose 1
+expect journal HR_MorvaynManor == 50
+do Ash.Goodbye
+go Ald-ruhn, Morvayn Quarters
+do Ash.Talk brara morvayn
+wait speaker == brara morvayn within 5
+run AddTopic "Morvayn Manor"
+ask morvayn manor
+expect journal HR_MorvaynManor == 100
+do Ash.Goodbye
+go Ald-ruhn, Llethri Private Quarters
+do Ash.Talk garisa llethri
+wait speaker == garisa llethri within 5
+run @garisa llethri: SetDisposition 100
+run AddTopic "Caldera ebony mines"
+ask caldera ebony mines
+expect journal HR_CalderaCorrupt == 10
+do Ash.Goodbye
+go Caldera, Governor's Hall
+do Ash.Talk cunius pelelius
+wait speaker == cunius pelelius within 5
+run @cunius pelelius: SetDisposition 100
+run AddTopic "evidence of corruption"
+ask evidence of corruption
+expect journal HR_CalderaCorrupt == 30
+expect item key_odral_helvi == 1
+do Ash.Goodbye
+# the first try turns the key, the second opens
+do Ash.Open com_chest_02_helvi
+pause 1
+do Ash.Open com_chest_02_helvi
+do Ash.Take bk_calderarecordbook2
+do Ash.Inventory
+expect item bk_calderarecordbook2 == 1
+go Ald-ruhn, Llethri Private Quarters
+do Ash.Talk garisa llethri
+wait speaker == garisa llethri within 5
+run AddTopic "Caldera ebony mines"
+ask caldera ebony mines
+choose 1
+expect journal HR_CalderaCorrupt == 100
+expect journal HR_CalderaDisrupt == 10
+do Ash.Goodbye
+run Player->AddItem "key_calderaslaves_01" 1
+go Caldera, Slave Shack Two
+do Ash.Talk dahleena
+wait speaker == dahleena within 5
+run @dahleena: SetDisposition 100
+run AddTopic "go free"
+ask go free
+choose 1
+expect journal HR_CalderaDisrupt == 50
+do Ash.Goodbye
+go Ald-ruhn, Llethri Private Quarters
+do Ash.Talk garisa llethri
+wait speaker == garisa llethri within 5
+run AddTopic "Caldera ebony mines"
+ask caldera ebony mines
+expect journal HR_CalderaDisrupt == 100
+do Ash.Goodbye
+go Ald-ruhn, Arobar Manor Bedrooms
+do Ash.Talk miner arobar
+wait speaker == miner arobar within 5
+expect journal HR_ArobarKidnap == 10
+do Ash.Goodbye
+go Sadrith Mora, Tel Naga Great Hall
+run Player->SetHealth 9000
+wait here nartise arobar == 1 within 5
+do Ash.Face nartise arobar 120
+do Ash.Talk nartise arobar
+wait speaker == nartise arobar within 5
+run AddTopic "travel together"
+ask travel together
+choose 1
+expect journal HR_ArobarKidnap == 50
+do Ash.Goodbye
+go outdoors by 142145 37470 305
+wait journal HR_ArobarKidnap == 70 within 40
+go Ald-ruhn, Arobar Manor Bedrooms
+do Ash.Talk miner arobar
+wait speaker == miner arobar within 5
+expect journal HR_ArobarKidnap == 100
+expect item redoran_master_helm == 1
+
+# 8. Bolvyn Venim in the Arena, for the head of the House.
+case: redoran-8-archmaster
+cell: Ald-ruhn, Venim Manor Private Quarters
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run Journal HR_Stronghold 200
+run Journal HR_ArobarKidnap 100
+run Journal HR_CalderaDisrupt 100
+do Ash.Talk bolvyn venim
+wait speaker == bolvyn venim within 5
+expect journal HR_Archmaster == 50
+do Ash.Goodbye
+go Vivec, Arena Pit
+run Player->SetHealth 9000
+wait here bolvyn venim == 1 within 10
+wait fighting bolvyn venim == 1 within 20
+run @bolvyn venim: SetHealth 0
+wait journal HR_Archmaster == 70 within 10
+expect rank Redoran == 9
+
+# 9. The stronghold in the Bal Isra: papers, guards, wives.
+case: redoran-9-stronghold
+cell: Ald-ruhn, Galsa Gindu's House
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+do Ash.Talk galsa gindu
+wait speaker == galsa gindu within 5
+run @galsa gindu: SetDisposition 100
+run AddTopic "stronghold"
+ask stronghold
+expect journal HR_Stronghold == 10
+do Ash.Goodbye
+go Ebonheart, Grand Council Chambers
+do Ash.Talk vedam dren
+wait speaker == vedam dren within 5
+run AddTopic "construction contract"
+ask construction contract
+choose 1
+do Ash.Goodbye
+run Player->AddItem "Gold_001" 5000
+go Ald-ruhn, Galsa Gindu's House
+do Ash.Talk galsa gindu
+wait speaker == galsa gindu within 5
+run AddTopic "stronghold"
+ask stronghold
+choose 1
+expect journal HR_Stronghold == 50
+expect gold == 0
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+wait journal HR_Stronghold == 55 within 10
+do Ash.Talk galsa gindu
+wait speaker == galsa gindu within 5
+run AddTopic "stronghold"
+ask stronghold
+expect journal HR_Stronghold == 60
+do Ash.Goodbye
+go outdoors by -34865 78685 1864
+do Ash.Talk bugdul gro-kharbush
+wait speaker == bugdul gro-kharbush within 5
+expect journal HR_Stronghold == 70
+do Ash.Goodbye
+go Ald-ruhn, Galsa Gindu's House
+do Ash.Talk galsa gindu
+wait speaker == galsa gindu within 5
+run AddTopic "stronghold"
+ask stronghold
+expect journal HR_Stronghold == 90
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+wait journal HR_Stronghold == 100 within 10
+do Ash.Talk galsa gindu
+wait speaker == galsa gindu within 5
+run AddTopic "hire guards"
+ask hire guards
+expect journal HR_Stronghold == 110
+do Ash.Goodbye
+go Ald-ruhn, Guild of Fighters
+do Ash.Talk persius mercius
+wait speaker == persius mercius within 5
+run AddTopic "hire guards"
+ask hire guards
+expect journal HR_Stronghold == 130
+do Ash.Goodbye
+go Vivec, Hlaalu Prison Cells
+run Player->SetHealth 9000
+run Player->AddItem "key_vivec_hlaalu_cell" 1
+wait here frelene acques == 1 within 5
+do Ash.Talk frelene acques
+wait speaker == frelene acques within 5
+run AddTopic "escape"
+ask escape
+choose 2
+expect journal HR_Stronghold == 145
+do Ash.Goodbye
+go Ald-ruhn, Guild of Fighters
+do Ash.Talk persius mercius
+wait speaker == persius mercius within 5
+run AddTopic "hire guards"
+ask hire guards
+expect journal HR_Stronghold == 150
+do Ash.Goodbye
+go Ald-ruhn, Galsa Gindu's House
+do Ash.Talk galsa gindu
+wait speaker == galsa gindu within 5
+run AddTopic "hire guards"
+ask hire guards
+expect journal HR_Stronghold == 170
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+wait journal HR_Stronghold == 200 within 10
+do Ash.Talk galsa gindu
+wait speaker == galsa gindu within 5
+run AddTopic "stronghold"
+ask stronghold
+expect journal HR_Stronghold == 210
+do Ash.Goodbye
+go outdoors by -35760 79060 1783
+do Ash.Talk viras guls
+wait speaker == viras guls within 5
+run AddTopic "attract more settlers"
+ask attract more settlers
+expect journal HR_Stronghold == 220
+do Ash.Goodbye
+go outdoors by -12325 54997 2371
+do Ash.Talk aryni orethi
+wait speaker == aryni orethi within 5
+run @aryni orethi: SetDisposition 100
+run AddTopic "need wives"
+ask need wives
+expect journal HR_Stronghold == 231
+do Ash.Goodbye
+go Ald-ruhn, Ald Skar Inn
+do Ash.Talk fathusa girethi
+wait speaker == fathusa girethi within 5
+run @fathusa girethi: SetDisposition 100
+run AddTopic "need wives"
+ask need wives
+choose 1
+expect journal HR_Stronghold == 232
+do Ash.Goodbye
+go outdoors by -35760 79060 1783
+do Ash.Talk viras guls
+wait speaker == viras guls within 5
+run AddTopic "need wives"
+ask need wives
+expect journal HR_Stronghold == 250
+do Ash.Goodbye
+go Ald-ruhn, Galsa Gindu's House
+do Ash.Talk galsa gindu
+wait speaker == galsa gindu within 5
+run AddTopic "attract more settlers"
+ask attract more settlers
+expect journal HR_Stronghold == 270
+do Ash.Goodbye
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+let h = hours
+do Ash.Service rest
+do Ash.Count 24
+wait hours >= $h + 24 within 10
+pause 1
+wait journal HR_Stronghold == 300 within 10

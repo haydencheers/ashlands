@@ -576,3 +576,100 @@ wait fighting trebonius artorius == 1 within 20
 run @trebonius artorius: SetHealth 0
 wait journal MG_Guildmaster == 100 within 10
 expect rank Mages Guild == 9
+
+# 7. Trebonius' own notions: where the Dwarves went, and an end to the Telvanni; and what Ajira and Sharn ask besides.
+case: mages-7-trebonius
+cell: Vivec, Guild of Mages
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+run PCRaiseRank "Mages Guild"
+do Ash.Talk trebonius artorius
+wait speaker == trebonius artorius within 5
+run @trebonius artorius: SetDisposition 100
+run AddTopic "duties"
+ask duties
+expect journal MG_Dwarves == 10
+do Ash.Goodbye
+run Player->AddItem "bk_divinemetaphysics" 1
+run Player->AddItem "bk_hanginggardenswasten" 1
+run Player->AddItem "bk_eggoftime" 1
+go Gnisis, Arvs-Drelen
+do Ash.Talk baladas demnevanni
+wait speaker == baladas demnevanni within 5
+run @baladas demnevanni: SetDisposition 100
+run AddTopic "Divine Metaphysics"
+ask divine metaphysics
+expect journal MG_Dwarves == 70
+do Ash.Goodbye
+go Vivec, Guild of Mages
+do Ash.Talk trebonius artorius
+wait speaker == trebonius artorius within 5
+run AddTopic "Disappearance of the Dwarves"
+ask disappearance of the dwarves
+expect journal MG_Dwarves == 100
+do Ash.Goodbye
+run Journal C3_DestroyDagoth 50
+do Ash.Talk trebonius artorius
+wait speaker == trebonius artorius within 5
+run AddTopic "House Telvanni"
+ask house telvanni
+expect journal MG_KillTelvanni == 10
+do Ash.Goodbye
+go Tel Vos, Aryon's Chambers
+run Player->SetHealth 9000
+run @aryon: SetHealth 0
+wait dead aryon == 1 within 5
+go Tel Mora, Upper Tower
+run Player->SetHealth 9000
+run @dratha: SetHealth 0
+wait dead dratha == 1 within 5
+go Tel Aruhn, Upper Tower
+run Player->SetHealth 9000
+run @gothren: SetHealth 0
+wait dead gothren == 1 within 5
+go Sadrith Mora, Tel Naga Upper Tower
+run Player->SetHealth 9000
+run @neloth: SetHealth 0
+wait dead neloth == 1 within 5
+go Tel Branora, Upper Tower: Therana's Chamber
+run Player->SetHealth 9000
+run @therana: SetHealth 0
+wait dead therana == 1 within 5
+go Vivec, Guild of Mages
+do Ash.Talk trebonius artorius
+wait speaker == trebonius artorius within 5
+run AddTopic "House Telvanni"
+ask house telvanni
+expect journal MG_KillTelvanni == 100
+expect item necromancers_amulet_uniq == 1
+do Ash.Goodbye
+go Balmora, Guild of Mages
+do Ash.Talk ajira
+wait speaker == ajira within 5
+run @ajira: SetDisposition 100
+run AddTopic "ceramic bowl"
+ask ceramic bowl
+expect journal MG_Bowl == 10
+do Ash.Goodbye
+run Player->AddItem "misc_de_bowl_orange_green_01" 1
+do Ash.Talk ajira
+wait speaker == ajira within 5
+run AddTopic "ceramic bowl"
+ask ceramic bowl
+choose 1
+expect journal MG_Bowl == 100
+do Ash.Goodbye
+do Ash.Talk sharn gra-muzgob
+wait speaker == sharn gra-muzgob within 5
+run @sharn gra-muzgob: SetDisposition 100
+run AddTopic "necromancers"
+ask necromancers
+expect journal MG_Sharn_Necro == 1

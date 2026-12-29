@@ -1,0 +1,590 @@
+# Great House Hlaalu, by who gives the work, each quest done as a player does it. Expected entries are the dialogue results and scripts
+# in Morrowind.esm (`questcheck brief "HH_*"`). Things that lie or are sold somewhere are given by the test where only the fetching is left out.
+
+# 1. Nileno Dorvayn in Balmora: joining, the formulas, the queen of Inanius, guar hides, the scroll, Ralen Hlaalo, the ebony trade.
+case: hlaalu-1-nileno
+cell: Balmora, Hlaalu Council Manor
+DRESS
+T nileno dorvayn
+A join House Hlaalu
+choose 1
+expect rank Hlaalu == 0
+A alchemical formulas
+J HH_IndEsp1 10
+B
+I bk_AuraneFrernis1
+T nileno dorvayn
+A alchemical formulas
+choose 1
+J HH_IndEsp1 100
+A Inanius egg mine
+J HH_EggMine 10
+go Inanius Egg Mine
+K kwama queen_hhem
+V Balmora, Hlaalu Council Manor | nileno dorvayn
+let gold = gold
+A Inanius egg mine
+J HH_EggMine 100
+expect gold == $gold + 500
+A guar hides
+J HH_IndEsp2 10
+V Vivec, Foreign Quarter Upper Waistworks | rolasa oren | like
+A guar hides
+J HH_IndEsp2 50
+V Balmora, Hlaalu Council Manor | nileno dorvayn
+A guar hides
+J HH_IndEsp2 100
+A Bivale Teneran
+J HH_IndEsp3 10
+expect item bk_ordersforbivaleteneran == 1
+V Ald-ruhn, Bivale Teneran: Clothier | bivale teneran
+A scroll
+choose 1
+J HH_IndEsp3 50
+V Balmora, Hlaalu Council Manor | nileno dorvayn
+A Bivale Teneran
+J HH_IndEsp3 100
+A Ralen Hlaalo
+J HH_Retaliation 10
+expect item key_hlaalo_manor == 1
+V Balmora, Hlaalo Manor | uryne nirith
+A murderer's description
+J HH_Retaliation 50
+go Balmora, Council Club
+K thanelen velas
+V Balmora, Hlaalu Council Manor | nileno dorvayn
+A Ralen Hlaalo
+J HH_Retaliation 110
+A ebony trade
+J HH_IndEsp4 10
+A Sudanit mine
+J HH_IndEsp4 20
+go Sudanit Mine
+K darns tedalen
+V Ebonheart, East Empire Company Hall | canctunian ponius | like
+A ebony trade
+J HH_IndEsp4 50
+V Balmora, Hlaalu Council Manor | nileno dorvayn
+A ebony trade
+J HH_IndEsp4 110
+expect item glass_cuirass == 1
+
+# The helm of a dead Redoran, and the orders got with it.
+case: hlaalu-2-disguise
+cell: Balmora, Hlaalu Council Manor
+DRESS
+GUILD Hlaalu|2
+T nileno dorvayn
+D nileno dorvayn
+A say that again
+choose 1
+expect journal HH_DisguisedArmor >= 10
+expect item bonemold_gah-julan_hhda == 1
+B
+do Ash.UseItem bonemold_gah-julan_hhda
+I exquisite_robe_01
+do Ash.UseItem exquisite_robe_01
+pause 1
+V Ald-ruhn, Redoran Council Entrance | neminda
+A Orphan of Arnesia
+J HH_DisguisedArmor 50
+expect item bk_nemindasorders == 1
+V Balmora, Hlaalu Council Manor | nileno dorvayn
+A Orphan of Arnesia
+choose 1
+J HH_DisguisedArmor 100
+
+# 3. Edryno Arethi in Vivec.
+case: hlaalu-3-edryno
+cell: Vivec, Hlaalu Edryno Arethi's House
+DRESS
+GUILD Hlaalu|2
+T edryno arethi
+D edryno arethi
+A sealed report
+J HH_BankCourier 10
+expect item bk_treasuryreport == 1
+V Vivec, Hlaalu Vaults | baren alen
+A sealed report
+choose 1
+J HH_BankCourier 50
+V Vivec, Hlaalu Edryno Arethi's House | edryno arethi
+A sealed report
+J HH_BankCourier 100
+A Murudius Flaeus
+J HH_BuriedTreasure 10
+V Hla Oad, Murudius Flaeus's House | murudius flaeus | like
+A debt money
+J HH_BuriedTreasure 50
+expect item key_murudius_01 == 1
+B
+I Gold_001 800
+V Vivec, Hlaalu Edryno Arethi's House | edryno arethi
+A Murudius Flaeus
+choose 1
+J HH_BuriedTreasure 100
+A Tarvyn Faren
+J HH_EscortMerchant 10
+go outdoors by 29672 -73138 465
+T tarvyn faren
+A travel together
+choose 1
+J HH_EscortMerchant 50
+go Pelagiad, Halfway Tavern
+wait journal HH_EscortMerchant == 70 within 20
+V Vivec, Hlaalu Edryno Arethi's House | edryno arethi
+A Tarvyn Faren
+J HH_EscortMerchant 100
+A Odirniran
+J HH_Odirniran 10
+go Odirniran, Tower
+R Player->SetHealth 9000
+K milyn faram
+F vedelea othril 120
+T vedelea othril
+A travel together
+choose 1
+J HH_Odirniran 50
+go Odirniran
+F remasa othril 120
+wait journal HH_Odirniran == 70 within 45
+T remasa othril
+A Odirniran
+J HH_Odirniran 90
+V Vivec, Hlaalu Edryno Arethi's House | edryno arethi
+A Odirniran
+J HH_Odirniran 100
+A game rats
+J HH_TheExterminator 10
+expect item key_yinglingbasement == 1
+go Vivec, St. Olms Yngling Manor Basement
+S rat_cave_hhte2
+wait deaths rat_cave_hhte2 == 3 within 5
+V Vivec, Hlaalu Edryno Arethi's House | edryno arethi
+let gold = gold
+A game rats
+J HH_TheExterminator 100
+expect gold == $gold + 1000
+A ebony trade
+J HH_AshlanderEbony 10
+V Zainab Camp, Ashibaal's Yurt | ashibaal | like
+A ebony trade
+choose 3
+choose 1
+J HH_AshlanderEbony 50
+V Vivec, Hlaalu Edryno Arethi's House | edryno arethi
+A ebony trade
+J HH_AshlanderEbony 100
+A Prelude
+J HH_SunkenTreasure 10
+B
+I daedric wakizashi_hhst
+T edryno arethi
+A Prelude
+choose 1
+J HH_SunkenTreasure 100
+A Ralen Tilvur
+J HH_GuardMerchant 10
+go Vivec, Ralen Tilvur: Smith
+R Player->SetHealth 9000
+T ralen tilvur
+J HH_GuardMerchant 50
+wait here drarel andus == 1 within 5
+K drarel andus
+V Vivec, Hlaalu Edryno Arethi's House | edryno arethi
+A Ralen Tilvur
+J HH_GuardMerchant 100
+
+# 4. Crassius Curio's favour, then Odral Helvi in Caldera, served as he wishes.
+case: hlaalu-4-odral
+cell: Vivec, Curio Manor
+DRESS
+GUILD Hlaalu|3
+T crassius curio
+J HH_Crassius 10
+B
+do Ash.UseItem common_shirt_01
+do Ash.UseItem common_pants_01
+T crassius curio
+J HH_Crassius 100
+expect rank Hlaalu == 4
+B
+do Ash.UseItem common_shirt_01
+do Ash.UseItem common_pants_01
+T crassius curio
+D crassius curio
+A business
+J HH_BankFraud 5
+V Caldera, Governor's Hall | odral helvi | like
+A sealed orders
+J HH_BankFraud 10
+expect item bk_treasuryorders == 1
+V Vivec, Hlaalu Vaults | tenisi lladri | like
+A sealed orders
+choose 1
+J HH_BankFraud 50
+V Caldera, Governor's Hall | odral helvi
+A sealed orders
+J HH_BankFraud 100
+A Caldera mining contracts
+J HH_CaptureSpy 10
+V Caldera, Elmussa Damori's House | elmussa damori | like
+A Caldera mining contracts
+J HH_CaptureSpy 40
+expect item key_elmussadamori == 1
+B
+# the first try turns the key, the second opens
+do Ash.Open com_chest_01_elmussa
+pause 1
+do Ash.Open com_chest_01_elmussa
+do Ash.Take bk_calderaminingcontract
+do Ash.Inventory
+expect item bk_calderaminingcontract == 1
+expect bounty == 0
+V Caldera, Governor's Hall | odral helvi
+A Caldera mining contracts
+choose 1
+J HH_CaptureSpy 110
+A erroneous documents
+J HH_ReplaceDocs 10
+expect item bk_landdeedfake_hhrd == 1
+go Vivec, Hlaalu Records
+R @chest_small_02_hhrd: AddItem "bk_landdeedfake_hhrd" 1
+R Player->RemoveItem "bk_landdeedfake_hhrd" 1
+R @chest_small_02_hhrd: RemoveItem "bk_landdeed_hhrd" 1
+I bk_landdeed_hhrd
+pause 1
+V Caldera, Governor's Hall | odral helvi
+A erroneous documents
+choose 1
+J HH_ReplaceDocs 100
+A rent and taxes
+J HH_RentCollector 10
+go outdoors by 14355 -56922 156
+T llovyn andus
+A rent and taxes
+J HH_RentCollector 50
+go outdoors by 29335 -45970 699
+T manat varnan-adda
+A rent and taxes
+J HH_RentCollector 60
+go outdoors by 19584 -42460 192
+T rovone arvel
+A rent and taxes
+J HH_RentCollector 65
+V Caldera, Governor's Hall | odral helvi
+A rent and taxes
+choose 1
+J HH_RentCollector 100
+A shipment of ebony
+J HH_EbonyDelivery 10
+expect item ingred_raw_ebony_01 == 5
+V Ald-ruhn, Drinar Varyon's House | drinar varyon
+A shipment of ebony
+choose 7
+J HH_EbonyDelivery 50
+V Caldera, Governor's Hall | odral helvi
+A shipment of ebony
+J HH_EbonyDelivery 100
+
+# 5. The same errands, each brought to Crassius instead, until Odral is arrested.
+case: hlaalu-5-odral-betrayed
+cell: Caldera, Governor's Hall
+DRESS
+GUILD Hlaalu|4
+R Journal HH_Crassius 100
+R Journal HH_BankFraud 5
+T odral helvi
+D odral helvi
+A sealed orders
+J HH_BankFraud 10
+V Vivec, Curio Manor | crassius curio | like
+A sealed orders
+choose 1
+J HH_BankFraud 55
+V Caldera, Governor's Hall | odral helvi
+A sealed orders
+# he takes them for delivered
+J HH_BankFraud 100
+D odral helvi
+A Caldera mining contracts
+J HH_CaptureSpy 10
+V Caldera, Elmussa Damori's House | elmussa damori | like
+A Caldera mining contracts
+J HH_CaptureSpy 40
+V Vivec, Curio Manor | crassius curio
+A Caldera mining contracts
+choose 1
+J HH_CaptureSpy 50
+B
+I bk_calderaminingcontract
+V Caldera, Governor's Hall | odral helvi
+A Caldera mining contracts
+choose 2
+J HH_CaptureSpy 100
+A erroneous documents
+J HH_ReplaceDocs 10
+V Vivec, Curio Manor | crassius curio
+A erroneous documents
+choose 1
+J HH_ReplaceDocs 50
+V Vivec, Hlaalu Vaults | baren alen
+A erroneous documents
+choose 1
+expect item bk_landdeed_hhrd == 1
+V Caldera, Governor's Hall | odral helvi
+A erroneous documents
+choose 1
+J HH_ReplaceDocs 100
+A rent and taxes
+J HH_RentCollector 10
+V Vivec, Curio Manor | crassius curio
+A rent and taxes
+J HH_RentCollector 70
+V Caldera, Governor's Hall | odral helvi
+A rent and taxes
+choose 1
+J HH_RentCollector 100
+A shipment of ebony
+J HH_EbonyDelivery 10
+V Vivec, Curio Manor | crassius curio
+A shipment of ebony
+J HH_EbonyDelivery 20
+V Buckmoth Legion Fort, Interior | segunivus mantedius
+A shipment of ebony
+choose 5
+choose 3
+choose 1
+J HH_EbonyDelivery 60
+V Vivec, Curio Manor | crassius curio
+A shipment of ebony
+J HH_EbonyDelivery 110
+go Caldera, Governor's Hall
+expect here odral helvi == 0
+
+# 6. Crassius' own business: Velfred, two rival strongholds, and the duel for Bero's vote.
+case: hlaalu-6-crassius
+cell: Vivec, Curio Manor
+DRESS
+GUILD Hlaalu|7
+R Journal HH_Crassius 100
+R Journal HH_EbonyDelivery 110
+R Journal HH_Stronghold 200
+T crassius curio
+D crassius curio
+A Velfred the Outlaw
+J HH_NordSmugglers 10
+go outdoors by -54632 -44743 178
+T velfred
+D velfred
+A respect House Hlaalu
+J HH_NordSmugglers 50
+V Vivec, Curio Manor | crassius curio
+A Velfred the Outlaw
+J HH_NordSmugglers 100
+B
+X HH_DestroyIndarysManor | crassius curio | Vivec, Curio Manor | Banden Indarys | 10 | banden indarys | Indarys Manor | 100
+T crassius curio
+A business
+J HH_BeroSupport 10
+V Vivec, St. Olms Haunted Manor | dram bero | like
+A support on the Council
+choose 1
+J HH_BeroSupport 50
+go Vivec, Arena Pit
+R Player->SetHealth 9000
+wait here garding == 1 within 10
+wait fighting garding == 1 within 20
+R @garding: SetHealth 60
+wait journal HH_BeroSupport == 70 within 10
+# he yields and speaks
+wait speaker == garding within 5
+B
+V Vivec, St. Olms Haunted Manor | dram bero
+A support on the Council
+J HH_BeroSupport 100
+B
+X HH_DestroyTelUvirith | crassius curio | Vivec, Curio Manor | Reynel Uvirith | 10 | reynel uvirith | Tel Uvirith, Tower Lower | 100
+
+# 7. The Duke: the Ordinators, his brother, and the head of the House.
+case: hlaalu-7-the-duke
+cell: Ebonheart, Grand Council Chambers
+DRESS
+GUILD Hlaalu|7
+T vedam dren
+D vedam dren
+A control the Ordinators
+J HH_WinSaryoni 10
+expect item key_archcanon_private == 1
+V Vivec, High Fane | tholer saryoni | like
+A Ordinators have failed
+J HH_WinSaryoni 50
+B
+go Assemanu, Shrine
+R @de_r_chest_01_assemanu: Unlock
+do Ash.Open de_r_chest_01_assemanu
+do Ash.Take robe of st roris
+do Ash.Inventory
+expect item robe of st roris == 1
+V Vivec, High Fane | tholer saryoni
+A control the Ordinators
+choose 1
+J HH_WinSaryoni 70
+V Ebonheart, Grand Council Chambers | vedam dren
+A control the Ordinators
+J HH_WinSaryoni 100
+A Camonna Tong
+J HH_WinCamonna 10
+B
+go Dren Plantation, Dren's Villa
+R @chest_small_dren: Unlock
+do Ash.Open chest_small_dren
+do Ash.Take bk_drenblackmail
+do Ash.Inventory
+T orvas dren druglord
+A Camonna Tong
+choose 3
+J HH_WinCamonna 50
+V Ebonheart, Grand Council Chambers | vedam dren
+A Camonna Tong
+J HH_WinCamonna 100
+expect rank Hlaalu == 9
+
+# 8. The stronghold, from the papers to the bandits' end.
+case: hlaalu-8-stronghold
+cell: Balmora, Hlaalu Council Manor
+DRESS
+GUILD Hlaalu|4
+T dondos driler
+D dondos driler
+A stronghold
+J HH_Stronghold 10
+V Ebonheart, Grand Council Chambers | vedam dren
+A construction contract
+choose 1
+expect item bk_stronghold_c_hlaalu == 1
+B
+I Gold_001 10000
+V Vivec, Hlaalu Vaults | baren alen
+A land deed
+do Ash.Service barter
+expect service == 1
+pick left Rethan Manor Land Deed
+do Ash.Done
+expect item bk_stronghold_ld_hlaalu == 1
+V Balmora, Hlaalu Council Manor | dondos driler
+A stronghold
+choose 1
+J HH_Stronghold 50
+REST 5
+wait journal HH_Stronghold == 55 within 10
+T dondos driler
+A stronghold
+J HH_Stronghold 60
+go outdoors by -35423 -36769 1906
+T durbul gro-rush
+J HH_Stronghold 70
+V Balmora, Hlaalu Council Manor | dondos driler
+A stronghold
+J HH_Stronghold 90
+REST 5
+wait journal HH_Stronghold == 100 within 10
+T dondos driler
+A egg mining
+J HH_Stronghold 110
+A Shurdan-Raplay
+J HH_Stronghold 120
+A recruit some miners
+J HH_Stronghold 130
+go Shurdan-Raplay Egg Mine
+do Ash.Learn cure blight disease
+R @kwama queen_shurdan: Cast "cure blight disease" "kwama queen_shurdan"
+wait journal HH_Stronghold == 140 within 10
+V Gnisis, Tansumiran Cave Dwelling | ilasour tansumiran | like
+A recruit some miners
+choose 1
+J HH_Stronghold 150
+V Balmora, Hlaalu Council Manor | dondos driler
+A stronghold
+J HH_Stronghold 170
+REST 5
+wait journal HH_Stronghold == 200 within 10
+T dondos driler
+A guard against bandits
+J HH_Stronghold 210
+V Balmora, Guild of Fighters | flaenia amiulusus
+A guard against bandits
+choose 1
+J HH_Stronghold 220
+go outdoors by -35037 -35104 1803
+T fjorgeir
+A fight together
+choose 1
+J HH_Stronghold 250
+go Zainsipilu
+K maros gimayn
+V Balmora, Hlaalu Council Manor | dondos driler
+A guard against bandits
+J HH_Stronghold 270
+REST 5
+wait journal HH_Stronghold == 300 within 10
+
+# 9. Ilmeni Dren: books for those who cannot read, and two slaves led to freedom.
+case: hlaalu-9-ilmeni
+cell: Vivec, St. Delyn Canal South-One
+DRESS
+GUILD Hlaalu|2
+T ilmeni dren
+D ilmeni dren
+A people cannot read
+J HH_LiteracyCampaign 10
+B
+I bk_ABCs
+I bk_AnnotatedAnuad
+V Ald-ruhn, Guild of Mages | vala catraso | like
+A people cannot read
+choose 1
+J HH_LiteracyCampaign 50
+expect item bk_abcs == 0
+V Vivec, St. Delyn Canal South-One | ilmeni dren
+A people cannot read
+J HH_LiteracyCampaign 100
+B
+R set FreedSlavesCounter to 21
+V Vivec, Jobasha's Rare Books | jobasha | like
+A Twin Lamps
+J HH_TwinLamps1 5
+V Vivec, St. Delyn Canal South-One | ilmeni dren
+A slavery
+choose 4
+J HH_TwinLamps1 10
+go outdoors by -88710 128329 62
+R Player->SetHealth 9000
+T galyn arvel
+D galyn arvel
+A slavery
+J HH_TwinLamps1 30
+go outdoors by -78230 125095 1906
+wait here j_saddha == 1 within 5
+T j_saddha
+A travel together
+choose 1
+J HH_TwinLamps1 50
+go outdoors by -88710 128329 62
+wait journal HH_TwinLamps1 == 70 within 45
+V Vivec, St. Delyn Canal South-One | ilmeni dren
+A slavery
+J HH_TwinLamps1 100
+A slavery
+J HH_TwinLamps3 10
+go outdoors by 18181 -56693 639
+R Player->SetHealth 9000
+T hides_his_foot
+A travel together
+choose 1
+J HH_TwinLamps3 50
+go outdoors by 34770 -38050 680
+wait journal HH_TwinLamps3 == 70 within 45
+V Vivec, St. Delyn Canal South-One | ilmeni dren
+A slavery
+J HH_TwinLamps3 100

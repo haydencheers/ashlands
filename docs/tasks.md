@@ -31,8 +31,7 @@ Size: S an hour or two, M half a day, L a day or more, as rough guesses. `R/` is
 
 ## Release week: public by Sunday 3 January 2027
 
-The owner, 29 December: "Let's try to aim to make this public by the end of the week. The asset reimagining may not be part of this (but it'll be a
-seperate project so not the end of the world)."
+Decided by the owner on 29 December. The new art may be left out: it is a project of its own.
 
 **What must be there:** R-1 to R-3, R-5 to R-8, A-1 to A-4, P-1. **Wanted, dropped if late:** P-2, P-3, E-1, Q-1 to Q-3. **Not part of it:** the new art.
 R-4 was the largest unknown; its first version works since the 29th.
@@ -47,7 +46,7 @@ R-4 was the largest unknown; its first version works since the 29th.
 | Sun 3 | R-8: last checks; the owner plays, decides and publishes | |
 
 ### R-1 What becomes public. **Decided 29 December**
-"Source code only. I dont want to distribute executable artefacts." The work plans may be published too. Still the owner's: where (GitHub under which account), and whether issues and contributions are welcome.
+Source code only, no programs to download. The work plans may be published too. Still the owner's: where (GitHub under which account), and whether issues and contributions are welcome.
 
 ### R-2 What the repository holds. Lane R, M. **Done 29 December** ([public-check.md](public-check.md), `tools/public-copy.ps1`)
 - Run the leak gate over every tracked file (`leakgate <Data Files> <index> <folder> --release`), and look by hand at what it cannot see: `Content/Ashlands/Data/quest-targets.json`,
@@ -93,7 +92,7 @@ missing or differs. A game without Tribunal or Bloodmoon: say that all three are
 Done when: cases for found, chosen, wrong folder, one file changed.
 
 ### R-6 Words for strangers. Lane R, S. **First version done 29 December**; pictures open
-It says plainly that AI wrote it, driven and reviewed by a person (the owner: "make it clear this is ai driven from human review"). README: what it is, what works and what does not (from plan-to-finish.md, honestly), how to play, how to build, controls, how to report a fault, that it was written with Claude. Pictures only as the owner approves.
+It says plainly that AI wrote it, driven and reviewed by a person, as the owner asked. README: what it is, what works and what does not (from plan-to-finish.md, honestly), how to play, how to build, controls, how to report a fault, that it was written with Claude. Pictures only as the owner approves.
 
 ### R-7 A clean machine. Lane R, M. Needs R-5, R-6; the owner or a second computer
 As a stranger would: a fresh copy from `tools/public-copy.ps1` in another folder, best under another user name, built by following the README and nothing else; a card by NVIDIA
@@ -106,7 +105,7 @@ Full suite; `tools/public-copy.ps1` ending with READY; an hour of play by the ow
 
 ## P. Plugins inside the engine project
 
-The owner, 29 December: the livelier world and the clutter are merged into the engine project, "I wouldn't mind if it's treated as a plugin, but in engine"; livelier world **off** by default, clutter **on**.
+The owner, 29 December: the livelier world and the clutter are merged into the engine project, as plugins inside it if that is easier; livelier world **off** by default, clutter **on**.
 
 ### P-1 Merge the livelier world. Lane P, S. **Done 29 December**
 Branch `claude/lively-world-2aa8f8` (four commits; stages 1 and 2: more enemies around Seyda Neen). Touches combat, saves, scripts and options in a few lines each: merge by hand where both sides changed
@@ -167,12 +166,13 @@ Each card: read the line with `questcheck`, write `tests/sources/<line>.src`, ru
 
 | Card | Lines | Size | State |
 |---|---|---|---|
-| Q-1 | House Hlaalu, Redoran, Telvanni, strongholds | L | in work (sub agent, 29 Dec) |
-| Q-2 | Temple, Imperial Cult, Imperial Legion | L | same agent, after Q-1 |
-| Q-3 | What the four guilds lack: Alleius' Bounty; the Dwarves, the bowl, Trebonius' Telvanni; ring, books, goblet, Enamor; most of the 27 Threads | M | same agent |
-| Q-4 | Vampires: catching it, three clans, the cure | M | open |
-| Q-5 | Daedric quests; the many small ones, by town | L | open |
-| Q-6 | Werewolf side of Bloodmoon; East Empire Company, Raven Rock; with B-010, B-056 (lane G, B) | L | open |
+| Q-1 | House Hlaalu, Redoran, Telvanni, strongholds | L | done 29 Dec: `house-*.txt` |
+| Q-2 | Temple, Imperial Cult, Imperial Legion | L | done 29 Dec: `guild-temple`, `guild-imperial-cult`, `guild-legion` |
+| Q-3 | What the four guilds lack: Alleius' Bounty; the Dwarves, the bowl, Trebonius' Telvanni; ring, books, goblet, Enamor; most of the 27 Threads | M | done but for the 27 Threads |
+| Q-4 | Vampires: catching it, three clans, the cure | M | done 29 Dec: `vampires.txt`; the bite itself is given by command |
+| Q-5 | Daedric quests (done, `daedric.txt`); people of the road (done but for the lost ring, `roadside.txt`); small quests of towns: 11 done (`towns.txt`), the rest open | L | partly |
+| Q-6 | Werewolf side of Bloodmoon, with B-010, B-056 (lane G, B); Raven Rock on Carnius' side (Falco's is done, `raven-rock.txt`) | L | partly |
+| Q-7 | Does waiting, not only sleeping, count as sleep to scripts? It turns a player into a vampire today. To be tried in the original by the owner | S | owner |
 
 ---
 

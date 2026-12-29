@@ -160,7 +160,7 @@ The author of these notes did not read its files.
 
 ### 4.5 Fifth audit: how complete the engine is (29 December)
 
-- **Asked for:** the owner asked how complete our engine is beside OpenMW, and that the agent "must not communicate code snippets, only plain text feature descriptions".
+- **Asked for:** the owner asked how complete our engine is beside OpenMW, and that the agent pass on no code, only descriptions of features in plain words.
 - **Came back:** [audit-2026-12-29.md](audit-2026-12-29.md): 107 gaps, described as what a player sees, with places in *our* code.
 - **Review:** the document was searched for code before use; it holds only names of ours and of the game's script functions. The sources lay in a folder of their own and were
   deleted, which the main agent checked (work-log.md).

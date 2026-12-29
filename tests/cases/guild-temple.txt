@@ -1,0 +1,567 @@
+# The Tribunal Temple, by who gives the work, each quest done as a player does it. Expected entries are the dialogue results and scripts
+# in Morrowind.esm (`questcheck brief "TT_*"`). Relics that lie in some ruin are given by the test where only the fetching is left out.
+
+# 1. Tuls Valen in Ald'ruhn: joining, a blighted Orc, a false prophet, the pilgrimage to Maar Gan, a cult.
+case: temple-1-tuls
+cell: Ald-ruhn, Temple
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk tuls valen
+wait speaker == tuls valen within 5
+run @tuls valen: SetDisposition 100
+run AddTopic "join the Temple"
+ask join the temple
+choose 1
+expect rank Temple == 0
+run AddTopic "compassion"
+ask compassion
+expect journal TT_Compassion == 10
+expect item p_cure_blight_s == 1
+do Ash.Goodbye
+go Maelkashishi, Shrine
+run Player->SetHealth 9000
+do Ash.Talk bulfim_gra_shugarz
+wait speaker == bulfim_gra_shugarz within 5
+run AddTopic "Ash-chancre"
+ask ash-chancre
+choose 2
+choose 4
+do Ash.Goodbye
+wait journal TT_Compassion == 50 within 5
+do Ash.Goodbye
+go Ald-ruhn, Temple
+do Ash.Talk tuls valen
+wait speaker == tuls valen within 5
+run AddTopic "compassion"
+ask compassion
+expect journal TT_Compassion == 99
+choose 2
+expect journal TT_Compassion == 100
+run AddTopic "False Incarnate"
+ask false incarnate
+expect journal TT_FalseIncarnate == 10
+do Ash.Goodbye
+go outdoors by 53888 -50588 192
+do Ash.Talk elvil vidron
+wait speaker == elvil vidron within 5
+run @elvil vidron: SetDisposition 100
+run AddTopic "False Incarnate"
+ask false incarnate
+choose 2
+expect journal TT_FalseIncarnate == 50
+do Ash.Goodbye
+go Ald-ruhn, Temple
+do Ash.Talk tuls valen
+wait speaker == tuls valen within 5
+run AddTopic "False Incarnate"
+ask false incarnate
+expect journal TT_FalseIncarnate == 100
+run AddTopic "Maar Gan"
+ask maar gan
+expect journal TT_MaarGan == 10
+do Ash.Goodbye
+go Maar Gan, Shrine
+run Player->SetHealth 9000
+do Ash.Use ac_maar_gan_magic_rock
+wait journal TT_MaarGan == 20 within 5
+do Ash.Talk dremora_ttmg
+wait speaker == dremora_ttmg within 5
+ask taunt the daedra
+ask taunt the daedra
+ask taunt the daedra
+ask taunt the daedra
+expect journal TT_MaarGan == 30
+do Ash.Goodbye
+wait fighting dremora_ttmg == 1 within 5
+run Player->SetHealth 9000
+run @dremora_ttmg: SetHealth 0
+wait dead dremora_ttmg == 1 within 5
+wait journal TT_MaarGan == 50 within 5
+do Ash.Use ac_maar_gan_magic_rock
+wait journal TT_MaarGan == 60 within 5
+go Ald-ruhn, Temple
+do Ash.Talk tuls valen
+wait speaker == tuls valen within 5
+run AddTopic "Maar Gan"
+ask maar gan
+expect journal TT_MaarGan == 100
+run AddTopic "Hassour"
+ask hassour
+expect journal TT_Hassour == 10
+do Ash.Goodbye
+go Hassour, Shrine
+run Player->SetHealth 9000
+run @dagoth fovon: SetHealth 0
+wait dead dagoth fovon == 1 within 5
+go Ald-ruhn, Temple
+do Ash.Talk tuls valen
+wait speaker == tuls valen within 5
+run AddTopic "Hassour"
+ask hassour
+expect journal TT_Hassour == 100
+
+# 2. The Pilgrimages of the Seven Graces, each shrine with its gift.
+case: temple-2-seven-graces
+cell: Ald-ruhn, Temple
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Temple"
+do Ash.Talk tuls valen
+wait speaker == tuls valen within 5
+run AddTopic "Seven Graces"
+ask seven graces
+expect journal TT_SevenGraces == 10
+expect item bk_pilgrimspath == 1
+do Ash.Goodbye
+run Player->AddItem "ingred_muck_01" 1
+run Player->AddItem "gold_001" 100
+run Player->AddItem "p_levitation_s" 1
+run Player->AddItem "p_cure_common_s" 1
+run Player->AddItem "ingred_dreugh_wax_01" 1
+run Player->AddItem "misc_soulgem_petty" 1
+run Player->AddItem "silver longsword" 1
+go outdoors by 14595 -33300 772
+do Ash.Use furn_shrine_vivec_cure_02
+answer 0
+wait journal TT_FieldsKummu == 100 within 5
+go outdoors by 31856 -102388 1096
+do Ash.Use ac_shrine_stopmoon
+answer 0
+wait journal TT_StopMoon == 100 within 5
+expect item p_levitation_s == 0
+go outdoors by 32632 -106812 1968
+do Ash.Use ac_shrine_palace
+answer 0
+wait journal TT_PalaceVivec == 100 within 5
+expect gold == 0
+go Vivec, Puzzle Canal, Center
+do Ash.Talk dremora_ttpc
+wait speaker == dremora_ttpc within 5
+run AddTopic "silver longsword"
+ask silver longsword
+choose 1
+expect journal TT_PuzzleCanal == 50
+do Ash.Goodbye
+do Ash.Use ac_shrine_puzzlecanal
+wait journal TT_PuzzleCanal == 100 within 5
+go Gnisis, Temple
+do Ash.Use ac_shrine_gnisis
+answer 0
+wait journal TT_MaskVivec == 100 within 5
+go Koal Cave
+do Ash.Use ac_shrine_koalcave
+answer 0
+wait journal TT_RuddyMan == 100 within 5
+go outdoors by 24439 45203 4575
+do Ash.Use furn_shrine_vivec_cure_03
+answer 0
+wait journal TT_Ghostgate == 100 within 5
+go Ald-ruhn, Temple
+do Ash.Talk tuls valen
+wait speaker == tuls valen within 5
+run AddTopic "Seven Graces"
+ask seven graces
+expect journal TT_SevenGraces == 100
+expect faction-reputation Temple == 20
+
+# 3. Tharer Rotheloth in Molag Mar: a sick trader, the riddles of Mount Kand, a necromancer, an old vampire.
+case: temple-3-tharer
+cell: Molag Mar, Temple
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+do Ash.Talk tharer rotheloth
+wait speaker == tharer rotheloth within 5
+run @tharer rotheloth: SetDisposition 100
+run AddTopic "Lette"
+ask lette
+expect journal TT_CuringTouch == 10
+do Ash.Goodbye
+go outdoors by 109901 121830 82
+# what a spell on touch does to her
+run @lette: Cast "cure common disease" "lette"
+wait journal TT_CuringTouch == 50 within 10
+go Molag Mar, Temple
+do Ash.Talk tharer rotheloth
+wait speaker == tharer rotheloth within 5
+run AddTopic "Lette"
+ask lette
+expect journal TT_CuringTouch == 100
+run AddTopic "Mount Kand"
+ask mount kand
+expect journal TT_MountKand == 10
+do Ash.Goodbye
+go Mount Kand, Cavern
+run Player->SetHealth 9000
+do Ash.Talk atronach_flame_ttmk
+wait speaker == atronach_flame_ttmk within 5
+run AddTopic "riddle"
+ask riddle
+choose 1
+expect journal TT_MountKand == 25
+do Ash.Goodbye
+do Ash.Talk atronach_frost_ttmk
+wait speaker == atronach_frost_ttmk within 5
+run AddTopic "riddle"
+ask riddle
+choose 1
+expect journal TT_MountKand == 50
+do Ash.Goodbye
+do Ash.Talk atronach_storm_ttmk
+wait speaker == atronach_storm_ttmk within 5
+run AddTopic "riddle"
+ask riddle
+choose 1
+expect journal TT_MountKand == 75
+do Ash.Goodbye
+do Ash.Use ac_mount_kand_triolith
+wait journal TT_MountKand == 100 within 5
+go Molag Mar, Temple
+do Ash.Talk tharer rotheloth
+wait speaker == tharer rotheloth within 5
+run AddTopic "Mount Kand"
+ask mount kand
+expect journal TT_MountKand == 110
+do Ash.Goodbye
+# TT_Mawia
+go Molag Mar, Temple
+do Ash.Talk tharer rotheloth
+wait speaker == tharer rotheloth within 5
+run AddTopic "Delvam Andarys"
+ask delvam andarys
+expect journal TT_Mawia == 10
+do Ash.Goodbye
+go Mawia
+run Player->SetHealth 9000
+run @delvam andarys: SetHealth 0
+wait dead delvam andarys == 1 within 5
+go Molag Mar, Temple
+do Ash.Talk tharer rotheloth
+wait speaker == tharer rotheloth within 5
+ask delvam andarys
+expect journal TT_Mawia == 100
+do Ash.Goodbye
+# TT_GalomDeus
+go Molag Mar, Temple
+do Ash.Talk tharer rotheloth
+wait speaker == tharer rotheloth within 5
+run AddTopic "Galom Daeus"
+ask galom daeus
+expect journal TT_GalomDeus == 10
+do Ash.Goodbye
+go Galom Daeus, Observatory
+run Player->SetHealth 9000
+run @raxle berne: SetHealth 0
+wait dead raxle berne == 1 within 5
+go Molag Mar, Temple
+do Ash.Talk tharer rotheloth
+wait speaker == tharer rotheloth within 5
+ask galom daeus
+expect journal TT_GalomDeus == 100
+do Ash.Goodbye
+expect item daedric warhammer_ttgd == 1
+
+# 4. Uvoo Llaren at Ghostgate: the sick outlander, the hermit, and three relics.
+case: temple-4-uvoo
+cell: Ghostgate, Temple
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+do Ash.Talk uvoo llaren
+wait speaker == uvoo llaren within 5
+run @uvoo llaren: SetDisposition 100
+run AddTopic "Assantus Hansar"
+ask assantus hansar
+expect journal TT_MinistryHeathen == 10
+do Ash.Goodbye
+go outdoors by 21774 34926 1958
+wait here assantushansar == 1 within 5
+run @assantushansar: Cast "cure common disease" "assantushansar"
+wait journal TT_MinistryHeathen == 50 within 10
+go Ghostgate, Temple
+do Ash.Talk uvoo llaren
+wait speaker == uvoo llaren within 5
+run AddTopic "Assantus Hansar"
+ask assantus hansar
+expect journal TT_MinistryHeathen == 100
+run AddTopic "food and drink"
+ask food and drink
+expect journal TT_SupplyMonk == 10
+expect item food_kwama_egg_01 == 4
+do Ash.Goodbye
+go outdoors by 39815 154364 929
+do Ash.Talk sendus sathis
+wait speaker == sendus sathis within 5
+run AddTopic "food and drink"
+ask food and drink
+choose 1
+expect journal TT_SupplyMonk == 50
+expect item potion_local_brew_01 == 0
+do Ash.Goodbye
+go Ghostgate, Temple
+do Ash.Talk uvoo llaren
+wait speaker == uvoo llaren within 5
+run AddTopic "food and drink"
+ask food and drink
+expect journal TT_SupplyMonk == 100
+run AddTopic "Lost Kogoruhn"
+ask lost kogoruhn
+expect journal TT_HairShirt == 10
+do Ash.Goodbye
+run Player->AddItem "expensive_shirt_hair" 1
+do Ash.Talk uvoo llaren
+wait speaker == uvoo llaren within 5
+run AddTopic "Lost Kogoruhn"
+ask lost kogoruhn
+choose 1
+expect journal TT_HairShirt == 100
+run AddTopic "Cleaver of St. Felms"
+ask cleaver of st. felms
+expect journal TT_FelmsCleaver == 10
+do Ash.Goodbye
+run Player->AddItem "cleaverstfelms" 1
+do Ash.Talk uvoo llaren
+wait speaker == uvoo llaren within 5
+run AddTopic "Cleaver of St. Felms"
+ask cleaver of st. felms
+choose 1
+expect journal TT_FelmsCleaver == 100
+run AddTopic "Crosier of St. Llothis"
+ask crosier of st. llothis
+expect journal TT_LlothisCrosier == 10
+do Ash.Goodbye
+run Player->AddItem "crosierstllothis" 1
+do Ash.Talk uvoo llaren
+wait speaker == uvoo llaren within 5
+run AddTopic "Crosier of St. Llothis"
+ask crosier of st. llothis
+choose 1
+expect journal TT_LlothisCrosier == 100
+
+# 5. Endryn Llethan in Vivec: a carrier of the Divine Disease, the silent pilgrimage (broken, then kept), shoes, a cult.
+case: temple-5-endryn
+cell: Vivec, High Fane
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run Journal TT_SevenGraces 100
+do Ash.Talk endryn llethan
+wait speaker == endryn llethan within 5
+run @endryn llethan: SetDisposition 100
+run AddTopic "leave Vivec City"
+ask leave vivec city
+expect journal TT_DiseaseCarrier == 10
+do Ash.Goodbye
+run Player->AddItem "bk_saryonissermons" 1
+go Vivec, Arena Pit
+do Ash.Talk tanusea veloth
+wait speaker == tanusea veloth within 5
+run AddTopic "leave Vivec City"
+ask leave vivec city
+choose 1
+expect journal TT_DiseaseCarrier == 50
+do Ash.Goodbye
+go Vivec, High Fane
+do Ash.Talk endryn llethan
+wait speaker == endryn llethan within 5
+run AddTopic "leave Vivec City"
+ask leave vivec city
+expect journal TT_DiseaseCarrier == 100
+# she goes when nobody looks: out of the city
+do Ash.Goodbye
+go Molag Mar, Temple
+pause 1
+go Tower of Tel Fyr, Hall of Fyr
+do Ash.Talk tanusea veloth
+wait speaker == tanusea veloth within 5
+do Ash.Goodbye
+go Vivec, High Fane
+do Ash.Talk endryn llethan
+wait speaker == endryn llethan within 5
+run AddTopic "Sanctus Shrine"
+ask sanctus shrine
+expect journal TT_SanctusShrine == 10
+choose 1
+expect journal TT_SanctusShrine == 20
+do Ash.Goodbye
+go outdoors by 12342 173991 1850
+do Ash.Use ac_sanctus_shrine_triolith
+wait journal TT_SanctusShrine == 50 within 5
+go Vivec, High Fane
+do Ash.Talk endryn llethan
+wait speaker == endryn llethan within 5
+run AddTopic "Sanctus Shrine"
+ask sanctus shrine
+expect journal TT_SanctusShrine == 100
+run AddTopic "Shoes of St. Rilms"
+ask shoes of st. rilms
+expect journal TT_RilmsShoes == 10
+do Ash.Goodbye
+run Player->AddItem "shoes of st. rilms" 1
+do Ash.Talk endryn llethan
+wait speaker == endryn llethan within 5
+run AddTopic "Shoes of St. Rilms"
+ask shoes of st. rilms
+choose 1
+expect journal TT_RilmsShoes == 100
+do Ash.Goodbye
+# TT_StAralor
+go Vivec, High Fane
+do Ash.Talk endryn llethan
+wait speaker == endryn llethan within 5
+run AddTopic "Ihinipalit"
+ask ihinipalit
+expect journal TT_StAralor == 10
+do Ash.Goodbye
+go Ihinipalit, Shrine
+run Player->SetHealth 9000
+run @bjadmund: SetHealth 0
+wait dead bjadmund == 1 within 5
+go Vivec, High Fane
+do Ash.Talk endryn llethan
+wait speaker == endryn llethan within 5
+ask ihinipalit
+expect journal TT_StAralor == 100
+do Ash.Goodbye
+do Ash.Talk endryn llethan
+wait speaker == endryn llethan within 5
+run AddTopic "duties"
+ask duties
+expect journal TT_DagonFel == 1
+expect item key_archcanon_private == 1
+
+case: temple-6-the-broken-vow
+cell: Vivec, High Fane
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+do Ash.Talk endryn llethan
+wait speaker == endryn llethan within 5
+run @endryn llethan: SetDisposition 100
+run AddTopic "Sanctus Shrine"
+ask sanctus shrine
+choose 1
+expect journal TT_SanctusShrine == 20
+do Ash.Goodbye
+do Ash.Talk tholer saryoni
+wait speaker == tholer saryoni within 5
+expect journal TT_SanctusShrine == 70
+do Ash.Goodbye
+do Ash.Talk endryn llethan
+wait speaker == endryn llethan within 5
+run AddTopic "Sanctus Shrine"
+ask sanctus shrine
+expect journal TT_SanctusShrine == 110
+
+# 7. The Archcanon: the Four Corners of the House of Troubles, and the Ebony Mail.
+case: temple-7-four-corners
+cell: Vivec, High Fane
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run PCRaiseRank "Temple"
+run Journal TT_DagonFel 1
+do Ash.Talk tholer saryoni
+wait speaker == tholer saryoni within 5
+run @tholer saryoni: SetDisposition 100
+run AddTopic "Four Corners"
+ask four corners
+expect journal TT_DagonFel == 10
+do Ash.Goodbye
+run Player->AddItem "ingred_daedras_heart_01" 4
+go outdoors by 45508 178261 1679
+do Ash.Use active_dae_malacath_df
+wait journal TT_DagonFel == 100 within 5
+expect item ingred_daedras_heart_01 == 0
+go Vivec, High Fane
+do Ash.Talk tholer saryoni
+wait speaker == tholer saryoni within 5
+run AddTopic "Four Corners"
+ask four corners
+expect journal TT_AldSotha == 10
+do Ash.Goodbye
+go Ald Sotha, Shrine
+do Ash.Use active_dae_mehrunes_as
+wait journal TT_AldSotha == 100 within 5
+go Vivec, High Fane
+do Ash.Talk tholer saryoni
+wait speaker == tholer saryoni within 5
+run AddTopic "Four Corners"
+ask four corners
+expect journal TT_BalUr == 10
+do Ash.Goodbye
+go Bal Ur, Underground
+do Ash.Use active_dae_molagbal2
+wait journal TT_BalUr == 100 within 5
+go Vivec, High Fane
+do Ash.Talk tholer saryoni
+wait speaker == tholer saryoni within 5
+run AddTopic "Four Corners"
+ask four corners
+run AddTopic "Gambolpuddy"
+ask gambolpuddy
+expect journal TT_AldDaedroth == 10
+do Ash.Goodbye
+run Player->AddItem "extravagant_rt_art_wild" 1
+go Ald Daedroth, Inner Shrine
+do Ash.Use active_dae_sheogorath_ad
+wait journal TT_AldDaedroth == 100 within 5
+expect item extravagant_rt_art_wild == 0
+go Vivec, High Fane
+do Ash.Talk tholer saryoni
+wait speaker == tholer saryoni within 5
+run AddTopic "Ebony Mail"
+ask ebony mail
+expect journal TT_Assarnibibi == 10
+do Ash.Goodbye
+go outdoors by 120194 -28335 4104
+do Ash.Use ac_shrine_assarnibibi
+wait journal TT_Assarnibibi == 100 within 5
+expect item ebon_plate_cuirass_unique == 1
+go Vivec, High Fane
+do Ash.Talk tholer saryoni
+wait speaker == tholer saryoni within 5
+run AddTopic "Ebony Mail"
+ask ebony mail
+choose 1
+expect journal TT_Assarnibibi == 110
+expect rank Temple == 9

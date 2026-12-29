@@ -479,3 +479,119 @@ expect journal TG_SS_Generosity2 == 100
 run AddTopic "Enamor"
 ask enamor
 expect journal TG_SS_Enamor == 10
+
+# 6. The Bal Molagmer's last works: a sword put back, a ring for a freer of slaves, books for a school, a goblet from the Ordinators.
+case: thieves-6-bal-molagmer
+cell: Vivec, Simine Fralinie: Bookseller
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PCJoinFaction "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run Journal TG_SS_Generosity2 100
+run Player->AddItem "common_glove_l_balmolagmer" 1
+run Player->AddItem "common_glove_r_balmolagmer" 1
+do Ash.Talk stacey
+wait speaker == stacey within 5
+run AddTopic "Enamor"
+ask enamor
+expect journal TG_SS_Enamor == 10
+expect item glass_dagger_enamor == 1
+do Ash.Goodbye
+go Ghostgate, Tower of Dusk Lower Level
+run @de_p_chest_02salynsaret: AddItem "glass_dagger_enamor" 1
+run @de_p_chest_02salynsaret: AddItem "bk_enamor" 1
+run Player->RemoveItem glass_dagger_enamor 1
+run Player->RemoveItem bk_enamor 1
+go Vivec, Simine Fralinie: Bookseller
+pause 1
+do Ash.Talk stacey
+wait speaker == stacey within 5
+run AddTopic "Enamor"
+ask enamor
+expect journal TG_SS_Enamor == 100
+run AddTopic "Bal Molagmer"
+ask bal molagmer
+expect journal TG_SS_GreedySlaver == 5
+run AddTopic "Brallion's Ring"
+ask brallion's ring
+expect journal TG_SS_GreedySlaver == 10
+do Ash.Goodbye
+run Player->AddItem "gold_001" 500
+# once the work is given his script sends him in to Fara's, as soon as somebody comes near
+go outdoors by 145986 38878 915
+pause 1
+go Sadrith Mora, Fara's Hole in the Wall
+do Ash.Talk brallion
+wait speaker == brallion within 5
+run @brallion: SetDisposition 100
+run AddTopic "Brallion's Ring"
+ask brallion's ring
+choose 1
+expect journal TG_SS_GreedySlaver == 30
+expect item exquisite_ring_brallion == 1
+expect gold == 0
+do Ash.Goodbye
+go Vivec, St. Delyn Canal South-One
+do Ash.Talk ilmeni dren
+wait speaker == ilmeni dren within 5
+run AddTopic "Brallion's Ring"
+ask brallion's ring
+choose 3
+choose 2
+expect journal TG_SS_GreedySlaver >= 50
+do Ash.Goodbye
+go Vivec, Simine Fralinie: Bookseller
+do Ash.Talk stacey
+wait speaker == stacey within 5
+run AddTopic "Brallion's Ring"
+ask brallion's ring
+expect journal TG_SS_GreedySlaver == 100
+run AddTopic "history books"
+ask history books
+expect journal TG_SS_Plutocrats == 10
+do Ash.Goodbye
+run Player->AddItem "bk_briefhistoryempire1_oh" 1
+run Player->AddItem "bk_briefhistoryempire2_oh" 1
+run Player->AddItem "bk_briefhistoryempire3_oh" 1
+run Player->AddItem "bk_briefhistoryempire4_oh" 1
+go Ald-ruhn, Guild of Mages
+do Ash.Talk vala catraso
+wait speaker == vala catraso within 5
+run AddTopic "history books"
+ask history books
+choose 1
+choose 11
+expect journal TG_SS_Plutocrats == 50
+do Ash.Goodbye
+go Vivec, Simine Fralinie: Bookseller
+do Ash.Talk stacey
+wait speaker == stacey within 5
+run AddTopic "history books"
+ask history books
+expect journal TG_SS_Plutocrats == 100
+run AddTopic "Dwemer goblet"
+ask dwemer goblet
+expect journal TG_SS_ChurchPolice == 10
+do Ash.Goodbye
+run Player->AddItem "misc_dwrv_goblet10_tgcp" 1
+go outdoors by 32874 -99585 1091
+do Ash.Talk danso indules
+wait speaker == danso indules within 5
+run AddTopic "Dwemer goblet"
+ask dwemer goblet
+choose 3
+choose 2
+expect journal TG_SS_ChurchPolice >= 50
+do Ash.Goodbye
+go Vivec, Simine Fralinie: Bookseller
+do Ash.Talk stacey
+wait speaker == stacey within 5
+run AddTopic "Dwemer goblet"
+ask dwemer goblet
+expect journal TG_SS_ChurchPolice == 100

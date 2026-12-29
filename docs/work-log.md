@@ -7,7 +7,7 @@ reconstructed in [how-it-was-built.md](how-it-was-built.md), [decisions.md](deci
 - One entry per piece of work, added at the end when it is finished or committed. The lead session writes it; helper agents
   report what it needs.
 - An entry is not rewritten later. A mistake is corrected by a new entry that names the old one.
-- **Decided:** "owner" only for what the owner said; everything else is "lead" (the AI session that runs the work).
+- **Decided:** "owner" only for what the owner said; everything else is "lead" (the AI session that runs the work). In our own words: the owner is not quoted.
 - **Sources:** anything outside the player's own game files and our own documents, including websites and AI general
   knowledge where a rule rests on it. "None" is stated, not left out.
 - **Checked:** what was really run or looked at, and what was not.
@@ -161,7 +161,7 @@ The first entries were written the same morning, some hours after the work, from
 ### Fire, shine and water
 - **What:** fire, sparks and smoke are drawn, which nothing was before (D73); original surfaces are matte (D56); water seen from below (D68); light
   through leaves of packs (D101); the sun before the moon (D21).
-- **Why:** the owner's list, and "pretty much everything" being shiny.
+- **Why:** the owner's list, and that nearly everything looked shiny.
 - **Sources:** the particle settings in the player's models, `spec/nif.md`; what the numbers mean is worked out from their names and by eye.
 - **Checked:** a test over all models; pictures of a camp fire by day and dusk, chimney smoke, and from under water. **Not checked:** the original beside it.
 - **Found:** Balmora at night (D19) and turning in rain (D83) measured smooth; both stay open for the owner to try.
@@ -171,8 +171,8 @@ The first entries were written the same morning, some hours after the work, from
   game was doing when it runs slowly outdoors (D19, D83); the program that writes our own materials is now called `AshMaterials`, as its old name looked
   like a converter; grass and clutter go to the art project; more enemies and townspeople become a plugin, specified in `docs/plugin-lively-world.md`
   and begun in a session of its own.
-- **Why:** the owner asked for each: movement, "it looks 2D" about the fire, the slowdown at Gnaar Mok, "I didnt think we wanted to do any AOT conversion",
-  grass with the art, and enemies "as its own plugin". The form of the plugin and of its manifest is our proposal.
+- **Why:** the owner asked for each: movement, fire that looked flat, the slowdown at Gnaar Mok, no name that suggests converting ahead of time,
+  grass with the art, and enemies as a plugin of their own. The form of the plugin and of its manifest is our proposal.
 - **Sources:** general knowledge of blending movement, of reaching with two bones, and of drawing gas by looking through it in steps. No other code.
 - **Checked:** `people.txt`; pictures of a guard fighting and of fires by day and night; frame times with new and old fire (56.5 and 57.3 a second, before the shadows changed; about 90 after).
   **Not checked:** the original's fire beside ours; feet on slopes and conversations by eye; the slowdown was not brought about.
@@ -258,14 +258,13 @@ The first entries were written the same morning, some hours after the work, from
 
 ### How complete the engine is
 - **What:** a comparison of behaviour with OpenMW by a separate agent (docs/audit-2026-12-29.md): 107 gaps, the twenty most worthwhile in order.
-- **Decided by:** the owner ("it must not communicate code snippets, only plain text feature descriptions"). The sources were in a folder of their own and
+- **Decided by:** the owner, who asked that only plain descriptions of features come back, never code. The sources were in a folder of their own and
   are deleted (checked); the document was searched for code before use and holds only names of ours and of the game's script functions.
 
 ### Magic menu, character sheet, one plan, three guilds
 - **What:** both menus as sketched (D123); docs/plan-to-finish.md, the one list of what is left; tests of the Fighters, Mages, Thieves and Morag Tong lines, and what they and
   the new sheet found (D125 to D127). Pack meshes keep their texture coordinates in full precision, asked for by the art project.
-- **Decided by:** the owner ("please build the magic and character menus. Just make sure scrollable bits are scrollable"; "write some tests for the guild
-  quests"). Forgetting a spell asks for a second press; what one is born with cannot be forgotten: mine.
+- **Decided by:** the owner asked for both menus, with everything that can scroll scrolling, and for tests of the guild quests. Forgetting a spell asks for a second press; what one is born with cannot be forgotten: mine.
 - **Sources:** the dialogue and scripts in Morrowind.esm; the words on attributes and skills are the data's own. UESP says a Champion of the Fighters Guild is
   attacked by Lorbumol, which is how we read the ranks too.
 - **How the guild tests work:** they are written short in tests/sources/*.src and made into cases by tests/sources/gen.pl. They go from place to place at
@@ -275,7 +274,7 @@ The first entries were written the same morning, some hours after the work, from
 - **What:** New game and Quit from the pause menu say how long ago the last save was and offer to save first (B-002); replacing a save asks; a save that cannot
   be loaded says why and the list comes back; the box after a death offers the saves; saves can be deleted from the load menu; a failed autosave says so;
   a disease keeps its strength after a load (D127, save version 22).
-- **Decided by:** the owner ("yes, start on the lost-progress fixes and the disease bug"). Mine: no question within five seconds of a save; deleted saves
+- **Decided by:** the owner chose these fixes and the disease bug as the next work. Mine: no question within five seconds of a save; deleted saves
   lie in SaveGames/Deleted, the last ten of them, rather than being destroyed at once; loading a save does not ask, as it takes two choices already.
 - **Sources:** the feature audit of the morning.
 - **Checked:** six new cases in tests/cases/save.txt. Not checked: a full disk.
@@ -283,13 +282,13 @@ The first entries were written the same morning, some hours after the work, from
 ### Faces that speak and blink; heads from art packs; the plan in cards
 - **What:** the originals' heads open their mouths with the voice and blink (D128, B-099). Art packs can replace rigid body parts (heads, hair), with a face of
   their own, levels for distance and the packs' materials; `Ash.Packs` switches people too. `docs/tasks.md` cuts the plan into cards, with the days of a release week.
-- **Decided by:** the owner: heads and hair first with Fargoth as the trial ("Go for it", told to the art project; "Yes let's prioritise this work"), then faces before that ("I can't see
-  their mouths move. They speak."). Also the owner, the same morning: the films are to be played; the livelier world merged, off; grass and clutter in the engine project as
+- **Decided by:** the owner: heads and hair first with Fargoth as the trial, then faces before that, as people were heard to speak with still mouths. Also the owner, the same morning: the films are to be played; the livelier world merged, off; grass and clutter in the engine project as
   a plugin, on; **public by the end of the week** without the new art if need be; quest lines tested by a sub agent. Mine: how loudness opens the mouth (each line against its own
   loudest, to 0.8), a blink of 0.32 s every 2 to 6.5 s and now and then two, no faces beyond 15 m.
 - **Sources:** the head files themselves (spec/nif.md §13). No other engine's source.
 - **Checked:** six cases in tests/cases/faces.txt, format tests, pictures of two heads, one line with real sound. Not checked: many faces at once and their cost; how it looks on beast races.
 - **Found on the way:** a console command of mine had the name of an older one and silently did nothing; pictures looked still for that reason alone.
+
 ### The lively world plugin, stages 1 and 2
 - **What:** an add-on in a file of its own (`plugin.json`) puts more creatures in the wilds of the Bitter Coast; an option, "More enemies in the wilds":
   off, some or many. See [plugin-lively-world.md](plugin-lively-world.md), corrected where building it proved it wrong.
@@ -311,7 +310,7 @@ The first entries were written the same morning, some hours after the work, from
 ### The livelier world merged, switched off
 - **What:** the plugin of the session "Added enemies" (stages 1 and 2: more enemies in the wilds around Seyda Neen) is part of the engine project. Options, "More enemies in the wilds": off, some, many;
   off unless chosen.
-- **Decided by:** the owner ("I was thinking we should merge the livelier world and clutter into the engine project, but yes have it off by default. The clutter will be enabled by default").
+- **Decided by:** the owner: merged into the engine project and off by default; the clutter, when it comes, on.
 - **Checked:** its cases and format tests with everything newer. Not checked: a long walk with it on, how many feel right.
 
 ### The first game that runs without the editor
@@ -336,5 +335,18 @@ The first entries were written the same morning, some hours after the work, from
 
 ### The clean room explained in the README
 - **What:** the README calls this a clean-room reimplementation with OpenMW as the reference it was audited against, and says how the wall works, what came across it, and where it fell short.
-- **Decided by:** the owner ("the agents doing the implementation dont share context with the agent doing the audits", "it didnt touch the original morrowind binaries, just assets").
+- **Decided by:** the owner asked that it say how the clean room works, that implementing and auditing agents share no context, and that only the data, not the programs, was used.
 - **Sources:** provenance.md; the originality audit and the search of 27 December, neither of which found any decompiling. A search cannot prove that nothing was missed.
+
+### Tests of the houses and most other quest lines, and what they found
+- **What:** cases for House Hlaalu, Redoran and Telvanni, the Temple, the Imperial Cult, the Legion, what was left of the Fighters, Mages and Thieves Guilds,
+  the seven Daedric quests, the vampire clans and the cure, Raven Rock on Falco's side, 29 people met on the road and eleven small quests of towns, written
+  short in tests/sources. `questcheck topic "<topic>[@<who>]"` prints every reply to a topic. New letters in tests/sources/gen.pl.
+- **Found and mended:** people whom the data gives no health (some 80: the dead taxman, Ralen Hlaalo, every "Corpse") stood upright and talked; what the
+  player wears counted as 20 whatever it was, so Crassius Curio could not be pleased and nobody said "Cover yourself!"; a script started from somebody's
+  talk or script did not know whom it was about; one Raven Rock man was thrown out of the world by a slip in the data's own script.
+- **Decided by:** the owner asked for the tests, by a sub agent. How to mend: mine.
+- **Sources:** the dialogue and scripts in the game's own files. From UESP's pages, as a web search gave them: that the clothing figure is the worth of clothes and
+  armour worn, that a script started from talk takes the speaker for its object, and that Milyn Faram's scrolls cannot be had in the original either.
+- **How the tests work, and what they do not show:** as for the guilds. They jump from place to place, are given what lies or is sold somewhere, take locks off, end
+  whom they are sent against with one command, and begin some lines at the rank and entries an earlier part leaves behind.

@@ -1,0 +1,326 @@
+# The Imperial Legion, by who gives the orders, each quest done as a player does it, in uniform. Expected entries are the dialogue
+# results and scripts in Morrowind.esm (`questcheck brief "IL_*"`). Things that lie in some ruin are given by the test where only the
+# fetching is left out. The Anumidium's plans (IL_Blueprints) are not tested: the data itself never sends anyone for them.
+
+# 1. General Darius in Gnisis: joining, the widow's land and her husband's murder, the queen, a pilgrim, a tax collector, a conspiracy.
+case: legion-1-darius
+cell: Gnisis, Madach Tradehouse
+DRESS
+T general darius
+D general darius
+A join the Imperial Legion
+choose 1
+expect rank Imperial Legion == 0
+B
+do Ash.UseItem imperial_chain_cuirass
+expect worn imperial_chain_cuirass == 1
+T general darius
+A land deed
+J IL_WidowLand 10
+V Gnisis, Vabdas Hut | widow vabdas
+A land deed
+J IL_WidowLand 30
+A husband was murdered
+J IL_WidowLand 40
+go Gnisis, Underground Stream
+R Player->SetHealth 9000
+T ancestor_ghost_vabdas
+A Lugrub gro-Ogdum
+J IL_WidowLand 50
+B
+do Ash.Use lugrub's axe
+wait item lugrub's axe == 1 within 5
+V Gnisis, Madach Tradehouse | general darius
+A proof
+choose 2
+J IL_WidowLand 70
+go Gnisis, Lower Eggmine
+R Player->SetHealth 9000
+K lugrub gro-ogdum
+V Gnisis, Madach Tradehouse | general darius
+A Lugrub gro-Ogdum
+J IL_WidowLand 120
+A Eggmine
+J IL_GnisisBlight 10
+go Gnisis, Lower Eggmine
+R @kwama queen_gnisis: Cast "cure blight disease" "kwama queen_gnisis"
+wait journal IL_GnisisBlight == 50 within 10
+V Gnisis, Madach Tradehouse | general darius
+A Eggmine
+choose 1
+J IL_GnisisBlight 100
+A Madura Seran
+J IL_RescuePilgrim 10
+B
+I gold_001 500
+V Aidanat Camp, Abassel's Yurt | abassel asserbassalit | like
+A Madura Seran
+choose 1
+J IL_RescuePilgrim 40
+B
+F madura seran 120
+T madura seran
+A travel together
+choose 1
+J IL_RescuePilgrim 50
+go Ald Velothi, Outpost
+wait journal IL_RescuePilgrim == 70 within 20
+wait speaker == madura seran within 5
+B
+V Gnisis, Madach Tradehouse | general darius
+A Madura Seran
+J IL_RescuePilgrim 100
+A Ragash gra-Shuzgub
+J IL_RescueRagash 10
+V Gnisis, Arvs-Drelen | baladas demnevanni | like
+A Ragash gra-Shuzgub
+choose 2
+J IL_RescueRagash 40
+expect item key_arvs-drelen_cell == 1
+B
+F ragash gra-shuzgub 100
+wait speaker == ragash gra-shuzgub within 5
+A get me out
+choose 3
+J IL_RescueRagash 50
+B
+go outdoors by -87568 95260 1312
+wait journal IL_RescueRagash == 70 within 20
+wait speaker == ragash gra-shuzgub within 5
+B
+V Gnisis, Madach Tradehouse | general darius
+A Ragash gra-Shuzgub
+J IL_RescueRagash 100
+A Orders
+J IL_TalosTreason 10
+V Gnisis, Barracks | oritius maro | like
+A Talos Cult
+choose 1
+J IL_TalosTreason 20
+T arius rulician
+D arius rulician
+A Talos Cult
+J IL_TalosTreason 30
+B
+# the lock is an easy one
+R @chest_small_il_talos: Unlock
+do Ash.Open chest_small_il_talos
+do Ash.Take bk_talostreason
+do Ash.Inventory
+expect item bk_talostreason == 1
+V Gnisis, Madach Tradehouse | general darius
+A conspiracy against the Emperor
+J IL_TalosTreason 50
+go Gnisis, Barracks
+K arius rulician
+K oritius maro
+V Gnisis, Madach Tradehouse | general darius
+A conspiracy against the Emperor
+J IL_TalosTreason 100
+
+# 2. Imsin at Buckmoth and Radd Hard-Heart at Moonmoth.
+case: legion-2-imsin
+cell: Buckmoth Legion Fort, Interior
+DRESS
+GUILD Imperial Legion|3
+I imperial_chain_cuirass
+do Ash.UseItem imperial_chain_cuirass
+T imsin the dreamer
+D imsin the dreamer
+A Drinar Varyon
+J IL_Smuggler 10
+B
+I misc_dwrv_artifact_ils
+T imsin the dreamer
+A Drinar Varyon
+choose 1
+J IL_Smuggler 100
+A Joncis Dalomax
+J IL_RescueKnight 10
+go Ashurnibibi, Shrine
+R Player->SetHealth 9000
+K rolfish gra-dugul
+K durgash gro-rushub
+T joncis dalomax
+J IL_RescueKnight 50
+V Buckmoth Legion Fort, Interior | imsin the dreamer
+A Joncis Dalomax
+J IL_RescueKnight 100
+A maiden's token
+J IL_MaidenToken 10
+V Assumanu | varona nelas | like
+A maiden's token
+J IL_MaidenToken 50
+expect item expensive_glove_left_ilmeni == 1
+V Buckmoth Legion Fort, Interior | imsin the dreamer
+A maiden's token
+choose 1
+J IL_MaidenToken 100
+
+case: legion-3-radd
+cell: Moonmoth Legion Fort, Interior
+DRESS
+GUILD Imperial Legion|4
+I imperial_chain_cuirass
+do Ash.UseItem imperial_chain_cuirass
+T radd hard-heart
+D radd hard-heart
+A scrap metal
+J IL_ScrapMetal 10
+B
+I ingred_scrap_metal_01
+T radd hard-heart
+A scrap metal
+choose 1
+J IL_ScrapMetal 100
+A Dandsa
+J IL_Damsel 10
+go Abernanit
+R Player->SetHealth 9000
+F dandsa 120
+T dandsa
+A travel together
+choose 1
+J IL_Damsel 50
+go outdoors by -52384 23184 116
+wait journal IL_Damsel == 70 within 20
+wait speaker == dandsa within 5
+B
+V Moonmoth Legion Fort, Interior | radd hard-heart
+A Dandsa
+J IL_Damsel 100
+A Jocien Ancois
+J IL_RescueHermit 10
+V Shashurari Camp, Zennammu's Yurt | zennammu | like
+A Jocien Ancois
+J IL_RescueHermit 20
+go outdoors by 109778 -4468 564
+R Player->SetHealth 9000
+F assaba-bentus 120
+T assaba-bentus
+A mabrigash
+choose 4
+choose 1
+J IL_RescueHermit 25
+B
+go outdoors by 85344 -3536 740
+wait journal IL_RescueHermit == 30 within 40
+V Shashurari Camp, Zennammu's Yurt | zennammu
+A Jocien Ancois
+J IL_RescueHermit 50
+T jocien ancois
+J IL_RescueHermit 70
+V Moonmoth Legion Fort, Interior | radd hard-heart
+A Jocien Ancois
+J IL_RescueHermit 100
+A breeding netch
+J IL_GiantNetch 10
+go outdoors by -58736 33436 116
+K netch_bull_ilgn
+K netch_betty_ilgn
+V Moonmoth Legion Fort, Interior | radd hard-heart
+A breeding netch
+J IL_GiantNetch 100
+B
+X IL_Necromancer | radd hard-heart | Moonmoth Legion Fort, Interior | Sorkvild the Raven | 10 | sorkvild the raven | Dagon Fel, Sorkvild's Tower | 100
+
+# 4. Frald the White in Ebonheart: riddles, a traitor, a false Ordinator, a man wanted by the Temple.
+case: legion-4-frald
+cell: Ebonheart, Hawkmoth Legion Garrison
+DRESS
+GUILD Imperial Legion|6
+I imperial_chain_cuirass
+do Ash.UseItem imperial_chain_cuirass
+T frald the white
+D frald the white
+A courtesy
+J IL_Courtesy 10
+B
+I bk_redbookofriddles
+V Ghostgate, Tower of Dusk Lower Level | salyn sarethi
+A riddle
+choose 8
+choose 6
+choose 4
+choose 2
+J IL_Courtesy 50
+V Ebonheart, Hawkmoth Legion Garrison | frald the white
+A courtesy
+J IL_Courtesy 100
+B
+X IL_TraitorWarrior | frald the white | Ebonheart, Hawkmoth Legion Garrison | Honthjolf | 10 | honthjolf | Aharnabi | 100
+X IL_FalseOrdinator | frald the white | Ebonheart, Hawkmoth Legion Garrison | slander | 10 | suryn athones | Vivec, Justice Offices | 100
+T frald the white
+A Saprius Entius
+J IL_ProtectEntius 10
+go Vivec, Arena Storage
+R Player->SetHealth 9000
+F saprius entius 120
+T saprius entius
+J IL_ProtectEntius 40
+B
+wait here ordinator wander_ilpe_1 == 1 within 5
+K ordinator wander_ilpe_1
+K ordinator wander_ilpe_2
+F saprius entius 120
+T saprius entius
+A travel together
+choose 1
+J IL_ProtectEntius 50
+go Ebonheart, Hawkmoth Legion Garrison
+wait journal IL_ProtectEntius == 70 within 20
+T frald the white
+A Saprius Entius
+J IL_ProtectEntius 100
+expect item imperial_helm_frald_uniq == 1
+
+# 5. Varus Vantinius: two treasures of the knights, and the duel for his place.
+case: legion-5-varus
+cell: Ebonheart, Grand Council Chambers
+DRESS
+GUILD Imperial Legion|7
+I imperial_chain_cuirass
+do Ash.UseItem imperial_chain_cuirass
+T varus vatinius
+D varus vatinius
+A Lord's Mail
+J IL_KnightShield 10
+expect item key_ebon_tomb == 1
+go Ebonheart, Underground Caves
+R Player->SetHealth 9000
+# he attacks as he greets, before anything can be asked
+F furius acilius 150
+T furius acilius
+B
+wait fighting furius acilius == 1 within 5
+K furius acilius
+do Ash.Open furius acilius
+do Ash.Take lords_cuirass_unique
+do Ash.Inventory
+V Ebonheart, Grand Council Chambers | varus vatinius
+A Lord's Mail
+choose 1
+J IL_KnightShield 50
+A Chrysamere
+J IL_KnightShield 60
+go Abanabi
+K draramu hloran
+wait journal IL_KnightShield == 80 within 5
+do Ash.Open draramu hloran
+do Ash.Take claymore_chrysamere_unique
+do Ash.Inventory
+V Ebonheart, Grand Council Chambers | varus vatinius
+let rank = rank Imperial Legion
+A Chrysamere
+choose 1
+J IL_KnightShield 100
+expect rank Imperial Legion == $rank + 1
+A duel
+J IL_Grandmaster 10
+go Vivec, Arena Pit
+R Player->SetHealth 9000
+wait here varus vatinius == 1 within 10
+wait fighting varus vatinius == 1 within 20
+R @varus vatinius: SetHealth 0
+wait journal IL_Grandmaster == 100 within 10
+expect rank Imperial Legion == 9

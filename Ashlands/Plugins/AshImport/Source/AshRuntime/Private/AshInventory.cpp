@@ -904,6 +904,15 @@ TArray<FString> UAshInventorySubsystem::EquippedArmor() const
 	return Out;
 }
 
+int32 UAshInventorySubsystem::WornWorth() const
+{
+	int32 Sum = 0;
+	for (const auto& [Slot, Item] : Equipped)
+		if ((Slot.StartsWith(TEXT("armor")) || Slot.StartsWith(TEXT("cloth"))) && Player.count(InvUtf8(Item)) > 0)
+			if (const ash::esm::BaseObject* B = ItemRecord(Item); B && B->item) Sum += B->item->value;
+	return Sum;
+}
+
 static FAutoConsoleCommandWithWorldAndArgs GAshEquipCmd(TEXT("Ash.Equip"), TEXT("Equip (or take off) an item the player carries: Ash.Equip <id>"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
 	{

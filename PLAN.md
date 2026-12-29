@@ -355,7 +355,7 @@ A Windows PC for the main work, a Mac for macOS builds, and a workstation for lo
 
 **29 Dec:** rows 1 to 8 are done and wait for the owner's eye; row 9 is sketched and waits for a yes; row 10 is open. After it: the twenty items of [docs/audit-2026-12-29.md](docs/audit-2026-12-29.md), section 4.
 
-Each item is in [docs/defects.md](docs/defects.md) by its number, with what is known. The owner's words: the map is "amazing" and "an incredible start".
+Each item is in [docs/defects.md](docs/defects.md) by its number, with what is known. The owner likes the map very much.
 
 | # | What | Defects |
 |---|---|---|

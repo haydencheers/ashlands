@@ -1,0 +1,644 @@
+# Great House Redoran, by who gives the work, each quest done as a player does it. Expected entries are the dialogue results and scripts
+# in Morrowind.esm (`questcheck brief "HR_*"`). Things that lie somewhere are given by the test where only the fetching is left out.
+
+# 1. Neminda in Ald'ruhn: joining, mudcrabs, a potion, the lost trader, the Founder's Helm, bandits, and Sarethi's assassins.
+case: redoran-1-neminda
+cell: Ald-ruhn, Redoran Council Entrance
+DRESS
+T neminda
+D neminda
+A join House Redoran
+choose 1
+choose 2
+expect rank Redoran == 0
+A hostile mudcrabs
+J HR_MudcrabNest 10
+A Drulene Falen
+J HR_MudcrabNest 20
+go outdoors by -51947 51212 1473
+T drulene falen
+D drulene falen
+A hostile mudcrabs
+J HR_MudcrabNest 30
+go outdoors by -58880 40396 304
+S mudcrab_hrmudcrabnest
+wait deaths mudcrab_hrmudcrabnest == 2 within 5
+go outdoors by -51947 51212 1473
+T drulene falen
+A hostile mudcrabs
+choose 1
+J HR_MudcrabNest 40
+V Ald-ruhn, Redoran Council Entrance | neminda
+A hostile mudcrabs
+J HR_MudcrabNest 100
+# the requirements of a Retainer are met by then
+A advancement
+expect rank Redoran == 1
+A Cure Disease potion
+J HR_Courier 10
+V Ald Velothi, Outpost | theldyn virith
+A Cure Disease potion
+choose 1
+J HR_Courier 40
+V Ald-ruhn, Redoran Council Entrance | neminda
+A Cure Disease potion
+J HR_Courier 100
+A Mathis Dalobar
+J HR_FindDalobar 10
+go Rothan Ancestral Tomb
+F mathis dalobar 120
+T mathis dalobar
+A travel together
+choose 1
+J HR_FindDalobar 50
+go Maar Gan, Shrine
+wait journal HR_FindDalobar == 70 within 20
+V Ald-ruhn, Redoran Council Entrance | neminda
+A Mathis Dalobar
+J HR_FindDalobar 100
+A Founder's Helm
+J HR_FoundersHelm 10
+V Balmora, Eight Plates | alvis teri | like
+A Founder's Helm
+J HR_FoundersHelm 50
+expect item bonemold_founders_helm == 1
+V Ald-ruhn, Redoran Council Entrance | neminda
+A Founder's Helm
+choose 1
+J HR_FoundersHelm 100
+A trouble with bandits
+J HR_GuardGuarHerds 10
+go outdoors by -51947 51212 1473
+T drulene falen
+A trouble with bandits
+J HR_GuardGuarHerds 20
+go Telvayn Ancestral Tomb
+K bandit_scarred_de_hrggh
+K bandit_scruffy_de_hrggh
+go outdoors by -51947 51212 1473
+T drulene falen
+A trouble with bandits
+choose 1
+J HR_GuardGuarHerds 50
+V Ald-ruhn, Redoran Council Entrance | neminda
+A trouble with bandits
+J HR_GuardGuarHerds 100
+B
+R PCRaiseRank "Redoran"
+R PCRaiseRank "Redoran"
+T neminda
+A Athyn Sarethi
+J HR_GuardSarethi 10
+go Ald-ruhn, Sarethi Manor
+R Player->SetHealth 9000
+F athyn sarethi 150
+T athyn sarethi
+B
+wait here arsyn salas == 1 within 5
+wait here gragus lleran == 1 within 5
+K arsyn salas
+K gragus lleran
+T athyn sarethi
+J HR_GuardSarethi 50
+V Ald-ruhn, Redoran Council Entrance | neminda
+A Athyn Sarethi
+J HR_GuardSarethi 100
+
+# 2. Athyn Sarethi: his son out of Venim Manor and cleared, a duel, smugglers, the Mad Lord and his daughter.
+case: redoran-2-sarethi
+cell: Ald-ruhn, Sarethi Manor
+DRESS
+GUILD Redoran|3
+R Journal HR_GuardSarethi 100
+T athyn sarethi
+D athyn sarethi
+A Varvur Sarethi
+J HR_RescueSarethi 10
+go Ald-ruhn, Venim Manor Right Wing
+R Player->SetHealth 9000
+F varvur sarethi 120
+T varvur sarethi
+A travel together
+choose 1
+J HR_RescueSarethi 50
+go Ald-ruhn, Sarethi Manor
+F athyn sarethi 150
+wait journal HR_RescueSarethi == 70 within 30
+let rank = rank Redoran
+T athyn sarethi
+A Varvur Sarethi
+J HR_RescueSarethi 100
+expect rank Redoran == $rank + 1
+A Bralen Carvaren
+J HR_ClearSarethi 10
+go Ald-ruhn, Sarethi Guard Quarters
+do Ash.Use misc_6th_ash_hrcs
+wait item misc_6th_ash_hrcs == 1 within 5
+# he moves here when his father's hall is entered again
+go Ald-ruhn, Sarethi Manor
+pause 1
+go Ald-ruhn, Sarethi Guard Quarters
+T varvur sarethi
+A Bralen Carvaren
+J HR_ClearSarethi 20
+A ash statue
+J HR_ClearSarethi 30
+V Ald-ruhn, Temple | lloros sarano | like
+A Bralen Carvaren
+choose 1
+J HR_ClearSarethi 90
+V Ald-ruhn, Sarethi Guard Quarters | varvur sarethi
+J HR_ClearSarethi 95
+V Ald-ruhn, Sarethi Manor | athyn sarethi
+A Bralen Carvaren
+J HR_ClearSarethi 100
+A slander
+J HR_HonorChallenge 10
+go Balmora, Nerano Manor
+R Player->SetHealth 9000
+T ondres nerano
+A slander
+choose 1
+J HR_HonorChallenge 50
+B
+wait fighting ondres nerano == 1 within 10
+R @ondres nerano: SetHealth 40
+wait journal HR_HonorChallenge >= 70 within 10
+wait speaker == ondres nerano within 5
+J HR_HonorChallenge 80
+B
+V Ald-ruhn, Sarethi Manor | athyn sarethi
+A slander
+J HR_HonorChallenge 100
+A Shurinbaal
+J HR_Shurinbaal 10
+go Shurinbaal
+K daroder helni
+K enjine
+V Ald-ruhn, Sarethi Manor | athyn sarethi
+A Shurinbaal
+J HR_Shurinbaal 100
+A Arethan Mandas
+choose 1
+J HR_MadMilk 10
+V Ebonheart, Grand Council Chambers | llerar mandas | like
+A Delyna Mandas
+J HR_RansomMandas 20
+go Milk
+R Player->SetHealth 9000
+T arethan mandas
+J HR_RansomMandas 30
+go Tower of Tel Fyr, Onyx Hall
+F delyna mandas 120
+T delyna mandas
+A travel together
+choose 1
+J HR_RansomMandas 50
+go outdoors by 125150 13400 700
+wait journal HR_RansomMandas == 70 within 20
+wait speaker == delyna mandas within 5
+A my locket
+J HR_RansomMandas 90
+expect item expensive_amulet_delyna == 1
+B
+V Milk | arethan mandas
+A Delyna Mandas
+choose 1
+J HR_MadMilk 70
+V Ald-ruhn, Sarethi Manor | athyn sarethi
+A Arethan Mandas
+J HR_MadMilk 110
+V Ebonheart, Grand Council Chambers | llerar mandas
+A Delyna Mandas
+J HR_RansomMandas 100
+
+# 3. Lloros Sarano at the Temple: lost pilgrims, the shields of Andasreth, and where the statues come from.
+case: redoran-3-lloros
+cell: Ald-ruhn, Temple
+DRESS
+GUILD Redoran|3
+R Journal HR_ClearSarethi 100
+T lloros sarano
+D lloros sarano
+A Fedris Tharen
+J HR_FindTharen 10
+go outdoors by -85239 79305 1004
+wait here fedris tharen == 1 within 5
+T fedris tharen
+J HR_FindTharen 50
+B
+# healed with a potion's own spell
+R @fedris tharen: Cast "cure common disease" "fedris tharen"
+wait journal HR_FindTharen == 70 within 10
+V Ald-ruhn, Temple | lloros sarano
+A Fedris Tharen
+J HR_FindTharen 110
+A Beden Giladren
+J HR_FindGiladren 10
+V Maar Gan, Shrine | tralas rendas
+A Beden Giladren
+J HR_FindGiladren 30
+B
+I Gold_001 100
+V Mila-Nipal, Manat's Yurt | manat shimmabadas
+A Beden Giladren
+choose 3
+choose 4
+J HR_FindGiladren 55
+T beden giladren
+A Beden Giladren
+J HR_FindGiladren 60
+T manat shimmabadas
+A Beden Giladren
+choose 5
+J HR_FindGiladren 70
+T beden giladren
+J HR_FindGiladren 90
+V Ald-ruhn, Temple | lloros sarano
+A Beden Giladren
+J HR_FindGiladren 100
+A Andasreth
+J HR_LostBanner 10
+B
+I bonemold_tshield_hrlb 4
+T lloros sarano
+A Andasreth
+choose 1
+J HR_LostBanner 100
+expect item bonemold_tshield_hrlb == 1
+A ash statue
+J HR_SixthHouseBase 10
+go Ald-ruhn, The Rat In The Pot
+R Player->SetHealth 9000
+T galtis guvron
+A ash statue
+J HR_SixthHouseBase 50
+B
+wait fighting galtis guvron == 1 within 5
+K galtis guvron
+do Ash.Open galtis guvron
+do Ash.Take bk_galtisguvronsnote
+do Ash.Inventory
+expect item bk_galtisguvronsnote == 1
+V Ald-ruhn, Temple | lloros sarano
+A ash statue
+J HR_SixthHouseBase 60
+go Ald-ruhn, Hanarai Assutlanipal's House
+R Player->SetHealth 9000
+T hanarai assutlanipal
+A ash statue
+J HR_SixthHouseBase 80
+K hanarai assutlanipal
+V Ald-ruhn, Temple | lloros sarano
+A ash statue
+J HR_SixthHouseBase 100
+
+# 4. Theldyn Virith in Ald Velothi.
+case: redoran-4-theldyn
+cell: Ald Velothi, Outpost
+DRESS
+GUILD Redoran|2
+T theldyn virith
+D theldyn virith
+A Kagouti den
+J HR_Kagouti 10
+go outdoors by -60911 68449 1861
+S kagouti_hrk
+wait deaths kagouti_hrk >= 1 within 5
+V Ald Velothi, Outpost | theldyn virith
+A Kagouti den
+J HR_Kagouti 100
+A Ashimanu Mine
+J HR_AshimanuMine 10
+go Ashimanu Egg Mine, Queen's Lair
+K shalk_diseased_hram
+V Ald Velothi, Outpost | theldyn virith
+A Ashimanu Mine
+J HR_AshimanuMine 100
+A Old Blue Fin
+J HR_OldBlueFin 20
+go outdoors by -86475 130058 0
+wait here slaughterfish_hr_sfavd == 1 within 5
+S slaughterfish_hr_sfavd
+V Ald Velothi, Outpost | theldyn virith
+A Old Blue Fin
+J HR_OldBlueFin 100
+A Shishi report
+J HR_ShishiReport 10
+go Shishi
+R Player->SetHealth 9000
+T brerama selas
+A Shishi report
+J HR_ShishiReport 30
+K faves andas
+V Ald Velothi, Outpost | theldyn virith
+A Shishi report
+choose 1
+J HR_ShishiReport 110
+A Ashalmawia
+J HR_CultElimination 10
+go Ashalmawia, Shrine, Sunken Vaults
+K gordol
+V Ald Velothi, Outpost | theldyn virith
+A Ashalmawia
+J HR_CultElimination 100
+expect item ebony spear_hrce_unique == 1
+
+# 5. Faral Retheran in Vivec.
+case: redoran-5-faral
+cell: Vivec, Redoran Treasury
+DRESS
+GUILD Redoran|5
+T faral retheran
+D faral retheran
+A slander
+J HR_HlaanoSlanders 10
+V Balmora, Eight Plates | meril hlaano | like
+A slander
+J HR_HlaanoSlanders 50
+V Vivec, Redoran Treasury | faral retheran
+A slander
+J HR_HlaanoSlanders 100
+expect item holy_shield == 1
+A Redas Tomb
+J HR_RedasTomb 10
+B
+I misc_de_goblet_01_redas
+I extravagant_robe_01_red
+I dwarven war axe_redas
+T faral retheran
+A Redas Tomb
+choose 1
+J HR_RedasTomb 100
+A duel
+J HR_CowardDisgrace 10
+B
+I p_restore_health_s 10
+V Vivec, The Flowers of Gold | rothis nethan | like
+A duel
+choose 1
+J HR_CowardDisgrace 50
+go Vivec, Arena Pit
+wait here rothis nethan == 1 within 10
+wait here brethas deras == 1 within 10
+# one falls to the other; which, is up to them
+wait journal HR_CowardDisgrace == 70 within 240
+V Vivec, Redoran Treasury | faral retheran
+A duel
+J HR_CowardDisgrace 100
+A Dagoth Tanis
+J HR_DagothTanis 10
+go Falasmaryon, Lower Level
+K dagoth tanis
+do Ash.Open irer nervion
+do Ash.Take expensive_ring_01_hrdt
+do Ash.Inventory
+expect item expensive_ring_01_hrdt == 1
+V Vivec, Redoran Treasury | faral retheran
+A Dagoth Tanis
+choose 1
+J HR_DagothTanis 100
+expect item ancestor's ring == 1
+B
+X HR_AttackUvirith | faral retheran | Vivec, Redoran Treasury | Reynel Uvirith | 10 | reynel uvirith | Tel Uvirith, Tower Lower | 100
+X HR_AttackRethan | faral retheran | Vivec, Redoran Treasury | Raynasa Rethan | 10 | raynasa rethan | Rethan Manor | 100
+
+# 6. Tuveso Beleth the smith: her son's pilgrimage and a debt among brothers.
+case: redoran-6-tuveso
+cell: Ald-ruhn, Tuveso Beleth: Smith
+DRESS
+GUILD Redoran|2
+T tuveso beleth
+D tuveso beleth
+A Koal Cave
+J HR_KoalCave 10
+B
+F deval beleth 120
+T deval beleth
+A travel together
+choose 1
+J HR_KoalCave 50
+go Koal Cave
+wait journal HR_KoalCave == 70 within 20
+V Ald-ruhn, Tuveso Beleth: Smith | tuveso beleth
+A Koal Cave
+J HR_KoalCave 100
+A armor repair debts
+J HR_BillCollect 10
+go Molag Mar, Armigers Stronghold
+R Player->SetHealth 9000
+T giras indaram
+A armor repair debts
+J HR_BillCollect 20
+T tidros indaram
+A armor repair debts
+choose 1
+J HR_BillCollect 50
+T giras indaram
+A armor repair debts
+choose 1
+J HR_BillCollect 70
+B
+wait fighting giras indaram == 1 within 5
+R @giras indaram: SetHealth 60
+wait journal HR_BillCollect == 90 within 10
+wait speaker == giras indaram within 10
+expect gold >= 2000
+B
+V Ald-ruhn, Tuveso Beleth: Smith | tuveso beleth
+A armor repair debts
+choose 1
+J HR_BillCollect 100
+expect item glass frostsword == 1
+
+# 7. The councillors' support: Ramoran's taxes and old flame, Morvayn's manor, Llethri and the ebony mines, Arobar's daughter.
+case: redoran-7-councillors
+cell: Ald-ruhn, Ramoran Private Quarters
+DRESS
+GUILD Redoran|6
+R Journal HR_Shurinbaal 100
+R Journal HR_MadMilk 100
+T hlaren ramoran
+D hlaren ramoran
+A taxes from Gnisis
+J HR_TaxCollector 10
+V Gnisis, Abelmawia Hut | hetman abelmawia
+A taxes from Gnisis
+J HR_TaxCollector 50
+V Ald-ruhn, Ramoran Private Quarters | hlaren ramoran
+A taxes from Gnisis
+choose 1
+J HR_TaxCollector 100
+A Nalvilie Saren
+J HR_OldFlame 10
+V Vivec, Saren Manor | toris saren | like
+A Nalvilie Saren
+choose 1
+J HR_OldFlame 40
+V Vivec, St. Olms Canal South-One | nalvilie saren
+J HR_OldFlame 50
+V Ald-ruhn, Ramoran Private Quarters | hlaren ramoran
+A Nalvilie Saren
+# 101, not 100: the original's own data takes her for dead whatever happened
+J HR_OldFlame 101
+A Nalvyna Sarinith
+choose 3
+choose 1
+J HR_OldFlame 110
+V Ald-ruhn, Morvayn Quarters | brara morvayn | like
+A Morvayn Manor
+J HR_MorvaynManor 10
+expect item key_morvaynmanor == 1
+go Morvayn Manor
+R Player->SetHealth 9000
+do Ash.Use misc_6th_ash_hrmm
+wait item misc_6th_ash_hrmm == 1 within 5
+V Ald-ruhn, Temple | lloros sarano
+A ash statue
+choose 1
+J HR_MorvaynManor 50
+V Ald-ruhn, Morvayn Quarters | brara morvayn
+A Morvayn Manor
+J HR_MorvaynManor 100
+V Ald-ruhn, Llethri Private Quarters | garisa llethri | like
+A Caldera ebony mines
+J HR_CalderaCorrupt 10
+V Caldera, Governor's Hall | cunius pelelius | like
+A evidence of corruption
+J HR_CalderaCorrupt 30
+expect item key_odral_helvi == 1
+B
+# the first try turns the key, the second opens
+do Ash.Open com_chest_02_helvi
+pause 1
+do Ash.Open com_chest_02_helvi
+do Ash.Take bk_calderarecordbook2
+do Ash.Inventory
+expect item bk_calderarecordbook2 == 1
+V Ald-ruhn, Llethri Private Quarters | garisa llethri
+A Caldera ebony mines
+choose 1
+J HR_CalderaCorrupt 100
+J HR_CalderaDisrupt 10
+B
+I key_calderaslaves_01
+V Caldera, Slave Shack Two | dahleena | like
+A go free
+choose 1
+J HR_CalderaDisrupt 50
+V Ald-ruhn, Llethri Private Quarters | garisa llethri
+A Caldera ebony mines
+J HR_CalderaDisrupt 100
+V Ald-ruhn, Arobar Manor Bedrooms | miner arobar
+J HR_ArobarKidnap 10
+go Sadrith Mora, Tel Naga Great Hall
+R Player->SetHealth 9000
+wait here nartise arobar == 1 within 5
+F nartise arobar 120
+T nartise arobar
+A travel together
+choose 1
+J HR_ArobarKidnap 50
+go outdoors by 142145 37470 305
+wait journal HR_ArobarKidnap == 70 within 40
+V Ald-ruhn, Arobar Manor Bedrooms | miner arobar
+J HR_ArobarKidnap 100
+expect item redoran_master_helm == 1
+
+# 8. Bolvyn Venim in the Arena, for the head of the House.
+case: redoran-8-archmaster
+cell: Ald-ruhn, Venim Manor Private Quarters
+DRESS
+GUILD Redoran|8
+R Journal HR_Stronghold 200
+R Journal HR_ArobarKidnap 100
+R Journal HR_CalderaDisrupt 100
+T bolvyn venim
+J HR_Archmaster 50
+go Vivec, Arena Pit
+R Player->SetHealth 9000
+wait here bolvyn venim == 1 within 10
+wait fighting bolvyn venim == 1 within 20
+R @bolvyn venim: SetHealth 0
+wait journal HR_Archmaster == 70 within 10
+expect rank Redoran == 9
+
+# 9. The stronghold in the Bal Isra: papers, guards, wives.
+case: redoran-9-stronghold
+cell: Ald-ruhn, Galsa Gindu's House
+DRESS
+GUILD Redoran|7
+T galsa gindu
+D galsa gindu
+A stronghold
+J HR_Stronghold 10
+V Ebonheart, Grand Council Chambers | vedam dren
+A construction contract
+choose 1
+B
+I Gold_001 5000
+V Ald-ruhn, Galsa Gindu's House | galsa gindu
+A stronghold
+choose 1
+J HR_Stronghold 50
+expect gold == 0
+REST 5
+wait journal HR_Stronghold == 55 within 10
+T galsa gindu
+A stronghold
+J HR_Stronghold 60
+go outdoors by -34865 78685 1864
+T bugdul gro-kharbush
+J HR_Stronghold 70
+V Ald-ruhn, Galsa Gindu's House | galsa gindu
+A stronghold
+J HR_Stronghold 90
+REST 5
+wait journal HR_Stronghold == 100 within 10
+T galsa gindu
+A hire guards
+J HR_Stronghold 110
+V Ald-ruhn, Guild of Fighters | persius mercius
+A hire guards
+J HR_Stronghold 130
+go Vivec, Hlaalu Prison Cells
+R Player->SetHealth 9000
+I key_vivec_hlaalu_cell
+wait here frelene acques == 1 within 5
+T frelene acques
+A escape
+choose 2
+J HR_Stronghold 145
+V Ald-ruhn, Guild of Fighters | persius mercius
+A hire guards
+J HR_Stronghold 150
+V Ald-ruhn, Galsa Gindu's House | galsa gindu
+A hire guards
+J HR_Stronghold 170
+REST 5
+wait journal HR_Stronghold == 200 within 10
+T galsa gindu
+A stronghold
+J HR_Stronghold 210
+go outdoors by -35760 79060 1783
+T viras guls
+A attract more settlers
+J HR_Stronghold 220
+go outdoors by -12325 54997 2371
+T aryni orethi
+D aryni orethi
+A need wives
+J HR_Stronghold 231
+V Ald-ruhn, Ald Skar Inn | fathusa girethi | like
+A need wives
+choose 1
+J HR_Stronghold 232
+go outdoors by -35760 79060 1783
+T viras guls
+A need wives
+J HR_Stronghold 250
+V Ald-ruhn, Galsa Gindu's House | galsa gindu
+A attract more settlers
+J HR_Stronghold 270
+REST 5
+wait journal HR_Stronghold == 300 within 10

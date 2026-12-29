@@ -134,6 +134,8 @@ private:
 
 	ash::items::Inventory Player;
 	void FollowUse(const FString& From, const FString& To);
+	FString CannotWear(const ash::esm::BaseObject& B) const;  // why not, or nothing
+	void MakeRoom(const ash::esm::BaseObject& B);
 	TMap<FString, ash::items::Inventory> Holders;  // reference key -> contents (built on first use)
 	TSharedPtr<SAshBagWindow> Window;
 	// The figure in the window, and its picture (kept: Slate may still show it for a frame after the window goes).

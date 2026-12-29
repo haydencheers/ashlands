@@ -187,6 +187,7 @@ private:
 	uint8 AttackFromMovement() const;
 	void LandPlayerSwing();
 	void UpdateShots(float DeltaTime);
+	void LeaveShot(const FString& Item, const FVector& At, float Yaw);
 	// The arrows or bolts the player would shoot (worn, else the best carried); empty when there are none.
 	FString PlayerAmmo(const ash::esm::BaseObject& Launcher) const;
 	// What is left of a blow after a block, if From is in front of To and To blocks.

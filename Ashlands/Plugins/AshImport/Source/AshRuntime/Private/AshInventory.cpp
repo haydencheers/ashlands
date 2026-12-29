@@ -521,6 +521,8 @@ void UAshInventorySubsystem::Refresh()
 				}
 			}
 			R.Count += S.count;
+			if (!S.state.soul.empty())  // whose soul it holds
+				if (const FString Whose = DisplayName(InvFromUtf8(S.state.soul)); !R.Name.Contains(Whose)) R.Name += FString::Printf(TEXT(" (%s)"), *Whose);
 		}
 		TArray<FAshBagRow> Out;
 		ById.GenerateValueArray(Out);
@@ -932,7 +934,9 @@ bool UAshInventorySubsystem::UseItem(const FString& Asked)
 	}
 	if (B->light && (B->light->flags & kLightCanCarry))
 	{
-		Lit = Lit.Equals(Id, ESearchCase::IgnoreCase) ? FString() : Id.ToLower();
+		const bool bOut = Lit.Equals(Id, ESearchCase::IgnoreCase);
+		if (!bOut) MakeRoom(*B);
+		Lit = bOut ? FString() : Id.ToLower();
 		if (Lit.IsEmpty()) AshTone::Play(GetGameInstance(), TEXT("Torch Out")); else AshTone::Item(GetGameInstance(), Id, true);
 		return true;
 	}
@@ -1034,6 +1038,42 @@ bool UAshInventorySubsystem::IsKindEquipped(const FString& Id) const
 	return false;
 }
 
+// Khajiit and Argonians have no feet for boots and shoes, and no head for a closed helmet.
+FString UAshInventorySubsystem::CannotWear(const ash::esm::BaseObject& B) const
+{
+	UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
+	const ash::esm::WorldDatabase* D = Db();
+	if (!Ch || !D || !B.wearable) return FString();
+	const auto Race = D->races().find(ash::esm::toLowerAscii(Ch->Pc().race));
+	if (Race == D->races().end() || !(Race->second.flags & 0x2)) return FString();
+	const bool bFeet = B.wearable->armor ? B.wearable->type == 5 : B.wearable->type == 1;
+	const bool bHead = B.wearable->armor && B.wearable->type == 0 &&
+		std::any_of(B.wearable->parts.begin(), B.wearable->parts.end(), [](const ash::esm::WearablePart& P) { return P.slot == 0; });  // it takes the place of the head
+	return bFeet ? FString(TEXT("Your feet do not fit into that.")) : bHead ? FString(TEXT("A closed helmet does not fit your head.")) : FString();
+}
+
+// Both hands, or one: what cannot be held or worn beside the new thing comes off.
+void UAshInventorySubsystem::MakeRoom(const ash::esm::BaseObject& B)
+{
+	const auto Off = [this](const TCHAR* Slot) { if (const FString* Item = Equipped.Find(Slot)) { UE_LOG(LogAshInventory, Display, TEXT("%s makes room"), **Item); Equipped.Remove(Slot); } };
+	const auto BothHands = [](const ash::esm::BaseObject* W) { return W && W->weapon && (ash::combat::isTwoHanded(W) || W->weapon->type == 9 || W->weapon->type == 10); };
+	const bool bShield = B.wearable && B.wearable->armor && B.wearable->type == 8, bTorch = bool(B.light);
+	if (BothHands(&B)) { Off(TEXT("armor8")); Lit.Reset(); }
+	if (bShield || bTorch)
+		if (const FString* InHand = Equipped.Find(TEXT("weapon")); InHand && BothHands(ItemRecord(*InHand))) Off(TEXT("weapon"));
+	if (bShield) Lit.Reset();
+	if (bTorch) Off(TEXT("armor8"));
+	if (!B.wearable) return;
+	static const TCHAR* const Hands[2][3] = {{TEXT("armor6"), TEXT("armor9"), TEXT("cloth6")}, {TEXT("armor7"), TEXT("armor10"), TEXT("cloth5")}};
+	static const TCHAR* const Feet[2] = {TEXT("armor5"), TEXT("cloth1")};
+	const FString Slot = EquipSlot(B);
+	for (const auto& Hand : Hands)
+		if (Slot == Hand[0] || Slot == Hand[1] || Slot == Hand[2])
+			for (const TCHAR* Other : Hand) if (Slot != Other) Off(Other);
+	if (Slot == Feet[0]) Off(Feet[1]);
+	if (Slot == Feet[1]) Off(Feet[0]);
+}
+
 bool UAshInventorySubsystem::Equip(const FString& Asked)
 {
 	const FString Lower = Held(Asked);
@@ -1046,7 +1086,13 @@ bool UAshInventorySubsystem::Equip(const FString& Asked)
 		if (UAshMessageSubsystem* Say = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) Say->Show(FString::Printf(TEXT("Your %s is broken. It has to be repaired first."), *DisplayName(Lower)));
 		return false;
 	}
+	if (const FString Why = CannotWear(*B); !Why.IsEmpty())
+	{
+		if (UAshMessageSubsystem* Say = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) Say->Show(Why);
+		return false;
+	}
 	if (NotifyEquip(Lower)) return false;  // the item's script refuses (PCSkipEquip)
+	MakeRoom(*B);
 	// Two rings (clothing type 8), one a hand: a third takes the place of the first.
 	FString Into = Slot;
 	if (Slot == TEXT("cloth8") && Equipped.Contains(Slot) && Equipped[Slot] != Lower)

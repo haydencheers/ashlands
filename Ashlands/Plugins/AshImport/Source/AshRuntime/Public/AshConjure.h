@@ -16,4 +16,7 @@ namespace AshConjure
 	ASHRUNTIME_API bool Is(int32 Effect);
 	// The creature a summoning effect brings (lower-case id), empty for any other effect.
 	std::string Creature(const ash::esm::WorldDatabase& Db, int32 Effect);
+	// Bound weapons and armour of somebody other than the player: there while the spell is on them, gone with it. True if what they hold has changed.
+	bool Bind(UGameInstance* GI, const class UAshReferenceComponent& Who, const std::vector<ash::magic::Active>& OnThem);
+	bool IsBound(int32 Effect);
 }

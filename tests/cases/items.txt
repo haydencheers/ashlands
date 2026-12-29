@@ -190,3 +190,39 @@ expect condition iron longsword == 0
 expect worn iron longsword == 0
 do Ash.UseItem iron longsword
 expect worn iron longsword == 0
+
+# Both hands or one (B-029).
+case: two-hands-leave-no-shield
+tags: quick
+cell: Vivec, Arena Pit
+run Player->AddItem "iron_shield" 1
+run Player->AddItem "iron longsword" 1
+run Player->AddItem "iron claymore" 1
+run Player->AddItem "torch" 1
+do Ash.UseItem iron longsword
+do Ash.UseItem iron_shield
+expect worn iron_shield == 1
+expect worn iron longsword == 1
+do Ash.UseItem iron claymore
+expect worn iron_shield == 0
+expect worn iron claymore == 1
+do Ash.UseItem iron_shield
+expect worn iron claymore == 0
+expect worn iron_shield == 1
+do Ash.UseItem torch
+expect worn iron_shield == 0
+
+# An arrow that hits nobody lies where it fell and can be taken up (B-068).
+case: a-missed-arrow-stays
+cell: Vivec, Arena Pit
+run Player->AddItem "long bow" 1
+run Player->AddItem "iron arrow" 3
+do Ash.UseItem long bow
+do Ash.UseItem iron arrow
+press F
+wait weapon-ready == 1 within 3
+do Ash.Look -25
+do Ash.Attack 0.8
+wait item iron arrow == 2 within 4
+wait here iron arrow == 1 within 5
+

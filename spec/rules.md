@@ -117,15 +117,24 @@ Unless marked otherwise the rules are ours (I).
 - **Range**: self applies at once; touch hits what is in reach ahead; target flies as a bolt and covers its area (feet)
   where it lands, never the caster.
 - **Effects**: magnitude is rolled once per cast; recasting the same source replaces it. Harmful effects are reduced
-  by resistance and raised by weakness (element and magicka).
+  by resistance and raised by weakness: fire, frost, shock and poison by their own, everything else by that to magicka.
+- **The mind**: calm, frenzy, demoralize, rally, command and turn undead hold while the spell does, only on the kind they name (person, creature, undead) and only on somebody whose level is no higher than the magnitude.
+  A blow ends calm. The frenzied go for whoever is nearest. The commanded follow the player.
+- **Hiding**: invisibility ends when the player strikes, casts, talks or takes something (a worn one does not). Chameleon shortens the distance one is noticed from by its magnitude in percent.
+- **Pools**: a change of Intelligence changes magicka by the character's own multiple, Strength, Willpower, Agility and Endurance change fatigue; health does not follow. No attribute or skill falls below 0.
+- **Elemental shields** also hurt whoever strikes from near by: magnitude x `fElementalShieldMult` (0.1), less their resistance.
+- **Corprus**: what it takes and gives grows by its own size each whole day.
+- **Others' magic**: they heal below 45 % health; else, four times in ten, prepare (summon, one creature at a time; bound arms; shields, resistances, fortifying, hiding), else harm. The same with scrolls and enchanted
+  things, three times in ten even if they have a spell. Potions: what they need, and in a fight whatever makes them better, one in six seconds.
+- **Making**: magnitudes 1 to 100, 1 to 1,440 seconds, up to 50 feet; no failing.
 - **Abilities, diseases, curses and constant enchantments** last as long as they are known or worn.
 - **Scrolls** are used up. **"When used" items** spend charge (less with Enchant skill) and get one point back an hour.
   **"On strike" weapons** spend charge on each hit that lands.
 - **Ingredients**: eating gives the first effect, magnitude 1 + alchemy/20 for 10 + alchemy/5 seconds.
 - **Sanctuary**: there is no to-hit roll, so it lowers damage taken by half its magnitude in percent.
 - **Levitate, Water Walking, Slow Fall, Jump, Swift Swim** change the player's movement; **Paralyze** stops it.
-- **Mark, Recall, Interventions** move the player; an intervention goes to the nearest marker on the map (from
-  indoors, to the first one found).
+- **Mark, Recall, Interventions** move the player; an intervention goes to the marker nearest to where one stands, or
+  indoors to where the nearest way out comes out, however many rooms away.
 
 ## 9. Fighting behaviour (ours)
 

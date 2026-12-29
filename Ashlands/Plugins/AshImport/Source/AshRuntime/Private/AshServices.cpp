@@ -61,10 +61,14 @@ FString ItemName(const ash::esm::WorldDatabase& D, const std::string& Id)
 	return B && !B->name.empty() ? SvF(B->name) : SvF(Id);
 }
 // What one unit is worth: the record's value, less for wear.
-int32 ItemValue(UGameInstance* GI, const ash::esm::BaseObject& B, const std::string& Id)
+int32 ItemValue(UGameInstance* GI, const ash::esm::BaseObject& B, const std::string& Id, const std::string& Soul = {})
 {
 	if (!B.item) return 0;
-	return FMath::RoundToInt(float(B.item->value) * AshWear::Condition(GI, SvF(Id)));
+	// A filled gem is worth as many times more as the soul is strong.
+	const UAshScriptSubsystem* Sc = Soul.empty() ? nullptr : GI->GetSubsystem<UAshScriptSubsystem>();
+	const ash::esm::BaseObject* Whose = Sc && Sc->World() ? Sc->World()->findBase(Soul) : nullptr;
+	const int32 Strong = Whose && Whose->actor && Whose->actor->creature ? FMath::Max(1, int32(Whose->actor->creature->soul)) : 1;
+	return FMath::RoundToInt(float(B.item->value) * Strong * AshWear::Condition(GI, SvF(Id)));
 }
 }  // namespace
 
@@ -308,9 +312,9 @@ bool UAshServicesSubsystem::Theirs(const ash::items::StackState& State) const
 	return !State.owner.empty() && With.IsValid() && SvF(State.owner).Equals(With->BaseId.ToString(), ESearchCase::IgnoreCase);
 }
 
-int32 UAshServicesSubsystem::SellPrice(const ash::esm::BaseObject& Item, const std::string& Id)
+int32 UAshServicesSubsystem::SellPrice(const ash::esm::BaseObject& Item, const std::string& Id, const std::string& Soul)
 {
-	return Price(ItemValue(GetGameInstance(), Item, Id), false) * (100 + Haggle) / 100;
+	return Price(ItemValue(GetGameInstance(), Item, Id, Soul), false) * (100 + Haggle) / 100;
 }
 
 void UAshServicesSubsystem::Buy(TWeakObjectPtr<UAshReferenceComponent> From, const std::string& Id, const ash::items::StackState& State, bool bRestocks, int32 Cost, int32 N)
@@ -344,7 +348,7 @@ void UAshServicesSubsystem::Sell(const std::string& Id, const ash::items::StackS
 		if (UAshCombatSubsystem* Cb = UAshCombatSubsystem::Get(GetGameInstance()->GetWorld())) Cb->CommitCrime(uint8(ash::combat::Crime::Theft), Owner, Worth);
 		return;
 	}
-	const int32 Get = int32(FMath::Min(int64(SellPrice(*Item, Id)) * N, int64(MerchantGold())));
+	const int32 Get = int32(FMath::Min(int64(SellPrice(*Item, Id, State.soul)) * N, int64(MerchantGold())));
 	if (!Accepts()) { Message = TEXT("\"I will not pay that much.\""); Refresh(); return; }
 	if (I->PlayerInventory().removeExact(Id, N, State) < N) return;
 	I->InventoryOf(With.Get()).add(Id, N, State);
@@ -369,7 +373,7 @@ TArray<UAshServicesSubsystem::FLot> UAshServicesSubsystem::Saleable(bool bQuestT
 		const ash::esm::BaseObject* Item = Sc->World()->findItem(S.id);
 		if (!Item || S.id == ash::items::kGoldId || !ash::social::dealsIn(B->actor->ai.services, *Item)) continue;
 		if (Inv->InUse(SvF(S.id)) || Theirs(S.state) || (Item->misc && (Item->misc->flags & ash::esm::kMiscKey))) continue;
-		const int32 Each = SellPrice(*Item, S.id);
+		const int32 Each = SellPrice(*Item, S.id, S.state.soul);
 		if (Each < 1) continue;
 		if (QuestIds && QuestIds->count(S.id))
 		{
@@ -480,7 +484,7 @@ void UAshServicesSubsystem::ShowBarter()
 				if (!Worn.Contains(Place)) { Worn.Add(Place); --Held; }
 			}
 			if (Held <= 0) continue;
-			const int32 Cost = FMath::Max(1, Price(ItemValue(GetGameInstance(), *Item, S.id), true) * (100 - Haggle) / 100);
+			const int32 Cost = FMath::Max(1, Price(ItemValue(GetGameInstance(), *Item, S.id, S.state.soul), true) * (100 - Haggle) / 100);
 			Rows.Add({FString::Printf(TEXT("%s x%d  -  %d gold"), *ItemName(D, S.id), Held, Cost), 0, PlayerGold() >= Cost,
 				[this, Id = S.id, State = S.state, bRestocks = S.restocks, From = TWeakObjectPtr<UAshReferenceComponent>(Store), Cost, Held]()
 				{
@@ -501,7 +505,7 @@ void UAshServicesSubsystem::ShowBarter()
 		// The one in use is kept back from sale, and says so.
 		const bool bUsed = Inv->InUse(SvF(S.id)), bTheirs = Theirs(S.state);
 		const int32 Most = bUsed ? FMath::Min(S.count, Inv->PlayerInventory().count(S.id) - 1) : S.count;
-		const int32 Each = SellPrice(*Item, S.id);
+		const int32 Each = SellPrice(*Item, S.id, S.state.soul);
 		Rows.Add({FString::Printf(TEXT("%s x%d  -  %d gold%s"), *ItemName(D, S.id), S.count, FMath::Min(Each, TheirGold), bTheirs ? TEXT("  (stolen from them)") : TEXT("")), 1,
 			Most > 0 && (TheirGold > 0 || bTheirs),
 			[this, Id = S.id, State = S.state, Most, Each, bTheirs]()

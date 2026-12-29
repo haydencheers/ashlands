@@ -159,13 +159,12 @@ wait here centurion_sphere_summon == 1 within 3
 case: absorbed-strength-is-ours
 tags: quick
 cell: Vivec, Arena Pit
-let str = attribute strength
 let tire = max-fatigue
 run PlaceAtPC "scamp" 1 300 0
 wait here scamp == 1 within 3
 run Player->SetHealth 9000
 run Player->Cast "absorb strength" "scamp"
-wait attribute strength >= $str + 5 within 2
+wait effect 79 >= 5 within 2
 expect max-fatigue >= $tire + 5
 
 # A shield of fire burns whoever strikes at it (B-081).
@@ -178,3 +177,90 @@ run @rat: SetHealth 500
 run @rat: StartCombat Player
 run Player->Cast "strong fire shield" Player
 wait health rat < 500 within 25
+
+# Enemies use all they have (B-036): they summon, and what they called goes when they die (B-037).
+case: a-conjurer-summons
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "fargoth" 1 500 0
+wait here fargoth == 1 within 3
+run @fargoth: SetHealth 5000
+run @fargoth: SetFlee 0
+run @fargoth: SetMagicka 500
+run @fargoth: AddSpell "summon scamp"
+run @fargoth: StartCombat Player
+wait here scamp_summon == 1 within 40
+do Ash.Slay fargoth
+wait here scamp_summon == 0 within 3
+
+# A bound weapon is taken up while it lasts, and does not stay with the body.
+case: a-bound-weapon-is-used
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "fargoth" 1 500 0
+wait here fargoth == 1 within 3
+run @fargoth: SetHealth 5000
+run @fargoth: SetFlee 0
+run @fargoth: SetMagicka 500
+run @fargoth: AddSpell "bound longsword"
+run @fargoth: StartCombat Player
+wait item bound_longsword of fargoth == 1 within 40
+do Ash.Slay fargoth
+wait item bound_longsword of fargoth == 0 within 3
+
+# A scroll is read, and used up.
+case: an-enemy-reads-a-scroll
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "fargoth" 1 500 0
+wait here fargoth == 1 within 3
+run @fargoth: SetHealth 5000
+run @fargoth: SetFlee 0
+run @fargoth: AddItem "sc_elementalburstfire" 1
+run @fargoth: StartCombat Player
+wait item sc_elementalburstfire of fargoth == 0 within 40
+
+# Corprus grows with the days (B-079), and what it took comes back with the cure.
+case: corprus-grows
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+run Player->SetHealth 9000
+let str = effect 79
+run Player->AddSpell "corprus"
+wait effect 79 >= 2 within 3
+let first = effect 79
+do Ash.Later 50
+wait effect 79 >= $first + 4 within 3
+do Ash.Save corprus
+let now = effect 79
+do Ash.Load corprus
+travelled
+wait effect 79 == $now within 3
+run Player->RemoveSpell "corprus"
+wait effect 79 == $str within 3
+
+# Making with free numbers (B-032): one's own scroll, from blank paper, with a least and a greatest strength and a name.
+case: a-scroll-of-ones-own
+tags: quick
+cell: Vivec, Arena Pit
+run Player->AddSpell "fireball"
+run Player->AddSoulGem "golden saint" "misc_soulgem_grand"
+run Player->AddItem "sc_paper plain" 1
+do Ash.Service enchant
+wait service == 1 within 3
+pick Fire Damage
+pick "    at most
+wait count == 10 within 2
+do Ash.Count 4
+pick Fire Damage: at least
+do Ash.Count 1
+pick "    for
+do Ash.Count 1
+pick Give it a name
+wait writing == 1 within 2
+do Ash.Write My First Scroll
+do Ash.Pad Enter
+wait writing == 0 within 2
+pick Enchant it
+wait item sc_paper plain == 0 within 3
+expect carries My First Scroll == 1

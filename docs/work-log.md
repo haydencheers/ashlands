@@ -554,3 +554,25 @@ The first entries were written the same morning, some hours after the work, from
 - **Checked (these three):** the whole suite once at the end: 403 game cases and 10 scenarios passed; one format test failed, `world_moons`, whose expected number of nights to a phase was miscounted. It was put right and all 248 format
   tests pass. Four short picture runs at Seyda Neen, in both kinds of light, by day and night: the sky with the ball looks as it did without it. Old: `ash.Sky.Dome 0`.
 - **Not checked:** by a person; the night sky from other places, in storms, or for its cost in frames; a save made before this change with real play in it.
+
+### Magic: what holds, what ends, and what others know
+- **What:** calm, frenzy, fear, courage and command hold as long as the spell and end with it, only on the kind they name and up to the level their strength gives; a blow ends calm (B-034). Invisibility ends when the player
+  strikes, casts, talks or takes; a chameleon is noticed from as much nearer as it blends in (B-035). Enemies summon, take up bound weapons, read scrolls, use enchanted things and drink every kind of potion (B-036). Summons
+  bring the right creature, the centurion among them, which was asked for by a wrong name; an enemy's go when it dies (B-037). Magicka and fatigue follow the attributes they are made of (B-039). Intervention finds its way
+  out of deep places (B-075). Corprus grows with each day (B-079). What is absorbed is gained by whoever cast it; shields of fire, frost and lightning strike back; Disintegrate works on others; the player's own hide counts
+  (B-081, in part). Resist Magicka no longer cuts fire, frost, shock and poison as well (B-082, in part). Nothing sinks below nothing (B-086). Spells and enchantments with a least and a greatest strength, seconds, an
+  area and a name; scrolls from blank paper (B-032).
+- **Also:** only sleeping, not waiting, makes a vampire of the infected; a journal entry with a lower number than the quest has reached is written down, once, and the quest does not go back (B-008). Both as the owner
+  knows them from the original.
+- **Decided by:** the plan (C-a to C-e). Mine: strength as the highest level a spell of the mind works on; what corprus takes and gives grows by its own size each day; health does not follow Strength and Endurance under
+  magic; enchanting does not fail, as no spell and no blow does here.
+- **Sources:** the audit of 29 December, the records and settings in the data.
+- **Left:** how spells and hidden people look (C-f). Not checked: a real fight with a conjurer; balance.
+
+### What excludes what; arrows, souls, others' magic things
+- **What:** a two-handed weapon or a bow takes off shield and torch, and the other way round; one glove, gauntlet or bracer to a hand; boots or shoes; Khajiit and Argonians wear neither, nor closed helmets (B-029). One
+  person's enchanted weapon works on another, and their enchanted rings, amulets and clothes work (B-030). Arrows that miss lie where they fell, the last thirty of them (B-068). A filled gem names its soul and is worth as
+  many times more as the soul is strong (B-069).
+- **Decided by:** the plan (D-b, B-h). Mine: thirty arrows, so that saves do not fill up.
+- **Checked:** two cases and the whole suite. Not checked: a beast race at a pair of boots; prices of gems at a merchant; whether the soul's name fits the row.
+- **Tests:** two quest cases had brought on the Dark Brotherhood and Hircine's hunt by waiting; they sleep now.

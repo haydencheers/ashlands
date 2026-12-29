@@ -560,7 +560,11 @@ ask hunter's plan
 expect journal BM_WildHunt == 15
 do Ash.Goodbye
 pause 1
-do Ash.Service rest
+run PlaceAtPC active_de_bedroll 1 100 0
+wait here active_de_bedroll >= 1 within 3
+face active_de_bedroll
+press E
+wait service == 1 within 3
 do Ash.Count 8
 wait cell == Solstheim, Mortrag Glacier: Entry within 40
 wait journal BM_WildHunt == 20 within 20

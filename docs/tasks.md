@@ -158,7 +158,7 @@ Where a living person is goes into the save and survives an unload, except for t
 ### A-4 Goods as evidence; a brawl warns. Lane B, S (B-016, B-015) **Done 29 December**
 Goods taken go into the evidence chest of the nearest prison where the data names one. Fellow members: warnings first, then expelled.
 
-### A-5 Smaller. Lane A, S (B-008, B-093, B-094) **Done 29 December**, but for B-008 (waits for a look at the original) and how bodies lie after a load
+### A-5 Smaller. Lane A, S (B-008, B-093, B-094) **Done 29 December**, but for how bodies lie after a load
 Compare B-008 with the original first (the owner has it). Health kept as gained at each level; bodies lie as they fell.
 
 ---
@@ -175,7 +175,7 @@ Each card: read the line with `questcheck`, write `tests/sources/<line>.src`, ru
 | Q-4 | Vampires: catching it, three clans, the cure | M | done 29 Dec: `vampires.txt`; the bite itself is given by command |
 | Q-5 | Daedric quests (done, `daedric.txt`); people of the road (done, `roadside.txt`); small quests: `towns.txt`, `vivec.txt`, `mournhold.txt`, `solstheim.txt` | L | done 29 Dec; then also armour made to order (`smiths`), those for hire (`hirelings`), the propylons (`propylons`) and most second endings (`other-ends-*`); the work log lists the few left |
 | Q-6 | Werewolf side of Bloodmoon, with B-010, B-056 (lane G, B); Raven Rock on Carnius' side | L | done 29 Dec: `werewolf.txt`, `raven-rock-carnius.txt`; of B-056 the looks and sounds are left |
-| Q-7 | Does waiting, not only sleeping, count as sleep to scripts? It turns a player into a vampire today. To be tried in the original by the owner | S | owner |
+| Q-7 | Does waiting, not only sleeping, count as sleep to scripts? It turns a player into a vampire today. To be tried in the original by the owner | S | done 29 Dec: only sleeping counts |
 
 ---
 
@@ -189,24 +189,24 @@ Each card: read the line with `questcheck`, write `tests/sources/<line>.src`, ru
 | B-e | People make way, walk by path points, keep hours, wear their best, carry torches | B-045, B-031 | M | Nobody walks through anybody; at night torches |
 | B-f | Swimming, drowning, flying at peace | B-046 | M | |
 | B-g | Mercenaries' terms | B-085 | S | |
-| B-h | Arrows stay where they hit, soul gems show their soul (lane D) | B-068, B-069 | S | |
+| B-h | Arrows stay where they hit, soul gems show their soul (lane D) | B-068, B-069 | S | | done 29 Dec (`a-missed-arrow-stays`) |
 | B-i | Movement: strafing, jumping, swimming clips | B-100 | M | |
 
 ## C. Magic (stage 3)
 | Card | Do | Items | Size |
 |---|---|---|---|
-| C-a | Spells hold and end: calm, frenzy, invisibility, chameleon | B-034, B-035 | S |
-| C-b | Casters use all they have; summons right | B-036, B-037 | M |
-| C-c | Pools follow magic; absorb, reflect and dispel both ways; potions | B-039, B-081, B-082, B-086 | M |
-| C-d | Corprus worsens; intervention from anywhere | B-079, B-075 | S |
-| C-e | Spells and enchantments with free numbers (with lane D) | B-032 | M |
+| C-a | Spells hold and end: calm, frenzy, invisibility, chameleon | B-034, B-035 | S | done 29 Dec (`magic.txt`); how the hidden look goes with C-f |
+| C-b | Casters use all they have; summons right | B-036, B-037 | M | done 29 Dec |
+| C-c | Pools follow magic; absorb, reflect and dispel both ways; potions | B-039, B-081, B-082, B-086 | M | done 29 Dec, but for Burden and sun on others, and marks that a spell cannot be reflected |
+| C-d | Corprus worsens; intervention from anywhere | B-079, B-075 | S | done 29 Dec, but for resistance to corprus |
+| C-e | Spells and enchantments with free numbers (with lane D) | B-032 | M | done 29 Dec; enchanting never fails (ours) |
 | C-f | How spells look; glow on enchanted things | B-033 | L |
 
 ## D. Things and trade (stage 3)
 | Card | Do | Items | Size |
 |---|---|---|---|
 | D-a | **Each item its own condition, charge, soul and variables**; broken means broken. Changes the save, so before other D cards | B-027, B-028, B-007 | L | done 29 Dec (`each-sword-wears-for-itself`, `broken-is-broken`); tools still by kind |
-| D-b | What excludes what: two hands, shields, torches, beast feet; enchanted arrows | B-029, B-030 | S |
+| D-b | What excludes what: two hands, shields, torches, beast feet; enchanted arrows | B-029, B-030 | S | done 29 Dec (`two-hands-leave-no-shield`) |
 | D-c | Crafts, one offer for a mixed deal, probes and traps, evidence | B-070 to B-072, B-073 | M |
 
 ## E. World and sky (stage 4)

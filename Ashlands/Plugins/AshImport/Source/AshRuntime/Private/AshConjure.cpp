@@ -48,6 +48,30 @@ bool AshConjure::Is(int32 Effect)
 	return false;
 }
 
+bool AshConjure::IsBound(int32 Effect) { return Effect >= 120 && Effect <= 131 && Is(Effect); }
+
+bool AshConjure::Bind(UGameInstance* GI, const UAshReferenceComponent& Who, const std::vector<ash::magic::Active>& OnThem)
+{
+	UAshScriptSubsystem* Scripts = GI->GetSubsystem<UAshScriptSubsystem>();
+	UAshInventorySubsystem* Inv = GI->GetSubsystem<UAshInventorySubsystem>();
+	const ash::esm::WorldDatabase* Db = Scripts ? Scripts->World() : nullptr;
+	if (!Db || !Inv) return false;
+	bool bChanged = false;
+	for (const FConjuration& C : kBound)
+	{
+		const bool bOn = std::any_of(OnThem.begin(), OnThem.end(), [&C](const ash::magic::Active& A) { return A.effect == C.Effect; });
+		const ash::items::Inventory* Have = Inv->InventoryIfBuilt(Who.Key());
+		if (!bOn && !Have) continue;
+		const std::string Id = ash::esm::toLowerAscii(Db->gameString(C.Setting, ""));
+		if (Id.empty() || !Db->findBase(Id)) continue;
+		ash::items::Inventory& Bag = Inv->InventoryOf(&Who);
+		const int32 Count = Bag.count(Id);
+		if (bOn && !Count) { Bag.add(Id, 1); bChanged = true; }
+		else if (!bOn && Count) { Bag.remove(Id, Count); bChanged = true; }
+	}
+	return bChanged;
+}
+
 std::string AshConjure::Creature(const ash::esm::WorldDatabase& Db, int32 Effect)
 {
 	for (const FConjuration& C : kSummons)

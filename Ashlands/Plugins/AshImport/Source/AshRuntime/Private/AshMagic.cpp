@@ -198,9 +198,28 @@ void UAshMagicSubsystem::UpdateActorInnate(UAshReferenceComponent* Ref)
 		for (const FString& Id : Cb->ActorArmor(C))
 			if (const ash::esm::EnchantmentData* En = EnchantmentOf(Id); En && En->type == kEnchantConstant)
 				Keep("innate:" + MgS(Id.ToLower()), En->effects);
+	// Rings, amulets and clothes that work by being worn.
+	if (UAshInventorySubsystem* Bag = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>())
+		if (const ash::items::Inventory* Has = Bag->InventoryIfBuilt(Ref->Key()); Has && D)
+			for (const ash::items::ItemStack& Stack : Has->stacks())
+				if (const ash::esm::BaseObject* B = D->findItem(Stack.id); B && B->wearable && !B->wearable->armor)
+					if (const ash::esm::EnchantmentData* En = EnchantmentOf(MgF(Stack.id)); En && En->type == kEnchantConstant) Keep("innate:" + Stack.id, En->effects);
 	auto& List = State->Effects.list;
 	List.erase(std::remove_if(List.begin(), List.end(), [&Have](const ash::magic::Active& A)
 		{ return A.source.rfind("innate:", 0) == 0 && !Have.count(A.source); }), List.end());
+}
+
+// Whole days since the player caught corprus; noted among the switches a save keeps.
+int32 UAshMagicSubsystem::CorprusDays()
+{
+	UAshReferenceState* Kept = GetGameInstance()->GetSubsystem<UAshReferenceState>();
+	const UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>();
+	if (!Kept || !Clock) return 0;
+	const float Now = Clock->GetElapsedHours();
+	for (const FString& Flag : Kept->Flags)
+		if (Flag.StartsWith(TEXT("corprus|"))) return FMath::Clamp(FMath::FloorToInt((Now - FCString::Atof(*Flag.RightChop(8))) / 24.f), 0, 100);
+	Kept->Flags.Add(FString::Printf(TEXT("corprus|%.2f"), Now));
+	return 0;
 }
 
 // Abilities and diseases work for as long as they are known.
@@ -210,15 +229,33 @@ void UAshMagicSubsystem::UpdateInnate()
 	if (!D) return;
 	FState& Me = StateOf(nullptr);
 	std::set<std::string> Have;
+	bool bCorprus = false;
 	for (const FString& Id : KnownSpells())
 	{
 		const ash::esm::SpellData* Sp = D->findSpell(MgS(Id));
 		if (!Sp || Sp->type == ash::magic::kSpell || Sp->type == ash::magic::kPower) continue;
 		const std::string Source = "innate:" + MgS(Id);
 		Have.insert(Source);
+		// Corprus grows with every day it is borne: what it takes and what it gives alike.
+		if (std::any_of(Sp->effects.begin(), Sp->effects.end(), [](const ash::esm::MagicEffect& E) { return E.effect == 132; }))
+		{
+			bCorprus = true;
+			if (const int32 Days = CorprusDays(); Days != CorprusSeen || !Me.Effects.hasSource(Source))
+			{
+				CorprusSeen = Days;
+				std::vector<ash::esm::MagicEffect> Grown = Sp->effects;
+				for (ash::esm::MagicEffect& E : Grown) if (E.effect != 132) { E.magnitudeMin *= Days + 1; E.magnitudeMax *= Days + 1; }
+				Me.Effects.removeSource(Source);
+				Me.Effects.add(Source, Grown, ash::magic::kRangeSelf, [this] { return Random(); }, true, false);
+			}
+			continue;
+		}
 		if (!Me.Effects.hasSource(Source))
 			Me.Effects.add(Source, Sp->effects, ash::magic::kRangeSelf, [this] { return Random(); }, true, false);
 	}
+	if (!bCorprus)
+		if (UAshReferenceState* Kept = GetGameInstance()->GetSubsystem<UAshReferenceState>())
+			for (auto It = Kept->Flags.CreateIterator(); It; ++It) if (It->StartsWith(TEXT("corprus|"))) It.RemoveCurrent();
 	if (const UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>())
 		for (const auto& [Slot, Id] : Inv->Equipped)
 		{
@@ -440,6 +477,11 @@ void UAshMagicSubsystem::Apply(const FString& Key, FState& State, float DeltaTim
 	{
 		UAshReferenceComponent* R = State.Ref.Get();
 		Actor = R && R->GetOwner() ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+		if (Actor && Actor->IsDead() && !State.Effects.list.empty())
+		{
+			State.Effects.list.clear();  // what was conjured for them does not stay with the body
+			AshConjure::Bind(GetGameInstance(), *R, State.Effects.list);
+		}
 		if (!Actor || Actor->IsDead()) return;
 	}
 	else if (Cb->IsPlayerDead()) return;
@@ -521,6 +563,13 @@ void UAshMagicSubsystem::Apply(const FString& Key, FState& State, float DeltaTim
 		// Paralysis stops them where they stand.
 		Actor->GetOwner()->CustomTimeDilation = State.Effects.has(fx::Paralyze) ? 0.f : 1.f;
 		UpdateMind(State, *Actor);
+		if (UAshReferenceComponent* Who = State.Ref.Get())
+		{
+			uint32 Bound = 0;
+			for (const ash::magic::Active& A : State.Effects.list) if (AshConjure::IsBound(A.effect)) Bound |= 1u << (A.effect - 120);
+			if (Bound != State.Bound && AshConjure::Bind(GetGameInstance(), *Who, State.Effects.list)) Actor->Rearm();
+			State.Bound = Bound;
+		}
 	}
 }
 
@@ -1069,6 +1118,14 @@ void UAshMagicSubsystem::Strike(AActor* Victim, const FString& WeaponId)
 	Affect(Victim, En->effects, ash::magic::kRangeTarget, Source);
 }
 
+void UAshMagicSubsystem::StrikeOther(AActor* From, AActor* To, const FString& WeaponId)
+{
+	const ash::esm::EnchantmentData* En = EnchantmentOf(WeaponId);
+	if (!En || En->type != kEnchantStrike) return;
+	Affect(To, En->effects, ash::magic::kRangeTouch, WeaponId.ToLower(), From);
+	Affect(To, En->effects, ash::magic::kRangeTarget, WeaponId.ToLower(), From);
+}
+
 void UAshMagicSubsystem::StrikePlayer(AActor* From, const FString& WeaponId)
 {
 	const ash::esm::EnchantmentData* En = EnchantmentOf(WeaponId);
@@ -1086,36 +1143,95 @@ const ash::esm::SpellData* UAshMagicSubsystem::ChooseSpell(UAshCombatComponent* 
 	const ash::esm::BaseObject* B = D && R ? D->findBase(MgS(R->BaseId.ToString())) : nullptr;
 	if (!B || !B->actor || Total(fx::Silence, R) > 0.f) return nullptr;
 	const ash::combat::Stats& S = Caster->GetStats();
-	const bool bHurt = S.health < S.maxHealth * 0.45f;
-	TArray<const ash::esm::SpellData*> Harm, Heal;
-	for (const std::string& Id : B->actor->spells)
+	TArray<const ash::esm::SpellData*> Kinds[4];
+	std::vector<std::string> Theirs = B->actor->spells;
+	if (const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>())  // and what scripts gave or took
+	{
+		if (const TSet<FString>* Added = Sc->SpellsAdded.Find(R->Key())) for (const FString& Id : *Added) Theirs.push_back(MgS(Id));
+		if (const TSet<FString>* Gone = Sc->SpellsRemoved.Find(R->Key())) Theirs.erase(std::remove_if(Theirs.begin(), Theirs.end(), [Gone](const std::string& Id) { return Gone->Contains(MgF(Id).ToLower()) || Gone->Contains(MgF(Id)); }), Theirs.end());
+	}
+	for (const std::string& Id : Theirs)
 	{
 		const ash::esm::SpellData* Sp = D->findSpell(Id);
 		if (!Sp || Sp->type != ash::magic::kSpell || ash::magic::baseCost(*D, *Sp) > S.magicka) continue;
-		bool bHeals = false, bHarms = false;
-		for (const ash::esm::MagicEffect& E : Sp->effects)
-		{
-			bHeals |= E.range == ash::magic::kRangeSelf && E.effect == fx::RestoreHealth;
-			bHarms |= ash::magic::harmful(E.effect) &&
-				(E.range == ash::magic::kRangeTarget ? Distance < 2500.f : E.range == ash::magic::kRangeTouch && Distance < kTouchReach);
-		}
-		if (bHeals && bHurt) Heal.Add(Sp);
-		else if (bHarms) Harm.Add(Sp);
+		Kinds[UseOf(Sp->effects, Sp->id, Caster, Distance)].Add(Sp);
 	}
-	const TArray<const ash::esm::SpellData*>& From = Heal.Num() ? Heal : Harm;
+	// Healing first; now and then something to be better off with; else harm.
+	const TArray<const ash::esm::SpellData*>& From = Kinds[2].Num() ? Kinds[2] : Kinds[3].Num() && (Kinds[1].IsEmpty() || FMath::FRand() < 0.4f) ? Kinds[3] : Kinds[1];
 	return From.Num() ? From[FMath::RandRange(0, From.Num() - 1)] : nullptr;
 }
 
-void UAshMagicSubsystem::ActorCast(UAshCombatComponent* Caster, const ash::esm::SpellData& Spell, AActor* Target)
+int32 UAshMagicSubsystem::UseOf(const std::vector<ash::esm::MagicEffect>& Effects, const std::string& Source, UAshCombatComponent* Caster, float Distance) const
+{
+	const UAshReferenceComponent* R = Caster ? Caster->GetOwner()->FindComponentByClass<UAshReferenceComponent>() : nullptr;
+	if (!R) return 0;
+	const ash::combat::Stats& S = Caster->GetStats();
+	const FState* Mine = States.Find(R->Key());
+	const auto Has = [Mine](int32 E) { return Mine && Mine->Effects.has(E); };
+	int32 Use = 0;
+	for (const ash::esm::MagicEffect& E : Effects)
+	{
+		if (ash::magic::harmful(E.effect) && (E.range == ash::magic::kRangeTarget ? Distance < 2500.f : E.range == ash::magic::kRangeTouch && Distance < kTouchReach)) return 1;
+		if (E.range != ash::magic::kRangeSelf) continue;
+		if (E.effect == fx::RestoreHealth && S.health < S.maxHealth * 0.45f) Use = 2;
+		if (Use == 2) continue;
+		const bool bGood = AshConjure::Is(E.effect) || (E.effect >= fx::Shield && E.effect <= fx::FrostShield) || E.effect == fx::Invisibility || E.effect == fx::Chameleon || E.effect == fx::Sanctuary
+			|| E.effect == 68 || E.effect == 67 || (E.effect >= fx::ResistFire && E.effect <= fx::ResistPoison) || (E.effect >= fx::FortifyAttribute && E.effect <= fx::FortifySkill) || E.effect == 117;
+		if (bGood && !Has(E.effect) && !(Mine && Mine->Effects.hasSource(ash::esm::toLowerAscii(Source)))) Use = 3;
+	}
+	// One creature at a time.
+	if (Use == 3)
+		for (const auto& [Key, Master] : FoeMasters)
+			if (Master.Get() == Caster->GetOwner())
+				for (const ash::esm::MagicEffect& E : Effects) if (AshConjure::Is(E.effect) && !AshConjure::IsBound(E.effect)) return 0;
+	return Use;
+}
+
+FString UAshMagicSubsystem::ChooseItem(UAshCombatComponent* Caster, float Distance) const
+{
+	const UAshReferenceComponent* R = Caster ? Caster->GetOwner()->FindComponentByClass<UAshReferenceComponent>() : nullptr;
+	UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	if (!R || !Inv || !Caster->UsesWeapons()) return FString();
+	TArray<FString> Kinds[4];
+	for (const ash::items::ItemStack& Stack : Inv->InventoryOf(R).stacks())
+	{
+		const FString Id = MgF(Stack.id);
+		const ash::esm::EnchantmentData* En = EnchantmentOf(Id);
+		if (!En || Stack.count <= 0 || (En->type != kEnchantOnce && (En->type != 2 || ChargeLeft(Id) < float(En->cost)))) continue;
+		Kinds[UseOf(En->effects, Stack.id, Caster, Distance)].Add(Id);
+	}
+	const TArray<FString>& From = Kinds[2].Num() ? Kinds[2] : Kinds[3].Num() ? Kinds[3] : Kinds[1];
+	return From.Num() ? From[FMath::RandRange(0, From.Num() - 1)] : FString();
+}
+
+void UAshMagicSubsystem::ActorUse(UAshCombatComponent* Caster, const FString& ItemId, AActor* Target)
+{
+	UAshReferenceComponent* R = Caster ? Caster->GetOwner()->FindComponentByClass<UAshReferenceComponent>() : nullptr;
+	UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	const ash::esm::EnchantmentData* En = EnchantmentOf(ItemId);
+	if (!R || !Inv || !En) return;
+	ash::items::Inventory& Bag = Inv->InventoryOf(R);
+	if (Bag.have(MgS(ItemId)) <= 0) return;  // taken from them meanwhile
+	ash::esm::SpellData Magic;
+	Magic.id = MgS(ItemId.ToLower());
+	Magic.name = MgS(Inv->DisplayName(ItemId));
+	Magic.effects = En->effects;
+	if (En->type == kEnchantOnce) Bag.remove(MgS(ItemId), 1);
+	else ChargeUsed.FindOrAdd(Inv->Single(Bag, ItemId)) += float(En->cost);
+	ActorCast(Caster, Magic, Target, true);
+}
+
+
+void UAshMagicSubsystem::ActorCast(UAshCombatComponent* Caster, const ash::esm::SpellData& Spell, AActor* Target, bool bFree)
 {
 	const ash::esm::WorldDatabase* D = Db();
 	if (!D || !Caster || !Target) return;
 	AActor* Owner = Caster->GetOwner();
 	UAshReferenceComponent* R = Owner->FindComponentByClass<UAshReferenceComponent>();
 	ash::combat::Stats& S = Caster->GetStats();
-	S.magicka = FMath::Max(0.f, S.magicka - ash::magic::baseCost(*D, Spell));
+	if (!bFree) S.magicka = FMath::Max(0.f, S.magicka - ash::magic::baseCost(*D, Spell));
 	const FString Source = MgF(Spell.id).ToLower();
-	if (R && Random() * 100.f < Total(48, R)) return;  // Sound drowns out the words
+	if (R && !bFree && Random() * 100.f < Total(48, R)) return;  // Sound drowns out the words
 	UE_LOG(LogAshMagic, Display, TEXT("%s casts %s"), *Owner->GetActorNameOrLabel(), *MgF(Spell.name));
 	bool bTouch = false, bTarget = false;
 	for (const ash::esm::MagicEffect& E : Spell.effects)

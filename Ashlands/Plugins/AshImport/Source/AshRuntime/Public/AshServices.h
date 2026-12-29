@@ -47,7 +47,7 @@ private:
 	void Buy(TWeakObjectPtr<UAshReferenceComponent> From, const std::string& Id, const ash::items::StackState& State, bool bRestocks, int32 Cost, int32 N);
 	void Sell(const std::string& Id, const ash::items::StackState& State, int32 N);
 	bool Theirs(const ash::items::StackState& State) const;  // stolen from the one traded with
-	int32 SellPrice(const ash::esm::BaseObject& Item, const std::string& Id);
+	int32 SellPrice(const ash::esm::BaseObject& Item, const std::string& Id, const std::string& Soul = {});
 	// Selling everything: what this merchant takes and can pay for, never what is in use. What a quest may still want
 	// is left out unless bQuestToo; Wanted hears its names.
 	struct FLot { std::string Id; ash::items::StackState State; int32 N = 0, Each = 0; };
@@ -71,7 +71,8 @@ private:
 	TArray<FString> Ingredients;  // picked for the next potion (ids)
 	void ShowSpells();  // spells for sale
 	// Spellmaking and enchanting share one workbench: effects from known spells, each with its own settings.
-	struct FDraft { int32 Effect = -1, Skill = -1, Attribute = -1, Magnitude = 1, Duration = 1, Range = 0; };
+	struct FDraft { int32 Effect = -1, Skill = -1, Attribute = -1, Least = 10, Most = 10, Seconds = 5, Area = 0, Range = 0; };
+	FString DraftName;
 	TArray<FDraft> Draft;
 	FString DraftGem, DraftItem;  // enchanting: the soul (creature id) and the item
 	int32 DraftType = -1;         // ENCH type: 1 on strike, 2 when used, 3 constant

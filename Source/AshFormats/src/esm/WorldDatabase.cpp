@@ -212,7 +212,8 @@ const BaseObject* WorldDatabase::findBase(std::string_view id) const {
         item.id = key;
         item.item->enchantment = key;
         item.item->value += enchantment.cost * 10;
-        item.name += std::string(" of ") + magic::effectName(enchantment.effects.front().effect);
+        if (const std::string called = magic::makersName(key); !called.empty()) item.name = called;
+        else item.name += std::string(" of ") + magic::effectName(enchantment.effects.front().effect);
         return &made_.emplace(key, std::move(item)).first->second;
     }
     std::vector<MagicEffect> effects;
@@ -394,7 +395,8 @@ const SpellData* WorldDatabase::findSpell(std::string_view id) const {
     SpellData spell;
     if (!magic::spellEffects(key, spell.effects)) return nullptr;
     spell.id = key;
-    spell.name = std::string(magic::effectName(spell.effects.front().effect)) + " (made)";
+    spell.name = magic::makersName(key);
+    if (spell.name.empty()) spell.name = std::string(magic::effectName(spell.effects.front().effect)) + " (made)";
     spell.flags = 0x1;  // its cost comes from its effects
     return &madeSpells_.emplace(key, std::move(spell)).first->second;
 }

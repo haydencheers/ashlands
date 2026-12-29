@@ -612,6 +612,12 @@ private:
 		if (Head == TEXT("race")) return Yes(Ch->RaceName());
 		if (Head == TEXT("class")) return Yes(Ch->ClassName());
 		if (Head == TEXT("birthsign")) return Yes(Ch->BirthsignName());
+		if (Head == TEXT("carries"))  // how many things of this name, as the player reads it
+		{
+			int32 Found = 0;
+			for (const ash::items::ItemStack& S : Inv->PlayerStacks()) if (Inv->DisplayName(UTF8_TO_TCHAR(S.id.c_str())).Equals(Rest, ESearchCase::IgnoreCase)) Found += S.count;
+			return N(Found);
+		}
 		if (Head == TEXT("plain")) return N(Inv->PlayerInventory().have(S8(Rest)));  // of a kind, those without a history of their own
 		if (Head == TEXT("condition"))  // in percent: of the one in the hand or worn, else of the one an order for it would take
 		{

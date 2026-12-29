@@ -7,7 +7,11 @@ cell: Balmora, Caius Cosades' House
 run Player->SetLevel 40
 run Player->SetHealth 5000
 # (seven nights in ten or more at this level; the dice are the same every run)
-do Ash.Service rest
+run PlaceAtPC active_de_bedroll 1 100 0
+wait here active_de_bedroll == 1 within 3
+face active_de_bedroll
+press E
+wait service == 1 within 3
 do Ash.Count 8
 wait here db_assassin4 > 0 within 10
 run @db_assassin4: SetHealth 0

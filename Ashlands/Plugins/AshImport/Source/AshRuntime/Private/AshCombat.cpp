@@ -436,6 +436,9 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 		if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
 			for (const ash::esm::BaseObject* B : {Weapon, Missile}) if (B) Mg->Strike(To, B == Weapon ? Wielded : FString(UTF8_TO_TCHAR(B->id.c_str())));
 	if (!Wielded.IsEmpty()) AshWear::Damage(GetGameInstance(), Mine(Weapon), 1.f);
+	if (!bFromPlayer && From)
+		if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
+			for (const ash::esm::BaseObject* B : {Weapon, Missile}) if (B) Mg->StrikeOther(From, To, UTF8_TO_TCHAR(B->id.c_str()));
 	if (Victim->IsDead()) return;
 	const bool bKilled = Victim->TakeHit(From, Final, FatigueDamage, bKnockdown);
 	if (bFromPlayer)
@@ -694,6 +697,35 @@ void UAshCombatSubsystem::Shoot(AActor* From, const FVector& At, const FVector& 
 	Shots.Add(Shot);
 }
 
+// One that missed can be picked up again. The world keeps the last thirty: older ones are gone.
+void UAshCombatSubsystem::LeaveShot(const FString& Item, const FVector& At, float Yaw)
+{
+	UWorld* W = GetGameInstance()->GetWorld();
+	UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>();
+	const ash::esm::WorldDatabase* D = FightDb(GetGameInstance());
+	if (!W || !State || !D || !D->findItem(TCHAR_TO_UTF8(*Item)) || Item.StartsWith(TEXT("bound_"), ESearchCase::IgnoreCase)) return;
+	TArray<TPair<int32, FString>> Old;
+	for (const auto& [Key, P] : State->Moved) if (P.Origin == TEXT("shot")) Old.Add({P.RefNum, Key});
+	Old.Sort();
+	for (int32 I = 0; I + 29 < Old.Num(); ++I)
+	{
+		State->Moved.Remove(Old[I].Value);
+		State->Disabled.Remove(Old[I].Value);
+		for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
+			if (It->GetWorld() == W && It->GetOwner() && It->Key() == Old[I].Value) { It->GetOwner()->Destroy(); break; }
+	}
+	FAshPlacement P;
+	P.BaseId = Item.ToLower();
+	P.Position = FVector(At.X, -At.Y, At.Z) / AshConvert::DefaultUnitScale;
+	P.Cell = FAshCellBuilder::CellLabel(W, P.Position, false);
+	P.Origin = TEXT("shot");
+	P.RefNum = State->NextRefNum++;
+	P.Yaw = Yaw;
+	const FString Key = FString::Printf(TEXT("%s#%d#%s"), *P.Origin, P.RefNum, *P.BaseId);
+	State->Moved.Add(Key, P);
+	FAshCellBuilder::Spawn(W, Key, P);
+}
+
 void UAshCombatSubsystem::UpdateShots(float DeltaTime)
 {
 	UWorld* W = GetGameInstance()->GetWorld();
@@ -717,6 +749,8 @@ void UAshCombatSubsystem::UpdateShots(float DeltaTime)
 		AActor* Struck = bHit ? Hit.GetActor() : nullptr;
 		UE_LOG(LogAshFight, Display, TEXT("The shot ends at %s: %s"), *(bHit ? Hit.ImpactPoint : To).ToCompactString(), Struck ? *Struck->GetActorNameOrLabel() : TEXT("nothing"));
 		AActor* Shooter = Done.Shooter.Get();
+		if (bHit && Struck && Struck != ThePlayer(W) && !Struck->FindComponentByClass<UAshCombatComponent>())
+			LeaveShot(Done.Ammo.IsEmpty() ? Done.Launcher : Done.Ammo, Hit.ImpactPoint + Hit.ImpactNormal * 6.f, float(Done.Velocity.Rotation().Yaw));
 		if (!Struck || !Shooter) continue;
 		UAshCombatComponent* Victim = Struck->FindComponentByClass<UAshCombatComponent>();
 		if (Struck != ThePlayer(W) && (!Victim || Victim->IsDead())) continue;

@@ -107,6 +107,7 @@ public:
 	void Demoralize(AActor* From);
 	void Rally();
 	void CalmDown();              // fear or courage given by magic is over
+	void Rearm();                 // what they carry has changed: choose anew
 	void WearWeapon(float Amount);  // the weapon in their hand; broken, they take another
 	void Kill(AActor* By = nullptr);
 	// Scripts: Resurrect (and tests).

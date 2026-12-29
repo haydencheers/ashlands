@@ -8,6 +8,8 @@
 #include "AshMagic.h"
 #include "AshScripts.h"
 #include "AshTone.h"
+#include "AshCount.h"
+#include "AshWrite.h"
 #include "Engine/GameInstance.h"
 
 #include "ash/magic/Magic.h"
@@ -19,8 +21,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogAshMaking, Log, All);
 
 namespace
 {
-constexpr int32 kMagnitudes[] = {5, 10, 20, 35, 50, 100};
-constexpr int32 kDurations[] = {1, 5, 15, 30, 60, 120};
+constexpr int32 kMostStrength = 100, kMostSeconds = 1440, kMostArea = 50;  // as the original's own sliders go
 constexpr int32 kMostEffects = 4;
 constexpr int32 kEnchantSkill = 9;
 const TCHAR* const kReach[] = {TEXT("on self"), TEXT("on touch"), TEXT("at a distance")};
@@ -69,8 +70,10 @@ std::vector<ash::esm::MagicEffect> UAshServicesSubsystem::DraftEffects(bool bEnc
 		E.attribute = int8_t(F.Attribute);
 		// A weapon's enchantment goes where the blow does; a constant one works on the wearer.
 		E.range = bEnchanting && DraftType == 1 ? ash::magic::kRangeTouch : bEnchanting && DraftType == 3 ? ash::magic::kRangeSelf : F.Range;
-		E.magnitudeMin = E.magnitudeMax = kMagnitudes[F.Magnitude];
-		E.duration = bEnchanting && DraftType == 3 ? 0 : kDurations[F.Duration];
+		E.magnitudeMin = F.Least;
+		E.magnitudeMax = FMath::Max(F.Least, F.Most);
+		E.area = E.range == ash::magic::kRangeSelf ? 0 : F.Area;
+		E.duration = bEnchanting && DraftType == 3 ? 0 : F.Seconds;
 		Out.push_back(E);
 	}
 	return Out;
@@ -123,7 +126,7 @@ void UAshServicesSubsystem::ShowMaking()
 		Gems = Souls(*Inv);
 		if (!Gems.Contains(DraftGem)) DraftGem = Gems.Num() ? Gems[0] : FString();
 		for (const ash::items::ItemStack& S : Inv->PlayerInventory().stacks())
-			if (const ash::esm::BaseObject* B = D.findItem(S.id); B && B->item && B->item->enchantment.empty() && ash::magic::enchantCapacity(*B->item) > 0 && B->type != ash::esm::BaseType::Book)
+			if (const ash::esm::BaseObject* B = D.findItem(S.id); B && B->item && B->item->enchantment.empty() && ash::magic::enchantCapacity(*B->item) > 0 && (B->type != ash::esm::BaseType::Book || (B->book && B->book->scroll)))  // and blank paper
 				Items.AddUnique(MakingText(S.id));
 		if (!Items.Contains(DraftItem)) DraftItem = Items.Num() ? Items[0] : FString();
 		Soul = DraftGem.IsEmpty() ? 0 : SoulOf(D, MakingUtf8(DraftGem));
@@ -131,9 +134,13 @@ void UAshServicesSubsystem::ShowMaking()
 
 		const bool bWeapon = Item && Item->type == ash::esm::BaseType::Weapon;
 		TArray<int32> Types;
-		if (bWeapon) Types.Add(1);
-		Types.Add(2);
-		if (!bWeapon && Soul >= ash::magic::kConstantSoul) Types.Add(3);
+		if (Item && Item->type == ash::esm::BaseType::Book) Types.Add(0);  // a scroll: read once
+		else
+		{
+			if (bWeapon) Types.Add(1);
+			Types.Add(2);
+		}
+		if (!bWeapon && Types[0] != 0 && Soul >= ash::magic::kConstantSoul) Types.Add(3);
 		if (!Types.Contains(DraftType)) DraftType = Types[0];
 
 		Rows.Add({FString::Printf(TEXT("Soul: %s (%d)"), Gems.Num() ? *MakingName(D, MakingUtf8(DraftGem)) : TEXT("no filled soul gem"), Soul), 1, Gems.Num() > 1,
@@ -141,7 +148,7 @@ void UAshServicesSubsystem::ShowMaking()
 		Rows.Add({FString::Printf(TEXT("Item: %s (holds %d)"), Item ? *MakingName(D, MakingUtf8(DraftItem)) : TEXT("nothing that can be enchanted"),
 			Item ? ash::magic::enchantCapacity(*Item->item) : 0), 1, Items.Num() > 1,
 			[this, Items]() { DraftItem = Items[(Items.Find(DraftItem) + 1) % Items.Num()]; Refresh(); }});
-		Rows.Add({FString::Printf(TEXT("Works: %s"), DraftType == 1 ? TEXT("when it strikes") : DraftType == 3 ? TEXT("always, while worn") : TEXT("when used")), 1, Types.Num() > 1,
+		Rows.Add({FString::Printf(TEXT("Works: %s"), DraftType == 0 ? TEXT("once, when read") : DraftType == 1 ? TEXT("when it strikes") : DraftType == 3 ? TEXT("always, while worn") : TEXT("when used")), 1, Types.Num() > 1,
 			[this, Types]() { DraftType = Types[(Types.Find(DraftType) + 1) % Types.Num()]; Refresh(); }});
 	}
 
@@ -166,15 +173,39 @@ void UAshServicesSubsystem::ShowMaking()
 	{
 		const FDraft& F = Draft[I];
 		const FString Name = EffectLabel(F.Effect, F.Skill, F.Attribute);
-		Rows.Add({FString::Printf(TEXT("%s: strength %d"), *Name, kMagnitudes[F.Magnitude]), 1, true,
-			[this, I]() { Draft[I].Magnitude = (Draft[I].Magnitude + 1) % int32(std::size(kMagnitudes)); Refresh(); }});
+		const auto Number = [this, I](const TCHAR* What, int32 Most, int32 FDraft::* Of, int32 Lowest)
+		{
+			AshCount::FQuestion Q;
+			Q.Title = What;
+			Q.Max = Most;
+			Q.Start = FMath::Max(1, Draft[I].*Of);
+			Q.Third = Lowest == 0 ? TEXT("None") : TEXT("Most");
+			Q.Number = [](int32 N) { return FString::FromInt(N); };
+			if (Lowest == 0) Q.OnThird = [this, I, Of]() { if (Draft.IsValidIndex(I)) { Draft[I].*Of = 0; Refresh(); } };
+			Q.Done = [this, I, Of](int32 N) { if (Draft.IsValidIndex(I)) { Draft[I].*Of = N; if (Of == &FDraft::Least) Draft[I].Most = FMath::Max(Draft[I].Most, N); if (Of == &FDraft::Most) Draft[I].Least = FMath::Min(Draft[I].Least, N); Refresh(); } };
+			AshCount::Ask(GetGameInstance(), MoveTemp(Q));
+		};
+		Rows.Add({FString::Printf(TEXT("%s: at least %d"), *Name, F.Least), 1, true, [Number]() { Number(TEXT("Least strength"), kMostStrength, &FDraft::Least, 1); }});
+		Rows.Add({FString::Printf(TEXT("    at most %d"), F.Most), 1, true, [Number]() { Number(TEXT("Greatest strength"), kMostStrength, &FDraft::Most, 1); }});
 		if (!bEnchanting || DraftType != 3)
-			Rows.Add({FString::Printf(TEXT("    for %d s"), kDurations[F.Duration]), 1, true,
-				[this, I]() { Draft[I].Duration = (Draft[I].Duration + 1) % int32(std::size(kDurations)); Refresh(); }});
-		if (!bEnchanting || DraftType == 2)
+			Rows.Add({FString::Printf(TEXT("    for %d s"), F.Seconds), 1, true, [Number]() { Number(TEXT("Seconds"), kMostSeconds, &FDraft::Seconds, 1); }});
+		if (!bEnchanting || DraftType == 2 || DraftType == 0)
 			Rows.Add({FString::Printf(TEXT("    %s"), kReach[F.Range]), 1, true, [this, I]() { Draft[I].Range = (Draft[I].Range + 1) % 3; Refresh(); }});
+		if (F.Range != ash::magic::kRangeSelf && !(bEnchanting && DraftType == 3))
+			Rows.Add({F.Area ? FString::Printf(TEXT("    %d feet around"), F.Area) : FString(TEXT("    nobody around")), 1, true, [Number]() { Number(TEXT("Feet around"), kMostArea, &FDraft::Area, 0); }});
 	}
 
+	if (Draft.Num())
+		Rows.Add({DraftName.IsEmpty() ? FString(TEXT("Give it a name")) : FString::Printf(TEXT("Name: %s"), *DraftName), 1, true, [this]()
+		{
+			AshWrite::FQuestion Q;
+			Q.Title = TEXT("What shall it be called?");
+			Q.Text = DraftName;
+			Q.Max = 31;
+			Q.Yes = TEXT("OK");
+			Q.Done = [this](const FString& Words) { DraftName = Words; Refresh(); };
+			AshWrite::Ask(GetGameInstance(), MoveTemp(Q));
+		}});
 	FString Status;
 	const std::vector<ash::esm::MagicEffect> Effects = DraftEffects(bEnchanting);
 	if (!bEnchanting)
@@ -213,13 +244,14 @@ void UAshServicesSubsystem::MakeSpell()
 	if (PlayerGold() < Fee) return;
 	Pay(Fee);
 	SetMerchantGold(MerchantGold() + Fee);
-	const FString Id = MakingText(ash::magic::spellId(Effects));
+	const FString Id = MakingText(ash::magic::spellId(Effects, MakingUtf8(DraftName)));
 	Mg->Learn(Id);
 	Mg->Select(Id);
 	AshTone::Play(GetGameInstance(), TEXT("spellmake success"));
-	Message = FString::Printf(TEXT("You learn your new spell: %s."), *EffectLabel(Effects[0].effect, Effects[0].skill, Effects[0].attribute));
+	Message = FString::Printf(TEXT("You learn your new spell: %s."), DraftName.IsEmpty() ? *EffectLabel(Effects[0].effect, Effects[0].skill, Effects[0].attribute) : *DraftName);
 	UE_LOG(LogAshMaking, Display, TEXT("%s (%s)"), *Message, *Id);
 	Draft.Reset();
+	DraftName.Reset();
 	Refresh();
 }
 
@@ -244,7 +276,7 @@ void UAshServicesSubsystem::Enchant()
 		SetMerchantGold(MerchantGold() + Fee);
 	}
 	if (!UseGem(*Inv)) return;
-	const std::string Made = ash::magic::enchantedId(MakingUtf8(DraftItem), En);
+	const std::string Made = ash::magic::enchantedId(MakingUtf8(DraftItem), En, MakingUtf8(DraftName));
 	const bool bWasWorn = Inv->IsEquipped(DraftItem) && Inv->PlayerInventory().count(MakingUtf8(DraftItem)) == 1;
 	if (bWasWorn) Inv->Unequip(DraftItem);
 	Inv->PlayerInventory().remove(MakingUtf8(DraftItem), 1);
@@ -255,6 +287,7 @@ void UAshServicesSubsystem::Enchant()
 	AshTone::Play(GetGameInstance(), TEXT("enchant success"));
 	Ch->Practice(kEnchantSkill, 2);
 	Draft.Reset();
+	DraftName.Reset();
 	Refresh();
 }
 

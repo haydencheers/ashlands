@@ -11,6 +11,27 @@ TEST(making_ids_round_trip) {
     e.magnitudeMin = e.magnitudeMax = 10;
     std::vector<esm::MagicEffect> out;
     CHECK(magic::spellEffects(magic::spellId({e}), out));
+    {   // free numbers and a name with capitals, through an id that is lower-cased on its way
+        esm::MagicEffect wide = e;
+        wide.magnitudeMin = 3;
+        wide.magnitudeMax = 77;
+        wide.area = 12;
+        const std::string id = esm::toLowerAscii(magic::spellId({wide, e}, "Fire & Ice | No. 1~"));
+        std::vector<esm::MagicEffect> back;
+        CHECK(magic::spellEffects(id, back) && back.size() == 2);
+        CHECK(back[0].magnitudeMin == 3 && back[0].magnitudeMax == 77 && back[0].area == 12);
+        CHECK(magic::makersName(id) == "Fire & Ice | No. 1~");
+        CHECK(magic::makersName(magic::spellId({e})).empty());
+        esm::EnchantmentData en;
+        en.type = 0;
+        en.cost = en.charge = 5;
+        en.effects = {wide};
+        const std::string thing = esm::toLowerAscii(magic::enchantedId("sc_paper plain", en, "My Scroll"));
+        std::string base;
+        esm::EnchantmentData read;
+        CHECK(magic::enchantedParts(thing, base, read) && base == "sc_paper plain" && read.effects.size() == 1 && read.effects[0].magnitudeMax == 77);
+        CHECK(magic::makersName(thing) == "My Scroll");
+    }
     CHECK_EQ(out.size(), size_t(1));
     CHECK_EQ(out[0].range, 2);
     CHECK_EQ(out[0].magnitudeMax, 10);

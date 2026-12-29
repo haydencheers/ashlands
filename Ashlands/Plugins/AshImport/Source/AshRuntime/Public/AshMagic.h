@@ -87,6 +87,7 @@ public:
 	float ChargeLeft(const FString& ItemId) const;
 	void Strike(AActor* Victim, const FString& WeaponId);
 	// Another's enchanted weapon or arrow landing on the player.
+	void StrikeOther(AActor* From, AActor* To, const FString& WeaponId);
 	void StrikePlayer(AActor* From, const FString& WeaponId);
 	// A blow from a diseased creature or person may pass it on.
 	void CatchDisease(const AActor* From);
@@ -99,9 +100,14 @@ public:
 	void Recharge(const FString& ItemId, float Amount);
 	// An actor's own casting. ChooseSpell: a spell it can afford, to heal itself or to harm Target at this distance.
 	const ash::esm::SpellData* ChooseSpell(UAshCombatComponent* Caster, float Distance) const;
+	// A scroll or a thing with magic to use that they carry: its ID, or empty.
+	FString ChooseItem(UAshCombatComponent* Caster, float Distance) const;
+	void ActorUse(UAshCombatComponent* Caster, const FString& ItemId, AActor* Target);
+	// What it would do for them now, of these effects: 0 nothing, 1 harm the foe, 2 heal, 3 prepare (summon, arm, shield, hide).
+	int32 UseOf(const std::vector<ash::esm::MagicEffect>& Effects, const std::string& Source, UAshCombatComponent* Caster, float Distance) const;
 	// Takes the player to the nearest marker of a kind outdoors ("templemarker", "prisonmarker"...); false if there is none.
 	bool GoToNearest(const char* Marker, const FString& Title);
-	void ActorCast(UAshCombatComponent* Caster, const ash::esm::SpellData& Spell, AActor* Target);
+	void ActorCast(UAshCombatComponent* Caster, const ash::esm::SpellData& Spell, AActor* Target, bool bFree = false);
 	// What enemy conjurers have called up, and when it goes back (game seconds left).
 	TMap<FString, float> FoeSummons;
 	void SummonFor(AActor* Caster, AActor* Foe, const std::vector<ash::esm::MagicEffect>& Effects);
@@ -153,6 +159,7 @@ private:
 		bool bTheirs = false;           // it is not the player's, whoever cast it (they may be gone)
 		float PendingFor = 0.f;
 		bool bBack = false;             // from a save, or its body was built anew: what is at work is already in the health it has
+		uint32 Bound = 0;               // the bound things they have
 		uint8 Mind = 0;                 // which spells of the mind held them a moment ago
 		bool bInnate = false;           // an actor's abilities have been added
 		TWeakObjectPtr<UAshReferenceComponent> Ref;
@@ -168,6 +175,8 @@ private:
 	FState& StateOf(UAshReferenceComponent* Ref);
 	void UpdateActorInnate(UAshReferenceComponent* Ref);  // their abilities, afflictions and worn enchantments
 	void UpdateInnate();
+	int32 CorprusDays();
+	int32 CorprusSeen = -1;
 	void Apply(const FString& Key, FState& State, float DeltaTime);
 	// Effects of one range arriving on someone: the player (null) or an actor. The player is the caster.
 	void Gain(const ash::esm::MagicEffect& Taken, const std::string& Source, AActor* By);

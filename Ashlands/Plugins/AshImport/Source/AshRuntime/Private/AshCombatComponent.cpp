@@ -246,7 +246,9 @@ bool UAshCombatComponent::RangedChoice(FString& OutLauncher, FString& OutAmmo)
 void UAshCombatComponent::DrinkWhenHurt()
 {
 	const double Now = GetWorld()->GetTimeSeconds();
-	if (Now < NextDrink || bCreature || !Ref || !Stats.IsValid() || Stats->health > 0.35f * Stats->maxHealth) return;
+	if (Now < NextDrink || bCreature || !Ref || !Stats.IsValid()) return;
+	NextDrink = Now + 1.0;  // looked at once a second
+	const bool bHurt = Stats->health < 0.35f * Stats->maxHealth, bSpent = Stats->maxMagicka > 20.f && Stats->magicka < 0.2f * Stats->maxMagicka, bTired = Stats->fatigue < 0.2f * Stats->maxFatigue;
 	UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(this);
 	UAshMagicSubsystem* Mg = UAshMagicSubsystem::Get(this);
 	const ash::esm::WorldDatabase* D = CombatDb(this);
@@ -255,9 +257,11 @@ void UAshCombatComponent::DrinkWhenHurt()
 	{
 		const ash::esm::BaseObject* B = D->findItem(Stack.id);
 		if (!B || !B->potion || Stack.count <= 0) continue;
-		bool bHeals = false;
-		for (const ash::esm::MagicEffect& E : B->potion->effects) bHeals |= E.effect == 75;  // Restore Health
-		if (!bHeals) continue;
+		// What they need; and in a fight whatever makes them better, once each.
+		bool bHelps = false;
+		for (const ash::esm::MagicEffect& E : B->potion->effects)
+			bHelps |= (E.effect == 75 && bHurt) || (E.effect == 76 && bSpent) || (E.effect == 77 && bTired);
+		if (!bHelps && Mg->UseOf(B->potion->effects, Stack.id, this, 1e6f) != 3) continue;
 		const std::string Id = Stack.id;
 		NextDrink = Now + 6.0;  // one at a time, while they last
 		Mg->ActorDrinks(Ref, B->potion->effects, CombatUtf8(Id));
@@ -417,6 +421,14 @@ void UAshCombatComponent::Rally()
 	if (bDead || State == EState::Peace) return;
 	if (State == EState::Flee) { State = EState::Chase; Playing = nullptr; }
 	FledFor = -1.f;
+}
+
+void UAshCombatComponent::Rearm()
+{
+	Weapon.Reset();
+	bWeaponChosen = false;
+	if (WeaponMesh) { WeaponMesh->DestroyComponent(); WeaponMesh = nullptr; }
+	if (IsFighting()) ShowWeapon();
 }
 
 void UAshCombatComponent::CalmDown()
@@ -592,9 +604,10 @@ bool UAshCombatComponent::TryCast(float Distance)
 {
 	UAshMagicSubsystem* Mg = UAshMagicSubsystem::Get(this);
 	const ash::esm::SpellData* Sp = Mg ? Mg->ChooseSpell(this, Distance) : nullptr;
-	if (!Sp) return false;
+	const FString Thing = Mg && (!Sp || FMath::FRand() < 0.3f) ? Mg->ChooseItem(this, Distance) : FString();
+	if (!Sp && Thing.IsEmpty()) return false;
 	CastIn = FMath::FRandRange(2.f, 4.f);
-	Casting = CombatUtf8(Sp->id);
+	Casting = Thing.IsEmpty() ? CombatUtf8(Sp->id) : TEXT("item:") + Thing;
 	const float Len = CastClip ? AshAnim::Length(CastClip) : 1.f;
 	HitAt = Len * 0.6f;
 	Timer = Len;
@@ -652,7 +665,8 @@ void UAshCombatComponent::LandAttack()
 	{
 		const ash::esm::WorldDatabase* Db = CombatDb(this);
 		UAshMagicSubsystem* Mg = UAshMagicSubsystem::Get(this);
-		if (const ash::esm::SpellData* Sp = Db ? Db->findSpell(TCHAR_TO_UTF8(*Casting)) : nullptr; Sp && Mg) Mg->ActorCast(this, *Sp, T);
+		if (FString Thing = Casting; Mg && Thing.RemoveFromStart(TEXT("item:"))) Mg->ActorUse(this, Thing, T);
+		else if (const ash::esm::SpellData* Sp = Db ? Db->findSpell(TCHAR_TO_UTF8(*Casting)) : nullptr; Sp && Mg) Mg->ActorCast(this, *Sp, T);
 		Casting.Reset();
 		return;
 	}

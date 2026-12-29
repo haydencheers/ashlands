@@ -1,0 +1,118 @@
+# Grass and clutter (docs/packs-and-mods.md, "Scatter", whose rules these are; the list that comes with the game is
+# Ashlands/Content/Ashlands/Plugins/ashlands-clutter/pack.json). Runs without graphics have it off unless a case asks.
+# Cases of art packs end with the packs off, which takes the grass away too: each case here switches them on, and off again at its end.
+# The rules themselves (pictures, slopes, density, the same every time) are in the format tests, scatter_*.
+
+# Off, nothing grows.
+case: grass-off-is-none
+tags: quick
+cell: outdoors
+wait box == 1 within 20
+answer 0
+do Ash.Packs on
+do Ash.Option GrassAndClutter 0
+place -13056 -72126 250
+hold scattered == 0 for 3
+expect scattered-solid == 0
+do Ash.Packs off
+
+# In Seyda Neen it grows, but not within 2 m of a door (clear.doors), 0.6 m of a plant one can harvest (clear.harvest), or lower than
+# 10 cm over the water (aboveWater; the sea is at 0, tufts are not sunk). It is neither solid nor aimed at, and throws no shadow.
+case: grass-grows-round-seyda-neen
+tags: quick
+cell: outdoors
+wait box == 1 within 20
+answer 0
+do Ash.Packs on
+do Ash.Option GrassAndClutter 3
+place -13056 -72126 250
+wait scattered > 3000 within 30
+wait scattered-all == 1 within 30
+expect doors-about > 5
+expect scattered-near-door 199 == 0
+expect plants-about > 5
+expect scattered-near-plant 59 == 0
+expect scattered-below 9.9 == 0
+expect scattered-solid == 0
+# Proof that the measure finds something: farther from a door there is grass.
+expect scattered-near-door 1500 > 0
+do Ash.Packs off
+
+# More with each step of the option, and gone at once when it is switched off, with the option or with the packs.
+case: grass-follows-the-option
+tags: quick
+cell: outdoors
+wait box == 1 within 20
+answer 0
+do Ash.Packs on
+place -13056 -72126 250
+do Ash.Option GrassAndClutter 1
+wait scattered > 0 within 30
+wait scattered-all == 1 within 30
+let low = scattered
+do Ash.Option GrassAndClutter 2
+pause 0.2
+wait scattered-all == 1 within 30
+expect scattered > $low
+let medium = scattered
+do Ash.Option GrassAndClutter 3
+pause 0.2
+wait scattered-all == 1 within 30
+expect scattered > $medium
+let high = scattered
+do Ash.Packs off
+wait scattered == 0 within 1
+hold scattered == 0 for 2
+do Ash.Packs on
+pause 0.2
+wait scattered-all == 1 within 30
+expect scattered == $high
+do Ash.Option GrassAndClutter 0
+wait scattered == 0 within 1
+do Ash.Packs off
+
+# Walked away from and come back to, the same grass stands there; far away the first is gone.
+case: grass-stays-the-same
+cell: outdoors
+wait box == 1 within 20
+answer 0
+do Ash.Packs on
+do Ash.Option GrassAndClutter 2
+place -13056 -72126 250
+wait scattered > 0 within 30
+wait scattered-all == 1 within 30
+let near = scattered-near 2500
+expect scattered-near 2500 > 0
+place 91520 2464 330
+pause 1
+wait scattered-all == 1 within 30
+place -13056 -72126 250
+pause 1
+wait scattered-all == 1 within 30
+expect scattered-near 2500 == $near
+do Ash.Packs off
+
+# Never indoors, whatever the option says.
+case: grass-never-indoors
+cell: Seyda Neen, Fargoth's House
+do Ash.Packs on
+do Ash.Option GrassAndClutter 3
+hold scattered == 0 for 4
+do Ash.Packs off
+
+# In the options: a press on its row goes to the next step. (Without a window nothing is laid out, so there is no going over.)
+case: grass-in-the-options
+tags: window
+cell: Seyda Neen, Fargoth's House
+do Ash.Option GrassAndClutter 2
+do Ash.Options
+pause 0.3
+until option-row != none do Ash.Pad Gamepad_DPad_Down every 0.3 within 5
+do Ash.Pad Gamepad_DPad_Right
+pause 0.6
+until option-row ~ Grass and clutter do Ash.Pad Gamepad_DPad_Down every 0.2 within 15
+expect option-row ~ medium
+do Ash.Pad Gamepad_FaceButton_Bottom
+expect grass == 3
+pause 0.3
+expect option-row ~ high

@@ -101,7 +101,7 @@ Branch `claude/lively-world-2aa8f8` (four commits; stages 1 and 2: more enemies 
 `AshSave.cpp`. Its save fields need a version number of their own after 22. Default off in `AshOptions.cpp`.
 Done when: its cases (`tests/cases/lively.txt`) and the full suite pass; switched off, not one added creature; an older save loads.
 
-### P-2 Scattering: what makes grass and clutter possible. Lane P, L
+### P-2 Scattering: what makes grass and clutter possible. Lane P, L. **Built 29 December; the owner has yet to see it**
 The format is agreed: `docs/scatter-proposal.md` in the art repository, taken over into [packs-and-mods.md](packs-and-mods.md) by this card.
 1. **Rules without the game** (`F/scatter`, tested): read `scatter` lists; for a cell give the places, from ground pictures and their blend, slope, height over water, patches, distances kept from doors, path lines,
    objects and plants one can harvest. The same place always gives the same result.
@@ -111,7 +111,7 @@ The format is agreed: `docs/scatter-proposal.md` in the art repository, taken ov
 
 Trial with `trials/swamp-tuft` of the art repository. Done when: nothing grows on roads, in doorways, in water or indoors; `Ash.Speed` with and without it is written down (goal: under 2 ms at medium); the owner has seen it.
 
-### P-3 Clutter by region. Lane P with the art project, M. Needs P-2
+### P-3 Clutter by region. Lane P with the art project, M. Needs P-2. **Grass for eight regions is in; left: litter (stones, leaves, twigs), water's edge, the owner's eye on each region**
 Bring in the models of `trials/biomes` as our own plugin content (CC or our licence, decided with R-3), one list for each region from `clutter-plan.md`. Bitter Coast first, then Ascadian Isles, West Gash, Grazelands.
 Goes public only if its models and pictures are wholly ours: the leak gate and their provenance notes say so.
 

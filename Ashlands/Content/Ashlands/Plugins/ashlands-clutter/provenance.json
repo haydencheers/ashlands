@@ -1,0 +1,520 @@
+{
+  "files": [
+    {
+      "file": "textures/ascadian_bc.dds",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original picture used",
+      "tool": "source/biomes.py in Blender 5.2.6; texconv 2026.12.15.2"
+    },
+    {
+      "file": "textures/ascadian_n.dds",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original picture used",
+      "tool": "source/biomes.py in Blender 5.2.6; texconv 2026.12.15.2"
+    },
+    {
+      "file": "textures/ascadian_orm.dds",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original picture used",
+      "tool": "source/biomes.py in Blender 5.2.6; texconv 2026.12.15.2"
+    },
+    {
+      "file": "textures/ashlands_bc.dds",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original picture used",
+      "tool": "source/biomes.py in Blender 5.2.6; texconv 2026.12.15.2"
+    },
+    {
+      "file": "textures/ashlands_n.dds",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original picture used",
+      "tool": "source/biomes.py in Blender 5.2.6; texconv 2026.12.15.2"
+    },
+    {
+      "file": "textures/ashlands_orm.dds",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original picture used",
+      "tool": "source/biomes.py in Blender 5.2.6; texconv 2026.12.15.2"
+    },
+    {
+      "file": "textures/azura_bc.dds",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original picture used",
+      "tool": "source/biomes.py in Blender 5.2.6; texconv 2026.12.15.2"
+    },
+    {
+      "file": "textures/azura_n.dds",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original picture used",
+      "tool": "source/biomes.py in Blender 5.2.6; texconv 2026.12.15.2"
+    },
+    {
+      "file": "textures/azura_orm.dds",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original picture used",
+      "tool": "source/biomes.py in Blender 5.2.6; texconv 2026.12.15.2"
+    },
+    {
+      "file": "textures/grazelands_bc.dds",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original picture used",
+      "tool": "source/biomes.py in Blender 5.2.6; texconv 2026.12.15.2"
+    },
+    {
+      "file": "textures/grazelands_n.dds",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original picture used",
+      "tool": "source/biomes.py in Blender 5.2.6; texconv 2026.12.15.2"
+    },
+    {
+      "file": "textures/grazelands_orm.dds",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original picture used",
+      "tool": "source/biomes.py in Blender 5.2.6; texconv 2026.12.15.2"
+    },
+    {
+      "file": "textures/molagamur_bc.dds",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original picture used",
+      "tool": "source/biomes.py in Blender 5.2.6; texconv 2026.12.15.2"
+    },
+    {
+      "file": "textures/molagamur_n.dds",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original picture used",
+      "tool": "source/biomes.py in Blender 5.2.6; texconv 2026.12.15.2"
+    },
+    {
+      "file": "textures/molagamur_orm.dds",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original picture used",
+      "tool": "source/biomes.py in Blender 5.2.6; texconv 2026.12.15.2"
+    },
+    {
+      "file": "textures/solstheim_bc.dds",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original picture used",
+      "tool": "source/biomes.py in Blender 5.2.6; texconv 2026.12.15.2"
+    },
+    {
+      "file": "textures/solstheim_n.dds",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original picture used",
+      "tool": "source/biomes.py in Blender 5.2.6; texconv 2026.12.15.2"
+    },
+    {
+      "file": "textures/solstheim_orm.dds",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original picture used",
+      "tool": "source/biomes.py in Blender 5.2.6; texconv 2026.12.15.2"
+    },
+    {
+      "file": "textures/tuft_bc.dds",
+      "from": "trials/swamp-tuft of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "basedOn": "docs/clutter-plan.md and our own ground picture; no original was looked at",
+      "tool": "source/tuft.py in Blender 5.2.6; texconv 2026.12.15.2"
+    },
+    {
+      "file": "textures/tuft_n.dds",
+      "from": "trials/swamp-tuft of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "basedOn": "docs/clutter-plan.md and our own ground picture; no original was looked at",
+      "tool": "source/tuft.py in Blender 5.2.6; texconv 2026.12.15.2"
+    },
+    {
+      "file": "textures/tuft_orm.dds",
+      "from": "trials/swamp-tuft of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "basedOn": "docs/clutter-plan.md and our own ground picture; no original was looked at",
+      "tool": "source/tuft.py in Blender 5.2.6; texconv 2026.12.15.2"
+    },
+    {
+      "file": "textures/westgash_bc.dds",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original picture used",
+      "tool": "source/biomes.py in Blender 5.2.6; texconv 2026.12.15.2"
+    },
+    {
+      "file": "textures/westgash_n.dds",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original picture used",
+      "tool": "source/biomes.py in Blender 5.2.6; texconv 2026.12.15.2"
+    },
+    {
+      "file": "textures/westgash_orm.dds",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original picture used",
+      "tool": "source/biomes.py in Blender 5.2.6; texconv 2026.12.15.2"
+    },
+    {
+      "file": "meshes/ascadian_blades0_0.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/ascadian_blades0_1.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/ascadian_blades1_0.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/ascadian_blades1_1.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/ascadian_clover2_0.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/ascadian_clover2_1.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/ashlands_blades0_0.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/ashlands_blades0_1.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/ashlands_blades1_0.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/ashlands_blades1_1.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/azura_blades0_0.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/azura_blades0_1.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/grazelands_blades0_0.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/grazelands_blades0_1.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/grazelands_blades1_0.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/grazelands_blades1_1.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/molagamur_blades0_0.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/molagamur_blades0_1.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/solstheim_blades0_0.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/solstheim_blades0_1.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/solstheim_blades1_0.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/solstheim_blades1_1.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/solstheim_needles2_0.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/solstheim_needles2_1.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/tuft_0.glb",
+      "from": "trials/swamp-tuft of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md and our own ground picture; no original was looked at",
+      "tool": "source/tuft.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/tuft_1.glb",
+      "from": "trials/swamp-tuft of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md and our own ground picture; no original was looked at",
+      "tool": "source/tuft.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/westgash_blades0_0.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/westgash_blades0_1.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/westgash_blades1_0.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    },
+    {
+      "file": "meshes/westgash_blades1_1.glb",
+      "from": "trials/biomes of the art project",
+      "madeBy": "Claude Opus 5.6, by script",
+      "reviewer": "",
+      "status": "draft",
+      "startedFrom": "new",
+      "basedOn": "docs/clutter-plan.md; drawn by script, no photograph, no original model or picture used",
+      "tool": "source/biomes.py in Blender 5.2.6"
+    }
+  ]
+}

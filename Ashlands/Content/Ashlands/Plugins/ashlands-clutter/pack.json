@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "ashlands-clutter",
+  "name": "Grass and clutter",
+  "version": "0.1.0",
+  "licence": "to be chosen",
+  "note": "Grass that comes with the game. Its models and pictures are our own, drawn by script: provenance.json.",
+  "materials": {
+    "tuft": { "type": "foliage", "baseColor": "textures/tuft_bc.dds", "normal": "textures/tuft_n.dds", "orm": "textures/tuft_orm.dds" },
+    "ascadian": { "type": "foliage", "baseColor": "textures/ascadian_bc.dds", "normal": "textures/ascadian_n.dds", "orm": "textures/ascadian_orm.dds" },
+    "grazelands": { "type": "foliage", "baseColor": "textures/grazelands_bc.dds", "normal": "textures/grazelands_n.dds", "orm": "textures/grazelands_orm.dds" },
+    "westgash": { "type": "foliage", "baseColor": "textures/westgash_bc.dds", "normal": "textures/westgash_n.dds", "orm": "textures/westgash_orm.dds" },
+    "azura": { "type": "foliage", "baseColor": "textures/azura_bc.dds", "normal": "textures/azura_n.dds", "orm": "textures/azura_orm.dds" },
+    "ashlands": { "type": "foliage", "baseColor": "textures/ashlands_bc.dds", "normal": "textures/ashlands_n.dds", "orm": "textures/ashlands_orm.dds" },
+    "molagamur": { "type": "foliage", "baseColor": "textures/molagamur_bc.dds", "normal": "textures/molagamur_n.dds", "orm": "textures/molagamur_orm.dds" },
+    "solstheim": { "type": "foliage", "baseColor": "textures/solstheim_bc.dds", "normal": "textures/solstheim_n.dds", "orm": "textures/solstheim_orm.dds" }
+  },
+  "replaces": [],
+  "scatter": [
+    {
+      "id": "swampgrass",
+      "on": ["textures/tx_bc_moss.dds", "textures/tx_bc_grass.dds", "textures/tx_bc_undergrowth.dds"],
+      "regions": ["bitter coast region"],
+      "models": [{ "lods": ["meshes/tuft_0.glb", "meshes/tuft_1.glb"], "share": 1 }],
+      "perSquareMetre": 5.5, "patches": { "size": 4, "cover": 0.6 }, "scale": [0.7, 1.2],
+      "followSlope": 0.5, "maxSlope": 35, "aboveWater": [0.1, 200],
+      "clear": { "doors": 2.0, "paths": 1.0, "objects": 0.2, "harvest": 0.6 },
+      "fade": [35, 50], "tint": 0.6, "wind": 0.4
+    },
+    {
+      "id": "meadow",
+      "on": ["textures/tx_grass_01.dds", "textures/tx_ai_grass_01.dds", "textures/tx_ai_grass_dirt_01.dds", "textures/tx_ai_clover_02.dds"],
+      "regions": ["ascadian isles region"],
+      "models": [{ "lods": ["meshes/ascadian_blades0_0.glb", "meshes/ascadian_blades0_1.glb"], "share": 3 }, { "lods": ["meshes/ascadian_blades1_0.glb", "meshes/ascadian_blades1_1.glb"], "share": 3 }, { "lods": ["meshes/ascadian_clover2_0.glb", "meshes/ascadian_clover2_1.glb"], "share": 2 }],
+      "perSquareMetre": 5.5, "patches": { "size": 5, "cover": 0.75 }, "scale": [0.7, 1.2],
+      "followSlope": 0.5, "maxSlope": 35, "aboveWater": [0.1, 200],
+      "clear": { "doors": 2.0, "paths": 1.0, "objects": 0.2, "harvest": 0.6 },
+      "fade": [35, 50], "tint": 0.55, "wind": 0.4
+    },
+    {
+      "id": "steppe",
+      "on": ["textures/tx_gl_grass_01.dds", "textures/tx_gl_grass_02.dds", "textures/tx_gl_grass_07.dds", "textures/tx_gl_grass_10.dds", "textures/tx_gl_grass_12.dds", "textures/tx_gl_dirt_grass_01.dds", "textures/tx_gl_dirt_grass_02.dds"],
+      "regions": ["grazelands region", "azura's coast region"],
+      "models": [{ "lods": ["meshes/grazelands_blades0_0.glb", "meshes/grazelands_blades0_1.glb"], "share": 4 }, { "lods": ["meshes/grazelands_blades1_0.glb", "meshes/grazelands_blades1_1.glb"], "share": 2 }],
+      "perSquareMetre": 5.5, "patches": { "size": 6, "cover": 0.75 }, "scale": [0.7, 1.2],
+      "followSlope": 0.5, "maxSlope": 35, "aboveWater": [0.1, 200],
+      "clear": { "doors": 2.0, "paths": 1.0, "objects": 0.2, "harvest": 0.6 },
+      "fade": [35, 50], "tint": 0.45, "wind": 0.6
+    },
+    {
+      "id": "scrub",
+      "on": ["textures/tx_scrubplain_01.dds", "textures/tx_wg_dirtscrub_01.dds", "textures/tx_rockyscrub_01.dds"],
+      "regions": ["west gash region"],
+      "models": [{ "lods": ["meshes/westgash_blades0_0.glb", "meshes/westgash_blades0_1.glb"], "share": 5 }, { "lods": ["meshes/westgash_blades1_0.glb", "meshes/westgash_blades1_1.glb"], "share": 1 }],
+      "perSquareMetre": 3.5, "patches": { "size": 4, "cover": 0.5 }, "scale": [0.7, 1.2],
+      "followSlope": 0.5, "maxSlope": 35, "aboveWater": [0.1, 200],
+      "clear": { "doors": 2.0, "paths": 1.0, "objects": 0.2, "harvest": 0.6 },
+      "fade": [35, 50], "tint": 0.45, "wind": 0.35
+    },
+    {
+      "id": "coast",
+      "on": ["textures/tx_land_darkstone_grass.dds", "textures/tx_scrubplain_01.dds", "textures/tx_ac_scrubplain_01.dds", "textures/tx_ac_scrubplain_02.dds", "textures/tx_ac_dirt_grass_01.dds", "textures/tx_ac_dirt_grass_02.dds"],
+      "regions": ["azura's coast region", "sheogorad"],
+      "models": [{ "lods": ["meshes/azura_blades0_0.glb", "meshes/azura_blades0_1.glb"], "share": 1 }],
+      "perSquareMetre": 3.5, "patches": { "size": 4, "cover": 0.55 }, "scale": [0.7, 1.2],
+      "followSlope": 0.5, "maxSlope": 35, "aboveWater": [0.1, 200],
+      "clear": { "doors": 2.0, "paths": 1.0, "objects": 0.2, "harvest": 0.6 },
+      "fade": [35, 50], "tint": 0.4, "wind": 0.5
+    },
+    {
+      "id": "ashgrass",
+      "on": ["textures/tx_ashlands_04.dds", "textures/tx_ashlands_06.dds", "textures/tx_ashlands_07.dds", "textures/tx_ashlands_08.dds"],
+      "regions": ["ashlands region"],
+      "models": [{ "lods": ["meshes/ashlands_blades0_0.glb", "meshes/ashlands_blades0_1.glb"], "share": 3 }, { "lods": ["meshes/ashlands_blades1_0.glb", "meshes/ashlands_blades1_1.glb"], "share": 1 }],
+      "perSquareMetre": 0.8, "patches": { "size": 6, "cover": 0.35 }, "scale": [0.7, 1.2],
+      "followSlope": 0.5, "maxSlope": 35, "aboveWater": [0.1, 200],
+      "clear": { "doors": 2.0, "paths": 1.0, "objects": 0.2, "harvest": 0.6 },
+      "fade": [35, 50], "tint": 0.5, "wind": 0.35
+    },
+    {
+      "id": "wisps",
+      "on": ["textures/tx_ma_crackedearth.dds"],
+      "regions": ["molag mar region"],
+      "models": [{ "lods": ["meshes/molagamur_blades0_0.glb", "meshes/molagamur_blades0_1.glb"], "share": 1 }],
+      "perSquareMetre": 0.6, "patches": { "size": 6, "cover": 0.35 }, "scale": [0.7, 1.2],
+      "followSlope": 0.5, "maxSlope": 35, "aboveWater": [0.1, 200],
+      "clear": { "doors": 2.0, "paths": 1.0, "objects": 0.2, "harvest": 0.6 },
+      "fade": [35, 50], "tint": 0.4, "wind": 0.3
+    },
+    {
+      "id": "northgrass",
+      "on": ["textures/tx_bm_grass_01.dds", "textures/tx_bm_grass_02.dds", "textures/tx_bm_grass_03.dds", "textures/tx_bm_grass_dirt_01.dds"],
+      "regions": ["hirstaang forest region", "isinfier plains region", "brodir grove region"],
+      "models": [{ "lods": ["meshes/solstheim_blades0_0.glb", "meshes/solstheim_blades0_1.glb"], "share": 4 }, { "lods": ["meshes/solstheim_blades1_0.glb", "meshes/solstheim_blades1_1.glb"], "share": 1 }],
+      "perSquareMetre": 4.5, "patches": { "size": 4, "cover": 0.6 }, "scale": [0.7, 1.2],
+      "followSlope": 0.5, "maxSlope": 35, "aboveWater": [0.1, 200],
+      "clear": { "doors": 2.0, "paths": 1.0, "objects": 0.2, "harvest": 0.6 },
+      "fade": [35, 50], "tint": 0.5, "wind": 0.4
+    },
+    {
+      "id": "needles",
+      "on": ["textures/tx_bm_pine_needles_01.dds"],
+      "regions": ["hirstaang forest region", "isinfier plains region", "brodir grove region"],
+      "models": [{ "lods": ["meshes/solstheim_needles2_0.glb", "meshes/solstheim_needles2_1.glb"], "share": 1 }],
+      "perSquareMetre": 3, "patches": { "size": 4, "cover": 0.6 }, "scale": [0.7, 1.2],
+      "followSlope": 0.5, "maxSlope": 35, "aboveWater": [0.1, 200],
+      "clear": { "doors": 2.0, "paths": 1.0, "objects": 0.2, "harvest": 0.6 },
+      "fade": [35, 50], "tint": 0.4, "wind": 0
+    }
+  ]
+}

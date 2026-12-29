@@ -89,7 +89,9 @@ int32 UAshMaterialsCommandlet::Main(const FString& Params)
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshPackMasked"), AshMaterials::EKind::PackMasked},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshPackFoliage"), AshMaterials::EKind::PackFoliage},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshPackTranslucent"), AshMaterials::EKind::PackTranslucent},
-				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshPackTerrain"), AshMaterials::EKind::PackTerrain}})
+				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshPackTerrain"), AshMaterials::EKind::PackTerrain},
+				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshGrass"), AshMaterials::EKind::Grass},
+				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshGrassCut"), AshMaterials::EKind::GrassCut}})
 		{
 			UPackage* P = NewPackage(Name);
 			Save(P, AshMaterials::Build(P, FName(Name), Kind, DefaultArray, DefaultIndex, LinearArray));

@@ -111,6 +111,9 @@ struct Glb {
             if (!at["NORMAL"].isNull() && !read(at["NORMAL"], 3, nor, err)) return false;
             if (!at["TANGENT"].isNull() && !read(at["TANGENT"], 4, tan, err)) return false;
             if (!at["TEXCOORD_0"].isNull() && !read(at["TEXCOORD_0"], 2, uv, err)) return false;
+            std::vector<double> col;
+            const size_t colWidth = head["accessors"].at(size_t(at["COLOR_0"].number))["type"].text == "VEC3" ? 3 : 4;
+            if (!at["COLOR_0"].isNull() && !read(at["COLOR_0"], colWidth, col, err)) return false;
             if (!p["indices"].isNull() && !read(p["indices"], 1, idx, err)) return false;
             const size_t n = pos.size() / 3;
             const auto turned = [&](const std::vector<double>& v, size_t i, double w, size_t step = 3) {
@@ -131,6 +134,8 @@ struct Glb {
                 part.tangents.push_back({float(q[0]), float(q[1]), float(q[2]), float(tan[i * 4 + 3])});
             }
             for (size_t i = 0; i < uv.size() / 2; ++i) part.uvs.push_back({float(uv[i * 2]), float(uv[i * 2 + 1])});
+            for (size_t i = 0; i < col.size() / colWidth; ++i)
+                part.colours.push_back({float(col[i * colWidth]), float(col[i * colWidth + 1]), float(col[i * colWidth + 2]), colWidth == 4 ? float(col[i * colWidth + 3]) : 1.f});
             if (p["indices"].isNull()) for (size_t i = 0; i < n; ++i) idx.push_back(double(i));
             for (size_t i = 0; i + 2 < idx.size(); i += 3) {
                 if (idx[i] >= double(n) || idx[i + 1] >= double(n) || idx[i + 2] >= double(n)) { err = "a triangle names a missing vertex"; return false; }
@@ -235,6 +240,7 @@ std::vector<uint8_t> writeGlb(const GlbMesh& mesh, const std::string& name) {
         prims += std::string(prims.empty() ? "" : ",") + "{\"attributes\":{\"POSITION\":" + add(pos.data(), pos.size() * 12, pos.size(), "VEC3", 5126, box);
         if (nor.size() == pos.size()) prims += ",\"NORMAL\":" + add(nor.data(), nor.size() * 12, nor.size(), "VEC3", 5126, "");
         if (part.uvs.size() == pos.size()) prims += ",\"TEXCOORD_0\":" + add(part.uvs.data(), pos.size() * 8, pos.size(), "VEC2", 5126, "");
+        if (part.colours.size() == pos.size()) prims += ",\"COLOR_0\":" + add(part.colours.data(), pos.size() * 16, pos.size(), "VEC4", 5126, "");
         std::string targets;
         for (const GlbPart::Shape* f : {&part.talk, &part.blink}) {
             if (!shaped) break;

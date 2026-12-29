@@ -87,9 +87,12 @@ void AAshSky::BeginPlay()
 	Super::BeginPlay();
 	bBegun = true;
 	// Start in a weather rolled from the region, so arriving outside is not always clear.
-	Current = Next = PickWeather();
-	HoursToChange = FMath::FRandRange(0.5f, 1.f) * WeatherChangeHours;
-	RestoreSavedWeather();
+	if (!bTold)
+	{
+		Current = Next = PickWeather();
+		HoursToChange = FMath::FRandRange(0.5f, 1.f) * WeatherChangeHours;
+		RestoreSavedWeather();
+	}
 	UE_LOG(LogAshSky, Display, TEXT("Region %s, weather %s"), *RegionName, WeatherName(Current));
 	if (UGameInstance* GI = GetGameInstance())
 		if (UAshClockSubsystem* Clock = GI->GetSubsystem<UAshClockSubsystem>()) Clock->InitOnce(StartHour, TimeScale);
@@ -196,6 +199,8 @@ void AAshSky::SetRegion(int32 Index)
 	UE_LOG(LogAshSky, Display, TEXT("Region %s"), *RegionName);
 	// Before BeginPlay the first region just sets the chances BeginPlay rolls from.
 	if (!bBegun) return;
+	if (UAshReferenceState* RS = GetGameInstance() ? GetGameInstance()->GetSubsystem<UAshReferenceState>() : nullptr)
+		if (int32 Told = 0; RS->WeatherToCome.RemoveAndCopyValue(R.Name.ToLower(), Told)) { ForceWeather(Told, bFirst); bTold = true; return; }
 	const int32 W = PickWeather();
 	if (bFirst) { if (!RestoreSavedWeather()) ForceWeather(W, true); }
 	else if (W != Next) ForceWeather(W, false);

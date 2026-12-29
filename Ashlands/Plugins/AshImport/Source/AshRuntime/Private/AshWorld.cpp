@@ -1,4 +1,5 @@
 #include "AshWorld.h"
+#include "AshStray.h"
 
 #include "AshAssets.h"
 #include "AshCells.h"
@@ -312,7 +313,7 @@ void AAshWorldStreamer::UnloadCell(FIntPoint Cell)
 			if (A.IsValid())
 			{
 				// What is there at the same place when the player turns back must not be found twice: anything with a record goes now.
-				if (CVarBuildTime.GetValueOnGameThread() <= 0.f || A->FindComponentByClass<UAshReferenceComponent>()) { A->Destroy(); continue; }
+				if (CVarBuildTime.GetValueOnGameThread() <= 0.f || A->FindComponentByClass<UAshReferenceComponent>()) { AshStray::Keep(A.Get()); A->Destroy(); continue; }
 				A->SetActorHiddenInGame(true);
 				A->SetActorEnableCollision(false);
 				Leaving.Add(A);

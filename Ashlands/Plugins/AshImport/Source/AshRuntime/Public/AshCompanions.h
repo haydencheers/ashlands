@@ -19,6 +19,7 @@ namespace AshCompanions
 	// middle will be): companions close enough come too.
 	// The actor with this reference key sets on the player when next near.
 	ASHRUNTIME_API void Hunt(const FString& RefKey);
+	ASHRUNTIME_API TSet<FString>& Hunters();  // those told to fight who have not met the player yet (saved)
 	// bPursuit: through a door, those fighting the player come after them.
 	ASHRUNTIME_API void Travel(UWorld* World, const FString& Cell, const FVector& Arrival, bool bPursuit = false);
 }

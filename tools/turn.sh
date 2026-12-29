@@ -5,7 +5,10 @@
 # (tools/build.sh takes its own place.)
 Kind=test
 case "$1" in test|build|alone) Kind=$1; shift ;; esac
-Dir="$(git rev-parse --path-format=absolute --git-common-dir)/ashlands-turns"
+Common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+# Without Git (a ZIP from the web) there is only this checkout to think of.
+[ -n "$Common" ] || Common="$(cd "$(dirname "$0")/.." && pwd)/build"
+Dir="$Common/ashlands-turns"
 mkdir -p "$Dir"
 Mine=()
 leave() { local P; for P in "${Mine[@]}"; do rm -rf "$P"; done; Mine=(); }

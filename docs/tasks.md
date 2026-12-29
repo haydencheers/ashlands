@@ -33,7 +33,7 @@ Size: S an hour or two, M half a day, L a day or more, as rough guesses. `R/` is
 
 Decided by the owner on 29 December. The new art may be left out: it is a project of its own.
 
-**What must be there:** R-1 to R-3, R-5 to R-8, A-1 to A-4, P-1. **Wanted, dropped if late:** P-2, P-3, E-1, Q-1 to Q-3. **Not part of it:** the new art.
+**What must be there:** R-1 to R-3, R-5 to R-8, A-1 to A-4, P-1. **Wanted, dropped if late:** P-2, P-3, Q-1 to Q-3. **Not part of it:** the new art; the films (E-1, decided 29 December).
 R-4 was the largest unknown; its first version works since the 29th.
 
 | Day | Main work | Beside it |
@@ -41,12 +41,12 @@ R-4 was the largest unknown; its first version works since the 29th.
 | Tue 29 | Faces and pack heads (in work); this plan; P-1 | Q-1 (sub agent) |
 | Wed 30 | R-5 choosing the install, the message at the first start; A-1 | P-2 scattering; Q |
 | Thu 31 | A-2; R-7 built as a stranger would | Q |
-| Fri 1 | A-3, A-4; E-1 films | R-3 checks of terms |
+| Fri 1 | A-3, A-4 | R-3 checks of terms |
 | Sat 2 | What all that turns up | P-3 clutter by region |
 | Sun 3 | R-8: last checks; the owner plays, decides and publishes | |
 
 ### R-1 What becomes public. **Decided 29 December**
-Source code only, no programs to download. The work plans may be published too. Still the owner's: where (GitHub under which account), and whether issues and contributions are welcome.
+Source code only, no programs to download. The work plans may be published too. The name is Ashlands; the owner publishes it. No session does.
 
 ### R-2 What the repository holds. Lane R, M. **Done 29 December** ([public-check.md](public-check.md), `tools/public-copy.ps1`)
 - Run the leak gate over every tracked file (`leakgate <Data Files> <index> <folder> --release`), and look by hand at what it cannot see: `Content/Ashlands/Data/quest-targets.json`,
@@ -60,11 +60,13 @@ Source code only, no programs to download. The work plans may be published too. 
 
 Done when: a list of every finding with what was done, a script `tools/public-copy.ps1` that makes the folder to publish from a commit, and the leak gate passing on that folder.
 
-### R-3 Licence and names. Lane R, S. Licence decided 29 December: PolyForm Noncommercial 1.0.0
-- `LICENSE.md` and the notice in the README are there. **Left:** the checks below.
-- Check today's texts, not memory: the Unreal Engine licence (our source may be public; engine source may not be in it; what a free download must say), Bethesda's present rules for mods and
-  fan projects, the notices a packaged game needs (Unreal's third-party list, the MP3 reader).
-- README and title screen: needs an owned copy; not made, approved or supported by Bethesda or Microsoft; names belong to their owners. No logo or picture of the original's in our branding.
+### R-3 Licence and names. Lane R, S. **Checked 29 December** ([terms-check.md](terms-check.md)); one line of code and the owner's decisions open
+- Licence: PolyForm Noncommercial 1.0.0, decided 29 December; our copy is the official text. README and `LICENSE.md` carry the notices and say what the licence does not cover.
+- Read from the official texts: Unreal (new terms of 10 December 2026), Bethesda and ZeniMax, Steam, Microsoft, GitHub, PolyForm, dr_libs. Nothing found forbids publishing our source; nothing found of Bethesda's permits it by name.
+- The title screen says that this is an unofficial engine (29 December).
+- **Decided 29 December:** the owner knows the open risk with the original's licence and goes on; other engines for this game have been public for many years. That is tolerance, not permission.
+- **Left, owner:** a name or address in the `Required Notice`; a repository name without the original's; contributions; no pictures, or knowingly.
+- **Later:** Unreal's two sentences in the credits (F-f). Third-party notices only if a built game is ever given out.
 
 ### R-4 A game that runs without the editor. **Not part of the release** (R-1). First version works, 29 December
 Kept for one's own use, and because it finds faults the editor hides. What is left here waits, but for the message at the first start, which concerns everyone who builds it.
@@ -94,7 +96,7 @@ Done when: cases for found, chosen, wrong folder, one file changed.
 ### R-6 Words for strangers. Lane R, S. **First version done 29 December**; pictures open
 It says plainly that AI wrote it, driven and reviewed by a person, as the owner asked. README: what it is, what works and what does not (from plan-to-finish.md, honestly), how to play, how to build, controls, how to report a fault, that it was written with Claude. Pictures only as the owner approves.
 
-### R-7 A clean machine. Lane R, M. Needs R-5, R-6; the owner or a second computer
+### R-7 A clean machine. Lane R, M. Needs R-5, R-6; the owner or a second computer **This computer done 29 December; another one open**
 As a stranger would: a fresh copy from `tools/public-copy.ps1` in another folder, best under another user name, built by following the README and nothing else; a card by NVIDIA
 and one by AMD if possible. The first ten minutes of play, by hand. The other half of it, on this computer, can be done by a session.
 
@@ -141,18 +143,18 @@ measured: many different textures.
 
 ## A. Nothing is lost (stage 1)
 
-### A-1 Hours that pass run magic. Lanes C then A, S (B-003)
+### A-1 Hours that pass run magic. Lanes C then A, S (B-003) **Done 29 December**
 One function "so many hours pass" that every way of passing time calls (`AshSky::Advance`): spells, potions, diseases and summons run down; what harms harms, but waiting never kills outright without a word; pools fill as in rest or waiting.
 Done when: a one-minute curse is gone after an hour's wait; a long one has the right time left; poison takes its toll; a summoned creature is gone; a constant effect stays; training, travel and jail do the same.
 
-### A-2 A save keeps what it should. Lane A, M (B-004, B-005, B-006, B-009, B-014)
+### A-2 A save keeps what it should. Lane A, M (B-004, B-005, B-006, B-009, B-014) **Done 29 December**
 Magic on others with its time left; `SetPos` kept; a death a script waits for is kept; weather set for a region from afar; orders, `StopCombat` and `Resurrect` for people whose place is not loaded, kept until it is.
 Done when: a save in the middle of a fight, a spell and a quest gives back the same, one case for each item.
 
-### A-3 People stay where they went; orders in turn. Lane B then A, M (B-012, B-013)
+### A-3 People stay where they went; orders in turn. Lane B then A, M (B-012, B-013) **Done 29 December**, but for orders in turn (with mods)
 Where a living person is goes into the save and survives an unload, except for those whose record sends them home. A list of orders instead of one; "use" orders do use the thing.
 
-### A-4 Goods as evidence; a brawl warns. Lane B, S (B-016, B-015)
+### A-4 Goods as evidence; a brawl warns. Lane B, S (B-016, B-015) **Done 29 December**
 Goods taken go into the evidence chest of the nearest prison where the data names one. Fellow members: warnings first, then expelled.
 
 ### A-5 Smaller. Lane A, S (B-008, B-093, B-094)
@@ -209,7 +211,7 @@ Each card: read the line with `questcheck`, write `tests/sources/<line>.src`, ru
 ## E. World and sky (stage 4)
 | Card | Do | Items | Size |
 |---|---|---|---|
-| E-1 | **Films from the install** (decided: play). First find out what can read these old `.bik` files lawfully: the engine's own Bink reads newer ones, so test it; else a library under a licence that suits ours, or Windows' own. Then: full screen, sound, skipping with any button, scripts wait as in the original, a missing film is skipped. Never convert or ship one | B-021 | M |
+| E-1 | **Films from the install** (decided: play). First find out what can read these old `.bik` files lawfully: the engine's own Bink reads newer ones, so test it; else a library under a licence that suits ours, or Windows' own. Then: full screen, sound, skipping with any button, scripts wait as in the original, a missing film is skipped. Never convert or ship one. **29 December: looked into, not built; waits for the owner.** Neither Unreal's Bink nor Windows opens them, and the public descriptions lack four sets of constants ([spec/bink.md](../spec/bink.md)). Choices: (a) a separate agent takes only those constants from a decoder under the MIT licence into the spec, and we write our own; (b) a separately installed library under the LGPL; (c) no films in the first release | B-021 | L with (a), M with (b) |
 | E-2 | The wilds refill, bodies go | B-024 | M |
 | E-3 | Moons, stars, drifting clouds, the red moon | B-026 | M |
 | E-4 | Mournhold under the sky | B-020 | M |

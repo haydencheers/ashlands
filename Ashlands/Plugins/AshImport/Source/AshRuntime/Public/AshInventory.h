@@ -27,6 +27,7 @@ public:
 	// The inventory of a holder: the player for null, else a container, NPC or creature reference. A holder's
 	// first use builds its contents from its record (NPCO, leveled entries rolled with a seed from its key).
 	ash::items::Inventory& InventoryOf(const UAshReferenceComponent* Holder);
+	ash::items::Inventory& HolderByKey(const FString& Key);  // for one that is not loaded
 	ash::items::Inventory& PlayerInventory() { return Player; }
 
 	// What activation does with a reference that has no script of its own (or whose script calls Activate).

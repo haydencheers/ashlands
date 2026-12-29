@@ -14,7 +14,7 @@ void SAshTitleWindow::Construct(const FArguments& InArgs)
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 		[SNew(STextBlock).Text(FText::FromString(TEXT("ASHLANDS"))).Font(FCoreStyle::GetDefaultFontStyle("Bold", 56)).ColorAndOpacity(FLinearColor(1.f, 0.82f, 0.5f))]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 30)
-		[SNew(STextBlock).Text(FText::FromString(TEXT("a remaster for your copy of Morrowind"))).Font(FCoreStyle::GetDefaultFontStyle("Italic", 14)).ColorAndOpacity(FLinearColor(0.75f, 0.68f, 0.55f))];
+		[SNew(STextBlock).Text(FText::FromString(TEXT("An unofficial engine. Needs your own copy of the Morrowind game. Not made or approved by Bethesda."))).Font(FCoreStyle::GetDefaultFontStyle("Italic", 14)).ColorAndOpacity(FLinearColor(0.75f, 0.68f, 0.55f))];
 	for (int32 I = 0; I < InArgs._Choices.Num(); ++I)
 		Box->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0, 4)
 		[

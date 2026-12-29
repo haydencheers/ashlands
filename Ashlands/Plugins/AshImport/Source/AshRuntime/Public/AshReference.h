@@ -23,6 +23,7 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ash") int32 Count = 1;   // NAM9: how many a placed stack holds
 	UPROPERTY(EditAnywhere, Category = "Ash") bool bPersistent = false;
 	FVector Angles = FVector::ZeroVector, StartAngles = FVector::ZeroVector;  // degrees about the original x, y, z
+	FTransform PutAt = FTransform::Identity;  // where the data or a script put it, before it is moved to where it was last
 	UPROPERTY(EditAnywhere, Category = "Ash") FName Faction;     // CNAM: the faction that owns it, lower case
 	UPROPERTY(EditAnywhere, Category = "Ash") int32 FactionRank = 0;  // INDX: the rank from which members may use it
 	UPROPERTY(EditAnywhere, Category = "Ash") FName OwnerGlobal; // BNAM: free to use while this global is not 0
@@ -108,6 +109,7 @@ public:
 	TMap<FString, FString> Orders;
 	// Where scripts have turned or slid things to, and water they have raised or drained (by cell, Unreal height).
 	TMap<FString, FTransform> Posed;
+	TMap<FString, FTransform> Strayed;  // the living who walked, fought or fled well away from where they were put (AshStray)
 	TMap<FString, FVector> PosedAngles;
 	TMap<FString, float> Water;
 	TMap<FString, FString> Rolls;  // what a placed levelled list came up with, by cell#refnum (empty: nothing)
@@ -133,7 +135,8 @@ public:
 	TSet<FString> MapMarks;        // places ShowMap revealed
 	TSet<FIntPoint> Explored;      // squares of the world seen from near by, four to a cell's side (the map shows only these)
 	TMap<FString, int32> Reactions;  // "faction|towards": what ModFactionReaction added
-	TMap<FString, TArray<uint8>> RegionChances;  // weather chances ModRegion set, by region name (lower case)
+	TMap<FString, TArray<uint8>> RegionChances;
+	TMap<FString, int32> WeatherToCome;  // set by a script for a region (lower case) the player was not in; taken on arrival  // weather chances ModRegion set, by region name (lower case)
 	TSet<FString> Flags;           // switches scripts set and ask about; what was done for quests (AshQuests.h)
 	TSet<FString> Unsaved;         // DontSaveObject: placement and script variables are left out of saves
 	TArray<FString> ListEdits;     // levelled lists scripts have changed

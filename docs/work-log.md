@@ -376,6 +376,54 @@ The first entries were written the same morning, some hours after the work, from
   card; high 0.4 ms at most. Single runs differ more than that, as other work ran on the computer. Flying low over 150 m in seven seconds, three times each: longest frames 59, 28 and 23 ms off, 15, 18 and 20 on medium, 28, 17 and 20 on high. A cell takes some 60 ms on a worker, at most 0.45 s when busy.
 - **Not checked:** by the owner; other cards; with the art project's ground; wind in motion (only still pictures); a pack of someone else's with holes in its pictures (`M_AshGrassCut` is made, never seen).
 
+### Magic runs on while hours pass; the first build by a stranger
+- **What:** spells, potions, poison and summons run on and run out while one rests, waits, travels, trains or sits in jail (B-003). Poison breaks off a rest before it kills. Creatures summoned indoors appear at last,
+  the player's and an enemy's (D129): they had been put down in a square of land that is not there in a room. The build scripts no longer wait for an hour where there is no Git.
+- **Decided by:** the plan (A-1, R-7). Mine: an hour is as long for a spell as it is in play (two minutes at the usual clock); nobody is killed outright by passing time, and the player is woken at a tenth of their
+  health; a vampire who waits outdoors by day is not burnt for it yet.
+- **Sources:** none; found by our own tests.
+- **Checked:** five cases, a format test, the whole suite. The public copy was put into an empty folder and built and started by the README's commands alone: library, tests (241 passed), game, title, new game. It was the same
+  computer, with Unreal, Visual Studio and the driver's prepared light already there. Not checked: Visual Studio 2022; another computer; an enemy's summons indoors in play.
+
+### Films: what could play them (E-1, nothing built)
+- **What:** all 17 films are Bink 1, revision `i`. Unreal's own Bink library refuses every one ("No Bink 1 support"); Windows' Media Foundation refuses the three tried. The public descriptions explain the container, the
+  sound and most of the picture, but not four sets of constants without which no picture comes out. Found and measured facts are in [spec/bink.md](../spec/bink.md), with how the 53 script calls use films.
+- **Why it stops here:** every way left needs the owner: taking constants out of somebody's decoder, or asking players to install a library. The code is unchanged: films are still passed over and scripts carry on.
+- **Decided by:** the owner that films are played. That no decoder's source is read, and to stop if no clean way is found: the lead's brief to the sub agent, which stopped.
+- **Sources:** the files and scripts; Unreal's Bink headers; MultimediaWiki and the blog "Kostya's Boring Codec World", facts only. READMEs and licences, not source, of the decoders found. A web search returned a few lines
+  *about* FFmpeg's decoder (names of its parts, no constants); none of it is used.
+- **Checked:** two small trial programs outside the repository; every frame's offsets and lengths in all 17 files. Not checked: that the described parts really decode; any decoder found; whether MIT is truly the
+  licence of what `bonkdec` holds, which rests on its author's word; Unreal's present licence on LGPL libraries (its page refused to be read). No build and no test run, as only documents changed.
+
+### The terms of others, read for the release (R-3)
+- **What:** [terms-check.md](terms-check.md): what Unreal's, Bethesda's, ZeniMax's, Steam's, Microsoft's, GitHub's and PolyForm's texts say about publishing our source, each point marked as fact, our reading or
+  a question for others. The README names the trademarks and their owner, carries Unreal's notices and says what our licence does not cover; the head of LICENSE.md says the same of Epic's code; PLAN.md no longer has the original's name in its title.
+- **Why:** card R-3. The terms had been known only from memory or from an old copy, and Epic changed its own on 10 December 2026.
+- **Found:** Epic leaves our code to us. Nothing of Bethesda's permits or names an engine like this, and one sentence of Morrowind's licence can be read against it: the largest open risk. Our licence text is the official one.
+- **Decided by:** the check was planned by the owner and the lead. The wording is the helper agent's. What to do about the open risks is the owner's, and undecided.
+- **Sources:** the official pages listed in terms-check.md; `license.txt` in the player's own install; Epic's component record in the installed engine. Web searches were used to find them. One search also returned a
+  summary of a thread in OpenMW's forum about what licences can forbid; it was not opened or used, and held nothing on how the engine works.
+- **Checked:** the licence compared with the official text by program; the 23 `.uasset` files searched for engine paths and notices; every line of our code of 50 characters or more looked for in Unreal's source, plugins and shaders, today's grass code included: 65 of 18,030 found, all common idioms or SHA-256's public numbers.
+- **Not checked:** Epic's website, which refuses automated reading (Epic's own copy on GitHub was read instead); Epic's brand rules; trademark registers; any country's law. Not legal advice. The title screen still has its old line; nothing was built.
+
+### A save forgets less
+- **What:** kept now, in a save and when a place is left and entered again: magic on other people with the time it has left, and what scripts gave them (B-004); things a script put somewhere with `SetPos` (B-005); deaths no script has
+  heard of yet, and orders to attack somebody not met yet (B-006); weather set for a region the player is not in, which waits for them (B-009). Raising the dead and stopping a fight reach people who are elsewhere (B-014). Save
+  version 23; older saves are read.
+- **Decided by:** the plan (A-2). The films are moved to after the release, as the owner agreed.
+- **Found on the way:** someone under a spell whose place was left and entered again had the spell counted twice, or taken off numbers that never held it. Mended.
+- **Sources:** the audit of 29 December.
+- **Checked:** five new cases in tests/cases/save.txt; the whole suite. Copies of three older saves of the owner, two characters, were loaded, saved and loaded again. Not checked: Tribunal's machines and weather quests in play.
+
+### People stay where they went; evidence, warnings, and who may arrest
+- **What:** the living who walked, fought or fled more than three metres beyond their usual round are found there again after a load and when their place is entered anew (B-012; `AshStray.cpp`, save version 24).
+  What is stolen goes into the chest marked as evidence in the nearest prison at an arrest, and is not destroyed (B-016). A blow or a hand in a pocket among guild brothers brings a warning the first time (B-015). Only
+  guards arrest: others of a watchful mind used to walk up as well and then had nothing to say about it (D130).
+- **Decided by:** the plan (A-3, A-4). Mine: the three metres; one warning for each guild, none for murder. Left out: several orders in a record one after another, and orders to use a thing (B-013), as the three
+  games hardly have the first and never the second; it goes with mods.
+- **Sources:** the data: the eight evidence chests, and that the lines of an arrest are for the class of guards alone.
+- **Checked:** three new cases and the whole suite. Not checked: a long fight or flight across cells in play; how the original warns, if it does.
+
 ### Quest tests: Carnius, the werewolf, small quests, the Threads
 - **What:** 79 quest cases, and one for sealed letters (`items`). Raven Rock on Carnius' side (5, `raven-rock-carnius`); Bloodmoon as a werewolf, from the first night to the hunt and both cures (7, `werewolf`); small quests of Mournhold
   (25), Vivec and Ebonheart (14), Solstheim (11) and other places (16 more in `towns`, with the lady's ring and the back path to Wraithguard as far as the gauntlet); 26 Threads of the Webspinner in one case.

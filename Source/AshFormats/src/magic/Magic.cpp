@@ -177,6 +177,21 @@ Pulse Effects::tick(float seconds) {
     return p;
 }
 
+float Effects::secondsUntil(float health, float maxHealth, float heals, float least, float seconds) const {
+    Effects copy = *this;
+    constexpr float kStep = 1.f;
+    for (float t = 0; t < seconds; t += kStep) {
+        bool more = false;  // nothing left that harms: the rest is healing
+        for (const Active& a : copy.list)
+            more = more || a.effect == fx::FireDamage || a.effect == fx::ShockDamage || a.effect == fx::FrostDamage || a.effect == fx::DamageHealth || a.effect == fx::Poison || a.effect == fx::AbsorbHealth;
+        if (!more) return seconds;
+        const float dt = std::min(kStep, seconds - t);
+        health = std::min(maxHealth, health + copy.tick(dt).health + heals * dt);
+        if (health < least) return t;
+    }
+    return seconds;
+}
+
 Modifiers Effects::modifiers() const {
     Modifiers m;
     for (int i = 0; i < character::AttributeCount; ++i) m.attributes[i] = -damagedAttribute[i];

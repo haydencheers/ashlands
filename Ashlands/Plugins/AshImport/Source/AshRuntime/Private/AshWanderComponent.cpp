@@ -8,6 +8,7 @@
 #include "AshActors.h"
 #include "AshCells.h"
 #include "AshReference.h"
+#include "AshStray.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
@@ -39,6 +40,12 @@ void UAshWanderComponent::BeginPlay()
 	bool bVariants = false;
 	for (int32 I = 0; I < IdleVariants.Num() && I < IdleChances.Num(); ++I) bVariants |= IdleVariants[I] && IdleChances[I] > 0;
 	if (!CanWander() && !bVariants) SetComponentTickEnabled(false);
+}
+
+void UAshWanderComponent::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (Reason == EEndPlayReason::LevelTransition) AshStray::Keep(GetOwner());  // the player goes through a door
+	Super::EndPlay(Reason);
 }
 
 void UAshWanderComponent::Play(UObject* Anim, bool bLoop)
@@ -105,6 +112,8 @@ bool UAshWanderComponent::StartWalk()
 void UAshWanderComponent::GoHome()
 {
 	if (Home.IsZero() || !Mesh) return;
+	const UAshReferenceComponent* Ref = GetOwner()->FindComponentByClass<UAshReferenceComponent>();
+	if (Ref && !Ref->PutAt.Equals(FTransform::Identity)) Home = Ref->PutAt.GetLocation();
 	GetOwner()->SetActorLocation(Home);
 	Resume();
 }

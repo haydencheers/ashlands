@@ -77,3 +77,11 @@ pause 1.5
 expect health guar >= 8
 expect health guar <= 23
 expect magicka < $before
+
+# In a room as well as outdoors (D129): summoned creatures were put down in a square of land that was not there.
+case: a-summons-comes-indoors
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+run Player->Cast "summon scamp" "Player"
+wait here scamp_summon == 1 within 3
+expect apart scamp_summon < 500

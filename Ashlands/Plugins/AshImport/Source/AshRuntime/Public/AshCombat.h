@@ -102,8 +102,12 @@ public:
 		(bMurder ? SeenMurders : SeenDeaths).Add(RefKey);
 		return true;
 	}
+	bool IsUnheard(const FString& RefKey) const { return JustDied.Contains(RefKey); }  // (tests)
 	// This reference was struck with this weapon since the last frame (HitOnMe).
 	bool HitThisFrame(const FString& RefKey, const FString& Weapon) const { return JustHit.Contains((RefKey + TEXT("|") + Weapon).ToLower()); }
+	// What the player stole goes into the chest marked as evidence in the nearest prison (B-016).
+	void ImpoundStolen();
+	bool IsGuard(const class UAshReferenceComponent& Who) const;
 	// The guard who came to arrest the player: dialogue's Alarmed condition is true for him.
 	bool IsArresting(const AActor* A) const { return A && Arresting.Get() == A; }
 

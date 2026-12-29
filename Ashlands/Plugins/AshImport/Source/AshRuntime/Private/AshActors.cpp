@@ -11,6 +11,7 @@
 #include "AshCombatComponent.h"
 #include "AshData.h"
 #include "AshReference.h"
+#include "AshStray.h"
 #include "AshScripts.h"
 #include "AshSoundGen.h"
 #include "AshUnits.h"
@@ -377,6 +378,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAshSitCmd(TEXT("Ash.Sit"), TEXT("Ash
 		static TWeakObjectPtr<AActor> Lamps;
 		if (Lamps.IsValid()) Lamps->Destroy();
 		ACharacter* Me = Cast<ACharacter>(UGameplayStatics::GetPlayerPawn(W, 0));
+		if (Me) Me->SetActorEnableCollision(Args.IsEmpty());  // no wall pushes the eye aside while looking
 		if (Me && Args.IsEmpty()) Me->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
 		UAshReferenceSubsystem* Refs = UAshReferenceSubsystem::Get(W);
 		const TArray<UAshReferenceComponent*> Found = Args.Num() && Refs ? Refs->Find(FName(*Args[0])) : TArray<UAshReferenceComponent*>();
@@ -1093,6 +1095,7 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 	RC->Cell = CellName;
 	RC->RefNum = int32(Ref.refNum);
 	RC->bPersistent = Ref.persistent;
+	AshStray::Return(*A, *RC);  // before anything looks at where they stand
 	A->AddInstanceComponent(RC);
 	RC->RegisterComponent();
 

@@ -3,6 +3,9 @@ Required Notice: Copyright 2026 the author of Project Ashlands
 This licence covers our own source code, documents and content files, the grass and clutter included. It gives no rights to the original game, to Unreal Engine, or to anything
 else that belongs to others.
 
+Unreal Engine is not part of this work. Should anything here turn out to be Epic Games' code or adapted from it, that part is under the Unreal Engine End User License Agreement
+and not under this licence.
+
 ---
 
 # PolyForm Noncommercial License 1.0.0

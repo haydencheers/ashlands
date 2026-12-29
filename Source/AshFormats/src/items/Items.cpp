@@ -87,13 +87,19 @@ int32_t Inventory::removeExact(std::string_view id, int32_t count, const StackSt
     return removed;
 }
 
-int32_t Inventory::removeStolen() {
-    int32_t n = 0;
+std::vector<ItemStack> Inventory::takeStolen() {
+    std::vector<ItemStack> out;
     for (size_t i = stacks_.size(); i-- > 0;)
         if (!stacks_[i].state.owner.empty()) {
-            n += stacks_[i].count;
+            out.push_back(std::move(stacks_[i]));
             stacks_.erase(stacks_.begin() + ptrdiff_t(i));
         }
+    return out;
+}
+
+int32_t Inventory::removeStolen() {
+    int32_t n = 0;
+    for (const ItemStack& s : takeStolen()) n += s.count;
     return n;
 }
 

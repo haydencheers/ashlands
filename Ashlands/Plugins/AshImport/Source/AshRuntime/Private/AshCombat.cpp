@@ -945,7 +945,7 @@ void UAshCombatSubsystem::CommitCrime(uint8 Crime, AActor* Victim, int32 StolenV
 		if (!bSeen) AshChatter::Say(C->GetOwner(), Crime == uint8(ash::combat::Crime::Murder) || Crime == uint8(ash::combat::Crime::Assault) ? "Alarm" : "Thief");
 		bSeen = true;
 		// Guards who witness an assault or murder fight; others may too (Fight, I).
-		if ((Crime == uint8(ash::combat::Crime::Assault) || Crime == uint8(ash::combat::Crime::Murder)) && C->GetStats().ai.alarm >= 100 && C->GetOwner() != Victim)
+		if ((Crime == uint8(ash::combat::Crime::Assault) || Crime == uint8(ash::combat::Crime::Murder)) && C->GetStats().ai.alarm >= 100 && C->GetOwner() != Victim && RefOf(C->GetOwner()) && IsGuard(*RefOf(C->GetOwner())))
 			Arresting = C->GetOwner();
 	}
 	if (!bSeen) { UE_LOG(LogAshFight, Display, TEXT("Crime %d unseen"), Crime); return; }
@@ -954,20 +954,88 @@ void UAshCombatSubsystem::CommitCrime(uint8 Crime, AActor* Victim, int32 StolenV
 		if (const ash::esm::BaseObject* B = D->findBase(TCHAR_TO_UTF8(*Wronged->BaseId.ToString())); B && B->actor && !B->actor->faction.empty())
 			if (UAshDialogueSubsystem* Talk = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>(); Talk && Talk->Factions.member(B->actor->faction) && !Talk->Factions.expelled(B->actor->faction))
 			{
-				Talk->Factions.expel(B->actor->faction);
-				if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(TEXT("Your guild will hear of this: you have been expelled."));
+				// Blows or a hand in a pocket, once, are forgiven with a warning (B-015); murder is not, nor the second time.
+				UAshReferenceState* Kept = GetGameInstance()->GetSubsystem<UAshReferenceState>();
+				const FString Warned = TEXT("warned|") + FString(UTF8_TO_TCHAR(B->actor->faction.c_str())).ToLower();
+				const bool bFirst = Kept && Crime != uint8(ash::combat::Crime::Murder) && !Kept->Flags.Contains(Warned);
+				if (bFirst) Kept->Flags.Add(Warned);
+				else Talk->Factions.expel(B->actor->faction);
+				if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>())
+					M->Show(bFirst ? TEXT("Your guild will hear of this. Do it again and you will be expelled.") : TEXT("Your guild will hear of this: you have been expelled."));
 			}
 	const int32 Add = ash::combat::bounty(*D, ash::combat::Crime(Crime), StolenValue);
 	Bounty += Add;
 	UE_LOG(LogAshFight, Display, TEXT("Crime %d seen: bounty +%d = %d"), Crime, Add, Bounty);
 }
 
+namespace
+{
+using FSpot = std::array<float, 2>;
+
+// Where a room's doors come out under the sky, through other rooms if need be.
+std::vector<FSpot> SpotsOutside(const ash::esm::WorldDatabase& D, const std::string& Room)
+{
+	std::vector<FSpot> Out;
+	std::vector<std::string> Seen{ash::esm::toLowerAscii(Room)}, Now = Seen;
+	for (int32 Step = 0; Step < 5 && Out.empty() && !Now.empty(); ++Step)
+	{
+		std::vector<std::string> Next;
+		for (const std::string& Name : Now)
+			if (const ash::esm::MergedCell* Cell = D.findInterior(Name))
+				for (const auto& P : Cell->refs)
+				{
+					if (!P.ref.door) continue;
+					if (P.ref.door->cell.empty()) { Out.push_back({P.ref.door->pos[0], P.ref.door->pos[1]}); continue; }
+					const std::string To = ash::esm::toLowerAscii(P.ref.door->cell);
+					if (std::find(Seen.begin(), Seen.end(), To) == Seen.end()) { Seen.push_back(To); Next.push_back(To); }
+				}
+		Now = std::move(Next);
+	}
+	return Out;
+}
+}
+
+void UAshCombatSubsystem::ImpoundStolen()
+{
+	UGameInstance* GI = GetGameInstance();
+	UAshInventorySubsystem* Inv = GI->GetSubsystem<UAshInventorySubsystem>();
+	const ash::esm::WorldDatabase* D = FightDb(GI);
+	const APawn* P = ThePlayer(GI->GetWorld());
+	const UAshScriptSubsystem* Sc = GI->GetSubsystem<UAshScriptSubsystem>();
+	if (!Inv || !D) return;
+	const std::vector<ash::items::ItemStack> Taken = Inv->PlayerInventory().takeStolen();
+	if (Taken.empty()) return;
+	const FString Room = P ? FAshCellBuilder::InteriorName(P->GetWorld()) : FString();
+	std::vector<FSpot> From;
+	if (!Room.IsEmpty()) From = SpotsOutside(*D, TCHAR_TO_UTF8(*Room));
+	else if (P) From.push_back({float(P->GetActorLocation().X / AshConvert::DefaultUnitScale), float(-P->GetActorLocation().Y / AshConvert::DefaultUnitScale)});
+	FString Chest, Where;
+	float Best = 0.f;
+	for (const auto& [Name, Cell] : D->interiors())
+		for (const auto& R : Cell.refs)
+		{
+			if (ash::esm::toLowerAscii(R.ref.baseId) != "stolen_goods") continue;
+			float Near = 1e30f;  // nowhere to measure from: any will do
+			for (const FSpot& A : SpotsOutside(*D, Cell.header.name))
+				for (const FSpot& B : From) Near = FMath::Min(Near, FMath::Square(A[0] - B[0]) + FMath::Square(A[1] - B[1]));
+			if (!Chest.IsEmpty() && Near >= Best) continue;
+			Best = Near;
+			Where = UTF8_TO_TCHAR(Cell.header.name.c_str());
+			Chest = FString::Printf(TEXT("%s#%d#stolen_goods"), *Where, int32(R.ref.refNum));
+		}
+	if (Chest.IsEmpty()) return;
+	ash::items::Inventory& Into = Inv->HolderByKey(Chest);
+	int32 Count = 0;
+	for (const ash::items::ItemStack& S : Taken) { Into.add(S.id, S.count, S.state); Count += S.count; }
+	UE_LOG(LogAshFight, Display, TEXT("%d stolen things are kept as evidence in %s"), Count, *Where);
+	if (UAshMessageSubsystem* M = GI->GetSubsystem<UAshMessageSubsystem>()) M->Show(FString::Printf(TEXT("What you stole is kept as evidence: %s."), *Where));
+}
+
 void UAshCombatSubsystem::PayFine(bool bKeepStolen)
 {
 	// The gold itself: the guards' result scripts take it (Player->RemoveItem gold_001 ..., O), so not again here.
 	UE_LOG(LogAshFight, Display, TEXT("Fine settled (bounty %d)%s"), Bounty, bKeepStolen ? TEXT(" (keeping stolen goods)") : TEXT(""));
-	if (!bKeepStolen)
-		if (UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>()) Inv->PlayerInventory().removeStolen();
+	if (!bKeepStolen) ImpoundStolen();
 	Bounty = 0;
 	Arresting.Reset();
 	for (UAshCombatComponent* C : UAshCombatComponent::All(GetGameInstance()->GetWorld()))
@@ -987,7 +1055,7 @@ void UAshCombatSubsystem::GoToJail()
 		if (C->GetTarget() == ThePlayer(GetGameInstance()->GetWorld()) && !C->bCreature) C->StopCombat();
 	RestorePlayer();
 	// Stolen goods are forfeit, and the sentence ends at the gate of the nearest prison.
-	if (UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>()) Inv->PlayerInventory().removeStolen();
+	ImpoundStolen();
 	if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>()) Mg->GoToNearest("prisonmarker", TEXT("Prison"));
 	// The guard stays behind. Next frame: this runs from their line, which is still being shown.
 	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float)
@@ -1006,6 +1074,14 @@ void UAshCombatSubsystem::ReleaseArrest()
 	UAshCombatComponent* GC = G ? G->FindComponentByClass<UAshCombatComponent>() : nullptr;
 	if (!G || (GC && (GC->IsDead() || GC->IsFighting()))) return;
 	if (UAshWanderComponent* Wc = G->FindComponentByClass<UAshWanderComponent>(); Wc && Wc->PackageCode() == 3) Wc->AiTravel(ArrestFrom);
+}
+
+// Only guards arrest (the lines for it are theirs alone): others of a watchful mind call for one.
+bool UAshCombatSubsystem::IsGuard(const UAshReferenceComponent& Who) const
+{
+	const ash::esm::WorldDatabase* D = FightDb(GetGameInstance());
+	const ash::esm::BaseObject* B = D ? D->findBase(TCHAR_TO_UTF8(*Who.BaseId.ToString())) : nullptr;
+	return B && B->actor && ash::esm::toLowerAscii(B->actor->cls).find("guard") != std::string::npos;
 }
 
 void UAshCombatSubsystem::ScanForArrest(float DeltaTime)
@@ -1038,7 +1114,8 @@ void UAshCombatSubsystem::ScanForArrest(float DeltaTime)
 		for (UAshCombatComponent* C : UAshCombatComponent::All(W))
 		{
 			if (C->IsDead() || C->bCreature || C->IsFighting() || C->GetStats().ai.alarm < 100) continue;
-			if (const UAshReferenceComponent* R = RefOf(C->GetOwner()); !R || R->IsDisabled()) continue;
+			const UAshReferenceComponent* R = RefOf(C->GetOwner());
+			if (!R || R->IsDisabled() || !IsGuard(*R)) continue;
 			const float D = float(FVector::Dist(C->GetOwner()->GetActorLocation(), P->GetActorLocation()));
 			// A price this high is a death warrant: no talk.
 			if (Bounty >= 5000 && D < 2000.f && Notices(C->GetOwner())) { C->StartCombat(P); continue; }

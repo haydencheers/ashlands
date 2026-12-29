@@ -10,6 +10,7 @@
 #include "AshMagic.h"
 #include "AshPlayer.h"
 #include "AshReference.h"
+#include "AshStray.h"
 #include "AshScripts.h"
 #include "AshSky.h"
 #include "AshUnits.h"
@@ -112,11 +113,13 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 		P.Position = At;
 		P.Yaw = Yaw;
 		State->Moved.Add(Key, P);
+		AshStray::Forget(*State, Key);
 		const FString Here = FAshCellBuilder::InteriorName(W);
 		const bool bHere = bOutdoors ? Here.IsEmpty() : Here.Equals(Cell, ESearchCase::IgnoreCase);
 		if (bHere && Me)
 		{
 			Me->SetActorLocationAndRotation(ToUnreal(At), FRotator(0.f, FMath::RadiansToDegrees(Yaw), 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+			Self->PutAt = Me->GetActorTransform();
 			if (UAshWanderComponent* Wc = Me->FindComponentByClass<UAshWanderComponent>()) Wc->Resume();
 		}
 		else if (Me) Me->Destroy();  // it is somewhere else now
@@ -319,12 +322,14 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 	if (Is(TEXT("ChangeWeather")) || Is(TEXT("GetCurrentWeather")))
 	{
 		TActorIterator<AAshSky> Sky(W);
-		if (Sky)
+		const bool bHere = Sky && Sky->Regions.IsValidIndex(Sky->GetRegion()) && Sky->Regions[Sky->GetRegion()].Name.Equals(Text(0), ESearchCase::IgnoreCase);
+		if (Is(TEXT("GetCurrentWeather")))
 		{
-			if (Is(TEXT("GetCurrentWeather"))) Out = Sky->GetWeather();
-			else if (Sky->Regions.IsValidIndex(Sky->GetRegion()) && Sky->Regions[Sky->GetRegion()].Name.Equals(Text(0), ESearchCase::IgnoreCase))
-				Sky->ForceWeather(int32(Num(1)), false);
+			const UAshClockSubsystem* Clock = GI->GetSubsystem<UAshClockSubsystem>();
+			Out = Sky ? Sky->GetWeather() : Clock ? FMath::Max(0, Clock->SavedCurrent) : 0;  // in a room: as it was outside
 		}
+		else if (bHere) Sky->ForceWeather(int32(Num(1)), false);
+		else if (UAshReferenceState* Kept = GI->GetSubsystem<UAshReferenceState>()) Kept->WeatherToCome.Add(Text(0).ToLower(), int32(Num(1)));  // waits for the player
 		return true;
 	}
 	if (Is(TEXT("HasSoulGem")) || Is(TEXT("RemoveSoulGem")))

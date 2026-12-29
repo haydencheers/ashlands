@@ -1,4 +1,4 @@
-# Morrowind Remastered — Clean-Room Engine & Remaster Plan
+# Project Ashlands — Clean-Room Engine and Remaster Plan
 
 *Status: draft v0.2 (2026-12-23). Working codename: **Project Ashlands** (we should not use "Morrowind" or "Elder Scrolls" in a product name — those are Bethesda/ZeniMax trademarks).*
 
@@ -36,7 +36,7 @@ The build is private until the release, which the owner wants by 3 January 2027 
   - A byte hash of every original file, and of every decoded payload (texture pixels, mesh vertex buffers, audio samples).
   - A perceptual hash for textures, to catch an original that was only resaved or resized.
   - A geometry fingerprint for meshes (vertex count, bounds, sorted positions).
-- **Remastered assets.** We plan to distribute them, and that is common practice in the modding scene. They are still derivative works, though. Distribution depends on Bethesda tolerating it, not on a right we hold. The more an asset is reinterpreted rather than upscaled, the safer it is. Before any public release, check Bethesda's current mod policy.
+- **Remastered assets.** We plan to distribute them, and that is common practice in the modding scene. They are still derivative works, though. Distribution depends on Bethesda tolerating it, not on a right we hold. The more an asset is reinterpreted rather than upscaled, the safer it is. Bethesda's present terms were read on 29 December 2026 ([docs/terms-check.md](docs/terms-check.md)): none we found permits it.
 - **AI model licences.** Every model in the pipeline needs weights licensed for producing distributable output. Record the model and version on each asset.
 - **Fonts.** The fonts in `Data Files/Fonts` are licensed typefaces (for example Magic Cards and Century Gothic). Replace them with openly licensed fonts.
 - **Engine code** is all ours, so we can choose any license for it.

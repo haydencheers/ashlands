@@ -182,6 +182,7 @@ void AddReference(AActor* A, const ash::esm::CellRef& Ref, const ash::esm::BaseO
 	C->StartAngles = C->Angles;
 	A->AddInstanceComponent(C);
 	C->RegisterComponent();
+	C->PutAt = A->GetActorTransform();
 	// Where a script left it.
 	if (const UGameInstance* GI = A->GetGameInstance())
 		if (const UAshReferenceState* State = GI->GetSubsystem<UAshReferenceState>())
@@ -191,6 +192,7 @@ void AddReference(AActor* A, const ash::esm::CellRef& Ref, const ash::esm::BaseO
 				if (USceneComponent* Root = A->GetRootComponent()) Root->SetMobility(EComponentMobility::Movable);
 				A->SetActorTransform(*Left);
 				if (const FVector* Turned = State->PosedAngles.Find(C->Key())) C->Angles = *Turned;
+				C->PutAt = *Left;
 			}
 	if (const UAshReferenceState* S = A->GetGameInstance() ? A->GetGameInstance()->GetSubsystem<UAshReferenceState>() : nullptr)
 		if (const float* Scale = S->Scale.Find(C->Key())) A->SetActorScale3D(FVector(*Scale));

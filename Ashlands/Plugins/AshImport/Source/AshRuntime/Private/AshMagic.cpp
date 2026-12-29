@@ -80,6 +80,12 @@ UAshMagicSubsystem* UAshMagicSubsystem::Get(const UObject* WorldContext)
 	return W && W->GetGameInstance() ? W->GetGameInstance()->GetSubsystem<UAshMagicSubsystem>() : nullptr;
 }
 
+void UAshMagicSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	if (UAshClockSubsystem* Clock = Collection.InitializeDependency<UAshClockSubsystem>()) Clock->HoursPassed.AddUObject(this, &UAshMagicSubsystem::HoursPass);
+}
+
 const ash::esm::WorldDatabase* UAshMagicSubsystem::Db() const
 {
 	const UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
@@ -135,6 +141,12 @@ void UAshMagicSubsystem::Learn(const FString& Id)
 UAshMagicSubsystem::FState& UAshMagicSubsystem::StateOf(UAshReferenceComponent* Ref)
 {
 	FState& State = States.FindOrAdd(Ref ? Ref->Key() : kPlayerKey);
+	if (Ref && State.Ref.Get() != Ref)
+	{
+		// Their place was left and entered again: the numbers they fight with are new, without what is at work on them.
+		State.bBack = State.bBack || !State.Effects.list.empty();
+		State.Applied = {};
+	}
 	State.Ref = Ref;
 	const ash::esm::WorldDatabase* D = Db();
 	if (Ref && !State.bInnate && D)
@@ -341,8 +353,11 @@ void UAshMagicSubsystem::Apply(const FString& Key, FState& State, float DeltaTim
 	}
 	else if (Cb->IsPlayerDead()) return;
 	ash::combat::Stats& S = Actor ? Actor->GetStats() : Cb->PlayerStats();
+	const float Was = S.health;
 	Shift(S, Now, State.Applied);
 	State.Applied = Now;
+	if (Actor && State.bBack) S.health = FMath::Min(Was, S.maxHealth);
+	State.bBack = false;
 
 	S.magicka = FMath::Clamp(S.magicka + P.magicka, 0.f, FMath::Max(S.maxMagicka, S.magicka));
 	S.fatigue = FMath::Clamp(S.fatigue + P.fatigue, 0.f, FMath::Max(S.maxFatigue, S.fatigue));
@@ -366,7 +381,7 @@ void UAshMagicSubsystem::Apply(const FString& Key, FState& State, float DeltaTim
 		}
 	if (P.health < 0.f)
 	{
-		if (!Actor) Cb->HurtPlayer(-P.health);
+		if (!Actor) Cb->HurtPlayer(bPassing ? FMath::Clamp(-P.health, 0.f, FMath::Max(0.f, S.health - 1.f)) : -P.health);
 		else { State.PendingDamage -= P.health; }
 	}
 	if (Actor)
@@ -385,6 +400,32 @@ void UAshMagicSubsystem::Apply(const FString& Key, FState& State, float DeltaTim
 		// Paralysis stops them where they stand.
 		Actor->GetOwner()->CustomTimeDilation = State.Effects.has(fx::Paralyze) ? 0.f : 1.f;
 	}
+}
+
+void UAshMagicSubsystem::HoursPass(float Hours)
+{
+	const UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>();
+	if (!Clock || Hours <= 0.f || !Db()) return;
+	TGuardValue<bool> Passing(bPassing, true);
+	const float Seconds = Clock->SecondsOf(Hours);
+	TArray<FString> Keys;
+	States.GetKeys(Keys);
+	for (const FString& Key : Keys)
+		if (FState* S = States.Find(Key)) Apply(Key, *S, Seconds);
+	UpdateFoeSummons(Seconds);
+	UpdateMovement();
+	UE_LOG(LogAshMagic, Display, TEXT("%.1f hours pass: %.0f s for what is at work"), Hours, Seconds);
+}
+
+float UAshMagicSubsystem::HoursOfRest(float Hours, float HealthPerHour) const
+{
+	const UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>();
+	UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
+	const FState* Mine = States.Find(kPlayerKey);
+	if (!Clock || !Cb || !Mine) return Hours;
+	const ash::combat::Stats& S = Cb->PlayerStats();
+	const float Hour = Clock->SecondsOf(1.f);
+	return Mine->Effects.secondsUntil(S.health, S.maxHealth, HealthPerHour / Hour, FMath::Max(5.f, S.maxHealth * 0.1f), Hours * Hour) / Hour;
 }
 
 void UAshMagicSubsystem::Tick(float DeltaTime)
@@ -960,7 +1001,7 @@ void UAshMagicSubsystem::SummonFor(AActor* Caster, AActor* Foe, const std::vecto
 		FAshPlacement P;
 		P.BaseId = UTF8_TO_TCHAR(Id.c_str());
 		P.Position = FVector(At.X, -At.Y, At.Z) / AshConvert::DefaultUnitScale;
-		P.Cell = FAshCellBuilder::CellLabel(W, P.Position, true);
+		P.Cell = FAshCellBuilder::CellLabel(W, P.Position, false);  // where they stand, room or land
 		P.Origin = TEXT("foesummon");
 		P.RefNum = State->NextRefNum++;
 		const FString Key = FString::Printf(TEXT("%s#%d#%s"), *P.Origin, P.RefNum, *P.BaseId);

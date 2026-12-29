@@ -9,6 +9,8 @@
 #include "AshListWindow.h"
 #include "AshTitleWindow.h"
 #include "AshOptions.h"
+#include "AshCompanions.h"
+#include "AshStray.h"
 #include "AshLively.h"
 #include "AshScatter.h"
 #include "AshMap.h"
@@ -58,7 +60,7 @@ static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinu
 namespace
 {
 constexpr uint32 kSaveMagic = 0x56534841;  // "AHSV"
-constexpr int32 kSaveVersion = 22;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water; 19 list edits and flags; 20 open doors, the light in hand; 21 whose game it is; 22 the strength of standing effects. 2 and on are read
+constexpr int32 kSaveVersion = 24;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water; 19 list edits and flags; 20 open doors, the light in hand; 21 whose game it is; 22 the strength of standing effects; 23 magic on others, deaths not yet noticed, hunters, weather to come; 24 where the living went. 2 and on are read
 constexpr int32 kSaveAutosaveSlots = 3;
 constexpr float kSaveDoorGapSeconds = 60.f;  // no door autosave sooner than this after the last one
 
@@ -95,6 +97,14 @@ struct FAshSavedEffect
 	float Magnitude = 0.f, Remaining = 0.f;
 	FString Source;
 	friend FArchive& operator<<(FArchive& A, FAshSavedEffect& E) { return A << E.Effect << E.Arg << E.Magnitude << E.Remaining << E.Source; }
+};
+
+// Magic on somebody other than the player: what runs out, and what scripts gave.
+struct FAshSavedUnder
+{
+	TArray<FAshSavedEffect> Passing, Given;
+	TArray<float> DamagedAttributes, DamagedSkills;
+	friend FArchive& operator<<(FArchive& A, FAshSavedUnder& U) { return A << U.Passing << U.Given << U.DamagedAttributes << U.DamagedSkills; }
 };
 
 struct FAshSaveData
@@ -169,7 +179,7 @@ struct FAshSaveData
 	TArray<FString> WerewolfWorn;
 	int32 WerewolfKills = 0;
 	TMap<FString, FString> Orders;
-	TMap<FString, FTransform> Posed;
+	TMap<FString, FTransform> Posed, Strayed;
 	TMap<FString, FVector> PosedAngles;
 	TMap<FString, float> Water;
 	TMap<FString, float> Scale;
@@ -187,6 +197,9 @@ struct FAshSaveData
 	TMap<FString, float> OpenDoors, Burnt;  // version 20
 	FString Lit;
 	FString Who;               // version 21: whose game it is
+	TMap<FString, FAshSavedUnder> Others;     // version 23, by reference key
+	TSet<FString> JustDied, Murders, Hunters;
+	TMap<FString, int32> WeatherToCome;
 	int64 Written = 0;         // version 21: when (UTC ticks); a file's own time has whole seconds
 	bool bStartupDue = false;  // from before version 20: the game's Startup script has never run
 
@@ -204,7 +217,7 @@ struct FAshSaveData
 	{
 		const auto All = [GI](auto&... Of) { (AshLively::DropStale(GI, Of), ...); };
 		All(Rolls, Dead, DiedAt, Health, Disabled, Posed, PosedAngles, Holders, Locals, Carried, Locks, OpenDoors, StatChanges, Orders, Companions, Moved, Deleted,
-			Scale, SpellsAdded, SpellsRemoved, TalkedTo, Disposition, FightChange, MerchantGold, MerchantGoldAt, Werewolves);
+			Scale, SpellsAdded, SpellsRemoved, TalkedTo, Disposition, FightChange, MerchantGold, MerchantGoldAt, Werewolves, Others, JustDied, Murders, Hunters, Strayed);
 	}
 
 	// The master files (name and size) the game was saved with.
@@ -255,6 +268,8 @@ struct FAshSaveData
 		if (Version >= 20) A << OpenDoors << Lit << Burnt;
 		if (Version < 20) bStartupDue = true;
 		if (Version >= 22) A << Standing;
+		if (Version >= 23) A << Others << JustDied << Murders << Hunters << WeatherToCome;
+		if (Version >= 24) A << Strayed;
 		if (Version >= 21) A << Who << Written << Explored;
 		// Before that no save said whose it was: by who they are. The same person started twice counts as one.
 		else if (A.IsLoading()) Who = TEXT("old ") + FMD5::HashAnsiString(*FString::Printf(TEXT("%s|%s|%d"), *Name, *Race, bFemale ? 1 : 0).ToLower());  // not class or sign: an autosave can come before they are chosen
@@ -448,6 +463,23 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 			D.DamagedAttributes.Append(Me->Effects.damagedAttribute, ash::character::AttributeCount);
 			D.DamagedSkills.Append(Me->Effects.damagedSkill, ash::character::kSkillCount);
 		}
+		for (const auto& [Key, State] : Mg->States)
+		{
+			if (Key == TEXT("player")) continue;
+			FAshSavedUnder U;
+			for (const ash::magic::Active& E : State.Effects.list)
+				if (!E.constant || E.source.rfind("script:", 0) == 0)  // their abilities come with them again
+					(E.constant ? U.Given : U.Passing).Add({E.effect, E.arg, E.magnitude, E.remaining, SaveFromUtf8(E.source)});
+			bool bHurt = false;
+			for (const float V : State.Effects.damagedAttribute) bHurt |= V != 0.f;
+			for (const float V : State.Effects.damagedSkill) bHurt |= V != 0.f;
+			if (bHurt)
+			{
+				U.DamagedAttributes.Append(State.Effects.damagedAttribute, ash::character::AttributeCount);
+				U.DamagedSkills.Append(State.Effects.damagedSkill, ash::character::kSkillCount);
+			}
+			if (bHurt || U.Passing.Num() || U.Given.Num()) D.Others.Add(Key, MoveTemp(U));
+		}
 		D.PowerUsedAt = Mg->PowerUsedAt;
 		D.Selected = Mg->Selected;
 		D.ChargeUsed = Mg->ChargeUsed;
@@ -485,18 +517,23 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 	D.ItemWear = R.ItemWear;
 	D.Reactions = R.Reactions;
 	D.RegionChances = R.RegionChances;
+	D.WeatherToCome = R.WeatherToCome;
+	D.Hunters = AshCompanions::Hunters();
+	if (const UAshCombatSubsystem* Fights = GI->GetSubsystem<UAshCombatSubsystem>()) { D.JustDied = Fights->JustDied; D.Murders = Fights->Murders; }
 	D.StatChanges = R.StatChanges;
 	D.Rolls = R.Rolls;
 	D.Werewolves = R.Werewolves;
 	D.WerewolfWorn = R.WerewolfWorn;
 	D.WerewolfKills = R.WerewolfKills;
 	D.Orders = R.Orders;
+	AshStray::KeepAll(GI->GetWorld());
 	D.Posed = R.Posed;
+	D.Strayed = R.Strayed;
 	D.PosedAngles = R.PosedAngles;
 	D.ListEdits = R.ListEdits;
 	D.Flags = R.Flags.Array();
 	// DontSaveObject: these come back as placed.
-	for (const FString& Key : R.Unsaved) { D.Posed.Remove(Key); D.PosedAngles.Remove(Key); D.Moved.Remove(Key); D.Locals.Remove(Key); }
+	for (const FString& Key : R.Unsaved) { D.Posed.Remove(Key); D.Strayed.Remove(Key); D.PosedAngles.Remove(Key); D.Moved.Remove(Key); D.Locals.Remove(Key); }
 	D.Water = R.Water;
 
 	UAshInventorySubsystem& Inv = *GI->GetSubsystem<UAshInventorySubsystem>();
@@ -659,6 +696,8 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	R.ItemWear = D.ItemWear;
 	R.Reactions = D.Reactions;
 	R.RegionChances = D.RegionChances;
+	R.WeatherToCome = D.WeatherToCome;
+	AshCompanions::Hunters() = D.Hunters;
 	R.StatChanges = D.StatChanges;
 	R.Rolls = D.Rolls;
 	if (const ash::esm::WorldDatabase* Records = GI->GetSubsystem<UAshScriptSubsystem>()->World())
@@ -675,6 +714,7 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	R.WerewolfKills = D.WerewolfKills;
 	R.Orders = D.Orders;
 	R.Posed = D.Posed;
+	R.Strayed = D.Strayed;
 	R.PosedAngles = D.PosedAngles;
 	R.Water = D.Water;
 
@@ -734,6 +774,15 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 		for (const FAshSavedEffect& E : D.Standing) Me.Effects.list.push_back({E.Effect, E.Arg, E.Magnitude, E.Remaining, true, SaveUtf8(E.Source)});
 		for (int32 I = 0; I < FMath::Min(D.DamagedAttributes.Num(), int32(ash::character::AttributeCount)); ++I) Me.Effects.damagedAttribute[I] = D.DamagedAttributes[I];
 		for (int32 I = 0; I < FMath::Min(D.DamagedSkills.Num(), int32(ash::character::kSkillCount)); ++I) Me.Effects.damagedSkill[I] = D.DamagedSkills[I];
+		for (const auto& [Key, U] : D.Others)
+		{
+			auto& State = Mg->States.FindOrAdd(Key);
+			for (const FAshSavedEffect& E : U.Passing) State.Effects.list.push_back({E.Effect, E.Arg, E.Magnitude, E.Remaining, false, SaveUtf8(E.Source)});
+			for (const FAshSavedEffect& E : U.Given) State.Effects.list.push_back({E.Effect, E.Arg, E.Magnitude, E.Remaining, true, SaveUtf8(E.Source)});
+			for (int32 I = 0; I < FMath::Min(U.DamagedAttributes.Num(), int32(ash::character::AttributeCount)); ++I) State.Effects.damagedAttribute[I] = U.DamagedAttributes[I];
+			for (int32 I = 0; I < FMath::Min(U.DamagedSkills.Num(), int32(ash::character::kSkillCount)); ++I) State.Effects.damagedSkill[I] = U.DamagedSkills[I];
+			State.bBack = true;
+		}
 		Mg->PowerUsedAt = D.PowerUsedAt;
 		Mg->Selected = D.Selected;
 		Mg->ChargeUsed = D.ChargeUsed;
@@ -780,8 +829,8 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	Co.Bounty = D.Bounty;
 	Co.Deaths = D.Deaths;
 	AshChatter::Reset();
-	Co.JustDied.Reset();
-	Co.Murders.Reset();
+	Co.JustDied = D.JustDied;  // a script has yet to hear of these
+	Co.Murders = D.Murders;
 	Co.SeenDeaths.Reset();
 	Co.SeenMurders.Reset();
 	Ch.Rebuild();

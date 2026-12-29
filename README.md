@@ -5,8 +5,8 @@ at run time, and adds modern light, controls and comforts. It holds nothing of t
 
 **Source code only.** There is no game to download here. You build it yourself, and you need the original game.
 
-> **Not official.** This project is not made, approved or supported by Bethesda Softworks, ZeniMax Media or Microsoft. Morrowind and The Elder Scrolls are their trademarks.
-> Unreal Engine belongs to Epic Games and has a licence of its own.
+> **Not official.** This project is not made, approved or supported by Bethesda Softworks, ZeniMax Media or Microsoft. Bethesda Softworks, Bloodmoon, Morrowind, The Elder Scrolls, Tribunal and
+> ZeniMax are trademarks of the ZeniMax group of companies, named here only to say what this works with. Unreal Engine belongs to Epic Games and has a licence of its own.
 
 ## Written by AI, directed and reviewed by a person
 The code, the tests and nearly all the documents here were **written by AI** (Anthropic's Claude), driven by one person who sets the goals, makes the decisions, plays the result and
@@ -71,6 +71,16 @@ Commit numbers in the documents belong to a private repository from before the r
 ## Licence
 [PolyForm Noncommercial 1.0.0](LICENSE.md): use it, change it and share it, but not for money. How far copyright reaches in code written by AI is not settled; the licence covers whatever
 rights there are.
+
+It covers our own work only:
+- **The original game** stays under Bethesda's licence, which is between you and Bethesda. Do not pass its files on, with this or without.
+- **Unreal Engine** is not in this repository. You get it from Epic Games and accept [Epic's agreement](https://www.unrealengine.com/eula/unreal) yourself.
+- **A game you build from this** holds parts of Unreal, so Epic's agreement also says how you may pass it on. A built *editor* version needs a notice and a form sent to Epic first. We give out neither.
+
+Project Ashlands uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere.
+Unreal® Engine, Copyright 1998 - 2026, Epic Games, Inc. All rights reserved.
+
+What we checked, and what is open: [docs/terms-check.md](docs/terms-check.md). It is not legal advice.
 
 ## Building the format library
 

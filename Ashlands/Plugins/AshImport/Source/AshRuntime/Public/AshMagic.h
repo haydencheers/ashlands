@@ -62,6 +62,7 @@ class ASHRUNTIME_API UAshMagicSubsystem : public UGameInstanceSubsystem, public 
 	friend class UAshSaveSubsystem;
 public:
 	static UAshMagicSubsystem* Get(const UObject* WorldContext);
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UAshMagicSubsystem, STATGROUP_Tickables); }
 	virtual bool IsTickable() const override { return !IsTemplate(); }
@@ -128,8 +129,14 @@ public:
 	bool CanForget(const FString& Id) const;   // a spell that was learnt, not one born with
 	void Forget(const FString& Id);
 	void Clear();
+	// Hours pass at once (rest, travel, training, jail): what is on people runs on and runs out, and what harms goes on harming. It takes nobody
+	// who plays below 1 health: whoever could be woken in time is (HoursOfRest).
+	void HoursPass(float Hours);
+	// How many of these hours the player can let pass before what is on them would bring them to death's door.
+	float HoursOfRest(float Hours, float HealthPerHour) const;
 
 private:
+	bool bPassing = false;
 	struct FState
 	{
 		ash::magic::Effects Effects;
@@ -137,6 +144,7 @@ private:
 		float PendingDamage = 0.f;      // small ticks of damage to an actor, dealt together
 		TWeakObjectPtr<AActor> HurtBy;  // the actor whose spell is on them; none: the player's
 		float PendingFor = 0.f;
+		bool bBack = false;             // from a save, or its body was built anew: what is at work is already in the health it has
 		bool bInnate = false;           // an actor's abilities have been added
 		TWeakObjectPtr<UAshReferenceComponent> Ref;
 	};

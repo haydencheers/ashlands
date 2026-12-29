@@ -1052,6 +1052,30 @@ FString UAshInventorySubsystem::CannotWear(const ash::esm::BaseObject& B) const
 	return bFeet ? FString(TEXT("Your feet do not fit into that.")) : bHead ? FString(TEXT("A closed helmet does not fit your head.")) : FString();
 }
 
+void UAshInventorySubsystem::DressNew()
+{
+	const ash::esm::WorldDatabase* D = Db();
+	const ash::esm::BaseObject* Me = D ? D->findBase("player") : nullptr;
+	if (!Me || !Me->actor || !Player.stacks().empty()) return;
+	for (const auto& [Count, Id] : Me->actor->inventory)
+	{
+		const ash::esm::BaseObject* B = D->findItem(Id);
+		if (!B) continue;
+		Player.add(Id, FMath::Max(1, FMath::Abs(Count)));
+		if (const FString Slot = EquipSlot(*B); !Slot.IsEmpty() && CannotWear(*B).IsEmpty()) Equipped.Add(Slot, InvFromUtf8(Id).ToLower());
+	}
+	KnowAll();
+	UE_LOG(LogAshInventory, Display, TEXT("A new player: %d things, %d worn"), int32(Player.stacks().size()), Equipped.Num());
+}
+
+void UAshInventorySubsystem::TakeOffMisfits()
+{
+	if (Equipped.IsEmpty() || bFitting) return;
+	TGuardValue<bool> Once(bFitting, true);  // asking for the race may build the sheet, which asks here
+	for (auto It = Equipped.CreateIterator(); It; ++It)
+		if (const ash::esm::BaseObject* B = ItemRecord(It->Value); B && !CannotWear(*B).IsEmpty()) It.RemoveCurrent();
+}
+
 // Both hands, or one: what cannot be held or worn beside the new thing comes off.
 void UAshInventorySubsystem::MakeRoom(const ash::esm::BaseObject& B)
 {

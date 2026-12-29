@@ -175,3 +175,11 @@ pace: real
 wait chargen-menu != 0 within 60
 do Ash.ChargenOk Tester
 hold sunk chargen boat guard 2 < 4 for 18
+
+# The data gives the player a shirt, trousers and shoes; a new game starts with them on.
+case: new-player-has-clothes
+cell: new game
+pace: real
+wait item common_shirt_01 == 1 within 10
+expect item common_pants_01 == 1
+expect item common_shoes_01 == 1

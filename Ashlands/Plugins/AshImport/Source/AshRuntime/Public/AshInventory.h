@@ -69,6 +69,9 @@ public:
 	bool Equip(const FString& Id);
 	void Unequip(const FString& Id);
 	bool IsEquipped(const FString& Id) const;
+	// What the data gives a new player, put on.
+	void DressNew();
+	void TakeOffMisfits();  // shoes on an Argonian
 	bool IsKindEquipped(const FString& Id) const;  // as scripts ask: this one, or any of the kind
 	// Makes one of these a thing of its own (worn, partly used), wherever it is held; what the player has it in use for follows.
 	// Returns its ID; Id itself where it already is one, or is not held.
@@ -133,6 +136,7 @@ private:
 	void Stolen(const FString& Id, int32 Count);  // report the theft
 
 	ash::items::Inventory Player;
+	bool bFitting = false;
 	void FollowUse(const FString& From, const FString& To);
 	FString CannotWear(const ash::esm::BaseObject& B) const;  // why not, or nothing
 	void MakeRoom(const ash::esm::BaseObject& B);

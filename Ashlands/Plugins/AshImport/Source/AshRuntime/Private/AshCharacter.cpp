@@ -105,6 +105,7 @@ void UAshCharacterSubsystem::Rebuild()
 		P.Fatigue = Character->fatigue;
 	}
 	if (UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>()) Cb->OnCharacterChanged();
+	if (UAshInventorySubsystem* Bag = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>()) Bag->TakeOffMisfits();  // the race may be another now
 }
 
 FString UAshCharacterSubsystem::RaceName() const
@@ -394,6 +395,7 @@ void UAshCharacterSubsystem::BeginNewGame()
 {
 	if (bNewGame) return;
 	bNewGame = true;
+	if (UAshInventorySubsystem* Bag = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>()) Bag->DressNew();  // a shirt, trousers and shoes
 	Controls = FControls();
 	Controls.bJumping = Controls.bFighting = Controls.bMagic = Controls.bViewSwitch = false;
 	Controls.bInventoryMenu = Controls.bMagicMenu = Controls.bMapMenu = Controls.bStatsMenu = Controls.bRest = false;

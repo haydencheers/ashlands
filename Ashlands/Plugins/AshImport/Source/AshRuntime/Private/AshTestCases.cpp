@@ -1287,7 +1287,15 @@ private:
 		const UAshInventorySubsystem* Inv = Sub<UAshInventorySubsystem>();
 		const UAshReferenceState* R = Sub<UAshReferenceState>();
 		if (!FMath::IsNearlyEqual(AshOptions::Difficulty(), 1.f)) return TEXT("the test options have another difficulty");
-		if (Inv->PlayerStacks().size()) return FString::Printf(TEXT("the player already carries %d kinds of thing"), int32(Inv->PlayerStacks().size()));
+		int32 Extra = 0;  // beyond the clothes the data gives
+		for (const auto& S : Inv->PlayerStacks())
+		{
+			const ash::esm::BaseObject* Me = Db() ? Db()->findBase("player") : nullptr;
+			bool bOwn = false;
+			if (Me && Me->actor) for (const auto& [N, Id] : Me->actor->inventory) bOwn = bOwn || ash::esm::toLowerAscii(Id) == ash::esm::toLowerAscii(S.id);
+			Extra += !bOwn;
+		}
+		if (Extra) return FString::Printf(TEXT("the player already carries %d kinds of thing"), Extra);
 		if (Sc->Journal.Num() || Dl->JournalEntries.Num()) return TEXT("the journal is not empty");
 		if (Cb->Bounty) return FString::Printf(TEXT("a bounty of %d"), Cb->Bounty);
 		if (Cb->PlayerStats().health < Cb->PlayerStats().maxHealth) return TEXT("the player is hurt");

@@ -592,3 +592,8 @@ The first entries were written the same morning, some hours after the work, from
 - **Decided by:** the plan (B-e) and the owner. Mine: the distances (spec/rules.md 9); sixteen lights at most, without shadows, as a town at night has many.
 - **Tests:** four games run at once where the computer is free (634 s instead of 1,054), and `-Multiprocess` keeps a game from waiting at its start for a build elsewhere.
 - **Left:** the hours in people's records; wearing the best they own and what they are given. **Not looked at:** how the torch sits in the hand, as no graphics runs were made; two walkers in a doorway.
+
+### A new player has clothes
+- **What:** a new game starts with the shirt, trousers and shoes of the data's own player record, worn; before, with nothing. Shoes come off when the race chosen cannot wear them. Saved characters are not changed.
+- **Decided by:** the data; the owner noticed the lack.
+- **Tests:** one case more; the check for a clean new game allows these three. Test games no longer listen to a controller, which steered them while somebody played on the same computer.

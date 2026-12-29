@@ -703,3 +703,6 @@ The first entries were written the same morning, some hours after the work, from
 - **Checked:** the whole set before it, with the weather and the walk-ins: 668 passed, none failed. The cases on crime after it.
 - **Found:** the data gives hours to five of 3,310 people and creatures; daily hours are struck off the plan.
 - **Corrected:** the first form of the new case proved nothing, as the first guard was still talking; it passes now with the change and fails without it.
+
+### Everything that is left, in one list
+- **What:** docs/remaining.md, 53 rows, from all plans and lists; four findings of the audit had no card. **Decided by:** the owner asked for it. Older plans still call things missing that are done; the code decided.

@@ -1,5 +1,7 @@
 # Task cards
 
+**What is left, all in one list: [remaining.md](remaining.md)** (30 December 2026).
+
 Written 29 December 2026. [plan-to-finish.md](plan-to-finish.md) says what is left and in which order; this file cuts it into pieces that one
 session or sub agent can take whole. B-numbers are in [audit-2026-12-29.md](audit-2026-12-29.md), which says for each what the original does and
 where our code falls short: **read the B-entries of a card first**. D-numbers: [defects.md](defects.md).

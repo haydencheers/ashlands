@@ -1,0 +1,118 @@
+# Everything that is left
+
+Written 30 December 2026, from the task cards, the feature audit (B-numbers), the defect list, the older plans and the "left" notes of the work log. Where these disagreed, the code was looked at.
+**This list is the one to go by**; [tasks.md](tasks.md) says more about each card. Size: S an hour or two, M half a day, L a day or more, as rough guesses. Mark a row done here when it is.
+
+## 1. The original's own: people and fights
+
+| No | What | Card | Size | State |
+|---|---|---|---|---|
+| 1 | People wear the best they own, and change when given better | B-e, B-031 | M | open |
+| 2 | Mercenaries leave unpaid; who is told to wait outside does; things tell their scripts when dropped, repaired, used up | B-g, B-085 | S | open |
+| 3 | Movement for everyone: steps back and aside, jumping, women's and beasts' own sets, drawing and putting away, crouched and swimming rest, a hand before the face in storms, a pose for the unconscious | B-i, B-100 | L | open |
+| 4 | Swimming speed follows Speed and Athletics; a heavy load lowers the jump | B-087 | S | open, had no card |
+| 5 | Bodies lie after a load as they fell | B-094 | S | open, had no card |
+
+## 2. The original's own: magic and things
+
+| No | What | Card | Size | State |
+|---|---|---|---|---|
+| 6 | How spells look, in the hand, in flight, on hitting, on the one under them; glow on enchanted things; how the hidden look; the blinded see darkly | C-f, B-033 | L | open |
+| 7 | Burden and sun on others; what cannot be reflected; resistance to corprus | C-c, C-d | S | open |
+| 8 | Crafts: potions named by the player; repairing and recharging can fail and teach; each pick, probe and hammer its own uses | D-c, B-070 | S | open |
+| 9 | One offer for several kinds of goods | D-c, B-071 | S | open |
+| 10 | Traps are seen, and probed before they spring; from afar they spring harmlessly | D-c, B-072 | S | open |
+| 11 | Sleeping in another's bed is a crime; one is told when a crime is reported; crimes can be heard | D-c, B-073 | S | open |
+
+## 3. The original's own: the world
+
+| No | What | Card | Size | State |
+|---|---|---|---|---|
+| 12 | Mournhold under the open sky, with daylight and weather | E-4, B-020 | M | open |
+| 13 | Banners in the wind, silt striders, flowing lava, pictures that change | E-5, B-023 | L | open |
+| 14 | Water thrown up by splashes; a sea floor beyond the edge of the land | E-6, B-091 | S | open |
+| 15 | Slow stretches outdoors; memory over long play; a sign while land loads | E-8, B-105, B-106, D19 | M | open |
+| 16 | The werewolf's sight, sounds, howl and claws | B-056 | M | open, had no card |
+| 17 | All layers of the original's models: glow, dark and shine pictures, lights inside models, lights that darken | B-058 | L | open, had no card; matters less as new art comes |
+| 18 | The films | E-1, B-021 | L | after the release |
+| 19 | Puddles | E-10 | M | built, switched off; to be thought over |
+
+## 4. The original's own: screens and the start
+
+| No | What | Card | Size | State |
+|---|---|---|---|---|
+| 20 | Third-person view; hands seen casting, with a torch, at a lock | F-g, B-025, B-101 | L | open |
+| 21 | Choosing face and hair, the ten questions, a class of one's own with a name, starting spells, a name typed with the controller | F-a, B-048, B-038, B-054 | L | open |
+| 22 | The keys that cannot be set yet (Escape, Tab, F5, F9, Caps Lock, Z, 1 to 9); keys inside windows; windows by keyboard alone | F-e, B-104 | S | open |
+| 23 | Next and previous weapon and spell; hide the display; a key for pictures; always the best blow | F-e, B-097 | S | open |
+| 24 | Vertical sync, frame limit, view distance, shadows | F-e, B-096 | S | open |
+| 25 | Controller: dead zone, stick speed, vibration, its own button pictures; colours for the colour-blind | F-e, B-102, B-103 | S | open |
+| 26 | A progress bar while loading | F-f, B-098 | S | open |
+
+## 5. The original's own: talk and scripts
+
+| No | What | Card | Size | State |
+|---|---|---|---|---|
+| 27 | What persuasion wins wears off; deals change a merchant's opinion; the player's numbers as magic has them; intruder and following lines | G-a, B-060 to B-062 | S | open |
+| 28 | Script orders reach whom they are meant for | G-c, B-083 | S | open |
+| 29 | Rest in dangerous places can be broken; none in the air or under water | G-c, B-055 | S | open |
+| 30 | A few second endings of small quests, and some walk-in events, have no test | Q, work log | S | open |
+
+## 6. New in the remaster (PLAN.md section 5)
+
+None of these is begun. Each needs a page of design and the owner's yes first.
+
+| No | What | Size |
+|---|---|---|
+| 31 | A small perk at each milestone of a skill | L |
+| 32 | A wheel for quick things on the controller, with favourites | M |
+| 33 | Lock-on for the controller; a dodge or step aside | M |
+| 34 | Stealth by light and noise | M |
+| 35 | Things with weight that fall and roll; placing them freely in one's own house | L |
+| 36 | A small skill-driven play for lockpicking and for persuasion | M |
+| 37 | Balance: the endless gains of alchemy and enchanting, prices, races and signs | M |
+
+## 7. Richer world
+
+| No | What | Card | Size | State |
+|---|---|---|---|---|
+| 38 | Stones, leaves, twigs; the water's edge; the owner's eye on each region | P-3 | M | open |
+| 39 | Rock faces and outcrops on steep ground | P-4 | M | open |
+| 40 | More townspeople and more of the wilds | P-5 | L | open |
+| 41 | Bodies and clothes from packs: measuring thirty people, a budget, surfaces for skin and hair | P-6 | M | waits for the art project |
+| 42 | New art, town by town | the art project | L | in work there |
+
+## 8. Faults
+
+| No | What | State |
+|---|---|---|
+| 43 | D102: the graphics card stops answering, about once in thirty starts | open; no cure proven |
+| 44 | Doubts from play that nobody has looked at since: see "Waits for the owner's eyes" | |
+
+## 9. The release (3 January 2027)
+
+| No | What | Who |
+|---|---|---|
+| 45 | Pictures for the README, if any | the owner decides |
+| 46 | An hour of play | the owner |
+| 47 | The last check of the public copy, by a Fable sub agent | when the owner says so |
+| 48 | Publishing | the owner |
+| 49 | Building and playing on the Mac and on Ubuntu | after the push |
+| 50 | The game without the editor: a message for the first slow start, a Shipping build, trying everything in it | not part of the release |
+
+## 10. Housekeeping
+
+| No | What | Size |
+|---|---|---|
+| 51 | `features.md`, `completion.md` and `plan-to-finish.md` say "missing" of much that is done: bring up to date or retire | S |
+| 52 | Old branches and working copies | S |
+| 53 | A pass over speed and loading times, with numbers | M |
+
+## Waits for the owner's eyes and ears
+
+Built and tested by machine, but not yet seen or heard by a person: sounds of menus, items, water and wind; music for levels and death; the casting movement; torches in the hand; swimmers and fights in the water; faces and mouths in talk; the opinion bar, subtitles
+and the journal's topics; new options, larger text, change of screen size; machines and levers of Sotha Sil; guards and witnesses; weather in motion; greetings in a crowd.
+
+## Only if somebody asks
+
+Other people's plugins (ESP), functions of the Script Extender, a Lua layer, other language versions, original saved games (cards M-a to M-d; B-013, B-017, B-018, B-057, B-059, B-084, B-095, B-107).

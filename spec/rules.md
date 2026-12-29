@@ -145,6 +145,10 @@ Unless marked otherwise the rules are ours (I).
   missile drops with distance. Half of those that strike an actor can be taken back from it.
 - **NPCs** shoot or cast when out of reach and able to see; casters heal themselves below 45% health.
 - **Fleeing**: at once for Flee 90+ with Fight under 50; otherwise when health falls under Flee x 0.4 percent.
+- **Help**: against whoever began a fight by themselves (never one that a script ordered) come, from within 15 m if they can see it, at most three: guards, for the player too unless a bounty stands; and those of the
+  same house or guild with Fight 30 or more, for the player if they are a member and liked (50). Afterwards they walk back.
+- **Witnesses** of an assault think 10 less of the player, of a murder 25. With Fight 60 (their own people 40) they attack, unless Flee is 60; with Flee 30 they run. Guards arrest.
+- **Companions** let three stray blows of the player's pass in a fight, and a blow at one is no crime.
 - **Paths**: straight when the way is clear, otherwise over the cell's pathgrid (PGRD), grids joined at cell borders.
 
 

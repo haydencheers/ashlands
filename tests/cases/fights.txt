@@ -71,3 +71,64 @@ run @scamp: Cast "levitate" Player
 do Ash.Goto 2310 0 500
 wait fighting scamp == 0 within 60
 expect distance scamp > 300
+
+# Who helps whom (B-043). A guard comes when a beast goes for the player.
+case: a-guard-comes-to-help
+tags: quick
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "imperial guard" 1 200 0
+wait here imperial guard == 1 within 3
+expect busy imperial guard == 0
+run PlaceAtPC "rat" 1 300 0
+wait fighting rat == 1 within 10
+wait busy imperial guard == 1 within 5
+wait dead rat == 1 within 40
+wait busy imperial guard == 0 within 5
+expect bounty == 0
+
+# But not for one with a price on their head.
+case: no-guard-helps-the-wanted
+tags: quick
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+do Ash.Bounty 30
+run PlaceAtPC "imperial guard" 1 700 0
+run PlaceAtPC "scamp" 1 200 0
+wait fighting scamp == 1 within 10
+hold busy imperial guard == 0 for 4
+
+# Whoever sees a blow struck runs if that is their nature, and thinks less of the player (B-044).
+case: a-witness-runs
+tags: quick
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "fargoth" 1 150 0
+run PlaceAtPC "arrille" 1 300 1
+wait here arrille == 1 within 3
+run @arrille: SetFlee 40
+run @arrille: SetFight 30
+let liked = disposition arrille
+do Ash.Hurt fargoth 1
+wait fleeing arrille == 1 within 3
+expect disposition arrille < $liked
+
+# A companion forgives a stray blow or three, not more.
+case: a-companion-forgives
+tags: quick
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "fargoth" 1 150 0
+wait here fargoth == 1 within 3
+run @fargoth: SetHealth 500
+run @fargoth: SetFlee 0
+run @fargoth: AiFollow Player 0 0 0 0
+pause 1
+do Ash.Hurt fargoth 1
+do Ash.Hurt fargoth 1
+do Ash.Hurt fargoth 1
+pause 0.5
+expect fighting fargoth == 0
+expect bounty == 0
+do Ash.Hurt fargoth 1
+wait fighting fargoth == 1 within 2

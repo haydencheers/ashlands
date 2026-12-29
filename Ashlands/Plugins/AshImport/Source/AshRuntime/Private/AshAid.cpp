@@ -1,0 +1,127 @@
+#include "AshAid.h"
+
+#include "AshChatter.h"
+#include "AshCombat.h"
+#include "AshCombatComponent.h"
+#include "AshDialogue.h"
+#include "AshReference.h"
+#include "AshScripts.h"
+#include "AshWanderComponent.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+
+#include "ash/combat/Combat.h"
+#include "ash/esm/WorldDatabase.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogAshAid, Log, All);
+
+namespace
+{
+constexpr double kAidReach = 1500.0;     // cm: how far off one hears of a fight
+constexpr int32 kAidMost = 3;            // helpers against one attacker
+float GAidIn = 0.f;
+
+struct FHelper
+{
+	TWeakObjectPtr<UAshCombatComponent> Who;
+	FVector From = FVector::ZeroVector;  // where they stood: they walk back
+};
+TArray<FHelper> GHelpers;
+
+const ash::esm::BaseObject* AidRecord(const ash::esm::WorldDatabase& D, const AActor* A)
+{
+	const UAshReferenceComponent* R = A ? A->FindComponentByClass<UAshReferenceComponent>() : nullptr;
+	return R ? D.findBase(TCHAR_TO_UTF8(*R->BaseId.ToString())) : nullptr;
+}
+std::string AidFaction(const ash::esm::WorldDatabase& D, const AActor* A)
+{
+	const ash::esm::BaseObject* B = AidRecord(D, A);
+	return B && B->actor ? ash::esm::toLowerAscii(B->actor->faction) : std::string();
+}
+// Whoever goes with the player, by order, by spell or by being called.
+bool AidPlayersOwn(const AActor* A, const AActor* Player)
+{
+	if (const UAshCombatSubsystem* Cb = A ? UAshCombatSubsystem::Get(A) : nullptr; Cb && Cb->IsArresting(A)) return false;  // he follows, but to arrest them
+	const UAshReferenceComponent* R = A ? A->FindComponentByClass<UAshReferenceComponent>() : nullptr;
+	const UAshWanderComponent* W = A ? A->FindComponentByClass<UAshWanderComponent>() : nullptr;
+	return A == Player || (R && R->Cell == TEXT("summon")) || (W && W->Follows(Player));
+}
+}  // namespace
+
+void AshAid::Tick(UGameInstance* GI, float DeltaTime)
+{
+	if ((GAidIn -= DeltaTime) > 0.f) return;
+	GAidIn = 0.5f;
+	UWorld* W = GI ? GI->GetWorld() : nullptr;
+	const APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+	APawn* Player = PC ? PC->GetPawn() : nullptr;
+	const UAshScriptSubsystem* Sc = GI ? GI->GetSubsystem<UAshScriptSubsystem>() : nullptr;
+	const ash::esm::WorldDatabase* D = Sc ? Sc->World() : nullptr;
+	UAshCombatSubsystem* Cb = GI ? GI->GetSubsystem<UAshCombatSubsystem>() : nullptr;
+	UAshDialogueSubsystem* Talk = GI ? GI->GetSubsystem<UAshDialogueSubsystem>() : nullptr;
+	if (!Player || !D || !Cb || !Talk || Sc->IsMenuMode()) return;
+
+	// The fight is over: back to where they stood.
+	for (int32 I = GHelpers.Num() - 1; I >= 0; --I)
+	{
+		UAshCombatComponent* H = GHelpers[I].Who.Get();
+		if (H && H->GetWorld() == W && !H->IsDead() && H->IsFighting()) continue;
+		if (H && H->GetWorld() == W && !H->IsDead() && FVector::Dist2D(H->GetOwner()->GetActorLocation(), GHelpers[I].From) > 300.f)
+			if (UAshWanderComponent* Wc = H->GetOwner()->FindComponentByClass<UAshWanderComponent>()) Wc->AiTravel(GHelpers[I].From);
+		GHelpers.RemoveAt(I);
+	}
+
+	const TArray<UAshCombatComponent*> All = UAshCombatComponent::All(W);
+	for (UAshCombatComponent* Foe : All)
+	{
+		// Only against whoever began it by themselves: a duel, an errand or a script's quarrel is nobody else's.
+		if (Foe->IsDead() || !Foe->IsFighting() || !Foe->IsAggressor() || Foe->IsToldTo()) continue;
+		AActor* Attacked = Foe->GetTarget();
+		if (!Attacked || AidPlayersOwn(Foe->GetOwner(), Player)) continue;
+		const bool bPlayers = AidPlayersOwn(Attacked, Player);
+		if (bPlayers && Cb->Bounty > 0) continue;  // nobody lifts a hand for a wanted one
+		if (!bPlayers && !Attacked->FindComponentByClass<UAshCombatComponent>()) continue;
+		int32 Helping = 0;
+		for (const UAshCombatComponent* C : All) Helping += C->IsFighting() && C->GetTarget() == Foe->GetOwner() && C->GetOwner() != Attacked;
+		const std::string Theirs = bPlayers ? std::string() : AidFaction(*D, Attacked), Foes = AidFaction(*D, Foe->GetOwner());
+		for (UAshCombatComponent* H : All)
+		{
+			if (Helping >= kAidMost) break;
+			if (H == Foe || H->GetOwner() == Attacked || H->bCreature || H->IsDead() || H->IsFighting() || H->IsToldTo()) continue;
+			const UAshReferenceComponent* R = H->GetOwner()->FindComponentByClass<UAshReferenceComponent>();
+			if (!R || R->IsDisabled() || R->IsAdded() || FVector::Dist(H->GetOwner()->GetActorLocation(), Attacked->GetActorLocation()) > kAidReach) continue;
+			const std::string Mine = AidFaction(*D, H->GetOwner());
+			if (!Mine.empty() && Mine == Foes) continue;  // not against their own
+			const bool bGuard = Cb->IsGuard(*R);
+			const bool bBrother = !Mine.empty() && (bPlayers ? Talk->Factions.member(Mine) && !Talk->Factions.expelled(Mine) && Talk->Disposition(R) >= 50 : Mine == Theirs) && H->GetStats().ai.fight >= 30;
+			if ((!bGuard && !bBrother) || ash::combat::shouldFlee(H->GetStats().ai, H->GetStats().health, H->GetStats().maxHealth)) continue;
+			if (!H->CanSee(Attacked) && !H->CanSee(Foe->GetOwner())) continue;
+			GHelpers.Add({H, H->GetOwner()->GetActorLocation()});
+			UE_LOG(LogAshAid, Display, TEXT("%s comes to help against %s"), *R->BaseId.ToString(), *Foe->GetOwner()->GetActorNameOrLabel());
+			H->StartCombat(Foe->GetOwner());
+			H->Defends();
+			++Helping;
+		}
+	}
+}
+
+void AshAid::Witness(UGameInstance* GI, UAshCombatComponent& Who, AActor* Victim, bool bMurder)
+{
+	const UAshScriptSubsystem* Sc = GI->GetSubsystem<UAshScriptSubsystem>();
+	const ash::esm::WorldDatabase* D = Sc ? Sc->World() : nullptr;
+	UAshDialogueSubsystem* Talk = GI->GetSubsystem<UAshDialogueSubsystem>();
+	const UAshCombatSubsystem* Cb = GI->GetSubsystem<UAshCombatSubsystem>();
+	UAshReferenceComponent* R = Who.GetOwner()->FindComponentByClass<UAshReferenceComponent>();
+	const APlayerController* PC = Who.GetWorld()->GetFirstPlayerController();
+	APawn* Player = PC ? PC->GetPawn() : nullptr;
+	if (!D || !Talk || !Cb || !R || !Player || Who.GetOwner() == Victim || Who.IsDead() || Who.IsFighting() || R->IsAdded()) return;
+	Talk->DispositionChange.FindOrAdd(R->Key()) -= bMurder ? 25 : 10;
+	if (Cb->IsGuard(*R) || AidPlayersOwn(Who.GetOwner(), Player)) return;  // guards arrest; friends look away
+	const std::string Mine = AidFaction(*D, Who.GetOwner());
+	const ash::combat::Stats& S = Who.GetStats();
+	const bool bBrother = !Mine.empty() && Mine == AidFaction(*D, Victim);
+	if (int32(S.ai.fight) + (bBrother ? 20 : 0) >= 60 && S.ai.flee < 60) { Who.StartCombat(Player); Who.Defends(); }
+	else if (S.ai.flee >= 30) Who.Demoralize(Player);  // they run for it
+}

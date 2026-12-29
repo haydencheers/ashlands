@@ -121,6 +121,12 @@ wait weapon-ready == 1 within 3
 until bounty > 0 do face hasphat antabolis then Ash.Attack 0.3 every 1.2 within 15
 expect expelled fighters guild == 0
 let once = bounty
+# she has seen it and runs, or comes to help: let her calm down first
+run Player->SetHealth 9000
+run @flaenia amiulusus: SetFlee 0
+run @flaenia amiulusus: SetFight 0
+run @flaenia amiulusus: StopCombat
+pause 0.3
 do Ash.Face flaenia amiulusus 110
 pause 0.3
 until bounty > $once do face flaenia amiulusus then Ash.Attack 0.3 every 1.2 within 20

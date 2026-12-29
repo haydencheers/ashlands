@@ -388,6 +388,7 @@ void UAshCombatComponent::StartCombat(AActor* Who, bool bOrdered)
 	Target = Who;
 	if (State == EState::Peace)
 	{
+		bAggressor = true;  // until somebody knows better (TakeHit, AshAid)
 		// Whoever goes for the player unprovoked can be killed without it being murder; a guard never can.
 		if (Who == PlayerPawn(GetWorld()) && !bStruckFirst && Stats->ai.alarm < 100) bBegan = true;
 		UE_LOG(LogAshCombat, Display, TEXT("%s fights %s (health %.0f/%.0f, weapon %s)"), *GetOwner()->GetActorNameOrLabel(),
@@ -403,7 +404,7 @@ void UAshCombatComponent::StartCombat(AActor* Who, bool bOrdered)
 		// Whoever follows them by their AI package (a crew, a bodyguard) takes their side.
 		for (UAshCombatComponent* C : All(GetWorld()))
 			if (C != this && C->GetOwner() != Who && !C->IsDead() && !C->IsFighting())
-				if (const UAshWanderComponent* Wc = C->GetOwner()->FindComponentByClass<UAshWanderComponent>(); Wc && Wc->Follows(Owner)) C->StartCombat(Who);
+				if (const UAshWanderComponent* Wc = C->GetOwner()->FindComponentByClass<UAshWanderComponent>(); Wc && Wc->Follows(Owner)) { C->StartCombat(Who); C->Defends(); }
 	}
 	SetComponentTickInterval(0.f);
 }
@@ -459,7 +460,8 @@ void UAshCombatComponent::StopCombat()
 	Target.Reset();
 	Playing = nullptr;
 	Casting.Reset();
-	bToldTo = bOut = bHitStanding = false;
+	bToldTo = bOut = bHitStanding = bAggressor = false;
+	Forgiven = 0;
 	SearchFor = -1.f;
 	SidleFor = 0.f;
 	FledFor = 0.f;
@@ -484,7 +486,16 @@ bool UAshCombatComponent::TakeHit(AActor* Attacker, float Damage, float FatigueD
 	// Hit back: the attacker becomes the target. Actors with a low Fight and Flee over 50 run instead (I).
 	if (Attacker)
 		if (UAshMagicSubsystem* Mg = UAshMagicSubsystem::Get(this)) Mg->BreakCalm(Ref);
-	if (Attacker) StartCombat(Attacker);
+	// A companion lets a few blows of the player's pass, more so in the middle of a fight.
+	const UAshWanderComponent* Going_ = GetOwner()->FindComponentByClass<UAshWanderComponent>();
+	const bool bStray = Attacker && Attacker == PlayerPawn(GetWorld()) && Going_ && Going_->Follows(Attacker) && !(UAshCombatSubsystem::Get(this) && UAshCombatSubsystem::Get(this)->IsArresting(GetOwner())) && Target.Get() != Attacker && ++Forgiven <= 3;
+	if (bStray && State != EState::Peace) ++FriendHits;  // at peace it has been counted
+	if (Attacker && !bStray)
+	{
+		const bool bWasAtPeace = State == EState::Peace;
+		StartCombat(Attacker);
+		if (bWasAtPeace) Defends();
+	}
 	bHitStanding |= Attacker != nullptr;
 	// Timid or badly hurt: run.
 	if (Target.IsValid() && State != EState::Flee && State != EState::Dead && FledFor >= 0.f && ash::combat::shouldFlee(Stats->ai, Stats->health, Stats->maxHealth))

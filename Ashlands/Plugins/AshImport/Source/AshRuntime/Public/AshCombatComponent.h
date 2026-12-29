@@ -84,6 +84,10 @@ public:
 	// bOrdered: a script told them to; they neither lose track nor give up.
 	void StartCombat(AActor* Who, bool bOrdered = false);
 	void StopCombat();
+	// Whether they began this fight themselves, and were not struck, called or told to.
+	bool IsAggressor() const { return bAggressor; }
+	bool IsToldTo() const { return bToldTo; }
+	void Defends() { bAggressor = false; }
 	bool IsSearching() const { return SearchFor > 0.f; }
 	bool IsFleeing() const { return State == EState::Flee; }
 	bool CanSee(const AActor* Who) const;
@@ -170,7 +174,8 @@ private:
 	bool Sidle(const FVector& Way, float DeltaTime);   // a step aside or back, still facing them; false where there is no room
 	void ChooseFooting();                              // between two blows
 	bool KeepsDistance(float Distance);                // an archer or a caster with something to send
-	bool bToldTo = false;
+	bool bToldTo = false, bAggressor = false;
+	int32 Forgiven = 0;  // blows of the player's that a companion has let pass in this fight
 	double KnownTime = 0.0, CalmUntil = 0.0, StoodSince = 0.0, NextBack = 0.0;
 	FVector KnownAt = FVector::ZeroVector, SearchAt = FVector::ZeroVector, StoodAt = FVector::ZeroVector;
 	float LookTick = 0.f, SearchFor = -1.f, LookRound = 0.f, SidleFor = 0.f;

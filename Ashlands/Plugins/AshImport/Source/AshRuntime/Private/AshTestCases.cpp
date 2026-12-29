@@ -409,6 +409,12 @@ private:
 		if (Head == TEXT("worn")) return N(Inv->IsKindEquipped(Low) ? 1 : 0);
 		if (Head == TEXT("lit")) return N(Inv->Lit.Equals(Low) ? 1 : 0);  // the light in hand
 		if (Head == TEXT("burnt")) return N(Inv->Burnt.FindRef(Low));  // seconds of it used up
+		if (Head == TEXT("busy"))  // fighting anybody
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshCombatComponent* A = R ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+			return A ? N(A->IsFighting() ? 1 : 0) : No(TEXT("no one called ") + Rest + TEXT(" here"));
+		}
 		if (Head == TEXT("fleeing"))
 		{
 			const UAshReferenceComponent* R = Ref(Rest);

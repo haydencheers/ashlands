@@ -576,3 +576,11 @@ The first entries were written the same morning, some hours after the work, from
 - **Decided by:** the plan (D-b, B-h). Mine: thirty arrows, so that saves do not fill up.
 - **Checked:** two cases and the whole suite. Not checked: a beast race at a pair of boots; prices of gems at a merchant; whether the soul's name fits the row.
 - **Tests:** two quest cases had brought on the Dark Brotherhood and Hircine's hunt by waiting; they sleep now.
+
+### Guards and friends help; witnesses act
+- **What:** against whoever starts a fight by themselves come guards, for the player too while no bounty stands, and people of the same house or guild; for a member the player's own guild brothers (B-043). Witnesses of an
+  assault or a murder think less of the player, and fight or run by their nature. Companions let three stray blows pass (B-044).
+- **Decided by:** the plan (B-d) and the owner's go-ahead. Mine: the numbers (spec/rules.md 9); that a script's own quarrels, duels among them, are left alone; and that beasts still do not hunt townspeople by themselves,
+  since a dead quest giver would stay dead.
+- **Found on the way:** a guard on his way to arrest the player counted as their companion, since he follows them: he fought for them, and a blow at him would have been no crime. Mended.
+- **Left:** crimes that are heard and not seen; the settings for how far a witness sees (mods only).

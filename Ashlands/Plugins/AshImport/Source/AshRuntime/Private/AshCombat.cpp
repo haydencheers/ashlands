@@ -1,5 +1,6 @@
 #include "AshCombat.h"
 #include "AshChatter.h"
+#include "AshAid.h"
 #include "AshWerewolf.h"
 #include "AshOptions.h"
 #include "ash/script/Host.h"
@@ -431,7 +432,8 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 		if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(TEXT("Critical Damage"));
 	}
 	// Attacking someone who was not fighting the player is assault (crime: §10.12).
-	if (bFromPlayer && !Victim->IsFighting() && !Victim->bCreature) CommitCrime(uint8(ash::combat::Crime::Assault), To);
+	const UAshWanderComponent* Mate = To->FindComponentByClass<UAshWanderComponent>();
+	if (bFromPlayer && !Victim->IsFighting() && !Victim->bCreature && !(Mate && Mate->Follows(From) && !IsArresting(To))) CommitCrime(uint8(ash::combat::Crime::Assault), To);
 	if (bFromPlayer && Weapon)
 		if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
 			for (const ash::esm::BaseObject* B : {Weapon, Missile}) if (B) Mg->Strike(To, B == Weapon ? Wielded : FString(UTF8_TO_TCHAR(B->id.c_str())));
@@ -587,7 +589,7 @@ void UAshCombatSubsystem::Rally(AActor* Foe)
 	{
 		AActor* Who = C->GetOwner();
 		if (Who == Foe || C->IsDead() || C->IsFighting()) continue;
-		if (const UAshWanderComponent* Wc = Who->FindComponentByClass<UAshWanderComponent>(); Wc && Wc->Follows(P)) C->StartCombat(Foe);
+		if (const UAshWanderComponent* Wc = Who->FindComponentByClass<UAshWanderComponent>(); Wc && Wc->Follows(P) && !IsArresting(Who)) { C->StartCombat(Foe); C->Defends(); }
 	}
 }
 
@@ -1016,7 +1018,7 @@ void UAshCombatSubsystem::Provoke(AActor* Who)
 {
 	const APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController();
 	UAshCombatComponent* C = Who ? Who->FindComponentByClass<UAshCombatComponent>() : nullptr;
-	if (C && PC && PC->GetPawn()) C->StartCombat(PC->GetPawn());
+	if (C && PC && PC->GetPawn()) { C->StartCombat(PC->GetPawn()); C->Defends(); }
 }
 
 namespace
@@ -1099,7 +1101,9 @@ void UAshCombatSubsystem::CommitCrime(uint8 Crime, AActor* Victim, int32 StolenV
 		FCollisionQueryParams Q(SCENE_QUERY_STAT(AshWitness), false, C->GetOwner());
 		Q.AddIgnoredActor(P);
 		const bool bSees = C->GetOwner() == Victim || !W->LineTraceSingleByChannel(Hit, C->GetOwner()->GetActorLocation() + FVector(0, 0, 60), P->GetActorLocation(), ECC_Visibility, Q);
-		if (!bSees || (C->GetOwner() != Victim && !Notices(C->GetOwner())) || !ash::combat::witnessReports(C->GetStats())) continue;
+		if (!bSees || (C->GetOwner() != Victim && !Notices(C->GetOwner()))) continue;
+		if (Crime == uint8(ash::combat::Crime::Assault) || Crime == uint8(ash::combat::Crime::Murder)) AshAid::Witness(GetGameInstance(), *C, Victim, Crime == uint8(ash::combat::Crime::Murder));
+		if (!ash::combat::witnessReports(C->GetStats())) continue;
 		if (!bSeen) AshChatter::Say(C->GetOwner(), Crime == uint8(ash::combat::Crime::Murder) || Crime == uint8(ash::combat::Crime::Assault) ? "Alarm" : "Thief");
 		bSeen = true;
 		// Guards who witness an assault or murder fight; others may too (Fight, I).
@@ -1346,6 +1350,7 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 	JustHitNext.Reset();
 	AshWerewolf::Tick(GetGameInstance(), DeltaTime);
 	AshChatter::Tick(GetGameInstance(), DeltaTime);
+	AshAid::Tick(GetGameInstance(), DeltaTime);
 	for (const FString& Key : SeenDeaths) JustDied.Remove(Key);
 	for (const FString& Key : SeenMurders) Murders.Remove(Key);
 	SeenDeaths.Reset();

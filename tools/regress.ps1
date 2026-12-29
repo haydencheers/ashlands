@@ -17,7 +17,7 @@ param(
     [switch]$Window,
     [switch]$Stale,
     [string]$Extra = "",                       # more arguments for the game, e.g. "-AshLively=2": every case with many added enemies
-    [ValidateRange(1, 2)][int]$Games = 2      # how many at once
+    [ValidateRange(1, 4)][int]$Games = 2      # how many at once; 4 where nothing else is running (16 threads, 32 GB)
 )
 $ErrorActionPreference = "Stop"
 $Root = Split-Path $PSScriptRoot -Parent

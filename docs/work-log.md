@@ -375,3 +375,14 @@ The first entries were written the same morning, some hours after the work, from
 - **Speed** (1600 x 900, noon, eight pairs of 2.5 s in the densest places of the Bitter Coast and the Grazelands, medians): medium less off 0.07 and 0.08 ms a frame, 0.10 and 0.15 ms of it on the
   card; high 0.4 ms at most. Single runs differ more than that, as other work ran on the computer. Flying low over 150 m in seven seconds, three times each: longest frames 59, 28 and 23 ms off, 15, 18 and 20 on medium, 28, 17 and 20 on high. A cell takes some 60 ms on a worker, at most 0.45 s when busy.
 - **Not checked:** by the owner; other cards; with the art project's ground; wind in motion (only still pictures); a pack of someone else's with holes in its pictures (`M_AshGrassCut` is made, never seen).
+
+### The terms of others, read for the release (R-3)
+- **What:** [terms-check.md](terms-check.md): what Unreal's, Bethesda's, ZeniMax's, Steam's, Microsoft's, GitHub's and PolyForm's texts say about publishing our source, each point marked as fact, our reading or
+  a question for others. The README names the trademarks and their owner, carries Unreal's notices and says what our licence does not cover; the head of LICENSE.md says the same of Epic's code; PLAN.md no longer has the original's name in its title.
+- **Why:** card R-3. The terms had been known only from memory or from an old copy, and Epic changed its own on 10 December 2026.
+- **Found:** Epic leaves our code to us. Nothing of Bethesda's permits or names an engine like this, and one sentence of Morrowind's licence can be read against it: the largest open risk. Our licence text is the official one.
+- **Decided by:** the check was planned by the owner and the lead. The wording is the helper agent's. What to do about the open risks is the owner's, and undecided.
+- **Sources:** the official pages listed in terms-check.md; `license.txt` in the player's own install; Epic's component record in the installed engine. Web searches were used to find them. One search also returned a
+  summary of a thread in OpenMW's forum about what licences can forbid; it was not opened or used, and held nothing on how the engine works.
+- **Checked:** the licence compared with the official text by program; the 23 `.uasset` files searched for engine paths and notices; every line of our code of 50 characters or more looked for in Unreal's source, plugins and shaders, today's grass code included: 65 of 18,030 found, all common idioms or SHA-256's public numbers.
+- **Not checked:** Epic's website, which refuses automated reading (Epic's own copy on GitHub was read instead); Epic's brand rules; trademark registers; any country's law. Not legal advice. The title screen still has its old line; nothing was built.

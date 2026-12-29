@@ -60,11 +60,12 @@ Source code only, no programs to download. The work plans may be published too. 
 
 Done when: a list of every finding with what was done, a script `tools/public-copy.ps1` that makes the folder to publish from a commit, and the leak gate passing on that folder.
 
-### R-3 Licence and names. Lane R, S. Licence decided 29 December: PolyForm Noncommercial 1.0.0
-- `LICENSE.md` and the notice in the README are there. **Left:** the checks below.
-- Check today's texts, not memory: the Unreal Engine licence (our source may be public; engine source may not be in it; what a free download must say), Bethesda's present rules for mods and
-  fan projects, the notices a packaged game needs (Unreal's third-party list, the MP3 reader).
-- README and title screen: needs an owned copy; not made, approved or supported by Bethesda or Microsoft; names belong to their owners. No logo or picture of the original's in our branding.
+### R-3 Licence and names. Lane R, S. **Checked 29 December** ([terms-check.md](terms-check.md)); one line of code and the owner's decisions open
+- Licence: PolyForm Noncommercial 1.0.0, decided 29 December; our copy is the official text. README and `LICENSE.md` carry the notices and say what the licence does not cover.
+- Read from the official texts: Unreal (new terms of 10 December 2026), Bethesda and ZeniMax, Steam, Microsoft, GitHub, PolyForm, dr_libs. Nothing found forbids publishing our source; nothing found of Bethesda's permits it by name.
+- **Left, code:** the line under the name on the title screen (`AshTitleWindow.cpp:17`) calls this a remaster and does not say that it is unofficial. Wording proposed in terms-check.md.
+- **Left, owner:** the open risk with the original's licence; a name or address in the `Required Notice`; a repository name without the original's; contributions; no pictures, or knowingly.
+- **Later:** Unreal's two sentences in the credits (F-f). Third-party notices only if a built game is ever given out.
 
 ### R-4 A game that runs without the editor. **Not part of the release** (R-1). First version works, 29 December
 Kept for one's own use, and because it finds faults the editor hides. What is left here waits, but for the message at the first start, which concerns everyone who builds it.

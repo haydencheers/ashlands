@@ -147,7 +147,7 @@ Line Session::makeLine(const Topic* topic, const Response* r, const TextVariable
     line.response = r;
     line.text = toUtf8(r->text);
     if (vars) line.text = substitute(line.text, *vars);
-    line.links = findLinks(line.text);
+    line.links = takeMarks(line.text);
     line.result = r->result;
     return line;
 }
@@ -268,6 +268,35 @@ std::vector<TextSpan> Session::findLinks(std::string_view text) const {
         }
         i += matched ? matched : 1;
     }
+    return out;
+}
+
+std::vector<TextSpan> Session::takeMarks(std::string& text) const {
+    if (text.find('@') == std::string::npos) return findLinks(text);
+    std::vector<TextSpan> marked;
+    std::string plain;
+    size_t i = 0;
+    while (i < text.size()) {
+        if (text[i] == '@') {
+            const size_t end = text.find_first_of("@#\r\n", i + 1);
+            if (end != std::string::npos && text[end] == '#' && end > i + 1) {
+                const std::string name = text.substr(i + 1, end - i - 1);
+                const Topic* t = db_.find(name);
+                if (t && t->type == TopicType::Topic) marked.push_back({plain.size(), plain.size() + name.size(), t->id});
+                plain += name;
+                i = end + 1;
+                continue;
+            }
+        }
+        plain += text[i++];
+    }
+    text = std::move(plain);
+    std::vector<TextSpan> out = marked;
+    for (TextSpan& s : findLinks(text)) {
+        const bool taken = std::any_of(marked.begin(), marked.end(), [&s](const TextSpan& m) { return s.begin < m.end && m.begin < s.end; });
+        if (!taken) out.push_back(std::move(s));
+    }
+    std::sort(out.begin(), out.end(), [](const TextSpan& a, const TextSpan& b) { return a.begin < b.begin; });
     return out;
 }
 

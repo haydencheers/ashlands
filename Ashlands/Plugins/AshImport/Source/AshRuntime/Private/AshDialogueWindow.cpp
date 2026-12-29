@@ -9,6 +9,8 @@
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/Notifications/SProgressBar.h"
+#include "HAL/PlatformTime.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/SRichTextBlock.h"
 #include "Widgets/Text/STextBlock.h"
@@ -20,6 +22,7 @@ const FLinearColor DlgGold(0.87f, 0.78f, 0.6f, 1.f);
 const FLinearColor DlgHeading(0.95f, 0.88f, 0.55f, 1.f);
 const FLinearColor LinkBlue(0.55f, 0.68f, 0.95f, 1.f);
 const FLinearColor NoteGreen(0.6f, 0.85f, 0.6f, 1.f);
+const FLinearColor DlgWorse(0.9f, 0.4f, 0.3f, 1.f);
 const FLinearColor ButtonColour(0.22f, 0.17f, 0.11f, 1.f);
 
 TSharedRef<FSlateStyleSet> MakeStyle()
@@ -80,6 +83,8 @@ void SAshDialogueWindow::Construct(const FArguments& InArgs)
 	OnChoice = InArgs._OnChoice;
 	OnGoodbye = InArgs._OnGoodbye;
 	OnService = InArgs._OnService;
+	Opinion = InArgs._Opinion;
+	NoteOpinion();
 	ChildSlot
 	.HAlign(HAlign_Center)
 	.VAlign(VAlign_Center)
@@ -92,7 +97,31 @@ void SAshDialogueWindow::Construct(const FArguments& InArgs)
 			.Padding(FMargin(18.f, 14.f))
 			[
 				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)[DlgLabel(InArgs._SpeakerName, DlgHeading, 19)]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(1.f)[DlgLabel(InArgs._SpeakerName, DlgHeading, 19)]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+					[
+						SNew(SVerticalBox).Visibility(Opinion ? EVisibility::HitTestInvisible : EVisibility::Collapsed)
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)
+						[
+							SNew(STextBlock)
+							.Font(FCoreStyle::GetDefaultFontStyle("Regular", 13))
+							.Text_Lambda([this]() { return FText::FromString(OpinionText()); })
+							.ColorAndOpacity_Lambda([this]() { return FSlateColor(OpinionChange > 0 ? NoteGreen : OpinionChange < 0 ? DlgWorse : DlgGold); })
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0, 3, 0, 0)
+						[
+							SNew(SBox).WidthOverride(200.f).HeightOverride(8.f)
+							[
+								SNew(SProgressBar)
+								.Percent_Lambda([this]() { return TOptional<float>(FMath::Clamp(OpinionNow / 100.f, 0.f, 1.f)); })
+								.FillColorAndOpacity_Lambda([this]() { return FSlateColor(OpinionChange > 0 ? NoteGreen : OpinionChange < 0 ? DlgWorse : DlgGold); })
+							]
+						]
+					]
+				]
 				+ SVerticalBox::Slot().FillHeight(1.f)
 				[
 					SNew(SHorizontalBox)
@@ -125,24 +154,41 @@ void SAshDialogueWindow::Construct(const FArguments& InArgs)
 	];
 }
 
-static FString DlgMarkup(const FString& Text, const TArray<SAshDialogueWindow::FLink>& Links)
+void SAshDialogueWindow::NoteOpinion()
 {
-	FString Markup;
+	if (!Opinion) return;
+	const int32 Now = Opinion();
+	const double Time = FPlatformTime::Seconds();
+	if (Time >= OpinionUntil) OpinionChange = 0;
+	if (OpinionNow >= 0 && Now != OpinionNow) { OpinionChange += Now - OpinionNow; OpinionUntil = Time + 5.0; }
+	OpinionNow = Now;
+}
+
+FString SAshDialogueWindow::OpinionText()
+{
+	NoteOpinion();
+	if (OpinionNow < 0) return FString();
+	return FString::Printf(TEXT("Disposition %d"), OpinionNow) + (OpinionChange ? FString::Printf(TEXT(" (%+d)"), OpinionChange) : FString());
+}
+
+FString SAshDialogueWindow::Markup(const FString& Text, const TArray<FLink>& Links, const TCHAR* LinkStyle)
+{
+	FString Out;
 	int32 At = 0;
 	for (const SAshDialogueWindow::FLink& L : Links)
 	{
 		if (L.Begin < At || L.End <= L.Begin || L.End > Text.Len()) continue;
-		Markup += SAshDialogueWindow::EscapeMarkup(Text.Mid(At, L.Begin - At));
-		Markup += FString::Printf(TEXT("<a id=\"topic\" href=\"%s\" style=\"AshLink\">%s</>"), *SAshDialogueWindow::EscapeMarkup(L.Topic), *SAshDialogueWindow::EscapeMarkup(Text.Mid(L.Begin, L.End - L.Begin)));
+		Out += SAshDialogueWindow::EscapeMarkup(Text.Mid(At, L.Begin - At));
+		Out += FString::Printf(TEXT("<a id=\"topic\" href=\"%s\" style=\"%s\">%s</>"), *SAshDialogueWindow::EscapeMarkup(L.Topic), LinkStyle, *SAshDialogueWindow::EscapeMarkup(Text.Mid(L.Begin, L.End - L.Begin)));
 		At = L.End;
 	}
-	Markup += SAshDialogueWindow::EscapeMarkup(Text.Mid(At));
-	return Markup;
+	Out += SAshDialogueWindow::EscapeMarkup(Text.Mid(At));
+	return Out;
 }
 
 void SAshDialogueWindow::Relink(const FString& Text, const TArray<FLink>& Links)
 {
-	if (LastLine && LastText == Text) LastLine->SetText(FText::FromString(DlgMarkup(Text, Links)));
+	if (LastLine && LastText == Text) LastLine->SetText(FText::FromString(Markup(Text, Links)));
 }
 
 void SAshDialogueWindow::AddLine(const FString& HeadingText, const FString& Text, const TArray<FLink>& Links)
@@ -153,7 +199,7 @@ void SAshDialogueWindow::AddLine(const FString& HeadingText, const FString& Text
 	Box->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
 	[
 		SAssignNew(LastLine, SRichTextBlock)
-		.Text(FText::FromString(DlgMarkup(Text, Links)))
+		.Text(FText::FromString(Markup(Text, Links)))
 		.TextStyle(Style(), "AshText")
 		.DecoratorStyleSet(&Style())
 		.AutoWrapText(true)

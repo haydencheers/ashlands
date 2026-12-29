@@ -23,6 +23,8 @@
 #include "AshGamepad.h"
 #include "AshMap.h"
 #include "AshDialogue.h"
+#include "AshDialogueWindow.h"
+#include "AshJournalWindow.h"
 #include "AshDoors.h"
 #include "AshInventory.h"
 #include "AshLive.h"
@@ -523,6 +525,14 @@ private:
 			return N(Found);
 		}
 		if (Head == TEXT("topic")) return N(Dl->KnownTopics.Contains(Low) ? 1 : 0);
+		if (Head == TEXT("heard")) { int32 Found = 0; for (const FAshHeard& H : Dl->Heard) Found += Rest.IsEmpty() || H.Topic.Equals(Rest, ESearchCase::IgnoreCase) ? 1 : 0; return N(Found); }
+		if (Head == TEXT("opinion")) return Dl->TalkWindow() ? Yes(Dl->TalkWindow()->OpinionText()) : No(TEXT("no conversation is open"));
+		if (Head == TEXT("journal-topics") || Head == TEXT("journal-links"))
+		{
+			const SAshJournalWindow* J = Dl->JournalWindowWidget();
+			return J ? Yes(Head == TEXT("journal-links") ? FString::Join(J->Linked(), TEXT("; ")) : J->Written()) : No(TEXT("the journal is shut"));
+		}
+		if (Head == TEXT("subtitles")) return Yes(FString::Join(Sub<UAshVoiceSubsystem>()->Subtitles(), TEXT(" / ")));
 		if (Head == TEXT("speaker")) return Yes(Dl->IsOpen() && Dl->CurrentSpeaker() ? Dl->CurrentSpeaker()->BaseId.ToString().ToLower() : FString(TEXT("nobody")));
 		if (Head == TEXT("must-choose")) return N(Dl->IsOpen() && Dl->MustChoose() ? 1 : 0);
 		if (Head == TEXT("disposition")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(Dl->Disposition(R)) : No(TEXT("no ") + Rest + TEXT(" here")); }

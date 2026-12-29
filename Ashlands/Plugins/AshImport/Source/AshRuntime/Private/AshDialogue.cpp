@@ -30,6 +30,8 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 
+#include <algorithm>
+
 #pragma push_macro("check")
 #undef check
 #include "ash/dialogue/Session.h"
@@ -272,7 +274,7 @@ int32 UAshDialogueSubsystem::Disposition(const UAshReferenceComponent* R) const
 	return ash::social::disposition(*S->World(), Factions, In);
 }
 
-void UAshDialogueSubsystem::FillVariables(ash::dialogue::MapTextVariables& Vars) const
+void UAshDialogueSubsystem::FillVariables(ash::dialogue::MapTextVariables& Vars, const UAshReferenceComponent* Who) const
 {
 	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	const ash::esm::WorldDatabase* W = S ? S->World() : nullptr;
@@ -290,7 +292,7 @@ void UAshDialogueSubsystem::FillVariables(ash::dialogue::MapTextVariables& Vars)
 	if (const UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>()) Vars.set("pccrimelevel", TCHAR_TO_UTF8(*FString::FromInt(Cb->Bounty)));
 	else Vars.set("pccrimelevel", "0");
 	Vars.set("cell", ToUtf8(CellName()));
-	UAshReferenceComponent* R = Speaker.Get();
+	const UAshReferenceComponent* R = Who ? Who : Speaker.Get();
 	const ash::esm::BaseObject* B = W && R ? W->findBase(ToUtf8(R->BaseId.ToString())) : nullptr;
 	if (!B) return;
 	Vars.set("name", B->name);
@@ -328,6 +330,7 @@ bool UAshDialogueSubsystem::Start(UAshReferenceComponent* InSpeaker, bool bForce
 	const FString Name = B && !B->name.empty() ? FromUtf8(B->name) : InSpeaker->BaseId.ToString();
 	Window = SNew(SAshDialogueWindow)
 		.SpeakerName(Name)
+		.Opinion(B && B->actor && !B->actor->creature ? TFunction<int32()>([this]() { return Speaker.IsValid() ? Disposition(Speaker.Get()) : 0; }) : TFunction<int32()>())
 		.OnTopic_Lambda([this](const FString& T) { Ask(T); })
 		.OnChoice_Lambda([this](int32 N) { Choose(N); })
 		.OnGoodbye_Lambda([this]() { End(); })
@@ -364,9 +367,11 @@ bool UAshDialogueSubsystem::Bark(UAshReferenceComponent* Who, const char* Topic)
 	UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>();
 	if (!Who || !S || !S->DialogueSession() || !V) return false;
 	const FAshSpeakerContext Ctx(*this, *S, Who);
-	const ash::dialogue::Line L = S->DialogueSession()->special(Topic, Ctx);
+	ash::dialogue::MapTextVariables Vars;
+	FillVariables(Vars, Who);
+	const ash::dialogue::Line L = S->DialogueSession()->special(Topic, Ctx, &Vars);
 	if (!L.response || L.response->sound.empty()) return false;
-	V->Say(Who, FromUtf8(L.response->sound), FString());
+	V->SayUnasked(Who, FromUtf8(L.response->sound), FromUtf8(L.text));
 	UE_LOG(LogAshDialogue, Verbose, TEXT("%s says a %s line"), *Who->BaseId.ToString(), UTF8_TO_TCHAR(Topic));
 	return true;
 }
@@ -383,6 +388,24 @@ void UAshDialogueSubsystem::End()
 	}
 }
 
+void UAshDialogueSubsystem::Remember(const ash::dialogue::Line& L)
+{
+	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	const UAshReferenceComponent* R = Speaker.Get();
+	const ash::dialogue::Topic* T = S && S->DialogueData() ? S->DialogueData()->find(L.topic) : nullptr;
+	if (!R || !T || T->type != ash::dialogue::TopicType::Topic || L.text.empty()) return;
+	// A refusal to speak of it comes from another topic: it says nothing of this one.
+	if (std::none_of(T->responses.begin(), T->responses.end(), [&L](const ash::dialogue::Response& X) { return &X == L.response; })) return;
+	FAshHeard H;
+	H.Topic = FromUtf8(L.topic);
+	H.Text = FromUtf8(L.text);
+	if (Heard.ContainsByPredicate([&H](const FAshHeard& Had) { return Had.Topic == H.Topic && Had.Text == H.Text; })) return;
+	const ash::esm::BaseObject* B = S->World() ? S->World()->findBase(ToUtf8(R->BaseId.ToString())) : nullptr;
+	H.Who = B && !B->name.empty() ? FromUtf8(B->name) : R->BaseId.ToString();
+	if (const UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>()) H.Day = Clock->GetDay();
+	Heard.Add(MoveTemp(H));
+}
+
 void UAshDialogueSubsystem::Show(const ash::dialogue::Line& L, const FString& Heading)
 {
 	if (!Window.IsValid()) return;
@@ -392,6 +415,7 @@ void UAshDialogueSubsystem::Show(const ash::dialogue::Line& L, const FString& He
 		return;
 	}
 	CurrentTopic = FromUtf8(L.topic);
+	Remember(L);
 	const FString Text = FromUtf8(L.text);
 	if (!L.response->sound.empty())  // voiced line (SNAM)
 		if (UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>()) V->Say(Speaker.Get(), FromUtf8(L.response->sound), FString());
@@ -777,6 +801,16 @@ void UAshDialogueSubsystem::ToggleJournal()
 	const FString Marked = Map ? Map->MarkedQuest() : FString();
 	TSharedRef<SAshJournalWindow> Jw = SNew(SAshJournalWindow)
 		.Entries(Entries)
+		.Heard(Heard)
+		.Links([S](const FString& Text)
+		{
+			TArray<SAshDialogueWindow::FLink> Out;
+			if (!S || !S->DialogueSession()) return Out;
+			const std::string Said = ToUtf8(Text);
+			for (const ash::dialogue::TextSpan& Span : S->DialogueSession()->findLinks(Said))
+				Out.Add({CharOffset(Said, Span.begin), CharOffset(Said, Span.end), FromUtf8(Span.topic)});
+			return Out;
+		})
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UAshDialogueSubsystem::ToggleJournal))
 		.Followed(Marked.IsEmpty() && Quests ? Quests->Followed() : Marked)
 		.OnFollow(SAshJournalWindow::FOnFollow::CreateLambda([this](const FString& Q)
@@ -786,7 +820,7 @@ void UAshDialogueSubsystem::ToggleJournal()
 	JournalWindow = Jw;
 	AshTone::Play(GetGameInstance(), TEXT("book open"));
 	GEngine->GameViewport->AddViewportWidgetContent(Jw, 71);
-	AshPad::Menu(Jw, 71, TEXT("D-pad: move    A: follow a quest    LB / RB: other page    Right stick: scroll    B: close"));
+	AshPad::Menu(Jw, 71, TEXT("D-pad: move    A: follow or open    LB / RB: other page    Right stick: scroll    B: back"));
 	if (PC)
 	{
 		PC->SetShowMouseCursor(true);
@@ -797,11 +831,15 @@ void UAshDialogueSubsystem::ToggleJournal()
 	FSlateApplication::Get().SetKeyboardFocus(Jw);
 }
 
-static FAutoConsoleCommandWithWorldAndArgs GAshJournalWindowCmd(TEXT("Ash.JournalWindow"), TEXT("Ash.JournalWindow [quests]: open or close the journal window"),
+static FAutoConsoleCommandWithWorldAndArgs GAshJournalWindowCmd(TEXT("Ash.JournalWindow"), TEXT("Ash.JournalWindow [quests, or topics [topic]]: open or close the journal window; with topics an open one stays"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		UAshDialogueSubsystem* D = DialogueOf(W);
 		if (!D) return;
-		D->ToggleJournal();
-		if (A.Num() && D->JournalWindowWidget()) D->JournalWindowWidget()->ShowPage(true);
+		const bool bTopics = A.Num() && A[0] == TEXT("topics");
+		if (!bTopics || !D->IsJournalOpen()) D->ToggleJournal();
+		SAshJournalWindow* J = D->JournalWindowWidget();
+		if (!A.Num() || !J) return;
+		if (bTopics && A.Num() > 1) J->OpenTopic(FString::Join(TArray<FString>(A.GetData() + 1, A.Num() - 1), TEXT(" ")));
+		else J->ShowPage(bTopics ? SAshJournalWindow::EPage::Topics : SAshJournalWindow::EPage::Quests);
 	}));

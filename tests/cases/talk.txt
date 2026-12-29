@@ -1,0 +1,94 @@
+# Talk and the journal: the speaker's opinion, words to read, what was heard of each topic (cards G-a and G-b).
+
+# The number is the one the rules give, and a change is shown for a few seconds (AshDialogueWindow, ours: five).
+case: opinion-is-shown-and-changes
+tags: quick
+pace: real
+cell: Seyda Neen, Arrille's Tradehouse
+let liked = disposition arrille
+do Ash.Talk arrille
+wait speaker == arrille within 5
+expect opinion == Disposition $liked
+run @arrille: ModDisposition 7
+calc more = $liked + 7
+hold opinion == Disposition $more (+7) for 1
+wait opinion == Disposition $more within 8
+run @arrille: ModDisposition -3
+expect opinion ~ (-3)
+
+# The words of a voice stand with the speaker's name and go when it ends; a silent one lasts a fifteenth of a second a letter.
+case: subtitles-name-the-speaker-and-go
+tags: quick
+pace: real
+cell: Seyda Neen, Arrille's Tradehouse
+run "arrille"->Say "Vo\h\m\no_such_line.mp3" "A line with no voice to it."
+expect subtitles ~ Arrille: A line with no voice to it.
+wait subtitles !~ no voice to it within 4
+
+# A greeting said unasked is shown as well.
+case: subtitles-for-a-greeting
+pace: real
+cell: Vivec, Arena Pit
+run PlaceAtPC "fargoth" 1 150 0
+wait here fargoth == 1 within 3
+face fargoth
+wait subtitles ~ Fargoth: within 20
+
+# The dead say no more.
+case: a-voice-stops-with-its-speaker
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+pace: real
+run "arrille"->Say "Vo\h\m\no_such_line.mp3" "A line that goes on for a good while, long enough that whoever says it can be struck down in the middle of it, before the end of it is reached."
+expect subtitles ~ goes on for a good while
+do Ash.Hurt arrille 999
+wait subtitles !~ goes on for a good while within 1
+
+# What Eydis Fire-Eye says of her orders and the rats is kept, by name, once, in order of the letters, and in the save.
+case: the-journal-keeps-what-was-heard
+tags: quick
+cell: Balmora, Guild of Fighters
+expect heard == 0
+run PCJoinFaction "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run AddTopic "orders"
+run AddTopic "cave rat"
+do Ash.Talk eydis fire-eye
+wait speaker == eydis fire-eye within 5
+ask orders
+ask cave rat
+let said = heard cave rat
+expect heard orders == 1
+expect heard cave rat >= 1
+ask cave rat
+expect heard orders == 1
+do Ash.Goodbye
+do Ash.JournalWindow topics
+expect journal-topics ~ cave rat
+expect journal-topics !~ | Eydis
+do Ash.JournalWindow topics orders
+expect journal-topics ~ orders | Eydis Fire-Eye:
+# her orders name the rats: the word leads on
+expect journal-links ~ cave rat
+do Ash.JournalWindow
+do Ash.Save heard
+do Ash.Anew Balmora, Guild of Fighters
+travelled
+expect heard == 0
+do Ash.Load heard
+travelled
+expect heard orders == 1
+do Ash.JournalWindow topics orders
+expect journal-topics ~ orders | Eydis Fire-Eye:
+
+# People who run say so ("Flee" in the data has lines for every race).
+case: who-flees-says-so
+pace: real
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "fargoth" 1 150 0
+wait here fargoth == 1 within 3
+run @fargoth: SetFlee 100
+do Ash.Hurt fargoth 5
+wait fleeing fargoth == 1 within 5
+wait subtitles ~ Fargoth: within 10

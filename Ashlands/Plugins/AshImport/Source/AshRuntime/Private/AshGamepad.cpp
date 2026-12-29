@@ -3,7 +3,9 @@
 #include "AshInventory.h"
 #include "AshBag.h"
 #include "AshFade.h"
+#include "AshCredits.h"
 #include "AshMessages.h"
+#include "AshOptions.h"
 #include "AshSheetWindow.h"
 #include "AshTone.h"
 
@@ -424,32 +426,45 @@ void UAshGamepadSubsystem::Tick(float DeltaTime)
 			}
 }
 
-void UAshGamepadSubsystem::ToggleGuide()
+void UAshGamepadSubsystem::ToggleSheet(const TArray<FString>& Left, const TArray<FString>& Right)
 {
 	if (!GEngine || !GEngine->GameViewport) return;
-	APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController();
 	if (Guide)
 	{
 		GEngine->GameViewport->RemoveViewportWidgetContent(Guide.ToSharedRef());
 		Guide.Reset();
-		return;  // whatever opened it keeps the cursor
+		Said.Reset();
+		if (InMenu()) AshPad::Restore(GetGameInstance());  // the keys go to whatever opened it
+		return;
 	}
+	TSharedRef<SAshSheetWindow> W = SNew(SAshSheetWindow).Left(Left).Right(Right)
+		.OnClose(FSimpleDelegate::CreateUObject(this, &UAshGamepadSubsystem::ToggleGuide));
+	Guide = W;
+	Said = FString::Join(Left, TEXT("\n")) + TEXT("\n") + FString::Join(Right, TEXT("\n"));
+	GEngine->GameViewport->AddViewportWidgetContent(W, 95);
+	AshPad::Menu(W, 95);
+	if (GetGameInstance()->GetFirstLocalPlayerController()) FSlateApplication::Get().SetKeyboardFocus(W);
+}
+
+void UAshGamepadSubsystem::ToggleCredits() { ToggleSheet(AshCredits::Left(), AshCredits::Right()); }
+
+void UAshGamepadSubsystem::ToggleGuide()
+{
+	if (Guide) { ToggleSheet({}, {}); return; }
+	auto K = [](const TCHAR* Action) { return AshOptions::KeyName(Action); };  // as the player has set them
 	const TArray<FString> Pad = {TEXT("# Xbox controller"), TEXT("Left stick: move (push gently to walk)"), TEXT("Right stick: look"),
 		TEXT("A: talk, open, take"), TEXT("B: character menu (inventory, magic, map, journal, rest)"), TEXT("X: draw or put away your weapon or spell"),
 		TEXT("Y: jump"), TEXT("RT: attack (hold to wind up)"), TEXT("LT: block"), TEXT("RB: cast the readied spell"), TEXT("LB: journal"),
 		TEXT("Left stick click: run or walk"), TEXT("Right stick click: sneak"), TEXT("D-pad: quick keys 1 to 4"), TEXT("View: map"), TEXT("Menu: pause and save"),
 		TEXT("# In menus"), TEXT("D-pad or left stick: move the highlight"), TEXT("A: select    B: back"), TEXT("X: take all, or take the book"), TEXT("Y: drop the highlighted item"),
 		TEXT("LB / RB: journal page, or kind of thing in the inventory"), TEXT("Inventory: RT compares, left stick click shows pictures, right stick click sorts"), TEXT("Right stick: scroll the text or list"), TEXT("Hold LT and press the d-pad on a row: quick key (up 1, right 2, down 3, left 4)"), TEXT("Map: left stick moves, right stick turns, triggers zoom; in the surroundings Y writes a note, right stick up and down changes the storey")};
-	const TArray<FString> Keys = {TEXT("# Keyboard and mouse"), TEXT("W A S D: move    Shift: run"), TEXT("Mouse: look"), TEXT("E: talk, open, take"),
-		TEXT("I or Tab: inventory    R: drop (Shift+R: the stack)"), TEXT("M: magic    N: map    J: journal"), TEXT("C: character    T: rest"), TEXT("F: draw or put away your weapon or spell"),
-		TEXT("Space: jump    Left Ctrl: sneak"), TEXT("Left mouse: attack (hold to wind up)"), TEXT("Right mouse: block"), TEXT("Q: cast the readied spell"),
-		TEXT("1 to 9: quick keys (press over a row to set one)"), TEXT("On the map, L: surroundings or world    R or double click: a note there"), TEXT("In the inventory, Q and F: kind of thing    X: compare    G: pictures    V: sort"), TEXT("F5: quick save    F9: quick load"), TEXT("Escape: pause and save"), TEXT("Page Up and Page Down: scroll the text or list")};
-	TSharedRef<SAshSheetWindow> W = SNew(SAshSheetWindow).Left(Pad).Right(Keys)
-		.OnClose(FSimpleDelegate::CreateUObject(this, &UAshGamepadSubsystem::ToggleGuide));
-	Guide = W;
-	GEngine->GameViewport->AddViewportWidgetContent(W, 95);
-	AshPad::Menu(W, 95);
-	if (PC) FSlateApplication::Get().SetKeyboardFocus(W);
+	const TArray<FString> Keys = {TEXT("# Keyboard and mouse"), FString::Printf(TEXT("%s, %s, %s, %s: move    %s: run"), *K(TEXT("Forward")), *K(TEXT("Left")), *K(TEXT("Back")), *K(TEXT("Right")), *K(TEXT("Run"))),
+		TEXT("Mouse: look"), K(TEXT("Activate")) + TEXT(": talk, open, take"), K(TEXT("Inventory")) + TEXT(" or Tab: inventory    R: drop (Shift+R: the stack)"),
+		FString::Printf(TEXT("%s: magic    %s: map    %s: journal"), *K(TEXT("Magic")), *K(TEXT("Map")), *K(TEXT("Journal"))), FString::Printf(TEXT("%s: character    %s: rest"), *K(TEXT("Character")), *K(TEXT("Rest"))),
+		K(TEXT("Ready weapon")) + TEXT(": draw or put away your weapon or spell"), FString::Printf(TEXT("%s: jump    %s: sneak"), *K(TEXT("Jump")), *K(TEXT("Sneak"))), K(TEXT("Attack")) + TEXT(": attack (hold to wind up)"),
+		K(TEXT("Block")) + TEXT(": block"), K(TEXT("Cast")) + TEXT(": cast the readied spell"),
+		TEXT("Caps Lock: run or walk    Z: walk on by itself"), TEXT("1 to 9: quick keys (press over a row to set one)"), TEXT("On the map, L: surroundings or world    R or double click: a note there"), TEXT("In the inventory, Q and F: kind of thing    X: compare    G: pictures    V: sort"), TEXT("F5: quick save    F9: quick load"), TEXT("Escape: pause and save"), TEXT("Page Up and Page Down: scroll the text or list")};
+	ToggleSheet(Pad, Keys);
 }
 
 // Ash.Pad <key name>: press a controller (or any) key, as if from the device (tests). Ash.Controls: the list.

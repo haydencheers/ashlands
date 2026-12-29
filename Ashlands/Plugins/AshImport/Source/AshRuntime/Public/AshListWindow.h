@@ -42,6 +42,8 @@ public:
 	}
 	virtual bool SupportsKeyboardFocus() const override { return true; }
 	virtual void Tick(const FGeometry& Geometry, const double Now, const float Delta) override;
+	// Before the row in hand hears of it: Space and Enter would press it instead of being taken.
+	virtual FReply OnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Key) override;
 	virtual FReply OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key) override;
 	virtual FReply OnPreviewMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Mouse) override;
 	// Set to take the next key or mouse button pressed (rebinding); cleared once it has.

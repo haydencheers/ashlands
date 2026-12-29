@@ -32,6 +32,7 @@
 #include "AshLively.h"
 #include "AshScatter.h"
 #include "AshListWindow.h"
+#include "AshLoadingScreen.h"
 #include "AshMagic.h"
 #include "AshMap.h"
 #include "AshMessages.h"
@@ -53,6 +54,8 @@
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Engine/UserInterfaceSettings.h"
+#include "Sound/SoundClass.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PawnMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -771,6 +774,36 @@ private:
 			if (Head.EndsWith(TEXT("about"))) return N(Spots.Num());
 			return N(Sub<UAshScatterSubsystem>()->Here().FilterByPredicate([&](const FVector& V) { return Spots.ContainsByPredicate([&](const FVector& S) { return FVector::Dist2D(S, V) < Cm; }); }).Num());
 		}
+		if (Head == TEXT("option"))  // what the row of the options beginning with this says
+		{
+			const SAshListWindow* L = Sub<UAshSaveSubsystem>()->OptionsWindow();
+			const FAshRow* Row = L ? L->GetRows().FindByPredicate([&](const FAshRow& O) { return O.Label.StartsWith(Rest); }) : nullptr;
+			return Row ? Yes(Row->Label) : No(L ? TEXT("no such row") : TEXT("the options are not open"));
+		}
+		if (Head == TEXT("option-says")) { const SAshListWindow* L = Sub<UAshSaveSubsystem>()->OptionsWindow(); return L ? Yes(L->GetStatus()) : No(TEXT("the options are not open")); }
+		if (Head == TEXT("volume-of"))  // of a sound file, by its kind, in hundredths
+			return N(FMath::RoundToInt(AshOptions::SoundClass(AshOptions::SoundKind(Rest))->Properties.Volume * 100.f));
+		if (Head == TEXT("volume-music")) return N(FMath::RoundToInt(AshOptions::SoundClass(EAshSound::Music)->Properties.Volume * 100.f));
+		if (Head == TEXT("volume-carried"))  // the class a sound of the player's files was given
+		{
+			const UAshSoundWave* W = AshSoundAsset(World(), Rest);
+			return W ? Yes(GetNameSafe(W->SoundClassObject)) : No(TEXT("no such sound"));
+		}
+		if (Head == TEXT("menu-scale")) return N(FMath::RoundToInt(GetDefault<UUserInterfaceSettings>()->ApplicationScale * 100.f));
+		if (Head == TEXT("view-angle"))
+		{
+			const APlayerController* PC = Pc();
+			return PC && PC->PlayerCameraManager ? N(FMath::RoundToInt(PC->PlayerCameraManager->GetFOVAngle())) : No(TEXT("no camera"));
+		}
+		if (Head == TEXT("loading-pictures")) return N(SAshLoadingScreen::Pictures().Num());
+		if (Head == TEXT("loading-picture"))
+		{
+			FString Name;
+			FIntPoint Size;
+			TArray<uint8> Pixels;
+			return SAshLoadingScreen::ReadPicture(Name, Size, Pixels) ? Yes(FString::Printf(TEXT("%d x %d %s"), Size.X, Size.Y, *FPaths::GetBaseFilename(Name))) : No(TEXT("none could be read"));
+		}
+		if (Head == TEXT("guide")) return Yes(Sub<UAshGamepadSubsystem>()->IsGuideOpen() ? Sub<UAshGamepadSubsystem>()->GuideText() : FString(TEXT("none")));
 		if (Head == TEXT("option-row"))  // the row of the options the highlight is on
 		{
 			const SAshListWindow* L = Sub<UAshSaveSubsystem>()->OptionsWindow();

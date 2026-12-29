@@ -3,6 +3,7 @@
 
 #include "AshAssets.h"
 #include "AshData.h"
+#include "AshOptions.h"
 #include "AshUnits.h"
 
 #include "Interfaces/IAudioFormat.h"
@@ -160,6 +161,7 @@ UAshSoundWave* UAshAssetSubsystem::Sound(const FString& SoundPath, bool bLoop, f
 	UAshSoundWave* Wave = NewObject<UAshSoundWave>(this, NAME_None, RF_Transient);
 	Wave->SetPcm(Pcm, bLoop);
 	Wave->Volume = Volume;
+	Wave->SoundClassObject = AshOptions::SoundClass(AshOptions::SoundKind(SoundPath));
 	if (const ash::esm::WorldDatabase* Db = Records())
 	{
 		const ash::audio::Reach R = ash::audio::reachOfFile(*Db, std::string(TCHAR_TO_UTF8(*SoundPath)));

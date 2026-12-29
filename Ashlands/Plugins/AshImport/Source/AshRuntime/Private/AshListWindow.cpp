@@ -170,15 +170,18 @@ FReply SAshListWindow::OnPreviewMouseButtonDown(const FGeometry& Geometry, const
 	return FReply::Handled();
 }
 
+FReply SAshListWindow::OnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Key)
+{
+	if (!Capture) return SCompoundWidget::OnPreviewKeyDown(Geometry, Key);
+	if (Key.IsRepeat()) return FReply::Handled();  // the key that chose the row, still held
+	const TFunction<void(FKey)> Taken = MoveTemp(Capture);
+	Capture = nullptr;
+	Taken(Key.GetKey());
+	return FReply::Handled();
+}
+
 FReply SAshListWindow::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key)
 {
-	if (Capture)
-	{
-		const TFunction<void(FKey)> Taken = MoveTemp(Capture);
-		Capture = nullptr;
-		Taken(Key.GetKey());
-		return FReply::Handled();
-	}
 	if (Key.GetKey() == EKeys::Escape) { OnClose.ExecuteIfBound(); return FReply::Handled(); }
 	if (const int32 Number = AshNumberKey(Key.GetKey()))
 		for (const auto& [Row, What] : Bindable)

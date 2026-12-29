@@ -1,0 +1,66 @@
+#include "AshKeyPage.h"
+#include "AshGamepad.h"
+#include "AshListWindow.h"
+#include "AshOptions.h"
+
+namespace
+{
+FString KeyText(const FKey& K) { return K.GetDisplayName().ToString(); }
+
+// Takes the next key for an action. Asked: the key that somebody else has and that was pressed once already.
+void Listen(const TSharedRef<SAshListWindow>& Window, const TCHAR* Name, TFunction<void()> Applied, TFunction<void()> Back, const FString& Say, FKey Asked = EKeys::Invalid)
+{
+	AshKeyPage::Fill(Window, Applied, Back, Say);
+	Window->Capture = [Weak = TWeakPtr<SAshListWindow>(Window), Name, Applied, Back, Asked](FKey To)
+	{
+		const TSharedPtr<SAshListWindow> W = Weak.Pin();
+		if (!W) return;
+		if (To == EKeys::Escape) { AshKeyPage::Fill(W.ToSharedRef(), Applied, Back); return; }
+		// The controller's X and Y reach a window as keys, so the device counts too.
+		if (To.IsGamepadKey() || AshPad::Active())
+		{
+			Listen(W.ToSharedRef(), Name, Applied, Back, FString::Printf(TEXT("The controller's buttons are fixed. Press a key or mouse button for %s, or B to leave it."), Name));
+			return;
+		}
+		if (const TCHAR* Does = AshOptions::FixedKey(To))
+		{
+			Listen(W.ToSharedRef(), Name, Applied, Back, FString::Printf(TEXT("%s %s and cannot be used here. Press another key for %s, or Escape to leave it."), *KeyText(To), Does, Name));
+			return;
+		}
+		const TCHAR* Other = AshOptions::KeyUser(To, Name);
+		if (Other && Asked != To)
+		{
+			Listen(W.ToSharedRef(), Name, Applied, Back, FString::Printf(TEXT("%s is used for %s already. Press it again to use it for %s; %s then gets %s. Escape changes nothing."),
+				*KeyText(To), Other, Name, Other, *AshOptions::KeyName(Name)), To);
+			return;
+		}
+		AshOptions::SetKey(Name, To);
+		Applied();
+		AshKeyPage::Fill(W.ToSharedRef(), Applied, Back, Other ? FString::Printf(TEXT("%s is now %s, and %s is %s."), Name, *KeyText(To), Other, *AshOptions::KeyName(Other))
+			: FString::Printf(TEXT("%s is now %s."), Name, *KeyText(To)));
+	};
+}
+}  // namespace
+
+void AshKeyPage::Fill(const TSharedRef<SAshListWindow>& Window, TFunction<void()> Applied, TFunction<void()> Back, const FString& Say)
+{
+	TArray<FAshRow> Rows;
+	int32 I = 0;
+	const TWeakPtr<SAshListWindow> Weak = Window;
+	for (const TCHAR* Name : AshOptions::BindingNames())
+		Rows.Add({FString::Printf(TEXT("%s: %s"), Name, *AshOptions::KeyName(Name)), I++ < 9 ? 0 : 1, true, [Weak, Name, Applied, Back]()
+		{
+			if (const TSharedPtr<SAshListWindow> W = Weak.Pin())
+				Listen(W.ToSharedRef(), Name, Applied, Back, FString::Printf(TEXT("%s: press its new key or mouse button. %s keeps %s."), Name, AshPad::Active() ? TEXT("B") : TEXT("Escape"), *AshOptions::KeyName(Name)));
+		}});
+	Rows.Add({TEXT("Restore the defaults"), 0, true, [Weak, Applied, Back]()
+	{
+		AshOptions::ResetKeys();
+		Applied();
+		if (const TSharedPtr<SAshListWindow> W = Weak.Pin()) Fill(W.ToSharedRef(), Applied, Back, TEXT("Every key is as it was at the start."));
+	}});
+	Rows.Add({TEXT("Back"), 1, true, Back});
+	Window->Capture = nullptr;
+	Window->Set(TEXT("Key bindings"), Say.IsEmpty() ? FString(TEXT("Choose an action, then press its new key or mouse button. Escape keeps the old one.")) : Say,
+		{TEXT("Moving and fighting"), TEXT("Menus and use")}, MoveTemp(Rows));
+}

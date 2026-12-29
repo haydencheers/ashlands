@@ -46,7 +46,9 @@ public:
 
 	// The list of controls, keyboard and controller side by side.
 	void ToggleGuide();
+	void ToggleCredits();  // who and what made this, in the same window
 	bool IsGuideOpen() const { return Guide.IsValid(); }
+	const FString& GuideText() const { return Said; }  // tests
 	// A button pressed in a menu; true if it has been dealt with.
 	bool MenuButton(const FKey& Key);
 	bool InMenu() const;
@@ -54,5 +56,7 @@ public:
 private:
 	TSharedPtr<FAshPadInput> Input;
 	TSharedPtr<SWidget> Overlay, Guide;
+	FString Said;
+	void ToggleSheet(const TArray<FString>& Left, const TArray<FString>& Right);
 	TWeakPtr<SWidget> LastFocus;
 };

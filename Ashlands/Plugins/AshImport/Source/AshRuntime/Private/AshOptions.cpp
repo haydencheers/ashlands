@@ -4,7 +4,12 @@
 #include "AshLook.h"
 #include "UObject/UObjectIterator.h"
 #include "GameFramework/GameUserSettings.h"
+#include "AudioDeviceManager.h"
 #include "Engine/Engine.h"
+#include "Engine/UserInterfaceSettings.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Sound/SoundClass.h"
+#include "UnrealEngine.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
@@ -12,10 +17,15 @@
 
 namespace
 {
-const TCHAR* OptionSection()
+bool TestRun()
 {
 	FString Test;
-	return FParse::Value(FCommandLine::Get(), TEXT("AshSaves="), Test) ? TEXT("Ashlands.Test") : TEXT("Ashlands");
+	return FParse::Value(FCommandLine::Get(), TEXT("AshSaves="), Test);
+}
+
+const TCHAR* OptionSection()
+{
+	return TestRun() ? TEXT("Ashlands.Test") : TEXT("Ashlands");
 }
 
 float Read(const TCHAR* Key, float Default)
@@ -57,7 +67,7 @@ void AshOptions::NextAutosaveMinutes() { Cycle(TEXT("AutosaveMinutes"), Autosave
 void AshOptions::NextQuality()
 {
 	Cycle(TEXT("Quality"), float(Quality()), {0.f, 1.f, 2.f, 3.f});
-	if (UGameUserSettings* G = GEngine ? GEngine->GetGameUserSettings() : nullptr)
+	if (UGameUserSettings* G = GEngine && !TestRun() ? GEngine->GetGameUserSettings() : nullptr)
 	{
 		G->SetOverallScalabilityLevel(Quality());
 		G->ApplyNonResolutionSettings();
@@ -65,21 +75,10 @@ void AshOptions::NextQuality()
 	}
 }
 
-void AshOptions::Apply()
-{
-	FApp::SetVolumeMultiplier(Volume());
-	if (GEngine) GEngine->DisplayGamma = Brightness();
-}
-
 float AshOptions::VoiceVolume() { return Read(TEXT("VoiceVolume"), 1.f); }
 bool AshOptions::Subtitles() { return Read(TEXT("Subtitles"), 1.f) > 0.f; }
 float AshOptions::Brightness() { return Read(TEXT("Brightness"), 2.2f); }
-bool AshOptions::FullScreen()
-{
-	const UGameUserSettings* G = GEngine ? GEngine->GetGameUserSettings() : nullptr;
-	return G && G->GetFullscreenMode() != EWindowMode::Windowed;
-}
-void AshOptions::NextVoiceVolume() { Cycle(TEXT("VoiceVolume"), VoiceVolume(), {0.f, 0.25f, 0.5f, 0.75f, 1.f}); }
+void AshOptions::NextVoiceVolume() { Cycle(TEXT("VoiceVolume"), VoiceVolume(), {0.f, 0.25f, 0.5f, 0.75f, 1.f}); Apply(); }
 bool AshOptions::UnrealLight() { return Read(TEXT("UnrealLight"), 1.f) > 0.f; }
 bool AshOptions::SmoothModels() { return Read(TEXT("SmoothModels"), 0.f) > 0.f; }
 void AshOptions::ToggleSmoothModels()
@@ -96,21 +95,132 @@ void AshOptions::ToggleRealFire()
 void AshOptions::ToggleUnrealLight() { Write(TEXT("UnrealLight"), UnrealLight() ? 0.f : 1.f); AshLook::Refresh(); }
 void AshOptions::ToggleSubtitles() { Write(TEXT("Subtitles"), Subtitles() ? 0.f : 1.f); }
 void AshOptions::NextBrightness() { Cycle(TEXT("Brightness"), Brightness(), {1.8f, 2.f, 2.2f, 2.5f, 2.8f}); Apply(); }
+
+// ---- The screen ----
+// What the player has chosen is kept with the other options and set again at each start; until then the screen is as the game was
+// started. A test run remembers the choice and leaves the screen, and the engine's own settings, alone.
+
+namespace
+{
+FIntPoint Desktop()
+{
+	const UGameUserSettings* G = GEngine && !TestRun() ? GEngine->GetGameUserSettings() : nullptr;
+	const FIntPoint D = G ? G->GetDesktopResolution() : FIntPoint::ZeroValue;
+	return D.X > 0 && D.Y > 0 ? D : FIntPoint(2560, 1440);
+}
+
+// From small to large, none larger than the desktop.
+TArray<FIntPoint> ScreenSizes(bool bFull)
+{
+	const FIntPoint D = Desktop();
+	TArray<FIntPoint> Out = {{1280, 720}, {1600, 900}, {1920, 1080}, {2560, 1080}, {2560, 1440}, {3440, 1440}, {3840, 2160}}, Card;
+	Out.RemoveAll([&](const FIntPoint& S) { return S.X > D.X || S.Y > D.Y; });
+	// Less than the whole desktop is the graphics card's to show.
+	if (bFull && !TestRun() && UKismetSystemLibrary::GetSupportedFullscreenResolutions(Card))
+		Out.RemoveAll([&](const FIntPoint& S) { return !Card.Contains(S); });
+	Out.AddUnique(D);
+	Out.Sort([](const FIntPoint& A, const FIntPoint& B) { return int64(A.X) * A.Y < int64(B.X) * B.Y; });
+	return Out;
+}
+
+void ApplyScreen()
+{
+	UGameUserSettings* G = GEngine && !TestRun() && FApp::CanEverRender() ? GEngine->GetGameUserSettings() : nullptr;
+	if (!G) return;
+	const FIntPoint Size = AshOptions::Resolution();
+	G->SetFullscreenMode(!AshOptions::FullScreen() ? EWindowMode::Windowed : Size == Desktop() ? EWindowMode::WindowedFullscreen : EWindowMode::Fullscreen);
+	G->SetScreenResolution(Size);
+	G->ApplyResolutionSettings(false);
+	G->ConfirmVideoMode();
+	G->SaveSettings();
+}
+
+void SetScreen(bool bFull, const FIntPoint& Size)
+{
+	Write(TEXT("FullScreen"), bFull ? 1.f : 0.f);
+	Write(TEXT("ScreenWidth"), float(Size.X));
+	Write(TEXT("ScreenHeight"), float(Size.Y));
+	ApplyScreen();
+}
+
+bool ScreenChosen() { return Read(TEXT("ScreenWidth"), 0.f) >= 640.f && Read(TEXT("ScreenHeight"), 0.f) >= 480.f; }
+}  // namespace
+
+bool AshOptions::FullScreen()
+{
+	if (ScreenChosen()) return Read(TEXT("FullScreen"), 0.f) > 0.f;
+	return !TestRun() && GSystemResolution.WindowMode != EWindowMode::Windowed;
+}
+
+FIntPoint AshOptions::Resolution()
+{
+	if (ScreenChosen()) return FIntPoint(int32(Read(TEXT("ScreenWidth"), 0.f)), int32(Read(TEXT("ScreenHeight"), 0.f)));
+	return TestRun() || GSystemResolution.ResX <= 0 ? FIntPoint(1600, 900) : FIntPoint(GSystemResolution.ResX, GSystemResolution.ResY);
+}
+
 void AshOptions::ToggleFullScreen()
 {
-	if (UGameUserSettings* G = GEngine ? GEngine->GetGameUserSettings() : nullptr)
+	if (!FullScreen()) { SetScreen(true, Desktop()); return; }
+	const TArray<FIntPoint> Sizes = ScreenSizes(false);
+	SetScreen(false, Sizes.Contains(FIntPoint(1600, 900)) ? FIntPoint(1600, 900) : Sizes[0]);
+}
+
+void AshOptions::NextResolution()
+{
+	const FIntPoint Now = Resolution();
+	const TArray<FIntPoint> Sizes = ScreenSizes(FullScreen());
+	const FIntPoint* Next = Sizes.FindByPredicate([&](const FIntPoint& S) { return int64(S.X) * S.Y > int64(Now.X) * Now.Y; });
+	SetScreen(FullScreen(), Next ? *Next : Sizes[0]);
+}
+
+// The windows are up to 860 units high and the screen counts as 1080: 1.2 is as far as all of them fit.
+float AshOptions::TextSize() { return FMath::Clamp(Read(TEXT("TextSize"), 1.f), 0.8f, 1.2f); }
+void AshOptions::NextTextSize() { Cycle(TEXT("TextSize"), TextSize(), {0.9f, 1.f, 1.1f, 1.2f}); Apply(); }
+
+// ---- Sounds by kind ----
+
+float AshOptions::EffectsVolume() { return Read(TEXT("EffectsVolume"), 1.f); }
+float AshOptions::FootstepsVolume() { return Read(TEXT("FootstepsVolume"), 1.f); }
+void AshOptions::NextEffectsVolume() { Cycle(TEXT("EffectsVolume"), EffectsVolume(), {0.f, 0.25f, 0.5f, 0.75f, 1.f}); Apply(); }
+void AshOptions::NextFootstepsVolume() { Cycle(TEXT("FootstepsVolume"), FootstepsVolume(), {0.f, 0.25f, 0.5f, 0.75f, 1.f}); Apply(); }
+
+EAshSound AshOptions::SoundKind(const FString& SoundPath)
+{
+	const FString Path = SoundPath.Replace(TEXT("\\"), TEXT("/")).ToLower();
+	return Path.StartsWith(TEXT("vo/")) ? EAshSound::Voice : Path.StartsWith(TEXT("fx/foot/")) ? EAshSound::Footsteps : EAshSound::Effects;
+}
+
+USoundClass* AshOptions::SoundClass(EAshSound Kind)
+{
+	static USoundClass* Classes[int32(EAshSound::Num)] = {};
+	USoundClass*& C = Classes[int32(Kind)];
+	if (!C)
 	{
-		G->SetFullscreenMode(FullScreen() ? EWindowMode::Windowed : EWindowMode::WindowedFullscreen);
-		if (!FullScreen()) G->SetScreenResolution(FIntPoint(1600, 900));
-		else G->SetScreenResolution(G->GetDesktopResolution());
-		G->ApplyResolutionSettings(false);
-		G->SaveSettings();
+		static const TCHAR* const Names[] = {TEXT("AshEffects"), TEXT("AshFootsteps"), TEXT("AshVoice"), TEXT("AshMusic")};
+		C = NewObject<USoundClass>(GetTransientPackage(), Names[int32(Kind)], RF_Transient);
+		C->AddToRoot();
+		if (FAudioDeviceManager* Devices = GEngine ? GEngine->GetAudioDeviceManager() : nullptr) Devices->RegisterSoundClass(C);
 	}
+	const float V = Kind == EAshSound::Voice ? VoiceVolume() : Kind == EAshSound::Music ? MusicVolume() : Kind == EAshSound::Footsteps ? FootstepsVolume() : EffectsVolume();
+	C->Properties.Volume = FMath::Max(V, 0.001f);  // too quiet to hear, but a loop that is off goes on
+	return C;
+}
+
+void AshOptions::Apply()
+{
+	FApp::SetVolumeMultiplier(Volume());
+	for (int32 I = 0; I < int32(EAshSound::Num); ++I) SoundClass(EAshSound(I));
+	GetMutableDefault<UUserInterfaceSettings>()->ApplicationScale = TextSize();
+	// A size asked for at the start (launch-test.ps1 -Width) counts for that time.
+	static bool bScreen = false;
+	if (!bScreen && ScreenChosen() && !FParse::Param(FCommandLine::Get(), TEXT("AshScreen"))) ApplyScreen();
+	bScreen = true;
+	if (GEngine) GEngine->DisplayGamma = Brightness();
 }
 
 float AshOptions::MusicVolume() { return Read(TEXT("MusicVolume"), 1.f); }
 float AshOptions::Difficulty() { return Read(TEXT("Difficulty"), 1.f); }
-void AshOptions::NextMusicVolume() { Cycle(TEXT("MusicVolume"), MusicVolume(), {0.f, 0.25f, 0.5f, 0.75f, 1.f}); }
+void AshOptions::NextMusicVolume() { Cycle(TEXT("MusicVolume"), MusicVolume(), {0.f, 0.25f, 0.5f, 0.75f, 1.f}); Apply(); }
 void AshOptions::NextDifficulty() { Cycle(TEXT("Difficulty"), Difficulty(), {0.5f, 0.75f, 1.f, 1.5f, 2.f}); }
 
 bool AshOptions::ShowFps() { return Read(TEXT("ShowFps"), 0.f) > 0.f; }
@@ -143,7 +253,9 @@ void AshOptions::Set(const FString& Name, float Value) { Write(*Name, Value); }
 
 void AshOptions::ResetTest()
 {
-	if (FString Test; GConfig && FParse::Value(FCommandLine::Get(), TEXT("AshSaves="), Test)) GConfig->EmptySection(TEXT("Ashlands.Test"), GGameUserSettingsIni);
+	if (!GConfig || !TestRun()) return;
+	GConfig->EmptySection(TEXT("Ashlands.Test"), GGameUserSettingsIni);
+	Apply();
 }
 
 // ---- Bindings ----
@@ -168,7 +280,7 @@ FString KeyEntry(const TCHAR* Action) { return FString(TEXT("Key_")) + FString(A
 FKey AshOptions::Key(const TCHAR* Action)
 {
 	FString Stored;
-	if (GConfig->GetString(TEXT("Ashlands"), *KeyEntry(Action), Stored, GGameUserSettingsIni) && !Stored.IsEmpty())
+	if (GConfig->GetString(OptionSection(), *KeyEntry(Action), Stored, GGameUserSettingsIni) && !Stored.IsEmpty())
 		if (const FKey Bound(*Stored); Bound.IsValid()) return Bound;
 	for (const FBinding& B : Bindings())
 		if (FCString::Stricmp(B.Name, Action) == 0) return B.Default;
@@ -181,15 +293,36 @@ void AshOptions::SetKey(const TCHAR* Action, FKey To)
 	const FKey Was = Key(Action);
 	for (const FBinding& B : Bindings())
 		if (FCString::Stricmp(B.Name, Action) != 0 && Key(B.Name) == To)
-			GConfig->SetString(TEXT("Ashlands"), *KeyEntry(B.Name), *Was.ToString(), GGameUserSettingsIni);
-	GConfig->SetString(TEXT("Ashlands"), *KeyEntry(Action), *To.ToString(), GGameUserSettingsIni);
+			GConfig->SetString(OptionSection(), *KeyEntry(B.Name), *Was.ToString(), GGameUserSettingsIni);
+	GConfig->SetString(OptionSection(), *KeyEntry(Action), *To.ToString(), GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
 void AshOptions::ResetKeys()
 {
-	for (const FBinding& B : Bindings()) GConfig->RemoveKey(TEXT("Ashlands"), *KeyEntry(B.Name), GGameUserSettingsIni);
+	for (const FBinding& B : Bindings()) GConfig->RemoveKey(OptionSection(), *KeyEntry(B.Name), GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+FString AshOptions::KeyName(const TCHAR* Action) { return Key(Action).GetDisplayName().ToString(); }
+
+const TCHAR* AshOptions::KeyUser(FKey Of, const TCHAR* ButNot)
+{
+	for (const FBinding& B : Bindings())
+		if (FCString::Stricmp(B.Name, ButNot) != 0 && Key(B.Name) == Of) return B.Name;
+	return nullptr;
+}
+
+// Bound by name in AshPlayer.cpp, or the engine's.
+const TCHAR* AshOptions::FixedKey(FKey Of)
+{
+	static const TPair<FKey, const TCHAR*> Fixed[] = {{EKeys::Escape, TEXT("opens the game menu")}, {EKeys::Tab, TEXT("opens the inventory")}, {EKeys::F5, TEXT("saves the game")},
+		{EKeys::F9, TEXT("loads the last quick save")}, {EKeys::F10, TEXT("is for testing")}, {EKeys::CapsLock, TEXT("switches between running and walking")},
+		{EKeys::Z, TEXT("walks on by itself")}, {EKeys::Tilde, TEXT("opens the console")}};
+	for (const auto& F : Fixed) if (F.Key == Of) return F.Value;
+	static const FKey Numbers[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine};
+	for (const FKey& N : Numbers) if (N == Of) return TEXT("is a quick key");
+	return nullptr;
 }
 
 TArray<const TCHAR*> AshOptions::BindingNames()

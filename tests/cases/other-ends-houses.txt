@@ -1,0 +1,1250 @@
+# The other ways the errands of the three Houses and the Morag Tong can go: somebody dead who was needed, papers given to the wrong
+# hands, a lie, a ransom paid. house-*.src and guild-morag-tong.src have the usual ones. Expected entries are the dialogue results and
+# scripts in Morrowind.esm (`perl tools/untested-journal.pl show "^(hh|hr|ht|mt)_"`). Whom the player is not sent to kill is ended by one command.
+
+# 1. House Hlaalu
+case: hlaalu-other-nileno-people-dead
+cell: Vivec, Aurane Frernis: Apothecary
+run PCJoinFaction "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run @aurane frernis: SetHealth 0
+wait dead aurane frernis == 1 within 5
+go Vivec, Foreign Quarter Upper Waistworks
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @rolasa oren: SetHealth 0
+wait dead rolasa oren == 1 within 5
+go Ald-ruhn, Redoran Council Entrance
+run Journal HH_DisguisedArmor 10
+run Player->SetHealth 9000
+run @neminda: SetHealth 0
+wait dead neminda == 1 within 5
+go Balmora, Hlaalu Council Manor
+do Ash.Talk nileno dorvayn
+wait speaker == nileno dorvayn within 5
+run @nileno dorvayn: SetDisposition 100
+run AddTopic "alchemical formulas"
+ask alchemical formulas
+expect journal HH_IndEsp1 == 200
+run Journal HH_IndEsp2 10
+run AddTopic "guar hides"
+ask guar hides
+expect journal HH_IndEsp2 == 110
+run Journal HH_IndEsp4 50
+run AddTopic "ebony trade"
+ask ebony trade
+expect journal HH_IndEsp4 == 100
+run AddTopic "Orphan of Arnesia"
+ask orphan of arnesia
+expect journal HH_DisguisedArmor == 200
+
+case: hlaalu-other-neminda-sees-the-face
+cell: Ald-ruhn, Redoran Council Entrance
+run PCJoinFaction "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal HH_DisguisedArmor 10
+do Ash.Talk neminda
+wait speaker == neminda within 5
+run AddTopic "Orphan of Arnesia"
+ask orphan of arnesia
+expect journal HH_DisguisedArmor == 150
+
+# A woman is to pass for another Redoran than a man
+case: hlaalu-other-relmerea
+cell: Balmora, Hlaalu Council Manor
+do Ash.Chargen race
+do Ash.Pad X
+do Ash.ChargenOk
+run PCJoinFaction "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk nileno dorvayn
+wait speaker == nileno dorvayn within 5
+run @nileno dorvayn: SetDisposition 100
+run AddTopic "say that again"
+ask say that again
+choose 1
+expect journal HH_DisguisedArmor == 11
+expect item bonemold_gah-julan_hhda == 1
+
+case: hlaalu-other-egg-mine-both-pay
+cell: Suran, Oran Manor
+run PCJoinFaction "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal HH_IndEsp1 100
+run Journal HH_EggMine 10
+do Ash.Talk avon oran
+wait speaker == avon oran within 5
+run @avon oran: SetDisposition 100
+run AddTopic "Inanius egg mine"
+ask inanius egg mine
+choose 3
+choose 1
+expect journal HH_EggMine == 200
+expect gold == 1000
+do Ash.Goodbye
+go Inanius Egg Mine
+run Player->SetHealth 9000
+run Player->SetHealth 9000
+run @kwama queen_hhem: SetHealth 0
+wait dead kwama queen_hhem == 1 within 5
+go Balmora, Hlaalu Council Manor
+do Ash.Talk nileno dorvayn
+wait speaker == nileno dorvayn within 5
+run @nileno dorvayn: SetDisposition 100
+run AddTopic "Inanius egg mine"
+ask inanius egg mine
+expect journal HH_EggMine == 210
+expect gold == 1500
+
+case: hlaalu-other-edryno-people-dead
+cell: Vivec, Ralen Tilvur: Smith
+run PCJoinFaction "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run @ralen tilvur: SetHealth 0
+wait dead ralen tilvur == 1 within 5
+go Vivec, St. Olms Yngling Manor
+run Player->SetHealth 9000
+run @yngling half-troll: SetHealth 0
+wait dead yngling half-troll == 1 within 5
+go Hla Oad, Murudius Flaeus's House
+run Player->SetHealth 9000
+run @murudius flaeus: SetHealth 0
+wait dead murudius flaeus == 1 within 5
+go Vivec, Hlaalu Edryno Arethi's House
+do Ash.Talk edryno arethi
+wait speaker == edryno arethi within 5
+run @edryno arethi: SetDisposition 100
+run AddTopic "Ralen Tilvur"
+ask ralen tilvur
+expect journal HH_GuardMerchant == 200
+run Journal HH_BuriedTreasure 10
+run AddTopic "Murudius Flaeus"
+ask murudius flaeus
+choose 2
+expect journal HH_BuriedTreasure == 110
+run Journal HH_EscortMerchant 100
+run Journal HH_Odirniran 100
+run AddTopic "game rats"
+ask game rats
+expect journal HH_TheExterminator == 200
+
+case: hlaalu-other-ebony-trade-spoiled
+cell: Big Head's Shack
+run PCJoinFaction "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal HH_AshlanderEbony 10
+go outdoors by 77915 84679 821
+run Player->SetHealth 9000
+do Ash.Face sakulerib 120
+do Ash.Talk sakulerib
+wait speaker == sakulerib within 5
+run @sakulerib: SetDisposition 100
+run AddTopic "ebony trade"
+ask ebony trade
+expect journal HH_AshlanderEbony == 30
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @sakulerib: SetHealth 0
+wait dead sakulerib == 1 within 5
+wait journal B3_ZainabKill == 1 within 5
+go Vivec, Hlaalu Edryno Arethi's House
+do Ash.Talk edryno arethi
+wait speaker == edryno arethi within 5
+run @edryno arethi: SetDisposition 100
+run AddTopic "ebony trade"
+ask ebony trade
+expect journal HH_AshlanderEbony == 200
+
+case: hlaalu-other-odirniran-sister-dead
+cell: Odirniran
+run PCJoinFaction "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run Player->SetHealth 9000
+run Journal HH_Odirniran 10
+do Ash.Face remasa othril 120
+do Ash.Talk remasa othril
+wait speaker == remasa othril within 5
+run AddTopic "Odirniran"
+ask odirniran
+expect journal HH_Odirniran == 30
+do Ash.Goodbye
+go Odirniran, Tower
+run Player->SetHealth 9000
+run @milyn faram: SetHealth 0
+wait dead milyn faram == 1 within 5
+run Player->SetHealth 9000
+run @vedelea othril: SetHealth 0
+wait dead vedelea othril == 1 within 5
+go Odirniran
+do Ash.Face remasa othril 120
+do Ash.Talk remasa othril
+wait speaker == remasa othril within 5
+run AddTopic "Odirniran"
+ask odirniran
+expect journal HH_Odirniran == 80
+
+# The sealed orders in the wrong hands: the treasurer's, and the man's whom they would ruin
+case: hlaalu-other-orders-to-the-treasurer
+cell: Vivec, Hlaalu Vaults
+run PCJoinFaction "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal HH_BankFraud 10
+run Player->AddItem "bk_treasuryorders" 1
+do Ash.Talk baren alen
+wait speaker == baren alen within 5
+run AddTopic "sealed orders"
+ask sealed orders
+choose 1
+expect journal HH_BankFraud == 60
+expect gold == 500
+do Ash.Goodbye
+go Caldera, Governor's Hall
+do Ash.Talk odral helvi
+wait speaker == odral helvi within 5
+run @odral helvi: SetDisposition 100
+run AddTopic "sealed orders"
+ask sealed orders
+expect journal HH_BankFraud == 110
+
+case: hlaalu-other-papers-to-rovone-arvel
+cell: Big Head's Shack
+run PCJoinFaction "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal HH_BankFraud 10
+run Journal HH_ReplaceDocs 10
+run Player->AddItem "bk_treasuryorders" 1
+run Player->AddItem "bk_landdeedfake_hhrd" 1
+go outdoors by 19584 -42460 192
+run Player->SetHealth 9000
+do Ash.Face rovone arvel 120
+do Ash.Talk rovone arvel
+wait speaker == rovone arvel within 5
+run AddTopic "sealed orders"
+ask sealed orders
+choose 1
+expect journal HH_BankFraud == 65
+run AddTopic "erroneous documents"
+ask erroneous documents
+choose 1
+expect journal HH_ReplaceDocs == 55
+expect item murdrum ring == 1
+
+case: hlaalu-other-spy-among-thieves
+cell: Caldera, Elmussa Damori's House
+run PCJoinFaction "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCJoinFaction "Thieves Guild"
+run PCRaiseRank "Thieves Guild"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal HH_CaptureSpy 10
+do Ash.Talk elmussa damori
+wait speaker == elmussa damori within 5
+run AddTopic "Caldera mining contracts"
+ask caldera mining contracts
+expect journal HH_CaptureSpy == 41
+expect item key_elmussadamori == 1
+do Ash.Goodbye
+run Player->SetHealth 9000
+run @elmussa damori: SetHealth 0
+wait dead elmussa damori == 1 within 5
+run Player->AddItem "bk_calderaminingcontract" 1
+go Caldera, Governor's Hall
+do Ash.Talk odral helvi
+wait speaker == odral helvi within 5
+run @odral helvi: SetDisposition 100
+run AddTopic "Caldera mining contracts"
+ask caldera mining contracts
+choose 1
+expect journal HH_CaptureSpy == 120
+expect gold == 1000
+
+case: hlaalu-other-farmers-killed
+cell: Big Head's Shack
+run PCJoinFaction "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal HH_RentCollector 10
+go outdoors by 29335 -45970 699
+run Player->SetHealth 9000
+run @manat varnan-adda: SetHealth 0
+wait dead manat varnan-adda == 1 within 5
+go outdoors by 14355 -56922 156
+run Player->SetHealth 9000
+run @llovyn andus: SetHealth 0
+wait dead llovyn andus == 1 within 5
+run Player->AddItem "gold_001" 100
+go Caldera, Governor's Hall
+do Ash.Talk odral helvi
+wait speaker == odral helvi within 5
+run @odral helvi: SetDisposition 100
+run AddTopic "rent and taxes"
+ask rent and taxes
+expect journal HH_RentCollector == 110
+expect gold == 0
+
+# Ralen Hlaalo, found dead by who belongs to no House; what the town says of it; both suspects dead
+case: hlaalu-other-ralen-hlaalo-stranger
+cell: Balmora, Hlaalo Manor
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Use ralen hlaalo
+wait journal HH_Retaliation == 5 within 5
+do Ash.Inventory
+go Balmora, Hlaalu Council Manor
+do Ash.Talk nileno dorvayn
+wait speaker == nileno dorvayn within 5
+run @nileno dorvayn: SetDisposition 100
+run AddTopic "Ralen Hlaalo"
+ask ralen hlaalo
+expect journal HH_Retaliation == 15
+do Ash.Goodbye
+go Balmora, Dorisa Darvel: Bookseller
+do Ash.Talk dorisa darvel
+wait speaker == dorisa darvel within 5
+run @dorisa darvel: SetDisposition 100
+run AddTopic "Ralen Hlaalo"
+ask ralen hlaalo
+expect journal HH_Retaliation == 30
+run AddTopic "murderer's description"
+ask murderer's description
+expect journal HH_Retaliation == 60
+do Ash.Goodbye
+go Balmora, Council Club
+run Player->SetHealth 9000
+run @thanelen velas: SetHealth 0
+wait dead thanelen velas == 1 within 5
+go Balmora, Hlaalu Council Manor
+do Ash.Talk nileno dorvayn
+wait speaker == nileno dorvayn within 5
+run @nileno dorvayn: SetDisposition 100
+run AddTopic "Ralen Hlaalo"
+ask ralen hlaalo
+expect journal HH_Retaliation == 150
+expect gold == 1000
+
+case: hlaalu-other-ralen-hlaalo-wrong-man
+cell: Balmora, Nine Toes' House
+run PCJoinFaction "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal HH_Retaliation 10
+run Player->SetHealth 9000
+run @nine_toes: SetHealth 0
+wait dead nine_toes == 1 within 5
+go Balmora, Hlaalu Council Manor
+do Ash.Talk nileno dorvayn
+wait speaker == nileno dorvayn within 5
+run @nileno dorvayn: SetDisposition 100
+run AddTopic "Ralen Hlaalo"
+ask ralen hlaalo
+expect journal HH_Retaliation == 100
+
+case: hlaalu-other-ralen-hlaalo-both-dead
+cell: Balmora, Nine Toes' House
+run PCJoinFaction "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal HH_Retaliation 10
+run Player->SetHealth 9000
+run @nine_toes: SetHealth 0
+wait dead nine_toes == 1 within 5
+go Balmora, Council Club
+run Player->SetHealth 9000
+run @thanelen velas: SetHealth 0
+wait dead thanelen velas == 1 within 5
+go Balmora, Hlaalu Council Manor
+do Ash.Talk nileno dorvayn
+wait speaker == nileno dorvayn within 5
+run @nileno dorvayn: SetDisposition 100
+run AddTopic "Ralen Hlaalo"
+ask ralen hlaalo
+expect journal HH_Retaliation == 120
+
+case: hlaalu-other-ralen-hlaalo-by-the-legion
+cell: Balmora, Hlaalu Council Manor
+run PCJoinFaction "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal town_balmora 30
+do Ash.Talk nileno dorvayn
+wait speaker == nileno dorvayn within 5
+run @nileno dorvayn: SetDisposition 100
+run AddTopic "Ralen Hlaalo"
+ask ralen hlaalo
+expect journal HH_Retaliation == 200
+
+case: hlaalu-other-bold-champion-killed
+cell: Vivec, St. Olms Haunted Manor
+run PCJoinFaction "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run Journal HH_BeroSupport 10
+run Player->SetHealth 9000
+wait here garding == 1 within 10
+# away from the arena his death is no duel
+run @garding: SetHealth 0
+wait journal HH_BeroSupport == 200 within 5
+
+case: hlaalu-other-camonna-tong-by-blood
+cell: Dren Plantation, Dren's Villa
+run PCJoinFaction "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run PCRaiseRank "Hlaalu"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal HH_WinSaryoni 100
+run Player->SetHealth 9000
+run @orvas dren druglord: SetHealth 0
+wait dead orvas dren druglord == 1 within 5
+go Ebonheart, Grand Council Chambers
+do Ash.Talk vedam dren
+wait speaker == vedam dren within 5
+run @vedam dren: SetDisposition 100
+run AddTopic "Camonna Tong"
+ask camonna tong
+expect journal HH_WinCamonna == 110
+expect rank Hlaalu == 9
+
+# 2. House Redoran
+case: redoran-other-nemindas-people-dead
+cell: Rothan Ancestral Tomb
+run PCJoinFaction "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run @mathis dalobar: Enable
+run Player->SetHealth 9000
+run @mathis dalobar: SetHealth 0
+wait dead mathis dalobar == 1 within 5
+go Ald-ruhn, Redoran Council Entrance
+do Ash.Talk neminda
+wait speaker == neminda within 5
+run @neminda: SetDisposition 100
+run AddTopic "Ald Velothi"
+ask ald velothi
+expect journal HR_Courier == 20
+run AddTopic "Mathis Dalobar"
+ask mathis dalobar
+expect journal HR_FindDalobar == 200
+
+case: redoran-other-drulene-dead-before
+cell: Big Head's Shack
+run PCJoinFaction "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+go outdoors by -51947 51412 1473
+run Player->SetHealth 9000
+run @drulene falen: SetHealth 0
+wait dead drulene falen == 1 within 5
+go Ald-ruhn, Redoran Council Entrance
+do Ash.Talk neminda
+wait speaker == neminda within 5
+run @neminda: SetDisposition 100
+run AddTopic "hostile mudcrabs"
+ask hostile mudcrabs
+expect journal HR_MudcrabNest == 200
+
+case: redoran-other-drulene-dead-on-watch
+cell: Big Head's Shack
+run PCJoinFaction "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal HR_GuardGuarHerds 10
+go outdoors by -51947 51412 1473
+run Player->SetHealth 9000
+run @drulene falen: SetHealth 0
+wait dead drulene falen == 1 within 5
+go Ald-ruhn, Redoran Council Entrance
+do Ash.Talk neminda
+wait speaker == neminda within 5
+run @neminda: SetDisposition 100
+run AddTopic "trouble with bandits"
+ask trouble with bandits
+expect journal HR_GuardGuarHerds == 200
+
+case: redoran-other-coward-duel-off
+cell: Vivec, The Flowers of Gold
+run PCJoinFaction "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run @rothis nethan: SetHealth 0
+wait dead rothis nethan == 1 within 5
+go Vivec, Redoran Treasury
+do Ash.Talk faral retheran
+wait speaker == faral retheran within 5
+run @faral retheran: SetDisposition 100
+run AddTopic "duel"
+ask duel
+expect journal HR_CowardDisgrace == 200
+
+case: redoran-other-redas-treasures-back
+cell: Vivec, Redoran Treasury
+run PCJoinFaction "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal HR_RedasTomb 100
+do Ash.Talk faral retheran
+wait speaker == faral retheran within 5
+run @faral retheran: SetDisposition 100
+run AddTopic "Redas Tomb"
+ask redas tomb
+choose 3
+expect journal HR_RedasTomb == 110
+expect item misc_de_goblet_01_redas == 1
+
+case: redoran-other-debt-duel-refused
+cell: Molag Mar, Armigers Stronghold
+run PCJoinFaction "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal HR_BillCollect 20
+do Ash.Talk odron omoran
+wait speaker == odron omoran within 5
+run AddTopic "armor repair debts"
+ask armor repair debts
+expect journal HR_BillCollect == 30
+do Ash.Goodbye
+run Journal HR_BillCollect 50
+do Ash.Talk giras indaram
+wait speaker == giras indaram within 5
+run AddTopic "armor repair debts"
+ask armor repair debts
+choose 2
+expect journal HR_BillCollect == 60
+
+case: redoran-other-ransom-paid
+cell: Mila-Nipal, Manat's Yurt
+run PCJoinFaction "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal HR_FindGiladren 10
+run Player->AddItem "gold_001" 5000
+do Ash.Talk manat shimmabadas
+wait speaker == manat shimmabadas within 5
+run AddTopic "Beden Giladren"
+ask beden giladren
+choose 1
+expect journal HR_FindGiladren == 75
+expect gold == 0
+
+case: redoran-other-lloros
+cell: Ald-ruhn, Temple
+run PCJoinFaction "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal HR_FindTharen 50
+do Ash.Talk lloros sarano
+wait speaker == lloros sarano within 5
+run @lloros sarano: SetDisposition 100
+run AddTopic "Fedris Tharen"
+ask fedris tharen
+expect journal HR_FindTharen == 100
+run Journal HR_ClearSarethi 10
+run AddTopic "Bralen Carvaren"
+ask bralen carvaren
+expect journal HR_ClearSarethi == 80
+do Ash.Goodbye
+run Journal HR_ClearSarethi 95
+do Ash.Talk lloros sarano
+wait speaker == lloros sarano within 5
+run AddTopic "Bralen Carvaren"
+ask bralen carvaren
+expect journal HR_ClearSarethi == 110
+run Journal HR_ClearSarethi 100
+do Ash.Goodbye
+go Ald-ruhn, Venim Manor Right Wing
+do Ash.Talk varvur sarethi
+wait speaker == varvur sarethi within 5
+run @varvur sarethi: SetDisposition 100
+run AddTopic "ash statue"
+ask ash statue
+expect journal HR_SixthHouseBase == 20
+
+case: redoran-other-athyn
+cell: Milk
+run PCJoinFaction "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal HR_MadMilk 10
+run Journal HR_ClearSarethi 10
+run Player->SetHealth 9000
+run @arethan mandas: SetHealth 0
+wait dead arethan mandas == 1 within 5
+run Player->AddItem "misc_6th_ash_hrcs" 1
+go Ald-ruhn, Sarethi Manor
+do Ash.Talk athyn sarethi
+wait speaker == athyn sarethi within 5
+run @athyn sarethi: SetDisposition 100
+run AddTopic "Arethan Mandas"
+ask arethan mandas
+expect journal HR_MadMilk == 100
+run AddTopic "ash statue"
+ask ash statue
+expect journal HR_ClearSarethi == 50
+
+case: redoran-other-ramoran
+cell: Ald-ruhn, Ramoran Private Quarters
+run PCJoinFaction "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->AddItem "gold_001" 50
+run Journal HR_TaxCollector 50
+do Ash.Talk hlaren ramoran
+wait speaker == hlaren ramoran within 5
+run @hlaren ramoran: SetDisposition 100
+run AddTopic "taxes from Gnisis"
+ask taxes from gnisis
+choose 2
+expect journal HR_TaxCollector == 70
+expect gold == 0
+
+case: redoran-other-asking-and-reporting
+cell: Ald-ruhn, Goras Andrelo's House
+run PCJoinFaction "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal HR_OldFlame 10
+do Ash.Talk mivanu andrelo
+wait speaker == mivanu andrelo within 5
+run AddTopic "Nalvilie Saren"
+ask nalvilie saren
+expect journal HR_OldFlame == 30
+do Ash.Goodbye
+go Caldera, Slave Shack Two
+do Ash.Talk dahleena
+wait speaker == dahleena within 5
+run @dahleena: SetDisposition 100
+run AddTopic "evidence of corruption"
+ask evidence of corruption
+expect journal HR_CalderaCorrupt == 70
+run Journal HR_ShishiReport 10
+run Player->AddItem "bk_shishireport" 1
+do Ash.Goodbye
+go Ald Velothi, Outpost
+do Ash.Talk theldyn virith
+wait speaker == theldyn virith within 5
+run @theldyn virith: SetDisposition 100
+run AddTopic "Shishi report"
+ask shishi report
+choose 1
+expect journal HR_ShishiReport == 100
+
+# Wives for the stronghold, from each of the three
+case: redoran-other-wives-bought
+cell: Big Head's Shack
+run PCJoinFaction "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal HR_Stronghold 230
+run Player->AddItem "gold_001" 2000
+go outdoors by 123964 48197 743
+run Player->SetHealth 9000
+do Ash.Face savile imayn 120
+do Ash.Talk savile imayn
+wait speaker == savile imayn within 5
+run AddTopic "need wives"
+ask need wives
+choose 1
+expect journal HR_Stronghold == 240
+expect gold == 0
+
+case: redoran-other-wives-from-suran
+cell: Suran, Desele's House of Earthly Delights
+run PCJoinFaction "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal HR_Stronghold 230
+do Ash.Talk helviane desele
+wait speaker == helviane desele within 5
+run @helviane desele: SetDisposition 100
+run AddTopic "need wives"
+ask need wives
+choose 1
+expect journal HR_Stronghold == 242
+
+case: redoran-other-wives-freed
+cell: Big Head's Shack
+run PCJoinFaction "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run PCRaiseRank "Redoran"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal HR_Stronghold 230
+run Journal HH_TwinLamps1 10
+go outdoors by -88710 128529 62
+run Player->SetHealth 9000
+do Ash.Face galyn arvel 120
+do Ash.Talk galyn arvel
+wait speaker == galyn arvel within 5
+run AddTopic "need wives"
+ask need wives
+choose 1
+expect journal HR_Stronghold == 245
+
+# 3. House Telvanni
+case: telvanni-other-the-last-book-faith
+cell: Gnisis, Arvs-Drelen
+run PCJoinFaction "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal HT_ChroniclesNchuleft 100
+run Journal HT_DwemerLaw 100
+run Player->AddItem "bk_nchunaksfireandfaith" 1
+do Ash.Talk baladas demnevanni
+wait speaker == baladas demnevanni within 5
+run @baladas demnevanni: SetDisposition 100
+run AddTopic "Fire and Faith"
+ask fire and faith
+choose 1
+expect journal HT_DwemerLaw == 110
+expect item amulet of admonition == 1
+
+case: telvanni-other-the-last-book-chronicles
+cell: Gnisis, Arvs-Drelen
+run PCJoinFaction "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal HT_FireAndFaith 100
+run Journal HT_DwemerLaw 100
+run Player->AddItem "bk_chroniclesnchuleft" 1
+do Ash.Talk baladas demnevanni
+wait speaker == baladas demnevanni within 5
+run @baladas demnevanni: SetDisposition 100
+run AddTopic "Chronicles of Nchuleft"
+ask chronicles of nchuleft
+choose 1
+expect journal HT_DwemerLaw == 120
+expect item amulet of admonition == 1
+
+case: telvanni-other-the-last-book-law
+cell: Gnisis, Arvs-Drelen
+run PCJoinFaction "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal HT_DwemerLaw 5
+run Journal HT_FireAndFaith 100
+run Journal HT_ChroniclesNchuleft 100
+run Player->AddItem "bk_antecedantsdwemerlaw" 1
+do Ash.Talk baladas demnevanni
+wait speaker == baladas demnevanni within 5
+run @baladas demnevanni: SetDisposition 100
+run AddTopic "Antecedents of Dwemer Law"
+ask antecedents of dwemer law
+choose 1
+expect journal HT_DwemerLaw == 130
+expect item amulet of admonition == 1
+
+case: telvanni-other-baladas-says-nothing
+cell: Gnisis, Arvs-Drelen
+run PCJoinFaction "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal HT_SpyBaladas 10
+# who is liked better (70) hears a theory instead
+do Ash.Talk baladas demnevanni
+wait speaker == baladas demnevanni within 5
+run @baladas demnevanni: SetDisposition 50
+run AddTopic "Disappearance of the Dwarves"
+ask disappearance of the dwarves
+expect journal HT_SpyBaladas == 50
+run AddTopic "Dwemer artifacts"
+ask dwemer artifacts
+expect journal HT_SpyBaladas == 60
+run AddTopic "Dwemer language"
+ask dwemer language
+expect journal HT_SpyBaladas == 70
+
+case: telvanni-other-asking-for-the-book
+cell: Vivec, Jobasha's Rare Books
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Talk jobasha
+wait speaker == jobasha within 5
+run AddTopic "Fire and Faith"
+ask fire and faith
+expect journal HT_FireAndFaith == 31
+
+
+case: telvanni-other-slaves-put-down
+cell: Abebaal Egg Mine
+run PCJoinFaction "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+run Journal HT_SlaveRebellion 10
+run Player->SetHealth 9000
+run @eleedal_lei: SetHealth 0
+wait dead eleedal_lei == 1 within 5
+go Sadrith Mora, Telvanni Council House
+do Ash.Talk raven omayn
+wait speaker == raven omayn within 5
+run @raven omayn: SetDisposition 100
+run Journal HT_RecruitEddie 10
+run AddTopic "Mouth"
+ask mouth
+expect journal HT_RecruitEddie == 30
+do Ash.Goodbye
+do Ash.Talk felisa ulessen
+wait speaker == felisa ulessen within 5
+run AddTopic "slave rebellion"
+ask slave rebellion
+expect journal HT_SlaveRebellion == 100
+
+# Her new skirt on the messenger
+case: telvanni-other-therana-sees-her-skirt
+cell: Tel Branora, Upper Tower: Therana's Chamber
+run PCJoinFaction "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run Player->SetHealth 9000
+run Journal HT_TheranaClothes 10
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "therana's skirt" 1
+do Ash.UseItem therana's skirt
+pause 1
+do Ash.Talk therana
+wait speaker == therana within 5
+expect journal HT_TheranaClothes == 70
+wait fighting therana == 1 within 5
+
+case: telvanni-other-monopoly
+cell: Ald-ruhn, Ramoran Private Quarters
+run PCJoinFaction "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal HT_Monopoly 10
+do Ash.Talk hlaren ramoran
+wait speaker == hlaren ramoran within 5
+run @hlaren ramoran: SetDisposition 100
+run AddTopic "appeal to fairness"
+ask appeal to fairness
+expect journal HT_Monopoly == 34
+
+case: telvanni-other-black-jinx-for-a-knower
+cell: Sadrith Mora, Morag Tong Guild
+run PCJoinFaction "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal HT_BlackJinx 10
+do Ash.Talk alven salas
+wait speaker == alven salas within 5
+run AddTopic "Black Jinx"
+ask black jinx
+expect journal HT_BlackJinx == 50
+expect item ring_blackjinx_uniq == 1
+
+# 4. The Morag Tong. A writ done in secret is 90 and pays full (110); with a price on one's head it is 80, and 100 when reported.
+# All sixteen writs have the same script; those of one name are shown by Saren and Sadus, those of two by Vendu.
+case: morag-other-writ-in-secret
+cell: Vivec, Saren Manor
+run PCJoinFaction "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run Player->SetHealth 9000
+run Journal MT_WritSaren 10
+run @toris saren: SetHealth 0
+wait journal MT_WritSaren == 90 within 5
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Toris Saren"
+ask toris saren
+expect journal MT_WritSaren == 110
+
+case: morag-other-writ-seen
+cell: Vivec, Saren Manor
+run PCJoinFaction "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run Player->SetHealth 9000
+run Journal MT_WritSaren 10
+pause 1
+# somebody saw it
+run ModPCCrimeLevel 40
+run @toris saren: SetHealth 0
+wait journal MT_WritSaren == 80 within 5
+run SetPCCrimeLevel 0
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Toris Saren"
+ask toris saren
+expect journal MT_WritSaren == 100
+run Journal MT_WritSadus 10
+do Ash.Goodbye
+go Zaintirari
+pause 1
+run ModPCCrimeLevel 40
+run @sarayn sadus: SetHealth 0
+wait journal MT_WritSadus == 80 within 5
+run SetPCCrimeLevel 0
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Sarayn Sadus"
+ask sarayn sadus
+expect journal MT_WritSadus == 100
+
+case: morag-other-two-names-seen
+cell: Vivec, Temporary Telvanni Housing
+run PCJoinFaction "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run Player->SetHealth 9000
+run Journal MT_WritVendu 10
+pause 1
+run ModPCCrimeLevel 40
+run @idroso vendu: SetHealth 0
+wait journal MT_WritVendu == 75 within 5
+run @ethal seloth: SetHealth 0
+wait journal MT_WritVendu == 80 within 5
+run SetPCCrimeLevel 0
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Idroso Vendu"
+ask idroso vendu
+expect journal MT_WritVendu == 100
+
+case: morag-other-two-names-in-secret
+cell: Vivec, Temporary Telvanni Housing
+run PCJoinFaction "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run Player->SetHealth 9000
+run Journal MT_WritVendu 10
+run @idroso vendu: SetHealth 0
+wait journal MT_WritVendu == 85 within 5
+run @ethal seloth: SetHealth 0
+wait journal MT_WritVendu == 90 within 5
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run AddTopic "Idroso Vendu"
+ask idroso vendu
+expect journal MT_WritVendu == 110
+
+case: morag-other-tsrazami
+cell: Vivec, Foreign Quarter Plaza
+run PCJoinFaction "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal MT_DB_Contact 10
+do Ash.Talk tsrazami
+wait speaker == tsrazami within 5
+run @tsrazami: SetDisposition 100
+run AddTopic "Dark Brotherhood"
+ask dark brotherhood
+choose 2
+expect journal MT_DB_Contact == 70
+
+case: morag-other-tsrazami-dead
+cell: Vivec, Foreign Quarter Plaza
+run PCJoinFaction "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Journal MT_DB_Contact 10
+run Player->SetHealth 9000
+run @tsrazami: SetHealth 0
+wait dead tsrazami == 1 within 5
+go Vivec, Miun-Gei: Enchanter
+do Ash.Talk miun_gei
+wait speaker == miun_gei within 5
+run @miun_gei: SetDisposition 100
+run AddTopic "Dark Brotherhood"
+ask dark brotherhood
+expect journal MT_DB_Contact == 60
+
+case: morag-other-brotherhood
+cell: Ald-ruhn, Guild of Mages
+run PCJoinFaction "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run PCRaiseRank "Morag Tong"
+run Player->SetHealth 9000
+run Journal MT_DB_Darys 10
+run Player->SetHealth 9000
+run @movis darys: SetHealth 0
+wait dead movis darys == 1 within 5
+go Vivec, Arena Hidden Area
+do Ash.Talk eno hlaalu
+wait speaker == eno hlaalu within 5
+run @eno hlaalu: SetDisposition 100
+run AddTopic "Movis Darys"
+ask movis darys
+expect journal MT_DB_Darys == 110
+run Journal MT_DB_Carecalmo 10
+do Ash.Goodbye
+go Ashalmimilkala, Shrine
+do Ash.Face carecalmo 120
+do Ash.Talk carecalmo
+wait speaker == carecalmo within 5
+run AddTopic "ultimatum"
+ask ultimatum
+expect journal MT_DB_Carecalmo == 50

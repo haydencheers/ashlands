@@ -72,7 +72,7 @@ G: format test. C: game case. S: scenario. **Gap** marks the most valuable thing
 |---|---|---|---|
 | New game to the street | C `new-game-to-the-street`, `opening-holds-the-player`, `the-ship-leaves`, `people-of-later-wait` | C `chargen.txt` has the choices one by one; walking it on foot | Voices, look |
 | Saving and loading | C `save-keeps-the-game`, `save-keeps-doors-open`, `save-keeps-the-torch`, `gates-outdoors-remember`, `places-remember` | **Gap:** scripts' variables, effects under way, containers, factions, a save outdoors; an old save's format | |
-| Quests | C `guild-rat-hunt`, `main-quest.txt` , `tribunal.txt`, `bloodmoon.txt` (the three main quests from start to end), `guild-*`, `house-*`, `daedric`, `vampires`, `raven-rock`, `raven-rock-carnius`, `werewolf`, `roadside`, `towns`, `vivec`, `mournhold`, `solstheim`, `smiths`, `hirelings`, `propylons` and `other-ends-*.txt` (made from tests/sources), `quest-targets.txt`; S `blades-errand-completion`, `egg-poachers-marker`, `telvanni-agents-marker`; G `quest_*` | **Gap:** the main quest's other ways through (killing councillors; the back path is tested only up to the gauntlet); a few second endings (work log) | Whether markers help |
+| Quests | C `guild-rat-hunt`, `main-quest.txt` , `tribunal.txt`, `bloodmoon.txt` (the three main quests from start to end), `guild-*`, `house-*`, `daedric`, `vampires`, `raven-rock`, `raven-rock-carnius`, `werewolf`, `roadside`, `towns`, `vivec`, `mournhold`, `solstheim`, `smiths`, `hirelings`, `propylons` and `other-ends-*.txt` (refusals, failures, deaths, gifts, questions asked on the way; `perl tools/untested-journal.pl` lists what no case waits for) (made from tests/sources), `quest-targets.txt`; S `blades-errand-completion`, `egg-poachers-marker`, `telvanni-agents-marker`; G `quest_*` | **Gap:** the main quest's other ways through (killing councillors; the back path is tested only up to the gauntlet); some 120 journal entries, mostly passing remarks (`tools/untested-journal.pl`) | Whether markers help |
 | Events on walking up or in | C `walk-ins.txt` (dreams, greetings, ambushes, doors with followers; `perl tools/walk-in-events.pl` lists the scripts' events of this kind and which no test waits for) | The swimmer's way to the gorge; Falco's shooting; what hangs on days gone by |  |
 | Dialogue | G `dialogue_*`, `session_*`; C through quests and arrest | Persuasion in the game, rumours; C `talk.txt` has opinion, subtitles, topics heard | Wording, faces |
 | Fighting | G `combat_*`; C `player-kills-mudcrab`, `player-is-killed-and-returns` | **Gap:** bows, blocking, armour in a real blow, fleeing, followers | Feel, animation |
@@ -111,6 +111,13 @@ These look for faults nobody has reported yet. Their counts are leads to look in
 | `questcheck check` | Quest target files ([quest-targets.md](quest-targets.md)): IDs, places, routes, ends, entries not covered | By hand for now: `questcheck check <Data Files> Ashlands/Content/Ashlands/Data/quest-targets.json only=<prefixes>`. |
 | `sweep links` | Highlighted words in a speaker's line that the speaker has no reply for | Judges only fixed traits. The data is full of these, so the question is whether we highlight them when we should not (D39). |
 | `sweep-cells` | Interiors with meshes that fail to load; people with no floor under them | Judged at recorded positions; creatures are left out. |
+
+## What no test waits for yet
+- `perl tools/untested-journal.pl`: the journal entries that dialogue or a script sets and that no case compares. `why [quests]` says who sets each; `show <quests>`
+  prints every line of dialogue that touches these quests, with its conditions, answers and results: the quickest way to write a case; `never` lists
+  entries that nothing sets. An entry that is listed may still be out of reach: the first line whose conditions fit is the one spoken, so look for an
+  earlier one that asks for less.
+- `perl tools/walk-in-events.pl`: the same for what happens on walking up to something or into a place.
 
 ## The live link
 

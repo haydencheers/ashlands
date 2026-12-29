@@ -603,6 +603,17 @@ bool UAshDialogueSubsystem::HandleCall(const FString& Fn, UAshReferenceComponent
 	if (Fn.Equals(TEXT("Choice"), ESearchCase::IgnoreCase))
 	{
 		// Text and number pairs (spec/dialogue.md §9: the topic is asked again with Choice = n).
+		// One line of the data (Velanda Omani's, over the forged deed) closes its first answer with ' instead of ", so the first text swallows
+		// its number and the second falls into words, with its number last: put together again as it was meant.
+		int32 Mark = INDEX_NONE;
+		if (Args.size() > 2 && Str(0).FindLastChar(TEXT('\''), Mark) && Str(0).Mid(Mark + 1).TrimStartAndEnd().IsNumeric())
+		{
+			PendingChoices.Add({Str(0).Left(Mark), FCString::Atoi(*Str(0).Mid(Mark + 1).TrimStartAndEnd())});
+			FString Rest = Str(1);
+			for (size_t I = 2; I + 1 < Args.size(); ++I) Rest += TEXT(" ") + Str(I);
+			PendingChoices.Add({Rest, FCString::Atoi(*Str(Args.size() - 1).TrimStartAndEnd())});
+			return true;
+		}
 		for (size_t I = 0; I + 1 < Args.size(); I += 2) PendingChoices.Add({Str(I), int32(Num(I + 1))});
 		return true;
 	}

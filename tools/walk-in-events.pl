@@ -7,8 +7,8 @@
 #
 # How it judges: a step is a walk-in event when an "if" around it asks for the distance to the player, for the player's cell or for a
 # change of cell. "same script" means that the script asks for these somewhere else, so most likely it is something else (a death, a hit).
-# "a test waits for it" means that some case compares that journal with just that number; not that the case walks there. Where a greeting
-# moves the journal on at once, a case can only see the next number, and the row stays open. Read the script first.
+# "a test waits for it" means that some case compares that journal with just that number (== or >=); not that the case walks there. Where a greeting
+# moves the journal on at once, a case can only see the next number, and waits with >=. Read the script first.
 use strict;
 use warnings;
 
@@ -42,7 +42,7 @@ for my $Master (qw(Morrowind Tribunal Bloodmoon)) {
 my %Tested;
 my $Cases = '';
 for my $File (glob 'tests/cases/*.txt') { open(my $F, "<", $File) or next; local $/; $Cases .= lc <$F>; }
-$Tested{$1}{$2} = 1 while $Cases =~ /journal\s+"?([a-z0-9_']+)"?\s*==\s*(\d+)/g;
+$Tested{$1}{$2} = 1 while $Cases =~ /journal\s+"?([a-z0-9_']+)"?\s*[=>]=\s*(\d+)/g;
 
 my %Kinds;    # quest -> index -> script -> near, enter, near and enter, same script
 my %Other;    # script -> what it does when one comes near

@@ -12,6 +12,7 @@ wait speaker == miun_gei within 5
 run @miun_gei: SetDisposition 100
 run AddTopic "annoying fool"
 ask annoying fool
+expect journal EB_Actor == 20
 choose 2
 expect journal EB_Actor == 35
 do Ash.Goodbye
@@ -21,6 +22,7 @@ wait speaker == balen andrano within 5
 run @balen andrano: SetDisposition 100
 run AddTopic "change her luck"
 ask change her luck
+expect journal EB_Bone == 15
 choose 2
 expect journal EB_Bone == 30
 do Ash.Goodbye
@@ -32,6 +34,7 @@ run AddTopic "further assistance"
 ask further assistance
 run AddTopic "information gathering"
 ask information gathering
+expect journal EB_Clients == 20
 choose 2
 expect journal EB_Clients == 40
 run Journal BM_Rumors 100
@@ -44,6 +47,7 @@ run AddTopic "latest rumors"
 ask latest rumors
 run AddTopic "gone missing"
 ask gone missing
+expect journal EB_DeadMen == 20
 choose 2
 expect journal EB_DeadMen == 40
 do Ash.Goodbye
@@ -55,6 +59,7 @@ run AddTopic "competition"
 ask competition
 run AddTopic "get that contract"
 ask get that contract
+expect journal EB_Deed == 20
 choose 2
 expect journal EB_Deed == 40
 do Ash.Goodbye
@@ -64,6 +69,7 @@ wait speaker == llaalam dredil within 5
 run @llaalam dredil: SetDisposition 100
 run AddTopic "running an errand"
 ask running an errand
+expect journal EB_Express == 10
 choose 2
 expect journal EB_Express == 30
 do Ash.Goodbye
@@ -73,6 +79,7 @@ wait speaker == cassius olcinius within 5
 run @cassius olcinius: SetDisposition 100
 run AddTopic "made invisible"
 ask made invisible
+expect journal EB_Invisible == 20
 choose 2
 expect journal EB_Invisible == 40
 run Journal EB_Pest 10
@@ -92,6 +99,7 @@ wait speaker == alarvyne indalas within 5
 run @alarvyne indalas: SetDisposition 100
 run AddTopic "dwarven limeware"
 ask dwarven limeware
+expect journal EB_Shipment == 10
 choose 2
 expect journal EB_Shipment == 30
 do Ash.Goodbye
@@ -103,6 +111,7 @@ run AddTopic "prices are a bit high"
 ask prices are a bit high
 run AddTopic "bureaucracy"
 ask bureaucracy
+expect journal EB_TradeSpy == 20
 choose 2
 expect journal EB_TradeSpy == 40
 run Player->AddItem "bk_letterfromgadayn" 1
@@ -113,6 +122,7 @@ wait speaker == gadayn andarys within 5
 run @gadayn andarys: SetDisposition 100
 run AddTopic "love letter"
 ask love letter
+expect journal EB_Unrequited == 10
 choose 2
 expect journal EB_Unrequited == 30
 

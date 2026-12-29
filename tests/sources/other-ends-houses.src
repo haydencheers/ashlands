@@ -1,0 +1,680 @@
+# The other ways the errands of the three Houses and the Morag Tong can go: somebody dead who was needed, papers given to the wrong
+# hands, a lie, a ransom paid. house-*.src and guild-morag-tong.src have the usual ones. Expected entries are the dialogue results and
+# scripts in Morrowind.esm (`perl tools/untested-journal.pl show "^(hh|hr|ht|mt)_"`). Whom the player is not sent to kill is ended by one command.
+
+# 1. House Hlaalu
+case: hlaalu-other-nileno-people-dead
+cell: Vivec, Aurane Frernis: Apothecary
+GUILD Hlaalu|3
+DRESS
+K aurane frernis
+go Vivec, Foreign Quarter Upper Waistworks
+R Player->SetHealth 9000
+K rolasa oren
+go Ald-ruhn, Redoran Council Entrance
+R Journal HH_DisguisedArmor 10
+K neminda
+V Balmora, Hlaalu Council Manor | nileno dorvayn | like
+A alchemical formulas
+J HH_IndEsp1 200
+R Journal HH_IndEsp2 10
+A guar hides
+J HH_IndEsp2 110
+R Journal HH_IndEsp4 50
+A ebony trade
+J HH_IndEsp4 100
+A Orphan of Arnesia
+J HH_DisguisedArmor 200
+
+case: hlaalu-other-neminda-sees-the-face
+cell: Ald-ruhn, Redoran Council Entrance
+GUILD Hlaalu|3
+DRESS
+R Journal HH_DisguisedArmor 10
+T neminda
+A Orphan of Arnesia
+J HH_DisguisedArmor 150
+
+# A woman is to pass for another Redoran than a man
+case: hlaalu-other-relmerea
+cell: Balmora, Hlaalu Council Manor
+do Ash.Chargen race
+do Ash.Pad X
+do Ash.ChargenOk
+GUILD Hlaalu|3
+DRESS
+T nileno dorvayn
+D nileno dorvayn
+A say that again
+choose 1
+J HH_DisguisedArmor 11
+expect item bonemold_gah-julan_hhda == 1
+
+case: hlaalu-other-egg-mine-both-pay
+cell: Suran, Oran Manor
+GUILD Hlaalu|3
+DRESS
+R Journal HH_IndEsp1 100
+R Journal HH_EggMine 10
+T avon oran
+D avon oran
+A Inanius egg mine
+choose 3
+choose 1
+J HH_EggMine 200
+expect gold == 1000
+B
+go Inanius Egg Mine
+R Player->SetHealth 9000
+K kwama queen_hhem
+V Balmora, Hlaalu Council Manor | nileno dorvayn | like
+A Inanius egg mine
+J HH_EggMine 210
+expect gold == 1500
+
+case: hlaalu-other-edryno-people-dead
+cell: Vivec, Ralen Tilvur: Smith
+GUILD Hlaalu|5
+DRESS
+K ralen tilvur
+go Vivec, St. Olms Yngling Manor
+K yngling half-troll
+go Hla Oad, Murudius Flaeus's House
+K murudius flaeus
+V Vivec, Hlaalu Edryno Arethi's House | edryno arethi | like
+A Ralen Tilvur
+J HH_GuardMerchant 200
+R Journal HH_BuriedTreasure 10
+A Murudius Flaeus
+choose 2
+J HH_BuriedTreasure 110
+R Journal HH_EscortMerchant 100
+R Journal HH_Odirniran 100
+A game rats
+J HH_TheExterminator 200
+
+case: hlaalu-other-ebony-trade-spoiled
+cell: Big Head's Shack
+GUILD Hlaalu|5
+DRESS
+R Journal HH_AshlanderEbony 10
+Y 77915 84579 821 | sakulerib | like
+A ebony trade
+J HH_AshlanderEbony 30
+B
+K sakulerib
+wait journal B3_ZainabKill == 1 within 5
+V Vivec, Hlaalu Edryno Arethi's House | edryno arethi | like
+A ebony trade
+J HH_AshlanderEbony 200
+
+case: hlaalu-other-odirniran-sister-dead
+cell: Odirniran
+GUILD Hlaalu|5
+R Player->SetHealth 9000
+R Journal HH_Odirniran 10
+F remasa othril 120
+T remasa othril
+A Odirniran
+J HH_Odirniran 30
+go Odirniran, Tower
+K milyn faram
+K vedelea othril
+go Odirniran
+F remasa othril 120
+T remasa othril
+A Odirniran
+J HH_Odirniran 80
+
+# The sealed orders in the wrong hands: the treasurer's, and the man's whom they would ruin
+case: hlaalu-other-orders-to-the-treasurer
+cell: Vivec, Hlaalu Vaults
+GUILD Hlaalu|4
+DRESS
+R Journal HH_BankFraud 10
+I bk_treasuryorders
+T baren alen
+A sealed orders
+choose 1
+J HH_BankFraud 60
+expect gold == 500
+V Caldera, Governor's Hall | odral helvi | like
+A sealed orders
+J HH_BankFraud 110
+
+case: hlaalu-other-papers-to-rovone-arvel
+cell: Big Head's Shack
+GUILD Hlaalu|4
+DRESS
+R Journal HH_BankFraud 10
+R Journal HH_ReplaceDocs 10
+I bk_treasuryorders
+I bk_landdeedfake_hhrd
+Y 19584 -42560 192 | rovone arvel
+A sealed orders
+choose 1
+J HH_BankFraud 65
+A erroneous documents
+choose 1
+J HH_ReplaceDocs 55
+expect item murdrum ring == 1
+
+case: hlaalu-other-spy-among-thieves
+cell: Caldera, Elmussa Damori's House
+GUILD Hlaalu|4
+GUILD Thieves Guild|1
+DRESS
+R Journal HH_CaptureSpy 10
+T elmussa damori
+A Caldera mining contracts
+J HH_CaptureSpy 41
+expect item key_elmussadamori == 1
+K elmussa damori
+I bk_calderaminingcontract
+V Caldera, Governor's Hall | odral helvi | like
+A Caldera mining contracts
+choose 1
+J HH_CaptureSpy 120
+expect gold == 1000
+
+case: hlaalu-other-farmers-killed
+cell: Big Head's Shack
+GUILD Hlaalu|4
+DRESS
+R Journal HH_RentCollector 10
+go outdoors by 29335 -45970 699
+K manat varnan-adda
+go outdoors by 14355 -56922 156
+K llovyn andus
+I gold_001 100
+V Caldera, Governor's Hall | odral helvi | like
+A rent and taxes
+J HH_RentCollector 110
+expect gold == 0
+
+# Ralen Hlaalo, found dead by who belongs to no House; what the town says of it; both suspects dead
+case: hlaalu-other-ralen-hlaalo-stranger
+cell: Balmora, Hlaalo Manor
+DRESS
+do Ash.Use ralen hlaalo
+wait journal HH_Retaliation == 5 within 5
+do Ash.Inventory
+V Balmora, Hlaalu Council Manor | nileno dorvayn | like
+A Ralen Hlaalo
+J HH_Retaliation 15
+V Balmora, Dorisa Darvel: Bookseller | dorisa darvel | like
+A Ralen Hlaalo
+J HH_Retaliation 30
+A murderer's description
+J HH_Retaliation 60
+go Balmora, Council Club
+K thanelen velas
+V Balmora, Hlaalu Council Manor | nileno dorvayn | like
+A Ralen Hlaalo
+J HH_Retaliation 150
+expect gold == 1000
+
+case: hlaalu-other-ralen-hlaalo-wrong-man
+cell: Balmora, Nine Toes' House
+GUILD Hlaalu|1
+DRESS
+R Journal HH_Retaliation 10
+K nine_toes
+V Balmora, Hlaalu Council Manor | nileno dorvayn | like
+A Ralen Hlaalo
+J HH_Retaliation 100
+
+case: hlaalu-other-ralen-hlaalo-both-dead
+cell: Balmora, Nine Toes' House
+GUILD Hlaalu|1
+DRESS
+R Journal HH_Retaliation 10
+K nine_toes
+go Balmora, Council Club
+K thanelen velas
+V Balmora, Hlaalu Council Manor | nileno dorvayn | like
+A Ralen Hlaalo
+J HH_Retaliation 120
+
+case: hlaalu-other-ralen-hlaalo-by-the-legion
+cell: Balmora, Hlaalu Council Manor
+GUILD Hlaalu|1
+DRESS
+R Journal town_balmora 30
+T nileno dorvayn
+D nileno dorvayn
+A Ralen Hlaalo
+J HH_Retaliation 200
+
+case: hlaalu-other-bold-champion-killed
+cell: Vivec, St. Olms Haunted Manor
+GUILD Hlaalu|7
+R Journal HH_BeroSupport 10
+R Player->SetHealth 9000
+wait here garding == 1 within 10
+# away from the arena his death is no duel
+R @garding: SetHealth 0
+wait journal HH_BeroSupport == 200 within 5
+
+case: hlaalu-other-camonna-tong-by-blood
+cell: Dren Plantation, Dren's Villa
+GUILD Hlaalu|7
+DRESS
+R Player->SetHealth 9000
+R Journal HH_WinSaryoni 100
+K orvas dren druglord
+V Ebonheart, Grand Council Chambers | vedam dren | like
+A Camonna Tong
+J HH_WinCamonna 110
+expect rank Hlaalu == 9
+
+# 2. House Redoran
+case: redoran-other-nemindas-people-dead
+cell: Rothan Ancestral Tomb
+GUILD Redoran|2
+DRESS
+R Player->SetHealth 9000
+R @mathis dalobar: Enable
+K mathis dalobar
+V Ald-ruhn, Redoran Council Entrance | neminda | like
+A Ald Velothi
+J HR_Courier 20
+A Mathis Dalobar
+J HR_FindDalobar 200
+
+case: redoran-other-drulene-dead-before
+cell: Big Head's Shack
+GUILD Redoran|2
+DRESS
+go outdoors by -51947 51412 1473
+K drulene falen
+V Ald-ruhn, Redoran Council Entrance | neminda | like
+A hostile mudcrabs
+J HR_MudcrabNest 200
+
+case: redoran-other-drulene-dead-on-watch
+cell: Big Head's Shack
+GUILD Redoran|2
+DRESS
+R Journal HR_GuardGuarHerds 10
+go outdoors by -51947 51412 1473
+K drulene falen
+V Ald-ruhn, Redoran Council Entrance | neminda | like
+A trouble with bandits
+J HR_GuardGuarHerds 200
+
+case: redoran-other-coward-duel-off
+cell: Vivec, The Flowers of Gold
+GUILD Redoran|5
+DRESS
+K rothis nethan
+V Vivec, Redoran Treasury | faral retheran | like
+A duel
+J HR_CowardDisgrace 200
+
+case: redoran-other-redas-treasures-back
+cell: Vivec, Redoran Treasury
+GUILD Redoran|9
+DRESS
+R Journal HR_RedasTomb 100
+T faral retheran
+D faral retheran
+A Redas Tomb
+choose 3
+J HR_RedasTomb 110
+expect item misc_de_goblet_01_redas == 1
+
+case: redoran-other-debt-duel-refused
+cell: Molag Mar, Armigers Stronghold
+GUILD Redoran|5
+DRESS
+R Journal HR_BillCollect 20
+T odron omoran
+A armor repair debts
+J HR_BillCollect 30
+B
+R Journal HR_BillCollect 50
+T giras indaram
+A armor repair debts
+choose 2
+J HR_BillCollect 60
+
+case: redoran-other-ransom-paid
+cell: Mila-Nipal, Manat's Yurt
+GUILD Redoran|5
+DRESS
+R Journal HR_FindGiladren 10
+I gold_001 5000
+T manat shimmabadas
+A Beden Giladren
+choose 1
+J HR_FindGiladren 75
+expect gold == 0
+
+case: redoran-other-lloros
+cell: Ald-ruhn, Temple
+GUILD Redoran|5
+DRESS
+R Journal HR_FindTharen 50
+T lloros sarano
+D lloros sarano
+A Fedris Tharen
+J HR_FindTharen 100
+R Journal HR_ClearSarethi 10
+A Bralen Carvaren
+J HR_ClearSarethi 80
+B
+R Journal HR_ClearSarethi 95
+T lloros sarano
+A Bralen Carvaren
+J HR_ClearSarethi 110
+R Journal HR_ClearSarethi 100
+V Ald-ruhn, Venim Manor Right Wing | varvur sarethi | like
+A ash statue
+J HR_SixthHouseBase 20
+
+case: redoran-other-athyn
+cell: Milk
+GUILD Redoran|5
+DRESS
+R Player->SetHealth 9000
+R Journal HR_MadMilk 10
+R Journal HR_ClearSarethi 10
+K arethan mandas
+I misc_6th_ash_hrcs
+V Ald-ruhn, Sarethi Manor | athyn sarethi | like
+A Arethan Mandas
+J HR_MadMilk 100
+A ash statue
+J HR_ClearSarethi 50
+
+case: redoran-other-ramoran
+cell: Ald-ruhn, Ramoran Private Quarters
+GUILD Redoran|5
+DRESS
+I gold_001 50
+R Journal HR_TaxCollector 50
+T hlaren ramoran
+D hlaren ramoran
+A taxes from Gnisis
+choose 2
+J HR_TaxCollector 70
+expect gold == 0
+
+case: redoran-other-asking-and-reporting
+cell: Ald-ruhn, Goras Andrelo's House
+GUILD Redoran|5
+DRESS
+R Journal HR_OldFlame 10
+T mivanu andrelo
+A Nalvilie Saren
+J HR_OldFlame 30
+V Caldera, Slave Shack Two | dahleena | like
+A evidence of corruption
+J HR_CalderaCorrupt 70
+R Journal HR_ShishiReport 10
+I bk_shishireport
+V Ald Velothi, Outpost | theldyn virith | like
+A Shishi report
+choose 1
+J HR_ShishiReport 100
+
+# Wives for the stronghold, from each of the three
+case: redoran-other-wives-bought
+cell: Big Head's Shack
+GUILD Redoran|7
+DRESS
+R Journal HR_Stronghold 230
+I gold_001 2000
+Y 123964 48097 743 | savile imayn
+A need wives
+choose 1
+J HR_Stronghold 240
+expect gold == 0
+
+case: redoran-other-wives-from-suran
+cell: Suran, Desele's House of Earthly Delights
+GUILD Redoran|7
+DRESS
+R Journal HR_Stronghold 230
+T helviane desele
+D helviane desele
+A need wives
+choose 1
+J HR_Stronghold 242
+
+case: redoran-other-wives-freed
+cell: Big Head's Shack
+GUILD Redoran|7
+DRESS
+R Journal HR_Stronghold 230
+R Journal HH_TwinLamps1 10
+Y -88710 128429 62 | galyn arvel
+A need wives
+choose 1
+J HR_Stronghold 245
+
+# 3. House Telvanni
+case: telvanni-other-the-last-book-faith
+cell: Gnisis, Arvs-Drelen
+GUILD Telvanni|5
+DRESS
+R Player->SetHealth 9000
+R Journal HT_ChroniclesNchuleft 100
+R Journal HT_DwemerLaw 100
+I bk_nchunaksfireandfaith
+T baladas demnevanni
+D baladas demnevanni
+A Fire and Faith
+choose 1
+J HT_DwemerLaw 110
+expect item amulet of admonition == 1
+
+case: telvanni-other-the-last-book-chronicles
+cell: Gnisis, Arvs-Drelen
+GUILD Telvanni|5
+DRESS
+R Player->SetHealth 9000
+R Journal HT_FireAndFaith 100
+R Journal HT_DwemerLaw 100
+I bk_chroniclesnchuleft
+T baladas demnevanni
+D baladas demnevanni
+A Chronicles of Nchuleft
+choose 1
+J HT_DwemerLaw 120
+expect item amulet of admonition == 1
+
+case: telvanni-other-the-last-book-law
+cell: Gnisis, Arvs-Drelen
+GUILD Telvanni|5
+DRESS
+R Player->SetHealth 9000
+R Journal HT_DwemerLaw 5
+R Journal HT_FireAndFaith 100
+R Journal HT_ChroniclesNchuleft 100
+I bk_antecedantsdwemerlaw
+T baladas demnevanni
+D baladas demnevanni
+A Antecedents of Dwemer Law
+choose 1
+J HT_DwemerLaw 130
+expect item amulet of admonition == 1
+
+case: telvanni-other-baladas-says-nothing
+cell: Gnisis, Arvs-Drelen
+GUILD Telvanni|5
+DRESS
+R Journal HT_SpyBaladas 10
+# who is liked better (70) hears a theory instead
+T baladas demnevanni
+R @baladas demnevanni: SetDisposition 50
+A Disappearance of the Dwarves
+J HT_SpyBaladas 50
+A Dwemer artifacts
+J HT_SpyBaladas 60
+A Dwemer language
+J HT_SpyBaladas 70
+
+case: telvanni-other-asking-for-the-book
+cell: Vivec, Jobasha's Rare Books
+DRESS
+T jobasha
+A Fire and Faith
+J HT_FireAndFaith 31
+
+
+case: telvanni-other-slaves-put-down
+cell: Abebaal Egg Mine
+GUILD Telvanni|3
+DRESS
+R Player->SetHealth 9000
+R Journal HT_SlaveRebellion 10
+K eleedal_lei
+V Sadrith Mora, Telvanni Council House | raven omayn | like
+R Journal HT_RecruitEddie 10
+A Mouth
+J HT_RecruitEddie 30
+B
+T felisa ulessen
+A slave rebellion
+J HT_SlaveRebellion 100
+
+# Her new skirt on the messenger
+case: telvanni-other-therana-sees-her-skirt
+cell: Tel Branora, Upper Tower: Therana's Chamber
+GUILD Telvanni|3
+R Player->SetHealth 9000
+R Journal HT_TheranaClothes 10
+I common_shirt_01
+do Ash.UseItem common_shirt_01
+I therana's skirt
+do Ash.UseItem therana's skirt
+pause 1
+T therana
+J HT_TheranaClothes 70
+wait fighting therana == 1 within 5
+
+case: telvanni-other-monopoly
+cell: Ald-ruhn, Ramoran Private Quarters
+GUILD Telvanni|5
+DRESS
+R Journal HT_Monopoly 10
+T hlaren ramoran
+D hlaren ramoran
+A appeal to fairness
+J HT_Monopoly 34
+
+case: telvanni-other-black-jinx-for-a-knower
+cell: Sadrith Mora, Morag Tong Guild
+GUILD Morag Tong|7
+DRESS
+R Journal HT_BlackJinx 10
+T alven salas
+A Black Jinx
+J HT_BlackJinx 50
+expect item ring_blackjinx_uniq == 1
+
+# 4. The Morag Tong. A writ done in secret is 90 and pays full (110); with a price on one's head it is 80, and 100 when reported.
+# All sixteen writs have the same script; those of one name are shown by Saren and Sadus, those of two by Vendu.
+case: morag-other-writ-in-secret
+cell: Vivec, Saren Manor
+GUILD Morag Tong|1
+R Player->SetHealth 9000
+R Journal MT_WritSaren 10
+R @toris saren: SetHealth 0
+wait journal MT_WritSaren == 90 within 5
+V Vivec, Arena Hidden Area | eno hlaalu
+A Toris Saren
+J MT_WritSaren 110
+
+case: morag-other-writ-seen
+cell: Vivec, Saren Manor
+GUILD Morag Tong|1
+R Player->SetHealth 9000
+R Journal MT_WritSaren 10
+pause 1
+# somebody saw it
+R ModPCCrimeLevel 40
+R @toris saren: SetHealth 0
+wait journal MT_WritSaren == 80 within 5
+R SetPCCrimeLevel 0
+V Vivec, Arena Hidden Area | eno hlaalu
+A Toris Saren
+J MT_WritSaren 100
+R Journal MT_WritSadus 10
+go Zaintirari
+pause 1
+R ModPCCrimeLevel 40
+R @sarayn sadus: SetHealth 0
+wait journal MT_WritSadus == 80 within 5
+R SetPCCrimeLevel 0
+V Vivec, Arena Hidden Area | eno hlaalu
+A Sarayn Sadus
+J MT_WritSadus 100
+
+case: morag-other-two-names-seen
+cell: Vivec, Temporary Telvanni Housing
+GUILD Morag Tong|1
+R Player->SetHealth 9000
+R Journal MT_WritVendu 10
+pause 1
+R ModPCCrimeLevel 40
+R @idroso vendu: SetHealth 0
+wait journal MT_WritVendu == 75 within 5
+R @ethal seloth: SetHealth 0
+wait journal MT_WritVendu == 80 within 5
+R SetPCCrimeLevel 0
+V Vivec, Arena Hidden Area | eno hlaalu
+A Idroso Vendu
+J MT_WritVendu 100
+
+case: morag-other-two-names-in-secret
+cell: Vivec, Temporary Telvanni Housing
+GUILD Morag Tong|1
+R Player->SetHealth 9000
+R Journal MT_WritVendu 10
+R @idroso vendu: SetHealth 0
+wait journal MT_WritVendu == 85 within 5
+R @ethal seloth: SetHealth 0
+wait journal MT_WritVendu == 90 within 5
+V Vivec, Arena Hidden Area | eno hlaalu
+A Idroso Vendu
+J MT_WritVendu 110
+
+case: morag-other-tsrazami
+cell: Vivec, Foreign Quarter Plaza
+GUILD Morag Tong|6
+DRESS
+R Journal MT_DB_Contact 10
+T tsrazami
+D tsrazami
+A Dark Brotherhood
+choose 2
+J MT_DB_Contact 70
+
+case: morag-other-tsrazami-dead
+cell: Vivec, Foreign Quarter Plaza
+GUILD Morag Tong|6
+DRESS
+R Journal MT_DB_Contact 10
+K tsrazami
+V Vivec, Miun-Gei: Enchanter | miun_gei | like
+A Dark Brotherhood
+J MT_DB_Contact 60
+
+case: morag-other-brotherhood
+cell: Ald-ruhn, Guild of Mages
+GUILD Morag Tong|6
+R Player->SetHealth 9000
+R Journal MT_DB_Darys 10
+K movis darys
+V Vivec, Arena Hidden Area | eno hlaalu | like
+A Movis Darys
+J MT_DB_Darys 110
+R Journal MT_DB_Carecalmo 10
+go Ashalmimilkala, Shrine
+F carecalmo 120
+T carecalmo
+A ultimatum
+J MT_DB_Carecalmo 50

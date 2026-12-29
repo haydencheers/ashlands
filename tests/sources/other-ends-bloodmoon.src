@@ -1,0 +1,588 @@
+# The other ways the main quest of Bloodmoon, its small quests and Raven Rock can go; bloodmoon.txt, solstheim.src and raven-rock*.src
+# have the usual ones, other-ends-solstheim.src further ends. Expected entries are the dialogue results and scripts in Bloodmoon.esm
+# (`perl tools/untested-journal.pl show "^(bm|co)_"`).
+
+# 1. Fort Frostmoth: the soldiers and their drink, the priest's secret kept, the priest dead
+case: frostmoth-other-drink-for-the-soldiers
+cell: Fort Frostmoth, General Quarters
+DRESS
+R Journal BM_Rumors 100
+R Journal BM_Morale 20
+I potion_comberry_brandy_01 2
+T bm_imperial guard
+A booze
+choose 1
+J BM_Morale 30
+A dry fort
+J BM_Morale 40
+B
+R Journal BM_Morale 50
+T bm_imperial guard
+R @bm_imperial guard: SetDisposition 40
+A booze
+J BM_Morale 55
+D bm_imperial guard
+A Antonius Nuncius
+J BM_Morale 60
+
+case: frostmoth-other-secret-kept
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Journal BM_Morale 60
+T antonius nuncius
+A shipments stopped arriving
+J BM_Morale 70
+R set FoundBooze to 1
+T antonius nuncius
+A shipments stopped arriving
+J BM_Morale 90
+choose 2
+J BM_Morale 93
+expect item key_nuncius == 1
+V Fort Frostmoth, Carius' Chambers | falx carius
+A morale has been low
+J BM_Morale 110
+
+case: frostmoth-other-priest-dead
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R Journal BM_Morale 60
+K antonius nuncius
+V Fort Frostmoth, Carius' Chambers | falx carius
+A morale has been low
+J BM_Morale 200
+
+# 2. The smugglers with Gaea, and with Saenus; and the leader who wants to buy himself off
+case: frostmoth-other-smugglers-with-gaea
+cell: Fort Frostmoth, General Quarters, Upper Level
+DRESS
+R Journal BM_Morale 100
+R Journal BM_Smugglers 20
+R @gaea artoria: Enable
+pause 0.5
+T gaea artoria
+A assist you
+choose 3
+J BM_Smugglers 35
+A weapons being smuggled
+J BM_Smugglers 45
+V Fort Frostmoth, General Quarters | bm_imperial guard
+A weapons being smuggled
+J BM_Smugglers 50
+go Fort Frostmoth, General Quarters
+expect here saenus lusius == 0
+V Fort Frostmoth, Armory | zeno faustus
+R @zeno faustus: SetDisposition 50
+A weapons being smuggled
+J BM_Smugglers 65
+D zeno faustus
+A weapons being smuggled
+J BM_Smugglers 70
+
+case: frostmoth-other-smugglers-with-saenus
+cell: Fort Frostmoth, General Quarters
+DRESS
+R Player->SetHealth 9000
+R Journal BM_Morale 100
+R Journal BM_Smugglers 20
+R @saenus lusius: Enable
+pause 0.5
+T saenus lusius
+A assist you
+choose 1
+J BM_Smugglers 30
+A weapons being smuggled
+J BM_Smugglers 40
+V Fort Frostmoth, Armory | zeno faustus | like
+A weapons being smuggled
+J BM_Smugglers 70
+
+case: frostmoth-other-spurius-let-go
+cell: Solstheim, Gandrung Caverns
+R Player->SetHealth 9000
+R set luciuschosen to 1
+R Journal BM_Smugglers 80
+F gualtierus spurius 120
+T gualtierus spurius
+A make a deal
+J BM_Smugglers 90
+T gualtierus spurius
+A make a deal
+choose 1
+J BM_Smugglers 93
+expect item bm nordic silver axe_spurius == 1
+
+case: frostmoth-other-spurius-refused
+cell: Solstheim, Gandrung Caverns
+R Player->SetHealth 9000
+R set luciuschosen to 1
+R Journal BM_Smugglers 90
+F gualtierus spurius 120
+T gualtierus spurius
+A make a deal
+choose 2
+J BM_Smugglers 95
+wait fighting gualtierus spurius == 1 within 5
+
+# 3. The Captain is gone: Saenus sends the player north, the Skaal send them to their chief, and what is told at the fort
+case: skaal-other-sent-by-saenus
+cell: Fort Frostmoth, General Quarters
+DRESS
+R Journal BM_Rumors 100
+R Journal BM_Morale 100
+R Journal BM_Smugglers 100
+R Journal BM_CariusGone 10
+R @saenus lusius: Enable
+pause 0.5
+T saenus lusius
+A Nord village
+J BM_CariusGone 25
+expect item misc_skull_skaal == 1
+Y -158916 211029 2996 | engar ice-mane
+J BM_CariusGone 30
+
+case: skaal-other-back-to-saenus
+cell: Fort Frostmoth, General Quarters
+DRESS
+R Journal BM_CariusGone 100
+R @saenus lusius: Enable
+pause 0.5
+T saenus lusius
+A find the Captain
+J BM_CariusGone 105
+
+case: skaal-other-back-to-gaea
+cell: Fort Frostmoth, General Quarters, Upper Level
+DRESS
+R Journal BM_CariusGone 100
+R @gaea artoria: Enable
+pause 0.5
+T gaea artoria
+A find the Captain
+J BM_CariusGone 110
+
+# 4. The trial: who speaks for Engar, the letter shown to his wife, and the wolves
+case: skaal-other-trial-by-wolves
+cell: Skaal Village, Shaman's Hut
+DRESS
+R Player->SetHealth 9000
+R Journal BM_Trial 20
+# (no stranger any more)
+R Journal BM_CariusGone 100
+R Journal BM_Stones 100
+Y -157978 209708 3008 | horski tallowhand
+A Engar Ice-Mane
+J BM_Trial 30
+V Skaal Village, Shaman's Hut | korst wind-eye
+A Engar Ice-Mane
+J BM_Trial 40
+V Skaal Village, Ice-Mane's Hut | risi ice-mane
+A investigate a crime
+J BM_Trial 45
+I bk_bmtrial_unique
+A Rigmor Halfhand
+J BM_Trial 55
+R Journal BM_Trial 70
+V Skaal Village, The Greathall | tharsten heart-fang
+A verdict is yours
+J BM_Trial 80
+choose 2
+J BM_Trial 105
+expect item bm wolf helmet_heartfang == 1
+
+case: skaal-other-rigmor-dead
+cell: Skaal Village, Rigmor's Hut
+DRESS
+R Player->SetHealth 9000
+R Journal BM_Trial 20
+K rigmor halfhand
+V Skaal Village, The Greathall | tharsten heart-fang
+A investigate a crime
+J BM_Trial 200
+
+# 5. Aesliip: his story, and the refusal to fight at his side
+case: skaal-other-aesliip-refused
+cell: Skaal Village, Shaman's Hut
+DRESS
+R Player->SetHealth 9000
+R Journal BM_Draugr 20
+T korst wind-eye
+A Aesliip
+J BM_Draugr 50
+go Solstheim, Aesliip's Lair
+R Journal BM_Draugr 62
+F draugr_aesliip 150
+T draugr_aesliip
+A grew old
+J BM_Draugr 65
+A greater purpose
+J BM_Draugr 67
+choose 2
+J BM_Draugr 75
+wait fighting draugr_aesliip == 1 within 5
+
+# 6. Wind-Eye: the infection seen, cured in time, and lived with too long; the prophecy; the Ristaag failed
+case: skaal-other-infection
+cell: Skaal Village, Shaman's Hut
+DRESS
+R Journal BM_SkaalAttack 30
+R Player->AddSpell "werewolf blood"
+pause 1
+T korst wind-eye
+A been infected
+J BM_SkaalAttack 50
+
+case: skaal-other-curse-lifted
+cell: Skaal Village, Shaman's Hut
+DRESS
+R Journal BM_SkaalAttack 75
+R set PCWerewolf to -1
+T korst wind-eye
+A been infected
+J BM_SkaalAttack 105
+
+case: skaal-other-prophecy-and-failed-ristaag
+cell: Skaal Village, Shaman's Hut
+DRESS
+R Journal BM_FrostGiant1 30
+R Journal BM_BearHunt2 30
+T korst wind-eye
+A Ristaag
+J BM_BearHunt1 105
+
+# 7. Hircine's hunt: neither the captain nor the chief is taken along
+case: hunt-other-alone
+cell: Solstheim, Mortrag Glacier: Outer Ring
+R Player->SetHealth 20000
+R Journal BM_WildHunt 30
+place 1285 0 -290
+F falx carius2 120
+T falx carius2
+A find our way
+choose 2
+J BM_WildHunt 44
+go Solstheim, Mortrag Glacier: Inner Ring
+R Player->SetHealth 20000
+F tharsten heart-fang2 120
+T tharsten heart-fang2
+A fight through
+choose 2
+J BM_WildHunt 64
+
+# 8. The witch in the raven's shape is turned down
+case: solstheim-witch-refused
+cell: Big Head's Shack
+R Player->SetHealth 9000
+R set PCWerewolf to 1
+R Journal BM_WolfGiver 10
+go outdoors by -183820 193664 2002
+R Player->SetHealth 9000
+wait speaker == glenmoril_raven within 10
+choose 1
+J BM_WolfGiver 20
+
+# 9. Small quests
+case: solstheim-brynjolfrs-furs
+cell: Big Head's Shack
+DRESS
+Y -153022 191268 1919 | brynjolfr
+A snow bears
+J BM_FurArmor 5
+A snow wolves
+J BM_FurArmor 7
+A snow bear armor
+J BM_FurArmor 10
+expect item sc_fur_armor == 1
+
+case: solstheim-bereditte-has-a-gift
+cell: Solstheim, Thirsk
+DRESS
+R Journal BM_MeadHall 100
+R Journal BM_Trial 100
+T bereditte jastal
+J BM_MeadHall_a 10
+expect item bk_thirskhistory_revised_m == 1
+
+case: solstheim-bereditte-has-a-gift-for-a-lady
+cell: Solstheim, Geilir the Mumbling's Dwelling
+do Ash.Chargen race
+do Ash.Pad X
+do Ash.ChargenOk
+DRESS
+R Journal BM_MeadHall 100
+R Journal BM_Trial 100
+V Solstheim, Thirsk | bereditte jastal
+J BM_MeadHall_a 10
+expect item bk_thirskhistory_revised_f == 1
+
+case: solstheim-seer-promised-help-first
+cell: Solstheim, Geilir the Mumbling's Dwelling
+DRESS
+T geilir the mumbling
+A my only friend
+J BM_SadSeer 10
+choose 2
+J BM_SadSeer 30
+
+case: solstheim-asked-by-ingmar-and-kolfinna
+cell: Solstheim, Kolfinna's Dwelling
+DRESS
+T kolfinna
+A wergild
+J BM_Retribution 10
+Y -159703 167754 942 | ingmar
+A Valbrandr draugr
+J BM_Ingmar 10
+
+# The amulet brought before anything is known of the airship; then its journal
+case: solstheim-airship-amulet-first
+cell: Big Head's Shack
+DRESS
+R Player->SetHealth 9000
+Y -14917 53136 2211 | louis beauchamp | like
+A my airship
+A crew has failed me
+choose 2
+J BM_Airship 40
+B
+I amulet of infectious charm
+T louis beauchamp
+choose 3
+J BM_Airship 80
+expect gold == 1500
+B
+I bk_airship_captains_journal
+T louis beauchamp
+choose 6
+J BM_Airship 100
+expect gold == 2000
+
+# 10. How one comes to Solstheim at all
+case: solstheim-heard-of
+cell: Balmora, Dorisa Darvel: Bookseller
+DRESS
+T dorisa darvel
+D dorisa darvel
+A Solstheim
+J BM_Rumors 50
+Y -174334 136861 321 | basks_in_the_sun
+J BM_Rumors 100
+
+# 11. Raven Rock
+case: raven-rock-other-miners-lost
+cell: Big Head's Shack
+DRESS
+GUILD East Empire Company|0
+R Player->SetHealth 9000
+R Journal CO_1 20
+go outdoors by -174391 138790 401
+K gamin girith
+K gidar verothan
+K sabinus oranius
+wait journal CO_1 == 300 within 5
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius
+A assignment
+J CO_1 310
+B
+expect rank East Empire Company == 0
+
+case: raven-rock-other-hroldar-killed
+cell: Big Head's Shack
+DRESS
+GUILD East Empire Company|1
+R Player->SetHealth 9000
+R set ColonyState to 2
+R Journal CO_2 10
+go outdoors by -197322 160451 869
+wait here hroldar the strange == 1 within 5
+R @hroldar the strange: SetHealth 0
+wait journal CO_2 == 60 within 5
+F falco galenus 120
+T falco galenus
+A get rid of him
+J CO_2 80
+V Fort Frostmoth, Imperial Cult Shrine | carnius magius
+A assignment
+J CO_2 100
+expect gold == 1000
+
+case: raven-rock-other-picks-and-saber
+cell: Big Head's Shack
+DRESS
+GUILD East Empire Company|1
+R Player->SetHealth 9000
+R set ColonyState to 3
+R Journal CO_3 10
+go outdoors by -197322 160451 869
+F falco galenus 120
+T falco galenus
+D falco galenus
+A pick axes
+J CO_3a 10
+I miner's pick 6
+A pick axes
+J CO_3a 20
+expect gold == 3000
+expect item miner's pick == 0
+R Journal CO_5 50
+A Elberoth
+J CO_5 55
+
+case: raven-rock-other-trader-chosen
+cell: Big Head's Shack
+DRESS
+GUILD East Empire Company|2
+R Player->SetHealth 9000
+R set ColonySide to 1
+R set ColonyState to 6
+R Journal CO_4 20
+go outdoors by -197322 160451 869
+F falco galenus 120
+T falco galenus
+A decision
+choose 2
+choose 5
+J CO_4 40
+expect global colonyservice == 2
+
+case: raven-rock-other-graring-dead-by-the-guard
+cell: Big Head's Shack
+R Player->SetHealth 9000
+R set ColonyState to 11
+go outdoors by -171601 202038 512
+wait here graring == 1 within 5
+R Journal CO_8 10
+pause 1
+R @graring: SetHealth 0
+wait journal CO_8 == 100 within 5
+
+case: raven-rock-other-graring-dead-by-the-player
+cell: Big Head's Shack
+R Player->SetHealth 9000
+R set ColonyState to 11
+go outdoors by -171601 202038 512
+wait here graring == 1 within 5
+R Journal CO_8 10
+pause 1
+R @graring: StopCombat
+R @graring: StartCombat Player
+wait fighting graring == 1 within 5
+R @graring: SetHealth 0
+wait journal CO_8 == 150 within 5
+
+# The report: where the factor may be, and what comes of being late
+case: raven-rock-other-report-at-the-wreck
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R set Carniusloc to 1
+R Journal CO_9 10
+T constans atrius
+A report
+J CO_9 30
+
+case: raven-rock-other-report-on-the-coast
+cell: Fort Frostmoth, Imperial Cult Shrine
+DRESS
+R set Carniusloc to 2
+R Journal CO_9 10
+T constans atrius
+A report
+J CO_9 40
+
+case: raven-rock-other-report-too-late
+cell: Big Head's Shack
+DRESS
+GUILD East Empire Company|5
+R Player->SetHealth 9000
+R set ColonySide to 1
+R set ColonyState to 12
+R set GameHour to 11
+R Journal CO_9 10
+do Ash.StartScript ColonyReportTimer
+pause 1
+# (counted from ten in the morning on; who sets out earlier has till the next)
+do Ash.Later 6
+wait journal CO_9 == 100 within 20
+go outdoors by -197322 160451 869
+F falco galenus 120
+T falco galenus
+A report
+J CO_9 110
+
+# The colony grows while one is away: three nights to each step
+case: raven-rock-other-colony-calls
+cell: Big Head's Shack
+GUILD East Empire Company|1
+R set ColonyState to 1
+do Ash.StartScript ColonyTimer
+pause 1
+MIDNIGHT 3
+wait journal Colony_update == 10 within 5
+R Journal CO_2 90
+pause 1
+MIDNIGHT 3
+wait journal Colony_update == 20 within 5
+R set ColonyState to 4
+pause 1
+MIDNIGHT 3
+wait journal Colony_update == 30 within 5
+R set ColonyState to 9
+pause 1
+MIDNIGHT 3
+wait journal Colony_update == 40 within 5
+
+# 12. More that is asked on the way
+case: skaal-other-prophecy-told
+cell: Skaal Village, Shaman's Hut
+DRESS
+R Journal BM_FrostGiant1 10
+T korst wind-eye
+R Journal BM_FrostGiant1 20
+A Bloodmoon Prophecy
+J BM_FrostGiant1 20
+
+case: skaal-other-wind-eye-is-back
+cell: Big Head's Shack
+DRESS
+R Player->SetHealth 9000
+R Journal BM_CariusGone 100
+R Journal BM_Stones 100
+R Journal BM_SkaalAttack 30
+Y -157978 209708 3008 | horski tallowhand
+J BM_SkaalAttack 40
+
+case: raven-rock-other-manifest-and-seler
+cell: Big Head's Shack
+DRESS
+GUILD East Empire Company|1
+R Player->SetHealth 9000
+R set ColonyState to 3
+R set ColonySide to 1
+R Journal CO_3 10
+go outdoors by -174391 138790 401
+K gamin girith
+go outdoors by -197322 160451 869
+F falco galenus 120
+T falco galenus
+A assignment
+J CO_3 35
+R Journal CO_7 70
+A Seler Favelnim
+J CO_7 90
+
+case: hunt-other-gates
+cell: Solstheim, Mortrag Glacier: Outer Ring
+R Player->SetHealth 20000
+R Journal BM_WildHunt 42
+R set cariustalk to 1
+place 1285 0 -290
+F falx carius2 120
+T falx carius2
+J BM_WildHunt 55
+go Solstheim, Mortrag Glacier: Inner Ring
+R Player->SetHealth 20000
+R Journal BM_WildHunt 62
+R @tharsten heart-fang2: set fangtalk to 2
+F tharsten heart-fang2 120
+T tharsten heart-fang2
+J BM_WildHunt 65

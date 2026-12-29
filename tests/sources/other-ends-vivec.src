@@ -7,34 +7,41 @@ DRESS
 T miun_gei
 D miun_gei
 A annoying fool
+J EB_Actor 20
 choose 2
 J EB_Actor 35
 V Vivec, Redoran Trader | balen andrano | like
 A change her luck
+J EB_Bone 15
 choose 2
 J EB_Bone 30
 V Ebonheart, East Empire Company Hall | bolrin | like
 A further assistance
 A information gathering
+J EB_Clients 20
 choose 2
 J EB_Clients 40
 R Journal BM_Rumors 100
 V Vivec, St. Olms Brewers and Fishmongers Hall | moroni uvelas | like
 A latest rumors
 A gone missing
+J EB_DeadMen 20
 choose 2
 J EB_DeadMen 40
 V Vivec, Alusaron: Smith | alusaron | like
 A competition
 A get that contract
+J EB_Deed 20
 choose 2
 J EB_Deed 40
 V Ebonheart, Grand Council Chambers | llaalam dredil | like
 A running an errand
+J EB_Express 10
 choose 2
 J EB_Express 30
 V Vivec, St. Delyn Plaza | cassius olcinius | like
 A made invisible
+J EB_Invisible 20
 choose 2
 J EB_Invisible 40
 R Journal EB_Pest 10
@@ -44,16 +51,19 @@ choose 2
 J EB_Pest 26
 V Vivec, St. Delyn Glassworker's Hall | alarvyne indalas | like
 A dwarven limeware
+J EB_Shipment 10
 choose 2
 J EB_Shipment 30
 V Vivec, St. Olms Tailors and Dyers Hall | mevure hlen | like
 A prices are a bit high
 A bureaucracy
+J EB_TradeSpy 20
 choose 2
 J EB_TradeSpy 40
 I bk_letterfromgadayn
 V Vivec, Hlaalu General Goods | gadayn andarys | like
 A love letter
+J EB_Unrequited 10
 choose 2
 J EB_Unrequited 30
 

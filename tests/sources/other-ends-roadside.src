@@ -1,0 +1,975 @@
+# The other ways the meetings on the road can go; roadside.src has the usual ones, walk-ins.txt who dies while escorted.
+# Expected entries are the dialogue results and scripts in Morrowind.esm (`perl tools/untested-journal.pl show mv_`).
+
+# Everybody turned down
+case: road-refusals-west
+cell: Big Head's Shack
+DRESS
+Y -23067 26255 1423 | hlormar wine-sot
+A festering witch
+choose 3
+J MV_AbusedHealer 35
+Y -6685 19466 1401 | aeta wave-breaker
+A some notorious thieves
+choose 2
+J MV_BanditVictim 40
+Y -25655 26072 1463 | bugrol gro-bagul
+A help me
+choose 2
+J MV_Bugrol 25
+Y -57527 125066 1129 | sason
+A taken by cultists
+A unholy ritual
+choose 2
+J MV_CultistVictim 46
+Y -20253 57431 1609 | falanu indaren
+A wild nix hounds
+choose 2
+J MV_MissingCompanion 31
+Y -92608 108864 2128 | din
+A catch some slaughterfish
+A muddled
+choose 3
+J MV_MonsterDisease 48
+Y -37749 53021 2297 | hisin deep-raed
+A enchantment
+choose 3
+J MV_ParalyzedBarbarian 50
+Y -18472 48352 1183 | viatrix petilia | like
+A escort
+choose 2
+J MV_RichPilgrim 30
+Y -55935 77364 1316 | lucan ostorius
+A do me a favor
+choose 2
+J MV_ThiefTrader 30
+Y -32489 31812 1380 | pemenie
+A making a deal
+choose 2
+J MV_TraderAbandoned 30
+Y -42088 47841 1449 | rasha
+A pressing business
+choose 2
+J MV_TraderLate 40
+Y -10021 -42122 356 | maurrie aurmine
+A bandit nearby
+A Maurrie's jewels
+choose 2
+J MV_VictimRomance 50
+Y -23718 -46822 376 | nevrasa dralor | like
+A holy place
+choose 2
+J MV_WanderingPilgrim 40
+# he may be asked again (24, not 20)
+Y -34765 100066 1671 | fonus rathryon
+A help a poor pilgrim
+choose 2
+J MV_PoorPilgrim 23
+T fonus rathryon
+A help a poor pilgrim
+choose 1
+J MV_PoorPilgrim 24
+
+case: road-refusals-east
+cell: Suran, Desele's House of Earthly Delights
+DRESS
+T daric bielle
+A Stupid slaves
+choose 2
+J MV_BountyHunter 40
+Y 45991 -73150 1232 | tinos drothan
+J MV_AngryTrader 5
+D tinos drothan
+B
+T tinos drothan
+J MV_AngryTrader 10
+A stole all my goods
+choose 2
+J MV_AngryTrader 25
+Y 95049 19821 752 | marsus tullius
+A thieving Ashlanders
+choose 2
+J MV_InnocentAshlanders 40
+Y 83789 126777 914 | athanden girith
+A robbed me
+choose 2
+J MV_OutcastAshlanders 40
+Y 109085 75986 823 | botrir
+A witch nearby
+choose 2
+J MV_RecoverWidowmaker 40
+Y 31620 -55061 773 | teris raledran
+A be of some use
+choose 2
+J MV_RichTrader 25
+Y 97575 -1846 703 | reeh_jah | like
+A must get home
+choose 3
+J MV_RunawaySlave 36
+Y 17079 -31064 806 | thoronor
+A my friend
+choose 2
+J MV_StrayedPilgrim 21
+Y 48934 -62266 988 | paur maston
+A business partner
+A dangerous trip
+choose 2
+J MV_TraderMissed 40
+Y 46162 -46265 778 | tul
+A aid a poor Argonian
+choose 3
+J MV_FakeSlave 50
+
+# Hlormar's side taken: the healer dies, and he gets his axe back, or he does not
+case: road-cloudcleaver-for-hlormar
+cell: Big Head's Shack
+DRESS
+Y -23067 26255 1423 | hlormar wine-sot
+A festering witch
+choose 2
+B
+go outdoors by -27637 37711 1861
+R Player->SetHealth 9000
+F sosia caristiana 120
+T sosia caristiana
+A Hlormar
+J MV_AbusedHealer 40
+A Cloudcleaver
+J MV_AbusedHealer 50
+B
+F hlormar wine-sot 120
+T hlormar wine-sot
+A Sosia's offer
+choose 4
+J MV_AbusedHealer 60
+K sosia caristiana
+I cloudcleaver_unique
+F hlormar wine-sot 120
+T hlormar wine-sot
+A Cloudcleaver
+choose 6
+J MV_AbusedHealer 85
+expect item cloudcleaver_unique == 0
+
+case: road-cloudcleaver-kept
+cell: Big Head's Shack
+DRESS
+Y -23067 26255 1423 | hlormar wine-sot
+A festering witch
+choose 2
+B
+go outdoors by -27637 37711 1861
+R Player->SetHealth 9000
+F hlormar wine-sot 120
+R Journal MV_AbusedHealer 50
+T hlormar wine-sot
+A Sosia's offer
+choose 4
+K sosia caristiana
+I cloudcleaver_unique
+F hlormar wine-sot 120
+T hlormar wine-sot
+A Cloudcleaver
+choose 7
+J MV_AbusedHealer 80
+expect item cloudcleaver_unique == 1
+
+# The glass brought back with none of the thieves dead, with one, with both
+case: road-glass-without-blood
+cell: Big Head's Shack
+DRESS
+Y 45991 -73150 1232 | tinos drothan | like
+A stole all my goods
+choose 1
+B
+I ingred_raw_glass_tinos 10
+T tinos drothan
+A stole all my goods
+J MV_AngryTrader 100
+expect item ingred_raw_glass_tinos == 0
+
+case: road-glass-one-thief-dead
+cell: Big Head's Shack
+DRESS
+Y 45991 -73150 1232 | tinos drothan | like
+A stole all my goods
+choose 1
+B
+go Beshara
+K dondir
+I ingred_raw_glass_tinos 10
+Y 45991 -73150 1232 | tinos drothan
+A stole all my goods
+J MV_AngryTrader 105
+
+case: road-glass-both-thieves-dead
+cell: Big Head's Shack
+DRESS
+Y 45991 -73150 1232 | tinos drothan | like
+A stole all my goods
+choose 1
+B
+go Beshara
+K dondir
+K alvur hleran
+I ingred_raw_glass_tinos 10
+Y 45991 -73150 1232 | tinos drothan
+A stole all my goods
+J MV_AngryTrader 110
+
+# The jewels shared with the thief: he is spared, and wants his half
+case: road-aetas-jewels-shared
+cell: Big Head's Shack
+DRESS
+Y -6685 19466 1401 | aeta wave-breaker
+A some notorious thieves
+J MV_BanditVictim 20
+choose 1
+J MV_BanditVictim 30
+go Shushishi
+R Player->SetHealth 9000
+F dro'zhirr 120
+T dro'zhirr
+D dro'zhirr
+A Nord woman
+choose 1
+J MV_BanditVictim 50
+expect item expensive_amulet_aeta == 1
+expect item expensive_ring_aeta == 1
+Y -6685 19466 1401 | aeta wave-breaker
+A family heirlooms
+J MV_BanditVictim 110
+expect gold == 300
+go Shushishi
+F dro'zhirr 120
+T dro'zhirr
+A family heirlooms
+J MV_BanditVictim 120
+expect gold == 150
+
+# What was lost, asked before who took it
+case: road-aetas-heirlooms-asked
+cell: Big Head's Shack
+DRESS
+Y -6685 19466 1401 | aeta wave-breaker
+J MV_BanditVictim 10
+A family heirlooms
+J MV_BanditVictim 25
+
+# The thief killed and the jewels found before their owner is met
+case: road-aetas-jewels-first
+cell: Shushishi
+DRESS
+K dro'zhirr
+do Ash.Open dro'zhirr
+do Ash.Take expensive_amulet_aeta
+do Ash.Take expensive_ring_aeta
+do Ash.Inventory
+Y -6685 19466 1401 | aeta wave-breaker
+A family heirlooms
+J MV_BanditVictim 105
+expect gold == 300
+
+# The robber who asks for a hundred: paid
+case: road-fjol-is-paid
+cell: Big Head's Shack
+DRESS
+I gold_001 100
+Y -48791 -30574 483 | fjol
+A murderous outlaws
+J MV_Bastard 100
+choose 1
+J MV_Bastard 105
+expect gold == 0
+
+# In Suran they know little: those who like the player less, and more; then the slave is given up to his hunter
+case: road-bounty-for-haj-ei
+cell: Suran, Desele's House of Earthly Delights
+DRESS
+T daric bielle
+A Stupid slaves
+choose 1
+J MV_BountyHunter 30
+B
+T helviane desele
+R @helviane desele: SetDisposition 55
+A Haj-Ei
+J MV_BountyHunter 50
+R @helviane desele: SetDisposition 65
+A Haj-Ei
+J MV_BountyHunter 60
+V Suran, Suran Slave Market | dranas sarathram
+A Haj-Ei
+A Not his real name
+J MV_BountyHunter 80
+V Suran, Suran Tradehouse | hides_his_eyes
+A Hides His Eyes is Haj-Ei
+choose 2
+J MV_BountyHunter 130
+V Suran, Desele's House of Earthly Delights | daric bielle
+A Hides His Eyes is Haj-Ei
+J MV_BountyHunter 140
+expect gold == 150
+
+# An Argonian, and a clever one, hears at once what the name means
+case: road-haj-ei-for-an-argonian
+cell: Suran, Desele's House of Earthly Delights
+do Ash.Chargen race
+do Ash.ChargenPick 0
+do Ash.ChargenOk
+expect race == Argonian
+# the opening does this once the class is chosen (CharGenClassNPC)
+do Ash.StartScript RaceCheck
+DRESS
+run Player->SetIntelligence 60
+T daric bielle
+A Stupid slaves
+choose 1
+J MV_BountyHunter 90
+
+case: road-haj-ei-for-a-scholar
+cell: Suran, Desele's House of Earthly Delights
+DRESS
+run Player->SetIntelligence 95
+T daric bielle
+A Stupid slaves
+choose 1
+J MV_BountyHunter 100
+
+# The prisoner found before her husband is met
+case: road-cultists-prisoner-first
+cell: Ashalmawia, Shrine
+DRESS
+R Player->SetHealth 9000
+F malexa 120
+T malexa
+J MV_CultistVictim 15
+A unholy ritual
+J MV_CultistVictim 35
+choose 3
+J MV_CultistVictim 50
+B
+K malexa
+Y -57527 125066 1129 | sason
+A unholy ritual
+J MV_CultistVictim 110
+
+case: road-cultists-prisoner-left
+cell: Ashalmawia, Shrine
+DRESS
+R Player->SetHealth 9000
+F malexa 120
+T malexa
+A unholy ritual
+choose 4
+J MV_CultistVictim 46
+
+# The tax collector: the gold denied; the gold spent and brought after all; what the town says; the killer believed
+case: road-dead-taxman-gold-denied
+cell: Seyda Neen, Census and Excise Office
+DRESS
+I bk_seydaneentaxrecord
+I gold_001 200
+T chargen class
+A murder of Processus Vitellius
+choose 2
+J MV_DeadTaxman 40
+expect gold == 200
+
+case: road-dead-taxman-gold-spent
+cell: Seyda Neen, Census and Excise Office
+DRESS
+I bk_seydaneentaxrecord
+T chargen class
+A murder of Processus Vitellius
+choose 3
+J MV_DeadTaxman 45
+B
+I gold_001 200
+T chargen class
+A murder of Processus Vitellius
+J MV_DeadTaxman 48
+expect gold == 0
+Y -11422 -68238 308 | eldafire
+A murder of Processus Vitellius
+J MV_DeadTaxman 50
+V Seyda Neen, Foryn Gilnith's Shack | foryn gilnith
+A murder of Processus Vitellius
+choose 5
+J MV_DeadTaxman 80
+expect item exquisite_ring_processus == 1
+
+# Friends of the Twin Lamps know the farm; the hunter is let go; or he dies on the way
+case: road-tul-for-the-twin-lamps
+cell: Big Head's Shack
+DRESS
+R Journal HH_TwinLamps1 10
+Y 46162 -46265 778 | tul
+A aid a poor Argonian
+J MV_FakeSlave 20
+choose 1
+J MV_FakeSlave 40
+B
+pause 1
+K tul
+wait journal MV_FakeSlave == 90 within 5
+
+case: road-tul-is-let-go
+cell: Big Head's Shack
+DRESS
+Y 46162 -46265 778 | tul
+A aid a poor Argonian
+choose 2
+Y 44692 -44121 735 | drolora salen
+A kindly Redguard
+J MV_FakeSlave 55
+go outdoors by 35704 -39360 798
+F sterdecan 200
+wait journal MV_FakeSlave == 60 within 60
+wait speaker == tul within 5
+A the choice I give you
+choose 2
+J MV_FakeSlave 70
+expect here sterdecan == 1
+
+# The hides: asked after in the four camps
+case: road-guar-hides-asked-in-the-camps
+cell: Big Head's Shack
+DRESS
+Y 95049 19821 752 | marsus tullius
+A thieving Ashlanders
+choose 1
+J MV_InnocentAshlanders 30
+Y 77915 84579 821 | sakulerib | like
+A guar hide shipment
+J MV_InnocentAshlanders 45
+Y -27565 150332 722 | tussurradad | like
+A guar hide shipment
+J MV_InnocentAshlanders 46
+Y 94759 134725 872 | zallit | like
+A guar hide shipment
+J MV_InnocentAshlanders 47
+Y 109732 -3403 607 | kummu | like
+A guar hide shipment
+J MV_InnocentAshlanders 50
+
+# To the Ashlanders a stranger is an enemy: the two will not give the hides up
+case: road-guar-hides-taken-by-force
+cell: Big Head's Shack
+DRESS
+Y 95049 19821 752 | marsus tullius
+A thieving Ashlanders
+choose 1
+Y 110763 -3975 608 | tinti
+A guar hide shipment
+J MV_InnocentAshlanders 75
+B
+I ingred_guar_hide_marsus 10
+Y 95049 19821 752 | marsus tullius
+A guar hide shipment
+J MV_InnocentAshlanders 105
+expect item ingred_guar_hide_marsus == 0
+
+# The hides left with those whose guar they were
+case: road-guar-hides-left-with-the-tribe
+cell: Big Head's Shack
+DRESS
+R Journal A2_1_MeetSulMatuul 45
+Y 95049 19821 752 | marsus tullius
+A thieving Ashlanders
+choose 1
+Y 110777 -4082 608 | hairan
+A guar hide shipment
+choose 2
+J MV_InnocentAshlanders 80
+expect item herder's belt == 1
+Y 95049 19821 752 | marsus tullius
+A guar hide shipment
+J MV_InnocentAshlanders 110
+
+# The husband met first; he dies on the way
+case: road-drerel-met-first
+cell: Big Head's Shack
+DRESS
+Y -28461 59706 2331 | drerel indaren
+A wild nix hounds
+J MV_MissingCompanion 15
+choose 3
+J MV_MissingCompanion 35
+B
+pause 1
+K drerel indaren
+wait journal MV_MissingCompanion == 70 within 5
+
+case: road-drerel-refused
+cell: Big Head's Shack
+DRESS
+Y -28461 59706 2331 | drerel indaren
+A wild nix hounds
+choose 4
+J MV_MissingCompanion 36
+
+# Din is told of a spell, and comes along for that
+case: road-din-and-the-spell
+cell: Big Head's Shack
+DRESS
+Y -92608 108864 2128 | din
+A catch some slaughterfish
+A muddled
+choose 2
+J MV_MonsterDisease 46
+A cast that spell
+choose 1
+J MV_MonsterDisease 47
+
+# Girith's hides without a fight; with one of the two dead; and the Ahemmusa asked first
+case: road-giriths-hides-without-blood
+cell: Big Head's Shack
+DRESS
+Y 83789 126777 914 | athanden girith
+A bastard Ashlanders
+J MV_OutcastAshlanders 25
+A robbed me
+choose 1
+J MV_OutcastAshlanders 30
+Y 94759 134725 872 | zallit | like
+A attack on a guar hide trader
+J MV_OutcastAshlanders 60
+I ingred_guar_hide_girith 10
+Y 83789 126777 914 | athanden girith
+A Girith's guar hides
+J MV_OutcastAshlanders 102
+V Tel Mora, Berwen: Trader | berwen
+A Girith's guar hides
+J MV_OutcastAshlanders 110
+expect item ring of hornhand == 1
+
+case: road-giriths-hides-one-dead
+cell: Big Head's Shack
+DRESS
+Y 83789 126777 914 | athanden girith
+A robbed me
+choose 1
+go outdoors by 97574 126251 193
+K emul-ran
+I ingred_guar_hide_girith 10
+Y 83789 126777 914 | athanden girith
+A Girith's guar hides
+J MV_OutcastAshlanders 105
+
+# The barbarian cured by a spell and not by a potion
+case: road-barbarian-cured-by-spell
+cell: Big Head's Shack
+DRESS
+Y -37749 53021 2297 | hisin deep-raed
+A enchantment
+choose 2
+J MV_ParalyzedBarbarian 60
+B
+F hisin deep-raed 120
+R @hisin deep-raed: RemoveSpell "witchwither"
+wait journal MV_ParalyzedBarbarian == 65 within 5
+wait speaker == hisin deep-raed within 5
+A spell to Cure Disease
+J MV_ParalyzedBarbarian 110
+expect item icecap_unique == 1
+
+# Three half days too slow for the pilgrim
+case: road-poor-pilgrim-loses-patience
+cell: Big Head's Shack
+DRESS
+Y -34765 100066 1671 | fonus rathryon
+A help a poor pilgrim
+choose 1
+B
+R @fonus rathryon: set timer to 719
+wait journal MV_PoorPilgrim == 25 within 20
+B
+R @fonus rathryon: set timer to 719
+wait journal MV_PoorPilgrim == 30 within 20
+B
+R @fonus rathryon: set timer to 719
+wait journal MV_PoorPilgrim == 35 within 20
+B
+R @fonus rathryon: set timer to 719
+wait journal MV_PoorPilgrim == 110 within 20
+
+# The axe kept from its owner
+case: road-widowmaker-kept
+cell: Big Head's Shack
+DRESS
+Y 109085 75986 823 | botrir
+A witch nearby
+choose 1
+go outdoors by 96671 83855 925
+R Player->SetHealth 9000
+K iveri llothri
+I widowmaker_unique
+F botrir 150
+wait speaker == botrir within 10
+A Widowmaker
+choose 2
+J MV_RecoverWidowmaker 60
+expect item widowmaker_unique == 1
+
+# Teris to the shop: he pays 200; and the death of his guar on the way (120, after which the script and the reward of 100 stay silent)
+case: road-man-and-guar-paid
+cell: Big Head's Shack
+DRESS
+Y 31620 -55061 773 | teris raledran
+A be of some use
+choose 1
+B
+go Vivec, Foreign Quarter Canalworks
+wait here teris raledran == 1 within 10
+place 64 600 -200
+wait journal MV_RichTrader == 90 within 60
+wait speaker == teris raledran within 5
+A compensation
+J MV_RichTrader 100
+expect gold == 200
+
+case: road-man-without-guar
+cell: Big Head's Shack
+DRESS
+Y 31620 -55061 773 | teris raledran
+A be of some use
+choose 1
+B
+R Player->SetHealth 9000
+R @guar_rollie_unique: SetHealth 0
+wait journal MV_RichTrader == 120 within 5
+
+# The slave taken to the market, and what his own people think of it
+case: road-slave-sold-back
+cell: Big Head's Shack
+DRESS
+Y 97575 -1846 703 | reeh_jah | like
+A must get home
+choose 2
+J MV_RunawaySlave 35
+B
+Y 123964 48097 743 | savile imayn
+B
+wait journal MV_RunawaySlave == 103 within 60
+F savile imayn 120
+T savile imayn
+A Reeh-Jah
+J MV_RunawaySlave 105
+expect gold == 150
+V Ebonheart, Argonian Mission | im_kilaya
+A Reeh-Jah
+J MV_RunawaySlave 140
+
+# Tsiya: the pipe not taken along; nothing said of it
+case: road-skooma-pipe-forgotten
+cell: Balmora, Tsiya's House
+DRESS
+I bk_notefromernil
+T tsiya
+A Note From Ernil
+choose 1
+J MV_SkoomaCorpse 15
+
+case: road-skooma-pipe-denied
+cell: Balmora, Tsiya's House
+DRESS
+I bk_notefromernil
+I apparatus_a_spipe_tsiya
+T tsiya
+A Note From Ernil
+choose 2
+J MV_SkoomaCorpse 30
+
+# Rabinna brought to the man who waits for her; and what he says when she is dead
+case: road-rabinna-handed-over
+cell: Hla Oad, Fatleg's Drop Off
+DRESS
+T relam arinith
+A doing some business
+A deliver this slave
+choose 1
+B
+R @rabinna: SetDisposition 100
+F rabinna 120
+T rabinna
+A deliver the payment
+J MV_SlaveMule 65
+A hope of escape
+choose 2
+J MV_SlaveMule 100
+B
+go Balmora, Vorar Helas' House
+R Player->SetHealth 9000
+F vorar helas 200
+wait journal MV_SlaveMule == 102 within 60
+T vorar helas
+A Relam Arinith
+J MV_SlaveMule 108
+expect gold == 400
+expect item ring of medusa's gaze == 1
+
+case: road-rabinna-dead-sugar-brought
+cell: Hla Oad, Fatleg's Drop Off
+DRESS
+T relam arinith
+A doing some business
+A deliver this slave
+choose 1
+B
+K rabinna
+wait journal MV_SlaveMule == 101 within 5
+V Balmora, Vorar Helas' House | vorar helas
+A Relam Arinith
+J MV_SlaveMule 103
+B
+I ingred_moon_sugar_01 20
+T vorar helas
+A Vorar's moon sugar
+J MV_SlaveMule 109
+expect gold == 200
+
+# Her buyer dead: she is thankful, and is brought to her people or goes alone
+case: road-rabinna-freed-of-helas
+cell: Hla Oad, Fatleg's Drop Off
+DRESS
+T relam arinith
+A doing some business
+A deliver this slave
+choose 1
+B
+F rabinna 120
+pause 1
+go Balmora, Vorar Helas' House
+do Ash.Slay vorar helas
+wait here rabinna == 1 within 10
+F rabinna 120
+T rabinna
+J MV_SlaveMule 111
+A hope of escape
+choose 3
+J MV_SlaveMule 112
+
+case: road-rabinna-goes-alone
+cell: Hla Oad, Fatleg's Drop Off
+DRESS
+T relam arinith
+A doing some business
+A deliver this slave
+choose 1
+B
+F rabinna 120
+pause 1
+go Balmora, Vorar Helas' House
+do Ash.Slay vorar helas
+wait here rabinna == 1 within 10
+F rabinna 120
+T rabinna
+A hope of escape
+choose 4
+J MV_SlaveMule 113
+
+# The scholar found first: the kagouti promised away, killed, and he comes along; his friend is dead
+case: road-edras-met-first
+cell: Big Head's Shack
+DRESS
+Y 24818 -32015 999 | edras oril
+J MV_StrayedPilgrim 15
+A my friend
+J MV_StrayedPilgrim 24
+choose 3
+J MV_StrayedPilgrim 25
+go outdoors by 19994 -31170 1299
+R Player->SetHealth 9000
+S kagouti_mating
+wait deaths kagouti_mating >= 2 within 5
+Y 24818 -32015 999 | edras oril
+J MV_StrayedPilgrim 48
+B
+K edras oril
+Y 17079 -31064 806 | thoronor
+A my friend
+J MV_StrayedPilgrim 110
+
+case: road-edras-refused-then-hidden
+cell: Big Head's Shack
+DRESS
+Y 24818 -32015 999 | edras oril
+A my friend
+choose 4
+J MV_StrayedPilgrim 26
+B
+F edras oril 120
+R @edras oril: AddSpell "invisibility"
+R @edras oril: Cast "invisibility" "edras oril"
+wait journal MV_StrayedPilgrim == 27 within 10
+wait speaker == edras oril within 5
+choose 2
+J MV_StrayedPilgrim 29
+
+case: road-edras-will-not-budge
+cell: Big Head's Shack
+DRESS
+Y 17079 -31064 806 | thoronor
+A my friend
+choose 1
+Y 24818 -32015 999 | edras oril
+J MV_StrayedPilgrim 30
+A my friend
+J MV_StrayedPilgrim 40
+choose 3
+B
+F edras oril 120
+R @edras oril: AddSpell "invisibility"
+R @edras oril: Cast "invisibility" "edras oril"
+wait journal MV_StrayedPilgrim == 45 within 10
+
+case: road-edras-told-his-friend-is-dead
+cell: Big Head's Shack
+DRESS
+Y 17079 -31064 806 | thoronor
+A my friend
+choose 1
+K thoronor
+Y 24818 -32015 999 | edras oril
+A my friend
+J MV_StrayedPilgrim 115
+
+# Among thieves there is another oath
+case: road-weapons-between-thieves
+cell: Big Head's Shack
+DRESS
+GUILD Thieves Guild|0
+Y -55935 77364 1316 | lucan ostorius
+A brother in need
+J MV_ThiefTrader 15
+choose 1
+J MV_ThiefTrader 25
+expect item silver flameblade == 1
+I silver staff
+V Ald-ruhn, The Rat In The Pot | yak gro-skandar
+A Lucan's shipment
+expect item silver flameblade == 0
+expect journal MV_ThiefTrader >= 100
+
+case: road-weapons-refused-by-a-thief
+cell: Big Head's Shack
+DRESS
+GUILD Thieves Guild|0
+Y -55935 77364 1316 | lucan ostorius
+A brother in need
+choose 2
+J MV_ThiefTrader 35
+
+# The bounty on Pemenie: heard in Gnaar Mok, and denied by her three times
+case: road-pemenies-bounty
+cell: Big Head's Shack
+DRESS
+Y -32489 31812 1380 | pemenie
+A making a deal
+choose 2
+Y -62280 28084 862 | andilo thelas
+A bounty
+J MV_TraderAbandoned 40
+Y -32489 31812 1380 | pemenie | like
+A bounty
+J MV_TraderAbandoned 50
+A bounty
+J MV_TraderAbandoned 60
+A bounty
+J MV_TraderAbandoned 70
+
+# The shirts, delivered whole
+case: road-rashas-shirts-all
+cell: Ald-ruhn, Bivale Teneran: Clothier
+DRESS
+R Journal MV_TraderLate 30
+I exquisite_shirt_01_rasha 5
+T bivale teneran
+A Rasha's shirts
+J MV_TraderLate 100
+expect item belt of iron will == 1
+
+# The partner in Molag Mar met first; and told that he is dead
+case: road-vanjirra-met-first
+cell: Big Head's Shack
+DRESS
+Y 106968 -62028 780 | vanjirra
+A business partner
+J MV_TraderMissed 15
+Y 48934 -62266 988 | paur maston
+A dangerous trip
+choose 1
+B
+pause 1
+K paur maston
+wait journal MV_TraderMissed == 90 within 5
+Y 106968 -62028 780 | vanjirra
+A business partner
+J MV_TraderMissed 130
+expect gold == 50
+
+# To a woman Maurrie sends another suitor
+case: road-beauty-and-bandit-for-a-woman
+cell: Big Head's Shack
+do Ash.Chargen race
+do Ash.Pad X
+do Ash.ChargenOk
+DRESS
+Y -10021 -42122 356 | maurrie aurmine
+A bandit nearby
+A Maurrie's jewels
+choose 1
+V Pelagiad, Halfway Tavern | nelos onmar
+A Maurrie's glove
+Y -10021 -42122 356 | maurrie aurmine
+A note from Nelos
+J MV_VictimRomance 100
+V Tel Branora, Sethan's Tradehouse | barnand erelie
+A Maurrie Aurmine
+J MV_VictimRomance 110
+expect item p_restore_health_e == 3
+
+# The road to Kummu ends early
+case: road-pilgrim-to-kummu-dies
+cell: Big Head's Shack
+DRESS
+Y -23718 -46822 376 | nevrasa dralor | like
+A holy place
+choose 1
+J MV_WanderingPilgrim 30
+B
+pause 1
+K nevrasa dralor
+wait journal MV_WanderingPilgrim == 110 within 5
+
+# The highwayman and a lady
+case: road-nels-llendo-and-a-lady
+cell: Big Head's Shack
+do Ash.Chargen race
+do Ash.Pad X
+do Ash.ChargenOk
+DRESS
+Y 6582 -68929 536 | nels llendo
+A kiss
+choose 1
+J MV_3_Charming 120
+
+case: road-nels-llendo-gets-no-kiss
+cell: Big Head's Shack
+do Ash.Chargen race
+do Ash.Pad X
+do Ash.ChargenOk
+DRESS
+Y 6582 -68929 536 | nels llendo
+A kiss
+choose 2
+J MV_3_Charming 130
+
+# The lady at the pond
+case: road-synettes-ring-asked
+cell: Big Head's Shack
+DRESS
+Y -96224 113523 618 | synette jeline
+A lady in distress
+J MV_LostRing 10

@@ -1,0 +1,574 @@
+# The Imperial cult: errands given up, small gifts for the alms, the pledge of Ponius and the clerk who ran, and who shows the way to the
+# relics. guild-imperial-cult.src has the usual ways. Expected entries are the dialogue results in Morrowind.esm
+# (`perl tools/untested-journal.pl show "^ic"`).
+
+# 1. Every errand can be given back
+case: cult-other-errands-given-up
+cell: Ebonheart, Imperial Chapels
+GUILD Imperial Cult|0
+DRESS
+R Journal IC1_marshmerrow 1
+T synnolian tunifus
+choose 2
+J IC1_marshmerrow_not 1
+B
+
+case: cult-other-muck-given-up
+cell: Ebonheart, Imperial Chapels
+GUILD Imperial Cult|0
+DRESS
+R Journal IC2_Muck 1
+T synnolian tunifus
+choose 2
+J IC2_Muck_not 1
+
+case: cult-other-willow-given-up
+cell: Ebonheart, Imperial Chapels
+GUILD Imperial Cult|0
+DRESS
+R Journal IC3_willow 1
+T synnolian tunifus
+choose 2
+J IC3_willow_not 1
+
+case: cult-other-scrib-given-up
+cell: Ebonheart, Imperial Chapels
+GUILD Imperial Cult|0
+DRESS
+R Journal IC4_scrib 1
+T synnolian tunifus
+choose 2
+J IC4_scrib_not 1
+
+case: cult-other-corkbulb-given-up
+cell: Ebonheart, Imperial Chapels
+GUILD Imperial Cult|0
+DRESS
+R Journal IC5_corkbulb 1
+T synnolian tunifus
+choose 2
+J IC5_corkbulb_not 1
+
+case: cult-other-rat-given-up
+cell: Ebonheart, Imperial Chapels
+GUILD Imperial Cult|0
+DRESS
+R Journal IC6_Rat 1
+T synnolian tunifus
+choose 2
+J IC6_Rat_not 1
+
+case: cult-other-netch-given-up
+cell: Ebonheart, Imperial Chapels
+GUILD Imperial Cult|0
+DRESS
+R Journal IC7_netch 1
+T synnolian tunifus
+choose 2
+J IC7_netch_not 1
+
+case: cult-other-nord-given-up
+cell: Ebonheart, Imperial Chapels
+GUILD Imperial Cult|0
+DRESS
+R Journal IC_8_Nord_alms 1
+T iulus truptor
+choose 2
+J IC_8_Nord_alms_not 1
+
+case: cult-other-argonian-given-up
+cell: Ebonheart, Imperial Chapels
+GUILD Imperial Cult|0
+DRESS
+R Journal IC9_Argonian_alms 1
+T iulus truptor
+choose 2
+J IC9_Argonian_not 1
+
+case: cult-other-buckmoth-given-up
+cell: Ebonheart, Imperial Chapels
+GUILD Imperial Cult|0
+DRESS
+R Journal IC10_buckmoth_alms 1
+T iulus truptor
+choose 2
+J IC10_buckmoth_not 1
+
+case: cult-other-shirt-given-up
+cell: Ebonheart, Imperial Chapels
+GUILD Imperial Cult|0
+DRESS
+R Journal IC11_shirt 1
+T iulus truptor
+choose 2
+J IC11_shirt_not 1
+
+case: cult-other-rich-given-up
+cell: Ebonheart, Imperial Chapels
+GUILD Imperial Cult|0
+DRESS
+R Journal IC13_rich 1
+T iulus truptor
+choose 2
+J IC13_rich_not 1
+
+case: cult-other-ponius-given-up
+cell: Ebonheart, Imperial Chapels
+GUILD Imperial Cult|0
+DRESS
+R Journal IC14_Ponius 1
+T iulus truptor
+choose 2
+J IC14_Ponius_not 1
+
+case: cult-other-limeware-given-up
+cell: Ebonheart, Imperial Chapels
+GUILD Imperial Cult|0
+DRESS
+R Journal IC15_Missing_Limeware 1
+T kaye
+choose 2
+J IC15_Missing_not 1
+
+case: cult-other-haunting-given-up
+cell: Ebonheart, Imperial Chapels
+GUILD Imperial Cult|0
+DRESS
+R Journal IC16_Haunting 1
+T kaye
+choose 2
+J IC16_Haunting_not 1
+
+case: cult-other-witch-given-up
+cell: Ebonheart, Imperial Chapels
+GUILD Imperial Cult|0
+DRESS
+R Journal IC17_Witch 1
+T kaye
+choose 2
+J IC17_Witch_not 1
+
+case: cult-other-silver-given-up
+cell: Ebonheart, Imperial Chapels
+GUILD Imperial Cult|0
+DRESS
+R Journal IC18_Silver_Staff 1
+T kaye
+choose 2
+J IC18_Silver_not 1
+
+case: cult-other-restless-given-up
+cell: Ebonheart, Imperial Chapels
+GUILD Imperial Cult|0
+DRESS
+R Journal IC19_Restless_Spirit 1
+T kaye
+choose 2
+J IC19_Restless_not 1
+
+# 2. Alms: little from strangers, more from friends; and more brought than was asked
+case: cult-other-alms-of-the-nords
+cell: Ebonheart, Skyrim Mission
+GUILD Imperial Cult|0
+DRESS
+R Journal IC_8_Nord_alms 1
+T bedraflod
+R @bedraflod: SetDisposition 55
+A alms for the poor
+J IC8_Bedraflod 10
+B
+T briring
+R @briring: SetDisposition 45
+A alms for the poor
+J IC8_Briring 10
+B
+T eiruki hearth-healer
+R @eiruki hearth-healer: SetDisposition 35
+A alms for the poor
+J IC8_Eiruki 10
+B
+T heidmir
+R @heidmir: SetDisposition 55
+A alms for the poor
+J IC8_Heidmir 10
+B
+T ingokning
+R @ingokning: SetDisposition 55
+A alms for the poor
+J IC8_Ingokning 10
+B
+
+case: cult-other-alms-of-friendly-nords
+cell: Ebonheart, Skyrim Mission
+GUILD Imperial Cult|0
+DRESS
+R Journal IC_8_Nord_alms 1
+T bedraflod
+D bedraflod
+A alms for the poor
+J IC8_Bedraflod 20
+B
+T briring
+D briring
+A alms for the poor
+J IC8_Briring 20
+B
+T eiruki hearth-healer
+D eiruki hearth-healer
+A alms for the poor
+J IC8_Eiruki 20
+B
+T ingokning
+D ingokning
+A alms for the poor
+J IC8_Ingokning 20
+B
+expect gold == 80
+V Ebonheart, Imperial Chapels | iulus truptor
+B
+I gold_001 20
+T iulus truptor
+choose 3
+J IC_8_Nord_alms 50
+
+case: cult-other-alms-of-the-argonians
+cell: Ebonheart, Argonian Mission
+GUILD Imperial Cult|0
+DRESS
+R Journal IC_8_Nord_alms 50
+R Journal IC9_Argonian_alms 1
+T im_kilaya
+R @im_kilaya: SetDisposition 55
+A alms for the poor
+J IC9_Argonian_alms 10
+B
+T on_wan
+D on_wan
+A alms for the poor
+J IC9_slave_hiding 5
+V Ebonheart, Imperial Chapels | iulus truptor
+choose 3
+J IC9_Argonian_alms 50
+expect gold == 0
+
+case: cult-other-alms-in-aldruhn
+cell: Ald-ruhn, The Rat In The Pot
+GUILD Imperial Cult|0
+DRESS
+R Journal IC10_buckmoth_alms 1
+V Ald-ruhn, The Rat In The Pot | dular gro-buzga | like
+A alms for the poor
+J IC10_dular 1
+V Ald-ruhn, The Rat In The Pot | estoril | like
+A alms for the poor
+J IC10_estoril 1
+V Ald-ruhn, The Rat In The Pot | tongue_toad | like
+A alms for the poor
+J IC10_tongue 1
+V Ald-ruhn, The Rat In The Pot | yak gro-skandar | like
+A alms for the poor
+J IC10_yak 1
+V Ald-ruhn, Cienne Sintieve: Alchemist | cienne sintieve | like
+A alms for the poor
+J IC10_cienne 1
+V Ald-ruhn, Codus Callonus: Bookseller | codus callonus | like
+A alms for the poor
+J IC10_codus 1
+V Ald-ruhn, Guild of Mages | edwinna elbert | like
+A alms for the poor
+J IC10_edwinna 1
+V Ald-ruhn, Guild of Mages | erranil | like
+A alms for the poor
+J IC10_erranil 1
+V Ald-ruhn, Galthragoth's House | galthragoth | like
+A alms for the poor
+J IC10_galthragoth 1
+V Ald-ruhn, Morag Tong Guildhall | hoki | like
+A alms for the poor
+J IC10_hoki 1
+V Ald-ruhn, Malpenix Blonia: Trader | malpenix blonia | like
+A alms for the poor
+J IC10_malpenix 1
+V Ald-ruhn, Ald Skar Inn | merthierry laelippe | like
+A alms for the poor
+J IC10_merthierry 1
+Y -11381 54180 2407 | tauryon | like
+A alms for the poor
+J IC10_tauryon 1
+I gold_001 200
+V Ebonheart, Imperial Chapels | iulus truptor
+choose 4
+J IC10_buckmoth_alms 60
+
+# 3. Brandy asked of the wrong man; jelly from a miner; the chaplain's spell declined
+case: cult-other-small-gifts
+cell: Balmora, Lucky Lockup
+GUILD Imperial Cult|0
+DRESS
+R Journal IC12_dinner 1
+T benunius agrudilius
+R @benunius agrudilius: SetDisposition 35
+A donate Cyrodilic brandy
+J IC12_Benunius 1
+expect item potion_comberry_brandy_01 == 1
+
+# 4. Pelelius: accused, threatened, shown the slave's word
+case: cult-other-pelelius-insulted
+cell: Caldera, Governor's Hall
+GUILD Imperial Cult|0
+DRESS
+R Player->SetHealth 9000
+R Journal IC13_rich 1
+T cunius pelelius
+A donate 500 drakes
+choose 1
+J IC13_fight 1
+wait fighting cunius pelelius == 1 within 5
+
+case: cult-other-pelelius-threatened
+cell: Caldera, Governor's Hall
+GUILD Imperial Cult|0
+DRESS
+R Journal IC13_rich 1
+R Journal IC13_rumor 1
+T cunius pelelius
+A donate 500 drakes
+choose 4
+J IC13_rich 15
+
+case: cult-other-pelelius-and-the-slaves-word
+cell: Caldera Mine
+GUILD Imperial Cult|0
+DRESS
+R Player->SetHealth 9000
+R Journal IC13_rich 1
+T khazura
+D khazura
+A smuggling raw ebony
+J IC13_slave 1
+V Caldera, Governor's Hall | cunius pelelius
+A donate 500 drakes
+choose 5
+J IC13_rich 40
+expect item ingred_raw_ebony_01 == 3
+
+# 5. Ponius and the clerk
+case: cult-other-ponius-hears-where
+cell: Ebonheart, East Empire Company Hall
+GUILD Imperial Cult|0
+DRESS
+R Journal IC14_Ponius 20
+T okan_shei
+D okan_shei
+A Mossanon
+J IC14_Okan 1
+V Sadrith Mora, Gateway Inn | sinyaramen | like
+A Mossanon
+J IC14_Sinyaramen 1
+V Ebonheart, East Empire Company Hall | canctunian ponius | like
+R Journal IC14_Promise 5
+A Mossanon
+choose 1
+J IC14_NotTell 1
+
+case: cult-other-ponius-hears-all
+cell: Ebonheart, East Empire Company Hall
+GUILD Imperial Cult|0
+DRESS
+R Journal IC14_Ponius 20
+R Journal IC14_Promise 5
+T canctunian ponius
+A Mossanon
+choose 2
+J IC14_Tell 1
+
+case: cult-other-ponius-pledge-delayed
+cell: Ebonheart, East Empire Company Hall
+GUILD Imperial Cult|0
+DRESS
+R Journal IC14_Ponius 20
+T canctunian ponius
+A embezzled funds
+choose 4
+J IC14_Ponius 25
+
+case: cult-other-ponius-paid-in-part
+cell: Ebonheart, East Empire Company Hall
+GUILD Imperial Cult|0
+DRESS
+R Journal IC14_Ponius 20
+I gold_001 2500
+T canctunian ponius
+A embezzled funds
+choose 2
+J IC14_Ponius 35
+expect gold == 500
+
+case: cult-other-ponius-paid-the-pledge
+cell: Ebonheart, East Empire Company Hall
+GUILD Imperial Cult|0
+DRESS
+R Journal IC14_Ponius 20
+I gold_001 2500
+T canctunian ponius
+A embezzled funds
+choose 3
+J IC14_Ponius 40
+expect gold == 1500
+
+case: cult-other-mossanon-demand
+cell: Sadrith Mora, Volmyni Dral's House
+GUILD Imperial Cult|0
+DRESS
+R Journal IC14_Ponius 20
+T mossanon
+R @mossanon: SetDisposition 40
+A embezzled funds
+choose 1
+J IC14_Demand 1
+
+case: cult-other-mossanon-promise
+cell: Sadrith Mora, Volmyni Dral's House
+GUILD Imperial Cult|0
+DRESS
+R Journal IC14_Ponius 20
+T mossanon
+D mossanon
+A embezzled funds
+choose 2
+J IC14_Promise 5
+expect gold == 2500
+
+case: cult-other-mossanon-delay
+cell: Sadrith Mora, Volmyni Dral's House
+GUILD Imperial Cult|0
+DRESS
+R Journal IC14_Ponius 20
+T mossanon
+D mossanon
+A embezzled funds
+choose 3
+J IC14_Delay 1
+
+# 6. Where the relics are; who guards them, and who is held there
+case: cult-other-caryarel-asked-about
+cell: Ebonheart, East Empire North Warehouse
+GUILD Imperial Cult|0
+DRESS
+R Journal IC15_Missing_Limeware 1
+V Ald-ruhn, Guild of Mages | anarenen
+A Caryarel
+J IC15_Missing_Limeware 10
+V Ebonheart, East Empire North Warehouse | fiiriel
+A Caryarel
+J IC15_Missing_Limeware 15
+
+case: cult-other-asking-the-scout
+cell: Ald-ruhn, Guild of Fighters
+GUILD Imperial Cult|3
+DRESS
+R Journal IC25_JonHawker 1
+V Maar Gan, Outpost | nuleno tedas | like
+A Ring of the Wind
+J IC25_JonHawker 5
+A Boots of the Apostle
+J IC26_AmaNin 5
+A sealed Daedric ruin
+J IC29_Crusher 10
+
+case: cult-other-prisoners-without-a-scroll
+cell: Nammu
+GUILD Imperial Cult|3
+R Player->SetHealth 9000
+R Journal IC25_JonHawker 1
+F jon hawker 120
+T jon hawker
+A Divine Intervention
+J IC25_JonHawker_free 1
+go Berandas, Underground
+R Player->SetHealth 9000
+R Journal IC26_AmaNin 1
+F ama nin_disguisemara 120
+T ama nin_disguisemara
+A Divine Intervention
+J IC26_AmaNin_free 1
+
+case: cult-other-oracle-boots
+cell: Ebonheart, Imperial Chapels
+GUILD Imperial Cult|3
+DRESS
+R Journal IC0_Maran_token 5
+R Journal IC0_Stendarr_token 5
+R Journal IC26_AmaNin 1
+I boots_apostle_unique
+T lalatia varian
+J IC26_AmaNin 50
+
+case: cult-other-oracle-scroll
+cell: Ebonheart, Imperial Chapels
+GUILD Imperial Cult|3
+DRESS
+R Journal IC0_Maran_token 5
+R Journal IC0_Stendarr_token 5
+R Journal IC28_Urjorad 1
+I sc_fiercelyroastthyenemy_unique
+T lalatia varian
+J IC28_Urjorad 50
+expect item sc_fiercelyroastthyenemy_unique == 0
+
+case: cult-other-adusamsi-free
+cell: Rotheran, Arena
+GUILD Imperial Cult|3
+DRESS
+R Player->SetHealth 9000
+R Journal IC0_Maran_token 5
+R Journal IC0_Stendarr_token 5
+R Journal IC27_Oracle 1
+R Journal IC27_Oracle_A 10
+I adusamsi's_ring
+F adusamsi assurnarairan 120
+T adusamsi assurnarairan
+J IC27_Oracle_A 40
+B
+R Journal IC25_JonHawker 50
+R Journal IC26_AmaNin 50
+V Ebonheart, Imperial Chapels | lalatia varian
+J IC27_Oracle 50
+expect item adusamsi's_ring == 1
+
+# 7. Joining, and the rings for those who serve well
+case: cult-other-joining
+cell: Ebonheart, Imperial Chapels
+DRESS
+I gold_001 50
+T iulus truptor
+A join the Imperial Cult
+J IC_guide 1
+V Ebonheart, Imperial Chapels | lalatia varian
+A join the Imperial Cult
+choose 1
+J IC0_ImperialCult 1
+expect rank Imperial Cult == 0
+expect gold == 0
+
+case: cult-other-septim-ring
+cell: Ebonheart, Imperial Chapels
+GUILD Imperial Cult|5
+DRESS
+R Journal IC0_Maran_token 5
+R Journal IC0_Stendarr_token 5
+T kaye
+J IC0_Septim_token 5
+expect item septim ring == 1
+
+case: cult-other-akatosh-ring
+cell: Ebonheart, Imperial Chapels
+GUILD Imperial Cult|6
+DRESS
+R Journal IC0_Maran_token 5
+R Journal IC0_Stendarr_token 5
+R Journal IC0_Septim_token 5
+T kaye
+J IC0_Akatosh_token 5
+expect item akatosh ring == 1
+

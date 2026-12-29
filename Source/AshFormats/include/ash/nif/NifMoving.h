@@ -29,6 +29,13 @@ struct ASH_API Moving {
     bool playsUnder(int node) const;   // it, or something it hangs from, follows the clips
 };
 
+// The clips the file names, from anywhere in it, and its sounds.
+ASH_API void namedClips(const NifFile& nif, std::vector<AnimClip>& clips, std::vector<AnimEvent>& sounds);
+// The keys that move a node, if it has any that run: those that turn for ever, and with bClips those a clip plays.
+ASH_API void readTrack(const NifFile& nif, const NiAVObject& av, bool clips, Moving::Node& node);
+// Keys of one number at a time; fallback without keys.
+ASH_API float sampleKeys(const KeyGroup<float>& keys, float t, float fallback);
+
 // The parts must come from extractMeshes with the same file and options.
 ASH_API Moving movingParts(const NifFile& nif, const std::vector<MeshPart>& parts, const ExtractOptions& opts);
 

@@ -3,6 +3,7 @@
 #include "AshAssets.h"
 #include "AshCells.h"
 #include "AshReference.h"
+#include "AshSky.h"
 #include "AshSound.h"
 #include "AshUnits.h"
 #include "ash/esm/WorldDatabase.h"
@@ -11,6 +12,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
@@ -81,6 +83,14 @@ void UAshMovingComponent::BeginPlay()
 {
 	Super::BeginPlay();
 	if (!Model) return;
+	if (Model->Bend && Model->Bend->cycles)
+	{
+		// Each from another moment, or a street of banners would swing as one.
+		Bend(Model->Bend->start, Model->Bend->length, true, FMath::FRand() * Model->Bend->length);
+		SetComponentTickEnabled(false);
+		return;
+	}
+	bHeard = Model->Bend && !Model->Moves.sounds.empty();
 	FString Left = TEXT("idle");
 	const UAshReferenceComponent* Ref = GetOwner()->FindComponentByClass<UAshReferenceComponent>();
 	const UAshReferenceState* State = UAshReferenceState::Get(this);
@@ -94,7 +104,7 @@ void UAshMovingComponent::BeginPlay()
 	{
 		Start(Left, -1, false);
 		// As it was left: at the end of what it did, without doing it again.
-		if (!bLoops) { At = To; bRunning = false; }
+		if (!bLoops && !Model->bCloth) { At = To; bRunning = false; }
 	}
 	Pose();
 	if (Ref && Ref->IsDisabled()) SetComponentTickEnabled(false);
@@ -105,9 +115,11 @@ void UAshMovingComponent::Play(UAshReferenceState& State, const UAshReferenceCom
 {
 	UAshMovingComponent* C = Ref.GetOwner() ? Ref.GetOwner()->FindComponentByClass<UAshMovingComponent>() : nullptr;
 	if (Ref.GetOwner() && (!C || !C->Model || !C->Model->bPlays || !C->Model->Moves.findClip(TCHAR_TO_UTF8(*Group)))) return;
+	if (C) C->bTold = true;
 	const FString Prefix = MovingPrefix(Ref);
 	const FString Mark = Prefix + Group.ToLower();
-	if (Loops < 0 && !State.Flags.Contains(Mark))
+	// How a banner hangs is not worth remembering: its script says it anew many times a second.
+	if (Loops < 0 && !(C && C->Bends()) && !State.Flags.Contains(Mark))
 	{
 		// Remembered with the switches of scripts, which are saved: a door a lever opened stays open.
 		for (auto It = State.Flags.CreateIterator(); It; ++It) if (It->StartsWith(Prefix)) It.RemoveCurrent();
@@ -132,8 +144,17 @@ void UAshMovingComponent::Start(const FString& Name, int32 Loops, bool bFromLoop
 	if (Clip->loopStart >= 0.f && Clip->loopStop - Clip->loopStart > 0.02f) bLoops = true;
 	else if ((Name == TEXT("idle") || Loops > 0) && To - From > 0.02f) bLoops = true;
 	At = bFromLoop && Clip->loopStart >= 0.f ? Clip->loopStart : From;
-	bRunning = To - From > 0.02f;
+	bRunning = To - From > (Model->Bend ? 0.1f : 0.02f);
 	if (!bRunning) At = To;
+	if (Model->Bend)
+	{
+		SetComponentTickIntervalAndCooldown(0.f);  // it may be asleep until the end of what went before
+		float A = bRunning ? At : From, B = To;
+		if (bLoops && Clip->loopStart >= 0.f && Clip->loopStop - Clip->loopStart > 0.02f) B = Clip->loopStop;
+		Bend(A, B - A, bLoops);
+		// What only stands still is looked at again after a while: the weather may have changed.
+		if (!bRunning && Model->bCloth && !bTold) { From = At = 0.f; To = FMath::FRandRange(1.f, 4.f); bRunning = true; bLoops = false; }
+	}
 	const UAshReferenceComponent* Ref = GetOwner()->FindComponentByClass<UAshReferenceComponent>();
 	if (HasBegunPlay() && !(Ref && Ref->IsDisabled())) SetComponentTickEnabled(true);
 }
@@ -141,6 +162,7 @@ void UAshMovingComponent::Start(const FString& Name, int32 Loops, bool bFromLoop
 void UAshMovingComponent::Finish()
 {
 	if (!Next.IsEmpty()) { const FString Then = Next; Start(Then, NextLoops, false); return; }
+	if (Model->bCloth && !bTold) { Start(ByWeather(), 1, false); return; }
 	const bool bOver = bLoops && LoopsLeft > 0 && --LoopsLeft == 0;
 	if (!bLoops) { At = To; bRunning = false; return; }
 	if (bOver)
@@ -154,6 +176,33 @@ void UAshMovingComponent::Finish()
 	float A = From, B = To;
 	if (Clip) ash::nif::clipLoopRange(*Clip, A, B);
 	At = A;
+	if (Model->Bend) Bend(A, B - A, true);
+}
+
+// As the script OutsideBanner has it (a gale in thunder, ash and blight; else a breeze or nothing), and a blizzard blows too. In a room
+// nothing stirs.
+FString UAshMovingComponent::ByWeather() const
+{
+	if (!FAshCellBuilder::IsUnderSky(GetWorld())) return TEXT("idle");
+	int32 Weather = 0;
+	for (TActorIterator<AAshSky> It(GetWorld()); It; ++It) { Weather = It->GetWeather(); break; }
+	if (Weather >= 5 && Weather != int32(EAshWeather::Snow)) return TEXT("idle3");
+	return FMath::FRand() < 0.37f ? TEXT("idle") : TEXT("idle2");
+}
+
+// Four numbers for the material: when it began, from where in the table and how far, as shares of it, and whether it goes round. The
+// time is the world's, which the graphics card counts too.
+void UAshMovingComponent::Bend(float Start, float Length, bool bRound, float Ahead)
+{
+	UStaticMeshComponent* M = Cast<UStaticMeshComponent>(GetOwner()->GetRootComponent());
+	const ash::nif::Bending& B = *Model->Bend;
+	if (Length < 0.1f) Length = 0.f;  // "Idle" of a banner is one thirtieth of a second: it hangs, it does not tremble
+	RoundAt = Start;
+	RoundFor = Length;
+	bAround = bRound;
+	RoundFrom = GetWorld()->GetTimeSeconds() - Ahead;
+	if (!M) return;
+	M->SetCustomPrimitiveDataVector4(0, FVector4(RoundFrom, (Start - B.start) / B.length, FMath::Max(0.f, Length) / B.length, bRound ? 1.0 : 0.0));
 }
 
 void UAshMovingComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -181,6 +230,18 @@ void UAshMovingComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		if (Clip && Clip->loopStart >= 0.f && Clip->loopStop - Clip->loopStart > 0.02f) End = Clip->loopStop;
 		if (At >= End) Finish();
 	}
+	if (Model->Bend)
+	{
+		// The graphics card does the rest: wake when this is over.
+		float End = To;
+		const ash::nif::AnimClip* Clip = bLoops ? Model->Moves.findClip(TCHAR_TO_UTF8(*Now)) : nullptr;
+		if (Clip && Clip->loopStart >= 0.f && Clip->loopStop - Clip->loopStart > 0.02f) End = Clip->loopStop;
+		if (!bRunning) SetComponentTickEnabled(false);
+		else SetComponentTickInterval(bHeard && !bFar ? 0.1f : FMath::Max(0.001f, End - At));
+		Spent += FPlatformTime::Seconds() - T0;
+		++Steps;
+		return;
+	}
 	// What a script moves is walked on and into, seen or not; what only turns for ever need not turn unseen.
 	if (!bFar || bClip) Pose();
 	SetComponentTickInterval(bFar && !bRunning ? kMovingRarely : 0.f);
@@ -191,6 +252,7 @@ void UAshMovingComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 
 void UAshMovingComponent::Pose()
 {
+	if (Model->Bend) return;
 	const std::vector<ash::nif::Transform> Gone = ash::nif::movedBy(Model->Moves, At, Clock);
 	for (const FHung& H : Hung)
 	{
@@ -211,6 +273,12 @@ bool UAshMovingComponent::Touches(const AActor& Who) const
 float UAshMovingComponent::Furthest() const
 {
 	double Out = 0.0;
+	if (Model && Model->Bend)
+	{
+		const ash::nif::Bending& B = *Model->Bend;
+		const float Gone = FMath::Max(0.f, float(GetWorld()->GetTimeSeconds() - RoundFrom));
+		return B.furthest(RoundAt + (RoundFor <= 0.f ? 0.f : bAround ? FMath::Fmod(Gone, RoundFor) : FMath::Min(Gone, RoundFor))) * AshConvert::DefaultUnitScale;  // as the material reckons
+	}
 	for (const FHung& H : Hung)
 		if (const UStaticMeshComponent* M = H.Seen.IsValid() ? H.Seen.Get() : H.Solid.Get())
 		{

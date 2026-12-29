@@ -51,6 +51,7 @@ The log is `Ashlands/Saved/Logs/Ashlands.log`; a packaged game has its own `Ashl
 | `Ash.Time` | `<hour> [speed]`, `pause`, `resume` | Sets the hour (0 to 24), without a new day. Speed is how much faster than ours time goes: 30 is normal, 0 stops it. Alone: says the time and day. **Saved.** | `Ash.Time 8` |
 | `Ash.Later` | `<hours>` | Lets so many hours pass at once: shops refill, the day goes on. **Saved.** | `Ash.Later 24` |
 | `Ash.Weather` | `[name] [now]` | Changes the weather outdoors: clear, cloudy, foggy, overcast, rain, thunder, ash, blight, snow, blizzard (or 0 to 9). It comes slowly, or at once with `now`; later it changes again by itself. Alone: says what it is. **Saved.** | `Ash.Weather rain now` |
+| `Ash.Splash` | `[power]` | Water thrown up two metres ahead of you, from 200 (a step) to 750 (a leap off a bridge). | `Ash.Splash 700` |
 | `Ash.Strike` | `[seconds]` | A stroke of lightning now, in a thunderstorm; with a number it stands that long, for a picture. | `Ash.Strike 3` |
 
 ### Going somewhere
@@ -304,6 +305,9 @@ The answers are in the log. Nothing here is saved.
 | `Ash.Speed` | `<seconds> [name]` | Frames a second over that time, the longest frame, and what took the time. | `Ash.Speed 10 balmora` |
 | `Ash.Slow` | `<frames>` | Below so many frames a second (45) for three seconds, the log says what the game was doing. | `Ash.Slow 60` |
 | `Ash.Tally` | `[name]` | Counts what is in the world, and the memory in use. | `Ash.Tally` |
+| `Ash.Kept` | `[name]` | Counts the models, pictures, sounds, people and movements in memory, and how large they are. | `Ash.Kept` |
+| `Ash.LetGoNow` | | Lets go of what has not been shown for `ash.LetGo` minutes at once, instead of within the next one. | `Ash.LetGoNow` |
+| `ash.LetGo` | `<minutes>` | How long what nothing shows stays in memory (10); 0: for ever. | `ash.LetGo 5` |
 | `Ash.Cells` | | Lists the squares of land that are loaded. | `Ash.Cells` |
 | `Ash.CellStats` | | What has been built since the start, and how long it took. | `Ash.CellStats` |
 | `Ash.Moving` | | How many things move by themselves here, and what that costs. | `Ash.Moving` |

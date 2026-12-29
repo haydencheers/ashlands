@@ -4,6 +4,7 @@
 #include "AshAssets.h"
 #include "AshCells.h"
 #include "AshDoors.h"
+#include "AshLoadingSign.h"
 #include "AshMessages.h"
 #include "AshScripts.h"
 #include "ash/esm/WorldDatabase.h"
@@ -15,6 +16,7 @@
 #include "Engine/Level.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
+#include "GameFramework/PawnMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
 #include "HAL/IConsoleManager.h"
@@ -26,6 +28,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogAshWorld, Log, All);
 
 namespace
 {
+constexpr double kCatchUp = 0.025;    // seconds of a frame for land that is needed now
 constexpr float kCellUnits = 8192.f;  // ash::esm::kCellSize (spec/units.md)
 // Says which part of a tick took long ("log LogAshWorld Verbose").
 struct FAshLong
@@ -104,7 +107,7 @@ void AAshWorldStreamer::LoadAround(const FVector& Location, bool bBlock)
 		for (int32 DX = -LoadRadius; DX <= LoadRadius; ++DX)
 		{
 			const FIntPoint Cell(C.X + DX, C.Y + DY);
-			if (IsCellVisible(Cell) || !CellExists(Cell)) continue;
+			if (IsCellVisible(Cell)) continue;  // where the data has nothing there is still a sea floor (UAshAssetSubsystem::TerrainCell)
 			// The player's own cell and its neighbours are built at once when asked, so there is ground under the feet.
 			if (bBlock && FMath::Max(FMath::Abs(DX), FMath::Abs(DY)) <= 1) { BuildCell(Cell); ++Now; }
 			else PendingBuild.Add(Cell);
@@ -139,9 +142,21 @@ void AAshWorldStreamer::Tick(float DeltaTime)
 	if (C != LastCell)
 	{
 		// Walking into a cell that is not visible yet (a teleport, or outrunning the stream): wait for it.
-		const bool bBlock = CellExists(C) && !IsCellVisible(C);
+		const bool bMissing = CellExists(C) && !IsCellVisible(C);
 		FAshLong Long(TEXT("Leaving and asking for cells"));
-		LoadAround(P, bBlock);
+		LoadAround(P, false);
+		if (bMissing)
+		{
+			++Outruns;
+			bCatchingUp = true;
+			Hold(GetWorld()->GetFirstPlayerController()->GetPawn());
+		}
+	}
+	if (bCatchingUp)
+	{
+		if (!CatchUp(C)) return;
+		bCatchingUp = false;
+		Hold(nullptr);
 	}
 	{ FAshLong Long(TEXT("Building")); BuildSome(); }
 	UpdateDistantClip(C);
@@ -154,6 +169,48 @@ void AAshWorldStreamer::Tick(float DeltaTime)
 		const double Step = 1024.0 * UnitScale;
 		Water->SetActorLocation(FVector(FMath::RoundToDouble(P.X / Step) * Step, FMath::RoundToDouble(P.Y / Step) * Step, Water->GetActorLocation().Z));
 	}
+}
+
+void AAshWorldStreamer::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (bCatchingUp) Hold(nullptr);
+	Super::EndPlay(Reason);
+}
+
+// Holds the player where they are, or lets them go on (null).
+void AAshWorldStreamer::Hold(APawn* Pawn)
+{
+	if (APawn* Was = HeldPawn.Get())
+	{
+		Was->SetActorTickEnabled(true);
+		if (UPawnMovementComponent* M = Was->GetMovementComponent()) M->SetComponentTickEnabled(true);
+	}
+	HeldPawn = Pawn;
+	if (!Pawn) { AshLoadingSign::Hide(); return; }
+	Pawn->SetActorTickEnabled(false);
+	if (UPawnMovementComponent* M = Pawn->GetMovementComponent()) M->SetComponentTickEnabled(false);
+	const ash::esm::WorldDatabase* Db = FAshCellBuilder::Records();
+	const ash::esm::MergedCell* Here = Db ? Db->findExterior(LastCell.X, LastCell.Y) : nullptr;
+	const ash::esm::Region* Region = Here && Here->header.name.empty() ? Db->findRegion(Here->header.region) : nullptr;
+	AshLoadingSign::Show(FString(UTF8_TO_TCHAR(Region ? Region->name.c_str() : Here ? Here->header.name.c_str() : "")));
+	UE_LOG(LogAshWorld, Display, TEXT("Faster than the land: waiting for it at %d,%d"), LastCell.X, LastCell.Y);
+}
+
+// The cell underfoot and those around it, a good share of each frame, so that the sign can turn and the game answers.
+bool AAshWorldStreamer::CatchUp(FIntPoint Around)
+{
+	const double Until = FPlatformTime::Seconds() + kCatchUp;
+	const auto Near = [Around](FIntPoint Cell) { return FMath::Max(FMath::Abs(Cell.X - Around.X), FMath::Abs(Cell.Y - Around.Y)) <= 1; };
+	while (PendingBuild.Num() && Near(PendingBuild[0]))
+	{
+		if (FPlatformTime::Seconds() >= Until) return false;
+		const int32 Before = PendingBuild.Num();
+		BuildSome(Until);
+		// The land's shape is still being worked out on other threads: they need the time more than the picture does.
+		if (PendingBuild.Num() == Before) FPlatformProcess::Sleep(0.001f);
+	}
+	UE_LOG(LogAshWorld, Display, TEXT("There is ground at %d,%d"), Around.X, Around.Y);
+	return true;
 }
 
 // The distant land is cut away over the largest square around the player's cell whose cells are all visible (or not
@@ -317,10 +374,11 @@ TArray<FIntPoint> AAshWorldStreamer::LoadedCells() const
 }
 
 // Nearest first, for as long as a frame can spare; what is gone from the far side goes when there is nothing to build.
-void AAshWorldStreamer::BuildSome()
+void AAshWorldStreamer::BuildSome(double Until)
 {
 	const float Spare = CVarBuildTime.GetValueOnGameThread();
-	const double Until = Spare > 0.f ? FPlatformTime::Seconds() + Spare / 1000.0 : DBL_MAX;
+	if (Spare <= 0.f) Until = DBL_MAX;
+	else if (Until <= 0.0) Until = FPlatformTime::Seconds() + Spare / 1000.0;
 	if (PendingBuild.IsEmpty())
 	{
 		while (!Leaving.IsEmpty() && FPlatformTime::Seconds() < Until)

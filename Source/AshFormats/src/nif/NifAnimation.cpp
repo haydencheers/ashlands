@@ -343,16 +343,38 @@ bool Moving::playsUnder(int node) const {
     return false;
 }
 
-Moving movingParts(const NifFile& nif, const std::vector<MeshPart>& parts, const ExtractOptions& opts) {
-    Moving out;
-    out.nodeOf.assign(parts.size(), -1);
+void namedClips(const NifFile& nif, std::vector<AnimClip>& clips, std::vector<AnimEvent>& sounds) {
     Animation named;
     for (const auto& b : nif.blocks())
         if (b && b->type == BlockType::NiTextKeyExtraData) addEvents(*static_cast<const NiTextKeyExtraData*>(b.get()), named.events);
     buildClips(named);
-    out.clips = named.clips;
+    clips = named.clips;
     for (const AnimEvent& e : named.events)
-        if (lower(e.group) == "sound" && !e.event.empty()) out.sounds.push_back(e);
+        if (lower(e.group) == "sound" && !e.event.empty()) sounds.push_back(e);
+}
+
+void readTrack(const NifFile& nif, const NiAVObject& av, bool clips, Moving::Node& n) {
+    for (int32_t c = av.controller; c != kNullRef;) {
+        const auto* t = nif.get<NiTimeController>(c);
+        if (!t) break;
+        const int mode = (t->flags >> 1) & 3;  // 0 begins again, 1 goes back, 2 stops at the end
+        const bool cycles = mode != 2;
+        if (t->type == BlockType::NiKeyframeController && (t->flags & 8) && t->stopTime - t->startTime > 0.05f && (cycles || clips)) {
+            n.track = trackFrom(nif, *static_cast<const NiSingleDataController*>(t), av.name);
+            n.cycles = cycles && !n.track.empty();
+            n.frequency = t->frequency;
+            n.phase = t->phase;
+        }
+        c = t->next;
+    }
+}
+
+float sampleKeys(const KeyGroup<float>& keys, float t, float fallback) { return sampleGroup(keys, t).value_or(fallback); }
+
+Moving movingParts(const NifFile& nif, const std::vector<MeshPart>& parts, const ExtractOptions& opts) {
+    Moving out;
+    out.nodeOf.assign(parts.size(), -1);
+    namedClips(nif, out.clips, out.sounds);
 
     std::vector<int32_t> parentOf(nif.blocks().size(), kNullRef);
     for (size_t b = 0; b < nif.blocks().size(); ++b) {
@@ -374,19 +396,7 @@ Moving movingParts(const NifFile& nif, const std::vector<MeshPart>& parts, const
             const auto* av = static_cast<const NiAVObject*>(nif.block(line[i]));
             Moving::Node n;
             if (!(opts.ignoreRootNodeTransform && i + 1 == line.size() && i > 0)) n.rest = Transform::fromAV(*av, opts.convention);
-            for (int32_t c = av->controller; c != kNullRef;) {
-                const auto* t = nif.get<NiTimeController>(c);
-                if (!t) break;
-                const int mode = (t->flags >> 1) & 3;  // 0 begins again, 1 goes back, 2 stops at the end
-                const bool cycles = mode != 2;
-                if (t->type == BlockType::NiKeyframeController && (t->flags & 8) && t->stopTime - t->startTime > 0.05f && (cycles || !out.clips.empty())) {
-                    n.track = trackFrom(nif, *static_cast<const NiSingleDataController*>(t), av->name);
-                    n.cycles = cycles && !n.track.empty();
-                    n.frequency = t->frequency;
-                    n.phase = t->phase;
-                }
-                c = t->next;
-            }
+            readTrack(nif, *av, !out.clips.empty(), n);
             moves = moves || !n.track.empty();
             chain.push_back(std::move(n));
         }

@@ -58,13 +58,14 @@ public:
 
 	// The name of the place walked into last, as shown on the screen; empty when none was.
 	const FString& PlaceShown() const { return ShownPlace; }
+	int32 Outruns = 0;  // how often the player was faster than the land (tests)
 	int32 FarThings(FIntPoint Cell) const;  // shown from afar for this square, were it far (tests)
 
 	FIntPoint CellAt(const FVector& Location) const;
 	TArray<FIntPoint> ReadyCells() const  // built to the last thing
 	{
 		TArray<FIntPoint> Out;
-		for (const auto& [Cell, Actors] : Built) if (IsCellVisible(Cell)) Out.Add(Cell);
+		for (const auto& [Cell, Actors] : Built) if (IsCellVisible(Cell) && CellExists(Cell)) Out.Add(Cell);  // not the empty sea
 		return Out;
 	}
 	// Requests the cells around Location. bBlock: wait until they are loaded and visible (arrival, teleports).
@@ -86,6 +87,12 @@ public:
 	}
 
 private:
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	// The player stands on land that is not there yet: held in place, with a sign on the screen, until it is.
+	bool bCatchingUp = false;
+	TWeakObjectPtr<APawn> HeldPawn;
+	void Hold(APawn* Pawn);
+	bool CatchUp(FIntPoint Around);  // true when there is ground
 	void ShowPlace(FIntPoint Cell);
 	FString InPlace, ShownPlace;     // where the player is, and what was last put on the screen
 	TMap<FString, double> PlaceTold;  // when, by name: walking to and fro over a border does not repeat it
@@ -99,7 +106,7 @@ private:
 	TArray<TWeakObjectPtr<AActor>> Leaving;                  // of unloaded cells, hidden, to be destroyed
 	void BuildCell(FIntPoint Cell);
 	void FinishCell(FIntPoint Cell);
-	void BuildSome();
+	void BuildSome(double Until = 0.0);  // 0: for as long as a frame can spare
 	void UnloadCell(FIntPoint Cell);
 	TArray<FIntPoint> LoadedCells() const;
 	FIntPoint LastCell = FIntPoint(MAX_int32, MAX_int32);

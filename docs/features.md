@@ -188,7 +188,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | TGA (incl. 16-bit, alpha ignored) | partial | | Types 2/3/10/11; 16-bit rule not specified |
 | BMP | missing | | |
 | Missing texture shows a placeholder, no crash | done | | Logged and left empty; 2 land textures missing in data |
-| Animated textures (flip-book, UV scroll: water, lava, fire, signs) | missing | 116 UV, 42 flip | Water uses the first frame |
+| Animated textures (flip-book, UV scroll: water, lava, fire, signs) | done | 116 UV, no flip-books | Pictures slide (`M_AshMove*`). The three archives hold no NiFlipController (looked for by name, 30 December); the 42 counted here before were wrong |
 | Mipmaps and filtering | done | | Engine-generated mips (→ runtime: DDS mips as stored) |
 
 ### 3.3 Lighting

@@ -20,6 +20,7 @@ add_library(ash_formats STATIC
     src/nif/NifSkeleton.cpp
     src/nif/Particles.cpp
     src/nif/Smooth.cpp
+    src/nif/NifBending.cpp
     src/nif/NifAnimation.cpp
     src/image/Image.cpp
     src/image/Bc7.cpp
@@ -62,6 +63,7 @@ add_library(ash_formats STATIC
     src/text/FontFile.cpp
     src/world/Bodies.cpp
     src/world/Moons.cpp
+    src/world/SeaFloor.cpp
 )
 target_include_directories(ash_formats PUBLIC include)
 if (MSVC)

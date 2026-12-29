@@ -6,8 +6,10 @@
 #include "AshSave.h"
 
 #include "AshAssets.h"
+#include "AshDoors.h"
 #include "AshSky.h"
 #include "AshSound.h"
+#include "AshStorm.h"
 #include "AshUnits.h"
 #include "AshWorld.h"
 
@@ -111,6 +113,7 @@ AAshSky* ExteriorSky(UWorld* World, const ash::esm::WorldDatabase& Db)
 	for (const char* Thunder : {"Thunder0", "Thunder1", "Thunder2", "Thunder3"})
 		if (USoundBase* S = ExteriorSound(World, Db, Thunder)) Clock->ThunderSounds.Add(S);
 	Clock->Apply(Clock->StartHour);
+	UAshStormComponent::MakeReady(World);
 	return Clock;
 }
 
@@ -139,8 +142,10 @@ void ExteriorDistantStatics(UWorld* World, const ash::esm::WorldDatabase& Db, UA
 			// Quest buildings are activators. Of those only buildings: the rest are clouds, glows and small things.
 			const bool bBuilding = Base->type == ash::esm::BaseType::Activator && Model.rfind("x\\", 0) == 0;
 			if ((Base->type != ash::esm::BaseType::Static && !bBuilding) || Model.rfind("marker_", 0) == 0) continue;
+			if (Assets.ModelRadius(Base->model) * Ref.scale < kExteriorDistantRadius) continue;
 			const FAshRuntimeMesh& M = Assets.StaticMesh(Base->model);
-			if (!M.Mesh || M.bEditorOnly || M.Mesh->GetBounds().SphereRadius * Ref.scale < kExteriorDistantRadius) continue;
+			if (!M.Mesh) continue;
+			Assets.KeepForFar(M.Mesh);
 			int32* Index = CompOf.Find(M.Mesh);
 			if (!Index)
 			{
@@ -195,7 +200,42 @@ void ExteriorDistantStatics(UWorld* World, const ash::esm::WorldDatabase& Db, UA
 	}
 	UE_LOG(LogAshExterior, Display, TEXT("Distant statics: %d instances of %d meshes"), Instances, Pending.Num());
 }
+
+// Every region with its weather and sounds, for the sky; which is which, by id.
+TMap<FString, int32> ExteriorRegions(UWorld* World, const ash::esm::WorldDatabase& Db, AAshSky& Clock)
+{
+	TMap<FString, int32> Index;
+	for (const auto& [Id, Rg] : Db.regions())
+	{
+		FAshRegionWeather R;
+		R.Name = ExteriorFromUtf8(Rg.name.empty() ? Rg.id : Rg.name);
+		R.Chances.Init(0, int32(EAshWeather::Count));
+		for (size_t I = 0; I < Rg.weatherChances.size() && I < size_t(EAshWeather::Count); ++I) R.Chances[int32(I)] = Rg.weatherChances[I];
+		for (const ash::esm::RegionSound& RS : Rg.sounds)
+			if (USoundBase* S = ExteriorSound(World, Db, RS.sound)) { R.Sounds.Add(S); R.SoundChances.Add(RS.chance); }
+		Index.Add(ExteriorFromUtf8(ash::esm::toLowerAscii(Rg.id)), Clock.Regions.Num());
+		Clock.Regions.Add(MoveTemp(R));
+	}
+	return Index;
+}
 }  // namespace
+
+// A room under the open sky (Mournhold): the sky and weather of its region over a place that is built like any other room.
+void FAshCellBuilder::BuildRoomSky(UWorld* World, const ash::esm::MergedCell& Cell)
+{
+	const ash::esm::WorldDatabase* Db = Records();
+	if (!Db) return;
+	AAshSky* Clock = ExteriorSky(World, *Db);
+	const TMap<FString, int32> Regions = ExteriorRegions(World, *Db, *Clock);
+	if (const int32* I = Regions.Find(ExteriorFromUtf8(ash::esm::toLowerAscii(Cell.header.region)))) Clock->SetRegion(*I);
+	// Fog thins with height above the sea; there is none here, so it is put as far below the streets as a coast town lies above it.
+	TArray<float> Heights;
+	for (const ash::esm::PlacedRef& P : Cell.refs) Heights.Add(P.ref.pos[2] * AshConvert::DefaultUnitScale);
+	Heights.Sort();
+	Clock->Streets = Heights.Num() ? Heights[Heights.Num() / 4] : 0.f;
+	if (Clock->Fog) Clock->Fog->SetActorLocation(FVector(0.f, 0.f, Clock->Streets - 1000.f));
+	UE_LOG(LogAshExterior, Display, TEXT("Sky over '%s', streets at %.0f cm"), *ExteriorFromUtf8(Cell.header.name), Clock->Streets);
+}
 
 void FAshCellBuilder::BuildExteriorWorld(UWorld* World)
 {
@@ -240,22 +280,15 @@ void FAshCellBuilder::BuildExteriorWorld(UWorld* World)
 	const double T3 = FPlatformTime::Seconds();
 
 	// Every region, and the region of every exterior cell. Their ambient sounds too.
-	TMap<FString, int32> RegionIndex;
-	for (const auto& [Id, Rg] : Db->regions())
-	{
-		FAshRegionWeather R;
-		R.Name = ExteriorFromUtf8(Rg.name.empty() ? Rg.id : Rg.name);
-		R.Chances.Init(0, int32(EAshWeather::Count));
-		for (size_t I = 0; I < Rg.weatherChances.size() && I < size_t(EAshWeather::Count); ++I) R.Chances[int32(I)] = Rg.weatherChances[I];
-		for (const ash::esm::RegionSound& RS : Rg.sounds)
-			if (USoundBase* S = ExteriorSound(World, *Db, RS.sound)) { R.Sounds.Add(S); R.SoundChances.Add(RS.chance); }
-		RegionIndex.Add(ExteriorFromUtf8(ash::esm::toLowerAscii(Rg.id)), Clock->Regions.Num());
-		Clock->Regions.Add(MoveTemp(R));
-	}
+	const TMap<FString, int32> RegionIndex = ExteriorRegions(World, *Db, *Clock);
 	for (const auto& [K, C] : Db->exteriors())
 		if (const int32* I = RegionIndex.Find(ExteriorFromUtf8(ash::esm::toLowerAscii(C.header.region))))
 			Streamer->CellRegions.Add(FIntPoint(K.first, K.second), uint8(*I));
-	if (const uint8* R = Streamer->CellRegions.Find(Streamer->CellAt(Start.GetLocation()))) Clock->SetRegion(*R);
+	// The region one arrives in, so that the weather a script has set for it is there from the start.
+	FVector At = Start.GetLocation();
+	if (const UAshTravelSubsystem* T = World->GetGameInstance()->GetSubsystem<UAshTravelSubsystem>())
+		if (FVector Coming; T->GetPendingArrival(Coming)) At = Coming;
+	if (const uint8* R = Streamer->CellRegions.Find(Streamer->CellAt(At))) Clock->SetRegion(*R);
 
 	UE_LOG(LogAshExterior, Display, TEXT("Built exterior world: %d distant land chunks %.2f s, distant statics %.2f s, %d regions, %.2f s in all"),
 		Streamer->DistantLand.Num(), T2 - T1, T3 - T2, Clock->Regions.Num(), FPlatformTime::Seconds() - T0);

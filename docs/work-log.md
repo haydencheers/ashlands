@@ -706,3 +706,19 @@ The first entries were written the same morning, some hours after the work, from
 
 ### Everything that is left, in one list
 - **What:** docs/remaining.md, 53 rows, from all plans and lists; four findings of the audit had no card. **Decided by:** the owner asked for it. Older plans still call things missing that are done; the code decided.
+
+### Mournhold's sky, things that move, the sea floor, and memory (E-4, E-5, E-6, E-8)
+- **Mournhold:** its five districts have the sky, daylight, moons, fog, weather and sounds of their region, and the machine in Bamz-Amschend changes their weather (B-020). The data has no other room so marked. Rest, map, doors, saves and scripts go
+  on treating them as rooms (spec/world.md 5), which `TribunalMain` needs. On the way: weather a script had set for the region one comes out into was lost when that was the Bitter Coast.
+- **What moves (B-023):** pictures slide over lava, waterfalls, the Ghostfence and force fields. Banners, silt striders, the powered tubes and Sotha Sil bend: where every point is at each moment is worked out once and put in a table, and the graphics card goes
+  through it, so the processor has next to nothing to do. Banners obey their script, which goes by the weather; those without one do the same. Six new masters (`M_AshMove*`). There are no flip-books in the data; `features.md` said there were.
+- **Water (B-091):** drops fly where somebody falls in or goes fast, and where an arrow lands (`M_AshSplash`). Where the data has no land there is a floor of sand, 27 m deep.
+- **Memory (B-106):** what nothing has shown for ten minutes is let go of (`AshKept.cpp`). **The sign (B-105):** who outruns the land is held in place, with the place's name and "Loading" in the corner, while it is built over some frames.
+- **Standstills outdoors (D19):** going 2.5 km over the land in 80 steps of 31 m without graphics, every step's longest frame but one was under 20 ms, and that one under 30; collecting garbage takes 6 ms at once and the rest a little at a time. One real standstill was found: the first weather of each stay outdoors took 330 ms; it is made ready
+  under the loading screen now and takes 2 to 5 ms (41 once).
+- **Measured:** seven towns and twenty rooms, one after another without graphics, left 2,136 models, 283 people and 153 MB of movements in memory, and the game had grown from 3,067 to 3,408 MB. The same round, letting go after a moment
+  instead of ten minutes, ended with 1,012 models, 34 people, 68 MB of movements and 3,181 MB. The movements are the largest part. Decoded voices would be over many hours; that was not measured. In Vivec 78 banners cost 0.000 ms a frame on the processor.
+- **Decided by:** the plan. Mine: the numbers in spec/rules.md 12 and 13; that vampires burn in Mournhold's daylight; that the striders' larger movement is left out until somebody has looked at it.
+- **Sources:** the data (`nifsurvey moves`, new), its scripts, Unreal's shader files. Which way a sliding picture goes was settled by the waterfalls: they come down.
+- **Checked:** 257 format tests; 205 cases (magic, fights, crime, items, packs, the expansions and more) with letting go after a second, none failed; 163 on the world, water, weather, doors and saves, where only the new memory case failed, which measured by the wrong clock and passes now, three of three; the quick set. The seven new materials were compiled for Windows without a graphics card (`-run=AshMaterials -Check=A+B`, new). **Not checked:** how any of it looks or sounds; what it costs to draw; memory with an art pack.
+- **Left:** things that fade or appear by a clip (the ice wall on Solstheim, a glacier's wind); clips in a file of their own (Azura's image); a banner whose model comes from an art pack hangs still.

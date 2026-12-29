@@ -1,5 +1,6 @@
 #include "ash/nif/NifScene.h"
 
+#include <array>
 #include <cctype>
 #include <cmath>
 #include <functional>
@@ -134,6 +135,36 @@ void readFace(const NifFile& nif, const NiGeometry& shape, MeshPart& part) {
             for (size_t k = 0; k < 3; ++k) into.moves[v][k] = (into.moves[v][k] - (data->relativeTargets || base.size() != into.moves.size() ? 0.f : base[v][k])) * full;
     }
 }
+
+// A picture that slides. Its keys run evenly from one whole number of repeats to another, or a little to one side and the other; what
+// a clip starts (mode 2, stops at its end) is not ours.
+void readFlow(const NifFile& nif, const NiGeometry& shape, MeshMaterial& m) {
+    int32_t at = shape.controller;
+    for (int guard = 0; at != kNullRef && guard < 16; ++guard) {
+        const auto* c = nif.get<NiTimeController>(at);
+        if (!c) return;
+        at = c->next;
+        if (c->type != BlockType::NiUVController || !(c->flags & 8) || ((c->flags >> 1) & 3) == 2) continue;
+        const auto* data = nif.get<NiUVData>(static_cast<const NiSingleDataController*>(c)->data);
+        const float length = c->stopTime - c->startTime;
+        if (!data || length <= 0.01f) return;
+        for (size_t k = 0; k < 2; ++k) {
+            const auto& keys = data->groups[k].keys;
+            if (keys.size() < 2) continue;
+            m.flow[k] = (keys.back().value - keys.front().value) / length * c->frequency;
+            float most = 0;
+            for (const auto& key : keys) {
+                const float off = key.value - keys.front().value - (keys.back().value - keys.front().value) * (key.time - keys.front().time) / length;
+                if (std::abs(off) > std::abs(most) + 1e-4f) most = off;  // the first of them says which way it goes first
+            }
+            if (k == 0 && std::abs(most) > 1e-3f) {
+                m.flow[2] = most;
+                m.flow[3] = length / c->frequency;
+            }
+        }
+        return;
+    }
+}
 }  // namespace
 
 std::vector<MeshPart> extractMeshes(const NifFile& nif, const ExtractOptions& opts) {
@@ -188,7 +219,10 @@ std::vector<MeshPart> extractMeshes(const NifFile& nif, const ExtractOptions& op
             part.colors = data->colors;
             part.uvSets = data->uvSets;
             part.triangles = data->triangles;
-            if (shape->controller != kNullRef) readFace(nif, *shape, part);
+            if (shape->controller != kNullRef) {
+                readFace(nif, *shape, part);
+                readFlow(nif, *shape, part.material);
+            }
 
             // Material from inherited + own properties.
             MeshMaterial& m = part.material;

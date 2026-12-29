@@ -1,5 +1,6 @@
 #include "AshStorm.h"
 
+#include "AshAssets.h"
 #include "AshCells.h"
 #include "AshPlayer.h"
 #include "AshSky.h"
@@ -27,10 +28,13 @@ constexpr float kNothing = -1.0e9f;
 // Red Mountain's mouth (cm): ash and blight blow away from it.
 const FVector2D kRedMountain(26400.0, -91900.0);
 
+}  // namespace
+
 // A cloud of squares, laid out in rows: each corner carries which corner it is and four random numbers, and the material
 // puts it where it belongs.
-UStaticMesh* AshSquares(UObject* Outer, int32 Count, UMaterialInterface* Look)
+UStaticMesh* UAshAssetSubsystem::Squares(int32 Count, UMaterialInterface* Look)
 {
+	if (const TObjectPtr<UStaticMesh>* Made = SquaresMade.Find(Count)) return *Made;
 	FMeshDescription Desc;
 	FStaticMeshAttributes Attr(Desc);
 	Attr.Register();
@@ -62,7 +66,8 @@ UStaticMesh* AshSquares(UObject* Outer, int32 Count, UMaterialInterface* Look)
 		Desc.CreateTriangle(Group, TArray<FVertexInstanceID>{V[0], V[1], V[2]});
 		Desc.CreateTriangle(Group, TArray<FVertexInstanceID>{V[0], V[2], V[3]});
 	}
-	UStaticMesh* Mesh = NewObject<UStaticMesh>(Outer);
+	UStaticMesh* Mesh = NewObject<UStaticMesh>(this);
+	SquaresMade.Add(Count, Mesh);
 	Mesh->bSupportRayTracing = false;
 	Mesh->GetStaticMaterials().Add(FStaticMaterial(Look, TEXT("Fall"), TEXT("Fall")));
 	UStaticMesh::FBuildMeshDescriptionsParams P;
@@ -73,11 +78,23 @@ UStaticMesh* AshSquares(UObject* Outer, int32 Count, UMaterialInterface* Look)
 	return Mesh;
 }
 
+namespace
+{
+
 UMaterialInterface* StormMaster(const TCHAR* Name)
 {
 	return LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Ashlands/Materials/%s.%s"), Name, Name));
 }
+
+constexpr int32 kSquares[LayerCount] = {9000, 5000, 3000, 9001, 11000, 1};  // no two alike: each cloud is a mesh of its own
 }  // namespace
+
+void UAshStormComponent::MakeReady(const UWorld* World)
+{
+	UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(World);
+	UMaterialInterface* Look = StormMaster(TEXT("M_AshSkyfall"));
+	if (Assets && Look) for (const int32 Count : kSquares) Assets->Squares(Count, Look);
+}
 
 bool UAshStormComponent::Build()
 {
@@ -126,14 +143,15 @@ bool UAshStormComponent::Build()
 		C->SetUsingAbsoluteScale(true);
 		C->SetupAttachment(Owner->GetRootComponent());
 	};
-	static const int32 Counts[LayerCount] = {9000, 5000, 3000, 9000, 11000, 1};
+	UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(this);
+	if (!Assets) return false;
 	Slid.SetNumZeroed(LayerCount);
 	for (int32 I = 0; I < LayerCount; ++I)
 	{
 		UMaterialInstanceDynamic* Look = UMaterialInstanceDynamic::Create(FallLook, this);
 		Look->SetTextureParameterValue(TEXT("Map"), Map);
 		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(Owner);
-		C->SetStaticMesh(AshSquares(this, Counts[I], FallLook));
+		C->SetStaticMesh(Assets->Squares(kSquares[I], FallLook));
 		C->SetMaterial(0, Look);
 		Hang(C);
 		C->SetBoundsScale(I == Bolt ? 400000.f : 5000.f);
@@ -286,6 +304,7 @@ FVector2D UAshStormComponent::Wind(const UWorld* World, const FVector& At, float
 	const FAshAir Air = Sky->Air();
 	const float Dust = FMath::Max(Air.Ash, Air.Blight);
 	OutForce = FMath::Max(Dust, Air.Storm * Air.Snow);
+	if (Dust > 0.f && !FAshCellBuilder::IsExteriorUrl(World)) return FVector2D(0.707, 0.707);  // Mournhold lies to the south-east of it
 	if (Dust > 0.f) return (FVector2D(At) - kRedMountain).GetSafeNormal();
 	return FVector2D(0.92, 0.39);
 }
@@ -397,7 +416,7 @@ void UAshStormComponent::Show(const FAshAir& Air, float DeltaTime)
 	};
 	const FLinearColor DustColour = FMath::Lerp(FLinearColor(0.56f, 0.47f, 0.39f), FLinearColor(0.54f, 0.37f, 0.31f), Dust > 0.f ? Air.Blight / Dust : 0.f);
 	Cloud(0, FMath::Max(Dust * 0.10f, Whirl * 0.09f), Dust > Whirl ? DustColour : FLinearColor(0.93f, 0.95f, 1.f), Blown, 0.03f, 0.f, 0.f);
-	Cloud(1, Air.Mist * 0.11f, FLinearColor(0.9f, 0.93f, 0.95f), Crept, 0.1f, Me && Me->HasWater() ? Me->GetWaterLevel() : 0.f, 260.f);
+	Cloud(1, Air.Mist * 0.11f, FLinearColor(0.9f, 0.93f, 0.95f), Crept, 0.1f, Me && Me->HasWater() ? Me->GetWaterLevel() : Cast<AAshSky>(GetOwner()) ? CastChecked<AAshSky>(GetOwner())->Streets : 0.f, 260.f);
 
 	// What lies on the ground and the roofs.
 	const FVector At(FMath::GridSnap(Eye.X, 500.0), FMath::GridSnap(Eye.Y, 500.0), Eye.Z);

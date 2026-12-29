@@ -5,6 +5,7 @@
 
 #include "ash/bsa/BsaArchive.h"
 #include "ash/nif/NifAnimation.h"
+#include "ash/nif/NifBending.h"
 #include "ash/nif/NifFile.h"
 #include "ash/nif/NifMoving.h"
 #include "ash/nif/NifSkeleton.h"
@@ -277,4 +278,57 @@ TEST(moving_lever_and_gear) {
     CHECK(g.any() && g.clips.empty());
     CHECK(farthest(g, 0, 0.7) > 0.1f);
     CHECK(g.nodeOf.size() == gearParts.size());
+}
+
+// Banners and silt striders bend; what they do lies on a time line the graphics card reads (spec/nif.md §14). The clips are the file's:
+// a banner hangs still, stirs, and stands out in a gale (script OutsideBanner says so).
+TEST(nif_bending_banners_and_striders) {
+    const std::string dir = ashtest::dataDir();
+    if (dir.empty()) { ashtest::g_skipped = true; return; }
+    ash::bsa::ArchiveSet set;
+    std::string err;
+    CHECK(set.add(dir + "/Morrowind.bsa", err));
+    ash::nif::ExtractOptions placed;
+    placed.ignoreRootNodeTransform = true;
+    const auto parts = [&](const char* path, ash::nif::NifFile& n) {
+        std::vector<uint8_t> bytes;
+        ash::nif::NifError e;
+        CHECK(set.read(path, bytes, err) && n.parse(bytes.data(), bytes.size(), e));
+        return ash::nif::extractMeshes(n, placed);
+    };
+    const auto bend = [&](const char* path) {
+        ash::nif::NifFile n;
+        const auto p = parts(path, n);
+        return ash::nif::bendingParts(n, p, placed);
+    };
+    const auto most = [](const ash::nif::Bending& b, const char* clip) {
+        const auto* c = b.findClip(clip);
+        float far = -1;
+        for (float t = c ? c->start : 1; c && t <= c->stop; t += 0.05f) far = std::max(far, b.furthest(t));
+        return far;
+    };
+    const auto banner = bend("meshes\\f\\furn_banner_tavern_01.nif");
+    CHECK(banner.any() && !banner.cycles && banner.points == 20 && banner.frames == 61);
+    CHECK(banner.furthest(banner.start) < 0.01f);  // it hangs as the still model does
+    CHECK(most(banner, "idle") == 0 && most(banner, "Idle2") > 15 && most(banner, "Idle3") > 2.5f * most(banner, "Idle2"));
+    for (const auto& n : banner.normals) CHECK(std::abs(n[0] * n[0] + n[1] * n[1] + n[2] * n[2] - 1) < 0.01f);
+    const auto vivec = bend("meshes\\x\\ex_v_ban_arena_01.nif");
+    CHECK(vivec.cycles && std::abs(vivec.length - 4) < 0.01f && vivec.furthest(2.4f) > 15 && vivec.furthest(0) < 1);
+    const auto strider = bend("meshes\\r\\siltstrider.nif");
+    CHECK(strider.any() && !strider.cycles && strider.points == 5350 && most(strider, "Idle") > 50 && strider.furthest(strider.start) < 1);
+    CHECK(!bend("meshes\\i\\in_lava_1024.nif").any());
+
+    // Pictures that slide: lava, two repeats in 48 seconds; the ghostfence also sways; a waterfall runs down.
+    ash::nif::NifFile a, b, c, d;
+    const auto lava = parts("meshes\\i\\in_lava_1024.nif", a);
+    CHECK(std::abs(lava[1].material.flow[0] + 2 / 48.f) < 1e-4f && std::abs(lava[2].material.flow[1] - 1 / 48.f) < 1e-4f);
+    const auto fence = parts("meshes\\x\\ex_gg_fence_s_01.nif", b);
+    CHECK(std::abs(fence[0].material.flow[1] - 0.25f) < 1e-4f && std::abs(fence[0].material.flow[2] - 0.05f) < 1e-3f && fence[0].material.flow[3] == 8);
+    CHECK(!parts("meshes\\l\\light_torch_01.nif", c)[0].material.flows());
+    for (const auto& p : parts("meshes\\x\\ex_vivec_waterfall_01.nif", d)) {
+        CHECK(p.material.flow[1] <= -2);
+        const auto [lo, hi] = std::minmax_element(p.positions.begin(), p.positions.end(), [](const auto& x, const auto& y) { return x[2] < y[2]; });
+        // The picture at a point is the one from flow x time further along v: it comes down where v grows downwards.
+        CHECK(p.uvSets[0][size_t(lo - p.positions.begin())][1] > p.uvSets[0][size_t(hi - p.positions.begin())][1]);
+    }
 }

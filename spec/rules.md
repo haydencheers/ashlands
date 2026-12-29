@@ -184,4 +184,14 @@ Unless marked otherwise the rules are ours (I).
 - **Breath**: as the player's: `fHoldBreathTime`, then `fSuffocationDamage` each second, not under Water Breathing. Only for people whose head was above water before, so that nobody the data puts under water drowns.
 - **Fish and flyers at peace** go about within their wander distance (at most 30 m), fish between bed and surface, flyers 1.8 m or more above the ground.
 - **Flight**: a way out is chosen for its room and for leading away, and kept for 0.8 s.
+- **Water thrown up**: a fall into the water faster than 220 cm/s (a drop of a quarter of a metre) throws it up, at 200 to 750 cm/s for falls up to 1400 cm/s; whoever runs or swims faster than 260 cm/s through it throws a little every 90 cm.
+- **The sea floor**: where the data has no land it goes on from the edge of the land there is, falls to 2048 units (27 m) within 1.25 squares, and lies there with low dunes. It is made of sand.
 - **Rings**: every 55 cm waded or swum, now and then about who stands, when somebody or an arrow falls in; twelve at once, within 40 m. Rain makes its own within 25 m.
+
+## 13. What moves by itself (ours, where the data does not say)
+
+- **Banners** with a script (`OutsideBanner`) do what it says. One without does the same by itself: in thunder, ash, blight and blizzards the file's `Idle3` (it flies), else `Idle2` (it stirs) or, 37 times in a hundred, nothing for 1 to 4 s. In a room it hangs still.
+- **Banners that go round for ever** (Vivec's) each begin at another moment.
+- **A silt strider** goes through its `Idle` (26.6 s). `Idle2`, in which a leg travels five metres, is not used: nobody has looked whether it clears the platforms.
+- **At rest far away**: beyond 160 m, a silt strider beyond 300 m.
+- **Memory**: what nothing has shown for 10 minutes is let go of.

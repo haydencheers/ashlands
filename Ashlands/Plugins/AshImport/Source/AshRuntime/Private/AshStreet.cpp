@@ -169,7 +169,7 @@ void AshStreet::Tick(UGameInstance* GI, float DeltaTime)
 	if (!Player || !D || !Clock || !Cb || !Inv) return;
 	const ash::esm::BaseObject* Torch = D->findItem("torch");
 	if (!Torch || !Torch->light) return;
-	const bool bDark = FAshCellBuilder::InteriorName(W).IsEmpty() && (Clock->GetHour() >= 20.f || Clock->GetHour() < 6.f);
+	const bool bDark = FAshCellBuilder::IsUnderSky(W) && (Clock->GetHour() >= 20.f || Clock->GetHour() < 6.f);
 
 	struct FWants { UAshCombatComponent* Who; double Far; };
 	TArray<FWants> Wants;

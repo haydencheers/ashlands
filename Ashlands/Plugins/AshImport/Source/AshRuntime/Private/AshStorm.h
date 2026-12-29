@@ -21,12 +21,17 @@ struct FAshAir
 	bool bAtOnce = false;  // the weather was put there, it did not come: the ground is already wet
 };
 
+// Squares for the graphics card to scatter, each corner with four random numbers (AshStorm.cpp; also water thrown up, AshRipples.cpp).
+// UAshAssetSubsystem::Squares makes and keeps them.
+
 UCLASS()
 class UAshStormComponent : public UActorComponent
 {
 	GENERATED_BODY()
 public:
 	void Show(const FAshAir& Air, float DeltaTime);
+	// Makes what the first rain needs while the loading screen is up: later it stopped the game for a third of a second.
+	static void MakeReady(const UWorld* World);
 	// A stroke of lightning somewhere about; returns how far, in metres.
 	float Strike(float Hold = 0.f);  // Hold: seconds it stands, for a picture
 	FVector BoltFrom() const { return BoltAt; }  // relative to the eye

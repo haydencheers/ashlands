@@ -107,6 +107,9 @@ void AAshSky::BeginPlay()
 		Current = Next = PickWeather();
 		HoursToChange = FMath::FRandRange(0.5f, 1.f) * WeatherChangeHours;
 		RestoreSavedWeather();
+		// What a script has said about this region while the player was away.
+		if (UAshReferenceState* RS = GetGameInstance() ? GetGameInstance()->GetSubsystem<UAshReferenceState>() : nullptr)
+			if (int32 Told = 0; RegionIndex >= 0 && RS->WeatherToCome.RemoveAndCopyValue(RegionName.ToLower(), Told)) ForceWeather(Told, true);
 	}
 	UE_LOG(LogAshSky, Display, TEXT("Region %s, weather %s"), *RegionName, WeatherName(Current));
 	if (UGameInstance* GI = GetGameInstance())

@@ -612,7 +612,7 @@ void UAshMagicSubsystem::Tick(float DeltaTime)
 		for (auto It = ChargeUsed.CreateIterator(); It; ++It)
 			if ((It.Value() -= Back) <= 0.f) It.RemoveCurrent();
 	}
-	if (const float Burn = Total(135); Burn > 0.f && FAshCellBuilder::UrlCell(W).IsEmpty())
+	if (const float Burn = Total(135); Burn > 0.f && FAshCellBuilder::IsUnderSky(W))
 		if (const UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>(); Clock && Clock->GetHour() > 6.f && Clock->GetHour() < 20.f)
 			if (UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>()) Cb->HurtPlayer(Burn * DeltaTime);
 	if (CastTime >= 0.f)

@@ -153,7 +153,7 @@ void UAshAmbienceSubsystem::HearWater(const APlayerController* PC, const FVector
 			return !Height || *Height < Level;  // no land at all is the open sea
 		};
 		Water = ash::audio::nearWater(float(Ear.X) / AshConvert::DefaultUnitScale, -float(Ear.Y) / AshConvert::DefaultUnitScale, Above,
-			bOutdoors ? ash::audio::kNearWaterOutdoors : ash::audio::kNearWaterIndoors, Wet);
+			FAshCellBuilder::IsUnderSky(GetWorld()) ? ash::audio::kNearWaterOutdoors : ash::audio::kNearWaterIndoors, Wet);
 	}
 	constexpr float kUnderVolume = 0.9f, kUnderPitch = 0.4f;  // NearWaterUnderwaterVolume; its frequency is 0.3, the least the engine plays is 0.4
 	Around(NearWater, "Water Layer", bUnder ? kUnderVolume : Water, bUnder ? kUnderPitch : 1.f);

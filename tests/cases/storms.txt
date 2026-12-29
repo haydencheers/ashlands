@@ -35,6 +35,8 @@ expect sheltered == 0
 case: a-storm-pushes
 cell: Seyda Neen, Fargoth's House
 go outdoors by -14336 -76800 100
+# a crab that takes offence stands in the way
+do Ash.Slay mudcrab*
 do Ash.Weather clear now
 do Ash.Look 0 -90
 pause 1

@@ -1033,16 +1033,118 @@ void BuildCover(FBuilder& B, UTexture* Swirl, bool bShine)
 	D->Opacity.Connect(0, B.Mask(Out, false, false, false, true));
 }
 
+// A mesh master, an original's or a pack's, whose picture slides and whose points the graphics card moves (AshMoving.h).
+void BuildMoving(FBuilder& B, EKind Kind, UTexture* Linear)
+{
+	const bool bPack = Kind == EKind::MovePackOpaque || Kind == EKind::MovePackMasked || Kind == EKind::MovePackTranslucent;
+	if (bPack) BuildPackSurface(B, Kind == EKind::MovePackMasked ? EKind::PackMasked : Kind == EKind::MovePackTranslucent ? EKind::PackTranslucent : EKind::PackOpaque, Linear);
+	else BuildMesh(B, Kind == EKind::MoveMasked ? EKind::Masked : Kind == EKind::MoveTranslucent ? EKind::Translucent : EKind::Opaque);
+	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
+	UMaterialExpression* Bump = D->Normal.Expression;
+	B.X += 600;
+	B.Y = 0;
+	auto* Time = B.New<UMaterialExpressionTime>();
+	auto All = [](UMaterialExpressionCustom* C, const TCHAR* Name, UMaterialExpression* V) { FCustomInput& I = C->Inputs.AddDefaulted_GetRef(); I.InputName = Name; I.Input.Connect(5, V); };  // 5: all four numbers
+
+	auto* Slide = Hlsl(B, TEXT("float2 Off = frac(Flow.xy * Time);\nif (Flow.w > 0) Off.x += Flow.z * sin(Time * 6.2831853 / Flow.w);\nreturn TC + Off;"), CMOT_Float2,
+		{{TEXT("TC"), B.New<UMaterialExpressionTextureCoordinate>()}, {TEXT("Time"), Time}});
+	All(Slide, TEXT("Flow"), B.Vector(TEXT("Flow"), FLinearColor(0, 0, 0, 0)));
+	for (UMaterialExpression* E : B.M->GetExpressions())
+		if (auto* T = Cast<UMaterialExpressionTextureSampleParameter2D>(E)) T->Coordinates.Connect(0, Slide);
+
+	auto Table = [&](const TCHAR* Name)
+	{
+		auto* T = B.New<UMaterialExpressionTextureObjectParameter>();
+		T->ParameterName = Name;
+		T->Texture = Linear;
+		T->SamplerType = SAMPLERTYPE_LinearColor;
+		return T;
+	};
+	auto* Column = B.New<UMaterialExpressionTextureCoordinate>();
+	Column->CoordinateIndex = 1;
+	auto* When = Cast<UMaterialExpressionVectorParameter>(B.Vector(TEXT("When"), FLinearColor(0, 0, 0, 0)));
+	When->bUseCustomPrimitiveData = true;
+	When->PrimitiveDataIndex = 0;
+	UMaterialExpression *Points = B.Scalar(TEXT("Points"), 0.f), *Rows = B.Scalar(TEXT("Rows"), 2.f), *Long = B.Scalar(TEXT("Long"), 1.f);
+	const FString Place = TEXT(
+		"float Gone = max(0, Time - When.x) / max(Long, 0.01);\n"
+		"float Row = When.y + (When.z <= 0 ? 0 : When.w > 0.5 ? fmod(Gone, When.z) : min(Gone, When.z));\n"
+		"float2 At = float2((Column.x + 0.5) / max(Points, 1), (Row * (Rows - 1) + 0.5) / Rows);\n");
+	auto* FromEye = B.New<UMaterialExpressionWorldPosition>();
+	FromEye->WorldPositionShaderOffset = WPT_CameraRelativeNoOffsets;
+	UMaterialExpression* Rest = B.Scalar(TEXT("Rest"), 16000.f);
+	auto* Move = Hlsl(B, *(TEXT("if (Points < 1) return 0;\n") + Place + TEXT(
+		"return TransformLocalVectorToWorld(Parameters, Moves.SampleLevel(MovesSampler, At, 0).xyz) * saturate((Rest - length(FromEye)) / (Rest * 0.2));")), CMOT_Float3,
+		{{TEXT("Time"), Time}, {TEXT("Column"), Column}, {TEXT("Points"), Points}, {TEXT("Rows"), Rows}, {TEXT("Long"), Long}, {TEXT("Moves"), Table(TEXT("Moves"))}, {TEXT("Rest"), Rest}, {TEXT("FromEye"), FromEye}});
+	All(Move, TEXT("When"), When);
+	D->WorldPositionOffset.Connect(0, Move);
+
+	// Which way it faces then, from point to point; a pack's bumps lie on that.
+	auto* Up = Hlsl(B, *(TEXT("if (Points < 1 || Turns < 0.5) return Still;\n") + Place + TEXT(
+		"return normalize(lerp(Still, normalize(TransformLocalVectorToWorld(Parameters, Normals.SampleLevel(NormalsSampler, At, 0).xyz)), saturate((Rest - length(FromEye)) / (Rest * 0.2))));")), CMOT_Float3,
+		{{TEXT("Time"), Time}, {TEXT("Column"), Column}, {TEXT("Points"), Points}, {TEXT("Rows"), Rows}, {TEXT("Long"), Long}, {TEXT("Normals"), Table(TEXT("Normals"))}, {TEXT("Turns"), B.Scalar(TEXT("Turns"), 0.f)},
+			{TEXT("Still"), B.New<UMaterialExpressionVertexNormalWS>()}, {TEXT("Rest"), Rest}, {TEXT("FromEye"), FromEye}});
+	All(Up, TEXT("When"), When);
+	auto* Across = B.New<UMaterialExpressionVertexInterpolator>();
+	Across->Input.Connect(0, Up);
+	B.M->bTangentSpaceNormal = false;
+	if (Bump) D->Normal.Connect(0, Hlsl(B, TEXT("return normalize(Bump.x * Parameters.TangentToWorld[0] + Bump.y * Parameters.TangentToWorld[1] + Bump.z * normalize(Up)) * Parameters.TwoSidedSign;"), CMOT_Float3, {{TEXT("Up"), Across}, {TEXT("Bump"), Bump}}));
+	else D->Normal.Connect(0, Hlsl(B, TEXT("return normalize(Up) * Parameters.TwoSidedSign;"), CMOT_Float3, {{TEXT("Up"), Across}}));
+	B.M->TwoSided |= Kind == EKind::MoveOpaque || Kind == EKind::MovePackOpaque;  // cloth is seen from behind when it blows
+}
+
+// Water thrown up (AshRipples.cpp): drops that fly up and outwards and fall back, and a little spray between them.
+void BuildSplash(FBuilder& B)
+{
+	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
+	B.M->BlendMode = BLEND_Translucent;
+	B.M->SetShadingModel(MSM_Unlit);
+	B.M->TwoSided = true;
+	B.M->bUseTranslucencyVertexFog = false;
+	auto Coord = [&B](int32 I) { auto* T = B.New<UMaterialExpressionTextureCoordinate>(); T->CoordinateIndex = I; return T; };
+	auto *Corner = Coord(0), *A = Coord(1), *S2 = Coord(2);
+	auto* Still = B.New<UMaterialExpressionWorldPosition>();
+	Still->WorldPositionShaderOffset = WPT_ExcludeAllShaderOffsets;
+	auto* FromEye = B.New<UMaterialExpressionWorldPosition>();
+	FromEye->WorldPositionShaderOffset = WPT_CameraRelativeNoOffsets;
+	UMaterialExpression *Age = B.Scalar(TEXT("Age"), 0.f), *Power = B.Scalar(TEXT("Power"), 400.f);
+	D->WorldPositionOffset.Connect(0, Hlsl(B, TEXT(
+		"float Turn = A.x * 6.2831853;\n"
+		"float2 Out = float2(cos(Turn), sin(Turn));\n"
+		"bool Spray = S2.y < 0.25;\n"
+		"float Up = Power * (Spray ? 0.25 + 0.3 * S2.x : 0.35 + 0.65 * S2.x * S2.x);\n"
+		"float Wide = Power * (0.10 + 0.32 * A.y);\n"
+		"float T = Age;\n"
+		"float3 Rel = float3(Out * (8 + Power * 0.03 + Wide * T), Up * T - 490 * T * T);\n"
+		"float3 Way = float3(Out * Wide, Up - 980 * T);\n"
+		"float On = Rel.z > -3 ? 1 : 0;\n"
+		"float3 Look = normalize(FromEye - Here + At.xyz + Rel);\n"
+		"float3 Along = normalize(Way), Side = normalize(cross(Along, Look) + float3(0.001, 0, 0));\n"
+		"float Size = (Spray ? 7 + 9 * A.y + 26 * T : 0.7 + 1.5 * A.y) * (0.6 + Power / 900);\n"
+		"float3 Off = Spray ? (Side * Corner.x + normalize(cross(Look, Side)) * Corner.y) * Size : Side * Corner.x * Size + Along * Corner.y * (Size + length(Way) * 0.011);\n"
+		"return At.xyz + Rel + Off * On - Here;"), CMOT_Float3,
+		{{TEXT("Here"), Still}, {TEXT("FromEye"), FromEye}, {TEXT("Corner"), Corner}, {TEXT("A"), A}, {TEXT("S2"), S2}, {TEXT("Age"), Age}, {TEXT("Power"), Power}, {TEXT("At"), B.Vector(TEXT("At"), FLinearColor::Black)}}));
+	auto* Look = Hlsl(B, TEXT(
+		"float2 C = Corner;\n"
+		"float Fade = saturate(1 - Age / (0.35 + Power / 700));\n"
+		"if (S2.y < 0.25) return saturate(exp(-dot(C, C) * 4) - 0.02) * 0.16 * Fade * saturate(Age * 12);\n"
+		"return exp(-C.x * C.x * 3) * saturate((1 - abs(C.y)) * 2) * 0.55 * sqrt(Fade);"), CMOT_Float1,
+		{{TEXT("Corner"), Corner}, {TEXT("S2"), S2}, {TEXT("Age"), Age}, {TEXT("Power"), Power}});
+	D->EmissiveColor.Connect(0, B.Bin<UMaterialExpressionMultiply>(B.Vector(TEXT("Colour"), FLinearColor(0.66f, 0.72f, 0.77f)), B.Scalar(TEXT("Bright"), 1.f)));
+	D->Opacity.Connect(0, Look);
+}
+
 UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArray, UTexture* DefaultIndex, UTexture* LinearArray)
 {
+	const bool bMoves = Kind >= EKind::MoveOpaque && Kind <= EKind::MovePackTranslucent;
 	UMaterial* M = NewObject<UMaterial>(Package, Name, RF_Public | RF_Standalone);
 	// Mesh masters also serve skinned actors (creatures, NPCs).
 	const bool bGround = Kind == EKind::Terrain || Kind == EKind::PackTerrain || Kind == EKind::MapOver;
 	const bool bGrass = Kind == EKind::Grass || Kind == EKind::GrassCut;
-	const bool bWeather = Kind == EKind::Fall || Kind == EKind::Dust || Kind == EKind::Cover || Kind == EKind::Shine;
+	const bool bWeather = Kind == EKind::Fall || Kind == EKind::Dust || Kind == EKind::Cover || Kind == EKind::Shine || Kind == EKind::Splash;
 	if (!bGround && !bGrass && !bWeather) M->bUsedWithSkeletalMesh = true;
 	// Faces that speak and blink.
-	const bool bFace = Kind == EKind::Opaque || Kind == EKind::Masked || Kind == EKind::Translucent || Kind == EKind::PackOpaque || Kind == EKind::PackMasked || Kind == EKind::PackFoliage || Kind == EKind::PackTranslucent;
+	const bool bFace = Kind == EKind::Opaque || Kind == EKind::Masked || Kind == EKind::Translucent || Kind == EKind::PackOpaque || Kind == EKind::PackMasked || Kind == EKind::PackFoliage || Kind == EKind::PackTranslucent || bMoves;
 	if (bFace) M->bUsedWithMorphTargets = true;
 	// Distant statics are instanced; without the flag the game draws them with the default material.
 	if (!bGround && !bWeather) M->bUsedWithInstancedStaticMeshes = true;
@@ -1060,6 +1162,8 @@ UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArr
 	else if (Kind == EKind::Sky) BuildSky(B);
 	else if (Kind == EKind::Fall) BuildFall(B);
 	else if (Kind == EKind::Dust) BuildDust(B, DefaultArray);
+	else if (bMoves) BuildMoving(B, Kind, DefaultIndex);
+	else if (Kind == EKind::Splash) BuildSplash(B);
 	else if (Kind == EKind::Cover || Kind == EKind::Shine) BuildCover(B, DefaultArray, Kind == EKind::Shine);
 	else BuildMesh(B, Kind);
 	UMaterialEditingLibrary::LayoutMaterialExpressions(M);

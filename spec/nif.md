@@ -333,3 +333,17 @@ their keys (I). Every head worn by a person of the three masters has a face.
 - **Anomalies:** ten heads hold the blink before the talk, so shapes go by their keys, not their order. Two end their talk at 1.267 although the mouth is widest at
   1.333. Three lids close to 1.2. One 1st-person body file has a controller with an empty shape.
 - 237 of the body part files stand turned or moved in themselves (a root transform), which counts when they hang on a bone (§11.1).
+
+## 14. Pictures that slide, and shapes that bend
+
+Observed 30 December 2026 in every placed model of the three masters (`nifsurvey moves <Data Files>`): 156 of them have a controller that is no particle system.
+
+- **NiUVController** hangs on the NiTriShape itself (57 of 57). Group 0 is the way across, group 1 down; groups 2 and 3 (size) are never used. The keys run evenly from 0 to a whole number of repeats (lava: 1 or 2 in 48 s; waterfalls:
+  -2 to -4 in 1 s; the pools of Vivec: -1 in 20 s), so it begins again without a jump. The Ghostfence and the force fields also sway across by 0.05 and back once in 8 s. The number is added to the texture coordinate (I): the waterfalls'
+  coordinate grows downwards and their keys fall, so the water comes down.
+- **NiFlipController** does not occur (looked for by name in all three archives).
+- **Skins on moving nodes** (`NifBending.h`). Banners: one shape of 20 points on three bones, clips `Idle` (one moment), `Idle2` (2 s, up to 45 units) and `Idle3` (2 s, up to 141 units). Vivec's: three shapes, no clips, keys of 4 s that begin again.
+  Silt strider: 5,350 points, `Idle` and `Idle2` of 26.6 s each. The powered tubes of Sotha Sil: 1.33 s.
+- **NiGeomMorpherController** on placed things that are not weapons: Sotha Sil's body and one shrine's light.
+- The still pose is the first moment of the time line (V for the five models tried, three banners, one of Vivec's and the silt strider: no point is then 0.01 units from it).
+- **How they are drawn:** every point is worked out for each moment (15 a second, at most 320) and put in a table for the graphics card. A silt strider takes 14 MB there, a banner 20 KB.

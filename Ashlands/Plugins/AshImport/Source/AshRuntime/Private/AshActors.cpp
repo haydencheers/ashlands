@@ -917,6 +917,12 @@ USkeletalMesh* UAshAssetSubsystem::BuildPerson(const ash::esm::NpcLook& Look, bo
 					}
 				Own = &Bound;
 			}
+			// One file can hold several slots (both hands and the chest): one the pack leaves out stays the original's.
+			const auto Has = [&O](const std::vector<ash::nif::MeshPart>& Parts)
+			{
+				return std::any_of(Parts.begin(), Parts.end(), [&O](const ash::nif::MeshPart& M) { return M.skinned && ash::esm::toLowerAscii(M.name).rfind(ash::esm::toLowerAscii(O.shapePrefix), 0) == 0; });
+			};
+			if (Why.empty() && Has(Original) && !Own->empty() && !Has((*Own)[0])) Own = nullptr;
 			if (!Why.empty())
 			{
 				UE_LOG(LogAshActors, Warning, TEXT("Pack body part for %s: %s; the original is used"), *ActorsFromUtf8(Part.model), *ActorsFromUtf8(Why));

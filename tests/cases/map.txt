@@ -33,7 +33,7 @@ expect map-storey == $up
 do Ash.Pad Escape
 wait map-open == 0 within 3
 do Ash.Save one
-do Ash.Anew Vivec, Arena Pit
+do Ash.Anew Seyda Neen, Fargoth's House
 travelled
 expect room-seen 512 256 -118 == 0
 do Ash.Load one
@@ -105,7 +105,7 @@ expect map-open == 1
 do Ash.Pad Gamepad_FaceButton_Right
 wait map-open == 0 within 3
 do Ash.Save two
-do Ash.Anew Vivec, Arena Pit
+do Ash.Anew Seyda Neen, Fargoth's House
 travelled
 do Ash.Map
 wait map-open == 1 within 3

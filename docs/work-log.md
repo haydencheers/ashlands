@@ -519,3 +519,11 @@ The first entries were written the same morning, some hours after the work, from
   Calvus dying in service.
 - **Checked:** the whole suite once at the end: 506 passed, 2 failed, 1 known (497 of 498 cases, 8 of 10 scenarios, the format tests as one). The two, `followers` and `item-on-body`, had not got past the start of the engine in their
   two minutes, on a busy computer. Run again by themselves both passed; `followers` ran out of time once more first, while loading, and then passed three times. Not checked: by a person; with graphics or sound.
+
+### Packs: bodies and clothes that bend (P-6, a to c)
+- **What:** an art pack can replace what bends with several bones, by slot; and may give a skin to what is rigid in the original (a sleeve that bends at the elbow), mirrored for the left side. `refexport` writes an
+  original's bones, weights and shape names; `packcheck` finds unknown names, weights that do not add up and more than four bones.
+- **Decided by:** the owner wants bodies and clothes in packs, by the project's own format. The form was agreed with the art project; that the original's own binding is used, by bone name, is mine: tools turn bones as
+  they like, so what a file says about them cannot be relied on.
+- **Checked:** 60 shapes of the originals (8,088 vertices) exported, read back and hung again stand exactly where they did (`pack_parts_that_bend_stand_as_the_originals`); a mirrored sleeve gets the left bones; a pack with a
+  box for one hand on Fargoth, seen in one picture. Not checked: real art; how much thirty people dressed so cost.

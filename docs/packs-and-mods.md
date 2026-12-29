@@ -111,7 +111,7 @@ offer: `opaque`, `masked`, `translucent`, `foliage`, `glow`. These names and the
 - **Compare:** `Ash.Packs` in the console switches between packs and originals; `-AshNoPacks` starts with the originals.
   `tools/pack-pictures.ps1` takes both pictures of the same places.
 - **People (29 December):** rigid body parts, such as heads and hair; see "People" below.
-- **Not yet:** parts that bend with the body, creatures, replaced textures on the originals' bodies and clothes, pictures in menus, water, and anything in "The full list" past stage 1. A model held in a hand takes
+- **Not yet:** creatures, replaced textures on the originals' bodies and clothes, pictures in menus, water, and anything in "The full list" past stage 1. A model held in a hand takes
   replaced textures but not a replaced mesh. No place in the options menu yet.
 
 
@@ -210,7 +210,14 @@ Then a pack may replace single clips:
 - **Levels** as for objects: the nearest until the person fills a third of the screen's height, the next until an eighth, then 0.05. Whoever wears a part with several levels has them all;
   their original parts stay the same in each. At most 65,535 vertices for each material.
 - Materials as everywhere: `opaque`, `masked` and `foliage` (both sides, cut at 0.5; for hair). There is no kind for skin yet.
-- An original that bends with several bones (robes, most of the body's trunk) cannot be replaced: the log says so and the original is worn.
+- **Parts that bend** (trunk, hands, robes, many shirts and skirts, some cuirasses). The `.glb` has a glTF skin with the original's bone names (`Bip01 Spine1`), at most four bones for a vertex, weights that sum to 1.
+  `refexport` writes an original with its bones, weights and the names of its shapes, to measure by. How the bones are turned in your file does not matter: the game takes that from the original, by name. Stand in the
+  original's rest pose and space.
+- **One object for each slot, named as the original's shape.** A file can hold several: `b_n_wood elf_m_skins.nif` has both hands and the chest. An object named `Tri Left Hand` stands for `Tri Left Hand 0` to `2` (the
+  original splits them by texture; you need not). A slot you leave out stays the original's. **Such files hold both sides, so nothing is mirrored: make both.**
+- **Where the original is rigid** (forearms, upper arms, many sleeves and trouser legs, most armour) your part may be rigid as before, or bend: with a skin it stands in the original's space and goes with the bones you
+  name. The game uses the same file for the left side, mirrored, with left and right bones changed over: **make the right side only.**
+- Where the original bends, yours must too. No bones of your own yet. What cannot be used is named in the log and by `packcheck`, and the original is worn.
 - `Ash.Packs` switches people too. `Ash.Sit <person> [cm]` stands the player before someone in plain light; `Ash.HoldFace <mouth> <eyes>` holds every face, 0 to 1 each.
 
 ### Skeletons (stages 2 and 3, proposal)

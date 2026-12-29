@@ -11,6 +11,7 @@
 #include "AshCombatComponent.h"
 #include "AshData.h"
 #include "AshReference.h"
+#include "AshStray.h"
 #include "AshScripts.h"
 #include "AshSoundGen.h"
 #include "AshUnits.h"
@@ -1093,6 +1094,7 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 	RC->Cell = CellName;
 	RC->RefNum = int32(Ref.refNum);
 	RC->bPersistent = Ref.persistent;
+	AshStray::Return(*A, *RC);  // before anything looks at where they stand
 	A->AddInstanceComponent(RC);
 	RC->RegisterComponent();
 

@@ -37,3 +37,31 @@ pause 2
 run PlaceAtPC "caius cosades" 1 150 0
 wait here caius cosades == 1 within 5
 wait foot caius cosades > 2 within 10
+
+# People are where they went (B-012): after a load, and when their place is left and entered again.
+case: people-stay-where-they-went
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+place -60 -20 150
+let before = apart arrille
+run @arrille: AITravel -240 -10 130
+wait apart arrille < $before - 120 within 25
+pause 4
+let there = apart arrille
+do Ash.Save walked
+do Ash.Load walked
+travelled
+expect apart arrille > $there - 60
+expect apart arrille < $there + 60
+go Seyda Neen, Fargoth's House
+go Seyda Neen, Arrille's Tradehouse
+place -60 -20 150
+expect apart arrille > $there - 90
+expect apart arrille < $there + 90
+# A script that puts him somewhere has the last word.
+run @arrille: SetPos x -60
+expect apart arrille < $there - 60
+do Ash.Save put-back
+do Ash.Load put-back
+travelled
+expect apart arrille < $there - 60

@@ -26,6 +26,7 @@
 #include "AshMessages.h"
 #include "AshMusic.h"
 #include "AshReference.h"
+#include "AshStray.h"
 #include "AshSky.h"
 #include "AshWorld.h"
 
@@ -498,6 +499,8 @@ public:
 						if (UAshReferenceState* Kept = S.GetGameInstance()->GetSubsystem<UAshReferenceState>())
 						{
 							Own->Angles = Own->StartAngles;
+							Own->PutAt = A->GetActorTransform();
+							AshStray::Forget(*Kept, Own->Key());
 							Kept->Posed.Remove(Own->Key());
 							Kept->PosedAngles.Remove(Own->Key());
 						}
@@ -686,9 +689,11 @@ public:
 			LetMove(A);
 			A->SetActorLocation(L, false, nullptr, ETeleportType::TeleportPhysics);
 			// It stays there when its place is left and entered again, and in a save.
-			if (const UAshReferenceComponent* Own = A->FindComponentByClass<UAshReferenceComponent>())
+			if (UAshReferenceComponent* Own = A->FindComponentByClass<UAshReferenceComponent>())
 				if (UAshReferenceState* Kept = S.GetGameInstance()->GetSubsystem<UAshReferenceState>())
 				{
+					AshStray::Forget(*Kept, Own->Key());
+					Own->PutAt = A->GetActorTransform();
 					Kept->Posed.Add(Own->Key(), A->GetActorTransform());
 					Kept->PosedAngles.Add(Own->Key(), Own->Angles);
 				}

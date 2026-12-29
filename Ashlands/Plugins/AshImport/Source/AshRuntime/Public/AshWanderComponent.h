@@ -76,6 +76,7 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") float FollowDistance = 180.f;      // cm
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") float StuckSlipSeconds = 3.f;
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:

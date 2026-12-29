@@ -77,6 +77,21 @@ FString UAshInventorySubsystem::DisplayName(const FString& Id) const
 	return B && !B->name.empty() ? InvFromUtf8(B->name) : Id;
 }
 
+// The same for one who is not here, by key: "cell#number#id".
+ash::items::Inventory& UAshInventorySubsystem::HolderByKey(const FString& Key)
+{
+	if (ash::items::Inventory* Found = Holders.Find(Key)) return *Found;
+	ash::items::Inventory Contents;
+	FString Rest, Id;
+	if (const ash::esm::WorldDatabase* D = Db(); D && Key.Split(TEXT("#"), &Rest, &Id, ESearchCase::CaseSensitive, ESearchDir::FromEnd))
+		if (const ash::esm::BaseObject* B = D->findBase(InvUtf8(Id)))
+		{
+			ash::items::Rng Rng(FCrc::StrCrc32(*Key));
+			Contents = ash::items::buildInventory(*D, *B, PlayerLevel, Rng);
+		}
+	return Holders.Add(Key, MoveTemp(Contents));
+}
+
 ash::items::Inventory& UAshInventorySubsystem::InventoryOf(const UAshReferenceComponent* Holder)
 {
 	if (!Holder) return Player;

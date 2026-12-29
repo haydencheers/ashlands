@@ -414,3 +414,12 @@ The first entries were written the same morning, some hours after the work, from
 - **Found on the way:** someone under a spell whose place was left and entered again had the spell counted twice, or taken off numbers that never held it. Mended.
 - **Sources:** the audit of 29 December.
 - **Checked:** five new cases in tests/cases/save.txt; the whole suite. Copies of three older saves of the owner, two characters, were loaded, saved and loaded again. Not checked: Tribunal's machines and weather quests in play.
+
+### People stay where they went; evidence, warnings, and who may arrest
+- **What:** the living who walked, fought or fled more than three metres beyond their usual round are found there again after a load and when their place is entered anew (B-012; `AshStray.cpp`, save version 24).
+  What is stolen goes into the chest marked as evidence in the nearest prison at an arrest, and is not destroyed (B-016). A blow or a hand in a pocket among guild brothers brings a warning the first time (B-015). Only
+  guards arrest: others of a watchful mind used to walk up as well and then had nothing to say about it (D130).
+- **Decided by:** the plan (A-3, A-4). Mine: the three metres; one warning for each guild, none for murder. Left out: several orders in a record one after another, and orders to use a thing (B-013), as the three
+  games hardly have the first and never the second; it goes with mods.
+- **Sources:** the data: the eight evidence chests, and that the lines of an arrest are for the class of guards alone.
+- **Checked:** three new cases and the whole suite. Not checked: a long fight or flight across cells in play; how the original warns, if it does.

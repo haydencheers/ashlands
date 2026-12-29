@@ -7,6 +7,7 @@
 #include "AshInventory.h"
 #include "AshMagic.h"
 #include "AshReference.h"
+#include "AshStray.h"
 #include "AshScripts.h"
 #include "AshScripts.h"
 #include "AshWanderComponent.h"
@@ -98,7 +99,7 @@ void UAshCombatComponent::BeginPlay()
 	AActor* Owner = GetOwner();
 	Mesh = Owner ? Owner->FindComponentByClass<USkinnedMeshComponent>() : nullptr;
 	Ref = Owner ? Owner->FindComponentByClass<UAshReferenceComponent>() : nullptr;
-	Placed = Owner->GetActorTransform();
+	Placed = Ref && !Ref->PutAt.Equals(FTransform::Identity) ? Ref->PutAt : Owner->GetActorTransform();
 	// Actors killed earlier stay dead when the cell loads again (UAshReferenceState), until those who come back are due.
 	if (Ref)
 		if (UAshReferenceState* RS = UAshReferenceState::Get(this))
@@ -134,6 +135,7 @@ void UAshCombatComponent::ForgetDeath(UAshReferenceState& RS)
 	RS.Health.Remove(Ref->Key());
 	RS.DiedAt.Remove(Ref->Key());
 	RS.Posed.Remove(Ref->Key());
+	AshStray::Forget(RS, Ref->Key());
 	if (UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(this)) Inv->ForgetHolder(Ref->Key());
 	UE_LOG(LogAshCombat, Display, TEXT("%s is back"), *Ref->BaseId.ToString());
 }

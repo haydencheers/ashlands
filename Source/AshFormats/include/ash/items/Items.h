@@ -72,6 +72,8 @@ public:
     int32_t removeExact(std::string_view id, int32_t count, const StackState& state);
     // Removes every stolen stack (one with an owner); returns how many units went.
     int32_t removeStolen();
+    // The same, and what they were.
+    std::vector<ItemStack> takeStolen();
     // Takes one soul gem holding this creature's soul. False if there is none.
     bool removeSoul(std::string_view creature);
     bool hasSoul(std::string_view creature) const;

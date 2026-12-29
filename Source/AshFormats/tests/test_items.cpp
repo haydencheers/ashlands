@@ -536,6 +536,12 @@ TEST(items_inventory_stolen) {
     theirs.owner = "arrille";
     inv.add("cup", 1);
     inv.add("cup", 2, theirs);
+    ash::items::Inventory copy = inv;
+    const auto taken = copy.takeStolen();
+    int all = 0;
+    for (const auto& s : taken) { all += s.count; CHECK(!s.state.owner.empty()); }
+    CHECK_EQ(all, 2);
+    CHECK_EQ(copy.removeStolen(), 0);
     CHECK_EQ(inv.removeStolen(), 2);
     CHECK_EQ(inv.count("cup"), 1);
 }

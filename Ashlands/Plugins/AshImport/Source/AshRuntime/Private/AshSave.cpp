@@ -10,6 +10,7 @@
 #include "AshTitleWindow.h"
 #include "AshOptions.h"
 #include "AshCompanions.h"
+#include "AshStray.h"
 #include "AshLively.h"
 #include "AshScatter.h"
 #include "AshMap.h"
@@ -59,7 +60,7 @@ static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinu
 namespace
 {
 constexpr uint32 kSaveMagic = 0x56534841;  // "AHSV"
-constexpr int32 kSaveVersion = 23;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water; 19 list edits and flags; 20 open doors, the light in hand; 21 whose game it is; 22 the strength of standing effects; 23 magic on others, deaths not yet noticed, hunters, weather to come. 2 and on are read
+constexpr int32 kSaveVersion = 24;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water; 19 list edits and flags; 20 open doors, the light in hand; 21 whose game it is; 22 the strength of standing effects; 23 magic on others, deaths not yet noticed, hunters, weather to come; 24 where the living went. 2 and on are read
 constexpr int32 kSaveAutosaveSlots = 3;
 constexpr float kSaveDoorGapSeconds = 60.f;  // no door autosave sooner than this after the last one
 
@@ -178,7 +179,7 @@ struct FAshSaveData
 	TArray<FString> WerewolfWorn;
 	int32 WerewolfKills = 0;
 	TMap<FString, FString> Orders;
-	TMap<FString, FTransform> Posed;
+	TMap<FString, FTransform> Posed, Strayed;
 	TMap<FString, FVector> PosedAngles;
 	TMap<FString, float> Water;
 	TMap<FString, float> Scale;
@@ -216,7 +217,7 @@ struct FAshSaveData
 	{
 		const auto All = [GI](auto&... Of) { (AshLively::DropStale(GI, Of), ...); };
 		All(Rolls, Dead, DiedAt, Health, Disabled, Posed, PosedAngles, Holders, Locals, Carried, Locks, OpenDoors, StatChanges, Orders, Companions, Moved, Deleted,
-			Scale, SpellsAdded, SpellsRemoved, TalkedTo, Disposition, FightChange, MerchantGold, MerchantGoldAt, Werewolves, Others, JustDied, Murders, Hunters);
+			Scale, SpellsAdded, SpellsRemoved, TalkedTo, Disposition, FightChange, MerchantGold, MerchantGoldAt, Werewolves, Others, JustDied, Murders, Hunters, Strayed);
 	}
 
 	// The master files (name and size) the game was saved with.
@@ -268,6 +269,7 @@ struct FAshSaveData
 		if (Version < 20) bStartupDue = true;
 		if (Version >= 22) A << Standing;
 		if (Version >= 23) A << Others << JustDied << Murders << Hunters << WeatherToCome;
+		if (Version >= 24) A << Strayed;
 		if (Version >= 21) A << Who << Written << Explored;
 		// Before that no save said whose it was: by who they are. The same person started twice counts as one.
 		else if (A.IsLoading()) Who = TEXT("old ") + FMD5::HashAnsiString(*FString::Printf(TEXT("%s|%s|%d"), *Name, *Race, bFemale ? 1 : 0).ToLower());  // not class or sign: an autosave can come before they are chosen
@@ -524,12 +526,14 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 	D.WerewolfWorn = R.WerewolfWorn;
 	D.WerewolfKills = R.WerewolfKills;
 	D.Orders = R.Orders;
+	AshStray::KeepAll(GI->GetWorld());
 	D.Posed = R.Posed;
+	D.Strayed = R.Strayed;
 	D.PosedAngles = R.PosedAngles;
 	D.ListEdits = R.ListEdits;
 	D.Flags = R.Flags.Array();
 	// DontSaveObject: these come back as placed.
-	for (const FString& Key : R.Unsaved) { D.Posed.Remove(Key); D.PosedAngles.Remove(Key); D.Moved.Remove(Key); D.Locals.Remove(Key); }
+	for (const FString& Key : R.Unsaved) { D.Posed.Remove(Key); D.Strayed.Remove(Key); D.PosedAngles.Remove(Key); D.Moved.Remove(Key); D.Locals.Remove(Key); }
 	D.Water = R.Water;
 
 	UAshInventorySubsystem& Inv = *GI->GetSubsystem<UAshInventorySubsystem>();
@@ -710,6 +714,7 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	R.WerewolfKills = D.WerewolfKills;
 	R.Orders = D.Orders;
 	R.Posed = D.Posed;
+	R.Strayed = D.Strayed;
 	R.PosedAngles = D.PosedAngles;
 	R.Water = D.Water;
 

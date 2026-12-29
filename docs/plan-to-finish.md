@@ -29,8 +29,8 @@ engine project as a plugin, on by default; faces speak and blink before new head
 | Ask before saving over, New game and Quit; say when a load fails; saves offered at death; delete a save | B-002 | S | done |
 | Hours that pass (rest, wait, travel, training, jail) run magic too | B-003 | S | done |
 | A load forgets nothing (the player's own standing magic is kept, D127): magic on others, moved things, deaths a quest waits for, weather set from afar, orders to people elsewhere | B-004, B-005, B-006, B-009, B-014 | S each | done |
-| People stay where they went; several orders in turn | B-012, B-013 | M | open |
-| Goods taken on arrest are kept as evidence; a brawl among guild brothers warns first | B-016, B-015 | S | open |
+| People stay where they went; several orders in turn | B-012, B-013 | M | done; orders in turn go with mods (stage 6) |
+| Goods taken on arrest are kept as evidence; a brawl among guild brothers warns first | B-016, B-015 | S | done |
 | Smaller: entries lower than a quest has reached (to be compared with the original first), health kept as gained at each level, bodies lying as they fell | B-008, B-093, B-094 | S each | open |
 
 Done when: a case for each; a save made in the middle of a fight, a spell and a quest gives back the same.
@@ -126,5 +126,5 @@ branches and worktrees come after.
 
 ## Waits for the owner
 
-1. Under which account the source is published, and whether issues and contributions are welcome (R-1). Decided: source only, PolyForm Noncommercial, AI authorship said openly.
+1. Nothing about the release: the owner publishes it, as "Ashlands" (R-1). Decided: source only, PolyForm Noncommercial, AI authorship said openly.
 2. The solid shapes of the new art, model by model.

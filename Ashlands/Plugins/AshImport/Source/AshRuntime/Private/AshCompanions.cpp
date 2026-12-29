@@ -3,6 +3,7 @@
 #include "AshCells.h"
 #include "AshCombatComponent.h"
 #include "AshReference.h"
+#include "AshStray.h"
 #include "AshUnits.h"
 #include "AshWanderComponent.h"
 #include "AshWorld.h"
@@ -43,6 +44,7 @@ void Record(UAshReferenceState& State, const UAshReferenceComponent& Ref, const 
 	P.Position = CompanionOriginal(Feet);
 	P.Yaw = Yaw;
 	State.Moved.Add(Key, P);
+	AshStray::Forget(State, Key);
 }
 
 TSet<FString> GChasers;  // enemies on their way through a door after the player

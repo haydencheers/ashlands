@@ -87,3 +87,41 @@ wait menu == 0 within 10
 expect hours >= $before + 48
 expect hours <= $before + 49
 expect gold == 150
+
+# Stolen goods taken at the arrest are not destroyed: they lie in the chest marked as evidence in the nearest prison (B-016).
+case: stolen-goods-are-kept-as-evidence
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+place -60 -20 150
+pause 0.5
+face silver shortsword
+press E
+wait item silver shortsword == 1 within 2
+wait bounty == 80 within 5
+run Player->AddItem "iron dagger" 1
+run PlaceAtPC "imperial guard" 1 250 0
+wait speaker == imperial guard within 30
+choose 2
+wait bounty == 0 within 10
+pause 2
+expect item silver shortsword == 0
+expect item iron dagger == 1
+go Seyda Neen, Census and Excise Office
+expect item silver shortsword of stolen_goods == 1
+expect item iron dagger of stolen_goods == 0
+
+# A blow against one's own guild is forgiven once, with a warning (B-015).
+case: a-guild-warns-before-it-expels
+cell: Balmora, Guild of Fighters
+run PCJoinFaction "Fighters Guild"
+do Ash.Face hasphat antabolis 110
+pause 0.3
+press F
+wait weapon-ready == 1 within 3
+until bounty > 0 do face hasphat antabolis then Ash.Attack 0.3 every 1.2 within 15
+expect expelled fighters guild == 0
+let once = bounty
+do Ash.Face flaenia amiulusus 110
+pause 0.3
+until bounty > $once do face flaenia amiulusus then Ash.Attack 0.3 every 1.2 within 20
+expect expelled fighters guild == 1

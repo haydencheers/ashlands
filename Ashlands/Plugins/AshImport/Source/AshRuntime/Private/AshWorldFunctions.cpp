@@ -10,6 +10,7 @@
 #include "AshMagic.h"
 #include "AshPlayer.h"
 #include "AshReference.h"
+#include "AshStray.h"
 #include "AshScripts.h"
 #include "AshSky.h"
 #include "AshUnits.h"
@@ -112,11 +113,13 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 		P.Position = At;
 		P.Yaw = Yaw;
 		State->Moved.Add(Key, P);
+		AshStray::Forget(*State, Key);
 		const FString Here = FAshCellBuilder::InteriorName(W);
 		const bool bHere = bOutdoors ? Here.IsEmpty() : Here.Equals(Cell, ESearchCase::IgnoreCase);
 		if (bHere && Me)
 		{
 			Me->SetActorLocationAndRotation(ToUnreal(At), FRotator(0.f, FMath::RadiansToDegrees(Yaw), 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+			Self->PutAt = Me->GetActorTransform();
 			if (UAshWanderComponent* Wc = Me->FindComponentByClass<UAshWanderComponent>()) Wc->Resume();
 		}
 		else if (Me) Me->Destroy();  // it is somewhere else now

@@ -46,7 +46,7 @@ R-4 was the largest unknown; its first version works since the 29th.
 | Sun 3 | R-8: last checks; the owner plays, decides and publishes | |
 
 ### R-1 What becomes public. **Decided 29 December**
-Source code only, no programs to download. The work plans may be published too. Still the owner's: where (GitHub under which account), and whether issues and contributions are welcome.
+Source code only, no programs to download. The work plans may be published too. The name is Ashlands; the owner publishes it. No session does.
 
 ### R-2 What the repository holds. Lane R, M. **Done 29 December** ([public-check.md](public-check.md), `tools/public-copy.ps1`)
 - Run the leak gate over every tracked file (`leakgate <Data Files> <index> <folder> --release`), and look by hand at what it cannot see: `Content/Ashlands/Data/quest-targets.json`,
@@ -151,10 +151,10 @@ Done when: a one-minute curse is gone after an hour's wait; a long one has the r
 Magic on others with its time left; `SetPos` kept; a death a script waits for is kept; weather set for a region from afar; orders, `StopCombat` and `Resurrect` for people whose place is not loaded, kept until it is.
 Done when: a save in the middle of a fight, a spell and a quest gives back the same, one case for each item.
 
-### A-3 People stay where they went; orders in turn. Lane B then A, M (B-012, B-013)
+### A-3 People stay where they went; orders in turn. Lane B then A, M (B-012, B-013) **Done 29 December**, but for orders in turn (with mods)
 Where a living person is goes into the save and survives an unload, except for those whose record sends them home. A list of orders instead of one; "use" orders do use the thing.
 
-### A-4 Goods as evidence; a brawl warns. Lane B, S (B-016, B-015)
+### A-4 Goods as evidence; a brawl warns. Lane B, S (B-016, B-015) **Done 29 December**
 Goods taken go into the evidence chest of the nearest prison where the data names one. Fellow members: warnings first, then expelled.
 
 ### A-5 Smaller. Lane A, S (B-008, B-093, B-094)

@@ -342,6 +342,12 @@ static FAshPrecipLook PrecipFor(int32 W)
 	return P;
 }
 
+float AAshSky::RainNow() const
+{
+	const auto Of = [](int32 W) { const FAshPrecipLook P = PrecipFor(W); return P.Kind == 1 ? FMath::Min(1.f, P.Count / 3500.f) : 0.f; };
+	return FMath::Lerp(Of(Current), Of(Next), Blend);
+}
+
 void AAshSky::UpdatePrecipitation(float DeltaTime)
 {
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();

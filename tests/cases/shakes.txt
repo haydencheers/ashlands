@@ -1,0 +1,58 @@
+# Nobody shakes: steps, turns or clips that go back and forth from frame to frame look like a blur (D38, D140). In these ten
+# seconds it was 295 times in the first place, 58 in the second and 28 in the third before D140 was mended.
+
+case: who-flees-in-a-ruin-does-not-shake
+cell: Arkngthand, Hall of Centrifuge
+run Player->SetHealth 9000
+run PlaceAtPC "nels llendo" 1 250 1
+wait here nels llendo == 1 within 3
+let s = shakes nels llendo
+run @nels llendo: SetHealth 5000
+run @nels llendo: SetFlee 100
+run @nels llendo: SetFight 0
+do Ash.Hurt nels llendo 1
+keep W for 2
+pause 8
+expect shakes nels llendo <= 40
+
+case: who-flees-in-a-house-does-not-shake
+cell: Balmora, Guild of Mages
+run Player->SetHealth 9000
+run PlaceAtPC "nels llendo" 1 200 1
+wait here nels llendo == 1 within 3
+let s = shakes nels llendo
+run @nels llendo: SetHealth 5000
+run @nels llendo: SetFlee 100
+run @nels llendo: SetFight 0
+do Ash.Hurt nels llendo 1
+keep W for 2
+pause 8
+expect shakes nels llendo <= 15
+
+case: who-chases-in-a-house-does-not-shake
+cell: Balmora, Guild of Mages
+run Player->SetHealth 9000
+run PlaceAtPC "nels llendo" 1 200 1
+wait here nels llendo == 1 within 3
+let s = shakes nels llendo
+run @nels llendo: SetHealth 5000
+run @nels llendo: StartCombat Player
+keep S for 2
+keep A for 2
+keep W for 2
+keep D for 2
+pause 3
+expect shakes nels llendo <= 15
+
+# Peace: following the player round corners.
+case: who-follows-does-not-shake
+cell: Seyda Neen, Arrille's Tradehouse
+run PlaceAtPC "fargoth" 1 200 1
+wait here fargoth == 1 within 3
+let s = shakes fargoth
+run @fargoth: AiFollow Player 0 0 0 0
+keep S for 3
+keep A for 3
+keep W for 3
+pause 6
+expect shakes fargoth <= 12

@@ -228,6 +228,10 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	AActor* Owner = GetOwner();
 	if (!Owner || !Mesh) return;
+	// Who fights is moved by the fight alone. A script's order or a fall could wake this meanwhile, and the two then pulled them to and
+	// fro (D140). Resume() wakes it after the fight.
+	UAshCombatComponent* Body = Owner->FindComponentByClass<UAshCombatComponent>();
+	if (Body && Body->IsFighting()) { bFalling = false; SetComponentTickEnabled(false); return; }
 	if (bFalling) { Fall(DeltaTime); return; }
 	// Nobody moves while a menu is up (the pose component holds their clips). Whoever is talked to stands, finishes a
 	// gesture and turns to look.
@@ -237,6 +241,20 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		if (State == EState::Walk || State == EState::Turn) StartIdle(false);
 		if (State == EState::Idle) TurnToWatched(DeltaTime);
 		else if ((Timer -= DeltaTime) <= 0.f) StartIdle(false);
+		return;
+	}
+	// In deep water: to whom or where they were going, else home. On the ground again they go on as before.
+	// Under water by some mishap: up, and to land.
+	if (Body && !Body->bAfloat && Body->bCanSwim && Body->GaspsForAir()) Body->bAfloat = true;
+	if (Body && Body->bAfloat)
+	{
+		const bool bAfter = Package == EPackage::Follow && Other.IsValid();
+		const FVector Goal = bAfter ? Other->GetActorLocation() : Package == EPackage::Travel || Package == EPackage::Escort ? Dest : Home;
+		const bool bThere = bAfter && FVector::Dist2D(Goal, Owner->GetActorLocation()) < FollowDistance;
+		const bool bMoves = Body->Swim(bThere ? FVector(Owner->GetActorLocation().X, Owner->GetActorLocation().Y, Goal.Z) : Goal, 200.f, DeltaTime);
+		UObject* Clip = bMoves ? Body->SwimMove.Get() : Body->SwimIdle.Get();
+		Play(Clip ? Clip : Idle.Get());
+		if (!Body->bAfloat) { Settle = Owner->GetActorLocation(); Playing = nullptr; StartIdle(false); Timer = 0.2f; }
 		return;
 	}
 	// Where the last step was headed: the height follows smoothly, so finish it after stopping.
@@ -278,7 +296,9 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	if (Package == EPackage::Travel || Package == EPackage::Escort) Target = Dest;
 	const float Remaining = float(FVector::Dist2D(Target, Loc));
 	// Random walks go straight; errands follow the pathgrid.
-	const FVector Steer = Package == EPackage::Wander && !bStroll ? Target
+	// Up to the breast in water they go straight, as when they swim: the paths would lead them back out.
+	const bool bWet = Body && Body->bHasWater && Body->bCanSwim && Loc.Z < Body->WaterLevel - Body->BodyTop * 0.6f && Package != EPackage::Wander;
+	const FVector Steer = bWet || (Package == EPackage::Wander && !bStroll) ? Target
 		: Path.Next(Owner, Target, Package == EPackage::Follow ? Other.Get() : nullptr, DeltaTime);
 	FVector ToTarget = Steer - Loc;
 	ToTarget.Z = 0.f;
@@ -349,7 +369,9 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	const bool bWall = GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Dir * 60.f, ECC_Visibility, Params);
 	const TOptional<float> G = GroundBelow(FVector(Next.X, Next.Y, Ground + FootOffset));
 	if (bWall && UAshDoorComponent::OpenForWalker(Hit.GetActor(), Loc)) return;  // wait for it to swing
-	if (bWall || !G || FMath::Abs(*G - Ground) > 45.f || TooDeep(*G))
+	const bool bErrand = Package != EPackage::Wander && Body && Body->bCanSwim;  // they wade on, and swim where it is deep
+	if (bErrand && !bWall && (G ? Body->Deep(*G) : Loc.Z < WaterLevel + 30.f && bHasWaterLevel)) { Body->bAfloat = true; return; }
+	if (bWall || !G || FMath::Abs(*G - Ground) > 45.f || (TooDeep(*G) && !bErrand))
 	{
 		StuckTime += DeltaTime;
 		if (Package != EPackage::Wander)
@@ -496,7 +518,7 @@ void UAshWanderComponent::Resume()
 {
 	if (!Mesh || !Idle) return;
 	if (const AActor* Owner = GetOwner())
-		if (const TOptional<float> G = GroundBelow(Owner->GetActorLocation())) FootOffset = float(Owner->GetActorLocation().Z) - *G;
+		if (const TOptional<float> G = GroundBelow(Owner->GetActorLocation()); G && !(Owner->FindComponentByClass<UAshCombatComponent>() && Owner->FindComponentByClass<UAshCombatComponent>()->bAfloat)) FootOffset = float(Owner->GetActorLocation().Z) - *G;
 	Playing = nullptr;
 	StartIdle(false);
 	SetComponentTickEnabled(true);

@@ -187,7 +187,7 @@ Each card: read the line with `questcheck`, write `tests/sources/<line>.src`, ru
 | B-c | Creatures use weapons and block; others' gear wears | B-041, B-028 | S | | creatures done 29 Dec; wear of others' gear goes with D-a
 | B-d | Friends and guards help; people react to crime and to a friend's blow | B-043, B-044, B-074 | M | | done 29 Dec (`fights.txt`) |
 | B-e | People make way, walk by path points, keep hours, wear their best, carry torches | B-045, B-031 | M | Nobody walks through anybody; at night torches | making way, paths and torches done 29 Dec; hours and best clothes open |
-| B-f | Swimming, drowning, flying at peace | B-046 | M | |
+| B-f | Swimming, drowning, flying at peace | B-046 | M | **Done 29 December** (`water.txt`); left: others jump |
 | B-g | Mercenaries' terms | B-085 | S | |
 | B-h | Arrows stay where they hit, soul gems show their soul (lane D) | B-068, B-069 | S | | done 29 Dec (`a-missed-arrow-stays`) |
 | B-i | Movement: strafing, jumping, swimming clips | B-100 | M | |
@@ -217,10 +217,11 @@ Each card: read the line with `questcheck`, write `tests/sources/<line>.src`, ru
 | E-3 | Moons, stars, drifting clouds, the red moon. **Done 29 December**; the owner has yet to see it ([spec/world.md](../spec/world.md) §4) | B-026 | M |
 | E-4 | Mournhold under the sky | B-020 | M |
 | E-5 | Things that move: levers, machines (**done 29 December**); left: banners, striders, lava | B-022, B-023, B-058 | L |
-| E-6 | Water moves, sea floor beyond the edge, storms push | B-090, B-091, B-080 | M |
+| E-6 | Water moves (**done 29 December**); left: splashes in the air, sea floor beyond the edge, storms push | B-090, B-091, B-080 | M |
 | E-7 | Sounds: distances, wind, under water, music for title, level and death; light from the flame. **Done 29 December**; nobody has listened yet ([spec/world.md](../spec/world.md) §2, §3) | B-088, B-089, B-077 | S |
 | E-8 | Slow stretches, memory over hours, a sign while land loads | D19, B-105, B-106 | M |
 | E-9 | **Done 29 December.** Quest buildings right from afar; doors stop at people; place names | B-092, B-076, B-078 | S |
+| E-10 | **Weather one can feel**: rain that splashes on ground and roofs, runs down and wets what it falls on; ash and blight storms as moving clouds of dust that thicken, dim the light and drive past; snow that drifts and settles on Solstheim; mist over swamps; lightning that lights the land. With the engine's own particle system (Niagara) and volumetric fog. The kinds and times of weather stay the data's. With E-6: storms push | asked for by the owner, 29 Dec; B-080 | L |
 
 ## F. Screens (stage 5)
 | Card | Do | Items | Size |

@@ -229,6 +229,8 @@ float AshOptions::WalkingPace() { return Read(TEXT("WalkingPace"), 1.f); }
 bool AshOptions::StarterSpells() { return Read(TEXT("StarterSpells"), 0.f) > 0.f; }
 bool AshOptions::CompassEnemies() { return Read(TEXT("CompassEnemies"), 1.f) > 0.f; }
 void AshOptions::ToggleShowFps() { Write(TEXT("ShowFps"), ShowFps() ? 0.f : 1.f); }
+bool AshOptions::MotionBlur() { return Read(TEXT("MotionBlur"), 0.f) > 0.f; }
+void AshOptions::ToggleMotionBlur() { Write(TEXT("MotionBlur"), MotionBlur() ? 0.f : 1.f); }
 bool AshOptions::SlowMagicka() { return Read(TEXT("SlowMagicka"), 1.f) > 0.f; }
 void AshOptions::ToggleSlowMagicka() { Write(TEXT("SlowMagicka"), SlowMagicka() ? 0.f : 1.f); }
 void AshOptions::ToggleSlowHealing() { Write(TEXT("SlowHealing"), SlowHealing() ? 0.f : 1.f); }

@@ -18,6 +18,8 @@
 #include "AshCharacter.h"
 #include "AshFirstPerson.h"
 #include "AshCombat.h"
+#include "AshDrift.h"
+#include "AshRipples.h"
 #include "AshCombatComponent.h"
 #include "AshCount.h"
 #include "AshFade.h"
@@ -418,6 +420,26 @@ private:
 		if (Head == TEXT("worn")) return N(Inv->IsKindEquipped(Low) ? 1 : 0);
 		if (Head == TEXT("lit")) return N(Inv->Lit.Equals(Low) ? 1 : 0);  // the light in hand
 		if (Head == TEXT("burnt")) return N(Inv->Burnt.FindRef(Low));  // seconds of it used up
+		if (Head == TEXT("shakes"))  // how often someone went back and forth between frames, since the first asking
+		{
+			UAshPoseComponent::bCountShakes = true;
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshPoseComponent* Body = R ? R->GetOwner()->FindComponentByClass<UAshPoseComponent>() : nullptr;
+			return Body ? N(Body->Shakes) : No(TEXT("no ") + Rest + TEXT(" here"));
+		}
+		if (Head == TEXT("from-home"))  // cm a fish or flyer has gone from its place
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshDriftComponent* Fr = R ? R->GetOwner()->FindComponentByClass<UAshDriftComponent>() : nullptr;
+			return Fr ? N(Fr->FromHome()) : No(Rest + TEXT(" does not drift"));
+		}
+		if (Head == TEXT("rings")) { const UAshRippleSubsystem* S = World()->GetSubsystem<UAshRippleSubsystem>(); return N(S ? S->Made : 0); }
+		if (Head == TEXT("afloat") || Head == TEXT("air"))  // whether someone swims; how long their breath lasts
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshCombatComponent* Body = R ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+			return Body ? N(Head == TEXT("air") ? Body->Air : Body->bAfloat ? 1 : 0) : No(TEXT("no ") + Rest + TEXT(" here"));
+		}
 		if (Head == TEXT("creaks")) { const UAshAmbienceSubsystem* A = World()->GetSubsystem<UAshAmbienceSubsystem>(); return N(A ? A->Creaks : 0); }
 		if (Head == TEXT("cast-movement"))  // the player's hands have a movement for the last spell
 		{

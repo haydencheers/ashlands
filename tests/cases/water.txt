@@ -1,0 +1,88 @@
+# The water: who swims, who drowns, who stays ashore, and rings on it (B-046, B-090, D132). South of Seyda Neen the shore falls off
+# to seven metres within thirty metres.
+
+case: a-fighter-swims-after-the-player
+cell: Seyda Neen, Fargoth's House
+go outdoors by -14336 -76800 100
+run Player->SetHealth 9000
+run PlaceAtPC "nels llendo" 1 100 1
+wait here nels llendo == 1 within 3
+run @nels llendo: SetHealth 5000
+do Ash.Goto -18923 103800 -60
+run @nels llendo: StartCombat Player
+wait afloat nels llendo == 1 within 20
+wait distance nels llendo < 260 within 20
+expect air nels llendo > 15
+hold afloat nels llendo == 1 for 3
+
+case: a-guar-stays-ashore
+cell: Seyda Neen, Fargoth's House
+go outdoors by -14336 -76800 100
+run Player->SetHealth 9000
+run PlaceAtPC "guar_feral" 1 100 1
+wait here guar_feral == 1 within 3
+do Ash.Goto -18923 104000 -60
+run @guar_feral: StartCombat Player
+pause 10
+expect afloat guar_feral == 0
+expect distance guar_feral > 400
+
+case: who-is-under-water-comes-up-for-air
+cell: Seyda Neen, Fargoth's House
+go outdoors by -14336 -76800 100
+run PlaceAtPC "nels llendo" 1 100 1
+wait here nels llendo == 1 within 3
+pause 1
+run @nels llendo: SetPos y -78848
+run @nels llendo: SetPos z -600
+wait air nels llendo < 18.9 within 5
+wait air nels llendo == 20 within 12
+expect dead nels llendo == 0
+
+case: fish-swim-about-at-peace
+cell: Seyda Neen, Fargoth's House
+go outdoors by -14336 -76800 100
+do Ash.Goto -18923 104400 -80
+pause 1
+run PlaceAtPC "dreugh_koal" 1 300 1
+wait here dreugh_koal == 1 within 3
+run @dreugh_koal: SetFight 0
+wait from-home dreugh_koal > 150 within 40
+
+case: rings-about-who-wades
+tags: quick
+cell: Seyda Neen, Fargoth's House
+go outdoors by -14336 -76800 100
+do Ash.Goto -18923 102300 60
+pause 2
+let n = rings
+keep S for 2
+expect rings > $n + 2
+
+# Held under, they drown when their breath is out.
+case: who-is-held-under-drowns
+cell: Seyda Neen, Fargoth's House
+go outdoors by -14336 -76800 100
+run PlaceAtPC "arrille" 1 100 1
+wait here arrille == 1 within 3
+pause 1
+run @arrille: SetHealth 5
+run @arrille: SetPos y -78848
+until dead arrille == 1 do Ash.Run @arrille SetPos z -600 every 0.5 within 40
+expect bounty == 0
+
+# A companion swims along, and walks out again on the far side.
+case: a-companion-swims-along
+cell: Seyda Neen, Fargoth's House
+go outdoors by -14336 -76800 100
+run PlaceAtPC "arrille" 1 100 1
+wait here arrille == 1 within 3
+run @arrille: SetHealth 5000
+run Player->SetHealth 9000
+run @arrille: AiFollow Player 0 0 0 0
+do Ash.Goto -18923 103800 -60
+wait afloat arrille == 1 within 20
+wait distance arrille < 350 within 90
+do Ash.Goto -18923 101376 200
+wait afloat arrille == 0 within 90
+wait distance arrille < 350 within 90

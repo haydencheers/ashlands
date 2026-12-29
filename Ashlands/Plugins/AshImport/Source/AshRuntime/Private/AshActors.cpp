@@ -1,4 +1,5 @@
 #include "AshActors.h"
+#include "AshDrift.h"
 #include "AshStreet.h"
 
 #include "AshFree.h"
@@ -333,9 +334,28 @@ void UAshPoseComponent::FireNotifies(float From, float To)
 			}
 }
 
+bool UAshPoseComponent::bCountShakes = false;
+
+void UAshPoseComponent::CountShakes(float DeltaTime)
+{
+	const AActor* Me = GetOwner();
+	if (!Me) return;
+	const FVector At = Me->GetActorLocation(), Step = At - ShakeAt;
+	const float Yaw0 = float(Me->GetActorRotation().Yaw), Turn = FMath::FindDeltaAngleDegrees(ShakeYaw, Yaw0);
+	const TCHAR* What = nullptr;
+	if (Step.Size() > 0.5 && ShakeStep.Size() > 0.5 && Step.Size() < 100.0 && (Step.GetSafeNormal() | ShakeStep.GetSafeNormal()) < -0.2) What = TEXT("steps");
+	else if (FMath::Abs(Turn) > 1.f && FMath::Abs(ShakeTurn) > 1.f && Turn * ShakeTurn < 0.f) What = TEXT("turns");
+	else if (Step.Size() > 2.0 && ShakeStep.Size() > 2.0 && FVector::DotProduct(Step.GetSafeNormal(), ShakeStep.GetSafeNormal()) < 0.8) What = TEXT("swerves");
+	SinceClip += DeltaTime;
+	if (Current != ShakeClip) { if (SinceClip < 0.1f) What = TEXT("clips"); SinceClip = 0.f; ShakeClip = Current; }
+	if (What) { ++Shakes; UE_LOG(LogAshActors, Display, TEXT("%s shakes: %s"), *Me->GetActorNameOrLabel(), What); }
+	ShakeAt = At; ShakeStep = Step; ShakeYaw = Yaw0; ShakeTurn = Turn;
+}
+
 void UAshPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (bCountShakes) CountShakes(DeltaTime);
 	if (!Current) return;
 	// Menus stop the world, but not whoever is being talked to (and only actors: not the player's own arms).
 	const AActor* Me = GetOwner();
@@ -1213,7 +1233,15 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 		const uint32 CreaFlags = Who->type == BaseType::Creature && Who->actor ? Who->actor->flags : 0;
 		C->bFlies = (CreaFlags & 0x20) != 0;
 		C->bSwims = (CreaFlags & 0x70) == 0x10 && (!CH.isInterior() || ((CH.flags & 0x2) && CH.waterHeight));
-		if (C->bSwims) C->WaterLevel = (CH.isInterior() ? *CH.waterHeight : 0.f) * kActorScale;
+		C->bHasWater = !CH.isInterior() || ((CH.flags & 0x2) && CH.waterHeight);
+		if (C->bHasWater) C->WaterLevel = (CH.isInterior() ? *CH.waterHeight : 0.f) * kActorScale;
+		C->bCanSwim = Who->type != BaseType::Creature || (CreaFlags & 0x10);
+		if (C->bCanSwim && C->bHasWater)
+		{
+			C->SwimMove = Assets->Clip(S, "SwimRunForward", true);
+			if (!C->SwimMove) C->SwimMove = Assets->Clip(S, "SwimWalkForward", true);
+			C->SwimIdle = Assets->Clip(S, "IdleSwim", true);
+		}
 		const FBox Body = Asset.Mesh->GetImportedBounds().GetBox();
 		C->BodyMid = float(Body.GetCenter().Z * Scale.Z);
 		C->BodyTop = float(Body.Max.Z * Scale.Z);
@@ -1265,6 +1293,18 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 				for (const char* Way : {"WalkBack", "WalkLeft", "WalkRight"}) C->Sidles.Add(Assets->Clip(S, (std::string(Way) + Held).c_str()));
 		A->AddInstanceComponent(C);
 		C->RegisterComponent();
+		if ((C->bFlies || C->bSwims) && Who->actor && Who->actor->wanders && Who->actor->wanderDistance > 0)
+		{
+			UAshDriftComponent* Fr = NewObject<UAshDriftComponent>(A, TEXT("Drift"));
+			float Pace = 0.f;
+			Fr->Idle = Idle;
+			Fr->Move = C->bSwims ? Assets->Clip(S, "SwimWalkForward", true, nullptr, &Pace) : nullptr;
+			if (!Fr->Move) { Pace = WalkSpeed; Fr->Move = Walk; }
+			Fr->Speed = FMath::Clamp(Pace * float(Scale.Z), 60.f, 260.f);
+			Fr->Round = FMath::Min(float(Who->actor->wanderDistance) * kActorScale, 3000.f);
+			A->AddInstanceComponent(Fr);
+			Fr->RegisterComponent();
+		}
 	}
 
 	// Blocks the player (docs/importer.md "Player"), sized from the mesh bounds; ignores sight and camera traces.

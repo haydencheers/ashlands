@@ -178,6 +178,9 @@ private:
 	// Gives every water plane (tag AshWater) our water material with the player's water texture.
 	void ApplyWater(ULevel* Level);
 	void OnWorldReady(const UWorld::FActorsInitializedParams& Params);
+public:
+	class UMaterialInstanceDynamic* WaterMaterial() const { return Water; }
+private:
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Water;
 	FDelegateHandle WorldReadyHandle;
 	UTexture2DArray* LandTextures();

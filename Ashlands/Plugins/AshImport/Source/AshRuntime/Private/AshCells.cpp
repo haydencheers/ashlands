@@ -362,6 +362,9 @@ ash::esm::MergedCell CellsOne(const FAshPlacement& P)
 	R.ref.pos = {float(P.Position.X), float(P.Position.Y), float(P.Position.Z)};
 	R.ref.rot = {0.f, 0.f, P.Yaw};
 	Cell.refs.push_back(std::move(R));
+	// The room it stands in, or it would pass for outdoors: with the sea at height 0 in a dry house.
+	if (const ash::esm::WorldDatabase* Db = FAshCellBuilder::Records())
+		if (const ash::esm::MergedCell* In = Db->findInterior(TCHAR_TO_UTF8(*P.Cell))) Cell.header = In->header;
 	return Cell;
 }
 }  // namespace

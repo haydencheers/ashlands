@@ -46,6 +46,10 @@ public:
 	bool bPerson = false;
 	UPROPERTY() TObjectPtr<UAshClip> Holding;  // what the left arm does all the while: holds a torch
 	float ArmWeight() const { return Holds; }  // (tests)
+	// How often the body went back and forth from one frame to the next: steps, turns, and changes of clip within a tenth of a
+	// second. The eye sees it as a blur (D38, D140). Counted once a test has asked.
+	int32 Shakes = 0;
+	static bool bCountShakes;
 	UPROPERTY() TObjectPtr<UAshClip> Gait;  // for the legs of one who moves while another clip plays
 	float LookYaw() const { return Yaw; }   // degrees right of ahead (tests)
 	float LegWeight() const { return Under; }
@@ -58,6 +62,10 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
+	void CountShakes(float DeltaTime);
+	FVector ShakeAt = FVector::ZeroVector, ShakeStep = FVector::ZeroVector;
+	float ShakeYaw = 0.f, ShakeTurn = 0.f, SinceClip = 1.f;
+	UPROPERTY() TObjectPtr<UAshClip> ShakeClip;
 	void Pose();
 	void FireNotifies(float From, float To);
 	UPROPERTY() TObjectPtr<UAshClip> Current;

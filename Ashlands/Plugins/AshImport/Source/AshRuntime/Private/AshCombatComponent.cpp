@@ -29,6 +29,7 @@
 
 #include "ash/combat/Combat.h"
 #include "ash/esm/WorldDatabase.h"
+#include "ash/magic/Magic.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshCombat, Log, All);
 
@@ -400,7 +401,7 @@ void UAshCombatComponent::StartCombat(AActor* Who, bool bOrdered)
 		UE_LOG(LogAshCombat, Display, TEXT("%s runs at %.0f cm/s"), *GetOwner()->GetActorNameOrLabel(), Pace);
 		State = EState::Chase;
 		const AActor* Owner = GetOwner();
-		if (const TOptional<float> G = GroundBelow(Owner->GetActorLocation())) { FootOffset = float(Owner->GetActorLocation().Z) - *G; bFootMeasured = true; }
+		if (const TOptional<float> G = GroundBelow(Owner->GetActorLocation()); G && !bAfloat) { FootOffset = float(Owner->GetActorLocation().Z) - *G; bFootMeasured = true; }
 		// Whoever follows them by their AI package (a crew, a bodyguard) takes their side.
 		for (UAshCombatComponent* C : All(GetWorld()))
 			if (C != this && C->GetOwner() != Who && !C->IsDead() && !C->IsFighting())
@@ -636,6 +637,7 @@ void UAshCombatComponent::Retreat(float DeltaTime, const AActor* From)
 	const FVector Loc = Owner->GetActorLocation();
 	const UAshWanderComponent* Wc = Owner->FindComponentByClass<UAshWanderComponent>();
 	FledFor += DeltaTime;
+	const double Now = GetWorld()->GetTimeSeconds();
 	if (FledFor > 12.f || FVector::Dist(Loc, From->GetActorLocation()) > 2500.f) { StopCombat(); return; }
 	const FVector Away = (Loc - From->GetActorLocation()).GetSafeNormal2D();
 	const float Speed = Pace;
@@ -646,25 +648,61 @@ void UAshCombatComponent::Retreat(float DeltaTime, const AActor* From)
 		MoveFree(Loc + Away * 500.f, Speed, DeltaTime);
 		return;
 	}
-	FCollisionQueryParams Q(SCENE_QUERY_STAT(AshCombatFlee), false, Owner);
-	const float Ground = float(Loc.Z) - FootOffset;
-	for (const float Turn : {0.f, 45.f, -45.f, 90.f, -90.f, 135.f, -135.f})
+	if (bAfloat || (bHasWater && bCanSwim && GroundBelow(Loc) && Deep(*GroundBelow(Loc))))
 	{
-		const FVector Dir = Away.RotateAngleAxis(Turn, FVector::UpVector);
-		FHitResult H;
-		const FVector Chest(Loc.X, Loc.Y, Ground + 60.f);
-		if (GetWorld()->LineTraceSingleByChannel(H, Chest, Chest + Dir * 80.f, ECC_Visibility, Q)) continue;
-		const FVector Next = Loc + Dir * Speed * DeltaTime;
-		const TOptional<float> G = GroundBelow(Next);
-		if (!G || FMath::Abs(*G - Ground) > 60.f) continue;
-		Play(Run ? Run.Get() : (Wc ? Wc->Walk.Get() : nullptr), true);
-		Face(Loc + Dir * 200.f, DeltaTime, 720.f);
-		Owner->SetActorLocation(FVector(Next.X, Next.Y, *G + FootOffset), true);
+		bAfloat = true;
+		Play(MoveClip(), true);
+		Swim(Loc + Away * 500.f, FMath::Min(Speed * 0.55f, 260.f), DeltaTime);
 		return;
 	}
-	// Cornered: turn and fight.
-	State = EState::Chase;
-	FledFor = -20.f;
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(AshCombatFlee), false, Owner);
+	const float Ground = float(Loc.Z) - FootOffset;
+	const FVector Chest(Loc.X, Loc.Y, Ground + 60.f);
+	// How far it is open that way, up to four metres; 0: not one step.
+	auto Room = [&](const FVector& Dir)
+	{
+		FHitResult H;
+		const float Far = GetWorld()->LineTraceSingleByChannel(H, Chest, Chest + Dir * 400.f, ECC_Visibility, Q) ? H.Distance : 400.f;
+		if (Far < 60.f) return 0.f;
+		const TOptional<float> G = GroundBelow(Loc + Dir * 50.f);
+		return G && !Deep(*G) && FMath::Abs(*G - Ground) < 60.f ? Far : 0.f;
+	};
+	// A way out is chosen for its room and for leading away, and kept: chosen anew every frame, they went to and fro (D140).
+	FleeKeep -= DeltaTime;
+	if (FleeWay.IsZero() || FleeKeep <= 0.f || Room(FleeWay) <= 0.f)
+	{
+		const FVector Before = FleeWay;
+		float Best = 0.f;
+		FleeWay = FVector::ZeroVector;
+		for (int32 I = 0; I < 16; ++I)
+		{
+			const FVector Dir = Away.RotateAngleAxis(I * 22.5f, FVector::UpVector);
+			const float Open = Room(Dir);
+			if (Open <= 0.f) continue;
+			const float Score = Open / 400.f * 0.8f + float(Dir | Away) + (Before.IsZero() ? 0.f : 0.5f * float(Dir | Before)) + 2.f;
+			if (Score > Best) { Best = Score; FleeWay = Dir; }
+		}
+		FleeKeep = 0.8f;
+		if (FleeWay.IsZero() || FVector::Dist2D(Loc, From->GetActorLocation()) < 200.f && (FleeWay | Away) < -0.8f)
+		{
+			// Cornered: turn and fight.
+			FleeWay = FVector::ZeroVector;
+			State = EState::Chase;
+			FledFor = -20.f;
+			return;
+		}
+	}
+	Course = Course.IsZero() || Now - TurnedAt > 0.25 ? FleeWay : FMath::VInterpNormalRotationTo(Course, FleeWay, DeltaTime, 540.f);
+	TurnedAt = Now;
+	const FVector Next = Loc + Course * Speed * DeltaTime;
+	const TOptional<float> G = GroundBelow(Next);
+	Play(Run ? Run.Get() : (Wc ? Wc->Walk.Get() : nullptr), true);
+	Face(Loc + Course * 200.f, DeltaTime, 540.f);
+	FHitResult Close;
+	const bool bShut = GetWorld()->LineTraceSingleByChannel(Close, Chest, Chest + Course * 45.f, ECC_Visibility, Q);
+	if (!bShut && G && FMath::Abs(*G - Ground) < 60.f)
+		Owner->SetActorLocation(FVector(Next.X, Next.Y, AshSmoothZ(float(Loc.Z), *G + FootOffset, DeltaTime, GroundUpright)), true);
+	// else it turns on the spot, within half a second, to the way chosen
 }
 
 void UAshCombatComponent::LandAttack()
@@ -722,6 +760,8 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	// Menus, conversations and message boxes stop the fight, as they stop time in the original.
 	if (const UAshScriptSubsystem* Sc = UAshScriptSubsystem::Get(this); Sc && Sc->IsMenuMode()) return;
 	if (bDead) { TryReturn(); return; }
+	Breathe(DeltaTime);
+	if (bDead) return;
 	// At peace this ticks four times a second; the first tick of a fight still brings that quarter second, and a cliff racer went
 	// all of it, 1.7 m, in one frame (D33).
 	if (State != EState::Peace) DeltaTime = FMath::Min(DeltaTime, GetWorld()->GetDeltaSeconds());
@@ -783,11 +823,13 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			return;
 		case EState::Recover:
 			Face(T->GetActorLocation(), DeltaTime);
-			if ((SidleFor -= DeltaTime) > 0.f && Sidle(SidleWay, DeltaTime)) {}
+			SidleFor -= DeltaTime;
+			if (SidleFor > 0.f && !Sidle(SidleWay, DeltaTime)) SidleFor = 0.f;  // no room: not again next frame
+			if (SidleFor > 0.f) {}
 			else if (FVector::Dist2D(T->GetActorLocation(), Owner->GetActorLocation()) > Reach() * 0.9f && Approach(T, DeltaTime))
-				Play(MoveClip(), true);
+				Legs(true);
 			else
-				Play(IdleClip(), true);
+				Legs(false);
 			if ((Timer -= DeltaTime) <= 0.f) State = EState::Chase;
 			return;
 		case EState::Flee:
@@ -863,7 +905,7 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		CalmUntil = Now + 15.0;
 		return;
 	}
-	Play(bGoes && Stood < 0.8 ? MoveClip() : IdleClip(), true);
+	Legs(bGoes && Stood < 0.8);
 }
 
 bool UAshCombatComponent::KeepsDistance(float Distance)
@@ -948,6 +990,7 @@ int32 UAshCombatComponent::Grip()
 
 UObject* UAshCombatComponent::IdleClip()
 {
+	if (bAfloat && SwimIdle) return SwimIdle;
 	if (!bCreature && ArmedIdles.IsValidIndex(Grip()) && ArmedIdles[Grip()]) return ArmedIdles[Grip()];
 	if (UObject* Armed = bCreature ? nullptr : (WeaponId().IsEmpty() ? IdleHandToHand.Get() : IdleOneHand.Get())) return Armed;
 	const UAshWanderComponent* Wc = GetOwner()->FindComponentByClass<UAshWanderComponent>();
@@ -956,9 +999,81 @@ UObject* UAshCombatComponent::IdleClip()
 
 UObject* UAshCombatComponent::MoveClip()
 {
+	if (bAfloat && SwimMove) return SwimMove;
 	if (!bCreature && ArmedRuns.IsValidIndex(Grip()) && ArmedRuns[Grip()]) return ArmedRuns[Grip()];
 	const UAshWanderComponent* Wc = GetOwner()->FindComponentByClass<UAshWanderComponent>();
 	return Run ? Run.Get() : (Wc ? Wc->Walk.Get() : nullptr);
+}
+
+bool UAshCombatComponent::Drift(const FVector& Goal, float Speed, float DeltaTime)
+{
+	Face(Goal, DeltaTime, 90.f);
+	return MoveFree(Goal, Speed, DeltaTime);
+}
+
+void UAshCombatComponent::Legs(bool bGoes)
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (bGoes != bRan && (Now - RanSince > 0.25 || Now < RanSince)) { bRan = bGoes; RanSince = Now; }
+	Play(bRan ? MoveClip() : IdleClip(), true);
+}
+
+void UAshCombatComponent::Breathe(float DeltaTime)
+{
+	if (bCreature || !bHasWater) return;
+	const UAshMagicSubsystem* Mg = UAshMagicSubsystem::Get(this);
+	const bool bUnder = GetOwner()->GetActorLocation().Z + BodyTop - 15.f < WaterLevel && !(Mg && Mg->Total(ash::magic::fx::WaterBreathing, Ref) > 0.f);
+	const ash::esm::WorldDatabase* D = CombatDb(this);
+	if (!bUnder || !bHadAir || !D)
+	{
+		bHadAir |= !bUnder;
+		Air = D ? D->gameFloat("fHoldBreathTime", 20.f) : 20.f;
+		DrownIn = 1.f;
+		return;
+	}
+	if ((Air -= DeltaTime) > 0.f || (DrownIn -= DeltaTime) > 0.f) return;
+	DrownIn = 1.f;
+	UE_LOG(LogAshCombat, Display, TEXT("%s is drowning"), *GetOwner()->GetActorNameOrLabel());
+	TakeHit(nullptr, D->gameFloat("fSuffocationDamage", 3.f), 0.f, false);
+}
+
+bool UAshCombatComponent::Swim(const FVector& Goal, float Speed, float DeltaTime)
+{
+	AActor* Owner = GetOwner();
+	const FVector Loc = Owner->GetActorLocation();
+	const float Top = WaterLevel - BodyTop * 0.72f;  // the feet, with the head out
+	FVector Dir = Goal - Loc;
+	Dir.Z = 0.f;
+	const float Far = float(Dir.Size());
+	Dir = Far > 1.f ? Dir / Far : FVector::ZeroVector;
+	const bool bDives = Goal.Z < Top - 70.f && Air > 7.f && Far < 1200.f;
+	const float Want = bDives ? float(Goal.Z) : Top;
+	if (Far > 10.f) Face(Loc + Dir * 200.f, DeltaTime, 240.f);
+	if (UAshPoseComponent* Pose = Cast<UAshPoseComponent>(Mesh)) Pose->Rate = 1.f;
+	FVector Next = Loc + Dir * FMath::Min(Speed * DeltaTime, Far);
+	FHitResult Wall;
+	const FVector Chest(Loc.X, Loc.Y, Loc.Z + BodyTop * 0.5f);
+	bool bWall = Far > 10.f && GetWorld()->LineTraceSingleByChannel(Wall, Chest, Chest + Dir * 60.f, ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(AshSwim), false, Owner)) && Wall.ImpactNormal.Z < 0.6f;
+	if (bWall)
+	{
+		// A bank no higher than one can climb out on is no wall; along any other.
+		FHitResult Bank;
+		const FVector Over = Loc + Dir * 90.f;
+		if (GetWorld()->LineTraceSingleByChannel(Bank, FVector(Over.X, Over.Y, WaterLevel + 160.f), FVector(Over.X, Over.Y, WaterLevel - 300.f), ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(AshSwimBank), false, Owner))
+			&& Bank.ImpactPoint.Z < WaterLevel + 90.f && !Bank.bStartPenetrating) bWall = false;
+		else
+		{
+			const FVector Out = Wall.ImpactNormal.GetSafeNormal2D(), Along = Dir - Out * (Dir | Out);
+			Next = Loc + (Wall.Distance > 25.f ? Along : Out * 0.3f) * Speed * DeltaTime;
+		}
+	}
+	// Out of the air into it falls fast; within it one rises and sinks slowly.
+	Next.Z = FMath::FInterpConstantTo(float(Loc.Z), Want, DeltaTime, Loc.Z > Top + 30.f ? 450.f : Speed * 0.7f);
+	const TOptional<float> G = GroundBelow(FVector(Next.X, Next.Y, FMath::Max(Next.Z, Loc.Z)));
+	if (G && Next.Z < *G + FootOffset) Next.Z = FMath::FInterpConstantTo(float(Loc.Z), *G + FootOffset, DeltaTime, 250.f);
+	if (G && *G > Top + 12.f && Next.Z <= *G + FootOffset + 5.f) { bAfloat = false; Playing = nullptr; }  // ground under the feet
+	Owner->SetActorLocation(Next);
+	return !bWall && Far > 10.f;
 }
 
 bool UAshCombatComponent::MoveFree(const FVector& Goal, float Speed, float DeltaTime)
@@ -1000,13 +1115,33 @@ bool UAshCombatComponent::MoveFree(const FVector& Goal, float Speed, float Delta
 	return true;
 }
 
+// Who finds no way stands for a moment before trying again, longer each time: trying every frame, they went and stood by turns (D140).
 bool UAshCombatComponent::Approach(const AActor* T, float DeltaTime, const FVector* Spot)
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now < HaltUntil && HaltUntil - Now < 5.0) return false;
+	const bool bGoes = ApproachNow(T, DeltaTime, Spot);
+	if (bGoes)
+	{
+		if (WentSince <= 0.0) WentSince = Now;
+		if (Now - WentSince > 0.5) HaltFor = 0.35f;
+	}
+	else
+	{
+		HaltUntil = Now + HaltFor;
+		HaltFor = FMath::Min(HaltFor * 1.6f, 1.5f);
+		WentSince = 0.0;
+	}
+	return bGoes;
+}
+
+bool UAshCombatComponent::ApproachNow(const AActor* T, float DeltaTime, const FVector* Spot)
 {
 	AActor* Owner = GetOwner();
 	const UAshWanderComponent* Wc = Owner->FindComponentByClass<UAshWanderComponent>();
 	const FVector Loc = Owner->GetActorLocation(), At = Spot ? *Spot : T->GetActorLocation();
 	const float Dist = float(FVector::Dist2D(At, Loc));
-	const FVector Steer = Path.Next(Owner, At, Spot ? nullptr : T, DeltaTime);
+	const FVector Steer = bHasWater && bCanSwim && Loc.Z < WaterLevel - BodyTop * 0.6f ? At : Path.Next(Owner, At, Spot ? nullptr : T, DeltaTime);  // in the water straight on
 	const float Speed = Pace;
 	// Into a run over a few steps.
 	const double Now = GetWorld()->GetTimeSeconds();
@@ -1020,6 +1155,22 @@ bool UAshCombatComponent::Approach(const AActor* T, float DeltaTime, const FVect
 		FVector Goal = !Spot && CanSee(T) ? At - (At - Loc).GetSafeNormal2D() * FMath::Min(Dist, Reach() * 0.85f) : Steer;
 		Goal.Z = At.Z + 60.f - BodyMid;
 		return MoveFree(Goal, Speed, DeltaTime);
+	}
+	if (bHasWater)
+	{
+		const FVector Before = Loc + (At - Loc).GetSafeNormal2D() * 60.f;
+		const TOptional<float> Here = GroundBelow(Loc), Front = GroundBelow(Before);
+		const bool bIn = bAfloat || (Here && Deep(*Here) && Loc.Z < WaterLevel);
+		if (bIn || (Front ? Deep(*Front) : Loc.Z < WaterLevel + 30.f))
+		{
+			if (bCanSwim)
+			{
+				bAfloat = true;
+				Swim(Spot ? At : At - (At - Loc).GetSafeNormal2D() * FMath::Min(Dist, Reach() * 0.7f), FMath::Min(Speed * 0.55f, 260.f), DeltaTime);
+				return true;
+			}
+			if (!bIn) return false;  // it stays on the shore
+		}
 	}
 	FVector Dir = Steer - Loc;
 	Dir.Z = 0.f;
@@ -1039,13 +1190,19 @@ bool UAshCombatComponent::Approach(const AActor* T, float DeltaTime, const FVect
 		if (UAshDoorComponent::OpenForWalker(Way.GetActor(), Loc)) return false;
 		// Against a wall: slide along it, or stand if it is square on, rather than run into it.
 		const FVector Out = Way.ImpactNormal.GetSafeNormal2D();
-		if (Way.Distance < 45.f && Way.ImpactNormal.Z < 0.6f && (Dir | Out) < 0.f)
+		if (Way.Distance < (bSliding ? 80.f : 45.f) && Way.ImpactNormal.Z < 0.6f && (Dir | Out) < 0.f)
 		{
+			bSliding = true;
 			Dir -= Out * (Dir | Out);
 			if (Dir.Size() < 0.35f) return false;
 			Dir.Normalize();
 		}
+		else bSliding = false;
 	}
+	else bSliding = false;
+	Course = Course.IsZero() || Now - TurnedAt > 0.25 ? Dir : FMath::VInterpNormalRotationTo(Course, Dir, DeltaTime, 540.f);
+	TurnedAt = Now;
+	Dir = Course;
 	const FVector Next = Loc + Dir * Stride;
 	const TOptional<float> G = GroundBelow(FVector(Next.X, Next.Y, Loc.Z));
 	// Up a step, or down to whatever floor there is: never level out over a drop. (Far above its feet: flying.)

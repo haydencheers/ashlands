@@ -59,6 +59,19 @@ public:
 	UPROPERTY() TObjectPtr<UObject> Peaceful;  // the idle of one without a wander component
 	float WaterLevel = 0.f;
 	float BodyMid = 0.f, BodyTop = 0.f;  // above the actor's origin, at its scale
+	// Those of the land in the water (B-046): people and some creatures swim where it is deep, the others stay out of it.
+	bool bHasWater = false, bCanSwim = false;
+	bool bAfloat = false;       // swimming just now
+	float Air = 20.f;           // s of breath left
+	bool GaspsForAir() const { return Air < 19.f; }
+	UPROPERTY() TObjectPtr<UObject> SwimMove;
+	UPROPERTY() TObjectPtr<UObject> SwimIdle;
+	bool Deep(float GroundZ) const { return bHasWater && GroundZ < WaterLevel - BodyTop * 0.72f; }
+	// A stroke towards the goal, at the surface, or down to who is under it while there is breath. Ends where one can stand.
+	bool Swim(const FVector& Goal, float Speed, float DeltaTime);
+	// Of a fish or a flyer at peace (AshDrift.h).
+	bool Drift(const FVector& Goal, float Speed, float DeltaTime);
+	void Show(UObject* Clip) { Play(Clip, true); }
 
 	// Tuning (remaster rules, I).
 	UPROPERTY(EditAnywhere, Category = "Ash|Combat") float SightRange = 1500.f;     // cm: hostile creatures notice the player
@@ -186,7 +199,20 @@ private:
 	UObject* MoveClip();
 	UObject* IdleClip();
 	FVector Heading = FVector::ZeroVector;  // of a flyer or swimmer
+	FVector Course = FVector::ZeroVector;   // of a walker: turns, but not from one frame to the next
+	FVector FleeWay = FVector::ZeroVector;  // the way out, kept for a while
+	float FleeKeep = 0.f;
+	bool bSliding = false;       // along a wall
+	double TurnedAt = 0.0, HaltUntil = 0.0, WentSince = 0.0;
+	float HaltFor = 0.35f;
+	bool ApproachNow(const AActor* T, float DeltaTime, const FVector* Spot);
 	void SetPace();
+	void Breathe(float DeltaTime);
+	void Legs(bool bGoes);   // run or stand; not one frame of each
+	bool bRan = false;
+	double RanSince = 0.0;
+	bool bHadAir = false;   // the head was above water once: who was put under it by the data does not drown
+	float DrownIn = 1.f;
 	float Turning = 0.f;      // degrees a second just now
 	float Going = 0.f;        // share of the full pace just now
 	double WentAt = 0.0;

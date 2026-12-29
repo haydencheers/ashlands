@@ -46,6 +46,9 @@ public:
 	void OpenMenu();
 	// The title screen (shown once at a plain start) and the options window.
 	void OpenTitle();
+	// The world behind the title: Vivec in the morning, from the water, with the rock that hangs over it (AshExterior starts it there).
+	bool WantsScenery() const;
+	static const FVector SceneryAt;
 	void OpenOptions(bool bFromTitle);
 	class SAshListWindow* OptionsWindow() const { return Options.Get(); }  // tests
 	bool IsTitleOpen() const { return Title.IsValid() || Options.IsValid(); }
@@ -101,6 +104,7 @@ public:
 	void PickTitle(int32 Index);
 private:
 	TSharedPtr<class SAshListWindow> Options;
+	void PoseScenery();
 	bool bTitleConsidered = false, bOptionsFromTitle = false;
 	void CloseTitle();
 	void CloseOptions();

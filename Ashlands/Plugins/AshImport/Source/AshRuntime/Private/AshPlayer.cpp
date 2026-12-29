@@ -800,6 +800,9 @@ void AAshPlayerCharacter::UpdateBurden(float DeltaTime)
 	OptionSensitivity = AshOptions::LookSensitivity();
 	bInvertY = AshOptions::InvertY();
 	Camera->SetFieldOfView(AshOptions::FieldOfView());
+	Camera->PostProcessSettings.bOverride_MotionBlurAmount = true;
+	Camera->PostProcessSettings.MotionBlurAmount = AshOptions::MotionBlur() ? 0.35f : 0.f;
+	Camera->PostProcessBlendWeight = 1.f;
 	UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(this);
 	UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this);
 	const UAshScriptSubsystem* Sc = GetGameInstance() ? GetGameInstance()->GetSubsystem<UAshScriptSubsystem>() : nullptr;

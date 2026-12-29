@@ -3,6 +3,7 @@
 // start), spawned into an empty map from the records and the player's files. The importer's ImportWorld and AddSky
 // are the reference.
 #include "AshCells.h"
+#include "AshSave.h"
 
 #include "AshAssets.h"
 #include "AshSky.h"
@@ -209,6 +210,7 @@ void FAshCellBuilder::BuildExteriorWorld(UWorld* World)
 		for (const ash::esm::PlacedRef& P : Office->refs)
 			if (P.ref.door && P.ref.door->cell.empty() && ash::esm::toLowerAscii(P.ref.baseId) == "chargen exit door")
 				Start = DoorArrival(*P.ref.door);
+	if (const UAshSaveSubsystem* Saves = UAshSaveSubsystem::Get(World); Saves && Saves->WantsScenery()) Start = FTransform(FRotator(0.f, 12.f, 0.f), UAshSaveSubsystem::SceneryAt);
 	// The empty map may bring a player start of its own; the game would pick between the two at random.
 	for (TActorIterator<APlayerStart> It(World); It; ++It) It->Destroy();
 	ExteriorSpawn<APlayerStart>(World, Start.GetLocation(), FRotator(0.f, Start.Rotator().Yaw, 0.f));

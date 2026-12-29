@@ -374,6 +374,59 @@ void BuildWater(FBuilder& B)
 	D->Roughness.Connect(0, B.Scalar(TEXT("Roughness"), 0.08f));
 	D->Specular.Connect(0, B.Scalar(TEXT("Specular"), 0.25f));
 	D->Opacity.Connect(0, B.Scalar(TEXT("SurfaceCoverage"), 0.f));
+	// The surface leans: a slow swell, rings about who moves in it (AshRipples.h: place, radius, height), and drops of rain.
+	B.M->bTangentSpaceNormal = false;
+	FString Rings = TEXT("float4 Ring[12] = {");
+	for (int32 I = 0; I < 12; ++I) Rings += FString::Printf(TEXT("%sR%d"), I ? TEXT(", ") : TEXT(""), I);
+	Rings += TEXT("};\n"
+		"float2 P = Here.xy;\n"
+		"float2 Lean = 0;\n"
+		"float Near = 1 / (1 + Far / 2500);\n"
+		"for (int W = 0; W < 7; ++W)\n"
+		"{\n"
+		"	float A = W * 2.39996 + 0.6;\n"
+		"	float2 Way = float2(cos(A), sin(A));\n"
+		"	float Long = 38 * pow(1.62, W);\n"
+		"	float K = 6.2831853 / Long;\n"
+		"	Lean += Way * cos(dot(P, Way) * K + 1.3 * sin(dot(P, Way.yx) * K * 0.37 + W) - Time * sqrt(981 * K) * 0.55) * (W < 3 ? Near : 1);\n"
+		"}\n"
+		"Lean *= 0.014 * Swell;\n"
+		"BRANCH if (Far < 5000)\n"
+		"{\n"
+		"	for (int I = 0; I < 12; ++I)\n"
+		"	{\n"
+		"		if (Ring[I].w <= 0) continue;\n"
+		"		float2 D = P - Ring[I].xy;\n"
+		"		float L = max(length(D), 0.01);\n"
+		"		float Wide = 11 + Ring[I].z * 0.13;\n"
+		"		float Off = (L - Ring[I].z) / Wide;\n"
+		"		Lean += D / L * sin(Off * 5.2) * exp(-Off * Off * 0.7) * Ring[I].w * 0.42 * saturate((5000 - Far) / 2000);\n"
+		"	}\n"
+		"	BRANCH if (Rain > 0 && Far < 2500)\n"
+		"		for (int J = 0; J < 3; ++J)\n"
+		"		{\n"
+		"			float2 Q = P / 26 + J * 17.3;\n"
+		"			float2 Cell = floor(Q);\n"
+		"			float3 H = frac(sin(float3(dot(Cell, float2(127.1, 311.7)), dot(Cell, float2(269.5, 183.3)), dot(Cell, float2(419.2, 371.9))) % 6.2831853) * 43758.5453);\n"
+		"			float Turn = Time * 1.4 + H.z;\n"
+		"			float Age = frac(Turn);\n"
+		"			if (frac(H.z * 7.7 + floor(Turn) * 0.618) > Rain) continue;\n"
+		"			float2 D = (frac(Q) - 0.3 - 0.4 * H.xy) * 26;\n"
+		"			float L = max(length(D), 0.01);\n"
+		"			float Off = (L - Age * 8) / 1.4;\n"
+		"			Lean += D / L * sin(Off * 3) * exp(-Off * Off) * (1 - Age) * 0.28 * saturate((2500 - Far) / 1500);\n"
+		"		}\n"
+		"}\n"
+		"return normalize(float3(-Lean, 1));");
+	auto* Surface = Hlsl(B, *Rings, CMOT_Float3, {{TEXT("Here"), B.New<UMaterialExpressionWorldPosition>()}, {TEXT("Time"), B.New<UMaterialExpressionTime>()}, {TEXT("Far"), B.New<UMaterialExpressionPixelDepth>()},
+		{TEXT("Swell"), B.Scalar(TEXT("Swell"), 1.f)}, {TEXT("Rain"), B.Scalar(TEXT("Rain"), 0.f)}});
+	for (int32 I = 0; I < 12; ++I)
+	{
+		FCustomInput& In = Surface->Inputs.AddDefaulted_GetRef();
+		In.InputName = *FString::Printf(TEXT("R%d"), I);
+		In.Input.Connect(5, B.Vector(*FString::Printf(TEXT("Ring%d"), I), FLinearColor(0, 0, 0, 0)));  // 5: all four numbers
+	}
+	D->Normal.Connect(0, Surface);
 	auto* Out = B.New<UMaterialExpressionSingleLayerWaterMaterialOutput>();
 	Out->ScatteringCoefficients.Connect(0, B.Vector(TEXT("Scattering"), FLinearColor(0.00006f, 0.00016f, 0.00019f)));
 	Out->AbsorptionCoefficients.Connect(0, B.Vector(TEXT("Absorption"), FLinearColor(0.0045f, 0.0020f, 0.0016f)));

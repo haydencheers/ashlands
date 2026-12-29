@@ -176,3 +176,12 @@ Unless marked otherwise the rules are ours (I).
 - It does not hold for buttons and menus, music, voices and loops. A creature's cry has a pitch of its own, by who it is, varied by 3 %.
 - `AshTone::Varied()` gives the pitch. A new sound of this kind uses it.
 - The creaks of Dwemer halls are heard one at a time, then 8 to 20 s of quiet.
+
+## 12. In and on the water (ours)
+
+- **Swimming**: where the water stands higher than 0.72 of their height, people swim, at 0.55 of their running speed and at most 260 cm/s, head out. They dive after somebody up to 12 m away while more than 7 s of breath are left.
+  Creatures swim if their record says so (flag 0x10); the others stay on the shore. At peace people keep out of deep water, but follow and travel through it.
+- **Breath**: as the player's: `fHoldBreathTime`, then `fSuffocationDamage` each second, not under Water Breathing. Only for people whose head was above water before, so that nobody the data puts under water drowns.
+- **Fish and flyers at peace** go about within their wander distance (at most 30 m), fish between bed and surface, flyers 1.8 m or more above the ground.
+- **Flight**: a way out is chosen for its room and for leading away, and kept for 0.8 s.
+- **Rings**: every 55 cm waded or swum, now and then about who stands, when somebody or an arrow falls in; twelve at once, within 40 m. Rain makes its own within 25 m.

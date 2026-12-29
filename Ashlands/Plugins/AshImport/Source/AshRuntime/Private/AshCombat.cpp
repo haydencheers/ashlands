@@ -24,6 +24,7 @@
 #include "AshMessages.h"
 #include "AshPlayer.h"
 #include "AshReference.h"
+#include "AshRipples.h"
 #include "AshScripts.h"
 #include "AshSky.h"
 #include "AshVoice.h"
@@ -398,7 +399,12 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 		if (Sting > 0.f && (Theirs || From == ThePlayer(W)))
 		{
 			if (From == ThePlayer(W)) HurtPlayer(Sting);
-			else DeliverSpellDamage(bToPlayer ? To : nullptr, From, Sting);
+			else
+			{
+				// The shield is the bearer's own doing: for a script that asks, struck by what they wield (Ingmar's sword raises one).
+				if (const UAshReferenceComponent* Stung = RefOf(From); Stung && Victim && !Victim->WeaponId().IsEmpty()) JustHitNext.Add((Stung->Key() + TEXT("|") + UTF8_TO_TCHAR(std::string(ash::items::kindOf(std::string(TCHAR_TO_UTF8(*Victim->WeaponId())))).c_str())).ToLower());
+				DeliverSpellDamage(bToPlayer ? To : nullptr, From, Sting);
+			}
 		}
 	}
 
@@ -744,6 +750,8 @@ void UAshCombatSubsystem::UpdateShots(float DeltaTime)
 		FHitResult Hit;
 		FCollisionQueryParams Q(TEXT("AshShot"), false, B.Shooter.Get());
 		Q.AddIgnoredActor(B.Actor);
+		if (const AAshPlayerCharacter* Pl = Cast<AAshPlayerCharacter>(ThePlayer(W)); Pl && Pl->HasWater() && From.Z > Pl->GetWaterLevel() && To.Z <= Pl->GetWaterLevel())
+			if (UAshRippleSubsystem* Rp = W->GetSubsystem<UAshRippleSubsystem>()) Rp->Add(FVector2D(To), 1.f);
 		const bool bHit = W->SweepSingleByChannel(Hit, From, To, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(6.f), Q);
 		if (!bHit && B.Age < 4.f) { B.Actor->SetActorLocationAndRotation(To, B.Velocity.Rotation()); continue; }
 		const FAshShot Done = B;
@@ -1417,6 +1425,7 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 	if (Hud.IsValid())
 	{
 		Hud->Health = S.maxHealth > 0.f ? FMath::Clamp(S.health / S.maxHealth, 0.f, 1.f) : 0.f;
+		if (const UAshSaveSubsystem* Sa = GetGameInstance()->GetSubsystem<UAshSaveSubsystem>()) Hud->SetVisibility(Sa->IsTitleOpen() || Sa->WantsScenery() ? EVisibility::Collapsed : EVisibility::HitTestInvisible);
 		Hud->Magicka = S.maxMagicka > 0.f ? FMath::Clamp(S.magicka / S.maxMagicka, 0.f, 1.f) : 0.f;
 		Hud->Fatigue = S.maxFatigue > 0.f ? FMath::Clamp(S.fatigue / S.maxFatigue, 0.f, 1.f) : 0.f;
 		Hud->Flash = HitFlash;

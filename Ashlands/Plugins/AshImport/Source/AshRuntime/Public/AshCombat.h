@@ -110,7 +110,11 @@ public:
 	}
 	bool IsUnheard(const FString& RefKey) const { return JustDied.Contains(RefKey); }  // (tests)
 	// This reference was struck with this weapon since the last frame (HitOnMe).
-	bool HitThisFrame(const FString& RefKey, const FString& Weapon) const { return JustHit.Contains((RefKey + TEXT("|") + Weapon).ToLower()); }
+	bool HitThisFrame(const FString& RefKey, const FString& Weapon) const 
+	{
+		const FString Blow = (RefKey + TEXT("|") + Weapon).ToLower();
+		return JustHit.Contains(Blow) || JustHitNext.Contains(Blow);  // also what struck this very frame: the health shows it already
+	}
 	// What the player stole goes into the chest marked as evidence in the nearest prison (B-016).
 	void ImpoundStolen();
 	bool IsGuard(const class UAshReferenceComponent& Who) const;

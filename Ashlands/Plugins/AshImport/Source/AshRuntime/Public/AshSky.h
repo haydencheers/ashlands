@@ -123,6 +123,7 @@ public:
 	void ForceWeather(int32 W, bool bInstant);
 	int32 GetWeather() const { return Current; }
 	int32 GetNextWeather() const { return Next; }
+	float RainNow() const;  // 0 to 1: how hard it rains
 
 	void Apply(float Hour);
 	// The night sky as it is now (tests): how much of Masser and Secunda is to be seen, their phases, the stars.

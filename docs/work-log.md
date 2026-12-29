@@ -648,3 +648,21 @@ The first entries were written the same morning, some hours after the work, from
 - **Sources:** the data (alarm radius, sounds, journal); the rule for magicka from general knowledge of the later game.
 - **Not checked:** nobody has seen or heard any of it.
 - **Checked:** the whole set: 589 passed, 1 failed (490 s, four games at once, on a quiet computer). The one walked for nine seconds to the end of a shrine, which takes longer at the old pace; with the time it needs it passes.
+
+### The blur at walls; water that moves; swimming for everyone
+- **The blur (D140):** first a counter of how often a body goes back and forth between frames (`shakes`), which found it at once: those who flee chose a way anew every frame. Ten scenes, before and after: 505 and 33 in all.
+  The engine's motion blur is off now unless chosen.
+- **Water (D132, B-090):** the surface swells and shows rings (`M_AshWater`, `AshRipples`). No pictures of the original's are used for it; the shapes are computed.
+- **Swimming (B-046):** people swim after the player and after whom they follow, run out of breath and drown, and come up when they are under; creatures that cannot swim stay ashore; fish and flyers no longer hang in place (`AshDrift`).
+- **Decided by:** the owner asked for the blur, the ripples and the swimming. Mine: the numbers (spec/rules.md 12), motion blur off at first.
+- **Looked at:** pictures by day, in rain, by night, of a wader and a swimmer. 143 frames a second at the shore, in rain too. The rings of the first try were too faint.
+- **Also:** one unit is 1.32 cm; the reach of witnesses is 26.4 m, not 28.6 as noted at first (the code took it from the data and was right).
+- **Left:** drops thrown up, a sea floor beyond the edge of the land, storms that push; others that jump.
+
+### The title over Vivec
+- **What:** behind the title hangs the rock over Vivec, seen from the water below, with the sun behind it at nine in the morning; the eye sways a little and the clouds go on. The menu stands to the left. (`UAshSaveSubsystem::PoseScenery`.)
+- **Decided by:** the owner's idea (that rock, or Red Mountain). Mine: the place, the hour, the menu to the left.
+- **In the plan:** weather one can feel, as card E-10, asked for by the owner.
+- **The graphics card hung once** at the start of a picture run; D102 is open again.
+- **Found by the full run:** Ingmar's quest on Solstheim failed about one time in four, since his own sword's frost shield hurt the draugr and did not count as his sword (`HitOnMe`); it does now, ten of ten. People follow the paths again
+  in shallow water, and go straight only where they swim.

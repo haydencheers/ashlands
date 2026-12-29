@@ -168,7 +168,7 @@ do Ash.Load poison
 wait dead fargoth == 1 within 60
 expect bounty == 0
 
-# In a street, by blows, with a guard some way off: as far as the data's alarm radius (2000 units, 28.6 m).
+# In a street, by blows, with a guard some way off: as far as the data's alarm radius (2000 units, 26.4 m).
 case: murder-seen-from-afar
 cell: Seyda Neen, Fargoth's House
 go outdoors by -11300 -70600 200

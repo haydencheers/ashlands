@@ -1311,6 +1311,7 @@ void UAshSaveSubsystem::Tick(float DeltaTime)
 {
 	UWorld* W = GetGameInstance()->GetWorld();
 	if (!W || !W->IsGameWorld() || !W->HasBegunPlay()) return;
+	if (Title.IsValid() || WantsScenery()) PoseScenery();
 	if (SettleFrames > 0) { --SettleFrames; return; }
 	const float Minutes = CVarAshAutosaveMinutes.GetValueOnGameThread() >= 0.f ? CVarAshAutosaveMinutes.GetValueOnGameThread() : AshOptions::AutosaveMinutes();
 	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
@@ -1324,10 +1325,10 @@ void UAshSaveSubsystem::Tick(float DeltaTime)
 		bCheckpointDue = false;
 		if (!bTitleConsidered)
 		{
+			const bool bScenery = WantsScenery();
 			bTitleConsidered = true;
 			AshOptions::Apply();
-			const FString Line = FCommandLine::Get();
-			if (!Line.Contains(TEXT("ExecCmds=")) && !Line.Contains(TEXT("AshCell=")) && !FParse::Param(*Line, TEXT("AshNoTitle"))) OpenTitle();
+			if (bScenery) OpenTitle();
 		}
 		if (Minutes > 0.f && PlaySinceSave >= kSaveDoorGapSeconds && bArrived) Autosave(TEXT("door"));
 		bArrived = false;
@@ -1352,6 +1353,32 @@ void UAshSaveSubsystem::FocusMenu(TSharedPtr<SWidget> Widget)
 	else AshPad::Restore(GetGameInstance());
 }
 
+const FVector UAshSaveSubsystem::SceneryAt(36500.0, 129500.0, 500.0);
+
+bool UAshSaveSubsystem::WantsScenery() const
+{
+	const FString Line = FCommandLine::Get();
+	return !bTitleConsidered && !Line.Contains(TEXT("ExecCmds=")) && !Line.Contains(TEXT("AshCell=")) && !FParse::Param(*Line, TEXT("AshNoTitle"));
+}
+
+// The eye hangs still in the air and sways a little; it is nine in the morning and the sky is clear.
+void UAshSaveSubsystem::PoseScenery()
+{
+	UWorld* W = GetGameInstance()->GetWorld();
+	APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+	AAshPlayerCharacter* P = PC ? Cast<AAshPlayerCharacter>(PC->GetPawn()) : nullptr;
+	if (!P || !FAshCellBuilder::IsExteriorUrl(W)) return;
+	if (!P->IsFlying()) P->ToggleFly();
+	if (FVector::Dist(P->GetActorLocation(), SceneryAt) > 5.0)
+	{
+		P->SetActorLocation(SceneryAt, false, nullptr, ETeleportType::TeleportPhysics);
+		if (UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>()) Clock->SetHour(9.f);  // the sun stands behind the rock
+		for (TActorIterator<AAshSky> It(W); It; ++It) It->ForceWeather(int32(EAshWeather::Clear), true);
+	}
+	const double T = FPlatformTime::Seconds();
+	PC->SetControlRotation(FRotator(34.0 + 0.7 * FMath::Sin(T * 0.11), 12.0 + 1.6 * FMath::Sin(T * 0.07), 0.0));
+}
+
 void UAshSaveSubsystem::OpenTitle()
 {
 	if (!GEngine || !GEngine->GameViewport || Title.IsValid()) return;
@@ -1371,6 +1398,7 @@ void UAshSaveSubsystem::OpenTitle()
 	AshPad::Menu(Title.ToSharedRef(), 90);
 	UE_LOG(LogAshSave, Display, TEXT("Title: %s"), *FString::Join(Choices, TEXT(" | ")));
 	FocusMenu(Title);
+	UGameplayStatics::SetGamePaused(GetGameInstance()->GetWorld(), false);  // water and clouds go on; people stand, as in every menu
 }
 
 void UAshSaveSubsystem::PickTitle(int32 Index)
@@ -1442,6 +1470,7 @@ void UAshSaveSubsystem::FillOptions()
 	Row(0, FString::Printf(TEXT("Mouse sensitivity: %d%%"), FMath::RoundToInt(AshOptions::LookSensitivity() * 100)), []() { AshOptions::NextLookSensitivity(); });
 	Row(0, FString::Printf(TEXT("Invert mouse up and down: %s"), AshOptions::InvertY() ? TEXT("yes") : TEXT("no")), []() { AshOptions::ToggleInvertY(); });
 	Row(0, FString::Printf(TEXT("Field of view: %d"), int32(AshOptions::FieldOfView())), []() { AshOptions::NextFieldOfView(); });
+	Row(0, FString::Printf(TEXT("Motion blur: %s"), AshOptions::MotionBlur() ? TEXT("yes") : TEXT("no")), []() { AshOptions::ToggleMotionBlur(); });
 	Row(0, FString::Printf(TEXT("Volume of everything: %d%%"), FMath::RoundToInt(AshOptions::Volume() * 100)), []() { AshOptions::NextVolume(); });
 	Row(1, FString::Printf(TEXT("Graphics quality: %s"), Qualities[FMath::Clamp(AshOptions::Quality(), 0, 3)]), []() { AshOptions::NextQuality(); });
 	Row(1, Autosave > 0.f ? FString::Printf(TEXT("Autosave: every %d minutes"), int32(Autosave)) : FString(TEXT("Autosave: off")), []() { AshOptions::NextAutosaveMinutes(); });

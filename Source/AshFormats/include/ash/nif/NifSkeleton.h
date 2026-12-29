@@ -62,7 +62,8 @@ public:
         std::string shapePrefix;
     };
     void addMeshes(const NifFile& nif, const AddOptions& opts, const std::string& source = {});
-    // The same for parts already taken from their file (an art pack's, in their own file's space).
+    // The same for parts already taken from their file (an art pack's, in their own file's space). Those that bend must have been
+    // bound to the original (bindLike).
     void addParts(std::vector<MeshPart> parts, const AddOptions& opts, const std::string& source = {});
 
     SkinnedModel build(std::vector<std::string>* warnings = nullptr) const;
@@ -80,5 +81,12 @@ private:
     std::vector<Pending> pending_;
     std::vector<std::string> warnings_;
 };
+
+// Gives a part that bends (an art pack's: bone names and weights) the original's way of hanging on its bones, by their names, so that
+// how a tool turned its bones does not matter. `original` are the shapes of the file it stands in for; those whose name begins
+// with this part's are taken ("Tri Left Hand" stands for "Tri Left Hand 0" to "2"), or the only one there is. Where the original
+// is rigid the part may bend all the same: it is `hung`, and on the left side mirrored with left and right bones changed over.
+// False with the reason if the file has several shapes that bend and none of that name.
+ASH_API bool bindLike(MeshPart& part, const std::vector<MeshPart>& original, std::string& err);
 
 }  // namespace ash::nif

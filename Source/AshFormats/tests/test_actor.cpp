@@ -1,7 +1,9 @@
 // Tests for actor assembly (spec/nif.md §11): skeletons, skinned models, body part attachment.
 #include <cmath>
 #include <cstring>
+#include <algorithm>
 #include <map>
+#include <set>
 
 #include "ash/bsa/BsaArchive.h"
 #include "ash/esm/Actors.h"
@@ -11,6 +13,7 @@
 #include "ash/nif/NifFile.h"
 #include "ash/nif/NifScene.h"
 #include "ash/nif/NifSkeleton.h"
+#include "ash/pack/Glb.h"
 #include "ash/vfs/FileSystem.h"
 #include "test.h"
 
@@ -315,6 +318,97 @@ TEST(npcs_resolve_and_assemble) {
     CHECK(npcs > 3000);
     CHECK_EQ(emptyModels, size_t(0));
     CHECK(missingFiles < npcs / 100);
+}
+
+// A part that bends goes through an art pack's file and back: exported, read, hung on the original's bones, it stands where the
+// original does, for every body, robe and boot that people wear.
+TEST(pack_parts_that_bend_stand_as_the_originals) {
+    REQUIRE_DATA();
+    Archives ar;
+    std::set<std::string> done;
+    size_t shapes = 0, vertices = 0, fails = 0;
+    double worst = 0;
+    for (const auto& [k, b] : db().baseObjects()) {
+        if (b.type != ash::esm::BaseType::Npc || done.size() > 120) continue;
+        const auto look = ash::esm::resolveNpc(db(), b);
+        NifFile skel;
+        for (const auto& p : look.parts) {
+            if (!done.insert(p.model + "|" + p.node).second) continue;
+            NifFile f;
+            if (!ar.load(BsaArchive::normalize("meshes\\" + p.model), f)) continue;
+            const auto original = extractMeshes(f);
+            std::vector<MeshPart> mine;
+            ash::pack::GlbMesh g;
+            for (const MeshPart& m : original) {
+                if (!m.skinned || m.hidden) continue;
+                ash::pack::GlbPart part;
+                part.material = "m";
+                for (const auto& v : m.positions) part.positions.push_back({v[0], v[1], v[2]});
+                for (const auto& v : m.normals) part.normals.push_back({v[0], v[1], v[2]});
+                for (const auto& t : m.triangles) part.triangles.push_back({t[0], t[1], t[2]});
+                ash::pack::takeSkin(m, part);
+                g.parts.push_back(part);
+            }
+            if (g.parts.empty()) continue;
+            const auto file = ash::pack::writeGlb(g, "x");
+            ash::pack::GlbMesh back;
+            std::string err;
+            CHECK(ash::pack::readGlb(file.data(), file.size(), back, err));
+            for (const auto& q : back.parts) {
+                MeshPart m;
+                for (const auto& v : q.positions) m.positions.push_back({v[0], v[1], v[2]});
+                for (const auto& v : q.normals) m.normals.push_back({v[0], v[1], v[2]});
+                for (const auto& t : q.triangles) m.triangles.push_back({uint16_t(t[0]), uint16_t(t[1]), uint16_t(t[2])});
+                ash::pack::giveSkin(q, m);
+                if (!bindLike(m, original, err)) { ++fails; std::printf("      %s: %s\n", p.model.c_str(), err.c_str()); continue; }
+                mine.push_back(m);
+            }
+            if (skel.blocks().empty() && !ar.load(BsaArchive::normalize("meshes\\" + look.skeleton), skel)) break;
+            SkinnedModelBuilder a, c;
+            a.setSkeleton(skel);
+            c.setSkeleton(skel);
+            SkinnedModelBuilder::AddOptions o;
+            o.attachBone = p.node;
+            o.shapePrefix = std::string("Tri ") + p.node;
+            a.addMeshes(f, o);
+            c.addParts(mine, o);
+            const SkinnedModel x = a.build(), y = c.build();
+            if (x.parts.size() != y.parts.size()) { ++fails; std::printf("      %s: %zu shapes, %zu back\n", p.model.c_str(), x.parts.size(), y.parts.size()); continue; }
+            for (size_t i = 0; i < x.parts.size(); ++i) {
+                ++shapes;
+                for (size_t v = 0; v < x.parts[i].mesh.positions.size() && v < y.parts[i].mesh.positions.size(); ++v, ++vertices)
+                    for (int n = 0; n < 3; ++n) worst = std::max(worst, double(std::fabs(x.parts[i].mesh.positions[v][n] - y.parts[i].mesh.positions[v][n])));
+            }
+        }
+    }
+    std::printf("    %zu shapes, %zu vertices, furthest off %.3f units, %zu not used\n", shapes, vertices, worst, fails);
+    CHECK(shapes > 20);
+    CHECK_EQ(fails, size_t(0));
+    CHECK(worst < 0.5);
+    // A sleeve that is rigid in the original may bend, and on the left side with the left bones.
+    NifFile skel;
+    CHECK(ar.load(BsaArchive::normalize("meshes\\base_anim.nif"), skel));
+    MeshPart sleeve;
+    sleeve.positions = {{1, 2, 3}, {4, 5, 6}, {7, 8, 9}};
+    sleeve.triangles = {{0, 1, 2}};
+    sleeve.skinned = true;
+    sleeve.skin.boneNames = {"Bip01 R UpperArm", "Bip01 R Forearm"};
+    sleeve.skin.vertexWeights = {{{0, 1.f}}, {{0, 0.5f}, {1, 0.5f}}, {{1, 1.f}}};
+    std::string err;
+    CHECK(bindLike(sleeve, {}, err) && sleeve.skin.hung);
+    for (const bool left : {false, true}) {
+        SkinnedModelBuilder b;
+        b.setSkeleton(skel);
+        SkinnedModelBuilder::AddOptions o;
+        o.attachBone = left ? "Left Upper Arm" : "Right Upper Arm";
+        o.mirrorX = left;
+        b.addParts({sleeve}, o);
+        const SkinnedModel m = b.build();
+        CHECK_EQ(m.parts.size(), size_t(1));
+        if (m.parts.empty()) continue;
+        CHECK(m.parts[0].weights[1].size() == 2);
+        CHECK(m.bones[m.parts[0].weights[2][0].first].name == (left ? "Bip01 L Forearm" : "Bip01 R Forearm"));
+    }
 }
 
 // First person: only arm slots, and every character gets hands made for it.

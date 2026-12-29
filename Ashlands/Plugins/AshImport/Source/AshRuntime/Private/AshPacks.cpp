@@ -598,6 +598,7 @@ const std::vector<std::vector<ash::nif::MeshPart>>& UAshAssetSubsystem::PackBody
 			for (const auto& T : P.triangles) M.triangles.push_back({uint16_t(T[0]), uint16_t(T[1]), uint16_t(T[2])});
 			M.talk = {std::move(P.talk.moves), std::move(P.talk.normals)};
 			M.blink = {std::move(P.blink.moves), std::move(P.blink.normals)};
+			ash::pack::giveSkin(P, M);  // bends: hung on the original's bones when a person is put together (BuildPerson)
 			bMoves = bMoves || !M.talk.moves.empty() || !M.blink.moves.empty();
 			if (Out.size() == 1) Triangles += M.triangles.size();
 		}

@@ -895,16 +895,34 @@ USkeletalMesh* UAshAssetSubsystem::BuildPerson(const ash::esm::NpcLook& Look, bo
 		O.attachBone = Part.node;
 		O.mirrorX = Part.left;
 		O.shapePrefix = std::string("Tri ") + Part.node;
-		// An art pack's mesh hangs where the original's did. One that bends with several bones cannot be replaced yet.
+		// An art pack's mesh hangs where the original's did, or bends with the bones the original bends with.
+		std::vector<std::vector<ash::nif::MeshPart>> Bound;
 		const std::vector<std::vector<ash::nif::MeshPart>>* Own = &PackBodyPart(Part.model);
 		if (!Own->empty())
-			for (const ash::nif::MeshPart& M : ash::nif::extractMeshes(PartNif))
-				if (M.skinned)
-				{
-					UE_LOG(LogAshActors, Warning, TEXT("%s bends with the body, which an art pack cannot replace yet; the original is used"), *ActorsFromUtf8(Part.model));
-					Own = nullptr;
-					break;
-				}
+		{
+			const std::vector<ash::nif::MeshPart> Original = ash::nif::extractMeshes(PartNif);
+			const bool bBends = std::any_of(Original.begin(), Original.end(), [](const ash::nif::MeshPart& M) { return M.skinned && !M.hidden; });
+			std::string Why;
+			for (const auto& Level : *Own) for (const ash::nif::MeshPart& M : Level) if (Why.empty() && !M.skinned && bBends) Why = "the original bends with the body, and this has no bones";
+			const bool bBinds = std::any_of(Own->begin(), Own->end(), [](const auto& Level) { return std::any_of(Level.begin(), Level.end(), [](const ash::nif::MeshPart& M) { return M.skinned; }); });
+			if (bBinds && Why.empty())
+			{
+				ash::nif::SkinnedModel Bones = ash::nif::SkinnedModelBuilder(Builders[0]).build();
+				Bound = *Own;
+				for (auto& Level : Bound)
+					for (ash::nif::MeshPart& M : Level)
+					{
+						if (Why.empty() && M.skinned) ash::nif::bindLike(M, Original, Why);
+						for (const std::string& Bone : M.skin.boneNames) if (Why.empty() && Bones.findBone(Bone) < 0) Why = "the skeleton has no bone '" + Bone + "'";
+					}
+				Own = &Bound;
+			}
+			if (!Why.empty())
+			{
+				UE_LOG(LogAshActors, Warning, TEXT("Pack body part for %s: %s; the original is used"), *ActorsFromUtf8(Part.model), *ActorsFromUtf8(Why));
+				Own = nullptr;
+			}
+		}
 		const bool bOwn = Own && !Own->empty();
 		bPacked = bPacked || bOwn;
 		while (bOwn && Builders.size() < Own->size()) Builders.push_back(ash::nif::SkinnedModelBuilder(Builders.back()));

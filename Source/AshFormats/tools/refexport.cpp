@@ -41,6 +41,7 @@ static pack::GlbMesh toMesh(const std::vector<nif::MeshPart>& parts, bool collis
         for (const auto& t : p.triangles) g.triangles.push_back({t[0], t[1], t[2]});
         for (const auto& [from, to] : {std::pair{&p.talk, &g.talk}, std::pair{&p.blink, &g.blink}})
             for (const auto& v : from->moves) to->moves.push_back({v[0], v[1], v[2]});
+        if (p.skinned) pack::takeSkin(p, g);
         m.parts.push_back(std::move(g));
     }
     return m;
@@ -125,6 +126,18 @@ int main(int argc, char** argv) {
         info += line;
         std::snprintf(line, sizeof line, "  \"boundsMetres\": { \"min\": [%.4f, %.4f, %.4f], \"max\": [%.4f, %.4f, %.4f] },\n", lo[0] * k, lo[2] * k, -hi[1] * k, hi[0] * k, hi[2] * k, -lo[1] * k);
         info += line;
+        std::string slots;
+        std::set<std::string> bones;
+        for (const auto& p : parts) if (p.skinned && !p.collision && !p.hidden) {
+            slots += (slots.empty() ? "" : ", ") + pack::jsonString(p.name);
+            bones.insert(p.skin.boneNames.begin(), p.skin.boneNames.end());
+        }
+        if (!slots.empty()) {
+            info += "  \"bends\": true,\n  \"shapes\": [" + slots + "],\n  \"bones\": [";
+            bool one = true;
+            for (const std::string& b : bones) { info += (one ? "" : ", ") + pack::jsonString(b); one = false; }
+            info += "],\n";
+        }
         info += "  \"axes\": \"glTF: y is up; the origin is the original's\",\n  \"textures\": [";
         bool first = true;
         for (const std::string& t : textures) { info += (first ? "" : ", ") + pack::jsonString(t); first = false; }

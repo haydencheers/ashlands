@@ -1,5 +1,6 @@
 #include "ash/pack/Glb.h"
 
+#include "ash/nif/NifScene.h"
 #include "ash/pack/Json.h"
 
 #include <algorithm>
@@ -99,7 +100,8 @@ struct Glb {
         return true;
     }
 
-    bool addMesh(const Json& mesh, const Matrix& m, GlbMesh& out, std::string& err) const {
+    bool addMesh(const Json& mesh, const Matrix& m, GlbMesh& out, std::string& err, const Json& node = Json()) const {
+        const Json& skin = node["skin"].isNull() ? node["skin"] : head["skins"].at(size_t(node["skin"].number));
         for (const Json& p : mesh["primitives"].items) {
             if (!p["mode"].isNull() && p["mode"].number != 4) { err = "only triangle lists are allowed"; return false; }
             if (!p["extensions"].isNull()) { err = "compressed geometry"; return false; }
@@ -141,6 +143,25 @@ struct Glb {
                 if (idx[i] >= double(n) || idx[i + 1] >= double(n) || idx[i + 2] >= double(n)) { err = "a triangle names a missing vertex"; return false; }
                 part.triangles.push_back({uint32_t(idx[i]), uint32_t(idx[i + 1]), uint32_t(idx[i + 2])});
             }
+            if (!skin.isNull()) {
+                part.shape = node["name"].text;
+                for (const Json& j : skin["joints"].items) part.bones.push_back(head["nodes"].at(size_t(j.number))["name"].text);
+                if (!at["JOINTS_1"].isNull()) { err = "more than four bones for a vertex"; return false; }
+                std::vector<double> joint, weight;
+                if (!read(at["JOINTS_0"], 4, joint, err) || !read(at["WEIGHTS_0"], 4, weight, err)) { err = "a skin without joints and weights: " + err; return false; }
+                if (joint.size() != n * 4 || weight.size() != n * 4) { err = "joints or weights for another number of vertices"; return false; }
+                for (size_t i = 0; i < n; ++i) {
+                    std::array<std::pair<uint16_t, float>, 4> w{};
+                    double sum = 0;
+                    for (size_t k = 0; k < 4; ++k) {
+                        if (weight[i * 4 + k] < 0 || (weight[i * 4 + k] > 0 && joint[i * 4 + k] >= double(part.bones.size()))) { err = "a weight for a missing bone"; return false; }
+                        sum += weight[i * 4 + k];
+                    }
+                    if (sum < 0.98 || sum > 1.02) { err = sum <= 0 ? "a vertex without any weight" : "weights that do not add up to 1"; return false; }
+                    for (size_t k = 0; k < 4; ++k) w[k] = {uint16_t(weight[i * 4 + k] > 0 ? joint[i * 4 + k] : 0), float(weight[i * 4 + k] / sum)};
+                    part.weights.push_back(w);
+                }
+            }
             // Shape keys, named as Blender names them.
             const Json& shapes = p["targets"];
             for (size_t s = 0; s < shapes.items.size(); ++s) {
@@ -171,7 +192,7 @@ struct Glb {
         seen[index] = 1;
         const Json& n = head["nodes"].at(index);
         const Matrix m = times(parent, nodeMatrix(n));
-        if (!n["mesh"].isNull() && !addMesh(head["meshes"].at(size_t(n["mesh"].number)), m, out, err)) return false;
+        if (!n["mesh"].isNull() && !addMesh(head["meshes"].at(size_t(n["mesh"].number)), n["skin"].isNull() ? m : kIdentity, out, err, n)) return false;
         for (const Json& c : n["children"].items) if (!addNode(size_t(c.number), m, out, err, seen)) return false;
         return true;
     }
@@ -206,11 +227,53 @@ bool readGlb(const uint8_t* d, size_t size, GlbMesh& out, std::string& err) {
     return true;
 }
 
+void takeSkin(const nif::MeshPart& from, GlbPart& to) {
+    to.shape = from.name;
+    to.bones = from.skin.boneNames;
+    to.rests.clear();
+    for (const nif::Transform& t : from.skin.boneFromMesh) {
+        const nif::Transform r = t.inverse();
+        to.rests.push_back({r.rotation[0] * r.scale, r.rotation[1] * r.scale, r.rotation[2] * r.scale, r.translation[0], r.rotation[3] * r.scale, r.rotation[4] * r.scale,
+                            r.rotation[5] * r.scale, r.translation[1], r.rotation[6] * r.scale, r.rotation[7] * r.scale, r.rotation[8] * r.scale, r.translation[2]});
+    }
+    to.weights.clear();
+    for (auto all : from.skin.vertexWeights) {
+        std::stable_sort(all.begin(), all.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+        std::array<std::pair<uint16_t, float>, 4> w{};
+        float sum = 0;
+        for (size_t k = 0; k < 4 && k < all.size(); ++k) { w[k] = all[k]; sum += all[k].second; }
+        if (sum > 0) for (auto& x : w) x.second /= sum;
+        else w[0] = {0, 1.f};
+        to.weights.push_back(w);
+    }
+}
+
+void giveSkin(const GlbPart& from, nif::MeshPart& to) {
+    if (from.weights.empty()) return;
+    to.skinned = true;
+    to.name = from.shape;
+    to.skin.boneNames = from.bones;
+    to.skin.vertexWeights.clear();
+    for (const auto& w : from.weights) {
+        auto& v = to.skin.vertexWeights.emplace_back();
+        for (const auto& [bone, much] : w) if (much > 0) v.push_back({bone, much});
+    }
+}
+
 std::vector<uint8_t> writeGlb(const GlbMesh& mesh, const std::string& name) {
     std::vector<uint8_t> bin;
-    std::string views, accessors, prims, materials;
+    std::string views, accessors, materials;
     int views_n = 0;
-    std::vector<std::string> names;
+    std::vector<std::string> names, shapes, bones;
+    std::vector<std::array<float, 12>> rests;
+    std::vector<std::string> primsOf;
+    for (const GlbPart& part : mesh.parts) {
+        if (std::find(shapes.begin(), shapes.end(), part.shape) == shapes.end()) shapes.push_back(part.shape);
+        for (size_t b = 0; b < part.bones.size(); ++b)
+            if (std::find(bones.begin(), bones.end(), part.bones[b]) == bones.end()) { bones.push_back(part.bones[b]); rests.push_back(b < part.rests.size() ? part.rests[b] : std::array<float, 12>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0}); }
+    }
+    if (shapes.empty()) shapes.push_back({});
+    primsOf.resize(shapes.size());
     const auto add = [&](const void* data, size_t bytes, size_t count, const char* type, int kind, const std::string& extra) {
         const std::string sep = views_n ? "," : "";
         views += sep + "{\"buffer\":0,\"byteOffset\":" + std::to_string(bin.size()) + ",\"byteLength\":" + std::to_string(bytes) + "}";
@@ -224,6 +287,7 @@ std::vector<uint8_t> writeGlb(const GlbMesh& mesh, const std::string& name) {
     for (const GlbPart& part : mesh.parts) shaped = shaped || !part.talk.moves.empty() || !part.blink.moves.empty();
     for (const GlbPart& part : mesh.parts) {
         if (part.positions.empty() || part.triangles.empty()) continue;
+        std::string& prims = primsOf[size_t(std::find(shapes.begin(), shapes.end(), part.shape) - shapes.begin())];
         std::vector<std::array<float, 3>> pos, nor;
         std::array<float, 3> lo{1e30f, 1e30f, 1e30f}, hi{-1e30f, -1e30f, -1e30f};
         for (const auto& v : part.positions) {
@@ -241,6 +305,20 @@ std::vector<uint8_t> writeGlb(const GlbMesh& mesh, const std::string& name) {
         if (nor.size() == pos.size()) prims += ",\"NORMAL\":" + add(nor.data(), nor.size() * 12, nor.size(), "VEC3", 5126, "");
         if (part.uvs.size() == pos.size()) prims += ",\"TEXCOORD_0\":" + add(part.uvs.data(), pos.size() * 8, pos.size(), "VEC2", 5126, "");
         if (part.colours.size() == pos.size()) prims += ",\"COLOR_0\":" + add(part.colours.data(), pos.size() * 16, pos.size(), "VEC4", 5126, "");
+        if (part.weights.size() == pos.size()) {
+            std::vector<std::array<uint16_t, 4>> joint;
+            std::vector<std::array<float, 4>> weight;
+            for (const auto& w : part.weights) {
+                joint.push_back({});
+                weight.push_back({});
+                for (size_t k = 0; k < 4; ++k) {
+                    if (w[k].second > 0) joint.back()[k] = uint16_t(std::find(bones.begin(), bones.end(), part.bones[w[k].first]) - bones.begin());
+                    weight.back()[k] = w[k].second;
+                }
+            }
+            prims += ",\"JOINTS_0\":" + add(joint.data(), joint.size() * 8, joint.size(), "VEC4", 5123, "");
+            prims += ",\"WEIGHTS_0\":" + add(weight.data(), weight.size() * 16, weight.size(), "VEC4", 5126, "");
+        }
         std::string targets;
         for (const GlbPart::Shape* f : {&part.talk, &part.blink}) {
             if (!shaped) break;
@@ -259,8 +337,44 @@ std::vector<uint8_t> writeGlb(const GlbMesh& mesh, const std::string& name) {
         }
         prims += "},\"indices\":" + add(part.triangles.data(), part.triangles.size() * 12, part.triangles.size() * 3, "SCALAR", 5125, "") + ",\"material\":" + std::to_string(m) + (shaped ? ",\"targets\":[" + targets + "]" : "") + "}";
     }
-    std::string head = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"Ashlands\"},\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"mesh\":0,\"name\":" + jsonString(name) +
-                       "}],\"meshes\":[{" + (shaped ? "\"extras\":{\"targetNames\":[\"talk\",\"blink\"]}," : "") + "\"primitives\":[" + prims + "]}],\"materials\":[" + materials + "],\"accessors\":[" + accessors + "],\"bufferViews\":[" + views +
+    std::string nodes, meshes, roots, skins;
+    for (size_t s = 0, made = 0; s < shapes.size(); ++s) {
+        if (primsOf[s].empty()) continue;
+        const std::string sep = made ? "," : "";
+        nodes += sep + "{\"mesh\":" + std::to_string(made) + ",\"name\":" + jsonString(shapes[s].empty() ? name : shapes[s]) + (bones.empty() ? "}" : ",\"skin\":0}");
+        meshes += sep + "{" + (shaped ? "\"extras\":{\"targetNames\":[\"talk\",\"blink\"]}," : "") + "\"primitives\":[" + primsOf[s] + "]}";
+        roots += sep + std::to_string(made++);
+    }
+    if (!bones.empty()) {
+        const size_t first = size_t(std::count(roots.begin(), roots.end(), ',')) + 1;
+        std::vector<std::array<float, 16>> inverse;
+        std::string joints;
+        for (size_t b = 0; b < bones.size(); ++b) {
+            // glTF's x, y, z are the original's x, z, -y; each of its matrices is written column by column.
+            const auto& r = rests[b];
+            static const int axis[3] = {0, 2, 1};
+            static const float sign[3] = {1, 1, -1};
+            std::array<float, 16> m{};
+            for (int c = 0; c < 3; ++c) for (int k = 0; k < 3; ++k) m[size_t(c * 4 + k)] = sign[c] * sign[k] * r[size_t(axis[k] * 4 + axis[c])];
+            for (int k = 0; k < 3; ++k) m[size_t(12 + k)] = sign[k] * r[size_t(axis[k] * 4 + 3)] * kMetresPerUnit;
+            m[15] = 1;
+            char t[400];
+            std::snprintf(t, sizeof t, "[%.9g,%.9g,%.9g,0,%.9g,%.9g,%.9g,0,%.9g,%.9g,%.9g,0,%.9g,%.9g,%.9g,1]", m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10], m[12], m[13], m[14]);
+            nodes += ",{\"name\":" + jsonString(bones[b]) + ",\"matrix\":" + t + "}";
+            roots += "," + std::to_string(first + b);
+            joints += (b ? "," : "") + std::to_string(first + b);
+            // The way back: turned (and shrunk) the other way.
+            const float grow = m[0] * m[0] + m[1] * m[1] + m[2] * m[2];
+            std::array<float, 16> i{};
+            for (int c = 0; c < 3; ++c) for (int k = 0; k < 3; ++k) i[size_t(c * 4 + k)] = m[size_t(k * 4 + c)] / grow;
+            for (int k = 0; k < 3; ++k) i[size_t(12 + k)] = -(i[size_t(k)] * m[12] + i[size_t(4 + k)] * m[13] + i[size_t(8 + k)] * m[14]);
+            i[15] = 1;
+            inverse.push_back(i);
+        }
+        skins = ",\"skins\":[{\"joints\":[" + joints + "],\"inverseBindMatrices\":" + add(inverse.data(), inverse.size() * 64, inverse.size(), "MAT4", 5126, "") + "}]";
+    }
+    std::string head = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"Ashlands\"},\"scene\":0,\"scenes\":[{\"nodes\":[" + roots + "]}],\"nodes\":[" + nodes + "],\"meshes\":[" + meshes + "]" + skins +
+                       ",\"materials\":[" + materials + "],\"accessors\":[" + accessors + "],\"bufferViews\":[" + views +
                        "],\"buffers\":[{\"byteLength\":" + std::to_string(bin.size()) + "}]}";
     while (head.size() % 4) head += ' ';
     std::vector<uint8_t> out;

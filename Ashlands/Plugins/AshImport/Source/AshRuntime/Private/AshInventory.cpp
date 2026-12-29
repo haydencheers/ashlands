@@ -596,7 +596,7 @@ static constexpr float kReadReach = 900.f;
 void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 {
 	FString Text;
-	bool bPrompt = true;
+	bool bPrompt = true, bFoe = false;  // a foe's name stands over their health already
 	if (PC && !PC->ShouldShowMouseCursor() && !Window.IsValid())
 	{
 		UAshScriptSubsystem* Scripts = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
@@ -611,6 +611,7 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 			Text = DisplayName(Id);
 			// A signpost only says its name, and someone attacking is not for talking to.
 			bPrompt = !UAshScriptSubsystem::FightsPlayer(R) && (Scripts->HandlesActivation(R) || Scripts->CanTalk(R) || Scripts->IsTakeable(R) || UAshScriptSubsystem::IsDeadActor(R));
+			bFoe = UAshScriptSubsystem::FightsPlayer(R) && !UAshScriptSubsystem::IsDeadActor(R);
 			if (IsItem(R))
 				if (const ash::esm::BaseObject* B = ItemRecord(Id))
 				{
@@ -624,6 +625,7 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 		else if (UAshDoorComponent* D = Travel ? Travel->FindDoor(PC) : nullptr)
 			Text = D->DestCellName.IsEmpty() ? FString(TEXT("Door")) : FString::Printf(TEXT("Door to %s"), *D->DestCellName);
 	}
+	if (!Text.IsEmpty() && bFoe) Text.Reset();
 	if (!Text.IsEmpty() && bPrompt) Text += AshPad::Active() ? TEXT("\n(A)") : TEXT("\n(E)");
 	if (Text == FocusText) return;
 	FocusText = Text;

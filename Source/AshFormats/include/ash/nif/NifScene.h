@@ -43,7 +43,9 @@ struct MeshMaterial {
 struct MeshSkin {
     std::vector<std::string> boneNames;
     std::vector<Transform> boneFromMesh;   // NiSkinData per-bone transform
+    std::vector<uint8_t> loose;            // an art pack's: 1 for a bone the original part does not bend with, which has no such transform
     Transform skinFromRoot;                // NiSkinData overall transform: skeleton-root space → skin (mesh) space (spec §8)
+    bool hung = false;                     // an art pack's, for an original that is rigid: it stands in that part's space and hangs where that hangs
     // Per vertex, up to N (bone, weight) pairs.
     std::vector<std::vector<std::pair<uint16_t, float>>> vertexWeights;
 };

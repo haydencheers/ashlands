@@ -504,6 +504,7 @@ void UAshCombatSubsystem::Bleed(AActor* From, AActor* To)
 		for (int32 I = 0; I < M->GetNumMaterials(); ++I)
 			if (UMaterialInstanceDynamic* Mine = M->CreateDynamicMaterialInstance(I)) Mine->SetTextureParameterValue(TEXT("BaseTexture"), Dust);
 	Splash->SetActorLocationAndRotation(At, Way.Rotation());
+	Splash->SetActorScale3D(FVector(0.35f));  // the model fills two metres
 	Splash->SetLifeSpan(CVarBloodTime.GetValueOnGameThread());
 }
 

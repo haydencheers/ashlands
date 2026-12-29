@@ -1,9 +1,12 @@
 #include "AshPages.h"
+#include "AshColours.h"
 #include "AshGamepad.h"
+#include "AshOptions.h"
 #include "AshQuickKeys.h"
 
 #include "Framework/Application/SlateApplication.h"
 #include "Styling/CoreStyle.h"
+#include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
@@ -18,10 +21,9 @@ namespace
 FLinearColor PageColour(const TCHAR* Hex) { return FLinearColor::FromSRGBColor(FColor::FromHex(Hex)); }
 const FLinearColor PageBack = PageColour(TEXT("1b1814")), PageCard = PageColour(TEXT("241f18")), PageMarked = PageColour(TEXT("3d3220")), PageLine = PageColour(TEXT("3b3225"));
 const FLinearColor PageInk = PageColour(TEXT("e9dfc9")), PageDim = PageColour(TEXT("a99b7e")), PageGold = PageColour(TEXT("f0c46c")), PageBar = PageColour(TEXT("c99a45")), PagePress = PageColour(TEXT("5a4522"));
-const FLinearColor PageGood = PageColour(TEXT("9ccb6b")), PageBad = PageColour(TEXT("ee9080"));
 
 const FSlateBrush* PageWhite() { return FCoreStyle::Get().GetBrush("WhiteBrush"); }
-FLinearColor PageTone(int32 Tone) { return Tone == 1 ? PageGood : Tone == -1 ? PageBad : Tone == 2 ? PageGold : PageInk; }
+FLinearColor PageTone(int32 Tone) { return Tone == 1 ? AshColours::Good : Tone == -1 ? AshColours::Bad : Tone == 2 ? PageGold : PageInk; }
 
 TSharedRef<STextBlock> PageText(const FString& Text, const FLinearColor& Colour, int32 Size = 14, bool bBold = false, bool bWrap = false)
 {
@@ -64,7 +66,7 @@ TSharedRef<SWidget> PageLineOf(const FAshPageRow& R)
 			+ SHorizontalBox::Slot().FillWidth(1.f)[PageText(R.Name, R.Right.IsEmpty() ? PageInk : PageDim, 14, false, true)]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(10, 0, 0, 0)[PageText(R.Right, PageTone(R.Tone))]
 		];
-	if (R.Bar >= 0.f) Box->AddSlot().AutoHeight().Padding(0, 0, 0, 5)[PageBarOf(R.Bar, R.BarColour.A > 0.f ? R.BarColour : R.Tone == -1 ? PageBad : PageBar)];
+	if (R.Bar >= 0.f) Box->AddSlot().AutoHeight().Padding(0, 0, 0, 5)[PageBarOf(R.Bar, R.BarColour.A > 0.f ? R.BarColour : R.Tone == -1 ? AshColours::Bad : PageBar)];
 	return Box;
 }
 
@@ -82,10 +84,14 @@ void SAshPagesWindow::Construct(const FArguments& A)
 	Act = A._Act;
 	Bind = A._Bind;
 	OnClose = A._OnClose;
+	OnTurn = A._OnTurn;
 	const bool bPad = AshPad::Active();
 
 	auto Frame = [](const TSharedRef<SWidget>& W) { return SNew(SBorder).BorderImage(PageWhite()).BorderBackgroundColor(PageCard).Padding(FMargin(16.f, 12.f))[W]; };
-	const TSharedRef<SWidget> Side = SNew(SBox).WidthOverride(330.f)[Frame(SAssignNew(SideBox, SScrollBox).ScrollBarThickness(FVector2D(7.f, 7.f)).AllowOverscroll(EAllowOverscroll::No).ConsumeMouseWheel(EConsumeMouseWheel::Always))];
+	const TSharedRef<SVerticalBox> SideOf_ = SNew(SVerticalBox);
+	if (A._Figure) SideOf_->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 10)[SAssignNew(FigureBox, SBox).WidthOverride(190.f).HeightOverride(320.f)[SNew(SImage).Image(A._Figure.Get())]];
+	SideOf_->AddSlot().FillHeight(1.f)[SAssignNew(SideBox, SScrollBox).ScrollBarThickness(FVector2D(7.f, 7.f)).AllowOverscroll(EAllowOverscroll::No).ConsumeMouseWheel(EConsumeMouseWheel::Always)];
+	const TSharedRef<SWidget> Side = SNew(SBox).WidthOverride(330.f)[Frame(SideOf_)];
 	const TSharedRef<SWidget> Middle = SNew(SBox).WidthOverride(500.f)[SAssignNew(List, SScrollBox).ScrollBarThickness(FVector2D(7.f, 7.f)).AllowOverscroll(EAllowOverscroll::No).ConsumeMouseWheel(EConsumeMouseWheel::Always)];
 	const TSharedRef<SWidget> Card = SNew(SBox).WidthOverride(380.f)[Frame(
 		SNew(SVerticalBox)
@@ -100,8 +106,8 @@ void SAshPagesWindow::Construct(const FArguments& A)
 	TSharedRef<SHorizontalBox> Bottom = SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1.f)[SNullWidget::NullWidget];
 	auto Press = [&](const FString& Text, TFunction<void()> Do) { Bottom->AddSlot().AutoWidth().Padding(8, 0, 0, 0)[PageClick(PageText(Text, PageInk), MoveTemp(Do), PagePress, FMargin(14.f, 7.f))]; };
 	for (const FAshPageKey& K : Keys)
-		Press(FString::Printf(TEXT("%s  (%s)"), *K.Text, bPad ? *K.Pad : *K.Key.GetDisplayName(false).ToString()), [this, Do = K.Do]() { if (!MarkedId.IsEmpty()) Do(FString(MarkedId)); });
-	Press(bPad ? TEXT("Close  (B)") : TEXT("Close"), [this]() { const FSimpleDelegate Do = OnClose; Do.ExecuteIfBound(); });
+		Press(FString::Printf(TEXT("%s  (%s)"), *K.Text, bPad ? *AshPad::Button(K.Pad) : *AshOptions::WindowKeyName(K.Key)), [this, Do = K.Do]() { if (!MarkedId.IsEmpty()) Do(FString(MarkedId)); });
+	Press(AshPad::Say(bPad ? TEXT("Close  (B)") : TEXT("Close")), [this]() { const FSimpleDelegate Do = OnClose; Do.ExecuteIfBound(); });
 
 	ChildSlot.HAlign(HAlign_Center).VAlign(VAlign_Center)
 	[
@@ -122,9 +128,9 @@ void SAshPagesWindow::Construct(const FArguments& A)
 					+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 12)
 					[
 						SNew(SHorizontalBox)
-						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 8, 0)[PageText(bPad ? TEXT("LB") : TEXT("Q"), PageDim, 12)]
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 8, 0)[PageText(bPad ? AshPad::Button(TEXT("LB")) : AshOptions::WindowKeyName(EKeys::Q), PageDim, 12)]
 						+ SHorizontalBox::Slot().AutoWidth()[SAssignNew(TabBox, SHorizontalBox)]
-						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8, 0, 0, 0)[PageText(bPad ? TEXT("RB") : TEXT("F"), PageDim, 12)]
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8, 0, 0, 0)[PageText(bPad ? AshPad::Button(TEXT("RB")) : AshOptions::WindowKeyName(EKeys::F), PageDim, 12)]
 					]
 					+ SVerticalBox::Slot().FillHeight(1.f)[Body]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0, 12, 0, 0)[Bottom]
@@ -244,8 +250,15 @@ void SAshPagesWindow::ShowCard()
 		DetailBox->AddSlot().Padding(0, bHead ? 10 : 6, 10, 0)[PageText(Text, bHead ? PageGold : PageInk, 13, bHead, true)];
 	}
 	if (Detail.Action.IsEmpty()) { ActionBox->SetContent(SNullWidget::NullWidget); return; }
-	ActionBox->SetContent(SNew(SBox).Padding(FMargin(0, 10, 0, 0))[PageClick(SNew(SBox).HAlign(HAlign_Center)[PageText(AshPad::Active() ? Detail.Action + TEXT("  (A)") : Detail.Action, PageInk)],
+	ActionBox->SetContent(SNew(SBox).Padding(FMargin(0, 10, 0, 0))[PageClick(SNew(SBox).HAlign(HAlign_Center)[PageText(AshPad::Active() ? Detail.Action + FString::Printf(TEXT("  (%s)"), *AshPad::Button(TEXT("A"))) : Detail.Action, PageInk)],
 		[this]() { if (const TFunction<void(const FString&)> Do = Act) Do(FString(MarkedId)); }, PagePress, FMargin(10.f, 8.f))]);
+}
+
+FReply SAshPagesWindow::OnMouseMove(const FGeometry& Geometry, const FPointerEvent& Mouse)
+{
+	if (!OnTurn || !FigureBox || !Mouse.IsMouseButtonDown(EKeys::LeftMouseButton) || !FigureBox->GetCachedGeometry().IsUnderLocation(Mouse.GetScreenSpacePosition())) return FReply::Unhandled();
+	OnTurn(-float(Mouse.GetCursorDelta().X) * 0.6f);
+	return FReply::Handled();
 }
 
 void SAshPagesWindow::Mark(const FString& Id)
@@ -273,6 +286,7 @@ void SAshPagesWindow::Step(int32 By)
 void SAshPagesWindow::Tick(const FGeometry& Geometry, const double Now, const float DeltaTime)
 {
 	SCompoundWidget::Tick(Geometry, Now, DeltaTime);
+	if (OnTurn && AshPad::Active()) OnTurn(-float(AshPad::RightStick().X) * 160.f * DeltaTime);
 	const TSharedPtr<SWidget> Focus = FSlateApplication::Get().GetUserFocusedWidget(0);
 	FString Id = MarkedId;
 	for (const auto& [Row, RowId] : Rows)

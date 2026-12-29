@@ -25,9 +25,15 @@ ASHRUNTIME_API float Difficulty();       // a factor on the harm done to the pla
 ASHRUNTIME_API FKey Key(const TCHAR* Action);
 ASHRUNTIME_API void SetKey(const TCHAR* Action, FKey To);  // whatever had the key takes the one given up
 ASHRUNTIME_API FString KeyName(const TCHAR* Action);         // as the player reads it
-ASHRUNTIME_API const TCHAR* KeyUser(FKey Key, const TCHAR* ButNot);  // the action that has this key, or null
+ASHRUNTIME_API const TCHAR* KeyUser(FKey Key, const TCHAR* ButNot);  // the action that has this key where ButNot counts, or null
+ASHRUNTIME_API int32 KeyColumn(const TCHAR* Action);         // of the page of keys: 0 left, 1 right
+// The windows know the keys they were built with. What to send them for the key the player pressed: the one it stands for, itself, or none if
+// what it did has gone to another key.
+ASHRUNTIME_API FKey WindowKey(FKey Pressed);
+ASHRUNTIME_API FString WindowKeyName(FKey Built);            // the player's key for one of those
 ASHRUNTIME_API const TCHAR* FixedKey(FKey Key);              // what a key does that cannot be set anew, or null
 ASHRUNTIME_API void ResetKeys();
+ASHRUNTIME_API void ResetAll();                              // everything here but the keys as at the first start
 ASHRUNTIME_API TArray<const TCHAR*> BindingNames();
 
 // Each moves its option to the next of its choices.
@@ -84,6 +90,31 @@ ASHRUNTIME_API int32 MoreEnemies();       // of plugins (AshLively.h): 0 off, 1 
 ASHRUNTIME_API void NextMoreEnemies();
 ASHRUNTIME_API int32 GrassAndClutter();   // (AshScatter.h): 0 off, 1 low, 2 medium, 3 high
 ASHRUNTIME_API void NextGrassAndClutter();
+
+// The picture. What the player has not chosen stays as the engine's own settings have it.
+ASHRUNTIME_API bool VSync();
+ASHRUNTIME_API void ToggleVSync();
+ASHRUNTIME_API int32 FrameLimit();       // 0: none
+ASHRUNTIME_API void NextFrameLimit();
+ASHRUNTIME_API int32 ViewDistance();     // squares of land each way with everything on them: 1 to 4, 2 as built (AshWorld.h)
+ASHRUNTIME_API void NextViewDistance();
+ASHRUNTIME_API int32 Shadows();          // 0 low .. 3 epic; -1: as the quality of everything
+ASHRUNTIME_API void NextShadows();
+
+// The controller.
+ASHRUNTIME_API float DeadZone();         // the share of a stick's way that does nothing
+ASHRUNTIME_API void NextDeadZone();
+ASHRUNTIME_API float StickSpeed();       // a factor; as the mouse's until chosen
+ASHRUNTIME_API void NextStickSpeed();
+ASHRUNTIME_API float Vibration();        // 0..1
+ASHRUNTIME_API void NextVibration();
+ASHRUNTIME_API int32 PadNames();         // -1 by the controller in hand, 0 Xbox, 1 PlayStation, 2 Nintendo
+ASHRUNTIME_API void NextPadNames();
+
+ASHRUNTIME_API bool BestBlow();          // always the weapon's best attack, however one moves
+ASHRUNTIME_API void ToggleBestBlow();
+ASHRUNTIME_API bool PlainColours();      // colours that all eyes can tell apart (AshColours.h)
+ASHRUNTIME_API void TogglePlainColours();
 
 ASHRUNTIME_API void Set(const FString& Name, float Value);  // by its name in the settings file (tests)
 ASHRUNTIME_API void ResetTest();  // a test run's own options, back to the defaults

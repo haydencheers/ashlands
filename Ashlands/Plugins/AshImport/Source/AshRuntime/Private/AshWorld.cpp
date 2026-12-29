@@ -1,4 +1,6 @@
 #include "AshWorld.h"
+#include "AshLoadingScreen.h"
+#include "AshOptions.h"
 #include "AshStray.h"
 
 #include "AshAssets.h"
@@ -100,13 +102,14 @@ void AAshWorldStreamer::LoadAround(const FVector& Location, bool bBlock)
 	PendingBuild.Reset();
 	const double T0 = FPlatformTime::Seconds();
 	int32 Now = 0;
+	if (bBlock) SAshLoadingScreen::Begin(9);
 	for (int32 DY = -LoadRadius; DY <= LoadRadius; ++DY)
 		for (int32 DX = -LoadRadius; DX <= LoadRadius; ++DX)
 		{
 			const FIntPoint Cell(C.X + DX, C.Y + DY);
 			if (IsCellVisible(Cell) || !CellExists(Cell)) continue;
 			// The player's own cell and its neighbours are built at once when asked, so there is ground under the feet.
-			if (bBlock && FMath::Max(FMath::Abs(DX), FMath::Abs(DY)) <= 1) { BuildCell(Cell); ++Now; }
+			if (bBlock && FMath::Max(FMath::Abs(DX), FMath::Abs(DY)) <= 1) { BuildCell(Cell); ++Now; SAshLoadingScreen::NextPart(); }
 			else PendingBuild.Add(Cell);
 		}
 	PendingBuild.Sort([C](const FIntPoint& A, const FIntPoint& B) { return (A - C).SizeSquared() < (B - C).SizeSquared(); });
@@ -136,6 +139,12 @@ void AAshWorldStreamer::Tick(float DeltaTime)
 			if (T->GetPendingArrival(Pending)) return;
 		}
 	const FIntPoint C = CellAt(P);
+	if (const int32 Wide = AshOptions::ViewDistance(); Wide != LoadRadius)
+	{
+		LoadRadius = UnloadRadius = Wide;  // no more than asked for at once; from then on one square of leeway
+		LoadAround(P, false);
+		UnloadRadius = Wide + 1;
+	}
 	if (C != LastCell)
 	{
 		// Walking into a cell that is not visible yet (a teleport, or outrunning the stream): wait for it.

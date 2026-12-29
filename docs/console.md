@@ -89,6 +89,7 @@ To another town or room, with a script line (more under [Script lines](#script-l
 | `Ash.DropItem` | `<item id>` | Drops one of them at your feet. **Saved.** | `Ash.DropItem iron dagger` |
 | `Ash.Wear` | `<amount> <item id>` | Damages a weapon or piece of armour by so many points, and says what is left. **Saved.** | `Ash.Wear 100 iron dagger` |
 | `Ash.Read` | `<book id>` | Opens a book you need not own. An id with spaces needs quotes. | `Ash.Read bk_guide_to_vivec` |
+| `Ash.Handy` | `<weapon\|spell> [-1]`, `display`, `picture` | The next or the last weapon or spell; hides or shows the display; keeps a picture in Documents\Ashlands. | `Ash.Handy weapon` |
 | `Ash.Quick` | `<1-9> [what]` | Uses a quick key, or puts something on it: an item id, `spell:` and a spell id, or `item:` and the id of an enchanted item. **Saved.** | `Ash.Quick 2 spell:fireball` |
 
 To take something away: `Ash.Run Player->RemoveItem "iron dagger" 1`.

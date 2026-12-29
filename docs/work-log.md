@@ -706,3 +706,21 @@ The first entries were written the same morning, some hours after the work, from
 
 ### Everything that is left, in one list
 - **What:** docs/remaining.md, 53 rows, from all plans and lists; four findings of the audit had no card. **Decided by:** the owner asked for it. Older plans still call things missing that are done; the code decided.
+
+### The start of a character, keys, options, controller (rows 21 to 26; F-a, F-e, F-f)
+- **What, the start:** race, sex, face and hair are chosen beside a figure one can turn, near enough to see the face; ten questions lead to a class, or one is picked, or made in 13 steps (with a way back) and named; the skills of the
+  start teach spells; the name is asked for by the box that has letters for the controller. The choice shows on the figure in the inventory and, new, in the character sheet. Save version 30: face, hair, the class's name, the spells given.
+- **What, keys:** 47 actions, all of them settable, among them the menu, quick save and load, always run, walking on, the quick keys and eight keys inside windows; a key the player chose earlier is never taken by a new action. Windows still
+  know only the keys they were built with: the key pressed is exchanged for that one before it reaches them. In every window the arrows bring and move the highlight, Enter chooses; Escape now ends a conversation too.
+- **What, handy things:** next and previous weapon (] and [) and spell (= and -), H hides the display, F12 keeps a picture in Documents\Ashlands; with the controller LT held and d-pad, View, Menu, LB, left stick click. Always the best blow.
+- **What, options:** view distance, shadows, vertical sync, frame limit; stick speed, dead zone, vibration, the buttons' names (Xbox, PlayStation, Nintendo, or by the controller); colours for the colour-blind; everything reset. What the
+  player has set stays; the stick is as fast as the mouse until chosen, and the engine's settings are touched only by a choice.
+- **What, loading:** a bar under the moving dots, by the things placed so far. Before the building begins nothing is claimed.
+- **Decided by:** the coordinator's task from the owner's list. Mine: the keys, the numbers, view distance as squares of land (the engine's own setting would have changed next to nothing here), names of buttons instead of pictures, and that
+  characters made earlier are not given the spells of the start.
+- **Sources:** BODY, SPEL, CLAS and GMST records and `[Question n]` in the player's `Morrowind.ini`, read when asked, none of it copied; general knowledge of how the original counts chances; for the colours the published set of Okabe and Ito.
+  The original's table from answers to classes was not looked up: ours is another (spec/rules.md 13).
+- **Mended on the way:** a class of one's own was called by its inner code in talk and in the list of saves; the keys for slash and thrust were always A, D and W, whatever was set; the class builder did not hear Escape.
+- **Checked:** format tests; `chargen.txt` (8), `handy.txt` (5), 12 new cases in `options.txt`, and those near by, without graphics; a build with every file on its own.
+- **Not checked:** anything seen or felt: the figure and its nearness, layout, colours, the bar, vibration, which make a controller says it is, vertical sync and frame limit, the picture written. No save older than this version was loaded.
+- **Left:** the controller's buttons cannot be changed; people whose numbers are worked out still get no worked-out spells (B-038, second half); a class of one's own has no description.

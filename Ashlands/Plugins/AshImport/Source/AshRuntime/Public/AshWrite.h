@@ -18,9 +18,12 @@ struct FQuestion
 	TFunction<void(const FString&)> Done;  // hears the words, trimmed, never empty
 	TFunction<void()> OnThird;
 	TFunction<void()> Refused;
+	bool bMust = false;                // there is no way out but an answer
+	bool bReplace = false;             // the first letter typed takes the place of the text
 };
 ASHRUNTIME_API void Ask(UGameInstance* GI, FQuestion Box);
 ASHRUNTIME_API bool IsOpen();
 ASHRUNTIME_API FString Text();   // the words now (tests)
 ASHRUNTIME_API void Close();     // without an answer
+ASHRUNTIME_API void Answer(const FString& Words);  // these words, or what stands there if empty (tests)
 }

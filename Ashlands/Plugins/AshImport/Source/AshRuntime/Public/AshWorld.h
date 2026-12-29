@@ -58,6 +58,7 @@ public:
 
 	// The name of the place walked into last, as shown on the screen; empty when none was.
 	const FString& PlaceShown() const { return ShownPlace; }
+	int32 SquaresBuilt() const { return LoadedCells().Num(); }  // (tests)
 	int32 FarThings(FIntPoint Cell) const;  // shown from afar for this square, were it far (tests)
 
 	FIntPoint CellAt(const FVector& Location) const;

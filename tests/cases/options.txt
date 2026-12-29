@@ -97,8 +97,8 @@ do Ash.Pad Escape
 expect option Block ~ Right Mouse
 # fixed keys and the controller's buttons are refused
 do Ash.OptionPick Block
-do Ash.Pad F5
-expect option-says ~ saves the game
+do Ash.Pad Tilde
+expect option-says ~ opens the console
 do Ash.Pad Gamepad_FaceButton_Top
 expect option-says ~ controller's buttons are fixed
 do Ash.Pad Escape
@@ -152,3 +152,212 @@ expect loading-pictures == 11
 expect loading-picture ~ 1024 x 1024
 let a = loading-picture
 expect loading-picture != $a
+
+# Keys that could not be set before: they move, and the key given up does nothing any more (B-104).
+case: every-key-can-be-set
+tags: quick
+cell: Seyda Neen, Fargoth's House
+do Ash.Options
+do Ash.OptionPick Key bindings
+do Ash.OptionPick Game menu
+do Ash.Pad P
+expect option Game menu == Game menu: P
+do Ash.OptionPick Quick key 1
+do Ash.Pad F6
+do Ash.OptionPick Inventory, second key
+do Ash.Pad U
+do Ash.OptionPick Back
+do Ash.Pad Escape
+expect menu == 0
+press Escape
+expect menu == 0
+press Tab
+expect menu == 0
+press U
+wait menu == 1 within 5
+do Ash.Pad U
+expect menu == 0
+press P
+wait box == 1 within 5
+do Ash.Pad Escape
+expect menu == 0
+
+# Escape goes back to the game menu when it is asked for there.
+case: escape-can-come-back
+cell: Seyda Neen, Fargoth's House
+do Ash.Options
+do Ash.OptionPick Key bindings
+do Ash.OptionPick Game menu
+do Ash.Pad P
+do Ash.OptionPick Game menu
+do Ash.Pad Escape
+expect option Game menu ~ Escape
+do Ash.OptionPick Back
+do Ash.Pad Escape
+expect menu == 0
+
+# The keys inside windows follow the player's, those that close a window too; what a key did before is gone.
+case: keys-inside-windows-follow
+tags: quick
+cell: Seyda Neen, Fargoth's House
+do Ash.Options
+do Ash.OptionPick Key bindings
+do Ash.OptionPick Character
+do Ash.Pad K
+do Ash.OptionPick In windows, page on
+do Ash.Pad Y
+do Ash.OptionPick Back
+do Ash.Pad Escape
+press K
+wait menu == 1 within 5
+expect page tab == 0
+do Ash.Pad F
+expect page tab == 0
+do Ash.Pad Y
+expect page tab == 1
+do Ash.Pad C
+expect menu == 1
+do Ash.Pad K
+expect menu == 0
+
+# A key the player had chosen before there was anything new on it stays theirs.
+case: new-keys-take-none-away
+cell: Seyda Neen, Fargoth's House
+do Ash.Options
+do Ash.OptionPick Key bindings
+do Ash.OptionPick Next weapon
+do Ash.Pad F7
+do Ash.OptionPick Jump
+do Ash.Pad RightBracket
+expect option Jump ~ Right Bracket
+expect option Next weapon ~ F7
+do Ash.OptionPick Back
+do Ash.Pad Escape
+
+# By the keyboard alone: the first arrow brings the highlight, Enter presses (B-104).
+case: boxes-by-keyboard
+tags: quick
+cell: Seyda Neen, Fargoth's House
+do Ash.Message Well? One Two Three
+wait box == 1 within 2
+pause 0.2
+do Ash.Pad Down
+pause 0.1
+do Ash.Pad Down
+pause 0.1
+do Ash.Pad Enter
+wait box == 0 within 2
+do Ash.Options
+pause 0.2
+# the keyboard is in use: the highlight is there already
+expect option-row ~ Mouse sensitivity: 100%
+do Ash.Pad Enter
+pause 0.1
+expect option Mouse sensitivity ~ 150%
+do Ash.Pad Escape
+expect menu == 0
+
+# The picture's options are remembered; a test run leaves the engine's own settings alone.
+case: picture-options
+cell: Seyda Neen, Fargoth's House
+do Ash.Options
+expect option View distance ~ usual
+do Ash.OptionPick View distance
+expect option View distance ~ far
+do Ash.OptionPick Shadows
+do Ash.OptionPick Shadows
+expect option Shadows ~ medium
+do Ash.OptionPick Vertical sync
+expect option Vertical sync ~ on
+do Ash.OptionPick Frame limit
+expect option Frame limit ~ 30
+do Ash.OptionPick Reset the options
+expect option Frame limit ~ 30
+do Ash.OptionPick Reset the options
+expect option Frame limit ~ none
+expect option View distance ~ usual
+do Ash.Pad Escape
+expect menu == 0
+
+# Dead zone: a push of 30 in 100 counts with the zone at 20, not at 40. Until it is chosen, the stick is as fast as the mouse.
+case: controller-options
+tags: quick
+cell: Seyda Neen, Fargoth's House
+expect pad-stick 0.3 > 0.1
+expect pad-stick 0.19 == 0
+do Ash.Options
+do Ash.OptionPick Mouse sensitivity
+expect option Stick speed ~ 150%
+do Ash.OptionPick Stick speed
+do Ash.OptionPick Mouse sensitivity
+expect option Stick speed ~ 200%
+do Ash.OptionPick Dead zone
+do Ash.OptionPick Dead zone
+do Ash.OptionPick Dead zone
+expect option Dead zone ~ 40%
+expect pad-stick 0.3 == 0
+expect pad-stick 1 == 1
+do Ash.Pad Escape
+do Ash.Pad Gamepad_LeftThumbstick
+let before = pad-shakes
+run Player->ModCurrentHealth -10
+wait pad-shakes > $before within 2
+do Ash.Option Vibration 0
+let still = pad-shakes
+run Player->ModCurrentHealth -5
+pause 0.5
+expect pad-shakes == $still
+
+# The buttons are called as they are on the controller; with the keyboard, a key in brackets is the player's.
+case: buttons-by-their-names
+cell: Seyda Neen, Fargoth's House
+do Ash.Pad Gamepad_LeftThumbstick
+expect pad-says A: select    LB / RB: page    (X) == A: select    LB / RB: page    (X)
+do Ash.Option PadNames 1
+expect pad-says A: select    LB / RB: page    (X) == Cross: select    L1 / R1: page    (Square)
+expect pad-says A bed. == A bed.
+do Ash.Option PadNames 2
+expect pad-says A: select == B: select
+do Ash.Pad F6
+expect pad-says Drop  (R) == Drop  (R)
+
+# Health, magicka and fatigue in colours far apart for every eye, and back.
+case: colours-for-all-eyes
+cell: Seyda Neen, Fargoth's House
+let red = colour health
+do Ash.Options
+do Ash.OptionPick Colours for the colour-blind
+expect colour health == D55E00
+expect colour fatigue == F0E442
+do Ash.OptionPick Colours for the colour-blind
+expect colour health == $red
+do Ash.Pad Escape
+
+# While a place is built the bar follows what has been placed, and ends full.
+case: loading-bar-follows-the-building
+cell: Seyda Neen, Fargoth's House
+expect loading-share == 1
+go outdoors
+expect loading-share > 0.6
+
+# More of the land with everything on it, or less: squares each way from the player's. 25 squares as built, 9 at the least.
+case: view-distance-builds-the-land
+cell: outdoors
+wait squares-built == 25 within 60
+do Ash.Option ViewDistance 1
+wait squares-built <= 9 within 20
+do Ash.Option ViewDistance 3
+wait squares-built > 40 within 90
+
+# A conversation by keyboard alone: the arrows go through what can be asked, Enter asks it.
+case: talk-by-keyboard
+cell: Seyda Neen, Arrille's Tradehouse
+do Ash.Talk arrille
+wait speaker == arrille within 5
+let before = heard
+do Ash.Pad Down
+pause 0.2
+do Ash.Pad Enter
+wait heard > $before within 3
+do Ash.Pad Escape
+expect menu == 0

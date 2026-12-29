@@ -1,4 +1,5 @@
 #include "AshCells.h"
+#include "AshLoadingScreen.h"
 #include "AshLook.h"
 #include "Containers/Ticker.h"
 #include "AshWorld.h"
@@ -479,7 +480,9 @@ void FAshCellBuilder::BuildFromUrl(UWorld* World)
 	}
 	BuildInteriorEnvironment(World, *Cell);
 	TArray<TWeakObjectPtr<AActor>> Spawned;  // live as long as the level does
+	SAshLoadingScreen::Begin(1);
 	PlaceRefs(World, *Cell, CellsFromUtf8(Cell->header.name), Spawned);
+	SAshLoadingScreen::NextPart();
 	PlaceExtras(World, CellsFromUtf8(Cell->header.name), Spawned);
 
 	// Start where a load door into this cell puts the player. Doors only: markers such as PrisonMarker also carry a
@@ -631,6 +634,7 @@ bool FAshCellBuilder::PlaceSome(UWorld* World, const ash::esm::MergedCell& Cell,
 	{
 		if (FPlatformTime::Seconds() >= Until) return false;
 		const ash::esm::PlacedRef& P = Cell.refs[size_t(At.Next++)];
+		SAshLoadingScreen::Part(0.9f * At.Next / Count);  // the people come after the things
 		ash::esm::CellRef Ref = P.ref;
 		const ash::esm::BaseObject* Base = Db.findBase(Ref.baseId);
 		if (!Base) { ++GCellStats.Skipped; continue; }

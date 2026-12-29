@@ -1,6 +1,8 @@
 #include "AshOptions.h"
 #include "HAL/IConsoleManager.h"
 #include "AshAssets.h"
+#include "AshColours.h"
+#include "AshGamepad.h"
 #include "AshLook.h"
 #include "UObject/UObjectIterator.h"
 #include "GameFramework/GameUserSettings.h"
@@ -64,6 +66,8 @@ void AshOptions::NextFieldOfView() { Cycle(TEXT("FieldOfView"), FieldOfView(), {
 void AshOptions::NextVolume() { Cycle(TEXT("Volume"), Volume(), {0.f, 0.25f, 0.5f, 0.75f, 1.f}); Apply(); }
 void AshOptions::NextAutosaveMinutes() { Cycle(TEXT("AutosaveMinutes"), AutosaveMinutes(), {0.f, 2.f, 5.f, 10.f, 20.f}); }
 
+void ApplyPicture();  // below
+
 void AshOptions::NextQuality()
 {
 	Cycle(TEXT("Quality"), float(Quality()), {0.f, 1.f, 2.f, 3.f});
@@ -73,7 +77,60 @@ void AshOptions::NextQuality()
 		G->ApplyNonResolutionSettings();
 		G->SaveSettings();
 	}
+	ApplyPicture();
 }
+
+// ---- The picture ----
+
+// What the player has chosen for itself, over the quality of everything. A test run only remembers it.
+void ApplyPicture()
+{
+	UGameUserSettings* G = GEngine && !TestRun() ? GEngine->GetGameUserSettings() : nullptr;
+	if (!G) return;
+	const float Sync = Read(TEXT("VSync"), -1.f), Limit = Read(TEXT("FrameLimit"), -1.f), Shade = Read(TEXT("Shadows"), -2.f);
+	if (Sync < 0.f && Limit < 0.f && Shade < -1.5f) return;
+	if (Sync >= 0.f) G->SetVSyncEnabled(Sync > 0.f);
+	if (Limit >= 0.f) G->SetFrameRateLimit(Limit);
+	const auto Level = [](float V) { return V < -0.5f ? AshOptions::Quality() : FMath::Clamp(int32(V), 0, 3); };
+	if (Shade > -1.5f) G->SetShadowQuality(Level(Shade));
+	G->ApplyNonResolutionSettings();
+	G->SaveSettings();
+	AshLook::Refresh();  // its own settings for shadows come last
+}
+
+bool AshOptions::VSync()
+{
+	const float V = Read(TEXT("VSync"), -1.f);
+	const UGameUserSettings* G = GEngine && !TestRun() ? GEngine->GetGameUserSettings() : nullptr;
+	return V >= 0.f ? V > 0.f : G && G->IsVSyncEnabled();
+}
+int32 AshOptions::FrameLimit()
+{
+	const float V = Read(TEXT("FrameLimit"), -1.f);
+	const UGameUserSettings* G = GEngine && !TestRun() ? GEngine->GetGameUserSettings() : nullptr;
+	return V >= 0.f ? int32(V) : G ? FMath::RoundToInt(G->GetFrameRateLimit()) : 0;
+}
+int32 AshOptions::ViewDistance() { return FMath::Clamp(int32(Read(TEXT("ViewDistance"), 2.f)), 1, 4); }
+int32 AshOptions::Shadows() { return FMath::Clamp(int32(Read(TEXT("Shadows"), -1.f)), -1, 3); }
+void AshOptions::ToggleVSync() { Write(TEXT("VSync"), VSync() ? 0.f : 1.f); ApplyPicture(); }
+void AshOptions::NextFrameLimit() { Cycle(TEXT("FrameLimit"), float(FrameLimit()), {0.f, 30.f, 60.f, 90.f, 120.f, 144.f}); ApplyPicture(); }
+void AshOptions::NextViewDistance() { Cycle(TEXT("ViewDistance"), float(ViewDistance()), {1.f, 2.f, 3.f, 4.f}); }
+void AshOptions::NextShadows() { Cycle(TEXT("Shadows"), float(Shadows()), {-1.f, 0.f, 1.f, 2.f, 3.f}); ApplyPicture(); }
+
+// ---- The controller, fighting, colours ----
+
+float AshOptions::DeadZone() { return FMath::Clamp(Read(TEXT("DeadZone"), 0.2f), 0.f, 0.6f); }
+float AshOptions::StickSpeed() { const float V = Read(TEXT("StickSpeed"), 0.f); return V > 0.f ? V : LookSensitivity(); }
+float AshOptions::Vibration() { return Read(TEXT("Vibration"), 0.6f); }
+int32 AshOptions::PadNames() { return FMath::Clamp(int32(Read(TEXT("PadNames"), -1.f)), -1, 2); }
+bool AshOptions::BestBlow() { return Read(TEXT("BestBlow"), 0.f) > 0.f; }
+bool AshOptions::PlainColours() { return Read(TEXT("PlainColours"), 0.f) > 0.f; }
+void AshOptions::NextDeadZone() { Cycle(TEXT("DeadZone"), DeadZone(), {0.1f, 0.15f, 0.2f, 0.25f, 0.3f, 0.4f}); }
+void AshOptions::NextStickSpeed() { Cycle(TEXT("StickSpeed"), StickSpeed(), {0.25f, 0.5f, 0.75f, 1.f, 1.5f, 2.f, 3.f}); }
+void AshOptions::NextVibration() { Cycle(TEXT("Vibration"), Vibration(), {0.f, 0.3f, 0.6f, 1.f}); AshPad::Shake(1.f, 0.25f); }
+void AshOptions::NextPadNames() { Cycle(TEXT("PadNames"), float(PadNames()), {-1.f, 0.f, 1.f, 2.f}); }
+void AshOptions::ToggleBestBlow() { Write(TEXT("BestBlow"), BestBlow() ? 0.f : 1.f); }
+void AshOptions::TogglePlainColours() { Write(TEXT("PlainColours"), PlainColours() ? 0.f : 1.f); AshColours::Choose(PlainColours()); }
 
 float AshOptions::VoiceVolume() { return Read(TEXT("VoiceVolume"), 1.f); }
 bool AshOptions::Subtitles() { return Read(TEXT("Subtitles"), 1.f) > 0.f; }
@@ -216,6 +273,10 @@ void AshOptions::Apply()
 	if (!bScreen && ScreenChosen() && !FParse::Param(FCommandLine::Get(), TEXT("AshScreen"))) ApplyScreen();
 	bScreen = true;
 	if (GEngine) GEngine->DisplayGamma = Brightness();
+	AshColours::Choose(PlainColours());
+	static bool bPicture = false;
+	if (!bPicture) ApplyPicture();
+	bPicture = true;
 }
 
 float AshOptions::MusicVolume() { return Read(TEXT("MusicVolume"), 1.f); }
@@ -253,12 +314,43 @@ int32 AshOptions::GrassAndClutter()
 }
 void AshOptions::NextGrassAndClutter() { Cycle(TEXT("GrassAndClutter"), float(GrassAndClutter()), {0.f, 1.f, 2.f, 3.f}); }
 
+void ForgetKeys();  // below
+
 void AshOptions::Set(const FString& Name, float Value) { Write(*Name, Value); }
+
+void AshOptions::ResetAll()
+{
+	if (!GConfig) return;
+	TArray<FString> Lines;
+	GConfig->GetSection(OptionSection(), Lines, GGameUserSettingsIni);
+	for (const FString& L : Lines)
+	{
+		FString Name, Value;
+		if (!L.Split(TEXT("="), &Name, &Value)) continue;
+		Name.RemoveFromStart(TEXT("+"));
+		// The keys have a row of their own for it, and a window that jumps to another size would be a poor surprise.
+		if (Name.StartsWith(TEXT("Key_")) || Name == TEXT("FullScreen") || Name.StartsWith(TEXT("Screen"))) continue;
+		GConfig->RemoveKey(OptionSection(), *Name, GGameUserSettingsIni);
+	}
+	GConfig->Flush(false, GGameUserSettingsIni);
+	if (UGameUserSettings* G = GEngine && !TestRun() ? GEngine->GetGameUserSettings() : nullptr)
+	{
+		G->SetVSyncEnabled(false);
+		G->SetFrameRateLimit(0.f);
+		G->SetOverallScalabilityLevel(Quality());
+		G->ApplyNonResolutionSettings();
+		G->SaveSettings();
+	}
+	Apply();
+	AshLook::Refresh();
+	for (TObjectIterator<UAshAssetSubsystem> It; It; ++It) if (!It->IsTemplate() && It->GetGameInstance()) { It->SetSmooth(SmoothModels()); It->SetRealFire(RealFire()); }
+}
 
 void AshOptions::ResetTest()
 {
 	if (!GConfig || !TestRun()) return;
 	GConfig->EmptySection(TEXT("Ashlands.Test"), GGameUserSettingsIni);
+	ForgetKeys();
 	Apply();
 }
 
@@ -266,66 +358,145 @@ void AshOptions::ResetTest()
 
 namespace
 {
-struct FBinding { const TCHAR* Name; FKey Default; };
+// Where a key counts: a key may do one thing in the game and another in the windows. Those that open a window close it as well.
+enum { kInGame = 1, kInWindows = 2, kEverywhere = 3 };
+struct FBinding { const TCHAR* Name; FKey Default; int32 Where = kInGame; int32 Column = 0; };
 const TArray<FBinding>& Bindings()
 {
 	static const TArray<FBinding> All = {
 		{TEXT("Forward"), EKeys::W}, {TEXT("Back"), EKeys::S}, {TEXT("Left"), EKeys::A}, {TEXT("Right"), EKeys::D},
-		{TEXT("Jump"), EKeys::SpaceBar}, {TEXT("Run"), EKeys::LeftShift}, {TEXT("Sneak"), EKeys::LeftControl},
-		{TEXT("Attack"), EKeys::LeftMouseButton}, {TEXT("Block"), EKeys::RightMouseButton}, {TEXT("Ready weapon"), EKeys::F},
-		{TEXT("Cast"), EKeys::Q}, {TEXT("Activate"), EKeys::E}, {TEXT("Rest"), EKeys::T}, {TEXT("Inventory"), EKeys::I},
-		{TEXT("Character"), EKeys::C}, {TEXT("Magic"), EKeys::M}, {TEXT("Journal"), EKeys::J}, {TEXT("Map"), EKeys::N},
+		{TEXT("Jump"), EKeys::SpaceBar}, {TEXT("Run"), EKeys::LeftShift}, {TEXT("Always run"), EKeys::CapsLock}, {TEXT("Walk on by itself"), EKeys::Z}, {TEXT("Sneak"), EKeys::LeftControl},
+		{TEXT("Attack"), EKeys::LeftMouseButton}, {TEXT("Block"), EKeys::RightMouseButton}, {TEXT("Ready weapon"), EKeys::F}, {TEXT("Cast"), EKeys::Q},
+		{TEXT("Next weapon"), EKeys::RightBracket}, {TEXT("Previous weapon"), EKeys::LeftBracket}, {TEXT("Next spell"), EKeys::Equals}, {TEXT("Previous spell"), EKeys::Hyphen},
+		{TEXT("Quick key 1"), EKeys::One, kEverywhere}, {TEXT("Quick key 2"), EKeys::Two, kEverywhere}, {TEXT("Quick key 3"), EKeys::Three, kEverywhere},
+		{TEXT("Quick key 4"), EKeys::Four, kEverywhere}, {TEXT("Quick key 5"), EKeys::Five, kEverywhere}, {TEXT("Quick key 6"), EKeys::Six, kEverywhere},
+		{TEXT("Quick key 7"), EKeys::Seven, kEverywhere}, {TEXT("Quick key 8"), EKeys::Eight, kEverywhere}, {TEXT("Quick key 9"), EKeys::Nine, kEverywhere},
+		{TEXT("Activate"), EKeys::E, kInGame, 1}, {TEXT("Rest"), EKeys::T, kInGame, 1}, {TEXT("Inventory"), EKeys::I, kEverywhere, 1}, {TEXT("Inventory, second key"), EKeys::Tab, kEverywhere, 1},
+		{TEXT("Character"), EKeys::C, kEverywhere, 1}, {TEXT("Magic"), EKeys::M, kEverywhere, 1}, {TEXT("Journal"), EKeys::J, kEverywhere, 1}, {TEXT("Map"), EKeys::N, kEverywhere, 1},
+		{TEXT("Game menu"), EKeys::Escape, kInGame, 1}, {TEXT("Quick save"), EKeys::F5, kInGame, 1}, {TEXT("Quick load"), EKeys::F9, kInGame, 1},
+		{TEXT("Hide the display"), EKeys::H, kInGame, 1}, {TEXT("Take a picture"), EKeys::F12, kInGame, 1},
+		{TEXT("In windows, take all"), EKeys::E, kInWindows, 1}, {TEXT("In windows, drop or note"), EKeys::R, kInWindows, 1}, {TEXT("In windows, page back"), EKeys::Q, kInWindows, 1},
+		{TEXT("In windows, page on"), EKeys::F, kInWindows, 1}, {TEXT("In windows, compare"), EKeys::X, kInWindows, 1}, {TEXT("In windows, pictures"), EKeys::G, kInWindows, 1},
+		{TEXT("In windows, sort"), EKeys::V, kInWindows, 1}, {TEXT("In windows, near or far map"), EKeys::L, kInWindows, 1},
 	};
 	return All;
 }
-FString KeyEntry(const TCHAR* Action) { return FString(TEXT("Key_")) + FString(Action).Replace(TEXT(" "), TEXT("")); }
+const FBinding* BindingOf(const TCHAR* Action) { return Bindings().FindByPredicate([Action](const FBinding& B) { return FCString::Stricmp(B.Name, Action) == 0; }); }
+FString KeyEntry(const TCHAR* Action)
+{
+	FString Out = TEXT("Key_");
+	for (const TCHAR* C = Action; *C; ++C) if (FChar::IsAlnum(*C)) Out.AppendChar(*C);
+	return Out;
 }
+const TCHAR* const kNoKey = TEXT("None");
+
+// As kept; false if the player never chose it.
+bool StoredKey(const FBinding& B, FKey& Out)
+{
+	FString Stored;
+	if (!GConfig || !GConfig->GetString(OptionSection(), *KeyEntry(B.Name), Stored, GGameUserSettingsIni) || Stored.IsEmpty()) return false;
+	Out = Stored == kNoKey ? EKeys::Invalid : FKey(*Stored);
+	return Stored == kNoKey || Out.IsValid();
+}
+
+// Asked for in every frame, so worked out once for each change.
+TArray<FKey> GKeys;
+const TArray<FKey>& Keys()
+{
+	const TArray<FBinding>& All = Bindings();
+	if (GKeys.Num() == All.Num()) return GKeys;
+	GKeys.Init(EKeys::Invalid, All.Num());
+	TArray<bool> Chosen;
+	Chosen.Init(false, All.Num());
+	for (int32 I = 0; I < All.Num(); ++I) Chosen[I] = StoredKey(All[I], GKeys[I]);
+	// What came later than the player's choice does not take a key from it.
+	for (int32 I = 0; I < All.Num(); ++I)
+	{
+		if (Chosen[I]) continue;
+		bool bTaken = false;
+		for (int32 O = 0; O < All.Num(); ++O) bTaken |= Chosen[O] && (All[O].Where & All[I].Where) && GKeys[O] == All[I].Default;
+		GKeys[I] = bTaken ? EKeys::Invalid : All[I].Default;
+	}
+	return GKeys;
+}
+void StoreKey(const TCHAR* Action, const FKey& To) { GConfig->SetString(OptionSection(), *KeyEntry(Action), To.IsValid() ? *To.ToString() : kNoKey, GGameUserSettingsIni); }
+}
+void ForgetKeys() { GKeys.Reset(); }
 
 FKey AshOptions::Key(const TCHAR* Action)
 {
-	FString Stored;
-	if (GConfig->GetString(OptionSection(), *KeyEntry(Action), Stored, GGameUserSettingsIni) && !Stored.IsEmpty())
-		if (const FKey Bound(*Stored); Bound.IsValid()) return Bound;
-	for (const FBinding& B : Bindings())
-		if (FCString::Stricmp(B.Name, Action) == 0) return B.Default;
-	return EKeys::Invalid;
+	const FBinding* B = BindingOf(Action);
+	return B ? Keys()[int32(B - Bindings().GetData())] : EKeys::Invalid;
 }
 
 void AshOptions::SetKey(const TCHAR* Action, FKey To)
 {
 	// Whatever had the key takes the one given up, so that two actions never share one.
+	const FBinding* Mine = BindingOf(Action);
+	if (!Mine || !GConfig) return;
 	const FKey Was = Key(Action);
 	for (const FBinding& B : Bindings())
-		if (FCString::Stricmp(B.Name, Action) != 0 && Key(B.Name) == To)
-			GConfig->SetString(OptionSection(), *KeyEntry(B.Name), *Was.ToString(), GGameUserSettingsIni);
-	GConfig->SetString(OptionSection(), *KeyEntry(Action), *To.ToString(), GGameUserSettingsIni);
+		if (&B != Mine && (B.Where & Mine->Where) && Key(B.Name) == To)
+		{
+			// Unless something else in the game has that one. In the windows their own keys come first (WindowKey).
+			const bool bThird = Bindings().ContainsByPredicate([&](const FBinding& T) { return &T != Mine && &T != &B && (T.Where & B.Where & kInGame) && Key(T.Name) == Was; });
+			StoreKey(B.Name, bThird ? EKeys::Invalid : Was);
+		}
+	StoreKey(Action, To);
 	GConfig->Flush(false, GGameUserSettingsIni);
+	ForgetKeys();
 }
 
 void AshOptions::ResetKeys()
 {
 	for (const FBinding& B : Bindings()) GConfig->RemoveKey(OptionSection(), *KeyEntry(B.Name), GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
+	ForgetKeys();
 }
 
-FString AshOptions::KeyName(const TCHAR* Action) { return Key(Action).GetDisplayName().ToString(); }
+FString AshOptions::KeyName(const TCHAR* Action)
+{
+	const FKey K = Key(Action);
+	return K.IsValid() ? K.GetDisplayName().ToString() : FString(TEXT("no key"));
+}
 
 const TCHAR* AshOptions::KeyUser(FKey Of, const TCHAR* ButNot)
 {
+	const FBinding* Mine = BindingOf(ButNot);
 	for (const FBinding& B : Bindings())
-		if (FCString::Stricmp(B.Name, ButNot) != 0 && Key(B.Name) == Of) return B.Name;
+		if (&B != Mine && (!Mine || (B.Where & Mine->Where)) && Key(B.Name) == Of) return B.Name;
 	return nullptr;
+}
+
+int32 AshOptions::KeyColumn(const TCHAR* Action) { const FBinding* B = BindingOf(Action); return B ? B->Column : 0; }
+
+FKey AshOptions::WindowKey(FKey Pressed)
+{
+	const FBinding* Built = nullptr;
+	for (const int32 Where : {int32(kInWindows), int32(kEverywhere)})
+	for (const FBinding& B : Bindings())
+	{
+		if (B.Where != Where) continue;
+		if (Key(B.Name) == Pressed) return B.Default;
+		if (B.Default == Pressed) Built = &B;
+	}
+	// Numbers are typed as well ("how many?").
+	return Built && !FString(Built->Name).StartsWith(TEXT("Quick key")) ? EKeys::Invalid : Pressed;
+}
+
+FString AshOptions::WindowKeyName(FKey Built)
+{
+	for (const FBinding& B : Bindings())
+		if ((B.Where & kInWindows) && B.Default == Built) return KeyName(B.Name);
+	return Built.GetDisplayName(false).ToString();
 }
 
 // Bound by name in AshPlayer.cpp, or the engine's.
 const TCHAR* AshOptions::FixedKey(FKey Of)
 {
-	static const TPair<FKey, const TCHAR*> Fixed[] = {{EKeys::Escape, TEXT("opens the game menu")}, {EKeys::Tab, TEXT("opens the inventory")}, {EKeys::F5, TEXT("saves the game")},
-		{EKeys::F9, TEXT("loads the last quick save")}, {EKeys::F10, TEXT("is for testing")}, {EKeys::CapsLock, TEXT("switches between running and walking")},
-		{EKeys::Z, TEXT("walks on by itself")}, {EKeys::Tilde, TEXT("opens the console")}};
+	static const TPair<FKey, const TCHAR*> Fixed[] = {{EKeys::F10, TEXT("is for testing")}, {EKeys::Tilde, TEXT("opens the console")}, {EKeys::Escape, TEXT("closes windows")},
+		{EKeys::Enter, TEXT("chooses in windows")}, {EKeys::Up, TEXT("moves the highlight")}, {EKeys::Down, TEXT("moves the highlight")}, {EKeys::Left, TEXT("moves the highlight")}, {EKeys::Right, TEXT("moves the highlight")}};
 	for (const auto& F : Fixed) if (F.Key == Of) return F.Value;
-	static const FKey Numbers[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine};
-	for (const FKey& N : Numbers) if (N == Of) return TEXT("is a quick key");
 	return nullptr;
 }
 

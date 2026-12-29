@@ -2,7 +2,10 @@
 
 #include <algorithm>
 
+#include <cmath>
+
 #include "ash/esm/WorldDatabase.h"
+#include "ash/magic/Magic.h"
 
 namespace ash::character {
 
@@ -159,6 +162,71 @@ std::vector<const esm::BirthsignData*> birthsigns(const esm::WorldDatabase& db) 
     for (const auto& [id, b] : db.birthsigns()) v.push_back(&b);
     sortByName(v);
     return v;
+}
+
+std::vector<std::string> looks(const esm::WorldDatabase& db, std::string_view race, bool female, int32_t part) {
+    std::vector<std::string> v;
+    const std::string of = esm::toLowerAscii(std::string(race));
+    for (const auto& [key, b] : db.baseObjects()) {
+        if (!b.body || b.body->type != 0 || b.body->vampire || b.body->part != part) continue;
+        if (((b.body->flags & 1) != 0) != female || (b.body->flags & 2)) continue;
+        if (esm::toLowerAscii(b.body->race) != of) continue;
+        const std::string id = esm::toLowerAscii(b.id);
+        if (id.size() > 4 && id.compare(id.size() - 4, 4, ".1st") == 0) continue;  // hands seen by oneself
+        v.push_back(id);
+    }
+    std::sort(v.begin(), v.end());
+    return v;
+}
+
+std::vector<std::string> startingSpells(const esm::WorldDatabase& db, const Character& c) {
+    std::vector<std::string> v;
+    const float least = db.gameFloat("fAutoPCSpellChance", 50.f);
+    const size_t most = size_t(std::max(0, db.gameInt("iAutoPCSpellMax", 100)));
+    const int32_t aimed = db.gameInt("iAutoSpellAttSkillMin", 70);
+    for (const auto& [key, sp] : db.spells()) {
+        if (sp.type != magic::kSpell || !(sp.flags & 0x2u)) continue;
+        const int32_t skill = c.skills[magic::schoolSkill(magic::schoolOf(db, sp.effects))];
+        const int32_t cost = magic::baseCost(db, sp);
+        const float chance = 2.f * float(skill) + float(c.attributes[Willpower]) / 5.f + float(c.attributes[Luck]) / 10.f - float(cost);
+        if (cost > c.magicka || chance < least) continue;
+        // Those for one attribute or skill are only for the skilled.
+        if (skill < aimed && std::any_of(sp.effects.begin(), sp.effects.end(), [](const esm::MagicEffect& e) { return e.attribute >= 0 || e.skill >= 0; })) continue;
+        const std::string id = esm::toLowerAscii(sp.id);
+        if (std::find(c.spells.begin(), c.spells.end(), id) == c.spells.end()) v.push_back(id);
+    }
+    std::sort(v.begin(), v.end());
+    if (v.size() > most) v.resize(most);
+    return v;
+}
+
+std::string classForAnswers(const esm::WorldDatabase& db, int32_t combat, int32_t magic, int32_t stealth) {
+    const int32_t given[3] = {combat, magic, stealth};
+    static const char* const plain[3] = {"warrior", "mage", "thief"};
+    for (int i = 0; i < 3; ++i)
+        if (given[i] >= 7 && db.findClass(plain[i])) return plain[i];
+    const float all = float(std::max(1, combat + magic + stealth));
+    std::string best;
+    float nearest = 1e9f;
+    for (const esm::ClassData* k : playableClasses(db)) {
+        // A major skill counts twice, a minor once, the specialization as much as two major ones.
+        float mix[3] = {};
+        const auto count = [&](int32_t s, float weight) {
+            if (validSkill(s) && size_t(s) < db.skills().size())
+                if (const int32_t of = db.skills()[size_t(s)].specialization; of >= 0 && of < 3) mix[of] += weight;
+        };
+        for (int32_t s : k->majorSkills()) count(s, 2.f);
+        for (int32_t s : k->minorSkills()) count(s, 1.f);
+        if (k->specialization >= 0 && k->specialization < 3) mix[k->specialization] += 4.f;
+        const float sum = std::max(1.f, mix[0] + mix[1] + mix[2]);
+        float off = 0.f;
+        for (int i = 0; i < 3; ++i) off += (mix[i] / sum - float(given[i]) / all) * (mix[i] / sum - float(given[i]) / all);
+        if (off < nearest - 1e-6f) {
+            nearest = off;
+            best = esm::toLowerAscii(k->id);
+        }
+    }
+    return best;
 }
 
 }  // namespace ash::character

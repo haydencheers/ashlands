@@ -106,18 +106,18 @@ public:
 							[
 								SNew(SButton).IsFocusable(false).IsEnabled(Box.bThird).ButtonColorAndOpacity(CountButton).OnClicked_Lambda([this]() { Third(); return FReply::Handled(); })
 								.Visibility(Box.Third.IsEmpty() ? EVisibility::Collapsed : EVisibility::Visible)
-								[Label(Box.Third + (bPad ? TEXT("  (X)") : TEXT("  (E)")), Box.bThird ? CountText : CountDim, 15)]
+								[Label(AshPad::Say(Box.Third + (bPad ? TEXT("  (X)") : TEXT("  (E)"))), Box.bThird ? CountText : CountDim, 15)]
 							]
 							+ SHorizontalBox::Slot().FillWidth(1.f)
 							+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 8, 0)
 							[
 								SNew(SButton).IsFocusable(false).ButtonColorAndOpacity(CountButton).OnClicked_Lambda([this]() { Finish(EAnswer::No); return FReply::Handled(); })
-								[Label(bPad ? TEXT("Cancel  (B)") : TEXT("Cancel  (Esc)"), CountText, 15)]
+								[Label(AshPad::Say(bPad ? TEXT("Cancel  (B)") : TEXT("Cancel  (Esc)")), CountText, 15)]
 							]
 							+ SHorizontalBox::Slot().AutoWidth()
 							[
 								SAssignNew(Ok, SButton).ButtonColorAndOpacity(CountButton).OnClicked_Lambda([this]() { Finish(EAnswer::Yes); return FReply::Handled(); })
-								[Label(Box.Yes + (bPad ? TEXT("  (A)") : TEXT("  (Enter)")), CountText, 15)]
+								[Label(AshPad::Say(Box.Yes + (bPad ? TEXT("  (A)") : TEXT("  (Enter)"))), CountText, 15)]
 							]
 						]
 					]

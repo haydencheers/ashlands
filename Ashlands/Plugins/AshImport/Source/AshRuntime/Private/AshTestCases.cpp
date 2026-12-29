@@ -42,6 +42,8 @@
 #include "AshScatter.h"
 #include "AshListWindow.h"
 #include "AshLoadingScreen.h"
+#include "AshColours.h"
+#include "AshHandy.h"
 #include "AshMagic.h"
 #include "AshMap.h"
 #include "AshMessages.h"
@@ -685,6 +687,18 @@ private:
 			return N(FMath::RoundToInt(100.f * AshWear::Condition(World()->GetGameInstance(), Which)));
 		}
 		if (Head == TEXT("chargen-menu")) return N(Ch->IsMenuOpen() ? int32(Ch->OpenMenuKind()) : 0);
+		if (Head == TEXT("chargen")) return Yes(Ch->Tell(Low));  // face, hair, faces, hairs, selected, question, questions, step, so far, spells, about
+		
+		if (Head == TEXT("spell-ready")) return Yes(Mg->GetSelected().IsEmpty() ? FString(TEXT("none")) : Mg->GetSelected());
+		if (Head == TEXT("squares-built")) { TActorIterator<AAshWorldStreamer> It(World()); return It ? N(It->SquaresBuilt()) : No(TEXT("not outdoors")); }
+		if (Head == TEXT("display-hidden")) return N(AshHandy::DisplayHidden() ? 1 : 0);
+		if (Head == TEXT("best-blow")) { const ash::esm::BaseObject* B = D->findItem(S8(Rest)); return B ? N(AshHandy::BestBlow(B)) : No(TEXT("no such weapon in the data: ") + Rest); }
+		if (Head == TEXT("pad-says")) return Yes(AshPad::Say(Rest));  // a line as it is shown with the controller, or the keys, in use
+		if (Head == TEXT("pad-shakes")) return N(AshPad::Shakes());
+		if (Head == TEXT("pad-stick")) return N(AshPad::DeadZone(FCString::Atof(*Rest), 0.f).X);  // what a push of the stick counts for
+		if (Head == TEXT("key-of")) return Yes(AshOptions::KeyName(*Rest));
+		if (Head == TEXT("loading-share")) return N(SAshLoadingScreen::Share());
+		if (Head == TEXT("colour")) { const FLinearColor& C = Low == TEXT("health") ? AshColours::Health : Low == TEXT("fatigue") ? AshColours::Fatigue : Low == TEXT("quest") ? AshColours::Quest : AshColours::Enemy; return Yes(C.ToFColorSRGB().ToHex().Left(6)); }
 		if (Head == TEXT("controls")) return N(Ch->Controls.bControls ? 1 : 0);
 		if (Head == TEXT("may-fight")) return N(Ch->Controls.bFighting ? 1 : 0);
 		if (Head == TEXT("may-cast")) return N(Ch->Controls.bMagic ? 1 : 0);

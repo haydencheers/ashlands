@@ -1,6 +1,10 @@
 #include "AshGamepad.h"
 #include "AshDialogue.h"
+#include "AshCombat.h"
+#include "AshHandy.h"
 #include "AshInventory.h"
+#include "AshKeyPage.h"
+#include "AshWrite.h"
 #include "AshBag.h"
 #include "AshFade.h"
 #include "AshCredits.h"
@@ -15,6 +19,8 @@
 #include "Engine/World.h"
 #include "Framework/Application/IInputProcessor.h"
 #include "Framework/Application/SlateApplication.h"
+#include "GameFramework/InputDeviceSubsystem.h"
+#include "ash/combat/Combat.h"
 #include "Fonts/FontMeasure.h"
 #include "Rendering/SlateRenderer.h"
 #include "GameFramework/PlayerController.h"
@@ -30,6 +36,9 @@ DEFINE_LOG_CATEGORY_STATIC(LogAshPad, Log, All);
 namespace
 {
 bool bPadActive = false;
+bool bKeyMenus = false;      // the arrow keys move the highlight
+int32 PadMake = 0;           // of the controller in hand: 0 Xbox, 1 PlayStation, 2 Nintendo
+int32 PadShakes = 0;
 bool bPadSynthetic = false;  // keys this file sends must not count as the keyboard
 FVector2D PadLeft = FVector2D::ZeroVector, PadRight = FVector2D::ZeroVector;
 float PadLeftTrigger = 0.f, PadRightTrigger = 0.f;
@@ -42,10 +51,10 @@ struct FPadMenu
 };
 TArray<FPadMenu> PadMenus;
 
-void SendKey(const FKey& Key)
+void SendKey(const FKey& Key, const FModifierKeysState& Held = FModifierKeysState())
 {
 	TGuardValue<bool> Guard(bPadSynthetic, true);
-	const FKeyEvent Event(Key, FModifierKeysState(), 0, false, 0, 0);
+	const FKeyEvent Event(Key, Held, 0, false, 0, 0);
 	FSlateApplication::Get().ProcessKeyDownEvent(Event);
 	FSlateApplication::Get().ProcessKeyUpEvent(Event);
 }
@@ -87,6 +96,23 @@ void ScrollBoxes(const TSharedRef<SWidget>& W, TArray<TSharedRef<SScrollBox>>& O
 	if (W->GetType() == FName(TEXT("SScrollBox"))) { Out.Add(StaticCastSharedRef<SScrollBox>(W)); return; }
 	FChildren* Children = W->GetChildren();
 	for (int32 I = 0; I < Children->Num(); ++I) ScrollBoxes(Children->GetChildAt(I), Out);
+}
+
+// Words are being written: every key is a letter.
+bool Typing()
+{
+	if (AshWrite::IsOpen()) return true;
+	const TSharedPtr<SWidget> W = FSlateApplication::Get().GetUserFocusedWidget(0);
+	return W && (W->GetType() == FName(TEXT("SEditableText")) || W->GetType() == FName(TEXT("SMultiLineEditableText")) || W->GetType() == FName(TEXT("SEditableTextBox")));
+}
+
+// The windows that go through their rows by themselves with the arrows.
+bool OwnArrows(const TSharedPtr<SWidget>& W)
+{
+	if (!W) return true;
+	static const FName Own[] = {TEXT("SAshPagesWindow"), TEXT("SAshBagWindow"), TEXT("SAshCountWindow"), TEXT("SAshMapWindow"), TEXT("SAshChargenWindow"), TEXT("SAshBookWindow")};
+	for (const FName& N : Own) if (W->GetType() == N) return true;
+	return false;
 }
 
 // What the right stick moves in the top menu: text first, since the highlight moves lists by itself; without text the
@@ -143,7 +169,7 @@ public:
 	virtual int32 OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRect&, FSlateWindowElementList& Out, int32 Layer,
 		const FWidgetStyle&, bool) const override
 	{
-		if (!bPadActive || !InMenu || !InMenu()) return Layer;
+		if ((!bPadActive && !bKeyMenus) || !InMenu || !InMenu()) return Layer;
 		const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
 		const FVector2D Size(G.GetLocalSize());
 		const TSharedPtr<SWidget> Focus = FSlateApplication::Get().GetUserFocusedWidget(0);
@@ -161,10 +187,11 @@ public:
 			Bar(Min.X - 3, Min.Y, 3, Max.Y - Min.Y);
 			Bar(Max.X, Min.Y, 3, Max.Y - Min.Y);
 		}
+		if (!bPadActive) return Layer;  // the hints name the controller's buttons
 		const FPadMenu* Menu = nullptr;  // the one on top, buttons or not
 		for (const FPadMenu& M : PadMenus)
 			if (const TSharedPtr<SWidget> W = M.Widget.Pin(); W && W->GetParentWidget() && (!Menu || M.Z >= Menu->Z)) Menu = &M;
-		const FString Hint = Menu && !Menu->Hint.IsEmpty() ? Menu->Hint : FString(TEXT("D-pad: move    A: select    B: back    Right stick: scroll"));
+		const FString Hint = AshPad::Say(Menu && !Menu->Hint.IsEmpty() ? Menu->Hint : FString(TEXT("D-pad: move    A: select    B: back    Right stick: scroll")));
 		const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Regular", 12);
 		const double Width = FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Hint, Font).X;
 		FSlateDrawElement::MakeBox(Out, Layer, G.ToPaintGeometry(FVector2f(float(Width + 20), 24.f), FSlateLayoutTransform(FVector2f(float((Size.X - Width) / 2 - 10), float(Size.Y - 32)))),
@@ -183,11 +210,34 @@ public:
 
 	virtual void Tick(const float, FSlateApplication&, TSharedRef<ICursor>) override {}
 
+	// Whose make the controller in hand is, as far as the system says: through Windows' own way every one passes for an Xbox one.
+	static void KnowPad()
+	{
+		const UInputDeviceSubsystem* Devices = UInputDeviceSubsystem::Get();
+		if (!Devices) return;
+		const FHardwareDeviceIdentifier Id = Devices->GetMostRecentlyUsedHardwareDevice(FPlatformUserId::CreateFromInternalId(0));
+		const FString Name = Id.HardwareDeviceIdentifier.ToString() + Id.InputClassName.ToString();
+		const auto Has = [&Name](const TCHAR* Of) { return Name.Contains(Of); };
+		PadMake = Has(TEXT("DualS")) || Has(TEXT("PlayStation")) || Has(TEXT("PS4")) || Has(TEXT("PS5")) ? 1 : Has(TEXT("Switch")) || Has(TEXT("Nintendo")) || Has(TEXT("JoyCon")) ? 2 : 0;
+	}
+
 	virtual bool HandleKeyDownEvent(FSlateApplication&, const FKeyEvent& E) override
 	{
 		if (bPadSynthetic) return false;
 		bPadActive = E.GetKey().IsGamepadKey();
+		if (bPadActive) { bKeyMenus = false; KnowPad(); }
 		if (AshFade::HoldsInput()) return true;
+		if (!bPadActive && Owner.IsValid() && Owner->InMenu() && !Typing() && !AshKeyPage::Listening())
+		{
+			if (Owner->MenuArrow(E.GetKey())) return true;
+			// The windows know the keys they were built with; the player may have others.
+			const FKey To = AshOptions::WindowKey(E.GetKey());
+			if (To != E.GetKey())
+			{
+				if (To.IsValid() && !(To == EKeys::Escape && Owner->MenuButton(To))) SendKey(To, E.GetModifierKeys());
+				return true;
+			}
+		}
 		if ((E.GetKey() == EKeys::PageUp || E.GetKey() == EKeys::PageDown) && Owner.IsValid() && Owner->InMenu())
 		{
 			AshPad::Scroll(E.GetKey() == EKeys::PageDown ? 350.f : -350.f);
@@ -228,18 +278,62 @@ public:
 
 	virtual bool HandleMouseMoveEvent(FSlateApplication&, const FPointerEvent& E) override
 	{
-		if (E.GetCursorDelta().SizeSquared() > 4.0) bPadActive = false;
+		if (E.GetCursorDelta().SizeSquared() > 4.0) bPadActive = bKeyMenus = false;
 		return false;
 	}
 
 	virtual bool HandleMouseButtonDownEvent(FSlateApplication&, const FPointerEvent&) override
 	{
-		bPadActive = false;
+		bPadActive = bKeyMenus = false;
 		return AshFade::HoldsInput();
 	}
 };
 
 bool AshPad::Active() { return bPadActive; }
+bool AshPad::ByKeys() { return bKeyMenus; }
+int32 AshPad::Shakes() { return PadShakes; }
+
+FString AshPad::Button(const FString& Xbox)
+{
+	const int32 Make = AshOptions::PadNames() >= 0 ? AshOptions::PadNames() : PadMake;
+	if (Make <= 0) return Xbox;
+	// The places are the same, the names are not: what is A here is the lowest of the four everywhere.
+	static const TCHAR* const Names[][3] = {{TEXT("A"), TEXT("Cross"), TEXT("B")}, {TEXT("B"), TEXT("Circle"), TEXT("A")}, {TEXT("X"), TEXT("Square"), TEXT("Y")},
+		{TEXT("Y"), TEXT("Triangle"), TEXT("X")}, {TEXT("LB"), TEXT("L1"), TEXT("L")}, {TEXT("RB"), TEXT("R1"), TEXT("R")}, {TEXT("LT"), TEXT("L2"), TEXT("ZL")},
+		{TEXT("RT"), TEXT("R2"), TEXT("ZR")}, {TEXT("View"), TEXT("Create"), TEXT("Minus")}, {TEXT("Menu"), TEXT("Options"), TEXT("Plus")}};
+	for (const auto& N : Names) if (Xbox == N[0]) return N[Make];
+	return Xbox;
+}
+
+FString AshPad::Say(const FString& Line)
+{
+	FString Out;
+	for (int32 I = 0; I < Line.Len();)
+	{
+		if (!FChar::IsAlnum(Line[I])) { Out.AppendChar(Line[I++]); continue; }
+		int32 End = I;
+		while (End < Line.Len() && FChar::IsAlnum(Line[End])) ++End;
+		const FString Word = Line.Mid(I, End - I);
+		const TCHAR Before = I > 0 ? Line[I - 1] : TEXT(' '), After = End < Line.Len() ? Line[End] : TEXT(' ');
+		const bool bBrackets = Before == TEXT('(') && After == TEXT(')');
+		// A single letter, View or Menu is a button only where it is told what it does.
+		const bool bPair = Word == TEXT("LB") || Word == TEXT("RB") || Word == TEXT("LT") || Word == TEXT("RT");
+		if (bPadActive) Out += bBrackets || bPair || After == TEXT(':') ? Button(Word) : Word;
+		else Out += bBrackets && Word.Len() == 1 ? AshOptions::WindowKeyName(FKey(*Word)) : Word;
+		I = End;
+	}
+	return Out;
+}
+
+void AshPad::Shake(float Strength, float Seconds)
+{
+	const float Much = FMath::Clamp(Strength, 0.f, 1.f) * AshOptions::Vibration();
+	if (!bPadActive || Much <= 0.f) return;
+	++PadShakes;
+	for (const FWorldContext& Ctx : GEngine->GetWorldContexts())
+		if (UWorld* W = Ctx.World(); W && W->IsGameWorld())
+			if (APlayerController* PC = W->GetFirstPlayerController()) { PC->PlayDynamicForceFeedback(Much, Seconds, true, true, true, true); return; }
+}
 void AshPad::Menu(const TSharedRef<SWidget>& Widget, int32 ZOrder, const FString& Hint) { PadMenus.Add({Widget, ZOrder, Hint}); }
 
 void AshPad::Scroll(float Pixels)
@@ -274,11 +368,13 @@ FVector2D AshPad::DeadZone(float X, float Y)
 {
 	const FVector2D V(X, Y);
 	const float Size = float(V.Size());
-	return Size < 0.2f ? FVector2D::ZeroVector : V / Size * FMath::Min(1.f, (Size - 0.2f) / 0.75f);
+	const float Dead = AshOptions::DeadZone();
+	return Size <= Dead ? FVector2D::ZeroVector : V / Size * FMath::Min(1.f, (Size - Dead) / (0.95f - Dead));  // full a little before the edge
 }
 
 FVector2D AshPad::LeftStick() { return DeadZone(float(PadLeft.X), float(PadLeft.Y)); }
 FVector2D AshPad::RightStick() { return DeadZone(float(PadRight.X), float(PadRight.Y)); }
+bool AshPad::TriggerHeld() { return PadLeftTrigger > 0.5f; }
 float AshPad::Triggers() { return PadRightTrigger - PadLeftTrigger; }
 
 UAshGamepadSubsystem* UAshGamepadSubsystem::Get(const UObject* WorldContext)
@@ -312,6 +408,23 @@ bool UAshGamepadSubsystem::InMenu() const
 	return PC && PC->ShouldShowMouseCursor();
 }
 
+// The keyboard alone: the first arrow brings the highlight, on the row in hand or the first; from there on Slate moves it, and Enter presses.
+bool UAshGamepadSubsystem::MenuArrow(const FKey& Key)
+{
+	const bool bBack = Key == EKeys::Up || Key == EKeys::Left;
+	if (!bBack && Key != EKeys::Down && Key != EKeys::Right && Key != EKeys::Tab) return false;
+	TArray<TSharedRef<SWidget>> Found;
+	FPadMenu* Menu = TopMenu(Found);
+	const TSharedPtr<SWidget> W = Menu ? Menu->Widget.Pin() : nullptr;
+	if (Key == EKeys::Tab && W && (OwnArrows(W) || W->GetType() == FName(TEXT("SAshJournalWindow")))) return false;
+	bKeyMenus = true;
+	if (OwnArrows(W) || Found.IsEmpty()) return false;
+	const TSharedPtr<SWidget> Focus = FSlateApplication::Get().GetUserFocusedWidget(0);
+	if (Focus && Found.ContainsByPredicate([&](const TSharedRef<SWidget>& B) { return B == Focus; })) return false;
+	FSlateApplication::Get().SetKeyboardFocus(Found[FMath::Clamp(Menu->LastIndex, 0, Found.Num() - 1)], EFocusCause::Navigation);
+	return true;
+}
+
 bool UAshGamepadSubsystem::MenuButton(const FKey& Key)
 {
 	if (!InMenu()) return false;
@@ -325,7 +438,6 @@ bool UAshGamepadSubsystem::MenuButton(const FKey& Key)
 		if (Guide) { ToggleGuide(); return true; }
 		// A choice box with a way out (the pause menu, the load list), then a conversation, then whatever window is up.
 		if (Messages && Messages->Cancel()) return true;
-		if (Key == EKeys::Escape) return false;
 		// Trade and the like open over the talk, and "how many?" over those: B leaves only the one on top.
 		TArray<TSharedRef<SWidget>> Found;
 		const FPadMenu* Menu = TopMenu(Found);
@@ -336,6 +448,7 @@ bool UAshGamepadSubsystem::MenuButton(const FKey& Key)
 			if (!D->MustChoose()) D->End();
 			return true;
 		}
+		if (Key == EKeys::Escape) return false;  // the window hears it
 		SendKey(EKeys::Escape);
 		return true;
 	}
@@ -348,7 +461,7 @@ bool UAshGamepadSubsystem::MenuButton(const FKey& Key)
 		// The magic menu, the character sheet and books turn their pages with these.
 		TArray<TSharedRef<SWidget>> Found;
 		const FPadMenu* Menu = TopMenu(Found);
-		if (const TSharedPtr<SWidget> W = Menu ? Menu->Widget.Pin() : nullptr; W && (W->GetType() == FName(TEXT("SAshPagesWindow")) || W->GetType() == FName(TEXT("SAshBookWindow")))) SendKey(Key == EKeys::Gamepad_LeftShoulder ? EKeys::Q : EKeys::F);
+		if (const TSharedPtr<SWidget> W = Menu ? Menu->Widget.Pin() : nullptr; W && (W->GetType() == FName(TEXT("SAshPagesWindow")) || W->GetType() == FName(TEXT("SAshBookWindow")) || W->GetType() == FName(TEXT("SAshChargenWindow")))) SendKey(Key == EKeys::Gamepad_LeftShoulder ? EKeys::Q : EKeys::F);
 		return true;
 	}
 	// LT with the d-pad puts the row on that quick key, the one the d-pad then uses in the game.
@@ -376,7 +489,14 @@ void UAshGamepadSubsystem::Tick(float DeltaTime)
 	APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController();
 	if (!PC) return;
 	PC->CurrentMouseCursor = bPadActive ? EMouseCursor::None : EMouseCursor::Default;
-	if (!bPadActive || !InMenu() || AshFade::HoldsInput()) return;
+	// A wound is felt in the hands: the more of one's health it takes, the more.
+	if (UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>())
+	{
+		const ash::combat::Stats& S = Cb->PlayerStats();
+		if (LastHealth - S.health >= 1.f && !InMenu()) AshPad::Shake(0.35f + 2.f * (LastHealth - S.health) / FMath::Max(1.f, S.maxHealth), 0.22f);
+		LastHealth = S.health;
+	}
+	if ((!bPadActive && !bKeyMenus) || !InMenu() || AshFade::HoldsInput()) return;
 
 	TArray<TSharedRef<SWidget>> Found;
 	FPadMenu* Menu = TopMenu(Found);
@@ -387,6 +507,7 @@ void UAshGamepadSubsystem::Tick(float DeltaTime)
 	if (Stick != 0.f && Menu->Widget.Pin()->GetType() != FName(TEXT("SAshDialogueWindow")))
 		AshPad::Scroll(-Stick * 700.f * DeltaTime);
 	const TSharedPtr<SWidget> Focus = FSlateApplication::Get().GetUserFocusedWidget(0);
+	if (!bPadActive && OwnArrows(Menu->Widget.Pin())) return;
 	if (Found.IsEmpty())  // a page only to be read: its window hears the keys
 	{
 		const TSharedPtr<SWidget> W = Menu->Widget.Pin();
@@ -456,15 +577,28 @@ void UAshGamepadSubsystem::ToggleGuide()
 		TEXT("A: talk, open, take"), TEXT("B: character menu (inventory, magic, map, journal, rest)"), TEXT("X: draw or put away your weapon or spell"),
 		TEXT("Y: jump"), TEXT("RT: attack (hold to wind up)"), TEXT("LT: block"), TEXT("RB: cast the readied spell"), TEXT("LB: journal"),
 		TEXT("Left stick click: run or walk"), TEXT("Right stick click: sneak"), TEXT("D-pad: quick keys 1 to 4"), TEXT("View: map"), TEXT("Menu: pause and save"),
+		TEXT("LT held, d-pad right or left: next or previous weapon; down or up: spell"), TEXT("LT held, View: hide the display; Menu: take a picture; LB: quick save; left stick click: walk on"),
 		TEXT("# In menus"), TEXT("D-pad or left stick: move the highlight"), TEXT("A: select    B: back"), TEXT("X: take all, or take the book"), TEXT("Y: drop the highlighted item"),
 		TEXT("LB / RB: journal page, or kind of thing in the inventory"), TEXT("Inventory: RT compares, left stick click shows pictures, right stick click sorts"), TEXT("Right stick: scroll the text or list"), TEXT("Hold LT and press the d-pad on a row: quick key (up 1, right 2, down 3, left 4)"), TEXT("Map: left stick moves, right stick turns, triggers zoom; in the surroundings Y writes a note, right stick up and down changes the storey")};
 	const TArray<FString> Keys = {TEXT("# Keyboard and mouse"), FString::Printf(TEXT("%s, %s, %s, %s: move    %s: run"), *K(TEXT("Forward")), *K(TEXT("Left")), *K(TEXT("Back")), *K(TEXT("Right")), *K(TEXT("Run"))),
-		TEXT("Mouse: look"), K(TEXT("Activate")) + TEXT(": talk, open, take"), K(TEXT("Inventory")) + TEXT(" or Tab: inventory    R: drop (Shift+R: the stack)"),
+		TEXT("Mouse: look"), K(TEXT("Activate")) + TEXT(": talk, open, take"), FString::Printf(TEXT("%s or %s: inventory    %s: drop (with Shift: the stack)"), *K(TEXT("Inventory")), *K(TEXT("Inventory, second key")), *K(TEXT("In windows, drop or note"))),
 		FString::Printf(TEXT("%s: magic    %s: map    %s: journal"), *K(TEXT("Magic")), *K(TEXT("Map")), *K(TEXT("Journal"))), FString::Printf(TEXT("%s: character    %s: rest"), *K(TEXT("Character")), *K(TEXT("Rest"))),
 		K(TEXT("Ready weapon")) + TEXT(": draw or put away your weapon or spell"), FString::Printf(TEXT("%s: jump    %s: sneak"), *K(TEXT("Jump")), *K(TEXT("Sneak"))), K(TEXT("Attack")) + TEXT(": attack (hold to wind up)"),
 		K(TEXT("Block")) + TEXT(": block"), K(TEXT("Cast")) + TEXT(": cast the readied spell"),
-		TEXT("Caps Lock: run or walk    Z: walk on by itself"), TEXT("1 to 9: quick keys (press over a row to set one)"), TEXT("On the map, L: surroundings or world    R or double click: a note there"), TEXT("In the inventory, Q and F: kind of thing    X: compare    G: pictures    V: sort"), TEXT("F5: quick save    F9: quick load"), TEXT("Escape: pause and save"), TEXT("Page Up and Page Down: scroll the text or list")};
-	ToggleSheet(Pad, Keys);
+		FString::Printf(TEXT("%s: run or walk    %s: walk on by itself"), *K(TEXT("Always run")), *K(TEXT("Walk on by itself"))),
+		FString::Printf(TEXT("%s to %s: quick keys (press over a row to set one)"), *K(TEXT("Quick key 1")), *K(TEXT("Quick key 9"))),
+		FString::Printf(TEXT("%s, %s: next and previous weapon    %s, %s: spell"), *K(TEXT("Next weapon")), *K(TEXT("Previous weapon")), *K(TEXT("Next spell")), *K(TEXT("Previous spell"))),
+		FString::Printf(TEXT("%s: hide the display    %s: take a picture"), *K(TEXT("Hide the display")), *K(TEXT("Take a picture"))),
+		FString::Printf(TEXT("On the map, %s: surroundings or world    %s or double click: a note there"), *K(TEXT("In windows, near or far map")), *K(TEXT("In windows, drop or note"))),
+		FString::Printf(TEXT("In the inventory, %s and %s: kind of thing    %s: compare    %s: pictures    %s: sort"), *K(TEXT("In windows, page back")), *K(TEXT("In windows, page on")), *K(TEXT("In windows, compare")), *K(TEXT("In windows, pictures")), *K(TEXT("In windows, sort"))),
+		FString::Printf(TEXT("%s: quick save    %s: quick load"), *K(TEXT("Quick save")), *K(TEXT("Quick load"))), K(TEXT("Game menu")) + TEXT(": pause and save"),
+		TEXT("In windows, the arrows move the highlight, Enter chooses, Escape goes back"), TEXT("Page Up and Page Down: scroll the text or list")};
+	TArray<FString> Named;
+	{
+		TGuardValue<bool> AsPad(bPadActive, true);  // the left page is about the controller, whatever is in use
+		for (const FString& L : Pad) Named.Add(L.StartsWith(TEXT("# Xbox")) && AshPad::Button(TEXT("A")) != TEXT("A") ? FString(TEXT("# Controller")) : AshPad::Say(L));
+	}
+	ToggleSheet(Named, Keys);
 }
 
 // Ash.Pad <key name>: press a controller (or any) key, as if from the device (tests). Ash.Controls: the list.

@@ -1,0 +1,209 @@
+# The start of a character: name, race, sex, face and hair, class, the ten questions, birthsign, the spells of the start (B-038, B-048,
+# B-054). How many faces there are is counted from the BODY records; how the windows work is our own design (docs/work-log.md).
+
+# A face and a head of hair such as the race and sex have, kept through a save; going to another race cannot keep them.
+case: face-and-hair-are-chosen
+tags: quick
+cell: Seyda Neen, Fargoth's House
+do Ash.Chargen race
+expect chargen-menu == 2
+expect chargen faces == 17
+expect chargen hairs == 22
+let first = chargen face
+do Ash.Pad F
+expect chargen face != $first
+do Ash.Pad F
+let third = chargen face
+do Ash.Pad R
+let hair = chargen hair
+do Ash.ChargenOk
+expect chargen-menu == 0
+expect chargen face == $third
+expect chargen hair == $hair
+do Ash.Save faces
+do Ash.Chargen race
+do Ash.Pad Q
+do Ash.ChargenOk
+expect chargen face != $third
+do Ash.Load faces
+travelled
+expect chargen face == $third
+expect chargen hair == $hair
+# back round the end
+do Ash.Chargen race
+do Ash.Pad Q
+do Ash.Pad Q
+expect chargen face == $first
+do Ash.Pad Q
+expect chargen face != $first
+# another race: its own faces; the other sex: again others
+do Ash.ChargenPick 0
+expect chargen selected == argonian
+expect chargen face ~ argonian
+let man = chargen face
+do Ash.Pad X
+expect chargen face != $man
+do Ash.ChargenOk
+expect race == Argonian
+expect chargen face ~ argonian
+
+# With the controller alone: LB and RB the face, Y the hair, a click of the left stick the sex, X goes on.
+case: face-by-controller
+cell: Seyda Neen, Fargoth's House
+do Ash.Chargen race
+let first = chargen face
+let hair = chargen hair
+do Ash.Pad Gamepad_RightShoulder
+expect chargen face != $first
+do Ash.Pad Gamepad_LeftShoulder
+expect chargen face == $first
+do Ash.Pad Gamepad_FaceButton_Top
+expect chargen hair != $hair
+do Ash.Pad Gamepad_LeftThumbstick
+expect chargen face != $first
+do Ash.Pad Gamepad_FaceButton_Left
+expect chargen-menu == 0
+
+# The player's own Morrowind.ini holds ten questions; the first answer is a fighter's, the second a mage's, the third a thief's.
+# Seven of a kind give the plain class.
+case: ten-questions-lead-to-a-class
+tags: quick
+cell: Seyda Neen, Fargoth's House
+expect chargen questions == 10
+do Ash.Chargen class
+expect chargen-menu == 3
+do Ash.Pad Q
+expect chargen-menu == 6
+expect chargen question == 1
+do Ash.ChargenPick 1
+expect chargen question == 2
+# one step back, and answered otherwise
+do Ash.Pad Escape
+expect chargen question == 1
+do Ash.ChargenPick 0
+do Ash.ChargenPick 0
+do Ash.ChargenPick 2
+do Ash.ChargenPick 1
+do Ash.ChargenPick 1
+do Ash.ChargenPick 1
+do Ash.ChargenPick 1
+do Ash.ChargenPick 1
+do Ash.ChargenPick 1
+expect chargen question == 10
+do Ash.ChargenPick 1
+# a proposal: the class may still be another
+expect chargen-menu == 3
+expect chargen selected == mage
+do Ash.ChargenOk
+expect chargen-menu == 0
+expect class == Mage
+
+case: questions-by-controller
+cell: Seyda Neen, Fargoth's House
+do Ash.Chargen class
+do Ash.Pad Gamepad_LeftShoulder
+expect chargen question == 1
+pause 0.2
+do Ash.Pad Gamepad_FaceButton_Bottom
+pause 0.2
+expect chargen question == 2
+do Ash.Pad Gamepad_FaceButton_Right
+expect chargen question == 1
+do Ash.Pad Gamepad_FaceButton_Right
+expect chargen-menu == 3
+
+# A class of one's own, with its name, which people then say; the numbers follow from what was picked (spec/rules.md: major 30, +5 for the
+# specialization, +10 for a favoured attribute).
+case: an-own-class-has-a-name
+tags: quick
+cell: Seyda Neen, Fargoth's House
+do Ash.Chargen class
+do Ash.Pad F
+expect chargen step == 1
+do Ash.BuildPick 1
+do Ash.BuildPick 1
+do Ash.BuildPick 2
+expect chargen step == 4
+do Ash.BuildPick 0
+expect chargen so far ~ Major: Block
+do Ash.Pad Escape
+expect chargen step == 4
+do Ash.BuildPick 10
+do Ash.BuildPick 11
+do Ash.BuildPick 12
+do Ash.BuildPick 13
+do Ash.BuildPick 14
+do Ash.BuildPick 15
+do Ash.BuildPick 16
+do Ash.BuildPick 17
+do Ash.BuildPick 0
+do Ash.BuildPick 1
+expect writing == 1
+expect chargen-menu == 3
+do Ash.Write Lamplighter
+expect written == Lamplighter
+do Ash.Pad Enter
+expect chargen-menu == 0
+expect class == Lamplighter
+expect skill destruction >= 35
+do Ash.Save own
+do Ash.Chargen class
+do Ash.ChargenPick 1
+do Ash.ChargenOk
+expect class != Lamplighter
+do Ash.Load own
+travelled
+expect class == Lamplighter
+# a mage's skills teach a mage's first spells
+expect knows fire bite == 1
+
+# The data marks the spells a new character may have; who can cast one with a fair chance knows it (B-038). Another choice takes them back.
+case: a-mage-starts-with-spells
+tags: quick
+cell: Seyda Neen, Fargoth's House
+expect knows fire bite == 0
+do Ash.Chargen class
+do Ash.Pad Q
+until chargen-menu == 3 do Ash.ChargenPick 1 every 0.05 within 5
+do Ash.ChargenOk
+expect class == Mage
+expect knows fire bite == 1
+expect knows tap energy == 0
+do Ash.Chargen class
+do Ash.Pad Q
+until chargen-menu == 3 do Ash.ChargenPick 0 every 0.05 within 5
+do Ash.ChargenOk
+expect class == Warrior
+expect chargen spells == none
+expect knows fire bite == 0
+
+# The name with the controller alone: letters are picked, and there is no way out without one.
+case: name-by-controller
+tags: quick
+cell: Seyda Neen, Fargoth's House
+do Ash.Pad Gamepad_LeftThumbstick
+do Ash.Chargen name
+expect chargen-menu == 1
+expect writing == 1
+do Ash.Pad Gamepad_FaceButton_Right
+expect writing == 1
+# the highlight starts on q; the first letter takes the place of what stood there
+do Ash.Pad Gamepad_FaceButton_Bottom
+do Ash.Pad Gamepad_DPad_Right
+do Ash.Pad Gamepad_FaceButton_Bottom
+expect written == qw
+do Ash.Pad Gamepad_FaceButton_Left
+expect written == q
+do Ash.Pad Enter
+expect chargen-menu == 0
+expect name == q
+
+# From the review, every choice can be changed, and Escape goes back to it.
+case: review-leads-back
+cell: Seyda Neen, Fargoth's House
+do Ash.Chargen review
+expect chargen-menu == 5
+do Ash.Pad Escape
+expect chargen-menu == 5
+do Ash.Pad Enter
+expect chargen-menu == 0

@@ -99,6 +99,7 @@ public:
 
 private:
 	friend class UAshSaveSubsystem;
+	friend class UAshCharacterSubsystem;  // the spells of the start
 	friend class UAshMagicSubsystem;
 	void ResetVm();
 	void StartStartScripts();

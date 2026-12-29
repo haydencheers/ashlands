@@ -111,6 +111,7 @@ private:
 	void FillOptions();
 	void FillBindings();
 	bool bBindingKeys = false;
+	bool bResetOptions = false;  // asked once whether to
 	void FocusMenu(TSharedPtr<SWidget> Widget);  // none: back to the game
 	float PlaySinceSave = 0.f;       // seconds of play since a file was written, for the timed autosave and the question before leaving
 	int32 AutosavesFailed = 0;       // since the last that did not

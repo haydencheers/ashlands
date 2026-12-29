@@ -3,6 +3,8 @@
 #include "AshData.h"
 #include "AshLook.h"
 
+#include <atomic>
+
 #include "ash/image/Image.h"
 
 #include "Brushes/SlateDynamicImageBrush.h"
@@ -26,6 +28,19 @@
 #include "Widgets/SOverlay.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
+
+// Written by the game while it builds a place, read by the thread that draws the screen meanwhile.
+static std::atomic<int32> GParts{0}, GPartsDone{0};
+static std::atomic<float> GPart{0.f};
+
+void SAshLoadingScreen::Begin(int32 Parts) { GPartsDone = 0; GPart = 0.f; GParts = FMath::Max(0, Parts); }
+void SAshLoadingScreen::Part(float Share) { GPart = FMath::Clamp(Share, 0.f, 1.f); }
+void SAshLoadingScreen::NextPart() { GPart = 0.f; ++GPartsDone; }
+float SAshLoadingScreen::Share()
+{
+	const int32 Parts = GParts;
+	return Parts > 0 ? FMath::Min(1.f, (GPartsDone + GPart) / float(Parts)) : -1.f;
+}
 
 void SAshLoadingScreen::Construct(const FArguments& InArgs)
 {
@@ -77,6 +92,18 @@ void SAshLoadingScreen::Construct(const FArguments& InArgs)
 						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 						[
 							SNew(SThrobber).NumPieces(5)
+						]
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0, 8, 0, 2)
+					[
+						SNew(SBox).WidthOverride(260.f).HeightOverride(6.f)
+						.Visibility_Lambda([]() { return Share() < 0.f ? EVisibility::Hidden : EVisibility::HitTestInvisible; })
+						[
+							SNew(SBorder).BorderImage(White).BorderBackgroundColor(FLinearColor(0.05f, 0.04f, 0.03f, 1.f)).Padding(0.f).HAlign(HAlign_Left)
+							[
+								SNew(SBox).WidthOverride_Lambda([]() { return FOptionalSize(260.f * FMath::Max(0.f, Share())); })
+								[SNew(SBorder).BorderImage(White).BorderBackgroundColor(FLinearColor(0.58f, 0.32f, 0.06f, 1.f))]
+							]
 						]
 					]
 				]
@@ -147,6 +174,7 @@ void SAshLoadingScreen::SetupForFirstLight()
 
 void SAshLoadingScreen::SetupForNextLoad(const FString& Title)
 {
+	Begin(0);  // nothing is known of it yet
 	if (!IsMoviePlayerEnabled()) { UE_LOG(LogTemp, Display, TEXT("Loading screen: movie player off")); return; }
 	UE_LOG(LogTemp, Display, TEXT("Loading screen: %s"), Title.IsEmpty() ? TEXT("Vvardenfell") : *Title);
 	FLoadingScreenAttributes A;

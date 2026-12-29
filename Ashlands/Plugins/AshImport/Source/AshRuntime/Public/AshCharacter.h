@@ -7,6 +7,7 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 
 #include "AshChargenWindow.h"
+#include "AshPortrait.h"
 
 #include "AshCharacter.generated.h"
 
@@ -28,14 +29,22 @@ public:
 
 	// The menus. Opening one while another is open replaces it. The Review menu's buttons reopen a menu and come back.
 	void OpenMenu(EAshChargenMenu Menu);
-	bool IsMenuOpen() const { return Window.IsValid() || Builder.IsValid(); }
-	// The class builder's choices (tests use it directly): one row of the current step.
+	bool IsMenuOpen() const;
+	// The class builder's choices (tests use it directly): one row of the current step; the name comes last.
 	void BuildPick(int32 Value);
+	void BuildBack();  // one step
 	EAshChargenMenu OpenMenuKind() const { return Current; }
 	void CloseMenu();
 	SAshChargenWindow* MenuWidget() const { return Window.Get(); }
 
+	// What character creation shows and has given (tests): title, selected, face, hair, faces, hairs, question, step, spells.
+	FString Tell(const FString& What);
+
 	void SetName(const FString& InName);
+	// Face and hair, as BODY ids: those chosen, or the first the race and sex have.
+	FString Face() const { return LookPart(FaceId, 0); }
+	FString Hair() const { return LookPart(HairId, 1); }
+	void SetLook(const FString& Face, const FString& Hair);
 	void SetRace(const FString& RaceId, bool bFemale);
 	void SetClass(const FString& ClassId);
 	void SetBirthsign(const FString& SignId);
@@ -96,9 +105,22 @@ private:
 	bool bFemale = false;
 	FString ClassId = TEXT("warrior");
 	FString SignId;
+	FString FaceId, HairId;       // empty: none chosen
+	FString OwnClass;             // what the player calls a class of their own
+	TArray<FString> StartSpells;  // learnt from the skills of the start, taken back if the choices change
+	const TArray<FString>& Looks(const FString& Race, bool bF, int32 Part) const;  // what there is to choose from
+	mutable TMap<FString, TArray<FString>> LooksKnown;  // the figure asks in every frame
+	FString LookPart(const FString& Chosen, int32 Part) const;
+	void TeachStart();
 	TSharedPtr<SAshChargenWindow> Window;
+	FAshFigure Figure;
+	TArray<struct FAshQuestion> Questions;
+	TArray<int32> Answers;
+	void AskName();
+	void NameClass();
 	TSharedPtr<class SAshListWindow> Builder;
 	TArray<int32> Built;  // specialization, two attributes, five major, five minor
+	FString BuiltSoFar() const;
 	void ShowBuilder();
 	void EndBuilder();
 	EAshChargenMenu Current = EAshChargenMenu::None;

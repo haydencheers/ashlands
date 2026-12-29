@@ -309,7 +309,7 @@ void SAshBagWindow::Construct(const FArguments& A)
 		+ SHorizontalBox::Slot().AutoWidth()[Click(Label(TEXT("List or pictures"), BagInk, 13), [this]() { TogglePictures(); }, BagCard)];
 
 	TSharedRef<SHorizontalBox> Bottom = SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[SAssignNew(FooterBox, SBox)];
-	auto Press = [&](const FString& Text, TFunction<void()> Do) { Bottom->AddSlot().AutoWidth().Padding(8, 0, 0, 0)[Click(Label(Text, BagInk), MoveTemp(Do), BagColour(TEXT("5a4522")), FMargin(14.f, 7.f))]; };
+	auto Press = [&](const FString& Text, TFunction<void()> Do) { Bottom->AddSlot().AutoWidth().Padding(8, 0, 0, 0)[Click(Label(AshPad::Say(Text), BagInk), MoveTemp(Do), BagColour(TEXT("5a4522")), FMargin(14.f, 7.f))]; };
 	Press(bPad ? (bContainer ? TEXT("Drop  (Y)") : TEXT("Drop  (X)")) : TEXT("Drop  (R)"), [this]() { if (bMarkedPlayers && !MarkedId.IsEmpty()) OnDrop.ExecuteIfBound(FString(MarkedId), false); });
 	if (bContainer) Press(bPad ? TEXT("Take all  (X)") : TEXT("Take all  (E)"), [this]() { OnTakeAll.ExecuteIfBound(); });
 	if (OnDispose.IsBound()) Press(bPad ? TEXT("Dispose of body  (View)") : TEXT("Dispose of body  (Delete)"), [this]() { const FSimpleDelegate Do = OnDispose; Do.ExecuteIfBound(); });

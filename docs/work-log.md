@@ -713,3 +713,8 @@ The first entries were written the same morning, some hours after the work, from
 - **On the way:** for a torch in first person the whole body's movement put a shoulder before the eye; now only the torch is shown.
 - **Checked:** seven cases, among them what the body does move by move; pictures by day and night, standing, armed, crouched. **Not checked:** a fight from behind by hand; swimming and levitating by eye; beast races; how the wheel and the held button feel.
 - **Left:** a werewolf's own body from behind (one sees the person); hands at a lock.
+
+### People wear the best they own (B-031)
+- **What:** everyone puts on the best of what they have for each place, armour by rating and wear, clothes by price, nothing broken, nothing their feet or head do not fit; they change at once when given or robbed of something (`AshOutfit`).
+  Guards show the helmets, pauldrons and shields that their records leave to chance. In fights the same pieces protect them.
+- **Decided by:** the plan; by price and rating as the original is known to do. **Checked:** two new cases, looting, bodies, those for hire. **Not checked:** by eye; the cost of many different outfits in memory.

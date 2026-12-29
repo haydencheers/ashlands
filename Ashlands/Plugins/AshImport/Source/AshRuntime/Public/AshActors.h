@@ -112,6 +112,9 @@ namespace AshAnim
 
 // Redresses a person after something was taken from them or given back.
 ASHRUNTIME_API void AshDress(AActor* A);
+// What somebody puts on of all they have: the best piece for each place, armour by its rating and wear, clothes by their price; nothing
+// broken, and nothing that their feet or head do not fit (B-031).
+ASHRUNTIME_API TArray<FString> AshOutfit(class UAshReferenceComponent& Who);
 
 // Spawns the actor a reference places (NPC, creature, or a leveled list's pick), with idle, wandering, combat,
 // footsteps and collision. Returns null if nothing could be built.

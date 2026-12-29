@@ -11,6 +11,7 @@
 #include "UObject/UObjectIterator.h"
 
 #include "AshBehind.h"
+#include "AshActors.h"
 #include "AshUnits.h"
 #include "AshFirstPerson.h"
 #include "AshAssets.h"
@@ -313,12 +314,18 @@ TArray<FString> UAshCombatSubsystem::PlayerArmor() const
 
 TArray<FString> UAshCombatSubsystem::ActorArmor(UAshCombatComponent* C) const
 {
-	// An NPC wears the armour it carries (the importer dressed its mesh in it): the best piece per slot (I).
+	// What they put on (AshOutfit), as far as it is armour.
 	TArray<FString> Out;
-	UAshInventorySubsystem* I = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
 	const ash::esm::WorldDatabase* D = FightDb(GetGameInstance());
 	UAshReferenceComponent* R = C ? RefOf(C->GetOwner()) : nullptr;
-	if (!I || !D || !R || !C->UsesWeapons()) return Out;
+	if (!D || !R || !C->UsesWeapons()) return Out;
+	if (!C->bCreature)
+	{
+		for (const FString& Id : AshOutfit(*R))
+			if (const ash::esm::BaseObject* B = D->findItem(TCHAR_TO_UTF8(*Id)); B && B->wearable && B->wearable->armor) Out.Add(Id);
+		return Out;
+	}
+	UAshInventorySubsystem* I = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
 	TMap<int32, TPair<int32, FString>> BySlot;
 	for (const ash::items::ItemStack& S : I->InventoryOf(R).stacks())
 		if (const ash::esm::BaseObject* B = D->findItem(S.id); B && B->wearable && B->wearable->armor)

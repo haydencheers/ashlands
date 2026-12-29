@@ -457,6 +457,11 @@ private:
 			if (Head == TEXT("own-facing")) return N(Body ? Body->Facing() : 0.f);
 			return Yes(Body && Me && Me->SeenFromBehind() ? Body->Doing : FString(TEXT("nothing")));
 		}
+		if (Head == TEXT("outfit"))  // what somebody has put on
+		{
+			UAshReferenceComponent* R = Ref(Rest);
+			return R ? Yes(FString::Join(AshOutfit(*R), TEXT(" "))) : No(TEXT("no ") + Rest + TEXT(" here"));
+		}
 		if (Head == TEXT("creaks")) { const UAshAmbienceSubsystem* A = World()->GetSubsystem<UAshAmbienceSubsystem>(); return N(A ? A->Creaks : 0); }
 		if (Head == TEXT("cast-movement"))  // the player's hands have a movement for the last spell
 		{

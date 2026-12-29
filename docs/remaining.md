@@ -7,7 +7,7 @@ Written 30 December 2026, from the task cards, the feature audit (B-numbers), th
 
 | No | What | Card | Size | State |
 |---|---|---|---|---|
-| 1 | People wear the best they own, and change when given better | B-e, B-031 | M | open |
+| 1 | People wear the best they own, and change when given better | B-e, B-031 | M | **done 30 December** (`people-wear-their-best`) |
 | 2 | Mercenaries leave unpaid; who is told to wait outside does; things tell their scripts when dropped, repaired, used up | B-g, B-085 | S | open |
 | 3 | Movement for everyone: steps back and aside, jumping, women's and beasts' own sets, drawing and putting away, crouched and swimming rest, a hand before the face in storms, a pose for the unconscious | B-i, B-100 | L | open |
 | 4 | Swimming speed follows Speed and Athletics; a heavy load lowers the jump | B-087 | S | open, had no card |

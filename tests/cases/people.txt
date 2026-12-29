@@ -91,3 +91,28 @@ pause 1
 face fargoth
 do Ash.Move 1 0 6
 wait distance fargoth > 250 within 8
+
+# People wear the best they own, and change when given better (B-031).
+case: people-wear-their-best
+tags: quick
+cell: Vivec, Arena Pit
+run PlaceAtPC "fargoth" 1 200 1
+wait here fargoth == 1 within 3
+expect outfit fargoth ~ shirt
+run @fargoth: AddItem "exquisite_shirt_01" 1
+expect outfit fargoth ~ exquisite_shirt_01
+run @fargoth: AddItem "iron_cuirass" 1
+run @fargoth: AddItem "ebony_cuirass" 1
+expect outfit fargoth ~ ebony_cuirass
+run @fargoth: RemoveItem "ebony_cuirass" 1
+expect outfit fargoth ~ iron_cuirass
+
+# No boots for those whose feet they do not fit.
+case: beasts-wear-no-boots
+cell: Vivec, Arena Pit
+run PlaceAtPC "reemukeeus" 1 200 1
+wait here reemukeeus == 1 within 3
+run @reemukeeus: AddItem "ebony_boots" 1
+run @reemukeeus: AddItem "ebony_cuirass" 1
+expect outfit reemukeeus ~ ebony_cuirass
+hold shakes reemukeeus >= 0 for 0.2

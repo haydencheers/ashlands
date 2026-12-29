@@ -1,5 +1,6 @@
 #include "AshActors.h"
 #include "AshDrift.h"
+#include "AshWear.h"
 #include "AshStreet.h"
 
 #include "AshFree.h"
@@ -39,6 +40,7 @@
 
 #include "ash/esm/Actors.h"
 #include "ash/esm/WorldDatabase.h"
+#include "ash/items/Items.h"
 #include "ash/nif/NifAnimation.h"
 #include "ash/nif/NifFile.h"
 #include "ash/nif/NifSkeleton.h"
@@ -1066,28 +1068,61 @@ static void AshResumeOrder(UWorld* World, AActor* A, const ash::esm::BaseObject&
 	else if (Parts[0] == TEXT("E")) W->AiEscort(Named(4), FVector(At(1), At(2), At(3)));
 }
 
+TArray<FString> AshOutfit(UAshReferenceComponent& Who)
+{
+	TArray<FString> Out;
+	UGameInstance* GI = Who.GetWorld() ? Who.GetWorld()->GetGameInstance() : nullptr;
+	UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(&Who);
+	const UAshScriptSubsystem* Sc = GI ? GI->GetSubsystem<UAshScriptSubsystem>() : nullptr;
+	const ash::esm::WorldDatabase* D = Sc ? Sc->World() : nullptr;
+	const ash::esm::BaseObject* Me = D ? D->findBase(TCHAR_TO_UTF8(*Who.BaseId.ToString())) : nullptr;
+	if (!Inv || !Me || !Me->actor) return Out;
+	const auto Race = D->races().find(ash::esm::toLowerAscii(Me->actor->race));
+	const bool bBeast = Race != D->races().end() && (Race->second.flags & 0x2);
+	struct FBest { float Good = -1.f; FString Id; };
+	TMap<int32, FBest> Places;
+	for (const ash::items::ItemStack& S : Inv->InventoryOf(&Who).stacks())
+	{
+		const ash::esm::BaseObject* B = D->findItem(S.id);
+		if (!B || !B->wearable || S.count <= 0) continue;
+		const ash::esm::WearableData& W = *B->wearable;
+		if (!W.armor && (W.type == 8 || W.type == 9)) continue;  // rings and amulets do not show
+		if (bBeast && (W.armor ? W.type == 5 : W.type == 1)) continue;
+		if (bBeast && W.armor && W.type == 0 && std::any_of(W.parts.begin(), W.parts.end(), [](const ash::esm::WearablePart& P) { return P.slot == 0; })) continue;
+		const FString Id = ActorsFromUtf8(S.id);
+		const float Whole = AshWear::Condition(GI, Id);
+		if (W.armor && Whole <= 0.f) continue;
+		// A bracer takes the place of the gauntlet of that hand.
+		const int32 Place = (W.armor ? 100 : 0) + (W.armor && W.type >= 9 ? W.type - 3 : W.type);
+		const float Good = W.armor ? float(W.armorRating) * (0.5f + 0.5f * Whole) : float(B->item ? B->item->value : 0);
+		FBest& Best = Places.FindOrAdd(Place);
+		if (Good > Best.Good) Best = {Good, Id};
+	}
+	Places.KeySort(TLess<int32>());
+	for (const auto& [Place, Best] : Places) Out.Add(Best.Id);
+	return Out;
+}
+
 void AshDress(AActor* A)
 {
+
 	const UAshReferenceComponent* RC = A ? A->FindComponentByClass<UAshReferenceComponent>() : nullptr;
 	UAshPoseComponent* Mesh = A ? A->FindComponentByClass<UAshPoseComponent>() : nullptr;
 	UAshAssetSubsystem* Assets = A ? UAshAssetSubsystem::Get(A->GetWorld()) : nullptr;
 	const ash::esm::WorldDatabase* Db = Assets ? Assets->Records() : nullptr;
-	const UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(A);
-	if (!RC || !Mesh || !Db || !Inv || AshWerewolf::IsKey(A->GetWorld()->GetGameInstance(), RC->Key())) return;
+	if (!RC || !Mesh || !Db || AshWerewolf::IsKey(A->GetWorld()->GetGameInstance(), RC->Key())) return;
 	const ash::esm::BaseObject* Who = Db->findBase(TCHAR_TO_UTF8(*RC->BaseId.ToString()));
 	if (!Who || Who->type != ash::esm::BaseType::Npc || !Who->actor) return;
-	const ash::items::Inventory* Held = Inv->InventoryIfBuilt(RC->Key());
-	// The record's clothes and armour, less what they no longer have (no inventory yet: all of them).
+	// The body of the record, in what they put on.
 	ash::esm::BaseObject Dressed = *Who;
-	FString Gone;
+	FString Gone = TEXT("#");
 	auto& Items = Dressed.actor->inventory;
-	Items.erase(std::remove_if(Items.begin(), Items.end(), [&](const std::pair<int32_t, std::string>& Entry)
+	Items.clear();
+	for (const FString& Id : AshOutfit(*const_cast<UAshReferenceComponent*>(RC)))
 	{
-		const ash::esm::BaseObject* Item = Db->findBase(Entry.second);
-		if (!Held || !Item || !Item->wearable || Held->count(Entry.second) > 0) return false;
-		Gone += TEXT("|") + ActorsFromUtf8(Entry.second);
-		return true;
-	}), Items.end());
+		Items.emplace_back(1, std::string(ash::items::kindOf(std::string(TCHAR_TO_UTF8(*Id)))));
+		Gone += TEXT("|") + ActorsFromUtf8(Items.back().second);
+	}
 	if (AshStreet::HasTorch(A))
 	{
 		const auto Shield = [Db](const std::string& Id)
@@ -1105,7 +1140,7 @@ void AshDress(AActor* A)
 	const float At = Mesh->GetTime();
 	Mesh->SetSkinnedAssetAndUpdate(Asset.Mesh);
 	Mesh->Seek(At);
-	UE_LOG(LogAshActors, Display, TEXT("%s is dressed without %s"), *RC->BaseId.ToString(), Gone.IsEmpty() ? TEXT("nothing") : *Gone.RightChop(1));
+	UE_LOG(LogAshActors, Display, TEXT("%s wears %s"), *RC->BaseId.ToString(), *Gone.RightChop(2));
 }
 
 AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::esm::BaseObject& Base, const ash::esm::Cell& CH,
@@ -1330,6 +1365,6 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 	A->AddInstanceComponent(Capsule);
 	Capsule->RegisterComponent();
 
-	AshDress(A);  // things taken from them on an earlier visit
+	AshDress(A);  // in the best they have
 	return A;
 }

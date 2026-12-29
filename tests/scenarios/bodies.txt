@@ -33,7 +33,7 @@
 expect: Loading zz_bodies
 expect: (Rested|Waited)
 expect: hlaalu guard is back
-expect: hlaalu guard is dressed without nothing
+expect: hlaalu guard wears expensive_pants_01_e.*bonemold_armun-an_cuirass
 forbid: fargoth is back
 # where he fell (SetPos in original units, killed at once, before he takes a step), not where he was placed
 expect: fargoth is at V\(X=-1\d+\.\d+, Y=884[0-9][0-9]

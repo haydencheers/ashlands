@@ -9,6 +9,6 @@
 26|Ash.Save zz_loot
 27|Ash.Load zz_loot
 36|quit
-expect: hlaalu guard is dressed without bonemold_armun-an_cuirass
-expect: hlaalu guard is dressed without .*bonemold_tshield_hlaaluguard
+expect: hlaalu guard wears .*bonemold_armun-an_helm\|bonemold_armun-an_pauldron_l
+expect: hlaalu guard wears \s*$
 expect: Loading zz_loot

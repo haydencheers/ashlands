@@ -485,7 +485,7 @@ void UAshInventorySubsystem::Move(bool bToPlayer, const FString& Id, int32 Most)
 	if (AActor* Body = OpenHolder->GetOwner())
 	{
 		AshDress(Body);
-		if (UAshCombatComponent* C = Body->FindComponentByClass<UAshCombatComponent>()) C->DropLostWeapon();
+		if (UAshCombatComponent* C = Body->FindComponentByClass<UAshCombatComponent>()) { C->DropLostWeapon(); C->Rearm(); }  // a better one is taken up as well
 	}
 	if (IsPlant(OpenHolder.Get())) Refill(OpenHolder.Get());  // notes when it was emptied
 	if (!Owner.IsEmpty() && !bPickpocket) Stolen(Id, Taken);

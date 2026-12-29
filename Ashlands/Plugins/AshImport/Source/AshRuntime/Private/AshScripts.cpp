@@ -1,4 +1,5 @@
 #include "AshScripts.h"
+#include "AshActors.h"
 #include "AshBehind.h"
 #include "AshScatter.h"
 #include "AshWerewolf.h"
@@ -721,6 +722,7 @@ public:
 			const int32 Count = FMath::Max(0, int32(ArgNumber(Args, 1)));
 			if (Fn == functionId("AddItem")) Items.add(Item, Count);
 			else Items.remove(Item, Count);
+			if (R && R->GetOwner() && !(Fn == functionId("GetItemCount"))) AshDress(R->GetOwner());  // they change if it is better, or gone
 			UE_LOG(LogAshScript, Display, TEXT("%s %d %hs %s %s"), Fn == functionId("AddItem") ? TEXT("AddItem") : TEXT("RemoveItem"), Count, Item.c_str(),
 				Fn == functionId("AddItem") ? TEXT("to") : TEXT("from"), R ? *R->BaseId.ToString() : TEXT("player"));
 			return 0;

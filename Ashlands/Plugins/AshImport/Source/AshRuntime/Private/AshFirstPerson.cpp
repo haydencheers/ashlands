@@ -123,6 +123,19 @@ void UAshFirstPersonComponent::FollowEye()
 
 void UAshFirstPersonComponent::Update(const FAshArmsState& State, float DeltaTime)
 {
+	if (State.Cast >= 0.f && Build(nullptr))
+	{
+		Arms->SetVisibility(true, true);
+		if (UAshClip* Clip = Find(TEXT("SpellCast"), FString::Printf(TEXT("%s Start|%s Stop"), State.CastWay, State.CastWay)))
+		{
+			PlayOnce(Clip, false);
+			Arms->Seek(FMath::Clamp(State.Cast, 0.f, 1.f) * Clip->Length);
+			LastCast = Clip;
+		}
+		EquipLeft = 0.f;
+		FollowEye();
+		return;
+	}
 	if (!State.bReady)
 	{
 		if (Arms) Arms->SetVisibility(false, true);

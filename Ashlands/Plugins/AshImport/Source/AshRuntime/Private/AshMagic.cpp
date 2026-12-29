@@ -615,6 +615,15 @@ void UAshMagicSubsystem::Tick(float DeltaTime)
 	if (const float Burn = Total(135); Burn > 0.f && FAshCellBuilder::UrlCell(W).IsEmpty())
 		if (const UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>(); Clock && Clock->GetHour() > 6.f && Clock->GetHour() < 20.f)
 			if (UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>()) Cb->HurtPlayer(Burn * DeltaTime);
+	if (CastTime >= 0.f)
+	{
+		const float Before = CastTime;
+		CastTime += DeltaTime;
+		if (Before < kCastRelease && CastTime >= kCastRelease) Cast();
+		if (CastTime >= kCastEnd) CastTime = -1.f;
+	}
+	if (UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>(); Cb && !Cb->IsPlayerDead())
+		if (ash::combat::Stats& S = Cb->PlayerStats(); S.magicka < S.maxMagicka) S.magicka = FMath::Min(S.maxMagicka, S.magicka + MagickaReturn() * DeltaTime);
 	InnateIn -= DeltaTime;
 	if (InnateIn <= 0.f)
 	{
@@ -1324,6 +1333,41 @@ bool UAshMagicSubsystem::Affected(const UAshReferenceComponent* Ref, const FStri
 }
 
 // ---- Casting and consuming ----
+
+float UAshMagicSubsystem::MagickaReturn() const
+{
+	const UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
+	if (!Cb || !AshOptions::SlowMagicka() || Total(136) > 0.f) return 0.f;  // Stunted Magicka: the Atronach
+	const ash::combat::Stats& S = const_cast<UAshCombatSubsystem*>(Cb)->PlayerStats();
+	return 0.01f * (0.75f + 0.02f * FMath::Max(0, S.attributes[ash::character::Willpower])) * S.maxMagicka;
+}
+
+const TCHAR* UAshMagicSubsystem::CastWay() const
+{
+	const ash::esm::WorldDatabase* D = Db();
+	const std::vector<ash::esm::MagicEffect>* Effects = nullptr;
+	if (D && Selected.StartsWith(kItemPrefix)) { if (const ash::esm::EnchantmentData* En = EnchantmentOf(Selected.RightChop(kItemPrefix.Len()))) Effects = &En->effects; }
+	else if (const ash::esm::SpellData* Sp = D ? D->findSpell(MgS(Selected)) : nullptr) Effects = &Sp->effects;
+	const int32 Range = Effects && !Effects->empty() ? (*Effects)[0].range : 0;
+	return Range == 1 ? TEXT("Touch") : Range == 2 ? TEXT("Target") : TEXT("Self");
+}
+
+void UAshMagicSubsystem::BeginCast()
+{
+	if (CastTime >= 0.f) return;
+	const ash::esm::WorldDatabase* D = Db();
+	const UAshScriptSubsystem* Scripts = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
+	const UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
+	if (!D || !Cb || !Ch || !Scripts || Scripts->IsMenuMode()) return;
+	// What cannot be cast says why at once, without the hands moving.
+	const ash::esm::SpellData* Sp = Selected.StartsWith(kItemPrefix) ? nullptr : D->findSpell(MgS(Selected));
+	const bool bItem = Selected.StartsWith(kItemPrefix);
+	const bool bDear = Sp && Sp->type != ash::magic::kPower
+		&& Cb->PlayerStats().magicka < ash::magic::castCost(*D, *Sp, Cb->PlayerStats().skills[ash::magic::schoolSkill(ash::magic::schoolOf(*D, Sp->effects))]);
+	if (AshWerewolf::Is(GetGameInstance()) || Cb->IsPlayerDead() || Cb->IsDown() || Cb->IsStaggered() || !Ch->Controls.bMagic || (!bItem && !Sp) || bDear || Total(fx::Paralyze) > 0.f) { Cast(); return; }
+	CastTime = 0.f;
+}
 
 bool UAshMagicSubsystem::Cast()
 {

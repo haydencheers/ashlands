@@ -375,7 +375,7 @@ void AAshPlayerCharacter::BlockReleased()
 void AAshPlayerCharacter::CastPressed()
 {
 	// Q also sinks when flying in development.
-	if (UAshMagicSubsystem* Mg = UAshMagicSubsystem::Get(this); Mg && !bDevFly) Mg->Cast();
+	if (UAshMagicSubsystem* Mg = UAshMagicSubsystem::Get(this); Mg && !bDevFly) Mg->BeginCast();
 }
 
 void AAshPlayerCharacter::ToggleSheet()

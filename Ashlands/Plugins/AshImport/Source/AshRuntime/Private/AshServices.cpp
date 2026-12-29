@@ -929,6 +929,8 @@ bool UAshServicesSubsystem::Rest(int32 Hours)
 	Clock->AdvanceHours(Passed);
 	if (bSleep) S.health = FMath::Min(S.maxHealth, S.health + HealthPerHour(S) * Passed);
 	if (bSleep && !bStunted) S.magicka = FMath::Min(S.maxMagicka, S.magicka + MagickaPerHour(S) * Passed);
+	// What comes back by itself does so in hours that pass as well: 120 seconds of play each.
+	if (Mg) S.magicka = FMath::Min(FMath::Max(S.maxMagicka, S.magicka), S.magicka + Mg->MagickaReturn() * 120.f * Passed);
 	if (bPain)
 	{
 		Message = bSleep ? TEXT("Pain wakes you: something is eating at your health.") : TEXT("You cannot wait: something is eating at your health.");

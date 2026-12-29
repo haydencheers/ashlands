@@ -121,7 +121,7 @@ std::string goalLine(const Entry& entry, const Step& step, const std::vector<con
     std::vector<Part> parts;
     for (const Goal* g : open) {
         Part p;
-        const Condition *dead = find(*g, Test::Dead), *carried = find(*g, Test::Carried), *given = find(*g, Test::Given), *spoken = find(*g, Test::Spoken);
+        const Condition *dead = g->speak ? nullptr : find(*g, Test::Dead), *carried = find(*g, Test::Carried), *given = find(*g, Test::Given), *spoken = find(*g, Test::Spoken);
         const bool inside = !cell.empty() && g->where == Where::Place && partOfPlace(cell, g->id);
         if (g->where == Where::Actor) {
             p.where = address(g->id, db, places, cell);

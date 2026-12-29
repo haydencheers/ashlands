@@ -75,7 +75,8 @@ void AshTone::PlayAlways(UGameInstance* GI, const FString& SoundId)
 	}
 	ToneLast = SoundId.ToLower();
 	++ToneCount;
-	UGameplayStatics::PlaySound2D(GI, Wave, float(S->volume) / 255.f);  // also heard while a menu holds the game
+	const bool bButton = SoundId.StartsWith(TEXT("Menu"));  // a button stays the same button
+	UGameplayStatics::PlaySound2D(GI, Wave, float(S->volume) / 255.f, bButton ? 1.f : AshTone::Varied());  // also heard while a menu holds the game
 }
 
 FString AshTone::ItemSound(UGameInstance* GI, const FString& ItemId, bool bUp)

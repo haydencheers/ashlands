@@ -75,6 +75,14 @@ public:
 	const FString& GetSelected() const { return Selected; }
 	// The selected spell or power (Q). False, with a message, when it cannot be cast.
 	bool Cast();
+	// The Cast button: the hands move first, the spell leaves them at kCastRelease, and no other can begin before kCastEnd.
+	void BeginCast();
+	static constexpr float kCastRelease = 0.45f;
+	static constexpr float kCastEnd = 1.1f;
+	float CastTime = -1.f;     // seconds since the button; below 0: not casting
+	const TCHAR* CastWay() const;  // Self, Touch or Target: which movement
+	// Magicka that comes back in a second (remaster rule: the later game's), 0 for who was born to regain none.
+	float MagickaReturn() const;
 	// Drink a potion or eat an ingredient from the player's inventory. False if the item is neither.
 	bool Consume(const FString& ItemId);
 

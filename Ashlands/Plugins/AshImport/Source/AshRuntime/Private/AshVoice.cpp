@@ -83,7 +83,8 @@ void UAshVoiceSubsystem::PlayEffect(UAshReferenceComponent* Where, const FString
 	const ash::esm::WorldDatabase* Db = Scripts ? Scripts->World() : nullptr;
 	const ash::esm::SoundData* S = Db ? Db->findSound(TCHAR_TO_UTF8(*SoundId)) : nullptr;
 	if (!S) return;
-	USoundWave* Wave = AshSoundAsset(this, FString(UTF8_TO_TCHAR(S->file.c_str())), bLoop);
+	const bool bNowAndThen = bLoop && SoundId.Equals(TEXT("Ambient Factory Ruins"), ESearchCase::IgnoreCase);
+	USoundWave* Wave = AshSoundAsset(this, FString(UTF8_TO_TCHAR(S->file.c_str())), bLoop && !bNowAndThen);
 	if (!Wave) return;
 	const FString Key = EffectKey(Where, SoundId);
 	const float Vol = Volume * float(S->volume) / 255.f;
@@ -92,7 +93,11 @@ void UAshVoiceSubsystem::PlayEffect(UAshReferenceComponent* Where, const FString
 	if (bLoop && Where && Where->GetOwner())
 	{
 		if (const TWeakObjectPtr<UAudioComponent>* Old = Effects.Find(Key); Old && Old->IsValid()) return;
-		if (UAudioComponent* Loop = AshAddLoopSound(Where->GetOwner(), Wave, Vol, Pitch, S->minRange, S->maxRange)) Effects.Add(Key, Loop);
+		if (UAudioComponent* Loop = AshAddLoopSound(Where->GetOwner(), Wave, Vol, Pitch, S->minRange, S->maxRange))
+		{
+			if (bNowAndThen) Loop->ComponentTags.Add(TEXT("AshNowAndThen"));
+			Effects.Add(Key, Loop);
+		}
 		return;
 	}
 	if (const TWeakObjectPtr<UAudioComponent>* Old = Effects.Find(Key); Old && Old->IsValid() && (*Old)->IsPlaying())

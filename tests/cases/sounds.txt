@@ -131,3 +131,10 @@ pause 0.3
 expect tones == $n + 2
 expect tone == book open
 do Ash.Pad Escape
+
+# The first Dwemer ruin: five things creak in this hall. One is heard at a time, with quiet between.
+case: dwemer-halls-creak-now-and-then
+cell: Arkngthand, Weepingbell Hall
+wait creaks >= 1 within 30
+wait creaks >= 2 within 60
+expect creaks == 2

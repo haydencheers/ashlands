@@ -136,6 +136,9 @@ Unless marked otherwise the rules are ours (I).
 - **Mark, Recall, Interventions** move the player; an intervention goes to the marker nearest to where one stands, or
   indoors to where the nearest way out comes out, however many rooms away.
 
+- **Magicka returns** (ours, after the later game): each second `(0.75 + 0.02 x Willpower) / 100` of the whole; an hour waited or slept counts as 120 s. Not under Stunted Magicka. The option "Magicka comes back slowly" turns it off.
+- **The Cast button**: the spell leaves the hands after 0.45 s; the next can begin after 1.1 s, and no blow before. What cannot be cast says so at once.
+
 ## 9. Fighting behaviour (ours)
 
 - **Blocking** (right mouse): only from the front. A shield takes 40% of a blow plus half a percent per Block point, a
@@ -166,3 +169,10 @@ Unless marked otherwise the rules are ours (I).
 - Taking an owned item, or from an owned container, is theft. Faction property is free to members of the rank.
   Items so taken are marked stolen; paying the fine in full removes them.
 - The Tribunal assassins leave sleepers below level 15 alone (the original sends them from level 1).
+
+## 11. Sounds that come again and again (ours)
+
+- A sound of something done repeatedly is never twice quite alike: its pitch varies by up to 7 % either way. This holds for steps, blows and swings, doors and locks, and things taken up, put down, gathered, eaten or drunk.
+- It does not hold for buttons and menus, music, voices and loops. A creature's cry has a pitch of its own, by who it is, varied by 3 %.
+- `AshTone::Varied()` gives the pitch. A new sound of this kind uses it.
+- The creaks of Dwemer halls are heard one at a time, then 8 to 20 s of quiet.

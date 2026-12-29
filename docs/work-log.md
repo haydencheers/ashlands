@@ -640,3 +640,10 @@ The first entries were written the same morning, some hours after the work, from
 - **Checked:** the whole set on the merged version: 583 passed, 2 failed. Both were the cases' own numbers and pass now: a poison whose strength is drawn by chance and was not always enough for its victim;
   and a werewolf's fatigue while the shaman who saw the change drains it. Three runs at once, with controllers off.
 - **Not checked:** nothing of this day's evening work has been seen or heard by a person; no graphics runs were made.
+
+### Ten things from the owner's play with the art pack
+- **What:** D132 to D141 in docs/defects.md. Done: magicka returns, the old speeds, varied pitch for repeated sounds, places in another colour than quests, "Speak to" where a quest said "Kill", a movement and a pause for spells,
+  quiet between the creaks of Dwemer halls. Open: ripples, the blur at walls, and whether the murder nobody minded is mended by the wider reach of witnesses.
+- **Decided by:** the owner asked for each, and chose the later game's rule for magicka. Mine: the times of a spell, the length of the quiet, brown for places, and which 65 people one speaks with (read from the journal's own words).
+- **Sources:** the data (alarm radius, sounds, journal); the rule for magicka from general knowledge of the later game.
+- **Not checked:** nobody has seen or heard any of it.

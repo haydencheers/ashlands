@@ -21,6 +21,7 @@ expect skill-progress restoration > 0
 case: spell-with-fixed-cost
 tags: quick
 cell: Seyda Neen, Fargoth's House
+do Ash.Option SlowMagicka 0
 do Ash.Learn blessed touch
 expect knows blessed touch == 1
 let before = magicka
@@ -34,6 +35,7 @@ hold magicka > $before - 7 for 2
 case: calculated-spell-cost
 tags: quick
 cell: Seyda Neen, Fargoth's House
+do Ash.Option SlowMagicka 0
 do Ash.Learn hearth heal
 expect skill restoration == 5
 let before = magicka
@@ -48,6 +50,7 @@ case: too-little-magicka
 tags: quick
 cell: Seyda Neen, Fargoth's House
 do Ash.Option SlowHealing 0
+do Ash.Option SlowMagicka 0
 do Ash.Learn hearth heal
 do Ash.Hurt player 49
 until magicka < 12 do Ash.Cast hearth heal every 1.5 within 20
@@ -264,3 +267,36 @@ wait writing == 0 within 2
 pick Enchant it
 wait item sc_paper plain == 0 within 3
 expect carries My First Scroll == 1
+
+# Magicka comes back by itself (remaster rule): (0.75 + 0.02 x Willpower) percent of the whole in a second.
+case: magicka-comes-back
+cell: Vivec, Arena Pit
+do Ash.Learn hearth heal
+let most = max-magicka
+do Ash.Cast hearth heal
+wait magicka < $most - 5 within 3
+let m = magicka
+let will = attribute willpower
+pause 10
+expect magicka >= $m + 0.08 * (0.75 + 0.02 * $will) * $most
+expect magicka <= $m + 0.12 * (0.75 + 0.02 * $will) * $most
+
+# The Cast button: one spell for a flurry of presses, after the hands have moved.
+case: spells-take-a-moment
+cell: Vivec, Arena Pit
+do Ash.Option SlowMagicka 0
+do Ash.Learn blessed touch
+do Ash.Cast blessed touch
+pause 1
+let m = magicka
+press Q
+press Q
+press Q
+wait magicka < $m within 2
+let left = magicka
+expect cast-movement == 1
+press Q
+hold magicka == $left for 0.4
+pause 1
+press Q
+wait magicka < $left within 2

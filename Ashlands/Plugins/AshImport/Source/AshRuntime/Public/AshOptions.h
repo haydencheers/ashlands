@@ -73,6 +73,8 @@ ASHRUNTIME_API bool StarterSpells();     // one basic healing and one basic fire
 ASHRUNTIME_API bool CompassEnemies();
 ASHRUNTIME_API void ToggleShowFps();
 ASHRUNTIME_API void ToggleSlowHealing();
+ASHRUNTIME_API bool SlowMagicka();       // magicka comes back slowly
+ASHRUNTIME_API void ToggleSlowMagicka();
 ASHRUNTIME_API void NextWalkingPace();
 ASHRUNTIME_API void ToggleStarterSpells();
 ASHRUNTIME_API void ToggleCompassEnemies();

@@ -44,6 +44,7 @@ constexpr float kRise = 1.6f * kPixels / kMapCell;  // map pixels per unit of he
 constexpr float kCompassRange = 3.f * kMapCell;  // how far a known place shows on the compass (I)
 constexpr float kHintRange = 1.25f * kMapCell;   // how far an unknown one does (I)
 const FLinearColor kInk(0.93f, 0.86f, 0.68f);
+const FLinearColor kPlace(0.62f, 0.27f, 0.10f);  // buildings, ways and towns: never the colour of a quest
 const FLinearColor kQuest(0.35f, 0.75f, 1.f);
 const FLinearColor kLitQuest(1.f, 0.82f, 0.25f);  // highlighted in the list
 const FLinearColor kOtherQuest(0.78f, 0.78f, 0.76f);  // quests not followed
@@ -143,7 +144,7 @@ public:
 		{
 			if (!Seen(M.Bearing)) continue;
 			const bool bKnown = !M.Name.IsEmpty();
-			DrawBox(Out, Layer + 3, G, {X(M.Bearing), Y + 11}, {8, 8}, bKnown ? FLinearColor(0.95f, 0.72f, 0.2f) : FLinearColor(0.55f, 0.55f, 0.55f, 0.8f), PI / 4);
+			DrawBox(Out, Layer + 3, G, {X(M.Bearing), Y + 11}, {8, 8}, bKnown ? kPlace : FLinearColor(0.55f, 0.55f, 0.55f, 0.8f), PI / 4);
 			const float Off = FMath::Abs(FMath::FindDeltaAngleDegrees(Heading, M.Bearing));
 			if (bKnown && Off < 8.f && (!Ahead || M.Distance < Ahead->Distance)) Ahead = &M;
 		}
@@ -730,7 +731,7 @@ public:
 		{
 			const FVector2D P = PlanAt(Size, FVector2D(D.At));
 			if (!Inside(P)) continue;
-			const FLinearColor Shade = FLinearColor(0.95f, 0.72f, 0.2f) * (OtherStorey(D.At.Z) ? 0.5f : 1.f);
+			const FLinearColor Shade = kPlace * (OtherStorey(D.At.Z) ? 0.5f : 1.f);
 			DrawBox(Out, Layer + 1, G, P, {12, 12}, FLinearColor(0.02f, 0.01f, 0.f), PI / 4);
 			DrawBox(Out, Layer + 2, G, P, {8, 8}, Shade, PI / 4);
 			Texts.Add({P + FVector2D(0, 16), D.To, Shade});
@@ -840,7 +841,7 @@ public:
 		for (const FDoor& D : DoorsSeen(Size))
 		{
 			DrawBox(Out, Layer + 1, G, D.At, {7, 7}, FLinearColor(0.02f, 0.01f, 0.f), PI / 4);
-			DrawBox(Out, Layer + 2, G, D.At, {4, 4}, kInk, PI / 4);
+			DrawBox(Out, Layer + 2, G, D.At, {4, 4}, kPlace, PI / 4);
 			if (D.bNamed) DrawLabel(Out, Layer + 3, G, D.Name, Doors[D.Index].Value, 10, FLinearColor(0.95f, 0.93f, 0.86f));
 		}
 		Layer += 4;
@@ -851,7 +852,7 @@ public:
 			// Among the houses' names a town's own is in the way.
 			if ((Distance < kAllNames && Doors.ContainsByPredicate([&](const auto& D) { return (D.Key - At).SizeSquared() < 400.0; })) || !Ground(At, P)) continue;
 			DrawBox(Out, Layer + 2, G, P, {10, 10}, FLinearColor(0.02f, 0.01f, 0.f), PI / 4);
-			DrawBox(Out, Layer + 3, G, P, {6, 6}, FLinearColor(0.95f, 0.72f, 0.2f), PI / 4);
+			DrawBox(Out, Layer + 3, G, P, {6, 6}, kPlace, PI / 4);
 			DrawLabel(Out, Layer + 4, G, P + FVector2D(0, -14), Name, 11, kInk);
 		}
 		// The player's own notes on the open land.

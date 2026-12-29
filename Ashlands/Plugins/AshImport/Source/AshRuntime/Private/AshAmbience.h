@@ -28,9 +28,12 @@ public:
 	// How much water there is about the player (0 to 1), and whether the ears are under it.
 	float WaterNear() const { return Water; }
 	bool IsUnder() const { return bUnder; }
+	int32 Creaks = 0;  // of Dwemer halls, heard so far (tests)
 
 private:
 	void HearWater(const class APlayerController* PC, const FVector& Ear);
+	void HearCreaks(const UWorld* W, const FVector& Ear);
+	double NextCreak = 0.0;
 	void Around(TObjectPtr<UAudioComponent>& C, const char* SoundId, float Volume, float Pitch);
 	UPROPERTY() TObjectPtr<UAudioComponent> NearWater;
 	UPROPERTY() TObjectPtr<UAudioComponent> UnderWater;

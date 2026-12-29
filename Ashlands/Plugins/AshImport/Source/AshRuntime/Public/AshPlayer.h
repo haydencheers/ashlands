@@ -19,8 +19,8 @@ public:
 	FString LastStep;  // the sound of the last footstep (AshTestCases)
 	AAshPlayerCharacter();
 
-	UPROPERTY(EditAnywhere, Category = "Ash|Player") float WalkSpeed = 470.f;   // cm/s, the everyday pace (the old run: a remaster choice)
-	UPROPERTY(EditAnywhere, Category = "Ash|Player") float RunSpeed = 750.f;
+	UPROPERTY(EditAnywhere, Category = "Ash|Player") float WalkSpeed = 220.f;   // cm/s, close to NPC walking (154 units/s)
+	UPROPERTY(EditAnywhere, Category = "Ash|Player") float RunSpeed = 520.f;
 	UPROPERTY(EditAnywhere, Category = "Ash|Player") float CrouchSpeed = 130.f;  // sneaking stays slow
 	UPROPERTY(EditAnywhere, Category = "Ash|Player") float FlySpeed = 2400.f;
 	UPROPERTY(EditAnywhere, Category = "Ash|Player") float LookSensitivity = 1.f;

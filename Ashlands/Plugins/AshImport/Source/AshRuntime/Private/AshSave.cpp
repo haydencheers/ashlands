@@ -1468,6 +1468,7 @@ void UAshSaveSubsystem::FillOptions()
 	Row(1, FString::Printf(TEXT("Difficulty: %s"), Hard < 0.6f ? TEXT("very easy") : Hard < 0.9f ? TEXT("easy") : Hard < 1.2f ? TEXT("normal") : Hard < 1.7f ? TEXT("hard") : TEXT("very hard")), []() { AshOptions::NextDifficulty(); });
 	Row(0, FString::Printf(TEXT("Walking speed: %d%%"), FMath::RoundToInt(AshOptions::WalkingPace() * 100)), []() { AshOptions::NextWalkingPace(); });
 	Row(1, FString::Printf(TEXT("Health comes back slowly: %s"), AshOptions::SlowHealing() ? TEXT("yes") : TEXT("no")), []() { AshOptions::ToggleSlowHealing(); });
+	Row(1, FString::Printf(TEXT("Magicka comes back slowly: %s"), AshOptions::SlowMagicka() ? TEXT("yes") : TEXT("no")), []() { AshOptions::ToggleSlowMagicka(); });
 	Row(1, FString::Printf(TEXT("Enemies on the compass: %s"), AshOptions::CompassEnemies() ? TEXT("on") : TEXT("off")), []() { AshOptions::ToggleCompassEnemies(); });
 	static const TCHAR* const Many[3] = {TEXT("off"), TEXT("some"), TEXT("many")};
 	if (UAshLivelySubsystem* L = GetGameInstance()->GetSubsystem<UAshLivelySubsystem>(); L && L->IsInstalled())

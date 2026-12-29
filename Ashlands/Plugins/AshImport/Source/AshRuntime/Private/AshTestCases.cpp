@@ -16,6 +16,7 @@
 
 #include "AshCells.h"
 #include "AshCharacter.h"
+#include "AshFirstPerson.h"
 #include "AshCombat.h"
 #include "AshCombatComponent.h"
 #include "AshCount.h"
@@ -417,6 +418,12 @@ private:
 		if (Head == TEXT("worn")) return N(Inv->IsKindEquipped(Low) ? 1 : 0);
 		if (Head == TEXT("lit")) return N(Inv->Lit.Equals(Low) ? 1 : 0);  // the light in hand
 		if (Head == TEXT("burnt")) return N(Inv->Burnt.FindRef(Low));  // seconds of it used up
+		if (Head == TEXT("creaks")) { const UAshAmbienceSubsystem* A = World()->GetSubsystem<UAshAmbienceSubsystem>(); return N(A ? A->Creaks : 0); }
+		if (Head == TEXT("cast-movement"))  // the player's hands have a movement for the last spell
+		{
+			const UAshFirstPersonComponent* Arms = World() && World()->GetFirstPlayerController() && World()->GetFirstPlayerController()->GetPawn() ? World()->GetFirstPlayerController()->GetPawn()->FindComponentByClass<UAshFirstPersonComponent>() : nullptr;
+			return N(Arms && Arms->LastCast ? 1 : 0);
+		}
 		if (Head == TEXT("busy"))  // fighting anybody
 		{
 			const UAshReferenceComponent* R = Ref(Rest);

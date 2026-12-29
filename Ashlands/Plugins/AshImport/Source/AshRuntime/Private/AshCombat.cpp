@@ -860,6 +860,7 @@ void UAshCombatSubsystem::SetBlocking(bool bOn)
 void UAshCombatSubsystem::AttackPressed()
 {
 	if (!MayAct() || SwingTime >= 0.f || bBlocking) return;
+	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>(); Mg && Mg->CastTime >= 0.f) return;  // the hands are busy
 	// Attacking with the weapon away draws it; the next press swings (F still draws and sheathes).
 	if (!bWeaponReady)
 	{
@@ -980,6 +981,11 @@ void UAshCombatSubsystem::UpdateViewWeapon(float DeltaTime)
 	S.bBlocking = bBlocking;
 	S.WindUp = bWindingUp ? FMath::Clamp(WindUp / 0.6f, 0.f, 1.f) : -1.f;
 	S.Swing = SwingTime;
+	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>(); Mg && Mg->CastTime >= 0.f && !bPlayerDead && !bDown)
+	{
+		S.Cast = Mg->CastTime / UAshMagicSubsystem::kCastEnd;
+		S.CastWay = Mg->CastWay();
+	}
 	S.HitAt = kSwingHit;
 	S.SwingEnd = kSwingEnd;
 	// While winding up the attack is not chosen yet: show the one the movement keys would give.
@@ -1090,14 +1096,15 @@ void UAshCombatSubsystem::CommitCrime(uint8 Crime, AActor* Victim, int32 StolenV
 	const ash::esm::WorldDatabase* D = FightDb(GetGameInstance());
 	APawn* P = ThePlayer(W);
 	if (!W || !D || !P) return;
-	// Witnesses: living NPCs who can see the player, within 20 m (I), whose Alarm makes them report (the victim too).
+	// Witnesses: living NPCs who can see the player, within the data's alarm radius, whose Alarm makes them report (the victim too).
 	bool bSeen = false;
+	const float Far = D->gameFloat("fAlarmRadius", 2000.f) * AshConvert::DefaultUnitScale;
 	for (UAshCombatComponent* C : UAshCombatComponent::All(W))
 	{
 		if (C->IsDead() || C->bCreature) continue;
 		if (const UAshReferenceComponent* R = RefOf(C->GetOwner()); R && R->IsDisabled()) continue;
 		const float Dist = float(FVector::Dist(C->GetOwner()->GetActorLocation(), P->GetActorLocation()));
-		if (Dist > 2000.f) continue;
+		if (Dist > Far) continue;
 		FHitResult Hit;
 		FCollisionQueryParams Q(SCENE_QUERY_STAT(AshWitness), false, C->GetOwner());
 		Q.AddIgnoredActor(P);

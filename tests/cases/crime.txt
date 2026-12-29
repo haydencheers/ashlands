@@ -167,3 +167,21 @@ do Ash.Save poison
 do Ash.Load poison
 wait dead fargoth == 1 within 60
 expect bounty == 0
+
+# In a street, by blows, with a guard some way off: as far as the data's alarm radius (2000 units, 28.6 m).
+case: murder-seen-from-afar
+cell: Seyda Neen, Fargoth's House
+go outdoors by -11300 -70600 200
+do Ash.Time 12
+expect bounty == 0
+run PlaceAtPC "tolvise othralen" 1 150 0
+run PlaceAtPC "imperial guard" 1 1650 1
+wait here tolvise othralen == 1 within 3
+wait here imperial guard >= 1 within 3
+face tolvise othralen
+pause 1
+do Ash.Hurt tolvise othralen 5
+pause 1
+do Ash.Hurt tolvise othralen 999
+wait dead tolvise othralen == 1 within 5
+expect bounty >= 1000

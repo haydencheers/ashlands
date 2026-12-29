@@ -46,6 +46,7 @@ expect gold == 0
 case: rest-eight-hours
 tags: quick
 cell: Vivec, Arena Pit
+do Ash.Option SlowMagicka 0
 do Ash.Learn hearth heal
 do Ash.Cast hearth heal
 wait magicka < 30 within 3

@@ -20,6 +20,8 @@ struct FAshArmsState
 	float WindUp = -1.f;                           // 0..1 while the attack is held back
 	float Swing = -1.f;                            // seconds since release, while the swing plays
 	bool bBlocking = false;
+	float Cast = -1.f;                             // 0..1 through the movement of a spell; the hands show for it
+	const TCHAR* CastWay = nullptr;                // Self, Touch, Target
 	float HitAt = 0.14f, SwingEnd = 0.32f;
 	uint8 Attack = 0;                              // ash::combat::AttackType: chop, slash, thrust
 };
@@ -30,6 +32,7 @@ class ASHRUNTIME_API UAshFirstPersonComponent : public UActorComponent
 	GENERATED_BODY()
 public:
 	void Update(const FAshArmsState& State, float DeltaTime);
+	UPROPERTY() TObjectPtr<UAshClip> LastCast;  // the movement of the last spell (tests)
 
 private:
 	bool Build(const ash::esm::BaseObject* Weapon);

@@ -138,7 +138,8 @@ struct Parser {
             if (g.circle[2] <= 0) return fail("the radius of a circle must be above 0");
         }
         if (found != 1) return fail(found ? "a target may name only one thing" : "a target of an unknown kind");
-        known(j, "a target", {"actor", "object", "place", "region", "circle", "done"});
+        known(j, "a target", {"actor", "object", "place", "region", "circle", "done", "speak"});
+        g.speak = j["speak"].type == Json::Type::Bool && j["speak"].number > 0;
         const Json& done = j["done"];
         if (done.isNull()) return true;
         if (done.type != Json::Type::Array) return condition(done, g, g.done);

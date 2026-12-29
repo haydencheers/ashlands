@@ -1,4 +1,5 @@
 #include "AshDoors.h"
+#include "AshTone.h"
 
 #include "AshFree.h"
 #include "AshOptions.h"
@@ -113,7 +114,7 @@ void UAshDoorComponent::Toggle(const FVector& Opener)
 			else S->OpenDoors.Remove(R->Key());
 		}
 	if (USoundBase* S = bOpen ? OpenSound.Get() : CloseSound.Get())
-		UGameplayStatics::PlaySoundAtLocation(this, S, A->GetActorLocation());
+		UGameplayStatics::PlaySoundAtLocation(this, S, A->GetActorLocation(), 1.f, AshTone::Varied());
 	SetComponentTickEnabled(true);
 }
 
@@ -372,7 +373,7 @@ bool UAshTravelSubsystem::ActivateDoor(UAshDoorComponent* D, APlayerController* 
 			D->KeyId.IsEmpty() ? TEXT("") : TEXT(", key "), *D->KeyId);
 		const bool bOpened = AshLocks::TryUnlock(D, D->LockLevel, D->KeyId, Ref && !Ref->Owner.IsNone());
 		if (USoundBase* Sound = bOpened ? D->UnlockSound : D->LockedSound)
-			UGameplayStatics::PlaySoundAtLocation(D, Sound, D->GetOwner()->GetActorLocation());
+			UGameplayStatics::PlaySoundAtLocation(D, Sound, D->GetOwner()->GetActorLocation(), 1.f, AshTone::Varied());
 		if (bOpened) D->SetLock(0);
 		return true;  // unlocking is one press, opening the next
 	}
@@ -409,7 +410,7 @@ void UAshTravelSubsystem::Travel(const UAshDoorComponent& Door, APlayerControlle
 	// The door's open sound (DOOR SNAM), non-spatial and kept alive through the level change; then a short fade
 	// to black, the level change, and a fade back in on arrival (remaster presentation, I).
 	if (Door.OpenSound)
-		UGameplayStatics::SpawnSound2D(PC, Door.OpenSound, 0.8f, 1.f, 0.f, nullptr, /*bPersistAcrossLevelTransition*/ true);
+		UGameplayStatics::SpawnSound2D(PC, Door.OpenSound, 0.8f, AshTone::Varied(), 0.f, nullptr, /*bPersistAcrossLevelTransition*/ true);
 	if (PC->PlayerCameraManager) PC->PlayerCameraManager->StartCameraFade(0.f, 1.f, FadeSeconds, FLinearColor::Black, false, /*bHoldWhenFinished*/ true);
 	TWeakObjectPtr<APlayerController> WeakPC = PC;
 	PC->GetWorldTimerManager().SetTimer(FadeTimer, FTimerDelegate::CreateWeakLambda(this, [this, WeakPC, Map]() {
@@ -449,7 +450,7 @@ static void AshSetLockOfDoorInFront(int32 Level)
 					const int32 Old = D->LockLevel;
 					D->SetLock(Level);
 					if (Old > 0 && Level == 0 && D->UnlockSound)
-						UGameplayStatics::PlaySoundAtLocation(D, D->UnlockSound, D->GetOwner()->GetActorLocation());
+						UGameplayStatics::PlaySoundAtLocation(D, D->UnlockSound, D->GetOwner()->GetActorLocation(), 1.f, AshTone::Varied());
 					UE_LOG(LogAshDoor, Display, TEXT("%s lock %d -> %d"), *D->GetOwner()->GetActorNameOrLabel(), Old, D->LockLevel);
 					return;
 				}

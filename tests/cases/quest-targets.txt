@@ -273,3 +273,10 @@ do Ash.Map
 wait map-open == 1 within 3
 expect map-seen -11424 -67103 > 0.95
 expect map-seen 20000 60000 == 0
+
+# D137: that somebody is dead can end an errand to them; the errand is still to speak with them.
+case: quest-says-speak-not-kill
+tags: quick
+cell: Vivec, Arena Pit
+run Journal FG_RatHunt 10
+wait objective ~ Speak to Drarayne Thelas within 5

@@ -46,6 +46,28 @@ UAudioComponent* AshAddLoopSound(AActor* Owner, USoundBase* Wave, float Volume, 
 	return C;
 }
 
+// The creaks of Dwemer halls: the data puts up to five in a hall and lets all of them go round for ever, which is a rattle.
+// One at a time, the nearest or another in earshot, then 8 to 20 seconds of quiet (remaster rule, I).
+void UAshAmbienceSubsystem::HearCreaks(const UWorld* W, const FVector& Ear)
+{
+	const double Now = W->GetTimeSeconds();
+	if (Now < NextCreak && NextCreak - Now < 60.0) return;
+	TArray<UAudioComponent*> Near;
+	for (TObjectIterator<UAudioComponent> It; It; ++It)
+	{
+		if (It->GetWorld() != W || !It->IsRegistered() || !It->ComponentHasTag(TEXT("AshNowAndThen"))) continue;
+		const FSoundAttenuationSettings& A = It->AttenuationOverrides;
+		if (FVector::Dist(It->GetComponentLocation(), Ear) < A.AttenuationShapeExtents.X + A.FalloffDistance) Near.Add(*It);
+	}
+	if (Near.IsEmpty()) return;
+	UAudioComponent* C = Near[FMath::RandHelper(Near.Num())];
+	const UAshSoundWave* Wave = Cast<UAshSoundWave>(C->Sound);
+	C->SetPitchMultiplier(FMath::FRandRange(0.93f, 1.07f));
+	C->Play();
+	++Creaks;
+	NextCreak = Now + (Wave ? Wave->Seconds() : 2.f) + FMath::FRandRange(8.f, 20.f);
+}
+
 void UAshAmbienceSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
@@ -57,10 +79,11 @@ void UAshAmbienceSubsystem::Tick(float DeltaTime)
 	FVector Ear, Front, Right;
 	PC->GetAudioListenerPosition(Ear, Front, Right);
 	HearWater(PC, Ear);
+	HearCreaks(W, Ear);
 	for (TObjectIterator<UAudioComponent> It; It; ++It)
 	{
 		UAudioComponent* C = *It;
-		if (C->GetWorld() != W || !C->IsRegistered() || !C->GetName().StartsWith(TEXT("LoopSound"))) continue;
+		if (C->GetWorld() != W || !C->IsRegistered() || !C->GetName().StartsWith(TEXT("LoopSound")) || C->ComponentHasTag(TEXT("AshNowAndThen"))) continue;
 		if (C->bAutoActivate)  // take it over from the engine
 		{
 			C->bAutoActivate = false;

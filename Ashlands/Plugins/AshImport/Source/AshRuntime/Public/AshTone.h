@@ -22,4 +22,6 @@ ASHRUNTIME_API void Tick(UGameInstance* GI);
 // What was heard last, and how many so far (tests; also without a sound card). Only what the game's files hold counts.
 ASHRUNTIME_API FString Last();
 ASHRUNTIME_API int32 Heard();
+// A pitch for a sound that comes again and again (steps, doors, things taken up, gathering): no two quite alike.
+inline float Varied() { return FMath::FRandRange(0.93f, 1.07f); }
 }

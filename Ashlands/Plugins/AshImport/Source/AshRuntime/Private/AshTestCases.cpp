@@ -393,6 +393,12 @@ private:
 		if (Head == TEXT("worn")) return N(Inv->IsEquipped(Low) ? 1 : 0);
 		if (Head == TEXT("lit")) return N(Inv->Lit.Equals(Low) ? 1 : 0);  // the light in hand
 		if (Head == TEXT("burnt")) return N(Inv->Burnt.FindRef(Low));  // seconds of it used up
+		if (Head == TEXT("weapon-of"))
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			UAshCombatComponent* A = R ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+			return A ? N(A->WeaponId().IsEmpty() ? 0 : 1) : No(TEXT("no one called ") + Rest + TEXT(" here"));
+		}
 		if (Head == TEXT("weapon")) return Yes(Inv->EquippedWeapon());
 		if (Head == TEXT("armour"))
 		{
@@ -558,6 +564,12 @@ private:
 			const UAshReferenceComponent* R = Ref(Rest);
 			const UAshCombatComponent* A = R ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
 			return A ? N(A->IsOut() ? 1 : 0) : No(TEXT("no one called ") + Rest + TEXT(" here"));
+		}
+		if (Head == TEXT("searching"))
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshCombatComponent* A = R ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+			return A ? N(A->IsSearching() ? 1 : 0) : No(TEXT("no one called ") + Rest + TEXT(" here"));
 		}
 		if (Head == TEXT("weapon-ready")) return N(Cb->IsWeaponReady() ? 1 : 0);
 		if (Head == TEXT("werewolf"))  // the player, or someone here, in the beast's shape

@@ -90,7 +90,7 @@ void AshCompanions::Update(UWorld* W)
 				&& FVector::Dist(C->GetOwner()->GetActorLocation(), Player->GetActorLocation()) < 800.f)
 			{
 				GChasers.Remove(Ref->Key());
-				C->StartCombat(Player);
+				C->StartCombat(Player, true);
 			}
 	if (!State || State->Companions.IsEmpty() || !Player) return;
 	AAshWorldStreamer* Streamer = nullptr;

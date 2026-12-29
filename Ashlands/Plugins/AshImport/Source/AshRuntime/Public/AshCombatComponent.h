@@ -80,8 +80,16 @@ public:
 	// by armour. Starts a fight back (or flight). Returns true if it killed.
 	bool TakeHit(AActor* Attacker, float Damage, float FatigueDamage, bool bKnockdown);
 	// Scripts: StartCombat / StopCombat; also used when the player commits a crime against a guard's watch.
-	void StartCombat(AActor* Who);
+	// bOrdered: a script told them to; they neither lose track nor give up.
+	void StartCombat(AActor* Who, bool bOrdered = false);
 	void StopCombat();
+	bool IsSearching() const { return SearchFor > 0.f; }
+	bool CanSee(const AActor* Who) const;
+	// Creatures whose record says that they bear weapons and shields.
+	bool bArms = false;
+	bool UsesWeapons() const { return !bCreature || bArms; }
+	// Backwards, left and right, by what is held (four grips of three).
+	UPROPERTY() TArray<TObjectPtr<UObject>> Sidles;
 	// The player is the one attacking them (call before they react).
 	void MarkStruckByPlayer() { if (!IsFighting()) bStruckFirst = true; }
 	bool AttackedPlayerFirst() const { return bBegan; }
@@ -131,7 +139,6 @@ private:
 	void BeginAttack();
 	void LandAttack();
 	float Reach() const;
-	bool CanSee(const AActor* Who) const;
 	void SetWanderActive(bool bActive);
 	void ShowWeapon();
 public:
@@ -153,7 +160,17 @@ private:
 	bool TryCast(float Distance);
 	void Retreat(float DeltaTime, const AActor* From);
 	// One step towards the target; false if held where it is.
-	bool Approach(const AActor* T, float DeltaTime);
+	bool Approach(const AActor* T, float DeltaTime, const FVector* Spot = nullptr);
+	void Search(const AActor* T, float DeltaTime);     // where they last saw the one they fight
+	bool Sidle(const FVector& Way, float DeltaTime);   // a step aside or back, still facing them; false where there is no room
+	void ChooseFooting();                              // between two blows
+	bool KeepsDistance(float Distance);                // an archer or a caster with something to send
+	bool bToldTo = false;
+	double KnownTime = 0.0, CalmUntil = 0.0, StoodSince = 0.0, NextBack = 0.0;
+	FVector KnownAt = FVector::ZeroVector, SearchAt = FVector::ZeroVector, StoodAt = FVector::ZeroVector;
+	float LookTick = 0.f, SearchFor = -1.f, LookRound = 0.f, SidleFor = 0.f;
+	bool bHitStanding = false;                         // struck while they could not get at anyone
+	FVector SidleWay = FVector::ZeroVector;            // forward, right: of the one who sidles
 	bool MoveFree(const FVector& Goal, float Speed, float DeltaTime);
 	UObject* MoveClip();
 	UObject* IdleClip();

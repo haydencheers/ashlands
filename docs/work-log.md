@@ -460,3 +460,12 @@ The first entries were written the same morning, some hours after the work, from
 - **Cost:** none seen: 79 to 92 frames a second against 79 to 88 (Seyda Neen with the pack, two runs each; one stretch of 54 while the whole computer was slow).
 - **Decided by:** mine, as the owner wants the crash gone before other work.
 - **Sources:** Unreal's own settings and the logs. Not reported to Epic or AMD: that would be the owner's to do.
+
+### Fights with bite
+- **What:** the player can be made to reel, knocked down and knocked out (B-040); fists tire people out and hurt only those who can no longer stand (B-064); difficulty counts for what the player deals too (B-065); a shield
+  wears by what it keeps off, a fall depends on the victim's Agility, and nobody paralysed or down can strike, cast or jump (B-066); blood, bone dust and sparks from the game's own models, sounds by the piece of armour
+  struck, others' swings and crossbows are heard (B-067). Enemies step aside and back between blows, archers and casters keep room, who loses the player searches and gives up, who cannot reach them takes cover or lets it be
+  (B-042); sneaking needs a line of sight and the watcher's own skill counts (B-047); skeletons, dremora and golden saints use what they carry (B-041).
+- **Decided by:** the plan (B-a to B-c). The numbers are mine and stand in spec/rules.md 2 and 6; three seconds of grace after getting up, so that nobody is kept on the ground for good.
+- **Sources:** the audit; the records' own flags and Morrowind.ini's blood models. Nothing about how the original computes a fall.
+- **Left:** others' weapons and armour do not wear yet: it needs each thing to have its own condition (D-a). A creature's shield blocks but is not drawn.

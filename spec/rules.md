@@ -27,6 +27,11 @@ No to-hit roll: every swing that reaches its target connects. `swing` (0..1) is 
 - **Knockdown:** `swing ≥ 0.9` and `Strength + weapon skill ≥ 75 + the victim's Agility` (creatures: their combat value as the skill; ours). `applyHit` also reports a knockdown when the target's fatigue reaches 0.
 - **On the ground (ours):** a blow that takes the last fatigue knocks out: down until a tenth of the fatigue is back, for the player and everyone else. Knocked down, the player lies 1.4 s; a blow of a fifth of the
   health or more makes them reel for 0.35 s. Both break off a swing or a guard. After getting up nothing knocks the player over for 3 s, so that nobody is kept on the ground for good.
+- **Footing (ours):** between two blows people step aside or, when hurt, back (two times in three; beasts one in five). Whoever has something to shoot, or knows Destruction above 40 and has a spell to
+  send, steps back from a foe nearer than 4.2 m, at most every 5 s. Whoever cannot get at their foe stands; hit there for 6 s they take cover, and after 20 s they let it be for 15 s.
+- **Losing sight (ours):** an enemy knows where the player is while they notice them and see them or are within 3.5 m, and for 3 s after. Then they go to where that was, look about there for 14 s and give up. Those
+  a script told to fight never lose track.
+- **Creatures with weapons:** whose record has flag 0x4 and whose body has a place for a weapon use what they carry, but never do less than their own attack would; they block with a shield as people do.
 - **Difficulty:** blows and spells the player takes from others are multiplied by it, what the player deals is divided by it. Falls, hunger for air and lava are not touched.
 - **Applying (`applyHit`):** fatigue −= fatigueDamage; health −= `applyArmor(damage, rating)`, except that hand-to-hand health damage lands only on creatures or on targets whose fatigue was already 0 or who are knocked out. Both clamp at 0.
 - **Balance checks (V, `combat_masters_balance`):** a starting Dark Elf Warrior (Strength 50, Short Blade 15) with an iron dagger (4–5 / 4–5 / 5–5) kills a mudcrab (15 health) in 5–6 hits at any swing; an `Imperial Guard` (Strength 100, Long Blade 75) with a silver longsword (slash 1–20) kills that player (50 health, no armour) in 3 hits at half swing and 2 at full.
@@ -136,7 +141,7 @@ Unless marked otherwise the rules are ours (I).
 
 ## 10. Sneaking, theft and pockets (ours)
 
-- A sneaking player is noticed within `noticeRange`: 1500 cm, shrunk by Sneak and Agility/5 (to a seventh at 120),
+- A sneaking player is noticed only by who could see them (no wall between), within `noticeRange`, longer or shorter by a quarter with the watcher's own Sneak: 1500 cm, shrunk by Sneak and Agility/5 (to a seventh at 120),
   times 0.15 from behind and 0.7 while still. Never less than 120 cm in front, 50 cm behind. Sight lines still apply.
 - A blow on someone who has not noticed and is not fighting does four times the damage.
 - Pockets: only from behind, and `value / 10 + weight x 5 <= Sneak + Agility / 4 - 10`. Weapons, armour and clothing

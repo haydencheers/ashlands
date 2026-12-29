@@ -1213,6 +1213,10 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 		C->IdleHandToHand = Assets->Clip(S, "Idlehh");
 		C->IdleTwoHand = Assets->Clip(S, "Idle2c");
 		C->bCreature = Who->type == BaseType::Creature;
+		C->bArms = (CreaFlags & 0x04) != 0 && Asset.Mesh->GetRefSkeleton().FindBoneIndex(TEXT("Weapon Bone")) != INDEX_NONE;
+		if (Look->type == BaseType::Npc)
+			for (const char* Held : {"hh", "1h", "2c", "2w"})
+				for (const char* Way : {"WalkBack", "WalkLeft", "WalkRight"}) C->Sidles.Add(Assets->Clip(S, (std::string(Way) + Held).c_str()));
 		A->AddInstanceComponent(C);
 		C->RegisterComponent();
 	}

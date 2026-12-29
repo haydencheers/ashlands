@@ -181,9 +181,9 @@ Each card: read the line with `questcheck`, write `tests/sources/<line>.src`, ru
 ## B. Fights and people (stages 3 and 4)
 | Card | Do | Items | Size | Done when |
 |---|---|---|---|---|
-| B-a | The player can be staggered and knocked out; hand-to-hand takes fatigue; blocks wear shields; blood and hit sounds | B-040, B-064 to B-067 | M | At zero fatigue the player falls and gets up; fists take fatigue until it is gone |
-| B-b | Fighters keep distance, circle, search and give up; notice needs a sight line | B-042, B-047 | L | Nobody runs on the spot; an archer steps back; one who lost sight searches, then goes home |
-| B-c | Creatures use weapons and block; others' gear wears | B-041, B-028 | S | |
+| B-a | The player can be staggered and knocked out; hand-to-hand takes fatigue; blocks wear shields; blood and hit sounds | B-040, B-064 to B-067 | M | At zero fatigue the player falls and gets up; fists take fatigue until it is gone | **done 29 Dec** (`fights.txt`)
+| B-b | Fighters keep distance, circle, search and give up; notice needs a sight line | B-042, B-047 | L | Nobody runs on the spot; an archer steps back; one who lost sight searches, then goes home | **done 29 Dec** (`fights.txt`)
+| B-c | Creatures use weapons and block; others' gear wears | B-041, B-028 | S | | creatures done 29 Dec; wear of others' gear goes with D-a
 | B-d | Friends and guards help; people react to crime and to a friend's blow | B-043, B-044, B-074 | M | |
 | B-e | People make way, walk by path points, keep hours, wear their best, carry torches | B-045, B-031 | M | Nobody walks through anybody; at night torches |
 | B-f | Swimming, drowning, flying at peace | B-046 | M | |

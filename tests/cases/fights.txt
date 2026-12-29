@@ -37,3 +37,37 @@ wait weapon-ready == 1 within 3
 until out fargoth == 1 do face fargoth then Ash.Attack 0.6 every 1.2 within 60
 expect health fargoth == $life
 until health fargoth < $life do face fargoth then Ash.Attack 0.6 every 1 within 30
+
+# An enemy who loses the player looks for them where they were, and gives up in the end.
+case: who-loses-you-searches-and-gives-up
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "scamp" 1 300 0
+wait here scamp == 1 within 5
+wait fighting scamp == 1 within 10
+run @scamp: Cast "invisibility" Player
+wait searching scamp == 1 within 10
+wait fighting scamp == 0 within 30
+
+# Creatures that bear weapons use them: a skeleton with its sword.
+case: a-skeleton-has-its-weapon
+tags: quick
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "skeleton warrior" 1 200 0
+wait here skeleton warrior == 1 within 5
+wait fighting skeleton warrior == 1 within 10
+expect weapon-of skeleton warrior == 1
+wait health < 9000 within 20
+
+# No way to the player: a beast on the ground lets it be after a while, and does not run on the spot for ever.
+case: who-cannot-reach-you-lets-it-be
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "scamp" 1 300 0
+wait here scamp == 1 within 5
+wait fighting scamp == 1 within 10
+run @scamp: Cast "levitate" Player
+do Ash.Goto 2310 0 500
+wait fighting scamp == 0 within 60
+expect distance scamp > 300

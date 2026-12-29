@@ -440,6 +440,8 @@ TEST(combat_sneaking_and_pockets) {
     CHECK(noticeRange(30, 40, true, true) < noticeRange(30, 40, false, true));
     CHECK(noticeRange(30, 40, false, false) < noticeRange(30, 40, false, true));
     CHECK(noticeRange(100, 100, true, false) >= 50.f);
+    CHECK(noticeRange(30, 40, false, true, 90) > noticeRange(30, 40, false, true, 10));
+    CHECK(noticeRange(30, 40, false, true) == noticeRange(30, 40, false, true, 50));
     CHECK(canLift(30, 40, 250, 0.f));
     CHECK(!canLift(30, 40, 500, 0.f));
     CHECK(!canLift(5, 30, 0, 1.f));

@@ -63,8 +63,8 @@ Done when: every line has a case that reaches its last entry. Werewolf talk and 
 | Each item has its own condition, charge and script variables; worn out means broken | B-027, B-028, B-007 | M | open |
 | Two-handed weapons, shields, torches and beast feet exclude each other; enchanted arrows work | B-029, B-030 | S | open |
 | Sounds of items, menus, level-ups, journal | B-051 | S | open |
-| The player can be staggered and knocked out; creatures use their weapons; blood and hit sounds | B-040, B-041, B-067 | M | open |
-| Fighters keep distance, circle, search, give up; casters use all they have | B-042, B-036, B-047 | L | open |
+| The player can be staggered and knocked out; creatures use their weapons; blood and hit sounds | B-040, B-041, B-067 | M | done 29 Dec; others' gear wears with D-a |
+| Fighters keep distance, circle, search, give up; casters use all they have | B-042, B-036, B-047 | L | fighters done 29 Dec; casters open |
 | Spells hold and end as they should; summons bring the right creature; pools follow magic | B-034, B-035, B-037, B-039 | S each | open |
 | Smaller rules of fights, crafts and trade | B-064 to B-072, B-081, B-082, B-086, B-087 | S each | open |
 | Resting in dangerous places can be broken; corprus worsens and its effects work; script orders reach whom they are meant for | B-055, B-079, B-083 | S each | open |

@@ -313,7 +313,7 @@ TArray<FString> UAshCombatSubsystem::ActorArmor(UAshCombatComponent* C) const
 	UAshInventorySubsystem* I = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
 	const ash::esm::WorldDatabase* D = FightDb(GetGameInstance());
 	UAshReferenceComponent* R = C ? RefOf(C->GetOwner()) : nullptr;
-	if (!I || !D || !R || C->bCreature) return Out;
+	if (!I || !D || !R || !C->UsesWeapons()) return Out;
 	TMap<int32, TPair<int32, FString>> BySlot;
 	for (const ash::items::ItemStack& S : I->InventoryOf(R).stacks())
 		if (const ash::esm::BaseObject* B = D->findItem(S.id); B && B->wearable && B->wearable->armor)
@@ -464,6 +464,8 @@ bool UAshCombatSubsystem::MayAct() const
 	return !bPlayerDead && !bDown && StaggerFor <= 0.f && !(Mg && Mg->Movement().bParalyzed);
 }
 
+static TAutoConsoleVariable<float> CVarBloodTime(TEXT("Ash.BloodTime"), 0.45f, TEXT("How many seconds a splash of blood lasts"));
+
 // Red from flesh, white dust from bones, sparks from metal, as the record says. The game's own splashes.
 void UAshCombatSubsystem::Bleed(AActor* From, AActor* To)
 {
@@ -493,7 +495,7 @@ void UAshCombatSubsystem::Bleed(AActor* From, AActor* To)
 		for (int32 I = 0; I < M->GetNumMaterials(); ++I)
 			if (UMaterialInstanceDynamic* Mine = M->CreateDynamicMaterialInstance(I)) Mine->SetTextureParameterValue(TEXT("BaseTexture"), Dust);
 	Splash->SetActorLocationAndRotation(At, Way.Rotation());
-	Splash->SetLifeSpan(0.45f);
+	Splash->SetLifeSpan(CVarBloodTime.GetValueOnGameThread());
 }
 
 void UAshCombatSubsystem::PlayerTakeHit(AActor* From, float Damage, float FatigueDamage, bool bKnockdown)
@@ -506,7 +508,7 @@ void UAshCombatSubsystem::PlayerTakeHit(AActor* From, float Damage, float Fatigu
 	const bool bSpent = S.fatigue > 0.f && FatigueDamage >= S.fatigue;
 	S.fatigue = FMath::Max(0.f, S.fatigue - FatigueDamage);
 	HitFlash = 1.f;
-	if (S.health > 0.f)
+	if (From && S.health > 0.f)
 	{
 		if (bSpent || bKnockdown) Topple(bSpent);
 		else if (Damage >= 0.2f * FMath::Max(1.f, S.maxHealth) && SteadyFor <= 0.f && !bDown) { LoseGrip(); StaggerFor = 0.35f; SteadyFor = 1.5f; }  // the same fifth as for everyone else
@@ -593,7 +595,7 @@ float UAshCombatSubsystem::Blocked(AActor* From, AActor* To, float Damage, bool&
 	if (FVector::DotProduct(Way, Facing.GetSafeNormal2D()) < 0.35f) return Damage;
 	const ash::combat::Stats& S = bPlayer ? PlayerStats() : Actor->GetStats();
 	// NPCs with a shield catch a blow now and then, by their skill.
-	if (!bPlayer && (!bShield || Actor->bCreature || FMath::FRand() > S.skills[0] / 200.f)) return Damage;
+	if (!bPlayer && (!bShield || !Actor->UsesWeapons() || FMath::FRand() > S.skills[0] / 200.f)) return Damage;
 	const float Left = Damage * (1.f - ash::combat::blockedShare(S.skills[0], bShield));
 	bKnockdown = false;
 	if (bPlayer && bShield) AshWear::Damage(GetGameInstance(), ShieldId, Damage - Left);  // it takes what it keeps off
@@ -988,7 +990,10 @@ bool UAshCombatSubsystem::Notices(const AActor* Who) const
 	// Actors face their +y (the mesh), a quarter turn from the actor's yaw.
 	const FVector Facing = FRotator(0.f, Who->GetActorRotation().Yaw - 90.f, 0.f).Vector();
 	const bool bBehind = FVector::DotProduct(Facing, To.GetSafeNormal2D()) < 0.f;
-	return To.Size() <= ash::combat::noticeRange(Skill >= 0 ? Pc.skills[Skill] : 0, Pc.attributes[3], bBehind, P->GetVelocity().Size2D() > 20.f);
+	UAshCombatComponent* Watcher = const_cast<AActor*>(Who)->FindComponentByClass<UAshCombatComponent>();
+	const int32 Theirs = Watcher && !Watcher->bCreature && Skill >= 0 ? Watcher->GetStats().skills[Skill] : 50;
+	if (To.Size() > ash::combat::noticeRange(Skill >= 0 ? Pc.skills[Skill] : 0, Pc.attributes[3], bBehind, P->GetVelocity().Size2D() > 20.f, Theirs)) return false;
+	return !Watcher || Watcher->CanSee(P);  // not through a wall
 }
 
 bool UAshCombatSubsystem::CanPickPocket(const AActor* Victim, int32 Value, float Weight) const

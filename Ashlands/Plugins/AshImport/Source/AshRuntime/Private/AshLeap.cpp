@@ -30,7 +30,7 @@ bool UAshCombatComponent::LedgeAhead(const FVector& Dir, float Ground) const
 	return false;
 }
 
-bool UAshCombatComponent::TryLeap(const FVector& Dir, float Ground)
+bool UAshCombatComponent::TryLeap(const FVector& Dir, float Ground, const FVector& Goal)
 {
 	const double Now = GetWorld()->GetTimeSeconds();
 	const int32 Held = IsFighting() ? 1 + Grip() : 0;
@@ -40,6 +40,9 @@ bool UAshCombatComponent::TryLeap(const FVector& Dir, float Ground)
 	const FVector Loc = Owner->GetActorLocation();
 	const FCollisionQueryParams Q(SCENE_QUERY_STAT(AshLeap), false, Owner);
 	bool bGap = false;
+	// How much higher the one they go to stands. Without asking they hopped on and off an altar in their way for ever.
+	const TOptional<float> There = GroundBelow(FVector(Goal.X, Goal.Y, Goal.Z + 5.f));
+	const float Above = There ? *There - Ground : 0.f;
 	for (float Ahead : {70.f, 105.f, 140.f, 180.f, 230.f})
 	{
 		const FVector To(Loc.X + Dir.X * Ahead, Loc.Y + Dir.Y * Ahead, Ground + 5.f);
@@ -48,6 +51,7 @@ bool UAshCombatComponent::TryLeap(const FVector& Dir, float Ground)
 		if (Rise < -70.f) bGap = true;
 		if (Rise > kLeapUp) return false;  // a wall
 		const bool bUp = Rise > kLeapLedge, bDown = Rise < -70.f && Rise > -kLeapDown && Ahead > 100.f, bOver = bGap && FMath::Abs(Rise) <= kLeapLedge;
+		if ((bUp && Above < kLeapLedge) || (bDown && Above > -kLeapLedge)) continue;
 		// A drop may be the near side of a gap: look on, and take the way down only if nothing better comes.
 		if (!bUp && !bOver && !(bDown && Ahead > 200.f)) continue;
 		if (!G || GroundUpright < 0.7f || Deep(*G)) continue;

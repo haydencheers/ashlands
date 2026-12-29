@@ -117,7 +117,7 @@ public:
 	UPROPERTY() TArray<TObjectPtr<UObject>> Jumps;
 	// AshLeap.cpp. Ground: the height of the floor they stand on. TryLeap begins one, Leap goes on with it (false: none).
 	bool LedgeAhead(const FVector& Dir, float Ground) const;
-	bool TryLeap(const FVector& Dir, float Ground);
+	bool TryLeap(const FVector& Dir, float Ground, const FVector& Goal);  // up only to who stands higher, down only to who stands lower
 	bool Leap(float DeltaTime);
 	int32 Leaps = 0, Drawn = 0, PutAway = 0;  // (tests)
 	const UObject* Moving() const { return Playing; }

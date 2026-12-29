@@ -192,7 +192,6 @@ private:
 	UPROPERTY() TObjectPtr<UMaterial> MoveMasters[6];
 	UPROPERTY() TObjectPtr<UMaterial> LayerMasters[3];  // the originals' further pictures: opaque, masked, see-through
 public:
-	int32 Layered = 0;  // surfaces with one of them (tests)
 private:
 	UStaticMesh* BuildMesh(const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision, bool bNoCollision, bool bPack = false,
 		const std::vector<const ash::nif::MeshPart*>* FromAfar = nullptr);  // the shapes to use when it is small on the screen

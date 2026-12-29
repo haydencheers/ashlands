@@ -490,7 +490,17 @@ private:
 			Cb->DeliverHit(Pawn(), R->GetOwner(), 50.f, 0.f, false, W, nullptr, false);
 			return N(Was - B->Health());
 		}
-		if (Head == TEXT("layered")) { const UAshAssetSubsystem* A = UAshAssetSubsystem::Get(World()); return N(A ? A->Layered : 0); }  // surfaces built with more than a base picture
+		if (Head == TEXT("layers-of"))  // surfaces of a thing that show more than a base picture
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			if (!R) return No(TEXT("no ") + Rest + TEXT(" here"));
+			TInlineComponentArray<UMeshComponent*> Shapes(R->GetOwner());
+			int32 Count = 0;
+			for (const UMeshComponent* C : Shapes)
+				for (int32 I = 0; I < C->GetNumMaterials(); ++I)
+					if (const UMaterialInterface* M = C->GetMaterial(I); M && M->GetMaterial() && M->GetMaterial()->GetName().StartsWith(TEXT("M_AshLayer"))) ++Count;
+			return N(Count);
+		}
 		if (Head == TEXT("lies-as"))  // which way of dying a body shows, 1 to 5
 		{
 			const UAshReferenceComponent* R = Ref(Rest);

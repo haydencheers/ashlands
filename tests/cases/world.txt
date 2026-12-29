@@ -104,12 +104,9 @@ expect z > -50
 # The originals' other pictures (B-058): a draugr's eyes glow, a Sixth House statue is darkened, a crystal mirrors (spec/nif.md 15).
 case: pictures-over-pictures
 cell: Vivec, Arena Pit
-let none = layered
 run PlaceAtPC "draugr" 1 300 0
-wait layered > $none within 3
-let eyes = layered
+wait layers-of draugr > 0 within 3
 run PlaceAtPC "misc_6th_ash_statue_01" 1 200 0
-wait layered > $eyes within 3
-let statue = layered
+wait layers-of misc_6th_ash_statue_01 > 0 within 3
 run PlaceAtPC "in_t_crystal_01" 1 300 2
-wait layered > $statue within 3
+wait layers-of in_t_crystal_01 > 0 within 3

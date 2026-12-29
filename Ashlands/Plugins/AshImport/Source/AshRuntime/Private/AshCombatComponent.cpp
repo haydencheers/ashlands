@@ -1244,7 +1244,7 @@ bool UAshCombatComponent::ApproachNow(const AActor* T, float DeltaTime, const FV
 	float Ground = float(Loc.Z) - FootOffset;
 	// The height lags behind on stairs: judge steps from the floor itself.
 	if (const TOptional<float> Here = GroundBelow(Loc); Here && FMath::Abs(*Here - Ground) < 60.f) Ground = *Here;
-	if (LedgeAhead(Dir, Ground) && TryLeap(Dir, Ground)) return true;
+	if (LedgeAhead(Dir, Ground) && TryLeap(Dir, Ground, At)) return true;
 	// A shut door in the way is opened.
 	FHitResult Way;
 	const FVector Chest(Loc.X, Loc.Y, Ground + 60.f);

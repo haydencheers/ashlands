@@ -374,7 +374,7 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	if (bErrand && !bWall && (G ? Body->Deep(*G) : Loc.Z < WaterLevel + 30.f && bHasWaterLevel)) { Body->bAfloat = true; return; }
 	if (bWall || !G || FMath::Abs(*G - Ground) > 45.f || (TooDeep(*G) && !bErrand))
 	{
-		if (Package != EPackage::Wander && Body && Body->TryLeap(Straight, Ground)) { StuckTime = SlipTime = 0.f; return; }
+		if (Package == EPackage::Follow && Other.IsValid() && Body && Body->TryLeap(Straight, Ground, Other->GetActorLocation())) { StuckTime = SlipTime = 0.f; return; }
 		StuckTime += DeltaTime;
 		if (Package != EPackage::Wander)
 		{

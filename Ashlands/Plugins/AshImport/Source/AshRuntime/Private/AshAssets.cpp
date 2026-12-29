@@ -337,7 +337,6 @@ UMaterialInterface* UAshAssetSubsystem::Material(const ash::nif::MeshMaterial& M
 		Layer(TEXT("Dark"), M.darkTexture, M.darkUv, 1.f);
 		Layer(TEXT("Glow"), M.glowTexture, M.glowUv, 1.f);
 		MI->SetScalarParameterValue(TEXT("Mirror"), M.mirror ? 1.f : 0.f);
-		++Layered;
 	}
 	MI->SetScalarParameterValue(TEXT("VertexColorAmount"), M.vertexColors ? 1.f : 0.f);
 	MI->SetScalarParameterValue(TEXT("Alpha"), M.alpha);

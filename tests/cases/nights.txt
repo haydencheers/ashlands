@@ -1,0 +1,189 @@
+# Nights and neighbours: rest in dangerous places, others' beds, crimes heard, intruders and those who follow (B-055, B-062, B-073, B-085).
+
+# A robber seventeen metres off, who has not seen the player yet: one rest in four they come (Ash.Roll decides).
+case: a-dweller-breaks-the-rest
+tags: quick
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "melar baram" 1 1300 0
+wait here melar baram == 1 within 3
+expect distance melar baram > 1500
+expect woken-by !~ melar
+do Ash.Roll 99
+let h = hours
+do Ash.Service rest
+expect service == 1
+do Ash.Count 8
+wait hours >= $h + 8 within 5
+pause 3
+expect woken-by !~ melar
+expect busy melar baram == 0
+do Ash.Roll 10
+do Ash.Service rest
+do Ash.Count 8
+wait woken-by ~ melar within 5
+do Ash.Roll -1
+expect hours < $h + 16.2
+wait busy melar baram == 1 within 5
+expect distance melar baram < 800
+
+case: no-rest-in-the-air
+tags: quick
+cell: Vivec, Arena Pit
+do Ash.Service rest
+expect service == 1
+do Ash.Done
+pause 1
+let z = z
+run Player->Cast "levitate" "Player"
+pause 0.3
+place 1750 0 250
+pause 0.5
+expect z > $z + 100
+do Ash.Service rest
+expect service == 0
+expect told solid ground == 1
+
+case: no-rest-under-water
+cell: Seyda Neen, Fargoth's House
+go outdoors by -14336 -76800 100
+do Ash.Goto -18923 104000 -60
+pause 2
+do Ash.Service rest
+expect service == 0
+expect told solid ground == 1
+
+# Fargoth's bed, with nobody at home: one may.
+case: anothers-bed-unseen
+tags: quick
+cell: Seyda Neen, Fargoth's House
+face #321493
+pause 0.3
+expect focus ~ (owned)
+do Ash.Use active_com_bed_05
+wait service == 1 within 3
+expect count-text ~ not yours
+let h = hours
+do Ash.Count 8
+wait hours >= $h + 8 within 5
+expect bounty == 0
+
+# Arrille looking on: trespass, 5 gold (iCrimeTresspass), no sleep, and one is told.
+case: anothers-bed-seen
+tags: quick
+cell: Seyda Neen, Fargoth's House
+run PlaceAtPC "arrille" 1 100 0
+wait here arrille == 1 within 3
+pause 0.5
+do Ash.Use active_com_bed_05
+wait service == 1 within 3
+let h = hours
+expect bounty == 0
+do Ash.Count 8
+wait bounty == 5 within 3
+expect told Your crime has been reported == 1
+expect service == 0
+hold hours < $h + 1 for 2
+
+# Somebody who has not noticed the one who sneaks still hears a murder four metres off; six metres off they do not.
+case: a-murder-is-heard
+cell: Vivec, Arena Pit
+run Player->SetSneak 100
+run Player->SetAgility 100
+do Ash.Sneak 1
+pause 0.5
+run PlaceAtPC "imperial guard" 1 270 0
+run PlaceAtPC "fargoth" 1 100 1
+wait here imperial guard == 1 within 3
+wait here fargoth == 1 within 3
+run set unsealedodral1 to ( "imperial guard"->GetDetected Player )
+expect global unsealedodral1 == 0
+do Ash.Hurt fargoth 999
+wait dead fargoth == 1 within 3
+expect bounty >= 1000
+
+case: a-murder-is-not-heard-from-afar
+cell: Vivec, Arena Pit
+run Player->SetSneak 100
+run Player->SetAgility 100
+do Ash.Sneak 1
+pause 0.5
+run PlaceAtPC "imperial guard" 1 500 0
+run PlaceAtPC "fargoth" 1 100 1
+wait here imperial guard == 1 within 3
+wait here fargoth == 1 within 3
+run set unsealedodral1 to ( "imperial guard"->GetDetected Player )
+expect global unsealedodral1 == 0
+do Ash.Hurt fargoth 999
+wait dead fargoth == 1 within 3
+expect bounty < 1000
+
+# Karlirah's door is locked at 50. Whoever picks it is no guest: a woman of the Redguards has one line for that.
+case: who-breaks-in-is-an-intruder
+cell: Seyda Neen, Fargoth's House
+run Player->SetSecurity 90
+run Player->AddItem "pick_master" 1
+do Ash.Option Subtitles 1
+go outdoors by -20982 -14593 648
+pause 1
+until lock #7945 == 0 do face #7945 then Ash.Activate any 400 every 1 within 10
+do Ash.Activate any 400
+travelled
+expect cell ~ Karlirah
+do Ash.Face karlirah 150
+wait subtitles ~ Get out of here within 20
+
+# Those who follow and are left behind call out, with the words and voices of the data's own scripts.
+case: who-is-left-behind-calls
+cell: Vivec, Arena Pit
+do Ash.Option Subtitles 1
+run PlaceAtPC "tolvise othralen" 1 1000 0
+wait here tolvise othralen == 1 within 3
+run @tolvise othralen: SetHello 0
+run @tolvise othralen: AiFollow Player 0 0 0 0
+run @tolvise othralen: Cast "paralysis" "tolvise othralen"
+wait subtitles ~ Wait for me within 12
+
+# Told to stay outside, a companion waits at the door of a house, but comes along where there is no roof (Ash.StayOutside does what the
+# variable of that name in their script does; nobody in the three masters has it).
+case: a-companion-stays-outside
+cell: Vivec, Arena Pit
+run PlaceAtPC "fargoth" 1 100 0
+wait here fargoth == 1 within 3
+run @fargoth: AiFollow Player 0 0 0 0
+pause 0.5
+do Ash.StayOutside fargoth
+go Mournhold, Great Bazaar
+wait here fargoth == 1 within 5
+go Seyda Neen, Fargoth's House
+pause 1
+expect here fargoth == 0
+go Mournhold, Great Bazaar
+wait here fargoth == 1 within 5
+do Ash.StayOutside fargoth
+go Seyda Neen, Fargoth's House
+wait here fargoth == 1 within 5
+
+# One for hire who is left poorer than when hired goes, also where their script does nothing about it: here with all scripts off.
+case: the-unpaid-leave-by-themselves
+cell: Mournhold, Royal Palace: Courtyard
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+do Ash.Scripts off
+do Ash.Local calvus horatius companion 1
+run @calvus horatius: AiFollow Player 0 0 0 0
+run @calvus horatius: AddItem "gold_001" 50
+do Ash.Talk calvus horatius
+wait speaker == calvus horatius within 5
+do Ash.Service share
+do Ash.Take gold_001
+expect local calvus horatius minimumprofit < 0
+do Ash.Inventory
+wait box == 1 within 3
+answer 0
+expect local calvus horatius companion == 0
+do Ash.Goodbye
+do Ash.Scripts on
+go Mournhold, Great Bazaar
+pause 1
+expect here calvus horatius == 0

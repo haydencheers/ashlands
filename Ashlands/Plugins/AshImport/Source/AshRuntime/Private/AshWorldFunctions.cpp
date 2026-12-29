@@ -131,7 +131,7 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 	// Makes a reference of a record at a point.
 	const auto Make = [&](const FString& Base, const FString& Cell, const FVector& At, double Yaw)
 	{
-		if (!Db->findBase(WfStr(Base))) return;
+		if (!Db->findBase(WfStr(Base))) return FString();
 		FAshPlacement P;
 		P.BaseId = Base.ToLower();
 		P.Cell = Cell;
@@ -143,6 +143,7 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 		State->Moved.Add(Key, P);
 		FAshCellBuilder::Spawn(W, Key, P);
 		UE_LOG(LogAshWorldFn, Display, TEXT("Placed %s in %s"), *P.BaseId, *P.Cell);
+		return Key;
 	};
 
 	// The place comes last. Bloodmoon's ColonySeler names it first, on every frame, and he stays where he stands all the same.
@@ -220,12 +221,14 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 			if (bPlayer) PC->SetControlRotation(FRotator(PC->GetControlRotation().Pitch, Num(1) - 90.0, 0.0));
 			else Me->SetActorRotation(FRotator(0.f, float(Num(1)), 0.f));
 		}
+		else if (bPlayer && PC && Axis == 0) PC->SetControlRotation(FRotator(-Num(1), PC->GetControlRotation().Yaw, 0.0));  // x: down is more
 		return true;
 	}
 	if (Is(TEXT("GetAngle")) || Is(TEXT("GetStartingAngle")))
 	{
 		if (Me && Text(0).Equals(TEXT("z"), ESearchCase::IgnoreCase))
 			Out = FRotator::ClampAxis(bPlayer ? PC->GetControlRotation().Yaw + 90.0 : Me->GetActorRotation().Yaw);
+		else if (bPlayer && PC && Axis == 0) Out = -FRotator::NormalizeAxis(PC->GetControlRotation().Pitch);  // others stand upright
 		return true;
 	}
 	if (Is(TEXT("SetScale")))
@@ -354,9 +357,22 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 		const FVector Feet = ToOriginal(Me->GetActorLocation() - FVector(0, 0, bPlayer ? 90 : 0) + Me->GetActorForwardVector() * 40.f);
 		for (int32 I = FMath::Clamp(int32(Num(1)), 0, 20); I > 0; --I)
 		{
+			// What the player lays down keeps what its script knows, and hears of it (OnPCDrop).
+			ash::script::Locals* Had = bPlayer ? Scripts.CarriedLocals(Inv->Held(Text(0))) : nullptr;
+			TOptional<ash::script::Locals> Kept;
+			if (Had) Kept = *Had;
 			const FString One = Inv->TakeOut(Of, Text(0));  // with its wear and what is in it
 			if (One.IsEmpty()) break;
-			Make(One, FAshCellBuilder::CellLabel(W, Feet, false), Feet, 0);
+			const FString Key = Make(One, FAshCellBuilder::CellLabel(W, Feet, false), Feet, 0);
+			const UAshReferenceSubsystem* Reg = Kept ? UAshReferenceSubsystem::Get(W) : nullptr;
+			if (!Reg) continue;
+			for (UAshReferenceComponent* Lying : Reg->Find(FName(*One)))
+				if (Lying->Key().Equals(Key, ESearchCase::IgnoreCase))
+					if (ash::script::Locals* L = Scripts.LocalsFor(Lying))
+					{
+						*L = *Kept;
+						if (ash::script::LocalSlot Slot; L->find("onpcdrop", Slot)) L->set(Slot, 1);
+					}
 		}
 		return true;
 	}
@@ -401,7 +417,13 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 	if (Is(TEXT("GetDetected")))  // does this one notice whoever is named (in practice the player)
 	{
 		const UAshCombatSubsystem* Cb = UAshCombatSubsystem::Get(W);
-		Out = Cb && Self && Cb->Notices(Self->GetOwner()) ? 1 : 0;
+		if (Text(0).IsEmpty() || Text(0).Equals(TEXT("player"), ESearchCase::IgnoreCase)) { Out = Cb && Self && Cb->Notices(Self->GetOwner()) ? 1 : 0; return true; }
+		// Somebody else: seen from as near as a foe is (B-083).
+		const UAshCombatComponent* Eyes = Me ? Me->FindComponentByClass<UAshCombatComponent>() : nullptr;
+		const UAshReferenceSubsystem* Reg = Eyes ? UAshReferenceSubsystem::Get(W) : nullptr;
+		if (Reg)
+			for (const UAshReferenceComponent* C : Reg->Find(FName(*Text(0).ToLower())))
+				if (!C->IsDisabled() && FVector::Dist(C->GetOwner()->GetActorLocation(), Me->GetActorLocation()) < Eyes->SightRange && Eyes->CanSee(C->GetOwner())) Out = 1;
 		return true;
 	}
 	// Touching: the player, or anyone, on or against this thing.
@@ -415,10 +437,12 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 			if (*It != Me && !It->IsHidden() && Box.Intersect(It->GetComponentsBoundingBox())) Out = 1;
 		return true;
 	}
-	if (Is(TEXT("GetWeaponType")))  // of the player's weapon; -1 bare handed
+	if (Is(TEXT("GetWeaponType")))  // of the weapon in the hand of the one asked about; -1 bare handed
 	{
 		const UAshInventorySubsystem* Inv = GI->GetSubsystem<UAshInventorySubsystem>();
-		const ash::esm::BaseObject* B = Inv && !Inv->EquippedWeapon().IsEmpty() ? Db->findItem(WfStr(Inv->EquippedWeapon())) : nullptr;
+		UAshCombatComponent* Arms = Me && !bPlayer ? Me->FindComponentByClass<UAshCombatComponent>() : nullptr;
+		const FString Held = Arms ? Arms->WeaponId() : bPlayer && Inv ? Inv->EquippedWeapon() : FString();
+		const ash::esm::BaseObject* B = !Held.IsEmpty() ? Db->findItem(WfStr(Held)) : nullptr;
 		Out = B && B->weapon ? double(B->weapon->type) : -1.0;
 		return true;
 	}

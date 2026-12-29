@@ -1,3 +1,5 @@
+#include "ash/items/Craft.h"
+#include "ash/magic/Alchemy.h"
 #include "ash/magic/Making.h"
 #include "test.h"
 
@@ -49,4 +51,29 @@ TEST(making_ids_round_trip) {
     CHECK_EQ(int(back.effects[0].effect), 14);
     CHECK(!magic::enchantedParts("ash_ench:rubbish", base, back));
     CHECK(!magic::spellEffects("fireball", out));
+}
+
+TEST(potion_named_by_its_maker) {
+    esm::MagicEffect e;
+    e.effect = 75;
+    e.duration = 5;
+    e.magnitudeMin = e.magnitudeMax = 10;
+    const std::string plain = magic::potionId({e}), named = esm::toLowerAscii(magic::potionId({e}, "Old Friend"));
+    CHECK(plain != named);
+    std::vector<esm::MagicEffect> back;
+    CHECK(magic::potionEffects(named, back) && back.size() == 1 && back[0].magnitudeMax == 10);
+    CHECK(magic::makersName(named) == "Old Friend");
+    CHECK(magic::makersName(plain).empty());
+}
+
+TEST(craft_chances) {
+    // spec/rules.md 13
+    CHECK_EQ(items::mendChance(5, 50, 40, 1.f), 49);
+    CHECK_EQ(items::mendChance(5, 50, 40, 0.f), 37);
+    CHECK_EQ(items::mendChance(100, 50, 40, 1.f), 100);
+    CHECK_EQ(items::rechargeChance(0, 40, 40), 38);
+    CHECK_EQ(items::rechargeChance(90, 40, 40), 100);
+    CHECK(!items::noticesTrap(items::securityPower(5, 40, 40), 3));
+    CHECK(items::noticesTrap(items::securityPower(15, 40, 40), 3));
+    CHECK(!items::noticesTrap(items::securityPower(15, 40, 40), 37));
 }

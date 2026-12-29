@@ -28,7 +28,8 @@ ASH_API int32_t knownEffects(int32_t skill);
 
 // A made potion is its own record: the id spells out its effects, so equal potions stack and nothing else is saved.
 constexpr std::string_view kPotionPrefix = "ash_potion:";
-ASH_API std::string potionId(const std::vector<esm::MagicEffect>& effects);
+// name: what its maker calls it, or nothing (makersName in Making.h reads it back).
+ASH_API std::string potionId(const std::vector<esm::MagicEffect>& effects, std::string_view name = {});
 ASH_API bool potionEffects(std::string_view id, std::vector<esm::MagicEffect>& out);
 
 }  // namespace ash::magic

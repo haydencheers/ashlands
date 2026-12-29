@@ -233,7 +233,8 @@ const BaseObject* WorldDatabase::findBase(std::string_view id) const {
     for (const MagicEffect& e : effects) value += float(e.magnitudeMin) * float(e.duration) / 20.f;
     potion.item->value = std::max(1, int(value));
     const int first = effects.front().effect;
-    potion.name = std::string("Potion of ") + magic::effectName(first);
+    const std::string called = magic::makersName(key);
+    potion.name = !called.empty() ? called : std::string("Potion of ") + magic::effectName(first);
     return &made_.emplace(key, std::move(potion)).first->second;
 }
 

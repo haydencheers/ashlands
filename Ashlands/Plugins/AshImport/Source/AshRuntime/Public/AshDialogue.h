@@ -57,6 +57,14 @@ struct FAshHeard
 	UPROPERTY() int32 Day = 0;
 };
 
+// A change of somebody's opinion of the player that wears off (spec/rules.md 7.3).
+struct FAshPassing
+{
+	float Amount = 0.f, At = 0.f;  // as it was, and when (game hours)
+	bool bTrade = false;           // from dealing with them
+	friend FArchive& operator<<(FArchive& A, FAshPassing& P) { return A << P.Amount << P.At << P.bTrade; }
+};
+
 UCLASS()
 class ASHRUNTIME_API UAshDialogueSubsystem : public UGameInstanceSubsystem
 {
@@ -95,6 +103,10 @@ public:
 	TSet<FString> KnownTopics;                       // topic ids, lower case
 	TMap<FString, FString> TopicNames;               // lower case -> as spelled
 	TMap<FString, int32> DispositionChange;          // reference key -> change from the base disposition
+	TMap<FString, TArray<FAshPassing>> Passing;      // the same, of what wears off
+	void Impress(const UAshReferenceComponent* R, float Amount, bool bTrade);
+	float PassingOpinion(const FString& Key, bool bTradeOnly = false) const;  // what is left of it now
+	int32 ReputationOf(const UAshReferenceComponent* R) const;  // of somebody else: their record's, or what a script has made of it
 	TSet<FString> TalkedTo;                          // reference keys
 	// Faction ranks, reputation and expulsions, and the player's general reputation (PcReputation).
 	ash::social::Factions Factions;

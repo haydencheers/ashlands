@@ -22,7 +22,7 @@
 
 namespace
 {
-constexpr double kNear = 2000.0;  // cm: words said unasked further off are not shown (AshChatter's earshot)
+constexpr double kSubtitleNear = 2000.0;  // cm: words said unasked further off are not shown (AshChatter's earshot)
 constexpr int32 kMost = 3;        // lines at once
 }  // namespace
 
@@ -47,7 +47,7 @@ TArray<FString> UAshVoiceSubsystem::Subtitles() const
 		if (S.bUnasked)
 		{
 			const AActor* Body = S.Who.IsValid() ? S.Who->GetOwner() : nullptr;
-			if (!AshOptions::Subtitles() || !Body || !Player || FVector::Dist(Body->GetActorLocation(), Player->GetActorLocation()) > kNear) continue;
+			if (!AshOptions::Subtitles() || !Body || !Player || FVector::Dist(Body->GetActorLocation(), Player->GetActorLocation()) > kSubtitleNear) continue;
 		}
 		// Words of a script that cannot be heard are shown whatever the option says: they may matter.
 		else if (!AshOptions::Subtitles() && S.bAudible && AshOptions::VoiceVolume() > 0.f) continue;

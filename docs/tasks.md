@@ -190,7 +190,7 @@ Each card: read the line with `questcheck`, write `tests/sources/<line>.src`, ru
 | B-d | Friends and guards help; people react to crime and to a friend's blow | B-043, B-044, B-074 | M | | done 29 Dec (`fights.txt`) |
 | B-e | People make way, walk by path points, keep hours, wear their best, carry torches | B-045, B-031 | M | Nobody walks through anybody; at night torches | making way, paths and torches done 29 Dec; best clothes open; daily hours struck off: of 3,310 orders to wander in the data only five name an hour |
 | B-f | Swimming, drowning, flying at peace | B-046 | M | **Done 29 December** (`water.txt`); left: others jump |
-| B-g | Mercenaries' terms | B-085 | S | |
+| B-g | Mercenaries' terms | B-085 | S | | done 30 Dec (`nights.txt`) |
 | B-h | Arrows stay where they hit, soul gems show their soul (lane D) | B-068, B-069 | S | | done 29 Dec (`a-missed-arrow-stays`) |
 | B-i | Movement: strafing, jumping, swimming clips | B-100 | M | |
 
@@ -209,7 +209,7 @@ Each card: read the line with `questcheck`, write `tests/sources/<line>.src`, ru
 |---|---|---|---|
 | D-a | **Each item its own condition, charge, soul and variables**; broken means broken. Changes the save, so before other D cards | B-027, B-028, B-007 | L | done 29 Dec (`each-sword-wears-for-itself`, `broken-is-broken`); tools still by kind |
 | D-b | What excludes what: two hands, shields, torches, beast feet; enchanted arrows | B-029, B-030 | S | done 29 Dec (`two-hands-leave-no-shield`) |
-| D-c | Crafts, one offer for a mixed deal, probes and traps, evidence | B-070 to B-072, B-073 | M |
+| D-c | Crafts, one offer for a mixed deal, probes and traps, evidence | B-070 to B-072, B-073 | M: done 30 Dec (`crafts.txt`, `dealings.txt`, `nights.txt`) |
 
 ## E. World and sky (stage 4)
 | Card | Do | Items | Size |
@@ -239,9 +239,9 @@ Each card: read the line with `questcheck`, write `tests/sources/<line>.src`, ru
 ## G. Talk and journal (stages 4 and 5)
 | Card | Do | Items | Size |
 |---|---|---|---|
-| G-a | Opinion shown and changing; remarks on dress; fleeing and following lines; subtitles; link marks | B-060 to B-063 | M: opinion, subtitles, fleeing lines, link marks done 29 Dec; left: what persuasion wins wearing off, deals changing opinion, player's numbers as magic has them, intruder and following lines |
+| G-a | Opinion shown and changing; remarks on dress; fleeing and following lines; subtitles; link marks | B-060 to B-063 | M: opinion, subtitles, fleeing lines, link marks done 29 Dec, the rest 30 Dec (`dealings.txt`, `nights.txt`) |
 | G-b | Every topic heard is kept, with links | B-049 | M: done 29 Dec (`talk.txt`) |
-| G-c | Script orders reach whom they are meant for; resting where it is dangerous (with A) | B-083, B-055 | S |
+| G-c | Script orders reach whom they are meant for; resting where it is dangerous (with A) | B-083, B-055 | S: done 30 Dec |
 
 ## M. Mods (stage 6; lanes A and R): **only if somebody asks**
 

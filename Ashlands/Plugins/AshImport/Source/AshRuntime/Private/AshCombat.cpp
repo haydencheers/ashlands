@@ -1105,7 +1105,12 @@ void UAshCombatSubsystem::CommitCrime(uint8 Crime, AActor* Victim, int32 StolenV
 	APawn* P = ThePlayer(W);
 	if (!W || !D || !P) return;
 	// Witnesses: living NPCs who can see the player, within the data's alarm radius, whose Alarm makes them report (the victim too).
+	// Blows and a death make noise: near by they are heard through a wall, less so from one who sneaks (spec/rules.md 6). Who cannot be
+	// seen at all is not known by the sound.
 	bool bSeen = false;
+	const bool bViolent = Crime == uint8(ash::combat::Crime::Assault) || Crime == uint8(ash::combat::Crime::Murder);
+	const UAshMagicSubsystem* Hides = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
+	const float Heard = !bViolent || (Hides && Hides->Total(ash::magic::fx::Invisibility) > 0.f) ? 0.f : bSneaking ? 400.f : 800.f;
 	const float Far = D->gameFloat("fAlarmRadius", 2000.f) * AshConvert::DefaultUnitScale;
 	for (UAshCombatComponent* C : UAshCombatComponent::All(W))
 	{
@@ -1117,10 +1122,11 @@ void UAshCombatSubsystem::CommitCrime(uint8 Crime, AActor* Victim, int32 StolenV
 		FCollisionQueryParams Q(SCENE_QUERY_STAT(AshWitness), false, C->GetOwner());
 		Q.AddIgnoredActor(P);
 		const bool bSees = C->GetOwner() == Victim || !W->LineTraceSingleByChannel(Hit, C->GetOwner()->GetActorLocation() + FVector(0, 0, 60), P->GetActorLocation(), ECC_Visibility, Q);
-		if (!bSees || (C->GetOwner() != Victim && !Notices(C->GetOwner()))) continue;
-		if (Crime == uint8(ash::combat::Crime::Assault) || Crime == uint8(ash::combat::Crime::Murder)) AshAid::Witness(GetGameInstance(), *C, Victim, Crime == uint8(ash::combat::Crime::Murder));
+		const bool bWitness = bSees && (C->GetOwner() == Victim || Notices(C->GetOwner()));
+		if (!bWitness && Dist > Heard) continue;
+		if (bViolent && bWitness) AshAid::Witness(GetGameInstance(), *C, Victim, Crime == uint8(ash::combat::Crime::Murder));
 		if (!ash::combat::witnessReports(C->GetStats())) continue;
-		if (!bSeen) AshChatter::Say(C->GetOwner(), Crime == uint8(ash::combat::Crime::Murder) || Crime == uint8(ash::combat::Crime::Assault) ? "Alarm" : "Thief");
+		if (!bSeen && !(Crime == uint8(ash::combat::Crime::Trespass) && AshChatter::Say(C->GetOwner(), "Intruder"))) AshChatter::Say(C->GetOwner(), bViolent ? "Alarm" : "Thief");
 		bSeen = true;
 		// Guards who witness an assault or murder fight; others may too (Fight, I).
 		if ((Crime == uint8(ash::combat::Crime::Assault) || Crime == uint8(ash::combat::Crime::Murder)) && C->GetStats().ai.alarm >= 100 && C->GetOwner() != Victim && RefOf(C->GetOwner()) && IsGuard(*RefOf(C->GetOwner())))
@@ -1145,6 +1151,7 @@ void UAshCombatSubsystem::CommitCrime(uint8 Crime, AActor* Victim, int32 StolenV
 	const int32 Add = ash::combat::bounty(*D, ash::combat::Crime(Crime), StolenValue);
 	Bounty += Add;
 	UE_LOG(LogAshFight, Display, TEXT("Crime %d seen: bounty +%d = %d"), Crime, Add, Bounty);
+	if (UAshMessageSubsystem* M = Add > 0 ? GetGameInstance()->GetSubsystem<UAshMessageSubsystem>() : nullptr) M->Show(FString(UTF8_TO_TCHAR(D->gameString("sCrimeMessage", "Your crime has been reported!").c_str())));
 }
 
 namespace

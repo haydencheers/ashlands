@@ -15,7 +15,12 @@ ASHRUNTIME_API float Condition(UGameInstance* GI, const FString& ItemId); // 1 .
 ASHRUNTIME_API void Damage(UGameInstance* GI, const FString& ItemId, float Amount);  // a thing the player has: it becomes one of its own, and is of no use once broken
 // The same for what somebody else has; returns the ID it goes by from now on.
 ASHRUNTIME_API FString DamageTheirs(UGameInstance* GI, const UAshReferenceComponent* Whose, const FString& ItemId, float Amount);
-// Uses a hammer on the most worn thing carried; false with a message if there is nothing to mend.
-// Target: the item to mend; empty takes the most worn.
-ASHRUNTIME_API bool Repair(UGameInstance* GI, const FString& HammerId, const FString& Target = FString());
+ASHRUNTIME_API bool Mends(UGameInstance* GI, const FString& ItemId);  // a weapon or armour: what a smith can put right
+// Picks, probes and hammers: how many uses this one has left. False if it is none of them.
+ASHRUNTIME_API bool Uses(UGameInstance* GI, const FString& ItemId, int32& Left, int32& Most);
+// Takes one use from a tool of the player's, which becomes a thing of its own. Its ID from now on; empty if that was the last.
+ASHRUNTIME_API FString Spend(UGameInstance* GI, const FString& ItemId);
+// Uses a hammer on the most worn thing carried; false with a message if there is nothing to mend. It can fail (spec/rules.md 13).
+// Target: the item to mend; empty takes the most worn. HammerId becomes that of the one hammer in use.
+ASHRUNTIME_API bool Repair(UGameInstance* GI, FString& HammerId, const FString& Target = FString());
 }

@@ -83,6 +83,10 @@ public:
 	void ForgetLocals(const FString& Key) { RefLocals.erase(std::string(TCHAR_TO_UTF8(*Key))); PendingLocals.Remove(Key); }  // somebody new stands there (AshRefill)
 	// Scripted items run from the player's inventory, however they got there: each has one stand-in reference.
 	// The locals of that stand-in (null: the item has no script). From: the world reference it was picked up as.
+	// Sets a variable of the script of something the player has, if it has one (OnPCRepair and the like). bAtOnce: the script runs now and
+	// the variable goes back, for what will be gone by the next frame. False if it has no such variable.
+	bool TellCarried(const FString& ItemId, const char* Variable, bool bAtOnce = false);
+	bool IsBed(const UAshReferenceComponent* R) const;  // its script opens the rest menu
 	ash::script::Locals* CarriedLocals(const FString& ItemId, UAshReferenceComponent* From = nullptr);
 	void CarriedBecomes(const FString& From, const FString& To);  // one carried thing goes by an ID of its own now
 	// The spells an actor has now: its record's, with what scripts and cures have added and taken away.

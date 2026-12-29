@@ -87,6 +87,8 @@ To another town or room, with a script line (more under [Script lines](#script-l
 | `Ash.UseItem` | `<item id>` | The same as `Ash.Equip`. **Saved.** | `Ash.UseItem torch` |
 | `Ash.Consume` | `<item id>` | Drinks a potion or eats an ingredient you carry. **Saved.** | `Ash.Consume p_restore_health_s` |
 | `Ash.DropItem` | `<item id>` | Drops one of them at your feet. **Saved.** | `Ash.DropItem iron dagger` |
+| `Ash.Roll` | `<0-99 or -1>` | Every throw of the dice in repairing, recharging and broken nights comes up so: 0 is lucky and brings visitors, 99 is neither; -1: chance again. | `Ash.Roll 0` |
+| `Ash.StayOutside` | `<id>` | A companion who is here waits at the door of every house from now on, or comes in again. **Saved.** | `Ash.StayOutside calvus horatius` |
 | `Ash.Wear` | `<amount> <item id>` | Damages a weapon or piece of armour by so many points, and says what is left. **Saved.** | `Ash.Wear 100 iron dagger` |
 | `Ash.Read` | `<book id>` | Opens a book you need not own. An id with spaces needs quotes. | `Ash.Read bk_guide_to_vivec` |
 | `Ash.Quick` | `<1-9> [what]` | Uses a quick key, or puts something on it: an item id, `spell:` and a spell id, or `item:` and the id of an enchanted item. **Saved.** | `Ash.Quick 2 spell:fireball` |

@@ -10,6 +10,9 @@ namespace AshLocks
 {
 // Tries to open a locked thing with what the player carries. Says what happened; true when it is now unlocked.
 ASHRUNTIME_API bool TryUnlock(UObject* Context, int32 LockLevel, const FString& KeyId, bool bOwned = false);
-// The player touches a trapped thing: disarmed with a probe, or else it goes off. Either way the trap is spent.
-ASHRUNTIME_API void SpringTrap(UObject* Context, const UAshReferenceComponent* Ref, const FString& TrapSpell);
+// The player goes to open a trapped thing: a probe that is good enough clears the trap first, and the thing stays shut this time
+// (true). Else it goes off, at nobody if it is opened from afar by telekinesis. Either way the trap is spent.
+ASHRUNTIME_API bool SpringTrap(UObject* Context, const UAshReferenceComponent* Ref, const FString& TrapSpell);
+// What one who looks at it can tell of a trap: nothing if there is none, or none they would notice (spec/rules.md 13).
+ASHRUNTIME_API FString TrapWords(UGameInstance* GI, const UAshReferenceComponent* Ref, const FString& TrapSpell);
 }

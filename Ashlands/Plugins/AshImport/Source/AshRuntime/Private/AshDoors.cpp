@@ -377,7 +377,7 @@ bool UAshTravelSubsystem::ActivateDoor(UAshDoorComponent* D, APlayerController* 
 		if (bOpened) D->SetLock(0);
 		return true;  // unlocking is one press, opening the next
 	}
-	AshLocks::SpringTrap(D, Ref, D->TrapSpell);
+	if (AshLocks::SpringTrap(D, Ref, D->TrapSpell)) return true;  // a probe has cleared it: the next press opens
 	if (D->bSwing)
 	{
 		FVector Eye;

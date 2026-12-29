@@ -68,6 +68,10 @@ No to-hit roll: every swing that reaches its target connects. `swing` (0..1) is 
 
 - Fine paid to a guard = the bounty (I). Jail = ⌈bounty / `iDaysinPrisonMod` (100)⌉ days, at least 1 for any bounty (I).
 - A witness reports when it is an NPC with AIDT alarm ≥ 50 (`kWitnessAlarm`, I); creatures never report. Guards have alarm 100.
+- **Told:** when a crime is reported the player hears so (`sCrimeMessage`).
+- **Heard (ours):** blows and a death are also heard, through a wall, by whoever is within 8 m; from one who sneaks within 4 m; from the invisible not at all, as nobody knows who it was. Theft, pockets, locks and beds make no noise.
+  Only those who saw it judge the player for it (7, 9).
+- **Beds:** somebody else's bed is marked as owned and may be slept in. Lying down in it is trespass if it is seen, and then there is no sleep either.
 - `iCrimeThreshold` (1000), `iCrimeThresholdMultiplier` (10), `fCrimeGoldDiscountMult` (0.5) and `fCrimeGoldTurnInMult` (0.9) exist but are not used yet.
 
 ## 7. Social rules (`ash/social`)
@@ -106,6 +110,15 @@ fDispDiseaseMod, fDispWeaponDrawn, fDispPersonalityMult, fDispPersonalityBase).
 
 Both replace earlier rules without a recorded source (docs/audit-originality-2026-12-28.md, H1 and M1). They were written
 from the needs above, by the lead, who has not read any other implementation's code for them.
+
+### 7.3 Opinions that wear off (ours, I)
+- Of what admiring or a bribe wins half lasts; the other half fades evenly over 48 hours. What a threat wins fades whole. What is lost, by failing or taunting, stays lost.
+- A visit to a merchant with a deal in it is worth `iBarterSuccessDisposition` (1), each offer refused `iBarterFailDisposition` (-1), counted when the window is shut. At most 5 either way at a time, and it fades in the same 48 hours.
+- Disposition, persuasion and the conditions of dialogue take the player's attributes and skills as magic has them; what a rank asks for does not.
+
+### 7.4 One offer (ours)
+- "Several things in one offer" in the barter window: what is picked goes in, picked again it comes out, and one line shows the total and strikes the deal. Each price is that of its row, haggling included; the merchant agrees or refuses once,
+  to all of it. Goods pay for goods; what is owed to the player beyond the merchant's gold is lost, as with a single sale.
 
 ## 8. Magic (`ash/magic`, `AshMagic`)
 
@@ -185,3 +198,17 @@ Unless marked otherwise the rules are ours (I).
 - **Fish and flyers at peace** go about within their wander distance (at most 30 m), fish between bed and surface, flyers 1.8 m or more above the ground.
 - **Flight**: a way out is chosen for its room and for leading away, and kept for 0.8 s.
 - **Rings**: every 55 cm waded or swum, now and then about who stands, when somebody or an arrow falls in; twelve at once, within 40 m. Rain makes its own within 25 m.
+
+## 13. Tools, traps and the night (ours, I)
+
+- **Uses**: every pick, probe and hammer has its own; the one begun is used first, and its worth falls with its uses.
+- **Repairing** with a hammer works in `(35 + Armorer + Strength / 10 + Luck / 10) x (0.75 + 0.25 x rest)` per cent of tries, 5 to 100. It then mends `quality x (10 + Armorer)` and teaches. A try that fails costs the use and teaches nothing.
+  A smith never fails.
+- **Recharging** from one's own soul gem works in `30 + Enchant + Intelligence / 10 + Luck / 10` per cent, 5 to 100, and then teaches Enchant. A failure costs the soul.
+- **Traps**: skill is `Security + Agility / 5 + Luck / 10`, as for locks. A trap is noticed, and named under the crosshair, with a skill of 15 more than its spell costs. A probe disarms when `quality x skill` reaches that cost;
+  it does so before the trap springs, seen or not, and the thing stays shut until the next press. Too weak a probe saves nobody.
+- **From afar**: a trapped thing opened with telekinesis from more than 3 m springs on nobody.
+- **Rest** is refused in the air and in the water. Outdoors, away from towns, the region's own visitor comes one rest in four. Under a roof it is whoever lives there and would attack; when they are dead one rests in peace.
+- **Intruders**: those in a place whose door the player has picked greet them as one, until the game is loaded anew; so does a witness of trespass.
+- **Followers** who are left more than 12 m behind for 2 s call out once, with lines the data's scripts have for their race and sex (ten of the twenty have none).
+- **Companions** whose script sets `StayOutside` do not come under a roof. One for hire who is left with less than when hired, and is let go, serves no longer.

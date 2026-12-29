@@ -74,11 +74,11 @@ G: format test. C: game case. S: scenario. **Gap** marks the most valuable thing
 | Fighting | G `combat_*`; C `player-kills-mudcrab`, `player-is-killed-and-returns` | **Gap:** bows, blocking, armour in a real blow, fleeing, followers | Feel, animation |
 | Magic | G `magic_*`; C `magic.txt` | **Gap:** most effects, target spells, scrolls, enchanted items, powers | Look |
 | Items | G `items_*`; C `items.txt`; S `item-on-body`, `plant-harvest` | Containers, weight limit, books, torches, repair, alchemy in the game | How worn things sit |
-| Trade | G `prices_*`; C `trade.txt`, `comfort.txt`; S `barter-prices` | Haggling, spell buying | |
+| Trade | G `prices_*`; C `trade.txt`, `comfort.txt`, `dealings.txt`; S `barter-prices` | Haggling, spell buying | |
 | Crime | C `crime.txt` | Pickpocketing, trespass, resisting arrest, stolen goods taken back | |
 | Skills and levels | G `character_*`, `combat_*`; C `growth.txt` | Skills other than by blows and spells | |
-| Doors and locks | C `doors.txt`, levers in `moving.txt`; S `arkngthand-ramp` | Lockpicks, traps, containers with locks | |
-| Travel, rest, time | C `time.txt`, `comfort.txt` | Guild guides, boats, being woken, weather | |
+| Doors and locks | C `doors.txt`, `crafts.txt` (traps, tools, mending, recharging), levers in `moving.txt`; S `arkngthand-ramp` | Lockpicks, traps, containers with locks | |
+| Travel, rest, time | C `time.txt`, `comfort.txt`, `nights.txt` | Guild guides, boats, weather | |
 | Movement | S `arkngthand-ramp` | **Gap:** walking, jumping, falling, swimming, stairs | Feel |
 | Art packs | C `packs.txt`; G `pack_*`, `solid*`; `packcheck` on a pack before it is used | A mod's model against a pack's, in the game | How they look |
 | The world itself | C `world.txt`, `signs-swing`; G `nif_*` | Moving banners, other water and weather | How it looks and sounds |

@@ -116,8 +116,9 @@ public:
 	{
 		using namespace ash::dialogue::fn;
 		const FAshPlayerSheet& P = D.Player;
-		if (Code >= PcSkillFirst && Code <= PcSkillLast) { const int32 I = Code - PcSkillFirst; V = P.Skills.IsValidIndex(I) ? P.Skills[I] : P.Skill; return true; }
-		auto Attr = [&P](int32 I) { return P.Attributes.IsValidIndex(I) ? P.Attributes[I] : P.Attribute; };
+		// Attributes and skills as magic has them just now (B-061).
+		if (Code >= PcSkillFirst && Code <= PcSkillLast) { V = Combat().PlayerStats().skills[Code - PcSkillFirst]; return true; }
+		auto Attr = [this](int32 I) { return Combat().PlayerStats().attributes[I]; };
 		switch (Code)
 		{
 		case PcLevel: V = P.Level; return true;
@@ -164,7 +165,7 @@ public:
 			V = F && Ch ? ash::social::rankRequirement(*F, D.Factions.rank(F->id) + 1, Ch->Pc(), D.Factions.reputation(F->id)) : 0;
 			return true;
 		}
-		case Reputation: V = Actor ? Actor->stats.reputation : 0; return true;
+		case Reputation: V = D.ReputationOf(R); return true;
 		case PcReputation: V = D.Reputation; return true;
 		case PcExpelled: V = D.Factions.expelled(speakerFaction()) ? 1 : 0; return true;
 		case SameFaction: V = D.Factions.member(speakerFaction()) ? 1 : 0; return true;
@@ -256,22 +257,63 @@ int32 UAshDialogueSubsystem::Disposition(const UAshReferenceComponent* R) const
 {
 	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	const ash::esm::BaseObject* B = S && S->World() && R ? S->World()->findBase(ToUtf8(R->BaseId.ToString())) : nullptr;
-	const int32* Change = R ? DispositionChange.Find(R->Key()) : nullptr;
-	if (!B || !B->actor) return FMath::Clamp(50 + (Change ? *Change : 0), 0, 100);
+	const int32 Change = R ? DispositionChange.FindRef(R->Key()) + FMath::RoundToInt(PassingOpinion(R->Key())) : 0;
+	if (!B || !B->actor) return FMath::Clamp(50 + Change, 0, 100);
 	ash::social::DispositionInput In;
-	In.base = B->actor->stats.disposition + (Change ? *Change : 0);
+	In.base = B->actor->stats.disposition + Change;
 	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>()) In.base += FMath::RoundToInt(Mg->Total(ash::magic::fx::Charm, R));
 	In.sameRace = FromUtf8(B->actor->race).Equals(Player.Race, ESearchCase::IgnoreCase);
 	In.personality = Player.Attributes.IsValidIndex(6) ? Player.Attributes[6] : Player.Attribute;
 	In.npcFaction = B->actor->faction;
 	if (const UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>())
 	{
+		In.personality = const_cast<UAshCombatSubsystem*>(Cb)->PlayerStats().attributes[ash::character::Personality];  // as magic has it
 		In.bounty = Cb->Bounty;
 		In.weaponDrawn = Cb->IsWeaponReady();
 	}
 	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
 		In.diseased = Mg->HasDisease(ash::magic::kDisease) || Mg->HasDisease(ash::magic::kBlight);
 	return ash::social::disposition(*S->World(), Factions, In);
+}
+
+int32 UAshDialogueSubsystem::ReputationOf(const UAshReferenceComponent* R) const
+{
+	const UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	const ash::esm::BaseObject* B = S && S->World() && R ? S->World()->findBase(ToUtf8(R->BaseId.ToString())) : nullptr;
+	if (!B || !B->actor) return 0;
+	const UAshReferenceState* Kept = GetGameInstance()->GetSubsystem<UAshReferenceState>();
+	const TMap<FString, float>* Now = Kept ? Kept->StatChanges.Find(R->Key()) : nullptr;
+	const float* Changed = Now ? Now->Find(TEXT("reputation")) : nullptr;
+	return Changed ? int32(*Changed) : B->actor->stats.reputation;
+}
+
+float UAshDialogueSubsystem::PassingOpinion(const FString& Key, bool bTradeOnly) const
+{
+	const TArray<FAshPassing>* All = Passing.Find(Key);
+	const UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>();
+	float Sum = 0.f;
+	if (All && Clock)
+		for (const FAshPassing& P : *All)
+			if (P.bTrade || !bTradeOnly) Sum += ash::social::opinionLeft(P.Amount, Clock->GetElapsedHours() - P.At);
+	return Sum;
+}
+
+void UAshDialogueSubsystem::Impress(const UAshReferenceComponent* R, float Amount, bool bTrade)
+{
+	const UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>();
+	if (!R || !Clock) return;
+	const FString Key = R->Key();
+	const float Now = Clock->GetElapsedHours();
+	if (bTrade)
+	{
+		constexpr float Most = float(ash::social::kTradeOpinionMost);
+		const float Had = PassingOpinion(Key, true);
+		Amount = FMath::Clamp(Had + Amount, -Most, Most) - Had;
+	}
+	TArray<FAshPassing>& All = Passing.FindOrAdd(Key);
+	All.RemoveAll([Now](const FAshPassing& P) { return Now - P.At >= ash::social::kOpinionHours; });
+	if (Amount != 0.f) All.Add({Amount, Now, bTrade});
+	if (All.IsEmpty()) Passing.Remove(Key);
 }
 
 void UAshDialogueSubsystem::FillVariables(ash::dialogue::MapTextVariables& Vars, const UAshReferenceComponent* Who) const
@@ -596,8 +638,17 @@ bool UAshDialogueSubsystem::HandleFactionCall(const FString& Fn, UAshReferenceCo
 	auto Is = [&Fn](const TCHAR* Name) { return Fn.Equals(Name, ESearchCase::IgnoreCase); };
 	const bool bModRep = Is(TEXT("ModPCFacRep")), bGetRank = Is(TEXT("GetPCRank")), bJoin = Is(TEXT("PCJoinFaction")), bRaise = Is(TEXT("PCRaiseRank")),
 		bExpel = Is(TEXT("PCExpell")), bExpelled = Is(TEXT("PCExpelled")), bClear = Is(TEXT("PCClearExpelled"));
-	if (Is(TEXT("GetReputation"))) { Result = Reputation; return true; }
-	if (Is(TEXT("SetReputation"))) { Reputation = int32(Args.size() ? Args[0].number : 0); return true; }
+	// Of the one they are aimed at: the player, or somebody with a reputation of their own (B-083).
+	if (Is(TEXT("GetReputation")) || Is(TEXT("SetReputation")) || Is(TEXT("ModReputation")))
+	{
+		const int32 By = int32(Args.size() ? Args[0].number : 0);
+		const bool bSet = Is(TEXT("SetReputation"));
+		if (Is(TEXT("GetReputation"))) Result = Self ? ReputationOf(Self) : Reputation;
+		else if (!Self) Reputation = bSet ? By : Reputation + By;
+		else if (UAshReferenceState* Kept = GetGameInstance()->GetSubsystem<UAshReferenceState>())
+			Kept->StatChanges.FindOrAdd(Self->Key()).Add(TEXT("reputation"), float(bSet ? By : ReputationOf(Self) + By));
+		return true;
+	}
 	if (Is(TEXT("SameFaction")) || Is(TEXT("GetPCFacRep")) || Is(TEXT("SetPCFacRep")) || Is(TEXT("PCLowerRank")) || Is(TEXT("GetFactionReaction")) || Is(TEXT("SetFactionReaction")))
 	{
 		UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
@@ -629,7 +680,6 @@ bool UAshDialogueSubsystem::HandleFactionCall(const FString& Fn, UAshReferenceCo
 		else Factions.lower(F->id);
 		return true;
 	}
-	if (Is(TEXT("ModReputation"))) { Reputation += int32(Args.size() ? Args[0].number : 0); return true; }
 	if (!bModRep && !bGetRank && !bJoin && !bRaise && !bExpel && !bExpelled && !bClear) return false;
 	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	const ash::esm::WorldDatabase* W = S ? S->World() : nullptr;

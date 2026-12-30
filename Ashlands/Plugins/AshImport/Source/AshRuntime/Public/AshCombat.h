@@ -99,6 +99,8 @@ public:
 	FString HudFps() const;  // as shown, empty when it is not (tests)
 	// Magic's harm: to the player, to an actor (already resisted), and the hostile act itself.
 	void HurtPlayer(float Damage);
+	float Air = 20.f;  // s of breath the player has left: a new place is a new body, and the breath goes with them
+	FString ShotsLeft() const;  // what the bow in hand would shoot and how many there are, as it stands on the screen; empty: no bow
 	void DeliverSpellDamage(AActor* From, AActor* To, float Damage);
 	void HostileSpell(AActor* Victim);
 	// Whoever follows the player takes up their fight.
@@ -199,6 +201,9 @@ private:
 	int32 FpsFrames = 0;
 	float Fps = 0.f;
 	void EnsureHud();
+public:
+	bool ShowsLevel() const;  // that a level is to be had stands on the screen (tests)
+private:
 	void UpdateViewWeapon(float DeltaTime);
 	uint8 AttackFromMovement() const;
 	void LandPlayerSwing();

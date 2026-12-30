@@ -89,6 +89,9 @@ public:
 	const FAshRuntimeMesh& StaticMesh(const std::string& ModelPath, bool bAttached = false);
 	// The same model in pieces, where its file moves some of them; null for the rest, and where an art pack has a model of its own.
 	const struct FAshMovingModel* Moving(const std::string& ModelPath);
+	// A bow or crossbow as it is held: it bends, and knows where the arrow lies (AshBow.h). Null for one that does not.
+	const struct FAshMovingModel* HeldBow(const std::string& ModelPath);
+	TMap<FString, TSharedPtr<struct FAshMovingModel>> HeldBows;  // a dozen in all: kept
 	TSharedPtr<struct FAshMovingModel> BendingModel(const std::string& ModelPath, const FString& Key, const std::vector<ash::nif::MeshPart>& Parts, struct ash::nif::Bending&& Bends, bool bPacked);
 	// The terrain of one exterior cell, with its material (AshTerrain.cpp); where the data has none, a piece of sea floor. Kept until
 	// ForgetTerrainCell, so a cell walked out of and back into is not rebuilt.

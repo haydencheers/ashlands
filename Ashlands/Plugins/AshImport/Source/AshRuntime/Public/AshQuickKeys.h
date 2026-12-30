@@ -21,5 +21,7 @@ namespace AshQuickKeys
 ASHRUNTIME_API void Bind(UGameInstance* GI, int32 Number, const FString& What);
 ASHRUNTIME_API void Use(UGameInstance* GI, int32 Number);
 ASHRUNTIME_API void Back(UGameInstance* GI);  // to the weapon or spell in hand before the last change
+ASHRUNTIME_API int32 NumberOf(const UGameInstance* GI, const FString& Id);  // of a thing or spell that is a favourite; 0: it is none
+ASHRUNTIME_API void Toggle(UGameInstance* GI, const FString& What);  // a favourite on the first free key, or none any more
 ASHRUNTIME_API FString NameOf(UGameInstance* GI, const FString& What);
 }

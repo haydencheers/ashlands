@@ -294,7 +294,7 @@ float AshBag::Gain(const FAshItemFacts::FLine& Line, const FAshItemFacts& Agains
 void SAshBagWindow::Construct(const FArguments& A)
 {
 	Game = A._Game;
-	OnTurn = A._OnTurn; OnTake = A._OnTake; OnGive = A._OnGive; OnDrop = A._OnDrop; OnBind = A._OnBind; OnTakeAll = A._OnTakeAll; OnClose = A._OnClose;
+	OnTurn = A._OnTurn; OnTake = A._OnTake; OnGive = A._OnGive; OnDrop = A._OnDrop; OnFavourite = A._OnFavourite; OnBind = A._OnBind; OnTakeAll = A._OnTakeAll; OnClose = A._OnClose;
 	if (A._Corpse) OnDispose = A._OnDispose;
 	bContainer = !A._ContainerName.IsEmpty();
 	bPictures = BagSetting(TEXT("BagPictures"), false);
@@ -326,6 +326,7 @@ void SAshBagWindow::Construct(const FArguments& A)
 
 	TSharedRef<SHorizontalBox> Bottom = SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[SAssignNew(FooterBox, SBox)];
 	auto Press = [&](const FString& Text, TFunction<void()> Do) { Bottom->AddSlot().AutoWidth().Padding(8, 0, 0, 0)[Click(Label(AshPad::Say(Text), BagInk), MoveTemp(Do), BagColour(TEXT("5a4522")), FMargin(14.f, 7.f))]; };
+	Press(bPad ? (bContainer ? TEXT("Favourite") : TEXT("Favourite  (Y)")) : TEXT("Favourite  (H)"), [this]() { if (bMarkedPlayers && !MarkedId.IsEmpty()) OnFavourite.ExecuteIfBound(FString(MarkedId)); });
 	Press(bPad ? (bContainer ? TEXT("Drop  (Y)") : TEXT("Drop  (X)")) : TEXT("Drop  (R)"), [this]() { if (bMarkedPlayers && !MarkedId.IsEmpty()) OnDrop.ExecuteIfBound(FString(MarkedId), false); });
 	if (bContainer) Press(bPad ? TEXT("Take all  (X)") : TEXT("Take all  (E)"), [this]() { OnTakeAll.ExecuteIfBound(); });
 	if (OnDispose.IsBound()) Press(bPad ? TEXT("Dispose of body  (View)") : TEXT("Dispose of body  (Delete)"), [this]() { const FSimpleDelegate Do = OnDispose; Do.ExecuteIfBound(); });
@@ -336,7 +337,7 @@ void SAshBagWindow::Construct(const FArguments& A)
 		+ SVerticalBox::Slot().FillHeight(1.f)[Body]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 12, 0, 0)[Bottom];
 	// A controller has its buttons named along the bottom of the screen (AshPad::Menu).
-	const TCHAR* Hint = TEXT("Click or Enter: use or move    R: drop    1 to 9: quick key    X: compare    G: list or pictures    V: sort    Drag the figure to turn it");
+	const TCHAR* Hint = TEXT("Click or Enter: use or move    R: drop    H: favourite    1 to 9: on that key    X: compare    G: list or pictures    V: sort    Drag the figure to turn it");
 	if (!bPad) Whole->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0, 10, 0, 0)[Label(Hint, BagDim, 12)];
 	ChildSlot.HAlign(HAlign_Center).VAlign(VAlign_Center)
 	[
@@ -510,6 +511,7 @@ void SAshBagWindow::Fill(FSide& Side, bool bPlayers)
 			TSharedRef<SHorizontalBox> Words = SNew(SHorizontalBox) + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SBox).MaxDesiredWidth(bContainer ? 175.f : 330.f)[Name]];
 			if (R.Count > 1) Words->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(8, 0, 0, 0)[Label(FString::Printf(TEXT("× %d"), R.Count), BagInk)];
 			if (R.bNew) Words->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(8, 0, 0, 0)[Label(TEXT("New"), BagBetter, 11)];
+			if (const int32 Fav = bPlayers ? AshQuickKeys::NumberOf(Game.Get(), R.Id) : 0) Words->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(8, 0, 0, 0)[Label(FString::Printf(TEXT("Favourite %d"), Fav), BagGold, 11)];
 			if (R.bWorn) Words->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(8, 0, 0, 0)[Label(TEXT("In use"), BagGold, 11)];
 			Inside = SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 8, 0)[SNew(SBox).WidthOverride(32.f).HeightOverride(32.f)[Picture]]
@@ -712,6 +714,7 @@ FReply SAshBagWindow::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key)
 	const FKey K = Key.GetKey();
 	const bool bMine = bMarkedPlayers && !MarkedId.IsEmpty();
 	const FString Id = MarkedId;  // the lists may be built anew while it is dealt with
+	if (K == EKeys::H) { if (bMine) OnFavourite.ExecuteIfBound(Id); return FReply::Handled(); }  // the pad's Y, when no container is open
 	if (K == EKeys::R || (K == EKeys::E && !bContainer)) { if (bMine) OnDrop.ExecuteIfBound(Id, Key.IsShiftDown()); return FReply::Handled(); }
 	if (const int32 Number = AshNumberKey(K)) { if (bMine) OnBind.ExecuteIfBound(Number, Id); return FReply::Handled(); }
 	if (K == EKeys::I || K == EKeys::Escape || K == EKeys::Tab) { const FSimpleDelegate Do = OnClose; Do.ExecuteIfBound(); return FReply::Handled(); }

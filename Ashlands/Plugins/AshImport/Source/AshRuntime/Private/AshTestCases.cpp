@@ -32,6 +32,7 @@
 #include "AshCount.h"
 #include "AshFade.h"
 #include "AshGamepad.h"
+#include "AshQuickKeys.h"
 #include "AshMap.h"
 #include "AshDialogue.h"
 #include "AshDialogueWindow.h"
@@ -475,6 +476,26 @@ private:
 			}
 			return N(Near);
 		}
+		if (Head == TEXT("bone-size"))  // bone-size <id> <bone>: how large it is; nothing when the file switches it off
+		{
+			FString Who, Bone;
+			if (!Rest.Split(TEXT(" "), &Who, &Bone, ESearchCase::CaseSensitive, ESearchDir::FromEnd)) return No(TEXT("bone-size <id> <bone>"));
+			const UAshReferenceComponent* R = Ref(Who);
+			UAshPoseComponent* Pose = R ? R->GetOwner()->FindComponentByClass<UAshPoseComponent>() : nullptr;
+			return Pose && Pose->GetBoneIndex(FName(*Bone)) != INDEX_NONE ? N(Pose->EndSize(Pose->GetBoneIndex(FName(*Bone)))) : No(TEXT("no such bone or person"));
+		}
+		if (Head == TEXT("strays"))
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshPoseComponent* Pose = R ? R->GetOwner()->FindComponentByClass<UAshPoseComponent>() : nullptr;
+			return Pose ? N(Pose->Strays()) : No(TEXT("no ") + Rest);
+		}
+		if (Head == TEXT("bent"))  // how far the shapes of a creature are from rest, all together
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshPoseComponent* Pose = R ? R->GetOwner()->FindComponentByClass<UAshPoseComponent>() : nullptr;
+			return Pose ? N(Pose->BentBy()) : No(TEXT("no ") + Rest);
+		}
 		if (Head == TEXT("solid"))  // whether one bumps into a thing, by its model
 		{
 			const UAshReferenceComponent* R = Ref(Rest);
@@ -899,6 +920,7 @@ private:
 			const bool bHit = World()->LineTraceSingleByChannel(Hit, FVector(Foot.X, Foot.Y, Soles + 110.f), FVector(Foot.X, Foot.Y, Soles - 60.f), ECC_Visibility, Q);
 			return N(bHit ? FMath::RoundToFloat(Hit.ImpactPoint.Z - Soles) : -60.f);
 		}
+		if (Head == TEXT("weather-changes")) { TActorIterator<AAshSky> Sky(World()); return Sky ? N(Sky->WeatherThrown) : No(TEXT("no sky here")); }
 		if (Head == TEXT("weather")) { TActorIterator<AAshSky> Sky(World()); return Sky ? N(Sky->GetNextWeather()) : No(TEXT("no sky here")); }  // the one it is or turns into (0 clear ... 9 blizzard)
 		if (Head == TEXT("expelled")) { const UAshDialogueSubsystem* Talk = Sub<UAshDialogueSubsystem>(); return N(Talk->Factions.expelled(S8(Rest)) ? 1 : 0); }
 		if (Head == TEXT("unheard")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(Cb->IsUnheard(R->Key()) ? 1 : 0) : No(TEXT("no ") + Rest); }  // a death no script has seen yet
@@ -1034,6 +1056,30 @@ private:
 			return SAshLoadingScreen::ReadPicture(Name, Size, Pixels) ? Yes(FString::Printf(TEXT("%d x %d %s"), Size.X, Size.Y, *FPaths::GetBaseFilename(Name))) : No(TEXT("none could be read"));
 		}
 		if (Head == TEXT("guide")) return Yes(Sub<UAshGamepadSubsystem>()->IsGuideOpen() ? Sub<UAshGamepadSubsystem>()->GuideText() : FString(TEXT("none")));
+		if (Head == TEXT("north"))  // north <id>: how far north somebody stands, in the data's units
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			return R ? N(float(-R->GetOwner()->GetActorLocation().Y / AshConvert::DefaultUnitScale)) : No(TEXT("no ") + Rest);
+		}
+		if (Head == TEXT("breath")) return N(Cb->Air);  // s of air the player has left
+		if (Head == TEXT("shots-left")) return Yes(Cb->ShotsLeft());  // as it stands on the screen
+		// arrow-shown, bow-bent, arrow-at, with an id of somebody or for one's own arms: whether the arrow lies on the bow, how far the string is drawn (cm)
+		// and how far the arrow has come back with it; in-hand <id>: what they hold.
+		if (Head == TEXT("arrow-shown") || Head == TEXT("bow-bent") || Head == TEXT("arrow-at") || Head == TEXT("in-hand"))
+		{
+			const UAshReferenceComponent* R = Rest.IsEmpty() ? nullptr : Ref(Rest);
+			const UAshCombatComponent* B = R ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+			const UAshFirstPersonComponent* Mine = Rest.IsEmpty() && Pawn() ? Pawn()->FindComponentByClass<UAshFirstPersonComponent>() : nullptr;
+			if (!B && !Mine) return No(TEXT("nobody to hold one"));
+			if (Head == TEXT("in-hand")) return Yes(B ? B->GetInHand() : FString());
+			const FAshNocked& A = B ? B->GetArrow() : Mine->GetArrow();
+			return N(Head == TEXT("arrow-shown") ? (A.Shown() ? 1.f : 0.f) : Head == TEXT("bow-bent") ? A.Drawn() : float(A.Place().Size()));
+		}
+		if (Head == TEXT("light-from-hand"))
+		{
+			const UAshFirstPersonComponent* Mine = Pawn() ? Pawn()->FindComponentByClass<UAshFirstPersonComponent>() : nullptr;
+			return N(Mine ? Mine->LightFromHand() : -1.f);
+		}
 		if (Head == TEXT("shield-height"))  // of the shield before one's own eyes, cm
 		{
 			const UAshFirstPersonComponent* Mine = Pawn() ? Pawn()->FindComponentByClass<UAshFirstPersonComponent>() : nullptr;
@@ -1047,6 +1093,8 @@ private:
 			for (const FAshRow& R : L->GetRows()) if (!R.Tip.IsEmpty() && R.Column == (Rest == TEXT("right") ? 1 : 0)) Names.Add(R.Label.Left(R.Label.Find(TEXT(" x"), ESearchCase::CaseSensitive, ESearchDir::FromEnd)));
 			return Yes(FString::Join(Names, TEXT("; ")));
 		}
+		if (Head == TEXT("level-shown")) return N(Cb->ShowsLevel() ? 1 : 0);
+		if (Head == TEXT("favourite")) return N(AshQuickKeys::NumberOf(World()->GetGameInstance(), Rest));  // its number, or 0
 		if (Head == TEXT("marked-row"))  // the same of barter and the other services
 		{
 			const SAshListWindow* L = Sub<UAshServicesSubsystem>()->Widget();

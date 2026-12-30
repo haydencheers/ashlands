@@ -851,6 +851,8 @@ void UAshSpellShowSubsystem::Dress(FPerson& P, float Share, bool bPlayer)
 		const ash::esm::BaseObject* B = D && !Held.IsEmpty() ? D->findItem(ShowUtf8(Held)) : nullptr;
 		const ash::esm::EnchantmentData* En = B && B->item && !B->item->enchantment.empty() ? D->findEnchantment(B->item->enchantment) : nullptr;
 		UMaterialInterface* Over = En && bPlain && !En->effects.empty() ? Glow(En->effects[0].effect, 0.35f) : Status;
+		// The shine does not bend with a drawn bow (AshBow.cpp says how far it is drawn).
+		if (const TArray<float>& Told = C->GetCustomPrimitiveData().Data; Told.Num() > 1 && Told[1] > 0.5f) Over = nullptr;
 		if (C->GetOverlayMaterial() != Over) C->SetOverlayMaterial(Over);
 	}
 }

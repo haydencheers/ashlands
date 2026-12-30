@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AshBow.h"
 #include "Components/ActorComponent.h"
 
 #include "AshBehind.generated.h"
@@ -46,6 +47,7 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Held;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Torch;
 	UPROPERTY() TObjectPtr<UAshClip> Playing;
+	FAshNocked Arrow;
 	FString Look, HeldModel, TorchModel, Skeleton;
 	float Sole = 0.f;           // from the origin of the body to its soles
 	float Yaw = 0.f, EquipLeft = 0.f;

@@ -9,6 +9,7 @@
 #include "AshChargenWindow.h"
 #include "AshPortrait.h"
 
+#include "AshQuestions.h"
 #include "AshCharacter.generated.h"
 
 namespace ash::character { struct Character; }
@@ -114,7 +115,7 @@ private:
 	void TeachStart();
 	TSharedPtr<SAshChargenWindow> Window;
 	FAshFigure Figure;
-	TArray<struct FAshQuestion> Questions;
+	TArray<FAshQuestion> Questions;
 	TArray<int32> Answers;
 	void AskName();
 	void NameClass();

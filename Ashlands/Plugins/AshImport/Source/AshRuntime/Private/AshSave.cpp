@@ -63,7 +63,7 @@ static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinu
 namespace
 {
 constexpr uint32 kSaveMagic = 0x56534841;  // "AHSV"
-constexpr int32 kSaveVersion = 31;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water; 19 list edits and flags; 20 open doors, the light in hand; 21 whose game it is; 22 the strength of standing effects; 23 magic on others, deaths not yet noticed, hunters, weather to come; 24 where the living went; 25 health by level, whose magic it is; 26 things with a history of their own; 27 rooms seen and notes on the map; 28 what was heard of each topic; 31 opinions that wear off. 2 and on are read
+constexpr int32 kSaveVersion = 32;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water; 19 list edits and flags; 20 open doors, the light in hand; 21 whose game it is; 22 the strength of standing effects; 23 magic on others, deaths not yet noticed, hunters, weather to come; 24 where the living went; 25 health by level, whose magic it is; 26 things with a history of their own; 27 rooms seen and notes on the map; 28 what was heard of each topic; 31 opinions that wear off; 32 the breath one has left. 2 and on are read
 constexpr int32 kSaveAutosaveSlots = 3;
 constexpr float kSaveDoorGapSeconds = 60.f;  // no door autosave sooner than this after the last one
 
@@ -153,6 +153,7 @@ struct FAshSaveData
 	// Condition and crime.
 	float PlayerHealth = 0.f, PlayerMagicka = 0.f, PlayerFatigue = 0.f;
 	bool bWeaponReady = false;
+	float Air = 20.f;  // version 32
 	int32 Bounty = 0;
 	TMap<FString, int32> Deaths;
 	// Factions, level-ups and merchants (version 3).
@@ -293,6 +294,7 @@ struct FAshSaveData
 		else if (A.IsLoading()) Who = TEXT("old ") + FMD5::HashAnsiString(*FString::Printf(TEXT("%s|%s|%d"), *Name, *Race, bFemale ? 1 : 0).ToLower());  // not class or sign: an autosave can come before they are chosen
 		if (Version >= 30) A << Face << Hair << OwnClass << StartSpells;
 		if (Version >= 31) A << Passing;
+		if (Version >= 32) A << Air;
 	}
 };
 
@@ -378,7 +380,9 @@ FString UAshSaveSubsystem::SaveDir()
 
 FString UAshSaveSubsystem::Path(const FString& Name)
 {
-	return SaveDir() / (FPaths::MakeValidFileName(Name) + TEXT(".ashsave"));
+	FString In, File;
+	if (!Name.Split(TEXT("/"), &In, &File)) return SaveDir() / (FPaths::MakeValidFileName(Name) + TEXT(".ashsave"));
+	return SaveDir() / FPaths::MakeValidFileName(In) / (FPaths::MakeValidFileName(File) + TEXT(".ashsave"));
 }
 
 void UAshSaveSubsystem::Say(const FString& Text) const
@@ -591,6 +595,7 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 	const ash::combat::Stats& Stats = Co.PlayerStats();
 	D.PlayerHealth = Stats.health; D.PlayerMagicka = Stats.magicka; D.PlayerFatigue = Stats.fatigue;
 	D.bWeaponReady = Co.bWeaponReady;
+	D.Air = Co.Air;
 	D.Bounty = Co.Bounty;
 	D.Deaths = Co.Deaths;
 }
@@ -908,6 +913,7 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	ash::combat::Stats& Stats = Co.PlayerStats();  // taken after: rebuilding replaces them
 	Stats.health = D.PlayerHealth; Stats.magicka = D.PlayerMagicka; Stats.fatigue = D.PlayerFatigue;
 	Co.bWeaponReady = D.bWeaponReady;
+	Co.Air = D.Air;
 	if (D.bFresh) Co.RestorePlayer();
 	S.StartStartScripts();
 	if (const auto Opening = S.Globals.find("chargenstate"); Opening != S.Globals.end() && Opening->second < 0.0)
@@ -1018,9 +1024,22 @@ FString SaveWhen(const FAshSaveInfo& I)
 }
 
 // "autosave2" says nothing to a player.
+// The file's own name, without the character's folder.
+FString SaveFile(const FString& Slot) { return FPaths::GetCleanFilename(Slot); }
+
+// Every character has a folder of their own and counts their own saves from 1 in it (the owner, 30 December): "Ann/save 3 - Balmora".
+void SaveNumbers(TArray<FAshSaveInfo>& All)
+{
+	for (FAshSaveInfo& I : All)
+	{
+		const FString File = SaveFile(I.Slot);
+		I.Number = File.StartsWith(TEXT("save ")) && File.Split(TEXT(" - "), nullptr, &I.Place) ? FCString::Atoi(*File.RightChop(5)) : 0;
+	}
+}
+
 FString SaveLabel(const FAshSaveInfo& I)
 {
-	return FString::Printf(TEXT("%s  -  %s"), I.bAuto ? TEXT("Autosave") : I.bQuick ? TEXT("Quick save") : *I.Slot, *SaveWhen(I));
+	return FString::Printf(TEXT("%s  -  %s"), I.bAuto ? TEXT("Autosave") : I.bQuick ? TEXT("Quick save") : I.Number > 0 ? *FString::Printf(TEXT("Save %d - %s"), I.Number, *I.Place) : *SaveFile(I.Slot), *SaveWhen(I));
 }
 
 FString SaveWords(const FString& S)
@@ -1033,15 +1052,29 @@ FString SaveWords(const FString& S)
 
 TArray<FAshSaveInfo> UAshSaveSubsystem::Saves() const
 {
+	if (!bTidied)
+	{
+		bTidied = true;
+		const_cast<UAshSaveSubsystem*>(this)->Tidy();
+	}
 	const FString Dir = SaveDir();
 	TArray<FString> Files;
 	IFileManager::Get().FindFiles(Files, *(Dir / TEXT("*.ashsave")), true, false);
+	TArray<FString> Folders;
+	IFileManager::Get().FindFiles(Folders, *(Dir / TEXT("*")), false, true);
+	for (const FString& In : Folders)
+	{
+		if (In == TEXT("Deleted") || IsTests(In)) continue;
+		TArray<FString> Inside;
+		IFileManager::Get().FindFiles(Inside, *(Dir / In / TEXT("*.ashsave")), true, false);
+		for (const FString& F : Inside) Files.Add(In + TEXT("/") + F);
+	}
 	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	const ash::esm::WorldDatabase* Db = Sc ? Sc->World() : nullptr;
 	TArray<FAshSaveInfo> Out;
 	for (const FString& F : Files)
 	{
-		const FString Slot = FPaths::GetBaseFilename(F);
+		const FString Slot = F.LeftChop(8);  // ".ashsave"
 		const FDateTime When = IFileManager::Get().GetTimeStamp(*(Dir / F));
 		FAshSaveInfo& Known = Read.FindOrAdd(Slot);
 		if (Known.Slot.IsEmpty() || Known.Stamp != When)
@@ -1049,8 +1082,8 @@ TArray<FAshSaveInfo> UAshSaveSubsystem::Saves() const
 			Known = FAshSaveInfo();
 			Known.Slot = Slot;
 			Known.When = Known.Stamp = When;
-			Known.bAuto = Slot.StartsWith(TEXT("autosave"));
-			Known.bQuick = Slot.StartsWith(TEXT("quicksave"));
+			Known.bAuto = SaveFile(Slot).StartsWith(TEXT("autosave"));
+			Known.bQuick = SaveFile(Slot).StartsWith(TEXT("quicksave"));
 			Known.Name = TEXT("Unknown");
 			TArray<uint8> Bytes;
 			FFileHelper::LoadFileToArray(Bytes, *(Dir / F), FILEREAD_Silent);
@@ -1074,6 +1107,7 @@ TArray<FAshSaveInfo> UAshSaveSubsystem::Saves() const
 		Out.Add(Known);
 	}
 	Out.Sort([](const FAshSaveInfo& A, const FAshSaveInfo& B) { return A.When > B.When; });
+	SaveNumbers(Out);
 	return Out;
 }
 
@@ -1125,9 +1159,61 @@ FString UAshSaveSubsystem::NextSlot() const
 {
 	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	int32 Highest = 0;
+	for (const FAshSaveInfo& I : MySaves()) Highest = FMath::Max(Highest, I.Number);
+	const FString Where = FPaths::MakeValidFileName(Sc ? Sc->PlayerCellName() : FString(), TEXT('_'));
+	return FString::Printf(TEXT("%s/save %d - %s"), *Folder(), Highest + 1, *Where);
+}
+
+// Where this character's saves are: the folder they have, else one by their name that nobody else has.
+FString UAshSaveSubsystem::FolderOf(const FString& Whose, const FString& Named) const
+{
+	TSet<FString> Taken;
 	for (const FAshSaveInfo& I : Saves())
-		if (I.Slot.StartsWith(TEXT("save "))) Highest = FMath::Max(Highest, FCString::Atoi(*I.Slot.RightChop(5)));
-	return FString::Printf(TEXT("save %d - %s"), Highest + 1, *FPaths::MakeValidFileName(Sc ? Sc->PlayerCellName() : FString(), TEXT('_')));
+	{
+		FString In;
+		if (!I.Slot.Split(TEXT("/"), &In, nullptr)) continue;
+		if (I.Who == Whose) return In;
+		Taken.Add(In.ToLower());
+	}
+	FString Base = FPaths::MakeValidFileName(Named, TEXT('_')).TrimStartAndEnd();
+	if (Base.IsEmpty() || Base == TEXT("Deleted") || IsTests(Base)) Base = TEXT("Nobody");
+	FString Out = Base;
+	for (int32 N = 2; Taken.Contains(Out.ToLower()); ++N) Out = FString::Printf(TEXT("%s %d"), *Base, N);
+	return Out;
+}
+
+FString UAshSaveSubsystem::Folder() const
+{
+	const UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
+	return FolderOf(Who, Ch ? Ch->Name : FString());
+}
+
+// Folders beside the player's that are not a character's: those of test runs.
+bool UAshSaveSubsystem::IsTests(const FString& Named)
+{
+	return Named.StartsWith(TEXT("Regress")) || Named == TEXT("Test") || Named == TEXT("OwnerCopy");
+}
+
+// Saves from before the folders go into them, once: numbered from the character's first, the quick save and autosaves under their old names. Nothing is
+// written over and nothing is rewritten; what has another name, or cannot be read, stays where it is.
+void UAshSaveSubsystem::Tidy()
+{
+	TArray<FAshSaveInfo> All = Saves();
+	TMap<FString, int32> First;
+	for (const FAshSaveInfo& I : All)
+		if (!I.Slot.Contains(TEXT("/")) && I.Number > 0) { int32& N = First.FindOrAdd(I.Who, MAX_int32); N = FMath::Min(N, I.Number); }
+	All.Sort([](const FAshSaveInfo& A, const FAshSaveInfo& B) { return A.When < B.When; });
+	int32 Moved = 0;
+	for (const FAshSaveInfo& I : All)
+	{
+		if (I.Slot.Contains(TEXT("/")) || I.Who.IsEmpty() || !(I.bAuto || I.bQuick || I.Number > 0)) continue;
+		const FString In = FolderOf(I.Who, I.Name);
+		const FString To = In + TEXT("/") + (I.Number > 0 ? FString::Printf(TEXT("save %d - %s"), I.Number - First[I.Who] + 1, *I.Place) : I.Slot);
+		if (IFileManager::Get().FileExists(*Path(To))) continue;
+		IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path(To)), true);
+		if (IFileManager::Get().Move(*Path(To), *Path(I.Slot), false)) { ++Moved; UE_LOG(LogAshSave, Display, TEXT("Save '%s' is now '%s'"), *I.Slot, *To); }
+	}
+	if (Moved) UE_LOG(LogAshSave, Display, TEXT("%d saves put into their characters' folders"), Moved);
 }
 
 void UAshSaveSubsystem::AskBeforeLeaving(const FString& Heading, const FString& SaveFirst, const FString& Without, TFunction<void(UAshSaveSubsystem&)> Go)
@@ -1175,6 +1261,7 @@ bool UAshSaveSubsystem::Discard(const FString& Slot)
 	const FString To = Bin / FString::Printf(TEXT("%s (%s).ashsave"), *FPaths::MakeValidFileName(Slot), *FDateTime::Now().ToString(TEXT("%Y-%m-%d %H.%M.%S")));
 	if (!Files.Move(*To, *Path(Slot))) return false;
 	Files.SetTimeStamp(*To, FDateTime::UtcNow());
+	if (Slot.Contains(TEXT("/"))) Files.DeleteDirectory(*FPaths::GetPath(Path(Slot)), false, false);  // only an empty one goes
 	Read.Remove(Slot);
 	UE_LOG(LogAshSave, Display, TEXT("Threw away %s"), *Slot);
 	TArray<FString> Old;
@@ -1275,7 +1362,7 @@ void UAshSaveSubsystem::OpenSaveMenu()
 	TArray<FString> Buttons = {TEXT("New save")}, Slots = {FString()};
 	for (const FAshSaveInfo& I : Saves())
 	{
-		if (!I.Slot.StartsWith(TEXT("save "))) continue;
+		if (I.Number <= 0) continue;
 		if (I.Who != Who || Slots.Num() > kSaveRows) continue;
 		Buttons.Add(TEXT("Replace ") + SaveLabel(I));
 		Slots.Add(I.Slot);
@@ -1314,7 +1401,7 @@ void UAshSaveSubsystem::QuickSave()
 	const TArray<FAshSaveInfo> Mine = MySaves();
 	for (const FAshSaveInfo& I : Mine) if (I.bQuick && !Had) Had = &I;
 	FString Why;
-	Say(Save(Had ? Had->Slot : FreeName(TEXT("quicksave"), false), &Why) ? FString(TEXT("Game saved.")) : FString::Printf(TEXT("Cannot save: %s."), *Why));
+	Say(Save(Had ? Had->Slot : FreeName(Folder() + TEXT("/quicksave"), false), &Why) ? FString(TEXT("Game saved.")) : FString::Printf(TEXT("Cannot save: %s."), *Why));
 }
 
 void UAshSaveSubsystem::QuickLoad()
@@ -1336,7 +1423,7 @@ void UAshSaveSubsystem::Autosave(const TCHAR* Reason)
 	int32 Have = 0;
 	for (const FAshSaveInfo& I : MySaves())
 		if (I.bAuto) { ++Have; Slot = I.Slot; }  // newest first: the last is the oldest
-	if (Have < kSaveAutosaveSlots) Slot = FreeName(TEXT("autosave"), true);
+	if (Have < kSaveAutosaveSlots) Slot = FreeName(Folder() + TEXT("/autosave"), true);
 	FString Why;
 	if (Save(Slot, &Why))
 	{
@@ -1631,7 +1718,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAshNameCmd(TEXT("Ash.Name"), TEXT("A
 	}));
 static FAutoConsoleCommandWithWorldAndArgs GAshLoadCmd(TEXT("Ash.Load"), TEXT("Ash.Load [name]: load a saved game (default: the newest)"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) {
-		if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(W)) S->Load(A.Num() ? A[0] : S->Latest());
+		if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(W)) S->Load(A.Num() ? FString::Join(A, TEXT(" ")) : S->Latest());
 	}));
 static FAutoConsoleCommandWithWorldAndArgs GAshSpoilCmd(TEXT("Ash.SpoilSave"), TEXT("Ash.SpoilSave <name>: cut a save of a test run short, so that it cannot be read"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld*) {

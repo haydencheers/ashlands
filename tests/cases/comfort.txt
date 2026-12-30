@@ -123,14 +123,14 @@ expect item adusamsi's_ring == 1
 expect item daedric dai-katana == 1
 expect gold > 0
 
-# D43: dropping asks, in the inventory, by the controller's Y.
+# D43: dropping asks, in the inventory, by the controller's X (Y makes a favourite there).
 case: drop-part-of-a-stack
 cell: Vivec, Arena Pit
 run Player->AddItem "iron dagger" 5
 do Ash.Inventory
 expect inventory-open == 1
 pause 0.3
-do Ash.Pad Gamepad_FaceButton_Top
+do Ash.Pad Gamepad_FaceButton_Left
 expect count == 1
 expect count-max == 5
 do Ash.Count 2

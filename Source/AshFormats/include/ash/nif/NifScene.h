@@ -82,6 +82,14 @@ struct MeshPart {
         std::vector<Vec3> moves, normals;
     };
     Shape talk, blink;
+    // What a creature's own movements do to its shape: a robe that blows and falls, jaws, tentacles. Each with its keys on the time line of the
+    // creature's movements (.kf).
+    struct Bend : Shape {
+        KeyGroup<float> keys;
+        bool cycles = false;
+        float start = 0, stop = 0;
+    };
+    std::vector<Bend> bends;
     // An art pack's mesh in the place of the original's: its surface's name, and tangents (w: handedness).
     std::string packMaterial;
     std::vector<Vec4> tangents;

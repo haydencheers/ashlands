@@ -138,3 +138,10 @@ cell: Arkngthand, Weepingbell Hall
 wait creaks >= 1 within 30
 wait creaks >= 2 within 60
 expect creaks == 2
+
+# Ancestral tombs whisper the same way: nine loops of under seven seconds in this one, all at once and for ever, in the original.
+case: tombs-whisper-now-and-then
+cell: Gimothran Ancestral Tomb
+wait creaks >= 1 within 40
+wait creaks >= 2 within 60
+expect creaks == 2

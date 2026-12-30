@@ -14,9 +14,12 @@ let life = max-health
 do Ash.Skill 5 6
 expect skill long blade == 46
 expect can-level == 0
+expect level-shown == 0
 do Ash.Skill 5 1
 expect skill long blade == 47
 expect can-level == 1
+pause 0.3
+expect level-shown == 1
 expect level == 1
 run PlaceAtPC active_de_bedroll 1 100 0
 wait here active_de_bedroll == 1 within 3

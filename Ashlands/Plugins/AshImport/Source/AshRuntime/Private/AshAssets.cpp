@@ -363,6 +363,24 @@ UMaterialInterface* UAshAssetSubsystem::Material(const ash::nif::MeshMaterial& M
 // ---------------------------------------------------------------------------------------------
 // Static meshes (the importer's ImportStaticMesh / BuildStaticMesh, built in memory)
 
+// The glow close about a kwama egg, face for face: from a few steps off it hides the pattern of the egg, which then came and went with the distance.
+// The owner does without it (31 December). It is the one such skin on the things and places of the data.
+static bool AssetsIsSkin(const ash::nif::MeshPart& Skin, const std::vector<ash::nif::MeshPart>& Parts)
+{
+	if (!Skin.material.hasAlphaProperty || Skin.collision || Skin.triangles.size() < 20 || ((Skin.material.alphaFlags >> 5) & 15) != 0) return false;  // one that adds light
+	const auto Box = [](const ash::nif::MeshPart& P)
+	{
+		FBox3f B(ForceInit);
+		for (const ash::nif::Vec3& V : P.positions) B += FVector3f(V[0], V[1], V[2]);
+		return B;
+	};
+	const FBox3f Own = Box(Skin);
+	for (const ash::nif::MeshPart& P : Parts)
+		if (&P != &Skin && !P.hidden && !P.collision && !P.material.hasAlphaProperty && P.triangles.size() == Skin.triangles.size())
+			if (const FBox3f Body = Box(P); Own.Min.Equals(Body.Min, 1.5f) && Own.Max.Equals(Body.Max, 1.5f)) return true;
+	return false;
+}
+
 const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPath, bool bAttached)
 {
 	const FString Key = AssetsFromUtf8(ash::vfs::FileSystem::normalize("meshes/" + ModelPath));
@@ -396,6 +414,7 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 		// Skinned shapes belong to actors (move step 5). Hidden shapes are skipped except collision, which is nearly
 		// always flagged hidden (docs/importer.md "Meshes and collision").
 		if (P.skinned || (P.hidden && !P.collision) || P.triangles.empty()) continue;
+		if (AssetsIsSkin(P, Parts)) continue;
 		(P.collision ? Collision : P.editorMarker ? EditorOnly : Visual).push_back(&P);
 	}
 	if (Visual.empty() && !EditorOnly.empty())
@@ -417,6 +436,13 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 	// the other of the kind, a box, is an invisible wall.
 	const bool bMarker = Out.bEditorOnly && Key.EndsWith(TEXT("/editormarker.nif"));
 	Out.bNoCollision = bMarker || !Out.bEditorOnly && (bScum || Hint.noCollision || (Hint.hasCollisionRoot && Collision.empty()));
+	// The rocks of the land have a crate of ten triangles for walking on, and one sank into them to the thighs (the owner, 31 December): what is seen of a
+	// rock is what one stands on.
+	if (Key.Contains(TEXT("/terrain_rock")))
+	{
+		const auto Many = [](const std::vector<const ash::nif::MeshPart*>& Of) { size_t N = 0; for (const ash::nif::MeshPart* P : Of) N += P->triangles.size(); return N; };
+		if (!Collision.empty() && !Visual.empty() && Many(Collision) * 2 < Many(Visual)) Collision.clear();
+	}
 	if (HasPacks())
 	{
 		const ash::pack::Pack* From = nullptr;
@@ -555,6 +581,31 @@ const FAshMovingModel* UAshAssetSubsystem::Moving(const std::string& ModelPath)
 	Out->Moves = MoveTemp(Moves);
 	MovingModels.Add(CacheKey, Out);
 	return Out.Get();
+}
+
+const FAshMovingModel* UAshAssetSubsystem::HeldBow(const std::string& ModelPath)
+{
+	const FString Key = AssetsFromUtf8(ash::vfs::FileSystem::normalize("meshes/" + ModelPath));
+	const bool bPacked = bPacksOn && HasPacks();
+	const FString CacheKey = Key + (bPacked ? TEXT("|pack") : TEXT(""));
+	if (const TSharedPtr<FAshMovingModel>* Found = HeldBows.Find(CacheKey)) return Found->Get();
+	HeldBows.Add(CacheKey);
+	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
+	const ash::pack::Pack* From = nullptr;
+	if (!Data || !Data->IsOwned() || !MovingMaster(false, 0) || (bPacked && Packs->mesh(AssetsUtf8(Key), From))) return nullptr;
+	std::vector<uint8_t> Bytes;
+	std::string Err;
+	ash::nif::NifFile Nif;
+	ash::nif::NifError NifErr;
+	if (!Data->Files().read(AssetsUtf8(Key), Bytes, Err) || !Nif.parse(Bytes.data(), Bytes.size(), NifErr)) return nullptr;
+	ash::nif::ExtractOptions Extract;
+	Extract.ignoreRootNodeTransform = false;  // as everything in a hand
+	const std::vector<ash::nif::MeshPart> Parts = ash::nif::extractMeshes(Nif, Extract);
+	ash::nif::Bending Bends = ash::nif::bendingParts(Nif, Parts, Extract, 30, 320, true);
+	if (!Bends.any()) return nullptr;
+	const TSharedPtr<FAshMovingModel> Made = BendingModel(ModelPath, Key, Parts, MoveTemp(Bends), bPacked);
+	HeldBows.Add(CacheKey, Made);
+	return Made.Get();
 }
 
 // A table of numbers for the graphics card: a row for each moment, a column for each point.

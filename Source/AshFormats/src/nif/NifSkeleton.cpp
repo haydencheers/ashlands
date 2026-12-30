@@ -63,6 +63,13 @@ void SkinnedModelBuilder::setSkeleton(const NifFile& nif, const std::string& sou
         }
         b.parent = parent;
         b.local = Transform::fromAV(*node, MatrixConvention::AsStored);
+        for (int32_t c = node->controller, guard = 0; c != kNullRef && guard < 16; ++guard) {
+            const auto* t = nif.get<NiTimeController>(c);
+            if (!t) break;
+            if (t->type == BlockType::NiVisController && (t->flags & 8))
+                if (const auto* d = nif.get<NiVisData>(static_cast<const NiSingleDataController*>(t)->data)) b.shown = d->keys;
+            c = t->next;
+        }
         const int self = int(bones_.size());
         bones_.push_back(b);
         for (int32_t c : node->children) walk(c, self);
@@ -248,6 +255,7 @@ SkinnedModel SkinnedModelBuilder::build(std::vector<std::string>* warnings) cons
         out.weights.resize(nv);
         if (p.part.skinned && !p.part.skin.hung) {
             out.mesh.talk = out.mesh.blink = {};  // no file has a face on a skin
+            for (MeshPart::Bend& f : out.mesh.bends) f.moves.resize(nv);
             std::vector<Transform> skinToRoot(p.skinBones.size());
             for (size_t s = 0; s < p.skinBones.size(); ++s)
                 if (s < p.part.skin.loose.size() && p.part.skin.loose[s]) skinToRoot[s] = frame[i];
@@ -270,6 +278,15 @@ SkinnedModel SkinnedModelBuilder::build(std::vector<std::string>* warnings) cons
                     }
                     out.weights[v].push_back({uint16_t(p.skinBones[s]), w});
                     total += w;
+                }
+                for (size_t b = 0; b < out.mesh.bends.size(); ++b) {  // a jaw on a skin goes with the bones of its vertex
+                    Vec3 sum{};
+                    for (auto [s, w] : p.part.skin.vertexWeights[v]) {
+                        if (s >= p.skinBones.size() || p.skinBones[s] < 0 || w <= 0 || total <= 0) continue;
+                        const Vec3 q = skinToRoot[s].applyRotation(p.part.bends[b].moves[v]);
+                        for (int k = 0; k < 3; ++k) sum[k] += w / total * skinToRoot[s].scale * q[k];
+                    }
+                    out.mesh.bends[b].moves[v] = sum;
                 }
                 if (total <= 0) {  // unweighted vertex: keep it rigid on the skin's frame
                     const int root = 0;
@@ -325,6 +342,14 @@ SkinnedModel SkinnedModelBuilder::build(std::vector<std::string>* warnings) cons
                 for (Vec3& d : f->moves) turn(d, p.attachLocal.scale * at.scale);
                 for (Vec3& d : f->normals) turn(d, 1.0f);
             }
+            for (MeshPart::Bend& f : out.mesh.bends)
+                for (Vec3& d : f.moves) {
+                    Vec3 q = p.attachLocal.applyRotation(d);
+                    if (p.mirrorX) q = mirror(q);
+                    q = at.applyRotation(q);
+                    const float grow = p.attachLocal.scale * at.scale;
+                    d = {q[0] * grow, q[1] * grow, q[2] * grow};
+                }
             // A mirror reverses handedness: swap two indices to keep front faces counter-clockwise.
             if (p.mirrorX)
                 for (auto& t : out.mesh.triangles) std::swap(t[1], t[2]);

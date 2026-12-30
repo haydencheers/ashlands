@@ -305,6 +305,7 @@ void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 		.ContainerNote(Note)
 		.OnDrop(SAshBagWindow::FOnDrop::CreateLambda([this](const FString& Id, bool bAll) { if (bAll) DropFromPlayer(Id, true); else AskDrop(Id); }))
 		.OnBind(SAshBagWindow::FOnBind::CreateLambda([this](int32 Number, const FString& Id) { AshQuickKeys::Bind(GetGameInstance(), Number, Id); }))
+		.OnFavourite(SAshBagWindow::FOnRow::CreateLambda([this](const FString& Id) { AshQuickKeys::Toggle(GetGameInstance(), Id); Refresh(); }))
 		.OnTake(SAshBagWindow::FOnRow::CreateLambda([this](const FString& Id) { AskMove(true, Id); }))
 		.OnGive(SAshBagWindow::FOnRow::CreateLambda([this](const FString& Id) { if (OpenHolder.IsValid()) AskMove(false, Id); else { UseItem(Id); Refresh(); } }))
 		.OnTakeAll(FSimpleDelegate::CreateUObject(this, &UAshInventorySubsystem::TakeAll))
@@ -320,7 +321,7 @@ void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 	if (HasLid(R)) AshTone::Play(GetGameInstance(), TEXT("chest open"));
 	GEngine->GameViewport->AddViewportWidgetContent(W, 72);
 	AshPad::Menu(W, 72, R ? TEXT("A: move    X: take all    Y: drop    RT: compare    LB / RB: kind    Left stick click: pictures    Right stick click: sort    Hold LT: quick wheel    B: close")
-		: TEXT("A: use or wear    X: drop    RT: compare    LB / RB: kind    Left stick click: pictures    Right stick: turn, click to sort    Hold LT: quick wheel    B: close"));
+		: TEXT("A: use or wear    X: drop    Y: favourite    RT: compare    LB / RB: kind    Left stick click: pictures    Right stick: turn, click to sort    Hold LT: quick wheel    B: close"));
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
 	{
 		PC->SetShowMouseCursor(true);

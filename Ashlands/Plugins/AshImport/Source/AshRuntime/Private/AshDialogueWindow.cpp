@@ -1,5 +1,6 @@
 #include "AshDialogueWindow.h"
 #include "AshGamepad.h"
+#include "AshOptions.h"
 
 #include "Framework/Text/SlateHyperlinkRun.h"
 #include "Styling/CoreStyle.h"
@@ -264,6 +265,7 @@ void SAshDialogueWindow::SetGoodbyeOnly(bool bOnly)
 void SAshDialogueWindow::SetServices(const TArray<FString>& Services)
 {
 	ServiceBox->ClearChildren();
+	bBarters = Services.Contains(TEXT("Barter"));
 	for (const FString& Name : Services)
 		ServiceBox->AddSlot().AutoHeight().Padding(0, 1)
 		[
@@ -271,8 +273,22 @@ void SAshDialogueWindow::SetServices(const TArray<FString>& Services)
 			.HAlign(HAlign_Center)
 			.ButtonColorAndOpacity(ButtonColour)
 			.OnClicked_Lambda([this, Name]() { OnService.ExecuteIfBound(Name); return FReply::Handled(); })
-			[DlgLabel(Name, DlgHeading, 14)]
+			[
+				SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 14)).ColorAndOpacity(DlgHeading)
+				.Text_Lambda([Name]() { return FText::FromString(Name != TEXT("Barter") ? Name : Name + TEXT("  (") + (AshPad::Active() ? AshPad::Button(TEXT("X")) : AshOptions::WindowKeyName(EKeys::E)) + TEXT(")")); })
+			]
 		];
+}
+
+FReply SAshDialogueWindow::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key)
+{
+	// Not by the key still held from the greeting.
+	if (Key.GetKey() == EKeys::E && bBarters)
+	{
+		if (!Key.IsRepeat()) OnService.ExecuteIfBound(TEXT("Barter"));
+		return FReply::Handled();
+	}
+	return SCompoundWidget::OnKeyDown(Geometry, Key);
 }
 
 // Ash.DialogueWindowTest: opens the window with made-up lines (layout check).

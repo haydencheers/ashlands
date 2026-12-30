@@ -20,6 +20,7 @@ struct SkelBone {
     Transform local;       // as stored in the skeleton file (an animated pose, not a bind pose)
     Transform refPose;     // root space, the model's reference pose (see SkinnedModelBuilder)
     bool fromSkin = false; // refPose set from a skin's bind data
+    std::vector<NiVisData::VisKey> shown;  // whether it and all under it are to be seen, on the time line of the movements; empty: always
 };
 
 using VertexWeights = std::vector<std::pair<uint16_t, float>>;  // (bone index, weight), weights sum to 1

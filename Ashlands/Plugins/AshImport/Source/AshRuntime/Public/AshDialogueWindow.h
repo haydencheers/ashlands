@@ -27,6 +27,9 @@ public:
 
 	void Construct(const FArguments& InArgs);
 	virtual void Tick(const FGeometry& Geometry, const double Now, const float Delta) override;
+	virtual FReply OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key) override;  // X on the controller, E on the keyboard: straight to barter
+	virtual bool SupportsKeyboardFocus() const override { return true; }
+	bool bBarters = false;
 
 	struct FLink { int32 Begin = 0, End = 0; FString Topic; };  // character offsets into Text
 	// A line of the conversation: a heading (the topic asked; empty for a greeting) and the text with its links.

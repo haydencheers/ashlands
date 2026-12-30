@@ -398,7 +398,7 @@ TArray<UAshServicesSubsystem::FLot> UAshServicesSubsystem::Saleable(bool bQuestT
 	{
 		const ash::esm::BaseObject* Item = Sc->World()->findItem(S.id);
 		if (!Item || S.id == ash::items::kGoldId || !ash::social::dealsIn(B->actor->ai.services, *Item)) continue;
-		if (Inv->InUse(SvF(S.id)) || Theirs(S.state) || (Item->misc && (Item->misc->flags & ash::esm::kMiscKey))) continue;
+		if (Inv->InUse(SvF(S.id)) || AshQuickKeys::NumberOf(GetGameInstance(), SvF(S.id)) || Theirs(S.state) || (Item->misc && (Item->misc->flags & ash::esm::kMiscKey))) continue;
 		const int32 Each = SellPrice(*Item, S.id, S.state.soul);
 		if (Each < 1) continue;
 		if (QuestIds && QuestIds->count(S.id))
@@ -608,8 +608,9 @@ void UAshServicesSubsystem::ShowBarter()
 		if (!Item || S.id == ash::items::kGoldId || !ash::social::dealsIn(Services, *Item)) continue;
 		if (!Kept(Item)) continue;
 		// The one in use is kept back from sale, and says so.
-		const bool bUsed = Inv->InUse(SvF(S.id)), bTheirs = Theirs(S.state);
-		const int32 Most = bUsed ? FMath::Min(S.count, Inv->PlayerInventory().count(S.id) - 1) : S.count;
+		// A favourite is not for sale until it is none any more (the owner's wish).
+		const bool bUsed = Inv->InUse(SvF(S.id)), bTheirs = Theirs(S.state), bDear = AshQuickKeys::NumberOf(GetGameInstance(), SvF(S.id)) > 0;
+		const int32 Most = bDear ? 0 : bUsed ? FMath::Min(S.count, Inv->PlayerInventory().count(S.id) - 1) : S.count;
 		const int32 Each = SellPrice(*Item, S.id, S.state.soul);
 		Rows.Add({FString::Printf(TEXT("%s x%d  -  %d gold%s"), *ItemName(D, S.id), S.count, FMath::Min(Each, TheirGold), bTheirs ? TEXT("  (stolen from them)") : TEXT("")), 1,
 			Most > 0 && (bTogether ? !bTheirs : TheirGold > 0 || bTheirs),
@@ -628,6 +629,7 @@ void UAshServicesSubsystem::ShowBarter()
 			}});
 		Describe(Rows.Last(), SvF(S.id));
 		if (bUsed) { Rows.Last().Note = Inv->IsEquipped(SvF(S.id)) ? TEXT("equipped") : TEXT("lit"); Rows.Last().Tone = 0; }
+		if (bDear) { Rows.Last().Note = bUsed ? TEXT("equipped, favourite") : TEXT("favourite"); Rows.Last().Tone = 0; }
 		Offered(Rows.Last(), false, nullptr, S);
 	}
 	if (BarterKind != 0 && !Kinds[BarterKind].bHas) { BarterKind = 0; ShowBarter(); return; }  // the last of its kind has gone

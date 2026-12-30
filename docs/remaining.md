@@ -90,6 +90,8 @@ All but the wheel are still to begin. Each needs a page of design and the owner'
 | 43 | D102: the graphics card stops answering, about once in thirty starts | open; no cure proven |
 | 44 | Doubts from play that nobody has looked at since: see "Waits for the owner's eyes" | |
 
+| 55 | Pictures of things drawn from their own models, sharp at any size, for the inventory and the quick wheel (the original's are 32 x 32); the larger pictures of spells on the wheel; perhaps an open upscaler for those. The owner, 31 December: part of the graphics project, not now | M | set aside |
+
 ## 9. The release (3 January 2027)
 
 | No | What | Who |
@@ -97,7 +99,7 @@ All but the wheel are still to begin. Each needs a page of design and the owner'
 | 45 | Pictures for the README, if any | the owner decides |
 | 46 | An hour of play | the owner |
 | 47 | The last check of the public copy, by a Fable sub agent | when the owner says so |
-| 48 | Publishing | the owner |
+| 48 | Publishing | **done 31 December**, at the owner's word |
 | 49 | Building and playing on the Mac and on Ubuntu | after the push |
 | 50 | The game without the editor: a message for the first slow start, a Shipping build, trying everything in it | not part of the release |
 

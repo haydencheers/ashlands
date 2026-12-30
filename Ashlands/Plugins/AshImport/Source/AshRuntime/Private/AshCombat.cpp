@@ -82,6 +82,7 @@ public:
 	FString EnemyName;
 	float Flash = 0;
 	int32 Bounty = 0;
+	bool bLevel = false;         // a level is to be had for a night's sleep
 	FString Ready, Effects, Stealth;  // what is in hand, what magic is on one, whether one is seen
 	bool bCrosshair = true;      // not while a menu is open
 	FString Fps;                 // empty: not wanted
@@ -146,6 +147,11 @@ public:
 			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(FMargin(24.f, 0, 0, 24.f))
 			[
 				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
+				[
+					SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 13)).ColorAndOpacity(FLinearColor(1.f, 0.82f, 0.32f)).ShadowOffset(FVector2D(1, 1))
+					.Text(FText::FromString(TEXT("Level up: rest to gain it"))).Visibility_Lambda([this]() { return bLevel ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
 				[
 					SNew(SBox).Visibility_Lambda([this]() { return Breath >= 0 ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
@@ -683,6 +689,18 @@ FString UAshCombatSubsystem::PlayerAmmo(const ash::esm::BaseObject& Launcher) co
 	return Best;
 }
 
+FString UAshCombatSubsystem::ShotsLeft() const
+{
+	const ash::esm::BaseObject* Wp = EquippedWeapon();
+	UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	if (!Wp || !Inv || !ash::combat::isRanged(Wp)) return FString();
+	const bool bThrown = Wp->weapon->type == 11;
+	const FString What = bThrown ? Inv->EquippedWeapon() : PlayerAmmo(*Wp);
+	if (What.IsEmpty()) return Wp->weapon->type == 10 ? TEXT("No bolts") : TEXT("No arrows");
+	const int32 Many = Inv->PlayerInventory().count(TCHAR_TO_UTF8(*What.ToLower()));
+	return bThrown ? FString::Printf(TEXT("%d left"), Many) : FString::Printf(TEXT("%s  x%d"), *Inv->DisplayName(What), Many);
+}
+
 void UAshCombatSubsystem::Shoot(AActor* From, const FVector& At, const FVector& Direction, float Draw, const FString& Launcher, const FString& Ammo)
 {
 	UWorld* W = From ? From->GetWorld() : nullptr;
@@ -1005,6 +1023,8 @@ void UAshCombatSubsystem::UpdateViewWeapon(float DeltaTime)
 	FAshArmsState S;
 	S.bReady = bWeaponReady && !bPlayerDead && !bDown;
 	S.Weapon = EquippedWeapon();
+	if (S.Weapon && (S.Weapon->weapon->type == 9 || S.Weapon->weapon->type == 10))
+		if (const FString Next = PlayerAmmo(*S.Weapon); !Next.IsEmpty()) S.Ammo = FightDb(GetGameInstance())->findItem(TCHAR_TO_UTF8(*Next));
 	S.bBlocking = bBlocking;
 	S.WindUp = bWindingUp ? FMath::Clamp(WindUp / 0.6f, 0.f, 1.f) : -1.f;
 	S.Swing = SwingTime;
@@ -1381,6 +1401,8 @@ void UAshCombatSubsystem::ScanForArrest(float DeltaTime)
 
 // ---- Tick ---------------------------------------------------------------------------------------------------
 
+bool UAshCombatSubsystem::ShowsLevel() const { return Hud && Hud->bLevel; }
+
 void UAshCombatSubsystem::EnsureHud()
 {
 	UWorld* W = GetGameInstance()->GetWorld();
@@ -1482,6 +1504,7 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 		Hud->Fatigue = S.maxFatigue > 0.f ? FMath::Clamp(S.fatigue / S.maxFatigue, 0.f, 1.f) : 0.f;
 		Hud->Flash = HitFlash;
 		Hud->Bounty = Bounty;
+		if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) Hud->bLevel = Ch->CanLevelUp();
 		// Frames counted over half a second of the real clock.
 		const double Now = FPlatformTime::Seconds();
 		++FpsFrames;
@@ -1524,6 +1547,7 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 				const FString Id = Carried->EquippedWeapon();
 				const float C = AshWear::Condition(GetGameInstance(), Id);
 				Lines.Add(C < 1.f ? FString::Printf(TEXT("%s  %d%%"), *Carried->DisplayName(Id), FMath::RoundToInt(C * 100.f)) : Carried->DisplayName(Id));
+				if (const FString Left = ShotsLeft(); !Left.IsEmpty()) Lines.Add(Left);
 			}
 			if (Mg && Db && !Mg->GetSelected().IsEmpty())
 			{

@@ -22,6 +22,7 @@
 #include "ash/bsa/BsaArchive.h"
 #include "ash/esm/WorldDatabase.h"
 #include "ash/image/Image.h"
+#include "ash/nif/NifSkeleton.h"
 #include "ash/nif/NifFile.h"
 #include "ash/nif/NifAnimation.h"
 #include "ash/nif/NifScene.h"
@@ -543,6 +544,36 @@ int main(int argc, char** argv) {
                             a1.translation[1] - a0.translation[1], a1.translation[2] - a0.translation[2], t1 - t0);
             }
             std::printf("\n");
+        }
+        return 0;
+    }
+
+    if (cmd == "pose" && argc >= 6) {
+        // pose <bsa> <path.kf> <path.nif> <seconds>...: where each bone is at that time, and which way its z axis points, by the same steps as the game.
+        BsaArchive a;
+        if (!a.open(argv[2], err)) return 1;
+        using namespace ash::nif;
+        NifFile kf, nif;
+        NifError ne;
+        const BsaEntry* e = a.find(argv[3]);
+        if (!e || !a.read(*e, bytes, err) || !kf.parse(bytes.data(), bytes.size(), ne)) return 1;
+        e = a.find(argv[4]);
+        if (!e || !a.read(*e, bytes, err) || !nif.parse(bytes.data(), bytes.size(), ne)) return 1;
+        const Animation an = extractAnimation(kf);
+        SkinnedModelBuilder b;
+        b.setSkeleton(nif, argv[4]);
+        const SkinnedModel m = b.build();
+        for (int k = 5; k < argc; ++k) {
+            const float t = float(std::atof(argv[k]));
+            std::printf("--- %.2f s\n", t);
+            std::vector<Transform> at(m.bones.size());
+            for (size_t i = 0; i < m.bones.size(); ++i) {
+                const AnimTrack* tr = an.findTrack(m.bones[i].name);
+                const Transform l = tr ? sampleTrack(*tr, t, m.bones[i].local) : m.bones[i].local;
+                at[i] = m.bones[i].parent >= 0 ? at[size_t(m.bones[i].parent)] * l : l;
+                std::printf("%-22s %s parent %2d  at (%.0f %.0f %.0f)  z axis (%.1f %.1f %.1f)\n", m.bones[i].name.c_str(), tr ? "track" : "  -  ", m.bones[i].parent, at[i].translation[0], at[i].translation[1], at[i].translation[2],
+                            at[i].rotation[2], at[i].rotation[5], at[i].rotation[8]);
+            }
         }
         return 0;
     }

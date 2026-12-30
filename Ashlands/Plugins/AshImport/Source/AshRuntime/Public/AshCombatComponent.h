@@ -7,6 +7,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AshBow.h"
 #include "AshNav.h"
 #include "Components/ActorComponent.h"
 
@@ -197,6 +198,7 @@ private:
 	bool bShooting = false;
 	bool TryCast(float Distance);
 	void Retreat(float DeltaTime, const AActor* From);
+	bool Meets(const FVector& Dir, float Far, struct FHitResult& Hit) const;  // what the whole body would run into that way
 	FVector OffWalls(const FVector& Next, const FVector& Dir, float Ground) const;
 	// One step towards the target; false if held where it is.
 	bool Approach(const AActor* T, float DeltaTime, const FVector* Spot = nullptr);
@@ -241,6 +243,13 @@ private:
 	float CastIn = 1.f;     // s until another spell may be tried
 	float FledFor = 0.f;
 	FString Launcher, Missile;
+	FString InHand;     // what WeaponMesh is
+	FAshNocked Nocked;
+	void Nock();
+public:
+	const FAshNocked& GetArrow() const { return Nocked; }  // (tests)
+	const FString& GetInHand() const { return InHand; }
+private:
 	bool bLanded = false;
 	float FootOffset = 0.f;
 	bool bFootMeasured = false;

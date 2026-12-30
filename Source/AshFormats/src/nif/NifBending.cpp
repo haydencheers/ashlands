@@ -59,10 +59,10 @@ float Bending::furthest(float time) const {
     return row < reach.size() ? reach[row] : 0;
 }
 
-Bending bendingParts(const NifFile& nif, const std::vector<MeshPart>& parts, const ExtractOptions& opts, float framesPerSecond, int mostFrames) {
+Bending bendingParts(const NifFile& nif, const std::vector<MeshPart>& parts, const ExtractOptions& opts, float framesPerSecond, int mostFrames, bool held) {
     Bending out, none;
     namedClips(nif, out.clips, out.sounds);
-    const bool clips = !out.clips.empty();
+    const bool clips = held || !out.clips.empty();
 
     // Every node and shape with what moves it, parents first.
     std::vector<BendNode> nodes;
@@ -95,6 +95,7 @@ Bending bendingParts(const NifFile& nif, const std::vector<MeshPart>& parts, con
     const auto took = [&](bool cycles, float start, float stop, float frequency) {
         if (cycles && frequency > 0) longest = std::max(longest, (stop - start) / frequency);
         else playsClips = true;
+        if (held) longest = std::max(longest, stop);
     };
     for (size_t p = 0; p < parts.size(); ++p) {
         const MeshPart& part = parts[p];
@@ -112,7 +113,9 @@ Bending bendingParts(const NifFile& nif, const std::vector<MeshPart>& parts, con
     if (!bends || !out.points) return none;
     for (const BendNode& n : nodes)
         if (!n.moves.track.empty()) took(n.moves.cycles, n.moves.track.startTime, n.moves.track.stopTime, n.moves.frequency);
-    if (playsClips && clips) {
+    if (held) {
+        out.length = longest;
+    } else if (playsClips && clips) {
         float from = 1e9f, to = -1e9f;
         for (const AnimClip& c : out.clips) { from = std::min(from, c.start); to = std::max(to, c.stop); }
         out.start = from;
@@ -185,6 +188,9 @@ Bending bendingParts(const NifFile& nif, const std::vector<MeshPart>& parts, con
                 out.normals[row + v] = up;
             }
         }
+        if (held)
+            for (size_t i = 0; i < nodes.size(); ++i)
+                if (static_cast<const NiObjectNET*>(nif.block(nodes[i].block))->name == "ArrowBone") { out.perch.push_back(now[i]); break; }
         float most = 0;
         for (size_t p = 0; p < size_t(out.points); ++p) {
             const Vec3& m = out.moves[size_t(f) * size_t(out.points) + p];

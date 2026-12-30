@@ -49,6 +49,28 @@ void AshQuickKeys::Bind(UGameInstance* GI, int32 Number, const FString& What)
 	QuickSay(GI, FString::Printf(TEXT("%s is on key %d."), *QuickName(GI, What), Number));
 }
 
+int32 AshQuickKeys::NumberOf(const UGameInstance* GI, const FString& Id)
+{
+	if (const UAshReferenceState* State = GI ? GI->GetSubsystem<UAshReferenceState>() : nullptr)
+		for (const auto& [Number, What] : State->QuickKeys)
+			if (What.Equals(Id, ESearchCase::IgnoreCase) || What.Equals(TEXT("item:") + Id, ESearchCase::IgnoreCase)) return Number;
+	return 0;
+}
+
+void AshQuickKeys::Toggle(UGameInstance* GI, const FString& What)
+{
+	UAshReferenceState* State = GI ? GI->GetSubsystem<UAshReferenceState>() : nullptr;
+	if (!State) return;
+	if (const int32 Had = NumberOf(GI, What))
+	{
+		State->QuickKeys.Remove(Had);
+		QuickSay(GI, FString::Printf(TEXT("%s is no favourite any more."), *QuickName(GI, What)));
+		return;
+	}
+	for (int32 N = 1; N <= 9; ++N) if (!State->QuickKeys.Contains(N)) { Bind(GI, N, What); return; }
+	QuickSay(GI, TEXT("All nine places are taken. Hold LT over it to choose which it takes, or press a number."));
+}
+
 FString AshQuickKeys::NameOf(UGameInstance* GI, const FString& What) { return GI ? QuickName(GI, What) : What; }
 
 void AshQuickKeys::Use(UGameInstance* GI, int32 Number)

@@ -81,6 +81,7 @@ public:
 		SLATE_EVENT(FOnRow, OnTake)
 		SLATE_EVENT(FOnRow, OnGive)  // one of the player's: with a container put it in, alone use or wear it
 		SLATE_EVENT(FOnDrop, OnDrop)
+		SLATE_EVENT(FOnRow, OnFavourite)
 		SLATE_EVENT(FOnBind, OnBind)
 		SLATE_EVENT(FSimpleDelegate, OnTakeAll)
 		SLATE_EVENT(FSimpleDelegate, OnDispose)
@@ -91,6 +92,7 @@ public:
 	void SetRows(const TArray<FAshBagRow>& Container, const TArray<FAshBagRow>& Player, int32 Gold, float Weight, float Limit, int32 Armour);
 	virtual bool SupportsKeyboardFocus() const override { return true; }
 	virtual FReply OnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Key) override;
+	bool HasContainer() const { return bContainer; }
 	virtual FReply OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key) override;
 	virtual FReply OnMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& E) override;
 	virtual FReply OnMouseButtonUp(const FGeometry& Geometry, const FPointerEvent& E) override;
@@ -121,6 +123,7 @@ private:
 	FOnTurn OnTurn;
 	FOnRow OnTake, OnGive;
 	FOnDrop OnDrop;
+	FOnRow OnFavourite;
 	FOnBind OnBind;
 	FSimpleDelegate OnTakeAll, OnDispose, OnClose;
 	bool bContainer = false, bTurning = false;

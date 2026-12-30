@@ -1363,6 +1363,15 @@ void UAshMagicSubsystem::UpdateFoeSummons(float DeltaTime)
 
 // ---- Scripts ----
 
+namespace
+{
+struct FAshHealthBefore
+{
+	float Health = 0.f;
+	explicit FAshHealthBefore(const UGameInstance* GI) { if (UAshCombatSubsystem* Cb = GI ? GI->GetSubsystem<UAshCombatSubsystem>() : nullptr) Health = Cb->PlayerStats().health; }
+};
+}  // namespace
+
 void UAshMagicSubsystem::ScriptCast(AActor* Target, const FString& SpellId, AActor* By)
 {
 	const ash::esm::WorldDatabase* D = Db();
@@ -1372,6 +1381,16 @@ void UAshMagicSubsystem::ScriptCast(AActor* Target, const FString& SpellId, AAct
 	for (ash::esm::MagicEffect& E : Effects) E.range = ash::magic::kRangeSelf;  // it lands where the script says
 	if (!Target) AffectSelf(Effects, SpellId.ToLower());
 	else Affect(Target, Effects, ash::magic::kRangeSelf, SpellId.ToLower(), By);
+}
+
+void UAshMagicSubsystem::StrikeAtOnce(const FString& SpellId)
+{
+	const ash::esm::WorldDatabase* D = Db();
+	const ash::esm::SpellData* Sp = D ? D->findSpell(MgS(SpellId)) : nullptr;
+	const FAshHealthBefore Before(GetGameInstance());
+	ScriptCast(nullptr, SpellId);
+	if (FState* S = Sp ? States.Find(kPlayerKey) : nullptr) for (int32 I = 0; I < 10; ++I) if (FState* Now = States.Find(kPlayerKey)) Apply(kPlayerKey, *Now, 0.1f);
+	UE_LOG(LogAshMagic, Display, TEXT("%s strikes the player: health %.1f to %.1f"), *SpellId, Before.Health, FAshHealthBefore(GetGameInstance()).Health);
 }
 
 bool UAshMagicSubsystem::Affected(const UAshReferenceComponent* Ref, const FString& SpellId) const

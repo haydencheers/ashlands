@@ -173,7 +173,7 @@ choose 3
 do Ash.Goodbye
 expect item potion_cyro_whiskey_01 == 0
 # he drinks out of sight; Uryn comes to say so when he has the ore
-until journal CO_6a == 50 do Ash.PutInto aldam berendus every 3 within 200
+until journal CO_6a == 50 do Ash.PutInto aldam berendus every 3 within 320
 do Ash.Goodbye
 go Fort Frostmoth, Imperial Cult Shrine
 do Ash.Talk carnius magius

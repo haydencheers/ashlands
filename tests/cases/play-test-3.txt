@@ -125,6 +125,12 @@ expect hours < 1
 do Ash.Time 12
 do Ash.PadAxis Gamepad_RightX 1
 wait hour > 15 within 8
+do Ash.Time 14
+do Ash.Weather 0
+let changes = weather-changes
+do Ash.PadAxis Gamepad_RightX -1
+wait hour < 11 within 8
+expect weather-changes == $changes
 do Ash.Time 0.5
 do Ash.PadAxis Gamepad_RightX -1
 wait hour > 21 within 8
@@ -297,3 +303,233 @@ run @fargoth: SetFight 0
 do Ash.Hurt fargoth 1
 wait fleeing fargoth == 1 within 3
 hold wall-near fargoth > 20 for 5
+
+# A trap that goes off hurts, on a door and on a chest, once; and one is told what it was.
+case: a-trapped-door-hurts
+cell: Andavel Ancestral Tomb
+run Player->SetHealth 200
+place -3022 -3258 1536
+pause 1
+until distance #347606 < 180 do face #347606 then Ash.Move 1 0 0.3 every 0.3 within 20
+face #347606
+pause 0.3
+press E
+wait told It was trapped == 1 within 2
+wait health < 200 within 0.5
+pause 4
+let left = health
+press E
+hold health >= $left for 3
+
+case: a-trapped-chest-hurts
+cell: Shal
+run Player->SetHealth 200
+run @wizard_chest_01_evil: Unlock
+do Ash.Use wizard_chest_01_evil
+wait told It was trapped == 1 within 2
+wait health < 200 within 0.5
+
+# A creature's shape goes with its movements: the robe of a bonelord blows about as it walks, and is gone when it is dead.
+case: a-bonelord-bends-and-falls
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "bonelord" 1 500 0
+wait here bonelord == 1 within 5
+expect bent bonelord >= 0
+wait bent bonelord > 0.05 within 10
+run @bonelord: SetHealth 0
+wait dead bonelord == 1 within 3
+pause 4
+expect bone-size bonelord Rob < 0.01
+expect bone-size bonelord Skull > 0.5
+
+# Everybody counts their own saves from 1, in files that are nobody else's.
+case: saves-count-for-each-character
+cell: Balmora, Drarayne Thelas' House
+do Ash.Name Cora Counter
+do Ash.SaveMenu
+wait box == 1 within 3
+answer 0
+wait saves-mine == 1 within 5
+pause 1
+do Ash.SaveMenu
+wait box == 1 within 3
+expect box-button 1 ~ Replace Save 1 - Balmora, Drarayne Thelas' House
+answer 0
+wait saves-mine == 2 within 5
+pause 1
+do Ash.Anew Balmora, Drarayne Thelas' House
+travelled
+do Ash.Name Dora Counter
+do Ash.SaveMenu
+wait box == 1 within 3
+answer 0
+wait saves-mine == 1 within 5
+pause 1
+do Ash.SaveMenu
+wait box == 1 within 3
+expect box-button 1 ~ Replace Save 1 - Balmora
+answer 2
+
+# X on the controller goes from the greeting straight to barter; with somebody who sells nothing it does nothing.
+case: x-goes-to-barter
+cell: Seyda Neen, Arrille's Tradehouse
+do Ash.Talk arrille
+expect service == 0
+do Ash.Pad Gamepad_FaceButton_Left
+expect service == 1
+do Ash.Done
+do Ash.Goodbye
+do Ash.Talk elone
+wait speaker == elone within 5
+do Ash.Pad Gamepad_FaceButton_Left
+expect service == 0
+
+# Y makes a thing of the bag a favourite, and what is one is not for sale, by itself or with all the rest.
+case: a-favourite-is-not-for-sale
+cell: Seyda Neen, Arrille's Tradehouse
+run Player->AddItem "iron longsword" 1
+run Player->AddItem "iron dagger" 1
+do Ash.Inventory
+until bag marked == iron longsword do Ash.Pad Gamepad_DPad_Down every 0.1 within 3
+do Ash.Pad Gamepad_FaceButton_Top
+expect favourite iron longsword == 1
+expect item iron longsword == 1
+do Ash.Pad Gamepad_FaceButton_Right
+do Ash.Talk arrille
+do Ash.Service barter
+expect note right Iron Longsword == favourite
+expect can-pick right Iron Longsword == 0
+expect can-pick right Iron Dagger == 1
+do Ash.Pick Sell everything
+wait box == 1 within 3
+answer 0
+pause 0.5
+expect item iron longsword == 1
+expect item iron dagger == 0
+
+# A cliff racer's body stays where the cliff racer is, in whatever it does.
+case: a-cliff-racer-is-not-thrown-about
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "cliff racer" 1 900 0
+wait here cliff racer == 1 within 5
+hold strays cliff racer < 80 for 8
+
+# An arrow lies on the string from the quiver to the loosing, the bow bends with it, and the screen says how many are left.
+case: an-arrow-is-seen-on-the-bow
+cell: Seyda Neen, Fargoth's House
+run Player->AddItem "long bow" 1
+run Player->Equip "long bow"
+expect shots-left == No arrows
+run Player->AddItem "iron arrow" 12
+expect shots-left ~ x12
+do Ash.Ready
+pause 1.5
+expect arrow-shown == 0
+expect bow-bent < 10
+do Ash.PadHold Gamepad_RightTrigger 1
+wait arrow-shown == 1 within 2
+wait bow-bent > 40 within 2
+expect arrow-shown == 1
+do Ash.PadHold Gamepad_RightTrigger 0
+wait shots-left ~ x11 within 2
+expect arrow-shown == 0
+wait bow-bent < 10 within 2
+
+# A crossbow is loaded whenever it is in the hands.
+case: a-bolt-lies-on-the-crossbow
+cell: Seyda Neen, Fargoth's House
+run Player->AddItem "steel crossbow" 1
+run Player->AddItem "iron bolt" 5
+run Player->Equip "steel crossbow"
+do Ash.Ready
+wait arrow-shown == 1 within 3
+do Ash.PadHold Gamepad_RightTrigger 1
+pause 0.6
+do Ash.PadHold Gamepad_RightTrigger 0
+wait shots-left ~ x4 within 2
+wait arrow-shown == 1 within 3
+
+# Where sheets of lava meet, one burns: they each did, and killed twice as fast. Twenty a second, as its script says; the case's own character is a
+# Dunmer, whom fire hurts a quarter as much.
+case: two-sheets-of-lava-burn-once
+cell: Arkngthand, Heaven's Gallery
+run Player->SetHealth 5000
+place 4337 2406 11850
+pause 0.5
+let life = health
+pause 1
+expect health < $life - 4
+expect health > $life - 7
+
+# A lantern is held in the hand, with the weapon away, out, and while one parries.
+case: a-lantern-is-held-in-the-hand
+cell: Seyda Neen, Fargoth's House
+run Player->AddItem "light_com_lantern_01" 1
+run Player->AddItem "iron longsword" 1
+run Player->Equip "iron longsword"
+expect light-from-hand == -1
+do Ash.UseItem light_com_lantern_01
+wait light-from-hand >= 0 within 3
+expect light-from-hand < 20
+do Ash.Ready
+pause 1
+expect light-from-hand >= 0
+hold light-from-hand < 20 for 1
+
+# Other people who shoot take up the bow for it, with an arrow on it, and loose it when the string is let go.
+case: an-archer-holds-the-bow
+cell: outdoors
+wait box == 1 within 5
+answer 1
+do Ash.Goto -15080 88577 450
+pause 2
+run Player->SetHealth 9000
+run PlaceAtPC "hlaalu guard" 1 1400 0
+wait here hlaalu guard == 1 within 5
+run "hlaalu guard"->AddItem "long bow" 1
+run "hlaalu guard"->AddItem "iron arrow" 20
+run "hlaalu guard"->StartCombat Player
+wait in-hand hlaalu guard == long bow within 12
+wait arrow-shown hlaalu guard == 1 within 5
+wait bow-bent hlaalu guard > 30 within 5
+expect arrow-shown hlaalu guard == 1
+wait arrow-shown hlaalu guard == 0 within 3
+
+# Who gives ground feels with the whole body what is behind them: a pipe runs at the height of the head there (north 2505 to 2535).
+case: nobody-steps-back-through-a-pipe
+cell: Arkngthand, Cells of Hollow Hand
+run Player->SetHealth 9000
+place 3100 2790 14694
+run @boss crito: SetPos x 3100
+run @boss crito: SetPos y 2600
+run "boss crito"->StartCombat Player
+wait north boss crito < 2590 within 12
+hold north boss crito > 2545 for 20
+
+# One stands on what is seen of a rock, not in it: one stood 83 cm lower on this one (at 1852).
+case: one-stands-on-the-rock
+cell: outdoors
+wait box == 1 within 5
+answer 1
+place -25925 -41391 1480
+pause 3
+wait on-ground == 1 within 20
+expect z > 1920
+expect z < 1950
+
+# Through a door from water into water the breath goes with one: a new place is a new body, which had its lungs full.
+case: the-breath-goes-through-the-door
+cell: Lonely Shipwreck, Cabin
+run Player->SetHealth 9000
+place 4101 4214 -520
+pause 4
+expect breath < 18
+let left = breath
+go Deserted Shipwreck, Lower Level
+place 3890 4266 -820
+pause 1
+expect breath < $left
+go Seyda Neen, Fargoth's House
+wait breath == 20 within 4

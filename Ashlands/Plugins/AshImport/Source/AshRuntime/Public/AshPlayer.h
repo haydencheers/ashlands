@@ -74,7 +74,7 @@ public:
 	float Lying = 0.f;  // 0 on their feet, 1 on the ground
 	void UpdateBreath(float DeltaTime, bool bWaterBreath);
 	bool bOverburdened = false;
-	float BurdenTimer = 0.f, Breath = kBreathSeconds, DrownTimer = 0.f;
+	float BurdenTimer = 0.f, Breath = kBreathSeconds, DrownTimer = 0.f, Arriving = 1.5f;
 	float FallTop = 0.f, LastZ = 0.f;  // for fall damage
 	void ToggleInventory();
 	void JumpPressed();  // Space, unless the opening has not allowed jumping yet

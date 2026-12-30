@@ -279,7 +279,7 @@ void UAshCombatComponent::DrinkWhenHurt()
 void UAshCombatComponent::DropLostWeapon()
 {
 	UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(this);
-	if (!WeaponMesh || !Inv || !Ref || Inv->InventoryOf(Ref).count(TCHAR_TO_UTF8(*Weapon)) > 0) return;
+	if (!WeaponMesh || !Inv || !Ref || Inv->InventoryOf(Ref).count(TCHAR_TO_UTF8(*InHand)) > 0) return;
 	WeaponMesh->DestroyComponent();
 	WeaponMesh = nullptr;
 }
@@ -288,10 +288,11 @@ void UAshCombatComponent::ShowWeapon()
 {
 	if (WeaponMesh || !Mesh || !UsesWeapons()) return;
 	const ash::esm::WorldDatabase* D = CombatDb(this);
-	const FString& Id = WeaponId();
+	InHand = bShooting && !Launcher.IsEmpty() ? Launcher : WeaponId();
+	const FString& Id = InHand;
 	const ash::esm::BaseObject* W = D && !Id.IsEmpty() ? D->findItem(TCHAR_TO_UTF8(*Id)) : nullptr;
 	if (!W) return;
-	UStaticMesh* SM = UAshCombatSubsystem::ItemMesh(this, CombatUtf8(W->model));
+	UStaticMesh* SM = AshBow::Mesh(this, *W);
 	const FName Bone(TEXT("Weapon Bone"));
 	if (!SM || Mesh->GetBoneIndex(Bone) == INDEX_NONE) return;
 	WeaponMesh = NewObject<UStaticMeshComponent>(GetOwner(), TEXT("HeldWeapon"));
@@ -299,6 +300,13 @@ void UAshCombatComponent::ShowWeapon()
 	WeaponMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	WeaponMesh->SetupAttachment(Mesh, Bone);
 	WeaponMesh->RegisterComponent();
+}
+
+void UAshCombatComponent::Nock()
+{
+	const ash::esm::WorldDatabase* D = bShooting && !bDead && WeaponMesh && InHand == Launcher ? CombatDb(this) : nullptr;
+	const ash::esm::BaseObject* Bow = D ? D->findItem(TCHAR_TO_UTF8(*Launcher)) : nullptr;
+	Nocked.Update(Bow ? WeaponMesh.Get() : nullptr, Bow, Bow && !Missile.IsEmpty() ? D->findItem(TCHAR_TO_UTF8(*Missile)) : nullptr, Cast<UAshPoseComponent>(Mesh));
 }
 
 void UAshCombatComponent::SetWanderActive(bool bActive)
@@ -652,6 +660,9 @@ void UAshCombatComponent::BeginAttack()
 	Playing = nullptr;
 	if (A) Play(A, false);
 	State = EState::Windup;
+	// They shot with the sword still in the hand: the bow is taken up for it, and the sword again when it comes to blows.
+	if (WeaponMesh && !InHand.Equals(bShooting && !Launcher.IsEmpty() ? Launcher : WeaponId(), ESearchCase::IgnoreCase)) { WeaponMesh->DestroyComponent(); WeaponMesh = nullptr; }
+	ShowWeapon();
 	if (!bCreature && !bShooting)
 		if (UAshVoiceSubsystem* V = GetWorld()->GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>()) V->PlayVaried(Ref, TEXT("SwishM"), 0.6f);
 	// Swinging tires (spec/rules.md).
@@ -674,6 +685,22 @@ bool UAshCombatComponent::TryCast(float Distance)
 	if (CastClip) Play(CastClip, false);
 	State = EState::Windup;
 	return true;
+}
+
+// With the breadth and the height of a body, over steps. Only a line at the height of the thigh was looked along, and one stepped back through a pipe
+// that runs at the height of the head (the owner in Arkngthand, 31 December). Whoever is against a wall already feels with the thin line, or would never
+// get off it.
+bool UAshCombatComponent::Meets(const FVector& Dir, float Far, FHitResult& H) const
+{
+	const FVector Loc = GetOwner()->GetActorLocation();
+	const float Ground = float(Loc.Z) - FootOffset, Tall = bCreature ? 0.f : FMath::Clamp(float(GetOwner()->GetActorScale3D().Z), 0.8f, 1.1f);
+	const FCollisionQueryParams Q(SCENE_QUERY_STAT(AshBody), false, GetOwner());
+	// From 62 cm, for a creature to 118 and for a person to the crown.
+	const FVector Mid(Loc.X, Loc.Y, Ground + (bCreature ? 90.f : 62.f + (178.f * Tall - 62.f) * 0.5f));
+	const FCollisionShape Body = bCreature ? FCollisionShape::MakeSphere(28.f) : FCollisionShape::MakeCapsule(24.f, (178.f * Tall - 62.f) * 0.5f);
+	if (GetWorld()->SweepSingleByChannel(H, Mid, Mid + Dir * Far, FQuat::Identity, ECC_Visibility, Body, Q) && !H.bStartPenetrating) return H.ImpactNormal.Z < 0.7f;
+	const FVector Chest(Loc.X, Loc.Y, Ground + 60.f);
+	return GetWorld()->LineTraceSingleByChannel(H, Chest, Chest + Dir * Far, ECC_Visibility, Q);
 }
 
 // Whoever comes too near a wall with a shoulder is put a hand's breadth from it. The body itself meets nothing: only its middle was looked after,
@@ -721,16 +748,7 @@ void UAshCombatComponent::Retreat(float DeltaTime, const AActor* From)
 		Swim(Loc + Away * 500.f, FMath::Min(Speed * 0.55f, 260.f), DeltaTime);
 		return;
 	}
-	FCollisionQueryParams Q(SCENE_QUERY_STAT(AshCombatFlee), false, Owner);
 	const float Ground = float(Loc.Z) - FootOffset;
-	const FVector Chest(Loc.X, Loc.Y, Ground + 60.f);
-	// With the breadth of a body, over steps and under lintels. Whoever is against a wall already feels with the thin line, or would never get off it.
-	const auto Meets = [&](const FVector& Dir, float Far, FHitResult& H)
-	{
-		const FVector Mid(Loc.X, Loc.Y, Ground + 90.f);
-		if (GetWorld()->SweepSingleByChannel(H, Mid, Mid + Dir * Far, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(28.f), Q) && !H.bStartPenetrating) return H.ImpactNormal.Z < 0.7f;
-		return GetWorld()->LineTraceSingleByChannel(H, Chest, Chest + Dir * Far, ECC_Visibility, Q);
-	};
 	// How far it is open that way, up to four metres; 0: not one step.
 	auto Room = [&](const FVector& Dir)
 	{
@@ -836,6 +854,7 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	AActor* Owner = GetOwner();
 	if (!Owner || !Mesh) return;
 	if (Ref && Ref->IsDisabled()) return;
+	Nock();
 	UAshCombatSubsystem* CS = UAshCombatSubsystem::Get(this);
 	// Menus, conversations and message boxes stop the fight, as they stop time in the original.
 	if (const UAshScriptSubsystem* Sc = UAshScriptSubsystem::Get(this); Sc && Sc->IsMenuMode()) return;
@@ -1031,10 +1050,9 @@ bool UAshCombatComponent::Sidle(const FVector& Way, float DeltaTime)
 	const FVector Dir = (Mine.GetUnitAxis(EAxis::X) * Way.X + Mine.GetUnitAxis(EAxis::Y) * Way.Y).GetSafeNormal2D();
 	const float Ground = float(Loc.Z) - FootOffset;
 	FHitResult Wall;
-	const FVector Chest(Loc.X, Loc.Y, Ground + 60.f);
-	if (GetWorld()->LineTraceSingleByChannel(Wall, Chest, Chest + Dir * 80.f, ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(AshSidle), false, Owner))) return false;
+	if (Meets(Dir, 40.f, Wall)) return false;
 	const UAshWanderComponent* Wc = Owner->FindComponentByClass<UAshWanderComponent>();
-	const FVector Next = Loc + Dir * (Wc ? Wc->WalkSpeed : 150.f) * float(Owner->GetActorScale3D().Z) * DeltaTime;
+	const FVector Next = OffWalls(Loc + Dir * (Wc ? Wc->WalkSpeed : 150.f) * float(Owner->GetActorScale3D().Z) * DeltaTime, Dir, Ground);
 	const TOptional<float> G = GroundBelow(FVector(Next.X, Next.Y, Loc.Z));
 	if (!G || FMath::Abs(*G - Ground) > 40.f) return false;  // no step into the air
 	const int32 Clip = Grip() * 3 + (Way.X < 0.f ? 0 : Way.Y < 0.f ? 1 : 2);
@@ -1282,7 +1300,15 @@ bool UAshCombatComponent::ApproachNow(const AActor* T, float DeltaTime, const FV
 	// A shut door in the way is opened.
 	FHitResult Way;
 	const FVector Chest(Loc.X, Loc.Y, Ground + 60.f);
-	if (GetWorld()->LineTraceSingleByChannel(Way, Chest, Chest + Dir * 90.f, ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(AshChaseDoor), false, Owner)))
+	const FCollisionQueryParams NotMe(SCENE_QUERY_STAT(AshChaseDoor), false, Owner);
+	bool bMeets = GetWorld()->LineTraceSingleByChannel(Way, Chest, Chest + Dir * 90.f, ECC_Visibility, NotMe);
+	// What hangs at the height of a person's head: a pipe across the room.
+	if (FHitResult Over; !bMeets && !bCreature && GetWorld()->LineTraceSingleByChannel(Over, Chest + FVector(0, 0, 95.f), Chest + FVector(0, 0, 95.f) + Dir * 90.f, ECC_Visibility, NotMe))
+	{
+		bMeets = true;
+		Way = Over;
+	}
+	if (bMeets)
 	{
 		if (UAshDoorComponent::OpenForWalker(Way.GetActor(), Loc)) return false;
 		// Against a wall: slide along it, or stand if it is square on, rather than run into it.

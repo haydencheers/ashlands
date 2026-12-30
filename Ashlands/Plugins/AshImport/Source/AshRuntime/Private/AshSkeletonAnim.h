@@ -8,4 +8,5 @@ struct FSkeletonAnim
 {
 	ash::nif::Animation Anim;
 	ash::nif::SkinnedModel Rest;
+	std::vector<ash::nif::MeshPart::Bend> Bends;  // of a creature's model, in the order of its shapes (keys only)
 };

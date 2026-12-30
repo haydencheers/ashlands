@@ -1,6 +1,6 @@
 # Mods made for the original: a plan
 
-31 December 2026, for the owner's yes. Nothing of it is built. It replaces the earlier decision to leave plugins, the script extender and Lua out.
+31 December 2026, for the owner's yes. Nothing of it is built, and **nothing is begun before the owner says so**: playing and mending come first. It replaces the earlier decision to leave plugins, the script extender and Lua out.
 
 ## Where we stand
 **Half of it is there.** Our reader already lays one game file over another in order, records and dialogue both, since the two expansions work that way. But the three files are named in the code, in three places, and what only
@@ -49,13 +49,14 @@ What players use it for, land seen from afar, better water, shadows, grass, a wi
 2. **A mod that contradicts our rules:** ours win (proposed), and the page of mods says that it may do less than it promises.
 3. Step 1 alone first (proposed), then a look at it.
 
+**More on scripts:** [audit-mod-scripts.md](audit-mod-scripts.md), what the script extender and OpenMW's Lua let a mod do, and what each would cost us.
+
 ## The first mods to try (the owner, 31 December)
 1. **Tamriel Rebuilt,** for its size: a second landscape beside the first. By its own pages it needs Tamriel_Data and both expansions, and a patched original (or OpenMW). **The script extender is not required,** only recommended, for its own spells, weather and
    sounds. So it is the test for **step 1**, and shows how we load a very large list of things, not what we can do of the extender. The version of the day is 26.11.19.
    What it will ask of us besides plugins: whatever its quests expect of the patch for the original's program; and time and memory at the start, for all records are read then.
-2. **A boat one steers.** The owner played one as a child, from Vvardenfell to Solstheim. Likely the boats of *Fishing Academy*, whose scripts *Stormrider* (Nexus 6050) says it took over: one's own ship along the coast, with a cabin. By age and
-   description made with the game's own script language alone (not checked). A good second test: a script that moves a large thing every frame, with the player standing on it.
-   Later ones: *Sails and Sales* (51937), *Immersive Vehicles* (54333).
+2. **A boat one steers:** *Stormrider Expanded* (Nexus 55408), which the owner chose on 31 December as good enough, though not the one of childhood. It is for OpenMW alone, so it waits for that language (step 4). Its forerunner *Stormrider* (6050), for the original's program, comes first:
+   a script that moves a large thing every frame, with the player standing on it.
 3. **For the extender** something else must be found that needs it, once step 3 is near.
 
 Nothing has been downloaded. The pages of Nexus could be read only through a search.

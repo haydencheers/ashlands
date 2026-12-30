@@ -1,5 +1,7 @@
 # New ways to play: a plan
 
+**On hold:** the owner tests the game by playing first, and says when to begin (31 December).
+
 31 December 2026, after the owner's word on each. **Nothing of it is built.** What is wanted: perks (from a list to be drafted), a dodge but no lock-on, stealth by light and noise, objects with weight that can be moved, the dead too, and that float or sink; lockpicking
 like Skyrim's or Fallout's, and persuasion as something one plays, but nothing like Oblivion's. **Each has a classic way beside it.**
 
@@ -93,7 +95,7 @@ At **25, 50, 75 and 100** of a skill, by themselves, with a line that says so. N
 | Destruction | A tenth cheaper | Fire burns on, frost slows, shock takes magicka | Bursts reach a third wider | What kills one leaps to the next |
 | Alteration | Shields last a quarter longer | Levitation ends in a soft fall | Open also springs the trap | A shield also holds off spells |
 | Illusion | Night Eye does not tire the eyes with a tint | Calm holds until one strikes | It works on stronger minds, five levels up | Invisibility bears one thing taken or opened |
-| Conjuration | What is called stays a quarter longer | Bound arms sound of nothing | Two creatures at once | They come along through doors |
+| Conjuration | What is called comes along through doors | It stays a quarter longer | Bound arms sound of nothing | Two creatures at once |
 | Mysticism | Detection shows what it is | Soultrap takes them however they die in its time | Two places can be marked | What one absorbs fills magicka as well |
 | Restoration | A tenth cheaper | Healing is half as strong again out of a fight | Curing also gives back what was drained | Once a day, death stops at a quarter of health |
 | Alchemy | Twice the herbs from a plant | Two potions from one mixing | Poison for a blade | Potions last half as long again |
@@ -112,7 +114,7 @@ At **25, 50, 75 and 100** of a skill, by themselves, with a line that says so. N
 | Speechcraft | One line more about the person | A second try | Guards let small fines go | An opinion won does not wear off |
 | Hand-to-hand | Quicker | A full blow loosens the weapon in their hand | Blows hurt the standing too | A full blow throws them down |
 
-**Two to watch:** Alchemy at 50 feeds the endless gains there are already; Conjuration at 75 doubles the help in a fight. Both perhaps after the balance pass.
+**Two to watch:** Alchemy at 50 feeds the endless gains there are already; it may have to wait for the balance pass. (Conjuration was put in this order by the owner: two creatures at once come last now.)
 
 **Size:** L. Each is small, but there are 108, and each wants a test. They can come skill by skill.
 

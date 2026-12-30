@@ -1,7 +1,7 @@
 # Where the rules came from
 
 > **Written afterwards**, on 28 December 2026, from the git history up to `6b1c4b8`, the project's documents and the
-> main development session log ("log" below; private, times UTC+11). It records what the evidence shows and where it
+> main development session log ("log" below; private, local times). It records what the evidence shows and where it
 > is thin. It is not legal advice and draws no legal conclusion.
 
 See also [how-it-was-built.md](how-it-was-built.md), [decisions.md](decisions.md), the running
@@ -16,7 +16,7 @@ See also [how-it-was-built.md](how-it-was-built.md), [decisions.md](decisions.md
   the memory of the AI models, marked "inferred", and usually with **no page cited**.
 - **Weakest:** a few formulas with unexplained constants (§3.1), and the list of little-used script functions, whose
   names came through an audit of OpenMW (§4.3).
-- **Five agents were given OpenMW's source**, one after another, each only to compare or to list (§4.1 to §4.5). No code is recorded as coming back, but lists, descriptions and nine
+- **Six agents were given OpenMW's source**, one after another, each only to compare or to list (§4.1 to §4.6). No code is recorded as coming back, but lists, descriptions and nine
   lines of "how" did (§4).
 
 ## 2. Kinds of source
@@ -166,7 +166,15 @@ The author of these notes did not read its files.
   deleted, which the main agent checked (work-log.md).
 - **Used for:** the order of work in plan-to-finish.md. The main agent did not read the auditor's notes or its files.
 
-### 4.6 What the AI models may already know
+### 4.6 Sixth audit: how complete the engine is, again (30 December)
+
+- **Asked for:** the owner asked for the same question once more, after a day of closing gaps, under the same rule.
+- **Came back:** [audit-2026-12-30.md](audit-2026-12-30.md): counts by area and 16 findings, with places in *our* code. From the sources it took one thing, by its own account: the list of the original's script function names, to confirm that ours answers to every
+  one the game's files use. The list itself did not come back.
+- **Review:** the report was searched for the other engine's name before use. The sources were deleted; the main agent saw that the folder is gone.
+- **Beside it, the same day:** a check of the public copy for licences and private things compared our code with six public projects, OpenMW among them. It named only our own files and lines.
+
+### 4.7 What the AI models may already know
 
 The code was written by AI models. Commit messages name Claude Opus 5.5, Claude Sonnet 5.6 and Claude Opus 5.6. Their
 training may have included public material about Morrowind and OpenMW, possibly including source code. Nobody can list
@@ -175,7 +183,7 @@ from training was allowed on purpose (decisions.md, D-06).
 
 ## 5. What the record does not show
 
-- **No public page is cited as having been read**, §3.2 apart. PLAN.md asks for each source and its licence to be recorded. The main
+- **Hardly any public page is cited as having been read**, §3.2 and two guides named in spec/world.md apart (without page or date). PLAN.md asks for each source and its licence to be recorded. The main
   session log up to 27 December has no web search or page fetch. spec/dialogue.md credits UESP and Construction Set
   documentation, but no page or date is given. Helper agents' own logs were not opened for these notes, so look-ups by
   them cannot be ruled out. "Public" in §3 should be read as "from memory" unless shown otherwise.

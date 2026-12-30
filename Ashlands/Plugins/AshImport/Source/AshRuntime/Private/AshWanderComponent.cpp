@@ -42,7 +42,7 @@ void UAshWanderComponent::BeginPlay()
 	if (Playing) AshAnim::Seek(Mesh, FMath::FRandRange(0.f, AshAnim::Length(Playing)));
 	bool bVariants = false;
 	for (int32 I = 0; I < IdleVariants.Num() && I < IdleChances.Num(); ++I) bVariants |= IdleVariants[I] && IdleChances[I] > 0;
-	if (!CanWander() && !bVariants) SetComponentTickEnabled(false);
+	if (!CanWander() && !bVariants && !WalksRound()) SetComponentTickEnabled(false);
 }
 
 void UAshWanderComponent::EndPlay(const EEndPlayReason::Type Reason)
@@ -284,6 +284,13 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			Timer -= DeltaTime;
 			if (TurnToWatched(DeltaTime)) return;
 			if (Timer > 0.f) return;
+			if (WalksRound() && Package == EPackage::Wander)
+			{
+				if (bOnRound) { ++RoundsWalked; RoundAt = (RoundAt + 1) % Round.Num(); bOnRound = false; if (RoundAt == 0 && bRests) { StartIdle(true); Timer = FMath::FRandRange(20.f, 60.f); return; } }
+				bOnRound = true;
+				WalkBack(Round[RoundAt]);
+				return;
+			}
 			// Half the time wander (if allowed), otherwise idle on, maybe with a variant (I).
 			if (CanWander() && Package == EPackage::Wander && FMath::RandBool() && StartWalk()) return;  // a finished travel stays put
 			StartIdle(true);
@@ -427,6 +434,7 @@ bool UAshWanderComponent::TurnToWatched(float DeltaTime)
 void UAshWanderComponent::AiWander(float Range, float DurationSeconds)
 {
 	PackageTime = DurationSeconds;
+	Round.Reset();  // a script's order takes its place
 	FollowEnd = FVector::ZeroVector;
 	SetComponentTickEnabled(true);  // BeginPlay switches it off for actors that neither wander nor vary their idles
 	Package = EPackage::Wander;

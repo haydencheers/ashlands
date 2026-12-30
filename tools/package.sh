@@ -1,5 +1,5 @@
 #!/bin/bash
-# Makes the game to give away: build/package/Windows, playable without Unreal (docs/tasks.md, R-4).
+# Makes a game that runs without Unreal: build/package/Windows (docs/tasks.md, R-4). For trying it; none is handed out (README, "Licence").
 # Usage: package.sh [Development|Shipping]. Needs the editor version built (tools/build.sh); it does the packing.
 cd "$(dirname "$0")/.." || exit 1
 Root=$(cygpath -m "$PWD"); Ue=${UE_ROOT:-"$USERPROFILE/Epic Games/UE_5.9"}; Kind=${1:-Development}

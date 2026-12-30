@@ -1051,6 +1051,7 @@ static void AshResumeOrder(UWorld* World, AActor* A, const ash::esm::BaseObject&
 	FString Order;
 	if (const FString* Kept = State ? State->Orders.Find(Key) : nullptr)
 		Order = *Kept;
+	else if (W->Round.Num() > 1) return;  // they walk their round
 	else if (Who.actor && Who.actor->package)
 	{
 		const auto& P = *Who.actor;
@@ -1285,6 +1286,11 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 		{
 			W->bHasWaterLevel = true;
 			W->WaterLevel = (CH.isInterior() ? *CH.waterHeight : 0.f) * kActorScale;
+		}
+		if (Who->actor && Who->actor->round.size() > 1)
+		{
+			for (const auto& To : Who->actor->round) W->Round.Add(FVector(To[0] * kActorScale, -To[1] * kActorScale, To[2] * kActorScale));
+			W->bRests = Who->actor->wanders;
 		}
 		A->AddInstanceComponent(W);
 		W->RegisterComponent();

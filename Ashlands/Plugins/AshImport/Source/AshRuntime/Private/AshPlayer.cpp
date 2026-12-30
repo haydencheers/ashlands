@@ -30,6 +30,7 @@
 #include "AshDialogue.h"
 #include "AshInventory.h"
 #include "AshCharacter.h"
+#include "AshFade.h"
 #include "AshCombat.h"
 #include "AshScripts.h"
 #include "Engine/GameInstance.h"
@@ -41,7 +42,9 @@
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "Framework/Application/SlateApplication.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/App.h"
 #include "InputCoreTypes.h"
 #include "AshSoundGen.h"
 #include "Kismet/GameplayStatics.h"
@@ -578,10 +581,58 @@ void AAshPlayerCharacter::Zoom(float By)
 }
 
 // Behind the right shoulder, as far as the wheel says, and nearer where a wall is in the way: at once in, slowly out.
+static TAutoConsoleVariable<float> CVarAshIdleView(TEXT("Ash.IdleView"), -1.f, TEXT("Seconds without a touch until the view goes slowly round one's character: -1 as the data has it, 0 never"));
+
+// Nothing touched for a while, in peace and with nothing open: the view goes slowly round the character, until any touch.
+bool AAshPlayerCharacter::WatchIdle(float DeltaTime)
+{
+	const UGameInstance* GI = GetGameInstance();
+	float After = CVarAshIdleView.GetValueOnGameThread();
+	if (After < 0.f)
+	{
+		const UAshScriptSubsystem* Data = UAshScriptSubsystem::Get(this);
+		After = FApp::IsUnattended() || !Data || !Data->World() ? 0.f : Data->World()->gameFloat("fVanityDelay", 30.f);
+	}
+	const UAshScriptSubsystem* Sc = UAshScriptSubsystem::Get(this);
+	const UAshCombatSubsystem* Cb = UAshCombatSubsystem::Get(this);
+	const UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this);
+	const UAshReferenceState* State = GI ? GI->GetSubsystem<UAshReferenceState>() : nullptr;
+	const UAshSaveSubsystem* Saves = UAshSaveSubsystem::Get(this);
+	const FRotator View = GetControlRotation();
+	const double Touch = FSlateApplication::IsInitialized() ? FSlateApplication::Get().GetLastUserInteractionTime() : 0.0;
+	const bool bTouched = Touch != LastTouch || !View.Equals(LastView, 0.02f) || FVector::DistSquared(GetActorLocation(), LastPlace) > 1.0;
+	LastTouch = Touch;
+	LastView = View;
+	LastPlace = GetActorLocation();
+	const bool bMay = After > 0.f && !bTouched && Sc && !Sc->IsMenuMode() && Cb && !Cb->IsPlayerDead() && !Cb->IsWeaponReady() && !bDevFly && !bSwimming && !AshFade::HoldsInput()
+		&& !(Ch && !Ch->Controls.bControls) && !(State && State->Flags.Contains(TEXT("vanityoff"))) && !(Saves && (Saves->IsAtTitle() || Saves->InCombat()));
+	LeftAlone = bMay ? LeftAlone + DeltaTime : 0.f;
+	const bool bNow = bMay && LeftAlone >= After;
+	if (bNow == bCircling) return bCircling;
+	bCircling = bNow;
+	CircleYaw = float(View.Yaw);
+	Camera->bUsePawnControlRotation = !bCircling;
+	if (!bCircling) Camera->SetWorldRotation(View);
+	Away = WantAway;
+	return bCircling;
+}
+
 void AAshPlayerCharacter::PlaceView(float DeltaTime)
 {
 	if (ViewHeldSince >= 0.0 && GetWorld()->GetRealTimeSeconds() - ViewHeldSince > 0.4) { ViewHeldSince = -1.0; ToggleView(); }
 	InAir = GetCharacterMovement()->IsFalling() ? InAir + DeltaTime : 0.f;
+	if (WatchIdle(DeltaTime))
+	{
+		CircleYaw += DeltaTime * 9.f;
+		const FRotator Round(-12.f, CircleYaw, 0.f);
+		const FVector Chest = GetActorLocation() + FVector(0.f, 0.f, 30.f);
+		FHitResult Hit;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(AshViewRound), false, this);
+		const float Far = 300.f, Room = GetWorld()->SweepSingleByChannel(Hit, Chest, Chest - Round.Vector() * Far, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(14.f), Q) ? Hit.Time * Far : Far;
+		Away = Room < Away ? Room : FMath::FInterpTo(Away, Room, DeltaTime, 3.f);
+		Camera->SetWorldLocationAndRotation(Chest - Round.Vector() * FMath::Max(Away, 60.f), Round);
+		return;
+	}
 	if (!bBehind) { Camera->SetRelativeLocation(FVector(0.f, 0.f, EyeHeight)); return; }
 	const FRotator View = GetControlRotation();
 	const FVector Eye = GetActorLocation() + FVector(0.f, 0.f, FMath::Max(EyeHeight, 20.f) + 8.f);

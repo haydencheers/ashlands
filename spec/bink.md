@@ -4,7 +4,7 @@ What the films in the player's install are, what is known in public about readin
 
 Provenance, tags as in [README.md](README.md):
 - **O**: our own inspection of the 17 files of the Steam install (headers, frame tables and packet lengths of all 18,255 frames) and of the masters' scripts, 29 December 2026.
-- **U**: public descriptions, facts only, in our words: MultimediaWiki's pages "Bink Container", "Bink Video" and "Bink Audio" (GNU Free Documentation License; no text or code taken) and the articles on Bink
+- **U**: public descriptions, facts only, in our words: MultimediaWiki's pages "Bink Container", "Bink Video" and "Bink Audio" (no licence is shown on the pages; facts only, no text or code taken) and the articles on Bink
   in "Kostya's Boring Codec World" (2009, 2010 and 2023). They come from taking the format's own player apart, done by others. No decoder's source was read.
 
 ## 1. The container (U, all of it confirmed: O)

@@ -4,6 +4,7 @@
 #include "AshCharacter.h"
 #include "AshCombat.h"
 #include "AshInventory.h"
+#include "AshScripts.h"
 
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SpotLightComponent.h"
@@ -51,6 +52,17 @@ bool AshPlayerRecord(UGameInstance* GI, const ash::esm::WorldDatabase& Db, ash::
 		Key += TEXT("/") + Id;
 	}
 	Me.actor->head = TCHAR_TO_UTF8(*Face);
+	// A vampire has the face the data keeps for vampires of their kind; it goes when they are cured.
+	if (const UAshScriptSubsystem* Sc = Tried ? nullptr : GI->GetSubsystem<UAshScriptSubsystem>())
+		if (const auto V = Sc->GlobalValues().find("pcvampire"); V != Sc->GlobalValues().end() && V->second > 0.0)
+			for (const auto& [_, B] : Db.baseObjects())
+				if (B.body && B.body->type == 0 && B.body->part == 0 && B.body->vampire && ((B.body->flags & 1) != 0) == bFemale
+					&& ash::esm::toLowerAscii(B.body->race) == ash::esm::toLowerAscii(Race))
+				{
+					Me.actor->head = B.id;
+					Key += TEXT("/vampire");
+					break;
+				}
 	Me.actor->hair = TCHAR_TO_UTF8(*Hair);
 	return true;
 }

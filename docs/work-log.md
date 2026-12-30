@@ -841,3 +841,17 @@ The first entries were written the same morning, some hours after the work, from
   measured; the day before it was 126, 192 and 11. By code and cases, not by eye: hardly any of it has been seen or heard by a person.
 - **Findings:** C-001 to C-016. The largest left in the engine: people with several orders in their record keep only the first (C-004).
 - **Decided by:** the owner asked for it.
+- **Mended from it the same day:** several travel orders of one person are walked as a round, with a rest before each where the record has one; a script's order takes its place (C-004; `they-walk-their-rounds`). A player who is a vampire has the face the
+  data keeps for vampires of their race (C-006). Once in a session it is said on screen that a film was passed by for want of FFmpeg (C-003). A copy that is turned away has its files' fingerprints written into a list to send in, and off Windows the message says how
+  to name the folder (C-001, C-002; not tried). Two lines of tasks.md put right (C-012). **Mine:** that a round goes on for ever, and rests of 20 to 60 seconds; people who both wander and follow somebody only wander, as before.
+- **The rest of the findings, at the owner's wish:** a script's burst of magic strikes everybody within the spell's reach (C-007). Left alone for as long as the data says (30 s), in peace and with nothing open, one is seen from slowly all round, until any touch; scripts
+  can forbid it (C-011). `walking.txt`: walking, stopping, jumping, a long fall (C-014).
+- **Looked into and left:** lights that darken (C-010): Unreal passes over a light with a negative strength, tried up to forty times what was meant, in three rooms; 330 are placed. Scripts of things in chests or with people (C-005): of the 33 such things only four have a script
+  that does not wait for the player, and those wait to be opened. Orders to use a thing (C-008): no script gives one. Hours in orders (C-009): five of some 3,300. **Open:** whom beasts at peace go for (C-013), to be seen in the original.
+
+### A check of the public copy for licences and private things
+- **By a sub agent** (Fable), at commit `4e4c003`; its report stays out of the public copy. No text, picture or sound of the original, no code of another engine, none of Unreal's, nothing private.
+- **Put right:** the number of audits that had OpenMW's source (now listed in provenance.md, so that no number has to be kept), what the comparison of our code covered and when, that we hold "nothing" of the original (names and ids we do), Vorbis among the parts of
+  others, statements about the art project, the owner's computers and time zone, some titles. Three short routines in our shaders that make numbers out of numbers were common ones from public snippets; they are our own now.
+- **Decided by:** the owner, that our reading of others' terms stays in the workspace: the copy leaves out terms-check.md and what else goes over the same ground, and the README no longer links to it. **Not done:** reading a dozen short messages from the player's own files instead of wording them ourselves; a look at the eight grass pictures.
+- **Looked at after it:** stars, water in rain, puddles.

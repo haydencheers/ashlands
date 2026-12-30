@@ -348,6 +348,7 @@ bool decodeBaseObject(const Record& r, BaseObject& out) {
                 case T("AI_T"):
                 case T("AI_F"):
                 case T("AI_E"):
+                    if (s.tag == T("AI_T") && s.data.size() >= 12) a.round.push_back({s.get<float>(0), s.get<float>(4), s.get<float>(8)});
                     if (!a.wanders && !a.package && s.data.size() >= 12) {
                         a.package = s.tag == T("AI_T") ? 'T' : s.tag == T("AI_F") ? 'F' : 'E';
                         for (int i = 0; i < 3; ++i) a.packageTo[size_t(i)] = s.get<float>(size_t(i) * 4);

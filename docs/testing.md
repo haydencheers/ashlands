@@ -83,7 +83,7 @@ G: format test. C: game case. S: scenario. **Gap** marks the most valuable thing
 | Skills and levels | G `character_*`, `combat_*`; C `growth.txt` | Skills other than by blows and spells | |
 | Doors and locks | C `doors.txt`, `crafts.txt` (traps, tools, mending, recharging), levers in `moving.txt`; S `arkngthand-ramp` | Lockpicks, traps, containers with locks | |
 | Travel, rest, time | C `time.txt`, `comfort.txt`, `nights.txt` | Guild guides, boats, weather | |
-| Movement | S `arkngthand-ramp` | **Gap:** walking, jumping, falling, swimming, stairs | Feel |
+| Movement | S `arkngthand-ramp`; C `walking.txt`, `water.txt` | **Gap:** stairs | Feel |
 | Art packs | C `packs.txt`; G `pack_*`, `solid*`; `packcheck` on a pack before it is used | A mod's model against a pack's, in the game | How they look |
 | The world itself | C `world.txt`, `signs-swing`, `moving.txt`, `water.txt`, `mournhold-sky.txt`, `memory.txt`; G `nif_*` | An hour's play; memory with an art pack | How it looks and sounds |
 | The wilds and the dead | C `wilds.txt` (queries `there #<number>`: how many of a placed thing; `rolled <cell>#<number>`: what a list holds; `Ash.Later <hours>`), S `bodies`; G `world_*` | A script-made list, visitors of the night | |

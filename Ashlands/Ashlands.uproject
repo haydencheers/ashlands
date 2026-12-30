@@ -2,7 +2,7 @@
 	"FileVersion": 3,
 	"EngineAssociation": "5.9",
 	"Category": "",
-	"Description": "Project Ashlands - clean-room engine and remaster",
+	"Description": "Project Ashlands - a clean-room engine that plays your own copy of the game",
 	"Modules": [
 		{
 			"Name": "Ashlands",

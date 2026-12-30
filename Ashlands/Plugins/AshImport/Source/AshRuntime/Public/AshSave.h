@@ -53,6 +53,7 @@ public:
 	class SAshListWindow* OptionsWindow() const { return Options.Get(); }  // tests
 	bool IsTitleOpen() const { return Title.IsValid() || Options.IsValid(); }
 	bool IsAtTitle() const { return Title.IsValid() || (Options.IsValid() && bOptionsFromTitle); }  // not the options of a running game
+	bool InCombat() const;
 	void OpenLoadMenu();
 	void OpenLoadPeople(int32 From = 0);  // the characters who have saves, by name; then the saves of the one chosen
 	// One character's saves, newest first, from the given one on.
@@ -86,7 +87,6 @@ private:
 	bool Discard(const FString& Slot);
 	void CloseEverything();
 	bool CanSave(FString* Why) const;
-	bool InCombat() const;
 	void Say(const FString& Text) const;
 	static FString SaveDir();
 	// The first of "<Base>", "<Base>2"... (or from "<Base>1") that no file has yet.

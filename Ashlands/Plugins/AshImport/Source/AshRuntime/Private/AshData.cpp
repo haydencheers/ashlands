@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformMisc.h"
+#include "Misc/FileHelper.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/MessageDialog.h"
@@ -63,6 +64,23 @@ void UAshDataSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	const std::string MemoPath = Cache.IsEmpty() ? std::string() : DataUtf8(Cache / TEXT("hashes.txt"));
 	if (!MemoPath.empty()) Memo.load(MemoPath);
 	OwnershipResult = ash::vfs::checkOwnership(DataUtf8(Data), Required, MemoPath.empty() ? nullptr : &Memo);
+	// A genuine copy of another edition is turned away too. What its files are goes into a list that can be sent in, to be added.
+	const auto WriteDown = [&]()
+	{
+		FString List;
+		bool bAll = true, bUnknown = false;
+		for (const ash::vfs::FileCheck& C : OwnershipResult.files)
+		{
+			bAll &= !C.sha256.empty();
+			bUnknown |= C.status == ash::vfs::FileStatus::Unknown;
+			List += FString::Printf(TEXT("%s  %llu  %s\r\n"), *DataFromUtf8(C.name), static_cast<unsigned long long>(C.size), *DataFromUtf8(C.sha256));
+		}
+		if (!bAll || !bUnknown || Cache.IsEmpty()) return;
+		const FString To = Cache / TEXT("fingerprints.txt");
+		if (FFileHelper::SaveStringToFile(List, *To))
+			OwnershipResult.message += DataUtf8(TEXT("\nOnly the Steam edition is known so far. If yours is an unchanged copy from CD or GOG, please send this list to the project, so that it can be added:\n") + FPaths::ConvertRelativePathToFull(To) + TEXT("\n"));
+	};
+	if (!OwnershipResult.ok) WriteDown();
 	while (!OwnershipResult.ok && !GIsEditor)
 	{
 		const FString Problem = Data.IsEmpty() ? FString(TEXT("Ashlands plays your own copy of The Elder Scrolls III: Morrowind with Tribunal and Bloodmoon, and did not find it.")) : DataFromUtf8(OwnershipResult.message);
@@ -71,6 +89,7 @@ void UAshDataSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		Data = GChosen = Chosen;
 		OwnershipResult = ash::vfs::checkOwnership(DataUtf8(Data), Required, MemoPath.empty() ? nullptr : &Memo);
 		if (OwnershipResult.ok) AshInstall::Remember(Data);
+		else WriteDown();
 	}
 	bOwned = OwnershipResult.ok;
 	if (bOwned && !MemoPath.empty()) Memo.save(MemoPath);
@@ -86,7 +105,7 @@ void UAshDataSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		if (!GIsEditor)
 		{
 #if !PLATFORM_WINDOWS
-			if (!FApp::IsUnattended()) FMessageDialog::Open(EAppMsgType::Ok, FText::FromString(Message), FText::FromString(TEXT("Ashlands")));
+			if (!FApp::IsUnattended()) FMessageDialog::Open(EAppMsgType::Ok, FText::FromString(Message + TEXT("\nTo name the folder: start with -Data=<Data Files>, or set ASH_MW_DATA.")), FText::FromString(TEXT("Ashlands")));
 #endif
 			FPlatformMisc::RequestExit(true, TEXT("Ashlands ownership check"));  // at once: nothing has loaded, nothing to save
 		}

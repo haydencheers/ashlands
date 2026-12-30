@@ -260,8 +260,7 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 	}
 	if (Is(TEXT("ExplodeSpell")))
 	{
-		if (UAshMagicSubsystem* Mg = GI->GetSubsystem<UAshMagicSubsystem>(); Mg && Me && Player &&
-			FVector::Dist(Me->GetActorLocation(), Player->GetActorLocation()) < 400.f) Mg->ScriptCast(nullptr, Text(0));
+		if (UAshMagicSubsystem* Mg = GI->GetSubsystem<UAshMagicSubsystem>(); Mg && Me) Mg->ScriptBurst(Me, Text(0));
 		return true;
 	}
 	if (Is(TEXT("HurtStandingActor")) || Is(TEXT("HurtCollidingActor")))

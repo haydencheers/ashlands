@@ -38,7 +38,8 @@ public:
 	void ToggleFly();
 	// The view from behind (AshBehind.h).
 	bool IsBehind() const { return bBehind; }
-	bool SeenFromBehind() const { return bBehind && Away > 55.f; }
+	bool SeenFromBehind() const { return bCircling || (bBehind && Away > 55.f); }
+	bool IsCircling() const { return bCircling; }  // left alone for a while: the view goes round them (GMST fVanityDelay)
 	void SetBehind(bool b);
 	void ToggleView();
 	void ViewPressed();
@@ -98,6 +99,13 @@ public:
 
 private:
 	void PlaceView(float DeltaTime);
+	bool WatchIdle(float DeltaTime);
+	bool bCircling = false;
+	double LastTouch = 0.0;
+	float LeftAlone = 0.f;
+	float CircleYaw = 0.f;
+	FRotator LastView = FRotator::ZeroRotator;
+	FVector LastPlace = FVector::ZeroVector;
 	bool bBehind = false;
 	float EyeHeight = 75.f, Away = 0.f, WantAway = 230.f, InAir = 0.f;
 	double ViewHeldSince = -1.0;

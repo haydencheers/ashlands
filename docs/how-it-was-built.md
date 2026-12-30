@@ -3,7 +3,7 @@
 > **Written afterwards.** These notes were put together on 28 December 2026 by an AI agent. It read the git history
 > from the first commit to `6b1c4b8` (208 commits, 23 to 28 December), the project's documents, and, where those did
 > not give a reason, the main development session log. They are a reconstruction, not a diary kept at the time.
-> Commit times are local (UTC+11). They are an engineering record, not legal advice or a legal conclusion.
+> Commit times are local. They are an engineering record, not legal advice or a legal conclusion.
 
 Companion documents: [decisions.md](decisions.md) (what was decided and why) and [provenance.md](provenance.md)
 (where each rule came from, and what cannot be shown).

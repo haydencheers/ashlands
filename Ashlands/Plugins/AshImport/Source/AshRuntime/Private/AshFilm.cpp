@@ -25,6 +25,7 @@
 #include "Widgets/Layout/SScaleBox.h"
 
 #include "AshData.h"
+#include "AshMessages.h"
 #include "AshOptions.h"
 #include "AshSound.h"
 
@@ -204,6 +205,20 @@ void PutAway()
 	Film.bOn = false;
 }
 
+// Said once in a game's life, when whatever comes after the film has settled.
+void TellOnce()
+{
+	static bool bTold = false;
+	if (bTold) return;
+	bTold = true;
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([](float)
+	{
+		UGameInstance* GI = Film.GI.Get();
+		if (UAshMessageSubsystem* M = GI ? GI->GetSubsystem<UAshMessageSubsystem>() : nullptr) M->Show(TEXT("A film was passed by: FFmpeg is not installed. The README says how to add it."));
+		return false;
+	}), 5.f);
+}
+
 // The next one waiting; the ones that cannot be shown are passed by.
 void Next()
 {
@@ -219,6 +234,7 @@ void Next()
 		if (File.IsEmpty() || Program.IsEmpty() || !ReadHead(File, Film.Head))
 		{
 			if (bWanted) UE_LOG(LogAshFilm, Display, TEXT("%s is passed by: %s"), *W.Name, File.IsEmpty() ? TEXT("not in the Video folder") : Program.IsEmpty() ? TEXT("FFmpeg is not installed (README)") : TEXT("not a film we know"));
+			if (bWanted && Program.IsEmpty() && !File.IsEmpty()) TellOnce();
 			if (W.After) W.After();
 			continue;
 		}

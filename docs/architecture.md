@@ -110,7 +110,7 @@ The first importer predated these rules: it converted originals into Unreal asse
 
 The clean-room rules in PLAN.md §1.1 still hold, with one controlled exception agreed on 2026-12-24:
 
-- (Five such audits took place in the end, with somewhat different questions: [provenance.md](provenance.md) §4.)
+- (Several such audits took place in the end, with somewhat different questions: [provenance.md](provenance.md) §4.)
 - **A functional feature checklist from a disposable auditor.** A throw-away agent may read OpenMW's source for one purpose only: to list what features and subsystems an engine needs to run the game. Its output is plain-language feature descriptions. It contains no code, formulas, constants, algorithms, file or type names, or structure. The output is reviewed before anyone working on our code reads it, the agent is discarded, and its copy of the source is deleted.
 - The checklist tells us **what** to build. **How** it behaves still comes only from the allowed sources: the data, black-box play of the original, Bethesda's documentation and permitted public write-ups, recorded in `spec/` with provenance.
 - The checklist lives in `docs/features.md`, merged with the inventory taken from the game data itself (`docs/inventory.md`).

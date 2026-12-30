@@ -1,0 +1,78 @@
+# Plain movement by the player's own keys (C-014), on which every other case stands.
+
+case: walking-and-stopping
+tags: quick
+cell: Vivec, Arena Pit
+do Ash.Look 0 0
+pause 1
+let x = x
+let floor = z
+keep W for 1
+pause 0.5
+expect x > $x + 100
+expect z < $floor + 5
+expect z > $floor - 5
+let there = x
+# stands where it stopped
+pause 1
+expect x < $there + 2
+expect x > $there - 2
+# and back with the other key
+keep S for 1
+pause 0.5
+expect x < $there - 100
+
+case: a-jump-goes-up-and-comes-down
+tags: quick
+cell: Vivec, Arena Pit
+pause 1
+let floor = z
+press SpaceBar
+wait z > $floor + 40 within 1
+wait z < $floor + 3 within 3
+expect health == 50
+
+case: a-long-fall-hurts
+tags: quick
+cell: Vivec, Arena Pit
+pause 1
+let x = x
+let y = y
+let floor = z
+do Ash.Goto $x $y 1400
+wait health < 50 within 6
+expect z > $floor - 5
+
+# Left alone, one is seen from all round; any key ends it, and a script can forbid it (C-011).
+case: left-alone-the-view-goes-round
+tags: quick
+cell: Vivec, Arena Pit
+do Ash.IdleView 3
+run EnableVanityMode
+pause 1.5
+expect circling == 0
+wait circling == 1 within 120
+keep W for 0.3
+expect circling == 0
+run DisableVanityMode
+pause 60
+expect circling == 0
+run EnableVanityMode
+wait circling == 1 within 120
+do Ash.IdleView 0
+pause 0.2
+expect circling == 0
+
+# A trap's burst of magic strikes whoever stands near, not the player alone (C-007).
+case: a-burst-strikes-all-about-it
+cell: Vivec, Arena Pit
+run PlaceAtPC "rat" 1 200 0
+run PlaceAtPC "mudcrab" 1 900 1
+wait here rat == 1 within 3
+run Player->SetHealth 500
+let rat = health rat
+let crab = health mudcrab
+run @rat: ExplodeSpell "proj_trap_spell"
+pause 0.5
+expect health < 500
+expect health mudcrab == $crab

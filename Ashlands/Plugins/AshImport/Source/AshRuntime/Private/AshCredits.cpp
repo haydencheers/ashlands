@@ -3,7 +3,7 @@
 TArray<FString> AshCredits::Left()
 {
 	return {TEXT("# Project Ashlands"),
-		TEXT("A new engine, in Unreal Engine 5.9, that plays your own copy of The Elder Scrolls III: Morrowind with its two expansions. It holds nothing of the original: no models, pictures, sounds, texts or scripts."),
+		TEXT("A new engine, in Unreal Engine 5.9, that plays your own copy of The Elder Scrolls III: Morrowind with its two expansions. It holds no models, pictures, sounds, books, dialogue or scripts of the original, only the names and ids it needs to find them."),
 		TEXT("# Written by AI, directed and reviewed by a person"),
 		TEXT("The code, the tests and nearly all the documents were written by AI (Anthropic's Claude), driven by one person who sets the goals, makes the decisions, plays the result and reviews the work."),
 		TEXT("# A clean-room reimplementation"),

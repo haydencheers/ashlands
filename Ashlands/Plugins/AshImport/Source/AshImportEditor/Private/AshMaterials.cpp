@@ -408,7 +408,8 @@ void BuildWater(FBuilder& B)
 		"		{\n"
 		"			float2 Q = P / 26 + J * 17.3;\n"
 		"			float2 Cell = floor(Q);\n"
-		"			float3 H = frac(sin(float3(dot(Cell, float2(127.1, 311.7)), dot(Cell, float2(269.5, 183.3)), dot(Cell, float2(419.2, 371.9))) % 6.2831853) * 43758.5453);\n"
+		"			uint N = uint(int(Cell.x)) * 0x9E3779B9u + uint(int(Cell.y)) * 0x7F4A7C15u; N ^= N >> 15; N *= 0x9E3779B9u; N ^= N >> 16;\n"
+		"			float3 H = float3(N & 2047u, (N >> 11) & 2047u, N >> 22) / float3(2048, 2048, 1024);\n"
 		"			float Turn = Time * 1.4 + H.z;\n"
 		"			float Age = frac(Turn);\n"
 		"			if (frac(H.z * 7.7 + floor(Turn) * 0.618) > Rain) continue;\n"
@@ -704,11 +705,11 @@ void BuildSky(FBuilder& B)
 	auto* Night = Hlsl(B, TEXT(R"(
 struct FNight
 {
-	static float3 Hash(float3 P)
+	static uint Stir(uint A) { A ^= A >> 16; A *= 0x9E3779B9u; A ^= A >> 15; A *= 0x9E3779B9u; return A ^ (A >> 16); }
+	static float3 Hash(float3 P)  // for whole numbers
 	{
-		P = frac(P * float3(0.1031, 0.1030, 0.0973));
-		P += dot(P, P.yxz + 33.33);
-		return frac((P.xxy + P.yxx) * P.zyx);
+		uint N = Stir(uint(int(P.x)) + Stir(uint(int(P.y)) + Stir(uint(int(P.z)))));
+		return float3(N & 2047u, (N >> 11) & 2047u, N >> 22) / float3(2048, 2048, 1024);
 	}
 	static float Noise(float3 P)
 	{
@@ -814,7 +815,8 @@ UMaterialExpression* HeightMap(FBuilder& B)
 // and the whole bent by itself. (Random heights on a square grid, smoothed, look like squares that were smoothed.)
 const TCHAR* const GPatches = TEXT(
 	"struct FPatch {\n"
-	"	static float2 Slope(float2 P) { uint2 K = uint2(int2(P)) * uint2(1597334673u, 3812015801u); uint N = (K.x ^ K.y) * 1597334673u; N ^= N >> 15; N *= 2246822519u; N ^= N >> 13; return float2(N & 65535u, N >> 16) / 32767.5 - 1; }\n"
+	"	static uint Stir(uint A) { A ^= A >> 16; A *= 0x9E3779B9u; A ^= A >> 15; A *= 0x9E3779B9u; return A ^ (A >> 16); }\n"
+	"	static float2 Slope(float2 P) { uint N = Stir(uint(int(P.x)) + Stir(uint(int(P.y)))); return float2(N & 65535u, N >> 16) / 32767.5 - 1; }\n"
 	"	static float One(float2 P) {\n"
 	"		float2 I = floor(P), F = P - I;\n"
 	"		float2 U = F * F * F * (F * (F * 6 - 15) + 10);\n"
@@ -860,7 +862,7 @@ void BuildFall(FBuilder& B)
 		"	float T = Time * 3.4 + Id * 91.7;\n"
 		"	float K = floor(T);\n"
 		"	T -= K;\n"
-		"	float2 Place = frac(Seed.xy + K * float2(0.6180, 0.4142) + frac(sin(K * 12.9 + Id * 78.2) * 43758.5));\n"
+		"	float2 Place = frac(Seed.xy + K * float2(0.7549, 0.5698) + frac(Id * (K % 97 + 3) * 0.3820));\n"
 		"	Rel = float3((frac(Place + Slide.xy) - 0.5) * Box.xy, 0);\n"
 		"	float Roof = FRoof::At(Map, MapSampler, Eye.xy + Rel.xy, Mid.xy);\n"
 		"	Rel.z = Roof - Eye.z;\n"

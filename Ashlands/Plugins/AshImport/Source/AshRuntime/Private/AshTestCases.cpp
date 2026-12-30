@@ -6,6 +6,7 @@
 #include "CoreMinimal.h"
 #include "AshActors.h"
 #include "AshFilm.h"
+#include "AshPortrait.h"
 #include "Engine/SkeletalMesh.h"
 #include "AshAmbience.h"
 #include "AshMusic.h"
@@ -1015,6 +1016,14 @@ private:
 			TActorIterator<AAshWorldStreamer> It(World());
 			return It && Rest.Split(TEXT(","), &X, &Y) ? N(It->FarThings(FIntPoint(FCString::Atoi(*X), FCString::Atoi(*Y)))) : No(TEXT("no far view here"));
 		}
+		if (Head == TEXT("circling")) { const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(P); return N(Me && Me->IsCircling() ? 1 : 0); }
+		if (Head == TEXT("round"))  // how many places of their round somebody has reached
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshWanderComponent* W = R ? R->GetOwner()->FindComponentByClass<UAshWanderComponent>() : nullptr;
+			return W ? N(W->RoundsWalked) : No(Rest + TEXT(" does not walk"));
+		}
+		if (Head == TEXT("player-look")) { ash::esm::BaseObject Me; FString Key; return Sc->World() && AshPlayerRecord(World()->GetGameInstance(), *Sc->World(), Me, Key) ? Yes(UTF8_TO_TCHAR(Me.actor->head.c_str())) : No(TEXT("nobody yet")); }
 		if (Head == TEXT("pieces"))  // of a thing that comes and goes in parts: how many of them are to be seen
 		{
 			const UAshReferenceComponent* R = Ref(Rest);

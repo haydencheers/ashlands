@@ -50,7 +50,7 @@ R-4 was the largest unknown; its first version works since the 29th.
 ### R-1 What becomes public. **Decided 29 December**
 Source code only, no programs to download. The work plans may be published too. The name is Ashlands; the owner publishes it. No session does.
 
-### R-2 What the repository holds. Lane R, M. **Done 29 December** ([public-check.md](public-check.md), `tools/public-copy.ps1`)
+### R-2 What the repository holds. Lane R, M. **Done 29 December** (`tools/public-copy.ps1`)
 - Run the leak gate over every tracked file (`leakgate <Data Files> <index> <folder> --release`), and look by hand at what it cannot see: `Content/Ashlands/Data/quest-targets.json`,
   `tests/cases`, `tests/sources`, `spec/`, `docs/`. Look for sentences of the original (dialogue, journal, books); ids and names of things are facts and may stay.
 - `Ashlands/Config/DefaultEngine.ini` holds a security token that Unreal wrote for Android file transfer: take it out, and out of what is published.
@@ -99,7 +99,7 @@ Done when: cases for found, chosen, wrong folder, one file changed.
 It says plainly that AI wrote it, driven and reviewed by a person, as the owner asked. README: what it is, what works and what does not (from plan-to-finish.md, honestly), how to play, how to build, controls, how to report a fault, that it was written with Claude. Pictures only as the owner approves.
 
 ### R-7 A clean machine. Lane R, M. Needs R-5, R-6; the owner or a second computer **This computer done 29 December; another one open**
-**After the push:** the owner has an Apple M4 Pro and an Ubuntu computer with an RX 5700 XT. On each: clone, build by the README alone, tests, then play. The second has no ray tracing, so it also tries the fallback to the classic light on a real card.
+**After the push:** the owner has a Mac and a computer with Ubuntu. On each: clone, build by the README alone, tests, then play. The second has no ray tracing, so it also tries the fallback to the classic light on a real card.
 As a stranger would: a fresh copy from `tools/public-copy.ps1` in another folder, best under another user name, built by following the README and nothing else; a card by NVIDIA
 and one by AMD if possible. The first ten minutes of play, by hand. The other half of it, on this computer, can be done by a session.
 
@@ -154,7 +154,7 @@ Done when: a one-minute curse is gone after an hour's wait; a long one has the r
 Magic on others with its time left; `SetPos` kept; a death a script waits for is kept; weather set for a region from afar; orders, `StopCombat` and `Resurrect` for people whose place is not loaded, kept until it is.
 Done when: a save in the middle of a fight, a spell and a quest gives back the same, one case for each item.
 
-### A-3 People stay where they went; orders in turn. Lane B then A, M (B-012, B-013) **Done 29 December**, but for orders in turn (with mods)
+### A-3 People stay where they went; orders in turn. Lane B then A, M (B-012, B-013) **Done 29 December**, ; orders in turn followed on 30 December (`they-walk-their-rounds`; 81 people and creatures of the masters have several)
 Where a living person is goes into the save and survives an unload, except for those whose record sends them home. A list of orders instead of one; "use" orders do use the thing.
 
 ### A-4 Goods as evidence; a brawl warns. Lane B, S (B-016, B-015) **Done 29 December**
@@ -207,7 +207,7 @@ Each card: read the line with `questcheck`, write `tests/sources/<line>.src`, ru
 ## D. Things and trade (stage 3)
 | Card | Do | Items | Size |
 |---|---|---|---|
-| D-a | **Each item its own condition, charge, soul and variables**; broken means broken. Changes the save, so before other D cards | B-027, B-028, B-007 | L | done 29 Dec (`each-sword-wears-for-itself`, `broken-is-broken`); tools still by kind |
+| D-a | **Each item its own condition, charge, soul and variables**; broken means broken. Changes the save, so before other D cards | B-027, B-028, B-007 | L | done 29 Dec (`each-sword-wears-for-itself`, `broken-is-broken`); tools still by kind; the scripts of things run only in the player's pack (C-005) |
 | D-b | What excludes what: two hands, shields, torches, beast feet; enchanted arrows | B-029, B-030 | S | done 29 Dec (`two-hands-leave-no-shield`) |
 | D-c | Crafts, one offer for a mixed deal, probes and traps, evidence | B-070 to B-072, B-073 | M: done 30 Dec (`crafts.txt`, `dealings.txt`, `nights.txt`) |
 

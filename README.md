@@ -1,7 +1,7 @@
 # Project Ashlands
 
 A new engine, in Unreal Engine 5.9, that plays **your own copy** of The Elder Scrolls III: Morrowind with its two expansions. It reads the game's files as they are,
-at run time, and adds modern light, controls and comforts. It holds nothing of the original: no models, pictures, sounds, texts or scripts.
+at run time, and adds modern light, controls and comforts. It holds no models, pictures, sounds, books, dialogue or scripts of the original, only the names and ids it needs to find them.
 
 **Source code only.** There is no game to download here. You build it yourself, and you need the original game.
 
@@ -16,8 +16,8 @@ How it was made is part of the project: [docs/how-it-was-built.md](docs/how-it-w
 
 ## A clean-room reimplementation
 Ashlands is a clean-room reimplementation of the Morrowind engine, with [OpenMW](https://openmw.org), the free engine for the same game, as the reference it was **audited against**. We took no code from
-OpenMW, from any other engine for this game, or from the original's programs, and on 28 December 2026 our code was compared with OpenMW and over thirty other public projects to test that
-([the report](docs/audit-originality-2026-12-28.md)).
+OpenMW, from any other engine for this game, or from the original's programs, and that was tested twice: on 28 December 2026 the code of that day was compared with OpenMW and over thirty other public projects ([the report](docs/audit-originality-2026-12-28.md)), and on
+30 December the code of that day with six. The second found a few lines in a row that are the game's own names, and one short routine of a shader that is common among shader authors; it has been replaced.
 
 | | May look at OpenMW | Writes our code |
 |---|---|---|
@@ -25,17 +25,17 @@ OpenMW, from any other engine for this game, or from the original's programs, an
 | **Implementing agents** | No | Yes |
 
 - **They share no context.** Each audit was a new AI agent, started for that one task. Its conversation, its notes and the files it opened were never given to the agents that write the engine. The source
-  was downloaded to a folder of its own and deleted afterwards (for one of the five the record does not say so).
+  was downloaded to a folder of its own and deleted afterwards (for one of them the record does not say so).
 - **Only a written report comes across:** what an engine for this game must do, or where ours behaves differently, in plain language. Code, formulas, constants and structure were forbidden in the reports,
-  which were checked for them before use. Three of the five are here: [gaps](docs/audit-2026-12.md), [originality](docs/audit-originality-2026-12-28.md),
-  [completeness](docs/audit-2026-12-29.md).
+  which were checked for them before use. Each audit is listed in [provenance](docs/provenance.md), section 4; four of the reports are here: [gaps](docs/audit-2026-12.md), [originality](docs/audit-originality-2026-12-28.md),
+  [completeness](docs/audit-2026-12-29.md), and [again](docs/audit-2026-12-30.md).
 - **What the engine is written from:** the game's own data files, measured and tested ([spec/](spec/README.md)); public knowledge of the game; design of our own; and the original game seen in play.
 - **The original's programs were never opened.** No `.exe` or `.dll` of Morrowind was read, decompiled or disassembled, and none is needed to build or run this. Only the game's data is: its records, models,
   pictures, sounds and texts, from your own copy, at run time.
 
 **Where it fell short,** as a claim like this is only worth something with its exceptions:
-- In the first of five audits, nine of 832 lines told *how* something is worked out. The implementing agent, who checked the report, saw them before it cut them.
-- The third audit left a list of names of script functions, which was compared with ours. The names belong to the game's own script language, but for seldom used ones that was our way to them.
+- In the first of the audits, nine of 832 lines told *how* something is worked out. The implementing agent, who checked the report, saw them before it cut them.
+- The third audit left a list of names of script functions, which was compared with ours. The names belong to the game's own script language, but for seldom used ones that was our way to them. The audit of 30 December read such a list once more, to confirm that none is missing.
 - The comparison found one piece of ours, the rules for prices and for how much people like you, too much like another project's, without a source we could name. Both were designed anew.
 - The same agents often wrote both the specifications and the code. The wall stands between us and OpenMW, not between those two.
 - What the AI models had seen in their training, nobody can list.
@@ -54,9 +54,10 @@ The rules are on purpose not all the original's: blows always land, for one ([PL
 ## Playing it
 You need Windows, a graphics card that can trace rays for the full light (without, it falls back to simpler light), Unreal Engine 5.9 from the Epic Games Launcher, Visual Studio with C++, and
 Morrowind with Tribunal and Bloodmoon, in English. **Only the Steam edition works so far.** The game recognises your copy by its files, and it knows only
-Steam's. Copies from the CDs or from GOG are looked for as well, but are turned away for now, even though they are just as genuine: nobody here has one to take the fingerprints of its files from.
+Steam's. Copies from the CDs or from GOG are looked for as well, but are turned away for now, even though they are just as genuine: nobody here has one to take the fingerprints of its files from. If yours
+is turned away, the game writes them into a list and says where it is; send it in.
 
-1. Install the original. The game looks for it through Steam and in the usual folders, and asks for the folder if it finds nothing. That is: the original's own entry in the Windows registry and GOG's usual folders. (`ASH_MW_DATA` can name the `Data Files` folder too.)
+1. Install the original. The game looks for it through Steam, in the original's own entry in the Windows registry and in GOG's usual folders, and asks for the folder if it finds nothing. (`ASH_MW_DATA` can name the `Data Files` folder too.)
 2. `bash tools/build.sh` (Git Bash; set `UE_ROOT` if Unreal is not in `Epic Games\UE_5.9` in your user folder).
 3. For the films (the opening, the dreams, the endings): install FFmpeg, for instance with `winget install BtbN.FFmpeg.LGPL.9.0`, or put `ffmpeg.exe` into `Ashlands\FFmpeg`. The game starts it to read the films from your own
    install as they play. Without it they are passed by, and nothing else changes.
@@ -74,8 +75,7 @@ macOS and Linux are meant to work and have not been tried.
 Commit numbers in the documents belong to a private repository from before the release; this one began with a single commit.
 
 ## Licence
-[PolyForm Noncommercial 1.0.0](LICENSE.md): use it, change it and share it, but not for money. How far copyright reaches in code written by AI is not settled; the licence covers whatever
-rights there are.
+[PolyForm Noncommercial 1.0.0](LICENSE.md): use it, change it and share it, but not for money.
 
 It covers our own work only:
 - **The original game** stays under Bethesda's licence, which is between you and Bethesda. Do not pass its files on, with this or without.
@@ -84,8 +84,6 @@ It covers our own work only:
 
 Project Ashlands uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere.
 Unreal® Engine, Copyright 1998 - 2026, Epic Games, Inc. All rights reserved.
-
-What we checked, and what is open: [docs/terms-check.md](docs/terms-check.md). It is not legal advice.
 
 ## Building the format library
 

@@ -108,6 +108,7 @@ struct ActorData {             // NPC_ and CREA
     std::array<float, 3> packageTo{};  // original units
     std::string packageWho;            // F, E: the actor id
     int16_t packageHours = 0;
+    std::vector<std::array<float, 3>> round;  // every place of the travel orders, in order: two or more are walked one after another
 };
 constexpr uint32_t kNpcFemale = 0x1;
 

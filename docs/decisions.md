@@ -2,7 +2,7 @@
 
 > **Written afterwards**, on 28 December 2026, from the git history up to `6b1c4b8`, the project's documents and the
 > main development session log. Nobody kept this list at the time. "Log" means a dated entry in that private session
-> log; the log is not in the repository. Times are local (UTC+11). Where no reason was found, the entry says
+> log; the log is not in the repository. Times are local. Where no reason was found, the entry says
 > **reason not recorded**.
 
 Status: **in force**, **superseded**, **reversed** or **closed**.

@@ -527,3 +527,14 @@ wait journal MS_VampireCure == 50 within 60
 wait global pcvampire == -1 within 10
 expect knows vampire berne specials == 0
 expect knows vampire sun damage == 0
+
+# The face the data keeps for vampires of one's race, until the cure (C-006).
+case: a-vampire-has-another-face
+tags: quick
+cell: Balmora, Guild of Mages
+let own = player-look
+expect player-look !~ _v_
+run set PCVampire to 1
+expect player-look ~ _v_
+run set PCVampire to 0
+expect player-look !~ _v_

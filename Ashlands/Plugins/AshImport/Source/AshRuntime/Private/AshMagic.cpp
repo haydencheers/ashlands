@@ -929,6 +929,28 @@ void UAshMagicSubsystem::Launch(const std::vector<ash::esm::MagicEffect>& Effect
 	Bolts.Add(MoveTemp(Bolt));
 }
 
+void UAshMagicSubsystem::ScriptBurst(AActor* From, const FString& SpellId)
+{
+	const ash::esm::WorldDatabase* D = Db();
+	const ash::esm::SpellData* Sp = D ? D->findSpell(MgS(SpellId)) : nullptr;
+	UWorld* W = GetGameInstance()->GetWorld();
+	const APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+	const APawn* Me = PC ? PC->GetPawn() : nullptr;
+	if (!Sp || !From || !Me) return;
+	const FVector At = From->GetActorLocation();
+	if (FVector::Dist(At, Me->GetActorLocation()) < 400.f) ScriptCast(nullptr, SpellId);
+	// Others only as far as the spell itself reaches about it: one without a reach is for whoever set it off.
+	int32 Area = 0;
+	for (const ash::esm::MagicEffect& E : Sp->effects) if (E.range != ash::magic::kRangeSelf) Area = FMath::Max(Area, int32(E.area));
+	if (Area > 0)
+		for (TObjectIterator<UAshCombatComponent> It; It; ++It)
+			if (It->GetWorld() == W && It->GetOwner() && It->GetOwner() != Me && It->GetOwner() != From && FVector::Dist(It->GetOwner()->GetActorLocation(), At) <= Area * kFootCm)
+				ScriptCast(It->GetOwner(), SpellId);
+	std::vector<ash::esm::MagicEffect> Shown = Sp->effects;
+	for (ash::esm::MagicEffect& E : Shown) E.range = ash::magic::kRangeTarget;
+	Flash(At, Shown, ash::magic::kRangeTarget, true);
+}
+
 void UAshMagicSubsystem::Burst(const FVector& At, AActor* Hit, const std::vector<ash::esm::MagicEffect>& Effects, const FString& Source)
 {
 	TSet<AActor*> Targets;

@@ -1,4 +1,4 @@
-# Project Ashlands — Clean-Room Engine and Remaster Plan
+# Project Ashlands: plan of a clean-room engine
 
 *Status: draft v0.2 (2026-12-23). Working codename: **Project Ashlands** (we should not use "Morrowind" or "Elder Scrolls" in a product name — those are Bethesda/ZeniMax trademarks).*
 
@@ -17,7 +17,7 @@ This is an original engine. Its job is to read the player's own copy of the game
 - Public format and game-mechanics write-ups that are **not** derived from OpenMW and are licensed for reuse. Examples: UESP wiki pages on game mechanics, and NifTools' `nif.xml` (its licence is not clear to us: facts only, each checked against our own data). Check each source's license before using it, and record it.
 
 **Forbidden sources**
-- OpenMW source, documentation, wiki, issue tracker and forum code snippets. The controlled exceptions are five audits by agents of their own, which may say only in plain language *what* an engine does or where ours falls short. What each was asked, what came back and where that was weak: docs/provenance.md §4.
+- OpenMW source, documentation, wiki, issue tracker and forum code snippets. The controlled exceptions are audits by agents of their own, which may say only in plain language *what* an engine does or where ours falls short. What each was asked, what came back and where that was weak: docs/provenance.md §4.
 - Code from any other GPL engine or tool for this game.
 - Disassembly or decompilation of `Morrowind.exe`. The EULA prohibits it, and it would contaminate the clean room.
 
@@ -36,7 +36,7 @@ The build is private until the release, which the owner wants by 3 January 2027 
   - A byte hash of every original file, and of every decoded payload (texture pixels, mesh vertex buffers, audio samples).
   - A perceptual hash for textures, to catch an original that was only resaved or resized.
   - A geometry fingerprint for meshes (vertex count, bounds, sorted positions).
-- **Remastered assets.** We plan to distribute them, and that is common practice in the modding scene. They are still derivative works, though. Distribution depends on Bethesda tolerating it, not on a right we hold. The more an asset is reinterpreted rather than upscaled, the safer it is. Bethesda's present terms were read on 29 December 2026 ([docs/terms-check.md](docs/terms-check.md)): none we found permits it.
+- **New art.** None is distributed with the engine but grass and small clutter drawn by script. Whether anything more ever is, is open; the terms were read on 29 December 2026.
 - **AI model licences.** Every model in the pipeline needs weights licensed for producing distributable output. Record the model and version on each asset.
 - **Fonts.** The fonts in `Data Files/Fonts` are licensed typefaces (for example Magic Cards and Century Gothic). Replace them with openly licensed fonts.
 - **Engine code** is all ours, so we can choose any license for it.
@@ -330,7 +330,7 @@ New features of ours, planned as pieces of their own and no longer kept as defec
 
 - **Platforms:** Windows, macOS and Linux.
   - All format and data code (`AshFormats`) is portable C++20 with no Unreal or OS dependency.
-  - The Mac mini doubles as the macOS build and test machine (Metal, Apple Silicon).
+  - A Mac doubles as the macOS build and test machine (Metal, Apple Silicon).
   - Linux is tested via Vulkan builds.
 - **Development:** Claude.
 - **Review:** done by you. To keep about 15k assets manageable:

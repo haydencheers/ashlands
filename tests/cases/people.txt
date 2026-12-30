@@ -151,3 +151,18 @@ run @fargoth: Equip "iron_cuirass"
 expect outfit fargoth ~ iron_cuirass
 run @fargoth: RemoveItem "iron_cuirass" 1
 expect outfit fargoth ~ ebony_cuirass
+
+# Several travel orders in one record are a round: walked one after another, again and again (81 people and creatures of the masters; C-004).
+case: they-walk-their-rounds
+cell: Shulk Egg Mine, Mining Camp
+run Player->SetInvisible 1
+wait round miner juillen > 3 within 240
+
+case: she-rests-between-rounds
+cell: Tower of Tel Fyr, Hall of Fyr
+wait round alfe fyr > 1 within 180
+# a script's order takes the place of it
+run @alfe fyr: AiWander 0 0 0
+let done = round alfe fyr
+pause 40
+expect round alfe fyr == $done

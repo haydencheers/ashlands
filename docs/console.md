@@ -52,6 +52,7 @@ The log is `Ashlands/Saved/Logs/Ashlands.log`; a packaged game has its own `Ashl
 | `Ash.Later` | `<hours>` | Lets so many hours pass at once: shops refill, the day goes on. **Saved.** | `Ash.Later 24` |
 | `Ash.Weather` | `[name] [now]` | Changes the weather outdoors: clear, cloudy, foggy, overcast, rain, thunder, ash, blight, snow, blizzard (or 0 to 9). It comes slowly, or at once with `now`; later it changes again by itself. Alone: says what it is. **Saved.** | `Ash.Weather rain now` |
 | `Ash.Puddles` | `number` | How far puddles spread in rain: 0 as made, 0.1 clearly more, -1 none. |
+| `Ash.IdleView` | `seconds` | How long nothing is touched until the view goes slowly round the character: -1 as the data has it (30), 0 never. |
 | `Ash.Film` | `[file]` | Shows a film from the Video folder (needs FFmpeg), or ends the one that is playing. |
 | `Ash.Films` | `0, 1 or 2` | 0 passes films by, 1 shows them, 2 also in unattended runs. |
 | `Ash.Splash` | `[power]` | Water thrown up two metres ahead of you, from 200 (a step) to 750 (a leap off a bridge). | `Ash.Splash 700` |

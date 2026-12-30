@@ -51,6 +51,9 @@ public:
 	// actor blocked for StuckSlipSeconds slips past the obstacle so scripted sequences never stall (no pathfinding yet, I).
 	enum class EPackage : uint8 { Wander, Travel, Escort, Follow };
 	void AiWander(float Range, float DurationSeconds = 0.f);
+	TArray<FVector> Round;   // places their record sends them to one after another, again and again, as long as no script has other orders
+	bool bRests = false;     // stands for a while before each round
+	int32 RoundsWalked = 0;  // places reached (tests)
 	void WalkBack(const FVector& To);  // a walk there, and then what they always do: no order
 	void AiTravel(const FVector& Dest);
 	void AiEscort(AActor* Who, const FVector& Dest);
@@ -96,6 +99,9 @@ private:
 	TOptional<float> GroundBelow(const FVector& At) const;
 	mutable float GroundUpright = 1.f;  // how level the last ground found was (1: flat)
 	bool TooDeep(float GroundZ) const { return bHasWaterLevel && GroundZ < WaterLevel - MaxWadeDepth; }
+	bool WalksRound() const { return Round.Num() > 1 && Walk && WalkSpeed > 0.f; }
+	int32 RoundAt = 0;
+	bool bOnRound = false;
 	bool CanWander() const { return WanderDistance > 0.f && Walk && WalkSpeed > 0.f; }
 
 	USkinnedMeshComponent* Mesh = nullptr;

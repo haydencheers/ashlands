@@ -1511,17 +1511,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAshMapZoomCmd(TEXT("Ash.MapZoom"), T
 
 bool UAshMapSubsystem::QuestMarkers() const
 {
-	bool bOn = true;
-	if (GConfig) GConfig->GetBool(TEXT("Ashlands"), TEXT("QuestMarkers"), bOn, GGameUserSettingsIni);
-	return bOn;
-}
-
-void UAshMapSubsystem::SetQuestMarkers(bool bOn)
-{
-	if (!GConfig) return;
-	GConfig->SetBool(TEXT("Ashlands"), TEXT("QuestMarkers"), bOn, GGameUserSettingsIni);
-	GConfig->Flush(false, GGameUserSettingsIni);
-	SinceCheck = 1.f;
+	return true;  // always (the owner, 30 December)
 }
 
 void UAshMapSubsystem::UpdateQuest()

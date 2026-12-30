@@ -49,7 +49,6 @@ public:
 
 	// Quest markers (on unless turned off in the game menu; remembered).
 	bool QuestMarkers() const;
-	void SetQuestMarkers(bool bOn);
 	const FAshQuestMark& QuestMark() const { return Current; }
 	bool ClickQuest(const FString& Quest);
 	int32 MapQuests() const;  // rows in the open map's list, and which is chosen (tests)

@@ -167,14 +167,19 @@ FIntPoint Desktop()
 }
 
 // From small to large, none larger than the desktop.
-TArray<FIntPoint> ScreenSizes(bool bFull)
+TArray<FIntPoint> SizesFor(bool bFull)
 {
 	const FIntPoint D = Desktop();
-	TArray<FIntPoint> Out = {{1280, 720}, {1600, 900}, {1920, 1080}, {2560, 1080}, {2560, 1440}, {3440, 1440}, {3840, 2160}}, Card;
+	TArray<FIntPoint> Out = {{1280, 720}, {1280, 800}, {1366, 768}, {1600, 900}, {1920, 1080}, {1920, 1200}, {2560, 1080}, {2560, 1440}, {2560, 1600}, {2880, 1800}, {3440, 1440}, {3840, 1600},
+		{3840, 2160}, {3840, 2400}, {5120, 1440}, {5120, 2160}, {5120, 2880}, {6016, 3384}, {7680, 2160}, {7680, 4320}}, Card;
 	Out.RemoveAll([&](const FIntPoint& S) { return S.X > D.X || S.Y > D.Y; });
 	// Less than the whole desktop is the graphics card's to show.
 	if (bFull && !TestRun() && UKismetSystemLibrary::GetSupportedFullscreenResolutions(Card))
-		Out.RemoveAll([&](const FIntPoint& S) { return !Card.Contains(S); });
+	{
+		// Whatever the card and the screen agree on, from 1280 x 720 up, listed above or not.
+		Out.Reset();
+		for (const FIntPoint& S : Card) if (S.X >= 1280 && S.Y >= 720 && S.X <= D.X && S.Y <= D.Y) Out.AddUnique(S);
+	}
 	Out.AddUnique(D);
 	Out.Sort([](const FIntPoint& A, const FIntPoint& B) { return int64(A.X) * A.Y < int64(B.X) * B.Y; });
 	return Out;
@@ -192,13 +197,6 @@ void ApplyScreen()
 	G->SaveSettings();
 }
 
-void SetScreen(bool bFull, const FIntPoint& Size)
-{
-	Write(TEXT("FullScreen"), bFull ? 1.f : 0.f);
-	Write(TEXT("ScreenWidth"), float(Size.X));
-	Write(TEXT("ScreenHeight"), float(Size.Y));
-	ApplyScreen();
-}
 
 bool ScreenChosen() { return Read(TEXT("ScreenWidth"), 0.f) >= 640.f && Read(TEXT("ScreenHeight"), 0.f) >= 480.f; }
 }  // namespace
@@ -215,20 +213,17 @@ FIntPoint AshOptions::Resolution()
 	return TestRun() || GSystemResolution.ResX <= 0 ? FIntPoint(1600, 900) : FIntPoint(GSystemResolution.ResX, GSystemResolution.ResY);
 }
 
-void AshOptions::ToggleFullScreen()
+void AshOptions::SetScreen(bool bFull, const FIntPoint& Size)
 {
-	if (!FullScreen()) { SetScreen(true, Desktop()); return; }
-	const TArray<FIntPoint> Sizes = ScreenSizes(false);
-	SetScreen(false, Sizes.Contains(FIntPoint(1600, 900)) ? FIntPoint(1600, 900) : Sizes[0]);
+	Write(TEXT("FullScreen"), bFull ? 1.f : 0.f);
+	Write(TEXT("ScreenWidth"), float(Size.X));
+	Write(TEXT("ScreenHeight"), float(Size.Y));
+	ApplyScreen();
 }
 
-void AshOptions::NextResolution()
-{
-	const FIntPoint Now = Resolution();
-	const TArray<FIntPoint> Sizes = ScreenSizes(FullScreen());
-	const FIntPoint* Next = Sizes.FindByPredicate([&](const FIntPoint& S) { return int64(S.X) * S.Y > int64(Now.X) * Now.Y; });
-	SetScreen(FullScreen(), Next ? *Next : Sizes[0]);
-}
+TArray<FIntPoint> AshOptions::ScreenSizes(bool bFull) { return SizesFor(bFull); }
+FIntPoint AshOptions::DesktopSize() { return Desktop(); }
+bool AshOptions::IsTestRun() { return TestRun(); }
 
 // The windows are up to 860 units high and the screen counts as 1080: 1.2 is as far as all of them fit.
 float AshOptions::TextSize() { return FMath::Clamp(Read(TEXT("TextSize"), 1.f), 0.8f, 1.2f); }
@@ -285,10 +280,11 @@ void AshOptions::NextMusicVolume() { Cycle(TEXT("MusicVolume"), MusicVolume(), {
 void AshOptions::NextDifficulty() { Cycle(TEXT("Difficulty"), Difficulty(), {0.5f, 0.75f, 1.f, 1.5f, 2.f}); }
 
 bool AshOptions::ShowFps() { return Read(TEXT("ShowFps"), 0.f) > 0.f; }
-bool AshOptions::SlowHealing() { return Read(TEXT("SlowHealing"), 1.f) > 0.f; }
+// What we have added to make the game kinder is always there (the owner, 30 December); only tests can do without.
+bool AshOptions::SlowHealing() { return !TestRun() || Read(TEXT("SlowHealing"), 1.f) > 0.f; }
 float AshOptions::WalkingPace() { return Read(TEXT("WalkingPace"), 1.f); }
-bool AshOptions::StarterSpells() { return Read(TEXT("StarterSpells"), 0.f) > 0.f; }
-bool AshOptions::CompassEnemies() { return Read(TEXT("CompassEnemies"), 1.f) > 0.f; }
+bool AshOptions::StarterSpells() { return !TestRun() || Read(TEXT("StarterSpells"), 0.f) > 0.f; }
+bool AshOptions::CompassEnemies() { return !TestRun() || Read(TEXT("CompassEnemies"), 1.f) > 0.f; }
 void AshOptions::ToggleShowFps() { Write(TEXT("ShowFps"), ShowFps() ? 0.f : 1.f); }
 bool AshOptions::Behind() { return Read(TEXT("Behind"), 0.f) > 0.f; }
 void AshOptions::SetBehind(bool b) { Write(TEXT("Behind"), b ? 1.f : 0.f); }
@@ -296,12 +292,8 @@ float AshOptions::BehindAway() { return FMath::Clamp(Read(TEXT("BehindAway"), 23
 void AshOptions::SetBehindAway(float Cm) { Write(TEXT("BehindAway"), Cm); }
 bool AshOptions::MotionBlur() { return Read(TEXT("MotionBlur"), 0.f) > 0.f; }
 void AshOptions::ToggleMotionBlur() { Write(TEXT("MotionBlur"), MotionBlur() ? 0.f : 1.f); }
-bool AshOptions::SlowMagicka() { return Read(TEXT("SlowMagicka"), 1.f) > 0.f; }
-void AshOptions::ToggleSlowMagicka() { Write(TEXT("SlowMagicka"), SlowMagicka() ? 0.f : 1.f); }
-void AshOptions::ToggleSlowHealing() { Write(TEXT("SlowHealing"), SlowHealing() ? 0.f : 1.f); }
+bool AshOptions::SlowMagicka() { return !TestRun() || Read(TEXT("SlowMagicka"), 1.f) > 0.f; }
 void AshOptions::NextWalkingPace() { Cycle(TEXT("WalkingPace"), WalkingPace(), {1.f, 1.1f, 1.2f, 1.3f, 1.4f, 0.8f, 0.9f}); }
-void AshOptions::ToggleStarterSpells() { Write(TEXT("StarterSpells"), StarterSpells() ? 0.f : 1.f); }
-void AshOptions::ToggleCompassEnemies() { Write(TEXT("CompassEnemies"), CompassEnemies() ? 0.f : 1.f); }
 
 int32 AshOptions::MoreEnemies()
 {
@@ -363,7 +355,7 @@ void AshOptions::ResetTest()
 namespace
 {
 // Where a key counts: a key may do one thing in the game and another in the windows. Those that open a window close it as well.
-enum { kInGame = 1, kInWindows = 2, kEverywhere = 3 };
+enum { kInGame = 1, kInWindows = 2, kEverywhere = 3, kPad = 4 };  // kPad: a button of the controller, in the game (windows keep theirs)
 struct FBinding { const TCHAR* Name; FKey Default; int32 Where = kInGame; int32 Column = 0; };
 const TArray<FBinding>& Bindings()
 {
@@ -382,6 +374,11 @@ const TArray<FBinding>& Bindings()
 		{TEXT("In windows, take all"), EKeys::E, kInWindows, 1}, {TEXT("In windows, drop or note"), EKeys::R, kInWindows, 1}, {TEXT("In windows, page back"), EKeys::Q, kInWindows, 1},
 		{TEXT("In windows, page on"), EKeys::F, kInWindows, 1}, {TEXT("In windows, compare"), EKeys::X, kInWindows, 1}, {TEXT("In windows, pictures"), EKeys::G, kInWindows, 1},
 		{TEXT("In windows, sort"), EKeys::V, kInWindows, 1}, {TEXT("In windows, near or far map"), EKeys::L, kInWindows, 1},
+		{TEXT("Pad jump"), EKeys::Gamepad_FaceButton_Top, kPad}, {TEXT("Pad attack"), EKeys::Gamepad_RightTrigger, kPad}, {TEXT("Pad block"), EKeys::Gamepad_LeftTrigger, kPad},
+		{TEXT("Pad cast"), EKeys::Gamepad_RightShoulder, kPad}, {TEXT("Pad ready weapon"), EKeys::Gamepad_FaceButton_Left, kPad}, {TEXT("Pad sneak"), EKeys::Gamepad_RightThumbstick, kPad},
+		{TEXT("Pad always run"), EKeys::Gamepad_LeftThumbstick, kPad}, {TEXT("Pad use"), EKeys::Gamepad_FaceButton_Bottom, kPad, 1}, {TEXT("Pad character menu"), EKeys::Gamepad_FaceButton_Right, kPad, 1},
+		{TEXT("Pad journal"), EKeys::Gamepad_LeftShoulder, kPad, 1}, {TEXT("Pad map and view"), EKeys::Gamepad_Special_Left, kPad, 1}, {TEXT("Pad game menu"), EKeys::Gamepad_Special_Right, kPad, 1},
+		{TEXT("Pad quick key 1"), EKeys::Gamepad_DPad_Up, kPad, 1}, {TEXT("Pad quick key 2"), EKeys::Gamepad_DPad_Right, kPad, 1}, {TEXT("Pad quick key 3"), EKeys::Gamepad_DPad_Down, kPad, 1}, {TEXT("Pad quick key 4"), EKeys::Gamepad_DPad_Left, kPad, 1},
 	};
 	return All;
 }
@@ -451,16 +448,28 @@ void AshOptions::SetKey(const TCHAR* Action, FKey To)
 	ForgetKeys();
 }
 
-void AshOptions::ResetKeys()
+void AshOptions::ResetKeys(bool bPad)
 {
-	for (const FBinding& B : Bindings()) GConfig->RemoveKey(OptionSection(), *KeyEntry(B.Name), GGameUserSettingsIni);
+	for (const FBinding& B : Bindings()) if ((B.Where == kPad) == bPad) GConfig->RemoveKey(OptionSection(), *KeyEntry(B.Name), GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 	ForgetKeys();
+}
+
+// By the name an Xbox controller has for it (AshPad::Button turns it into the player's own).
+FString AshOptions::PadButton(const FKey& K)
+{
+	static const TPair<FKey, const TCHAR*> Names[] = {{EKeys::Gamepad_FaceButton_Bottom, TEXT("A")}, {EKeys::Gamepad_FaceButton_Right, TEXT("B")}, {EKeys::Gamepad_FaceButton_Left, TEXT("X")}, {EKeys::Gamepad_FaceButton_Top, TEXT("Y")},
+		{EKeys::Gamepad_LeftShoulder, TEXT("LB")}, {EKeys::Gamepad_RightShoulder, TEXT("RB")}, {EKeys::Gamepad_LeftTrigger, TEXT("LT")}, {EKeys::Gamepad_RightTrigger, TEXT("RT")}, {EKeys::Gamepad_Special_Left, TEXT("View")}, {EKeys::Gamepad_Special_Right, TEXT("Menu")},
+		{EKeys::Gamepad_LeftThumbstick, TEXT("left stick click")}, {EKeys::Gamepad_RightThumbstick, TEXT("right stick click")}, {EKeys::Gamepad_DPad_Up, TEXT("d-pad up")}, {EKeys::Gamepad_DPad_Right, TEXT("d-pad right")},
+		{EKeys::Gamepad_DPad_Down, TEXT("d-pad down")}, {EKeys::Gamepad_DPad_Left, TEXT("d-pad left")}};
+	for (const auto& N : Names) if (N.Key == K) return N.Value;
+	return FString();
 }
 
 FString AshOptions::KeyName(const TCHAR* Action)
 {
 	const FKey K = Key(Action);
+	if (K.IsGamepadKey()) return PadButton(K);
 	return K.IsValid() ? K.GetDisplayName().ToString() : FString(TEXT("no key"));
 }
 
@@ -504,10 +513,10 @@ const TCHAR* AshOptions::FixedKey(FKey Of)
 	return nullptr;
 }
 
-TArray<const TCHAR*> AshOptions::BindingNames()
+TArray<const TCHAR*> AshOptions::BindingNames(bool bPad)
 {
 	TArray<const TCHAR*> Out;
-	for (const FBinding& B : Bindings()) Out.Add(B.Name);
+	for (const FBinding& B : Bindings()) if ((B.Where == kPad) == bPad) Out.Add(B.Name);
 	return Out;
 }
 

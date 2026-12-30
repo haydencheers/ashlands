@@ -82,10 +82,10 @@ static FString ExpandActionKeys(const FString& In)
 			FString Key;
 			for (const auto& K : Keys) if (Name.Equals(K.Key, ESearchCase::IgnoreCase)) Key = AshOptions::KeyName(K.Value);
 			// On the controller the same actions have buttons.
-			static const TPair<const TCHAR*, const TCHAR*> Pad[] = {{TEXT("Activate"), TEXT("A")}, {TEXT("Journal"), TEXT("LB")}, {TEXT("Jump"), TEXT("Y")},
-				{TEXT("Run"), TEXT("Left stick click")}, {TEXT("ReadyItem"), TEXT("X")}, {TEXT("ReadyMagic"), TEXT("RB")}, {TEXT("RestMenu"), TEXT("B, then Rest")}};
+			static const TPair<const TCHAR*, const TCHAR*> Pad[] = {{TEXT("Activate"), TEXT("Pad use")}, {TEXT("Journal"), TEXT("Pad journal")}, {TEXT("Jump"), TEXT("Pad jump")},
+				{TEXT("Run"), TEXT("Pad always run")}, {TEXT("ReadyItem"), TEXT("Pad ready weapon")}, {TEXT("ReadyMagic"), TEXT("Pad cast")}, {TEXT("RestMenu"), TEXT("B, then Rest")}};
 			if (AshPad::Active())
-				for (const auto& K : Pad) if (Name.Equals(K.Key, ESearchCase::IgnoreCase)) Key = AshPad::Button(K.Value);
+				for (const auto& K : Pad) if (Name.Equals(K.Key, ESearchCase::IgnoreCase)) Key = AshPad::Button(FCString::Strncmp(K.Value, TEXT("Pad "), 4) == 0 ? AshOptions::KeyName(K.Value) : FString(K.Value));
 			Out += Key.IsEmpty() ? Name : Key;
 			I = J;
 			continue;

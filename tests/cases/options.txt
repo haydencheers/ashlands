@@ -44,17 +44,30 @@ wait view-angle == 100 within 5
 case: window-and-full-screen
 cell: Seyda Neen, Fargoth's House
 do Ash.Options
-expect option Full screen ~ no
-expect option Window size ~ 1600 x 900
-do Ash.OptionPick Window size
-expect option Window size ~ 1920 x 1080
+expect option Screen ~ window, 1600 x 900
+do Ash.OptionPick Screen
+expect option 1920 x 1080 ~ 1920
+# chosen, but nothing happens before Apply
+do Ash.OptionPick 1920 x 1080
+do Ash.OptionPick Back
+expect option Screen ~ window, 1600 x 900
+do Ash.OptionPick Screen
+do Ash.OptionPick 1920 x 1080
+do Ash.OptionPick Apply
+do Ash.OptionPick Keep it
 do Ash.OptionPick Full screen
-expect option Full screen ~ yes
-expect option Resolution ~ 2560 x 1440
-do Ash.OptionPick Resolution
-expect option Resolution ~ 1280 x 720
-do Ash.OptionPick Full screen
-expect option Window size ~ 1600 x 900
+do Ash.OptionPick 2560 x 1440
+do Ash.OptionPick Apply
+do Ash.OptionPick Go back
+do Ash.OptionPick Back
+expect option Screen ~ window, 1920 x 1080
+# not confirmed: it goes back by itself
+do Ash.OptionPick Screen
+do Ash.OptionPick 1280 x 720
+do Ash.OptionPick Apply
+wait option Apply ~ Apply within 20
+do Ash.OptionPick Back
+expect option Screen ~ window, 1920 x 1080
 do Ash.Pad Escape
 expect menu == 0
 
@@ -359,5 +372,34 @@ do Ash.Pad Down
 pause 0.2
 do Ash.Pad Enter
 wait heard > $before within 3
+do Ash.Pad Escape
+expect menu == 0
+
+# The controller's buttons can be set as well (B-104): what had the button takes the one given up; a key pressed there changes nothing.
+case: buttons-of-the-controller
+tags: quick
+cell: Seyda Neen, Fargoth's House
+expect key-of Pad jump == Y
+do Ash.Options
+do Ash.OptionPick Controller buttons
+do Ash.OptionPick Jump
+do Ash.Pad Gamepad_RightShoulder
+expect option-says ~ Jump is RB
+expect option-says ~ Cast is now Y
+expect key-of Pad jump == RB
+expect key-of Pad cast == Y
+do Ash.OptionPick Jump
+do Ash.Pad K
+expect option-says ~ Nothing changed
+expect key-of Pad jump == RB
+do Ash.OptionPick Use
+do Ash.Pad Gamepad_FaceButton_Bottom
+expect key-of Pad use == A
+do Ash.OptionPick Restore
+expect key-of Pad jump == Y
+expect key-of Pad cast == RB
+# the keys of the keyboard are another matter
+expect key-of Jump == Space Bar
+do Ash.OptionPick Back
 do Ash.Pad Escape
 expect menu == 0

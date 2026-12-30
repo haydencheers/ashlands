@@ -54,6 +54,7 @@ public:
 	bool IsTitleOpen() const { return Title.IsValid() || Options.IsValid(); }
 	bool IsAtTitle() const { return Title.IsValid() || (Options.IsValid() && bOptionsFromTitle); }  // not the options of a running game
 	void OpenLoadMenu();
+	void OpenLoadPeople(int32 From = 0);  // the characters who have saves, by name; then the saves of the one chosen
 	// One character's saves, newest first, from the given one on.
 	void OpenLoadMenuOf(const FString& Who, int32 From, bool bDelete = false);  // bDelete: to throw one away
 	// Every save, newest first; the same, of whoever is being played.
@@ -110,7 +111,7 @@ private:
 	void CloseOptions();
 	void FillOptions();
 	void FillBindings();
-	bool bBindingKeys = false;
+	bool bBindingKeys = false, bBindingPad = false;
 	bool bResetOptions = false;  // asked once whether to
 	void FocusMenu(TSharedPtr<SWidget> Widget);  // none: back to the game
 	float PlaySinceSave = 0.f;       // seconds of play since a file was written, for the timed autosave and the question before leaving

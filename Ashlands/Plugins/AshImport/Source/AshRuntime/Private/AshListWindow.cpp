@@ -191,3 +191,9 @@ FReply SAshListWindow::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key
 			}
 	return FReply::Unhandled();
 }
+
+void SAshListWindow::Say(const FString& NewStatus)
+{
+	Status = NewStatus;
+	if (StatusText) StatusText->SetText(FText::FromString(Status));
+}

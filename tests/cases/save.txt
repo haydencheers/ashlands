@@ -153,9 +153,15 @@ do Ash.Autosave
 press F5
 wait saves-mine == 2 within 3
 expect saves-people == $people + 2
-# whose, then which: the newest first
+# one's own first, the newest on top; from there the others, by name
 do Ash.LoadMenu
 wait box == 1 within 3
+expect box-buttons == 5
+expect box-button 0 ~ Quick save
+expect box-button 3 == Other characters...
+answer 3
+wait box == 1 within 3
+expect box-text ~ which character
 expect box-button 0 ~ Bert Tester
 expect box-button 0 ~ 2 saves
 expect box-button 1 ~ Ann Tester
@@ -273,8 +279,6 @@ do Ash.Save thrower-two
 expect saves-mine == 2
 do Ash.LoadMenu
 wait box == 1 within 3
-answer 0
-wait box == 1 within 3
 expect box-button 0 ~ thrower-two
 expect box-button 2 ~ Delete
 answer 2
@@ -336,14 +340,12 @@ expect box-button 0 == Try again
 expect box-button 1 == Load game
 answer 1
 wait box == 1 within 3
-expect box-button 0 ~ Dier
+expect box-button 0 ~ dier
 # B on the controller leaves the list
 do Ash.Pad Gamepad_FaceButton_Right
 wait box == 1 within 3
 expect box-button 0 == Try again
 answer 1
-wait box == 1 within 3
-answer 0
 wait box == 1 within 3
 answer 0
 travelled

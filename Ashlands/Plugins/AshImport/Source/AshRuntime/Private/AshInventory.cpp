@@ -666,7 +666,7 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 		}
 	}
 	if (!Text.IsEmpty() && bFoe) Text.Reset();
-	if (!Text.IsEmpty() && bPrompt) Text += FString::Printf(TEXT("\n(%s)"), AshPad::Active() ? *AshPad::Button(TEXT("A")) : *AshOptions::KeyName(TEXT("Activate")));
+	if (!Text.IsEmpty() && bPrompt) Text += FString::Printf(TEXT("\n(%s)"), AshPad::Active() ? *AshPad::Button(AshOptions::KeyName(TEXT("Pad use"))) : *AshOptions::KeyName(TEXT("Activate")));
 	if (AshHandy::DisplayHidden()) Text.Reset();
 	if (Text == FocusText) return;
 	FocusText = Text;

@@ -36,6 +36,7 @@ public:
 	bool Pick(int32 Index);
 	const TArray<FAshRow>& GetRows() const { return Rows; }
 	FString GetStatus() const { return Status; }
+	void Say(const FString& NewStatus);  // another line under the title, the rows as they are
 	int32 Marked() const  // the row the highlight is on (tests), or -1
 	{
 		return Buttons.IndexOfByPredicate([](const TWeakPtr<SWidget>& B) { const TSharedPtr<SWidget> W = B.Pin(); return W && (W->HasKeyboardFocus() || W->HasFocusedDescendants()); });

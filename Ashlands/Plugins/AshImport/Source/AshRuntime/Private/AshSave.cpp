@@ -9,6 +9,7 @@
 #include "AshListWindow.h"
 #include "AshTitleWindow.h"
 #include "AshKeyPage.h"
+#include "AshScreenPage.h"
 #include "AshOptions.h"
 #include "AshCompanions.h"
 #include "AshStray.h"
@@ -973,9 +974,7 @@ void UAshSaveSubsystem::OpenMenu()
 	UAshMessageSubsystem* M = GI->GetSubsystem<UAshMessageSubsystem>();
 	const UAshScriptSubsystem* Sc = GI->GetSubsystem<UAshScriptSubsystem>();
 	if (!M || !Sc || Sc->IsMenuMode() || IsLoading()) return;
-	const UAshMapSubsystem* Map = GI->GetSubsystem<UAshMapSubsystem>();
-	const FString Markers = Map && !Map->QuestMarkers() ? TEXT("Quest markers: off") : TEXT("Quest markers: on");
-	M->ShowWithCallback(TEXT("Game paused"), {TEXT("Continue"), TEXT("Save game"), TEXT("Load game"), TEXT("New game"), TEXT("Quit"), Markers, TEXT("Options"), TEXT("Controls")},
+	M->ShowWithCallback(TEXT("Game paused"), {TEXT("Continue"), TEXT("Save game"), TEXT("Load game"), TEXT("New game"), TEXT("Quit"), TEXT("Options"), TEXT("Controls")},
 		[WeakThis = TWeakObjectPtr<UAshSaveSubsystem>(this)](int32 Button)
 		{
 			UAshSaveSubsystem* Self = WeakThis.Get();
@@ -989,14 +988,12 @@ void UAshSaveSubsystem::OpenMenu()
 				else if (Button == 2) Self->OpenLoadMenu();
 				else if (Button == 3) Self->AskBeforeLeaving(TEXT("Start a new game?"), TEXT("Save, then start"), TEXT("Start without saving"), [](UAshSaveSubsystem& S) { S.NewGame(); });
 				else if (Button == 4) Self->AskBeforeLeaving(TEXT("Quit?"), TEXT("Save and quit"), TEXT("Quit without saving"), [](UAshSaveSubsystem& S) { S.Quit(); });
-				else if (Button == 6) Self->OpenOptions(false);
-				else if (Button == 7)
+				else if (Button == 5) Self->OpenOptions(false);
+				else if (Button == 6)
 				{
 					Self->OpenOptions(false);
 					if (UAshGamepadSubsystem* G = Self->GetGameInstance()->GetSubsystem<UAshGamepadSubsystem>()) G->ToggleGuide();
 				}
-				else if (Button == 5)
-					if (UAshMapSubsystem* Mp = Self->GetGameInstance()->GetSubsystem<UAshMapSubsystem>()) Mp->SetQuestMarkers(!Mp->QuestMarkers());
 			}));
 		});
 	// The whole world holds still behind the game menu: people, animation, physics and sound.
@@ -1179,8 +1176,15 @@ bool UAshSaveSubsystem::Discard(const FString& Slot)
 	return true;
 }
 
-// Who to go on with, when more than one has saves; else straight to the saves.
+// In a game: the saves of whoever is being played, and from there the others. From the title: the characters by name, then their saves. Each is
+// known by an id of their own (FAshSaveData::Who), so two of the same name stay two.
 void UAshSaveSubsystem::OpenLoadMenu()
+{
+	if (!bOptionsFromTitle && !Who.IsEmpty() && Saves().ContainsByPredicate([this](const FAshSaveInfo& I) { return I.Who == Who; })) OpenLoadMenuOf(Who, 0);
+	else OpenLoadPeople();
+}
+
+void UAshSaveSubsystem::OpenLoadPeople(int32 From)
 {
 	const TArray<FAshSaveInfo> All = Saves();
 	if (All.IsEmpty()) { Say(TEXT("There is no saved game.")); LeaveLoadMenu(); return; }
@@ -1189,18 +1193,24 @@ void UAshSaveSubsystem::OpenLoadMenu()
 	for (const FAshSaveInfo& I : All)
 		if (++Count.FindOrAdd(I.Who) == 1) Newest.Add(&I);
 	if (Newest.Num() == 1) { OpenLoadMenuOf(Newest[0]->Who, 0); return; }
-	if (Newest.Num() > 9) Newest.SetNum(9);
+	From = FMath::Clamp(From, 0, Newest.Num() - 1);
 	TArray<FString> Buttons, People_;
-	for (const FAshSaveInfo* I : Newest)
+	for (int32 K = From; K < Newest.Num() && K < From + kSaveRows; ++K)
 	{
+		const FAshSaveInfo* I = Newest[K];
 		const int32 N = Count[I->Who];
-		Buttons.Add(FString::Printf(TEXT("%s, %s  -  %d %s, last %s"), *I->Name, *I->About, N, N == 1 ? TEXT("save") : TEXT("saves"), *SaveWhen(*I)));
+		Buttons.Add(FString::Printf(TEXT("%s  >    %s, %d %s"), *I->Name, *I->About, N, N == 1 ? TEXT("save") : TEXT("saves")));
 		People_.Add(I->Who);
 	}
-	Buttons.Add(TEXT("Cancel"));
-	Choose(TEXT("Load game: whose?"), Buttons, [People_](UAshSaveSubsystem& Self, int32 Button)
+	const int32 More = From + People_.Num() < Newest.Num() ? Buttons.Add(FString::Printf(TEXT("More characters (%d)"), Newest.Num() - From - People_.Num())) : INDEX_NONE;
+	const bool bOwn = From == 0 && !bOptionsFromTitle && !Who.IsEmpty() && Count.Contains(Who);
+	Buttons.Add(From > 0 || bOwn ? TEXT("Back") : TEXT("Cancel"));
+	Choose(TEXT("Load game: which character?"), Buttons, [People_, More, From, bOwn](UAshSaveSubsystem& Self, int32 Button)
 	{
 		if (People_.IsValidIndex(Button)) Self.OpenLoadMenuOf(People_[Button], 0);
+		else if (More != INDEX_NONE && Button == More) Self.OpenLoadPeople(From + kSaveRows);
+		else if (From > 0) Self.OpenLoadPeople(From - kSaveRows);
+		else if (bOwn) Self.OpenLoadMenuOf(Self.Who, 0);
 		else Self.LeaveLoadMenu();
 	});
 }
@@ -1208,7 +1218,7 @@ void UAshSaveSubsystem::OpenLoadMenu()
 void UAshSaveSubsystem::OpenLoadMenuOf(const FString& Whose, int32 From, bool bDelete)
 {
 	const TArray<FAshSaveInfo> Mine = Saves().FilterByPredicate([&](const FAshSaveInfo& I) { return I.Who == Whose; });
-	if (Mine.IsEmpty()) { OpenLoadMenu(); return; }  // the last one was thrown away
+	if (Mine.IsEmpty()) { OpenLoadPeople(); return; }  // the last one was thrown away
 	From = FMath::Clamp(From, 0, Mine.Num() - 1);
 	TArray<FString> Buttons, Slots;
 	for (int32 I = From; I < Mine.Num() && I < From + kSaveRows; ++I)
@@ -1218,10 +1228,13 @@ void UAshSaveSubsystem::OpenLoadMenuOf(const FString& Whose, int32 From, bool bD
 	}
 	const int32 Older = From + Slots.Num() < Mine.Num() ? Buttons.Add(FString::Printf(TEXT("Older saves (%d)"), Mine.Num() - From - Slots.Num())) : INDEX_NONE;
 	const int32 Throw = bDelete ? INDEX_NONE : Buttons.Add(TEXT("Delete a save..."));
-	const bool bBack = bDelete || From > 0 || People() > 1;
+	// One's own saves are where the menu begins; the others are a step further in.
+	const bool bMine = !bOptionsFromTitle && Whose == Who;
+	const int32 Others = bMine && !bDelete && From == 0 && People() > 1 ? Buttons.Add(TEXT("Other characters...")) : INDEX_NONE;
+	const bool bBack = bDelete || From > 0 || (!bMine && People() > 1);
 	Buttons.Add(bBack ? TEXT("Back") : TEXT("Cancel"));
 	const TArray<FString> Labels = Buttons;
-	Choose(FString::Printf(TEXT("%s\n%s, %s"), bDelete ? TEXT("Delete which save?") : TEXT("Load game"), *Mine[0].Name, *Mine[0].About), Buttons, [Slots, Labels, Older, Throw, bBack, bDelete, Whose, From](UAshSaveSubsystem& Self, int32 Button)
+	Choose(FString::Printf(TEXT("%s\n%s, %s"), bDelete ? TEXT("Delete which save?") : TEXT("Load game"), *Mine[0].Name, *Mine[0].About), Buttons, [Slots, Labels, Older, Throw, Others, bBack, bDelete, Whose, From](UAshSaveSubsystem& Self, int32 Button)
 	{
 		const auto Again = [Whose, From, bDelete](UAshSaveSubsystem& S) { S.OpenLoadMenuOf(Whose, From, bDelete); };
 		if (Slots.IsValidIndex(Button) && bDelete)
@@ -1234,9 +1247,10 @@ void UAshSaveSubsystem::OpenLoadMenuOf(const FString& Whose, int32 From, bool bD
 		else if (Slots.IsValidIndex(Button)) Self.LoadOr(Slots[Button], Again);
 		else if (Older != INDEX_NONE && Button == Older) Self.OpenLoadMenuOf(Whose, From + kSaveRows, bDelete);
 		else if (Throw != INDEX_NONE && Button == Throw) Self.OpenLoadMenuOf(Whose, From, true);
+		else if (Others != INDEX_NONE && Button == Others) Self.OpenLoadPeople();
 		else if (From > 0) Self.OpenLoadMenuOf(Whose, From - kSaveRows, bDelete);
 		else if (bDelete) Self.OpenLoadMenuOf(Whose, 0);
-		else if (bBack) Self.OpenLoadMenu();
+		else if (bBack) Self.OpenLoadPeople();
 		else Self.LeaveLoadMenu();
 	});
 }
@@ -1454,10 +1468,11 @@ void UAshSaveSubsystem::OpenOptions(bool bFromTitle)
 
 void UAshSaveSubsystem::CloseOptions()
 {
+	AshScreenPage::Cancel();
 	if (!Options.IsValid()) return;
 	if (GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Options.ToSharedRef());
 	Options.Reset();
-	bBindingKeys = bResetOptions = false;
+	bBindingKeys = bBindingPad = bResetOptions = false;
 	FocusMenu(nullptr);
 	if (bOptionsFromTitle) OpenTitle();
 }
@@ -1471,7 +1486,7 @@ void UAshSaveSubsystem::FillBindings()
 		if (AAshPlayerCharacter* P = PC ? Cast<AAshPlayerCharacter>(PC->GetPawn()) : nullptr) P->Rebind();
 		if (UAshTravelSubsystem* T = GetGameInstance()->GetSubsystem<UAshTravelSubsystem>()) T->Rebind(W);
 	};
-	AshKeyPage::Fill(Options.ToSharedRef(), Apply, [this]() { bBindingKeys = false; FillOptions(); });
+	AshKeyPage::Fill(Options.ToSharedRef(), Apply, [this]() { bBindingKeys = bBindingPad = false; FillOptions(); }, FString(), bBindingPad);
 }
 
 void UAshSaveSubsystem::FillOptions()
@@ -1479,7 +1494,6 @@ void UAshSaveSubsystem::FillOptions()
 	if (!Options.IsValid()) return;
 	if (bBindingKeys) { FillBindings(); return; }
 	static const TCHAR* Qualities[4] = {TEXT("low"), TEXT("medium"), TEXT("high"), TEXT("epic")};
-	const UAshMapSubsystem* Map = GetGameInstance()->GetSubsystem<UAshMapSubsystem>();
 	TArray<FAshRow> Rows;
 	auto Row = [this, &Rows](int32 Column, const FString& Label, TFunction<void()> Change)
 	{
@@ -1509,17 +1523,12 @@ void UAshSaveSubsystem::FillOptions()
 	Row(1, AshOptions::FrameLimit() > 0 ? FString::Printf(TEXT("Frame limit: %d"), AshOptions::FrameLimit()) : FString(TEXT("Frame limit: none")), []() { AshOptions::NextFrameLimit(); });
 	Row(1, FString::Printf(TEXT("Colours for the colour-blind: %s"), AshOptions::PlainColours() ? TEXT("on") : TEXT("off")), []() { AshOptions::TogglePlainColours(); });
 	Row(1, Autosave > 0.f ? FString::Printf(TEXT("Autosave: every %d minutes"), int32(Autosave)) : FString(TEXT("Autosave: off")), []() { AshOptions::NextAutosaveMinutes(); });
-	Row(1, FString::Printf(TEXT("Quest markers: %s"), Map && !Map->QuestMarkers() ? TEXT("off") : TEXT("on")), [this]()
-	{
-		if (UAshMapSubsystem* M = GetGameInstance()->GetSubsystem<UAshMapSubsystem>()) M->SetQuestMarkers(!M->QuestMarkers());
-	});
 	Row(0, FString::Printf(TEXT("Music: %d%%"), FMath::RoundToInt(AshOptions::MusicVolume() * 100)), []() { AshOptions::NextMusicVolume(); });
 	Row(0, FString::Printf(TEXT("Voices: %d%%"), FMath::RoundToInt(AshOptions::VoiceVolume() * 100)), []() { AshOptions::NextVoiceVolume(); });
 	Row(0, FString::Printf(TEXT("Effects: %d%%"), FMath::RoundToInt(AshOptions::EffectsVolume() * 100)), []() { AshOptions::NextEffectsVolume(); });
 	Row(0, FString::Printf(TEXT("Footsteps: %d%%"), FMath::RoundToInt(AshOptions::FootstepsVolume() * 100)), []() { AshOptions::NextFootstepsVolume(); });
 	Row(0, FString::Printf(TEXT("Subtitles: %s"), AshOptions::Subtitles() ? TEXT("on") : TEXT("off")), []() { AshOptions::ToggleSubtitles(); });
-	Row(1, FString::Printf(TEXT("Full screen: %s"), AshOptions::FullScreen() ? TEXT("yes") : TEXT("no")), []() { AshOptions::ToggleFullScreen(); });
-	Row(1, FString::Printf(TEXT("%s: %d x %d"), AshOptions::FullScreen() ? TEXT("Resolution") : TEXT("Window size"), AshOptions::Resolution().X, AshOptions::Resolution().Y), []() { AshOptions::NextResolution(); });
+	Rows.Add({TEXT("Screen: ") + AshScreenPage::Now() + TEXT("..."), 1, true, [this]() { AshScreenPage::Fill(Options.ToSharedRef(), [this]() { FillOptions(); }); }});
 	Row(1, FString::Printf(TEXT("Text and menu size: %d%%"), FMath::RoundToInt(AshOptions::TextSize() * 100)), []() { AshOptions::NextTextSize(); });
 	Row(1, FString::Printf(TEXT("Brightness: %.1f"), AshOptions::Brightness()), []() { AshOptions::NextBrightness(); });
 	Row(1, FString::Printf(TEXT("Fire: %s"), AshOptions::RealFire() ? TEXT("with depth") : TEXT("original")), []() { AshOptions::ToggleRealFire(); });
@@ -1531,18 +1540,15 @@ void UAshSaveSubsystem::FillOptions()
 	const float Hard = AshOptions::Difficulty();
 	Row(1, FString::Printf(TEXT("Difficulty: %s"), Hard < 0.6f ? TEXT("very easy") : Hard < 0.9f ? TEXT("easy") : Hard < 1.2f ? TEXT("normal") : Hard < 1.7f ? TEXT("hard") : TEXT("very hard")), []() { AshOptions::NextDifficulty(); });
 	Row(0, FString::Printf(TEXT("Walking speed: %d%%"), FMath::RoundToInt(AshOptions::WalkingPace() * 100)), []() { AshOptions::NextWalkingPace(); });
-	Row(1, FString::Printf(TEXT("Health comes back slowly: %s"), AshOptions::SlowHealing() ? TEXT("yes") : TEXT("no")), []() { AshOptions::ToggleSlowHealing(); });
-	Row(1, FString::Printf(TEXT("Magicka comes back slowly: %s"), AshOptions::SlowMagicka() ? TEXT("yes") : TEXT("no")), []() { AshOptions::ToggleSlowMagicka(); });
-	Row(1, FString::Printf(TEXT("Enemies on the compass: %s"), AshOptions::CompassEnemies() ? TEXT("on") : TEXT("off")), []() { AshOptions::ToggleCompassEnemies(); });
 	static const TCHAR* const Many[3] = {TEXT("off"), TEXT("some"), TEXT("many")};
 	if (UAshLivelySubsystem* L = GetGameInstance()->GetSubsystem<UAshLivelySubsystem>(); L && L->IsInstalled())
 		Row(1, FString::Printf(TEXT("More enemies in the wilds: %s"), Many[AshOptions::MoreEnemies()]), []() { AshOptions::NextMoreEnemies(); });
 	static const TCHAR* const Dense[4] = {TEXT("off"), TEXT("low"), TEXT("medium"), TEXT("high")};
 	if (UAshScatterSubsystem* S = GetGameInstance()->GetSubsystem<UAshScatterSubsystem>(); S && S->IsInstalled())
 		Row(1, FString::Printf(TEXT("Grass and clutter: %s"), Dense[AshOptions::GrassAndClutter()]), []() { AshOptions::NextGrassAndClutter(); });
-	Row(1, FString::Printf(TEXT("Basic healing and fire spell: %s"), AshOptions::StarterSpells() ? TEXT("given") : TEXT("not given")), []() { AshOptions::ToggleStarterSpells(); });
 	Row(1, FString::Printf(TEXT("Frames per second: %s"), AshOptions::ShowFps() ? TEXT("shown") : TEXT("hidden")), []() { AshOptions::ToggleShowFps(); });
 	Rows.Add({TEXT("Key bindings..."), 0, true, [this]() { bBindingKeys = true; FillOptions(); }});
+	Rows.Add({TEXT("Controller buttons..."), 0, true, [this]() { bBindingKeys = bBindingPad = true; FillOptions(); }});
 	Row(0, TEXT("Controls..."), [this]() { if (UAshGamepadSubsystem* G = GetGameInstance()->GetSubsystem<UAshGamepadSubsystem>()) G->ToggleGuide(); });
 	Row(0, TEXT("Credits..."), [this]() { if (UAshGamepadSubsystem* G = GetGameInstance()->GetSubsystem<UAshGamepadSubsystem>()) G->ToggleCredits(); });
 	Rows.Add({bResetAsked ? TEXT("Reset the options: press again to do it") : TEXT("Reset the options (not keys and screen)"), 1, true, [this, bResetAsked]()

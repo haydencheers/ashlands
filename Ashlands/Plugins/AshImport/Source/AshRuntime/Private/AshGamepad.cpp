@@ -227,6 +227,7 @@ public:
 		bPadActive = E.GetKey().IsGamepadKey();
 		if (bPadActive) { bKeyMenus = false; KnowPad(); }
 		if (AshFade::HoldsInput()) return true;
+		if (bPadActive && AshKeyPage::TakePad(E.GetKey())) return true;
 		if (!bPadActive && Owner.IsValid() && Owner->InMenu() && !Typing() && !AshKeyPage::Listening())
 		{
 			if (Owner->MenuArrow(E.GetKey())) return true;
@@ -573,10 +574,11 @@ void UAshGamepadSubsystem::ToggleGuide()
 {
 	if (Guide) { ToggleSheet({}, {}); return; }
 	auto K = [](const TCHAR* Action) { return AshOptions::KeyName(Action); };  // as the player has set them
+	auto B = [K](const TCHAR* Action) { FString S = K(Action); if (S.Len()) S[0] = FChar::ToUpper(S[0]); return S; };
 	const TArray<FString> Pad = {TEXT("# Xbox controller"), TEXT("Left stick: move (push gently to walk)"), TEXT("Right stick: look"),
-		TEXT("A: talk, open, take"), TEXT("B: character menu (inventory, magic, map, journal, rest)"), TEXT("X: draw or put away your weapon or spell"),
-		TEXT("Y: jump"), TEXT("RT: attack (hold to wind up)"), TEXT("LT: block"), TEXT("RB: cast the readied spell"), TEXT("LB: journal"),
-		TEXT("Left stick click: run or walk"), TEXT("Right stick click: sneak"), TEXT("D-pad: quick keys 1 to 4"), TEXT("View: map"), TEXT("Menu: pause and save"),
+		B(TEXT("Pad use")) + TEXT(": talk, open, take"), B(TEXT("Pad character menu")) + TEXT(": character menu (inventory, magic, map, journal, rest)"), B(TEXT("Pad ready weapon")) + TEXT(": draw or put away your weapon or spell"),
+		B(TEXT("Pad jump")) + TEXT(": jump"), B(TEXT("Pad attack")) + TEXT(": attack (hold to wind up)"), B(TEXT("Pad block")) + TEXT(": block"), B(TEXT("Pad cast")) + TEXT(": cast the readied spell"), B(TEXT("Pad journal")) + TEXT(": journal"),
+		B(TEXT("Pad always run")) + TEXT(": run or walk"), B(TEXT("Pad sneak")) + TEXT(": sneak"), FString::Printf(TEXT("%s, %s, %s, %s: quick keys 1 to 4"), *K(TEXT("Pad quick key 1")), *K(TEXT("Pad quick key 2")), *K(TEXT("Pad quick key 3")), *K(TEXT("Pad quick key 4"))), B(TEXT("Pad map and view")) + TEXT(": map (held: the view from behind)"), B(TEXT("Pad game menu")) + TEXT(": pause and save"),
 		TEXT("LT held, d-pad right or left: next or previous weapon; down or up: spell"), TEXT("LT held, View: hide the display; Menu: take a picture; LB: quick save; left stick click: walk on"),
 		TEXT("# In menus"), TEXT("D-pad or left stick: move the highlight"), TEXT("A: select    B: back"), TEXT("X: take all, or take the book"), TEXT("Y: drop the highlighted item"),
 		TEXT("LB / RB: journal page, or kind of thing in the inventory"), TEXT("Inventory: RT compares, left stick click shows pictures, right stick click sorts"), TEXT("Right stick: scroll the text or list"), TEXT("Hold LT and press the d-pad on a row: quick key (up 1, right 2, down 3, left 4)"), TEXT("Map: left stick moves, right stick turns, triggers zoom; in the surroundings Y writes a note, right stick up and down changes the storey")};

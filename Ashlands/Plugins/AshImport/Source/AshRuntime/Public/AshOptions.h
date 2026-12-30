@@ -12,6 +12,7 @@ enum class EAshSound : uint8 { Effects, Footsteps, Voice, Music, Num };
 
 namespace AshOptions
 {
+ASHRUNTIME_API bool IsTestRun();
 ASHRUNTIME_API float LookSensitivity();  // a factor on the mouse, 1 as built
 ASHRUNTIME_API bool InvertY();
 ASHRUNTIME_API float FieldOfView();      // degrees, across
@@ -32,9 +33,10 @@ ASHRUNTIME_API int32 KeyColumn(const TCHAR* Action);         // of the page of k
 ASHRUNTIME_API FKey WindowKey(FKey Pressed);
 ASHRUNTIME_API FString WindowKeyName(FKey Built);            // the player's key for one of those
 ASHRUNTIME_API const TCHAR* FixedKey(FKey Key);              // what a key does that cannot be set anew, or null
-ASHRUNTIME_API void ResetKeys();
+ASHRUNTIME_API void ResetKeys(bool bPad = false);  // those of the keyboard and mouse, or the controller's
 ASHRUNTIME_API void ResetAll();                              // everything here but the keys as at the first start
-ASHRUNTIME_API TArray<const TCHAR*> BindingNames();
+ASHRUNTIME_API TArray<const TCHAR*> BindingNames(bool bPad = false);  // the controller's begin with "Pad"
+ASHRUNTIME_API FString PadButton(const FKey& Key);          // as an Xbox controller names it; empty for one that cannot be used
 
 // Each moves its option to the next of its choices.
 ASHRUNTIME_API void NextLookSensitivity();
@@ -58,9 +60,10 @@ ASHRUNTIME_API EAshSound SoundKind(const FString& SoundPath);  // by its folder,
 ASHRUNTIME_API void NextVoiceVolume();
 ASHRUNTIME_API void ToggleSubtitles();
 ASHRUNTIME_API void NextBrightness();
-ASHRUNTIME_API void ToggleFullScreen();
+ASHRUNTIME_API void SetScreen(bool bFull, const FIntPoint& Size);
+ASHRUNTIME_API TArray<FIntPoint> ScreenSizes(bool bFull);  // what can be chosen, from small to large
+ASHRUNTIME_API FIntPoint DesktopSize();
 ASHRUNTIME_API FIntPoint Resolution();   // of the window, or of the full screen
-ASHRUNTIME_API void NextResolution();
 ASHRUNTIME_API float TextSize();         // a factor on everything drawn over the game
 ASHRUNTIME_API void NextTextSize();
 ASHRUNTIME_API void NextDifficulty();
@@ -78,7 +81,6 @@ ASHRUNTIME_API float WalkingPace();      // a factor on the walk, 1 as built
 ASHRUNTIME_API bool StarterSpells();     // one basic healing and one basic fire spell for the player
 ASHRUNTIME_API bool CompassEnemies();
 ASHRUNTIME_API void ToggleShowFps();
-ASHRUNTIME_API void ToggleSlowHealing();
 ASHRUNTIME_API bool Behind();            // seen from behind (kept: the view of last time)
 ASHRUNTIME_API void SetBehind(bool b);
 ASHRUNTIME_API float BehindAway();       // cm
@@ -86,10 +88,7 @@ ASHRUNTIME_API void SetBehindAway(float Cm);
 ASHRUNTIME_API bool MotionBlur();        // what moves is smeared; off from the start, as in the original
 ASHRUNTIME_API void ToggleMotionBlur();
 ASHRUNTIME_API bool SlowMagicka();       // magicka comes back slowly
-ASHRUNTIME_API void ToggleSlowMagicka();
 ASHRUNTIME_API void NextWalkingPace();
-ASHRUNTIME_API void ToggleStarterSpells();
-ASHRUNTIME_API void ToggleCompassEnemies();
 ASHRUNTIME_API int32 MoreEnemies();       // of plugins (AshLively.h): 0 off, 1 some, 2 many
 ASHRUNTIME_API void NextMoreEnemies();
 ASHRUNTIME_API int32 GrassAndClutter();   // (AshScatter.h): 0 off, 1 low, 2 medium, 3 high

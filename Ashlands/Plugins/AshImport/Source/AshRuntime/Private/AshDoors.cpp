@@ -279,7 +279,7 @@ void UAshTravelSubsystem::BindKeys(UWorld* World)
 		PC->PushInputComponent(PC->InputComponent);
 	}
 	PC->InputComponent->BindKey(AshOptions::Key(TEXT("Activate")), IE_Pressed, this, &UAshTravelSubsystem::OnActivatePressed);
-	PC->InputComponent->BindKey(EKeys::Gamepad_FaceButton_Bottom, IE_Pressed, this, &UAshTravelSubsystem::OnActivatePressed);
+	PC->InputComponent->BindKey(AshOptions::Key(TEXT("Pad use")), IE_Pressed, this, &UAshTravelSubsystem::OnActivatePressed);
 	PC->InputComponent->BindKey(AshOptions::Key(TEXT("Rest")), IE_Pressed, this, &UAshTravelSubsystem::OnRestPressed);
 }
 

@@ -4,6 +4,7 @@
 
 #include "Framework/Application/SlateApplication.h"
 #include "Framework/Text/SlateHyperlinkRun.h"
+#include "Brushes/SlateColorBrush.h"
 #include "Styling/CoreStyle.h"
 #include "Styling/SlateStyle.h"
 #include "Styling/SlateTypes.h"
@@ -23,6 +24,14 @@ const FLinearColor JrnInk(0.16f, 0.11f, 0.06f, 1.f);
 const FLinearColor JrnRed(0.45f, 0.1f, 0.06f, 1.f);
 const FLinearColor JrnFaded(0.38f, 0.32f, 0.24f, 1.f);
 const FLinearColor JrnTab(0.6f, 0.5f, 0.36f, 1.f);
+const FLinearColor JrnBack(0.72f, 0.63f, 0.47f, 1.f);  // a tab that is not open
+
+const FButtonStyle& JrnTabs()
+{
+	static const FButtonStyle S = FButtonStyle().SetNormal(FSlateColorBrush(FLinearColor::White)).SetHovered(FSlateColorBrush(FLinearColor(1.12f, 1.12f, 1.12f)))
+		.SetPressed(FSlateColorBrush(FLinearColor(0.85f, 0.85f, 0.85f)));
+	return S;
+}
 
 TSharedRef<STextBlock> JrnLabel(const FString& Text, const FLinearColor& Colour, int32 Size = 15)
 {
@@ -83,10 +92,28 @@ void SAshJournalWindow::Construct(const FArguments& InArgs)
 	auto Tab = [this](const TCHAR* Name, EPage To)
 	{
 		// Not for the highlight, nor is Close: they have keys, and stood between it and the quests.
-		return SNew(SButton).IsFocusable(false)
-			.ButtonColorAndOpacity(JrnTab)
-			.OnClicked_Lambda([this, To]() { Trail.Reset(); ShowPage(To); return FReply::Handled(); })
-			[JrnLabel(Name, JrnPaper, 14)];
+		// The one that is open: red, bold and underlined; the others lie back in the paper.
+		const TSharedRef<STextBlock> Word = JrnLabel(Name, JrnPaper, 14);
+		Word->SetColorAndOpacity(TAttribute<FSlateColor>::CreateLambda([this, To]() { return FSlateColor(At == To ? JrnPaper : JrnInk); }));
+		Word->SetFont(TAttribute<FSlateFontInfo>::CreateLambda([this, To]() { return FCoreStyle::GetDefaultFontStyle(At == To ? "Bold" : "Regular", 14); }));
+		return SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(SButton).IsFocusable(false)
+				.ButtonStyle(&JrnTabs())
+				.ContentPadding(FMargin(16.f, 5.f))
+				.ButtonColorAndOpacity_Lambda([this, To]() { return At == To ? JrnRed : JrnBack; })
+				.OnClicked_Lambda([this, To]() { Trail.Reset(); ShowPage(To); return FReply::Handled(); })
+				[Word]
+			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(SBox).HeightOverride(3.f)
+				[
+					SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).Padding(0.f)
+					.BorderBackgroundColor_Lambda([this, To]() { return FSlateColor(At == To ? JrnRed : JrnPaper); })
+				]
+			];
 	};
 	ChildSlot
 	.HAlign(HAlign_Center)
@@ -115,6 +142,10 @@ void SAshJournalWindow::Construct(const FArguments& InArgs)
 						.OnClicked_Lambda([this]() { OnClose.ExecuteIfBound(); return FReply::Handled(); })
 						[JrnLabel(AshPad::Active() ? TEXT("Close  (B)") : TEXT("Close"), JrnPaper, 14)]
 					]
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, -10, 0, 10)
+				[
+					SNew(SBox).HeightOverride(1.f)[SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(JrnRed)]
 				]
 				+ SVerticalBox::Slot().FillHeight(1.f)
 				[

@@ -15,8 +15,8 @@ Of the extender's 191 events, the names were read, and the page of three. Counts
 |---|---|---|
 | A. Plain | A plugin; pictures, models, sounds; perhaps scripts in the game's own language | Step 1. *Tamriel Rebuilt* (the extender only recommended, for its spells, weather, sounds) |
 | B. Old extender | The same, with functions the extender adds to the game's language | Step 3 |
-| C. MWSE Lua | Programs in Lua, in `Data Files/MWSE/mods/<name>/main.lua` | Step 4. *Ashfall* (camping and needs) |
-| D. OpenMW Lua | Programs in Lua, listed in a `.omwscripts` file | Not in the plan so far. *Stormrider Expanded*, the boat the owner chose |
+| C. MWSE Lua | Programs in Lua, in `Data Files/MWSE/mods/<name>/main.lua` | Step 4c. *Ashfall* (camping and needs) |
+| D. OpenMW Lua | Programs in Lua, listed in a `.omwscripts` file | Step 4b. *Stormrider Expanded*, the boat the owner chose |
 
 ## B. The extender's additions to the old language
 166 functions in twelve groups. **We already run that language,** compiled from its text, with about 200 functions of the original, so each of these is one more.
@@ -87,9 +87,10 @@ other programs, no web; a limit of time for each call, so that a bad mod does no
 1. Plain plugins (plan, step 1), then *Tamriel Rebuilt*, then *Stormrider* (6050).
 2. **The layer beneath:** a list of our own events and abilities, asked at the right places in our code, without any Lua. The dodge, the noise and the perks of [plan-new-play.md](plan-new-play.md) would use the same places, so it is not work for mods alone.
 3. The old language's additions (B).
-4. One Lua, on top of 2. **Which one first is for the owner:** the extender's opens many more mods, OpenMW's opens the boat and is less work.
-   *Proposed (31 December): OpenMW's first,* for it is less work, keeps scripts to their place, and is what the boat is made for; the extender's second, for mods the owner names. Not decided.
-5. The other.
+4. **OpenMW's Lua,** on top of 2: less work, and its scripts keep to their place.
+5. **The script extender's Lua,** also on top of 2, for mods the owner names.
+
+Both, by the owner's decision of 31 December; how they live together is in [plan-mods.md](plan-mods.md).
 
 ## Not known
 Which events a mod may stop, but for three; what the original's patch (Morrowind Code Patch) does that mods rely on, which the extender and Tamriel Rebuilt both want; the pages of the mods themselves.

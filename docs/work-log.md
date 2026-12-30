@@ -964,3 +964,4 @@ The first entries were written the same morning, some hours after the work, from
 - **Creatures whose shape changes:** looked at a netch and a wolf, which do. The kwama queen and the slaughterfish have such shapes too, but theirs move by less than a thousandth of a unit in the files: nothing to see.
 - **Plans** for a yes: [plan-mods.md](plan-mods.md), [plan-new-play.md](plan-new-play.md).
 - **The graphics hang (D102)** came once more, in the art project's game, with the longer list of places in force: that was not the whole cure.
+- **Both Lua worlds** are to be supported, the script extender's and OpenMW's: decided by the owner. One ground beneath, two layers on it, OpenMW's first; how they live together is in [plan-mods.md](plan-mods.md). On hold with the rest until the owner says so.

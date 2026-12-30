@@ -1054,6 +1054,7 @@ private:
 			const UAshReferenceComponent* R = Ref(Rest);
 			return R ? N(float(-R->GetOwner()->GetActorLocation().Y / AshConvert::DefaultUnitScale)) : No(TEXT("no ") + Rest);
 		}
+		if (Head == TEXT("breath")) return N(Cb->Air);  // s of air the player has left
 		if (Head == TEXT("shots-left")) return Yes(Cb->ShotsLeft());  // as it stands on the screen
 		// arrow-shown, bow-bent, arrow-at, with an id of somebody or for one's own arms: whether the arrow lies on the bow, how far the string is drawn (cm)
 		// and how far the arrow has come back with it; in-hand <id>: what they hold.

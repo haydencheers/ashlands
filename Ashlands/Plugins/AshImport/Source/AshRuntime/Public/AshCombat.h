@@ -99,6 +99,7 @@ public:
 	FString HudFps() const;  // as shown, empty when it is not (tests)
 	// Magic's harm: to the player, to an actor (already resisted), and the hostile act itself.
 	void HurtPlayer(float Damage);
+	float Air = 20.f;  // s of breath the player has left: a new place is a new body, and the breath goes with them
 	FString ShotsLeft() const;  // what the bow in hand would shoot and how many there are, as it stands on the screen; empty: no bow
 	void DeliverSpellDamage(AActor* From, AActor* To, float Damage);
 	void HostileSpell(AActor* Victim);

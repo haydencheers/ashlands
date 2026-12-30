@@ -1,4 +1,6 @@
 #include "AshPlayer.h"
+
+#include "Misc/ScopeExit.h"
 #include "AshStorm.h"
 #include "AshSky.h"
 #include "AshWerewolf.h"
@@ -168,6 +170,7 @@ void AAshPlayerCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	SetSneaking(false);  // a new place, a new pawn: it stands
+	if (const UAshCombatSubsystem* Combat = UAshCombatSubsystem::Get(this)) Breath = FMath::Clamp(Combat->Air, 0.f, kBreathSeconds);
 	bRun = GRunsOn;
 	// A key let go while the place loaded tells nobody.
 	if (const FKey By = AshOptions::Key(TEXT("Run")); bRun && GRunByKey && FSlateApplication::IsInitialized() && (By == EKeys::LeftShift || By == EKeys::RightShift) && !FSlateApplication::Get().GetModifierKeys().IsShiftDown()) SetRun(false);
@@ -1016,7 +1019,17 @@ void AAshPlayerCharacter::UpdateBreath(float DeltaTime, bool bWaterBreath)
 	const bool bUnder = bHasWater && !bDevFly && !bWaterBreath && OwnEye().Z < WaterLevel;
 	const UAshScriptSubsystem* Sc = GetGameInstance() ? GetGameInstance()->GetSubsystem<UAshScriptSubsystem>() : nullptr;
 	if (Sc && Sc->IsMenuMode()) return;
-	if (!bUnder) { Breath = kBreathSeconds; DrownTimer = 0.f; return; }
+	UAshCombatSubsystem* Lungs = UAshCombatSubsystem::Get(this);
+	ON_SCOPE_EXIT { if (Lungs) Lungs->Air = FMath::Max(0.f, Breath); };
+	// The water of a new place is not there yet in the first moment: through a door under water one came out with full lungs (the owner, 31 December).
+	if (Arriving > 0.f) Arriving -= DeltaTime;
+	if (!bUnder)
+	{
+		if (Arriving > 0.f && !bWaterBreath) return;
+		Breath = kBreathSeconds;
+		DrownTimer = 0.f;
+		return;
+	}
 	const float Before = Breath;
 	Breath -= DeltaTime;
 	UAshMessageSubsystem* Msg = UAshMessageSubsystem::Get(this);

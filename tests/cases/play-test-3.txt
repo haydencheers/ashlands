@@ -518,3 +518,18 @@ pause 3
 wait on-ground == 1 within 20
 expect z > 1920
 expect z < 1950
+
+# Through a door from water into water the breath goes with one: a new place is a new body, which had its lungs full.
+case: the-breath-goes-through-the-door
+cell: Lonely Shipwreck, Cabin
+run Player->SetHealth 9000
+place 4101 4214 -520
+pause 4
+expect breath < 18
+let left = breath
+go Deserted Shipwreck, Lower Level
+place 3890 4266 -820
+pause 1
+expect breath < $left
+go Seyda Neen, Fargoth's House
+wait breath == 20 within 4

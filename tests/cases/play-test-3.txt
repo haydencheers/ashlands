@@ -507,3 +507,14 @@ run @boss crito: SetPos y 2600
 run "boss crito"->StartCombat Player
 wait north boss crito < 2590 within 12
 hold north boss crito > 2545 for 20
+
+# One stands on what is seen of a rock, not in it: one stood 83 cm lower on this one (at 1852).
+case: one-stands-on-the-rock
+cell: outdoors
+wait box == 1 within 5
+answer 1
+place -25925 -41391 1480
+pause 3
+wait on-ground == 1 within 20
+expect z > 1920
+expect z < 1950

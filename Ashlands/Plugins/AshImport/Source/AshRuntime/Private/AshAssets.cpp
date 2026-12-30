@@ -435,6 +435,13 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 	// the other of the kind, a box, is an invisible wall.
 	const bool bMarker = Out.bEditorOnly && Key.EndsWith(TEXT("/editormarker.nif"));
 	Out.bNoCollision = bMarker || !Out.bEditorOnly && (bScum || Hint.noCollision || (Hint.hasCollisionRoot && Collision.empty()));
+	// The rocks of the land have a crate of ten triangles for walking on, and one sank into them to the thighs (the owner, 31 December): what is seen of a
+	// rock is what one stands on.
+	if (Key.Contains(TEXT("/terrain_rock")))
+	{
+		const auto Many = [](const std::vector<const ash::nif::MeshPart*>& Of) { size_t N = 0; for (const ash::nif::MeshPart* P : Of) N += P->triangles.size(); return N; };
+		if (!Collision.empty() && !Visual.empty() && Many(Collision) * 2 < Many(Visual)) Collision.clear();
+	}
 	if (HasPacks())
 	{
 		const ash::pack::Pack* From = nullptr;

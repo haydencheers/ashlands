@@ -98,6 +98,7 @@ public:
 private:
 	void OnWorldReady(UWorld* World);
 	void OnActivatePressed();
+	void OnActivateReleased();
 	void OnRestPressed();
 	void BindKeys(UWorld* World);
 

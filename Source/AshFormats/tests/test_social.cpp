@@ -130,3 +130,33 @@ TEST(social_opinion_wears_off) {
     CHECK(lost.lasting == -4 && lost.passing == 0);
     CHECK(ash::social::opinionLeft(4.f, 0.f) == 4.f && ash::social::opinionLeft(4.f, 24.f) == 2.f && ash::social::opinionLeft(4.f, 100.f) == 0.f);
 }
+
+TEST(a_talk_goes_by_what_somebody_is_like) {
+    ash::esm::ActorData who;
+    who.cls = "Trader Service";
+    CHECK(ash::social::temperOf(who) == ash::social::Temper::Trader);
+    who.cls = "Guard";
+    CHECK(ash::social::temperOf(who) == ash::social::Temper::Law);
+    who.cls = "Savant";
+    CHECK(ash::social::temperOf(who) == ash::social::Temper::Learned);
+    who.cls = "Clothier";
+    who.ai.flee = 80;
+    CHECK(ash::social::temperOf(who) == ash::social::Temper::Timid);
+    who.cls = "Noble";
+    CHECK(ash::social::temperOf(who) == ash::social::Temper::Noble);
+    // Everybody can be won and everybody can be offended, and the same thing twice is worth less.
+    for (int32_t t = 0; t < ash::social::kTempers; ++t) {
+        int32_t best = -9, worst = 9;
+        for (int32_t m = 0; m < ash::social::kManners; ++m) {
+            const int32_t how = ash::social::taken(ash::social::Temper(t), ash::social::Manner(m), 0, 0);
+            best = std::max(best, how);
+            worst = std::min(worst, how);
+            CHECK(ash::social::taken(ash::social::Temper(t), ash::social::Manner(m), 0, 1) <= how);
+        }
+        CHECK(best == 2 && worst < 0);
+    }
+    const ash::social::Persuader poor{5, 5, 30, 40, 1}, good{90, 5, 80, 40, 1};
+    CHECK(ash::social::opinionOf(2, good, poor) > ash::social::opinionOf(2, poor, poor));
+    CHECK(ash::social::opinionOf(-2, good, poor) > ash::social::opinionOf(-2, poor, poor));
+    CHECK(ash::social::opinionOf(-1, good, poor) < 0);
+}

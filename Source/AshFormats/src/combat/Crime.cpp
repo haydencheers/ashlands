@@ -30,6 +30,13 @@ int32_t jailDays(const esm::WorldDatabase& db, int32_t b) {
 
 bool witnessReports(const Stats& witness) { return !witness.creature && witness.ai.alarm >= kWitnessAlarm; }
 
+float noticeLight(float light) { return 0.42f + 0.78f * std::clamp(light, 0.f, 1.f); }
+
+float stepReach(int32_t sneak, bool creeps, bool runs, float armour) {
+    const float base = creeps ? 260.f : runs ? 1100.f : 600.f;
+    return base * (1.f + 0.5f * std::clamp(armour, 0.f, 1.f)) * (1.f - std::clamp(float(sneak), 0.f, 100.f) / (creeps ? 125.f : 300.f));
+}
+
 float noticeRange(int32_t sneak, int32_t agility, bool behind, bool moving, int32_t watcherSneak) {
     const float skill = std::min(float(std::max(sneak, 0)) + float(std::max(agility, 0)) * 0.2f, 120.f);
     float range = 1500.f * (1.f - skill / 140.f);

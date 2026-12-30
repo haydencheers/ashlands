@@ -1,4 +1,7 @@
 #include "AshServices.h"
+#include "AshRules.h"
+#include "AshTalk.h"
+#include "AshPerks.h"
 #include "AshJournalWindow.h"
 #include "Containers/Ticker.h"
 #include "AshWerewolf.h"
@@ -53,6 +56,12 @@
 #include "ash/quest/QuestItems.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshServices, Log, All);
+
+// Whether they trade in it, or the player has them trade in anything (AshPerks).
+static bool Deals(const UGameInstance* GI, uint32 Services, const ash::esm::BaseObject& Item)
+{
+	return ash::social::dealsIn(Services, Item) || (Item.item && (Services & ash::social::kServiceBarterMask) && AshPerks::Has(GI, AshPerks::Mercantile, 50));
+}
 
 namespace
 {
@@ -246,6 +255,7 @@ void UAshServicesSubsystem::Close()
 void UAshServicesSubsystem::Show(const FString& Title, const FString& Status, const TArray<FString>& Headings, TArray<FAshRow> Rows)
 {
 	if (!Window.IsValid()) return;
+	Window->bWide = Current == TEXT("persuade") && AshRules::IsNew(EAshRule::Persuasion);
 	const FString Line = Message.IsEmpty() ? Status : Message + TEXT("\n") + Status;
 	UE_LOG(LogAshServices, Display, TEXT("== %s | %s"), *Title, *Line.Replace(TEXT("\n"), TEXT(" | ")));
 	for (int32 I = 0; I < Rows.Num(); ++I)
@@ -284,7 +294,7 @@ int32 UAshServicesSubsystem::MerchantGold()
 {
 	const ash::esm::BaseObject* B = MerchantBase();
 	if (!B) return 0;
-	const int32 Full = B->actor->stats.gold;
+	const int32 Full = B->actor->stats.gold * (AshPerks::Has(GetGameInstance(), AshPerks::Mercantile, 75) ? 3 : 2) / 2;
 	const FString Key = With->Key();
 	const UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>();
 	if (const int32* Have = Gold.Find(Key); Have && Clock && Clock->GetElapsedHours() - GoldAt.FindRef(Key) < 24.f) return *Have;
@@ -328,7 +338,7 @@ bool UAshServicesSubsystem::Accepts() const
 	// Our own odds (I): every point of margin costs, and a better bargainer who is liked gets away with more.
 	const float Chance = 100.f - Haggle * 4.f + (Cb->PlayerStats().skills[kMercantile] - Theirs.skills[kMercantile]) * 0.8f
 		+ (Dl->Disposition(With.Get()) - 50) * 0.5f;
-	return FMath::FRand() * 100.f < FMath::Clamp(Chance, 3.f, 95.f);
+	return FMath::FRand() * 100.f < FMath::Clamp(Chance + (AshPerks::Has(GetGameInstance(), AshPerks::Mercantile, 25) ? 15.f : 0.f), 3.f, 95.f);
 }
 
 bool UAshServicesSubsystem::Theirs(const ash::items::StackState& State) const
@@ -379,6 +389,7 @@ void UAshServicesSubsystem::Sell(const std::string& Id, const ash::items::StackS
 	I->InventoryOf(With.Get()).add(Id, N, State);
 	if (Get > 0) { I->PlayerInventory().add(ash::items::kGoldId, Get); AshTone::Play(GetGameInstance(), TEXT("Item Gold Up")); }
 	SetMerchantGold(MerchantGold() - Get);
+	if (Get > 0) SoldFor.Add(With->Key() + TEXT("|") + SvF(Id).ToLower(), FMath::Max(1, Get / N));
 	++Struck;
 	Message = N > 1 ? FString::Printf(TEXT("Sold %d of %s for %d gold."), N, *ItemName(*Db(), Id), Get) : FString::Printf(TEXT("Sold %s for %d gold."), *ItemName(*Db(), Id), Get);
 	if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kMercantile, 0);
@@ -397,7 +408,7 @@ TArray<UAshServicesSubsystem::FLot> UAshServicesSubsystem::Saleable(bool bQuestT
 	for (const ash::items::ItemStack& S : Inv->PlayerInventory().stacks())
 	{
 		const ash::esm::BaseObject* Item = Sc->World()->findItem(S.id);
-		if (!Item || S.id == ash::items::kGoldId || !ash::social::dealsIn(B->actor->ai.services, *Item)) continue;
+		if (!Item || S.id == ash::items::kGoldId || !Deals(GetGameInstance(), B->actor->ai.services, *Item)) continue;
 		if (Inv->InUse(SvF(S.id)) || AshQuickKeys::NumberOf(GetGameInstance(), SvF(S.id)) || Theirs(S.state) || (Item->misc && (Item->misc->flags & ash::esm::kMiscKey))) continue;
 		const int32 Each = SellPrice(*Item, S.id, S.state.soul);
 		if (Each < 1) continue;
@@ -467,6 +478,8 @@ void UAshServicesSubsystem::AskSellAll()
 
 int32 UAshServicesSubsystem::BuyPrice(const ash::esm::BaseObject& Item, const std::string& Id, const std::string& Soul)
 {
+	if (With.IsValid() && AshPerks::Has(GetGameInstance(), AshPerks::Mercantile, 100))
+		if (const int32* Gave = SoldFor.Find(With->Key() + TEXT("|") + SvF(Id).ToLower())) return *Gave;
 	return FMath::Max(1, Price(ItemValue(GetGameInstance(), Item, Id, Soul), true) * (100 - Haggle) / 100);
 }
 
@@ -575,7 +588,7 @@ void UAshServicesSubsystem::ShowBarter()
 		for (const ash::items::ItemStack& S : Inv->InventoryOf(Store).stacks())
 		{
 			const ash::esm::BaseObject* Item = D.findItem(S.id);
-			if (!Item || S.id == ash::items::kGoldId || !ash::social::dealsIn(Services, *Item)) continue;
+			if (!Item || S.id == ash::items::kGoldId || !Deals(GetGameInstance(), Services, *Item)) continue;
 			// Keys are not for sale, nor the clothes off the merchant's back.
 			if (Item->misc && (Item->misc->flags & ash::esm::kMiscKey)) continue;
 			int32 Held = S.count;
@@ -605,7 +618,7 @@ void UAshServicesSubsystem::ShowBarter()
 	for (const ash::items::ItemStack& S : Inv->PlayerInventory().stacks())
 	{
 		const ash::esm::BaseObject* Item = D.findItem(S.id);
-		if (!Item || S.id == ash::items::kGoldId || !ash::social::dealsIn(Services, *Item)) continue;
+		if (!Item || S.id == ash::items::kGoldId || !Deals(GetGameInstance(), Services, *Item)) continue;
 		if (!Kept(Item)) continue;
 		// The one in use is kept back from sale, and says so.
 		// A favourite is not for sale until it is none any more (the owner's wish).
@@ -715,6 +728,7 @@ void UAshServicesSubsystem::ShowPersuade()
 	UAshDialogueSubsystem* Dl = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>();
 	const ash::esm::BaseObject* B = MerchantBase();
 	if (!B || !Dl) { Close(); return; }
+	if (AshRules::IsNew(EAshRule::Persuasion)) { ShowTalk(); return; }
 	const struct { const TCHAR* Label; Persuasion How; int32 Cost; } Options[] = {
 		{TEXT("Admire"), Persuasion::Admire, 0}, {TEXT("Intimidate"), Persuasion::Intimidate, 0}, {TEXT("Taunt"), Persuasion::Taunt, 0},
 		{TEXT("Bribe 10 gold"), Persuasion::Bribe10, 10}, {TEXT("Bribe 100 gold"), Persuasion::Bribe100, 100}, {TEXT("Bribe 1000 gold"), Persuasion::Bribe1000, 1000}};
@@ -725,9 +739,88 @@ void UAshServicesSubsystem::ShowPersuade()
 		FString::Printf(TEXT("Disposition: %d     Your gold: %d"), Dl->Disposition(With.Get()), PlayerGold()), {}, MoveTemp(Rows));
 }
 
+// A short talk in plain words: what one sees of them, a few things to say, and how it was taken. Three turns, once a day.
+void UAshServicesSubsystem::ShowTalk()
+{
+	using namespace ash::social;
+	UAshDialogueSubsystem* Dl = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>();
+	const ash::esm::BaseObject* B = MerchantBase();
+	const UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>();
+	const FString Key = With->Key(), Mark = TEXT("talk:") + Key;  // kept with the other times of dealings
+	if (Chat.With != Key) { Chat = {}; Chat.With = Key; }
+	const float Now = Clock ? Clock->GetElapsedHours() : 0.f;
+	const float* Last = GoldAt.Find(Mark);
+	if (Last && Now - *Last >= 24.f) { Chat = {}; Chat.With = Key; }  // another day
+	const bool bSpent = Chat.Turns >= 3 || (!Chat.Turns && Last && Now - *Last < 24.f);
+	const Persuader Me = PlayerPersuader(), Them = NpcPersuader();
+	const Temper T = temperOf(*B->actor);
+	const bool bShe = B->actor->flags & ash::esm::kNpcFemale;
+	const int32 Seed = int32(GetTypeHash(Key) & 0xffff), Coin = coinFor(T, Them.level);
+	TArray<FAshRow> Rows;
+	if (!bSpent)
+	{
+		// The more they know of speaking, the fewer ways to go wrong.
+		int32 Worst = -1, Least = 9;
+		for (int32 M = 0; M < kManners; ++M)
+			if (const int32 How = taken(T, Manner(M), Me.level - Them.level, Chat.Said[M]); How < Least) { Least = How; Worst = M; }
+		for (int32 M = 0; M < kManners; ++M)
+		{
+			if (M == Worst && Me.speechcraft >= 50) continue;
+			FString Line = AshTalk::Say(Manner(M), Seed + Chat.Turns);
+			if (Manner(M) == Manner::Coin) Line += FString::Printf(TEXT("  (%d gold)"), Coin);
+			Rows.Add({Line, 0, Manner(M) != Manner::Coin || PlayerGold() >= Coin, [this, M]() { SayIt(M); }});
+		}
+		if (!Chat.Turns) Rows.Add({TEXT("Say whatever comes to mind (your skill decides)"), 0, true, [this, Mark, Now]() { Chat.Turns = 3; GoldAt.Add(Mark, Now); TryPersuade(Persuasion::Admire); }});
+	}
+	Rows.Add({TEXT("Provoke ") + FString(bShe ? TEXT("her") : TEXT("him")), 0, true, [this]() { TryPersuade(Persuasion::Taunt); }});
+	FString Head = bSpent ? FString(TEXT("You have said what there is to say for today.")) : Chat.Turns ? FString() : AshTalk::Look(T, bShe, Seed);
+	if (!bSpent && !Chat.Turns && Me.speechcraft >= 25) Head += TEXT(" ") + AshTalk::Hint(T, bShe);
+	if (!Head.IsEmpty()) Head += TEXT("\n");
+	Show(FString::Printf(TEXT("Talk with %s"), *SvF(B->name)), Head + FString::Printf(TEXT("Disposition: %d     Your gold: %d"), Dl->Disposition(With.Get()), PlayerGold()), {}, MoveTemp(Rows));
+}
+
+void UAshServicesSubsystem::SayIt(int32 What)
+{
+	using namespace ash::social;
+	UAshDialogueSubsystem* Dl = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>();
+	const ash::esm::BaseObject* B = MerchantBase();
+	if (!Dl || !B || What < 0 || What >= kManners || Chat.Turns >= 3) return;
+	const Persuader Me = PlayerPersuader(), Them = NpcPersuader();
+	const Temper T = temperOf(*B->actor);
+	const FString Key = With->Key();
+	int32 How = taken(T, Manner(What), Me.level - Them.level, Chat.Said[What]++);
+	const int32 Seed = int32(GetTypeHash(Key) & 0xffff) + Chat.Turns;
+	const bool bMended = How < 0 && Me.speechcraft >= 75 && !Chat.bMended;  // a master takes one wrong word back
+	if (bMended) Chat.bMended = true;
+	const int32 By = bMended ? 0 : opinionOf(How, Me, Them);
+	if (Manner(What) == Manner::Coin && How >= 0) Pay(coinFor(T, Them.level));  // what offends is not taken
+	const int32 Before = Dl->Disposition(With.Get());
+	OpinionParts Won = opinionParts(Manner(What) == Manner::Threat ? Persuasion::Intimidate : Persuasion::Admire, By);
+	if (By > 0 && AshPerks::Has(GetGameInstance(), AshPerks::Speechcraft, 100)) Won = {By, 0};
+	Dl->DispositionChange.FindOrAdd(Key) += Won.lasting;
+	Dl->Impress(With.Get(), float(Won.passing), false);
+	++Chat.Turns;
+	const UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>();
+	GoldAt.Add(TEXT("talk:") + Key, Clock ? Clock->GetElapsedHours() : 0.f);
+	if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kSpeechcraft, How > 0 ? 0 : 1);
+	Message = AshTalk::Answer(T, How, Seed) + (bMended ? TEXT("\nYou mend it before it is quite out.") : TEXT("")) + FString::Printf(TEXT("\n%s Disposition %d -> %d."),
+		How >= 2 ? TEXT("That went down very well.") : How == 1 ? TEXT("That did some good.") : How == 0 ? TEXT("That made little difference.") : How == -1 ? TEXT("That was not well taken.") : TEXT("That was the wrong thing to say."), Before, Dl->Disposition(With.Get()));
+	UE_LOG(LogAshServices, Display, TEXT("%s"), *Message);
+	// Whoever is quick with their fists does not take threats from everybody.
+	if (Manner(What) == Manner::Threat && How == -2 && (Dl->FightChange.FindOrAdd(Key) += 15) + B->actor->ai.fight >= 80)
+	{
+		UAshReferenceComponent* R = With.Get();
+		Dl->End();
+		if (UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>()) Cb->Provoke(R->GetOwner());
+		return;
+	}
+	Refresh();
+}
+
 // ---- Training ----
 
 void UAshServicesSubsystem::ShowTraining()
+
 {
 	const ash::esm::BaseObject* B = MerchantBase();
 	UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
@@ -941,7 +1034,7 @@ void UAshServicesSubsystem::Brew()
 	for (const FString& Id : Ingredients)
 		if (!Inv->PlayerInventory().remove(SvS(Id), 1)) return;
 	const std::string Potion = ash::magic::potionId(B.Result, SvS(PotionName));
-	Inv->PlayerInventory().add(Potion, 1); AshTone::Play(GetGameInstance(), TEXT("potion success"));
+	Inv->PlayerInventory().add(Potion, AshPerks::Has(GetGameInstance(), AshPerks::Alchemy, 50) ? 2 : 1); AshTone::Play(GetGameInstance(), TEXT("potion success"));
 	Message = FString::Printf(TEXT("You make %s%s."), PotionName.IsEmpty() ? TEXT("a ") : TEXT(""), *Inv->DisplayName(SvF(Potion)));
 	UE_LOG(LogAshServices, Display, TEXT("%s (%s)"), *Message, *SvF(Potion));
 	Ch->Practice(16, 0);
@@ -996,7 +1089,7 @@ void UAshServicesSubsystem::ShowMend()
 	{
 		const FString Id = SvF(S.id).ToLower();
 		const float Condition = AshWear::Mends(GetGameInstance(), Id) ? AshWear::Condition(GetGameInstance(), Id) : 1.f;
-		if (Condition >= 1.f || Listed.Contains(Id)) continue;
+		if (!AshWear::Mends(GetGameInstance(), Id) || Condition >= AshWear::MendsTo(GetGameInstance()) - 0.005f || Listed.Contains(Id)) continue;
 		Listed.Add(Id);
 		Rows.Add({FString::Printf(TEXT("%s  %d%%"), *ItemName(*Db(), S.id), FMath::RoundToInt(Condition * 100.f)), 0, true,
 			[this, Id]() { AshWear::Repair(GetGameInstance(), Hammer, Id); Refresh(); }});
@@ -1211,7 +1304,7 @@ void UAshServicesSubsystem::ShowRest()
 	const bool bSleep = MaySleep();
 	const int32 Need = bSleep ? HoursToRest() : 0, Now = int32(Clock->GetHour());
 	AshCount::FQuestion Box;
-	Box.Title = bSleep ? TEXT("Rest") : TEXT("Wait");
+	Box.Title = bSleep ? TEXT("Rest") : TEXT("Wait (no sleep here)");
 	Box.Text = FString::Printf(TEXT("%s\nHealth %d/%d     Magicka %d/%d"), *SAshJournalWindow::WhenText(Clock->GetDay(), float(Clock->GetHour())), int32(S.health), int32(S.maxHealth), int32(S.magicka), int32(S.maxMagicka));
 	if (!bSleep)
 		Box.Text += FAshCellBuilder::IsUnderSky(GetGameInstance()->GetWorld())

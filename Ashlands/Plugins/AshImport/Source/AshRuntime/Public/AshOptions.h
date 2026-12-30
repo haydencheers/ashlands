@@ -118,6 +118,8 @@ ASHRUNTIME_API void NextPadNames();
 
 ASHRUNTIME_API bool BestBlow();          // always the weapon's best attack, however one moves
 ASHRUNTIME_API void ToggleBestBlow();
+ASHRUNTIME_API float Number(const TCHAR* Name, float Default);  // for what keeps its own options (AshRules.h)
+ASHRUNTIME_API void SetNumber(const TCHAR* Name, float V);
 ASHRUNTIME_API bool PlainColours();      // colours that all eyes can tell apart (AshColours.h)
 ASHRUNTIME_API void TogglePlainColours();
 

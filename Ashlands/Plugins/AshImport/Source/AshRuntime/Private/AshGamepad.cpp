@@ -9,6 +9,8 @@
 #include "AshBag.h"
 #include "AshPages.h"
 #include "AshWheel.h"
+#include "AshPick.h"
+#include "AshHold.h"
 #include "AshFade.h"
 #include "AshCredits.h"
 #include "AshMessages.h"
@@ -235,6 +237,7 @@ public:
 			return true;
 		}
 		if (AshFade::HoldsInput()) return true;
+		if (AshPick::Key(E.GetKey(), true)) return true;
 		if (Owner.IsValid() && AshWheel::KeyDown(Owner->GetGameInstance(), E.GetKey())) return true;
 		if (bPadActive && AshKeyPage::TakePad(E.GetKey())) return true;
 		if (!bPadActive && Owner.IsValid() && Owner->InMenu() && !Typing() && !AshKeyPage::Listening())
@@ -260,12 +263,14 @@ public:
 	virtual bool HandleKeyUpEvent(FSlateApplication& App, const FKeyEvent& E) override
 	{
 		const FKey K = E.GetKey();
+		AshPick::Key(K, false);
 		if (!bPadSynthetic && Owner.IsValid() && AshWheel::KeyUp(Owner->GetGameInstance(), K)) return false;  // the game hears it too, or would think it held
 		if ((K == EKeys::Gamepad_FaceButton_Bottom || K == EKeys::Enter || K == EKeys::SpaceBar) && Owner.IsValid() && Owner->InMenu() && IsButton(App.GetUserFocusedWidget(0))) AshTone::Click();
 		return false;
 	}
 	virtual bool HandleMouseButtonUpEvent(FSlateApplication& App, const FPointerEvent& E) override
 	{
+		AshPick::Key(E.GetEffectingButton(), false);
 		if (E.GetEffectingButton() != EKeys::LeftMouseButton || !Owner.IsValid() || !Owner->InMenu()) return false;
 		const FWidgetPath Under = App.LocateWindowUnderMouse(E.GetScreenSpacePosition(), App.GetInteractiveTopLevelWindows(), false, E.GetUserIndex());
 		for (int32 I = 0; I < Under.Widgets.Num(); ++I)
@@ -284,20 +289,22 @@ public:
 		else if (Key == EKeys::Gamepad_RightY) PadRight.Y = V;
 		else if (Key == EKeys::Gamepad_LeftTriggerAxis) PadLeftTrigger = V;
 		else if (Key == EKeys::Gamepad_RightTriggerAxis) PadRightTrigger = V;
-		return false;
+		return AshPick::IsOpen();  // the hands are at the lock: nobody walks or looks round
 	}
 
 	virtual bool HandleMouseMoveEvent(FSlateApplication&, const FPointerEvent& E) override
 	{
 		if (E.GetCursorDelta().SizeSquared() > 4.0) bPadActive = bKeyMenus = false;
+		if (AshPick::IsOpen()) { AshPick::MouseMoved(float(E.GetCursorDelta().X)); return true; }
 		if (AshWheel::InGame()) { AshWheel::MouseMoved(FVector2D(E.GetCursorDelta())); return true; }
 		return false;
 	}
 
-	virtual bool HandleMouseButtonDownEvent(FSlateApplication&, const FPointerEvent&) override
+	virtual bool HandleMouseButtonDownEvent(FSlateApplication&, const FPointerEvent& P) override
 	{
 		bPadActive = bKeyMenus = false;
 		if (AshFilm::Playing()) { AshFilm::Skip(); return true; }
+		if (AshPick::Key(P.GetEffectingButton(), true)) return true;
 		return AshFade::HoldsInput();
 	}
 };
@@ -494,6 +501,8 @@ void UAshGamepadSubsystem::Tick(float DeltaTime)
 {
 	AshTone::Tick(GetGameInstance());
 	AshWheel::Tick(GetGameInstance(), DeltaTime);
+	AshPick::Tick(DeltaTime);
+	AshHold::Tick(GetGameInstance(), DeltaTime);
 	if (!GEngine || !GEngine->GameViewport || !FSlateApplication::IsInitialized()) return;
 	if (!Overlay)
 	{
@@ -591,7 +600,7 @@ void UAshGamepadSubsystem::ToggleGuide()
 	auto B = [K](const TCHAR* Action) { FString S = K(Action); if (S.Len()) S[0] = FChar::ToUpper(S[0]); return S; };
 	const TArray<FString> Pad = {TEXT("# Xbox controller"), TEXT("Left stick: move (push gently to walk)"), TEXT("Right stick: look"),
 		B(TEXT("Pad use")) + TEXT(": talk, open, take"), B(TEXT("Pad character menu")) + TEXT(": character menu (inventory, magic, map, journal, rest)"), B(TEXT("Pad ready weapon")) + TEXT(": draw or put away your weapon or spell"),
-		B(TEXT("Pad jump")) + TEXT(": jump"), B(TEXT("Pad attack")) + TEXT(": attack (hold to wind up)"), B(TEXT("Pad block")) + TEXT(": block"), B(TEXT("Pad cast")) + TEXT(": cast the readied spell"), B(TEXT("Pad journal")) + TEXT(": journal"),
+		B(TEXT("Pad jump")) + TEXT(": jump; back or aside with a weapon out: dodge"), B(TEXT("Pad attack")) + TEXT(": attack (hold to wind up)"), B(TEXT("Pad block")) + TEXT(": block"), B(TEXT("Pad cast")) + TEXT(": cast the readied spell"), B(TEXT("Pad journal")) + TEXT(": journal"),
 		B(TEXT("Pad always run")) + TEXT(": run or walk"), B(TEXT("Pad sneak")) + TEXT(": sneak"), B(TEXT("Pad quick wheel")) + TEXT(" held: quick wheel (right stick points, letting go uses); tapped: back to the last weapon or spell"), FString::Printf(TEXT("%s: rest or wait    %s: next weapon    %s: next spell"), *B(TEXT("Pad rest")), *K(TEXT("Pad next weapon")), *K(TEXT("Pad next spell"))), B(TEXT("Pad map and view")) + TEXT(": map (held: the view from behind)"), B(TEXT("Pad game menu")) + TEXT(": pause and save"),
 		TEXT("LT held, d-pad right or left: next or previous weapon; down or up: spell"), TEXT("LT held, View: hide the display; Menu: take a picture; LB: quick save; left stick click: walk on"),
 		TEXT("# In menus"), TEXT("D-pad or left stick: move the highlight"), TEXT("A: select    B: back"), TEXT("X: drop in the inventory; take all from a container; take the book; barter in a talk"), TEXT("Y: favourite in the inventory; drop from a container"),

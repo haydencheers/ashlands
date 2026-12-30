@@ -1,5 +1,8 @@
 #include "ash/social/Social.h"
 
+#include <cctype>
+#include <initializer_list>
+#include <string>
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -192,6 +195,58 @@ PersuasionResult persuade(Persuasion how, const Persuader& player, const Persuad
         case Persuasion::Bribe1000: r.disposition = r.success ? 20 + margin : -4; r.gold = r.success ? 1000 : 0; break;
     }
     return r;
+}
+
+Temper temperOf(const esm::ActorData& who) {
+    std::string cls = who.cls, faction = who.faction;
+    for (std::string* s : {&cls, &faction})
+        for (char& c : *s) c = char(std::tolower(static_cast<unsigned char>(c)));
+    const auto any = [&cls](std::initializer_list<const char*> words) {
+        return std::any_of(words.begin(), words.end(), [&](const char* w) { return cls.find(w) != std::string::npos; });
+    };
+    if (faction == "ashlanders" || any({"wise woman", "mabrigash"})) return Temper::Ashlander;
+    if (faction == "imperial legion" || any({"guard", "ordinator", "buoyant", "witchhunter"})) return Temper::Law;
+    if (any({"noble"})) return Temper::Noble;
+    if (who.ai.flee >= 50 && who.ai.fight <= 40) return Temper::Timid;
+    if (any({"slave", "pauper", "commoner", "miner", "farmer", "herder", "kwama"})) return Temper::Humble;
+    if (any({"publican", "bard", "acrobat", "caravaner", "shipmaster", "gondolier"})) return Temper::Merry;
+    if (any({"trader", "merchant", "pawnbroker", "clothier", "smith"})) return Temper::Trader;
+    if (any({"priest", "monk", "healer", "pilgrim", "crusader"})) return Temper::Devout;
+    if (any({"savant", "mage", "enchanter", "alchemist", "apothecary", "bookseller", "sorcerer", "warlock", "witch", "guild guide"})) return Temper::Learned;
+    if (any({"thief", "smuggler", "rogue", "barbarian", "enforcer", "warrior", "hunter", "assassin", "archer", "champion", "agent", "nightblade"})) return Temper::Rough;
+    return Temper::Plain;
+}
+
+int32_t taken(Temper temper, Manner manner, int32_t levels, int32_t before) {
+    static constexpr int8_t kTaken[kTempers][kManners] = {
+        // praise, joke, ask, threat, coin
+        {1, 1, 2, -1, 1},     // plain
+        {1, 1, 1, -1, 2},     // humble
+        {1, 0, 1, 2, -1},     // timid
+        {0, 1, -1, -1, 2},    // trader
+        {0, -1, 2, -2, -1},   // law
+        {-1, 2, 0, 1, 1},     // rough
+        {2, 0, -1, -1, -2},   // noble
+        {-1, -1, 2, -1, 1},   // devout
+        {2, 0, 1, -1, -1},    // learned
+        {1, 2, 0, -1, 1},     // merry
+        {1, -1, 2, -2, 0},    // ashlander
+    };
+    int32_t t = kTaken[int(temper)][int(manner)];
+    if (manner == Manner::Threat && temper != Temper::Law) t += levels >= 10 ? 1 : levels <= -5 ? -1 : 0;
+    return std::clamp(t - std::max(0, before), -2, 2);
+}
+
+int32_t opinionOf(int32_t taken, const Persuader& player, const Persuader& npc) {
+    const auto weight = [](const Persuader& p) { return float(p.speechcraft) + float(p.personality) / 5.f + float(p.luck) / 10.f; };
+    const float skill = std::clamp(0.7f + (weight(player) - 0.5f * weight(npc)) / 100.f, 0.5f, 1.6f);
+    const float by = taken >= 2 ? 7.f : taken == 1 ? 4.f : taken == 0 ? 1.f : taken == -1 ? -4.f : -7.f;
+    return int32_t(std::lround(by > 0.f ? by * skill : by / skill));
+}
+
+int32_t coinFor(Temper temper, int32_t level) {
+    const int32_t l = std::max(1, level);
+    return std::min(500, temper == Temper::Humble ? 5 + 2 * l : temper == Temper::Trader ? 20 + 8 * l : 10 + 5 * l);
 }
 
 OpinionParts opinionParts(Persuasion how, int32_t change) {

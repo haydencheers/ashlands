@@ -965,3 +965,16 @@ The first entries were written the same morning, some hours after the work, from
 - **Plans** for a yes: [plan-mods.md](plan-mods.md), [plan-new-play.md](plan-new-play.md).
 - **The graphics hang (D102)** came once more, in the art project's game, with the longer list of places in force: that was not the whole cure.
 - **Both Lua worlds** are to be supported, the script extender's and OpenMW's: decided by the owner. One ground beneath, two layers on it, OpenMW's first; how they live together is in [plan-mods.md](plan-mods.md). On hold with the rest until the owner says so.
+
+### New ways to play (31 December)
+The five of [plan-new-play.md](plan-new-play.md) and the dodge, at the owner's word, each with a row *New* or *Classic* on the page Rules of the options. No other project's code was looked at; the chances of the classic locks follow the published formula and the numbers of the data. Cases in `tests/cases/new-play.txt`.
+- **Dodge:** the jump button with a weapon out, going back or aside. Others evade now and then too.
+- **Stealth:** how light it is where one stands (sky, hour, weather, shade, lamps with a look whether something stands between) is reckoned four times a second and moves the distance one is noticed from by 0.42 to 1.2. Steps, landings, slipping picks and what falls are heard, and those who mean harm walk over to look. An eye on the screen, a ring when somebody heard. All numbers are mine.
+- **Locks and traps:** the pick is pointed, the lock turned; each lock gives at the same place every time. A trap is a needle to be held between marks. More than sixty in a hundred by the original's reckoning opens at a touch.
+- **Persuasion:** eleven tempers told from calling, faction and readiness to flee; five things to say; three turns, once a day. All words are ours.
+- **Things with weight:** a movement of our own (falling, bouncing, sliding, floating), for the shapes read from the data are not made for the engine's. Only what moves costs anything. Places are kept as for things a script has moved.
+- **Perks:** all 108, twelve of them otherwise than planned (listed in the plan). Off in all cases but their own, for they change the numbers.
+- **The voices in tombs** still went on for ever: the change of this morning took one of the two sounds and not the one that whispers. Both come and go now (`the-voices-in-a-tomb-come-and-go`). Reported by the owner.
+- **The dead taxman:** whoever says that there was no money hears no more of it in the original, and its journal never closes. That is the data's way. The way to the end and its reward is still open, so the hint is now to read the tax record, which names who has not paid, and then to question the suspects; nobody is marked. For that a target can wait for a book to be read (`the-taxman-hint-is-the-record`). Reported, and the hint worded, by the owner.
+- **Plugins** will be managed in the main menu and take effect at the next start; menu and loading screens stay ours. Decided by the owner.
+- **A level comes with sleep:** the owner waited in Seyda Neen, where one may not sleep in the open, and no level came. The page said so, but the line on the screen spoke of rest. It says sleep now, and the page is headed "Wait (no sleep here)".

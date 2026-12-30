@@ -23,6 +23,7 @@ struct FAshRow
 class ASHRUNTIME_API SAshListWindow : public SCompoundWidget
 {
 public:
+	bool bWide = false;  // one list as wide as the window (sentences)
 	DECLARE_DELEGATE_TwoParams(FOnBind, int32 /*key 1-9*/, const FString& /*what*/);
 
 	SLATE_BEGIN_ARGS(SAshListWindow) {}

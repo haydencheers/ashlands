@@ -30,7 +30,7 @@ void SAshListWindow::Construct(const FArguments& InArgs)
 	OnBind = InArgs._OnBind;
 	TSharedRef<SHorizontalBox> Columns = SNew(SHorizontalBox);
 	for (int32 I = 0; I < 2; ++I)
-		Columns->AddSlot().FillWidth(1.f).Padding(I ? 8 : 0, 0, I ? 0 : 8, 0)
+		Columns->AddSlot().FillWidth(TAttribute<float>::CreateLambda([this, I]() { return I && bWide ? 0.001f : 1.f; })).Padding(I ? 8 : 0, 0, I ? 0 : 8, 0)
 		[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 4)[SAssignNew(Heading[I], STextBlock).Font(ListFont(15)).ColorAndOpacity(ListHeading)]

@@ -1,4 +1,5 @@
 #include "AshConjure.h"
+#include "AshPerks.h"
 
 #include "AshCells.h"
 #include "AshCombatComponent.h"
@@ -121,9 +122,14 @@ void AshConjure::Update(UGameInstance* GI, const std::vector<ash::magic::Active>
 		const std::string Id = Named(C.Setting);
 		if (Id.empty()) continue;
 		const FString Base = UTF8_TO_TCHAR(Id.c_str());
+		for (int32 Copy = 0; Copy < 2; ++Copy)
+		{
+		// The second of a kind only for who can hold two.
 		FString Existing;
+		int32 Skip = Copy;
 		for (const auto& [Key, P] : State->Moved)
-			if (P.Origin == TEXT("summon") && P.BaseId == Base) { Existing = Key; break; }
+			if (P.Origin == TEXT("summon") && P.BaseId == Base && Skip-- == 0) { Existing = Key; break; }
+		if (Copy && Existing.IsEmpty() && !AshPerks::Has(GI, AshPerks::Conjuration, 100)) break;
 		if (Active(C.Effect) && Existing.IsEmpty() && Db->findBase(Id))
 		{
 			const FVector Feet = Player->GetActorLocation() + Player->GetActorForwardVector() * 150.f - FVector(0, 0, 80);
@@ -139,6 +145,21 @@ void AshConjure::Update(UGameInstance* GI, const std::vector<ash::magic::Active>
 			if (UAshSpellShowSubsystem* Looks = UAshSpellShowSubsystem::Get(W)) Looks->Once(TEXT("VFX_Summon_Start"), Feet);
 			UE_LOG(LogAshConjure, Display, TEXT("Summoned %s"), *Base);
 		}
+		else if (Active(C.Effect) && !Existing.IsEmpty() && AshPerks::Has(GI, AshPerks::Conjuration, 25) && !State->Dead.Contains(Existing))
+		{
+			// Left behind in another place: it comes along.
+			bool bHere = false;
+			for (TObjectIterator<UAshReferenceComponent> It; It && !bHere; ++It) bHere = It->GetWorld() == W && It->GetOwner() && It->Key() == Existing;
+			if (!bHere)
+			{
+				FAshPlacement& P = State->Moved.FindChecked(Existing);
+				const FVector Feet = Player->GetActorLocation() - Player->GetActorForwardVector() * 130.f - FVector(0, 0, 80);
+				P.Position = FVector(Feet.X, -Feet.Y, Feet.Z) / 1.32f;
+				P.Cell = FAshCellBuilder::CellLabel(W, P.Position, false);
+				FAshCellBuilder::Spawn(W, Existing, P);
+				UE_LOG(LogAshConjure, Display, TEXT("%s comes along"), *Base);
+			}
+		}
 		else if (!Active(C.Effect) && !Existing.IsEmpty())
 		{
 			AshRefill::Forget(GI, Existing);
@@ -149,6 +170,8 @@ void AshConjure::Update(UGameInstance* GI, const std::vector<ash::magic::Active>
 					It->GetOwner()->Destroy();
 				}
 			UE_LOG(LogAshConjure, Display, TEXT("%s is sent back"), *Base);
+			--Copy;  // the next of its kind, if there is one, has taken its place in the count
+		}
 		}
 	}
 

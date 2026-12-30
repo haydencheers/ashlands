@@ -17,6 +17,10 @@
 #include "AshServices.h"
 #include "AshQuickKeys.h"
 #include "AshLocks.h"
+#include "AshHold.h"
+#include "AshQuests.h"
+#include "AshPick.h"
+#include "AshPerks.h"
 #include "ash/character/Character.h"
 #include "ash/combat/Crime.h"
 #include "AshCharacter.h"
@@ -233,6 +237,8 @@ void UAshInventorySubsystem::Harvest(UAshReferenceComponent* R)
 	for (const FString& Id : Ids)
 	{
 		Names.Add(DisplayName(Id));
+		if (IsPlant(R) && AshPerks::Has(GetGameInstance(), AshPerks::Alchemy, 25))
+			if (const int32 Had = InventoryOf(R).count(InvUtf8(Id)); Had > 0) PlayerInventory().add(InvUtf8(Id), Had);
 		Move(true, Id);
 	}
 	OpenHolder.Reset();
@@ -262,7 +268,13 @@ void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 			const int32* Now = State->Locks.Find(R->Key());
 			if (const int32 Level = Now ? *Now : R->LockLevel; Level > 0)
 			{
-				const bool bOpened = AshLocks::TryUnlock(this->GetGameInstance()->GetFirstLocalPlayerController(), Level, R->KeyId, !R->Owner.IsNone());
+				const AshLocks::EResult Got = AshLocks::TryUnlock(this->GetGameInstance()->GetFirstLocalPlayerController(), Level, R->KeyId, !R->Owner.IsNone(), R, [GI = GetGameInstance(), Key = R->Key()]()
+				{
+					if (UAshReferenceState* St = GI->GetSubsystem<UAshReferenceState>()) St->Locks.Add(Key, 0);
+					AshTone::Play(GI, TEXT("Open Lock"));
+				});
+				if (Got == AshLocks::EResult::Begun) return;
+				const bool bOpened = Got == AshLocks::EResult::Yes;
 				if (bOpened) State->Locks.Add(R->Key(), 0);
 				AshTone::Play(GetGameInstance(), bOpened ? TEXT("Open Lock") : TEXT("LockedChest"));
 				return;
@@ -542,7 +554,7 @@ void UAshInventorySubsystem::Refresh()
 	const ash::esm::WorldDatabase* D = Db();
 	const TArray<FAshBagRow> Left = OpenHolder.IsValid() ? Rows(InventoryOf(OpenHolder.Get())) : TArray<FAshBagRow>();
 	// The same figures movement goes by: current Strength, and Burden and Feather on the load.
-	float Weight = D ? Player.totalWeight(*D) : 0.f;
+	float Weight = D ? FMath::Max(0.f, Player.totalWeight(*D) - AshPerks::WornEase(GetGameInstance())) : 0.f;
 	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
 		Weight = FMath::Max(0.f, Weight + Mg->Total(ash::magic::fx::Burden) - Mg->Total(ash::magic::fx::Feather));
 	UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
@@ -629,6 +641,7 @@ static constexpr float kReadReach = 900.f;
 void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 {
 	FString Text;
+	bool bLifts = false, bDrags = false;
 	bool bPrompt = true, bFoe = false;  // a foe's name stands over their health already
 	if (PC && !PC->ShouldShowMouseCursor() && !Window.IsValid())
 	{
@@ -667,6 +680,7 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 			}
 			if (const FString Trap = AshLocks::TrapWords(GetGameInstance(), R, R->TrapSpell); !Trap.IsEmpty()) Text += TEXT("\n") + Trap;
 			if (bMute) Text.Reset();
+			if (AshHold::CanLift(GetGameInstance(), R)) (IsItem(R) ? bLifts : bDrags) = true;
 		}
 		else if (Travel)
 		{
@@ -680,8 +694,9 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 		}
 	}
 	if (!Text.IsEmpty() && bFoe) Text.Reset();
-	if (!Text.IsEmpty() && bPrompt) Text += FString::Printf(TEXT("\n(%s)"), AshPad::Active() ? *AshPad::Button(AshOptions::KeyName(TEXT("Pad use"))) : *AshOptions::KeyName(TEXT("Activate")));
-	if (AshHandy::DisplayHidden()) Text.Reset();
+	if (!Text.IsEmpty() && bPrompt) Text += FString::Printf(TEXT("\n(%s%s)"), AshPad::Active() ? *AshPad::Button(AshOptions::KeyName(TEXT("Pad use"))) : *AshOptions::KeyName(TEXT("Activate")), bLifts ? TEXT(", hold to lift") : bDrags ? TEXT(", hold to drag") : TEXT(""));
+	if (AshHold::Holding()) Text = AshHold::Words();
+	if (AshHandy::DisplayHidden() || AshPick::IsOpen()) Text.Reset();
 	if (Text == FocusText) return;
 	FocusText = Text;
 	if (!GEngine || !GEngine->GameViewport) return;
@@ -803,6 +818,7 @@ void UAshInventorySubsystem::ShowBook(const FString& Id, UAshReferenceComponent*
 				if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>())
 					M->Show(FString::Printf(TEXT("Your %s skill increased to %d."), UTF8_TO_TCHAR(ash::character::skillName(B->book->skill)), Now));
 		}
+	if (UAshQuestSubsystem* Quests = GetGameInstance()->GetSubsystem<UAshQuestSubsystem>()) Quests->ReadBook(Id);
 	OpenBookRef = R;
 	TSharedRef<SAshBookWindow> W = SNew(SAshBookWindow)
 		.Game(GetGameInstance())

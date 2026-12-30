@@ -132,6 +132,8 @@ float AshOptions::DeadZone() { return FMath::Clamp(Read(TEXT("DeadZone"), 0.2f),
 float AshOptions::StickSpeed() { const float V = Read(TEXT("StickSpeed"), 0.f); return V > 0.f ? V : LookSensitivity(); }
 float AshOptions::Vibration() { return Read(TEXT("Vibration"), 0.6f); }
 int32 AshOptions::PadNames() { return FMath::Clamp(int32(Read(TEXT("PadNames"), -1.f)), -1, 2); }
+float AshOptions::Number(const TCHAR* Name, float Default) { return Read(Name, Default); }
+void AshOptions::SetNumber(const TCHAR* Name, float V) { Write(Name, V); }
 bool AshOptions::BestBlow() { return Read(TEXT("BestBlow"), 0.f) > 0.f; }
 bool AshOptions::PlainColours() { return Read(TEXT("PlainColours"), 0.f) > 0.f; }
 void AshOptions::NextDeadZone() { Cycle(TEXT("DeadZone"), DeadZone(), {0.1f, 0.15f, 0.2f, 0.25f, 0.3f, 0.4f}); }

@@ -127,6 +127,11 @@ public:
 	bool AttackedPlayerFirst() const { return bBegan; }
 	bool bStruckFirst = false, bBegan = false;
 	bool bWasHit = false;       // GetAttacked, for good
+	bool IsStaggered() const { return State == EState::Stagger; }
+	bool LiesDown() const { return State == EState::Stagger && Knockdown && Playing == Knockdown; }
+	bool IsRunning() { return State == EState::Chase && Playing && Playing == MoveClip(); }
+	void Stun();                 // out of step for as long as a hard blow has them
+	void Slow(float Seconds);    // at half the pace
 	bool IsOut() const { return bOut; }  // unconscious: down until a tenth of their fatigue is back
 	bool bKnockedOut = false;   // OnKnockout: not yet seen by a script
 	// A badly hurt NPC drinks a healing potion it carries, once a fight.
@@ -203,6 +208,12 @@ private:
 	// One step towards the target; false if held where it is.
 	bool Approach(const AActor* T, float DeltaTime, const FVector* Spot = nullptr);
 	void Search(const AActor* T, float DeltaTime);     // where they last saw the one they fight
+	float EvadeFor = 0.f;
+	void Listen(float DeltaTime);
+	void EndListening();
+	float ListenFor = 0.f;
+	double SlowUntil = 0.0;
+	FVector ListenAt = FVector::ZeroVector;
 	bool Sidle(const FVector& Way, float DeltaTime);   // a step aside or back, still facing them; false where there is no room
 	void ChooseFooting();                              // between two blows
 	bool KeepsDistance(float Distance);                // an archer or a caster with something to send
@@ -249,6 +260,10 @@ private:
 public:
 	const FAshNocked& GetArrow() const { return Nocked; }  // (tests)
 	const FString& GetInHand() const { return InHand; }
+	bool Hear(const FVector& At);  // a sound from there: whoever means harm and is at peace comes to look; whether they do
+	bool IsListening() const { return ListenFor > 0.f; }
+	void Evade();  // the player winds up against them: a quick step back or aside, now and then
+	int32 Evaded = 0;  // (tests)
 private:
 	bool bLanded = false;
 	float FootOffset = 0.f;

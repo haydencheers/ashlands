@@ -145,3 +145,11 @@ cell: Gimothran Ancestral Tomb
 wait creaks >= 1 within 40
 wait creaks >= 2 within 60
 expect creaks == 2
+
+# And the voices in them, which are another sound: five in this one, and for a while they were left out and went on for ever.
+case: the-voices-in-a-tomb-come-and-go
+cell: Andalen Ancestral Tomb
+wait creaks >= 1 within 40
+expect loops-without-end haunted == 0
+wait creaks >= 2 within 60
+expect creaks == 2

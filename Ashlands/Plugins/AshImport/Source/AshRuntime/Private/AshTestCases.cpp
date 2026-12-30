@@ -24,6 +24,10 @@
 #include "AshCharacter.h"
 #include "AshFirstPerson.h"
 #include "AshCombat.h"
+#include "AshRules.h"
+#include "AshPick.h"
+#include "AshHold.h"
+#include "AshPerks.h"
 #include "AshFigure.h"
 #include "AshDrift.h"
 #include "AshBehind.h"
@@ -95,6 +99,8 @@
 #include "AshTone.h"
 #include "AshWrite.h"
 #include "EngineUtils.h"
+#include "Components/AudioComponent.h"
+#include "Sound/SoundWave.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 
@@ -623,6 +629,13 @@ private:
 			UAshReferenceComponent* R = Ref(Rest);
 			return R ? Yes(FString::Join(AshOutfit(*R), TEXT(" "))) : No(TEXT("no ") + Rest + TEXT(" here"));
 		}
+		if (Head == TEXT("loops-without-end"))  // <part of a name>: sounds of it that go on and on, and those that come and go
+		{
+			int32 Ever = 0;
+			for (TObjectIterator<UAudioComponent> It; It; ++It)
+				if (const USoundWave* Wave = It->GetWorld() == World() ? Cast<USoundWave>(It->Sound) : nullptr; Wave && Wave->bLooping && Wave->GetName().Contains(Rest)) ++Ever;
+			return N(Ever);
+		}
 		if (Head == TEXT("creaks")) { const UAshAmbienceSubsystem* A = World()->GetSubsystem<UAshAmbienceSubsystem>(); return N(A ? A->Creaks : 0); }
 		if (Head == TEXT("cast-movement"))  // the player's hands have a movement for the last spell
 		{
@@ -976,6 +989,12 @@ private:
 		if (Head == TEXT("music")) { const FString Now = Sub<UAshMusicSubsystem>()->Now(); return Yes(Now.IsEmpty() ? FString(TEXT("none")) : FPaths::GetCleanFilename(FPaths::GetPath(Now)) / FPaths::GetBaseFilename(Now)); }  // "Battle/MW battle1"
 		if (Head == TEXT("doing")) { const UAshReferenceComponent* R = Ref(Rest); const UAshWanderComponent* W = R ? R->GetOwner()->FindComponentByClass<UAshWanderComponent>() : nullptr; return W ? Yes(W->Doing()) : No(TEXT("nobody")); }
 		if (Head == TEXT("runs")) { const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(P); return N(Me && Me->Runs() ? 1 : 0); }
+		if (Head == TEXT("holds")) return Yes(AshHold::Held());                      // what the hand has lifted, by id
+		if (Head == TEXT("things-moving")) return N(AshHold::Awake());
+		if (Head == TEXT("perks")) return N(AshPerks::Count());
+		if (Head == TEXT("at-lock")) return Yes(AshPick::Said());                    // "no", "lock" or "trap"
+		if (Head == TEXT("lock-spot")) return N(AshPick::Spot());                    // where it gives, degrees
+		if (Head == TEXT("lock-turned")) return N(AshPick::Turned());                // 0 to 1
 		if (Head == TEXT("wheel")) return Yes(!AshWheel::IsOpen() ? FString(TEXT("shut")) : FString::Printf(TEXT("%s %d"), AshWheel::InGame() ? TEXT("open") : TEXT("putting"), AshWheel::Pointed()));
 		if (Head == TEXT("film-behind")) return N(AshFilm::Behind());
 		if (Head == TEXT("film-sound"))  // whether the sound system itself still plays one of a film (needs a game with sound)
@@ -1092,6 +1111,25 @@ private:
 			const UAshReferenceComponent* R = Ref(Rest);
 			return R ? N(float(-R->GetOwner()->GetActorLocation().Y / AshConvert::DefaultUnitScale)) : No(TEXT("no ") + Rest);
 		}
+		if (Head == TEXT("grounded") || Head == TEXT("load-share"))
+		{
+			const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(UGameplayStatics::GetPlayerPawn(World(), 0));
+			return !Me ? No(TEXT("no player")) : Head == TEXT("grounded") ? N(Me->GetCharacterMovement()->IsMovingOnGround() ? 1 : 0) : N(Me->LoadShare());  // what is carried, of what they can
+		}
+		if (Head == TEXT("light-here")) return N(Cb->GetLit());            // how light it is where the player is, 0 to 1
+		if (Head == TEXT("noises-heard")) return N(Cb->HeardTimes);             // how often somebody heard them and came to look
+		if (Head == TEXT("listens"))  // <id>: whether they are coming to look
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshCombatComponent* C = R ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+			return C ? N(C->IsListening() ? 1 : 0) : No(TEXT("no ") + Rest);
+		}
+		if (Head == TEXT("moved-from"))  // <x> <y>, Unreal cm: how far the player is from there
+		{
+			FString X, Y;
+			return Rest.Split(TEXT(" "), &X, &Y) && Pawn() ? N(float(FVector2D::Distance(FVector2D(Pawn()->GetActorLocation()), FVector2D(FCString::Atod(*X), FCString::Atod(*Y))))) : No(TEXT("moved-from <x> <y>"));
+		}
+		if (Head == TEXT("dodges")) { const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(Pawn()); return N(Me ? Me->Dodges : 0); }
 		if (Head == TEXT("breath")) return N(Cb->Air);  // s of air the player has left
 		if (Head == TEXT("shots-left")) return Yes(Cb->ShotsLeft());  // as it stands on the screen
 		// arrow-shown, bow-bent, arrow-at, with an id of somebody or for one's own arms: whether the arrow lies on the bow, how far the string is drawn (cm)
@@ -1153,6 +1191,11 @@ private:
 			return N(World()->GetSubsystem<UAshReferenceSubsystem>()->Find(FName(*Low)).Num());
 		if (Head == TEXT("distance")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(FVector::Dist(R->GetOwner()->GetActorLocation(), P->GetActorLocation())) : No(TEXT("no ") + Rest + TEXT(" here")); }
 		if (Head == TEXT("step")) { const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(P); return Yes(Me ? Me->LastStep : FString()); }  // the last footstep's sound
+		if (Head == TEXT("stands-at"))  // <id>: how high it is in the world, cm
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			return R ? N(R->GetOwner()->GetActorLocation().Z) : No(TEXT("no ") + Rest);
+		}
 		if (Head == TEXT("height"))  // cm from the lowest to the highest point drawn
 		{
 			const UAshReferenceComponent* R = Ref(Rest);
@@ -1674,6 +1717,7 @@ private:
 			return;
 		}
 		const FCase& C = Cases[At];
+		AshRules::AllNew();
 		Report(TEXT("START"), C.Name);
 		StepAt = Compared = 0;
 		StepTime = CaseTime = 0.f;

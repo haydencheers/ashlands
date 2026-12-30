@@ -109,6 +109,19 @@ struct PersuasionResult {
 // roll: 0..99, success when below the chance.
 ASH_API PersuasionResult persuade(Persuasion how, const Persuader& player, const Persuader& npc, int32_t roll);
 
+// ---- A short talk (ours, docs/plan-new-play.md 4) ----
+// What somebody is like to talk to, told from their record: calling, faction, how readily they flee or fight.
+enum class Temper : uint8_t { Plain, Humble, Timid, Trader, Law, Rough, Noble, Devout, Learned, Merry, Ashlander };
+constexpr int32_t kTempers = 11;
+ASH_API Temper temperOf(const esm::ActorData& who);
+enum class Manner : uint8_t { Praise, Joke, Ask, Threat, Coin };
+constexpr int32_t kManners = 5;
+// How it is taken, -2 to 2. levels: how many the player is above them. before: how often the same was tried in this talk.
+ASH_API int32_t taken(Temper temper, Manner manner, int32_t levels, int32_t before);
+// What it does to their opinion, by how well the one speaks and how hard the other is to win.
+ASH_API int32_t opinionOf(int32_t taken, const Persuader& player, const Persuader& npc);
+ASH_API int32_t coinFor(Temper temper, int32_t level);  // what is no insult by its size, gold
+
 // What of a change of opinion lasts, and what wears off over kOpinionHours. Half of what is won with fair words or gold lasts; what is
 // won by threats wears off whole; what is lost stays lost.
 struct OpinionParts {

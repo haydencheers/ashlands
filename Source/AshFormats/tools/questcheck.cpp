@@ -465,7 +465,7 @@ bool heldBySomeone(const std::string& id) {
 
 std::string goalText(const quest::Goal& g) {
     static const char* const kinds[] = {"actor", "object", "place", "region", "circle"};
-    static const char* const tests[] = {"spoken", "dead", "carried", "given", "entered", "journal"};
+    static const char* const tests[] = {"spoken", "dead", "carried", "given", "entered", "journal", "read"};
     std::string s = std::string(kinds[int(g.where)]) + " " + g.id;
     for (const auto& c : g.done)
         s += " [" + std::string(tests[int(c.test)]) + (c.id == g.id ? "" : " " + c.id) + (c.number == 1 && c.test != quest::Test::Journal ? "" : " " + std::to_string(c.number)) + "]";

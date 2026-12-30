@@ -10,6 +10,7 @@
 #include "AshTone.h"
 #include "AshCount.h"
 #include "AshChance.h"
+#include "AshPerks.h"
 #include "AshCombat.h"
 #include "ash/combat/Combat.h"
 #include "ash/items/Craft.h"
@@ -172,7 +173,7 @@ void UAshServicesSubsystem::ShowMaking()
 							const bool bDone = AshChance::Comes(ash::items::rechargeChance(S.skills[kEnchantSkill], S.attributes[ash::character::Intelligence], S.attributes[ash::character::Luck]));
 							if (bDone)
 							{
-								M->Recharge(Spent, float(Soul));
+								M->Recharge(Spent, float(Soul) * (AshPerks::Has(GetGameInstance(), AshPerks::Enchant, 75) ? 1.25f : 1.f));
 								if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kEnchantSkill, 0);
 							}
 							AshTone::Play(GetGameInstance(), bDone ? TEXT("enchant success") : TEXT("enchant fail"));
@@ -313,6 +314,7 @@ bool UAshServicesSubsystem::UseGem(UAshInventorySubsystem& Inv)
 	for (const ash::items::ItemStack& S : Inv.PlayerInventory().stacks())
 		if (S.state.soul == Soul) { Gem = S.id; break; }
 	if (!Inv.PlayerInventory().removeSoul(Soul)) return false;
+	if (AshPerks::Has(GetGameInstance(), AshPerks::Enchant, 100) && ash::items::kindOf(Gem) != "misc_soulgem_azura" && FMath::RandBool()) Inv.PlayerInventory().add(std::string(ash::items::kindOf(Gem)), 1);
 	// Its script hears of it. Azura's Star comes back: the data has a script for that, but does not name it on the thing itself.
 	UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	const bool bTold = Sc && Sc->TellCarried(MakingText(Gem), "onpcsoulgemuse", true);

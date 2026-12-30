@@ -1,6 +1,6 @@
 # Mods made for the original: a plan
 
-31 December 2026, for the owner's yes. Nothing of it is built, and **nothing is begun before the owner says so**: playing and mending come first. It replaces the earlier decision to leave plugins, the script extender and Lua out.
+31 December 2026. For the owner's yes, and **begun on 31 December at the owner's word:** step 1 is built ([plugins.md](plugins.md)), but for what real mods will show. It replaces the earlier decision to leave plugins, the script extender and Lua out.
 
 ## Where we stand
 **Half of it is there.** Our reader already lays one game file over another in order, records and dialogue both, since the two expansions work that way. But the three files are named in the code, in three places, and what only

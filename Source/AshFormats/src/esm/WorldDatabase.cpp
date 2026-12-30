@@ -4,6 +4,10 @@
 #include "ash/magic/Making.h"
 #include "ash/magic/Magic.h"
 
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
 namespace ash::esm {
 
 bool WorldDatabase::addFile(const std::string& path, std::string& err) {
@@ -13,12 +17,91 @@ bool WorldDatabase::addFile(const std::string& path, std::string& err) {
         err = path + ": " + e.message + " at offset " + std::to_string(e.offset);
         return false;
     }
+    return merge(std::move(file), 0, err);
+}
+
+bool WorldDatabase::addPlugin(const std::string& path, int slot, std::string& err) {
+    auto file = std::make_unique<EsmFile>();
+    EsmError e;
+    if (!file->load(path, e)) {
+        err = path + ": " + e.message + " at offset " + std::to_string(e.offset);
+        return false;
+    }
+    return addPlugin(std::move(file), slot, err);
+}
+
+bool WorldDatabase::addPlugin(std::unique_ptr<EsmFile> file, int slot, std::string& err) {
+    if (slot < 1 || slot > 126) {
+        err = file->fileName() + ": no place left for another plugin";
+        return false;
+    }
+    std::vector<uint32_t> numbering{uint32_t(slot)};
+    for (const MasterRef& m : file->header().masters) {
+        const std::string name = toLowerAscii(m.name);
+        const auto it = std::find_if(files_.begin(), files_.end(), [&](const auto& f) { return toLowerAscii(f->fileName()) == name; });
+        if (it == files_.end()) {
+            err = file->fileName() + " needs " + m.name;
+            return false;
+        }
+        numbering.push_back(uint32_t(slots_[size_t(it - files_.begin())]));
+    }
+    numbering_ = std::move(numbering);
+    const bool ok = merge(std::move(file), slot, err);
+    numbering_.clear();
+    return ok;
+}
+
+namespace {
+
+// What a plugin takes away (DELE): by the record's id, from whichever list it is in.
+template <class Map> bool dropped(Map& from, const Record& r) {
+    if (!r.find(fourcc("DELE"))) return false;
+    from.erase(toLowerAscii(r.id()));
+    return true;
+}
+
+// Several plugins may each add to a list. Everything any of them has is kept, as often as the one that has it most often.
+void uniteLists(const LeveledData& before, LeveledData& now) {
+    std::map<std::pair<std::string, int>, int> has;
+    for (const LeveledEntry& e : now.entries) ++has[{toLowerAscii(e.id), int(e.level)}];
+    for (const LeveledEntry& e : before.entries)
+        if (has[{toLowerAscii(e.id), int(e.level)}]-- <= 0) now.entries.push_back(e);
+    std::stable_sort(now.entries.begin(), now.entries.end(), [](const LeveledEntry& a, const LeveledEntry& b) { return a.level < b.level; });
+}
+
+}  // namespace
+
+bool WorldDatabase::merge(std::unique_ptr<EsmFile> file, int slot, std::string& err) {
+    const std::string path = file->path().empty() ? file->fileName() : file->path();
+    EsmError e;
     const uint16_t fileIndex = uint16_t(files_.size());
     for (const Record& r : file->records()) {
         if (auto type = baseTypeForTag(r.tag)) {
+            if (dropped(bases_, r)) continue;
             BaseObject b;
-            if (decodeBaseObject(r, b)) bases_[toLowerAscii(b.id)] = std::move(b);
+            if (!decodeBaseObject(r, b)) continue;
+            const std::string key = toLowerAscii(b.id);
+            // (a plugin that changes a list of the game's own takes entries out as well; between plugins nothing is lost)
+            if (slot && b.leveled) {
+                auto& last = listsFrom_[key];
+                if (last > 0)
+                    if (const auto it = bases_.find(key); it != bases_.end() && it->second.leveled) uniteLists(*it->second.leveled, *b.leveled);
+                last = slot;
+            }
+            bases_[key] = std::move(b);
             continue;
+        }
+        if (slot && r.find(fourcc("DELE"))) {
+            const std::string key = toLowerAscii(r.id());
+            switch (r.tag) {
+                case fourcc("SCPT"): scripts_.erase(key); continue;
+                case fourcc("SPEL"): spells_.erase(key); continue;
+                case fourcc("ENCH"): enchantments_.erase(key); continue;
+                case fourcc("SOUN"): sounds_.erase(key); continue;
+                case fourcc("SSCR"): startScripts_.erase(key); continue;
+                case fourcc("GLOB"): globals_.erase(key); continue;
+                default: break;
+            }
         }
         switch (r.tag) {
             case fourcc("CELL"): {
@@ -163,7 +246,18 @@ bool WorldDatabase::addFile(const std::string& path, std::string& err) {
         }
     }
     files_.push_back(std::move(file));
+    slots_.push_back(slot);
     return true;
+}
+
+MergedCell& WorldDatabase::cellFor(const std::string& key) {
+    int x = 0, y = 0, end = 0;
+    if (std::sscanf(key.c_str(), "%d,%d%n", &x, &y, &end) == 2 && size_t(end) == key.size()) {
+        const auto [it, isNew] = exteriors_.try_emplace({x, y});
+        if (isNew) it->second.header.gridX = x, it->second.header.gridY = y;
+        return it->second;
+    }
+    return interiors_[key];
 }
 
 void WorldDatabase::mergeCell(Cell&& cell, uint16_t fileIndex) {
@@ -175,11 +269,81 @@ void WorldDatabase::mergeCell(Cell&& cell, uint16_t fileIndex) {
         m.header = std::move(cell);
     } else {
         // Later header replaces earlier; keep an earlier name if the later one is empty.
-        std::string keepName = m.header.name;
+        Cell before = std::move(m.header);
         m.header = std::move(cell);
-        if (m.header.name.empty()) m.header.name = keepName;
+        if (m.header.name.empty()) m.header.name = before.name;
+        if (!numbering_.empty()) {  // a plugin that says nothing of these leaves them
+            if (m.header.region.empty()) m.header.region = before.region;
+            if (!m.header.mapColor) m.header.mapColor = before.mapColor;
+            if (!m.header.waterHeight) m.header.waterHeight = before.waterHeight;
+            if (!m.header.ambient) m.header.ambient = before.ambient;
+        }
     }
     m.sourceFiles.push_back(fileIndex);
+
+    if (!numbering_.empty()) {
+        const std::string here = m.header.isInterior() ? toLowerAscii(m.header.name) : std::to_string(m.header.gridX) + "," + std::to_string(m.header.gridY);
+        const auto indexOf = [](const MergedCell& c, uint32_t number) {
+            for (size_t i = 0; i < c.refs.size(); ++i)
+                if (c.refs[i].ref.refNum == number) return i;
+            return c.refs.size();
+        };
+        // Large cells of large plugins: the numbers of this one looked up once.
+        std::unordered_map<uint32_t, size_t> at;
+        at.reserve(m.refs.size() + incoming.size());
+        for (size_t i = 0; i < m.refs.size(); ++i) at[m.refs[i].ref.refNum] = i;
+        std::vector<char> gone(m.refs.size(), 0);
+        for (CellRef& ref : incoming) {
+            const uint32_t file = ref.refNum >> 24;
+            if (file < numbering_.size()) ref.refNum = (numbering_[file] << 24) | (ref.refNum & 0xffffffu);
+            const std::string to = !ref.movedTo ? here : !ref.movedTo->interior.empty() ? toLowerAscii(ref.movedTo->interior) : std::to_string(ref.movedTo->gridX) + "," + std::to_string(ref.movedTo->gridY);
+            // Where it was until now: here, or where another plugin has put it.
+            const auto away = strayed_.find({here, ref.refNum});
+            uint32_t order = placed_;
+            bool known = false;
+            if (away != strayed_.end() && away->second != here) {
+                MergedCell& other = cellFor(away->second);
+                if (const size_t i = indexOf(other, ref.refNum); i < other.refs.size()) {
+                    order = other.refs[i].order;
+                    known = true;
+                    other.refs.erase(other.refs.begin() + std::ptrdiff_t(i));
+                }
+                strayed_.erase(away);
+            }
+            const auto hit = at.find(ref.refNum);
+            const uint32_t number = ref.refNum;
+            if (ref.deleted || to != here) {
+                if (hit != at.end()) {
+                    order = m.refs[hit->second].order;
+                    known = true;
+                    gone[hit->second] = 1;
+                    at.erase(hit);
+                }
+                if (ref.deleted) continue;
+                MergedCell& there = cellFor(to);
+                if (!known) ++placed_;
+                ref.movedTo.reset();
+                there.refs.push_back({std::move(ref), fileIndex, order});
+                strayed_[{here, number}] = to;
+                continue;
+            }
+            if (hit != at.end()) m.refs[hit->second] = {std::move(ref), fileIndex, m.refs[hit->second].order};
+            else {
+                if (!known) ++placed_;
+                at[number] = m.refs.size();
+                m.refs.push_back({std::move(ref), fileIndex, order});
+                gone.push_back(0);
+            }
+        }
+        size_t kept = 0;
+        for (size_t i = 0; i < m.refs.size(); ++i)
+            if (i >= gone.size() || !gone[i]) {
+                if (kept != i) m.refs[kept] = std::move(m.refs[i]);
+                ++kept;
+            }
+        m.refs.resize(kept);
+        return;
+    }
 
     // H4: match on ref number within the cell (low 24 bits; high byte meaning U).
     std::unordered_map<uint32_t, size_t> byNum;

@@ -61,3 +61,12 @@ calc less = $against / $calm
 calc more = $with / $calm
 expect gold >= $less - 0.95
 expect gold <= $more - 1.05
+
+# The wet of the ground is not drawn on whoever stands or lies on it.
+case: no-puddles-on-a-rat
+cell: Seyda Neen, Arrille's Tradehouse
+go outdoors by -11300 -70600 200
+do Ash.Weather rain now
+run PlaceAtPC "rat" 1 200 0
+wait here rat >= 1 within 3
+wait takes-puddles rat == 0 within 5

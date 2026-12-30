@@ -457,3 +457,14 @@ case: perks-are-on-the-sheet
 cell: Vivec, Arena Pit
 do Ash.Option RulePerks 1
 expect perks == 108
+
+# What was laid on a thing that is there no more falls again.
+case: what-lay-on-it-falls
+cell: Vivec, Arena Pit
+run PlaceAtPC "com_chest_02" 1 120 0
+run PlaceAtPC "misc_com_bottle_01" 1 120 0
+do Ash.Loosen here misc_com_bottle_01
+wait things-moving == 0 within 8
+let up = stands-at misc_com_bottle_01
+run @com_chest_02: Disable
+wait stands-at misc_com_bottle_01 < $up - 15 within 8

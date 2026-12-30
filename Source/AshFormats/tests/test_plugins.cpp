@@ -1,0 +1,188 @@
+// Plugins (spec/plugins.md), with small files of our own.
+#include "test.h"
+
+#include "ash/esm/Plugins.h"
+#include "ash/esm/WorldDatabase.h"
+
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+
+using namespace ash::esm;
+namespace fs = std::filesystem;
+
+namespace {
+
+struct Mod {
+    std::vector<uint8_t> out;
+    size_t start = 0;
+    void u32(uint32_t v) { for (int i = 0; i < 4; ++i) out.push_back(uint8_t(v >> (8 * i))); }
+    void tag(const char* t) { out.insert(out.end(), t, t + 4); }
+    void begin(const char* t) { start = out.size(); tag(t); u32(0); u32(0); u32(0); }
+    void end() { const uint32_t n = uint32_t(out.size() - start - 16); std::memcpy(&out[start + 4], &n, 4); }
+    void raw(const char* t, const std::vector<uint8_t>& b) { tag(t); u32(uint32_t(b.size())); out.insert(out.end(), b.begin(), b.end()); }
+    void str(const char* t, const std::string& s) { std::vector<uint8_t> b(s.begin(), s.end()); b.push_back(0); raw(t, b); }
+    void num(const char* t, std::initializer_list<uint32_t> v) { std::vector<uint8_t> b; for (uint32_t x : v) for (int i = 0; i < 4; ++i) b.push_back(uint8_t(x >> (8 * i))); raw(t, b); }
+    void at(float x) { uint32_t v; std::memcpy(&v, &x, 4); num("DATA", {v, 0, 0, 0, 0, 0}); }
+
+    explicit Mod(const std::vector<std::string>& masters) {
+        begin("TES3");
+        std::vector<uint8_t> h(300, 0);
+        const float ver = 1.3f;
+        std::memcpy(&h[0], &ver, 4);
+        std::memcpy(&h[8], "somebody", 8);
+        raw("HEDR", h);
+        for (const std::string& m : masters) { str("MAST", m); raw("DATA", std::vector<uint8_t>(8, 0)); }
+        end();
+    }
+    void room(const char* name) { begin("CELL"); str("NAME", name); num("DATA", {1, 0, 0}); }
+    void land(int x, int y) { begin("CELL"); str("NAME", ""); num("DATA", {0, uint32_t(x), uint32_t(y)}); }
+    void ref(uint32_t n, const char* id, float x) { num("FRMR", {n}); str("NAME", id); at(x); }
+    void list(const char* id, std::initializer_list<const char*> what) {
+        begin("LEVI"); str("NAME", id); num("DATA", {0}); raw("NNAM", {0}); num("INDX", {uint32_t(what.size())});
+        for (const char* w : what) { str("INAM", w); raw("INTV", {1, 0}); }
+        end();
+    }
+    std::unique_ptr<EsmFile> file(const char* name) {
+        auto f = std::make_unique<EsmFile>();
+        EsmError e;
+        CHECK(f->loadFromMemory(out, name, e));
+        return f;
+    }
+};
+
+struct Folder {
+    fs::path at = fs::temp_directory_path() / "ash_plugin_test";
+    Folder() { fs::remove_all(at); fs::create_directories(at); }
+    ~Folder() { std::error_code ec; fs::remove_all(at, ec); }
+    std::string write(const std::string& name, const Mod& m) {
+        fs::create_directories((at / name).parent_path());
+        std::ofstream(at / name, std::ios::binary).write(reinterpret_cast<const char*>(m.out.data()), std::streamsize(m.out.size()));
+        return (at / name).generic_string();
+    }
+};
+
+Mod base() {
+    Mod m({});
+    m.room("Hall"); m.ref(1, "chair", 10); m.ref(2, "table", 20); m.ref(3, "lamp", 30); m.end();
+    m.land(0, 0); m.ref(1, "rock", 1); m.end();
+    m.list("loot", {"gold", "ruby"});
+    return m;
+}
+
+const PlacedRef* find(const MergedCell* c, const char* id) {
+    if (c) for (const PlacedRef& r : c->refs) if (r.ref.baseId == id) return &r;
+    return nullptr;
+}
+
+}  // namespace
+
+TEST(plugins_change_take_away_and_add) {
+    Folder dir;
+    WorldDatabase db;
+    std::string err;
+    CHECK(db.addFile(dir.write("Morrowind.esm", base()), err));
+    Mod a({"Morrowind.esm"});
+    a.room("Hall");
+    a.ref(0x01000001, "chair", 99);                       // moved within the room
+    a.num("FRMR", {0x01000002}); a.str("NAME", "table"); a.num("DELE", {0}); a.at(20);  // gone
+    a.ref(1, "vase", 5);                                  // its own first thing, not the chair
+    a.end();
+    Mod b({"Morrowind.esm"});
+    b.room("Hall"); b.ref(1, "rug", 6); b.end();          // another's first thing
+    CHECK(db.addPlugin(a.file("A.esp"), 1, err));
+    CHECK(db.addPlugin(b.file("B.esp"), 2, err));
+    const MergedCell* hall = db.findInterior("hall");
+    CHECK_EQ(hall->refs.size(), size_t(4));
+    CHECK(find(hall, "chair") && find(hall, "chair")->ref.pos[0] == 99.f && find(hall, "chair")->ref.refNum == 1);  // as a save knows it
+    CHECK(!find(hall, "table"));
+    CHECK(find(hall, "lamp"));
+    CHECK_EQ(find(hall, "vase")->ref.refNum, 0x01000001u);
+    CHECK_EQ(find(hall, "rug")->ref.refNum, 0x02000001u);
+}
+
+TEST(plugins_number_things_the_same_in_any_order) {
+    Folder dir;
+    const std::string own = dir.write("Morrowind.esm", base());
+    uint32_t seen[2] = {};
+    for (int turn = 0; turn < 2; ++turn) {
+        WorldDatabase db;
+        std::string err;
+        CHECK(db.addFile(own, err));
+        Mod a({"Morrowind.esm"}), b({"Morrowind.esm"});
+        a.room("Hall"); a.ref(7, "vase", 5); a.end();
+        b.room("Hall"); b.ref(7, "rug", 6); b.end();
+        if (turn) CHECK(db.addPlugin(b.file("B.esp"), 9, err));
+        CHECK(db.addPlugin(a.file("A.esp"), 4, err));
+        if (!turn) CHECK(db.addPlugin(b.file("B.esp"), 9, err));
+        seen[turn] = find(db.findInterior("hall"), "vase")->ref.refNum;
+        CHECK_EQ(find(db.findInterior("hall"), "rug")->ref.refNum, 0x09000007u);
+    }
+    CHECK_EQ(seen[0], seen[1]);
+}
+
+TEST(plugins_build_on_plugins_and_move_things_between_cells) {
+    Folder dir;
+    WorldDatabase db;
+    std::string err;
+    CHECK(db.addFile(dir.write("Morrowind.esm", base()), err));
+    Mod a({"Morrowind.esm"});
+    a.room("Cellar"); a.ref(1, "barrel", 1); a.end();
+    a.land(0, 0); a.num("MVRF", {0x01000001}); a.num("CNDT", {3, 4}); a.ref(0x01000001, "rock", 500); a.end();
+    CHECK(db.addPlugin(a.file("A.esm"), 5, err));
+    CHECK(!find(db.findExterior(0, 0), "rock"));
+    CHECK(find(db.findExterior(3, 4), "rock") && db.findExterior(3, 4)->header.gridX == 3);
+    // A second one takes the barrel of the first away, and the rock from where the first has put it.
+    Mod b({"Morrowind.esm", "A.esm"});
+    b.room("Cellar"); b.num("FRMR", {0x02000001}); b.str("NAME", "barrel"); b.num("DELE", {0}); b.at(1); b.end();
+    b.land(0, 0); b.num("FRMR", {0x01000001}); b.str("NAME", "rock"); b.num("DELE", {0}); b.at(1); b.end();
+    CHECK(db.addPlugin(b.file("B.esp"), 6, err));
+    CHECK(db.findInterior("cellar")->refs.empty());
+    CHECK(!find(db.findExterior(3, 4), "rock"));
+    Mod c({"Morrowind.esm", "Nobody.esm"});
+    CHECK(!db.addPlugin(c.file("C.esp"), 7, err));
+    CHECK(err.find("Nobody.esm") != std::string::npos);
+}
+
+TEST(plugins_lists_are_united) {
+    Folder dir;
+    WorldDatabase db;
+    std::string err;
+    CHECK(db.addFile(dir.write("Morrowind.esm", base()), err));
+    Mod a({"Morrowind.esm"}), b({"Morrowind.esm"});
+    a.list("loot", {"gold", "sword"});           // takes the ruby out, on purpose
+    b.list("loot", {"gold", "gold", "ruby", "bow"});
+    CHECK(db.addPlugin(a.file("A.esp"), 1, err));
+    CHECK_EQ(db.findBase("loot")->leveled->entries.size(), size_t(2));
+    CHECK(db.addPlugin(b.file("B.esp"), 2, err));
+    CHECK_EQ(db.findBase("loot")->leveled->entries.size(), size_t(5));  // gold twice, ruby, bow, and the first one's sword
+}
+
+TEST(plugins_are_found_and_put_in_order) {
+    Folder dir;
+    dir.write("Big/00 Core/Big Data.esm", Mod({"Morrowind.esm"}));
+    dir.write("Big/00 Core/Big Land.esm", Mod({"Morrowind.esm", "Big Data.esm"}));
+    dir.write("Small.esp", Mod({"Big Land.esm"}));
+    dir.write("Lost.esp", Mod({"Gone.esm"}));
+    std::ofstream(dir.at / "Broken.esp", std::ios::binary) << "no plugin";
+    std::vector<PluginFile> found = findPlugins((dir.at / "Big").generic_string());
+    CHECK_EQ(found.size(), size_t(2));
+    for (PluginFile& f : findPlugins(dir.at.generic_string())) found.push_back(f);
+    CHECK_EQ(found.size(), size_t(5));
+    CHECK(found[0].author == "somebody" && found[1].masters.size() == 2 && found[0].folder.find("00 Core") != std::string::npos);
+    std::vector<PluginChoice> choices;
+    addFound(choices, found);
+    CHECK_EQ(choices.size(), size_t(4));  // not the broken one
+    CHECK(!choices[0].on);
+    // The player has them the wrong way round.
+    std::reverse(choices.begin(), choices.end());
+    for (PluginChoice& c : choices) c.on = true;
+    const std::vector<PluginChoice> again = parseChoices(writeChoices(choices) + "nonsense\n1 on Twice.esp\n");
+    CHECK_EQ(again.size(), size_t(4));
+    CHECK(again[0].name == choices[0].name && again[0].slot == choices[0].slot && again[0].on);
+    const PluginOrder o = orderPlugins(again, found, {"Morrowind.esm"});
+    CHECK_EQ(o.load.size(), size_t(3));
+    CHECK(found[o.load[0]].name == "Big Data.esm" && found[o.load[1]].name == "Big Land.esm" && found[o.load[2]].name == "Small.esp");
+    CHECK_EQ(o.left.size(), size_t(1));
+    CHECK(o.left[0].second.find("Gone.esm") != std::string::npos);
+}

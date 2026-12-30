@@ -1101,9 +1101,15 @@ void BuildCover(FBuilder& B, UTexture* Swirl, EKind Kind)
 		"float3 N = normalize(cross(ddy(P), ddx(P)) + float3(0, 0, 1e-5));\n"
 		"N *= dot(N, Eye.xyz - P) < 0 ? -1 : 1;\n"
 		"float Far = length(P.xy - Eye.xy);\n"
-		"float Roof = FRoof::At(Map, MapSampler, P.xy + N.xy * 40, Mid.xy);\n"
-		"float Open = P.z > Roof - 35 ? 1 : 0;\n"
 		"float N1 = FPatch::At(P.xy / 260);\n"
+		// Dry under a roof, with an uneven edge: how much of the four squares about the place is open, not whether its own is.
+		"float2 Rq = (P.xy + N.xy * 40) / 75 - 0.5, Ri = floor(Rq), Rf = Rq - Ri;\n"
+		"float4 Rs = float4(FRoof::At(Map, MapSampler, (Ri + float2(0.5, 0.5)) * 75, Mid.xy), FRoof::At(Map, MapSampler, (Ri + float2(1.5, 0.5)) * 75, Mid.xy),\n"
+		"	FRoof::At(Map, MapSampler, (Ri + float2(0.5, 1.5)) * 75, Mid.xy), FRoof::At(Map, MapSampler, (Ri + float2(1.5, 1.5)) * 75, Mid.xy));\n"
+		"Rs = step(Rs - 35, P.z);\n"
+		"float Open = lerp(lerp(Rs.x, Rs.y, Rf.x), lerp(Rs.z, Rs.w, Rf.x), Rf.y);\n"
+		"Open = smoothstep(0.3, 0.7, Open + (FPatch::At(P.xy / 45) - 0.5) * 0.7 * (1 - abs(Open * 2 - 1)));\n"
+		"Open *= smoothstep(Sea - 1, Sea + 5, P.z);\n"  // nothing gets wet under water
 		"float Fade = saturate((13500 - Far) / 3000);\n"
 		// Where the water gathers: on level and low ground, taken so broadly (AshStorm.cpp) that nothing of the old land's grid is left in it;
 		// the outline is noise of four sizes, bent by itself, and has nothing to do with the land.
@@ -1113,7 +1119,7 @@ void BuildCover(FBuilder& B, UTexture* Swirl, EKind Kind)
 		"float Low = (Hollows.SampleLevel(HollowsSampler, float2(H0.x, H0.y), 0).r * G0.x + Hollows.SampleLevel(HollowsSampler, float2(H1.x, H0.y), 0).r * G1.x) * G0.y\n"
 		"	+ (Hollows.SampleLevel(HollowsSampler, float2(H0.x, H1.y), 0).r * G0.x + Hollows.SampleLevel(HollowsSampler, float2(H1.x, H1.y), 0).r * G1.x) * G1.y;\n"
 		"float Small = FPatch::Sum(P.xy / 120 + 5.3) * 0.13 + FPatch::Sum(P.xy / 30) * 0.025;\n"
-		"float Water = (FPatch::At(P.xy / 1150 + 9.7) - 0.5) * 0.9 + (FPatch::At(P.xy / 390 + 3.3) - 0.5) * 0.75 + Small + min(Low, 0.6) * 0.35 + 0.17 + More + (Wet - 1) * 0.4;\n"
+		"float Water = (FPatch::At(P.xy / 1150 + 9.7) - 0.5) * 0.9 + (FPatch::At(P.xy / 390 + 3.3) - 0.5) * 0.75 + Small + (Low < 0 ? Low * 0.9 : min(Low, 0.6) * 0.35) + 0.17 + More + (Wet - 1) * 0.4;\n"
 		"float Close = saturate((4500 - Far) / 1500) * step(0.5, N.z);\n"
 		"float Damp = smoothstep(-0.24, 0.0, Water) * Close;\n");
 	const TCHAR* Stands = TEXT(
@@ -1146,7 +1152,7 @@ void BuildCover(FBuilder& B, UTexture* Swirl, EKind Kind)
 	Code += bPuddle ? Stands : bShine ? Shine : Colour;
 	auto* Out = Hlsl(B, *Code, bShine ? CMOT_Float2 : CMOT_Float4,
 		{{TEXT("Hollows"), Low}, {TEXT("Here"), B.New<UMaterialExpressionWorldPosition>()}, {TEXT("Eye"), B.Vector(TEXT("Eye"), FLinearColor::Black)}, {TEXT("Mid"), B.Vector(TEXT("Mid"), FLinearColor::Black)}, {TEXT("Map"), HeightMap(B)}, {TEXT("Air"), Air},
-			{TEXT("Wet"), B.Scalar(TEXT("Wet"), 0.f)}, {TEXT("Rain"), B.Scalar(TEXT("Rain"), 0.f)}, {TEXT("More"), B.Scalar(TEXT("More"), 0.f)}, {TEXT("Time"), B.New<UMaterialExpressionTime>()}, {TEXT("Lies"), B.Scalar(TEXT("Lies"), 0.f)}, {TEXT("Most"), B.Scalar(TEXT("Most"), 0.9f)}, {TEXT("Colour"), B.Vector(TEXT("Colour"), FLinearColor::White)}});
+			{TEXT("Sea"), B.Scalar(TEXT("Sea"), -1.0e6f)}, {TEXT("Wet"), B.Scalar(TEXT("Wet"), 0.f)}, {TEXT("Rain"), B.Scalar(TEXT("Rain"), 0.f)}, {TEXT("More"), B.Scalar(TEXT("More"), 0.f)}, {TEXT("Time"), B.New<UMaterialExpressionTime>()}, {TEXT("Lies"), B.Scalar(TEXT("Lies"), 0.f)}, {TEXT("Most"), B.Scalar(TEXT("Most"), 0.9f)}, {TEXT("Colour"), B.Vector(TEXT("Colour"), FLinearColor::White)}});
 	if (bPuddle)
 	{
 		// Level water: it does not lean with the ground, and what is under it is dark and brown.

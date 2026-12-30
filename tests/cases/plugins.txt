@@ -1,0 +1,70 @@
+# Plugins of others (docs/plugins.md), with three small ones of our own that `makemods` writes. These cases get a game to themselves.
+
+# What a plugin adds, changes, takes away and moves is so; what two of them add under the same number is there twice.
+case: plugins-change-a-room
+tags: plugins
+cell: Vivec, Arena Pit
+expect here vilyn rervam == 0
+expect here snat gro-ushug == 0
+expect here tanusea veloth == 1
+expect here morusu varen == 1
+expect here ash_test_coin == 1
+expect here ash_test_ring == 1
+
+# A room of a plugin, somebody moved into it, their new topic, and the journal of a new quest. Kept in a save.
+case: plugins-bring-a-room-and-an-errand
+tags: plugins
+cell: Ashlands Test Room
+wait here snat gro-ushug == 1 within 3
+expect here ash_test_coin == 1
+expect here ash_test_ring == 1
+do Ash.Face ash_test_coin 80
+press E
+wait item ash_test_coin == 1 within 3
+do Ash.Talk snat gro-ushug
+wait speaker == snat gro-ushug within 5
+run AddTopic "test coin"
+ask test coin
+expect journal ash_test_errand == 10
+do Ash.Goodbye
+do Ash.Save plugged
+do Ash.Load plugged
+travelled
+pause 0.5
+expect cell == Ashlands Test Room
+expect here ash_test_coin == 0
+expect item ash_test_coin == 1
+expect journal ash_test_errand == 10
+
+# The page in the main menu: what is on, what cannot be loaded and why, and that a change counts from the next start.
+case: plugins-have-a-page
+tags: plugins
+cell: Vivec, Arena Pit
+do Ash.Plugins
+expect option-note Test Land.esm == on
+expect option-note Test Lost.esp == not loaded
+expect option-says !~ next start
+do Ash.OptionPick Test More.esp
+expect option-note Test More.esp == off
+expect option-says ~ next start
+do Ash.OptionPick Test More.esp
+do Ash.Pad Escape
+expect menu == 0
+
+# A country of four hundred cells far to the west of the game's own: one can stand there, the map has it, and its weather and time go on.
+case: plugins-bring-a-country
+tags: plugins
+cell: Vivec, Arena Pit
+go outdoors by -569344 4096 1200
+pause 2
+expect here ash_far_stone == 1
+wait grounded == 1 within 6
+expect z > 200
+do Ash.Map
+wait map-open == 1 within 5
+do Ash.Pad Escape
+do Ash.Save far
+do Ash.Load far
+travelled
+pause 1
+expect here ash_far_stone == 1

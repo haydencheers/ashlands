@@ -462,6 +462,14 @@ private:
 				if (const UAshStormComponent* S = It->GetStorm()) return N(Head == TEXT("sheltered") ? (S->IsUnderRoof(Pawn()->GetActorLocation()) ? 1 : 0) : Rest == TEXT("white") ? S->White : Rest == TEXT("dusty") ? S->Dusty : S->Wet);
 			return N(0);
 		}
+		if (Head == TEXT("takes-puddles"))  // <id>: how many of its parts the wet of the ground is drawn on
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			if (!R) return No(TEXT("no ") + Rest);
+			int32 Many = 0;
+			R->GetOwner()->ForEachComponent<UMeshComponent>(true, [&Many](const UMeshComponent* M) { Many += M->bReceivesDecals; });
+			return N(Many);
+		}
 		if (Head == TEXT("splashes") || Head == TEXT("splash-power")) { const UAshRippleSubsystem* S = World()->GetSubsystem<UAshRippleSubsystem>(); return N(!S ? 0.f : Head == TEXT("splashes") ? float(S->Splashes) : S->LastPower); }  // water thrown up so far; how fast the last went up
 		if (Head == TEXT("effects")) return Yes(AshBag::Effects(World()->GetGameInstance(), Rest));  // of a thing, as its page says them
 		if (Head == TEXT("torch-tilt"))  // degrees out of the upright of the torch somebody carries; "player" from behind
@@ -1081,6 +1089,12 @@ private:
 			const SAshListWindow* L = Sub<UAshSaveSubsystem>()->OptionsWindow();
 			const FAshRow* Row = L ? L->GetRows().FindByPredicate([&](const FAshRow& O) { return O.Label.StartsWith(Rest); }) : nullptr;
 			return Row ? Yes(Row->Label) : No(L ? TEXT("no such row") : TEXT("the options are not open"));
+		}
+		if (Head == TEXT("option-note"))  // the word at the right end of that row
+		{
+			const SAshListWindow* L = Sub<UAshSaveSubsystem>()->OptionsWindow();
+			const FAshRow* Row = L ? L->GetRows().FindByPredicate([&](const FAshRow& O) { return O.Label.StartsWith(Rest); }) : nullptr;
+			return Row ? Yes(Row->Note) : No(L ? TEXT("no such row") : TEXT("the options are not open"));
 		}
 		if (Head == TEXT("option-says")) { const SAshListWindow* L = Sub<UAshSaveSubsystem>()->OptionsWindow(); return L ? Yes(L->GetStatus()) : No(TEXT("the options are not open")); }
 		if (Head == TEXT("volume-of"))  // of a sound file, by its kind, in hundredths

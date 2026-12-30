@@ -1,4 +1,5 @@
 #include "AshScripts.h"
+#include "AshMods.h"
 #include "AshFilm.h"
 #include "AshWheel.h"
 #include "AshActors.h"
@@ -998,6 +999,7 @@ void UAshScriptSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		if (!Db->addFile(TCHAR_TO_UTF8(*Path), Err))
 			UE_LOG(LogAshScript, Warning, TEXT("Scripts: cannot read %s: %s"), *Path, UTF8_TO_TCHAR(Err.c_str()));
 	}
+	AshMods::Load(*Db);
 	Library = std::make_unique<ash::script::ScriptLibrary>();
 	Library->addDatabase(*Db);
 	for (const auto& [Name, V] : Db->globals()) Globals[Name] = std::isnan(V) ? 0.0 : double(V);
@@ -1008,13 +1010,10 @@ void UAshScriptSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Dialogue = std::make_unique<ash::dialogue::DialogueDatabase>();
 	{
 		uint16_t Index = 0;
-		for (const FString& Master : UAshDataSubsystem::Masters())
+		for (const auto& File : Db->files())
 		{
-			ash::esm::EsmFile File;
-			ash::esm::EsmError EErr;
 			std::string Err;
-			const FString Path = FPaths::Combine(DataDir, Master);
-			if (File.load(TCHAR_TO_UTF8(*Path), EErr)) Dialogue->addFile(File, Index++, Err);
+			if (!Dialogue->addFile(*File, Index++, Err)) UE_LOG(LogAshScript, Warning, TEXT("Dialogue: %s"), UTF8_TO_TCHAR(Err.c_str()));
 		}
 	}
 	Session = std::make_unique<ash::dialogue::Session>(*Dialogue, *Db);

@@ -2,6 +2,7 @@
 
 #include "AshAssets.h"
 #include "AshCells.h"
+#include "AshCombatComponent.h"
 #include "AshPlayer.h"
 #include "AshSky.h"
 
@@ -230,9 +231,10 @@ void UAshStormComponent::LookDown(const FVector& Eye)
 		const FVector From((C.X + 0.5) * kCell, (C.Y + 0.5) * kCell, Eye.Z + 4000.0);
 		FHitResult Hit;
 		const int32 S = Slot(C);
+		const float Was = Heights[S];
 		Heights[S] = W->LineTraceSingleByChannel(Hit, From, From - FVector(0, 0, 9000.0), ECC_Visibility, Q) && !Hit.bStartPenetrating ? float(Hit.ImpactPoint.Z) : kNothing;
+		bNew |= Known[S] != C || FMath::Abs(Heights[S] - Was) > 1.f;
 		Known[S] = C;
-		bNew = true;
 	};
 	int32 Left = bFirst ? 5000 : 180;
 	for (; Cursor < Order.Num() && Left > 0; ++Cursor)
@@ -241,9 +243,26 @@ void UAshStormComponent::LookDown(const FVector& Eye)
 	for (int32 I = 0; I < 12 && Left > 0; ++I) { Again = (Again + 1) % FMath::Min(4000, Order.Num()); Measure(Middle + Order[Again]); }
 	bHollowsOld |= bNew;
 	if (!bNew || !Map->GetResource()) return;
-	const int32 Bytes = Heights.Num() * sizeof(float);
+	// Only what is some two metres wide keeps the rain off: a rope, a branch or a post left a dry square on the ground (the owner, 31 December).
+	// The lowest of three by three: what is narrower goes, and a rock whose rim hangs over part of a square no longer keeps all of it dry.
+	{
+		TArray<float> Between;
+		Between.SetNumUninitialized(Heights.Num());
+		Shelter = Heights;
+		for (const int32 Step : {1, kSide})
+			{
+				for (int32 Y = 0; Y < kSide; ++Y)
+					for (int32 X = 0; X < kSide; ++X)
+					{
+						const int32 A = Step == 1 ? Y * kSide + (X + kSide - 1) % kSide : ((Y + kSide - 1) % kSide) * kSide + X, B = Step == 1 ? Y * kSide + (X + 1) % kSide : ((Y + 1) % kSide) * kSide + X, C = Y * kSide + X;
+						Between[C] = FMath::Min3(Shelter[A], Shelter[B], Shelter[C]);
+					}
+				Swap(Between, Shelter);
+			}
+	}
+	const int32 Bytes = Shelter.Num() * sizeof(float);
 	uint8* Copy = static_cast<uint8*>(FMemory::Malloc(Bytes));
-	FMemory::Memcpy(Copy, Heights.GetData(), Bytes);
+	FMemory::Memcpy(Copy, Shelter.GetData(), Bytes);
 	FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(0, 0, 0, 0, kSide, kSide);
 	Map->UpdateTextureRegions(0, 1, Region, kSide * sizeof(float), sizeof(float), Copy, [](uint8* Data, const FUpdateTextureRegion2D* Rg) { FMemory::Free(Data); delete Rg; });
 }
@@ -328,7 +347,7 @@ bool UAshStormComponent::IsUnderRoof(const FVector& At) const
 	if (!Heights.Num()) return false;
 	const FIntPoint C(FMath::FloorToInt(At.X / kCell), FMath::FloorToInt(At.Y / kCell));
 	const int32 S = ((C.Y % kSide + kSide) % kSide) * kSide + (C.X % kSide + kSide) % kSide;
-	return Known[S] == C && Heights[S] > At.Z + 60.f;
+	return Known[S] == C && Shelter.IsValidIndex(S) && Shelter[S] > At.Z + 60.f;
 }
 
 FVector2D UAshStormComponent::Wind(const UWorld* World, const FVector& At, float& OutForce)
@@ -454,6 +473,18 @@ void UAshStormComponent::Show(const FAshAir& Air, float DeltaTime)
 	Cloud(0, FMath::Max(Dust * 0.10f, Whirl * 0.09f), Dust > Whirl ? DustColour : FLinearColor(0.93f, 0.95f, 1.f), Blown, 0.03f, 0.f, 0.f);
 	Cloud(1, Air.Mist * 0.11f, FLinearColor(0.9f, 0.93f, 0.95f), Crept, 0.1f, Me && Me->HasWater() ? Me->GetWaterLevel() : Cast<AAshSky>(GetOwner()) ? CastChecked<AAshSky>(GetOwner())->Streets : 0.f, 260.f);
 
+	// What lies on the ground is not for bodies: puddles stood on a rat's back, alive and dead (the owner, 31 December).
+	if ((DryIn -= DeltaTime) <= 0.f)
+	{
+		DryIn = 0.5f;
+		const auto Dry = [](const AActor* A)
+		{
+			if (A) A->ForEachComponent<UMeshComponent>(true, [](UMeshComponent* M) { if (M->bReceivesDecals) M->SetReceivesDecals(false); });
+		};
+		for (const UAshCombatComponent* C : UAshCombatComponent::All(GetWorld())) Dry(C->GetOwner());
+		if (const APlayerController* Who = GetWorld()->GetFirstPlayerController()) Dry(Who->GetPawn());
+	}
+
 	// What lies on the ground and the roofs.
 	const FVector At(FMath::GridSnap(Eye.X, 500.0), FMath::GridSnap(Eye.Y, 500.0), Eye.Z);
 	const float Lies = FMath::Max(White, Dusty);
@@ -469,6 +500,7 @@ void UAshStormComponent::Show(const FAshAir& Air, float DeltaTime)
 		LayerLooks[I]->SetVectorParameterValue(TEXT("Mid"), Mid);
 		LayerLooks[I]->SetVectorParameterValue(TEXT("Eye"), FLinearColor(Eye));
 		LayerLooks[I]->SetScalarParameterValue(TEXT("Wet"), Wet);
+		LayerLooks[I]->SetScalarParameterValue(TEXT("Sea"), Me && Me->HasWater() ? Me->GetWaterLevel() : -1.0e6f);
 		LayerLooks[I]->SetScalarParameterValue(TEXT("More"), CVarAshPuddles.GetValueOnGameThread());
 		if (I == 2) LayerLooks[I]->SetScalarParameterValue(TEXT("Rain"), Air.Rain);
 		LayerLooks[I]->SetScalarParameterValue(TEXT("Lies"), Lies);

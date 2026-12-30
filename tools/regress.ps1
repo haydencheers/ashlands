@@ -126,7 +126,16 @@ $Wanted = @($Order | Where-Object {
 $TimesFile = "$Out\case-times.txt"
 foreach ($L in Read-Shared $TimesFile) { $F = $L -split '\|'; if ($Cases.ContainsKey($F[0])) { $Cases[$F[0]].Seconds = [double]$F[1] } }
 $Shares = @(1..$Games | ForEach-Object { @{ Names = @(); Seconds = 0.0 } })
-foreach ($N in $Wanted | Sort-Object { -$Cases[$_].Seconds }) {
+# Those with plugins of others get a game of their own, started with them.
+$Modded = @($Wanted | Where-Object { $Cases[$_].Tags -match '\bplugins\b' })
+if ($Modded) {
+    $Maker = "$Root\build\formats\Release\makemods.exe"
+    if (-not (Test-Path $Maker)) { $Maker = "$Root/build/formats/makemods" }
+    if (Test-Path "$Root\build\test-mods") { Remove-Item "$Root\build\test-mods" -Recurse -Force }
+    & $Maker "$Root\build\test-mods" | Out-Null
+    [void]$Queue.Add(@{ Kind = "cases"; Names = $Modded })
+}
+foreach ($N in $Wanted | Where-Object { $Modded -notcontains $_ } | Sort-Object { -$Cases[$_].Seconds }) {
     $S = $Shares | Sort-Object { $_.Seconds } | Select-Object -First 1
     $S.Names += $N; $S.Seconds += $Cases[$N].Seconds
 }
@@ -170,7 +179,8 @@ function Start-Job2($J) {
         $Files = @($J.Names | ForEach-Object { $Cases[$_].File.FullName } | Select-Object -Unique)
         [IO.File]::WriteAllLines("$Base.plan", @($Files + @($J.Names | ForEach-Object { "only $_" })))
         if (Test-Path $J.Results) { Remove-Item $J.Results -Force }
-        $J.Game = Start-Game "/Engine/Maps/Entry?AshCell=imperial_prison_ship" @("-AshCases=`"$Base.plan`"", "-AshResults=`"$($J.Results)`"") $J.Log "Regress$($script:Runs)"
+        $More = if ($Cases[$J.Names[0]].Tags -match '\bplugins\b') { @("-AshMods=`"$Root\build\test-mods`"") } else { @() }
+        $J.Game = Start-Game "/Engine/Maps/Entry?AshCell=imperial_prison_ship" (@("-AshCases=`"$Base.plan`"", "-AshResults=`"$($J.Results)`"") + $More) $J.Log "Regress$($script:Runs)"
         $J.Lines = 0
     }
     else {

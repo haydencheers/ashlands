@@ -13,8 +13,8 @@
 namespace ash::quest {
 
 // open: the step's targets that are not done yet. cell: where the player is (lower case, empty outdoors); what is
-// there needs no address. UTF-8; empty when there is nothing to do.
+// there needs no address. quest, stage: where the journal stands, to say what somebody has to be asked about. UTF-8; empty when there is nothing to do.
 ASH_API std::string goalLine(const Entry& entry, const Step& step, const std::vector<const Goal*>& open, const esm::WorldDatabase& db,
-                             const Targets& places, const std::string& cell);
+                             const Targets& places, const std::string& cell, const std::string& quest = {}, int stage = 0);
 
 }  // namespace ash::quest

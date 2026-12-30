@@ -533,3 +533,15 @@ pause 1
 expect breath < $left
 go Seyda Neen, Fargoth's House
 wait breath == 20 within 4
+
+# One pod of the bittergreen is no plant in the data and opened like a chest, empty (the owner, 31 December).
+case: bittergreen-has-no-window
+cell: Vivec, Arena Pit
+run PlaceAtPC "flora_bittergreen_pod_01" 1 100 0
+face flora_bittergreen_pod_01
+press E
+pause 0.5
+expect menu == 0
+press E
+pause 0.5
+expect menu == 0

@@ -646,13 +646,27 @@ bool decodeCell(const Record& r, Cell& out, EsmError& err) {
     bool inRefs = false;     // seen the first FRMR
     bool afterNam0 = false;  // references after NAM0 are temporary (I)
     CellRef* cur = nullptr;
+    std::optional<CellRef::Moved> moving;  // said of the reference that comes next
     for (const Subrecord& s : r.subrecords()) {
+        if (s.tag == T("MVRF")) {
+            inRefs = true;
+            moving.emplace();
+            cur = nullptr;
+            continue;
+        }
+        if (moving && !cur && (s.tag == T("CNAM") || s.tag == T("CNDT"))) {
+            if (s.tag == T("CNAM")) moving->interior = s.str();
+            else s.read(moving->gridX, 0), s.read(moving->gridY, 4);
+            continue;
+        }
         if (s.tag == T("FRMR")) {
             inRefs = true;
             out.refs.emplace_back();
             cur = &out.refs.back();
             s.read(cur->refNum);
             cur->persistent = !afterNam0;
+            cur->movedTo = std::move(moving);
+            moving.reset();
             continue;
         }
         if (s.tag == T("NAM0")) {
@@ -697,6 +711,7 @@ bool decodeCell(const Record& r, Cell& out, EsmError& err) {
         switch (s.tag) {
             case T("NAME"): cur->baseId = s.str(); break;
             case T("XSCL"): cur->scale = s.get<float>(0, 1.0f); break;
+            case T("DELE"): cur->deleted = true; break;
             case T("ANAM"): cur->owner = s.str(); break;
             case T("BNAM"): cur->ownerGlobal = s.str(); break;
             case T("CNAM"): cur->faction = s.str(); break;

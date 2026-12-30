@@ -69,6 +69,7 @@ std::vector<Targets::Door> Targets::journeys(const esm::WorldDatabase& db, std::
 
 void Targets::build(const esm::WorldDatabase& db, const dialogue::DialogueDatabase& dialogue) {
     advances_.clear();
+    answers_.clear();
     places_.clear();
     doors_.clear();
     passages_.clear();
@@ -91,6 +92,12 @@ void Targets::build(const esm::WorldDatabase& db, const dialogue::DialogueDataba
     for (const dialogue::Topic& topic : dialogue.topics()) {
         if (topic.type == dialogue::TopicType::Journal) continue;
         for (const dialogue::Response& r : topic.responses) {
+            if (!r.actor.empty() && topic.type == dialogue::TopicType::Topic) {
+                Answer a{topic.id, {}};
+                for (const dialogue::Condition& c : r.conditions)
+                    if (c.kind == dialogue::ConditionKind::Journal) a.gates.push_back({esm::toLowerAscii(c.name), c.op, c.value()});
+                if (!a.gates.empty()) answers_[esm::toLowerAscii(r.actor)].push_back(std::move(a));
+            }
             if (r.actor.empty() || r.result.empty()) continue;  // only a named speaker gives a place
             std::string needs;
             for (const dialogue::Condition& c : r.conditions)
@@ -99,7 +106,13 @@ void Targets::build(const esm::WorldDatabase& db, const dialogue::DialogueDataba
                     (c.value() > 0 || c.op == dialogue::CompareOp::Greater))
                     needs = esm::toLowerAscii(c.name);
             for (const auto& [quest, stage] : journalCalls(r.result))
-                advances_[quest].push_back({stage, true, {TargetKind::Actor, esm::toLowerAscii(r.actor)}, needs});
+            {
+                Advance a{stage, true, {TargetKind::Actor, esm::toLowerAscii(r.actor)}, needs, {}, {}};
+                if (topic.type == dialogue::TopicType::Topic) a.topic = topic.id;
+                for (const dialogue::Condition& c : r.conditions)
+                    if (c.kind == dialogue::ConditionKind::Journal) a.gates.push_back({esm::toLowerAscii(c.name), c.op, c.value()});
+                advances_[quest].push_back(std::move(a));
+            }
         }
     }
 
@@ -113,7 +126,7 @@ void Targets::build(const esm::WorldDatabase& db, const dialogue::DialogueDataba
         if (calls.empty() || it == users.end() || it->second.size() != 1) continue;
         const esm::BaseObject& base = *it->second.front();
         const Target who{base.actor ? TargetKind::Actor : TargetKind::Object, esm::toLowerAscii(base.id)};
-        for (const auto& [quest, stage] : calls) advances_[quest].push_back({stage, false, who, {}});
+        for (const auto& [quest, stage] : calls) advances_[quest].push_back({stage, false, who, {}, {}, {}});
     }
 
     // Who or what takes the player elsewhere: a named speaker whose answer does it or starts the script that does, and
@@ -159,7 +172,62 @@ Target Targets::next(std::string_view quest, int stage, const std::function<bool
     return best->who;
 }
 
-std::optional<Place> Targets::locate(std::string_view id) const {
+std::string Targets::about(std::string_view speaker, std::string_view quest, int stage, const std::vector<Condition>& done) const {
+    const std::string who = esm::toLowerAscii(speaker), mine = esm::toLowerAscii(quest);
+    const auto open = [&](const auto& a) {
+        for (const Advance::Gate& g : a.gates) {
+            if (g.quest != mine) continue;
+            const double at = stage;
+            using Op = dialogue::CompareOp;
+            const bool holds = g.op == Op::Equal ? at == g.value : g.op == Op::NotEqual ? at != g.value : g.op == Op::Greater ? at > g.value
+                             : g.op == Op::GreaterEqual ? at >= g.value : g.op == Op::Less ? at < g.value : at <= g.value;
+            if (!holds) return false;
+        }
+        return true;
+    };
+    // The next stage this speaker can bring, and by which topics. A greeting that does it needs no asking.
+    const auto ask = [&](const std::string& of, int from) -> std::string {
+        const auto it = advances_.find(of);
+        if (it == advances_.end()) return {};
+        int next = 0;
+        std::vector<std::string> topics;
+        bool greets = false;
+        for (const Advance& a : it->second) {
+            if (!a.fromDialogue || a.who.id != who || a.stage < from || !open(a)) continue;
+            if (!next || a.stage < next) next = a.stage, topics.clear(), greets = false;
+            if (a.stage != next) continue;
+            if (a.topic.empty()) greets = true;
+            else if (std::find(topics.begin(), topics.end(), a.topic) == topics.end()) topics.push_back(a.topic);
+        }
+        if (greets || topics.empty() || topics.size() > 2) return {};
+        return "\"" + topics[0] + "\"" + (topics.size() > 1 ? " or \"" + topics[1] + "\"" : "");
+    };
+    for (const Condition& c : done) {
+        if (c.test == Test::Spoken) return {};  // that they are spoken to is all that is asked
+        if (c.test == Test::Journal)
+            if (std::string t = ask(c.id, c.number); !t.empty()) return t;
+    }
+    if (std::string t = ask(mine, stage + 1); !t.empty()) return t;
+    // They do not write the journal themselves: what they have to say only since it stands where it does.
+    const auto known = answers_.find(who);
+    if (known == answers_.end()) return {};
+    if (const auto it = advances_.find(mine); it != advances_.end())
+        for (const Advance& a : it->second)
+            if (a.fromDialogue && a.topic.empty() && a.who.id == who && a.stage > stage && open(a)) return {};  // a greeting of theirs does it
+    std::vector<std::string> topics;
+    for (const Answer& a : known->second) {
+        bool now = false;
+        for (const Advance::Gate& g : a.gates)
+            now |= g.quest == mine && g.value > 0 && (g.op == dialogue::CompareOp::Equal || g.op == dialogue::CompareOp::GreaterEqual || g.op == dialogue::CompareOp::Greater) && g.value + (g.op == dialogue::CompareOp::Greater ? 1 : 0) == stage;
+        if (now && open(a) && std::find(topics.begin(), topics.end(), a.topic) == topics.end()) topics.push_back(a.topic);
+    }
+    if (topics.empty() || topics.size() > 2) return {};
+    return "\"" + topics[0] + "\"" + (topics.size() > 1 ? " or \"" + topics[1] + "\"" : "");
+}
+
+
+std::optional<Place> Targets::locate(
+std::string_view id) const {
     const auto it = places_.find(esm::toLowerAscii(id));
     if (it == places_.end() || it->second.empty()) return std::nullopt;
     return it->second.front();

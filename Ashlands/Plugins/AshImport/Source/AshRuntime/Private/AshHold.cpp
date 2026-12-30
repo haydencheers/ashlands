@@ -55,6 +55,7 @@ struct FHeld
 	FThing Thing;
 	float Far = 120.f, Yaw = 0.f, Caught = 0.f;
 	TArray<FThing> Loose;
+	float SettleIn = 3.f;
 	TWeakObjectPtr<UWorld> World;
 } Grip;
 
@@ -143,6 +144,7 @@ void Rest(FThing& T)
 	Put(T);
 	A->SetActorEnableCollision(true);
 	Keep(T);
+	if (UAshReferenceState* State = UAshReferenceState::Get(A)) State->Flags.Add(TEXT("laid|") + T.Ref->Key());  // (saved) by hand, not by a script that may want it in the air
 	UE_LOG(LogAshHold, Verbose, TEXT("%s lies still at %s"), *A->GetActorNameOrLabel(), *A->GetActorLocation().ToString());
 }
 
@@ -206,7 +208,34 @@ bool Step(FThing& T, float Dt)
 	return T.Still < 0.3f && T.Age < 14.f;
 }
 
-void Say(UGameInstance* GI, const TCHAR* Text) { if (UAshMessageSubsystem* M = UAshMessageSubsystem::Get(GI)) M->Show(Text); }
+// What was laid on something that is there no more (a pack's boat, a lid) falls again. Near the player only, now and then.
+void Settle(UWorld* W, const APawn* P)
+{
+	const UAshReferenceState* State = UAshReferenceState::Get(P);
+	if (!State) return;
+	const float Surface = Water(W);
+	for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
+	{
+		AActor* A = It->GetOwner();
+		if (!A || It->GetWorld() != W || It->IsDisabled() || FVector::DistSquared(A->GetActorLocation(), P->GetActorLocation()) > FMath::Square(3000.0)) continue;
+		if (!State->Flags.Contains(TEXT("laid|") + It->Key()) || Grip.Loose.ContainsByPredicate([A](const FThing& L) { return L.Actor == A; }) || (Grip.bHeld && Grip.Thing.Actor == A)) continue;
+		FThing T;
+		T.Actor = A;
+		T.Ref = *It;
+		T.Start = A->GetActorTransform();
+		if (!Measure(T)) continue;
+		T.Lies = T.Rot;
+		T.Weight = WeightOf(W->GetGameInstance(), *It, T.bFloats, T.Half);
+		FHitResult Hit;
+		if (Sweep(T, T.At - FVector(0, 0, 8), Hit) || (T.bFloats && FMath::Abs(T.At.Z - Surface) < 40.0)) continue;
+		T.bLanded = true;
+		A->SetActorEnableCollision(false);
+		Grip.Loose.Add(MoveTemp(T));
+	}
+}
+
+void Say(UGameInstance* GI, const TCHAR* Text) {
+ if (UAshMessageSubsystem* M = UAshMessageSubsystem::Get(GI)) M->Show(Text); }
 
 int32 Strength(UGameInstance* GI)
 {
@@ -419,6 +448,7 @@ void AshHold::Tick(UGameInstance* GI, float DeltaTime)
 	const UAshScriptSubsystem* Sc = GI->GetSubsystem<UAshScriptSubsystem>();
 	if (Grip.bHeld && (!PC || !PC->GetPawn() || (Sc && Sc->IsMenuMode()))) LetGo();
 	if (Grip.Since >= 0.f && PC && (Grip.Since += DeltaTime) > kTap) Lift(GI, PC);
+	if ((Grip.SettleIn -= DeltaTime) <= 0.f && PC && PC->GetPawn()) { Grip.SettleIn = 2.f; Settle(W, PC->GetPawn()); }
 	if (Grip.bHeld && PC) Carry(GI, PC, FMath::Min(DeltaTime, 0.05f));
 	for (int32 I = Grip.Loose.Num() - 1; I >= 0; --I)
 	{

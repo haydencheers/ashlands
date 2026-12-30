@@ -26,3 +26,6 @@ Ashlands/Plugins/*/Intermediate/
 # Written by packaging
 Ashlands/Build/
 Ashlands/FFmpeg/
+
+# Plugins of others, put in by the player
+Ashlands/Mods/

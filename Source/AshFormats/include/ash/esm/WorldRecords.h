@@ -402,6 +402,10 @@ struct CellRef {
     std::string key;              // KNAM
     std::string trap;             // TNAM
     std::optional<uint8_t> unam;  // UNAM, 1 byte, meaning unknown (seen once)
+    // Plugins only (spec/plugins.md): taken away, or put into another cell than the one whose record this is.
+    bool deleted = false;         // DELE
+    struct Moved { std::string interior; int32_t gridX = 0, gridY = 0; };
+    std::optional<Moved> movedTo;  // MVRF with CNAM or CNDT before the FRMR
     std::vector<RawSubrecord> unknown;  // tolerated, preserved (spec §5.2 ESP note)
 };
 

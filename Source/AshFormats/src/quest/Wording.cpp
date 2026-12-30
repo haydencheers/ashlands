@@ -104,7 +104,7 @@ std::string joined(const std::vector<std::string>& parts, const char* last) {
 }  // namespace
 
 std::string goalLine(const Entry& entry, const Step& step, const std::vector<const Goal*>& open, const esm::WorldDatabase& db,
-                     const Targets& places, const std::string& cell) {
+                     const Targets& places, const std::string& cell, const std::string& quest, int stage) {
     if (!step.line.empty()) return step.line;
     // What the steps before this one had the player fetch is what they now bring.
     std::vector<std::string> fetched;
@@ -117,7 +117,7 @@ std::string goalLine(const Entry& entry, const Step& step, const std::vector<con
     }
     if (fetched.size() > 2) fetched = {"what you have found"};
 
-    struct Part { std::string verb, what, where, tail; };
+    struct Part { std::string verb, what, where, tail, about; };
     std::vector<Part> parts;
     for (const Goal* g : open) {
         Part p;
@@ -126,11 +126,13 @@ std::string goalLine(const Entry& entry, const Step& step, const std::vector<con
         if (g->where == Where::Actor) {
             p.where = address(g->id, db, places, cell);
             const std::string name = who(g->id, 1, db, places);
+            const std::string about = quest.empty() || dead ? std::string() : places.about(g->id, quest, stage, g->done);
             if (dead && dead->id == g->id) p.verb = "Kill ", p.what = who(g->id, dead->number, db, places);
             else if (dead) p.verb = "Kill ", p.what = who(dead->id, dead->number, db, places);
             else if (carried) p.verb = "Get ", p.what = thing(carried->id, carried->number, db), p.tail = " from " + name;
             else if (given) p.verb = "Give ", p.what = thing(given->id, given->number, db), p.tail = " to " + name;
-            else if (!spoken && !fetched.empty()) p.verb = "Take ", p.what = joined(fetched, " and "), p.tail = " to " + name;
+            else if (!spoken && !fetched.empty()) p.verb = "Take ", p.what = joined(fetched, " and "), p.tail = " to " + name, p.about = about.empty() ? "" : " and ask about " + about;
+            else if (!about.empty()) p.verb = "Ask ", p.what = name, p.about = " about " + about;
             else p.verb = isPerson(g->id, db) || spoken || name.rfind("the ", 0) != 0 ? "Speak to " : "Find ", p.what = name;
         } else if (g->where == Where::Object) {
             p.where = address(g->id, db, places, cell);
@@ -164,7 +166,7 @@ std::string goalLine(const Entry& entry, const Step& step, const std::vector<con
         std::vector<std::string> what{parts[i].what + parts[i].tail};
         std::vector<std::string> where{parts[i].where};
         for (size_t j = i + 1; j < parts.size(); ++j)
-            if (parts[j].verb == parts[i].verb && parts[j].tail == parts[i].tail) {
+            if (parts[j].verb == parts[i].verb && parts[j].tail == parts[i].tail && parts[j].about == parts[i].about) {
                 if (std::string w = parts[j].what + parts[j].tail; std::find(what.begin(), what.end(), w) == what.end()) what.push_back(std::move(w));
                 where.push_back(parts[j].where);
                 parts[j].verb.clear();
@@ -173,6 +175,7 @@ std::string goalLine(const Entry& entry, const Step& step, const std::vector<con
         std::string line = parts[i].verb;
         line += what.size() > 4 ? joined({what[0], what[1], what[2], std::to_string(what.size() - 3) + " more"}, last) : joined(what, last);
         if (together) line += where[0];
+        line += parts[i].about;
         lines.push_back(std::move(line));
     }
     std::string out = lines[0];

@@ -978,3 +978,22 @@ The five of [plan-new-play.md](plan-new-play.md) and the dodge, at the owner's w
 - **The dead taxman:** whoever says that there was no money hears no more of it in the original, and its journal never closes. That is the data's way. The way to the end and its reward is still open, so the hint is now to read the tax record, which names who has not paid, and then to question the suspects; nobody is marked. For that a target can wait for a book to be read (`the-taxman-hint-is-the-record`). Reported, and the hint worded, by the owner.
 - **Plugins** will be managed in the main menu and take effect at the next start; menu and loading screens stay ours. Decided by the owner.
 - **A level comes with sleep:** the owner waited in Seyda Neen, where one may not sleep in the open, and no level came. The page said so, but the line on the screen spoke of rest. It says sleep now, and the page is headed "Wait (no sleep here)".
+
+### Rain on the ground (31 December)
+Reported by the owner with pictures, after playing in the rain.
+- **Dry squares** under ropes, branches, posts and beside rocks: whatever hung over any part of a square of 75 cm kept all of it dry. Only the ground well inside a cover of some two metres is dry now, and the edge is uneven instead of square (three materials written anew: `M_AshGround`, `M_AshGroundWet`, `M_AshPuddle`).
+- **Puddles on bodies,** living and dead: the wet of the ground is no longer drawn on people and creatures (`no-puddles-on-a-rat`). They do not look wet at all now.
+- **Puddles on the sea floor:** nothing below the water's level gets wet.
+- **What was laid on something that goes away** falls again (`what-lay-on-it-falls`), for the solid pieces the art project plans.
+- **Not looked at yet:** the owner was playing, and pictures wait for that.
+- **After the rain** a hillside shone in pieces: dry squares again (under a silt strider), with the low sun on the wet between them. On slopes no water stands any more either; the noise could outweigh the slope before.
+- **"Speak to Sharn gra-Muzgob" after the skull was handed over** read as if nothing had happened: she has still to be asked about the Nerevarine cult. The hint says so now. Reported by the owner.
+- **Every hint names what to ask,** at the owner's wish: "Ask Mehra Milo in Vivec, Library of Vivec about "Progress of Truth"". Of some 1,680 hints that said "Speak to" all but 221 have it now: the topic comes from the data, from whichever answer of that person writes the next journal entry, or is given only since the journal stands where it does. For the rest a greeting is enough, or the data names nobody (`Targets::about`; `questcheck goals` prints them all). Plugins get it by themselves.
+- **Bittergreen opened like a chest:** one of its pods is not marked as a plant in the data and stands within the others (`bittergreen-has-no-window`). Reported by the owner.
+- **Looked at:** rain by the lighthouse, on a wall, on a rat, in the swamp and by its rocks: no squares, no puddle on the rat. The sea floor was not got into the picture.
+
+### Plugins of others, the first step (31 December)
+At the owner's word. Sources: public descriptions of the file format; no other engine's code.
+- **What is there:** finding them (`Ashlands/Mods`, or beside the game's own files), a page *Plugins* in the main menu (on, off, order, start again), their order by what they need, their archives and loose files over the game's, their things added, changed, taken away and moved, lists united, dialogue and quests (`ash/esm/Plugins.h`, `WorldDatabase::addPlugin`, `AshMods.cpp`; [plugins.md](plugins.md), spec/plugins.md).
+- **Decided by:** the owner: managed in the main menu, counting from the next start, menu and loading screens ours. Mine: a slot for each plugin for good, so that saves stay right when the order changes; lists united; a save in a place of a missing plugin is refused.
+- **Checked:** five format tests; three cases with plugins of our own that `makemods` writes, in a game started with them. **Not yet:** any real mod.

@@ -11,6 +11,7 @@
 #include "AshTitleWindow.h"
 #include "AshKeyPage.h"
 #include "AshRules.h"
+#include "AshMods.h"
 #include "AshScreenPage.h"
 #include "AshOptions.h"
 #include "AshCompanions.h"
@@ -241,6 +242,7 @@ struct FAshSaveData
 
 	// The master files (name and size) the game was saved with.
 	TArray<FString> Content;
+	FString Without;  // not saved: the plugins it was made with that are not loaded now
 	bool bFresh = false;  // not from a file: a new game
 
 	void Serialize(FArchive& A, int32 Version)
@@ -342,6 +344,7 @@ TArray<FString> SaveContent()
 	TArray<FString> Out;
 	for (const FString& Master : UAshDataSubsystem::Masters())
 		Out.Add(FString::Printf(TEXT("%s:%lld"), *Master, IFileManager::Get().FileSize(*FPaths::Combine(UAshDataSubsystem::DataDir(), Master))));
+	for (const AshMods::FActive& A : AshMods::Active()) Out.Add(FString::Printf(TEXT("%s:%lld:%d"), *A.Name, A.Size, A.Slot));
 	return Out;
 }
 
@@ -676,6 +679,38 @@ bool UAshSaveSubsystem::LoadBytes(const TArray<uint8>& Source, const FString& Na
 		if (Why) *Why = Magic == kSaveMagic && Version > kSaveVersion ? TEXT("it was made by a newer version of this game") : TEXT("the file is damaged");
 		return false;
 	}
+	// Plugins the save was made with: one that is missing is told of, one that numbers its things in another way cannot be mended here.
+	TArray<FString> Missing;
+	for (const FString& C : D->Content)
+	{
+		TArray<FString> Parts;
+		if (C.ParseIntoArray(Parts, TEXT(":")) < 3) continue;
+		const AshMods::FActive* Now = AshMods::Active().FindByPredicate([&](const AshMods::FActive& A) { return A.Name.Equals(Parts[0], ESearchCase::IgnoreCase); });
+		if (!Now) Missing.Add(Parts[0]);
+		else if (Now->Slot != FCString::Atoi(*Parts[2]))
+		{
+			if (Why) *Why = FString::Printf(TEXT("it was made where %s had another number (Saved/Plugins.txt)"), *Parts[0]);
+			UE_LOG(LogAshSave, Warning, TEXT("Save '%s': %s has slot %d, had %s"), *Name, *Parts[0], Now->Slot, *Parts[2]);
+			return false;
+		}
+	}
+	if (Missing.Num())
+	{
+		FString Room;
+		if (D->Map.Split(TEXT("AshCell="), nullptr, &Room))
+		{
+			bool bThere = false;
+			if (const UAshScriptSubsystem* All = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>(); All && All->World())
+				for (const auto& [Key, Cell] : All->World()->interiors()) if (FAshCellBuilder::InteriorMap(UTF8_TO_TCHAR(Cell.header.name.c_str())).Equals(D->Map, ESearchCase::IgnoreCase)) { bThere = true; break; }
+			if (bThere) Room.Reset();
+		}
+		if (!Room.IsEmpty())
+		{
+			if (Why) *Why = FString::Printf(TEXT("it was made in a place (%s) which comes from a plugin that is not loaded (%s)"), *Room, *FString::Join(Missing, TEXT(", ")));
+			return false;
+		}
+		D->Without = FString::Join(Missing, TEXT(", "));
+	}
 	if (D->Content != SaveContent())
 		UE_LOG(LogAshSave, Warning, TEXT("Save '%s' was made with different game files (%s, now %s)"), *Name, *FString::Join(D->Content, TEXT(", ")),
 			*FString::Join(SaveContent(), TEXT(", ")));
@@ -928,6 +963,8 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	Co.bWeaponReady = D.bWeaponReady;
 	Co.Air = D.Air;
 	if (D.bFresh) Co.RestorePlayer();
+	if (!D.Without.IsEmpty())
+		if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(FString::Printf(TEXT("This game was saved with plugins that are not loaded now: %s. What they brought is missing."), *D.Without));
 	S.StartStartScripts();
 	if (const auto Opening = S.Globals.find("chargenstate"); Opening != S.Globals.end() && Opening->second < 0.0)
 	{
@@ -1536,10 +1573,11 @@ void UAshSaveSubsystem::OpenTitle()
 	// The world behind the title is only scenery: nothing it said belongs on the menu.
 	if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Clear();
 	TArray<FString> Choices;
-	TArray<int32> Actions;  // 0 continue, 1 new, 2 load, 3 options, 4 quit
+	TArray<int32> Actions;  // 0 continue, 1 new, 2 load, 3 options, 4 quit, 5 plugins
 	if (!Latest().IsEmpty()) { Choices.Add(TEXT("Continue")); Actions.Add(0); }
 	Choices.Add(TEXT("New game")); Actions.Add(1);
 	if (!Latest().IsEmpty()) { Choices.Add(TEXT("Load game")); Actions.Add(2); }
+	Choices.Add(TEXT("Plugins")); Actions.Add(5);
 	Choices.Add(TEXT("Options")); Actions.Add(3);
 	Choices.Add(TEXT("Quit")); Actions.Add(4);
 	TitleActions = Actions;
@@ -1565,6 +1603,7 @@ void UAshSaveSubsystem::PickTitle(int32 Index)
 		NewGame();
 	}
 	else if (Action == 2) { bOptionsFromTitle = true; OpenLoadMenu(); }
+	else if (Action == 5) OpenPlugins(true);
 	else OpenOptions(true);
 }
 
@@ -1584,6 +1623,14 @@ void UAshSaveSubsystem::OpenOptions(bool bFromTitle)
 	GEngine->GameViewport->AddViewportWidgetContent(Options.ToSharedRef(), 91);
 	AshPad::Menu(Options.ToSharedRef(), 91);
 	FillOptions();
+	FocusMenu(Options);
+}
+
+void UAshSaveSubsystem::OpenPlugins(bool bFromTitle)
+{
+	OpenOptions(bFromTitle);
+	if (!Options.IsValid()) return;
+	AshMods::Fill(Options.ToSharedRef(), GetGameInstance(), [this]() { CloseOptions(); });
 	FocusMenu(Options);
 }
 
@@ -1697,6 +1744,10 @@ static FAutoConsoleCommandWithWorldAndArgs GAshTitlePickCmd(TEXT("Ash.TitlePick"
 static FAutoConsoleCommandWithWorld GAshOptionsCmd(TEXT("Ash.Options"), TEXT("Ash.Options: open the options"),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W) {
 		if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(W)) S->OpenOptions(false);
+	}));
+static FAutoConsoleCommandWithWorld GAshPluginsCmd(TEXT("Ash.Plugins"), TEXT("Ash.Plugins: open the page of plugins"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W) {
+		if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(W)) S->OpenPlugins(false);
 	}));
 static FAutoConsoleCommandWithWorldAndArgs GAshOptionPickCmd(TEXT("Ash.OptionPick"), TEXT("Ash.OptionPick <start of a row>: choose it, as a click does (tests)"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) {

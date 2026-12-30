@@ -902,3 +902,13 @@ The first entries were written the same morning, some hours after the work, from
 - **Mounts:** wished for later; on the list with the other new things (remaining.md 54).
 - **Decided by:** the owner reported and asked; how the size is applied, the place of the shield and when a key is named are mine.
 - **The rim of the shield is in one's own view while the weapon is out** (the owner's wish, after the shield in guard): the left arm is held as in guard, but lower and further left; it rises when one blocks. With bows and weapons for both hands, a lit torch, or fists that strike, the arm is needed and the shield stays out of sight (`the-shield-is-carried-in-sight`). Place chosen from pictures.
+
+### The owner's fourth play test (30 December, late)
+- **The guard of the prison ship walked off the deck:** the ship's script has him lead the player to the hatch, and whoever led was counted among those who come along through doors. Out on deck he went on to his goal, a spot below deck, which out there lies over the water. Who leads stays in the place his goal lies in; the five other scripts of the data that lead somebody do it outdoors (`the-guard-stays-below-deck`).
+- **The day goes by behind the title,** to show the light: an hour in ten seconds, at night in four. No day is counted, and a new game begins at nine as before (`the-day-goes-by-behind-the-title`).
+- **Balance:** every blow lands, which the numbers of the data do not reckon with; noted as needed (remaining.md 37), nothing changed.
+- **Decided by:** the owner wished for the passing day and the note; its pace is mine.
+- **An invisible thing in a tomb with a body and the name Sound_Haunted00:** the small marker that the original's editor shows for sounds and scripts. It has no body now, and what has no name in the data, or is not to be seen, says nothing under the cross-hair; the invisible walls, which are another model, are as before (`a-sound-has-no-name-and-no-body`).
+- **A spell was forgotten by mistake:** no key does it any more. The last row of the spells is "Forget a spell..."; then one chooses the spell, and once more to be sure (`magic-menu-forgets`). Asked for by the owner; the row is mine.
+- **`daedric-2-sheogorath` failed** once the player had caught an illness from the beasts at the shrine: Big Head then sends him away, as the data has it. The case is protected from illness.
+- **The look of the game goes on in the art project's own copy of the engine** (`../ashlands-engine`): the owner allowed it engine changes and Unreal's own models there, which the plan for packs had left out (28 December). This project keeps to faults. Whether any of it comes back here is not decided.

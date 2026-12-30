@@ -51,10 +51,20 @@ run Player->AddSpell "fire bite"
 do Ash.Service Magic
 do Ash.Pad Gamepad_RightShoulder
 expect page marked == spell:fire bite
+# No key does it: Y and R leave the spell alone.
 do Ash.Pad Gamepad_FaceButton_Top
+do Ash.Pad Gamepad_FaceButton_Top
+expect knows fire bite == 1
+do Ash.Pad End
+expect page marked == forget:
+do Ash.Pad Gamepad_FaceButton_Bottom
+do Ash.Pad Home
+expect page marked == spell:fire bite
+expect knows fire bite == 1
+do Ash.Pad Gamepad_FaceButton_Bottom
 expect page state ~ again
 expect knows fire bite == 1
-do Ash.Pad Gamepad_FaceButton_Top
+do Ash.Pad Gamepad_FaceButton_Bottom
 expect knows fire bite == 0
 expect page has spell:fire bite == 0
 

@@ -200,8 +200,11 @@ void AshCompanions::Travel(UWorld* W, const FString& Cell, const FVector& Arriva
 		}
 	if (State->Companions.IsEmpty()) return;
 	int32 Count = 0;
-	ForCompanions(W, *State, [&](UAshWanderComponent&, AActor& A, const UAshReferenceComponent& Ref, const FAshCompanion&)
+	ForCompanions(W, *State, [&](UAshWanderComponent&, AActor& A, const UAshReferenceComponent& Ref, const FAshCompanion& Way)
 	{
+		// Who leads the player somewhere has that place before them, and it lies where they are: the guard of the prison ship came up through the hatch
+		// as well and walked off the deck, to a spot below deck (the owner, 30 December).
+		if (Way.bEscort) return;
 		const UAshCombatComponent* CC = A.FindComponentByClass<UAshCombatComponent>();
 		if (Ref.IsDisabled() || (CC && CC->IsDead()) || FVector::Dist(A.GetActorLocation(), Player->GetActorLocation()) > kBringRadius) return;
 		if (HasRoof(W, Cell) && StaysOutside(W, *State, Ref)) { UE_LOG(LogAshCompanions, Display, TEXT("%s stays outside"), *Ref.BaseId.ToString()); return; }

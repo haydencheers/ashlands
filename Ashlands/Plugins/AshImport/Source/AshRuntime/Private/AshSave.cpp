@@ -1416,6 +1416,13 @@ void UAshSaveSubsystem::PoseScenery()
 		if (UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>()) Clock->SetHour(9.f);  // the sun stands behind the rock
 		for (TActorIterator<AAshSky> It(W); It; ++It) It->ForceWeather(int32(EAshWeather::Clear), true);
 	}
+	// The days go by behind the menu, to show the light: an hour of the morning, noon and evening in ten seconds, of the night in four (the owner's wish).
+	// Only the hour turns: no day is counted, and a game begun or loaded sets its own.
+	else if (UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>(); Clock && Title.IsValid())
+	{
+		const float H = Clock->GetHour();
+		Clock->SetHour(H + FMath::Min(float(FApp::GetDeltaTime()), 0.1f) / (H > 21.f || H < 4.f ? 4.f : 10.f));
+	}
 	const double T = FPlatformTime::Seconds();
 	PC->SetControlRotation(FRotator(34.0 + 0.7 * FMath::Sin(T * 0.11), 12.0 + 1.6 * FMath::Sin(T * 0.07), 0.0));
 }
@@ -1450,7 +1457,11 @@ void UAshSaveSubsystem::PickTitle(int32 Index)
 	if (Action == 4) { UKismetSystemLibrary::QuitGame(W, W->GetFirstPlayerController(), EQuitPreference::Quit, false); return; }
 	CloseTitle();
 	if (Action == 0) LoadOr(Latest(), [](UAshSaveSubsystem& S) { S.OpenTitle(); });
-	else if (Action == 1) NewGame();
+	else if (Action == 1) 
+	{
+		if (UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>()) Clock->SetHour(9.f);  // behind the menu it was any time of day
+		NewGame();
+	}
 	else if (Action == 2) { bOptionsFromTitle = true; OpenLoadMenu(); }
 	else OpenOptions(true);
 }
@@ -1578,7 +1589,7 @@ static FAutoConsoleCommandWithWorld GAshTitleCmd(TEXT("Ash.Title"), TEXT("Ash.Ti
 // The title's buttons by number, for tests: the same path a click takes.
 static FAutoConsoleCommandWithWorldAndArgs GAshTitlePickCmd(TEXT("Ash.TitlePick"), TEXT("Ash.TitlePick <row>: choose on the title screen"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) {
-		if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(W); S && A.Num()) S->PickTitle(FCString::Atoi(*A[0]));
+		if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(W); S && A.Num()) S->PickTitle(A[0] == TEXT("new") ? S->TitleRowOf(1) : FCString::Atoi(*A[0]));
 	}));
 static FAutoConsoleCommandWithWorld GAshOptionsCmd(TEXT("Ash.Options"), TEXT("Ash.Options: open the options"),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W) {

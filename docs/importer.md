@@ -78,7 +78,7 @@ Masked and translucent materials are two-sided **(guess)**.
 
 | Kind | Rule | Import |
 |---|---|---|
-| Editor-only geometry | A node named `EditorMarker*` on the shape's path (spec/nif.md §10) | Imported, actor hidden in game, keeps collision. These are invisible walls, for example around the character-creation ship. |
+| Editor-only geometry | A node named `EditorMarker*` on the shape's path (spec/nif.md §10) | Imported, actor hidden in game, keeps collision. These are invisible walls, for example around the character-creation ship. `editormarker.nif` itself is only the sign of a sound or a script: no collision and no name in the game. |
 | Logic markers | Base model `marker_*.nif` (DoorMarker, TravelMarker, NorthMarker, PrisonMarker...) | Not placed. Gameplay reads them from the ESM. |
 
 ## 7. Terrain

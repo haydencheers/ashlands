@@ -186,7 +186,7 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 			Mode.SetWidgetToFocus(MagicMenu);
 			PC->SetInputMode(Mode);
 		}
-		AshPad::Menu(MagicMenu.ToSharedRef(), 72, TEXT("A: take in hand    X: favourite    Y: forget    LB / RB: kind    Hold LT: quick wheel    Right stick: scroll    B: close"));
+		AshPad::Menu(MagicMenu.ToSharedRef(), 72, TEXT("A: take in hand    X: favourite    LB / RB: kind    Hold LT: quick wheel    Right stick: scroll    B: close"));
 		FSlateApplication::Get().SetKeyboardFocus(MagicMenu);
 		MagicMenu->Refresh();
 		return true;

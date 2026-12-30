@@ -41,7 +41,7 @@ static void UseThing(UGameInstance* GI, const FString& What);
 void AshQuickKeys::Bind(UGameInstance* GI, int32 Number, const FString& What)
 {
 	UAshReferenceState* State = GI ? GI->GetSubsystem<UAshReferenceState>() : nullptr;
-	if (!State || Number < 1 || Number > 9) return;
+	if (!State || Number < 1 || Number > 9 || What.StartsWith(TEXT("forget:"))) return;  // that row is no spell
 	// One key per thing.
 	for (auto It = State->QuickKeys.CreateIterator(); It; ++It)
 		if (It->Value == What) It.RemoveCurrent();

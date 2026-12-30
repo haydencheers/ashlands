@@ -88,6 +88,7 @@ struct FMagicPages
 	{
 		TArray<FAshPageRow> Out;
 		if (!Ok()) return Out;
+		if (Tab != 1) bForgets = false;
 		TArray<FString> Spells, Powers, Things;
 		for (const FString& Id : Mg->KnownSpells())
 			if (const ash::esm::SpellData* Sp = D->findSpell(MmS(Id)))
@@ -113,7 +114,21 @@ struct FMagicPages
 			Add(TEXT("Powers"), Powers);
 			Add(TEXT("Scrolls and items"), Things);
 		}
-		else if (Tab == 1) Add(nullptr, Spells);
+		else if (Tab == 1)
+		{
+			Add(nullptr, Spells);
+			if (Spells.ContainsByPredicate([this](const FString& K) { return Mg->CanForget(K.RightChop(6)); }))
+			{
+				FAshPageRow H, R;
+				H.bHead = true;
+				H.Name = TEXT(" ");
+				R.Id = ForgetRow();
+				R.Name = bForgets ? TEXT("Forget nothing after all") : TEXT("Forget a spell...");
+				Out.Add(H);
+				Out.Add(R);
+			}
+			else bForgets = false;
+		}
 		else if (Tab == 2) Add(nullptr, Powers);
 		else if (Tab == 3) Add(nullptr, Things);
 		else
@@ -132,6 +147,13 @@ struct FMagicPages
 	{
 		FAshPageCard C;
 		if (!Ok()) return C;
+		if (Key == ForgetRow())
+		{
+			C.Title = TEXT("Forget a spell");
+			C.Notes.Add(bForgets ? TEXT("Choose the spell to forget, and then once more to be sure.") : TEXT("A spell that is forgotten is gone for good, unless somebody teaches it again."));
+			C.Action = bForgets ? TEXT("Forget nothing") : TEXT("Choose one to forget");
+			return C;
+		}
 		FString Id;
 		const std::vector<ash::esm::MagicEffect>* Effects = nullptr;
 		const auto Line = [&C](const TCHAR* Name, const FString& Right, int32 Tone = 0) { FAshPageRow R; R.Name = Name; R.Right = Right; R.Tone = Tone; C.Lines.Add(R); };
@@ -182,8 +204,13 @@ struct FMagicPages
 		if (Effects) for (const ash::esm::MagicEffect& E : *Effects) C.Notes.Add(MmF(ash::magic::describe(E)));
 		if (Effects && !UAshMagicSubsystem::Works(*Effects)) C.Notes.Add(TEXT("(Does nothing in this game yet.)"));
 		if (InHand(Key)) C.State = TEXT("In hand now");
-		if (Doomed == Key) C.State = TEXT("Press again to forget this spell for good");
 		C.Action = TEXT("Take in hand");
+		if (bForgets && IsSpell(Key, Id))
+		{
+			const bool bMay = Mg->CanForget(Id);
+			C.State = !bMay ? TEXT("You were born with it") : Doomed == Key ? TEXT("Choose it again to forget it for good") : TEXT("To be forgotten?");
+			C.Action = bMay ? TEXT("Forget it") : TEXT("");
+		}
 		return C;
 	}
 
@@ -208,14 +235,18 @@ struct FMagicPages
 		return Out;
 	}
 	static FString Doomed;  // asked once to be forgotten
+	static bool bForgets;   // choosing a spell forgets it: asked for by the last row of the spells, never by a key (one was forgotten by mistake)
+	static const TCHAR* ForgetRow() { return TEXT("forget:"); }
 };
 FString FMagicPages::Doomed;
+bool FMagicPages::bForgets = false;
 }  // namespace
 
 TSharedRef<SAshPagesWindow> UAshServicesSubsystem::MakeMagicMenu()
 {
 	TWeakObjectPtr<UGameInstance> Weak = GetGameInstance();
 	FMagicPages::Doomed.Reset();
+	FMagicPages::bForgets = false;
 	const auto Again = [this]() { if (MagicMenu.IsValid()) MagicMenu->Refresh(); };
 	FAshPageKey Favourite;
 	Favourite.Pad = TEXT("X");
@@ -224,31 +255,18 @@ TSharedRef<SAshPagesWindow> UAshServicesSubsystem::MakeMagicMenu()
 	Favourite.Do = [Weak, Again](const FString& Key)
 	{
 		UAshReferenceState* State = Weak.IsValid() ? Weak->GetSubsystem<UAshReferenceState>() : nullptr;
-		if (!State) return;
+		if (!State || Key == FMagicPages::ForgetRow()) return;
 		if (const int32 Had = FMagicPages(Weak.Get()).Number(Key)) State->QuickKeys.Remove(Had);
 		else
 			for (int32 N = 1; N <= 9; ++N)
 				if (!State->QuickKeys.Contains(N)) { AshQuickKeys::Bind(Weak.Get(), N, Key); break; }
 		Again();
 	};
-	FAshPageKey Forget;
-	Forget.Pad = TEXT("Y");
-	Forget.Text = TEXT("Forget");
-	Forget.Key = EKeys::R;
-	Forget.Do = [Weak, Again](const FString& Key)
-	{
-		FString Id;
-		UAshMagicSubsystem* Mg = Weak.IsValid() ? Weak->GetSubsystem<UAshMagicSubsystem>() : nullptr;
-		if (!Mg || !FMagicPages::IsSpell(Key, Id) || !Mg->CanForget(Id)) return;
-		if (FMagicPages::Doomed == Key) { FMagicPages::Doomed.Reset(); Mg->Forget(Id); }
-		else FMagicPages::Doomed = Key;
-		Again();
-	};
 	return SNew(SAshPagesWindow)
 		.Title(TEXT("Magic"))
 		.Tabs({TEXT("All"), TEXT("Spells"), TEXT("Powers"), TEXT("Scrolls and items"), TEXT("By school")})
 		.CloseKey(EKeys::M)
-		.Keys({Favourite, Forget})
+		.Keys({Favourite})
 		.Top([Weak]() { const FMagicPages P(Weak.Get()); return P.Ok() ? FString::Printf(TEXT("Magicka %d of %d"), int32(P.Me().magicka), int32(P.Me().maxMagicka)) : FString(); })
 		.Rows([Weak](int32 Tab) { return FMagicPages(Weak.Get()).Rows(Tab); })
 		.Side([Weak]() { return FMagicPages(Weak.Get()).Side(); })
@@ -257,9 +275,29 @@ TSharedRef<SAshPagesWindow> UAshServicesSubsystem::MakeMagicMenu()
 			if (FMagicPages::Doomed != Key) FMagicPages::Doomed.Reset();
 			return FMagicPages(Weak.Get()).Card(Key);
 		})
-		.Act([this, Weak](const FString& Key)
+		.Act([this, Weak, Again](const FString& Key)
 		{
 			FString Id;
+			if (Key == FMagicPages::ForgetRow())
+			{
+				FMagicPages::bForgets = !FMagicPages::bForgets;
+				Again();
+				return;
+			}
+			if (FMagicPages::bForgets)
+			{
+				UAshMagicSubsystem* Mine = Weak.IsValid() ? Weak->GetSubsystem<UAshMagicSubsystem>() : nullptr;
+				if (!Mine || !FMagicPages::IsSpell(Key, Id) || !Mine->CanForget(Id)) return;
+				if (FMagicPages::Doomed != Key) FMagicPages::Doomed = Key;
+				else
+				{
+					FMagicPages::Doomed.Reset();
+					FMagicPages::bForgets = false;
+					Mine->Forget(Id);
+				}
+				Again();
+				return;
+			}
 			if (UAshMagicSubsystem* Mg = Weak.IsValid() ? Weak->GetSubsystem<UAshMagicSubsystem>() : nullptr) Mg->Select(FMagicPages::IsSpell(Key, Id) ? Id : Key);
 			Close();
 		})

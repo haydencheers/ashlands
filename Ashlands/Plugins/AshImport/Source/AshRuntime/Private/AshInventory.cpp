@@ -640,6 +640,9 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 		if (R)
 		{
 			const FString Id = R->BaseId.ToString();
+			const ash::esm::BaseObject* Named = ItemRecord(Id);
+			// What has no name in the data says nothing: its id was never meant to be read. Nor does what is not to be seen.
+			const bool bMute = (Named && Named->name.empty() && !IsItem(R)) || (R->GetOwner() && R->GetOwner()->IsHidden());
 			Text = DisplayName(Id);
 			// A signpost only says its name, and someone attacking is not for talking to.
 			bPrompt = !UAshScriptSubsystem::FightsPlayer(R) && (Scripts->HandlesActivation(R) || Scripts->CanTalk(R) || Scripts->IsTakeable(R) || UAshScriptSubsystem::IsDeadActor(R));
@@ -660,6 +663,7 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 				if (const FString Lock = AshLocks::LockWords(GetGameInstance(), Now ? *Now : R->LockLevel, R->KeyId); !Lock.IsEmpty()) Text += TEXT("\n") + Lock;
 			}
 			if (const FString Trap = AshLocks::TrapWords(GetGameInstance(), R, R->TrapSpell); !Trap.IsEmpty()) Text += TEXT("\n") + Trap;
+			if (bMute) Text.Reset();
 		}
 		else if (Travel)
 		{

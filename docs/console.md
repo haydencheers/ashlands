@@ -380,7 +380,7 @@ Made for [the tests](testing.md), which press buttons and fill windows this way.
 | `Ash.MapSeen` | `<cells>` | The land that many cells around you counts as explored on the map. **Saved.** | `Ash.MapSeen 10` |
 | `Ash.MapZoom` | `<x> <y> <notches>` | Turns the wheel over that part (0 to 1) of the open map. | `Ash.MapZoom 0.5 0.5 2` |
 | `Ash.OptionPick` | `<start of a row>` | Chooses in the open options. | `Ash.OptionPick Frames` |
-| `Ash.TitlePick` | `<row>` | Chooses on the title screen. **The lowest row ends the game.** | `Ash.TitlePick 0` |
+| `Ash.TitlePick` | `<row or "new">` | Chooses on the title screen. **The lowest row ends the game.** | `Ash.TitlePick 0` |
 | `Ash.DialogueWindowTest` | | Opens a talk window with made-up lines. | `Ash.DialogueWindowTest` |
 
 ### Starting over, and what spoils a game

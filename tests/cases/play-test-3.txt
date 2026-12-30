@@ -92,3 +92,46 @@ run Player->Equip "iron_shield"
 wait shield-carried == 1 within 3
 run Player->Equip "iron claymore"
 wait shield-carried == 0 within 3
+
+# The guard leads to the hatch and no farther: he came out on deck too and walked off it, to a spot that lies below deck.
+case: the-guard-stays-below-deck
+cell: new game
+pace: real
+wait chargen-menu != 0 within 60
+do Ash.ChargenOk Tester
+wait box == 1 within 60
+answer 0
+wait controls == 1 within 60
+until off 195 100 chargen boat guard 2 < 160 do face chargen boat guard 2 then Ash.Move 0.8 0 0.25 every 0.25 within 40
+place 60 -100 220
+wait box == 1 within 5
+answer 0
+do Ash.Activate any 400
+travelled
+expect indoors == 0
+pause 1
+expect here chargen boat guard 2 == 0
+expect here chargen boat guard 1 == 1
+
+# Behind the title the day goes by, and a new game begins at nine all the same.
+case: the-day-goes-by-behind-the-title
+cell: outdoors
+do Ash.Title
+pause 1
+let h = hour
+wait hour > $h + 0.5 within 20
+expect hours < 1
+do Ash.Time 2
+do Ash.TitlePick new
+travelled
+expect hour < 9.2
+expect hour >= 9
+
+# What only makes a sound is nowhere to be seen, touched or read.
+case: a-sound-has-no-name-and-no-body
+cell: Alas Ancestral Tomb
+place 270 -830 -60
+face #396728
+pause 1
+expect focus !~ Sound_
+expect solid #396728 == 0

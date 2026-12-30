@@ -454,6 +454,13 @@ private:
 		}
 		if (Head == TEXT("splashes") || Head == TEXT("splash-power")) { const UAshRippleSubsystem* S = World()->GetSubsystem<UAshRippleSubsystem>(); return N(!S ? 0.f : Head == TEXT("splashes") ? float(S->Splashes) : S->LastPower); }  // water thrown up so far; how fast the last went up
 		if (Head == TEXT("effects")) return Yes(AshBag::Effects(World()->GetGameInstance(), Rest));  // of a thing, as its page says them
+		if (Head == TEXT("solid"))  // whether one bumps into a thing, by its model
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const ash::esm::BaseObject* B = R ? D->findBase(S8(R->BaseId.ToString())) : nullptr;
+			UAshAssetSubsystem* A = UAshAssetSubsystem::Get(World());
+			return B && A ? N(A->StaticMesh(B->model).bNoCollision ? 0 : 1) : No(TEXT("no ") + Rest);
+		}
 		if (Head == TEXT("water-dull"))  // whether water looks as it does from below
 		{
 			const UAshAssetSubsystem* A = UAshAssetSubsystem::Get(World());

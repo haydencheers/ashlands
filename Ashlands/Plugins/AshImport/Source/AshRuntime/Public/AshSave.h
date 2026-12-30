@@ -104,6 +104,7 @@ private:
 	TArray<int32> TitleActions;
 public:
 	void PickTitle(int32 Index);
+	int32 TitleRowOf(int32 Action) const { return TitleActions.Find(Action); }  // 1: a new game
 private:
 	TSharedPtr<class SAshListWindow> Options;
 	void PoseScenery();

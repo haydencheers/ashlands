@@ -412,7 +412,10 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 	}
 	const ash::nif::CollisionHint Hint = ash::nif::collisionHint(Nif);
 	const bool bScum = Key.Contains(TEXT("_scum_"));  // swamp scum: wade through it (docs/importer.md)
-	Out.bNoCollision = !Out.bEditorOnly && (bScum || Hint.noCollision || (Hint.hasCollisionRoot && Collision.empty()));
+	// The small marker the editor shows for what is only a sound or a script is nothing to walk into (the owner stood on one in a tomb);
+	// the other of the kind, a box, is an invisible wall.
+	const bool bMarker = Out.bEditorOnly && Key.EndsWith(TEXT("/editormarker.nif"));
+	Out.bNoCollision = bMarker || !Out.bEditorOnly && (bScum || Hint.noCollision || (Hint.hasCollisionRoot && Collision.empty()));
 	if (HasPacks())
 	{
 		const ash::pack::Pack* From = nullptr;

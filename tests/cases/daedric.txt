@@ -36,7 +36,15 @@ do Ash.UseItem common_pants_01
 run Player->SetHealth 9000
 do Ash.Use active_dae_sheogorath
 wait journal DA_Sheogorath == 10 within 120
+# The beasts of the shrine carry illness, and Big Head sends the sick away.
+run Player->AddSpell "cure common disease"
+run Player->SetMagicka 100
+run Player->SetRestoration 100
+run Player->SetFatigue 200
 go Big Head's Shack
+do Ash.Cast cure common disease
+pause 3
+
 do Ash.Talk big head
 wait speaker == big head within 5
 expect journal DA_Sheogorath == 30

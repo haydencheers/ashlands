@@ -70,7 +70,7 @@ All but the wheel are still to begin. Each needs a page of design and the owner'
 | 34 | Stealth by light and noise | M |
 | 35 | Things with weight that fall and roll; placing them freely in one's own house | L |
 | 36 | A small skill-driven play for lockpicking and for persuasion | M |
-| 37 | Balance: the endless gains of alchemy and enchanting, prices, races and signs | M |
+| 37 | Balance: the endless gains of alchemy and enchanting, prices, races and signs. **Needed as well because every blow lands** (Remastered rules, no dice): more damage arrives than the numbers of the data reckon with, on both sides, so weapons, health and early fights want a pass of their own. Noted by the owner on 30 December, who would rather not do it soon; no numbers changed | M |
 | 54 | Mounts: riding some of the beasts there are (the owner named the guar and the nix-hound, and a very fast third to be settled) | L |
 
 ## 7. Richer world

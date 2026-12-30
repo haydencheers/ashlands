@@ -115,7 +115,6 @@ void UAshAssetSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	MasterMasked = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshMeshMasked.M_AshMeshMasked"));
 	MasterFoliage = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshFoliage.M_AshFoliage"));
 	MasterTranslucent = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshMeshTranslucent.M_AshMeshTranslucent"));
-	MasterAdds = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshMeshAdds.M_AshMeshAdds"));
 	MasterFlame = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshFlame.M_AshFlame"));
 	MasterBlaze = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshBlaze.M_AshBlaze"));
 	MasterSmoke = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshSmoke.M_AshSmoke"));
@@ -309,9 +308,7 @@ UMaterialInterface* UAshAssetSubsystem::Material(const ash::nif::MeshMaterial& M
 	const FLinearColor Diffuse(M.diffuse[0], M.diffuse[1], M.diffuse[2]);
 	const FLinearColor Emissive(M.emissive[0], M.emissive[1], M.emissive[2]);
 	const ash::pack::PackMaterial* Surface = bPack ? PackFor(TexKey) : nullptr;
-	// Blended onto the full picture behind it (the second factor is ONE), and shining by itself.
-	const bool bAdds = MasterAdds && !Surface && bBlend && ((M.alphaFlags >> 5) & 15) == 0 && FMath::Min3(M.emissive[0], M.emissive[1], M.emissive[2]) > 0.9f && !M.flows() && !M.layered() && !Bending;
-	FString Key = (Surface ? TEXT("p|") : TEXT("")) + FString::Printf(TEXT("%s|%s|%d|%s|%s|%.3f|%d"), *TexKey, bTest ? (bPlant ? TEXT("f") : TEXT("m")) : bAdds ? TEXT("a") : bBlend ? TEXT("t") : TEXT("o"),
+	FString Key = (Surface ? TEXT("p|") : TEXT("")) + FString::Printf(TEXT("%s|%s|%d|%s|%s|%.3f|%d"), *TexKey, bTest ? (bPlant ? TEXT("f") : TEXT("m")) : bBlend ? TEXT("t") : TEXT("o"),
 		int(M.vertexColors), *Diffuse.ToString(), *Emissive.ToString(), M.alpha, int(M.alphaThreshold));
 	// A picture that slides over it, or a shape that bends.
 	const bool bSeeThrough = Surface ? Surface->type == "translucent" : bBlend, bHoles = Surface ? Surface->type == "masked" || Surface->type == "foliage" : bTest;
@@ -323,7 +320,7 @@ UMaterialInterface* UAshAssetSubsystem::Material(const ash::nif::MeshMaterial& M
 	if (TObjectPtr<UMaterialInterface>* Found = Materials.Find(Key)) return *Found;
 
 	UMaterial* Layers = bLayers && !Moves ? LayerMasters[bBlend ? 2 : bTest ? 1 : 0].Get() : nullptr;
-	UMaterialInstanceDynamic* MI = Layers ? UMaterialInstanceDynamic::Create(Layers, this) : Surface ? NewPackSurface(*Surface, Moves) : Moves ? UMaterialInstanceDynamic::Create(Moves, this) : UMaterialInstanceDynamic::Create(bTest ? (bPlant ? MasterFoliage : MasterMasked) : bAdds ? MasterAdds : bBlend ? MasterTranslucent : MasterOpaque, this);
+	UMaterialInstanceDynamic* MI = Layers ? UMaterialInstanceDynamic::Create(Layers, this) : Surface ? NewPackSurface(*Surface, Moves) : Moves ? UMaterialInstanceDynamic::Create(Moves, this) : UMaterialInstanceDynamic::Create(bTest ? (bPlant ? MasterFoliage : MasterMasked) : bBlend ? MasterTranslucent : MasterOpaque, this);
 	if (Surface) {}
 	else if (UTexture2D* Tex = M.baseTexture.empty() ? nullptr : Texture(M.baseTexture)) MI->SetTextureParameterValue(TEXT("BaseTexture"), Tex);
 	if (bLayers)
@@ -365,6 +362,24 @@ UMaterialInterface* UAshAssetSubsystem::Material(const ash::nif::MeshMaterial& M
 // ---------------------------------------------------------------------------------------------
 // Static meshes (the importer's ImportStaticMesh / BuildStaticMesh, built in memory)
 
+// The glow close about a kwama egg, face for face: from a few steps off it hides the pattern of the egg, which then came and went with the distance.
+// The owner does without it (31 December). It is the one such skin on the things and places of the data.
+static bool AssetsIsSkin(const ash::nif::MeshPart& Skin, const std::vector<ash::nif::MeshPart>& Parts)
+{
+	if (!Skin.material.hasAlphaProperty || Skin.collision || Skin.triangles.size() < 20 || ((Skin.material.alphaFlags >> 5) & 15) != 0) return false;  // one that adds light
+	const auto Box = [](const ash::nif::MeshPart& P)
+	{
+		FBox3f B(ForceInit);
+		for (const ash::nif::Vec3& V : P.positions) B += FVector3f(V[0], V[1], V[2]);
+		return B;
+	};
+	const FBox3f Own = Box(Skin);
+	for (const ash::nif::MeshPart& P : Parts)
+		if (&P != &Skin && !P.hidden && !P.collision && !P.material.hasAlphaProperty && P.triangles.size() == Skin.triangles.size())
+			if (const FBox3f Body = Box(P); Own.Min.Equals(Body.Min, 1.5f) && Own.Max.Equals(Body.Max, 1.5f)) return true;
+	return false;
+}
+
 const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPath, bool bAttached)
 {
 	const FString Key = AssetsFromUtf8(ash::vfs::FileSystem::normalize("meshes/" + ModelPath));
@@ -398,6 +413,7 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 		// Skinned shapes belong to actors (move step 5). Hidden shapes are skipped except collision, which is nearly
 		// always flagged hidden (docs/importer.md "Meshes and collision").
 		if (P.skinned || (P.hidden && !P.collision) || P.triangles.empty()) continue;
+		if (AssetsIsSkin(P, Parts)) continue;
 		(P.collision ? Collision : P.editorMarker ? EditorOnly : Visual).push_back(&P);
 	}
 	if (Visual.empty() && !EditorOnly.empty())

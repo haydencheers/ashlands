@@ -275,7 +275,6 @@ private:
 	UPROPERTY() TObjectPtr<UMaterial> MasterFoliage;
 	bool bPlant = false;  // the mesh being built is one of the plants (meshes/f)
 	UPROPERTY() TObjectPtr<UMaterial> MasterTranslucent;
-	UPROPERTY() TObjectPtr<UMaterial> MasterAdds;  // shines, and only adds to what is behind it
 	UPROPERTY() TObjectPtr<UMaterial> MasterTerrain;
 	UPROPERTY() TObjectPtr<UTexture2DArray> LandArray;
 	UPROPERTY() TMap<FIntPoint, TObjectPtr<UStaticMesh>> TerrainCells;

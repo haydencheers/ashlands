@@ -506,4 +506,4 @@ run @boss crito: SetPos x 3100
 run @boss crito: SetPos y 2600
 run "boss crito"->StartCombat Player
 wait north boss crito < 2590 within 12
-hold north boss crito > 2540 for 8
+hold north boss crito > 2545 for 20

@@ -1300,7 +1300,15 @@ bool UAshCombatComponent::ApproachNow(const AActor* T, float DeltaTime, const FV
 	// A shut door in the way is opened.
 	FHitResult Way;
 	const FVector Chest(Loc.X, Loc.Y, Ground + 60.f);
-	if (GetWorld()->LineTraceSingleByChannel(Way, Chest, Chest + Dir * 90.f, ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(AshChaseDoor), false, Owner)))
+	const FCollisionQueryParams NotMe(SCENE_QUERY_STAT(AshChaseDoor), false, Owner);
+	bool bMeets = GetWorld()->LineTraceSingleByChannel(Way, Chest, Chest + Dir * 90.f, ECC_Visibility, NotMe);
+	// What hangs at the height of a person's head: a pipe across the room.
+	if (FHitResult Over; !bMeets && !bCreature && GetWorld()->LineTraceSingleByChannel(Over, Chest + FVector(0, 0, 95.f), Chest + FVector(0, 0, 95.f) + Dir * 90.f, ECC_Visibility, NotMe))
+	{
+		bMeets = true;
+		Way = Over;
+	}
+	if (bMeets)
 	{
 		if (UAshDoorComponent::OpenForWalker(Way.GetActor(), Loc)) return false;
 		// Against a wall: slide along it, or stand if it is square on, rather than run into it.

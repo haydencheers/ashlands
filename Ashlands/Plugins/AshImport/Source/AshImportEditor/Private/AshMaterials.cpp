@@ -175,19 +175,6 @@ void BuildMesh(FBuilder& B, EKind Kind)
 	}
 }
 
-// What shines by itself and only adds to what is behind it, as far as its picture says: the skin of a kwama egg.
-void BuildAdds(FBuilder& B)
-{
-	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
-	auto* Tex = B.New<UMaterialExpressionTextureSampleParameter2D>();
-	Tex->ParameterName = TEXT("BaseTexture");
-	Tex->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/DefaultTexture.DefaultTexture"));
-	B.M->BlendMode = BLEND_Additive;
-	B.M->SetShadingModel(MSM_Unlit);
-	UMaterialExpression* Much = B.Bin<UMaterialExpressionMultiply>(B.Bin<UMaterialExpressionMultiply>(Tex, B.Scalar(TEXT("Alpha"), 1.f), OutA, 0), B.Scalar(TEXT("Bright"), 0.6f));
-	D->EmissiveColor.Connect(0, B.Bin<UMaterialExpressionMultiply>(B.Bin<UMaterialExpressionMultiply>(Tex, B.Vector(TEXT("Emissive"), FLinearColor::White), OutRGB, OutRGB), Much));
-}
-
 void BuildTerrain(FBuilder& B, UTexture* DefaultArray, UTexture* DefaultIndex)
 {
 	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
@@ -1254,7 +1241,6 @@ UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArr
 	else if (Kind == EKind::SpellShell) BuildSpellShell(B);
 	else if (Kind == EKind::Glow) BuildGlow(B, DefaultArray);
 	else if (Kind == EKind::Veil) BuildVeil(B);
-	else if (Kind == EKind::Adds) BuildAdds(B);
 	else if (Kind == EKind::Dust) BuildDust(B, DefaultArray);
 	else if (Kind == EKind::LayerOpaque || Kind == EKind::LayerMasked || Kind == EKind::LayerTranslucent)
 	{

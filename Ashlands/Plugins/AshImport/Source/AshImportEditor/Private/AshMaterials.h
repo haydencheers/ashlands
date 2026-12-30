@@ -59,7 +59,7 @@ class UPackage;
 
 namespace AshMaterials
 {
-enum class EKind { Opaque, Masked, Translucent, Terrain, Precipitation, DistantLand, Water, PackOpaque, PackMasked, PackTranslucent, PackFoliage, Flame, Smoke, Blaze, MapOver, PackTerrain, Foliage, Grass, GrassCut, Sky, Fall, Dust, Cover, Shine, Puddle, Spell, SpellMist, SpellShell, Glow, Veil, MoveOpaque, MoveMasked, MoveTranslucent, MovePackOpaque, MovePackMasked, MovePackTranslucent, Splash, LayerOpaque, LayerMasked, LayerTranslucent, Adds };
+enum class EKind { Opaque, Masked, Translucent, Terrain, Precipitation, DistantLand, Water, PackOpaque, PackMasked, PackTranslucent, PackFoliage, Flame, Smoke, Blaze, MapOver, PackTerrain, Foliage, Grass, GrassCut, Sky, Fall, Dust, Cover, Shine, Puddle, Spell, SpellMist, SpellShell, Glow, Veil, MoveOpaque, MoveMasked, MoveTranslucent, MovePackOpaque, MovePackMasked, MovePackTranslucent, Splash, LayerOpaque, LayerMasked, LayerTranslucent };
 
 // DefaultArray: default texture for the terrain master's array sampler (a material cannot compile
 // with an empty Texture2DArray sampler).

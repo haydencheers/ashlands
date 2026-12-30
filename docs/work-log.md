@@ -873,3 +873,4 @@ The first entries were written the same morning, some hours after the work, from
 - **Running goes on behind a door.** The creaks of the ship come now and then, as in Dwemer halls; the water at the hull goes on, as the data has it.
 - **Asked:** pitch of repeated sounds: steps, blows and cries had it (7 to 8% either way); one old way of playing steps did not and has it now. The journal's topics: in the original as well (its word for it and the pictures of the index are in the data).
 - **Decided by:** the owner reported all of it and asked for the choice of upscaling. Mine: automatic as the first choice.
+- **The whole suite after it:** 1,201 passed, 1 failed: in `death-has-its-music` the guard had killed the player before the battle music came; three of three passed when repeated, and the player has more health there now.

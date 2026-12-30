@@ -43,11 +43,13 @@ wait music ~ Explore/ within 60
 case: death-has-its-music
 tags: quick
 cell: Vivec, Arena Pit
+# enough to live until the battle is heard: the guard sometimes won first
+run Player->SetHealth 500
 run PlaceAtPC "imperial guard" 1 200 0
 wait here imperial guard == 1 within 5
 run @imperial guard: StartCombat Player
 wait music ~ Battle/ within 10
-do Ash.Hurt player 49
+do Ash.Hurt player 499
 wait player-dead == 1 within 60
 wait music == Special/MW_Death within 5
 wait box == 1 within 15

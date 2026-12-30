@@ -282,10 +282,16 @@ bool UAshAssetSubsystem::HasHoles(const std::string& PictureFile)
 {
 	FPackDds D;
 	FString Err;
-	if (!ReadPackDds(PacksFromUtf8(PictureFile), 4, D, Err) || D.Format != PF_BC7) return true;
-	uint8 Px[64];  // the smallest level is the average of the whole picture
-	ash::image::decodeBc7Block(D.Mips.Last().Bytes.GetData(), Px);
-	return Px[3] < 250;
+	// A small level is enough, but not the smallest: tools may keep a picture's share of solid points in its smaller levels, and the last can be solid all over.
+	if (!ReadPackDds(PacksFromUtf8(PictureFile), 128, D, Err) || D.Format != PF_BC7) return true;
+	const auto& Blocks = D.Mips[0].Bytes;
+	uint8 Px[64];
+	for (int64 At = 0; At + 16 <= int64(Blocks.Num()); At += 16)
+	{
+		ash::image::decodeBc7Block(Blocks.GetData() + At, Px);
+		for (int32 K = 3; K < 64; K += 4) if (Px[K] < 128) return true;
+	}
+	return false;
 }
 
 void UAshAssetSubsystem::PackTexture(const std::string& File, bool bColour, UMaterialInstanceDynamic* MI, FName Param)

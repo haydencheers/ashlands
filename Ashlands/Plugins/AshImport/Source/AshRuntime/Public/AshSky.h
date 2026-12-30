@@ -65,6 +65,7 @@ struct FAshRegionWeather
 {
 	GENERATED_BODY()
 	UPROPERTY(EditAnywhere, Category = "Ash|Weather") FString Name;
+	UPROPERTY(EditAnywhere, Category = "Ash|Weather") FString Id;  // art packs name regions by it
 	UPROPERTY(EditAnywhere, Category = "Ash|Weather") TArray<uint8> Chances;
 	UPROPERTY(EditAnywhere, Category = "Ash|Weather") TArray<TObjectPtr<class USoundBase>> Sounds;
 	UPROPERTY(EditAnywhere, Category = "Ash|Weather") TArray<uint8> SoundChances;

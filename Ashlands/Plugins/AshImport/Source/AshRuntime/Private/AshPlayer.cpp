@@ -354,7 +354,12 @@ void AAshPlayerCharacter::UpdateSwimming(FVector2D In, float InUp)
 		bCameraUnder = bUnder;
 		FPostProcessSettings& PP = Camera->PostProcessSettings;
 		PP.bOverride_ColorGain = bUnder;
-		PP.ColorGain = FVector4(0.4f, 0.68f, 0.78f, 1.f);
+		FLinearColor Seen;
+		float Thick = 1.f;
+		const UAshAssetSubsystem* Look = UAshAssetSubsystem::Get(this);
+		const float Packs = bUnder && Look ? Look->PackWaterAt(Camera->GetComponentLocation(), Seen, Thick) : 0.f;
+		const FLinearColor Gain = FMath::Lerp(FLinearColor(0.4f, 0.68f, 0.78f), Seen * 0.4f + FLinearColor(0.38f, 0.38f, 0.38f), Packs);
+		PP.ColorGain = FVector4(Gain.R, Gain.G, Gain.B, 1.f);
 		PP.bOverride_ColorSaturation = bUnder;
 		PP.ColorSaturation = FVector4(0.7f, 0.7f, 0.7f, 1.f);
 		Camera->PostProcessBlendWeight = 1.f;

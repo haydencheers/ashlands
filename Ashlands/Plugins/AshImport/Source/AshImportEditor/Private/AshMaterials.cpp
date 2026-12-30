@@ -361,7 +361,9 @@ return Base / Sum;)"), CMOT_Float3, {{TEXT("TC"), TC}, {TEXT("BlendWidth"), B.Sc
 // Water (docs/importer.md "Water", remaster presentation, I): the engine's single-layer water. The surface only
 // reflects; light passes through it to the bed, so shadows fall on the bed and not on the surface, and the water gets
 // darker with depth by absorption and scattering (per cm). The original water texture tints the reflection a little.
-void BuildWater(FBuilder& B)
+// By region (docs/packs-and-mods.md "Water"): WaterMap says how much of each of an art pack's four kinds of water is where, one point to a
+// land cell; what is left is the game's own. All of it is the game's own while WaterMapOn is 0. AshWater.cpp sets both.
+void BuildWater(FBuilder& B, UTexture* NoMap)
 {
 	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
 	B.M->BlendMode = BLEND_Opaque;
@@ -372,7 +374,37 @@ void BuildWater(FBuilder& B)
 	Tex->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/DefaultTexture.DefaultTexture"));
 	UMaterialExpression* Detail = B.Bin<UMaterialExpressionMultiply>(Tex, B.Scalar(TEXT("TextureAmount"), 0.02f), OutRGB, 0);
 	D->BaseColor.Connect(0, Detail);
-	D->Roughness.Connect(0, B.Scalar(TEXT("Roughness"), 0.08f));
+	auto* Kinds = B.New<UMaterialExpressionTextureSampleParameter2D>();
+	Kinds->ParameterName = TEXT("WaterMap");
+	Kinds->Texture = NoMap;
+	Kinds->SamplerType = SAMPLERTYPE_LinearColor;
+	auto* Place = Hlsl(B, TEXT("return (Here.xy - Map.xy) * Map.zw;"), CMOT_Float2, {{TEXT("Here"), B.New<UMaterialExpressionWorldPosition>()}});
+	Kinds->Coordinates.Connect(0, Place);
+	const auto All = [](UMaterialExpressionCustom* C, const TCHAR* Name, UMaterialExpression* From)
+	{
+		FCustomInput& In = C->Inputs.AddDefaulted_GetRef();
+		In.InputName = Name;
+		In.Input.Connect(5, From);  // 5: all four numbers
+	};
+	All(Place, TEXT("Map"), B.Vector(TEXT("WaterMapPlace"), FLinearColor(0, 0, 0, 0)));
+	UMaterialExpression* MapOn = B.Scalar(TEXT("WaterMapOn"), 0.f);
+	UMaterialExpression *Dim[4], *Glow[4];  // absorption and roughness; scattering and swell
+	for (int32 I = 0; I < 4; ++I)
+	{
+		Dim[I] = B.Vector(*FString::Printf(TEXT("WaterDim%d"), I), FLinearColor(0, 0, 0, 0));
+		Glow[I] = B.Vector(*FString::Printf(TEXT("WaterGlow%d"), I), FLinearColor(0, 0, 0, 0));
+	}
+	const auto ByRegion = [&](UMaterialExpression* Own, UMaterialExpression* const (&Of)[4], const TCHAR* Code, ECustomMaterialOutputType Type)
+	{
+		auto* C = Hlsl(B, Code, Type, {{TEXT("Own"), Own}, {TEXT("On"), MapOn}});
+		All(C, TEXT("W"), Kinds);
+		for (int32 I = 0; I < 4; ++I) All(C, *FString::Printf(TEXT("K%d"), I), Of[I]);
+		return C;
+	};
+	const TCHAR* Colour = TEXT("float4 V = W * On; return Own * (1 - dot(V, 1)) + V.x * K0.rgb + V.y * K1.rgb + V.z * K2.rgb + V.w * K3.rgb;");
+	// From below the surface is dull whatever the water (LookFromUnderWater).
+	D->Roughness.Connect(0, ByRegion(B.Scalar(TEXT("Roughness"), 0.08f), Dim,
+		TEXT("float4 V = W * On; return Own > 0.5 ? Own : Own * (1 - dot(V, 1)) + dot(V, float4(K0.a, K1.a, K2.a, K3.a));"), CMOT_Float1));
 	D->Specular.Connect(0, B.Scalar(TEXT("Specular"), 0.25f));
 	D->Opacity.Connect(0, B.Scalar(TEXT("SurfaceCoverage"), 0.f));
 	// The surface leans: a slow swell, rings about who moves in it (AshRipples.h: place, radius, height), and drops of rain.
@@ -434,7 +466,8 @@ void BuildWater(FBuilder& B)
 		"}\n"
 		"return normalize(float3(-Lean, 1));");
 	auto* Surface = Hlsl(B, *Rings, CMOT_Float3, {{TEXT("Here"), B.New<UMaterialExpressionWorldPosition>()}, {TEXT("Time"), B.New<UMaterialExpressionTime>()}, {TEXT("Far"), B.New<UMaterialExpressionPixelDepth>()},
-		{TEXT("Swell"), B.Scalar(TEXT("Swell"), 1.f)}, {TEXT("Rain"), B.Scalar(TEXT("Rain"), 0.f)}});
+		{TEXT("Swell"), ByRegion(B.Scalar(TEXT("Swell"), 1.f), Glow,
+			TEXT("float4 V = W * On; return Own * (1 - dot(V, 1) + dot(V, float4(K0.a, K1.a, K2.a, K3.a)));"), CMOT_Float1)}, {TEXT("Rain"), B.Scalar(TEXT("Rain"), 0.f)}});
 	for (int32 I = 0; I < 12; ++I)
 	{
 		FCustomInput& In = Surface->Inputs.AddDefaulted_GetRef();
@@ -443,8 +476,8 @@ void BuildWater(FBuilder& B)
 	}
 	D->Normal.Connect(0, Surface);
 	auto* Out = B.New<UMaterialExpressionSingleLayerWaterMaterialOutput>();
-	Out->ScatteringCoefficients.Connect(0, B.Vector(TEXT("Scattering"), FLinearColor(0.00006f, 0.00016f, 0.00019f)));
-	Out->AbsorptionCoefficients.Connect(0, B.Vector(TEXT("Absorption"), FLinearColor(0.0045f, 0.0020f, 0.0016f)));
+	Out->ScatteringCoefficients.Connect(0, ByRegion(B.Vector(TEXT("Scattering"), FLinearColor(0.00006f, 0.00016f, 0.00019f)), Glow, Colour, CMOT_Float3));
+	Out->AbsorptionCoefficients.Connect(0, ByRegion(B.Vector(TEXT("Absorption"), FLinearColor(0.0045f, 0.0020f, 0.0016f)), Dim, Colour, CMOT_Float3));
 	Out->PhaseG.Connect(0, B.Scalar(TEXT("PhaseG"), 0.2f));
 }
 
@@ -1234,7 +1267,7 @@ UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArr
 	else if (Kind == EKind::MapOver) BuildMapOver(B);
 	else if (Kind == EKind::Precipitation) BuildPrecipitation(B);
 	else if (Kind == EKind::DistantLand) BuildDistantLand(B);
-	else if (Kind == EKind::Water) BuildWater(B);
+	else if (Kind == EKind::Water) BuildWater(B, DefaultIndex);
 	else if (Kind == EKind::Sky) BuildSky(B);
 	else if (Kind == EKind::Fall) BuildFall(B);
 	else if (Kind == EKind::Spell || Kind == EKind::SpellMist) BuildSpell(B, Kind == EKind::Spell);

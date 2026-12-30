@@ -23,6 +23,12 @@ bool readAll(const fs::path& p, std::string& out) {
     out.assign(std::istreambuf_iterator<char>(f), {});
     return true;
 }
+std::string lower(std::string_view s) {
+    std::string to(s);
+    for (char& c : to)
+        if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
+    return to;
+}
 bool startsWith(std::string_view s, std::string_view with) { return s.substr(0, with.size()) == with; }
 
 // A relative path that stays inside the pack.
@@ -117,6 +123,31 @@ bool readPack(const std::string& folder, Pack& out, std::string& err) {
             out.notes.push_back(what + ": this version does not replace '" + kind + "'");
         }
     }
+    size_t at = 0;
+    for (const Json& w : root["water"].items) {
+        const std::string what = "water " + std::to_string(++at);
+        PackWater pw;
+        for (const Json& r : w["regions"].items)
+            if (!r.text.empty()) pw.regions.push_back(lower(r.text));
+        // Beyond these limits water is either ink or paint.
+        const auto number = [](const Json& v, float most, float& to) {
+            if (v.type != Json::Type::Number || !(v.number >= 0 && v.number <= double(most))) return false;
+            to = float(v.number);
+            return true;
+        };
+        const auto three = [&](const Json& v, std::array<float, 3>& to) {
+            if (v.type != Json::Type::Array || v.items.size() != 3) return false;
+            for (size_t i = 0; i < 3; ++i)
+                if (!number(v.items[i], 0.2f, to[i])) return false;
+            return true;
+        };
+        if (pw.regions.empty()) out.notes.push_back(what + ": names no region");
+        else if (!three(w["absorption"], pw.absorption) || !three(w["scattering"], pw.scattering))
+            out.notes.push_back(what + ": absorption and scattering must each be three numbers from 0 to 0.2");
+        else if ((!w["roughness"].isNull() && !number(w["roughness"], 0.5f, pw.roughness)) || (!w["swell"].isNull() && !number(w["swell"], 3, pw.swell)))
+            out.notes.push_back(what + ": roughness goes from 0 to 0.5 and swell from 0 to 3");
+        else out.water.push_back(std::move(pw));
+    }
     return true;
 }
 
@@ -170,6 +201,14 @@ const PackMesh* PackSet::mesh(std::string_view original, const Pack*& from) cons
     const std::string key = vfs::FileSystem::normalize(original);
     for (const Pack& p : packs_)
         if (const auto it = p.meshes.find(key); it != p.meshes.end()) { from = &p; return &it->second; }
+    return nullptr;
+}
+
+const PackWater* PackSet::water(std::string_view region) const {
+    const std::string key = lower(region);
+    for (const Pack& p : packs_)
+        for (const PackWater& w : p.water)
+            if (std::find(w.regions.begin(), w.regions.end(), key) != w.regions.end()) return &w;
     return nullptr;
 }
 }  // namespace ash::pack

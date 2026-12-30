@@ -150,6 +150,27 @@ Metres and degrees throughout.
 - **Check** a pack without the game: `scattercheck <Data Files> <pack folder>` says what is wrong and how much would grow in each region; without a pack, which ground pictures each region has.
 - **Code:** rules in `ash/scatter`, the game's side in `AshScatter.cpp`, the look in `M_AshGrass` and `M_AshGrassCut`.
 
+### Water
+Built on 30 December 2026 for the art project (its `docs/engine-proposal-remaster.md`, part 1). A list `water` beside `replaces`:
+
+```json
+{ "regions": ["bitter coast region"], "absorption": [0.010, 0.012, 0.022], "scattering": [0.0012, 0.0011, 0.0004],
+  "roughness": 0.12, "swell": 0.25 }
+```
+
+| Field | Meaning; if it is left out |
+|---|---|
+| `regions` | Ids as in the game's data; needed |
+| `absorption`, `scattering` | Red, green, blue: how much is lost, and thrown back, on the way through one centimetre; 0 to 0.2; needed. The game's own: 0.0045, 0.0020, 0.0016 and 0.00006, 0.00016, 0.00019 |
+| `roughness`, `swell` | How dull the surface is (0 to 0.5) and how high the waves, on the game's own (0 to 3); 0.08 and 1 |
+
+- **Where:** a small picture of the world, one point for each land cell, tells the material which kind lies where, so one changes into the other over the width of a cell (108 m). Cells
+  without a region, and all beyond the land, keep the game's own. So do rooms and caves.
+- **Four kinds at once** at most. The highest pack that names a region decides; an entry that cannot be used is left out, with a line in the log.
+- **Under water** the murk takes its colour from the same numbers, and is as much thicker or thinner as they say.
+- With packs off, or without a `water` list, the material works out exactly what it did before.
+- **Code:** `ash/pack` reads it, `AshWater.cpp` makes the picture, `BuildWater` in `AshMaterials.cpp` uses it. Test: `pack-water-by-region`.
+
 ### Solid shapes
 Decided by the owner, 28 December 2026. People walk into the original's shape unless a mesh entry brings its own:
 

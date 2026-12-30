@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "id": "water-test",
+  "name": "Water of a region (test)",
+  "version": "1",
+  "materials": {},
+  "replaces": [],
+  "water": [
+    { "regions": ["bitter coast region"], "absorption": [0.010, 0.012, 0.022], "scattering": [0.0012, 0.0011, 0.0004], "roughness": 0.12, "swell": 0.25 }
+  ]
+}

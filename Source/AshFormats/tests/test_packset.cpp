@@ -71,3 +71,25 @@ TEST(packs_win_in_order) {
     const Pack* from = nullptr;
     CHECK(!s.mesh("meshes/x.nif", from));
 }
+
+TEST(pack_water_by_region) {
+    Folder f;
+    f.write("a/pack.json", R"({"format":1,"id":"a","water":[
+        {"regions":["Bitter Coast Region"],"absorption":[0.01,0.012,0.02],"scattering":[0.001,0.001,0.0004],"roughness":0.1,"swell":0.25},
+        {"regions":["x"],"absorption":[0.01,0.01],"scattering":[0,0,0]},
+        {"regions":["x"],"absorption":[0.01,0.01,9],"scattering":[0,0,0]},
+        {"regions":["x"],"absorption":[0.01,0.01,0.01],"scattering":[0,0,0],"swell":-1},
+        {"regions":[],"absorption":[0.01,0.01,0.01],"scattering":[0,0,0]}]})");
+    f.write("b/pack.json", R"({"format":1,"id":"b","water":[
+        {"regions":["bitter coast region","other"],"absorption":[0.05,0.05,0.05],"scattering":[0,0,0]}]})");
+    PackSet s;
+    std::vector<std::string> log;
+    s.open(f.at.string(), log);
+    CHECK_EQ(log.size(), size_t(4));  // each of the four that cannot be used
+    const PackWater* w = s.water("bitter COAST region");
+    CHECK(w && w->absorption[2] == 0.02f && w->scattering[0] == 0.001f && w->roughness == 0.1f && w->swell == 0.25f);  // of the higher pack
+    w = s.water("other");
+    CHECK(w && w->absorption[0] == 0.05f && w->roughness == 0.08f && w->swell == 1.f);  // left out: as the game's own
+    CHECK(!s.water("x"));
+    CHECK(!s.water(""));
+}

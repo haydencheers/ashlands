@@ -152,6 +152,7 @@ void UAshAssetSubsystem::OnWorldReady(const UWorld::FActorsInitializedParams& Pa
 		if (UAshSaveSubsystem* Save = GetGameInstance()->GetSubsystem<UAshSaveSubsystem>()) Save->ApplyPending(Params.World);
 	FAshCellBuilder::BuildFromUrl(Params.World);  // a runtime interior, before its water gets the material
 		for (ULevel* L : Params.World->GetLevels()) ApplyWater(L);
+		MapWater(Params.World);
 	}
 }
 

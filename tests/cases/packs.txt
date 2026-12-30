@@ -51,3 +51,23 @@ do Ash.Move 1 0 2
 pause 2
 expect apart crate_01 < 130
 do Ash.Packs off
+
+# Water of a region (docs/packs-and-mods.md, "Water"): off the coast of Seyda Neen it is the pack's, far out in the Ascadian Isles the game's own;
+# both are the game's own again with packs off, and in a room.
+case: pack-water-by-region
+tags: quick
+cell: outdoors
+wait box == 1 within 20
+answer 0
+place -13056 -72126 250
+expect pack-water == 0
+do Ash.Packs add tests/packs-water
+expect pack-water > 90
+place 4096 -36864 2000
+expect pack-water < 5
+place -13056 -72126 250
+do Ash.Packs off
+expect pack-water == 0
+do Ash.Packs on
+expect pack-water > 90
+do Ash.Packs off

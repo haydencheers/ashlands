@@ -638,6 +638,7 @@ void UAshAssetSubsystem::SetPacks(bool bOn)
 	SwapMeshes([this, bOn] { bPacksOn = bOn; }, bOn ? TEXT("Art packs on") : TEXT("Art packs off"));
 	ApplyTerrainMaterials();
 	DressAgain();
+	MapWater(GetGameInstance()->GetWorld());
 }
 
 void UAshAssetSubsystem::SetSmooth(bool bOn)
@@ -666,6 +667,7 @@ void UAshAssetSubsystem::AddPacks(const FString& Folder)
 	for (UStaticMesh* M : Old) { MeshSource.Remove(M); Solids.Remove(M); }
 	PackBodyParts.Reset();
 	DressAgain();
+	MapWater(GetGameInstance()->GetWorld());
 }
 
 void UAshAssetSubsystem::SetRealFire(bool bOn)

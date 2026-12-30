@@ -211,6 +211,7 @@ TMap<FString, int32> ExteriorRegions(UWorld* World, const ash::esm::WorldDatabas
 	{
 		FAshRegionWeather R;
 		R.Name = ExteriorFromUtf8(Rg.name.empty() ? Rg.id : Rg.name);
+		R.Id = ExteriorFromUtf8(Rg.id);
 		R.Chances.Init(0, int32(EAshWeather::Count));
 		for (size_t I = 0; I < Rg.weatherChances.size() && I < size_t(EAshWeather::Count); ++I) R.Chances[int32(I)] = Rg.weatherChances[I];
 		for (const ash::esm::RegionSound& RS : Rg.sounds)

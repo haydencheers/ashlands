@@ -544,7 +544,16 @@ void AAshSky::Apply(float Hour)
 		if (Air.bShafts) Thick *= 1.f + 0.6f * FMath::SmoothStep(0.03f, 0.09f, Thick);
 		const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr);
 		const bool bMurk = Me && Me->IsCameraUnder();
-		if (bMurk) Thick = AshLook::kMurk;
+		FLinearColor MurkColour(0.1f, 0.25f, 0.28f);
+		if (bMurk)
+		{
+			FLinearColor Seen;
+			float Times = 1.f;
+			const UAshAssetSubsystem* Look = UAshAssetSubsystem::Get(this);
+			const float Packs = Look ? Look->PackWaterAt(Me->GetActorLocation(), Seen, Times) : 0.f;
+			MurkColour = FMath::Lerp(MurkColour, Seen * 0.2f, Packs);
+			Thick = AshLook::kMurk * FMath::Lerp(1.f, Times, Packs);
+		}
 		FC->SetFogDensity(Thick);
 		const float Light = FMath::Lerp(0.08f, 1.f, FMath::SmoothStep(-0.35f, 0.1f, float(SunDir.Z)));  // fog darkens at night
 		if (bNewLook)
@@ -561,7 +570,7 @@ void AAshSky::Apply(float Hour)
 				if (USkyAtmosphereComponent* Sky = It->GetComponent())
 					Sky->SetMieScatteringScale(GetDefault<USkyAtmosphereComponent>()->MieScatteringScale * Air.Haze);
 		}
-		FC->SetFogInscatteringColor(bMurk ? FLinearColor(0.1f, 0.25f, 0.28f) * Light : FLinearColor::LerpUsingHSV(A.FogColor, B.FogColor, Blend) * Light);
+		FC->SetFogInscatteringColor(bMurk ? MurkColour * Light : FLinearColor::LerpUsingHSV(A.FogColor, B.FogColor, Blend) * Light);
 	}
 
 	if (ADirectionalLight* S = Cast<ADirectionalLight>(Sun))

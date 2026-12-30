@@ -488,6 +488,13 @@ private:
 			UMaterialInstanceDynamic* Look = A ? A->WaterMaterial() : nullptr;
 			return Look ? N(Look->K2_GetScalarParameterValue(TEXT("Roughness")) > 0.5f ? 1 : 0) : No(TEXT("no water"));
 		}
+		if (Head == TEXT("pack-water"))  // how much of the water where the player is has an art pack's look, in hundredths
+		{
+			const UAshAssetSubsystem* A = UAshAssetSubsystem::Get(World());
+			FLinearColor Seen;
+			float Thick = 1.f;
+			return A && Pawn() ? N(FMath::RoundToInt(100.f * A->PackWaterAt(Pawn()->GetActorLocation(), Seen, Thick))) : No(TEXT("nobody here"));
+		}
 		if (Head == TEXT("rings")) { const UAshRippleSubsystem* S = World()->GetSubsystem<UAshRippleSubsystem>(); return N(S ? S->Made : 0); }
 		if (Head == TEXT("afloat") || Head == TEXT("air"))  // whether someone swims; how long their breath lasts
 		{

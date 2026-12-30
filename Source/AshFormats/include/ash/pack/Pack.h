@@ -3,6 +3,7 @@
 
 #include "ash/Export.h"
 
+#include <array>
 #include <map>
 #include <string>
 #include <string_view>
@@ -21,11 +22,18 @@ struct PackMesh {
     bool ownCollision = false;       // with a shape of its own: `shape`
     std::string shape;
 };
+// How open water looks in some regions. Red, green, blue; how much is lost on the way through one centimetre.
+struct PackWater {
+    std::vector<std::string> regions;  // ids, lower case
+    std::array<float, 3> absorption{}, scattering{};
+    float roughness = 0.08f, swell = 1.f;  // as the game's own water has them
+};
 struct Pack {
     std::string id, name, version, folder;
     std::map<std::string, PackMaterial, std::less<>> materials;
     std::map<std::string, std::string, std::less<>> textures;  // original texture, without its extension -> material
     std::map<std::string, PackMesh, std::less<>> meshes;
+    std::vector<PackWater> water;
     std::vector<std::string> notes;  // entries left out, and why
 };
 // False, with a reason, if the pack cannot be used at all. An entry that cannot be used is left out and noted.
@@ -48,6 +56,8 @@ public:
     const PackMaterial* texture(std::string_view original) const;
     // The mesh entry and, in `from`, the pack whose materials it names.
     const PackMesh* mesh(std::string_view original, const Pack*& from) const;
+    // The water of a region: of the highest pack that names it, its first entry that does. Null: the game's own.
+    const PackWater* water(std::string_view region) const;
 
 private:
     std::vector<Pack> packs_;

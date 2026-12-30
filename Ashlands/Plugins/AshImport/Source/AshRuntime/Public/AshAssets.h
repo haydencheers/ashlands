@@ -208,11 +208,21 @@ private:
 	const FSkeletonAnim* LoadAnim(const std::string& SkeletonModel);
 	// Gives every water plane (tag AshWater) our water material with the player's water texture.
 	void ApplyWater(ULevel* Level);
+	// Tells the water which region's look an art pack gives it where (AshWater.cpp).
+	void MapWater(UWorld* World);
 	void OnWorldReady(const UWorld::FActorsInitializedParams& Params);
 public:
 	class UMaterialInstanceDynamic* WaterMaterial() const { return Water; }
+	// How much of the water at a place is an art pack's, 0 to 1, and what one sees in it from within: its colour, the brightest part of it 1, and how
+	// thick it is beside the game's own.
+	float PackWaterAt(const FVector& At, FLinearColor& Colour, float& Thick) const;
 private:
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Water;
+	UPROPERTY() TObjectPtr<UTexture2D> WaterMap;
+	TArray<FColor> WaterKinds;  // the picture's points, a row for each row of cells from south to north; empty: no pack's water here
+	FIntPoint WaterMapSize = FIntPoint::ZeroValue;
+	FLinearColor WaterMapPlace;
+	TArray<TPair<FLinearColor, float>> WaterSeen;  // colour and thickness of each kind
 	FDelegateHandle WorldReadyHandle;
 	UTexture2DArray* LandTextures();
 	int32 LandSlot(uint16 SourceFile, uint16 VtexValue);

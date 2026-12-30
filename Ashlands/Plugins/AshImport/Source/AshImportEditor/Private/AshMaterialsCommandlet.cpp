@@ -117,7 +117,7 @@ int32 UAshMaterialsCommandlet::Main(const FString& Params)
 		Save(IndexPackage, DefaultIndex);
 		{
 			UPackage* P = NewPackage(TEXT("M_AshWater"));
-			Save(P, AshMaterials::Build(P, FName(TEXT("M_AshWater")), AshMaterials::EKind::Water));
+			Save(P, AshMaterials::Build(P, FName(TEXT("M_AshWater")), AshMaterials::EKind::Water, nullptr, DefaultIndex));
 		}
 		for (const auto& [Name, Kind] : {TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshPackOpaque"), AshMaterials::EKind::PackOpaque},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshPackMasked"), AshMaterials::EKind::PackMasked},

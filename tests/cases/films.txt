@@ -8,6 +8,8 @@ run PlayBink "bm_werewolf2.bik" 1
 expect film ~ bm_werewolf2.bik
 wait film ~ /181 within 60
 wait film == none within 9000
+# picture and sound go at the same speed
+expect film-behind < 12
 do Ash.Films 1
 
 # Any key ends it, and the next one waiting begins.

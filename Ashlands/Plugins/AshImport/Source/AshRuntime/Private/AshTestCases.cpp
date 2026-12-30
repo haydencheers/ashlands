@@ -876,6 +876,7 @@ private:
 			return N(Head == TEXT("moon") ? Now.Shown[I] : Head == TEXT("moon-phase") ? Now.Phase[I] : Head == TEXT("moon-red") ? (Now.bRed ? 1 : 0) : Head == TEXT("stars") ? Now.Stars : Sky->CloudsMoved);
 		}
 		if (Head == TEXT("music")) { const FString Now = Sub<UAshMusicSubsystem>()->Now(); return Yes(Now.IsEmpty() ? FString(TEXT("none")) : FPaths::GetCleanFilename(FPaths::GetPath(Now)) / FPaths::GetBaseFilename(Now)); }  // "Battle/MW battle1"
+		if (Head == TEXT("film-behind")) return N(AshFilm::Behind());
 		if (Head == TEXT("film-sound"))  // whether the sound system itself still plays one of a film (needs a game with sound)
 		{
 			FAudioDeviceHandle Device = World()->GetAudioDevice();

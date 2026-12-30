@@ -16,6 +16,7 @@ ASHRUNTIME_API void Then(TFunction<void()> Do);  // at the end of all that are p
 ASHRUNTIME_API bool Playing();
 ASHRUNTIME_API bool HasSound();  // the one playing brings sound: the music is silent meanwhile
 ASHRUNTIME_API void Skip();
+ASHRUNTIME_API int32 Behind();     // the most the picture has been behind the sound, in pictures (tests)
 ASHRUNTIME_API FString Status();   // for tests: "none", or its name and the picture it is at
 ASHRUNTIME_API FString Program();  // where FFmpeg is; empty: nowhere we look
 }

@@ -33,6 +33,8 @@
 #if PLATFORM_WINDOWS
 #include "Windows/AllowWindowsPlatformTypes.h"
 #include <winreg.h>
+#include <namedpipeapi.h>
+#include <handleapi.h>
 #include "Windows/HideWindowsPlatformTypes.h"
 #endif
 
@@ -76,7 +78,7 @@ struct FFilm
 	FSlateBrush Brush;
 	TSharedPtr<SWidget> Screen;
 	double Asked = 0.0, Began = 0.0;
-	int32 At = -1;
+	int32 At = -1, Behind = 0;  // the picture shown; the most it has been behind the sound, in pictures
 	bool bWasPaused = false;
 	TArray<TWeakObjectPtr<UAudioComponent>> Hushed;  // sounds that play on in a paused world: water, rain, the music
 	FTSTicker::FDelegateHandle Ticker;
@@ -108,11 +110,28 @@ FString FilmFile(const FString& Name)
 	return FString();
 }
 
+// A pipe with room for several pictures. The engine's own holds a few thousand bytes, of 36 million a second: films ran at half their speed
+// and their sound was over long before them (the owner, 30 December).
+bool WidePipe(void*& Read, void*& Write)
+{
+#if PLATFORM_WINDOWS
+	SECURITY_ATTRIBUTES Inherited = {sizeof(SECURITY_ATTRIBUTES), nullptr, 1};
+	HANDLE R = nullptr, W = nullptr;
+	if (!::CreatePipe(&R, &W, &Inherited, 16u << 20)) return false;
+	::SetHandleInformation(R, HANDLE_FLAG_INHERIT, 0);
+	Read = R;
+	Write = W;
+	return true;
+#else
+	return FPlatformProcess::CreatePipe(Read, Write);
+#endif
+}
+
 // Runs FFmpeg and hands on what it writes, until it ends or Stop.
 void ReadFrom(const FString& Program, const FString& Args, const std::atomic<bool>& bStop, TFunctionRef<void(const TArray<uint8>&)> Take)
 {
 	void *Read = nullptr, *Write = nullptr;
-	if (!FPlatformProcess::CreatePipe(Read, Write)) return;
+	if (!WidePipe(Read, Write)) return;
 	FProcHandle P = FPlatformProcess::CreateProc(*Program, *Args, false, true, true, nullptr, 0, nullptr, Write);
 	if (P.IsValid())
 	{
@@ -123,7 +142,7 @@ void ReadFrom(const FString& Program, const FString& Args, const std::atomic<boo
 			Bytes.Reset();
 			if (FPlatformProcess::ReadPipeToArray(Read, Bytes) && Bytes.Num()) { Take(Bytes); if (bStop) break; continue; }
 			if (!bRunning || bStop) break;
-			FPlatformProcess::Sleep(0.001f);
+			FPlatformProcess::Sleep(PLATFORM_WINDOWS ? 0.001f : 0.f);
 		}
 		if (FPlatformProcess::IsProcRunning(P)) FPlatformProcess::TerminateProc(P);
 		FPlatformProcess::CloseProc(P);
@@ -261,6 +280,7 @@ void Next()
 		Film.Asked = FPlatformTime::Seconds();
 		Film.Began = 0.0;
 		Film.At = -1;
+		Film.Behind = 0;
 		Film.bWasPaused = UGameplayStatics::IsGamePaused(World);
 		UGameplayStatics::SetGamePaused(World, true);
 		UTexture2D* T = UTexture2D::CreateTransient(Film.Head.Width, Film.Head.Height, PF_B8G8R8A8);
@@ -290,7 +310,7 @@ void Next()
 
 void End(const TCHAR* Why)
 {
-	UE_LOG(LogAshFilm, Display, TEXT("%s: %s at picture %d of %d"), *Film.Name, Why, Film.At + 1, Film.Head.Frames);
+	UE_LOG(LogAshFilm, Display, TEXT("%s: %s at picture %d of %d, after %.1f s; never more than %d behind the sound"), *Film.Name, Why, Film.At + 1, Film.Head.Frames, Film.Began > 0.0 ? FPlatformTime::Seconds() - Film.Began : 0.0, Film.Behind);
 	PutAway();
 	if (UGameInstance* GI = Film.GI.Get(); GI && GI->GetWorld() && !Film.bWasPaused) UGameplayStatics::SetGamePaused(GI->GetWorld(), false);
 	const TFunction<void()> After = MoveTemp(Film.After);
@@ -347,6 +367,7 @@ bool TickFilm(float)
 		}
 		Ready = R.Ahead.Num();
 	}
+	if (!bAllRead) Film.Behind = FMath::Max(Film.Behind, Due - Film.At);
 	if (Pixels.Num()) Show(Pixels);
 	if (bAllRead && !Ready && Due > Film.At) End(TEXT("over"));
 	if (Film.bOn) return true;
@@ -407,6 +428,7 @@ void AshFilm::Then(TFunction<void()> Do)
 bool AshFilm::Playing() { return Film.bOn; }
 bool AshFilm::HasSound() { return Film.bOn && Film.Head.Tracks > 0; }
 void AshFilm::Skip() { if (Film.bOn && FPlatformTime::Seconds() - Film.Asked > kDeaf) End(TEXT("skipped")); }
+int32 AshFilm::Behind() { return Film.Behind; }
 FString AshFilm::Status() { return Film.bOn ? FString::Printf(TEXT("%s %d/%d"), *Film.Name, Film.At + 1, Film.Head.Frames) : FString(TEXT("none")); }
 
 static FAutoConsoleCommandWithWorldAndArgs GAshFilmCmd(TEXT("Ash.Film"), TEXT("Ash.Film <file>: show a film from the Video folder; Ash.Film alone ends the one that is playing"),

@@ -861,3 +861,5 @@ The first entries were written the same morning, some hours after the work, from
 - **Water under the opening film:** water, rain and wind about the player are played like the sounds of menus, which a paused world does not stop. A film with sound is heard alone now (`a-film-is-heard-alone`).
 - **A skipped film went on being heard:** nothing held on to its sound, so the engine tidied it away while it played, and then there was nothing left to stop. It is held until the end.
 - **Checked:** in the sound system itself, at volume nought: 7 sounds, 1 during the film, none of the film after skipping it, 7 again. By ear: not yet.
+- **The opening's sound ended long before its picture:** 58 s of film took 103 s, as the pictures came through a pipe with room for a few thousand bytes. My own run of the morning had shown it (271 pictures in 14 s) and I had not looked. The pipe holds several pictures
+  now: 57.5 s, never a picture behind, and it begins after 0.13 s instead of 2.2 (`film-behind`). **Not checked:** macOS and Linux, whose pipes are smaller.

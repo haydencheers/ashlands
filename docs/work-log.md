@@ -855,3 +855,4 @@ The first entries were written the same morning, some hours after the work, from
   others, statements about the art project, the owner's computers and time zone, some titles. Three short routines in our shaders that make numbers out of numbers were common ones from public snippets; they are our own now.
 - **Decided by:** the owner, that our reading of others' terms stays in the workspace: the copy leaves out terms-check.md and what else goes over the same ground, and the README no longer links to it. **Not done:** reading a dozen short messages from the player's own files instead of wording them ourselves; a look at the eight grass pictures.
 - **Looked at after it:** stars, water in rain, puddles.
+- **The whole suite at the end of 30 December:** 1,199 checks, all passed. The public copy was made once on trial and passes its gate; the script that makes it is left out of it as well.

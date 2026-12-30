@@ -88,6 +88,7 @@ other programs, no web; a limit of time for each call, so that a bad mod does no
 2. **The layer beneath:** a list of our own events and abilities, asked at the right places in our code, without any Lua. The dodge, the noise and the perks of [plan-new-play.md](plan-new-play.md) would use the same places, so it is not work for mods alone.
 3. The old language's additions (B).
 4. One Lua, on top of 2. **Which one first is for the owner:** the extender's opens many more mods, OpenMW's opens the boat and is less work.
+   *Proposed (31 December): OpenMW's first,* for it is less work, keeps scripts to their place, and is what the boat is made for; the extender's second, for mods the owner names. Not decided.
 5. The other.
 
 ## Not known

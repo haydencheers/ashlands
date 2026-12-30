@@ -17,6 +17,7 @@ namespace {
 using pack::Json;
 constexpr float kCell = esm::kCellSize;
 constexpr float kTile = kCell / esm::kLandTexTiles;  // one ground picture
+constexpr float kSea = -1;                           // where the water is drawn (AshExterior.cpp, kExteriorSeaLevel)
 
 // ---- Reading ----
 
@@ -53,6 +54,18 @@ struct Reader {
         number(v.items[1], least, most, what, b);
         if (a > b) bad(std::string(what) + " is not [least, most]");
     }
+    void yes(const Json& v, const char* what, bool& to) {
+        if (v.isNull()) return;
+        if (v.type != Json::Type::Bool) bad(std::string(what) + " is neither true nor false");
+        else to = v.number != 0;
+    }
+    void three(const Json& v, float least, float most, const char* what, std::array<float, 3>& to) {
+        if (v.type != Json::Type::Array || v.items.size() != 3) { bad(std::string(what) + " is not three numbers"); return; }
+        for (size_t k = 0; k < 3; ++k) {
+            if (v.items[k].type != Json::Type::Number) bad(std::string(what) + " is not three numbers");
+            number(v.items[k], least, most, what, to[k]);
+        }
+    }
     bool object(const Json& v, const char* what) {
         if (v.isNull()) return false;
         if (v.type != Json::Type::Object) bad(std::string(what) + " is not an object");
@@ -63,7 +76,7 @@ struct Reader {
 Entry readEntry(const Json& j, const std::string& folder, Reader& r) {
     Entry e;
     if (j.type != Json::Type::Object) { r.bad("not an object"); return e; }
-    r.onlyFields(j, {"id", "on", "regions", "models", "perSquareMetre", "patches", "scale", "sink", "followSlope", "maxSlope", "aboveWater", "clear", "fade", "tint", "wind"}, "");
+    r.onlyFields(j, {"id", "on", "regions", "models", "perSquareMetre", "patches", "scale", "sink", "followSlope", "maxSlope", "aboveWater", "depth", "float", "shadow", "beside", "clear", "fade", "tint", "wind"}, "");
     e.id = j["id"].text;
     if (j["id"].type != Json::Type::String || e.id.empty()) r.bad("no id");
     for (const std::string& t : r.texts(j["on"], "on")) {
@@ -98,7 +111,17 @@ Entry readEntry(const Json& j, const std::string& folder, Reader& r) {
     r.number(j["sink"], -1, 5, "sink", e.sink);
     r.number(j["followSlope"], 0, 1, "followSlope", e.followSlope);
     r.number(j["maxSlope"], 0, 90, "maxSlope", e.maxSlope);
+    r.yes(j["float"], "float", e.floats);
+    r.yes(j["shadow"], "shadow", e.shadow);
+    r.yes(j["beside"], "beside", e.beside);
     r.two(j["aboveWater"], -100, 2000, "aboveWater", e.lowest, e.highest);
+    if (const Json& d = j["depth"]; !d.isNull()) {
+        if (!j["aboveWater"].isNull()) r.bad("both depth and aboveWater");
+        float least = 0, most = 0;
+        r.two(d, 0, 100, "depth", least, most);
+        e.lowest = -most;
+        e.highest = -least;
+    } else if (e.floats) r.bad("float without depth");
     if (const Json& c = j["clear"]; r.object(c, "clear")) {
         r.onlyFields(c, {"doors", "paths", "objects", "harvest"}, " in clear");
         r.number(c["doors"], 0, 50, "clear doors", e.clear.doors);
@@ -110,6 +133,35 @@ Entry readEntry(const Json& j, const std::string& folder, Reader& r) {
     r.number(j["tint"], 0, 1, "tint", e.tint);
     r.number(j["wind"], 0, 1, "wind", e.wind);
     return e;
+}
+
+Piece readPiece(const Json& j, const std::string& folder, Reader& r) {
+    Piece p;
+    if (j.type != Json::Type::Object) { r.bad("not an object"); return p; }
+    p.id = j["id"].text;
+    if (j["id"].type != Json::Type::String || p.id.empty()) r.bad("no id");
+    if (!j["solid"].isNull()) r.bad("\"solid\" is not possible: a placed piece is looks only");
+    r.onlyFields(j, {"id", "lods", "at", "shadow", "solid"}, "");
+    const std::vector<std::string> lods = r.texts(j["lods"], "lods");
+    if (lods.size() > 4) r.bad("more than four lods");
+    for (const std::string& l : lods) {
+        std::string why;
+        if (!pack::packFile(folder, l, p.lods.emplace_back(), why)) r.bad(why);
+    }
+    r.yes(j["shadow"], "shadow", p.shadow);
+    if (j["at"].type != Json::Type::Array || j["at"].items.empty()) r.bad("at is not a list");
+    for (const Json& s : j["at"].items) {
+        Spot spot;
+        if (s.type != Json::Type::Object) { r.bad("at has something that is not an object"); continue; }
+        if (!s["solid"].isNull()) r.bad("\"solid\" is not possible: a placed piece is looks only");
+        r.onlyFields(s, {"pos", "turn", "scale", "solid"}, " in at");
+        r.three(s["pos"], -4e6f, 4e6f, "pos", spot.at);
+        if (!s["turn"].isNull()) r.three(s["turn"], -360, 360, "turn", spot.turn);
+        for (float& v : spot.turn) v *= 3.14159265f / 180;
+        r.number(s["scale"], 0.05f, 20, "scale", spot.scale);
+        p.spots.push_back(spot);
+    }
+    return p;
 }
 
 // ---- Chance that comes from the place itself ----
@@ -195,7 +247,7 @@ public:
     static constexpr int kSide = 512;
     static constexpr float kStep = kCell / kSide;
 
-    explicit Stood(const Land& land) : land_(land), hit_(size_t(kSide) * kSide), over_(size_t(kSide) * kSide, 1e30f), top_(size_t(kSide) * kSide) {
+    explicit Stood(const Land& land) : land_(land), hit_(size_t(kSide) * kSide), wet_(size_t(kSide) * kSide), over_(size_t(kSide) * kSide, 1e30f), top_(size_t(kSide) * kSide) {
         ground_.reserve(hit_.size());
         for (int i = 0; i < kSide * kSide; ++i) ground_.push_back(land.at(land.west + (float(i % kSide) + 0.5f) * kStep, land.south + (float(i / kSide) + 0.5f) * kStep).z);
         highest_ = *std::max_element(ground_.begin(), ground_.end());
@@ -205,7 +257,7 @@ public:
     void add(const esm::GroundMesh& mesh, const esm::CellRef& ref, bool plant) {
         const float reach = mesh.radius * ref.scale;
         const float px = ref.pos[0] - land_.west, py = ref.pos[1] - land_.south;
-        if (px + reach < 0 || py + reach < 0 || px - reach > kCell || py - reach > kCell || ref.pos[2] + reach < lowest_ - kUnder || ref.pos[2] - reach > highest_ + kOver) return;
+        if (px + reach < 0 || py + reach < 0 || px - reach > kCell || py - reach > kCell || ref.pos[2] + reach < lowest_ - kUnder || ref.pos[2] - reach > std::max(highest_ + kOver, kAfloat)) return;
         const auto r = esm::refRotationMatrix(ref.rot);
         std::vector<std::array<float, 3>> at;
         at.reserve(mesh.positions.size());
@@ -216,9 +268,9 @@ public:
     }
 
     // The ground that is taken, widened by a distance in original units.
-    std::vector<char> taken(float wide) const {
+    std::vector<char> taken(float wide, bool afloat = false) const {
         std::vector<char> bare(hit_.size()), out;
-        for (size_t i = 0; i < bare.size(); ++i) bare[i] = hit_[i] || (over_[i] < 1e29f && top_[i]);
+        for (size_t i = 0; i < bare.size(); ++i) bare[i] = afloat ? wet_[i] : hit_[i] || (over_[i] < 1e29f && top_[i]);
         out = bare;
         const int reach = int(std::ceil(wide / kStep));
         std::vector<std::pair<int, int>> disc;
@@ -236,13 +288,14 @@ public:
 
 private:
     static constexpr float kUnder = 0.3f * kMetre, kOver = 0.7f * kMetre;  // what is this near to the ground is in the way of a tuft
+    static constexpr float kAfloat = 0.15f * kMetre;                      // and this near to the water's surface, of what floats
     using P = std::array<float, 3>;
 
     void triangle(const P& a, const P& b, const P& c, bool plant) {
         const auto [zl, zh] = std::minmax({a[2], b[2], c[2]});
         const auto [xl, xh] = std::minmax({a[0], b[0], c[0]});
         const auto [yl, yh] = std::minmax({a[1], b[1], c[1]});
-        if (xh < 0 || yh < 0 || xl > kCell || yl > kCell || zh < lowest_ - kUnder || (plant && zl > highest_ + kOver)) return;
+        if (xh < 0 || yh < 0 || xl > kCell || yl > kCell || zh < lowest_ - kUnder || (plant && zl > std::max(highest_ + kOver, kAfloat))) return;
         const P u{b[0] - a[0], b[1] - a[1], b[2] - a[2]}, v{c[0] - a[0], c[1] - a[1], c[2] - a[2]};
         const P n{u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
         const float size = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
@@ -257,6 +310,7 @@ private:
                 if (x < 0 || y < 0 || x >= kCell || y >= kCell) continue;
                 const size_t at = size_t(y / kStep) * kSide + size_t(x / kStep);
                 const float high = a[2] + s * u[2] + t * v[2] - ground_[at];
+                if (const float z = high + ground_[at]; std::abs(z) < kAfloat) wet_[at] = 1;
                 if (high < -kUnder) continue;
                 if (high < kOver) hit_[at] = 1;
                 // The first surface over the ground, seen from above: the ground is inside or under something. From below, it is under a roof.
@@ -265,7 +319,7 @@ private:
     }
 
     const Land& land_;
-    std::vector<char> hit_;
+    std::vector<char> hit_, wet_;
     std::vector<float> over_, ground_;
     std::vector<char> top_;
     float highest_ = 0, lowest_ = 0;
@@ -293,7 +347,19 @@ bool readScatter(std::string_view json, const std::string& folder, List& out, st
     Json root;
     if (!Json::parse(json, root) || root.type != Json::Type::Object) { err = "pack.json is not valid JSON"; return false; }
     out.pack = root["id"].text;
-    if (!root["places"].isNull()) out.notes.push_back("\"places\" is not supported yet and is passed over");
+    if (const Json& places = root["places"]; !places.isNull() && places.type != Json::Type::Array) out.notes.push_back("places is not a list");
+    else {
+        std::set<std::string> known;
+        for (const Json& j : places.items) {
+            Reader r;
+            Piece p = readPiece(j, folder, r);
+            const std::string what = "places \"" + (p.id.empty() ? "?" : p.id) + "\"";
+            if (r.wrong.empty() && !known.insert(p.id).second) r.bad("a second entry of that name");
+            for (const std::string& n : r.passed) out.notes.push_back(what + ": " + n);
+            if (r.wrong.empty()) out.pieces.push_back(std::move(p));
+            else out.notes.push_back(what + " left out: " + r.wrong);
+        }
+    }
     if (root["scatter"].isNull()) return true;
     if (root["scatter"].type != Json::Type::Array) { out.notes.push_back("scatter is not a list"); return true; }
     std::set<std::string> ids;
@@ -341,7 +407,7 @@ std::vector<Place> scatterCell(const esm::WorldDatabase& db, const std::vector<L
             if (!e.regions.empty() && std::find(e.regions.begin(), e.regions.end(), region) == e.regions.end()) continue;
             Active a{&e, uint16_t(l), uint16_t(i), {}};
             for (const std::string& t : e.on)
-                if (owner.emplace(t, l).first->second == l) a.on.insert(t);
+                if (e.beside || owner.emplace(t, l).first->second == l) a.on.insert(t);
             if (!a.on.empty() && active.size() < 64) active.push_back(std::move(a));
         }
     if (active.empty()) return out;
@@ -404,13 +470,13 @@ std::vector<Place> scatterCell(const esm::WorldDatabase& db, const std::vector<L
             }
         }
 
-    std::map<float, std::vector<char>> takenBy;
+    std::map<std::pair<float, bool>, std::vector<char>> takenBy;
     for (size_t n = 0; n < active.size(); ++n) {
         if (!(any >> n & 1)) continue;
         const Entry& e = *active[n].entry;
         const uint64_t seed = mixText(e.id, mixText(lists[active[n].list].pack, 17));
-        std::vector<char>& taken = takenBy[e.clear.objects];
-        if (taken.empty()) taken = stood.taken(e.clear.objects * kMetre);
+        std::vector<char>& taken = takenBy[{e.clear.objects, e.floats}];
+        if (taken.empty()) taken = stood.taken(e.clear.objects * kMetre, e.floats);
         int shares = 0;
         for (const Model& m : e.models) shares += m.share;
         const float shore = shoreOf(e.cover), level = std::cos(e.maxSlope * 3.14159265f / 180);
@@ -458,7 +524,8 @@ std::vector<Place> scatterCell(const esm::WorldDatabase& db, const std::vector<L
                 p.up = {spot.normal[0] * e.followSlope, spot.normal[1] * e.followSlope, 1 - e.followSlope + spot.normal[2] * e.followSlope};
                 const float l = std::sqrt(p.up[0] * p.up[0] + p.up[1] * p.up[1] + p.up[2] * p.up[2]);
                 for (float& v : p.up) v /= l;
-                p.at = {px, py, spot.z - e.sink * kMetre};
+                if (e.floats) p.up = {0, 0, 1};
+                p.at = {px, py, (e.floats ? kSea : spot.z) - e.sink * kMetre};
                 p.shade = land.colour(px, py);
                 p.yaw = turn * 6.2831853f;
                 p.scale = std::lerp(e.smallest, e.largest, size);

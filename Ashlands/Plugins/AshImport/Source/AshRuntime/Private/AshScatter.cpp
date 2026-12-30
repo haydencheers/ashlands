@@ -201,6 +201,7 @@ UStaticMesh* UAshScatterSubsystem::MeshFor(const FPatch& P, UAshAssetSubsystem& 
 				MI->SetScalarParameterValue(TEXT("Through"), bLeaf ? 0.35f : 0.f);
 				MI->SetScalarParameterValue(TEXT("GroundTint"), E.tint);
 				MI->SetScalarParameterValue(TEXT("Wind"), E.wind);
+				MI->SetScalarParameterValue(TEXT("Float"), E.floats ? 1.f : 0.f);
 				MI->SetScalarParameterValue(TEXT("FadeFrom"), E.fadeFrom * 100.f * kScatterReach[Amount]);
 				MI->SetScalarParameterValue(TEXT("FadeTo"), E.fadeTo * 100.f * kScatterReach[Amount]);
 				Mat = MI;
@@ -321,7 +322,7 @@ bool UAshScatterSubsystem::Put(UWorld* W, FIntPoint At, FCell& Cell, int32 Index
 	C->bDisableCollision = true;
 	C->SetCanEverAffectNavigation(false);
 	C->SetGenerateOverlapEvents(false);
-	C->SetCastShadow(false);
+	C->SetCastShadow(E.shadow);
 	C->bAffectDynamicIndirectLighting = false;
 	C->bAffectDistanceFieldLighting = false;
 	C->bVisibleInRayTracing = false;

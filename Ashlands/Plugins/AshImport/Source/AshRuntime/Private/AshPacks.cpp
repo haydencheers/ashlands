@@ -487,13 +487,17 @@ UStaticMesh* UAshAssetSubsystem::BuildPackMesh(const FString& ModelKey)
 {
 	const ash::pack::Pack* From = nullptr;
 	const ash::pack::PackMesh* Entry = bPacksOn && Packs ? Packs->mesh(PacksUtf8(ModelKey), From) : nullptr;
-	if (!Entry) return nullptr;
+	return Entry ? NewPackModel(*From, Entry->lods, ModelKey) : nullptr;
+}
+
+UStaticMesh* UAshAssetSubsystem::NewPackModel(const ash::pack::Pack& From, const std::vector<std::string>& Levels, const FString& ModelKey)
+{
 	const double T0 = FPlatformTime::Seconds();
 	FAshMeshSlots Slots;
 	TArray<TUniquePtr<FMeshDescription>> Descs;
 	TArray<const FMeshDescription*> List;
 	int32 Triangles = 0;
-	for (const std::string& File : Entry->lods)
+	for (const std::string& File : Levels)
 	{
 		TArray64<uint8> Bytes;
 		ash::pack::GlbMesh G;
@@ -509,13 +513,13 @@ UStaticMesh* UAshAssetSubsystem::BuildPackMesh(const FString& ModelKey)
 		Attr.GetVertexInstanceUVs().SetNumChannels(1);
 		for (const ash::pack::GlbPart& P : G.parts)
 		{
-			const auto M = From->materials.find(P.material);
-			if (M == From->materials.end())
+			const auto M = From.materials.find(P.material);
+			if (M == From.materials.end())
 			{
 				UE_LOG(LogAshPacks, Warning, TEXT("%s: the pack has no material '%s'; the original is used"), *PacksFromUtf8(File), *PacksFromUtf8(P.material));
 				return nullptr;
 			}
-			const FString Key = TEXT("pack|") + PacksFromUtf8(From->id) + TEXT("|") + PacksFromUtf8(P.material);
+			const FString Key = TEXT("pack|") + PacksFromUtf8(From.id) + TEXT("|") + PacksFromUtf8(P.material);
 			TObjectPtr<UMaterialInterface>* Mat = Materials.Find(Key);
 			if (!Mat) Mat = &Materials.Add(Key, NewPackSurface(M->second));
 			AshAppendShape<ash::pack::GlbPart, std::vector<std::array<float, 4>>>(*D, P, &P.uvs, nullptr, P.tangents.empty() ? nullptr : &P.tangents, Slots.Slot(*Mat), true);

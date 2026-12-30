@@ -40,14 +40,26 @@ struct Entry {
     Clear clear;
     float fadeFrom = 35, fadeTo = 50;  // metres from the eye
     float tint = 0.6f, wind = 0.4f;
+    bool floats = false;               // lies on the water, level, over ground as deep as `lowest` to `highest` say
+    bool shadow = false;
+    bool beside = false;               // grows along with what other packs have on these pictures, and takes nothing from them
+};
+// One of the pack's models at places of its own ("places"): looks only, never solid.
+struct Spot { std::array<float, 3> at{}, turn{}; float scale = 1; };  // original units; radians, as a placed object's
+struct Piece {
+    std::string id;
+    std::vector<std::string> lods;     // whole paths on disk, nearest first
+    std::vector<Spot> spots;
+    bool shadow = true;
 };
 struct List {
     std::string pack;
     std::vector<Entry> entries;
+    std::vector<Piece> pieces;
     std::vector<std::string> notes;  // what was left out, and why
 };
 
-// The "scatter" of a pack.json whose files are in `folder`. An unknown field is passed over and an entry that cannot be used is
+// The "scatter" and "places" of a pack.json whose files are in `folder`. An unknown field is passed over and an entry that cannot be used is
 // left out, each with a note. False, with the reason, only if the text is no pack at all.
 ASH_API bool readScatter(std::string_view json, const std::string& folder, List& out, std::string& err);
 

@@ -142,13 +142,34 @@ Metres and degrees throughout.
 
 - **Models:** 60 to 120 triangles near by, one material, **vertex colour (`COLOR_0`) 0 at the foot and 1 at the tip**. Without it nothing moves and all of it is tinted. A `foliage` or `masked` picture
   is cut at 0.5 only if it has holes at all: blades that are real shapes are cheaper.
-- An unknown field is passed over and an entry that cannot be used is left out, each with a line in the log. `near` and `places` are for later.
+- An unknown field is passed over and an entry that cannot be used is left out, each with a line in the log. `near` is for later.
+- **In and on the water** (31 December 2026, for the art project):
+
+| Field | Meaning |
+|---|---|
+| `depth` | `[0.1, 1.2]`: only where the water is this deep, in metres. Instead of `aboveWater`, which may also be negative: reeds from the bed to just above the shore |
+| `float` | `true`: lies on the water, level, and rises and falls a centimetre. Needs `depth`. `on` still names the ground below. Only what reaches the surface is in its way |
+| `shadow` | `true`: throws a shadow. Costs time: for tall things that look pasted on without one |
+| `beside` | `true`: grows along with whatever other packs have on the same ground pictures. Without it the highest pack alone decides |
+
 - The same place always looks the same. Nothing of it is solid, saved, aimed at or indoors, and it throws no shadow.
 - **Several packs:** the highest that names a ground picture, in that region, decides alone what grows on it. Below all packs come the small packs of plugins of ours:
   `<Data Files>/Ashlands/Plugins/<id>/pack.json`, then `Ashlands/Content/Ashlands/Plugins`; of these only `scatter` is read. `ashlands-clutter` comes with the game.
 - **Off** with the option "Grass and clutter" or with `Ash.Packs off`. `-AshScatter=0` to `3` sets where a run begins; runs without graphics begin with 0. `Ash.Scatter` says how much is there.
 - **Check** a pack without the game: `scattercheck <Data Files> <pack folder>` says what is wrong and how much would grow in each region; without a pack, which ground pictures each region has.
 - **Code:** rules in `ash/scatter`, the game's side in `AshScatter.cpp`, the look in `M_AshGrass` and `M_AshGrassCut`.
+
+### Places
+Built on 31 December 2026 (part 3 of the art project's proposal). A list `places` beside `replaces`: models of our own that stand at fixed places outdoors.
+
+```json
+{ "id": "deadtrunk", "lods": ["meshes/deadtrunk_0.glb", "meshes/deadtrunk_1.glb"], "shadow": true,
+  "at": [ { "pos": [-12151.5, -71189.4, 87.1], "turn": [0, 0, 32], "scale": 0.55 } ] }
+```
+- `pos` in original units, `turn` in degrees as the game's data has it (in radians there), one to four levels. Materials as everywhere.
+- **Looks only:** not solid, aimed at, saved or on the map. An entry with `solid` is left out. They come and go with their cell and with the packs, whatever "Grass and clutter" says.
+- Nothing before a door, on a way people take, or where one can pick something up: `scattercheck` says where that is so, measured from the piece's middle.
+- The highest pack that has a piece of some `id` decides about it. **Code:** `ash/scatter` reads it, `AshPlaces.cpp` puts it up. Test: `grass-floats-and-pieces-stand`.
 
 ### Water
 Built on 30 December 2026 for the art project (its `docs/engine-proposal-remaster.md`, part 1). A list `water` beside `replaces`:

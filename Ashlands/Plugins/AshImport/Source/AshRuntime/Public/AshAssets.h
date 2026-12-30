@@ -24,7 +24,7 @@ class UWorld;
 class USkeletalMesh;
 class UAshClip;
 namespace ash::nif { struct Bending; struct MeshMaterial; struct MeshPart; struct SkinnedModel;  struct ParticleSystem; }
-namespace ash::pack { class PackSet; struct PackMaterial; struct Solid; }
+namespace ash::pack { class PackSet; struct Pack; struct PackMaterial; struct Solid; }
 namespace ash::esm { class WorldDatabase; struct LandTexture; struct BaseObject; struct NpcLook; }
 struct FSkeletonAnim;
 struct FAshPcm;
@@ -128,6 +128,8 @@ public:
 	const ash::pack::PackSet* PackList() const { return Packs.Get(); }
 	// A pack's surface on one of its kind's masters, or on the one given (AshScatter.cpp).
 	class UMaterialInstanceDynamic* NewPackSurface(const ash::pack::PackMaterial& M, UMaterial* Master = nullptr);
+	// A model of a pack that stands for no original, with its levels (AshPlaces.cpp). Whoever asks keeps it.
+	UStaticMesh* NewPackModel(const ash::pack::Pack& From, const std::vector<std::string>& Levels, const FString& Name);
 	static bool HasHoles(const std::string& PictureFile);  // whether any of a pack's picture is see-through
 	bool PacksOn() const { return bPacksOn; }
 	void SetPacks(bool bOn);

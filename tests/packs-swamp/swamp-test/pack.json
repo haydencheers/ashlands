@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "swamp-test",
+  "name": "For tests: boxes that float, boxes in the water, and two at fixed places",
+  "version": "1",
+  "licence": "ours",
+  "materials": { "box": { "type": "opaque", "baseColor": "grey.dds" } },
+  "replaces": [],
+  "scatter": [
+    { "id": "afloat", "on": ["textures/tx_bc_muck_01.dds", "textures/tx_bc_mud.dds", "textures/tx_bc_moss.dds", "textures/tx_bc_dirt.dds", "textures/tx_bc_rock_01.dds", "textures/tx_bc_rock_03.dds"], "beside": true,
+      "models": [{ "lods": ["seen.glb"] }], "perSquareMetre": 0.5, "depth": [0.2, 3], "float": true, "scale": [0.1, 0.1], "clear": { "doors": 0, "paths": 0, "objects": 0, "harvest": 0 } }
+  ],
+  "places": [
+    { "id": "box", "lods": ["seen.glb"], "at": [{ "pos": [-13100, -72100, 400] }, { "pos": [-13000, -72200, 420], "turn": [0, 0, 45], "scale": 0.5 }] }
+  ]
+}

@@ -725,9 +725,10 @@ void BuildGrass(FBuilder& B, UTexture* Linear, bool bCut)
 		"float Gust = 0.5 + 0.5 * sin(Time * 0.4 + Foot.x * 0.0009 + Foot.y * 0.0013);\n"
 		"float Sway = 0.45 + 0.4 * sin(Along) + 0.2 * sin(Along * 2.7 + Rank * 6.28);\n"
 		"float3 Lean = float3(Way * Sway + float2(-Way.y, Way.x) * 0.25 * sin(Time * 2.3 + Rank * 40), -0.15) * Wind * 14 * (0.3 + 0.7 * Gust) * Tip.r * Tip.r;\n"
-		"return (Foot - Here) * (1 - Size) + Lean * Size;"), CMOT_Float3,
+		"float Bob = Float * (0.6 * sin(Time * 0.9 + Foot.x * 0.011 + Foot.y * 0.007) + 0.4 * sin(Time * 1.7 - Foot.x * 0.006 + Foot.y * 0.013) + 0.6 + Rank * 1.2);\n"
+		"return (Foot - Here) * (1 - Size) + Lean * Size + float3(0, 0, Bob);"), CMOT_Float3,
 		{{TEXT("Foot"), Foot(TRANSFORMPOSSOURCE_World)}, {TEXT("FromEye"), Foot(TRANSFORMPOSSOURCE_TranslatedWorld)}, {TEXT("Here"), B.New<UMaterialExpressionWorldPosition>()}, {TEXT("Rank"), Rank},
-			{TEXT("Tip"), VC}, {TEXT("Time"), B.New<UMaterialExpressionTime>()}, {TEXT("Wind"), B.Scalar(TEXT("Wind"), 0.4f)}, {TEXT("FadeFrom"), B.Scalar(TEXT("FadeFrom"), 3500.f)},
+			{TEXT("Tip"), VC}, {TEXT("Time"), B.New<UMaterialExpressionTime>()}, {TEXT("Wind"), B.Scalar(TEXT("Wind"), 0.4f)}, {TEXT("Float"), B.Scalar(TEXT("Float"), 0.f)}, {TEXT("FadeFrom"), B.Scalar(TEXT("FadeFrom"), 3500.f)},
 			{TEXT("FadeTo"), B.Scalar(TEXT("FadeTo"), 5000.f)}}));
 }
 

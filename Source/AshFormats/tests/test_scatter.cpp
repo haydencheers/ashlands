@@ -120,7 +120,7 @@ TEST(scatter_passes_over_what_it_does_not_know) {
     CHECK_EQ(l.entries.size(), size_t(1));
     CHECK(noted(l, "colour") && noted(l, "\"near\" is not supported yet") && noted(l, "moons"));
     l = read(R"({"id":"p","places":[],"scatter":[]})");
-    CHECK(noted(l, "\"places\" is not supported yet"));
+    CHECK(l.notes.empty() && l.pieces.empty());
     // A bad entry goes, the others stay.
     CHECK(refused(R"(,"scale":[2,1])", "scale"));
     CHECK(refused(R"(,"scale":3)", "scale"));
@@ -135,6 +135,29 @@ TEST(scatter_passes_over_what_it_does_not_know) {
     CHECK(noted(read(packOf("p", "7,{}")), "not an object"));
     std::string err;
     CHECK(!readScatter("{", folder(), l, err));
+}
+
+TEST(scatter_reads_what_floats) {
+    const List l = read(packOf("p", entry(R"(,"depth":[0.1,1.5],"float":true,"shadow":true)")));
+    CHECK(l.entries.size() == 1 && l.notes.empty());
+    CHECK(l.entries[0].floats && l.entries[0].shadow && l.entries[0].lowest == -1.5f && l.entries[0].highest == -0.1f);
+    CHECK(refused(R"(,"float":true)", "float without depth"));
+    CHECK(refused(R"(,"float":1,"depth":[0,1])", "neither true nor false"));
+    CHECK(refused(R"(,"depth":[2,1])", "least, most"));
+    CHECK(refused(R"(,"depth":[0,1],"aboveWater":[0,1])", "both depth and aboveWater"));
+}
+
+TEST(places_reads_a_list) {
+    const auto with = [](const std::string& more) { return read(R"({"id":"p","places":[{"id":"boat","lods":["meshes/a.glb","meshes/b.glb"])" + more + "}]}"); };
+    List l = with(R"(,"at":[{"pos":[-10000,-70000,5],"turn":[0,0,90],"scale":1.5},{"pos":[1,2,3]}],"shadow":false)");
+    CHECK(l.notes.empty() && l.pieces.size() == 1 && l.pieces[0].id == "boat" && l.pieces[0].lods.size() == 2 && !l.pieces[0].shadow);
+    CHECK(l.pieces[0].spots.size() == 2 && l.pieces[0].spots[0].at[1] == -70000 && l.pieces[0].spots[0].scale == 1.5f && std::abs(l.pieces[0].spots[0].turn[2] - 1.5708f) < 1e-3f);
+    CHECK(l.pieces[0].spots[1].scale == 1 && l.pieces[0].spots[1].turn[2] == 0);
+    for (const auto& [more, why] : std::map<std::string, std::string>{{"", "at is not a list"}, {R"(,"at":[{"pos":[1,2]}])", "pos is not three numbers"}, {R"(,"solid":false,"at":[{"pos":[1,2,3]}])", "looks only"},
+                                                                       {R"(,"at":[{"pos":[1,2,3],"solid":true}])", "looks only"}, {R"(,"at":[{"pos":[1,2,3],"scale":0}])", "scale is out of range"}}) {
+        l = with(more);
+        CHECK(l.pieces.empty() && noted(l, why));
+    }
 }
 
 TEST(scatter_is_the_same_every_time) {
@@ -221,6 +244,15 @@ TEST(scatter_keeps_clear) {
     CHECK_EQ(sunk, size_t(0));
 }
 
+TEST(scatter_floats_on_the_water) {
+    const std::string clear = R"(,"maxSlope":90,"clear":{"doors":0,"paths":0,"objects":0.1,"harvest":0})";
+    const auto afloat = scatterCell(world(), everywhere(kTownX, kTownY, clear + R"(,"depth":[0.3,3],"float":true)"), kTownX, kTownY, shapes());
+    const auto bed = scatterCell(world(), everywhere(kTownX, kTownY, clear + R"(,"depth":[0.3,3])"), kTownX, kTownY, shapes());
+    CHECK(afloat.size() > 500 && bed.size() > 500);
+    for (const Place& p : afloat) CHECK(p.at[2] == -1 && p.up[2] == 1);
+    for (const Place& p : bed) CHECK(p.at[2] <= -0.3f * kMetre + 1 && p.at[2] >= -3 * kMetre - 1);
+}
+
 TEST(scatter_stays_off_other_pictures) {
     REQUIRE_DATA();
     // Moss and grass named; the village's road and sand are not (LTEX of the cell).
@@ -260,6 +292,17 @@ TEST(scatter_the_highest_pack_decides) {
     // Named only for another region, it leaves the picture to the next.
     n = count(scatterCell(world(), {read(packOf("high", entry(R"(,"regions":["Grazelands Region"])"))), both}, kTownX, kTownY, shapes()));
     CHECK((n[{1, "tx_bc_moss"}] > 100));
+}
+
+TEST(scatter_beside_takes_nothing_away) {
+    const std::vector<List> plain = everywhere(kTownX, kTownY, "");
+    std::vector<List> both = everywhere(kTownX, kTownY, R"(,"beside":true)");
+    both[0].pack = "upper";
+    both.push_back(plain[0]);
+    const auto before = scatterCell(world(), plain, kTownX, kTownY, shapes()), after = scatterCell(world(), both, kTownX, kTownY, shapes());
+    size_t lower = 0;
+    for (const Place& p : after) lower += p.list == 1;
+    CHECK(lower == before.size() && after.size() > before.size() * 3 / 2);
 }
 
 TEST(scatter_grows_through_nothing) {

@@ -116,3 +116,33 @@ do Ash.Pad Gamepad_FaceButton_Bottom
 expect grass == 3
 pause 0.3
 expect option-row ~ high
+
+# What an art pack lets float lies on the water, level with it wherever the ground is, and it takes no grass away ("beside"). Pieces at places of their own stand there
+# without being solid. Both go with the packs.
+case: grass-floats-and-pieces-stand
+tags: quick
+cell: outdoors
+wait box == 1 within 20
+answer 0
+do Ash.Packs on
+do Ash.Option GrassAndClutter 3
+place -13056 -72126 250
+wait scattered > 0 within 30
+wait scattered-all == 1 within 30
+let grass = scattered-above 9.9
+expect placed == 0
+do Ash.Packs add tests/packs-swamp
+wait scattered-all == 1 within 40
+pause 1
+wait scattered-all == 1 within 40
+expect scattered-above 9.9 == $grass
+expect scattered-below -1.2 > 50
+expect scattered-below -1.4 == 0
+expect scattered-solid == 0
+expect placed == 2
+expect placed-solid == 0
+do Ash.Option GrassAndClutter 0
+wait scattered == 0 within 2
+expect placed == 2
+do Ash.Packs off
+wait placed == 0 within 2

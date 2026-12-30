@@ -47,6 +47,7 @@
 #include "Widgets/Layout/SScrollBox.h"
 #include "AshActors.h"
 #include "AshLively.h"
+#include "AshPlaces.h"
 #include "AshScatter.h"
 #include "AshListWindow.h"
 #include "AshLoadingScreen.h"
@@ -1007,6 +1008,9 @@ private:
 		if (Head == TEXT("scattered")) return N(Sub<UAshScatterSubsystem>()->Here().Num());                // pieces of grass and clutter in the world
 		if (Head == TEXT("scattered-all")) return N(Sub<UAshScatterSubsystem>()->IsSettled() ? 1 : 0);      // nothing near is still to come
 		if (Head == TEXT("scattered-solid")) return N(Sub<UAshScatterSubsystem>()->Solid());                // groups of them that could be hit, aimed at or cast a shadow
+		if (Head == TEXT("placed")) return N(Sub<UAshPlacesSubsystem>()->Here());                          // pieces an art pack puts at places of its own
+		if (Head == TEXT("placed-solid")) return N(Sub<UAshPlacesSubsystem>()->Solid());                    // and those of them that could be hit or aimed at
+		if (Head == TEXT("scattered-above")) { const double Z = FCString::Atod(*Rest); return N(Sub<UAshScatterSubsystem>()->Here().FilterByPredicate([Z](const FVector& V) { return V.Z > Z; }).Num()); }
 		if (Head == TEXT("scattered-below")) { const double Z = FCString::Atod(*Rest); return N(Sub<UAshScatterSubsystem>()->Here().FilterByPredicate([Z](const FVector& V) { return V.Z < Z; }).Num()); }
 		if (Head == TEXT("scattered-near")) { const double Cm = FCString::Atod(*Rest); return N(Sub<UAshScatterSubsystem>()->Here().FilterByPredicate([&](const FVector& V) { return FVector::Dist2D(V, P->GetActorLocation()) < Cm; }).Num()); }
 		if (Head == TEXT("scattered-near-door") || Head == TEXT("scattered-near-plant") || Head == TEXT("doors-about") || Head == TEXT("plants-about"))

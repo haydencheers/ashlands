@@ -58,7 +58,8 @@ stops a game from being finished, but nobody has yet played one from beginning t
 - **A 3D map.** The whole island as a landscape to turn, tilt and zoom, with its buildings, rocks and trees standing up from close by. It shows only what you have explored, with your quests on it. The
   surroundings have a map of their own, storey by storey, with notes you can write on it.
 - **Quests you can follow.** A journal by quest, a compass, and markers on the map and in the world. Where the original wants you to ask around, the marker is an area to search, not the spot. All of it can be turned off.
-- **Modern light.** Unreal's Lumen: light that bounces, real shadows, fog, a moving sky, weather, reflections and ripples on the water, puddles, fire that burns. The original's blocky shapes are rounded as they are loaded.
+- **Modern light and water.** Much of this comes with Unreal: light that bounces, real shadows, fog and reflections. The moving sky, the weather, ripples and puddles are ours. The original's blocky shapes are rounded as they are loaded.
+  See [what it looks like](#what-it-looks-like).
 - **One world without loading** outdoors, seen far into the distance.
 - **Inventory and trade.** Pictures or lists, kinds, sorting, comparing with what you wear, and your own figure to turn. Trade is a list by name and kind; X goes straight to it from a talk. Favourites cannot be sold by mistake.
 - **A quick wheel** for weapons, spells and potions, with favourites; the game stands still while it is open.
@@ -66,6 +67,10 @@ stops a game from being finished, but nobody has yet played one from beginning t
 - **Comforts:** automatic saves in a folder for each character, subtitles, larger text, colours for the colour-blind, difficulty, upscaling for slower cards, what a lock or a trap is, how many arrows are left.
 - **Livelier people,** who step aside, draw and put away their weapons, take cover, search for you, carry torches at night and look at who speaks to them.
 - **Art packs:** a way to add new models and pictures beside the original's files, never in their place ([docs/packs-and-mods.md](docs/packs-and-mods.md)). None is included but a small one of grass.
+
+## What it looks like
+Like Morrowind in better light. Unreal brings good lighting and water almost for free, but it does not by magic make a game of 2002 look new: **the models and textures are still the original's**, read from your
+own copy, and up close they look their age. Better graphics, meaning new models and textures in an art pack of their own, are a side project for some later time. This release does not promise them.
 
 ## What we changed on purpose
 There is one set of rules, and no "classic" mode: who wants the original's rules has the original. Quests, scripts and dialogue are meant to work as they did. These do not:

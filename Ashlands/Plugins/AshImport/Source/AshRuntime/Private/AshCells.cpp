@@ -1,4 +1,5 @@
 #include "AshCells.h"
+#include "AshFilm.h"
 #include "AshLoadingScreen.h"
 #include "AshLook.h"
 #include "Containers/Ticker.h"
@@ -456,6 +457,11 @@ void FAshCellBuilder::BuildAgain(UWorld* World, const FString& CellName, int32 R
 
 void FAshCellBuilder::OpenMap(const UObject* Context, const FString& Map)
 {
+	if (AshFilm::Playing())  // a script may send the player away in the step that starts a film
+	{
+		AshFilm::Then([Weak = TWeakObjectPtr<const UObject>(Context), Map]() { if (Weak.IsValid()) OpenMap(Weak.Get(), Map); });
+		return;
+	}
 	FString Path = Map, Options;
 	Map.Split(TEXT("?"), &Path, &Options);
 	UGameplayStatics::OpenLevel(Context, FName(*Path), true, Options);

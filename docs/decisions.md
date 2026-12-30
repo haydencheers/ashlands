@@ -142,10 +142,10 @@ Overview: [how-it-was-built.md](how-it-was-built.md). Evidence for rules: [prove
 - **Why:** the owner: Morrowind is meant to be played without it.
 - **Changed:** `f3452aa`, defects.md row 34.
 
-### D-21 Bink films (25 December) - open
-- **State:** scripts that play a film carry on without it. The owner decided on 29 December that films are to be played. The format needs a decoder we do not have, and neither Unreal nor Windows
-  brings one ([spec/bink.md](../spec/bink.md)). The owner agreed the same day to release without them and to add them later: with something built into the engine project that plays them, or by converting them once on the player's own computer (E-1 in tasks.md). Good play comes first.
-- **Changed:** recorded in `216a7f1`.
+### D-21 Bink films (25 to 30 December) - closed
+- **Decided:** films are played, by FFmpeg, which each player installs; without it they are passed by. It may be put beside the game itself once there is a finished build to hand out.
+- **Why:** neither Unreal nor Windows reads this format ([spec/bink.md](../spec/bink.md)), and a decoder of our own would need constants out of somebody else's. The owner chose this on 30 December, after deciding on the 29th that films are to be played at all.
+- **Before:** scripts that play a film carried on without it; recorded in `216a7f1`.
 
 ## 5. Reversals and corrected mistakes
 
@@ -219,5 +219,4 @@ The best recorded example of a wrong theory being tested and dropped.
 
 - A licence for the project. PolyForm Noncommercial was suggested (log, 26 Dec); no licence file exists.
 - Whether classic plugins will be supported if our rules move further away (architecture.md §8).
-- Films: play or skip (D-21).
 - The questions the specs mark for checking in the original game (provenance.md §5).

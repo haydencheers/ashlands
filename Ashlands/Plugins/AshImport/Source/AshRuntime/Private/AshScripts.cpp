@@ -1,4 +1,5 @@
 #include "AshScripts.h"
+#include "AshFilm.h"
 #include "AshActors.h"
 #include "AshBehind.h"
 #include "AshScatter.h"
@@ -869,6 +870,11 @@ public:
 			V->Say(R, ArgString(Args, 0), ArgString(Args, 1));
 			return 0;
 		}
+		if (Fn == functionId("PlayBink"))  // the script runs on; the world waits for the film
+		{
+			AshFilm::Play(S.GetGameInstance(), ArgString(Args, 0));
+			return 0;
+		}
 		if (Fn == functionId("StreamMusic"))
 		{
 			if (UAshMusicSubsystem* Music = S.GetGameInstance()->GetSubsystem<UAshMusicSubsystem>()) Music->Stream(ArgString(Args, 0));
@@ -1570,6 +1576,7 @@ bool UAshScriptSubsystem::IsMenuMode() const
 {
 	// Any menu is up (spec/script-runtime.md: MenuMode): a message box, dialogue, the journal, the inventory or a
 	// character-creation menu. Scripts that test it pause while the player is in one.
+	if (AshFilm::Playing()) return true;
 	UGameInstance* GI = GetGameInstance();
 	if (const UAshMessageSubsystem* M = GI->GetSubsystem<UAshMessageSubsystem>(); M && M->IsMenuMode()) return true;
 	if (const UAshDialogueSubsystem* D = GI->GetSubsystem<UAshDialogueSubsystem>(); D && (D->IsOpen() || D->IsJournalOpen())) return true;

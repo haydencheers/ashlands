@@ -1,4 +1,5 @@
 #include "AshSave.h"
+#include "AshFilm.h"
 #include "AshLook.h"
 #include "AshWorldFunctions.h"
 #include "AshChatter.h"
@@ -933,9 +934,16 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 
 void UAshSaveSubsystem::NewGame(const FString& Map)
 {
+	if (!GetGameInstance()->GetWorld() || !Pristine || AshFilm::Playing()) return;
+	CloseEverything();
+	if (!Map.IsEmpty()) { StartAnew(Map); return; }
+	AshFilm::Play(GetGameInstance(), TEXT("mw_intro.bik"), [Weak = TWeakObjectPtr<UAshSaveSubsystem>(this)]() { if (Weak.IsValid()) Weak->StartAnew(FString()); });
+}
+
+void UAshSaveSubsystem::StartAnew(const FString& Map)
+{
 	UWorld* W = GetGameInstance()->GetWorld();
 	if (!W || !Pristine) return;
-	CloseEverything();
 	Pending = MakeShared<FAshSaveData>(*Pristine);
 	Pending->bFresh = true;
 	Pending->Who = FGuid::NewGuid().ToString();  // someone new
@@ -1361,7 +1369,12 @@ void UAshSaveSubsystem::Tick(float DeltaTime)
 			const bool bScenery = WantsScenery();
 			bTitleConsidered = true;
 			AshOptions::Apply();
-			if (bScenery) OpenTitle();
+			if (bScenery)  // the two logos, then the title
+			{
+				PoseScenery();
+				AshFilm::Play(GetGameInstance(), TEXT("bethesda logo.bik"));
+				AshFilm::Play(GetGameInstance(), TEXT("mw_logo.bik"), [Weak = TWeakObjectPtr<UAshSaveSubsystem>(this)]() { if (Weak.IsValid()) Weak->OpenTitle(); });
+			}
 		}
 		if (Minutes > 0.f && PlaySinceSave >= kSaveDoorGapSeconds && bArrived) Autosave(TEXT("door"));
 		bArrived = false;

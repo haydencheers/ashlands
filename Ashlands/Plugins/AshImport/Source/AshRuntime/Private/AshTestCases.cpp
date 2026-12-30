@@ -5,6 +5,7 @@
 // unless it reached its end and compared something on the way.
 #include "CoreMinimal.h"
 #include "AshActors.h"
+#include "AshFilm.h"
 #include "Engine/SkeletalMesh.h"
 #include "AshAmbience.h"
 #include "AshMusic.h"
@@ -507,6 +508,7 @@ private:
 			const UAshClockSubsystem* Now = Sub<UAshClockSubsystem>();
 			return Yes(SAshJournalWindow::WhenText(Now->GetDay(), Now->GetHour()));
 		}
+		if (Head == TEXT("film")) return Yes(AshFilm::Status());
 		if (Head == TEXT("map-when")) return Yes(Sub<UAshMapSubsystem>()->MapWhen());
 		if (Head == TEXT("lies-as"))  // which way of dying a body shows, 1 to 5
 		{

@@ -34,7 +34,7 @@ Written 30 December 2026, from the task cards, the feature audit (B-numbers), th
 | 15 | Slow stretches outdoors; memory over long play; a sign while land loads | E-8, B-105, B-106, D19 | M | **done 30 December** as far as the processor goes: no standstill was found there. The graphics card's share is unmeasured, as is an hour with an art pack |
 | 16 | Who flees from a werewolf and who attacks by level; the bounty of a known werewolf (its sight, howl, sounds, claws before the eyes and body from behind: built 30 Dec) | B-056 | M | **done 30 December** (`the-weak-flee-the-beast`, `seen-to-change-shape`, `silver-bites-the-beast`) |
 | 17 | All layers of the original's models: glow, dark and shine pictures, lights inside models, lights that darken | B-058 | L | **done 30 December** (`pictures-over-pictures`). The data has no gloss, detail or bump pictures and no lights in models |
-| 18 | The films | E-1, B-021 | L | after the release |
+| 18 | The films | E-1, B-021 | L | done 30 December; the sound to be heard by a person |
 | 19 | Puddles | E-10 | M | built, switched off; to be thought over |
 
 ## 4. The original's own: screens and the start
@@ -79,8 +79,8 @@ None of these is begun. Each needs a page of design and the owner's yes first.
 | 38 | Stones, leaves, twigs; the water's edge; the owner's eye on each region | P-3 | M | open |
 | 39 | Rock faces and outcrops on steep ground | P-4 | M | open |
 | 40 | More townspeople and more of the wilds | P-5 | L | open |
-| 41 | Bodies and clothes from packs: measuring thirty people, a budget, surfaces for skin and hair | P-6 | M | waits for the art project |
-| 42 | New art, town by town | the art project | L | in work there |
+| 41 | Bodies and clothes from packs: measuring thirty people, a budget, surfaces for skin and hair | P-6 | M | set aside by the owner, 30 December |
+| 42 | New art, town by town | the art project | L | set aside by the owner, 30 December |
 
 ## 8. Faults
 

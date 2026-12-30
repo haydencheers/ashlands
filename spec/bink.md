@@ -1,6 +1,6 @@
 # Films (`.bik`)
 
-What the films in the player's install are, what is known in public about reading them, and what is missing. No decoder of ours exists yet; see card E-1 in [docs/tasks.md](../docs/tasks.md).
+What the films in the player's install are, what is known in public about reading them, and what is missing. No decoder of ours exists. Since 30 December the game shows the films with FFmpeg, which the player installs (section 5).
 
 Provenance, tags as in [README.md](README.md):
 - **O**: our own inspection of the 17 files of the Steam install (headers, frame tables and packet lengths of all 18,255 frames) and of the masters' scripts, 29 December 2026.
@@ -44,3 +44,8 @@ Smaller gaps, such as how many bits hold each bundle's length, could be settled 
 - Scripts: 53 calls of `PlayBink`: 2 in Morrowind.esm, 1 in Tribunal.esm, 50 in Bloodmoon.esm; none in dialogue. The number after the name is always 1. Every film named is there.
 - No script asks whether a film is over. What follows the call (a journal entry, enabling somebody, the next state) is meant for after the film, or cannot be told from it. So the script may run on in the same step, as long as
   the world, its timers and its sounds stand still until the film has ended.
+
+## 5. How we show them (30 December)
+- FFmpeg 9.0 reads all 17 to the last picture, some thirty times as fast as they play (O). It runs as a program of its own, once for the pictures and once for the sound, and writes both raw into a pipe. Nothing goes to disk.
+- Its source was not read, and none of it is in ours. We use the build under the LGPL. It may be laid beside a finished game later: `Ashlands/FFmpeg` is looked at first, then the PATH.
+- The clock is the sound's start; pictures the game is too slow for are left out. The world, the scripts and the music stand still; a journey asked for in the same step waits for the end.

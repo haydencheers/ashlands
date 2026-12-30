@@ -56,7 +56,9 @@ Morrowind with Tribunal and Bloodmoon, in English. Only the Steam edition's file
 
 1. Install the original. The game looks for it through Steam and in the usual folders, and asks for the folder if it finds nothing. (`ASH_MW_DATA` can name the `Data Files` folder too.)
 2. `bash tools/build.sh` (Git Bash; set `UE_ROOT` if Unreal is not in `Epic Games\UE_5.9` in your user folder).
-3. `.\launch-test.ps1`. The first start stands still for a minute or two while the graphics driver prepares the light, and says so.
+3. For the films (the opening, the dreams, the endings): install FFmpeg, for instance with `winget install BtbN.FFmpeg.LGPL.9.0`, or put `ffmpeg.exe` into `Ashlands\FFmpeg`. The game starts it to read the films from your own
+   install as they play. Without it they are passed by, and nothing else changes.
+4. `.\launch-test.ps1`. The first start stands still for a minute or two while the graphics driver prepares the light, and says so.
 
 macOS and Linux are meant to work and have not been tried.
 

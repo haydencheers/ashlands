@@ -78,7 +78,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Morrowind.ini [Fallback] values as game data | missing | | Weather, moons, water, font colours, level-up texts, blood, werewolf, chargen questions; our sky uses tuned values instead |
 | Localisation files (.cel, .top, .mrk) | missing | | Only for non-English installs |
 | Bitmap fonts (.fnt + .tex) incl. the Daedric font | missing | | UI uses engine fonts (remaster presentation) |
-| Video (.bik): logo and intro at start, PlayBink | missing | PlayBink ×53 (50 BM) | architecture.md §3.1: play from the install or skip, undecided |
+| Video (.bik): logo and intro at start, PlayBink | done | PlayBink ×53 (50 BM) | AshFilm.cpp; with FFmpeg on the computer, passed by without (D-21) |
 | Splash screens on loading | missing | | Our loading screen is text and a spinner (`AshLoadingScreen.cpp`) |
 | Dangling references (e.g. leveled list naming a missing item) skipped, no crash | done | | `ash/items` skips unknown IDs; never crashes |
 | Tolerate data defects (unknown subrecords, trailing bytes, odd order, CR-terminated strings) | done | | Unknown subrecords kept raw (spec/esm.md §5.2) |
@@ -857,7 +857,7 @@ Uses are calls across scripts and result fragments (inventory §2). Functions gr
 | GetWindSpeed | missing | ×0 | |
 | DisableTeleporting, EnableTeleporting | done | ×3 / ×7 | Also levitation |
 | PayFine, PayFineThief, GoToJail | done | ×4 / ×10 / ×2 | |
-| PlayBink | missing | ×53 (50 BM) | |
+| PlayBink | done | ×53 (50 BM) | needs FFmpeg |
 | ChangeWeather, ModRegion (permanent), GetCurrentWeather | done | ×14 / ×14 / ×6 | |
 | GetMasserPhase, GetSecundaPhase | done (as drawn, 0 new to 7) | ×0 | |
 | ToggleSky and other toggles (ShowVars, BetaComment, OutputRefInfo, ShowSceneGraph, ToggleGodMode, ToggleScripts, ToggleWireframe, ToggleWater, ToggleWorld, TogglePathgrid, ToggleBorders, Help, ToggleFogOfWar, ToggleFullHelp, ToggleMenus, FillMap, MenuTest) | n/a | ×0 | Debug only; must parse |
@@ -1033,7 +1033,7 @@ All our windows are remaster presentation (Slate, I); layout is ours, content fo
 | Bloodmoon summons: Call Wolf, Call Bear, Summon Bonewolf | missing | 1 each | |
 | Silver weapons for werewolves | missing | 74 | |
 | Raven Rock colony scripts | partial | ColonyState 38 scripts | Run like any script; untested |
-| Bloodmoon videos (PlayBink) | missing | ×50 | |
+| Bloodmoon videos (PlayBink) | done | ×50 | needs FFmpeg |
 
 ---
 

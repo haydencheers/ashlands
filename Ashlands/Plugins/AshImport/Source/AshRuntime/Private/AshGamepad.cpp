@@ -1,4 +1,5 @@
 #include "AshGamepad.h"
+#include "AshFilm.h"
 #include "AshDialogue.h"
 #include "AshCombat.h"
 #include "AshHandy.h"
@@ -226,6 +227,11 @@ public:
 		if (bPadSynthetic) return false;
 		bPadActive = E.GetKey().IsGamepadKey();
 		if (bPadActive) { bKeyMenus = false; KnowPad(); }
+		if (AshFilm::Playing())
+		{
+			if (!E.IsRepeat() && !E.IsAltDown() && !E.GetKey().IsModifierKey()) AshFilm::Skip();
+			return true;
+		}
 		if (AshFade::HoldsInput()) return true;
 		if (bPadActive && AshKeyPage::TakePad(E.GetKey())) return true;
 		if (!bPadActive && Owner.IsValid() && Owner->InMenu() && !Typing() && !AshKeyPage::Listening())
@@ -286,6 +292,7 @@ public:
 	virtual bool HandleMouseButtonDownEvent(FSlateApplication&, const FPointerEvent&) override
 	{
 		bPadActive = bKeyMenus = false;
+		if (AshFilm::Playing()) { AshFilm::Skip(); return true; }
 		return AshFade::HoldsInput();
 	}
 };

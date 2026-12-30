@@ -810,4 +810,13 @@ The first entries were written the same morning, some hours after the work, from
   when it grows or is exchanged, a trace can run with the old one. We fill it fast, as all is built while a place loads.
 - **Done:** the list has 262,144 places from the start (some 60 MB on the card). Things seen from afar are no longer met by rays, and hidden ones are tiny instead of having no size; that was wrong, but 300 jumps outdoors the old way did not hang, so it was hardly the cause.
 - **Ruled out:** errors in our meshes (`Ash.CheckShapes`: 1.6 million triangles, all sound); the state errors the debug layer reports (harmless, the engine's own). The engine's own check of ray shapes cannot run on its own meshes either.
-- **Not proven:** nine starts with a list of 2,048 places, which must grow all the time, did not hang.
+- **Not proven:** 32 starts and 264 rooms with a list of 2,048 places, which must grow all the time, did not hang; so this cause is less likely than thought. With the longer list 324 rooms in ten minutes did not either. Two of the four recorded hangs had an art pack on, two had none.
+
+### The films play (D-21, E-1, B-021)
+- **What:** the two logos before the title, the opening before a new game, and all 53 calls of `PlayBink`. FFmpeg, which the player installs, reads the films from the install while they play; nothing is converted or kept. Any key, button or click ends one.
+  World, scripts and music stand still meanwhile; a journey a script asks for in the same step waits for the end (Hircine's last dream does that). Without FFmpeg, or without the file, films are passed by as before. Unattended runs pass them by too.
+- **Decided by:** the owner: to begin with the films now, and to use FFmpeg; it may be put beside the game once there is a finished build. Mine: the version under the LGPL, the logos at every start, black bars at the sides, volume by the row for effects.
+- **Sources:** FFmpeg's own help for its options; its source was not read.
+- **Checked:** all 17 films read to the last picture by FFmpeg; five cases (`films.txt`); pictures of both logos, the opening, and the ship after it. **Not checked:** the sound by ear (my games are silent); the scripts' films in their quests; macOS and Linux.
+- **Also:** the owner set the art packs aside; rows 41 and 42 of remaining.md.
+- **The whole suite before the films:** 1,138 checks, all passed.

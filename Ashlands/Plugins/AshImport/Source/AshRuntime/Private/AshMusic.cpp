@@ -1,4 +1,5 @@
 #include "AshMusic.h"
+#include "AshFilm.h"
 #include "AshOptions.h"
 
 #include "AshCombat.h"
@@ -136,6 +137,8 @@ void UAshMusicSubsystem::Tick(float DeltaTime)
 	UWorld* World = GetGameInstance()->GetWorld();
 	if (!World || !World->IsGameWorld() || !World->HasBegunPlay()) return;
 	const float Volume = CVarAshMusicVolume.GetValueOnGameThread() * AshOptions::MusicVolume();
+	if (Player) Player->SetPaused(AshFilm::HasSound());
+	if (AshFilm::HasSound()) return;  // it has music of its own
 	if (Volume <= 0.f)
 	{
 		Stop();
@@ -144,7 +147,7 @@ void UAshMusicSubsystem::Tick(float DeltaTime)
 	// The title screen and death have pieces of their own, for as long as they last; a new level has one, played once.
 	const UAshSaveSubsystem* Saves = GetGameInstance()->GetSubsystem<UAshSaveSubsystem>();
 	const UAshCombatSubsystem* Fights = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
-	if (Saves && Saves->IsAtTitle()) Enter(EMoment::Title);
+	if (AshFilm::Playing() || (Saves && Saves->IsAtTitle())) Enter(EMoment::Title);
 	else if (Fights && Fights->IsPlayerDead()) Enter(EMoment::Death);
 	else if (Moment != EMoment::Level) Enter(EMoment::None);
 	if (Decoding.IsValid())

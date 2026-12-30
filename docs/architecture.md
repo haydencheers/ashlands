@@ -45,7 +45,7 @@ This order was decided on 2026-12-24: remastered mod assets, our remastered asse
 | LAND | Terrain tiles (mesh, index texture), built per cell | |
 | CELL | Actors spawned from references when the cell streams in | Replaces the pre-built levels the importer writes today. |
 | WAV, MP3 | Decoded into sound waves at runtime | |
-| BIK | Played from the install, or skipped | To be decided when video is needed. |
+| BIK | Read from the install while it plays, by FFmpeg as a program of its own; nothing is kept | Unreal and Windows cannot read these; without FFmpeg films are passed by (D-21). |
 
 ### 3.2 The cache
 

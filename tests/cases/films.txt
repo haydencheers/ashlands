@@ -1,0 +1,59 @@
+# Films from the install (D-21, spec/bink.md). They need FFmpeg on the computer; elsewhere in the tests they are passed by.
+
+case: a-film-from-a-script
+tags: quick
+cell: Balmora, Guild of Mages
+do Ash.Films 2
+run PlayBink "bm_werewolf2.bik" 1
+expect film ~ bm_werewolf2.bik
+wait film ~ /181 within 60
+wait film == none within 9000
+do Ash.Films 1
+
+# Any key ends it, and the next one waiting begins.
+case: a-film-is-skipped
+tags: quick
+cell: Balmora, Guild of Mages
+do Ash.Films 2
+do Ash.Film mw_end.bik
+do Ash.Film mw_logo.bik
+wait film ~ mw_end.bik 2 within 900
+do Ash.Pad SpaceBar
+expect film ~ mw_logo.bik
+wait film ~ mw_logo.bik 2 within 900
+do Ash.Pad Gamepad_FaceButton_Bottom
+expect film == none
+do Ash.Films 1
+
+# Hircine's last dream sends the player away in the same step: the journey waits for the end of the film.
+case: a-journey-waits-for-the-film
+cell: Balmora, Guild of Mages
+do Ash.Films 2
+do Ash.Film bm_wereend.bik
+run Player->PositionCell -11.328 -134.609 -107.016 180 "Solstheim, Mortrag Glacier: Entry"
+wait film ~ bm_wereend.bik 2 within 900
+expect cell ~ Guild of Mages
+do Ash.Pad SpaceBar
+travelled
+expect cell ~ Mortrag Glacier: Entry
+do Ash.Films 1
+
+case: a-new-game-begins-with-its-film
+cell: Balmora, Guild of Mages
+do Ash.Films 2
+do Ash.Anew
+wait film ~ mw_intro.bik 2 within 900
+do Ash.Pad Enter
+travelled
+expect cell ~ Imperial Prison Ship
+expect film == none
+do Ash.Films 1
+
+# One that is not there is passed by at once.
+case: a-film-that-is-not-there
+tags: quick
+cell: Balmora, Guild of Mages
+do Ash.Films 2
+do Ash.Film mw_load.bik
+expect film == none
+do Ash.Films 1

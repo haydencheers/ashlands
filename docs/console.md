@@ -235,7 +235,7 @@ And `SetLevel`. Asks: `GetLevel`, `GetStat` (name), `GetRace`.
 Asks: `GetCurrentWeather`, `GetWindSpeed`, `GetMasserPhase`, `GetSecundaPhase`, `GetCurrentTime`, `GetSecondsPassed`.
 
 **Sound and picture.** `PlaySound`, `PlaySoundVP` (sound id; volume, pitch), `PlaySound3D`, `PlaySound3DVP` (from the thing), `PlayLoopSound3D`, `PlayLoopSound3DVP` (without end), `StopSound`; `Say` (file, subtitle); `StreamMusic` (file); `FadeOut`,
-`FadeIn` (seconds: the screen goes black, and back). Asks: `GetSoundPlaying`, `SayDone`. **Not made yet:** `PlayBink` (films).
+`FadeIn` (seconds: the screen goes black, and back). Asks: `GetSoundPlaying`, `SayDone`. `PlayBink` shows a film from the Video folder; it needs FFmpeg, and any key ends it (`Ash.Film <file>` does the same, `Ash.Films 0` passes them all by).
 
 **What you may do.** `EnablePlayerControls`, `DisablePlayerControls`, and the same with `PlayerJumping`, `PlayerFighting`, `PlayerMagic`, `PlayerLooking`, `PlayerViewSwitch`, `Teleporting`, `Levitation`, `VanityMode`; `EnableInventoryMenu`,
 `EnableMagicMenu`, `EnableMapMenu`, `EnableStatsMenu`, `EnableRest` (after a stuck opening); `EnableNameMenu`, `EnableRaceMenu`, `EnableClassMenu`, `EnableBirthMenu`, `EnableStatReviewMenu` (make your character anew); `ShowRestMenu`, `WakeUpPC`.

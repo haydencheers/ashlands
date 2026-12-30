@@ -986,3 +986,4 @@ Reported by the owner with pictures, after playing in the rain.
 - **Puddles on the sea floor:** nothing below the water's level gets wet.
 - **What was laid on something that goes away** falls again (`what-lay-on-it-falls`), for the solid pieces the art project plans.
 - **Not looked at yet:** the owner was playing, and pictures wait for that.
+- **After the rain** a hillside shone in pieces: dry squares again (under a silt strider), with the low sun on the wet between them. On slopes no water stands any more either; the noise could outweigh the slope before.

@@ -1027,7 +1027,7 @@ void BuildCover(FBuilder& B, UTexture* Swirl, EKind Kind)
 		"float Low = (Hollows.SampleLevel(HollowsSampler, float2(H0.x, H0.y), 0).r * G0.x + Hollows.SampleLevel(HollowsSampler, float2(H1.x, H0.y), 0).r * G1.x) * G0.y\n"
 		"	+ (Hollows.SampleLevel(HollowsSampler, float2(H0.x, H1.y), 0).r * G0.x + Hollows.SampleLevel(HollowsSampler, float2(H1.x, H1.y), 0).r * G1.x) * G1.y;\n"
 		"float Small = FPatch::Sum(P.xy / 120 + 5.3) * 0.13 + FPatch::Sum(P.xy / 30) * 0.025;\n"
-		"float Water = (FPatch::At(P.xy / 1150 + 9.7) - 0.5) * 0.9 + (FPatch::At(P.xy / 390 + 3.3) - 0.5) * 0.75 + Small + min(Low, 0.6) * 0.35 + 0.17 + More + (Wet - 1) * 0.4;\n"
+		"float Water = (FPatch::At(P.xy / 1150 + 9.7) - 0.5) * 0.9 + (FPatch::At(P.xy / 390 + 3.3) - 0.5) * 0.75 + Small + (Low < 0 ? Low * 0.9 : min(Low, 0.6) * 0.35) + 0.17 + More + (Wet - 1) * 0.4;\n"
 		"float Close = saturate((4500 - Far) / 1500) * step(0.5, N.z);\n"
 		"float Damp = smoothstep(-0.24, 0.0, Water) * Close;\n");
 	const TCHAR* Stands = TEXT(

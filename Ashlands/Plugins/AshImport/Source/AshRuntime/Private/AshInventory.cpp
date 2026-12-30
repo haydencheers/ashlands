@@ -30,6 +30,7 @@
 #include "AshDoors.h"
 #include "AshMessages.h"
 #include "AshReference.h"
+#include "Internationalization/Regex.h"
 #include "AshScripts.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
@@ -496,6 +497,7 @@ void UAshInventorySubsystem::Move(bool bToPlayer, const FString& Id, int32 Most)
 		if (UAshCombatComponent* C = Body->FindComponentByClass<UAshCombatComponent>()) { C->DropLostWeapon(); C->Rearm(); }  // a better one is taken up as well
 	}
 	if (IsPlant(OpenHolder.Get())) Refill(OpenHolder.Get());  // notes when it was emptied
+	if (bToPlayer) LearnFrom(Id);
 	if (!Owner.IsEmpty() && !bPickpocket) Stolen(Id, Taken);
 	UE_LOG(LogAshInventory, Display, TEXT("%s %s"), bToPlayer ? TEXT("Took") : TEXT("Put"), *DisplayName(Id));
 	Refresh();
@@ -1214,12 +1216,35 @@ void UAshInventorySubsystem::DropFromPlayer(const FString& Id, bool bAll)
 	Drop(Player.have(InvUtf8(Id)) > 0 ? Id : Held(Id), bAll ? Player.count(InvUtf8(Id)) : 1);
 }
 
+// Some things make a topic known when they are picked up: their script waits for it. Out of a crate or a pocket nothing is picked up, and the
+// player had five ash statues and could ask nobody about them (the owner, 30 December): whoever has had one in hand knows of it.
+void UAshInventorySubsystem::LearnFrom(const FString& Id)
+{
+	const ash::esm::BaseObject* B = ItemRecord(Id);
+	const ash::esm::WorldDatabase* D = Db();
+	UAshDialogueSubsystem* Talk = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>();
+	if (!B || B->script.empty() || !D || !Talk) return;
+	for (const auto& [Name, Script] : D->scripts())
+	{
+		if (!InvFromUtf8(Name).Equals(InvFromUtf8(B->script), ESearchCase::IgnoreCase)) continue;
+		FRegexMatcher Said(FRegexPattern(TEXT("onactivate\\s*==\\s*1\\s*\\)[^\\n]*\\n\\s*addtopic[\\s,]*\"([^\"]+)\""), ERegexPatternFlags::CaseInsensitive), InvFromUtf8(Script.source));
+		if (Said.FindNext())
+		{
+			const FString Topic = Said.GetCaptureGroup(1);
+			Talk->KnownTopics.Add(Topic.ToLower());
+			Talk->TopicNames.FindOrAdd(Topic.ToLower(), Topic);
+		}
+		return;
+	}
+}
+
 void UAshInventorySubsystem::Drop(const FString& Id, int32 Count)
 {
 	UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	const int32 Have = Player.have(InvUtf8(Id));
 	if (!S || !S->GetVm() || Have <= 0) return;
 	if (IsEquipped(Id) && Count >= Have) Unequip(Id);
+	LearnFrom(Id);
 	// The script function places them at the player's feet and remembers them in saves.
 	const FString Line = FString::Printf(TEXT("Player->Drop, \"%s\", %d"), *Id, FMath::Min(Count, Have));
 	S->GetVm()->runFragment(TCHAR_TO_UTF8(*Line), ash::script::RefHandle{1});

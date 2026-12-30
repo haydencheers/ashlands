@@ -132,6 +132,7 @@ private:
 	void Refresh();
 	void Refill(const UAshReferenceComponent* R);
 	void Move(bool bToPlayer, const FString& Id, int32 Most = MAX_int32);
+	void LearnFrom(const FString& Id);  // the topic a thing makes known
 	bool bPickpocket = false, bBody = false;
 	void Stolen(const FString& Id, int32 Count);  // report the theft
 

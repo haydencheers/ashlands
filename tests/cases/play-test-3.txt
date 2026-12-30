@@ -135,3 +135,62 @@ face #396728
 pause 1
 expect focus !~ Sound_
 expect solid #396728 == 0
+
+# The same aboard his ship, by the script on the statue: to take one up or merely to use it makes it known. With one in the bag he says nothing of
+# them; with it out of the bag he draws, and Ilfhild, who goes with him, as well.
+case: velfred-aboard-his-ship
+cell: Grytewake, Lower Level
+expect topic ash statue == 0
+do Ash.Use misc_6th_ash_statue_01
+wait item misc_6th_ash_statue_01 == 1 within 5
+expect topic ash statue == 1
+run Player->SetHealth 9000
+go outdoors by -54732 -44742 177
+wait here velfred == 1 within 10
+do Ash.Talk velfred
+wait speaker == velfred within 5
+ask ash statue
+pause 1
+expect fighting velfred == 0
+do Ash.Goodbye
+do Ash.DropItem misc_6th_ash_statue_01
+wait item misc_6th_ash_statue_01 == 0 within 3
+do Ash.Talk velfred
+wait speaker == velfred within 5
+ask ash statue
+wait fighting velfred == 1 within 5
+wait fighting ilfhild == 1 within 10
+
+# The map says where one is: the town, the region between towns, the room.
+case: the-map-names-the-place
+cell: outdoors
+wait box == 1 within 20
+answer 0
+place -11000 -70600 600
+pause 1
+do Ash.Map
+expect map-when ~ Seyda Neen
+do Ash.Map
+place -40067 -55920 300
+pause 1
+do Ash.Map
+expect map-when ~ Bitter Coast Region
+do Ash.Map
+go Seyda Neen, Fargoth's House
+do Ash.Map
+expect map-when ~ Fargoth's House
+
+# Statues out of a crate make the topic known as well; so does dropping one had from before.
+case: a-statue-from-a-crate-is-known
+cell: Unexplored Shipwreck, Lower Level
+expect topic ash statue == 0
+do Ash.Use crate_01_ash_statues
+do Ash.Take misc_6th_ash_statue_01
+expect topic ash statue == 1
+
+case: a-dropped-statue-is-known
+cell: Seyda Neen, Fargoth's House
+run Player->AddItem "misc_6th_ash_statue_01" 1
+expect topic ash statue == 0
+do Ash.DropItem misc_6th_ash_statue_01
+expect topic ash statue == 1

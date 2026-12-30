@@ -424,7 +424,13 @@ void UAshScatterSubsystem::Tick(float DeltaTime)
 		++Done;
 		if (FPlatformTime::Seconds() > Until) break;
 	}
-	bSettled = !bWorking && !bMore && (List.IsEmpty() || (Failed == Done && Done == List.Num()));
+	// Land that is still being built will have its own: the count was taken too early on a busy computer (grass-stays-the-same).
+	bool bLand = false;
+	const FIntPoint Here0(FMath::FloorToInt32(Eye.X / kScatterCell), FMath::FloorToInt32(-Eye.Y / kScatterCell));
+	for (int32 Y = -1; Y <= 1; ++Y)
+		for (int32 X = -1; X <= 1; ++X)
+			if (const FIntPoint At = Here0 + FIntPoint(X, Y); !Ready.Contains(At) && AAshWorldStreamer::CellExists(At) && ScatterAway(Eye, ScatterCellMiddle(At), kScatterCell / 2) < Reach) bLand = true;
+	bSettled = !bLand && !bWorking && !bMore && (List.IsEmpty() || (Failed == Done && Done == List.Num()));
 }
 
 // ---- Tests ----

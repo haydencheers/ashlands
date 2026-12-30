@@ -19,10 +19,10 @@ cell: Balmora, Guild of Mages
 do Ash.Films 2
 do Ash.Film mw_end.bik
 do Ash.Film mw_logo.bik
-wait film ~ mw_end.bik 2 within 900
+wait film ~ mw_end.bik 15 within 900
 do Ash.Pad SpaceBar
 expect film ~ mw_logo.bik
-wait film ~ mw_logo.bik 2 within 900
+wait film ~ mw_logo.bik 15 within 900
 do Ash.Pad Gamepad_FaceButton_Bottom
 expect film == none
 do Ash.Films 1
@@ -33,7 +33,7 @@ cell: Balmora, Guild of Mages
 do Ash.Films 2
 do Ash.Film bm_wereend.bik
 run Player->PositionCell -11.328 -134.609 -107.016 180 "Solstheim, Mortrag Glacier: Entry"
-wait film ~ bm_wereend.bik 2 within 900
+wait film ~ bm_wereend.bik 15 within 900
 expect cell ~ Guild of Mages
 do Ash.Pad SpaceBar
 travelled
@@ -44,7 +44,7 @@ case: a-new-game-begins-with-its-film
 cell: Balmora, Guild of Mages
 do Ash.Films 2
 do Ash.Anew
-wait film ~ mw_intro.bik 2 within 900
+wait film ~ mw_intro.bik 15 within 900
 do Ash.Pad Enter
 travelled
 expect cell ~ Imperial Prison Ship
@@ -67,7 +67,7 @@ go outdoors by -18923 -104000 100
 pause 2
 do Ash.Films 2
 do Ash.Film mw_end.bik
-wait film ~ mw_end.bik 3 within 900
+wait film ~ mw_end.bik 15 within 900
 expect sounding < 2
 do Ash.Pad SpaceBar
 expect film == none

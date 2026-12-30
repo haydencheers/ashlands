@@ -234,3 +234,86 @@ pause 0.3
 expect gold < $left
 do Ash.Done
 do Ash.Goodbye
+
+# Things with weight: held down, the use button lifts; what is let go falls to the floor and stays there; what is thrown flies.
+case: a-thing-is-lifted-and-thrown
+cell: Vivec, Arena Pit
+run PlaceAtPC "misc_com_bottle_01" 1 100 0
+face misc_com_bottle_01
+pause 0.3
+expect focus ~ hold to lift
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == misc_com_bottle_01 within 2
+do Ash.Look 0 180
+pause 1
+let up = stands-at misc_com_bottle_01
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 6
+expect holds == nothing
+expect stands-at misc_com_bottle_01 < $up - 60
+expect item misc_com_bottle_01 == 0
+let near = distance misc_com_bottle_01
+face misc_com_bottle_01
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == misc_com_bottle_01 within 2
+do Ash.Look 0 180
+pause 0.5
+do Ash.PadHold Gamepad_RightTrigger 1
+do Ash.PadHold Gamepad_RightTrigger 0
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 10
+expect distance misc_com_bottle_01 > $near + 150
+
+# A tap still takes it.
+case: a-tap-takes-it
+cell: Vivec, Arena Pit
+run PlaceAtPC "misc_com_bottle_01" 1 100 0
+face misc_com_bottle_01
+press E
+wait item misc_com_bottle_01 == 1 within 2
+
+# The dead come along, slowly, and are found where they were left.
+case: the-dead-are-dragged
+cell: Vivec, Arena Pit
+run PlaceAtPC "rat" 1 120 0
+wait here rat >= 1 within 3
+run @rat: SetHealth 0
+wait dead rat == 1 within 5
+pause 1
+face rat
+let x0 = x
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == rat within 2
+do Ash.Move -1 0 4
+pause 4.2
+expect distance rat < 260
+expect moved-from $x0 0 > 200
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+expect holds == nothing
+
+# Classic: holding the button is only pressing it.
+case: classic-things-are-taken
+cell: Vivec, Arena Pit
+do Ash.Option RuleObjects 0
+run PlaceAtPC "misc_com_bottle_01" 1 100 0
+face misc_com_bottle_01
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait item misc_com_bottle_01 == 1 within 1
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+
+# In water a bottle comes up and a sword goes down.
+case: a-bottle-floats-and-a-sword-sinks
+cell: Seyda Neen, Fargoth's House
+go outdoors by -14336 -76800 100
+pause 1
+place -14336 -76800 -60
+run PlaceAtPC "misc_com_bottle_01" 1 100 0
+run PlaceAtPC "iron longsword" 1 100 2
+pause 0.3
+let me = z
+do Ash.Loosen here misc_com_bottle_01
+do Ash.Loosen here iron longsword
+wait things-moving == 0 within 20
+expect stands-at misc_com_bottle_01 > $me
+expect stands-at misc_com_bottle_01 < 20
+expect stands-at iron longsword < $me - 100

@@ -13,6 +13,7 @@ const FRule GRules[] = {
 	{EAshRule::Stealth, TEXT("RuleStealth"), TEXT("Stealth"), TEXT("Light shows you, noise brings them; an eye tells how well you are hidden"), TEXT("By your skill, how far off they are and which way they look")},
 	{EAshRule::Locks, TEXT("RuleLocks"), TEXT("Locks and traps"), TEXT("Worked by hand: find the place where the pick lets the lock turn"), TEXT("Each press is a try, and the dice decide as in the original")},
 	{EAshRule::Persuasion, TEXT("RulePersuasion"), TEXT("Persuasion"), TEXT("A short talk: see what somebody is like and say what suits them"), TEXT("Admire, intimidate, taunt and bribe, by the dice")},
+	{EAshRule::Objects, TEXT("RuleObjects"), TEXT("Things with weight"), TEXT("Hold the use button to lift a thing or drag the dead; throw, turn, set down"), TEXT("Things are taken or left")},
 };
 
 void Draw(const TSharedRef<SAshListWindow>& W, TFunction<void()> Back)

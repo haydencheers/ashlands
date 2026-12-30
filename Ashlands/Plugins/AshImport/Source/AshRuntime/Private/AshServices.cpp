@@ -248,6 +248,7 @@ void UAshServicesSubsystem::Close()
 void UAshServicesSubsystem::Show(const FString& Title, const FString& Status, const TArray<FString>& Headings, TArray<FAshRow> Rows)
 {
 	if (!Window.IsValid()) return;
+	Window->bWide = Current == TEXT("persuade") && AshRules::IsNew(EAshRule::Persuasion);
 	const FString Line = Message.IsEmpty() ? Status : Message + TEXT("\n") + Status;
 	UE_LOG(LogAshServices, Display, TEXT("== %s | %s"), *Title, *Line.Replace(TEXT("\n"), TEXT(" | ")));
 	for (int32 I = 0; I < Rows.Num(); ++I)

@@ -56,6 +56,10 @@ What players use it for, land seen from afar, better water, shadows, grass, a wi
 - **Our rules are not the original's.** A mod that mends the hit chance or the odds of a spell changes nothing here, and one that rebalances weapons was reckoned for blows that miss.
 - Patches of the original's program.
 
+## The owner, 31 December
+- **Plugins are managed in the main menu, no launcher:** a page there lists what lies in the folder, switches each on or off and orders them. What is switched applies after the game is started anew, as the records are read once at the start.
+- **The main menu and the loading screens stay ours.** What a mod brings for them is passed over. Should that ever be allowed, then only after a new start as well.
+
 ## For the owner to decide
 1. **Which mods matter?** Three to five names decide the order of everything after step 1.
 2. **A mod that contradicts our rules:** ours win (proposed), and the page of mods says that it may do less than it promises.

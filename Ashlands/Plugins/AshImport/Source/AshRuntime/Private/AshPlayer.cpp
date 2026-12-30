@@ -12,6 +12,7 @@
 #include "AshHandy.h"
 #include "AshOptions.h"
 #include "AshRules.h"
+#include "AshHold.h"
 #include "AshVoice.h"
 #include "AshQuickKeys.h"
 #include "AshWheel.h"
@@ -429,11 +430,13 @@ static FAutoConsoleCommandWithWorldAndArgs GAshSneakCmd(TEXT("Ash.Sneak"), TEXT(
 
 void AAshPlayerCharacter::BlockPressed()
 {
+	if (AshHold::Holding()) { AshHold::Turn(true); return; }
 	if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(this)) C->SetBlocking(true);
 }
 
 void AAshPlayerCharacter::BlockReleased()
 {
+	AshHold::Turn(false);
 	if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(this)) C->SetBlocking(false);
 }
 
@@ -771,7 +774,7 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 	const float Drag = 1.f - 0.3f * FMath::Clamp(Burden, 0.f, 1.f);
 	// Too heavy a load only stops you running (a remaster rule).
 	const float Walk = WalkSpeed * Pace * AshOptions::WalkingPace();
-	M->MaxWalkSpeed = (bRun && !bOverburdened ? FMath::Max(Walk, RunSpeed * Sprint) : Walk) * Drag;
+	M->MaxWalkSpeed = (bRun && !bOverburdened ? FMath::Max(Walk, RunSpeed * Sprint) : Walk) * Drag * AshHold::Pace();
 	// A storm holds back who walks into it and hurries who walks with it (B-080), but for whom a roof or a wall of rock shelters.
 	if ((StormIn -= DeltaTime) <= 0.f)
 	{
@@ -1028,6 +1031,7 @@ void AAshPlayerCharacter::ReadyWeaponPressed()
 void AAshPlayerCharacter::AttackPressed()
 {
 	if (const UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>(); S && S->IsMenuMode()) return;
+	if (AshHold::Holding()) { AshHold::Throw(); return; }
 	if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(this)) C->AttackPressed();
 }
 

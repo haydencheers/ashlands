@@ -97,3 +97,26 @@ TEST(locks_by_hand) {
     CHECK(least >= -80.f && most <= 80.f && least < -70.f && most > 70.f);
 }
 
+
+#include "ash/items/Weight.h"
+TEST(what_floats_and_what_can_be_lifted) {
+    esm::BaseObject bottle, plate, sword;
+    bottle.type = esm::BaseType::Misc;
+    bottle.item.emplace();
+    bottle.item->weight = 1.f;
+    CHECK(items::floats(bottle, 3.f));
+    CHECK(!items::floats(bottle, 0.3f));
+    plate.type = esm::BaseType::Armor;
+    plate.item.emplace();
+    plate.item->weight = 30.f;
+    CHECK(!items::floats(plate, 90.f));
+    sword.type = esm::BaseType::Weapon;
+    sword.item.emplace();
+    sword.weapon.emplace();
+    sword.weapon->type = 1;
+    CHECK(!items::floats(sword, 90.f));
+    sword.weapon->type = 9;
+    CHECK(items::floats(sword, 9.f));
+    CHECK(items::liftsUpTo(100) > items::liftsUpTo(30));
+    CHECK(items::throwSpeed(50, 1.f) > items::throwSpeed(50, 20.f));
+}

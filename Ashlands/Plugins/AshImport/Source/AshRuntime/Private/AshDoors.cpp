@@ -1,4 +1,5 @@
 #include "AshDoors.h"
+#include "AshHold.h"
 #include "AshBehind.h"
 #include "AshTone.h"
 
@@ -280,6 +281,8 @@ void UAshTravelSubsystem::BindKeys(UWorld* World)
 	}
 	PC->InputComponent->BindKey(AshOptions::Key(TEXT("Activate")), IE_Pressed, this, &UAshTravelSubsystem::OnActivatePressed);
 	PC->InputComponent->BindKey(AshOptions::Key(TEXT("Pad use")), IE_Pressed, this, &UAshTravelSubsystem::OnActivatePressed);
+	PC->InputComponent->BindKey(AshOptions::Key(TEXT("Activate")), IE_Released, this, &UAshTravelSubsystem::OnActivateReleased);
+	PC->InputComponent->BindKey(AshOptions::Key(TEXT("Pad use")), IE_Released, this, &UAshTravelSubsystem::OnActivateReleased);
 	PC->InputComponent->BindKey(AshOptions::Key(TEXT("Rest")), IE_Pressed, this, &UAshTravelSubsystem::OnRestPressed);
 }
 
@@ -294,7 +297,20 @@ void UAshTravelSubsystem::OnActivatePressed()
 	if (const UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this); Ch && !Ch->Controls.bControls) return;  // DisablePlayerControls
 	// Not while a conversation, message box or window is up: the key would reach the door behind it.
 	if (const UAshScriptSubsystem* Sc = UAshScriptSubsystem::Get(this); Sc && Sc->IsMenuMode()) return;
-	if (UWorld* W = GetWorld()) Activate(W->GetFirstPlayerController());
+	UWorld* W = GetWorld();
+	if (!W) return;
+	// What can be lifted waits for what the hand does: a tap uses it, holding on lifts it.
+	const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
+	if (AshHold::Press(W->GetFirstPlayerController(), Reach + (Mg ? Mg->Total(ash::magic::fx::Telekinesis) * 30.48f : 0.f))) return;
+	Activate(W->GetFirstPlayerController());
+}
+
+void UAshTravelSubsystem::OnActivateReleased()
+{
+	UWorld* W = GetWorld();
+	if (!W || !AshHold::Release(W->GetFirstPlayerController())) return;
+	if (const UAshScriptSubsystem* Sc = UAshScriptSubsystem::Get(this); Sc && Sc->IsMenuMode()) return;
+	Activate(W->GetFirstPlayerController());
 }
 
 UAshDoorComponent* UAshTravelSubsystem::FindDoor(APlayerController* PC, bool bAnyDirection) const

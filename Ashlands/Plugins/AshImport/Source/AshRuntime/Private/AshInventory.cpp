@@ -17,6 +17,8 @@
 #include "AshServices.h"
 #include "AshQuickKeys.h"
 #include "AshLocks.h"
+#include "AshHold.h"
+#include "AshPick.h"
 #include "ash/character/Character.h"
 #include "ash/combat/Crime.h"
 #include "AshCharacter.h"
@@ -635,6 +637,7 @@ static constexpr float kReadReach = 900.f;
 void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 {
 	FString Text;
+	bool bLifts = false, bDrags = false;
 	bool bPrompt = true, bFoe = false;  // a foe's name stands over their health already
 	if (PC && !PC->ShouldShowMouseCursor() && !Window.IsValid())
 	{
@@ -673,6 +676,7 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 			}
 			if (const FString Trap = AshLocks::TrapWords(GetGameInstance(), R, R->TrapSpell); !Trap.IsEmpty()) Text += TEXT("\n") + Trap;
 			if (bMute) Text.Reset();
+			if (AshHold::CanLift(GetGameInstance(), R)) (IsItem(R) ? bLifts : bDrags) = true;
 		}
 		else if (Travel)
 		{
@@ -686,8 +690,9 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 		}
 	}
 	if (!Text.IsEmpty() && bFoe) Text.Reset();
-	if (!Text.IsEmpty() && bPrompt) Text += FString::Printf(TEXT("\n(%s)"), AshPad::Active() ? *AshPad::Button(AshOptions::KeyName(TEXT("Pad use"))) : *AshOptions::KeyName(TEXT("Activate")));
-	if (AshHandy::DisplayHidden()) Text.Reset();
+	if (!Text.IsEmpty() && bPrompt) Text += FString::Printf(TEXT("\n(%s%s)"), AshPad::Active() ? *AshPad::Button(AshOptions::KeyName(TEXT("Pad use"))) : *AshOptions::KeyName(TEXT("Activate")), bLifts ? TEXT(", hold to lift") : bDrags ? TEXT(", hold to drag") : TEXT(""));
+	if (AshHold::Holding()) Text = AshHold::Words();
+	if (AshHandy::DisplayHidden() || AshPick::IsOpen()) Text.Reset();
 	if (Text == FocusText) return;
 	FocusText = Text;
 	if (!GEngine || !GEngine->GameViewport) return;

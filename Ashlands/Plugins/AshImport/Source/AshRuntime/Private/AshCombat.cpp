@@ -6,6 +6,8 @@
 #include "AshWerewolf.h"
 #include "AshOptions.h"
 #include "AshRules.h"
+#include "AshHold.h"
+#include "AshPick.h"
 #include "AshStealth.h"
 #include "ash/script/Host.h"
 #include "AshGamepad.h"
@@ -110,7 +112,7 @@ public:
 		// An eye that opens the more nearly one is seen; about it a ring when somebody has heard something.
 		if (Eye >= 0.f || Ring > 0.f)
 		{
-			const FVector2f At = Mid + FVector2f(0.f, 104.f);
+			const FVector2f At = Mid - FVector2f(0.f, 118.f);
 			const FLinearColor C = Eye >= 1.f ? FLinearColor(0.95f, 0.35f, 0.2f, 0.95f) : FLinearColor(0.9f, 0.88f, 0.8f, 0.85f);
 			if (Eye >= 0.f)
 			{
@@ -215,9 +217,9 @@ public:
 				SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 10)).ColorAndOpacity(FLinearColor(0.75f, 0.85f, 1.f))
 				.ShadowOffset(FVector2D(1, 1)).Text_Lambda([this]() { return FText::FromString(Effects); })
 			]
-			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(FMargin(0, 130.f, 0, 0))
+			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(FMargin(0, 0, 0, 180.f))
 			[
-				SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 10)).ColorAndOpacity(FLinearColor(0.8f, 0.8f, 0.7f))
+				SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 11)).ColorAndOpacity(FLinearColor(0.8f, 0.8f, 0.7f))
 				.ShadowOffset(FVector2D(1, 1)).Text_Lambda([this]() { return FText::FromString(Stealth); })
 			]
 			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(FMargin(0, 100.f, 0, 0))
@@ -1031,6 +1033,7 @@ void UAshCombatSubsystem::LandPlayerSwing()
 	if (!Best)
 	{
 		UE_LOG(LogAshFight, Display, TEXT("Swing (%.2f) hits nothing"), PendingSwing);
+		AshHold::Strike(PC, Reach, PendingSwing);
 		return;
 	}
 	ash::combat::Hit H = ash::combat::meleeHit(PlayerStats(), Wp, ash::combat::AttackType(PendingType), PendingSwing, 0, Best->GetStats().attributes[ash::character::Agility]);

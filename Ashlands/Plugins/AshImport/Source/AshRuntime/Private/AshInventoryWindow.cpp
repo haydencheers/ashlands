@@ -244,6 +244,7 @@ void SAshBookWindow::Construct(const FArguments& InArgs)
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 12)[InvLabel(Title, BookInk, 19)]
 				+ SVerticalBox::Slot().FillHeight(1.f)[Inside.ToSharedRef()]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, InArgs._Effects.IsEmpty() ? 0 : 10, 0, 0)[InArgs._Effects.IsEmpty() ? SNullWidget::NullWidget : InvLabel(InArgs._Effects, BookInk, 15)]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 12, 0, 0)[Buttons]
 			]
 		]

@@ -41,7 +41,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogAshExterior, Log, All);
 namespace
 {
 constexpr float kExteriorDistantRadius = 400.f;  // cm: smaller statics are not drawn beyond the loaded cells
-constexpr float kExteriorSeaLevel = -10.f;       // original units: just below the shore vertices at 0 (spec/units.md §3)
+constexpr float kExteriorSeaLevel = -1.f;        // original units: just below the shore vertices at 0 (spec/units.md §3); what floats was put there for a sea at 0
 constexpr float kExteriorSeaCells = 100.f;       // each way from the player, past the distant land
 
 FString ExteriorFromUtf8(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }

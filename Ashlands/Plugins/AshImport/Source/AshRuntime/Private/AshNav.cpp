@@ -53,6 +53,7 @@ FVector FAshPath::Next(const AActor* Self, const FVector& Goal, const AActor* Go
 {
 	if (!Self || !Self->GetWorld()) return Goal;
 	Age += DeltaTime;
+	if ((StraightFor -= DeltaTime) > 0.f) return Goal;
 	if ((SightIn -= DeltaTime) <= 0.f)
 	{
 		SightIn = 0.4f;
@@ -76,6 +77,9 @@ FVector FAshPath::Next(const AActor* Self, const FVector& Goal, const AActor* Go
 			const ash::nav::Point From = ToGame(Self->GetActorLocation()), To = ToGame(Goal);
 			for (const ash::nav::Point& P : ash::nav::graphFor(*D, Cell, From, To).path(From, To))
 				Points.Add(FVector(P[0], -P[1], P[2]) * AshConvert::DefaultUnitScale);
+			// The plan begins at the nearest point of the paths, which may lie behind: whoever is past it goes on to the next. Going back for it
+			// every time the plan was made anew kept the guard of the prison ship walking to and fro (the owner, 30 December).
+			while (Points.Num() > 1 && FVector::Dist2D(Self->GetActorLocation(), Points[1]) < FVector::Dist2D(Points[0], Points[1]) + 20.0 && Clear(Self, Points[1], GoalActor)) Points.RemoveAt(0);
 			UE_LOG(LogAshNav, Verbose, TEXT("%s plans %d waypoints"), *Self->GetActorNameOrLabel(), Points.Num());
 		}
 	}

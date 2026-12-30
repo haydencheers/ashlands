@@ -175,3 +175,10 @@ pause 0.3
 do Ash.Goto 2600 146 345
 pause 1.5
 expect doing chargen class ~ facing 0
+# The original's rugs are nothing to walk into, and people stood in them up to the ankles: their feet lie on top (30 December).
+case: feet-lie-on-a-rug
+tags: quick
+cell: Seyda Neen, Census and Excise Office
+place 98 -120 300
+wait foot-left chargen door guard > 2 within 5
+wait foot-right chargen door guard > 2 within 5

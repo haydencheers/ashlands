@@ -190,6 +190,8 @@ void AAshPlayerCharacter::BeginPlay()
 	SoundSet->Sounds[int32(EAshSoundGen::SwimRight)] = Own("Swim Right");
 	SoundSet->Sounds[int32(EAshSoundGen::Land)] = Own("DefaultLand");
 	SoundSet->Splash = Own("DefaultLandWater");
+	// The water's look is one for all places: whoever left the last one under water left it as seen from below, flat and dull.
+	if (UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(this)) Assets->LookFromUnderWater(false);
 	// Water level: the top of the level's water plane (tagged "AshWater" by the importer).
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 		if (It->ActorHasTag(TEXT("AshWater")))
@@ -346,7 +348,7 @@ void AAshPlayerCharacter::UpdateSwimming(FVector2D In, float InUp)
 		}
 	}
 	// Underwater tint on the camera.
-	const bool bUnder = Camera->GetComponentLocation().Z < WaterLevel;
+	const bool bUnder = bHasWater && Camera->GetComponentLocation().Z < WaterLevel;  // a dry hold below the sea's height is no water
 	if (bUnder != bCameraUnder)
 	{
 		bCameraUnder = bUnder;

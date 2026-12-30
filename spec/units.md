@@ -37,4 +37,4 @@ Unreal is left-handed, z up, in centimetres. The importer (`AshConvert.h`) maps:
 
 The original draws water itself at height 0 (I); there is no water mesh in the data.
 - Many shore terrain vertices are exactly 0.
-- The importer's placeholder sea plane is 10 units **below** 0, so the sea and the terrain don't z-fight (flicker) where they coincide. This is a remaster choice (reported in review: "clippy" water on the Seyda Neen path).
+- The sea plane was 10 units **below** 0 until 30 December 2026 and is 1 below since, as what floats (planks, barrels) was placed for a sea at 0 and hung over the water. It is below at all so the sea and the terrain don't z-fight (flicker) where they coincide. This is a remaster choice (reported in review: "clippy" water on the Seyda Neen path).

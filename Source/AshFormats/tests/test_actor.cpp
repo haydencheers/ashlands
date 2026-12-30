@@ -415,7 +415,7 @@ TEST(pack_parts_that_bend_stand_as_the_originals) {
 TEST(npc_first_person_arms) {
     REQUIRE_DATA();
     Archives ar;
-    size_t npcs = 0, noHands = 0, otherSlots = 0, missing = 0;
+    size_t npcs = 0, noHands = 0, otherSlots = 0, missing = 0, shields = 0;
     std::map<std::string, bool> present;
     for (const auto& [k, b] : db().baseObjects()) {
         if (b.type != ash::esm::BaseType::Npc) continue;
@@ -426,7 +426,8 @@ TEST(npc_first_person_arms) {
             const bool arm = p.slot == ash::esm::SlotRightHand || p.slot == ash::esm::SlotLeftHand ||
                              p.slot == ash::esm::SlotRightWrist || p.slot == ash::esm::SlotLeftWrist ||
                              (p.slot >= ash::esm::SlotRightForearm && p.slot <= ash::esm::SlotLeftUpperArm);
-            otherSlots += !arm;
+            otherSlots += !arm && p.slot != ash::esm::SlotShield;
+            shields += p.slot == ash::esm::SlotShield;
             hands |= p.slot == ash::esm::SlotRightHand;
             const std::string key = BsaArchive::normalize("meshes\\" + p.model);
             auto it = present.find(key);
@@ -441,6 +442,7 @@ TEST(npc_first_person_arms) {
     std::printf("    %zu NPCs: %zu without hands, %zu missing meshes\n", npcs, noHands, missing);
     CHECK_EQ(otherSlots, size_t(0));
     CHECK(noHands < npcs / 100);
+    CHECK(shields > 0);  // on the arm of whoever carries one
     CHECK(missing < npcs / 100);
 }
 

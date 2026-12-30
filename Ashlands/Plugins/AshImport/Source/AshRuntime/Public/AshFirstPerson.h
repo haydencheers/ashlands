@@ -52,7 +52,7 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Torch;
 	FString TorchModel;
 	void Carry(const ash::esm::BaseObject* Lit, float DeltaTime);
-	float Swing = 0.f, Lag = 0.f, SawYaw = 0.f;
+	float Swing = 0.f, Lag = 0.f, SawYaw = 0.f, Guard = 0.f;
 	UPROPERTY() TObjectPtr<UAshClip> Playing;
 	FString Look, HeldModel, Skeleton;
 	float EquipLeft = 0.f;

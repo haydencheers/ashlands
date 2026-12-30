@@ -310,6 +310,25 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	FVector Loc = Owner->GetActorLocation();
 	if (Package == EPackage::Travel || Package == EPackage::Escort) Target = Dest;
 	const float Remaining = float(FVector::Dist2D(Target, Loc));
+	// Whoever is sent somewhere arrives: five metres walked in eight seconds and still in the same place is a ring, and from there they go straight.
+	if (Package == EPackage::Travel || Package == EPackage::Escort)
+	{
+		if (RingTime <= 0.f) { RingFrom = RingLast = Loc; RingWay = 0.f; }
+		RingWay += float(FVector::Dist2D(Loc, RingLast));
+		RingLast = Loc;
+		if ((RingTime += DeltaTime) > 8.f)
+		{
+			if (RingWay > 500.f && FVector::Dist2D(Loc, RingFrom) < 250.0 && Remaining > 100.f)
+			{
+				++Rings;
+				Path.Straight(6.f);
+				SlipTime = StuckSlipSeconds;
+				UE_LOG(LogAshWander, Display, TEXT("%s walked %.0f cm and is where they were: straight on"), *Owner->GetActorNameOrLabel(), RingWay);
+			}
+			RingTime = 0.f;
+		}
+	}
+	else RingTime = 0.f;
 	// Random walks go straight; errands follow the pathgrid.
 	// Up to the breast in water they go straight, as when they swim: the paths would lead them back out.
 	const bool bWet = Body && Body->bHasWater && Body->bCanSwim && Loc.Z < Body->WaterLevel - Body->BodyTop * 0.6f && Package != EPackage::Wander;

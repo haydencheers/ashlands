@@ -134,6 +134,10 @@ NpcLook resolveFirstPerson(const WorldDatabase& db, const BaseObject& npc) {
     for (ActorPart& part : look.parts) {
         const bool arm = part.slot == SlotRightHand || part.slot == SlotLeftHand || part.slot == SlotRightWrist ||
                          part.slot == SlotLeftWrist || (part.slot >= SlotRightForearm && part.slot <= SlotLeftUpperArm);
+        if (part.slot == SlotShield) {  // as it is: it hangs on a bone these arms have as well
+            arms.push_back(std::move(part));
+            continue;
+        }
         if (!arm) continue;
         // Hands are named "..._hands.1st" where the body part is "..._hand" or "..._hands".
         std::string base = toLowerAscii(part.bodyPart);

@@ -180,14 +180,13 @@ TArray<FIntPoint> SizesFor(bool bFull)
 {
 	const FIntPoint D = Desktop();
 	TArray<FIntPoint> Out = {{1280, 720}, {1280, 800}, {1366, 768}, {1600, 900}, {1920, 1080}, {1920, 1200}, {2560, 1080}, {2560, 1440}, {2560, 1600}, {2880, 1800}, {3440, 1440}, {3840, 1600},
-		{3840, 2160}, {3840, 2400}, {5120, 1440}, {5120, 2160}, {5120, 2880}, {6016, 3384}, {7680, 2160}, {7680, 4320}}, Card;
+		{3840, 2160}, {3840, 2400}, {5120, 1440}, {5120, 2160}, {5120, 2880}, {6016, 3384}, {7680, 2160}, {7680, 4320}};
 	Out.RemoveAll([&](const FIntPoint& S) { return S.X > D.X || S.Y > D.Y; });
-	// Less than the whole desktop is the graphics card's to show.
-	if (bFull && !TestRun() && UKismetSystemLibrary::GetSupportedFullscreenResolutions(Card))
+	// Full screen is the whole desktop with the game drawn at the size chosen: of the desktop's own shape, or it would be stretched.
+	if (bFull)
 	{
-		// Whatever the card and the screen agree on, from 1280 x 720 up, listed above or not.
-		Out.Reset();
-		for (const FIntPoint& S : Card) if (S.X >= 1280 && S.Y >= 720 && S.X <= D.X && S.Y <= D.Y) Out.AddUnique(S);
+		for (const float Share : {0.5f, 0.6666667f, 0.75f, 0.8333333f}) Out.AddUnique(FIntPoint(FMath::RoundToInt(D.X * Share * 0.5f) * 2, FMath::RoundToInt(D.Y * Share * 0.5f) * 2));
+		Out.RemoveAll([&](const FIntPoint& S) { return S.Y < 720 || FMath::Abs(float(S.X) * D.Y / (float(S.Y) * D.X) - 1.f) > 0.005f; });
 	}
 	Out.AddUnique(D);
 	Out.Sort([](const FIntPoint& A, const FIntPoint& B) { return int64(A.X) * A.Y < int64(B.X) * B.Y; });
@@ -198,12 +197,17 @@ void ApplyScreen()
 {
 	UGameUserSettings* G = GEngine && !TestRun() && FApp::CanEverRender() ? GEngine->GetGameUserSettings() : nullptr;
 	if (!G) return;
-	const FIntPoint Size = AshOptions::Resolution();
-	G->SetFullscreenMode(!AshOptions::FullScreen() ? EWindowMode::Windowed : Size == Desktop() ? EWindowMode::WindowedFullscreen : EWindowMode::Fullscreen);
-	G->SetScreenResolution(Size);
+	// Unreal's full screen is a window without a frame, as large as the desktop whatever size it is asked for: a smaller one did nothing (the owner,
+	// 30 December). The size chosen is that of the game's picture, which is then scaled to the screen; menus and writing stay sharp.
+	const FIntPoint Size = AshOptions::Resolution(), Whole = Desktop();
+	const bool bFull = AshOptions::FullScreen(), bLess = bFull && Size.X < Whole.X;
+	if (IConsoleVariable* Share = IConsoleManager::Get().FindConsoleVariable(TEXT("r.SecondaryScreenPercentage.GameViewport"))) Share->Set(bLess ? 100.f * Size.X / Whole.X : bFull ? 100.f : 0.f, ECVF_SetByGameOverride);
+	G->SetFullscreenMode(bFull ? EWindowMode::WindowedFullscreen : EWindowMode::Windowed);
+	G->SetScreenResolution(bFull ? Whole : Size);
 	G->ApplyResolutionSettings(false);
 	G->ConfirmVideoMode();
 	G->SaveSettings();
+	UE_LOG(LogTemp, Display, TEXT("Screen: %s, %d x %d of %d x %d"), bFull ? TEXT("full") : TEXT("window"), Size.X, Size.Y, Whole.X, Whole.Y);
 }
 
 
@@ -274,7 +278,7 @@ void AshOptions::Apply()
 	GetMutableDefault<UUserInterfaceSettings>()->ApplicationScale = TextSize();
 	// A size asked for at the start (launch-test.ps1 -Width) counts for that time.
 	static bool bScreen = false;
-	if (!bScreen && ScreenChosen() && !FParse::Param(FCommandLine::Get(), TEXT("AshScreen"))) ApplyScreen();
+	if (!bScreen && ScreenChosen() && (!FParse::Param(FCommandLine::Get(), TEXT("AshScreen")) || (AshOptions::FullScreen() && FParse::Param(FCommandLine::Get(), TEXT("fullscreen"))))) ApplyScreen();
 	bScreen = true;
 	if (GEngine) GEngine->DisplayGamma = Brightness();
 	AshColours::Choose(PlainColours());

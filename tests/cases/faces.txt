@@ -16,6 +16,22 @@ wait mouth arrille == 0 within 15
 pause 3
 hold mouth arrille == 0 for 2
 
+# A pause holds the line and the mouth alike: after a pause longer than the line, the lips go on with the rest of it.
+case: a-pause-holds-the-mouth
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+face arrille
+run "arrille"->Say "Vo\h\m\Hlo_HM001.mp3" ""
+wait mouth arrille > 0.4 within 4
+do Ash.Menu
+expect menu == 1
+pause 15
+do Ash.Pad Escape
+expect menu == 0
+wait mouth arrille < 0.15 within 4
+wait mouth arrille > 0.3 within 5
+wait mouth arrille == 0 within 15
+
 case: a-line-with-no-sound-file-leaves-the-mouth-shut
 cell: Seyda Neen, Arrille's Tradehouse
 face arrille

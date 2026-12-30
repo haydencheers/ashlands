@@ -177,6 +177,7 @@ AStaticMeshActor* SpawnMesh(UWorld* World, const FTransform& T, UStaticMesh* Mes
 	UStaticMeshComponent* C = A->GetStaticMeshComponent();
 	C->SetMobility(EComponentMobility::Movable);
 	C->SetStaticMesh(Mesh);
+	AshRugs::Lay(C);
 	if (!bMovable) C->SetMobility(EComponentMobility::Static);
 	return A;
 }

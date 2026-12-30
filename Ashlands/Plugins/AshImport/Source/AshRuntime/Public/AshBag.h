@@ -56,6 +56,7 @@ ASHRUNTIME_API FAshBagRow Row(UGameInstance* GI, const FString& Id);  // all but
 ASHRUNTIME_API FAshItemFacts Facts(UGameInstance* GI, const FString& Id);
 // What is worn or wielded in the same place (two for rings); none if the item is itself in use.
 ASHRUNTIME_API TArray<FString> Rivals(UGameInstance* GI, const FString& Id);
+ASHRUNTIME_API FString Effects(UGameInstance* GI, const FString& Id);  // what its magic does, a line for each; empty if it has none
 ASHRUNTIME_API const TCHAR* Name(EAshBagKind Kind);
 ASHRUNTIME_API const TCHAR* Name(EAshBagSort Sort);
 // The difference a line makes against the same line of what is worn: above zero is better, below is worse.

@@ -882,3 +882,22 @@ The first entries were written the same morning, some hours after the work, from
   set in the options (`AshWheel.cpp`).
 - **Decided by:** the owner wished for it, chose LB and the d-pad for the journal, and that the game pauses instead of slowing down. Mine, with the owner's yes: eight places, the tap, the rest of the d-pad. LT for filling instead of LB, which turns the pages there.
 - **Checked:** five cases (`wheel.txt`); pictures of it empty, full and over the inventory. **Not checked:** a real controller; the mouse.
+
+### The owner's second play test (30 December, evening)
+- **The guard walked to and fro at the top of the ramp:** a way is planned anew every six seconds and began at the nearest point, which could lie behind him. He goes on from where he is now, and whoever is sent somewhere, walks five metres in eight seconds and is still in the same place goes straight on (`AshNav.cpp`, `AshWanderComponent.cpp`). **Not certain:** the fault itself was never seen again here, at 20, 60 and 90 pictures a second; the cause is read from the code and the owner's log. Two cases more of the walk.
+- **Face and hair with a controller:** LB and RB, and Y, did it, but nothing on the screen by them said so. The arrows bear their buttons now, hair has LT and RT as well, the sex says it is a click of the left stick, and all of them change with the device in use at once (`face-by-controller`).
+- **Feet in the rug:** the original marks rugs as nothing to walk into, so everybody stood 4 cm deep in them. Feet feel thin, broad, level pieces now, and toes the edge of one; rugs are no more solid than before (`feet-lie-on-a-rug`).
+- **A mouth stayed shut after a pause:** the lips went by the clock on the wall while the voice was held. They go by the voice's own clock (`a-pause-holds-the-mouth`, which fails without it). Whether one looked at him had nothing to do with it.
+- **Asked:** the third person is the View button held, V on the keyboard.
+- **Decided by:** the owner reported all of it; the buttons are mine. **Not checked:** by eye (the owner was playing); a real controller.
+
+### The owner's third play test (30 December, night)
+- **A shield was not to be seen:** the first-person arms left it out. It is on the arm now, held low and to the left in guard so that one sees whom one guards against. Seen in pictures.
+- **A new resolution did nothing:** Unreal's full screen on a desktop is a window without a frame, always as large as the desktop. The size chosen is now that of the game's picture, scaled to the screen, with menus as sharp as before; only sizes of the screen's own shape are offered. It is set again at the start with `-Fullscreen` as well. Seen at 1280 x 720 on a 4K picture without a window; **not** on a real monitor.
+- **The sea was too low:** it lay 13 cm under the height the data is made for, against flicker at the shore. It is 1.3 cm now; planks lie on the water, and four views of Seyda Neen's shore show no flicker (spec/units.md).
+- **Its pattern:** seven plain waves crossing each other made a weave. Patches of waves of six sizes, which come and go, took their place; small ones fade with distance.
+- **The sea turned flat and opaque after the wreck:** in a dry room below the sea's height the eye was held to be under water, and the look water has from below stayed on everywhere until one next came up out of it. Seen by going the owner's way through the lower deck, and gone after the change (`a-dry-hold-is-no-water`).
+- **Locks** say their level to whoever looks at them, and name the key if the player has it or cannot pick the lock (`a-lock-says-its-level`). **Scrolls** say what they do under their writing (`a-scroll-says-what-it-does`).
+- **Asked, and left as it is:** Fire Bite does 15 to 30 by its record, 20 when measured (`fire-bite-by-the-book`), and small beasts have little more than that. The dead ghost ends leaning back and hip-deep in the floor by its own movement in the data. Velfred speaks of the ash statues only while the player carries none: the data asks for exactly none (`velfred-and-the-ash-statues`). Of 1,226 beds in the data 659 have an owner and 124 a faction; those on ships mostly have none.
+- **Mounts:** wished for later; on the list with the other new things (remaining.md 54).
+- **Decided by:** the owner reported and asked; how the size is applied, the place of the shield and when a key is named are mine.

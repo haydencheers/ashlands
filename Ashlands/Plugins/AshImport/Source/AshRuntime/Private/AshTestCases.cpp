@@ -453,6 +453,13 @@ private:
 			return N(0);
 		}
 		if (Head == TEXT("splashes") || Head == TEXT("splash-power")) { const UAshRippleSubsystem* S = World()->GetSubsystem<UAshRippleSubsystem>(); return N(!S ? 0.f : Head == TEXT("splashes") ? float(S->Splashes) : S->LastPower); }  // water thrown up so far; how fast the last went up
+		if (Head == TEXT("effects")) return Yes(AshBag::Effects(World()->GetGameInstance(), Rest));  // of a thing, as its page says them
+		if (Head == TEXT("water-dull"))  // whether water looks as it does from below
+		{
+			const UAshAssetSubsystem* A = UAshAssetSubsystem::Get(World());
+			UMaterialInstanceDynamic* Look = A ? A->WaterMaterial() : nullptr;
+			return Look ? N(Look->K2_GetScalarParameterValue(TEXT("Roughness")) > 0.5f ? 1 : 0) : No(TEXT("no water"));
+		}
 		if (Head == TEXT("rings")) { const UAshRippleSubsystem* S = World()->GetSubsystem<UAshRippleSubsystem>(); return N(S ? S->Made : 0); }
 		if (Head == TEXT("afloat") || Head == TEXT("air"))  // whether someone swims; how long their breath lasts
 		{
@@ -1020,7 +1027,7 @@ private:
 			const UAshReferenceComponent* R = Ref(Rest);
 			return R ? N(FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(R->GetOwner()->GetActorUpVector().Z, -1.0, 1.0)))) : No(TEXT("no ") + Rest + TEXT(" here"));
 		}
-		if (Head == TEXT("looks") || Head == TEXT("legs") || Head == TEXT("foot") || Head == TEXT("facing") || Head == TEXT("mouth") || Head == TEXT("eyes") || Head == TEXT("face") || Head == TEXT("levels"))
+		if (Head == TEXT("looks") || Head == TEXT("legs") || Head == TEXT("foot") || Head == TEXT("foot-left") || Head == TEXT("foot-right") || Head == TEXT("facing") || Head == TEXT("mouth") || Head == TEXT("eyes") || Head == TEXT("face") || Head == TEXT("levels"))
 		{
 			// Of a person: how far the head is turned (degrees), how much the legs go their own way (0-1), how uneven the ground
 			// under the two feet is taken to be (cm), and how far off the player is from straight ahead of the body (degrees).
@@ -1033,6 +1040,8 @@ private:
 			if (Head == TEXT("face")) return N(Pose->HasFace() ? 1 : 0);
 			if (Head == TEXT("looks")) return N(Pose->LookYaw());
 			if (Head == TEXT("legs")) return N(Pose->LegWeight());
+			if (Head == TEXT("foot-left")) return N(Pose->FootLift(0));
+			if (Head == TEXT("foot-right")) return N(Pose->FootLift(1));
 			if (Head == TEXT("foot")) return N(FMath::Abs(Pose->FootLift(0) - Pose->FootLift(1)));
 			return N(FMath::Abs(FMath::FindDeltaAngleDegrees(float(R->GetOwner()->GetActorRotation().Yaw) - 90.f, float((P->GetActorLocation() - R->GetOwner()->GetActorLocation()).Rotation().Yaw))));
 		}

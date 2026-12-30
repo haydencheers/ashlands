@@ -653,6 +653,12 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 					else Text += FString::Printf(TEXT("\nWeight %.1f   Value %d"), Wt, Val);
 				}
 			if ((IsItem(R) || IsContainer(R) || Scripts->IsBed(R)) && !TheftOwner(R).IsEmpty()) Text += TEXT("\n(owned)");
+			if (IsContainer(R))
+			{
+				const UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>();
+				const int32* Now = State ? State->Locks.Find(R->Key()) : nullptr;
+				if (const FString Lock = AshLocks::LockWords(GetGameInstance(), Now ? *Now : R->LockLevel, R->KeyId); !Lock.IsEmpty()) Text += TEXT("\n") + Lock;
+			}
 			if (const FString Trap = AshLocks::TrapWords(GetGameInstance(), R, R->TrapSpell); !Trap.IsEmpty()) Text += TEXT("\n") + Trap;
 		}
 		else if (Travel)
@@ -661,6 +667,7 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 			if (UAshDoorComponent* D = Travel->FindDoor(PC))
 			{
 				Text = D->DestCellName.IsEmpty() ? FString(TEXT("Door")) : FString::Printf(TEXT("Door to %s"), *D->DestCellName);
+				if (const FString Lock = AshLocks::LockWords(GetGameInstance(), D->LockLevel, D->KeyId); !Lock.IsEmpty()) Text += TEXT("\n") + Lock;
 				if (const FString Trap = AshLocks::TrapWords(GetGameInstance(), D->GetOwner()->FindComponentByClass<UAshReferenceComponent>(), D->TrapSpell); !Trap.IsEmpty()) Text += TEXT("\n") + Trap;
 			}
 		}
@@ -795,6 +802,7 @@ void UAshInventorySubsystem::ShowBook(const FString& Id, UAshReferenceComponent*
 		.Title(DisplayName(Id))
 		.Markup(Text)
 		.Scroll(B->book->scroll)
+		.Effects(AshBag::Effects(GetGameInstance(), Id))
 		.CanTake(R && !R->IsDisabled())
 		.OnTake(FSimpleDelegate::CreateLambda([this]()
 		{

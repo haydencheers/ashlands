@@ -126,6 +126,9 @@ private:
 	FString FollowCell;
 	bool bPackageDone = false;
 	float SlipTime = 0.f;
+	float RingTime = 0.f, RingWay = 0.f;  // of an errand: whether they walk and get nowhere
+	FVector RingFrom = FVector::ZeroVector, RingLast = FVector::ZeroVector;
+	int32 Rings = 0;
 	FAshPath Path;
 	TArray<FVector> Stops;       // of the streets about their home, once looked up
 	bool bStopsKnown = false, bStroll = false;

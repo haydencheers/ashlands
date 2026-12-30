@@ -13,6 +13,8 @@ ASHRUNTIME_API bool TryUnlock(UObject* Context, int32 LockLevel, const FString& 
 // The player goes to open a trapped thing: a probe that is good enough clears the trap first, and the thing stays shut this time
 // (true). Else it goes off, at nobody if it is opened from afar by telekinesis. Either way the trap is spent.
 ASHRUNTIME_API bool SpringTrap(UObject* Context, const UAshReferenceComponent* Ref, const FString& TrapSpell);
+// What one who looks at it can tell of a lock: its level, and the key it wants where the player has it or cannot pick it.
+ASHRUNTIME_API FString LockWords(UGameInstance* GI, int32 LockLevel, const FString& KeyId);
 // What one who looks at it can tell of a trap: nothing if there is none, or none they would notice (spec/rules.md 14).
 ASHRUNTIME_API FString TrapWords(UGameInstance* GI, const UAshReferenceComponent* Ref, const FString& TrapSpell);
 }

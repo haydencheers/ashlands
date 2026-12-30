@@ -196,3 +196,28 @@ answer 0
 wait controls == 1 within 60
 until off 195 100 chargen boat guard 2 < 160 do face chargen boat guard 2 then Ash.Move 0.8 0 0.25 every 0.25 within 40
 expect held-up chargen boat guard 2 < 0.5
+
+# The same walk with the player elsewhere: waiting below, and in his way at the turn.
+case: the-guard-goes-up-with-nobody-behind
+cell: new game
+pace: real
+wait chargen-menu != 0 within 60
+do Ash.ChargenOk Tester
+wait box == 1 within 60
+answer 0
+wait controls == 1 within 60
+wait off 195 100 chargen boat guard 2 < 160 within 45
+
+case: the-guard-gets-past-the-player
+cell: new game
+pace: real
+wait chargen-menu != 0 within 60
+do Ash.ChargenOk Tester
+wait box == 1 within 60
+answer 0
+wait controls == 1 within 60
+place 144 8 40
+wait box == 1 within 30
+answer 0
+wait off 195 100 chargen boat guard 2 < 160 within 50
+

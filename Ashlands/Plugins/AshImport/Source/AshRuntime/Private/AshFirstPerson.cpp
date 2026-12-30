@@ -155,11 +155,14 @@ void UAshFirstPersonComponent::FollowEye()
 	// an Unreal camera.
 	const FQuat Turn(FRotator(0.f, 90.f, 0.f));
 	const FVector Eye = Arms->GetBoneIndex(TEXT("Camera")) != INDEX_NONE ? Arms->GetBoneLocationByName(TEXT("Camera"), EBoneSpaces::ComponentSpace) : FVector(0.f, 0.f, 165.f);
-	Arms->SetRelativeLocationAndRotation(-Turn.RotateVector(Eye), Turn);
+	// A shield held up is as wide as the view: it is held lower and to the left, so that one sees whom one guards against.
+	Arms->SetRelativeLocationAndRotation(-Turn.RotateVector(Eye) + Guard * FVector(14.f, -24.f, -17.f), Turn);
 }
 
 void UAshFirstPersonComponent::Update(const FAshArmsState& State, float DeltaTime)
 {
+	const UAshInventorySubsystem* Worn = UAshInventorySubsystem::Get(this);
+	Guard = FMath::FInterpTo(Guard, State.bBlocking && State.bReady && Worn && Worn->Equipped.Contains(TEXT("armor8")) ? 1.f : 0.f, DeltaTime, 16.f);
 	if (State.Cast >= 0.f) Carry(State.Torch, DeltaTime);
 	if (State.Cast >= 0.f && Build(nullptr))
 	{

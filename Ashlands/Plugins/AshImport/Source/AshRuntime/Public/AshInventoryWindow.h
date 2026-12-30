@@ -18,6 +18,7 @@ public:
 		SLATE_ARGUMENT(FString, Title)
 		SLATE_ARGUMENT(FString, Markup)
 		SLATE_ARGUMENT(bool, Scroll)
+		SLATE_ARGUMENT(FString, Effects)  // of a scroll, under its writing
 		SLATE_ARGUMENT(bool, CanTake)
 		SLATE_EVENT(FSimpleDelegate, OnTake)
 		SLATE_EVENT(FSimpleDelegate, OnClose)

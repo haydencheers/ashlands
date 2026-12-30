@@ -99,6 +99,13 @@ private:
 	FVector Slope[2] = {FVector::UpVector, FVector::UpVector};
 };
 
+// Rugs and the like: the original marks them as nothing to walk into, so people stood up to the ankles in them. Feet feel them; nothing else does.
+namespace AshRugs
+{
+	void Lay(class UStaticMeshComponent* Piece);  // does nothing for what is not thin, broad and level
+	float Top(const FVector& Under, float Highest);  // the top of the one that lies over this point, at most so much higher; else Under's own height
+}
+
 namespace AshAnim
 {
 	// Clip is a UAshClip or a UAnimSequence.

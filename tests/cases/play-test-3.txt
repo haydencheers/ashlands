@@ -1,0 +1,58 @@
+# What the owner's third play test brought up (30 December, night).
+
+# A dry hold below the sea's height was taken for water, and the sea outside kept the flat look it has from below.
+case: a-dry-hold-is-no-water
+cell: Unexplored Shipwreck, Lower Level
+do Ash.Goto 5625 -6132 -107
+pause 1
+go outdoors by -40467 -55045 402
+pause 1
+expect water-dull == 0
+
+# Velfred speaks of the ash statues only while none of them is in the player's bag: the data asks for exactly none.
+case: velfred-and-the-ash-statues
+cell: Seyda Neen, Fargoth's House
+run PlaceAtPC "velfred" 1 150 0
+wait here velfred == 1 within 5
+run AddTopic "ash statue"
+run Player->AddItem "misc_6th_ash_statue_01" 1
+do Ash.Talk velfred
+wait speaker == velfred within 5
+ask ash statue
+pause 1
+expect fighting velfred == 0
+do Ash.Goodbye
+run Player->RemoveItem "misc_6th_ash_statue_01" 1
+do Ash.Talk velfred
+wait speaker == velfred within 5
+ask ash statue
+wait fighting velfred == 1 within 5
+
+# A lock says its level to whoever looks at it, and the key it wants if it cannot be picked.
+case: a-lock-says-its-level
+cell: Seyda Neen, Census and Excise Office
+place 258 300 200
+face #172860
+wait focus ~ Locked, level within 3
+
+# What a scroll does stands under its writing.
+case: a-scroll-says-what-it-does
+cell: Seyda Neen, Fargoth's House
+expect effects sc_ondusisunhinging ~ Open
+expect effects bk_ABCs !~ Open
+
+# Fire Bite takes 15 to 30, as its record says, and once.
+case: fire-bite-by-the-book
+cell: Seyda Neen, Fargoth's House
+run PlaceAtPC "rat" 1 120 0
+wait here rat == 1 within 5
+run "rat"->SetHealth 100
+run "rat"->SetFight 0
+face rat
+run Player->AddSpell "fire bite"
+run Player->SetDestruction 100
+run Player->SetMagicka 200
+do Ash.Cast fire bite
+pause 3
+expect health rat <= 85
+expect health rat >= 70

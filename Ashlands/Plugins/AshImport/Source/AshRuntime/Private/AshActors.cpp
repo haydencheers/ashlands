@@ -222,6 +222,33 @@ void UAshPoseComponent::Pose()
 	RefreshBoneTransforms();
 }
 
+static TArray<TWeakObjectPtr<UStaticMeshComponent>> GRugs;
+
+void AshRugs::Lay(UStaticMeshComponent* Piece)
+{
+	if (!Piece || !Piece->GetStaticMesh()) return;
+	const FVector Size = Piece->GetStaticMesh()->GetBoundingBox().GetSize() * Piece->GetComponentScale().GetAbs();
+	if (Size.Z > 8.0 || Size.X < 60.0 || Size.Y < 60.0 || Piece->GetUpVector().Z < 0.99) return;
+	GRugs.RemoveAllSwap([](const TWeakObjectPtr<UStaticMeshComponent>& R) { return !R.IsValid(); });
+	GRugs.Add(Piece);
+}
+
+float AshRugs::Top(const FVector& Under, float Highest)
+{
+	float Best = float(Under.Z);
+	for (const TWeakObjectPtr<UStaticMeshComponent>& R : GRugs)
+	{
+		const UStaticMeshComponent* C = R.Get();
+		if (!C || !C->IsVisible() || !C->GetStaticMesh() || !C->Bounds.GetBox().IsInsideXY(Under)) continue;
+		const FBox Box = C->GetStaticMesh()->GetBoundingBox();
+		const FVector In = C->GetComponentTransform().InverseTransformPosition(Under);
+		if (In.X < Box.Min.X || In.X > Box.Max.X || In.Y < Box.Min.Y || In.Y > Box.Max.Y) continue;
+		const float Z = float(C->GetComponentTransform().TransformPosition(FVector(In.X, In.Y, Box.Max.Z)).Z);
+		if (Z > Best && Z < float(Under.Z) + Highest) Best = Z;
+	}
+	return Best;
+}
+
 // How fast they really move, whom they look at, and the ground under each foot.
 void UAshPoseComponent::Live(float DeltaTime)
 {
@@ -306,8 +333,19 @@ void UAshPoseComponent::Live(float DeltaTime)
 		FVector Lie = FVector::UpVector;
 		if (GetWorld()->LineTraceSingleByChannel(Hit, FVector(Foot.X, Foot.Y, Floor + 45.f), FVector(Foot.X, Foot.Y, Floor - 45.f), ECC_Visibility, Q) && !Hit.bStartPenetrating)
 		{
-			Want = FMath::Clamp(float(Hit.ImpactPoint.Z) - Floor, -30.f, 30.f) / Tall;
+			Want = FMath::Clamp(AshRugs::Top(Hit.ImpactPoint, 8.f) - Floor, -30.f, 30.f) / Tall;
 			if (Hit.ImpactNormal.Z > 0.7f) Lie = GetComponentQuat().UnrotateVector(Hit.ImpactNormal);
+			// The toes may lie on what the ankle is beside: the edge of a rug, a low sill. The foot goes up with them; a stair is too high for that.
+			const FVector Toes = Foot + GetComponentQuat().RotateVector(FVector(0, -17, 0)), Aside = GetComponentQuat().RotateVector(FVector(7, 0, 0));
+			const float Tread = float(Hit.ImpactPoint.Z);
+			for (const FVector& At2 : {Toes + Aside, Toes - Aside})
+			{
+				FHitResult Toe;
+				if (Lie.Z < 0.99) break;
+				float Top = AshRugs::Top(FVector(At2.X, At2.Y, Tread), 8.f);
+				if (GetWorld()->LineTraceSingleByChannel(Toe, FVector(At2.X, At2.Y, Tread + 6.f), FVector(At2.X, At2.Y, Tread), ECC_Visibility, Q) && !Toe.bStartPenetrating) Top = FMath::Max(Top, float(Toe.ImpactPoint.Z));
+				Want = FMath::Max(Want, FMath::Clamp(Top - Floor, -30.f, 30.f) / Tall);
+			}
 		}
 		Lift[I] = FMath::FInterpTo(Lift[I], Want, DeltaTime, 14.f);
 		Slope[I] = FMath::VInterpNormalRotationTo(Slope[I], Lie, DeltaTime, 240.f);

@@ -18,6 +18,10 @@
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshVoice, Log, All);
 
+// The voice of somebody in the world is held while the game stands still, and the mouth with it: by the clock on the wall it was done before
+// the voice was (the owner, 30 December). One that comes from nowhere goes on.
+static double SpeechClock(const UWorld* World, const UAshReferenceComponent* Speaker) { return !World ? 0.0 : Speaker ? World->GetAudioTimeSeconds() : World->GetRealTimeSeconds(); }
+
 void UAshVoiceSubsystem::Say(UAshReferenceComponent* Speaker, const FString& SoundPath, const FString& Subtitle)
 {
 	const FString Key = Speaker ? Speaker->Key() : FString(TEXT("player"));
@@ -27,7 +31,7 @@ void UAshVoiceSubsystem::Say(UAshReferenceComponent* Speaker, const FString& Sou
 	UAshSoundWave* Wave = AshSoundAsset(this, SoundPath);
 	const UWorld* World = GetGameInstance()->GetWorld();
 	S.Wave = Wave;
-	S.Began = World ? World->GetRealTimeSeconds() : 0.0;
+	S.Began = SpeechClock(World, Speaker);
 	if (Wave && Speaker && Speaker->GetOwner())
 		S.Audio = UGameplayStatics::SpawnSoundAttached(Wave, Speaker->GetOwner()->GetRootComponent(), NAME_None, FVector(0, 0, 120),
 			EAttachLocation::KeepRelativeOffset, /*bStopWhenAttachedToDestroyed*/ true);
@@ -59,7 +63,7 @@ float UAshVoiceSubsystem::Loudness(const UAshReferenceComponent* Speaker) const
 	const FSpeech* S = Speaking.Find(Speaker ? Speaker->Key() : FString(TEXT("player")));
 	const UWorld* World = GetGameInstance()->GetWorld();
 	if (!S || !World || !S->Wave.IsValid() || (S->bAudible && !(S->Audio.IsValid() && S->Audio->IsPlaying()))) return 0.f;
-	return S->Wave->Loudness(float(World->GetRealTimeSeconds() - S->Began));
+	return S->Wave->Loudness(float(SpeechClock(World, Speaker) - S->Began));
 }
 
 void UAshVoiceSubsystem::StopAll()

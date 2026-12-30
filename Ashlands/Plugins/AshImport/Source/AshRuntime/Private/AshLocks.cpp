@@ -130,6 +130,21 @@ bool AshLocks::TryUnlock(UObject* Context, int32 LockLevel, const FString& KeyId
 	return true;
 }
 
+FString AshLocks::LockWords(UGameInstance* GI, int32 LockLevel, const FString& KeyId)
+{
+	if (!GI || LockLevel <= 0) return FString();
+	FString Out = FString::Printf(TEXT("Locked, level %d"), LockLevel);
+	UAshInventorySubsystem* Inv = GI->GetSubsystem<UAshInventorySubsystem>();
+	const UAshScriptSubsystem* Sc = GI->GetSubsystem<UAshScriptSubsystem>();
+	const ash::esm::WorldDatabase* D = Sc ? Sc->World() : nullptr;
+	const ash::esm::BaseObject* Key = D && !KeyId.IsEmpty() ? D->findItem(TCHAR_TO_UTF8(*KeyId)) : nullptr;
+	if (!Inv || !Key) return Out;
+	const FTool Pick = BestTool(GI, ash::esm::BaseType::Lockpick);
+	if (Inv->PlayerInventory().count(TCHAR_TO_UTF8(*KeyId.ToLower())) > 0) Out += TEXT("\nYou have the ") + LockName(*Key);
+	else if (!Pick.Item || Pick.Power < LockLevel) Out += TEXT("\nNeeds the ") + LockName(*Key);
+	return Out;
+}
+
 FString AshLocks::TrapWords(UGameInstance* GI, const UAshReferenceComponent* Ref, const FString& TrapSpell)
 {
 	const ash::esm::SpellData* Spell = TrapOf(GI, Ref, TrapSpell);

@@ -98,6 +98,17 @@ void SetBagSetting(const TCHAR* Key, bool bOn)
 FString Short(float V) { return FString::SanitizeFloat(FMath::RoundToFloat(V * 100.f) / 100.f, 0); }
 }  // namespace
 
+FString AshBag::Effects(UGameInstance* GI, const FString& Id)
+{
+	const UAshScriptSubsystem* Sc = GI ? GI->GetSubsystem<UAshScriptSubsystem>() : nullptr;
+	const ash::esm::WorldDatabase* D = Sc ? Sc->World() : nullptr;
+	const ash::esm::BaseObject* B = D ? D->findItem(TCHAR_TO_UTF8(*Id)) : nullptr;
+	const ash::esm::EnchantmentData* En = B && B->item && !B->item->enchantment.empty() ? D->findEnchantment(B->item->enchantment) : nullptr;
+	TArray<FString> Lines;
+	if (En) for (const ash::esm::MagicEffect& E : En->effects) Lines.Add(Describe(E, En->type == 3));
+	return FString::Join(Lines, TEXT("\n"));
+}
+
 // ---- What an item is ----------------------------------------------------------------------------------------
 
 EAshBagKind AshBag::KindOf(const ash::esm::BaseObject* B)

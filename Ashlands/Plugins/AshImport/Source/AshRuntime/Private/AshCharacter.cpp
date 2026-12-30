@@ -408,7 +408,7 @@ void UAshCharacterSubsystem::OpenMenu(EAshChargenMenu Menu)
 		}));
 	Window = W;
 	GEngine->GameViewport->AddViewportWidgetContent(W, 80);
-	AshPad::Menu(W, 80, Menu == EAshChargenMenu::Race ? TEXT("A: choose    LB / RB: face    Y: hair    Left stick click: sex    Right stick: turn and scroll    X: go on")
+	AshPad::Menu(W, 80, Menu == EAshChargenMenu::Race ? TEXT("A: choose    LB / RB: face    LT / RT: hair    Left stick click: sex    Right stick: turn and scroll    X: go on")
 		: Menu == EAshChargenMenu::Class ? TEXT("A: choose    LB: ten questions    RB: make your own    Right stick: scroll    X: go on")
 		: bAsks ? TEXT("D-pad: move    A: answer    B: back") : Back.IsBound() ? TEXT("A: choose    Right stick: scroll    X: go on    B: back") : TEXT("A: choose    Right stick: scroll    X: go on"));
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())

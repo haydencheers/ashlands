@@ -57,6 +57,10 @@ do Ash.Pad Gamepad_RightShoulder
 expect chargen face != $first
 do Ash.Pad Gamepad_LeftShoulder
 expect chargen face == $first
+do Ash.Pad Gamepad_RightTrigger
+expect chargen hair != $hair
+do Ash.Pad Gamepad_LeftTrigger
+expect chargen hair == $hair
 do Ash.Pad Gamepad_FaceButton_Top
 expect chargen hair != $hair
 do Ash.Pad Gamepad_LeftThumbstick

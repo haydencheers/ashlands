@@ -186,7 +186,8 @@ void UAshRippleSubsystem::Tick(float DeltaTime)
 	if (bOut)
 		for (TActorIterator<AAshSky> It(W); It; ++It) { Falls = It->RainNow(); break; }
 	Water->SetScalarParameterValue(TEXT("Swell"), bOut ? 1.f : 0.3f);
-	if (!FMath::IsNearlyEqual(Falls, Rain, 0.01f) || Falls == 0.f) { Rain = Falls; Water->SetScalarParameterValue(TEXT("Rain"), Rain); }
+	Rain = Falls;
+	Water->SetScalarParameterValue(TEXT("Rain"), Rain);
 }
 
 static FAutoConsoleCommandWithWorldAndArgs GAshSplashCmd(TEXT("Ash.Splash"), TEXT("Ash.Splash [power]: water thrown up two metres ahead, 200 to 750 (to look at it)"),

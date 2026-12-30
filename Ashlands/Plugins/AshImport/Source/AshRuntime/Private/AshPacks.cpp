@@ -529,7 +529,7 @@ UStaticMesh* UAshAssetSubsystem::BuildPackMesh(const FString& ModelKey)
 	return Entry ? NewPackModel(*From, Entry->lods, ModelKey) : nullptr;
 }
 
-UStaticMesh* UAshAssetSubsystem::NewPackModel(const ash::pack::Pack& From, const std::vector<std::string>& Levels, const FString& ModelKey)
+UStaticMesh* UAshAssetSubsystem::NewPackModel(const ash::pack::Pack& From, const std::vector<std::string>& Levels, const FString& ModelKey, const std::string& Shape)
 {
 	const double T0 = FPlatformTime::Seconds();
 	FAshMeshSlots Slots;
@@ -588,6 +588,21 @@ UStaticMesh* UAshAssetSubsystem::NewPackModel(const ash::pack::Pack& From, const
 	for (int32 I = 0; I < List.Num(); ++I) Mesh->GetRenderData()->ScreenSize[I] = Sizes[I];
 	AshMarkRuntimeMesh(Mesh);
 	Mesh->CreateBodySetup();
+	if (TSharedPtr<ash::pack::Solid> S = Shape.empty() ? nullptr : MakeShared<ash::pack::Solid>())
+	{
+		std::string Err;
+		if (ash::pack::readSolid(Shape, *S, Err))
+		{
+			ash::nif::MeshPart Part;
+			Part.positions = S->points;
+			Part.normals.assign(S->points.size(), {0.f, 0.f, 1.f});
+			for (const auto& T : S->triangles) Part.triangles.push_back({uint16_t(T[0]), uint16_t(T[1]), uint16_t(T[2])});
+			Mesh->GetBodySetup()->CollisionTraceFlag = CTF_UseComplexAsSimple;
+			ShareCollision(Mesh, {&Part});
+			Solids.Add(Mesh, S);
+		}
+		else UE_LOG(LogAshPacks, Warning, TEXT("%s: %s; one walks through it"), *ModelKey, *PacksFromUtf8(Err));
+	}
 	UE_LOG(LogAshPacks, Display, TEXT("Pack mesh for %s: %d triangles, %d levels, %.0f ms"), *ModelKey, Triangles, List.Num(), (FPlatformTime::Seconds() - T0) * 1000.0);
 	return Mesh;
 }

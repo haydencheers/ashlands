@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "id": "places-test",
+  "name": "For tests: a box at a place of its own that one bumps into",
+  "version": "1",
+  "licence": "ours",
+  "materials": { "box": { "type": "opaque", "baseColor": "grey.dds" } },
+  "replaces": [],
+  "places": [ { "id": "block", "lods": ["seen.glb"], "shape": "solid.glb", "at": [{ "pos": [-12753, -71976, -10] }] } ]
+}

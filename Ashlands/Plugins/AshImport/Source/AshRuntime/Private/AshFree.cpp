@@ -1,11 +1,14 @@
 #include "AshFree.h"
 
+#include "AshActors.h"
 #include "AshAssets.h"
+#include "AshPlaces.h"
 #include "AshReference.h"
 #include "AshUnits.h"
 #include "CollisionQueryParams.h"
 #include "CollisionShape.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/GameInstance.h"
 #include "Engine/HitResult.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
@@ -35,7 +38,57 @@ bool FreeHeld(const FFreeSolid& S, const FVector& Feet, float Radius, float Heig
 	const float Low = kFreeStep + Radius;
 	return ash::pack::blocks(*S.Shape, Local(Low), Local(FMath::Max(Low, Height - Radius)), Radius / (U * FMath::Max(0.01f, float(T.GetScale3D().GetAbsMax()))));
 }
+
+// The packs' shapes about a place: of models that stand for originals, and of placed pieces.
+TArray<FFreeSolid> FreeSolids(UWorld* W, const UAshAssetSubsystem& Assets, const FVector& Feet, float Reach)
+{
+	TArray<FFreeSolid> Out;
+	if (!Assets.HasSolids()) return Out;
+	const auto Look = [&](UStaticMeshComponent* C)
+	{
+		const ash::pack::Solid* S = C ? Assets.SolidOf(C->GetStaticMesh()) : nullptr;
+		if (S && FVector::Dist2D(C->Bounds.Origin, Feet) < C->Bounds.SphereRadius + Reach) Out.Add({C, S});
+	};
+	for (TActorIterator<AStaticMeshActor> It(W); It; ++It) Look(It->GetStaticMeshComponent());
+	if (const UAshPlacesSubsystem* Places = W->GetGameInstance() ? W->GetGameInstance()->GetSubsystem<UAshPlacesSubsystem>() : nullptr)
+		for (UStaticMeshComponent* C : Places->Stands()) Look(C);
+	return Out;
+}
+
+// The player and all people and creatures, each with how wide and how tall they are.
+void FreeEach(UWorld* W, TFunctionRef<void(AActor*, float, float)> Do)
+{
+	if (APawn* Player = W->GetFirstPlayerController() ? W->GetFirstPlayerController()->GetPawn() : nullptr)
+	{
+		float Radius = 34.f, Half = 90.f;
+		Player->GetSimpleCollisionCylinder(Radius, Half);
+		Do(Player, Radius, Half * 2.f);
+	}
+	TArray<TPair<AActor*, float>> All;
+	for (TActorIterator<AActor> It(W); It; ++It)
+		if (const UAshPoseComponent* Body = It->FindComponentByClass<UAshPoseComponent>(); Body && !It->IsA<APawn>())
+			All.Emplace(*It, FMath::Clamp(float(Body->Bounds.BoxExtent.Z) * 2.f, 60.f, 180.f));
+	for (const auto& [Who, Height] : All) Do(Who, 30.f, Height);
+}
 }  // namespace
+
+void AshFree::FreeAll(UWorld* W)
+{
+	FreeEach(W, [](AActor* Who, float Radius, float Height) { Free(Who, Radius, Height, false); });
+}
+
+int32 AshFree::Stuck(UWorld* W)
+{
+	int32 N = 0;
+	const UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(W);
+	if (!Assets) return 0;
+	FreeEach(W, [&](AActor* Who, float Radius, float Height)
+	{
+		const FVector Feet = Who->GetActorLocation() - (Who->IsA<APawn>() ? FVector(0, 0, Height * 0.5f) : FVector::ZeroVector);
+		N += FreeSolids(W, *Assets, Feet, 200.f).ContainsByPredicate([&](const FFreeSolid& S) { return FreeHeld(S, Feet, Radius, Height); });
+	});
+	return N;
+}
 
 bool AshFree::Free(AActor* Who, float Radius, float Height, bool bAnything)
 {
@@ -47,12 +100,7 @@ bool AshFree::Free(AActor* Who, float Radius, float Height, bool bAnything)
 	// A walking body's own origin is its middle; the others' is at their feet.
 	const bool bPawn = Who->IsA<APawn>();
 	const FVector Feet = bPawn ? Origin - FVector(0, 0, Height * 0.5f) : Origin;
-	TArray<FFreeSolid> Near;
-	if (Assets->HasSolids())
-		for (TActorIterator<AStaticMeshActor> It(W); It; ++It)
-			if (UStaticMeshComponent* C = It->GetStaticMeshComponent())
-				if (const ash::pack::Solid* S = Assets->SolidOf(C->GetStaticMesh()))
-					if (FVector::Dist2D(C->Bounds.Origin, Feet) < C->Bounds.SphereRadius + kReach) Near.Add({C, S});
+	const TArray<FFreeSolid> Near = FreeSolids(W, *Assets, Feet, kReach);
 	FCollisionQueryParams Q(TEXT("AshFree"), false, Who);
 	const auto Overlaps = [&](const FVector& At) {
 		const float Half = FMath::Max(Radius, (Height - kFreeStep) * 0.5f);

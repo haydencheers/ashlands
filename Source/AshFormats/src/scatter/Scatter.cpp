@@ -5,6 +5,7 @@
 #include "ash/nif/NifScene.h"
 #include "ash/pack/Json.h"
 #include "ash/pack/Pack.h"
+#include "ash/pack/Solid.h"
 #include "ash/vfs/FileSystem.h"
 
 #include <algorithm>
@@ -140,8 +141,8 @@ Piece readPiece(const Json& j, const std::string& folder, Reader& r) {
     if (j.type != Json::Type::Object) { r.bad("not an object"); return p; }
     p.id = j["id"].text;
     if (j["id"].type != Json::Type::String || p.id.empty()) r.bad("no id");
-    if (!j["solid"].isNull()) r.bad("\"solid\" is not possible: a placed piece is looks only");
-    r.onlyFields(j, {"id", "lods", "at", "shadow", "solid"}, "");
+    if (!j["solid"].isNull()) r.bad("\"solid\" is not possible: a placed piece is looks only, or brings a \"shape\"");
+    r.onlyFields(j, {"id", "lods", "at", "shadow", "shape", "solid"}, "");
     const std::vector<std::string> lods = r.texts(j["lods"], "lods");
     if (lods.size() > 4) r.bad("more than four lods");
     for (const std::string& l : lods) {
@@ -149,11 +150,20 @@ Piece readPiece(const Json& j, const std::string& folder, Reader& r) {
         if (!pack::packFile(folder, l, p.lods.emplace_back(), why)) r.bad(why);
     }
     r.yes(j["shadow"], "shadow", p.shadow);
+    // A shape that cannot be used costs the piece only its being solid.
+    if (!j["shape"].isNull()) {
+        std::string why;
+        pack::Solid s;
+        if (j["shape"].type != Json::Type::String || !pack::packFile(folder, j["shape"].text, p.shape, why) || !pack::readSolid(p.shape, s, why)) {
+            r.passed.push_back("the shape is not used, one walks through it: " + (why.empty() ? std::string("not a file name") : why));
+            p.shape.clear();
+        }
+    }
     if (j["at"].type != Json::Type::Array || j["at"].items.empty()) r.bad("at is not a list");
     for (const Json& s : j["at"].items) {
         Spot spot;
         if (s.type != Json::Type::Object) { r.bad("at has something that is not an object"); continue; }
-        if (!s["solid"].isNull()) r.bad("\"solid\" is not possible: a placed piece is looks only");
+        if (!s["solid"].isNull()) r.bad("\"solid\" is not possible: a placed piece is looks only, or brings a \"shape\"");
         r.onlyFields(s, {"pos", "turn", "scale", "solid"}, " in at");
         r.three(s["pos"], -4e6f, 4e6f, "pos", spot.at);
         if (!s["turn"].isNull()) r.three(s["turn"], -360, 360, "turn", spot.turn);

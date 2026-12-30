@@ -1,5 +1,5 @@
-// Placed pieces (docs/packs-and-mods.md, "Places"): models of our own that an art pack puts at fixed places outdoors. Looks only: nothing of it is
-// solid, aimed at, saved or on the map. They come and go with their cell, and with the packs.
+// Placed pieces (docs/packs-and-mods.md, "Places"): models of our own that an art pack puts at fixed places outdoors. Nothing of it is
+// aimed at, saved or on the map; one bumps into those that bring a shape. They come and go with their cell, and with the packs.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -28,7 +28,9 @@ public:
 	virtual bool IsTickableWhenPaused() const override { return true; }
 
 	int32 Here() const;   // pieces now in the world
-	int32 Solid() const;  // and those that could be hit
+	int32 Solid() const;  // and those one bumps into
+	TArray<class UStaticMeshComponent*> Stands() const;  // these
+	int32 Aimed() const;  // that could be aimed at: none (tests)
 
 private:
 	struct FPiece { int32 Pack = 0; ash::scatter::Piece Of; };

@@ -494,18 +494,7 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 	}
 	if (UBodySetup* Body = Out.Mesh ? Out.Mesh->GetBodySetup() : nullptr; Body && Out.bNoCollision) Body->CollisionTraceFlag = CTF_UseSimpleAsComplex;
 	if (Out.Mesh && !Collision.empty() && !Out.bNoCollision)
-		if (UStaticMesh* Col = BuildMesh(Collision, true, false))
-		{
-			// The dedicated collision geometry (RootCollisionNode) becomes the complex collision: the shape already worked out
-			// for it is shared. (UStaticMesh::ComplexCollisionMesh would do the same, but only in the editor.)
-			UBodySetup* Body = Out.Mesh->GetBodySetup();
-			if (UBodySetup* Own = Col->GetBodySetup(); Body && Own)
-			{
-				Body->InvalidatePhysicsData();
-				Body->TriMeshGeometries = Own->TriMeshGeometries;
-				Body->bCreatedPhysicsMeshes = true;
-			}
-		}
+		ShareCollision(Out.Mesh, Collision);
 	if (Out.Mesh)
 	{
 		++Stats.Meshes;
@@ -516,6 +505,18 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 	// No pack touches it: the same mesh serves both ways.
 	const FAshRuntimeMesh Same = Out;
 	return Meshes.Add(PlainKey, Same);
+}
+
+// The dedicated collision geometry (RootCollisionNode, or a pack's shape) becomes the complex collision: the shape already worked out
+// for it is shared. (UStaticMesh::ComplexCollisionMesh would do the same, but only in the editor.)
+void UAshAssetSubsystem::ShareCollision(UStaticMesh* To, const std::vector<const ash::nif::MeshPart*>& Shape)
+{
+	UStaticMesh* Col = BuildMesh(Shape, true, false);
+	UBodySetup *Body = To->GetBodySetup(), *Own = Col ? Col->GetBodySetup() : nullptr;
+	if (!Body || !Own) return;
+	Body->InvalidatePhysicsData();
+	Body->TriMeshGeometries = Own->TriMeshGeometries;
+	Body->bCreatedPhysicsMeshes = true;
 }
 
 

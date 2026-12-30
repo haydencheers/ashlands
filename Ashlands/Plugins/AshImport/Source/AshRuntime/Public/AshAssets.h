@@ -130,7 +130,9 @@ public:
 	// A pack's surface on one of its kind's masters, or on the one given (AshScatter.cpp).
 	class UMaterialInstanceDynamic* NewPackSurface(const ash::pack::PackMaterial& M, UMaterial* Master = nullptr);
 	// A model of a pack that stands for no original, with its levels (AshPlaces.cpp). Whoever asks keeps it.
-	UStaticMesh* NewPackModel(const ash::pack::Pack& From, const std::vector<std::string>& Levels, const FString& Name);
+	// With a Shape (a file) one bumps into it, if whoever shows it lets one.
+	UStaticMesh* NewPackModel(const ash::pack::Pack& From, const std::vector<std::string>& Levels, const FString& Name, const std::string& Shape = {});
+	void ForgetSolid(const UStaticMesh* Mesh) { Solids.Remove(Mesh); }  // before such a model is let go
 	static bool HasHoles(const std::string& PictureFile);  // whether any of a pack's picture is see-through
 	bool PacksOn() const { return bPacksOn; }
 	UMaterialInstanceDynamic* GroundLook(FIntPoint Cell) const;  // of land that is there; null otherwise (tests)
@@ -277,8 +279,9 @@ private:
 	UPROPERTY() TObjectPtr<UMaterial> MasterBlaze;
 	UPROPERTY() TObjectPtr<UMaterial> MasterPackTranslucent;
 	UPROPERTY() TObjectPtr<UMaterial> MasterPackTerrain;
-	TMap<const UStaticMesh*, TSharedPtr<ash::pack::Solid>> Solids;  // those in Meshes, which keeps them
+	TMap<const UStaticMesh*, TSharedPtr<ash::pack::Solid>> Solids;  // those in Meshes, which keeps them, and of placed pieces, which AshPlaces keeps
 	TSharedPtr<ash::pack::Solid> PackSolid(const FString& ModelKey) const;
+	void ShareCollision(UStaticMesh* To, const std::vector<const ash::nif::MeshPart*>& Shape);
 	TMap<UStaticMesh*, TPair<std::string, bool>> MeshSource;  // the model each built mesh came from
 
 	UPROPERTY() TMap<FString, TObjectPtr<UTexture2D>> Textures;          // by resolved virtual path

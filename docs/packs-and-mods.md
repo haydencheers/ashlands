@@ -167,9 +167,13 @@ Built on 31 December 2026 (part 3 of the art project's proposal). A list `places
   "at": [ { "pos": [-12151.5, -71189.4, 87.1], "turn": [0, 0, 32], "scale": 0.55 } ] }
 ```
 - `pos` in original units, `turn` in degrees as the game's data has it (in radians there), one to four levels. Materials as everywhere.
-- **Looks only:** not solid, aimed at, saved or on the map. An entry with `solid` is left out. They come and go with their cell and with the packs, whatever "Grass and clutter" says.
-- Nothing before a door, on a way people take, or where one can pick something up: `scattercheck` says where that is so, measured from the piece's middle.
-- The highest pack that has a piece of some `id` decides about it. **Code:** `ash/scatter` reads it, `AshPlaces.cpp` puts it up. Test: `grass-floats-and-pieces-stand`.
+- Not aimed at, saved or on the map. They come and go with their cell and with the packs, whatever "Grass and clutter" says.
+- **One walks through them,** unless an entry brings `"shape": "meshes/deadtrunk_solid.glb"`: a closed shape as under "Solid shapes", at most 2,000 triangles. It stops who walks, arrows, spells and what is thrown. A shape that cannot
+  be used is noted, and the piece stays without. An entry with `solid` is left out. The owner of the game approves each piece that becomes solid.
+- Who stands where such a shape appears is moved to free ground (`AshFree`): a player whose game was saved without the pack, and people.
+- Nothing before a door, on a way people take, or where one can pick something up: `scattercheck` says where that is so, measured from the piece's middle. Something **solid** within a metre of a way, or a metre and a half of a door
+  or of where one leads, is an error there (exit code 3), measured by its shape.
+- The highest pack that has a piece of some `id` decides about it. **Code:** `ash/scatter` reads it, `AshPlaces.cpp` puts it up. Tests: `grass-floats-and-pieces-stand`, `placed-pieces-stop-walkers-and-arrows`, `placed-pieces-hold-nobody`.
 
 ### Ground
 Built on 31 December 2026 (part 5 of the art project's proposal). For ground that a pack replaces; an object `ground` beside `replaces`, and a height picture in its materials:

@@ -44,11 +44,12 @@ struct Entry {
     bool shadow = false;
     bool beside = false;               // grows along with what other packs have on these pictures, and takes nothing from them
 };
-// One of the pack's models at places of its own ("places"): looks only, never solid.
+// One of the pack's models at places of its own ("places"). Looks only, unless it brings a shape to walk against.
 struct Spot { std::array<float, 3> at{}, turn{}; float scale = 1; };  // original units; radians, as a placed object's
 struct Piece {
     std::string id;
     std::vector<std::string> lods;     // whole paths on disk, nearest first
+    std::string shape;                 // likewise; empty: one walks through it
     std::vector<Spot> spots;
     bool shadow = true;
 };

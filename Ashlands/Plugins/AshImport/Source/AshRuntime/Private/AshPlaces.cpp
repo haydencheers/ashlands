@@ -2,6 +2,7 @@
 
 #include "AshAssets.h"
 #include "AshCells.h"
+#include "AshFree.h"
 #include "AshUnits.h"
 #include "AshWorld.h"
 #include "Components/StaticMeshComponent.h"
@@ -27,6 +28,8 @@ void UAshPlacesSubsystem::Clear()
 {
 	for (auto& [At, A] : Shown) if (AActor* Actor = A.Get()) Actor->Destroy();
 	Shown.Reset();
+	if (UAshAssetSubsystem* Assets = GetGameInstance() ? GetGameInstance()->GetSubsystem<UAshAssetSubsystem>() : nullptr)
+		for (const auto& [I, M] : Meshes) if (M) Assets->ForgetSolid(M);
 	Meshes.Reset();
 }
 
@@ -77,18 +80,28 @@ void UAshPlacesSubsystem::Put(UWorld* W, FIntPoint Cell, UAshAssetSubsystem& Ass
 	USceneComponent* Root = NewObject<USceneComponent>(Holder, TEXT("Root"));
 	Holder->SetRootComponent(Root);
 	Root->RegisterComponent();
-	Holder->SetActorEnableCollision(false);
+	bool bAnySolid = false;
 	for (const FSpot& At : ByCell[Cell])
 	{
 		const FPiece& P = Pieces[At.Piece];
 		TObjectPtr<UStaticMesh>* Mesh = Meshes.Find(At.Piece);
-		if (!Mesh) Mesh = &Meshes.Add(At.Piece, Assets.NewPackModel(From[size_t(P.Pack)], P.Of.lods, UTF8_TO_TCHAR(P.Of.id.c_str())));
+		if (!Mesh) Mesh = &Meshes.Add(At.Piece, Assets.NewPackModel(From[size_t(P.Pack)], P.Of.lods, UTF8_TO_TCHAR(P.Of.id.c_str()), P.Of.shape));
 		if (!*Mesh) continue;  // said so in the log
 		const ash::scatter::Spot& Spot = P.Of.spots[size_t(At.Spot)];
 		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(Holder);
 		C->SetMobility(EComponentMobility::Movable);
 		C->SetStaticMesh(*Mesh);
+		const bool bSolid = Assets.SolidOf(*Mesh) != nullptr;
 		C->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
+		if (bSolid)
+		{
+			// In the way of who walks, of arrows and spells (they sweep as pawns do) and of what is thrown; not of the eye, so it is never aimed at.
+			C->SetCollisionObjectType(ECC_WorldStatic);
+			C->SetCollisionResponseToAllChannels(ECR_Ignore);
+			for (const ECollisionChannel By : {ECC_Pawn, ECC_PhysicsBody, ECC_WorldDynamic, ECC_Vehicle, ECC_Destructible}) C->SetCollisionResponseToChannel(By, ECR_Block);
+			C->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+			bAnySolid = true;
+		}
 		C->SetCanEverAffectNavigation(false);
 		C->SetGenerateOverlapEvents(false);
 		C->SetCastShadow(P.Of.shadow);
@@ -96,6 +109,9 @@ void UAshPlacesSubsystem::Put(UWorld* W, FIntPoint Cell, UAshAssetSubsystem& Ass
 		C->SetRelativeTransform(FTransform(AshConvert::Rotation(ash::esm::refRotationMatrix(Spot.turn)), AshConvert::Position(Spot.at, AshConvert::DefaultUnitScale), FVector(Spot.scale)));
 		C->RegisterComponent();
 	}
+	if (!bAnySolid) return;
+	// Whoever is where one of them now stands steps out of it: a game saved without the pack, or people the pack knows nothing of.
+	AshFree::FreeAll(W);
 }
 
 void UAshPlacesSubsystem::Tick(float DeltaTime)
@@ -138,7 +154,31 @@ int32 UAshPlacesSubsystem::Solid() const
 		if (const AActor* Actor = A.Get())
 		{
 			TInlineComponentArray<UStaticMeshComponent*> All(Actor);
-			for (const UStaticMeshComponent* C : All) N += C->IsCollisionEnabled() || C->GetCollisionResponseToChannel(ECC_Visibility) != ECR_Ignore;
+			for (const UStaticMeshComponent* C : All) N += C->IsCollisionEnabled();
+		}
+	return N;
+}
+
+TArray<UStaticMeshComponent*> UAshPlacesSubsystem::Stands() const
+{
+	TArray<UStaticMeshComponent*> Out;
+	for (const auto& [At, A] : Shown)
+		if (const AActor* Actor = A.Get())
+		{
+			TInlineComponentArray<UStaticMeshComponent*> All(Actor);
+			for (UStaticMeshComponent* C : All) if (C->IsCollisionEnabled()) Out.Add(C);
+		}
+	return Out;
+}
+
+int32 UAshPlacesSubsystem::Aimed() const
+{
+	int32 N = 0;
+	for (const auto& [At, A] : Shown)
+		if (const AActor* Actor = A.Get())
+		{
+			TInlineComponentArray<UStaticMeshComponent*> All(Actor);
+			for (const UStaticMeshComponent* C : All) N += C->IsCollisionEnabled() && C->GetCollisionResponseToChannel(ECC_Visibility) != ECR_Ignore;
 		}
 	return N;
 }

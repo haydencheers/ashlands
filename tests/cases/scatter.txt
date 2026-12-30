@@ -146,3 +146,59 @@ wait scattered == 0 within 2
 expect placed == 2
 do Ash.Packs off
 wait placed == 0 within 2
+
+# A placed piece that brings a shape stands in the way of who walks and of arrows, is not aimed at, and is gone with the packs. The block's near side is
+# 2.94 m to the east of where one stands here, and a body is 0.34 m wide on each side.
+case: placed-pieces-stop-walkers-and-arrows
+tags: quick
+cell: outdoors
+wait box == 1 within 20
+answer 0
+place -13056 -71976 120
+pause 1
+do Ash.Packs add tests/packs-places
+wait placed-solid == 1 within 10
+expect placed-aimed == 0
+expect stuck == 0
+let from = x
+do Ash.Look 0 0
+do Ash.Move 1 0 4
+pause 4.5
+expect x > $from + 180
+expect x < $from + 285
+place -13056 -71976 120
+run Player->AddItem "long bow" 1
+run Player->AddItem "iron arrow" 3
+do Ash.UseItem long bow
+do Ash.UseItem iron arrow
+press F
+wait weapon-ready == 1 within 3
+do Ash.Look 0 0
+do Ash.Attack 0.8
+wait here iron arrow == 1 within 6
+expect apart iron arrow < 420
+place -13056 -71976 120
+do Ash.Packs off
+wait placed == 0 within 3
+do Ash.Look 0 0
+do Ash.Move 1 0 4
+pause 4.5
+expect x > $from + 330
+
+# Who stands where a solid piece appears steps out of it: the player, as after loading a game that was saved without the pack, and people.
+case: placed-pieces-hold-nobody
+tags: quick
+cell: outdoors
+wait box == 1 within 20
+answer 0
+place -12753 -71976 120
+pause 1
+run PlaceAtPC "fargoth" 1 0 0
+wait here fargoth >= 1 within 5
+expect stuck == 0
+do Ash.Packs add tests/packs-places
+wait placed-solid == 1 within 10
+pause 0.5
+expect stuck == 0
+expect apart fargoth < 1200
+do Ash.Packs off

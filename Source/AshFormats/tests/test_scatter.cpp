@@ -153,6 +153,11 @@ TEST(places_reads_a_list) {
     CHECK(l.notes.empty() && l.pieces.size() == 1 && l.pieces[0].id == "boat" && l.pieces[0].lods.size() == 2 && !l.pieces[0].shadow);
     CHECK(l.pieces[0].spots.size() == 2 && l.pieces[0].spots[0].at[1] == -70000 && l.pieces[0].spots[0].scale == 1.5f && std::abs(l.pieces[0].spots[0].turn[2] - 1.5708f) < 1e-3f);
     CHECK(l.pieces[0].spots[1].scale == 1 && l.pieces[0].spots[1].turn[2] == 0);
+    CHECK(l.pieces[0].shape.empty());
+    for (const char* shape : {"\"meshes/none.glb\"", "\"meshes/a.glb\"", "3"}) {  // not there, no model, no name: the piece stays, one walks through it
+        l = with(std::string(R"(,"at":[{"pos":[1,2,3]}],"shape":)") + shape);
+        CHECK(l.pieces.size() == 1 && l.pieces[0].shape.empty() && noted(l, "the shape is not used"));
+    }
     for (const auto& [more, why] : std::map<std::string, std::string>{{"", "at is not a list"}, {R"(,"at":[{"pos":[1,2]}])", "pos is not three numbers"}, {R"(,"solid":false,"at":[{"pos":[1,2,3]}])", "looks only"},
                                                                        {R"(,"at":[{"pos":[1,2,3],"solid":true}])", "looks only"}, {R"(,"at":[{"pos":[1,2,3],"scale":0}])", "scale is out of range"}}) {
         l = with(more);

@@ -204,6 +204,10 @@ private:
 	bool Approach(const AActor* T, float DeltaTime, const FVector* Spot = nullptr);
 	void Search(const AActor* T, float DeltaTime);     // where they last saw the one they fight
 	float EvadeFor = 0.f;
+	void Listen(float DeltaTime);
+	void EndListening();
+	float ListenFor = 0.f;
+	FVector ListenAt = FVector::ZeroVector;
 	bool Sidle(const FVector& Way, float DeltaTime);   // a step aside or back, still facing them; false where there is no room
 	void ChooseFooting();                              // between two blows
 	bool KeepsDistance(float Distance);                // an archer or a caster with something to send
@@ -250,6 +254,8 @@ private:
 public:
 	const FAshNocked& GetArrow() const { return Nocked; }  // (tests)
 	const FString& GetInHand() const { return InHand; }
+	bool Hear(const FVector& At);  // a sound from there: whoever means harm and is at peace comes to look; whether they do
+	bool IsListening() const { return ListenFor > 0.f; }
 	void Evade();  // the player winds up against them: a quick step back or aside, now and then
 	int32 Evaded = 0;  // (tests)
 private:

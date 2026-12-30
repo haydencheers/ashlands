@@ -77,6 +77,7 @@ public:
 	float BurdenTimer = 0.f, Breath = kBreathSeconds, DrownTimer = 0.f, Arriving = 1.5f;
 	float FallTop = 0.f, LastZ = 0.f;  // for fall damage
 	void ToggleInventory();
+	float HeavyShare() const;
 	bool TryDodge();     // a quick step back or aside, instead of the jump
 	FVector2D Wanted = FVector2D::ZeroVector;  // where the keys or the stick point just now
 	FVector DodgeWay = FVector::ZeroVector;

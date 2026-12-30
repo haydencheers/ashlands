@@ -882,7 +882,8 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		BuildStats();
 		const float Dist = float(FVector::Dist(P->GetActorLocation(), Owner->GetActorLocation()));
 		if (GetWorld()->GetTimeSeconds() < CalmUntil) return;  // gave up a moment ago
-		if (Dist < SightRange && CS->WouldAttackPlayer(*Stats, Dist) && CS->Notices(Owner) && CanSee(P)) StartCombat(P);
+		if (Dist < SightRange && CS->WouldAttackPlayer(*Stats, Dist) && CS->Notices(Owner) && CanSee(P)) { ListenFor = 0.f; StartCombat(P); return; }
+		if (ListenFor > 0.f) Listen(DeltaTime);
 		return;
 	}
 
@@ -1047,6 +1048,52 @@ void UAshCombatComponent::ChooseFooting()
 	const bool bHurt = Stats->health < 0.5f * Stats->maxHealth;
 	const float Side = FMath::RandBool() ? 1.f : -1.f;
 	SidleWay = FMath::FRand() < (bHurt ? 0.6f : 0.25f) ? FVector(-1.f, 0.f, 0.f) : FVector(0.f, Side, 0.f);
+}
+
+bool UAshCombatComponent::Hear(const FVector& At)
+{
+	const UAshCombatSubsystem* CS = UAshCombatSubsystem::Get(this);
+	if (State != EState::Peace || bDead || bAfloat || bFlies || bSwims || !CS || CS->IsPlayerDead() || GetWorld()->GetTimeSeconds() < CalmUntil) return false;
+	// Whoever a script has sent somewhere goes on, and so does whoever follows somebody.
+	if (const UAshWanderComponent* Wc = GetOwner()->FindComponentByClass<UAshWanderComponent>(); Wc && Wc->PackageCode() > 0) return false;
+	BuildStats();
+	if (!Stats.IsValid() || !CS->WouldAttackPlayer(*Stats, 0.f)) return false;
+	if (ListenFor <= 0.f)
+	{
+		UE_LOG(LogAshCombat, Display, TEXT("%s hears something and comes to look"), *GetOwner()->GetActorNameOrLabel());
+		SetWanderActive(false);
+		SetPace();
+		if (const TOptional<float> G = GroundBelow(GetOwner()->GetActorLocation())) { FootOffset = float(GetOwner()->GetActorLocation().Z) - *G; bFootMeasured = true; }
+		Playing = nullptr;
+		SetComponentTickInterval(0.f);
+	}
+	ListenAt = At;
+	ListenFor = 10.f;
+	LookRound = 0.8f;  // first the head goes up
+	return true;
+}
+
+void UAshCombatComponent::Listen(float DeltaTime)
+{
+	if ((ListenFor -= DeltaTime) <= 0.f) { EndListening(); return; }
+	Face(ListenAt, DeltaTime, 200.f);
+	const UAshWanderComponent* Wc = GetOwner()->FindComponentByClass<UAshWanderComponent>();
+	if (LookRound > 0.f) { LookRound -= DeltaTime; Play(Wc && Wc->Idle ? Wc->Idle.Get() : Peaceful.Get(), true); return; }
+	const float Full = Pace;
+	Pace = FMath::Min(Pace, (Wc ? Wc->WalkSpeed : 150.f) * float(GetOwner()->GetActorScale3D().Z) * 1.2f);  // they walk: it may have been a rat
+	const bool bGoes = FVector::Dist2D(ListenAt, GetOwner()->GetActorLocation()) > 110.0 && Approach(nullptr, DeltaTime, &ListenAt);
+	Pace = Full;
+	Play(bGoes && Wc && Wc->Walk ? Wc->Walk.Get() : Wc && Wc->Idle ? Wc->Idle.Get() : Peaceful.Get(), true);
+	if (!bGoes) LookRound = 1.5f;
+}
+
+void UAshCombatComponent::EndListening()
+{
+	ListenFor = LookRound = 0.f;
+	if (State != EState::Peace) return;
+	Playing = nullptr;
+	SetComponentTickInterval(0.25f);
+	SetWanderActive(true);
 }
 
 void UAshCombatComponent::Evade()

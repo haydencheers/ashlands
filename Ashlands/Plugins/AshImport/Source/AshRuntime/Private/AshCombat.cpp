@@ -6,6 +6,7 @@
 #include "AshWerewolf.h"
 #include "AshOptions.h"
 #include "AshRules.h"
+#include "AshStealth.h"
 #include "ash/script/Host.h"
 #include "AshGamepad.h"
 #include "AshColours.h"
@@ -87,6 +88,8 @@ public:
 	FString Ready, Effects, Stealth;  // what is in hand, what magic is on one, whether one is seen
 	bool bCrosshair = true;      // not while a menu is open
 	FString Fps;                 // empty: not wanted
+	float Eye = -1.f;            // while sneaking: how nearly one is seen, 0 to 1; < 0: none
+	float Ring = 0.f;            // somebody has heard something: fades from 1
 
 	// The crosshair, and under it an arc that empties from both ends as the enemy loses health.
 	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& G, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 Layer,
@@ -103,6 +106,36 @@ public:
 		{
 			Line({Mid + Dir * 3.f, Mid + Dir * 9.f}, FLinearColor(0, 0, 0, 0.6f), 3.5f, Layer);
 			Line({Mid + Dir * 3.5f, Mid + Dir * 8.5f}, FLinearColor(0.92f, 0.9f, 0.82f, 0.9f), 1.5f, Layer + 1);
+		}
+		// An eye that opens the more nearly one is seen; about it a ring when somebody has heard something.
+		if (Eye >= 0.f || Ring > 0.f)
+		{
+			const FVector2f At = Mid + FVector2f(0.f, 104.f);
+			const FLinearColor C = Eye >= 1.f ? FLinearColor(0.95f, 0.35f, 0.2f, 0.95f) : FLinearColor(0.9f, 0.88f, 0.8f, 0.85f);
+			if (Eye >= 0.f)
+			{
+				TArray<FVector2f> Up, Down, Iris;
+				const float Open = 1.5f + 7.5f * Eye;
+				for (int32 I = 0; I <= 16; ++I)
+				{
+					const float T = I / 8.f - 1.f, H = Open * (1.f - T * T);
+					Up.Add(At + FVector2f(T * 16.f, -H));
+					Down.Add(At + FVector2f(T * 16.f, H));
+					const float A = I / 16.f * 2.f * PI, Size = FMath::Min(3.6f, Open * 0.7f);
+					Iris.Add(At + FVector2f(FMath::Cos(A), FMath::Sin(A)) * Size);
+				}
+				Line(Up, FLinearColor(0, 0, 0, 0.5f), 4.f, Layer);
+				Line(Down, FLinearColor(0, 0, 0, 0.5f), 4.f, Layer);
+				Line(MoveTemp(Up), C, 1.8f, Layer + 1);
+				Line(MoveTemp(Down), C, 1.8f, Layer + 1);
+				Line(MoveTemp(Iris), C, 1.8f, Layer + 1);
+			}
+			if (Ring > 0.f)
+			{
+				TArray<FVector2f> Round;
+				for (int32 I = 0; I <= 32; ++I) { const float A = I / 32.f * 2.f * PI; Round.Add(At + FVector2f(FMath::Cos(A), FMath::Sin(A)) * (24.f + 10.f * (1.f - Ring))); }
+				Line(MoveTemp(Round), FLinearColor(0.95f, 0.8f, 0.45f, 0.8f * Ring), 2.f, Layer + 1);
+			}
 		}
 		if (Enemy < 0.f) return Layer + 1;
 		// Angles from straight down, in degrees.
@@ -1116,8 +1149,19 @@ bool UAshCombatSubsystem::Notices(const AActor* Who) const
 		if (Mg->Total(47, Who->FindComponentByClass<UAshReferenceComponent>()) >= 50.f) return false;
 	if (Who && P && Blend > 0.f && FVector::Dist(Who->GetActorLocation(), P->GetActorLocation()) > FMath::Max(120.f, 1500.f * (1.f - Blend))) return false;
 	if (!bSneaking || !Who || !P) return true;
+	if (FVector::Dist(P->GetActorLocation(), Who->GetActorLocation()) > NoticeReach(Who)) return false;
+	UAshCombatComponent* Watcher = const_cast<AActor*>(Who)->FindComponentByClass<UAshCombatComponent>();
+	return !Watcher || Watcher->CanSee(P);  // not through a wall
+}
+
+float UAshCombatSubsystem::NoticeReach(const AActor* Who) const
+{
+	const APawn* P = ThePlayer(GetGameInstance()->GetWorld());
 	const UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();
-	if (!Ch) return true;
+	if (!Ch || !P || !Who) return 1e6f;
+	const UAshMagicSubsystem* Magic = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
+	const float Blend = Magic ? FMath::Clamp(Magic->Total(ash::magic::fx::Chameleon) / 100.f, 0.f, 1.f) : 0.f;
+	const float Light = AshRules::IsNew(EAshRule::Stealth) ? ash::combat::noticeLight(Lit) : 1.f;
 	const ash::character::Character& Pc = const_cast<UAshCharacterSubsystem*>(Ch)->Pc();
 	const int32 Skill = FightSneakIndex();
 	const FVector To = P->GetActorLocation() - Who->GetActorLocation();
@@ -1126,8 +1170,18 @@ bool UAshCombatSubsystem::Notices(const AActor* Who) const
 	const bool bBehind = FVector::DotProduct(Facing, To.GetSafeNormal2D()) < 0.f;
 	UAshCombatComponent* Watcher = const_cast<AActor*>(Who)->FindComponentByClass<UAshCombatComponent>();
 	const int32 Theirs = Watcher && !Watcher->bCreature && Skill >= 0 ? Watcher->GetStats().skills[Skill] : 50;
-	if (To.Size() > ash::combat::noticeRange(Skill >= 0 ? Pc.skills[Skill] : 0, Pc.attributes[3], bBehind, P->GetVelocity().Size2D() > 20.f, Theirs) * (1.f - 0.7f * Blend)) return false;
-	return !Watcher || Watcher->CanSee(P);  // not through a wall
+	return ash::combat::noticeRange(Skill >= 0 ? Pc.skills[Skill] : 0, Pc.attributes[3], bBehind, P->GetVelocity().Size2D() > 20.f, Theirs) * (1.f - 0.7f * Blend) * Light;
+}
+
+static FAutoConsoleCommandWithWorldAndArgs GAshNoiseCmd(TEXT("Ash.Noise"), TEXT("Ash.Noise <cm>: a sound at the player that carries so far (tests)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) { if (UAshCombatSubsystem* C = W ? UAshCombatSubsystem::Get(W->GetFirstPlayerController()) : nullptr; C && A.Num()) C->MakeNoise(FCString::Atof(*A[0])); }));
+
+void UAshCombatSubsystem::MakeNoise(float Reach)
+{
+	const APawn* P = ThePlayer(GetGameInstance()->GetWorld());
+	if (!P || Reach <= 0.f || bPlayerDead || !AshRules::IsNew(EAshRule::Stealth)) return;
+	const int32 N = AshStealth::Noise(GetGameInstance()->GetWorld(), P->GetActorLocation(), Reach);
+	if (N > 0) { HeardTimes += N; HeardFor = 1.5f; }
 }
 
 bool UAshCombatSubsystem::CanPickPocket(const AActor* Victim, int32 Value, float Weight) const
@@ -1462,6 +1516,18 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 		GetUp();
 		SteadyFor = 3.f;  // time to turn round or run: nobody is kept on the ground for good
 	}
+	if (AshRules::IsNew(EAshRule::Stealth) && (LitIn -= DeltaTime) <= 0.f)
+	{
+		LitIn = 0.25f;
+		if (const APawn* Me = ThePlayer(GetGameInstance()->GetWorld()))
+		{
+			Lit = AshStealth::LightAt(GetGameInstance()->GetWorld(), Me->GetActorLocation() + FVector(0, 0, 20), Me);
+			Betrayed = 0.f;
+			if (bSneaking)
+				for (UAshCombatComponent* C : UAshCombatComponent::All(GetGameInstance()->GetWorld()))
+					if (const double Far = FVector::Dist(C->GetOwner()->GetActorLocation(), Me->GetActorLocation()); !C->IsDead() && Far < 2500.0 && C->CanSee(Me)) Betrayed = FMath::Max(Betrayed, FMath::Min(1.f, NoticeReach(C->GetOwner()) / float(FMath::Max(Far, 1.0))));
+		}
+	}
 	if (bWindingUp)
 	{
 		const float Was = WindUp;
@@ -1543,6 +1609,8 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 					EnemyBarTime = FMath::Max(EnemyBarTime, 0.3f);
 				}
 		}
+		HeardFor = FMath::Max(0.f, HeardFor - DeltaTime);
+		Hud->Ring = HeardFor > 0.f && AshRules::IsNew(EAshRule::Stealth) ? HeardFor / 1.5f : 0.f;
 		// Refreshed a few times a second: the lists take a little work.
 		if ((HudTextIn -= DeltaTime) <= 0.f)
 		{
@@ -1571,7 +1639,10 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 				for (UAshCombatComponent* C : UAshCombatComponent::All(GetGameInstance()->GetWorld()))
 					if (const AActor* Who = C->GetOwner(); !C->IsDead() && ThePlayer(Who->GetWorld()) &&
 						FVector::Dist(Who->GetActorLocation(), ThePlayer(Who->GetWorld())->GetActorLocation()) < 2000.f && Notices(Who)) { bSeen = true; break; }
-			Hud->Stealth = !bSneaking ? FString() : bSeen ? FString(TEXT("Seen")) : FString(TEXT("Hidden"));
+			const bool bLight = AshRules::IsNew(EAshRule::Stealth);
+			const TCHAR* How = Lit < 0.25f ? TEXT(", in the dark") : Lit < 0.55f ? TEXT(", in half light") : TEXT(", in full light");
+			Hud->Stealth = !bSneaking ? FString() : FString(bSeen ? TEXT("Seen") : TEXT("Hidden")) + (bLight ? How : TEXT(""));
+			Hud->Eye = bSneaking && bLight ? (bSeen ? 1.f : FMath::Min(Betrayed, 0.92f)) : -1.f;
 		}
 		const AAshPlayerCharacter* Swimmer = Cast<AAshPlayerCharacter>(ThePlayer(GetGameInstance()->GetWorld()));
 		Hud->Breath = Swimmer ? Swimmer->BreathShare() : -1.f;

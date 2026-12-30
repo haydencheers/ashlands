@@ -11,5 +11,6 @@ namespace AshRules
 {
 ASHRUNTIME_API bool IsNew(EAshRule Rule);  // false: classic
 ASHRUNTIME_API void Set(EAshRule Rule, bool bNew);
+void AllNew();  // each test begins so
 void Fill(const TSharedRef<SAshListWindow>& Window, TFunction<void()> Back);  // the page
 }

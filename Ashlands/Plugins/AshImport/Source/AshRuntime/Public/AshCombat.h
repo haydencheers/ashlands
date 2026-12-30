@@ -99,6 +99,10 @@ public:
 	FString HudFps() const;  // as shown, empty when it is not (tests)
 	// Magic's harm: to the player, to an actor (already resisted), and the hostile act itself.
 	void HurtPlayer(float Damage);
+	float GetLit() const { return Lit; }        // how light it is where the player is, 0 to 1
+	float GetBetrayed() const { return Betrayed; }  // how near one is to being noticed while sneaking, 0 to 1
+	void MakeNoise(float Reach);                 // by the player; those who mean harm come to look
+	int32 HeardTimes = 0;                        // how often somebody did (tests)
 	float Air = 20.f;  // s of breath the player has left: a new place is a new body, and the breath goes with them
 	FString ShotsLeft() const;  // what the bow in hand would shoot and how many there are, as it stands on the screen; empty: no bow
 	void DeliverSpellDamage(AActor* From, AActor* To, float Damage);
@@ -158,6 +162,8 @@ private:
 	bool bPlayerDead = false;
 	bool bCharGenChecked = false;
 	bool bWeaponReady = false;
+	float Lit = 1.f, LitIn = 0.f, Betrayed = 0.f, HeardFor = 0.f;
+	float NoticeReach(const AActor* Who) const;  // from how far they would notice the sneaking player, cm
 	bool bWindingUp = false;
 	bool bBlocking = false;
 	bool bDown = false, bOut = false, bOutNews = false;

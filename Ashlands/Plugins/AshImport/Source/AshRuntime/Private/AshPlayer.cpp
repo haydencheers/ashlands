@@ -29,6 +29,7 @@
 #include "AshSave.h"
 #include "AshSound.h"
 #include "ash/combat/Combat.h"
+#include "ash/combat/Crime.h"
 #include "ash/esm/WorldDatabase.h"
 #include "ash/esm/Actors.h"
 
@@ -253,6 +254,8 @@ void AAshPlayerCharacter::UpdateSounds(float DeltaTime)
 
 // Left and right by turns, by what is on the feet as for everyone else (spec/esm.md §4.11). The data has no step for mud:
 // it gets the water one, slower and so thicker (remaster rule, I).
+namespace { constexpr int32 kSneakSkill = 19; }
+
 void AAshPlayerCharacter::Step(bool bWading)
 {
 	const ash::esm::WorldDatabase* Db = FAshCellBuilder::Records();
@@ -266,6 +269,25 @@ void AAshPlayerCharacter::Step(bool bWading)
 		PlayOwnSound(AshSoundAsset(this, FString(UTF8_TO_TCHAR(SD->file.c_str())), false, SD->volume / 255.f), 0.45f, bMud ? 0.75f : 1.f);
 	LastStep = FString(UTF8_TO_TCHAR(Id.c_str())) + (bMud ? TEXT(" in mud") : TEXT(""));
 	bLeftNext = !bLeftNext;
+	if (UAshCombatSubsystem* Cb = UAshCombatSubsystem::Get(this))
+		Cb->MakeNoise(ash::combat::stepReach(Cb->PlayerStats().skills[kSneakSkill], bIsCrouched, bRun, HeavyShare()) * (bWading ? 1.3f : 1.f));
+}
+
+// How much of what they wear is heavy armour, 0 to 1, medium counting half.
+float AAshPlayerCharacter::HeavyShare() const
+{
+	const ash::esm::WorldDatabase* Db = FAshCellBuilder::Records();
+	const UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(this);
+	if (!Db || !Inv) return 0.f;
+	float Sum = 0.f;
+	for (const auto& [Slot, Id] : Inv->Equipped)
+		if (Slot.StartsWith(TEXT("armor")))
+			if (const ash::esm::BaseObject* B = Db->findItem(TCHAR_TO_UTF8(*Id)); B && B->wearable)
+			{
+				const int32 Kind = ash::combat::armorSkill(*Db, *B);
+				Sum += Kind == 3 ? 1.f : Kind == 2 ? 0.5f : 0.f;
+			}
+	return FMath::Clamp(Sum / 7.f, 0.f, 1.f);
 }
 
 bool AAshPlayerCharacter::InMire() const
@@ -286,6 +308,7 @@ void AAshPlayerCharacter::Landed(const FHitResult& Hit)
 	const float Fall = -float(GetCharacterMovement()->Velocity.Z);
 	UE_LOG(LogAshPlayer, Verbose, TEXT("Landed at %.0f cm/s"), Fall);
 	if (SoundSet && !bDevFly && Fall > 300.f) PlayOwnSound(SoundSet->SoundFor(EAshSoundGen::Land), 0.7f);
+	if (!bDevFly && Fall > 300.f) if (UAshCombatSubsystem* Loud = UAshCombatSubsystem::Get(this)) Loud->MakeNoise(FMath::Min(2500.f, Fall * 1.6f));
 	UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this);
 	UAshCombatSubsystem* Combat = UAshCombatSubsystem::Get(this);
 	const UAshMagicSubsystem* Mg = UAshMagicSubsystem::Get(this);

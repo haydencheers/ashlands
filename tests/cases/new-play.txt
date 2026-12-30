@@ -72,3 +72,53 @@ do Ash.OptionPick Dodge
 expect option Dodge ~ classic
 do Ash.OptionPick All of them new
 expect option Dodge ~ new
+
+# Light: the open coast by day and by night, and a torch in one's own hand.
+case: light-shows-the-sneaker
+cell: Seyda Neen, Fargoth's House
+run Player->AddItem "torch" 1
+go outdoors by -15080 -65000 900
+do Ash.Weather clear now
+do Ash.Time 13 0
+pause 1
+expect light-here > 0.5
+do Ash.Time 1 0
+pause 1
+expect light-here < 0.5
+let dark = light-here
+do Ash.UseItem torch
+pause 1
+expect light-here > $dark + 0.2
+
+# Noise: unseen in the dark of a spell, one is heard all the same; the hound comes to look, finds nobody and goes back to its own.
+case: a-noise-brings-them
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run Player->AddSpell "invisibility"
+run Player->AddItem "p_invisibility_s" 1
+do Ash.UseItem p_invisibility_s
+pause 0.5
+run PlaceAtPC "nix-hound" 1 900 0
+wait here nix-hound >= 1 within 3
+pause 1
+expect fighting nix-hound == 0
+expect listens nix-hound == 0
+let far = distance nix-hound
+do Ash.Noise 3500
+wait listens nix-hound == 1 within 1
+expect noises-heard >= 1
+wait distance nix-hound < $far - 150 within 9
+
+# Classic: nobody hears a thing.
+case: classic-is-deaf
+cell: Vivec, Arena Pit
+do Ash.Option RuleStealth 0
+run Player->SetHealth 9000
+run Player->AddItem "p_invisibility_s" 1
+do Ash.UseItem p_invisibility_s
+pause 0.5
+run PlaceAtPC "nix-hound" 1 900 0
+wait here nix-hound >= 1 within 3
+do Ash.Noise 3500
+pause 1
+expect listens nix-hound == 0

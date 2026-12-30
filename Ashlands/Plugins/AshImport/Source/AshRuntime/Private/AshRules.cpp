@@ -10,6 +10,7 @@ struct FRule { EAshRule Rule; const TCHAR* Name; const TCHAR* Title; const TCHAR
 // Only what is built stands here.
 const FRule GRules[] = {
 	{EAshRule::Dodge, TEXT("RuleDodge"), TEXT("Dodge"), TEXT("Jump while stepping back or aside with a weapon out: a quick step"), TEXT("A jump is a jump")},
+	{EAshRule::Stealth, TEXT("RuleStealth"), TEXT("Stealth"), TEXT("Light shows you, noise brings them; an eye tells how well you are hidden"), TEXT("By your skill, how far off they are and which way they look")},
 };
 
 void Draw(const TSharedRef<SAshListWindow>& W, TFunction<void()> Back)
@@ -42,5 +43,7 @@ void AshRules::Set(EAshRule Rule, bool bNew)
 {
 	for (const FRule& R : GRules) if (R.Rule == Rule) AshOptions::SetNumber(R.Name, bNew ? 1.f : 0.f);
 }
+
+void AshRules::AllNew() { for (const FRule& R : GRules) if (!IsNew(R.Rule)) Set(R.Rule, true); }
 
 void AshRules::Fill(const TSharedRef<SAshListWindow>& Window, TFunction<void()> Back) { Draw(Window, Back); }

@@ -24,6 +24,7 @@
 #include "AshCharacter.h"
 #include "AshFirstPerson.h"
 #include "AshCombat.h"
+#include "AshRules.h"
 #include "AshFigure.h"
 #include "AshDrift.h"
 #include "AshBehind.h"
@@ -1062,6 +1063,14 @@ private:
 			const UAshReferenceComponent* R = Ref(Rest);
 			return R ? N(float(-R->GetOwner()->GetActorLocation().Y / AshConvert::DefaultUnitScale)) : No(TEXT("no ") + Rest);
 		}
+		if (Head == TEXT("light-here")) return N(Cb->GetLit());            // how light it is where the player is, 0 to 1
+		if (Head == TEXT("noises-heard")) return N(Cb->HeardTimes);             // how often somebody heard them and came to look
+		if (Head == TEXT("listens"))  // <id>: whether they are coming to look
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshCombatComponent* C = R ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+			return C ? N(C->IsListening() ? 1 : 0) : No(TEXT("no ") + Rest);
+		}
 		if (Head == TEXT("moved-from"))  // <x> <y>, Unreal cm: how far the player is from there
 		{
 			FString X, Y;
@@ -1650,6 +1659,7 @@ private:
 			return;
 		}
 		const FCase& C = Cases[At];
+		AshRules::AllNew();
 		Report(TEXT("START"), C.Name);
 		StepAt = Compared = 0;
 		StepTime = CaseTime = 0.f;

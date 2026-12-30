@@ -368,7 +368,15 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	UObject* Gait = bHurry ? Run.Get() : bCreep ? Sneak.Get() : Walk.Get();
 	const FVector Eye(Loc.X, Loc.Y, Ground + 60.f);
 	const bool bWall = GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Dir * 60.f, ECC_Visibility, Params);
-	const TOptional<float> G = GroundBelow(FVector(Next.X, Next.Y, Ground + FootOffset));
+	TOptional<float> G = GroundBelow(FVector(Next.X, Next.Y, Ground + FootOffset));
+	// A gap no wider than a step is stepped over (between the ramp and the deck of the prison ship: the guard stood there for good).
+	if (!bWall && (!G || *G < Ground - 45.f))
+		for (const float Over : {15.f, 30.f, 45.f, 60.f})
+			if (const TOptional<float> There = GroundBelow(FVector(Loc.X + Dir.X * Over, Loc.Y + Dir.Y * Over, Ground + FootOffset)); There && FMath::Abs(*There - Ground) <= 45.f)
+			{
+				G = Ground + (*There - Ground) * FMath::Min(1.f, float(FVector::Dist2D(Next, Loc)) / Over);
+				break;
+			}
 	if (bWall && UAshDoorComponent::OpenForWalker(Hit.GetActor(), Loc)) return;  // wait for it to swing
 	const bool bErrand = Package != EPackage::Wander && Body && Body->bCanSwim;  // they wade on, and swim where it is deep
 	if (bErrand && !bWall && (G ? Body->Deep(*G) : Loc.Z < WaterLevel + 30.f && bHasWaterLevel)) { Body->bAfloat = true; return; }
@@ -379,6 +387,7 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		if (Package != EPackage::Wander)
 		{
 			// A scripted walk must arrive: after a while, slip through (keeps the ground height where there is ground).
+			LongestStuck = FMath::Max(LongestStuck, SlipTime);
 			if ((SlipTime += DeltaTime) < StuckSlipSeconds) { Play(Idle); return; }  // no walking on the spot
 			Play(Gait ? Gait : Walk.Get());
 			Owner->SetActorLocation(FVector(Next.X, Next.Y, G ? *G + FootOffset : Loc.Z));

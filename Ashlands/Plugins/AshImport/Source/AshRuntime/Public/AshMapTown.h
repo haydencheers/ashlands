@@ -47,7 +47,8 @@ public:
 
 private:
 	struct FCell { bool bThings = false; int32 Ground = 0; uint32 Look = 0; };  // Ground: how fine its picture is; Look: how it was explored then
-	uint32 LookOf(FIntPoint Cell, float& Share) const;  // Share of it that has been seen
+	uint32 LookOf(FIntPoint Cell, float& Share, float* Most = nullptr) const;  // Share of it that has been seen; Most: where most is known of it
+	TSet<const void*> Standing;  // things that are there already: each comes when its own place has been seen, not the whole cell
 	bool AddThings(FIntPoint Cell, double Until);  // false: not all yet
 	void AddGround(FIntPoint Cell, UTexture2D* Picture);
 	void Photograph(const FView& View);

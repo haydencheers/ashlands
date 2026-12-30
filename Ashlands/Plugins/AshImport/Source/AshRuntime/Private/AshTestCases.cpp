@@ -1057,6 +1057,16 @@ private:
 		if (Head == TEXT("x")) return N(P->GetActorLocation().X);
 		if (Head == TEXT("y")) return N(P->GetActorLocation().Y);
 		if (Head == TEXT("z")) return N(P->GetActorLocation().Z);
+		if (Head == TEXT("off") || Head == TEXT("held-up"))  // off <x> <y> <id>: cm over the ground of somebody from a point in the data's units; held-up <id>: s an errand of theirs stood before something
+		{
+			FString X, Y, Whom = Rest;
+			if (Head == TEXT("off") && !(Rest.Split(TEXT(" "), &X, &Whom) && FString(Whom).Split(TEXT(" "), &Y, &Whom))) return No(TEXT("off <x> <y> <id>"));
+			const UAshReferenceComponent* R = Ref(Whom);
+			if (!R) return No(TEXT("no ") + Whom + TEXT(" here"));
+			if (Head == TEXT("off")) return N(FVector::Dist2D(R->GetOwner()->GetActorLocation(), FVector(FCString::Atod(*X) * kUnit, -FCString::Atod(*Y) * kUnit, 0)));
+			const UAshWanderComponent* W = R->GetOwner()->FindComponentByClass<UAshWanderComponent>();
+			return N(W ? W->LongestStuck : 0.f);
+		}
 		if (Head == TEXT("away"))  // cm over the ground from a point given in the data's own units
 		{
 			TArray<FString> A;

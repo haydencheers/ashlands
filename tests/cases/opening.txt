@@ -183,3 +183,16 @@ pace: real
 wait item common_shirt_01 == 1 within 10
 expect item common_pants_01 == 1
 expect item common_shoes_01 == 1
+
+# The guard leads the player from the hold to the stairs up, without standing still on the way: at the turn above the ramp he once stood for good
+# before a gap of 14 cm.
+case: the-guard-leads-up-the-ramp
+cell: new game
+pace: real
+wait chargen-menu != 0 within 60
+do Ash.ChargenOk Tester
+wait box == 1 within 60
+answer 0
+wait controls == 1 within 60
+until off 195 100 chargen boat guard 2 < 160 do face chargen boat guard 2 then Ash.Move 0.8 0 0.25 every 0.25 within 40
+expect held-up chargen boat guard 2 < 0.5

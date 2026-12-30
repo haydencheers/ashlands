@@ -76,6 +76,7 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") float EscortWaitDistance = 800.f;  // cm: wait for the escorted beyond this (I; scripts give the order at up to 512 units, 676 cm, and they set off at once)
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") float FollowDistance = 180.f;      // cm
 	UPROPERTY(EditAnywhere, Category = "Ash|Wander") float StuckSlipSeconds = 3.f;
+	float LongestStuck = 0.f;  // s that an errand once stood before something (tests)
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;

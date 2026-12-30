@@ -113,11 +113,13 @@ bool FAshMapTown::AddThings(FIntPoint Cell, double Until)
 		const ash::esm::PlacedRef& P = C->refs[size_t(Next)];
 		const ash::esm::BaseObject* Base = Db->findBase(P.ref.baseId);
 		using ash::esm::BaseType;
-		if (!Base || Base->model.empty() || Paint.LeftOut(&P)) continue;
+		if (!Base || Base->model.empty() || Paint.LeftOut(&P) || Standing.Contains(&P)) continue;
+		if (Seen && Seen(FVector2D(P.ref.pos[0], P.ref.pos[1])) < 0.4f) continue;
 		if (Base->type != BaseType::Static && Base->type != BaseType::Activator && Base->type != BaseType::Door && Base->type != BaseType::Container) continue;
 		if (ash::esm::toLowerAscii(Base->model).rfind("marker_", 0) == 0) continue;
 		const FAshRuntimeMesh& M = Assets->StaticMesh(Base->model);
 		if (!M.Mesh || M.bEditorOnly || M.Mesh->GetBounds().SphereRadius * 2.0 * P.ref.scale < kTownSmallest) continue;
+		Standing.Add(&P);
 		Waiting.FindOrAdd(M.Mesh).Add(FTransform(AshConvert::Rotation(ash::esm::refRotationMatrix(P.ref.rot)), AshConvert::Position(P.ref.pos, AshConvert::DefaultUnitScale), FVector(P.ref.scale)));
 	}
 	for (const auto& [Mesh, List] : Waiting)
@@ -168,11 +170,31 @@ void FAshMapTown::AddGround(FIntPoint Cell, UTexture2D* Picture)
 	const FPolygonGroupID Group = Desc.CreatePolygonGroup();
 	Attr.GetPolygonGroupMaterialSlotNames()[Group] = TEXT("Land");
 	const float Step = float(kTownCell / (N - 1));
+	// Slopes at the edge are taken across it: from this side alone they broke the light along every border.
+	TMap<FIntPoint, TArray<float>> Beside;
+	const auto Height = [&](int32 X, int32 Y) -> float
+	{
+		if (X >= 0 && Y >= 0 && X < N && Y < N) return H[Y * N + X];
+		const FIntPoint To(X < 0 ? -1 : X >= N ? 1 : 0, Y < 0 ? -1 : Y >= N ? 1 : 0);
+		TArray<float>* There = Beside.Find(To);
+		if (!There)
+		{
+			There = &Beside.Add(To);
+			if (const auto It = Db->lands().find({Cell.X + To.X, Cell.Y + To.Y}); It != Db->lands().end() && It->second.land.hasHeights)
+			{
+				const auto Raw = ash::esm::accumulateHeights(It->second.land);
+				There->SetNum(N * N);
+				for (int32 I = 0; I < N * N; ++I) (*There)[I] = FMath::Max(0.f, float(Raw[size_t(I)] * ash::esm::kLandHeightScale)) * AshConvert::DefaultUnitScale;
+			}
+		}
+		// The two cells share their edge, so one step over it is the second row of the other.
+		return There->Num() ? (*There)[(Y - To.Y * (N - 1)) * N + X - To.X * (N - 1)] : H[FMath::Clamp(Y, 0, N - 1) * N + FMath::Clamp(X, 0, N - 1)];
+	};
 	TArray<FVertexInstanceID> V;
 	for (int32 J = 0; J < N; ++J)  // rows from the south
 		for (int32 I = 0; I < N; ++I)
 		{
-			const auto At = [&](int32 X, int32 Y) { return H[FMath::Clamp(Y, 0, N - 1) * N + FMath::Clamp(X, 0, N - 1)]; };
+			const auto& At = Height;
 			const FVertexID Vert = Desc.CreateVertex();
 			Attr.GetVertexPositions()[Vert] = FVector3f(I * Step, -J * Step, At(I, J));
 			const FVertexInstanceID Vi = Desc.CreateVertexInstance(Vert);
@@ -180,7 +202,9 @@ void FAshMapTown::AddGround(FIntPoint Cell, UTexture2D* Picture)
 			Attr.GetVertexInstanceNormals()[Vi] = Up;
 			Attr.GetVertexInstanceTangents()[Vi] = FVector3f(1, 0, 0);
 			Attr.GetVertexInstanceBinormalSigns()[Vi] = 1.f;
-			Attr.GetVertexInstanceColors()[Vi] = FVector4f(FLinearColor(AshMapShade(Seen ? Seen(FVector2D((Cell.X + double(I) / (N - 1)) * 8192.0, (Cell.Y + double(J) / (N - 1)) * 8192.0)) : 1.f)));
+			// The flat map is shaded on the screen, this in light: brought to the same darkness, or the unknown ends in squares.
+			const FLinearColor Shade(AshMapShade(Seen ? Seen(FVector2D((Cell.X + double(I) / (N - 1)) * 8192.0, (Cell.Y + double(J) / (N - 1)) * 8192.0)) : 1.f));
+			Attr.GetVertexInstanceColors()[Vi] = FVector4f(FLinearColor(Shade.ToFColor(false)));
 			Attr.GetVertexInstanceUVs().Set(Vi, 0, FVector2f(float(I) / (N - 1), 1.f - float(J) / (N - 1)));
 			V.Add(Vi);
 		}
@@ -211,10 +235,11 @@ void FAshMapTown::AddGround(FIntPoint Cell, UTexture2D* Picture)
 	Scene->AddComponent(Comp, FTransform(FVector(Cell.X * kTownCell, -Cell.Y * kTownCell, 0.0)));
 }
 
-uint32 FAshMapTown::LookOf(FIntPoint Cell, float& Share) const
+uint32 FAshMapTown::LookOf(FIntPoint Cell, float& Share, float* Most) const
 {
 	uint32 Hash = 1;
 	Share = 1.f;
+	if (Most) *Most = Seen ? 0.f : 1.f;
 	if (!Seen) return Hash;
 	Share = 0.f;
 	for (int32 J = 0; J <= 4; ++J)
@@ -222,6 +247,7 @@ uint32 FAshMapTown::LookOf(FIntPoint Cell, float& Share) const
 		{
 			const float S = Seen(FVector2D((Cell.X + I / 4.0) * 8192.0, (Cell.Y + J / 4.0) * 8192.0));
 			Share += S / 25.f;
+			if (Most) *Most = FMath::Max(*Most, S);
 			Hash = HashCombine(Hash, uint32(S * 9.f + 0.5f));
 		}
 	return Hash;
@@ -239,6 +265,7 @@ void FAshMapTown::Look()
 		if (TObjectPtr<UStaticMeshComponent>* Comp = Grounds.Find(At); Comp && *Comp) Scene->RemoveComponent(*Comp);
 		Grounds.Remove(At);
 		C.Ground = 0;
+		C.bThings = false;  // more of them may be known
 	}
 }
 
@@ -261,9 +288,10 @@ void FAshMapTown::Tick(const FView& View, float Delta)
 				{
 					const FIntPoint At = Mid + FIntPoint(X, Y);
 					if (FMath::Max(FMath::Abs(X), FMath::Abs(Y)) != Ring || At.X < Min.X || At.X > Max.X || At.Y < Min.Y || At.Y > Max.Y) continue;
-					float Share;
-					const uint32 Looks = LookOf(At, Share);
-					if (Share < 0.1f) { ++Ready; continue; }  // nothing of it is known
+					// Drawn as soon as any corner of it is lit, or what is known would end in squares.
+					float Share, Most;
+					const uint32 Looks = LookOf(At, Share, &Most);
+					if (Most < 0.01f) { ++Ready; continue; }  // nothing of it is known
 					FCell& C = Cells.FindOrAdd(At);
 					// A coarse ground is there at once, and the buildings on it; the fine one takes its place.
 					const int32 Side = !C.Ground ? 256 : Ring <= 1 ? 1024 : 512;
@@ -279,7 +307,7 @@ void FAshMapTown::Tick(const FView& View, float Delta)
 							bBusy = Changed - T0 > kTownWork;
 						}
 					}
-					const bool bKnown = Share > 0.45f;  // its buildings wait until most of it has been seen
+					const bool bKnown = Most > 0.4f;
 					if (!C.bThings && !bBusy && C.Ground && bKnown)
 					{
 						C.bThings = AddThings(At, T0 + kTownWork);

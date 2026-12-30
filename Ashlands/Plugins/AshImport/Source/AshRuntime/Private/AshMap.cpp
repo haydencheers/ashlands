@@ -1495,6 +1495,13 @@ static FAutoConsoleCommandWithWorldAndArgs GAshMapCmd(TEXT("Ash.Map"), TEXT("Ash
 		else M->Toggle();
 	}));
 
+static FAutoConsoleCommandWithWorldAndArgs GAshMapSeenCmd(TEXT("Ash.MapSeen"), TEXT("Ash.MapSeen <cells>: the land that far around the player counts as explored"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) {
+		UAshMapSubsystem* M = UAshMapSubsystem::Get(W);
+		const APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+		if (M && PC && PC->GetPawn() && A.Num()) M->Explore(FVector2D(PC->GetPawn()->GetActorLocation().X, -PC->GetPawn()->GetActorLocation().Y) / AshConvert::DefaultUnitScale, FMath::Clamp(FCString::Atof(*A[0]), 0.f, 60.f) * kMapCell);
+	}));
+
 static FAutoConsoleCommandWithWorldAndArgs GAshMapZoomCmd(TEXT("Ash.MapZoom"), TEXT("Ash.MapZoom <x> <y> <notches>: turn the wheel with the cursor at that part (0-1) of the open map (tests)"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) {
 		if (UAshMapSubsystem* M = UAshMapSubsystem::Get(W); M && A.Num() == 3) M->Zoom(FVector2D(FCString::Atod(*A[0]), FCString::Atod(*A[1])), FCString::Atof(*A[2]));

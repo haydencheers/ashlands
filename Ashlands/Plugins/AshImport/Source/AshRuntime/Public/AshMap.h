@@ -71,7 +71,9 @@ private:
 	// Known places: the named ones found or shown, then dungeons entered from outside.
 	TArray<FAshMapPlace> KnownPlaces() const;
 	void Note(const FString& Mark);
+public:
 	void Explore(const FVector2D& At, float Radius);  // original units
+private:
 	void BuildClear();
 public:
 	bool Has3D() const;  // the buildings around the open map's middle stand (tests, measuring)

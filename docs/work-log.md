@@ -798,3 +798,4 @@ The first entries were written the same morning, some hours after the work, from
 - **Small gaps:** the controller's buttons can be set (in the game; windows keep A and B); people whose numbers are worked out know the spells their skills earn; pick and probe are seen in the hand at a lock.
 - **Checked:** new cases for each but the map; **not checked:** changing the screen on a real one; the buttons with a real controller; that sorcerers are not too strong now.
 - **Left open:** Milyn Faram's scrolls (nothing new is known); the hang of the graphics card at the start.
+- **The whole suite after it:** 1,132 checks, all passed.

@@ -1,6 +1,7 @@
 #include "AshData.h"
 
 #include "AshInstall.h"
+#include "AshMods.h"
 #include "AshLoadingScreen.h"
 
 #include "Engine/GameInstance.h"
@@ -101,6 +102,20 @@ void UAshDataSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		UE_LOG(LogAshData, Error, TEXT("Data files: %s"), *DataFromUtf8(Err));
 		return;
+	}
+	// Each plugin's own archives and loose files over what was there before it.
+	TSet<FString> Laid;
+	for (const AshMods::FActive& Mod : AshMods::Active())
+	{
+		if (bool bThere = false; Laid.Add(Mod.Folder, &bThere), bThere) continue;
+		const bool bBeside = FPaths::IsSamePath(Mod.Folder, Data);  // beside the game's own: its loose files are in already
+		TArray<FString> Archives;
+		IFileManager::Get().FindFiles(Archives, *(Mod.Folder / TEXT("*.bsa")), true, false);
+		Archives.Sort();
+		for (const FString& A : Archives)
+			if (!bBeside || A.Equals(FPaths::GetBaseFilename(Mod.Name) + TEXT(".bsa"), ESearchCase::IgnoreCase))
+				if (!Vfs->addArchive(DataUtf8(Mod.Folder / A), Err)) UE_LOG(LogAshData, Warning, TEXT("%s"), *DataFromUtf8(Err));
+		if (!bBeside && !Vfs->addDirectory(DataUtf8(Mod.Folder), Err)) UE_LOG(LogAshData, Warning, TEXT("%s"), *DataFromUtf8(Err));
 	}
 	UE_LOG(LogAshData, Display, TEXT("Data files: %d layers ready in %.2f s"), int32(Vfs->layerCount()), FPlatformTime::Seconds() - T1);
 	SAshLoadingScreen::SetupForFirstLight();

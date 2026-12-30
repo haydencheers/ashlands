@@ -6,6 +6,8 @@
 //    file replace earlier ones; references are merged.
 //  - References: a later file's reference whose ref number matches one already in the same cell
 //    replaces it; otherwise it is added (hypothesis H4, U — check with `esmdump refnums`).
+//  - Plugins (spec/plugins.md) say by a number's high byte which of their masters it belongs to. Each plugin has a slot of its own, 1 to 126,
+//    that stays the same whatever the order: what it adds is numbered (slot << 24) | its own number, so no two plugins meet.
 //  - LAND: keyed by grid; later replaces earlier (I).
 //  - LTEX: indices are scoped to the file that defines them (hypothesis H5, U), so each LAND
 //    remembers which file it came from.
@@ -58,6 +60,10 @@ public:
 
     // Appends a file to the load order and merges its records.
     bool addFile(const std::string& path, std::string& err);
+    // The same for a plugin with its slot. A master of it that is not loaded is an error.
+    bool addPlugin(const std::string& path, int slot, std::string& err);
+    bool addPlugin(std::unique_ptr<EsmFile> file, int slot, std::string& err);  // one that is in memory already
+    int slotOf(size_t file) const { return file < slots_.size() ? slots_[file] : 0; }
 
     const std::vector<std::unique_ptr<EsmFile>>& files() const { return files_; }
 
@@ -126,7 +132,14 @@ public:
     void printSummary(std::FILE* out) const;
 
 private:
+    bool merge(std::unique_ptr<EsmFile> file, int slot, std::string& err);
     void mergeCell(Cell&& cell, uint16_t fileIndex);
+    // Which cell a reference is in now that a plugin took out of the one its number belongs to. Keys as the maps' own, land cells "x,y".
+    MergedCell& cellFor(const std::string& key);
+    std::map<std::pair<std::string, uint32_t>, std::string> strayed_;
+    std::unordered_map<std::string, int> listsFrom_;  // the last plugin that had a levelled list
+    std::vector<int> slots_;                    // of each file; 0: one of the game's own
+    std::vector<uint32_t> numbering_;           // of the file being merged: high byte -> slot
 
     std::vector<std::unique_ptr<EsmFile>> files_;
     uint32_t placed_ = 0;

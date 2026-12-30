@@ -1060,6 +1060,12 @@ private:
 			const FAshRow* Row = L ? L->GetRows().FindByPredicate([&](const FAshRow& O) { return O.Label.StartsWith(Rest); }) : nullptr;
 			return Row ? Yes(Row->Label) : No(L ? TEXT("no such row") : TEXT("the options are not open"));
 		}
+		if (Head == TEXT("option-note"))  // the word at the right end of that row
+		{
+			const SAshListWindow* L = Sub<UAshSaveSubsystem>()->OptionsWindow();
+			const FAshRow* Row = L ? L->GetRows().FindByPredicate([&](const FAshRow& O) { return O.Label.StartsWith(Rest); }) : nullptr;
+			return Row ? Yes(Row->Note) : No(L ? TEXT("no such row") : TEXT("the options are not open"));
+		}
 		if (Head == TEXT("option-says")) { const SAshListWindow* L = Sub<UAshSaveSubsystem>()->OptionsWindow(); return L ? Yes(L->GetStatus()) : No(TEXT("the options are not open")); }
 		if (Head == TEXT("volume-of"))  // of a sound file, by its kind, in hundredths
 			return N(FMath::RoundToInt(AshOptions::SoundClass(AshOptions::SoundKind(Rest))->Properties.Volume * 100.f));

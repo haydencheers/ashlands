@@ -25,6 +25,7 @@
 #include "AshFirstPerson.h"
 #include "AshCombat.h"
 #include "AshRules.h"
+#include "AshPick.h"
 #include "AshFigure.h"
 #include "AshDrift.h"
 #include "AshBehind.h"
@@ -952,6 +953,9 @@ private:
 		if (Head == TEXT("music")) { const FString Now = Sub<UAshMusicSubsystem>()->Now(); return Yes(Now.IsEmpty() ? FString(TEXT("none")) : FPaths::GetCleanFilename(FPaths::GetPath(Now)) / FPaths::GetBaseFilename(Now)); }  // "Battle/MW battle1"
 		if (Head == TEXT("doing")) { const UAshReferenceComponent* R = Ref(Rest); const UAshWanderComponent* W = R ? R->GetOwner()->FindComponentByClass<UAshWanderComponent>() : nullptr; return W ? Yes(W->Doing()) : No(TEXT("nobody")); }
 		if (Head == TEXT("runs")) { const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(P); return N(Me && Me->Runs() ? 1 : 0); }
+		if (Head == TEXT("at-lock")) return Yes(AshPick::Said());                    // "no", "lock" or "trap"
+		if (Head == TEXT("lock-spot")) return N(AshPick::Spot());                    // where it gives, degrees
+		if (Head == TEXT("lock-turned")) return N(AshPick::Turned());                // 0 to 1
 		if (Head == TEXT("wheel")) return Yes(!AshWheel::IsOpen() ? FString(TEXT("shut")) : FString::Printf(TEXT("%s %d"), AshWheel::InGame() ? TEXT("open") : TEXT("putting"), AshWheel::Pointed()));
 		if (Head == TEXT("film-behind")) return N(AshFilm::Behind());
 		if (Head == TEXT("film-sound"))  // whether the sound system itself still plays one of a film (needs a game with sound)

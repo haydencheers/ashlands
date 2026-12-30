@@ -372,7 +372,15 @@ bool UAshTravelSubsystem::ActivateDoor(UAshDoorComponent* D, APlayerController* 
 	{
 		UE_LOG(LogAshDoor, Display, TEXT("%s is locked (level %d%s%s)"), *D->GetOwner()->GetActorNameOrLabel(), D->LockLevel,
 			D->KeyId.IsEmpty() ? TEXT("") : TEXT(", key "), *D->KeyId);
-		const bool bOpened = AshLocks::TryUnlock(D, D->LockLevel, D->KeyId, Ref && !Ref->Owner.IsNone());
+		const AshLocks::EResult Got = AshLocks::TryUnlock(D, D->LockLevel, D->KeyId, Ref && !Ref->Owner.IsNone(), Ref, [Weak = TWeakObjectPtr<UAshDoorComponent>(D)]()
+		{
+			UAshDoorComponent* Of = Weak.Get();
+			if (!Of) return;
+			if (Of->UnlockSound) UGameplayStatics::PlaySoundAtLocation(Of, Of->UnlockSound, Of->GetOwner()->GetActorLocation(), 1.f, AshTone::Varied());
+			Of->SetLock(0);
+		});
+		if (Got == AshLocks::EResult::Begun) return true;
+		const bool bOpened = Got == AshLocks::EResult::Yes;
 		if (USoundBase* Sound = bOpened ? D->UnlockSound : D->LockedSound)
 			UGameplayStatics::PlaySoundAtLocation(D, Sound, D->GetOwner()->GetActorLocation(), 1.f, AshTone::Varied());
 		if (bOpened) D->SetLock(0);

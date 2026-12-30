@@ -77,3 +77,23 @@ TEST(craft_chances) {
     CHECK(items::noticesTrap(items::securityPower(15, 40, 40), 3));
     CHECK(!items::noticesTrap(items::securityPower(15, 40, 40), 37));
 }
+
+TEST(locks_by_hand) {
+    CHECK_EQ(items::lockChance(50.f, 1.f, 1.25f, -1.f, 50.f), 12.5f);
+    CHECK(items::lockChance(20.f, 1.f, 1.f, -1.f, 50.f) < 0.f);
+    const items::LockFeel hard = items::lockFeel(1.f), easy = items::lockFeel(50.f);
+    CHECK(hard.half < easy.half && hard.strain < easy.strain && !easy.atATouch);
+    CHECK(items::lockFeel(60.f).atATouch);
+    CHECK_EQ(items::lockGives(4.f, 5.f), 1.f);
+    CHECK_EQ(items::lockGives(-50.f, 5.f), 0.f);
+    CHECK(items::lockGives(20.f, 5.f) > items::lockGives(30.f, 5.f));
+    float least = 90.f, most = -90.f;
+    for (uint32_t i = 0; i < 300; ++i) {
+        const float at = items::lockSpot(i);
+        CHECK_EQ(at, items::lockSpot(i));
+        least = std::min(least, at);
+        most = std::max(most, at);
+    }
+    CHECK(least >= -80.f && most <= 80.f && least < -70.f && most > 70.f);
+}
+

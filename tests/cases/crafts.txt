@@ -20,7 +20,9 @@ run Player->AddItem "probe_apprentice_01" 2
 pause 0.3
 expect focus ~ your probe will do
 press E
-wait told You disarm the trap == 1 within 2
+wait at-lock == trap within 1
+do Ash.Hands steady
+wait told You disarm the trap == 1 within 4
 hold door-open #347606 == 0 for 1
 expect focus !~ Trapped
 expect item probe_apprentice_01 == 2

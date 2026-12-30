@@ -1,4 +1,6 @@
 #include "AshServices.h"
+#include "AshRules.h"
+#include "AshTalk.h"
 #include "AshJournalWindow.h"
 #include "Containers/Ticker.h"
 #include "AshWerewolf.h"
@@ -715,6 +717,7 @@ void UAshServicesSubsystem::ShowPersuade()
 	UAshDialogueSubsystem* Dl = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>();
 	const ash::esm::BaseObject* B = MerchantBase();
 	if (!B || !Dl) { Close(); return; }
+	if (AshRules::IsNew(EAshRule::Persuasion)) { ShowTalk(); return; }
 	const struct { const TCHAR* Label; Persuasion How; int32 Cost; } Options[] = {
 		{TEXT("Admire"), Persuasion::Admire, 0}, {TEXT("Intimidate"), Persuasion::Intimidate, 0}, {TEXT("Taunt"), Persuasion::Taunt, 0},
 		{TEXT("Bribe 10 gold"), Persuasion::Bribe10, 10}, {TEXT("Bribe 100 gold"), Persuasion::Bribe100, 100}, {TEXT("Bribe 1000 gold"), Persuasion::Bribe1000, 1000}};
@@ -725,9 +728,87 @@ void UAshServicesSubsystem::ShowPersuade()
 		FString::Printf(TEXT("Disposition: %d     Your gold: %d"), Dl->Disposition(With.Get()), PlayerGold()), {}, MoveTemp(Rows));
 }
 
+// A short talk in plain words: what one sees of them, a few things to say, and how it was taken. Three turns, once a day.
+void UAshServicesSubsystem::ShowTalk()
+{
+	using namespace ash::social;
+	UAshDialogueSubsystem* Dl = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>();
+	const ash::esm::BaseObject* B = MerchantBase();
+	const UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>();
+	const FString Key = With->Key(), Mark = TEXT("talk:") + Key;  // kept with the other times of dealings
+	if (Chat.With != Key) { Chat = {}; Chat.With = Key; }
+	const float Now = Clock ? Clock->GetElapsedHours() : 0.f;
+	const float* Last = GoldAt.Find(Mark);
+	if (Last && Now - *Last >= 24.f) { Chat = {}; Chat.With = Key; }  // another day
+	const bool bSpent = Chat.Turns >= 3 || (!Chat.Turns && Last && Now - *Last < 24.f);
+	const Persuader Me = PlayerPersuader(), Them = NpcPersuader();
+	const Temper T = temperOf(*B->actor);
+	const bool bShe = B->actor->flags & ash::esm::kNpcFemale;
+	const int32 Seed = int32(GetTypeHash(Key) & 0xffff), Coin = coinFor(T, Them.level);
+	TArray<FAshRow> Rows;
+	if (!bSpent)
+	{
+		// The more they know of speaking, the fewer ways to go wrong.
+		int32 Worst = -1, Least = 9;
+		for (int32 M = 0; M < kManners; ++M)
+			if (const int32 How = taken(T, Manner(M), Me.level - Them.level, Chat.Said[M]); How < Least) { Least = How; Worst = M; }
+		for (int32 M = 0; M < kManners; ++M)
+		{
+			if (M == Worst && Me.speechcraft >= 50) continue;
+			FString Line = AshTalk::Say(Manner(M), Seed + Chat.Turns);
+			if (Manner(M) == Manner::Coin) Line += FString::Printf(TEXT("  (%d gold)"), Coin);
+			Rows.Add({Line, 0, Manner(M) != Manner::Coin || PlayerGold() >= Coin, [this, M]() { SayIt(M); }});
+		}
+		if (!Chat.Turns) Rows.Add({TEXT("Say whatever comes to mind (your skill decides)"), 0, true, [this, Mark, Now]() { Chat.Turns = 3; GoldAt.Add(Mark, Now); TryPersuade(Persuasion::Admire); }});
+	}
+	Rows.Add({TEXT("Provoke ") + FString(bShe ? TEXT("her") : TEXT("him")), 0, true, [this]() { TryPersuade(Persuasion::Taunt); }});
+	FString Head = bSpent ? FString(TEXT("You have said what there is to say for today.")) : Chat.Turns ? FString() : AshTalk::Look(T, bShe, Seed);
+	if (!bSpent && !Chat.Turns && Me.speechcraft >= 25) Head += TEXT(" ") + AshTalk::Hint(T, bShe);
+	if (!Head.IsEmpty()) Head += TEXT("\n");
+	Show(FString::Printf(TEXT("Talk with %s"), *SvF(B->name)), Head + FString::Printf(TEXT("Disposition: %d     Your gold: %d"), Dl->Disposition(With.Get()), PlayerGold()), {}, MoveTemp(Rows));
+}
+
+void UAshServicesSubsystem::SayIt(int32 What)
+{
+	using namespace ash::social;
+	UAshDialogueSubsystem* Dl = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>();
+	const ash::esm::BaseObject* B = MerchantBase();
+	if (!Dl || !B || What < 0 || What >= kManners || Chat.Turns >= 3) return;
+	const Persuader Me = PlayerPersuader(), Them = NpcPersuader();
+	const Temper T = temperOf(*B->actor);
+	const FString Key = With->Key();
+	int32 How = taken(T, Manner(What), Me.level - Them.level, Chat.Said[What]++);
+	const int32 Seed = int32(GetTypeHash(Key) & 0xffff) + Chat.Turns;
+	const bool bMended = How < 0 && Me.speechcraft >= 75 && !Chat.bMended;  // a master takes one wrong word back
+	if (bMended) Chat.bMended = true;
+	const int32 By = bMended ? 0 : opinionOf(How, Me, Them);
+	if (Manner(What) == Manner::Coin && How >= 0) Pay(coinFor(T, Them.level));  // what offends is not taken
+	const int32 Before = Dl->Disposition(With.Get());
+	const OpinionParts Won = opinionParts(Manner(What) == Manner::Threat ? Persuasion::Intimidate : Persuasion::Admire, By);
+	Dl->DispositionChange.FindOrAdd(Key) += Won.lasting;
+	Dl->Impress(With.Get(), float(Won.passing), false);
+	++Chat.Turns;
+	const UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>();
+	GoldAt.Add(TEXT("talk:") + Key, Clock ? Clock->GetElapsedHours() : 0.f);
+	if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kSpeechcraft, How > 0 ? 0 : 1);
+	Message = AshTalk::Answer(T, How, Seed) + (bMended ? TEXT("\nYou mend it before it is quite out.") : TEXT("")) + FString::Printf(TEXT("\n%s Disposition %d -> %d."),
+		How >= 2 ? TEXT("That went down very well.") : How == 1 ? TEXT("That did some good.") : How == 0 ? TEXT("That made little difference.") : How == -1 ? TEXT("That was not well taken.") : TEXT("That was the wrong thing to say."), Before, Dl->Disposition(With.Get()));
+	UE_LOG(LogAshServices, Display, TEXT("%s"), *Message);
+	// Whoever is quick with their fists does not take threats from everybody.
+	if (Manner(What) == Manner::Threat && How == -2 && (Dl->FightChange.FindOrAdd(Key) += 15) + B->actor->ai.fight >= 80)
+	{
+		UAshReferenceComponent* R = With.Get();
+		Dl->End();
+		if (UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>()) Cb->Provoke(R->GetOwner());
+		return;
+	}
+	Refresh();
+}
+
 // ---- Training ----
 
 void UAshServicesSubsystem::ShowTraining()
+
 {
 	const ash::esm::BaseObject* B = MerchantBase();
 	UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>();

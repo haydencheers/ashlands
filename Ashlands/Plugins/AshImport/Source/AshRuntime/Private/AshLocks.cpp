@@ -1,4 +1,7 @@
 #include "AshLocks.h"
+#include "AshPick.h"
+#include "AshChance.h"
+#include "AshRules.h"
 #include "AshBehind.h"
 #include "AshCombat.h"
 #include "ash/combat/Crime.h"
@@ -95,40 +98,91 @@ bool FromAfar(UGameInstance* GI, const UAshReferenceComponent* Ref)
 }
 }  // namespace
 
-bool AshLocks::TryUnlock(UObject* Context, int32 LockLevel, const FString& KeyId, bool bOwned)
+namespace
+{
+float Tired(UGameInstance* GI)  // 0.75 worn out, 1.25 rested
+{
+	UAshCombatSubsystem* Cb = GI->GetSubsystem<UAshCombatSubsystem>();
+	if (!Cb) return 1.f;
+	const ash::combat::Stats& S = Cb->PlayerStats();
+	return 0.75f + 0.5f * (S.maxFatigue > 0.f ? FMath::Clamp(S.fatigue / S.maxFatigue, 0.f, 1.f) : 1.f);
+}
+
+float ChanceWith(UGameInstance* GI, const ash::esm::WorldDatabase& D, const FTool& Tool, const char* Mult, float MultElse, float Level)
+{
+	return ash::items::lockChance(SecurityPower(GI), Tool.Item->item->quality, Tired(GI), D.gameFloat(Mult, MultElse), Level);
+}
+
+FString Words(const ash::esm::WorldDatabase& D, const char* Id, const char* Else) { return UTF8_TO_TCHAR(D.gameString(Id, Else).c_str()); }
+}
+
+AshLocks::EResult AshLocks::TryUnlock(UObject* Context, int32 LockLevel, const FString& KeyId, bool bOwned, const UAshReferenceComponent* Ref, TFunction<void()> Opened)
 {
 	UGameInstance* GI = Context && Context->GetWorld() ? Context->GetWorld()->GetGameInstance() : nullptr;
 	UAshInventorySubsystem* Inv = GI ? GI->GetSubsystem<UAshInventorySubsystem>() : nullptr;
 	const UAshScriptSubsystem* Sc = GI ? GI->GetSubsystem<UAshScriptSubsystem>() : nullptr;
 	const ash::esm::WorldDatabase* D = Sc ? Sc->World() : nullptr;
-	if (!Inv || !D) return false;
+	if (!Inv || !D) return EResult::No;
 	if (!KeyId.IsEmpty() && Inv->PlayerInventory().count(TCHAR_TO_UTF8(*KeyId.ToLower())) > 0)
 	{
 		const ash::esm::BaseObject* Key = D->findItem(TCHAR_TO_UTF8(*KeyId));
 		Say(Context, FString::Printf(TEXT("You unlock it with the %s."), Key ? *LockName(*Key) : *KeyId));
-		return true;
+		return EResult::Yes;
 	}
 	const FTool Pick = BestTool(GI, ash::esm::BaseType::Lockpick);
 	if (!Pick.Item)
 	{
 		Say(Context, FString::Printf(TEXT("Locked (level %d). You need a key or a lockpick."), LockLevel));
-		return false;
+		return EResult::No;
 	}
 	const auto Work = [GI](const ash::esm::BaseObject* Tool) { if (UAshCombatSubsystem* Cb = GI->GetSubsystem<UAshCombatSubsystem>()) Cb->ShowTool(Tool); };
+	const float Chance = ChanceWith(GI, *D, Pick, "fPickLockMult", -1.f, float(LockLevel));
 	Work(Pick.Item);
-	if (Pick.Power < LockLevel)
+	if (Chance <= 0.f)
 	{
 		AshTone::PlayAlways(GI, TEXT("Open Lock Fail"));
-		Say(Context, FString::Printf(TEXT("Locked (level %d). With the %s you can manage %d."), LockLevel, *LockName(*Pick.Item), FMath::FloorToInt32(Pick.Power)));
-		return false;
+		Say(Context, FString::Printf(TEXT("Locked (level %d). It is beyond you and the %s."), LockLevel, *LockName(*Pick.Item)));
+		return EResult::No;
 	}
-	Say(Context, TEXT("You pick the lock."));
-	if (bOwned)
-		if (UAshCombatSubsystem* Cb = GI->GetSubsystem<UAshCombatSubsystem>()) Cb->CommitCrime(uint8(ash::combat::Crime::Trespass), nullptr);
-	if (UAshCharacterSubsystem* Ch = GI->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kSecurity, 1);
-	AshWear::Spend(GI, Pick.Id);
-	if (const UAshDoorComponent* Door = Cast<UAshDoorComponent>(Context)) AshChatter::BrokeInto(Door->DestCellName);
-	return true;
+	const TWeakObjectPtr<UObject> Weak = Context;
+	const auto Done = [GI, Weak, bOwned]()
+	{
+		Say(Weak.IsValid() ? Weak.Get() : GI, TEXT("You pick the lock."));
+		if (bOwned)
+			if (UAshCombatSubsystem* Cb = GI->GetSubsystem<UAshCombatSubsystem>()) Cb->CommitCrime(uint8(ash::combat::Crime::Trespass), nullptr);
+		if (UAshCharacterSubsystem* Ch = GI->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kSecurity, 1);
+		if (const UAshDoorComponent* Door = Cast<UAshDoorComponent>(Weak.Get())) AshChatter::BrokeInto(Door->DestCellName);
+	};
+	if (!AshRules::IsNew(EAshRule::Locks))
+	{
+		// The original's way: each try costs a use, and the dice decide.
+		AshWear::Spend(GI, Pick.Id);
+		if (float(AshChance::Roll()) >= Chance)
+		{
+			AshTone::PlayAlways(GI, TEXT("Open Lock Fail"));
+			Say(Context, Words(*D, "sLockFail", "You fail to pick the lock."));
+			return EResult::No;
+		}
+		Done();
+		return EResult::Yes;
+	}
+	const ash::items::LockFeel Feel = ash::items::lockFeel(Chance);
+	if (Feel.atATouch || !Ref)
+	{
+		AshWear::Spend(GI, Pick.Id);
+		Done();
+		return EResult::Yes;
+	}
+	AshPick::FWork Task;
+	Task.At = Ref->GetOwner();
+	Task.Title = FString::Printf(TEXT("Lock, level %d"), LockLevel);
+	Task.ToolId = Pick.Id;
+	Task.Half = Feel.half;
+	Task.Strain = Feel.strain;
+	Task.Spot = ash::items::lockSpot(GetTypeHash(Ref->Key()));
+	Task.Again = [GI]() { return BestTool(GI, ash::esm::BaseType::Lockpick).Id; };
+	Task.Done = [Done, Opened]() { Done(); if (Opened) Opened(); };
+	return AshPick::Begin(GI, MoveTemp(Task)) ? EResult::Begun : EResult::No;
 }
 
 FString AshLocks::LockWords(UGameInstance* GI, int32 LockLevel, const FString& KeyId)
@@ -142,7 +196,7 @@ FString AshLocks::LockWords(UGameInstance* GI, int32 LockLevel, const FString& K
 	if (!Inv || !Key) return Out;
 	const FTool Pick = BestTool(GI, ash::esm::BaseType::Lockpick);
 	if (Inv->PlayerInventory().count(TCHAR_TO_UTF8(*KeyId.ToLower())) > 0) Out += TEXT("\nYou have the ") + LockName(*Key);
-	else if (!Pick.Item || Pick.Power < LockLevel) Out += TEXT("\nNeeds the ") + LockName(*Key);
+	else if (!Pick.Item || ChanceWith(GI, *D, Pick, "fPickLockMult", -1.f, float(LockLevel)) <= 0.f) Out += TEXT("\nNeeds the ") + LockName(*Key);
 	return Out;
 }
 
@@ -159,26 +213,57 @@ bool AshLocks::SpringTrap(UObject* Context, const UAshReferenceComponent* Ref, c
 	UGameInstance* GI = Context && Context->GetWorld() ? Context->GetWorld()->GetGameInstance() : nullptr;
 	const ash::esm::SpellData* Spell = TrapOf(GI, Ref, TrapSpell);
 	if (!Spell) return false;
-	GI->GetSubsystem<UAshReferenceState>()->Disarmed.Add(Ref->Key());
+	const auto Spent = [GI, Key = Ref->Key()]() { GI->GetSubsystem<UAshReferenceState>()->Disarmed.Add(Key); };
 	if (FromAfar(GI, Ref))
 	{
+		Spent();
 		Say(Context, TEXT("It was trapped, and the trap springs on nobody."));
 		return false;
 	}
 	const FTool Probe = BestTool(GI, ash::esm::BaseType::Probe);
 	if (Probe.Item)
 		if (UAshCombatSubsystem* Cb = GI->GetSubsystem<UAshCombatSubsystem>()) Cb->ShowTool(Probe.Item);
-	if (Probe.Item && Probe.Power >= Spell->cost)
+	const TWeakObjectPtr<UObject> Weak = Context;
+	const auto Cleared = [GI, Weak, Spent]()
 	{
+		Spent();
 		AshTone::PlayAlways(GI, TEXT("Disarm Trap"));
-		Say(Context, TEXT("You disarm the trap."));
+		Say(Weak.IsValid() ? Weak.Get() : GI, TEXT("You disarm the trap."));
 		if (UAshCharacterSubsystem* Ch = GI->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kSecurity, 0);
+	};
+	const auto Bites = [GI, Weak, Spent, TrapSpell, bProbe = Probe.Item != nullptr, Name = FString(UTF8_TO_TCHAR(Spell->name.c_str()))]()
+	{
+		Spent();
+		if (bProbe) AshTone::PlayAlways(GI, TEXT("Disarm Trap Fail"));
+		Say(Weak.IsValid() ? Weak.Get() : GI, Name.IsEmpty() ? FString(TEXT("It was trapped!")) : FString::Printf(TEXT("It was trapped! %s"), *Name));
+		AshPad::Shake(0.6f, 0.3f);
+		if (UAshMagicSubsystem* M = GI->GetSubsystem<UAshMagicSubsystem>()) M->StrikeAtOnce(TrapSpell);
+	};
+	if (Probe.Item && !AshRules::IsNew(EAshRule::Locks))
+	{
+		// The original's way: a try a press, and a failure leaves the trap as it was.
+		const float Chance = ChanceWith(GI, *GI->GetSubsystem<UAshScriptSubsystem>()->World(), Probe, "fTrapCostMult", 0.f, float(Spell->cost));
 		AshWear::Spend(GI, Probe.Id);
+		if (float(AshChance::Roll()) < Chance) { Cleared(); return true; }
+		AshTone::PlayAlways(GI, TEXT("Disarm Trap Fail"));
+		Say(Context, Words(*GI->GetSubsystem<UAshScriptSubsystem>()->World(), "sTrapFail", "You fail to disarm the trap."));
 		return true;
 	}
-	if (Probe.Item) AshTone::PlayAlways(GI, TEXT("Disarm Trap Fail"));
-	Say(Context, Spell->name.empty() ? FString(TEXT("It was trapped!")) : FString::Printf(TEXT("It was trapped! %s"), UTF8_TO_TCHAR(Spell->name.c_str())));
-	AshPad::Shake(0.6f, 0.3f);
-	if (UAshMagicSubsystem* M = GI->GetSubsystem<UAshMagicSubsystem>()) M->StrikeAtOnce(TrapSpell);
+	if (Probe.Item && Probe.Power >= Spell->cost)
+	{
+		const ash::items::LockFeel Feel = ash::items::lockFeel(Probe.Power - Spell->cost);
+		if (Feel.atATouch) { AshWear::Spend(GI, Probe.Id); Cleared(); return true; }
+		AshPick::FWork Task;
+		Task.bTrap = true;
+		Task.At = Ref->GetOwner();
+		Task.Title = TEXT("A trap");
+		Task.ToolId = Probe.Id;
+		Task.Half = Feel.half;
+		Task.Strain = Feel.strain;
+		Task.Done = Cleared;
+		Task.Failed = Bites;
+		if (AshPick::Begin(GI, MoveTemp(Task))) return true;
+	}
+	Bites();
 	return false;
 }

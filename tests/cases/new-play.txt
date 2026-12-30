@@ -72,6 +72,9 @@ do Ash.OptionPick Dodge
 expect option Dodge ~ classic
 do Ash.OptionPick All of them new
 expect option Dodge ~ new
+do Ash.Pad Escape
+do Ash.Pad Escape
+expect menu == 0
 
 # Light: the open coast by day and by night, and a torch in one's own hand.
 case: light-shows-the-sneaker
@@ -122,3 +125,112 @@ wait here nix-hound >= 1 within 3
 do Ash.Noise 3500
 pause 1
 expect listens nix-hound == 0
+
+# A lock worked by hand: far from the place it only strains and slips, which costs a use; at the place it opens. The way it gives is the
+# same when one comes back to it.
+case: a-lock-gives-at-its-place
+cell: Seyda Neen, Fargoth's House
+run Player->SetSecurity 60
+run Player->AddItem "pick_apprentice_01" 1
+go outdoors by -20982 -14593 648
+pause 1
+until distance #7945 < 200 do face #7945 then Ash.Move 1 0 0.3 every 0.3 within 10
+face #7945
+expect lock #7945 == 50
+press E
+wait at-lock == lock within 1
+let spot = lock-spot
+let used = condition pick_apprentice_01
+do Ash.Hands away
+wait condition pick_apprentice_01 < $used within 5
+expect lock #7945 == 50
+do Ash.Hands leave
+expect at-lock == no
+press E
+wait at-lock == lock within 1
+expect lock-spot == $spot
+do Ash.Hands $spot 1
+wait lock #7945 == 0 within 3
+expect at-lock == no
+expect told You pick the lock == 1
+
+# A blow takes the hands off it, and whoever is far better than a lock opens it at a touch.
+case: a-blow-ends-the-picking
+cell: Seyda Neen, Fargoth's House
+run Player->SetSecurity 60
+run Player->AddItem "pick_apprentice_01" 1
+go outdoors by -20982 -14593 648
+pause 1
+until distance #7945 < 200 do face #7945 then Ash.Move 1 0 0.3 every 0.3 within 10
+face #7945
+press E
+wait at-lock == lock within 1
+run Player->ModCurrentHealth -5
+wait at-lock == no within 1
+expect lock #7945 == 50
+run Player->SetSecurity 100
+run Player->AddItem "pick_grandmaster" 1
+face #7945
+press E
+wait lock #7945 == 0 within 1
+
+# Classic: a press is a throw of the dice, and it costs a use either way.
+case: classic-locks-are-dice
+cell: Seyda Neen, Fargoth's House
+do Ash.Option RuleLocks 0
+run Player->SetSecurity 60
+run Player->AddItem "pick_apprentice_01" 1
+go outdoors by -20982 -14593 648
+pause 1
+until distance #7945 < 200 do face #7945 then Ash.Move 1 0 0.3 every 0.3 within 10
+face #7945
+do Ash.Roll 99
+press E
+pause 0.3
+expect at-lock == no
+expect lock #7945 == 50
+expect condition pick_apprentice_01 < 100
+do Ash.Roll 0
+face #7945
+press E
+wait lock #7945 == 0 within 1
+do Ash.Roll -1
+
+# A short talk: a trader is won with coins and not with threats, it is over after three turns, and there is another the next day.
+case: a-talk-in-three-turns
+cell: Seyda Neen, Arrille's Tradehouse
+run Player->AddItem "gold_001" 500
+let d = disposition arrille
+do Ash.Talk arrille
+do Ash.Service persuade
+do Ash.Pick 4
+pause 0.3
+expect disposition arrille > $d
+expect gold < 500
+let one = disposition arrille
+do Ash.Pick 3
+pause 0.3
+expect disposition arrille < $one
+do Ash.Pick 1
+pause 0.3
+let end = disposition arrille
+let left = gold
+do Ash.Pick 4
+pause 0.3
+expect disposition arrille == $end
+expect gold == $left
+do Ash.Done
+do Ash.Service persuade
+do Ash.Pick 4
+pause 0.3
+expect gold == $left
+do Ash.Done
+do Ash.Goodbye
+do Ash.Later 25
+do Ash.Talk arrille
+do Ash.Service persuade
+do Ash.Pick 4
+pause 0.3
+expect gold < $left
+do Ash.Done
+do Ash.Goodbye

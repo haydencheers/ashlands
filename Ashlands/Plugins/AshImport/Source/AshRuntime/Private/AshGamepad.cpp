@@ -9,6 +9,7 @@
 #include "AshBag.h"
 #include "AshPages.h"
 #include "AshWheel.h"
+#include "AshPick.h"
 #include "AshFade.h"
 #include "AshCredits.h"
 #include "AshMessages.h"
@@ -235,6 +236,7 @@ public:
 			return true;
 		}
 		if (AshFade::HoldsInput()) return true;
+		if (AshPick::Key(E.GetKey(), true)) return true;
 		if (Owner.IsValid() && AshWheel::KeyDown(Owner->GetGameInstance(), E.GetKey())) return true;
 		if (bPadActive && AshKeyPage::TakePad(E.GetKey())) return true;
 		if (!bPadActive && Owner.IsValid() && Owner->InMenu() && !Typing() && !AshKeyPage::Listening())
@@ -260,12 +262,14 @@ public:
 	virtual bool HandleKeyUpEvent(FSlateApplication& App, const FKeyEvent& E) override
 	{
 		const FKey K = E.GetKey();
+		AshPick::Key(K, false);
 		if (!bPadSynthetic && Owner.IsValid() && AshWheel::KeyUp(Owner->GetGameInstance(), K)) return false;  // the game hears it too, or would think it held
 		if ((K == EKeys::Gamepad_FaceButton_Bottom || K == EKeys::Enter || K == EKeys::SpaceBar) && Owner.IsValid() && Owner->InMenu() && IsButton(App.GetUserFocusedWidget(0))) AshTone::Click();
 		return false;
 	}
 	virtual bool HandleMouseButtonUpEvent(FSlateApplication& App, const FPointerEvent& E) override
 	{
+		AshPick::Key(E.GetEffectingButton(), false);
 		if (E.GetEffectingButton() != EKeys::LeftMouseButton || !Owner.IsValid() || !Owner->InMenu()) return false;
 		const FWidgetPath Under = App.LocateWindowUnderMouse(E.GetScreenSpacePosition(), App.GetInteractiveTopLevelWindows(), false, E.GetUserIndex());
 		for (int32 I = 0; I < Under.Widgets.Num(); ++I)
@@ -284,20 +288,22 @@ public:
 		else if (Key == EKeys::Gamepad_RightY) PadRight.Y = V;
 		else if (Key == EKeys::Gamepad_LeftTriggerAxis) PadLeftTrigger = V;
 		else if (Key == EKeys::Gamepad_RightTriggerAxis) PadRightTrigger = V;
-		return false;
+		return AshPick::IsOpen();  // the hands are at the lock: nobody walks or looks round
 	}
 
 	virtual bool HandleMouseMoveEvent(FSlateApplication&, const FPointerEvent& E) override
 	{
 		if (E.GetCursorDelta().SizeSquared() > 4.0) bPadActive = bKeyMenus = false;
+		if (AshPick::IsOpen()) { AshPick::MouseMoved(float(E.GetCursorDelta().X)); return true; }
 		if (AshWheel::InGame()) { AshWheel::MouseMoved(FVector2D(E.GetCursorDelta())); return true; }
 		return false;
 	}
 
-	virtual bool HandleMouseButtonDownEvent(FSlateApplication&, const FPointerEvent&) override
+	virtual bool HandleMouseButtonDownEvent(FSlateApplication&, const FPointerEvent& P) override
 	{
 		bPadActive = bKeyMenus = false;
 		if (AshFilm::Playing()) { AshFilm::Skip(); return true; }
+		if (AshPick::Key(P.GetEffectingButton(), true)) return true;
 		return AshFade::HoldsInput();
 	}
 };
@@ -494,6 +500,7 @@ void UAshGamepadSubsystem::Tick(float DeltaTime)
 {
 	AshTone::Tick(GetGameInstance());
 	AshWheel::Tick(GetGameInstance(), DeltaTime);
+	AshPick::Tick(DeltaTime);
 	if (!GEngine || !GEngine->GameViewport || !FSlateApplication::IsInitialized()) return;
 	if (!Overlay)
 	{

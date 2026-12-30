@@ -120,6 +120,9 @@ private:
 	ash::social::Persuader PlayerPersuader() const;
 	ash::social::Persuader NpcPersuader() const;
 	void TryPersuade(ash::social::Persuasion How);
+	void ShowTalk();
+	void SayIt(int32 What);                 // ash::social::Manner
+	struct FTalk { FString With; int32 Turns = 0; int32 Said[5] = {}; bool bMended = false; } Chat;  // the one going on
 
 	FString Current;                        // the open service
 	FString Message;                        // the last outcome, shown in the status line

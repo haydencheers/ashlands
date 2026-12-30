@@ -262,7 +262,13 @@ void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 			const int32* Now = State->Locks.Find(R->Key());
 			if (const int32 Level = Now ? *Now : R->LockLevel; Level > 0)
 			{
-				const bool bOpened = AshLocks::TryUnlock(this->GetGameInstance()->GetFirstLocalPlayerController(), Level, R->KeyId, !R->Owner.IsNone());
+				const AshLocks::EResult Got = AshLocks::TryUnlock(this->GetGameInstance()->GetFirstLocalPlayerController(), Level, R->KeyId, !R->Owner.IsNone(), R, [GI = GetGameInstance(), Key = R->Key()]()
+				{
+					if (UAshReferenceState* St = GI->GetSubsystem<UAshReferenceState>()) St->Locks.Add(Key, 0);
+					AshTone::Play(GI, TEXT("Open Lock"));
+				});
+				if (Got == AshLocks::EResult::Begun) return;
+				const bool bOpened = Got == AshLocks::EResult::Yes;
 				if (bOpened) State->Locks.Add(R->Key(), 0);
 				AshTone::Play(GetGameInstance(), bOpened ? TEXT("Open Lock") : TEXT("LockedChest"));
 				return;

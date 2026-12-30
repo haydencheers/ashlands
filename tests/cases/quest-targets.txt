@@ -295,3 +295,10 @@ do Ash.Pad Escape
 do Ash.Pad Escape
 wait objective ~ suspects within 5
 expect marker foryn gilnith == 0
+
+# The skull is handed over; what is wanted now is an answer, and the hint says to what (the owner took it for not finished).
+case: the-hint-says-what-to-ask
+tags: quick
+cell: Balmora, Guild of Mages
+run Journal A1_4_MuzgobInformant 15
+wait objective ~ about the Nerevarine cult within 5

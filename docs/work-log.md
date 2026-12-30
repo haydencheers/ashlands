@@ -987,3 +987,4 @@ Reported by the owner with pictures, after playing in the rain.
 - **What was laid on something that goes away** falls again (`what-lay-on-it-falls`), for the solid pieces the art project plans.
 - **Not looked at yet:** the owner was playing, and pictures wait for that.
 - **After the rain** a hillside shone in pieces: dry squares again (under a silt strider), with the low sun on the wet between them. On slopes no water stands any more either; the noise could outweigh the slope before.
+- **"Speak to Sharn gra-Muzgob" after the skull was handed over** read as if nothing had happened: she has still to be asked about the Nerevarine cult. The hint says so now. Reported by the owner.

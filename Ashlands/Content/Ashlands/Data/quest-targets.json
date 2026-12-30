@@ -24,7 +24,7 @@
       "10, 12": { "steps": [
         { "targets": [{ "object": "misc_skull_llevule", "done": "carried" }] },
         { "targets": [{ "actor": "sharn gra-muzgob" }] } ] },
-      "15": { "targets": [{ "actor": "sharn gra-muzgob" }] },
+      "15": { "goal": "Ask Sharn gra-Muzgob about the Nerevarine cult", "targets": [{ "actor": "sharn gra-muzgob" }] },
       "20": { "targets": [{ "actor": "caius cosades" }] },
       "25, 30, 55": { "targets": [{ "actor": "caius cosades", "done": { "journal": "A1_V_VivecInformants", "index": 1 } }] }
     },

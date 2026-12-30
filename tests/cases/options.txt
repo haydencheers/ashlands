@@ -145,7 +145,7 @@ do Ash.OptionPick Cast
 do Ash.Pad K
 do Ash.OptionPick Back
 do Ash.OptionPick Controls
-expect guide ~ G: cast the readied spell
+expect guide ~ K: cast the readied spell
 do Ash.Pad Escape
 expect guide == none
 do Ash.OptionPick Credits

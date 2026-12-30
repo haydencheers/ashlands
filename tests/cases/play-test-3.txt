@@ -285,3 +285,15 @@ do Ash.PadHold Gamepad_RightTrigger 1
 pause 0.5
 do Ash.PadHold Gamepad_RightTrigger 0
 hold shield-height > $high - 9 for 2.5
+
+# Who flees keeps shoulders and arms out of the walls, and comes away instead of running on the spot.
+case: who-flees-keeps-off-the-walls
+cell: Ashurnibibi, Shrine
+run Player->SetHealth 9000
+run PlaceAtPC "fargoth" 1 200 0
+wait here fargoth == 1 within 3
+run @fargoth: SetFlee 100
+run @fargoth: SetFight 0
+do Ash.Hurt fargoth 1
+wait fleeing fargoth == 1 within 3
+hold wall-near fargoth > 20 for 5

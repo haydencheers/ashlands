@@ -197,6 +197,7 @@ private:
 	bool bShooting = false;
 	bool TryCast(float Distance);
 	void Retreat(float DeltaTime, const AActor* From);
+	FVector OffWalls(const FVector& Next, const FVector& Dir, float Ground) const;
 	// One step towards the target; false if held where it is.
 	bool Approach(const AActor* T, float DeltaTime, const FVector* Spot = nullptr);
 	void Search(const AActor* T, float DeltaTime);     // where they last saw the one they fight

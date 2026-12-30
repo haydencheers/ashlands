@@ -898,22 +898,6 @@ public:
 		}
 		Layer += 4;
 
-		// A name stands over its mark, else under it, else a line farther; where there is no room at all the mark is alone until one comes closer.
-		FLabels Names;
-		for (const auto& [At, Name] : Marks)
-		{
-			FVector2D P;
-			// Among the houses' names a town's own is in the way.
-			if ((Distance < kAllNames && Doors.ContainsByPredicate([&](const auto& D) { return (D.Key - At).SizeSquared() < 400.0; })) || !Ground(At, P)) continue;
-			DrawBox(Out, Layer + 2, G, P, {10, 10}, FLinearColor(0.02f, 0.01f, 0.f), PI / 4);
-			DrawBox(Out, Layer + 3, G, P, {6, 6}, kPlace, PI / 4);
-			for (const double Off : {-14.0, 18.0, -32.0, 36.0})
-			{
-				if (!Names.Fits(P + FVector2D(0, Off), Name, 11)) continue;
-				DrawLabel(Out, Layer + 4, G, P + FVector2D(0, Off), Name, 11, kInk);
-				break;
-			}
-		}
 		// The player's own notes on the open land.
 		for (int32 I = 0; Notes && Distance < 900.0 && I < Notes->Num(); ++I)
 		{
@@ -924,6 +908,7 @@ public:
 			DrawBox(Out, Layer + 3, G, P, {6, 6}, FLinearColor(0.55f, 0.9f, 0.45f));
 			DrawLabel(Out, Layer + 4, G, P + FVector2D(0, -14), Note.Text.Len() > 34 ? Note.Text.Left(32).TrimEnd() + TEXT("...") : Note.Text, 10, FLinearColor(0.55f, 0.9f, 0.45f));
 		}
+		FLabels Names;  // the quests have the first word
 		TArray<FVector2D> Written;  // several targets behind one door: their names go below each other
 		for (const FDot& Dot : Dots)
 		{
@@ -952,7 +937,23 @@ public:
 			FVector2D Name = Q + FVector2D(0, 18);
 			while (Written.ContainsByPredicate([&](const FVector2D& W) { return FMath::Abs(W.X - Name.X) < 110 && FMath::Abs(W.Y - Name.Y) < 14; })) Name.Y += 14;
 			Written.Add(Name);
+			Names.Fits(Name, Dot.Label, Dot.bActive || bLit ? 11 : 9);
 			DrawLabel(Out, Layer + 7, G, Name, Dot.Label, Dot.bActive || bLit ? 11 : 9, Shade);
+		}
+		// A name stands over its mark, else under it, else a line farther; where there is no room at all the mark is alone until one comes closer.
+		for (const auto& [At, Name] : Marks)
+		{
+			FVector2D P;
+			// Among the houses' names a town's own is in the way.
+			if ((Distance < kAllNames && Doors.ContainsByPredicate([&](const auto& D) { return (D.Key - At).SizeSquared() < 400.0; })) || !Ground(At, P)) continue;
+			DrawBox(Out, Layer + 2, G, P, {10, 10}, FLinearColor(0.02f, 0.01f, 0.f), PI / 4);
+			DrawBox(Out, Layer + 3, G, P, {6, 6}, kPlace, PI / 4);
+			for (const double Off : {-14.0, 18.0, -32.0, 36.0})
+			{
+				if (!Names.Fits(P + FVector2D(0, Off), Name, 11)) continue;
+				DrawLabel(Out, Layer + 4, G, P + FVector2D(0, Off), Name, 11, kInk);
+				break;
+			}
 		}
 		// The player: a stroke pointing the way they face.
 		const FVector2D Ahead(FMath::Sin(FMath::DegreesToRadians(PlayerHeading)), -FMath::Cos(FMath::DegreesToRadians(PlayerHeading)));

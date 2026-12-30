@@ -676,6 +676,26 @@ bool UAshCombatComponent::TryCast(float Distance)
 	return true;
 }
 
+// Whoever comes too near a wall with a shoulder is put a hand's breadth from it. The body itself meets nothing: only its middle was looked after,
+// and arms and shoulders went through corners and leaning walls (the owner in Ashurnibibi, 30 December).
+FVector UAshCombatComponent::OffWalls(const FVector& Next, const FVector& Dir, float Ground) const
+{
+	constexpr float kWide = 34.f;
+	const FCollisionQueryParams Q(SCENE_QUERY_STAT(AshShoulders), false, GetOwner());
+	FVector Push = FVector::ZeroVector;
+	const FVector Side(-Dir.Y, Dir.X, 0.0);
+	for (const float Up : {55.f, 120.f})
+		for (const float Way : {-1.f, 1.f})
+		{
+			const FVector From(Next.X, Next.Y, Ground + Up);
+			FHitResult H;
+			if (GetWorld()->LineTraceSingleByChannel(H, From, From + Side * (Way * kWide), ECC_Visibility, Q) && !H.bStartPenetrating && FMath::Abs(H.ImpactNormal.Z) < 0.7f)
+				if (const float In = kWide - H.Distance; In > FMath::Abs(float(Push | Side)) || (Push | Side) * Way > 0.0) Push -= Side * (Way * In);
+		}
+	Push = Push.GetClampedToMaxSize2D(6.0);  // a little each step, never a jump
+	return Next + Push;
+}
+
 // Away from the attacker, turning aside from walls; after a while, or far enough, the fight is over.
 void UAshCombatComponent::Retreat(float DeltaTime, const AActor* From)
 {
@@ -704,12 +724,19 @@ void UAshCombatComponent::Retreat(float DeltaTime, const AActor* From)
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(AshCombatFlee), false, Owner);
 	const float Ground = float(Loc.Z) - FootOffset;
 	const FVector Chest(Loc.X, Loc.Y, Ground + 60.f);
+	// With the breadth of a body, over steps and under lintels. Whoever is against a wall already feels with the thin line, or would never get off it.
+	const auto Meets = [&](const FVector& Dir, float Far, FHitResult& H)
+	{
+		const FVector Mid(Loc.X, Loc.Y, Ground + 90.f);
+		if (GetWorld()->SweepSingleByChannel(H, Mid, Mid + Dir * Far, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(28.f), Q) && !H.bStartPenetrating) return H.ImpactNormal.Z < 0.7f;
+		return GetWorld()->LineTraceSingleByChannel(H, Chest, Chest + Dir * Far, ECC_Visibility, Q);
+	};
 	// How far it is open that way, up to four metres; 0: not one step.
 	auto Room = [&](const FVector& Dir)
 	{
 		FHitResult H;
-		const float Far = GetWorld()->LineTraceSingleByChannel(H, Chest, Chest + Dir * 400.f, ECC_Visibility, Q) ? H.Distance : 400.f;
-		if (Far < 60.f) return 0.f;
+		const float Far = Meets(Dir, 400.f, H) ? H.Distance : 400.f;
+		if (Far < 45.f) return 0.f;
 		const TOptional<float> G = GroundBelow(Loc + Dir * 50.f);
 		return G && !Deep(*G) && FMath::Abs(*G - Ground) < 60.f ? Far : 0.f;
 	};
@@ -740,13 +767,20 @@ void UAshCombatComponent::Retreat(float DeltaTime, const AActor* From)
 	}
 	Course = Course.IsZero() || Now - TurnedAt > 0.25 ? FleeWay : FMath::VInterpNormalRotationTo(Course, FleeWay, DeltaTime, 540.f);
 	TurnedAt = Now;
-	const FVector Next = Loc + Course * Speed * DeltaTime;
+	// Along a wall rather than against it.
+	FVector Dir = Course;
+	FHitResult Wall;
+	if (Meets(Dir, 22.f, Wall))
+	{
+		const FVector Out = Wall.ImpactNormal.GetSafeNormal2D();
+		if ((Dir | Out) < 0.0) Dir -= Out * (Dir | Out);
+		if (Dir.Size2D() < 0.3 || (Dir = Dir.GetSafeNormal2D(), Meets(Dir, 22.f, Wall))) { FleeKeep = 0.f; Face(Loc + FleeWay * 200.f, DeltaTime, 540.f); Course = FleeWay; return; }
+	}
+	const FVector Next = OffWalls(Loc + Dir * Speed * DeltaTime, Dir, Ground);
 	const TOptional<float> G = GroundBelow(Next);
 	Play(Run ? Run.Get() : (Wc ? Wc->Walk.Get() : nullptr), true);
-	Face(Loc + Course * 200.f, DeltaTime, 540.f);
-	FHitResult Close;
-	const bool bShut = GetWorld()->LineTraceSingleByChannel(Close, Chest, Chest + Course * 45.f, ECC_Visibility, Q);
-	if (!bShut && G && FMath::Abs(*G - Ground) < 60.f)
+	Face(Loc + Dir * 200.f, DeltaTime, 540.f);
+	if (G && FMath::Abs(*G - Ground) < 60.f)
 		Owner->SetActorLocation(FVector(Next.X, Next.Y, AshSmoothZ(float(Loc.Z), *G + FootOffset, DeltaTime, GroundUpright)), true);
 	// else it turns on the spot, within half a second, to the way chosen
 }
@@ -1266,7 +1300,7 @@ bool UAshCombatComponent::ApproachNow(const AActor* T, float DeltaTime, const FV
 	Course = Course.IsZero() || Now - TurnedAt > 0.25 ? Dir : FMath::VInterpNormalRotationTo(Course, Dir, DeltaTime, 540.f);
 	TurnedAt = Now;
 	Dir = Course;
-	const FVector Next = Loc + Dir * Stride;
+	const FVector Next = OffWalls(Loc + Dir * Stride, Dir, Ground);
 	const TOptional<float> G = GroundBelow(FVector(Next.X, Next.Y, Loc.Z));
 	// Up a step, or down to whatever floor there is: never level out over a drop. (Far above its feet: flying.)
 	if (G && *G - Ground < 60.f)

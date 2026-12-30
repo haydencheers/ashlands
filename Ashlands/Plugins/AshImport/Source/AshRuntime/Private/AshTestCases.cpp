@@ -462,6 +462,19 @@ private:
 			if (A) A->ForEachComponent<UStaticMeshComponent>(false, [&](const UStaticMeshComponent* M) { if (M->GetAttachSocketName() == TEXT("Shield Bone")) Tilt = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(float(M->GetUpVector().Z), -1.f, 1.f))); });
 			return Tilt < 0.f ? No(TEXT("no torch in the hand of ") + Rest) : N(Tilt);
 		}
+		if (Head == TEXT("wall-near"))  // cm from the middle of somebody to the nearest upright wall at chest height, up to 100
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			if (!R) return No(TEXT("no ") + Rest);
+			const FVector Mid = R->GetOwner()->GetActorLocation() + FVector(0, 0, 90);
+			float Near = 100.f;
+			for (int32 I = 0; I < 16; ++I)
+			{
+				FHitResult H;
+				if (World()->LineTraceSingleByChannel(H, Mid, Mid + FVector(100, 0, 0).RotateAngleAxis(I * 22.5f, FVector::UpVector), ECC_Visibility, FCollisionQueryParams(NAME_None, false, R->GetOwner())) && FMath::Abs(H.ImpactNormal.Z) < 0.5f) Near = FMath::Min(Near, H.Distance);
+			}
+			return N(Near);
+		}
 		if (Head == TEXT("solid"))  // whether one bumps into a thing, by its model
 		{
 			const UAshReferenceComponent* R = Ref(Rest);

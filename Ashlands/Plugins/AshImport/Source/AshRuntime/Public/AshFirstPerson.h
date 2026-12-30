@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AshActors.h"
 #include "AshBow.h"
 #include "Components/ActorComponent.h"
 #include "AshFirstPerson.generated.h"

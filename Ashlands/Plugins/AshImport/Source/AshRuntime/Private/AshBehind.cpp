@@ -152,6 +152,7 @@ void UAshBehindComponent::Carry()
 		}
 	}
 	Body->Holding = Lit ? Find(TEXT("Torch")) : nullptr;
+	if (Torch && Body->Holding) Torch->SetRelativeRotation(Body->Upright(Body->Holding, TEXT("Shield Bone")));
 }
 
 // On the floor under the capsule, and turned: along with the eye when they walk, fight or cast, else only when one looks far round.

@@ -189,6 +189,18 @@ void UAshPoseComponent::Sample(const UAshClip& Clip, float At, TArray<FTransform
 	for (int32 I = 0; I < Clip.Bones; ++I) Out[I].Blend(KA[I], KB[I], U);
 }
 
+// A torch lay across the fist: the bone is turned for a shield (the owner, 30 December). Upright in the body's own axes, leaning a little forwards.
+FQuat UAshPoseComponent::Upright(const UAshClip* Clip, FName Bone) const
+{
+	const int32 Index = GetBoneIndex(Bone);
+	if (!Clip || Index == INDEX_NONE || Clip->Bones <= Index || Clip->Frames < 0 || Clip->Keys.Num() < Clip->Bones) return FQuat::Identity;
+	const int32 Frame = Clip->Frames / 2;
+	TArray<FTransform> At;
+	At.Append(&Clip->Keys[Frame * Clip->Bones], Clip->Bones);
+	const FQuat Lean(FVector::XAxisVector, FMath::DegreesToRadians(12.0));
+	return Layers.InBody(At, Index).GetRotation().Inverse() * Lean;
+}
+
 void UAshPoseComponent::Pose()
 {
 	if (!Current || !GetSkinnedAsset() || BoneSpaceTransforms.Num() != Current->Bones) return;
@@ -205,7 +217,16 @@ void UAshPoseComponent::Pose()
 	}
 	if (Fade > 0.f && FadeFrom.Num() == Current->Bones)
 	{
-		if (Old && Old->Bones == Current->Bones) Sample(*Old, OldTime, FadeFrom);
+		if (Old && Old->Bones == Current->Bones)
+		{
+			// The arm that is held is held in the clip before as well: after a blow the shield sank and came up again (the owner, 30 December).
+			Sample(*Old, OldTime, FadeFrom);
+			if (Holds > 0.f && Held && Held->Bones == Current->Bones)
+			{
+				Sample(*Held, Held->Length * HoldAt, Stride);
+				Layers.Arm(FadeFrom, Stride, Holds, HoldShift);
+			}
+		}
 		const float Before = FMath::SmoothStep(0.f, 1.f, Fade / FadeLong);
 		for (int32 I = 0; I < Current->Bones; ++I)
 		{

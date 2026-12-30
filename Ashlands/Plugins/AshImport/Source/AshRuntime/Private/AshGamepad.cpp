@@ -483,7 +483,7 @@ bool UAshGamepadSubsystem::MenuButton(const FKey& Key)
 		// The magic menu, the character sheet and books turn their pages with these.
 		TArray<TSharedRef<SWidget>> Found;
 		const FPadMenu* Menu = TopMenu(Found);
-		if (const TSharedPtr<SWidget> W = Menu ? Menu->Widget.Pin() : nullptr; W && (W->GetType() == FName(TEXT("SAshPagesWindow")) || W->GetType() == FName(TEXT("SAshBookWindow")) || W->GetType() == FName(TEXT("SAshChargenWindow")))) SendKey(Key == EKeys::Gamepad_LeftShoulder ? EKeys::Q : EKeys::F);
+		if (const TSharedPtr<SWidget> W = Menu ? Menu->Widget.Pin() : nullptr; W && (W->GetType() == FName(TEXT("SAshPagesWindow")) || W->GetType() == FName(TEXT("SAshBookWindow")) || W->GetType() == FName(TEXT("SAshChargenWindow")) || W->GetType() == FName(TEXT("SAshListWindow")))) SendKey(Key == EKeys::Gamepad_LeftShoulder ? EKeys::Q : EKeys::F);
 		return true;
 	}
 	// The d-pad, left stick and A are Slate's own, once a button has the focus (Tick sees to that).

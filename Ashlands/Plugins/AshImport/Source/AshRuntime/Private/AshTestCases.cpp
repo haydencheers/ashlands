@@ -454,6 +454,14 @@ private:
 		}
 		if (Head == TEXT("splashes") || Head == TEXT("splash-power")) { const UAshRippleSubsystem* S = World()->GetSubsystem<UAshRippleSubsystem>(); return N(!S ? 0.f : Head == TEXT("splashes") ? float(S->Splashes) : S->LastPower); }  // water thrown up so far; how fast the last went up
 		if (Head == TEXT("effects")) return Yes(AshBag::Effects(World()->GetGameInstance(), Rest));  // of a thing, as its page says them
+		if (Head == TEXT("torch-tilt"))  // degrees out of the upright of the torch somebody carries; "player" from behind
+		{
+			const UAshReferenceComponent* R = Rest == TEXT("player") ? nullptr : Ref(Rest);
+			const AActor* A = Rest == TEXT("player") ? static_cast<const AActor*>(P) : R ? R->GetOwner() : nullptr;
+			float Tilt = -1.f;
+			if (A) A->ForEachComponent<UStaticMeshComponent>(false, [&](const UStaticMeshComponent* M) { if (M->GetAttachSocketName() == TEXT("Shield Bone")) Tilt = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(float(M->GetUpVector().Z), -1.f, 1.f))); });
+			return Tilt < 0.f ? No(TEXT("no torch in the hand of ") + Rest) : N(Tilt);
+		}
 		if (Head == TEXT("solid"))  // whether one bumps into a thing, by its model
 		{
 			const UAshReferenceComponent* R = Ref(Rest);
@@ -727,6 +735,7 @@ private:
 			}
 			if (Head == TEXT("writing")) return N(AshWrite::IsOpen() ? 1 : 0);
 			if (Head == TEXT("written")) return Yes(AshWrite::Text());
+			if (Head == TEXT("map-away")) return N(Map->PlanAway());
 			if (Head == TEXT("map-3d")) return N(Map->Has3D() ? 1 : 0);
 			if (Head == TEXT("map-chosen")) return Yes(Map->MapChosen());
 			if (Head == TEXT("map-click")) return N(Map->ClickQuest(Low) ? 1 : 0);
@@ -1005,6 +1014,24 @@ private:
 			return SAshLoadingScreen::ReadPicture(Name, Size, Pixels) ? Yes(FString::Printf(TEXT("%d x %d %s"), Size.X, Size.Y, *FPaths::GetBaseFilename(Name))) : No(TEXT("none could be read"));
 		}
 		if (Head == TEXT("guide")) return Yes(Sub<UAshGamepadSubsystem>()->IsGuideOpen() ? Sub<UAshGamepadSubsystem>()->GuideText() : FString(TEXT("none")));
+		if (Head == TEXT("shield-height"))  // of the shield before one's own eyes, cm
+		{
+			const UAshFirstPersonComponent* Mine = Pawn() ? Pawn()->FindComponentByClass<UAshFirstPersonComponent>() : nullptr;
+			return N(Mine ? Mine->ShieldHeight() : 0.f);
+		}
+		if (Head == TEXT("goods"))  // goods left|right: the things on that side of barter in their order
+		{
+			const SAshListWindow* L = Sv->Widget();
+			if (!L) return No(TEXT("no list is open"));
+			TArray<FString> Names;
+			for (const FAshRow& R : L->GetRows()) if (!R.Tip.IsEmpty() && R.Column == (Rest == TEXT("right") ? 1 : 0)) Names.Add(R.Label.Left(R.Label.Find(TEXT(" x"), ESearchCase::CaseSensitive, ESearchDir::FromEnd)));
+			return Yes(FString::Join(Names, TEXT("; ")));
+		}
+		if (Head == TEXT("marked-row"))  // the same of barter and the other services
+		{
+			const SAshListWindow* L = Sub<UAshServicesSubsystem>()->Widget();
+			return !L ? No(TEXT("no list is open")) : Yes(L->GetRows().IsValidIndex(L->Marked()) ? L->GetRows()[L->Marked()].Label : FString(TEXT("none")));
+		}
 		if (Head == TEXT("option-row"))  // the row of the options the highlight is on
 		{
 			const SAshListWindow* L = Sub<UAshSaveSubsystem>()->OptionsWindow();

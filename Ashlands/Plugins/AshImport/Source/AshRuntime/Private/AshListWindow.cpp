@@ -1,6 +1,7 @@
 #include "AshListWindow.h"
 #include "AshColours.h"
 #include "AshGamepad.h"
+#include "AshOptions.h"
 #include "AshQuickKeys.h"
 
 #include "Framework/Application/SlateApplication.h"
@@ -39,7 +40,7 @@ void SAshListWindow::Construct(const FArguments& InArgs)
 	.HAlign(HAlign_Center)
 	.VAlign(VAlign_Center)
 	[
-		SNew(SBox).WidthOverride(980.f).HeightOverride(560.f)
+		SAssignNew(Whole, SBox).WidthOverride(980.f).HeightOverride(560.f)
 		[
 			SNew(SBorder)
 			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
@@ -49,6 +50,7 @@ void SAshListWindow::Construct(const FArguments& InArgs)
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()[SAssignNew(TitleText, STextBlock).Font(ListFont(19)).ColorAndOpacity(ListHeading)]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 10)[SAssignNew(StatusText, STextBlock).Font(ListFont(14)).ColorAndOpacity(ListGold).AutoWrapText(true)]
+				+ SVerticalBox::Slot().AutoHeight()[SAssignNew(TabStrip, SHorizontalBox)]
 				+ SVerticalBox::Slot().FillHeight(1.f)[Columns]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 0)
 				[
@@ -97,18 +99,25 @@ void SAshListWindow::Set(const FString& Title, const FString& InStatus, const TA
 		const FAshRow& R = Rows[N];
 		bRight |= R.Column == 1;
 		TSharedPtr<SButton> Button;
+		// Of goods the price stands in a column of its own, and one of a kind is not counted.
+		FString Name = R.Label, Price;
+		if (!Tabs.IsEmpty() && !R.Tip.IsEmpty() && R.Label.Split(TEXT("  -  "), &Name, &Price, ESearchCase::CaseSensitive, ESearchDir::FromEnd)) Name.RemoveFromEnd(TEXT(" x1"));
 		Column[R.Column == 1 ? 1 : 0]->AddSlot().Padding(0, 1)
 		[
 			SAssignNew(Button, SButton)
 			.ButtonColorAndOpacity(ListButton)
-			.IsEnabled(R.bEnabled)
+			// A thing that is worn, or too dear, can be looked at like any other: a run of those let nobody past with a controller (the owner,
+			// 30 December). Choosing it does nothing (Pick).
+			.IsEnabled(R.bEnabled || !R.Tip.IsEmpty())
 			.OnClicked_Lambda([this, N]() { Pick(N); return FReply::Handled(); })
 			[
 				SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().FillWidth(1.f)
-				[SNew(STextBlock).Text(FText::FromString(R.Label)).Font(ListFont(14)).ColorAndOpacity(R.bEnabled ? ListGold : ListDim).OverflowPolicy(ETextOverflowPolicy::Ellipsis)]
+				[SNew(STextBlock).Text(FText::FromString(Name)).Font(ListFont(14)).ColorAndOpacity(R.bEnabled ? ListGold : ListDim).OverflowPolicy(ETextOverflowPolicy::Ellipsis)]
 				+ SHorizontalBox::Slot().AutoWidth().Padding(R.Note.IsEmpty() ? 0 : 8, 0, 0, 0)
 				[SNew(STextBlock).Text(FText::FromString(R.Note)).Font(ListFont(14)).ColorAndOpacity(R.Tone > 0 ? AshColours::Good : R.Tone < 0 ? AshColours::Bad : ListHeading)]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(Price.IsEmpty() ? 0 : 14, 0, 0, 0)
+				[SNew(SBox).MinDesiredWidth(Price.IsEmpty() ? 0.f : 80.f).HAlign(HAlign_Right)[SNew(STextBlock).Text(FText::FromString(Price)).Font(ListFont(14)).ColorAndOpacity(R.bEnabled ? ListHeading : ListDim)]]
 			]
 		];
 		Buttons.Add(Button);
@@ -182,6 +191,7 @@ FReply SAshListWindow::OnPreviewKeyDown(const FGeometry& Geometry, const FKeyEve
 FReply SAshListWindow::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key)
 {
 	if (Key.GetKey() == EKeys::Escape) { OnClose.ExecuteIfBound(); return FReply::Handled(); }
+	if (!Tabs.IsEmpty() && (Key.GetKey() == EKeys::Q || Key.GetKey() == EKeys::F)) { NextTab(Key.GetKey() == EKeys::F ? 1 : -1); return FReply::Handled(); }
 	if (const int32 Number = AshNumberKey(Key.GetKey()))
 		for (const auto& [Row, What] : Bindable)
 			if (const TSharedPtr<SWidget> W = Row.Pin(); W && (W->IsHovered() || W->HasKeyboardFocus()))
@@ -190,6 +200,46 @@ FReply SAshListWindow::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key
 				return FReply::Handled();
 			}
 	return FReply::Unhandled();
+}
+
+void SAshListWindow::SetTabs(TArray<FTab> InTabs, int32 Shown, TFunction<void(int32)> Choose)
+{
+	Tabs = MoveTemp(InTabs);
+	ShownTab = Shown;
+	ChooseTab = MoveTemp(Choose);
+	TabStrip->ClearChildren();
+	Whole->SetWidthOverride(Tabs.IsEmpty() ? 980.f : 1180.f);
+	Whole->SetHeightOverride(Tabs.IsEmpty() ? 560.f : 660.f);
+	const auto Hint = [this](const TCHAR* Pad, const FKey& Key)
+	{
+		TabStrip->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(4, 0, 8, 10)[SNew(STextBlock).Text(FText::FromString(AshPad::Active() ? AshPad::Button(Pad) : AshOptions::WindowKeyName(Key))).Font(ListFont(12)).ColorAndOpacity(ListDim)];
+	};
+	if (Tabs.IsEmpty()) return;
+	Hint(TEXT("LB"), EKeys::Q);
+	for (int32 T = 0; T < Tabs.Num(); ++T)
+	{
+		const bool bHas = Tabs[T].bHas, bOn = T == ShownTab;
+		TabStrip->AddSlot().AutoWidth().Padding(0, 0, 4, 10)
+		[
+			SNew(SButton).IsFocusable(false).IsEnabled(bHas).ButtonColorAndOpacity(bOn ? FLinearColor(0.45f, 0.36f, 0.16f, 1.f) : FLinearColor(ListButton))
+			.OnClicked_Lambda([this, T]() { if (const TFunction<void(int32)> Do = ChooseTab) Do(T); return FReply::Handled(); })
+			[SNew(STextBlock).Text(FText::FromString(Tabs[T].Name)).Font(ListFont(14)).ColorAndOpacity(bOn ? ListHeading : bHas ? ListGold : ListDim)]
+		];
+	}
+	Hint(TEXT("RB"), EKeys::F);
+}
+
+void SAshListWindow::NextTab(int32 Step)
+{
+	if (Tabs.IsEmpty() || !ChooseTab) return;
+	int32 T = ShownTab;
+	for (int32 I = 0; I < Tabs.Num(); ++I)
+	{
+		T = (T + Step + Tabs.Num()) % Tabs.Num();
+		if (Tabs[T].bHas) break;
+	}
+	const TFunction<void(int32)> Do = ChooseTab;
+	if (T != ShownTab) Do(T);
 }
 
 void SAshListWindow::Say(const FString& NewStatus)

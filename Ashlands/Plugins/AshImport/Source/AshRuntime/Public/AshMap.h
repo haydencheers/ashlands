@@ -38,6 +38,7 @@ public:
 	virtual UWorld* GetTickableGameObjectWorld() const override;
 
 	bool IsOpen() const { return Window.IsValid(); }
+	double PlanAway() const;  // how far the map of the surroundings has been moved from the player, original units (tests)
 	FString MapWhen() const;  // the date and time on the open map (tests)
 	TArray<FVector2f> EnemyDots() const;  // on the compass: degrees right of ahead, size (tests)
 	void Toggle();

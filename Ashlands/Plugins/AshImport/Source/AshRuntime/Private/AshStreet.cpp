@@ -232,6 +232,7 @@ void AshStreet::Tick(UGameInstance* GI, float DeltaTime)
 		AshLook::DressLamp(L, 1.5f, true);
 		L->SetCastShadows(false);  // a town full of them
 		Pose->Holding = Wants[I].Who->TorchClip;
+		M->SetRelativeRotation(Pose->Upright(Pose->Holding, TEXT("Shield Bone")));
 		AshDress(A);  // the torch takes the place of a shield
 		UE_LOG(LogAshStreet, Verbose, TEXT("%s takes a torch"), *A->GetActorNameOrLabel());
 	}

@@ -220,6 +220,8 @@ public:
 	FVector Stands = FVector::ZeroVector;        // the player's feet, original units
 	FVector2D PlanCentre = FVector2D::ZeroVector;  // original units, as all of this
 	double PlanWide = 3800.0;        // what fits in the shorter side
+	FBox2D PlanReach = FBox2D(ForceInit);  // where the middle of the view may be: one could go on into the grey for ever (the owner, 30 December)
+	void HoldPlan() { if (PlanReach.bIsValid) PlanCentre = PlanReach.GetClosestPointTo(PlanCentre); }
 	int32 Storey = 0;                // the one looked at
 	bool bFlicked = false;
 	mutable TArray<FIntVector> PlanWanted;  // pictures to take
@@ -235,6 +237,7 @@ public:
 		const FVector2D Held = PlanPoint(Size, At);
 		PlanWide = FMath::Clamp(PlanWide * By, 800.0, 16000.0);
 		PlanCentre += Held - PlanPoint(Size, At);
+		HoldPlan();
 	}
 	void PlanClimb(int32 Way) { if (Plan) Storey = Plan->Next(Storey, Way); }
 	int32 NoteAt(FVector2D Size, FVector2D At) const
@@ -333,6 +336,7 @@ public:
 		if (bLocal)
 		{
 			PlanCentre += Move * PlanWide * 0.8 * Delta;
+			HoldPlan();
 			if (FMath::Abs(Zoom) > 0.1f) PlanZoom(Size, Size * 0.5, FMath::Pow(0.3, double(Zoom * Delta)));
 			if (const bool bFlick = FMath::Abs(Turn.Y) > 0.6; bFlick != bFlicked)
 			{
@@ -506,7 +510,11 @@ public:
 		if (!HasMouseCapture()) return FReply::Handled();
 		const FVector2D Delta = E.GetCursorDelta() / G.Scale;
 		Dragged += Delta.Size();
-		if (bLocal) PlanCentre += FVector2D(-Delta.X, Delta.Y) / PlanScale(G.GetLocalSize(), PlanWide);
+		if (bLocal)
+		{
+			PlanCentre += FVector2D(-Delta.X, Delta.Y) / PlanScale(G.GetLocalSize(), PlanWide);
+			HoldPlan();
+		}
 		else if (E.IsMouseButtonDown(EKeys::RightMouseButton))
 		{
 			WantDistance = Distance;
@@ -701,6 +709,14 @@ public:
 	struct FLabels
 	{
 		TArray<FBox2D> Taken;
+		bool Fits(const FVector2D& At, const FString& Text, int32 Points)
+		{
+			const FVector2D Half = FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, FCoreStyle::GetDefaultFontStyle("Regular", Points)) * 0.5;
+			const FBox2D Space(At - Half, At + Half);
+			if (Taken.ContainsByPredicate([&](const FBox2D& B) { return B.Intersect(Space); })) return false;
+			Taken.Add(Space);
+			return true;
+		}
 		bool Place(FVector2D& At, const FString& Text, int32 Points)
 		{
 			const FVector2D Half = FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, FCoreStyle::GetDefaultFontStyle("Regular", Points)) * 0.5;
@@ -785,15 +801,7 @@ public:
 		{
 			const double Reach = this->Reach();
 			const int32 Step = Land.Step;
-			// From far off the triangles are wide: the edge of what is known is taken as wide as three of them.
-			const auto Clearness = [this, Step](const FVector2D& P)
-			{
-				if (!Explored) return 1.f;
-				if (Step < 8) return Explored(P);
-				float Sum = 0.f;
-				for (int32 J = -2; J <= 2; ++J) for (int32 I = -2; I <= 2; ++I) Sum += Explored(P + FVector2D(I, J) * (Step * 0.8));
-				return FMath::SmoothStep(0.05f, 0.95f, Sum / 25.f);
-			};
+			const auto Clearness = [this](const FVector2D& P) { return Explored ? Explored(P) : 1.f; };
 			// In blocks of whole cells: each shows its own close-up when there is one, or its part of the world's picture.
 			const int32 Block = FMath::Max(Step, kPixels), Per = Block / Step;
 			const int32 X0 = FMath::Max(0, FMath::FloorToInt32((Centre.X - Reach) / Block)), X1 = FMath::Min(MapSize.X / Block, FMath::CeilToInt32((Centre.X + Reach) / Block)) - 1;
@@ -802,6 +810,7 @@ public:
 			TArray<FSlateVertex> Verts;
 			TArray<SlateIndex> Indices;
 			TArray<uint8> Seen;
+			TArray<float> Clear;  // of the vertices of a block
 			const auto Flush = [&](const FSlateBrush* With)
 			{
 				if (Indices.Num()) FSlateDrawElement::MakeCustomVerts(Out, ++Layer, FSlateApplication::Get().GetRenderer()->GetResourceHandle(*With), Verts, Indices, nullptr, 0, 0);
@@ -831,19 +840,45 @@ public:
 				if (Fine) Flush(Paint->World());
 				const SlateIndex First = SlateIndex(Verts.Num());
 				const int32 N = Per + 1;
+				Clear.Reset();
+				const auto UvAt = [&](double Px, double Py) { return Fine ? FVector2f(float((Px - Bx * Block) / Block), float((Py - By * Block) / Block)) : FVector2f(float(Px / MapSize.X), float(Py / MapSize.Y)); };
 				for (int32 J = 0; J < N; ++J)
 					for (int32 I = 0; I < N; ++I)
 					{
 						const int32 Px = Bx * Block + I * Step, Py = By * Block + J * Step;
 						FVector2D At = FVector2D::ZeroVector;
 						Seen.Add(Project(FVector2D(Px, Py), Land.Vertex(Px / Step, Py / Step), At) ? 1 : 0);
-						const FVector2f Uv = Fine ? FVector2f(float(I) / Per, float(J) / Per) : FVector2f(float(Px) / MapSize.X, float(Py) / MapSize.Y);
-						Verts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Xf, FVector2f(At), Uv, AshMapShade(Clearness(FVector2D(Px, Py)))));
+						Clear.Add(Clearness(FVector2D(Px, Py)));
+						Verts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Xf, FVector2f(At), UvAt(Px, Py), AshMapShade(Clear.Last())));
 					}
 				InOrder(Per, Per, [&](int32 I, int32 J)
 				{
 					const SlateIndex V = First + J * N + I;
-					if (Seen[V] && Seen[V + 1] && Seen[V + N] && Seen[V + N + 1]) Indices.Append({V, V + 1, V + SlateIndex(N), V + 1, V + SlateIndex(N) + 1, V + SlateIndex(N)});
+					if (!(Seen[V] && Seen[V + 1] && Seen[V + N] && Seen[V + N + 1])) return;
+					// Along the edge of what is known the triangles are cut small: shaded at their corners alone they made steps. The small ones lie in the
+					// planes of the large, so nothing gapes between them.
+					const int32 K = J * N + I;
+					const float Mid = Clearness(FVector2D(Bx * Block + (I + 0.5) * Step, By * Block + (J + 0.5) * Step));
+					const float Least = FMath::Min(FMath::Min3(Clear[K], Clear[K + 1], Clear[K + N]), FMath::Min(Clear[K + N + 1], Mid)), Most = FMath::Max(FMath::Max3(Clear[K], Clear[K + 1], Clear[K + N]), FMath::Max(Clear[K + N + 1], Mid));
+					const int32 Parts = Most - Least > 0.02f ? FMath::Clamp(Step / 2, 1, 8) : 1;
+					if (Parts == 1) { Indices.Append({V, V + 1, V + SlateIndex(N), V + 1, V + SlateIndex(N) + 1, V + SlateIndex(N)}); return; }
+					const int32 Px = Bx * Block + I * Step, Py = By * Block + J * Step;
+					const double Z00 = Land.Vertex(Px / Step, Py / Step), Z10 = Land.Vertex(Px / Step + 1, Py / Step), Z01 = Land.Vertex(Px / Step, Py / Step + 1), Z11 = Land.Vertex(Px / Step + 1, Py / Step + 1);
+					const SlateIndex From = SlateIndex(Verts.Num());
+					for (int32 B = 0; B <= Parts; ++B)
+						for (int32 A = 0; A <= Parts; ++A)
+						{
+							const double U = double(A) / Parts, W = double(B) / Parts;
+							const FVector2D P(Px + U * Step, Py + W * Step);
+							FVector2D At = FVector2D::ZeroVector;
+							Seen.Add(Project(P, U + W <= 1.0 ? Z00 + U * (Z10 - Z00) + W * (Z01 - Z00) : Z11 + (1.0 - U) * (Z01 - Z11) + (1.0 - W) * (Z10 - Z11), At) ? 1 : 0);
+							Verts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Xf, FVector2f(At), UvAt(P.X, P.Y), AshMapShade(Clearness(P))));
+						}
+					InOrder(Parts, Parts, [&](int32 A, int32 B)
+					{
+						const SlateIndex Q = From + B * (Parts + 1) + A, R = Q + Parts + 1;
+						if (Seen[Q] && Seen[Q + 1] && Seen[R] && Seen[R + 1]) Indices.Append({Q, Q + 1, R, Q + 1, R + 1, R});
+					});
 				});
 				if (Fine) Flush(Fine);
 			});
@@ -863,6 +898,8 @@ public:
 		}
 		Layer += 4;
 
+		// A name stands over its mark, else under it, else a line farther; where there is no room at all the mark is alone until one comes closer.
+		FLabels Names;
 		for (const auto& [At, Name] : Marks)
 		{
 			FVector2D P;
@@ -870,7 +907,12 @@ public:
 			if ((Distance < kAllNames && Doors.ContainsByPredicate([&](const auto& D) { return (D.Key - At).SizeSquared() < 400.0; })) || !Ground(At, P)) continue;
 			DrawBox(Out, Layer + 2, G, P, {10, 10}, FLinearColor(0.02f, 0.01f, 0.f), PI / 4);
 			DrawBox(Out, Layer + 3, G, P, {6, 6}, kPlace, PI / 4);
-			DrawLabel(Out, Layer + 4, G, P + FVector2D(0, -14), Name, 11, kInk);
+			for (const double Off : {-14.0, 18.0, -32.0, 36.0})
+			{
+				if (!Names.Fits(P + FVector2D(0, Off), Name, 11)) continue;
+				DrawLabel(Out, Layer + 4, G, P + FVector2D(0, Off), Name, 11, kInk);
+				break;
+			}
 		}
 		// The player's own notes on the open land.
 		for (int32 I = 0; Notes && Distance < 900.0 && I < Notes->Num(); ++I)
@@ -1107,10 +1149,24 @@ float UAshMapSubsystem::SeenAt(const FVector2D& At) const
 	const FVector2D P(At.X / kSquare - MinCell.X * 4 - 0.5, (MaxCell.Y + 1) * 4 - At.Y / kSquare - 0.5);
 	const auto V = [&](int32 X, int32 Y) { return Clear[FMath::Clamp(Y, 0, H - 1) * W + FMath::Clamp(X, 0, W - 1)]; };
 	const int32 X = FMath::FloorToInt32(P.X), Y = FMath::FloorToInt32(P.Y);
-	return FMath::BiLerp(V(X, Y), V(X + 1, Y), V(X, Y + 1), V(X + 1, Y + 1), float(P.X - X), float(P.Y - Y));
+	// By a smooth curve over sixteen squares: straight lines between four showed as facets along the edge of the known (the owner, 30 December).
+	const auto Curve = [](float T, float Out[4])
+	{
+		const float T2 = T * T, T3 = T2 * T;
+		Out[0] = (1.f - 3.f * T + 3.f * T2 - T3) / 6.f;
+		Out[1] = (4.f - 6.f * T2 + 3.f * T3) / 6.f;
+		Out[2] = (1.f + 3.f * T + 3.f * T2 - 3.f * T3) / 6.f;
+		Out[3] = T3 / 6.f;
+	};
+	float Wx[4], Wy[4], Sum = 0.f;
+	Curve(float(P.X - X), Wx);
+	Curve(float(P.Y - Y), Wy);
+	for (int32 J = 0; J < 4; ++J) for (int32 I = 0; I < 4; ++I) Sum += Wx[I] * Wy[J] * V(X + I - 1, Y + J - 1);
+	return Sum;
 }
 
 FString UAshMapSubsystem::MapWhen() const { return Window ? Window->Heading() : FString(); }
+double UAshMapSubsystem::PlanAway() const { return Window ? FVector2D::Distance(Window->PlanCentre, FVector2D(Window->Stands)) : 0.0; }
 bool UAshMapSubsystem::Has3D() const { return Raised && Raised->IsUp(); }
 
 void UAshMapSubsystem::Tick(float DeltaTime)
@@ -1447,6 +1503,15 @@ void UAshMapSubsystem::OpenLocal(const APawn* Pawn, bool bOutside)
 		M.PlanWide = FMath::Clamp(AshPlan::Reach(Plan, M.PlanCentre) * 2.3, 1600.0, 4500.0);  // a small house fills the screen
 	}
 	else M.Walked = [this](FVector2D P) { return SeenAt(P); };
+	// Indoors what has been seen, on any storey; outdoors the land that is built about the player, of which alone there are pictures.
+	M.PlanReach = FBox2D(ForceInit);
+	M.PlanReach += M.PlanCentre;
+	if (bOutside) M.PlanReach = M.PlanReach.ExpandBy(2.0 * ash::esm::kCellSize);
+	else
+		for (const auto& [At, Tile] : M.Plan->Tiles)
+			for (int32 Y = 0; Y < FAshPlan::kAcross; ++Y)
+				for (int32 X = 0; X < FAshPlan::kAcross; ++X)
+					if (Tile.Has(X, Y)) M.PlanReach += FVector2D(At.X * FAshPlan::kAcross + X + 0.5, At.Y * FAshPlan::kAcross + Y + 0.5) * FAshPlan::kSquare;
 	const FString Town = bOutside ? TownName(Sc->CurrentCellName()) + TEXT(",") : FString();
 	for (FAshPlanDoor& D : AshPlan::Doors(Pawn->GetWorld()))
 	{

@@ -47,6 +47,7 @@ public:
 	bool bPerson = false;
 	UPROPERTY() TObjectPtr<UAshClip> Holding;  // what the left arm does all the while: holds a torch
 	float ArmWeight() const { return Holds; }  // (tests)
+	FQuat Upright(const UAshClip* Clip, FName Bone) const;  // how a thing on this bone is turned to stand upright while the arm is held as in the clip
 	// The left arm as at the end of this clip, moved a little, whatever the rest does (the shield before one's own eyes). Not for people: theirs is Holding.
 	void Hold(UAshClip* Clip, float Weight, const FVector& Shift) { Held = Clip; Holds = Weight; HoldShift = Shift; HoldAt = 1.f; }
 	// How often the body went back and forth from one frame to the next: steps, turns, and changes of clip within a tenth of a

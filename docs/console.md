@@ -363,7 +363,7 @@ Made for [the tests](testing.md), which press buttons and fill windows this way.
 ### In windows
 | Command | Arguments | What it does | Example |
 |---|---|---|---|
-| `Ash.Pick` | `<row>` | Chooses in the open list of a service. | `Ash.Pick 0` |
+| `Ash.Pick` | `<row or its first words>` | Chooses in the open list of a service. | `Ash.Pick 0` |
 | `Ash.Done` | | Closes that list. | `Ash.Done` |
 | `Ash.Count` | `<n\|all\|third\|none>` | Answers the open question "how many?"; `third` is its third button. | `Ash.Count 3` |
 | `Ash.Open` | `<id>` | Opens a chest or body here, locked or not. | `Ash.Open fargoth` |

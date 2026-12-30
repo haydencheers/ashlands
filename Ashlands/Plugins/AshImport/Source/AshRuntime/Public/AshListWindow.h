@@ -36,6 +36,10 @@ public:
 	bool Pick(int32 Index);
 	const TArray<FAshRow>& GetRows() const { return Rows; }
 	FString GetStatus() const { return Status; }
+	// Kinds along the top, as in the inventory: LB and RB (Q and F) go through those that have anything. None: no strip.
+	struct FTab { FString Name; bool bHas = false; };
+	void SetTabs(TArray<FTab> InTabs, int32 Shown, TFunction<void(int32)> Choose);
+	void NextTab(int32 Step);
 	void Say(const FString& NewStatus);  // another line under the title, the rows as they are
 	int32 Marked() const  // the row the highlight is on (tests), or -1
 	{
@@ -61,4 +65,9 @@ private:
 	TSharedPtr<SScrollBox> Column[2];
 	TArray<FAshRow> Rows;
 	FString Status;
+	TArray<FTab> Tabs;
+	int32 ShownTab = 0;
+	TFunction<void(int32)> ChooseTab;
+	TSharedPtr<class SHorizontalBox> TabStrip;
+	TSharedPtr<class SBox> Whole;
 };

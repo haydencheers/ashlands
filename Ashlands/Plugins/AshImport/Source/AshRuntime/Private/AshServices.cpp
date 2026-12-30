@@ -20,6 +20,8 @@
 #include "AshDoors.h"
 #include "AshInventory.h"
 #include "AshListWindow.h"
+#include "AshBag.h"
+#include "Algo/StableSort.h"
 #include "Misc/CommandLine.h"
 #include "EngineUtils.h"
 #include "AshWorld.h"
@@ -126,6 +128,7 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 	Draft.Reset();
 	Haggle = Struck = Refused = 0;
 	bTogether = false;
+	BarterKind = 0;
 	Offer.Reset();
 	PotionName.Reset();
 	DraftItem.Reset();
@@ -195,7 +198,7 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 		.OnBind(SAshListWindow::FOnBind::CreateLambda([this](int32 Number, const FString& What) { AshQuickKeys::Bind(GetGameInstance(), Number, What); }));
 	Window = W;
 	GEngine->GameViewport->AddViewportWidgetContent(W, 72);
-	const TCHAR* Does = Current == TEXT("barter") ? TEXT("A: buy or sell") : TEXT("A: choose");
+	const TCHAR* Does = Current == TEXT("barter") ? TEXT("A: buy or sell    LB / RB: kind") : TEXT("A: choose");
 	AshPad::Menu(W, 72, FString(Does) + TEXT("    Right stick: scroll    B: close"));
 	if (APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController())
 	{
@@ -554,6 +557,15 @@ void UAshServicesSubsystem::ShowBarter()
 			if (O.bBuy == bBuy && O.Id == S.id && O.State == S.state && O.From.Get() == From) { Row.Note = FString::Printf(TEXT("in the offer: %d"), O.N); Row.Tone = 1; }
 	};
 
+	// By kind, as in the inventory. What is not of the kind shown is left out, but counts for which kinds there are.
+	TArray<SAshListWindow::FTab> Kinds;
+	for (int32 K = 0; K < int32(EAshBagKind::Count); ++K) Kinds.Add({AshBag::Name(EAshBagKind(K)), K == 0});
+	const auto Kept = [&Kinds, this](const ash::esm::BaseObject* Item)
+	{
+		const int32 K = int32(AshBag::KindOf(Item));
+		Kinds[K].bHas = true;
+		return BarterKind == 0 || BarterKind == K;
+	};
 	TArray<FAshRow> Rows;
 	const TCHAR* Press = AshPad::Active() ? TEXT("A") : TEXT("click");
 	Rows.Add({Haggle ? FString::Printf(TEXT("Haggling for %d%% better (%s to change)"), Haggle, Press) : FString::Printf(TEXT("Paying the asking price (%s to haggle)"), Press), 0, true,
@@ -573,6 +585,7 @@ void UAshServicesSubsystem::ShowBarter()
 				if (!Worn.Contains(Place)) { Worn.Add(Place); --Held; }
 			}
 			if (Held <= 0) continue;
+			if (!Kept(Item)) continue;
 			const int32 Cost = BuyPrice(*Item, S.id, S.state.soul);
 			Rows.Add({FString::Printf(TEXT("%s x%d  -  %d gold"), *ItemName(D, S.id), Held, Cost), 0, bTogether || PlayerGold() >= Cost,
 				[this, Id = S.id, State = S.state, bRestocks = S.restocks, From = TWeakObjectPtr<UAshReferenceComponent>(Store), Cost, Held]()
@@ -593,6 +606,7 @@ void UAshServicesSubsystem::ShowBarter()
 	{
 		const ash::esm::BaseObject* Item = D.findItem(S.id);
 		if (!Item || S.id == ash::items::kGoldId || !ash::social::dealsIn(Services, *Item)) continue;
+		if (!Kept(Item)) continue;
 		// The one in use is kept back from sale, and says so.
 		const bool bUsed = Inv->InUse(SvF(S.id)), bTheirs = Theirs(S.state);
 		const int32 Most = bUsed ? FMath::Min(S.count, Inv->PlayerInventory().count(S.id) - 1) : S.count;
@@ -616,6 +630,12 @@ void UAshServicesSubsystem::ShowBarter()
 		if (bUsed) { Rows.Last().Note = Inv->IsEquipped(SvF(S.id)) ? TEXT("equipped") : TEXT("lit"); Rows.Last().Tone = 0; }
 		Offered(Rows.Last(), false, nullptr, S);
 	}
+	if (BarterKind != 0 && !Kinds[BarterKind].bHas) { BarterKind = 0; ShowBarter(); return; }  // the last of its kind has gone
+	// Both sides by name; what is no thing stands before them.
+	const auto Named = [](const FAshRow& R) { return R.Label.Left(R.Label.Find(TEXT(" x"), ESearchCase::CaseSensitive, ESearchDir::FromEnd)); };
+	const auto ByName = [&Named](const FAshRow& A, const FAshRow& B) { return Named(A).Compare(Named(B), ESearchCase::IgnoreCase) < 0; };
+	Algo::StableSort(MakeArrayView(Rows.GetData() + 1, SellAllAt - 1), ByName);
+	Algo::StableSort(MakeArrayView(Rows.GetData() + SellAllAt, Rows.Num() - SellAllAt), ByName);
 	TArray<FAshRow> Top;
 	if (bTogether)
 	{
@@ -632,6 +652,7 @@ void UAshServicesSubsystem::ShowBarter()
 		Top.Add({TEXT("Sell everything they buy..."), 1, Saleable(true).Num() > 0, [this]() { AskSellAll(); }});
 	}
 	Rows.Insert(Top, SellAllAt);
+	Window->SetTabs(MoveTemp(Kinds), BarterKind, [this](int32 K) { BarterKind = K; Refresh(); });
 	Show(FString::Printf(TEXT("Barter with %s"), *SvF(B->name)),
 		FString::Printf(TEXT("Your gold: %d     Their gold: %d     %s     +/-: against what you use now"), PlayerGold(), TheirGold,
 			bTogether ? TEXT("Pick what goes into the offer; again to take it out.") : TEXT("Pick an item to buy or sell.")),
@@ -1229,7 +1250,11 @@ static FAutoConsoleCommandWithWorldAndArgs GAshPickCmd(TEXT("Ash.Pick"), TEXT("A
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		UAshServicesSubsystem* S = UAshServicesSubsystem::Get(W);
-		if (S && S->Widget() && A.Num() && !S->Widget()->Pick(FCString::Atoi(*A[0]))) UE_LOG(LogAshServices, Display, TEXT("Row %s cannot be picked"), *A[0]);
+		if (!S || !S->Widget() || A.IsEmpty()) return;
+		// By number, or by how the row begins.
+		const FString What = FString::Join(A, TEXT(" "));
+		const int32 I = What.IsNumeric() ? FCString::Atoi(*What) : S->Widget()->GetRows().IndexOfByPredicate([&](const FAshRow& R) { return R.Label.StartsWith(What); });
+		if (!S->Widget()->Pick(I)) UE_LOG(LogAshServices, Display, TEXT("Row %s cannot be picked"), *A[0]);
 	}));
 static FAutoConsoleCommandWithWorldAndArgs GAshDoneCmd(TEXT("Ash.Done"), TEXT("Ash.Done: close the service window"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* W)

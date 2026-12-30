@@ -121,6 +121,15 @@ pause 1
 let h = hour
 wait hour > $h + 0.5 within 20
 expect hours < 1
+# The right stick hurries the sun, and sends it back over midnight.
+do Ash.Time 12
+do Ash.PadAxis Gamepad_RightX 1
+wait hour > 15 within 8
+do Ash.Time 0.5
+do Ash.PadAxis Gamepad_RightX -1
+wait hour > 21 within 8
+wait hour < 20 within 8
+do Ash.PadAxis Gamepad_RightX 0
 do Ash.Time 2
 do Ash.TitlePick new
 travelled
@@ -194,3 +203,85 @@ run Player->AddItem "misc_6th_ash_statue_01" 1
 expect topic ash statue == 0
 do Ash.DropItem misc_6th_ash_statue_01
 expect topic ash statue == 1
+
+# The map of the surroundings ends: indoors where nothing has been seen, outdoors two squares of land away.
+case: the-surroundings-have-an-end
+tags: window
+cell: Seyda Neen, Fargoth's House
+do Ash.Map
+wait map-local == 1 within 3
+do Ash.PadAxis Gamepad_LeftX 1
+pause 6
+expect map-away < 1500
+do Ash.PadAxis Gamepad_LeftX 0
+do Ash.Map
+go outdoors
+wait box == 1 within 20
+answer 0
+do Ash.Map
+until map-local == 1 do Ash.Pad L every 0.5 within 3
+do Ash.PadAxis Gamepad_LeftX 1
+pause 12
+expect map-away < 16400
+expect map-away > 12000
+do Ash.PadAxis Gamepad_LeftX 0
+
+# With a controller the highlight goes over what is worn as over anything else, and the choice of it does nothing.
+case: barter-passes-what-is-worn
+tags: window
+cell: Seyda Neen, Arrille's Tradehouse
+run Player->RemoveItem "gold_001" 10000
+run Player->AddItem "chitin boots" 1
+run Player->AddItem "chitin cuirass" 1
+run Player->AddItem "chitin greaves" 1
+run Player->AddItem "chitin_shield" 1
+run Player->AddItem "iron longsword" 1
+do Ash.Equip chitin boots
+do Ash.Equip chitin cuirass
+do Ash.Equip chitin greaves
+do Ash.Equip chitin_shield
+do Ash.Talk arrille
+do Ash.Service barter
+do Ash.Pad Gamepad_DPad_Down
+do Ash.Pad Gamepad_DPad_Right
+until marked-row ~ Chitin Boots do Ash.Pad Gamepad_DPad_Down every 0.1 within 6
+do Ash.Pad Gamepad_FaceButton_Bottom
+expect item chitin boots == 1
+until marked-row ~ Iron Longsword do Ash.Pad Gamepad_DPad_Down every 0.1 within 6
+
+# Barter: both sides by name, and by kind with LB and RB as in the inventory.
+case: barter-by-name-and-kind
+cell: Seyda Neen, Arrille's Tradehouse
+run Player->AddItem "iron longsword" 1
+run Player->AddItem "chitin cuirass" 1
+run Player->AddItem "iron dagger" 1
+run Player->AddItem "chitin boots" 1
+do Ash.Talk arrille
+do Ash.Service barter
+expect goods right ~ Chitin Boots; Chitin Cuirass
+expect goods right ~ Iron Dagger; Iron Longsword
+do Ash.Pad Gamepad_RightShoulder
+expect goods right == Iron Dagger; Iron Longsword
+do Ash.Pad Gamepad_RightShoulder
+expect goods right ~ Chitin Boots; Chitin Cuirass
+expect goods right !~ Iron Dagger
+do Ash.Pad Gamepad_LeftShoulder
+do Ash.Pad Gamepad_LeftShoulder
+expect goods right ~ Iron Dagger
+expect goods right ~ Chitin Boots
+
+# After a blow the shield stays where it was; it sank and came up again.
+case: the-shield-stays-after-a-blow
+cell: Seyda Neen, Fargoth's House
+run Player->AddItem "iron longsword" 1
+run Player->AddItem "iron_shield" 1
+run Player->Equip "iron longsword"
+run Player->Equip "iron_shield"
+do Ash.Ready
+wait shield-carried == 1 within 3
+pause 1
+let high = shield-height
+do Ash.PadHold Gamepad_RightTrigger 1
+pause 0.5
+do Ash.PadHold Gamepad_RightTrigger 0
+hold shield-height > $high - 9 for 2.5

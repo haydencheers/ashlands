@@ -61,6 +61,7 @@ private:
 	};
 	TArray<FOffered> Offer;
 	bool bTogether = false;
+	int32 BarterKind = 0;  // which kind of goods is shown (EAshBagKind); 0: all
 	void PutIn(const FOffered& What, int32 Most);
 	int64 OfferTotal();  // gold for the player; below nothing: to pay
 	void StrikeDeal();

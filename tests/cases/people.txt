@@ -78,6 +78,8 @@ pause 2
 expect torch imperial guard == 0
 do Ash.Time 22 0
 wait torch imperial guard == 1 within 5
+pause 1.5
+expect torch-tilt imperial guard < 30
 do Ash.Time 10 0
 wait torch imperial guard == 0 within 5
 

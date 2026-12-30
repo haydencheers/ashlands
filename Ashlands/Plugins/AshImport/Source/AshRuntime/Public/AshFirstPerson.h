@@ -40,6 +40,7 @@ public:
 	void Update(const FAshArmsState& State, float DeltaTime);
 	UPROPERTY() TObjectPtr<UAshClip> LastCast;  // the movement of the last spell (tests)
 	float ShieldInSight() const { return Carried; }  // (tests)
+	float ShieldHeight() const { return Arms ? float(Arms->GetBoneLocationByName(TEXT("Shield Bone"), EBoneSpaces::ComponentSpace).Z) : 0.f; }
 	FString Showing() const;  // whose arms are in sight, and their movement (tests)
 
 private:

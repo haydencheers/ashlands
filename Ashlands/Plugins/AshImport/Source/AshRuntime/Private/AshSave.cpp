@@ -1420,8 +1420,10 @@ void UAshSaveSubsystem::PoseScenery()
 	// Only the hour turns: no day is counted, and a game begun or loaded sets its own.
 	else if (UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>(); Clock && Title.IsValid())
 	{
-		const float H = Clock->GetHour();
-		Clock->SetHour(H + FMath::Min(float(FApp::GetDeltaTime()), 0.1f) / (H > 21.f || H < 4.f ? 4.f : 10.f));
+		const float H = Clock->GetHour(), Stick = float(AshPad::RightStick().X);
+		// The right stick hurries the sun, or sends it back (the owner's idea): up to an hour and a half a second either way.
+		const float Pace = FMath::Abs(Stick) < 0.12f ? 1.f / (H > 21.f || H < 4.f ? 4.f : 10.f) : FMath::Sign(Stick) * FMath::Square(Stick) * 1.5f;
+		Clock->SetHour(FMath::Fmod(H + FMath::Min(float(FApp::GetDeltaTime()), 0.1f) * Pace + 24.f, 24.f));
 	}
 	const double T = FPlatformTime::Seconds();
 	PC->SetControlRotation(FRotator(34.0 + 0.7 * FMath::Sin(T * 0.11), 12.0 + 1.6 * FMath::Sin(T * 0.07), 0.0));
@@ -1443,7 +1445,7 @@ void UAshSaveSubsystem::OpenTitle()
 	TitleActions = Actions;
 	Title = SNew(SAshTitleWindow).Choices(Choices).OnChoice(SAshTitleWindow::FOnChoice::CreateLambda([this](int32 Index) { PickTitle(Index); }));
 	GEngine->GameViewport->AddViewportWidgetContent(Title.ToSharedRef(), 90);
-	AshPad::Menu(Title.ToSharedRef(), 90);
+	AshPad::Menu(Title.ToSharedRef(), 90, TEXT("A: choose    Right stick: the time of day"));
 	UE_LOG(LogAshSave, Display, TEXT("Title: %s"), *FString::Join(Choices, TEXT(" | ")));
 	FocusMenu(Title);
 	UGameplayStatics::SetGamePaused(GetGameInstance()->GetWorld(), false);  // water and clouds go on; people stand, as in every menu

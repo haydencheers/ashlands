@@ -4,10 +4,10 @@ cell: seyda_neen__arrille_s_tradehouse
 11|Ash.Run Player->AddItem gold_001 1000
 12|Ash.Talk arrille
 13|Ash.Service barter
-15|Ash.Pick 1
+15|Ash.Pick Scrib Jerky
 15.5|Ash.Count 1
 16|Ash.Done
 17|Ash.Goodbye
 19|quit
-expect:   1 Scrib Jerky x5  -  ([6-9]|10) gold
+expect: \d Scrib Jerky x5  -  ([6-9]|10) gold
 expect: \[right\] Scrib Jerky x1  -  [1-4] gold

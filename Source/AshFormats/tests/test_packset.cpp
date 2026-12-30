@@ -72,6 +72,27 @@ TEST(packs_win_in_order) {
     CHECK(!s.mesh("meshes/x.nif", from));
 }
 
+TEST(pack_ground_and_air) {
+    Folder f;
+    f.write("a/pack.json", R"({"format":1,"id":"a","ground":{"wetEdge":0.3,"relief":0.03},"air":[
+        {"regions":["Bitter Coast Region"],"haze":1.2,"warmth":0.9,"lasting":0.4},
+        {"regions":["x"],"haze":2},
+        {"regions":["x"],"lasting":-1},
+        {"regions":[],"haze":1}]})");
+    f.write("b/pack.json", R"({"format":1,"id":"b","ground":{"wetEdge":0.9},"air":[{"regions":["bitter coast region","other"],"mist":1.1}]})");
+    f.write("c/pack.json", R"({"format":1,"id":"c","ground":{"relief":0.2}})");
+    PackSet s;
+    std::vector<std::string> log;
+    s.open(f.at.string(), log);
+    CHECK_EQ(log.size(), size_t(4));  // three airs and one ground that cannot be used
+    CHECK(s.ground() && s.ground()->wetEdge == 0.3f && s.ground()->relief == 0.03f && s.ground()->damp == 0.f);
+    const PackAir* a = s.air("bitter COAST region");
+    CHECK(a && a->haze == 1.2f && a->warmth == 0.9f && a->lasting == 0.4f && a->mist == 1.f && a->sky == 1.f);
+    a = s.air("other");
+    CHECK(a && a->mist == 1.1f && a->lasting == 0.f);
+    CHECK(!s.air("x"));
+}
+
 TEST(pack_water_by_region) {
     Folder f;
     f.write("a/pack.json", R"({"format":1,"id":"a","water":[

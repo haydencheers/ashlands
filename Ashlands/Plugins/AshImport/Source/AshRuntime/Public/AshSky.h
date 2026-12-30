@@ -130,6 +130,9 @@ public:
 	class UAshStormComponent* GetStorm() const { return Storm; }
 	float RainNow() const;  // 0 to 1: how hard it rains
 
+	// What an art pack makes of this region's air (docs/packs-and-mods.md, "Air"); goes over slowly from one region to the next.
+	struct FPackAir { float Haze = 1.f, Mist = 1.f, MistHeight = 1.f, Warmth = 1.f, Sky = 1.f, Lasting = 0.f; };
+	const FPackAir& PackAir() const { return AirNow; }
 	float Streets = 0.f;  // the height of the ground in a room under the sky, where no sea says it
 
 	void Apply(float Hour);
@@ -144,6 +147,11 @@ private:
 	float LastCaptureHour = -100.f;
 	int32 LookSeen = 0;  // AshLook::Version of the last dressing
 	int32 RegionIndex = -1;
+	FPackAir AirNow, AirTo, AirSet;    // as it is, as it will be, as the fog was last told
+	const void* AirPacks = nullptr;    // what AirTo was read from
+	int32 AirRegion = -2;
+	bool bAirOn = false;
+	void UpdatePackAir(float DeltaTime);
 	bool RestoreSavedWeather();
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	bool bBegun = false;

@@ -171,6 +171,33 @@ Built on 31 December 2026 (part 3 of the art project's proposal). A list `places
 - Nothing before a door, on a way people take, or where one can pick something up: `scattercheck` says where that is so, measured from the piece's middle.
 - The highest pack that has a piece of some `id` decides about it. **Code:** `ash/scatter` reads it, `AshPlaces.cpp` puts it up. Test: `grass-floats-and-pieces-stand`.
 
+### Ground
+Built on 31 December 2026 (part 5 of the art project's proposal). For ground that a pack replaces; an object `ground` beside `replaces`, and a height picture in its materials:
+
+```json
+"ground": { "wetEdge": 0.35, "damp": 0.5, "relief": 0.03 },
+"materials": { "mud": { "type": "opaque", "baseColor": "...", "normal": "...", "orm": "...", "height": "textures/mud_h.dds" } }
+```
+
+| Field | Meaning; left out it is 0, and the ground looks as before |
+|---|---|
+| `wetEdge` | Up to so many metres above still water (0 to 1) the ground is wet: dark and smooth, with water in its hollows. The line is ragged |
+| `damp` | 0 to 1: such places also further up, on level ground up to about four metres above the sea |
+| `relief` | Metres (0 to 0.04) between the lowest and the highest point of a height picture. Within nine metres one looks into the hollows; where two grounds meet, the higher parts win |
+| `height` | Red: 0 lowest, 1 highest. Square, BC5 or BC7, the same format for all; used at 1024. One repeat is one repeat of the ground |
+
+The highest pack with a `ground` decides for all of it. Code: `BuildPackTerrain` in `AshMaterials.cpp`, `AshPacks.cpp`.
+
+### Air
+Built on 31 December 2026 (part 6). A list `air` beside `replaces`, by region as `water`:
+
+```json
+{ "regions": ["bitter coast region"], "haze": 1.1, "mist": 1.2, "mistHeight": 1.2, "warmth": 0.95, "sky": 0.9, "lasting": 0.35 }
+```
+- `haze`, `mist`, `mistHeight` (of the low layer over water), `warmth` (of the haze) and `sky` (its light) are factors on the game's own, 0.75 to 1.25. The sun's strength and the exposure are not a pack's to change.
+- `lasting`, 0 to 0.5: how much of the thickest mist over the water stays all day. Without it the mist of the early hours goes by half past ten. Rain and storms sweep it away.
+- From one region to the next it goes over slowly, as the weather does. Code: `AshSky.cpp`, `UpdatePackAir`. Test for both: `pack-ground-and-air`.
+
 ### Water
 Built on 30 December 2026 for the art project (its `docs/engine-proposal-remaster.md`, part 1). A list `water` beside `replaces`:
 

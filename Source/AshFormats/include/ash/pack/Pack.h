@@ -15,6 +15,7 @@ namespace ash::pack {
 struct PackMaterial {
     std::string name, type;  // type: opaque, masked, translucent, foliage or glow
     std::string baseColor, normal, orm;
+    std::string height;      // of ground: how high each point stands, in red
 };
 struct PackMesh {
     std::string original;           // "meshes/...", as the file system names it
@@ -28,12 +29,27 @@ struct PackWater {
     std::array<float, 3> absorption{}, scattering{};
     float roughness = 0.08f, swell = 1.f;  // as the game's own water has them
 };
+// How a pack's own ground looks near water and close by. All of it off is as before.
+struct PackGround {
+    float wetEdge = 0;  // metres above still water up to which the ground is wet
+    float damp = 0;     // 0 to 1: damp places on low ground beyond that
+    float relief = 0;   // metres between the lowest and the highest point of a height picture, seen near by
+};
+// The air of some regions, as factors on the game's own.
+struct PackAir {
+    std::vector<std::string> regions;  // ids, lower case
+    float haze = 1, mist = 1, mistHeight = 1, warmth = 1, sky = 1;
+    float lasting = 0;                 // how much of the thickest mist over water stays all day
+};
 struct Pack {
     std::string id, name, version, folder;
     std::map<std::string, PackMaterial, std::less<>> materials;
     std::map<std::string, std::string, std::less<>> textures;  // original texture, without its extension -> material
     std::map<std::string, PackMesh, std::less<>> meshes;
     std::vector<PackWater> water;
+    std::vector<PackAir> air;
+    PackGround ground;
+    bool hasGround = false;
     std::vector<std::string> notes;  // entries left out, and why
 };
 // False, with a reason, if the pack cannot be used at all. An entry that cannot be used is left out and noted.
@@ -58,6 +74,8 @@ public:
     const PackMesh* mesh(std::string_view original, const Pack*& from) const;
     // The water of a region: of the highest pack that names it, its first entry that does. Null: the game's own.
     const PackWater* water(std::string_view region) const;
+    const PackAir* air(std::string_view region) const;  // likewise
+    const PackGround* ground() const;                   // of the highest pack that says anything about it
 
 private:
     std::vector<Pack> packs_;

@@ -132,6 +132,7 @@ public:
 	UStaticMesh* NewPackModel(const ash::pack::Pack& From, const std::vector<std::string>& Levels, const FString& Name);
 	static bool HasHoles(const std::string& PictureFile);  // whether any of a pack's picture is see-through
 	bool PacksOn() const { return bPacksOn; }
+	UMaterialInstanceDynamic* GroundLook(FIntPoint Cell) const;  // of land that is there; null otherwise (tests)
 	void SetPacks(bool bOn);
 	// More packs from another folder while playing, before those already there (Ash.Packs add).
 	void AddPacks(const FString& Folder);
@@ -260,6 +261,7 @@ private:
 	int32 PackReduced = 0;
 	double PackStarted = 0.0, PackHitch = 0.0;
 	UPROPERTY() TArray<TObjectPtr<UTexture2DArray>> PackGround;  // base colour, normal, occlusion/roughness/metallic
+	UPROPERTY() TObjectPtr<UTexture2DArray> PackHeight;          // how high its points stand, one repeat to a slice; null: no pack says
 	TArray<FIntPoint> PackLandSlot;                              // by land slot: pack slot + 1 (0: none), halvings
 	TArray<FLinearColor> LandAveragePack;
 	UPROPERTY() TMap<FIntPoint, TObjectPtr<UTexture2D>> TerrainIndex;

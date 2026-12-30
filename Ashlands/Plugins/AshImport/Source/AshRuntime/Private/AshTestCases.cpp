@@ -512,6 +512,22 @@ private:
 			UAshAssetSubsystem* A = UAshAssetSubsystem::Get(World());
 			return B && A ? N(A->StaticMesh(B->model).bNoCollision ? 0 : 1) : No(TEXT("no ") + Rest);
 		}
+		if (Head == TEXT("pack-air"))  // haze, mist, mist-height, warmth, sky, lasting: what an art pack makes of the air here, in hundredths; mist-now: how much hangs over the water
+		{
+			for (TActorIterator<AAshSky> It(World()); It; ++It)
+			{
+				const AAshSky::FPackAir& Of = It->PackAir();
+				const float V = Rest == TEXT("haze") ? Of.Haze : Rest == TEXT("mist") ? Of.Mist : Rest == TEXT("mist-height") ? Of.MistHeight : Rest == TEXT("warmth") ? Of.Warmth : Rest == TEXT("sky") ? Of.Sky : Rest == TEXT("lasting") ? Of.Lasting : Rest == TEXT("mist-now") ? It->Air().Mist : -1.f;
+				return V < 0.f ? No(TEXT("no air ") + Rest) : N(FMath::RoundToInt32(V * 100.f));
+			}
+			return No(TEXT("no sky"));
+		}
+		if (Head == TEXT("pack-ground"))  // WetEdge, Damp, Relief: what the ground here was told by an art pack, in hundredths
+		{
+			UAshAssetSubsystem* A = UAshAssetSubsystem::Get(World());
+			UMaterialInstanceDynamic* Look = A ? A->GroundLook(FIntPoint(FMath::FloorToInt32(Pawn()->GetActorLocation().X / 10813.44), FMath::FloorToInt32(-Pawn()->GetActorLocation().Y / 10813.44))) : nullptr;
+			return Look ? N(FMath::RoundToInt32(Look->K2_GetScalarParameterValue(*Rest) * 100.f)) : No(TEXT("no ground"));
+		}
 		if (Head == TEXT("water-dull"))  // whether water looks as it does from below
 		{
 			const UAshAssetSubsystem* A = UAshAssetSubsystem::Get(World());

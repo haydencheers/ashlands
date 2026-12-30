@@ -342,6 +342,8 @@ FAshAir AAshSky::Air() const
 		const float H = LastClockHour < 0.f ? 12.f : LastClockHour;
 		A.Mist = FMath::Max(A.Mist, 0.75f * FMath::SmoothStep(3.f, 5.f, H) * (1.f - FMath::SmoothStep(8.f, 10.5f, H)));
 	}
+	// An art pack may let some of it stay all day; rain and storms sweep it away.
+	if (AirNow.Lasting > 0.f) A.Mist = FMath::Max(A.Mist, AirNow.Lasting * FMath::Clamp(1.f - 2.f * (A.Rain + A.Ash + A.Blight + A.Snow), 0.f, 1.f));
 	A.Light = LastSkyLight;
 	return A;
 }
@@ -361,9 +363,35 @@ void AAshSky::UpdatePrecipitation(float DeltaTime)
 	Storm->Show(A, DeltaTime);
 }
 
+void AAshSky::UpdatePackAir(float DeltaTime)
+{
+	const UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(this);
+	const bool bOn = Assets && Assets->PacksOn() && Assets->PackList();
+	const void* From = bOn ? Assets->PackList() : nullptr;
+	bool bAtOnce = false;
+	if (bOn != bAirOn || From != AirPacks || RegionIndex != AirRegion)
+	{
+		bAtOnce = bOn != bAirOn || From != AirPacks || AirRegion < 0;  // packs switched on or off, or just arrived: no going over
+		bAirOn = bOn;
+		AirPacks = From;
+		AirRegion = RegionIndex;
+		AirTo = FPackAir();
+		if (const ash::pack::PackAir* A = bOn && Regions.IsValidIndex(RegionIndex) ? Assets->PackList()->air(std::string(TCHAR_TO_UTF8(*Regions[RegionIndex].Id))) : nullptr)
+			AirTo = {A->haze, A->mist, A->mistHeight, A->warmth, A->sky, A->lasting};
+	}
+	const auto Go = [&](float& Now, float To) { Now = bAtOnce ? To : FMath::FInterpConstantTo(Now, To, DeltaTime, 0.04f); };
+	Go(AirNow.Haze, AirTo.Haze);
+	Go(AirNow.Mist, AirTo.Mist);
+	Go(AirNow.MistHeight, AirTo.MistHeight);
+	Go(AirNow.Warmth, AirTo.Warmth);
+	Go(AirNow.Sky, AirTo.Sky);
+	Go(AirNow.Lasting, AirTo.Lasting);
+}
+
 void AAshSky::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	UpdatePackAir(DeltaTime);
 	float Hour = EditorHour;
 	if (UGameInstance* GI = GetGameInstance())
 		if (UAshClockSubsystem* Clock = GI->GetSubsystem<UAshClockSubsystem>()) Hour = Clock->GetHour();
@@ -545,7 +573,7 @@ void AAshSky::Apply(float Hour)
 	if (AExponentialHeightFog* F = Cast<AExponentialHeightFog>(Fog))
 	{
 		UExponentialHeightFogComponent* FC = F->GetComponent();
-		float Thick = FMath::Lerp(A.Fog, B.Fog, Blend) * Air.Fog;
+		float Thick = FMath::Lerp(A.Fog, B.Fog, Blend) * Air.Fog * AirNow.Haze;
 		// Fog that takes real light is thinner to the eye: rain and storms get some back.
 		if (Air.bShafts) Thick *= 1.f + 0.6f * FMath::SmoothStep(0.03f, 0.09f, Thick);
 		const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr);
@@ -561,22 +589,26 @@ void AAshSky::Apply(float Hour)
 			Thick = AshLook::kMurk * FMath::Lerp(1.f, Times, Packs);
 		}
 		FC->SetFogDensity(Thick);
+		const FLinearColor Tint(FMath::Pow(AirNow.Warmth, 0.5f), 1.f, FMath::Pow(AirNow.Warmth, -0.7f));
 		const float Light = FMath::Lerp(0.08f, 1.f, FMath::SmoothStep(-0.35f, 0.1f, float(SunDir.Z)));  // fog darkens at night
-		if (bNewLook)
+		const bool bNewAir = FMath::Abs(AirNow.Mist * (1.f + 2.f * AirNow.Lasting) - AirSet.Mist) + FMath::Abs(AirNow.MistHeight - AirSet.MistHeight) > 0.005f;
+		if (bNewLook || bNewAir)
 		{
+			AirSet.Mist = AirNow.Mist * (1.f + 2.f * AirNow.Lasting);
+			AirSet.MistHeight = AirNow.MistHeight;
 			FC->SetVolumetricFog(Air.bShafts);
 			FC->SetVolumetricFogDistance(9000.f);
 			FC->SetVolumetricFogScatteringDistribution(0.5f);
 			FExponentialHeightFogData Low;  // the mist lies at the height of the water
-			Low.FogDensity = Air.Mist;
-			Low.FogHeightFalloff = 0.6f;
+			Low.FogDensity = Air.Mist * AirSet.Mist;
+			Low.FogHeightFalloff = 0.6f / AirSet.MistHeight;
 			Low.FogHeightOffset = 0.f;
 			FC->SetSecondFogData(Low);
 			for (TActorIterator<ASkyAtmosphere> It(GetWorld()); It; ++It)
 				if (USkyAtmosphereComponent* Sky = It->GetComponent())
 					Sky->SetMieScatteringScale(GetDefault<USkyAtmosphereComponent>()->MieScatteringScale * Air.Haze);
 		}
-		FC->SetFogInscatteringColor(bMurk ? MurkColour * Light : FLinearColor::LerpUsingHSV(A.FogColor, B.FogColor, Blend) * Light);
+		FC->SetFogInscatteringColor(bMurk ? MurkColour * Light : FLinearColor::LerpUsingHSV(A.FogColor, B.FogColor, Blend) * Light * Tint);
 	}
 
 	if (ADirectionalLight* S = Cast<ADirectionalLight>(Sun))
@@ -610,7 +642,7 @@ void AAshSky::Apply(float Hour)
 		USkyLightComponent* C = SL->GetLightComponent();
 		// Twilight band, as for exposure: the sky still lights the ground for a while after sunset.
 		const float Twilight = FMath::SmoothStep(-0.35f, 0.1f, float(SunDir.Z));
-		C->SetIntensity(FMath::Lerp(NightSkyIntensity * AtNight.Sky * FMath::Max(WSky, AtNight.Cloud), DaySkyIntensity * WSky, Twilight) * (1.f + 1.5f * (Twilight - SunUp)) * Air.Sky);
+		C->SetIntensity(FMath::Lerp(NightSkyIntensity * AtNight.Sky * FMath::Max(WSky, AtNight.Cloud), DaySkyIntensity * WSky, Twilight) * (1.f + 1.5f * (Twilight - SunUp)) * Air.Sky * AirNow.Sky);
 		LastSkyLight = Twilight;
 		// Real-time capture follows the atmosphere; nudge a recapture when the hour moves on noticeably.
 		if (FMath::Abs(Hour - LastCaptureHour) > 0.1f)

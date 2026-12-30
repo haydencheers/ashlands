@@ -95,6 +95,7 @@ bool readPack(const std::string& folder, Pack& out, std::string& err) {
         }
         file(what, m["normal"], pm.normal);  // without one it still works, only flatter
         file(what, m["orm"], pm.orm);
+        file(what, m["height"], pm.height);
         out.materials[name] = std::move(pm);
     }
     for (const Json& r : root["replaces"].items) {
@@ -147,6 +148,31 @@ bool readPack(const std::string& folder, Pack& out, std::string& err) {
         else if ((!w["roughness"].isNull() && !number(w["roughness"], 0.5f, pw.roughness)) || (!w["swell"].isNull() && !number(w["swell"], 3, pw.swell)))
             out.notes.push_back(what + ": roughness goes from 0 to 0.5 and swell from 0 to 3");
         else out.water.push_back(std::move(pw));
+    }
+    // A missing number keeps what is there; one out of its range spoils the entry.
+    const auto within = [](const Json& v, float least, float most, float& to) {
+        if (v.isNull()) return true;
+        if (v.type != Json::Type::Number || !(v.number >= double(least) && v.number <= double(most))) return false;
+        to = float(v.number);
+        return true;
+    };
+    if (const Json& g = root["ground"]; !g.isNull()) {
+        PackGround pg;
+        if (within(g["wetEdge"], 0, 1, pg.wetEdge) && within(g["damp"], 0, 1, pg.damp) && within(g["relief"], 0, 0.04f, pg.relief)) { out.ground = pg; out.hasGround = true; }
+        else out.notes.push_back("ground: wetEdge and damp go from 0 to 1, relief from 0 to 0.04");
+    }
+    at = 0;
+    for (const Json& j : root["air"].items) {
+        const std::string what = "air " + std::to_string(++at);
+        PackAir a;
+        for (const Json& r : j["regions"].items)
+            if (!r.text.empty()) a.regions.push_back(lower(r.text));
+        bool ok = true;
+        for (const auto& [name, to] : {std::pair<const char*, float*>{"haze", &a.haze}, {"mist", &a.mist}, {"mistHeight", &a.mistHeight}, {"warmth", &a.warmth}, {"sky", &a.sky}}) ok = within(j[name], 0.75f, 1.25f, *to) && ok;
+        ok = within(j["lasting"], 0, 0.5f, a.lasting) && ok;
+        if (a.regions.empty()) out.notes.push_back(what + ": names no region");
+        else if (!ok) out.notes.push_back(what + ": its factors go from 0.75 to 1.25, lasting from 0 to 0.5");
+        else out.air.push_back(std::move(a));
     }
     return true;
 }
@@ -209,6 +235,20 @@ const PackWater* PackSet::water(std::string_view region) const {
     for (const Pack& p : packs_)
         for (const PackWater& w : p.water)
             if (std::find(w.regions.begin(), w.regions.end(), key) != w.regions.end()) return &w;
+    return nullptr;
+}
+
+const PackAir* PackSet::air(std::string_view region) const {
+    const std::string key = lower(region);
+    for (const Pack& p : packs_)
+        for (const PackAir& a : p.air)
+            if (std::find(a.regions.begin(), a.regions.end(), key) != a.regions.end()) return &a;
+    return nullptr;
+}
+
+const PackGround* PackSet::ground() const {
+    for (const Pack& p : packs_)
+        if (p.hasGround) return &p.ground;
     return nullptr;
 }
 }  // namespace ash::pack

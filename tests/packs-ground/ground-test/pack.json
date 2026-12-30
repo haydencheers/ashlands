@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "id": "ground-test",
+  "name": "Wet ground and the air of a region (test)",
+  "version": "1",
+  "licence": "ours",
+  "materials": { "grey": { "type": "opaque", "baseColor": "grey.dds" } },
+  "replaces": [ { "original": "textures/tx_bc_mud.dds", "kind": "texture", "material": "grey" } ],
+  "ground": { "wetEdge": 0.3, "damp": 0.5, "relief": 0.03 },
+  "air": [ { "regions": ["bitter coast region"], "haze": 1.2, "warmth": 0.9, "lasting": 0.4 } ]
+}

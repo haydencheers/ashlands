@@ -43,6 +43,7 @@
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionVertexColor.h"
 #include "Materials/MaterialExpressionCameraVectorWS.h"
+#include "Materials/MaterialExpressionCameraPositionWS.h"
 #include "Materials/MaterialExpressionSkyAtmosphereLightIlluminance.h"
 #include "Materials/MaterialExpressionSkyAtmosphereViewLuminance.h"
 
@@ -279,6 +280,10 @@ void BuildPackSurface(FBuilder& B, EKind Kind, UTexture* Linear)
 // the original slot in red, the pack's slot + 1 in green (0: none) and in blue how many times its size is halved in
 // the array (smaller textures are repeated to fill a slice). Where two textures meet, the parts that stand out of the
 // ground (unoccluded) win, so stones and mud end raggedly rather than fading into each other.
+// With a height picture (Relief, in cm) the higher parts win more clearly, and near by the ground is looked at along the eye's way through its
+// hills and hollows. WetEdge (cm): up to so far above the sea it is wet, dark and smooth, and water stands in its hollows; Damp: such places
+// further up, on low ground. All three are 0 unless a pack asks for them, and then nothing here differs from before.
+extern const TCHAR* const GPatches;
 void BuildPackTerrain(FBuilder& B, UTexture* DefaultArray, UTexture* LinearArray, UTexture* DefaultIndex)
 {
 	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
@@ -290,10 +295,39 @@ void BuildPackTerrain(FBuilder& B, UTexture* DefaultArray, UTexture* LinearArray
 		return E;
 	};
 	auto* TC = B.New<UMaterialExpressionTextureCoordinate>();  // tile units 0..16
-	UMaterialExpressionCustom* C = Hlsl(B, TEXT(R"(
+	UMaterialExpressionCustom* C = Hlsl(B, *(FString(GPatches) + TEXT(R"(
 float2 P = TC - 0.5, Tile = floor(P), F = frac(P);
 float2 W = saturate((F - 0.5) / BlendWidth + 0.5);
 float2 DX = ddx(TC), DY = ddy(TC);
+float2 At = TC;
+float Far = length(Eye - Here);
+BRANCH
+if (Relief > 0 && Far < 900)
+{
+	// How far one sees sideways while going down through all of it; the picture's up is north, which is -Y.
+	float3 To = (Eye - Here) / max(Far, 1);
+	float Down = max(dot(To, Up), 0.3);
+	float2 Side = -(To.xy - Up.xy * dot(To, Up)) / Down * Relief * saturate((900 - Far) / 450) / 675.84;
+	Side.y = -Side.y;
+	float Was = 1, Depth = 0, Above = 0;
+	for (int S = 1; S <= 10; ++S)
+	{
+		Depth = S / 10.0;
+		float H = 0;
+		for (int J = 0; J < 4; ++J)
+		{
+			float2 O = float2(J & 1, J >> 1), A = lerp(1 - W, W, O);
+			float Share = A.x * A.y;
+			BRANCH
+			if (Share > 0.001) H += Share * PackHeight.SampleGrad(PackHeightSampler, float3(TC + Side * Depth, max(round(LandIndex.Load(int3(Tile + O + 1, 0)).g * 255), 1) - 1), DX, DY).r;
+		}
+		float Over = (1 - Depth) - H;
+		if (Over <= 0) { Depth -= 0.1 * Over / min(Over - Was, -1e-4); break; }
+		Was = Over;
+	}
+	At = TC + Side * saturate(Depth);
+}
+float High = 0;
 float3 Base = 0, Orm = 0;
 float2 Bump = 0;
 float Sum = 0;
@@ -312,7 +346,7 @@ for (int i = 0; i < 4; ++i)
 		if (Idx.g > 0)
 		{
 			float K = exp2(-Idx.b);
-			float3 UV = float3(TC * K, Idx.g - 1);
+			float3 UV = float3(At * K, Idx.g - 1);
 			C = PackBase.SampleGrad(PackBaseSampler, UV, DX * K, DY * K).rgb;
 			N = PackNormal.SampleGrad(PackNormalSampler, UV, DX * K, DY * K).rg * 2 - 1;
 			R = PackOrm.SampleGrad(PackOrmSampler, UV, DX * K, DY * K).rgb;
@@ -320,6 +354,10 @@ for (int i = 0; i < 4; ++i)
 		else
 			C = LandTextures.SampleGrad(LandTexturesSampler, float3(TC, Idx.r), DX, DY).rgb;
 		Share *= pow(0.05 + R.r * dot(C, float3(0.6, 1, 0.4)), 2);
+		float Hill = 0.5;
+		BRANCH
+		if (Relief > 0 && Idx.g > 0) { Hill = PackHeight.SampleGrad(PackHeightSampler, float3(At, Idx.g - 1), DX, DY).r; Share *= exp2(8 * (Hill - 0.5)); }
+		High += Hill * Share;
 		Base += C * Share;
 		Orm += R * Share;
 		Bump += N * Share;
@@ -330,9 +368,29 @@ Sum = max(Sum, 1e-6);
 Orm /= Sum;
 Bump /= Sum;
 Bump.y = -Bump.y;
+Base /= Sum;
+High /= Sum;
+float Z = Here.z + 1.3;  // above the sea
+BRANCH
+if ((WetEdge > 0 || Damp > 0) && Z < 500)
+{
+	float Edge = max(WetEdge, 0.1) * (0.55 + 0.9 * FPatch::At(Here.xy / 310));
+	float Wet = WetEdge > 0 ? 1 - smoothstep(0.1 * Edge, Edge, Z + (High - 0.5) * 9) : 0;
+	float Low = FPatch::At(Here.xy / 640 + 7.7);
+	Wet = max(Wet, Damp * smoothstep(0.42, 0.72, Low + (0.5 - High) * 0.3) * saturate((420 - Z) / 280) * smoothstep(0.86, 0.96, Up.z));
+	// Water stands in the hollows, higher the wetter it is; on level ground only, and not where the sea is anyway.
+	float Fill = saturate(Wet * 1.3 - 0.5) * 0.62 * smoothstep(0.93, 0.985, Up.z);
+	float Film = Fill > 0 ? smoothstep(0, 0.09, Fill - High * 0.9) * saturate(Z / 2) : 0;
+	Base *= lerp(1, 0.47, Wet);
+	Base = lerp(Base, Base * 0.5 + float3(0.006, 0.005, 0.003), Film);
+	Orm.g = lerp(lerp(Orm.g, 0.44, Wet * 0.85), 0.09, Film);
+	Orm.r = lerp(Orm.r, 1, Film * 0.7);
+	Bump *= 1 - 0.92 * Film;
+}
 OutNormal = float3(Bump, sqrt(saturate(1 - dot(Bump, Bump))));
 OutOrm = Orm;
-return Base / Sum;)"), CMOT_Float3, {{TEXT("TC"), TC}, {TEXT("BlendWidth"), B.Scalar(TEXT("BlendWidth"), 0.35f)},
+return Base;)")), CMOT_Float3, {{TEXT("TC"), TC}, {TEXT("Here"), B.New<UMaterialExpressionWorldPosition>()}, {TEXT("Eye"), B.New<UMaterialExpressionCameraPositionWS>()}, {TEXT("Up"), B.New<UMaterialExpressionVertexNormalWS>()},
+		{TEXT("Relief"), B.Scalar(TEXT("Relief"), 0.f)}, {TEXT("WetEdge"), B.Scalar(TEXT("WetEdge"), 0.f)}, {TEXT("Damp"), B.Scalar(TEXT("Damp"), 0.f)}, {TEXT("PackHeight"), Object(TEXT("PackHeight"), LinearArray, SAMPLERTYPE_LinearColor)}, {TEXT("BlendWidth"), B.Scalar(TEXT("BlendWidth"), 0.35f)},
 		{TEXT("LandIndex"), Object(TEXT("LandIndex"), DefaultIndex, SAMPLERTYPE_LinearColor)}, {TEXT("LandTextures"), Object(TEXT("LandTextures"), DefaultArray, SAMPLERTYPE_Color)},
 		{TEXT("PackBase"), Object(TEXT("PackBase"), DefaultArray, SAMPLERTYPE_Color)}, {TEXT("PackNormal"), Object(TEXT("PackNormal"), LinearArray, SAMPLERTYPE_LinearColor)},
 		{TEXT("PackOrm"), Object(TEXT("PackOrm"), LinearArray, SAMPLERTYPE_LinearColor)}});
@@ -860,7 +918,7 @@ UMaterialExpression* HeightMap(FBuilder& B)
 
 // Patches without a grid to be seen in them: slopes at random points instead of heights, five sizes, each turned by another angle,
 // and the whole bent by itself. (Random heights on a square grid, smoothed, look like squares that were smoothed.)
-const TCHAR* const GPatches = TEXT(
+extern const TCHAR* const GPatches = TEXT(
 	"struct FPatch {\n"
 	"	static uint Stir(uint A) { A ^= A >> 16; A *= 0x9E3779B9u; A ^= A >> 15; A *= 0x9E3779B9u; return A ^ (A >> 16); }\n"
 	"	static float2 Slope(float2 P) { uint N = Stir(uint(int(P.x)) + Stir(uint(int(P.y)))); return float2(N & 65535u, N >> 16) / 32767.5 - 1; }\n"

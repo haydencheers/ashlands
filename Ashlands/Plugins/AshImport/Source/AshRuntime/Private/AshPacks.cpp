@@ -379,7 +379,9 @@ void UAshAssetSubsystem::OpenPackGround(const TArray<FString>& Names)
 	PackLandSlot.Init(FIntPoint(0, 0), Names.Num());
 	LandAveragePack = LandAverage;
 	if (!HasPacks() || !MasterPackTerrain) return;
-	TArray<FString> Files[3];
+	TArray<FString> Files[3], Heights;
+	bool bHeights = false;
+	PackHeight = nullptr;
 	TArray<const ash::pack::PackMaterial*> Used;
 	TArray<int32> Sides;
 	const int32 Most = FMath::RoundUpToPowerOfTwo(FMath::Clamp(CVarPackGroundSize.GetValueOnGameThread(), 256, 4096));
@@ -402,6 +404,8 @@ void UAshAssetSubsystem::OpenPackGround(const TArray<FString>& Names)
 			Files[0].Add(PacksFromUtf8(M->baseColor));
 			Files[1].Add(PacksFromUtf8(M->normal));
 			Files[2].Add(PacksFromUtf8(M->orm));
+			Heights.Add(PacksFromUtf8(M->height));
+			bHeights |= !M->height.empty();
 			uint8 Px[64];
 			ash::image::decodeBc7Block(D.Mips.Last().Bytes.GetData(), Px);
 			LandAveragePack[Slot] = FLinearColor(FColor(Px[0], Px[1], Px[2]));
@@ -433,6 +437,17 @@ void UAshAssetSubsystem::OpenPackGround(const TArray<FString>& Names)
 		FGroundLayer L = BuildGroundLayer(Files[I], FMath::Min(Side, kFirstSide), Plain[I]);
 		for (const FString& P : L.Problems) UE_LOG(LogAshPacks, Warning, TEXT("Ground: %s"), *P);
 		Make(L, I, Slices);
+	}
+	if (bHeights)
+	{
+		// Small ones do: they bend the picture of the ground, they do not draw it. Without a picture all of it is at half height.
+		constexpr int32 kHeightSide = 1024;
+		FGroundLayer L = BuildGroundLayer(Heights, kHeightSide, PlainBlock(128, 128, 128));
+		for (const FString& P : L.Problems) UE_LOG(LogAshPacks, Warning, TEXT("Ground: %s"), *P);
+		PackHeight = NewObject<UTexture2DArray>(this, NAME_None, RF_Transient);
+		PackHeight->SetPlatformData(NewPlatformData(L.Mips, L.Format, Slices));
+		Upload(PackHeight.Get(), false);
+		PackBytes += MipBytes(L.Mips);
 	}
 	if (Side <= kFirstSide) return;
 	const double T0 = FPlatformTime::Seconds();
@@ -466,8 +481,24 @@ UMaterialInstanceDynamic* UAshAssetSubsystem::NewTerrainMaterial(UTexture2D* Ind
 		MI->SetTextureParameterValue(TEXT("PackBase"), PackGround[0]);
 		MI->SetTextureParameterValue(TEXT("PackNormal"), PackGround[1]);
 		MI->SetTextureParameterValue(TEXT("PackOrm"), PackGround[2]);
+		if (const ash::pack::PackGround* G = Packs->ground())
+		{
+			MI->SetScalarParameterValue(TEXT("WetEdge"), G->wetEdge * 100.f);
+			MI->SetScalarParameterValue(TEXT("Damp"), G->damp);
+			if (PackHeight)
+			{
+				MI->SetTextureParameterValue(TEXT("PackHeight"), PackHeight);
+				MI->SetScalarParameterValue(TEXT("Relief"), G->relief * 100.f);
+			}
+		}
 	}
 	return MI;
+}
+
+UMaterialInstanceDynamic* UAshAssetSubsystem::GroundLook(FIntPoint Cell) const
+{
+	const TObjectPtr<UStaticMesh>* Mesh = TerrainCells.Find(Cell);
+	return Mesh && *Mesh ? Cast<UMaterialInstanceDynamic>((*Mesh)->GetMaterial(0)) : nullptr;
 }
 
 void UAshAssetSubsystem::ApplyTerrainMaterials()

@@ -904,6 +904,13 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	}
 	if (!bHuntsPlayer || Now - KnownTime < 3.0) { KnownAt = T->GetActorLocation(); SearchFor = -1.f; }
 
+	if (EvadeFor > 0.f && (State == EState::Chase || State == EState::Recover))
+	{
+		EvadeFor -= DeltaTime;
+		Face(T->GetActorLocation(), DeltaTime);
+		if (Sidle(SidleWay, DeltaTime * 3.4f)) return;
+		EvadeFor = 0.f;
+	}
 	switch (State)
 	{
 		case EState::Draw:
@@ -1040,6 +1047,18 @@ void UAshCombatComponent::ChooseFooting()
 	const bool bHurt = Stats->health < 0.5f * Stats->maxHealth;
 	const float Side = FMath::RandBool() ? 1.f : -1.f;
 	SidleWay = FMath::FRand() < (bHurt ? 0.6f : 0.25f) ? FVector(-1.f, 0.f, 0.f) : FVector(0.f, Side, 0.f);
+}
+
+void UAshCombatComponent::Evade()
+{
+	if (bCreature || bDead || bAfloat || EvadeFor > 0.f || !Stats.IsValid() || (State != EState::Chase && State != EState::Recover)) return;
+	const float Cost = ash::combat::dodgeFatigueCost(*Stats);
+	// One time in fifty for who never ran, one in three for a master.
+	if (Stats->fatigue < Cost * 2.f || FMath::FRand() > 0.02f + 0.003f * float(Stats->skills[8])) return;
+	Stats->fatigue -= Cost;
+	EvadeFor = 0.32f;
+	SidleWay = FMath::RandBool() ? FVector(-1.f, 0.f, 0.f) : FVector(0.f, FMath::RandBool() ? 1.f : -1.f, 0.f);
+	++Evaded;
 }
 
 bool UAshCombatComponent::Sidle(const FVector& Way, float DeltaTime)

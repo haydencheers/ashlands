@@ -203,6 +203,7 @@ private:
 	// One step towards the target; false if held where it is.
 	bool Approach(const AActor* T, float DeltaTime, const FVector* Spot = nullptr);
 	void Search(const AActor* T, float DeltaTime);     // where they last saw the one they fight
+	float EvadeFor = 0.f;
 	bool Sidle(const FVector& Way, float DeltaTime);   // a step aside or back, still facing them; false where there is no room
 	void ChooseFooting();                              // between two blows
 	bool KeepsDistance(float Distance);                // an archer or a caster with something to send
@@ -249,6 +250,8 @@ private:
 public:
 	const FAshNocked& GetArrow() const { return Nocked; }  // (tests)
 	const FString& GetInHand() const { return InHand; }
+	void Evade();  // the player winds up against them: a quick step back or aside, now and then
+	int32 Evaded = 0;  // (tests)
 private:
 	bool bLanded = false;
 	float FootOffset = 0.f;

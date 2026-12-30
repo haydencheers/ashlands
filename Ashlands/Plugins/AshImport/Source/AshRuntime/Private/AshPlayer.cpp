@@ -11,6 +11,8 @@
 #include "AshGamepad.h"
 #include "AshHandy.h"
 #include "AshOptions.h"
+#include "AshRules.h"
+#include "AshVoice.h"
 #include "AshQuickKeys.h"
 #include "AshWheel.h"
 #include "AshMessages.h"
@@ -166,6 +168,7 @@ static bool GRunsOn = false, GRunByKey = false;
 void AAshPlayerCharacter::ToggleRun() { GRunByKey = false; SetRun(!bRun); }
 void AAshPlayerCharacter::RunPressed() { SetRun(GRunByKey = true); }
 
+constexpr float kDodgeFor = 0.32f, kDodgeSpeed = 800.f;  // s, cm/s at its beginning: some two metres
 void AAshPlayerCharacter::BeginPlay()
 {
 	Super::BeginPlay();
@@ -713,6 +716,8 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 	FallTop = M->IsFalling() && !Magic.bSlowFall && FMath::Abs(Z - LastZ) < 1000.f ? FMath::Max(FallTop, Z) : Z;
 	LastZ = Z;
 	if (Magic.bParalyzed) { In = FVector2D::ZeroVector; InUp = 0.f; }
+	Wanted = In;
+	NextDodge = FMath::Max(0.f, NextDodge - DeltaTime);
 	UpdateFooting(DeltaTime, In, InUp);
 	UpdateBurden(DeltaTime);
 	UpdateBreath(DeltaTime, Magic.bWaterBreath);
@@ -759,6 +764,10 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 	}
 	if (!Gale.IsZero() && M->IsMovingOnGround()) M->MaxWalkSpeed *= 1.f + 0.22f * float(FVector2D(M->GetCurrentAcceleration().GetSafeNormal2D()) | Gale);
 	M->MaxWalkSpeedCrouched = CrouchSpeed * Pace;
+	if (UsualHaste <= 0.f) UsualHaste = M->MaxAcceleration;
+	if (Dodging > 0.f && ((Dodging -= DeltaTime) <= 0.f || !M->IsMovingOnGround())) { Dodging = 0.f; NextDodge = 0.25f; }
+	M->MaxAcceleration = Dodging > 0.f ? 14000.f : UsualHaste;
+	if (Dodging > 0.f) M->MaxWalkSpeed = M->MaxWalkSpeedCrouched = kDodgeSpeed * FMath::Lerp(0.6f, 1.f, Dodging / kDodgeFor);
 	SwimShare = Sprint;
 	M->JumpZVelocity = 450.f * Leap * Magic.Jump * (1.f - 0.3f * FMath::Clamp(Burden, 0.f, 1.f));  // a heavy pack keeps one on the ground
 	M->GravityScale = Magic.bSlowFall && M->Velocity.Z < 0.f ? 0.15f : 1.f;
@@ -783,6 +792,7 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 		AddMovementInput(FRotationMatrix(View).GetUnitAxis(EAxis::Y), In.Y);
 		AddMovementInput(FVector::UpVector, InUp);
 	}
+	else if (Dodging > 0.f) AddMovementInput(DodgeWay, 1.f);
 	else
 	{
 		AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), In.X);
@@ -953,10 +963,31 @@ void AAshPlayerCharacter::ToggleInventory()
 	if (UAshInventorySubsystem* I = UAshInventorySubsystem::Get(this)) I->ToggleInventory();
 }
 
+// The blow misses because one is no longer there: no moment in which nothing hurts.
+bool AAshPlayerCharacter::TryDodge()
+{
+	UAshCombatSubsystem* Cb = UAshCombatSubsystem::Get(this);
+	if (!AshRules::IsNew(EAshRule::Dodge) || !Cb || !Cb->IsWeaponReady() || bDevFly || bOverburdened || bSwimming || !GetCharacterMovement()->IsMovingOnGround()) return false;
+	if (Wanted.Size() < 0.5 || Wanted.X > 0.35) return false;  // forwards it stays a jump
+	if (Dodging > 0.f || NextDodge > 0.f) return true;            // not one upon the other, and no jump by mistake either
+	ash::combat::Stats& Me = Cb->PlayerStats();
+	const float Cost = ash::combat::dodgeFatigueCost(Me);
+	if (Me.fatigue < Cost) return true;
+	Me.fatigue -= Cost;
+	const FRotator Yaw(0.f, GetControlRotation().Yaw, 0.f);
+	DodgeWay = Yaw.RotateVector(FVector(Wanted.X, Wanted.Y, 0.0)).GetSafeNormal2D();
+	Dodging = kDodgeFor;
+	++Dodges;
+	if (UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this)) Ch->Practice(kAcrobaticsSkill, 0);
+	if (UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>()) V->PlayVaried(nullptr, TEXT("SwishM"), 0.35f);
+	return true;
+}
+
 void AAshPlayerCharacter::JumpPressed()
 {
 	if (const UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this); Ch && (!Ch->Controls.bJumping || !Ch->Controls.bControls) && !bDevFly) return;
 	if (const UAshCombatSubsystem* Cb = UAshCombatSubsystem::Get(this); Cb && (Cb->IsDown() || Cb->IsStaggered())) return;
+	if (TryDodge()) return;
 	if (UAshCombatSubsystem* Tire = UAshCombatSubsystem::Get(this); Tire && !bDevFly && GetCharacterMovement()->IsMovingOnGround())
 	{
 		ash::combat::Stats& Me = Tire->PlayerStats();

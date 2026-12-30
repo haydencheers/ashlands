@@ -1,0 +1,74 @@
+# The new ways to play (docs/plan-new-play.md), and the original's beside each.
+
+# Jump while stepping aside, with a weapon out: two metres in a third of a second, for breath, and no leap.
+case: a-dodge-steps-aside
+cell: Vivec, Arena Pit
+run Player->AddItem "iron longsword" 1
+run Player->Equip "iron longsword"
+do Ash.Ready
+pause 1
+let x0 = x
+let y0 = y
+let z0 = z
+let breath0 = fatigue
+do Ash.Move 0 1 0.6
+pause 0.05
+do Ash.PadHold Gamepad_FaceButton_Top 1
+pause 0.05
+do Ash.PadHold Gamepad_FaceButton_Top 0
+hold z < $z0 + 15 for 0.5
+expect dodges == 1
+expect fatigue < $breath0 - 4
+expect moved-from $x0 $y0 > 150
+expect moved-from $x0 $y0 < 420
+
+# Forwards, and with the weapon away, a jump is a jump.
+case: forwards-one-still-jumps
+cell: Vivec, Arena Pit
+run Player->AddItem "iron longsword" 1
+run Player->Equip "iron longsword"
+let z0 = z
+do Ash.Move 0 1 0.6
+pause 0.05
+do Ash.PadHold Gamepad_FaceButton_Top 1
+pause 0.05
+do Ash.PadHold Gamepad_FaceButton_Top 0
+wait z > $z0 + 25 within 1
+wait on-ground == 1 within 3
+do Ash.Ready
+pause 1
+do Ash.Move 1 0 0.6
+pause 0.05
+do Ash.PadHold Gamepad_FaceButton_Top 1
+pause 0.05
+do Ash.PadHold Gamepad_FaceButton_Top 0
+wait z > $z0 + 25 within 1
+expect dodges == 0
+
+# Classic: no dodge at all.
+case: classic-has-no-dodge
+cell: Vivec, Arena Pit
+do Ash.Option RuleDodge 0
+run Player->AddItem "iron longsword" 1
+run Player->Equip "iron longsword"
+do Ash.Ready
+pause 1
+let z0 = z
+do Ash.Move 0 1 0.6
+pause 0.05
+do Ash.PadHold Gamepad_FaceButton_Top 1
+pause 0.05
+do Ash.PadHold Gamepad_FaceButton_Top 0
+wait z > $z0 + 25 within 1
+expect dodges == 0
+
+# The page of rules, by the options.
+case: rules-have-a-page
+cell: Vivec, Arena Pit
+do Ash.Options
+do Ash.OptionPick Rules
+expect option Dodge ~ new
+do Ash.OptionPick Dodge
+expect option Dodge ~ classic
+do Ash.OptionPick All of them new
+expect option Dodge ~ new

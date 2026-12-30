@@ -80,6 +80,7 @@ ASH_API bool shouldFlee(const esm::AiSettings& ai, float health, float maxHealth
 // (from Endurance). Running costs nothing.
 ASH_API float swingFatigueCost(const Stats& attacker, const esm::BaseObject* weapon, float swing);
 ASH_API float jumpFatigueCost(const Stats& s);
+ASH_API float dodgeFatigueCost(const Stats& s);  // ours (docs/plan-new-play.md)
 ASH_API float fatigueRegenPerSecond(const Stats& s);
 
 // How fast a person runs, and a flyer flies, in original units a second (GMST fMinWalkSpeed, fMaxWalkSpeed,

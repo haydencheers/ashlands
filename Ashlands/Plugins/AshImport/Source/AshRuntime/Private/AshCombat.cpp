@@ -5,6 +5,7 @@
 #include "AshStreet.h"
 #include "AshWerewolf.h"
 #include "AshOptions.h"
+#include "AshRules.h"
 #include "ash/script/Host.h"
 #include "AshGamepad.h"
 #include "AshColours.h"
@@ -1461,7 +1462,15 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 		GetUp();
 		SteadyFor = 3.f;  // time to turn round or run: nobody is kept on the ground for good
 	}
-	if (bWindingUp) WindUp += DeltaTime;
+	if (bWindingUp)
+	{
+		const float Was = WindUp;
+		WindUp += DeltaTime;
+		if (Was < 0.3f && WindUp >= 0.3f && AshRules::IsNew(EAshRule::Dodge) && !(EquippedWeapon() && ash::combat::isRanged(EquippedWeapon())))
+			if (const APawn* Me = ThePlayer(GetGameInstance()->GetWorld()))
+				for (UAshCombatComponent* C : UAshCombatComponent::All(GetGameInstance()->GetWorld()))
+					if (C->IsFighting() && C->GetTarget() == Me && FVector::DistSquared(C->GetOwner()->GetActorLocation(), Me->GetActorLocation()) < FMath::Square(320.0)) C->Evade();
+	}
 	if (SwingTime >= 0.f)
 	{
 		SwingTime += DeltaTime;

@@ -340,6 +340,9 @@ float jumpFatigueCost(const Stats& s) {
     return std::max(kJumpMin, kJumpBase - kJumpPerAcrobatics * float(skillOf(s, kAcrobatics)));
 }
 
+// A quick step out of the way: 16 for who never ran, 8 for a master of Athletics.
+float dodgeFatigueCost(const Stats& s) { return std::max(8.f, 16.f - 0.08f * float(skillOf(s, kAthletics))); }
+
 float fatigueRegenPerSecond(const Stats& s) {
     return kRegenBase + kRegenPerEndurance * float(s.attributes[character::Endurance]);
 }

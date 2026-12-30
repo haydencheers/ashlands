@@ -10,6 +10,7 @@
 #include "AshListWindow.h"
 #include "AshTitleWindow.h"
 #include "AshKeyPage.h"
+#include "AshRules.h"
 #include "AshScreenPage.h"
 #include "AshOptions.h"
 #include "AshCompanions.h"
@@ -1639,6 +1640,7 @@ void UAshSaveSubsystem::FillOptions()
 	Row(0, FString::Printf(TEXT("Footsteps: %d%%"), FMath::RoundToInt(AshOptions::FootstepsVolume() * 100)), []() { AshOptions::NextFootstepsVolume(); });
 	Row(0, FString::Printf(TEXT("Subtitles: %s"), AshOptions::Subtitles() ? TEXT("on") : TEXT("off")), []() { AshOptions::ToggleSubtitles(); });
 	Rows.Add({TEXT("Screen: ") + AshScreenPage::Now() + TEXT("..."), 1, true, [this]() { AshScreenPage::Fill(Options.ToSharedRef(), [this]() { FillOptions(); }); }});
+	Rows.Add({TEXT("Rules: new or classic..."), 1, true, [this]() { AshRules::Fill(Options.ToSharedRef(), [this]() { FillOptions(); }); }});
 	Row(1, FString::Printf(TEXT("Text and menu size: %d%%"), FMath::RoundToInt(AshOptions::TextSize() * 100)), []() { AshOptions::NextTextSize(); });
 	Row(1, FString::Printf(TEXT("Brightness: %.1f"), AshOptions::Brightness()), []() { AshOptions::NextBrightness(); });
 	Row(1, FString::Printf(TEXT("Fire: %s"), AshOptions::RealFire() ? TEXT("with depth") : TEXT("original")), []() { AshOptions::ToggleRealFire(); });

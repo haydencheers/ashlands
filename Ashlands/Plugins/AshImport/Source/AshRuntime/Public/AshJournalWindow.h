@@ -45,6 +45,8 @@ public:
 
 	// "16 Last Seed (Day 1)": the game starts on 16 Last Seed (the master's Day and Month globals, O).
 	static FString DateText(int32 DaysSinceStart);
+	// "16 Last Seed, 3E 427 (Day 1), 09:24"
+	static FString WhenText(int32 DaysSinceStart, float Hour);
 	// The quest's name from its journal entries, else one made from its ID (some quests have none).
 	static FString QuestTitle(const FString& Name, const FString& Id);
 	void ShowPage(EPage To);  // Tab goes round them

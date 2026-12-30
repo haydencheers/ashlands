@@ -1,4 +1,6 @@
 #include "AshMap.h"
+#include "AshJournalWindow.h"
+#include "AshSky.h"
 #include "AshMapPaint.h"
 #include "AshMapLocal.h"
 #include "AshWrite.h"
@@ -209,6 +211,7 @@ public:
 	const FAshPlan* Plan = nullptr;  // indoors; none outdoors, where Walked says what has been seen
 	TFunction<float(FVector2D)> Walked;
 	const FAshPlanPictures* Pictures = nullptr;
+	FString When;                    // the date and the time of day
 	FString Cell;                    // whose notes to show: an interior, or empty
 	TArray<FAshPlanDoor> Ways;       // the doors seen
 	const TArray<FAshMapNote>* Notes = nullptr;
@@ -752,6 +755,7 @@ public:
 		FSlateDrawElement::MakeText(Out, Layer + 5, G.ToPaintGeometry(FVector2D(400, 24), FSlateLayoutTransform(FVector2D(16, 12))),
 			FString(TEXT("Surroundings")) + (Plan && FMath::Abs(Storey - FAshPlan::StoreyOf(Stands.Z)) > 1 ? (Storey > FAshPlan::StoreyOf(Stands.Z) ? TEXT(", higher up") : TEXT(", further down")) : TEXT("")),
 			FCoreStyle::GetDefaultFontStyle("Regular", 14), ESlateDrawEffect::None, FLinearColor(0.9f, 0.85f, 0.7f));
+		DrawLabel(Out, Layer + 5, G, {Size.X * 0.5, 20}, When, 13, kInk);
 		PaintList(Out, Layer + 7, G);
 	}
 
@@ -907,6 +911,7 @@ public:
 		}
 		if (!AshPad::Active())  // the pad overlay has its own line there
 			DrawLabel(Out, Layer + 8, G, {Size.X * 0.5, Size.Y - 24}, TEXT("Drag to move, right drag to turn and tilt, wheel to zoom, click a quest or its marker to follow it, L for the surroundings, N or Escape to close"), 11, kInk * 0.8f);
+		DrawLabel(Out, Layer + 8, G, {Size.X * 0.5, 20}, When, 13, kInk);
 		PaintList(Out, Layer + 10, G);
 		return Layer + 13;
 	}
@@ -1078,6 +1083,7 @@ float UAshMapSubsystem::SeenAt(const FVector2D& At) const
 	return FMath::BiLerp(V(X, Y), V(X + 1, Y), V(X, Y + 1), V(X + 1, Y + 1), float(P.X - X), float(P.Y - Y));
 }
 
+FString UAshMapSubsystem::MapWhen() const { return Window ? Window->When : FString(); }
 bool UAshMapSubsystem::Has3D() const { return Raised && Raised->IsUp(); }
 
 void UAshMapSubsystem::Tick(float DeltaTime)
@@ -1258,6 +1264,7 @@ void UAshMapSubsystem::Toggle()
 		Window->Doors.Add({Pixel(FVector2D(Door.x, Door.y)), Place.Mid(Town.Len() + 1).TrimStartAndEnd()});
 	}
 	Window->PlayerHeading = float(FRotator::ClampAxis(PC->GetControlRotation().Yaw + 90.f));
+	if (const UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>()) Window->When = SAshJournalWindow::WhenText(Clock->GetDay(), Clock->GetHour());
 	Window->Centre = Window->Player;
 	UpdateQuest();
 	FillQuests();

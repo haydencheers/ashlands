@@ -317,7 +317,7 @@ void AAshWorldStreamer::SetCellInstancesHidden(FAshCellInstances& C, bool bHide)
 		{
 			FTransform T = C.Transforms[I];
 			C.Gone[I] = GoneFar(C, I);
-			if (bHide || C.Gone[I]) T.SetScale3D(FVector::ZeroVector);
+			if (bHide || C.Gone[I]) T.SetScale3D(FVector(0.001));  // too small to be drawn, but no step on the card divides by nothing
 			Comp->UpdateInstanceTransform(C.Instances[I], T, /*bWorldSpace*/ true, /*bMarkRenderStateDirty*/ false, /*bTeleport*/ true);
 		}
 }

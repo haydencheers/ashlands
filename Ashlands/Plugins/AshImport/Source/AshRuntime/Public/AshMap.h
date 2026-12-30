@@ -38,6 +38,7 @@ public:
 	virtual UWorld* GetTickableGameObjectWorld() const override;
 
 	bool IsOpen() const { return Window.IsValid(); }
+	FString MapWhen() const;  // the date and time on the open map (tests)
 	TArray<FVector2f> EnemyDots() const;  // on the compass: degrees right of ahead, size (tests)
 	void Toggle();
 	void SetView(float Distance, float Yaw, float Pitch);  // of the open map (tests)

@@ -181,6 +181,8 @@ void ExteriorDistantStatics(UWorld* World, const ash::esm::WorldDatabase& Db, UA
 		Comp->SetStaticMesh(Mesh);
 		Comp->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
 		Comp->SetCastShadow(false);
+		// Rays reach some 200 m, and these begin beyond that. They cost the card 50,000 more shapes to look through, some of no size (D102).
+		Comp->SetVisibleInRayTracing(false);
 		Comp->SetMobility(EComponentMobility::Movable);  // instances are hidden and shown at run time
 		Comp->SetupAttachment(Root);
 		Comp->RegisterComponent();

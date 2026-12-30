@@ -799,3 +799,15 @@ The first entries were written the same morning, some hours after the work, from
 - **Checked:** new cases for each but the map; **not checked:** changing the screen on a real one; the buttons with a real controller; that sorcerers are not too strong now.
 - **Left open:** Milyn Faram's scrolls (nothing new is known); the hang of the graphics card at the start.
 - **The whole suite after it:** 1,132 checks, all passed.
+
+### The date on the map and at rest, and tests of the calendar
+- **What:** the map and the rest window say "16 Last Seed, 3E 427 (Day 1), 09:24". `calendar.txt`: months and years turn (no leap years), the date is saved, a rented bed ends with the date over the end of a month, Boethiah's shrine is built in three weeks, the Mages Guild forgives in time, Frald counts ten days.
+  `tools/dated-scripts.pl` lists the scripts that count days (70) and those no test comes near (20 before; most are the thirteen inns that share one script). `Ash.Days` lets days go by.
+- **Decided by:** the owner asked for the date on the map and whether the date is tested. It was not: only days passing in quests. **Found:** nothing wrong in the calendar.
+
+### The graphics hang (D102): a better idea of the cause, not yet proven
+- **Read by a helper** (Fable, at the owner's wish) in the engine's source, from the four logs: the card stops in the first trace that uses materials, not in the shadows (the engine's own print misleads: its "Out" is what had finished). Likely, as an inference: the list in which rays look up what they have hit starts with 32,768 places, and
+  when it grows or is exchanged, a trace can run with the old one. We fill it fast, as all is built while a place loads.
+- **Done:** the list has 262,144 places from the start (some 60 MB on the card). Things seen from afar are no longer met by rays, and hidden ones are tiny instead of having no size; that was wrong, but 300 jumps outdoors the old way did not hang, so it was hardly the cause.
+- **Ruled out:** errors in our meshes (`Ash.CheckShapes`: 1.6 million triangles, all sound); the state errors the debug layer reports (harmless, the engine's own). The engine's own check of ray shapes cannot run on its own meshes either.
+- **Not proven:** nine starts with a list of 2,048 places, which must grow all the time, did not hang.

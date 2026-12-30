@@ -1,4 +1,6 @@
 #include "AshServices.h"
+#include "AshJournalWindow.h"
+#include "Containers/Ticker.h"
 #include "AshWerewolf.h"
 #include "AshPages.h"
 #include "AshWear.h"
@@ -1187,7 +1189,7 @@ void UAshServicesSubsystem::ShowRest()
 	const int32 Need = bSleep ? HoursToRest() : 0, Now = int32(Clock->GetHour());
 	AshCount::FQuestion Box;
 	Box.Title = bSleep ? TEXT("Rest") : TEXT("Wait");
-	Box.Text = FString::Printf(TEXT("Day %d, %02d:00     Health %d/%d     Magicka %d/%d"), Clock->GetDay() + 1, Now, int32(S.health), int32(S.maxHealth), int32(S.magicka), int32(S.maxMagicka));
+	Box.Text = FString::Printf(TEXT("%s\nHealth %d/%d     Magicka %d/%d"), *SAshJournalWindow::WhenText(Clock->GetDay(), float(Clock->GetHour())), int32(S.health), int32(S.maxHealth), int32(S.magicka), int32(S.maxMagicka));
 	if (!bSleep)
 		Box.Text += FAshCellBuilder::IsUnderSky(GetGameInstance()->GetWorld())
 			? TEXT("\nYou may not sleep in the open in a settlement: find a bed. You can wait, but that heals nothing.")
@@ -1239,4 +1241,21 @@ static FAutoConsoleCommandWithWorldAndArgs GAshSkillCmd(TEXT("Ash.Skill"), TEXT(
 	{
 		if (UAshCharacterSubsystem* C = UAshCharacterSubsystem::Get(W); C && A.Num() > 1)
 			for (int32 I = 0; I < FCString::Atoi(*A[1]); ++I) C->UseSkill(FCString::Atoi(*A[0]), 100.f);
+	}));
+
+// Ash.Days <n>: that many days go by where one stands, each with a few frames for the scripts that count them. Nobody rests, heals or is woken.
+static FAutoConsoleCommandWithWorldAndArgs GAshDaysCmd(TEXT("Ash.Days"), TEXT("Ash.Days <n>: that many days go by, one after another (tests)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		UGameInstance* GI = W ? W->GetGameInstance() : nullptr;
+		const int32 Days = A.Num() ? FMath::Clamp(FCString::Atoi(*A[0]), 1, 2000) : 1;
+		if (!GI) return;
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Weak = TWeakObjectPtr<UGameInstance>(GI), Here = TWeakObjectPtr<UWorld>(W), Left = Days, Frame = 0](float) mutable
+		{
+			UAshClockSubsystem* Clock = Weak.IsValid() && Here.IsValid() && Weak->GetWorld() == Here.Get() ? Weak->GetSubsystem<UAshClockSubsystem>() : nullptr;
+			if (!Clock) return false;
+			if (++Frame % 3) return true;
+			Clock->AdvanceHours(24.f);
+			return --Left > 0;
+		}));
 	}));

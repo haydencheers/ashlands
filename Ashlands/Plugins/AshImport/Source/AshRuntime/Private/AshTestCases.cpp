@@ -502,6 +502,12 @@ private:
 			return N(Count);
 		}
 		if (Head == TEXT("spells-of")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(Sub<UAshScriptSubsystem>()->ActorSpells(R).Num()) : No(TEXT("no ") + Rest + TEXT(" here")); }
+		if (Head == TEXT("date"))  // as the rest window and the map say it
+		{
+			const UAshClockSubsystem* Now = Sub<UAshClockSubsystem>();
+			return Yes(SAshJournalWindow::WhenText(Now->GetDay(), Now->GetHour()));
+		}
+		if (Head == TEXT("map-when")) return Yes(Sub<UAshMapSubsystem>()->MapWhen());
 		if (Head == TEXT("lies-as"))  // which way of dying a body shows, 1 to 5
 		{
 			const UAshReferenceComponent* R = Ref(Rest);

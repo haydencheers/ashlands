@@ -1,0 +1,130 @@
+# The date (B-088): the game begins on 16 Last Seed 427 of the Third Era (Day, Month and Year of Morrowind.esm; months are counted from 0).
+# Ash.Days lets days go by without rest, a few frames each, so that scripts that count them can.
+
+case: the-calendar-turns
+tags: quick
+cell: Vivec, Arena Pit
+expect date ~ 16 Last Seed, 3E 427 (Day 1)
+expect global Day == 16
+expect global Month == 7
+expect global Year == 427
+do Ash.Days 15
+wait date ~ 31 Last Seed within 5
+expect global Day == 31
+# a month of 31 days ends
+do Ash.Days 1
+wait date ~ 1 Hearthfire within 2
+expect global Day == 1
+expect global Month == 8
+# the year
+do Ash.Days 121
+wait date ~ 31 Evening Star, 3E 427 (Day 138) within 20
+expect global Month == 11
+do Ash.Days 1
+wait date ~ 1 Morning Star, 3E 428 (Day 139) within 2
+pause 0.2
+expect global Day == 1
+expect global Month == 0
+expect global Year == 428
+# the short month; there are no leap years
+do Ash.Days 58
+wait date ~ 28 Sun's Dawn within 12
+do Ash.Days 1
+wait date ~ 1 First Seed within 2
+pause 0.2
+expect global Day == 1
+expect global Month == 2
+
+# It is saved, and shown on the map and where one rests.
+case: the-date-is-kept-and-shown
+tags: quick
+cell: Balmora, Guild of Mages
+do Ash.Days 20
+wait date ~ 5 Hearthfire within 5
+pause 0.2
+do Ash.Save dated
+do Ash.Days 3
+wait date ~ 8 Hearthfire within 2
+do Ash.Load dated
+travelled
+expect date ~ 5 Hearthfire, 3E 427 (Day 21)
+expect global Day == 5
+expect global Month == 8
+do Ash.Map
+expect map-when ~ 5 Hearthfire, 3E 427 (Day 21)
+do Ash.Map
+
+# A bed at an inn is rented until the date changes, over the end of a month as well (thirteen inns share this script): Halfway Tavern, Pelagiad.
+case: a-rented-bed-at-the-end-of-a-month
+cell: Pelagiad, Halfway Tavern
+run Player->AddItem "gold_001" 100
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+do Ash.Days 15
+wait global Day == 31 within 5
+do Ash.Talk drelasa ramothran
+wait speaker == drelasa ramothran within 5
+run AddTopic "beds"
+ask beds
+choose 1
+do Ash.Goodbye
+wait global Rent_Pelagiad_Halfway == 1 within 3
+# out and in on the same day: still theirs
+go Pelagiad, Fort Pelagiad
+go Pelagiad, Halfway Tavern
+pause 1
+expect global Rent_Pelagiad_Halfway == 1
+go Pelagiad, Fort Pelagiad
+do Ash.Days 1
+wait global Day == 1 within 3
+go Pelagiad, Halfway Tavern
+wait global Rent_Pelagiad_Halfway == 0 within 5
+
+# Duma gro-Lag's statue of Boethiah (ShrineBoethiah): scaffolds after ten days, done after twenty, while the player stays away.
+case: a-shrine-is-built-in-three-weeks
+cell: Vivec, Arena Pit
+run StartScript ShrineBoethiah
+do Ash.Days 5
+wait global Day == 21 within 5
+go outdoors by -70751 40042 900
+expect here ex_dae_boethiah_fixed == 0
+expect here shulonk gro-azorku == 0
+go Vivec, Arena Pit
+do Ash.Days 8
+pause 2
+go outdoors by -70751 40042 900
+wait here shulonk gro-azorku == 1 within 5
+expect here ex_dae_boethiah_fixed == 0
+go Vivec, Arena Pit
+do Ash.Days 10
+pause 2
+go outdoors by -70751 40042 900
+wait here ex_dae_boethiah_fixed == 1 within 5
+expect here shulonk gro-azorku == 0
+
+# Who has been thrown out of the Mages Guild is let in again after some days in and about it (expelledMG on the ring in Balmora's guild house).
+case: the-mages-forgive-in-time
+cell: Balmora, Guild of Mages
+run PCJoinFaction "Mages Guild"
+run PCExpell "Mages Guild"
+wait global ExpMagesGuild > 0 within 3
+expect expelled Mages Guild == 1
+do Ash.Days 5
+pause 1.5
+expect expelled Mages Guild == 1
+do Ash.Days 10
+wait expelled Mages Guild == 0 within 5
+
+# Frald the White wants to be left alone for ten days (FraldCounter).
+case: frald-counts-the-days
+cell: Ebonheart, Hawkmoth Legion Garrison
+run StartScript FraldCounter
+do Ash.Days 9
+pause 2
+let few = local frald the white dayspassed
+do Ash.Days 5
+pause 1.5
+expect local frald the white dayspassed > 10
+expect local frald the white dayspassed > $few

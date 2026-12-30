@@ -62,6 +62,15 @@ FString SAshJournalWindow::DateText(int32 DaysSinceStart)
 	return FString::Printf(TEXT("%d %s (Day %d)"), Day, Months[Month], DaysSinceStart + 1);
 }
 
+FString SAshJournalWindow::WhenText(int32 DaysSinceStart, float Hour)
+{
+	// The game begins 137 days before the year ends, in 427 of the Third Era (the master's Year global).
+	const int32 Year = 427 + (DaysSinceStart < 138 ? 0 : 1 + (DaysSinceStart - 138) / 365), Minutes = FMath::Clamp(FMath::FloorToInt32(Hour * 60.f), 0, 24 * 60 - 1);
+	FString Date = DateText(DaysSinceStart), Day;
+	Date.Split(TEXT(" ("), &Date, &Day);
+	return FString::Printf(TEXT("%s, 3E %d (%s, %02d:%02d"), *Date, Year, *Day, Minutes / 60, Minutes % 60);
+}
+
 void SAshJournalWindow::Construct(const FArguments& InArgs)
 {
 	Entries = InArgs._Entries;

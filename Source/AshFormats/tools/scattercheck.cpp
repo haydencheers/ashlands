@@ -82,7 +82,7 @@ int main(int argc, char** argv) {
                                         const float dx = g->points[to][0] - g->points[i][0], dy = g->points[to][1] - g->points[i][1], l = dx * dx + dy * dy, k = l > 0 ? std::clamp(-(ax * dx + ay * dy) / l, 0.f, 1.f) : 0.f;
                                         d = std::min(d, std::hypot(ax + k * dx, ay + k * dy));
                                     }
-                            if (d * kMetreHere < 0.6f && std::abs(g->points[i][2] - s.at[2]) * kMetreHere < 3) { say("a way people take", d); break; }
+                            if (d * kMetreHere < 1.0f && std::abs(g->points[i][2] - s.at[2]) * kMetreHere < 3) { say("a way people take", d); break; }
                         }
                 }
         }

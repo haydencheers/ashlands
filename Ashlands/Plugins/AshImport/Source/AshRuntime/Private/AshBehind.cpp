@@ -206,6 +206,7 @@ void UAshBehindComponent::Update(const FAshArmsState& State, bool bShown, bool b
 	{
 		if (Scrub(TEXT("SpellCast"), FString::Printf(TEXT("%s Start|%s Stop"), State.CastWay, State.CastWay), State.Cast)) { bWasOut = false; return; }
 	}
+	if (State.Tool && !bMoves && Scrub(TEXT("PickProbe"), TEXT("Start|Stop"), State.Work)) return;
 	if (bOut && !bWasOut)
 	{
 		if (UAshClip* Draw = Find(Group, TEXT("Equip Start|Equip Stop")))

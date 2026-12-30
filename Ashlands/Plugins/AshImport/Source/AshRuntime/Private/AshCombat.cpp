@@ -1013,6 +1013,12 @@ void UAshCombatSubsystem::UpdateViewWeapon(float DeltaTime)
 		S.Cast = Mg->CastTime / UAshMagicSubsystem::kCastEnd;
 		S.CastWay = Mg->CastWay();
 	}
+	if (ToolTime >= 0.f)
+	{
+		constexpr float kToolFor = 0.95f;  // s
+		if ((ToolTime += DeltaTime) > kToolFor || bPlayerDead || bDown || S.Cast >= 0.f || SwingTime >= 0.f || bWindingUp) ShowTool(nullptr);
+		else { S.Tool = ToolInHand; S.Work = ToolTime / kToolFor; }
+	}
 	S.HitAt = kSwingHit;
 	S.SwingEnd = kSwingEnd;
 	// While winding up the attack is not chosen yet: show the one the movement keys would give.
@@ -1024,7 +1030,7 @@ void UAshCombatSubsystem::UpdateViewWeapon(float DeltaTime)
 		OwnBody->RegisterComponent();
 	}
 	OwnBody->Update(S, P->SeenFromBehind(), bPlayerDead, bDown, DeltaTime);
-	if (P->SeenFromBehind()) { S.bReady = false; S.Cast = -1.f; S.Torch = nullptr; }  // no arms before the eye
+	if (P->SeenFromBehind()) { S.bReady = false; S.Cast = -1.f; S.Torch = nullptr; S.Tool = nullptr; }  // no arms before the eye
 	ViewArms->Update(S, DeltaTime);
 }
 
@@ -1691,3 +1697,13 @@ static FAutoConsoleCommandWithWorldAndArgs GAshArmCmd(TEXT("Ash.Arm"), TEXT("Ash
 				return;
 			}
 	}));
+
+const std::vector<std::string>& AshSpellsOf(const ash::esm::WorldDatabase& Db, const ash::esm::BaseObject& Who)
+{
+	static const ash::esm::WorldDatabase* Of = nullptr;
+	static TMap<const ash::esm::BaseObject*, TUniquePtr<std::vector<std::string>>> Known;
+	if (Of != &Db) { Known.Reset(); Of = &Db; }
+	TUniquePtr<std::vector<std::string>>& Mine = Known.FindOrAdd(&Who);
+	if (!Mine) Mine = MakeUnique<std::vector<std::string>>(ash::combat::spellsOf(Db, Who));
+	return *Mine;
+}

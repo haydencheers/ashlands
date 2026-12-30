@@ -890,7 +890,7 @@ public:
 						if (Id.Equals(Spell, ESearchCase::IgnoreCase)) return 1;
 			const ash::esm::BaseObject* B = R ? S.Db->findBase(TCHAR_TO_UTF8(*R->BaseId.ToString())) : nullptr;
 			if (B && B->actor)
-				for (const std::string& Sp : B->actor->spells)
+				for (const std::string& Sp : AshSpellsOf(*S.Db, *B))
 					if (FString(UTF8_TO_TCHAR(Sp.c_str())).Equals(Spell, ESearchCase::IgnoreCase)) return 1;
 			return 0;
 		}
@@ -1702,7 +1702,7 @@ TArray<FString> UAshScriptSubsystem::ActorSpells(const UAshReferenceComponent* W
 	TArray<FString> Out;
 	const ash::esm::BaseObject* B = Who && Db ? Db->findBase(TCHAR_TO_UTF8(*Who->BaseId.ToString())) : nullptr;
 	if (!B || !B->actor) return Out;
-	for (const std::string& Sp : B->actor->spells) Out.AddUnique(ToF(ash::esm::toLowerAscii(Sp)));
+	for (const std::string& Sp : AshSpellsOf(*Db, *B)) Out.AddUnique(ToF(ash::esm::toLowerAscii(Sp)));
 	if (const TSet<FString>* Added = SpellsAdded.Find(Who->Key()))
 		for (const FString& Sp : *Added) Out.AddUnique(Sp);
 	if (const TSet<FString>* Removed = SpellsRemoved.Find(Who->Key()))

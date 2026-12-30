@@ -9,6 +9,7 @@
 #include "ash/combat/Combat.h"
 #include "ash/social/Social.h"
 #include "ash/combat/Crime.h"
+#include "ash/magic/Magic.h"
 #include "ash/esm/WorldDatabase.h"
 #include "test.h"
 
@@ -445,6 +446,30 @@ TEST(combat_sneaking_and_pockets) {
     CHECK(canLift(30, 40, 250, 0.f));
     CHECK(!canLift(30, 40, 500, 0.f));
     CHECK(!canLift(5, 30, 0, 1.f));
+}
+
+TEST(combat_worked_out_spells) {
+    if (ashtest::dataDir().empty()) { ashtest::g_skipped = true; return; }
+    ash::esm::WorldDatabase db;
+    std::string err;
+    CHECK(db.addFile(ashtest::dataDir() + "/Morrowind.esm", err));
+    int people = 0, more = 0, sellers = 0;
+    for (const auto& [key, b] : db.baseObjects()) {
+        if (b.type != ash::esm::BaseType::Npc || !b.actor || b.actor->stats.size != 12) continue;
+        ++people;
+        const auto all = spellsOf(db, b);
+        const Stats s = statsFor(db, b);
+        CHECK(all.size() >= b.actor->spells.size() && all.size() <= b.actor->spells.size() + 27);
+        if (all.size() == b.actor->spells.size()) continue;
+        ++more;
+        sellers += (b.actor->ai.services & 0x800) != 0;
+        for (size_t i = b.actor->spells.size(); i < all.size(); ++i) {
+            const ash::esm::SpellData* sp = db.findSpell(all[i]);
+            CHECK(sp && float(ash::magic::baseCost(db, *sp)) * 3.f <= s.maxMagicka);
+        }
+    }
+    std::printf("    worked out: %d people, %d with more spells than written, %d of them sell spells\n", people, more, sellers);
+    CHECK(more > 0 && more < people);
 }
 
 TEST(combat_running_speed) {

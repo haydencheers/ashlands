@@ -501,6 +501,7 @@ private:
 					if (const UMaterialInterface* M = C->GetMaterial(I); M && M->GetMaterial() && M->GetMaterial()->GetName().StartsWith(TEXT("M_AshLayer"))) ++Count;
 			return N(Count);
 		}
+		if (Head == TEXT("spells-of")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(Sub<UAshScriptSubsystem>()->ActorSpells(R).Num()) : No(TEXT("no ") + Rest + TEXT(" here")); }
 		if (Head == TEXT("lies-as"))  // which way of dying a body shows, 1 to 5
 		{
 			const UAshReferenceComponent* R = Ref(Rest);

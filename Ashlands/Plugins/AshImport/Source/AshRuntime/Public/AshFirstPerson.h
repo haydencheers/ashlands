@@ -24,6 +24,8 @@ struct FAshArmsState
 	float Swing = -1.f;                            // seconds since release, while the swing plays
 	bool bBlocking = false;
 	float Cast = -1.f;                             // 0..1 through the movement of a spell; the hands show for it
+	const ash::esm::BaseObject* Tool = nullptr;    // a pick or probe at a lock; Work: 0..1 through its movement
+	float Work = 0.f;
 	const TCHAR* CastWay = nullptr;                // Self, Touch, Target
 	const ash::esm::BaseObject* Torch = nullptr;   // a lit torch or lantern in the left hand
 	float HitAt = 0.14f, SwingEnd = 0.32f;

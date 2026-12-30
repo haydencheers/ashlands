@@ -9,6 +9,7 @@ These are **our** rules (PLAN.md §5: one Remastered ruleset, no classic mode; h
   - favoured attributes + 2g, the others + g/2 (integer); skills: major + 2g, minor + g, misc + g/2; all capped at 100;
   - health = ⌊(Strength + Endurance)/2⌋ + g × `fLevelUpHealthEndMult` (0.1) × Endurance, floored;
   - fatigue = Strength + Willpower + Agility + Endurance; magicka = Intelligence × `fNPCbaseMagickaMult` (2).
+  - spells (`spellsOf`, I): besides those of the record, of the ordinary spells the data lets be worked out (SPDT flag 0x1) those whose chance (as for a new character, §15) is at least `fAutoSpellChance` (80) and of which the magicka pays for `iAutoSpellTimesCanCast` (3); of each school the dearest, as many as `iAutoSpell…Max` says. 469 of the 1,767 people of Morrowind.esm get some.
   - Fargoth (level 2) gets health 40; the Imperial Guard Captain (level 24) health 316.
 - **CREA** (spec/esm.md §4.2.1): level, attributes, health/magicka/fatigue and attacks as stored. Each skill gets the creature's combat, magic or stealth value by the skill's SKIL specialization.
 - **Player:** the `Character`'s attributes, skills, level and maxima.

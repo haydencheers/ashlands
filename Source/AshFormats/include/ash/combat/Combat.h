@@ -32,6 +32,8 @@ struct Stats {
 // NPC_ (52-byte NPDT, or autocalc from race + class + level for the 12-byte form, spec/rules.md §1) or
 // CREA. Any other base object gives default Stats.
 ASH_API Stats statsFor(const esm::WorldDatabase& db, const esm::BaseObject& actor);
+// The spells somebody knows: those of their record, and for people whose numbers the game works out those their skills earn (spec/rules.md 1).
+ASH_API std::vector<std::string> spellsOf(const esm::WorldDatabase& db, const esm::BaseObject& actor);
 // The player: attributes, skills, level and maxima of the character; current = maximum.
 ASH_API Stats statsFor(const esm::WorldDatabase& db, const character::Character& pc);
 

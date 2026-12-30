@@ -175,6 +175,19 @@ void UAshFirstPersonComponent::Update(const FAshArmsState& State, float DeltaTim
 		return;
 	}
 	Carry(State.Torch, DeltaTime);
+	// At a lock or a trap: the pick or the probe in the hand, moved as the data has it (B-101).
+	if (State.Tool && Build(State.Tool))
+	{
+		Arms->SetVisibility(true, true);
+		if (UAshClip* Clip = Find(TEXT("PickProbe"), TEXT("Start|Stop")))
+		{
+			PlayOnce(Clip, false);
+			Arms->Seek(FMath::Clamp(State.Work, 0.f, 1.f) * Clip->Length);
+		}
+		EquipLeft = 0.f;
+		FollowEye();
+		return;
+	}
 	if (!State.bReady)
 	{
 		if (Arms) Arms->SetVisibility(false, true);

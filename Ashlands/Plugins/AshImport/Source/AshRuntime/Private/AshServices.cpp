@@ -753,7 +753,7 @@ void UAshServicesSubsystem::ShowSpells()
 	const ash::esm::WorldDatabase& D = *Db();
 	const float Mult = D.gameFloat("fSpellValueMult", 10.f);
 	TArray<FAshRow> Rows;
-	for (const std::string& Id : B->actor->spells)
+	for (const std::string& Id : AshSpellsOf(D, *B))
 	{
 		const ash::esm::SpellData* Sp = D.findSpell(Id);
 		const FString Spell = SvF(Id).ToLower();

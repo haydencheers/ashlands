@@ -1,4 +1,5 @@
 #include "ash/combat/Combat.h"
+#include "ash/magic/Magic.h"
 #include "ash/social/Social.h"
 
 #include <algorithm>
@@ -144,6 +145,36 @@ Stats statsFor(const esm::WorldDatabase& db, const esm::BaseObject& actor) {
     out.health = out.maxHealth;
     out.magicka = out.maxMagicka;
     out.fatigue = out.maxFatigue;
+    return out;
+}
+
+std::vector<std::string> spellsOf(const esm::WorldDatabase& db, const esm::BaseObject& actor) {
+    std::vector<std::string> out;
+    if (!actor.actor) return out;
+    out = actor.actor->spells;
+    if (actor.type != esm::BaseType::Npc || actor.actor->stats.size != 12) return out;
+    const Stats s = statsFor(db, actor);
+    static const char* const most[6] = {"iAutoSpellAlterationMax", "iAutoSpellConjurationMax", "iAutoSpellDestructionMax", "iAutoSpellIllusionMax", "iAutoSpellMysticismMax", "iAutoSpellRestorationMax"};
+    const float least = db.gameFloat("fAutoSpellChance", 80.f);
+    const int32_t times = std::max(1, db.gameInt("iAutoSpellTimesCanCast", 3)), aimed = db.gameInt("iAutoSpellAttSkillMin", 70);
+    std::vector<std::pair<int32_t, std::string>> found[6];
+    for (const auto& [key, sp] : db.spells()) {
+        if (sp.type != magic::kSpell || !(sp.flags & 0x1u) || sp.effects.empty()) continue;
+        const int32_t school = magic::schoolOf(db, sp.effects);
+        if (school < 0 || school > 5) continue;
+        const int32_t skill = s.skills[magic::schoolSkill(school)], cost = magic::baseCost(db, sp);
+        const float chance = 2.f * float(skill) + float(s.attributes[character::Willpower]) / 5.f + float(s.attributes[character::Luck]) / 10.f - float(cost);
+        if (chance < least || float(cost) * float(times) > s.maxMagicka) continue;
+        if (skill < aimed && std::any_of(sp.effects.begin(), sp.effects.end(), [](const esm::MagicEffect& e) { return e.attribute >= 0 || e.skill >= 0; })) continue;
+        found[school].push_back({cost, esm::toLowerAscii(sp.id)});
+    }
+    for (int i = 0; i < 6; ++i) {
+        // The strongest they are up to, and of equals always the same.
+        std::sort(found[i].begin(), found[i].end(), [](const auto& a, const auto& b) { return a.first != b.first ? a.first > b.first : a.second < b.second; });
+        const size_t n = size_t(std::max(0, db.gameInt(most[i], 5)));
+        for (size_t k = 0; k < found[i].size() && k < n; ++k)
+            if (std::none_of(out.begin(), out.end(), [&](const std::string& o) { return esm::toLowerAscii(o) == found[i][k].second; })) out.push_back(found[i][k].second);
+    }
     return out;
 }
 

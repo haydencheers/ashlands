@@ -787,3 +787,14 @@ The first entries were written the same morning, some hours after the work, from
 - **Sources:** the dialogue, scripts and journal of the three masters. For Milyn Faram a web search's summary of UESP pages; the pages were not read.
 - **Checked:** all `other-ends-*` and `walk-ins` together at the end: 514 passed, 0 failed. The case for Velanda failed before the mending and passes since. Not checked: the whole suite; the format tests; by a person; with graphics or sound.
 - **The whole suite with this joined, and with drawing, leaping and the rest:** 1,128 checks, all passed (30 December).
+
+### A new game by the owner (30 December): five findings, then the small gaps
+- **The guard on the prison ship stood at the top of the ramp for good.** Between ramp and deck there is a gap of some 14 cm; turning the corner his way crossed it, and he saw a drop. Walkers step over a gap no wider than 60 cm (`the-guard-leads-up-the-ramp`). The test of the opening had not seen it, as he slips past
+  whatever holds him after 3 s; in the owner's game he did not get past within 80 s.
+- **The map in 3D showed its cells:** those less than a tenth known were left out and ended in squares; the unknown was brighter than on the flat map; slopes at the edges were taken from one side; trees and houses came by whole cells. All four mended; seen in pictures, for a new game and with all explored (`Ash.MapSeen`).
+- **Our additions are always on:** health and magicka that come back, the two basic spells, quest markers, enemies on the compass; their rows are gone from the options. **Decided by:** the owner. Which of them are meant is my reading.
+- **Screen:** a page to choose window or full screen and the size, from 1280 x 720 to 8K as far as the screen goes, 16:10, 21:9 and 32:9 among them; nothing changes before Apply, and what is not confirmed in 15 s goes back.
+- **Loading:** in a game one's own saves come first, the other characters are a step further in, by name; from the title the characters come first. They were kept apart by an id of their own since version 21. Read with a copy of the owner's saves: three characters, two of the same name, kept apart.
+- **Small gaps:** the controller's buttons can be set (in the game; windows keep A and B); people whose numbers are worked out know the spells their skills earn; pick and probe are seen in the hand at a lock.
+- **Checked:** new cases for each but the map; **not checked:** changing the screen on a real one; the buttons with a real controller; that sorcerers are not too strong now.
+- **Left open:** Milyn Faram's scrolls (nothing new is known); the hang of the graphics card at the start.

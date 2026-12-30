@@ -360,3 +360,13 @@ hold effect 79 == $first for 3
 run Player->Cast "cure blight_self" Player
 pause 1
 expect knows corprus == 1
+
+# People whose numbers the game works out know what their skills earn (B-038): this sorcerer's record names no spell, a commoner earns none.
+case: a-sorcerer-knows-spells
+tags: quick
+cell: Vivec, Arena Pit
+run PlaceAtPC "milyn faram" 1 250 0
+run PlaceAtPC "fargoth" 1 350 0
+wait here milyn faram == 1 within 3
+expect spells-of milyn faram > 3
+expect spells-of fargoth == 0

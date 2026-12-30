@@ -177,3 +177,17 @@ pause 0.5
 press E
 wait health < 200 within 4
 do Ash.View own
+
+# A pick at work is seen in the hand, with the movement the data has for it (B-101), and put away by itself.
+case: hands-at-a-lock
+cell: Seyda Neen, Census and Excise Office
+run Player->SetSecurity 100
+run Player->AddItem "pick_grandmaster" 1
+place 258 300 200
+face #172860
+pause 0.3
+expect lock #172860 == 100
+expect arms-of == none
+press E
+wait arms-of ~ PickProbe within 1
+wait arms-of == none within 3

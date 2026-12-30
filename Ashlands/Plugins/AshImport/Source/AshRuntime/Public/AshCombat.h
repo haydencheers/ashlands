@@ -11,6 +11,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include <string>
+#include <vector>
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Tickable.h"
 
@@ -36,6 +38,10 @@ struct FAshShot
 	FString Launcher, Ammo;  // item ids
 };
 
+namespace ash::esm { class WorldDatabase; struct BaseObject; }
+// ash::combat::spellsOf, worked out once for each record.
+const std::vector<std::string>& AshSpellsOf(const ash::esm::WorldDatabase& Db, const ash::esm::BaseObject& Who);
+
 UCLASS()
 class ASHRUNTIME_API UAshCombatSubsystem : public UGameInstanceSubsystem, public FTickableGameObject
 {
@@ -59,6 +65,9 @@ public:
 	bool IsPlayerDead() const { return bPlayerDead; }
 	bool IsWeaponReady() const { return bWeaponReady; }
 	void ToggleWeapon();               // F
+	void ShowTool(const ash::esm::BaseObject* Tool) { ToolInHand = Tool; ToolTime = Tool ? 0.f : -1.f; }  // a pick or probe at work, seen for a moment
+	const ash::esm::BaseObject* ToolInHand = nullptr;
+	float ToolTime = -1.f;
 	void AttackPressed();              // left mouse down
 	void AttackReleased();             // left mouse up
 	void SetBlocking(bool bOn);        // right mouse

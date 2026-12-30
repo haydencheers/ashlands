@@ -1177,7 +1177,7 @@ const ash::esm::SpellData* UAshMagicSubsystem::ChooseSpell(UAshCombatComponent* 
 	if (!B || !B->actor || Total(fx::Silence, R) > 0.f) return nullptr;
 	const ash::combat::Stats& S = Caster->GetStats();
 	TArray<const ash::esm::SpellData*> Kinds[4];
-	std::vector<std::string> Theirs = B->actor->spells;
+	std::vector<std::string> Theirs = AshSpellsOf(*D, *B);
 	if (const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>())  // and what scripts gave or took
 	{
 		if (const TSet<FString>* Added = Sc->SpellsAdded.Find(R->Key())) for (const FString& Id : *Added) Theirs.push_back(MgS(Id));

@@ -113,6 +113,8 @@ bool AshLocks::TryUnlock(UObject* Context, int32 LockLevel, const FString& KeyId
 		Say(Context, FString::Printf(TEXT("Locked (level %d). You need a key or a lockpick."), LockLevel));
 		return false;
 	}
+	const auto Work = [GI](const ash::esm::BaseObject* Tool) { if (UAshCombatSubsystem* Cb = GI->GetSubsystem<UAshCombatSubsystem>()) Cb->ShowTool(Tool); };
+	Work(Pick.Item);
 	if (Pick.Power < LockLevel)
 	{
 		AshTone::PlayAlways(GI, TEXT("Open Lock Fail"));
@@ -148,6 +150,8 @@ bool AshLocks::SpringTrap(UObject* Context, const UAshReferenceComponent* Ref, c
 		return false;
 	}
 	const FTool Probe = BestTool(GI, ash::esm::BaseType::Probe);
+	if (Probe.Item)
+		if (UAshCombatSubsystem* Cb = GI->GetSubsystem<UAshCombatSubsystem>()) Cb->ShowTool(Probe.Item);
 	if (Probe.Item && Probe.Power >= Spell->cost)
 	{
 		AshTone::PlayAlways(GI, TEXT("Disarm Trap"));

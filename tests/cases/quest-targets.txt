@@ -279,7 +279,7 @@ case: quest-says-speak-not-kill
 tags: quick
 cell: Vivec, Arena Pit
 run Journal FG_RatHunt 10
-wait objective ~ Speak to Drarayne Thelas within 5
+wait objective ~ Ask Drarayne Thelas within 5
 
 # MV_DeadTaxman 40, "there was no money": the original asks nothing further. The hint is the tax record, then the town; the murderer has no
 # mark of his own.
@@ -301,4 +301,4 @@ case: the-hint-says-what-to-ask
 tags: quick
 cell: Balmora, Guild of Mages
 run Journal A1_4_MuzgobInformant 15
-wait objective ~ about the Nerevarine cult within 5
+wait objective ~ about "Nerevarine cult" within 5

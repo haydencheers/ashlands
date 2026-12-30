@@ -42,6 +42,9 @@ public:
     void build(const esm::WorldDatabase& db, const dialogue::DialogueDatabase& dialogue);
     // Where to go from the quest's current stage. have(item) says whether the player carries it.
     Target next(std::string_view quest, int stage, const std::function<bool(const std::string&)>& have) const;
+    // What to ask this speaker about to move the quest on from its stage, quoted: "errand", or "errand" or "skull". Empty if speaking to them is
+    // enough or the data does not say. done: the goal's own conditions, which may name another quest.
+    std::string about(std::string_view speaker, std::string_view quest, int stage, const std::vector<Condition>& done) const;
     // The first place a base object stands, preferring a lone placement.
     std::optional<Place> locate(std::string_view id) const;
     // Every place a base object stands.
@@ -65,7 +68,13 @@ private:
         bool fromDialogue = false;
         Target who;
         std::string needs;  // an item the speaker asks for, or empty
+        std::string topic;  // what they have to be asked about; empty: a greeting will do
+        struct Gate { std::string quest; dialogue::CompareOp op; double value; };
+        std::vector<Gate> gates;  // the journal has to stand so for this answer
     };
+    // What somebody answers only while a quest stands somewhere, whether or not it moves on with that.
+    struct Answer { std::string topic; std::vector<Advance::Gate> gates; };
+    std::map<std::string, std::vector<Answer>> answers_;
     struct Door {
         std::array<float, 3> pos{};
         std::string to;  // destination cell, empty outdoors

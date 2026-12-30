@@ -613,7 +613,7 @@ int main(int argc, char** argv) {
                 for (const quest::Step& s : all.back().steps) {
                     std::vector<const quest::Goal*> open;
                     for (const quest::Goal& g : s.targets) open.push_back(&g);
-                    if (!open.empty()) std::printf("%s %d\t%s\n", quest.c_str(), index, quest::goalLine(all.back(), s, open, db, places, "").c_str());
+                    if (!open.empty()) std::printf("%s %d\t%s\n", quest.c_str(), index, quest::goalLine(all.back(), s, open, db, places, "", quest, index).c_str());
                 }
             }
         return 0;

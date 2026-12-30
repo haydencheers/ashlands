@@ -456,7 +456,7 @@ FAshQuestMark UAshQuestSubsystem::Mark(const FString& Quest, const FFrom& From, 
 	}
 	static const ash::quest::Entry NoEntry;
 	static const ash::quest::Step NoStep;
-	M.Goal = QuestF(ash::quest::goalLine(P.entry ? *P.entry : NoEntry, P.step ? *P.step : NoStep, Goals, *Sc->World(), *Places, QuestS(From.Cell)));
+	M.Goal = QuestF(ash::quest::goalLine(P.entry ? *P.entry : NoEntry, P.step ? *P.step : NoStep, Goals, *Sc->World(), *Places, QuestS(From.Cell), QuestS(Quest), Index));
 	if (!M.Goal.IsEmpty()) M.Objective = M.Quest + TEXT(" - ") + M.Goal;
 	return M;
 }

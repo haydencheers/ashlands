@@ -191,7 +191,8 @@ bool UAshInventorySubsystem::PickUp(UAshReferenceComponent* R)
 bool UAshInventorySubsystem::IsPlant(const UAshReferenceComponent* R) const
 {
 	const ash::esm::BaseObject* B = R ? ItemRecord(R->BaseId.ToString()) : nullptr;
-	return B && B->container && (B->container->flags & ash::esm::kContainerOrganic);
+	// One of the pods of the bittergreen is not marked as a plant in the data, stands within the others and opened as a chest does.
+	return B && B->container && ((B->container->flags & ash::esm::kContainerOrganic) || R->BaseId.ToString().StartsWith(TEXT("flora_bittergreen"), ESearchCase::IgnoreCase));
 }
 
 bool UAshInventorySubsystem::HoldsSomething(const UAshReferenceComponent* R)

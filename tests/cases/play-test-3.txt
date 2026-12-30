@@ -56,3 +56,24 @@ do Ash.Cast fire bite
 pause 3
 expect health rat <= 85
 expect health rat >= 70
+
+# The key is named while no pick will do, and as one's own once it is carried; whoever can pick the lock sees the level alone.
+case: a-lock-names-its-key
+cell: Seyda Neen, Eldafire's House
+place -126 80 -100
+face #321477
+wait focus ~ Locked, level 30 within 3
+expect focus ~ Needs the
+run Player->SetSecurity 100
+run Player->AddItem "pick_grandmaster" 1
+wait focus !~ Needs the within 3
+expect focus ~ Locked, level 30
+run Player->AddItem "key_eldafire" 1
+wait focus ~ You have the within 3
+
+case: a-door-names-its-key
+cell: Seyda Neen, Arrille's Tradehouse
+place 68 -40 390
+face #331481
+wait focus ~ Locked, level 40 within 3
+expect focus ~ Needs the

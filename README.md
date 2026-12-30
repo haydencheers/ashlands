@@ -97,7 +97,7 @@ We left out fast travel on purpose: only the original's own ways of travel are t
   endless gains of alchemy and enchanting are still there too.
 - **A rare crash of the graphics driver** at the start, about once in thirty starts on the one computer it was counted on. Start it again; no save is touched. The cause is not known.
 - **Windows only, so far.** macOS and Linux are meant to work and have not been tried.
-- **Only the Steam edition in English** is recognised, with both expansions.
+- **English only.** Tested with the Steam edition. Copies from GOG or CD, and copies without the expansions, are taken since 31 December, but nobody has played one through. Quests of an expansion you do not have are not there.
 - **It runs in Unreal's editor build.** There is no finished program to hand out, and the first start is slow.
 - **No mods for the original yet:** plugins (`.esp`), the script extender and other language versions do not work, and saves of the original cannot be loaded.
 - **Not built:** locking on to an enemy, dodging, things that fall and roll, stealth by light and noise, perks, riding.
@@ -109,8 +109,7 @@ The whole lists: [what is left](docs/remaining.md) and [defects](docs/defects.md
 ## Setting it up
 **You need**
 - Windows 10 or 11, and plenty of free disk space: Unreal alone takes tens of gigabytes. For the full light a graphics card that can trace rays; without one it falls back to simpler light.
-- **Morrowind with Tribunal and Bloodmoon, the Steam edition, in English,** installed. The game recognises your copy by its files, and it knows only Steam's. Copies from the CDs or from GOG are looked for as
-  well, but are turned away for now, even though they are just as genuine: nobody here has one to take the fingerprints of its files from. If yours is turned away, the game writes them into a list and says where it is; send it in.
+- **Your own copy of Morrowind, in English,** installed, from Steam, GOG or CD. Tribunal and Bloodmoon are used if you have them. The game looks at every start whether the files are there and whole; without them it does not run.
 - **Unreal Engine 5.9,** from the Epic Games Launcher.
 - **Visual Studio 2026** with "Desktop development with C++". Unreal may ask for further parts when it first builds.
 - **Git for Windows,** which brings the Git Bash that the build script runs in, and Git LFS, which fetches the materials. (Clone it; the ZIP from GitHub comes without them.)

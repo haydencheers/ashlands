@@ -27,6 +27,7 @@ public:
 	int32 Frames = 0, Bones = 0;
 	TArray<FTransform> Keys;  // (Frames + 1) x Bones, bone space
 	int32 Root = 0;           // the bone that moved the body along; 0: none
+	float Begins = 0.f;       // s on the time line of the file
 	float Since = 0.f;        // s from where its group begins to where it begins
 	TArray<FVector2f> Loaded; // of a group that shoots, on that same time line: from when to when an arrow lies on the bow
 	int32 Shapes = 0;

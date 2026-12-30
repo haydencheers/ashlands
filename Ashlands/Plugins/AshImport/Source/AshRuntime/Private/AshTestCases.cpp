@@ -24,6 +24,7 @@
 #include "AshCharacter.h"
 #include "AshFirstPerson.h"
 #include "AshCombat.h"
+#include "AshFigure.h"
 #include "AshDrift.h"
 #include "AshBehind.h"
 #include "AshRipples.h"
@@ -495,6 +496,13 @@ private:
 			const UAshReferenceComponent* R = Ref(Rest);
 			const UAshPoseComponent* Pose = R ? R->GetOwner()->FindComponentByClass<UAshPoseComponent>() : nullptr;
 			return Pose ? N(Pose->BentBy()) : No(TEXT("no ") + Rest);
+		}
+		if (Head == TEXT("figure-seen") || Head == TEXT("figure-does"))  // of a figure that is no creature: how much of it is seen, 0 to 1; its group of movements
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshFigureComponent* F = R ? R->GetOwner()->FindComponentByClass<UAshFigureComponent>() : nullptr;
+			if (!F) return No(TEXT("no figure ") + Rest);
+			return Head == TEXT("figure-seen") ? N(F->Seen()) : Yes(F->Doing());
 		}
 		if (Head == TEXT("solid"))  // whether one bumps into a thing, by its model
 		{

@@ -5,6 +5,7 @@
 
 #include "AshCells.h"
 #include "AshCombat.h"
+#include "AshFigure.h"
 #include "AshCombatComponent.h"
 #include "AshDoors.h"
 #include "AshInventory.h"
@@ -243,6 +244,7 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 		const bool bLoop = Is(TEXT("LoopGroup"));
 		const int32 Loops = bLoop ? int32(Num(1)) : 0;  // none: once, and it stays as it ends up (the ice wall on Solstheim, which stood up again)
 		if (Self) UAshMovingComponent::Play(*State, *Self, Group, int32(Num(bLoop ? 2 : 1)), Loops > 0 ? Loops : -1);
+		if (UAshFigureComponent* Figure = Me ? Me->FindComponentByClass<UAshFigureComponent>() : nullptr) Figure->PlayGroup(Group, int32(Num(bLoop ? 2 : 1)));
 		if (UAshWanderComponent* Wc = Me ? Me->FindComponentByClass<UAshWanderComponent>() : nullptr)
 			if (Group.StartsWith(TEXT("idle"))) Wc->PlayIdle(FCString::Atoi(*Group.RightChop(4)));
 		return true;

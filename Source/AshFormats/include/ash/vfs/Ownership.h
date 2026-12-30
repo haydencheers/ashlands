@@ -25,7 +25,8 @@ ASH_API std::span<const KnownFile> knownFiles();
 ASH_API const std::vector<std::string>& requiredMasters();   // Morrowind.esm, Tribunal.esm, Bloodmoon.esm
 ASH_API const std::vector<std::string>& requiredArchives();  // the matching .bsa files
 
-enum class FileStatus { Ok, Missing, Unreadable, Unknown };
+// Unlisted: of no release we know by its hash, but whole: a copy from CD or GOG, or one with a patch. It is played (the owner, 31 December 2026).
+enum class FileStatus { Ok, Unlisted, Missing, Unreadable, Unknown };
 
 struct FileCheck {
     std::string name;
@@ -57,7 +58,15 @@ private:
     std::map<std::string, Entry> entries_;
 };
 
-// Checks every name in `files` (in dataDir) against knownFiles(). memo may be null.
+// Whether a file is what its name says, by what is in it: a game file or an archive that can be read from end to end.
+ASH_API bool isWhole(const std::string& path, const std::string& name);
+
+// Those of requiredMasters() and requiredArchives() that a folder has: Morrowind itself, and each expansion that is there with both its files.
+ASH_API std::vector<std::string> presentMasters(const std::string& dataDir);
+ASH_API std::vector<std::string> presentArchives(const std::string& dataDir);
+
+// Checks every name in `files` (in dataDir) against knownFiles(); one that is not listed must be whole. An expansion may be missing, Morrowind not.
+// Asked at every start: nothing made from the originals is ever used without them. memo may be null.
 ASH_API OwnershipResult checkOwnership(const std::string& dataDir, const std::vector<std::string>& files, HashMemo* memo);
 
 // The per-user cache folder (spec/vfs.md §6), without a trailing slash; "" if the platform gives none.

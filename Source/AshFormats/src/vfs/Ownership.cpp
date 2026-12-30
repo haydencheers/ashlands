@@ -1,6 +1,8 @@
 // Ownership check. Spec: spec/vfs.md §5–§6.
 #include "ash/vfs/Ownership.h"
 
+#include "ash/bsa/BsaArchive.h"
+#include "ash/esm/EsmFile.h"
 #include "ash/vfs/Sha256.h"
 
 #include <cstdio>
@@ -40,9 +42,10 @@ bool sameName(const std::string& a, const char* b) {
 const char* statusText(FileStatus s) {
     switch (s) {
         case FileStatus::Ok: return "ok";
+        case FileStatus::Unlisted: return "ok, of an edition we do not know";
         case FileStatus::Missing: return "missing";
         case FileStatus::Unreadable: return "cannot be read";
-        case FileStatus::Unknown: return "does not match any known release (modified, or a release we do not support yet)";
+        case FileStatus::Unknown: return "is damaged, or not what its name says";
     }
     return "?";
 }
@@ -61,6 +64,39 @@ const std::vector<std::string>& requiredArchives() {
     return v;
 }
 
+bool isWhole(const std::string& path, const std::string& name) {
+    std::string err;
+    const bool archive = name.size() > 4 && sameName(name.substr(name.size() - 4), ".bsa");
+    std::error_code ec;
+    const uint64_t size = uint64_t(fs::file_size(pathFromUtf8(path), ec));
+    if (archive) {
+        bsa::BsaArchive a;
+        if (ec || !a.open(path, err) || a.entries().size() < 100) return false;
+        for (const auto& e : a.entries())
+            if (uint64_t(e.offset) + e.size > size) return false;  // cut short
+        return true;
+    }
+    esm::EsmFile f;
+    esm::EsmError bad;
+    if (ec || !f.load(path, bad)) return false;
+    // Morrowind.esm has 48,000 records, the smallest expansion 7,000: this is only to tell a game file from an empty one.
+    return f.records().size() > (sameName(name, "Morrowind.esm") ? 20000u : 2000u);
+}
+
+namespace {
+std::vector<std::string> present(const std::string& dataDir, const std::vector<std::string>& of) {
+    const auto there = [&](const std::string& n) { std::error_code ec; return fs::is_regular_file(pathFromUtf8(dataDir) / pathFromUtf8(n), ec); };
+    std::vector<std::string> out;
+    for (size_t i = 0; i < of.size(); ++i)
+        if (i == 0 || (there(requiredMasters()[i]) && there(requiredArchives()[i]))) out.push_back(of[i]);
+    return out;
+}
+}  // namespace
+std::vector<std::string> presentMasters(const std::string& dataDir) { return present(dataDir, requiredMasters()); }
+std::vector<std::string> presentArchives(const std::string& dataDir) { return present(dataDir, requiredArchives()); }
+
+// ---------------------------------------------------------------------------------------------
+// Memo:
 // ---------------------------------------------------------------------------------------------
 // Memo: one line per file, "name<TAB>size<TAB>mtime<TAB>sha256".
 
@@ -129,18 +165,23 @@ OwnershipResult checkOwnership(const std::string& dataDir, const std::vector<std
                         c.release = k.release;
                         break;
                     }
-                // Only a file that matched is remembered, so a rejected file is hashed again next time.
-                if (memo && c.status == FileStatus::Ok && !c.fromMemo) memo->store(name, c.size, mtime, c.sha256);
+                if (c.status == FileStatus::Unknown && isWhole(std::string(u8.begin(), u8.end()), name)) {
+                    c.status = FileStatus::Unlisted;
+                    c.release = "an edition of its own";
+                }
+                // Only a file that was taken is remembered, so a rejected file is hashed again next time.
+                if (memo && c.status != FileStatus::Unknown && !c.fromMemo) memo->store(name, c.size, mtime, c.sha256);
             }
         }
-        if (c.status != FileStatus::Ok) {
-            r.ok = false;
+        const bool main = sameName(name, "Morrowind.esm") || sameName(name, "Morrowind.bsa");
+        if (c.status != FileStatus::Ok && c.status != FileStatus::Unlisted) {
+            if (main || c.status != FileStatus::Missing) r.ok = false;
             r.message += name + ": " + statusText(c.status) + "\n";
         }
         r.files.push_back(std::move(c));
     }
     if (!r.ok)
-        r.message = "Ashlands needs your own copy of The Elder Scrolls III: Morrowind Game of the Year Edition.\n"
+        r.message = "Ashlands needs your own copy of The Elder Scrolls III: Morrowind.\n"
                     "Checked folder: " + dataDir + "\n" + r.message;
     return r;
 }

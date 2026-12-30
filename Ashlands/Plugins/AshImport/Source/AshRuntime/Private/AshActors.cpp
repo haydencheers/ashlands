@@ -973,6 +973,7 @@ UAshClip* UAshAssetSubsystem::Clip(const std::string& SkeletonModel, const char*
 
 	UAshClip* Out = NewObject<UAshClip>(this);
 	Out->Length = T1 - T0;
+	Out->Begins = T0;
 	Out->Frames = FMath::Max(1, FMath::CeilToInt((T1 - T0) * kClipFps));
 	Out->Bones = int32(Rest.bones.size()) + 1;
 	Out->Keys.Init(FTransform::Identity, (Out->Frames + 1) * Out->Bones);

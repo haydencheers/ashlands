@@ -115,6 +115,7 @@ TEST(vfs_ownership_rejects_unknown_and_missing) {
     CHECK(r.files[0].status == FileStatus::Unknown);
     CHECK(r.files[1].status == FileStatus::Missing);
     CHECK(r.message.find("Tribunal.esm: missing") != std::string::npos);
+    CHECK(presentMasters(base.string()).size() == 1);  // Morrowind always; an expansion only with both its files
     // A rejected file is not remembered.
     CHECK(memo.lookup("Morrowind.esm", r.files[0].size, 0).empty());
 }
@@ -141,6 +142,8 @@ TEST(vfs_real_install) {
     const auto t1 = std::chrono::steady_clock::now();
     CHECK(first.ok);
     if (!first.ok) std::printf("    %s", first.message.c_str());
+    for (const std::string& f : files) CHECK(isWhole(ashtest::dataDir() + "/" + f, f));  // as a copy would be judged whose hashes nobody has
+    CHECK_EQ(presentMasters(ashtest::dataDir()).size(), size_t(3));
     const OwnershipResult second = checkOwnership(ashtest::dataDir(), files, &memo);
     CHECK(second.ok);
     size_t remembered = 0;

@@ -962,7 +962,11 @@ wait journal C3_DestroyDagoth == 20 within 20
 wait deaths dagoth_ur_2 == 1 within 5
 go Dagoth Ur, Facility Cavern
 wait here azura spirit == 1 within 10
+# out of the air: nothing of her is seen until one comes near
+expect figure-seen azura spirit < 0.1
 place 4037 5160 14230
+wait figure-does azura spirit == idle2 within 10
+wait figure-seen azura spirit > 0.5 within 10
 wait journal C3_DestroyDagoth == 50 within 40
 wait controls == 1 within 5
 expect journal A1_SleepersAwake == 50

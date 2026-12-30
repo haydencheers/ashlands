@@ -23,6 +23,7 @@
 #include "AshSpellShow.h"
 #include "AshUnits.h"
 #include "AshVoice.h"
+#include "AshFigure.h"
 
 #include "Components/AudioComponent.h"
 #include "Components/DirectionalLightComponent.h"
@@ -707,6 +708,9 @@ bool FAshCellBuilder::PlaceSome(UWorld* World, const ash::esm::MergedCell& Cell,
 				const bool bSwing = Base->type == BaseType::Door && !Ref.door;
 				// Levers, gears and the like come in pieces that move; not what is picked up or opened.
 				const FAshMovingModel* Moving = (Base->type == BaseType::Activator || Base->type == BaseType::Static) && !M.bEditorOnly ? Assets->Moving(Base->model) : nullptr;
+				// What has the bones of a person is a figure, not a machine in pieces.
+				const bool bFigure = Base->type == BaseType::Activator && UAshFigureComponent::Is(World, Base->model);
+				if (bFigure) Moving = nullptr;
 				AStaticMeshActor* A = SpawnMesh(World, T, Moving ? Moving->Pieces[0].Seen : M.Mesh.Get(), bSwing);
 				if (Moving) A->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 				if (M.bEditorOnly) A->SetActorHiddenInGame(true);
@@ -717,6 +721,7 @@ bool FAshCellBuilder::PlaceSome(UWorld* World, const ash::esm::MergedCell& Cell,
 				// After the reference: in a cell built during play a door looks up its remembered lock and swing at once.
 				if (Base->type == BaseType::Door) AddDoor(A, Db, Ref, *Base);
 				if (Moving) UAshMovingComponent::Dress(A, *Moving);
+				else if (bFigure) UAshFigureComponent::Dress(A, Base->model);
 				Out.Add(A);
 				++GCellStats.Statics;
 			}

@@ -123,6 +123,7 @@ public:
 	void ForceWeather(int32 W, bool bInstant);
 	int32 GetWeather() const { return Current; }
 	int32 GetNextWeather() const { return Next; }
+	int32 WeatherThrown = 0;  // how often the weather was thrown anew (tests)
 	struct FAshAir Air() const;  // what is in the air now
 	void Strike(float Hold = 0.f);  // a stroke of lightning, and its clap
 	class UAshStormComponent* GetStorm() const { return Storm; }

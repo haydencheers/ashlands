@@ -42,6 +42,7 @@
 #include "ash/esm/WorldDatabase.h"
 #include "ash/items/Items.h"
 #include "ash/nif/NifAnimation.h"
+#include "ash/nif/NifMoving.h"
 #include "ash/nif/NifFile.h"
 #include "ash/nif/NifSkeleton.h"
 #include "ash/vfs/FileSystem.h"
@@ -85,6 +86,9 @@ void UAshPoseComponent::SetSkinnedAssetAndUpdate(USkinnedAsset* NewMesh, bool bR
 	const USkeletalMesh* Own = Cast<USkeletalMesh>(NewMesh);
 	Mouth = Own ? Own->FindMorphTargetAndIndex(TEXT("talk"), MouthAt) : nullptr;
 	Eyes = Own ? Own->FindMorphTargetAndIndex(TEXT("blink"), EyesAt) : nullptr;
+	BendAt.Reset();
+	for (int32 At = INDEX_NONE; Own && Own->FindMorphTargetAndIndex(*FString::Printf(TEXT("bend%d"), BendAt.Num()), At); ) BendAt.Add(At);
+	Bent.Init(0.f, BendAt.Num());
 	ShowFace();
 }
 
@@ -95,7 +99,28 @@ void UAshPoseComponent::ShowFace()
 	MorphTargetWeights.Init(0.f, Own ? Own->GetMorphTargets().Num() : 0);  // all of them: the card applies every weight, listed as active or not
 	if (Mouth && Open > 0.f) { MorphTargetWeights[MouthAt] = Open; ActiveMorphTargets.Add(Mouth, MouthAt); }
 	if (Eyes && Shut > 0.f) { MorphTargetWeights[EyesAt] = Shut; ActiveMorphTargets.Add(Eyes, EyesAt); }
+	if (Own)
+		for (int32 K = 0; K < BendAt.Num(); ++K)
+			if (FMath::Abs(Bent[K]) > 0.001f) { MorphTargetWeights[BendAt[K]] = Bent[K]; ActiveMorphTargets.Add(Own->GetMorphTargets()[BendAt[K]], BendAt[K]); }
 	MarkRenderDynamicDataDirty();
+}
+
+// The shapes of a creature at this moment of its movement; from one clip into the next as its bones go.
+void UAshPoseComponent::Bend()
+{
+	if (BendAt.IsEmpty() || !Current || Current->Shapes != BendAt.Num()) return;
+	const float F = FMath::Clamp(Time * kClipFps, 0.f, float(Current->Frames));
+	const int32 A = FMath::FloorToInt(F), B = FMath::Min(A + 1, Current->Frames);
+	const float Before = Fade > 0.f && BentFrom.Num() == Bent.Num() ? FMath::SmoothStep(0.f, 1.f, Fade / FadeLong) : 0.f;
+	bool bNew = false;
+	for (int32 K = 0; K < Bent.Num(); ++K)
+	{
+		float To = FMath::Lerp(Current->ShapeKeys[A * Current->Shapes + K], Current->ShapeKeys[B * Current->Shapes + K], F - A);
+		if (Before > 0.f) To = FMath::Lerp(To, BentFrom[K], Before);
+		bNew |= FMath::Abs(To - Bent[K]) > 0.0005f;
+		Bent[K] = To;
+	}
+	if (bNew) ShowFace();
 }
 
 // Ash.HoldFace <mouth 0-1> <eyes 0-1>: every face held so, to look at; no numbers: as they are of themselves again.
@@ -161,6 +186,7 @@ void UAshPoseComponent::Play(UAshClip* Clip, bool bLoop)
 	}
 	else Old = nullptr;
 	Fade = FadeLong = bFade ? (bLoop ? kFadeLoop : kFadeOnce) : 0.f;
+	BentFrom = Bent;
 	// From one gait into another with the same foot forward.
 	const bool bInStep = Clip && Current && Clip->bGait && Current->bGait && Current->Length > 0.f && Clip != Current;
 	Time = bInStep ? Time / Current->Length * Clip->Length : 0.f;
@@ -241,6 +267,7 @@ void UAshPoseComponent::Pose()
 		Layers.Feet(BoneSpaceTransforms, Lift, Slope, Ground);
 	}
 	RefreshBoneTransforms();
+	Bend();
 }
 
 static TArray<TWeakObjectPtr<UStaticMeshComponent>> GRugs;
@@ -626,6 +653,7 @@ USkeletalMesh* UAshAssetSubsystem::BuildSkinnedMesh(const std::vector<ash::nif::
 	TArray<FSkeletalMaterial> SkinMaterials;
 	FBox Box(ForceInit);
 	TArray<FMorphTargetLODModel> Shapes[2];  // the mouth, the eyes
+	TArray<FMorphTargetLODModel> Bends;      // what a creature's movements do to it, of its first level
 	for (size_t Level = 0; Level < Levels.size(); ++Level)
 	{
 	TArray<FVector3f> Positions, Normals, TangentsX, TangentsY;
@@ -703,6 +731,20 @@ USkeletalMesh* UAshAssetSubsystem::BuildSkinnedMesh(const std::vector<ash::nif::
 			}
 			if (Moves[K].Vertices.Num() > Before) Moves[K].SectionIndices.Add(Ranges.Num());
 		}
+		if (Level == 0)
+			for (const ash::nif::MeshPart::Bend& F : P.bends)
+			{
+				FMorphTargetLODModel& To = Bends.AddDefaulted_GetRef();
+				if (F.moves.size() != P.positions.size()) continue;
+				for (size_t I = 0; I < F.moves.size(); ++I)
+				{
+					FMorphTargetDelta D;
+					D.PositionDelta = AshConvert::Position3f(F.moves[I][0], F.moves[I][1], F.moves[I][2], kActorScale);
+					D.SourceIdx = BaseVertex + uint32(I);
+					if (D.PositionDelta.SizeSquared() > 1e-6f) To.Vertices.Add(D);
+				}
+				To.SectionIndices.Add(Ranges.Num());
+			}
 		Ranges.Add({BaseIndex, (uint32(Indices.Num()) - BaseIndex) / 3, BaseVertex, uint32(P.positions.size())});
 		UMaterialInterface* Skin = P.packMaterial.empty() ? Material(P.material) : Materials.FindRef(ActorsFromUtf8(P.packMaterial)).Get();
 		int32 Slot = Level == 0 ? INDEX_NONE : SkinMaterials.IndexOfByPredicate([Skin](const FSkeletalMaterial& M) { return M.MaterialInterface == Skin; });
@@ -724,6 +766,7 @@ USkeletalMesh* UAshAssetSubsystem::BuildSkinnedMesh(const std::vector<ash::nif::
 		Moves[K].NumBaseMeshVerts = Positions.Num();
 		Shapes[K].Add(MoveTemp(Moves[K]));
 	}
+	if (Level == 0) for (FMorphTargetLODModel& B : Bends) { B.NumVertices = B.Vertices.Num(); B.NumBaseMeshVerts = Positions.Num(); }
 
 	// A person fills a third of the height at some 6 m, and an eighth at 16 (I).
 	constexpr float kSizes[] = {1.f, 0.33f, 0.12f, 0.05f, 0.03f, 0.02f, 0.01f, 0.005f};
@@ -780,6 +823,13 @@ USkeletalMesh* UAshAssetSubsystem::BuildSkinnedMesh(const std::vector<ash::nif::
 		T->GetMorphLODModels() = MoveTemp(Shapes[K]);
 		Faces.Add(T);
 	}
+	for (int32 K = 0; K < Bends.Num(); ++K)
+	{
+		UMorphTarget* T = NewObject<UMorphTarget>(Mesh, *FString::Printf(TEXT("bend%d"), K), RF_Transient);
+		T->BaseSkelMesh = Mesh;
+		T->GetMorphLODModels().Add(MoveTemp(Bends[K]));
+		Faces.Add(T);
+	}
 	if (Faces.Num())
 	{
 		Mesh->SetMorphTargets(Faces);
@@ -822,7 +872,11 @@ const FSkeletonAnim* UAshAssetSubsystem::LoadAnim(const std::string& SkeletonMod
 			if (bOwn) Source->Anim = ash::nif::extractAnimation(Kf);
 			ash::nif::SkinnedModelBuilder B;
 			B.setSkeleton(Skel, Norm);
+			B.addMeshes(Skel, {}, Norm);
 			Source->Rest = B.build();
+			for (ash::nif::ModelPart& P : Source->Rest.parts)
+				for (ash::nif::MeshPart::Bend& Bend : P.mesh.bends) { Bend.moves.clear(); Source->Bends.push_back(std::move(Bend)); }
+			Source->Rest.parts.clear();
 		}
 	}
 	return Source.get();
@@ -920,8 +974,25 @@ UAshClip* UAshAssetSubsystem::Clip(const std::string& SkeletonModel, const char*
 				// Horizontal only: the height change is the animation itself (a death drops the pelvis to the ground).
 				for (int K = 0; K < 2; ++K) L.translation[size_t(K)] -= Drift[size_t(K)] * U;
 			}
-			Out->Keys[F * Out->Bones + B + 1] = FTransform(AshConvert::Rotation(L.rotation), AshConvert::Position(L.translation, kActorScale), FVector(L.scale));
+			// What the file switches off is made too small to see, with all that hangs on it: the robe of a bonelord when it dies.
+			bool bShown = true;
+			for (const auto& K : Rest.bones[size_t(B)].shown) if (K.time <= T + 1e-3f) bShown = K.visible != 0; else break;
+			Out->Keys[F * Out->Bones + B + 1] = FTransform(AshConvert::Rotation(L.rotation), AshConvert::Position(L.translation, kActorScale), FVector(bShown ? L.scale : 1e-4f));
 		}
+	}
+	// The shapes of a creature go by the same time line.
+	if (Use == &Source->Anim)
+	{
+		Out->Shapes = int32(Source->Bends.size());
+		Out->ShapeKeys.SetNum((Out->Frames + 1) * Out->Shapes);
+		for (int32 F = 0; F <= Out->Frames; ++F)
+			for (int32 K = 0; K < Out->Shapes; ++K)
+			{
+				const ash::nif::MeshPart::Bend& Bend = Source->Bends[size_t(K)];
+				float T = FMath::Min(T0 + float(F) / kClipFps, T1);
+				if (Bend.cycles && Bend.stop > Bend.start) T = Bend.start + FMath::Fmod(T, Bend.stop - Bend.start);
+				Out->ShapeKeys[F * Out->Shapes + K] = ash::nif::sampleKeys(Bend.keys, T, 0.f);
+			}
 	}
 	// SoundGen text keys (spec/nif.md §12.1). One exactly at the loop end belongs to the start (I).
 	for (const ash::nif::AnimEvent& E : Anim.events)

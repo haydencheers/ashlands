@@ -18,6 +18,8 @@ struct FAshSaveInfo
 	FString Slot, Who, Name, About;  // Who: the character's identity; About: "level 5 Dark Elf Warrior"
 	FDateTime When, Stamp;           // UTC: when it was made, and the file's own time
 	bool bAuto = false, bQuick = false;
+	int32 Number = 0;                // of a save of one's own making: which of this character's it is, from 1
+	FString Place;                   // and where
 };
 
 UCLASS()
@@ -84,6 +86,11 @@ private:
 	void Quit();
 	void LeaveLoadMenu();  // back to where it was opened from: the title, or the box after a death
 	FString NextSlot() const;  // for a new save here
+	FString Folder() const;    // this character's
+	FString FolderOf(const FString& Whose, const FString& Named) const;
+	static bool IsTests(const FString& Named);
+	void Tidy();
+	mutable bool bTidied = false;
 	bool Discard(const FString& Slot);
 	void CloseEverything();
 	bool CanSave(FString* Why) const;

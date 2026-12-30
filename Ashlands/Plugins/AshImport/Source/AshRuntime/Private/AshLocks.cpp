@@ -6,6 +6,7 @@
 #include "AshInventory.h"
 #include "AshMagic.h"
 #include "AshMessages.h"
+#include "AshGamepad.h"
 #include "AshReference.h"
 #include "AshScripts.h"
 #include "AshTone.h"
@@ -176,7 +177,8 @@ bool AshLocks::SpringTrap(UObject* Context, const UAshReferenceComponent* Ref, c
 		return true;
 	}
 	if (Probe.Item) AshTone::PlayAlways(GI, TEXT("Disarm Trap Fail"));
-	Say(Context, TEXT("It was trapped!"));
-	if (UAshMagicSubsystem* M = GI->GetSubsystem<UAshMagicSubsystem>()) M->ScriptCast(nullptr, TrapSpell);
+	Say(Context, Spell->name.empty() ? FString(TEXT("It was trapped!")) : FString::Printf(TEXT("It was trapped! %s"), UTF8_TO_TCHAR(Spell->name.c_str())));
+	AshPad::Shake(0.6f, 0.3f);
+	if (UAshMagicSubsystem* M = GI->GetSubsystem<UAshMagicSubsystem>()) M->StrikeAtOnce(TrapSpell);
 	return false;
 }

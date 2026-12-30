@@ -248,6 +248,7 @@ void AAshSky::UpdateWeather(float DeltaTime, float GameHours)
 	if (HoursToChange <= 0.f)
 	{
 		const int32 W = PickWeather();
+		++WeatherThrown;
 		if (W != Next) ForceWeather(W, false);
 		else HoursToChange = WeatherChangeHours;
 	}
@@ -369,7 +370,12 @@ void AAshSky::Tick(float DeltaTime)
 	if (GetWorld() && GetWorld()->IsGameWorld())
 	{
 		float Hours = LastClockHour < 0.f ? 0.f : Hour - LastClockHour;
-		if (Hours < 0.f) Hours += 24.f;
+		// Over midnight it is another day; a little back is a little back (the sun behind the title). Taken for a whole day each frame, the weather
+		// was thrown anew and changed many times a second (the owner, 30 December).
+		// A long sleep is no step back: only less than half an hour is.
+		if (Hours > -0.5f && Hours < 0.f) Hours = -Hours;
+		else if (Hours < 0.f) Hours += 24.f;
+		else if (Hours > 23.5f) Hours = 24.f - Hours;  // back over midnight
 		LastClockHour = Hour;
 		UpdateWeather(DeltaTime, Hours);
 		UpdatePrecipitation(DeltaTime);

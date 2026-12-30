@@ -98,11 +98,12 @@ namespace {
 // at its fullest (some heads hold the blink first). Files without the names (creatures, bows, magic) have no face.
 void readFace(const NifFile& nif, const NiGeometry& shape, MeshPart& part) {
     const NiMorphData* data = nullptr;
+    const NiTimeController* by = nullptr;
     int32_t at = shape.controller;
     for (int guard = 0; at != kNullRef && guard < 16 && !data; ++guard) {
         const auto* c = nif.get<NiTimeController>(at);
         if (!c) break;
-        if (c->type == BlockType::NiGeomMorpherController) data = nif.get<NiMorphData>(static_cast<const NiSingleDataController*>(c)->data);
+        if (c->type == BlockType::NiGeomMorpherController) by = c, data = nif.get<NiMorphData>(static_cast<const NiSingleDataController*>(c)->data);
         at = c->next;
     }
     if (!data || data->morphs.empty()) return;
@@ -120,8 +121,27 @@ void readFace(const NifFile& nif, const NiGeometry& shape, MeshPart& part) {
             if (has("blink: stop")) blink[1] = k.time;
         }
     }
-    if (talk[1] < 0 || blink[1] < 0) return;
     const std::vector<Vec3>& base = data->morphs[0].vertices;
+    if (talk[1] < 0 || blink[1] < 0) {
+        if (!by || !(by->flags & 8)) return;
+        for (size_t m = 1; m < data->morphs.size(); ++m) {
+            const auto& morph = data->morphs[m];
+            float most = 0;
+            for (const auto& k : morph.keys.keys) most = std::max(most, std::abs(k.value));
+            if (morph.vertices.size() != part.positions.size() || most <= 0.001f) continue;
+            MeshPart::Bend b;
+            b.keys = morph.keys;
+            b.cycles = ((by->flags >> 1) & 3) != 2;
+            b.start = by->startTime;
+            b.stop = by->stopTime;
+            b.moves = morph.vertices;
+            if (!data->relativeTargets && base.size() == b.moves.size())
+                for (size_t v = 0; v < b.moves.size(); ++v)
+                    for (size_t k = 0; k < 3; ++k) b.moves[v][k] -= base[v][k];
+            part.bends.push_back(std::move(b));
+        }
+        return;
+    }
     for (size_t m = 1; m < data->morphs.size(); ++m) {
         const auto& morph = data->morphs[m];
         if (morph.vertices.size() != part.positions.size()) continue;

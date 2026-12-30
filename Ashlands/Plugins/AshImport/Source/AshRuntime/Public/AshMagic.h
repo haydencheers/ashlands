@@ -79,6 +79,7 @@ public:
 
 	const FAshMagicMovement& Movement() const { return Move; }
 	// Enchanted things: scrolls are used up, "cast when used" items spend charge, "on strike" weapons spend it on a hit.
+	void StrikeAtOnce(const FString& SpellId);  // on the player, its first second now: the window of the chest it sprang from would hold it back
 	bool UseScroll(const FString& ItemId);
 	// Carried items that can be cast from: scrolls and "when used" items.
 	TArray<FString> CastableItems() const;

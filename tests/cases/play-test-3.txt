@@ -125,6 +125,12 @@ expect hours < 1
 do Ash.Time 12
 do Ash.PadAxis Gamepad_RightX 1
 wait hour > 15 within 8
+do Ash.Time 14
+do Ash.Weather 0
+let changes = weather-changes
+do Ash.PadAxis Gamepad_RightX -1
+wait hour < 11 within 8
+expect weather-changes == $changes
 do Ash.Time 0.5
 do Ash.PadAxis Gamepad_RightX -1
 wait hour > 21 within 8
@@ -297,3 +303,70 @@ run @fargoth: SetFight 0
 do Ash.Hurt fargoth 1
 wait fleeing fargoth == 1 within 3
 hold wall-near fargoth > 20 for 5
+
+# A trap that goes off hurts, on a door and on a chest, once; and one is told what it was.
+case: a-trapped-door-hurts
+cell: Andavel Ancestral Tomb
+run Player->SetHealth 200
+place -3022 -3258 1536
+pause 1
+until distance #347606 < 180 do face #347606 then Ash.Move 1 0 0.3 every 0.3 within 20
+face #347606
+pause 0.3
+press E
+wait told It was trapped == 1 within 2
+wait health < 200 within 0.5
+pause 4
+let left = health
+press E
+hold health >= $left for 3
+
+case: a-trapped-chest-hurts
+cell: Shal
+run Player->SetHealth 200
+run @wizard_chest_01_evil: Unlock
+do Ash.Use wizard_chest_01_evil
+wait told It was trapped == 1 within 2
+wait health < 200 within 0.5
+
+# A creature's shape goes with its movements: the robe of a bonelord blows about as it walks, and is gone when it is dead.
+case: a-bonelord-bends-and-falls
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "bonelord" 1 500 0
+wait here bonelord == 1 within 5
+expect bent bonelord >= 0
+wait bent bonelord > 0.05 within 10
+run @bonelord: SetHealth 0
+wait dead bonelord == 1 within 3
+pause 4
+expect bone-size bonelord Rob < 0.01
+expect bone-size bonelord Skull > 0.5
+
+# Everybody counts their own saves from 1, in files that are nobody else's.
+case: saves-count-for-each-character
+cell: Balmora, Drarayne Thelas' House
+do Ash.Name Cora Counter
+do Ash.SaveMenu
+wait box == 1 within 3
+answer 0
+wait saves-mine == 1 within 5
+pause 1
+do Ash.SaveMenu
+wait box == 1 within 3
+expect box-button 1 ~ Replace Save 1 - Balmora, Drarayne Thelas' House
+answer 0
+wait saves-mine == 2 within 5
+pause 1
+do Ash.Anew Balmora, Drarayne Thelas' House
+travelled
+do Ash.Name Dora Counter
+do Ash.SaveMenu
+wait box == 1 within 3
+answer 0
+wait saves-mine == 1 within 5
+pause 1
+do Ash.SaveMenu
+wait box == 1 within 3
+expect box-button 1 ~ Replace Save 1 - Balmora
+answer 2

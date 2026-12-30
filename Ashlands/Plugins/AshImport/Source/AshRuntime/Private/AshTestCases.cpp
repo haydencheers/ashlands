@@ -475,6 +475,20 @@ private:
 			}
 			return N(Near);
 		}
+		if (Head == TEXT("bone-size"))  // bone-size <id> <bone>: how large it is; nothing when the file switches it off
+		{
+			FString Who, Bone;
+			if (!Rest.Split(TEXT(" "), &Who, &Bone, ESearchCase::CaseSensitive, ESearchDir::FromEnd)) return No(TEXT("bone-size <id> <bone>"));
+			const UAshReferenceComponent* R = Ref(Who);
+			UAshPoseComponent* Pose = R ? R->GetOwner()->FindComponentByClass<UAshPoseComponent>() : nullptr;
+			return Pose && Pose->GetBoneIndex(FName(*Bone)) != INDEX_NONE ? N(Pose->EndSize(Pose->GetBoneIndex(FName(*Bone)))) : No(TEXT("no such bone or person"));
+		}
+		if (Head == TEXT("bent"))  // how far the shapes of a creature are from rest, all together
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshPoseComponent* Pose = R ? R->GetOwner()->FindComponentByClass<UAshPoseComponent>() : nullptr;
+			return Pose ? N(Pose->BentBy()) : No(TEXT("no ") + Rest);
+		}
 		if (Head == TEXT("solid"))  // whether one bumps into a thing, by its model
 		{
 			const UAshReferenceComponent* R = Ref(Rest);
@@ -892,6 +906,7 @@ private:
 			const bool bHit = World()->LineTraceSingleByChannel(Hit, FVector(Foot.X, Foot.Y, Soles + 110.f), FVector(Foot.X, Foot.Y, Soles - 60.f), ECC_Visibility, Q);
 			return N(bHit ? FMath::RoundToFloat(Hit.ImpactPoint.Z - Soles) : -60.f);
 		}
+		if (Head == TEXT("weather-changes")) { TActorIterator<AAshSky> Sky(World()); return Sky ? N(Sky->WeatherThrown) : No(TEXT("no sky here")); }
 		if (Head == TEXT("weather")) { TActorIterator<AAshSky> Sky(World()); return Sky ? N(Sky->GetNextWeather()) : No(TEXT("no sky here")); }  // the one it is or turns into (0 clear ... 9 blizzard)
 		if (Head == TEXT("expelled")) { const UAshDialogueSubsystem* Talk = Sub<UAshDialogueSubsystem>(); return N(Talk->Factions.expelled(S8(Rest)) ? 1 : 0); }
 		if (Head == TEXT("unheard")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(Cb->IsUnheard(R->Key()) ? 1 : 0) : No(TEXT("no ") + Rest); }  // a death no script has seen yet

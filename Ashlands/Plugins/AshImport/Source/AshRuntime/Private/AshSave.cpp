@@ -335,8 +335,8 @@ void LoadStacks(ash::items::Inventory& Inv, const TArray<FAshSavedStack>& Stacks
 TArray<FString> SaveContent()
 {
 	TArray<FString> Out;
-	for (const TCHAR* Master : {TEXT("Morrowind.esm"), TEXT("Tribunal.esm"), TEXT("Bloodmoon.esm")})
-		Out.Add(FString::Printf(TEXT("%s:%lld"), Master, IFileManager::Get().FileSize(*FPaths::Combine(UAshDataSubsystem::DataDir(), Master))));
+	for (const FString& Master : UAshDataSubsystem::Masters())
+		Out.Add(FString::Printf(TEXT("%s:%lld"), *Master, IFileManager::Get().FileSize(*FPaths::Combine(UAshDataSubsystem::DataDir(), Master))));
 	return Out;
 }
 

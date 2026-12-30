@@ -64,32 +64,14 @@ void UAshDataSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	const std::string MemoPath = Cache.IsEmpty() ? std::string() : DataUtf8(Cache / TEXT("hashes.txt"));
 	if (!MemoPath.empty()) Memo.load(MemoPath);
 	OwnershipResult = ash::vfs::checkOwnership(DataUtf8(Data), Required, MemoPath.empty() ? nullptr : &Memo);
-	// A genuine copy of another edition is turned away too. What its files are goes into a list that can be sent in, to be added.
-	const auto WriteDown = [&]()
-	{
-		FString List;
-		bool bAll = true, bUnknown = false;
-		for (const ash::vfs::FileCheck& C : OwnershipResult.files)
-		{
-			bAll &= !C.sha256.empty();
-			bUnknown |= C.status == ash::vfs::FileStatus::Unknown;
-			List += FString::Printf(TEXT("%s  %llu  %s\r\n"), *DataFromUtf8(C.name), static_cast<unsigned long long>(C.size), *DataFromUtf8(C.sha256));
-		}
-		if (!bAll || !bUnknown || Cache.IsEmpty()) return;
-		const FString To = Cache / TEXT("fingerprints.txt");
-		if (FFileHelper::SaveStringToFile(List, *To))
-			OwnershipResult.message += DataUtf8(TEXT("\nOnly the Steam edition is known so far. If yours is an unchanged copy from CD or GOG, please send this list to the project, so that it can be added:\n") + FPaths::ConvertRelativePathToFull(To) + TEXT("\n"));
-	};
-	if (!OwnershipResult.ok) WriteDown();
 	while (!OwnershipResult.ok && !GIsEditor)
 	{
-		const FString Problem = Data.IsEmpty() ? FString(TEXT("Ashlands plays your own copy of The Elder Scrolls III: Morrowind with Tribunal and Bloodmoon, and did not find it.")) : DataFromUtf8(OwnershipResult.message);
+		const FString Problem = Data.IsEmpty() ? FString(TEXT("Ashlands plays your own copy of The Elder Scrolls III: Morrowind, and did not find it.")) : DataFromUtf8(OwnershipResult.message);
 		FString Chosen;
 		if (!AshInstall::Ask(Problem, Chosen)) break;
 		Data = GChosen = Chosen;
 		OwnershipResult = ash::vfs::checkOwnership(DataUtf8(Data), Required, MemoPath.empty() ? nullptr : &Memo);
 		if (OwnershipResult.ok) AshInstall::Remember(Data);
-		else WriteDown();
 	}
 	bOwned = OwnershipResult.ok;
 	if (bOwned && !MemoPath.empty()) Memo.save(MemoPath);
@@ -111,17 +93,24 @@ void UAshDataSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		}
 		return;
 	}
-	UE_LOG(LogAshData, Display, TEXT("Ownership: %d files match %s (%d remembered) in %.2f s"), int32(OwnershipResult.files.size()),
+	UE_LOG(LogAshData, Display, TEXT("Ownership: %d files, %s (%d remembered) in %.2f s"), int32(ash::vfs::presentMasters(DataUtf8(Data)).size() * 2),
 		*DataFromUtf8(OwnershipResult.files.front().release), Remembered, T1 - T0);
 
 	std::string Err;
-	if (!Vfs->openDataFiles(DataUtf8(Data), ash::vfs::requiredArchives(), Err))
+	if (!Vfs->openDataFiles(DataUtf8(Data), ash::vfs::presentArchives(DataUtf8(Data)), Err))
 	{
 		UE_LOG(LogAshData, Error, TEXT("Data files: %s"), *DataFromUtf8(Err));
 		return;
 	}
 	UE_LOG(LogAshData, Display, TEXT("Data files: %d layers ready in %.2f s"), int32(Vfs->layerCount()), FPlatformTime::Seconds() - T1);
 	SAshLoadingScreen::SetupForFirstLight();
+}
+
+TArray<FString> UAshDataSubsystem::Masters()
+{
+	TArray<FString> Out;
+	for (const std::string& M : ash::vfs::presentMasters(DataUtf8(DataDir()))) Out.Add(DataFromUtf8(M));
+	return Out;
 }
 
 bool UAshDataSubsystem::ReadFile(const FString& VirtualPath, TArray<uint8>& Out, bool bOriginalOnly) const

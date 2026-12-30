@@ -78,9 +78,13 @@ The first candidate that exists in any layer wins. Remaster layers take part: a 
 
 The game runs only on a player's own copy of the original. At startup:
 
-1. For each required file (the three masters and three archives) the check reads its size and SHA-256.
-2. Each must match an entry in the list of **known releases** shipped with the game. Only hashes and sizes ship; never any part of the files.
-3. If any required file is missing or matches no known release, the game names the file and the problem, and does not start.
+1. For each file (three masters, three archives) the check reads its size and SHA-256. This is asked at **every** start.
+2. One that matches the list of **known releases** is taken. Only hashes and sizes ship; never any part of the files.
+3. One that is not on the list is taken if it is **whole**: a game file or an archive that can be read from end to end, with a plausible number of records or files (`isWhole`). So copies from GOG or CD, and patched ones, are played (the owner, 31 December 2026; before that they were turned away).
+4. Morrowind.esm and Morrowind.bsa must be there. An expansion is used when both its files are.
+5. If a file is missing or damaged, the game names it and does not start.
+
+Nothing processed is kept on the disk today but these hashes. If that changes, it is used only while the original it came from is still there (docs/architecture.md, 3.4).
 
 Hashing about 590 MB takes a few seconds, so results are remembered: a small file in the per-user cache folder records, for each checked file, its size, modification time and SHA-256. If the size and modification time are unchanged, the remembered hash is used. Deleting the cache folder forces a full check (`-AshFreshCache` does this for every test run).
 
@@ -95,7 +99,7 @@ Hashing about 590 MB takes a few seconds, so results are remembered: a small fil
 | | Tribunal.bsa | `3901e7a146f7a64a4ae9534c80d5974f7ab15adf5c48c4561d9313c0f7831d69` |
 | | Bloodmoon.bsa | `7c20956791400d958cb407f0b7c1c19ceaf46719df7eb724d0b450299360bd7c` |
 
-Other releases (GOG, disc, unpatched expansions, localisations) have different files. Each needs its hashes added here, and its records checked against our parser, before it is accepted. (U)
+Other releases (GOG, disc, unpatched expansions, localisations) have different files; whether each plays like Steam's is untested (U).
 
 ## 6. The per-user cache folder
 

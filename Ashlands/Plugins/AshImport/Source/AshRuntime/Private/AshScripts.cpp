@@ -991,7 +991,7 @@ void UAshScriptSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	const FString DataDir = UAshDataSubsystem::DataDir();
 	const double T0 = FPlatformTime::Seconds();
 	Db = std::make_unique<ash::esm::WorldDatabase>();
-	for (const TCHAR* Master : {TEXT("Morrowind.esm"), TEXT("Tribunal.esm"), TEXT("Bloodmoon.esm")})
+	for (const FString& Master : UAshDataSubsystem::Masters())
 	{
 		std::string Err;
 		const FString Path = FPaths::Combine(DataDir, Master);
@@ -1008,7 +1008,7 @@ void UAshScriptSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Dialogue = std::make_unique<ash::dialogue::DialogueDatabase>();
 	{
 		uint16_t Index = 0;
-		for (const TCHAR* Master : {TEXT("Morrowind.esm"), TEXT("Tribunal.esm"), TEXT("Bloodmoon.esm")})
+		for (const FString& Master : UAshDataSubsystem::Masters())
 		{
 			ash::esm::EsmFile File;
 			ash::esm::EsmError EErr;

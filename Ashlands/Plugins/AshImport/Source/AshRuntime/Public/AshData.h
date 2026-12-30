@@ -28,6 +28,7 @@ public:
 
 	// True once the ownership check passed. Outside the editor the game quits when it fails.
 	bool IsOwned() const { return bOwned; }
+	static TArray<FString> Masters();  // the game files this copy has, in their order: Morrowind and what expansions there are
 	const ash::vfs::OwnershipResult& Ownership() const { return OwnershipResult; }
 	// Every asset lookup: remaster archives over loose files over the BSAs (spec/vfs.md §3).
 	const ash::vfs::FileSystem& Files() const { return *Vfs; }

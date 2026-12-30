@@ -1,5 +1,6 @@
 // makemods <folder>: writes the small plugins the game's own tests are played with (tests/cases/plugins.txt). They hold nothing of the
 // original but the ids of a few of its things. Written anew each time, for plugin files are never committed.
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -50,6 +51,35 @@ struct Mod {
         end();
     }
     void topic(const char* id, uint8_t type) { begin("DIAL"); str("NAME", id); raw("DATA", {type}); end(); }
+    // Rolling hills, all above the sea.
+    void hills(int x, int y) {
+        begin("LAND");
+        num("INTV", {uint32_t(x), uint32_t(y)});
+        num("DATA", {9});
+        constexpr int kSide = 65;
+        const auto height = [&](int i, int j) {  // in steps of eight units, the same on both sides of a border
+            const double u = (x * 64 + i) * 0.05, v = (y * 64 + j) * 0.043;
+            return int(std::lround(60 + 22 * std::sin(u) * std::cos(v) + 9 * std::sin(u * 0.31 + v * 0.7)));
+        };
+        std::vector<uint8_t> n, h(4);
+        for (int i = 0; i < kSide * kSide; ++i) { n.push_back(0); n.push_back(0); n.push_back(127); }
+        raw("VNML", n);
+        const float base = float(height(0, 0));
+        std::memcpy(h.data(), &base, 4);
+        int row = height(0, 0);
+        for (int j = 0; j < kSide; ++j) {
+            int now = row;
+            for (int i = 0; i < kSide; ++i) {
+                const int to = height(i, j);
+                h.push_back(uint8_t(int8_t(to - now)));
+                now = to;
+                if (i == 0) row = to;
+            }
+        }
+        h.insert(h.end(), 3, 0);
+        raw("VHGT", h);
+        end();
+    }
     void write(const fs::path& p) const {
         fs::create_directories(p.parent_path());
         std::ofstream(p, std::ios::binary).write(reinterpret_cast<const char*>(out.data()), std::streamsize(out.size()));
@@ -94,15 +124,41 @@ int main(int argc, char** argv) {
     land.write(to / "Test Land" / "00 Core" / "Test Land.esm");
 
     Mod more("Adds to what the first one adds.", {"Morrowind.esm", "Test Land.esm"});
+    more.begin("MISC");
+    more.str("NAME", "ash_test_ring");
+    more.str("MODL", "m\\Misc_Com_Bottle_01.NIF");
+    more.str("FNAM", "Test Ring");
+    more.num("MCDT", {Mod::bits(1.f), 3, 0});
+    more.end();
     more.room(pit);
     more.light();
-    more.ref(1, "misc_com_bottle_05", 1700, 100, -40);
+    more.ref(1, "ash_test_ring", 1700, 100, -40);
     more.end();
     more.room("Ashlands Test Room");
     more.light();
-    more.ref(1, "misc_com_bottle_06", 300, 100, -80);
+    more.ref(1, "ash_test_ring", 300, 100, -80);
     more.end();
     more.write(to / "Test More.esp");
+
+    // A country as large as the original's, far to the west of it: what a large mod asks of the map, the far view and the memory.
+    Mod far("Four hundred cells of hills in the west.", {"Morrowind.esm"});
+    for (int y = -10; y < 10; ++y)
+        for (int x = -80; x < -60; ++x) {
+            far.begin("CELL");
+            far.str("NAME", x == -70 && y == 0 ? "Far Hills" : "");
+            far.num("DATA", {0, uint32_t(x), uint32_t(y)});
+            far.str("RGNN", "Grazelands Region");
+            if (x == -70 && y == 0) far.ref(1, "ash_far_stone", (x + 0.5f) * 8192, (y + 0.5f) * 8192, 900);
+            far.end();
+            far.hills(x, y);
+        }
+    far.begin("MISC");
+    far.str("NAME", "ash_far_stone");
+    far.str("MODL", "m\\Misc_Com_Bottle_01.NIF");
+    far.str("FNAM", "Far Stone");
+    far.num("MCDT", {Mod::bits(1.f), 1, 0});
+    far.end();
+    far.write(to / "Test Far" / "Test Far.esp");
 
     Mod lost("Needs what nobody has.", {"Morrowind.esm", "Test Gone.esm"});
     lost.write(to / "Test Lost.esp");

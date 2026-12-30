@@ -55,9 +55,11 @@ stops a game from being finished, but nobody has yet played one from beginning t
 ## What is new
 - **Controller first.** Everything can be done with a controller: walking, fighting, every menu, trading, typing a name. The buttons can be changed, sticks and vibration tuned, and the names on
   the screen fit Xbox, PlayStation or Nintendo pads. Keyboard and mouse work throughout, and every key can be changed.
+- **A journal, a compass and targets for quests.** The journal is kept quest by quest, and you choose the one to follow. A compass at the top of the screen, the map and the world itself then show where its next step leads, with a short line
+  that says what to do. The steps of the quests of the main game and both expansions were gone through for this, some 2,300 entries. Where the original wants you to ask around, the target is an area to search, not the spot. The written
+  directions are all still there, and the markers can be turned off.
 - **A 3D map.** The whole island as a landscape to turn, tilt and zoom, with its buildings, rocks and trees standing up from close by. It shows only what you have explored, with your quests on it. The
   surroundings have a map of their own, storey by storey, with notes you can write on it.
-- **Quests you can follow.** A journal by quest, a compass, and markers on the map and in the world. Where the original wants you to ask around, the marker is an area to search, not the spot. All of it can be turned off.
 - **Modern light and water.** Much of this comes with Unreal: light that bounces, real shadows, fog and reflections. The moving sky, the weather, ripples and puddles are ours. The original's blocky shapes are rounded as they are loaded.
   See [what it looks like](#what-it-looks-like).
 - **One world without loading** outdoors, seen far into the distance.

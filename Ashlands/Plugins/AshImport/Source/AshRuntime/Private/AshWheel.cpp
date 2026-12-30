@@ -81,7 +81,14 @@ FPlace PlaceAt(UGameInstance* GI, int32 Number)
 	{
 		const ash::esm::SpellData* Sp = Sc->World()->findSpell(TCHAR_TO_UTF8(*Id));
 		if (Sp && !Sp->effects.empty())
-			if (const auto& All = Sc->World()->magicEffects(); size_t(Sp->effects[0].effect) < All.size()) Out.Picture = WheelPicture(GI, All[size_t(Sp->effects[0].effect)].icon);
+			if (const auto& All = Sc->World()->magicEffects(); size_t(Sp->effects[0].effect) < All.size()) 
+			{
+				// The record names the small picture, 16 x 16; beside it lies one of 32 x 32, its name begun with b_.
+				const std::string& Small = All[size_t(Sp->effects[0].effect)].icon;
+				const size_t Name = Small.find_last_of("\\/") + 1;  // 0 without a folder
+				Out.Picture = WheelPicture(GI, Small.substr(0, Name) + "b_" + Small.substr(Name));
+				if (!Out.Picture) Out.Picture = WheelPicture(GI, Small);
+			}
 		Out.bGone = !Mg->Knows(Id);
 		Out.bInUse = Mg->GetSelected().Equals(Id, ESearchCase::IgnoreCase);
 		if (Sp && Sp->type == ash::magic::kSpell) Out.Note = FString::Printf(TEXT("%d magicka"), Sp->cost);

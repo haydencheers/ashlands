@@ -116,6 +116,10 @@ All but the wheel are still to begin. Each needs a page of design and the owner'
 Built and tested by machine, but not yet seen or heard by a person: sounds of menus, items, water and wind; music for levels and death; the casting movement; the looks of spells, the shimmer of enchanted things, people seen through, a beast's sight and sounds; torches in the hand; swimmers and fights in the water; faces and mouths in talk; the opinion bar, subtitles
 and the journal's topics; new options, larger text, change of screen size; machines and levers of Sotha Sil; guards and witnesses; weather in motion; greetings in a crowd.
 
+## Mods made for the original
+
+Plugins, and the script and graphics extenders: the next large piece, at the owner's wish of 31 December. The plan, for a yes: [plan-mods.md](plan-mods.md).
+
 ## Only if somebody asks
 
-Other people's plugins (ESP), functions of the Script Extender, a Lua layer, other language versions, original saved games (cards M-a to M-d; B-013, B-017, B-018, B-057, B-059, B-084, B-095, B-107).
+Other language versions, original saved games (cards M-a to M-d; B-013, B-017, B-018, B-057, B-059, B-084, B-095, B-107).

@@ -78,7 +78,7 @@ Counts are rows in the tables below; a row can merge several checklist items or 
 | Morrowind.ini [Fallback] values as game data | missing | | Weather, moons, water, font colours, level-up texts, blood, werewolf, chargen questions; our sky uses tuned values instead |
 | Localisation files (.cel, .top, .mrk) | missing | | Only for non-English installs |
 | Bitmap fonts (.fnt + .tex) incl. the Daedric font | missing | | UI uses engine fonts (remaster presentation) |
-| Video (.bik): logo and intro at start, PlayBink | done | PlayBink ×53 (50 BM) | AshFilm.cpp; with FFmpeg on the computer, passed by without (D-21) |
+| Video (.bik): intro of a new game, PlayBink (the logos are left out on purpose) | done | PlayBink ×53 (50 BM) | AshFilm.cpp; with FFmpeg on the computer, passed by without (D-21) |
 | Splash screens on loading | missing | | Our loading screen is text and a spinner (`AshLoadingScreen.cpp`) |
 | Dangling references (e.g. leveled list naming a missing item) skipped, no crash | done | | `ash/items` skips unknown IDs; never crashes |
 | Tolerate data defects (unknown subrecords, trailing bytes, odd order, CR-terminated strings) | done | | Unknown subrecords kept raw (spec/esm.md §5.2) |

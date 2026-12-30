@@ -207,6 +207,12 @@ Line Session::special(std::string_view topicId, const DialogueContext& ctx, cons
 
 Line Session::choose(std::string_view topic, int choice, const DialogueContext& ctx, const TextVariables* vars) const {
     const ChoiceContext withChoice(ctx, choice);
+    // First among the lines that wait for an answer: one for everybody that stands before them would swallow it (Milyn Faram's scrolls).
+    if (const Topic* t = db_.find(topic); t && t->type != TopicType::Journal)
+        for (const Response& r : t->responses)
+            if (std::any_of(r.conditions.begin(), r.conditions.end(), [](const Condition& c) { return c.kind == ConditionKind::Function && c.function == fn::Choice; }) &&
+                matches(r, withChoice))
+                return makeLine(t, &r, vars);
     return respond(topic, withChoice, vars);
 }
 

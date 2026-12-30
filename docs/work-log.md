@@ -818,5 +818,26 @@ The first entries were written the same morning, some hours after the work, from
 - **Decided by:** the owner: to begin with the films now, and to use FFmpeg; it may be put beside the game once there is a finished build. Mine: the version under the LGPL, the logos at every start, black bars at the sides, volume by the row for effects.
 - **Sources:** FFmpeg's own help for its options; its source was not read.
 - **Checked:** all 17 films read to the last picture by FFmpeg; five cases (`films.txt`); pictures of both logos, the opening, and the ship after it. **Not checked:** the sound by ear (my games are silent); the scripts' films in their quests; macOS and Linux.
+- **The logos went again the same day:** the owner did not want the game to open with the films that name Bethesda as its maker. It opens on our title.
 - **Also:** the owner set the art packs aside; rows 41 and 42 of remaining.md.
 - **The whole suite before the films:** 1,138 checks, all passed.
+
+### Small gaps: Milyn Faram, lights that go out, puddles, untested steps
+- **Milyn Faram's scrolls:** an answer now looks first among the lines that wait for one, then among those for everybody; so he tells of his research and gives the seven scrolls. Our own mending; how the original looks is not known (spec/dialogue.md 9.4).
+- **Things that go out by a clip:** pieces of a model can vanish and fade by their own keys (`NiVisController`, `NiAlphaController`; `ash::nif::seenAs`). Six models use it: the ice wall, whose beams used to hang on in the air after it fell, a force field, a
+  glacier's wind, a blight storm, the fire of a shrine and Azura's image. The last has its clips in a file of its own and is left.
+- **The ice wall stood up again** after it had fallen: its script asks for no repeats, and we took that for one, after which a thing goes back to how it stood. It now falls once and stays (found by the new test).
+- **Puddles, made anew** at the owner's wish: the old ones lay in the small dips of the land, which is a grid of triangles 1.7 m wide, and showed it. Now heights are smoothed over some four metres, water stands where the ground is low and level on the whole, and its
+  outline is noise that has nothing to do with the land. It is level, dark at depth, shallow at the edge, with rings of drops (`M_AshPuddle`; the search runs beside the game). `Ash.Puddles` makes more or fewer.
+- **Untested steps:** `steps.txt`, 47 cases, drafted from the conditions in the data. Thirty drafts were dropped: about half set an entry that a later one overtakes at once, the others need a state that the draft did not build.
+- **A test that hung on luck:** `persuasion-wears-off` wanted more than 5 won by bribes and once got just 5; any gain is enough now.
+- **README:** only the Steam edition is recognised; copies from CD or GOG are looked for and turned away until somebody gives the fingerprints of their files.
+- **Decided by:** the owner asked for the small gaps, the puddles, and to say plainly which edition works. Mine: the rest.
+- **Looked at:** puddles in Seyda Neen by day and by torchlight; the owner has seen earlier ones of the same day and likes them. **Not checked:** what puddles cost to draw; how they look in motion and in other towns; the ice wall by eye.
+- **The whole suite with all of this:** 1,190 passed, 1 failed: the new case of the ice wall, whose fault is mended since; the 61 cases near it pass.
+
+### A fresh audit of how complete the engine is
+- **By a sub agent** (Fable) that had OpenMW's source for the list of features only, told us none of how it works, and deleted it: [audit-2026-12-30.md](audit-2026-12-30.md). Of 344 behaviours 289 are whole, 36 partly there, none missing, 16 left out on purpose, 3 not
+  measured; the day before it was 126, 192 and 11. By code and cases, not by eye: hardly any of it has been seen or heard by a person.
+- **Findings:** C-001 to C-016. The largest left in the engine: people with several orders in their record keep only the first (C-004).
+- **Decided by:** the owner asked for it.

@@ -488,9 +488,11 @@ wait speaker == milyn faram within 5
 run AddTopic "Odirniran"
 ask odirniran
 expect journal HT_Odirniran == 50
-# his scrolls cannot be had: a well-known mistake of the original's data, where the answer to come first is always "go away"
+# he tells of his research and gives the scrolls: lines that wait for an answer come before those for everybody
 choose 2
-expect journal HT_Odirniran == 50
+choose 1
+expect journal HT_Odirniran == 60
+expect item sc_summondaedroth_hto == 7
 do Ash.Goodbye
 go Tel Vos, Aryon's Chambers
 do Ash.Talk aryon

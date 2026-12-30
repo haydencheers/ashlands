@@ -526,7 +526,7 @@ const FAshMovingModel* UAshAssetSubsystem::Moving(const std::string& ModelPath)
 	for (size_t I = 0; I < Parts.size(); ++I)
 	{
 		const ash::nif::MeshPart& P = Parts[I];
-		if (P.skinned || (P.hidden && !P.collision) || P.triangles.empty() || (P.editorMarker && !P.collision)) continue;
+		if (P.skinned || (P.hidden && !P.collision && !Moves.showsUnder(Moves.nodeOf[I])) || P.triangles.empty() || (P.editorMarker && !P.collision)) continue;
 		const int32 Node = Moves.nodeOf[I];
 		if (!P.collision) { Of.FindOrAdd(Node).Key.push_back(&P); bAnySeen |= Node >= 0; }
 		// What turns for ever is walked into as it stands in the file: its outline hardly changes, and moving solid shapes is dear.

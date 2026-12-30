@@ -145,6 +145,7 @@ Overview: [how-it-was-built.md](how-it-was-built.md). Evidence for rules: [prove
 ### D-21 Bink films (25 to 30 December) - closed
 - **Decided:** films are played, by FFmpeg, which each player installs; without it they are passed by. It may be put beside the game itself once there is a finished build to hand out.
 - **Why:** neither Unreal nor Windows reads this format ([spec/bink.md](../spec/bink.md)), and a decoder of our own would need constants out of somebody else's. The owner chose this on 30 December, after deciding on the 29th that films are to be played at all.
+- **Not shown:** `bethesda logo.bik` and `mw_logo.bik` ("Bethesda Softworks Presents") at the start. The owner, 30 December: this is not a game of theirs, so it should not open as one.
 - **Before:** scripts that play a film carried on without it; recorded in `216a7f1`.
 
 ## 5. Reversals and corrected mistakes

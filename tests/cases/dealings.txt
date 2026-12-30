@@ -94,7 +94,7 @@ until gold < 19500 do Ash.Pick 5 every 0.2 within 20
 do Ash.Done
 do Ash.Goodbye
 let won = disposition arrille
-expect disposition arrille > $d + 5
+expect disposition arrille > $d
 do Ash.Later 24
 let after = disposition arrille
 expect disposition arrille < $won

@@ -241,7 +241,8 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 		// The idle groups of people, and the clips of levers and machines.
 		const FString Group = Text(0).ToLower();
 		const bool bLoop = Is(TEXT("LoopGroup"));
-		if (Self) UAshMovingComponent::Play(*State, *Self, Group, int32(Num(bLoop ? 2 : 1)), bLoop ? FMath::Max(1, int32(Num(1))) : -1);
+		const int32 Loops = bLoop ? int32(Num(1)) : 0;  // none: once, and it stays as it ends up (the ice wall on Solstheim, which stood up again)
+		if (Self) UAshMovingComponent::Play(*State, *Self, Group, int32(Num(bLoop ? 2 : 1)), Loops > 0 ? Loops : -1);
 		if (UAshWanderComponent* Wc = Me ? Me->FindComponentByClass<UAshWanderComponent>() : nullptr)
 			if (Group.StartsWith(TEXT("idle"))) Wc->PlayIdle(FCString::Atoi(*Group.RightChop(4)));
 		return true;

@@ -59,8 +59,9 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UDecalComponent>> Layers;               // colour, shine
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> LayerLooks;
 	UPROPERTY() TObjectPtr<UTexture2D> Map;
-	UPROPERTY() TObjectPtr<UTexture2D> Hollows;  // where water would gather, smooth: above 0 lower than what is about it, below 0 steep
-	void FindHollows();
+	UPROPERTY() TObjectPtr<UTexture2D> Hollows;  // where water would gather, smooth: above 0 low and level, below 0 steep or high
+	void FindHollows(float DeltaTime);
+	TFuture<TArray<float>> Finding;
 	float HollowsIn = 0.f;
 	bool bHollowsOld = false;
 	TArray<float> Heights;

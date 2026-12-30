@@ -1369,12 +1369,7 @@ void UAshSaveSubsystem::Tick(float DeltaTime)
 			const bool bScenery = WantsScenery();
 			bTitleConsidered = true;
 			AshOptions::Apply();
-			if (bScenery)  // the two logos, then the title
-			{
-				PoseScenery();
-				AshFilm::Play(GetGameInstance(), TEXT("bethesda logo.bik"));
-				AshFilm::Play(GetGameInstance(), TEXT("mw_logo.bik"), [Weak = TWeakObjectPtr<UAshSaveSubsystem>(this)]() { if (Weak.IsValid()) Weak->OpenTitle(); });
-			}
+			if (bScenery) OpenTitle();  // not the two logo films first: they would say that Bethesda presents this (D-21)
 		}
 		if (Minutes > 0.f && PlaySinceSave >= kSaveDoorGapSeconds && bArrived) Autosave(TEXT("door"));
 		bArrived = false;

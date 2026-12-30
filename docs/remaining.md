@@ -29,13 +29,13 @@ Written 30 December 2026, from the task cards, the feature audit (B-numbers), th
 | No | What | Card | Size | State |
 |---|---|---|---|---|
 | 12 | Mournhold under the open sky, with daylight and weather | E-4, B-020 | M | **done 30 December**; to be looked at |
-| 13 | Banners in the wind, silt striders, flowing lava, pictures that change | E-5, B-023 | L | **done 30 December**; to be looked at. Left: things that fade or appear by a clip (the ice wall, a storm's wind), clips in a file of their own (Azura's image) |
+| 13 | Banners in the wind, silt striders, flowing lava, pictures that change | E-5, B-023 | L | **done 30 December**; to be looked at. Things that fade or go out by a clip: done the same day (`the-ice-wall-falls-in-light`). Left: clips in a file of their own (Azura's image) |
 | 14 | Water thrown up by splashes; a sea floor beyond the edge of the land | E-6, B-091 | S | **done 30 December**; to be looked at |
 | 15 | Slow stretches outdoors; memory over long play; a sign while land loads | E-8, B-105, B-106, D19 | M | **done 30 December** as far as the processor goes: no standstill was found there. The graphics card's share is unmeasured, as is an hour with an art pack |
 | 16 | Who flees from a werewolf and who attacks by level; the bounty of a known werewolf (its sight, howl, sounds, claws before the eyes and body from behind: built 30 Dec) | B-056 | M | **done 30 December** (`the-weak-flee-the-beast`, `seen-to-change-shape`, `silver-bites-the-beast`) |
 | 17 | All layers of the original's models: glow, dark and shine pictures, lights inside models, lights that darken | B-058 | L | **done 30 December** (`pictures-over-pictures`). The data has no gloss, detail or bump pictures and no lights in models |
 | 18 | The films | E-1, B-021 | L | done 30 December; the sound to be heard by a person |
-| 19 | Puddles | E-10 | M | built, switched off; to be thought over |
+| 19 | Puddles | E-10 | M | **done 30 December**, made anew without a grid; the owner likes the pictures |
 
 ## 4. The original's own: screens and the start
 
@@ -56,7 +56,7 @@ Written 30 December 2026, from the task cards, the feature audit (B-numbers), th
 | 27 | What persuasion wins wears off; deals change a merchant's opinion; the player's numbers as magic has them; intruder and following lines | G-a, B-060 to B-062 | S | done 30 Dec |
 | 28 | Script orders reach whom they are meant for | G-c, B-083 | S | done 30 Dec, but for `Equip` on others (with row 1) |
 | 29 | Rest in dangerous places can be broken; none in the air or under water | G-c, B-055 | S | done 30 Dec |
-| 30 | A few second endings of small quests, and some walk-in events, have no test | Q, work log | S | **done 30 December** (`other-ends-*.txt`, 363 new cases); of 881 journal entries that no test waited for 120 are left, about 20 of which the data itself never reaches (work log) |
+| 30 | A few second endings of small quests, and some walk-in events, have no test | Q, work log | S | **done 30 December** (`other-ends-*.txt`, 363 new cases); of 881 journal entries that no test waited for 71 are left (`steps.txt` has the newest 47 cases), some 20 of which the data itself never reaches (work log) |
 
 ## 6. New in the remaster (PLAN.md section 5)
 

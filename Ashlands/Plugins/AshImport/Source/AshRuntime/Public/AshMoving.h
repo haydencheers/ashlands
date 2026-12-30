@@ -54,6 +54,8 @@ public:
 	float Turned() const { return float(Clock); }
 	// The furthest any piece has gone from where the file puts it: cm, or as many degrees.
 	float Furthest() const;
+	// How many of its pieces are to be seen now, and how many there are.
+	FIntPoint Seen() const;
 	const FAshMovingModel* GetModel() const { return Model; }
 	bool Bends() const { return Model && Model->Bend; }
 	// Whether someone is where one of its moving pieces is now (blades, spikes).
@@ -70,7 +72,13 @@ private:
 	FString ByWeather() const;  // what a banner that no script moves does next
 
 	const FAshMovingModel* Model = nullptr;  // kept by UAshAssetSubsystem
-	struct FHung { int32 Node; TWeakObjectPtr<UStaticMeshComponent> Seen, Solid; };
+	struct FHung
+	{
+		int32 Node;
+		TWeakObjectPtr<UStaticMeshComponent> Seen, Solid;
+		TArray<TWeakObjectPtr<class UMaterialInstanceDynamic>> Skins;  // of what fades
+		float Shown = -1.f;
+	};
 	TArray<FHung> Hung;
 	double Clock = 0.0;
 	float At = 0.f;            // on the file's own time line

@@ -333,13 +333,24 @@ const AnimClip* Moving::findClip(const std::string& name) const {
 
 bool Moving::cyclesUnder(int node) const {
     for (; node >= 0; node = nodes[size_t(node)].parent)
-        if (nodes[size_t(node)].cycles) return true;
+        if (const Node& n = nodes[size_t(node)]; n.cycles || (!n.shown.empty() && n.showBy.cycles) || (!n.fade.keys.empty() && n.fadeBy.cycles)) return true;
     return false;
+}
+
+bool Moving::showsUnder(int node) const {
+    for (; node >= 0; node = nodes[size_t(node)].parent)
+        if (!nodes[size_t(node)].shown.empty()) return true;
+    return false;
+}
+
+float Moving::Node::Look::at(float clipTime, double clock) const {
+    const double length = double(stop) - start;
+    return cycles && length > 0.01 ? start + float(std::fmod(clock * frequency + phase, length)) : clipTime;
 }
 
 bool Moving::playsUnder(int node) const {
     for (; node >= 0; node = nodes[size_t(node)].parent)
-        if (!nodes[size_t(node)].cycles && !nodes[size_t(node)].track.empty()) return true;
+        if (const Node& n = nodes[size_t(node)]; (!n.cycles && !n.track.empty()) || (!n.shown.empty() && !n.showBy.cycles) || (!n.fade.keys.empty() && !n.fadeBy.cycles)) return true;
     return false;
 }
 
@@ -365,7 +376,26 @@ void readTrack(const NifFile& nif, const NiAVObject& av, bool clips, Moving::Nod
             n.frequency = t->frequency;
             n.phase = t->phase;
         }
+        if (t->type == BlockType::NiVisController && (t->flags & 8) && (cycles || clips))
+            if (const auto* d = nif.get<NiVisData>(static_cast<const NiSingleDataController*>(t)->data)) {
+                n.shown = d->keys;
+                n.showBy = {cycles, t->frequency, t->phase, t->startTime, t->stopTime};
+            }
         c = t->next;
+    }
+    for (int32_t p : av.properties) {
+        const auto* m = nif.block(p) && nif.block(p)->type == BlockType::NiMaterialProperty ? static_cast<const NiObjectNET*>(nif.block(p)) : nullptr;
+        for (int32_t c = m ? m->controller : kNullRef; c != kNullRef;) {
+            const auto* t = nif.get<NiTimeController>(c);
+            if (!t) break;
+            const bool cycles = ((t->flags >> 1) & 3) != 2;
+            if (t->type == BlockType::NiAlphaController && (t->flags & 8) && (cycles || clips))
+                if (const auto* d = nif.get<NiFloatData>(static_cast<const NiSingleDataController*>(t)->data)) {
+                    n.fade = d->keys;
+                    n.fadeBy = {cycles, t->frequency, t->phase, t->startTime, t->stopTime};
+                }
+            c = t->next;
+        }
     }
 }
 
@@ -397,7 +427,7 @@ Moving movingParts(const NifFile& nif, const std::vector<MeshPart>& parts, const
             Moving::Node n;
             if (!(opts.ignoreRootNodeTransform && i + 1 == line.size() && i > 0)) n.rest = Transform::fromAV(*av, opts.convention);
             readTrack(nif, *av, !out.clips.empty(), n);
-            moves = moves || !n.track.empty();
+            moves = moves || n.alive();
             chain.push_back(std::move(n));
         }
         if (!moves) continue;
@@ -413,7 +443,7 @@ Moving movingParts(const NifFile& nif, const std::vector<MeshPart>& parts, const
             at = it->second;
         }
         // The shapes of one node share a piece: go up from what only goes along.
-        while (at >= 0 && out.nodes[size_t(at)].track.empty()) at = out.nodes[size_t(at)].parent;
+        while (at >= 0 && !out.nodes[size_t(at)].alive()) at = out.nodes[size_t(at)].parent;
         out.nodeOf[p] = at;
     }
     return out;
@@ -435,6 +465,22 @@ std::vector<Transform> movedBy(const Moving& m, float clipTime, double clock) {
         now[i] = n.parent >= 0 ? now[size_t(n.parent)] * here : here;
         rest[i] = n.parent >= 0 ? rest[size_t(n.parent)] * n.rest : n.rest;
         out[i] = now[i] * rest[i].inverse();
+    }
+    return out;
+}
+
+std::vector<float> seenAs(const Moving& m, float clipTime, double clock) {
+    std::vector<float> there(m.nodes.size(), 1.f), out(m.nodes.size(), 1.f);
+    for (size_t i = 0; i < m.nodes.size(); ++i) {
+        const Moving::Node& n = m.nodes[i];
+        there[i] = n.parent >= 0 ? there[size_t(n.parent)] : 1.f;
+        if (!n.shown.empty()) {
+            const float t = n.showBy.at(clipTime, clock);
+            bool on = n.shown.front().visible != 0;
+            for (const auto& k : n.shown) if (k.time <= t) on = k.visible != 0;
+            if (!on) there[i] = 0.f;
+        }
+        out[i] = there[i] * std::clamp(sampleKeys(n.fade, n.fadeBy.at(clipTime, clock), 1.f), 0.f, 1.f);
     }
     return out;
 }

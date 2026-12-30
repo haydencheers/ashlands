@@ -129,6 +129,10 @@ int main(int argc, char** argv) {
                         line += " g" + std::to_string(g) + "(" + std::to_string(uv->groups[g].interpolation) + "):";
                         for (const auto& k : uv->groups[g].keys) { std::snprintf(buf, sizeof buf, " %g=%g", k.time, k.value); line += buf; }
                     }
+                if (const auto* v = dynamic_cast<const NiVisData*>(nif.block(s->data)))
+                    for (const auto& k : v->keys) { std::snprintf(buf, sizeof buf, " %g=%d", k.time, k.visible); line += buf; }
+                if (const auto* f = dynamic_cast<const NiFloatData*>(nif.block(s->data)))
+                    for (const auto& k : f->keys.keys) { std::snprintf(buf, sizeof buf, " %g=%g", k.time, k.value); line += buf; }
                 if (const auto* m = dynamic_cast<const NiMorphData*>(nif.block(s->data))) {
                     std::snprintf(buf, sizeof buf, " morphs %zu verts %u rel %d", m->morphs.size(), m->numVertices, m->relativeTargets);
                     line += buf;

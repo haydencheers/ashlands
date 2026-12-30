@@ -51,6 +51,9 @@ The log is `Ashlands/Saved/Logs/Ashlands.log`; a packaged game has its own `Ashl
 | `Ash.Time` | `<hour> [speed]`, `pause`, `resume` | Sets the hour (0 to 24), without a new day. Speed is how much faster than ours time goes: 30 is normal, 0 stops it. Alone: says the time and day. **Saved.** | `Ash.Time 8` |
 | `Ash.Later` | `<hours>` | Lets so many hours pass at once: shops refill, the day goes on. **Saved.** | `Ash.Later 24` |
 | `Ash.Weather` | `[name] [now]` | Changes the weather outdoors: clear, cloudy, foggy, overcast, rain, thunder, ash, blight, snow, blizzard (or 0 to 9). It comes slowly, or at once with `now`; later it changes again by itself. Alone: says what it is. **Saved.** | `Ash.Weather rain now` |
+| `Ash.Puddles` | `number` | How far puddles spread in rain: 0 as made, 0.1 clearly more, -1 none. |
+| `Ash.Film` | `[file]` | Shows a film from the Video folder (needs FFmpeg), or ends the one that is playing. |
+| `Ash.Films` | `0, 1 or 2` | 0 passes films by, 1 shows them, 2 also in unattended runs. |
 | `Ash.Splash` | `[power]` | Water thrown up two metres ahead of you, from 200 (a step) to 750 (a leap off a bridge). | `Ash.Splash 700` |
 | `Ash.Strike` | `[seconds]` | A stroke of lightning now, in a thunderstorm; with a number it stands that long, for a picture. | `Ash.Strike 3` |
 | `Ash.View` | `behind|own [cm]` | Seen from behind, so many centimetres away (110 to 480), or from one's own eyes. In play: V, the wheel, or the View button held. | `Ash.View behind 300` |

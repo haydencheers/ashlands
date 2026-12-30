@@ -1015,6 +1015,12 @@ private:
 			TActorIterator<AAshWorldStreamer> It(World());
 			return It && Rest.Split(TEXT(","), &X, &Y) ? N(It->FarThings(FIntPoint(FCString::Atoi(*X), FCString::Atoi(*Y)))) : No(TEXT("no far view here"));
 		}
+		if (Head == TEXT("pieces"))  // of a thing that comes and goes in parts: how many of them are to be seen
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshMovingComponent* M = R ? R->GetOwner()->FindComponentByClass<UAshMovingComponent>() : nullptr;
+			return M ? N(M->Seen().X) : No(Rest + TEXT(" does not move by itself"));
+		}
 		if (Head == TEXT("moved") || Head == TEXT("moving"))  // of a lever or machine: how far its furthest piece has gone (cm or degrees); whether a script has it moving
 		{
 			const UAshReferenceComponent* R = Ref(Rest);

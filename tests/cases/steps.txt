@@ -1,0 +1,817 @@
+# Steps of quests that no other case waits for: one line of talk each, or one script. The one who says it is put before the player, and what the line
+# asks for is given (tools/untested-journal.pl drafted most of them, from the conditions in the data).
+
+case: steps-a1-1-findspymaster-12
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "caius cosades" 1 120 0
+wait here caius cosades == 1 within 3
+run Journal A1_1_FindSpymaster 11
+run Player->AddItem "bk_a1_1_caiuspackage" 1
+run @caius cosades: SetDisposition 100
+do Ash.Talk caius cosades
+wait speaker == caius cosades within 5
+run AddTopic "Report to Caius Cosades"
+ask report to caius cosades
+choose 1
+choose 4
+expect journal a1_1_findspymaster == 12
+
+case: steps-a1-4-muzgobinformant-25
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "caius cosades" 1 120 0
+wait here caius cosades == 1 within 3
+run Player->AddItem "bk_a1_4_sharnsnotes" 1
+run Journal A1_4_MuzgobInformant 20
+run @caius cosades: SetDisposition 100
+do Ash.Talk caius cosades
+wait speaker == caius cosades within 5
+run AddTopic "Orders"
+ask orders
+expect journal a1_4_muzgobinformant == 25
+
+case: steps-a2-1-meetsulmatuul-54
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "nibani maesa" 1 120 0
+wait here nibani maesa == 1 within 3
+run Journal A2_1_MeetSulMatuul 45
+run @nibani maesa: SetDisposition 100
+do Ash.Talk nibani maesa
+wait speaker == nibani maesa within 5
+run AddTopic "the Stranger"
+ask the stranger
+choose 1
+choose 2
+expect journal a2_1_meetsulmatuul == 54
+
+case: steps-a2-2-6thhouse-1
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "caius cosades" 1 120 0
+wait here caius cosades == 1 within 3
+run Journal A2_1_MeetSulMatuul 60
+run @caius cosades: SetDisposition 100
+do Ash.Talk caius cosades
+wait speaker == caius cosades within 5
+run AddTopic "Orders"
+ask orders
+choose 2
+expect journal a2_2_6thhouse == 1
+
+case: steps-a2-2-6thhouse-2
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "caius cosades" 1 120 0
+wait here caius cosades == 1 within 3
+run Journal A2_1_MeetSulMatuul 60
+run Journal A2_2_6thHouse 1
+run @caius cosades: SetDisposition 100
+do Ash.Talk caius cosades
+wait speaker == caius cosades within 5
+run AddTopic "Orders"
+ask orders
+choose 5
+expect journal a2_2_6thhouse == 2
+
+case: steps-a2-3-corpruskiller-30
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "divayth fyr" 1 120 0
+wait here divayth fyr == 1 within 3
+run PlaceAtPC "corprus_stalker_fyr03" 1 300 1
+pause 0.3
+run @corprus_stalker_fyr03: SetHealth 0
+wait dead corprus_stalker_fyr03 == 1 within 5
+run @divayth fyr: SetDisposition 100
+do Ash.Talk divayth fyr
+wait speaker == divayth fyr within 5
+expect journal a2_3_corpruskiller == 30
+
+case: steps-a2-4-milocaiusgone-5
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "caius cosades" 1 120 0
+wait here caius cosades == 1 within 3
+run Journal A2_3_CorprusCure 50
+run @caius cosades: SetDisposition 100
+do Ash.Talk caius cosades
+wait speaker == caius cosades within 5
+run AddTopic "promoted to Operative"
+ask promoted to operative
+expect journal a2_4_milocaiusgone == 5
+
+case: steps-a2-4-miloprisonsafe-100
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "grand inquisitor" 1 120 0
+wait here grand inquisitor == 1 within 3
+run Player->AddItem "indoril helmet" 1
+run Player->AddItem "indoril cuirass" 1
+run Player->AddItem "indoril pauldron left" 1
+run Player->AddItem "indoril pauldron right" 1
+run @grand inquisitor: SetDisposition 100
+do Ash.Talk grand inquisitor
+wait speaker == grand inquisitor within 5
+run AddTopic "proper authorization"
+ask proper authorization
+expect journal a2_4_miloprisonsafe == 100
+
+case: steps-b3-zainabbride-4
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "kaushad" 1 120 0
+wait here kaushad == 1 within 3
+run Journal A2_6_Incarnate 50
+run Player->AddItem "exquisite_shoes_01" 1
+run @kaushad: SetDisposition 100
+do Ash.Talk kaushad
+wait speaker == kaushad within 5
+run AddTopic "exquisite shoes"
+ask exquisite shoes
+expect journal b3_zainabbride == 4
+
+case: steps-b4-heartfire-5
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "han-ammu" 1 120 0
+wait here han-ammu == 1 within 3
+run Journal B4_KillWarLovers 5
+run Player->AddItem "heart_of_fire" 1
+run Journal B4_Robe 1
+run Journal B4_WarAxe 1
+run @han-ammu: SetDisposition 100
+do Ash.Talk han-ammu
+wait speaker == han-ammu within 5
+run AddTopic "want to be ashkhan"
+ask want to be ashkhan
+choose 1
+expect journal b4_heartfire == 5
+
+case: steps-b4-killwarlovers-41
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "han-ammu" 1 120 0
+wait here han-ammu == 1 within 3
+run Journal B4_KillWarLovers 5
+run Player->AddItem "robe_of_erur_dan" 1
+run Journal B4_HeartFire 1
+run Journal B4_WarAxe 1
+run @han-ammu: SetDisposition 100
+do Ash.Talk han-ammu
+wait speaker == han-ammu within 5
+run AddTopic "want to be ashkhan"
+ask want to be ashkhan
+choose 1
+expect journal b4_killwarlovers == 41
+
+case: steps-b4-killwarlovers-42
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "han-ammu" 1 120 0
+wait here han-ammu == 1 within 3
+run Journal B4_KillWarLovers 5
+run Player->AddItem "heart_of_fire" 1
+run Journal B4_Robe 1
+run Journal B4_WarAxe 1
+run @han-ammu: SetDisposition 100
+do Ash.Talk han-ammu
+wait speaker == han-ammu within 5
+run AddTopic "want to be ashkhan"
+ask want to be ashkhan
+choose 1
+expect journal b4_killwarlovers == 42
+
+case: steps-b4-killwarlovers-43
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "han-ammu" 1 120 0
+wait here han-ammu == 1 within 3
+run Journal B4_KillWarLovers 5
+run Journal B4_Robe 1
+run Player->AddItem "war_axe_airan_ammu" 1
+run Journal B4_HeartFire 1
+run @han-ammu: SetDisposition 100
+do Ash.Talk han-ammu
+wait speaker == han-ammu within 5
+run AddTopic "want to be ashkhan"
+ask want to be ashkhan
+choose 1
+expect journal b4_killwarlovers == 43
+
+case: steps-b4-killwarlovers-55
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "manirai" 1 120 0
+wait here manirai == 1 within 3
+run Journal B4_KillWarLovers 50
+run @manirai: SetDisposition 100
+do Ash.Talk manirai
+wait speaker == manirai within 5
+run AddTopic "Seizing of the Erabenimsun"
+ask seizing of the erabenimsun
+expect journal b4_killwarlovers == 55
+
+case: steps-b4-robe-5
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "han-ammu" 1 120 0
+wait here han-ammu == 1 within 3
+run Journal B4_KillWarLovers 5
+run Player->AddItem "robe_of_erur_dan" 1
+run Journal B4_HeartFire 1
+run Journal B4_WarAxe 1
+run @han-ammu: SetDisposition 100
+do Ash.Talk han-ammu
+wait speaker == han-ammu within 5
+run AddTopic "want to be ashkhan"
+ask want to be ashkhan
+choose 1
+expect journal b4_robe == 5
+
+case: steps-b4-waraxe-5
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "han-ammu" 1 120 0
+wait here han-ammu == 1 within 3
+run Journal B4_KillWarLovers 5
+run Journal B4_Robe 1
+run Player->AddItem "war_axe_airan_ammu" 1
+run Journal B4_HeartFire 1
+run @han-ammu: SetDisposition 100
+do Ash.Talk han-ammu
+wait speaker == han-ammu within 5
+run AddTopic "want to be ashkhan"
+ask want to be ashkhan
+choose 1
+expect journal b4_waraxe == 5
+
+case: steps-b5-redoranhort-70
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "athyn sarethi" 1 120 0
+wait here athyn sarethi == 1 within 3
+run Journal A2_6_Incarnate 50
+run Journal B5_MorvaynHort 50
+run Journal B5_LlethriHort 50
+run Journal B5_RamoranHort 50
+run Journal B5_VenimHort 50
+run Journal B5_SarethiHort 50
+run @athyn sarethi: SetDisposition 100
+do Ash.Talk athyn sarethi
+wait speaker == athyn sarethi within 5
+run AddTopic "Redoran Hortator"
+ask redoran hortator
+choose 3
+expect journal b5_redoranhort == 70
+
+case: steps-b7-telvannihort-60
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "nibani maesa" 1 120 0
+wait here nibani maesa == 1 within 3
+run PCJoinFaction "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run PCRaiseRank "Telvanni"
+run set TelvanniDead to 6
+run Journal A2_6_Incarnate 50
+run @nibani maesa: SetDisposition 100
+do Ash.Talk nibani maesa
+wait speaker == nibani maesa within 5
+run AddTopic "Telvanni Hortator"
+ask telvanni hortator
+expect journal b7_telvannihort == 60
+
+case: steps-b8-meetvivec-1
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "athyn sarethi" 1 120 0
+wait here athyn sarethi == 1 within 3
+run Journal A2_6_Incarnate 50
+run Journal B5_MorvaynHort 50
+run Journal B5_LlethriHort 50
+run Journal B5_RamoranHort 50
+run Journal B5_VenimHort 50
+run Journal B5_SarethiHort 50
+run @athyn sarethi: SetDisposition 100
+do Ash.Talk athyn sarethi
+wait speaker == athyn sarethi within 5
+run AddTopic "Redoran Hortator"
+ask redoran hortator
+choose 3
+expect journal b8_meetvivec == 1
+
+case: steps-b8-meetvivec-20
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "ordinator_high fane" 1 120 0
+wait here ordinator_high fane == 1 within 3
+run Journal B8_MeetVivec 5
+run @ordinator_high fane: SetDisposition 100
+do Ash.Talk ordinator_high fane
+wait speaker == ordinator_high fane within 5
+run AddTopic "your plan"
+ask your plan
+expect journal b8_meetvivec == 20
+
+case: steps-b8-meetvivec-25
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "tholer saryoni" 1 120 0
+wait here tholer saryoni == 1 within 3
+run Journal B8_All_Hortator 50
+run Journal B8_All_Nerevarine 50
+run PlaceAtPC "ordinator_high fane" 1 400 1
+pause 0.3
+run @ordinator_high fane: SetHealth 0
+wait dead ordinator_high fane == 1 within 5
+run @tholer saryoni: SetDisposition 100
+do Ash.Talk tholer saryoni
+wait speaker == tholer saryoni within 5
+run AddTopic "Temple's doctrine"
+ask temple's doctrine
+choose 1
+expect journal b8_meetvivec == 25
+
+case: steps-bm-frostgiant1-81
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "bm_riekling_krish_uniqu" 1 120 0
+wait here bm_riekling_krish_uniqu == 1 within 3
+run Journal BM_FrostGiant1 30
+run set trollsdead to 8
+run @bm_riekling_krish_uniqu: SetDisposition 100
+do Ash.Talk bm_riekling_krish_uniqu
+wait speaker == bm_riekling_krish_uniqu within 5
+run AddTopic "get upstairs"
+ask get upstairs
+expect journal bm_frostgiant1 == 81
+
+case: steps-bm-skaalattack-100
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "korst wind-eye" 1 120 0
+wait here korst wind-eye == 1 within 3
+run Journal BM_SkaalAttack 30
+run @korst wind-eye: set hasdisease to 0
+run @korst wind-eye: SetDisposition 100
+do Ash.Talk korst wind-eye
+wait speaker == korst wind-eye within 5
+run AddTopic "been infected"
+ask been infected
+expect journal bm_skaalattack == 100
+
+case: steps-cx-backpath-55
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "yagrum bagarn" 1 120 0
+wait here yagrum bagarn == 1 within 3
+run Journal CX_BackPath 25
+run Player->AddItem "misc_wraithguard_no_equip" 1
+run Player->SetHealth 220
+run @yagrum bagarn: set localdaysPassed to 1
+run @yagrum bagarn: SetDisposition 100
+do Ash.Talk yagrum bagarn
+wait speaker == yagrum bagarn within 5
+run AddTopic "mythopoeic enchantments"
+ask mythopoeic enchantments
+choose 1
+expect journal cx_backpath == 55
+
+case: steps-hr-honorchallenge-200
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "athyn sarethi" 1 120 0
+wait here athyn sarethi == 1 within 3
+run @athyn sarethi: set duelOndresNerano to 2
+run @athyn sarethi: SetDisposition 100
+do Ash.Talk athyn sarethi
+wait speaker == athyn sarethi within 5
+run AddTopic "slander"
+ask slander
+expect journal hr_honorchallenge == 200
+
+case: steps-ht-monopoly-200
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "aryon" 1 120 0
+wait here aryon == 1 within 3
+run set MonopolyVotes to -1
+run @aryon: SetDisposition 100
+do Ash.Talk aryon
+wait speaker == aryon within 5
+run AddTopic "Mages Guild monopoly"
+ask mages guild monopoly
+expect journal ht_monopoly == 200
+
+case: steps-ic14-ponius-10
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "canctunian ponius" 1 120 0
+wait here canctunian ponius == 1 within 3
+run Journal IC14_Ponius 1
+run @canctunian ponius: SetDisposition 100
+do Ash.Talk canctunian ponius
+wait speaker == canctunian ponius within 5
+run AddTopic "1000-drake pledge"
+ask 1000-drake pledge
+choose 2
+expect journal ic14_ponius == 10
+
+case: steps-ic18-silver-staff-2
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "kaye" 1 120 0
+wait here kaye == 1 within 3
+run @kaye: SetDisposition 100
+do Ash.Talk kaye
+wait speaker == kaye within 5
+run AddTopic "Silver Staff of Shaming"
+ask silver staff of shaming
+expect journal ic18_silver_staff == 2
+
+case: steps-ic27-oracle-a-50
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "adusamsi assurnarairan" 1 120 0
+wait here adusamsi assurnarairan == 1 within 3
+run Journal IC27_Oracle_A 10
+run Player->AddItem "Adusamsi's_Ring" 1
+run @adusamsi assurnarairan: SetDisposition 100
+do Ash.Talk adusamsi assurnarairan
+wait speaker == adusamsi assurnarairan within 5
+expect journal ic27_oracle_a == 50
+
+case: steps-ic2-muck-20
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "chaplain ogrul" 1 120 0
+wait here chaplain ogrul == 1 within 3
+run Journal IC2_Muck 1
+run @chaplain ogrul: SetDisposition 100
+do Ash.Talk chaplain ogrul
+wait speaker == chaplain ogrul within 5
+run AddTopic "return your favor"
+ask return your favor
+choose 5
+expect journal ic2_muck == 20
+
+case: steps-ic4-scrib-a-1
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "dinok" 1 120 0
+wait here dinok == 1 within 3
+run Journal IC4_scrib_A 1
+run @dinok: SetDisposition 100
+do Ash.Talk dinok
+wait speaker == dinok within 5
+run AddTopic "scrib jelly"
+ask scrib jelly
+expect journal ic4_scrib_a == 1
+
+case: steps-ic-guide-2
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "ygfa" 1 120 0
+wait here ygfa == 1 within 3
+run Journal MS_Piernette 100
+run @ygfa: SetDisposition 100
+do Ash.Talk ygfa
+wait speaker == ygfa within 5
+run AddTopic "join the Imperial Cult"
+ask join the imperial cult
+choose 1
+expect journal ic_guide == 2
+
+case: steps-il-blueprints-10
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "general darius" 1 120 0
+wait here general darius == 1 within 3
+run Journal IL_TalosTreason 100
+run @general darius: SetDisposition 100
+do Ash.Talk general darius
+wait speaker == general darius within 5
+run AddTopic "Anumidium"
+ask anumidium
+expect journal il_blueprints == 10
+
+case: steps-il-blueprints-100
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "general darius" 1 120 0
+wait here general darius == 1 within 3
+run Player->AddItem "misc_dwrv_artifact30" 1
+run @general darius: SetDisposition 100
+do Ash.Talk general darius
+wait speaker == general darius within 5
+run AddTopic "Anumidium"
+ask anumidium
+choose 1
+expect journal il_blueprints == 100
+
+case: steps-mv-thieftrader-90
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "lucan ostorius2" 1 120 0
+wait here lucan ostorius2 == 1 within 3
+run @lucan ostorius2: SetDisposition 100
+do Ash.Talk lucan ostorius2
+wait speaker == lucan ostorius2 within 5
+expect journal mv_thieftrader == 90
+
+case: steps-mv-thieftrader-105
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "yak gro-skandar" 1 120 0
+wait here yak gro-skandar == 1 within 3
+run PCJoinFaction "Thieves Guild"
+run Journal MV_ThiefTrader 20
+run Player->AddItem "silver staff" 1
+run Player->AddItem "silver flameblade" 1
+run Player->AddItem "silver war axe" 1
+run Player->AddItem "steel shortsword" 1
+run @yak gro-skandar: SetDisposition 100
+do Ash.Talk yak gro-skandar
+wait speaker == yak gro-skandar within 5
+run AddTopic "Lucan's shipment"
+ask lucan's shipment
+expect journal mv_thieftrader == 105
+
+case: steps-mv-victimromance-105
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "maurrie aurmine" 1 120 0
+wait here maurrie aurmine == 1 within 3
+run Journal MV_VictimRomance 60
+run Player->AddItem "bk_notefromnelos" 1
+run @maurrie aurmine: SetDisposition 100
+do Ash.Talk maurrie aurmine
+wait speaker == maurrie aurmine within 5
+run AddTopic "note from Nelos"
+ask note from nelos
+expect journal mv_victimromance == 105
+
+case: steps-tg-manorkey-50
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "sovor trandel" 1 120 0
+wait here sovor trandel == 1 within 3
+run Journal TG_ManorKey 30
+run @sovor trandel: SetDisposition 100
+do Ash.Talk sovor trandel
+wait speaker == sovor trandel within 5
+run AddTopic "Bribe Success"
+ask bribe success
+expect journal tg_manorkey == 50
+
+case: steps-town-balmora-10
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "traven marvos" 1 120 0
+wait here traven marvos == 1 within 3
+run @traven marvos: SetDisposition 100
+do Ash.Talk traven marvos
+wait speaker == traven marvos within 5
+run AddTopic "little secret"
+ask little secret
+expect journal town_balmora == 10
+
+case: steps-town-sadrith-80
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "angaredhel" 1 120 0
+wait here angaredhel == 1 within 3
+run Journal town_Sadrith 35
+run Player->AddItem "bk_uleni's_papers" 1
+run @angaredhel: SetDisposition 100
+do Ash.Talk angaredhel
+wait speaker == angaredhel within 5
+run AddTopic "work"
+ask work
+choose 3
+choose 10
+expect journal town_sadrith == 80
+
+case: steps-town-sadrith-90
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "angaredhel" 1 120 0
+wait here angaredhel == 1 within 3
+run Journal town_Sadrith 35
+run Player->AddItem "bk_uleni's_papers" 1
+run @angaredhel: SetDisposition 100
+do Ash.Talk angaredhel
+wait speaker == angaredhel within 5
+run AddTopic "work"
+ask work
+choose 3
+choose 12
+expect journal town_sadrith == 90
+
+case: steps-town-tel-vos-ashur-5
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "ashur-dan" 1 120 0
+wait here ashur-dan == 1 within 3
+run Journal town_Tel_Vos 10
+run @ashur-dan: SetDisposition 100
+do Ash.Talk ashur-dan
+wait speaker == ashur-dan within 5
+run AddTopic "trade goods wanted"
+ask trade goods wanted
+expect journal town_tel_vos_ashur == 5
+
+case: steps-tr-mazedband-30
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "fedris hler" 1 120 0
+wait here fedris hler == 1 within 3
+run Journal TR_MazedBand 30
+run @fedris hler: SetDisposition 100
+do Ash.Talk fedris hler
+wait speaker == fedris hler within 5
+run AddTopic "Barilzar's Mazed Band"
+ask barilzar's mazed band
+expect journal tr_mazedband == 30
+
+case: steps-va-vampblood2-15
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "raven omayn" 1 120 0
+wait here raven omayn == 1 within 3
+run set PCVampire to 1
+run Journal VA_VampBlood 50
+run @raven omayn: SetDisposition 100
+do Ash.Talk raven omayn
+wait speaker == raven omayn within 5
+run AddTopic "Quarra Blood Potion"
+ask quarra blood potion
+expect journal va_vampblood2 == 15
+
+case: steps-va-vampcult-70
+cell: Vivec, Arena Pit
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run PlaceAtPC "irarak" 1 120 0
+wait here irarak == 1 within 3
+run Journal VA_VampCult 70
+run set PCVampire to 1
+run set VampClan to 3
+run @irarak: SetDisposition 100
+do Ash.Talk irarak
+wait speaker == irarak within 5
+expect journal va_vampcult == 70
+
+case: steps-c0-act-c-10
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run Player->AddItem "keening" 1
+wait journal C0_Act_C == 10 within 3
+
+case: steps-bm-wildhunt-50-and-70
+cell: Vivec, Arena Pit
+run Player->AddItem "key_hircine1" 1
+wait journal BM_WildHunt == 50 within 3
+run Player->AddItem "key_hircine2" 1
+wait journal BM_WildHunt == 70 within 3

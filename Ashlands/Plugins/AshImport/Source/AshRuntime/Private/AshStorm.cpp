@@ -5,6 +5,7 @@
 #include "AshPlayer.h"
 #include "AshSky.h"
 
+#include "Async/Async.h"
 #include "Components/DecalComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -25,6 +26,7 @@ namespace
 {
 enum { Near, Far, Splash, Ash, Snow, Bolt, LayerCount };
 constexpr float kNothing = -1.0e9f;
+TAutoConsoleVariable<float> CVarAshPuddles(TEXT("Ash.Puddles"), 0.f, TEXT("How far puddles spread in rain: 0 as made, 0.1 clearly more, -1 none"));
 // Red Mountain's mouth (cm): ash and blight blow away from it.
 const FVector2D kRedMountain(26400.0, -91900.0);
 
@@ -100,8 +102,8 @@ bool UAshStormComponent::Build()
 {
 	if (bFailed) return false;
 	if (Meshes.Num()) return true;
-	UMaterialInterface *FallLook = StormMaster(TEXT("M_AshSkyfall")), *DustLook = StormMaster(TEXT("M_AshDust")), *CoverLook = StormMaster(TEXT("M_AshGround")), *ShineLook = StormMaster(TEXT("M_AshGroundWet"));
-	if (!FallLook || !DustLook || !CoverLook || !ShineLook) { bFailed = true; UE_LOG(LogAshStorm, Warning, TEXT("No materials for the weather")); return false; }
+	UMaterialInterface *FallLook = StormMaster(TEXT("M_AshSkyfall")), *DustLook = StormMaster(TEXT("M_AshDust")), *CoverLook = StormMaster(TEXT("M_AshGround")), *ShineLook = StormMaster(TEXT("M_AshGroundWet")), *PuddleLook = StormMaster(TEXT("M_AshPuddle"));
+	if (!FallLook || !DustLook || !CoverLook || !ShineLook || !PuddleLook) { bFailed = true; UE_LOG(LogAshStorm, Warning, TEXT("No materials for the weather")); return false; }
 
 	const double Began = FPlatformTime::Seconds();
 	Map = UTexture2D::CreateTransient(kSide, kSide, PF_R32_FLOAT);
@@ -189,7 +191,7 @@ bool UAshStormComponent::Build()
 		Clouds.Add(C);
 		CloudLooks.Add(Look);
 	}
-	for (UMaterialInterface* Master : {CoverLook, ShineLook})
+	for (UMaterialInterface* Master : {CoverLook, ShineLook, PuddleLook})
 	{
 		UMaterialInstanceDynamic* Look = UMaterialInstanceDynamic::Create(Master, this);
 		Look->SetTextureParameterValue(TEXT("Map"), Map);
@@ -201,6 +203,7 @@ bool UAshStormComponent::Build()
 		D->DecalSize = FVector(6000.f, 14000.f, 14000.f);
 		D->SetWorldRotation(FRotator(-90.f, 0.f, 0.f));
 		D->SetFadeScreenSize(0.f);
+		D->SetSortOrder(Layers.Num());  // the water over the wet
 		D->SetDecalMaterial(Look);
 		D->SetVisibility(false);
 		D->RegisterComponent();
@@ -245,39 +248,72 @@ void UAshStormComponent::LookDown(const FVector& Eye)
 	Map->UpdateTextureRegions(0, 1, Region, kSide * sizeof(float), sizeof(float), Copy, [](uint8* Data, const FUpdateTextureRegion2D* Rg) { FMemory::Free(Data); delete Rg; });
 }
 
-// Water gathers where the ground is lower than what is about it, and runs off where it is steep. For each place: how much higher its
-// neighbours are on the whole, and the slope of the plane through them, both smooth, so that nothing of the land's own triangles shows.
-void UAshStormComponent::FindHollows()
+// Water gathers where the ground is low and level. The old land is a grid of triangles 1.7 m wide, so the heights are first smoothed over
+// more than that: nothing narrower than some four metres says anything here. Worked out beside the game.
+static TArray<float> StormHollows(const TArray<float>& Heights, int32 Side, float Cell, float Nothing)
 {
-	constexpr int32 kReach = 4;
-	static const TArray<FVector3f> About = [] { TArray<FVector3f> A; for (int32 Y = -kReach; Y <= kReach; ++Y) for (int32 X = -kReach; X <= kReach; ++X) if (X || Y) A.Add(FVector3f(X, Y, FMath::Exp(-(X * X + Y * Y) / 7.f))); return A; }();
-	TArray<float> Raw, Out;
-	Raw.SetNumUninitialized(kSide * kSide);
-	Out.SetNumUninitialized(kSide * kSide);
-	const auto At = [](int32 X, int32 Y) { return ((Y + kSide) % kSide) * kSide + (X + kSide) % kSide; };
-	for (int32 Y = 0; Y < kSide; ++Y)
-		for (int32 X = 0; X < kSide; ++X)
+	constexpr int32 kReach = 8;
+	const auto At = [Side](int32 X, int32 Y) { return ((Y + Side) % Side) * Side + (X + Side) % Side; };
+	TArray<FVector4f> About;
+	for (int32 Y = -kReach; Y <= kReach; ++Y)
+		for (int32 X = -kReach; X <= kReach; ++X)
+			About.Add(FVector4f(X, Y, FMath::Exp(-(X * X + Y * Y) / (2.f * 2.4f * 2.4f)), FMath::Exp(-(X * X + Y * Y) / (2.f * 5.f * 5.f))));
+	TArray<float> Near, Out;
+	TArray<float> Low;
+	Near.SetNumUninitialized(Side * Side);
+	Low.SetNumUninitialized(Side * Side);
+	Out.SetNumUninitialized(Side * Side);
+	for (int32 Y = 0; Y < Side; ++Y)
+		for (int32 X = 0; X < Side; ++X)
 		{
 			const float Here = Heights[At(X, Y)];
-			float Sum = 0.f, Weight = 0.f, SX = 0.f, SY = 0.f, WX = 0.f, WY = 0.f;
-			if (Here > kNothing)
-				for (const FVector3f& N : About)
+			float A = 0.f, AW = 0.f, B = 0.f, BW = 0.f;
+			if (Here > Nothing)
+				for (const FVector4f& N : About)
 				{
 					const float Up = Heights[At(X + int32(N.X), Y + int32(N.Y))] - Here;
-					if (FMath::Abs(Up) > 110.f) continue;  // a wall or a roof is no part of the ground
-					Sum += Up * N.Z; Weight += N.Z;
-					SX += N.X * Up * N.Z; WX += N.X * N.X * N.Z;
-					SY += N.Y * Up * N.Z; WY += N.Y * N.Y * N.Z;
+					if (FMath::Abs(Up) > 160.f) continue;  // a wall or a roof is no part of the ground
+					A += Up * N.Z; AW += N.Z;
+					B += Up * N.W; BW += N.W;
 				}
-			if (Weight < 1.f || WX < 1.f || WY < 1.f) { Raw[At(X, Y)] = -1.f; continue; }
-			const float Slope = FMath::Sqrt(FMath::Square(SX / WX) + FMath::Square(SY / WY)) / kCell;
-			Raw[At(X, Y)] = FMath::Clamp(Sum / Weight / 7.f - FMath::Max(0.f, Slope - 0.035f) * 9.f, -1.5f, 1.5f);
+			Near[At(X, Y)] = AW > 0.f ? Here + A / AW : Nothing;
+			Low[At(X, Y)] = AW > 0.f ? FMath::Clamp((B / BW - A / AW) / 9.f, -1.f, 1.f) : -1.f;
 		}
-	for (int32 Y = 0; Y < kSide; ++Y)
-		for (int32 X = 0; X < kSide; ++X)
-			Out[At(X, Y)] = 0.25f * Raw[At(X, Y)] + 0.125f * (Raw[At(X - 1, Y)] + Raw[At(X + 1, Y)] + Raw[At(X, Y - 1)] + Raw[At(X, Y + 1)])
-				+ 0.0625f * (Raw[At(X - 1, Y - 1)] + Raw[At(X + 1, Y - 1)] + Raw[At(X - 1, Y + 1)] + Raw[At(X + 1, Y + 1)]);
-	if (!Hollows->GetResource()) return;
+	for (int32 Y = 0; Y < Side; ++Y)
+		for (int32 X = 0; X < Side; ++X)
+		{
+			const float E = Near[At(X + 2, Y)], W = Near[At(X - 2, Y)], N = Near[At(X, Y + 2)], S = Near[At(X, Y - 2)];
+			const float Slope = FMath::Min(FMath::Min(E, W), FMath::Min(N, S)) > Nothing ? FMath::Sqrt(FMath::Square(E - W) + FMath::Square(N - S)) / (4.f * Cell) : 1.f;
+			Out[At(X, Y)] = FMath::Clamp(Low[At(X, Y)] * 0.6f - FMath::Max(0.f, Slope - 0.04f) * 9.f, -1.5f, 1.f);
+		}
+	for (int32 Pass = 0; Pass < 2; ++Pass)
+	{
+		Near = Out;
+		for (int32 Y = 0; Y < Side; ++Y)
+			for (int32 X = 0; X < Side; ++X)
+			{
+				float Sum = 0.f;
+				for (int32 V = -1; V <= 1; ++V) for (int32 U = -1; U <= 1; ++U) Sum += Near[At(X + U, Y + V)];
+				Out[At(X, Y)] = Sum / 9.f;
+			}
+	}
+	return Out;
+}
+
+void UAshStormComponent::FindHollows(float DeltaTime)
+{
+	HollowsIn -= DeltaTime;
+	if (!Finding.IsValid())
+	{
+		if (HollowsIn > 0.f || !bHollowsOld || Wet <= 0.01f) return;
+		bHollowsOld = false;
+		HollowsIn = 0.4f;
+		Finding = Async(EAsyncExecution::ThreadPool, [Of = Heights]() { return StormHollows(Of, kSide, kCell, kNothing); });
+		return;
+	}
+	if (!Finding.IsReady() || !Hollows->GetResource()) return;
+	const TArray<float> Out = Finding.Get();
+	Finding = {};
 	const int32 Bytes = Out.Num() * sizeof(float);
 	uint8* Copy = static_cast<uint8*>(FMemory::Malloc(Bytes));
 	FMemory::Memcpy(Copy, Out.GetData(), Bytes);
@@ -354,7 +390,7 @@ void UAshStormComponent::Show(const FAshAir& Air, float DeltaTime)
 		return;
 	}
 	LookDown(Eye);
-	if ((HollowsIn -= DeltaTime) <= 0.f && bHollowsOld && Wet > 0.01f) { FindHollows(); bHollowsOld = false; HollowsIn = 0.4f; }
+	FindHollows(DeltaTime);
 	const FLinearColor Mid(float((Middle.X + 0.5) * kCell), float((Middle.Y + 0.5) * kCell), 0.f);
 	const float Bright = FMath::Lerp(0.10f, 1.f, Air.Light);
 	for (UMaterialInstanceDynamic* L : Looks)
@@ -424,7 +460,7 @@ void UAshStormComponent::Show(const FAshAir& Air, float DeltaTime)
 	FLinearColor Cover(0.f, 0.f, 0.f);
 	if (White > Dusty) Cover = FLinearColor(0.80f, 0.84f, 0.90f);
 	else if (Dusty > 0.f) Cover = FMath::Lerp(FLinearColor(0.20f, 0.165f, 0.135f), FLinearColor(0.20f, 0.10f, 0.075f), Dust > 0.f ? Air.Blight / Dust : 0.f);
-	for (int32 I = 0; I < 2; ++I)
+	for (int32 I = 0; I < Layers.Num(); ++I)
 	{
 		const bool bShown = I == 0 ? FMath::Max(Lies, Wet) > 0.01f : Wet > 0.01f;
 		if (Layers[I]->IsVisible() != bShown) Layers[I]->SetVisibility(bShown);
@@ -433,6 +469,8 @@ void UAshStormComponent::Show(const FAshAir& Air, float DeltaTime)
 		LayerLooks[I]->SetVectorParameterValue(TEXT("Mid"), Mid);
 		LayerLooks[I]->SetVectorParameterValue(TEXT("Eye"), FLinearColor(Eye));
 		LayerLooks[I]->SetScalarParameterValue(TEXT("Wet"), Wet);
+		LayerLooks[I]->SetScalarParameterValue(TEXT("More"), CVarAshPuddles.GetValueOnGameThread());
+		if (I == 2) LayerLooks[I]->SetScalarParameterValue(TEXT("Rain"), Air.Rain);
 		LayerLooks[I]->SetScalarParameterValue(TEXT("Lies"), Lies);
 		LayerLooks[I]->SetScalarParameterValue(TEXT("Most"), White > Dusty ? 0.94f : 0.62f);
 		LayerLooks[I]->SetVectorParameterValue(TEXT("Colour"), Cover);

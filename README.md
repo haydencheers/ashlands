@@ -44,17 +44,19 @@ The whole account, with dates and what the record cannot prove, is in [docs/prov
 
 ## What works
 Walking the whole world and its interiors, talking, trading, fighting, magic, crafting, crime, levelling, quests with a journal and markers, saving, with keyboard and mouse or a controller. Tests
-play the main quest, those of both expansions, the three Great Houses and most guilds to their ends, jumping from place to place. By our own count about 4 in 10 behaviours of the original are whole, nearly 6 in 10 partly there, and a
-few missing. What is left: [docs/plan-to-finish.md](docs/plan-to-finish.md); known faults: [docs/defects.md](docs/defects.md).
+play the main quest, those of both expansions, the three Great Houses and most guilds to their ends, jumping from place to place. The gaps that
+a count on 29 December found in the original's behaviour have been worked through since, but for some left out on purpose; much of that is tested by machine only and
+has not been played by a person. What is left: [docs/remaining.md](docs/remaining.md); known faults: [docs/defects.md](docs/defects.md).
 Expect bugs, and keep your saves.
 
 The rules are on purpose not all the original's: blows always land, for one ([PLAN.md](PLAN.md), section 5).
 
 ## Playing it
 You need Windows, a graphics card that can trace rays for the full light (without, it falls back to simpler light), Unreal Engine 5.9 from the Epic Games Launcher, Visual Studio with C++, and
-Morrowind with Tribunal and Bloodmoon, in English. Only the Steam edition's files are known to the ownership check so far.
+Morrowind with Tribunal and Bloodmoon, in English. **Only the Steam edition works so far.** The game recognises your copy by its files, and it knows only
+Steam's. Copies from the CDs or from GOG are looked for as well, but are turned away for now, even though they are just as genuine: nobody here has one to take the fingerprints of its files from.
 
-1. Install the original. The game looks for it through Steam and in the usual folders, and asks for the folder if it finds nothing. (`ASH_MW_DATA` can name the `Data Files` folder too.)
+1. Install the original. The game looks for it through Steam and in the usual folders, and asks for the folder if it finds nothing. That is: the original's own entry in the Windows registry and GOG's usual folders. (`ASH_MW_DATA` can name the `Data Files` folder too.)
 2. `bash tools/build.sh` (Git Bash; set `UE_ROOT` if Unreal is not in `Epic Games\UE_5.9` in your user folder).
 3. For the films (the opening, the dreams, the endings): install FFmpeg, for instance with `winget install BtbN.FFmpeg.LGPL.9.0`, or put `ffmpeg.exe` into `Ashlands\FFmpeg`. The game starts it to read the films from your own
    install as they play. Without it they are passed by, and nothing else changes.

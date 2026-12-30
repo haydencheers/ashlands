@@ -17,6 +17,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/UObjectIterator.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshMoving, Log, All);
@@ -73,6 +74,9 @@ void UAshMovingComponent::Dress(AStaticMeshActor* A, const FAshMovingModel& Mode
 		FHung& H = C->Hung.AddDefaulted_GetRef();
 		H.Node = P.Node;
 		if (P.Seen) H.Seen = Hang(P.Seen, false, false);
+		if (H.Seen.IsValid() && !Model.Moves.nodes[size_t(P.Node)].fade.keys.empty())
+			for (int32 I = 0; I < H.Seen->GetNumMaterials(); ++I)
+				if (UMaterialInstanceDynamic* Skin = H.Seen->CreateDynamicMaterialInstance(I)) H.Skins.Add(Skin);
 		if (P.Solid) H.Solid = Hang(P.Solid, true, false);
 	}
 	A->AddInstanceComponent(C);
@@ -254,8 +258,16 @@ void UAshMovingComponent::Pose()
 {
 	if (Model->Bend) return;
 	const std::vector<ash::nif::Transform> Gone = ash::nif::movedBy(Model->Moves, At, Clock);
-	for (const FHung& H : Hung)
+	const std::vector<float> There = ash::nif::seenAs(Model->Moves, At, Clock);
+	for (FHung& H : Hung)
 	{
+		const float Shown = There[size_t(H.Node)];
+		if (UStaticMeshComponent* M = H.Seen.Get(); M && Shown != H.Shown)
+		{
+			H.Shown = Shown;
+			M->SetVisibility(Shown > 0.004f);
+			for (const auto& Skin : H.Skins) if (Skin.IsValid()) Skin->SetScalarParameterValue(TEXT("Alpha"), Shown);
+		}
 		const FTransform T = MovingTransform(Gone[size_t(H.Node)]);
 		if (UStaticMeshComponent* M = H.Seen.Get()) M->SetRelativeTransform(T);
 		if (UStaticMeshComponent* M = H.Solid.Get()) M->SetRelativeTransform(T);
@@ -268,6 +280,13 @@ bool UAshMovingComponent::Touches(const AActor& Who) const
 	for (const FHung& H : Hung)
 		if (const UStaticMeshComponent* M = H.Seen.IsValid() ? H.Seen.Get() : H.Solid.Get(); M && M->Bounds.GetBox().Intersect(Body)) return true;
 	return false;
+}
+
+FIntPoint UAshMovingComponent::Seen() const
+{
+	FIntPoint Out(0, 0);
+	for (const FHung& H : Hung) if (H.Seen.IsValid()) { ++Out.Y; Out.X += H.Seen->IsVisible() ? 1 : 0; }
+	return Out;
 }
 
 float UAshMovingComponent::Furthest() const

@@ -814,7 +814,7 @@ UMaterialExpression* HeightMap(FBuilder& B)
 // and the whole bent by itself. (Random heights on a square grid, smoothed, look like squares that were smoothed.)
 const TCHAR* const GPatches = TEXT(
 	"struct FPatch {\n"
-	"	static float2 Slope(float2 P) { float2 K = frac(sin(float2(dot(P, float2(127.1, 311.7)), dot(P, float2(269.5, 183.3))) % 6.2831853) * 43758.5453); return K * 2 - 1; }\n"
+	"	static float2 Slope(float2 P) { uint2 K = uint2(int2(P)) * uint2(1597334673u, 3812015801u); uint N = (K.x ^ K.y) * 1597334673u; N ^= N >> 15; N *= 2246822519u; N ^= N >> 13; return float2(N & 65535u, N >> 16) / 32767.5 - 1; }\n"
 	"	static float One(float2 P) {\n"
 	"		float2 I = floor(P), F = P - I;\n"
 	"		float2 U = F * F * F * (F * (F * 6 - 15) + 10);\n"
@@ -972,9 +972,10 @@ void BuildDust(FBuilder& B, UTexture* Swirl)
 	D->EmissiveColor.Connect(0, B.Const(0.f));
 }
 
-// What lies on everything that is open to the sky. bShine: only how it shines, for the wet; else only its colour.
-void BuildCover(FBuilder& B, UTexture* Swirl, bool bShine)
+// What lies on everything that is open to the sky. Cover: its colour; Shine: how it shines, for the wet; Puddle: the water that stands.
+void BuildCover(FBuilder& B, UTexture* Swirl, EKind Kind)
 {
+	const bool bShine = Kind == EKind::Shine, bPuddle = Kind == EKind::Puddle;
 	UMaterialEditorOnlyData* D = B.M->GetEditorOnlyData();
 	B.M->MaterialDomain = MD_DeferredDecal;
 	B.M->BlendMode = BLEND_Translucent;
@@ -997,32 +998,60 @@ void BuildCover(FBuilder& B, UTexture* Swirl, bool bShine)
 		"float Open = P.z > Roof - 35 ? 1 : 0;\n"
 		"float N1 = FPatch::At(P.xy / 260);\n"
 		"float Fade = saturate((13500 - Far) / 3000);\n"
-		// Where the water gathers: in the hollows of the ground (AshStorm.cpp finds them, smooth; the four looks here make a curve of
-		// them), swayed by broad noise and frayed at the edge by small. Not by the lean of the surface: that is one for each triangle of the
-		// old land, and its triangles showed.
+		// Where the water gathers: on level and low ground, taken so broadly (AshStorm.cpp) that nothing of the old land's grid is left in it;
+		// the outline is noise of four sizes, bent by itself, and has nothing to do with the land.
 		"float2 Tex = P.xy / 75 - 0.5, I = floor(Tex), F = Tex - I;\n"
 		"float2 W0 = (1 - F) * (1 - F) * (1 - F) / 6, W1 = (4 - 6 * F * F + 3 * F * F * F) / 6, W2 = (1 + 3 * F + 3 * F * F - 3 * F * F * F) / 6, W3 = F * F * F / 6;\n"
 		"float2 G0 = W0 + W1, G1 = W2 + W3, H0 = (I - 0.5 + W1 / G0) / 128, H1 = (I + 1.5 + W3 / G1) / 128;\n"
 		"float Low = (Hollows.SampleLevel(HollowsSampler, float2(H0.x, H0.y), 0).r * G0.x + Hollows.SampleLevel(HollowsSampler, float2(H1.x, H0.y), 0).r * G1.x) * G0.y\n"
 		"	+ (Hollows.SampleLevel(HollowsSampler, float2(H0.x, H1.y), 0).r * G0.x + Hollows.SampleLevel(HollowsSampler, float2(H1.x, H1.y), 0).r * G1.x) * G1.y;\n"
-		"float Ragged = FPatch::Sum(P.xy / 74 + 5.3) * 0.16 + FPatch::Sum(P.xy / 21) * 0.07;\n"
-		"float Water = 0.15 + Low * 0.42 + (FPatch::At(P.xy / 430 + 9.7) - 0.5) * 1.05 + Ragged + (Wet - 1) * 0.35;\n"
+		"float Small = FPatch::Sum(P.xy / 120 + 5.3) * 0.13 + FPatch::Sum(P.xy / 30) * 0.025;\n"
+		"float Water = (FPatch::At(P.xy / 1150 + 9.7) - 0.5) * 0.9 + (FPatch::At(P.xy / 390 + 3.3) - 0.5) * 0.75 + Small + min(Low, 0.6) * 0.35 + 0.17 + More + (Wet - 1) * 0.4;\n"
 		"float Close = saturate((4500 - Far) / 1500) * step(0.5, N.z);\n"
-		"float Damp = smoothstep(-0.02, 0.24, Water) * Close;\n"
-		"float Pool = smoothstep(0.13, 0.25, Water) * Close * Pools;\n");  // off for now: the coarse land gives them no good bed (the owner, 30 December)
+		"float Damp = smoothstep(-0.24, 0.0, Water) * Close;\n");
+	const TCHAR* Stands = TEXT(
+		"float Pool = smoothstep(0, 0.07, Water) * Close * smoothstep(0.7, 0.8, N.z) * Open * saturate(Wet * 3);\n"
+		"float Deep = saturate(Water / 0.2);\n"
+		// Rings where drops fall: two layers of cells, each with its own drop at its own place each time.
+		"float2 Tilt = 0;\n"
+		"if (Rain > 0.02 && Far < 1800) for (int L = 0; L < 2; ++L)\n"
+		"{\n"
+		"	float2 Q = (L ? float2(P.x * 0.8 - P.y * 0.6, P.x * 0.6 + P.y * 0.8) : P.xy) / (26 + 11 * L);\n"
+		"	float2 Cell = floor(Q), H = FPatch::Slope(Cell + 91 * L);\n"
+		"	float T = Time * 1.3 + H.x * 7 + H.y * 3, Turn = floor(T);\n"
+		"	T -= Turn;\n"
+		"	float2 G = FPatch::Slope(Cell + Turn * 17 + 31), To = Q - Cell - 0.5 - G * 0.2;\n"
+		"	float R = length(To), Off = R - T * 0.32;\n"
+		"	float On = frac(G.x * 13.7 + G.y * 5.1 + 9) < Rain * 0.8 ? 1 : 0;\n"
+		"	Tilt += To / max(R, 0.001) * sin(Off * 60) * exp(-Off * Off * 260) * (1 - T) * (1 - T) * On;\n"
+		"}\n"
+		"Tilt *= saturate((1800 - Far) / 900) * 0.3;\n"
+		"return float4(Tilt, Deep, Pool * lerp(0.42, 0.94, sqrt(Deep)));");
 	const TCHAR* Shine = TEXT(
-		// Damp all over; in the patches it shines, but softly: mirrors on the old ground looked like spilt paint (the owner, 30 December).
-		"return float2(lerp(lerp(0.66 - 0.08 * N1, 0.44, Damp), 0.20, Pool), Wet * Open * Fade * (N.z > -0.2 ? lerp(lerp(0.6, 0.8, Damp), 0.93, Pool) : 0));");
+		// Damp all over, and more so about the puddles, but softly: mirrors on the old ground looked like spilt paint (the owner, 30 December).
+		"return float2(lerp(0.66 - 0.08 * N1, 0.36, Damp), Wet * Open * Fade * (N.z > -0.2 ? lerp(0.6, 0.85, Damp) : 0));");
 	const TCHAR* Colour = TEXT(
 		"float Up = smoothstep(0.35, 0.75, N.z);\n"
 		"float Snow = smoothstep(N1 - 0.22, N1 + 0.22, Lies * 1.3) * Up * Open * Fade * Most * saturate(Lies * 4);\n"
-		"float Dark = lerp(lerp(0.17 + 0.05 * N1, 0.40, Damp), 0.55, Pool) * Wet * Open * Fade * (N.z > -0.2 ? 1 : 0);\n"
+		"float Dark = lerp(0.17 + 0.05 * N1, 0.44, Damp) * Wet * Open * Fade * (N.z > -0.2 ? 1 : 0);\n"
 		"float All = 1 - (1 - Dark) * (1 - Snow);\n"
 		"return float4(Colour.rgb * Snow / max(All, 0.001), All);");
-	Code += bShine ? Shine : Colour;
+	Code += bPuddle ? Stands : bShine ? Shine : Colour;
 	auto* Out = Hlsl(B, *Code, bShine ? CMOT_Float2 : CMOT_Float4,
 		{{TEXT("Hollows"), Low}, {TEXT("Here"), B.New<UMaterialExpressionWorldPosition>()}, {TEXT("Eye"), B.Vector(TEXT("Eye"), FLinearColor::Black)}, {TEXT("Mid"), B.Vector(TEXT("Mid"), FLinearColor::Black)}, {TEXT("Map"), HeightMap(B)}, {TEXT("Air"), Air},
-			{TEXT("Wet"), B.Scalar(TEXT("Wet"), 0.f)}, {TEXT("Pools"), B.Scalar(TEXT("Pools"), 0.f)}, {TEXT("Lies"), B.Scalar(TEXT("Lies"), 0.f)}, {TEXT("Most"), B.Scalar(TEXT("Most"), 0.9f)}, {TEXT("Colour"), B.Vector(TEXT("Colour"), FLinearColor::White)}});
+			{TEXT("Wet"), B.Scalar(TEXT("Wet"), 0.f)}, {TEXT("Rain"), B.Scalar(TEXT("Rain"), 0.f)}, {TEXT("More"), B.Scalar(TEXT("More"), 0.f)}, {TEXT("Time"), B.New<UMaterialExpressionTime>()}, {TEXT("Lies"), B.Scalar(TEXT("Lies"), 0.f)}, {TEXT("Most"), B.Scalar(TEXT("Most"), 0.9f)}, {TEXT("Colour"), B.Vector(TEXT("Colour"), FLinearColor::White)}});
+	if (bPuddle)
+	{
+		// Level water: it does not lean with the ground, and what is under it is dark and brown.
+		B.M->bTangentSpaceNormal = false;
+		auto* Up = Hlsl(B, TEXT("return normalize(float3(Look.xy, 1));"), CMOT_Float3, {{TEXT("Look"), Out}});
+		D->Normal.Connect(0, Up);
+		D->BaseColor.Connect(0, B.Lerp(B.Vector(TEXT("Shallow"), FLinearColor(0.075f, 0.058f, 0.040f)), B.Vector(TEXT("Depth"), FLinearColor(0.028f, 0.024f, 0.018f)), B.Mask(Out, false, false, true)));
+		D->Roughness.Connect(0, B.Lerp(B.Const(0.20f), B.Const(0.07f), B.Mask(Out, false, false, true)));
+		D->Specular.Connect(0, B.Const(0.25f));
+		D->Opacity.Connect(0, B.Mask(Out, false, false, false, true));
+		return;
+	}
 	if (bShine)
 	{
 		D->Roughness.Connect(0, B.Mask(Out, true, false));
@@ -1205,7 +1234,7 @@ UMaterial* Build(UPackage* Package, FName Name, EKind Kind, UTexture* DefaultArr
 	}
 	else if (bMoves) BuildMoving(B, Kind, DefaultIndex);
 	else if (Kind == EKind::Splash) BuildSplash(B);
-	else if (Kind == EKind::Cover || Kind == EKind::Shine) BuildCover(B, DefaultArray, Kind == EKind::Shine);
+	else if (Kind == EKind::Cover || Kind == EKind::Shine || Kind == EKind::Puddle) BuildCover(B, DefaultArray, Kind);
 	else BuildMesh(B, Kind);
 	UMaterialEditingLibrary::LayoutMaterialExpressions(M);
 	UMaterialEditingLibrary::RecompileMaterial(M);

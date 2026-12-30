@@ -332,6 +332,7 @@ A result script offers answers with `Choice "text" n "text" n …`. When the pla
 
 - The game's `DialogueContext::function(50)` must return the last choice while it is pending and 0 otherwise.
 - `Session::choose(topic, n, ctx)` does this through `ChoiceContext`, which answers code 50 with n and forwards everything else.
+- The lines that have a condition on the choice are tried first, then all of them in order. In the masters the two differ only where a line for everybody stands before the answers, as with Milyn Faram, whose scrolls nobody could get. That is our own mending; how the original looks is not known.
 - `parseChoices(result)` reads the options from BNAM text (for tools and tests; the VM gives the game the same arguments).
 - A choice offered by a greeting is answered by running the greeting again (`greeting(ChoiceContext(ctx, n))`) (I).
 

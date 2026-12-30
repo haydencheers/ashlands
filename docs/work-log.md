@@ -978,3 +978,11 @@ The five of [plan-new-play.md](plan-new-play.md) and the dodge, at the owner's w
 - **The dead taxman:** whoever says that there was no money hears no more of it in the original, and its journal never closes. That is the data's way. The way to the end and its reward is still open, so the hint is now to read the tax record, which names who has not paid, and then to question the suspects; nobody is marked. For that a target can wait for a book to be read (`the-taxman-hint-is-the-record`). Reported, and the hint worded, by the owner.
 - **Plugins** will be managed in the main menu and take effect at the next start; menu and loading screens stay ours. Decided by the owner.
 - **A level comes with sleep:** the owner waited in Seyda Neen, where one may not sleep in the open, and no level came. The page said so, but the line on the screen spoke of rest. It says sleep now, and the page is headed "Wait (no sleep here)".
+
+### Rain on the ground (31 December)
+Reported by the owner with pictures, after playing in the rain.
+- **Dry squares** under ropes, branches, posts and beside rocks: whatever hung over any part of a square of 75 cm kept all of it dry. Only the ground well inside a cover of some two metres is dry now, and the edge is uneven instead of square (three materials written anew: `M_AshGround`, `M_AshGroundWet`, `M_AshPuddle`).
+- **Puddles on bodies,** living and dead: the wet of the ground is no longer drawn on people and creatures (`no-puddles-on-a-rat`). They do not look wet at all now.
+- **Puddles on the sea floor:** nothing below the water's level gets wet.
+- **What was laid on something that goes away** falls again (`what-lay-on-it-falls`), for the solid pieces the art project plans.
+- **Not looked at yet:** the owner was playing, and pictures wait for that.

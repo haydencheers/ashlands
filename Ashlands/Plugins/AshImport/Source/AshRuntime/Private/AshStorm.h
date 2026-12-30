@@ -64,6 +64,8 @@ private:
 	TFuture<TArray<float>> Finding;
 	float HollowsIn = 0.f;
 	bool bHollowsOld = false;
+	TArray<float> Shelter;  // the same without what is too narrow to keep the rain off
+	float DryIn = 0.f;
 	TArray<float> Heights;
 	TArray<FIntPoint> Known;
 	TArray<FIntPoint> Order;  // from the middle outwards

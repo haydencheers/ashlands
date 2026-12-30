@@ -101,6 +101,8 @@ ASHRUNTIME_API int32 FrameLimit();       // 0: none
 ASHRUNTIME_API void NextFrameLimit();
 ASHRUNTIME_API int32 ViewDistance();     // squares of land each way with everything on them: 1 to 4, 2 as built (AshWorld.h)
 ASHRUNTIME_API void NextViewDistance();
+ASHRUNTIME_API int32 Upscaling();  // percent of the screen's width that is worked out: 0 as Unreal thinks best for its size, 100 all, 50 to 75 less and faster
+ASHRUNTIME_API void NextUpscaling();
 ASHRUNTIME_API int32 Shadows();          // 0 low .. 3 epic; -1: as the quality of everything
 ASHRUNTIME_API void NextShadows();
 

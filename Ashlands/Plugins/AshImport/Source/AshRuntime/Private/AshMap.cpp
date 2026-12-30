@@ -479,7 +479,7 @@ public:
 		};
 		// What the chosen one asks for, along the top.
 		if (Rows.IsValidIndex(Chosen))
-			DrawLabel(Out, Layer + 1, G, {Size.X * 0.5, 24}, !Rows[Chosen].Goal.IsEmpty() ? Rows[Chosen].Goal : Rows[Chosen].Title + TEXT(": no place is known, see the journal"), 13, Rows[Chosen].bActive ? kQuest : kLitQuest);
+			DrawLabel(Out, Layer + 1, G, {Size.X * 0.5, 46}, !Rows[Chosen].Goal.IsEmpty() ? Rows[Chosen].Goal : Rows[Chosen].Title + TEXT(": no place is known, see the journal"), 13, Rows[Chosen].bActive ? kQuest : kLitQuest);
 		Box(kListY, kListHead + Shown * kRowHigh, FLinearColor(0.01f, 0.01f, 0.01f, 0.72f));
 		Write(kListX + 8, kListY + 5, Rows.Num() > Shown ? FString::Printf(TEXT("Quests  %d-%d of %d"), FirstRow + 1, FMath::Min(FirstRow + Shown, Rows.Num()), Rows.Num()) : FString(TEXT("Quests")), 11, kInk * 0.8f);
 		const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Regular", 11);
@@ -783,6 +783,15 @@ public:
 		{
 			const double Reach = this->Reach();
 			const int32 Step = Land.Step;
+			// From far off the triangles are wide: the edge of what is known is taken as wide as three of them.
+			const auto Clearness = [this, Step](const FVector2D& P)
+			{
+				if (!Explored) return 1.f;
+				if (Step < 8) return Explored(P);
+				float Sum = 0.f;
+				for (int32 J = -2; J <= 2; ++J) for (int32 I = -2; I <= 2; ++I) Sum += Explored(P + FVector2D(I, J) * (Step * 0.8));
+				return FMath::SmoothStep(0.05f, 0.95f, Sum / 25.f);
+			};
 			// In blocks of whole cells: each shows its own close-up when there is one, or its part of the world's picture.
 			const int32 Block = FMath::Max(Step, kPixels), Per = Block / Step;
 			const int32 X0 = FMath::Max(0, FMath::FloorToInt32((Centre.X - Reach) / Block)), X1 = FMath::Min(MapSize.X / Block, FMath::CeilToInt32((Centre.X + Reach) / Block)) - 1;
@@ -827,7 +836,7 @@ public:
 						FVector2D At = FVector2D::ZeroVector;
 						Seen.Add(Project(FVector2D(Px, Py), Land.Vertex(Px / Step, Py / Step), At) ? 1 : 0);
 						const FVector2f Uv = Fine ? FVector2f(float(I) / Per, float(J) / Per) : FVector2f(float(Px) / MapSize.X, float(Py) / MapSize.Y);
-						Verts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Xf, FVector2f(At), Uv, AshMapShade(Explored ? Explored(FVector2D(Px, Py)) : 1.f)));
+						Verts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Xf, FVector2f(At), Uv, AshMapShade(Clearness(FVector2D(Px, Py)))));
 					}
 				InOrder(Per, Per, [&](int32 I, int32 J)
 				{
@@ -1071,6 +1080,22 @@ void UAshMapSubsystem::BuildClear()
 					Sum += State->Explored.Contains(FIntPoint(MinCell.X * 4 + X + I, (MaxCell.Y + 1) * 4 - 1 - Y - J)) ? 1.f : 0.f;
 			Clear[Y * W + X] = Sum / 9.f;
 		}
+	// And wide: the map is shaded at the corners of its triangles, and an edge narrower than some of them came out in streaks (the owner,
+	// 30 December). Along and across, four times, then drawn together again about the middle.
+	TArray<float> Was;
+	for (int32 Pass = 0; Pass < 4; ++Pass)
+		for (const FIntPoint Step : {FIntPoint(1, 0), FIntPoint(0, 1)})
+		{
+			Was = Clear;
+			for (int32 Y = 0; Y < H; ++Y)
+				for (int32 X = 0; X < W; ++X)
+				{
+					float Sum = 0.f;
+					for (int32 K = -2; K <= 2; ++K) Sum += Was[FMath::Clamp(Y + K * Step.Y, 0, H - 1) * W + FMath::Clamp(X + K * Step.X, 0, W - 1)];
+					Clear[Y * W + X] = Sum / 5.f;
+				}
+		}
+	for (float& C : Clear) C = FMath::SmoothStep(0.12f, 0.72f, C);
 }
 
 float UAshMapSubsystem::SeenAt(const FVector2D& At) const

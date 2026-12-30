@@ -55,7 +55,8 @@ public:
 	void ToggleSheet();
 	// The controller: sticks, and the buttons without a keyboard twin.
 	void UpdatePad(float DeltaTime, FVector2D& In);
-	void ToggleRun() { bRun = !bRun; }
+	void ToggleRun();
+	bool Runs() const { return bRun; }
 	void ToggleAutoMove() { bAutoMove = !bAutoMove; }
 	template <int32 N> void HandyKey();  // AshHandy.h
 	template <int32 N> void PadKey();    // a button that does something else while LT is held
@@ -115,8 +116,9 @@ private:
 	float OptionSensitivity = 1.f;
 	bool bInvertY = false;
 	bool bPadSneak = false;
-	void RunPressed() { bRun = true; }
-	void RunReleased() { bRun = false; }
+	void SetRun(bool b);  // it goes on through doors
+	void RunPressed();
+	void RunReleased() { SetRun(false); }
 
 	void UpdateSwimming(FVector2D In, float InUp);
 	// Levitation and water walking; true when it moved the player this frame.

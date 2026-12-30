@@ -157,10 +157,18 @@ void AAshPlayerCharacter::OpenGameMenu() { if (UAshSaveSubsystem* S = UAshSaveSu
 void AAshPlayerCharacter::QuickSave() { if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(this)) S->QuickSave(); }
 void AAshPlayerCharacter::QuickLoad() { if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(this)) S->QuickLoad(); }
 
+static bool GRunsOn = false, GRunByKey = false;
+
+void AAshPlayerCharacter::ToggleRun() { GRunByKey = false; SetRun(!bRun); }
+void AAshPlayerCharacter::RunPressed() { SetRun(GRunByKey = true); }
+
 void AAshPlayerCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	SetSneaking(false);  // a new place, a new pawn: it stands
+	bRun = GRunsOn;
+	// A key let go while the place loaded tells nobody.
+	if (const FKey By = AshOptions::Key(TEXT("Run")); bRun && GRunByKey && FSlateApplication::IsInitialized() && (By == EKeys::LeftShift || By == EKeys::RightShift) && !FSlateApplication::Get().GetModifierKeys().IsShiftDown()) SetRun(false);
 	bBehind = AshOptions::Behind();
 	WantAway = AshOptions::BehindAway();
 	if (const UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this); Ch && !Ch->Controls.bViewSwitch) bBehind = false;
@@ -196,6 +204,10 @@ void AAshPlayerCharacter::BeginPlay()
 // Player sounds (remaster rules, I): a step every stride (75 cm walking, 120 cm running) on the ground, wading
 // steps when the feet are under water, a swim stroke every 0.9 s while swimming and moving, and a landing sound
 // (or a splash into water) after a fall of more than 300 cm/s. Non-spatial, so they sit in the listener's head.
+// Each place has a player character of its own: whoever ran into a door runs on behind it.
+
+void AAshPlayerCharacter::SetRun(bool b) { bRun = GRunsOn = b; }
+
 void AAshPlayerCharacter::PlayOwnSound(USoundBase* Sound, float Volume, float Pitch)
 {
 	if (!Sound) return;

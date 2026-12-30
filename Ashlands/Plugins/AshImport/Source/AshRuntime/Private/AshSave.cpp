@@ -1526,6 +1526,8 @@ void UAshSaveSubsystem::FillOptions()
 	Row(1, FString::Printf(TEXT("Graphics quality: %s"), Qualities[FMath::Clamp(AshOptions::Quality(), 0, 3)]), []() { AshOptions::NextQuality(); });
 	static const TCHAR* const Reach[4] = {TEXT("near"), TEXT("usual"), TEXT("far (slower)"), TEXT("very far (much slower)")};
 	Row(1, FString::Printf(TEXT("View distance: %s"), Reach[AshOptions::ViewDistance() - 1]), []() { AshOptions::NextViewDistance(); });
+	const int32 Share = AshOptions::Upscaling();
+	Row(1, FString::Printf(TEXT("Upscaling: %s"), Share <= 0 ? TEXT("automatic") : Share >= 100 ? TEXT("off (every pixel, slowest)") : Share >= 75 ? TEXT("sharp (75%)") : Share >= 67 ? TEXT("balanced (67%)") : Share >= 58 ? TEXT("fast (58%)") : TEXT("fastest (50%)")), []() { AshOptions::NextUpscaling(); });
 	Row(1, FString::Printf(TEXT("Shadows: %s"), Level(AshOptions::Shadows())), []() { AshOptions::NextShadows(); });
 	Row(1, FString::Printf(TEXT("Vertical sync: %s"), AshOptions::VSync() ? TEXT("on") : TEXT("off")), []() { AshOptions::ToggleVSync(); });
 	Row(1, AshOptions::FrameLimit() > 0 ? FString::Printf(TEXT("Frame limit: %d"), AshOptions::FrameLimit()) : FString(TEXT("Frame limit: none")), []() { AshOptions::NextFrameLimit(); });

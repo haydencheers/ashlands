@@ -27,7 +27,7 @@ void UAshSoundGenNotify::Notify(USkeletalMeshComponent* MeshComp, UAnimSequenceB
 	const UAshSoundGenComponent* Gen = Owner ? Owner->FindComponentByClass<UAshSoundGenComponent>() : nullptr;
 	USoundBase* Sound = Gen ? Gen->SoundFor(Kind) : nullptr;
 	if (!Sound) return;
-	UGameplayStatics::PlaySoundAtLocation(MeshComp, Sound, MeshComp->GetComponentLocation(), Volume, Pitch);
+	UGameplayStatics::PlaySoundAtLocation(MeshComp, Sound, MeshComp->GetComponentLocation(), Volume, Pitch * FMath::FRandRange(0.93f, 1.07f));
 	UE_LOG(LogAshSound, Verbose, TEXT("%s: %s"), *Owner->GetActorNameOrLabel(), *Sound->GetName());
 }
 

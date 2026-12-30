@@ -1,5 +1,6 @@
 #include "AshOptions.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/ScopeExit.h"
 #include "AshAssets.h"
 #include "AshColours.h"
 #include "AshGamepad.h"
@@ -87,6 +88,12 @@ void ApplyPicture()
 {
 	UGameUserSettings* G = GEngine && !TestRun() ? GEngine->GetGameUserSettings() : nullptr;
 	if (!G) return;
+	ON_SCOPE_EXIT
+	{
+		// How many of the screen's pixels are worked out; Unreal's own upscaler makes the rest. Nought: Unreal decides by the size of the screen
+		// (half as many each way at 4K). The settings of quality had put it at all of them, which halved the frames at 4K.
+		if (IConsoleVariable* Share = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))) Share->Set(float(AshOptions::Upscaling()), ECVF_SetByGameOverride);
+	};
 	const float Sync = Read(TEXT("VSync"), -1.f), Limit = Read(TEXT("FrameLimit"), -1.f), Shade = Read(TEXT("Shadows"), -2.f);
 	if (Sync < 0.f && Limit < 0.f && Shade < -1.5f) return;
 	if (Sync >= 0.f) G->SetVSyncEnabled(Sync > 0.f);
@@ -111,6 +118,8 @@ int32 AshOptions::FrameLimit()
 	return V >= 0.f ? int32(V) : G ? FMath::RoundToInt(G->GetFrameRateLimit()) : 0;
 }
 int32 AshOptions::ViewDistance() { return FMath::Clamp(int32(Read(TEXT("ViewDistance"), 2.f)), 1, 4); }
+int32 AshOptions::Upscaling() { return FMath::Clamp(int32(Read(TEXT("Upscaling"), 0.f)), 0, 100); }
+void AshOptions::NextUpscaling() { Cycle(TEXT("Upscaling"), float(Upscaling()), {0.f, 50.f, 58.f, 67.f, 75.f, 100.f}); ApplyPicture(); }
 int32 AshOptions::Shadows() { return FMath::Clamp(int32(Read(TEXT("Shadows"), -1.f)), -1, 3); }
 void AshOptions::ToggleVSync() { Write(TEXT("VSync"), VSync() ? 0.f : 1.f); ApplyPicture(); }
 void AshOptions::NextFrameLimit() { Cycle(TEXT("FrameLimit"), float(FrameLimit()), {0.f, 30.f, 60.f, 90.f, 120.f, 144.f}); ApplyPicture(); }
@@ -338,6 +347,7 @@ void AshOptions::ResetAll()
 		G->SaveSettings();
 	}
 	Apply();
+	ApplyPicture();
 	AshLook::Refresh();
 	for (TObjectIterator<UAshAssetSubsystem> It; It; ++It) if (!It->IsTemplate() && It->GetGameInstance()) { It->SetSmooth(SmoothModels()); It->SetRealFire(RealFire()); }
 }

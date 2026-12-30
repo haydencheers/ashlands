@@ -72,6 +72,7 @@ void AshLook::Refresh()
 	const bool b = Unreal();
 	Set(TEXT("r.DynamicGlobalIlluminationMethod"), b ? 1 : 0);
 	Set(TEXT("r.ReflectionMethod"), b ? 1 : 2);
+	Set(TEXT("r.Water.SingleLayer.Reflection.Denoising"), b ? 1 : 0);  // without it, what moving water reflects is a pattern of dots; 0.25 ms at 4K
 	// Not the engine's virtual shadow maps: they are made for Nanite. With thousands of plain meshes they cost more to draw, and the
 	// graphics driver hung in them (D102).
 	Set(TEXT("r.Shadow.Virtual.Enable"), 0);

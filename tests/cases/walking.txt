@@ -76,3 +76,15 @@ run @rat: ExplodeSpell "proj_trap_spell"
 pause 0.5
 expect health < 500
 expect health mudcrab == $crab
+
+# Whoever runs into a door runs on behind it (the owner, 30 December).
+case: running-goes-on-through-doors
+cell: Balmora, Guild of Mages
+press CapsLock
+expect runs == 1
+go Balmora, South Wall Cornerclub
+expect runs == 1
+press CapsLock
+expect runs == 0
+go Balmora, Guild of Mages
+expect runs == 0

@@ -863,3 +863,13 @@ The first entries were written the same morning, some hours after the work, from
 - **Checked:** in the sound system itself, at volume nought: 7 sounds, 1 during the film, none of the film after skipping it, 7 again. By ear: not yet.
 - **The opening's sound ended long before its picture:** 58 s of film took 103 s, as the pictures came through a pipe with room for a few thousand bytes. My own run of the morning had shown it (271 pictures in 14 s) and I had not looked. The pipe holds several pictures
   now: 57.5 s, never a picture behind, and it begins after 0.13 s instead of 2.2 (`film-behind`). **Not checked:** macOS and Linux, whose pipes are smaller.
+- **People walked on the spot:** who turns to look at the player steps round; when the player had gone on before the turn was over, the turn stopped and the feet did not, for up to twelve seconds. They rest now (`feet-rest-when-the-player-goes-on`). Found with a copy of the
+  owner's save.
+- **Slow outdoors at 4K:** the settings of quality had put the share of pixels worked out at all of them, with traced light: 30 ms a frame on the graphics card. Unreal decides again (half each way at 4K, some 14 to 17 ms), and "Upscaling" in the options offers 50 to 75% or
+  off. The owner's view distance is at its most, which costs more on top.
+- **A lantern lit its doorway from afar and not from near:** its case kept the light in, and such small shadows are left out far away. Lamps throw no shadow of their own now.
+- **Water in a pattern of dots:** what moving water reflects never settled; Unreal's filter for it is on (0.25 ms at 4K). **The map** was darkened at the corners of its triangles, which made streaks at the edge of the known: that edge is wide and round now. The date no
+  longer lies on the quest's line.
+- **Running goes on behind a door.** The creaks of the ship come now and then, as in Dwemer halls; the water at the hull goes on, as the data has it.
+- **Asked:** pitch of repeated sounds: steps, blows and cries had it (7 to 8% either way); one old way of playing steps did not and has it now. The journal's topics: in the original as well (its word for it and the pictures of the index are in the data).
+- **Decided by:** the owner reported all of it and asked for the choice of upscaling. Mine: automatic as the first choice.

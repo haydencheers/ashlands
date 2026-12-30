@@ -80,6 +80,13 @@ float UAshWanderComponent::TurnBy(float Delta, float DeltaTime)
 	return FMath::Clamp(Turning * DeltaTime, -FMath::Abs(Delta), FMath::Abs(Delta));
 }
 
+FString UAshWanderComponent::Doing() const
+{
+	return FString::Printf(TEXT("%s %s, package %d, going %.0f, clip %s, target %.0f cm away, range %.0f, stroll %d, watch %s facing %d, stuck %.1f, tick %d, at %s"), IsComponentTickEnabled() ? TEXT("awake") : TEXT("asleep"),
+		State == EState::Idle ? TEXT("idle") : State == EState::Variant ? TEXT("variant") : State == EState::Turn ? TEXT("turn") : TEXT("walk"), int32(Package), Going, *GetNameSafe(Playing), FVector::Dist2D(Target, GetOwner()->GetActorLocation()),
+		WanderDistance, bStroll, *GetNameSafe(Watch.Get()), bFacing, StuckTime, IsComponentTickEnabled(), *GetOwner()->GetActorLocation().ToCompactString());
+}
+
 void UAshWanderComponent::StartIdle(bool bAllowVariant)
 {
 	Going = 0.f;
@@ -414,7 +421,14 @@ void UAshWanderComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 bool UAshWanderComponent::TurnToWatched(float DeltaTime)
 {
 	const AActor* Seen = Watch.Get();
-	if (!Seen || Package != EPackage::Wander) return false;
+	if (!Seen || Package != EPackage::Wander)
+	{
+		// Whom they were turning to has gone on: the feet rest too. They stepped on the spot for seconds (the owner, 30 December).
+		if (bFacing && State == EState::Idle) Play(Idle);
+		bFacing = false;
+		Turning = 0.f;
+		return false;
+	}
 	const FRotator Now = GetOwner()->GetActorRotation();
 	const float Want = float((Seen->GetActorLocation() - GetOwner()->GetActorLocation()).Rotation().Yaw) + ForwardYawOffset;
 	// The head follows on its own (UAshPoseComponent::Live); the feet move when that is no longer comfortable.

@@ -63,6 +63,7 @@ public:
 	FName Leader;  // a follow order given before the one followed was in the world: who to look for
 	bool Follows(const AActor* Who) const { return Package == EPackage::Follow && Other == Who && !bPackageDone; }
 	float GetGoing() const { return Going; }  // (tests)
+	FString Doing() const;                   // for looking into: state, clip, where to
 	bool IsPackageDone() const { return bPackageDone; }
 	// GetCurrentAIPackage: 0 wander, 1 travel, 2 escort, 3 follow (I).
 	int32 PackageCode() const { return int32(Package); }

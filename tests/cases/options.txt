@@ -277,6 +277,11 @@ do Ash.Options
 expect option View distance ~ usual
 do Ash.OptionPick View distance
 expect option View distance ~ far
+expect option Upscaling ~ automatic
+do Ash.OptionPick Upscaling
+expect option Upscaling ~ fastest (50%)
+do Ash.OptionPick Upscaling
+expect option Upscaling ~ 58
 do Ash.OptionPick Shadows
 do Ash.OptionPick Shadows
 expect option Shadows ~ medium

@@ -709,6 +709,9 @@ bool FAshCellBuilder::PlaceSome(UWorld* World, const ash::esm::MergedCell& Cell,
 				AStaticMeshActor* A = SpawnMesh(World, T, Moving ? Moving->Pieces[0].Seen : M.Mesh.Get(), bSwing);
 				if (Moving) A->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 				if (M.bEditorOnly) A->SetActorHiddenInGame(true);
+				// The flame is inside the lamp. Its case kept nearly all the light in when one stood near, and from afar, where such small shadows are
+				// left out, the doorway under it shone (the owner, 30 December).
+				if (Base->type == BaseType::Light && A->GetStaticMeshComponent()) A->GetStaticMeshComponent()->SetCastShadow(false);
 				AddReference(A, Ref, *Base, CellName);
 				// After the reference: in a cell built during play a door looks up its remembered lock and swing at once.
 				if (Base->type == BaseType::Door) AddDoor(A, Db, Ref, *Base);

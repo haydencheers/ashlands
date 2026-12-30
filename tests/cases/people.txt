@@ -166,3 +166,12 @@ run @alfe fyr: AiWander 0 0 0
 let done = round alfe fyr
 pause 40
 expect round alfe fyr == $done
+
+# Who turns to look at the player and is left half way stands still again (the owner, 30 December: they walked on the spot).
+case: feet-rest-when-the-player-goes-on
+cell: Seyda Neen, Census and Excise Office
+do Ash.Goto 470 146 345
+pause 0.3
+do Ash.Goto 2600 146 345
+pause 1.5
+expect doing chargen class ~ facing 0

@@ -50,11 +50,16 @@ float FAshPoseLayers::Upright(const TArray<FTransform>& Pose) const
 	return FMath::Clamp((float(InBody(Pose, Pelvis).GetLocation().Z - Low) / Standing - 0.65f) / 0.15f, 0.f, 1.f);
 }
 
-void FAshPoseLayers::Arm(TArray<FTransform>& Pose, const TArray<FTransform>& Held, float Weight) const
+void FAshPoseLayers::Arm(TArray<FTransform>& Pose, const TArray<FTransform>& Held, float Weight, const FVector& Shift) const
 {
 	if (Weight <= 0.f || Held.Num() != Pose.Num() || Pose.Num() != LeftArm.Num()) return;
 	for (int32 I = 0; I < Pose.Num(); ++I)
-		if (LeftArm[I]) { const FTransform Was = Pose[I]; Pose[I].Blend(Was, Held[I], Weight); }
+		if (LeftArm[I])
+		{
+			const FTransform Was = Pose[I];
+			Pose[I].Blend(Was, Held[I], Weight);
+			if (!Shift.IsZero() && Parents[I] != INDEX_NONE && !LeftArm[Parents[I]]) Pose[I].AddToTranslation(InBody(Pose, Parents[I]).InverseTransformVector(Shift * Weight));
+		}
 }
 
 void FAshPoseLayers::Legs(TArray<FTransform>& Pose, const TArray<FTransform>& Gait, float Weight) const

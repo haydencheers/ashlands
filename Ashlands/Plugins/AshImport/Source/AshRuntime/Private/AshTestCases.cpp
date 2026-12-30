@@ -477,6 +477,12 @@ private:
 			if (Head == TEXT("own-body-of")) return Yes(Body ? Body->BuiltOn() : FString());
 			return Yes(Body && Me && Me->SeenFromBehind() ? Body->Doing : FString(TEXT("nothing")));
 		}
+		if (Head == TEXT("shield-carried"))  // how far the shield is raised to the corner of one's own view, 0 to 1
+		{
+			const APawn* Me = Pawn();
+			const UAshFirstPersonComponent* Mine = Me ? Me->FindComponentByClass<UAshFirstPersonComponent>() : nullptr;
+			return N(Mine ? Mine->ShieldInSight() : 0.f);
+		}
 		if (Head == TEXT("arms-of"))  // whose arms are in sight from one's own eyes, and their movement
 		{
 			const APawn* Me = Pawn();

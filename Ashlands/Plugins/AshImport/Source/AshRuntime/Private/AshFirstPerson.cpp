@@ -159,6 +159,25 @@ void UAshFirstPersonComponent::FollowEye()
 	Arms->SetRelativeLocationAndRotation(-Turn.RotateVector(Eye) + Guard * FVector(14.f, -24.f, -17.f), Turn);
 }
 
+// Where the shield is while it is only carried: right, forwards, up of where it is held up (cm).
+static FVector GShieldEdge(-30.f, 12.f, -20.f);
+static FAutoConsoleCommand GAshShieldEdgeCmd(TEXT("Ash.ShieldEdge"), TEXT("Ash.ShieldEdge <right> <forwards> <up>: where the shield is carried before one's own eyes, cm from where it is held up (to look at it)"),
+	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A) { if (A.Num() > 2) GShieldEdge = FVector(FCString::Atof(*A[0]), FCString::Atof(*A[1]), FCString::Atof(*A[2])); }));
+
+// The rim of the shield stands in the lower left corner while the weapon is out (the owner's wish). A weapon for both hands needs that arm, and so do fists
+// when they strike.
+void UAshFirstPersonComponent::CarryShield(const FAshArmsState& State, float DeltaTime)
+{
+	const UAshInventorySubsystem* Worn = UAshInventorySubsystem::Get(this);
+	const int32 Type = State.Weapon && State.Weapon->weapon ? State.Weapon->weapon->type : -1;
+	const bool bOneHand = Type < 0 ? State.WindUp < 0.f && State.Swing < 0.f : Type == 0 || Type == 1 || Type == 3 || Type == 7 || Type == 11;
+	const bool bCarries = Worn && Worn->Equipped.Contains(TEXT("armor8")) && !State.Torch && Skeleton.Contains(TEXT("base_anim")) && bOneHand;
+	UAshClip* Up = bCarries || Carried > 0.f ? Find(TEXT("Shield"), TEXT("Block Start|Block Hit")) : nullptr;
+	Carried = Up ? FMath::FInterpConstantTo(Carried, bCarries ? 1.f : 0.f, DeltaTime, 5.f) : 0.f;
+	const FVector Off = GShieldEdge * (1.f - Guard);
+	Arms->Hold(Up, FMath::SmoothStep(0.f, 1.f, Carried), FVector(Off.X, -Off.Y, Off.Z));
+}
+
 void UAshFirstPersonComponent::Update(const FAshArmsState& State, float DeltaTime)
 {
 	const UAshInventorySubsystem* Worn = UAshInventorySubsystem::Get(this);
@@ -199,6 +218,7 @@ void UAshFirstPersonComponent::Update(const FAshArmsState& State, float DeltaTim
 	}
 	if (!Build(State.Weapon)) return;
 	Arms->SetVisibility(true, true);
+	CarryShield(State, DeltaTime);
 	FString Suffix, Group;
 	AshWeaponClips(State.Weapon, Suffix, Group);
 	const bool bShoots = State.Weapon && State.Weapon->weapon && State.Weapon->weapon->type >= 9;

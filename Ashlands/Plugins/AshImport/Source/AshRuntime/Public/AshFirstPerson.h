@@ -39,11 +39,14 @@ class ASHRUNTIME_API UAshFirstPersonComponent : public UActorComponent
 public:
 	void Update(const FAshArmsState& State, float DeltaTime);
 	UPROPERTY() TObjectPtr<UAshClip> LastCast;  // the movement of the last spell (tests)
+	float ShieldInSight() const { return Carried; }  // (tests)
 	FString Showing() const;  // whose arms are in sight, and their movement (tests)
 
 private:
 	bool Build(const ash::esm::BaseObject* Weapon);
 	void FollowEye();
+	void CarryShield(const FAshArmsState& State, float DeltaTime);
+	float Carried = 0.f;
 	void PlayOnce(UAshClip* Clip, bool bLoop);
 	UAshClip* Find(const FString& Group, const FString& Range = FString());
 

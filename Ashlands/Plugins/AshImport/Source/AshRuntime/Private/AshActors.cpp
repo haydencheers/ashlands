@@ -200,8 +200,8 @@ void UAshPoseComponent::Pose()
 	}
 	if (Holds > 0.f && Held && Held->Bones == Current->Bones)
 	{
-		Sample(*Held, Held->Length * 0.5f, Stride);
-		Layers.Arm(Base, Stride, Holds);
+		Sample(*Held, Held->Length * HoldAt, Stride);
+		Layers.Arm(Base, Stride, Holds, HoldShift);
 	}
 	if (Fade > 0.f && FadeFrom.Num() == Current->Bones)
 	{

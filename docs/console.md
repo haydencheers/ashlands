@@ -55,6 +55,7 @@ The log is `Ashlands/Saved/Logs/Ashlands.log`; a packaged game has its own `Ashl
 | `Ash.IdleView` | `seconds` | How long nothing is touched until the view goes slowly round the character: -1 as the data has it (30), 0 never. |
 | `Ash.Film` | `[file]` | Shows a film from the Video folder (needs FFmpeg), or ends the one that is playing. |
 | `Ash.Films` | `0, 1 or 2` | 0 passes films by, 1 shows them, 2 also in unattended runs. |
+| `Ash.ShieldEdge` | `<right> <forwards> <up>` | Where the shield is carried in your own view while the weapon is out, in cm from where it is held up. | `Ash.ShieldEdge -30 12 -20` |
 | `Ash.Splash` | `[power]` | Water thrown up two metres ahead of you, from 200 (a step) to 750 (a leap off a bridge). | `Ash.Splash 700` |
 | `Ash.Strike` | `[seconds]` | A stroke of lightning now, in a thunderstorm; with a number it stands that long, for a picture. | `Ash.Strike 3` |
 | `Ash.View` | `behind|own [cm]` | Seen from behind, so many centimetres away (110 to 480), or from one's own eyes. In play: V, the wheel, or the View button held. | `Ash.View behind 300` |

@@ -16,7 +16,7 @@ struct ASHRUNTIME_API FAshPoseLayers
 	// The lower body of Gait under the upper body of Pose; the chest keeps the way it faces in Pose.
 	void Legs(TArray<FTransform>& Pose, const TArray<FTransform>& Gait, float Weight) const;
 	// The left arm of Held, whatever the rest does (a torch).
-	void Arm(TArray<FTransform>& Pose, const TArray<FTransform>& Held, float Weight) const;
+	void Arm(TArray<FTransform>& Pose, const TArray<FTransform>& Held, float Weight, const FVector& Shift = FVector::ZeroVector) const;  // Shift: of the shoulder, in the body's axes
 	// Degrees to the right and up.
 	void Look(TArray<FTransform>& Pose, float Yaw, float Pitch) const;
 	// Lift: how much higher the ground is under each foot (left, right) than under the person. Slope: its normal there.

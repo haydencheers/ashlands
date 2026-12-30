@@ -77,3 +77,18 @@ place 68 -40 390
 face #331481
 wait focus ~ Locked, level 40 within 3
 expect focus ~ Needs the
+
+# The rim of the shield is in one's own view while a one-handed weapon is out; a weapon for both hands takes that arm away.
+case: the-shield-is-carried-in-sight
+cell: Seyda Neen, Fargoth's House
+run Player->AddItem "iron longsword" 1
+run Player->AddItem "iron claymore" 1
+run Player->AddItem "iron_shield" 1
+run Player->Equip "iron longsword"
+do Ash.Ready
+pause 1
+expect shield-carried == 0
+run Player->Equip "iron_shield"
+wait shield-carried == 1 within 3
+run Player->Equip "iron claymore"
+wait shield-carried == 0 within 3

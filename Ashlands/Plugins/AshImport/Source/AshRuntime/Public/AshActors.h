@@ -47,6 +47,8 @@ public:
 	bool bPerson = false;
 	UPROPERTY() TObjectPtr<UAshClip> Holding;  // what the left arm does all the while: holds a torch
 	float ArmWeight() const { return Holds; }  // (tests)
+	// The left arm as at the end of this clip, moved a little, whatever the rest does (the shield before one's own eyes). Not for people: theirs is Holding.
+	void Hold(UAshClip* Clip, float Weight, const FVector& Shift) { Held = Clip; Holds = Weight; HoldShift = Shift; HoldAt = 1.f; }
 	// How often the body went back and forth from one frame to the next: steps, turns, and changes of clip within a tenth of a
 	// second. The eye sees it as a blur (D38, D140). Counted once a test has asked.
 	int32 Shakes = 0;
@@ -94,7 +96,8 @@ private:
 	FVector WasAt = FVector::ZeroVector;
 	float Pace = 0.f, Under = 0.f, StrideTime = 0.f;
 	UPROPERTY() TObjectPtr<UAshClip> Held;  // still while the arm comes down
-	float Holds = 0.f;
+	float Holds = 0.f, HoldAt = 0.5f;
+	FVector HoldShift = FVector::ZeroVector;
 	float Lift[2] = {0.f, 0.f}, Ground = 0.f;
 	FVector Slope[2] = {FVector::UpVector, FVector::UpVector};
 };

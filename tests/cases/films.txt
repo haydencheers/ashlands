@@ -57,3 +57,16 @@ do Ash.Films 2
 do Ash.Film mw_load.bik
 expect film == none
 do Ash.Films 1
+
+# The water at the title went on under the opening (the owner, 30 December): a film with sound is heard alone.
+case: a-film-is-heard-alone
+cell: Balmora, Guild of Mages
+go outdoors by -18923 -104000 100
+pause 2
+do Ash.Films 2
+do Ash.Film mw_end.bik
+wait film ~ mw_end.bik 3 within 900
+expect sounding < 2
+do Ash.Pad SpaceBar
+expect film == none
+do Ash.Films 1

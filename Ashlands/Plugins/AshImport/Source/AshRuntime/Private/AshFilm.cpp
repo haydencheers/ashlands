@@ -20,6 +20,7 @@
 #include "Styling/CoreStyle.h"
 #include "Styling/SlateBrush.h"
 #include "UObject/StrongObjectPtr.h"
+#include "UObject/UObjectIterator.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SScaleBox.h"
@@ -71,12 +72,13 @@ struct FFilm
 	FReelPtr Reel;
 	TStrongObjectPtr<UTexture2D> Picture;
 	TStrongObjectPtr<UAshSoundWave> Wave;
-	TWeakObjectPtr<UAudioComponent> Sound;
+	TStrongObjectPtr<UAudioComponent> Sound;  // held: let go of, it would play on with nobody to stop it
 	FSlateBrush Brush;
 	TSharedPtr<SWidget> Screen;
 	double Asked = 0.0, Began = 0.0;
 	int32 At = -1;
 	bool bWasPaused = false;
+	TArray<TWeakObjectPtr<UAudioComponent>> Hushed;  // sounds that play on in a paused world: water, rain, the music
 	FTSTicker::FDelegateHandle Ticker;
 	FDelegateHandle Exit;
 } Film;
@@ -191,8 +193,23 @@ void Show(const TArray<uint8>& Pixels)
 
 bool TickFilm(float);
 
+// A film with sound is heard alone. Water, rain and wind are played like the sounds of menus, which a pause does not stop.
+void Hush()
+{
+	if (Film.Head.Tracks <= 0) return;
+	for (TObjectIterator<UAudioComponent> It; It; ++It)
+	{
+		UAudioComponent* C = *It;
+		if (C == Film.Sound.Get() || C->bIsPaused || !C->IsPlaying()) continue;
+		C->SetPaused(true);
+		Film.Hushed.Add(C);
+	}
+}
+
 void PutAway()
 {
+	for (const auto& C : Film.Hushed) if (C.IsValid()) C->SetPaused(false);
+	Film.Hushed.Reset();
 	if (Film.Reel) Film.Reel->bStop = true;
 	Film.Reel.Reset();
 	if (UAudioComponent* S = Film.Sound.Get()) S->Stop();
@@ -289,6 +306,7 @@ bool TickFilm(float)
 	UWorld* World = GI ? GI->GetWorld() : nullptr;
 	if (!World) { PutAway(); Film.After = nullptr; Film.Queue.Reset(); Film.Ticker.Reset(); return false; }
 	if (!UGameplayStatics::IsGamePaused(World)) UGameplayStatics::SetGamePaused(World, true);  // a window that closed behind it
+	Hush();
 	const double Now = FPlatformTime::Seconds();
 	FReel& R = *Film.Reel;
 	const bool bAllRead = R.bPicturesDone;  // asked before looking at what is there
@@ -304,10 +322,10 @@ bool TickFilm(float)
 			Film.Began = Now;
 			if (R.Pcm)
 			{
-				Film.Wave.Reset(NewObject<UAshSoundWave>(GetTransientPackage(), NAME_None, RF_Transient));
+				Film.Wave.Reset(NewObject<UAshSoundWave>(GetTransientPackage(), MakeUniqueObjectName(GetTransientPackage(), UAshSoundWave::StaticClass(), TEXT("FilmSound")), RF_Transient));
 				Film.Wave->SetPcm(R.Pcm, false);
 				Film.Wave->SoundClassObject = AshOptions::SoundClass(EAshSound::Effects);
-				Film.Sound = UGameplayStatics::CreateSound2D(World, Film.Wave.Get(), 1.f, 1.f, 0.f, nullptr, true, true);
+				Film.Sound.Reset(UGameplayStatics::CreateSound2D(World, Film.Wave.Get(), 1.f, 1.f, 0.f, nullptr, true, false));
 				if (Film.Sound.IsValid()) Film.Sound->Play();
 			}
 			UE_LOG(LogAshFilm, Display, TEXT("%s begins (%.0f s%s), %.2f s after it was asked for"), *Film.Name, Film.Head.Frames / Film.Head.Rate, R.Pcm ? TEXT(", with sound") : TEXT(""), Now - Film.Asked);

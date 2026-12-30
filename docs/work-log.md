@@ -856,3 +856,8 @@ The first entries were written the same morning, some hours after the work, from
 - **Decided by:** the owner, that our reading of others' terms stays in the workspace: the copy leaves out terms-check.md and what else goes over the same ground, and the README no longer links to it. **Not done:** reading a dozen short messages from the player's own files instead of wording them ourselves; a look at the eight grass pictures.
 - **Looked at after it:** stars, water in rain, puddles.
 - **The whole suite at the end of 30 December:** 1,199 checks, all passed. The public copy was made once on trial and passes its gate; the script that makes it is left out of it as well.
+
+### The owner's play test (30 December, afternoon)
+- **Water under the opening film:** water, rain and wind about the player are played like the sounds of menus, which a paused world does not stop. A film with sound is heard alone now (`a-film-is-heard-alone`).
+- **A skipped film went on being heard:** nothing held on to its sound, so the engine tidied it away while it played, and then there was nothing left to stop. It is held until the end.
+- **Checked:** in the sound system itself, at volume nought: 7 sounds, 1 during the film, none of the film after skipping it, 7 again. By ear: not yet.

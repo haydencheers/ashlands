@@ -6,6 +6,9 @@
 #include "CoreMinimal.h"
 #include "AshActors.h"
 #include "AshFilm.h"
+#include "ActiveSound.h"
+#include "AudioDevice.h"
+#include "AudioThread.h"
 #include "AshPortrait.h"
 #include "Engine/SkeletalMesh.h"
 #include "AshAmbience.h"
@@ -873,6 +876,26 @@ private:
 			return N(Head == TEXT("moon") ? Now.Shown[I] : Head == TEXT("moon-phase") ? Now.Phase[I] : Head == TEXT("moon-red") ? (Now.bRed ? 1 : 0) : Head == TEXT("stars") ? Now.Stars : Sky->CloudsMoved);
 		}
 		if (Head == TEXT("music")) { const FString Now = Sub<UAshMusicSubsystem>()->Now(); return Yes(Now.IsEmpty() ? FString(TEXT("none")) : FPaths::GetCleanFilename(FPaths::GetPath(Now)) / FPaths::GetBaseFilename(Now)); }  // "Battle/MW battle1"
+		if (Head == TEXT("film-sound"))  // whether the sound system itself still plays one of a film (needs a game with sound)
+		{
+			FAudioDeviceHandle Device = World()->GetAudioDevice();
+			if (!Device) return No(TEXT("no sound system"));
+			int32 Count = 0;
+			FAudioThread::RunCommandOnAudioThread([&Count, D = Device.GetAudioDevice()]()
+			{
+				for (const FActiveSound* S : D->GetActiveSounds()) Count += S && S->GetSound() && S->GetSound()->GetName().StartsWith(TEXT("FilmSound")) ? 1 : 0;
+			});
+			FAudioCommandFence Fence;
+			Fence.BeginFence();
+			Fence.Wait();
+			return N(Count);
+		}
+		if (Head == TEXT("sounding"))  // sounds that play now and are not held back
+		{
+			int32 Count = 0;
+			for (TObjectIterator<UAudioComponent> It; It; ++It) Count += It->IsPlaying() && !It->bIsPaused ? 1 : 0;
+			return N(Count);
+		}
 		if (Head == TEXT("water-near")) return N(World()->GetSubsystem<UAshAmbienceSubsystem>()->WaterNear());  // 0 to 1, as it is heard
 		if (Head == TEXT("ears-under")) return N(World()->GetSubsystem<UAshAmbienceSubsystem>()->IsUnder() ? 1 : 0);
 		if (Head == TEXT("sound-full") || Head == TEXT("sound-silent"))  // cm to which a sound (its record's id, or a file below Sound) is at full strength, and from which it is not heard

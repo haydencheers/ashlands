@@ -87,7 +87,7 @@ void UAshVoiceSubsystem::PlayEffect(UAshReferenceComponent* Where, const FString
 	const ash::esm::WorldDatabase* Db = Scripts ? Scripts->World() : nullptr;
 	const ash::esm::SoundData* S = Db ? Db->findSound(TCHAR_TO_UTF8(*SoundId)) : nullptr;
 	if (!S) return;
-	const bool bNowAndThen = bLoop && (SoundId.Equals(TEXT("Ambient Factory Ruins"), ESearchCase::IgnoreCase) || SoundId.Equals(TEXT("Boat Creak"), ESearchCase::IgnoreCase));
+	const bool bNowAndThen = bLoop && (SoundId.Equals(TEXT("Ambient Factory Ruins"), ESearchCase::IgnoreCase) || SoundId.Equals(TEXT("Boat Creak"), ESearchCase::IgnoreCase) || SoundId.Equals(TEXT("Haunted"), ESearchCase::IgnoreCase));
 	USoundWave* Wave = AshSoundAsset(this, FString(UTF8_TO_TCHAR(S->file.c_str())), bLoop && !bNowAndThen);
 	if (!Wave) return;
 	const FString Key = EffectKey(Where, SoundId);

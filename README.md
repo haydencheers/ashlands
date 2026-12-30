@@ -87,6 +87,7 @@ There is one set of rules, and no "classic" mode: who wants the original's rules
 | **Prices and opinions** | The original's formulas | Our own design. What persuasion wins wears off again |
 | **Bow without arrows equipped** | Will not shoot | Takes the strongest you carry |
 | **Finding quests** | Directions in the journal | The same directions, and markers if you want them |
+| **Sounds of places** | The creaks of ships and Dwemer halls and the whispers of tombs go round without a pause | They come and go, one at a time |
 | **At the start** | The publisher's logo films | Not shown: this is not their game. The story's films are |
 
 We left out fast travel on purpose: only the original's own ways of travel are there. The rules in full, with their numbers, are in [spec/rules.md](spec/rules.md); the reasons in [docs/decisions.md](docs/decisions.md).

@@ -127,6 +127,11 @@ public:
 	bool AttackedPlayerFirst() const { return bBegan; }
 	bool bStruckFirst = false, bBegan = false;
 	bool bWasHit = false;       // GetAttacked, for good
+	bool IsStaggered() const { return State == EState::Stagger; }
+	bool LiesDown() const { return State == EState::Stagger && Knockdown && Playing == Knockdown; }
+	bool IsRunning() { return State == EState::Chase && Playing && Playing == MoveClip(); }
+	void Stun();                 // out of step for as long as a hard blow has them
+	void Slow(float Seconds);    // at half the pace
 	bool IsOut() const { return bOut; }  // unconscious: down until a tenth of their fatigue is back
 	bool bKnockedOut = false;   // OnKnockout: not yet seen by a script
 	// A badly hurt NPC drinks a healing potion it carries, once a fight.
@@ -207,6 +212,7 @@ private:
 	void Listen(float DeltaTime);
 	void EndListening();
 	float ListenFor = 0.f;
+	double SlowUntil = 0.0;
 	FVector ListenAt = FVector::ZeroVector;
 	bool Sidle(const FVector& Way, float DeltaTime);   // a step aside or back, still facing them; false where there is no room
 	void ChooseFooting();                              // between two blows

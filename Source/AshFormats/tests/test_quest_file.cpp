@@ -17,13 +17,13 @@ namespace {
 struct Fake {
     std::map<std::string, int> dead, carried, journal;
     std::set<std::string> kept;
-    std::string cell, speaker;
+    std::string cell, speaker, book;
 
     World world() const {
         const auto count = [](const std::map<std::string, int>& m) {
             return [&m](const std::string& id) { const auto i = m.find(id); return i == m.end() ? 0 : i->second; };
         };
-        return {count(dead), count(carried), count(journal), [this](const std::string& k) { return kept.count(k) > 0; }, cell, speaker};
+        return {count(dead), count(carried), count(journal), [this](const std::string& k) { return kept.count(k) > 0; }, cell, speaker, book};
     }
     // One look, as the game takes it: new keys are kept.
     Progress look(const TargetFiles& f, const char* quest, int index) {
@@ -291,4 +291,17 @@ TEST(quest_goals_in_words) {
     CHECK(kill == "Kill 3 Rat");
     CHECK(either.rfind("Look around in Suran, or speak to Vivec", 0) == 0);
     CHECK(line(5, 0) == "Our own words");
+}
+
+TEST(a_book_read_ends_a_step) {
+    TargetFiles f;
+    std::vector<std::string> r;
+    CHECK(f.add(file(R"("q": { "1": { "steps": [ { "targets": [ { "object": "log", "done": "read" } ] }, { "targets": [ { "place": "Town" } ] } ] } })"), "f", r));
+    CHECK(r.empty());
+    Fake g;
+    CHECK(ids(g.look(f, "q", 1)) == "log");
+    g.book = "Log";
+    g.look(f, "q", 1);
+    g.book.clear();
+    CHECK(ids(g.look(f, "q", 1)) == "town");
 }

@@ -27,6 +27,7 @@
 #include "AshRules.h"
 #include "AshPick.h"
 #include "AshHold.h"
+#include "AshPerks.h"
 #include "AshFigure.h"
 #include "AshDrift.h"
 #include "AshBehind.h"
@@ -965,6 +966,7 @@ private:
 		if (Head == TEXT("runs")) { const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(P); return N(Me && Me->Runs() ? 1 : 0); }
 		if (Head == TEXT("holds")) return Yes(AshHold::Held());                      // what the hand has lifted, by id
 		if (Head == TEXT("things-moving")) return N(AshHold::Awake());
+		if (Head == TEXT("perks")) return N(AshPerks::Count());
 		if (Head == TEXT("at-lock")) return Yes(AshPick::Said());                    // "no", "lock" or "trap"
 		if (Head == TEXT("lock-spot")) return N(AshPick::Spot());                    // where it gives, degrees
 		if (Head == TEXT("lock-turned")) return N(AshPick::Turned());                // 0 to 1
@@ -1078,6 +1080,11 @@ private:
 		{
 			const UAshReferenceComponent* R = Ref(Rest);
 			return R ? N(float(-R->GetOwner()->GetActorLocation().Y / AshConvert::DefaultUnitScale)) : No(TEXT("no ") + Rest);
+		}
+		if (Head == TEXT("grounded") || Head == TEXT("load-share"))
+		{
+			const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(UGameplayStatics::GetPlayerPawn(World(), 0));
+			return !Me ? No(TEXT("no player")) : Head == TEXT("grounded") ? N(Me->GetCharacterMovement()->IsMovingOnGround() ? 1 : 0) : N(Me->LoadShare());  // what is carried, of what they can
 		}
 		if (Head == TEXT("light-here")) return N(Cb->GetLit());            // how light it is where the player is, 0 to 1
 		if (Head == TEXT("noises-heard")) return N(Cb->HeardTimes);             // how often somebody heard them and came to look

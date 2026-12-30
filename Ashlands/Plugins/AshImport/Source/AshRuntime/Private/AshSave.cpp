@@ -64,7 +64,7 @@ static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinu
 namespace
 {
 constexpr uint32 kSaveMagic = 0x56534841;  // "AHSV"
-constexpr int32 kSaveVersion = 32;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water; 19 list edits and flags; 20 open doors, the light in hand; 21 whose game it is; 22 the strength of standing effects; 23 magic on others, deaths not yet noticed, hunters, weather to come; 24 where the living went; 25 health by level, whose magic it is; 26 things with a history of their own; 27 rooms seen and notes on the map; 28 what was heard of each topic; 31 opinions that wear off; 32 the breath one has left. 2 and on are read
+constexpr int32 kSaveVersion = 33;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water; 19 list edits and flags; 20 open doors, the light in hand; 21 whose game it is; 22 the strength of standing effects; 23 magic on others, deaths not yet noticed, hunters, weather to come; 24 where the living went; 25 health by level, whose magic it is; 26 things with a history of their own; 27 rooms seen and notes on the map; 28 what was heard of each topic; 31 opinions that wear off; 32 the breath one has left. 2 and on are read
 constexpr int32 kSaveAutosaveSlots = 3;
 constexpr float kSaveDoorGapSeconds = 60.f;  // no door autosave sooner than this after the last one
 
@@ -155,6 +155,9 @@ struct FAshSaveData
 	float PlayerHealth = 0.f, PlayerMagicka = 0.f, PlayerFatigue = 0.f;
 	bool bWeaponReady = false;
 	float Air = 20.f;  // version 32
+	FString MarkMap2, BladePoison;  // version 33
+	FVector MarkLocation2 = FVector::ZeroVector;
+	int32 BladeStrokes = 0;
 	int32 Bounty = 0;
 	TMap<FString, int32> Deaths;
 	// Factions, level-ups and merchants (version 3).
@@ -296,6 +299,7 @@ struct FAshSaveData
 		if (Version >= 30) A << Face << Hair << OwnClass << StartSpells;
 		if (Version >= 31) A << Passing;
 		if (Version >= 32) A << Air;
+		if (Version >= 33) A << MarkMap2 << MarkLocation2 << BladePoison << BladeStrokes;
 	}
 };
 
@@ -513,6 +517,10 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 		D.ChargeUsed = Mg->ChargeUsed;
 		D.MarkMap = Mg->MarkMap;
 		D.MarkLocation = Mg->MarkLocation;
+		D.MarkMap2 = Mg->MarkMap2;
+		D.MarkLocation2 = Mg->MarkLocation2;
+		D.BladePoison = Mg->BladePoison;
+		D.BladeStrokes = Mg->BladeStrokes;
 	}
 	D.FightChange = Dl.FightChange;
 	const UAshServicesSubsystem& Sv = *GI->GetSubsystem<UAshServicesSubsystem>();
@@ -830,6 +838,10 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 		Mg->ChargeUsed = D.ChargeUsed;
 		Mg->MarkMap = D.MarkMap;
 		Mg->MarkLocation = D.MarkLocation;
+		Mg->MarkMap2 = D.MarkMap2;
+		Mg->MarkLocation2 = D.MarkLocation2;
+		Mg->BladePoison = D.BladePoison;
+		Mg->BladeStrokes = D.BladeStrokes;
 	}
 	Dl.FightChange = D.FightChange;
 	UAshServicesSubsystem& Sv = *GI->GetSubsystem<UAshServicesSubsystem>();

@@ -280,3 +280,18 @@ tags: quick
 cell: Vivec, Arena Pit
 run Journal FG_RatHunt 10
 wait objective ~ Speak to Drarayne Thelas within 5
+
+# MV_DeadTaxman 40, "there was no money": the original asks nothing further. The hint is the tax record, then the town; the murderer has no
+# mark of his own.
+case: the-taxman-hint-is-the-record
+tags: quick
+cell: Seyda Neen, Census and Excise Office
+run Player->AddItem "bk_seydaneentaxrecord" 1
+run Journal MV_DeadTaxman 40
+wait objective ~ Read the tax record within 5
+do Ash.UseItem bk_seydaneentaxrecord
+pause 0.5
+do Ash.Pad Escape
+do Ash.Pad Escape
+wait objective ~ suspects within 5
+expect marker foryn gilnith == 0

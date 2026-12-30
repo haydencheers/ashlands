@@ -47,6 +47,7 @@ public:
 
 	// A conversation has been opened, before anything is said in it.
 	void Spoke(const FString& ActorId);
+	void ReadBook(const FString& ItemId);
 	// Quests finished by our own rules, lower case. Also keeps what the player has just done, and announces what that
 	// finishes, so it is to be called regularly.
 	TSet<FString> Finished();
@@ -68,7 +69,7 @@ public:
 private:
 	struct FFrom { FString Cell; FVector2D Here, Outdoors; };
 	bool Load();
-	ash::quest::Progress Look(const FString& Quest, int32 Index, const FString& Speaker = FString());
+	ash::quest::Progress Look(const FString& Quest, int32 Index, const FString& Speaker = FString(), const FString& Book = FString());
 	FAshQuestMark Mark(const FString& Quest, const FFrom& From, bool bFinished);
 	bool Locate(const ash::quest::Goal& Goal, const FFrom& From, FAshQuestSpot& Out) const;
 	FString LabelOf(const ash::quest::Goal& Goal) const;

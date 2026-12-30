@@ -82,13 +82,14 @@ Left out, the target stays until the journal moves on. A word is about the targe
 | `"dead"` | actor | One of that ID has died |
 | `"carried"` | object | The player has it now. Laid down again, it is wanted again |
 | `"given"` | object | The player had it while this entry was the newest, and no longer has it |
+| `"read"` | object | The player has opened this book or note while this entry was the newest |
 | `"entered"` | place | The player has been in a cell whose name begins with this, while the step was shown |
 
 A condition is about anything else:
 
 | Condition | |
 |---|---|
-| `{ "spoken": "<actor id>" }` `{ "entered": "<name>" }` | As above |
+| `{ "spoken": "<actor id>" }` `{ "entered": "<name>" }` `{ "read": "<item id>" }` | As above |
 | `{ "dead": "<actor id>", "count": 3 }` `{ "carried": "<item id>", "count": 3 }` `{ "given": "<item id>", "count": 3 }` | At least that many (default 1). `given`: had that many, now has fewer |
 | `{ "journal": "<quest id>", "index": 50, "below": 60 }` | Another quest has reached that index. `below` is optional: and is still under this one. Useful where a failure has a higher number than the success |
 
@@ -97,7 +98,7 @@ A target that is a person can have `"speak": true` beside `"done": "dead"`: the 
 A list means **any** of them: `"done": ["dead", { "journal": "MyMod_Peace", "index": 50 }]`. For "all of them", use
 several targets or steps.
 
-- `spoken`, `entered` and `given` are remembered in the save. `dead`, `carried` and `journal` are looked up each time.
+- `spoken`, `entered`, `given` and `read` are remembered in the save. `dead`, `carried` and `journal` are looked up each time.
 - The dead are never pointed at, unless the target waits for a `carried` item: it may still be on the body. A step whose
   only target has died stays open and shows nothing. So if your quest goes on after a death, add `dead` and a further step.
 - Before the last step, and wherever `finishes` is used, a step must be able to end by itself: with `all` every target needs

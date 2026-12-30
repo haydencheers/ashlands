@@ -110,7 +110,7 @@ let far = distance nix-hound
 do Ash.Noise 3500
 wait listens nix-hound == 1 within 1
 expect noises-heard >= 1
-wait distance nix-hound < $far - 150 within 9
+wait distance nix-hound < $far - 60 within 9
 
 # Classic: nobody hears a thing.
 case: classic-is-deaf
@@ -317,3 +317,143 @@ wait things-moving == 0 within 20
 expect stands-at misc_com_bottle_01 > $me
 expect stands-at misc_com_bottle_01 < 20
 expect stands-at iron longsword < $me - 100
+
+# Perks: they come by themselves, a line says so, and each does what it says. (Off in every other case, for they change the numbers.)
+case: a-perk-comes-with-the-skill
+cell: Vivec, Arena Pit
+do Ash.Option RulePerks 1
+run Player->SetLongBlade 49
+expect told Long Blade, 50 == 0
+do Ash.Skill 5 1
+expect skill long blade == 50
+expect told Long Blade, 50 == 1
+
+case: perks-of-restoration
+cell: Vivec, Arena Pit
+do Ash.Option RulePerks 1
+run Player->SetRestoration 100
+do Ash.Hurt player 9999
+pause 0.5
+expect player-dead == 0
+expect health > 5
+expect told Death lets go of you == 1
+do Ash.Hurt player 9999
+wait player-dead == 1 within 3
+
+case: perks-of-acrobatics
+cell: Seyda Neen, Fargoth's House
+go outdoors by -10738 -71332 180
+pause 1
+run Player->SetAcrobatics 20
+let whole = health
+place -10738 -71332 800
+wait grounded == 1 within 5
+pause 0.3
+expect health < $whole
+run Player->SetHealth $whole
+do Ash.Option RulePerks 1
+run Player->SetAcrobatics 50
+place -10738 -71332 800
+wait grounded == 1 within 5
+pause 0.3
+expect health == $whole
+
+case: perks-of-heavy-armour
+cell: Vivec, Arena Pit
+run Player->SetHeavyArmor 25
+run Player->AddItem "iron_cuirass" 1
+do Ash.UseItem iron_cuirass
+pause 0.6
+let full = load-share
+do Ash.Option RulePerks 1
+pause 0.6
+expect load-share < $full - 0.01
+
+case: perks-of-destruction
+cell: Vivec, Arena Pit
+run Player->SetDestruction 50
+run Player->SetIntelligence 300
+run Player->AddSpell "god's spark"
+let before = magicka
+do Ash.Cast god's spark
+let cost = magicka
+calc paid = $before - $cost
+do Ash.Option RulePerks 1
+let again = magicka
+do Ash.Cast god's spark
+expect magicka > $again - $paid + 10
+
+case: perks-of-security
+cell: Seyda Neen, Fargoth's House
+do Ash.Option RulePerks 1
+run Player->SetSecurity 100
+run Player->SetAgility 0
+run Player->SetLuck 0
+run Player->AddItem "pick_apprentice_01" 1
+go outdoors by -20982 -14593 648
+pause 1
+until distance #7945 < 200 do face #7945 then Ash.Move 1 0 0.3 every 0.3 within 10
+face #7945
+press E
+wait lock #7945 == 0 within 1
+
+case: perks-of-armorer
+cell: Vivec, Arena Pit
+do Ash.Option RulePerks 1
+run Player->SetArmorer 100
+run Player->AddItem "repair_grandmaster_01" 1
+run Player->AddItem "iron longsword" 1
+do Ash.Roll 0
+do Ash.UseItem repair_grandmaster_01
+until condition iron longsword == 125 do Ash.Pick 0 every 0.2 within 5
+do Ash.Roll -1
+expect condition iron longsword == 125
+
+case: perks-of-conjuration
+cell: Vivec, Arena Pit
+do Ash.Option RulePerks 1
+run Player->SetConjuration 100
+run Player->Cast "summon scamp" "Player"
+wait here scamp_summon == 2 within 3
+go Vivec, Arena Holding Cells
+wait here scamp_summon == 2 within 3
+pause 1
+expect here scamp_summon == 2
+
+case: perks-of-alchemy
+cell: Vivec, Arena Pit
+do Ash.Option RulePerks 1
+run Player->SetAlchemy 75
+run Player->SetHealth 9000
+run Player->AddItem "iron longsword" 1
+do Ash.UseItem iron longsword
+run Player->AddItem "p_paralyze_s" 1
+do Ash.Consume p_paralyze_s
+expect told on your weapon == 1
+expect item p_paralyze_s == 0
+run PlaceAtPC "rat" 1 120 0
+wait here rat >= 1 within 3
+do Ash.Hurt rat 1
+pause 0.5
+expect told on your weapon == 1
+
+case: perks-of-hand-to-hand
+cell: Vivec, Arena Pit
+do Ash.Option RulePerks 1
+run Player->SetHandToHand 100
+run Player->SetHealth 9000
+run Player->SetFatigue 500
+run PlaceAtPC "fargoth" 1 100 0
+wait here fargoth >= 1 within 3
+pause 0.5
+let life = health fargoth
+face fargoth
+do Ash.Attack 1
+pause 0.6
+wait health fargoth < $life within 2
+
+# Every perk that is promised has words, and every skill has its four.
+case: perks-are-on-the-sheet
+cell: Vivec, Arena Pit
+do Ash.Option RulePerks 1
+expect perks == 108

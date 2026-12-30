@@ -117,7 +117,10 @@ public:
 	void ScriptEffect(UAshReferenceComponent* Ref, int32 Effect, float Magnitude, bool bSet);
 	void ScriptRemove(UAshReferenceComponent* Ref, int32 Effect, const FString& Source);
 	// The player has done something that gives them away: invisibility ends (what is worn keeps its own).
-	void Reveal();
+	void Wound(AActor* Of);                 // it bleeds for a while
+	bool OnceADay(const FString& What);     // true and noted, or false: it has been used within the day
+	void Reveal(bool bAttack = false);
+	double LastCast = -100.0;               // when the player last cast, seconds of the world
 	// Calmed or commanded: they do not begin a fight. A blow ends the calm.
 	bool HoldsPeace(const UAshReferenceComponent* Who) const;
 	void BreakCalm(const UAshReferenceComponent* Who);
@@ -216,6 +219,12 @@ private:
 	FAshMagicMovement Move;
 	FString Selected;
 	TMap<FString, float> PowerUsedAt;   // game hours
+	bool bBorne = false;                // invisibility has borne its one thing
+	FString MarkMap2;                   // a second place marked (AshPerks), with the first one the older
+	FVector MarkLocation2 = FVector::ZeroVector;
+	FString BladePoison;                // what is on the blade, a potion's id, and for how many blows
+	int32 BladeStrokes = 0;
+	double SoftUntil = 0.0;             // a levitation that ends lets one down gently
 	TMap<FString, float> ChargeUsed;    // item id to charge spent; it comes back with time
 	float ChargedAt = -1.f;             // game hours
 	// Mark and Recall.

@@ -1,5 +1,6 @@
 // What the character sheet shows (AshPages.h is the window). The words on attributes and skills are the game data's own.
 #include "AshCharacter.h"
+#include "AshPerks.h"
 #include "AshCombat.h"
 #include "AshDialogue.h"
 #include "AshInventory.h"
@@ -137,6 +138,7 @@ FAshPageCard UAshCharacterSubsystem::SheetCard(const FString& Key)
 		const float Need = ash::combat::skillProgressNeeded(*D, C, I), Share = Need > 0.f && SkillProgress.IsValidIndex(I) ? FMath::Clamp(SkillProgress[I] / Need, 0.f, 1.f) : 0.f;
 		Line(FString::Printf(TEXT("On the way to %d"), C.skills[I] + 1), FString::Printf(TEXT("%d %%"), FMath::FloorToInt(Share * 100.f)), 0, Share);
 		Card.Notes.Add(bMajor ? TEXT("A point gained here counts one and a half towards the ten of the next level.") : bMinor ? TEXT("A point gained here counts one and a quarter towards the ten of the next level.") : TEXT("A point gained here counts one towards the ten of the next level."));
+		for (const FString& Perk : AshPerks::Lines(GetGameInstance(), I)) Card.Notes.Add(Perk);
 		if (K) Say(K->description);
 	}
 	else if (Kind == TEXT("faction"))
@@ -206,11 +208,11 @@ TArray<FAshPageRow> UAshCharacterSubsystem::SheetSide()
 	Pool(TEXT("Magicka"), S.magicka, S.maxMagicka, TEXT("4a7ac0"));
 	Pool(TEXT("Fatigue"), S.fatigue, S.maxFatigue, TEXT("4f9a55"));
 	const float Points = float(LevelProgress) / ash::social::kLevelProgressUnit;
-	Out.Add(ShRow(FString(), CanLevelUp() ? TEXT("Rest to gain a level") : TEXT("Next level"), FString::Printf(TEXT("%g of 10"), Points), CanLevelUp() ? 2 : 0, Points / 10.f));
+	Out.Add(ShRow(FString(), CanLevelUp() ? TEXT("Sleep to gain a level") : TEXT("Next level"), FString::Printf(TEXT("%g of 10"), Points), CanLevelUp() ? 2 : 0, Points / 10.f));
 	std::vector<std::string> Worn;
 	for (const FString& Id : Inv->EquippedArmor()) Worn.push_back(TCHAR_TO_UTF8(*Id));
 	Out.Add(ShRow(FString(), TEXT("Armour"), FString::FromInt(FMath::RoundToInt(ash::combat::armorRating(*D, S, Worn)))));
-	const float Weight = FMath::Max(0.f, Inv->PlayerInventory().totalWeight(*D) + Mg->Total(ash::magic::fx::Burden) - Mg->Total(ash::magic::fx::Feather)), Limit = 5.f * S.attributes[ash::character::Strength];
+	const float Weight = FMath::Max(0.f, Inv->PlayerInventory().totalWeight(*D) - AshPerks::WornEase(GetGameInstance()) + Mg->Total(ash::magic::fx::Burden) - Mg->Total(ash::magic::fx::Feather)), Limit = 5.f * S.attributes[ash::character::Strength];
 	Out.Add(ShRow(FString(), TEXT("Carrying"), FString::Printf(TEXT("%.0f of %.0f"), Weight, Limit), Weight > Limit ? -1 : 0, Limit > 0.f ? Weight / Limit : 1.f));
 	Out.Add(ShHead(TEXT("Working on you")));
 	const TArray<FAshWorking> All = Mg->Working();

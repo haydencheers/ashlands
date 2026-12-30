@@ -77,12 +77,18 @@ public:
 	float BurdenTimer = 0.f, Breath = kBreathSeconds, DrownTimer = 0.f, Arriving = 1.5f;
 	float FallTop = 0.f, LastZ = 0.f;  // for fall damage
 	void ToggleInventory();
+	float LoadShare() const { return Burden; }
+	bool StepsBack() const { return Wanted.X < -0.35; }
 	float HeavyShare() const;
 	bool TryDodge();     // a quick step back or aside, instead of the jump
 	FVector2D Wanted = FVector2D::ZeroVector;  // where the keys or the stick point just now
 	FVector DodgeWay = FVector::ZeroVector;
 	float Dodging = 0.f, NextDodge = 0.f, UsualHaste = 0.f;
 public:
+	bool bSteadies = false;     // the block button held while a bow is drawn: the eye goes nearer (AshPerks)
+	float Nearer = 0.f;
+	bool bSecondDodge = false;  // another may follow at once
+	double LastDodge = -10.0;
 	bool IsDodging() const { return Dodging > 0.f; }
 	int32 Dodges = 0;    // (tests)
 	void JumpPressed();  // Space, unless the opening has not allowed jumping yet

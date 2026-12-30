@@ -18,7 +18,9 @@
 #include "AshQuickKeys.h"
 #include "AshLocks.h"
 #include "AshHold.h"
+#include "AshQuests.h"
 #include "AshPick.h"
+#include "AshPerks.h"
 #include "ash/character/Character.h"
 #include "ash/combat/Crime.h"
 #include "AshCharacter.h"
@@ -235,6 +237,8 @@ void UAshInventorySubsystem::Harvest(UAshReferenceComponent* R)
 	for (const FString& Id : Ids)
 	{
 		Names.Add(DisplayName(Id));
+		if (IsPlant(R) && AshPerks::Has(GetGameInstance(), AshPerks::Alchemy, 25))
+			if (const int32 Had = InventoryOf(R).count(InvUtf8(Id)); Had > 0) PlayerInventory().add(InvUtf8(Id), Had);
 		Move(true, Id);
 	}
 	OpenHolder.Reset();
@@ -550,7 +554,7 @@ void UAshInventorySubsystem::Refresh()
 	const ash::esm::WorldDatabase* D = Db();
 	const TArray<FAshBagRow> Left = OpenHolder.IsValid() ? Rows(InventoryOf(OpenHolder.Get())) : TArray<FAshBagRow>();
 	// The same figures movement goes by: current Strength, and Burden and Feather on the load.
-	float Weight = D ? Player.totalWeight(*D) : 0.f;
+	float Weight = D ? FMath::Max(0.f, Player.totalWeight(*D) - AshPerks::WornEase(GetGameInstance())) : 0.f;
 	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
 		Weight = FMath::Max(0.f, Weight + Mg->Total(ash::magic::fx::Burden) - Mg->Total(ash::magic::fx::Feather));
 	UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
@@ -814,6 +818,7 @@ void UAshInventorySubsystem::ShowBook(const FString& Id, UAshReferenceComponent*
 				if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>())
 					M->Show(FString::Printf(TEXT("Your %s skill increased to %d."), UTF8_TO_TCHAR(ash::character::skillName(B->book->skill)), Now));
 		}
+	if (UAshQuestSubsystem* Quests = GetGameInstance()->GetSubsystem<UAshQuestSubsystem>()) Quests->ReadBook(Id);
 	OpenBookRef = R;
 	TSharedRef<SAshBookWindow> W = SNew(SAshBookWindow)
 		.Game(GetGameInstance())

@@ -15,6 +15,7 @@ struct FWork
 	TWeakObjectPtr<AActor> At;     // what is worked on
 	FString Title, ToolId;
 	bool bTrap = false;
+	bool bTells = false, bSide = false;  // the hand feels it before it strains; and which side after a slip
 	float Half = 5.f, Strain = 1.f, Spot = 0.f;  // ash::items::LockFeel, lockSpot
 	TFunction<FString()> Again;    // the next pick when one is used up; empty: none left
 	TFunction<void()> Done, Failed;

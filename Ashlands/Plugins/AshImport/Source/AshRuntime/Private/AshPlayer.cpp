@@ -13,6 +13,7 @@
 #include "AshOptions.h"
 #include "AshRules.h"
 #include "AshHold.h"
+#include "AshPerks.h"
 #include "AshVoice.h"
 #include "AshQuickKeys.h"
 #include "AshWheel.h"
@@ -271,7 +272,8 @@ void AAshPlayerCharacter::Step(bool bWading)
 	LastStep = FString(UTF8_TO_TCHAR(Id.c_str())) + (bMud ? TEXT(" in mud") : TEXT(""));
 	bLeftNext = !bLeftNext;
 	if (UAshCombatSubsystem* Cb = UAshCombatSubsystem::Get(this))
-		Cb->MakeNoise(ash::combat::stepReach(Cb->PlayerStats().skills[kSneakSkill], bIsCrouched, bRun, HeavyShare()) * (bWading ? 1.3f : 1.f));
+		Cb->MakeNoise(ash::combat::stepReach(Cb->PlayerStats().skills[kSneakSkill], bIsCrouched, bRun, HeavyShare()) * (bWading ? 1.3f : 1.f) * (AshPerks::Has(GetGameInstance(), AshPerks::Sneak, 50) ? 0.5f : 1.f)
+			* (AshPerks::Has(GetGameInstance(), AshPerks::LightArmor, 25) && AshPerks::FullSuit(GetGameInstance(), AshPerks::LightArmor) ? 0.67f : 1.f));
 }
 
 // How much of what they wear is heavy armour, 0 to 1, medium counting half.
@@ -286,7 +288,7 @@ float AAshPlayerCharacter::HeavyShare() const
 			if (const ash::esm::BaseObject* B = Db->findItem(TCHAR_TO_UTF8(*Id)); B && B->wearable)
 			{
 				const int32 Kind = ash::combat::armorSkill(*Db, *B);
-				Sum += Kind == 3 ? 1.f : Kind == 2 ? 0.5f : 0.f;
+				Sum += Kind == 3 ? 1.f : Kind == 2 ? (AshPerks::Has(GetGameInstance(), AshPerks::MediumArmor, 25) ? 0.25f : 0.5f) : 0.f;
 			}
 	return FMath::Clamp(Sum / 7.f, 0.f, 1.f);
 }
@@ -321,7 +323,9 @@ void AAshPlayerCharacter::Landed(const FHitResult& Hit)
 	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	if (!Sc || !Sc->World() || !Combat) return;
 	const float Height = FMath::Max(0.f, FallTop - float(GetActorLocation().Z));
-	const float Hurt = ash::combat::fallDamage(*Sc->World(), Height / AshConvert::DefaultUnitScale, int32(Skill));
+	if (Height < 1000.f && AshPerks::Has(GetGameInstance(), AshPerks::Acrobatics, 50)) return;
+	const float Hurt = ash::combat::fallDamage(*Sc->World(), Height / AshConvert::DefaultUnitScale, int32(Skill)) * (AshPerks::Has(GetGameInstance(), AshPerks::Acrobatics, 25) ? 0.75f : 1.f)
+		* (AshPerks::Has(GetGameInstance(), AshPerks::HeavyArmor, 75) && AshPerks::FullSuit(GetGameInstance(), AshPerks::HeavyArmor) ? 0.5f : 1.f);
 	if (Hurt <= 0.f) return;
 	UE_LOG(LogAshPlayer, Display, TEXT("Fell %.0f cm: %.1f damage"), Height, Hurt);
 	Combat->HurtPlayer(Hurt);
@@ -360,7 +364,7 @@ void AAshPlayerCharacter::UpdateSwimming(FVector2D In, float InUp)
 	}
 	if (bSwimming)
 	{
-		M->MaxFlySpeed = SwimSpeed * SwimShare * (bRun ? 1.5f : 1.f);
+		M->MaxFlySpeed = SwimSpeed * SwimShare * (bRun ? 1.5f : 1.f) * (AshPerks::Has(GetGameInstance(), AshPerks::Athletics, 25) ? 1.2f : 1.f);
 		M->BrakingDecelerationFlying = 600.f;
 		const FRotator View = GetControlRotation();
 		AddMovementInput(View.Vector(), In.X);
@@ -431,12 +435,14 @@ static FAutoConsoleCommandWithWorldAndArgs GAshSneakCmd(TEXT("Ash.Sneak"), TEXT(
 void AAshPlayerCharacter::BlockPressed()
 {
 	if (AshHold::Holding()) { AshHold::Turn(true); return; }
+	bSteadies = true;
 	if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(this)) C->SetBlocking(true);
 }
 
 void AAshPlayerCharacter::BlockReleased()
 {
 	AshHold::Turn(false);
+	bSteadies = false;
 	if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(this)) C->SetBlocking(false);
 }
 
@@ -744,6 +750,13 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 	if (Magic.bParalyzed) { In = FVector2D::ZeroVector; InUp = 0.f; }
 	Wanted = In;
 	NextDodge = FMath::Max(0.f, NextDodge - DeltaTime);
+	{
+		const UAshCombatSubsystem* Bow = UAshCombatSubsystem::Get(this);
+		const bool bAims = bSteadies && Bow && Bow->DrawsBow() && AshPerks::Has(GetGameInstance(), AshPerks::Marksman, 50);
+		const float Was = Nearer;
+		Nearer = FMath::FInterpConstantTo(Nearer, bAims ? 1.f : 0.f, DeltaTime, 4.f);
+		if (Nearer != Was) Camera->SetFieldOfView(AshOptions::FieldOfView() * (1.f - 0.45f * Nearer));
+	}
 	UpdateFooting(DeltaTime, In, InUp);
 	UpdateBurden(DeltaTime);
 	UpdateBreath(DeltaTime, Magic.bWaterBreath);
@@ -771,7 +784,7 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 			if ((RunPractice += DeltaTime) >= 2.f) { RunPractice = 0.f; Ch->Practice(kAthleticsSkill, 0, 2.f); }
 	}
 	// A heavy pack drags: up to 30% slower at the limit.
-	const float Drag = 1.f - 0.3f * FMath::Clamp(Burden, 0.f, 1.f);
+	const float Drag = AshPerks::Has(GetGameInstance(), AshPerks::Athletics, 100) ? 1.f : 1.f - 0.3f * FMath::Clamp(Burden, 0.f, 1.f);
 	// Too heavy a load only stops you running (a remaster rule).
 	const float Walk = WalkSpeed * Pace * AshOptions::WalkingPace();
 	M->MaxWalkSpeed = (bRun && !bOverburdened ? FMath::Max(Walk, RunSpeed * Sprint) : Walk) * Drag * AshHold::Pace();
@@ -791,7 +804,7 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 	if (!Gale.IsZero() && M->IsMovingOnGround()) M->MaxWalkSpeed *= 1.f + 0.22f * float(FVector2D(M->GetCurrentAcceleration().GetSafeNormal2D()) | Gale);
 	M->MaxWalkSpeedCrouched = CrouchSpeed * Pace;
 	if (UsualHaste <= 0.f) UsualHaste = M->MaxAcceleration;
-	if (Dodging > 0.f && ((Dodging -= DeltaTime) <= 0.f || !M->IsMovingOnGround())) { Dodging = 0.f; NextDodge = 0.25f; }
+	if (Dodging > 0.f && ((Dodging -= DeltaTime) <= 0.f || !M->IsMovingOnGround())) { Dodging = 0.f; NextDodge = bSecondDodge ? 0.f : 0.25f; }
 	M->MaxAcceleration = Dodging > 0.f ? 14000.f : UsualHaste;
 	if (Dodging > 0.f) M->MaxWalkSpeed = M->MaxWalkSpeedCrouched = kDodgeSpeed * FMath::Lerp(0.6f, 1.f, Dodging / kDodgeFor);
 	SwimShare = Sprint;
@@ -997,12 +1010,16 @@ bool AAshPlayerCharacter::TryDodge()
 	if (Wanted.Size() < 0.5 || Wanted.X > 0.35) return false;  // forwards it stays a jump
 	if (Dodging > 0.f || NextDodge > 0.f) return true;            // not one upon the other, and no jump by mistake either
 	ash::combat::Stats& Me = Cb->PlayerStats();
-	const float Cost = ash::combat::dodgeFatigueCost(Me);
+	const float Cost = ash::combat::dodgeFatigueCost(Me) * (AshPerks::Has(GetGameInstance(), AshPerks::Athletics, 50) ? 0.67f : 1.f)
+		* (AshPerks::Has(GetGameInstance(), AshPerks::MediumArmor, 100) && AshPerks::FullSuit(GetGameInstance(), AshPerks::MediumArmor) ? 0.5f : 1.f)
+		* (UAshMagicSubsystem::Get(this) && GetWorld()->GetTimeSeconds() - UAshMagicSubsystem::Get(this)->LastCast < 1.5 && AshPerks::Has(GetGameInstance(), AshPerks::Unarmored, 75) && AshPerks::Bare(GetGameInstance()) ? 0.f : 1.f);
 	if (Me.fatigue < Cost) return true;
 	Me.fatigue -= Cost;
 	const FRotator Yaw(0.f, GetControlRotation().Yaw, 0.f);
 	DodgeWay = Yaw.RotateVector(FVector(Wanted.X, Wanted.Y, 0.0)).GetSafeNormal2D();
-	Dodging = kDodgeFor;
+	Dodging = kDodgeFor * (AshPerks::Has(GetGameInstance(), AshPerks::LightArmor, 50) && AshPerks::FullSuit(GetGameInstance(), AshPerks::LightArmor) ? 1.3f : 1.f);
+	bSecondDodge = !bSecondDodge && AshPerks::Has(GetGameInstance(), AshPerks::Athletics, 75) && GetWorld()->GetTimeSeconds() - LastDodge > 1.5;
+	LastDodge = GetWorld()->GetTimeSeconds();
 	++Dodges;
 	if (UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this)) Ch->Practice(kAcrobaticsSkill, 0);
 	if (UAshVoiceSubsystem* V = GetGameInstance()->GetSubsystem<UAshVoiceSubsystem>()) V->PlayVaried(nullptr, TEXT("SwishM"), 0.35f);
@@ -1017,7 +1034,7 @@ void AAshPlayerCharacter::JumpPressed()
 	if (UAshCombatSubsystem* Tire = UAshCombatSubsystem::Get(this); Tire && !bDevFly && GetCharacterMovement()->IsMovingOnGround())
 	{
 		ash::combat::Stats& Me = Tire->PlayerStats();
-		Me.fatigue = FMath::Max(0.f, Me.fatigue - ash::combat::jumpFatigueCost(Me));
+		Me.fatigue = FMath::Max(0.f, Me.fatigue - ash::combat::jumpFatigueCost(Me) * (AshPerks::Has(GetGameInstance(), AshPerks::Acrobatics, 75) ? 0.5f : 1.f));
 	}
 	if (UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this); Ch && !bDevFly && GetCharacterMovement()->IsMovingOnGround()) Ch->Practice(kAcrobaticsSkill, 0);
 	Jump();
@@ -1047,7 +1064,8 @@ void AAshPlayerCharacter::UpdateBurden(float DeltaTime)
 	BurdenTimer = 0.5f;
 	OptionSensitivity = AshOptions::LookSensitivity();
 	bInvertY = AshOptions::InvertY();
-	Camera->SetFieldOfView(AshOptions::FieldOfView());
+	JumpMaxCount = AshPerks::Has(GetGameInstance(), AshPerks::Acrobatics, 100) ? 2 : 1;
+	Camera->SetFieldOfView(AshOptions::FieldOfView() * (1.f - 0.45f * Nearer));
 	Camera->PostProcessSettings.bOverride_MotionBlurAmount = true;
 	Camera->PostProcessSettings.MotionBlurAmount = AshOptions::MotionBlur() ? 0.35f : 0.f;
 	Camera->PostProcessBlendWeight = 1.f;
@@ -1058,7 +1076,7 @@ void AAshPlayerCharacter::UpdateBurden(float DeltaTime)
 	if (!Inv || !Ch || !D) return;
 	UAshCombatSubsystem* Cb = UAshCombatSubsystem::Get(this);
 	const float Limit = 5.f * (Cb ? Cb->PlayerStats().attributes[ash::character::Strength] : Ch->Pc().attributes[ash::character::Strength]);  // fEncumbranceStrMult
-	float Weight = Inv->PlayerInventory().totalWeight(*D);
+	float Weight = FMath::Max(0.f, Inv->PlayerInventory().totalWeight(*D) - AshPerks::WornEase(GetGameInstance()));
 	if (const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>())
 		Weight = FMath::Max(0.f, Weight + Mg->Total(ash::magic::fx::Burden) - Mg->Total(ash::magic::fx::Feather));
 	const bool bOver = Limit > 0.f && Weight > Limit;

@@ -1,4 +1,5 @@
 #include "AshMap.h"
+#include "AshPerks.h"
 #include "AshJournalWindow.h"
 #include "AshSky.h"
 #include "AshMapPaint.h"
@@ -105,6 +106,7 @@ public:
 	float Heading = 0.f;
 	TArray<FMark> Marks;
 	TArray<float> Sensed;  // bearings of what a Detect spell finds
+	FString SensedName;    // the nearest of them, for who has the practice
 	struct FEnemy { float Bearing = 0.f, Size = 0.f; };
 	TArray<FEnemy> Enemies;
 	FString Quested, Goal;  // the marked quest and what to do
@@ -160,6 +162,7 @@ public:
 			DrawBox(Out, Layer + 4, G, {At, Y - 11}, {12, 12}, FLinearColor(0, 0, 0, 0.8f), PI / 4);
 			DrawBox(Out, Layer + 5, G, {At, Y - 11}, {8, 8}, kQuest, PI / 4);
 		}
+		if (!SensedName.IsEmpty()) DrawLabel(Out, Layer + 5, G, {Mid, Y + 84}, SensedName, 11, FLinearColor(0.55f, 0.8f, 1.f));
 		if (!Goal.IsEmpty())
 		{
 			DrawLabel(Out, Layer + 5, G, {Mid, Y + 47}, Quested, 10, kQuest * 0.75f);
@@ -1254,6 +1257,8 @@ void UAshMapSubsystem::Tick(float DeltaTime)
 		}
 	// Detect Animal, Enchantment and Key (MGEF 64-66): magnitude is the range in feet.
 	Compass->Sensed.Reset();
+	Compass->SensedName.Reset();
+	float SensedAt = MAX_flt;
 	const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
 	const APawn* Me = PC->GetPawn();
 	const float Animal = Mg ? Mg->Total(64) * 30.48f : 0.f, Charm = Mg ? Mg->Total(65) * 30.48f : 0.f, Key = Mg ? Mg->Total(66) * 30.48f : 0.f;
@@ -1270,6 +1275,12 @@ void UAshMapSubsystem::Tick(float DeltaTime)
 			const bool bHit = (Cc && Cc->bCreature && !Cc->IsDead() && Away <= Animal) || (B && B->item && !B->item->enchantment.empty() && Away <= Charm)
 				|| (B && Id.find("key") != std::string::npos && Away <= Key);
 			if (!bHit) continue;
+			if (Away < SensedAt && AshPerks::Has(GetGameInstance(), AshPerks::Mysticism, 25))
+				if (const UAshInventorySubsystem* Names = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>())
+				{
+					SensedAt = Away;
+					Compass->SensedName = FString::Printf(TEXT("%s, %d m"), *Names->DisplayName(It->BaseId.ToString()), FMath::RoundToInt(Away / 100.f));
+				}
 			const FVector To = A->GetActorLocation() - Me->GetActorLocation();
 			Compass->Sensed.Add(float(FRotator::ClampAxis(FMath::RadiansToDegrees(FMath::Atan2(To.X, -To.Y)))));
 		}

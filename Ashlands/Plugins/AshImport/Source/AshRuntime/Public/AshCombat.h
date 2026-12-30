@@ -102,6 +102,11 @@ public:
 	float GetLit() const { return Lit; }        // how light it is where the player is, 0 to 1
 	float GetBetrayed() const { return Betrayed; }  // how near one is to being noticed while sneaking, 0 to 1
 	void MakeNoise(float Reach);                 // by the player; those who mean harm come to look
+	void Disarm(UAshCombatComponent& Who);       // their weapon falls to the ground
+	bool DrawsBow() const;
+	bool ShieldFaces(const AActor* From) const;  // a shield raised towards them
+	int32 InARow = 0;                            // blows landed without being hit
+	double LastStruck = -100.0, BlockSince = -100.0;
 	int32 HeardTimes = 0;                        // how often somebody did (tests)
 	float Air = 20.f;  // s of breath the player has left: a new place is a new body, and the breath goes with them
 	FString ShotsLeft() const;  // what the bow in hand would shoot and how many there are, as it stands on the screen; empty: no bow
@@ -162,6 +167,7 @@ private:
 	bool bPlayerDead = false;
 	bool bCharGenChecked = false;
 	bool bWeaponReady = false;
+	FString WhoNearly;  // who is nearest to seeing the player
 	float Lit = 1.f, LitIn = 0.f, Betrayed = 0.f, HeardFor = 0.f;
 	float NoticeReach(const AActor* Who) const;  // from how far they would notice the sneaking player, cm
 	bool bWindingUp = false;

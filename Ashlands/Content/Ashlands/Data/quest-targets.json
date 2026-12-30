@@ -2903,7 +2903,9 @@
     "MV_DeadTaxman": {
       "10": { "targets": [{ "place": "Seyda Neen, Census and Excise Office" }] },
       "20, 30, 45, 46, 90": { "targets": [{ "actor": "chargen class" }] },
-      "40": { "note": "Kept quiet.", "targets": [] },
+      "40": { "note": "Denied: the original asks nothing further. The tax record names who has not paid.", "steps": [
+        { "goal": "Read the tax record", "targets": [{ "place": "Seyda Neen", "done": { "read": "bk_seydaneentaxrecord" } }] },
+        { "goal": "Question the suspects in Seyda Neen", "targets": [{ "place": "Seyda Neen" }] } ] },
       "48": { "targets": [{ "place": "Seyda Neen" }] },
       "50": { "targets": [{ "actor": "thavere vedrano" }] },
       "60, 70": { "targets": [{ "actor": "foryn gilnith" }] },

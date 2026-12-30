@@ -1,4 +1,5 @@
 #include "AshSpellShow.h"
+#include "AshPerks.h"
 
 #include "AshActors.h"
 #include "AshAssets.h"
@@ -941,7 +942,7 @@ float UAshSpellShowSubsystem::Sight() const
 	const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
 	if (!Mg) return 0.f;
 	constexpr int32 kBlind = 47;
-	const float Night = FMath::Min(3.f, Mg->Total(fx::NightEye) / 25.f), Dark = FMath::Min(6.f, Mg->Total(kBlind) / 12.5f);
+	const float Night = FMath::Min(3.f, Mg->Total(fx::NightEye) * (AshPerks::Has(GetGameInstance(), AshPerks::Illusion, 25) ? 1.3f : 1.f) / 25.f), Dark = FMath::Min(6.f, Mg->Total(kBlind) / 12.5f);
 	return Night - Dark;
 }
 

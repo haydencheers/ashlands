@@ -1,12 +1,12 @@
 # New ways to play: a plan
 
-**On hold:** the owner tests the game by playing first, and says when to begin (31 December).
+**Built on 31 December,** at the owner's word, but for what is listed under [Not built](#not-built). How it feels nobody has judged yet but its tests.
 
-31 December 2026, after the owner's word on each. **Nothing of it is built.** What is wanted: perks (from a list to be drafted), a dodge but no lock-on, stealth by light and noise, objects with weight that can be moved, the dead too, and that float or sink; lockpicking
+What was wanted: perks (from a list to be drafted), a dodge but no lock-on, stealth by light and noise, objects with weight that can be moved, the dead too, and that float or sink; lockpicking
 like Skyrim's or Fallout's, and persuasion as something one plays, but nothing like Oblivion's. **Each has a classic way beside it.**
 
 ## New or classic
-A page **Rules** in the options, a row for each of the five: *New* or *Classic*, and one row for all. It can be changed in the middle of a game, and is in the save.
+A page **Rules** in the options, a row for each of the five: *New* or *Classic*, and one row for all. It can be changed in the middle of a game, and holds for all of them (as built: with the options, not in the save).
 
 | | Classic |
 |---|---|
@@ -124,6 +124,24 @@ At **25, 50, 75 and 100** of a skill, by themselves, with a line that says so. N
 4. **Persuasion.**
 5. **Objects,** first step.
 6. **Perks,** last, since many of them touch the five above.
+
+## Not built
+- **Objects:** knocking things over by walking into them; limbs that give way; an alarm when somebody finds a body that was dragged away; crates and other containers cannot be lifted, for the data gives them no weight. What is thrown hurts nobody, but is heard where it lands.
+- **Locks:** a lock forced is heard only when the pick slips.
+- **Perks:** all 108 are there; these do something else than the tables above say, because what was planned is so already, or would be a page of its own:
+
+| Perk | As built |
+|---|---|
+| Medium Armor 100 | In a full suit a dodge costs half |
+| Light Armor 25 | In a full suit steps are a third quieter |
+| Athletics 25 | One swims a fifth faster (swimming tires nobody) |
+| Enchant 25, 100 | A tenth less charge is drawn; half the time the gem survives, empty |
+| Illusion 25 | Night Eye shows a third more (there is no tint) |
+| Conjuration 75 | Bound weapons tire a quarter less |
+| Mysticism 50 | Soul trap lasts half as long again (it takes them however they die already) |
+| Security 75 | A trap disarmed leaves a tool for mending |
+| Mercantile 25 | Haggling is refused less often |
+| Speechcraft 50, 75 | The worst choice goes at 50, the second try comes at 75 |
 
 ## For the owner to say
 1. The perks: strike out, change, add. By themselves at each milestone (proposed), or one of two to choose?

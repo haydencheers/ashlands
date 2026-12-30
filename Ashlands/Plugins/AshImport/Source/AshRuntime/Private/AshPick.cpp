@@ -43,6 +43,8 @@ struct FHands
 	bool bLeft = false, bRight = false, bTurn = false, bByStick = false;
 	int32 Uses = 0;
 	float TestTurn = 0.f;
+	bool bSlipped = false;         // once, on this lock
+	float Felt = 0.f;              // how long the pick has trembled
 	bool bSteady = false;          // tests: a hand that never shakes
 } Hands;
 
@@ -101,7 +103,8 @@ public:
 			Line(MoveTemp(P), C, Thick, L);
 		};
 		const FLinearColor Ink(0.93f, 0.86f, 0.68f), Dim(0.7f, 0.64f, 0.52f), Steel(0.8f, 0.82f, 0.86f), Shade(0.f, 0.f, 0.f, 0.6f);
-		const float Shaking = FMath::Clamp(Hands.Strain, 0.f, 1.f) * 1.8f * FMath::Sin(Hands.Time * 70.f);
+		const float Tremble = Hands.Work.bTells && Hands.Felt > 0.f ? 0.5f : 0.f;
+		const float Shaking = Tremble * 1.8f * FMath::Sin(Hands.Time * 90.f) + FMath::Clamp(Hands.Strain, 0.f, 1.f) * 1.8f * FMath::Sin(Hands.Time * 70.f);
 		Disc(Mid, R * 2.f, &Plate, FLinearColor(0.045f, 0.037f, 0.026f, 0.94f), Layer);
 		if (!Hands.Work.bTrap)
 		{
@@ -118,6 +121,7 @@ public:
 			Line({Mid, Mid + Up * R * 1.55f}, Steel, 4.f, Layer + 5);
 			Line({Mid + Up * R * 1.15f, Mid + Up * R * 1.6f}, FLinearColor(0.35f, 0.22f, 0.12f), 10.f, Layer + 6);
 			Arc(-kFarthest, kFarthest, R * 1.08f, FLinearColor(0.42f, 0.34f, 0.2f, 0.5f), 2.f, Layer + 1);
+			if (Hands.Work.bSide && Hands.bSlipped) Arc(Hands.Work.Spot < 0.f ? -kFarthest : 0.f, Hands.Work.Spot < 0.f ? 0.f : kFarthest, R * 1.08f, FLinearColor(0.45f, 0.75f, 0.4f, 0.7f), 4.f, Layer + 2);
 		}
 		else
 		{
@@ -260,12 +264,15 @@ void AshPick::Tick(float DeltaTime)
 	Hands.Turn = FMath::FInterpConstantTo(Hands.Turn, To, DeltaTime, To > Hands.Turn ? 1.7f : 4.f);
 	if (Hands.Turn >= 0.999f && Gives >= 1.f) { Spend(); Finish(true); return; }
 	const bool bForced = Press > Gives + 0.02f && Hands.Turn >= Gives - 0.01f && Hands.Slip <= 0.f;
-	Hands.Strain = bForced ? Hands.Strain + DeltaTime * Press / Hands.Work.Strain : FMath::Max(0.f, Hands.Strain - DeltaTime * 1.5f);
+	Hands.Felt = bForced ? Hands.Felt + DeltaTime : 0.f;
+	const bool bOnlyFelt = bForced && Hands.Work.bTells && Hands.Felt < 0.45f;  // trembling, no harm yet
+	Hands.Strain = bOnlyFelt ? Hands.Strain : bForced ? Hands.Strain + DeltaTime * Press / Hands.Work.Strain : FMath::Max(0.f, Hands.Strain - DeltaTime * 1.5f);
 	if (bForced) AshPad::Shake(0.15f + 0.35f * Hands.Strain, 0.1f);
 	if (Hands.Strain < 1.f) return;
 	// It slips: a use gone, the lock springs back, and that can be heard.
 	Hands.Strain = 0.f;
 	Hands.Slip = 0.45f;
+	Hands.bSlipped = true;
 	AshTone::PlayAlways(GI, TEXT("Open Lock Fail"));
 	if (UAshCombatSubsystem* Loud = GI->GetSubsystem<UAshCombatSubsystem>()) Loud->MakeNoise(450.f);
 	if (Spend()) return;

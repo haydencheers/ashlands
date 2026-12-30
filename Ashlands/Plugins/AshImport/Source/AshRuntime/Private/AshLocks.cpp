@@ -1,5 +1,6 @@
 #include "AshLocks.h"
 #include "AshPick.h"
+#include "AshPerks.h"
 #include "AshChance.h"
 #include "AshRules.h"
 #include "AshBehind.h"
@@ -167,7 +168,7 @@ AshLocks::EResult AshLocks::TryUnlock(UObject* Context, int32 LockLevel, const F
 		return EResult::Yes;
 	}
 	const ash::items::LockFeel Feel = ash::items::lockFeel(Chance);
-	if (Feel.atATouch || !Ref)
+	if (Feel.atATouch || !Ref || (LockLevel <= 50 && AshPerks::Has(GI, AshPerks::Security, 100)))
 	{
 		AshWear::Spend(GI, Pick.Id);
 		Done();
@@ -180,6 +181,8 @@ AshLocks::EResult AshLocks::TryUnlock(UObject* Context, int32 LockLevel, const F
 	Task.Half = Feel.half;
 	Task.Strain = Feel.strain;
 	Task.Spot = ash::items::lockSpot(GetTypeHash(Ref->Key()));
+	Task.bTells = AshPerks::Has(GI, AshPerks::Security, 25);
+	Task.bSide = AshPerks::Has(GI, AshPerks::Security, 50);
 	Task.Again = [GI]() { return BestTool(GI, ash::esm::BaseType::Lockpick).Id; };
 	Task.Done = [Done, Opened]() { Done(); if (Opened) Opened(); };
 	return AshPick::Begin(GI, MoveTemp(Task)) ? EResult::Begun : EResult::No;
@@ -230,6 +233,8 @@ bool AshLocks::SpringTrap(UObject* Context, const UAshReferenceComponent* Ref, c
 		AshTone::PlayAlways(GI, TEXT("Disarm Trap"));
 		Say(Weak.IsValid() ? Weak.Get() : GI, TEXT("You disarm the trap."));
 		if (UAshCharacterSubsystem* Ch = GI->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kSecurity, 0);
+		if (AshPerks::Has(GI, AshPerks::Security, 75))
+			if (UAshInventorySubsystem* Inv = GI->GetSubsystem<UAshInventorySubsystem>()) { Inv->PlayerInventory().add("repair_prongs", 1); Say(Weak.IsValid() ? Weak.Get() : GI, TEXT("You keep the parts of it: a prong to mend things with.")); }
 	};
 	const auto Bites = [GI, Weak, Spent, TrapSpell, bProbe = Probe.Item != nullptr, Name = FString(UTF8_TO_TCHAR(Spell->name.c_str()))]()
 	{

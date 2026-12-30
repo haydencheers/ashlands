@@ -1,4 +1,5 @@
 #include "AshCombatComponent.h"
+#include "AshPerks.h"
 #include "AshDoors.h"
 #include "AshSky.h"
 
@@ -1050,6 +1051,20 @@ void UAshCombatComponent::ChooseFooting()
 	SidleWay = FMath::FRand() < (bHurt ? 0.6f : 0.25f) ? FVector(-1.f, 0.f, 0.f) : FVector(0.f, Side, 0.f);
 }
 
+void UAshCombatComponent::Stun()
+{
+	if (bDead || State == EState::Stagger || State == EState::Dead || State == EState::Peace || !Hits.Num()) return;
+	Hit = Hits[FMath::RandHelper(Hits.Num())];
+	if (!Hit) return;
+	Playing = nullptr;
+	Play(Hit, false);
+	Timer = FMath::Max(0.6f, AshAnim::Length(Hit));
+	Playing = Hit;
+	State = EState::Stagger;
+}
+
+void UAshCombatComponent::Slow(float Seconds) { SlowUntil = GetWorld()->GetTimeSeconds() + Seconds; }
+
 bool UAshCombatComponent::Hear(const FVector& At)
 {
 	const UAshCombatSubsystem* CS = UAshCombatSubsystem::Get(this);
@@ -1134,7 +1149,8 @@ void UAshCombatComponent::Search(const AActor* T, float DeltaTime)
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (SearchFor < 0.f)
 	{
-		SearchFor = 14.f;
+		const UAshCombatSubsystem* Dark = UAshCombatSubsystem::Get(this);
+		SearchFor = T == PlayerPawn(GetWorld()) && Dark && Dark->GetLit() < 0.3f && AshPerks::Has(GetWorld()->GetGameInstance(), AshPerks::Sneak, 100) ? 7.f : 14.f;
 		SearchAt = KnownAt;
 		LookRound = 0.f;
 		UE_LOG(LogAshCombat, Display, TEXT("%s has lost them and searches"), *Owner->GetActorNameOrLabel());

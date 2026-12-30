@@ -47,7 +47,8 @@ bool wholeNumber(const Json& j, int& out) {
 
 struct TestName { const char* name; Test test; };
 constexpr TestName kTests[] = {{"spoken", Test::Spoken}, {"dead", Test::Dead},       {"carried", Test::Carried},
-                               {"given", Test::Given},   {"entered", Test::Entered}, {"journal", Test::Journal}};
+                               {"given", Test::Given},   {"entered", Test::Entered}, {"journal", Test::Journal},
+                               {"read", Test::Read}};
 struct WhereName { const char* name; Where where; };
 constexpr WhereName kWheres[] = {{"actor", Where::Actor}, {"object", Where::Object}, {"place", Where::Place}, {"region", Where::Region}};
 
@@ -83,7 +84,7 @@ struct Parser {
             for (const TestName& n : kTests) {
                 if (j.text != n.name) continue;
                 const bool fits = n.test == Test::Spoken || n.test == Test::Dead ? of.where == Where::Actor
-                                : n.test == Test::Carried || n.test == Test::Given ? of.where == Where::Object
+                                : n.test == Test::Carried || n.test == Test::Given || n.test == Test::Read ? of.where == Where::Object
                                 : n.test == Test::Entered && of.where == Where::Place;
                 if (!fits) return fail("\"done\": \"" + j.text + "\" does not fit this kind of target");
                 c.test = n.test;
@@ -303,7 +304,7 @@ int TargetFiles::dropUnknown(const esm::WorldDatabase& db, const dialogue::Dialo
                 if (g.where == Where::Region && !db.findRegion(g.id)) return "no region \"" + g.id + "\"";
                 for (const Condition& c : g.done) {
                     if ((c.test == Test::Spoken || c.test == Test::Dead) && !actor(c.id)) return "no person or creature \"" + c.id + "\"";
-                    if ((c.test == Test::Carried || c.test == Test::Given) && !db.findItem(c.id)) return "no item \"" + c.id + "\"";
+                    if ((c.test == Test::Carried || c.test == Test::Given || c.test == Test::Read) && !db.findItem(c.id)) return "no item \"" + c.id + "\"";
                     if (c.test == Test::Entered && !anyCell(c.id, inPlace)) return "no place \"" + c.id + "\"";
                     if (c.test == Test::Journal && !isQuest(c.id)) return "no quest \"" + c.id + "\"";
                 }
@@ -362,10 +363,11 @@ Progress TargetFiles::progress(std::string_view quest, int index, const World& w
                 return at >= c.number && (!c.below || at < c.below);
             }
             case Test::Spoken: now = !w.speaker.empty() && toLowerAscii(w.speaker) == c.id; break;
+            case Test::Read: now = !w.book.empty() && toLowerAscii(w.book) == c.id; break;
             case Test::Entered: now = inPlace(w.cell, c.id); break;
             case Test::Given: now = known(base + "had|" + c.id) && count(w.carried, c.id) < c.number; break;
         }
-        // These three pass, so they are kept: once done, done.
+        // These pass, so they are kept: once done, done.
         const std::string key = base + testName(c.test) + "|" + c.id;
         if (known(key)) return true;
         if (now) p.remember.push_back(key);

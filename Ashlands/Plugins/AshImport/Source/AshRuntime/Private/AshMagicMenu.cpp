@@ -3,6 +3,7 @@
 #include "AshCombat.h"
 #include "AshInventory.h"
 #include "AshMagic.h"
+#include "AshPerks.h"
 #include "AshPages.h"
 #include "AshQuickKeys.h"
 #include "AshReference.h"
@@ -41,7 +42,7 @@ struct FMagicPages
 		for (const auto& [N, What] : State->QuickKeys) if (What == Key) return N;
 		return 0;
 	}
-	int32 Cost(const ash::esm::SpellData& Sp) const { return ash::magic::castCost(*D, Sp, Me().skills[ash::magic::schoolSkill(ash::magic::schoolOf(*D, Sp.effects))]); }
+	int32 Cost(const ash::esm::SpellData& Sp) const { const int32 School = ash::magic::schoolSkill(ash::magic::schoolOf(*D, Sp.effects)); return AshPerks::Cost(GI, School, ash::magic::castCost(*D, Sp, Me().skills[School])); }
 	bool InHand(const FString& Key) const
 	{
 		FString Id;

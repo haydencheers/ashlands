@@ -18,7 +18,7 @@ namespace ash::quest {
 constexpr int kTargetFormat = 1;
 
 // IDs and names are lower-cased and in the game files' own encoding (Windows-1252).
-enum class Test { Spoken, Dead, Carried, Given, Entered, Journal };
+enum class Test { Spoken, Dead, Carried, Given, Entered, Journal, Read };
 struct Condition {
     Test test = Test::Spoken;
     std::string id;
@@ -55,6 +55,7 @@ struct World {
     std::function<bool(const std::string&)> remembered;  // keys from Progress::remember, kept in the save
     std::string cell;     // name of the cell the player is in, empty in the nameless outdoors
     std::string speaker;  // whoever the player has just begun to speak to, empty otherwise
+    std::string book;     // what they have just opened to read, empty otherwise
 };
 
 struct Progress {

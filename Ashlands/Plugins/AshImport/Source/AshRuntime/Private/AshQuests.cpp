@@ -169,7 +169,7 @@ std::string UAshQuestSubsystem::PlayerCell()
 	return CellNow = QuestS(Sc->CurrentCellName());
 }
 
-ash::quest::Progress UAshQuestSubsystem::Look(const FString& Quest, int32 Index, const FString& Speaker)
+ash::quest::Progress UAshQuestSubsystem::Look(const FString& Quest, int32 Index, const FString& Speaker, const FString& Book)
 {
 	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	const UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
@@ -183,6 +183,7 @@ ash::quest::Progress UAshQuestSubsystem::Look(const FString& Quest, int32 Index,
 	W.remembered = [State](const std::string& Key) { return State->Flags.Contains(QuestF(Key)); };
 	W.cell = PlayerCell();
 	W.speaker = QuestS(Speaker.ToLower());
+	W.book = QuestS(Book.ToLower());
 	ash::quest::Progress P = Files->progress(QuestS(Quest), Index, W);
 	for (const std::string& Key : P.remember)
 	{
@@ -197,6 +198,13 @@ void UAshQuestSubsystem::Spoke(const FString& ActorId)
 	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
 	if (!Load() || ActorId.IsEmpty()) return;
 	for (const auto& [Quest, Index] : Sc->Journal) Look(Quest, Index, ActorId);
+}
+
+void UAshQuestSubsystem::ReadBook(const FString& ItemId)
+{
+	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	if (!Sc || !Load() || ItemId.IsEmpty()) return;
+	for (const auto& [Quest, Index] : Sc->Journal) Look(Quest, Index, FString(), ItemId);
 }
 
 bool UAshQuestSubsystem::FinishedInJournal(const FString& Quest, int32 Index) const

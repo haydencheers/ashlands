@@ -100,7 +100,8 @@ We left out fast travel on purpose: only the original's own ways of travel are t
 - **English only.** Tested with the Steam edition. Copies from GOG or CD, and copies without the expansions, are taken since 31 December, but nobody has played one through. Quests of an expansion you do not have are not there.
 - **It runs in Unreal's editor build.** There is no finished program to hand out, and the first start is slow.
 - **No mods for the original yet:** plugins (`.esp`), the script extender and other language versions do not work, and saves of the original cannot be loaded.
-- **Not built:** locking on to an enemy, dodging, things that fall and roll, stealth by light and noise, perks, riding.
+- **Not built:** locking on to an enemy, bodies whose limbs give way, riding.
+- **New ways to play** (dodging, stealth by light and noise, locks worked by hand, a talk instead of dice, things with weight, perks at 25, 50, 75 and 100 of every skill) are fresh and have been tested by machine more than by hand. Each can be put back to the original's way under *Rules* in the options.
 - **Speed** at 4K depends much on the card; upscaling is in the options. It has been measured on one computer.
 - **Seen by machine only:** a good part of the sounds, spells, faces and weather has never been judged by a person.
 

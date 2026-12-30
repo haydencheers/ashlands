@@ -1,4 +1,5 @@
 #include "AshWear.h"
+#include "AshPerks.h"
 #include "AshTone.h"
 #include "AshChance.h"
 #include "AshCombat.h"
@@ -46,7 +47,7 @@ float AshWear::Condition(UGameInstance* GI, const FString& ItemId)
 	const float* Lost = State ? State->ItemWear.Find(ItemId.ToLower()) : nullptr;
 	if (!Lost) return 1.f;
 	const int32 Max = MaxCondition(WearItem(GI, ItemId));
-	return Max > 0 ? FMath::Clamp(1.f - *Lost / Max, 0.f, 1.f) : 1.f;
+	return Max > 0 ? FMath::Clamp(1.f - *Lost / Max, 0.f, 1.25f) : 1.f;  // past whole: a master's work (AshPerks)
 }
 
 bool AshWear::Mends(UGameInstance* GI, const FString& ItemId) { return MaxCondition(WearItem(GI, ItemId)) > 0; }
@@ -109,6 +110,8 @@ FString AshWear::DamageTheirs(UGameInstance* GI, const UAshReferenceComponent* W
 	return Id;
 }
 
+float AshWear::MendsTo(UGameInstance* GI) { return AshPerks::Has(GI, AshPerks::Armorer, 100) ? 1.25f : AshPerks::Has(GI, AshPerks::Armorer, 50) ? 1.1f : 1.f; }
+
 bool AshWear::Repair(UGameInstance* GI, FString& HammerId, const FString& Target)
 {
 	UAshReferenceState* State = GI ? GI->GetSubsystem<UAshReferenceState>() : nullptr;
@@ -117,7 +120,8 @@ bool AshWear::Repair(UGameInstance* GI, FString& HammerId, const FString& Target
 	const ash::esm::BaseObject* Hammer = WearItem(GI, HammerId);
 	if (!State || !Inv || !Ch || !Hammer || !Hammer->item) return false;
 	FString Worst;
-	float WorstCondition = 1.f;
+	const float Best = MendsTo(GI);
+	float WorstCondition = Target.IsEmpty() ? 1.f : Best;
 	for (const ash::items::ItemStack& S : Inv->PlayerInventory().stacks())
 	{
 		const FString Id = UTF8_TO_TCHAR(S.id.c_str());
@@ -129,11 +133,12 @@ bool AshWear::Repair(UGameInstance* GI, FString& HammerId, const FString& Target
 	const int32 Skill = Cb ? Cb->PlayerStats().skills[kArmorer] : Ch->Pc().skills[kArmorer];
 	const int32 Chance = Cb ? ash::items::mendChance(Skill, Cb->PlayerStats().attributes[ash::character::Strength], Cb->PlayerStats().attributes[ash::character::Luck],
 		Cb->PlayerStats().maxFatigue > 0.f ? Cb->PlayerStats().fatigue / Cb->PlayerStats().maxFatigue : 1.f) : 50;
-	if (AshChance::Comes(Chance))
+	const bool bFailed = !AshChance::Comes(Chance);
+	if (!bFailed)
 	{
 		float& Lost = State->ItemWear.FindOrAdd(Worst.ToLower());
-		Lost = FMath::Max(0.f, Lost - Hammer->item->quality * (10.f + Skill));
-		if (Lost <= 0.f) State->ItemWear.Remove(Worst.ToLower());
+		Lost = FMath::Max((1.f - Best) * MaxCondition(WearItem(GI, Worst)), Lost - Hammer->item->quality * (10.f + Skill));
+		if (Lost == 0.f) State->ItemWear.Remove(Worst.ToLower());
 		WearSay(GI, FString::Printf(TEXT("You repair the %s: %d%%."), *Name, FMath::RoundToInt(100.f * Condition(GI, Worst))));
 		AshTone::PlayAlways(GI, TEXT("Repair"));
 		Ch->Practice(kArmorer, 0);
@@ -145,6 +150,8 @@ bool AshWear::Repair(UGameInstance* GI, FString& HammerId, const FString& Target
 		AshTone::PlayAlways(GI, TEXT("repair fail"));
 	}
 	// One use of the hammer either way. When it breaks the next of its kind is taken up, if there is one.
+	const bool bSpared = bFailed ? AshPerks::Has(GI, AshPerks::Armorer, 25) : AshPerks::Has(GI, AshPerks::Armorer, 75) && FMath::RandBool();
+	if (bSpared) return true;
 	const FString Now = Spend(GI, HammerId);
 	HammerId = Now.IsEmpty() ? FString(UTF8_TO_TCHAR(std::string(ash::items::kindOf(TCHAR_TO_UTF8(*Kind))).c_str())) : Now;
 	return true;

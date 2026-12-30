@@ -72,7 +72,7 @@ private:
 	UStaticMesh* MeshFor(const FPatch& P, UAshAssetSubsystem& Assets);
 
 	// What the present state was made for; anything else starts over.
-	const void* OpenedFor = nullptr;
+	int32 OpenedFor = -1;  // UAshAssetSubsystem::PackRound
 	bool bOpened = false;
 	bool bPacks = true;
 	int32 Amount = 0;

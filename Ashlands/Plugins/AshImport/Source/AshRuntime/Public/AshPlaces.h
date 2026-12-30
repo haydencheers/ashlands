@@ -37,7 +37,7 @@ private:
 	void Clear();
 	void Put(UWorld* W, FIntPoint Cell, UAshAssetSubsystem& Assets);
 
-	const void* OpenedFor = nullptr;
+	int32 OpenedFor = -1;  // UAshAssetSubsystem::PackRound
 	TWeakObjectPtr<UWorld> For;
 	std::vector<ash::pack::Pack> From;
 	TArray<FPiece> Pieces;

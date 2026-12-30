@@ -367,7 +367,7 @@ void AAshSky::UpdatePackAir(float DeltaTime)
 {
 	const UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(this);
 	const bool bOn = Assets && Assets->PacksOn() && Assets->PackList();
-	const void* From = bOn ? Assets->PackList() : nullptr;
+	const int32 From = bOn ? Assets->PackRound() : -1;
 	bool bAtOnce = false;
 	if (bOn != bAirOn || From != AirPacks || RegionIndex != AirRegion)
 	{

@@ -148,7 +148,7 @@ private:
 	int32 LookSeen = 0;  // AshLook::Version of the last dressing
 	int32 RegionIndex = -1;
 	FPackAir AirNow, AirTo, AirSet;    // as it is, as it will be, as the fog was last told
-	const void* AirPacks = nullptr;    // what AirTo was read from
+	int32 AirPacks = -1;               // UAshAssetSubsystem::PackRound that AirTo was read from; -1: no packs
 	int32 AirRegion = -2;
 	bool bAirOn = false;
 	void UpdatePackAir(float DeltaTime);

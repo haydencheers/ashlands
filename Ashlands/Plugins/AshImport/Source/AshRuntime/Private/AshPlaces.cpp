@@ -34,7 +34,7 @@ void UAshPlacesSubsystem::Clear()
 void UAshPlacesSubsystem::Open(const UAshAssetSubsystem& Assets)
 {
 	Clear();
-	OpenedFor = Assets.PackList();
+	OpenedFor = Assets.PackRound();
 	From.clear();
 	Pieces.Reset();
 	ByCell.Reset();
@@ -107,7 +107,7 @@ void UAshPlacesSubsystem::Tick(float DeltaTime)
 		if (!Shown.IsEmpty() || !Meshes.IsEmpty()) Clear();
 		return;
 	}
-	if (OpenedFor != Assets->PackList()) Open(*Assets);
+	if (OpenedFor != Assets->PackRound()) Open(*Assets);
 	if (For.Get() != W) { Clear(); For = W; }
 	if (ByCell.IsEmpty()) return;
 	TActorIterator<AAshWorldStreamer> Streamer(W);

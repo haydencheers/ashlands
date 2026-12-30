@@ -126,6 +126,7 @@ public:
 	// Art packs (docs/packs-and-mods.md): whether any are installed, and showing them or the originals.
 	bool HasPacks() const;
 	const ash::pack::PackSet* PackList() const { return Packs.Get(); }
+	int32 PackRound() const { return PacksRead; }  // another number whenever the packs were read anew: a new list may lie where the old one lay
 	// A pack's surface on one of its kind's masters, or on the one given (AshScatter.cpp).
 	class UMaterialInstanceDynamic* NewPackSurface(const ash::pack::PackMaterial& M, UMaterial* Master = nullptr);
 	// A model of a pack that stands for no original, with its levels (AshPlaces.cpp). Whoever asks keeps it.
@@ -253,6 +254,7 @@ private:
 	TMap<FString, std::shared_ptr<std::vector<std::vector<ash::nif::MeshPart>>>> PackBodyParts;
 	void ReadPacks(const TArray<FString>& Folders);
 	TSharedPtr<ash::pack::PackSet> Packs;
+	int32 PacksRead = 0;
 	bool bSmooth = false;
 	bool bPacksOn = true, bPackReading = false;
 	UPROPERTY() TMap<FString, FAshPackTexture> PackTextures;

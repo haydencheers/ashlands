@@ -204,6 +204,7 @@ FGroundLayer BuildGroundLayer(const TArray<FString>& Files, int32 Side, TArray<u
 void UAshAssetSubsystem::OpenPacks()
 {
 	Packs = MakeShared<ash::pack::PackSet>();
+	++PacksRead;
 	bSmooth = AshOptions::SmoothModels();
 	bRealFire = AshOptions::RealFire();
 	bPacksOn = !FParse::Param(FCommandLine::Get(), TEXT("AshNoPacks"));
@@ -239,6 +240,7 @@ void UAshAssetSubsystem::ReadPacks(const TArray<FString>& Folders)
 	{
 		UE_LOG(LogAshPacks, Error, TEXT("Pack materials missing in /Game/Ashlands/Materials: run -run=AshMaterials. Packs are off."));
 		Packs = MakeShared<ash::pack::PackSet>();
+		++PacksRead;
 	}
 }
 
@@ -697,6 +699,7 @@ void UAshAssetSubsystem::AddPacks(const FString& Folder)
 	TArray<UStaticMesh*> Old;
 	SwapMeshes([&] {
 		Packs = MakeShared<ash::pack::PackSet>();
+		++PacksRead;
 		ReadPacks({Folder});
 		if (Before) for (const ash::pack::Pack& P : Before->packs()) Packs->add(P);
 		bPacksOn = true;

@@ -112,7 +112,7 @@ bool UAshScatterSubsystem::IsInstalled()
 {
 	const UAshAssetSubsystem* Assets = GetGameInstance()->GetSubsystem<UAshAssetSubsystem>();
 	if (!Assets) return false;
-	if (!bOpened || OpenedFor != Assets->PackList()) Open(*Assets);
+	if (!bOpened || OpenedFor != Assets->PackRound()) Open(*Assets);
 	for (const ash::scatter::List& L : *Lists) if (!L.entries.empty()) return true;
 	return false;
 }
@@ -122,7 +122,7 @@ void UAshScatterSubsystem::Open(const UAshAssetSubsystem& Assets)
 {
 	Clear();
 	bOpened = true;
-	OpenedFor = Assets.PackList();
+	OpenedFor = Assets.PackRound();
 	From.clear();
 	auto Read = std::make_shared<std::vector<ash::scatter::List>>();
 	const auto Add = [&](const ash::pack::Pack& P)

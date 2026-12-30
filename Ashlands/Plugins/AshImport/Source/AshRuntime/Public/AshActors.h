@@ -26,6 +26,7 @@ public:
 	float Length = 0.f;
 	int32 Frames = 0, Bones = 0;
 	TArray<FTransform> Keys;  // (Frames + 1) x Bones, bone space
+	int32 Root = 0;           // the bone that moved the body along; 0: none
 	int32 Shapes = 0;
 	TArray<float> ShapeKeys;  // (Frames + 1) x Shapes: how far each shape of a creature's model is taken
 	TArray<FNotify> Notifies;
@@ -64,6 +65,13 @@ public:
 	float MouthOpen() const { return Mouth && MorphTargetWeights.IsValidIndex(MouthAt) ? MorphTargetWeights[MouthAt] : 0.f; }
 	float EyesShut() const { return Eyes && MorphTargetWeights.IsValidIndex(EyesAt) ? MorphTargetWeights[EyesAt] : 0.f; }
 	bool HasFace() const { return Mouth && Eyes; }
+	// How far the body strays from its place over the clip that plays, cm along the ground (tests).
+	float Strays() const
+	{
+		float Most = 0.f;
+		for (int32 F = 0; Current && Current->Root > 0 && F <= Current->Frames; ++F) Most = FMath::Max(Most, float(FVector::Dist2D(Current->Keys[F * Current->Bones + Current->Root].GetLocation(), Current->Keys[Current->Root].GetLocation())));
+		return Most;
+	}
 	float EndSize(int32 Bone) const { return Current && Bone < Current->Bones ? float(Current->Keys[Current->Frames * Current->Bones + Bone].GetScale3D().X) : 1.f; }  // of a bone at the end of the clip (tests)
 	float BentBy() const { float Sum = 0.f; for (const float W : Bent) Sum += FMath::Abs(W); return BendAt.IsEmpty() ? -1.f : Sum; }  // (tests)
 	virtual void SetSkinnedAssetAndUpdate(USkinnedAsset* NewMesh, bool bReinitPose = true) override;

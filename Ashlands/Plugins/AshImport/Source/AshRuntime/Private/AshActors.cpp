@@ -952,8 +952,24 @@ UAshClip* UAshAssetSubsystem::Clip(const std::string& SkeletonModel, const char*
 	std::vector<int> Parents;
 	for (const auto& Bone : Rest.bones) { Names.push_back(Bone.name); Parents.push_back(Bone.parent); }
 	const int RootBone = ash::nif::rootMotionBone(Anim, Names, Parents);
-	ash::nif::Vec3 Drift{0, 0, 0};
-	if (RootBone >= 0) Drift = ash::nif::trackDisplacement(*Anim.findTrack(Names[size_t(RootBone)]), T0, T1);
+	ash::nif::Vec3 Drift{0, 0, 0}, RootStart{0, 0, 0};
+	// Not every one goes at an even pace: a cliff racer's body is as much as metres before or behind the even line, and was thrown to and fro (the owner,
+	// 30 December). What strays that far is no sway of the hips; there the way itself is taken out, point by point.
+	bool bUneven = false;
+	if (RootBone >= 0)
+	{
+		const ash::nif::AnimTrack& Way = *Anim.findTrack(Names[size_t(RootBone)]);
+		Drift = ash::nif::trackDisplacement(Way, T0, T1);
+		const ash::nif::Transform& At0 = Rest.bones[size_t(RootBone)].local;
+		const ash::nif::Vec3 First = ash::nif::sampleTrack(Way, T0, At0).translation;
+		for (int32 I = 1; I < 32 && std::hypot(Drift[0], Drift[1]) > 50.f; ++I)
+		{
+			const float U = I / 32.f;
+			const ash::nif::Vec3 P = ash::nif::sampleTrack(Way, T0 + (T1 - T0) * U, At0).translation;
+			bUneven |= std::hypot(P[0] - First[0] - Drift[0] * U, P[1] - First[1] - Drift[1] * U) > 20.f;
+		}
+		if (bUneven) RootStart = First;
+	}
 
 	UAshClip* Out = NewObject<UAshClip>(this);
 	Out->Length = T1 - T0;
@@ -972,7 +988,7 @@ UAshClip* UAshAssetSubsystem::Clip(const std::string& SkeletonModel, const char*
 			{
 				const float U = (T - T0) / (T1 - T0);
 				// Horizontal only: the height change is the animation itself (a death drops the pelvis to the ground).
-				for (int K = 0; K < 2; ++K) L.translation[size_t(K)] -= Drift[size_t(K)] * U;
+				for (int K = 0; K < 2; ++K) L.translation[size_t(K)] = bUneven ? RootStart[size_t(K)] : L.translation[size_t(K)] - Drift[size_t(K)] * U;
 			}
 			// What the file switches off is made too small to see, with all that hangs on it: the robe of a bonelord when it dies.
 			bool bShown = true;
@@ -1007,6 +1023,7 @@ UAshClip* UAshAssetSubsystem::Clip(const std::string& SkeletonModel, const char*
 	const FVector2f Info(std::sqrt(Drift[0] * Drift[0] + Drift[1] * Drift[1]) / (T1 - T0) * kActorScale, THit >= 0.f ? THit - T0 : -1.f);
 	ClipInfo.Add(Key, Info);
 	Out->Named = Group;
+	Out->Root = RootBone + 1;
 	Out->Speed = Info.X;
 	Out->bGait = !Sub && (Group.StartsWith(TEXT("Walk")) || Group.StartsWith(TEXT("Run")) || Group.StartsWith(TEXT("Sneak")));
 	if (OutSpeed) *OutSpeed = Info.X;

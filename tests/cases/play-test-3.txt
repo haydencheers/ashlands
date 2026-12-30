@@ -407,3 +407,11 @@ answer 0
 pause 0.5
 expect item iron longsword == 1
 expect item iron dagger == 0
+
+# A cliff racer's body stays where the cliff racer is, in whatever it does.
+case: a-cliff-racer-is-not-thrown-about
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "cliff racer" 1 900 0
+wait here cliff racer == 1 within 5
+hold strays cliff racer < 80 for 8

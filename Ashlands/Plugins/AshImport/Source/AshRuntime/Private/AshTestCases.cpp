@@ -484,6 +484,12 @@ private:
 			UAshPoseComponent* Pose = R ? R->GetOwner()->FindComponentByClass<UAshPoseComponent>() : nullptr;
 			return Pose && Pose->GetBoneIndex(FName(*Bone)) != INDEX_NONE ? N(Pose->EndSize(Pose->GetBoneIndex(FName(*Bone)))) : No(TEXT("no such bone or person"));
 		}
+		if (Head == TEXT("strays"))
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshPoseComponent* Pose = R ? R->GetOwner()->FindComponentByClass<UAshPoseComponent>() : nullptr;
+			return Pose ? N(Pose->Strays()) : No(TEXT("no ") + Rest);
+		}
 		if (Head == TEXT("bent"))  // how far the shapes of a creature are from rest, all together
 		{
 			const UAshReferenceComponent* R = Ref(Rest);

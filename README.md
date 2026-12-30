@@ -113,7 +113,7 @@ The whole lists: [what is left](docs/remaining.md) and [defects](docs/defects.md
   well, but are turned away for now, even though they are just as genuine: nobody here has one to take the fingerprints of its files from. If yours is turned away, the game writes them into a list and says where it is; send it in.
 - **Unreal Engine 5.9,** from the Epic Games Launcher.
 - **Visual Studio 2026** with "Desktop development with C++". Unreal may ask for further parts when it first builds.
-- **Git for Windows,** which brings the Git Bash that the build script runs in.
+- **Git for Windows,** which brings the Git Bash that the build script runs in, and Git LFS, which fetches the materials. (Clone it; the ZIP from GitHub comes without them.)
 
 **Steps**
 1. Get the source:
@@ -185,7 +185,8 @@ On the map the left stick moves, the right stick turns and tilts, the triggers z
 - [docs/console.md](docs/console.md): every console command, for playing and for testing.
 - [docs/packs-and-mods.md](docs/packs-and-mods.md): making new art for it.
 
-Commit numbers in the documents belong to a private repository from before the release; this one began with a single commit.
+The history is the real one, from the first day. Four documents of the author's own about terms and licences, and the script that names them, were taken out of it for this, which changed the numbers of the commits from 25 December on:
+where a document names one and it leads nowhere, look for the day and the words instead.
 
 ## Licence
 [PolyForm Noncommercial 1.0.0](LICENSE.md): use it, change it and share it, but not for money.

@@ -1,0 +1,112 @@
+# The quick wheel (the owner's wish, 30 December): LB held, the right stick points, letting go uses; the game stands still meanwhile.
+
+case: the-wheel-uses-what-it-points-at
+tags: quick
+cell: Seyda Neen, Fargoth's House
+run Player->AddItem "iron dagger" 1
+run Player->AddItem "iron longsword" 1
+run Player->AddSpell "fire bite"
+do Ash.Quick 1 iron dagger
+do Ash.Quick 3 iron longsword
+do Ash.Quick 5 spell:fire bite
+do Ash.PadHold Gamepad_LeftShoulder
+wait wheel ~ open within 60
+expect menu == 1
+do Ash.PadAxis Gamepad_RightX 1
+wait wheel == open 3 within 5
+do Ash.PadHold Gamepad_LeftShoulder 0
+expect wheel == shut
+expect menu == 0
+expect weapon == iron longsword
+do Ash.PadAxis Gamepad_RightX 0
+# straight up, and with the d-pad downwards
+do Ash.PadHold Gamepad_LeftShoulder
+wait wheel ~ open within 60
+do Ash.PadAxis Gamepad_RightY 1
+wait wheel == open 1 within 5
+do Ash.PadHold Gamepad_LeftShoulder 0
+do Ash.PadAxis Gamepad_RightY 0
+expect weapon == iron dagger
+do Ash.PadHold Gamepad_LeftShoulder
+wait wheel ~ open within 60
+do Ash.Pad Gamepad_DPad_Down
+expect wheel == open 5
+do Ash.PadHold Gamepad_LeftShoulder 0
+expect spell-ready == fire bite
+expect weapon == iron dagger
+
+# Let go in the middle, or left with B: nothing changes.
+case: the-wheel-can-be-left
+tags: quick
+cell: Seyda Neen, Fargoth's House
+run Player->AddItem "iron dagger" 1
+do Ash.Quick 1 iron dagger
+do Ash.PadHold Gamepad_LeftShoulder
+wait wheel ~ open within 60
+do Ash.PadHold Gamepad_LeftShoulder 0
+expect weapon == ""
+do Ash.PadHold Gamepad_LeftShoulder
+wait wheel ~ open within 60
+do Ash.Pad Gamepad_DPad_Up
+do Ash.Pad Gamepad_FaceButton_Right
+expect wheel == shut
+expect menu == 0
+do Ash.PadHold Gamepad_LeftShoulder 0
+expect weapon == ""
+
+# A tap goes back to what was in hand before, and forth again.
+case: a-tap-goes-back
+tags: quick
+cell: Seyda Neen, Fargoth's House
+run Player->AddItem "iron dagger" 1
+run Player->AddItem "long bow" 1
+do Ash.Quick 1 iron dagger
+do Ash.Quick 2 long bow
+do Ash.Quick 1
+do Ash.Quick 2
+expect weapon == long bow
+do Ash.PadHold Gamepad_LeftShoulder
+pause 0.05
+do Ash.PadHold Gamepad_LeftShoulder 0
+expect weapon == iron dagger
+do Ash.PadHold Gamepad_LeftShoulder
+pause 0.05
+do Ash.PadHold Gamepad_LeftShoulder 0
+expect weapon == long bow
+
+# In the inventory LT is held over a thing, and letting go puts it where the stick points.
+case: things-are-put-on-the-wheel
+tags: quick
+cell: Seyda Neen, Fargoth's House
+run Player->AddItem "iron dagger" 1
+do Ash.Pad Gamepad_DPad_Right
+do Ash.Inventory
+pause 0.3
+do Ash.Pad Gamepad_DPad_Down
+do Ash.PadAxis Gamepad_LeftTriggerAxis 1
+wait wheel ~ putting within 5
+do Ash.PadAxis Gamepad_RightX -1
+wait wheel == putting 7 within 5
+do Ash.PadAxis Gamepad_LeftTriggerAxis 0
+wait wheel == shut within 5
+do Ash.PadAxis Gamepad_RightX 0
+do Ash.Inventory
+expect menu == 0
+do Ash.Quick 7
+expect weapon == iron dagger
+
+case: the-new-ways-of-the-d-pad
+tags: quick
+cell: Seyda Neen, Fargoth's House
+run Player->AddItem "iron dagger" 1
+run Player->AddSpell "fire bite"
+press Gamepad_DPad_Left
+expect weapon == iron dagger
+press Gamepad_DPad_Right
+expect spell-ready != none
+press Gamepad_DPad_Up
+expect menu == 1
+do Ash.Pad Gamepad_FaceButton_Right
+expect menu == 0
+press Gamepad_DPad_Down
+expect menu == 1

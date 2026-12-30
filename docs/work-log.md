@@ -875,3 +875,10 @@ The first entries were written the same morning, some hours after the work, from
 - **Decided by:** the owner reported all of it and asked for the choice of upscaling. Mine: automatic as the first choice.
 - **The whole suite after it:** 1,201 passed, 1 failed: in `death-has-its-music` the guard had killed the player before the battle music came; three of three passed when repeated, and the player has more health there now.
 - **The journal's open tab** is red, bold and underlined, the others lie back in the paper: nothing had shown which page one was on. Reported by the owner; looked at in pictures.
+
+### The quick wheel (remaining.md 32)
+- **What:** LB held opens eight places about a ring, the quick keys 1 to 8 clockwise from the top; the right stick, the d-pad or the mouse points, letting go uses, the middle or B leaves. The game stands still meanwhile. A tap goes back to the weapon or spell in hand before
+  the last change. In the inventory and the magic menu LT held over a row and let go puts it on a place. On the keyboard the wheel is G. The d-pad: up the journal, down rest or wait, left the next weapon, right the next spell; LT with LB stays the quick save. All of it can be
+  set in the options (`AshWheel.cpp`).
+- **Decided by:** the owner wished for it, chose LB and the d-pad for the journal, and that the game pauses instead of slowing down. Mine, with the owner's yes: eight places, the tap, the rest of the d-pad. LT for filling instead of LB, which turns the pages there.
+- **Checked:** five cases (`wheel.txt`); pictures of it empty, full and over the inventory. **Not checked:** a real controller; the mouse.

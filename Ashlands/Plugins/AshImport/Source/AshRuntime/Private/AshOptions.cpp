@@ -380,15 +380,15 @@ const TArray<FBinding>& Bindings()
 		{TEXT("Activate"), EKeys::E, kInGame, 1}, {TEXT("Rest"), EKeys::T, kInGame, 1}, {TEXT("Inventory"), EKeys::I, kEverywhere, 1}, {TEXT("Inventory, second key"), EKeys::Tab, kEverywhere, 1},
 		{TEXT("Character"), EKeys::C, kEverywhere, 1}, {TEXT("Magic"), EKeys::M, kEverywhere, 1}, {TEXT("Journal"), EKeys::J, kEverywhere, 1}, {TEXT("Map"), EKeys::N, kEverywhere, 1},
 		{TEXT("Game menu"), EKeys::Escape, kInGame, 1}, {TEXT("Quick save"), EKeys::F5, kInGame, 1}, {TEXT("Quick load"), EKeys::F9, kInGame, 1},
-		{TEXT("View"), EKeys::V, kInGame, 1}, {TEXT("Hide the display"), EKeys::H, kInGame, 1}, {TEXT("Take a picture"), EKeys::F12, kInGame, 1},
+		{TEXT("View"), EKeys::V, kInGame, 1}, {TEXT("Quick wheel"), EKeys::G, kInGame}, {TEXT("Hide the display"), EKeys::H, kInGame, 1}, {TEXT("Take a picture"), EKeys::F12, kInGame, 1},
 		{TEXT("In windows, take all"), EKeys::E, kInWindows, 1}, {TEXT("In windows, drop or note"), EKeys::R, kInWindows, 1}, {TEXT("In windows, page back"), EKeys::Q, kInWindows, 1},
 		{TEXT("In windows, page on"), EKeys::F, kInWindows, 1}, {TEXT("In windows, compare"), EKeys::X, kInWindows, 1}, {TEXT("In windows, pictures"), EKeys::G, kInWindows, 1},
 		{TEXT("In windows, sort"), EKeys::V, kInWindows, 1}, {TEXT("In windows, near or far map"), EKeys::L, kInWindows, 1},
 		{TEXT("Pad jump"), EKeys::Gamepad_FaceButton_Top, kPad}, {TEXT("Pad attack"), EKeys::Gamepad_RightTrigger, kPad}, {TEXT("Pad block"), EKeys::Gamepad_LeftTrigger, kPad},
 		{TEXT("Pad cast"), EKeys::Gamepad_RightShoulder, kPad}, {TEXT("Pad ready weapon"), EKeys::Gamepad_FaceButton_Left, kPad}, {TEXT("Pad sneak"), EKeys::Gamepad_RightThumbstick, kPad},
 		{TEXT("Pad always run"), EKeys::Gamepad_LeftThumbstick, kPad}, {TEXT("Pad use"), EKeys::Gamepad_FaceButton_Bottom, kPad, 1}, {TEXT("Pad character menu"), EKeys::Gamepad_FaceButton_Right, kPad, 1},
-		{TEXT("Pad journal"), EKeys::Gamepad_LeftShoulder, kPad, 1}, {TEXT("Pad map and view"), EKeys::Gamepad_Special_Left, kPad, 1}, {TEXT("Pad game menu"), EKeys::Gamepad_Special_Right, kPad, 1},
-		{TEXT("Pad quick key 1"), EKeys::Gamepad_DPad_Up, kPad, 1}, {TEXT("Pad quick key 2"), EKeys::Gamepad_DPad_Right, kPad, 1}, {TEXT("Pad quick key 3"), EKeys::Gamepad_DPad_Down, kPad, 1}, {TEXT("Pad quick key 4"), EKeys::Gamepad_DPad_Left, kPad, 1},
+		{TEXT("Pad journal"), EKeys::Gamepad_DPad_Up, kPad, 1}, {TEXT("Pad map and view"), EKeys::Gamepad_Special_Left, kPad, 1}, {TEXT("Pad game menu"), EKeys::Gamepad_Special_Right, kPad, 1},
+		{TEXT("Pad quick wheel"), EKeys::Gamepad_LeftShoulder, kPad}, {TEXT("Pad next weapon"), EKeys::Gamepad_DPad_Left, kPad}, {TEXT("Pad next spell"), EKeys::Gamepad_DPad_Right, kPad}, {TEXT("Pad rest"), EKeys::Gamepad_DPad_Down, kPad, 1},
 	};
 	return All;
 }

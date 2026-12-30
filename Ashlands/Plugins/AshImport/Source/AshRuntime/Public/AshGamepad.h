@@ -27,6 +27,9 @@ ASHRUNTIME_API float Scrolled();               // how far down that text is (tes
 ASHRUNTIME_API void Restore(UGameInstance* GI);
 ASHRUNTIME_API FVector2D LeftStick();          // in menus (the map): x right, y up, dead zone taken out
 ASHRUNTIME_API FVector2D RightStick();
+ASHRUNTIME_API FVector2D PointingStick();      // the right one, for the quick wheel, which has it to itself
+ASHRUNTIME_API bool TakesNumbers();            // the window on top puts its row on a quick key
+ASHRUNTIME_API void Send(const FKey& Key);     // to the window on top, as if pressed
 ASHRUNTIME_API float Triggers();               // right minus left
 ASHRUNTIME_API bool TriggerHeld();             // the left one
 ASHRUNTIME_API FVector2D DeadZone(float X, float Y);

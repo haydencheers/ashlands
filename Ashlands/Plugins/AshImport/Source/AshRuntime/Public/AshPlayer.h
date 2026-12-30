@@ -67,6 +67,7 @@ public:
 	void OpenJournalPad() { ToggleJournal(); }
 	void OpenRest();
 	template <int32 N> void QuickKey();
+	void OpenWheel();
 	// Over the carry limit (five times Strength): rooted until something is dropped.
 	void UpdateBurden(float DeltaTime);
 	void UpdateFooting(float DeltaTime, FVector2D& In, float& InUp);

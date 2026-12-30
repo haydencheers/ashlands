@@ -10,6 +10,7 @@
 #include "AshHandy.h"
 #include "AshOptions.h"
 #include "AshQuickKeys.h"
+#include "AshWheel.h"
 #include "AshMessages.h"
 #include "AshMap.h"
 #include "AshMagic.h"
@@ -120,10 +121,11 @@ void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(AshOptions::Key(TEXT("Pad map and view")), IE_Pressed, this, &AAshPlayerCharacter::PadKey<7>);
 	Input->BindKey(AshOptions::Key(TEXT("Pad map and view")), IE_Released, this, &AAshPlayerCharacter::ViewReleased);
 	Input->BindKey(AshOptions::Key(TEXT("Pad game menu")), IE_Pressed, this, &AAshPlayerCharacter::PadKey<8>);
-	Input->BindKey(AshOptions::Key(TEXT("Pad quick key 1")), IE_Pressed, this, &AAshPlayerCharacter::PadKey<1>);
-	Input->BindKey(AshOptions::Key(TEXT("Pad quick key 2")), IE_Pressed, this, &AAshPlayerCharacter::PadKey<2>);
-	Input->BindKey(AshOptions::Key(TEXT("Pad quick key 3")), IE_Pressed, this, &AAshPlayerCharacter::PadKey<3>);
-	Input->BindKey(AshOptions::Key(TEXT("Pad quick key 4")), IE_Pressed, this, &AAshPlayerCharacter::PadKey<4>);
+	Input->BindKey(AshOptions::Key(TEXT("Pad next weapon")), IE_Pressed, this, &AAshPlayerCharacter::PadKey<1>);
+	Input->BindKey(AshOptions::Key(TEXT("Pad next spell")), IE_Pressed, this, &AAshPlayerCharacter::PadKey<2>);
+	Input->BindKey(AshOptions::Key(TEXT("Pad rest")), IE_Pressed, this, &AAshPlayerCharacter::PadKey<3>);
+	Input->BindKey(AshOptions::Key(TEXT("Pad quick wheel")), IE_Pressed, this, &AAshPlayerCharacter::PadKey<4>);
+	Input->BindKey(AshOptions::Key(TEXT("Quick wheel")), IE_Pressed, this, &AAshPlayerCharacter::OpenWheel);
 	Input->BindKey(AshOptions::Key(TEXT("Character")), IE_Pressed, this, &AAshPlayerCharacter::ToggleSheet);
 	Input->BindKey(AshOptions::Key(TEXT("Quick key 1")), IE_Pressed, this, &AAshPlayerCharacter::QuickKey<1>);
 	Input->BindKey(AshOptions::Key(TEXT("Quick key 2")), IE_Pressed, this, &AAshPlayerCharacter::QuickKey<2>);
@@ -415,6 +417,8 @@ void AAshPlayerCharacter::ToggleSheet()
 	if (UAshCharacterSubsystem* C = UAshCharacterSubsystem::Get(this)) C->ToggleSheet();
 }
 
+void AAshPlayerCharacter::OpenWheel() { AshWheel::Press(GetGameInstance()); }
+
 template <int32 N> void AAshPlayerCharacter::QuickKey() { AshQuickKeys::Use(GetGameInstance(), N); }
 
 template <int32 N> void AAshPlayerCharacter::HandyKey()
@@ -427,9 +431,12 @@ template <int32 N> void AAshPlayerCharacter::HandyKey()
 
 template <int32 N> void AAshPlayerCharacter::PadKey()
 {
-	static const TCHAR* const Names[] = {TEXT("Pad quick key 1"), TEXT("Pad quick key 2"), TEXT("Pad quick key 3"), TEXT("Pad quick key 4"), TEXT("Pad journal"), TEXT("Pad always run"), TEXT("Pad map and view"), TEXT("Pad game menu")};
+	static const TCHAR* const Names[] = {TEXT("Pad next weapon"), TEXT("Pad next spell"), TEXT("Pad rest"), TEXT("Pad quick wheel"), TEXT("Pad journal"), TEXT("Pad always run"), TEXT("Pad map and view"), TEXT("Pad game menu")};
 	if (AshHandy::WithTrigger(Cast<APlayerController>(GetController()), AshOptions::Key(Names[N - 1]))) return;
-	if (N <= 4) AshQuickKeys::Use(GetGameInstance(), N);
+	if (N == 1) AshHandy::NextWeapon(GetGameInstance(), 1);
+	else if (N == 2) AshHandy::NextSpell(GetGameInstance(), 1);
+	else if (N == 3) OpenRest();
+	else if (N == 4) OpenWheel();
 	else if (N == 5) OpenJournalPad();
 	else if (N == 6) ToggleRun();
 	else if (N == 7) ViewPressed();  // let go: the map; held: the other view

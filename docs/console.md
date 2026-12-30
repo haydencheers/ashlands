@@ -357,6 +357,7 @@ Made for [the tests](testing.md), which press buttons and fill windows this way.
 | `Ash.PutInto` | `<id>` | Puts you inside a thing, to try `Ash.Free`. | `Ash.PutInto fargoth` |
 | `Ash.Pad` | `<key>` | Presses a key, by Unreal's name for it. | `Ash.Pad Gamepad_DPad_Down` |
 | `Ash.PadAxis` | `<axis> <value>` | Holds a stick or trigger. | `Ash.PadAxis Gamepad_LeftY 0` |
+| `Ash.PadHold` | `<key> [0]` | Presses a key or button and keeps it down; with `0` lets it go (tests). |
 
 ### In windows
 | Command | Arguments | What it does | Example |

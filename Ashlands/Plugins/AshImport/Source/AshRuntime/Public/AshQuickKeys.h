@@ -20,4 +20,6 @@ namespace AshQuickKeys
 // What: an item id, or "spell:<id>" / "item:<id>" to ready.
 ASHRUNTIME_API void Bind(UGameInstance* GI, int32 Number, const FString& What);
 ASHRUNTIME_API void Use(UGameInstance* GI, int32 Number);
+ASHRUNTIME_API void Back(UGameInstance* GI);  // to the weapon or spell in hand before the last change
+ASHRUNTIME_API FString NameOf(UGameInstance* GI, const FString& What);
 }

@@ -64,6 +64,7 @@ public:
 	virtual bool SupportsKeyboardFocus() const override { return true; }
 	virtual FReply OnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Key) override;
 	virtual FReply OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key) override;
+	bool TakesNumbers() const { return Bind && !MarkedId.IsEmpty(); }  // its marked row can go on a quick key
 	virtual FReply OnMouseMove(const FGeometry& Geometry, const FPointerEvent& Mouse) override;
 	virtual FReply OnMouseButtonDown(const FGeometry&, const FPointerEvent&) override { return FReply::Handled(); }
 	virtual void Tick(const FGeometry& Geometry, const double Now, const float DeltaTime) override;

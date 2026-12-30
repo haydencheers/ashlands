@@ -60,12 +60,12 @@ Written 30 December 2026, from the task cards, the feature audit (B-numbers), th
 
 ## 6. New in the remaster (PLAN.md section 5)
 
-None of these is begun. Each needs a page of design and the owner's yes first.
+All but the wheel are still to begin. Each needs a page of design and the owner's yes first.
 
 | No | What | Size |
 |---|---|---|
 | 31 | A small perk at each milestone of a skill | L |
-| 32 | A wheel for quick things on the controller, with favourites | M |
+| 32 | A wheel for quick things on the controller, with favourites | M: **done 30 December** (`wheel.txt`) |
 | 33 | Lock-on for the controller; a dodge or step aside | M |
 | 34 | Stealth by light and noise | M |
 | 35 | Things with weight that fall and roll; placing them freely in one's own house | L |

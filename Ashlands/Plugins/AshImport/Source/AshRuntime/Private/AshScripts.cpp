@@ -1,5 +1,6 @@
 #include "AshScripts.h"
 #include "AshFilm.h"
+#include "AshWheel.h"
 #include "AshActors.h"
 #include "AshBehind.h"
 #include "AshScatter.h"
@@ -1576,7 +1577,7 @@ bool UAshScriptSubsystem::IsMenuMode() const
 {
 	// Any menu is up (spec/script-runtime.md: MenuMode): a message box, dialogue, the journal, the inventory or a
 	// character-creation menu. Scripts that test it pause while the player is in one.
-	if (AshFilm::Playing()) return true;
+	if (AshFilm::Playing() || AshWheel::InGame()) return true;
 	UGameInstance* GI = GetGameInstance();
 	if (const UAshMessageSubsystem* M = GI->GetSubsystem<UAshMessageSubsystem>(); M && M->IsMenuMode()) return true;
 	if (const UAshDialogueSubsystem* D = GI->GetSubsystem<UAshDialogueSubsystem>(); D && (D->IsOpen() || D->IsJournalOpen())) return true;

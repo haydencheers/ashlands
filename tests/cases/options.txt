@@ -127,8 +127,8 @@ cell: Seyda Neen, Fargoth's House
 do Ash.Options
 do Ash.OptionPick Key bindings
 do Ash.OptionPick Jump
-do Ash.Pad G
-expect option Jump == Jump: G
+do Ash.Pad K
+expect option Jump == Jump: K
 do Ash.OptionPick Restore the defaults
 expect option Jump ~ Space
 expect option-says ~ as it was at the start
@@ -142,7 +142,7 @@ cell: Seyda Neen, Fargoth's House
 do Ash.Options
 do Ash.OptionPick Key bindings
 do Ash.OptionPick Cast
-do Ash.Pad G
+do Ash.Pad K
 do Ash.OptionPick Back
 do Ash.OptionPick Controls
 expect guide ~ G: cast the readied spell

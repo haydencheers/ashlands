@@ -32,7 +32,11 @@ void QuickSay(UGameInstance* GI, const FString& Text)
 	UE_LOG(LogAshQuick, Display, TEXT("%s"), *Text);
 	if (UAshMessageSubsystem* M = GI->GetSubsystem<UAshMessageSubsystem>()) M->Show(Text);
 }
+// What was in hand before the last change, of weapons and of spells alike. Not saved.
+struct FQuickBefore { FString What; };
+TMap<TWeakObjectPtr<UGameInstance>, FQuickBefore> QuickBefore;
 }  // namespace
+static void UseThing(UGameInstance* GI, const FString& What);
 
 void AshQuickKeys::Bind(UGameInstance* GI, int32 Number, const FString& What)
 {
@@ -45,20 +49,38 @@ void AshQuickKeys::Bind(UGameInstance* GI, int32 Number, const FString& What)
 	QuickSay(GI, FString::Printf(TEXT("%s is on key %d."), *QuickName(GI, What), Number));
 }
 
+FString AshQuickKeys::NameOf(UGameInstance* GI, const FString& What) { return GI ? QuickName(GI, What) : What; }
+
 void AshQuickKeys::Use(UGameInstance* GI, int32 Number)
 {
-	UAshReferenceState* State = GI ? GI->GetSubsystem<UAshReferenceState>() : nullptr;
+	const UAshReferenceState* State = GI ? GI->GetSubsystem<UAshReferenceState>() : nullptr;
+	if (const FString* What = State ? State->QuickKeys.Find(Number) : nullptr) UseThing(GI, FString(*What));
+}
+
+void AshQuickKeys::Back(UGameInstance* GI)
+{
+	if (!GI) return;
+	const FQuickBefore& B = QuickBefore.FindOrAdd(GI);
+	if (B.What.IsEmpty()) { QuickSay(GI, TEXT("Nothing to go back to yet.")); return; }
+	UseThing(GI, FString(B.What));
+}
+
+static void UseThing(UGameInstance* GI, const FString& What_)
+{
+	const FString* What = &What_;
+	const UAshReferenceState* State = GI ? GI->GetSubsystem<UAshReferenceState>() : nullptr;
 	const UAshScriptSubsystem* Sc = GI ? GI->GetSubsystem<UAshScriptSubsystem>() : nullptr;
 	UAshInventorySubsystem* Inv = GI ? GI->GetSubsystem<UAshInventorySubsystem>() : nullptr;
 	UAshMagicSubsystem* Mg = GI ? GI->GetSubsystem<UAshMagicSubsystem>() : nullptr;
 	if (!State || !Sc || Sc->IsMenuMode() || !Inv || !Mg) return;
-	const FString* What = State->QuickKeys.Find(Number);
-	if (!What) return;
 	FString Id = *What;
+	const FString Spell = Mg->GetSelected(), Weapon = Inv->EquippedWeapon();
+	const auto Remember = [GI](const FString& Was, const FString& Now) { if (!Was.IsEmpty() && !Was.Equals(Now, ESearchCase::IgnoreCase)) QuickBefore.FindOrAdd(GI).What = Was; };
 	if (Id.RemoveFromStart(TEXT("spell:")))
 	{
 		if (!Mg->Knows(Id)) return;
 		Mg->Select(Id);
+		Remember(Spell.IsEmpty() || Spell.StartsWith(TEXT("item:")) ? Spell : TEXT("spell:") + Spell, *What);
 		QuickSay(GI, FString::Printf(TEXT("%s ready."), *QuickName(GI, *What)));
 		return;
 	}
@@ -71,10 +93,14 @@ void AshQuickKeys::Use(UGameInstance* GI, int32 Number)
 	if (bCast)
 	{
 		Mg->Select(*What);
+		Remember(Spell.IsEmpty() || Spell.StartsWith(TEXT("item:")) ? Spell : TEXT("spell:") + Spell, *What);
 		QuickSay(GI, FString::Printf(TEXT("%s ready."), *QuickName(GI, *What)));
 	}
 	else if (!Inv->IsEquipped(Id) && Inv->UseItem(Id))  // pressing again leaves it worn
+	{
+		if (Inv->EquippedWeapon().Equals(Id, ESearchCase::IgnoreCase)) Remember(Weapon, Id);
 		QuickSay(GI, QuickName(GI, *What));
+	}
 }
 
 static FAutoConsoleCommandWithWorldAndArgs GAshQuickCmd(TEXT("Ash.Quick"), TEXT("Ash.Quick <1-9> [item id | spell:<spell id> | item:<item id>]: use a quick key, or put a thing, a spell or a thing's magic on it"),

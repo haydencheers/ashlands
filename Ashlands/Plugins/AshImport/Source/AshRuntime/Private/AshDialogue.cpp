@@ -385,6 +385,7 @@ bool UAshDialogueSubsystem::Start(UAshReferenceComponent* InSpeaker, bool bForce
 		FInputModeUIOnly Mode;
 		Mode.SetWidgetToFocus(Window);
 		PC->SetInputMode(Mode);
+		FSlateApplication::Get().SetKeyboardFocus(Window);
 	}
 	UE_LOG(LogAshDialogue, Display, TEXT("Talking to %s (%s), disposition %d"), *Name, *InSpeaker->BaseId.ToString(), Disposition(InSpeaker));
 

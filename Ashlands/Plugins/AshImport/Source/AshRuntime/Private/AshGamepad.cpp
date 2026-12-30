@@ -476,7 +476,7 @@ bool UAshGamepadSubsystem::MenuButton(const FKey& Key)
 	}
 	if (!Key.IsGamepadKey()) return false;
 	if (Key == EKeys::Gamepad_FaceButton_Left) { SendKey(EKeys::E); return true; }
-	if (Key == EKeys::Gamepad_FaceButton_Top) { SendKey(EKeys::R); return true; }
+	if (Key == EKeys::Gamepad_FaceButton_Top) { SendKey(Things && Things->Bag().IsValid() && Things->Bag()->HasAnyUserFocusOrFocusedDescendants() && !Things->Bag()->HasContainer() ? EKeys::H : EKeys::R); return true; }
 	if (Key == EKeys::Gamepad_LeftShoulder || Key == EKeys::Gamepad_RightShoulder)
 	{
 		if (const UAshDialogueSubsystem* D = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>(); D && D->IsJournalOpen()) SendKey(EKeys::Tab);

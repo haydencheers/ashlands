@@ -32,6 +32,7 @@
 #include "AshCount.h"
 #include "AshFade.h"
 #include "AshGamepad.h"
+#include "AshQuickKeys.h"
 #include "AshMap.h"
 #include "AshDialogue.h"
 #include "AshDialogueWindow.h"
@@ -1055,6 +1056,8 @@ private:
 			for (const FAshRow& R : L->GetRows()) if (!R.Tip.IsEmpty() && R.Column == (Rest == TEXT("right") ? 1 : 0)) Names.Add(R.Label.Left(R.Label.Find(TEXT(" x"), ESearchCase::CaseSensitive, ESearchDir::FromEnd)));
 			return Yes(FString::Join(Names, TEXT("; ")));
 		}
+		if (Head == TEXT("level-shown")) return N(Cb->ShowsLevel() ? 1 : 0);
+		if (Head == TEXT("favourite")) return N(AshQuickKeys::NumberOf(World()->GetGameInstance(), Rest));  // its number, or 0
 		if (Head == TEXT("marked-row"))  // the same of barter and the other services
 		{
 			const SAshListWindow* L = Sub<UAshServicesSubsystem>()->Widget();

@@ -370,3 +370,40 @@ do Ash.SaveMenu
 wait box == 1 within 3
 expect box-button 1 ~ Replace Save 1 - Balmora
 answer 2
+
+# X on the controller goes from the greeting straight to barter; with somebody who sells nothing it does nothing.
+case: x-goes-to-barter
+cell: Seyda Neen, Arrille's Tradehouse
+do Ash.Talk arrille
+expect service == 0
+do Ash.Pad Gamepad_FaceButton_Left
+expect service == 1
+do Ash.Done
+do Ash.Goodbye
+do Ash.Talk elone
+wait speaker == elone within 5
+do Ash.Pad Gamepad_FaceButton_Left
+expect service == 0
+
+# Y makes a thing of the bag a favourite, and what is one is not for sale, by itself or with all the rest.
+case: a-favourite-is-not-for-sale
+cell: Seyda Neen, Arrille's Tradehouse
+run Player->AddItem "iron longsword" 1
+run Player->AddItem "iron dagger" 1
+do Ash.Inventory
+until bag marked == iron longsword do Ash.Pad Gamepad_DPad_Down every 0.1 within 3
+do Ash.Pad Gamepad_FaceButton_Top
+expect favourite iron longsword == 1
+expect item iron longsword == 1
+do Ash.Pad Gamepad_FaceButton_Right
+do Ash.Talk arrille
+do Ash.Service barter
+expect note right Iron Longsword == favourite
+expect can-pick right Iron Longsword == 0
+expect can-pick right Iron Dagger == 1
+do Ash.Pick Sell everything
+wait box == 1 within 3
+answer 0
+pause 0.5
+expect item iron longsword == 1
+expect item iron dagger == 0

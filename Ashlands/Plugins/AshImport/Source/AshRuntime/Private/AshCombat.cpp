@@ -82,6 +82,7 @@ public:
 	FString EnemyName;
 	float Flash = 0;
 	int32 Bounty = 0;
+	bool bLevel = false;         // a level is to be had for a night's sleep
 	FString Ready, Effects, Stealth;  // what is in hand, what magic is on one, whether one is seen
 	bool bCrosshair = true;      // not while a menu is open
 	FString Fps;                 // empty: not wanted
@@ -146,6 +147,11 @@ public:
 			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(FMargin(24.f, 0, 0, 24.f))
 			[
 				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
+				[
+					SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 13)).ColorAndOpacity(FLinearColor(1.f, 0.82f, 0.32f)).ShadowOffset(FVector2D(1, 1))
+					.Text(FText::FromString(TEXT("Level up: rest to gain it"))).Visibility_Lambda([this]() { return bLevel ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
 				[
 					SNew(SBox).Visibility_Lambda([this]() { return Breath >= 0 ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
@@ -1381,6 +1387,8 @@ void UAshCombatSubsystem::ScanForArrest(float DeltaTime)
 
 // ---- Tick ---------------------------------------------------------------------------------------------------
 
+bool UAshCombatSubsystem::ShowsLevel() const { return Hud && Hud->bLevel; }
+
 void UAshCombatSubsystem::EnsureHud()
 {
 	UWorld* W = GetGameInstance()->GetWorld();
@@ -1482,6 +1490,7 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 		Hud->Fatigue = S.maxFatigue > 0.f ? FMath::Clamp(S.fatigue / S.maxFatigue, 0.f, 1.f) : 0.f;
 		Hud->Flash = HitFlash;
 		Hud->Bounty = Bounty;
+		if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) Hud->bLevel = Ch->CanLevelUp();
 		// Frames counted over half a second of the real clock.
 		const double Now = FPlatformTime::Seconds();
 		++FpsFrames;

@@ -199,6 +199,9 @@ private:
 	int32 FpsFrames = 0;
 	float Fps = 0.f;
 	void EnsureHud();
+public:
+	bool ShowsLevel() const;  // that a level is to be had stands on the screen (tests)
+private:
 	void UpdateViewWeapon(float DeltaTime);
 	uint8 AttackFromMovement() const;
 	void LandPlayerSwing();

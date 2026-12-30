@@ -931,3 +931,10 @@ The first entries were written the same morning, some hours after the work, from
 - **Saves are counted for each character** from 1; the file has the character's name as well. Older files keep their names and are counted from that character's first (`saves-count-for-each-character`).
 - **A folder for each character** in the end, at the owner's wish, instead of the name in the file: "Ann/save 3 - Balmora". Older saves are moved into them once at the first start, unchanged and never over another; tried on a copy of all 48 of the owner's (every file the same byte for byte; the newest three of each character load). `tools/regress.ps1` clears the folders of its own runs.
 - **Traps strike at once:** sprung from a chest, whose window holds the world still, the hurt had waited until it was closed.
+
+### The owner's wishes (30 December, night)
+- **X goes straight to barter** from a conversation with whoever trades (E on the keyboard); the button bears the key (`x-goes-to-barter`).
+- **A level that is to be had stands over the bars:** "Level up: rest to gain it", until it is taken (`growth.txt`).
+- **Favourites in the inventory:** they could be set there only by the wheel or a number key, and nothing said so. Y does it (H on the keyboard; with a container open Y drops, as before), and the row shows the number (`a-favourite-is-not-for-sale`).
+- **A favourite is not for sale,** one by one or with everything, until it is none any more. Asked for weapons; it holds for all kinds, which is mine.
+- **The test of a trapped chest** opened one whose trap silences; it takes one that poisons now.

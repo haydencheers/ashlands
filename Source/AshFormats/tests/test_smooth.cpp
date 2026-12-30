@@ -95,6 +95,22 @@ TEST(smooth_leaves_boxes_and_borders) {
     CHECK(openEdges(sheet) == rim);
 }
 
+// A see-through skin close about a body is rounded with it, and stays outside: a kwama egg came out through its glow.
+TEST(smooth_rounds_a_skin_with_its_body) {
+    std::vector<MeshPart> parts = pillar();
+    for (size_t i = 0; i < 2; ++i) {
+        MeshPart skin = parts[i];
+        for (Vec3& v : skin.positions) { v[0] *= 1.005f; v[1] *= 1.005f; }
+        skin.material.hasAlphaProperty = true;
+        parts.push_back(skin);
+    }
+    const size_t before = parts[0].triangles.size();
+    CHECK(before >= 12);
+    CHECK(smoothModel(parts));
+    CHECK(parts[0].triangles.size() > before);
+    CHECK(parts[2].triangles.size() == parts[0].triangles.size());
+}
+
 // The user's bridge: a top that rises slightly in several pieces over a round opening. Only the opening is rounded.
 TEST(smooth_keeps_a_bridge_flat) {
     MeshPart p;

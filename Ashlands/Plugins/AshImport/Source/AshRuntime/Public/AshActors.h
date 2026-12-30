@@ -27,6 +27,8 @@ public:
 	int32 Frames = 0, Bones = 0;
 	TArray<FTransform> Keys;  // (Frames + 1) x Bones, bone space
 	int32 Root = 0;           // the bone that moved the body along; 0: none
+	float Since = 0.f;        // s from where its group begins to where it begins
+	TArray<FVector2f> Loaded; // of a group that shoots, on that same time line: from when to when an arrow lies on the bow
 	int32 Shapes = 0;
 	TArray<float> ShapeKeys;  // (Frames + 1) x Shapes: how far each shape of a creature's model is taken
 	TArray<FNotify> Notifies;
@@ -46,6 +48,7 @@ public:
 	float Rate = 1.f;  // playing speed, until the next Play
 	bool bSilent = false;  // no footstep or other sounds from the clip's keys
 	float GetTime() const { return Time; }
+	const UAshClip* Playing() const { return Current; }
 	// A person: looks about, sets their feet on the ground, walks on under a blow (AshPoseLayers.h).
 	bool bPerson = false;
 	UPROPERTY() TObjectPtr<UAshClip> Holding;  // what the left arm does all the while: holds a torch

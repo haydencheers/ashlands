@@ -415,3 +415,95 @@ run Player->SetHealth 9000
 run PlaceAtPC "cliff racer" 1 900 0
 wait here cliff racer == 1 within 5
 hold strays cliff racer < 80 for 8
+
+# An arrow lies on the string from the quiver to the loosing, the bow bends with it, and the screen says how many are left.
+case: an-arrow-is-seen-on-the-bow
+cell: Seyda Neen, Fargoth's House
+run Player->AddItem "long bow" 1
+run Player->Equip "long bow"
+expect shots-left == No arrows
+run Player->AddItem "iron arrow" 12
+expect shots-left ~ x12
+do Ash.Ready
+pause 1.5
+expect arrow-shown == 0
+expect bow-bent < 10
+do Ash.PadHold Gamepad_RightTrigger 1
+wait arrow-shown == 1 within 2
+wait bow-bent > 40 within 2
+expect arrow-shown == 1
+do Ash.PadHold Gamepad_RightTrigger 0
+wait shots-left ~ x11 within 2
+expect arrow-shown == 0
+wait bow-bent < 10 within 2
+
+# A crossbow is loaded whenever it is in the hands.
+case: a-bolt-lies-on-the-crossbow
+cell: Seyda Neen, Fargoth's House
+run Player->AddItem "steel crossbow" 1
+run Player->AddItem "iron bolt" 5
+run Player->Equip "steel crossbow"
+do Ash.Ready
+wait arrow-shown == 1 within 3
+do Ash.PadHold Gamepad_RightTrigger 1
+pause 0.6
+do Ash.PadHold Gamepad_RightTrigger 0
+wait shots-left ~ x4 within 2
+wait arrow-shown == 1 within 3
+
+# Where sheets of lava meet, one burns: they each did, and killed twice as fast. Twenty a second, as its script says; the case's own character is a
+# Dunmer, whom fire hurts a quarter as much.
+case: two-sheets-of-lava-burn-once
+cell: Arkngthand, Heaven's Gallery
+run Player->SetHealth 5000
+place 4337 2406 11850
+pause 0.5
+let life = health
+pause 1
+expect health < $life - 4
+expect health > $life - 7
+
+# A lantern is held in the hand, with the weapon away, out, and while one parries.
+case: a-lantern-is-held-in-the-hand
+cell: Seyda Neen, Fargoth's House
+run Player->AddItem "light_com_lantern_01" 1
+run Player->AddItem "iron longsword" 1
+run Player->Equip "iron longsword"
+expect light-from-hand == -1
+do Ash.UseItem light_com_lantern_01
+wait light-from-hand >= 0 within 3
+expect light-from-hand < 20
+do Ash.Ready
+pause 1
+expect light-from-hand >= 0
+hold light-from-hand < 20 for 1
+
+# Other people who shoot take up the bow for it, with an arrow on it, and loose it when the string is let go.
+case: an-archer-holds-the-bow
+cell: outdoors
+wait box == 1 within 5
+answer 1
+do Ash.Goto -15080 88577 450
+pause 2
+run Player->SetHealth 9000
+run PlaceAtPC "hlaalu guard" 1 1400 0
+wait here hlaalu guard == 1 within 5
+run "hlaalu guard"->AddItem "long bow" 1
+run "hlaalu guard"->AddItem "iron arrow" 20
+run "hlaalu guard"->StartCombat Player
+wait in-hand hlaalu guard == long bow within 12
+wait arrow-shown hlaalu guard == 1 within 5
+wait bow-bent hlaalu guard > 30 within 5
+expect arrow-shown hlaalu guard == 1
+wait arrow-shown hlaalu guard == 0 within 3
+
+# Who gives ground feels with the whole body what is behind them: a pipe runs at the height of the head there (north 2505 to 2535).
+case: nobody-steps-back-through-a-pipe
+cell: Arkngthand, Cells of Hollow Hand
+run Player->SetHealth 9000
+place 3100 2790 14694
+run @boss crito: SetPos x 3100
+run @boss crito: SetPos y 2600
+run "boss crito"->StartCombat Player
+wait north boss crito < 2590 within 12
+hold north boss crito > 2540 for 8

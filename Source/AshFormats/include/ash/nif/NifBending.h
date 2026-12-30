@@ -21,6 +21,7 @@ struct ASH_API Bending {
     std::vector<Vec3> normals;      // the same, as they are then
     std::vector<float> reach;       // of each moment: how far any point has gone
     std::vector<AnimClip> clips;
+    std::vector<Transform> perch;   // of a bow: where the arrow lies on it (its ArrowBone), at each moment
     std::vector<AnimEvent> sounds;
     bool any() const { return frames > 1; }
     const AnimClip* findClip(const std::string& name) const;  // case-insensitive
@@ -29,6 +30,7 @@ struct ASH_API Bending {
 
 // The parts must come from extractMeshes with the same file and options, for a placed object. Empty for a model that does not bend:
 // pieces that only turn are cheaper moved whole (NifMoving.h).
-ASH_API Bending bendingParts(const NifFile& nif, const std::vector<MeshPart>& parts, const ExtractOptions& opts, float framesPerSecond = 15, int mostFrames = 320);
+ASH_API Bending bendingParts(const NifFile& nif, const std::vector<MeshPart>& parts, const ExtractOptions& opts, float framesPerSecond = 15, int mostFrames = 320, bool held = false);
+// held: a bow or crossbow. Whoever holds it tells it the time, from 0 when it is drawn from the back.
 
 }  // namespace ash::nif

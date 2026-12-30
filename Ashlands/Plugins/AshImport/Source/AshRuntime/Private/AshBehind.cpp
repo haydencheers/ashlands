@@ -118,7 +118,7 @@ bool UAshBehindComponent::Build(const ash::esm::BaseObject* Weapon, bool bWeapon
 		if (Held) Held->DestroyComponent();
 		Held = nullptr;
 		HeldModel = Model;
-		if (UStaticMesh* Mesh = !Model.IsEmpty() ? UAshCombatSubsystem::ItemMesh(P, Model) : nullptr)
+		if (UStaticMesh* Mesh = !Model.IsEmpty() ? AshBow::Mesh(P, *Weapon) : nullptr)
 		{
 			Held = NewObject<UStaticMeshComponent>(P);
 			Held->SetStaticMesh(Mesh);
@@ -183,6 +183,7 @@ void UAshBehindComponent::Update(const FAshArmsState& State, bool bShown, bool b
 	const UCharacterMovementComponent* M = P->GetCharacterMovement();
 	const FVector V = P->GetVelocity();
 	const bool bMoves = V.Size2D() > 20.0;
+	Arrow.Update(Held, State.Weapon, bDead ? nullptr : State.Ammo, Body);
 	Place(DeltaTime, bMoves || State.bReady || State.Cast >= 0.f || State.Swing >= 0.f);
 	if (bDead) { if (Doing != TEXT("Death1")) Go(TEXT("Death1"), false); return; }
 	if (bDown) { if (Doing != TEXT("Knockdown")) Go(TEXT("Knockdown"), false); return; }

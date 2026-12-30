@@ -933,7 +933,7 @@ UAshClip* UAshAssetSubsystem::Clip(const std::string& SkeletonModel, const char*
 			const FString Ev = ActorsFromUtf8(E.event);
 			if (T0 < 0.f && Ev.Equals(S + TEXT(" Start"), ESearchCase::IgnoreCase)) T0 = E.time;
 			else if (T0 >= 0.f && THit < 0.f && (Ev.Equals(S + TEXT(" Hit"), ESearchCase::IgnoreCase) || Ev.Equals(S + TEXT(" Release"), ESearchCase::IgnoreCase))) THit = E.time;
-			else if (T0 >= 0.f && (Ev.Equals(S + TEXT(" Small Follow Stop"), ESearchCase::IgnoreCase) || Ev.Equals(S + TEXT(" Stop"), ESearchCase::IgnoreCase))) { T1 = E.time; break; }
+			else if (T0 >= 0.f && (Ev.Equals(S + TEXT(" Small Follow Stop"), ESearchCase::IgnoreCase) || Ev.Equals(S + TEXT(" Follow Stop"), ESearchCase::IgnoreCase) || Ev.Equals(S + TEXT(" Stop"), ESearchCase::IgnoreCase))) { T1 = E.time; break; }
 		}
 	}
 	else
@@ -1024,6 +1024,21 @@ UAshClip* UAshAssetSubsystem::Clip(const std::string& SkeletonModel, const char*
 	ClipInfo.Add(Key, Info);
 	Out->Named = Group;
 	Out->Root = RootBone + 1;
+	{
+		float Begins = -1.f, On = -1.f, InHand = -1.f;
+		for (const ash::nif::AnimEvent& E : Anim.events)
+		{
+			if (!ActorsFromUtf8(E.group).Equals(Group, ESearchCase::IgnoreCase)) continue;
+			const FString Ev = ActorsFromUtf8(E.event).ToLower();
+			if (Begins < 0.f) Begins = E.time;
+			if (Ev == TEXT("equip attach")) InHand = E.time - Begins;
+			// A bow gets its arrow from the quiver for each shot. A crossbow has no such mark: it is loaded when it is taken up, and again after a shot.
+			if (Ev == TEXT("shoot attach") || Ev == TEXT("shoot follow attach")) On = E.time - Begins;
+			if (Ev == TEXT("shoot release")) { Out->Loaded.Add(FVector2f(On >= 0.f ? On : InHand, E.time - Begins)); On = -1.f; }
+		}
+		if (On >= 0.f) Out->Loaded.Add(FVector2f(On, 1e6f));
+		if (Begins >= 0.f) Out->Since = FMath::Max(0.f, T0 - Begins);
+	}
 	Out->Speed = Info.X;
 	Out->bGait = !Sub && (Group.StartsWith(TEXT("Walk")) || Group.StartsWith(TEXT("Run")) || Group.StartsWith(TEXT("Sneak")));
 	if (OutSpeed) *OutSpeed = Info.X;
@@ -1490,7 +1505,7 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 		for (const char* Group : {"BowAndArrow", "Crossbow", "ThrowWeapon"})
 		{
 			float Release = -1.f;
-			C->ShootClips.Add(Assets->Clip(S, Group, true, nullptr, nullptr, &Release));
+			C->ShootClips.Add(Assets->Clip(S, Group, false, "Shoot", nullptr, &Release));
 			C->ShootTimes.Add(Release);
 		}
 		C->CastClip = Assets->Clip(S, "SpellCast", true, "Target Start|Target Stop");

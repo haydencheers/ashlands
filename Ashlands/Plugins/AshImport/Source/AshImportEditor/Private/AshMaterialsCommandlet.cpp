@@ -178,7 +178,7 @@ int32 UAshMaterialsCommandlet::Main(const FString& Params)
 		for (const auto& [Name, Kind] : {TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshSkyfall"), AshMaterials::EKind::Fall}, TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshDust"), AshMaterials::EKind::Dust},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshGround"), AshMaterials::EKind::Cover}, TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshGroundWet"), AshMaterials::EKind::Shine}, TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshPuddle"), AshMaterials::EKind::Puddle},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshSpell"), AshMaterials::EKind::Spell}, TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshSpellMist"), AshMaterials::EKind::SpellMist},
-				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshSpellShell"), AshMaterials::EKind::SpellShell}, TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshGlow"), AshMaterials::EKind::Glow},
+				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshSpellShell"), AshMaterials::EKind::SpellShell}, TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshGlow"), AshMaterials::EKind::Glow}, TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshMeshAdds"), AshMaterials::EKind::Adds},
 				 TPair<const TCHAR*, AshMaterials::EKind>{TEXT("M_AshVeil"), AshMaterials::EKind::Veil}})
 		{
 			UPackage* P = NewPackage(Name);

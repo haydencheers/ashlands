@@ -1049,6 +1049,29 @@ private:
 			return SAshLoadingScreen::ReadPicture(Name, Size, Pixels) ? Yes(FString::Printf(TEXT("%d x %d %s"), Size.X, Size.Y, *FPaths::GetBaseFilename(Name))) : No(TEXT("none could be read"));
 		}
 		if (Head == TEXT("guide")) return Yes(Sub<UAshGamepadSubsystem>()->IsGuideOpen() ? Sub<UAshGamepadSubsystem>()->GuideText() : FString(TEXT("none")));
+		if (Head == TEXT("north"))  // north <id>: how far north somebody stands, in the data's units
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			return R ? N(float(-R->GetOwner()->GetActorLocation().Y / AshConvert::DefaultUnitScale)) : No(TEXT("no ") + Rest);
+		}
+		if (Head == TEXT("shots-left")) return Yes(Cb->ShotsLeft());  // as it stands on the screen
+		// arrow-shown, bow-bent, arrow-at, with an id of somebody or for one's own arms: whether the arrow lies on the bow, how far the string is drawn (cm)
+		// and how far the arrow has come back with it; in-hand <id>: what they hold.
+		if (Head == TEXT("arrow-shown") || Head == TEXT("bow-bent") || Head == TEXT("arrow-at") || Head == TEXT("in-hand"))
+		{
+			const UAshReferenceComponent* R = Rest.IsEmpty() ? nullptr : Ref(Rest);
+			const UAshCombatComponent* B = R ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+			const UAshFirstPersonComponent* Mine = Rest.IsEmpty() && Pawn() ? Pawn()->FindComponentByClass<UAshFirstPersonComponent>() : nullptr;
+			if (!B && !Mine) return No(TEXT("nobody to hold one"));
+			if (Head == TEXT("in-hand")) return Yes(B ? B->GetInHand() : FString());
+			const FAshNocked& A = B ? B->GetArrow() : Mine->GetArrow();
+			return N(Head == TEXT("arrow-shown") ? (A.Shown() ? 1.f : 0.f) : Head == TEXT("bow-bent") ? A.Drawn() : float(A.Place().Size()));
+		}
+		if (Head == TEXT("light-from-hand"))
+		{
+			const UAshFirstPersonComponent* Mine = Pawn() ? Pawn()->FindComponentByClass<UAshFirstPersonComponent>() : nullptr;
+			return N(Mine ? Mine->LightFromHand() : -1.f);
+		}
 		if (Head == TEXT("shield-height"))  // of the shield before one's own eyes, cm
 		{
 			const UAshFirstPersonComponent* Mine = Pawn() ? Pawn()->FindComponentByClass<UAshFirstPersonComponent>() : nullptr;

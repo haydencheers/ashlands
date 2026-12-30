@@ -128,6 +128,7 @@ int32 UAshAssetSubsystem::LetGo()
 	for (auto It = MovingModels.CreateIterator(); It; ++It)
 		if (It.Value() && IsOld(TEXT("v|"), It.Key(), Moved.Contains(It.Value().Get()))) { It.RemoveCurrent(); ++Gone; }
 	MovingMeshes.Reset();
+	for (const auto& [Key, M] : HeldBows) if (M) for (const FAshMovingModel::FPiece& P : M->Pieces) if (P.Seen) MovingMeshes.Add(P.Seen);
 	for (const auto& [Key, M] : MovingModels)
 		if (M) for (const FAshMovingModel::FPiece& P : M->Pieces) { if (P.Seen) MovingMeshes.Add(P.Seen); if (P.Solid) MovingMeshes.Add(P.Solid); }
 

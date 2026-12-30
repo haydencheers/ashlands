@@ -55,6 +55,26 @@ V along(V a, V na, V nb, V b, float t) {
     return a * (s * s * s) + na * (3 * s * s * t) + nb * (3 * s * t * t) + b * (t * t * t);
 }
 
+// A see-through skin drawn close about a body, face for face: the glow of a kwama egg. It is rounded as the body is, or the body comes out through it.
+bool isSkin(const MeshPart& skin, const std::vector<MeshPart>& parts) {
+    const auto box = [](const MeshPart& p) {
+        std::array<float, 6> b{1e9f, 1e9f, 1e9f, 1e9f, 1e9f, 1e9f};  // the least, and the greatest with its sign turned
+        for (const Vec3& v : p.positions)
+            for (size_t k = 0; k < 3; ++k) { b[k] = std::min(b[k], v[k]); b[k + 3] = std::min(b[k + 3], -v[k]); }
+        return b;
+    };
+    if (skin.triangles.size() < 12) return false;
+    const auto own = box(skin);
+    for (const MeshPart& p : parts) {
+        if (p.material.hasAlphaProperty || p.triangles.size() != skin.triangles.size()) continue;
+        const auto body = box(p);
+        bool close = true;
+        for (size_t k = 0; k < 6; ++k) close = close && std::abs(own[k] - body[k]) < 1.5f;
+        if (close) return true;
+    }
+    return false;
+}
+
 }  // namespace
 
 bool smoothModel(std::vector<MeshPart>& parts, const SmoothOptions& options) {
@@ -72,7 +92,7 @@ bool smoothModel(std::vector<MeshPart>& parts, const SmoothOptions& options) {
         };
         for (uint32_t part = 0; part < parts.size(); ++part) {
             const MeshPart& p = parts[part];
-            if (p.material.hasAlphaProperty) continue;  // leaves, webs, glass: cards, not bodies
+            if (p.material.hasAlphaProperty && !isSkin(p, parts)) continue;  // leaves, webs, glass: cards, not bodies
             for (const auto& t : p.triangles) {
                 if (t[0] >= p.positions.size() || t[1] >= p.positions.size() || t[2] >= p.positions.size()) continue;
                 Face f;

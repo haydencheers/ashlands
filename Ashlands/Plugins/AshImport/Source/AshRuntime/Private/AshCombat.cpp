@@ -689,6 +689,18 @@ FString UAshCombatSubsystem::PlayerAmmo(const ash::esm::BaseObject& Launcher) co
 	return Best;
 }
 
+FString UAshCombatSubsystem::ShotsLeft() const
+{
+	const ash::esm::BaseObject* Wp = EquippedWeapon();
+	UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	if (!Wp || !Inv || !ash::combat::isRanged(Wp)) return FString();
+	const bool bThrown = Wp->weapon->type == 11;
+	const FString What = bThrown ? Inv->EquippedWeapon() : PlayerAmmo(*Wp);
+	if (What.IsEmpty()) return Wp->weapon->type == 10 ? TEXT("No bolts") : TEXT("No arrows");
+	const int32 Many = Inv->PlayerInventory().count(TCHAR_TO_UTF8(*What.ToLower()));
+	return bThrown ? FString::Printf(TEXT("%d left"), Many) : FString::Printf(TEXT("%s  x%d"), *Inv->DisplayName(What), Many);
+}
+
 void UAshCombatSubsystem::Shoot(AActor* From, const FVector& At, const FVector& Direction, float Draw, const FString& Launcher, const FString& Ammo)
 {
 	UWorld* W = From ? From->GetWorld() : nullptr;
@@ -1011,6 +1023,8 @@ void UAshCombatSubsystem::UpdateViewWeapon(float DeltaTime)
 	FAshArmsState S;
 	S.bReady = bWeaponReady && !bPlayerDead && !bDown;
 	S.Weapon = EquippedWeapon();
+	if (S.Weapon && (S.Weapon->weapon->type == 9 || S.Weapon->weapon->type == 10))
+		if (const FString Next = PlayerAmmo(*S.Weapon); !Next.IsEmpty()) S.Ammo = FightDb(GetGameInstance())->findItem(TCHAR_TO_UTF8(*Next));
 	S.bBlocking = bBlocking;
 	S.WindUp = bWindingUp ? FMath::Clamp(WindUp / 0.6f, 0.f, 1.f) : -1.f;
 	S.Swing = SwingTime;
@@ -1533,6 +1547,7 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 				const FString Id = Carried->EquippedWeapon();
 				const float C = AshWear::Condition(GetGameInstance(), Id);
 				Lines.Add(C < 1.f ? FString::Printf(TEXT("%s  %d%%"), *Carried->DisplayName(Id), FMath::RoundToInt(C * 100.f)) : Carried->DisplayName(Id));
+				if (const FString Left = ShotsLeft(); !Left.IsEmpty()) Lines.Add(Left);
 			}
 			if (Mg && Db && !Mg->GetSelected().IsEmpty())
 			{

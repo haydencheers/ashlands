@@ -115,6 +115,7 @@ void UAshAssetSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	MasterMasked = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshMeshMasked.M_AshMeshMasked"));
 	MasterFoliage = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshFoliage.M_AshFoliage"));
 	MasterTranslucent = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshMeshTranslucent.M_AshMeshTranslucent"));
+	MasterAdds = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshMeshAdds.M_AshMeshAdds"));
 	MasterFlame = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshFlame.M_AshFlame"));
 	MasterBlaze = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshBlaze.M_AshBlaze"));
 	MasterSmoke = LoadObject<UMaterial>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshSmoke.M_AshSmoke"));
@@ -308,7 +309,9 @@ UMaterialInterface* UAshAssetSubsystem::Material(const ash::nif::MeshMaterial& M
 	const FLinearColor Diffuse(M.diffuse[0], M.diffuse[1], M.diffuse[2]);
 	const FLinearColor Emissive(M.emissive[0], M.emissive[1], M.emissive[2]);
 	const ash::pack::PackMaterial* Surface = bPack ? PackFor(TexKey) : nullptr;
-	FString Key = (Surface ? TEXT("p|") : TEXT("")) + FString::Printf(TEXT("%s|%s|%d|%s|%s|%.3f|%d"), *TexKey, bTest ? (bPlant ? TEXT("f") : TEXT("m")) : bBlend ? TEXT("t") : TEXT("o"),
+	// Blended onto the full picture behind it (the second factor is ONE), and shining by itself.
+	const bool bAdds = MasterAdds && !Surface && bBlend && ((M.alphaFlags >> 5) & 15) == 0 && FMath::Min3(M.emissive[0], M.emissive[1], M.emissive[2]) > 0.9f && !M.flows() && !M.layered() && !Bending;
+	FString Key = (Surface ? TEXT("p|") : TEXT("")) + FString::Printf(TEXT("%s|%s|%d|%s|%s|%.3f|%d"), *TexKey, bTest ? (bPlant ? TEXT("f") : TEXT("m")) : bAdds ? TEXT("a") : bBlend ? TEXT("t") : TEXT("o"),
 		int(M.vertexColors), *Diffuse.ToString(), *Emissive.ToString(), M.alpha, int(M.alphaThreshold));
 	// A picture that slides over it, or a shape that bends.
 	const bool bSeeThrough = Surface ? Surface->type == "translucent" : bBlend, bHoles = Surface ? Surface->type == "masked" || Surface->type == "foliage" : bTest;
@@ -320,7 +323,7 @@ UMaterialInterface* UAshAssetSubsystem::Material(const ash::nif::MeshMaterial& M
 	if (TObjectPtr<UMaterialInterface>* Found = Materials.Find(Key)) return *Found;
 
 	UMaterial* Layers = bLayers && !Moves ? LayerMasters[bBlend ? 2 : bTest ? 1 : 0].Get() : nullptr;
-	UMaterialInstanceDynamic* MI = Layers ? UMaterialInstanceDynamic::Create(Layers, this) : Surface ? NewPackSurface(*Surface, Moves) : Moves ? UMaterialInstanceDynamic::Create(Moves, this) : UMaterialInstanceDynamic::Create(bTest ? (bPlant ? MasterFoliage : MasterMasked) : bBlend ? MasterTranslucent : MasterOpaque, this);
+	UMaterialInstanceDynamic* MI = Layers ? UMaterialInstanceDynamic::Create(Layers, this) : Surface ? NewPackSurface(*Surface, Moves) : Moves ? UMaterialInstanceDynamic::Create(Moves, this) : UMaterialInstanceDynamic::Create(bTest ? (bPlant ? MasterFoliage : MasterMasked) : bAdds ? MasterAdds : bBlend ? MasterTranslucent : MasterOpaque, this);
 	if (Surface) {}
 	else if (UTexture2D* Tex = M.baseTexture.empty() ? nullptr : Texture(M.baseTexture)) MI->SetTextureParameterValue(TEXT("BaseTexture"), Tex);
 	if (bLayers)
@@ -554,6 +557,31 @@ const FAshMovingModel* UAshAssetSubsystem::Moving(const std::string& ModelPath)
 	Out->Moves = MoveTemp(Moves);
 	MovingModels.Add(CacheKey, Out);
 	return Out.Get();
+}
+
+const FAshMovingModel* UAshAssetSubsystem::HeldBow(const std::string& ModelPath)
+{
+	const FString Key = AssetsFromUtf8(ash::vfs::FileSystem::normalize("meshes/" + ModelPath));
+	const bool bPacked = bPacksOn && HasPacks();
+	const FString CacheKey = Key + (bPacked ? TEXT("|pack") : TEXT(""));
+	if (const TSharedPtr<FAshMovingModel>* Found = HeldBows.Find(CacheKey)) return Found->Get();
+	HeldBows.Add(CacheKey);
+	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
+	const ash::pack::Pack* From = nullptr;
+	if (!Data || !Data->IsOwned() || !MovingMaster(false, 0) || (bPacked && Packs->mesh(AssetsUtf8(Key), From))) return nullptr;
+	std::vector<uint8_t> Bytes;
+	std::string Err;
+	ash::nif::NifFile Nif;
+	ash::nif::NifError NifErr;
+	if (!Data->Files().read(AssetsUtf8(Key), Bytes, Err) || !Nif.parse(Bytes.data(), Bytes.size(), NifErr)) return nullptr;
+	ash::nif::ExtractOptions Extract;
+	Extract.ignoreRootNodeTransform = false;  // as everything in a hand
+	const std::vector<ash::nif::MeshPart> Parts = ash::nif::extractMeshes(Nif, Extract);
+	ash::nif::Bending Bends = ash::nif::bendingParts(Nif, Parts, Extract, 30, 320, true);
+	if (!Bends.any()) return nullptr;
+	const TSharedPtr<FAshMovingModel> Made = BendingModel(ModelPath, Key, Parts, MoveTemp(Bends), bPacked);
+	HeldBows.Add(CacheKey, Made);
+	return Made.Get();
 }
 
 // A table of numbers for the graphics card: a row for each moment, a column for each point.

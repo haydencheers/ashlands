@@ -103,7 +103,7 @@ bool UAshFirstPersonComponent::Build(const ash::esm::BaseObject* Weapon)
 		if (Held) Held->DestroyComponent();
 		Held = nullptr;
 		HeldModel = Model;
-		if (UStaticMesh* Mesh = Weapon ? UAshCombatSubsystem::ItemMesh(P, Model) : nullptr)
+		if (UStaticMesh* Mesh = Weapon ? AshBow::Mesh(P, *Weapon) : nullptr)
 		{
 			Held = NewObject<UStaticMeshComponent>(P);
 			Held->SetStaticMesh(Mesh);
@@ -113,40 +113,39 @@ bool UAshFirstPersonComponent::Build(const ash::esm::BaseObject* Weapon)
 			Held->RegisterComponent();
 		}
 	}
+	if (!Held) Arrow.Update(nullptr, nullptr, nullptr, nullptr);
 	return Arms != nullptr;
 }
 
-// A lit torch is carried in sight, weapon out or not (B-101): upright at the lower left, its handle out of the picture. The data has no
-// movement for it with the arms alone, and the whole body's puts a shoulder before the eye.
+// A lit torch or lantern is carried in sight, weapon out or not (B-101): in the left hand, which holds it as the data has it, brought far enough
+// into the picture to be seen. It hung in the air there without a hand (the owner, 31 December).
 void UAshFirstPersonComponent::Carry(const ash::esm::BaseObject* Lit, float DeltaTime)
 {
 	AAshPlayerCharacter* P = Cast<AAshPlayerCharacter>(GetOwner());
 	const FString Model = Lit ? FString(UTF8_TO_TCHAR(Lit->model.c_str())) : FString();
-	if (Model != TorchModel)
+	if (Model != TorchModel || (Torch && Arms && Torch->GetAttachParent() != Arms))
 	{
 		if (Torch) Torch->DestroyComponent();
 		Torch = nullptr;
 		TorchModel = Model;
-		if (UStaticMesh* Mesh = Lit && P ? UAshCombatSubsystem::ItemMesh(this, Model) : nullptr)
+		if (UStaticMesh* Mesh = Lit && P && Arms ? UAshCombatSubsystem::ItemMesh(this, Model) : nullptr)
 		{
 			Torch = NewObject<UStaticMeshComponent>(P);
 			Torch->SetStaticMesh(Mesh);
 			Torch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Torch->SetCastShadow(false);
-			Torch->SetupAttachment(P->Camera);
+			Torch->SetupAttachment(Arms, TEXT("Left Hand"));  // in the fist: the bone of the shield lies on the forearm
 			Torch->RegisterComponent();
 		}
 	}
 	if (!Torch) return;
-	// Its top a little under the middle of the picture; it swings with the steps and lags behind a turn.
-	const float Top = FMath::Min(20.f, float(Torch->GetStaticMesh()->GetBoundingBox().Max.Z));  // of the wood: a flame's box reaches a metre higher
+	// It hangs plumb whichever way one looks, swings with the steps and lags behind a turn.
 	const float Steps = FMath::Min(1.f, float(P->GetVelocity().Size2D()) / 400.f);
 	Swing += DeltaTime * (3.f + 5.f * Steps);
 	const float View = float(P->GetControlRotation().Yaw);
 	Lag = FMath::FInterpTo(Lag + FMath::FindDeltaAngleDegrees(View, SawYaw), 0.f, DeltaTime, 7.f);
 	SawYaw = View;
-	Torch->SetRelativeLocation(FVector(58.f, -31.f - FMath::Clamp(Lag, -12.f, 12.f) * -0.5f, -9.f - Top + (0.4f + 1.4f * Steps) * FMath::Sin(Swing)));
-	Torch->SetRelativeRotation(FRotator(-6.f - FMath::Clamp(float(P->GetControlRotation().GetNormalized().Pitch), -40.f, 40.f) * 0.6f, 0.f, -7.f + (0.6f + 1.6f * Steps) * FMath::Sin(Swing * 0.5f)));
+	Torch->SetWorldRotation(FQuat(FRotator(0.f, View, 0.f)) * FQuat(FRotator((0.8f + 2.f * Steps) * FMath::Sin(Swing * 0.5f), 0.f, -4.f + FMath::Clamp(Lag, -12.f, 12.f) * 0.7f + (0.6f + 1.6f * Steps) * FMath::Sin(Swing))) * FQuat(FRotator(0.f, 90.f, 0.f)));
 }
 
 void UAshFirstPersonComponent::FollowEye()
@@ -164,28 +163,40 @@ static FVector GShieldEdge(-30.f, 12.f, -20.f);
 static FAutoConsoleCommand GAshShieldEdgeCmd(TEXT("Ash.ShieldEdge"), TEXT("Ash.ShieldEdge <right> <forwards> <up>: where the shield is carried before one's own eyes, cm from where it is held up (to look at it)"),
 	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A) { if (A.Num() > 2) GShieldEdge = FVector(FCString::Atof(*A[0]), FCString::Atof(*A[1]), FCString::Atof(*A[2])); }));
 
-// The rim of the shield stands in the lower left corner while the weapon is out (the owner's wish). A weapon for both hands needs that arm, and so do fists
-// when they strike.
-void UAshFirstPersonComponent::CarryShield(const FAshArmsState& State, float DeltaTime)
+// The same for a torch or lantern: from where the movement of the data has the hand, which is at the very edge of the picture.
+static FVector GLightEdge(4.f, 0.f, 8.f);
+constexpr float kLanternUp = 13.f;  // a lantern hangs below the hand, a torch stands above it
+static FAutoConsoleCommand GAshLightEdgeCmd(TEXT("Ash.LightEdge"), TEXT("Ash.LightEdge <right> <forwards> <up>: where a torch or lantern is carried before one's own eyes, cm from where the data has it (to look at it)"),
+	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& A) { if (A.Num() > 2) GLightEdge = FVector(FCString::Atof(*A[0]), FCString::Atof(*A[1]), FCString::Atof(*A[2])); }));
+
+// The left arm holds a light in sight, or the rim of the shield in the lower left corner while the weapon is out (the owner's wishes). A weapon for both
+// hands needs that arm, and so do fists when they strike. Who parries with a light in that hand raises it a little and keeps hold of it.
+void UAshFirstPersonComponent::CarryLeft(const FAshArmsState& State, float DeltaTime)
 {
 	const UAshInventorySubsystem* Worn = UAshInventorySubsystem::Get(this);
 	const int32 Type = State.Weapon && State.Weapon->weapon ? State.Weapon->weapon->type : -1;
 	const bool bOneHand = Type < 0 ? State.WindUp < 0.f && State.Swing < 0.f : Type == 0 || Type == 1 || Type == 3 || Type == 7 || Type == 11;
-	const bool bCarries = Worn && Worn->Equipped.Contains(TEXT("armor8")) && !State.Torch && Skeleton.Contains(TEXT("base_anim")) && bOneHand;
-	UAshClip* Up = bCarries || Carried > 0.f ? Find(TEXT("Shield"), TEXT("Block Start|Block Hit")) : nullptr;
-	Carried = Up ? FMath::FInterpConstantTo(Carried, bCarries ? 1.f : 0.f, DeltaTime, 5.f) : 0.f;
-	const FVector Off = GShieldEdge * (1.f - Guard);
-	Arms->Hold(Up, FMath::SmoothStep(0.f, 1.f, Carried), FVector(Off.X, -Off.Y, Off.Z));
+	const bool bPerson = Skeleton.Contains(TEXT("base_anim"));
+	const bool bShield = Worn && Worn->Equipped.Contains(TEXT("armor8")) && !State.Torch && bPerson && bOneHand && State.bReady;
+	UAshClip* Wants = !bPerson ? nullptr : State.Torch ? Find(TEXT("Torch")) : bShield ? Find(TEXT("Shield"), TEXT("Block Start|Block Hit")) : nullptr;
+	if (Wants && Wants != LeftDoes) { LeftDoes = Wants; Carried = 0.f; }
+	Carried = LeftDoes ? FMath::FInterpConstantTo(Carried, Wants ? 1.f : 0.f, DeltaTime, 5.f) : 0.f;
+	Raised = FMath::FInterpTo(Raised, State.Torch && State.bBlocking ? 1.f : 0.f, DeltaTime, 12.f);
+	const bool bLight = LeftDoes && LeftDoes->Named.Equals(TEXT("Torch"), ESearchCase::IgnoreCase);
+	const bool bHangs = Torch && Torch->GetStaticMesh() && Torch->GetStaticMesh()->GetBoundingBox().Max.Z < 12.0;
+	const FVector Off = bLight ? GLightEdge + FVector(bHangs ? -4.f : 0.f, 0.f, bHangs ? kLanternUp : 0.f) + Raised * FVector(4.f, 0.f, 6.f) : GShieldEdge * (1.f - Guard);
+	Arms->Hold(LeftDoes, FMath::SmoothStep(0.f, 1.f, Carried), FVector(Off.X, -Off.Y, Off.Z));
+	Carry(State.Torch, DeltaTime);
 }
 
 void UAshFirstPersonComponent::Update(const FAshArmsState& State, float DeltaTime)
 {
 	const UAshInventorySubsystem* Worn = UAshInventorySubsystem::Get(this);
 	Guard = FMath::FInterpTo(Guard, State.bBlocking && State.bReady && Worn && Worn->Equipped.Contains(TEXT("armor8")) ? 1.f : 0.f, DeltaTime, 16.f);
-	if (State.Cast >= 0.f) Carry(State.Torch, DeltaTime);
 	if (State.Cast >= 0.f && Build(nullptr))
 	{
 		Arms->SetVisibility(true, true);
+		if (State.Torch || Torch) CarryLeft(State, DeltaTime);
 		if (UAshClip* Clip = Find(TEXT("SpellCast"), FString::Printf(TEXT("%s Start|%s Stop"), State.CastWay, State.CastWay)))
 		{
 			PlayOnce(Clip, false);
@@ -196,11 +207,11 @@ void UAshFirstPersonComponent::Update(const FAshArmsState& State, float DeltaTim
 		FollowEye();
 		return;
 	}
-	Carry(State.Torch, DeltaTime);
 	// At a lock or a trap: the pick or the probe in the hand, moved as the data has it (B-101).
 	if (State.Tool && Build(State.Tool))
 	{
 		Arms->SetVisibility(true, true);
+		if (State.Torch || Torch) CarryLeft(State, DeltaTime);
 		if (UAshClip* Clip = Find(TEXT("PickProbe"), TEXT("Start|Stop")))
 		{
 			PlayOnce(Clip, false);
@@ -210,15 +221,26 @@ void UAshFirstPersonComponent::Update(const FAshArmsState& State, float DeltaTim
 		FollowEye();
 		return;
 	}
+	if (!State.bReady && State.Torch && Build(nullptr))
+	{
+		// Nothing in the right hand: that arm hangs, out of the picture.
+		Arms->SetVisibility(true, true);
+		CarryLeft(State, DeltaTime);
+		PlayOnce(Find(TEXT("Idle")), true);
+		bWasReady = false;
+		FollowEye();
+		return;
+	}
 	if (!State.bReady)
 	{
+		if (Torch) Carry(nullptr, DeltaTime);
 		if (Arms) Arms->SetVisibility(false, true);
 		bWasReady = false;
 		return;
 	}
 	if (!Build(State.Weapon)) return;
 	Arms->SetVisibility(true, true);
-	CarryShield(State, DeltaTime);
+	CarryLeft(State, DeltaTime);
 	FString Suffix, Group;
 	AshWeaponClips(State.Weapon, Suffix, Group);
 	const bool bShoots = State.Weapon && State.Weapon->weapon && State.Weapon->weapon->type >= 9;
@@ -276,9 +298,15 @@ void UAshFirstPersonComponent::Update(const FAshArmsState& State, float DeltaTim
 		PlayOnce(Clip, true);
 	}
 	FollowEye();
+	Arrow.Update(Held, State.Weapon, State.Ammo, Arms);
 }
 
 FString UAshFirstPersonComponent::Showing() const
 {
 	return Arms && Arms->IsVisible() ? Skeleton + TEXT(" ") + (Playing ? Playing->Named : FString(TEXT("still"))) : FString(TEXT("none"));
+}
+
+float UAshFirstPersonComponent::LightFromHand() const
+{
+	return Torch && Arms && Torch->IsVisible() ? float(FVector::Dist(Torch->GetComponentLocation(), Arms->GetBoneLocationByName(TEXT("Left Hand"), EBoneSpaces::WorldSpace))) : -1.f;
 }

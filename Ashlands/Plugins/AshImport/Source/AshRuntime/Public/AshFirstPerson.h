@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AshBow.h"
 #include "Components/ActorComponent.h"
 #include "AshFirstPerson.generated.h"
 
@@ -27,6 +28,7 @@ struct FAshArmsState
 	const ash::esm::BaseObject* Tool = nullptr;    // a pick or probe at a lock; Work: 0..1 through its movement
 	float Work = 0.f;
 	const TCHAR* CastWay = nullptr;                // Self, Touch, Target
+	const ash::esm::BaseObject* Ammo = nullptr;    // what the bow in hand shoots next
 	const ash::esm::BaseObject* Torch = nullptr;   // a lit torch or lantern in the left hand
 	float HitAt = 0.14f, SwingEnd = 0.32f;
 	uint8 Attack = 0;                              // ash::combat::AttackType: chop, slash, thrust
@@ -41,13 +43,17 @@ public:
 	UPROPERTY() TObjectPtr<UAshClip> LastCast;  // the movement of the last spell (tests)
 	float ShieldInSight() const { return Carried; }  // (tests)
 	float ShieldHeight() const { return Arms ? float(Arms->GetBoneLocationByName(TEXT("Shield Bone"), EBoneSpaces::ComponentSpace).Z) : 0.f; }
+	const FAshNocked& GetArrow() const { return Arrow; }  // (tests)
+	float LightFromHand() const;  // how far the lantern carried is from the left hand, cm; -1: none in sight (tests)
 	FString Showing() const;  // whose arms are in sight, and their movement (tests)
 
 private:
 	bool Build(const ash::esm::BaseObject* Weapon);
 	void FollowEye();
-	void CarryShield(const FAshArmsState& State, float DeltaTime);
-	float Carried = 0.f;
+	void CarryLeft(const FAshArmsState& State, float DeltaTime);
+	float Carried = 0.f, Raised = 0.f;
+	UPROPERTY() TObjectPtr<UAshClip> LeftDoes;  // what the left arm does all the while: holds a shield or a light
+	FAshNocked Arrow;
 	void PlayOnce(UAshClip* Clip, bool bLoop);
 	UAshClip* Find(const FString& Group, const FString& Range = FString());
 

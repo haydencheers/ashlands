@@ -282,16 +282,29 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 		{
 			// Blades and spikes hurt where they are, not anywhere within their whole frame.
 			if (const UAshMovingComponent* Blades = Me->FindComponentByClass<UAshMovingComponent>()) return Blades->Touches(*Who);
-			if (Box.Intersect(Who->GetComponentsBoundingBox(true))) return true;
+			// Its own square, however it is turned, and the feet: the upright box about a turned sheet reaches far over its shore and its neighbour.
+			const FVector Middle = Who->GetActorLocation(), Feet = Middle - FVector(0, 0, Who->GetSimpleCollisionHalfHeight());
+			if (const UStaticMeshComponent* Sheet = Cast<UStaticMeshComponent>(Me->GetRootComponent()); Sheet && Sheet->GetStaticMesh())
+			{
+				const FBox Own = Sheet->GetStaticMesh()->GetBoundingBox();
+				const FVector In = Sheet->GetComponentTransform().InverseTransformPosition(Feet), Head = Sheet->GetComponentTransform().InverseTransformPosition(Middle * 2.0 - Feet);
+				if (In.X > Own.Min.X && In.X < Own.Max.X && In.Y > Own.Min.Y && In.Y < Own.Max.Y && In.Z < Own.Max.Z + 20.0 && Head.Z > Own.Min.Z) return true;
+			}
+			else if (Box.Intersect(Who->GetComponentsBoundingBox(false))) return true;
 			FHitResult Under;
 			const FVector At = Who->GetActorLocation();
 			const FCollisionQueryParams Query(NAME_None, true, Who);
 			return W->LineTraceSingleByChannel(Under, At, At - FVector(0, 0, 160.f), ECC_Visibility, Query) && Under.GetActor() == Me;
 		};
-		if (Cb && Player && StandsIn(Player)) Cb->HurtPlayer(Burn(nullptr));
+		// One stands on one thing at a time: where two sheets of lava met, each burnt for itself, and killed twice as fast (the owner, 31 December).
+		static uint64 Moment = 0;
+		static TSet<const AActor*> Burnt;
+		if (Moment != GFrameCounter) { Moment = GFrameCounter; Burnt.Reset(); }
+		const auto Once = [&](const AActor* Who) { bool bAlready = false; Burnt.Add(Who, &bAlready); return !bAlready; };
+		if (Cb && Player && StandsIn(Player) && Once(Player)) Cb->HurtPlayer(Burn(nullptr));
 		// Anyone else standing in it is burnt too.
 		for (UAshCombatComponent* C : UAshCombatComponent::All(W))
-			if (C->GetOwner() != Me && !C->IsDead() && Box.IsInside(C->GetOwner()->GetActorLocation()))
+			if (C->GetOwner() != Me && !C->IsDead() && Box.IsInside(C->GetOwner()->GetActorLocation()) && Once(C->GetOwner()))
 				C->TakeHit(nullptr, Burn(C->GetOwner()->FindComponentByClass<UAshReferenceComponent>()), 0.f, false);
 		return true;
 	}

@@ -133,15 +133,16 @@ foreach ($N in $Wanted | Sort-Object { -$Cases[$_].Seconds }) {
 foreach ($S in $Shares) { if ($S.Names) { [void]$Queue.Add(@{ Kind = "cases"; Names = @($Wanted | Where-Object { $S.Names -contains $_ }) }) } }
 
 # A scenario (the older form, a game each): "cell: <safe interior name>", "until: <regex that ends the run>",
-# "seconds: <limit>", "<delay>|<console command>", "expect: <regex>" and "forbid: <regex>" (both against the game log).
+# "packs: <folder of art packs>", "seconds: <limit>", "<delay>|<console command>", "expect: <regex>" and "forbid: <regex>" (both against the game log).
 if (-not $Quick) {
     foreach ($File in Get-ChildItem "$Root\tests\scenarios\*.txt") {
         $Name = $File.BaseName
         if ($Only -and $Name -notmatch $Only) { continue }
         if ($Name -like "sweep-*" -and -not $Sweeps) { continue }
-        $S = @{ Kind = "scenario"; Name = $Name; Cell = ""; Until = ""; Seconds = 120; Commands = @(); Expect = @(); Forbid = @() }
+        $S = @{ Kind = "scenario"; Name = $Name; Cell = ""; Packs = ""; Until = ""; Seconds = 120; Commands = @(); Expect = @(); Forbid = @() }
         foreach ($Line in Get-Content $File.FullName) {
             if ($Line -match '^cell:\s*(.+)$') { $S.Cell = $Matches[1].Trim() }
+            elseif ($Line -match '^packs:\s*(.+)$') { $S.Packs = $Matches[1].Trim() }      # a folder of art packs, from the start
             elseif ($Line -match '^until:\s*(.+)$') { $S.Until = $Matches[1].Trim() }
             elseif ($Line -match '^seconds:\s*(\d+)') { $S.Seconds = [int]$Matches[1] }
             elseif ($Line -match '^expect:\s*(.+)$') { $S.Expect += $Matches[1].Trim() }
@@ -175,7 +176,7 @@ function Start-Job2($J) {
     else {
         $J.Log = "$Out\$($J.Name).log"
         $Map = if ($J.Cell) { "/Engine/Maps/Entry?AshCell=$($J.Cell)" } else { "/Engine/Maps/Entry?AshWorld" }
-        $J.Game = Start-Game $Map @("-ExecCmds=`"$($J.Commands -join ', ')`"") $J.Log "Regress$($script:Runs)"
+        $J.Game = Start-Game $Map (@("-ExecCmds=`"$($J.Commands -join ', ')`"") + $(if ($J.Packs) { "-AshPacks=`"$Root\$($J.Packs)`"" })) $J.Log "Regress$($script:Runs)"
     }
     $J.Clock = [Diagnostics.Stopwatch]::StartNew()
     $J.Quiet = [Diagnostics.Stopwatch]::StartNew()

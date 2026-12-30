@@ -451,6 +451,8 @@ void UAshAssetSubsystem::OpenPackGround(const TArray<FString>& Names)
 		Upload(PackHeight.Get(), false);
 		PackBytes += MipBytes(L.Mips);
 	}
+	if (const ash::pack::PackGround* G = Packs->ground())
+		UE_LOG(LogAshPacks, Display, TEXT("Ground of art packs: wet to %.0f cm above water, damp %.2f, relief %.1f cm"), G->wetEdge * 100.f, G->damp, PackHeight ? G->relief * 100.f : 0.f);
 	if (Side <= kFirstSide) return;
 	const double T0 = FPlatformTime::Seconds();
 	for (int32 I = 0; I < 3; ++I)
@@ -588,8 +590,9 @@ UStaticMesh* UAshAssetSubsystem::NewPackModel(const ash::pack::Pack& From, const
 	for (int32 I = 0; I < List.Num(); ++I) Mesh->GetRenderData()->ScreenSize[I] = Sizes[I];
 	AshMarkRuntimeMesh(Mesh);
 	Mesh->CreateBodySetup();
-	if (TSharedPtr<ash::pack::Solid> S = Shape.empty() ? nullptr : MakeShared<ash::pack::Solid>())
+	if (!Shape.empty())
 	{
+		TSharedPtr<ash::pack::Solid> S = MakeShared<ash::pack::Solid>();
 		std::string Err;
 		if (ash::pack::readSolid(Shape, *S, Err))
 		{

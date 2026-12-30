@@ -1,0 +1,6 @@
+# Wet ground as an art pack asks (docs/packs-and-mods.md, "Ground"). It has no height picture: no relief, whatever it asks.
+packs: tests/packs-ground
+seconds: 60
+8|Ash.Button 0
+12|quit
+expect: Ground of art packs: wet to 30 cm above water, damp 0\.50, relief 0\.0 cm

@@ -190,7 +190,7 @@ Built on 31 December 2026 (part 5 of the art project's proposal). For ground tha
 | `relief` | Metres (0 to 0.04) between the lowest and the highest point of a height picture. Within nine metres one looks into the hollows; where two grounds meet, the higher parts win |
 | `height` | Red: 0 lowest, 1 highest. Square, BC5 or BC7, the same format for all; used at 1024. One repeat is one repeat of the ground |
 
-The highest pack with a `ground` decides for all of it. Code: `BuildPackTerrain` in `AshMaterials.cpp`, `AshPacks.cpp`.
+The highest pack with a `ground` decides for all of it. It is read with the ground, when the land is first made: packs added later (`Ash.Packs add`) change neither. Code: `BuildPackTerrain` in `AshMaterials.cpp`, `AshPacks.cpp`. Test: `tests/scenarios/pack-ground.txt`.
 
 ### Air
 Built on 31 December 2026 (part 6). A list `air` beside `replaces`, by region as `water`:
@@ -200,7 +200,7 @@ Built on 31 December 2026 (part 6). A list `air` beside `replaces`, by region as
 ```
 - `haze`, `mist`, `mistHeight` (of the low layer over water), `warmth` (of the haze) and `sky` (its light) are factors on the game's own, 0.75 to 1.25. The sun's strength and the exposure are not a pack's to change.
 - `lasting`, 0 to 0.5: how much of the thickest mist over the water stays all day. Without it the mist of the early hours goes by half past ten. Rain and storms sweep it away.
-- From one region to the next it goes over slowly, as the weather does. Code: `AshSky.cpp`, `UpdatePackAir`. Test for both: `pack-ground-and-air`.
+- From one region to the next it goes over slowly, as the weather does. Code: `AshSky.cpp`, `UpdatePackAir`. Test: `pack-air-by-region`.
 
 ### Water
 Built on 30 December 2026 for the art project (its `docs/engine-proposal-remaster.md`, part 1). A list `water` beside `replaces`:

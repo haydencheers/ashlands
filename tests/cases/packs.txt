@@ -72,9 +72,9 @@ do Ash.Packs on
 expect pack-water > 90
 do Ash.Packs off
 
-# Wet ground and the air of a region (docs/packs-and-mods.md, "Ground" and "Air"): what the pack says holds in Seyda Neen, the air not in the Ascadian Isles,
-# and nothing of it with packs off. At noon the mist over the water is gone by itself; the pack lets some of it stay.
-case: pack-ground-and-air
+# The air of a region (docs/packs-and-mods.md, "Air"): what the pack says holds in Seyda Neen, not in the Ascadian Isles, and not with packs off.
+# Its ground is read when the land is first made: tests/scenarios/pack-ground.txt. At noon the mist over the water is gone by itself; the pack lets some of it stay.
+case: pack-air-by-region
 tags: quick
 cell: outdoors
 wait box == 1 within 20
@@ -90,13 +90,9 @@ pause 1
 expect pack-air haze == 120
 expect pack-air warmth == 90
 expect pack-air mist-now == 40
-expect pack-ground WetEdge == 3000
-expect pack-ground Damp == 50
-# There is no height picture among these: no relief, whatever the pack asks.
-expect pack-ground Relief == 0
 place 4096 -36864 2000
 wait pack-air haze == 100 within 12
-expect pack-air mist-now == 0
+wait pack-air mist-now == 0 within 12
 place -13056 -72126 250
 do Ash.Packs off
 pause 0.5

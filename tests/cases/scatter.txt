@@ -173,7 +173,8 @@ do Ash.UseItem long bow
 do Ash.UseItem iron arrow
 press F
 wait weapon-ready == 1 within 3
-do Ash.Look 0 0
+# A little down: the block is no taller than a man.
+do Ash.Look -12 0
 do Ash.Attack 0.8
 wait here iron arrow == 1 within 6
 expect apart iron arrow < 420

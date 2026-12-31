@@ -65,7 +65,7 @@ static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinu
 namespace
 {
 constexpr uint32 kSaveMagic = 0x56534841;  // "AHSV"
-constexpr int32 kSaveVersion = 33;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water; 19 list edits and flags; 20 open doors, the light in hand; 21 whose game it is; 22 the strength of standing effects; 23 magic on others, deaths not yet noticed, hunters, weather to come; 24 where the living went; 25 health by level, whose magic it is; 26 things with a history of their own; 27 rooms seen and notes on the map; 28 what was heard of each topic; 31 opinions that wear off; 32 the breath one has left. 2 and on are read
+constexpr int32 kSaveVersion = 34;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water; 19 list edits and flags; 20 open doors, the light in hand; 21 whose game it is; 22 the strength of standing effects; 23 magic on others, deaths not yet noticed, hunters, weather to come; 24 where the living went; 25 health by level, whose magic it is; 26 things with a history of their own; 27 rooms seen and notes on the map; 28 what was heard of each topic; 31 opinions that wear off; 32 the breath one has left; 33 perks; 34 how the dragged dead lie. 2 and on are read
 constexpr int32 kSaveAutosaveSlots = 3;
 constexpr float kSaveDoorGapSeconds = 60.f;  // no door autosave sooner than this after the last one
 
@@ -191,6 +191,7 @@ struct FAshSaveData
 	TMap<FString, FString> Orders;
 	TMap<FString, FTransform> Posed, Strayed;
 	TMap<FString, FVector> PosedAngles;
+	TMap<FString, FAshSlack> Slack;
 	TMap<FString, float> Water;
 	TMap<FString, float> Scale;
 	int32 NextRefNum = 0x7000000;
@@ -236,7 +237,7 @@ struct FAshSaveData
 	void DropStale(const UGameInstance* GI)
 	{
 		const auto All = [GI](auto&... Of) { (AshLively::DropStale(GI, Of), ...); };
-		All(Rolls, Dead, DiedAt, Health, Disabled, Posed, PosedAngles, Holders, Locals, Carried, Locks, OpenDoors, StatChanges, Orders, Companions, Moved, Deleted,
+		All(Rolls, Dead, DiedAt, Health, Disabled, Posed, PosedAngles, Slack, Holders, Locals, Carried, Locks, OpenDoors, StatChanges, Orders, Companions, Moved, Deleted,
 			Scale, SpellsAdded, SpellsRemoved, TalkedTo, Disposition, FightChange, MerchantGold, MerchantGoldAt, Werewolves, Others, JustDied, Murders, Hunters, Strayed, TheirMagic, Passing);
 	}
 
@@ -302,6 +303,7 @@ struct FAshSaveData
 		if (Version >= 31) A << Passing;
 		if (Version >= 32) A << Air;
 		if (Version >= 33) A << MarkMap2 << MarkLocation2 << BladePoison << BladeStrokes;
+		if (Version >= 34) A << Slack;
 	}
 };
 
@@ -574,6 +576,7 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 	D.Posed = R.Posed;
 	D.Strayed = R.Strayed;
 	D.PosedAngles = R.PosedAngles;
+	D.Slack = R.Slack;
 	D.ListEdits = R.ListEdits;
 	D.Flags = R.Flags.Array();
 	// DontSaveObject: these come back as placed.
@@ -798,6 +801,7 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	R.Posed = D.Posed;
 	R.Strayed = D.Strayed;
 	R.PosedAngles = D.PosedAngles;
+	R.Slack = D.Slack;
 	R.Water = D.Water;
 
 	UAshScriptSubsystem& S = *GI->GetSubsystem<UAshScriptSubsystem>();

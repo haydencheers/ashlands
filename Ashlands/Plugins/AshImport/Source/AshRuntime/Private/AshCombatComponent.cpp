@@ -125,6 +125,7 @@ void UAshCombatComponent::ForgetDeath(UAshReferenceState& RS)
 	RS.Health.Remove(Ref->Key());
 	RS.DiedAt.Remove(Ref->Key());
 	RS.Posed.Remove(Ref->Key());
+	RS.Slack.Remove(Ref->Key());
 	AshStray::Forget(RS, Ref->Key());
 	if (UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(this)) Inv->ForgetHolder(Ref->Key());
 	UE_LOG(LogAshCombat, Display, TEXT("%s is back"), *Ref->BaseId.ToString());
@@ -624,7 +625,7 @@ void UAshCombatComponent::Resurrect()
 	BuildStats();
 	Stats->health = Stats->maxHealth;
 	if (Ref)
-		if (UAshReferenceState* RS = UAshReferenceState::Get(this)) { RS->Dead.Remove(Ref->Key()); RS->Health.Remove(Ref->Key()); RS->DiedAt.Remove(Ref->Key()); RS->Posed.Remove(Ref->Key()); }
+		if (UAshReferenceState* RS = UAshReferenceState::Get(this)) { RS->Dead.Remove(Ref->Key()); RS->Health.Remove(Ref->Key()); RS->DiedAt.Remove(Ref->Key()); RS->Posed.Remove(Ref->Key()); RS->Slack.Remove(Ref->Key()); }
 	if (UCapsuleComponent* Cap = GetOwner()->FindComponentByClass<UCapsuleComponent>()) { Cap->SetCollisionResponseToAllChannels(ECR_Block); Cap->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore); Cap->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore); }
 	if (WeaponMesh) WeaponMesh->SetVisibility(true);
 	State = EState::Peace;

@@ -1018,3 +1018,10 @@ The owner put the mods into `Ashlands/Mods`; nothing of them is in the repositor
 - **The page Plugins** shows the row to start again always; before only after a change, and the owner looked for it in vain.
 - **COC** works in the console by itself (`coc-goes-there`).
 - **Wished for by the owner:** bodies that go limp when dragged, and softer models. Not begun.
+
+### Limp bodies, the map's edges, and a hang of the graphics driver (31 December)
+- **People go limp when dragged,** wished for by the owner: a net of joints at the bones (`ash/character/Limp.h`, ours, no engine physics), dragged by the part one took hold of; it is kept in saves (version 34). Looked at: a person is good. A guar came out twisted, so creatures come along stiffly as before (`a-dead-person-goes-limp`, four format tests).
+- **The map's cut edges** go into the dark like land one has not seen; asked for by the owner. Looked at. The rim of the picture likewise, not looked at yet.
+- **Zooming on the map** fell to 21 frames a second. The corners of the land are worked out on all cores now: not measured, see below.
+- **A plugin's people with crooked bones** made the engine stop for ten seconds to write a complaint. The bones are trued first. Not tried yet.
+- **The graphics driver hung** again (D102), about 13:38, in a game of ours: the map with its towns in 3D, zoomed in, moved over four towns, then closed. Three games could not be ended afterwards. Whether the taking down of far towns, new today and in the owner's copy, has to do with it is not known.

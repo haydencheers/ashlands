@@ -5,6 +5,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AshLimp.h"
 #include "Components/PoseableMeshComponent.h"
 #include "AshPoseLayers.h"
 #include "AshActors.generated.h"
@@ -88,11 +89,15 @@ public:
 	int32 BonesOutside(bool bEngine = false) const;  // of the box it is drawn by (tests)
 	mutable TWeakObjectPtr<const USkinnedAsset> PadOf;
 	mutable float Pad = 0.f;  // how far the flesh reaches beyond the bones
+	// Limp: lies as it was dragged and dropped, whatever its last movement was (AshLimp.h). Until it plays another.
+	void Lie(const FAshSlack& As);
+	bool IsLimp() const { return Lies.Turns.Num() > 0; }
 	float PoseEvery() const;
 	float SincePose = 1.f;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
+	FAshSlack Lies;
 	void CountShakes(float DeltaTime);
 	FVector ShakeAt = FVector::ZeroVector, ShakeStep = FVector::ZeroVector;
 	float ShakeYaw = 0.f, ShakeTurn = 0.f, SinceClip = 1.f;

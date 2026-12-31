@@ -238,6 +238,7 @@ void UAshPoseComponent::Play(UAshClip* Clip, bool bLoop)
 	else Old = nullptr;
 	Fade = FadeLong = bFade ? (bLoop ? kFadeLoop : kFadeOnce) : 0.f;
 	BentFrom = Bent;
+	Lies = FAshSlack();
 	// From one gait into another with the same foot forward.
 	const bool bInStep = Clip && Current && Clip->bGait && Current->bGait && Current->Length > 0.f && Clip != Current;
 	Time = bInStep ? Time / Current->Length * Clip->Length : 0.f;
@@ -278,9 +279,32 @@ FQuat UAshPoseComponent::Upright(const UAshClip* Clip, FName Bone) const
 	return Layers.InBody(At, Index).GetRotation().Inverse() * Lean;
 }
 
+void UAshPoseComponent::Lie(const FAshSlack& As)
+{
+	Lies = As;
+	Pose();
+}
+
 void UAshPoseComponent::Pose()
 {
 	if (!Current || !GetSkinnedAsset() || BoneSpaceTransforms.Num() != Current->Bones) return;
+	// As a body was left, after its last movement: found again in a save or when its place is entered.
+	if (!IsLimp() && !bLooping && Time >= Current->Length)
+		if (const UAshReferenceState* State = GetOwner() ? UAshReferenceState::Get(this) : nullptr; State && State->Slack.Num())
+			if (const UAshReferenceComponent* Who = GetOwner()->FindComponentByClass<UAshReferenceComponent>())
+				if (const FAshSlack* Was = State->Slack.Find(Who->Key())) Lies = *Was;
+	if (Lies.Turns.Num() == Current->Bones)
+	{
+		Sample(*Current, Current->Length, Base);
+		for (int32 I = 0; I < Current->Bones; ++I) Base[I].SetRotation(FQuat(Lies.Turns[I]));
+		if (Base.IsValidIndex(Lies.RootBone)) Base[Lies.RootBone].SetLocation(FVector(Lies.Root));
+		SincePose = 0.f;
+		BoneSpaceTransforms = Base;
+		RefreshBoneTransforms();
+		bPosed = true;
+		Bend();
+		return;
+	}
 	Sample(*Current, Time, Base);
 	if (Under > 0.f && Gait && Gait->Bones == Current->Bones)
 	{

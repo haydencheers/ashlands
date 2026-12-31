@@ -118,6 +118,7 @@ void AshRefill::Forget(UGameInstance* GI, const FString& Key)
 	S.Health.Remove(Key);
 	S.DiedAt.Remove(Key);
 	S.Posed.Remove(Key);
+	S.Slack.Remove(Key);
 	S.PosedAngles.Remove(Key);
 	S.StatChanges.Remove(Key);
 	S.Disabled.Remove(Key);

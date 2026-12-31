@@ -782,6 +782,7 @@ public:
 					Kept->Health.Remove(Gone->Key());
 					Kept->DiedAt.Remove(Gone->Key());
 					Kept->Posed.Remove(Gone->Key());
+					Kept->Slack.Remove(Gone->Key());
 				}
 				return 0;
 			}

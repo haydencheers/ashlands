@@ -47,6 +47,11 @@ namespace AshConvert
 		for (int R = 0; R < 3; ++R)
 			for (int C = 0; C < 3; ++C)
 				Mat.M[R][C] = A(C, R);
-		return FQuat(Mat).GetNormalized();
+		// Some of the plugins' people have bones a little out of true: the engine stopped for ten seconds to complain of each kind.
+		const FVector X = Mat.GetScaledAxis(EAxis::X).GetSafeNormal(UE_SMALL_NUMBER, FVector::XAxisVector);
+		FVector Y = Mat.GetScaledAxis(EAxis::Y);
+		Y = (Y - X * (X | Y)).GetSafeNormal(UE_SMALL_NUMBER, FVector::YAxisVector);
+		const FVector Z = (X ^ Y) * (((X ^ Y) | Mat.GetScaledAxis(EAxis::Z)) < 0.0 ? -1.0 : 1.0);
+		return FQuat(FMatrix(X, Y, Z, FVector::ZeroVector)).GetNormalized();
 	}
 }

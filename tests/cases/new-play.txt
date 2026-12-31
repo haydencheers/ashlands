@@ -290,6 +290,9 @@ expect distance rat < 260
 expect moved-from $x0 0 > 200
 do Ash.PadHold Gamepad_FaceButton_Bottom 0
 expect holds == nothing
+expect limp rat == 0
+wait things-moving == 0 within 12
+expect bones-outside rat == 0
 
 # Classic: holding the button is only pressing it.
 case: classic-things-are-taken
@@ -468,3 +471,30 @@ wait things-moving == 0 within 8
 let up = stands-at misc_com_bottle_01
 run @com_chest_02: Disable
 wait stands-at misc_com_bottle_01 < $up - 15 within 8
+
+# Somebody dead goes limp when dragged, comes to lie still, lies on the floor and not above it, and lies the same way in a save.
+case: a-dead-person-goes-limp
+cell: Vivec, Arena Pit
+run PlaceAtPC "fargoth" 1 130 0
+wait here fargoth >= 1 within 3
+run @fargoth: SetHealth 0
+wait dead fargoth == 1 within 5
+pause 4
+expect limp fargoth == 0
+face fargoth
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == fargoth within 2
+do Ash.Move -1 0 3
+pause 3.2
+expect limp fargoth == 1
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+let foot = bone-height fargoth
+expect bone-height fargoth < 40
+expect bone-height fargoth > -20
+do Ash.Save limp
+do Ash.Load limp
+travelled
+pause 1
+expect limp fargoth == 1
+expect bone-height fargoth == $foot

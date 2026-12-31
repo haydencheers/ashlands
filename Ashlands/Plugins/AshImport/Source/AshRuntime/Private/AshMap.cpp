@@ -1,5 +1,7 @@
 #include "AshMap.h"
 
+#include "Async/ParallelFor.h"
+
 #include "AshInventory.h"
 #include "AshPerks.h"
 #include "AshJournalWindow.h"
@@ -844,6 +846,25 @@ public:
 				Indices.Reset();
 				Seen.Reset();
 			};
+			// The corners of all of it at once, on every core: there may be a hundred thousand, and while one zooms or turns they are new each frame.
+			struct FCorner { FVector2f At = FVector2f::ZeroVector; float Clear = 0.f, Mid = 0.f; bool bSeen = false; };
+			const int32 Wide = FMath::Max(0, X1 - X0 + 1) * Per + 1, High = FMath::Max(0, Y1 - Y0 + 1) * Per + 1;
+			TArray<FCorner> Corners;
+			Corners.SetNum(Wide * High);
+			ParallelFor(High, [&](int32 J)
+			{
+				for (int32 I = 0; I < Wide; ++I)
+				{
+					const int32 Px = X0 * Block + I * Step, Py = Y0 * Block + J * Step;
+					FCorner& V = Corners[J * Wide + I];
+					FVector2D At = FVector2D::ZeroVector;
+					V.bSeen = Project(FVector2D(Px, Py), Land.Vertex(Px / Step, Py / Step), At);
+					V.At = FVector2f(At);
+					V.Clear = Clearness(FVector2D(Px, Py));
+					V.Mid = Clearness(FVector2D(Px + 0.5 * Step, Py + 0.5 * Step));
+				}
+			});
+			const auto Corner = [&](int32 Bx, int32 By, int32 I, int32 J) -> const FCorner& { return Corners[((By - Y0) * Per + J) * Wide + (Bx - X0) * Per + I]; };
 			// Painter's order: the direction towards the viewer is (-sin, cos) over the map.
 			const bool bRowsFirst = FMath::Abs(C) >= FMath::Abs(S);
 			const bool bXUp = -S > 0, bYUp = C > 0;
@@ -872,10 +893,10 @@ public:
 					for (int32 I = 0; I < N; ++I)
 					{
 						const int32 Px = Bx * Block + I * Step, Py = By * Block + J * Step;
-						FVector2D At = FVector2D::ZeroVector;
-						Seen.Add(Project(FVector2D(Px, Py), Land.Vertex(Px / Step, Py / Step), At) ? 1 : 0);
-						Clear.Add(Clearness(FVector2D(Px, Py)));
-						Verts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Xf, FVector2f(At), UvAt(Px, Py), AshMapShade(Clear.Last())));
+						const FCorner& V = Corner(Bx, By, I, J);
+						Seen.Add(V.bSeen ? 1 : 0);
+						Clear.Add(V.Clear);
+						Verts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Xf, V.At, UvAt(Px, Py), AshMapShade(V.Clear)));
 					}
 				InOrder(Per, Per, [&](int32 I, int32 J)
 				{
@@ -884,7 +905,7 @@ public:
 					// Along the edge of what is known the triangles are cut small: shaded at their corners alone they made steps. The small ones lie in the
 					// planes of the large, so nothing gapes between them.
 					const int32 K = J * N + I;
-					const float Mid = Clearness(FVector2D(Bx * Block + (I + 0.5) * Step, By * Block + (J + 0.5) * Step));
+					const float Mid = Corner(Bx, By, I, J).Mid;
 					const float Least = FMath::Min(FMath::Min3(Clear[K], Clear[K + 1], Clear[K + N]), FMath::Min(Clear[K + N + 1], Mid)), Most = FMath::Max(FMath::Max3(Clear[K], Clear[K + 1], Clear[K + N]), FMath::Max(Clear[K + N + 1], Mid));
 					const int32 Parts = Most - Least > 0.02f ? FMath::Clamp(Step / 2, 1, 8) : 1;
 					if (Parts == 1) { Indices.Append({V, V + 1, V + SlateIndex(N), V + 1, V + SlateIndex(N) + 1, V + SlateIndex(N)}); return; }
@@ -1146,12 +1167,53 @@ void UAshMapSubsystem::ExploreAll()
 	for (const auto& [Grid, Land] : Sc->World()->lands()) Explore((FVector2D(Grid.first, Grid.second) + 0.5) * kMapCell, kMapCell * 0.75f);
 }
 
+const TBitArray<>& UAshMapSubsystem::CutEdges()
+{
+	const int32 W = (MaxCell.X - MinCell.X + 1) * 4, H = (MaxCell.Y - MinCell.Y + 1) * 4;
+	if (Cuts.Num() == W * H) return Cuts;
+	Cuts.Init(false, W * H);
+	const ash::esm::WorldDatabase* D = MapDb(GetGameInstance());
+	if (!D || Relief.Num() != W * H * (kPixels / 4) * (kPixels / 4)) return Cuts;
+	const auto Has = [D](FIntPoint C) { const auto It = D->lands().find({C.X, C.Y}); return It != D->lands().end() && It->second.land.hasHeights; };
+	constexpr int32 Per = kPixels / 4;
+	for (const auto& [Grid, L] : D->lands())
+	{
+		if (!L.land.hasHeights) continue;
+		for (const FIntPoint To : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
+		{
+			const FIntPoint Cell(Grid.first, Grid.second);
+			if (Has(Cell + To)) continue;
+			for (int32 K = 0; K < 4; ++K)
+			{
+				// The square at the edge, in the picture's order: north up.
+				const int32 X = (Cell.X - MinCell.X) * 4 + (To.X > 0 ? 3 : To.X < 0 ? 0 : K), Y = (MaxCell.Y - Cell.Y) * 4 + (To.Y > 0 ? 0 : To.Y < 0 ? 3 : K);
+				float Top = -1e9f;
+				for (int32 J = 0; J < Per; ++J)
+					for (int32 I = 0; I < Per; ++I) Top = FMath::Max(Top, Relief[(Y * Per + J) * W * Per + X * Per + I]);
+				if (Top < 60.f) continue;  // a beach, or sea
+				for (int32 Deep = -4; Deep <= 1; ++Deep)  // outwards all of the cell beside it, inwards two squares
+				{
+					const int32 Cx = X - To.X * Deep, Cy = Y + To.Y * Deep;
+					for (int32 Side = -1; Side <= 1; ++Side)
+						if (const int32 Sx = Cx + (To.X ? 0 : Side), Sy = Cy + (To.X ? Side : 0); Sx >= 0 && Sy >= 0 && Sx < W && Sy < H && (Deep >= 0 || !Has(FIntPoint(MinCell.X + Sx / 4, MaxCell.Y - Sy / 4)))) Cuts[Sy * W + Sx] = true;
+				}
+			}
+		}
+	}
+	return Cuts;
+}
+
 void UAshMapSubsystem::BuildClear()
 {
 	const UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>();
 	const int32 W = (MaxCell.X - MinCell.X + 1) * 4, H = (MaxCell.Y - MinCell.Y + 1) * 4;
 	Clear.Init(0.f, W * H);
 	if (!State) return;
+	// Where a plugin's country ends in the middle of the land it is cut off as with scissors. There it goes into the dark, as what one has not
+	// seen does: a square with dry land that has nothing beside it, or in the next, counts as unseen. The sea has no such edge.
+	const TBitArray<>& Cut = CutEdges();
+	// The same at the rim of the picture, where the sea itself is cut off.
+	const auto Known = [&](int32 X, int32 Y) { return X >= 2 && Y >= 2 && X < W - 2 && Y < H - 2 && State->Explored.Contains(FIntPoint(MinCell.X * 4 + X, (MaxCell.Y + 1) * 4 - 1 - Y)) && !(X >= 0 && Y >= 0 && X < W && Y < H && Cut[Y * W + X]); };
 	// Each square with its neighbours, so that the edge is soft.
 	for (int32 Y = 0; Y < H; ++Y)
 		for (int32 X = 0; X < W; ++X)
@@ -1159,7 +1221,7 @@ void UAshMapSubsystem::BuildClear()
 			float Sum = 0.f;
 			for (int32 J = -1; J <= 1; ++J)
 				for (int32 I = -1; I <= 1; ++I)
-					Sum += State->Explored.Contains(FIntPoint(MinCell.X * 4 + X + I, (MaxCell.Y + 1) * 4 - 1 - Y - J)) ? 1.f : 0.f;
+					Sum += Known(X + I, Y + J) ? 1.f : 0.f;
 			Clear[Y * W + X] = Sum / 9.f;
 		}
 	// And wide: the map is shaded at the corners of its triangles, and an edge narrower than some of them came out in streaks (the owner,

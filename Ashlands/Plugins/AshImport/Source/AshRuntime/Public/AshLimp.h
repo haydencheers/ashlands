@@ -1,0 +1,46 @@
+// The dead go limp (docs/plan-new-play.md, 5): dragged by whichever part one took hold of, the rest trails after and comes to lie on whatever
+// is under it. The joints are ash/character/Limp.h; this fits them to a skeleton, people's and beasts' alike, and gives the bones back.
+#pragma once
+
+#include "CoreMinimal.h"
+
+#include "ash/character/Limp.h"
+
+class UAshPoseComponent;
+struct FReferenceSkeleton;
+
+// How a limp body lies, for a save: the turn of every bone, and where the first joint is.
+struct FAshSlack
+{
+	TArray<FQuat4f> Turns;
+	FVector3f Root = FVector3f::ZeroVector;
+	int32 RootBone = 0;
+	friend FArchive& operator<<(FArchive& A, FAshSlack& S) { return A << S.Turns << S.Root << S.RootBone; }
+};
+
+class ASHRUNTIME_API FAshLimpBody
+{
+public:
+	// False: too few bones for it (a slaughterfish is fine, a scrib perhaps not).
+	bool Begin(const UAshPoseComponent& Body);
+	void TakeHold(const FVector& Eye, const FVector& Way);  // of the joint nearest to where one looks
+	void Hand(const FVector& At);
+	void LetGo() { Net.letGo(); }
+	void Step(const UAshPoseComponent& Body, float Seconds);
+	bool AtRest() const { return Net.atRest(); }
+	FVector Held() const;
+	FVector Middle() const;  // of the first joint: the hips
+	// The bones, each relative to the one before it, for a body whose own place is To.
+	FAshSlack Slack(const UAshPoseComponent& Body) const;
+	int32 Joints() const { return Of.Num(); }
+	double Stretch() const { return Net.stretch(); }
+
+private:
+	ash::character::Limp Net;
+	TArray<int32> Of;             // the bone of each joint
+	TArray<int32> JointOf;        // the joint of each bone; -1: goes with the bone before it
+	TArray<TArray<int32>> Kids;   // joints further out, by joint
+	TArray<int32> Up;             // the joint before
+	TArray<FVector> From;         // where the joints began
+	TArray<FQuat> Began;          // how their bones were turned then, in the world
+};

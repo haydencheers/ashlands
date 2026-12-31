@@ -4,6 +4,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+
+#include "AshLimp.h"
 #include "Components/ActorComponent.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Subsystems/WorldSubsystem.h"
@@ -112,6 +114,7 @@ public:
 	TMap<FString, FTransform> Posed;
 	TMap<FString, FTransform> Strayed;  // the living who walked, fought or fled well away from where they were put (AshStray)
 	TMap<FString, FVector> PosedAngles;
+	TMap<FString, FAshSlack> Slack;  // how the dead lie who were dragged
 	TMap<FString, float> Water;
 	TMap<FString, FString> Rolls;  // what a placed levelled list came up with, by cell#refnum (empty: nothing)
 	// Stats scripts have changed on actors (fight, flee, an attribute ...), by reference key and then stat name.

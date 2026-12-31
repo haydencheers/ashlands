@@ -4,7 +4,9 @@
 #include "AshCombat.h"
 #include "AshCombatComponent.h"
 #include "AshGamepad.h"
+#include "AshActors.h"
 #include "AshInventory.h"
+#include "AshLimp.h"
 #include "AshMessages.h"
 #include "AshOptions.h"
 #include "AshPlayer.h"
@@ -45,6 +47,7 @@ struct FThing
 	float Weight = 1.f, Age = 0.f, Still = 0.f, Wet = 0.f;
 	bool bFloats = false, bLanded = false, bBody = false, bLoud = false;
 	float Foot = 0.f;                      // a body: its origin above the ground
+	TSharedPtr<FAshLimpBody> Limp;         // and its joints; none: it has too few, and comes along stiff
 };
 
 struct FHeld
@@ -54,7 +57,7 @@ struct FHeld
 	bool bHeld = false, bTurn = false;
 	FThing Thing;
 	float Far = 120.f, Yaw = 0.f, Caught = 0.f;
-	TArray<FThing> Loose;
+	TArray<FThing> Loose, Bodies;  // things that fall; the dead who were let go and are not still yet
 	float SettleIn = 3.f;
 	TWeakObjectPtr<UWorld> World;
 } Grip;
@@ -252,6 +255,28 @@ TOptional<float> GroundAt(const AActor* A, const FVector& At)
 	return float(Hit.ImpactPoint.Z);
 }
 
+// One step of a limp body: its joints go, its place goes with its hips, and its bones lie as the joints say.
+void Trail(FThing& T, float Dt)
+{
+	AActor* A = T.Actor.Get();
+	UAshPoseComponent* Body = A ? A->FindComponentByClass<UAshPoseComponent>() : nullptr;
+	if (!Body || !T.Limp) return;
+	T.Limp->Step(*Body, Dt);
+	const FVector Hips = T.Limp->Middle();
+	const TOptional<float> G = GroundAt(A, Hips);
+	A->SetActorLocation(FVector(Hips.X, Hips.Y, G && FMath::Abs(*G - Hips.Z) < 120.f ? *G + T.Foot : A->GetActorLocation().Z), false, nullptr, ETeleportType::TeleportPhysics);
+	Body->Lie(T.Limp->Slack(*Body));
+}
+
+void KeepBody(FThing& T)
+{
+	Keep(T);
+	AActor* A = T.Actor.Get();
+	const UAshPoseComponent* Body = A ? A->FindComponentByClass<UAshPoseComponent>() : nullptr;
+	UAshReferenceState* State = A ? UAshReferenceState::Get(A) : nullptr;
+	if (Body && State && T.Limp && T.Ref.IsValid()) State->Slack.Add(T.Ref->Key(), T.Limp->Slack(*Body));
+}
+
 void Lift(UGameInstance* GI, APlayerController* PC)
 {
 	UAshReferenceComponent* R = Grip.Wanted.Get();
@@ -267,6 +292,13 @@ void Lift(UGameInstance* GI, APlayerController* PC)
 		const TOptional<float> G = GroundAt(R->GetOwner(), T.Start.GetLocation());
 		T.Foot = G ? FMath::Clamp(float(T.Start.GetLocation().Z) - *G, -20.f, 130.f) : 0.f;
 		T.Weight = 60.f;
+		// People only so far: a guar came out twisted, its tail in the air (looked at, 31 December).
+		if (const UAshPoseComponent* Body = R->GetOwner()->FindComponentByClass<UAshPoseComponent>(); Body && Body->bPerson)
+		{
+			T.Limp = MakeShared<FAshLimpBody>();
+			if (!T.Limp->Begin(*Body)) T.Limp.Reset();
+		}
+		Grip.Bodies.RemoveAll([&](const FThing& B) { return B.Actor == T.Actor; });
 	}
 	else
 	{
@@ -280,6 +312,7 @@ void Lift(UGameInstance* GI, APlayerController* PC)
 	FVector Eye;
 	FRotator Way;
 	AshView::Aim(PC, Eye, Way);
+	if (T.Limp) T.Limp->TakeHold(Eye, Way.Vector());
 	Grip.Far = FMath::Clamp(float(FVector::Dist(Eye, T.At)), 70.f + float(T.Half.GetMax()), 190.f);
 	Grip.Yaw = 0.f;
 	Grip.Caught = 0.f;
@@ -300,6 +333,20 @@ void Carry(UGameInstance* GI, APlayerController* PC, float Dt)
 	if (FVector::Dist(T.Start.GetLocation(), A->GetActorLocation()) > kTooFar) { AshHold::LetGo(); return; }
 	if (T.bBody)
 	{
+		if (T.Limp)
+		{
+			FVector Eye;
+			FRotator Way;
+			AshView::Aim(PC, Eye, Way);
+			const double Feet = P->GetActorLocation().Z - P->GetDefaultHalfHeight();
+			FVector Hand = P->GetActorLocation() + Way.Vector().GetSafeNormal2D() * 85.0;
+			Hand.Z = FMath::Clamp((Eye + Way.Vector() * 110.0).Z, Feet + 25.0, Feet + 105.0);
+			T.Limp->Hand(Hand);
+			Trail(T, Dt);
+			Grip.Caught = FVector::Dist(T.Limp->Held(), Hand) > 130.0 ? Grip.Caught + Dt : 0.f;
+			if (Grip.Caught > 1.f) AshHold::LetGo();  // it is stuck somewhere
+			return;
+		}
 		// It comes along behind the hand as one goes, and lies on whatever is under it.
 		const FVector At = A->GetActorLocation(), From = P->GetActorLocation();
 		FVector Off = At - From;
@@ -378,7 +425,11 @@ void AshHold::LetGo()
 	if (!Grip.bHeld) return;
 	UE_LOG(LogAshHold, Display, TEXT("Lets go of %s"), *Held());
 	Grip.bHeld = Grip.bTurn = false;
-	if (Grip.Thing.bBody) Keep(Grip.Thing);
+	if (Grip.Thing.bBody)
+	{
+		KeepBody(Grip.Thing);
+		if (Grip.Thing.Limp) { Grip.Thing.Limp->LetGo(); Grip.Thing.Age = 0.f; Grip.Bodies.Add(Grip.Thing); }
+	}
 	else { Grip.Thing.bLanded = true; Loosen(Grip.Thing); }  // set down upright, not dropped tumbling
 }
 
@@ -450,6 +501,15 @@ void AshHold::Tick(UGameInstance* GI, float DeltaTime)
 	if (Grip.Since >= 0.f && PC && (Grip.Since += DeltaTime) > kTap) Lift(GI, PC);
 	if ((Grip.SettleIn -= DeltaTime) <= 0.f && PC && PC->GetPawn()) { Grip.SettleIn = 2.f; Settle(W, PC->GetPawn()); }
 	if (Grip.bHeld && PC) Carry(GI, PC, FMath::Min(DeltaTime, 0.05f));
+	for (int32 I = Grip.Bodies.Num() - 1; I >= 0; --I)
+	{
+		FThing& B = Grip.Bodies[I];
+		if (!B.Actor.IsValid() || !Dead(B.Ref.Get())) { Grip.Bodies.RemoveAtSwap(I); continue; }
+		Trail(B, DeltaTime);
+		if (!B.Limp->AtRest() && (B.Age += DeltaTime) < 10.f) continue;
+		KeepBody(B);
+		Grip.Bodies.RemoveAtSwap(I);
+	}
 	for (int32 I = Grip.Loose.Num() - 1; I >= 0; --I)
 	{
 		FThing& T = Grip.Loose[I];
@@ -463,7 +523,7 @@ void AshHold::Tick(UGameInstance* GI, float DeltaTime)
 }
 
 FString AshHold::Held() { return Grip.bHeld && Grip.Thing.Ref.IsValid() ? Grip.Thing.Ref->BaseId.ToString() : FString(TEXT("nothing")); }
-int32 AshHold::Awake() { return Grip.Loose.Num(); }
+int32 AshHold::Awake() { return Grip.Loose.Num() + Grip.Bodies.Num(); }
 
 // Ash.Loosen <id>: let that thing go where it is, as if set down (tests).
 static FAutoConsoleCommandWithWorldAndArgs GAshLoosenCmd(TEXT("Ash.Loosen"), TEXT("Ash.Loosen [here] <id>: let that thing fall or float from where it is, or from before the player (tests)"),

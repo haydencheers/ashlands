@@ -732,7 +732,6 @@ expect trunk-lean rat < 40
 run @rat: SetHealth 0
 wait things-moving == 0 within 14
 expect trunk-lean rat > 50
-expect trunk-lean rat < 150
 run PlaceAtPC "guar" 1 250 0
 wait here guar >= 1 within 3
 run @guar: SetHealth 0

@@ -8,6 +8,8 @@
 23|Ash.Aim -21130 81490 -30
 24|Ash.Focus
 25|Ash.Activate
+# (she lies in shallow water and floats: looked at where she is by now)
+26|Ash.Face elone 150
 27|Ash.Focus
 28|Ash.Activate
 30|quit

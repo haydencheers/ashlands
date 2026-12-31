@@ -41,6 +41,7 @@
 #include "AshGamepad.h"
 #include "AshQuickKeys.h"
 #include "AshMap.h"
+#include "AshTravelMap.h"
 #include "AshDialogue.h"
 #include "AshDialogueWindow.h"
 #include "AshJournalWindow.h"
@@ -813,6 +814,20 @@ private:
 			if (Head == TEXT("map-away")) return N(Map->PlanAway());
 			if (Head == TEXT("map-3d")) return N(Map->Has3D() ? 1 : 0);
 			if (Head == TEXT("map-lifted")) return N(Map->MapLifted(Rest));  // how far above the ground that door or target is shown, original units
+			if (Head == TEXT("travel-map") || Head == TEXT("travel-marked"))  // the places on the map beside the journeys; the one marked
+			{
+				const TSharedPtr<SAshTravelMap> Way = Sv->TravelMap.Pin();
+				if (!Way) return Yes(TEXT("none"));
+				if (Rest == TEXT("here"))  // travel-map here: the place nearest to where one is shown
+				{
+					const FAshStop* Near = nullptr;
+					for (const FAshStop& S : Way->Stops) if (!Near || FVector2D::DistSquared(S.At, Way->Here) < FVector2D::DistSquared(Near->At, Way->Here)) Near = &S;
+					return Yes(Near ? Near->Name : FString());
+				}
+				TArray<FString> Names;
+				for (const FAshStop& S : Way->Stops) if (Head == TEXT("travel-map") ? Way->Inside(S) : S.Row == Way->Marked()) Names.Add(S.Name);
+				return Yes(FString::Join(Names, TEXT("; ")));
+			}
 			if (Head == TEXT("map-chosen")) return Yes(Map->MapChosen());
 			if (Head == TEXT("map-click-here")) return N(Map->ClickOnPlan(Rest) ? 1 : 0);  // as a click on the mark with that name, on the map of the surroundings
 			if (Head == TEXT("map-click")) return N(Map->ClickQuest(Low) ? 1 : 0);

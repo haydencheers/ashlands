@@ -67,6 +67,7 @@ public:
 
 	// Outdoor places that quests point at, which plugins keep clear of (AshLively.h).
 	std::vector<ash::lively::Circle> OutdoorPlaces();
+	bool DoorOf(const FString& Room, FVector2D& At) const;  // where one goes in from outdoors on the way there, original units
 
 private:
 	struct FFrom { FString Cell; FVector2D Here, Outdoors; };

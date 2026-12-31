@@ -64,6 +64,8 @@ public:
 	int32 MapThings() const;     // buildings, rocks and trees standing on the open map (tests)
 	int32 MapDoorNames() const;  // houses named on the open map now (tests)
 	bool WriteAt(const FVector2D& At);  // as a double click there on the surroundings (original units, tests)
+	// The flat map beside a list of journeys; none where the world has no land. Of the stops only what lies on this land is kept.
+	TSharedPtr<class SAshTravelMap> TravelMap(TArray<struct FAshStop> Stops, FVector2D Size);
 	bool ShowsPlan() const;             // the open map shows the surroundings, and what it has on them (tests)
 	int32 PlanStorey() const;
 	TArray<FString> PlanDoors() const;
@@ -107,6 +109,7 @@ private:
 	TSharedPtr<SAshCompass> Compass;
 	TWeakObjectPtr<UWorld> CompassWorld;
 	TSharedPtr<SAshMapWindow> Window;
+	TWeakPtr<class SAshTravelMap> Travel;
 	// The surroundings (AshMapLocal.h).
 	void OpenLocal(const APawn* Pawn, bool bOutside);
 	void WriteNote(FVector At, int32 Of);  // a new note there, or that one

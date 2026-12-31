@@ -43,6 +43,7 @@
 #include "ash/esm/WorldDatabase.h"
 #include "ash/map/Painter.h"
 #include "AshMapTown.h"
+#include "AshTravelMap.h"
 #include "Misc/App.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshMap, Log, All);
@@ -1372,7 +1373,7 @@ bool UAshMapSubsystem::Has3D() const { return Raised && Raised->IsUp(); }
 
 void UAshMapSubsystem::Tick(float DeltaTime)
 {
-	if (Paint) Paint->Tick(Window.IsValid() && !Window->bLocal ? Window->Wanted : TArray<FAshMapWant>(), Window.IsValid());
+	if (Paint) Paint->Tick(Window.IsValid() && !Window->bLocal ? Window->Wanted : TArray<FAshMapWant>(), Window.IsValid() || Travel.IsValid());
 	UWorld* W = GetGameInstance()->GetWorld();
 	APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
 	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
@@ -1716,6 +1717,32 @@ void UAshMapSubsystem::PickQuest(const FString& Quest)
 	Quests->Follow(Quests->Followed() == Quest ? FString() : Quest);  // again: back to the newest
 	UpdateQuest();
 	FillQuests();
+}
+
+TSharedPtr<SAshTravelMap> UAshMapSubsystem::TravelMap(TArray<FAshStop> Stops, FVector2D Size)
+{
+	BuildTexture();
+	if (!Paint) return nullptr;
+	const FBox2D World(FVector2D(MinCell) * kMapCell, FVector2D(MaxCell + FIntPoint(1, 1)) * kMapCell);
+	Stops.RemoveAll([&](const FAshStop& S) { return !World.IsInside(S.At); });
+	// In a house one is where its door is: who was brought there by a guide was last outdoors in another town.
+	FVector2D Me = LastOutside;
+	if (const UAshQuestSubsystem* Ways = GetGameInstance()->GetSubsystem<UAshQuestSubsystem>(); Ways && !QuestCell.IsEmpty()) Ways->DoorOf(QuestCell, Me);
+	if (Stops.IsEmpty() || !World.IsInside(Me)) return nullptr;
+	BuildClear();
+	TSharedRef<SAshTravelMap> Map = SNew(SAshTravelMap);
+	Map->Paint = Paint;
+	Map->MinCell = MinCell;
+	Map->MaxCell = MaxCell;
+	Map->Seen = [this](FVector2D At) { return SeenAt(At); };
+	Map->Here = Me;
+	Map->Stops = MoveTemp(Stops);
+	Map->Frame(Size);
+	const FIntPoint Low(FMath::FloorToInt32(Map->Shown.Min.X / kMapCell), FMath::FloorToInt32(Map->Shown.Min.Y / kMapCell)), High(FMath::FloorToInt32(Map->Shown.Max.X / kMapCell), FMath::FloorToInt32(Map->Shown.Max.Y / kMapCell));
+	Paint->Open(GetGameInstance(), FIntPoint(FMath::FloorToInt32(Me.X / kMapCell), FMath::FloorToInt32(Me.Y / kMapCell)),
+		[&](FIntPoint C) { return (C.X >= Low.X && C.Y >= Low.Y && C.X <= High.X && C.Y <= High.Y) || IsCellSeen(C); });
+	Travel = Map;
+	return Map;
 }
 
 void UAshMapSubsystem::ToggleLocal()

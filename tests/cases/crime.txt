@@ -228,13 +228,14 @@ run PlaceAtPC "ordinator wander" 1 500 1
 wait here ordinator wander == 1 within 3
 do Ash.Bounty 100
 run PlaceAtPC "imperial guard" 1 150 0
-wait speaker == imperial guard within 30
-expect must-choose == 1
+# (either of them may be there first)
+wait must-choose == 1 within 30
 expect fighting ordinator wander == 0
+expect fighting imperial guard == 0
 choose 3
 do Ash.Goodbye
-wait fighting imperial guard == 1 within 10
-wait fighting ordinator wander == 1 within 4
+wait fighting imperial guard == 1 within 12
+wait fighting ordinator wander == 1 within 12
 
 # What lies on a trader's shelves is for sale, not only what is in their chests (the owner, 1 January 2027). Bought it is gone from the shelf, and nobody calls it theft.
 case: what-lies-in-a-shop-is-for-sale

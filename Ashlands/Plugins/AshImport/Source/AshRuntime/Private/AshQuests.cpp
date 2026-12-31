@@ -341,6 +341,15 @@ FString UAshQuestSubsystem::LabelOf(const ash::quest::Goal& Goal) const
 	return Name.IsEmpty() ? QuestF(Goal.id) : Name;
 }
 
+bool UAshQuestSubsystem::DoorOf(const FString& Room, FVector2D& At) const
+{
+	if (!Places && !const_cast<UAshQuestSubsystem*>(this)->Load()) return false;
+	const std::vector<ash::quest::Place>& Doors = Places->starts(std::string(), {QuestS(Room.ToLower()), {}});
+	if (Doors.empty()) return false;
+	At = FVector2D(Doors[0].pos[0], Doors[0].pos[1]);
+	return true;
+}
+
 // Where a target is now: of all that stand in the world the nearest that is there and, for people, alive.
 bool UAshQuestSubsystem::Locate(const ash::quest::Goal& Goal, const FFrom& From, FAshQuestSpot& Out) const
 {

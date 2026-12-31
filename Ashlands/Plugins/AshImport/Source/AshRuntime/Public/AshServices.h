@@ -44,6 +44,7 @@ public:
 	UAshReferenceComponent* SellerOf(const UAshReferenceComponent* Thing) const;
 	int32 ShelfPrice(const UAshReferenceComponent* Thing);
 	bool BuyHere(UAshReferenceComponent* Thing);
+	TWeakPtr<class SAshTravelMap> TravelMap;  // while journeys are chosen
 	bool MaySleep() const;  // false where the cell forbids it: time can only be waited out
 
 private:

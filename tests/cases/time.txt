@@ -197,3 +197,32 @@ do Ash.Service rest
 do Ash.Count 24
 wait hours >= $h + 24 within 10
 hold global pcvampire == 0 for 2
+
+# Beside the journeys stands a map with the places one can be taken to; the one the list has marked is marked there too (the owner's wish, 1 January 2027).
+case: journeys-are-shown-on-a-map
+cell: outdoors
+run Player->AddItem "gold_001" 500
+do Ash.Talk darvame hleran
+wait speaker == darvame hleran within 10
+do Ash.Service travel
+expect travel-map ~ Balmora
+expect travel-map ~ Suran
+expect travel-map ~ Vivec
+expect travel-map ~ Gnisis
+do Ash.Pad Gamepad_DPad_Down
+wait travel-marked != none within 2
+pick Balmora
+travelled
+expect cell ~ Balmora
+expect travel-map == none
+
+# A guild guide leads into houses: those are marked at their doors.
+case: guild-guides-have-a-map
+cell: Balmora, Guild of Mages
+run Player->AddItem "gold_001" 500
+do Ash.Talk masalinie merian
+wait speaker == masalinie merian within 10
+do Ash.Service travel
+expect travel-map ~ Ald-ruhn, Guild of Mages
+expect travel-map ~ Caldera, Guild of Mages
+expect travel-map here ~ Caldera

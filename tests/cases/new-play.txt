@@ -742,7 +742,7 @@ expect trunk-lean guar > 50
 # The dead float (the owner, 1 January 2027: somebody killed in the water lay down in it, and sank when dragged). What is of metal goes to the bottom.
 case: the-dead-float
 cell: Seyda Neen, Fargoth's House
-run ToggleGodMode
+run Player->SetHealth 90000
 go outdoors by -14336 -76800 100
 do Ash.Goto -18923 103800 -60
 pause 2

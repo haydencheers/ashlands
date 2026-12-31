@@ -1,5 +1,8 @@
 #include "AshServices.h"
 #include "AshRules.h"
+#include "AshTravelMap.h"
+#include "AshMap.h"
+#include "AshQuests.h"
 #include "AshTalk.h"
 #include "AshPerks.h"
 #include "AshJournalWindow.h"
@@ -255,7 +258,7 @@ void UAshServicesSubsystem::Close()
 void UAshServicesSubsystem::Show(const FString& Title, const FString& Status, const TArray<FString>& Headings, TArray<FAshRow> Rows)
 {
 	if (!Window.IsValid()) return;
-	Window->bWide = Current == TEXT("persuade") && AshRules::IsNew(EAshRule::Persuasion);
+	Window->bWide = (Current == TEXT("persuade") && AshRules::IsNew(EAshRule::Persuasion)) || (Current == TEXT("travel") && TravelMap.IsValid());
 	const FString Line = Message.IsEmpty() ? Status : Message + TEXT("\n") + Status;
 	UE_LOG(LogAshServices, Display, TEXT("== %s | %s"), *Title, *Line.Replace(TEXT("\n"), TEXT(" | ")));
 	for (int32 I = 0; I < Rows.Num(); ++I)
@@ -1004,6 +1007,8 @@ void UAshServicesSubsystem::ShowTravel()
 	const FVector Here = PC->GetPawn()->GetActorLocation();
 	const std::array<float, 3> From{float(Here.X / AshConvert::DefaultUnitScale), float(-Here.Y / AshConvert::DefaultUnitScale), float(Here.Z / AshConvert::DefaultUnitScale)};
 	TArray<FAshRow> Rows;
+	TArray<FAshStop> Stops;
+	const UAshQuestSubsystem* Ways = GetGameInstance()->GetSubsystem<UAshQuestSubsystem>();
 	for (const ash::esm::DoorDestination& To : B->actor->travel)
 	{
 		const bool bInterior = !To.cell.empty();
@@ -1015,6 +1020,9 @@ void UAshServicesSubsystem::ShowTravel()
 			const ash::esm::MergedCell* Cell = D.findExterior(FMath::FloorToInt(To.pos[0] / ash::esm::kCellSize), FMath::FloorToInt(To.pos[1] / ash::esm::kCellSize));
 			Where = Cell && !Cell->header.name.empty() ? SvF(Cell->header.name) : TEXT("the wilderness");
 		}
+		// On the map: there, or at the door of the house.
+		FVector2D At(To.pos[0], To.pos[1]);
+		if (!bInterior || (Ways && Ways->DoorOf(Where, At))) Stops.Add({Where, At, Rows.Num(), PlayerGold() >= Cost});
 		Rows.Add({FString::Printf(TEXT("%s  -  %d gold"), *Where, Cost), 0, PlayerGold() >= Cost,
 			[this, To, Cost, Hours = J.hours, Where]()
 			{
@@ -1028,6 +1036,18 @@ void UAshServicesSubsystem::ShowTravel()
 				T->Journey(Who, To.cell.empty() ? FAshCellBuilder::ExteriorMap() : FAshCellBuilder::InteriorMap(SvF(To.cell)),
 					FAshCellBuilder::DoorArrival(To), Where);
 			}});
+	}
+	if (UAshMapSubsystem* Maps = GetGameInstance()->GetSubsystem<UAshMapSubsystem>(); Maps && Window.IsValid())
+	{
+		const TSharedPtr<SAshTravelMap> Map = Maps->TravelMap(MoveTemp(Stops), SAshListWindow::SideSize());
+		if (Map)
+		{
+			const TWeakPtr<SAshListWindow> List = Window;
+			Map->InHand = [List]() { const TSharedPtr<SAshListWindow> W = List.Pin(); return W ? W->InHand() : INDEX_NONE; };
+			Map->Choose = [List](int32 Row) { if (const TSharedPtr<SAshListWindow> W = List.Pin()) W->Pick(Row); };
+		}
+		TravelMap = Map;
+		Window->SetSide(Map);
 	}
 	Show(FString::Printf(TEXT("Travel with %s"), *SvF(B->name)), FString::Printf(TEXT("Your gold: %d"), PlayerGold()), {}, MoveTemp(Rows));
 }
@@ -1148,6 +1168,7 @@ void UAshServicesSubsystem::ShowRepair()
 	const ash::esm::WorldDatabase& D = *Db();
 	TArray<FAshRow> Rows;
 	TSet<FString> Listed;
+	int32 Total = 0;
 	for (const ash::items::ItemStack& S : Inv->PlayerInventory().stacks())
 	{
 		const FString Id = SvF(S.id).ToLower();
@@ -1168,7 +1189,22 @@ void UAshServicesSubsystem::ShowRepair()
 				Message = FString::Printf(TEXT("%s is as good as new."), *ItemName(*Db(), SvS(Id)));
 				Refresh();
 			}});
+		if (Inv->IsEquipped(SvF(S.id))) Rows.Last().Note = TEXT("equipped");
+		Total += Fee;
 	}
+	// All of it at once (the owner's wish, 1 January 2027).
+	if (Rows.Num() > 1)
+		Rows.Insert({FString::Printf(TEXT("Repair everything  -  %d gold"), Total), 0, PlayerGold() >= Total,
+			[this, All = Listed.Array(), Total]()
+			{
+				UAshReferenceState* RS = GetGameInstance()->GetSubsystem<UAshReferenceState>();
+				if (!RS || PlayerGold() < Total) return;
+				Pay(Total);
+				SetMerchantGold(MerchantGold() + Total);
+				for (const FString& Id : All) RS->ItemWear.Remove(Id);
+				Message = FString::Printf(TEXT("All %d things are as good as new."), All.Num());
+				Refresh();
+			}}, 0);
 	const FString Status = FString::Printf(TEXT("Your gold: %d%s"), PlayerGold(), Rows.IsEmpty() ? TEXT("     Nothing needs repair.") : TEXT(""));
 	Show(TEXT("Repair"), Status,
 		{TEXT("Damaged")}, MoveTemp(Rows));
@@ -1188,6 +1224,7 @@ void UAshServicesSubsystem::ShowMend()
 		Listed.Add(Id);
 		Rows.Add({FString::Printf(TEXT("%s  %d%%"), *ItemName(*Db(), S.id), FMath::RoundToInt(Condition * 100.f)), 0, true,
 			[this, Id]() { AshWear::Repair(GetGameInstance(), Hammer, Id); Refresh(); }});
+		if (Inv->IsEquipped(SvF(S.id))) Rows.Last().Note = TEXT("equipped");
 	}
 	int32 Left = 0, Most = 0;
 	AshWear::Uses(GetGameInstance(), Inv->Held(Hammer), Left, Most);

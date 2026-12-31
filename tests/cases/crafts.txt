@@ -193,3 +193,28 @@ expect arms-of == none
 press E
 wait arms-of ~ PickProbe within 1
 wait arms-of == none within 3
+
+# At the smith's: everything at once for the sum of it, and what one wears or holds is said (the owner's wish, 1 January 2027).
+case: everything-is-repaired-at-once
+cell: Balmora, Guild of Fighters
+run Player->AddItem "gold_001" 5000
+run Player->AddItem "iron longsword" 1
+run Player->AddItem "iron_cuirass" 1
+run Player->Equip "iron longsword"
+do Ash.Wear 100 iron longsword
+do Ash.Wear 60 iron_cuirass
+do Ash.Talk wayn
+wait speaker == wayn within 10
+do Ash.Service repair
+expect note Iron Longsword == equipped
+expect note Iron Cuirass != equipped
+let all = price Repair everything
+let sword = price Iron Longsword
+let cuirass = price Iron Cuirass
+calc sum = $sword + $cuirass
+expect price Repair everything == $sum
+pick Repair everything
+pause 0.2
+expect condition iron longsword == 100
+expect condition iron_cuirass == 100
+expect gold == 5000 - $all

@@ -41,6 +41,10 @@ public:
 	struct FTab { FString Name; bool bHas = false; };
 	void SetTabs(TArray<FTab> InTabs, int32 Shown, TFunction<void(int32)> Choose);
 	void NextTab(int32 Step);
+	// Something to look at to the right of the list, or nothing any more; the window grows by it.
+	void SetSide(TSharedPtr<SWidget> What);
+	static FVector2D SideSize() { return FVector2D(760, 560); }
+	int32 InHand() const;  // the row under the mouse, or that has the focus; -1
 	void Say(const FString& NewStatus);  // another line under the title, the rows as they are
 	int32 Marked() const  // the row the highlight is on (tests), or -1
 	{
@@ -70,5 +74,5 @@ private:
 	int32 ShownTab = 0;
 	TFunction<void(int32)> ChooseTab;
 	TSharedPtr<class SHorizontalBox> TabStrip;
-	TSharedPtr<class SBox> Whole;
+	TSharedPtr<class SBox> Whole, Side;
 };

@@ -1151,3 +1151,9 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 - **The owner's wish, after another game:** bought straight off the shelf. Standing, a tap buys (a book is opened, with its price on the button); crouching, it steals; holding lifts, as before. Only what a living trader near by deals in and is at peace; with the classic rules for objects it is as in the original.
 - **Checked:** new cases for each; two theft cases crouch now. Pictures of beasts, a body afloat, the prompt and the book. The whole suite follows.
 - **Put right after it:** the tipping force was weaker than a rat's own weight; it is now measured by size and holds the beast there until it lies. Rat, guar, nix-hound, clannfear and hunger go over each time; kagouti, alit and scamp now and then come to lie on belly or back. A body rising from deep water is no longer stopped on the way.
+- **The whole suite on 1f83e8a:** 1,306 passed, 5 failed. Two were the cases' own faults (a slaughterfish killed the player; the propylon index at the pawnbroker's is now bought, not stolen); the companion in the water is known; `follow-a-quest-by-controller` and `werewolf-6-the-rite` passed twice alone.
+
+### A map beside the journeys; everything repaired at once (1 January 2027)
+- **The owner's wishes:** in the travel window a flat map stands beside the list: where one is, the places one can be taken to, a line to each; the one in hand is marked, by mouse or controller, and a click on a place chooses it. Houses (guild guides) are marked at their doors. The picture is the world map's; what has not been explored is a little darker there, not black. Places on no map of ours (Mournhold) are in the list only.
+- The smith's list begins with "Repair everything" and its sum, and says what is equipped; so does one's own mending.
+- **Checked:** three new cases. Pictures and the whole suite follow.

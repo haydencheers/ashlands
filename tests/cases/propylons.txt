@@ -37,6 +37,8 @@ wait item index_falen == 1 within 3
 run SetPCCrimeLevel 0
 go Caldera, Irgola: Pawnbroker
 run Player->SetHealth 9000
+# (he sells it: standing, one buys it)
+run Player->AddItem "gold_001" 5000
 do Ash.Use index_hlor
 wait item index_hlor == 1 within 3
 run SetPCCrimeLevel 0

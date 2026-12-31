@@ -36,6 +36,7 @@ void SAshListWindow::Construct(const FArguments& InArgs)
 			+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 4)[SAssignNew(Heading[I], STextBlock).Font(ListFont(15)).ColorAndOpacity(ListHeading)]
 			+ SVerticalBox::Slot().FillHeight(1.f)[SAssignNew(Column[I], SScrollBox)]
 		];
+	Columns->AddSlot().AutoWidth()[SAssignNew(Side, SBox).Visibility(EVisibility::Collapsed)];
 	ChildSlot
 	.HAlign(HAlign_Center)
 	.VAlign(VAlign_Center)
@@ -101,7 +102,7 @@ void SAshListWindow::Set(const FString& Title, const FString& InStatus, const TA
 		TSharedPtr<SButton> Button;
 		// Of goods the price stands in a column of its own, and one of a kind is not counted.
 		FString Name = R.Label, Price;
-		if (!Tabs.IsEmpty() && !R.Tip.IsEmpty() && R.Label.Split(TEXT("  -  "), &Name, &Price, ESearchCase::CaseSensitive, ESearchDir::FromEnd)) Name.RemoveFromEnd(TEXT(" x1"));
+		if (((!Tabs.IsEmpty() && !R.Tip.IsEmpty()) || Side->GetVisibility() == EVisibility::Visible) && R.Label.Split(TEXT("  -  "), &Name, &Price, ESearchCase::CaseSensitive, ESearchDir::FromEnd)) Name.RemoveFromEnd(TEXT(" x1"));
 		Column[R.Column == 1 ? 1 : 0]->AddSlot().Padding(0, 1)
 		[
 			SAssignNew(Button, SButton)
@@ -200,6 +201,29 @@ FReply SAshListWindow::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Key
 				return FReply::Handled();
 			}
 	return FReply::Unhandled();
+}
+
+void SAshListWindow::SetSide(TSharedPtr<SWidget> What)
+{
+	const FVector2D Of = SideSize();
+	Side->SetVisibility(What ? EVisibility::Visible : EVisibility::Collapsed);
+	Side->SetContent(What ? What.ToSharedRef() : SNullWidget::NullWidget);
+	Side->SetWidthOverride(Of.X);
+	Side->SetHeightOverride(Of.Y);
+	Whole->SetWidthOverride(What ? 1200.f : 980.f);
+	Whole->SetHeightOverride(What ? 700.f : 560.f);
+}
+
+int32 SAshListWindow::InHand() const
+{
+	int32 At = INDEX_NONE;
+	for (int32 N = 0; N < Buttons.Num(); ++N)
+		if (const TSharedPtr<SWidget> W = Buttons[N].Pin())
+		{
+			if (!AshPad::Active() && W->IsHovered()) return N;
+			if (W->HasKeyboardFocus()) At = N;
+		}
+	return At;
 }
 
 void SAshListWindow::SetTabs(TArray<FTab> InTabs, int32 Shown, TFunction<void(int32)> Choose)

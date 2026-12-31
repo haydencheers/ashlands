@@ -104,6 +104,44 @@ float heightAt(const std::vector<Shore>& shores, float x, float y, float plain) 
     const float shore = weight > 0 ? sum / weight : plain;
     return shore + (plain - shore) * down + dunes;
 }
+
+// Painted as the land is at its edge, and further out in the mean colour of the cells near by.
+void colour(const esm::WorldDatabase& db, const LandEdges& edges, const std::vector<Shore>& shores, esm::Land& out) {
+    constexpr float reach = 1.5f * kCellSize;
+    struct Paint { float x0, y0, mean[3]; const esm::Land* land; };
+    std::vector<Paint> paints;
+    std::vector<std::pair<int, int>> cells;
+    for (const Shore& s : shores) cells.push_back({s.x, s.y});
+    const Beyond* own = edges.beyond(out.gridX, out.gridY);
+    if (own && std::find(cells.begin(), cells.end(), std::pair<int, int>{own->x, own->y}) == cells.end()) cells.push_back({own->x, own->y});
+    for (const auto& [x, y] : cells) {
+        const auto* l = db.findLand(x, y);
+        if (!l) continue;
+        Paint p{x * kCellSize, y * kCellSize, {255, 255, 255}, l->land.hasColors ? &l->land : nullptr};
+        if (p.land)
+            for (int k = 0; k < 3; ++k) {
+                double sum = 0;
+                for (size_t i = size_t(k); i < p.land->colors.size(); i += 3) sum += p.land->colors[i];
+                p.mean[k] = float(sum / (kLandVerts * kLandVerts));
+            }
+        paints.push_back(p);
+    }
+    if (paints.empty()) return;
+    out.hasColors = true;
+    for (int j = 0; j < kLandVerts; ++j)
+        for (int i = 0; i < kLandVerts; ++i) {
+            const float x = out.gridX * kCellSize + i * kLandVertexSpacing, y = out.gridY * kCellSize + j * kLandVertexSpacing;
+            float sum[3] = {}, weight = 0;
+            for (const Paint& p : paints) {
+                const float qx = std::clamp(x, p.x0, p.x0 + kCellSize), qy = std::clamp(y, p.y0, p.y0 + kCellSize), d = std::sqrt((x - qx) * (x - qx) + (y - qy) * (y - qy));
+                const float fades = std::max(1 - d / (2 * reach), 0.02f), w = fades * fades / (d * d + 1), t = std::min(1.f, d / (0.2f * kCellSize));
+                const size_t at = size_t((qy - p.y0) / kLandVertexSpacing + 0.5f) * kLandVerts + size_t((qx - p.x0) / kLandVertexSpacing + 0.5f);
+                for (int k = 0; k < 3; ++k) sum[k] += w * (p.mean[k] * t + (p.land ? float(p.land->colors[at * 3 + size_t(k)]) : 255.f) * (1 - t));
+                weight += w;
+            }
+            for (int k = 0; k < 3; ++k) out.colors[(size_t(j) * kLandVerts + size_t(i)) * 3 + size_t(k)] = uint8_t(std::clamp(sum[k] / weight, 0.f, 255.f));
+        }
+}
 }  // namespace
 
 esm::Land seaFloor(const esm::WorldDatabase& db, int cellX, int cellY, const LandEdges* edges) {
@@ -133,15 +171,7 @@ esm::Land seaFloor(const esm::WorldDatabase& db, int cellX, int cellY, const Lan
             before = from + step;
             if (x == 0) rowBefore = before;
         }
-    if (const Beyond* b = edges ? edges->beyond(cellX, cellY) : nullptr)
-        if (const auto* l = db.findLand(b->x, b->y); l && l->land.hasColors) {
-            out.hasColors = true;
-            for (int y = 0; y < kLandVerts; ++y)
-                for (int x = 0; x < kLandVerts; ++x) {
-                    const size_t from = size_t(b->flipY ? kLandVerts - 1 - y : y) * kLandVerts + size_t(b->flipX ? kLandVerts - 1 - x : x), to = size_t(y) * kLandVerts + size_t(x);
-                    for (size_t k = 0; k < 3; ++k) out.colors[to * 3 + k] = l->land.colors[from * 3 + k];
-                }
-        }
+    if (edges && edges->beyond(cellX, cellY)) colour(db, *edges, shores, out);
     return out;
 }
 

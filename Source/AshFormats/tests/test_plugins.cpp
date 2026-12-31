@@ -206,8 +206,10 @@ TEST(plugins_cut_land_goes_on_beyond_its_edge) {
     CHECK(db.addFile(dir.write("Morrowind.esm", m), err));
     const ash::world::LandEdges edges(db);
     CHECK_EQ(edges.cuts().size(), size_t(6 * 8));  // six sides, each in eight parts; none between the two, none at the sea
-    CHECK(edges.beyond(2, 0) && edges.beyond(2, 0)->x == 1 && edges.beyond(2, 0)->flipX && !edges.beyond(2, 0)->flipY);
-    CHECK(edges.beyond(3, 0) && !edges.beyond(3, 0)->flipX);
+    CHECK(edges.beyond(2, 0) && edges.beyond(2, 0)->x == 1);
+    CHECK(edges.beyond(3, 0));
+    CHECK(edges.ground(2, 0, 0, 5).x == 1 && edges.ground(2, 0, 0, 5).tx == 15 && edges.ground(2, 0, 0, 5).ty == 5);  // beside the cut: what is on its other side
+    CHECK(edges.ground(3, 0, 8, 8).x == 1);
     CHECK(!edges.beyond(1, 0) && !edges.beyond(5, 0) && !edges.beyond(21, 0));
     const ash::world::LandEdges::Cut* cut = nullptr;
     const float size = ash::esm::kCellSize;

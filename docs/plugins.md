@@ -36,3 +36,7 @@ It needs Tamriel Rebuilt and Project Cyrodiil switched on.
 - The first start with such large mods takes some seconds longer, and what stands far off comes while you play, the nearest first.
 
 How it is laid over the game: [spec/plugins.md](../spec/plugins.md). Tests: `tests/cases/plugins.txt`.
+
+## Where a plugin's land ends
+
+Large land plugins are often cut off in the middle of dry country. There made-up hills go on for about three cells, mist closes in, and a few metres before the edge the player gets no further. This needs nothing from the plugin and does not happen where land ends in the sea. `plugincheck` lists such places.

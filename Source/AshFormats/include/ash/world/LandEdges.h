@@ -17,10 +17,14 @@ namespace ash::world {
 constexpr float kDryEdge = 160.f;   // units above the sea: an edge whose ground is higher somewhere is cut land, else a beach
 constexpr int kBeyondCells = 3;     // so far the ground goes on
 
-// A cell that is not in the data and whose ground is made up: it looks like that cell, seen in a mirror.
+// A cell that is not in the data and whose ground is made up, after that of the nearest cell that is cut.
 struct Beyond {
     int x = 0, y = 0;
-    bool flipX = false, flipY = false;
+};
+// A piece of ground (16 x 16 to a cell) to look like.
+struct GroundLike {
+    int x = 0, y = 0;    // the cell
+    int tx = 0, ty = 0;  // the piece in it
 };
 
 class ASH_API LandEdges {
@@ -36,6 +40,9 @@ public:
     const std::vector<Cut>& cuts() const { return cuts_; }
     const std::map<std::pair<int, int>, Beyond>& beyond() const { return beyond_; }
     const Beyond* beyond(int x, int y) const;
+    // What the ground of a cell beyond is made of, by piece. Beside the cut as on the other side of it; further out only the two commonest kinds of the
+    // land near by: what was painted for rocks and houses would be a patchwork without them.
+    GroundLike ground(int x, int y, int tx, int ty) const;
     bool none() const { return cuts_.empty(); }
     // From a point to the nearest cut (units), no more than most; which one, or null.
     float distance(float x, float y, float most, const Cut** which = nullptr) const;
@@ -44,6 +51,8 @@ private:
     std::vector<Cut> cuts_;
     std::map<std::pair<int, int>, std::vector<int>> cutsOf_;  // by the cell with the land
     std::map<std::pair<int, int>, Beyond> beyond_;
+    struct Common { int tx[2], ty[2]; };  // where in a cut cell its commonest kinds of ground are
+    std::map<std::pair<int, int>, Common> common_;
 };
 
 }  // namespace ash::world

@@ -182,12 +182,12 @@ UTexture2D* UAshAssetSubsystem::LandIndex(int32 CX, int32 CY)
 			if (TX < 0) { TX += 16; --GX; } else if (TX > 15) { TX -= 16; ++GX; }
 			if (TY < 0) { TY += 16; --GY; } else if (TY > 15) { TY -= 16; ++GY; }
 			const ash::esm::MergedLand* L = Db->findLand(GX, GY);
-			if (const ash::world::Beyond* B = L ? nullptr : FAshCellBuilder::Edges().beyond(GX, GY))
+			if (!L && FAshCellBuilder::Edges().beyond(GX, GY))
 			{
-				// Beyond cut land: as the cell it was cut from, in the mirror.
-				L = Db->findLand(B->x, B->y);
-				if (B->flipX) TX = 15 - TX;
-				if (B->flipY) TY = 15 - TY;
+				const ash::world::GroundLike G = FAshCellBuilder::Edges().ground(GX, GY, TX, TY);
+				L = Db->findLand(G.x, G.y);
+				TX = G.tx;
+				TY = G.ty;
 			}
 			if (!L || !L->land.hasTextures)
 			{
@@ -432,15 +432,24 @@ TArray<UStaticMesh*> UAshAssetSubsystem::DistantLandMeshes()
 		return Home[FMath::Clamp(GY - HomeY * 64, 0, V - 1) * V + FMath::Clamp(GX - HomeX * 64, 0, V - 1)];
 	};
 	const TArray<FLinearColor>& Average = LandAverages();
+	TArray<FLinearColor> PastColour;  // 256 to a cell: each is asked for four times and more
+	PastColour.SetNumUninitialized(Past.Num() * 256);
+	TMap<FIntPoint, int32> PastAt;
+	for (int32 I = 0; I < Past.Num(); ++I) PastAt.Add(Past[I], I);
+	ParallelFor(Past.Num(), [&](int32 I)
+	{
+		for (int32 P = 0; P < 256; ++P)
+		{
+			const ash::world::GroundLike G = Edges.ground(Past[I].X, Past[I].Y, P % 16, P / 16);
+			const ash::esm::MergedLand* As = Db->findLand(G.x, G.y);
+			const int32 Slot = As && As->land.hasTextures ? LandSlot(As->sourceFile, ash::esm::landTextureAt(As->land, G.tx, G.ty)) : 0;
+			PastColour[I * 256 + P] = Average.IsValidIndex(Slot) ? Average[Slot] : FLinearColor::Gray;
+		}
+	});
 	auto TileColour = [&](int32 HomeX, int32 HomeY, int32 TX, int32 TY) -> FLinearColor {
 		const ash::esm::MergedLand* L = Db->findLand(FMath::FloorToInt(TX / 16.f), FMath::FloorToInt(TY / 16.f));
 		int32 CX = FMath::FloorToInt(TX / 16.f), CY = FMath::FloorToInt(TY / 16.f);
-		if (const ash::world::Beyond* B = L ? nullptr : Edges.beyond(CX, CY))
-			if (const ash::esm::MergedLand* As = Db->findLand(B->x, B->y); As && As->land.hasTextures)
-			{
-				const int32 LX = TX - CX * 16, LY = TY - CY * 16, Slot = LandSlot(As->sourceFile, ash::esm::landTextureAt(As->land, B->flipX ? 15 - LX : LX, B->flipY ? 15 - LY : LY));
-				return Average.IsValidIndex(Slot) ? Average[Slot] : FLinearColor::Gray;
-			}
+		if (const int32* I = L ? nullptr : PastAt.Find(FIntPoint(CX, CY))) return PastColour[*I * 256 + (TY - CY * 16) * 16 + TX - CX * 16];
 		if (!L || !L->land.hasTextures) { CX = HomeX; CY = HomeY; L = Db->findLand(HomeX, HomeY); }
 		if (!L || !L->land.hasTextures) return Average.IsValidIndex(0) ? Average[0] : FLinearColor::Gray;
 		const int32 LX = FMath::Clamp(TX - CX * 16, 0, 15), LY = FMath::Clamp(TY - CY * 16, 0, 15);

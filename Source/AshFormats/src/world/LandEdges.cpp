@@ -39,7 +39,18 @@ LandEdges::LandEdges(const esm::WorldDatabase& db) {
                 any = true;
             }
         }
-        if (any) from.push_back(at);
+        if (!any) continue;
+        from.push_back(at);
+        std::map<int, std::pair<int, int>> kinds;  // how often, and where first
+        for (int i = 0; i < 256; ++i) {
+            auto& k = kinds[int(esm::landTextureAt(l.land, i % 16, i / 16))];
+            if (k.first++ == 0) k.second = i;
+        }
+        std::vector<std::pair<int, int>> most;
+        for (const auto& [kind, k] : kinds) most.push_back(k);
+        std::sort(most.begin(), most.end(), [](const auto& a, const auto& b) { return a.first != b.first ? a.first > b.first : a.second < b.second; });
+        const int a = most[0].second, b = most.size() > 1 && most[1].first > 25 ? most[1].second : a;
+        common_[at] = {{a % 16, b % 16}, {a / 16, b / 16}};
     }
     // Each cell beyond is like the nearest one that is cut.
     std::map<std::pair<int, int>, int> away;
@@ -52,7 +63,7 @@ LandEdges::LandEdges(const esm::WorldDatabase& db) {
                 const auto known = away.find({x, y});
                 if (known != away.end() && known->second <= d) continue;
                 away[{x, y}] = d;
-                beyond_[{x, y}] = {cx, cy, (dx & 1) != 0, (dy & 1) != 0};
+                beyond_[{x, y}] = {cx, cy};
             }
 }
 
@@ -61,12 +72,44 @@ const Beyond* LandEdges::beyond(int x, int y) const {
     return it == beyond_.end() ? nullptr : &it->second;
 }
 
+GroundLike LandEdges::ground(int x, int y, int tx, int ty) const {
+    constexpr float piece = kCellSize / 16;
+    const float px = x * kCellSize + (tx + 0.5f) * piece, py = y * kCellSize + (ty + 0.5f) * piece;
+    const Cut* c = nullptr;
+    const float straight = distance(px, py, (kBeyondCells + 2) * kCellSize, &c);
+    const auto cellOf = [](const Cut& k) {
+        return std::pair<int, int>{int(std::floor(((k.x0 + k.x1) / 2 - (k.out == 0 ? 1 : 0)) / kCellSize)), int(std::floor(((k.y0 + k.y1) / 2 - (k.out == 2 ? 1 : 0)) / kCellSize))};
+    };
+    GroundLike out{x, y, tx, ty};
+    if (!c) return out;
+    if (straight < 1.6f * piece) {
+        const auto at = cellOf(*c);
+        out.x = at.first;
+        out.y = at.second;
+        out.tx = std::clamp(int(std::floor((px - at.first * kCellSize) / piece)), 0, 15);
+        out.ty = std::clamp(int(std::floor((py - at.second * kCellSize) / piece)), 0, 15);
+        return out;
+    }
+    // The border between two countries, and between two kinds of ground, is not a straight line.
+    const float wx = px + 1400.f * std::sin(py * 0.0011f + 0.6f) + 700.f * std::sin(py * 0.0031f + px * 0.0007f), wy = py + 1400.f * std::sin(px * 0.0012f + 1.9f) + 700.f * std::sin(px * 0.0029f - py * 0.0008f);
+    distance(wx, wy, (kBeyondCells + 2) * kCellSize, &c);
+    if (!c) return out;
+    const auto at = cellOf(*c);
+    const auto kinds = common_.find(at);
+    if (kinds == common_.end()) return out;
+    const float patch = std::sin(px * 0.0009f + 1.3f * std::sin(py * 0.0007f)) + std::sin(py * 0.0011f + 1.7f * std::sin(px * 0.0006f + 2.f)) + 0.5f * std::sin((px + py) * 0.0023f);
+    const int k = patch > 0.9f ? 1 : 0;
+    return {at.first, at.second, kinds->second.tx[k], kinds->second.ty[k]};
+}
+
 float LandEdges::distance(float x, float y, float most, const Cut** which) const {
     if (which) *which = nullptr;
     if (cuts_.empty()) return most;
     const int cx = int(std::floor(x / kCellSize)), cy = int(std::floor(y / kCellSize)), r = int(most / kCellSize) + 1;
-    for (int j = cy - r; j <= cy + r; ++j)
-        for (int i = cx - r; i <= cx + r; ++i) {
+    // From here outwards, ring by ring, until nothing further out can be nearer.
+    for (int ring = 0; ring <= r && (ring < 2 || (ring - 1) * kCellSize < most); ++ring)
+    for (int j = cy - ring; j <= cy + ring; ++j)
+        for (int i = cx - ring; i <= cx + ring; i += (j == cy - ring || j == cy + ring || ring == 0) ? 1 : 2 * ring) {
             const auto it = cutsOf_.find({i, j});
             if (it == cutsOf_.end()) continue;
             for (const int n : it->second) {

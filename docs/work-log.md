@@ -1066,3 +1066,11 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 - **The wrong hips.** A cliff racer hangs on a bone 2.5 m below it, which was taken for its hips; killed in flight that was underground, and it fell 69 m in ten seconds. What hangs on a bone at no distance and carries nothing is not a limb.
 - **Checked:** 34 deaths on a slope at Seyda Neen (none deeper than nought at the end, all but one still in under 9 s) before the last of these changes, and 24 at two places after it, half of them after three seconds alive: 23 good, the other killed another cliff racer by the case's own fault. Two new cases, two format tests. Looked at: a guar on a slope, a cliff racer by a wall.
 - **Known:** a flyer that dies touching a wall may lie partly in it, since living ones reach into walls with their wings. **Not looked at:** stairs, several at once, how it feels in a fight.
+
+### Where a plugin's land is cut off (31 December)
+- **At the owner's wish.** Tamriel Rebuilt, Project Cyrodiil and the like end in the middle of dry land (167 cells in the owner's set); one walked off a cliff into the sea. Our own addition, not the original's.
+- **Found by itself:** a side of a cell with no land beyond it, whose ground is more than 160 units above the sea, by eighths of a side. The original has none, so nothing changes there (test).
+- **Beyond it** the ground goes on for some three cells as rolling country and then down to the sea (`ash::world::LandEdges`, `seaFloor`). Beside the cut it is what lies on the other side, further out the two commonest kinds of ground near by, in the mean colour. A mirror image was tried first: a patchwork, as what is painted for rocks and houses came without them. Nothing grows or stands there.
+- **Mist** closes in over the last 1.2 cells. **7 m before the edge** one gets no further outwards and is told that there is no way on; coming back in is free, and who is carried by a boat is not held.
+- `plugincheck` lists the cut cells. `land-ahead`, `land-ends`, `turned-back` for cases.
+- **Checked:** two format tests, two cases; the start takes as long as before (3.8 s for the far land). **Looked at** from the air at two places. **Not looked at:** the mist and the edge on foot, night, rain; Stormrider's ship going over an edge.

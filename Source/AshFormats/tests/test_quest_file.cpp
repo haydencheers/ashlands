@@ -274,7 +274,9 @@ TEST(quest_goals_in_words) {
         "2": {"targets": [{"actor": "caius cosades"}]},
         "3": {"targets": [{"actor": "rat", "done": {"dead": "rat", "count": 3}}]},
         "4": {"targets": [{"place": "Suran"}, {"actor": "vivec_god"}], "need": "any"},
-        "5": {"targets": [{"place": "Suran"}], "goal": "Our own words"}
+        "5": {"targets": [{"place": "Suran"}], "goal": "Our own words"},
+        "6": {"targets": [{"actor": "caius cosades"}, {"actor": "sharn gra-muzgob"}]},
+        "7": {"targets": [{"actor": "caius cosades"}, {"actor": "sharn gra-muzgob"}, {"actor": "huleeya"}]}
     }}})", "test", report));
     const auto line = [&](int index, size_t step, const char* cell = "") {
         const Entry* e = files.find("q", index);
@@ -291,6 +293,10 @@ TEST(quest_goals_in_words) {
     CHECK(kill == "Kill 3 Rat");
     CHECK(either.rfind("Look around in Suran, or speak to Vivec", 0) == 0);
     CHECK(line(5, 0) == "Our own words");
+    CHECK(line(7, 0) == "Speak to Caius Cosades in Balmora, Caius Cosades' House; Sharn gra-Muzgob in Balmora, Guild of Mages; and Huleeya in Vivec, Black Shalk Cornerclub");
+    // Each with their own place; who is in the room comes last.
+    CHECK(line(6, 0) == "Speak to Caius Cosades in Balmora, Caius Cosades' House and Sharn gra-Muzgob in Balmora, Guild of Mages");
+    CHECK(line(6, 0, "balmora, caius cosades' house") == "Speak to Sharn gra-Muzgob in Balmora, Guild of Mages and Caius Cosades");
 }
 
 TEST(a_book_read_ends_a_step) {

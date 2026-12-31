@@ -327,3 +327,24 @@ wait map-open == 1 within 3
 expect map-quests-here ~ Drarayne Thelas
 do Ash.Map
 wait map-open == 0 within 3
+
+# The owner could not find Mehra Milo (1 January 2027): the line read as if she were in St. Olms, two marks looked alike, the library's far door was marked, and from the
+# High Fane a locked door of the Ordinators.
+case: three-informants-are-told-apart
+cell: Vivec, Hall of Wisdom
+run Journal A1_V_VivecInformants 1
+do Ash.Track A1_V_VivecInformants
+wait marked-quest == a1_v_vivecinformants within 3
+wait marker mehra milo == 1 within 3
+expect objective ~ Mehra Milo in Vivec, Library of Vivec
+expect objective ~ Huleeya in Vivec, Black Shalk Cornerclub
+place 4800 4000 12930
+pause 1
+expect marker-x mehra milo == 4800
+do Ash.Look 0 -90
+wait mark-ahead ~ Mehra Milo within 3
+place 5824 4000 12930
+wait marker-x mehra milo == 5824 within 3
+go Vivec, High Fane
+wait marker mehra milo == 1 within 3
+expect marker-x mehra milo != -1472.441

@@ -172,6 +172,15 @@ std::string goalLine(const Entry& entry, const Step& step, const std::vector<con
                 parts[j].verb.clear();
             }
         const bool together = std::all_of(where.begin(), where.end(), [&](const std::string& w) { return w == where[0]; });
+        // In different places each is said with its own, or the line reads as if they were all where the last one is; who is here comes last.
+        if (!together && what.size() <= 3 && what.size() == where.size()) {
+            std::vector<std::string> away, here;
+            for (size_t k = 0; k < what.size(); ++k) (where[k].empty() ? here : away).push_back(what[k] + where[k]);
+            what = away;
+            what.insert(what.end(), here.begin(), here.end());
+            // The places have commas of their own.
+            if (what.size() == 3) what = {what[0] + "; " + what[1] + ";" + last + what[2]};
+        }
         std::string line = parts[i].verb;
         line += what.size() > 4 ? joined({what[0], what[1], what[2], std::to_string(what.size() - 3) + " more"}, last) : joined(what, last);
         if (together) line += where[0];

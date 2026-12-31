@@ -80,7 +80,7 @@ void Targets::build(const esm::WorldDatabase& db, const dialogue::DialogueDataba
         for (const esm::PlacedRef& p : cell.refs) {
             places_[esm::toLowerAscii(p.ref.baseId)].push_back({name, p.ref.pos, home, p.ref.refNum});
             if (p.ref.door)
-                doors_[name].push_back({p.ref.pos, esm::toLowerAscii(p.ref.door->cell), p.ref.door->pos});
+                doors_[name].push_back({p.ref.pos, esm::toLowerAscii(p.ref.door->cell), p.ref.door->pos, p.ref.lockLevel.value_or(0) > 0});
         }
     };
     for (const auto& [name, cell] : db.interiors()) addRefs(cell, name, cell.header.name);
@@ -274,35 +274,52 @@ Targets::Spot Targets::spot(const Goal& goal) const {
 }
 
 std::optional<Place> Targets::route(std::string_view from, const Place& to) const {
+    if (esm::toLowerAscii(from) == to.cell) return to;
+    const std::vector<Place>& all = starts(from, to);
+    return all.empty() ? std::nullopt : std::optional<Place>(all.front());
+}
+
+const std::vector<Place>& Targets::starts(std::string_view from, const Place& to) const {
     const std::string start = esm::toLowerAscii(from);
-    if (start == to.cell) return to;
     const auto [it, fresh] = routes_.try_emplace({start, to.cell});
-    if (fresh) {
+    if (fresh && start != to.cell) {
         it->second = search(start, to.cell, false);
-        if (!it->second) it->second = search(start, to.cell, true);
+        if (it->second.empty()) it->second = search(start, to.cell, true);
     }
     return it->second;
 }
 
-std::optional<Place> Targets::search(const std::string& from, const std::string& to, bool passages) const {
-    // Breadth first through the doors; remember the first door of each path.
-    std::set<std::string> seen{from};
-    std::deque<std::pair<std::string, std::optional<Place>>> open{{from, std::nullopt}};
+std::vector<Place> Targets::search(const std::string& from, const std::string& to, bool passages) const {
+    // The cheapest way through the doors, with the first doors of all that cost the same.
+    constexpr int kLocked = 6;  // doors that a locked one is worth (I)
+    struct Way { int cost; std::vector<Place> first; };
+    std::map<std::string, Way> ways{{from, {0, {}}}};
+    std::set<std::pair<int, std::string>> open{{0, from}};
     while (!open.empty()) {
-        const auto [cell, first] = open.front();
-        open.pop_front();
-        for (const auto* ways : {&doors_, &passages_}) {
-            if (ways == &passages_ && !passages) continue;
-            const auto d = ways->find(cell);
-            if (d == ways->end()) continue;
+        const auto [cost, cell] = *open.begin();
+        open.erase(open.begin());
+        const std::vector<Place> first = ways[cell].first;
+        if (cell == to) return first;
+        for (const auto* kind : {&doors_, &passages_}) {
+            if (kind == &passages_ && !passages) continue;
+            const auto d = kind->find(cell);
+            if (d == kind->end()) continue;
             for (const Door& door : d->second) {
-                const Place step = first ? *first : Place{cell, door.pos};
-                if (door.to == to) return step;
-                if (seen.insert(door.to).second) open.push_back({door.to, step});
+                const int next = cost + (door.locked ? kLocked : 1);
+                const auto [w, fresh] = ways.try_emplace(door.to, Way{next, {}});
+                if (!fresh && next > w->second.cost) continue;
+                if (!fresh && next < w->second.cost) {
+                    open.erase({w->second.cost, door.to});
+                    w->second = {next, {}};
+                }
+                open.insert({next, door.to});
+                std::vector<Place>& into = w->second.first;
+                for (const Place& p : cell == from ? std::vector<Place>{{cell, door.pos}} : first)
+                    if (std::none_of(into.begin(), into.end(), [&](const Place& o) { return o.pos == p.pos; })) into.push_back(p);
             }
         }
     }
-    return std::nullopt;
+    return {};
 }
 
 }  // namespace ash::quest

@@ -61,6 +61,9 @@ public:
     // Where no door leads (Mournhold, Sotha Sil, Mortrag Glacier), the person or thing whose answer or script takes the
     // player along stands for one.
     std::optional<Place> route(std::string_view from, const Place& to) const;
+    // The same, every door that is as good a start: the nearest is for the caller to choose. A locked door counts as several, so that a
+    // way round is preferred.
+    const std::vector<Place>& starts(std::string_view from, const Place& to) const;
 
 private:
     struct Advance {
@@ -79,14 +82,15 @@ private:
         std::array<float, 3> pos{};
         std::string to;  // destination cell, empty outdoors
         std::array<float, 3> arrive{};
+        bool locked = false;
     };
     static std::vector<Door> journeys(const esm::WorldDatabase& db, std::string_view source);  // where it takes the player
     std::map<std::string, std::vector<Advance>> advances_;
     std::map<std::string, std::vector<Place>> places_;
     std::map<std::string, std::vector<Door>> doors_;  // by the cell the door is in
     std::map<std::string, std::vector<Door>> passages_;  // the same for scripts that move the player
-    mutable std::map<std::pair<std::string, std::string>, std::optional<Place>> routes_;  // from, to: worked out before
-    std::optional<Place> search(const std::string& from, const std::string& to, bool passages) const;
+    mutable std::map<std::pair<std::string, std::string>, std::vector<Place>> routes_;  // from, to: worked out before
+    std::vector<Place> search(const std::string& from, const std::string& to, bool passages) const;
     struct Outdoor {
         std::string name, region;  // lower-cased
         int x = 0, y = 0;

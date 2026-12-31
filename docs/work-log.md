@@ -1125,3 +1125,13 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 - **Reported by the owner:** an ordinator beside them was back at his start after a load. Saves kept only people well beyond their usual round. Now a save keeps everybody where they stand; the middle of their round stays where it was. Going through doors is unchanged: there a stroll still does not count. Older saves do not hold the places.
 - **Checked:** two new cases (that of the hips fails without the change, 9.8 cm against 0.3); pictures of a person fallen, dragged and let go.
 - **The whole suite on it: 1,302 passed, none failed** (1,291 cases in the game, ten scenarios, the format tests); eight cases that need a picture are not in it. Correction: the 1,324 given for ba3bc85 counted 28 temporary cases, committed by mistake and gone since; of the real ones 1,296 passed.
+
+### Mehra Milo could not be found (1 January 2027)
+- **Reported by the owner:** the quest's marks did not help. Replayed from a copy of their save; four faults, all of them of every quest:
+  - The line named the places of several targets only when it was the same one, so three people in three places read as if all were in St. Olms. Now each is told with their own place; lists of three have semicolons, since the places have commas.
+  - The compass showed like marks for unlike targets. Where there are several, or the mark is on another height, the one ahead is named.
+  - The way was the one with the fewest doors, also through locked ones (from the High Fane, one of the Ordinators'). A locked door now counts as six.
+  - Of several doors as good the first in the file was marked; now the nearest.
+- **Sources:** the game's own data (questcheck). The owner proposed UESP; it refuses automatic readers, and nothing was taken from it.
+- **Quests of mods:** all four apply to them too, as they come from doors and places, not from our file of targets.
+- **Checked:** format tests for the way and the wording; a case in the game; the cases about quests, marks and the map; all 2,624 lines listed, the longest looked through. Not the whole suite.

@@ -770,6 +770,8 @@ private:
 			if (Head == TEXT("markers")) return N(M.Spots.Num());
 			if (Head == TEXT("marker")) return N(Spot ? 1 : 0);
 			if (Head == TEXT("marker-area")) return Spot ? N(Spot->Radius) : No(TEXT("no marker for ") + Rest);
+			if (Head == TEXT("mark-ahead")) return Yes(Map->QuestAhead());
+			if (Head == TEXT("marker-y")) return Spot && Spot->bHere ? N(Spot->At.Y) : No(TEXT("no marker here for ") + Rest);
 			if (Head == TEXT("objective")) return Yes(M.Objective);
 			if (Head == TEXT("marker-x")) return Spot && Spot->bHere ? N(Spot->At.X) : No(TEXT("no marker here for ") + Rest);
 			if (Head == TEXT("marker-from"))  // cm over the ground between the marker for someone and where they (or "at" another) stand

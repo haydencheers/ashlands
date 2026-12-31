@@ -395,8 +395,17 @@ bool UAshQuestSubsystem::Locate(const ash::quest::Goal& Goal, const FFrom& From,
 	for (const Place& P : Found)
 	{
 		FAshQuestSpot S;
-		if (const auto Step = Places->route(Cell, P)) { S.bHere = true; S.At = FVector2D(Step->pos[0], Step->pos[1]); S.AtHigh = float(Step->pos[2]); }
-		if (const auto Way = Places->route(std::string(), P)) { S.bOutside = true; S.Outside = FVector2D(Way->pos[0], Way->pos[1]); S.High = float(Way->pos[2]); }
+		// Of several doors as good, the nearest.
+		const auto Nearest = [&](const std::string& Start, const FVector2D& Me) -> const Place*
+		{
+			if (Start == P.cell) return &P;
+			const Place* Door = nullptr;
+			for (const Place& D : Places->starts(Start, P))
+				if (!Door || FVector2D::DistSquared(Me, FVector2D(D.pos[0], D.pos[1])) < FVector2D::DistSquared(Me, FVector2D(Door->pos[0], Door->pos[1]))) Door = &D;
+			return Door;
+		};
+		if (const Place* Step = Nearest(Cell, From.Here)) { S.bHere = true; S.At = FVector2D(Step->pos[0], Step->pos[1]); S.AtHigh = float(Step->pos[2]); }
+		if (const Place* Way = Nearest(std::string(), From.Outdoors)) { S.bOutside = true; S.Outside = FVector2D(Way->pos[0], Way->pos[1]); S.High = float(Way->pos[2]); }
 		if (!S.bHere && !S.bOutside) continue;
 		const int32 Rank = P.cell == Cell ? 0 : S.bHere ? 1 : 2;
 		const double Away = Rank == 0 ? FVector2D::Distance(S.At, From.Here) : S.bOutside ? FVector2D::Distance(S.Outside, From.Outdoors) : 1e9;

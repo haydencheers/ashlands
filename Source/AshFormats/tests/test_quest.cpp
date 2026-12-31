@@ -2,6 +2,8 @@
 
 #include "ash/quest/Targets.h"
 
+#include <cmath>
+
 using namespace ash;
 
 TEST(quest_journal_calls) {
@@ -36,6 +38,15 @@ TEST(quest_targets_from_the_game_data) {
         CHECK(door && door->cell.empty());
         const auto out = t.route("balmora, caius cosades' house", *where);
         CHECK(out && out->cell == "balmora, caius cosades' house");
+    }
+    // The library has five doors in the hall: all of them are told. From the High Fane the short way is a locked door: round by the outdoors.
+    const auto library = t.locate("mehra milo");
+    CHECK(library && library->cell == "vivec, library of vivec");
+    if (library) {
+        CHECK(t.starts("vivec, hall of wisdom", *library).size() == 5);
+        const auto round = t.starts("vivec, high fane", *library);
+        CHECK(!round.empty());
+        for (const auto& d : round) CHECK(std::hypot(d.pos[0] + 1472.f, d.pos[1] - 768.f) > 200.f);
     }
 }
 

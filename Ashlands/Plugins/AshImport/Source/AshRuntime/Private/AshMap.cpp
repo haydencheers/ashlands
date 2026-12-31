@@ -116,7 +116,19 @@ public:
 	struct FEnemy { float Bearing = 0.f, Size = 0.f; };
 	TArray<FEnemy> Enemies;
 	FString Quested, Goal;  // the marked quest and what to do
-	TArray<float> Quest;  // bearings of its targets
+	struct FAim { float Bearing = 0.f; FString Name; int32 Up = 0; };  // Up: 1 higher up, -1 further down
+	TArray<FAim> Quest;  // its targets, or the doors on the way to them
+	// What the mark ahead stands for: said where there are several, or it is on another height.
+	FString QuestAhead() const
+	{
+		const FAim* Best = nullptr;
+		const auto Off = [this](const FAim& A) { return FMath::Abs(FMath::FindDeltaAngleDegrees(Heading, A.Bearing)); };
+		for (const FAim& A : Quest) if (Off(A) < 15.f && (!Best || Off(A) < Off(*Best))) Best = &A;
+		if (!Best || (Quest.Num() < 2 && !Best->Up)) return FString();
+		TArray<FString> Names;
+		for (const FAim& A : Quest) if (A.Up == Best->Up && FMath::Abs(FMath::FindDeltaAngleDegrees(A.Bearing, Best->Bearing)) < 3.f) Names.AddUnique(A.Name);
+		return FString::Join(Names, TEXT(", ")) + (Best->Up > 0 ? TEXT(" (higher up)") : Best->Up < 0 ? TEXT(" (further down)") : TEXT(""));
+	}
 
 	void Construct(const FArguments&) { SetVisibility(EVisibility::HitTestInvisible); }
 	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(800, 600); }
@@ -160,8 +172,9 @@ public:
 			const float Off = FMath::Abs(FMath::FindDeltaAngleDegrees(Heading, M.Bearing));
 			if (bKnown && Off < 8.f && (!Ahead || M.Distance < Ahead->Distance)) Ahead = &M;
 		}
-		if (Ahead) DrawLabel(Out, Layer + 4, G, {Mid, Y + 30}, Ahead->Name, 11, kInk);
-		for (const float Bearing : Quest)
+		if (const FString Aim = QuestAhead(); !Aim.IsEmpty()) DrawLabel(Out, Layer + 4, G, {Mid, Y + 30}, Aim, 11, kQuest);
+		else if (Ahead) DrawLabel(Out, Layer + 4, G, {Mid, Y + 30}, Ahead->Name, 11, kInk);
+		for (const auto& [Bearing, Name, Up] : Quest)
 		{
 			const float Turn = FMath::FindDeltaAngleDegrees(Heading, Bearing);
 			const double At = Mid + FMath::Clamp(Turn, -kSpan, kSpan) / kSpan * Width * 0.5;
@@ -1486,10 +1499,13 @@ void UAshMapSubsystem::Tick(float DeltaTime)
 			const FVector2D To = S.At - Here;
 			// Inside the area to search there is no one way to point.
 			if (!S.bHere || (S.bAreaHere && To.Size() < S.Radius)) continue;
-			Compass->Quest.Add(float(FRotator::ClampAxis(FMath::RadiansToDegrees(FMath::Atan2(To.X, To.Y)))));
+			const double Above = Me && !S.bAreaHere && To.Size() < 3000.0 ? S.AtHigh - (Me->GetActorLocation().Z - Me->GetDefaultHalfHeight()) / AshConvert::DefaultUnitScale : 0.0;
+			Compass->Quest.Add({float(FRotator::ClampAxis(FMath::RadiansToDegrees(FMath::Atan2(To.X, To.Y)))), S.Label, Above > 170.0 ? 1 : Above < -170.0 ? -1 : 0});
 		}
 	Compass->Invalidate(EInvalidateWidgetReason::Paint);
 }
+
+FString UAshMapSubsystem::QuestAhead() const { return Compass.IsValid() ? Compass->QuestAhead() : FString(); }
 
 TArray<FVector2f> UAshMapSubsystem::EnemyDots() const
 {

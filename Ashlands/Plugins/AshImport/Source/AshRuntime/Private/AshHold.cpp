@@ -292,8 +292,7 @@ void Lift(UGameInstance* GI, APlayerController* PC)
 		const TOptional<float> G = GroundAt(R->GetOwner(), T.Start.GetLocation());
 		T.Foot = G ? FMath::Clamp(float(T.Start.GetLocation().Z) - *G, -20.f, 130.f) : 0.f;
 		T.Weight = 60.f;
-		// People only so far: a guar came out twisted, its tail in the air (looked at, 31 December).
-		if (const UAshPoseComponent* Body = R->GetOwner()->FindComponentByClass<UAshPoseComponent>(); Body && Body->bPerson)
+		if (const UAshPoseComponent* Body = R->GetOwner()->FindComponentByClass<UAshPoseComponent>())
 		{
 			T.Limp = MakeShared<FAshLimpBody>();
 			if (!T.Limp->Begin(*Body)) T.Limp.Reset();

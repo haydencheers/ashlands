@@ -1,6 +1,9 @@
 #include "AshLimp.h"
 
 #include "AshActors.h"
+#include "AshReference.h"
+#include "HAL/IConsoleManager.h"
+#include "UObject/UObjectIterator.h"
 #include "CollisionQueryParams.h"
 #include "CollisionShape.h"
 #include "Engine/HitResult.h"
@@ -8,6 +11,8 @@
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "ReferenceSkeleton.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogAshLimp, Log, All);
 
 namespace
 {
@@ -17,9 +22,26 @@ ash::character::Limp::Point LimpPoint(const FVector& V) { return {V.X, V.Y, V.Z}
 // Small parts, and what only marks a place, go with the bone they hang on.
 bool LimpSkips(const FString& Bone)
 {
-	for (const TCHAR* Part : {TEXT("Finger"), TEXT("Toe"), TEXT("Nub"), TEXT("Weapon"), TEXT("Shield"), TEXT("Tri "), TEXT("Footstep"), TEXT("Attach"), TEXT("Marker"), TEXT("Twist")})
+	for (const TCHAR* Part : {TEXT("Finger"), TEXT("Toe"), TEXT("Nub"), TEXT("Weapon"), TEXT("Shield"), TEXT("Tri "), TEXT("Footstep"), TEXT("Attach"), TEXT("Marker"), TEXT("Twist"),
+		TEXT("Dummy"), TEXT("Bounding"), TEXT("Shadow"), TEXT("FootHold"), TEXT("Box"), TEXT("Projectile"), TEXT("Socket"), TEXT("Scoket")})
 		if (Bone.Contains(Part)) return true;
 	return false;
+}
+
+// Which bones of a skeleton are its joints. Most were made with the same tool and call their real bones "Bip01 ..."; what else hangs on those holds armour,
+// shadows and boxes. (Of nearly fifty kinds of creature, 31 December: such things taken for limbs put bones up to 54 cm from where they should lie.)
+TBitArray<> LimpBones(const FReferenceSkeleton& Ref)
+{
+	const int32 N = Ref.GetNum();
+	int32 Named = 0;
+	for (int32 I = 0; I < N; ++I) Named += Ref.GetBoneName(I).ToString().Contains(TEXT("Bip01 "));
+	TBitArray<> Out(false, N);
+	for (int32 I = 0; I < N; ++I)
+	{
+		const FString Name = Ref.GetBoneName(I).ToString();
+		Out[I] = !LimpSkips(Name) && (Named < 12 || Name.Contains(TEXT("Bip01")));
+	}
+	return Out;
 }
 }  // namespace
 
@@ -39,14 +61,15 @@ bool FAshLimpBody::Begin(const UAshPoseComponent& Body)
 	// The first joint is where the body first branches: what is before it only says where the whole is.
 	TArray<int32> Children;
 	Children.Init(0, N);
-	for (int32 I = 1; I < N; ++I) if (!LimpSkips(Ref.GetBoneName(I).ToString())) ++Children[Ref.GetParentIndex(I)];
+	const TBitArray<> Real = LimpBones(Ref);
+	for (int32 I = 1; I < N; ++I) if (Real[I]) ++Children[Ref.GetParentIndex(I)];
 	int32 First = 0;
 	while (First < N && Children[First] < 2) ++First;
 	if (First >= N) return false;
 	std::vector<ash::character::LimpBone> Bones;
-	for (int32 I = First; I < N && Of.Num() < 40; ++I)
+	for (int32 I = First; I < N && Of.Num() < 60; ++I)
 	{
-		if (LimpSkips(Ref.GetBoneName(I).ToString())) continue;
+		if (I != First && !Real[I]) continue;
 		int32 Above = I == First ? -1 : Ref.GetParentIndex(I);
 		while (Above >= 0 && JointOf[Above] < 0) Above = Ref.GetParentIndex(Above);
 		if (I != First && Above < 0) continue;  // beside the first, not after it
@@ -107,11 +130,11 @@ void FAshLimpBody::Step(const UAshPoseComponent& Body, float Seconds)
 		Out = LimpPoint(Hit.Normal);
 		return true;
 	});
+	Agree();
 }
 
-FAshSlack FAshLimpBody::Slack(const UAshPoseComponent& Body) const
+TArray<FQuat> FAshLimpBody::Turned() const
 {
-	const FReferenceSkeleton& Ref = Body.GetSkinnedAsset()->GetRefSkeleton();
 	const auto Now = [this](int32 J) { return LimpVec(Net.at()[size_t(J)]); };
 	// How far each joint has turned since it began: so that what goes on from it points where the net says. One limb gives the direction, two the roll as well.
 	TArray<FQuat> By;
@@ -130,6 +153,14 @@ FAshSlack FAshLimpBody::Slack(const UAshPoseComponent& Body) const
 			By.Add(FRotationMatrix::MakeFromXY(A1, Side1).ToQuat() * FRotationMatrix::MakeFromXY(A0, From[B] - From[J]).ToQuat().Inverse());
 		else By.Add((FQuat::FindBetweenNormals(Before.RotateVector(A0), A1) * Before).GetNormalized());
 	}
+	return By;
+}
+
+FAshSlack FAshLimpBody::Slack(const UAshPoseComponent& Body) const
+{
+	const FReferenceSkeleton& Ref = Body.GetSkinnedAsset()->GetRefSkeleton();
+	const auto Now = [this](int32 J) { return LimpVec(Net.at()[size_t(J)]); };
+	const TArray<FQuat> By = Turned();
 	const FTransform To = Body.GetComponentTransform();
 	FAshSlack Out;
 	Out.RootBone = Of[0];
@@ -147,6 +178,78 @@ FAshSlack FAshLimpBody::Slack(const UAshPoseComponent& Body) const
 		}
 		Space.Add(Own * Above);
 		Out.Turns.Add(FQuat4f(Own.GetRotation()));
+	}
+	return Out;
+}
+
+// Ash.LimpCheck [creature]: drops every kind of creature about (or the one named, wherever it stands) limp on a floor below it and says how well
+// its bones follow its joints: the farthest bone from its joint in cm, and how far the worst one is stretched. For whoever works on it.
+static FAutoConsoleCommandWithWorldAndArgs GAshLimpCheckCmd(TEXT("Ash.LimpCheck"), TEXT("Ash.LimpCheck [verbose]: how well the bodies about would lie if they were limp"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
+	{
+		TSet<const USkinnedAsset*> Done;
+		for (TObjectIterator<UAshPoseComponent> It; It; ++It)
+		{
+			if (It->GetWorld() != W || !It->GetSkinnedAsset() || !It->GetOwner() || Done.Contains(It->GetSkinnedAsset())) continue;
+			Done.Add(It->GetSkinnedAsset());
+			const UAshReferenceComponent* Who = It->GetOwner()->FindComponentByClass<UAshReferenceComponent>();
+			const FString Name = Who ? Who->BaseId.ToString() : GetNameSafe(It->GetOwner());
+			FAshLimpBody Body;
+			if (!Body.Begin(**It)) { UE_LOG(LogAshLimp, Display, TEXT("%s: too few joints"), *Name); continue; }
+			const double Floor = It->GetComponentLocation().Z;
+			for (int32 I = 0; I < 480; ++I) { Body.StepOn(Floor, 1.f / 60.f); Body.Agree(); }
+			FString Worst;
+			const double Off = Body.Mismatch(**It, Worst);
+			UE_LOG(LogAshLimp, Display, TEXT("%-28s joints %2d  off %6.1f cm at %-22s stretch %4.1f %%  %s"), *Name, Body.Joints(), Off, *Worst, Body.Stretch() * 100.0, Body.AtRest() ? TEXT("rests") : TEXT("restless"));
+			if (Args.Num()) UE_LOG(LogAshLimp, Display, TEXT("%s"), *Body.Tell(**It));
+		}
+	}));
+
+void FAshLimpBody::StepOn(double Floor, float Seconds)
+{
+	Net.step(Seconds, [Floor](const ash::character::Limp::Point&, const ash::character::Limp::Point& B, double Thick, ash::character::Limp::Point& Stop, ash::character::Limp::Point& Out)
+	{
+		if (B[2] >= Floor + Thick) return false;
+		Stop = {B[0], B[1], Floor + Thick};
+		Out = {0, 0, 1};
+		return true;
+	});
+}
+
+std::vector<ash::character::Limp::Point> FAshLimpBody::Places() const
+{
+	const TArray<FQuat> By = Turned();
+	TArray<FVector> At;
+	std::vector<ash::character::Limp::Point> Out;
+	for (int32 J = 0; J < Of.Num(); ++J)
+	{
+		At.Add(Up[J] < 0 ? LimpVec(Net.at()[size_t(J)]) : At[Up[J]] + By[Up[J]].RotateVector(From[J] - From[Up[J]]));
+		Out.push_back(LimpPoint(At.Last()));
+	}
+	return Out;
+}
+
+void FAshLimpBody::Agree() { Net.agree(Places(), 0.6); }
+
+double FAshLimpBody::Mismatch(const UAshPoseComponent& Body, FString& Worst) const
+{
+	const FReferenceSkeleton& Ref = Body.GetSkinnedAsset()->GetRefSkeleton();
+	const auto Bones = Places();
+	double Most = 0.0;
+	for (int32 J = 0; J < Of.Num(); ++J)
+		if (const double Off = FVector::Dist(LimpVec(Bones[size_t(J)]), LimpVec(Net.at()[size_t(J)])); Off > Most) { Most = Off; Worst = Ref.GetBoneName(Of[J]).ToString(); }
+	return Most;
+}
+
+FString FAshLimpBody::Tell(const UAshPoseComponent& Body) const
+{
+	const FReferenceSkeleton& Ref = Body.GetSkinnedAsset()->GetRefSkeleton();
+	FString Out;
+	for (int32 I = 0; I < Ref.GetNum(); ++I)
+	{
+		const int32 J = JointOf[I];
+		Out += FString::Printf(TEXT("\n  %2d < %2d  %-24s %s"), I, Ref.GetParentIndex(I), *Ref.GetBoneName(I).ToString(),
+			J < 0 ? TEXT("-") : *FString::Printf(TEXT("joint %d of %d, %.0f above, scale %.2f"), J, Up[J], LimpVec(Net.at()[size_t(J)]).Z - Body.GetComponentLocation().Z, Body.BoneSpaceTransforms[I].GetScale3D().X));
 	}
 	return Out;
 }

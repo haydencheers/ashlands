@@ -26,7 +26,7 @@ void Limp::build(const std::vector<LimpBone>& bones) {
     was_ = at_;
     touches_.assign(bones.size(), 0);
     held_ = -1;
-    still_ = left_ = 0;
+    still_ = left_ = moved_ = lain_ = 0;
     const int n = int(bones.size());
     std::vector<std::vector<int>> kids(bones.size());
     std::vector<int> ends(bones.size(), 0);  // tips of limbs further out
@@ -100,6 +100,22 @@ void Limp::step(double seconds, const Wall& wall) {
     }
 }
 
+// What lies on the ground loses its motion: all of it within some two seconds and a half.
+double Limp::life() const { return std::clamp(1.0 - (lain_ - 0.8) / 1.8, 0.0, 1.0); }
+
+void Limp::agree(const std::vector<Point>& with, double share) {
+    if (atRest()) return;
+    // Less the calmer it is: what lies would never come to rest for being put right.
+    share *= std::min(1.0, moved_ / 1.0);
+    if (share < 0.02) return;
+    for (size_t i = 0; i < at_.size() && i < with.size(); ++i) {
+        if (int(i) == held_) continue;
+        const P by = sub(with[i], at_[i]);
+        at_[i] = add(at_[i], by, share);
+        was_[i] = add(was_[i], by, share);
+    }
+}
+
 void Limp::once(double dt, const Wall& wall) {
     const size_t n = at_.size();
     if (n == 0 || atRest()) return;
@@ -108,7 +124,7 @@ void Limp::once(double dt, const Wall& wall) {
         P go = sub(at_[i], was_[i]);
         const double fast = size(go), most = kFastest * dt;
         if (fast > most) go = {go[0] * most / fast, go[1] * most / fast, go[2] * most / fast};
-        const double keep = touches_[i] ? 0.55 : 0.985;  // what lies on something rubs on it
+        const double keep = (touches_[i] ? 0.55 : 0.985) * (held_ < 0 ? 0.35 + 0.65 * life() : 1);  // what lies on something rubs on it
         at_[i] = add(at_[i], go, keep);
         at_[i][2] -= kFall * dt * dt;
     }
@@ -168,9 +184,15 @@ void Limp::once(double dt, const Wall& wall) {
         }
         was_[i] = began[i];
     }
+    // (a sixth of it on the ground: it no longer falls)
+    const auto down = std::count(touches_.begin(), touches_.end(), uint8_t(1));
+    lain_ = held_ >= 0 ? 0 : size_t(down) * 6 >= n ? lain_ + dt : std::max(0.0, lain_ - dt);
+    if (const double slow = life(); held_ < 0 && slow < 1)
+        for (size_t i = 0; i < n; ++i) at_[i] = add(began[i], sub(at_[i], began[i]), 0.02 + 0.98 * slow);
     double moved = 0;
     for (size_t i = 0; i < n; ++i) moved = std::max(moved, size(sub(at_[i], began[i])));
-    still_ = moved < 4.0 * dt ? still_ + dt : 0;
+    moved_ = moved;
+    still_ = moved < 4.0 * dt || life() <= 0 ? still_ + dt : 0;
 }
 
 }  // namespace ash::character

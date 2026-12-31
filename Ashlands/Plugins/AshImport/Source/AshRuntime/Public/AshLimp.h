@@ -34,8 +34,15 @@ public:
 	FAshSlack Slack(const UAshPoseComponent& Body) const;
 	int32 Joints() const { return Of.Num(); }
 	double Stretch() const { return Net.stretch(); }
+	// For Ash.LimpCheck.
+	void StepOn(double Floor, float Seconds);
+	double Mismatch(const UAshPoseComponent& Body, FString& Worst) const;
+	void Agree();  // the joints with where the bones put them
+	FString Tell(const UAshPoseComponent& Body) const;
 
 private:
+	TArray<FQuat> Turned() const;  // how far each joint has turned since it began
+	std::vector<ash::character::Limp::Point> Places() const;  // where the joints are if the bones between them neither stretch nor turn over
 	ash::character::Limp Net;
 	TArray<int32> Of;             // the bone of each joint
 	TArray<int32> JointOf;        // the joint of each bone; -1: goes with the bone before it

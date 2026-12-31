@@ -28,6 +28,8 @@ public:
     void letGo() { held_ = -1; still_ = 0; }
     int held() const { return held_; }
     void step(double seconds, const Wall& wall);
+    // Its joints come to these places without gaining speed by it: where bones that cannot bend or turn over put them.
+    void agree(const std::vector<Point>& with, double share);
 
     const std::vector<Point>& at() const { return at_; }
     bool atRest() const { return held_ < 0 && still_ > 0.5; }
@@ -44,7 +46,8 @@ private:
     std::vector<uint8_t> touches_;
     int held_ = -1;
     Point hand_{};
-    double still_ = 0, left_ = 0;
+    double still_ = 0, left_ = 0, moved_ = 0, lain_ = 0;  // moved_: the farthest a joint went in the last step; lain_: s it has lain on something, let go
+    double life() const;  // 1 to 0: how much of its motion it keeps
 };
 
 }  // namespace ash::character

@@ -26,7 +26,7 @@ namespace
 {
 constexpr double kTownCell = 8192.0 * AshConvert::DefaultUnitScale;      // cm
 constexpr double kTownPoint = kTownCell / FAshMapPaint::kPlain;          // cm for one point of the map
-constexpr double kTownWork = 0.012;                                      // seconds a frame; the game stands still behind the map
+constexpr double kTownRest = 0.012, kTownMoves = 0.003;                  // seconds a frame; while one zooms or turns the picture comes first
 constexpr float kTownSmallest = 120.f * AshConvert::DefaultUnitScale;    // what is smaller across is not seen from up here
 constexpr int32 kTownRing = 4;                                           // cells each way
 }  // namespace
@@ -157,13 +157,15 @@ void FAshMapTown::AddGround(FIntPoint Cell, UTexture2D* Picture)
 	const ash::esm::WorldDatabase* Db = Scripts ? Scripts->World() : nullptr;
 	UMaterialInterface* Master = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Ashlands/Materials/M_AshMeshOpaque.M_AshMeshOpaque"));
 	if (!Db || !Master) return;
-	constexpr int32 N = ash::esm::kLandVerts;
+	// Every second point of the land: from up here one sees no difference, and all of them took 20 ms for each cell, a stutter in every zoom.
+	constexpr int32 Every = 2, Full = ash::esm::kLandVerts, N = (Full - 1) / Every + 1;
+	const auto Point = [](int32 I) { return (I / N * Every) * Full + I % N * Every; };
 	TArray<float> H;
 	H.Init(0.f, N * N);
 	if (const auto It = Db->lands().find({Cell.X, Cell.Y}); It != Db->lands().end() && It->second.land.hasHeights)
 	{
 		const auto Raw = ash::esm::accumulateHeights(It->second.land);
-		for (int32 I = 0; I < N * N; ++I) H[I] = FMath::Max(0.f, float(Raw[size_t(I)] * ash::esm::kLandHeightScale)) * AshConvert::DefaultUnitScale;
+		for (int32 I = 0; I < N * N; ++I) H[I] = FMath::Max(0.f, float(Raw[size_t(Point(I))] * ash::esm::kLandHeightScale)) * AshConvert::DefaultUnitScale;
 	}
 	FMeshDescription Desc;
 	FStaticMeshAttributes Attr(Desc);
@@ -186,7 +188,7 @@ void FAshMapTown::AddGround(FIntPoint Cell, UTexture2D* Picture)
 			{
 				const auto Raw = ash::esm::accumulateHeights(It->second.land);
 				There->SetNum(N * N);
-				for (int32 I = 0; I < N * N; ++I) (*There)[I] = FMath::Max(0.f, float(Raw[size_t(I)] * ash::esm::kLandHeightScale)) * AshConvert::DefaultUnitScale;
+				for (int32 I = 0; I < N * N; ++I) (*There)[I] = FMath::Max(0.f, float(Raw[size_t(Point(I))] * ash::esm::kLandHeightScale)) * AshConvert::DefaultUnitScale;
 			}
 		}
 		// The two cells share their edge, so one step over it is the second row of the other.
@@ -296,6 +298,11 @@ void FAshMapTown::Tick(const FView& View, float Delta)
 {
 	if (!Over || View.Size.X < 16 || View.Size.Y < 16) return;
 	const double T0 = FPlatformTime::Seconds();
+	TRACE_CPUPROFILER_EVENT_SCOPE(AshMapTown);
+	const bool bMoves = View.Centre != Before.Centre || View.Distance != Before.Distance || View.Yaw != Before.Yaw || View.Pitch != Before.Pitch;
+	Before = View;
+	if (bMoves) MovedAt = T0;
+	const double Work = T0 - MovedAt < 0.15 ? kTownMoves : kTownRest;
 	const FVector2D On = View.Centre / FAshMapPaint::kPlain;  // in cells from the map's north-west corner
 	const FIntPoint Mid(Min.X + FMath::FloorToInt32(On.X), Max.Y - FMath::FloorToInt32(On.Y));
 	if (Mid != LastMid) { LastMid = Mid; Leave(Mid); }
@@ -322,21 +329,22 @@ void FAshMapTown::Tick(const FView& View, float Delta)
 					if (C.Ground < Side)
 					{
 						int32 Has = 0;
-						if (UTexture2D* T = Paint.Bare(At, Side, Has); T && Has > C.Ground && !bBusy)
+						if (UTexture2D* T = Paint.Bare(At, Side, Has); T && Has > C.Ground && !bBusy && (T0 - MovedAt > 0.15 || T0 - Laid > 0.05))
 						{
 							AddGround(At, T);
+							Laid = T0;
 							C.Ground = Has;
 							C.Look = Looks;
 							Changed = FPlatformTime::Seconds();
-							bBusy = Changed - T0 > kTownWork;
+							bBusy = Changed - T0 > Work;
 						}
 					}
 					const bool bKnown = Most > 0.4f;
 					if (!C.bThings && !bBusy && C.Ground && bKnown)
 					{
-						C.bThings = AddThings(At, T0 + kTownWork);
+						C.bThings = AddThings(At, T0 + Work);
 						if (C.bThings) Changed = FPlatformTime::Seconds();
-						bBusy = FPlatformTime::Seconds() - T0 > kTownWork;
+						bBusy = FPlatformTime::Seconds() - T0 > Work;
 					}
 					const bool bDone = (C.bThings || !bKnown) && C.Ground;
 					Ready += bDone;

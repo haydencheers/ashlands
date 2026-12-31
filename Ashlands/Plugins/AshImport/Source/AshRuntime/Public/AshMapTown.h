@@ -77,6 +77,7 @@ private:
 	double Worked = 0.0, Longest = 0.0;
 	float Shown = 0.f;
 	double Changed = 0.0, Taken = 0.0;
-	FView Last;
+	FView Last, Before;
+	double MovedAt = 0.0, Laid = 0.0;
 	FSlateBrush Brush;
 };

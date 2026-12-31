@@ -846,6 +846,7 @@ public:
 				Indices.Reset();
 				Seen.Reset();
 			};
+			TRACE_CPUPROFILER_EVENT_SCOPE(AshMapLand);
 			// The corners of all of it at once, on every core: there may be a hundred thousand, and while one zooms or turns they are new each frame.
 			struct FCorner { FVector2f At = FVector2f::ZeroVector; float Clear = 0.f, Mid = 0.f; bool bSeen = false; };
 			const int32 Wide = FMath::Max(0, X1 - X0 + 1) * Per + 1, High = FMath::Max(0, Y1 - Y0 + 1) * Per + 1;

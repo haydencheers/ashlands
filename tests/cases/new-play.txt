@@ -610,7 +610,7 @@ expect hands-up fargoth == $there
 do Ash.Inventory
 wait things-moving == 0 within 12
 
-# A whole room at once: eight in the engine's physics, the rest as the original has it, and nobody through the floor.
+# A whole room at once: eight in the engine's physics, the rest as the original has it, and nobody through the floor. (Whoever is near the edge may fall into the pit, ten metres.)
 case: ten-die-at-once
 cell: Vivec, Arena Pit
 do Ash.Move 1 0 1.5
@@ -639,15 +639,15 @@ run @mudcrab: SetHealth 0
 wait things-moving > 6 within 2
 wait things-moving == 0 within 14
 expect hands-up fargoth < 60
-expect distance fargoth < 900
+expect distance fargoth < 1600
 expect hands-up imperial guard < 60
-expect distance imperial guard < 900
+expect distance imperial guard < 1600
 expect hands-up ordinator wander < 60
-expect distance ordinator wander < 900
-expect distance rat < 900
-expect distance guar < 900
-expect distance scamp < 900
-expect distance alit < 900
-expect distance kagouti < 900
-expect distance nix-hound < 900
-expect distance mudcrab < 900
+expect distance ordinator wander < 1600
+expect distance rat < 1600
+expect distance guar < 1600
+expect distance scamp < 1600
+expect distance alit < 1600
+expect distance kagouti < 1600
+expect distance nix-hound < 1600
+expect distance mudcrab < 1600

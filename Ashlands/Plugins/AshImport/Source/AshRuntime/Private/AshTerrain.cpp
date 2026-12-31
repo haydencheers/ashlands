@@ -297,8 +297,8 @@ void UAshAssetSubsystem::LandAhead(int32 CX, int32 CY)
 	const ash::esm::MergedLand* L = Db ? Db->findLand(CX, CY) : nullptr;
 	if (!Db || TerrainCells.Contains(At) || LandShapes.Contains(At)) return;
 	const TSharedRef<FMeshDescription> Shape = MakeShared<FMeshDescription>();
-	const ash::esm::Land* Land = L && L->land.hasHeights ? &L->land : nullptr;
-	LandShapes.Add(At, {Shape, Async(EAsyncExecution::ThreadPool, [Shape, Land, Db, CX, CY, Edges = &FAshCellBuilder::Edges()]() { FillLand(Land ? *Land : ash::world::seaFloor(*Db, CX, CY, Edges), *Shape); })});
+	const ash::esm::Land* Land = FAshCellBuilder::Ground(CX, CY);
+	LandShapes.Add(At, {Shape, Async(EAsyncExecution::ThreadPool, [Shape, Land, Db, CX, CY]() { FillLand(Land ? *Land : ash::world::seaFloor(*Db, CX, CY), *Shape); })});
 }
 
 bool UAshAssetSubsystem::LandReady(int32 CX, int32 CY)
@@ -332,7 +332,7 @@ UStaticMesh* UAshAssetSubsystem::BuildLand(int32 CX, int32 CY, bool bLater)
 	if (!Db || !MasterTerrain || !LandTextures()) return nullptr;
 	const double T0 = FPlatformTime::Seconds();
 	const bool bFloor = !L || !L->land.hasHeights;
-	if (!Ahead.Shape) { Ahead.Shape = MakeShared<FMeshDescription>(); FillLand(bFloor ? ash::world::seaFloor(*Db, CX, CY, &FAshCellBuilder::Edges()) : L->land, *Ahead.Shape); }
+	if (!Ahead.Shape) { Ahead.Shape = MakeShared<FMeshDescription>(); const ash::esm::Land* Land = FAshCellBuilder::Ground(CX, CY); FillLand(Land ? *Land : ash::world::seaFloor(*Db, CX, CY), *Ahead.Shape); }
 	FloorCells += bFloor;
 	FMeshDescription& Desc = *Ahead.Shape;
 
@@ -408,19 +408,13 @@ TArray<UStaticMesh*> UAshAssetSubsystem::DistantLandMeshes()
 		Past.Add(FIntPoint(K.first, K.second));
 		Chunks.FindOrAdd(FIntPoint(FMath::FloorToInt(K.first / float(ChunkCells)), FMath::FloorToInt(K.second / float(ChunkCells)))).Add(Past.Last());
 	}
-	TArray<ash::esm::Land> PastLand;
-	PastLand.SetNum(Past.Num());
-	ParallelFor(Past.Num(), [&](int32 I) { PastLand[I] = ash::world::seaFloor(*Db, Past[I].X, Past[I].Y, &Edges); });
-	TMap<FIntPoint, const ash::esm::Land*> PastOf;
-	for (int32 I = 0; I < Past.Num(); ++I) PastOf.Add(Past[I], &PastLand[I]);
 	// Heights and texture tiles are sampled across cell borders, so edge vertices agree on both sides.
 	TMap<FIntPoint, std::vector<float>> HeightCache;
 	auto CellHeights = [&](int32 X, int32 Y) -> const std::vector<float>* {
 		if (std::vector<float>* H = HeightCache.Find(FIntPoint(X, Y))) return H->empty() ? nullptr : H;
 		const ash::esm::MergedLand* L = Db->findLand(X, Y);
 		std::vector<float>& H = HeightCache.Add(FIntPoint(X, Y));
-		const ash::esm::Land* const* P = PastOf.Find(FIntPoint(X, Y));
-		if (const ash::esm::Land* Of = L && L->land.hasHeights ? &L->land : P ? *P : nullptr) { const auto A = ash::esm::accumulateHeights(*Of); H.assign(A.begin(), A.end()); }
+		if (const ash::esm::Land* Of = FAshCellBuilder::Ground(X, Y)) { const auto A = ash::esm::accumulateHeights(*Of); H.assign(A.begin(), A.end()); }
 		return H.empty() ? nullptr : &H;
 	};
 	// Global vertex (64 per cell); a missing neighbour falls back to the clamped vertex of the home cell. Each result
@@ -468,8 +462,7 @@ TArray<UStaticMesh*> UAshAssetSubsystem::DistantLandMeshes()
 		Attr.GetPolygonGroupMaterialSlotNames()[Group] = FName(TEXT("distant"));
 		for (const FIntPoint& Cell : Cells)
 		{
-			const ash::esm::Land* const* Made = PastOf.Find(Cell);
-			const ash::esm::Land& Land = Made ? **Made : Db->findLand(Cell.X, Cell.Y)->land;
+			const ash::esm::Land& Land = *FAshCellBuilder::Ground(Cell.X, Cell.Y);
 			const auto Heights = ash::esm::accumulateHeights(Land);
 			TArray<FVertexInstanceID> Inst;
 			Inst.SetNum(N * N);

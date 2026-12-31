@@ -1,5 +1,6 @@
 #include "AshCells.h"
 #include "ash/world/LandEdges.h"
+#include "Async/ParallelFor.h"
 #include "AshFilm.h"
 #include "AshLoadingScreen.h"
 #include "AshLook.h"
@@ -300,17 +301,27 @@ bool FAshCellBuilder::ExteriorExists(int32 X, int32 Y)
 	return Db && (Db->findLand(X, Y) || Db->findExterior(X, Y) || Edges().beyond(X, Y));
 }
 
-const ash::world::LandEdges& FAshCellBuilder::Edges()
+const ash::world::LandEdges& FAshCellBuilder::Edges() { return Made().edges(); }
+
+const ash::esm::Land* FAshCellBuilder::Ground(int32 X, int32 Y)
+{
+	const ash::esm::WorldDatabase* Db = Records();
+	const ash::esm::MergedLand* L = Db ? Db->findLand(X, Y) : nullptr;
+	if (!L || !L->land.hasHeights) L = Made().land(X, Y);
+	return L ? &L->land : nullptr;
+}
+
+const ash::world::MadeLand& FAshCellBuilder::Made()
 {
 	// The records stay as they are for as long as the game runs.
-	static ash::world::LandEdges Known;
+	static ash::world::MadeLand Known;
 	static const ash::esm::WorldDatabase* Of = nullptr;
 	if (const ash::esm::WorldDatabase* Db = Records(); Db && Db != Of)
 	{
 		const double T0 = FPlatformTime::Seconds();
-		Known = ash::world::LandEdges(*Db);
 		Of = Db;
-		UE_LOG(LogAshCells, Display, TEXT("Land edges: %d cuts through dry land, %d cells of made-up country beyond, %.0f ms"), int32(Known.cuts().size()), int32(Known.beyond().size()), (FPlatformTime::Seconds() - T0) * 1000.0);
+		Known = ash::world::MadeLand(*Db, [](int Count, const std::function<void(int)>& One) { ParallelFor(Count, [&One](int32 I) { One(I); }); });
+		UE_LOG(LogAshCells, Display, TEXT("Land edges: %d cuts through dry land, %d cells of made-up country beyond, %.0f ms"), int32(Known.edges().cuts().size()), int32(Known.all().size()), (FPlatformTime::Seconds() - T0) * 1000.0);
 	}
 	return Known;
 }

@@ -2,15 +2,14 @@
 // the sea everywhere and has no such edge.
 #pragma once
 
+#include <functional>
 #include <map>
 #include <utility>
 #include <vector>
 
 #include "ash/Export.h"
 
-#include "ash/esm/WorldRecords.h"
-
-namespace ash::esm { class WorldDatabase; }
+#include "ash/esm/WorldDatabase.h"
 
 namespace ash::world {
 
@@ -53,6 +52,21 @@ private:
     std::map<std::pair<int, int>, Beyond> beyond_;
     struct Common { int tx[2], ty[2]; };  // where in a cut cell its commonest kinds of ground are
     std::map<std::pair<int, int>, Common> common_;
+};
+
+// The ground of every cell beyond, made once: what one walks on, sees from afar and has on the map is the same.
+class ASH_API MadeLand {
+public:
+    using Each = std::function<void(int count, const std::function<void(int)>& one)>;  // does all, in any order, on as many threads as it likes
+    MadeLand() = default;
+    MadeLand(const esm::WorldDatabase& db, const Each& each);
+    const LandEdges& edges() const { return edges_; }
+    const esm::MergedLand* land(int x, int y) const;  // null: not made up. Heights and colours; the kinds of ground are edges().ground()
+    const std::map<std::pair<int, int>, esm::MergedLand>& all() const { return lands_; }
+
+private:
+    LandEdges edges_;
+    std::map<std::pair<int, int>, esm::MergedLand> lands_;
 };
 
 }  // namespace ash::world

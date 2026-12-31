@@ -134,7 +134,7 @@ void colour(const esm::WorldDatabase& db, const LandEdges& edges, const std::vec
             float sum[3] = {}, weight = 0;
             for (const Paint& p : paints) {
                 const float qx = std::clamp(x, p.x0, p.x0 + kCellSize), qy = std::clamp(y, p.y0, p.y0 + kCellSize), d = std::sqrt((x - qx) * (x - qx) + (y - qy) * (y - qy));
-                const float fades = std::max(1 - d / (2 * reach), 0.02f), w = fades * fades / (d * d + 1), t = std::min(1.f, d / (0.2f * kCellSize));
+                const float fades = std::max(1 - d / (2 * reach), 0.02f), w = fades * fades / (d * d + 1), t = std::min(1.f, d / (0.05f * kCellSize));
                 const size_t at = size_t((qy - p.y0) / kLandVertexSpacing + 0.5f) * kLandVerts + size_t((qx - p.x0) / kLandVertexSpacing + 0.5f);
                 for (int k = 0; k < 3; ++k) sum[k] += w * (p.mean[k] * t + (p.land ? float(p.land->colors[at * 3 + size_t(k)]) : 255.f) * (1 - t));
                 weight += w;

@@ -81,8 +81,6 @@ public:
 	bool Has3D() const;  // the buildings around the open map's middle stand (tests, measuring)
 	float SeenAt(const FVector2D& At) const;  // 0 unexplored to 1 (original units)
 private:
-	const TBitArray<>& CutEdges();            // squares where dry land ends at nothing
-	TBitArray<> Cuts;
 	bool IsCellSeen(FIntPoint Cell) const;    // anything of it
 	TBitArray<> Alike;    // squares about which all are as clear as they
 	int32 ClearRound = 0;

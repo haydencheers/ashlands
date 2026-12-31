@@ -1,4 +1,6 @@
 #include "AshMapPaint.h"
+#include "AshCells.h"
+#include "ash/world/LandEdges.h"
 #include "AshData.h"
 #include "AshReference.h"
 #include "AshScripts.h"
@@ -151,6 +153,7 @@ bool FAshMapPaint::Start(const UGameInstance* GI, FIntPoint MinCell, FIntPoint M
 	Shared = MakeShared<FShared, ESPMode::ThreadSafe>();
 	Shared->WorldSide = WorldSide;
 	Shared->Painter = MakeUnique<ash::map::Painter>(*Db, Data->Files());
+	Shared->Painter->setMade(&FAshCellBuilder::Made());
 	// Things outdoors with a script. One that can hide is taken to be hidden until the player has been there.
 	TMap<FString, bool> Hides;
 	for (const auto& [Grid, Cell] : Db->exteriors())
@@ -203,7 +206,7 @@ void FAshMapPaint::Open(const UGameInstance* GI, FIntPoint From, TFunctionRef<bo
 				FMapPaintJob Job{C, WorldSide};
 				Job.bSea = Db != nullptr;
 				for (int32 J = -1; J <= 1 && Job.bSea; ++J)
-					for (int32 I = -1; I <= 1 && Job.bSea; ++I) Job.bSea = !Db->findExterior(X + I, Y + J) && Db->lands().find({X + I, Y + J}) == Db->lands().end();
+					for (int32 I = -1; I <= 1 && Job.bSea; ++I) Job.bSea = !Db->findExterior(X + I, Y + J) && Db->lands().find({X + I, Y + J}) == Db->lands().end() && !FAshCellBuilder::Ground(X + I, Y + J);
 				Shared->World.Add(Job);
 			}
 		Shared->World.Sort([From](const FMapPaintJob& A, const FMapPaintJob& B) { return (A.Cell - From).SizeSquared() > (B.Cell - From).SizeSquared(); });

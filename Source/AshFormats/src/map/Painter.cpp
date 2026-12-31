@@ -1,4 +1,5 @@
 #include "ash/map/Painter.h"
+#include "ash/world/LandEdges.h"
 
 #include <algorithm>
 #include <array>
@@ -173,12 +174,16 @@ image::Image Painter::paint(int32_t cellX, int32_t cellY, int pixels, float smal
             if (const esm::MergedCell* c = db_.findExterior(gx, gy)) n.swamp = c->header.region == "Bitter Coast Region" ? 1.f : 0.f;
             n.land = db_.findLand(gx, gy);
             if (n.land && !n.land->land.hasHeights) n.land = nullptr;
+            const bool made = !n.land && made_ && made_->land(gx, gy);
+            if (made) n.land = made_->land(gx, gy);
             if (!n.land) continue;
             n.heights = esm::accumulateHeights(n.land->land);
             for (int j = 0; j < esm::kLandTexTiles; ++j)
                 for (int i = 0; i < esm::kLandTexTiles; ++i) {
-                    const uint16_t value = n.land->land.hasTextures ? esm::landTextureAt(n.land->land, i, j) : uint16_t(0);
-                    const esm::LandTexture* t = db_.findLandTexture(n.land->sourceFile, value);
+                    const world::GroundLike like = made ? made_->edges().ground(gx, gy, i, j) : world::GroundLike{gx, gy, i, j};
+                    const esm::MergedLand* of = made ? db_.findLand(like.x, like.y) : n.land;
+                    const uint16_t value = of && of->land.hasTextures ? esm::landTextureAt(of->land, like.tx, like.ty) : uint16_t(0);
+                    const esm::LandTexture* t = of ? db_.findLandTexture(of->sourceFile, value) : nullptr;
                     n.tiles[size_t(j) * esm::kLandTexTiles + i] = texture(t && !t->texture.empty() ? t->texture : "_land_default.dds");
                 }
         }

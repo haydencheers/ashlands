@@ -15,6 +15,8 @@
 #include "ash/image/Image.h"
 #include "ash/vfs/FileSystem.h"
 
+namespace ash::world { class MadeLand; }
+
 namespace ash::map {
 
 // A door seen from outdoors, with the name of the place behind it.
@@ -30,6 +32,9 @@ public:
     ~Painter();
     Painter(const Painter&) = delete;
     Painter& operator=(const Painter&) = delete;
+
+    // Beyond the cut land of plugins: made-up country (it must outlive the painter too). Without it there is sea.
+    void setMade(const world::MadeLand* made) { made_ = made; }
 
     // One outdoor cell, pixels x pixels, north up, opaque. Several threads may paint at once.
     // Things smaller across than `smallest` units are left out.
@@ -47,6 +52,7 @@ private:
     const esm::WorldDatabase& db_;
     const vfs::FileSystem& files_;
     std::unique_ptr<Store> store_;
+    const world::MadeLand* made_ = nullptr;
 };
 
 // Every outdoor door that leads to a named place indoors.

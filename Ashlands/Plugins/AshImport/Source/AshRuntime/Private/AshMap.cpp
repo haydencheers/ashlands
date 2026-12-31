@@ -1,4 +1,6 @@
 #include "AshMap.h"
+#include "AshCells.h"
+#include "ash/world/LandEdges.h"
 
 #include "Async/ParallelFor.h"
 
@@ -1071,6 +1073,12 @@ void UAshMapSubsystem::BuildTexture()
 		MinCell = FIntPoint(FMath::Min(MinCell.X, Grid.first), FMath::Min(MinCell.Y, Grid.second));
 		MaxCell = FIntPoint(FMath::Max(MaxCell.X, Grid.first), FMath::Max(MaxCell.Y, Grid.second));
 	}
+	// Beyond the cut land of a plugin the made-up country goes on, so that there is no cliff there; it lies in the dark, as nobody gets to see it.
+	for (const auto& [Grid, L] : FAshCellBuilder::Made().all())
+	{
+		MinCell = FIntPoint(FMath::Min(MinCell.X, Grid.first), FMath::Min(MinCell.Y, Grid.second));
+		MaxCell = FIntPoint(FMath::Max(MaxCell.X, Grid.first), FMath::Max(MaxCell.Y, Grid.second));
+	}
 	const int32 W = (MaxCell.X - MinCell.X + 1) * kPixels, H = (MaxCell.Y - MinCell.Y + 1) * kPixels;
 	if (W <= 0 || H <= 0 || W > 8192 || H > 8192)
 	{
@@ -1081,17 +1089,19 @@ void UAshMapSubsystem::BuildTexture()
 	// shows for the moment it takes to paint the land.
 	TArray<float>& Height = Relief;
 	Height.Init(-1024.f, W * H);
-	for (const auto& [Grid, L] : D->lands())
+	const auto Put = [&](const std::pair<int32, int32>& Grid, const ash::esm::Land& Land)
 	{
-		if (!L.land.hasHeights) continue;
-		const auto Raw = ash::esm::accumulateHeights(L.land);
+		if (!Land.hasHeights) return;
+		const auto Raw = ash::esm::accumulateHeights(Land);
 		for (int32 J = 0; J < kPixels; ++J)
 			for (int32 I = 0; I < kPixels; ++I)
 			{
 				const int32 X = (Grid.first - MinCell.X) * kPixels + I, Y = (MaxCell.Y - Grid.second) * kPixels + (kPixels - 1 - J);
 				Height[Y * W + X] = Raw[(J + 1) * 64 / kPixels * ash::esm::kLandVerts + I * 64 / kPixels] * ash::esm::kLandHeightScale;
 			}
-	}
+	};
+	for (const auto& [Grid, L] : D->lands()) Put(Grid, L.land);
+	for (const auto& [Grid, L] : FAshCellBuilder::Made().all()) Put(Grid, L.land);
 	TArray<FColor> Pixels;
 	Pixels.SetNumUninitialized(W * H);
 	for (int32 Y = 0; Y < H; ++Y)
@@ -1168,53 +1178,14 @@ void UAshMapSubsystem::ExploreAll()
 	for (const auto& [Grid, Land] : Sc->World()->lands()) Explore((FVector2D(Grid.first, Grid.second) + 0.5) * kMapCell, kMapCell * 0.75f);
 }
 
-const TBitArray<>& UAshMapSubsystem::CutEdges()
-{
-	const int32 W = (MaxCell.X - MinCell.X + 1) * 4, H = (MaxCell.Y - MinCell.Y + 1) * 4;
-	if (Cuts.Num() == W * H) return Cuts;
-	Cuts.Init(false, W * H);
-	const ash::esm::WorldDatabase* D = MapDb(GetGameInstance());
-	if (!D || Relief.Num() != W * H * (kPixels / 4) * (kPixels / 4)) return Cuts;
-	const auto Has = [D](FIntPoint C) { const auto It = D->lands().find({C.X, C.Y}); return It != D->lands().end() && It->second.land.hasHeights; };
-	constexpr int32 Per = kPixels / 4;
-	for (const auto& [Grid, L] : D->lands())
-	{
-		if (!L.land.hasHeights) continue;
-		for (const FIntPoint To : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
-		{
-			const FIntPoint Cell(Grid.first, Grid.second);
-			if (Has(Cell + To)) continue;
-			for (int32 K = 0; K < 4; ++K)
-			{
-				// The square at the edge, in the picture's order: north up.
-				const int32 X = (Cell.X - MinCell.X) * 4 + (To.X > 0 ? 3 : To.X < 0 ? 0 : K), Y = (MaxCell.Y - Cell.Y) * 4 + (To.Y > 0 ? 0 : To.Y < 0 ? 3 : K);
-				float Top = -1e9f;
-				for (int32 J = 0; J < Per; ++J)
-					for (int32 I = 0; I < Per; ++I) Top = FMath::Max(Top, Relief[(Y * Per + J) * W * Per + X * Per + I]);
-				if (Top < 60.f) continue;  // a beach, or sea
-				for (int32 Deep = -4; Deep <= 1; ++Deep)  // outwards all of the cell beside it, inwards two squares
-				{
-					const int32 Cx = X - To.X * Deep, Cy = Y + To.Y * Deep;
-					for (int32 Side = -1; Side <= 1; ++Side)
-						if (const int32 Sx = Cx + (To.X ? 0 : Side), Sy = Cy + (To.X ? Side : 0); Sx >= 0 && Sy >= 0 && Sx < W && Sy < H && (Deep >= 0 || !Has(FIntPoint(MinCell.X + Sx / 4, MaxCell.Y - Sy / 4)))) Cuts[Sy * W + Sx] = true;
-				}
-			}
-		}
-	}
-	return Cuts;
-}
-
 void UAshMapSubsystem::BuildClear()
 {
 	const UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>();
 	const int32 W = (MaxCell.X - MinCell.X + 1) * 4, H = (MaxCell.Y - MinCell.Y + 1) * 4;
 	Clear.Init(0.f, W * H);
 	if (!State) return;
-	// Where a plugin's country ends in the middle of the land it is cut off as with scissors. There it goes into the dark, as what one has not
-	// seen does: a square with dry land that has nothing beside it, or in the next, counts as unseen. The sea has no such edge.
-	const TBitArray<>& Cut = CutEdges();
-	// The same at the rim of the picture, where the sea itself is cut off.
-	const auto Known = [&](int32 X, int32 Y) { return X >= 2 && Y >= 2 && X < W - 2 && Y < H - 2 && State->Explored.Contains(FIntPoint(MinCell.X * 4 + X, (MaxCell.Y + 1) * 4 - 1 - Y)) && !(X >= 0 && Y >= 0 && X < W && Y < H && Cut[Y * W + X]); };
+	// At the rim of the picture, where the sea itself is cut off, it goes into the dark.
+	const auto Known = [&](int32 X, int32 Y) { return X >= 2 && Y >= 2 && X < W - 2 && Y < H - 2 && State->Explored.Contains(FIntPoint(MinCell.X * 4 + X, (MaxCell.Y + 1) * 4 - 1 - Y)); };
 	// Each square with its neighbours, so that the edge is soft.
 	for (int32 Y = 0; Y < H; ++Y)
 		for (int32 X = 0; X < W; ++X)

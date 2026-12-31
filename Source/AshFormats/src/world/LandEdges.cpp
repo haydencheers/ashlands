@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "ash/esm/WorldDatabase.h"
+#include "ash/world/SeaFloor.h"
 
 namespace ash::world {
 
@@ -70,6 +70,17 @@ LandEdges::LandEdges(const esm::WorldDatabase& db) {
 const Beyond* LandEdges::beyond(int x, int y) const {
     const auto it = beyond_.find({x, y});
     return it == beyond_.end() ? nullptr : &it->second;
+}
+
+MadeLand::MadeLand(const esm::WorldDatabase& db, const Each& each) : edges_(db) {
+    std::vector<std::pair<std::pair<int, int>, esm::MergedLand*>> todo;
+    for (const auto& [at, b] : edges_.beyond()) todo.push_back({at, &lands_[at]});
+    each(int(todo.size()), [&](int i) { todo[size_t(i)].second->land = seaFloor(db, todo[size_t(i)].first.first, todo[size_t(i)].first.second, &edges_); });
+}
+
+const esm::MergedLand* MadeLand::land(int x, int y) const {
+    const auto it = lands_.find({x, y});
+    return it == lands_.end() ? nullptr : &it->second;
 }
 
 GroundLike LandEdges::ground(int x, int y, int tx, int ty) const {

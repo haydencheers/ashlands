@@ -1,4 +1,6 @@
 #include "AshMapTown.h"
+#include "AshCells.h"
+#include "ash/world/LandEdges.h"
 #include "AshAssets.h"
 #include "AshMapPaint.h"
 #include "AshMeshBuild.h"
@@ -162,9 +164,9 @@ void FAshMapTown::AddGround(FIntPoint Cell, UTexture2D* Picture)
 	const auto Point = [](int32 I) { return (I / N * Every) * Full + I % N * Every; };
 	TArray<float> H;
 	H.Init(0.f, N * N);
-	if (const auto It = Db->lands().find({Cell.X, Cell.Y}); It != Db->lands().end() && It->second.land.hasHeights)
+	if (const ash::esm::Land* Land = FAshCellBuilder::Ground(Cell.X, Cell.Y))
 	{
-		const auto Raw = ash::esm::accumulateHeights(It->second.land);
+		const auto Raw = ash::esm::accumulateHeights(*Land);
 		for (int32 I = 0; I < N * N; ++I) H[I] = FMath::Max(0.f, float(Raw[size_t(Point(I))] * ash::esm::kLandHeightScale)) * AshConvert::DefaultUnitScale;
 	}
 	FMeshDescription Desc;
@@ -184,9 +186,9 @@ void FAshMapTown::AddGround(FIntPoint Cell, UTexture2D* Picture)
 		if (!There)
 		{
 			There = &Beside.Add(To);
-			if (const auto It = Db->lands().find({Cell.X + To.X, Cell.Y + To.Y}); It != Db->lands().end() && It->second.land.hasHeights)
+			if (const ash::esm::Land* Land = FAshCellBuilder::Ground(Cell.X + To.X, Cell.Y + To.Y))
 			{
-				const auto Raw = ash::esm::accumulateHeights(It->second.land);
+				const auto Raw = ash::esm::accumulateHeights(*Land);
 				There->SetNum(N * N);
 				for (int32 I = 0; I < N * N; ++I) (*There)[I] = FMath::Max(0.f, float(Raw[size_t(Point(I))] * ash::esm::kLandHeightScale)) * AshConvert::DefaultUnitScale;
 			}

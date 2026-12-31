@@ -511,11 +511,11 @@ wait box == 1 within 20
 answer 0
 run PlaceAtPC "cliff racer" 1 500 0
 wait here cliff racer >= 1 within 5
-run "cliff racer"->SetHealth 0
+run @cliff racer: SetHealth 0
 wait limp cliff racer == 1 within 2
 wait things-moving == 0 within 14
 expect bones-outside cliff racer == 0
-expect above-ground cliff racer < 60
+expect below-land cliff racer < 12
 
 # Classic: they fall as the original has them fall.
 case: classic-the-dead-fall-as-they-did
@@ -527,3 +527,30 @@ run @rat: SetHealth 0
 wait dead rat == 1 within 5
 pause 1
 expect limp rat == 0
+
+# In the middle of its attack: the bone it hangs on is then under the ground, and it once fell for ever.
+case: an-attacking-cliff-racer-falls-where-it-is
+cell: outdoors
+wait box == 1 within 20
+answer 0
+run PlaceAtPC "cliff racer" 1 420 0
+wait here cliff racer >= 1 within 5
+pause 3
+run @cliff racer: SetHealth 0
+wait limp cliff racer == 1 within 2
+wait things-moving == 0 within 14
+expect below-land cliff racer < 12
+expect distance cliff racer < 900
+
+# On a slope the tail begins under the land, which has nothing below it.
+case: a-guar-does-not-sink-into-a-slope
+cell: outdoors
+wait box == 1 within 20
+answer 0
+run PlaceAtPC "guar" 1 500 0
+wait here guar >= 1 within 5
+run @guar: SetHealth 0
+wait limp guar == 1 within 2
+wait things-moving == 0 within 14
+expect below-land guar < 12
+expect distance guar < 1200

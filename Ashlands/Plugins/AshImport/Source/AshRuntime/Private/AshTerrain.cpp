@@ -362,6 +362,12 @@ UStaticMesh* UAshAssetSubsystem::BuildLand(int32 CX, int32 CY, bool bLater)
 	return Mesh;
 }
 
+bool UAshAssetSubsystem::IsLand(const UStaticMesh* Mesh) const
+{
+	if (Mesh) for (const TPair<FIntPoint, TObjectPtr<UStaticMesh>>& C : TerrainCells) if (C.Value == Mesh) return true;
+	return false;
+}
+
 void UAshAssetSubsystem::ForgetTerrainCell(int32 CX, int32 CY)
 {
 	TerrainCells.Remove(FIntPoint(CX, CY));

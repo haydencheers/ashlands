@@ -96,6 +96,41 @@ TEST(limp_falls_over_when_pushed) {
     }
 }
 
+TEST(limp_lies_still_on_a_slope) {
+    // Thirty degrees down along x.
+    const auto slope = [](const Limp::Point&, const Limp::Point& b, double thick, Limp::Point& stop, Limp::Point& out) {
+        out = {0.5, 0, 0.866};
+        const double deep = thick - (b[0] * out[0] + b[2] * out[2]);
+        if (deep <= 0) return false;
+        stop = {b[0] + out[0] * deep, b[1], b[2] + out[2] * deep};
+        return true;
+    };
+    Limp l;
+    l.build(somebody());
+    l.push({150, 0, 0});
+    double t = 0;
+    for (; t < 12 && !l.atRest(); t += 1.0 / 60) l.step(1.0 / 60, slope);
+    std::printf("    lies still on a slope after %.1f s, %.0f cm down it\n", t, std::hypot(l.at()[0][0], l.at()[0][2]));
+    CHECK(l.atRest());
+    CHECK(t < 7);
+}
+
+TEST(limp_is_put_right_without_being_moved) {
+    // The bones say each time that all of it belongs 5 cm further on: it stays where it is.
+    Limp l;
+    l.build(somebody());
+    for (int i = 0; i < 60; ++i) l.step(1.0 / 60, ground(0));
+    const auto middle = [&] { double x = 0; for (const auto& p : l.at()) x += p[0] / double(l.at().size()); return x; };
+    const double before = middle();
+    auto with = l.at();
+    for (auto& p : with) p[0] += 5;
+    l.agree(with, 0.6);
+    CHECK(std::abs(middle() - before) < 0.01);
+    const double low = l.at()[0][2];
+    l.raise(0, 12);
+    CHECK(std::abs(l.at()[0][2] - low - 12) < 0.001);
+}
+
 TEST(limp_keeps_its_neck_and_its_shape) {
     auto b = falling();
     b[3].folds = b[4].folds = 0.94;

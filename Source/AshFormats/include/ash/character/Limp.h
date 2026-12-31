@@ -26,6 +26,8 @@ public:
     void build(const std::vector<LimpBone>& bones);
     // Everything gets this speed (cm/s), what stands highest all of it and what is lowest a third: it tips over.
     void push(const Point& speed);
+    // Puts one joint higher by this much, without giving it speed.
+    void raise(int joint, double by);
     void hold(int bone, const Point& hand) { held_ = bone; hand_ = hand; still_ = 0; }
     void letGo() { held_ = -1; still_ = 0; }
     int held() const { return held_; }
@@ -35,6 +37,7 @@ public:
 
     const std::vector<Point>& at() const { return at_; }
     bool atRest() const { return held_ < 0 && still_ > 0.5; }
+    double moved() const { return moved_; }  // the farthest a joint went in the last step (cm)
     double stretch() const;         // how far the worst bone is from its length, as a part of it
 
 private:
@@ -49,8 +52,9 @@ private:
     int held_ = -1;
     Point hand_{}, tips_{};  // tips_: which way it goes over, for tipping_ seconds more
     double tipping_ = 0;
+    double down_ = 0;  // s that something of it has touched the ground since it was let go or pushed
     double still_ = 0, left_ = 0, moved_ = 0, lain_ = 0;  // moved_: the farthest a joint went in the last step; lain_: s it has lain on something, let go
-    double life() const;  // 1 to 0: how much of its motion it keeps
+    double life() const;
 };
 
 }  // namespace ash::character

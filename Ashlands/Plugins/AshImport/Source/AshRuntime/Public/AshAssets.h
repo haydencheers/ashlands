@@ -100,6 +100,7 @@ public:
 	// Where the actor for TerrainCell stands: the cell's south-west corner (the mesh is built relative to it).
 	static FVector TerrainOrigin(int32 X, int32 Y);
 	void ForgetTerrainCell(int32 X, int32 Y);
+	bool IsLand(const UStaticMesh* Mesh) const;  // the ground of a cell, as against anything standing on it
 	// For a cell that will be wanted: LandAhead works out its shape on another thread; LandReady goes on with it and is
 	// true once TerrainCell has nothing left to do, what is stood on included.
 	void LandAhead(int32 X, int32 Y);

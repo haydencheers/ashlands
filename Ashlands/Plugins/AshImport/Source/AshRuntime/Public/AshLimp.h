@@ -35,20 +35,27 @@ public:
 	FAshSlack Slack(const UAshPoseComponent& Body) const;
 	int32 Joints() const { return Of.Num(); }
 	double Stretch() const { return Net.stretch(); }
+	double Moved() const { return Net.moved(); }
 	// For Ash.LimpCheck.
 	void StepOn(double Floor, float Seconds);
 	double Mismatch(const UAshPoseComponent& Body, FString& Worst) const;
+	int32 Sunk(const UWorld* W, double& Deepest);  // how many joints are below the land, and how far (cm)
 	void Agree();  // the joints with where the bones put them
 	FString Tell(const UAshPoseComponent& Body) const;
 
 private:
 	TArray<FQuat> Turned() const;  // how far each joint has turned since it began
 	std::vector<ash::character::Limp::Point> Places() const;  // where the joints are if the bones between them neither stretch nor turn over
+	double Depth(const UWorld* W, const FVector& At, double Thick);  // below the land; nought or less: not
+	void StayAbove(const UWorld* W);
+	TWeakObjectPtr<UPrimitiveComponent> Land[2];  // that it lies on: two where cells meet
+	int32 Over = -1;                              // 1: it began above the land, 0: below it or where there is none
 	ash::character::Limp Net;
 	TArray<int32> Of;             // the bone of each joint
 	TArray<int32> JointOf;        // the joint of each bone; -1: goes with the bone before it
 	TArray<TArray<int32>> Kids;   // joints further out, by joint
 	TArray<int32> Up;             // the joint before
 	TArray<FVector> From;         // where the joints began
+	FVector Root = FVector::ZeroVector;  // of the first joint's bone, from the joint as it began: a cliff racer's is 2.5 m below the animal
 	TArray<FQuat> Began;          // how their bones were turned then, in the world
 };

@@ -26,7 +26,7 @@ void Limp::build(const std::vector<LimpBone>& bones) {
     was_ = at_;
     touches_.assign(bones.size(), 0);
     held_ = -1;
-    still_ = left_ = moved_ = lain_ = tipping_ = 0;
+    still_ = left_ = moved_ = lain_ = tipping_ = down_ = 0;
     const int n = int(bones.size());
     std::vector<std::vector<int>> kids(bones.size());
     std::vector<int> ends(bones.size(), 0);  // tips of limbs further out
@@ -90,9 +90,17 @@ void Limp::push(const Point& speed) {
     double low = at_[0][2], high = low;
     for (const P& p : at_) { low = std::min(low, p[2]); high = std::max(high, p[2]); }
     for (size_t i = 0; i < at_.size(); ++i) was_[i] = add(at_[i], speed, -kStep * (high - low < 1 ? 1 : 0.33 + 0.67 * (at_[i][2] - low) / (high - low)));
-    still_ = lain_ = 0;
+    still_ = lain_ = down_ = 0;
     tips_ = speed;
     tipping_ = 1.8;
+}
+
+void Limp::raise(int joint, double by) {
+    if (joint < 0 || size_t(joint) >= at_.size()) return;
+    P& at = at_[size_t(joint)];
+    P& was = was_[size_t(joint)];
+    at[2] += by;
+    was[2] = at[2];  // nor does it go on falling
 }
 
 double Limp::stretch() const {
@@ -118,9 +126,14 @@ void Limp::agree(const std::vector<Point>& with, double share) {
     // Less the calmer it is: what lies would never come to rest for being put right.
     share *= std::min(1.0, moved_ / 1.0);
     if (share < 0.02) return;
+    // None of it moves the body as a whole: a cliff racer went fifteen metres like that, uphill.
+    P all{};
+    size_t of = 0;
+    for (size_t i = 0; i < at_.size() && i < with.size(); ++i) if (int(i) != held_) { all = add(all, sub(with[i], at_[i])); ++of; }
+    if (!of) return;
     for (size_t i = 0; i < at_.size() && i < with.size(); ++i) {
         if (int(i) == held_) continue;
-        const P by = sub(with[i], at_[i]);
+        const P by = add(sub(with[i], at_[i]), all, -1.0 / double(of));
         at_[i] = add(at_[i], by, share);
         was_[i] = add(was_[i], by, share);
     }
@@ -207,9 +220,12 @@ void Limp::once(double dt, const Wall& wall) {
     // (a sixth of it on the ground, and as a whole it sinks no more: one who is still going down on the knees has not lain down)
     double sinks = 0;
     for (size_t i = 0; i < n; ++i) sinks += (began[i][2] - at_[i][2]) / double(n);
-    if (lain_ < 0.8 && (sinks > 12.0 * dt || tipping_ > 0)) lain_ = 0;
     const auto down = std::count(touches_.begin(), touches_.end(), uint8_t(1));
-    lain_ = held_ >= 0 ? 0 : size_t(down) * 6 >= n ? lain_ + dt : std::max(0.0, lain_ - dt);
+    down_ = held_ >= 0 ? 0 : down ? down_ + dt : down_;
+    // On a slope something always gives: three seconds after it came down it is time to lie still all the same.
+    const bool enough = down_ > 3.0 && down;
+    if (!enough && lain_ < 0.8 && (sinks > 12.0 * dt || tipping_ > 0)) lain_ = 0;
+    lain_ = held_ >= 0 ? 0 : enough || size_t(down) * 6 >= n ? lain_ + dt : std::max(0.0, lain_ - dt);
     if (const double slow = life(); held_ < 0 && slow < 1)
         for (size_t i = 0; i < n; ++i) at_[i] = add(began[i], sub(at_[i], began[i]), 0.02 + 0.98 * slow);
     double moved = 0;

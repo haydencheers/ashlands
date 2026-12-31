@@ -1,11 +1,14 @@
 #include "AshLimp.h"
 
 #include "AshActors.h"
+#include "AshAssets.h"
 #include "AshReference.h"
 #include "HAL/IConsoleManager.h"
 #include "UObject/UObjectIterator.h"
 #include "CollisionQueryParams.h"
 #include "CollisionShape.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/GameInstance.h"
 #include "Engine/HitResult.h"
 #include "Engine/SkinnedAsset.h"
 #include "Engine/World.h"
@@ -53,6 +56,8 @@ bool FAshLimpBody::Begin(const UAshPoseComponent& Body)
 	const FReferenceSkeleton& Ref = Asset->GetRefSkeleton();
 	const FTransform To = Body.GetComponentTransform();
 	const int32 N = Space.Num();
+	const TArray<FTransform> Locals = Body.LieLocals();  // as long as they are drawn
+	if (Locals.Num() != N || Body.BoneSpaceTransforms.Num() != N) return false;
 	Of.Reset();
 	JointOf.Init(-1, N);
 	From.Reset();
@@ -62,20 +67,51 @@ bool FAshLimpBody::Begin(const UAshPoseComponent& Body)
 	TArray<int32> Children;
 	Children.Init(0, N);
 	const TBitArray<> Real = LimpBones(Ref);
-	for (int32 I = 1; I < N; ++I) if (Real[I]) ++Children[Ref.GetParentIndex(I)];
+	// (what sits right on the bone before it and has nothing after it is the picture hung there, not a limb: a cliff racer has one on its very
+	// first bone, which is 2.5 m below the animal when it flies, and that was taken for its hips)
+	for (int32 I = N - 1; I > 0; --I)
+		if (Real[I] && (Children[I] > 0 || Locals[I].GetTranslation().Size() > 4.0)) ++Children[Ref.GetParentIndex(I)];
 	int32 First = 0;
 	while (First < N && Children[First] < 2) ++First;
 	if (First >= N) return false;
 	std::vector<ash::character::LimpBone> Bones;
+	// Turned as they are now, but as long as they are at the end of the last movement, since that is what they are drawn with: in a cliff racer's
+	// the wings move along the body, and it was drawn up to 45 cm lower than its joints lay.
+	TArray<FTransform> As = Space;
+	// The first joint is where its bone is, unless that is well away from all that hangs on it: then in the midst of those.
+	Root = FVector::ZeroVector;
+	{
+		const FVector At = (As[First] * To).GetLocation();
+		FVector Sum = FVector::ZeroVector;
+		double Nearest = DBL_MAX;
+		int32 Count = 0;
+		for (int32 I = First + 1; I < N; ++I)
+			if (Real[I] && Ref.GetParentIndex(I) == First && Locals[I].GetTranslation().Size() > 4.0)
+			{
+				const FVector Kid = (Locals[I] * As[First] * To).GetLocation();
+				Sum += Kid;
+				Nearest = FMath::Min(Nearest, FVector::Dist(Kid, At));
+				++Count;
+			}
+		if (Count && Nearest > 40.0) Root = At - Sum / Count;
+	}
 	for (int32 I = First; I < N && Of.Num() < 60; ++I)
 	{
+		// One that is no joint is drawn as the movement ends, whatever it did before.
+		if (I > First)
+			if (const int32 P = Ref.GetParentIndex(I); P >= First)
+			{
+				As[I] = Locals[I] * As[P];
+				if (Real[I]) As[I].SetRotation(Space[I].GetRotation());
+			}
 		if (I != First && !Real[I]) continue;
 		int32 Above = I == First ? -1 : Ref.GetParentIndex(I);
 		while (Above >= 0 && JointOf[Above] < 0) Above = Ref.GetParentIndex(Above);
 		if (I != First && Above < 0) continue;  // beside the first, not after it
-		const FTransform W = Space[I] * To;
+		FTransform W = As[I] * To;
+		if (I == First) W.AddToTranslation(-Root);
 		const double Long = Above >= 0 ? FVector::Dist(W.GetLocation(), From[JointOf[Above]]) : 0.0;
-		if (Above >= 0 && Long < 4.0) continue;  // as good as the one before
+		if (Above >= 0 && Long < 4.0) { As[I] = Locals[I] * As[Ref.GetParentIndex(I)]; continue; }  // as good as the one before
 		JointOf[I] = Of.Num();
 		Of.Add(I);
 		Up.Add(Above >= 0 ? JointOf[Above] : -1);
@@ -112,6 +148,43 @@ void FAshLimpBody::Hand(const FVector& At) { if (Net.held() >= 0) Net.hold(Net.h
 FVector FAshLimpBody::Held() const { return LimpVec(Net.at()[size_t(FMath::Max(0, Net.held()))]); }
 FVector FAshLimpBody::Middle() const { return LimpVec(Net.at()[0]); }
 
+// The land is a thin shell: whatever gets below it falls on for ever and draws the rest after it. The tail of a guar that dies on a slope begins
+// there, since the body stood level.
+double FAshLimpBody::Depth(const UWorld* W, const FVector& At, double Thick)
+{
+	const FVector High = At + FVector(0, 0, 400), Low = At - FVector(0, 0, Thick);
+	FHitResult Hit;
+	for (const TWeakObjectPtr<UPrimitiveComponent>& L : Land)
+		if (L.IsValid() && L->LineTraceComponent(Hit, High, At - FVector(0, 0, 3000), FCollisionQueryParams(SCENE_QUERY_STAT(AshLimpLand), true))) return Hit.ImpactPoint.Z - Low.Z;
+	const UAshAssetSubsystem* Assets = W->GetGameInstance() ? W->GetGameInstance()->GetSubsystem<UAshAssetSubsystem>() : nullptr;
+	TArray<FHitResult> All;
+	if (Assets) W->LineTraceMultiByObjectType(All, High, At - FVector(0, 0, 3000), FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionQueryParams(SCENE_QUERY_STAT(AshLimpLand), true));
+	for (const FHitResult& H : All)
+		if (const UStaticMeshComponent* C = Cast<UStaticMeshComponent>(H.GetComponent()); C && Assets->IsLand(C->GetStaticMesh()))
+		{
+			Land[1] = Land[0];
+			Land[0] = H.GetComponent();
+			return H.ImpactPoint.Z - Low.Z;
+		}
+	return -1.0;
+}
+
+void FAshLimpBody::StayAbove(const UWorld* W)
+{
+	if (Over < 0) Over = Depth(W, Middle(), 0.0) <= 0.0 && Land[0].IsValid() ? 1 : 0;
+	if (Over == 0) return;
+	for (int32 J = 0; J < Of.Num(); ++J)
+		if (const double Deep = Depth(W, LimpVec(Net.at()[size_t(J)]), 3.0); Deep > 0.0) Net.raise(J, Deep);  // all of it: from below, the land holds it under
+}
+
+int32 FAshLimpBody::Sunk(const UWorld* W, double& Deepest)
+{
+	int32 N = 0;
+	for (int32 J = 0; J < Of.Num(); ++J)
+		if (const double Deep = Depth(W, LimpVec(Net.at()[size_t(J)]), 0.0); Deep > 0.0) { ++N; Deepest = FMath::Max(Deepest, Deep); }
+	return N;
+}
+
 void FAshLimpBody::Step(const UAshPoseComponent& Body, float Seconds)
 {
 	const UWorld* W = Body.GetWorld();
@@ -131,6 +204,7 @@ void FAshLimpBody::Step(const UAshPoseComponent& Body, float Seconds)
 		return true;
 	});
 	Agree();
+	if (!Net.atRest()) StayAbove(W);
 }
 
 TArray<FQuat> FAshLimpBody::Turned() const
@@ -175,7 +249,7 @@ FAshSlack FAshLimpBody::Slack(const UAshPoseComponent& Body) const
 		if (const int32 J = JointOf[I]; J >= 0)
 		{
 			Own.SetRotation(((Above * To).GetRotation().Inverse() * By[J] * Began[J]).GetNormalized());
-			if (J == 0) { Own.SetLocation((Above * To).InverseTransformPosition(Now(0))); Out.Root = FVector3f(Own.GetLocation()); }
+			if (J == 0) { Own.SetLocation((Above * To).InverseTransformPosition(Now(0) + By[0].RotateVector(Root))); Out.Root = FVector3f(Own.GetLocation()); }
 		}
 		Space.Add(Own * Above);
 		Out.Turns.Add(FQuat4f(Own.GetRotation()));

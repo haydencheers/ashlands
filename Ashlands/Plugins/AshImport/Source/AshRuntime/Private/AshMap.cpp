@@ -223,6 +223,47 @@ public:
 		float High = -1e9f;  // original units
 	};
 	TArray<FDot> Dots;  // the quests' targets, the active quest's last
+	struct FPlanDot
+	{
+		FVector At = FVector::ZeroVector;  // original units: the target, or the door on the way to it
+		float Radius = 0.f;                // outdoors, an area to search
+		FString Label, Title;
+		bool bActive = false;
+	};
+	TArray<FPlanDot> PlanDots;  // the same on the map of the surroundings
+	// Where such a mark is drawn: what lies beyond the picture at its rim, on the way there.
+	FVector2D PlanMark(FVector2D Size, const FPlanDot& D, bool* bBeyond = nullptr) const
+	{
+		const FVector2D P = PlanAt(Size, FVector2D(D.At)), Mid = PlanAt(Size, FVector2D(Stands));
+		const FBox2D Rim(FVector2D(Rows.IsEmpty() ? 46.0 : 400.0, 106.0), Size - FVector2D(46, 76));  // clear of the heading and the list
+		if (P.X >= 46.0 && P.Y >= 66.0 && P.X <= Rim.Max.X && P.Y <= Rim.Max.Y && !OnList(P, Size)) return P;
+		if (bBeyond) *bBeyond = !Rim.IsInside(P);
+		if (Rim.IsInside(P)) return P;
+		// From where the player stands when that is in the picture, else from its middle.
+		const FVector2D From = Rim.IsInside(Mid) ? Mid : Size * 0.5, Way = P - From;
+		double Part = 1.0;
+		if (Way.X > 0.0) Part = FMath::Min(Part, (Rim.Max.X - From.X) / Way.X);
+		if (Way.X < 0.0) Part = FMath::Min(Part, (Rim.Min.X - From.X) / Way.X);
+		if (Way.Y > 0.0) Part = FMath::Min(Part, (Rim.Max.Y - From.Y) / Way.Y);
+		if (Way.Y < 0.0) Part = FMath::Min(Part, (Rim.Min.Y - From.Y) / Way.Y);
+		return From + Way * Part;
+	}
+	bool PickOnPlan(FVector2D Size, FVector2D At)
+	{
+		// Several quests may go by one door: each click takes the next of them.
+		TArray<FString> Titles;
+		int32 Now = INDEX_NONE;
+		for (const FPlanDot& D : PlanDots)
+			if ((PlanMark(Size, D) - At).SizeSquared() <= 18.0 * 18.0)
+			{
+				if (D.bActive) Now = Titles.AddUnique(D.Title);
+				else Titles.AddUnique(D.Title);
+			}
+		Titles.Sort();
+		if (Titles.IsEmpty()) return false;
+		for (const FPlanDot& D : PlanDots) if (D.bActive && Now != INDEX_NONE) Now = Titles.Find(D.Title);
+		return PickTitle(Titles[Now == INDEX_NONE ? 0 : (Now + 1) % Titles.Num()], Size);
+	}
 	struct FRow { FString Quest, Title, Goal; bool bActive = false, bPlaced = false; };
 	TArray<FRow> Rows;  // the quests to choose from
 	int32 Chosen = 0, FirstRow = 0;
@@ -444,6 +485,7 @@ public:
 				NoteHere(Size, At);
 				return FReply::Handled().ReleaseMouseCapture();
 			}
+			else PickOnPlan(Size, At);
 		}
 		return FReply::Handled().ReleaseMouseCapture();
 	}
@@ -466,7 +508,11 @@ public:
 	{
 		const int32 D = DotAt(Size, At);
 		if (D == INDEX_NONE) return false;
-		const int32 I = Rows.IndexOfByPredicate([&](const FRow& R) { return R.Title == Dots[D].Title; });
+		return PickTitle(Dots[D].Title, Size);
+	}
+	bool PickTitle(const FString& Title, FVector2D Size)
+	{
+		const int32 I = Rows.IndexOfByPredicate([&](const FRow& R) { return R.Title == Title; });
 		if (I == INDEX_NONE) return false;
 		Choose(I, Size);
 		if (!Rows[I].bActive) Pick(I);
@@ -797,6 +843,36 @@ public:
 			DrawBox(Out, Layer + 1, G, P, {12, 12}, FLinearColor(0.02f, 0.01f, 0.f), PI / 4);
 			DrawBox(Out, Layer + 2, G, P, {8, 8}, Shade, PI / 4);
 			Texts.Add({P + FVector2D(0, 16), D.To, Shade});
+		}
+		// What the quests ask for: where it is in this place, or the door that leads there. Their names have the first word.
+		for (int32 I = PlanDots.Num() - 1; I >= 0; --I)
+		{
+			const FPlanDot& D = PlanDots[I];
+			bool bBeyond = false;
+			const FVector2D P = PlanMark(Size, D, &bBeyond);
+			const bool bLit = Rows.IsValidIndex(Chosen) && Rows[Chosen].Title == D.Title, bOther = OtherStorey(D.At.Z);
+			const FLinearColor Shade = (D.bActive ? kQuest : bLit ? kLitQuest : kOtherQuest) * (bOther ? 0.8f : 1.f);
+			const double Side = D.bActive || bLit ? 11 : 9;
+			if (D.Radius > 0.f)
+			{
+				TArray<FVector2f> Ring;
+				for (int32 K = 0; K <= 48; ++K) Ring.Add(FVector2f(PlanAt(Size, FVector2D(D.At) + FVector2D(FMath::Cos(K * 2.0 * PI / 48), FMath::Sin(K * 2.0 * PI / 48)) * D.Radius)));
+				FSlateDrawElement::MakeLines(Out, Layer + 3, G.ToPaintGeometry(), Ring, ESlateDrawEffect::None, Shade, true, D.bActive || bLit ? 2.5f : 1.2f);
+			}
+			if (D.Radius <= 0.f || bBeyond)
+			{
+				DrawBox(Out, Layer + 3, G, P, {Side + 5, Side + 5}, FLinearColor(0.f, 0.02f, 0.05f), PI / 4);
+				DrawBox(Out, Layer + 4, G, P, {Side, Side}, Shade, PI / 4);
+			}
+			if (bBeyond)  // and which way it is from there
+			{
+				const FVector2D Way = (PlanAt(Size, FVector2D(D.At)) - P).GetSafeNormal(), Across(-Way.Y, Way.X);
+				FSlateDrawElement::MakeLines(Out, Layer + 4, G.ToPaintGeometry(), TArray<FVector2D>{P + Way * 14.0 + Across * 7.0, P + Way * 22.0, P + Way * 14.0 - Across * 7.0}, ESlateDrawEffect::None, Shade, true, 2.5f);
+			}
+			FVector2D Name = P + FVector2D(0, bBeyond && P.Y > Size.Y * 0.5 ? -22 : 20);
+			const FString Text = !bOther ? D.Label : D.Label + (FAshPlan::StoreyOf(D.At.Z) > Storey ? TEXT(" (higher up)") : TEXT(" (further down)"));
+			const int32 Points = D.bActive || bLit ? 12 : 10;
+			if (Labels.Place(Name, Text, Points)) DrawLabel(Out, Layer + 5, G, Name, Text, Points, Shade);
 		}
 		Texts.StableSort([&](const FLabel& A, const FLabel& B) { return FVector2D::DistSquared(A.At, Cursor) < FVector2D::DistSquared(B.At, Cursor); });
 		for (FLabel& L : Texts) if (Labels.Place(L.At, L.Text, 11)) DrawLabel(Out, Layer + 3, G, L.At, L.Text, 11, L.Shade);
@@ -1554,6 +1630,27 @@ bool UAshMapSubsystem::ClickQuest(const FString& Quest)
 	return false;
 }
 int32 UAshMapSubsystem::MapQuests() const { return Window.IsValid() ? Window->Rows.Num() : 0; }
+TArray<FString> UAshMapSubsystem::PlanQuests() const
+{
+	TArray<FString> Out;
+	const FVector2D Size(1600, 900);
+	if (Window.IsValid())
+		for (const SAshMapWindow::FPlanDot& D : Window->PlanDots)
+		{
+			bool bBeyond = false;
+			const FVector2D P = Window->PlanMark(Size, D, &bBeyond);
+			Out.Add(FString::Printf(TEXT("%s%s%s at %.0f %.0f"), D.bActive ? TEXT("*") : TEXT(""), *D.Label, bBeyond ? TEXT(" (beyond)") : Window->OtherStorey(D.At.Z) ? TEXT(" (other storey)") : TEXT(""), P.X, P.Y));
+		}
+	return Out;
+}
+bool UAshMapSubsystem::ClickOnPlan(const FString& Label)
+{
+	const FVector2D Size(1600, 900);
+	if (Window.IsValid())
+		for (const SAshMapWindow::FPlanDot& D : Window->PlanDots)
+			if (D.Label.Contains(Label)) return Window->PickOnPlan(Size, Window->PlanMark(Size, D) + FVector2D(2, 2));
+	return false;
+}
 double UAshMapSubsystem::MapLifted(const FString& Name) const { return Window.IsValid() ? Window->Lifted(Name) : -1.0; }
 FString UAshMapSubsystem::MapChosen() const { return Window.IsValid() && Window->Rows.IsValidIndex(Window->Chosen) ? Window->Rows[Window->Chosen].Quest : FString(); }
 
@@ -1563,6 +1660,7 @@ void UAshMapSubsystem::FillQuests()
 	if (!Window.IsValid() || !Quests) return;
 	const FString Was = Window->Rows.IsValidIndex(Window->Chosen) ? Window->Rows[Window->Chosen].Title : FString();
 	Window->Dots.Reset();
+	Window->PlanDots.Reset();
 	Window->Rows.Reset();
 	const auto Add = [this](const FAshQuestMark& M)
 	{
@@ -1571,6 +1669,7 @@ void UAshMapSubsystem::FillQuests()
 		for (const FAshQuestSpot& S : M.Spots)
 		{
 			bPlaced = true;
+			if (S.bHere) Window->PlanDots.Add({FVector(S.At, S.AtHigh), S.bAreaHere ? S.Radius : 0.f, S.Label, M.Quest, bActive});
 			if (S.bOutside) Window->Dots.Add({Pixel(S.Outside), S.Radius / kMapCell * kPixels, S.Label, M.Quest, bActive, S.Radius > 0.f ? -1e9f : S.High});
 		}
 		// IDs that share a title are one quest in the list, as in the journal: the newest stands for them.
@@ -1587,6 +1686,7 @@ void UAshMapSubsystem::FillQuests()
 		if (Current.IsSet() && Current.bFinished) Add(Current);
 		for (const FAshQuestMark& M : Quests->Open(QuestCell, QuestHere, LastOutside)) Add(M);
 	}
+	Window->PlanDots.StableSort([](const SAshMapWindow::FPlanDot& A, const SAshMapWindow::FPlanDot& B) { return !A.bActive && B.bActive; });
 	Window->Dots.StableSort([](const SAshMapWindow::FDot& A, const SAshMapWindow::FDot& B) { return !A.bActive && B.bActive; });
 	int32 At = Window->Rows.IndexOfByPredicate([&](const SAshMapWindow::FRow& R) { return Was.IsEmpty() ? R.bActive : R.Title == Was; });
 	Window->Chosen = FMath::Max(0, At);

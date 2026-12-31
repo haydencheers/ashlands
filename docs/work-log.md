@@ -1115,3 +1115,7 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 ### Everything about the hang in one place (1 January 2027)
 - `docs/gpu-hang.md`, at the owner's wish, for a second look by Fable: every hang with a log side by side, what was tried and what it is worth, what is refuted, what stands open, how to run a trial. Logs and scripts are gathered in `build/hang/`.
 - **Corrected:** that people had been put into the world just before *every* hang (written above, and told to the owner) is wrong. It holds for two of eleven. Nine of eleven came within 14 s of a game's first frame.
+
+### Quests on the map of the surroundings (1 January 2027)
+- **At the owner's wish:** the targets are marked on the local map as on that of the world: who is in the room where they stand, others at the door on the way to them, areas as a ring. On another storey they are dimmer and say "higher up" or "further down". What lies beyond the picture stands at its rim with an arrow, clear of the heading and the list. A click follows the quest; at a door that several quests share each click takes the next.
+- **Checked:** one new case, eight others about the map; looked at in two houses in Balmora and in Seyda Neen. Not the whole suite.

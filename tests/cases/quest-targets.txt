@@ -302,3 +302,28 @@ tags: quick
 cell: Balmora, Guild of Mages
 run Journal A1_4_MuzgobInformant 15
 wait objective ~ about "Nerevarine cult" within 5
+
+# The map of the surroundings bears the quests' marks as well: who is in the room, the door on the way to who is not, another storey, and what lies beyond the picture
+# at its rim. A click follows the quest (the owner, 1 January 2027).
+case: quests-are-marked-on-the-map-of-the-surroundings
+cell: Balmora, Guild of Fighters
+run Journal FG_RatHunt 10
+run Journal FG_Egg_Poachers 10
+wait marked-quest == fg_egg_poachers within 5
+do Ash.Map
+wait map-open == 1 within 3
+expect map-local == 1
+expect map-quests-here ~ Drarayne Thelas
+expect map-click-here Drarayne == 1
+expect marked-quest == fg_rathunt
+expect map-quests-here ~ *Drarayne Thelas
+do Ash.Map
+wait map-open == 0 within 3
+# and the giver, standing in the room
+go Balmora, Drarayne Thelas' House
+wait here drarayne thelas == 1 within 3
+do Ash.Map
+wait map-open == 1 within 3
+expect map-quests-here ~ Drarayne Thelas
+do Ash.Map
+wait map-open == 0 within 3

@@ -788,6 +788,7 @@ private:
 			}
 			if (Head == TEXT("map-local")) return N(Map->ShowsPlan() ? 1 : 0);
 			if (Head == TEXT("map-storey")) return N(Map->PlanStorey());
+			if (Head == TEXT("map-quests-here")) return Yes(FString::Join(Map->PlanQuests(), TEXT("; ")));
 			if (Head == TEXT("map-doors")) return Yes(FString::Join(Map->PlanDoors(), TEXT("; ")));
 			if (Head == TEXT("map-notes")) return Yes(FString::Join(Map->PlanNotes(), TEXT("; ")));
 			if (Head == TEXT("room-seen"))  // whether the plan of this room has a point (original units), on the storey nearest to z
@@ -804,6 +805,7 @@ private:
 			if (Head == TEXT("map-3d")) return N(Map->Has3D() ? 1 : 0);
 			if (Head == TEXT("map-lifted")) return N(Map->MapLifted(Rest));  // how far above the ground that door or target is shown, original units
 			if (Head == TEXT("map-chosen")) return Yes(Map->MapChosen());
+			if (Head == TEXT("map-click-here")) return N(Map->ClickOnPlan(Rest) ? 1 : 0);  // as a click on the mark with that name, on the map of the surroundings
 			if (Head == TEXT("map-click")) return N(Map->ClickQuest(Low) ? 1 : 0);
 			if (Head == TEXT("map-x") || Head == TEXT("map-y"))  // the map point seen at a part (0-1) of the open map
 			{

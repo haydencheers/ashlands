@@ -624,7 +624,7 @@ void AshHold::Tick(UGameInstance* GI, float DeltaTime)
 		if (!B.Actor.IsValid() || !Dead(B.Ref.Get())) { Grip.Bodies.RemoveAtSwap(I); continue; }
 		if (Sc && Sc->IsMenuMode()) { B.Limp->Halt(); continue; }  // menus stop the world
 		Trail(B, DeltaTime);
-		if (!B.Limp->AtRest() && (B.Age += DeltaTime) < (B.Limp->Middle().Z < B.Limp->Surface + 20.f ? 25.f : 10.f)) continue;  // (from the bottom up it takes a while)
+		if (!B.Limp->AtRest() && (B.Age += DeltaTime) < (B.Limp->Middle().Z < B.Limp->Surface + 20.f ? 90.f : 10.f)) continue;  // (from the bottom up it takes a while)
 		KeepBody(B);
 		Grip.Bodies.RemoveAtSwap(I);
 	}

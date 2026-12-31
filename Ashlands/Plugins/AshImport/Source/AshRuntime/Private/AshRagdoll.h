@@ -67,6 +67,6 @@ private:
 	float Since = 0.f, Wildest = 0.f, Stiff = 0.f;
 	TArray<float> Floats, Thick;
 	FQuat Stand = FQuat::Identity;    // of the first piece, as the skeleton stands
-	bool bBeast = false, bWet = false;
+	bool bBeast = false, bWet = false, bOver = false;  // bOver: it has been on its side
 	float Side = 1.f;                 // to which it falls
 };

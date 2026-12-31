@@ -130,7 +130,7 @@ bool FAshRagdoll::Make(UPrimitiveComponent& Owner, const TArray<FAshRagdollBone>
 	for (const FAshRagdollBone& B : Bones) { Floats.Add(B.Floats); Thick.Add(B.Thick); }
 	Stand = Bones[0].Stand;
 	bBeast = Bones[0].bBeast;
-	bWet = false;
+	bWet = bOver = false;
 	Stiff = CVarAshBeastStiff.GetValueOnGameThread();
 	Side = FMath::RandBool() ? 1.f : -1.f;
 	GRagdolls.Add(this);
@@ -315,14 +315,17 @@ void FAshRagdoll::Step(float Seconds, float Surface)
 		return;
 	}
 	// A beast goes over onto its side, steadily: pushes alone left the stocky ones sitting on their legs.
-	const bool bTips = bBeast && Lean() < 78.0 && Since < 3.5f;
+	// (Held there until it lies: let go at once, the legs sprang back and set a rat on its feet again.)
+	const double Leans = bBeast ? Lean() : 0.0;
+	const bool bTips = bBeast && Leans < 88.0 && Since < 5.f;
+	bOver |= Leans > 60.0;
 	if (bTips)
 	{
 		const FVector Axis = (Turn(0) * Stand.Inverse()).RotateVector(FVector(0, -1, 0)).GetSafeNormal2D() * Side, Middle = At(0);
-		const double Most = FMath::Min(26.0, 2600.0 / FMath::Max(60.f, Tall)), Turns = Pieces[0]->GetUnrealWorldAngularVelocityInRadians() | Axis;
-		const double By = Most * FMath::Clamp((3.2 - Turns) / 2.0, 0.0, 1.0);
+		const double Most = FMath::Min(110.0, 4600.0 / FMath::Max(40.f, Tall)), Turns = Pieces[0]->GetUnrealWorldAngularVelocityInRadians() | Axis;
+		const double By = Most * FMath::Clamp((3.2 - Turns) / 2.0, 0.0, 1.0) * FMath::Clamp((92.0 - Leans) / 30.0, 0.0, 1.0);
 		for (int32 I = 0; I < Pieces.Num(); ++I) Pieces[I]->AddForce((Axis ^ (At(I) - Middle)).GetClampedToMaxSize(90.0) * By, false, true);
-		Down = 0.f;
+		if (!bOver) Down = 0.f;
 	}
 	// Who has come down on their heels and sits there in balance tips over.
 	if (!bBeast && Nudges < 3 && Tall > 100.f && Down > 0.7f * (Nudges + 1))
@@ -337,7 +340,7 @@ void FAshRagdoll::Step(float Seconds, float Surface)
 	const float Calm = FMath::Clamp((Down - 1.6f) / 2.5f, 0.f, 1.f);
 	// Down, a beast's legs give way: stiff, they would prop it up half way over.
 	if (bBeast)
-		if (const float Now = CVarAshBeastStiff.GetValueOnGameThread() * FMath::GetMappedRangeValueClamped(FVector2f(0.2f, 1.f), FVector2f(1.f, 0.1f), Down); FMath::Abs(Now - Stiff) > 2.f)
+		if (const float Now = CVarAshBeastStiff.GetValueOnGameThread() * FMath::GetMappedRangeValueClamped(FVector2f(0.2f, 1.f), FVector2f(1.f, 0.1f), bOver ? 1.f : Down); FMath::Abs(Now - Stiff) > 2.f)
 		{
 			Stiff = Now;
 			for (FConstraintInstance* C : Joints) C->SetAngularDriveParams(Stiff, CVarAshStiff.GetValueOnGameThread(), 0.f);

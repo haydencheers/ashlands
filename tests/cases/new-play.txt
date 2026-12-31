@@ -751,7 +751,7 @@ wait here fargoth >= 1 within 3
 pause 0.5
 run @fargoth: SetHealth 0
 wait limp fargoth == 1 within 3
-wait things-moving == 0 within 28
+wait things-moving == 0 within 60
 expect under-water fargoth > -15
 expect under-water fargoth < 35
 face fargoth
@@ -760,7 +760,7 @@ wait holds == fargoth within 2
 do Ash.Move -1 0 2
 pause 2.2
 do Ash.PadHold Gamepad_FaceButton_Bottom 0
-wait things-moving == 0 within 28
+wait things-moving == 0 within 60
 expect under-water fargoth > -15
 expect under-water fargoth < 35
 do Ash.Save afloat
@@ -772,11 +772,11 @@ expect under-water fargoth < 35
 run PlaceAtPC "rat" 1 150 0
 wait here rat >= 1 within 3
 run @rat: SetHealth 0
-wait things-moving == 0 within 28
+wait things-moving == 0 within 60
 expect under-water rat > -15
 expect under-water rat < 35
 run PlaceAtPC "centurion_sphere" 1 200 0
 wait here centurion_sphere >= 1 within 3
 run @centurion_sphere: SetHealth 0
-wait things-moving == 0 within 28
+wait things-moving == 0 within 60
 expect under-water centurion_sphere > 80

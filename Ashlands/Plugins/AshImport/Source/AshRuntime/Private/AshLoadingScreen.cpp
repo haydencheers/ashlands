@@ -176,6 +176,16 @@ void SAshLoadingScreen::SetupForNextLoad(const FString& Title)
 {
 	Begin(0);  // nothing is known of it yet
 	if (!IsMoviePlayerEnabled()) { UE_LOG(LogTemp, Display, TEXT("Loading screen: movie player off")); return; }
+	// The engine starts a thread for each of these, and each keeps one of 512 places for good: after 466 of them in one sitting the game ended with "Maximum
+	// number of Threads exceeded" (31 December 2026, going from room to room). Before that the picture stands still while the place loads, without a screen.
+	static int32 Screens = 0;
+	constexpr int32 kMostScreens = 380;
+	if (++Screens > kMostScreens)
+	{
+		UE_LOG(LogTemp, Display, TEXT("Loading screen: none, this would be the %dth of one sitting"), Screens);
+		GetMoviePlayer()->SetupLoadingScreen(FLoadingScreenAttributes());
+		return;
+	}
 	UE_LOG(LogTemp, Display, TEXT("Loading screen: %s"), Title.IsEmpty() ? TEXT("Vvardenfell") : *Title);
 	FLoadingScreenAttributes A;
 	A.bAutoCompleteWhenLoadingCompletes = true;

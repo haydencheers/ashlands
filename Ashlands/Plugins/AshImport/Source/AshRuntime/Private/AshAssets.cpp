@@ -440,7 +440,7 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 	// The small marker the editor shows for what is only a sound or a script is nothing to walk into (the owner stood on one in a tomb);
 	// the other of the kind, a box, is an invisible wall.
 	const bool bMarker = Out.bEditorOnly && Key.EndsWith(TEXT("/editormarker.nif"));
-	Out.bNoCollision = bMarker || !Out.bEditorOnly && (bScum || Hint.noCollision || (Hint.hasCollisionRoot && Collision.empty()));
+	Out.bNoCollision = bMarker || (!Out.bEditorOnly && (bScum || Hint.noCollision || (Hint.hasCollisionRoot && Collision.empty())));
 	// What is only to be looked at (the water of a pond) is left out of what is solid.
 	if (const auto Through = [](const ash::nif::MeshPart* P) { return P->walkedThrough; }; Collision.empty() && std::any_of(Visual.begin(), Visual.end(), Through))
 	{

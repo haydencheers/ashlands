@@ -262,7 +262,9 @@ TEST(lively_our_own_plugin_is_sound) {
     // Near none of them, wherever it adds.
     for (const Enemies& e : p.enemies)
         for (int y = -11; y <= -6; ++y)
-            for (int x = -6; x <= 0; ++x)
-                for (const nav::Point& at : Ground(world(), x, y, e, quests).points())
+            for (int x = -6; x <= 0; ++x) {
+                const Ground ground(world(), x, y, e, quests);  // named: a temporary would be gone before the loop runs
+                for (const nav::Point& at : ground.points())
                     for (const Circle& q : quests) CHECK(metres(at[0], at[1], q.x, q.y) >= (q.radius > 0 ? q.radius / kMetre : e.clear.quests) - 0.01f);
+            }
 }

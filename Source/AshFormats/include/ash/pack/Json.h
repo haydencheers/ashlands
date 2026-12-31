@@ -17,6 +17,14 @@ struct ASH_API Json {
     std::vector<Json> items;
     std::vector<std::pair<std::string, Json>> fields;
 
+    // Written out in the source file: a pair with a Json in it can only be made once Json is whole (clang with libstdc++ or libc++).
+    Json();
+    ~Json();
+    Json(const Json&);
+    Json(Json&&) noexcept;
+    Json& operator=(const Json&);
+    Json& operator=(Json&&) noexcept;
+
     // A missing field or item gives a Null value, so lookups can be chained.
     const Json& operator[](std::string_view key) const;
     const Json& at(size_t i) const;

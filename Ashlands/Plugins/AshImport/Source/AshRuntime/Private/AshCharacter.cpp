@@ -606,7 +606,7 @@ bool UAshCharacterSubsystem::CanLevelUp()
 
 int32 UAshCharacterSubsystem::LevelGain(int32 Attribute)
 {
-	if (!Pc().attributes || !AttributeIncreases.IsValidIndex(Attribute)) AttributeIncreases.SetNumZeroed(ash::character::AttributeCount);
+	if (!AttributeIncreases.IsValidIndex(Attribute)) AttributeIncreases.SetNumZeroed(ash::character::AttributeCount);
 	const int32 Gain = Attribute == ash::character::Luck ? 1 : ash::social::levelUpGain(AttributeIncreases[Attribute]);
 	return FMath::Clamp(100 - Pc().attributes[Attribute], 0, Gain);
 }
@@ -788,7 +788,7 @@ FString UAshCharacterSubsystem::BuiltSoFar() const
 	FString Out;
 	for (int32 I = 0; I < Built.Num(); ++I)
 		Out += (I == 0 ? TEXT("") : I == 1 ? TEXT(".  Attributes: ") : I == 3 ? TEXT(".  Major: ") : I == 8 ? TEXT(".  Minor: ") : TEXT(", "))
-			+ FString(UTF8_TO_TCHAR(I == 0 ? specializationName(Built[I]) : I < 3 ? attributeName(Built[I]) : skillName(Built[I])));
+			+ FString(UTF8_TO_TCHAR((I == 0 ? specializationName(Built[I]) : I < 3 ? attributeName(Built[I]) : skillName(Built[I]))));
 	return Out;
 }
 

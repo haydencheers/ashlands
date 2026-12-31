@@ -78,7 +78,7 @@ std::string numberText(const Spec& s, double v) {
         }
         case 'c': {
             f += "c";
-            std::snprintf(buf, sizeof buf, f.c_str(), int(unsigned char(int(v))));
+            std::snprintf(buf, sizeof buf, f.c_str(), int(static_cast<unsigned char>(int(v))));
             break;
         }
         case 's':

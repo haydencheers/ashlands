@@ -36,6 +36,8 @@
 #include <namedpipeapi.h>
 #include <handleapi.h>
 #include "Windows/HideWindowsPlatformTypes.h"
+#elif PLATFORM_LINUX
+#include <fcntl.h>
 #endif
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshFilm, Log, All);
@@ -123,7 +125,12 @@ bool WidePipe(void*& Read, void*& Write)
 	Write = W;
 	return true;
 #else
-	return FPlatformProcess::CreatePipe(Read, Write);
+	if (!FPlatformProcess::CreatePipe(Read, Write)) return false;
+#if PLATFORM_LINUX
+	// Most that a user may have without asking for more (/proc/sys/fs/pipe-max-size); 64 KB if it is refused.
+	::fcntl(static_cast<FPipeHandle*>(Write)->GetHandle(), F_SETPIPE_SZ, 1 << 20);
+#endif
+	return true;
 #endif
 }
 

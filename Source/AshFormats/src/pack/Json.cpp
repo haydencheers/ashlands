@@ -1,5 +1,6 @@
 #include "ash/pack/Json.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 
@@ -94,6 +95,13 @@ const Json& Json::operator[](std::string_view key) const {
     for (const auto& f : fields) if (f.first == key) return f.second;
     return kNull;
 }
+Json::Json() = default;
+Json::~Json() = default;
+Json::Json(const Json&) = default;
+Json::Json(Json&&) noexcept = default;
+Json& Json::operator=(const Json&) = default;
+Json& Json::operator=(Json&&) noexcept = default;
+
 const Json& Json::at(size_t i) const { return i < items.size() ? items[i] : kNull; }
 
 bool Json::parse(std::string_view s, Json& out, size_t* stoppedAt) {

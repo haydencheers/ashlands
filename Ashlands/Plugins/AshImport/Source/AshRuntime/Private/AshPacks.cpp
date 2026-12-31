@@ -569,9 +569,13 @@ const std::vector<std::vector<ash::nif::MeshPart>>& UAshAssetSubsystem::PackBody
 		if (!FFileHelper::LoadFileToArray(Bytes, *PacksFromUtf8(File)))
 			Err = "cannot be read";
 		else if (ash::pack::readGlb(Bytes.GetData(), size_t(Bytes.Num()), G, Err))
+		{
 			for (const ash::pack::GlbPart& P : G.parts)
+			{
 				if (P.positions.size() > 65535) Err = "more than 65,535 corners in one part";
 				else if (!From->materials.count(P.material)) Err = "the pack has no material '" + P.material + "'";
+			}
+		}
 		if (Err.empty() && G.parts.empty()) Err = "has no triangles";
 		if (!Err.empty())
 		{

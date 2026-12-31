@@ -798,7 +798,7 @@ void UAshCombatComponent::Retreat(float DeltaTime, const AActor* From)
 			if (Score > Best) { Best = Score; FleeWay = Dir; }
 		}
 		FleeKeep = 0.8f;
-		if (FleeWay.IsZero() || FVector::Dist2D(Loc, From->GetActorLocation()) < 200.f && (FleeWay | Away) < -0.8f)
+		if (FleeWay.IsZero() || (FVector::Dist2D(Loc, From->GetActorLocation()) < 200.f && (FleeWay | Away) < -0.8f))
 		{
 			// Cornered: turn and fight.
 			FleeWay = FVector::ZeroVector;

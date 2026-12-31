@@ -732,9 +732,9 @@ void UAshServicesSubsystem::ShowBarter()
 				AshCount::Ask(GetGameInstance(), FString::Printf(TEXT("%s how many?  %s"), bTheirs ? TEXT("Give back") : TEXT("Sell"), *ItemName(*Db(), Id)), Most, 1,
 					[this, Each, bTheirs](int32 N)
 					{
-						const int32 Gold = MerchantGold();
+						const int32 Purse = MerchantGold();
 						if (bTheirs) return FString(TEXT("They will know them for their own."));
-						return int64(Each) * N > Gold ? FString::Printf(TEXT("For %d gold, all they have (worth %lld)."), Gold, int64(Each) * N) : FString::Printf(TEXT("For %d gold."), Each * N);
+						return int64(Each) * N > Purse ? FString::Printf(TEXT("For %d gold, all they have (worth %lld)."), Purse, int64(Each) * N) : FString::Printf(TEXT("For %d gold."), Each * N);
 					},
 					[this, Id, State](int32 N) { Sell(Id, State, N); });
 			}});

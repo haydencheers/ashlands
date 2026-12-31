@@ -439,7 +439,7 @@ void UAshStormComponent::Show(const FAshAir& Air, float DeltaTime)
 
 	// The stroke stands for a fifth of a second and flickers.
 	BoltFor = FMath::Max(0.f, BoltFor - DeltaTime);
-	const bool bBolt = BoltFor > 0.4f || BoltFor > 0.f && FMath::Fmod(BoltFor * 14.f, 1.f) > 0.3f;
+	const bool bBolt = BoltFor > 0.4f || (BoltFor > 0.f && FMath::Fmod(BoltFor * 14.f, 1.f) > 0.3f);
 	Meshes[Bolt]->SetVisibility(bBolt);
 	if (bBolt)
 	{

@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <set>
 
 #include "ash/bsa/BsaArchive.h"
 #include "ash/nif/NifAnimation.h"
@@ -208,11 +209,12 @@ TEST(sounds_resolve_and_soundgen_events_map) {
     std::string err;
     for (const char* n : {"Morrowind.esm", "Tribunal.esm", "Bloodmoon.esm"}) CHECK(db.addFile(ashtest::dataDir() + "/" + n, err));
     // SOUN files on disk (Windows paths are case-insensitive; the importer looks them up the same way).
+    std::set<std::string> there;
+    for (const auto& f : std::filesystem::recursive_directory_iterator(ashtest::dataDir() + "/Sound"))
+        there.insert(BsaArchive::normalize(std::filesystem::relative(f.path(), ashtest::dataDir() + "/Sound").generic_string()));
     size_t missing = 0;
     for (const auto& [id, s] : db.sounds()) {
-        std::string f = s.file;
-        for (char& c : f) if (c == '\\') c = '/';
-        if (!std::filesystem::exists(ashtest::dataDir() + "/Sound/" + f)) {
+        if (!there.count(BsaArchive::normalize(s.file))) {
             if (++missing <= 5) std::printf("      missing: %s -> %s\n", s.id.c_str(), s.file.c_str());
         }
     }

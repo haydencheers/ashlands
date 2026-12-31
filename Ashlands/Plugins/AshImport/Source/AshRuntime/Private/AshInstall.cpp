@@ -52,6 +52,25 @@ FString PickFolder()
 	if (bCom) CoUninitialize();
 	return Out;
 }
+#elif PLATFORM_LINUX
+// The desktop's own window for choosing, through zenity (GNOME) or kdialog (KDE). bCan is false where neither is there.
+FString PickFolder(bool& bCan)
+{
+	bCan = false;
+	const TPair<const TCHAR*, const TCHAR*> Ways[] = {
+		{TEXT("/usr/bin/zenity"), TEXT("--file-selection --directory --title=\"Choose your Morrowind folder\"")},
+		{TEXT("/usr/bin/kdialog"), TEXT("--title \"Choose your Morrowind folder\" --getexistingdirectory /")}};
+	for (const auto& Way : Ways)
+	{
+		if (!FPaths::FileExists(Way.Key)) continue;
+		bCan = true;
+		int32 Code = 1;
+		FString Out, Err;
+		if (FPlatformProcess::ExecProcess(Way.Key, Way.Value, &Code, &Out, &Err) && Code == 0) return Out.TrimStartAndEnd();
+		return FString();
+	}
+	return FString();
+}
 #endif
 }
 
@@ -88,14 +107,20 @@ FString AshInstall::Find(FString& How)
 
 bool AshInstall::Ask(const FString& Problem, FString& Chosen)
 {
-#if PLATFORM_WINDOWS
+#if PLATFORM_WINDOWS || PLATFORM_LINUX
 	if (FApp::IsUnattended() || IsRunningCommandlet()) return false;
 	const FText Title = FText::FromString(TEXT("Ashlands"));
 	FString Say = Problem;
 	for (;;)
 	{
 		if (FMessageDialog::Open(EAppMsgType::YesNo, FText::FromString(Say + TEXT("\n\nDo you want to choose the folder of your Morrowind? \"No\" ends the game.")), Title) != EAppReturnType::Yes) return false;
+#if PLATFORM_LINUX
+		bool bCan = false;
+		const FString Picked = PickFolder(bCan);
+		if (!bCan) return false;  // the message that follows names the other ways
+#else
 		const FString Picked = PickFolder();
+#endif
 		if (Picked.IsEmpty()) continue;  // changed their mind about the picking: asked again
 		Chosen = DataFilesOf(Picked);
 		if (!Chosen.IsEmpty()) return true;

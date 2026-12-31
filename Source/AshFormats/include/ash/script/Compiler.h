@@ -86,7 +86,7 @@ struct Program {
     bool usesOnActivate = false;      // the engine leaves activation to the script (spec §3)
 
     // Case-insensitive; the first declaration wins (T28).
-    bool findLocal(std::string_view name, LocalSlot& out) const;
+    ASH_API bool findLocal(std::string_view name, LocalSlot& out) const;
 };
 
 enum class CompileNoteKind : uint8_t {

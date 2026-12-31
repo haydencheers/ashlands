@@ -60,7 +60,8 @@ std::vector<std::string> findInUsualPlaces() {
     std::vector<std::string> roots;
     if (const std::string p = env("ProgramFiles(x86)"); !p.empty()) roots.push_back(p + "/Steam");
     if (const std::string h = env("HOME"); !h.empty())
-        for (const char* r : {"/Library/Application Support/Steam", "/.local/share/Steam", "/.steam/steam"}) roots.push_back(h + r);
+        for (const char* r : {"/Library/Application Support/Steam", "/.local/share/Steam", "/.steam/steam",
+                              "/snap/steam/common/.local/share/Steam", "/.var/app/com.valvesoftware.Steam/.local/share/Steam"}) roots.push_back(h + r);
     for (const std::string& r : roots)
         for (std::string& d : findInSteam(r))
             if (std::find(out.begin(), out.end(), d) == out.end()) out.push_back(std::move(d));

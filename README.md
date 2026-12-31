@@ -96,7 +96,7 @@ We left out fast travel on purpose: only the original's own ways of travel are t
 - **Balance.** Since every blow lands, more damage arrives than the original's numbers reckon with, on both sides. Early fights can be deadly, and strong enemies may kill a beginner with one blow. No numbers have been changed for it yet. The
   endless gains of alchemy and enchanting are still there too.
 - **A rare crash of the graphics driver** at the start, about once in thirty starts on the one computer it was counted on. Start it again; no save is touched. The cause is not known.
-- **Windows only, so far.** macOS and Linux are meant to work and have not been tried.
+- **Windows first.** On Linux it builds and runs since 1 January 2027, tried on one computer (Ubuntu 26.04, a Radeon RX 5700 XT, the classic light). macOS has not been tried.
 - **English only.** Tested with the Steam edition. Copies from GOG or CD, and copies without the expansions, are taken since 31 December, but nobody has played one through. Quests of an expansion you do not have are not there.
 - **It runs in Unreal's editor build.** There is no finished program to hand out, and the first start is slow.
 - **No mods for the original yet:** plugins (`.esp`), the script extender and other language versions do not work, and saves of the original cannot be loaded.
@@ -136,6 +136,14 @@ The whole lists: [what is left](docs/remaining.md) and [defects](docs/defects.md
    ```
 
 Morrowind is found through Steam by itself, and the game asks for the folder if it is not. `ASH_MW_DATA` can name the `Data Files` folder too. **Your original files are only read, never changed.**
+
+### On Linux
+1. Install the tools; on Ubuntu: `sudo apt install git-lfs cmake ninja-build ffmpeg zenity`.
+2. Get Unreal Engine 5.9 for Linux from [Epic](https://www.unrealengine.com/linux) (sign-in needed; about 45 GB, 85 GB unpacked). Unpack it to `~/UE_5.9`, or set `UE_ROOT` to where it is. It brings its own compiler.
+3. `bash tools/build.sh`, then `./launch-test.sh --fullscreen`. The script's first lines list its options.
+
+Morrowind is found through Steam; otherwise the game asks for the folder, or `ASH_MW_DATA` names the `Data Files` folder.
+The test runner (`tools/regress.ps1`) is for Windows only.
 
 ## Running it
 In PowerShell, in the folder of the project:

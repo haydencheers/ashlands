@@ -382,6 +382,9 @@ struct RawSubrecord {
     std::vector<uint8_t> bytes;
 };
 
+// Outside CellRef, so that it is whole where CellRef holds an optional one (clang).
+struct CellRefMoved { std::string interior; int32_t gridX = 0, gridY = 0; };
+
 struct CellRef {
     uint32_t refNum = 0;          // FRMR
     std::string baseId;           // NAME
@@ -404,7 +407,7 @@ struct CellRef {
     std::optional<uint8_t> unam;  // UNAM, 1 byte, meaning unknown (seen once)
     // Plugins only (spec/plugins.md): taken away, or put into another cell than the one whose record this is.
     bool deleted = false;         // DELE
-    struct Moved { std::string interior; int32_t gridX = 0, gridY = 0; };
+    using Moved = CellRefMoved;
     std::optional<Moved> movedTo;  // MVRF with CNAM or CNDT before the FRMR
     std::vector<RawSubrecord> unknown;  // tolerated, preserved (spec §5.2 ESP note)
 };

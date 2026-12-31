@@ -992,9 +992,9 @@ public:
 			{
 				Bx += X0;
 				By += Y0;
-				const FIntPoint Cell(MinCell.X + Bx, MaxCell.Y - By);
+				const FIntPoint Square(MinCell.X + Bx, MaxCell.Y - By);
 				const FSlateBrush* Fine = nullptr;
-				if (Block == kPixels && CellWide(Size, Land, {Bx, By}) > 0.0) Fine = Paint->Close(Cell);
+				if (Block == kPixels && CellWide(Size, Land, {Bx, By}) > 0.0) Fine = Paint->Close(Square);
 				if (Fine) Flush(Paint->World());
 				const SlateIndex First = SlateIndex(Verts.Num());
 				const int32 N = Per + 1;

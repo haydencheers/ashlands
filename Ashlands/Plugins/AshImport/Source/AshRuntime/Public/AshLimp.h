@@ -26,6 +26,7 @@ public:
 	void TakeHold(const FVector& Eye, const FVector& Way);  // of the joint nearest to where one looks
 	void Hand(const FVector& At);
 	void LetGo() { Net.letGo(); }
+	void Push(const FVector& Speed) { Net.push({Speed.X, Speed.Y, Speed.Z}); }
 	void Step(const UAshPoseComponent& Body, float Seconds);
 	bool AtRest() const { return Net.atRest(); }
 	FVector Held() const;

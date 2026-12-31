@@ -1,4 +1,5 @@
 #include "AshCombatComponent.h"
+#include "AshHold.h"
 #include "AshPerks.h"
 #include "AshDoors.h"
 #include "AshSky.h"
@@ -601,7 +602,8 @@ void UAshCombatComponent::Die()
 	}
 	Play(Death ? Death.Get() : (Knockdown ? Knockdown.Get() : nullptr), false);
 	AActor* Owner = GetOwner();
-	if (bFlies)
+	const bool bLimp = AshHold::Collapse(Owner, Fought.Get());
+	if (bFlies && !bLimp)
 	{
 		const FVector At = Owner->GetActorLocation(), Middle = At + FVector(0, 0, BodyMid);
 		FHitResult Floor;

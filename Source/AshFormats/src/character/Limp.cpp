@@ -26,7 +26,7 @@ void Limp::build(const std::vector<LimpBone>& bones) {
     was_ = at_;
     touches_.assign(bones.size(), 0);
     held_ = -1;
-    still_ = left_ = moved_ = lain_ = 0;
+    still_ = left_ = moved_ = lain_ = tipping_ = 0;
     const int n = int(bones.size());
     std::vector<std::vector<int>> kids(bones.size());
     std::vector<int> ends(bones.size(), 0);  // tips of limbs further out
@@ -85,6 +85,16 @@ void Limp::keepApart() {
         }
 }
 
+void Limp::push(const Point& speed) {
+    if (at_.empty()) return;
+    double low = at_[0][2], high = low;
+    for (const P& p : at_) { low = std::min(low, p[2]); high = std::max(high, p[2]); }
+    for (size_t i = 0; i < at_.size(); ++i) was_[i] = add(at_[i], speed, -kStep * (high - low < 1 ? 1 : 0.33 + 0.67 * (at_[i][2] - low) / (high - low)));
+    still_ = lain_ = 0;
+    tips_ = speed;
+    tipping_ = 1.8;
+}
+
 double Limp::stretch() const {
     double most = 0;
     for (const Tie& t : ties_)
@@ -120,6 +130,15 @@ void Limp::once(double dt, const Wall& wall) {
     const size_t n = at_.size();
     if (n == 0 || atRest()) return;
     const std::vector<P> began = at_;
+    // Going over: what is still high up is carried on the way it was pushed, as its own weight would.
+    if (held_ >= 0) tipping_ = 0;
+    double low = 0, high = 0;
+    if (tipping_ > 0) {
+        tipping_ -= dt;
+        low = high = at_[0][2];
+        for (const P& p : at_) { low = std::min(low, p[2]); high = std::max(high, p[2]); }
+        if (high - low < 35) tipping_ = 0;
+    }
     for (size_t i = 0; i < n; ++i) {
         P go = sub(at_[i], was_[i]);
         const double fast = size(go), most = kFastest * dt;
@@ -127,6 +146,7 @@ void Limp::once(double dt, const Wall& wall) {
         const double keep = (touches_[i] ? 0.55 : 0.985) * (held_ < 0 ? 0.35 + 0.65 * life() : 1);  // what lies on something rubs on it
         at_[i] = add(at_[i], go, keep);
         at_[i][2] -= kFall * dt * dt;
+        if (tipping_ > 0) at_[i] = add(at_[i], {tips_[0], tips_[1], 0}, 2.2 * dt * dt * (began[i][2] - low) / (high - low));
     }
     if (held_ >= 0 && size_t(held_) < n) {
         // Towards the hand no faster than one drags.
@@ -184,7 +204,10 @@ void Limp::once(double dt, const Wall& wall) {
         }
         was_[i] = began[i];
     }
-    // (a sixth of it on the ground: it no longer falls)
+    // (a sixth of it on the ground, and as a whole it sinks no more: one who is still going down on the knees has not lain down)
+    double sinks = 0;
+    for (size_t i = 0; i < n; ++i) sinks += (began[i][2] - at_[i][2]) / double(n);
+    if (lain_ < 0.8 && (sinks > 12.0 * dt || tipping_ > 0)) lain_ = 0;
     const auto down = std::count(touches_.begin(), touches_.end(), uint8_t(1));
     lain_ = held_ >= 0 ? 0 : size_t(down) * 6 >= n ? lain_ + dt : std::max(0.0, lain_ - dt);
     if (const double slow = life(); held_ < 0 && slow < 1)

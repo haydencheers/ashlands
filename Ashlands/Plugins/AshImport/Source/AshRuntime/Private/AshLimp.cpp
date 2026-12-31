@@ -162,13 +162,14 @@ FAshSlack FAshLimpBody::Slack(const UAshPoseComponent& Body) const
 	const auto Now = [this](int32 J) { return LimpVec(Net.at()[size_t(J)]); };
 	const TArray<FQuat> By = Turned();
 	const FTransform To = Body.GetComponentTransform();
+	const TArray<FTransform> Locals = Body.LieLocals();
 	FAshSlack Out;
 	Out.RootBone = Of[0];
 	TArray<FQuat> World;  // of every bone
 	TArray<FTransform> Space;
 	for (int32 I = 0; I < Ref.GetNum(); ++I)
 	{
-		FTransform Own = Body.BoneSpaceTransforms[I];
+		FTransform Own = Locals[I];
 		const int32 P = Ref.GetParentIndex(I);
 		const FTransform Above = P >= 0 ? Space[P] : FTransform::Identity;
 		if (const int32 J = JointOf[I]; J >= 0)

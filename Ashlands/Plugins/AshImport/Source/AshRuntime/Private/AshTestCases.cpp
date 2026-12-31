@@ -1193,7 +1193,7 @@ private:
 			const UAshReferenceComponent* R = Ref(Rest);
 			return R ? N(FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(R->GetOwner()->GetActorUpVector().Z, -1.0, 1.0)))) : No(TEXT("no ") + Rest + TEXT(" here"));
 		}
-		if (Head == TEXT("limp") || Head == TEXT("bone-height") || Head == TEXT("bones-outside") || Head == TEXT("bones-outside-engine") || Head == TEXT("looks") || Head == TEXT("legs") || Head == TEXT("foot") || Head == TEXT("foot-left") || Head == TEXT("foot-right") || Head == TEXT("facing") || Head == TEXT("mouth") || Head == TEXT("eyes") || Head == TEXT("face") || Head == TEXT("levels"))
+		if (Head == TEXT("above-ground") || Head == TEXT("limp") || Head == TEXT("bone-height") || Head == TEXT("bones-outside") || Head == TEXT("bones-outside-engine") || Head == TEXT("looks") || Head == TEXT("legs") || Head == TEXT("foot") || Head == TEXT("foot-left") || Head == TEXT("foot-right") || Head == TEXT("facing") || Head == TEXT("mouth") || Head == TEXT("eyes") || Head == TEXT("face") || Head == TEXT("levels"))
 		{
 			// Of a person: how far the head is turned (degrees), how much the legs go their own way (0-1), how uneven the ground
 			// under the two feet is taken to be (cm), and how far off the player is from straight ahead of the body (degrees).
@@ -1205,6 +1205,12 @@ private:
 			if (Head == TEXT("levels")) return N(Cast<USkeletalMesh>(Pose->GetSkinnedAsset()) ? Cast<USkeletalMesh>(Pose->GetSkinnedAsset())->GetLODNum() : 0);  // versions for distance: 1 for the original's people
 			if (Head == TEXT("face")) return N(Pose->HasFace() ? 1 : 0);
 			if (Head == TEXT("looks")) return N(Pose->LookYaw());
+			if (Head == TEXT("above-ground"))  // cm from the middle of a body to what is under it
+			{
+				const FVector Mid = Pose->Bounds.Origin;
+				FHitResult Hit;
+				return World()->LineTraceSingleByObjectType(Hit, Mid, Mid - FVector(0, 0, 20000), FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionQueryParams(NAME_None, false, Pose->GetOwner())) ? N(Mid.Z - Hit.ImpactPoint.Z) : No(TEXT("nothing below"));
+			}
 			if (Head == TEXT("limp")) return N(Pose->IsLimp() ? 1 : 0);
 			if (Head == TEXT("bone-height")) return N(Pose->GetBoneLocation(TEXT("Bip01 L Foot")).Z - Pose->GetComponentLocation().Z);
 			if (Head == TEXT("bones-outside")) return N(Pose->BonesOutside());  // of the box by which it is decided whether they are drawn

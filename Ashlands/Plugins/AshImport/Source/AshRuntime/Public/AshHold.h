@@ -22,6 +22,7 @@ FString Words();                                  // what the buttons do now
 bool CanLift(UGameInstance* GI, const UAshReferenceComponent* R);
 void Strike(APlayerController* PC, float Reach, float Strength);  // a swing that met nobody
 void Tick(UGameInstance* GI, float DeltaTime);
+bool Collapse(AActor* Dead, const AActor* By);     // somebody has just died: they go limp where they stand, pushed away from By. False: not here, or not they
 FString Held();                                   // tests: the id
 int32 Awake();                                    // tests: how many are on the move
 }

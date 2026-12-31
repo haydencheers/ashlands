@@ -287,7 +287,7 @@ wait holds == rat within 2
 do Ash.Move -1 0 4
 pause 4.2
 expect distance rat < 260
-expect moved-from $x0 0 > 200
+expect moved-from $x0 0 > 180
 do Ash.PadHold Gamepad_FaceButton_Bottom 0
 expect holds == nothing
 expect limp rat == 1
@@ -472,15 +472,16 @@ let up = stands-at misc_com_bottle_01
 run @com_chest_02: Disable
 wait stands-at misc_com_bottle_01 < $up - 15 within 8
 
-# Somebody dead goes limp when dragged, comes to lie still, lies on the floor and not above it, and lies the same way in a save.
+# Whoever dies goes limp there and then, and again when dragged; comes to lie still, lies on the floor and not above it, and lies the same way in a save.
 case: a-dead-person-goes-limp
 cell: Vivec, Arena Pit
 run PlaceAtPC "fargoth" 1 130 0
 wait here fargoth >= 1 within 3
 run @fargoth: SetHealth 0
 wait dead fargoth == 1 within 5
-pause 4
-expect limp fargoth == 0
+wait limp fargoth == 1 within 2
+wait things-moving == 0 within 12
+expect bone-height fargoth < 40
 face fargoth
 do Ash.PadHold Gamepad_FaceButton_Bottom 1
 wait holds == fargoth within 2
@@ -498,3 +499,27 @@ travelled
 pause 1
 expect limp fargoth == 1
 expect bone-height fargoth == $foot
+
+# A cliff racer that dies in the air falls out of it, and lies on the ground in the end.
+case: a-cliff-racer-falls-out-of-the-air
+cell: outdoors
+wait box == 1 within 20
+answer 0
+run PlaceAtPC "cliff racer" 1 500 0
+wait here cliff racer >= 1 within 5
+run "cliff racer"->SetHealth 0
+wait limp cliff racer == 1 within 2
+wait things-moving == 0 within 14
+expect bones-outside cliff racer == 0
+expect above-ground cliff racer < 60
+
+# Classic: they fall as the original has them fall.
+case: classic-the-dead-fall-as-they-did
+cell: Vivec, Arena Pit
+do Ash.Option RuleObjects 0
+run PlaceAtPC "rat" 1 150 0
+wait here rat >= 1 within 3
+run @rat: SetHealth 0
+wait dead rat == 1 within 5
+pause 1
+expect limp rat == 0

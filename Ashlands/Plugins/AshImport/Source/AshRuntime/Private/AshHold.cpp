@@ -45,7 +45,7 @@ struct FThing
 	FVector Speed = FVector::ZeroVector, Spin = FVector::ZeroVector;
 	FTransform Start;
 	float Weight = 1.f, Age = 0.f, Still = 0.f, Wet = 0.f;
-	bool bFloats = false, bLanded = false, bBody = false, bLoud = false;
+	bool bFloats = false, bLanded = false, bBody = false, bLoud = false, bFell = false;  // bFell: it died a moment ago
 	float Foot = 0.f;                      // a body: its origin above the ground
 	TSharedPtr<FAshLimpBody> Limp;         // and its joints; none: it has too few, and comes along stiff
 };
@@ -264,7 +264,8 @@ void Trail(FThing& T, float Dt)
 	T.Limp->Step(*Body, Dt);
 	const FVector Hips = T.Limp->Middle();
 	const TOptional<float> G = GroundAt(A, Hips);
-	A->SetActorLocation(FVector(Hips.X, Hips.Y, G && FMath::Abs(*G - Hips.Z) < 120.f ? *G + T.Foot : A->GetActorLocation().Z), false, nullptr, ETeleportType::TeleportPhysics);
+	// (in the air its place is where its hips are)
+	A->SetActorLocation(FVector(Hips.X, Hips.Y, G && FMath::Abs(*G - Hips.Z) < 120.f ? *G + T.Foot : T.bFell ? Hips.Z - 60.0 : A->GetActorLocation().Z), false, nullptr, ETeleportType::TeleportPhysics);
 	Body->Lie(T.Limp->Slack(*Body));
 }
 
@@ -488,6 +489,36 @@ void AshHold::Strike(APlayerController* PC, float Reach, float Hard)
 	Grip.Loose.Add(MoveTemp(T));
 }
 
+bool AshHold::Collapse(AActor* Dead, const AActor* By)
+{
+	constexpr int32 kMostAtOnce = 8;
+	constexpr double kSeen = 8000.0;  // cm: further off the original's movement does
+	const UWorld* W = Dead ? Dead->GetWorld() : nullptr;
+	const APawn* P = W ? UGameplayStatics::GetPlayerPawn(W, 0) : nullptr;
+	UAshPoseComponent* Body = Dead ? Dead->FindComponentByClass<UAshPoseComponent>() : nullptr;
+	UAshReferenceComponent* Ref = Dead ? Dead->FindComponentByClass<UAshReferenceComponent>() : nullptr;
+	if (!P || !Body || !Ref || !Body->bPosed || !AshRules::IsNew(EAshRule::Objects) || Grip.Bodies.Num() >= kMostAtOnce) return false;
+	if (FVector::DistSquared(P->GetActorLocation(), Dead->GetActorLocation()) > FMath::Square(kSeen)) return false;
+	if (Body->Bounds.GetBox().GetCenter().Z < Water(W)) return false;  // who dies in the water drifts as before
+	FThing T;
+	T.Actor = Dead;
+	T.Ref = Ref;
+	T.Start = Dead->GetActorTransform();
+	T.bBody = T.bFell = true;
+	T.Weight = 60.f;
+	T.Limp = MakeShared<FAshLimpBody>();
+	if (!T.Limp->Begin(*Body)) return false;
+	FVector Way = By && By != Dead ? (Dead->GetActorLocation() - By->GetActorLocation()).GetSafeNormal2D() : FVector::ZeroVector;
+	if (Way.IsNearlyZero()) Way = FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f).Vector();
+	Way = Way.RotateAngleAxis(FMath::FRandRange(-25.f, 25.f), FVector::UpVector);
+	T.Limp->Push(Way * FMath::FRandRange(110.f, 190.f) + FVector(0, 0, FMath::FRandRange(-20.f, 40.f)));
+	if (USceneComponent* Root = Dead->GetRootComponent()) Root->SetMobility(EComponentMobility::Movable);
+	if (Grip.World != W) { Grip = FHeld(); Grip.World = const_cast<UWorld*>(W); }
+	Grip.Bodies.Add(MoveTemp(T));
+	UE_LOG(LogAshHold, Display, TEXT("%s goes limp"), *Ref->BaseId.ToString());
+	return true;
+}
+
 void AshHold::Tick(UGameInstance* GI, float DeltaTime)
 {
 	UWorld* W = GI ? GI->GetWorld() : nullptr;
@@ -504,6 +535,7 @@ void AshHold::Tick(UGameInstance* GI, float DeltaTime)
 	{
 		FThing& B = Grip.Bodies[I];
 		if (!B.Actor.IsValid() || !Dead(B.Ref.Get())) { Grip.Bodies.RemoveAtSwap(I); continue; }
+		if (Sc && Sc->IsMenuMode()) continue;  // menus stop the world
 		Trail(B, DeltaTime);
 		if (!B.Limp->AtRest() && (B.Age += DeltaTime) < 10.f) continue;
 		KeepBody(B);

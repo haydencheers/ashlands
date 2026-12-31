@@ -51,7 +51,7 @@ TEST(limp_falls_and_lies_still) {
         CHECK(p[2] > 2);
         top = std::max(top, p[2]);
     }
-    CHECK(top < 45);  // it has not stayed standing
+    CHECK(top < 45);  // it has not stayed standing, or on its knees
     CHECK(apart(l, 5, 8) > 32 && apart(l, 5, 8) < 40);  // the shoulders are as wide as before
 }
 
@@ -79,6 +79,21 @@ TEST(limp_comes_along_by_an_arm) {
     double t = 0;
     for (; t < 15 && !l.atRest(); t += 1.0 / 60) l.step(1.0 / 60, ground(0.1));
     CHECK(l.atRest());
+}
+
+TEST(limp_falls_over_when_pushed) {
+    // Standing straight, and pushed the way whoever dies of a blow is.
+    for (double way : {0.0, 1.0, 2.5, 4.0}) {
+        Limp l;
+        l.build(somebody());
+        l.push({150 * std::cos(way), 150 * std::sin(way), 0});
+        double t = 0, top = 0;
+        for (; t < 15 && !l.atRest(); t += 1.0 / 60) l.step(1.0 / 60, ground(0));
+        for (const auto& p : l.at()) top = std::max(top, p[2]);
+        std::printf("    lies after %.1f s, %.0f cm high, %.0f cm from where it stood\n", t, top, std::hypot(l.at()[0][0], l.at()[0][1]));
+        CHECK(l.atRest());
+        CHECK(top < 45);
+    }
 }
 
 TEST(limp_keeps_its_neck_and_its_shape) {

@@ -92,6 +92,8 @@ public:
 	// Limp: lies as it was dragged and dropped, whatever its last movement was (AshLimp.h). Until it plays another.
 	void Lie(const FAshSlack& As);
 	bool IsLimp() const { return Lies.Turns.Num() > 0; }
+	// The bones a limp body is made of, before they are turned: those at the end of its last movement.
+	TArray<FTransform> LieLocals() const;
 	float PoseEvery() const;
 	float SincePose = 1.f;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;

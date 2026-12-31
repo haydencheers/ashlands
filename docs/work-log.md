@@ -1050,3 +1050,8 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 - **In and out of doors in Seyda Neen,** without art packs, all memory tracked: 570 places in 27 minutes, 286 of them open country, no hang. At one hang in 90 changes of place, as the art project had it with its packs, such a run would be clean one time in 25; at one in 353, one time in five. Of the five hangs with a log four came within seconds of a game's start, one after a jump: so starts are the thing to repeat next, some 105 of them for a clear answer.
 - **The loading screens:** the same game went through 572 without ending; from the 381st there was no screen, as meant.
 - **The new logging, measured** (one room, three readings each): 148 frames a second with all of it, 157 with the record of faults alone, 162 without; single readings scatter as much. The record of faults stays on for everybody, the names of passes are for test runs.
+
+### Whoever dies goes limp (31 December)
+- **At the owner's wish,** creatures and people alike: from the pose they are in, pushed away from whoever struck them; the original's cry and thud stay. Flyers fall out of the air; before they were set on the ground at once. Eight at a time, within 80 m; who dies in the water or further off, and with the rule for things set to *Classic*, falls as the original has it. Kept in saves. (`AshHold::Collapse`, `Limp::push`; four cases, two format tests.)
+- **Found by a format test:** the change that let bodies rest on few joints let them rest on their knees. A body rests only once it has stopped sinking.
+- **Looked at:** an ordinator on his back, a guar on its side. **Not looked at:** a cliff racer falling, several at once, a slope or stairs, and how it feels in a fight.

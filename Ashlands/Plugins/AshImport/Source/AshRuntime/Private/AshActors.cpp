@@ -279,6 +279,14 @@ FQuat UAshPoseComponent::Upright(const UAshClip* Clip, FName Bone) const
 	return Layers.InBody(At, Index).GetRotation().Inverse() * Lean;
 }
 
+TArray<FTransform> UAshPoseComponent::LieLocals() const
+{
+	TArray<FTransform> Out;
+	if (Current && BoneSpaceTransforms.Num() == Current->Bones) Sample(*Current, Current->Length, Out);
+	else Out = BoneSpaceTransforms;
+	return Out;
+}
+
 void UAshPoseComponent::Lie(const FAshSlack& As)
 {
 	Lies = As;

@@ -309,7 +309,24 @@ void UAshPoseComponent::Pose()
 		if (LiedAt == GFrameCounter) return;
 		Sample(*Current, Current->Length, Base);
 		for (int32 I = 0; I < Current->Bones; ++I) Base[I].SetRotation(FQuat(Lies.Turns[I]));
-		if (Base.IsValidIndex(Lies.RootBone)) Base[Lies.RootBone].SetLocation(FVector(Lies.Root));
+		if (Base.IsValidIndex(Lies.RootBone))
+		{
+			const FReferenceSkeleton& Ref = GetSkinnedAsset()->GetRefSkeleton();
+			const int32 First = Lies.RootBone, Before = Ref.GetParentIndex(First);
+			Base[First].SetLocation(FVector(Lies.Root));
+			// What the first joint hangs on goes with it, not the other way round: of people that is the pelvis, and on it hangs the piece between trunk
+			// and legs, which stayed behind where the last movement had left it (the owner, 1 January 2027).
+			if (Before > 0)
+			{
+				TArray<FTransform> Was;
+				Sample(*Current, Current->Length, Was);
+				FTransform Above = FTransform::Identity;
+				for (int32 I = Ref.GetParentIndex(Before); I >= 0; I = Ref.GetParentIndex(I)) Above = Above * Base[I];
+				const FTransform Now = Base[First] * Base[Before] * Above;  // where the first joint is to be
+				Base[Before] = Was[First].Inverse() * Now * Above.Inverse();
+				Base[First] = Was[First];
+			}
+		}
 		SincePose = 0.f;
 		BoneSpaceTransforms = Base;
 		RefreshBoneTransforms();

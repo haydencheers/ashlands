@@ -651,3 +651,31 @@ expect distance alit < 1600
 expect distance kagouti < 1600
 expect distance nix-hound < 1600
 expect distance mudcrab < 1600
+
+# The piece between trunk and legs hangs on the pelvis, before the first joint: it goes along, as somebody falls, is dragged, and is found again (the owner, 1 January 2027).
+case: the-hips-of-the-dead-stay-on
+cell: Vivec, Arena Pit
+do Ash.Move 1 0 1.5
+pause 1.7
+run PlaceAtPC "fargoth" 1 130 0
+wait here fargoth >= 1 within 3
+pause 0.5
+let apart = hips-apart fargoth
+run @fargoth: SetHealth 0
+wait limp fargoth == 1 within 3
+pause 0.6
+expect hips-apart fargoth < $apart + 3
+wait things-moving == 0 within 12
+expect hips-apart fargoth < $apart + 3
+face fargoth
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == fargoth within 2
+do Ash.Move -1 0 2
+pause 2.2
+expect hips-apart fargoth < $apart + 3
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+do Ash.Save hips
+do Ash.Load hips
+wait here fargoth >= 1 within 8
+expect hips-apart fargoth < $apart + 3

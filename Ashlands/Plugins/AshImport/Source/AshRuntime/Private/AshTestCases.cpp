@@ -501,6 +501,13 @@ private:
 			UAshPoseComponent* Pose = R ? R->GetOwner()->FindComponentByClass<UAshPoseComponent>() : nullptr;
 			return Pose && Pose->GetBoneIndex(FName(*Bone)) != INDEX_NONE ? N(Pose->EndSize(Pose->GetBoneIndex(FName(*Bone)))) : No(TEXT("no such bone or person"));
 		}
+		if (Head == TEXT("moved-from-home") || Head == TEXT("home-off"))  // cm somebody stands from where they were put; and the middle of their round
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshWanderComponent* Walk = R ? R->GetOwner()->FindComponentByClass<UAshWanderComponent>() : nullptr;
+			if (!Walk) return No(TEXT("no ") + Rest);
+			return N(FVector::Dist2D(Head == TEXT("home-off") ? Walk->HomeAt() : R->GetOwner()->GetActorLocation(), R->PutAt.GetLocation()));
+		}
 		if (Head == TEXT("strays"))
 		{
 			const UAshReferenceComponent* R = Ref(Rest);
@@ -1198,7 +1205,7 @@ private:
 			const UAshReferenceComponent* R = Ref(Rest);
 			return R ? N(FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(R->GetOwner()->GetActorUpVector().Z, -1.0, 1.0)))) : No(TEXT("no ") + Rest + TEXT(" here"));
 		}
-		if (Head == TEXT("hands-up") || Head == TEXT("feet-up") || Head == TEXT("beyond-joints") || Head == TEXT("back-bent") || Head == TEXT("below-land") || Head == TEXT("limp") || Head == TEXT("bone-height") || Head == TEXT("bones-outside") || Head == TEXT("bones-outside-engine") || Head == TEXT("looks") || Head == TEXT("legs") || Head == TEXT("foot") || Head == TEXT("foot-left") || Head == TEXT("foot-right") || Head == TEXT("facing") || Head == TEXT("mouth") || Head == TEXT("eyes") || Head == TEXT("face") || Head == TEXT("levels"))
+		if (Head == TEXT("hips-apart") || Head == TEXT("hands-up") || Head == TEXT("feet-up") || Head == TEXT("beyond-joints") || Head == TEXT("back-bent") || Head == TEXT("below-land") || Head == TEXT("limp") || Head == TEXT("bone-height") || Head == TEXT("bones-outside") || Head == TEXT("bones-outside-engine") || Head == TEXT("looks") || Head == TEXT("legs") || Head == TEXT("foot") || Head == TEXT("foot-left") || Head == TEXT("foot-right") || Head == TEXT("facing") || Head == TEXT("mouth") || Head == TEXT("eyes") || Head == TEXT("face") || Head == TEXT("levels"))
 		{
 			// Of a person: how far the head is turned (degrees), how much the legs go their own way (0-1), how uneven the ground
 			// under the two feet is taken to be (cm), and how far off the player is from straight ahead of the body (degrees).
@@ -1230,6 +1237,8 @@ private:
 			}
 			if (Head == TEXT("limp")) return N(Pose->IsLimp() ? 1 : 0);
 			if (Head == TEXT("bone-height")) return N(Pose->GetBoneLocation(TEXT("Bip01 L Foot")).Z - Pose->GetComponentLocation().Z);
+			if (Head == TEXT("hips-apart"))  // cm from the piece between trunk and legs to the middle of the two thighs' joints
+				return N(FVector::Dist(Pose->GetBoneLocation(TEXT("Groin")), 0.5 * (Pose->GetBoneLocation(TEXT("Bip01 L Thigh")) + Pose->GetBoneLocation(TEXT("Bip01 R Thigh")))));
 			if (Head == TEXT("hands-up"))  // cm that the higher hand is above the hips
 				return N(FMath::Max(Pose->GetBoneLocation(TEXT("Bip01 L Hand")).Z, Pose->GetBoneLocation(TEXT("Bip01 R Hand")).Z) - Pose->GetBoneLocation(TEXT("Bip01 Pelvis")).Z);
 			if (Head == TEXT("feet-up"))  // cm that the higher foot is above the ground the player stands on

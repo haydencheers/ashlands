@@ -67,6 +67,7 @@ public:
 	bool IsPackageDone() const { return bPackageDone; }
 	// GetCurrentAIPackage: 0 wander, 1 travel, 2 escort, 3 follow (I).
 	int32 PackageCode() const { return int32(Package); }
+	FVector HomeAt() const { return Home; }  // the middle of their round
 	// Whom a follower follows, when that had to wait for them to be there.
 	void SetLeader(AActor* Who) { Other = Who; }
 	bool HasLeader() const { return Other.IsValid(); }

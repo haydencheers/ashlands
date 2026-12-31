@@ -545,3 +545,22 @@ expect menu == 0
 press E
 pause 0.5
 expect menu == 0
+
+# A save keeps everybody where they stand, also on their usual round: an ordinator beside the player was back at its start (the owner, 1 January 2027). And the round stays
+# where it was, however often one saves.
+case: people-stand-where-they-stood-when-saved
+cell: Vivec, Jobasha's Rare Books
+wait here ordinator wander >= 1 within 5
+do Ash.Face ordinator wander 220
+wait moved-from-home ordinator wander > 60 within 40
+let there = moved-from-home ordinator wander
+do Ash.Save stood
+pause 6
+do Ash.Load stood
+wait here ordinator wander >= 1 within 8
+expect moved-from-home ordinator wander > $there - 60
+expect moved-from-home ordinator wander < $there + 60
+do Ash.Save stood
+do Ash.Load stood
+wait here ordinator wander >= 1 within 8
+expect home-off ordinator wander < 5

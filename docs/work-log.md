@@ -1119,3 +1119,9 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 ### Quests on the map of the surroundings (1 January 2027)
 - **At the owner's wish:** the targets are marked on the local map as on that of the world: who is in the room where they stand, others at the door on the way to them, areas as a ring. On another storey they are dimmer and say "higher up" or "further down". What lies beyond the picture stands at its rim with an arrow, clear of the heading and the list. A click follows the quest; at a door that several quests share each click takes the next.
 - **Checked:** one new case, eight others about the map; looked at in two houses in Balmora and in Seyda Neen. Not the whole suite.
+
+### Hips of the dead, and people where they stood when saved (1 January 2027)
+- **Reported by the owner (with pictures):** the piece between trunk and legs came apart from limp bodies; it hangs on the pelvis, which lies before the first joint and stayed behind. Now the pelvis follows the first joint.
+- **Reported by the owner:** an ordinator beside them was back at his start after a load. Saves kept only people well beyond their usual round. Now a save keeps everybody where they stand; the middle of their round stays where it was. Going through doors is unchanged: there a stroll still does not count. Older saves do not hold the places.
+- **Checked:** two new cases (that of the hips fails without the change, 9.8 cm against 0.3); pictures of a person fallen, dragged and let go.
+- **The whole suite on it: 1,302 passed, none failed** (1,291 cases in the game, ten scenarios, the format tests); eight cases that need a picture are not in it. Correction: the 1,324 given for ba3bc85 counted 28 temporary cases, committed by mistake and gone since; of the real ones 1,296 passed.

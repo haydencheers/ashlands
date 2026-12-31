@@ -35,6 +35,8 @@ void UAshWanderComponent::BeginPlay()
 	if (!Mesh || !Idle) { SetComponentTickEnabled(false); return; }
 	Owner->GetRootComponent()->SetMobility(EComponentMobility::Movable);
 	Home = Owner->GetActorLocation();
+	// Found in the middle of their round in a save: it stays the same round, or it would move on with every save.
+	if (const UAshReferenceComponent* Ref = Owner->FindComponentByClass<UAshReferenceComponent>(); Ref && !Ref->PutAt.Equals(FTransform::Identity) && AshStray::OnTheirRound(*Owner, *Ref, Home)) Home = Ref->PutAt.GetLocation();
 	if (const TOptional<float> G = GroundBelow(Home)) FootOffset = float(Home.Z) - *G;
 	StartIdle(false);
 	// Neighbours start out of step.

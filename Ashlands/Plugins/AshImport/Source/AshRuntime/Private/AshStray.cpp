@@ -15,7 +15,15 @@ namespace { constexpr double kFar = 300.0; }  // cm beyond their usual round (I)
 
 void AshStray::Forget(UAshReferenceState& State, const FString& Key) { State.Strayed.Remove(Key); }
 
-void AshStray::Keep(const AActor* Who)
+bool AshStray::OnTheirRound(const AActor& Who, const UAshReferenceComponent& Ref, const FVector& At)
+{
+	const UAshWanderComponent* Walk = Who.FindComponentByClass<UAshWanderComponent>();
+	const FVector Put = Ref.PutAt.GetLocation();
+	const double Round = Walk && Walk->PackageCode() == int32(UAshWanderComponent::EPackage::Wander) ? Walk->WanderDistance : 0.0;
+	return FVector::Dist2D(At, Put) <= Round + kFar && FMath::Abs(At.Z - Put.Z) < kFar;
+}
+
+void AshStray::Keep(const AActor* Who, bool bExactly)
 {
 	const UAshCombatComponent* Body = Who ? Who->FindComponentByClass<UAshCombatComponent>() : nullptr;
 	const UAshReferenceComponent* Ref = Body ? Who->FindComponentByClass<UAshReferenceComponent>() : nullptr;
@@ -33,10 +41,9 @@ void AshStray::Keep(const AActor* Who)
 	FString X, Y;
 	const bool bLand = Theirs.Split(TEXT(","), &X, &Y) && X.IsNumeric() && Y.IsNumeric();
 	if (Room.IsEmpty() ? !bLand : !Room.Equals(Theirs, ESearchCase::IgnoreCase)) return;
-	const UAshWanderComponent* Walk = Who->FindComponentByClass<UAshWanderComponent>();
 	const FVector At = Who->GetActorLocation(), Put = Ref->PutAt.GetLocation();
-	const double Round = Walk && Walk->PackageCode() == int32(UAshWanderComponent::EPackage::Wander) ? Walk->WanderDistance : 0.0;
-	if (FVector::Dist2D(At, Put) <= Round + kFar && FMath::Abs(At.Z - Put.Z) < kFar)
+	const bool bStands = FVector::Dist(At, Put) < 15.0 && Who->GetActorQuat().AngularDistance(Ref->PutAt.GetRotation()) < 0.2;
+	if (bExactly ? bStands : OnTheirRound(*Who, *Ref, At))
 	{
 		State->Strayed.Remove(Key);
 		return;
@@ -59,5 +66,5 @@ void AshStray::Return(AActor& Who, UAshReferenceComponent& Ref)
 void AshStray::KeepAll(UWorld* World)
 {
 	if (!World) return;
-	for (const UAshCombatComponent* C : UAshCombatComponent::All(World)) Keep(C->GetOwner());
+	for (const UAshCombatComponent* C : UAshCombatComponent::All(World)) Keep(C->GetOwner(), true);
 }

@@ -149,8 +149,9 @@ go outdoors by 32768 -90112 3000
 pause 1
 do Ash.Map
 pause 1
-expect map-lifted High Fane < 1
+expect map-lifted Hlaalu Plaza >= 0
+expect map-lifted Hlaalu Plaza < 1
 do Ash.MapZoom 0.5 0.5 12
-wait map-lifted Hlaalu Treasury > 500 within 8
-expect map-lifted Hlaalu Treasury < 6000
+wait map-lifted Hlaalu Plaza > 500 within 8
+expect map-lifted Hlaalu Plaza < 6000
 do Ash.Map

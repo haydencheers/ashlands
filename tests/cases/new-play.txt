@@ -275,6 +275,9 @@ wait item misc_com_bottle_01 == 1 within 2
 # The dead come along, slowly, and are found where they were left.
 case: the-dead-are-dragged
 cell: Vivec, Arena Pit
+# away from the wall behind the player, who walks backwards later
+do Ash.Move 1 0 1.5
+pause 1.7
 run PlaceAtPC "rat" 1 120 0
 wait here rat >= 1 within 3
 run @rat: SetHealth 0
@@ -282,12 +285,13 @@ wait dead rat == 1 within 5
 pause 1
 face rat
 let x0 = x
+let y0 = y
 do Ash.PadHold Gamepad_FaceButton_Bottom 1
 wait holds == rat within 2
 do Ash.Move -1 0 4
 pause 4.2
 expect distance rat < 260
-expect moved-from $x0 0 > 180
+expect moved-from $x0 $y0 > 200
 do Ash.PadHold Gamepad_FaceButton_Bottom 0
 expect holds == nothing
 expect limp rat == 1

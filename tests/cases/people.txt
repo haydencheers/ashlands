@@ -6,6 +6,8 @@ tags: quick
 cell: Vivec, Arena Pit
 run PlaceAtPC "imperial guard" 1 200 0
 wait here imperial guard == 1 within 5
+# he is to stay: he walked off after five seconds, and it takes up to six until somebody first looks
+run @imperial guard: AIWander 0 0 0
 # placed looking to one side: the player is a quarter turn away, and a neck does about two thirds of that
 expect facing imperial guard > 60
 wait looks imperial guard > 40 within 20

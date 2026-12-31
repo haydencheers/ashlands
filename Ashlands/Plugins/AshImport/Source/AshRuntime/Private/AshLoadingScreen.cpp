@@ -172,6 +172,8 @@ void SAshLoadingScreen::SetupForFirstLight()
 	GNote = TEXT("Preparing the light for your graphics card.\nThis happens once, and again after a new driver. It takes a minute or two,\nand the picture stands still meanwhile. The game has not crashed.");
 }
 
+static TAutoConsoleVariable<int32> CVarAshMostScreens(TEXT("Ash.MostScreens"), 380, TEXT("Loading screens in one sitting; after that places load without one"));
+
 void SAshLoadingScreen::SetupForNextLoad(const FString& Title)
 {
 	Begin(0);  // nothing is known of it yet
@@ -179,8 +181,7 @@ void SAshLoadingScreen::SetupForNextLoad(const FString& Title)
 	// The engine starts a thread for each of these, and each keeps one of 512 places for good: after 466 of them in one sitting the game ended with "Maximum
 	// number of Threads exceeded" (31 December 2026, going from room to room). Before that the picture stands still while the place loads, without a screen.
 	static int32 Screens = 0;
-	constexpr int32 kMostScreens = 380;
-	if (++Screens > kMostScreens)
+	if (++Screens > CVarAshMostScreens.GetValueOnGameThread())
 	{
 		UE_LOG(LogTemp, Display, TEXT("Loading screen: none, this would be the %dth of one sitting"), Screens);
 		GetMoviePlayer()->SetupLoadingScreen(FLoadingScreenAttributes());

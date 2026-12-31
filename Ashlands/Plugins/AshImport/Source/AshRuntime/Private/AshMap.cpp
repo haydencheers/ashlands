@@ -209,6 +209,8 @@ public:
 	const int32* ClearRound = nullptr;
 	TArray<TPair<FVector2D, FString>> Marks;  // in map pixels
 	TArray<TPair<FVector2D, FString>> Doors;  // the ways into known towns' houses
+	TArray<float> DoorsHigh;                  // and how high each is, original units
+	float PlayerHigh = -1e9f;
 	FVector2D Pointer = FVector2D(-1.0, -1.0);  // where the mouse last was
 	FVector2D Player = FVector2D::ZeroVector;
 	float PlayerHeading = 0.f;
@@ -218,6 +220,7 @@ public:
 		float Radius = 0.f;  // map pixels; 0 for a point
 		FString Label, Title;  // Title: of its quest, as in the list
 		bool bActive = false;
+		float High = -1e9f;  // original units
 	};
 	TArray<FDot> Dots;  // the quests' targets, the active quest's last
 	struct FRow { FString Quest, Title, Goal; bool bActive = false, bPlaced = false; };
@@ -444,7 +447,7 @@ public:
 		}
 		return FReply::Handled().ReleaseMouseCapture();
 	}
-	bool ScreenOf(FVector2D Size, FVector2D P, FVector2D& Out) const { const FSurface Land(*this); return OnScreen(Size, P, Land.At(P), Out); }
+	bool ScreenOf(FVector2D Size, FVector2D P, FVector2D& Out, float High = -1e9f) const { const FSurface Land(*this); return OnScreen(Size, P, Stands(Land, P, High), Out); }
 	double Dragged = 0.0;  // how far the mouse went since the button went down
 	int32 DotAt(FVector2D Size, FVector2D At) const
 	{
@@ -453,7 +456,7 @@ public:
 		for (int32 I = 0; I < Dots.Num(); ++I)  // the mark itself, or its name below
 		{
 			FVector2D P;
-			if (!ScreenOf(Size, Dots[I].At, P)) continue;
+			if (!ScreenOf(Size, Dots[I].At, P, Dots[I].High)) continue;
 			const double Off = FMath::Min((P - At).SizeSquared(), FMath::Abs(P.X - At.X) < 60 && FMath::Abs(P.Y + 18 - At.Y) < 8 ? 15.0 * 15.0 : 1e9);
 			if (Off < Near) { Near = Off; Best = I; }
 		}
@@ -595,6 +598,21 @@ public:
 			return D + (C - D) * (1.0 - U) + (B - D) * (1.0 - V);
 		}
 	};
+	// Where a mark goes that is so high up (original units): on the ground from afar, where the town is only painted on it, and as the houses rise up
+	// to its own height: in Vivec all doors of a canton lay at the water before (the owner, 31 December).
+	double Stands(const FSurface& Land, FVector2D P, float High) const
+	{
+		const double Low = Land.At(P);
+		return FMath::Lerp(FMath::Max(Low, double(High) * Steepness()), Low, FMath::SmoothStep(FAshMapTown::kFull, FAshMapTown::kFrom, Distance));
+	}
+	// For tests: how far above the ground the mark with this name is, in original units; less than nought: there is none.
+	double Lifted(const FString& Name) const
+	{
+		const FSurface Land(*this);
+		for (int32 I = 0; I < Doors.Num(); ++I) if (Doors[I].Value.Contains(Name)) return (Stands(Land, Doors[I].Key, DoorsHigh[I]) - Land.At(Doors[I].Key)) / Steepness();
+		for (const FDot& D : Dots) if (D.Label.Contains(Name)) return (Stands(Land, D.At, D.High) - Land.At(D.At)) / Steepness();
+		return -1.0;
+	}
 	double Reach() const { return Distance * 2.6; }
 
 	// Map point and height to screen. False behind or too close to the eye.
@@ -646,7 +664,7 @@ public:
 		for (int32 I = 0; I < Doors.Num(); ++I)
 		{
 			FVector2D At;
-			if ((Doors[I].Key - Centre).SizeSquared() > FMath::Square(Reach()) || !OnScreen(Size, Doors[I].Key, Land.At(Doors[I].Key), At)) continue;
+			if ((Doors[I].Key - Centre).SizeSquared() > FMath::Square(Reach()) || !OnScreen(Size, Doors[I].Key, Stands(Land, Doors[I].Key, DoorsHigh[I]), At)) continue;
 			if (At.X >= 0 && At.Y >= 0 && At.X <= Size.X && At.Y <= Size.Y) Out.Add({I, At, At + FVector2D(0, 13), false});
 		}
 		Out.Sort([Eye](const FDoor& A, const FDoor& B) { return FVector2D::DistSquared(A.At, Eye) < FVector2D::DistSquared(B.At, Eye); });
@@ -963,7 +981,7 @@ public:
 		for (const FDot& Dot : Dots)
 		{
 			FVector2D Q;
-			if (!Ground(Dot.At, Q)) continue;
+			if (!Project(Dot.At, Stands(Land, Dot.At, Dot.High), Q)) continue;
 			// Blue: the one followed. Yellow: the one highlighted in the list.
 			const bool bLit = Rows.IsValidIndex(Chosen) && Rows[Chosen].Title == Dot.Title;
 			const FLinearColor Shade = Dot.bActive ? kQuest : bLit ? kLitQuest : kOtherQuest;
@@ -1007,7 +1025,7 @@ public:
 		}
 		// The player: a stroke pointing the way they face.
 		const FVector2D Ahead(FMath::Sin(FMath::DegreesToRadians(PlayerHeading)), -FMath::Cos(FMath::DegreesToRadians(PlayerHeading)));
-		if (FVector2D P, Tip; Ground(Player, P) && Ground(Player + Ahead * (Distance * 0.03), Tip))
+		if (FVector2D P, Tip; Project(Player, Stands(Land, Player, PlayerHigh), P) && Project(Player + Ahead * (Distance * 0.03), Stands(Land, Player, PlayerHigh), Tip))
 		{
 			const FVector2D Dir = (Tip - P).GetSafeNormal();
 			DrawBox(Out, Layer + 6, G, P, {10, 10}, FLinearColor(0.85f, 0.08f, 0.05f), PI / 4);
@@ -1439,6 +1457,7 @@ void UAshMapSubsystem::Toggle()
 	// Indoors the arrow stays at the way in.
 	const bool bOutside = !!TActorIterator<AAshWorldStreamer>(W);
 	Window->Player = Pixel(bOutside ? FVector2D(L.X / AshConvert::DefaultUnitScale, -L.Y / AshConvert::DefaultUnitScale) : LastOutside);
+	if (bOutside) Window->PlayerHigh = float((L.Z - Pawn->GetDefaultHalfHeight()) / AshConvert::DefaultUnitScale);
 	const int32 Before = Paint->Changes;
 	Paint->Open(GetGameInstance(), FIntPoint(MinCell.X + FMath::FloorToInt32(Window->Player.X / kPixels), MaxCell.Y - FMath::FloorToInt32(Window->Player.Y / kPixels)), [this](FIntPoint Cell) { return IsCellSeen(Cell); });
 	if (Paint->Changes != Before) Raised.Reset();  // something was built or taken away: the models with it
@@ -1448,6 +1467,7 @@ void UAshMapSubsystem::Toggle()
 		const FString Place = UTF8_TO_TCHAR(Door.place.c_str()), Town = TownName(Place);
 		if (Town.Len() == Place.Len() || !IsKnown(Town)) continue;
 		Window->Doors.Add({Pixel(FVector2D(Door.x, Door.y)), Place.Mid(Town.Len() + 1).TrimStartAndEnd()});
+		Window->DoorsHigh.Add(Door.z);
 	}
 	Window->PlayerHeading = float(FRotator::ClampAxis(PC->GetControlRotation().Yaw + 90.f));
 	if (const UAshClockSubsystem* Clock = GetGameInstance()->GetSubsystem<UAshClockSubsystem>()) Window->When = SAshJournalWindow::WhenText(Clock->GetDay(), Clock->GetHour());
@@ -1529,11 +1549,12 @@ bool UAshMapSubsystem::ClickQuest(const FString& Quest)
 				if (FVector2D P; D.Title == R.Title)
 				{
 					Window->Centre = D.At;
-					return Window->ScreenOf(Size, D.At, P) && Window->PickAt(Size, P + FVector2D(3, 3));
+					return Window->ScreenOf(Size, D.At, P, D.High) && Window->PickAt(Size, P + FVector2D(3, 3));
 				}
 	return false;
 }
 int32 UAshMapSubsystem::MapQuests() const { return Window.IsValid() ? Window->Rows.Num() : 0; }
+double UAshMapSubsystem::MapLifted(const FString& Name) const { return Window.IsValid() ? Window->Lifted(Name) : -1.0; }
 FString UAshMapSubsystem::MapChosen() const { return Window.IsValid() && Window->Rows.IsValidIndex(Window->Chosen) ? Window->Rows[Window->Chosen].Quest : FString(); }
 
 void UAshMapSubsystem::FillQuests()
@@ -1550,7 +1571,7 @@ void UAshMapSubsystem::FillQuests()
 		for (const FAshQuestSpot& S : M.Spots)
 		{
 			bPlaced = true;
-			if (S.bOutside) Window->Dots.Add({Pixel(S.Outside), S.Radius / kMapCell * kPixels, S.Label, M.Quest, bActive});
+			if (S.bOutside) Window->Dots.Add({Pixel(S.Outside), S.Radius / kMapCell * kPixels, S.Label, M.Quest, bActive, S.Radius > 0.f ? -1e9f : S.High});
 		}
 		// IDs that share a title are one quest in the list, as in the journal: the newest stands for them.
 		if (SAshMapWindow::FRow* Row = Window->Rows.FindByPredicate([&](const SAshMapWindow::FRow& R) { return R.Title == M.Quest; }))

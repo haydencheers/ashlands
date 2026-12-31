@@ -22,6 +22,7 @@ struct FAshQuestSpot
 	bool bHere = false;     // At: where to head for in the place the player is in
 	bool bOutside = false;  // Outside: where that is outdoors, for the map
 	FVector2D At = FVector2D::ZeroVector, Outside = FVector2D::ZeroVector;
+	float High = -1e9f;         // how high that is outdoors, for the map; below everything: not known
 	float Radius = 0.f;         // outdoors, an area to search; 0 for a point
 	bool bAreaHere = false;     // At is the middle of that area, not a door on the way to it
 	bool Same(const FAshQuestSpot& O) const { return bHere == O.bHere && bOutside == O.bOutside && Radius == O.Radius && Label == O.Label && At.Equals(O.At, 1.0) && Outside.Equals(O.Outside, 1.0); }

@@ -396,7 +396,7 @@ bool UAshQuestSubsystem::Locate(const ash::quest::Goal& Goal, const FFrom& From,
 	{
 		FAshQuestSpot S;
 		if (const auto Step = Places->route(Cell, P)) { S.bHere = true; S.At = FVector2D(Step->pos[0], Step->pos[1]); }
-		if (const auto Way = Places->route(std::string(), P)) { S.bOutside = true; S.Outside = FVector2D(Way->pos[0], Way->pos[1]); }
+		if (const auto Way = Places->route(std::string(), P)) { S.bOutside = true; S.Outside = FVector2D(Way->pos[0], Way->pos[1]); S.High = float(Way->pos[2]); }
 		if (!S.bHere && !S.bOutside) continue;
 		const int32 Rank = P.cell == Cell ? 0 : S.bHere ? 1 : 2;
 		const double Away = Rank == 0 ? FVector2D::Distance(S.At, From.Here) : S.bOutside ? FVector2D::Distance(S.Outside, From.Outdoors) : 1e9;
@@ -407,6 +407,7 @@ bool UAshQuestSubsystem::Locate(const ash::quest::Goal& Goal, const FFrom& From,
 		Out.At = S.At;
 		Out.bOutside = S.bOutside;
 		Out.Outside = S.Outside;
+		Out.High = S.High;
 	}
 	Out.bAreaHere = Out.Radius > 0.f && Cell.empty();
 	// Already there: nowhere further to point.

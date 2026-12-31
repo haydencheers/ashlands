@@ -54,6 +54,7 @@ public:
 	const FAshQuestMark& QuestMark() const { return Current; }
 	bool ClickQuest(const FString& Quest);
 	int32 MapQuests() const;  // rows in the open map's list, and which is chosen (tests)
+	double MapLifted(const FString& Name) const;  // how far above the ground a door or a target is shown on the open map (tests)
 	FString MapChosen() const;
 	int32 MapUnpainted() const;  // cells of the world still to paint; -1 before the map was first opened (tests)
 	int32 MapCloseUps() const;   // cells painted finer (tests)

@@ -593,6 +593,7 @@ void AAshSky::Apply(float Hour)
 	if (APostProcessVolume* PP = Cast<APostProcessVolume>(PostProcess))
 	{
 		if (bNewLook) AshLook::DressPicture(PP->Settings);
+		AshLook::DressOutdoors(PP->Settings);
 		PP->Settings.bOverride_AutoExposureBias = true;
 		// Exposure follows a wider twilight band than the sun light, so dusk keeps the sky glow before the moon rises.
 		const float Twilight = FMath::SmoothStep(-0.35f, 0.1f, float(SunDir.Z));

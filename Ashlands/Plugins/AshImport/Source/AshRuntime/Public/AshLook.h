@@ -39,6 +39,7 @@ struct FAir
 	bool bShafts = false;       // fog that light and shadow show in
 };
 FAir Air();
+void DressOutdoors(FPostProcessSettings& P);  // daylight under roofs in the open
 
 // Every frame outdoors: a slow stretch is written to the log with what the game was doing.
 void WatchPace(UWorld* World, const FString& Where);

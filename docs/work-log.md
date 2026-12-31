@@ -1084,3 +1084,8 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 - **The drawn arrow ended in a hollow cut (the owner):** nearer than 10 cm nothing is drawn. While a bow is drawn it is 1 cm.
 - **A fall of 27 m cost 46 of 98 health (the owner asked whether that is right).** It is what the rule gives: 61 at Acrobatics 72, less a quarter for our own perk; a beginner would lose about 138. Not changed.
 - **Checked:** 28 drags along walls, twelve kinds of beasts in a fight, new cases for the joints and the nix-hound. **Not looked at:** all of it, as the owner was playing.
+
+### Marks on the map at their height, light in Vivec's ramps (31 December, written but NOT BUILT OR TESTED)
+- **Marks (the owner):** doors, quest targets and the player's arrow stand at their own height as the houses rise on zooming in (`SAshMapWindow::Stands`); from afar on the ground. Case `map-marks-stand-at-their-height` is new and has never run.
+- **Vivec's covered ramps black at noon (the owner):** likely because no daylight gets past what blocks the sky outdoors. `Ash.OpenLeak` 0.12 lets some; the figure is a guess, to be judged by pictures.
+- **Left when the computer was turned off:** build this; the whole suite on 56fc2e7 was stopped half way and has to run again; pictures of joints, nix-hound, arrow, trail, ramps and marks; then the owner's copy, which is at eda3da7. The hang test of the night (105 starts, `build/night.sh`) did not run. Fall damage: the owner is content, nothing to change. The schedules are put aside by the owner.

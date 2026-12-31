@@ -1157,3 +1157,8 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 - **The owner's wishes:** in the travel window a flat map stands beside the list: where one is, the places one can be taken to, a line to each; the one in hand is marked, by mouse or controller, and a click on a place chooses it. Houses (guild guides) are marked at their doors. The picture is the world map's; what has not been explored is a little darker there, not black. Places on no map of ours (Mournhold) are in the list only.
 - The smith's list begins with "Repair everything" and its sum, and says what is equipped; so does one's own mending.
 - **Checked:** three new cases. Pictures and the whole suite follow.
+
+### Linux (1 January 2027)
+- **Made on the owner's Linux computer** (branch `linux-support` on GitHub, four commits on the public version of 31 December): it builds with clang and runs, `launch-test.sh`, a test runner `tools/regress.py`, a werewolf case made steady, and a play test on foot from the ship to Fargoth's ring (`opening-to-fargoths-ring`).
+- **Reviewed and merged at the owner's wish:** carried over commit by commit, since the public repository has a history of its own. One conflict, in `AshAssets.cpp`: the brackets from there, the ponds from here.
+- **Checked on Windows:** builds; 288 format tests; 13 cases, among them the walk without a teleport and the werewolf's. **Not checked:** what was written since the 31st has not been built on Linux; a look for "or" and "and" mixed without brackets, which clang refuses, found none.

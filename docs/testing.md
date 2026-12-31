@@ -12,10 +12,11 @@ Build the game first, then:
 .\tools\regress.ps1 -Sweeps  # also the sweeps over all the data
 .\tools\regress.ps1 -Only trade   # just what matches, by case, scenario or file name
 .\tools\regress.ps1 -Window  # with a window and sound, in real time, to compare
+.\tools\regress.ps1 -Watch   # the play test, to look at: a larger window, and a picture of every stage in build\regress\shots
 .\tools\regress.ps1 -Extra "-AshLively=2"   # more arguments for the game: here every case with many added enemies
 ```
 
-On Linux the same run is `tools/regress.py`, with `--quick`, `--sweeps`, `--only trade`, `--window` and `--extra="-AshLively=2"`; `--games 4` sets how many
+On Linux the same run is `tools/regress.py`, with `--quick`, `--sweeps`, `--only trade`, `--window`, `--watch` and `--extra="-AshLively=2"`; `--games 4` sets how many
 games run at once (left out: by the processor and memory). It reads the same cases and scenarios and goes by the same rules: change one runner, change both.
 
 The exit code is 0 only when everything that ran passed. A case with no result, a crash, an error in the log and a game
@@ -40,6 +41,7 @@ tags: quick                     # in the quick set too; "window": only with -Win
 cell: Seyda Neen, Fargoth's House   # or "outdoors", or "new game" for the prison ship
 known: why it fails now         # with known-at: a pattern for "expected | found", so failing elsewhere still counts
 pace: real                      # only for what waits on voices, which cannot be hurried
+limit: 600                      # real seconds it may take, if more than 240
 ```
 
 | Step | Does |
@@ -54,6 +56,8 @@ pace: real                      # only for what waits on voices, which cannot be
 | `face <id or #refnum> [above <cm>]`, `place <x> <y> <z>` | Looks at something; stands somewhere (the data's units). |
 | `ask <topic>`, `choose <n>`, `pick [left or right] <row>`, `answer <n>` | Conversation, lists, message boxes. Asking needs a topic the player has heard of. |
 | `go <cell>`, `travelled` | Moves to a place; waits for a door, journey or load to end. |
+| `walk to <id, #refnum or x y z> [near <cm>] [within <s>] [until box]` | On foot, with the keys W, A and D, by the paths people take. Who gets nowhere steps aside a few times, and is then put down at the goal: the run lists that as a teleport and does not fail. `until box`: a message on the way ends the walk. |
+| `stage <name>` | Says how far a long case is; a picture with `-AshShots=<folder>` (`-Watch`). |
 
 Queries are listed in `FRunner::Query`: `opinion` (as the talk window shows it), `subtitles`, `heard [topic]` (answers kept), `journal-topics` and `journal-links` (the open journal: its topics or what was said, and the words that lead on), `tone` (the last sound of a menu or a thing in the hand) and `tones`, `book <pages|page|pictures|letters|text>`, `map-notes`, `map-doors`, `room-seen <x> <y> <z>`, `written`, `item`, `gold`, `journal`, `health <id>`, `price <row>`, `bounty`, `lock`,
 `added`, `added-kept`, `added-who`, `added-there <key>`, `added-dead <key>` (enemies added by plugins: awake, remembered, the nearest, whether one is there, or lies there dead; the id `added` is the nearest), `script-finds <id>`, `more-enemies`, `option-row`,
@@ -73,7 +77,7 @@ G: format test. C: game case. S: scenario. **Gap** marks the most valuable thing
 
 | Area | Tested by | Nothing yet | Needs a person |
 |---|---|---|---|
-| New game to the street | C `new-game-to-the-street`, `opening-holds-the-player`, `the-ship-leaves`, `people-of-later-wait` | C `chargen.txt` has the choices one by one; walking it on foot | Voices, look |
+| New game to the street | C `new-game-to-the-street`, `opening-holds-the-player`, `the-ship-leaves`, `people-of-later-wait`; on foot, as far as Fargoth and his ring: `opening-to-fargoths-ring` (`play-through.txt`; three minutes, not in the quick set) | C `chargen.txt` has the choices one by one | Voices, look |
 | Saving and loading | C `save-keeps-the-game`, `save-keeps-doors-open`, `save-keeps-the-torch`, `gates-outdoors-remember`, `places-remember` | **Gap:** scripts' variables, effects under way, containers, factions, a save outdoors; an old save's format | |
 | Quests | C `guild-rat-hunt`, `main-quest.txt` , `tribunal.txt`, `bloodmoon.txt` (the three main quests from start to end), `guild-*`, `house-*`, `daedric`, `vampires`, `raven-rock`, `raven-rock-carnius`, `werewolf`, `roadside`, `towns`, `vivec`, `mournhold`, `solstheim`, `smiths`, `hirelings`, `propylons` and `other-ends-*.txt` (refusals, failures, deaths, gifts, questions asked on the way; `perl tools/untested-journal.pl` lists what no case waits for) (made from tests/sources), `quest-targets.txt`; S `blades-errand-completion`, `egg-poachers-marker`, `telvanni-agents-marker`; G `quest_*` | **Gap:** the main quest's other ways through (killing councillors; the back path is tested only up to the gauntlet); some 120 journal entries, mostly passing remarks (`tools/untested-journal.pl`) | Whether markers help |
 | Events on walking up or in | C `walk-ins.txt` (dreams, greetings, ambushes, doors with followers; `perl tools/walk-in-events.pl` lists the scripts' events of this kind and which no test waits for) | The swimmer's way to the gorge; Falco's shooting; what hangs on days gone by |  |

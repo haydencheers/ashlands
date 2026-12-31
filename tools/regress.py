@@ -6,6 +6,7 @@
   tools/regress.py --sweeps        also the data sweeps and the all-interiors sweep
   tools/regress.py --only trade    just the cases and scenarios whose name or file name matches; no format tests
   tools/regress.py --window        with a window and sound, in real time, to compare with the usual run
+  tools/regress.py --watch         the play test, to look at: one game in a larger window, with a picture of every stage
 
 Exit code 0 only when everything that ran passed; a known failure is listed apart. Build the game first (tools/build.sh): this does
 not, and refuses a game older than its sources (--stale runs it anyway). Test runs use save folders of their own (Regress...).
@@ -115,6 +116,7 @@ class Run:
         self.failed, self.known, self.mended = [], [], []  # (name, lines)
         self.seen, self.case_times = set(), {}
         self.passed = self.runs = 0
+        self.put = []  # (case, where a walker had to be put down at its goal)
         self.queue, self.active = [], []
         self.format_tests = None
 
@@ -209,7 +211,7 @@ class Run:
         else:
             where = f"/Engine/Maps/Entry?AshCell={job['cell']}" if job["cell"] else "/Engine/Maps/Entry?AshWorld"
             more = [f"-ExecCmds={', '.join(job['commands'])}"]
-        how = ["-windowed", "-ResX=960", "-ResY=540"] if self.args.window else ["-nullrhi", "-Multiprocess", "-nosound", "-UseFixedTimeStep", "-FPS=30"]
+        how = ["-windowed", "-ResX=1600", "-ResY=900", f"-AshShots={OUT / 'shots'}"] if self.args.watch else ["-windowed", "-ResX=960", "-ResY=540"] if self.args.window else ["-nullrhi", "-Multiprocess", "-nosound", "-UseFixedTimeStep", "-FPS=30"]
         command = [self.editor, ROOT / "Ashlands/Ashlands.uproject", where, "-game", *how, "-unattended", "-nosplash", *self.args.extra.split(),
                    *more, f"-AshSaves={saves}", f"-abslog={job['log']}"]
         with job["out"].open("w") as f:
@@ -258,6 +260,8 @@ class Run:
             elif f[0] in ("PASS", "FAIL"):
                 got[f[1]] = {"ok": f[0] == "PASS", "real": f[3], "at": f[4], "expected": f[5], "actual": f[6], "more": []}
                 now = ""
+            elif f[0] == "TELEPORT":
+                self.put.append((f[1], f[2]))
             elif f[0] in ("STATE", "RECENT") and f[1] in got:
                 got[f[1]]["more"].append(("player:   " if f[0] == "STATE" else "log:      ") + f[2])
         for name in job["names"]:
@@ -361,11 +365,13 @@ class Run:
             print("\nKnown failures (not counted):", *(f"  {n}: {l[0]}" for n, l in self.known), sep="\n")
         if self.mended:
             print("\nNow passing, take the known: line away:", *(f"  {m}" for m in self.mended), sep="\n")
+        if self.put:
+            print("\nPut there, for want of a way on foot (not counted):", *(f"  {n}: {w}" for n, w in self.put), sep="\n")
         if self.failed:
             print("\nFAILED:")
             for name, lines in self.failed:
                 print(f"  {name}", *(f"      {l}" for l in lines), sep="\n")
-        print(f"\n{self.passed} passed, {len(self.failed)} failed, {len(self.known)} known failures, in {time.monotonic() - began:.0f} s. Logs: {OUT}")
+        print(f"\n{self.passed} passed, {len(self.failed)} failed, {len(self.known)} known failures, {len(self.put)} teleports, in {time.monotonic() - began:.0f} s. Logs: {OUT}")
         return 1 if self.failed or not self.passed else 0
 
 
@@ -375,12 +381,16 @@ def main():
     p.add_argument("--only", default="", metavar="PATTERN", help="only what matches, by case, scenario or file name")
     p.add_argument("--sweeps", action="store_true", help="also the sweeps over all the data")
     p.add_argument("--window", action="store_true", help="with a window and sound, in real time")
+    p.add_argument("--watch", action="store_true", help="the play test (or --only) in a larger window, with pictures in build/regress/shots")
     p.add_argument("--stale", action="store_true", help="run a game older than its sources")
     p.add_argument("--extra", default="", metavar="ARGS", help='more arguments for the game, as one: --extra="-AshLively=2"')
     p.add_argument("--games", type=int, choices=range(1, 9), default=default_games(), metavar="N", help="how many games at once, 1 to 8 (here: %(default)s)")
     args = p.parse_args()
     if not sys.platform.startswith("linux"):
         sys.exit("This is for Linux; on Windows use tools/regress.ps1.")
+    if args.watch:
+        args.window, args.games, args.only = True, 1, args.only or "^play-through$"
+        shutil.rmtree(OUT / "shots", ignore_errors=True)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))  # so that the games are stopped too
     OUT.mkdir(parents=True, exist_ok=True)
     with (OUT / "lock").open("w") as lock:

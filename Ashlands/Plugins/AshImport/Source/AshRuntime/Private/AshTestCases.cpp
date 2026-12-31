@@ -14,6 +14,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "AshAmbience.h"
 #include "AshMusic.h"
+#include "AshNav.h"
 #include "AshSound.h"
 #include "AshVoice.h"
 #include "AshWear.h"
@@ -104,6 +105,7 @@
 #include "Sound/SoundWave.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "UnrealClient.h"
 
 #include "ash/character/Character.h"
 #include "ash/combat/Combat.h"
@@ -120,7 +122,10 @@ std::string S8(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
 FString F8(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
 constexpr float kUnit = 1.32f;            // cm in an original unit
 constexpr float kWait = 20.f;             // game seconds a wait lasts unless it says otherwise
-constexpr double kCaseWallLimit = 240.0;  // real seconds before a case is given up
+constexpr double kCaseWallLimit = 240.0;  // real seconds before a case is given up, unless it says "limit:"
+constexpr float kWalk = 60.f;             // game seconds a walk may take before the rest of it is a teleport
+constexpr float kLook = 1.2f;             // seconds between looks at whether a walker gets anywhere
+constexpr int32 kTries = 5;               // times a walker steps aside before it gives up
 
 // Errors anything logs, and what the game has told the player, since the case began.
 class FListener final : public FOutputDevice
@@ -160,6 +165,7 @@ struct FCase
 	FString Name, File, Cell, Known, KnownAt;
 	TArray<FString> AllowErrors;
 	bool bRealPace = false;
+	double Limit = kCaseWallLimit;
 	TArray<FStep> Steps;
 };
 
@@ -232,7 +238,7 @@ public:
 		if (R == EStep::Failed) Said = TEXT("wanted ") + Expected + TEXT(", found ") + Actual;
 		return R == EStep::Done ? ELive::Done : R == EStep::Again ? ELive::Going : ELive::Failed;
 	}
-	void LiveLetGo() { if (Held.IsValid()) { Key(Held, IE_Released); Held = FKey(); } }
+	void LiveLetGo() { LetGo(); }
 	TArray<FString> LiveRecent()
 	{
 		TArray<FString> L = Listener.GetErrors();
@@ -256,7 +262,11 @@ private:
 	float StepTime = 0.f, CaseTime = 0.f, NextDo = 0.f;
 	double WallStart = 0.0;
 	TMap<FString, FString> Vars;
-	FKey Held;
+	FKey Held, Aside;  // Aside: the second key of a walker
+	FAshPath Route;
+	FVector WalkedFrom = FVector::ZeroVector, WalkedLast = FVector::ZeroVector;
+	float LookedAt = 0.f, AsideUntil = 0.f, PutAt = -1.f, Walked = 0.f;
+	int32 Tries = 0;
 	FString Why;  // why a query had no answer
 
 	void Report(const FString& Kind, const FString& Text)
@@ -295,7 +305,8 @@ private:
 	bool ReadCases(const FString& File, FString& Problem)
 	{
 		static const TSet<FString> Verbs = {TEXT("do"), TEXT("run"), TEXT("wait"), TEXT("expect"), TEXT("hold"), TEXT("until"), TEXT("glides"), TEXT("let"), TEXT("calc"),
-			TEXT("pick"), TEXT("answer"), TEXT("press"), TEXT("keep"), TEXT("go"), TEXT("pause"), TEXT("face"), TEXT("place"), TEXT("ask"), TEXT("choose"), TEXT("travelled")};
+			TEXT("pick"), TEXT("answer"), TEXT("press"), TEXT("keep"), TEXT("go"), TEXT("pause"), TEXT("face"), TEXT("place"), TEXT("ask"), TEXT("choose"), TEXT("travelled"),
+			TEXT("walk"), TEXT("stage")};
 		TArray<FString> Lines;
 		if (!FFileHelper::LoadFileToStringArray(Lines, *File)) { Problem = TEXT("no case file ") + File; return false; }
 		for (int32 I = 0; I < Lines.Num(); ++I)
@@ -321,6 +332,7 @@ private:
 			else if (Head == TEXT("known-at:")) C.KnownAt = Rest;
 			else if (Head == TEXT("allow-error:")) C.AllowErrors.Add(Rest);
 			else if (Head == TEXT("pace:") && Rest == TEXT("real")) C.bRealPace = true;
+			else if (Head == TEXT("limit:") && FCString::Atod(*Rest) > 0.0) C.Limit = FCString::Atod(*Rest);
 			else if (Head == TEXT("tags:")) {}  // the runner script's
 			else if (Verbs.Contains(Head))
 			{
@@ -1559,6 +1571,10 @@ private:
 	{
 		if (APlayerController* P = Pc()) P->InputKey(FInputKeyEventArgs::CreateSimulated(K, E, E == IE_Pressed ? 1.f : 0.f));
 	}
+	void LetGo()
+	{
+		for (FKey* K : {&Held, &Aside}) if (K->IsValid()) { Key(*K, IE_Released); *K = FKey(); }
+	}
 	// Takes " <word> <number>" off the end of a line.
 	static float Tail(FString& Text, const TCHAR* Word, float Default)
 	{
@@ -1718,6 +1734,19 @@ private:
 			Pawn()->SetActorLocation(FVector(FCString::Atod(*A[0]) * kUnit, -FCString::Atod(*A[1]) * kUnit, FCString::Atod(*A[2]) * kUnit + 92.0), false, nullptr, ETeleportType::TeleportPhysics);
 			return EStep::Done;
 		}
+		if (S.Verb == TEXT("walk")) return Walk(S, bFirst);
+		if (S.Verb == TEXT("stage"))  // stage <name>: says how far a long case is, with a picture where -AshShots=<folder> asks for them
+		{
+			if (bFirst)
+			{
+				const FString Case = Cases.IsValidIndex(At) ? Cases[At].Name : TEXT("live");
+				Report(TEXT("STAGE"), Case + TEXT("|") + Rest);
+				FString Folder;
+				if (!FApp::CanEverRender() || !FParse::Value(FCommandLine::Get(), TEXT("AshShots="), Folder)) return EStep::Done;
+				FScreenshotRequest::RequestScreenshot(Folder / (Case + TEXT("-") + Rest.Replace(TEXT(" "), TEXT("-")) + TEXT(".png")), true, false);
+			}
+			return StepTime < 0.5f ? EStep::Again : EStep::Done;
+		}
 		if (S.Verb == TEXT("go"))  // straight to another place, everything else kept
 		{
 			Rest = Fill(Rest);
@@ -1752,6 +1781,104 @@ private:
 		return Bad(TEXT("a step"), S.Verb);
 	}
 
+	// walk to <id, #refnum or x y z> [near <cm>] [within <s>] [until box]: on foot with the player's own keys, round what is in the way by the paths
+	// people take. Who gets nowhere steps aside a few times and is then put there, which is reported (TELEPORT) and fails nothing.
+	// "until box": something said on the way ends the walk.
+	EStep Walk(const FStep& S, bool bFirst)
+	{
+		FString Rest = Fill(S.Rest);
+		const bool bBox = Rest.RemoveFromEnd(TEXT(" until box"));
+		const float Limit = Tail(Rest, TEXT("within"), kWalk);
+		const float Told = Tail(Rest, TEXT("near"), 0.f);
+		if (!Rest.RemoveFromStart(TEXT("to "))) return Bad(TEXT("walk to <somebody, something or x y z>"), Rest);
+		const auto Over = [this](EStep R) { LetGo(); return R; };
+
+		APawn* Me = Pawn();
+		const FVector Here = Me->GetActorLocation();
+		TArray<FString> A;
+		Rest.ParseIntoArrayWS(A);
+		const bool bPoint = A.Num() == 3 && A[0].IsNumeric() && A[1].IsNumeric() && A[2].IsNumeric();
+		const UAshReferenceComponent* R = bPoint ? nullptr : Ref(Rest);
+		if (!bPoint && !R) return Over(Bad(TEXT("something to walk to: ") + Rest, TEXT("not here")));
+		const FVector Goal = bPoint ? FVector(FCString::Atod(*A[0]) * kUnit, -FCString::Atod(*A[1]) * kUnit, FCString::Atod(*A[2]) * kUnit + 92.0) : Middle(R);
+		const float Near = Told > 0.f ? Told : bPoint ? 60.f : 150.f;
+
+		const UAshCharacterSubsystem* Ch = Sub<UAshCharacterSubsystem>();
+		if (bFirst)
+		{
+			if (!Ch->Controls.bControls) return Bad(TEXT("a player who may walk"), TEXT("the controls are taken away"));
+			Route.Reset();
+			WalkedFrom = WalkedLast = Here;
+			LookedAt = AsideUntil = Walked = 0.f;
+			PutAt = -1.f;
+			Tries = 0;
+		}
+		if (Sub<UAshScriptSubsystem>()->IsMenuMode())
+		{
+			if (bBox && Sub<UAshMessageSubsystem>()->IsMenuMode()) return Over(EStep::Done);
+			return Over(Bad(TEXT("a free way to ") + Rest, TEXT("a window or box is open")));
+		}
+		if (PutAt >= 0.f) return StepTime < PutAt + 0.5f ? EStep::Again : EStep::Done;  // the feet find the floor
+
+		Walked += float(FVector::Dist2D(Here, WalkedLast));
+		WalkedLast = Here;
+		if (FVector::Dist2D(Here, Goal) < Near && FMath::Abs(Here.Z - Goal.Z) < 150.0)
+		{
+			UE_LOG(LogAshCase, Display, TEXT("Walked %.0f cm to %s in %.1f s"), Walked, *Rest, StepTime);
+			return Over(EStep::Done);
+		}
+
+		if (StepTime - LookedAt >= kLook)
+		{
+			if (FVector::Dist2D(Here, WalkedFrom) < 40.0)
+			{
+				++Tries;
+				if (Aside.IsValid()) Key(Aside, IE_Released);
+				Aside = Tries % 2 ? EKeys::D : EKeys::A;
+				Key(Aside, IE_Pressed);
+				AsideUntil = StepTime + 0.3f + 0.15f * float(Tries);
+			}
+			WalkedFrom = Here;
+			LookedAt = StepTime;
+		}
+		if (Aside.IsValid() && StepTime > AsideUntil) { Key(Aside, IE_Released); Aside = FKey(); }
+		if (Tries >= kTries || StepTime > Limit)
+		{
+			LetGo();
+			const FString Case = Cases.IsValidIndex(At) ? Cases[At].Name : TEXT("live"), File = Cases.IsValidIndex(At) ? Cases[At].File : FString();
+			Report(TEXT("TELEPORT"), FString::Printf(TEXT("%s|%s:%d to %s: %s after %.0f s at %.0f %.0f %.0f, %.0f cm short"), *Case, *File, S.Line, *Rest, Tries >= kTries ? TEXT("stuck") : TEXT("not there"),
+				StepTime, Here.X / kUnit, -Here.Y / kUnit, (Here.Z - 92.0) / kUnit, FVector::Dist2D(Here, Goal)));
+			Me->SetActorLocation(bPoint ? Goal : Beside(R, Goal, Near * 0.8f), false, nullptr, ETeleportType::TeleportPhysics);
+			LookAt(Goal);
+			PutAt = StepTime;
+			return EStep::Again;
+		}
+
+		const FVector To = Route.Next(Me, Goal, R ? R->GetOwner() : nullptr, FApp::GetDeltaTime());
+		Pc()->SetControlRotation(FRotator(0.0, (To - Here).Rotation().Yaw, 0.0));
+		if (!Held.IsValid()) { Held = EKeys::W; Key(Held, IE_Pressed); }
+		return EStep::Again;
+	}
+	// Room to stand by a thing, with a floor and nothing between: before somebody's face first, then round about.
+	static FVector Beside(const UAshReferenceComponent* R, const FVector& Goal, float Far)
+	{
+		const APawn* Me = Pawn();
+		const ACharacter* Body = Cast<ACharacter>(Me);
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(AshCaseBeside), false, Me);
+		Q.AddIgnoredActor(R->GetOwner());
+		const float Half = Body ? Body->GetSimpleCollisionHalfHeight() : 92.f, Wide = Body ? Body->GetSimpleCollisionRadius() : 35.f;
+		for (int32 I = 0; I < 12; ++I)
+		{
+			const FVector At = Goal + FRotator(0.0, R->GetOwner()->GetActorRotation().Yaw - 90.0 + 30.0 * (I % 2 ? (I + 1) / 2 : -I / 2), 0.0).Vector() * Far;
+			FHitResult Hit;
+			if (!World()->LineTraceSingleByChannel(Hit, At + FVector(0, 0, 60), At - FVector(0, 0, 300), ECC_Visibility, Q)) continue;
+			const FVector Stand = Hit.ImpactPoint + FVector(0, 0, Half + 3.f);
+			if (World()->LineTraceTestByChannel(Stand + FVector(0, 0, 40), Goal, ECC_Visibility, Q)) continue;
+			if (!World()->OverlapBlockingTestByChannel(Stand, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(Wide, Half), Q)) return Stand;
+		}
+		return Goal + FRotator(0.0, R->GetOwner()->GetActorRotation().Yaw - 90.0, 0.0).Vector() * Far + FVector(0, 0, 40);
+	}
+
 	static FString Rows()
 	{
 		UAshServicesSubsystem* Sv = Sub<UAshServicesSubsystem>();
@@ -1776,7 +1903,7 @@ private:
 
 	void Next()
 	{
-		if (Held.IsValid()) { Key(Held, IE_Released); Held = FKey(); }
+		LetGo();
 		if (UAshDialogueSubsystem* D = Sub<UAshDialogueSubsystem>(); D && D->IsJournalOpen()) D->ToggleJournal();  // a new game leaves it open
 		AshOptions::ResetTest();  // after the last case too: other test runs share them
 		if (UAshLivelySubsystem* L = Sub<UAshLivelySubsystem>()) L->ReadFrom(FString());
@@ -1872,9 +1999,9 @@ private:
 		// Voices play no faster than they were spoken: a case that waits on them must not let the rest of the game run ahead.
 		if (Cases[At].bRealPace)
 			if (const double Ahead = CaseTime - (FPlatformTime::Seconds() - WallStart); Ahead > 0.0) FPlatformProcess::Sleep(float(FMath::Min(Ahead, 0.1)));
-		if (FPlatformTime::Seconds() - WallStart > kCaseWallLimit)
+		if (FPlatformTime::Seconds() - WallStart > Cases[At].Limit)
 		{
-			Bad(FString::Printf(TEXT("the case to end within %g real seconds"), kCaseWallLimit), TEXT("still at this step"));
+			Bad(FString::Printf(TEXT("the case to end within %g real seconds"), Cases[At].Limit), TEXT("still at this step"));
 			Finish(false);
 			return true;
 		}

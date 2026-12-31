@@ -1,0 +1,142 @@
+# The start of the game as a person plays it, on foot and without a break: the ship, the papers, the ring in the barrel, the captain, and
+# Fargoth, who gets his ring back. `new-game-to-the-street` checks the same opening closely and goes from spot to spot; this one is about the
+# way between. Where the walker sticks it is put down at its goal, and the run lists that. With pictures: tools/regress.* -Watch.
+# Places and people are the data's (Morrowind.esm); the ring's entries are the dialogue results of MS_FargothRing.
+case: opening-to-fargoths-ring
+tags: play
+cell: new game
+pace: real
+limit: 600
+wait chargen-menu != 0 within 60
+do Ash.ChargenOk Tester
+wait box == 1 within 60
+answer 0
+wait controls == 1 within 60
+stage the ship
+# out of the hold behind the guard; under the hatch a note says how to open it
+walk to 60 -100 220 until box
+wait box == 1 within 5
+answer 0
+stage under the hatch
+walk to chargen_shipdoor near 200
+do Ash.Activate any 400
+travelled
+expect indoors == 0
+stage the deck
+walk to chargen dock guard near 130 within 90
+wait controls == 0 within 60
+wait chargen-menu != 0 within 60
+do Ash.ChargenOk
+wait controls == 1 within 60
+stage the dock
+walk to chargen customs door near 170 within 90
+face chargen customs door
+press E
+travelled
+expect cell == Seyda Neen, Census and Excise Office
+stage the papers
+walk to chargen class near 130
+wait chargen-menu != 0 within 60
+do Ash.ChargenOk
+wait chargen-menu != 0 within 60
+do Ash.ChargenOk
+wait chargen-menu != 0 within 60
+do Ash.ChargenOk
+wait box == 1 within 60
+answer 0
+wait box == 1 within 60
+answer 0
+wait box == 1 within 60
+answer 0
+wait here chargen statssheet == 1 within 60
+walk to chargen statssheet near 120
+face chargen statssheet
+press E
+do Ash.TakeBook
+wait item chargen statssheet == 1 within 3
+wait box == 1 within 60
+answer 0
+wait box == 1 within 60
+answer 0
+walk to chargen door guard near 130
+wait lock #172860 == 0 within 60
+stage the hall
+walk to #172860 near 170
+face #172860
+press E
+wait door-open #172860 == 1 within 3
+# the storeroom: the lesson with the dagger, which nobody misses who goes on foot (CharGenStuffRoom, CharGenDagger)
+walk to chargen dagger near 130 within 90 until box
+wait box == 1 within 5
+answer 0
+walk to chargen dagger near 130
+face chargen dagger
+press E
+wait box == 1 within 5
+answer 0
+wait item chargen dagger == 1 within 3
+do Ash.UseItem chargen dagger
+wait box == 1 within 5
+answer 0
+walk to chargen door exit near 170 within 90
+face chargen door exit
+press E
+travelled
+expect indoors == 0
+stage the yard
+walk to chargen barrel fatigue near 130 until box
+wait box == 1 within 10
+answer 0
+walk to chargen barrel fatigue near 130
+face chargen barrel fatigue
+press E
+do Ash.Take ring_keley
+wait item ring_keley == 1 within 3
+do Ash.Inventory
+wait box == 1 within 10
+answer 0
+wait box == 1 within 10
+answer 0
+wait box == 1 within 10
+answer 0
+expect menu == 0
+walk to -10740 -72035 200 near 170
+do Ash.Activate any 400
+travelled
+wait box == 1 within 10
+answer 0
+stage the captain
+walk to chargen captain near 150
+face chargen captain
+press E
+wait speaker == chargen captain within 5
+ask morrowind
+ask duties
+expect journal A1_1_FindSpymaster == 1
+expect item bk_a1_1_caiuspackage == 1
+do Ash.Goodbye
+walk to CharGen Exit Door near 170
+face CharGen Exit Door
+press E
+travelled
+expect indoors == 0
+expect global chargenstate == -1
+stage Seyda Neen
+# the note about the journal
+wait box == 1 within 10
+answer 0
+wait here fargoth == 1 within 20
+walk to fargoth near 150 within 120
+face fargoth
+press E
+wait speaker == fargoth within 5
+stage Fargoth
+let liked = disposition fargoth
+ask ring
+choose 2
+expect journal MS_FargothRing == 100
+expect item ring_keley == 0
+expect disposition fargoth > $liked
+stage the ring given back
+do Ash.Goodbye
+expect menu == 0

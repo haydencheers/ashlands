@@ -3,6 +3,7 @@
 #   .\tools\regress.ps1              # format tests, every game case, every scenario
 #   .\tools\regress.ps1 -Sweeps      # also the data sweeps and the all-interiors sweep (a few minutes more)
 #   .\tools\regress.ps1 -Only trade  # just the cases and scenarios whose name or file name matches; no format tests
+#   .\tools\regress.ps1 -Watch       # the play test, to look at: one game in a larger window, with a picture of every stage in build\regress\shots
 #   .\tools\regress.ps1 -Window      # with a window and sound of its own, in real time, to compare with the usual run
 # Build the game first; this does not, and refuses a game older than its sources (-Stale runs it anyway).
 # Test runs use their own save folders (Regress...) and never touch your saves.
@@ -15,6 +16,7 @@ param(
     [switch]$Quick,
     [switch]$Sweeps,
     [switch]$Window,
+    [switch]$Watch,
     [switch]$Stale,
     [string]$Extra = "",                       # more arguments for the game, e.g. "-AshLively=2": every case with many added enemies
     [ValidateRange(1, 4)][int]$Games = 2      # how many at once; 4 where nothing else is running (16 threads, 32 GB)
@@ -26,6 +28,7 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 $Failed = @()        # name, then lines about it
 $Known = @()
 $Mended = @()
+$Put = @()           # where a walker had to be put down at its goal
 $Passed = 0
 $Total = [Diagnostics.Stopwatch]::StartNew()
 $Times = @()
@@ -34,6 +37,12 @@ $Times = @()
 # No controller: one in use for a game being played on this computer would steer the tests as well.
 $Headless = @("-nullrhi", "-DisablePlugins=XInputDevice", "-Multiprocess", "-nosound", "-UseFixedTimeStep", "-FPS=30", "-unattended", "-nosplash")
 if ($Window) { $Headless = @("-windowed", "-ResX=960", "-ResY=540", "-unattended", "-nosplash") }
+if ($Watch) {
+    $Window = $true; $Games = 1
+    if (-not $Only) { $Only = "^play-through$" }
+    if (Test-Path "$Out\shots") { Remove-Item "$Out\shots" -Recurse -Force }
+    $Headless = @("-windowed", "-ResX=1600", "-ResY=900", "-unattended", "-nosplash", "-AshShots=`"$Out\shots`"")
+}
 if ($Extra) { $Headless += $Extra -split " " }
 
 function Add-Failure([string]$Name, [string[]]$Lines) { $script:Failed += , @($Name, $Lines) }
@@ -226,6 +235,7 @@ function Step-Cases($J) {
             "START" { $Now = $F[1] }
             "PASS" { $Got[$F[1]] = @{ Ok = $true; Game = $F[2]; Real = $F[3] }; $Now = "" }
             "FAIL" { $Got[$F[1]] = @{ Ok = $false; Game = $F[2]; Real = $F[3]; At = $F[4]; Expected = $F[5]; Actual = $F[6]; More = @() }; $Now = "" }
+            "TELEPORT" { $script:Put += "$($F[1]): $($F[2])" }
             "STATE" { $Got[$F[1]].More += "player:   $($F[2])" }
             "RECENT" { $Got[$F[1]].More += "log:      $($F[2])" }
         }
@@ -301,10 +311,11 @@ if ($CaseTimes.Count) {
 # ---- The summary ----
 if ($Known) { Write-Host "`nKnown failures (not counted):"; foreach ($K in $Known) { Write-Host "  $($K[0]): $($K[1][0])" } }
 if ($Mended) { Write-Host "`nNow passing, take the known: line away:"; $Mended | ForEach-Object { Write-Host "  $_" } }
+if ($Put) { Write-Host "`nPut there, for want of a way on foot (not counted):"; $Put | ForEach-Object { Write-Host "  $_" } }
 if ($Failed) {
     Write-Host "`nFAILED:"
     foreach ($F in $Failed) { Write-Host "  $($F[0])"; foreach ($L in $F[1]) { Write-Host "      $L" } }
 }
-Write-Host "`n$Passed passed, $($Failed.Count) failed, $($Known.Count) known failures, in $([int]$Total.Elapsed.TotalSeconds) s ($($Times -join ', ')). Logs: $Out"
+Write-Host "`n$Passed passed, $($Failed.Count) failed, $($Known.Count) known failures, $($Put.Count) teleports, in $([int]$Total.Elapsed.TotalSeconds) s ($($Times -join ', ')). Logs: $Out"
 if ($Failed -or $Passed -eq 0) { exit 1 }
 exit 0

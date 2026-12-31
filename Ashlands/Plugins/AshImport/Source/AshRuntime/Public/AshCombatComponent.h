@@ -60,6 +60,7 @@ public:
 	bool bFlies = false, bSwims = false;
 	UPROPERTY() TObjectPtr<UObject> Peaceful;  // the idle of one without a wander component
 	float WaterLevel = 0.f;
+	float Snout = 0.f, Girth = 0.f;  // of a beast: how far it reaches ahead of its origin, and half its width. Nought: as slim as a person
 	float BodyMid = 0.f, BodyTop = 0.f;  // above the actor's origin, at its scale
 	// Those of the land in the water (B-046): people and some creatures swim where it is deep, the others stay out of it.
 	bool bHasWater = false, bCanSwim = false;
@@ -204,6 +205,7 @@ private:
 	bool TryCast(float Distance);
 	void Retreat(float DeltaTime, const AActor* From);
 	bool Meets(const FVector& Dir, float Far, struct FHitResult& Hit) const;  // what the whole body would run into that way
+	void MeasureBody();
 	FVector OffWalls(const FVector& Next, const FVector& Dir, float Ground) const;
 	// One step towards the target; false if held where it is.
 	bool Approach(const AActor* T, float DeltaTime, const FVector* Spot = nullptr);

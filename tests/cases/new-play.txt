@@ -554,3 +554,39 @@ wait limp guar == 1 within 2
 wait things-moving == 0 within 14
 expect below-land guar < 12
 expect distance guar < 1200
+
+# Each joint has a range of its own: the back does not fold over, knees and elbows bend one way only (the owner, 31 December).
+case: the-dead-bend-only-where-they-can
+cell: Vivec, Arena Pit
+do Ash.Move 1 0 1.5
+pause 1.7
+run PlaceAtPC "fargoth" 1 130 0
+wait here fargoth >= 1 within 3
+pause 0.5
+# the living as well: or the ranges would be measured from the wrong stance
+expect beyond-joints fargoth < 12
+run @fargoth: SetHealth 0
+wait limp fargoth == 1 within 3
+wait things-moving == 0 within 12
+expect beyond-joints fargoth < 3
+expect back-bent fargoth < 60
+face fargoth
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == fargoth within 2
+do Ash.Move -1 0 3
+pause 2
+expect beyond-joints fargoth < 3
+expect back-bent fargoth < 60
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+
+# A long beast keeps its head out of whom it bites, and still bites.
+case: a-nix-hound-stops-before-it-is-inside-you
+cell: Vivec, Arena Pit
+run Player->SetHealth 500
+run PlaceAtPC "nix-hound" 1 400 0
+wait here nix-hound >= 1 within 3
+run @nix-hound: StartCombat Player
+pause 6
+expect distance nix-hound > 165
+expect distance nix-hound < 230
+expect health < 500

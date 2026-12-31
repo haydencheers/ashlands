@@ -91,6 +91,7 @@ public:
 	mutable float Pad = 0.f;  // how far the flesh reaches beyond the bones
 	// Limp: lies as it was dragged and dropped, whatever its last movement was (AshLimp.h). Until it plays another.
 	void Lie(const FAshSlack& As);
+	uint64 LiedAt = 0;  // in which frame it was last laid down
 	bool IsLimp() const { return Lies.Turns.Num() > 0; }
 	// The bones a limp body is made of, before they are turned: those at the end of its last movement.
 	TArray<FTransform> LieLocals() const;

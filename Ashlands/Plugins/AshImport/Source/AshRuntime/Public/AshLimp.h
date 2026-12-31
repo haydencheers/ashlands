@@ -18,6 +18,10 @@ struct FAshSlack
 	friend FArchive& operator<<(FArchive& A, FAshSlack& S) { return A << S.Turns << S.Root << S.RootBone; }
 };
 
+// How far a bone may turn from the way it stands in the skeleton, seen from the bone before it: degrees, towards the front (less than nought: the
+// back), outwards (inwards), and about itself.
+struct FAshJointRange { float Back = -45.f, Front = 45.f, In = -45.f, Out = 45.f, Twist = 25.f; };
+
 class ASHRUNTIME_API FAshLimpBody
 {
 public:
@@ -25,6 +29,7 @@ public:
 	bool Begin(const UAshPoseComponent& Body);
 	void TakeHold(const FVector& Eye, const FVector& Way);  // of the joint nearest to where one looks
 	void Hand(const FVector& At);
+	void Settled() { Age = -1.f; }  // no more allowance for the pose it began in
 	void LetGo() { Net.letGo(); }
 	void Push(const FVector& Speed) { Net.push({Speed.X, Speed.Y, Speed.Z}); }
 	void Step(const UAshPoseComponent& Body, float Seconds);
@@ -39,11 +44,20 @@ public:
 	// For Ash.LimpCheck.
 	void StepOn(double Floor, float Seconds);
 	double Mismatch(const UAshPoseComponent& Body, FString& Worst) const;
+	double Beyond(FString& Worst) const;  // degrees that the worst joint is beyond its range, as the body was when it began
+	double Bent() const;                  // degrees from the hips to the uppermost bone of the back
+	FBox Extent(const UAshPoseComponent& Body) const;  // of its joints as it stands, in its own frame, cm: what of it is really there
 	int32 Sunk(const UWorld* W, double& Deepest);  // how many joints are below the land, and how far (cm)
 	void Agree();  // the joints with where the bones put them
 	FString Tell(const UAshPoseComponent& Body) const;
 
 private:
+	FQuat Kept(int32 Joint, const FQuat& Above, const FQuat& Turn) const;  // the turn of a joint brought back into its range
+	TArray<FAshJointRange> Ranges;  // by joint
+	TArray<FString> Names;
+	TArray<FQuat> Stands;           // each bone in the skeleton as it stands
+	TArray<FVector> Along, ToFront, ToSide;  // its direction there, and about what it turns towards the front and outwards
+	float Age = 0.f;                // it begins in any pose, and is brought into the ranges within half a second
 	TArray<FQuat> Turned() const;  // how far each joint has turned since it began
 	std::vector<ash::character::Limp::Point> Places() const;  // where the joints are if the bones between them neither stretch nor turn over
 	double Depth(const UWorld* W, const FVector& At, double Thick);  // below the land; nought or less: not

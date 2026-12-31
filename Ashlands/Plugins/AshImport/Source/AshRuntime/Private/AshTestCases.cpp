@@ -1194,7 +1194,7 @@ private:
 			const UAshReferenceComponent* R = Ref(Rest);
 			return R ? N(FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(R->GetOwner()->GetActorUpVector().Z, -1.0, 1.0)))) : No(TEXT("no ") + Rest + TEXT(" here"));
 		}
-		if (Head == TEXT("below-land") || Head == TEXT("limp") || Head == TEXT("bone-height") || Head == TEXT("bones-outside") || Head == TEXT("bones-outside-engine") || Head == TEXT("looks") || Head == TEXT("legs") || Head == TEXT("foot") || Head == TEXT("foot-left") || Head == TEXT("foot-right") || Head == TEXT("facing") || Head == TEXT("mouth") || Head == TEXT("eyes") || Head == TEXT("face") || Head == TEXT("levels"))
+		if (Head == TEXT("beyond-joints") || Head == TEXT("back-bent") || Head == TEXT("below-land") || Head == TEXT("limp") || Head == TEXT("bone-height") || Head == TEXT("bones-outside") || Head == TEXT("bones-outside-engine") || Head == TEXT("looks") || Head == TEXT("legs") || Head == TEXT("foot") || Head == TEXT("foot-left") || Head == TEXT("foot-right") || Head == TEXT("facing") || Head == TEXT("mouth") || Head == TEXT("eyes") || Head == TEXT("face") || Head == TEXT("levels"))
 		{
 			// Of a person: how far the head is turned (degrees), how much the legs go their own way (0-1), how uneven the ground
 			// under the two feet is taken to be (cm), and how far off the player is from straight ahead of the body (degrees).
@@ -1206,6 +1206,16 @@ private:
 			if (Head == TEXT("levels")) return N(Cast<USkeletalMesh>(Pose->GetSkinnedAsset()) ? Cast<USkeletalMesh>(Pose->GetSkinnedAsset())->GetLODNum() : 0);  // versions for distance: 1 for the original's people
 			if (Head == TEXT("face")) return N(Pose->HasFace() ? 1 : 0);
 			if (Head == TEXT("looks")) return N(Pose->LookYaw());
+			if (Head == TEXT("beyond-joints") || Head == TEXT("back-bent"))  // degrees: the worst joint beyond what it can do; the back from the hips up
+			{
+				FAshLimpBody Now;
+				if (!Now.Begin(*Pose)) return No(TEXT("too few joints"));
+				Now.Settled();
+				FString Worst;
+				const double Off = Head == TEXT("back-bent") ? Now.Bent() : Now.Beyond(Worst);
+				if (!Worst.IsEmpty()) UE_LOG(LogAshCase, Display, TEXT("%s: %s is %.0f degrees beyond"), *Rest, *Worst, Off);
+				return N(Off);
+			}
 			if (Head == TEXT("below-land"))  // cm that the lowest of its joints is below the land
 			{
 				FAshLimpBody Now;

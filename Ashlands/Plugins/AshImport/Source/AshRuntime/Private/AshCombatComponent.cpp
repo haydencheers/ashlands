@@ -1,5 +1,6 @@
 #include "AshCombatComponent.h"
 #include "AshHold.h"
+#include "AshLimp.h"
 #include "AshPerks.h"
 #include "AshDoors.h"
 #include "AshSky.h"
@@ -373,13 +374,30 @@ void UAshCombatComponent::Face(const FVector& Where, float DeltaTime, float Rate
 	Owner->SetActorRotation(FRotator(0.f, Yaw + Step, 0.f));
 }
 
+// How long and wide a beast is, by its joints: the boxes of the models have much air in them.
+void UAshCombatComponent::MeasureBody()
+{
+	const UAshPoseComponent* Pose = Cast<UAshPoseComponent>(Mesh);
+	FAshLimpBody Joints;
+	if (!bCreature || Snout > 0.f || !Pose || !Pose->bPosed || !Joints.Begin(*Pose)) return;
+	const FBox Box = Joints.Extent(*Pose);
+	Snout = FMath::Max(20.f, float(-Box.Min.Y) + 10.f);
+	Girth = float(Box.GetExtent().X) * 0.8f;  // (wings and claws give way)
+	UE_LOG(LogAshCombat, Display, TEXT("%s reaches %.0f cm ahead, %.0f to each side; strikes from %.0f"), *GetOwner()->GetActorNameOrLabel(), Snout, Girth, Reach());
+}
+
+static constexpr float kWhoIsBitten = 34.f + 22.f;  // cm: half a person, and a little air
+
 float UAshCombatComponent::Reach() const
 {
 	const ash::esm::WorldDatabase* D = CombatDb(this);
 	const ash::esm::BaseObject* W = D && !Weapon.IsEmpty() ? D->findItem(TCHAR_TO_UTF8(*Weapon)) : nullptr;
 	const float R = W && W->weapon ? W->weapon->reach : 1.f;
 	const float Scale = GetOwner() ? float(GetOwner()->GetActorScale3D().X) : 1.f;
-	return ReachBase * R * FMath::Max(1.f, Scale);
+	// A long beast strikes with its head: it halts at four fifths of this, and by then its head must not be in whom it bites (the owner, 31 December:
+	// one saw a nix-hound from inside).
+	const float Bites = Snout > 0.f ? FMath::Min((Snout + kWhoIsBitten) / 0.8f, 340.f) : 0.f;
+	return FMath::Max(Bites, ReachBase * R * FMath::Max(1.f, Scale));
 }
 
 bool UAshCombatComponent::CanSee(const AActor* Who) const
@@ -414,6 +432,7 @@ void UAshCombatComponent::StartCombat(AActor* Who, bool bOrdered)
 		ShowWeapon();
 		SetPace();
 		if (UAshPoseComponent* Pose = Cast<UAshPoseComponent>(Mesh)) Pose->Gait = Cast<UAshClip>(MoveClip());
+		MeasureBody();
 		UE_LOG(LogAshCombat, Display, TEXT("%s runs at %.0f cm/s"), *GetOwner()->GetActorNameOrLabel(), Pace);
 		State = EState::Chase;
 		// They draw first (or raise their fists), which takes as long as the movement.
@@ -711,11 +730,12 @@ bool UAshCombatComponent::Meets(const FVector& Dir, float Far, FHitResult& H) co
 // and arms and shoulders went through corners and leaning walls (the owner in Ashurnibibi, 30 December).
 FVector UAshCombatComponent::OffWalls(const FVector& Next, const FVector& Dir, float Ground) const
 {
-	constexpr float kWide = 34.f;
+	const float kWide = FMath::Clamp(Girth, 34.f, 80.f);  // a person's shoulders, or a beast's flanks
+	const float Tall = Snout > 0.f ? FMath::Max(BodyTop, 40.f) : 1000.f;
 	const FCollisionQueryParams Q(SCENE_QUERY_STAT(AshShoulders), false, GetOwner());
 	FVector Push = FVector::ZeroVector;
 	const FVector Side(-Dir.Y, Dir.X, 0.0);
-	for (const float Up : {55.f, 120.f})
+	for (const float Up : {FMath::Min(55.f, Tall * 0.45f), FMath::Min(120.f, Tall * 0.85f)})
 		for (const float Way : {-1.f, 1.f})
 		{
 			const FVector From(Next.X, Next.Y, Ground + Up);
@@ -1386,7 +1406,8 @@ bool UAshCombatComponent::ApproachNow(const AActor* T, float DeltaTime, const FV
 	FHitResult Way;
 	const FVector Chest(Loc.X, Loc.Y, Ground + 60.f);
 	const FCollisionQueryParams NotMe(SCENE_QUERY_STAT(AshChaseDoor), false, Owner);
-	bool bMeets = GetWorld()->LineTraceSingleByChannel(Way, Chest, Chest + Dir * 90.f, ECC_Visibility, NotMe);
+	const float Nose = FMath::Clamp(Snout * 0.8f, 45.f, 85.f);  // so near a wall its middle may come; a longer one would not get round corners
+	bool bMeets = GetWorld()->LineTraceSingleByChannel(Way, Chest, Chest + Dir * (Nose + 45.f), ECC_Visibility, NotMe);
 	// What hangs at the height of a person's head: a pipe across the room.
 	if (FHitResult Over; !bMeets && !bCreature && GetWorld()->LineTraceSingleByChannel(Over, Chest + FVector(0, 0, 95.f), Chest + FVector(0, 0, 95.f) + Dir * 90.f, ECC_Visibility, NotMe))
 	{
@@ -1398,7 +1419,7 @@ bool UAshCombatComponent::ApproachNow(const AActor* T, float DeltaTime, const FV
 		if (UAshDoorComponent::OpenForWalker(Way.GetActor(), Loc)) return false;
 		// Against a wall: slide along it, or stand if it is square on, rather than run into it.
 		const FVector Out = Way.ImpactNormal.GetSafeNormal2D();
-		if (Way.Distance < (bSliding ? 80.f : 45.f) && Way.ImpactNormal.Z < 0.6f && (Dir | Out) < 0.f)
+		if (Way.Distance < (bSliding ? Nose + 35.f : Nose) && Way.ImpactNormal.Z < 0.6f && (Dir | Out) < 0.f)
 		{
 			bSliding = true;
 			Dir -= Out * (Dir | Out);

@@ -28,6 +28,7 @@ public:
     void push(const Point& speed);
     // Puts one joint higher by this much, without giving it speed.
     void raise(int joint, double by);
+    void place(int joint, const Point& at);  // the same, anywhere
     void hold(int bone, const Point& hand) { held_ = bone; hand_ = hand; still_ = 0; }
     void letGo() { held_ = -1; still_ = 0; }
     int held() const { return held_; }

@@ -290,7 +290,9 @@ TArray<FTransform> UAshPoseComponent::LieLocals() const
 void UAshPoseComponent::Lie(const FAshSlack& As)
 {
 	Lies = As;
+	LiedAt = 0;
 	Pose();
+	LiedAt = GFrameCounter;
 }
 
 void UAshPoseComponent::Pose()
@@ -303,6 +305,8 @@ void UAshPoseComponent::Pose()
 				if (const FAshSlack* Was = State->Slack.Find(Who->Key())) Lies = *Was;
 	if (Lies.Turns.Num() == Current->Bones)
 	{
+		// Once a frame: the second time the picture took the bones for still, and whoever was dragged drew a trail (the owner, 31 December).
+		if (LiedAt == GFrameCounter) return;
 		Sample(*Current, Current->Length, Base);
 		for (int32 I = 0; I < Current->Bones; ++I) Base[I].SetRotation(FQuat(Lies.Turns[I]));
 		if (Base.IsValidIndex(Lies.RootBone)) Base[Lies.RootBone].SetLocation(FVector(Lies.Root));

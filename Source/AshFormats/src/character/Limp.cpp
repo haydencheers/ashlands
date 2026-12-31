@@ -103,6 +103,12 @@ void Limp::raise(int joint, double by) {
     was[2] = at[2];  // nor does it go on falling
 }
 
+void Limp::place(int joint, const Point& at) {
+    if (joint < 0 || size_t(joint) >= at_.size()) return;
+    was_[size_t(joint)] = add(was_[size_t(joint)], sub(at, at_[size_t(joint)]));
+    at_[size_t(joint)] = at;
+}
+
 double Limp::stretch() const {
     double most = 0;
     for (const Tie& t : ties_)
@@ -124,7 +130,10 @@ double Limp::life() const { return std::clamp(1.0 - (lain_ - 0.8) / 1.8, 0.0, 1.
 void Limp::agree(const std::vector<Point>& with, double share) {
     if (atRest()) return;
     // Less the calmer it is: what lies would never come to rest for being put right.
-    share *= std::min(1.0, moved_ / 1.0);
+    // (Unless they are far apart: a joint beyond what it can do is brought back all the same.)
+    double worst = 0;
+    for (size_t i = 0; i < at_.size() && i < with.size(); ++i) worst = std::max(worst, size(sub(with[i], at_[i])));
+    share *= std::max(std::min(1.0, moved_ / 1.0), std::clamp((worst - 2.0) / 5.0, 0.0, 1.0) * (held_ >= 0 ? 1.0 : life()));
     if (share < 0.02) return;
     // None of it moves the body as a whole: a cliff racer went fifteen metres like that, uphill.
     P all{};
@@ -223,7 +232,7 @@ void Limp::once(double dt, const Wall& wall) {
     const auto down = std::count(touches_.begin(), touches_.end(), uint8_t(1));
     down_ = held_ >= 0 ? 0 : down ? down_ + dt : down_;
     // On a slope something always gives: three seconds after it came down it is time to lie still all the same.
-    const bool enough = down_ > 3.0 && down;
+    const bool enough = down_ > 3.0 && sinks < 60.0 * dt;
     if (!enough && lain_ < 0.8 && (sinks > 12.0 * dt || tipping_ > 0)) lain_ = 0;
     lain_ = held_ >= 0 ? 0 : enough || size_t(down) * 6 >= n ? lain_ + dt : std::max(0.0, lain_ - dt);
     if (const double slow = life(); held_ < 0 && slow < 1)

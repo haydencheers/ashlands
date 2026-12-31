@@ -116,6 +116,7 @@ public:
 	void SetScriptedMove(FVector2D Axes, float Seconds) { ScriptedAxes = Axes; ScriptedTime = Seconds; }
 
 private:
+	virtual void CalcCamera(float DeltaTime, struct FMinimalViewInfo& OutResult) override;
 	void PlaceView(float DeltaTime);
 	bool WatchIdle(float DeltaTime);
 	bool bCircling = false;

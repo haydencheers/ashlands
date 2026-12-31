@@ -678,6 +678,14 @@ bool AAshPlayerCharacter::WatchIdle(float DeltaTime)
 	return bCircling;
 }
 
+// What is nearer than ten centimetres is not drawn. A drawn arrow comes closer than that, and one saw into its hollow end in the middle of the picture
+// (the owner, 31 December). So then it begins a centimetre from the eye, and the shaft leaves the picture at its edge.
+void AAshPlayerCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
+{
+	Super::CalcCamera(DeltaTime, OutResult);
+	if (const UAshCombatSubsystem* Bow = UAshCombatSubsystem::Get(this); Bow && Bow->DrawsBow()) OutResult.PerspectiveNearClipPlane = 1.f;
+}
+
 void AAshPlayerCharacter::PlaceView(float DeltaTime)
 {
 	if (ViewHeldSince >= 0.0 && GetWorld()->GetRealTimeSeconds() - ViewHeldSince > 0.4) { ViewHeldSince = -1.0; ToggleView(); }

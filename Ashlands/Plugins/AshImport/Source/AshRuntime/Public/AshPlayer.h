@@ -15,6 +15,8 @@ class ASHRUNTIME_API AAshPlayerCharacter : public ACharacter
 {
 	GENERATED_BODY()
 public:
+	bool WasTurnedBack() const { return EdgeSaid > 0.f; }
+	float NearEdge() const { return EdgeClose; }  // 0 to 1: how close the end of a plugin's land is
 	bool IsCameraUnder() const { return bCameraUnder; }  // under water
 	FString LastStep;  // the sound of the last footstep (AshTestCases)
 	AAshPlayerCharacter();
@@ -167,6 +169,8 @@ private:
 	void MurkInside(bool bUnder);
 	bool bHasWater = false;
 	float WaterLevel = 0.f;
+	void KeepWithin(FVector2D& In, float DeltaTime);  // nobody walks out where a plugin's land is cut off
+	float EdgeClose = 0.f, EdgeSaid = 0.f;
 	FVector2D Gale = FVector2D::ZeroVector;  // which way a storm pushes, and how hard
 	float StormIn = 0.f;
 	float SwimShare = 1.f;  // of the swimming speed, by Speed and Athletics (B-087)

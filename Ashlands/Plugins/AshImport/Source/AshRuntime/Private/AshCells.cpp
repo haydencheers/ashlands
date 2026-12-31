@@ -1,4 +1,5 @@
 #include "AshCells.h"
+#include "ash/world/LandEdges.h"
 #include "AshFilm.h"
 #include "AshLoadingScreen.h"
 #include "AshLook.h"
@@ -296,7 +297,22 @@ FTransform FAshCellBuilder::DoorArrival(const ash::esm::DoorDestination& D)
 bool FAshCellBuilder::ExteriorExists(int32 X, int32 Y)
 {
 	const ash::esm::WorldDatabase* Db = Records();
-	return Db && (Db->findLand(X, Y) || Db->findExterior(X, Y));
+	return Db && (Db->findLand(X, Y) || Db->findExterior(X, Y) || Edges().beyond(X, Y));
+}
+
+const ash::world::LandEdges& FAshCellBuilder::Edges()
+{
+	// The records stay as they are for as long as the game runs.
+	static ash::world::LandEdges Known;
+	static const ash::esm::WorldDatabase* Of = nullptr;
+	if (const ash::esm::WorldDatabase* Db = Records(); Db && Db != Of)
+	{
+		const double T0 = FPlatformTime::Seconds();
+		Known = ash::world::LandEdges(*Db);
+		Of = Db;
+		UE_LOG(LogAshCells, Display, TEXT("Land edges: %d cuts through dry land, %d cells of made-up country beyond, %.0f ms"), int32(Known.cuts().size()), int32(Known.beyond().size()), (FPlatformTime::Seconds() - T0) * 1000.0);
+	}
+	return Known;
 }
 
 bool FAshCellBuilder::BuildExterior(UWorld* World, int32 X, int32 Y, TArray<TWeakObjectPtr<AActor>>& Out)

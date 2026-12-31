@@ -11,6 +11,7 @@
 #include "ash/world/Bodies.h"
 #include "ash/world/Moons.h"
 #include "ash/world/SeaFloor.h"
+#include "ash/world/LandEdges.h"
 
 using namespace ash;
 
@@ -180,4 +181,19 @@ TEST(world_sea_floor_beyond_the_land) {
     CHECK(edges > 15 && met > edges * 3 / 4);
     const auto far = esm::accumulateHeights(world::seaFloor(db, 300, 300));
     for (float h : far) CHECK(std::abs(h * esm::kLandHeightScale - world::kSeaFloor) < 60);
+}
+
+TEST(world_cut_land_goes_on) {
+    // The original's land ends in the sea.
+    const std::string dir = ashtest::dataDir();
+    if (!dir.empty()) {
+        esm::WorldDatabase db;
+        std::string err;
+        CHECK(db.addFile(dir + "/Morrowind.esm", err));
+        const world::LandEdges edges(db);
+        std::printf("    Morrowind.esm: %d cuts, %d cells beyond\n", int(edges.cuts().size()), int(edges.beyond().size()));
+        for (const auto& c : edges.cuts()) std::printf("      at %.1f %.1f towards %d\n", c.x0 / esm::kCellSize, c.y0 / esm::kCellSize, c.out);
+        CHECK(edges.none());
+        CHECK(edges.distance(0, 0, 5000) == 5000);
+    }
 }

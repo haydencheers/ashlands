@@ -16,6 +16,7 @@
 #include "ash/script/Vm.h"
 #include "ash/vfs/FileSystem.h"
 #include "ash/vfs/Ownership.h"
+#include "ash/world/LandEdges.h"
 
 using namespace ash;
 
@@ -75,6 +76,15 @@ int main(int argc, char** argv) {
     for (const auto& topic : talk.topics()) lines += topic.responses.size();
     std::printf("dialogue: %d topics, %d lines, %.2f s\n", int(talk.topics().size()), int(lines), seconds() - t);
     std::printf("%d things, %d rooms, %d cells, %d pieces of land\n", int(db.baseObjects().size()), int(db.interiors().size()), int(db.exteriors().size()), int(db.lands().size()));
+    {
+        // Cut land: where one of its squares ends dry with nothing beside it.
+        const ash::world::LandEdges edges(db);
+        std::map<std::pair<int, int>, int> cells;
+        for (const auto& c : edges.cuts()) ++cells[{int((c.x0 + c.x1) / 2 / ash::esm::kCellSize - (c.out == 0 ? 0.01f : 0) + 1000) - 1000, int((c.y0 + c.y1) / 2 / ash::esm::kCellSize - (c.out == 2 ? 0.01f : 0) + 1000) - 1000}];
+        std::printf("cut land: %d cells end dry, %d made up beyond\n", int(cells.size()), int(edges.beyond().size()));
+        size_t n = 0;
+        for (const auto& [at, parts] : cells) if (all || n++ % (cells.size() / 24 + 1) == 0) std::printf("    %d,%d (%d eighths)\n", at.first, at.second, parts);
+    }
 
     std::map<std::string, std::string> examples;
     std::map<std::string, int> lost, models;

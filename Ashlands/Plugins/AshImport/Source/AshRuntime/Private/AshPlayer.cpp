@@ -1,4 +1,6 @@
 #include "AshPlayer.h"
+#include "ash/world/LandEdges.h"
+#include "AshUnits.h"
 
 #include "Misc/ScopeExit.h"
 #include "AshStorm.h"
@@ -710,6 +712,36 @@ void AAshPlayerCharacter::PlaceView(float DeltaTime)
 	Camera->SetWorldLocation(Away > 55.f ? Over - View.Vector() * Away : OwnEye());
 }
 
+void AAshPlayerCharacter::KeepWithin(FVector2D& In, float DeltaTime)
+{
+	constexpr float kMist = 1.2f * ash::esm::kCellSize, kStop = 560.f;  // units: from where the mist closes in, and where one is turned back
+	EdgeSaid = FMath::Max(0.f, EdgeSaid - DeltaTime);
+	EdgeClose = 0.f;
+	const ash::world::LandEdges& Edges = FAshCellBuilder::Edges();
+	if (Edges.none() || !FAshCellBuilder::UrlCell(GetWorld()).IsEmpty() || !GetWorld()->URL.HasOption(TEXT("AshWorld"))) return;
+	const float S = AshConvert::DefaultUnitScale, X = float(GetActorLocation().X) / S, Y = -float(GetActorLocation().Y) / S;
+	const ash::world::LandEdges::Cut* Cut = nullptr;
+	const float Far = Edges.distance(X, Y, kMist, &Cut);
+	if (!Cut) return;
+	EdgeClose = 1.f - Far / kMist;
+	// From the land outwards only: whoever has got out there, by sea or by magic, comes back freely.
+	const bool bInside = Cut->out == 0 ? X <= Cut->x0 : Cut->out == 1 ? X >= Cut->x0 : Cut->out == 2 ? Y <= Cut->y0 : Y >= Cut->y0;
+	if (Far > kStop || !bInside || bDevFly) return;
+	const FVector2D Out = Cut->out == 0 ? FVector2D(1, 0) : Cut->out == 1 ? FVector2D(-1, 0) : Cut->out == 2 ? FVector2D(0, -1) : FVector2D(0, 1);
+	const FVector2D Ahead(FRotator(0.f, GetControlRotation().Yaw, 0.f).Vector()), Right(-Ahead.Y, Ahead.X);
+	FVector2D Way = Ahead * In.X + Right * In.Y;
+	UCharacterMovementComponent* M = GetCharacterMovement();
+	// (who is carried, on a boat, has no speed of their own)
+	if (const double Goes = FVector2D(M->Velocity) | Out; Goes > 0.0) M->Velocity -= FVector(Out * Goes, 0.0);
+	const double Wants = Way | Out;
+	if (Wants <= 0.05) return;
+	Way -= Out * Wants;
+	In = FVector2D(Way | Ahead, Way | Right);
+	if (EdgeSaid > 0.f || Wants < 0.5) return;
+	EdgeSaid = 12.f;
+	if (UAshMessageSubsystem* Messages = UAshMessageSubsystem::Get(this)) Messages->Show(TEXT("There is no way on from here."));
+}
+
 void AAshPlayerCharacter::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
@@ -748,6 +780,7 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 	FallTop = M->IsFalling() && !Magic.bSlowFall && FMath::Abs(Z - LastZ) < 1000.f ? FMath::Max(FallTop, Z) : Z;
 	LastZ = Z;
 	if (Magic.bParalyzed) { In = FVector2D::ZeroVector; InUp = 0.f; }
+	KeepWithin(In, DeltaTime);
 	Wanted = In;
 	NextDodge = FMath::Max(0.f, NextDodge - DeltaTime);
 	{

@@ -82,3 +82,28 @@ expect far-things -3,-2 == 0
 do Ash.Goto -16000 92000 2000
 wait far-things -2,6 >= 1 within 40
 expect far-things -3,-2 >= 1
+
+# Where the plugin's land is cut off, dry, in the middle of nowhere: made-up country goes on beyond, mist closes in, and one is turned back.
+case: plugins-one-is-turned-back-where-the-land-ends
+tags: plugins
+cell: outdoors
+wait box == 1 within 20
+answer 0
+go outdoors by -493300 4096 640
+pause 3
+expect turned-back == 0
+do Ash.Look 0 0
+do Ash.Move 1 0 14 1
+wait turned-back == 1 within 14
+pause 2
+# towards the edge, but not over it: that is at -648806
+expect x < -649000
+expect x > -650200
+expect land-ends > 0.9
+expect land-ahead 9000 > 0
+# and back again freely
+let x0 = x
+do Ash.Look 0 180
+do Ash.Move 1 0 3 1
+pause 3.2
+expect moved-from $x0 0 > 300

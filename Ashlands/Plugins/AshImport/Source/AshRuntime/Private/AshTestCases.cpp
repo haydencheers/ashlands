@@ -1295,6 +1295,22 @@ private:
 		}
 		if (Head == TEXT("under-sky")) return N(FAshCellBuilder::IsUnderSky(World()) ? 1 : 0);
 		if (Head == TEXT("x")) return N(P->GetActorLocation().X);
+		if (Head == TEXT("land-ahead"))  // <cm>: how high the ground is that far ahead
+		{
+			const FVector There = P->GetActorLocation() + FRotator(0.f, P->GetControlRotation().Yaw, 0.f).Vector() * FCString::Atod(*Rest);
+			FHitResult Hit;
+			return World()->LineTraceSingleByObjectType(Hit, There + FVector(0, 0, 50000), There - FVector(0, 0, 50000), FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionQueryParams(NAME_None, true, P)) ? N(Hit.ImpactPoint.Z) : No(TEXT("no ground there"));
+		}
+		if (Head == TEXT("land-ends"))  // 0 to 1: how close the end of a plugin's land is
+		{
+			const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(P);
+			return N(Me ? Me->NearEdge() : 0);
+		}
+		if (Head == TEXT("turned-back"))  // whether that was said just now
+		{
+			const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(P);
+			return N(Me && Me->WasTurnedBack() ? 1 : 0);
+		}
 		if (Head == TEXT("y")) return N(P->GetActorLocation().Y);
 		if (Head == TEXT("z")) return N(P->GetActorLocation().Z);
 		if (Head == TEXT("off") || Head == TEXT("held-up"))  // off <x> <y> <id>: cm over the ground of somebody from a point in the data's units; held-up <id>: s an errand of theirs stood before something

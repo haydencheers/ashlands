@@ -161,3 +161,15 @@ expect bones-outside cliff racer == 0
 run "cliff racer"->SetHealth 0
 pause 5
 expect bones-outside cliff racer == 0
+
+# The original's coast is no such edge: nobody is turned back there, and no mist comes.
+case: the-original-ends-in-the-sea
+cell: outdoors
+wait box == 1 within 20
+answer 0
+go outdoors by -9467 -66404 210
+pause 1
+expect land-ends == 0
+go outdoors by 150000 -100000 100
+pause 2
+expect land-ends == 0

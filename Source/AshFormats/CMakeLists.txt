@@ -68,6 +68,7 @@ add_library(ash_formats STATIC
     src/text/FontFile.cpp
     src/world/Bodies.cpp
     src/world/Moons.cpp
+    src/world/LandEdges.cpp
     src/world/SeaFloor.cpp
 )
 target_include_directories(ash_formats PUBLIC include)

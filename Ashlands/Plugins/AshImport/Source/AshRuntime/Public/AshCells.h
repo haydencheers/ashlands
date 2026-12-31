@@ -11,6 +11,7 @@
 class AActor;
 class UWorld;
 namespace ash::esm { struct MergedCell; struct CellRef; struct BaseObject; struct DoorDestination; class WorldDatabase; }
+namespace ash::world { class LandEdges; }
 
 struct ASHRUNTIME_API FAshCellBuilder
 {
@@ -24,6 +25,7 @@ struct ASHRUNTIME_API FAshCellBuilder
 	struct FProgress { bool bLand = false, bPeople = false; int32 Next = 0; double Seconds = 0; };
 	static bool ContinueExterior(UWorld* World, int32 X, int32 Y, FProgress& At, double Until, TArray<TWeakObjectPtr<AActor>>& Out);
 	static bool ExteriorExists(int32 X, int32 Y);
+	static const ash::world::LandEdges& Edges();  // where a plugin's land is cut off, and what lies beyond
 
 	// A runtime interior is an empty engine map filled from the cell's records: "/Engine/Maps/Entry?AshCell=<name>".
 	static FString InteriorMap(const FString& CellName);

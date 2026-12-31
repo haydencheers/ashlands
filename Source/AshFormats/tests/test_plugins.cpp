@@ -3,6 +3,8 @@
 
 #include "ash/esm/Plugins.h"
 #include "ash/esm/WorldDatabase.h"
+#include "ash/world/LandEdges.h"
+#include "ash/world/SeaFloor.h"
 
 #include <cstring>
 #include <filesystem>
@@ -37,6 +39,13 @@ struct Mod {
     }
     void room(const char* name) { begin("CELL"); str("NAME", name); num("DATA", {1, 0, 0}); }
     void land(int x, int y) { begin("CELL"); str("NAME", ""); num("DATA", {0, uint32_t(x), uint32_t(y)}); }
+    void level(int x, int y, float height) {  // flat ground, in steps of 8 units
+        begin("LAND"); num("INTV", {uint32_t(x), uint32_t(y)}); num("DATA", {1});
+        std::vector<uint8_t> h(4 + 65 * 65 + 3, 0);
+        std::memcpy(&h[0], &height, 4);
+        raw("VHGT", h);
+        end();
+    }
     void ref(uint32_t n, const char* id, float x) { num("FRMR", {n}); str("NAME", id); at(x); }
     void list(const char* id, std::initializer_list<const char*> what) {
         begin("LEVI"); str("NAME", id); num("DATA", {0}); raw("NNAM", {0}); num("INDX", {uint32_t(what.size())});
@@ -185,4 +194,30 @@ TEST(plugins_are_found_and_put_in_order) {
     CHECK(found[o.load[0]].name == "Big Data.esm" && found[o.load[1]].name == "Big Land.esm" && found[o.load[2]].name == "Small.esp");
     CHECK_EQ(o.left.size(), size_t(1));
     CHECK(o.left[0].second.find("Gone.esm") != std::string::npos);
+}
+
+TEST(plugins_cut_land_goes_on_beyond_its_edge) {
+    Folder dir;
+    WorldDatabase db;
+    std::string err;
+    Mod m({});
+    for (int x = 0; x < 2; ++x) { m.land(x, 0); m.end(); m.level(x, 0, 100); }  // two squares of dry land, 800 units high
+    m.land(20, 0); m.end(); m.level(20, 0, -20);                                  // and one of sea
+    CHECK(db.addFile(dir.write("Morrowind.esm", m), err));
+    const ash::world::LandEdges edges(db);
+    CHECK_EQ(edges.cuts().size(), size_t(6 * 8));  // six sides, each in eight parts; none between the two, none at the sea
+    CHECK(edges.beyond(2, 0) && edges.beyond(2, 0)->x == 1 && edges.beyond(2, 0)->flipX && !edges.beyond(2, 0)->flipY);
+    CHECK(edges.beyond(3, 0) && !edges.beyond(3, 0)->flipX);
+    CHECK(!edges.beyond(1, 0) && !edges.beyond(5, 0) && !edges.beyond(21, 0));
+    const ash::world::LandEdges::Cut* cut = nullptr;
+    const float size = ash::esm::kCellSize;
+    CHECK(std::abs(edges.distance(2 * size - 500, 0.5f * size, 4000, &cut) - 500) < 1 && cut && cut->out == 0);
+    CHECK_EQ(edges.distance(20.5f * size, 0.5f * size, 4000, &cut), 4000.f);
+    CHECK(!cut);
+    const auto at = [&](int x, int gx, int gy) { return ash::esm::accumulateHeights(ash::world::seaFloor(db, x, 0, &edges))[size_t(gy * 65 + gx)] * ash::esm::kLandHeightScale; };
+    CHECK(std::abs(at(2, 0, 30) - 800) < 9);                       // meets the land
+    CHECK(at(2, 60, 30) > 0 && at(3, 30, 30) > 0);                 // and is land
+    CHECK(std::abs(at(2, 64, 30) - at(3, 0, 30)) < 9);             // of one piece
+    CHECK(at(6, 30, 30) < -1500);                                  // in the end the sea
+    CHECK(ash::esm::accumulateHeights(ash::world::seaFloor(db, 2, 0))[size_t(30 * 65 + 60)] < 0);  // without: a floor, as before
 }

@@ -549,6 +549,8 @@ void AAshSky::Apply(float Hour)
 		// Fog that takes real light is thinner to the eye: rain and storms get some back.
 		if (Air.bShafts) Thick *= 1.f + 0.6f * FMath::SmoothStep(0.03f, 0.09f, Thick);
 		const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr);
+		// Towards the end of a plugin's land it closes in, and hides that what is beyond is empty.
+		if (Me) Thick += 0.07f * FMath::Square(Me->NearEdge());
 		const bool bMurk = Me && Me->IsCameraUnder();
 		if (bMurk) Thick = AshLook::kMurk;
 		FC->SetFogDensity(Thick);

@@ -20,7 +20,6 @@ struct FAshMapWant
 class FAshMapPaint
 {
 public:
-	static constexpr int32 kSide = 64;  // pixels a side for a cell on the picture of the whole world
 
 	FAshMapPaint();
 	~FAshMapPaint();
@@ -44,6 +43,7 @@ public:
 	bool LeftOut(const ash::esm::PlacedRef* Ref) const { return Gone.Contains(Ref); }
 
 private:
+	int32 WorldSide = 64;  // pixels a side for a cell on the picture of the whole world; half of it in a world larger than the original's
 	struct FShared;
 	struct FTile
 	{

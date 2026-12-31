@@ -20,7 +20,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogAshMapPaint, Log, All);
 namespace
 {
 constexpr int64 kMapPaintKeep = 96ll << 20;  // bytes of close-ups kept
-constexpr int32 kMapPaintMips = 7;           // 64 pixels down to 1
+constexpr int32 kMapPaintLarge = 128;         // cells across from which the whole picture is half as fine: it would take half a gigabyte
 
 struct FMapPaintJob { FIntPoint Cell; int32 Side; bool bBare = false; };
 struct FMapPaintDone
@@ -90,6 +90,7 @@ struct FAshMapPaint::FShared
 	double Spent = 0.0, Began = 0.0;  // seconds of work on the world, and when it began
 	int32 Painted = 0;
 	int32 Workers = 0;
+	int32 WorldSide = 64;
 	FIntPoint From = FIntPoint::ZeroValue;  // where the player was
 	bool bStop = false;
 };
@@ -120,8 +121,10 @@ bool FAshMapPaint::Start(const UGameInstance* GI, FIntPoint MinCell, FIntPoint M
 	if (Shared || !Db || !Data || !Data->IsOwned()) return false;
 	Min = MinCell;
 	Max = MaxCell;
-	const FIntPoint Size((Max.X - Min.X + 1) * kSide, (Max.Y - Min.Y + 1) * kSide);
-	static_assert(kSide == kPlain * 2);
+	const FIntPoint Cells = Max - Min + FIntPoint(1, 1);
+	WorldSide = FMath::Max(Cells.X, Cells.Y) > kMapPaintLarge ? kPlain : kPlain * 2;
+	const int32 Mips0 = FMath::FloorLog2(uint32(WorldSide)) + 1, Fine = WorldSide / kPlain;
+	const FIntPoint Size = Cells * WorldSide;
 	TArray<TArray<uint8>> Mips;
 	ash::image::Image Level, Next;
 	Level.width = uint32(Size.X);
@@ -130,14 +133,14 @@ bool FAshMapPaint::Start(const UGameInstance* GI, FIntPoint MinCell, FIntPoint M
 	for (int32 Y = 0; Y < Size.Y; ++Y)
 		for (int32 X = 0; X < Size.X; ++X)
 		{
-			const FColor& C = Plain[(Y / 2) * (Size.X / 2) + X / 2];
+			const FColor& C = Plain[(Y / Fine) * (Size.X / Fine) + X / Fine];
 			uint8* P = &Level.rgba[(size_t(Y) * Size.X + X) * 4];
 			P[0] = C.R; P[1] = C.G; P[2] = C.B; P[3] = 255;
 		}
-	for (int32 L = 0; L < kMapPaintMips; ++L)
+	for (int32 L = 0; L < Mips0; ++L)
 	{
 		MapPaintSwap(Level, Mips.AddDefaulted_GetRef());
-		if (L + 1 == kMapPaintMips) break;
+		if (L + 1 == Mips0) break;
 		ash::image::downsample(Level, Next);
 		Swap(Level, Next);
 	}
@@ -145,6 +148,7 @@ bool FAshMapPaint::Start(const UGameInstance* GI, FIntPoint MinCell, FIntPoint M
 	Brush = MapPaintBrush(Texture.Get());
 
 	Shared = MakeShared<FShared, ESPMode::ThreadSafe>();
+	Shared->WorldSide = WorldSide;
 	Shared->Painter = MakeUnique<ash::map::Painter>(*Db, Data->Files());
 	// Things outdoors with a script. One that can hide is taken to be hidden until the player has been there.
 	TMap<FString, bool> Hides;
@@ -187,12 +191,12 @@ void FAshMapPaint::Open(const UGameInstance* GI, FIntPoint From)
 		if (!bOpened)
 		{
 			for (int32 Y = Min.Y; Y <= Max.Y; ++Y)
-				for (int32 X = Min.X; X <= Max.X; ++X) Shared->World.Add({FIntPoint(X, Y), kSide});
+				for (int32 X = Min.X; X <= Max.X; ++X) Shared->World.Add({FIntPoint(X, Y), WorldSide});
 			bOpened = true;
 			Shared->Began = FPlatformTime::Seconds();
 		}
 		else
-			for (const FIntPoint& C : Again) Shared->World.Add({C, kSide});
+			for (const FIntPoint& C : Again) Shared->World.Add({C, WorldSide});
 		Shared->World.Sort([From](const FMapPaintJob& A, const FMapPaintJob& B) { return (A.Cell - From).SizeSquared() > (B.Cell - From).SizeSquared(); });
 	}
 	for (const FIntPoint& C : Again) Tiles.Remove(C);
@@ -241,7 +245,7 @@ void FAshMapPaint::Work()
 					Img = MoveTemp(Half);
 				}
 				FScopeLock Turn(&S->Guard);
-				if (Job.Side == kSide)
+				if (Job.Side == S->WorldSide)
 				{
 					--S->Busy;
 					++S->Painted;
@@ -268,7 +272,7 @@ void FAshMapPaint::Tick(const TArray<FAshMapWant>& Wanted, bool bOpen)
 	}
 	for (FMapPaintDone& D : Done)
 	{
-		if (D.Side != kSide)
+		if (D.Side != WorldSide)
 		{
 			(D.bBare ? AskedBare : Asked).Remove(D.Cell);
 			FTile& T = (D.bBare ? Bares : Tiles).FindOrAdd(D.Cell);
@@ -278,9 +282,9 @@ void FAshMapPaint::Tick(const TArray<FAshMapWant>& Wanted, bool bOpen)
 			T.Used = Now;
 			continue;
 		}
-		for (int32 L = 0; L < FMath::Min(D.Mips.Num(), kMapPaintMips); ++L)
+		for (int32 L = 0; L < D.Mips.Num(); ++L)
 		{
-			const uint32 Side = uint32(kSide >> L);
+			const uint32 Side = uint32(WorldSide >> L);
 			FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(uint32(D.Cell.X - Min.X) * Side, uint32(Max.Y - D.Cell.Y) * Side, 0, 0, Side, Side);
 			uint8* Bytes = static_cast<uint8*>(FMemory::Malloc(D.Mips[L].Num()));
 			FMemory::Memcpy(Bytes, D.Mips[L].GetData(), D.Mips[L].Num());

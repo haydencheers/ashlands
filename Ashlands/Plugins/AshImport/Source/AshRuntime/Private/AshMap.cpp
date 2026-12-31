@@ -1029,7 +1029,11 @@ void UAshMapSubsystem::BuildTexture()
 		MaxCell = FIntPoint(FMath::Max(MaxCell.X, Grid.first), FMath::Max(MaxCell.Y, Grid.second));
 	}
 	const int32 W = (MaxCell.X - MinCell.X + 1) * kPixels, H = (MaxCell.Y - MinCell.Y + 1) * kPixels;
-	if (W <= 0 || H <= 0 || W > 4096 || H > 4096) return;
+	if (W <= 0 || H <= 0 || W > 8192 || H > 8192)
+	{
+		UE_LOG(LogAshMap, Warning, TEXT("No map: the land reaches from %d,%d to %d,%d"), MinCell.X, MinCell.Y, MaxCell.X, MaxCell.Y);
+		return;
+	}
 	// Heights at each unit's north-west corner (sea floor where there is no land). Colour by height is only what the map
 	// shows for the moment it takes to paint the land.
 	TArray<float>& Height = Relief;

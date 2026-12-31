@@ -15,6 +15,9 @@ Build the game first, then:
 .\tools\regress.ps1 -Extra "-AshLively=2"   # more arguments for the game: here every case with many added enemies
 ```
 
+On Linux the same run is `tools/regress.py`, with `--quick`, `--sweeps`, `--only trade`, `--window` and `--extra="-AshLively=2"`; `--games 4` sets how many
+games run at once (left out: by the processor and memory). It reads the same cases and scenarios and goes by the same rules: change one runner, change both.
+
 The exit code is 0 only when everything that ran passed. A case with no result, a crash, an error in the log and a game
 that ends early are failures. Known failures are listed apart and do not count; when one starts to pass the run says so.
 A game older than its sources is refused. Logs and reports go to `build\regress` (not committed: the reports name game

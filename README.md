@@ -143,7 +143,7 @@ Morrowind is found through Steam by itself, and the game asks for the folder if 
 3. `bash tools/build.sh`, then `./launch-test.sh --fullscreen`. The script's first lines list its options.
 
 Morrowind is found through Steam; otherwise the game asks for the folder, or `ASH_MW_DATA` names the `Data Files` folder.
-The test runner (`tools/regress.ps1`) is for Windows only.
+The tests: `tools/regress.py --quick` ([docs/testing.md](docs/testing.md)).
 
 ## Running it
 In PowerShell, in the folder of the project:

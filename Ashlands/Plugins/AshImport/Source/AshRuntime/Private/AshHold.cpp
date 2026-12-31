@@ -310,12 +310,13 @@ void Trail(FThing& T, float Dt)
 	AActor* A = T.Actor.Get();
 	UAshPoseComponent* Body = A ? A->FindComponentByClass<UAshPoseComponent>() : nullptr;
 	if (!Body || !T.Limp) return;
+	T.Limp->Surface = Water(A->GetWorld());
 	T.Limp->Step(*Body, Dt);
 	const FVector Hips = T.Limp->Middle();
 	const TOptional<float> G = GroundAt(A, Hips);
 	// (in the air its place is where its hips are)
 	// (Moved, not teleported: a teleport makes the engine forget where the bones were, and whoever was dragged or fell drew a trail; the owner, 31 December.)
-	A->SetActorLocation(FVector(Hips.X, Hips.Y, G && FMath::Abs(*G - Hips.Z) < 120.f ? *G + T.Foot : T.bFell ? Hips.Z - 60.0 : A->GetActorLocation().Z), false, nullptr, ETeleportType::None);
+	A->SetActorLocation(FVector(Hips.X, Hips.Y, G && FMath::Abs(*G - Hips.Z) < 120.f ? *G + T.Foot : T.bFell || Hips.Z < T.Limp->Surface + 30.f ? Hips.Z - 60.0 : A->GetActorLocation().Z), false, nullptr, ETeleportType::None);
 	Body->Lie(T.Limp->Slack(*Body));
 }
 
@@ -395,6 +396,7 @@ void Carry(UGameInstance* GI, APlayerController* PC, float Dt)
 			const double Feet = P->GetActorLocation().Z - P->GetDefaultHalfHeight();
 			FVector Hand = P->GetActorLocation() + Way.Vector().GetSafeNormal2D() * 112.0;
 			Hand.Z = FMath::Clamp((Eye + Way.Vector() * 110.0).Z, Feet + 22.0, Feet + 58.0);  // dragged, not carried
+			if (const double Top = Water(A->GetWorld()) - 12.0; Hand.Z < Top) Hand.Z = Top;  // towed along the surface
 			T.Limp->Hand(Hand);
 			Trail(T, Dt);
 			Grip.Caught = FVector::Dist(T.Limp->Held(), Hand) > 130.0 ? Grip.Caught + Dt : 0.f;
@@ -584,7 +586,6 @@ bool AshHold::Collapse(AActor* Dead, const AActor* By)
 	UAshReferenceComponent* Ref = Dead ? Dead->FindComponentByClass<UAshReferenceComponent>() : nullptr;
 	if (!P || !Body || !Ref || !Body->bPosed || !AshRules::IsNew(EAshRule::Objects) || Grip.Bodies.Num() >= kMostAtOnce) return false;
 	if (FVector::DistSquared(P->GetActorLocation(), Dead->GetActorLocation()) > FMath::Square(kSeen)) return false;
-	if (Body->Bounds.GetBox().GetCenter().Z < Water(W)) return false;  // who dies in the water drifts as before
 	FThing T;
 	T.Actor = Dead;
 	T.Ref = Ref;
@@ -623,7 +624,7 @@ void AshHold::Tick(UGameInstance* GI, float DeltaTime)
 		if (!B.Actor.IsValid() || !Dead(B.Ref.Get())) { Grip.Bodies.RemoveAtSwap(I); continue; }
 		if (Sc && Sc->IsMenuMode()) { B.Limp->Halt(); continue; }  // menus stop the world
 		Trail(B, DeltaTime);
-		if (!B.Limp->AtRest() && (B.Age += DeltaTime) < 10.f) continue;
+		if (!B.Limp->AtRest() && (B.Age += DeltaTime) < (B.Limp->Middle().Z < B.Limp->Surface + 20.f ? 25.f : 10.f)) continue;  // (from the bottom up it takes a while)
 		KeepBody(B);
 		Grip.Bodies.RemoveAtSwap(I);
 	}

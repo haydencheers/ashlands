@@ -123,7 +123,7 @@ TEST(target_file_items_deaths_and_branches) {
     CHECK(p.step && p.targets.empty());
     // A quest whose bad branch has a higher number than its good one.
     g.journal["a1_6_addhiranirrinformant"] = 56;
-    CHECK(ids(g.look(f, "A1_V_VivecInformants", 1)) == "vivec, st. olms,huleeya,mehra milo");
+    CHECK(ids(g.look(f, "A1_V_VivecInformants", 1)) == "addhiranirr,huleeya,mehra milo");
     g.journal["a1_6_addhiranirrinformant"] = 45;
     CHECK(ids(g.look(f, "A1_V_VivecInformants", 1)) == "huleeya,mehra milo");
 }

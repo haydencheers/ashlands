@@ -1496,6 +1496,24 @@ void UAshCombatSubsystem::ScanForArrest(float DeltaTime)
 		bool bStill = !P;
 		for (UAshCombatComponent* C : UAshCombatComponent::All(W))
 			if (P && !C->IsDead() && C->IsFighting() && C->GetTarget() == P && RefOf(C->GetOwner()) && IsGuard(*RefOf(C->GetOwner()))) { bStill = true; break; }
+		// The others do not look on: every guard who sees it, or is near enough to hear it, takes a hand (the owner, 1 January 2027: one stood
+		// beside them and did nothing, and one far off came to arrest them all over again).
+		if (bStill && P && (ArrestScan -= DeltaTime) <= 0.f)
+		{
+			ArrestScan = 0.5f;
+			const ash::esm::WorldDatabase* D = FightDb(GetGameInstance());
+			const float Far = (D ? D->gameFloat("fAlarmRadius", 2000.f) : 2000.f) * AshConvert::DefaultUnitScale;
+			for (UAshCombatComponent* C : UAshCombatComponent::All(W))
+			{
+				if (C->IsDead() || C->bCreature || C->IsFighting() || C->GetStats().ai.alarm < 100) continue;
+				const UAshReferenceComponent* R = RefOf(C->GetOwner());
+				if (!R || R->IsDisabled() || !IsGuard(*R)) continue;
+				const double Off = FVector::Dist(C->GetOwner()->GetActorLocation(), P->GetActorLocation());
+				if (Off > Far || (Off > 800.0 && !Notices(C->GetOwner()))) continue;
+				C->StartCombat(P);
+				UE_LOG(LogAshFight, Display, TEXT("%s joins the other guards (%.0f cm)"), *C->GetOwner()->GetActorNameOrLabel(), Off);
+			}
+		}
 		LetGoFor = bStill ? 0.f : LetGoFor + DeltaTime;
 		if (LetGoFor < 15.f) return;
 		bResisting = false;
@@ -1512,7 +1530,7 @@ void UAshCombatSubsystem::ScanForArrest(float DeltaTime)
 		const UAshCombatComponent* SC = Spoke ? Spoke->FindComponentByClass<UAshCombatComponent>() : nullptr;
 		if (SC && SC->IsFighting() && SC->GetTarget() == P) bResisting = true;
 		ReleaseArrest();
-		ArrestScan = 10.f;
+		ArrestScan = bResisting ? 0.5f : 10.f;
 		return;
 	}
 	if ((ArrestScan -= DeltaTime) > 0.f && !Arresting.IsValid()) return;

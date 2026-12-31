@@ -9,6 +9,11 @@ place -60 -20 150
 pause 0.5
 face silver shortsword
 expect focus ~ Silver Shortsword
+# (crouching: who stands would buy it)
+do Ash.Sneak 1
+pause 0.5
+face silver shortsword
+wait focus ~ steal within 2
 press E
 wait item silver shortsword == 1 within 2
 wait bounty == 80 within 5
@@ -94,9 +99,13 @@ tags: quick
 cell: Seyda Neen, Arrille's Tradehouse
 place -60 -20 150
 pause 0.5
+do Ash.Sneak 1
+pause 0.5
 face silver shortsword
+wait focus ~ steal within 2
 press E
 wait item silver shortsword == 1 within 2
+do Ash.Sneak 0
 wait bounty == 80 within 5
 run Player->AddItem "iron dagger" 1
 run PlaceAtPC "imperial guard" 1 250 0
@@ -210,3 +219,92 @@ expect bounty >= 1000
 expect menu == 0
 wait must-choose == 1 within 40
 expect speaker == ordinator wander
+
+# Whoever refuses arrest has all the guards about against them, not only the one who asked (the owner, 1 January 2027).
+case: guards-stand-together
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "ordinator wander" 1 500 1
+wait here ordinator wander == 1 within 3
+do Ash.Bounty 100
+run PlaceAtPC "imperial guard" 1 150 0
+wait speaker == imperial guard within 30
+expect must-choose == 1
+expect fighting ordinator wander == 0
+choose 3
+do Ash.Goodbye
+wait fighting imperial guard == 1 within 10
+wait fighting ordinator wander == 1 within 4
+
+# What lies on a trader's shelves is for sale, not only what is in their chests (the owner, 1 January 2027). Bought it is gone from the shelf, and nobody calls it theft.
+case: what-lies-in-a-shop-is-for-sale
+cell: Vivec, Jobasha's Rare Books
+run Player->AddItem "gold_001" 5000
+wait here bk_progressoftruth >= 1 within 3
+do Ash.Talk jobasha
+wait speaker == jobasha within 5
+do Ash.Service barter
+expect goods left ~ Progress of Truth
+pick left Progress of Truth
+pause 0.3
+expect goods left !~ Progress of Truth
+expect item bk_progressoftruth == 1
+do Ash.Done
+do Ash.Goodbye
+expect here bk_progressoftruth == 0
+expect bounty == 0
+do Ash.Save shop
+do Ash.Load shop
+wait here jobasha >= 1 within 8
+expect here bk_progressoftruth == 0
+expect item bk_progressoftruth == 1
+
+# Off the shelf: who stands buys what is for sale with one tap, who crouches steals it (the owner's wish, 1 January 2027).
+case: a-tap-in-a-shop-buys
+cell: Vivec, Jobasha's Rare Books
+wait here bk_progressoftruth >= 1 within 3
+place 890 70 -150
+pause 0.5
+face bk_progressoftruth
+wait focus ~ For sale within 3
+expect focus ~ to read or buy
+# Too poor.
+do Ash.Use bk_progressoftruth
+pause 0.3
+do Ash.TakeBook
+pause 0.3
+expect item bk_progressoftruth == 0
+expect here bk_progressoftruth == 1
+run Player->AddItem "gold_001" 5000
+let purse = item gold_001
+do Ash.Use bk_progressoftruth
+pause 0.3
+do Ash.TakeBook
+pause 0.3
+expect item bk_progressoftruth == 1
+expect item gold_001 < $purse
+expect bounty == 0
+# Crouching.
+let purse = item gold_001
+do Ash.Sneak 1
+place 930 -230 -60
+pause 0.7
+face bk_mysteriousakavir
+wait focus ~ steal within 3
+do Ash.Use bk_mysteriousakavir
+pause 0.3
+do Ash.TakeBook
+pause 0.3
+expect item bk_mysteriousakavir == 1
+expect item gold_001 == $purse
+do Ash.Sneak 0
+
+# What nobody there sells is taken as before.
+case: what-is-not-for-sale-is-stolen
+cell: Vivec, Library of Vivec
+run Player->AddItem "gold_001" 5000
+wait here bk_anticipations >= 1 within 3
+place -472 170 -128
+face bk_anticipations
+wait focus ~ (owned) within 3
+expect focus !~ For sale

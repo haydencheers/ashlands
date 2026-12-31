@@ -265,6 +265,9 @@ bool FAshLimpBody::Start(UAshPoseComponent& Body)
 {
 	if (!CVarAshRagdoll.GetValueOnGameThread() || Of.IsEmpty()) return false;
 	TArray<FAshRagdollBone> Bones;
+	bool bSinks = false;
+	if (const UAshReferenceComponent* Ref = Body.GetOwner() ? Body.GetOwner()->FindComponentByClass<UAshReferenceComponent>() : nullptr)
+		for (const TCHAR* Heavy : {TEXT("centurion"), TEXT("skeleton"), TEXT("atronach_storm"), TEXT("golem"), TEXT("fabricant"), TEXT("imperfect")}) bSinks |= Ref->BaseId.ToString().Contains(Heavy);
 	for (int32 J = 0; J < Of.Num(); ++J)
 	{
 		FAshRagdollBone& B = Bones.AddDefaulted_GetRef();
@@ -290,6 +293,10 @@ bool FAshLimpBody::Start(UAshPoseComponent& Body)
 		}
 		if (Body.bPerson && Names[J].Contains(TEXT("Foot"))) B.Ends.Add(From[J] + Stood.RotateVector(FVector(0, -1, 0)) * 15.0);
 		LimpFlesh(Names[J], Body.bPerson, Long, B.Thick, B.Mass);
+		B.bBeast = !Body.bPerson;
+		// Flesh floats, just: the trunk with the air in it best. Metal, stone and bare bones do not.
+		const bool bTrunk = J == 0 || Names[J].Contains(TEXT("Spine")) || Names[J].Contains(TEXT("Pelvis")) || Names[J].Contains(TEXT("Body"));
+		B.Floats = bSinks ? 0.55f : bTrunk ? 1.22f : Names[J].Contains(TEXT("Head")) || Names[J].Contains(TEXT("Neck")) ? 1.1f : 1.05f;
 	}
 	Doll = MakeUnique<FAshRagdoll>();
 	if (!Doll->Make(Body, Bones)) Doll.Reset();
@@ -335,6 +342,8 @@ double FAshLimpBody::Beyond(FString& Worst) const
 	return Most;
 }
 
+double FAshLimpBody::Lean() const { return FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp((Began[0] * Stands[0].Inverse()).GetUpVector().Z, -1.0, 1.0))); }
+
 double FAshLimpBody::Bent() const
 {
 	int32 Last = 0;
@@ -364,7 +373,7 @@ void FAshLimpBody::Step(const UAshPoseComponent& Body, float Seconds)
 	if (!W) return;
 	if (Doll)
 	{
-		Doll->Step(Seconds);
+		Doll->Step(Seconds, Surface);
 		if (CVarAshRagdoll.GetValueOnGameThread() == 2 && Doll->Quiet()) Doll->Tell(Names);
 		StayAbove(W);
 		return;

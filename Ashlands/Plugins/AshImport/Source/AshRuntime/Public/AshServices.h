@@ -39,6 +39,11 @@ public:
 	bool Accepts() const;  // whether the merchant takes this deal at that margin
 	bool bOthersBed = false;  // and the bed is somebody else's
 	bool bInBed = false;  // the rest menu was opened from a bed, so sleeping is allowed anywhere
+	// Bought straight off the shelf (the owner's wish, 1 January 2027). Who sells that thing, if they are here, deal in it and are at peace; what all of it
+	// costs; and the purchase. False: it is not for sale, or it was not paid for.
+	UAshReferenceComponent* SellerOf(const UAshReferenceComponent* Thing) const;
+	int32 ShelfPrice(const UAshReferenceComponent* Thing);
+	bool BuyHere(UAshReferenceComponent* Thing);
 	bool MaySleep() const;  // false where the cell forbids it: time can only be waited out
 
 private:
@@ -63,6 +68,9 @@ private:
 	bool bTogether = false;
 	int32 BarterKind = 0;  // which kind of goods is shown (EAshBagKind); 0: all
 	void PutIn(const FOffered& What, int32 Most);
+	// What lies about that is theirs, alike with this one; and so many of it bought: they go from the shelf to the player.
+	TArray<UAshReferenceComponent*> OnShow(const UAshReferenceComponent* Like) const;
+	int32 TakeSold(UAshReferenceComponent* From, const std::string& Id, const ash::items::StackState& State, int32 N);
 	int64 OfferTotal();  // gold for the player; below nothing: to pay
 	void StrikeDeal();
 	int32 Struck = 0, Refused = 0;  // deals and refusals of this visit

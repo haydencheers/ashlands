@@ -20,6 +20,7 @@ FQuat RagdollFrame(const FVector& X, const FVector& Z) { return FRotationMatrix:
 }  // namespace
 
 static TAutoConsoleVariable<float> CVarAshStiff(TEXT("Ash.Stiff"), 6.f, TEXT("How much the joints of the dead hold back"));
+static TAutoConsoleVariable<float> CVarAshBeastStiff(TEXT("Ash.BeastStiff"), 45.f, TEXT("How strongly the legs of dead beasts keep their shape: without it they fold up under it"));
 static TAutoConsoleVariable<float> CVarAshFelled(TEXT("Ash.Felled"), 1.8f, TEXT("How hard the fatal blow throws somebody over"));
 
 bool FAshRagdoll::Make(UPrimitiveComponent& Owner, const TArray<FAshRagdollBone>& Bones)
@@ -118,11 +119,20 @@ bool FAshRagdoll::Make(UPrimitiveComponent& Owner, const TArray<FAshRagdollBone>
 		C->SetAngularDriveMode(EAngularDriveMode::TwistAndSwing);
 		C->SetAngularVelocityDriveTwistAndSwing(true, true);
 		C->SetAngularDriveAccelerationMode(true);
-		C->SetAngularDriveParams(0.f, CVarAshStiff.GetValueOnGameThread(), 0.f);
+		if (B.bBeast) C->SetOrientationDriveTwistAndSwing(true, true);
+		C->SetAngularDriveParams(B.bBeast ? CVarAshBeastStiff.GetValueOnGameThread() : 0.f, CVarAshStiff.GetValueOnGameThread(), 0.f);
 		C->InitConstraint(Pieces[I].Get(), Pieces[B.Parent].Get(), 1.f, &Owner);
 		Joints.Add(C);
 		JointsOf.Add(I);
 	}
+	Floats.Reset();
+	Thick.Reset();
+	for (const FAshRagdollBone& B : Bones) { Floats.Add(B.Floats); Thick.Add(B.Thick); }
+	Stand = Bones[0].Stand;
+	bBeast = Bones[0].bBeast;
+	bWet = false;
+	Stiff = CVarAshBeastStiff.GetValueOnGameThread();
+	Side = FMath::RandBool() ? 1.f : -1.f;
 	GRagdolls.Add(this);
 	Held = -1;
 	Down = Still = 0.f;
@@ -167,6 +177,26 @@ void FAshRagdoll::Push(const FVector& Speed)
 	for (int32 I = 0; I < Pieces.Num(); ++I) { Low = FMath::Min(Low, At(I).Z); High = FMath::Max(High, At(I).Z); }
 	if (Tall <= 0.f) Tall = float(High - Low);
 	for (int32 I = 0; I < Pieces.Num(); ++I) Pieces[I]->SetLinearVelocity(Speed * CVarAshFelled.GetValueOnGameThread() * FMath::GetMappedRangeValueClamped(FVector2D(Low, High + 1.0), FVector2D(0.0, 1.0), At(I).Z), false);
+	// What goes on four legs does not fall over by itself: low and broad, it would sit down on them.
+	if (bBeast)
+	{
+		const FVector Ahead = (Turn(0) * Stand.Inverse()).RotateVector(FVector(0, -1, 0));
+		if (const double To = (Ahead ^ FVector::UpVector) | Speed; FMath::Abs(To) > 10.0) Side = To > 0.0 ? 1.f : -1.f;  // away from the blow
+		if (Tall < 110.f) Roll(10.f, 130.f);
+		else Roll(FMath::Min(3.f, 420.f / Tall), 40.f);
+	}
+}
+
+double FAshRagdoll::Lean() const { return FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp((Turn(0) * Stand.Inverse()).GetUpVector().Z, -1.0, 1.0))); }
+
+void FAshRagdoll::Roll(float Fast, float Hop)
+{
+	const FVector Spin = (Turn(0) * Stand.Inverse()).RotateVector(FVector(0, -1, 0)).GetSafeNormal2D() * (Fast * Side), Middle = At(0);
+	for (int32 I = 0; I < Pieces.Num(); ++I)
+	{
+		Pieces[I]->SetLinearVelocity((Spin ^ (At(I) - Middle)) + FVector(0, 0, Hop), true);
+		Pieces[I]->SetAngularVelocityInRadians(Spin, true);
+	}
 }
 
 // The hand's strength is the weight of what it holds: a paw of a kilo does not pull a body along.
@@ -240,7 +270,7 @@ void FAshRagdoll::Halt(bool bHalt)
 	}
 }
 
-void FAshRagdoll::Step(float Seconds)
+void FAshRagdoll::Step(float Seconds, float Surface)
 {
 	if (!IsMade() || Seconds <= 0.f) return;
 	Halt(false);
@@ -251,6 +281,21 @@ void FAshRagdoll::Step(float Seconds)
 		Fastest = FMath::Max(Fastest, V.Size());
 		Falls += -V.Z / Pieces.Num();
 	}
+	// In water each piece is borne up by as much of it as is under, and held back.
+	int32 Under = 0;
+	for (int32 I = 0; I < Pieces.Num(); ++I)
+	{
+		const double In = FMath::Clamp((Surface - At(I).Z + Thick[I]) / (2.0 * Thick[I]), 0.0, 1.0);
+		if (In <= 0.0) continue;
+		++Under;
+		const FVector V = Pieces[I]->GetUnrealWorldVelocity();
+		Pieces[I]->AddForce(FVector(0, 0, 980.0 * Floats[I] * In) - V * (I == Held ? 0.0 : 1.4 * In), false, true);
+	}
+	bWet = Under * 2 > Pieces.Num();
+	Wildest = FMath::Max(Wildest, float(Fastest));
+	Since += Seconds;
+	if (int32(Since * 2.f) != int32((Since - Seconds) * 2.f)) UE_LOG(LogAshRagdoll, Verbose, TEXT("%.1f s: hips at %.0f, water %.0f, %d of %d under, tall %.0f, lean %.0f, fastest %.0f, down %.1f, awake %d"), Since, At(0).Z, Surface, Under, Pieces.Num(), Tall, Lean(), Wildest, Down, Pieces[0]->IsInstanceAwake());
+	if (int32(Since * 2.f) != int32((Since - Seconds) * 2.f)) Wildest = 0.f;
 	if (Held >= 0)
 	{
 		// Towards the hand, no faster than one drags; the rest comes along by its joints.
@@ -260,8 +305,27 @@ void FAshRagdoll::Step(float Seconds)
 		Down = Still = 0.f;
 		return;
 	}
+	if (bWet)
+	{
+		// Afloat, or on the bottom: still when it neither rises nor sinks any more.
+		Down = FMath::Abs(Falls) < 7.0 ? Down + Seconds : 0.f;
+		const float Calm = FMath::Clamp((Down - 1.5f) / 3.f, 0.f, 1.f);
+		Heavy(FMath::Lerp(0.4f, 6.f, Calm), FMath::Lerp(2.5f, 10.f, Calm));
+		Still = Down > 2.f && Fastest < FMath::Lerp(5.0, 25.0, double(Calm)) ? Still + Seconds : 0.f;
+		return;
+	}
+	// A beast goes over onto its side, steadily: pushes alone left the stocky ones sitting on their legs.
+	const bool bTips = bBeast && Lean() < 78.0 && Since < 3.5f;
+	if (bTips)
+	{
+		const FVector Axis = (Turn(0) * Stand.Inverse()).RotateVector(FVector(0, -1, 0)).GetSafeNormal2D() * Side, Middle = At(0);
+		const double Most = FMath::Min(26.0, 2600.0 / FMath::Max(60.f, Tall)), Turns = Pieces[0]->GetUnrealWorldAngularVelocityInRadians() | Axis;
+		const double By = Most * FMath::Clamp((3.2 - Turns) / 2.0, 0.0, 1.0);
+		for (int32 I = 0; I < Pieces.Num(); ++I) Pieces[I]->AddForce((Axis ^ (At(I) - Middle)).GetClampedToMaxSize(90.0) * By, false, true);
+		Down = 0.f;
+	}
 	// Who has come down on their heels and sits there in balance tips over.
-	if (Nudges < 3 && Tall > 100.f && Down > 0.7f * (Nudges + 1))
+	if (!bBeast && Nudges < 3 && Tall > 100.f && Down > 0.7f * (Nudges + 1))
 	{
 		double Low = DBL_MAX, High = -DBL_MAX;
 		for (int32 I = 0; I < Pieces.Num(); ++I) { Low = FMath::Min(Low, At(I).Z); High = FMath::Max(High, At(I).Z); }
@@ -271,6 +335,13 @@ void FAshRagdoll::Step(float Seconds)
 	// Once it is down it comes to rest within some seconds: on a slope something always gives.
 	Down = Falls < 60.0 ? Down + Seconds : 0.f;
 	const float Calm = FMath::Clamp((Down - 1.6f) / 2.5f, 0.f, 1.f);
+	// Down, a beast's legs give way: stiff, they would prop it up half way over.
+	if (bBeast)
+		if (const float Now = CVarAshBeastStiff.GetValueOnGameThread() * FMath::GetMappedRangeValueClamped(FVector2f(0.2f, 1.f), FVector2f(1.f, 0.1f), Down); FMath::Abs(Now - Stiff) > 2.f)
+		{
+			Stiff = Now;
+			for (FConstraintInstance* C : Joints) C->SetAngularDriveParams(Stiff, CVarAshStiff.GetValueOnGameThread(), 0.f);
+		}
 	Heavy(FMath::Lerp(0.15f, 9.f, Calm * Calm), FMath::Lerp(1.2f, 14.f, Calm * Calm));
 	Still = Fastest < FMath::Lerp(6.0, 45.0, double(Calm)) ? Still + Seconds : 0.f;  // (some always tremble a little: contacts and joints pull against each other)
 }

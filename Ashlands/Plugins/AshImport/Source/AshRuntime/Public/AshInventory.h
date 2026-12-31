@@ -41,7 +41,8 @@ public:
 	// Contents already built for a reference key, or null.
 	const ash::items::Inventory* InventoryIfBuilt(const FString& Key) const { return Holders.Find(Key); }
 	// Pick an item reference up: added to the player, the reference disabled for good.
-	bool PickUp(UAshReferenceComponent* R);
+	bool PickUp(UAshReferenceComponent* R, bool bBought = false);
+	bool TakeOrBuy(UAshReferenceComponent* R);  // in a shop, standing: bought
 	// Who a reference belongs to, if using it would be theft; empty if it is free to take.
 	FString TheftOwner(const UAshReferenceComponent* R) const;
 	// Go through a living NPC's pockets (sneaking).
@@ -92,7 +93,7 @@ public:
 	TMap<FString, float> Burnt;  // seconds used, by light id
 	TMap<FString, FString> Equipped;
 	const class SAshBookWindow* OpenBookWindow() const { return BookWindow.Get(); }  // tests
-	void TakeOpenBook() { if (UAshReferenceComponent* R = OpenBookRef.Get()) { CloseWindow(); PickUp(R); } }
+	void TakeOpenBook() { if (UAshReferenceComponent* R = OpenBookRef.Get()) { CloseWindow(); TakeOrBuy(R); } }
 	// Open a container (or a dead actor, later): the container window. Without one, the player's inventory.
 	void OpenContainer(UAshReferenceComponent* R);
 	bool HasLid(const UAshReferenceComponent* R) const;

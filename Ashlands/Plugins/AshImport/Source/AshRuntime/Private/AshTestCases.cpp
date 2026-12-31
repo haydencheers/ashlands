@@ -1213,7 +1213,7 @@ private:
 			const UAshReferenceComponent* R = Ref(Rest);
 			return R ? N(FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(R->GetOwner()->GetActorUpVector().Z, -1.0, 1.0)))) : No(TEXT("no ") + Rest + TEXT(" here"));
 		}
-		if (Head == TEXT("hips-apart") || Head == TEXT("hands-up") || Head == TEXT("feet-up") || Head == TEXT("beyond-joints") || Head == TEXT("back-bent") || Head == TEXT("below-land") || Head == TEXT("limp") || Head == TEXT("bone-height") || Head == TEXT("bones-outside") || Head == TEXT("bones-outside-engine") || Head == TEXT("looks") || Head == TEXT("legs") || Head == TEXT("foot") || Head == TEXT("foot-left") || Head == TEXT("foot-right") || Head == TEXT("facing") || Head == TEXT("mouth") || Head == TEXT("eyes") || Head == TEXT("face") || Head == TEXT("levels"))
+		if (Head == TEXT("trunk-lean") || Head == TEXT("under-water") || Head == TEXT("hips-apart") || Head == TEXT("hands-up") || Head == TEXT("feet-up") || Head == TEXT("beyond-joints") || Head == TEXT("back-bent") || Head == TEXT("below-land") || Head == TEXT("limp") || Head == TEXT("bone-height") || Head == TEXT("bones-outside") || Head == TEXT("bones-outside-engine") || Head == TEXT("looks") || Head == TEXT("legs") || Head == TEXT("foot") || Head == TEXT("foot-left") || Head == TEXT("foot-right") || Head == TEXT("facing") || Head == TEXT("mouth") || Head == TEXT("eyes") || Head == TEXT("face") || Head == TEXT("levels"))
 		{
 			// Of a person: how far the head is turned (degrees), how much the legs go their own way (0-1), how uneven the ground
 			// under the two feet is taken to be (cm), and how far off the player is from straight ahead of the body (degrees).
@@ -1234,6 +1234,13 @@ private:
 				const double Off = Head == TEXT("back-bent") ? Now.Bent() : Now.Beyond(Worst);
 				if (!Worst.IsEmpty()) UE_LOG(LogAshCase, Display, TEXT("%s: %s is %.0f degrees beyond"), *Rest, *Worst, Off);
 				return N(Off);
+			}
+			if (Head == TEXT("trunk-lean") || Head == TEXT("under-water"))  // degrees from upright (90: on its side); cm that its hips are below the water
+			{
+				FAshLimpBody Now;
+				if (!Now.Begin(*Pose)) return No(TEXT("too few joints"));
+				const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(Pawn());
+				return N(Head == TEXT("trunk-lean") ? Now.Lean() : Me && Me->HasWater() ? Me->GetWaterLevel() - Now.Middle().Z : -1e6);
 			}
 			if (Head == TEXT("below-land"))  // cm that the lowest of its joints is below the land
 			{

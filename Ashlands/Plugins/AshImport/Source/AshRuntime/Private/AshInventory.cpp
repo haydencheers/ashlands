@@ -160,17 +160,17 @@ void UAshInventorySubsystem::Stolen(const FString& Id, int32 Count)
 		C->CommitCrime(uint8(ash::combat::Crime::Theft), nullptr, Value * Count);
 }
 
-bool UAshInventorySubsystem::PickUp(UAshReferenceComponent* R)
+bool UAshInventorySubsystem::PickUp(UAshReferenceComponent* R, bool bBought)
 {
 	if (!IsItem(R) || R->IsDisabled()) return false;
-	if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>()) Mg->Reveal();
+	if (!bBought) if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>()) Mg->Reveal();
 	const FString Id = R->BaseId.ToString();
 	ash::items::StackState State;
-	State.owner = InvUtf8(TheftOwner(R));
+	if (!bBought) State.owner = InvUtf8(TheftOwner(R));
 	if (UAshReferenceState* Kept = GetGameInstance()->GetSubsystem<UAshReferenceState>())
 		if (FString Soul; Kept->ItemSoul.RemoveAndCopyValue(Id.ToLower(), Soul)) State.soul = InvUtf8(Soul);
 	Player.add(InvUtf8(Id), R->Count, State);
-	AshTone::Item(GetGameInstance(), Id, true);
+	if (!bBought) AshTone::Item(GetGameInstance(), Id, true);
 	R->SetDisabled(true);
 	if (!State.owner.empty()) Stolen(Id, R->Count);
 	// A scripted item keeps running from the inventory (while its reference is loaded), and the engine tells it it
@@ -182,6 +182,7 @@ bool UAshInventorySubsystem::PickUp(UAshReferenceComponent* R)
 			S->CarriedLocals(Id, R);
 	}
 	UE_LOG(LogAshInventory, Display, TEXT("Picked up %s (%s); now %d"), *DisplayName(Id), *Id, Player.count(InvUtf8(Id)));
+	if (bBought) return true;
 	if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>())
 		M->Show(FString::Printf(TEXT("%s added"), *DisplayName(ash::items::goldDenomination(InvUtf8(Id)) ? FString(TEXT("gold_001")) : Id)));
 	if (Window.IsValid()) Refresh();
@@ -643,6 +644,7 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 {
 	FString Text;
 	bool bLifts = false, bDrags = false;
+	FString Does;  // what a tap would do, where that is not plain
 	bool bPrompt = true, bFoe = false;  // a foe's name stands over their health already
 	if (PC && !PC->ShouldShowMouseCursor() && !Window.IsValid())
 	{
@@ -672,7 +674,22 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 					if (const int32 Coins = ash::items::goldDenomination(InvUtf8(Id))) Text = FString::Printf(TEXT("%d Gold"), Coins);
 					else Text += FString::Printf(TEXT("\nWeight %.1f   Value %d"), Wt, Val);
 				}
-			if ((IsItem(R) || IsContainer(R) || Scripts->IsBed(R)) && !TheftOwner(R).IsEmpty()) Text += TEXT("\n(owned)");
+			if ((IsItem(R) || IsContainer(R) || Scripts->IsBed(R)) && !TheftOwner(R).IsEmpty())
+			{
+				const UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
+				UAshServicesSubsystem* Shop = GetGameInstance()->GetSubsystem<UAshServicesSubsystem>();
+				const bool bBook = Named && Named->type == ash::esm::BaseType::Book, bSale = Shop && Shop->SellerOf(R);
+				if (bSale && !(Cb && Cb->bSneaking))
+				{
+					Text += FString::Printf(TEXT("\nFor sale: %d gold"), Shop->ShelfPrice(R));
+					Does = bBook ? TEXT(" to read or buy") : TEXT(" to buy");
+				}
+				else
+				{
+					Text += TEXT("\n(owned)");
+					if (bSale) Does = bBook ? TEXT(" to read or steal") : TEXT(" to steal");
+				}
+			}
 			if (IsContainer(R))
 			{
 				const UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>();
@@ -695,7 +712,7 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 		}
 	}
 	if (!Text.IsEmpty() && bFoe) Text.Reset();
-	if (!Text.IsEmpty() && bPrompt) Text += FString::Printf(TEXT("\n(%s%s)"), AshPad::Active() ? *AshPad::Button(AshOptions::KeyName(TEXT("Pad use"))) : *AshOptions::KeyName(TEXT("Activate")), bLifts ? TEXT(", hold to lift") : bDrags ? TEXT(", hold to drag") : TEXT(""));
+	if (!Text.IsEmpty() && bPrompt) Text += FString::Printf(TEXT("\n(%s%s%s)"), AshPad::Active() ? *AshPad::Button(AshOptions::KeyName(TEXT("Pad use"))) : *AshOptions::KeyName(TEXT("Activate")), *Does, bLifts ? TEXT(", hold to lift") : bDrags ? TEXT(", hold to drag") : TEXT(""));
 	if (AshHold::Holding()) Text = AshHold::Words();
 	if (AshHandy::DisplayHidden() || AshPick::IsOpen()) Text.Reset();
 	if (Text == FocusText) return;
@@ -767,6 +784,15 @@ bool UAshInventorySubsystem::ActivateItem(UAshReferenceComponent* R)
 {
 	const ash::esm::BaseObject* B = R ? ItemRecord(R->BaseId.ToString()) : nullptr;
 	if (B && B->type == ash::esm::BaseType::Book && B->book) { OpenBook(R); return true; }
+	return TakeOrBuy(R);
+}
+
+// What is for sale is bought by whoever stands up straight; who crouches takes it, as ever, and had better not be seen.
+bool UAshInventorySubsystem::TakeOrBuy(UAshReferenceComponent* R)
+{
+	const UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
+	UAshServicesSubsystem* Shop = GetGameInstance()->GetSubsystem<UAshServicesSubsystem>();
+	if (Shop && !(Cb && Cb->bSneaking) && Shop->SellerOf(R)) return Shop->BuyHere(R);
 	return PickUp(R);
 }
 
@@ -821,6 +847,12 @@ void UAshInventorySubsystem::ShowBook(const FString& Id, UAshReferenceComponent*
 		}
 	if (UAshQuestSubsystem* Quests = GetGameInstance()->GetSubsystem<UAshQuestSubsystem>()) Quests->ReadBook(Id);
 	OpenBookRef = R;
+	FString TakeText;
+	if (UAshServicesSubsystem* Shop = GetGameInstance()->GetSubsystem<UAshServicesSubsystem>(); Shop && Shop->SellerOf(R))
+	{
+		const UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>();
+		TakeText = Cb && Cb->bSneaking ? FString(TEXT("Steal")) : FString::Printf(TEXT("Buy for %d gold"), Shop->ShelfPrice(R));
+	}
 	TSharedRef<SAshBookWindow> W = SNew(SAshBookWindow)
 		.Game(GetGameInstance())
 		.Title(DisplayName(Id))
@@ -828,11 +860,12 @@ void UAshInventorySubsystem::ShowBook(const FString& Id, UAshReferenceComponent*
 		.Scroll(B->book->scroll)
 		.Effects(AshBag::Effects(GetGameInstance(), Id))
 		.CanTake(R && !R->IsDisabled())
+		.TakeText(TakeText)
 		.OnTake(FSimpleDelegate::CreateLambda([this]()
 		{
 			UAshReferenceComponent* Ref = OpenBookRef.Get();
 			CloseWindow();
-			if (Ref) PickUp(Ref);
+			if (Ref) TakeOrBuy(Ref);
 		}))
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UAshInventorySubsystem::CloseWindow));
 	BookWindow = W;

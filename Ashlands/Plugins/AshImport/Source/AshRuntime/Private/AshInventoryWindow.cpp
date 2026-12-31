@@ -198,6 +198,7 @@ void SAshBookWindow::Construct(const FArguments& InArgs)
 	OnTake = InArgs._OnTake;
 	OnClose = InArgs._OnClose;
 	bCanTake = InArgs._CanTake;
+	TakeText = InArgs._TakeText.IsEmpty() ? FString(TEXT("Take")) : InArgs._TakeText;
 	bScroll = InArgs._Scroll;
 	Title = InArgs._Title;
 	Sheet = MakeShared<FAshBookSheet>();
@@ -223,7 +224,7 @@ void SAshBookWindow::Construct(const FArguments& InArgs)
 		];
 	}
 	Buttons->AddSlot().FillWidth(1.f)[SNullWidget::NullWidget];
-	if (bCanTake) Buttons->AddSlot().AutoWidth().Padding(0, 0, 8, 0)[Button(bPad ? TEXT("Take  (X)") : TEXT("Take"), true, [this]() { OnTake.ExecuteIfBound(); })];
+	if (bCanTake) Buttons->AddSlot().AutoWidth().Padding(0, 0, 8, 0)[Button(bPad ? TakeText + TEXT("  (X)") : TakeText, true, [this]() { OnTake.ExecuteIfBound(); })];
 	Buttons->AddSlot().AutoWidth()[Button(bPad ? TEXT("Close  (B)") : TEXT("Close"), true, [this]() { OnClose.ExecuteIfBound(); })];
 
 	TSharedPtr<SWidget> Inside;

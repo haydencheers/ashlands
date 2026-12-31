@@ -720,3 +720,63 @@ wait hold-says ~ put it back within 4
 do Ash.PadHold Gamepad_FaceButton_Bottom 0
 wait things-moving == 0 within 5
 expect off-place bk_anticipations < 1
+
+# What goes on four legs falls onto its side and does not sit down on its own legs in a heap (the owner, 1 January 2027: a rat).
+case: beasts-fall-on-their-sides
+cell: Vivec, Arena Pit
+do Ash.Move 1 0 1.5
+pause 1.7
+run PlaceAtPC "rat" 1 150 0
+wait here rat >= 1 within 3
+expect trunk-lean rat < 40
+run @rat: SetHealth 0
+wait things-moving == 0 within 14
+expect trunk-lean rat > 50
+expect trunk-lean rat < 150
+run PlaceAtPC "guar" 1 250 0
+wait here guar >= 1 within 3
+run @guar: SetHealth 0
+wait things-moving == 0 within 14
+expect trunk-lean guar > 50
+
+# The dead float (the owner, 1 January 2027: somebody killed in the water lay down in it, and sank when dragged). What is of metal goes to the bottom.
+case: the-dead-float
+cell: Seyda Neen, Fargoth's House
+run ToggleGodMode
+go outdoors by -14336 -76800 100
+do Ash.Goto -18923 103800 -60
+pause 2
+run PlaceAtPC "fargoth" 1 150 0
+wait here fargoth >= 1 within 3
+pause 0.5
+run @fargoth: SetHealth 0
+wait limp fargoth == 1 within 3
+wait things-moving == 0 within 28
+expect under-water fargoth > -15
+expect under-water fargoth < 35
+face fargoth
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == fargoth within 2
+do Ash.Move -1 0 2
+pause 2.2
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 28
+expect under-water fargoth > -15
+expect under-water fargoth < 35
+do Ash.Save afloat
+do Ash.Load afloat
+wait here fargoth >= 1 within 8
+pause 1
+expect under-water fargoth > -15
+expect under-water fargoth < 35
+run PlaceAtPC "rat" 1 150 0
+wait here rat >= 1 within 3
+run @rat: SetHealth 0
+wait things-moving == 0 within 28
+expect under-water rat > -15
+expect under-water rat < 35
+run PlaceAtPC "centurion_sphere" 1 200 0
+wait here centurion_sphere >= 1 within 3
+run @centurion_sphere: SetHealth 0
+wait things-moving == 0 within 28
+expect under-water centurion_sphere > 80

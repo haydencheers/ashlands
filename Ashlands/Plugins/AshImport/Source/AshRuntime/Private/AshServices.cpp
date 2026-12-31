@@ -351,13 +351,93 @@ int32 UAshServicesSubsystem::SellPrice(const ash::esm::BaseObject& Item, const s
 	return Price(ItemValue(GetGameInstance(), Item, Id, Soul), false) * (100 + Haggle) / 100;
 }
 
+TArray<UAshReferenceComponent*> UAshServicesSubsystem::OnShow(const UAshReferenceComponent* Like) const
+{
+	TArray<UAshReferenceComponent*> Out;
+	const UAshInventorySubsystem* I = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	if (!I || !With.IsValid()) return Out;
+	for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
+		if (It->GetWorld() == With->GetWorld() && It->GetOwner() && It->Owner == With->BaseId && !It->IsDisabled() && I->IsItem(*It) && (!Like || It->BaseId == Like->BaseId)) Out.Add(*It);
+	return Out;
+}
+
+UAshReferenceComponent* UAshServicesSubsystem::SellerOf(const UAshReferenceComponent* Thing) const
+{
+	const UAshInventorySubsystem* I = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	const ash::esm::WorldDatabase* D = Db();
+	const UAshReferenceSubsystem* Live = Thing ? UAshReferenceSubsystem::Get(Thing) : nullptr;
+	if (!I || !D || !Live || !AshRules::IsNew(EAshRule::Objects) || Thing->Owner.IsNone() || Thing->IsDisabled() || !I->IsItem(Thing) || I->TheftOwner(Thing).IsEmpty()) return nullptr;
+	const ash::esm::BaseObject* Item = D->findItem(SvS(Thing->BaseId.ToString()));
+	if (!Item || ash::items::goldDenomination(SvS(Thing->BaseId.ToString())) || (Item->misc && (Item->misc->flags & ash::esm::kMiscKey))) return nullptr;
+	for (UAshReferenceComponent* R : Live->Find(Thing->Owner))
+	{
+		const ash::esm::BaseObject* B = D->findBase(SvS(R->BaseId.ToString()));
+		if (!B || !B->actor || R->IsDisabled() || !R->GetOwner() || !(B->actor->ai.services & ash::social::kServiceBarterMask) || !Deals(GetGameInstance(), B->actor->ai.services, *Item)) continue;
+		if (UAshScriptSubsystem::IsDeadActor(R) || UAshScriptSubsystem::FightsPlayer(R)) continue;
+		if (FVector::Dist(R->GetOwner()->GetActorLocation(), Thing->GetOwner()->GetActorLocation()) > 4000.0) continue;
+		return R;
+	}
+	return nullptr;
+}
+
+int32 UAshServicesSubsystem::ShelfPrice(const UAshReferenceComponent* Thing)
+{
+	UAshReferenceComponent* Seller = SellerOf(Thing);
+	const std::string Id = Thing ? SvS(Thing->BaseId.ToString()) : std::string();
+	const ash::esm::BaseObject* Item = Seller ? Db()->findItem(Id) : nullptr;
+	if (!Item) return 0;
+	TGuardValue<TWeakObjectPtr<UAshReferenceComponent>> Whose(With, Seller);
+	TGuardValue<int32> Asked(Haggle, 0);
+	return BuyPrice(*Item, Id) * FMath::Max(1, Thing->Count);
+}
+
+bool UAshServicesSubsystem::BuyHere(UAshReferenceComponent* Thing)
+{
+	UAshReferenceComponent* Seller = SellerOf(Thing);
+	UAshInventorySubsystem* I = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>();
+	if (!Seller || !I || !M) return false;
+	const int32 Cost = ShelfPrice(Thing);
+	const FString Name = I->DisplayName(Thing->BaseId.ToString());
+	if (PlayerGold() < Cost) { M->Show(FString::Printf(TEXT("%s costs %d gold. You have %d."), *Name, Cost, PlayerGold())); return false; }
+	if (!I->PickUp(Thing, true)) return false;
+	TGuardValue<TWeakObjectPtr<UAshReferenceComponent>> Whose(With, Seller);
+	Pay(Cost);
+	SetMerchantGold(MerchantGold() + Cost);
+	if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kMercantile, 0);
+	M->Show(FString::Printf(TEXT("Bought %s for %d gold."), *Name, Cost));
+	return true;
+}
+
+int32 UAshServicesSubsystem::TakeSold(UAshReferenceComponent* From, const std::string& Id, const ash::items::StackState& State, int32 N)
+{
+	UAshInventorySubsystem* I = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	if (!I->IsItem(From))
+	{
+		const int32 Got = I->InventoryOf(From).removeExact(Id, N, State);
+		I->PlayerInventory().add(Id, Got, State);
+		return Got;
+	}
+	int32 Got = 0;
+	for (UAshReferenceComponent* R : OnShow(From))
+	{
+		if (Got >= N) break;
+		const int32 Has = R->Count;
+		if (!I->PickUp(R, true)) continue;
+		Got += Has;
+	}
+	// What was more of a heap than was paid for stays with the trader.
+	if (Got > N) { I->PlayerInventory().removeExact(Id, Got - N, {}); I->InventoryOf(With.Get()).add(Id, Got - N); Got = N; }
+	return Got;
+}
+
 void UAshServicesSubsystem::Buy(TWeakObjectPtr<UAshReferenceComponent> From, const std::string& Id, const ash::items::StackState& State, bool bRestocks, int32 Cost, int32 N)
 {
 	UAshInventorySubsystem* I = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
 	if (!I || !From.IsValid() || N < 1 || PlayerGold() < Cost * N) return;
 	if (!Accepts()) { ++Refused; Message = TEXT("\"No. I cannot let it go for that.\""); Refresh(); return; }
-	if (!bRestocks && I->InventoryOf(From.Get()).removeExact(Id, N, State) < N) return;  // restocking stock never runs out
-	I->PlayerInventory().add(Id, N, State);
+	if (bRestocks) I->PlayerInventory().add(Id, N, State);  // restocking stock never runs out
+	else if (TakeSold(From.Get(), Id, State, N) < N) return;
 	Pay(Cost * N);
 	SetMerchantGold(MerchantGold() + Cost * N);
 	++Struck;
@@ -520,9 +600,8 @@ void UAshServicesSubsystem::StrikeDeal()
 		}
 		else if (O.From.IsValid())
 		{
-			const int32 N = O.bRestocks ? O.N : I->InventoryOf(O.From.Get()).removeExact(O.Id, O.N, O.State);
-			I->PlayerInventory().add(O.Id, N, O.State);
-			Got += N;
+			if (O.bRestocks) I->PlayerInventory().add(O.Id, O.N, O.State);
+			Got += O.bRestocks ? O.N : TakeSold(O.From.Get(), O.Id, O.State, O.N);
 		}
 	}
 	const int32 Coins = int32(FMath::Min(Total, int64(MerchantGold())));  // below nothing: the player pays
@@ -584,21 +663,20 @@ void UAshServicesSubsystem::ShowBarter()
 	Rows.Add({Haggle ? FString::Printf(TEXT("Haggling for %d%% better (%s to change)"), Haggle, Press) : FString::Printf(TEXT("Paying the asking price (%s to haggle)"), Press), 0, true,
 		[this]() { Haggle = Haggle >= 20 ? 0 : Haggle + 5; Refresh(); }});
 	TSet<int32> Worn;  // one piece for each place on the merchant's body
-	for (UAshReferenceComponent* Store : Stores)
-		for (const ash::items::ItemStack& S : Inv->InventoryOf(Store).stacks())
+	const auto ForSale = [&](UAshReferenceComponent* Store, const ash::items::ItemStack& S)
 		{
 			const ash::esm::BaseObject* Item = D.findItem(S.id);
-			if (!Item || S.id == ash::items::kGoldId || !Deals(GetGameInstance(), Services, *Item)) continue;
+			if (!Item || S.id == ash::items::kGoldId || !Deals(GetGameInstance(), Services, *Item)) return;
 			// Keys are not for sale, nor the clothes off the merchant's back.
-			if (Item->misc && (Item->misc->flags & ash::esm::kMiscKey)) continue;
+			if (Item->misc && (Item->misc->flags & ash::esm::kMiscKey)) return;
 			int32 Held = S.count;
 			if (Store == R && !S.restocks && Item->wearable && (Item->type == ash::esm::BaseType::Clothing || Item->type == ash::esm::BaseType::Armor))
 			{
 				const int32 Place = Item->wearable->type + (Item->type == ash::esm::BaseType::Armor ? 100 : 0);
 				if (!Worn.Contains(Place)) { Worn.Add(Place); --Held; }
 			}
-			if (Held <= 0) continue;
-			if (!Kept(Item)) continue;
+			if (Held <= 0) return;
+			if (!Kept(Item)) return;
 			const int32 Cost = BuyPrice(*Item, S.id, S.state.soul);
 			Rows.Add({FString::Printf(TEXT("%s x%d  -  %d gold"), *ItemName(D, S.id), Held, Cost), 0, bTogether || PlayerGold() >= Cost,
 				[this, Id = S.id, State = S.state, bRestocks = S.restocks, From = TWeakObjectPtr<UAshReferenceComponent>(Store), Cost, Held]()
@@ -612,6 +690,23 @@ void UAshServicesSubsystem::ShowBarter()
 				}});
 			Describe(Rows.Last(), SvF(S.id));
 			Offered(Rows.Last(), true, Store, S);
+		};
+	for (UAshReferenceComponent* Store : Stores)
+		for (const ash::items::ItemStack& S : Inv->InventoryOf(Store).stacks()) ForSale(Store, S);
+	// And what lies on their shelves and tables (the owner, 1 January 2027: a book in the bookseller's shop could be stolen, but not bought).
+	TMap<FName, TPair<UAshReferenceComponent*, int32>> Shown;
+	for (UAshReferenceComponent* Thing : OnShow(nullptr))
+	{
+		TPair<UAshReferenceComponent*, int32>& Kind = Shown.FindOrAdd(Thing->BaseId, {Thing, 0});
+		Kind.Value += FMath::Max(1, Thing->Count);
+	}
+	for (const auto& [Name, Kind] : Shown)
+		if (const ash::esm::BaseObject* Item = D.findItem(TCHAR_TO_UTF8(*Name.ToString())))
+		{
+			ash::items::ItemStack Lies;
+			Lies.id = ash::esm::toLowerAscii(Item->id);
+			Lies.count = Kind.Value;
+			ForSale(Kind.Key, Lies);
 		}
 	const int32 TheirGold = MerchantGold();
 	const int32 SellAllAt = Rows.Num();

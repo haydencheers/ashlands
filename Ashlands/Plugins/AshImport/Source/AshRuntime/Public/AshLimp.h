@@ -36,6 +36,7 @@ public:
 	void Halt();  // while a menu is open
 	void TakeHold(const FVector& Eye, const FVector& Way);  // of the joint nearest to where one looks
 	void Hand(const FVector& At);
+	float Surface = -1e9f;  // of the water where it is
 	void Settled() { Age = -1.f; }  // no more allowance for the pose it began in
 	void LetGo();
 	void Push(const FVector& Speed);
@@ -52,6 +53,7 @@ public:
 	void StepOn(double Floor, float Seconds);
 	double Mismatch(const UAshPoseComponent& Body, FString& Worst) const;
 	double Beyond(FString& Worst) const;  // degrees that the worst joint is beyond its range, as the body was when it began
+	double Lean() const;                  // degrees from upright of its hips, as the body was when it began
 	double Bent() const;                  // degrees from the hips to the uppermost bone of the back
 	FBox Extent(const UAshPoseComponent& Body) const;  // of its joints as it stands, in its own frame, cm: what of it is really there
 	int32 Sunk(const UWorld* W, double& Deepest);  // how many joints are below the land, and how far (cm)

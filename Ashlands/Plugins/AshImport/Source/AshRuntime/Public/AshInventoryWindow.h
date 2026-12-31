@@ -20,6 +20,7 @@ public:
 		SLATE_ARGUMENT(bool, Scroll)
 		SLATE_ARGUMENT(FString, Effects)  // of a scroll, under its writing
 		SLATE_ARGUMENT(bool, CanTake)
+		SLATE_ARGUMENT(FString, TakeText)  // instead of "Take"
 		SLATE_EVENT(FSimpleDelegate, OnTake)
 		SLATE_EVENT(FSimpleDelegate, OnClose)
 	SLATE_END_ARGS()
@@ -40,6 +41,7 @@ public:
 	FString Shown() const;               // the words on the open pages
 private:
 	FSimpleDelegate OnTake, OnClose;
+	FString TakeText;
 	bool bCanTake = false, bScroll = false;
 	int32 Open = 0;
 	TSharedPtr<FAshBookSheet> Sheet;

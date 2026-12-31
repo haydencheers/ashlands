@@ -357,6 +357,17 @@ cell: Vivec, Hall of Wisdom
 run Journal A1_6_AddhiranirrInformant 12
 do Ash.Track A1_6_AddhiranirrInformant
 wait marker duvianus platorius == 1 within 3
+# And in the quest it is a part of: him first, then her again; the others stay.
+run Journal A1_V_VivecInformants 1
+do Ash.Track A1_V_VivecInformants
+wait marked-quest == a1_v_vivecinformants within 3
+wait marker duvianus platorius == 1 within 3
+expect marker addhiranirr == 0
+expect marker mehra milo == 1
+expect objective ~ Duvianus Platorius in Vivec, St. Olms Waistworks
+run Journal A1_6_AddhiranirrInformant 15
+wait marker addhiranirr == 1 within 3
+expect marker duvianus platorius == 0
 run Journal A1_11_ZainsubaniInformant 1
 do Ash.Track A1_11_ZainsubaniInformant
 wait marker hassour zainsubani == 1 within 3

@@ -460,6 +460,29 @@ FAshQuestMark UAshQuestSubsystem::Mark(const FString& Quest, const FFrom& From, 
 			Goals = {&Guess};
 		}
 	}
+	// Somebody whose part in this has a tale of its own, now under way: what comes next there comes next here (the owner, 1 January 2027: the informant
+	// would say nothing before the tax agent was gone, and the quest went on pointing at the informant).
+	std::vector<ash::quest::Progress> Parts;
+	{
+		std::vector<const ash::quest::Goal*> Next;
+		for (const ash::quest::Goal* G : Goals)
+		{
+			bool bOwn = false;
+			for (const ash::quest::Condition& C : G->done)
+			{
+				const FString Part = QuestF(C.id).ToLower();
+				const int32* At = C.test == ash::quest::Test::Journal && Part != Quest.ToLower() ? Sc->Journal.Find(Part) : nullptr;
+				if (!At || *At <= 0 || FinishedInJournal(Part, *At)) continue;
+				Parts.push_back(Look(Part, *At));
+				if (!Parts.back().entry || Parts.back().finished || Parts.back().targets.empty()) continue;
+				for (const ash::quest::Goal* Own : Parts.back().targets) if (std::find(Next.begin(), Next.end(), Own) == Next.end()) Next.push_back(Own);
+				bOwn = true;
+				break;
+			}
+			if (!bOwn) Next.push_back(G);
+		}
+		Goals = std::move(Next);
+	}
 	// A person the journal names is marked where they are, not by the town around them (the owner, 1 January 2027). Whom it does not name, a murderer
 	// say, is for the player to find: there it stays the place.
 	std::deque<ash::quest::Goal> Named;

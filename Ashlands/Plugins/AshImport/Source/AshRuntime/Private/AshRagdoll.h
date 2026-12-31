@@ -22,6 +22,8 @@ struct FAshRagdollBone
 	FVector Along = FVector::UpVector, ToFront = FVector::RightVector, ToSide = FVector::ForwardVector;
 	FAshJointRange Range;
 	bool bHinge = false;               // an elbow, a knee
+	bool bBeast = false;
+	float Floats = 1.f;                // its weight in water: above 1 it rises
 };
 
 class FAshRagdoll
@@ -39,13 +41,15 @@ public:
 	void Hand(const FVector& At) { HandAt = At; }
 	void LetGo();
 	int32 Holds() const { return Held; }
-	void Step(float Seconds);
+	void Step(float Seconds, float Surface);  // Surface: the water's height
+	double Lean() const;              // degrees from upright of the first piece: 90 on its side
 	void Halt(bool bHalt);            // menus stop the world
 	void Tell(const TArray<FString>& Names) const;  // Ash.RagdollTell: how far each joint is turned, and how far it may
 	bool Quiet() const { return Held < 0 && Still > 0.4f; }
 
 private:
 	void Wake();
+	void Roll(float Fast, float Hop); // over the long way of the trunk, onto a side, and off its legs, which would hold it upright
 	void Heavy(float Slow, float Turns);
 	TArray<TUniquePtr<FBodyInstance>> Pieces;
 	TArray<TStrongObjectPtr<UBodySetup>> Shapes;
@@ -60,4 +64,9 @@ private:
 	bool bHalted = false;
 	float Tall = 0.f;                 // how high it stood
 	int32 Nudges = 0;
+	float Since = 0.f, Wildest = 0.f, Stiff = 0.f;
+	TArray<float> Floats, Thick;
+	FQuat Stand = FQuat::Identity;    // of the first piece, as the skeleton stands
+	bool bBeast = false, bWet = false;
+	float Side = 1.f;                 // to which it falls
 };

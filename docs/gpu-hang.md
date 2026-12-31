@@ -34,7 +34,7 @@ Made by `perl build/hang/hangfacts.pl <logs>`; local time. "Since the start": fr
 
 31 Dec 13:38: a hang in the map of the game (towns in 3D), two games on the card; the log says nothing of the place (`...1338-art`). Windows has no driver timeout for it. It may be another fault.
 
-**Windows' own list** (Application log, Windows Error Reporting, LiveKernelEvent 141) has more than these. Without a log of ours: 28 Dec 16:18 to 16:42 (17 entries, some may be one hang reported again), 29 Dec 15:13, 30 Dec 05:54, 31 Dec 19:33:48. At the last our games ran without the card, as far as we know; what was on it then is **not known** and worth asking the art session.
+**Windows' own list** (Application log, Windows Error Reporting, LiveKernelEvent 141) has more than these. Without a log of ours: 28 Dec 16:18 to 16:42 (17 entries, some may be one hang reported again), 29 Dec 15:13, 30 Dec 05:54, 31 Dec 19:33:48. These are the times at which the *report was filed* (event 1001), which can be later than the hang, so this list counts reports, not hangs. For 31 Dec 19:33:48 nobody knows of anything on the card: our suite ran without it, the art session had no game between 19:00 and 20:07 and Blender only on the processor (its own record; asked on 1 January). It may be a late report of an earlier hang. The report's own file would tell; reading that folder was refused to the art session, and it left it at that.
 
 **A correction:** on the morning of 1 January it was written, and told to the owner, that people had been put into the world just before every hang. That came from looking at the last logs only. It holds for two of eleven.
 

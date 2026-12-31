@@ -169,6 +169,7 @@ The original's quests and people run on small scripts, and `Ash.Run` runs one li
 
 | Command | Arguments | What it does | Example |
 |---|---|---|---|
+| `COC` | `<place>` | To a room, or a place on the land, by its whole name, as in the original's console. | `COC "Old Ebonheart"` |
 | `Ash.Run` | `[@id] <script line>` | Runs a line, for you, or for someone or something here with `@id` first. **Saved. Can break quests.** | `Ash.Run Player->AddItem "gold_001" 100` |
 | `Ash.Global` | `<name> [value]` | Says or sets a number all scripts share. **Saved. Can break quests.** | `Ash.Global GameHour` |
 | `Ash.Local` | `<id> <variable> [value]` | Says or sets a number in the script of one thing or person here. **Saved. Can break quests.** | `Ash.Local fargoth state` |

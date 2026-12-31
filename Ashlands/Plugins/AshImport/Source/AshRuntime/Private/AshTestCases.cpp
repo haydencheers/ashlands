@@ -1193,7 +1193,7 @@ private:
 			const UAshReferenceComponent* R = Ref(Rest);
 			return R ? N(FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(R->GetOwner()->GetActorUpVector().Z, -1.0, 1.0)))) : No(TEXT("no ") + Rest + TEXT(" here"));
 		}
-		if (Head == TEXT("looks") || Head == TEXT("legs") || Head == TEXT("foot") || Head == TEXT("foot-left") || Head == TEXT("foot-right") || Head == TEXT("facing") || Head == TEXT("mouth") || Head == TEXT("eyes") || Head == TEXT("face") || Head == TEXT("levels"))
+		if (Head == TEXT("bones-outside") || Head == TEXT("bones-outside-engine") || Head == TEXT("looks") || Head == TEXT("legs") || Head == TEXT("foot") || Head == TEXT("foot-left") || Head == TEXT("foot-right") || Head == TEXT("facing") || Head == TEXT("mouth") || Head == TEXT("eyes") || Head == TEXT("face") || Head == TEXT("levels"))
 		{
 			// Of a person: how far the head is turned (degrees), how much the legs go their own way (0-1), how uneven the ground
 			// under the two feet is taken to be (cm), and how far off the player is from straight ahead of the body (degrees).
@@ -1205,6 +1205,8 @@ private:
 			if (Head == TEXT("levels")) return N(Cast<USkeletalMesh>(Pose->GetSkinnedAsset()) ? Cast<USkeletalMesh>(Pose->GetSkinnedAsset())->GetLODNum() : 0);  // versions for distance: 1 for the original's people
 			if (Head == TEXT("face")) return N(Pose->HasFace() ? 1 : 0);
 			if (Head == TEXT("looks")) return N(Pose->LookYaw());
+			if (Head == TEXT("bones-outside")) return N(Pose->BonesOutside());  // of the box by which it is decided whether they are drawn
+			if (Head == TEXT("bones-outside-engine")) return N(Pose->BonesOutside(true));
 			if (Head == TEXT("legs")) return N(Pose->LegWeight());
 			if (Head == TEXT("foot-left")) return N(Pose->FootLift(0));
 			if (Head == TEXT("foot-right")) return N(Pose->FootLift(1));

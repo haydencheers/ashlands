@@ -137,3 +137,27 @@ do Ash.Load sailed
 travelled
 pause 1
 expect here misc_dwrv_artifact60 == 1
+
+# The original's own command to go somewhere works in the console, with quotes and a comma in the name.
+case: coc-goes-there
+cell: outdoors
+wait box == 1 within 20
+answer 0
+do COC "Vivec, Arena Pit"
+travelled
+expect cell == Vivec, Arena Pit
+do COC Balmora
+travelled
+expect cell ~ Balmora
+
+# A dead cliff racer lies far from where it flew; the box by which it is decided whether to draw it goes with its bones.
+case: a-body-is-drawn-where-it-lies
+cell: outdoors
+wait box == 1 within 20
+answer 0
+run PlaceAtPC "cliff racer" 1 400 0
+wait here cliff racer >= 1 within 5
+expect bones-outside cliff racer == 0
+run "cliff racer"->SetHealth 0
+pause 5
+expect bones-outside cliff racer == 0

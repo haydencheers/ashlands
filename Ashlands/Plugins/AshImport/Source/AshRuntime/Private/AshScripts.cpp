@@ -1523,6 +1523,15 @@ bool UAshScriptSubsystem::IsTakeable(const UAshReferenceComponent* R) const
 	return Inv && (Inv->IsItem(R) || Inv->IsContainer(R));
 }
 
+// As in the original's console: COC "Old Ebonheart", with or without the quotes.
+static FAutoConsoleCommandWithWorldAndArgs GAshCocCmd(TEXT("COC"), TEXT("COC <place>: to a room or a place on the land, by its whole name"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
+	{
+		UAshScriptSubsystem* S = UAshScriptSubsystem::Get(W);
+		const FString To = FString::Join(A, TEXT(" ")).Replace(TEXT("\""), TEXT("")).TrimStartAndEnd();
+		if (S && S->GetVm() && !To.IsEmpty()) S->GetVm()->runFragment(TCHAR_TO_UTF8(*FString::Printf(TEXT("COC \"%s\""), *To)), ash::script::RefHandle{1});
+	}));
+
 // Ash.Run [@id] <line>: run one line of script on a loaded reference or the player (tests). ' or ~ also stands for " and _ in the
 // id for a space.
 static FAutoConsoleCommandWithWorldAndArgs GAshRunCmd(TEXT("Ash.Run"), TEXT("Ash.Run [@id, _ for spaces] <script line>: run a line of the original's script language, as the player or as someone here; ids with spaces in \" or '"),

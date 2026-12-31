@@ -44,6 +44,7 @@ do Ash.Plugins
 expect option-note Test Land.esm == on
 expect option-note Test Lost.esp == not loaded
 expect option-says !~ next start
+expect option Start the game == Start the game again now
 do Ash.OptionPick Test More.esp
 expect option-note Test More.esp == off
 expect option-says ~ next start

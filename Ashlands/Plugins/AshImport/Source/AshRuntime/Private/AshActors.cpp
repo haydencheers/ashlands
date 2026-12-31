@@ -80,6 +80,39 @@ UAshPoseComponent::UAshPoseComponent()
 	IdleRate = FMath::FRandRange(0.93f, 1.07f);
 }
 
+FBoxSphereBounds UAshPoseComponent::CalcBounds(const FTransform& To) const
+{
+	const USkinnedAsset* Of = GetSkinnedAsset();
+	const TArray<FTransform>& Bones = GetComponentSpaceTransforms();
+	if (!Of || !bPosed || Bones.Num() < 2) return Super::CalcBounds(To);
+	if (PadOf.Get() != Of)
+	{
+		PadOf = Of;
+		const FReferenceSkeleton& Ref = Of->GetRefSkeleton();
+		TArray<FTransform> At;
+		FBox Built(ForceInit);
+		for (int32 I = 0; I < Ref.GetNum(); ++I)
+		{
+			const int32 Up = Ref.GetParentIndex(I);
+			At.Add(Up >= 0 ? Ref.GetRefBonePose()[I] * At[Up] : Ref.GetRefBonePose()[I]);
+			Built += At.Last().GetLocation();
+		}
+		const FBox Flesh = Of->GetBounds().GetBox();
+		Pad = FMath::Max(15.f, float(FMath::Max((Built.Min - Flesh.Min).GetMax(), (Flesh.Max - Built.Max).GetMax())));
+	}
+	FBox Now(ForceInit);
+	for (const FTransform& B : Bones) Now += B.GetLocation();
+	return FBoxSphereBounds(Now.ExpandBy(Pad)).TransformBy(To);
+}
+
+int32 UAshPoseComponent::BonesOutside(bool bEngine) const
+{
+	const FBox Box = (bEngine ? Super::CalcBounds(GetComponentTransform()) : Bounds).GetBox();
+	int32 N = 0;
+	for (const FTransform& B : GetComponentSpaceTransforms()) N += !Box.IsInsideOrOn(GetComponentTransform().TransformPosition(B.GetLocation()));
+	return N;
+}
+
 void UAshPoseComponent::SetSkinnedAssetAndUpdate(USkinnedAsset* NewMesh, bool bReinitPose)
 {
 	bPosed = false;
@@ -186,7 +219,8 @@ float UAshPoseComponent::PoseEvery() const
 	const double Away = FVector::Dist(Eye->GetCameraLocation(), GetComponentLocation());
 	const bool bOnScreen = GetWorld()->GetTimeSeconds() - GetLastRenderTimeOnScreen() < 0.3f;
 	if (!bOnScreen) return Away < 1500.0 ? 1.f / 20.f : 1.f / 8.f;
-	return Away < 1500.0 ? 0.f : Away < 3000.0 ? 1.f / 30.f : Away < 6000.0 ? 1.f / 20.f : 1.f / 12.f;
+	// Larger steps from 15 m on were seen, on cliff racers above all (the owner, 31 December).
+	return Away < 8000.0 ? 0.f : 1.f / 30.f;
 }
 
 void UAshPoseComponent::Play(UAshClip* Clip, bool bLoop)

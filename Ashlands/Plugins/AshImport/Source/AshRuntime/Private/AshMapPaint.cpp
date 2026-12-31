@@ -22,7 +22,7 @@ namespace
 constexpr int64 kMapPaintKeep = 96ll << 20;  // bytes of close-ups kept
 constexpr int32 kMapPaintLarge = 128;         // cells across from which the whole picture is half as fine: it would take half a gigabyte
 
-struct FMapPaintJob { FIntPoint Cell; int32 Side; bool bBare = false; };
+struct FMapPaintJob { FIntPoint Cell; int32 Side; bool bBare = false; bool bSea = false; };  // bSea: nothing there nor in the cells around
 struct FMapPaintDone
 {
 	FIntPoint Cell;
@@ -85,6 +85,7 @@ struct FAshMapPaint::FShared
 	FCriticalSection Guard;
 	TArray<FMapPaintJob> World, Near, Bare;  // the last is painted first
 	TArray<FMapPaintDone> Done;
+	TArray<TArray<uint8>> Sea;  // a cell of open sea, once painted
 	TSet<const ash::esm::PlacedRef*> Gone;
 	int32 Busy = 0;  // cells of the world being painted
 	double Spent = 0.0, Began = 0.0;  // seconds of work on the world, and when it began
@@ -171,7 +172,7 @@ bool FAshMapPaint::Start(const UGameInstance* GI, FIntPoint MinCell, FIntPoint M
 	return true;
 }
 
-void FAshMapPaint::Open(const UGameInstance* GI, FIntPoint From)
+void FAshMapPaint::Open(const UGameInstance* GI, FIntPoint From, TFunctionRef<bool(FIntPoint)> IsSeen)
 {
 	if (!Shared) return;
 	const UAshReferenceState* State = GI->GetSubsystem<UAshReferenceState>();
@@ -188,18 +189,26 @@ void FAshMapPaint::Open(const UGameInstance* GI, FIntPoint From)
 		FScopeLock Lock(&Shared->Guard);
 		Shared->Gone = Gone;
 		Shared->From = From;
-		if (!bOpened)
-		{
-			for (int32 Y = Min.Y; Y <= Max.Y; ++Y)
-				for (int32 X = Min.X; X <= Max.X; ++X) Shared->World.Add({FIntPoint(X, Y), WorldSide});
-			bOpened = true;
-			Shared->Began = FPlatformTime::Seconds();
-		}
-		else
-			for (const FIntPoint& C : Again) Shared->World.Add({C, WorldSide});
+		if (Shared->World.IsEmpty() && !Shared->Busy) { Shared->Began = FPlatformTime::Seconds(); Shared->Painted = 0; Shared->Spent = 0.0; }
+		for (const FIntPoint& C : Again)
+			if (Ordered.Contains(C)) Shared->World.Add({C, WorldSide});
+		const UAshScriptSubsystem* Scripts = GI->GetSubsystem<UAshScriptSubsystem>();
+		const ash::esm::WorldDatabase* Db = Scripts ? Scripts->World() : nullptr;
+		for (int32 Y = Min.Y; Y <= Max.Y; ++Y)
+			for (int32 X = Min.X; X <= Max.X; ++X)
+			{
+				const FIntPoint C(X, Y);
+				if (Ordered.Contains(C) || !IsSeen(C)) continue;
+				Ordered.Add(C);
+				FMapPaintJob Job{C, WorldSide};
+				Job.bSea = Db != nullptr;
+				for (int32 J = -1; J <= 1 && Job.bSea; ++J)
+					for (int32 I = -1; I <= 1 && Job.bSea; ++I) Job.bSea = !Db->findExterior(X + I, Y + J) && Db->lands().find({X + I, Y + J}) == Db->lands().end();
+				Shared->World.Add(Job);
+			}
 		Shared->World.Sort([From](const FMapPaintJob& A, const FMapPaintJob& B) { return (A.Cell - From).SizeSquared() > (B.Cell - From).SizeSquared(); });
 	}
-	for (const FIntPoint& C : Again) Tiles.Remove(C);
+	for (const FIntPoint& C : Again) CloseRound += Tiles.Remove(C);
 	Changes += Again.Num() > 0;
 	bLooking = true;
 	Work();
@@ -234,6 +243,13 @@ void FAshMapPaint::Work()
 				D.Cell = Job.Cell;
 				D.Side = Job.Side;
 				D.bBare = Job.bBare;
+				if (Job.bSea)  // where there is nothing far and wide one piece of sea is as the next
+				{
+					FScopeLock Turn(&S->Guard);
+					D.Mips = S->Sea;
+				}
+				if (D.Mips.IsEmpty())
+				{
 				ash::image::Image Img = S->Painter->paint(Job.Cell.X, Job.Cell.Y, Job.Side, ash::esm::kCellSize / float(Job.Side) * 1.5f,
 					[&Gone, &Job](const ash::esm::PlacedRef& R) { return Job.bBare || Gone.Contains(&R); });
 				for (;;)
@@ -244,7 +260,9 @@ void FAshMapPaint::Work()
 					ash::image::downsample(Img, Half);
 					Img = MoveTemp(Half);
 				}
+				}
 				FScopeLock Turn(&S->Guard);
+				if (Job.bSea && S->Sea.IsEmpty()) S->Sea = D.Mips;
 				if (Job.Side == S->WorldSide)
 				{
 					--S->Busy;
@@ -280,6 +298,7 @@ void FAshMapPaint::Tick(const TArray<FAshMapWant>& Wanted, bool bOpen)
 			T.Brush = MapPaintBrush(T.Texture.Get());
 			T.Side = D.Side;
 			T.Used = Now;
+			CloseRound += !D.bBare;
 			continue;
 		}
 		for (int32 L = 0; L < D.Mips.Num(); ++L)
@@ -319,6 +338,7 @@ void FAshMapPaint::Tick(const TArray<FAshMapWant>& Wanted, bool bOpen)
 		if (When >= Now) break;  // all are being looked at
 		Bytes -= int64(Tiles[Oldest].Side) * Tiles[Oldest].Side * 16 / 3;
 		Tiles.Remove(Oldest);
+		++CloseRound;
 	}
 	Work();
 }

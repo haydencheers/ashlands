@@ -85,8 +85,8 @@ FAshMapTown::FAshMapTown(const UGameInstance* InGI, FAshMapPaint& InPaint, FIntP
 
 FAshMapTown::~FAshMapTown()
 {
-	if (Pictures) UE_LOG(LogAshMapTown, Display, TEXT("Map in 3D: %d cells, %d things of %d models; %d pictures; %.2f s of work, the longest step %.1f ms"),
-		Ready, Placed, Models.Num(), Pictures, Worked, Longest * 1000.0);
+	if (Pictures) UE_LOG(LogAshMapTown, Display, TEXT("Map in 3D: %d cells, %d things in %d quarters; %d pictures; %.2f s of work, the longest step %.1f ms"),
+		Ready, Placed, Quarters.Num(), Pictures, Worked, Longest * 1000.0);
 }
 
 void FAshMapTown::AddReferencedObjects(FReferenceCollector& Collector)
@@ -94,7 +94,7 @@ void FAshMapTown::AddReferencedObjects(FReferenceCollector& Collector)
 	Collector.AddReferencedObject(Camera);
 	Collector.AddReferencedObject(Target);
 	Collector.AddReferencedObject(Over);
-	Collector.AddReferencedObjects(Models);
+	for (auto& [At, Q] : Quarters) Collector.AddReferencedObjects(Q.Models);
 	Collector.AddReferencedObjects(Grounds);
 	for (auto& [Mesh, List] : Waiting) if (Mesh) { TObjectPtr<UStaticMesh> Keep = Mesh; Collector.AddReferencedObject(Keep); }
 }
@@ -120,11 +120,13 @@ bool FAshMapTown::AddThings(FIntPoint Cell, double Until)
 		const FAshRuntimeMesh& M = Assets->StaticMesh(Base->model);
 		if (!M.Mesh || M.bEditorOnly || M.Mesh->GetBounds().SphereRadius * 2.0 * P.ref.scale < kTownSmallest) continue;
 		Standing.Add(&P);
+		Quarters.FindOrAdd(QuarterOf(Cell)).Things.Add(&P);
 		Waiting.FindOrAdd(M.Mesh).Add(FTransform(AshConvert::Rotation(ash::esm::refRotationMatrix(P.ref.rot)), AshConvert::Position(P.ref.pos, AshConvert::DefaultUnitScale), FVector(P.ref.scale)));
 	}
+	FQuarter& Mine = Quarters.FindOrAdd(QuarterOf(Cell));
 	for (const auto& [Mesh, List] : Waiting)
 	{
-		TObjectPtr<UInstancedStaticMeshComponent>& Comp = Models.FindOrAdd(Mesh);
+		TObjectPtr<UInstancedStaticMeshComponent>& Comp = Mine.Models.FindOrAdd(Mesh);
 		if (!Comp)
 		{
 			Comp = NewObject<UInstancedStaticMeshComponent>(GetTransientPackage(), NAME_None, RF_Transient);
@@ -269,12 +271,34 @@ void FAshMapTown::Look()
 	}
 }
 
+void FAshMapTown::Leave(FIntPoint Mid)
+{
+	constexpr int32 kLeave = 12;  // cells from the middle to the quarter's near edge
+	const auto Far = [Mid](FIntPoint Q) { return FMath::Max(FMath::Abs(Q.X * 8 + 4 - Mid.X), FMath::Abs(Q.Y * 8 + 4 - Mid.Y)) - 4 > kLeave; };
+	for (auto It = Quarters.CreateIterator(); It; ++It)
+	{
+		if (!Far(It.Key())) continue;
+		for (auto& [Mesh, Comp] : It.Value().Models) if (Comp) { Placed -= Comp->GetInstanceCount(); Scene->RemoveComponent(Comp); }
+		for (const void* Thing : It.Value().Things) Standing.Remove(Thing);
+		It.RemoveCurrent();
+	}
+	for (auto It = Cells.CreateIterator(); It; ++It)
+	{
+		if (!Far(QuarterOf(It.Key()))) continue;
+		if (TObjectPtr<UStaticMeshComponent>* Comp = Grounds.Find(It.Key()); Comp && *Comp) Scene->RemoveComponent(*Comp);
+		Grounds.Remove(It.Key());
+		Paint.DropBare(It.Key());
+		It.RemoveCurrent();
+	}
+}
+
 void FAshMapTown::Tick(const FView& View, float Delta)
 {
 	if (!Over || View.Size.X < 16 || View.Size.Y < 16) return;
 	const double T0 = FPlatformTime::Seconds();
 	const FVector2D On = View.Centre / FAshMapPaint::kPlain;  // in cells from the map's north-west corner
 	const FIntPoint Mid(Min.X + FMath::FloorToInt32(On.X), Max.Y - FMath::FloorToInt32(On.Y));
+	if (Mid != LastMid) { LastMid = Mid; Leave(Mid); }
 	const bool bNear = View.Distance < kFrom;
 	bool bClose = bNear;
 	Ready = 0;

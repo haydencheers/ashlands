@@ -82,6 +82,12 @@ public:
 	// The engine would work out every body again each frame, new pose or not; Pose() does so when there is one.
 	virtual bool ShouldUpdateTransform(bool bLODHasChanged) const override { return bLODHasChanged || !bPosed; }
 	bool bPosed = false;
+	// About the bones as they are now. The engine takes the box of the mesh as it was built: a cliff racer in flight, whose dead body lay outside
+	// of it and was not drawn when one looked down at it (the owner, 31 December).
+	virtual FBoxSphereBounds CalcBounds(const FTransform& To) const override;
+	int32 BonesOutside(bool bEngine = false) const;  // of the box it is drawn by (tests)
+	mutable TWeakObjectPtr<const USkinnedAsset> PadOf;
+	mutable float Pad = 0.f;  // how far the flesh reaches beyond the bones
 	float PoseEvery() const;
 	float SincePose = 1.f;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;

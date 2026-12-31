@@ -191,6 +191,18 @@ public:
 	mutable TArray<FAshMapWant> Wanted;  // cells worth a finer picture, the nearest first
 	const TArray<float>* Relief = nullptr;
 	FIntPoint MapSize = FIntPoint(1, 1);  // pixels
+	// The land as it was last drawn, to be drawn again while nothing moves: working it out took a third of the time of a picture.
+	struct FStill
+	{
+		FVector2D Centre, Size, At, To;
+		double Distance = 0.0, Yaw = 0.0, Pitch = 0.0;
+		int32 Close = 0, Clear = 0;
+		bool operator==(const FStill& O) const = default;
+	};
+	struct FKept { const FSlateBrush* With; TArray<FSlateVertex> Verts; TArray<SlateIndex> Indices; };
+	mutable FStill StillOf;
+	mutable TArray<FKept> Kept;
+	const int32* ClearRound = nullptr;
 	TArray<TPair<FVector2D, FString>> Marks;  // in map pixels
 	TArray<TPair<FVector2D, FString>> Doors;  // the ways into known towns' houses
 	FVector2D Pointer = FVector2D(-1.0, -1.0);  // where the mouse last was
@@ -801,9 +813,17 @@ public:
 		DrawBox(Out, Layer, G, Size * 0.5, Size, FLinearColor::FromSRGBColor(FColor(29, 64, 83)) * FLinearColor(AshMapShade(0.f)));  // the open sea beyond the world
 
 		// The land: a grid over what can be seen, finer when close, drawn from the far side to the near one.
-		Wanted.Reset();
-		if (Paint && Paint->World())
+		const FSlateRenderTransform& Placed = G.GetAccumulatedRenderTransform();
+		const FStill Now{Centre, Size, Placed.TransformPoint(FVector2D::ZeroVector), Placed.TransformPoint(FVector2D(1.0, 1.0)), Distance, Yaw, Pitch, Paint ? Paint->CloseRound : 0, ClearRound ? *ClearRound : 0};
+		if (Paint && Paint->World() && Now == StillOf && Kept.Num())
 		{
+			for (const FKept& K : Kept) FSlateDrawElement::MakeCustomVerts(Out, ++Layer, FSlateApplication::Get().GetRenderer()->GetResourceHandle(*K.With), K.Verts, K.Indices, nullptr, 0, 0);
+		}
+		else if (Paint && Paint->World())
+		{
+			Wanted.Reset();
+			Kept.Reset();
+			StillOf = Now;
 			const double Reach = this->Reach();
 			const int32 Step = Land.Step;
 			const auto Clearness = [this](const FVector2D& P) { return Explored ? Explored(P) : 1.f; };
@@ -819,6 +839,7 @@ public:
 			const auto Flush = [&](const FSlateBrush* With)
 			{
 				if (Indices.Num()) FSlateDrawElement::MakeCustomVerts(Out, ++Layer, FSlateApplication::Get().GetRenderer()->GetResourceHandle(*With), Verts, Indices, nullptr, 0, 0);
+				if (Indices.Num()) Kept.Add({With, MoveTemp(Verts), MoveTemp(Indices)});
 				Verts.Reset();
 				Indices.Reset();
 				Seen.Reset();
@@ -1156,7 +1177,27 @@ void UAshMapSubsystem::BuildClear()
 					Clear[Y * W + X] = Sum / 5.f;
 				}
 		}
+	++ClearRound;
 	for (float& C : Clear) C = FMath::SmoothStep(0.12f, 0.72f, C);
+	Alike.Init(false, W * H);
+	for (int32 Y = 0; Y < H; ++Y)
+		for (int32 X = 0; X < W; ++X)
+		{
+			bool bSame = true;
+			for (int32 J = -1; J <= 2 && bSame; ++J)
+				for (int32 I = -1; I <= 2 && bSame; ++I) bSame = Clear[FMath::Clamp(Y + J, 0, H - 1) * W + FMath::Clamp(X + I, 0, W - 1)] == Clear[Y * W + X];
+			Alike[Y * W + X] = bSame;
+		}
+}
+
+bool UAshMapSubsystem::IsCellSeen(FIntPoint Cell) const
+{
+	const int32 W = (MaxCell.X - MinCell.X + 1) * 4, H = (MaxCell.Y - MinCell.Y + 1) * 4;
+	if (Clear.Num() != W * H) return true;
+	for (int32 Y = -2; Y <= 5; ++Y)
+		for (int32 X = -2; X <= 5; ++X)
+			if (Clear[FMath::Clamp((MaxCell.Y - Cell.Y) * 4 + Y, 0, H - 1) * W + FMath::Clamp((Cell.X - MinCell.X) * 4 + X, 0, W - 1)] > 0.f) return true;
+	return false;
 }
 
 float UAshMapSubsystem::SeenAt(const FVector2D& At) const
@@ -1166,6 +1207,8 @@ float UAshMapSubsystem::SeenAt(const FVector2D& At) const
 	const FVector2D P(At.X / kSquare - MinCell.X * 4 - 0.5, (MaxCell.Y + 1) * 4 - At.Y / kSquare - 0.5);
 	const auto V = [&](int32 X, int32 Y) { return Clear[FMath::Clamp(Y, 0, H - 1) * W + FMath::Clamp(X, 0, W - 1)]; };
 	const int32 X = FMath::FloorToInt32(P.X), Y = FMath::FloorToInt32(P.Y);
+	// Nearly everywhere all sixteen are alike, and this is asked a hundred thousand times for a picture.
+	if (const int32 K = FMath::Clamp(Y, 0, H - 1) * W + FMath::Clamp(X, 0, W - 1); Alike.IsValidIndex(K) && Alike[K]) return Clear[K];
 	// By a smooth curve over sixteen squares: straight lines between four showed as facets along the edge of the known (the owner, 30 December).
 	const auto Curve = [](float T, float Out[4])
 	{
@@ -1343,6 +1386,7 @@ void UAshMapSubsystem::Toggle()
 	BuildClear();
 	Window = SNew(SAshMapWindow);
 	Window->Paint = Paint.Get();
+	Window->ClearRound = &ClearRound;
 	Window->Explored = [this](FVector2D P) { return SeenAt(FVector2D((P.X / kPixels + MinCell.X) * kMapCell, (MaxCell.Y + 1 - P.Y / kPixels) * kMapCell)); };
 	if (FApp::CanEverRender())
 		Window->Town = [this]
@@ -1362,7 +1406,7 @@ void UAshMapSubsystem::Toggle()
 	const bool bOutside = !!TActorIterator<AAshWorldStreamer>(W);
 	Window->Player = Pixel(bOutside ? FVector2D(L.X / AshConvert::DefaultUnitScale, -L.Y / AshConvert::DefaultUnitScale) : LastOutside);
 	const int32 Before = Paint->Changes;
-	Paint->Open(GetGameInstance(), FIntPoint(MinCell.X + FMath::FloorToInt32(Window->Player.X / kPixels), MaxCell.Y - FMath::FloorToInt32(Window->Player.Y / kPixels)));
+	Paint->Open(GetGameInstance(), FIntPoint(MinCell.X + FMath::FloorToInt32(Window->Player.X / kPixels), MaxCell.Y - FMath::FloorToInt32(Window->Player.Y / kPixels)), [this](FIntPoint Cell) { return IsCellSeen(Cell); });
 	if (Paint->Changes != Before) Raised.Reset();  // something was built or taken away: the models with it
 	// The houses of towns the player knows. Their names begin with the town's, which the map shows anyway.
 	for (const ash::map::Doorway& Door : ash::map::doorways(*MapDb(GetGameInstance())))

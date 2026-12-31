@@ -60,7 +60,12 @@ private:
 	TObjectPtr<USceneCaptureComponent2D> Camera;
 	TObjectPtr<UTextureRenderTarget2D> Target;
 	TObjectPtr<UMaterialInstanceDynamic> Over;
-	TMap<TObjectPtr<UStaticMesh>, TObjectPtr<UInstancedStaticMeshComponent>> Models;
+	// By quarters of eight by eight cells: one far from where one looks is taken down again.
+	struct FQuarter { TMap<TObjectPtr<UStaticMesh>, TObjectPtr<UInstancedStaticMeshComponent>> Models; TArray<const void*> Things; };
+	TMap<FIntPoint, FQuarter> Quarters;
+	static FIntPoint QuarterOf(FIntPoint Cell) { return FIntPoint(FMath::FloorToInt32(Cell.X / 8.0), FMath::FloorToInt32(Cell.Y / 8.0)); }
+	void Leave(FIntPoint Mid);
+	FIntPoint LastMid = FIntPoint(MAX_int32, MAX_int32);
 	TMap<FIntPoint, FCell> Cells;
 	TMap<FIntPoint, TObjectPtr<UStaticMeshComponent>> Grounds;
 	int32 Next = 0;            // the thing to go on with in the cell under way

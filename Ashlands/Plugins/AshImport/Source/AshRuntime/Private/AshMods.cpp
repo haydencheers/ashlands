@@ -190,7 +190,8 @@ void AshMods::Fill(const TSharedRef<SAshListWindow>& W, UGameInstance* GI, TFunc
 	}
 	for (FAshRow& R : Rows) if (R.Column == 1) R.Tip = TEXT("Where two plugins change the same thing, the later one has the last word. The one that was pressed last is the one that is moved; what a plugin needs is loaded before it in any case.");
 	const bool bChanged = ModsText(ash::esm::writeChoices(Mods.Choices)) != Mods.AtStart;
-	if (bChanged) Rows.Add({TEXT("Start the game again now"), 1, true, []() { StartAgain(); }});
+	Rows.Add({TEXT("Start the game again now"), 1, true, []() { StartAgain(); }});  // always there: looked for and missed while nothing had been changed
+	if (!bChanged) Rows.Last().Tip = TEXT("What you switch on or off counts from the next start. Nothing has been changed since this one.");
 	Rows.Add({TEXT("Open the folder for plugins"), 1, true, []() { FPlatformProcess::ExploreFolder(*Folder()); }});
 	Rows.Last().Tip = Folder();
 	Rows.Add({TEXT("Back"), 1, true, Back});

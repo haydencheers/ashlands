@@ -28,7 +28,8 @@ public:
 	static constexpr int32 kPlain = 32;
 	bool Start(const UGameInstance* GI, FIntPoint MinCell, FIntPoint MaxCell, const TArray<FColor>& Plain);
 	// The map opens: paints what is not painted yet, from there outwards, and again what has come or gone since.
-	void Open(const UGameInstance* GI, FIntPoint From);
+	// Only cells of which something has been seen: the rest is dark, and in a world of several mods it is most of the work.
+	void Open(const UGameInstance* GI, FIntPoint From, TFunctionRef<bool(FIntPoint)> IsSeen);
 	void Tick(const TArray<FAshMapWant>& Wanted, bool bOpen);
 	void Stop();
 
@@ -37,6 +38,8 @@ public:
 	// The land of a cell alone, without what stands on it (for AshMapTown.h): the best there is, how fine that is, and a finer one ordered.
 	UTexture2D* Bare(FIntPoint Cell, int32 Side, int32& Has);
 	void DropBare() { Bares.Reset(); }
+	void DropBare(FIntPoint Cell) { Bares.Remove(Cell); AskedBare.Remove(Cell); }
+	int32 CloseRound = 0;  // another number whenever a close-up came or went
 	int32 Changes = 0;  // times something had come or gone since the map was last open
 	int32 Left() const;             // cells of the world still to paint
 	int32 CloseCount() const { return Tiles.Num(); }
@@ -63,6 +66,7 @@ private:
 	TMap<FIntPoint, FTile> Bares;
 	TMap<FIntPoint, int32> AskedBare;
 	TMap<FIntPoint, int32> Asked;     // close-ups on their way
+	TSet<FIntPoint> Ordered;          // cells of the world's picture painted or to be painted
 	TArray<FScripted> Scripted;       // outdoor things a script may take away
 	TSet<const ash::esm::PlacedRef*> Gone;
 	bool bOpened = false, bLooking = false;

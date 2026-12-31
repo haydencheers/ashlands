@@ -87,8 +87,15 @@ TEST(limp_falls_over_when_pushed) {
         Limp l;
         l.build(somebody());
         l.push({150 * std::cos(way), 150 * std::sin(way), 0});
-        double t = 0, top = 0;
-        for (; t < 15 && !l.atRest(); t += 1.0 / 60) l.step(1.0 / 60, ground(0));
+        double t = 0, top = 0, feet = 0;
+        std::vector<size_t> low;  // what it stands on
+        for (size_t i = 0; i < l.at().size(); ++i) if (l.at()[i][2] < 20) low.push_back(i);
+        for (; t < 15 && !l.atRest(); t += 1.0 / 60) {
+            l.step(1.0 / 60, ground(0));
+            for (const size_t i : low) feet = std::max(feet, l.at()[i][2]);
+        }
+        std::printf("    feet at most %.0f cm up\n", feet);
+        CHECK(!low.empty() && feet < 45);  // nobody goes head over heels
         for (const auto& p : l.at()) top = std::max(top, p[2]);
         std::printf("    lies after %.1f s, %.0f cm high, %.0f cm from where it stood\n", t, top, std::hypot(l.at()[0][0], l.at()[0][1]));
         CHECK(l.atRest());
@@ -126,6 +133,16 @@ TEST(limp_is_put_right_without_being_moved) {
     for (auto& p : with) p[0] += 5;
     l.agree(with, 0.6);
     CHECK(std::abs(middle() - before) < 0.01);
+    // Or that all of it is to be turned a little: neither.
+    with = l.at();
+    double my = 0;
+    for (const auto& p : with) my += p[1] / double(with.size());
+    const auto was = l.at();
+    for (auto& p : with) { const double x = p[0] - before, y = p[1] - my; p[0] = before + x * 0.98 - y * 0.2; p[1] = my + x * 0.2 + y * 0.98; }
+    l.agree(with, 0.6);
+    double most = 0;
+    for (size_t i = 0; i < was.size(); ++i) most = std::max(most, std::hypot(l.at()[i][0] - was[i][0], l.at()[i][1] - was[i][1]));
+    CHECK(most < 1.5);
     const double low = l.at()[0][2];
     l.raise(0, 12);
     CHECK(std::abs(l.at()[0][2] - low - 12) < 0.001);

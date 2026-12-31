@@ -69,8 +69,8 @@ static FAshJointRange LimpRange(const FString& Bone, bool bPerson)
 	if (Is(TEXT("Neck"))) return {-22.f, 30.f, -22.f, 22.f, 25.f};
 	if (Is(TEXT("Head"))) return {-18.f, 25.f, -18.f, 18.f, 35.f};
 	if (Is(TEXT("Clavicle"))) return {-12.f, 14.f, -10.f, 18.f, 5.f};
-	if (Is(TEXT("UpperArm"))) return {-45.f, 115.f, -98.f, 70.f, 70.f};  // the skeleton stands with its arms held out: inwards is down
-	if (Is(TEXT("Forearm"))) return {-2.f, 135.f, -6.f, 6.f, 70.f};
+	if (Is(TEXT("UpperArm"))) return {-60.f, 115.f, -98.f, 80.f, 110.f};  // the skeleton stands with its arms held out: inwards is down
+	if (Is(TEXT("Forearm"))) return {-4.f, 135.f, -14.f, 14.f, 100.f};
 	if (Is(TEXT("Hand"))) return {-55.f, 55.f, -20.f, 20.f, 10.f};
 	if (Is(TEXT("Thigh"))) return {-18.f, 100.f, -18.f, 45.f, 30.f};
 	if (Is(TEXT("Calf"))) return {-130.f, 2.f, -4.f, 4.f, 8.f};

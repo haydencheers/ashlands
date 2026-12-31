@@ -136,7 +136,7 @@ void AshLook::DressRoom(USkyLightComponent* Even, float ClassicEven, UDirectiona
 
 // Outdoors as well some daylight reaches where the sky cannot be seen: the covered ramps of Vivec were black at noon (the owner, 31 December). The
 // original lights all there is outdoors evenly. It grows with the distance from what is in the way, so that corners stay dark.
-static TAutoConsoleVariable<float> CVarOpenLeak(TEXT("Ash.OpenLeak"), 0.12f, TEXT("Outdoors: share of the sky's light that gets where the sky cannot be seen"));
+static TAutoConsoleVariable<float> CVarOpenLeak(TEXT("Ash.OpenLeak"), 0.28f, TEXT("Outdoors: share of the sky's light that gets where the sky cannot be seen"));
 void AshLook::DressOutdoors(FPostProcessSettings& P)
 {
 	const bool b = Unreal();

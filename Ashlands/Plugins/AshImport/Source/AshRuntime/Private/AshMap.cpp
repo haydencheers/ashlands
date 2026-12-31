@@ -447,7 +447,7 @@ public:
 		}
 		return FReply::Handled().ReleaseMouseCapture();
 	}
-	bool ScreenOf(FVector2D Size, FVector2D P, FVector2D& Out, float High = -1e9f) const { const FSurface Land(*this); return OnScreen(Size, P, Stands(Land, P, High), Out); }
+	bool ScreenOf(FVector2D Size, FVector2D P, FVector2D& Out, float High = -1e9f) const { const FSurface Land(*this); return OnScreen(Size, P, MarkHeight(Land, P, High), Out); }
 	double Dragged = 0.0;  // how far the mouse went since the button went down
 	int32 DotAt(FVector2D Size, FVector2D At) const
 	{
@@ -600,7 +600,7 @@ public:
 	};
 	// Where a mark goes that is so high up (original units): on the ground from afar, where the town is only painted on it, and as the houses rise up
 	// to its own height: in Vivec all doors of a canton lay at the water before (the owner, 31 December).
-	double Stands(const FSurface& Land, FVector2D P, float High) const
+	double MarkHeight(const FSurface& Land, FVector2D P, float High) const
 	{
 		const double Low = Land.At(P);
 		return FMath::Lerp(FMath::Max(Low, double(High) * Steepness()), Low, FMath::SmoothStep(FAshMapTown::kFull, FAshMapTown::kFrom, Distance));
@@ -609,8 +609,8 @@ public:
 	double Lifted(const FString& Name) const
 	{
 		const FSurface Land(*this);
-		for (int32 I = 0; I < Doors.Num(); ++I) if (Doors[I].Value.Contains(Name)) return (Stands(Land, Doors[I].Key, DoorsHigh[I]) - Land.At(Doors[I].Key)) / Steepness();
-		for (const FDot& D : Dots) if (D.Label.Contains(Name)) return (Stands(Land, D.At, D.High) - Land.At(D.At)) / Steepness();
+		for (int32 I = 0; I < Doors.Num(); ++I) if (Doors[I].Value.Contains(Name)) return (MarkHeight(Land, Doors[I].Key, DoorsHigh[I]) - Land.At(Doors[I].Key)) / Steepness();
+		for (const FDot& D : Dots) if (D.Label.Contains(Name)) return (MarkHeight(Land, D.At, D.High) - Land.At(D.At)) / Steepness();
 		return -1.0;
 	}
 	double Reach() const { return Distance * 2.6; }
@@ -664,7 +664,7 @@ public:
 		for (int32 I = 0; I < Doors.Num(); ++I)
 		{
 			FVector2D At;
-			if ((Doors[I].Key - Centre).SizeSquared() > FMath::Square(Reach()) || !OnScreen(Size, Doors[I].Key, Stands(Land, Doors[I].Key, DoorsHigh[I]), At)) continue;
+			if ((Doors[I].Key - Centre).SizeSquared() > FMath::Square(Reach()) || !OnScreen(Size, Doors[I].Key, MarkHeight(Land, Doors[I].Key, DoorsHigh[I]), At)) continue;
 			if (At.X >= 0 && At.Y >= 0 && At.X <= Size.X && At.Y <= Size.Y) Out.Add({I, At, At + FVector2D(0, 13), false});
 		}
 		Out.Sort([Eye](const FDoor& A, const FDoor& B) { return FVector2D::DistSquared(A.At, Eye) < FVector2D::DistSquared(B.At, Eye); });
@@ -981,7 +981,7 @@ public:
 		for (const FDot& Dot : Dots)
 		{
 			FVector2D Q;
-			if (!Project(Dot.At, Stands(Land, Dot.At, Dot.High), Q)) continue;
+			if (!Project(Dot.At, MarkHeight(Land, Dot.At, Dot.High), Q)) continue;
 			// Blue: the one followed. Yellow: the one highlighted in the list.
 			const bool bLit = Rows.IsValidIndex(Chosen) && Rows[Chosen].Title == Dot.Title;
 			const FLinearColor Shade = Dot.bActive ? kQuest : bLit ? kLitQuest : kOtherQuest;
@@ -1025,7 +1025,7 @@ public:
 		}
 		// The player: a stroke pointing the way they face.
 		const FVector2D Ahead(FMath::Sin(FMath::DegreesToRadians(PlayerHeading)), -FMath::Cos(FMath::DegreesToRadians(PlayerHeading)));
-		if (FVector2D P, Tip; Project(Player, Stands(Land, Player, PlayerHigh), P) && Project(Player + Ahead * (Distance * 0.03), Stands(Land, Player, PlayerHigh), Tip))
+		if (FVector2D P, Tip; Project(Player, MarkHeight(Land, Player, PlayerHigh), P) && Project(Player + Ahead * (Distance * 0.03), MarkHeight(Land, Player, PlayerHigh), Tip))
 		{
 			const FVector2D Dir = (Tip - P).GetSafeNormal();
 			DrawBox(Out, Layer + 6, G, P, {10, 10}, FLinearColor(0.85f, 0.08f, 0.05f), PI / 4);

@@ -125,7 +125,7 @@ bool Sweep(const FThing& T, const FVector& To, FHitResult& Hit)
 
 void Put(FThing& T)
 {
-	if (AActor* A = T.Actor.Get()) A->SetActorLocationAndRotation(T.At - T.Rot.RotateVector(T.Middle), T.Rot, false, nullptr, ETeleportType::TeleportPhysics);
+	if (AActor* A = T.Actor.Get()) A->SetActorLocationAndRotation(T.At - T.Rot.RotateVector(T.Middle), T.Rot, false, nullptr, ETeleportType::None);
 }
 
 // Where it is now is where it will be found.
@@ -265,7 +265,8 @@ void Trail(FThing& T, float Dt)
 	const FVector Hips = T.Limp->Middle();
 	const TOptional<float> G = GroundAt(A, Hips);
 	// (in the air its place is where its hips are)
-	A->SetActorLocation(FVector(Hips.X, Hips.Y, G && FMath::Abs(*G - Hips.Z) < 120.f ? *G + T.Foot : T.bFell ? Hips.Z - 60.0 : A->GetActorLocation().Z), false, nullptr, ETeleportType::TeleportPhysics);
+	// (Moved, not teleported: a teleport makes the engine forget where the bones were, and whoever was dragged or fell drew a trail; the owner, 31 December.)
+	A->SetActorLocation(FVector(Hips.X, Hips.Y, G && FMath::Abs(*G - Hips.Z) < 120.f ? *G + T.Foot : T.bFell ? Hips.Z - 60.0 : A->GetActorLocation().Z), false, nullptr, ETeleportType::None);
 	Body->Lie(T.Limp->Slack(*Body));
 }
 
@@ -357,7 +358,7 @@ void Carry(UGameInstance* GI, APlayerController* PC, float Dt)
 		To = At + (To - At).GetClampedToMaxSize2D(260.0 * Dt);
 		const TOptional<float> G = GroundAt(A, FVector(To.X, To.Y, At.Z - T.Foot));
 		if (!G || FMath::Abs(*G - (At.Z - T.Foot)) > 70.f) return;
-		A->SetActorLocation(FVector(To.X, To.Y, *G + T.Foot), false, nullptr, ETeleportType::TeleportPhysics);
+		A->SetActorLocation(FVector(To.X, To.Y, *G + T.Foot), false, nullptr, ETeleportType::None);
 		return;
 	}
 	FVector Eye;

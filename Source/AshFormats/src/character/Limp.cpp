@@ -10,11 +10,13 @@ using P = Limp::Point;
 P sub(const P& a, const P& b) { return {a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
 P add(const P& a, const P& b, double k = 1) { return {a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k}; }
 double dot(const P& a, const P& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+P cross(const P& a, const P& b) { return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]}; }
 double size(const P& a) { return std::sqrt(dot(a, a)); }
 
 constexpr double kStep = 1.0 / 90.0;  // s
 constexpr double kFall = 980.0;       // cm/s2
 constexpr double kFastest = 700.0;    // cm/s
+constexpr double kRises = 45.0;       // cm/s
 constexpr int kRounds = 14;
 }  // namespace
 
@@ -93,6 +95,7 @@ void Limp::push(const Point& speed) {
     still_ = lain_ = down_ = 0;
     tips_ = speed;
     tipping_ = 1.8;
+    tall_ = high - low;
 }
 
 void Limp::raise(int joint, double by) {
@@ -140,9 +143,26 @@ void Limp::agree(const std::vector<Point>& with, double share) {
     size_t of = 0;
     for (size_t i = 0; i < at_.size() && i < with.size(); ++i) if (int(i) != held_) { all = add(all, sub(with[i], at_[i])); ++of; }
     if (!of) return;
+    // Nor does it turn it: an ordinator who fell went head over heels, his feet two metres up. The turn that is in the shifts, about the middle:
+    P mid{};
+    for (size_t i = 0; i < at_.size() && i < with.size(); ++i) if (int(i) != held_) mid = add(mid, at_[i], 1.0 / double(of));
+    P spin{};
+    double in[3][3] = {};
     for (size_t i = 0; i < at_.size() && i < with.size(); ++i) {
         if (int(i) == held_) continue;
-        const P by = add(sub(with[i], at_[i]), all, -1.0 / double(of));
+        const P r = sub(at_[i], mid), d = add(sub(with[i], at_[i]), all, -1.0 / double(of));
+        spin = add(spin, cross(r, d));
+        for (int a = 0; a < 3; ++a) for (int b = 0; b < 3; ++b) in[a][b] += (a == b ? dot(r, r) : 0) - r[size_t(a)] * r[size_t(b)];
+    }
+    for (int a = 0; a < 3; ++a) in[a][a] += 1;  // (a straight body has none about itself)
+    const P u{in[0][0], in[0][1], in[0][2]}, v{in[1][0], in[1][1], in[1][2]}, w{in[2][0], in[2][1], in[2][2]}, vw = cross(v, w), wu = cross(w, u), uv = cross(u, v);
+    const double det = dot(u, vw);
+    P turn{};
+    if (std::abs(det) > 1e-9) for (size_t k = 0; k < 3; ++k) turn[k] = (vw[k] * spin[0] + wu[k] * spin[1] + uv[k] * spin[2]) / det;
+    const std::vector<P> was = at_;
+    for (size_t i = 0; i < at_.size() && i < with.size(); ++i) {
+        if (int(i) == held_) continue;
+        const P by = sub(add(sub(with[i], at_[i]), all, -1.0 / double(of)), cross(turn, sub(was[i], mid)));
         at_[i] = add(at_[i], by, share);
         was_[i] = add(was_[i], by, share);
     }
@@ -159,12 +179,13 @@ void Limp::once(double dt, const Wall& wall) {
         tipping_ -= dt;
         low = high = at_[0][2];
         for (const P& p : at_) { low = std::min(low, p[2]); high = std::max(high, p[2]); }
-        if (high - low < 35) tipping_ = 0;
+        if (high - low < std::max(35.0, 0.4 * tall_)) tipping_ = 0;  // it goes over by itself now; further on it would be the legs that are pushed
     }
     for (size_t i = 0; i < n; ++i) {
         P go = sub(at_[i], was_[i]);
         const double fast = size(go), most = kFastest * dt;
         if (fast > most) go = {go[0] * most / fast, go[1] * most / fast, go[2] * most / fast};
+        if (held_ < 0) go[2] = std::min(go[2], kRises * dt);  // the dead throw nothing up
         const double keep = (touches_[i] ? 0.55 : 0.985) * (held_ < 0 ? 0.35 + 0.65 * life() : 1);  // what lies on something rubs on it
         at_[i] = add(at_[i], go, keep);
         at_[i][2] -= kFall * dt * dt;
@@ -234,7 +255,11 @@ void Limp::once(double dt, const Wall& wall) {
     // On a slope something always gives: three seconds after it came down it is time to lie still all the same.
     const bool enough = down_ > 3.0 && sinks < 60.0 * dt;
     if (!enough && lain_ < 0.8 && (sinks > 12.0 * dt || tipping_ > 0)) lain_ = 0;
-    lain_ = held_ >= 0 ? 0 : enough || size_t(down) * 6 >= n ? lain_ + dt : std::max(0.0, lain_ - dt);
+    // Nor has it while an arm is still coming down: it stayed in the air, as if it waved.
+    double falls = 0;
+    for (size_t i = 0; i < n; ++i) falls = std::max(falls, began[i][2] - at_[i][2]);
+    const bool waits = !enough && falls > 14.0 * dt;
+    lain_ = held_ >= 0 ? 0 : enough || size_t(down) * 6 >= n ? lain_ + (waits ? 0 : dt) : std::max(0.0, lain_ - dt);
     if (const double slow = life(); held_ < 0 && slow < 1)
         for (size_t i = 0; i < n; ++i) at_[i] = add(began[i], sub(at_[i], began[i]), 0.02 + 0.98 * slow);
     double moved = 0;

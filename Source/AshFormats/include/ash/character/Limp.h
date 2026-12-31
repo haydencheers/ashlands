@@ -52,7 +52,7 @@ private:
     std::vector<uint8_t> touches_;
     int held_ = -1;
     Point hand_{}, tips_{};  // tips_: which way it goes over, for tipping_ seconds more
-    double tipping_ = 0;
+    double tipping_ = 0, tall_ = 0;  // tall_: how high it stood then
     double down_ = 0;  // s that something of it has touched the ground since it was let go or pushed
     double still_ = 0, left_ = 0, moved_ = 0, lain_ = 0;  // moved_: the farthest a joint went in the last step; lain_: s it has lain on something, let go
     double life() const;

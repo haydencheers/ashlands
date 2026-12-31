@@ -1,4 +1,5 @@
 #include "AshLimp.h"
+#include "AshRagdoll.h"
 
 #include "AshActors.h"
 #include "AshAssets.h"
@@ -48,13 +49,14 @@ TBitArray<> LimpBones(const FReferenceSkeleton& Ref)
 }
 }  // namespace
 
-// What a body can do. (Ours, from what people can do, a little less than that: the dead look broken long before they are.)
+// What a body can do: people after the usual tables of joints' ranges (docs/work-log.md, 1 January 2027), a little less, and nowhere under some five
+// degrees, at which joints shake. Beasts by eye.
 static FAshJointRange LimpRange(const FString& Bone, bool bPerson)
 {
 	const auto Is = [&Bone](const TCHAR* Part) { return Bone.Contains(Part); };
 	if (!bPerson)
 	{
-		if (Is(TEXT("Spine")) || Is(TEXT("Pelvis")) || Is(TEXT("Body"))) return {-10.f, 14.f, -12.f, 12.f, 8.f};
+		if (Is(TEXT("Spine")) || Is(TEXT("Pelvis")) || Is(TEXT("Body"))) return {-16.f, 18.f, -16.f, 16.f, 12.f};
 		if (Is(TEXT("Neck"))) return {-30.f, 30.f, -30.f, 30.f, 20.f};
 		if (Is(TEXT("Head"))) return {-25.f, 30.f, -25.f, 25.f, 25.f};
 		if (Is(TEXT("Clavicle"))) return {-20.f, 20.f, -20.f, 20.f, 12.f};
@@ -64,16 +66,16 @@ static FAshJointRange LimpRange(const FString& Bone, bool bPerson)
 		if (Is(TEXT("Tail"))) return {-28.f, 28.f, -28.f, 28.f, 12.f};
 		return {-50.f, 50.f, -50.f, 50.f, 25.f};
 	}
-	if (Is(TEXT("Pelvis"))) return {-4.f, 4.f, -4.f, 4.f, 4.f};
-	if (Is(TEXT("Spine"))) return {-10.f, 20.f, -10.f, 10.f, 16.f};
-	if (Is(TEXT("Neck"))) return {-22.f, 30.f, -22.f, 22.f, 25.f};
+	if (Is(TEXT("Pelvis"))) return {-6.f, 6.f, -6.f, 6.f, 6.f};
+	if (Is(TEXT("Spine"))) return {-8.f, 20.f, -9.f, 9.f, 10.f};
+	if (Is(TEXT("Neck"))) return {-28.f, 30.f, -22.f, 22.f, 25.f};
 	if (Is(TEXT("Head"))) return {-18.f, 25.f, -18.f, 18.f, 35.f};
 	if (Is(TEXT("Clavicle"))) return {-12.f, 14.f, -10.f, 18.f, 5.f};
-	if (Is(TEXT("UpperArm"))) return {-60.f, 115.f, -98.f, 80.f, 110.f};  // the skeleton stands with its arms held out: inwards is down
-	if (Is(TEXT("Forearm"))) return {-4.f, 135.f, -14.f, 14.f, 100.f};
-	if (Is(TEXT("Hand"))) return {-55.f, 55.f, -20.f, 20.f, 10.f};
-	if (Is(TEXT("Thigh"))) return {-18.f, 100.f, -18.f, 45.f, 30.f};
-	if (Is(TEXT("Calf"))) return {-130.f, 2.f, -4.f, 4.f, 8.f};
+	if (Is(TEXT("UpperArm"))) return {-45.f, 120.f, -95.f, 85.f, 80.f};  // the skeleton stands with its arms held out: inwards is down
+	if (Is(TEXT("Forearm"))) return {-2.f, 142.f, -8.f, 8.f, 8.f};
+	if (Is(TEXT("Hand"))) return {-60.f, 60.f, -25.f, 25.f, 75.f};
+	if (Is(TEXT("Thigh"))) return {-20.f, 85.f, -22.f, 42.f, 38.f};
+	if (Is(TEXT("Calf"))) return {-115.f, 2.f, -8.f, 8.f, 8.f};
 	if (Is(TEXT("Foot"))) return {-35.f, 25.f, -12.f, 12.f, 8.f};
 	return {-30.f, 30.f, -30.f, 30.f, 15.f};
 }
@@ -162,7 +164,7 @@ bool FAshLimpBody::Begin(const UAshPoseComponent& Body)
 		FTransform W = As[I] * To;
 		if (I == First) W.AddToTranslation(-Root);
 		const double Long = Above >= 0 ? FVector::Dist(W.GetLocation(), From[JointOf[Above]]) : 0.0;
-		if (Above >= 0 && Long < 4.0) { As[I] = Locals[I] * As[Ref.GetParentIndex(I)]; continue; }  // as good as the one before
+		if (Above >= 0 && Long < (Body.bPerson ? 4.0 : 9.0)) { As[I] = Locals[I] * As[Ref.GetParentIndex(I)]; continue; }  // as good as the one before
 		JointOf[I] = Of.Num();
 		Of.Add(I);
 		Up.Add(Above >= 0 ? JointOf[Above] : -1);
@@ -183,7 +185,7 @@ bool FAshLimpBody::Begin(const UAshPoseComponent& Body)
 		TArray<FTransform> Standing = Ref.GetRefBonePose();
 		for (int32 I = 1; I < N; ++I) Standing[I] = Standing[I] * Standing[Ref.GetParentIndex(I)];
 		const FVector Front(0, -1, 0), Side(1, 0, 0), Upwards(0, 0, 1);
-		Ranges.Reset(); Names.Reset(); Stands.Reset(); Along.Reset(); ToFront.Reset(); ToSide.Reset();
+		Ranges.Reset(); Bends.Reset(); Names.Reset(); Stands.Reset(); Along.Reset(); ToFront.Reset(); ToSide.Reset();
 		Age = 0.f;
 		for (int32 J = 0; J < Of.Num(); ++J)
 		{
@@ -204,6 +206,7 @@ bool FAshLimpBody::Begin(const UAshPoseComponent& Body)
 			ToSide.Add(O);
 			Names.Add(Ref.GetBoneName(Of[J]).ToString());
 			Ranges.Add(LimpRange(Names.Last(), Body.bPerson));
+			Bends.Add(!Body.bPerson ? 0 : Names.Last().Contains(TEXT("Forearm")) ? 1 : Names.Last().Contains(TEXT("Calf")) ? -1 : 0);
 		}
 	}
 	Net.build(Bones);
@@ -216,16 +219,83 @@ void FAshLimpBody::TakeHold(const FVector& Eye, const FVector& Way)
 	int32 Best = 0;
 	for (int32 J = 0; J < Of.Num(); ++J)
 	{
-		const FVector P = LimpVec(Net.at()[size_t(J)]);
+		const FVector P = Place(J);
 		const double Off = FMath::PointDistToLine(P, Way, Eye) + 0.15 * FVector::Dist(P, Eye);
 		if (Off < Least) { Least = Off; Best = J; }
 	}
-	Net.hold(Best, Net.at()[size_t(Best)]);
+	if (Doll) Doll->Hold(Best, Place(Best));
+	else Net.hold(Best, Net.at()[size_t(Best)]);
 }
 
-void FAshLimpBody::Hand(const FVector& At) { if (Net.held() >= 0) Net.hold(Net.held(), LimpPoint(At)); }
-FVector FAshLimpBody::Held() const { return LimpVec(Net.at()[size_t(FMath::Max(0, Net.held()))]); }
-FVector FAshLimpBody::Middle() const { return LimpVec(Net.at()[0]); }
+FAshLimpBody::FAshLimpBody() = default;
+FAshLimpBody::~FAshLimpBody() = default;
+FVector FAshLimpBody::Place(int32 J) const { return Doll ? Doll->At(J) : LimpVec(Net.at()[size_t(J)]); }
+bool FAshLimpBody::AtRest() const { return Doll ? Doll->Quiet() : Net.atRest(); }
+void FAshLimpBody::LetGo() { if (Doll) Doll->LetGo(); else Net.letGo(); }
+void FAshLimpBody::Push(const FVector& Speed) { if (Doll) Doll->Push(Speed); else Net.push(LimpPoint(Speed)); }
+void FAshLimpBody::Halt() { if (Doll) Doll->Halt(true); }
+void FAshLimpBody::Hand(const FVector& At) { if (Doll) Doll->Hand(At); else if (Net.held() >= 0) Net.hold(Net.held(), LimpPoint(At)); }
+FVector FAshLimpBody::Held() const { return Place(FMath::Max(0, Doll ? Doll->Holds() : Net.held())); }
+
+static TAutoConsoleVariable<int32> CVarAshRagdoll(TEXT("Ash.Ragdoll"), 1, TEXT("1: limp bodies in the engine's physics; 0: by our own net of points, as on 31 December (to compare)"));
+
+// How thick a piece is and what it weighs. People: some 70 kg, shared out about as in a body, but the light ends heavier than they are: a hand of half a
+// kilo at the end of a trunk of thirty makes the joints between them shake.
+static void LimpFlesh(const FString& Bone, bool bPerson, double Long, float& Thick, float& Mass)
+{
+	const auto Is = [&Bone](const TCHAR* Part) { return Bone.Contains(Part); };
+	if (!bPerson)
+	{
+		const bool bTrunk = Is(TEXT("Spine")) || Is(TEXT("Pelvis")) || Is(TEXT("Body")) || Is(TEXT("Neck"));
+		Thick = float(FMath::Clamp(Long * 0.28, 4.0, bTrunk ? 20.0 : 11.0));
+		if (bTrunk) Thick = FMath::Max(Thick, 9.f);
+		const double Flesh = Thick * Thick * (Long + Thick) * 0.0035;
+		Mass = float(bTrunk ? FMath::Clamp(Flesh * 1.8, 9.0, 24.0) : FMath::Clamp(Flesh * 0.5, 1.3, 7.0));  // a leg as heavy as the back pulls the back out of shape
+		return;
+	}
+	struct FPart { const TCHAR* Name; float Thick, Mass; };
+	static const FPart Parts[] = {{TEXT("Pelvis"), 10.f, 11.f}, {TEXT("Spine"), 10.f, 8.f}, {TEXT("Neck"), 6.f, 3.f}, {TEXT("Head"), 9.f, 5.f}, {TEXT("Clavicle"), 6.f, 3.f}, {TEXT("UpperArm"), 5.f, 3.f},
+		{TEXT("Forearm"), 4.5f, 2.2f}, {TEXT("Hand"), 4.f, 1.3f}, {TEXT("Thigh"), 7.5f, 8.f}, {TEXT("Calf"), 5.5f, 4.f}, {TEXT("Foot"), 4.5f, 1.8f}};
+	Thick = 4.f;
+	Mass = 1.5f;
+	for (const FPart& P : Parts) if (Is(P.Name)) { Thick = P.Thick; Mass = P.Mass; }
+}
+
+bool FAshLimpBody::Start(UAshPoseComponent& Body)
+{
+	if (!CVarAshRagdoll.GetValueOnGameThread() || Of.IsEmpty()) return false;
+	TArray<FAshRagdollBone> Bones;
+	for (int32 J = 0; J < Of.Num(); ++J)
+	{
+		FAshRagdollBone& B = Bones.AddDefaulted_GetRef();
+		B.Parent = Up[J];
+		B.At = From[J];
+		B.Turn = Began[J];
+		B.Stand = Stands[J];
+		B.StandBefore = Up[J] >= 0 ? Stands[Up[J]] : FQuat::Identity;
+		B.Along = Along[J];
+		B.ToFront = ToFront[J];
+		B.ToSide = ToSide[J];
+		B.Range = Ranges[J];
+		B.bHinge = Bends[J] != 0;
+		double Long = 0.0;
+		for (const int32 K : Kids[J])
+			if (const double Far = FVector::Dist(From[K], From[J]); Far > 3.0) { B.Ends.Add(From[K]); Long = FMath::Max(Long, Far); }
+		// A tip of its own: a skull above its joint, a foot before it, a hand's length.
+		const FQuat Stood = Began[J] * Stands[J].Inverse();
+		if (B.Ends.IsEmpty() && Up[J] >= 0)
+		{
+			Long = Body.bPerson ? (Names[J].Contains(TEXT("Head")) ? 9.0 : Names[J].Contains(TEXT("Hand")) ? 8.0 : 5.0) : FMath::Clamp(0.4 * FVector::Dist(From[J], From[Up[J]]), 3.0, 25.0);
+			B.Ends.Add(From[J] + Stood.RotateVector(Along[J]) * Long);
+		}
+		if (Body.bPerson && Names[J].Contains(TEXT("Foot"))) B.Ends.Add(From[J] + Stood.RotateVector(FVector(0, -1, 0)) * 15.0);
+		LimpFlesh(Names[J], Body.bPerson, Long, B.Thick, B.Mass);
+	}
+	Doll = MakeUnique<FAshRagdoll>();
+	if (!Doll->Make(Body, Bones)) Doll.Reset();
+	return Doll.IsValid();
+}
+FVector FAshLimpBody::Middle() const { return Place(0); }
 
 // The land is a thin shell: whatever gets below it falls on for ever and draws the rest after it. The tail of a guar that dies on a slope begins
 // there, since the body stood level.
@@ -253,14 +323,14 @@ void FAshLimpBody::StayAbove(const UWorld* W)
 	if (Over < 0) Over = Depth(W, Middle(), 0.0) <= 0.0 && Land[0].IsValid() ? 1 : 0;
 	if (Over == 0) return;
 	for (int32 J = 0; J < Of.Num(); ++J)
-		if (const double Deep = Depth(W, LimpVec(Net.at()[size_t(J)]), 3.0); Deep > 0.0) Net.raise(J, Deep);  // all of it: from below, the land holds it under
+		if (const double Deep = Depth(W, Place(J), 3.0); Deep > 0.0) { if (Doll) Doll->Lift(J, Deep); else Net.raise(J, Deep); }  // all of it: from below, the land holds it under
 }
 
 double FAshLimpBody::Beyond(FString& Worst) const
 {
 	double Most = 0.0;
 	for (int32 J = 1; J < Of.Num(); ++J)
-		if (!Kids[J].IsEmpty())
+		if (!Kids[J].IsEmpty() && (Bends[J] || Names[J].Contains(TEXT("Spine"))))
 			if (const double Off = FMath::RadiansToDegrees(Kept(J, FQuat::Identity, FQuat::Identity).AngularDistance(FQuat::Identity)); Off > Most) { Most = Off; Worst = Names[J]; }
 	return Most;
 }
@@ -284,7 +354,7 @@ int32 FAshLimpBody::Sunk(const UWorld* W, double& Deepest)
 {
 	int32 N = 0;
 	for (int32 J = 0; J < Of.Num(); ++J)
-		if (const double Deep = Depth(W, LimpVec(Net.at()[size_t(J)]), 0.0); Deep > 0.0) { ++N; Deepest = FMath::Max(Deepest, Deep); }
+		if (const double Deep = Depth(W, Place(J), 0.0); Deep > 0.0) { ++N; Deepest = FMath::Max(Deepest, Deep); }
 	return N;
 }
 
@@ -292,6 +362,13 @@ void FAshLimpBody::Step(const UAshPoseComponent& Body, float Seconds)
 {
 	const UWorld* W = Body.GetWorld();
 	if (!W) return;
+	if (Doll)
+	{
+		Doll->Step(Seconds);
+		if (CVarAshRagdoll.GetValueOnGameThread() == 2 && Doll->Quiet()) Doll->Tell(Names);
+		StayAbove(W);
+		return;
+	}
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(AshLimp), false, Body.GetOwner());
 	Q.AddIgnoredActor(UGameplayStatics::GetPlayerPawn(W, 0));
 	const FCollisionObjectQueryParams Hard(ECC_WorldStatic);
@@ -312,7 +389,7 @@ void FAshLimpBody::Step(const UAshPoseComponent& Body, float Seconds)
 	for (int32 I = 0; I < 3; ++I) Agree();
 	for (int32 J = 0; J < Of.Num(); ++J)
 	{
-		const FVector A = LimpVec(Before[size_t(J)]), B = LimpVec(Net.at()[size_t(J)]);
+		const FVector A = LimpVec(Before[size_t(J)]), B = Place(J);
 		FHitResult Hit;
 		if (FVector::DistSquared(A, B) > 0.01 && W->SweepSingleByObjectType(Hit, A, B, FQuat::Identity, Hard, FCollisionShape::MakeSphere(2.5f), Q))
 			Net.place(J, Hit.bStartPenetrating ? Before[size_t(J)] : LimpPoint(Hit.Location + Hit.Normal * 0.05));
@@ -322,7 +399,13 @@ void FAshLimpBody::Step(const UAshPoseComponent& Body, float Seconds)
 
 TArray<FQuat> FAshLimpBody::Turned() const
 {
-	const auto Now = [this](int32 J) { return LimpVec(Net.at()[size_t(J)]); };
+	if (Doll)  // here each piece knows how it is turned
+	{
+		TArray<FQuat> Out;
+		for (int32 J = 0; J < Of.Num(); ++J) Out.Add(Doll->Turn(J) * Began[J].Inverse());
+		return Out;
+	}
+	const auto Now = [this](int32 J) { return Place(J); };
 	// How far each joint has turned since it began: so that what goes on from it points where the net says. One limb gives the direction, two the roll as well.
 	TArray<FQuat> By;
 	for (int32 J = 0; J < Of.Num(); ++J)
@@ -346,7 +429,7 @@ TArray<FQuat> FAshLimpBody::Turned() const
 FAshSlack FAshLimpBody::Slack(const UAshPoseComponent& Body) const
 {
 	const FReferenceSkeleton& Ref = Body.GetSkinnedAsset()->GetRefSkeleton();
-	const auto Now = [this](int32 J) { return LimpVec(Net.at()[size_t(J)]); };
+	const auto Now = [this](int32 J) { return Place(J); };
 	const TArray<FQuat> By = Turned();
 	const FTransform To = Body.GetComponentTransform();
 	const TArray<FTransform> Locals = Body.LieLocals();
@@ -411,7 +494,7 @@ std::vector<ash::character::Limp::Point> FAshLimpBody::Places() const
 	std::vector<ash::character::Limp::Point> Out;
 	for (int32 J = 0; J < Of.Num(); ++J)
 	{
-		At.Add(Up[J] < 0 ? LimpVec(Net.at()[size_t(J)]) : At[Up[J]] + By[Up[J]].RotateVector(From[J] - From[Up[J]]));
+		At.Add(Up[J] < 0 ? Place(J) : At[Up[J]] + By[Up[J]].RotateVector(From[J] - From[Up[J]]));
 		Out.push_back(LimpPoint(At.Last()));
 	}
 	return Out;
@@ -425,7 +508,7 @@ double FAshLimpBody::Mismatch(const UAshPoseComponent& Body, FString& Worst) con
 	const auto Bones = Places();
 	double Most = 0.0;
 	for (int32 J = 0; J < Of.Num(); ++J)
-		if (const double Off = FVector::Dist(LimpVec(Bones[size_t(J)]), LimpVec(Net.at()[size_t(J)])); Off > Most) { Most = Off; Worst = Ref.GetBoneName(Of[J]).ToString(); }
+		if (const double Off = FVector::Dist(LimpVec(Bones[size_t(J)]), Place(J)); Off > Most) { Most = Off; Worst = Ref.GetBoneName(Of[J]).ToString(); }
 	return Most;
 }
 
@@ -437,7 +520,7 @@ FString FAshLimpBody::Tell(const UAshPoseComponent& Body) const
 	{
 		const int32 J = JointOf[I];
 		Out += FString::Printf(TEXT("\n  %2d < %2d  %-24s %s"), I, Ref.GetParentIndex(I), *Ref.GetBoneName(I).ToString(),
-			J < 0 ? TEXT("-") : *FString::Printf(TEXT("joint %d of %d, %.0f above, scale %.2f"), J, Up[J], LimpVec(Net.at()[size_t(J)]).Z - Body.GetComponentLocation().Z, Body.BoneSpaceTransforms[I].GetScale3D().X));
+			J < 0 ? TEXT("-") : *FString::Printf(TEXT("joint %d of %d, %.0f above, scale %.2f"), J, Up[J], Place(J).Z - Body.GetComponentLocation().Z, Body.BoneSpaceTransforms[I].GetScale3D().X));
 	}
 	return Out;
 }

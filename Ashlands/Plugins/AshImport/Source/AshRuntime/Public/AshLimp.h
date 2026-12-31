@@ -26,14 +26,21 @@ class ASHRUNTIME_API FAshLimpBody
 {
 public:
 	// False: too few bones for it (a slaughterfish is fine, a scrib perhaps not).
+	FAshLimpBody();
+	~FAshLimpBody();
+	FAshLimpBody(const FAshLimpBody&) = delete;
+	FAshLimpBody& operator=(const FAshLimpBody&) = delete;
 	bool Begin(const UAshPoseComponent& Body);
+	// From now on in the engine's physics (AshRagdoll.h). Without it, or when it cannot be: by our own net of points.
+	bool Start(UAshPoseComponent& Body);
+	void Halt();  // while a menu is open
 	void TakeHold(const FVector& Eye, const FVector& Way);  // of the joint nearest to where one looks
 	void Hand(const FVector& At);
 	void Settled() { Age = -1.f; }  // no more allowance for the pose it began in
-	void LetGo() { Net.letGo(); }
-	void Push(const FVector& Speed) { Net.push({Speed.X, Speed.Y, Speed.Z}); }
+	void LetGo();
+	void Push(const FVector& Speed);
 	void Step(const UAshPoseComponent& Body, float Seconds);
-	bool AtRest() const { return Net.atRest(); }
+	bool AtRest() const;
 	FVector Held() const;
 	FVector Middle() const;  // of the first joint: the hips
 	// The bones, each relative to the one before it, for a body whose own place is To.
@@ -52,7 +59,10 @@ public:
 	FString Tell(const UAshPoseComponent& Body) const;
 
 private:
+	TUniquePtr<class FAshRagdoll> Doll;
+	FVector Place(int32 Joint) const;  // where a joint is now
 	FQuat Kept(int32 Joint, const FQuat& Above, const FQuat& Turn) const;  // the turn of a joint brought back into its range
+	TArray<int8> Bends;             // of a joint that is a hinge: 1 to the front, -1 to the back; 0: it is none
 	TArray<FAshJointRange> Ranges;  // by joint
 	TArray<FString> Names;
 	TArray<FQuat> Stands;           // each bone in the skeleton as it stands

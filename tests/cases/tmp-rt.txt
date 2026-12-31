@@ -1,0 +1,588 @@
+case: tmp-rt-rat-1
+cell: Vivec, Arena Pit
+run PlaceAtPC "rat" 1 130 0
+wait here rat >= 1 within 3
+run @rat: SetHealth 0
+wait limp rat == 1 within 3
+pause 1.5
+face rat
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == rat within 2
+do Ash.Move -1 0.5 2.5
+pause 2.6
+do Ash.Move 0.6 -1 2
+pause 2.1
+expect beyond-joints rat < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height rat > -30
+expect bone-height rat < 60
+expect distance rat < 700
+
+case: tmp-rt-rat-2
+cell: Vivec, Arena Pit
+run PlaceAtPC "rat" 1 130 0
+wait here rat >= 1 within 3
+run @rat: SetHealth 0
+wait limp rat == 1 within 3
+pause 1.5
+face rat
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == rat within 2
+do Ash.Move -1 -0.5 2.5
+pause 2.6
+do Ash.Move 0.6 1 2
+pause 2.1
+expect beyond-joints rat < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height rat > -30
+expect bone-height rat < 60
+expect distance rat < 700
+
+case: tmp-rt-rat-3
+cell: Vivec, Arena Pit
+run PlaceAtPC "rat" 1 130 0
+wait here rat >= 1 within 3
+run @rat: SetHealth 0
+wait limp rat == 1 within 3
+pause 1.5
+face rat
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == rat within 2
+do Ash.Move -1 0.5 2.5
+pause 2.6
+do Ash.Move -0.6 -1 2
+pause 2.1
+expect beyond-joints rat < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height rat > -30
+expect bone-height rat < 60
+expect distance rat < 700
+
+case: tmp-rt-rat-4
+cell: Vivec, Arena Pit
+run PlaceAtPC "rat" 1 130 0
+wait here rat >= 1 within 3
+run @rat: SetHealth 0
+wait limp rat == 1 within 3
+pause 1.5
+face rat
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == rat within 2
+do Ash.Move -1 -0.5 2.5
+pause 2.6
+do Ash.Move 0.6 1 2
+pause 2.1
+expect beyond-joints rat < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height rat > -30
+expect bone-height rat < 60
+expect distance rat < 700
+
+case: tmp-rt-rat-5
+cell: Vivec, Arena Pit
+run PlaceAtPC "rat" 1 130 0
+wait here rat >= 1 within 3
+run @rat: SetHealth 0
+wait limp rat == 1 within 3
+pause 1.5
+face rat
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == rat within 2
+do Ash.Move -1 0.5 2.5
+pause 2.6
+do Ash.Move 0.6 -1 2
+pause 2.1
+expect beyond-joints rat < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height rat > -30
+expect bone-height rat < 60
+expect distance rat < 700
+
+case: tmp-rt-rat-6
+cell: Vivec, Arena Pit
+run PlaceAtPC "rat" 1 130 0
+wait here rat >= 1 within 3
+run @rat: SetHealth 0
+wait limp rat == 1 within 3
+pause 1.5
+face rat
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == rat within 2
+do Ash.Move -1 -0.5 2.5
+pause 2.6
+do Ash.Move -0.6 1 2
+pause 2.1
+expect beyond-joints rat < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height rat > -30
+expect bone-height rat < 60
+expect distance rat < 700
+
+case: tmp-rt-rat-7
+cell: Vivec, Arena Pit
+run PlaceAtPC "rat" 1 130 0
+wait here rat >= 1 within 3
+run @rat: SetHealth 0
+wait limp rat == 1 within 3
+pause 1.5
+face rat
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == rat within 2
+do Ash.Move -1 0.5 2.5
+pause 2.6
+do Ash.Move 0.6 -1 2
+pause 2.1
+expect beyond-joints rat < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height rat > -30
+expect bone-height rat < 60
+expect distance rat < 700
+
+case: tmp-rt-fargoth-1
+cell: Vivec, Arena Pit
+run PlaceAtPC "fargoth" 1 130 0
+wait here fargoth >= 1 within 3
+run @fargoth: SetHealth 0
+wait limp fargoth == 1 within 3
+pause 1.5
+face fargoth
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == fargoth within 2
+do Ash.Move -1 0.5 2.5
+pause 2.6
+do Ash.Move 0.6 -1 2
+pause 2.1
+expect beyond-joints fargoth < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height fargoth > -30
+expect bone-height fargoth < 60
+expect distance fargoth < 700
+
+case: tmp-rt-fargoth-2
+cell: Vivec, Arena Pit
+run PlaceAtPC "fargoth" 1 130 0
+wait here fargoth >= 1 within 3
+run @fargoth: SetHealth 0
+wait limp fargoth == 1 within 3
+pause 1.5
+face fargoth
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == fargoth within 2
+do Ash.Move -1 -0.5 2.5
+pause 2.6
+do Ash.Move 0.6 1 2
+pause 2.1
+expect beyond-joints fargoth < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height fargoth > -30
+expect bone-height fargoth < 60
+expect distance fargoth < 700
+
+case: tmp-rt-fargoth-3
+cell: Vivec, Arena Pit
+run PlaceAtPC "fargoth" 1 130 0
+wait here fargoth >= 1 within 3
+run @fargoth: SetHealth 0
+wait limp fargoth == 1 within 3
+pause 1.5
+face fargoth
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == fargoth within 2
+do Ash.Move -1 0.5 2.5
+pause 2.6
+do Ash.Move -0.6 -1 2
+pause 2.1
+expect beyond-joints fargoth < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height fargoth > -30
+expect bone-height fargoth < 60
+expect distance fargoth < 700
+
+case: tmp-rt-fargoth-4
+cell: Vivec, Arena Pit
+run PlaceAtPC "fargoth" 1 130 0
+wait here fargoth >= 1 within 3
+run @fargoth: SetHealth 0
+wait limp fargoth == 1 within 3
+pause 1.5
+face fargoth
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == fargoth within 2
+do Ash.Move -1 -0.5 2.5
+pause 2.6
+do Ash.Move 0.6 1 2
+pause 2.1
+expect beyond-joints fargoth < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height fargoth > -30
+expect bone-height fargoth < 60
+expect distance fargoth < 700
+
+case: tmp-rt-fargoth-5
+cell: Vivec, Arena Pit
+run PlaceAtPC "fargoth" 1 130 0
+wait here fargoth >= 1 within 3
+run @fargoth: SetHealth 0
+wait limp fargoth == 1 within 3
+pause 1.5
+face fargoth
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == fargoth within 2
+do Ash.Move -1 0.5 2.5
+pause 2.6
+do Ash.Move 0.6 -1 2
+pause 2.1
+expect beyond-joints fargoth < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height fargoth > -30
+expect bone-height fargoth < 60
+expect distance fargoth < 700
+
+case: tmp-rt-fargoth-6
+cell: Vivec, Arena Pit
+run PlaceAtPC "fargoth" 1 130 0
+wait here fargoth >= 1 within 3
+run @fargoth: SetHealth 0
+wait limp fargoth == 1 within 3
+pause 1.5
+face fargoth
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == fargoth within 2
+do Ash.Move -1 -0.5 2.5
+pause 2.6
+do Ash.Move -0.6 1 2
+pause 2.1
+expect beyond-joints fargoth < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height fargoth > -30
+expect bone-height fargoth < 60
+expect distance fargoth < 700
+
+case: tmp-rt-fargoth-7
+cell: Vivec, Arena Pit
+run PlaceAtPC "fargoth" 1 130 0
+wait here fargoth >= 1 within 3
+run @fargoth: SetHealth 0
+wait limp fargoth == 1 within 3
+pause 1.5
+face fargoth
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == fargoth within 2
+do Ash.Move -1 0.5 2.5
+pause 2.6
+do Ash.Move 0.6 -1 2
+pause 2.1
+expect beyond-joints fargoth < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height fargoth > -30
+expect bone-height fargoth < 60
+expect distance fargoth < 700
+
+case: tmp-rt-imperialguard-1
+cell: Vivec, Arena Pit
+run PlaceAtPC "imperial guard" 1 130 0
+wait here imperial guard >= 1 within 3
+run @imperial guard: SetHealth 0
+wait limp imperial guard == 1 within 3
+pause 1.5
+face imperial guard
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == imperial guard within 2
+do Ash.Move -1 0.5 2.5
+pause 2.6
+do Ash.Move 0.6 -1 2
+pause 2.1
+expect beyond-joints imperial guard < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height imperial guard > -30
+expect bone-height imperial guard < 60
+expect distance imperial guard < 700
+
+case: tmp-rt-imperialguard-2
+cell: Vivec, Arena Pit
+run PlaceAtPC "imperial guard" 1 130 0
+wait here imperial guard >= 1 within 3
+run @imperial guard: SetHealth 0
+wait limp imperial guard == 1 within 3
+pause 1.5
+face imperial guard
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == imperial guard within 2
+do Ash.Move -1 -0.5 2.5
+pause 2.6
+do Ash.Move 0.6 1 2
+pause 2.1
+expect beyond-joints imperial guard < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height imperial guard > -30
+expect bone-height imperial guard < 60
+expect distance imperial guard < 700
+
+case: tmp-rt-imperialguard-3
+cell: Vivec, Arena Pit
+run PlaceAtPC "imperial guard" 1 130 0
+wait here imperial guard >= 1 within 3
+run @imperial guard: SetHealth 0
+wait limp imperial guard == 1 within 3
+pause 1.5
+face imperial guard
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == imperial guard within 2
+do Ash.Move -1 0.5 2.5
+pause 2.6
+do Ash.Move -0.6 -1 2
+pause 2.1
+expect beyond-joints imperial guard < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height imperial guard > -30
+expect bone-height imperial guard < 60
+expect distance imperial guard < 700
+
+case: tmp-rt-imperialguard-4
+cell: Vivec, Arena Pit
+run PlaceAtPC "imperial guard" 1 130 0
+wait here imperial guard >= 1 within 3
+run @imperial guard: SetHealth 0
+wait limp imperial guard == 1 within 3
+pause 1.5
+face imperial guard
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == imperial guard within 2
+do Ash.Move -1 -0.5 2.5
+pause 2.6
+do Ash.Move 0.6 1 2
+pause 2.1
+expect beyond-joints imperial guard < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height imperial guard > -30
+expect bone-height imperial guard < 60
+expect distance imperial guard < 700
+
+case: tmp-rt-imperialguard-5
+cell: Vivec, Arena Pit
+run PlaceAtPC "imperial guard" 1 130 0
+wait here imperial guard >= 1 within 3
+run @imperial guard: SetHealth 0
+wait limp imperial guard == 1 within 3
+pause 1.5
+face imperial guard
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == imperial guard within 2
+do Ash.Move -1 0.5 2.5
+pause 2.6
+do Ash.Move 0.6 -1 2
+pause 2.1
+expect beyond-joints imperial guard < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height imperial guard > -30
+expect bone-height imperial guard < 60
+expect distance imperial guard < 700
+
+case: tmp-rt-imperialguard-6
+cell: Vivec, Arena Pit
+run PlaceAtPC "imperial guard" 1 130 0
+wait here imperial guard >= 1 within 3
+run @imperial guard: SetHealth 0
+wait limp imperial guard == 1 within 3
+pause 1.5
+face imperial guard
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == imperial guard within 2
+do Ash.Move -1 -0.5 2.5
+pause 2.6
+do Ash.Move -0.6 1 2
+pause 2.1
+expect beyond-joints imperial guard < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height imperial guard > -30
+expect bone-height imperial guard < 60
+expect distance imperial guard < 700
+
+case: tmp-rt-imperialguard-7
+cell: Vivec, Arena Pit
+run PlaceAtPC "imperial guard" 1 130 0
+wait here imperial guard >= 1 within 3
+run @imperial guard: SetHealth 0
+wait limp imperial guard == 1 within 3
+pause 1.5
+face imperial guard
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == imperial guard within 2
+do Ash.Move -1 0.5 2.5
+pause 2.6
+do Ash.Move 0.6 -1 2
+pause 2.1
+expect beyond-joints imperial guard < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height imperial guard > -30
+expect bone-height imperial guard < 60
+expect distance imperial guard < 700
+
+case: tmp-rt-nixhound-1
+cell: Vivec, Arena Pit
+run PlaceAtPC "nix-hound" 1 130 0
+wait here nix-hound >= 1 within 3
+run @nix-hound: SetHealth 0
+wait limp nix-hound == 1 within 3
+pause 1.5
+face nix-hound
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == nix-hound within 2
+do Ash.Move -1 0.5 2.5
+pause 2.6
+do Ash.Move 0.6 -1 2
+pause 2.1
+expect beyond-joints nix-hound < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height nix-hound > -30
+expect bone-height nix-hound < 60
+expect distance nix-hound < 700
+
+case: tmp-rt-nixhound-2
+cell: Vivec, Arena Pit
+run PlaceAtPC "nix-hound" 1 130 0
+wait here nix-hound >= 1 within 3
+run @nix-hound: SetHealth 0
+wait limp nix-hound == 1 within 3
+pause 1.5
+face nix-hound
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == nix-hound within 2
+do Ash.Move -1 -0.5 2.5
+pause 2.6
+do Ash.Move 0.6 1 2
+pause 2.1
+expect beyond-joints nix-hound < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height nix-hound > -30
+expect bone-height nix-hound < 60
+expect distance nix-hound < 700
+
+case: tmp-rt-nixhound-3
+cell: Vivec, Arena Pit
+run PlaceAtPC "nix-hound" 1 130 0
+wait here nix-hound >= 1 within 3
+run @nix-hound: SetHealth 0
+wait limp nix-hound == 1 within 3
+pause 1.5
+face nix-hound
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == nix-hound within 2
+do Ash.Move -1 0.5 2.5
+pause 2.6
+do Ash.Move -0.6 -1 2
+pause 2.1
+expect beyond-joints nix-hound < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height nix-hound > -30
+expect bone-height nix-hound < 60
+expect distance nix-hound < 700
+
+case: tmp-rt-nixhound-4
+cell: Vivec, Arena Pit
+run PlaceAtPC "nix-hound" 1 130 0
+wait here nix-hound >= 1 within 3
+run @nix-hound: SetHealth 0
+wait limp nix-hound == 1 within 3
+pause 1.5
+face nix-hound
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == nix-hound within 2
+do Ash.Move -1 -0.5 2.5
+pause 2.6
+do Ash.Move 0.6 1 2
+pause 2.1
+expect beyond-joints nix-hound < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height nix-hound > -30
+expect bone-height nix-hound < 60
+expect distance nix-hound < 700
+
+case: tmp-rt-nixhound-5
+cell: Vivec, Arena Pit
+run PlaceAtPC "nix-hound" 1 130 0
+wait here nix-hound >= 1 within 3
+run @nix-hound: SetHealth 0
+wait limp nix-hound == 1 within 3
+pause 1.5
+face nix-hound
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == nix-hound within 2
+do Ash.Move -1 0.5 2.5
+pause 2.6
+do Ash.Move 0.6 -1 2
+pause 2.1
+expect beyond-joints nix-hound < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height nix-hound > -30
+expect bone-height nix-hound < 60
+expect distance nix-hound < 700
+
+case: tmp-rt-nixhound-6
+cell: Vivec, Arena Pit
+run PlaceAtPC "nix-hound" 1 130 0
+wait here nix-hound >= 1 within 3
+run @nix-hound: SetHealth 0
+wait limp nix-hound == 1 within 3
+pause 1.5
+face nix-hound
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == nix-hound within 2
+do Ash.Move -1 -0.5 2.5
+pause 2.6
+do Ash.Move -0.6 1 2
+pause 2.1
+expect beyond-joints nix-hound < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height nix-hound > -30
+expect bone-height nix-hound < 60
+expect distance nix-hound < 700
+
+case: tmp-rt-nixhound-7
+cell: Vivec, Arena Pit
+run PlaceAtPC "nix-hound" 1 130 0
+wait here nix-hound >= 1 within 3
+run @nix-hound: SetHealth 0
+wait limp nix-hound == 1 within 3
+pause 1.5
+face nix-hound
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == nix-hound within 2
+do Ash.Move -1 0.5 2.5
+pause 2.6
+do Ash.Move 0.6 -1 2
+pause 2.1
+expect beyond-joints nix-hound < 35
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 12
+expect bone-height nix-hound > -30
+expect bone-height nix-hound < 60
+expect distance nix-hound < 700
+

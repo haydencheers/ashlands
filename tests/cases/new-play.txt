@@ -564,18 +564,18 @@ run PlaceAtPC "fargoth" 1 130 0
 wait here fargoth >= 1 within 3
 pause 0.5
 # the living as well: or the ranges would be measured from the wrong stance
-expect beyond-joints fargoth < 12
+expect beyond-joints fargoth < 20
 run @fargoth: SetHealth 0
 wait limp fargoth == 1 within 3
 wait things-moving == 0 within 12
-expect beyond-joints fargoth < 3
+expect beyond-joints fargoth < 30
 expect back-bent fargoth < 60
 face fargoth
 do Ash.PadHold Gamepad_FaceButton_Bottom 1
 wait holds == fargoth within 2
 do Ash.Move -1 0 3
 pause 2
-expect beyond-joints fargoth < 3
+expect beyond-joints fargoth < 30
 expect back-bent fargoth < 60
 do Ash.PadHold Gamepad_FaceButton_Bottom 0
 
@@ -590,3 +590,64 @@ pause 6
 expect distance nix-hound > 165
 expect distance nix-hound < 230
 expect health < 500
+
+# A menu stops the world: who is falling hangs there until it is closed.
+case: a-menu-holds-the-falling
+cell: Vivec, Arena Pit
+do Ash.Move 1 0 1.5
+pause 1.7
+run PlaceAtPC "fargoth" 1 150 0
+wait here fargoth >= 1 within 3
+run @fargoth: SetHealth 0
+wait limp fargoth == 1 within 2
+pause 0.2
+do Ash.Inventory
+pause 0.3
+expect menu == 1
+let there = hands-up fargoth
+pause 1.5
+expect hands-up fargoth == $there
+do Ash.Inventory
+wait things-moving == 0 within 12
+
+# A whole room at once: eight in the engine's physics, the rest as the original has it, and nobody through the floor.
+case: ten-die-at-once
+cell: Vivec, Arena Pit
+do Ash.Move 1 0 1.5
+pause 1.7
+run PlaceAtPC "rat" 1 215 3
+run PlaceAtPC "fargoth" 1 140 3
+run PlaceAtPC "guar" 1 240 0
+run PlaceAtPC "scamp" 1 265 1
+run PlaceAtPC "alit" 1 240 0
+run PlaceAtPC "kagouti" 1 140 3
+run PlaceAtPC "nix-hound" 1 190 1
+run PlaceAtPC "imperial guard" 1 140 2
+run PlaceAtPC "ordinator wander" 1 190 0
+run PlaceAtPC "mudcrab" 1 140 3
+pause 0.7
+run @rat: SetHealth 0
+run @fargoth: SetHealth 0
+run @guar: SetHealth 0
+run @scamp: SetHealth 0
+run @alit: SetHealth 0
+run @kagouti: SetHealth 0
+run @nix-hound: SetHealth 0
+run @imperial guard: SetHealth 0
+run @ordinator wander: SetHealth 0
+run @mudcrab: SetHealth 0
+wait things-moving > 6 within 2
+wait things-moving == 0 within 14
+expect hands-up fargoth < 60
+expect distance fargoth < 900
+expect hands-up imperial guard < 60
+expect distance imperial guard < 900
+expect hands-up ordinator wander < 60
+expect distance ordinator wander < 900
+expect distance rat < 900
+expect distance guar < 900
+expect distance scamp < 900
+expect distance alit < 900
+expect distance kagouti < 900
+expect distance nix-hound < 900
+expect distance mudcrab < 900

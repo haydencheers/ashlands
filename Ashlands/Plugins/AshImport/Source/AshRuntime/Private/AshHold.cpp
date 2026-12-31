@@ -298,6 +298,7 @@ void Lift(UGameInstance* GI, APlayerController* PC)
 		{
 			T.Limp = MakeShared<FAshLimpBody>();
 			if (!T.Limp->Begin(*Body)) T.Limp.Reset();
+			else T.Limp->Start(*const_cast<UAshPoseComponent*>(Body));
 		}
 		Grip.Bodies.RemoveAll([&](const FThing& B) { return B.Actor == T.Actor; });
 	}
@@ -340,8 +341,8 @@ void Carry(UGameInstance* GI, APlayerController* PC, float Dt)
 			FRotator Way;
 			AshView::Aim(PC, Eye, Way);
 			const double Feet = P->GetActorLocation().Z - P->GetDefaultHalfHeight();
-			FVector Hand = P->GetActorLocation() + Way.Vector().GetSafeNormal2D() * 85.0;
-			Hand.Z = FMath::Clamp((Eye + Way.Vector() * 110.0).Z, Feet + 25.0, Feet + 105.0);
+			FVector Hand = P->GetActorLocation() + Way.Vector().GetSafeNormal2D() * 112.0;
+			Hand.Z = FMath::Clamp((Eye + Way.Vector() * 110.0).Z, Feet + 22.0, Feet + 58.0);  // dragged, not carried
 			T.Limp->Hand(Hand);
 			Trail(T, Dt);
 			Grip.Caught = FVector::Dist(T.Limp->Held(), Hand) > 130.0 ? Grip.Caught + Dt : 0.f;
@@ -509,6 +510,7 @@ bool AshHold::Collapse(AActor* Dead, const AActor* By)
 	T.Weight = 60.f;
 	T.Limp = MakeShared<FAshLimpBody>();
 	if (!T.Limp->Begin(*Body)) return false;
+	T.Limp->Start(*Body);
 	FVector Way = By && By != Dead ? (Dead->GetActorLocation() - By->GetActorLocation()).GetSafeNormal2D() : FVector::ZeroVector;
 	if (Way.IsNearlyZero()) Way = FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f).Vector();
 	Way = Way.RotateAngleAxis(FMath::FRandRange(-25.f, 25.f), FVector::UpVector);
@@ -536,7 +538,7 @@ void AshHold::Tick(UGameInstance* GI, float DeltaTime)
 	{
 		FThing& B = Grip.Bodies[I];
 		if (!B.Actor.IsValid() || !Dead(B.Ref.Get())) { Grip.Bodies.RemoveAtSwap(I); continue; }
-		if (Sc && Sc->IsMenuMode()) continue;  // menus stop the world
+		if (Sc && Sc->IsMenuMode()) { B.Limp->Halt(); continue; }  // menus stop the world
 		Trail(B, DeltaTime);
 		if (!B.Limp->AtRest() && (B.Age += DeltaTime) < 10.f) continue;
 		KeepBody(B);

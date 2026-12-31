@@ -29,6 +29,8 @@ wait hours >= $h + 24 within 10
 pause 1
 wait global pcwerewolf == 1 within 10
 expect werewolf == 0
+# the shaman sees the change and fights: his spells would take strength and fatigue before they are looked at
+run @korst wind-eye: SetMagicka 0
 do Ash.Time 20.95
 wait werewolf == 1 within 60
 wait controls == 1 within 20
@@ -37,8 +39,7 @@ expect knows werewolf blood == 0
 # the figures of the game's settings
 let w = gmst fWereWolfStrength
 expect attribute-now strength == $w
-# 400, less what the shaman, who has seen the change, drains by a spell
-expect max-fatigue > 350
+expect max-fatigue == 400
 # no inventory, no rest, no talk
 press I
 pause 0.5

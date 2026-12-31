@@ -48,7 +48,7 @@ anything is published ([docs/leak-gate.md](docs/leak-gate.md)).
 The whole account, with dates and what the record cannot prove, is in [docs/provenance.md](docs/provenance.md).
 
 ## How far along it is
-**It is playable, and early.** Machine tests, over 1,200 of them, play the main quest, the main quests of both expansions, the three Great Houses and most guilds to their ends. They jump from place to
+**It is playable, and early.** Machine tests, over 1,300 of them, play the main quest, the main quests of both expansions, the three Great Houses and most guilds to their ends. They jump from place to
 place to do it. **A person has played it only a little.** Expect plenty of small defects: something in the wrong place, an odd movement, a line that does not fit. We know of nothing that
 stops a game from being finished, but nobody has yet played one from beginning to end by hand. Save often, and see [known gaps](#known-gaps).
 
@@ -64,6 +64,9 @@ stops a game from being finished, but nobody has yet played one from beginning t
   See [what it looks like](#what-it-looks-like).
 - **One world without loading** outdoors, seen far into the distance.
 - **Inventory and trade.** Pictures or lists, kinds, sorting, comparing with what you wear, and your own figure to turn. Trade is a list by name and kind; X goes straight to it from a talk. Favourites cannot be sold by mistake.
+  What lies in a shop and is the trader's can be bought where it lies, by a tap; crouch, and the same tap steals it.
+- **Travel on a map.** Whoever drives a silt strider, sails or guides you shows on a small map where the journey can go.
+- **Bodies with weight.** The dead go limp, can be dragged, and float in water. Things can be lifted, thrown and put back where they stood.
 - **A quick wheel** for weapons, spells and potions, with favourites; the game stands still while it is open.
 - **See yourself from behind,** or through your own eyes with your arms, shield and lantern in sight.
 - **Comforts:** automatic saves in a folder for each character, subtitles, larger text, colours for the colour-blind, difficulty, upscaling for slower cards, what a lock or a trap is, how many arrows are left.
@@ -88,6 +91,7 @@ There is one set of rules, and no "classic" mode: who wants the original's rules
 | **Bow without arrows equipped** | Will not shoot | Takes the strongest you carry |
 | **Finding quests** | Directions in the journal | The same directions, and markers if you want them |
 | **Sounds of places** | The creaks of ships and Dwemer halls and the whispers of tombs go round without a pause | They come and go, one at a time |
+| **Resisting arrest** | | Every guard who sees it or is near joins in |
 | **At the start** | The publisher's logo films | Not shown: this is not their game. The story's films are |
 
 We left out fast travel on purpose: only the original's own ways of travel are there. The rules in full, with their numbers, are in [spec/rules.md](spec/rules.md); the reasons in [docs/decisions.md](docs/decisions.md).
@@ -99,8 +103,9 @@ We left out fast travel on purpose: only the original's own ways of travel are t
 - **Windows first.** On Linux it builds and runs since 1 January 2027, tried on one computer (Ubuntu 26.04, a Radeon RX 5700 XT, the classic light). macOS has not been tried.
 - **English only.** Tested with the Steam edition. Copies from GOG or CD, and copies without the expansions, are taken since 31 December, but nobody has played one through. Quests of an expansion you do not have are not there.
 - **It runs in Unreal's editor build.** There is no finished program to hand out, and the first start is slow.
-- **No mods for the original yet:** plugins (`.esp`), the script extender and other language versions do not work, and saves of the original cannot be loaded.
-- **Not built:** locking on to an enemy, bodies whose limbs give way, riding.
+- **Mods for the original, only in part:** plugins (`.esm`, `.esp`) load since 31 December, large lands among them, but no such mod has been played through ([docs/plugins.md](docs/plugins.md)). What needs the script extender or OpenMW's Lua, and
+  other language versions, do not work. Saves of the original cannot be loaded.
+- **Not built:** locking on to an enemy, riding.
 - **New ways to play** (dodging, stealth by light and noise, locks worked by hand, a talk instead of dice, things with weight, perks at 25, 50, 75 and 100 of every skill) are fresh and have been tested by machine more than by hand. Each can be put back to the original's way under *Rules* in the options.
 - **Speed** at 4K depends much on the card; upscaling is in the options. It has been measured on one computer.
 - **Seen by machine only:** a good part of the sounds, spells, faces and weather has never been judged by a person.

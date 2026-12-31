@@ -1111,3 +1111,7 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 - **Chosen by the owner** from two pictures of the art session (Addamasartus). In the unreal light only: even light 0.25 (rooms 0.55), shadowless light 0.1 (0.35), lamps 3 (1.9), contrast 1.12 (1.06): `ash.Look.Cave*`.
 - **What is a cave:** more than half of the building pieces ("in_*") come from the cave kits; loose rocks count for neither. Fifteen rooms tried: all caves and mines known, no tomb, shrine, ruin or house. With few lamps only part of the dark (one lamp 0.4 of it, eleven all), so that nobody stands in the black. (`CellsCave`, case `caves-are-known-for-caves`.)
 - **Looked at:** Addamasartus, the Akimaes and Nimawia grottos (few lamps), the Abaesen-Pulu mine (no ambient light in the data), Arrille's Tradehouse (as before). Not the whole suite, only the cases about rooms and light.
+
+### Everything about the hang in one place (1 January 2027)
+- `docs/gpu-hang.md`, at the owner's wish, for a second look by Fable: every hang with a log side by side, what was tried and what it is worth, what is refuted, what stands open, how to run a trial. Logs and scripts are gathered in `build/hang/`.
+- **Corrected:** that people had been put into the world just before *every* hang (written above, and told to the owner) is wrong. It holds for two of eleven. Nine of eleven came within 14 s of a game's first frame.

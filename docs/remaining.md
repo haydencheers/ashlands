@@ -87,7 +87,7 @@ The owner said yes to perks, a dodge (no lock-on), stealth, objects and played l
 
 | No | What | State |
 |---|---|---|
-| 43 | D102: the graphics card stops answering, about once in thirty starts | open; no cure proven |
+| 43 | D102: the graphics card stops answering, about once in thirty starts | open; no cure proven; all of it in [gpu-hang.md](gpu-hang.md) |
 | 44 | Doubts from play that nobody has looked at since: see "Waits for the owner's eyes" | |
 
 | 55 | Pictures of things drawn from their own models, sharp at any size, for the inventory and the quick wheel (the original's are 32 x 32); the larger pictures of spells on the wheel; perhaps an open upscaler for those. The owner, 31 December: part of the graphics project, not now | M | set aside |

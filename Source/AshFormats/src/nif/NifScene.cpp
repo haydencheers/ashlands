@@ -5,6 +5,7 @@
 #include <cmath>
 #include <functional>
 #include <map>
+#include <set>
 
 namespace ash::nif {
 
@@ -21,23 +22,15 @@ Vec3 mul(const Mat3& m, const Vec3& v) {
             m[6] * v[0] + m[7] * v[1] + m[8] * v[2]};
 }
 bool isAV(BlockType t) {
+    if (isNodeType(t)) return true;
     switch (t) {
-        case BlockType::NiNode: case BlockType::RootCollisionNode: case BlockType::NiBSAnimationNode:
-        case BlockType::NiBSParticleNode: case BlockType::NiBillboardNode: case BlockType::AvoidNode:
-        case BlockType::NiCamera: case BlockType::NiTextureEffect: case BlockType::NiTriShape:
+        case BlockType::NiPointLight: case BlockType::NiCamera: case BlockType::NiTextureEffect: case BlockType::NiTriShape:
         case BlockType::NiRotatingParticles: case BlockType::NiAutoNormalParticles:
             return true;
         default: return false;
     }
 }
-bool isNode(BlockType t) {
-    switch (t) {
-        case BlockType::NiNode: case BlockType::RootCollisionNode: case BlockType::NiBSAnimationNode:
-        case BlockType::NiBSParticleNode: case BlockType::NiBillboardNode: case BlockType::AvoidNode:
-            return true;
-        default: return false;
-    }
-}
+bool isNode(BlockType t) { return isNodeType(t); }
 }  // namespace
 
 Transform Transform::fromStored(const Mat3& m, const Vec3& t, float s, MatrixConvention c) {
@@ -192,6 +185,7 @@ std::vector<MeshPart> extractMeshes(const NifFile& nif, const ExtractOptions& op
     std::vector<uint8_t> visited(nif.blocks().size(), 0);
     using PropMap = std::map<BlockType, const NiProperty*>;
     std::vector<Transform> stored;  // where the file's nodes stand, for the skins of placed objects
+    std::set<int32_t> passable;     // what stands under a switch that turns collision off
 
     std::function<void(int32_t, const Transform&, PropMap, bool, bool, const std::string&)> walk =
         [&](int32_t ref, const Transform& parent, PropMap props, bool collision, bool hidden, const std::string& path) {
@@ -210,6 +204,8 @@ std::vector<MeshPart> extractMeshes(const NifFile& nif, const ExtractOptions& op
             // A volume walkers are to keep out of (lava, hot oil), neither drawn nor solid: spec/nif.md §10.1.
             if (o->type == BlockType::AvoidNode) return;
             if (isNode(o->type)) {
+                if (passable.count(ref) || (o->type == BlockType::NiCollisionSwitch && !(av->flags & 0x20)))
+                    for (int32_t child : static_cast<const NiNode*>(o)->children) passable.insert(child);
                 // A round picture of surroundings shines on everything under the node that holds it.
                 static const NiProperty shines{};
                 const auto effect = [&](int32_t at) {
@@ -235,6 +231,7 @@ std::vector<MeshPart> extractMeshes(const NifFile& nif, const ExtractOptions& op
             part.block = ref;
             part.toRoot = world;
             part.collision = collision;
+            part.walkedThrough = passable.count(ref) != 0;
             part.hidden = hidden;
             // Editor-only geometry (spec/nif.md §10): any node on the path named EditorMarker*.
             {
@@ -290,6 +287,24 @@ std::vector<MeshPart> extractMeshes(const NifFile& nif, const ExtractOptions& op
             m.vertexColors = !data->colors.empty();
             m.mirror = props.count(BlockType::NiTextureEffect) != 0;
             m.wireframe = props.count(BlockType::NiWireframeProperty) != 0;
+
+            // Drawn from both sides: the same again, turned about. What is cut out by its picture's alpha is drawn so anyway.
+            if (auto it = props.find(BlockType::NiStencilProperty); it != props.end() && static_cast<const NiStencilProperty*>(it->second)->draw == 3 &&
+                !m.hasAlphaProperty && !collision && shape->skin == kNullRef && part.bends.empty() && part.talk.moves.empty() && part.positions.size() < 32768) {
+                const auto n = uint16_t(part.positions.size());
+                const auto twice = [](auto& v) { const auto once = v; v.insert(v.end(), once.begin(), once.end()); };
+                twice(part.positions);
+                twice(part.normals);
+                twice(part.colors);
+                for (auto& set : part.uvSets) twice(set);
+                for (size_t i = part.normals.size() / 2; i < part.normals.size(); ++i)
+                    for (float& k : part.normals[i]) k = -k;
+                const size_t t = part.triangles.size();
+                for (size_t i = 0; i < t; ++i) {
+                    const auto& [a, b, c] = part.triangles[i];
+                    part.triangles.push_back({uint16_t(a + n), uint16_t(c + n), uint16_t(b + n)});
+                }
+            }
 
             // Skinning (spec §8).
             if (const auto* si = nif.get<NiSkinInstance>(shape->skin);

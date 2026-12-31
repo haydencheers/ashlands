@@ -67,15 +67,15 @@ bool DirectoryLayer::open(const std::string& root, std::string& err, LayerKind k
     index_.clear();
     std::error_code ec;
     const fs::path base = pathFromUtf8(root);
+    const size_t inside = base.generic_u8string().size();
     if (!fs::is_directory(base, ec)) { err = "not a folder: " + root; return false; }
     // Only sub-folders: the top level holds the masters and archives, which are not assets (spec/vfs.md §3).
     for (fs::directory_iterator top(base, ec), end; !ec && top != end; top.increment(ec)) {
         if (!top->is_directory(ec)) continue;
         for (fs::recursive_directory_iterator it(top->path(), ec), rend; !ec && it != rend; it.increment(ec)) {
             if (!it->is_regular_file(ec)) continue;
-            const fs::path rel = fs::relative(it->path(), base, ec);
-            if (ec) break;
-            const auto relU8 = rel.generic_u8string();
+            // (fs::relative asks the disk about every part of both paths: ten seconds for a mod of 54,000 files)
+            const auto relU8 = it->path().generic_u8string().substr(inside);
             const auto diskU8 = it->path().u8string();
             Entry e;
             e.virtualPath = FileSystem::normalize(std::string(relU8.begin(), relU8.end()));

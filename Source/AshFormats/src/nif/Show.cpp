@@ -13,7 +13,8 @@ namespace {
 
 bool showHolds(BlockType t) {
     switch (t) {
-        case BlockType::NiNode: case BlockType::NiBSAnimationNode: case BlockType::NiBSParticleNode: case BlockType::NiBillboardNode: return true;
+        case BlockType::NiNode: case BlockType::NiBSAnimationNode: case BlockType::NiBSParticleNode: case BlockType::NiBillboardNode:
+        case BlockType::NiSwitchNode: case BlockType::NiLODNode: case BlockType::NiCollisionSwitch: case BlockType::NiSortAdjustNode: return true;
         default: return false;
     }
 }

@@ -73,6 +73,7 @@ private:
 	TArray<FAshMapPlace> KnownPlaces() const;
 	void Note(const FString& Mark);
 public:
+	void ExploreAll();
 	void Explore(const FVector2D& At, float Radius);  // original units
 private:
 	void BuildClear();

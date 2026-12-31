@@ -68,6 +68,30 @@ struct NiNode : NiAVObject {
     std::vector<int32_t> effects;
 };
 
+// NiSwitchNode and NiLODNode: only one of the branches is there at a time. `children` holds that one, so that whoever walks the scene
+// needs to know nothing of it; NifFile::turn puts another in its place.
+struct NiSwitchNode : NiNode {
+    std::vector<int32_t> branches;
+    uint32_t index = 0;
+};
+// Whether a block of this type is an NiNode.
+inline bool isNodeType(BlockType t) {
+    switch (t) {
+        case BlockType::NiNode: case BlockType::RootCollisionNode: case BlockType::NiBSAnimationNode:
+        case BlockType::NiBSParticleNode: case BlockType::NiBillboardNode: case BlockType::AvoidNode:
+        case BlockType::NiSwitchNode: case BlockType::NiLODNode: case BlockType::NiCollisionSwitch: case BlockType::NiSortAdjustNode:
+            return true;
+        default: return false;
+    }
+}
+
+struct NiPointLight : NiAVObject {
+    std::vector<int32_t> affectedNodes;
+    float dimmer = 0;
+    Vec3 ambient{}, diffuse{}, specular{};
+    Vec3 attenuation{};
+};
+
 struct NiCamera : NiAVObject {
     std::array<float, 6> frustum{};  // left, right, top, bottom, near, far
     std::array<float, 4> viewport{};
@@ -157,6 +181,12 @@ struct NiProperty : NiObjectNET {
 struct NiMaterialProperty : NiProperty {
     Vec3 ambient{}, diffuse{}, specular{}, emissive{};
     float glossiness = 0, alpha = 1;
+};
+
+struct NiStencilProperty : NiProperty {
+    uint8_t enabled = 0;
+    std::array<uint32_t, 6> test{};
+    uint32_t draw = 0;  // 3: both sides
 };
 
 struct NiAlphaProperty : NiProperty {
@@ -252,6 +282,11 @@ struct NiSingleDataController : NiTimeController {
     int32_t data = kNullRef;
     uint16_t unknownShort = 0;  // NiUVController
     uint8_t unknownByte = 0;    // NiGeomMorpherController
+};
+struct NiFlipController : NiTimeController {
+    uint32_t slot = 0;
+    float start = 0, each = 0;  // seconds one picture stays
+    std::vector<int32_t> sources;
 };
 struct NiPathController : NiTimeController {
     int32_t bankDir = 0;
@@ -351,6 +386,8 @@ public:
     NifFile& operator=(NifFile&&) = default;
 
     bool parse(const uint8_t* data, size_t size, NifError& err);
+    // Turns every switch of this name (in any case) to its given branch, or to its first if it has fewer; false when there is none.
+    bool turn(const std::string& switchName, uint32_t branch);
 
     const std::string& headerLine() const { return headerLine_; }
     uint32_t version() const { return version_; }

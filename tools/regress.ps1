@@ -178,7 +178,7 @@ function Start-Job2($J) {
         $Files = @($J.Names | ForEach-Object { $Cases[$_].File.FullName } | Select-Object -Unique)
         [IO.File]::WriteAllLines("$Base.plan", @($Files + @($J.Names | ForEach-Object { "only $_" })))
         if (Test-Path $J.Results) { Remove-Item $J.Results -Force }
-        $More = if ($Cases[$J.Names[0]].Tags -match '\bplugins\b') { @("-AshMods=`"$Root\build\test-mods`"") } else { @() }
+        $More = if ($Cases[$J.Names[0]].Tags -match '\bplugins\b') { @("-AshMods=`"$Root\build\test-mods`"", "-AshFarMoves") } else { @() }
         $J.Game = Start-Game "/Engine/Maps/Entry?AshCell=imperial_prison_ship" (@("-AshCases=`"$Base.plan`"", "-AshResults=`"$($J.Results)`"") + $More) $J.Log "Regress$($script:Runs)"
         $J.Lines = 0
     }

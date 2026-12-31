@@ -25,6 +25,7 @@
 #include "Animation/MorphTarget.h"
 #include "Animation/Skeleton.h"
 #include "Components/CapsuleComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "GameFramework/Character.h"
@@ -81,6 +82,7 @@ UAshPoseComponent::UAshPoseComponent()
 
 void UAshPoseComponent::SetSkinnedAssetAndUpdate(USkinnedAsset* NewMesh, bool bReinitPose)
 {
+	bPosed = false;
 	Super::SetSkinnedAssetAndUpdate(NewMesh, bReinitPose);
 	if (NewMesh) Layers.Find(NewMesh->GetRefSkeleton());
 	const USkeletalMesh* Own = Cast<USkeletalMesh>(NewMesh);
@@ -172,6 +174,21 @@ bool UAshPoseComponent::IsSeen() const
 	return bPerson && P && FVector::DistSquared(P->GetActorLocation(), GetComponentLocation()) < FMath::Square(kPeopleNear);
 }
 
+// Seconds from one pose to the next. Each new pose has every piece of the body bent again by the graphics card, some twenty of them, and in a
+// town of a hundred and fifty people that took longer than all the rest of the picture. "Seen" counts whoever throws a shadow or meets a
+// ray, so most of them: those far off, and those not on the screen themselves, move in larger steps.
+static TAutoConsoleVariable<int32> CVarAshPoseAll(TEXT("Ash.PoseAll"), 0, TEXT("1: everyone takes a new pose every frame, however far away"));
+float UAshPoseComponent::PoseEvery() const
+{
+	if (!FApp::CanEverRender() || CVarAshPoseAll.GetValueOnGameThread()) return 0.f;
+	const APlayerCameraManager* Eye = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0);
+	if (!Eye || !GetOwner() || GetOwner() == UGameplayStatics::GetPlayerPawn(GetWorld(), 0)) return 0.f;
+	const double Away = FVector::Dist(Eye->GetCameraLocation(), GetComponentLocation());
+	const bool bOnScreen = GetWorld()->GetTimeSeconds() - GetLastRenderTimeOnScreen() < 0.3f;
+	if (!bOnScreen) return Away < 1500.0 ? 1.f / 20.f : 1.f / 8.f;
+	return Away < 1500.0 ? 0.f : Away < 3000.0 ? 1.f / 30.f : Away < 6000.0 ? 1.f / 20.f : 1.f / 12.f;
+}
+
 void UAshPoseComponent::Play(UAshClip* Clip, bool bLoop)
 {
 	// Only from a pose someone can see: an unseen actor's bones are stale.
@@ -260,6 +277,7 @@ void UAshPoseComponent::Pose()
 			Base[I].Blend(New, FadeFrom[I], Before);
 		}
 	}
+	SincePose = 0.f;
 	BoneSpaceTransforms = Base;
 	if (bPerson)
 	{
@@ -267,6 +285,7 @@ void UAshPoseComponent::Pose()
 		Layers.Feet(BoneSpaceTransforms, Lift, Slope, Ground);
 	}
 	RefreshBoneTransforms();
+	bPosed = true;
 	Bend();
 }
 
@@ -464,7 +483,8 @@ void UAshPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	else WasAt = FVector::ZeroVector;
 	if (bEnded && !bFading)
 	{
-		if (bLives && !(Me && Me->FindComponentByClass<UAshCombatComponent>() && Me->FindComponentByClass<UAshCombatComponent>()->IsDead() && Ground <= 0.f)) Pose();
+		SincePose += DeltaTime;
+		if (bLives && SincePose >= PoseEvery() && !(Me && Me->FindComponentByClass<UAshCombatComponent>() && Me->FindComponentByClass<UAshCombatComponent>()->IsDead() && Ground <= 0.f)) Pose();
 		return;
 	}
 	Fade = FMath::Max(0.f, Fade - DeltaTime);
@@ -490,7 +510,9 @@ void UAshPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	else if (!bEnded)
 		FireNotifies(From, Time);
 	// Actors out of sight keep their clock but skip the pose (a fade still finishes, so it never sticks half way).
-	if (bFading || IsSeen()) Pose();
+	SincePose += DeltaTime;
+	const bool bLast = (bFading && Fade <= 0.f) || (!bEnded && !bLooping && Time >= Current->Length);  // how it is to stay
+	if (bLast || ((bFading || IsSeen()) && SincePose >= PoseEvery())) Pose();
 }
 
 // Ash.Sit <person> [cm]: the player stands before someone, eye to eye, both in soft white light, to look at a face. Ash.Sit

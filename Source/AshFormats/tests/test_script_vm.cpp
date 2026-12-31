@@ -723,3 +723,42 @@ TEST(script_vm_the_ending_starts) {
     w.frame(w.object("bucket", "DagothDoorDetector", db.findScript("DagothDoorDetector")->source));
     CHECK(w.vm.scriptRunning("EndGame"));
 }
+
+// Ways of writing met in Tamriel Rebuilt, Project Cyrodiil and Stormrider Expanded.
+TEST(script_writing_of_plugins) {
+    World w;
+    const RefHandle r = w.object("thing", "s", R"(begin s
+short "State"
+short a
+short b
+float turn
+float root
+float more
+set "State" to 3
+set a to ( "State" + 1 )
+set turn to 5
+if ( a == 9 )
+    set b to 1
+else
+    set b to 2
+elseif ( a == 4 )
+    set b to 3
+endif
+set root to ( 6 / GetSquareRoot ( ( a * 2 ) + 1 ) )
+set more to ( GetAngle z + a )
+SetDisposition a * 2
+Rotate, z, -turn
+end s
+)");
+    CHECK(w.frame(r) == RunStatus::Ok);
+    CHECK_NEAR(w.var("thing", "State"), 3);
+    CHECK_NEAR(w.var("thing", "a"), 4);
+    CHECK_NEAR(w.var("thing", "b"), 2);  // the else was taken; what comes after it is never reached
+    bool disposed = false, rotated = false, asked = false;
+    for (const std::string& c : w.callTexts()) {
+        disposed |= c.find("SetDisposition") != std::string::npos && c.find("8") != std::string::npos;
+        asked |= c.find("GetAngle") != std::string::npos && c.find('4') == std::string::npos;  // the axis alone, not "z + a"
+        rotated |= c.find("otate") != std::string::npos && c.find("-5") != std::string::npos;
+    }
+    CHECK(disposed && rotated && asked);
+}

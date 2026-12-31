@@ -20,14 +20,7 @@ std::string lower(std::string s) {
     for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
     return s;
 }
-bool isBoneNode(BlockType t) {
-    switch (t) {
-        case BlockType::NiNode: case BlockType::NiBSAnimationNode: case BlockType::NiBSParticleNode:
-        case BlockType::NiBillboardNode: case BlockType::AvoidNode:
-            return true;
-        default: return false;  // RootCollisionNode subtrees are not part of the skeleton
-    }
-}
+bool isBoneNode(BlockType t) { return isNodeType(t) && t != BlockType::RootCollisionNode; }  // whose subtrees are not part of the skeleton
 std::vector<std::string> splitPath(const std::string& p) {
     std::vector<std::string> out;
     size_t s = 0;

@@ -6,6 +6,10 @@
 #pragma once
 
 #include "CoreMinimal.h"
+
+#include <string>
+#include <vector>
+
 #include "AshCells.h"
 #include "GameFramework/Actor.h"
 #include "AshWorld.generated.h"
@@ -73,6 +77,7 @@ public:
 	void LoadAround(const FVector& Location, bool bBlock);
 	void LogCells() const;
 	// Actors made later for a loaded cell, to go when it does.
+	static void Crossed(AActor* A, bool bKnown = false);  // a script has moved it: it may stand in another cell now
 	bool Adopt(FIntPoint Cell, const TArray<TWeakObjectPtr<AActor>>& Actors)
 	{
 		TArray<TWeakObjectPtr<AActor>>* Mine = Built.Find(Cell);
@@ -87,7 +92,18 @@ public:
 		for (auto& [Cell, Actors] : Built) Actors.Remove(Actor);
 	}
 
+	// Cells whose far things are not there yet, in blocks of eight by eight (with plugins only: AshExterior.cpp).
+	TMap<FIntPoint, TArray<FIntPoint>> FarBlocks;
+	bool bFarMoves = false;  // far things come and go with the player: a world too large to have them all
+	int32 FarToCome() const { return FarBlocks.Num() + (FarNow.IsEmpty() ? 0 : 1); }
 private:
+	friend class FAshFarThings;
+	TMap<TPair<UStaticMesh*, FIntPoint>, int32> FarOf;  // of DistantComponents, by model and by country of 32 x 32 cells
+	FIntPoint FarFrom = FIntPoint(MAX_int32, MAX_int32);
+	TArray<FIntPoint> FarNow;             // the block being made ready
+	std::vector<std::string> FarModels;   // and what it still wants loaded
+	void FarStep(FIntPoint Around);
+	void FarLeave(FIntPoint Around);  // takes down the countries left behind
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	// The player stands on land that is not there yet: held in place, with a sign on the screen, until it is.
 	bool bCatchingUp = false;
@@ -121,6 +137,8 @@ private:
 	TSet<FIntPoint> BegunCells;
 	void SetCellInstancesHidden(FAshCellInstances& C, bool bHide);
 	TSet<FIntPoint> HiddenDistantCells;
+	TSet<int32> FarTouched;  // of DistantComponents, since the card was last told
+	void TellFar();
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> DistantMaterial;
 	int32 ClipRadius = -2;
 	FIntPoint ClipCentre = FIntPoint(MAX_int32, MAX_int32);

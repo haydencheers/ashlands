@@ -10,13 +10,7 @@ namespace ash::nif {
 namespace {
 
 bool isParticles(BlockType t) { return t == BlockType::NiRotatingParticles || t == BlockType::NiAutoNormalParticles; }
-bool holds(BlockType t) {
-    switch (t) {
-        case BlockType::NiNode: case BlockType::RootCollisionNode: case BlockType::NiBSAnimationNode:
-        case BlockType::NiBSParticleNode: case BlockType::NiBillboardNode: return true;
-        default: return false;
-    }
-}
+bool holds(BlockType t) { return isNodeType(t) && t != BlockType::AvoidNode; }
 bool places(BlockType t) { return holds(t) || t == BlockType::AvoidNode || t == BlockType::NiTriShape || isParticles(t); }
 
 // (The game is built without run-time type information: blocks are told apart by their type.)

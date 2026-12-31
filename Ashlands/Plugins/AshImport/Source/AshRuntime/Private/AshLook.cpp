@@ -85,7 +85,7 @@ void AshLook::Refresh()
 	if (b)
 	{
 		// A town's shapes need more than the engine's 400 MB; it says so in red on the screen from a fifth of it on.
-		Set(TEXT("r.RayTracing.ResidentGeometryMemoryPoolSizeInMB"), 1024);
+		Set(TEXT("r.RayTracing.ResidentGeometryMemoryPoolSizeInMB"), 2048);  // the towns of the large plugins want 1.1 GB
 		Set(TEXT("r.RayTracing.Debug.GeometryMemoryPool.AlwaysResidentWarningPercentage"), 80);
 	}
 	UE_LOG(LogAshLook, Display, TEXT("Light: %s%s"), b ? TEXT("unreal") : TEXT("classic"), Supported() ? TEXT("") : TEXT(" (no ray tracing here)"));

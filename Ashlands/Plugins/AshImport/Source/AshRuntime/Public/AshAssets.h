@@ -65,6 +65,7 @@ struct FAshRuntimeMesh
 	bool bPackable = false;     // an art pack replaces it or one of its textures
 	bool bEditorOnly = false;   // only EditorMarker geometry: hidden in game, still collides (docs/importer.md "Markers")
 	bool bNoCollision = false;  // NC marker, empty RootCollisionNode or swamp scum
+	bool bNight = false, bPicked = false;  // has a look for the night, or for a plant that was picked (AshTurning.h)
 	FVector LightAt = FVector::ZeroVector;  // where a lamp's light comes from, in the mesh's own space
 };
 
@@ -166,6 +167,7 @@ public:
 	float ModelRadius(const std::string& ModelPath);
 	// A model the far view stands on: it is wanted again at every step outdoors, and stays.
 	void KeepForFar(const UStaticMesh* Mesh) { FarModels.Add(Mesh); }
+	void LetGoOfFar() { FarModels.Reset(); }  // to be told again of those still wanted
 
 private:
 	UPROPERTY() TMap<int32, TObjectPtr<UStaticMesh>> SquaresMade;

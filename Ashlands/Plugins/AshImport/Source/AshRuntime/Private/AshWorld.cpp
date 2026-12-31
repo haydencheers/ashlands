@@ -169,6 +169,7 @@ void AAshWorldStreamer::Tick(float DeltaTime)
 	}
 	{ FAshLong Long(TEXT("Building")); BuildSome(); }
 	UpdateDistantClip(C);
+	{ FAshLong Long(TEXT("Far blocks")); FarStep(C); }
 	{ FAshLong Long(TEXT("Distant things")); UpdateDistantStatics(); }
 	BeginPlayOfLoadedCells();
 	// The sea is one plane that follows the player, snapped to its texture repeat (1024 units) so it does not swim.
@@ -305,9 +306,14 @@ void AAshWorldStreamer::LookAgainFar()
 		for (int32 I = 0; I < C.Instances.Num(); ++I)
 			if (GoneFar(C, I) != C.Gone[I]) { SetCellInstancesHidden(C, false); bChanged = true; break; }
 	}
-	if (bChanged)
-		for (UHierarchicalInstancedStaticMeshComponent* Comp : DistantComponents)
-			if (Comp) Comp->MarkRenderStateDirty();
+	if (bChanged) TellFar();
+}
+
+void AAshWorldStreamer::TellFar()
+{
+	for (const int32 I : FarTouched)
+		if (DistantComponents.IsValidIndex(I) && DistantComponents[I]) DistantComponents[I]->MarkRenderStateDirty();
+	FarTouched.Reset();
 }
 
 void AAshWorldStreamer::SetCellInstancesHidden(FAshCellInstances& C, bool bHide)
@@ -319,6 +325,7 @@ void AAshWorldStreamer::SetCellInstancesHidden(FAshCellInstances& C, bool bHide)
 			C.Gone[I] = GoneFar(C, I);
 			if (bHide || C.Gone[I]) T.SetScale3D(FVector(0.001));  // too small to be drawn, but no step on the card divides by nothing
 			Comp->UpdateInstanceTransform(C.Instances[I], T, /*bWorldSpace*/ true, /*bMarkRenderStateDirty*/ false, /*bTeleport*/ true);
+			FarTouched.Add(C.Components[I]);
 		}
 }
 
@@ -339,9 +346,7 @@ void AAshWorldStreamer::UpdateDistantStatics()
 			if (FAshCellInstances* C = DistantCells.Find(*It)) { SetCellInstancesHidden(*C, false); bChanged = true; }
 			It.RemoveCurrent();
 		}
-	if (bChanged)
-		for (UHierarchicalInstancedStaticMeshComponent* Comp : DistantComponents)
-			if (Comp) Comp->MarkRenderStateDirty();
+	if (bChanged) TellFar();
 }
 
 void AAshWorldStreamer::BeginPlayOfLoadedCells()
@@ -427,6 +432,38 @@ void AAshWorldStreamer::BuildCell(FIntPoint Cell)
 	if (Unfinished.Contains(Cell)) { FinishCell(Cell); return; }
 	TArray<TWeakObjectPtr<AActor>>& Actors = Built.Add(Cell);
 	FAshCellBuilder::BuildExterior(GetWorld(), Cell.X, Cell.Y, Actors);
+}
+
+// Something a script moves has come into another cell, as a ship under way: from now on it belongs there, here and in a save. It went with the
+// cell it began in otherwise, once that was far enough behind.
+void AAshWorldStreamer::Crossed(AActor* A, bool bKnown)
+{
+	UWorld* World = A ? A->GetWorld() : nullptr;
+	UAshReferenceComponent* Ref = A ? A->FindComponentByClass<UAshReferenceComponent>() : nullptr;
+	UAshReferenceState* State = Ref ? UAshReferenceState::Get(A) : nullptr;
+	if (!State || !FAshCellBuilder::IsExteriorUrl(World)) return;
+	const FVector At = FVector(A->GetActorLocation().X, -A->GetActorLocation().Y, A->GetActorLocation().Z) / AshConvert::DefaultUnitScale;
+	const FString Label = FAshCellBuilder::CellLabel(World, At, true), Key = Ref->Key();
+	const FAshPlacement* Before = State->Moved.Find(Key);
+	if (!bKnown && (Before ? Before->Cell : Ref->Cell).Equals(Label, ESearchCase::IgnoreCase)) return;
+	TActorIterator<AAshWorldStreamer> Streamer(World);
+	if (!Streamer) return;
+	TArray<TWeakObjectPtr<AActor>>* To = Streamer->Built.Find(Streamer->CellAt(A->GetActorLocation()));
+	if (!To) return;  // no land there yet: asked again when it moves on
+	for (auto& [Cell, Actors] : Streamer->Built) Actors.RemoveSingleSwap(A);
+	To->AddUnique(A);
+	FAshPlacement P;
+	if (Before) P = *Before;
+	else
+	{
+		P.BaseId = Ref->BaseId.ToString();
+		P.Origin = Ref->Cell;
+		P.RefNum = Ref->RefNum;
+	}
+	P.Cell = Label;
+	P.Position = At;
+	State->Moved.Add(Key, P);
+	UE_LOG(LogAshWorld, Verbose, TEXT("%s has come to %s"), *P.BaseId, *Label);
 }
 
 void AAshWorldStreamer::UnloadCell(FIntPoint Cell)

@@ -377,7 +377,8 @@ Made for [the tests](testing.md), which press buttons and fill windows this way.
 | `Ash.MapNote` | `<x> <y>` | As a double click on the open map of your surroundings, in the original's units. | `Ash.MapNote 0 0` |
 | `Ash.Days` | `<n>` | That many days go by where you stand, one after another. Nobody rests or heals. **Saved.** | `Ash.Days 10` |
 | `Ash.CheckShapes` | | Looks for shapes and places a card tracing rays could choke on; the log says what. | `Ash.CheckShapes` |
-| `Ash.MapSeen` | `<cells>` | The land that many cells around you counts as explored on the map. **Saved.** | `Ash.MapSeen 10` |
+| `Ash.PoseAll` | `<0\|1>` | 1: everybody takes a new pose in every frame, however far away. To measure what it costs. | `Ash.PoseAll 1` |
+| `Ash.MapSeen` | `<cells>\|all` | The land that many cells around you, or all there is, counts as explored on the map. **Saved.** | `Ash.MapSeen 10` |
 | `Ash.MapZoom` | `<x> <y> <notches>` | Turns the wheel over that part (0 to 1) of the open map. | `Ash.MapZoom 0.5 0.5 2` |
 | `Ash.OptionPick` | `<start of a row>` | Chooses in the open options. | `Ash.OptionPick Frames` |
 | `Ash.TitlePick` | `<row or "new">` | Chooses on the title screen. **The lowest row ends the game.** | `Ash.TitlePick 0` |

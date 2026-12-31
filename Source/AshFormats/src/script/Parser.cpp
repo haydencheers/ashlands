@@ -204,7 +204,7 @@ private:
         const std::string& kw = peek().text;
         s.varType = iequals(kw, "short") ? VarType::Short : iequals(kw, "long") ? VarType::Long : VarType::Float;
         advance();
-        if (peek().kind != TokKind::Name) return fail("declaration without a name");
+        if (peek().kind != TokKind::Name && peek().kind != TokKind::String) return fail("declaration without a name");  // short "DoorState", in plugins
         s.name = peek().text;
         advance();
         finishLine();
@@ -230,10 +230,8 @@ private:
                 s.objectQuoted = quoted;
                 s.name = peek().text;
                 advance();
-            } else if (quoted) {
-                return fail("set target is a string");
             } else {
-                s.name = first;
+                s.name = first;  // set "SomeState" to 1, as plugins write it
             }
         } else {
             return fail("set without a target");
@@ -289,7 +287,8 @@ private:
                 if (!atEol()) note(Tolerance::ElseJunk, set ? peek().text : restOfLine());
                 if (!set) nextLine();
                 term = parseBlock(b.body, Block::If);
-                if (term == LineKind::ElseIf || term == LineKind::Else) return fail("else-branch followed by another branch");
+                // Another branch after the else is never reached: the else is taken whenever none before it was.
+                if (term == LineKind::ElseIf || term == LineKind::Else) note(Tolerance::UnmatchedTerminator, peek().text + " after else");
             } else if (term == LineKind::EndIf) {
                 advance();
                 finishLine();
@@ -396,8 +395,21 @@ private:
                                   call.text + " has " + std::to_string(call.children.size()) + " of " + std::to_string(sig.minArgs)});
     }
 
-    // One argument: a literal, a name, object.variable, -number or a parenthesised expression.
+    // One argument; with * / or + behind it a sum of several (a minus begins the next one).
     Expr parseArgument() {
+        Expr e = parseOneArgument();
+        while (!failed_ && e.kind != ExprKind::String && (isOp(Op::Star) || isOp(Op::Slash) || isOp(Op::Plus))) {
+            const BinOp op = isOp(Op::Star) ? BinOp::Mul : isOp(Op::Slash) ? BinOp::Div : BinOp::Add;
+            const int line = peek().line;
+            advance();
+            Expr rhs = parseOneArgument();
+            e = binary(op, std::move(e), std::move(rhs), line);
+        }
+        return e;
+    }
+
+    // A literal, a name, object.variable, -number, -name or a parenthesised expression.
+    Expr parseOneArgument() {
         Expr e;
         e.line = peek().line;
         const Token& t = peek();
@@ -407,6 +419,16 @@ private:
             e.number = -peek().number;
             e.isInteger = peek().isInteger;
             advance();
+            return e;
+        }
+        if (t.kind == TokKind::Op && t.op == Op::Minus && isOp(Op::Minus, 1) && peek(2).kind == TokKind::Number) {  // --63.4: one too many
+            advance();
+            return parseOneArgument();
+        }
+        if (t.kind == TokKind::Op && t.op == Op::Minus && (peek(1).kind == TokKind::Name || isOp(Op::LParen, 1))) {
+            advance();
+            e.kind = ExprKind::Negate;
+            e.children.push_back(parseOneArgument());
             return e;
         }
         if (t.kind == TokKind::Op && t.op == Op::LParen) return parsePrimary();
@@ -519,6 +541,7 @@ private:
         return false;
     }
 
+    // Within a sum what follows an argument belongs to the sum: ( GetAngle Z + 5 ).
     void parseCallArgs(Expr& call) {
         const FunctionSig* sig = findFunction(call.text);
         int maxArgs = sig ? (sig->maxArgs == kVariadic ? 1 << 30 : sig->maxArgs) : 1 << 30;
@@ -527,20 +550,21 @@ private:
             if (isOp(Op::Comma)) {
                 size_t save = pos_;
                 advance();
-                if (!argStart(i < minArgs)) {
+                if (!argStart(i < minArgs) && !(i < minArgs && isOp(Op::LParen))) {
                     pos_ = save;
                     break;
                 }
                 note(Tolerance::CommaSeparator, call.text);
             }
-            if (!argStart(i < minArgs)) break;
-            call.children.push_back(parseArgument());
+            // (GetSquareRoot ( x * x + 1 ): what it needs may stand in brackets)
+            if (!argStart(i < minArgs) && !(i < minArgs && isOp(Op::LParen))) break;
+            call.children.push_back(parseOneArgument());
         }
         if (!sig) return;
         // Words where an operator should follow are surplus arguments (GetDisabled "x" == 0).
         while (!failed_ && (argStart(false) || (isOp(Op::Comma) && argStart(false, 1)))) {
             if (isOp(Op::Comma)) advance();
-            call.children.push_back(parseArgument());
+            call.children.push_back(parseOneArgument());
         }
         checkArgCount(call, *sig);
     }
@@ -630,8 +654,8 @@ private:
                 e.objectQuoted = quoted;
                 return e;
             }
-            if (quoted) {
-                e.kind = ExprKind::String;
+            if (quoted) {  // by itself in a sum it is a variable: ( "SomeState" + 1 ), as plugins write it
+                e.kind = text.size() == 1 ? ExprKind::String : ExprKind::Name;  // (an axis: "z")
                 e.text = std::move(text);
                 return e;
             }

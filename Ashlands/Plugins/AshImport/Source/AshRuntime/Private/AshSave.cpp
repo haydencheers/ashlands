@@ -802,6 +802,8 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 
 	UAshScriptSubsystem& S = *GI->GetSubsystem<UAshScriptSubsystem>();
 	S.Globals.clear();
+	if (S.World())  // those of a plugin that came after the save begin as its data says
+		for (const auto& [Name, V] : S.World()->globals()) S.Globals[Name] = FMath::IsNaN(V) ? 0.0 : double(V);
 	for (const auto& [Name, V] : D.Globals)
 		S.Globals[SaveUtf8(Name)] = S.World() && S.World()->wholeGlobal(SaveUtf8(Name)) ? std::trunc(V) : V;  // saves from before D106
 	S.Journal = D.Journal;

@@ -33,6 +33,9 @@
 #include "GameFramework/PlayerStart.h"
 #include "Materials/Material.h"
 
+#include <set>
+#include <string>
+
 #include "ash/esm/WorldDatabase.h"
 #include "ash/script/Script.h"
 
@@ -117,23 +120,31 @@ AAshSky* ExteriorSky(UWorld* World, const ash::esm::WorldDatabase& Db)
 	return Clock;
 }
 
-// Every exterior static big enough to be seen from afar, as instances of one component per mesh.
-void ExteriorDistantStatics(UWorld* World, const ash::esm::WorldDatabase& Db, UAshAssetSubsystem& Assets, AAshWorldStreamer* Streamer)
+// Every exterior static of these cells big enough to be seen from afar, as instances of one component per mesh.
+} // namespace
+class FAshFarThings
 {
-	AActor* Holder = ExteriorSpawn<AActor>(World);
-	USceneComponent* Root = NewObject<USceneComponent>(Holder, TEXT("Root"));
-	Holder->SetRootComponent(Root);
-	Root->RegisterComponent();
+public:
+	static void Add(UWorld* World, const ash::esm::WorldDatabase& Db, UAshAssetSubsystem& Assets, AAshWorldStreamer* Streamer, const TArray<FIntPoint>& Cells);
+};
+void FAshFarThings::Add(UWorld* World, const ash::esm::WorldDatabase& Db, UAshAssetSubsystem& Assets, AAshWorldStreamer* Streamer, const TArray<FIntPoint>& Cells)
+{
+	if (Cells.IsEmpty()) return;
+	const FIntPoint Country(FMath::FloorToInt32(Cells[0].X / 32.0), FMath::FloorToInt32(Cells[0].Y / 32.0));
+	const double T0 = FPlatformTime::Seconds();
+	AActor* Holder = nullptr;
+	USceneComponent* Root = nullptr;
 	TMap<UStaticMesh*, int32> CompOf;
 	TArray<TArray<FTransform>> Pending;
 	TArray<TArray<FIntPoint>> PendingCells;
 	TArray<TArray<TPair<FString, bool>>> PendingKeys;
 	TMap<FString, bool> PutsUp;  // scripts that can bring a thing out: it is not there until they have
 	int32 Instances = 0;
-	for (const auto& [K, C] : Db.exteriors())
+	for (const FIntPoint& Cell : Cells)
 	{
-		const FIntPoint Cell(K.first, K.second);
-		for (const ash::esm::PlacedRef& P : C.refs)
+		const ash::esm::MergedCell* C = Db.findExterior(Cell.X, Cell.Y);
+		if (!C) continue;
+		for (const ash::esm::PlacedRef& P : C->refs)
 		{
 			const ash::esm::CellRef& Ref = P.ref;
 			const ash::esm::BaseObject* Base = Db.findBase(Ref.baseId);
@@ -174,10 +185,22 @@ void ExteriorDistantStatics(UWorld* World, const ash::esm::WorldDatabase& Db, UA
 			++Instances;
 		}
 	}
-	Streamer->DistantComponents.SetNum(Pending.Num());
 	for (const auto& [Mesh, Index] : CompOf)
 	{
-		UHierarchicalInstancedStaticMeshComponent* Comp = NewObject<UHierarchicalInstancedStaticMeshComponent>(Holder);
+		int32& Place = Streamer->FarOf.FindOrAdd({Mesh, Country}, INDEX_NONE);
+		UHierarchicalInstancedStaticMeshComponent* Comp = Place == INDEX_NONE ? nullptr : Streamer->DistantComponents[Place].Get();
+		if (!Comp)
+		{
+		if (!Holder)
+		{
+			Holder = ExteriorSpawn<AActor>(World);
+			Root = NewObject<USceneComponent>(Holder, TEXT("Root"));
+			Holder->SetRootComponent(Root);
+			Root->RegisterComponent();
+		}
+		Place = Streamer->DistantComponents.AddDefaulted();
+		Comp = NewObject<UHierarchicalInstancedStaticMeshComponent>(Holder);
+		Streamer->DistantComponents[Place] = Comp;
 		Comp->SetStaticMesh(Mesh);
 		Comp->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
 		Comp->SetCastShadow(false);
@@ -186,11 +209,12 @@ void ExteriorDistantStatics(UWorld* World, const ash::esm::WorldDatabase& Db, UA
 		Comp->SetMobility(EComponentMobility::Movable);  // instances are hidden and shown at run time
 		Comp->SetupAttachment(Root);
 		Comp->RegisterComponent();
+		}
 		const TArray<int32> Added = Comp->AddInstances(Pending[Index], /*bShouldReturnIndices*/ true, /*bWorldSpace*/ true);
 		for (int32 I = 0; I < Added.Num(); ++I)
 		{
 			FAshCellInstances& CI = Streamer->DistantCells.FindOrAdd(PendingCells[Index][I]);
-			CI.Components.Add(Index);
+			CI.Components.Add(Place);
 			CI.Instances.Add(Added[I]);
 			CI.Transforms.Add(Pending[Index][I]);
 			CI.Keys.Add(PendingKeys[Index][I].Key);
@@ -198,9 +222,19 @@ void ExteriorDistantStatics(UWorld* World, const ash::esm::WorldDatabase& Db, UA
 			CI.Gone.Add(false);
 			CI.bQuests |= !PendingKeys[Index][I].Key.IsEmpty();
 		}
-		Streamer->DistantComponents[Index] = Comp;
 	}
-	UE_LOG(LogAshExterior, Display, TEXT("Distant statics: %d instances of %d meshes"), Instances, Pending.Num());
+	UE_LOG(LogAshExterior, Display, TEXT("Distant statics: %d instances of %d meshes in %d cells, %.2f s"), Instances, Pending.Num(), Cells.Num(), FPlatformTime::Seconds() - T0);
+}
+
+namespace
+{
+// Whether this thing would be drawn from afar (the test of the above), and its model.
+bool ExteriorFarModel(const ash::esm::WorldDatabase& Db, const ash::esm::CellRef& Ref, std::string& Out)
+{
+	const ash::esm::BaseObject* Base = Db.findBase(Ref.baseId);
+	if (!Base || Base->model.empty() || (Base->type != ash::esm::BaseType::Static && Base->type != ash::esm::BaseType::Activator)) return false;
+	Out = Base->model;
+	return true;
 }
 
 // Every region with its weather and sounds, for the sky; which is which, by id.
@@ -237,6 +271,80 @@ void FAshCellBuilder::BuildRoomSky(UWorld* World, const ash::esm::MergedCell& Ce
 	Clock->Streets = Heights.Num() ? Heights[Heights.Num() / 4] : 0.f;
 	if (Clock->Fog) Clock->Fog->SetActorLocation(FVector(0.f, 0.f, Clock->Streets - 1000.f));
 	UE_LOG(LogAshExterior, Display, TEXT("Sky over '%s', streets at %.0f cm"), *ExteriorFromUtf8(Cell.header.name), Clock->Streets);
+}
+
+void AAshWorldStreamer::FarLeave(FIntPoint Around)
+{
+	constexpr int32 kGone = 44;  // cells to its near edge
+	const auto CountryOf = [](const FIntPoint& Cell) { return FIntPoint(FMath::FloorToInt32(Cell.X / 32.0), FMath::FloorToInt32(Cell.Y / 32.0)); };
+	const auto Left = [Around](const FIntPoint& Country)
+	{
+		return FMath::Max(FMath::Abs(Country.X * 32 + 16 - Around.X), FMath::Abs(Country.Y * 32 + 16 - Around.Y)) - 16 > kGone;
+	};
+	bool bAny = false;
+	for (auto It = FarOf.CreateIterator(); It; ++It)
+	{
+		if (!Left(It.Key().Value)) continue;
+		if (UHierarchicalInstancedStaticMeshComponent* Comp = DistantComponents[It.Value()]) Comp->DestroyComponent();
+		DistantComponents[It.Value()] = nullptr;
+		It.RemoveCurrent();
+		bAny = true;
+	}
+	if (!bAny) return;
+	for (auto It = DistantCells.CreateIterator(); It; ++It)
+		if (Left(CountryOf(It.Key())))
+		{
+			const FIntPoint Cell = It.Key();
+			FarBlocks.FindOrAdd(FIntPoint(FMath::FloorToInt32(Cell.X / 8.0), FMath::FloorToInt32(Cell.Y / 8.0))).AddUnique(Cell);
+			HiddenDistantCells.Remove(Cell);
+			It.RemoveCurrent();
+		}
+	if (UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(this))
+	{
+		Assets->LetGoOfFar();
+		for (const auto& [Of, Index] : FarOf) Assets->KeepForFar(Of.Key);
+	}
+	UE_LOG(LogAshExterior, Display, TEXT("Far country left behind: %d pieces stay, %d blocks to come"), FarOf.Num(), FarBlocks.Num());
+}
+
+void AAshWorldStreamer::FarStep(FIntPoint Around)
+{
+	if (!bFarMoves) return;
+	if (Around != FarFrom && FarNow.IsEmpty()) { FarFrom = Around; FarLeave(Around); }
+	if (FarBlocks.IsEmpty() && FarNow.IsEmpty()) return;
+	const ash::esm::WorldDatabase* Db = FAshCellBuilder::Records();
+	UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(this);
+	if (!Db || !Assets) return;
+	constexpr int32 kSeen = 32;       // cells: near four kilometres
+	constexpr double kShare = 0.003;  // s of a frame
+	const auto Off = [Around](const FIntPoint& Block) { return FMath::Max(FMath::Abs(Block.X * 8 + 4 - Around.X), FMath::Abs(Block.Y * 8 + 4 - Around.Y)); };
+	if (FarNow.IsEmpty())
+	{
+		const FIntPoint* Next = nullptr;
+		for (const auto& [Block, Cells] : FarBlocks) if (Off(Block) <= kSeen && (!Next || Off(Block) < Off(*Next))) Next = &Block;
+		if (!Next) return;
+		const FIntPoint Key = *Next;
+		FarNow = FarBlocks.FindAndRemoveChecked(Key);
+		FarModels.clear();
+		std::set<std::string> Known;
+		std::string Model;
+		for (const FIntPoint& Cell : FarNow)
+			if (const ash::esm::MergedCell* C = Db->findExterior(Cell.X, Cell.Y))
+				for (const ash::esm::PlacedRef& P : C->refs)
+					if (ExteriorFarModel(*Db, P.ref, Model) && Known.insert(Model).second) FarModels.push_back(Model);
+		return;
+	}
+	// The models first, a few each frame; then the block stands in one.
+	const double Until = FPlatformTime::Seconds() + kShare;
+	while (!FarModels.empty() && FPlatformTime::Seconds() < Until)
+	{
+		if (Assets->ModelRadius(FarModels.back()) * 1.5f >= kExteriorDistantRadius) Assets->StaticMesh(FarModels.back());
+		FarModels.pop_back();
+	}
+	if (!FarModels.empty()) return;
+	FAshFarThings::Add(GetWorld(), *Db, *Assets, this, FarNow);
+	for (const FIntPoint& Cell : FarNow) HiddenDistantCells.Remove(Cell);  // looked at again: some may be loaded by now
+	FarNow.Reset();
 }
 
 void FAshCellBuilder::BuildExteriorWorld(UWorld* World)
@@ -278,8 +386,29 @@ void FAshCellBuilder::BuildExteriorWorld(UWorld* World)
 		Streamer->DistantLand.Add(A);
 	}
 	const double T2 = FPlatformTime::Seconds();
-	ExteriorDistantStatics(World, *Db, *Assets, Streamer);
-	const double T3 = FPlatformTime::Seconds();
+	// The original's land is seen whole. With plugins there may be three times as much: what is near is there at once, the rest comes while one
+	// plays, the nearest first, and what is too far to be seen not before one gets there (FarStep).
+	{
+		FVector Near = Start.GetLocation();
+		if (const UAshTravelSubsystem* T = World->GetGameInstance()->GetSubsystem<UAshTravelSubsystem>())
+			if (FVector Coming; T->GetPendingArrival(Coming)) Near = Coming;
+		const FIntPoint Mid = Streamer->CellAt(Near);
+		static const bool bMoves = FParse::Param(FCommandLine::Get(), TEXT("AshFarMoves"));  // (tests: as in a large world)
+		const bool bAll = Db->exteriors().size() < 2200 && !bMoves;
+		TArray<FIntPoint> AtOnce;
+		for (const auto& [K, C] : Db->exteriors())
+		{
+			const FIntPoint Cell(K.first, K.second);
+			if (bAll || FMath::Max(FMath::Abs(Cell.X - Mid.X), FMath::Abs(Cell.Y - Mid.Y)) <= 8) AtOnce.Add(Cell);
+			else Streamer->FarBlocks.FindOrAdd(FIntPoint(FMath::FloorToInt32(Cell.X / 8.0), FMath::FloorToInt32(Cell.Y / 8.0))).Add(Cell);
+		}
+		TMap<FIntPoint, TArray<FIntPoint>> Countries;
+		for (const FIntPoint& Cell : AtOnce) Countries.FindOrAdd(bAll ? FIntPoint::ZeroValue : FIntPoint(FMath::FloorToInt32(Cell.X / 32.0), FMath::FloorToInt32(Cell.Y / 32.0))).Add(Cell);
+		for (const auto& [Country, Cells] : Countries) FAshFarThings::Add(World, *Db, *Assets, Streamer, Cells);
+		Streamer->bFarMoves = !bAll;
+	}
+	const double T3
+ = FPlatformTime::Seconds();
 
 	// Every region, and the region of every exterior cell. Their ambient sounds too.
 	const TMap<FString, int32> RegionIndex = ExteriorRegions(World, *Db, *Clock);

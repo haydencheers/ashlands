@@ -1,9 +1,11 @@
 #include "AshWorldFunctions.h"
+#include "AshWorld.h"
 #include "AshMoving.h"
 #include "AshCompanions.h"
 #include "AshServices.h"
 
 #include "AshCells.h"
+#include "AshHandy.h"
 #include "AshCombat.h"
 #include "AshFigure.h"
 #include "AshCombatComponent.h"
@@ -111,6 +113,7 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 			P.Origin = Self->Cell;
 			P.RefNum = Self->RefNum;
 		}
+		const FString Was = P.Cell.IsEmpty() ? Self->Cell : P.Cell;
 		P.Cell = bOutdoors ? FAshCellBuilder::CellLabel(W, At, true) : Cell;
 		P.Position = At;
 		P.Yaw = Yaw;
@@ -122,6 +125,7 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 		{
 			Me->SetActorLocationAndRotation(ToUnreal(At), FRotator(0.f, FMath::RadiansToDegrees(Yaw), 0.f), false, nullptr, ETeleportType::TeleportPhysics);
 			Self->PutAt = Me->GetActorTransform();
+			if (bOutdoors && !Was.Equals(P.Cell, ESearchCase::IgnoreCase)) AAshWorldStreamer::Crossed(Me, true);
 			if (UAshWanderComponent* Wc = Me->FindComponentByClass<UAshWanderComponent>()) Wc->Resume();
 		}
 		else if (Me) Me->Destroy();  // it is somewhere else now
@@ -336,6 +340,43 @@ bool AshWorldFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRef
 	if (Is(TEXT("EnableTeleporting"))) { State->Forbidden.Remove(TEXT("teleport")); return true; }
 	if (Is(TEXT("DisableLevitation"))) { State->Forbidden.Add(TEXT("levitate")); return true; }
 	if (Is(TEXT("EnableLevitation"))) { State->Forbidden.Remove(TEXT("levitate")); return true; }
+	if (Is(TEXT("FadeTo")))  // a share of darkness, 0 to 100, and how long it takes
+	{
+		if (PC && PC->PlayerCameraManager)
+		{
+			const float To = FMath::Clamp(float(Num(0)) / 100.f, 0.f, 1.f);
+			PC->PlayerCameraManager->StartCameraFade(PC->PlayerCameraManager->FadeAmount, To, FMath::Max(0.05f, float(Num(1))), FLinearColor::Black, false, To > 0.f);
+		}
+		return true;
+	}
+	if (Is(TEXT("CenterOnCell")) || Is(TEXT("COC")))  // into a room, by whichever door leads there, or to a place on the land by its name
+	{
+		UAshTravelSubsystem* Travel = GI->GetSubsystem<UAshTravelSubsystem>();
+		FTransform Door;
+		if (!Travel || !PC || !PC->GetPawn()) return true;
+		if (Db->findInterior(WfStr(Text(0))))
+		{
+			if (FAshCellBuilder::ArrivalInto(Text(0), Door)) Travel->Journey(PC, FAshCellBuilder::InteriorMap(Text(0)), Door, Text(0));
+			else FAshCellBuilder::OpenMap(W, FAshCellBuilder::InteriorMap(Text(0)));
+			return true;
+		}
+		for (const auto& [Grid, Cell] : Db->exteriors())
+			if (FString(UTF8_TO_TCHAR(Cell.header.name.c_str())).Equals(Text(0), ESearchCase::IgnoreCase))
+			{
+				ash::esm::DoorDestination To;
+				To.pos = {(Grid.first + 0.5f) * 8192.f, (Grid.second + 0.5f) * 8192.f, 600.f};
+				Travel->Journey(PC, FAshCellBuilder::ExteriorMap(), FAshCellBuilder::DoorArrival(To), Text(0));
+				break;
+			}
+		return true;
+	}
+	if (Is(TEXT("FixMe")))  // out of where one is stuck: a step up
+	{
+		if (Player) Player->SetActorLocation(Player->GetActorLocation() + FVector(0, 0, 130.0), false, nullptr, ETeleportType::TeleportPhysics);
+		return true;
+	}
+	if (Is(TEXT("ToggleMenus"))) { AshHandy::ToggleDisplay(GI); return true; }
+	if (Is(TEXT("MenuTest"))) return true;  // opens the original's windows by number, which are not ours
 	if (Is(TEXT("FadeIn")) || Is(TEXT("FadeOut")))
 	{
 		const bool bOut = Is(TEXT("FadeOut"));

@@ -79,6 +79,11 @@ public:
 	float EndSize(int32 Bone) const { return Current && Bone < Current->Bones ? float(Current->Keys[Current->Frames * Current->Bones + Bone].GetScale3D().X) : 1.f; }  // of a bone at the end of the clip (tests)
 	float BentBy() const { float Sum = 0.f; for (const float W : Bent) Sum += FMath::Abs(W); return BendAt.IsEmpty() ? -1.f : Sum; }  // (tests)
 	virtual void SetSkinnedAssetAndUpdate(USkinnedAsset* NewMesh, bool bReinitPose = true) override;
+	// The engine would work out every body again each frame, new pose or not; Pose() does so when there is one.
+	virtual bool ShouldUpdateTransform(bool bLODHasChanged) const override { return bLODHasChanged || !bPosed; }
+	bool bPosed = false;
+	float PoseEvery() const;
+	float SincePose = 1.f;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:

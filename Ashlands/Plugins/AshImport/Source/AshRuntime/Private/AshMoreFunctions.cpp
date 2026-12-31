@@ -183,6 +183,13 @@ bool AshMoreFunction(UAshScriptSubsystem& Scripts, const FString& Name, UAshRefe
 			if (Magic && bSomeone) Magic->ScriptEffect(Self, Effect, float(Num(0)), false);
 			return true;
 		}
+	static const TPair<const TCHAR*, int32> Kept[] = {{TEXT("SetParalysis"), 45}, {TEXT("SetChameleon"), 40}, {TEXT("ModChameleon"), 40}, {TEXT("SetWaterBreathing"), 0}, {TEXT("SetArmorBonus"), 3}};
+	for (const auto& [Fn, Effect] : Kept)
+		if (Is(Fn))
+		{
+			if (Magic && bSomeone) Magic->ScriptEffect(Self, Effect, float(Num(0)), Name.StartsWith(TEXT("Set"), ESearchCase::IgnoreCase));
+			return true;
+		}
 	if (Is(TEXT("RemoveEffects"))) { if (Magic && bSomeone) Magic->ScriptRemove(Self, int32(Num(0)), FString()); return true; }
 	if (Is(TEXT("RemoveSpellEffects"))) { if (Magic && bSomeone) Magic->ScriptRemove(Self, -1, Text(0)); return true; }
 	if (Is(TEXT("GetSpellReadied"))) return true;  // spells are cast with a key; none is held ready

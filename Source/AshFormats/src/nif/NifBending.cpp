@@ -7,10 +7,7 @@
 namespace ash::nif {
 
 namespace {
-bool bendIsNode(BlockType t) {
-    return t == BlockType::NiNode || t == BlockType::RootCollisionNode || t == BlockType::NiBSAnimationNode || t == BlockType::NiBSParticleNode ||
-           t == BlockType::NiBillboardNode || t == BlockType::AvoidNode;
-}
+bool bendIsNode(BlockType t) { return isNodeType(t); }
 bool bendIsPlaced(BlockType t) { return bendIsNode(t) || t == BlockType::NiTriShape; }
 
 struct BendNode {

@@ -68,3 +68,16 @@ do Ash.Load far
 travelled
 pause 1
 expect here ash_far_stone == 1
+
+# In a world made large by plugins, what stands far off comes nearest first and goes when it is left far behind; back again, it is there again.
+case: plugins-far-things-come-and-go
+tags: plugins
+cell: outdoors
+expect far-things -3,-2 >= 1
+wait far-things -2,6 >= 1 within 40
+do Ash.Goto 660000 660000 3000
+wait far-things -2,6 == 0 within 20
+expect far-things -3,-2 == 0
+do Ash.Goto -16000 92000 2000
+wait far-things -2,6 >= 1 within 40
+expect far-things -3,-2 >= 1

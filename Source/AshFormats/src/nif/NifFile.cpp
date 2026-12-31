@@ -292,9 +292,64 @@ std::unique_ptr<NiObject> readBlock(Reader& r, BlockType t) {
         case B::NiBSAnimationNode:
         case B::NiBSParticleNode:
         case B::NiBillboardNode:
-        case B::AvoidNode: {
+        case B::AvoidNode:
+        case B::NiCollisionSwitch: {
             auto o = std::make_unique<NiNode>();
             readNode(r, *o);
+            return o;
+        }
+        case B::NiSwitchNode:
+        case B::NiLODNode: {
+            auto o = std::make_unique<NiSwitchNode>();
+            readNode(r, *o);
+            o->index = r.u32();
+            if (t == B::NiLODNode) {
+                r.vec3();  // the middle the distance is measured from
+                const uint32_t n = r.u32();
+                if (!r.count(n, 8)) return o;
+                for (uint32_t i = 0; i < n; ++i) { r.f32(); r.f32(); }  // near and far; the nearest is the finest, and ours at any distance
+                o->index = 0;
+            }
+            o->branches = o->children;
+            o->children.clear();
+            if (o->index < o->branches.size()) o->children.push_back(o->branches[o->index]);
+            return o;
+        }
+        case B::NiSortAdjustNode: {
+            auto o = std::make_unique<NiNode>();
+            readNode(r, *o);
+            r.u32();  // how to sort
+            r.i32();  // by what
+            return o;
+        }
+        case B::NiAlphaAccumulator: return std::make_unique<NiObject>();  // nothing in it
+        case B::NiPointLight: {
+            auto o = std::make_unique<NiPointLight>();
+            readAV(r, *o);
+            o->affectedNodes = r.refList();
+            o->dimmer = r.f32();
+            o->ambient = r.vec3();
+            o->diffuse = r.vec3();
+            o->specular = r.vec3();
+            o->attenuation = r.vec3();
+            return o;
+        }
+        case B::NiStencilProperty: {
+            auto o = std::make_unique<NiStencilProperty>();
+            readNET(r, *o);
+            o->flags = r.u16();
+            o->enabled = r.u8();
+            for (uint32_t& v : o->test) v = r.u32();  // function, reference, mask, and what to do on failing, on failing by depth, on passing
+            o->draw = r.u32();
+            return o;
+        }
+        case B::NiFlipController: {
+            auto o = std::make_unique<NiFlipController>();
+            readController(r, *o);
+            o->slot = r.u32();
+            o->start = r.f32();
+            o->each = r.f32();
+            o->sources = r.refList();
             return o;
         }
         case B::NiCamera: {
@@ -618,6 +673,7 @@ std::unique_ptr<NiObject> readBlock(Reader& r, BlockType t) {
             if (numRot > 0) {
                 o->rotationType = r.u32();
                 if (o->rotationType == 4) {
+                    r.f32();  // the order of the axes, always 0
                     for (auto& g : o->xyzRotations) readKeyGroup(r, g);
                 } else if (r.count(numRot, 20)) {
                     o->rotations.resize(numRot);
@@ -792,6 +848,25 @@ bool NifFile::parse(const uint8_t* data, size_t size, NifError& err) {
             return false;
         }
     return true;
+}
+
+bool NifFile::turn(const std::string& switchName, uint32_t branch) {
+    const auto same = [&](const std::string& a) {
+        if (a.size() != switchName.size()) return false;
+        for (size_t i = 0; i < a.size(); ++i)
+            if ((a[i] | 32) != (switchName[i] | 32)) return false;
+        return true;
+    };
+    bool any = false;
+    for (const auto& b : blocks_) {
+        if (b->type != BlockType::NiSwitchNode) continue;
+        auto& s = static_cast<NiSwitchNode&>(*b);
+        if (s.branches.empty() || !same(s.name)) continue;
+        any = true;
+        s.index = branch < s.branches.size() ? branch : 0;
+        s.children.assign(1, s.branches[s.index]);
+    }
+    return any;
 }
 
 }  // namespace ash::nif

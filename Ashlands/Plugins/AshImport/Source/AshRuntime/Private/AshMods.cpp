@@ -74,7 +74,9 @@ void Read()
 	FString Text;
 	if (!bTest && FFileHelper::LoadFileToString(Text, *ChoicesFile())) Mods.Choices = ash::esm::parseChoices(ModsUtf8(Text));
 	ash::esm::addFound(Mods.Choices, Mods.Found);
-	if (bTest) for (PluginChoice& C : Mods.Choices) C.on = true;
+	FString But;
+	FParse::Value(FCommandLine::Get(), TEXT("AshModsBut="), But);  // tests: all but these
+	if (bTest) for (PluginChoice& C : Mods.Choices) C.on = !But.Contains(ModsText(C.name));
 	Mods.AtStart = ModsText(ash::esm::writeChoices(Mods.Choices));
 	Keep();
 	const ash::esm::PluginOrder O = ash::esm::orderPlugins(Mods.Choices, Mods.Found, Own());

@@ -544,6 +544,7 @@ public:
 					{
 						Kept->Posed.Add(Own->Key(), A->GetActorTransform());
 						Kept->PosedAngles.Add(Own->Key(), Own->Angles);
+						AAshWorldStreamer::Crossed(A);
 					}
 				return 0;
 			}
@@ -709,6 +710,7 @@ public:
 					Own->PutAt = A->GetActorTransform();
 					Kept->Posed.Add(Own->Key(), A->GetActorTransform());
 					Kept->PosedAngles.Add(Own->Key(), Own->Angles);
+					if (Axis != TEXT("z")) AAshWorldStreamer::Crossed(A);
 				}
 			return 0;
 		}

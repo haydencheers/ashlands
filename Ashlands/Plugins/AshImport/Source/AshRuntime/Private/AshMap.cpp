@@ -1,4 +1,6 @@
 #include "AshMap.h"
+
+#include "AshInventory.h"
 #include "AshPerks.h"
 #include "AshJournalWindow.h"
 #include "AshSky.h"
@@ -1112,6 +1114,13 @@ void UAshMapSubsystem::Explore(const FVector2D& At, float Radius)
 			if (X * X + Y * Y <= FMath::Square(Radius / kSquare)) State->Explored.Add(Mid + FIntPoint(X, Y));
 }
 
+void UAshMapSubsystem::ExploreAll()
+{
+	const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>();
+	if (!Sc || !Sc->World()) return;
+	for (const auto& [Grid, Land] : Sc->World()->lands()) Explore((FVector2D(Grid.first, Grid.second) + 0.5) * kMapCell, kMapCell * 0.75f);
+}
+
 void UAshMapSubsystem::BuildClear()
 {
 	const UAshReferenceState* State = GetGameInstance()->GetSubsystem<UAshReferenceState>();
@@ -1617,10 +1626,11 @@ static FAutoConsoleCommandWithWorldAndArgs GAshMapCmd(TEXT("Ash.Map"), TEXT("Ash
 		else M->Toggle();
 	}));
 
-static FAutoConsoleCommandWithWorldAndArgs GAshMapSeenCmd(TEXT("Ash.MapSeen"), TEXT("Ash.MapSeen <cells>: the land that far around the player counts as explored"),
+static FAutoConsoleCommandWithWorldAndArgs GAshMapSeenCmd(TEXT("Ash.MapSeen"), TEXT("Ash.MapSeen <cells> | all: the land that far around the player, or all there is, counts as explored"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) {
 		UAshMapSubsystem* M = UAshMapSubsystem::Get(W);
 		const APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+		if (M && A.Num() && A[0].Equals(TEXT("all"), ESearchCase::IgnoreCase)) { M->ExploreAll(); return; }
 		if (M && PC && PC->GetPawn() && A.Num()) M->Explore(FVector2D(PC->GetPawn()->GetActorLocation().X, -PC->GetPawn()->GetActorLocation().Y) / AshConvert::DefaultUnitScale, FMath::Clamp(FCString::Atof(*A[0]), 0.f, 60.f) * kMapCell);
 	}));
 

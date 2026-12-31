@@ -99,6 +99,51 @@ TEST(nif_minimal_synthetic) {
     CHECK(!bad.parse(b.data(), b.size(), err));
 }
 
+// A switch shows one of its branches (spec/nif.md §16): the file's own, or the one it is turned to by name.
+TEST(nif_switches_show_one_branch) {
+    std::vector<uint8_t> b;
+    auto u32 = [&](uint32_t v) { for (int i = 0; i < 4; ++i) b.push_back(uint8_t(v >> (8 * i))); };
+    auto str = [&](const std::string& s) { u32(uint32_t(s.size())); b.insert(b.end(), s.begin(), s.end()); };
+    const std::string hdr = "NetImmerse File Format, Version 4.0.0.2\n";
+    b.insert(b.end(), hdr.begin(), hdr.end());
+    u32(0x04000002);
+    u32(4);
+    auto node = [&](const std::string& type, const std::string& name, std::vector<uint32_t> children) {
+        str(type);
+        str(name);
+        u32(0xffffffff); u32(0xffffffff);
+        b.push_back(0); b.push_back(0);
+        for (int i = 0; i < 3; ++i) u32(0);
+        for (int i = 0; i < 9; ++i) u32(i % 4 == 0 ? 0x3f800000 : 0);
+        u32(0x3f800000);
+        for (int i = 0; i < 5; ++i) u32(0);  // velocity, properties, no bounding volume
+        u32(uint32_t(children.size()));
+        for (uint32_t c : children) u32(c);
+        u32(0);
+    };
+    node("NiSwitchNode", "NightDaySwitch", {1, 2, 3});
+    u32(0);
+    node("NiNode", "off", {});
+    node("NiNode", "on", {});
+    node("NiCollisionSwitch", "by day", {});
+    u32(1); u32(0);
+    NifFile nif;
+    NifError err;
+    CHECK(nif.parse(b.data(), b.size(), err));
+    const auto shown = [&] {
+        const auto* s = nif.get<NiNode>(0);
+        return s && s->children.size() == 1 ? nif.get<NiNode>(s->children[0])->name : std::string("?");
+    };
+    CHECK(shown() == "off");
+    CHECK(nif.turn("nightdayswitch", 1));
+    CHECK(shown() == "on");
+    CHECK(nif.turn("NightDaySwitch", 2));
+    CHECK(shown() == "by day");
+    CHECK(nif.turn("NightDaySwitch", 7));  // more than it has
+    CHECK(shown() == "off");
+    CHECK(!nif.turn("HerbalismSwitch", 1));
+}
+
 TEST(nif_transform_math) {
     Transform a;
     a.rotation = {0, -1, 0, 1, 0, 0, 0, 0, 1};  // 90 degrees about Z

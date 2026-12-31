@@ -398,12 +398,18 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 	std::string Err;
 	ash::nif::NifFile Nif;
 	ash::nif::NifError NifErr;
-	if (!Data->Files().read(AssetsUtf8(Key), Bytes, Err) || !Nif.parse(Bytes.data(), Bytes.size(), NifErr))
+	// "?night1" or "?picked1" after the name asks for another state of the model.
+	FString FileKey = Key, State;
+	Key.Split(TEXT("?"), &FileKey, &State);
+	if (!Data->Files().read(AssetsUtf8(FileKey), Bytes, Err) || !Nif.parse(Bytes.data(), Bytes.size(), NifErr))
 	{
 		++Stats.FailedMeshes;
 		UE_LOG(LogAshAssets, Warning, TEXT("Mesh %s: %s%s"), *Key, *AssetsFromUtf8(Err), *AssetsFromUtf8(NifErr.message));
 		return Out;
 	}
+	const int32 Branch = State.IsEmpty() ? 0 : State[State.Len() - 1] - TEXT('0');
+	Out.bNight = Nif.turn("NightDaySwitch", State.StartsWith(TEXT("night")) ? Branch : 0);
+	Out.bPicked = Nif.turn("HerbalismSwitch", State.StartsWith(TEXT("picked")) ? Branch : 0);
 	ash::nif::ExtractOptions Extract;
 	Extract.ignoreRootNodeTransform = !bAttached;
 	const std::vector<ash::nif::MeshPart> Parts = ash::nif::extractMeshes(Nif, Extract);
@@ -435,6 +441,12 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 	// the other of the kind, a box, is an invisible wall.
 	const bool bMarker = Out.bEditorOnly && Key.EndsWith(TEXT("/editormarker.nif"));
 	Out.bNoCollision = bMarker || !Out.bEditorOnly && (bScum || Hint.noCollision || (Hint.hasCollisionRoot && Collision.empty()));
+	// What is only to be looked at (the water of a pond) is left out of what is solid.
+	if (const auto Through = [](const ash::nif::MeshPart* P) { return P->walkedThrough; }; Collision.empty() && std::any_of(Visual.begin(), Visual.end(), Through))
+	{
+		for (const ash::nif::MeshPart* P : Visual) if (!Through(P)) Collision.push_back(P);
+		Out.bNoCollision |= Collision.empty();
+	}
 	// The rocks of the land have a crate of ten triangles for walking on, and one sank into them to the thighs (the owner, 31 December): what is seen of a
 	// rock is what one stands on.
 	if (Key.Contains(TEXT("/terrain_rock")))
@@ -559,7 +571,7 @@ const FAshMovingModel* UAshAssetSubsystem::Moving(const std::string& ModelPath)
 		const int32 Node = Moves.nodeOf[I];
 		if (!P.collision) { Of.FindOrAdd(Node).Key.push_back(&P); bAnySeen |= Node >= 0; }
 		// What turns for ever is walked into as it stands in the file: its outline hardly changes, and moving solid shapes is dear.
-		if (bSolid && P.collision == bOwnShape) Of.FindOrAdd(Moves.cyclesUnder(Node) ? -1 : Node).Value.push_back(&P);
+		if (bSolid && P.collision == bOwnShape && !P.walkedThrough) Of.FindOrAdd(Moves.cyclesUnder(Node) ? -1 : Node).Value.push_back(&P);
 	}
 	if (!bAnySeen) return nullptr;
 	const std::vector<ash::nif::ParticleSystem> Fires = MasterFlame && MasterSmoke ? ash::nif::extractParticles(Nif, Extract) : std::vector<ash::nif::ParticleSystem>();

@@ -46,6 +46,8 @@ All values are little-endian. Floats are IEEE binary32.
 
 ## 3. Block types (V: all 52)
 
+(Nine more that only others' models have: §16.)
+
 Exact counts from the parser:
 - **Nodes:** NiNode 33,728; RootCollisionNode 3,399; NiBSParticleNode 676; NiBSAnimationNode 435; NiBillboardNode 184; AvoidNode 7.
 - **Geometry:** NiTriShape 41,859; NiTriShapeData 41,707.
@@ -369,3 +371,21 @@ Counted 30 December 2026 in every model that a record of the three masters names
 - **Coordinates:** a slot names the set it uses. The draugr and the statues use the second.
 - **Drawing (I):** dark multiplies the base picture, glow is added and needs no light. In place of the round picture of surroundings the surface mirrors what is really around it: roughness 0.22, 60 % metal. The effect counts for everything under the node that holds it.
 - Nodes that face the viewer: 19 models, all of them looks of magic but one that is placed once; magic draws its own (§14, `ash/nif/Show.h`).
+
+## 16. What only others' models have
+
+Looked for in the 54,000 files of Tamriel_Data and in two smaller mods, 31 December 2026 (`plugincheck` reads every model that a record names: 40,048, all of them). None of these blocks is in the three masters. Layouts: general familiarity with NifTools' public format description, then each checked against the bytes of a file; the framing holds in every one.
+
+| Block | Layout after the shared parts | What we do with it |
+|---|---|---|
+| NiSwitchNode | as NiNode, `u32 index` | only the branch of that number is there (`NiSwitchNode::children`); see below |
+| NiLODNode | as NiSwitchNode, `vec3 centre`, `u32 n` + n × (`f32 near`, `f32 far`) | the first branch, the finest, at every distance |
+| NiCollisionSwitch | as NiNode | AV flag 0x20 unset: what is below it is seen and never solid (I); it is on the water of ponds |
+| NiSortAdjustNode | as NiNode, `u32 mode`, `ref accumulator` | a node like any other |
+| NiAlphaAccumulator | nothing | nothing |
+| NiPointLight | AVObject, `u32 n` + n × `ref affectedNodes`, `f32 dimmer`, `vec3` ambient, diffuse, specular, `f32` constant, linear, quadratic | read, not lit |
+| NiStencilProperty | property, `u16 flags`, `u8 enabled`, `u32` function, reference, mask, fail, depth fail, pass, `u32 draw` | draw 3: seen from both sides |
+| NiFlipController | controller, `u32 slot`, `f32 start`, `f32 each`, `u32 n` + n × `ref sources` | read; the first picture stands still |
+
+- **NiKeyframeData with three separate axes** (rotation type 4) has an `f32` before the three lists, always 0 here. In the masters no file has that type.
+- **Two names of switches** (V by the names of the branches in the files): `NightDaySwitch` with OFF, ON and, in some, INT-DAY; `HerbalismSwitch` with the plant as it grows and the plant picked. The game turns them (`UAshTurningComponent`): outdoors OFF by day and ON from 19 to 6 o'clock; indoors INT-DAY by day and OFF at night; a plant is picked when somebody has taken all it held.

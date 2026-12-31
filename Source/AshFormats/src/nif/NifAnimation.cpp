@@ -16,10 +16,9 @@ std::string lower(std::string s) {
 }
 // NiAVObject block types (no RTTI: Unreal builds with /GR-).
 bool isAV(BlockType t) {
+    if (isNodeType(t)) return true;
     switch (t) {
-        case BlockType::NiNode: case BlockType::RootCollisionNode: case BlockType::NiBSAnimationNode:
-        case BlockType::NiBSParticleNode: case BlockType::NiBillboardNode: case BlockType::AvoidNode:
-        case BlockType::NiCamera: case BlockType::NiTextureEffect: case BlockType::NiTriShape:
+        case BlockType::NiPointLight: case BlockType::NiCamera: case BlockType::NiTextureEffect: case BlockType::NiTriShape:
         case BlockType::NiRotatingParticles: case BlockType::NiAutoNormalParticles:
             return true;
         default: return false;

@@ -66,6 +66,7 @@ struct MeshPart {
     Transform toRoot;            // shape → root transform (already applied to positions if baked)
     bool baked = false;
     bool collision = false;      // under RootCollisionNode
+    bool walkedThrough = false;  // under an NiCollisionSwitch that is off: seen, never solid (spec §16)
     bool hidden = false;         // AV flags bit 0 (spec §3, I)
     bool editorMarker = false;   // under a node named EditorMarker*: invisible in game, still collides (spec §10, I)
     std::vector<Vec3> positions;

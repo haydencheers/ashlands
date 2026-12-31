@@ -884,6 +884,7 @@ UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::Mes
 
 	UStaticMesh* Mesh = NewObject<UStaticMesh>(this, NAME_None, RF_Transient);
 	Mesh->SetStaticMaterials(Slots.Materials);
+	if (bForCollision) Mesh->bSupportRayTracing = false;  // never seen: no shape for rays, of which a place that loads makes thousands (D102)
 	UStaticMesh::FBuildMeshDescriptionsParams Params;
 	Params.bBuildSimpleCollision = false;
 	Params.bCommitMeshDescription = false;

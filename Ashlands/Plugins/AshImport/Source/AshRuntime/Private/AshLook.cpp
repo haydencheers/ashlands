@@ -47,7 +47,15 @@ ASH_LOOK(RoomEven, 0.55f, "Even light of rooms, on the classic");
 ASH_LOOK(RoomSun, 0.35f, "Shadowless light of rooms, on the classic");
 ASH_LOOK(RoomLeak, 0.8f, "How much even light reaches closed rooms");
 ASH_LOOK(RoomExposure, 0.5f, "Exposure of rooms, EV over the classic");
+// Caves: darker, and their torches stronger. The owner chose it by pictures of Addamasartus (1 January 2027). In a cave with few lamps only in part.
+ASH_LOOK(CaveEven, 0.25f, "Even light of caves, on the classic");
+ASH_LOOK(CaveSun, 0.1f, "Shadowless light of caves, on the classic");
+ASH_LOOK(CaveLamp, 3.f, "Lamps in caves, on the classic");
+ASH_LOOK(CaveContrast, 1.12f, "Contrast in caves");
 #undef ASH_LOOK
+
+float GCave = 0.f;  // how much of a cave the place is
+float Caved(float Room, float Cave) { return FMath::Lerp(Room, Cave, GCave); }
 
 void Set(const TCHAR* Name, int32 V)
 {
@@ -91,12 +99,15 @@ void AshLook::Refresh()
 	UE_LOG(LogAshLook, Display, TEXT("Light: %s%s"), b ? TEXT("unreal") : TEXT("classic"), Supported() ? TEXT("") : TEXT(" (no ray tracing here)"));
 }
 
+void AshLook::SetCave(float How) { GCave = FMath::Clamp(How, 0.f, 1.f); }
+float AshLook::Cave() { return GCave; }
+
 float AshLook::LampReach() { return CVarLampReach.GetValueOnGameThread(); }
 AshLook::FNight AshLook::Night() { return {CVarNightMoon.GetValueOnGameThread(), CVarNightSky.GetValueOnGameThread(), CVarNightCloud.GetValueOnGameThread()}; }
 
 float AshLook::LampScale(bool bOpenAir)
 {
-	return !Unreal() ? 1.f : bOpenAir ? CVarLampOutside.GetValueOnGameThread() : CVarLamp.GetValueOnGameThread();
+	return !Unreal() ? 1.f : bOpenAir ? CVarLampOutside.GetValueOnGameThread() : GCave > 0.f ? CVarCaveLamp.GetValueOnGameThread() : CVarLamp.GetValueOnGameThread();
 }
 
 void AshLook::DressLamp(UPointLightComponent* Lamp, float Classic, bool bOpenAir)
@@ -113,7 +124,7 @@ void AshLook::DressPicture(FPostProcessSettings& P)
 {
 	const bool b = Unreal();
 	P.bOverride_ColorContrast = P.bOverride_ColorSaturation = b;
-	const float C = CVarContrast.GetValueOnGameThread(), S = CVarSaturation.GetValueOnGameThread();
+	const float C = Caved(CVarContrast.GetValueOnGameThread(), CVarCaveContrast.GetValueOnGameThread()), S = CVarSaturation.GetValueOnGameThread();
 	P.ColorContrast = FVector4(1, 1, 1, C);
 	P.ColorSaturation = FVector4(1, 1, 1, S);
 	// Shadows stay readable beside a bright sky, without greying the whole picture.
@@ -125,8 +136,8 @@ void AshLook::DressPicture(FPostProcessSettings& P)
 void AshLook::DressRoom(USkyLightComponent* Even, float ClassicEven, UDirectionalLightComponent* Sun, float ClassicSun, FPostProcessSettings& P, float ClassicExposure)
 {
 	const bool b = Unreal();
-	if (Even) Even->SetIntensity(ClassicEven * (b ? CVarRoomEven.GetValueOnGameThread() : 1.f));
-	if (Sun) Sun->SetIntensity(ClassicSun * (b ? CVarRoomSun.GetValueOnGameThread() : 1.f));
+	if (Even) Even->SetIntensity(ClassicEven * (b ? Caved(CVarRoomEven.GetValueOnGameThread(), CVarCaveEven.GetValueOnGameThread()) : 1.f));
+	if (Sun) Sun->SetIntensity(ClassicSun * (b ? Caved(CVarRoomSun.GetValueOnGameThread(), CVarCaveSun.GetValueOnGameThread()) : 1.f));
 	P.AutoExposureBias = ClassicExposure + (b ? CVarRoomExposure.GetValueOnGameThread() : 0.f);
 	P.bOverride_LumenSkylightLeaking = P.bOverride_LumenFullSkylightLeakingDistance = b;
 	P.LumenSkylightLeaking = CVarRoomLeak.GetValueOnGameThread();

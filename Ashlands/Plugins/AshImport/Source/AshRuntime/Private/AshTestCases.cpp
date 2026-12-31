@@ -28,6 +28,7 @@
 #include "AshPick.h"
 #include "AshHold.h"
 #include "AshLimp.h"
+#include "AshLook.h"
 #include "AshPerks.h"
 #include "AshFigure.h"
 #include "AshDrift.h"
@@ -1309,6 +1310,7 @@ private:
 				: Low == TEXT("movements") ? K.Clips : UAshAssetSubsystem::Get(World())->LetGoSoFar);
 		}
 		if (Head == TEXT("under-sky")) return N(FAshCellBuilder::IsUnderSky(World()) ? 1 : 0);
+		if (Head == TEXT("cave")) return N(AshLook::Cave());  // 0 to 1: how much of a cave this place is, for its light
 		if (Head == TEXT("x")) return N(P->GetActorLocation().X);
 		if (Head == TEXT("land-ahead"))  // <cm>: how high the ground is that far ahead
 		{

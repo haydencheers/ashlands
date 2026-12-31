@@ -173,3 +173,18 @@ expect land-ends == 0
 go outdoors by 150000 -100000 100
 pause 2
 expect land-ends == 0
+
+# Caves are darker than other rooms, less so with few lamps; houses, tombs and ruins are none.
+case: caves-are-known-for-caves
+cell: Addamasartus
+expect cave == 1
+go Akimaes Grotto
+expect cave > 0.6
+go Seyda Neen, Arrille's Tradehouse
+expect cave == 0
+go Samarys Ancestral Tomb
+expect cave == 0
+go Arkngthand, Hall of Centrifuge
+expect cave == 0
+go outdoors
+expect cave == 0

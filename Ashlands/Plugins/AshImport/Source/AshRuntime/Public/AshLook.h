@@ -20,6 +20,8 @@ ASHRUNTIME_API void Refresh();    // after the option changed: renderer settings
 // A lamp's brightness and shadows. Classic is its brightness in the classic look.
 void DressLamp(UPointLightComponent* Lamp, float Classic, bool bOpenAir);
 float LampScale(bool bOpenAir);
+ASHRUNTIME_API void SetCave(float How);  // 0: no cave. 1: one with lamps enough; between: with few, so that nobody stands in the dark
+ASHRUNTIME_API float Cave();
 float LampReach();  // outdoors, on the original's
 struct FNight { float Moon, Sky, Cloud; };  // on the classic; Cloud: what the worst weather leaves of them
 FNight Night();

@@ -528,8 +528,11 @@ bool FAshCellBuilder::ArrivalInto(const FString& Cell, FTransform& Out)
 	return false;
 }
 
+static float CellsCave(const ash::esm::WorldDatabase& Db, const ash::esm::MergedCell& Cell);
+
 void FAshCellBuilder::BuildFromUrl(UWorld* World)
 {
+	AshLook::SetCave(0.f);
 	if (UGameInstance* GI = World ? World->GetGameInstance() : nullptr; GI && GI->GetSubsystem<UAshReferenceState>()) AshRefill::Sweep(GI);
 	if (IsExteriorUrl(World)) { BuildExteriorWorld(World); return; }
 	const FString Wanted = UrlCell(World);
@@ -542,6 +545,7 @@ void FAshCellBuilder::BuildFromUrl(UWorld* World)
 		UE_LOG(LogAshCells, Error, TEXT("No interior cell '%s'"), *Wanted);
 		return;
 	}
+	if (!HasOwnSky(*Cell)) AshLook::SetCave(CellsCave(*Db, *Cell));
 	if (HasOwnSky(*Cell)) BuildRoomSky(World, *Cell);
 	else BuildInteriorEnvironment(World, *Cell);
 	BuildRoomWater(World, *Cell);
@@ -577,6 +581,28 @@ void FAshCellBuilder::BuildFromUrl(UWorld* World)
 	SpawnAt(World, APlayerStart::StaticClass(), Start);
 	UE_LOG(LogAshCells, Display, TEXT("Built interior '%s': %d actors, %.2f s"), *CellsFromUtf8(Cell->header.name), Spawned.Num(),
 		FPlatformTime::Seconds() - T0);
+}
+
+// Whether a room is a cave: most of the pieces it is built of come from the cave kits ("In_moldcave_10.nif"). Not tombs, shrines or ruins that have a hole in
+// the wall. How many lamps it has says how dark it may be.
+static float CellsCave(const ash::esm::WorldDatabase& Db, const ash::esm::MergedCell& Cell)
+{
+	int32 Pieces = 0, Caves = 0, Lamps = 0;
+	for (const ash::esm::PlacedRef& P : Cell.refs)
+	{
+		const ash::esm::BaseObject* B = Db.findBase(P.ref.baseId);
+		if (!B) continue;
+		if (B->type == ash::esm::BaseType::Light && B->light && B->light->radius > 60) ++Lamps;
+		if (B->type != ash::esm::BaseType::Static || B->model.empty()) continue;
+		std::string Model = ash::esm::toLowerAscii(B->model);
+		if (const size_t Cut = Model.find_last_of("\\/"); Cut != std::string::npos) Model.erase(0, Cut + 1);
+		if (Model.rfind("in_", 0) != 0 || Model.find("rock") != std::string::npos || Model.find("boulder") != std::string::npos) continue;  // (loose rocks lie in ruins as well)
+		++Pieces;
+		Caves += Model.find("cave") != std::string::npos;
+	}
+	const float How = Pieces >= 4 && Caves * 2 > Pieces ? FMath::GetMappedRangeValueClamped(FVector2f(1.f, 11.f), FVector2f(0.4f, 1.f), float(Lamps)) : 0.f;
+	UE_LOG(LogAshCells, Display, TEXT("%s: %d of %d pieces are cave, %d lamps: %.2f of a cave's dark"), *CellsFromUtf8(Cell.header.name), Caves, Pieces, Lamps, How);
+	return How;
 }
 
 void FAshCellBuilder::BuildInteriorEnvironment(UWorld* World, const ash::esm::MergedCell& Cell)

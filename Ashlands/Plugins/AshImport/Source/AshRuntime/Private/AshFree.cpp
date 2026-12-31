@@ -39,20 +39,26 @@ bool FreeHeld(const FFreeSolid& S, const FVector& Feet, float Radius, float Heig
 	return ash::pack::blocks(*S.Shape, Local(Low), Local(FMath::Max(Low, Height - Radius)), Radius / (U * FMath::Max(0.01f, float(T.GetScale3D().GetAbsMax()))));
 }
 
-// The packs' shapes about a place: of models that stand for originals, and of placed pieces.
-TArray<FFreeSolid> FreeSolids(UWorld* W, const UAshAssetSubsystem& Assets, const FVector& Feet, float Reach)
+// All the packs' shapes in the world: of models that stand for originals, and of placed pieces. Looks at every
+// static actor, so whoever asks for many people collects them once.
+TArray<FFreeSolid> FreeSolids(UWorld* W, const UAshAssetSubsystem& Assets)
 {
 	TArray<FFreeSolid> Out;
 	if (!Assets.HasSolids()) return Out;
 	const auto Look = [&](UStaticMeshComponent* C)
 	{
 		const ash::pack::Solid* S = C ? Assets.SolidOf(C->GetStaticMesh()) : nullptr;
-		if (S && FVector::Dist2D(C->Bounds.Origin, Feet) < C->Bounds.SphereRadius + Reach) Out.Add({C, S});
+		if (S) Out.Add({C, S});
 	};
 	for (TActorIterator<AStaticMeshActor> It(W); It; ++It) Look(It->GetStaticMeshComponent());
 	if (const UAshPlacesSubsystem* Places = W->GetGameInstance() ? W->GetGameInstance()->GetSubsystem<UAshPlacesSubsystem>() : nullptr)
 		for (UStaticMeshComponent* C : Places->Stands()) Look(C);
 	return Out;
+}
+
+TArray<FFreeSolid> FreeNear(const TArray<FFreeSolid>& All, const FVector& Feet, float Reach)
+{
+	return All.FilterByPredicate([&](const FFreeSolid& S) { return FVector::Dist2D(S.Mesh->Bounds.Origin, Feet) < S.Mesh->Bounds.SphereRadius + Reach; });
 }
 
 // The player and all people and creatures, each with how wide and how tall they are.
@@ -70,37 +76,16 @@ void FreeEach(UWorld* W, TFunctionRef<void(AActor*, float, float)> Do)
 			All.Emplace(*It, FMath::Clamp(float(Body->Bounds.BoxExtent.Z) * 2.f, 60.f, 180.f));
 	for (const auto& [Who, Height] : All) Do(Who, 30.f, Height);
 }
-}  // namespace
 
-void AshFree::FreeAll(UWorld* W)
+bool FreeFrom(const TArray<FFreeSolid>& All, AActor* Who, float Radius, float Height, bool bAnything)
 {
-	FreeEach(W, [](AActor* Who, float Radius, float Height) { Free(Who, Radius, Height, false); });
-}
-
-int32 AshFree::Stuck(UWorld* W)
-{
-	int32 N = 0;
-	const UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(W);
-	if (!Assets) return 0;
-	FreeEach(W, [&](AActor* Who, float Radius, float Height)
-	{
-		const FVector Feet = Who->GetActorLocation() - (Who->IsA<APawn>() ? FVector(0, 0, Height * 0.5f) : FVector::ZeroVector);
-		N += FreeSolids(W, *Assets, Feet, 200.f).ContainsByPredicate([&](const FFreeSolid& S) { return FreeHeld(S, Feet, Radius, Height); });
-	});
-	return N;
-}
-
-bool AshFree::Free(AActor* Who, float Radius, float Height, bool bAnything)
-{
-	UWorld* W = Who ? Who->GetWorld() : nullptr;
-	const UAshAssetSubsystem* Assets = W ? UAshAssetSubsystem::Get(W) : nullptr;
-	if (!Assets || (!bAnything && !Assets->HasSolids())) return false;
+	UWorld* W = Who->GetWorld();
 	constexpr float kReach = 1000.f;
 	const FVector Origin = Who->GetActorLocation();
 	// A walking body's own origin is its middle; the others' is at their feet.
 	const bool bPawn = Who->IsA<APawn>();
 	const FVector Feet = bPawn ? Origin - FVector(0, 0, Height * 0.5f) : Origin;
-	const TArray<FFreeSolid> Near = FreeSolids(W, *Assets, Feet, kReach);
+	const TArray<FFreeSolid> Near = FreeNear(All, Feet, kReach);
 	FCollisionQueryParams Q(TEXT("AshFree"), false, Who);
 	const auto Overlaps = [&](const FVector& At) {
 		const float Half = FMath::Max(Radius, (Height - kFreeStep) * 0.5f);
@@ -128,6 +113,39 @@ bool AshFree::Free(AActor* Who, float Radius, float Height, bool bAnything)
 			}
 	UE_LOG(LogAshFree, Warning, TEXT("%s stands in something solid and there is no free place near"), *Who->GetName());
 	return false;
+}
+
+}  // namespace
+
+void AshFree::FreeAll(UWorld* W)
+{
+	const UAshAssetSubsystem* Assets = W ? UAshAssetSubsystem::Get(W) : nullptr;
+	if (!Assets) return;
+	const TArray<FFreeSolid> All = FreeSolids(W, *Assets);
+	if (All.IsEmpty()) return;
+	FreeEach(W, [&](AActor* Who, float Radius, float Height) { FreeFrom(All, Who, Radius, Height, false); });
+}
+
+int32 AshFree::Stuck(UWorld* W)
+{
+	int32 N = 0;
+	const UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(W);
+	if (!Assets) return 0;
+	const TArray<FFreeSolid> All = FreeSolids(W, *Assets);
+	FreeEach(W, [&](AActor* Who, float Radius, float Height)
+	{
+		const FVector Feet = Who->GetActorLocation() - (Who->IsA<APawn>() ? FVector(0, 0, Height * 0.5f) : FVector::ZeroVector);
+		N += FreeNear(All, Feet, 200.f).ContainsByPredicate([&](const FFreeSolid& S) { return FreeHeld(S, Feet, Radius, Height); });
+	});
+	return N;
+}
+
+bool AshFree::Free(AActor* Who, float Radius, float Height, bool bAnything)
+{
+	UWorld* W = Who ? Who->GetWorld() : nullptr;
+	const UAshAssetSubsystem* Assets = W ? UAshAssetSubsystem::Get(W) : nullptr;
+	if (!Assets || (!bAnything && !Assets->HasSolids())) return false;
+	return FreeFrom(FreeSolids(W, *Assets), Who, Radius, Height, bAnything);
 }
 
 static FAutoConsoleCommandWithWorld GAshFreeCmd(TEXT("Ash.Free"), TEXT("Ash.Free: move the player out of anything solid"),

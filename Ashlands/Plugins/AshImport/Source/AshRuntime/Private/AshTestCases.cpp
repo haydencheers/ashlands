@@ -987,6 +987,12 @@ private:
 		if (Head == TEXT("doing")) { const UAshReferenceComponent* R = Ref(Rest); const UAshWanderComponent* W = R ? R->GetOwner()->FindComponentByClass<UAshWanderComponent>() : nullptr; return W ? Yes(W->Doing()) : No(TEXT("nobody")); }
 		if (Head == TEXT("runs")) { const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(P); return N(Me && Me->Runs() ? 1 : 0); }
 		if (Head == TEXT("holds")) return Yes(AshHold::Held());                      // what the hand has lifted, by id
+		if (Head == TEXT("hold-says")) return Yes(AshHold::Words());
+		if (Head == TEXT("off-place"))  // cm a thing lies from where the data put it
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			return R ? N(FVector::Dist(R->GetOwner()->GetActorLocation(), R->PlacedAt.GetLocation())) : No(TEXT("no ") + Rest);
+		}
 		if (Head == TEXT("things-moving")) return N(AshHold::Awake());
 		if (Head == TEXT("perks")) return N(AshPerks::Count());
 		if (Head == TEXT("at-lock")) return Yes(AshPick::Said());                    // "no", "lock" or "trap"

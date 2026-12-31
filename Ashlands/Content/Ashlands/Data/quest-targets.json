@@ -31,7 +31,7 @@
     "A1_V_VivecInformants": {
       "1": { "steps": [
         { "targets": [
-          { "place": "Vivec, St. Olms", "done": [
+          { "actor": "addhiranirr", "done": [
             { "journal": "A1_6_AddhiranirrInformant", "index": 45, "below": 53 }, { "journal": "A1_6_AddhiranirrInformant", "index": 60 } ] },
           { "actor": "huleeya", "done": { "journal": "A1_7HuleeyaInformant", "index": 50 } },
           { "actor": "mehra milo", "done": { "journal": "A1_10_MehraMilo", "index": 50 } } ] },
@@ -44,7 +44,7 @@
     "A1_6_AddhiranirrInformant": {
       "5, 10": { "targets": [{ "actor": "addhiranirr" }] },
       "12": { "steps": [
-        { "targets": [{ "place": "Vivec, St. Olms", "done": { "dead": "duvianus platorius" } }] },
+        { "targets": [{ "actor": "duvianus platorius", "done": "dead", "speak": true }] },
         { "targets": [{ "actor": "addhiranirr" }] } ] },
       "15, 30, 53, 56": { "targets": [{ "actor": "addhiranirr" }] }
     },

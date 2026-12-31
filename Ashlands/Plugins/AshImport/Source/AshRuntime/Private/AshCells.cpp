@@ -208,7 +208,7 @@ void AddReference(AActor* A, const ash::esm::CellRef& Ref, const ash::esm::BaseO
 	C->StartAngles = C->Angles;
 	A->AddInstanceComponent(C);
 	C->RegisterComponent();
-	C->PutAt = A->GetActorTransform();
+	C->PutAt = C->PlacedAt = A->GetActorTransform();
 	// Where a script left it.
 	if (const UGameInstance* GI = A->GetGameInstance())
 		if (const UAshReferenceState* State = GI->GetSubsystem<UAshReferenceState>())

@@ -27,6 +27,7 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ash") bool bPersistent = false;
 	FVector Angles = FVector::ZeroVector, StartAngles = FVector::ZeroVector;  // degrees about the original x, y, z
 	FTransform PutAt = FTransform::Identity;  // where the data or a script put it, before it is moved to where it was last
+	FTransform PlacedAt = FTransform::Identity;  // where the data put it, whatever has moved it since
 	UPROPERTY(EditAnywhere, Category = "Ash") FName Faction;     // CNAM: the faction that owns it, lower case
 	UPROPERTY(EditAnywhere, Category = "Ash") int32 FactionRank = 0;  // INDX: the rank from which members may use it
 	UPROPERTY(EditAnywhere, Category = "Ash") FName OwnerGlobal; // BNAM: free to use while this global is not 0

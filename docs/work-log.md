@@ -1135,3 +1135,8 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 - **Sources:** the game's own data (questcheck). The owner proposed UESP; it refuses automatic readers, and nothing was taken from it.
 - **Quests of mods:** all four apply to them too, as they come from doors and places, not from our file of targets.
 - **Checked:** format tests for the way and the wording; a case in the game; the cases about quests, marks and the map; all 2,624 lines listed, the longest looked through. Not the whole suite.
+
+### Books back on their shelves, and people the journal names (1 January 2027)
+- **Reported by the owner:** a book lifted off a shelf would not go back in. It was tried with a box four per cent slimmer than itself on each side: about 3 mm between its neighbours. Now whoever looks at the place it came from (or where the data put it, also after it lay on the floor) is told so, and letting go puts it back as it stood. Elsewhere other loose things give way more than walls do. A thing turned in the hand also grew in the reckoning; mended. Set down, it sinks at most half a centimetre.
+- **Asked by the owner:** a mark on the person to speak to. In "Vivec Informants" Addhiranirr is named and marked instead of St. Olms, and the tax agent who troubles her. For all quests, mods too: a person whom the quest's journal names and who is in the place to search is marked themselves. Whom it does not name (the murderer in Vivec) stays to be found (my decision).
+- **Checked:** three cases, those about lifting, quests, marks and the map. Not looked at in pictures.

@@ -338,6 +338,8 @@ wait marked-quest == a1_v_vivecinformants within 3
 wait marker mehra milo == 1 within 3
 expect objective ~ Mehra Milo in Vivec, Library of Vivec
 expect objective ~ Huleeya in Vivec, Black Shalk Cornerclub
+expect objective ~ Addhiranirr in Vivec, St. Olms Underworks
+expect marker addhiranirr == 1
 place 4800 4000 12930
 pause 1
 expect marker-x mehra milo == 4800
@@ -348,3 +350,22 @@ wait marker-x mehra milo == 5824 within 3
 go Vivec, High Fane
 wait marker mehra milo == 1 within 3
 expect marker-x mehra milo != -1472.441
+
+# Whom the journal names is marked where they are; a murderer nobody has named stays for the player to find (the owner, 1 January 2027).
+case: people-named-are-marked-themselves
+cell: Vivec, Hall of Wisdom
+run Journal A1_6_AddhiranirrInformant 12
+do Ash.Track A1_6_AddhiranirrInformant
+wait marker duvianus platorius == 1 within 3
+run Journal A1_11_ZainsubaniInformant 1
+do Ash.Track A1_11_ZainsubaniInformant
+wait marker hassour zainsubani == 1 within 3
+expect objective ~ Hassour Zainsubani in Ald-ruhn, Ald Skar Inn
+run Journal FG_OrcBounty 10
+do Ash.Track FG_OrcBounty
+wait marker dura gra-bol == 1 within 3
+run Journal town_Vivec 10
+do Ash.Track town_Vivec
+wait marked-quest == town_vivec within 3
+expect marker dreamer prophet == 0
+expect marker vivec == 1

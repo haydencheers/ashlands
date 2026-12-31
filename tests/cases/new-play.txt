@@ -679,3 +679,44 @@ do Ash.Save hips
 do Ash.Load hips
 wait here fargoth >= 1 within 8
 expect hips-apart fargoth < $apart + 3
+
+# A book lifted off a full shelf goes back to where it stood, when one looks there with it; also from the floor (the owner, 1 January 2027).
+case: a-book-goes-back-on-its-shelf
+cell: Vivec, Library of Vivec
+wait here bk_anticipations >= 1 within 3
+expect off-place bk_anticipations < 1
+place -472 170 -128
+pause 0.5
+face bk_anticipations
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == bk_anticipations within 2
+do Ash.Aim -623 -200 120
+pause 1
+expect hold-says !~ put it back
+do Ash.AimHome
+wait hold-says ~ put it back within 3
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait holds == nothing within 2
+wait things-moving == 0 within 5
+expect off-place bk_anticipations < 1
+# Dropped on the floor, and from there.
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == bk_anticipations within 2
+do Ash.Look -50 90
+pause 1.5
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 8
+expect off-place bk_anticipations > 60
+do Ash.Save shelf
+do Ash.Load shelf
+wait here bk_anticipations >= 1 within 8
+expect off-place bk_anticipations > 60
+face bk_anticipations
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == bk_anticipations within 2
+place -472 170 -128
+do Ash.AimHome
+wait hold-says ~ put it back within 4
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+wait things-moving == 0 within 5
+expect off-place bk_anticipations < 1

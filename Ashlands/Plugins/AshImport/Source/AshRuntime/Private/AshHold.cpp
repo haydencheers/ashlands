@@ -47,6 +47,11 @@ struct FThing
 	float Weight = 1.f, Age = 0.f, Still = 0.f, Wet = 0.f;
 	bool bFloats = false, bLanded = false, bBody = false, bLoud = false, bFell = false;  // bFell: it died a moment ago
 	float Foot = 0.f;                      // a body: its origin above the ground
+	double Slim = 0.92;                    // how much of its breadth has to find room
+	TArray<FTransform, TInlineAllocator<2>> Homes;  // where it was put by the data, and where it was lifted from
+	int32 Home = INDEX_NONE;               // the hand is before that one: let go it is put back there
+	bool bAway = false;                    // it has left the place it was lifted from
+	FQuat Carried = FQuat::Identity;       // as it was turned in the hand before
 	TSharedPtr<FAshLimpBody> Limp;         // and its joints; none: it has too few, and comes along stiff
 };
 
@@ -99,7 +104,7 @@ bool Measure(FThing& T)
 FVector Room(const FThing& T)
 {
 	FVector H = FVector::ZeroVector;
-	const FQuat Q = FQuat(FVector::UpVector, T.Rot.Rotator().Yaw * UE_DOUBLE_PI / 180.0).Inverse() * T.Lies;
+	const FQuat Q = FQuat(FVector::UpVector, T.Lies.Rotator().Yaw * UE_DOUBLE_PI / 180.0).Inverse() * T.Lies;  // (its own turn, or a thing turned in the hand grew)
 	for (int32 I = 0; I < 3; ++I)
 	{
 		FVector Axis = FVector::ZeroVector;
@@ -109,7 +114,7 @@ FVector Room(const FThing& T)
 	return H.ComponentMax(FVector(1.0));
 }
 
-bool Sweep(const FThing& T, const FVector& To, FHitResult& Hit)
+bool Sweep(const FThing& T, const FVector& To, FHitResult& Hit, double Size = 0.92)
 {
 	const AActor* A = T.Actor.Get();
 	UWorld* W = A ? A->GetWorld() : nullptr;
@@ -120,7 +125,51 @@ bool Sweep(const FThing& T, const FVector& To, FHitResult& Hit)
 	Of.AddObjectTypesToQuery(ECC_WorldStatic);
 	Of.AddObjectTypesToQuery(ECC_WorldDynamic);
 	Of.AddObjectTypesToQuery(ECC_Pawn);
-	return W->SweepSingleByObjectType(Hit, T.At, To, FQuat(FVector::UpVector, T.Rot.Rotator().Yaw * UE_DOUBLE_PI / 180.0), Of, FCollisionShape::MakeBox(Room(T) * 0.92), Q);
+	// Slimmer for a narrow gap, but never lower, or what stands there would sink into the shelf.
+	const FVector Full = Room(T), Tried(Full.X * Size, Full.Y * Size, FMath::Max(Full.Z * 0.92, Full.Z - 0.5));
+	return W->SweepSingleByObjectType(Hit, T.At, To, FQuat(FVector::UpVector, T.Rot.Rotator().Yaw * UE_DOUBLE_PI / 180.0), Of, FCollisionShape::MakeBox(Tried), Q);
+}
+
+bool IsThing(const AActor* A)
+{
+	const UAshReferenceComponent* R = A ? A->FindComponentByClass<UAshReferenceComponent>() : nullptr;
+	return R && !Dead(R) && AshHold::CanLift(A->GetGameInstance(), R);
+}
+
+// In the hand: other loose things give way more than walls and shelves do, or a book would need a gap of its own size to the millimetre.
+bool SweepInHand(const FThing& T, const FVector& To, FHitResult& Hit)
+{
+	if (!Sweep(T, To, Hit, 0.85)) return false;
+	return !IsThing(Hit.GetActor()) || Sweep(T, To, Hit, 0.6);
+}
+
+FVector MiddleAt(const FThing& T, const FTransform& Home) { return Home.GetLocation() + Home.GetRotation().RotateVector(T.Middle); }
+
+// The place of its own that one looks at with it in the hand, if it is free and in sight (the owner, 1 January 2027: a book would not go back on its shelf).
+int32 HomeAhead(const FThing& T, const FVector& Eye, const FVector& Way, float Far)
+{
+	if (!T.bAway) return INDEX_NONE;
+	const AActor* A = T.Actor.Get();
+	int32 Best = INDEX_NONE;
+	double Near = 1e9;
+	for (int32 I = 0; I < T.Homes.Num(); ++I)
+	{
+		const FVector At = MiddleAt(T, T.Homes[I]), Off = At - Eye;
+		const double Ahead = Off | Way, Beside = (Off - Way * Ahead).Size();
+		if (Ahead < 20.0 || Ahead > Far + 60.0 || Beside > 10.0 + 0.6 * T.Half.GetMax() + (T.Home == I ? 6.0 : 0.0) || Beside > Near) continue;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(AshHold), false, A);
+		Q.AddIgnoredActor(UGameplayStatics::GetPlayerPawn(A, 0));
+		FHitResult Wall;
+		if (A->GetWorld()->LineTraceSingleByObjectType(Wall, Eye, At, FCollisionObjectQueryParams(ECC_WorldStatic), Q) && !IsThing(Wall.GetActor()) && Wall.Distance < Off.Size() - T.Half.Size() - 10.0) continue;
+		FThing There = T;  // something else may stand there now
+		There.Rot = There.Lies = T.Homes[I].GetRotation();
+		There.At = At;
+		FHitResult Taken;
+		if (Sweep(There, At + FVector(0, 0, 0.05), Taken, 0.45) && Taken.bStartPenetrating && IsThing(Taken.GetActor())) continue;
+		Near = Beside;
+		Best = I;
+	}
+	return Best;
 }
 
 void Put(FThing& T)
@@ -180,7 +229,7 @@ bool Step(FThing& T, float Dt)
 	for (int32 I = 0; I < 3 && !Go.IsNearlyZero(0.001); ++I)
 	{
 		FHitResult Hit;
-		if (!Sweep(T, T.At + Go, Hit)) { T.At += Go; break; }
+		if (!Sweep(T, T.At + Go, Hit, T.Slim)) { T.At += Go; break; }
 		if (Hit.bStartPenetrating) { T.At += Hit.Normal * FMath::Min(Hit.PenetrationDepth + 0.2, 6.0); T.Speed -= Hit.Normal * FMath::Min(0.0, T.Speed | Hit.Normal); break; }
 		T.At = Hit.Location + Hit.Normal * 0.1;
 		const double Into = T.Speed | Hit.Normal;
@@ -306,6 +355,9 @@ void Lift(UGameInstance* GI, APlayerController* PC)
 	{
 		if (!Measure(T)) return;
 		T.Lies = T.Rot;
+		T.Homes.Add(T.Start);
+		if (!R->PlacedAt.Equals(FTransform::Identity) && FVector::Dist(R->PlacedAt.GetLocation(), T.Start.GetLocation()) > 2.0)
+			T.Homes.Add(FTransform(R->PlacedAt.GetRotation(), R->PlacedAt.GetLocation(), T.Start.GetScale3D()));
 		T.Weight = WeightOf(GI, R, T.bFloats, T.Half);
 		if (T.Weight > ash::items::liftsUpTo(Strength(GI))) { Say(GI, TEXT("That is too heavy for you to lift.")); return; }
 	}
@@ -368,12 +420,25 @@ void Carry(UGameInstance* GI, APlayerController* PC, float Dt)
 	if (Grip.bTurn) Grip.Yaw += 120.f * Dt;
 	if (Grip.bTurn) T.Rot = FQuat(FVector::UpVector, FMath::DegreesToRadians(120.0 * Dt)) * T.Rot;
 	const FVector To = Eye + Way.Vector() * Grip.Far - FVector(0, 0, 6);
+	T.bAway |= FVector::Dist(To, MiddleAt(T, T.Homes[0])) > 30.0;
+	if (const int32 Home = HomeAhead(T, Eye, Way.Vector(), Grip.Far); Home != INDEX_NONE)
+	{
+		if (T.Home == INDEX_NONE) T.Carried = T.Rot;
+		T.Home = Home;
+		const float Quick = FMath::Min(1.f, 14.f * Dt);
+		T.Rot = FQuat::Slerp(T.Rot, T.Homes[Home].GetRotation(), Quick);
+		T.At = FMath::Lerp(T.At, MiddleAt(T, T.Homes[Home]), double(Quick));
+		Put(T);
+		Grip.Caught = 0.f;
+		return;
+	}
+	if (T.Home != INDEX_NONE) { T.Rot = T.Carried; T.Home = INDEX_NONE; }
 	const double Fast = 900.0 / (1.0 + T.Weight / 25.0);
 	FVector Go = (To - T.At).GetClampedToMaxSize(FMath::Min((To - T.At).Size() * FMath::Min(1.0, 14.0 * Dt), Fast * Dt));
 	for (int32 I = 0; I < 3 && !Go.IsNearlyZero(0.01); ++I)
 	{
 		FHitResult Hit;
-		if (!Sweep(T, T.At + Go, Hit)) { T.At += Go; break; }
+		if (!SweepInHand(T, T.At + Go, Hit)) { T.At += Go; break; }
 		if (Hit.bStartPenetrating) { T.At += Hit.Normal * FMath::Min(Hit.PenetrationDepth + 0.2, 4.0) + FVector(0, 0, 0.5); break; }
 		T.At = Hit.Location + Hit.Normal * 0.1;
 		Go *= 1.0 - Hit.Time;
@@ -432,7 +497,24 @@ void AshHold::LetGo()
 		KeepBody(Grip.Thing);
 		if (Grip.Thing.Limp) { Grip.Thing.Limp->LetGo(); Grip.Thing.Age = 0.f; Grip.Bodies.Add(Grip.Thing); }
 	}
-	else { Grip.Thing.bLanded = true; Loosen(Grip.Thing); }  // set down upright, not dropped tumbling
+	else if (FThing& T = Grip.Thing; T.Home != INDEX_NONE && T.Actor.IsValid() && T.Ref.IsValid())
+	{
+		// Put back: just as it stood, and nothing about it is ours any more.
+		T.Actor->SetActorTransform(T.Homes[T.Home], false, nullptr, ETeleportType::None);
+		T.Actor->SetActorEnableCollision(true);
+		Keep(T);
+		if (FVector::Dist(T.Homes[T.Home].GetLocation(), T.Ref->PlacedAt.GetLocation()) < 2.0)
+			if (UAshReferenceState* State = UAshReferenceState::Get(T.Actor.Get())) State->Flags.Remove(TEXT("laid|") + T.Ref->Key());
+		UE_LOG(LogAshHold, Display, TEXT("%s is put back"), *T.Ref->BaseId.ToString());
+	}
+	else
+	{
+		// Set down upright, not dropped tumbling; as slim as the gap it was put into asks for.
+		T.bLanded = true;
+		FHitResult Hit;
+		for (const double Size : {0.92, 0.75, 0.6}) { T.Slim = Size; if (!Sweep(T, T.At + FVector(0, 0, 0.05), Hit, Size)) break; }
+		Loosen(T);
+	}
 }
 
 void AshHold::Throw()
@@ -460,6 +542,7 @@ float AshHold::Pace()
 FString AshHold::Words()
 {
 	if (!Grip.bHeld) return FString();
+	if (Grip.Thing.Home != INDEX_NONE) return TEXT("Let go: put it back");
 	const bool bPad = AshPad::Active();
 	if (Grip.Thing.bBody) return TEXT("Let go: leave it here");
 	return bPad ? AshPad::Say(TEXT("Let go: set it down    RT: throw it    LT: turn it"))
@@ -582,4 +665,47 @@ static FAutoConsoleCommandWithWorldAndArgs GAshLoosenCmd(TEXT("Ash.Loosen"), TEX
 			Grip.Loose.Add(MoveTemp(T));
 			return;
 		}
+	}));
+
+// Ash.HoldCheck: how many of the things lying here could be put back where they lie, and what is in the way of the others.
+static FAutoConsoleCommandWithWorldAndArgs GAshHoldCheckCmd(TEXT("Ash.HoldCheck"), TEXT("Ash.HoldCheck: which things of the loaded place would find room where they lie, by the size they are tried with (tests)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* W)
+	{
+		int32 All = 0, Fit[3] = {}, House[3] = {};
+		const double Sizes[3] = {0.92, 0.75, 0.55};
+		for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
+		{
+			if (It->GetWorld() != W || !It->GetOwner() || !AshHold::CanLift(W->GetGameInstance(), *It) || Dead(*It)) continue;
+			FThing T;
+			T.Actor = It->GetOwner();
+			T.Ref = *It;
+			if (!Measure(T)) continue;
+			T.Lies = T.Rot;
+			++All;
+			for (int32 I = 0; I < 3; ++I)
+			{
+				FHitResult Hit;
+				if (!Sweep(T, T.At + FVector(0, 0, 0.05), Hit, Sizes[I])) { ++Fit[I]; continue; }
+				const UAshReferenceComponent* R = Hit.GetActor() ? Hit.GetActor()->FindComponentByClass<UAshReferenceComponent>() : nullptr;
+				const bool bThing = R && AshHold::CanLift(W->GetGameInstance(), R);
+				if (!bThing) ++House[I];
+				if (I == 2) UE_LOG(LogAshHold, Display, TEXT("HoldCheck: %s (%s) is in %s by %.1f"), *It->BaseId.ToString(), *Room(T).ToCompactString(), R ? *R->BaseId.ToString() : *GetNameSafe(Hit.GetActor()), Hit.PenetrationDepth);
+			}
+		}
+		for (int32 I = 0; I < 3; ++I) UE_LOG(LogAshHold, Display, TEXT("HoldCheck: at %.2f of their size %d of %d fit; %d stand in the house, %d in other things"), Sizes[I], Fit[I], All, House[I], All - Fit[I] - House[I]);
+	}));
+
+// Ash.AimHome: look at where the thing in the hand was placed by the data (tests).
+static FAutoConsoleCommandWithWorldAndArgs GAshAimHomeCmd(TEXT("Ash.AimHome"), TEXT("Ash.AimHome: look at the place where the thing in the hand belongs (tests)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* W)
+	{
+		APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+		const FThing& T = Grip.Thing;
+		if (!PC || !Grip.bHeld || T.Homes.IsEmpty()) return;
+		FVector Eye;
+		FRotator Way;
+		AshView::Aim(PC, Eye, Way);
+		const FVector At = MiddleAt(T, T.Homes.Last());
+		PC->SetControlRotation((At - Eye).Rotation());
+		UE_LOG(LogAshHold, Display, TEXT("AimHome: at %s, %.0f cm from the eye (held at %.0f), its half %s, away %d"), *At.ToCompactString(), FVector::Dist(At, Eye), Grip.Far, *T.Half.ToCompactString(), T.bAway);
 	}));

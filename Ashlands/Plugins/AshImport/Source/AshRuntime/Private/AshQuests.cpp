@@ -1,4 +1,5 @@
 #include "AshQuests.h"
+#include <deque>
 
 #include "AshCombat.h"
 #include "AshData.h"
@@ -457,6 +458,35 @@ FAshQuestMark UAshQuestSubsystem::Mark(const FString& Quest, const FFrom& From, 
 			Guess.where = T.kind == ash::quest::TargetKind::Actor ? ash::quest::Where::Actor : ash::quest::Where::Object;
 			Guess.id = T.id;
 			Goals = {&Guess};
+		}
+	}
+	// A person the journal names is marked where they are, not by the town around them (the owner, 1 January 2027). Whom it does not name, a murderer
+	// say, is for the player to find: there it stays the place.
+	std::deque<ash::quest::Goal> Named;
+	for (const ash::quest::Goal*& G : Goals)
+	{
+		if (G->where != ash::quest::Where::Place) continue;
+		for (const ash::quest::Condition& C : G->done)
+		{
+			if ((C.test != ash::quest::Test::Spoken && C.test != ash::quest::Test::Dead) || C.number > 1) continue;
+			const ash::esm::BaseObject* Who = Sc->World()->findBase(C.id);
+			const std::vector<ash::quest::Place>& Stands = Places->placements(C.id);
+			if (!Who || Who->name.empty() || Stands.size() != 1) continue;
+			std::string Room = Stands[0].cell;
+			FString X, Y;
+			if (Room.empty() && QuestF(Stands[0].home).Split(TEXT(","), &X, &Y))
+				if (const ash::esm::MergedCell* Cell = Sc->World()->findExterior(FCString::Atoi(*X), FCString::Atoi(*Y))) Room = Cell->header.name;
+			if (!ash::quest::partOfPlace(Room, G->id)) continue;
+			const FString Name = QuestF(Who->name);
+			if (!Dl->JournalEntries.ContainsByPredicate([&](const auto& E) { return E.Quest.Equals(Quest, ESearchCase::IgnoreCase) && E.Text.Contains(Name); })) continue;
+			ash::quest::Goal Person = *G;
+			Person.where = ash::quest::Where::Actor;
+			Person.id = C.id;
+			FAshQuestSpot There;
+			if (!Locate(Person, From, There)) continue;
+			Named.push_back(std::move(Person));
+			G = &Named.back();
+			break;
 		}
 	}
 	for (const ash::quest::Goal* G : Goals)

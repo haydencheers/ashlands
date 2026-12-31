@@ -114,18 +114,20 @@ wait layers-of in_t_crystal_01 > 0 within 3
 # A thing a script moves from one square of land into the next, and the next, stays there when the first is long left behind, and in a save.
 case: what-a-script-moves-goes-along
 cell: outdoors
+wait box == 1 within 20
+answer 0
 run PlaceItem "misc_dwrv_artifact60" -12000 -70000 400 0
 wait here misc_dwrv_artifact60 == 1 within 3
-do Ash.Goto 500 92000 2500
+do Ash.Goto 500 92000 350
 pause 2
 run "misc_dwrv_artifact60"->SetPos x 1000
-do Ash.Goto 16000 92000 2500
+do Ash.Goto 16000 92000 350
 pause 2
 run "misc_dwrv_artifact60"->SetPos x 12000
-do Ash.Goto 32000 92000 2500
+do Ash.Goto 32000 92000 350
 pause 2
 run "misc_dwrv_artifact60"->SetPos x 24000
-do Ash.Goto 43000 92000 2500
+do Ash.Goto 43000 92000 350
 pause 2
 run "misc_dwrv_artifact60"->SetPos x 33000
 pause 1

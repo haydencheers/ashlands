@@ -52,6 +52,7 @@ public:
 	enum class EPackage : uint8 { Wander, Travel, Escort, Follow };
 	void AiWander(float Range, float DurationSeconds = 0.f);
 	TArray<FVector> Round;   // places their record sends them to one after another, again and again, as long as no script has other orders
+	bool bInStep = false;    // dancers: all by the same clock
 	bool bRests = false;     // stands for a while before each round
 	int32 RoundsWalked = 0;  // places reached (tests)
 	void WalkBack(const FVector& To);  // a walk there, and then what they always do: no order

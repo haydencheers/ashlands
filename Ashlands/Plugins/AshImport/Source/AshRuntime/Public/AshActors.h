@@ -53,6 +53,7 @@ public:
 	const UAshClip* Playing() const { return Current; }
 	// A person: looks about, sets their feet on the ground, walks on under a blow (AshPoseLayers.h).
 	bool bPerson = false;
+	const UAshClip* ByClock = nullptr;  // this movement goes by the world's clock: dancers are in step, and stay so
 	UPROPERTY() TObjectPtr<UAshClip> Holding;  // what the left arm does all the while: holds a torch
 	float ArmWeight() const { return Holds; }  // (tests)
 	// Where the soles are (cm, in the mesh) while one stands as in this clip. The model at rest is no measure: an Argonian's feet hang

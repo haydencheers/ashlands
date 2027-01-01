@@ -507,6 +507,16 @@ private:
 		}
 		if (Head == TEXT("splashes") || Head == TEXT("splash-power")) { const UAshRippleSubsystem* S = World()->GetSubsystem<UAshRippleSubsystem>(); return N(!S ? 0.f : Head == TEXT("splashes") ? float(S->Splashes) : S->LastPower); }  // water thrown up so far; how fast the last went up
 		if (Head == TEXT("effects")) return Yes(AshBag::Effects(World()->GetGameInstance(), Rest));  // of a thing, as its page says them
+		if (Head == TEXT("strays") || Head == TEXT("apart-step"))  // cm that the hips are beside the place somebody stands at; <a>|<b>: how many seconds apart two of them are in their movement
+		{
+			const auto PoseOf = [this](const FString& Id) { const UAshReferenceComponent* R = Ref(Id); return R ? R->GetOwner()->FindComponentByClass<UAshPoseComponent>() : nullptr; };
+			FString One = Rest, Other;
+			Rest.Split(TEXT("|"), &One, &Other);
+			const UAshPoseComponent *A = PoseOf(One), *B = Other.IsEmpty() ? nullptr : PoseOf(Other);
+			if (!A || (!Other.IsEmpty() && !B)) return No(TEXT("no ") + Rest);
+			if (!B) return N(FVector::Dist2D(A->GetBoneLocation(TEXT("Bip01 Pelvis")), A->GetComponentLocation()));
+			return N(FMath::Abs(AshAnim::Position(const_cast<UAshPoseComponent*>(A)) - AshAnim::Position(const_cast<UAshPoseComponent*>(B))));
+		}
 		if (Head == TEXT("sees"))  // whether somebody has the player in sight
 		{
 			for (const UAshCombatComponent* C : UAshCombatComponent::All(World()))

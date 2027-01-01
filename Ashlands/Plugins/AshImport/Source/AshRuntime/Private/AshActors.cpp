@@ -662,6 +662,7 @@ void UAshPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	}
 	const float From = Time;
 	if (!bEnded) Time += DeltaTime * Rate;
+	if (ByClock && ByClock == Current && bLooping) Time = float(FMath::Fmod(GetWorld()->GetTimeSeconds(), double(Current->Length)));
 	if (!bEnded && Time >= Current->Length)
 	{
 		FireNotifies(From, Current->Length + 0.001f);
@@ -1164,6 +1165,21 @@ UAshClip* UAshAssetSubsystem::Clip(const std::string& SkeletonModel, const char*
 		}
 		if (bUneven) RootStart = First;
 	}
+	// A dance goes about, and comes back to where it began: in the file it begins at its edge, half a metre to the front and the side of its middle, and the
+	// dancers of Suran stepped over the edge of their platforms (the owner, 1 January 2027). It goes about the place where they stand.
+	ash::nif::Vec3 Middle{0, 0, 0};
+	if (RootBone >= 0 && bWhole && !bUneven && Use == &Source->Anim && BipedSkeletons.Contains(ActorsFromUtf8(Norm)) && !Use->findClip("Idle"))
+	{
+		const ash::nif::AnimTrack& Way = *Anim.findTrack(Names[size_t(RootBone)]);
+		const ash::nif::Transform& At0 = Rest.bones[size_t(RootBone)].local;
+		float Low[2] = {1e9f, 1e9f}, High[2] = {-1e9f, -1e9f};
+		for (int32 I = 0; I <= 128; ++I)
+		{
+			const ash::nif::Vec3 P = ash::nif::sampleTrack(Way, T0 + (T1 - T0) * (I / 128.f), At0).translation;
+			for (int K = 0; K < 2; ++K) { Low[K] = FMath::Min(Low[K], P[size_t(K)]); High[K] = FMath::Max(High[K], P[size_t(K)]); }
+		}
+		for (int K = 0; K < 2; ++K) Middle[size_t(K)] = 0.5f * (Low[K] + High[K]);
+	}
 
 	UAshClip* Out = NewObject<UAshClip>(this);
 	Out->Length = T1 - T0;
@@ -1183,7 +1199,7 @@ UAshClip* UAshAssetSubsystem::Clip(const std::string& SkeletonModel, const char*
 			{
 				const float U = (T - T0) / (T1 - T0);
 				// Horizontal only: the height change is the animation itself (a death drops the pelvis to the ground).
-				for (int K = 0; K < 2; ++K) L.translation[size_t(K)] = bUneven ? RootStart[size_t(K)] : L.translation[size_t(K)] - Drift[size_t(K)] * U;
+				for (int K = 0; K < 2; ++K) L.translation[size_t(K)] = bUneven ? RootStart[size_t(K)] : L.translation[size_t(K)] - Drift[size_t(K)] * U - Middle[size_t(K)];
 			}
 			// What the file switches off is made too small to see, with all that hangs on it: the robe of a bonelord when it dies.
 			bool bShown = true;
@@ -1615,19 +1631,22 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 
 	UObject* Idle = Assets->Clip(S, "Idle");
 	// Whose own file has no plain standing but another idle: that is how they stand. The dancers dance, and had stood with arms stretched out (the owner, 1 January 2027).
+	bool bOwnWay = false;
 	if (Look->type == BaseType::Npc && !Look->model.empty() && !Assets->HasOwnClip(S, "Idle"))
 		for (int32 I = 2; I <= 9; ++I)
-			if (const std::string Own = "Idle" + std::to_string(I); Assets->HasOwnClip(S, Own)) { if (UAshClip* Theirs = Assets->Clip(S, Own.c_str(), true)) Idle = Theirs; break; }
+			if (const std::string Own = "Idle" + std::to_string(I); Assets->HasOwnClip(S, Own)) { if (UAshClip* Theirs = Assets->Clip(S, Own.c_str(), true)) { Idle = Theirs; bOwnWay = true; } break; }
 	float WalkSpeed = 0.f;
 	UObject* Walk = Assets->Clip(S, "WalkForward", false, nullptr, &WalkSpeed);
 	Mesh->Play(Cast<UAshClip>(Idle), true);
-	// Loop the idle from a random point so neighbours do not move in step.
-	Mesh->Seek(FMath::FRandRange(0.f, AshAnim::Length(Idle)));
+	if (bOwnWay) Mesh->ByClock = Cast<UAshClip>(Idle);
+	// Loop the idle from a random point so neighbours do not move in step. Dancers do: all by the same clock.
+	Mesh->Seek(bOwnWay ? float(FMath::Fmod(World->GetTimeSeconds(), double(FMath::Max(0.1f, AshAnim::Length(Idle))))) : FMath::FRandRange(0.f, AshAnim::Length(Idle)));
 
 	if (Idle && !bAirOrWater)
 	{
 		UAshWanderComponent* W = NewObject<UAshWanderComponent>(A, TEXT("Wander"));
 		W->Idle = Idle;
+		W->bInStep = bOwnWay;
 		W->Walk = Walk;
 		W->WalkSpeed = WalkSpeed;
 		W->Run = Assets->Clip(S, "RunForward", false, nullptr, &W->RunSpeed);
@@ -1641,7 +1660,7 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 			if (Look->type == BaseType::Npc && Look->actor && (Look->actor->flags & ash::esm::kNpcFemale) && S == "base_anim.nif")
 				if (UAshClip* Hers = Assets->Clip("base_anim_female.nif", TCHAR_TO_UTF8(*FString::Printf(TEXT("Idle%d"), I + 2)), true); Hers && Way && Hers->Bones == Way->Bones) Way = Hers;
 			W->IdleVariants.Add(Way);
-			W->IdleChances.Add(Who->actor && Who->actor->wanders ? Who->actor->idleChances[I] : 0);
+			W->IdleChances.Add(!bOwnWay && Who->actor && Who->actor->wanders ? Who->actor->idleChances[I] : 0);
 		}
 		W->WanderDistance = Who->actor && Who->actor->wanders ? float(Who->actor->wanderDistance) * kActorScale : 0.f;
 		// Water: exteriors at height 0; interiors with the water flag (0x2) at their stored height (spec/esm.md).

@@ -390,3 +390,9 @@ cell: Suran, Desele's House of Earthly Delights
 wait hands-apart nord dancer girl < 100 within 20
 wait hands-apart breton dancer girl < 100 within 20
 wait hands-apart redguard dancer girl < 100 within 20
+# All three in step, and none further from where she stands than 65 cm: the platforms of the outer two end 90 cm before them.
+expect apart-step nord dancer girl|breton dancer girl < 0.05
+expect apart-step nord dancer girl|redguard dancer girl < 0.05
+hold strays redguard dancer girl < 65 for 15
+hold strays breton dancer girl < 65 for 1
+expect apart-step nord dancer girl|breton dancer girl < 0.05

@@ -41,7 +41,7 @@ void UAshWanderComponent::BeginPlay()
 	StartIdle(false);
 	// Neighbours start out of step.
 	Timer = FMath::FRandRange(0.f, MaxIdleSeconds);
-	if (Playing) AshAnim::Seek(Mesh, FMath::FRandRange(0.f, AshAnim::Length(Playing)));
+	if (Playing) AshAnim::Seek(Mesh, bInStep ? float(FMath::Fmod(GetWorld()->GetTimeSeconds(), double(FMath::Max(0.1f, AshAnim::Length(Playing))))) : FMath::FRandRange(0.f, AshAnim::Length(Playing)));
 	bool bVariants = false;
 	for (int32 I = 0; I < IdleVariants.Num() && I < IdleChances.Num(); ++I) bVariants |= IdleVariants[I] && IdleChances[I] > 0;
 	if (!CanWander() && !bVariants && !WalksRound()) SetComponentTickEnabled(false);

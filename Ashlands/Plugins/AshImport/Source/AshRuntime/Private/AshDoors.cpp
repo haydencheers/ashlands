@@ -10,6 +10,7 @@
 #include "AshCompanions.h"
 #include "AshInventory.h"
 #include "AshLocks.h"
+#include "AshLua.h"
 #include "AshServices.h"
 #include "AshCells.h"
 #include "AshCombatComponent.h"
@@ -353,9 +354,12 @@ bool UAshTravelSubsystem::Activate(APlayerController* PC, bool bAnyDirection)
 	const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
 	TGuardValue<float> Longer(Reach, Reach + (Mg ? Mg->Total(ash::magic::fx::Telekinesis) * 30.48f : 0.f));
 	UAshScriptSubsystem* Scripts = UAshScriptSubsystem::Get(this);
+	const UAshReferenceComponent* Asked = nullptr;
 	if (Scripts && !bAnyDirection)
 		if (UAshReferenceComponent* R = Scripts->FindActivationTarget(PC, Reach))
 		{
+			if (!AshLua::MayActivate(R)) return true;  // a mod keeps it from happening
+			Asked = R;
 			if (Scripts->HandleActivation(R)) return true;
 			// Aiming at a person or creature never opens a door behind them (the door creaked when talking failed).
 			if (R->GetOwner() && R->GetOwner()->FindComponentByClass<UAshCombatComponent>()) return false;
@@ -376,8 +380,9 @@ bool UAshTravelSubsystem::Activate(APlayerController* PC, bool bAnyDirection)
 			Near ? *Near->GetOwner()->GetActorNameOrLabel() : TEXT("none"), NearDist);
 		return false;
 	}
-	if (Scripts)
-		if (UAshReferenceComponent* R = D->GetOwner()->FindComponentByClass<UAshReferenceComponent>(); R && Scripts->HandleActivation(R)) return true;
+	UAshReferenceComponent* R = D->GetOwner()->FindComponentByClass<UAshReferenceComponent>();
+	if (R && R != Asked && !AshLua::MayActivate(R)) return true;
+	if (Scripts && R && Scripts->HandleActivation(R)) return true;
 	return ActivateDoor(D, PC);
 }
 

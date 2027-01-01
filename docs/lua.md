@@ -1,0 +1,40 @@
+# Mods in Lua
+
+State: 1 January 2027. **Scripts made for OpenMW run, in part.** Those for the script extender (MWSE) do not yet. What works is tried with small mods of our own; **no mod of others has been tried yet.**
+
+How to put a mod in: [MODS.md](../MODS.md). How it is built, and what comes next: [plan-lua.md](plan-lua.md).
+
+## For players
+- A mod in Lua goes into `Ashlands/Mods` like any other and is switched on in the page of plugins. One with a plugin and scripts is one row.
+- **The game must have been built with Lua:** `bash tools/build-luajit.sh` once, then build the game.
+- **Settings:** Options, *Settings of mods*. Pressed, a yes or no and a choice go to the next value; a number, a text or a key is typed.
+- **A script that goes wrong** five times within a minute, or takes more than a quarter of a second at once, is switched off until the next start. The rest of the mod goes on. The page of plugins says why, and `Ash.LuaMods` in the console what each script costs.
+- **What a script may do:** read its mod's files and keep its own values (`Saved/Mods/OpenMW`, and in the save). No other files, no other programs, no web. Still, it is a program somebody wrote: take it from people you trust.
+- A save remembers what the scripts keep. Without the mod it stays in the save for its return.
+
+## For those who make them
+Made from OpenMW's public documentation. What is asked for and is not there is **nothing** (`nil`) and is named once in the log, so a mod can ask whether it is there.
+
+| Package | There | Not yet |
+|---|---|---|
+| `.omwscripts` | `GLOBAL`, `PLAYER`, `MENU` (begins with the game, not with the main menu), all kinds of things | `CUSTOM`, `LOAD` |
+| Handlers | `onInit`, `onLoad`, `onSave`, `onUpdate`, `onFrame`, `onActive`, `onInactive`, `onNewGame`, `onPlayerAdded`, `onObjectActive`, `onActorActive`, `onItemActive`, `onActivate`, `onActivated`, keys, controller and mouse buttons, `onInputAction`, `onInterfaceOverride` | `onConsume`, `onTeleported`, `onQuestUpdate`, `onDropped`, `onPlaced`, `onNewExterior`, mouse wheel, console, touch |
+| `openmw.util` | all of it | |
+| `openmw.async` | all timers, callbacks | |
+| `openmw.storage` | both kinds, lifetimes, `subscribe` | |
+| `openmw.core` | events, times, `getGMST`, `l10n` (plain lines of `en.yaml`), files, spells and enchantments to read, `sound.playSound3d` (without a place) | land, weather, regions, factions' and skills' records |
+| `openmw.types` | records of items, lights, people, doors, containers, to read; bags; what the player wears, read and changed; what others wear, read; health, magicka, fatigue, attributes, skills, level; effects by name; locks; stance (weapon or nothing) | dressing others; the spell stance; changing factions; making records |
+| `openmw.self`, `nearby` | one's own thing, lists of what is near, rays | `controls`, ways |
+| `openmw.world` | players, people near, `createObject` with `moveInto`, global variables of the old language, time | `teleport`, pausing, scripts of the old language |
+| `openmw.input` | keys, buttons, actions and triggers, the game's own among them | |
+| `openmw.ui` | `showMessage` | windows and bars: asked for, they are not drawn |
+| `openmw.ambient`, `camera`, `vfs` | sounds by name; where the eye is; reading files | music; moving the eye |
+| Interfaces | `Settings`, `Activation`, `ItemUsage`; those of other mods | `SkillProgression`, `Combat`, `Controls`, `AI` and the rest |
+
+**What differs:**
+- Attributes and skills do not tell apart what is one's own and what magic adds: `base` and `modified` are the same, `modifier` and `damage` are 0.
+- Our rules stay ours: every blow lands, every spell succeeds.
+- What changes the world (moving, making, wearing) is done after all scripts of the frame.
+- `core.API_REVISION` is 76, lower than the documentation read (173), because not all of that is here.
+
+Tests: `omw_*` in `tests/test_openmw.cpp` against a false game, `tests/cases/lua.txt` in the game with the mod that `makemods` writes.

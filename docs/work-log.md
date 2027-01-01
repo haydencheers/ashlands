@@ -1210,3 +1210,12 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 - **The owner's wish:** working at somebody's lock is a crime as soon as it is seen, before it opens; once each time. The data hardly says whose a door is, so a door is theirs if what is behind it is.
 - **A survey of mods** at the owner's request, in [plan-lua.md](plan-lua.md), section 9.
 - **Checked:** cases for each. Not heard, and not seen in pictures, as the owner was playing.
+- **The whole suite** on that version: 1,325 passed, 1 failed (`werewolf-6-the-rite`, which has failed under load before).
+
+### Lua, steps 2 and 3: scripts made for OpenMW run (1 January 2027)
+- **With the owner's go-ahead,** aimed at three small mods from the survey: a key for the light, arrows by themselves, magicka that comes back.
+- **How:** most of the layer is Lua of our own in the format library (`Source/AshFormats/src/lua/OpenMw*.inl`), on one question to the game at a time (`State::onAsk`); `AshLua.cpp` answers. So it is tested against a false game too.
+- **Sources:** OpenMW's public documentation, read by helpers that gave back names and meanings in their own words; no source code of OpenMW or of a mod was opened. Key numbers are those of USB keyboards.
+- **Other than in the plan:** the "ground" is not a layer of its own yet: events are told to OpenMW's layer directly, as there is only one. It is to be parted when the extender's comes.
+- **There and not there:** [lua.md](lua.md). Saves are version 36.
+- **Checked:** eight format tests; two cases with a mod of our own that does what the three would. Some 0.1 ms a frame in Balmora with four scripts. **Not checked: any mod of others.** Settings' page not looked at.

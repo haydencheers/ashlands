@@ -1,4 +1,6 @@
 #include "AshReference.h"
+
+#include "AshLua.h"
 #include "ash/items/Items.h"
 
 #include "Components/PrimitiveComponent.h"
@@ -81,10 +83,12 @@ void UAshReferenceSubsystem::Register(UAshReferenceComponent* C)
 	ById.Add(C->BaseId, C);
 	if (const FName Kind = KindName(C->BaseId); Kind != C->BaseId) ById.Add(Kind, C);  // scripts know it by its kind
 	++Count;
+	AshLua::Here(C);
 }
 
 void UAshReferenceSubsystem::Unregister(UAshReferenceComponent* C)
 {
+	AshLua::Gone(C);
 	if (ById.RemoveSingle(C->BaseId, C) > 0) --Count;
 	if (const FName Kind = KindName(C->BaseId); Kind != C->BaseId) ById.RemoveSingle(Kind, C);
 }

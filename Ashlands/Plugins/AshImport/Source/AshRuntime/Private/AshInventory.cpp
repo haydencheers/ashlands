@@ -17,6 +17,7 @@
 #include "AshServices.h"
 #include "AshQuickKeys.h"
 #include "AshLocks.h"
+#include "AshLua.h"
 #include "AshHold.h"
 #include "AshQuests.h"
 #include "AshPick.h"
@@ -983,7 +984,7 @@ bool UAshInventorySubsystem::UseItem(const FString& Asked)
 {
 	const FString Id = IsKindEquipped(Asked) && !IsEquipped(Asked) && Player.have(InvUtf8(Asked)) <= 0 ? Held(Asked) : Player.have(InvUtf8(Asked)) > 0 ? Asked : Held(Asked);
 	const ash::esm::BaseObject* B = ItemRecord(Id);
-	if (!B) return false;
+	if (!B || !AshLua::MayUse(Id)) return false;
 	if (UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>(); Mg && Mg->IsScroll(Id)) return Mg->UseScroll(Id);
 	// A book whose script asks for it (PCSkipEquip) is opened by the script, which hears of it by OnPCEquip: sealed orders and the like.
 	if (B->book) { if (!NotifyEquip(Id)) OpenBookById(Id); return true; }

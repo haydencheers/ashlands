@@ -2,7 +2,7 @@
 
 What works, what does not, and how to put a mod in. State: 1 January 2027.
 
-**In short:** plugins made for the original load, and so do mods that only bring models, pictures or sounds. **Mods written in Lua do not work yet, neither those for OpenMW nor those for the script extender (MWSE).** No large mod has been played through by a person.
+**In short:** plugins made for the original load, and so do mods that only bring models, pictures or sounds. **Mods in Lua for OpenMW work in part, and none of others has been tried; those for the script extender (MWSE) do not work yet.** No large mod has been played through by a person.
 
 | Kind of mod | Works? |
 |---|---|
@@ -12,7 +12,7 @@ What works, what does not, and how to put a mod in. State: 1 January 2027.
 | Only models, pictures, sounds, music or films, without a plugin | **Yes,** since 1 January |
 | Archives (`.bsa`) of a mod | **Yes** |
 | Functions the script extender adds to the game's own language | **No** |
-| Lua for OpenMW (`.omwscripts`) | **No.** Planned first |
+| Lua for OpenMW (`.omwscripts`) | **In part,** since 1 January: [docs/lua.md](docs/lua.md). No windows or bars of mods yet |
 | Lua for the script extender (`MWSE/mods/.../main.lua`) | **No.** Planned after it |
 | Patches of the original's program, shaders of the graphics extender | **Never.** There is nothing here they could be applied to |
 | Art packs made for Ashlands | **Yes,** another matter: [docs/packs-and-mods.md](docs/packs-and-mods.md) |
@@ -55,7 +55,7 @@ Ashlands/Mods/
 | *Not loaded: it needs X, which is not there* | Another mod is missing. Its page says which |
 | *Not loaded: it needs X, which is switched off* | Switch that on too |
 | *Cannot be used* | The file is broken, made for another game, or beyond the 126th; the row says which |
-| It is not in the list | It lies too deep: two folders below its own at most. Or it is a mod in Lua alone |
+| It is not in the list | It lies too deep: two folders below its own at most. Or it is one for the script extender |
 | Switched on, and nothing changes | The game was not started again; a later mod changes the same; or the mod changes a rule that is ours |
 
 **Rules that are ours.** Here every blow lands and every spell you can pay for works ([spec/rules.md](spec/rules.md)). A mod that mends the chance to hit, or the odds of a spell, changes nothing. One that gives weapons new numbers works, but was reckoned for blows that miss.
@@ -75,11 +75,11 @@ build\formats\Release\plugincheck.exe "<Data Files>" Ashlands\Mods
 It names things without a record, scripts that cannot be read, functions we do not have and missing models. Large mods take a minute or two.
 
 ## Lua: where it stands
-**No Lua mod runs yet, of either kind.** The language itself is in the game since 1 January (`Ash.Lua` in the console), kept in its bounds; what connects it with the game is not. A mod that has a plugin *and* Lua loads its plugin; whatever its Lua would do is missing, and no message says so yet.
+**Scripts made for OpenMW run since 1 January, in part:** keys, timers, settings, what one carries and wears, health and magicka, doors, what is kept with a save. Windows and bars of their own are not drawn yet. What is there and what is not: [docs/lua.md](docs/lua.md). Of the script extender nothing runs, and no message says so.
 
 There are two kinds, which do not understand each other. **Both are to come,** in this order:
-1. **The ground:** our own list of things that happen and things that can be done, and the language itself, kept in its place: a mod sees its own folder, no other programs, no web.
-2. **OpenMW's Lua,** the smaller and tidier of the two.
+1. **The ground,** begun: our own list of things that happen and things that can be done, and the language itself, kept in its place: a mod sees its own folder, no other programs, no web.
+2. **OpenMW's Lua,** begun: the smaller and tidier of the two.
 3. **The script extender's Lua,** a part at a time, by the mods that are wanted. It will never be whole: part of it reaches into the original's program, which is not here.
 
 The plan: [docs/plan-mods.md](docs/plan-mods.md). The design: [docs/plan-lua.md](docs/plan-lua.md). What the two ask for: [docs/audit-mod-scripts.md](docs/audit-mod-scripts.md).

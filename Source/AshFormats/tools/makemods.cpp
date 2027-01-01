@@ -175,6 +175,87 @@ int main(int argc, char** argv) {
     const uint32_t samples = 22050;
     four("RIFF"); num(36 + samples * 2, 4); four("WAVE"); four("fmt "); num(16, 4); num(1, 2); num(1, 2); num(samples, 4); num(samples * 2, 4); num(2, 2); num(16, 2);
     four("data"); num(samples * 2, 4); wav.resize(wav.size() + samples * 2, 0);
+    // A mod in Lua, made the way those for OpenMW are (docs/lua.md): ours, for tests/cases/lua.txt.
+    const auto text = [&](const char* name, const char* what) {
+        const fs::path at = to / "Test Lua" / name;
+        fs::create_directories(at.parent_path());
+        std::ofstream(at, std::ios::binary) << what;
+    };
+    text("test.omwscripts", "# of our own\nGLOBAL: scripts/ashtest/global.lua\nPLAYER: scripts/ashtest/player.lua\nNPC, CREATURE: scripts/ashtest/people.lua\nPLAYER: scripts/ashtest/broken.lua\n");
+    text("l10n/AshTest/en.yaml", "Page: \"Test of Lua\"\nHow: \"How much comes back\"\nKey: \"The light\"\n");
+    text("scripts/ashtest/broken.lua", "local t = nil\nprint(t.x)\n");
+    text("scripts/ashtest/global.lua", R"(
+local world, types, core, I = require('openmw.world'), require('openmw.types'), require('openmw.core'), require('openmw.interfaces')
+local doors = 0
+I.Activation.addHandlerForType(types.Door, function(door, who)
+    doors = doors + 1
+    print('door', doors, types.Player.objectIsInstance(who))
+    return doors > 1                                     -- the first time it stays shut
+end)
+return {
+    engineHandlers = {
+        onSave = function() return {doors = doors} end,
+        onLoad = function(d) doors = d and d.doors or 0 print('doors kept', doors) end,
+    },
+    eventHandlers = {
+        AshGive = function(d)
+            local item = world.createObject(d.id, d.count)
+            item:moveInto(types.Player.inventory(d.to))
+            d.to:sendEvent('AshGiven', {id = d.id})
+        end,
+    },
+}
+)");
+    text("scripts/ashtest/player.lua", R"(
+local self, types, input, core, ui, storage, async = require('openmw.self'), require('openmw.types'), require('openmw.input'), require('openmw.core'), require('openmw.ui'), require('openmw.storage'), require('openmw.async')
+local I = require('openmw.interfaces')
+local Actor, SLOT = types.Actor, types.Actor.EQUIPMENT_SLOT
+I.Settings.registerPage{key = 'AshTest', l10n = 'AshTest', name = 'Page'}
+I.Settings.registerGroup{key = 'SettingsAshTest', page = 'AshTest', l10n = 'AshTest', name = 'Page', permanentStorage = true, settings = {
+    {key = 'much', renderer = 'number', name = 'How', default = 2, argument = {min = 0, max = 50}},
+    {key = 'light', renderer = 'inputBinding', name = 'Key', default = 'U', argument = {type = 'trigger', key = 'AshTestLight'}}}}
+local settings = storage.playerSection('SettingsAshTest')
+-- A key for the torch, and the shield again after it.
+input.registerTrigger{key = 'AshTestLight', l10n = 'AshTest', name = 'Key', description = 'Key'}
+local shield
+input.registerTriggerHandler('AshTestLight', async:callback(function()
+    local worn = Actor.getEquipment(self)
+    local left = worn[SLOT.CarriedLeft]
+    if left and types.Light.objectIsInstance(left) then
+        worn[SLOT.CarriedLeft] = shield
+    else
+        shield = left and left.recordId or nil
+        worn[SLOT.CarriedLeft] = Actor.inventory(self):getAll(types.Light)[1]
+    end
+    Actor.setEquipment(self, worn)
+end))
+-- Magicka comes back.
+local magicka = Actor.stats.dynamic.magicka(self)
+return {
+    engineHandlers = {
+        onUpdate = function(dt)
+            if dt > 0 and magicka.current < magicka.base then magicka.current = math.min(magicka.base, magicka.current + settings:get('much') * dt) end
+        end,
+        onKeyPress = function(k)
+            if k.symbol == 'o' then core.sendGlobalEvent('AshGive', {id = 'torch', count = 2, to = self.object}) end
+            if k.symbol == 'p' then
+                local w = Actor.getEquipment(self, SLOT.CarriedRight)
+                print('in hand', w and types.Weapon.record(w).name, w and types.Weapon.record(w).type == types.Weapon.TYPE.LongBladeOneHand, Actor.getStance(self) == Actor.STANCE.Weapon)
+                print('here', self.cell.name, #require('openmw.nearby').actors > 1, core.getGMST('fJumpAcrobaticsBase'))
+            end
+        end,
+    },
+    eventHandlers = {AshGiven = function(d) ui.showMessage('Given: ' .. d.id) print('given', Actor.inventory(self):countOf(d.id)) end},
+}
+)");
+    text("scripts/ashtest/people.lua", R"(
+local self, types, core = require('openmw.self'), require('openmw.types'), require('openmw.core')
+local heard = 0
+return {engineHandlers = {
+    onActive = function() print('active', self.recordId, types.NPC.objectIsInstance(self)) end,
+    onSave = function() return {heard = heard} end, onLoad = function(d) heard = d.heard print('heard kept', self.recordId, heard) end,
+    onUpdate = function(dt) if dt > 0 and heard == 0 then heard = 1 print('health', self.recordId, types.Actor.stats.dynamic.health(self).current > 0) end end}}
+)");
     fs::create_directories(to / "Test Look" / "music" / "Special");
     std::ofstream(to / "Test Look" / "music" / "Special" / "ash_test_quiet.wav", std::ios::binary).write(reinterpret_cast<const char*>(wav.data()), std::streamsize(wav.size()));
     return 0;

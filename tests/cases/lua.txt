@@ -17,3 +17,52 @@ expect lua ~ too long
 do Ash.Lua error({})
 do Ash.Lua print("on")
 expect lua == on
+
+# A mod in Lua as they are made for OpenMW, our own (makemods): it is in the list, its scripts live with the player, the world and people, a key
+# has something put into the bag, one puts on the light and the shield again, magicka comes back, and a part that is broken is switched off alone.
+case: lua-mods-run
+tags: plugins lua
+cell: Vivec, Arena Pit
+wait lua-log ~ active within 5
+expect lua-log ~ broken.lua
+do Ash.Plugins
+expect option-note Test Lua == on
+do Ash.Pad Escape
+do Ash.Pad O
+wait item torch == 2 within 3
+wait lua-log ~ given within 3
+run Player->AddItem "iron_shield" 1
+do Ash.Equip iron_shield
+expect worn iron_shield == 1
+do Ash.Pad U
+wait lit torch == 1 within 2
+expect worn iron_shield == 0
+do Ash.Pad U
+wait lit torch == 0 within 2
+expect worn iron_shield == 1
+run Player->ModCurrentMagicka -20
+let low = magicka
+wait magicka > $low + 4 within 5
+run Player->AddItem "iron longsword" 1
+do Ash.Equip iron longsword
+do Ash.Pad P
+wait lua-log ~ in hand within 2
+expect lua-log ~ Iron Longsword
+expect lua-log ~ vivec, arena pit
+
+# A handler of a mod keeps a door shut once, and what it has counted is kept with the save.
+case: lua-mods-are-asked-and-saved
+tags: plugins lua
+cell: Seyda Neen, Fargoth's House
+pause 1
+until distance #119706 < 130 do face #119706 then Ash.Move 1 0 0.3 every 0.3 within 8
+face #119706
+pause 0.3
+press E
+wait lua-log ~ door within 2
+pause 1
+expect cell == Seyda Neen, Fargoth's House
+do Ash.Save luamods
+do Ash.Load luamods
+travelled
+wait lua-log ~ doors kept within 5

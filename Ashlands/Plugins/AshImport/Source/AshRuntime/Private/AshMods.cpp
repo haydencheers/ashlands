@@ -1,5 +1,7 @@
 #include "AshMods.h"
 
+#include "AshLua.h"
+
 #include "AshData.h"
 #include "AshGamepad.h"
 #include "AshListWindow.h"
@@ -209,12 +211,13 @@ void AshMods::Fill(const TSharedRef<SAshListWindow>& W, UGameInstance* GI, TFunc
 		Row.Note = !C.on ? TEXT("off") : Why ? TEXT("not loaded") : TEXT("on");
 		Row.Tone = !C.on ? 0 : Why ? -1 : 1;
 		Row.Tip = ModsText(F->description).TrimStartAndEnd().Replace(TEXT("\r"), TEXT("")).Left(400);
-		if (F->isLook) Row.Tip = TEXT("Models, pictures or sounds in the place of the game's own. It has no plugin, so saves do not depend on it.");
+		if (F->isLook) Row.Tip = TEXT("Models, pictures, sounds or scripts in Lua. It has no plugin, so saves do not depend on it. A script is a program somebody wrote: take it from people you trust.");
 		if (!F->author.empty()) Row.Tip += (Row.Tip.IsEmpty() ? TEXT("") : TEXT("\n")) + FString(TEXT("By ")) + ModsText(F->author);
 		FString Needs;
 		for (const std::string& M : F->masters) Needs += (Needs.IsEmpty() ? TEXT("Needs ") : TEXT(", ")) + ModsText(M);
 		if (!Needs.IsEmpty()) Row.Tip += (Row.Tip.IsEmpty() ? TEXT("") : TEXT("\n")) + Needs;
 		if (const FString* Less = Mods.Notes.Find(Name); C.on && Less) Row.Tip = *Less + TEXT("\n") + Row.Tip;
+		if (const FString Off = C.on ? AshLua::WhyOff(ModsText(F->folder)) : FString(); !Off.IsEmpty()) Row.Tip = Off + Row.Tip;
 		if (C.on && Why) Row.Tip = FString::Printf(TEXT("Not loaded: it %s.\n"), **Why) + Row.Tip;
 		Rows.Add(MoveTemp(Row));
 	}

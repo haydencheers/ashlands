@@ -101,7 +101,7 @@ std::vector<PluginFile> findLooks(const std::string& folder, int below) {
             if (dir && kinds.count(toLowerAscii(text(it->path().filename().u8string())))) holds = true;
             else if (dir) under.push_back(it->path());
             else if (isPlugin(it->path())) plugin = true;
-            else if (toLowerAscii(text(it->path().extension().u8string())) == ".bsa") holds = true;
+            else if (toLowerAscii(text(it->path().extension().u8string())) == ".bsa" || toLowerAscii(text(it->path().extension().u8string())) == ".omwscripts") holds = true;
         }
         if (!name.empty() && holds && !plugin) {
             PluginFile f;

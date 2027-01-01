@@ -130,7 +130,9 @@ public:
 
 private:
 	const ash::esm::WorldDatabase* Db() const;
-	void Refresh();
+public:
+	void Refresh();  // what is carried or worn has changed from outside
+private:
 	void Refill(const UAshReferenceComponent* R);
 	void Move(bool bToPlayer, const FString& Id, int32 Most = MAX_int32);
 	void LearnFrom(const FString& Id);  // the topic a thing makes known

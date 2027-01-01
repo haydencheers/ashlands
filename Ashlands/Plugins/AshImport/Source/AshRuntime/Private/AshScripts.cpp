@@ -1744,3 +1744,6 @@ void UAshScriptSubsystem::DropActorSpells(const UAshReferenceComponent* Who, int
 			if (TSet<FString>* Added = SpellsAdded.Find(Who->Key())) Added->Remove(Id);
 		}
 }
+
+// For mods in Lua (AshLua.cpp): the same numbers of people as scripts have. A: somebody who is here, or null for the player.
+double AshStatFunction(UAshScriptSubsystem& S, AActor* A, const FString& Verb, const FString& Stat, double Arg) { return StatFunction(S, A, Verb, Stat, Arg); }

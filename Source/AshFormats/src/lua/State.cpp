@@ -26,6 +26,8 @@ struct State::Inner {
     bool stopped = false;
     const char* why = "";
     unsigned looks = 0;      // how often the watch has looked
+    std::vector<Values> ins, outs;  // of the questions asked just now, one within the other: kept here, as an error may jump over whoever asks
+    size_t asking = 0;
 };
 
 namespace {
@@ -33,6 +35,8 @@ namespace {
 // A Lua error may jump over what it passes without cleaning up. So no function here holds an object with a destructor while it can raise one.
 
 const char kInner = 0;  // its address is the key in the registry
+const char kServed = 0;  // what the prepared text has put there to be called
+const char kSecrets = 0;  // what only the prepared text gets
 
 State::Inner* innerOf(lua_State* L) {
     lua_pushlightuserdata(L, const_cast<char*>(&kInner));
@@ -114,6 +118,60 @@ int rep(lua_State* L) {
     return 1;
 }
 
+// ask(what, ...): a question to the game. Reading and giving back may raise an error, the question itself may not, and no C++ object is open then.
+void readIn(lua_State* L, State::Inner* s, int n) {
+    Values& in = s->ins[s->asking];
+    in.clear();
+    for (int i = 2; i <= n; ++i) {
+        switch (lua_type(L, i)) {
+            case LUA_TBOOLEAN: in.emplace_back(lua_toboolean(L, i) != 0); break;
+            case LUA_TNUMBER: in.emplace_back(double(lua_tonumber(L, i))); break;
+            case LUA_TSTRING: {
+                size_t len = 0;
+                const char* t = lua_tolstring(L, i, &len);
+                in.emplace_back(std::string(t, len));
+                break;
+            }
+            default: in.emplace_back(); break;
+        }
+    }
+}
+void askGame(State::Inner* s, const char* what, size_t len) {
+    const size_t at = s->asking++;
+    s->outs[at].clear();
+    if (s->owner->onAsk) s->owner->onAsk(std::string_view(what, len), s->ins[at], s->outs[at]);
+    --s->asking;
+}
+int ask(lua_State* L) {
+    size_t len = 0;
+    const char* what = luaL_checklstring(L, 1, &len);
+    State::Inner* s = innerOf(L);
+    if (!s || s->asking >= s->ins.size()) return luaL_error(L, "too many questions within each other");
+    readIn(L, s, lua_gettop(L));
+    askGame(s, what, len);
+    const int n = int(s->outs[s->asking].size());
+    luaL_checkstack(L, n + 4, "too many answers");
+    for (int i = 0; i < n; ++i) {
+        const Value& v = s->outs[s->asking][size_t(i)];
+        switch (v.kind) {
+            case Value::Kind::Nil: lua_pushnil(L); break;
+            case Value::Kind::Bool: lua_pushboolean(L, v.yes); break;
+            case Value::Kind::Number: lua_pushnumber(L, v.number); break;
+            case Value::Kind::Text: lua_pushlstring(L, v.text.data(), v.text.size()); break;
+        }
+    }
+    return n;
+}
+int serve(lua_State* L) {
+    luaL_checktype(L, 2, LUA_TFUNCTION);
+    lua_pushlightuserdata(L, const_cast<char*>(&kServed));
+    lua_rawget(L, LUA_REGISTRYINDEX);
+    lua_pushvalue(L, 1);
+    lua_pushvalue(L, 2);
+    lua_rawset(L, -3);
+    return 0;
+}
+
 int memory(lua_State* L) {  // all of collectgarbage that a mod gets
     lua_pushnumber(L, lua_Number(lua_gc(L, LUA_GCCOUNT, 0)) + lua_Number(lua_gc(L, LUA_GCCOUNTB, 0)) / 1024);
     return 1;
@@ -180,6 +238,16 @@ int open(lua_State* L) {
     lua_pushcclosure(L, rep, 1);
     lua_setfield(L, -2, "rep");
     lua_pop(L, 1);
+    lua_pushlightuserdata(L, const_cast<char*>(&kServed));
+    lua_newtable(L);
+    lua_rawset(L, LUA_REGISTRYINDEX);
+    lua_pushlightuserdata(L, const_cast<char*>(&kSecrets));
+    lua_newtable(L);
+    lua_pushcfunction(L, ask); lua_setfield(L, -2, "ask");
+    lua_pushcfunction(L, serve); lua_setfield(L, -2, "serve");
+    lua_pushcfunction(L, isStopped); lua_setfield(L, -2, "stopped");
+    lua_getglobal(L, "setfenv"); lua_setfield(L, -2, "setfenv");
+    lua_rawset(L, LUA_REGISTRYINDEX);
     if (luaL_loadbuffer(L, kFence, sizeof kFence - 1, "=fence")) return lua_error(L);
     lua_pushcfunction(L, isStopped);
     lua_pushnumber(L, lua_Number(innerOf(L)->limits.text));
@@ -195,6 +263,8 @@ std::string version() { return LUAJIT_VERSION; }
 State::State(const Limits& limits) : inner_(std::make_unique<Inner>()) {
     inner_->owner = this;
     inner_->limits = limits;
+    inner_->ins.resize(8);
+    inner_->outs.resize(8);
     lua_State* L = luaL_newstate();
     if (!L) return;
     lua_pushlightuserdata(L, const_cast<char*>(&kInner));
@@ -213,7 +283,34 @@ State::~State() {
     if (inner_->L) lua_close(inner_->L);
 }
 
-Result State::run(std::string_view text, const std::string& name) {
+namespace {
+Value toValue(lua_State* L, int i) {
+    switch (lua_type(L, i)) {
+        case LUA_TBOOLEAN: return Value(lua_toboolean(L, i) != 0);
+        case LUA_TNUMBER: return Value(double(lua_tonumber(L, i)));
+        case LUA_TSTRING: {
+            size_t len = 0;
+            const char* t = lua_tolstring(L, i, &len);
+            return Value(std::string(t, len));
+        }
+        default: return {};
+    }
+}
+}  // namespace
+
+Result State::run(std::string_view text, const std::string& name) { return enter(&text, name, false, {}, nullptr); }
+Result State::prepare(std::string_view text, const std::string& name) {
+    const double was = inner_->limits.seconds;
+    inner_->limits.seconds = 10;
+    Result r = enter(&text, name, true, {}, nullptr);
+    inner_->limits.seconds = was;
+    return r;
+}
+Result State::call(const std::string& name, const Values& in, Values* out) { return enter(nullptr, name, false, in, out); }
+void State::setSeconds(double s) { inner_->limits.seconds = s; }
+
+// Into the language: a text, or what has been put there to be called.
+Result State::enter(const std::string_view* text, const std::string& name, bool secrets, const Values& in, Values* out) {
     Result r;
     lua_State* L = inner_->L;
     if (!L) {
@@ -221,6 +318,7 @@ Result State::run(std::string_view text, const std::string& name) {
         return r;
     }
     const auto from = Clock::now();
+    const size_t asking = inner_->asking;
     if (inner_->depth++ == 0) {  // a call within a call has what is left of the first one's time
         inner_->stopped = false;
         inner_->until = from + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(inner_->limits.seconds));
@@ -228,9 +326,34 @@ Result State::run(std::string_view text, const std::string& name) {
     }
     const int top = lua_gettop(L);
     lua_pushcfunction(L, trace);
-    int bad = luaL_loadbufferx(L, text.data(), text.size(), ("=" + name).c_str(), "t");
-    if (!bad) bad = lua_pcall(L, 0, 0, top + 1);
+    int bad = 0, args = 0;
+    if (text) {
+        bad = luaL_loadbufferx(L, text->data(), text->size(), ("=" + name).c_str(), "t");
+        if (!bad && secrets) {
+            lua_pushlightuserdata(L, const_cast<char*>(&kSecrets));
+            lua_rawget(L, LUA_REGISTRYINDEX);
+            args = 1;
+        }
+    } else {
+        lua_pushlightuserdata(L, const_cast<char*>(&kServed));
+        lua_rawget(L, LUA_REGISTRYINDEX);
+        lua_getfield(L, -1, name.c_str());
+        lua_remove(L, -2);
+        for (const Value& v : in) {
+            switch (v.kind) {
+                case Value::Kind::Nil: lua_pushnil(L); break;
+                case Value::Kind::Bool: lua_pushboolean(L, v.yes); break;
+                case Value::Kind::Number: lua_pushnumber(L, v.number); break;
+                case Value::Kind::Text: lua_pushlstring(L, v.text.data(), v.text.size()); break;
+            }
+        }
+        args = int(in.size());
+    }
+    if (!bad) bad = lua_pcall(L, args, out ? LUA_MULTRET : 0, top + 1);
+    if (!bad && out)
+        for (int i = top + 2; i <= lua_gettop(L); ++i) out->push_back(toValue(L, i));
     if (bad) {
+        inner_->asking = asking;
         const char* e = lua_tostring(L, -1);
         r.error = e ? e : "an error that is no text";
     }
@@ -269,6 +392,9 @@ bool available() { return false; }
 std::string version() { return {}; }
 State::State(const Limits&) : inner_(std::make_unique<Inner>()) {}
 State::~State() = default;
+Result State::prepare(std::string_view, const std::string&) { return run({}, {}); }
+Result State::call(const std::string&, const Values&, Values*) { return run({}, {}); }
+void State::setSeconds(double) {}
 Result State::run(std::string_view, const std::string&) {
     Result r;
     r.error = "this build has no Lua (tools/build-luajit.sh)";

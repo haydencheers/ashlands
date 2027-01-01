@@ -9,6 +9,7 @@
 #include "AshBag.h"
 #include "AshPages.h"
 #include "AshWheel.h"
+#include "AshLua.h"
 #include "AshPick.h"
 #include "AshHold.h"
 #include "AshFade.h"
@@ -502,6 +503,7 @@ void UAshGamepadSubsystem::Tick(float DeltaTime)
 	AshTone::Tick(GetGameInstance());
 	AshWheel::Tick(GetGameInstance(), DeltaTime);
 	AshPick::Tick(DeltaTime);
+	AshLua::Tick(GetGameInstance(), DeltaTime);
 	AshHold::Tick(GetGameInstance(), DeltaTime);
 	if (!GEngine || !GEngine->GameViewport || !FSlateApplication::IsInitialized()) return;
 	if (!Overlay)

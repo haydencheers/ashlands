@@ -1219,3 +1219,4 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 - **Other than in the plan:** the "ground" is not a layer of its own yet: events are told to OpenMW's layer directly, as there is only one. It is to be parted when the extender's comes.
 - **There and not there:** [lua.md](lua.md). Saves are version 36.
 - **Checked:** eight format tests; two cases with a mod of our own that does what the three would. Some 0.1 ms a frame in Balmora with four scripts. **Not checked: any mod of others.** Settings' page not looked at.
+- **The whole suite** on it: 1,327 passed, 1 failed, the companion in the water (`a-companion-swims-along`), for the second time of three today. The settings page was looked at in a picture.

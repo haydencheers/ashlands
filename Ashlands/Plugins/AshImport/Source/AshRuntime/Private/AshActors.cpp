@@ -442,7 +442,8 @@ void UAshPoseComponent::Pose()
 	if (bPerson)
 	{
 		Layers.Look(BoneSpaceTransforms, Yaw, Pitch);
-		Layers.Feet(BoneSpaceTransforms, Lift, Slope, Ground);
+		if (Seat) Layers.Ride(BoneSpaceTransforms, *Seat);
+		else Layers.Feet(BoneSpaceTransforms, Lift, Slope, Ground);
 	}
 	RefreshBoneTransforms();
 	bPosed = true;

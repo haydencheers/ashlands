@@ -15,6 +15,8 @@ void FAshPoseLayers::Find(const FReferenceSkeleton& Skeleton)
 	Head = Bone(TEXT("Bip01 Head"));
 	Side[0] = {Bone(TEXT("Bip01 L Thigh")), Bone(TEXT("Bip01 L Calf")), Bone(TEXT("Bip01 L Foot"))};
 	Side[1] = {Bone(TEXT("Bip01 R Thigh")), Bone(TEXT("Bip01 R Calf")), Bone(TEXT("Bip01 R Foot"))};
+	Arms[0] = {Bone(TEXT("Bip01 L UpperArm")), Bone(TEXT("Bip01 L Forearm")), Bone(TEXT("Bip01 L Hand"))};
+	Arms[1] = {Bone(TEXT("Bip01 R UpperArm")), Bone(TEXT("Bip01 R Forearm")), Bone(TEXT("Bip01 R Hand"))};
 	// Parents come before their children.
 	for (int32 I = 0; I < N; ++I) Lower[I] = I != Spine && (Parents[I] == INDEX_NONE || Lower[Parents[I]]);
 	const int32 Shoulder = Bone(TEXT("Bip01 L Clavicle"));
@@ -25,6 +27,7 @@ void FAshPoseLayers::Find(const FReferenceSkeleton& Skeleton)
 	if (HasFeet())
 	{
 		const TArray<FTransform>& Rest = Skeleton.GetRefBonePose();
+		for (int32 I = 0; I < 2; ++I) FootAt[I] = InBody(Rest, Side[I].Foot).GetRotation();
 		FootRest = float(0.5 * (InBody(Rest, Side[0].Foot).GetLocation().Z + InBody(Rest, Side[1].Foot).GetLocation().Z));
 		Standing = float(InBody(Rest, Pelvis).GetLocation().Z) - FootRest;
 	}
@@ -120,5 +123,38 @@ void FAshPoseLayers::Feet(TArray<FTransform>& Pose, const float Lift[2], const F
 		const float Down = FMath::Clamp(1.f - float(Was[I].GetLocation().Z - FootRest) / 12.f, 0.f, 1.f) * Weight;
 		const FQuat Lie = FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(FVector::UpVector, Slope[I]), Down);
 		Pose[S.Foot].SetRotation((InBody(Pose, S.Calf).GetRotation().Inverse() * Lie * Was[I].GetRotation()).GetNormalized());
+	}
+}
+
+void FAshPoseLayers::Reach(TArray<FTransform>& Pose, int32 Upper, int32 Lower_, int32 End, const FVector& Goal, const FVector& Out) const
+{
+	const FVector A = InBody(Pose, Upper).GetLocation(), B = InBody(Pose, Lower_).GetLocation(), C = InBody(Pose, End).GetLocation();
+	const double Long1 = (B - A).Size(), Long2 = (C - B).Size();
+	if (Long1 < 1.0 || Long2 < 1.0) return;
+	const FVector Line = Goal - A, Way = Line.GetSafeNormal();
+	const double Far = FMath::Clamp(Line.Size(), FMath::Abs(Long1 - Long2) + 1.0, (Long1 + Long2) * 0.995);
+	const FVector Side_ = (Out - Way * (Out | Way)).GetSafeNormal();
+	const double Along = (Long1 * Long1 + Far * Far - Long2 * Long2) / (2.0 * Far);
+	const FVector Joint = A + Way * Along + Side_ * FMath::Sqrt(FMath::Max(0.0, Long1 * Long1 - Along * Along));
+	Turn(Pose, Upper, FQuat::FindBetweenVectors(B - A, Joint - A));
+	const FVector Now = InBody(Pose, Lower_).GetLocation();
+	Turn(Pose, Lower_, FQuat::FindBetweenVectors(InBody(Pose, End).GetLocation() - Now, A + Way * Far - Now));
+}
+
+void FAshPoseLayers::Ride(TArray<FTransform>& Pose, const FAshSeat& Seat) const
+{
+	if (!HasFeet() || Pose.Num() != Parents.Num()) return;
+	Pose[0].AddToTranslation(-InBody(Pose, Pelvis).GetLocation());
+	Turn(Pose, Spine, FQuat(FVector::XAxisVector, FMath::DegreesToRadians(Seat.Lean)));
+	const auto Set = [&](int32 Bone, const FQuat& To) { Pose[Bone].SetRotation((InBody(Pose, Parents[Bone]).GetRotation().Inverse() * To).GetNormalized()); };
+	for (int32 I = 0; I < 2; ++I)
+	{
+		// People face -Y.
+		const double Way = InBody(Pose, Side[I].Thigh).GetLocation().X < 0.0 ? -1.0 : 1.0;
+		Reach(Pose, Side[I].Thigh, Side[I].Calf, Side[I].Foot, FVector(Way * Seat.FootOut, -Seat.FootFore, -Seat.FootDown), FVector(Way * Seat.KneeOut, -Seat.KneeFore, 0.2));
+		// The feet point ahead and a little outwards, the heels down.
+		Set(Side[I].Foot, FQuat(FVector::ZAxisVector, FMath::DegreesToRadians(Way * 14.0)) * FQuat(FVector::XAxisVector, FMath::DegreesToRadians(-10.0)) * FootAt[I]);
+		if (Arms[I].Thigh > 0 && Arms[I].Calf > 0 && Arms[I].Foot > 0)
+			Reach(Pose, Arms[I].Thigh, Arms[I].Calf, Arms[I].Foot, FVector(Way * Seat.HandOut, -Seat.HandFore, Seat.HandUp), FVector(Way * 0.7, 0.3, -1.0));
 	}
 }

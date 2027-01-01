@@ -159,7 +159,9 @@ UAshSoundWave* UAshAssetSubsystem::Sound(const FString& SoundPath, bool bLoop, f
 			return nullptr;
 		}
 	}
-	UAshSoundWave* Wave = NewObject<UAshSoundWave>(this, NAME_None, RF_Transient);
+	FString Called = FPaths::GetBaseFilename(SoundPath);  // by its file, so that one can tell which it is
+	for (TCHAR& Ch : Called) if (!FChar::IsAlnum(Ch)) Ch = TEXT('_');
+	UAshSoundWave* Wave = NewObject<UAshSoundWave>(this, MakeUniqueObjectName(this, UAshSoundWave::StaticClass(), FName(*Called)), RF_Transient);
 	Wave->SetPcm(Pcm, bLoop);
 	Wave->Volume = Volume;
 	Wave->SoundClassObject = AshOptions::SoundClass(AshOptions::SoundKind(SoundPath));

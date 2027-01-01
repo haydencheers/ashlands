@@ -92,6 +92,11 @@ TEST(world_sounds_carry_as_far_as_recorded) {
     CHECK(voice.full == 200 && voice.silent == 3000);
     CHECK(far.full == 600 && far.silent == 5000);
     CHECK(audio::reach(db, 60, 1).silent > audio::reach(db, 60, 1).full);
+    // One fire as it is; twenty-five no louder than 1.3 of them, and three heard at most.
+    float many = 0;
+    for (int i = 0; i < 25; ++i) many += audio::shareOfMany(i) * audio::shareOfMany(i);
+    CHECK(audio::shareOfMany(0) == 1.f && many > 1 && many < 1.3f * 1.3f);
+    CHECK(audio::shareOfMany(2) > 0 && audio::shareOfMany(3) == 0);
     CHECK(audio::reachOfFile(db, "Vo\\a\\m\\Hlo_AM001.mp3").silent == 3000);
     CHECK(audio::reachOfFile(db, "fx/ENVRN/lava_flow2.wav").silent == 2500);  // Bubbles: 10, 50
     CHECK(audio::reachOfFile(db, "no such file.wav").silent == 2000);

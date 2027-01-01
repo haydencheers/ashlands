@@ -24,4 +24,9 @@ constexpr float kNearWaterRadius = 1000, kNearWaterIndoors = 512, kNearWaterOutd
 constexpr int kNearWaterPoints = 8;
 ASH_API float nearWater(float x, float y, float height, float tolerance, const std::function<bool(float, float)>& isWater);
 
+// The same sound from many places at once (a tower full of torches): the strongest where one stands is heard as it
+// is, the next two fainter, the rest not. One recording of a crackling fire from nine places, each out of step, is no crackle any more but a roar, however
+// quiet. `rank`: 0 the strongest. Ours: the original has them all play as they are, as far as its data says.
+ASH_API float shareOfMany(int rank);
+
 }  // namespace ash::audio

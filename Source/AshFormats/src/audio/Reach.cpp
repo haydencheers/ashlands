@@ -46,4 +46,6 @@ float nearWater(float x, float y, float height, float tolerance, const std::func
     return float(wet) / float(kNearWaterPoints) * (1.f - std::max(height, 0.f) / tolerance);
 }
 
+float shareOfMany(int rank) { return rank <= 0 ? 1.f : rank == 1 ? 0.7f : rank == 2 ? 0.35f : 0.f; }
+
 }  // namespace ash::audio

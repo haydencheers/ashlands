@@ -68,6 +68,46 @@ void UAshAmbienceSubsystem::HearCreaks(const UWorld* W, const FVector& Ear)
 	NextCreak = Now + (Wave ? Wave->Seconds() : 2.f) + FMath::FRandRange(8.f, 20.f);
 }
 
+// Twenty-five torches in one tower, each at full strength and heard through the floors, were a roaring fire (the owner, Fort Moonmoth's prison).
+void UAshAmbienceSubsystem::ShareOut(const UWorld* W, const FVector& Ear)
+{
+	struct FHeard { UAudioComponent* C; float Loud; };
+	TMap<const USoundBase*, TArray<FHeard>> Same;
+	for (auto It = Shares.CreateIterator(); It; ++It) if (!It.Key().IsValid()) It.RemoveCurrent();
+	for (TObjectIterator<UAudioComponent> It; It; ++It)
+	{
+		UAudioComponent* C = *It;
+		if (C->GetWorld() != W || !C->IsRegistered() || !C->Sound || !C->GetName().StartsWith(TEXT("LoopSound")) || C->ComponentHasTag(TEXT("AshNowAndThen"))) continue;
+		FShare& S = Shares.FindOrAdd(C);
+		if (!FMath::IsNearlyEqual(C->VolumeMultiplier, S.Set, 0.0005f)) { S.Own = C->VolumeMultiplier; S.Share = 1.f; }  // new, or a script has turned it
+		const float Loud = S.Own * C->AttenuationOverrides.Evaluate(C->GetComponentTransform(), Ear);
+		if (Loud > 0.001f) Same.FindOrAdd(C->Sound).Add({C, Loud});
+		else S.Set = C->VolumeMultiplier;
+	}
+	Together.Reset();
+	for (auto& [Sound, All] : Same)
+	{
+		All.Sort([](const FHeard& X, const FHeard& Y) { return X.Loud > Y.Loud; });
+		int32 Rank = 0, Left = 0;
+		float Most = 0.f, Sum = 0.f, After = 0.f;
+		for (const FHeard& H : All) { Most = FMath::Max(Most, H.Loud); Sum += H.Loud * H.Loud; }
+		for (const FHeard& H : All)
+		{
+			FShare& S = Shares.FindChecked(H.C);
+			const float Share = ash::audio::shareOfMany(Rank++);
+			Left += Share > 0.f ? 1 : 0;
+			// Not at once where one hears it, but at once before it has begun.
+			S.Share = H.C->IsPlaying() ? FMath::Lerp(S.Share, Share, 0.4f) : Share;
+			S.Set = S.Own * S.Share;
+			if (!FMath::IsNearlyEqual(H.C->VolumeMultiplier, S.Set, 0.0005f)) H.C->SetVolumeMultiplier(S.Set);
+			S.Set = H.C->VolumeMultiplier;
+			After += FMath::Square(H.Loud * S.Share);
+		}
+		Together.Add({Sound->GetName(), All.Num(), Left, FMath::Sqrt(Sum) / Most, FMath::Sqrt(After) / Most});
+		if (All.Num() > 4) UE_LOG(LogTemp, Verbose, TEXT("%s: %d heard, %.2f together, now %.2f"), *Sound->GetName(), All.Num(), FMath::Sqrt(Sum) / Most, FMath::Sqrt(After) / Most);
+	}
+}
+
 void UAshAmbienceSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
@@ -80,6 +120,7 @@ void UAshAmbienceSubsystem::Tick(float DeltaTime)
 	PC->GetAudioListenerPosition(Ear, Front, Right);
 	HearWater(PC, Ear);
 	HearCreaks(W, Ear);
+	ShareOut(W, Ear);
 	for (TObjectIterator<UAudioComponent> It; It; ++It)
 	{
 		UAudioComponent* C = *It;

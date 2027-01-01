@@ -1286,3 +1286,9 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 - **Who cannot reach the player** lets them be after 40 seconds without coming nearer (**ours**). A beast that saw the player above it now and then began to be patient anew each time, and never did. Found by the suite.
 - **The whole suite** before these last two: 1,360 passed, 2 failed: that beast, and a case that read a measurement to which another had been given the same name. After them: the neighbouring cases of land, packs and travel (111 passed), then fights.
 - **Seen:** the far mountains by Ald-ruhn without pale patches; the Balmora pack's textures there in the first picture after arriving, from one spot.
+
+### A roar of torches (2 January 2027)
+- **Reported by the owner: the prison of Fort Moonmoth sounds like a roaring fire.** Twenty-five torches stand there over each other, all with the same short recording of a crackling fire, and 5 to 9 of them are in earshot at once, through floors as well. Together they are at most 1.75 times as loud as one; but so many out of step are no crackle any more.
+- **Ours:** of the same endless sound, one hears the strongest where one stands as it is, the next two fainter, and no more; which these are changes softly as one walks. It holds for everything that sounds without end, such as fires, docks and steam. The original's data has every torch sound; whether it limits them somewhere was not looked into.
+- **Sounds bear the name of their file now.** They had none, so the case that no voices go on for ever in tombs could not fail; it can now, and passes.
+- **Checked:** by what is set, in two places of that prison. **Not listened to.**

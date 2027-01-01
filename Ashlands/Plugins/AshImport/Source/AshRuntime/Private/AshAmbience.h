@@ -28,10 +28,15 @@ public:
 	// How much water there is about the player (0 to 1), and whether the ears are under it.
 	float WaterNear() const { return Water; }
 	bool IsUnder() const { return bUnder; }
+	struct FTogether { FString Name; int32 Count, Left; float Before, After; };
+	TArray<FTogether> Together;  // the loops heard now, by sound (tests)
 	int32 Creaks = 0;  // of Dwemer halls, heard so far (tests)
 
 private:
 	void HearWater(const class APlayerController* PC, const FVector& Ear);
+	void ShareOut(const UWorld* W, const FVector& Ear);
+	struct FShare { float Own = 1.f, Share = 1.f, Set = -1.f; };  // as loud as it is by itself, its share among its like, and what was set
+	TMap<TWeakObjectPtr<UAudioComponent>, FShare> Shares;
 	void HearCreaks(const UWorld* W, const FVector& Ear);
 	double NextCreak = 0.0;
 	void Around(TObjectPtr<UAudioComponent>& C, const char* SoundId, float Volume, float Pitch);

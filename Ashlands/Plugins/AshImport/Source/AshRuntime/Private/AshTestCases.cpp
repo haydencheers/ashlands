@@ -711,6 +711,13 @@ private:
 				if (const USoundWave* Wave = It->GetWorld() == World() ? Cast<USoundWave>(It->Sound) : nullptr; Wave && Wave->bLooping && Wave->GetName().Contains(Rest)) ++Ever;
 			return N(Ever);
 		}
+		if (Head == TEXT("alike") || Head == TEXT("alike-heard") || Head == TEXT("roar") || Head == TEXT("roar-before"))  // <part of a name>: how many loops of it are heard here; how loud they are together, the strongest being 1, as shared out and as they would be
+		{
+			const UAshAmbienceSubsystem* A = World()->GetSubsystem<UAshAmbienceSubsystem>();
+			for (const auto& T : A ? A->Together : TArray<UAshAmbienceSubsystem::FTogether>())
+				if (Rest.IsEmpty() || T.Name.Contains(Rest)) return N(Head == TEXT("alike") ? T.Count : Head == TEXT("alike-heard") ? T.Left : Head == TEXT("roar") ? T.After : T.Before);
+			return N(0);
+		}
 		if (Head == TEXT("creaks")) { const UAshAmbienceSubsystem* A = World()->GetSubsystem<UAshAmbienceSubsystem>(); return N(A ? A->Creaks : 0); }
 		if (Head == TEXT("cast-movement"))  // the player's hands have a movement for the last spell
 		{

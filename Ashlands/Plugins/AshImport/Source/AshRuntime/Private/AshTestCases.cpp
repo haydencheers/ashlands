@@ -1134,6 +1134,17 @@ private:
 			const FSoundAttenuationSettings& A = Wave->AttenuationSettings->Attenuation;
 			return N(FMath::RoundToInt(A.AttenuationShapeExtents.X + (Head == TEXT("sound-silent") ? A.FalloffDistance : 0.f)));
 		}
+		if (Head == TEXT("light-away"))  // cm that the nearest light of a lamp is from the lamp itself: <id>
+		{
+			// The lamp itself, not the light, which goes by the same name.
+			const UStaticMeshComponent* Lamp = nullptr;
+			for (TObjectIterator<UAshReferenceComponent> It; It && !Lamp; ++It)
+				if (It->GetWorld() == World() && It->IsRegistered() && It->GetOwner() && It->BaseId.ToString().Equals(Rest, ESearchCase::IgnoreCase)) Lamp = It->GetOwner()->FindComponentByClass<UStaticMeshComponent>();
+			double Best = 1e6;
+			for (TObjectIterator<UPointLightComponent> It; It && Lamp; ++It)
+				if (It->GetWorld() == World() && It->IsRegistered()) Best = FMath::Min(Best, FVector::Dist(It->GetComponentLocation(), Lamp->Bounds.Origin));
+			return Lamp ? N(Best) : No(TEXT("no ") + Rest);
+		}
 		if (Head == TEXT("light-above"))  // cm from the lamp's own point up to where its light is
 		{
 			for (TObjectIterator<UPointLightComponent> It; It; ++It)
@@ -1225,6 +1236,7 @@ private:
 			return !Me ? No(TEXT("no player")) : Head == TEXT("grounded") ? N(Me->GetCharacterMovement()->IsMovingOnGround() ? 1 : 0) : N(Me->LoadShare());  // what is carried, of what they can
 		}
 		if (Head == TEXT("light-here")) return N(Cb->GetLit());            // how light it is where the player is, 0 to 1
+		if (Head == TEXT("heard-ring")) return N(Cb->RingShown() ? 1 : 0);  // the ring about the eye that tells of it
 		if (Head == TEXT("noises-heard")) return N(Cb->HeardTimes);             // how often somebody heard them and came to look
 		if (Head == TEXT("listens"))  // <id>: whether they are coming to look
 		{

@@ -161,3 +161,28 @@ run scrib->StartCombat player
 wait health < $whole within 20
 # (from middle to middle, and the player's is 88 cm up; it was 176)
 expect distance scrib < 155
+
+# Behind a menu nobody gets up, and no breath comes back.
+case: a-menu-holds-the-player-down
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "imperial guard" 1 150 0
+wait here imperial guard == 1 within 5
+run @imperial guard: StartCombat Player
+until player-down == 2 do Ash.Tire 0.5 every 0.1 within 40
+do Ash.Menu
+wait menu == 1 within 2
+pause 20
+expect player-down == 2
+do Ash.Pad Escape
+wait menu == 0 within 2
+wait player-down == 0 within 30
+
+# The ring that tells of a noise somebody heard goes with the eye of who sneaks, and is not there without it.
+case: no-ring-without-the-eye
+cell: Vivec, Arena Pit
+run PlaceAtPC "rat" 1 900 0
+wait here rat == 1 within 3
+do Ash.Noise 3000
+pause 0.1
+expect heard-ring == 0

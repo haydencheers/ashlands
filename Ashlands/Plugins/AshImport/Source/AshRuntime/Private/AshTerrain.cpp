@@ -486,8 +486,11 @@ TArray<UStaticMesh*> UAshAssetSubsystem::DistantLandMeshes()
 							Col += TileColour(Cell.X, Cell.Y, Cell.X * 16 + X / 4 + DX, Cell.Y * 16 + Y / 4 + DY);
 					Col *= 0.25f;
 					if (Land.hasColors)
-						Col *= FLinearColor(FColor(Land.colors[I * 3], Land.colors[I * 3 + 1], Land.colors[I * 3 + 2]));
-					Colors[VI] = FVector4f(Col.R, Col.G, Col.B, 1.f);
+						Col *= FLinearColor(Land.colors[I * 3] / 255.f, Land.colors[I * 3 + 1] / 255.f, Land.colors[I * 3 + 2] / 255.f);  // as M_AshTerrain draws them
+					// The mesh keeps its colours as sRGB and the material reads them as they stand, times 0.7. So what is written here is what comes out as the
+					// colour of the real ground: without this, dark ash was more than twice too light until the cell was there (the owner, 1 January 2027).
+					const auto Kept = [](float C) { C = FMath::Clamp(C / 0.7f, 0.f, 1.f); return C <= 0.04045f ? C / 12.92f : FMath::Pow((C + 0.055f) / 1.055f, 2.4f); };
+					Colors[VI] = FVector4f(Kept(Col.R), Kept(Col.G), Kept(Col.B), 1.f);
 					Inst[GY * N + GX] = VI;
 				}
 			for (int32 Y = 0; Y < N - 1; ++Y)

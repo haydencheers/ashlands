@@ -141,6 +141,7 @@ void UAshMovingComponent::Start(const FString& Name, int32 Loops, bool bFromLoop
 	Next.Reset();
 	Now = Name;
 	LoopsLeft = Loops;
+	bTail = false;
 	From = Clip->start;
 	To = Clip->stop;
 	// Between its loop marks it goes round; an idle without marks goes round whole; the rest stops at its end.
@@ -154,8 +155,10 @@ void UAshMovingComponent::Start(const FString& Name, int32 Loops, bool bFromLoop
 	{
 		SetComponentTickIntervalAndCooldown(0.f);  // it may be asleep until the end of what went before
 		float A = bRunning ? At : From, B = To;
-		if (bLoops && Clip->loopStart >= 0.f && Clip->loopStop - Clip->loopStart > 0.02f) B = Clip->loopStop;
-		Bend(A, B - A, bLoops);
+		// The first time from its beginning to where it turns back; what goes round comes after (Finish).
+		const bool bMarks = bLoops && Clip->loopStart >= 0.f && Clip->loopStop - Clip->loopStart > 0.02f;
+		if (bMarks) B = Clip->loopStop;
+		Bend(A, B - A, bLoops && !bMarks);
 		// What only stands still is looked at again after a while: the weather may have changed.
 		if (!bRunning && Model->bCloth && !bTold) { From = At = 0.f; To = FMath::FRandRange(1.f, 4.f); bRunning = true; bLoops = false; }
 	}
@@ -165,9 +168,34 @@ void UAshMovingComponent::Start(const FString& Name, int32 Loops, bool bFromLoop
 
 void UAshMovingComponent::Finish()
 {
+	// At the mark where it turns back: round again between the marks, or on to its end if something else is to follow. It went back to its very beginning, and
+	// in a gale a banner fell from flying to hanging straight down every two seconds (the owner, 1 January 2027).
+	const ash::nif::AnimClip* Of = bLoops && !bTail ? Model->Moves.findClip(TCHAR_TO_UTF8(*Now)) : nullptr;
+	if (Of && Of->loopStart >= 0.f && Of->loopStop - Of->loopStart > 0.02f)
+	{
+		const bool bFree = Model->bCloth && !bTold;
+		const FString Then = !Next.IsEmpty() ? Next : bFree ? ByWeather() : Now;
+		const bool bDone = Next.IsEmpty() && !bFree && LoopsLeft > 0 && --LoopsLeft == 0;
+		if (Then == Now && !bDone)
+		{
+			if (!Next.IsEmpty()) { LoopsLeft = NextLoops; Next.Reset(); }
+			const float Past = FMath::Clamp(At - Of->loopStop, 0.f, Of->loopStop - Of->loopStart - 0.01f);
+			At = Of->loopStart + Past;
+			if (Model->Bend) Bend(Of->loopStart, Of->loopStop - Of->loopStart, true, Past);
+			return;
+		}
+		bTail = true;
+		if (Then != Now) { Next = Then; NextLoops = Next.IsEmpty() ? 1 : FMath::Max(1, NextLoops); }
+		if (To - Of->loopStop > 0.02f)
+		{
+			At = Of->loopStop;
+			if (Model->Bend) Bend(Of->loopStop, To - Of->loopStop, false);
+			return;
+		}
+	}
 	if (!Next.IsEmpty()) { const FString Then = Next; Start(Then, NextLoops, false); return; }
 	if (Model->bCloth && !bTold) { Start(ByWeather(), 1, false); return; }
-	const bool bOver = bLoops && LoopsLeft > 0 && --LoopsLeft == 0;
+	const bool bOver = bTail || (bLoops && LoopsLeft > 0 && --LoopsLeft == 0);
 	if (!bLoops) { At = To; bRunning = false; return; }
 	if (bOver)
 	{
@@ -230,7 +258,7 @@ void UAshMovingComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 							if (USoundBase* Wave = AshSoundAsset(this, UTF8_TO_TCHAR(S->file.c_str()), false, S->volume / 255.f))
 								UGameplayStatics::PlaySoundAtLocation(this, Wave, GetOwner()->GetActorLocation());
 		float End = To;
-		const ash::nif::AnimClip* Clip = bLoops && Next.IsEmpty() ? Model->Moves.findClip(TCHAR_TO_UTF8(*Now)) : nullptr;
+		const ash::nif::AnimClip* Clip = bLoops && !bTail ? Model->Moves.findClip(TCHAR_TO_UTF8(*Now)) : nullptr;
 		if (Clip && Clip->loopStart >= 0.f && Clip->loopStop - Clip->loopStart > 0.02f) End = Clip->loopStop;
 		if (At >= End) Finish();
 	}
@@ -238,7 +266,7 @@ void UAshMovingComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	{
 		// The graphics card does the rest: wake when this is over.
 		float End = To;
-		const ash::nif::AnimClip* Clip = bLoops ? Model->Moves.findClip(TCHAR_TO_UTF8(*Now)) : nullptr;
+		const ash::nif::AnimClip* Clip = bLoops && !bTail ? Model->Moves.findClip(TCHAR_TO_UTF8(*Now)) : nullptr;
 		if (Clip && Clip->loopStart >= 0.f && Clip->loopStop - Clip->loopStart > 0.02f) End = Clip->loopStop;
 		if (!bRunning) SetComponentTickEnabled(false);
 		else SetComponentTickInterval(bHeard && !bFar ? 0.1f : FMath::Max(0.001f, End - At));

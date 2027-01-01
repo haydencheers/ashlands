@@ -1108,6 +1108,9 @@ void UAshCombatComponent::Stun()
 
 void UAshCombatComponent::Slow(float Seconds) { SlowUntil = GetWorld()->GetTimeSeconds() + Seconds; }
 
+static int32 GNewEars = 0;
+int32 UAshCombatComponent::NewEars() { const int32 N = GNewEars; GNewEars = 0; return N; }
+
 bool UAshCombatComponent::Hear(const FVector& At)
 {
 	const UAshCombatSubsystem* CS = UAshCombatSubsystem::Get(this);
@@ -1118,6 +1121,7 @@ bool UAshCombatComponent::Hear(const FVector& At)
 	if (!Stats.IsValid() || !CS->WouldAttackPlayer(*Stats, 0.f)) return false;
 	if (ListenFor <= 0.f)
 	{
+		++GNewEars;
 		UE_LOG(LogAshCombat, Display, TEXT("%s hears something and comes to look"), *GetOwner()->GetActorNameOrLabel());
 		SetWanderActive(false);
 		SetPace();

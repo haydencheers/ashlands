@@ -1288,7 +1288,11 @@ void UAshCombatSubsystem::MakeNoise(float Reach)
 	const APawn* P = ThePlayer(GetGameInstance()->GetWorld());
 	if (!P || Reach <= 0.f || bPlayerDead || !AshRules::IsNew(EAshRule::Stealth)) return;
 	const int32 N = AshStealth::Noise(GetGameInstance()->GetWorld(), P->GetActorLocation(), Reach);
-	if (N > 0) { HeardTimes += N; HeardFor = 1.5f; }
+	// The ring goes with the eye, for whoever sneaks; and once for each that pricks up their ears, not at every step while they look about. Without the eye it
+	// was a circle out of nowhere, again and again (the owner in Dren's villa, 1 January 2027).
+	const int32 New = UAshCombatComponent::NewEars();
+	HeardTimes += N;
+	if (New > 0 && bSneaking) HeardFor = 1.5f;
 }
 
 bool UAshCombatSubsystem::CanPickPocket(const AActor* Victim, int32 Value, float Weight) const
@@ -1601,6 +1605,8 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 	UWorld* W = GetGameInstance()->GetWorld();
 	if (!W || !W->HasBegunPlay() || !ThePlayer(W)) return;
 	EnsureHud();
+	// A menu stops the world, and the player with it: they got up from the ground behind it, and their breath came back (the owner, 1 January 2027).
+	if (const UAshScriptSubsystem* Sc = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>(); Sc && Sc->IsMenuMode()) DeltaTime = 0.f;
 	// Sneaking past someone who has not noticed is practice.
 	if (bSneaking)
 	{
@@ -1748,7 +1754,7 @@ void UAshCombatSubsystem::Tick(float DeltaTime)
 				}
 		}
 		HeardFor = FMath::Max(0.f, HeardFor - DeltaTime);
-		Hud->Ring = HeardFor > 0.f && AshRules::IsNew(EAshRule::Stealth) ? HeardFor / 1.5f : 0.f;
+		Hud->Ring = HeardFor > 0.f && bSneaking && AshRules::IsNew(EAshRule::Stealth) ? HeardFor / 1.5f : 0.f;
 		// Refreshed a few times a second: the lists take a little work.
 		if ((HudTextIn -= DeltaTime) <= 0.f)
 		{

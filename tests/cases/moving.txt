@@ -57,6 +57,9 @@ run PlaceAtPC "furn_de_banner_book_01" 1 200 0
 wait moved furn_de_banner_book_01 > 20 within 15
 do Ash.Weather thunder now
 wait moved furn_de_banner_book_01 > 150 within 12
+# Once it flies it keeps flying: it does not fall to hanging straight down each time its movement comes round. (One with the script is let down by that now
+# and then, which is why it is looked at here.)
+hold moved furn_de_banner_book_01 > 60 for 8
 go Balmora, Eight Plates
 run PlaceAtPC "furn_de_banner_book_01" 1 100 0
 hold moved furn_de_banner_book_01 == 0 for 6

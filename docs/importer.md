@@ -491,9 +491,9 @@ Seyda Neen is in the Bitter Coast Region: clear 10, cloudy 60, foggy 10, rain 10
 
 **Distant land** (remaster presentation, I; `BuildDistantLand`). The persistent level holds a low-detail copy of every land cell of the three masters, whatever the import range (34 chunks).
 - **Mesh:** every 4th height vertex (17 × 17 per cell), in chunks of 8 × 8 cells (`Terrain/Distant/SM_Distant_<x>_<y>`), no collision and no shadows.
-- **Colour:** per vertex, the average colour of the four land texture tiles meeting there (`LandAverage`, from the texture array) times VCLR.
+- **Colour:** per vertex, the average colour of the four land texture tiles meeting there (`LandAverage`, from the texture array) times VCLR, kept so that the material gives back the colour the real ground has (the mesh keeps sRGB, the material reads it as it stands).
 - **Borders:** normals come from central differences, and tiles are looked up across cell borders. Per-cell normals and clamped tiles drew a faint grid of cell borders.
-- **Tint:** 0.7, so it sits closer to the textured terrain. Most of the paleness at 5–20 km is the sky atmosphere's haze.
+- **Tint:** 0.7 in the material, undone in what the mesh keeps. Most of the paleness at 5–20 km is the sky atmosphere's haze.
 - **Material:** `M_AshDistantLand` is masked. `AAshWorldStreamer::UpdateDistantClip` cuts it away over the largest square of visible cells around the player (`ClipCenter`, `ClipHalf`), so real and distant terrain never overlap, and a cell still loading shows distant land rather than a hole.
 
 `land_edges_match` (AshFormats test) checks that neighbouring LAND records agree along every shared edge (1,247 pairs, 0 mismatched) and that sea cells have no edge ridges.

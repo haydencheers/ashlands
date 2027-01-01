@@ -755,6 +755,7 @@ bool FAshCellBuilder::PlaceSome(UWorld* World, const ash::esm::MergedCell& Cell,
 		// Logic markers (door, travel, north, prison...) use marker_*.nif: data for gameplay, not scenery.
 		if (ash::esm::toLowerAscii(Base->model).rfind("marker_", 0) == 0) { ++GCellStats.Skipped; continue; }
 
+		AActor* Seen = nullptr;  // what is seen of it
 		if (!Base->model.empty())
 		{
 			const FAshRuntimeMesh& M = Assets->StaticMesh(Base->model);
@@ -768,6 +769,7 @@ bool FAshCellBuilder::PlaceSome(UWorld* World, const ash::esm::MergedCell& Cell,
 				const bool bTurns = M.bNight || M.bPicked;
 				if (bFigure || bTurns) Moving = nullptr;
 				AStaticMeshActor* A = SpawnMesh(World, T, Moving ? Moving->Pieces[0].Seen : M.Mesh.Get(), bSwing);
+				Seen = A;
 				if (Moving) A->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 				if (M.bEditorOnly) A->SetActorHiddenInGame(true);
 				// The flame is inside the lamp. Its case kept nearly all the light in when one stood near, and from afar, where such small shadows are
@@ -814,6 +816,7 @@ bool FAshCellBuilder::PlaceSome(UWorld* World, const ash::esm::MergedCell& Cell,
 			Light->AddInstanceComponent(C);
 			C->RegisterComponent();
 			AddReference(Light, Ref, *Base, CellName);
+			if (Seen) Light->AttachToActor(Seen, FAttachmentTransformRules::KeepWorldTransform);  // who carries the lantern about carries its light (the owner, 1 January 2027)
 			Out.Add(Light);
 			++GCellStats.Lights;
 		}

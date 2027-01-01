@@ -85,6 +85,7 @@ private:
 	float From = 0.f, To = 0.f;
 	bool bRunning = false, bLoops = false;
 	int32 LoopsLeft = -1;      // -1: for ever
+	bool bTail = false;       // past the part that goes round, on to the end of it
 	FString Now, Next;
 	int32 NextLoops = -1;
 	bool bTold = false;        // by a script

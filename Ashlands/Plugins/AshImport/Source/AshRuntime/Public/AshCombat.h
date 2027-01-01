@@ -108,6 +108,7 @@ public:
 	int32 InARow = 0;                            // blows landed without being hit
 	double LastStruck = -100.0, BlockSince = -100.0;
 	int32 HeardTimes = 0;                        // how often somebody did (tests)
+	bool RingShown() const { return HeardFor > 0.f && bSneaking; }
 	float Air = 20.f;  // s of breath the player has left: a new place is a new body, and the breath goes with them
 	FString ShotsLeft() const;  // what the bow in hand would shoot and how many there are, as it stands on the screen; empty: no bow
 	void DeliverSpellDamage(AActor* From, AActor* To, float Damage);

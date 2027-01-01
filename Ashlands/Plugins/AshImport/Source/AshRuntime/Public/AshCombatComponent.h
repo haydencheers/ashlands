@@ -266,6 +266,7 @@ public:
 	const FAshNocked& GetArrow() const { return Nocked; }  // (tests)
 	const FString& GetInHand() const { return InHand; }
 	bool Hear(const FVector& At);  // a sound from there: whoever means harm and is at peace comes to look; whether they do
+	static int32 NewEars();        // how many have begun to listen since this was last asked
 	bool IsListening() const { return ListenFor > 0.f; }
 	void Evade();  // the player winds up against them: a quick step back or aside, now and then
 	int32 Evaded = 0;  // (tests)

@@ -822,3 +822,19 @@ expect pick-at > -3
 expect pick-at < 3
 do Ash.PadAxis Gamepad_LeftY 0
 do Ash.Hands leave
+
+# A lantern that is lifted and carried takes its light along.
+case: a-lanterns-light-goes-with-it
+cell: Vivec, Arena Pit
+run PlaceAtPC "light_com_lantern_01" 1 100 0
+wait here light_com_lantern_01 >= 1 within 3
+pause 0.3
+expect light-away light_com_lantern_01 < 60
+face light_com_lantern_01
+pause 0.3
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait holds == light_com_lantern_01 within 2
+do Ash.Look 0 180
+pause 1
+expect light-away light_com_lantern_01 < 60
+do Ash.PadHold Gamepad_FaceButton_Bottom 0

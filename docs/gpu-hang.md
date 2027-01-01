@@ -1,6 +1,6 @@
 # D102: the graphics card stops answering
 
-Everything known by 1 January 2027, 7:30, gathered for the next investigation. Open: no cause proven, no cure. Logs, scripts and the first report lie in `build/hang/` (not in the repository).
+Everything known by 1 January 2027, 13:00. No cause proven, no cure; **set aside by the owner on 1 January**, who has not met it in play. A precaution is in the game. What the second investigation found goes before older statements below. Logs, scripts and the first report lie in `build/hang/` (not in the repository).
 
 ## In short
 
@@ -9,6 +9,23 @@ Everything known by 1 January 2027, 7:30, gathered for the next investigation. O
 - **What:** in both logs that record it, a **page fault**: the card reads at an address that belongs to no buffer or heap Windows knows, living or lately freed (`0x10BFBE000`, `0x1FFFFF000`). So neither a slow computation nor a full card, and rather a wrong address or index than a thing freed too early.
 - **How often:** 1 in 41 starts (29 December), 0 in 32 (30 December), 1 in 19 (1 January): 2 in 92, about one in 45, and anything from one in 13 to one in 370 fits that.
 - `Ash.Light classic`, or "Light and air: classic" in the options, does not run this step.
+
+## The second investigation (1 January, 10:00 to 12:25)
+
+Report: `build/hang/report-2-fable-1jan.md`. Counts and the four logs were checked against it afterwards.
+
+- **Still no cause and no cure.** Four new hangs, all at starts with the art pack, all in `HardwareRayTracingRGS hit-lighting` of the radiance cache. The card recovered each time.
+- **Two kinds of failure:** three were timeouts without a page fault, some five seconds after the first frame; one was a page fault (`0x16D541000`). So "neither a slow computation", above, no longer holds for all.
+- **No cure:** `r.RHICmd.ParallelTranslate.Enable=0` (1 hang in 5 starts) and `D3D12.ResidencyManagement=0` (1 in 9, the page fault). Nor is the table that is not persistent: all four ran with it.
+- **How often with the pack:** 4 in 109 starts over all arms, 4 in 42 without a candidate cure; 4 in the first 55, none in the last 54. That the pack makes it likelier is *not* shown.
+- **Within one running game, no hang:** 378 places built anew, 110 of them outdoors; the ray tracing pipeline made anew 768 times with the same shaders.
+- **Too few to say:** materials off in the rays 0 in 9; 1,024 MB for the pack's pictures 0 in 9 (not confirmed that it took hold).
+- **Likely trigger, a judgement (60 %):** new things coming into a world that is being shown.
+- The debug layer (`-d3ddebug`) works and says nothing about ray tracing.
+
+**The precaution in the game:** `AshRuntimeModule.cpp` sets `GRHIGlobals.RayTracing.SupportsPSOAdditions = false`. A new material then no longer extends the pipeline in use (`AddToStateObject`); a whole one is linked, 0.1 to 0.2 s once for each new material program where an extension took 0.1 s. Nothing looks different. No hang in 49 starts with it against 2 in 28 without, which chance alone gives about one time in seven (p = 0.14); in the last round, side by side, neither hung. So it is not a proven cure. `-AshRayAdditions` gives the engine's own way back.
+
+**If it comes up again:** keep the log; see whether the precaution was on (a hang with it refutes it). Then a night of starts, one to one (`build/d102-starts.sh`, 43 s each), `r.RayTracing.EnableMaterials=0` to 60 starts, all materials brought in before the world is shown. What a hang costs is mostly a failed start; the game also saves at doors, if a minute has gone by since the last save.
 
 ## The computer
 

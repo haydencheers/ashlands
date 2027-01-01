@@ -1163,3 +1163,12 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 - **Reviewed and merged at the owner's wish:** carried over commit by commit, since the public repository has a history of its own. One conflict, in `AshAssets.cpp`: the brackets from there, the ponds from here.
 - **Checked on Windows:** builds; 288 format tests; 13 cases, among them the walk without a teleport and the werewolf's. **Not checked:** what was written since the 31st has not been built on Linux; a look for "or" and "and" mixed without brackets, which clang refuses, found none.
 - **The whole suite on ed35fa9** (all but the last corrections to the travel map in the built game, and without Linux): 1,312 passed, 2 failed, both the tests' own: `item-on-body` aimed at a fixed point, and the body in shallow water floats now; a rat lay on its back, which is as good as its side. Both pass, put right.
+
+### The graphics hang, second investigation (1 January 2027)
+- **Asked by the owner:** a deeper look by a Fable agent, which could run the game. Some two hours on the card.
+- **Result:** no cause, no cure. Two candidate cures hung and are out. It is always the same pass, but in two ways, timeout and page fault. Details in `docs/gpu-hang.md`.
+- **Decided by the owner:** no more time on it, as they have not met it in play; the workaround goes in if it costs neither looks nor play. It is in: ray tracing pipelines are linked whole instead of extended. Promising (no hang in 49 starts against 2 in 28), not proven.
+- **Checked:** the counts against the trial files, the pass and the page fault against the four logs, the pipeline code against the engine's source. Not the rest of what was read in the source.
+
+### Flowing water, a proposal (1 January 2027)
+- **The art session's proposal**, asked for by the owner, reviewed by reading: sound, six changes asked for, among them no flow in ray tracing and a test that works without graphics. Nothing built; the owner decides.

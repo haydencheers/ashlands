@@ -1,7 +1,10 @@
+#include "Misc/CommandLine.h"
 #include "Misc/CoreMisc.h"
 #include "Misc/OutputDevice.h"
 #include "Misc/OutputDeviceRedirector.h"
+#include "Misc/Parse.h"
 #include "Modules/ModuleManager.h"
+#include "RHIGlobals.h"
 
 namespace
 {
@@ -22,6 +25,11 @@ class FAshRuntimeModule final : public FDefaultModuleImpl
 	{
 		// Not in the editor, and not for the programs that write materials: those report how they ended.
 		if (!GIsEditor && !IsRunningCommandlet() && GLog) GLog->AddOutputDevice(new FAshLastWord);  // never freed: it is the last to run
+		// When a material's ray tracing program is new, the engine grows the pipeline it has (ID3D12Device7::AddToStateObject), on cards that can.
+		// The graphics driver hangs a few frames after new things come into a world that is shown (D102), and this is the one call made just then
+		// that few other games make. Not shown to be the cause (docs/gpu-hang.md): 49 starts with an art pack without a hang, against 2 hangs in 28 as it was. The pipeline
+		// is linked whole instead: 0.1 to 0.2 s once for each new program, where growing took 0.1. -AshRayAdditions gives the engine's way back, for comparing.
+		if (!FParse::Param(FCommandLine::Get(), TEXT("AshRayAdditions"))) GRHIGlobals.RayTracing.SupportsPSOAdditions = false;
 	}
 #endif
 };

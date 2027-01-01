@@ -98,7 +98,7 @@ We left out fast travel on purpose: only the original's own ways of travel are t
 ## Known gaps
 - **Balance.** Since every blow lands, more damage arrives than the original's numbers reckon with, on both sides. Early fights can be deadly, and strong enemies may kill a beginner with one blow. No numbers have been changed for it yet. The
   endless gains of alchemy and enchanting are still there too.
-- **A rare crash of the graphics driver** at the start, about once in thirty starts on the one computer it was counted on. Start it again; no save is touched. The cause is not known.
+- **A rare crash of the graphics driver** at the start, about once in forty-five starts on the one computer it was counted on (a Radeon RX 7800 XT), rarely later. Start it again; no save is touched. The cause is not known. If it comes often, set "Light and air" to classic in the options: that light does without the step it happens in. [What is known](docs/gpu-hang.md).
 - **Windows first.** On Linux it builds and runs since 1 January 2027, tried on one computer (Ubuntu 26.04, a Radeon RX 5700 XT, the classic light). macOS has not been tried.
 - **English only.** Tested with the Steam edition. Copies from GOG or CD, and copies without the expansions, are taken since 31 December, but nobody has played one through. Quests of an expansion you do not have are not there.
 - **It runs in Unreal's editor build.** There is no finished program to hand out, and the first start is slow.

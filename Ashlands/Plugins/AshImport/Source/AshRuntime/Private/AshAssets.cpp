@@ -489,7 +489,7 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 		for (const ash::nif::MeshPart* P : Visual)
 			Out.bPackable = Out.bPackable || (!P->material.baseTexture.empty() && Packs->texture(Data->Files().resolveTexture(P->material.baseTexture)));
 	}
-	if (bPacked && !bAttached) Out.Mesh = BuildPackMesh(Key);
+	if (bPacked && !bAttached) Out.Mesh = BuildPackMesh(Key, Visual);
 	// A pack's own solid shape stands in for whatever the original had (docs/packs-and-mods.md, "Solid shapes").
 	ash::nif::MeshPart SolidPart;
 	if (const TSharedPtr<ash::pack::Solid> Own = Out.Mesh ? PackSolid(Key) : nullptr)
@@ -867,6 +867,34 @@ void UAshAssetSubsystem::LookFromUnderWater(bool bUnder)
 	Water->SetScalarParameterValue(TEXT("Roughness"), bUnder ? 1.f : 0.08f);
 }
 
+void UAshAssetSubsystem::AppendFires(FMeshDescription& Into, FAshMeshSlots& Slots, const std::vector<const ash::nif::MeshPart*>& Holder, FFires& Fires)
+{
+	if (!Particles) return;
+	for (ash::nif::ParticleSystem P : *Particles)
+	{
+		// Torches, hearths and candles burn a little lower than their particles would say (the owner, D120).
+		if (bRealFire && P.adds && P.material.baseTexture.find("spark") == std::string::npos) { P.size *= kFlameSize; P.speed *= kFlameSize; }
+		const FName Slot = Slots.Slot(ParticleMaterial(P));
+		Fires.Slots.Add(Slot);
+		if (IsBlaze(P)) AppendBlaze(Into, P, Slot, Fires.Reach, Holder);
+		else AppendParticles(Into, P, Slot, Fires.Reach);
+	}
+}
+
+void UAshAssetSubsystem::MarkFires(UStaticMesh* Mesh, const FFires& Fires)
+{
+	if (Fires.Slots.IsEmpty()) return;
+	// Fire throws no shadow and rays pass it by; it reaches further than the squares it is built from.
+	const TArray<FStaticMaterial>& Made = Mesh->GetStaticMaterials();
+	for (FStaticMeshLODResources& L : Mesh->GetRenderData()->LODResources)
+		for (FStaticMeshSection& S : L.Sections)
+			if (Made.IsValidIndex(S.MaterialIndex) && Fires.Slots.Contains(Made[S.MaterialIndex].MaterialSlotName)) S.bCastShadow = S.bVisibleInRayTracing = false;
+	const FBox Now = Mesh->GetBoundingBox();
+	Mesh->SetPositiveBoundsExtension(FVector::Max(FVector::ZeroVector, FVector(Fires.Reach.Max) - Now.Max));
+	Mesh->SetNegativeBoundsExtension(FVector::Max(FVector::ZeroVector, Now.Min - FVector(Fires.Reach.Min)));
+	Mesh->CalculateExtendedBounds();
+}
+
 UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::MeshPart*>& Parts, bool bForCollision, bool bNoCollision, bool bPack,
 	const std::vector<const ash::nif::MeshPart*>* FromAfar)
 {
@@ -874,8 +902,7 @@ UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::Mes
 	FAshMeshSlots Slots;
 	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
 	const bool bFires = Particles && !bForCollision, bBends = Bending && !bForCollision && !Particles;
-	FBox3f Reach(ForceInit);
-	TSet<FName> FireSlots;
+	FFires Fires;
 	const auto Fill = [&](FMeshDescription& Into, const std::vector<const ash::nif::MeshPart*>& From)
 	{
 		FStaticMeshAttributes Attr(Into);
@@ -894,16 +921,7 @@ UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::Mes
 			if (const int32* First = bBends ? Bending->First.Find(P) : nullptr)  // each point knows its column in the table
 				for (int32 V = 0; V < int32(P->positions.size()); ++V) Attr.GetVertexInstanceUVs().Set(FVertexInstanceID(Before + V), 1, FVector2f(float(*First + V), 0.f));
 		}
-		if (bFires)
-			for (ash::nif::ParticleSystem P : *Particles)
-			{
-				// Torches, hearths and candles burn a little lower than their particles would say (the owner, D120).
-				if (bRealFire && P.adds && P.material.baseTexture.find("spark") == std::string::npos) { P.size *= kFlameSize; P.speed *= kFlameSize; }
-				const FName Slot = Slots.Slot(ParticleMaterial(P));
-				FireSlots.Add(Slot);
-				if (IsBlaze(P)) AppendBlaze(Into, P, Slot, Reach, From);
-				else AppendParticles(Into, P, Slot, Reach);
-			}
+		if (bFires) AppendFires(Into, Slots, From, Fires);
 	};
 	Fill(Desc, Parts);
 	if (Desc.Triangles().Num() == 0) return nullptr;
@@ -933,17 +951,7 @@ UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::Mes
 		Mesh->CalculateExtendedBounds();
 	}
 	if (FromAfar) { Mesh->GetRenderData()->ScreenSize[0] = 1.f; Mesh->GetRenderData()->ScreenSize[1] = 0.18f; }
-	if (bFires)
-	{
-		// Fire throws no shadow and rays pass it by; it reaches further than the squares it is built from.
-		for (FStaticMeshLODResources& L : Mesh->GetRenderData()->LODResources)
-			for (FStaticMeshSection& S : L.Sections)
-				if (Slots.Materials.IsValidIndex(S.MaterialIndex) && FireSlots.Contains(Slots.Materials[S.MaterialIndex].MaterialSlotName)) S.bCastShadow = S.bVisibleInRayTracing = false;
-		const FBox Now = Mesh->GetBoundingBox();
-		Mesh->SetPositiveBoundsExtension(FVector::Max(FVector::ZeroVector, FVector(Reach.Max) - Now.Max));
-		Mesh->SetNegativeBoundsExtension(FVector::Max(FVector::ZeroVector, Now.Min - FVector(Reach.Min)));
-		Mesh->CalculateExtendedBounds();
-	}
+	if (bFires) MarkFires(Mesh, Fires);
 	AshMarkRuntimeMesh(Mesh);
 	Mesh->CreateBodySetup();
 	if (UBodySetup* Body = Mesh->GetBodySetup())

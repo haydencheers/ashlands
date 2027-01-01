@@ -7,6 +7,8 @@
   "materials": { "box": { "type": "opaque", "baseColor": "grey.dds" } },
   "replaces": [
     { "original": "meshes/o/contain_barrel_01.nif", "kind": "mesh", "lods": ["seen.glb"], "collision": "own", "shape": "solid.glb" },
-    { "original": "meshes/o/contain_crate_01.nif", "kind": "mesh", "lods": ["seen.glb"], "collision": "original" }
+    { "original": "meshes/o/contain_crate_01.nif", "kind": "mesh", "lods": ["seen.glb"], "collision": "original" },
+    { "original": "meshes/l/light_com_candle_07.nif", "kind": "mesh", "lods": ["seen.glb", "seen.glb"], "collision": "original" },
+    { "original": "meshes/m/misc_com_bottle_01.nif", "kind": "mesh", "lods": ["seen.glb", "seen.glb"], "collision": "original" }
   ]
 }

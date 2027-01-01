@@ -193,6 +193,10 @@ private:
 	bool IsBlaze(const ash::nif::ParticleSystem& P) const;
 	void AppendParticles(struct FMeshDescription& Into, const ash::nif::ParticleSystem& P, FName Slot, FBox3f& Reach);
 	UMaterialInterface* ParticleMaterial(const ash::nif::ParticleSystem& P);
+	// The fire and smoke of the model being built, for its own shape and for an art pack's. Into needs three sets of UVs. Holder: the original's parts.
+	struct FFires { FBox3f Reach{ForceInit}; TSet<FName> Slots; };
+	void AppendFires(struct FMeshDescription& Into, struct FAshMeshSlots& Slots, const std::vector<const ash::nif::MeshPart*>& Holder, FFires& Fires);
+	static void MarkFires(UStaticMesh* Mesh, const FFires& Fires);  // no shadow, not for rays, and bounds as far as it reaches
 	// What bends in the model being built (AshMoving.h): its table on the graphics card, and each part's first point in it.
 	struct FBending { UTexture2D *Moves = nullptr, *Normals = nullptr; int32 Points = 0, Rows = 2; float Long = 1.f; TMap<const ash::nif::MeshPart*, int32> First; float Most = 0.f; FString Key; };
 	const FBending* Bending = nullptr;
@@ -239,7 +243,7 @@ private:
 	void OpenPackGround(const TArray<FString>& Names);
 	class UMaterialInstanceDynamic* NewTerrainMaterial(UTexture2D* Index);
 	void ApplyTerrainMaterials();
-	UStaticMesh* BuildPackMesh(const FString& ModelKey);
+	UStaticMesh* BuildPackMesh(const FString& ModelKey, const std::vector<const ash::nif::MeshPart*>& Original);
 	// A body part's levels from an art pack, or none. Their packMaterial is a key of Materials.
 	const std::vector<std::vector<ash::nif::MeshPart>>& PackBodyPart(const std::string& Model);
 	TMap<FString, std::shared_ptr<std::vector<std::vector<ash::nif::MeshPart>>>> PackBodyParts;

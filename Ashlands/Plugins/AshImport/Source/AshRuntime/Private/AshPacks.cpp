@@ -483,7 +483,8 @@ void UAshAssetSubsystem::ApplyTerrainMaterials()
 // ---------------------------------------------------------------------------------------------
 // Meshes
 
-UStaticMesh* UAshAssetSubsystem::BuildPackMesh(const FString& ModelKey)
+// Original: what is seen of the original model. Its flames stay when a pack replaces it, in every version for distance.
+UStaticMesh* UAshAssetSubsystem::BuildPackMesh(const FString& ModelKey, const std::vector<const ash::nif::MeshPart*>& Original)
 {
 	const ash::pack::Pack* From = nullptr;
 	const ash::pack::PackMesh* Entry = bPacksOn && Packs ? Packs->mesh(PacksUtf8(ModelKey), From) : nullptr;
@@ -493,6 +494,8 @@ UStaticMesh* UAshAssetSubsystem::BuildPackMesh(const FString& ModelKey)
 	TArray<TUniquePtr<FMeshDescription>> Descs;
 	TArray<const FMeshDescription*> List;
 	int32 Triangles = 0;
+	FFires Fires;
+	FBox Solid(ForceInit);  // of the pack's own shape, without the fire
 	for (const std::string& File : Entry->lods)
 	{
 		TArray64<uint8> Bytes;
@@ -506,7 +509,7 @@ UStaticMesh* UAshAssetSubsystem::BuildPackMesh(const FString& ModelKey)
 		TUniquePtr<FMeshDescription>& D = Descs.Add_GetRef(MakeUnique<FMeshDescription>());
 		FStaticMeshAttributes Attr(*D);
 		Attr.Register();
-		Attr.GetVertexInstanceUVs().SetNumChannels(1);
+		Attr.GetVertexInstanceUVs().SetNumChannels(Particles ? 3 : 1);
 		for (const ash::pack::GlbPart& P : G.parts)
 		{
 			const auto M = From->materials.find(P.material);
@@ -526,6 +529,11 @@ UStaticMesh* UAshAssetSubsystem::BuildPackMesh(const FString& ModelKey)
 			return nullptr;
 		}
 		if (List.IsEmpty()) Triangles = D->Triangles().Num();
+		if (Particles)
+		{
+			if (List.IsEmpty()) Solid = D->ComputeBoundingBox();
+			AppendFires(*D, Slots, Original, Fires);
+		}
 		List.Add(D.Get());
 	}
 	UStaticMesh* Mesh = NewObject<UStaticMesh>(this, NAME_None, RF_Transient);
@@ -543,6 +551,13 @@ UStaticMesh* UAshAssetSubsystem::BuildPackMesh(const FString& ModelKey)
 	// Each level takes over when the object fills less of the screen's height than this (I).
 	const float Sizes[] = {1.f, 0.25f, 0.1f, 0.05f, 0.03f, 0.02f, 0.01f, 0.005f};
 	for (int32 I = 0; I < List.Num(); ++I) Mesh->GetRenderData()->ScreenSize[I] = Sizes[I];
+	if (!Fires.Slots.IsEmpty())
+	{
+		MarkFires(Mesh, Fires);
+		// The fire makes the object larger than the pack's shape is, and its versions would change too late.
+		const double Own = Solid.GetExtent().Size(), All = Mesh->GetBounds().SphereRadius;
+		if (Own > 0.) for (int32 I = 1; I < List.Num(); ++I) Mesh->GetRenderData()->ScreenSize[I] = float(FMath::Min(1., Sizes[I] * FMath::Max(1., All / Own)));
+	}
 	AshMarkRuntimeMesh(Mesh);
 	Mesh->CreateBodySetup();
 	UE_LOG(LogAshPacks, Display, TEXT("Pack mesh for %s: %d triangles, %d levels, %.0f ms"), *ModelKey, Triangles, List.Num(), (FPlatformTime::Seconds() - T0) * 1000.0);

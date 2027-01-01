@@ -589,6 +589,18 @@ private:
 			UAshAssetSubsystem* A = UAshAssetSubsystem::Get(World());
 			return B && A ? N(A->StaticMesh(B->model).bNoCollision ? 0 : 1) : No(TEXT("no ") + Rest);
 		}
+		if (Head == TEXT("versions") || Head == TEXT("burning-versions"))  // of a thing's model: its versions for distance; those among them with a flame or smoke
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const ash::esm::BaseObject* B = R ? D->findBase(S8(R->BaseId.ToString())) : nullptr;
+			UAshAssetSubsystem* A = UAshAssetSubsystem::Get(World());
+			const UStaticMesh* M = B && A ? A->StaticMesh(B->model).Mesh : nullptr;
+			if (!M || !M->GetRenderData()) return No(TEXT("no ") + Rest);
+			int32 Count = 0;
+			for (const FStaticMeshLODResources& L : M->GetRenderData()->LODResources)
+				Count += Head == TEXT("versions") || L.Sections.ContainsByPredicate([](const FStaticMeshSection& S) { return !S.bCastShadow && !S.bVisibleInRayTracing; }) ? 1 : 0;
+			return N(Count);
+		}
 		if (Head == TEXT("water-dull"))  // whether water looks as it does from below
 		{
 			const UAshAssetSubsystem* A = UAshAssetSubsystem::Get(World());

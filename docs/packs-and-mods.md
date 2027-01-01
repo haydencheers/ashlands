@@ -79,7 +79,8 @@ Data Files/Ashlands/Packs/<pack id>/
    - Same origin, facing and overall size as the original as the game places it (a placed model's root-node transform is
      ignored: spec/nif.md). A checker compares the bounds.
    - Collision comes from the original unless the entry brings its own ("Solid shapes"), so walking, aiming and pathfinding do not change.
-   - Lights, flames and other attachment points stay where the original has them.
+   - Lights, flames, smoke and other attachment points stay where the original has them, in every version for distance. So a
+     pack's model brings the wick and the wood, and no flame of its own.
    - Doors, containers and items count as static meshes; anything skinned or animated does not.
 
 Everything else a pack should be able to replace, and when, is under "The full list" below.

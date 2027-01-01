@@ -51,3 +51,20 @@ do Ash.Move 1 0 2
 pause 2
 expect apart crate_01 < 130
 do Ash.Packs off
+
+# A candle that a pack replaces still burns, near by and from afar (a placed light counts as two); what had no flame gets none.
+case: pack-model-keeps-the-flame
+tags: quick
+cell: Vivec, Arena Pit
+run PlaceItem "light_com_candle_07" 1523 2 -62 0
+wait here light_com_candle_07 >= 1 within 5
+expect burning-versions light_com_candle_07 == 1
+do Ash.Packs add tests/packs
+pause 1
+expect versions light_com_candle_07 == 2
+expect burning-versions light_com_candle_07 == 2
+run PlaceItem "misc_com_bottle_01" 1560 2 -62 0
+wait here misc_com_bottle_01 == 1 within 5
+expect versions misc_com_bottle_01 == 2
+expect burning-versions misc_com_bottle_01 == 0
+do Ash.Packs off

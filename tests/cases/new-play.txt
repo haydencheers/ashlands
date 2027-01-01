@@ -779,3 +779,35 @@ wait here centurion_sphere >= 1 within 3
 run @centurion_sphere: SetHealth 0
 wait things-moving == 0 within 60
 expect under-water centurion_sphere > 80
+
+# The pick goes where the stick is pushed and no farther, whichever half it is pushed in, and stays when the stick is let go.
+case: the-pick-follows-the-stick
+tags: quick
+cell: Seyda Neen, Fargoth's House
+run Player->SetSecurity 60
+run Player->AddItem "pick_apprentice_01" 1
+go outdoors by -20982 -14593 648
+pause 1
+until distance #7945 < 200 do face #7945 then Ash.Move 1 0 0.3 every 0.3 within 10
+face #7945
+press E
+wait at-lock == lock within 1
+do Ash.PadAxis Gamepad_LeftX 0.5
+pause 1
+expect pick-at > 15
+expect pick-at < 45
+do Ash.PadAxis Gamepad_LeftX -0.7
+do Ash.PadAxis Gamepad_LeftY -0.7
+pause 1
+expect pick-at > -60
+expect pick-at < -35
+do Ash.PadAxis Gamepad_LeftX 0
+do Ash.PadAxis Gamepad_LeftY 0
+pause 0.5
+expect pick-at < -35
+do Ash.PadAxis Gamepad_LeftY 1
+pause 1
+expect pick-at > -3
+expect pick-at < 3
+do Ash.PadAxis Gamepad_LeftY 0
+do Ash.Hands leave

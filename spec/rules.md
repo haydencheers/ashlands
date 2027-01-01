@@ -61,7 +61,7 @@ No to-hit roll: every swing that reaches its target connects. `swing` (0..1) is 
 
 | Crime | Bounty | GMST (value) |
 |---|---|---|
-| Trespass | fixed | `iCrimeTresspass` (5; the GMST is spelled so) |
+| Trespass | fixed; also working at a lock of others, from the moment somebody sees it, whether it opens or not. A door is theirs if what is behind it is | `iCrimeTresspass` (5; the GMST is spelled so) |
 | Pickpocket | fixed | `iCrimePickPocket` (25) |
 | Theft | stolen value × `fCrimeStealing` (1), rounded, at least 1; 0 for nothing stolen | (I) |
 | Assault | fixed | `iCrimeAttack` (40) |

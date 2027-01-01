@@ -18,6 +18,7 @@
 #include "AshScripts.h"
 #include "AshSoundGen.h"
 #include "AshUnits.h"
+#include "AshStorm.h"
 #include "AshVoice.h"
 #include "AshWanderComponent.h"
 
@@ -603,6 +604,12 @@ void UAshPoseComponent::FireNotifies(float From, float To)
 				const bool bStep = Kind == EAshSoundGen::LeftFoot || Kind == EAshSoundGen::RightFoot;
 				UGameplayStatics::PlaySoundAtLocation(this, S, GetComponentLocation(), N.Volume * (bStep ? FMath::FRandRange(0.8f, 1.f) : 1.f),
 					N.Pitch * (bStep ? FMath::FRandRange(0.93f, 1.07f) : bCry ? UAshVoiceSubsystem::CryPitch(Owner) : 1.f));
+				// Through a puddle: the water with the step, for people near enough to hear it.
+				if (bStep && bPerson && Owner)
+					if (const APawn* Ear = UGameplayStatics::GetPlayerPawn(GetWorld(), 0); Ear && FVector::DistSquared(Ear->GetActorLocation(), GetComponentLocation()) < FMath::Square(1200.0))
+						if (const UAshStormComponent* Storm = UAshStormComponent::Of(GetWorld()); Storm && Storm->PuddleAt(GetComponentLocation(), 1.f) > 0.15f)
+							if (USoundBase* Wet = Gen->SoundFor(Kind == EAshSoundGen::LeftFoot ? EAshSoundGen::SwimLeft : EAshSoundGen::SwimRight))
+								UGameplayStatics::PlaySoundAtLocation(this, Wet, GetComponentLocation(), N.Volume * 0.7f, 1.15f);
 			}
 }
 

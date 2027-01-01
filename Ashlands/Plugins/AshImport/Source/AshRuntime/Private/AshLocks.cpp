@@ -15,6 +15,7 @@
 #include "AshScripts.h"
 #include "AshTone.h"
 #include "AshChatter.h"
+#include "AshDialogue.h"
 #include "AshDoors.h"
 #include "AshWear.h"
 #include "GameFramework/PlayerController.h"
@@ -117,6 +118,25 @@ float ChanceWith(UGameInstance* GI, const ash::esm::WorldDatabase& D, const FToo
 FString Words(const ash::esm::WorldDatabase& D, const char* Id, const char* Else) { return UTF8_TO_TCHAR(D.gameString(Id, Else).c_str()); }
 }
 
+// Somebody's home: what stands in there is theirs. The data hardly ever says whose a door is.
+bool AshLocks::IsSomebodysHome(const UGameInstance* GI, const FString& Room)
+{
+	const UAshScriptSubsystem* Sc = GI ? GI->GetSubsystem<UAshScriptSubsystem>() : nullptr;
+	const UAshDialogueSubsystem* Talk = GI ? GI->GetSubsystem<UAshDialogueSubsystem>() : nullptr;
+	const ash::esm::MergedCell* In = Sc && Sc->World() && !Room.IsEmpty() ? Sc->World()->findInterior(TCHAR_TO_UTF8(*Room)) : nullptr;
+	if (!In) return false;
+	for (const auto& Placed : In->refs)
+	{
+		const ash::esm::CellRef& R = Placed.ref;
+		if (!R.ownerGlobal.empty()) continue;  // a room for rent
+		if (!R.owner.empty() && ash::esm::toLowerAscii(R.owner) != "player") return true;
+		if (R.faction.empty()) continue;
+		const int32 Rank = Talk ? Talk->FactionRank(FString(UTF8_TO_TCHAR(R.faction.c_str())).ToLower()) : -1;
+		if (Rank < R.factionRank || Rank < 0) return true;
+	}
+	return false;
+}
+
 AshLocks::EResult AshLocks::TryUnlock(UObject* Context, int32 LockLevel, const FString& KeyId, bool bOwned, const UAshReferenceComponent* Ref, TFunction<void()> Opened)
 {
 	UGameInstance* GI = Context && Context->GetWorld() ? Context->GetWorld()->GetGameInstance() : nullptr;
@@ -146,11 +166,20 @@ AshLocks::EResult AshLocks::TryUnlock(UObject* Context, int32 LockLevel, const F
 		return EResult::No;
 	}
 	const TWeakObjectPtr<UObject> Weak = Context;
-	const auto Done = [GI, Weak, bOwned]()
+	// Working at what belongs to others is a crime from the first moment somebody sees it, whether it opens or not (the owner, 1 January 2027): once.
+	const TSharedRef<bool> bSeen = MakeShared<bool>(false);
+	const auto Look = [GI, bOwned, bSeen]()
+	{
+		UAshCombatSubsystem* Cb = bOwned && !*bSeen ? GI->GetSubsystem<UAshCombatSubsystem>() : nullptr;
+		if (!Cb) return true;
+		const int32 Before = Cb->Bounty;
+		Cb->CommitCrime(uint8(ash::combat::Crime::Trespass), nullptr);
+		return *bSeen = Cb->Bounty > Before;
+	};
+	const auto Done = [GI, Weak, Look]()
 	{
 		Say(Weak.IsValid() ? Weak.Get() : GI, TEXT("You pick the lock."));
-		if (bOwned)
-			if (UAshCombatSubsystem* Cb = GI->GetSubsystem<UAshCombatSubsystem>()) Cb->CommitCrime(uint8(ash::combat::Crime::Trespass), nullptr);
+		Look();
 		if (UAshCharacterSubsystem* Ch = GI->GetSubsystem<UAshCharacterSubsystem>()) Ch->Practice(kSecurity, 1);
 		if (const UAshDoorComponent* Door = Cast<UAshDoorComponent>(Weak.Get())) AshChatter::BrokeInto(Door->DestCellName);
 	};
@@ -162,6 +191,7 @@ AshLocks::EResult AshLocks::TryUnlock(UObject* Context, int32 LockLevel, const F
 		{
 			AshTone::PlayAlways(GI, TEXT("Open Lock Fail"));
 			Say(Context, Words(*D, "sLockFail", "You fail to pick the lock."));
+			Look();
 			return EResult::No;
 		}
 		Done();
@@ -184,6 +214,7 @@ AshLocks::EResult AshLocks::TryUnlock(UObject* Context, int32 LockLevel, const F
 	Task.bTells = AshPerks::Has(GI, AshPerks::Security, 25);
 	Task.bSide = AshPerks::Has(GI, AshPerks::Security, 50);
 	Task.Again = [GI]() { return BestTool(GI, ash::esm::BaseType::Lockpick).Id; };
+	if (bOwned) Task.Watched = Look;
 	Task.Done = [Done, Opened]() { Done(); if (Opened) Opened(); };
 	return AshPick::Begin(GI, MoveTemp(Task)) ? EResult::Begun : EResult::No;
 }

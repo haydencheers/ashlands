@@ -8,6 +8,7 @@
 #include "AshMagic.h"
 #include "ash/magic/Magic.h"
 #include "AshCompanions.h"
+#include "AshInventory.h"
 #include "AshLocks.h"
 #include "AshServices.h"
 #include "AshCells.h"
@@ -388,7 +389,8 @@ bool UAshTravelSubsystem::ActivateDoor(UAshDoorComponent* D, APlayerController* 
 	{
 		UE_LOG(LogAshDoor, Display, TEXT("%s is locked (level %d%s%s)"), *D->GetOwner()->GetActorNameOrLabel(), D->LockLevel,
 			D->KeyId.IsEmpty() ? TEXT("") : TEXT(", key "), *D->KeyId);
-		const AshLocks::EResult Got = AshLocks::TryUnlock(D, D->LockLevel, D->KeyId, Ref && !Ref->Owner.IsNone(), Ref, [Weak = TWeakObjectPtr<UAshDoorComponent>(D)]()
+		const UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+		const AshLocks::EResult Got = AshLocks::TryUnlock(D, D->LockLevel, D->KeyId, (Inv && !Inv->TheftOwner(Ref).IsEmpty()) || AshLocks::IsSomebodysHome(GetGameInstance(), D->DestCellName), Ref, [Weak = TWeakObjectPtr<UAshDoorComponent>(D)]()
 		{
 			UAshDoorComponent* Of = Weak.Get();
 			if (!Of) return;

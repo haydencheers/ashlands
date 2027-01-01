@@ -47,6 +47,7 @@ public:
 	// The weather when the last exterior was left, so it carries on through interiors (as in the original).
 	FString WeatherRegion;
 	int32 SavedCurrent = -1, SavedNext = -1;
+	float RainWet = 0.f, RainFull = 0.f, RainAt = -1.f;  // how wet the ground was, how full the puddles, and when (hours): kept from place to place, not in a save
 	float SavedBlend = 1.f, SavedHoursToChange = 0.f, SavedAtHours = 0.f;
 
 private:

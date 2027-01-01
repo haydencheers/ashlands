@@ -37,6 +37,8 @@ struct FHands
 	TSharedPtr<SWidget> Widget;
 	FVector Stood = FVector::ZeroVector;
 	float Health = 0.f;
+	float WatchIn = 0.4f;          // until the next look whether somebody sees it
+	float WasOut = 0.f;            // how far the stick was pushed a moment ago
 	float At = 0.f, Want = 0.f;    // where the pick points, degrees; a probe: -90 to 90 for the needle
 	float Turn = 0.f, Strain = 0.f, Slip = 0.f, Time = 0.f;
 	float Push = 0.f, Phase = 0.f;  // a needle that will not stay
@@ -205,6 +207,7 @@ bool AshPick::IsOpen() { return Hands.bOpen; }
 FString AshPick::Said() { return !Hands.bOpen ? TEXT("no") : Hands.Work.bTrap ? TEXT("trap") : TEXT("lock"); }
 float AshPick::Spot() { return Hands.Work.Spot; }
 float AshPick::Turned() { return Hands.Turn; }
+float AshPick::Points() { return Hands.At; }
 
 bool AshPick::Key(const FKey& K, bool bDown)
 {
@@ -218,7 +221,7 @@ bool AshPick::Key(const FKey& K, bool bDown)
 
 void AshPick::MouseMoved(float By)
 {
-	if (!Hands.bOpen) return;
+	if (!Hands.bOpen || AshPad::Active()) return;  // a mouse that lies there while a controller is in the hands
 	Hands.bByStick = false;
 	if (Hands.Work.bTrap) Hands.Push += By * 0.35f;
 	else Hands.Want = FMath::Clamp(Hands.Want + By * 0.25f, -kFarthest, kFarthest);
@@ -236,6 +239,11 @@ void AshPick::Tick(float DeltaTime)
 	if (!P || !Cb || Cb->IsPlayerDead() || !Hands.Work.At.IsValid() || Cb->PlayerStats().health < Hands.Health - 0.5f || FVector::Dist(P->GetActorLocation(), Hands.Stood) > 80.0) { Shut(); return; }
 	Hands.Health = Cb->PlayerStats().health;
 	Hands.Time += DeltaTime;
+	if (Hands.Work.Watched && (Hands.WatchIn -= DeltaTime) <= 0.f)
+	{
+		Hands.WatchIn = 0.7f;
+		if (Hands.Work.Watched()) Hands.Work.Watched = nullptr;
+	}
 	const FVector2D Stick = AshPad::LeftStick();
 	const float Press = FMath::Max3(Hands.bTurn ? 1.f : 0.f, FMath::Max(0.f, AshPad::Triggers()), Hands.TestTurn);
 	const float Keys = (Hands.bRight ? 1.f : 0.f) - (Hands.bLeft ? 1.f : 0.f);
@@ -254,7 +262,13 @@ void AshPick::Tick(float DeltaTime)
 		if (Hands.Turn >= 1.f) { Spend(); Finish(true); }
 		return;
 	}
-	if (Stick.Size() > 0.5) Hands.Want = FMath::Clamp(float(FMath::RadiansToDegrees(FMath::Atan2(Stick.X, FMath::Max(0.0, Stick.Y)))), -kFarthest, kFarthest);
+	// As far to the side as the stick is pushed: along its rim the pick points where the stick does, and half way to the right is a third of the way.
+	// It went by the angle alone, and only of the upper half: whoever pushed level or a little down had it run to the very end (the owner, 1 January 2027).
+	// A stick let go springs back; the pick stays.
+	const float Out = float(Stick.Size());
+	const bool bSprings = Out < Hands.WasOut - 3.f * DeltaTime;
+	Hands.WasOut = Out;
+	if (Out > 0.2f && !bSprings) Hands.Want = FMath::Clamp(FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(float(Stick.X), -1.f, 1.f))), -kFarthest, kFarthest);
 	Hands.Want = FMath::Clamp(Hands.Want + Keys * 45.f * DeltaTime, -kFarthest, kFarthest);
 	Hands.Slip = FMath::Max(0.f, Hands.Slip - DeltaTime);
 	// Under load the pick stays where it is.

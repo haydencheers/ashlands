@@ -470,6 +470,27 @@ private:
 			const UAshDriftComponent* Fr = R ? R->GetOwner()->FindComponentByClass<UAshDriftComponent>() : nullptr;
 			return Fr ? N(Fr->FromHome()) : No(Rest + TEXT(" does not drift"));
 		}
+		if (Head == TEXT("puddles"))  // how much of the open, level ground within 20 m is under water (%)
+		{
+			const UAshStormComponent* S = UAshStormComponent::Of(World());
+			int32 All = 0, Under = 0;
+			for (int32 X = -20; S && X <= 20; ++X)
+				for (int32 Y = -20; Y <= 20; ++Y)
+				{
+					const FVector Spot = Pawn()->GetActorLocation() + FVector(X * 100.0, Y * 100.0, 0.0);
+					FHitResult Hit;
+					if (!World()->LineTraceSingleByChannel(Hit, Spot + FVector(0, 0, 400), Spot - FVector(0, 0, 600), ECC_Visibility, FCollisionQueryParams(NAME_None, false, Pawn())) || Hit.bStartPenetrating || Hit.ImpactNormal.Z < 0.9 || S->IsUnderRoof(Hit.ImpactPoint)) continue;
+					++All;
+					Under += S->PuddleAt(Hit.ImpactPoint, float(Hit.ImpactNormal.Z)) > 0.f;
+				}
+			return N(All ? 100.f * Under / All : 0.f);
+		}
+		if (Head == TEXT("puddles-full")) { const UAshStormComponent* S = UAshStormComponent::Of(World()); return N(S ? S->Full : 0.f); }
+		if (Head == TEXT("puddle"))  // how deep the rain stands under the player's feet, 0 to 1
+		{
+			const UAshStormComponent* S = UAshStormComponent::Of(World());
+			return N(S ? S->PuddleAt(Pawn()->GetActorLocation() - FVector(0, 0, Pawn()->GetDefaultHalfHeight()), 1.f) : 0.f);
+		}
 		if (Head == TEXT("ground") || Head == TEXT("sheltered"))  // "ground wet|white|dusty": how much of it lies; whether a roof is over the player
 		{
 			for (TActorIterator<AAshSky> It(World()); It; ++It)
@@ -1049,6 +1070,7 @@ private:
 		if (Head == TEXT("things-moving")) return N(AshHold::Awake());
 		if (Head == TEXT("perks")) return N(AshPerks::Count());
 		if (Head == TEXT("at-lock")) return Yes(AshPick::Said());                    // "no", "lock" or "trap"
+		if (Head == TEXT("pick-at")) return N(AshPick::Points());                    // where the pick points, degrees
 		if (Head == TEXT("lock-spot")) return N(AshPick::Spot());                    // where it gives, degrees
 		if (Head == TEXT("lock-turned")) return N(AshPick::Turned());                // 0 to 1
 		if (Head == TEXT("wheel")) return Yes(!AshWheel::IsOpen() ? FString(TEXT("shut")) : FString::Printf(TEXT("%s %d"), AshWheel::InGame() ? TEXT("open") : TEXT("putting"), AshWheel::Pointed()));

@@ -265,13 +265,20 @@ void AAshPlayerCharacter::Step(bool bWading)
 	const ash::esm::WorldDatabase* Db = FAshCellBuilder::Records();
 	if (!Db) return;
 	const bool bMud = !bWading && InMire();
+	// Rain that stands on the ground: the step of the boots, and the water with it, lighter than when one wades.
+	const UAshStormComponent* Storm = bWading || bMud ? nullptr : UAshStormComponent::Of(GetWorld());
+	const FVector Feet = GetActorLocation() - FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	const bool bPuddle = Storm && Storm->PuddleAt(Feet, float(GetCharacterMovement()->CurrentFloor.HitResult.ImpactNormal.Z)) > 0.15f;
+	if (bPuddle)
+		if (const ash::esm::SoundData* Wet = Db->findSound(bLeftNext ? "FootWaterLeft" : "FootWaterRight"))
+			PlayOwnSound(AshSoundAsset(this, FString(UTF8_TO_TCHAR(Wet->file.c_str())), false, Wet->volume / 255.f), 0.32f, 1.15f);
 	const UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(this);
 	const FString* Boots = Inv ? Inv->Equipped.Find(TEXT("armor5")) : nullptr;
 	const std::string Id = bWading || bMud ? (bLeftNext ? "FootWaterLeft" : "FootWaterRight")
 		: ash::esm::footstepSound(ash::esm::bootsFootstepClass(*Db, Boots ? Db->findBase(TCHAR_TO_UTF8(**Boots)) : nullptr), bLeftNext);
 	if (const ash::esm::SoundData* SD = Db->findSound(Id))
 		PlayOwnSound(AshSoundAsset(this, FString(UTF8_TO_TCHAR(SD->file.c_str())), false, SD->volume / 255.f), 0.45f, bMud ? 0.75f : 1.f);
-	LastStep = FString(UTF8_TO_TCHAR(Id.c_str())) + (bMud ? TEXT(" in mud") : TEXT(""));
+	LastStep = FString(UTF8_TO_TCHAR(Id.c_str())) + (bMud ? TEXT(" in mud") : bPuddle ? TEXT(" in a puddle") : TEXT(""));
 	bLeftNext = !bLeftNext;
 	if (UAshCombatSubsystem* Cb = UAshCombatSubsystem::Get(this))
 		Cb->MakeNoise(ash::combat::stepReach(Cb->PlayerStats().skills[kSneakSkill], bIsCrouched, bRun, HeavyShare()) * (bWading ? 1.3f : 1.f) * (AshPerks::Has(GetGameInstance(), AshPerks::Sneak, 50) ? 0.5f : 1.f)

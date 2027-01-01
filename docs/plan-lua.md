@@ -419,6 +419,22 @@ Found by reading our code; **none was tried in the game.** Places in `Source/Ash
 
 **First:** step 0, whatever becomes of Lua. **Then** step 1, which is cheap and answers the one question everything hangs on.
 
+### Which mods lead the way (a survey, 1 January 2027)
+The owner has no favourites and left the choice to us. Looked at: the Lua mods listed by modding-openmw.com and which of them its two curated lists take in (*Just Good Morrowind*, *Expanded Vanilla*), and two lists made for the extender. Nexus refuses automated reading, so neither downloads nor endorsements are known, and **what each mod asks of the language is not confirmed.**
+
+| For | Mod | What it does | Why |
+|---|---|---|---|
+| Step 3, 4 | *Light Hotkey* | A key for the torch; the shield comes back after it | In both lists; small |
+| Step 3, 4 | *Smart Ammo for OpenMW-Lua* | Arrows are put on when a bow is drawn | In both lists; says OpenMW 0.48 |
+| Step 3, 4 | *Pharis' Magicka Regeneration* | Magicka comes back slowly, for everybody | Small, and one feels it at once |
+| Step 4, 6 | *Go Home!* | People go home at night, doors are locked | In both lists |
+| Step 5 | *Attend Me* | Companions on the screen, and they keep up | Windows of its own |
+| Step 5, 6 | *Sun's Dusk* | Hunger, thirst, sleep, weather | The large test for OpenMW's layer |
+| Step 8, 9 | *Ashfall* | Camping, cold, cooking | In both lists for the extender; the large test there |
+
+**Left out,** as the game has them itself: autosaves, a compass, bars on the screen, blocking and dodging, placing things by hand. *Signpost Fast Travel*, as the owner wants none.
+**Plugins without Lua to try now:** *Patch for Purists* (mends faults of the original), *AFFresh* (some thirty small quests), *Of Musk and Mer* (Sadrith Mora), *OAAB Grazelands* (needs *OAAB_Data*, by our recollection). None has been tried here.
+
 ## 10. Not known, and for the owner
 
 ### Not known

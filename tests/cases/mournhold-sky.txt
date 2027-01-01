@@ -69,3 +69,45 @@ cell: Seyda Neen, Fargoth's House
 run ChangeWeather "Bitter Coast Region" 5
 go outdoors
 expect weather == 5
+
+# Rain that stands on the ground is heard when one walks through it, and only there.
+case: puddles-are-heard
+cell: outdoors
+wait box == 1 within 20
+answer 0
+do Ash.Weather rain now
+wait ground wet > 0.9 within 20
+pause 3
+do Ash.Puddles 0.1
+pause 1
+do Ash.ToPuddle
+expect puddle > 0.8
+do Ash.Move 1 0 1
+wait step ~ in a puddle within 2
+do Ash.Puddles 0
+do Ash.ToPuddle dry
+pause 0.5
+expect puddle == 0
+do Ash.Weather clear now
+pause 2
+do Ash.Move 1 0 1
+pause 1.2
+expect step !~ puddle
+
+# They grow while it rains, and go on from there when one comes out of a house: once they were at their fullest at once.
+case: puddles-go-on-growing
+cell: outdoors
+wait box == 1 within 20
+answer 0
+do Ash.Weather clear now
+pause 1
+do Ash.Weather rain
+wait ground wet > 0.5 within 120
+let before = puddles-full
+expect puddles-full < 0.5
+go Seyda Neen, Arrille's Tradehouse
+pause 1
+go outdoors by -11000 -71500 200
+pause 2
+expect puddles-full >= $before
+expect puddles-full < $before + 0.2

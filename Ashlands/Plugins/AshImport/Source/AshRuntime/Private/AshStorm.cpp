@@ -330,14 +330,73 @@ void UAshStormComponent::FindHollows(float DeltaTime)
 		Finding = Async(EAsyncExecution::ThreadPool, [Of = Heights]() { return StormHollows(Of, kSide, kCell, kNothing); });
 		return;
 	}
-	if (!Finding.IsReady() || !Hollows->GetResource()) return;
+	if (!Finding.IsReady()) return;
 	const TArray<float> Out = Finding.Get();
 	Finding = {};
+	HollowsNow = Out;
+	if (!Hollows->GetResource()) return;
 	const int32 Bytes = Out.Num() * sizeof(float);
 	uint8* Copy = static_cast<uint8*>(FMemory::Malloc(Bytes));
 	FMemory::Memcpy(Copy, Out.GetData(), Bytes);
 	FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(0, 0, 0, 0, kSide, kSide);
 	Hollows->UpdateTextureRegions(0, 1, Region, kSide * sizeof(float), sizeof(float), Copy, [](uint8* Data, const FUpdateTextureRegion2D* Rg) { FMemory::Free(Data); delete Rg; });
+}
+
+// The patches of AshMaterials.cpp (GPatches), word for word: whoever changes one changes the other.
+namespace StormPatch
+{
+static uint32 Stir(uint32 A) { A ^= A >> 16; A *= 0x9E3779B9u; A ^= A >> 15; A *= 0x9E3779B9u; return A ^ (A >> 16); }
+static FVector2f Slope(FVector2f P) { const uint32 N = Stir(uint32(int32(P.X)) + Stir(uint32(int32(P.Y)))); return FVector2f(float(N & 65535u), float(N >> 16)) / 32767.5f - FVector2f(1.f, 1.f); }
+static float One(FVector2f P)
+{
+	const FVector2f I(FMath::FloorToFloat(P.X), FMath::FloorToFloat(P.Y)), F = P - I;
+	const FVector2f U = F * F * F * (F * (F * 6.f - FVector2f(15.f, 15.f)) + FVector2f(10.f, 10.f));
+	const auto Dot = [&](float X, float Y) { return Slope(I + FVector2f(X, Y)) | (F - FVector2f(X, Y)); };
+	return FMath::Lerp(FMath::Lerp(Dot(0, 0), Dot(1, 0), U.X), FMath::Lerp(Dot(0, 1), Dot(1, 1), U.X), U.Y);
+}
+static float Sum(FVector2f P)
+{
+	float S = 0.f, A = 0.5f;
+	for (int32 I = 0; I < 5; ++I) { S += One(P) * A; P = FVector2f(P.X * 0.7986f - P.Y * 0.6018f, P.X * 0.6018f + P.Y * 0.7986f) * 2.13f + FVector2f(17.3f, 17.3f); A *= 0.52f; }
+	return S;
+}
+static float At(FVector2f P)
+{
+	const FVector2f Bend(Sum(P * 0.7f + FVector2f(3.1f, 3.1f)), Sum(P * 0.7f + FVector2f(41.7f, 41.7f)));
+	return FMath::Clamp(Sum(P + Bend * 1.6f) * 0.95f + 0.5f, 0.f, 1.f);
+}
+}  // namespace StormPatch
+
+// At their fullest they cover most of a level yard (the owner likes it so).
+float UAshStormComponent::Spread() const { return CVarAshPuddles.GetValueOnGameThread() - 0.25f * (1.f - Full); }
+
+float UAshStormComponent::PuddleAt(const FVector& Here, float Level) const
+{
+	if (Wet <= 0.01f || Level < 0.75f || HollowsNow.Num() != kSide * kSide || IsUnderRoof(Here)) return 0.f;
+	const FVector2f P{FVector2D(Here)};
+	// Between the squares as the card reads them: a smooth curve over four by four.
+	const FVector2f Tex = P / kCell - FVector2f(0.5f, 0.5f), I(FMath::FloorToFloat(Tex.X), FMath::FloorToFloat(Tex.Y)), F = Tex - I;
+	const auto Weights = [](float T, float (&W)[4])
+	{
+		W[0] = (1 - T) * (1 - T) * (1 - T) / 6; W[1] = (4 - 6 * T * T + 3 * T * T * T) / 6;
+		W[2] = (1 + 3 * T + 3 * T * T - 3 * T * T * T) / 6; W[3] = T * T * T / 6;
+	};
+	float Wx[4], Wy[4], Low = 0.f;
+	Weights(F.X, Wx);
+	Weights(F.Y, Wy);
+	for (int32 Y = 0; Y < 4; ++Y)
+		for (int32 X = 0; X < 4; ++X)
+			Low += Wx[X] * Wy[Y] * HollowsNow[(((int32(I.Y) + Y - 1) % kSide + kSide) % kSide) * kSide + ((int32(I.X) + X - 1) % kSide + kSide) % kSide];
+	const float Small = StormPatch::Sum(P / 120.f + FVector2f(5.3f, 5.3f)) * 0.13f + StormPatch::Sum(P / 30.f) * 0.025f;
+	const float Water = (StormPatch::At(P / 1150.f + FVector2f(9.7f, 9.7f)) - 0.5f) * 0.9f + (StormPatch::At(P / 390.f + FVector2f(3.3f, 3.3f)) - 0.5f) * 0.75f + Small
+		+ (Low < 0.f ? Low * 0.9f : FMath::Min(Low, 0.6f) * 0.35f) + 0.17f + Spread() + (Wet - 1.f) * 0.4f;
+	return FMath::Clamp(Water / 0.2f, 0.f, 1.f);
+}
+
+const UAshStormComponent* UAshStormComponent::Of(const UWorld* World)
+{
+	for (TActorIterator<AAshSky> It(World); It; ++It) return It->GetStorm();
+	return nullptr;
 }
 
 int32 UAshStormComponent::Unknown() const { return Order.Num() - Cursor; }
@@ -396,7 +455,25 @@ void UAshStormComponent::Show(const FAshAir& Air, float DeltaTime)
 	{
 		Now = Air.bAtOnce ? To : FMath::FInterpConstantTo(Now, To, DeltaTime, 1.f / (To > Now ? Up : Down));
 	};
-	Settle(Wet, FMath::Min(1.f, Air.Rain * 1.6f), 45.f, 240.f);
+	// The puddles grow for some ten minutes of rain and dry in as many. Whoever comes out of a house finds them as long as the rain has had to fill
+	// them: they were at their fullest at once, and a yard in Balmora was all water (the owner, 1 January 2027).
+	UAshClockSubsystem* Clock = GetWorld()->GetGameInstance() ? GetWorld()->GetGameInstance()->GetSubsystem<UAshClockSubsystem>() : nullptr;
+	const float WantWet = FMath::Min(1.f, Air.Rain * 1.6f);
+	constexpr float kFills = 600.f, kDries = 600.f;
+	if (!bCame && Clock && Clock->RainAt >= 0.f && Clock->RainAt <= Clock->GetElapsedHours())
+	{
+		const float Gone = (Clock->GetElapsedHours() - Clock->RainAt) * 3600.f / FMath::Max(1.f, Clock->TimeScale);  // seconds of play; sleep and journeys count
+		Full = FMath::FInterpConstantTo(Clock->RainFull, WantWet, Gone, 1.f / (WantWet > Clock->RainFull ? kFills : kDries));
+		Wet = WantWet > 0.f ? WantWet : FMath::FInterpConstantTo(Clock->RainWet, 0.f, Gone, 1.f / 240.f);
+	}
+	else
+	{
+		Settle(Wet, WantWet, 45.f, 240.f);
+		if (Air.bAtOnce) Full = WantWet * 0.5f;  // it has rained for a while, nobody knows how long
+		else Settle(Full, WantWet, kFills, kDries);
+	}
+	bCame = true;
+	if (Clock) { Clock->RainWet = Wet; Clock->RainFull = Full; Clock->RainAt = Clock->GetElapsedHours(); }
 	Settle(White, FMath::Min(1.f, Air.Snow * 1.2f), 200.f, 300.f);
 	Settle(Dusty, FMath::Min(1.f, Dust * 1.2f), 120.f, 200.f);
 
@@ -501,7 +578,7 @@ void UAshStormComponent::Show(const FAshAir& Air, float DeltaTime)
 		LayerLooks[I]->SetVectorParameterValue(TEXT("Eye"), FLinearColor(Eye));
 		LayerLooks[I]->SetScalarParameterValue(TEXT("Wet"), Wet);
 		LayerLooks[I]->SetScalarParameterValue(TEXT("Sea"), Me && Me->HasWater() ? Me->GetWaterLevel() : -1.0e6f);
-		LayerLooks[I]->SetScalarParameterValue(TEXT("More"), CVarAshPuddles.GetValueOnGameThread());
+		LayerLooks[I]->SetScalarParameterValue(TEXT("More"), Spread());
 		if (I == 2) LayerLooks[I]->SetScalarParameterValue(TEXT("Rain"), Air.Rain);
 		LayerLooks[I]->SetScalarParameterValue(TEXT("Lies"), Lies);
 		LayerLooks[I]->SetScalarParameterValue(TEXT("Most"), White > Dusty ? 0.94f : 0.62f);
@@ -523,3 +600,25 @@ float UAshStormComponent::Strike(float Hold)
 	Looks[Bolt]->SetScalarParameterValue(TEXT("Swirl"), FMath::FRandRange(0.f, 100.f));  // each its own way down
 	return Away * 0.01f;
 }
+
+static FAutoConsoleCommandWithWorldAndArgs GAshToPuddleCmd(TEXT("Ash.ToPuddle"), TEXT("Ash.ToPuddle [dry]: to the nearest place where the rain stands deep; dry: to one where none does"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
+	{
+		const UAshStormComponent* S = UAshStormComponent::Of(W);
+		APawn* P = W && W->GetFirstPlayerController() ? W->GetFirstPlayerController()->GetPawn() : nullptr;
+		if (!S || !P) return;
+		const bool bDry = Args.Num() > 0;
+		const float Tall = P->GetDefaultHalfHeight();
+		for (float Far = 0.f; Far < 2500.f; Far += 40.f)
+			for (int32 Turn = 0; Turn < 24; ++Turn)
+			{
+				const FVector At = P->GetActorLocation() + FRotator(0.f, Turn * 15.f, 0.f).Vector() * Far;
+				FHitResult Hit;
+				if (!W->LineTraceSingleByChannel(Hit, At + FVector(0, 0, 150), At - FVector(0, 0, 500), ECC_Visibility, FCollisionQueryParams(NAME_None, false, P)) || Hit.bStartPenetrating) continue;
+				const float Deep = S->PuddleAt(Hit.ImpactPoint, float(Hit.ImpactNormal.Z));
+				if (Hit.ImpactNormal.Z < 0.9f || S->IsUnderRoof(Hit.ImpactPoint) || (bDry ? Deep > 0.f : Deep < 0.9f)) continue;
+				P->SetActorLocation(Hit.ImpactPoint + FVector(0, 0, Tall + 5.f), false, nullptr, ETeleportType::TeleportPhysics);
+				return;
+			}
+		UE_LOG(LogAshStorm, Display, TEXT("None within 25 m"));
+	}));

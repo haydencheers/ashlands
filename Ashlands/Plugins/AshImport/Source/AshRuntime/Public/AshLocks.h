@@ -11,6 +11,7 @@ namespace AshLocks
 // Tries to open a locked thing with what the player carries. Says what happened; true when it is now unlocked.
 // By hand (AshPick) unless the rules are the classic ones: then Begun, and Opened is called should it give.
 enum class EResult : uint8 { No, Yes, Begun };
+ASHRUNTIME_API bool IsSomebodysHome(const UGameInstance* GI, const FString& Room);
 ASHRUNTIME_API EResult TryUnlock(UObject* Context, int32 LockLevel, const FString& KeyId, bool bOwned, const UAshReferenceComponent* Ref, TFunction<void()> Opened);
 
 // The player goes to open a trapped thing: a probe that is good enough clears the trap first, and the thing stays shut this time

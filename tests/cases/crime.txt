@@ -341,3 +341,21 @@ wait fighting imperial guard == 1 within 3
 do Ash.Hurt imperial guard 9000
 wait dead imperial guard == 1 within 3
 wait bounty > 900 within 3
+
+# Whoever is seen at a lock of others has done wrong, before it opens, and once. The door says nothing of whose it is: what is behind it does.
+case: seen-at-a-lock
+cell: Seyda Neen, Fargoth's House
+run Player->SetSecurity 60
+run Player->AddItem "pick_apprentice_01" 1
+go outdoors by -20982 -14593 648
+do Ash.Time 12 0
+pause 1
+until distance #7945 < 200 do face #7945 then Ash.Move 1 0 0.3 every 0.3 within 10
+face #7945
+run PlaceAtPC "arrille" 1 150 1
+wait here arrille == 1 within 3
+press E
+wait at-lock == lock within 1
+wait bounty == 5 within 5
+expect lock #7945 == 50
+hold bounty == 5 for 3

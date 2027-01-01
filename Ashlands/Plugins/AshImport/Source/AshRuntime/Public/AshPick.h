@@ -19,6 +19,7 @@ struct FWork
 	float Half = 5.f, Strain = 1.f, Spot = 0.f;  // ash::items::LockFeel, lockSpot
 	TFunction<FString()> Again;    // the next pick when one is used up; empty: none left
 	TFunction<void()> Done, Failed;
+	TFunction<bool()> Watched;     // asked now and then while the hands are at it: has somebody seen it? Once is enough
 };
 bool Begin(UGameInstance* GI, FWork Work);
 void Leave();                      // hands off; nothing happens
@@ -29,4 +30,5 @@ void Tick(float DeltaTime);
 FString Said();                    // tests
 float Spot();
 float Turned();
+float Points();    // where the pick is, degrees (tests)
 }

@@ -1202,3 +1202,11 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 - **With the owner's yes,** LuaJIT was fetched from luajit.org and built by a script; it is not kept in the repository.
 - **The question of this step was** whether it can be embedded and kept in its bounds. On Windows, yes. Details in [plan-lua.md](plan-lua.md), end of section 3.
 - **Checked:** six format tests, one case in the game. **Not checked:** Linux, Mac, a packaged game.
+
+### Puddles, locks, and which mods to aim at (1 January 2027)
+- **Asked by the owner:** a sound for puddles. The step of the boots and a light splash with it, for the player and for people near by. Where a puddle is, only the graphics card knew; the same sum is done on the processor now (`PuddleAt`), so the two must be changed together.
+- **Noticed by the owner:** puddles were at their fullest at once on coming out of a house. They grow for ten minutes of rain and go on from where they were. Their greatest size stays: the owner likes it.
+- **Reported by the owner:** the pick ran to the right instead of following the stick. It went by the stick's angle in the upper half only, so a level push sent it to the very end. Now as far as one pushes. A mouse no longer moves it while a controller is used. Tried by tests, not with a real controller.
+- **The owner's wish:** working at somebody's lock is a crime as soon as it is seen, before it opens; once each time. The data hardly says whose a door is, so a door is theirs if what is behind it is.
+- **A survey of mods** at the owner's request, in [plan-lua.md](plan-lua.md), section 9.
+- **Checked:** cases for each. Not heard, and not seen in pictures, as the owner was playing.

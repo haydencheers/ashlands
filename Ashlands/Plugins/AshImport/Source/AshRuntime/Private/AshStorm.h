@@ -39,7 +39,12 @@ public:
 	static FVector2D Wind(const UWorld* World, const FVector& At, float& OutForce);
 
 	float Wet = 0.f, White = 0.f, Dusty = 0.f;   // of the ground (tests)
+	float Full = 0.f;                            // how far the puddles have grown, 0 to 1: slower than the ground gets wet
 	bool IsUnderRoof(const FVector& At) const;   // something is above it, as far as the height map knows
+	// How deep a puddle of rain is here: 0 none, 1 as deep as they get. Reckoned as the graphics card does (AshMaterials.cpp, BuildCover), so that
+	// one hears where one sees. Level: how upright the ground is (the Z of its normal).
+	float PuddleAt(const FVector& At, float Level) const;
+	static const UAshStormComponent* Of(const UWorld* World);
 	int32 Unknown() const;                       // places of the map not looked at yet (tests)
 
 private:
@@ -62,10 +67,13 @@ private:
 	UPROPERTY() TObjectPtr<UTexture2D> Hollows;  // where water would gather, smooth: above 0 low and level, below 0 steep or high
 	void FindHollows(float DeltaTime);
 	TFuture<TArray<float>> Finding;
+	TArray<float> HollowsNow;  // what the picture of them holds
 	float HollowsIn = 0.f;
 	bool bHollowsOld = false;
 	TArray<float> Shelter;  // the same without what is too narrow to keep the rain off
 	float DryIn = 0.f;
+	bool bCame = false;     // one has been here a moment
+	float Spread() const;   // what is added to the height of the water everywhere
 	TArray<float> Heights;
 	TArray<FIntPoint> Known;
 	TArray<FIntPoint> Order;  // from the middle outwards

@@ -41,6 +41,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "UObject/ObjectKey.h"
 #include "UObject/UObjectIterator.h"
 
 #include "ash/character/Character.h"
@@ -87,7 +88,7 @@ struct FMods
 	bool bDoing = false;                                  // what they asked for is being done: they are not asked about it
 	struct FTold { const char* Name; Values What; };
 	TArray<FTold> Told;              // what happened since the last frame, for those who want to know
-	uint32 In = 0;                                        // where the player was then
+	FObjectKey In;                                        // where the player was then
 	TMap<FString, bool> Switches;                         // what a mod has forbidden the player, and allowed again
 	TSet<FString> Unanswered;                             // questions nobody here answers
 	int32 Trace = 0;                                      // so many more questions are written into the log
@@ -1228,7 +1229,7 @@ void AshLua::Tick(UGameInstance* GI, float DeltaTime)
 	if (Lua.bWaits)
 	{
 		Lua.bWaits = false;
-		Lua.In = 0;
+		Lua.In = FObjectKey();
 		TArray<uint8> Bytes;
 		FBase64::Decode(Lua.Waiting, Bytes);
 		Lua.bRuns = true;
@@ -1253,8 +1254,8 @@ void AshLua::Tick(UGameInstance* GI, float DeltaTime)
 	const TArray<FKeyPress> Keys = MoveTemp(Lua.Keys);
 	Lua.Keys.Reset();
 	for (const FKeyPress& K : Keys) Call("key", {K.bDown, K.Code ? Value(K.Code) : Of(K.Key), Of(K.Symbol)});
-	if (Lua.In && Lua.In != W->GetUniqueID()) Lua.Told.Add(FMods::FTold{"tell", Values{"player", "onTeleported"}});  // through a door, by a spell, by a guard
-	Lua.In = W->GetUniqueID();
+	if (Lua.In != FObjectKey() && Lua.In != FObjectKey(W)) Lua.Told.Add(FMods::FTold{"tell", Values{"player", "onTeleported"}});  // through a door, by a spell, by a guard
+	Lua.In = FObjectKey(W);
 	const TArray<FMods::FTold> Told = MoveTemp(Lua.Told);
 	Lua.Told.Reset();
 	for (const auto& [Name, What] : Told) Call(Name, What);

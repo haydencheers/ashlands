@@ -323,6 +323,8 @@ The answers are in the log. Nothing here is saved.
 | `Ash.Tally` | `[name]` | Counts what is in the world, and the memory in use. | `Ash.Tally` |
 | `Ash.Kept` | `[name]` | Counts the models, pictures, sounds, people and movements in memory, and how large they are. | `Ash.Kept` |
 | `Ash.LetGoNow` | | Lets go of what has not been shown for `ash.LetGo` minutes at once, instead of within the next one. | `Ash.LetGoNow` |
+| `Ash.LimpCheck` | `[creature]` | Drops the bodies about limp on a floor below and logs how well their bones follow. More on falling bodies: [bodies.md](bodies.md). | `Ash.LimpCheck rat` |
+| `Ash.Ragdoll`, `Ash.Stiff`, `Ash.BeastStiff`, `Ash.Felled` | `<number>` | How the dead fall: 1 by the engine's physics or 0 by our own net; how stiff their joints are; beasts' legs; how hard the last blow throws them. | `Ash.Felled 3` |
 | `ash.LetGo` | `<minutes>` | How long what nothing shows stays in memory (10); 0: for ever. | `ash.LetGo 5` |
 | `Ash.Cells` | | Lists the squares of land that are loaded. | `Ash.Cells` |
 | `Ash.CellStats` | | What has been built since the start, and how long it took. | `Ash.CellStats` |

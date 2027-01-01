@@ -14,6 +14,7 @@ namespace AshLook
 inline constexpr float kMurk = 2.f;  // fog density under water
 ASHRUNTIME_API bool Supported();  // ray tracing is there
 ASHRUNTIME_API bool Unreal();     // chosen, and supported
+ASHRUNTIME_API bool Cards();  // the light is kept on the surfaces of models instead of worked out wherever a ray lands (-AshCards, -AshCards=0)
 ASHRUNTIME_API int32 Version();   // goes up whenever the look or one of its numbers changes
 ASHRUNTIME_API void Refresh();    // after the option changed: renderer settings, lamps, rooms
 

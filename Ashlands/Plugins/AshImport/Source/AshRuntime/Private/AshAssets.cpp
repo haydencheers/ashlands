@@ -12,6 +12,8 @@
 #include "Engine/GameInstance.h"
 #include "Engine/Level.h"
 #include "Engine/StaticMesh.h"
+#include "MeshCardBuild.h"
+#include "MeshCardRepresentation.h"
 #include "StaticMeshResources.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -43,8 +45,34 @@
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshAssets, Log, All);
 
+// For light that is kept on surfaces every model needs pictures of itself; the engine makes them when a model is imported, which ours never are. Six plain
+// ones, from the sides of its box, do. (Found and measured in the owner's Fallout project, 1 January 2027.)
+static void AshAddCards(UStaticMesh& Mesh)
+{
+	FStaticMeshRenderData* Data = Mesh.GetRenderData();
+	if (!Mesh.bSupportRayTracing || !Data || Data->LODResources.IsEmpty() || Data->LODResources[0].CardRepresentationData) return;
+	const FBox Box = Mesh.GetBoundingBox().ExpandBy(1.0);
+	const FVector3f Half(Box.GetExtent());
+	FCardRepresentationData* Cards = new FCardRepresentationData();
+	Cards->MeshCardsBuildData.Bounds = Box;
+	for (uint8 Side = 0; Side < 6; ++Side)
+	{
+		const FVector3f Out = MeshCardRepresentation::GetAxisAlignedDirection(Side);
+		const FVector3f X = FMath::Abs(Out.X) > 0.5f ? FVector3f::YAxisVector : FVector3f::XAxisVector, Y = X ^ Out;
+		FLumenCardBuildData& C = Cards->MeshCardsBuildData.CardBuildData.AddDefaulted_GetRef();
+		C.OBB.Origin = FVector3f(Box.GetCenter());
+		C.OBB.AxisX = X;
+		C.OBB.AxisY = Y;
+		C.OBB.AxisZ = Out;
+		C.OBB.Extent = FVector3f(FMath::Abs(X | Half), FMath::Abs(Y | Half), FMath::Abs(Out | Half));
+		C.AxisAlignedDirectionIndex = Side;
+	}
+	Data->LODResources[0].CardRepresentationData = Cards;
+}
+
 void AshMarkRuntimeMesh(UStaticMesh* Mesh)
 {
+	if (Mesh && AshLook::Cards()) AshAddCards(*Mesh);
 #if WITH_EDITORONLY_DATA
 	// A mesh built at runtime has no derived-data key, and the physics cache key is made from it. Give each its own.
 	if (Mesh && Mesh->GetRenderData()) Mesh->GetRenderData()->DerivedDataKey = TEXT("AshRuntime_") + FGuid::NewGuid().ToString();

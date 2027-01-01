@@ -14,6 +14,8 @@
 #include "Engine/Engine.h"
 #include "Engine/Scene.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "RenderUtils.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAshLook, Log, All);
@@ -22,6 +24,7 @@ namespace
 {
 int32 GForced = -1;  // Ash.Light: 0 classic, 1 unreal, over the player's option
 int32 GVersion = 1;
+constexpr bool kCardsByDefault = false;
 
 // The numbers of the unreal look, tuned by eye against the owner's references (mood only). Changing one shows at once.
 void LookChanged(IConsoleVariable*) { AshLook::Refresh(); }
@@ -74,6 +77,13 @@ bool AshLook::Unreal()
 
 int32 AshLook::Version() { return GVersion; }
 
+// From the start, for models get what it needs when they are built (AshMarkRuntimeMesh).
+bool AshLook::Cards()
+{
+	static const bool bCards = [] { int32 On = kCardsByDefault; return FParse::Value(FCommandLine::Get(), TEXT("AshCards="), On) ? On != 0 : bool(kCardsByDefault) || FParse::Param(FCommandLine::Get(), TEXT("AshCards")); }();
+	return bCards;
+}
+
 void AshLook::Refresh()
 {
 	++GVersion;
@@ -85,8 +95,8 @@ void AshLook::Refresh()
 	// graphics driver hung in them (D102).
 	Set(TEXT("r.Shadow.Virtual.Enable"), 0);
 	Set(TEXT("r.MegaLights.EnableForProject"), b ? 1 : 0);
-	// Light where a ray lands is worked out there: the stored kind needs mesh cards, which run-time meshes have not.
-	Set(TEXT("r.Lumen.HardwareRayTracing.LightingMode"), b ? 1 : 0);
+	// Light where a ray lands is worked out there, or taken from what is kept on the surfaces, for which every model needs its cards.
+	Set(TEXT("r.Lumen.HardwareRayTracing.LightingMode"), b && !Cards() ? 1 : 0);
 	// One after another on the graphics card, not beside the shadows: each time the driver hung, these steps ran at the same moment (D102).
 	for (const TCHAR* Name : {TEXT("r.Lumen.AsyncCompute"), TEXT("r.LumenScene.Lighting.AsyncCompute"), TEXT("r.Lumen.DiffuseIndirect.AsyncCompute"),
 		TEXT("r.Lumen.Reflections.AsyncCompute"), TEXT("r.Lumen.WorldCache.AsyncCompute")}) Set(Name, b ? 0 : 1);

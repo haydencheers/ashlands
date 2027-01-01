@@ -25,6 +25,8 @@ Report: `build/hang/report-2-fable-1jan.md`. Counts and the four logs were check
 
 **The precaution in the game:** `AshRuntimeModule.cpp` sets `GRHIGlobals.RayTracing.SupportsPSOAdditions = false`. A new material then no longer extends the pipeline in use (`AddToStateObject`); a whole one is linked, 0.1 to 0.2 s once for each new material program where an extension took 0.1 s. Nothing looks different. No hang in 49 starts with it against 2 in 28 without, which chance alone gives about one time in seven (p = 0.14); in the last round, side by side, neither hung. So it is not a proven cure. `-AshRayAdditions` gives the engine's own way back.
 
+**It came up again with the precaution on** (1 January, 18:03, the art session): the precaution is refuted as a cure. It stays, as it costs nothing.
+
 **If it comes up again:** keep the log; see whether the precaution was on (a hang with it refutes it). Then a night of starts, one to one (`build/d102-starts.sh`, 43 s each), `r.RayTracing.EnableMaterials=0` to 60 starts, all materials brought in before the world is shown. What a hang costs is mostly a failed start; the game also saves at doors, if a minute has gone by since the last save.
 
 ## The computer
@@ -49,6 +51,7 @@ Made by `perl build/hang/hangfacts.pl <logs>`; local time. "Since the start": fr
 | 31 Dec 15:57 | hang-1557 | 3.1 s | 157 | open country | **hit-lighting, page fault** | no | one, 6 frames before |
 | 1 Jan 05:34 | hang-night-0534 | 3.3 s | 260 | open country | **hit-lighting, page fault** | no | eight, 4 to 9 frames before |
 | 1 Jan 15:55 | the art session's `local/hang-2027-01-01/balgame6` (art) | 118 s | 7137 | Balmora, a second after a jump within the town | **hit-lighting, page fault**; without the precaution of 0b7aaac. Whether the third project's game was drawing is not known | yes | not looked at |
+| 1 Jan 18:03 | the art session's `local/gpu-hang-2027-01-01-1803-art.log` (art) | while loading | 72 | Moonmoth | **hit-lighting, page fault. With the precaution of 0b7aaac: it does not cure this.** By that session's count one in seven starts since it had it | yes | not looked at |
 
 31 Dec 13:38: a hang in the map of the game (towns in 3D), two games on the card; the log says nothing of the place (`...1338-art`). Windows has no driver timeout for it. It may be another fault.
 

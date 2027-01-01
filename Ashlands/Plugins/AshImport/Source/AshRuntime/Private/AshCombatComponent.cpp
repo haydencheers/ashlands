@@ -397,6 +397,8 @@ float UAshCombatComponent::Reach() const
 	// A long beast strikes with its head: it halts at four fifths of this, and by then its head must not be in whom it bites (the owner, 31 December:
 	// one saw a nix-hound from inside).
 	const float Bites = Snout > 0.f ? FMath::Min((Snout + kWhoIsBitten) / 0.8f, 340.f) : 0.f;
+	// What is low and short has neither arms nor a neck to make up for it: it comes close. A scrib struck from a metre away. (Rats and mudcrabs are longer than one thinks: 0.9 and 1.5 m before their middle.)
+	if (bCreature && !bFlies && !bSwims && Weapon.IsEmpty() && Snout > 0.f && Snout < 60.f && BodyTop > 0.f && BodyTop < 80.f) return FMath::Max(Bites, 105.f);
 	return FMath::Max(Bites, ReachBase * R * FMath::Max(1.f, Scale));
 }
 
@@ -1327,16 +1329,29 @@ bool UAshCombatComponent::MoveFree(const FVector& Goal, float Speed, float Delta
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(AshCombatFree), false, Owner);
 	if (const APawn* P = PlayerPawn(GetWorld())) Q.AddIgnoredActor(P);
 	const FVector Centre = Loc + FVector(0, 0, BodyMid);
+	// Wings want room; where there is none at all it squeezes through as its body does.
+	float Room = bFlies ? FMath::Clamp(Girth * 0.7f, 30.f, 75.f) : 30.f;
 	auto Blocked = [&](const FVector& By, FHitResult& Out)
 	{
 		return GetWorld()->SweepSingleByChannel(Out, Centre, Centre + By + By.GetSafeNormal() * 10.f, FQuat::Identity, ECC_Visibility,
-			FCollisionShape::MakeSphere(30.f), Q) && !Out.bStartPenetrating;
+			FCollisionShape::MakeSphere(Room), Q) && !Out.bStartPenetrating;
 	};
 	FHitResult Wall;
 	if (Blocked(Step, Wall))
 	{
+		const FVector Straight = Step;
 		Step = FVector::VectorPlaneProject(Step, Wall.ImpactNormal);
-		if (Blocked(Step, Wall)) return false;
+		if (Blocked(Step, Wall))
+		{
+			if (Room <= 30.f) return false;
+			Room = 30.f;
+			Step = Straight;
+			if (Blocked(Step, Wall))
+			{
+				Step = FVector::VectorPlaneProject(Step, Wall.ImpactNormal);
+				if (Blocked(Step, Wall)) return false;
+			}
+		}
 	}
 	FVector Next = Loc + Step;
 	if (bSwims)

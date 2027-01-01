@@ -307,6 +307,9 @@ hold wall-near fargoth > 20 for 5
 # A trap that goes off hurts, on a door and on a chest, once; and one is told what it was.
 case: a-trapped-door-hurts
 cell: Andavel Ancestral Tomb
+# (whoever the list put beside the door sees over things now, and would come and bite)
+run @#347594: Disable
+run @#347584: Disable
 run Player->SetHealth 200
 place -3022 -3258 1536
 pause 1

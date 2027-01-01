@@ -149,3 +149,15 @@ wait fighting marasa aren == 1 within 2
 expect friendly-hits marasa aren == 0
 wait fighting vadusa sathryon == 1 within 8
 wait fighting sovor trandel == 1 within 8
+
+# A scrib comes close before it strikes: it is low and short, and has no arms to reach with.
+case: a-scrib-comes-close
+cell: Vivec, Arena Pit
+run Player->SetHealth 500
+let whole = health
+run PlaceAtPC "scrib" 1 300 0
+wait here scrib == 1 within 3
+run scrib->StartCombat player
+wait health < $whole within 20
+# (from middle to middle, and the player's is 88 cm up; it was 176)
+expect distance scrib < 155

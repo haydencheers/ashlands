@@ -66,7 +66,7 @@ stops a game from being finished, but nobody has yet played one from beginning t
 - **Inventory and trade.** Pictures or lists, kinds, sorting, comparing with what you wear, and your own figure to turn. Trade is a list by name and kind; X goes straight to it from a talk. Favourites cannot be sold by mistake.
   What lies in a shop and is the trader's can be bought where it lies, by a tap; crouch, and the same tap steals it.
 - **Travel on a map.** Whoever drives a silt strider, sails or guides you shows on a small map where the journey can go.
-- **Bodies with weight.** The dead go limp, can be dragged, and float in water. Things can be lifted, thrown and put back where they stood.
+- **Bodies with weight.** The dead go limp, can be dragged, and float in water ([docs/bodies.md](docs/bodies.md)). Things can be lifted, thrown and put back where they stood.
 - **A quick wheel** for weapons, spells and potions, with favourites; the game stands still while it is open.
 - **See yourself from behind,** or through your own eyes with your arms, shield and lantern in sight.
 - **Comforts:** automatic saves in a folder for each character, subtitles, larger text, colours for the colour-blind, difficulty, upscaling for slower cards, what a lock or a trap is, how many arrows are left.

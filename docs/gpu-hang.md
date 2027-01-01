@@ -48,6 +48,7 @@ Made by `perl build/hang/hangfacts.pl <logs>`; local time. "Since the start": fr
 | 31 Dec 14:41 | gpu-hang-2026-12-31-1441-art | 103 s | 374 | open country, after a jump | radiance cache | yes | none |
 | 31 Dec 15:57 | hang-1557 | 3.1 s | 157 | open country | **hit-lighting, page fault** | no | one, 6 frames before |
 | 1 Jan 05:34 | hang-night-0534 | 3.3 s | 260 | open country | **hit-lighting, page fault** | no | eight, 4 to 9 frames before |
+| 1 Jan 15:55 | the art session's `local/hang-2027-01-01/balgame6` (art) | 118 s | 7137 | Balmora, a second after a jump within the town | **hit-lighting, page fault**; without the precaution of 0b7aaac. Whether the third project's game was drawing is not known | yes | not looked at |
 
 31 Dec 13:38: a hang in the map of the game (towns in 3D), two games on the card; the log says nothing of the place (`...1338-art`). Windows has no driver timeout for it. It may be another fault.
 

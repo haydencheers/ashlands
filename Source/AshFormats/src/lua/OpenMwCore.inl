@@ -136,7 +136,10 @@ local function settingsFace(where)
     function f.registerRenderer() notThere("Settings.registerRenderer: a setting drawn by a mod is shown as plain text") end
     return f
 end
+local bindingShown, bindingSet  -- with the keys, below
 local function shown(s, g, v)
+    if s.renderer == "inputBinding" then return bindingShown(s, v) end
+    if type(v) == "table" then local n = {} for k, x in pairs(v) do n[#n + 1] = tostring(type(x) == "string" and x or k) end return #n > 0 and concat(n, ", ") or "-" end
     if type(v) == "boolean" then
         local t = l10n(s.argument.l10n or "Interface")
         return t(v and (s.argument.trueLabel or "Yes") or (s.argument.falseLabel or "No"))
@@ -171,6 +174,7 @@ serve("set", function(id, key, typed)
         if s.key == key then
             local v = g.kept:get(key)
             if s.argument.disabled then return end
+            if s.renderer == "inputBinding" then bindingSet(s, g.kept, typed) return end
             if s.renderer == "checkbox" then v = not v
             elseif s.renderer == "select" then
                 local items = s.argument.items or {}
@@ -227,6 +231,10 @@ end
 local function keyEvent(code, symbol)
     return {code = code, symbol = symbol or "", withShift = held[225] or held[229] or false, withCtrl = held[224] or held[228] or false, withAlt = held[226] or held[230] or false, withSuper = held[227] or held[231] or false}
 end
+local function infos(of)
+    return setmetatable({}, {__metatable = false, __index = function(_, k) local a = of()[k] return a and a.info or nil end,
+        __pairs = function() local r = {} for k, a in pairs(of()) do r[k] = a.info end return next, r, nil end})
+end
 local input = {
     KEY = readOnly(KEY), CONTROLLER_BUTTON = readOnly(BUTTON), CONTROLLER_AXIS = readOnly(AXIS), ACTION = readOnly(ACTION), ACTION_TYPE = readOnly{Boolean = "Boolean", Number = "Number", Range = "Range"},
     CONTROL_SWITCH = types.Player.CONTROL_SWITCH,
@@ -257,13 +265,62 @@ local input = {
         if not t then error("there is no trigger '" .. tostring(key) .. "'", 2) end
         t.heard[#t.heard + 1] = {now, f}
     end,
-    activateTrigger = pulled, actions = setmetatable({}, {__index = function(_, k) return actions[k] and actions[k].info or nil end}),
-    triggers = setmetatable({}, {__index = function(_, k) return triggers[k] and triggers[k].info or nil end}),
+    activateTrigger = pulled, actions = infos(function() return actions end),
+    triggers = infos(function() return triggers end),
 }
--- A key a player has given to a mod's action or trigger, in a setting of the kind "inputBinding".
-local function bound(f) for _, id in ipairs(groupOrder) do local g = groups[id] for _, s in ipairs(g.settings) do if s.renderer == "inputBinding" then f(s, g.kept:get(s.key)) end end end end
-local function isHeld(name) for code in pairs(held) do if type(code) == "number" and keyNames[code] and type(name) == "string" and keyNames[code]:lower() == name:lower() then return true end end return false end
+-- Keys given to mods' actions and triggers. A setting of the kind "inputBinding" holds the name of a binding; the binding itself is kept in the player's
+-- section OMWInputBindings as {device, button, type, key}. (Not documented: seen in what a mod kept there. Where a setting holds the name of a key instead,
+-- that is taken.) `f` is told of each: its type, its action or trigger, and the code of the key or button.
+local function codeOf(name)
+    if type(name) ~= "string" then return nil end
+    local w = name:lower():gsub("%s+", "")
+    for n, code in pairs(KEY) do if n:gsub("^_", ""):lower() == w then return code end end
+    for n, b in pairs(BUTTON) do if "pad" .. n:lower() == w then return "pad" .. b end end
+    local m = w:match("^mouse(%d)$")
+    return m and "mouse" .. m or nil
+end
+local function codeName(code)
+    if type(code) == "number" then return keyNames[code] or tostring(code) end
+    for n, b in pairs(BUTTON) do if code == "pad" .. b then return "Pad " .. n end end
+    return tostring(code)
+end
+local function bindings() return section("player", "OMWInputBindings", true) end
+local function bindingOf(s, value)
+    local b = type(value) == "string" and bindings():getCopy(value) or nil
+    if type(b) == "table" then return b.device == "controller" and "pad" .. tostring(b.button) or b.device == "mouse" and "mouse" .. tostring(b.button) or b.button, value end
+    return codeOf(value), value
+end
+local function bound(f)
+    -- What the setting says it is for goes before what stands in the binding: a mod may name the binding itself there.
+    local told = {}
+    for _, id in ipairs(groupOrder) do
+        local g = groups[id]
+        for _, s in ipairs(g.settings) do
+            if s.renderer == "inputBinding" then
+                local v = g.kept:get(s.key)
+                if type(v) == "string" then
+                    told[v] = true
+                    f(s.argument.type, s.argument.key, (bindingOf(s, v)))
+                end
+            end
+        end
+    end
+    for id, b in pairs(bindings():asTable()) do
+        if not told[id] and type(b) == "table" and b.key then f(b.type, b.key, (bindingOf(nil, id))) end
+    end
+end
+bindingShown = function(s, v) local code = bindingOf(s, v) return code and codeName(code) or "-" end
+bindingSet = function(s, kept, typed)
+    local code = codeOf(typed)
+    if not code then return end
+    local id = kept:get(s.key)
+    if type(id) ~= "string" or codeOf(id) then id = s.argument.key or s.key kept:set(s.key, id) end
+    local pad = type(code) == "string"
+    bindings():set(id, {device = not pad and "keyboard" or code:find("^pad") and "controller" or "mouse", button = pad and tonumber(code:match("%d+$")) or code, type = s.argument.type, key = s.argument.key})
+end
 
+)lua"
+R"lua(
 -- ---- Packages ----
 local function timers(kind) return function(_, delay, f, arg)
     local script = now
@@ -366,6 +423,23 @@ aux["openmw_aux.util"] = package_("openmw_aux.util", {
     callEventHandlers = handlers, callMultipleEventHandlers = function(ls, ...) for _, l in ipairs(ls) do if handlers(l, ...) then return true end end return false end,
 })
 
+-- Movements: this game has its own, which mods can neither see nor change yet. Asked what plays, nothing does; what they want played is passed over.
+local function told(what) return function() notThere(what) end end
+local animation = package_("animation", {
+    PRIORITY = readOnly{Default = 0, WeaponLowerBody = 1, SneakIdleLowerBody = 2, SwimIdle = 3, Jump = 4, Movement = 5, Hit = 6, Weapon = 7, Block = 8, Knockdown = 9, Torch = 10, Storm = 11, Death = 12, Scripted = 13},
+    BLEND_MASK = readOnly{LowerBody = 1, Torso = 2, LeftArm = 4, RightArm = 8, UpperBody = 14, All = 15}, BONE_GROUP = readOnly{LowerBody = 1, Torso = 2, LeftArm = 3, RightArm = 4},
+    hasAnimation = function() return true end, hasGroup = function() return false end, hasBone = function() return false end, isPlaying = function() return false end, isLoopingAnimation = function() return false end,
+    getActiveGroup = function() return "" end, getCompletion = function() return nil end, getCurrentTime = function() return -1 end, getLoopCount = function() return nil end, getSpeed = function() return nil end,
+    getTextKeyTime = function() return -1 end, cancel = function() end, clearAnimationQueue = function() end, setSpeed = function() end, setLoopingEnabled = function() end, skipAnimationThisFrame = function() end,
+    removeVfx = function() end, removeAllVfx = function() end,
+    playBlended = told("animation.playBlended: movements played by mods"), playQueued = told("animation.playQueued: movements played by mods"), addVfx = told("animation.addVfx: lights on bodies"), addGlow = told("animation.addGlow"),
+})
+local function movements()
+    local first = {}
+    return {version = 1, addPlayBlendedAnimationHandler = function(f) first[#first + 1] = {now, f} end,
+        playBlendedAnimation = function(group, options) for i = #first, 1, -1 do if guard(first[i][1], first[i][2], group, options) == false then return end end animation.playBlended(nil, group, options) end,
+        addTextKeyHandler = function() notThere("AnimationController.addTextKeyHandler: marks in movements") end, addAnimationEndedHandler = function() notThere("AnimationController.addAnimationEndedHandler: ends of movements") end}
+end
 -- What the built-in scripts of OpenMW offer, answered by this game's own.
 local activated = {objects = {}, kinds = {}}
 local used = {objects = {}, kinds = {}}
@@ -385,8 +459,26 @@ local function builtIn(context_)
     if context_ == "global" then f.Settings, f.Activation, f.ItemUsage = settingsFace("global"), asked(activated), asked(used)
     elseif context_ == "player" or context_ == "menu" then
         f.Settings = settingsFace("player")
-        f.UI = {version = 0, getMode = function() return ask("mode") end, isHudVisible = function() return true end, MODE = setmetatable({}, {__index = function(_, k) return k end}), WINDOW = setmetatable({}, {__index = function(_, k) return k end})}
+        f.UI = {version = 0, getMode = function() return ask("mode") end, isHudVisible = function() return true end, getWindowsForMode = function() return {} end,
+            isWindowVisible = function(name) local m = ask("mode") return m == "Dialogue" and name == "Dialogue" or m == "Interface" and name == "Inventory" end,
+            addMode = told("UI.addMode"), setMode = told("UI.setMode"), removeMode = told("UI.removeMode"), setPauseOnMode = told("UI.setPauseOnMode"), setHudVisibility = told("UI.setHudVisibility"),
+            registerWindow = told("UI.registerWindow: this game's windows are its own"), showInteractiveMessage = function(t) ask("message", tostring(t)) end, MODE = setmetatable({}, {__index = function(_, k) return k end}), WINDOW = setmetatable({}, {__index = function(_, k) return k end})}
         setmetatable(f.UI, {__index = function(_, k) if k == "modes" then local m = ask("mode") return {m} end return notThere("I.UI." .. tostring(k)) end})
+    end
+    if context_ == "player" or context_ == "local" then f.AnimationController = movements() end
+    if context_ ~= "menu" then
+        -- What armour is worth, by this game's rules. Blows are not told to mods yet.
+        local function id(o) local _, i = itemKey(need(o, "Combat")) return i or o.recordId end
+        local function worth(o) local _, rating = ask("armor", id(o)) return rating or 0 end
+        f.Combat = {version = 1, ATTACK_SOURCE_TYPES = readOnly{Magic = "magic", Melee = "melee", Ranged = "ranged", Unspecified = "unspecified"}, ATTACK_TYPES = readOnly{Any = 1, Chop = 2, Slash = 3, Thrust = 4},
+            getArmorSkill = function(o) return o and types.Armor.objectIsInstance(o) and ask("armor", id(o)) or "unarmored" end,
+            getArmorRating = function() return ask("guarded") or 0 end, getEffectiveArmorRating = worth, getSkillAdjustedArmorRating = worth,
+            addOnHitHandler = function() notThere("Combat.addOnHitHandler: blows told to mods") end, onHit = told("Combat.onHit"), applyArmor = told("Combat.applyArmor"), applyStagger = told("Combat.applyStagger"),
+            adjustDamageForArmor = function(d) return d end, adjustDamageForDifficulty = function() end, spawnBloodEffect = function() end, pickRandomArmor = function() return nil end}
+    end
+    if context_ == "player" then
+        f.GamepadControls = {version = 1, isControllerMenusEnabled = function() return ask("pad") == true end, isGamepadCursorActive = function() return false end, setGamepadCursorActive = function() end}
+        f.Controls = {version = 1, overrideCombatControls = told("Controls.overrideCombatControls"), overrideMovementControls = told("Controls.overrideMovementControls"), overrideUiControls = told("Controls.overrideUiControls")}
     end
     return f
 end
@@ -397,6 +489,10 @@ local base = {}
 for _, n in ipairs{"assert", "error", "ipairs", "next", "pairs", "pcall", "select", "tonumber", "tostring", "type", "unpack", "xpcall", "rawequal", "rawget", "rawset", "setmetatable"} do base[n] = _G[n] end
 base.getmetatable = function(v) if type(v) == "string" then return nil end return getmetatable(v) end
 local libs = {string = string, math = math, table = table, coroutine = coroutine}
+-- Those OpenMW has for some scripts only: asked for elsewhere they are an error, as a mod may try which it gets. Others that are documented and not made here
+-- are given empty, so that the mod starts; what is in no documentation is an error too.
+local elsewhere = {types = true, world = true, self = true, nearby = true, input = true, ui = true, camera = true, ambient = true, menu = true, animation = true}
+local documented = {debug = true, markup = true, postprocessing = true, content = true, ["aux.calendar"] = true, ["aux.ui"] = true}
 local function requireFor(script)
     local have = script.packages
     local function file(name)
@@ -417,6 +513,9 @@ local function requireFor(script)
             have[name] = script.env[name] ~= nil and libs[name] and script.env[name] or aux[name] or nil
             if have[name] == nil then
                 if name:find("^openmw%.") or name:find("^openmw_aux%.") then
+                    local short = name:gsub("^openmw%.", ""):gsub("^openmw_", "")
+                    if elsewhere[short] then error("'" .. name .. "' is not for a " .. script.place.context .. " script", 2) end
+                    if not documented[short] then error("there is no package '" .. name .. "'", 2) end
                     notThere("the package " .. name .. " in a " .. script.place.context .. " script")
                     have[name] = name:find("postprocessing") and package_(name, {load = function() return setmetatable({}, {__index = function() return function() end end}) end}) or package_(name, {})
                 else have[name] = file(name) end
@@ -458,6 +557,7 @@ local function begin(place, path)
             keys[place.self] = place.key
         end
         p["openmw.self"] = place.self
+        p["openmw.animation"] = animation
     end
     if player then p["openmw.ui"], p["openmw.input"], p["openmw.ambient"] = ui, package_("input", input), ambient end
     if c == "player" then p["openmw.camera"] = camera end
@@ -576,11 +676,12 @@ serve("key", function(down, code, symbol)
         local n = tonumber(code:match("%d+$"))
         local h = code:find("^pad") and (down and "onControllerButtonPress" or "onControllerButtonRelease") or (down and "onMouseButtonPress" or "onMouseButtonRelease")
         tell(places.menu, h, n) tell(places.player, h, n)
+        if down then bound(function(kind, key, c) if kind == "trigger" and c == code then pulled(key) end end) end
         return
     end
     local e = keyEvent(code, symbol)
     if down then
-        bound(function(s, name) if s.argument.type == "trigger" and type(name) == "string" and (keyNames[code] or ""):lower() == name:lower() then pulled(s.argument.key) end end)
+        bound(function(kind, key, c) if kind == "trigger" and c == code then pulled(key) end end)
     end
     for _, w in ipairs{"menu", "player"} do tell(places[w], down and "onKeyPress" or "onKeyRelease", e) end
 end)
@@ -606,20 +707,46 @@ local function eachPlace(f)
     for name, p in pairs(places) do if p.context == "local" and p.active then f(p) end end
     if places.player then f(places.player) end
 end
-local lastAction = {}
+-- Events that OpenMW's built-in scripts answer: after the mods' own, unless one of those has ended it.
+local function thing(o) return o and keys[o] or nil end
+local builtInEvents = {
+    global = {
+        UseItem = function(d) put("use", thing(d.object), thing(d.actor), d.force == true) end,
+        AddItem = function(d) put("moveinto", "new|" .. (d.count or 1) .. "|" .. d.recordId:lower(), thing(d.actor)) end,
+        ConsumeItem = function(d) put("remove", thing(d.item), d.amount or 1) end,
+        Lock = function(d) put("setlock", thing(d.target), d.magnitude or 1) end, Unlock = function(d) put("setlock", thing(d.target), 0) end,
+        SetGameTimeScale = function(n) put("settimescale", n) end,
+        PlaySound3d = function(d) if d.sound then put("sound", d.sound:lower()) end end,
+    },
+    actor = {
+        ModifyStat = function(d, key) local now_ = select(2, ask("stat", key, d.stat)) ask("setstat", key, d.stat, "current", (now_ or 0) + d.amount) end,
+        PlaySound3d = function(d) if d.sound then put("sound", d.sound:lower()) end end,
+        Unequip = function(d, key) local _, item_ = itemKey(d.item and thing(d.item) or "") put("takeoff", key, item_ or ask("worn", key, d.slot)) end,
+    },
+}
+local function answerEvent(where, name, data)
+    local own = where == "global" and builtInEvents.global[name] or where ~= "global" and builtInEvents.actor[name]
+    if where == "player" and name == "ShowMessage" then ask("message", tostring(data.message)) return true end
+    if not own then return false end
+    local ok, why = pcall(own, data, where)
+    if not ok then ask("log", "warn", "the event " .. name .. ": " .. tostring(why)) end
+    return true
+end
+serve("event", function(where, name, data) send(where, name, data) end)
 serve("frame", function(dt, real, paused)
     clock.real, clock.frame, clock.paused = clock.real + real, real, paused
     if not running then return end
     events, nextEvents = nextEvents, {}
     for _, e in ipairs(events) do
         local p = places[e[1]]
-        if p then
-            for i = #p.scripts, 1, -1 do
-                local s = p.scripts[i]
-                local h = s.events[e[2]]
-                if h and guard(s, h, parse(e[3])) == false then break end
-            end
+        local ended, heard = false, false
+        for i = p and #p.scripts or 0, 1, -1 do
+            local s = p.scripts[i]
+            local h = s.events[e[2]]
+            heard = heard or h ~= nil
+            if h and guard(s, h, parse(e[3])) == false then ended = true break end
         end
+        if not ended and not answerEvent(e[1], e[2], parse(e[3])) and not heard and (e[1] == "global" or e[1] == "player") then notThere("the event " .. e[2] .. ", which nobody answers") end
     end
     if not paused then
         clock.sim = clock.sim + dt
@@ -629,7 +756,7 @@ serve("frame", function(dt, real, paused)
     for key, a in pairs(actions) do
         local v = a.info.defaultValue
         if a.own then v = ask("action", key) end
-        bound(function(s, name) if s.argument.type == "action" and s.argument.key == key and isHeld(name) then v = true end end)
+        bound(function(kind, of, c) if kind == "action" and of == key and c and held[c] then v = true end end)
         for _, b in ipairs(a.binds) do
             local n = {}
             for i, k in ipairs(b[3]) do n[i] = actionValue(k) end

@@ -100,6 +100,7 @@ public:
 	// bOrdered: a script told them to; they neither lose track nor give up.
 	void StartCombat(AActor* Who, bool bOrdered = false);
 	void StopCombat();
+	bool LetItBe() const;  // gave up a moment ago, as there was no way to the foe
 	// Whether they began this fight themselves, and were not struck, called or told to.
 	bool IsAggressor() const { return bAggressor; }
 	bool IsToldTo() const { return bToldTo; }

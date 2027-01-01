@@ -155,7 +155,7 @@ Unless marked otherwise the rules are ours (I).
 - **Mark, Recall, Interventions** move the player; an intervention goes to the marker nearest to where one stands, or
   indoors to where the nearest way out comes out, however many rooms away.
 
-- **Magicka returns** (ours, after the later game): each second `(0.75 + 0.02 x Willpower) / 100` of the whole; an hour waited or slept counts as 120 s. Not under Stunted Magicka. The option "Magicka comes back slowly" turns it off.
+- **Magicka returns** (ours, after the later game): each second `(0.75 + 0.02 x Willpower) / 100` of the whole; an hour waited or slept counts as 120 s. Not under Stunted Magicka. Always on; only a test run can turn it off (`SlowMagicka`).
 - **The Cast button**: the spell leaves the hands after 0.45 s; the next can begin after 1.1 s, and no blow before. What cannot be cast says so at once.
 
 ## 9. Fighting behaviour (ours)

@@ -44,21 +44,24 @@ local function global_(what) if context ~= "global" then error(what .. " is for 
 local function mine(o, what) local k = need(o, what) if context ~= "global" and k ~= myKey then error(what .. " is for global scripts, or for one's own", 3) end return k end
 
 -- Places
-local cells = {}
+local cells, cellFacts = {}, {}  -- what is known of each is kept apart, so that nobody writes into it
 local Cell = {}
 local function cellOf(name)
     if not name then return nil end
     local c = cells[name]
     if not c then
         local out, x, y, sky, water, region, level = ask("cell", name)
-        c = setmetatable({id = name, name = out ~= true and name or (ask("cellname", name) or ""), isExterior = out == true, gridX = x or 0, gridY = y or 0, hasSky = sky == true,
-            hasWater = water == true, region = region, waterLevel = level, worldSpaceId = out == true and "sys::default" or name}, Cell)
+        c = setmetatable({}, Cell)
+        cellFacts[c] = {id = name, name = ask("cellname", name) or (out ~= true and name or ""), isExterior = out == true, gridX = x or 0, gridY = y or 0, hasSky = sky == true,
+            hasWater = water == true, region = region, waterLevel = level, worldSpaceId = out == true and "sys::default" or name}
         cells[name] = c
     end
     return c
 end
 local typeOf, types
 Cell.__index = function(c, k)
+    local fact = cellFacts[c][k]
+    if fact ~= nil then return fact end
     if k == "displayName" then return c.name ~= "" and c.name or c.region or "" end
     if k == "isQuasiExterior" then return c.hasSky and not c.isExterior end
     if k == "hasTag" then return function(_, tag) return tag == "QuasiExterior" and c.hasSky and not c.isExterior or tag == "NoSleep" and ask("nosleep", c.id) == true end end
@@ -309,6 +312,8 @@ local actor = {
     end,
     getSelectedSpell = function(o) return recordOf("Spell", ask("spell", need(o))) end,
 }
+-- As they were called in 0.48, and still are by mods.
+actor.equipment, actor.isEquipped, actor.stance, actor.runSpeed, actor.walkSpeed, actor.currentSpeed = actor.getEquipment, actor.hasEquipped, actor.getStance, actor.getRunSpeed, actor.getWalkSpeed, actor.getCurrentSpeed
 local function extend(base, t) for k, v in pairs(base) do if t[k] == nil then t[k] = v end end return t end
 define("Actor", nil, actor)
 local npc = extend(actor, {

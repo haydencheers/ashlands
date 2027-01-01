@@ -66,3 +66,120 @@ do Ash.Save luamods
 do Ash.Load luamods
 travelled
 wait lua-log ~ doors kept within 5
+
+# What scripts of mods are told of the real game, and what they change in it. A mod of ours checks itself (makemods, scripts/ashtest/checks_*.lua) and
+# prints what it wanted and what it found; what is changed is looked at from the game's side too.
+
+case: lua-checks-numbers
+tags: plugins lua
+cell: Seyda Neen, Arrille's Tradehouse
+pause 1
+do Ash.LuaEvent AshCheck numbers
+wait lua-log ~ numbers: within 8
+expect lua-log ~ numbers: all right
+
+case: lua-checks-records
+tags: plugins lua
+cell: Seyda Neen, Arrille's Tradehouse
+pause 1
+do Ash.LuaEvent AshCheck records
+wait lua-log ~ records: within 8
+expect lua-log ~ records: all right
+
+case: lua-checks-places
+tags: plugins lua
+cell: Seyda Neen, Arrille's Tradehouse
+pause 1
+do Ash.LuaEvent AshCheck places
+wait lua-log ~ places: within 8
+expect lua-log ~ places: all right
+
+case: lua-checks-people
+tags: plugins lua
+cell: Seyda Neen, Arrille's Tradehouse
+pause 1
+do Ash.LuaEvent AshCheck people
+wait lua-log ~ people: within 8
+expect lua-log ~ people: all right
+
+case: lua-checks-bag
+tags: plugins lua
+cell: Seyda Neen, Arrille's Tradehouse
+pause 1
+do Ash.LuaEvent AshCheck bag
+wait lua-log ~ bag: within 8
+expect lua-log ~ bag: all right
+expect worn iron longsword == 1
+
+case: lua-checks-magic
+tags: plugins lua
+cell: Seyda Neen, Arrille's Tradehouse
+pause 1
+do Ash.LuaEvent AshCheck magic
+wait lua-log ~ magic: within 8
+expect lua-log ~ magic: all right
+
+case: lua-checks-quests
+tags: plugins lua
+cell: Seyda Neen, Arrille's Tradehouse
+pause 1
+do Ash.LuaEvent AshCheck quests
+wait lua-log ~ quests: within 8
+expect lua-log ~ quests: all right
+expect journal a1_1_findspymaster == 1
+
+case: lua-checks-keeping
+tags: plugins lua
+cell: Seyda Neen, Arrille's Tradehouse
+pause 1
+do Ash.LuaEvent AshCheck keeping
+wait lua-log ~ keeping: within 8
+expect lua-log ~ keeping: all right
+
+case: lua-checks-times
+tags: plugins lua
+cell: Seyda Neen, Arrille's Tradehouse
+pause 1
+do Ash.LuaEvent AshCheck times
+wait lua-log ~ times: within 8
+expect lua-log ~ times: all right
+
+case: lua-checks-bounds
+tags: plugins lua
+cell: Seyda Neen, Arrille's Tradehouse
+pause 1
+do Ash.LuaEvent AshCheck bounds
+wait lua-log ~ bounds: within 8
+expect lua-log ~ bounds: all right
+
+case: lua-checks-world-locks
+tags: plugins lua
+cell: Seyda Neen, Arrille's Tradehouse
+pause 1
+do Ash.LuaEvent AshCheck world-locks
+wait lua-log ~ world-locks: within 8
+expect lua-log ~ world-locks: all right
+
+case: lua-checks-world-bags
+tags: plugins lua
+cell: Seyda Neen, Arrille's Tradehouse
+pause 1
+do Ash.LuaEvent AshCheck world-bags
+wait lua-log ~ world-bags: within 8
+expect lua-log ~ world-bags: all right
+
+case: lua-checks-world-things
+tags: plugins lua
+cell: Seyda Neen, Arrille's Tradehouse
+pause 1
+do Ash.LuaEvent AshCheck world-things
+wait lua-log ~ world-things: within 8
+expect lua-log ~ world-things: all right
+
+case: lua-checks-world-values
+tags: plugins lua
+cell: Seyda Neen, Arrille's Tradehouse
+pause 1
+do Ash.LuaEvent AshCheck world-values
+wait lua-log ~ world-values: within 8
+expect lua-log ~ world-values: all right

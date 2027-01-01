@@ -181,7 +181,7 @@ int main(int argc, char** argv) {
         fs::create_directories(at.parent_path());
         std::ofstream(at, std::ios::binary) << what;
     };
-    text("test.omwscripts", "# of our own\nGLOBAL: scripts/ashtest/global.lua\nPLAYER: scripts/ashtest/player.lua\nNPC, CREATURE: scripts/ashtest/people.lua\nPLAYER: scripts/ashtest/broken.lua\n");
+    text("test.omwscripts", "# of our own\nGLOBAL: scripts/ashtest/global.lua\nPLAYER: scripts/ashtest/player.lua\nNPC, CREATURE: scripts/ashtest/people.lua\nPLAYER: scripts/ashtest/broken.lua\nPLAYER: scripts/ashtest/checks_player.lua\nGLOBAL: scripts/ashtest/checks_world.lua\n");
     text("l10n/AshTest/en.yaml", "Page: \"Test of Lua\"\nHow: \"How much comes back\"\nKey: \"The light\"\n");
     text("scripts/ashtest/broken.lua", "local t = nil\nprint(t.x)\n");
     text("scripts/ashtest/global.lua", R"(
@@ -254,7 +254,271 @@ local heard = 0
 return {engineHandlers = {
     onActive = function() print('active', self.recordId, types.NPC.objectIsInstance(self)) end,
     onSave = function() return {heard = heard} end, onLoad = function(d) heard = d.heard print('heard kept', self.recordId, heard) end,
-    onUpdate = function(dt) if dt > 0 and heard == 0 then heard = 1 print('health', self.recordId, types.Actor.stats.dynamic.health(self).current > 0) end end}}
+    onUpdate = function(dt) if dt > 0 and heard == 0 then heard = 1 print('health', self.recordId, types.Actor.stats.dynamic.health(self).current > 0) end end},
+    eventHandlers = {AshPing = function(d) d.from:sendEvent('AshPong', {n = d.n + 1}) end}}
+)");
+    // A mod that checks itself in the real game: `Ash.LuaEvent AshCheck <what>` runs one of its checks, which prints "<what>: all right" or what was
+    // wanted and what was found (tests/cases/lua.txt, cell: Seyda Neen, Arrille's Tradehouse).
+    text("scripts/ashtest/checklib.lua", R"(
+local async = require('openmw.async')
+local function same(a, b)
+    if type(a) == 'number' and type(b) == 'number' then return math.abs(a - b) <= 0.01 + math.abs(b) * 0.0001 end
+    return a == b
+end
+-- checks[name] = function(t): t.is(what, found, wanted), t.yes(what, found), t.fails(what, f), t.after(seconds, f)
+return function(checks)
+    return function(name)
+        local f = checks[name]
+        if not f then return end
+        local t, n, faults, open = {}, 0, {}, 1
+        local function done()
+            open = open - 1
+            if open > 0 then return end
+            if #faults == 0 then print(name .. ': all right, ' .. n) else print(name .. ': FAULT ' .. table.concat(faults, '; ')) end
+        end
+        local function run(g)
+            local ok, why = pcall(g)
+            if not ok then faults[#faults + 1] = tostring(why) end
+            done()
+        end
+        function t.is(what, found, wanted) n = n + 1 if not same(found, wanted) then faults[#faults + 1] = what .. ' is ' .. tostring(found) .. ', wanted ' .. tostring(wanted) end end
+        function t.yes(what, found) n = n + 1 if not found then faults[#faults + 1] = what .. ' is ' .. tostring(found) end end
+        function t.fails(what, g) n = n + 1 if pcall(g) then faults[#faults + 1] = what .. ' was let through' end end
+        function t.after(s, g) open = open + 1 async:newUnsavableSimulationTimer(s, function() run(g) end) end
+        run(function() f(t) end)
+    end
+end
+)");
+    text("scripts/ashtest/checks_player.lua", R"(
+local self, types, core, nearby, storage, async = require('openmw.self'), require('openmw.types'), require('openmw.core'), require('openmw.nearby'), require('openmw.storage'), require('openmw.async')
+local util, input, camera, vfs, I = require('openmw.util'), require('openmw.input'), require('openmw.camera'), require('openmw.vfs'), require('openmw.interfaces')
+local Actor, NPC, Player = types.Actor, types.NPC, types.Player
+local heard = {}
+local function near(kind, id) for _, o in ipairs(nearby[kind]) do if o.recordId == id then return o end end end
+local checks = {}
+function checks.numbers(t)
+    local health, strength, blade = Actor.stats.dynamic.health(self), Actor.stats.attributes.strength(self), NPC.stats.skills.longblade(self)
+    t.yes('health', health.base > 0 and health.current > 0 and health.current <= health.base)
+    local was = health.current
+    health.current = was - 3
+    t.is('health after', health.current, was - 3)
+    strength.base = 61
+    t.is('strength', strength.modified, 61)
+    blade.base = 44
+    t.is('long blade', blade.modified, 44)
+    t.is('level', Actor.stats.level(self).current, 1)
+    t.fails('health of somebody else', function() Actor.stats.dynamic.health(near('actors', 'arrille')).current = 1 end)
+end
+function checks.records(t)
+    local sword = types.Weapon.record('Iron Longsword')
+    t.is('name', sword.name, 'Iron Longsword')
+    t.is('type', sword.type, types.Weapon.TYPE.LongBladeOneHand)
+    t.yes('weight', sword.weight > 0 and sword.value > 0 and sword.health > 0 and sword.chopMaxDamage > 0)
+    t.yes('model', sword.model:find('^meshes/.*%.nif$') and sword.icon:find('^icons/'))
+    t.is('no such thing', types.Weapon.record('there is none'), nil)
+    t.is('not a weapon', types.Weapon.record('torch'), nil)
+    t.yes('how many', #types.Weapon.records > 100 and #types.Book.records > 100 and #types.NPC.records > 1000)
+    local torch = types.Light.record('torch')
+    t.yes('torch', torch.isCarriable and torch.duration > 0 and torch.radius > 0)
+    t.is('shield', types.Armor.record('iron_shield').type, types.Armor.TYPE.Shield)
+    local spell = core.magic.spells.records['fireball']
+    t.yes('spell', spell and spell.cost > 0 and #spell.effects > 0)
+    t.is('effect', spell.effects[1].id, 'firedamage')
+    t.is('range', spell.effects[1].range, core.magic.RANGE.Target)
+    t.fails('writing a record', function() sword.weight = 0 end)
+end
+function checks.places(t)
+    local cell = self.cell
+    t.is('cell', cell.name, "Seyda Neen, Arrille's Tradehouse")
+    t.is('outdoors', cell.isExterior, false)
+    local out
+    for _, d in ipairs(nearby.doors) do if types.Door.isTeleport(d) then out = types.Door.destCell(d) t.yes('where it leads', types.Door.destPosition(d)) end end
+    t.yes('a door that leads somewhere', out)
+    t.is('leads outdoors', out.isExterior, true)
+    t.is('x', out.gridX, -2)
+    t.is('y', out.gridY, -9)
+    local at = self.position
+    local down = nearby.castRay(at + util.vector3(0, 0, 60), at - util.vector3(0, 0, 200))
+    t.yes('the floor', down.hit and math.abs(down.hitPos.z - at.z) < 15 and down.hitNormal.z > 0.7)
+    t.is('into the sky of the room', nearby.castRay(at + util.vector3(0, 0, 60), at + util.vector3(0, 0, 61)).hit, false)
+    local eye = camera.getPosition()
+    t.yes('the eye', (eye - at):length() > 60 and (eye - at):length() < 160)
+    t.is('mode', camera.getMode(), camera.MODE.FirstPerson)
+end
+function checks.people(t)
+    local a = near('actors', 'arrille')
+    t.yes('arrille', a)
+    t.is('npc', NPC.objectIsInstance(a), true)
+    t.is('creature', types.Creature.objectIsInstance(a), false)
+    t.is('player', Player.objectIsInstance(self), true)
+    t.is('race', NPC.record(a).race, 'high elf')
+    t.is('man', NPC.record(a).isMale, true)
+    t.is('dead', Actor.isDead(a), false)
+    t.yes('likes', NPC.getDisposition(a, self) > 0)
+    t.yes('near', (a.position - self.position):length() < 2000)
+    t.yes('health', Actor.stats.dynamic.health(a).current > 0)
+    t.yes('wears something', next(Actor.getEquipment(a)))
+    t.is('wolf', NPC.isWerewolf(self), false)
+    t.is('same thing twice', near('actors', 'arrille') == a, true)
+    heard.pong = nil
+    a:sendEvent('AshPing', {from = self.object, n = 7})
+    t.after(0.5, function() t.is('an answer from Arrille', heard.pong, 8) end)
+end
+function checks.bag(t)
+    local bag = Actor.inventory(self)
+    local before, load = bag:countOf('iron longsword'), Actor.getEncumbrance(self)
+    t.is('most', Actor.getCapacity(self), 5 * Actor.stats.attributes.strength(self).modified)
+    core.sendGlobalEvent('AshGive', {id = 'iron longsword', count = 2, to = self.object})
+    t.after(0.5, function()
+        t.is('swords', bag:countOf('iron longsword'), before + 2)
+        t.is('load', Actor.getEncumbrance(self), load + 2 * types.Weapon.record('iron longsword').weight)
+        local sword = bag:find('iron longsword')
+        t.yes('found', sword and sword:isValid() and sword.count >= 2)
+        t.is('kind', types.Weapon.objectIsInstance(sword), true)
+        t.is('condition', types.Item.itemData(sword).condition, types.Weapon.record(sword).health)
+        t.is('whose', sword.parentContainer, self.object)
+        Actor.setEquipment(self, {[Actor.EQUIPMENT_SLOT.CarriedRight] = 'iron longsword'})
+        core.sendGlobalEvent('AshTake', {what = bag:find('iron longsword'), n = 1})
+    end)
+    t.after(1.2, function()
+        t.is('one taken', bag:countOf('iron longsword'), before + 1)
+        local held = Actor.getEquipment(self, Actor.EQUIPMENT_SLOT.CarriedRight)
+        t.is('in hand', held and held.recordId, 'iron longsword')
+        t.is('equipped', held and Actor.hasEquipped(self, held), true)
+    end)
+end
+)" R"(
+function checks.magic(t)
+    local mine = Actor.spells(self)
+    t.is('before', mine['fireball'], nil)
+    mine:add('fireball')
+    t.after(0.5, function()
+        t.is('learned', Actor.spells(self)['fireball'] and Actor.spells(self)['fireball'].name, 'Fireball')
+        Actor.spells(self):remove('fireball')
+    end)
+    t.after(1.2, function() t.is('forgotten', Actor.spells(self)['fireball'], nil) end)
+    t.is('no effect', Actor.activeEffects(self):getEffect('levitate').magnitude, 0)
+end
+function checks.quests(t)
+    t.is('before', Player.quests(self)['a1_1_findspymaster'].stage, 0)
+    Player.quests(self)['a1_1_findspymaster']:addJournalEntry(1)
+    t.after(0.5, function() t.is('stage', Player.quests(self)['a1_1_findspymaster'].stage, 1) t.is('begun', Player.quests(self)['a1_1_findspymaster'].started, true) end)
+    t.is('member', #NPC.getFactions(self), 0)
+    t.is('rank', NPC.getFactionRank(self, 'Mages Guild'), 0)
+    t.is('expelled', NPC.isExpelled(self, 'mages guild'), false)
+end
+function checks.keeping(t)
+    local s = storage.playerSection('AshChecks')
+    local told = 0
+    s:subscribe(async:callback(function(_, key) if key == 'a' then told = told + 1 end end))
+    s:set('a', {1, {deep = 'x'}, util.vector2(3, 4)})
+    t.is('told', told, 1)
+    t.is('deep', s:get('a')[2].deep, 'x')
+    t.is('a vector', s:get('a')[3].y, 4)
+    t.fails('writing what is kept', function() s:get('a')[1] = 5 end)
+    local copy = s:getCopy('a')
+    copy[1] = 5
+    t.is('a copy is one', s:get('a')[1], 1)
+    t.fails("writing into the world's", function() storage.globalSection('AshChecks'):set('a', 1) end)
+    t.is("the world's", storage.globalSection('AshChecks'):get('of the world'), 12)
+end
+function checks.times(t)
+    local game, sim, times = core.getGameTime(), core.getSimulationTime(), 0
+    local stop = require('openmw_aux.time').runRepeatedly(function() times = times + 1 end, 0.3, {initialDelay = 0})
+    local late = false
+    async:newUnsavableGameTimer(20, function() late = true end)
+    t.after(2, function()
+        stop()
+        local passed = core.getSimulationTime() - sim
+        t.yes('time', passed >= 2 and passed < 4)
+        t.yes('the clock', math.abs((core.getGameTime() - game) / (passed * core.getGameTimeScale()) - 1) < 0.2)
+        t.yes('by the clock', late)
+        t.yes('again and again', times >= 3)
+        local then_ = times
+        t.after(1, function() t.is('stopped', times, then_) end)
+    end)
+end
+function checks.bounds(t)
+    t.is('files', io, nil)
+    t.is('programs', os.execute, nil)
+    t.is('loading code', loadstring, nil)
+    t.fails("the world's package", function() require('openmw.world') end)
+    t.fails('nobody has it', function() require('openmw.nonsense') end)
+    t.fails('a file above', function() local f = vfs.open('../../Ashlands.uproject') f:read('*all') end)
+    t.yes('a file of ours', vfs.fileExists('scripts/ashtest/checks_player.lua'))
+    t.is('a text', core.l10n('AshTest')('Key'), 'The light')
+    t.is('a setting of the game', core.getGMST('fEncumbranceStrMult'), 5)
+    t.is('a name of a key', input.getKeyName(input.KEY.F5), 'F5')
+    t.yes('the game file', core.contentFiles.has('morrowind.esm'))
+    t.fails('changing a cell', function() self.cell.name = 'x' end)
+    t.fails('making things', function() self.object:remove() end)
+end
+local run = require('scripts.ashtest.checklib')(checks)
+return {eventHandlers = {AshCheck = run, AshPong = function(d) heard.pong = d.n end}}
+)");
+    text("scripts/ashtest/checks_world.lua", R"(
+local world, types, core, storage = require('openmw.world'), require('openmw.types'), require('openmw.core'), require('openmw.storage')
+local kept = storage.globalSection('AshChecks')
+kept:set('of the world', 12)
+local checks = {}
+local function here(kind, which) for _, o in ipairs(world.players[1].cell:getAll(kind)) do if not which or which(o) then return o end end end
+checks['world-locks'] = function(t)
+    local door = here(types.Door)
+    local chest = here(types.Container)
+    t.yes('a door and a container', door and chest)
+    types.Lockable.lock(door, 40)
+    types.Lockable.lock(chest, 25)
+    t.after(0.5, function()
+        t.is('the door', types.Lockable.getLockLevel(door), 40)
+        t.is('the container', types.Lockable.getLockLevel(chest), 25)
+        t.is('locked', types.Lockable.isLocked(chest), true)
+        types.Lockable.unlock(door)
+        types.Lockable.unlock(chest)
+    end)
+    t.after(1.2, function() t.is('open', types.Lockable.isLocked(door), false) t.is('open too', types.Lockable.isLocked(chest), false) end)
+end
+checks['world-bags'] = function(t)
+    local player, chest = world.players[1], here(types.Container)
+    local into, mine = types.Container.content(chest), types.Actor.inventory(player)
+    local had, have = into:countOf('misc_com_bottle_01'), mine:countOf('misc_com_bottle_01')
+    world.createObject('misc_com_bottle_01', 5):moveInto(into)
+    t.after(0.5, function()
+        t.is('put in', into:countOf('misc_com_bottle_01'), had + 5)
+        into:find('misc_com_bottle_01'):split(2):moveInto(mine)
+    end)
+    t.after(1.2, function()
+        t.is('left', into:countOf('misc_com_bottle_01'), had + 3)
+        t.is('taken out', mine:countOf('misc_com_bottle_01'), have + 2)
+    end)
+end
+checks['world-things'] = function(t)
+    local player = world.players[1]
+    local thing = here(types.Miscellaneous, function(o) return o.enabled end)
+    t.yes('a thing', thing)
+    local function seen() for _, o in ipairs(player.cell:getAll(types.Miscellaneous)) do if o == thing then return o.enabled end end return false end
+    t.is('there', seen(), true)
+    thing:setScale(2)
+    t.after(0.5, function() t.is('size', thing.scale, 2) thing:setScale(1) thing.enabled = false end)
+    t.after(1.2, function() t.is('gone', thing.enabled, false) thing.enabled = true end)
+    t.after(1.9, function() t.is('back', seen(), true) end)
+    t.is('no such cell', world.getCellByName('there is no such cell'), nil)
+    t.is('a cell far off', world.getCellByName('Balmora, Caius Cosades\' House').isExterior, false)
+end
+checks['world-values'] = function(t)
+    local player, vars = world.players[1], world.mwscript.getGlobalVariables()
+    t.is('a variable nobody has', vars.ash_there_is_none, nil)
+    vars.random100 = 42
+    types.Player.setCrimeLevel(player, 75)
+    world.setGameTimeScale(60)
+    t.after(0.5, function()
+        t.is('a bounty', types.Player.getCrimeLevel(player), 75)
+        t.is('speed of time', world.getGameTimeScale(), 60)
+        types.Player.setCrimeLevel(player, 0)
+        world.setGameTimeScale(30)
+    end)
+    t.after(1.2, function() t.is('no bounty', types.Player.getCrimeLevel(player), 0) t.is('time as before', world.getGameTimeScale(), 30) end)
+end
+return {eventHandlers = {AshCheck = require('scripts.ashtest.checklib')(checks), AshTake = function(d) d.what:remove(d.n) end}}
 )");
     fs::create_directories(to / "Test Look" / "music" / "Special");
     std::ofstream(to / "Test Look" / "music" / "Special" / "ash_test_quiet.wav", std::ios::binary).write(reinterpret_cast<const char*>(wav.data()), std::streamsize(wav.size()));

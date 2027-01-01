@@ -1220,3 +1220,16 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 - **There and not there:** [lua.md](lua.md). Saves are version 36.
 - **Checked:** eight format tests; two cases with a mod of our own that does what the three would. Some 0.1 ms a frame in Balmora with four scripts. **Not checked: any mod of others.** Settings' page not looked at.
 - **The whole suite** on it: 1,327 passed, 1 failed, the companion in the water (`a-companion-swims-along`), for the second time of three today. The settings page was looked at in a picture.
+
+### The first mods of others in Lua (1 January 2027)
+- **The owner downloaded three:** *Light Hotkey* 3.0.11, *Pharis' Magicka Regeneration* 1.3.0, *Smart Ammo* 1.3. Their code was not opened; what was missing was found from error lines, from the questions they ask the game (`Ash.LuaTrace`, new), and from what they keep.
+- **The owner's remark:** the game does already what two of them do. So those two serve as tests only.
+- **Missing, and there now:** names from OpenMW 0.48, key bindings of mods, how long a light still burns, whether a window is open, what armour is worth, the events that OpenMW's own scripts answer (`UseItem` and others). `openmw.animation` and `AnimationController` are there so that mods start, and move nothing.
+- **A guess from what was seen:** how a key binding is kept (`OMWInputBindings`) is not in the public documentation.
+- **Seen in the game, without graphics:** the key puts the torch on and the shield away, and back; arrows go on with a bow; the mod raises the player's magicka. The preferred light, water, and the mods' own settings were not tried.
+- **Put right:** the rules said an option turns our own return of magicka off. Only test runs have it.
+- **Tests in the real game, asked for by the owner:** a mod that checks itself, fourteen cases. Comparing what the layer asks with what the game answers showed 17 questions and orders without an answer, mostly in silence (the weight carried, spells known, factions ...). Eight are answered now; the rest are named in the log and in [lua.md](lua.md).
+- **Decided by the owner:** no claim to run every mod. What works and what does not is to be written down plainly ([MODS.md](../MODS.md)); the script extender is put off. Best effort goes to plugins made for the original and to OpenMW's mods, but for what changes windows or the screen.
+- **A companion who could not get at a foe** gave up after 20 seconds and was sent back to it by the next bite, so they never came along. They follow for 15 seconds first now.
+- **What the new cases found at once, all mended:** effects had numbers for names, the names of cells were in small letters, a door outdoors did not say where it leads, a script could write into a cell, and a package meant for other scripts was given out empty where it should be refused.
+- **Checked:** the whole suite before the companion, the tests of its own and the five faults (1,328 passed, none failed); after them the cases of Lua, fights, companions and water, and the three mods again.

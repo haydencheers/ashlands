@@ -702,7 +702,7 @@ void UAshCombatSubsystem::Rally(AActor* Foe)
 	for (UAshCombatComponent* C : UAshCombatComponent::All(Foe->GetWorld()))
 	{
 		AActor* Who = C->GetOwner();
-		if (Who == Foe || C->IsDead() || C->IsFighting()) continue;
+		if (Who == Foe || C->IsDead() || C->IsFighting() || C->LetItBe()) continue;  // could not get at them: they come along first
 		if (const UAshWanderComponent* Wc = Who->FindComponentByClass<UAshWanderComponent>(); Wc && Wc->Follows(P) && !IsArresting(Who)) { C->StartCombat(Foe); C->Defends(); }
 	}
 }

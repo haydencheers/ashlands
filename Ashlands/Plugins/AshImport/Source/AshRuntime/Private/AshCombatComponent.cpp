@@ -452,7 +452,7 @@ void UAshCombatComponent::StartCombat(AActor* Who, bool bOrdered)
 		if (const TOptional<float> G = GroundBelow(Owner->GetActorLocation()); G && !bAfloat) { FootOffset = float(Owner->GetActorLocation().Z) - *G; bFootMeasured = true; }
 		// Whoever follows them by their AI package (a crew, a bodyguard) takes their side.
 		for (UAshCombatComponent* C : All(GetWorld()))
-			if (C != this && C->GetOwner() != Who && !C->IsDead() && !C->IsFighting())
+			if (C != this && C->GetOwner() != Who && !C->IsDead() && !C->IsFighting() && !C->LetItBe())
 				if (const UAshWanderComponent* Wc = C->GetOwner()->FindComponentByClass<UAshWanderComponent>(); Wc && Wc->Follows(Owner)) { C->StartCombat(Who); C->Defends(); }
 	}
 	SetComponentTickInterval(0.f);
@@ -501,6 +501,8 @@ void UAshCombatComponent::WearWeapon(float Amount)
 	if (WeaponMesh) { WeaponMesh->DestroyComponent(); WeaponMesh = nullptr; }
 	ShowWeapon();
 }
+
+bool UAshCombatComponent::LetItBe() const { return GetWorld()->GetTimeSeconds() < CalmUntil; }
 
 void UAshCombatComponent::StopCombat()
 {

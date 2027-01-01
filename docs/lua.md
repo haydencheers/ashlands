@@ -1,6 +1,6 @@
 # Mods in Lua
 
-State: 1 January 2027. **Scripts made for OpenMW run, in part.** Those for the script extender (MWSE) do not yet. What works is tried with small mods of our own; **no mod of others has been tried yet.**
+State: 1 January 2027. **Scripts made for OpenMW run, in part.** Those for the script extender (MWSE) do not yet. Tried with small mods of our own, and with those below.
 
 How to put a mod in: [MODS.md](../MODS.md). How it is built, and what comes next: [plan-lua.md](plan-lua.md).
 
@@ -11,6 +11,13 @@ How to put a mod in: [MODS.md](../MODS.md). How it is built, and what comes next
 - **A script that goes wrong** five times within a minute, or takes more than a quarter of a second at once, is switched off until the next start. The rest of the mod goes on. The page of plugins says why, and `Ash.LuaMods` in the console what each script costs.
 - **What a script may do:** read its mod's files and keep its own values (`Saved/Mods/OpenMW`, and in the save). No other files, no other programs, no web. Still, it is a program somebody wrote: take it from people you trust.
 - A save remembers what the scripts keep. Without the mod it stays in the save for its return.
+
+## Mods that were tried
+| Mod | Version | What happened |
+|---|---|---|
+| *Light Hotkey* | 3.0.11 | **Works:** the key puts on a light and takes off the shield, and the other way round. Its key is V, which changes the view here: give one of the two another key. Not tried: the preferred light, in and out of water. The list of lights it shall pass over cannot be changed yet |
+| *Pharis' Magicka Regeneration* | 1.3.0 | **Works, and is better left out:** the game gives magicka back by itself and that cannot be switched off, so with the mod it comes back by both, more than twice as fast |
+| *Smart Ammo for OpenMW-Lua* | of January 2027 | **Works:** arrows are put on with a bow. Not needed: the game takes the best there is by itself |
 
 ## For those who make them
 Made from OpenMW's public documentation. What is asked for and is not there is **nothing** (`nil`) and is named once in the log, so a mod can ask whether it is there.
@@ -29,7 +36,8 @@ Made from OpenMW's public documentation. What is asked for and is not there is *
 | `openmw.input` | keys, buttons, actions and triggers, the game's own among them | |
 | `openmw.ui` | `showMessage` | windows and bars: asked for, they are not drawn |
 | `openmw.ambient`, `camera`, `vfs` | sounds by name; where the eye is; reading files | music; moving the eye |
-| Interfaces | `Settings`, `Activation`, `ItemUsage`; those of other mods | `SkillProgression`, `Combat`, `Controls`, `AI` and the rest |
+| Interfaces | `Settings`, `Activation`, `ItemUsage`, `UI` and `Combat` in what they tell; those of other mods | blows (`Combat.addOnHitHandler`), `SkillProgression`, `Controls`, `AI`, movements (`AnimationController` is there and does nothing) |
+| Built-in events | `UseItem`, `AddItem`, `ConsumeItem`, `Lock`, `Unlock`, `SetGameTimeScale`, `PlaySound3d`, `ModifyStat`, `Unequip`, `ShowMessage` | the rest; one that nobody answers is named in the log |
 
 **What differs:**
 - Attributes and skills do not tell apart what is one's own and what magic adds: `base` and `modified` are the same, `modifier` and `damage` are 0.
@@ -37,4 +45,8 @@ Made from OpenMW's public documentation. What is asked for and is not there is *
 - What changes the world (moving, making, wearing) is done after all scripts of the frame.
 - `core.API_REVISION` is 76, lower than the documentation read (173), because not all of that is here.
 
-Tests: `omw_*` in `tests/test_openmw.cpp` against a false game, `tests/cases/lua.txt` in the game with the mod that `makemods` writes.
+**Cannot be told yet, and the log says so once:** whether the game's controls are switched off, music, sounds by file, which file a thing is from, the state of an item to be changed, `teleport`, `activateBy`.
+
+**To see what a mod wants:** `Ash.LuaMods` lists scripts and settings, `Ash.LuaEvent <name> [text]` sends an event to the world's and the player's scripts, `Ash.LuaTrace 200` writes the next 200 questions to the game into the log.
+
+Tests: `omw_*` in `tests/test_openmw.cpp` against a false game, `tests/cases/lua.txt` in the game with the mod that `makemods` writes. Of that mod, `checks_player.lua` and `checks_world.lua` ask the real game and say what they wanted and what they found: a new thing in the layer gets a line there.

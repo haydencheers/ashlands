@@ -398,6 +398,8 @@ Found by reading our code; **none was tried in the game.** Places in `Source/Ash
 **Looked at and found right:** numbers of things by master, things moved to another cell and moved again or taken away by a later plugin, things deleted, ground texture numbers by file, path grids (a later one replaces the whole grid), levelled lists put together, globals and start scripts of a plugin that is new to a save, a save in a place that is gone.
 
 ## 9. Steps
+**The owner's word of 1 January 2027:** best effort for plugins made for the original (section 8) and for OpenMW's mods (steps 4 and 6), **without anything that changes the windows or the screen: step 5 falls away.** The script extender (7 to 9) is put off. Steps 0 to 3 and parts of 4 are done.
+
 
 | Step | What | Size | What the owner can try | Mods for proof |
 |---|---|---|---|---|

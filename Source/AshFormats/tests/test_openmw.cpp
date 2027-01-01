@@ -231,8 +231,49 @@ TEST(omw_settings_have_rows) {
     CHECK(rows.at(0).text.find("\tOn\tNo\t") != std::string::npos && rows.at(0).text.find("\tWay\ta\t") != std::string::npos);
     g.call("key", {true, 23, "t"});
     CHECK(g.says("go\t9"));
+    // Another key, and a button of the controller: kept as OpenMW keeps them.
+    g.call("set", {"player|SettingsMod", "hot", "F5"});
+    CHECK(g.call("settings").at(0).text.find("\tKey\tF5\t") != std::string::npos);
+    g.log.clear();
+    g.call("key", {true, 23, "t"});
+    CHECK(g.log.empty());
+    g.call("key", {true, 62, ""});
+    CHECK(g.says("go\t9"));
+    g.call("set", {"player|SettingsMod", "hot", "Pad LeftShoulder"});
+    g.log.clear();
+    g.call("key", {true, "pad9", ""});
+    CHECK(g.says("go\t9"));
     g.frames(1);
     CHECK(g.kept["player"].find("speed") != std::string::npos);
+}
+
+// As a mod made by others does it: the setting holds the name of a binding, the binding its key, and the light is put on by the built-in event.
+TEST(omw_built_in_events_and_bindings) {
+    NEEDS_LUA
+    Game g({{"mod.omwscripts", "MENU: m.lua\nPLAYER: p.lua"},
+        {"m.lua", R"(local I, input, storage = require('openmw.interfaces'), require('openmw.input'), require('openmw.storage')
+            input.registerTrigger{key = 'Light', l10n = 'x', name = 'x', description = 'x'}
+            storage.playerSection('OMWInputBindings'):set('the binding', {device = 'keyboard', button = input.KEY.V, type = 'trigger', key = 'the binding'})
+            I.Settings.registerPage{key = 'M', l10n = 'x', name = 'M'}
+            I.Settings.registerGroup{key = 'G', page = 'M', l10n = 'x', name = 'G', permanentStorage = true, settings = {{key = 'hot', renderer = 'inputBinding', name = 'Hot', default = 'the binding', argument = {type = 'trigger', key = 'Light'}}}})"},
+        {"p.lua", R"(local self, core, types, input, I = require('openmw.self'), require('openmw.core'), require('openmw.types'), require('openmw.input'), require('openmw.interfaces')
+            input.registerTriggerHandler('Light', function()
+                local light = types.Actor.inventory(self):find('torch_01')
+                print('light', I.UI.getMode(), I.UI.isWindowVisible('Inventory'), types.Actor.equipment == types.Actor.getEquipment, I.Combat.getArmorSkill(nil))
+                core.sendGlobalEvent('UseItem', {object = light, actor = self, force = true})
+                self:sendEvent('ShowMessage', {message = 'lit'})
+                self:sendEvent('ModifyStat', {stat = 'magicka', amount = -4})
+                core.sendGlobalEvent('NobodyKnows', {})
+            end)
+            return {})"}});
+    g.begin();
+    CHECK(g.call("settings").at(0).text.find("\tHot\tV\t") != std::string::npos);
+    g.call("key", {true, 25, "v"});
+    CHECK(g.says("light\tnil\tfalse\ttrue\tunarmored"));
+    g.frames(1);
+    CHECK(g.did == "use item|player|torch_01 player yes \n");
+    CHECK(g.says("says lit") && g.says("NobodyKnows"));
+    CHECK(g.numbers["player magicka"] == 6);
 }
 
 TEST(omw_a_bad_mod_harms_nobody) {

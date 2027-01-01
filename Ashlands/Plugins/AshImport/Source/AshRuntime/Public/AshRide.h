@@ -45,7 +45,7 @@ public:
 private:
 	void Carry(float DeltaTime);
 	void Keep(AActor* Beast) const;  // where it stands now is where it is found again
-	bool bRiding = false;
+	bool bRiding = false, bWasBehind = false;
 	float Yaw = 0.f, Speed = 0.f, Foot = 0.f, Pitch = 0.f, CellIn = 0.f, Said = 0.f;
 	float WasRadius = 34.f, WasHalf = 90.f;
 	TWeakObjectPtr<UAshPoseComponent> Back, Rider;

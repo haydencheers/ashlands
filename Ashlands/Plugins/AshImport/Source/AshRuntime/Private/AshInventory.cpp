@@ -724,7 +724,7 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 	if (!Text.IsEmpty() && bFoe) Text.Reset();
 	if (!Text.IsEmpty() && bPrompt) Text += FString::Printf(TEXT("\n(%s%s%s)"), AshPad::Active() ? *AshPad::Button(AshOptions::KeyName(TEXT("Pad use"))) : *AshOptions::KeyName(TEXT("Activate")), *Does, bLifts ? TEXT(", hold to lift") : bDrags ? TEXT(", hold to drag") : TEXT(""));
 	if (AshHold::Holding()) Text = AshHold::Words();
-	if (AshHandy::DisplayHidden() || AshPick::IsOpen()) Text.Reset();
+	if (AshHandy::DisplayHidden() || AshPick::IsOpen() || AshRide::Riding(this)) Text.Reset();
 	if (Text == FocusText) return;
 	FocusText = Text;
 	if (!GEngine || !GEngine->GameViewport) return;

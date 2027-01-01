@@ -239,6 +239,8 @@ bool UAshRideComponent::GetOn(AActor* Beast)
 	AddTickPrerequisiteComponent(Pose);
 	AddTickPrerequisiteComponent(P->GetCharacterMovement());
 	bRiding = true;
+	bWasBehind = P->IsBehind();
+	P->SetBehind(true);  // one wants to see it; the view can be changed as always
 	UE_LOG(LogTemp, Display, TEXT("Ride: on %s, hips %.0f cm up"), *Beast->GetActorNameOrLabel(), Hips);
 	return true;
 }
@@ -272,6 +274,7 @@ void UAshRideComponent::GetOff()
 	P->GetCharacterMovement()->StopMovementImmediately();
 	P->GetCharacterMovement()->MaxStepHeight = 45.f;
 	P->SetEye(75.f, 0.f);
+	P->SetBehind(bWasBehind);
 	if (const UAshBehindComponent* Own = P->FindComponentByClass<UAshBehindComponent>(); Own && Own->GetBody()) Own->GetBody()->Seat.Reset();
 	if (Beast)
 	{

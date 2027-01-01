@@ -224,7 +224,9 @@ private:
 	bool KeepsDistance(float Distance);                // an archer or a caster with something to send
 	bool bToldTo = false, bAggressor = false;
 	int32 Forgiven = 0;  // blows of the player's that a companion has let pass in this fight
-	double KnownTime = 0.0, CalmUntil = 0.0, StoodSince = 0.0, NextBack = 0.0;
+	double KnownTime = 0.0, CalmUntil = 0.0, StoodSince = 0.0, NextBack = 0.0, VainSince = 0.0;
+	float VainNear = 0.f;  // how near they have come since then
+	FVector VainAt = FVector::ZeroVector;
 	FVector KnownAt = FVector::ZeroVector, SearchAt = FVector::ZeroVector, StoodAt = FVector::ZeroVector;
 	FVector LeapFrom = FVector::ZeroVector, LeapTo = FVector::ZeroVector;
 	float LeapAt = 0.f, LeapFor = 0.f, SheatheFor = 0.f;

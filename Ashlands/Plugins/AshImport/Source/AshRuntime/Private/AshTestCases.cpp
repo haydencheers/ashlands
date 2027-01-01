@@ -507,7 +507,7 @@ private:
 		}
 		if (Head == TEXT("splashes") || Head == TEXT("splash-power")) { const UAshRippleSubsystem* S = World()->GetSubsystem<UAshRippleSubsystem>(); return N(!S ? 0.f : Head == TEXT("splashes") ? float(S->Splashes) : S->LastPower); }  // water thrown up so far; how fast the last went up
 		if (Head == TEXT("effects")) return Yes(AshBag::Effects(World()->GetGameInstance(), Rest));  // of a thing, as its page says them
-		if (Head == TEXT("strays") || Head == TEXT("apart-step"))  // cm that the hips are beside the place somebody stands at; <a>|<b>: how many seconds apart two of them are in their movement
+		if (Head == TEXT("off-spot") || Head == TEXT("apart-step"))  // cm that the hips are beside the place somebody stands at; <a>|<b>: how many seconds apart two of them are in their movement
 		{
 			const auto PoseOf = [this](const FString& Id) { const UAshReferenceComponent* R = Ref(Id); return R ? R->GetOwner()->FindComponentByClass<UAshPoseComponent>() : nullptr; };
 			FString One = Rest, Other;

@@ -128,6 +128,7 @@ private:
 	TArray<FIntPoint> LoadedCells() const;
 	FIntPoint LastCell = FIntPoint(MAX_int32, MAX_int32);
 	bool IsCellVisible(FIntPoint Cell) const;
+	bool HasGround(FIntPoint Cell) const;  // its land is there, whatever else is still to come
 	FVector PlayerLocation(bool& bOk) const;
 	void UpdateDistantClip(FIntPoint Centre);
 	void UpdateDistantStatics();

@@ -79,6 +79,12 @@ bool AAshWorldStreamer::IsCellVisible(FIntPoint Cell) const
 	return Built.Contains(Cell) && !Unfinished.Contains(Cell);
 }
 
+bool AAshWorldStreamer::HasGround(FIntPoint Cell) const
+{
+	const FAshCellBuilder::FProgress* At = Unfinished.Find(Cell);
+	return At ? At->bLand : Built.Contains(Cell);
+}
+
 void AAshWorldStreamer::BeginPlay()
 {
 	Super::BeginPlay();
@@ -166,7 +172,9 @@ void AAshWorldStreamer::Tick(float DeltaTime)
 	}
 	if (bCatchingUp)
 	{
-		if (!CatchUp(C)) return;
+		const bool bThere = CatchUp(C);
+		UpdateDistantClip(C);
+		if (!bThere) return;
 		bCatchingUp = false;
 		Hold(nullptr);
 	}
@@ -226,8 +234,9 @@ bool AAshWorldStreamer::CatchUp(FIntPoint Around)
 	return true;
 }
 
-// The distant land is cut away over the largest square around the player's cell whose cells are all visible (or not
-// imported), so a cell still loading shows distant land rather than a hole.
+// The distant land is cut away over the largest square around the player's cell whose cells all have their ground (or are not
+// imported), so where there is none yet distant land is seen rather than a hole. The ground comes before all else: waiting for the
+// last house and person left the rough land lying through the real one, for long with an art pack (1 January 2027).
 void AAshWorldStreamer::UpdateDistantClip(FIntPoint Centre)
 {
 	if (DistantLand.Num() == 0) return;
@@ -248,7 +257,7 @@ void AAshWorldStreamer::UpdateDistantClip(FIntPoint Centre)
 			{
 				if (FMath::Max(FMath::Abs(DX), FMath::Abs(DY)) != Ring) continue;
 				const FIntPoint Cell(Centre.X + DX, Centre.Y + DY);
-				if (CellExists(Cell) && !IsCellVisible(Cell)) bAll = false;
+				if (CellExists(Cell) && !HasGround(Cell)) bAll = false;
 			}
 		if (!bAll) break;
 		R = Ring;

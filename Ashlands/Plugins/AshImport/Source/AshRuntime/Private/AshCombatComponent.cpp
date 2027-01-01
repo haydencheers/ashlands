@@ -521,6 +521,7 @@ void UAshCombatComponent::StopCombat()
 	bToldTo = bOut = bHitStanding = bAggressor = false;
 	Forgiven = 0;
 	SearchFor = -1.f;
+	VainSince = 0.0;
 	SidleFor = 0.f;
 	FledFor = 0.f;
 	const int32 Held = bAfloat || bCreature ? -1 : Grip();
@@ -666,6 +667,7 @@ void UAshCombatComponent::Resurrect()
 
 void UAshCombatComponent::BeginAttack()
 {
+	VainSince = 0.0;
 	// Creatures pick one of their attacks; NPCs pick chop, slash or thrust (I: evenly).
 	const ash::esm::WorldDatabase* D = CombatDb(this);
 	const ash::esm::BaseObject* W = D && !WeaponId().IsEmpty() ? D->findItem(TCHAR_TO_UTF8(*Weapon)) : nullptr;
@@ -948,6 +950,23 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		if (CS->Notices(Owner) && (FVector::Dist(T->GetActorLocation(), Owner->GetActorLocation()) < 350.f || CanSee(T))) KnownTime = Now;
 	}
 	if (!bHuntsPlayer || Now - KnownTime < 3.0) { KnownAt = T->GetActorLocation(); SearchFor = -1.f; }
+
+	// In vain: whoever sees them now and then from below, and loses them again, began to be patient anew each time and never let them be. So, over all of
+	// it: 40 seconds without coming nearer, without a blow or a shot, while they stay about where they are.
+	if (bHuntsPlayer && !bFlies && State != EState::Flee)
+	{
+		const FVector There = T->GetActorLocation();
+		const float Off = float(FVector::Dist(There, Owner->GetActorLocation()));
+		if (VainSince <= 0.0 || Off < VainNear - 60.f || FVector::Dist(There, VainAt) > 600.0) { VainSince = Now; VainNear = Off; VainAt = There; }
+		if (Now - VainSince > 40.0)
+		{
+			UE_LOG(LogAshCombat, Display, TEXT("%s lets them be: there is no way"), *Owner->GetActorNameOrLabel());
+			StopCombat();
+			CalmUntil = Now + 15.0;
+			return;
+		}
+	}
+	else VainSince = 0.0;
 
 	if (EvadeFor > 0.f && (State == EState::Chase || State == EState::Recover))
 	{

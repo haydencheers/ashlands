@@ -24,7 +24,7 @@ class FAshHide
 public:
 	bool Read(const UAshPoseComponent* Beast);
 	// Where a line from within comes out of the body: the last of the shells that lie close together, and not a limb beyond them.
-	FAshHideSpot Out(const FVector& From, const FVector& Way) const;
+	FAshHideSpot Out(const FVector& From, const FVector& Way, double AtMost = 0.0) const;  // AtMost: the last one not beyond it, if there is any
 	FVector Rest(const FAshHideSpot& S) const;
 	// The bones as they are now, and a spot moved by them.
 	void Bones(const UAshPoseComponent* Beast, TArray<FMatrix44f>& To) const;

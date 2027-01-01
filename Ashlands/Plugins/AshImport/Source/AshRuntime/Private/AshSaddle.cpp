@@ -31,7 +31,7 @@ bool FAshHide::Read(const UAshPoseComponent* Beast)
 	return true;
 }
 
-FAshHideSpot FAshHide::Out(const FVector& From, const FVector& Way) const
+FAshHideSpot FAshHide::Out(const FVector& From, const FVector& Way, double AtMost) const
 {
 	TArray<FAshHideSpot> All;
 	for (int32 I = 0; I + 2 < Index.Num(); I += 3)
@@ -50,6 +50,11 @@ FAshHideSpot FAshHide::Out(const FVector& From, const FVector& Way) const
 	if (All.IsEmpty()) return FAshHideSpot();
 	All.Sort([](const FAshHideSpot& X, const FAshHideSpot& Y) { return X.Far < Y.Far; });
 	int32 Best = 0;
+	if (AtMost > 0.0)
+	{
+		while (Best + 1 < All.Num() && All[Best + 1].Far < AtMost) ++Best;
+		return All[Best];
+	}
 	while (Best + 1 < All.Num() && All[Best + 1].Far < All[0].Far * 1.35 + 3.0) ++Best;
 	return All[Best];
 }
@@ -134,7 +139,7 @@ struct FSaddleShape
 
 	// A piece laid round the body: rows along the back, columns round it. Thick: over the hide, by how far along (-1 the front, 1 the rear) and round (-1 to 1).
 	static bool Lay(FPiece& To, const FAshHide& Hide, const FVector& Axis, double Front, double Rear, double FromAngle, double ToAngle, int32 Rows, int32 Columns,
-		TFunctionRef<double(double, double)> Thick, const FVector2f& Repeats)
+		TFunctionRef<double(double, double)> Thick, const FVector2f& Repeats, bool bClose = false)
 	{
 		const int32 First = To.At.Num();
 		TArray<double> Far;
@@ -148,6 +153,17 @@ struct FSaddleShape
 				Spots.Add(S);
 				Far.Add(S.Far);
 			}
+		// A strap goes from both sides under the belly, close to the body: behind the thighs, not round them.
+		if (bClose)
+			for (int32 R = 0; R <= Rows; ++R)
+				for (const int32 Way : {1, -1})
+					for (int32 C = Way > 0 ? 1 : Columns - 1; Way > 0 ? C <= Columns / 2 : C > Columns / 2; C += Way)
+					{
+						const int32 I = R * (Columns + 1) + C;
+						const double Before = Far[I - Way];
+						Spots[I] = Hide.Out(Axis + FVector(0.0, FMath::Lerp(Front, Rear, double(R) / Rows), 0.0), Ray(C), Before * 1.05 + 0.8);
+						Far[I] = FMath::Min(Spots[I].Far, Before * 1.05 + 0.8);
+					}
 		for (int32 R = 0; R <= Rows; ++R)
 			for (int32 C = 0; C <= Columns; ++C)
 			{
@@ -210,14 +226,14 @@ static USkeletalMesh* SaddleMesh(const UAshPoseComponent* Beast, const FAshSeat&
 	const FVector Axis(0.0, Mid.Y, Mid.Z + Top.Far - 42.0 * Cm);
 	const auto Hem = [](double V, double U) { return FMath::SmoothStep(0.0, 0.16, 1.0 - FMath::Max(FMath::Abs(V), FMath::Abs(U))); };
 	FSaddleShape S;
-	if (!FSaddleShape::Lay(S.Cloth, Hide, Axis, -36.0 * Cm, 36.0 * Cm, -80.0, 80.0, 12, 20, [&](double V, double U) { return (0.3 + 1.3 * Hem(V, U)) * Cm; }, FVector2f(2.f, 1.f))) return nullptr;
+	if (!FSaddleShape::Lay(S.Cloth, Hide, Axis, -36.0 * Cm, 36.0 * Cm, -80.0, 80.0, 12, 20, [&](double V, double U) { return (0.3 + 1.3 * Hem(V, U)) * Cm; }, FVector2f(1.f, 1.f))) return nullptr;
 	FSaddleShape::Lay(S.Leather, Hide, Axis, -25.0 * Cm, 27.0 * Cm, -46.0, 46.0, 14, 16, [&](double V, double U)
 	{
 		// Higher before and behind, so that one sits in it.
 		const double Over = FMath::Square(FMath::Cos(U * UE_DOUBLE_HALF_PI)), Rear = FMath::SmoothStep(0.45, 0.92, V), Front = FMath::SmoothStep(0.5, 0.92, -V);
 		return (0.8 + (UAshSaddleComponent::kThick - 0.8 + Over * (Rear * 8.0 + Front * 6.0)) * Hem(V * 0.97, U)) * Cm;
 	}, FVector2f(2.f, 2.f));
-	for (const double At : {-9.0, 9.0}) FSaddleShape::Lay(S.Leather, Hide, Axis, (At - 2.6) * Cm, (At + 2.6) * Cm, 44.0, 316.0, 1, 30, [&](double, double) { return 1.9 * Cm; }, FVector2f(8.f, 0.5f));
+	for (const double At : {-9.0, 9.0}) FSaddleShape::Lay(S.Leather, Hide, Axis, (At - 2.6) * Cm, (At + 2.6) * Cm, 44.0, 316.0, 1, 30, [&](double, double) { return 1.9 * Cm; }, FVector2f(8.f, 0.3f), true);
 	// Stirrups: a strap from under the seat's edge, and an iron about the foot (AshRide.h says where that is).
 	const FVector Hips = Mid + FVector(0.0, 0.0, Seat.Up * 1.0 + (Mid.Z - Rest.GetLocation().Z) * 0.0);
 	for (const double Way : {-1.0, 1.0})
@@ -252,7 +268,7 @@ static USkeletalMesh* SaddleMesh(const UAshPoseComponent* Beast, const FAshSeat&
 	TArray<FSkeletalMaterial> Looks;
 	FBox Box(ForceInit);
 	const int32 BoneCount = Bones.GetNum();
-	for (const auto& [Piece, Picture] : {TPair<const FSaddleShape::FPiece*, const char*>{&S.Cloth, "tx_guar_tarp.tga"}, TPair<const FSaddleShape::FPiece*, const char*>{&S.Leather, "tx_a_strap_leather.tga"}})
+	for (const auto& [Piece, Picture] : {TPair<const FSaddleShape::FPiece*, const char*>{&S.Cloth, "tx_rug_06.tga"}, TPair<const FSaddleShape::FPiece*, const char*>{&S.Leather, "tx_guar_leathr01.tga"}})
 	{
 		const int32 First = Skin.Num(), FirstIndex = Order.Num(), N = Piece->At.Num();
 		TArray<FVector3f> Up;

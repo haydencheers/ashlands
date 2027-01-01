@@ -815,7 +815,7 @@ Uses are calls across scripts and result fragments (inventory §2). Functions gr
 | HasSoulGem, RemoveSoulGem | done | ×85 / ×42 | No soul trap yet, so only gems already filled |
 | AddSoulGem, DropSoulGem | missing | ×0 | |
 | Drop | done | ×6 | |
-| AddToLevCreature, RemoveFromLevCreature, AddToLevItem, RemoveFromLevItem | missing | ×0 | Not used by any master (correction) |
+| AddToLevCreature, RemoveFromLevCreature, AddToLevItem, RemoveFromLevItem | done | ×0 | Built for plugins on 30 December. Not used by any master (correction) |
 | GetHealth/Magicka/Fatigue, Set, Mod, ModCurrent | done | | Generic stat family |
 | GetHealthGetRatio (and magicka/fatigue) | done | ×0 | |
 | Get/Set/Mod each attribute | done | | |

@@ -162,5 +162,15 @@ int main(int argc, char** argv) {
 
     Mod lost("Needs what nobody has.", {"Morrowind.esm", "Test Gone.esm"});
     lost.write(to / "Test Lost.esp");
+
+    // A mod without a plugin: a second of quiet to hear on a walk, and a picture nobody uses.
+    std::vector<uint8_t> wav;
+    const auto four = [&](const char* t) { wav.insert(wav.end(), t, t + 4); };
+    const auto num = [&](uint32_t v, int n) { for (int i = 0; i < n; ++i) wav.push_back(uint8_t(v >> (8 * i))); };
+    const uint32_t samples = 22050;
+    four("RIFF"); num(36 + samples * 2, 4); four("WAVE"); four("fmt "); num(16, 4); num(1, 2); num(1, 2); num(samples, 4); num(samples * 2, 4); num(2, 2); num(16, 2);
+    four("data"); num(samples * 2, 4); wav.resize(wav.size() + samples * 2, 0);
+    fs::create_directories(to / "Test Look" / "music" / "Special");
+    std::ofstream(to / "Test Look" / "music" / "Special" / "ash_test_quiet.wav", std::ios::binary).write(reinterpret_cast<const char*>(wav.data()), std::streamsize(wav.size()));
     return 0;
 }

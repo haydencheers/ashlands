@@ -53,7 +53,7 @@ The file system is an ordered list of read-only **layers**. A lookup searches fr
 | 2 | Tribunal.bsa | original | done |
 | 3 | Bloodmoon.bsa | original | done |
 | 4 | Loose files below `Data Files` (sub-folders only) | original | done |
-| 5+ | Each classic mod's BSAs, then its loose files, one mod after another in mod order | original | planned (C1) |
+| 5+ | Each classic mod's BSAs, then its loose files, one mod after another in mod order | original | done |
 | next | Our remaster archives, in their own priority | remaster | planned (A7) |
 | last | Remastered mod archives (made for Ashlands), in mod order | remaster | planned (C1) |
 

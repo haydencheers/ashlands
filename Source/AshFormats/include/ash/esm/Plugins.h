@@ -17,19 +17,23 @@ struct PluginFile {
     std::vector<std::string> masters;
     uint64_t size = 0;
     bool isMaster = false;  // an .esm
+    bool isLook = false;    // no plugin at all: a folder of models, pictures, sounds (`name` is the folder's)
     std::string error;     // it cannot be read, and why
 };
 
 // The .esm, .esp and .omwaddon files of a folder: of itself or, if there are none, of the folders up to two levels below (as mods are packed).
 // The game's own files are left out.
 ASH_API std::vector<PluginFile> findPlugins(const std::string& folder, int below = 2);
+// The folders that hold no plugin but what goes over the game's own files (Meshes, Textures, Sound, a .bsa and so on): each is a mod by itself.
+// Looked for like plugins, two levels deep; `folder` itself is left out. Their names are the way from there: "Better Trees/01 Large".
+ASH_API std::vector<PluginFile> findLooks(const std::string& folder, int below = 3);
 // Only the first record is read.
 ASH_API bool readPluginHeader(const std::string& path, PluginFile& out);
 
 // What the player has chosen, kept in a small text file: one line for each plugin in their order, "<slot> on|off <name>".
 struct PluginChoice {
     std::string name;
-    int slot = 0;          // 1 to 126, for good: things in saves are numbered by it
+    int slot = 0;          // 1 to 126, for good: things in saves are numbered by it. 0: no plugin, nothing to number
     bool on = false;
 };
 ASH_API std::vector<PluginChoice> parseChoices(const std::string& text);

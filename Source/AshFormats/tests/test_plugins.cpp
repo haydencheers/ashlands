@@ -197,6 +197,30 @@ TEST(plugins_are_found_and_put_in_order) {
     CHECK(o.left[0].second.find("Gone.esm") != std::string::npos);
 }
 
+TEST(plugins_are_not_needed_for_a_mod_of_looks) {
+    Folder dir;
+    const auto file = [&](const char* name) { fs::create_directories((dir.at / name).parent_path()); std::ofstream(dir.at / name) << "x"; };
+    file("Trees/Textures/tree.dds");
+    file("Heads/00 Core/meshes/head.nif");
+    file("Heads/01 Large/heads.BSA");
+    file("Heads/readme.txt");
+    file("Notes/readme.txt");
+    file("Textures/loose.dds");  // in no folder of its own
+    dir.write("House/House.esp", Mod({"Morrowind.esm"}));
+    file("House/Textures/wall.dds");  // comes with the plugin
+    const std::vector<PluginFile> found = findLooks(dir.at.generic_string());
+    CHECK_EQ(found.size(), size_t(3));
+    CHECK(found[0].name == "Heads/00 Core" && found[1].name == "Heads/01 Large" && found[2].name == "Trees" && found[2].isLook);
+    std::vector<PluginChoice> choices;
+    addFound(choices, findPlugins((dir.at / "House").generic_string()));
+    addFound(choices, found);
+    for (PluginChoice& c : choices) c.on = true;
+    const std::vector<PluginChoice> again = parseChoices(writeChoices(choices));
+    CHECK_EQ(again.size(), size_t(4));
+    CHECK(again[0].slot == 1 && again[1].slot == 0 && again[3].slot == 0 && again[3].on);
+    CHECK_EQ(orderPlugins(again, found, {"Morrowind.esm"}).load.size(), size_t(3));
+}
+
 TEST(plugins_cut_land_goes_on_beyond_its_edge) {
     Folder dir;
     WorldDatabase db;

@@ -107,3 +107,17 @@ do Ash.Look 0 180
 do Ash.Move 1 0 3 1
 pause 3.2
 expect moved-from $x0 0 > 300
+
+# A mod with no plugin, only files: it is in the list, it is laid over the game, and a script finds its music.
+case: mods-without-a-plugin-count
+tags: plugins
+cell: Vivec, Arena Pit
+do Ash.Plugins
+expect option-note Test Look == on
+do Ash.Pad Escape
+run StreamMusic "Special\Ash_Test_Quiet.wav"
+wait music ~ ash_test_quiet within 3
+do Ash.Save looked
+do Ash.Load looked
+travelled
+expect cell == Vivec, Arena Pit

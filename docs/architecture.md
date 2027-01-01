@@ -123,7 +123,7 @@ Agreed on 2026-12-24: plugin loading is planned in, after the game itself is com
 
 - **Classic mods** (`.esp`/`.esm` plus their meshes, textures and sounds) load on top of the three masters, each from its own folder. They are the player's own files: the ownership check does not cover them and nothing about them ships.
 - **Remastered mods** are archives in our remaster format, made for Ashlands. They take the top of the asset stack (§2).
-- **Not supported:** mods that need the original engine's script extender (MWSE) or OpenMW-only features (Lua scripts, `.omwaddon`).
+- **Not supported yet:** the script extender (MWSE) and Lua, OpenMW's or the extender's. Where it stands: [MODS.md](../MODS.md).
 - **Saves** record the mods that were loaded, and warn when they change.
 - **Open question:** Ashlands changes the rules (Remastered ruleset, PLAN.md §5) and will change engine behaviour further. If classic plugins come to depend on behaviour we no longer have, plugin support may be dropped rather than half-kept. The same question applies to how remaster archives are distributed: an archive is cooked for one engine version, so packs (ours and modders') need a versioning and update plan before any are shared. Decide both once the B milestones are done.
 

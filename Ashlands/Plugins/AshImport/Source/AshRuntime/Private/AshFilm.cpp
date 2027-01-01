@@ -26,6 +26,7 @@
 #include "Widgets/Layout/SScaleBox.h"
 
 #include "AshData.h"
+#include "AshMods.h"
 #include "AshMessages.h"
 #include "AshOptions.h"
 #include "AshSound.h"
@@ -104,12 +105,7 @@ bool ReadHead(const FString& File, FHead& H)
 
 FString FilmFile(const FString& Name)
 {
-	const FString Folder = UAshDataSubsystem::DataDir() / TEXT("Video"), Clean = FPaths::GetCleanFilename(Name);
-	if (IFileManager::Get().FileExists(*(Folder / Clean))) return Folder / Clean;
-	TArray<FString> All;  // where capitals matter
-	IFileManager::Get().FindFiles(All, *(Folder / TEXT("*")), true, false);
-	for (const FString& F : All) if (F.Equals(Clean, ESearchCase::IgnoreCase)) return Folder / F;
-	return FString();
+	return AshMods::Topmost(TEXT("Video/") + FPaths::GetCleanFilename(Name));
 }
 
 // A pipe with room for several pictures. The engine's own holds a few thousand bytes, of 36 million a second: films ran at half their speed

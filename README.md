@@ -102,7 +102,7 @@ We left out fast travel on purpose: only the original's own ways of travel are t
 - **Windows first.** On Linux it builds and runs since 1 January 2027, tried on one computer (Ubuntu 26.04, a Radeon RX 5700 XT, the classic light). macOS has not been tried.
 - **English only.** Tested with the Steam edition. Copies from GOG or CD, and copies without the expansions, are taken since 31 December, but nobody has played one through. Quests of an expansion you do not have are not there.
 - **It runs in Unreal's editor build.** There is no finished program to hand out, and the first start is slow.
-- **Mods for the original, only in part:** plugins (`.esm`, `.esp`) load since 31 December, large lands among them, but no such mod has been played through ([docs/plugins.md](docs/plugins.md)). What needs the script extender or OpenMW's Lua, and
+- **Mods for the original, only in part:** plugins (`.esm`, `.esp`) load since 31 December, large lands among them, and mods that only bring models or pictures since 1 January, but no large one has been played through ([MODS.md](MODS.md)). What needs the script extender or OpenMW's Lua, and
   other language versions, do not work. Saves of the original cannot be loaded.
 - **Not built:** locking on to an enemy, riding.
 - **New ways to play** (dodging, stealth by light and noise, locks worked by hand, a talk instead of dice, things with weight, perks at 25, 50, 75 and 100 of every skill) are fresh and have been tested by machine more than by hand. Each can be put back to the original's way under *Rules* in the options.
@@ -195,6 +195,7 @@ On the map the left stick moves, the right stick turns and tilts, the triggers z
 - [spec/](spec/README.md): what we found out about the original's files.
 - [docs/testing.md](docs/testing.md): the tests, most of which play the game. [docs/tasks.md](docs/tasks.md): work cut into pieces.
 - [docs/console.md](docs/console.md): every console command, for playing and for testing.
+- [MODS.md](MODS.md): mods made for the original, what works and how to put one in.
 - [docs/packs-and-mods.md](docs/packs-and-mods.md): making new art for it.
 
 The history is the real one, from the first day. Four documents of the author's own about terms and licences, and the script that names them, were taken out of it for this, which changed the numbers of the commits from 25 December on:

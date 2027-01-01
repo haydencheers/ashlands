@@ -14,6 +14,8 @@ far: the layered file system (spec/vfs.md), and textures, ground and static mesh
 | Who ships it | Its author. We never bundle one | The separate art project, or anyone else |
 
 ## Classic mods
+**As built: [MODS.md](../MODS.md).** What follows is the draft of 28 December.
+
 - One folder per mod, holding what would have gone into `Data Files`. A list file gives the order and what is switched on.
 - Records load in order: the three masters, then each mod's plugins. A later one wins per record, as in the original.
 - Assets: a later mod's file wins over an earlier one's and over the base game's.

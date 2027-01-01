@@ -346,7 +346,7 @@ TArray<FString> SaveContent()
 	TArray<FString> Out;
 	for (const FString& Master : UAshDataSubsystem::Masters())
 		Out.Add(FString::Printf(TEXT("%s:%lld"), *Master, IFileManager::Get().FileSize(*FPaths::Combine(UAshDataSubsystem::DataDir(), Master))));
-	for (const AshMods::FActive& A : AshMods::Active()) Out.Add(FString::Printf(TEXT("%s:%lld:%d"), *A.Name, A.Size, A.Slot));
+	for (const AshMods::FActive& A : AshMods::Active()) if (A.Slot) Out.Add(FString::Printf(TEXT("%s:%lld:%d"), *A.Name, A.Size, A.Slot));
 	return Out;
 }
 

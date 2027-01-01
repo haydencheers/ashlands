@@ -6,6 +6,7 @@
 #include "AshCombatComponent.h"
 #include "AshSave.h"
 #include "AshData.h"
+#include "AshMods.h"
 #include "AshSound.h"
 
 #include "Async/Async.h"
@@ -38,16 +39,23 @@ void UAshMusicSubsystem::Deinitialize()
 
 FString UAshMusicSubsystem::Pick(bool bInBattle) const
 {
-	const FString Dir = UAshDataSubsystem::DataDir() / TEXT("Music") / (bInBattle ? TEXT("Battle") : TEXT("Explore"));
-	TArray<FString> Files;
-	for (const TCHAR* Kind : MusicKinds)
+	// The game's pieces and those of mods together; one of the same name takes the other's place.
+	TMap<FString, FString> ByName;
+	for (const FString& Layer : AshMods::Layers())
 	{
-		TArray<FString> Some;
-		IFileManager::Get().FindFiles(Some, *(Dir / TEXT("*.") + Kind), true, false);
-		Files.Append(Some);
+		const FString Dir = AshMods::Within(Layer, FString(TEXT("Music/")) + (bInBattle ? TEXT("Battle") : TEXT("Explore")));
+		if (Dir.IsEmpty()) continue;
+		for (const TCHAR* Kind : MusicKinds)
+		{
+			TArray<FString> Some;
+			IFileManager::Get().FindFiles(Some, *(Dir / TEXT("*.") + Kind), true, false);
+			for (const FString& F : Some) ByName.Add(F.ToLower(), Dir / F);
+		}
 	}
-	if (Files.Num() > 1) Files.RemoveAll([this](const FString& F) { return Current.EndsWith(F); });  // not the same again
-	return Files.Num() ? Dir / Files[FMath::RandRange(0, Files.Num() - 1)] : FString();
+	TArray<FString> Files;
+	ByName.GenerateValueArray(Files);
+	if (Files.Num() > 1) Files.Remove(Current);  // not the same again
+	return Files.Num() ? Files[FMath::RandRange(0, Files.Num() - 1)] : FString();
 }
 
 // The piece for a moment, from Music/Special by the original's names; empty when the player has none.
@@ -55,9 +63,12 @@ FString UAshMusicSubsystem::PieceFor(EMoment Of) const
 {
 	const TCHAR* Name = Of == EMoment::Title ? TEXT("Morrowind Title") : Of == EMoment::Level ? TEXT("MW_Triumph") : Of == EMoment::Death ? TEXT("MW_Death") : nullptr;
 	if (!Name) return FString();
-	const FString Dir = UAshDataSubsystem::DataDir() / TEXT("Music") / TEXT("Special");
 	for (const TCHAR* Kind : MusicKinds)
-		if (const FString File = Dir / Name + TEXT(".") + Kind; IFileManager::Get().FileExists(*File)) return File;
+	{
+		const FString Piece = FString(TEXT("Music/Special/")) + Name + TEXT(".") + Kind;
+		// The main menu stays as it is, whatever a mod brings.
+		if (const FString File = Of == EMoment::Title ? AshMods::Within(UAshDataSubsystem::DataDir(), Piece) : AshMods::Topmost(Piece); !File.IsEmpty()) return File;
+	}
 	return FString();
 }
 
@@ -122,8 +133,8 @@ void UAshMusicSubsystem::Play(const TSharedPtr<FAshPcm, ESPMode::ThreadSafe>& Pc
 
 void UAshMusicSubsystem::Stream(const FString& RelativePath)
 {
-	const FString File = UAshDataSubsystem::DataDir() / TEXT("Music") / RelativePath.Replace(TEXT("\\"), TEXT("/"));
-	if (!IFileManager::Get().FileExists(*File))
+	const FString File = AshMods::Topmost(TEXT("Music/") + RelativePath);
+	if (File.IsEmpty())
 	{
 		UE_LOG(LogAshMusic, Warning, TEXT("StreamMusic: no %s"), *RelativePath);
 		return;

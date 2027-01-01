@@ -1172,3 +1172,10 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 
 ### Flowing water, a proposal (1 January 2027)
 - **The art session's proposal**, asked for by the owner, reviewed by reading: sound, six changes asked for, among them no flow in ray tracing and a test that works without graphics. Nothing built; the owner decides.
+
+### Mods: two gaps closed, a page of their own (1 January 2027)
+- **The owner's wish:** plugin support and both Lua worlds complete and well documented. First a look at where it stands, in the code and with `plugincheck` on four large mods.
+- **Found:** every script and every answer with commands of those mods can be read, and every function they name is known. Two gaps: a mod without a plugin (only pictures or models) was not seen at all, and music and films of a mod were not looked for. Of Lua nothing is built.
+- **Built:** folders that hold only models, pictures, sounds, music, films or an archive are mods by themselves, in the same list and order; saves do not depend on them. Music and films are looked for in the mods first. The piece of the main menu stays the game's (the owner's rule for menus).
+- **Written:** `MODS.md`, what works, what does not, how to put a mod in. `docs/plugins.md` keeps what was tried.
+- **Lua:** a design is being made from public documentation only.

@@ -69,6 +69,8 @@ void Read()
 	for (const FString& F : Folders)
 		for (PluginFile& P : ash::esm::findPlugins(ModsUtf8(Where / F), 2)) Mods.Found.push_back(std::move(P));
 	for (PluginFile& P : ash::esm::findPlugins(ModsUtf8(Where), 0)) Mods.Found.push_back(std::move(P));
+	// Those that only put other models, pictures or sounds in the place of the game's.
+	for (PluginFile& P : ash::esm::findLooks(ModsUtf8(Where))) Mods.Found.push_back(std::move(P));
 	// And those that lie beside the game's own files, as they are put for the original.
 	if (!bTest) for (PluginFile& P : ash::esm::findPlugins(ModsUtf8(UAshDataSubsystem::DataDir()), 0)) Mods.Found.push_back(std::move(P));
 	FString Text;
@@ -127,6 +129,7 @@ void AshMods::Load(ash::esm::WorldDatabase& Db)
 	const TArray<FActive> All = Active();
 	for (const FActive& A : All)
 	{
+		if (!A.Slot) continue;  // no records
 		const double T0 = FPlatformTime::Seconds();
 		std::string Err;
 		if (!Db.addPlugin(ModsUtf8(A.Path), A.Slot, Err)) Failed(A.Name, ModsText(Err));
@@ -134,12 +137,49 @@ void AshMods::Load(ash::esm::WorldDatabase& Db)
 	}
 }
 
+FString AshMods::Within(const FString& Folder, const FString& Relative)
+{
+	TArray<FString> Parts;
+	Relative.Replace(TEXT("\\"), TEXT("/")).ParseIntoArray(Parts, TEXT("/"));
+	FString At = Folder;
+	for (const FString& P : Parts)
+	{
+		if (P == TEXT("..")) return FString();  // never out of it
+		FString Next = At / P;
+		if (!IFileManager::Get().FileExists(*Next) && !IFileManager::Get().DirectoryExists(*Next))
+		{
+			TArray<FString> There;  // where capitals matter
+			IFileManager::Get().FindFiles(There, *(At / TEXT("*")), true, true);
+			const FString* Same = There.FindByPredicate([&P](const FString& T) { return T.Equals(P, ESearchCase::IgnoreCase); });
+			if (!Same) return FString();
+			Next = At / *Same;
+		}
+		At = MoveTemp(Next);
+	}
+	return At;
+}
+
+TArray<FString> AshMods::Layers()
+{
+	TArray<FString> Out{UAshDataSubsystem::DataDir()};
+	for (const FActive& A : Active()) Out.AddUnique(A.Folder);
+	return Out;
+}
+
+FString AshMods::Topmost(const FString& Relative)
+{
+	const TArray<FString> All = Layers();
+	for (int32 I = All.Num(); I-- > 0;)
+		if (const FString File = Within(All[I], Relative); !File.IsEmpty() && IFileManager::Get().FileExists(*File)) return File;
+	return FString();
+}
+
 FString AshMods::Named(const FString& Key)
 {
 	TArray<FString> Parts;
 	Key.ParseIntoArray(Parts, TEXT("#"));
 	const uint32 Number = Parts.Num() > 1 ? uint32(FCString::Atoi(*Parts[1])) : 0;
-	for (const FActive& A : Active()) if (uint32(A.Slot) == Number >> 24) return A.Name;
+	for (const FActive& A : Active()) if (A.Slot && uint32(A.Slot) == Number >> 24) return A.Name;
 	return FString();
 }
 
@@ -163,6 +203,7 @@ void AshMods::Fill(const TSharedRef<SAshListWindow>& W, UGameInstance* GI, TFunc
 		Row.Note = !C.on ? TEXT("off") : Why ? TEXT("not loaded") : TEXT("on");
 		Row.Tone = !C.on ? 0 : Why ? -1 : 1;
 		Row.Tip = ModsText(F->description).TrimStartAndEnd().Replace(TEXT("\r"), TEXT("")).Left(400);
+		if (F->isLook) Row.Tip = TEXT("Models, pictures or sounds in the place of the game's own. It has no plugin, so saves do not depend on it.");
 		if (!F->author.empty()) Row.Tip += (Row.Tip.IsEmpty() ? TEXT("") : TEXT("\n")) + FString(TEXT("By ")) + ModsText(F->author);
 		FString Needs;
 		for (const std::string& M : F->masters) Needs += (Needs.IsEmpty() ? TEXT("Needs ") : TEXT(", ")) + ModsText(M);

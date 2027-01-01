@@ -89,6 +89,36 @@ std::vector<PluginFile> findPlugins(const std::string& folder, int below) {
     return out;
 }
 
+std::vector<PluginFile> findLooks(const std::string& folder, int below) {
+    static const std::set<std::string> kinds{"meshes", "textures", "icons", "bookart", "sound", "music", "video"};
+    std::vector<PluginFile> out;
+    std::function<void(const fs::path&, const std::string&, int)> look = [&](const fs::path& at, const std::string& name, int deeper) {
+        std::error_code ec;
+        std::vector<fs::path> under;
+        bool plugin = false, holds = false;
+        for (fs::directory_iterator it(at, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec)) {
+            const bool dir = it->is_directory(ec);
+            if (dir && kinds.count(toLowerAscii(text(it->path().filename().u8string())))) holds = true;
+            else if (dir) under.push_back(it->path());
+            else if (isPlugin(it->path())) plugin = true;
+            else if (toLowerAscii(text(it->path().extension().u8string())) == ".bsa") holds = true;
+        }
+        if (!name.empty() && holds && !plugin) {
+            PluginFile f;
+            f.name = name;
+            f.path = f.folder = narrow(at);
+            f.isLook = true;
+            out.push_back(std::move(f));
+        }
+        if (!name.empty() && (holds || plugin)) return;  // what lies beside a mod's files is its own affair
+        std::sort(under.begin(), under.end());
+        if (deeper > 0)
+            for (const fs::path& b : under) look(b, (name.empty() ? "" : name + "/") + text(b.filename().u8string()), deeper - 1);
+    };
+    look(wide(folder), "", below);
+    return out;
+}
+
 std::vector<PluginChoice> parseChoices(const std::string& text) {
     std::vector<PluginChoice> out;
     std::set<int> used;
@@ -102,7 +132,7 @@ std::vector<PluginChoice> parseChoices(const std::string& text) {
         if (!(row >> c.slot >> on) || (on != "on" && on != "off")) continue;
         std::getline(row >> std::ws, c.name);
         c.on = on == "on";
-        if (c.name.empty() || c.slot < 1 || c.slot > 126 || !used.insert(c.slot).second || !names.insert(toLowerAscii(c.name)).second) continue;
+        if (c.name.empty() || c.slot < 0 || c.slot > 126 || (c.slot && !used.insert(c.slot).second) || !names.insert(toLowerAscii(c.name)).second) continue;
         out.push_back(std::move(c));
     }
     return out;
@@ -120,9 +150,13 @@ void addFound(std::vector<PluginChoice>& choices, const std::vector<PluginFile>&
     for (const PluginChoice& c : choices) used.insert(c.slot), names.insert(toLowerAscii(c.name));
     for (const PluginFile& f : found) {
         if (!f.error.empty() || !names.insert(toLowerAscii(f.name)).second) continue;
+        if (f.isLook) {
+            choices.push_back({f.name, 0, false});
+            continue;
+        }
         int slot = 1;
         while (used.count(slot)) ++slot;
-        if (slot > 126) return;
+        if (slot > 126) continue;
         used.insert(slot);
         choices.push_back({f.name, slot, false});
     }

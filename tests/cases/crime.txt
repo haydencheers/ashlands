@@ -309,3 +309,35 @@ place -472 170 -128
 face bk_anticipations
 wait focus ~ (owned) within 3
 expect focus !~ For sale
+
+# Whoever goes for the player first may be killed for it, seen or not. Sottilde tells on people (Alarm 100), and so was taken for a guard:
+# her death was murder.
+case: no-murder-if-they-began
+tags: quick
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "arrille" 1 300 1
+run PlaceAtPC "sottilde" 1 200 0
+wait here sottilde == 1 within 3
+run @arrille: SetAlarm 100
+run @sottilde: StartCombat Player
+wait fighting sottilde == 1 within 3
+do Ash.Hurt sottilde 9000
+wait dead sottilde == 1 within 3
+pause 1
+expect bounty == 0
+
+# A guard never may, whoever began.
+case: a-guard-killed-is-murder
+tags: quick
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "arrille" 1 300 1
+run PlaceAtPC "imperial guard" 1 200 0
+wait here imperial guard == 1 within 3
+run @arrille: SetAlarm 100
+run @imperial guard: StartCombat Player
+wait fighting imperial guard == 1 within 3
+do Ash.Hurt imperial guard 9000
+wait dead imperial guard == 1 within 3
+wait bounty > 900 within 3

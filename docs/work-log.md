@@ -1195,3 +1195,4 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 - **A leg through a stool:** fighters looked for what is in their way at 60 cm and up. They feel at the shin as well, for what is too high to step on.
 - **Torches beside the fist:** they hung on the bone of the shield, which lies on the forearm. Now in the left fist, where the data has the right one hold a weapon.
 - **Argonians stood in the air:** people were set down by the lowest point of the model at rest. Now by the soles as they stand.
+- **Killing somebody who had attacked first was murder:** the rule left out everybody who tells on others (Alarm 100), to leave out guards. It goes by being a guard now (`no-murder-if-they-began`, `a-guard-killed-is-murder`).

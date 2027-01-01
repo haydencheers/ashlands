@@ -425,7 +425,7 @@ void UAshCombatComponent::StartCombat(AActor* Who, bool bOrdered)
 	{
 		bAggressor = true;  // until somebody knows better (TakeHit, AshAid)
 		// Whoever goes for the player unprovoked can be killed without it being murder; a guard never can.
-		if (Who == PlayerPawn(GetWorld()) && !bStruckFirst && Stats->ai.alarm < 100) bBegan = true;
+		if (const UAshCombatSubsystem* Cb = UAshCombatSubsystem::Get(this); Who == PlayerPawn(GetWorld()) && !bStruckFirst && !(Cb && Ref && Cb->IsGuard(*Ref))) bBegan = true;
 		UE_LOG(LogAshCombat, Display, TEXT("%s fights %s (health %.0f/%.0f, weapon %s)"), *GetOwner()->GetActorNameOrLabel(),
 			*Who->GetActorNameOrLabel(), Stats->health, Stats->maxHealth, WeaponId().IsEmpty() ? TEXT("none") : *WeaponId());
 		SetWanderActive(false);

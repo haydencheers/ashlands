@@ -200,7 +200,7 @@ bool decodeResponse(const Record& r, Response& out, std::string* err) {
                 pending = nullptr;
                 break;
             default:
-                return setErr(err, "unknown INFO subrecord " + esm::fourccToString(s.tag));
+                break;  // a part we do not know: the rest of the line is as good as ever
         }
     }
     if (pending) return setErr(err, "SCVR without a value");
@@ -304,19 +304,23 @@ void DialogueDatabase::place(Topic& t, Response&& r) {
 
 bool DialogueDatabase::addFile(const esm::EsmFile& file, uint16_t fileIndex, std::string& err) {
     Topic* current = nullptr;
+    size_t left = 0;
+    const auto leftOut = [&](const std::string& what) {
+        if (left++ == 0) err = what;
+    };
     for (const Record& rec : file.records()) {
         if (rec.tag == fourcc("DIAL")) {
             auto data = rec.find(fourcc("DATA"));
             // DATA is one byte in the masters (spec §2); a 4-byte form is tolerated.
-            if (!data || data->data.empty()) {
-                err = file.fileName() + ": DIAL '" + std::string(rec.id()) + "' without DATA";
-                return false;
+            const bool typed = data && !data->data.empty() && data->data[0] <= uint8_t(TopicType::Journal);
+            // Without a kind that makes sense: of a topic there is already, it is known; a new one is left out with its lines.
+            const Topic* known = typed ? nullptr : find(rec.id());
+            if (!typed && !known) {
+                current = nullptr;
+                leftOut("topic '" + std::string(rec.id()) + "': of no known kind");
+                continue;
             }
-            if (data->data[0] > uint8_t(TopicType::Journal)) {
-                err = file.fileName() + ": DIAL '" + std::string(rec.id()) + "' unknown type";
-                return false;
-            }
-            current = &topicFor(rec.id(), TopicType(data->data[0]), fileIndex);
+            current = &topicFor(rec.id(), typed ? TopicType(data->data[0]) : known->type, fileIndex);
             continue;
         }
         if (rec.tag != fourcc("INFO")) {
@@ -330,13 +334,14 @@ bool DialogueDatabase::addFile(const esm::EsmFile& file, uint16_t fileIndex, std
         Response r;
         std::string e;
         if (!decodeResponse(rec, r, &e)) {
-            err = file.fileName() + ": INFO in '" + current->id + "': " + e;
-            return false;
+            leftOut("a line of '" + current->id + "': " + e);  // that line alone
+            continue;
         }
         r.sourceFile = fileIndex;
         place(*current, std::move(r));
     }
-    return true;
+    if (left) err = file.fileName() + ": " + std::to_string(left) + " left out of its talk, the first: " + err;
+    return left == 0;
 }
 
 const Topic* DialogueDatabase::find(std::string_view id) const {

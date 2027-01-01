@@ -33,6 +33,7 @@ struct Goal {
     std::array<float, 3> circle{};   // x, y, radius in the game's units
     std::vector<Condition> done;     // any of them; none: until the journal moves on
     bool speak = false;              // the errand is to speak with them; that they are dead only ends it
+    bool cure = false;               // the same, but they are ill and are to be made well
 };
 
 struct Step {

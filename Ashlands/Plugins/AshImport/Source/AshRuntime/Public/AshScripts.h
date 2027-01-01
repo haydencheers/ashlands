@@ -31,6 +31,8 @@ struct FAshSavedLocals
 	TArray<int16> Shorts;
 	TArray<int32> Longs;
 	TArray<float> Floats;
+	FString Layout;  // the names they go by (ash::script::layoutOf); empty in saves from before version 35
+	void GiveTo(ash::script::Locals& L) const;
 };
 
 UCLASS()

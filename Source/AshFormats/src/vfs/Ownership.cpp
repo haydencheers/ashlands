@@ -1,6 +1,8 @@
 // Ownership check. Spec: spec/vfs.md §5–§6.
 #include "ash/vfs/Ownership.h"
 
+#include "ash/vfs/OpenFile.h"
+
 #include "ash/bsa/BsaArchive.h"
 #include "ash/esm/EsmFile.h"
 #include "ash/vfs/Sha256.h"
@@ -102,7 +104,7 @@ std::vector<std::string> presentArchives(const std::string& dataDir) { return pr
 
 bool HashMemo::load(const std::string& path) {
     entries_.clear();
-    std::FILE* f = std::fopen(path.c_str(), "rb");
+    std::FILE* f = vfs::openFile(path, "rb");
     if (!f) return false;
     char line[512];
     while (std::fgets(line, sizeof(line), f)) {
@@ -119,7 +121,7 @@ bool HashMemo::load(const std::string& path) {
 bool HashMemo::save(const std::string& path) const {
     std::error_code ec;
     fs::create_directories(pathFromUtf8(path).parent_path(), ec);
-    std::FILE* f = std::fopen(path.c_str(), "wb");
+    std::FILE* f = vfs::openFile(path, "wb");
     if (!f) return false;
     for (const auto& [name, e] : entries_)
         std::fprintf(f, "%s\t%llu\t%lld\t%s\n", name.c_str(), (unsigned long long)e.size, (long long)e.mtime, e.sha256.c_str());

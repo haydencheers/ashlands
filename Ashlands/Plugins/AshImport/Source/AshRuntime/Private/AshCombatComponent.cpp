@@ -458,6 +458,8 @@ void UAshCombatComponent::StartCombat(AActor* Who, bool bOrdered)
 	SetComponentTickInterval(0.f);
 }
 
+int32 UAshCombatComponent::FriendlyHits() const { return IsFighting() && Target.Get() == PlayerPawn(GetWorld()) ? 0 : FriendHits; }
+
 void UAshCombatComponent::Demoralize(AActor* From)
 {
 	if (bDead) return;
@@ -722,8 +724,18 @@ bool UAshCombatComponent::Meets(const FVector& Dir, float Far, FHitResult& H) co
 	const FVector Mid(Loc.X, Loc.Y, Ground + (bCreature ? 90.f : 62.f + (178.f * Tall - 62.f) * 0.5f));
 	const FCollisionShape Body = bCreature ? FCollisionShape::MakeSphere(28.f) : FCollisionShape::MakeCapsule(24.f, (178.f * Tall - 62.f) * 0.5f);
 	if (GetWorld()->SweepSingleByChannel(H, Mid, Mid + Dir * Far, FQuat::Identity, ECC_Visibility, Body, Q) && !H.bStartPenetrating) return H.ImpactNormal.Z < 0.7f;
+	// The same for stools and chests, which are lower than that and no step either.
+	if (!bCreature)
+	{
+		const FVector Shin(Loc.X, Loc.Y, Ground + 42.f);
+		FHitResult Low, Lid;
+		if (GetWorld()->SweepSingleByChannel(Low, Shin, Shin + Dir * Far, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(16.f), Q) && !Low.bStartPenetrating && Low.ImpactNormal.Z < 0.6f)
+			if (const FVector On = Low.ImpactPoint + Dir * 6.f; GetWorld()->LineTraceSingleByChannel(Lid, FVector(On.X, On.Y, Ground + 130.f), FVector(On.X, On.Y, Ground), ECC_Visibility, Q)
+				&& Lid.GetActor() == Low.GetActor() && Lid.ImpactPoint.Z - Ground > 44.f) { H = Low; return true; }
+	}
 	const FVector Chest(Loc.X, Loc.Y, Ground + 60.f);
 	return GetWorld()->LineTraceSingleByChannel(H, Chest, Chest + Dir * Far, ECC_Visibility, Q);
+
 }
 
 // Whoever comes too near a wall with a shoulder is put a hand's breadth from it. The body itself meets nothing: only its middle was looked after,
@@ -735,7 +747,8 @@ FVector UAshCombatComponent::OffWalls(const FVector& Next, const FVector& Dir, f
 	const FCollisionQueryParams Q(SCENE_QUERY_STAT(AshShoulders), false, GetOwner());
 	FVector Push = FVector::ZeroVector;
 	const FVector Side(-Dir.Y, Dir.X, 0.0);
-	for (const float Up : {FMath::Min(55.f, Tall * 0.45f), FMath::Min(120.f, Tall * 0.85f)})
+	// The lowest for stools and chests beside the legs (a beast has a height of its own).
+	for (const float Up : {Snout > 0.f ? FMath::Min(55.f, Tall * 0.45f) : 44.f, FMath::Min(55.f, Tall * 0.45f), FMath::Min(120.f, Tall * 0.85f)})
 		for (const float Way : {-1.f, 1.f})
 		{
 			const FVector From(Next.X, Next.Y, Ground + Up);
@@ -1408,6 +1421,23 @@ bool UAshCombatComponent::ApproachNow(const AActor* T, float DeltaTime, const FV
 	const FCollisionQueryParams NotMe(SCENE_QUERY_STAT(AshChaseDoor), false, Owner);
 	const float Nose = FMath::Clamp(Snout * 0.8f, 45.f, 85.f);  // so near a wall its middle may come; a longer one would not get round corners
 	bool bMeets = GetWorld()->LineTraceSingleByChannel(Way, Chest, Chest + Dir * (Nose + 45.f), ECC_Visibility, NotMe);
+	// A stool or a chest: below that line, and no step. Its foot would do, but what stands on a stair must not stop anybody: only what is higher than
+	// a knee where it is met, and not met from within.
+	if (!bMeets && !bCreature)
+	{
+		FHitResult Low;
+		const FVector Shin(Loc.X, Loc.Y, Ground + 42.f);
+		if (GetWorld()->SweepSingleByChannel(Low, Shin, Shin + Dir * (Nose + 20.f), FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(16.f), NotMe) && !Low.bStartPenetrating && Low.ImpactNormal.Z < 0.6f)
+		{
+			const FVector On = Low.ImpactPoint + Dir * 6.f;
+			FHitResult Lid;
+			if (GetWorld()->LineTraceSingleByChannel(Lid, FVector(On.X, On.Y, Ground + 130.f), FVector(On.X, On.Y, Ground), ECC_Visibility, NotMe) && Lid.GetActor() == Low.GetActor() && Lid.ImpactPoint.Z - Ground > 44.f)
+			{
+				bMeets = true;
+				Way = Low;
+			}
+		}
+	}
 	// What hangs at the height of a person's head: a pipe across the room.
 	if (FHitResult Over; !bMeets && !bCreature && GetWorld()->LineTraceSingleByChannel(Over, Chest + FVector(0, 0, 95.f), Chest + FVector(0, 0, 95.f) + Dir * 90.f, ECC_Visibility, NotMe))
 	{

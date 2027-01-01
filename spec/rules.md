@@ -169,7 +169,7 @@ Unless marked otherwise the rules are ours (I).
 - **Fleeing**: at once for Flee 90+ with Fight under 50; otherwise when health falls under Flee x 0.4 percent.
 - **Help**: against whoever began a fight by themselves (never one that a script ordered) come, from within 15 m if they can see it, at most three: guards, for the player too unless a bounty stands; and those of the
   same house or guild with Fight 30 or more, for the player if they are a member and liked (50). Afterwards they walk back.
-- **Witnesses** of an assault think 10 less of the player, of a murder 25. With Fight 60 (their own people 40) they attack, unless Flee is 60; with Flee 30 they run. Guards arrest.
+- **Witnesses** of an assault think 10 less of the player, of a murder 25. With Fight 60 (their own people 30, or 40 if the player is of the same house or guild) they attack, unless Flee is 60; their own people also if they come to see the fight later, within 15 m; with Flee 30 they run. Guards arrest.
 - **Companions** let three stray blows of the player's pass in a fight, and a blow at one is no crime.
 - **Among people**: walkers steer round whoever is within some 1.5 m ahead; two who meet each keep to their right. One who stands and is walked into for 0.3 s steps aside (or back, between walls) and returns after 5 s.
   Those who may wander 2.5 m or more stroll between the points of the data's path grid within their round.

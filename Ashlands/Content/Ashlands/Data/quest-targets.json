@@ -78,7 +78,7 @@
     "A1_11_ZainsubaniGift": { "1": { "finishes": true } },
     "A1_SleeperDreamer02": {
       "1": { "steps": [
-        { "targets": [{ "actor": "dreamer_talker02", "done": "dead", "speak": true }] },
+        { "targets": [{ "actor": "dreamer_talker02", "done": "dead" }] },
         { "targets": [{ "actor": "gindrala hleran" }] } ] }
     },
     "A1_Dreams": {
@@ -380,7 +380,7 @@
     "A2_1_Kurapli_Zallay": {
       "1": { "targets": [{ "actor": "kurapli" }] },
       "10": { "steps": [
-        { "targets": [{ "actor": "zallay subaddamael", "done": "dead", "speak": true }] },
+        { "targets": [{ "actor": "zallay subaddamael", "done": "dead" }] },
         { "targets": [{ "actor": "kurapli" }] } ] }
     },
     "A2_2_6thHouse": {
@@ -1185,7 +1185,7 @@
     },
     "HH_IndEsp4": {
       "10, 20": { "steps": [
-        { "need": "any", "targets": [{ "actor": "canctunian ponius" }, { "actor": "darns tedalen", "done": "dead", "speak": true }] },
+        { "need": "any", "targets": [{ "actor": "canctunian ponius" }, { "actor": "darns tedalen", "done": "dead" }] },
         { "targets": [{ "actor": "nileno dorvayn" }] } ] },
       "50": { "targets": [{ "actor": "nileno dorvayn" }] }
     },
@@ -1756,14 +1756,14 @@
     "TT_BalUr": { "10": { "targets": [{ "object": "active_dae_molagbal2" }] } },
     "TT_Compassion": {
       "10": { "steps": [
-        { "targets": [{ "actor": "bulfim_gra_shugarz", "done": "dead", "speak": true }] },
+        { "targets": [{ "actor": "bulfim_gra_shugarz", "done": "dead", "cure": true }] },
         { "targets": [{ "actor": "tuls valen" }] } ] },
       "50, 55, 99": { "targets": [{ "actor": "tuls valen" }] },
       "110": { "finishes": true }
     },
     "TT_CuringTouch": {
       "10": { "steps": [
-        { "targets": [{ "actor": "lette", "done": "dead", "speak": true }] },
+        { "targets": [{ "actor": "lette", "done": "dead", "cure": true }] },
         { "targets": [{ "actor": "tharer rotheloth" }] } ] },
       "50": { "targets": [{ "actor": "tharer rotheloth" }] }
     },
@@ -1829,7 +1829,7 @@
     },
     "TT_MinistryHeathen": {
       "10": { "steps": [
-        { "targets": [{ "actor": "assantushansar", "done": "dead", "speak": true }] },
+        { "targets": [{ "actor": "assantushansar", "done": "dead", "cure": true }] },
         { "targets": [{ "actor": "uvoo llaren" }] } ] },
       "30, 50": { "targets": [{ "actor": "uvoo llaren" }] }
     },
@@ -2179,7 +2179,7 @@
     },
     "IL_GnisisBlight": {
       "10": { "steps": [
-        { "targets": [{ "actor": "kwama queen_gnisis", "done": "dead", "speak": true }] },
+        { "targets": [{ "actor": "kwama queen_gnisis", "done": "dead", "cure": true }] },
         { "targets": [{ "actor": "general darius" }] } ] },
       "50": { "targets": [{ "actor": "general darius" }] }
     },
@@ -2624,11 +2624,11 @@
         { "targets": [{ "actor": "larrius varro" }] } ] },
       "29": { "steps": [
         { "targets": [
-          { "actor": "vadusa sathryon", "done": "dead", "speak": true },
-          { "actor": "marasa aren", "done": "dead", "speak": true },
-          { "actor": "madrale thirith", "done": "dead", "speak": true },
-          { "actor": "sovor trandel", "done": "dead", "speak": true },
-          { "actor": "thanelen velas", "done": "dead", "speak": true } ] },
+          { "actor": "vadusa sathryon", "done": "dead" },
+          { "actor": "marasa aren", "done": "dead" },
+          { "actor": "madrale thirith", "done": "dead" },
+          { "actor": "sovor trandel", "done": "dead" },
+          { "actor": "thanelen velas", "done": "dead" } ] },
         { "targets": [{ "actor": "larrius varro" }] } ] }
     },
 

@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <functional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -41,6 +42,7 @@ public:
 
     bool isGlobal(std::string_view name) const;
     const std::vector<std::string>& errors() const { return errors_; }
+    std::function<void(const std::string&)> onError;  // told of each as it is found
 
 private:
     struct Entry {

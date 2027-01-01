@@ -1005,6 +1005,7 @@ void UAshScriptSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	AshMods::Load(*Db);
 	Library = std::make_unique<ash::script::ScriptLibrary>();
 	Library->addDatabase(*Db);
+	Library->onError = [](const std::string& What) { UE_LOG(LogAshScript, Warning, TEXT("A script cannot be read: %s"), UTF8_TO_TCHAR(What.c_str())); };
 	for (const auto& [Name, V] : Db->globals()) Globals[Name] = std::isnan(V) ? 0.0 : double(V);
 	for (const auto& [Id, Rec] : Db->scripts())
 		if (MentionsOnActivate(Lower(Rec.source))) ActivatingScripts.Add(FName(*ToF(Lower(Id))));
@@ -1016,7 +1017,9 @@ void UAshScriptSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		for (const auto& File : Db->files())
 		{
 			std::string Err;
-			if (!Dialogue->addFile(*File, Index++, Err)) UE_LOG(LogAshScript, Warning, TEXT("Dialogue: %s"), UTF8_TO_TCHAR(Err.c_str()));
+			if (Dialogue->addFile(*File, Index++, Err)) continue;
+			UE_LOG(LogAshScript, Warning, TEXT("Dialogue: %s"), UTF8_TO_TCHAR(Err.c_str()));
+			AshMods::Note(FPaths::GetCleanFilename(UTF8_TO_TCHAR(File->fileName().c_str())), UTF8_TO_TCHAR(Err.c_str()));
 		}
 	}
 	Session = std::make_unique<ash::dialogue::Session>(*Dialogue, *Db);
@@ -1155,6 +1158,11 @@ UAshReferenceComponent* UAshScriptSubsystem::StandIn(const FString& Cell, int32 
 	return C;
 }
 
+void FAshSavedLocals::GiveTo(ash::script::Locals& L) const
+{
+	ash::script::carryOver(L, {Shorts.GetData(), size_t(Shorts.Num())}, {Longs.GetData(), size_t(Longs.Num())}, {Floats.GetData(), size_t(Floats.Num())}, TCHAR_TO_UTF8(*Layout));
+}
+
 ash::script::Locals* UAshScriptSubsystem::LocalsOf(UAshReferenceComponent* R)
 {
 	if (R->Script.IsNone()) return nullptr;
@@ -1166,9 +1174,7 @@ ash::script::Locals* UAshScriptSubsystem::LocalsOf(UAshReferenceComponent* R)
 	ash::script::Locals& New = RefLocals.emplace(K, ash::script::Locals(*P)).first->second;
 	if (const FAshSavedLocals* Saved = PendingLocals.Find(R->Key()))
 	{
-		if (size_t(Saved->Shorts.Num()) == New.shorts.size()) New.shorts.assign(Saved->Shorts.GetData(), Saved->Shorts.GetData() + Saved->Shorts.Num());
-		if (size_t(Saved->Longs.Num()) == New.longs.size()) New.longs.assign(Saved->Longs.GetData(), Saved->Longs.GetData() + Saved->Longs.Num());
-		if (size_t(Saved->Floats.Num()) == New.floats.size()) New.floats.assign(Saved->Floats.GetData(), Saved->Floats.GetData() + Saved->Floats.Num());
+		Saved->GiveTo(New);
 		PendingLocals.Remove(R->Key());
 	}
 	return &New;

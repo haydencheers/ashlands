@@ -1,5 +1,7 @@
 #include "ash/script/Vm.h"
 
+#include <set>
+
 #include <algorithm>
 #include <cmath>
 
@@ -29,6 +31,45 @@ int32_t toLong(double v) {
 
 Locals::Locals(const Program& p)
     : shorts(p.numShorts, 0), longs(p.numLongs, 0), floats(p.numFloats, 0.0f), program_(&p) {}
+
+std::string layoutOf(const Program& p) {
+    std::vector<std::string> names[3] = {std::vector<std::string>(p.numShorts), std::vector<std::string>(p.numLongs), std::vector<std::string>(p.numFloats)};
+    for (const LocalInfo& l : p.locals) {
+        auto& of = names[l.slot.type == VarType::Short ? 0 : l.slot.type == VarType::Long ? 1 : 2];
+        if (l.slot.index < of.size()) of[l.slot.index] = toLowerAscii(l.name);
+    }
+    std::string out;
+    for (int k = 0; k < 3; ++k) {
+        if (k) out += ';';
+        for (size_t i = 0; i < names[k].size(); ++i) out += (i ? "," : "") + names[k][i];
+    }
+    return out;
+}
+
+void carryOver(Locals& to, std::span<const int16_t> shorts, std::span<const int32_t> longs, std::span<const float> floats, std::string_view layout) {
+    if (layout.empty() || !to.program() || layout == layoutOf(*to.program())) {
+        if (shorts.size() == to.shorts.size()) to.shorts.assign(shorts.begin(), shorts.end());
+        if (longs.size() == to.longs.size()) to.longs.assign(longs.begin(), longs.end());
+        if (floats.size() == to.floats.size()) to.floats.assign(floats.begin(), floats.end());
+        return;
+    }
+    int kind = 0;
+    size_t at = 0, from = 0;
+    std::set<std::string> done;  // of a name declared twice the first counts
+    for (size_t i = 0; i <= layout.size(); ++i) {
+        if (i < layout.size() && layout[i] != ',' && layout[i] != ';') continue;
+        const std::string name(layout.substr(from, i - from));
+        from = i + 1;
+        LocalSlot s;
+        if (!name.empty() && done.insert(name).second && to.find(name, s)) {
+            if (kind == 0 && at < shorts.size()) to.set(s, shorts[at]);
+            if (kind == 1 && at < longs.size()) to.set(s, longs[at]);
+            if (kind == 2 && at < floats.size()) to.set(s, floats[at]);
+        }
+        ++at;
+        if (i < layout.size() && layout[i] == ';') ++kind, at = 0;
+    }
+}
 
 double Locals::get(LocalSlot s) const {
     switch (s.type) {
@@ -95,6 +136,7 @@ const Program* ScriptLibrary::find(std::string_view id) {
             e.program->name = e.id;  // references use the record id (SCHD), not the Begin name
         } else {
             errors_.push_back(e.id + ":" + std::to_string(r.errorLine) + ": " + r.error);
+            if (onError) onError(errors_.back());
         }
     }
     return e.program.get();
@@ -105,7 +147,10 @@ const Program* ScriptLibrary::fragment(std::string_view source, const Program* o
     auto it = fragments_.find(key);
     if (it != fragments_.end()) return it->second.get();
     CompileResult r = compileFragment(source, options(owner));
-    if (!r.ok) errors_.push_back("fragment:" + std::to_string(r.errorLine) + ": " + r.error);
+    if (!r.ok) {
+        errors_.push_back("fragment:" + std::to_string(r.errorLine) + ": " + r.error);
+        if (onError) onError(errors_.back());
+    }
     Program* p = r.program.get();
     fragments_[key] = std::move(r.program);
     return p;

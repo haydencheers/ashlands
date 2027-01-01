@@ -93,7 +93,7 @@ A condition is about anything else:
 | `{ "dead": "<actor id>", "count": 3 }` `{ "carried": "<item id>", "count": 3 }` `{ "given": "<item id>", "count": 3 }` | At least that many (default 1). `given`: had that many, now has fewer |
 | `{ "journal": "<quest id>", "index": 50, "below": 60 }` | Another quest has reached that index. `below` is optional: and is still under this one. Useful where a failure has a higher number than the success |
 
-A target that is a person can have `"speak": true` beside `"done": "dead"`: the errand is to speak with them, and their death only ends it. Without it the goal reads "Kill ...".
+A target that is a person can have `"speak": true` beside `"done": "dead"`: the errand is to speak with them, and their death only ends it. Without it the goal reads "Kill ...". `"cure": true` is the same for somebody who is ill and is to be made well: "Cure ...".
 
 A list means **any** of them: `"done": ["dead", { "journal": "MyMod_Peace", "index": 50 }]`. For "all of them", use
 several targets or steps.

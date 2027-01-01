@@ -127,8 +127,25 @@ pause 1
 do Ash.Hurt fargoth 1
 do Ash.Hurt fargoth 1
 do Ash.Hurt fargoth 1
+expect friendly-hits fargoth == 3
 pause 0.5
 expect fighting fargoth == 0
 expect bounty == 0
 do Ash.Hurt fargoth 1
 wait fighting fargoth == 1 within 2
+
+# Falling upon one of the Camonna Tong in their own club: those who see it stand by him, and he does not ask the player to be careful,
+# which is for friends who strike by mistake.
+case: the-club-stands-together
+tags: quick
+cell: Balmora, Council Club
+run Player->SetHealth 9000
+wait here marasa aren == 1 within 3
+run @marasa aren: SetHealth 900
+do Ash.Face marasa aren 120
+pause 1
+do Ash.Hurt marasa aren 1
+wait fighting marasa aren == 1 within 2
+expect friendly-hits marasa aren == 0
+wait fighting vadusa sathryon == 1 within 8
+wait fighting sovor trandel == 1 within 8

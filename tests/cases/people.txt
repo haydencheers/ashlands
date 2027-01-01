@@ -82,6 +82,8 @@ do Ash.Time 22 0
 wait torch imperial guard == 1 within 5
 pause 1.5
 expect torch-tilt imperial guard < 30
+# In the fist, not beside it on the forearm.
+expect torch-off imperial guard < 14
 do Ash.Time 10 0
 wait torch imperial guard == 0 within 5
 
@@ -186,3 +188,19 @@ cell: Seyda Neen, Census and Excise Office
 place 98 -120 300
 wait foot-left chargen door guard > 2 within 5
 wait foot-right chargen door guard > 2 within 5
+
+# The beast races stand on the ground too: their feet hang lower in the model at rest than when they stand, and they stood in the air.
+case: nobody-stands-in-the-air
+tags: quick
+cell: Vivec, Arena Pit
+run PlaceAtPC "nine_toes" 1 300 0
+run PlaceAtPC "s'virr" 1 450 0
+run PlaceAtPC "fargoth" 1 150 0
+wait here nine_toes == 1 within 3
+pause 1
+expect in-the-air nine_toes < 2
+expect in-the-air nine_toes > -2.5
+expect in-the-air s'virr < 2
+expect in-the-air s'virr > -2.5
+expect in-the-air fargoth < 2
+expect in-the-air fargoth > -2.5

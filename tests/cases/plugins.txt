@@ -121,3 +121,22 @@ do Ash.Save looked
 do Ash.Load looked
 travelled
 expect cell == Vivec, Arena Pit
+
+# The dead of a plugin stay dead when one goes away and comes back. (Plugins are numbered from seven on in these tests: that number once
+# passed for that of things made in play, and all that was known of them was forgotten at each change of place.)
+case: the-dead-of-a-plugin-stay-dead
+tags: plugins
+cell: Ashlands Test Cellar
+wait here rat == 1 within 5
+run rat->SetHealth 0
+wait dead rat == 1 within 3
+go Vivec, Arena Pit
+pause 1
+go Ashlands Test Cellar
+wait here rat == 1 within 5
+expect dead rat == 1
+do Ash.Save cellar
+do Ash.Load cellar
+travelled
+pause 0.5
+expect dead rat == 1

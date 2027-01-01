@@ -14,6 +14,7 @@ struct FActive { FString Name, Path, Folder; int32 Slot = 0; int64 Size = 0; }; 
 FString Folder();                                 // where they go: Ashlands/Mods
 const TArray<FActive>& Active();                  // of this start, in the order they are laid over the game
 void Failed(const FString& Name, const FString& Why);  // one of them could not be read after all
+void Note(const FString& Name, const FString& What);    // it is loaded, but for this
 void Load(ash::esm::WorldDatabase& Db);           // over the game's own files
 // Files played from the disk as they are (music, films), which the layers of models and pictures do not hand out:
 TArray<FString> Layers();                         // the game's own folder, then the mods', the last one on top

@@ -279,6 +279,78 @@ FQuat UAshPoseComponent::Upright(const UAshClip* Clip, FName Bone) const
 	return Layers.InBody(At, Index).GetRotation().Inverse() * Lean;
 }
 
+// On the bone of the shield a torch stood beside the fist, for that one lies on the forearm (the owner, 1 January 2027). The data says where the
+// right hand holds a weapon; the left one closes at the same place, seen in a mirror.
+void UAshPoseComponent::InLeftHand(UStaticMeshComponent* Torch, const UAshClip* Clip)
+{
+	static const FName Hand(TEXT("Left Hand"));
+	if (!Torch || !GetSkinnedAsset()) return;
+	const FReferenceSkeleton& Ref = GetSkinnedAsset()->GetRefSkeleton();
+	const int32 Right = Ref.FindBoneIndex(TEXT("Right Hand"));
+	FTransform Grip = FTransform::Identity;
+	int32 At = Ref.FindBoneIndex(TEXT("Weapon Bone"));
+	while (At != INDEX_NONE && At != Right) { Grip = Grip * Ref.GetRefBonePose()[At]; At = Ref.GetParentIndex(At); }
+	const FVector Is = At == Right && Right != INDEX_NONE ? Grip.GetTranslation() : FVector::ZeroVector;
+	if (Torch->GetAttachSocketName() != Hand) Torch->AttachToComponent(this, FAttachmentTransformRules::KeepRelativeTransform, Hand);
+	Torch->SetRelativeLocationAndRotation(FVector(Is.X, Is.Y, -Is.Z), Clip ? Upright(Clip, Hand) : FQuat::Identity);
+	UE_LOG(LogAshActors, Verbose, TEXT("The right hand grips at %s"), *Is.ToCompactString());
+}
+
+float UAshPoseComponent::Stand(const UAshClip* Clip)
+{
+	if (Clip) Stands = Clip;
+	const USkeletalMesh* Of = Cast<USkeletalMesh>(GetSkinnedAsset());
+	if (!Of) return 0.f;
+	Sole = float(Of->GetImportedBounds().GetBox().Min.Z);
+	const FSkeletalMeshRenderData* Made = Of->GetResourceForRendering();
+	const FReferenceSkeleton& Ref = Of->GetRefSkeleton();
+	if (!bPerson || !Stands || !Made || Made->LODRenderData.IsEmpty() || Stands->Bones != Ref.GetNum() || Stands->Keys.Num() < Stands->Bones) return Sole;
+	static TMap<TWeakObjectPtr<const USkeletalMesh>, float> Known;
+	if (const float* Had = Known.Find(Of)) return Sole = *Had;
+	TArray<FTransform> At;
+	At.Append(Stands->Keys.GetData(), Stands->Bones);
+	const float Low = LowestFoot(At);
+	// Anything far off is no foot.
+	if (Low < MAX_flt && FMath::Abs(Low - Sole) < 30.f) Sole = Low;
+	Known.Add(Of, Sole);
+	UE_LOG(LogAshActors, Verbose, TEXT("%s: soles at %.1f, the model at rest ends at %.1f"), *GetNameSafe(GetOwner()), Sole, Of->GetImportedBounds().GetBox().Min.Z);
+	return Sole;
+}
+
+// How low the skin of the feet comes in this pose; MAX_flt: no feet.
+float UAshPoseComponent::LowestFoot(const TArray<FTransform>& At) const
+{
+	const USkeletalMesh* Of = Cast<USkeletalMesh>(GetSkinnedAsset());
+	const FSkeletalMeshRenderData* Made = Of ? Of->GetResourceForRendering() : nullptr;
+	if (!Made || Made->LODRenderData.IsEmpty() || At.Num() != Of->GetRefSkeleton().GetNum()) return MAX_flt;
+	const FReferenceSkeleton& Ref = Of->GetRefSkeleton();
+	const FSkeletalMeshLODRenderData& L = Made->LODRenderData[0];
+	TArray<FMatrix44f> Now;
+	TArray<bool> bFoot;
+	for (int32 I = 0; I < Ref.GetNum(); ++I)
+	{
+		const FString Name = Ref.GetBoneName(I).ToString();
+		bFoot.Add(Name.Contains(TEXT("Foot")) || Name.Contains(TEXT("Toe")));
+		Now.Add(bFoot.Last() ? Of->GetRefBasesInvMatrix()[I] * FMatrix44f(Layers.InBody(At, I).ToMatrixWithScale()) : FMatrix44f::Identity);
+	}
+	float Low = MAX_flt;
+	const auto& Skin = L.SkinWeightVertexBuffer;
+	for (uint32 V = 0; V < L.StaticVertexBuffers.PositionVertexBuffer.GetNumVertices(); ++V)
+	{
+		float Z = 0.f, Sum = 0.f;
+		for (uint32 K = 0; K < 4; ++K)
+			if (const float W = float(Skin.GetBoneWeight(V, K)); W > 0.f)
+			{
+				const int32 B = int32(Skin.GetBoneIndex(V, K));
+				if (!bFoot.IsValidIndex(B) || !bFoot[B]) continue;
+				Z += W * Now[B].TransformPosition(L.StaticVertexBuffers.PositionVertexBuffer.VertexPosition(V)).Z;
+				Sum += W;
+			}
+		if (Sum > 0.6f * 65535.f) Low = FMath::Min(Low, Z / Sum);
+	}
+	return Low;
+}
+
 TArray<FTransform> UAshPoseComponent::LieLocals() const
 {
 	TArray<FTransform> Out;
@@ -477,7 +549,7 @@ void UAshPoseComponent::Live(float DeltaTime)
 	Ground = FMath::FInterpConstantTo(Ground, bStands ? Up : 0.f, DeltaTime, 4.f);
 	if (!bStands) return;
 	const float Tall = float(GetComponentScale().Z);
-	const float Floor = float(At.Z) + float(GetSkinnedAsset()->GetBounds().GetBox().Min.Z) * Tall;
+	const float Floor = float(At.Z) + (Stands ? Sole : float(GetSkinnedAsset()->GetBounds().GetBox().Min.Z)) * Tall;
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(AshFeet), false, Me);
 	for (int32 I = 0; I < 2; ++I)
 	{
@@ -1431,6 +1503,7 @@ void AshDress(AActor* A)
 	if (!Asset.Mesh || Mesh->GetSkinnedAsset() == Asset.Mesh) return;
 	const float At = Mesh->GetTime();
 	Mesh->SetSkinnedAssetAndUpdate(Asset.Mesh);
+	Mesh->Stand();
 	Mesh->Seek(At);
 	UE_LOG(LogAshActors, Display, TEXT("%s wears %s"), *RC->BaseId.ToString(), *Gone.RightChop(2));
 }
@@ -1478,7 +1551,7 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 		FCollisionQueryParams Query(NAME_None, false, A);
 		if (World->LineTraceSingleByChannel(Hit, At + FVector(0, 0, 100.f * kActorScale), At - FVector(0, 0, 1000.f * kActorScale), ECC_Visibility, Query))
 		{
-			const float MinZ = float(Asset.Mesh->GetImportedBounds().GetBox().Min.Z) * float(Scale.Z);
+			const float MinZ = Mesh->Stand(Cast<UAshClip>(Assets->Clip(S, "Idle"))) * float(Scale.Z);
 			A->SetActorLocation(FVector(At.X, At.Y, Hit.Location.Z - MinZ));
 		}
 	}

@@ -191,7 +191,7 @@ public:
 		case FriendHit:
 		{
 			const UAshCombatComponent* CC = R && R->GetOwner() ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
-			V = CC ? CC->FriendHits : 0;
+			V = CC ? CC->FriendlyHits() : 0;
 			return true;
 		}
 		case CreatureTarget:  // the one it fights is a creature

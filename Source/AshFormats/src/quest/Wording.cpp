@@ -121,13 +121,14 @@ std::string goalLine(const Entry& entry, const Step& step, const std::vector<con
     std::vector<Part> parts;
     for (const Goal* g : open) {
         Part p;
-        const Condition *dead = g->speak ? nullptr : find(*g, Test::Dead), *carried = find(*g, Test::Carried), *given = find(*g, Test::Given), *spoken = find(*g, Test::Spoken);
+        const Condition *dead = g->speak || g->cure ? nullptr : find(*g, Test::Dead), *carried = find(*g, Test::Carried), *given = find(*g, Test::Given), *spoken = find(*g, Test::Spoken);
         const bool inside = !cell.empty() && g->where == Where::Place && partOfPlace(cell, g->id);
         if (g->where == Where::Actor) {
             p.where = address(g->id, db, places, cell);
             const std::string name = who(g->id, 1, db, places);
             const std::string about = quest.empty() || dead ? std::string() : places.about(g->id, quest, stage, g->done);
-            if (dead && dead->id == g->id) p.verb = "Kill ", p.what = who(g->id, dead->number, db, places);
+            if (g->cure) p.verb = "Cure ", p.what = name;
+            else if (dead && dead->id == g->id) p.verb = "Kill ", p.what = who(g->id, dead->number, db, places);
             else if (dead) p.verb = "Kill ", p.what = who(dead->id, dead->number, db, places);
             else if (carried) p.verb = "Get ", p.what = thing(carried->id, carried->number, db), p.tail = " from " + name;
             else if (given) p.verb = "Give ", p.what = thing(given->id, given->number, db), p.tail = " to " + name;

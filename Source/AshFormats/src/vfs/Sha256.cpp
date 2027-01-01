@@ -1,6 +1,8 @@
 // SHA-256 as specified in FIPS 180-4.
 #include "ash/vfs/Sha256.h"
 
+#include "ash/vfs/OpenFile.h"
+
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -93,7 +95,7 @@ std::string Sha256::ofString(std::string_view s) {
 }
 
 bool Sha256::ofFile(const std::string& path, std::string& hexOut, std::string& err) {
-    std::FILE* f = std::fopen(path.c_str(), "rb");
+    std::FILE* f = vfs::openFile(path, "rb");
     if (!f) { err = "cannot open " + path; return false; }
     Sha256 h;
     std::vector<uint8_t> buf(1 << 20);

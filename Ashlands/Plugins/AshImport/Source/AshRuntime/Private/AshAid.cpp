@@ -79,6 +79,24 @@ void AshAid::Tick(UGameInstance* GI, float DeltaTime)
 	const UAshReferenceState* State = GI->GetSubsystem<UAshReferenceState>();
 
 	const TArray<UAshCombatComponent*> All = UAshCombatComponent::All(W);
+	// Somebody the player fell upon: their own people who come to see it only now.
+	for (UAshCombatComponent* V : All)
+	{
+		if (V->bCreature || V->IsDead() || !V->IsFighting() || V->GetTarget() != Player || !V->StruckByPlayerFirst()) continue;
+		const std::string Theirs = AidFaction(*D, V->GetOwner());
+		if (Theirs.empty() || (Talk->Factions.member(Theirs) && !Talk->Factions.expelled(Theirs))) continue;
+		for (UAshCombatComponent* H : All)
+		{
+			if (H == V || H->bCreature || H->IsDead() || H->IsFighting() || H->IsToldTo() || H->GetStats().ai.fight < 30 || H->GetStats().ai.flee >= 60) continue;
+			const UAshReferenceComponent* R = H->GetOwner()->FindComponentByClass<UAshReferenceComponent>();
+			if (!R || R->IsDisabled() || R->IsAdded() || Cb->IsGuard(*R) || AidPlayersOwn(H->GetOwner(), Player) || AidFaction(*D, H->GetOwner()) != Theirs) continue;
+			if (FVector::Dist(H->GetOwner()->GetActorLocation(), V->GetOwner()->GetActorLocation()) > kAidReach || GGaveUp.Contains(TPair<TWeakObjectPtr<UAshCombatComponent>, TWeakObjectPtr<UAshCombatComponent>>(H, V))) continue;
+			if (!H->CanSee(Player)) continue;
+			UE_LOG(LogAshAid, Display, TEXT("%s stands by %s"), *R->BaseId.ToString(), *V->GetOwner()->GetActorNameOrLabel());
+			H->StartCombat(Player);
+			H->Defends();
+		}
+	}
 	for (UAshCombatComponent* Foe : All)
 	{
 		// Only against whoever began it by themselves: a duel, an errand or a script's quarrel is nobody else's.
@@ -129,7 +147,9 @@ void AshAid::Witness(UGameInstance* GI, UAshCombatComponent& Who, AActor* Victim
 	if (Cb->IsGuard(*R) || AidPlayersOwn(Who.GetOwner(), Player)) return;  // guards arrest; friends look away
 	const std::string Mine = AidFaction(*D, Who.GetOwner());
 	const ash::combat::Stats& S = Who.GetStats();
+	// One of their own: whoever has any fight in them (30, as most do). If the player is one of them too, it is a quarrel in the house.
 	const bool bBrother = !Mine.empty() && Mine == AidFaction(*D, Victim);
-	if (int32(S.ai.fight) + (bBrother ? 20 : 0) >= 60 && S.ai.flee < 60) { Who.StartCombat(Player); Who.Defends(); }
+	const bool bHouse = bBrother && Talk->Factions.member(Mine) && !Talk->Factions.expelled(Mine);
+	if (int32(S.ai.fight) + (bBrother ? bHouse ? 20 : 30 : 0) >= 60 && S.ai.flee < 60) { Who.StartCombat(Player); Who.Defends(); }
 	else if (S.ai.flee >= 30) Who.Demoralize(Player);  // they run for it
 }

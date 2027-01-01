@@ -110,6 +110,11 @@ int main(int argc, char** argv) {
     land.ref(1, "in_v_arena_01", 14, 0, 707);
     land.ref(2, "ash_test_coin", 300, 0, -80);
     land.end();
+    land.room("Ashlands Test Cellar");
+    land.light();
+    land.ref(4, "in_v_arena_01", 14, 0, 707);
+    land.ref(5, "rat", 300, 0, -80);
+    land.end();
     land.room(pit);
     land.light();
     land.num("MVRF", {kOriginal | 466185}); land.str("CNAM", "Ashlands Test Room"); land.ref(kOriginal | 466185, "snat gro-ushug", 200, 200, -80);

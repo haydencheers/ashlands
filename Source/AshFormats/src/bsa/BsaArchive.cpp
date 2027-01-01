@@ -1,5 +1,7 @@
 #include "ash/bsa/BsaArchive.h"
 
+#include "ash/vfs/OpenFile.h"
+
 #include <utility>
 #include <cstring>
 
@@ -54,7 +56,7 @@ std::string BsaArchive::normalize(std::string_view p) {
 
 bool BsaArchive::open(const std::string& path, std::string& err) {
     path_ = path;
-    file_ = std::fopen(path.c_str(), "rb");
+    file_ = vfs::openFile(path, "rb");
     if (!file_) {
         err = "cannot open " + path;
         return false;

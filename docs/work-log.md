@@ -1179,3 +1179,19 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 - **Built:** folders that hold only models, pictures, sounds, music, films or an archive are mods by themselves, in the same list and order; saves do not depend on them. Music and films are looked for in the mods first. The piece of the main menu stays the game's (the owner's rule for menus).
 - **Written:** `MODS.md`, what works, what does not, how to put a mod in. `docs/plugins.md` keeps what was tried.
 - **Lua:** a design is being made from public documentation only.
+
+### Plugins: faults found by reading, and put right (1 January 2027)
+- **Found** while the Lua design was made ([plan-lua.md](plan-lua.md), section 8, 19 gaps). Put right at once:
+  - The dead of a seventh plugin came back to life and its chests filled at each change of place: its numbers were taken for those of things made in play. Now it goes by where a thing is from.
+  - One odd line of talk ended the whole talk of that plugin. Now that line alone is left out, and the page of plugins says so.
+  - Scripts' variables are saved with their names (save version 35), so that a new version of a plugin does not mix them up. Scripts of a plugin that is away are kept for its return.
+  - Scripts that cannot be read are named in the log. Folders with any letters can be opened. Broken files and those beyond the 126th are shown on the page, with the reason.
+- **Left:** letters beyond English in ids, some kinds of deleted records, sorting the list more easily, and the rest of the table.
+
+### From the owner's play in Balmora (1 January 2027)
+- **"Speak to" five people who are to be killed** (Larrius Varro): says "Kill" now. All entries of that kind were looked through by a script: seven more were wrong, four of them people or creatures to be *cured*, which is now said so (`"cure": true`).
+- **"Please be careful!" in the middle of a fight:** the first blow was counted as one among friends for the whole fight. Only those who are not fighting the player complain so now.
+- **Only one of the five fought back:** people of the same house or guild stand by each other with Fight 30 now (it was 40), also when they come to see it later; not if the player is one of them. My decision.
+- **A leg through a stool:** fighters looked for what is in their way at 60 cm and up. They feel at the shin as well, for what is too high to step on.
+- **Torches beside the fist:** they hung on the bone of the shield, which lies on the forearm. Now in the left fist, where the data has the right one hold a weapon.
+- **Argonians stood in the air:** people were set down by the lowest point of the model at rest. Now by the soles as they stand.

@@ -65,7 +65,7 @@ static TAutoConsoleVariable<float> CVarAshAutosaveMinutes(TEXT("Ash.AutosaveMinu
 namespace
 {
 constexpr uint32 kSaveMagic = 0x56534841;  // "AHSV"
-constexpr int32 kSaveVersion = 34;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water; 19 list edits and flags; 20 open doors, the light in hand; 21 whose game it is; 22 the strength of standing effects; 23 magic on others, deaths not yet noticed, hunters, weather to come; 24 where the living went; 25 health by level, whose magic it is; 26 things with a history of their own; 27 rooms seen and notes on the map; 28 what was heard of each topic; 31 opinions that wear off; 32 the breath one has left; 33 perks; 34 how the dragged dead lie. 2 and on are read
+constexpr int32 kSaveVersion = 35;  // 3 factions, level-ups, merchants; 4 magic; 5 moved references; 6 traps, tools, skill books; 7 followed quest; 8 quick keys; 9 item wear; 10 attribute changes; 11 companions; 12 death times; 13 weighted levels; 14 actors' changed stats; 15 levelled rolls; 16 werewolves; 17 AI orders; 18 posed objects and water; 19 list edits and flags; 20 open doors, the light in hand; 21 whose game it is; 22 the strength of standing effects; 23 magic on others, deaths not yet noticed, hunters, weather to come; 24 where the living went; 25 health by level, whose magic it is; 26 things with a history of their own; 27 rooms seen and notes on the map; 28 what was heard of each topic; 31 opinions that wear off; 32 the breath one has left; 33 perks; 34 how the dragged dead lie; 35 the names of scripts' variables. 2 and on are read
 constexpr int32 kSaveAutosaveSlots = 3;
 constexpr float kSaveDoorGapSeconds = 60.f;  // no door autosave sooner than this after the last one
 
@@ -246,6 +246,29 @@ struct FAshSaveData
 	FString Without;  // not saved: the plugins it was made with that are not loaded now
 	bool bFresh = false;  // not from a file: a new game
 
+	// Most scripts' names are the same many times over: each list of them once, and which one each has.
+	void SerializeLayouts(FArchive& A)
+	{
+		TArray<FString> Lists;
+		TMap<FString, int32> Seen, OfRef;
+		TArray<int32> OfScript;
+		if (A.IsSaving())
+		{
+			const auto Number = [&](const FString& L)
+			{
+				if (L.IsEmpty()) return -1;
+				if (const int32* Had = Seen.Find(L)) return *Had;
+				return Seen.Add(L, Lists.Add(L));
+			};
+			for (const auto& [Key, L] : Locals) if (const int32 N = Number(L.Layout); N >= 0) OfRef.Add(Key, N);
+			for (const FAshSavedScript& S : Scripts) OfScript.Add(Number(S.Locals.Layout));
+		}
+		A << Lists << OfRef << OfScript;
+		if (!A.IsLoading()) return;
+		for (const auto& [Key, N] : OfRef) if (FAshSavedLocals* L = Locals.Find(Key); L && Lists.IsValidIndex(N)) L->Layout = Lists[N];
+		for (int32 I = 0; I < FMath::Min(OfScript.Num(), Scripts.Num()); ++I) if (Lists.IsValidIndex(OfScript[I])) Scripts[I].Locals.Layout = Lists[OfScript[I]];
+	}
+
 	void Serialize(FArchive& A, int32 Version)
 	{
 		A << Content;
@@ -304,6 +327,7 @@ struct FAshSaveData
 		if (Version >= 32) A << Air;
 		if (Version >= 33) A << MarkMap2 << MarkLocation2 << BladePoison << BladeStrokes;
 		if (Version >= 34) A << Slack;
+		if (Version >= 35) SerializeLayouts(A);
 	}
 };
 
@@ -350,12 +374,16 @@ TArray<FString> SaveContent()
 	return Out;
 }
 
+// Running scripts of plugins that are not there now: kept as they came, so that they go on when the plugin is back.
+TArray<FAshSavedScript> ScriptsOfOthers;
+
 FAshSavedLocals SaveLocals(const ash::script::Locals& L)
 {
 	FAshSavedLocals Out;
 	Out.Shorts.Append(L.shorts.data(), int32(L.shorts.size()));
 	Out.Longs.Append(L.longs.data(), int32(L.longs.size()));
 	Out.Floats.Append(L.floats.data(), int32(L.floats.size()));
+	if (L.program()) Out.Layout = UTF8_TO_TCHAR(ash::script::layoutOf(*L.program()).c_str());
 	return Out;
 }
 }  // namespace
@@ -471,6 +499,7 @@ void UAshSaveSubsystem::CaptureState(FAshSaveData& D)
 	}
 	Ordered.Sort([](const auto& A, const auto& B) { return A.Key < B.Key; });
 	for (auto& P : Ordered) D.Scripts.Add(MoveTemp(P.Value));
+	D.Scripts.Append(ScriptsOfOthers);
 	D.SpellsAdded = S.SpellsAdded;
 	D.SpellsRemoved = S.SpellsRemoved;
 
@@ -823,6 +852,7 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 	S.SpellsAdded = D.SpellsAdded;
 	S.SpellsRemoved = D.SpellsRemoved;
 	S.ResetVm();  // no running scripts, then the saved ones
+	ScriptsOfOthers.Reset();
 	for (const FAshSavedScript& Sv : D.Scripts)
 	{
 		ash::script::RefHandle Target;
@@ -833,12 +863,10 @@ void UAshSaveSubsystem::ApplyPending(UWorld* World)
 			Target.id = H;
 		}
 		const std::string Id = SaveUtf8(Sv.Id);
-		if (!S.Vm->startScript(Id, Target)) continue;
+		if (!S.Vm->startScript(Id, Target)) { ScriptsOfOthers.Add(Sv); continue; }
 		if (ash::script::GlobalInstance* G = S.Vm->globalScript(Id))
 		{
-			if (size_t(Sv.Locals.Shorts.Num()) == G->locals.shorts.size()) G->locals.shorts.assign(Sv.Locals.Shorts.GetData(), Sv.Locals.Shorts.GetData() + Sv.Locals.Shorts.Num());
-			if (size_t(Sv.Locals.Longs.Num()) == G->locals.longs.size()) G->locals.longs.assign(Sv.Locals.Longs.GetData(), Sv.Locals.Longs.GetData() + Sv.Locals.Longs.Num());
-			if (size_t(Sv.Locals.Floats.Num()) == G->locals.floats.size()) G->locals.floats.assign(Sv.Locals.Floats.GetData(), Sv.Locals.Floats.GetData() + Sv.Locals.Floats.Num());
+			Sv.Locals.GiveTo(G->locals);
 		}
 		if (!Sv.bActive) S.Vm->stopScript(Id);
 	}

@@ -196,6 +196,7 @@ public:
     explicit DialogueDatabase(OverridePlacement p = OverridePlacement::KeepPosition) : placement_(p) {}
 
     // Merges a file's DIAL/INFO records; fileIndex is its load-order position.
+    // False if something in it made no sense: that alone is left out, `err` says how much and the first of it.
     bool addFile(const esm::EsmFile& file, uint16_t fileIndex, std::string& err);
 
     const Topic* find(std::string_view id) const;

@@ -1,5 +1,7 @@
 #include "ash/esm/EsmFile.h"
 
+#include "ash/vfs/OpenFile.h"
+
 #include <cstdio>
 
 namespace ash::esm {
@@ -68,7 +70,7 @@ std::string_view Record::id() const {
 }
 
 bool EsmFile::load(const std::string& path, EsmError& err) {
-    std::FILE* f = std::fopen(path.c_str(), "rb");
+    std::FILE* f = vfs::openFile(path, "rb");
     if (!f) {
         err = {"cannot open " + path, 0};
         return false;

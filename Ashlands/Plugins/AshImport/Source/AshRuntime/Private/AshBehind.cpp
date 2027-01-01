@@ -105,7 +105,7 @@ bool UAshBehindComponent::Build(const ash::esm::BaseObject* Weapon, bool bWeapon
 		else Body->SetSkinnedAssetAndUpdate(Asset.Mesh);
 		Body->SetUsingAbsoluteRotation(true);
 		Body->SetRelativeScale3D(Asset.Scale);
-		Sole = float(Asset.Mesh->GetImportedBounds().GetBox().Min.Z) * float(Asset.Scale.Z);
+		Sole = Body->Stand(Find(TEXT("Idle"))) * float(Asset.Scale.Z);
 		Playing = nullptr;
 		HeldModel.Reset();
 		TorchModel.Reset();
@@ -142,17 +142,17 @@ void UAshBehindComponent::Carry()
 		TorchModel = Model;
 		if (Torch) Torch->DestroyComponent();
 		Torch = nullptr;
-		if (UStaticMesh* Mesh = Lit ? UAshCombatSubsystem::ItemMesh(this, Model) : nullptr; Mesh && Body->GetBoneIndex(TEXT("Shield Bone")) != INDEX_NONE)
+		if (UStaticMesh* Mesh = Lit ? UAshCombatSubsystem::ItemMesh(this, Model) : nullptr; Mesh && Body->GetBoneIndex(TEXT("Left Hand")) != INDEX_NONE)
 		{
 			Torch = NewObject<UStaticMeshComponent>(GetOwner());
 			Torch->SetStaticMesh(Mesh);
 			Torch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Torch->SetupAttachment(Body, TEXT("Shield Bone"));
+			Torch->SetupAttachment(Body, TEXT("Left Hand"));
 			Torch->RegisterComponent();
 		}
 	}
 	Body->Holding = Lit ? Find(TEXT("Torch")) : nullptr;
-	if (Torch && Body->Holding) Torch->SetRelativeRotation(Body->Upright(Body->Holding, TEXT("Shield Bone")));
+	if (Torch && Body->Holding) Body->InLeftHand(Torch, Body->Holding);
 }
 
 // On the floor under the capsule, and turned: along with the eye when they walk, fight or cast, else only when one looks far round.

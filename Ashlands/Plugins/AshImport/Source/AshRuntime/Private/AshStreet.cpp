@@ -212,7 +212,7 @@ void AshStreet::Tick(UGameInstance* GI, float DeltaTime)
 		AActor* A = Wants[I].Who->GetOwner();
 		UAshPoseComponent* Pose = A->FindComponentByClass<UAshPoseComponent>();
 		if (HasTorch(A) || !Pose) continue;
-		const FName Hand(TEXT("Shield Bone"));
+		const FName Hand(TEXT("Left Hand"));
 		if (Pose->GetBoneIndex(Hand) == INDEX_NONE) continue;
 		UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(A, kTorchName);
 		if (UStaticMesh* Mesh = UAshCombatSubsystem::ItemMesh(A, UTF8_TO_TCHAR(Torch->model.c_str()))) M->SetStaticMesh(Mesh);
@@ -232,7 +232,7 @@ void AshStreet::Tick(UGameInstance* GI, float DeltaTime)
 		AshLook::DressLamp(L, 1.5f, true);
 		L->SetCastShadows(false);  // a town full of them
 		Pose->Holding = Wants[I].Who->TorchClip;
-		M->SetRelativeRotation(Pose->Upright(Pose->Holding, TEXT("Shield Bone")));
+		Pose->InLeftHand(M, Pose->Holding);
 		AshDress(A);  // the torch takes the place of a shield
 		UE_LOG(LogAshStreet, Verbose, TEXT("%s takes a torch"), *A->GetActorNameOrLabel());
 	}

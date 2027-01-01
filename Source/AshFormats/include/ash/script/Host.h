@@ -57,6 +57,11 @@ private:
     const Program* program_ = nullptr;
 };
 
+// The names of a script's variables in the order of their numbers: "a,b;c;d" (shorts; longs; floats), lower-cased. Kept with a save.
+ASH_API std::string layoutOf(const Program& p);
+// Gives `to` the values of an older version of its script, by name. Without a layout (older saves): by number, if there are as many.
+ASH_API void carryOver(Locals& to, std::span<const int16_t> shorts, std::span<const int32_t> longs, std::span<const float> floats, std::string_view layout);
+
 // Value conversions used for every store (spec §4).
 ASH_API int16_t toShort(double v);
 ASH_API int32_t toLong(double v);

@@ -126,6 +126,8 @@ public:
 	// The player is the one attacking them (call before they react).
 	void MarkStruckByPlayer() { if (!IsFighting()) bStruckFirst = true; }
 	bool AttackedPlayerFirst() const { return bBegan; }
+	bool StruckByPlayerFirst() const { return bStruckFirst && !bBegan; }
+	int32 FriendlyHits() const;  // 0 once they fight the player: then it was no mistake, and they no longer ask for care
 	bool bStruckFirst = false, bBegan = false;
 	bool bWasHit = false;       // GetAttacked, for good
 	bool IsStaggered() const { return State == EState::Stagger; }

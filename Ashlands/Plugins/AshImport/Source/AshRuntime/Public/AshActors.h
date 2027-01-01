@@ -55,6 +55,13 @@ public:
 	bool bPerson = false;
 	UPROPERTY() TObjectPtr<UAshClip> Holding;  // what the left arm does all the while: holds a torch
 	float ArmWeight() const { return Holds; }  // (tests)
+	// Where the soles are (cm, in the mesh) while one stands as in this clip. The model at rest is no measure: an Argonian's feet hang
+	// lower there, and they stood in the air (the owner, 1 January 2027). None: the clip named before, for another body.
+	float Stand(const UAshClip* Clip = nullptr);
+	float LowestFoot(const TArray<FTransform>& At) const;
+	UPROPERTY() TObjectPtr<const UAshClip> Stands;
+	float Sole = 0.f;
+	void InLeftHand(UStaticMeshComponent* Torch, const UAshClip* Clip);  // through the fist, and upright
 	FQuat Upright(const UAshClip* Clip, FName Bone) const;  // how a thing on this bone is turned to stand upright while the arm is held as in the clip
 	// The left arm as at the end of this clip, moved a little, whatever the rest does (the shield before one's own eyes). Not for people: theirs is Holding.
 	void Hold(UAshClip* Clip, float Weight, const FVector& Shift) { Held = Clip; Holds = Weight; HoldShift = Shift; HoldAt = 1.f; }

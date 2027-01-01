@@ -54,7 +54,7 @@ Ashlands/Mods/
 |---|---|
 | *Not loaded: it needs X, which is not there* | Another mod is missing. Its page says which |
 | *Not loaded: it needs X, which is switched off* | Switch that on too |
-| *It is damaged,* or *it is no plugin of this game* | The file is broken or made for another game |
+| *Cannot be used* | The file is broken, made for another game, or beyond the 126th; the row says which |
 | It is not in the list | It lies too deep: two folders below its own at most. Or it is a mod in Lua alone |
 | Switched on, and nothing changes | The game was not started again; a later mod changes the same; or the mod changes a rule that is ours |
 
@@ -82,7 +82,7 @@ There are two kinds, which do not understand each other. **Both are to come,** i
 2. **OpenMW's Lua,** the smaller and tidier of the two.
 3. **The script extender's Lua,** a part at a time, by the mods that are wanted. It will never be whole: part of it reaches into the original's program, which is not here.
 
-The plan: [docs/plan-mods.md](docs/plan-mods.md). What the two ask for: [docs/audit-mod-scripts.md](docs/audit-mod-scripts.md).
+The plan: [docs/plan-mods.md](docs/plan-mods.md). The design: [docs/plan-lua.md](docs/plan-lua.md). What the two ask for: [docs/audit-mod-scripts.md](docs/audit-mod-scripts.md).
 
 ## For those who make mods
 - The functions of the game's own language that can be used, and how to try them: [docs/console.md](docs/console.md).

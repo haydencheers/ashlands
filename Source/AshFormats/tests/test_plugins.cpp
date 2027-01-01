@@ -1,7 +1,9 @@
 // Plugins (spec/plugins.md), with small files of our own.
 #include "test.h"
 
+#include "ash/dialogue/Dialogue.h"
 #include "ash/esm/Plugins.h"
+#include "ash/script/Vm.h"
 #include "ash/esm/WorldDatabase.h"
 #include "ash/world/LandEdges.h"
 #include "ash/world/SeaFloor.h"
@@ -219,6 +221,63 @@ TEST(plugins_are_not_needed_for_a_mod_of_looks) {
     CHECK_EQ(again.size(), size_t(4));
     CHECK(again[0].slot == 1 && again[1].slot == 0 && again[3].slot == 0 && again[3].on);
     CHECK_EQ(orderPlugins(again, found, {"Morrowind.esm"}).load.size(), size_t(3));
+}
+
+TEST(plugins_keep_their_talk_but_for_what_makes_no_sense) {
+    Mod m({});
+    const auto topic = [&](const char* id, int kind) { m.begin("DIAL"); m.str("NAME", id); if (kind >= 0) m.raw("DATA", {uint8_t(kind)}); m.end(); };
+    const auto line = [&](const char* id, const char* odd, const char* condition) {
+        m.begin("INFO"); m.str("INAM", id); m.str("PNAM", ""); m.str("NNAM", ""); m.num("DATA", {0, 0, 0xffffff}); m.str("NAME", id);
+        if (*odd) m.num(odd, {1});
+        if (*condition) { m.str("SCVR", condition); m.num("INTV", {1}); }
+        m.end();
+    };
+    topic("bread", 0); line("one", "", ""); line("two", "XXXX", ""); line("three", "", "nonsense");
+    topic("water", -1); line("lost", "", "");   // new, and of no kind
+    topic("bread", -1); line("four", "", "");   // known already
+    topic("wine", 0); line("five", "", "");
+    ash::dialogue::DialogueDatabase db;
+    std::string err;
+    CHECK(!db.addFile(*m.file("Odd.esp"), 0, err));
+    CHECK(err.find("2 left out") != std::string::npos);
+    CHECK(db.find("bread") && db.find("bread")->responses.size() == 3);
+    CHECK(!db.find("water"));
+    CHECK(db.find("wine") && db.find("wine")->responses.size() == 1);
+}
+
+TEST(plugins_scripts_keep_their_variables_when_they_change) {
+    using namespace ash::script;
+    ScriptLibrary lib;
+    lib.addSource("old", "begin old\nshort a\nshort b\nlong c\nfloat d\nend\n");
+    lib.addSource("new", "begin new\nshort x\nshort B\nshort a\nfloat d\nfloat c\nend\n");
+    Locals was(*lib.find("old"));
+    was.shorts = {1, 2}; was.longs = {3}; was.floats = {4.5f};
+    CHECK(layoutOf(*lib.find("old")) == "a,b;c;d");
+    Locals now(*lib.find("new"));
+    carryOver(now, was.shorts, was.longs, was.floats, layoutOf(*lib.find("old")));
+    CHECK(now.shorts[0] == 0 && now.shorts[1] == 2 && now.shorts[2] == 1);
+    CHECK(now.floats[0] == 4.5f && now.floats[1] == 3.0f);  // it has become a broken number
+    Locals same(*lib.find("old"));
+    carryOver(same, was.shorts, was.longs, was.floats, "");  // a save from before names were kept
+    CHECK(same.shorts[1] == 2 && same.longs[0] == 3);
+    std::string told;
+    lib.onError = [&](const std::string& e) { told = e; };
+    lib.addSource("broken", "begin broken\nif (\nend\n");
+    CHECK(!lib.find("broken") && told.find("broken:") == 0);
+}
+
+TEST(plugins_lie_in_folders_with_any_letters) {
+    Folder dir;
+    const std::string name = "M\xC3\xB6" "bel \xC5\x81\xC3\xB3" "d\xC5\xBA";  // in UTF-8
+    const fs::path at = dir.at / fs::path(std::u8string(name.begin(), name.end()));
+    fs::create_directories(at);
+    Mod m({});
+    { std::ofstream out(at / "Plain.esp", std::ios::binary); out.write(reinterpret_cast<const char*>(m.out.data()), std::streamsize(m.out.size())); }
+    const std::vector<PluginFile> found = findPlugins(dir.at.generic_string());
+    CHECK_EQ(found.size(), size_t(1));
+    EsmFile f;
+    EsmError e;
+    CHECK(f.load(found.at(0).path, e));
 }
 
 TEST(plugins_cut_land_goes_on_beyond_its_edge) {

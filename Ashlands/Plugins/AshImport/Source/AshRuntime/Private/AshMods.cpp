@@ -14,6 +14,8 @@
 #include "ash/esm/Plugins.h"
 #include "ash/esm/WorldDatabase.h"
 
+#include <algorithm>
+
 DEFINE_LOG_CATEGORY_STATIC(LogAshMods, Log, All);
 
 namespace
@@ -32,6 +34,7 @@ struct FMods
 	FString AtStart;                      // the choices as they were when the game began
 	TArray<AshMods::FActive> Active;
 	TMap<FString, FString> Trouble;       // by name: why it is not loaded though switched on
+	TMap<FString, FString> Notes;         // by name: what was left out of one that is
 	int32 Chosen = 0;                     // the row in hand on the page
 } Mods;
 
@@ -78,7 +81,8 @@ void Read()
 	ash::esm::addFound(Mods.Choices, Mods.Found);
 	FString But;
 	FParse::Value(FCommandLine::Get(), TEXT("AshModsBut="), But);  // tests: all but these
-	if (bTest) for (PluginChoice& C : Mods.Choices) C.on = !But.Contains(ModsText(C.name));
+	// Tests have them from the seventh number on: those of things made in play begin there as well (AshRefill.cpp).
+	if (bTest) for (PluginChoice& C : Mods.Choices) { C.on = !But.Contains(ModsText(C.name)); if (C.slot) C.slot += 6; }
 	Mods.AtStart = ModsText(ash::esm::writeChoices(Mods.Choices));
 	Keep();
 	const ash::esm::PluginOrder O = ash::esm::orderPlugins(Mods.Choices, Mods.Found, Own());
@@ -123,6 +127,8 @@ void AshMods::Failed(const FString& Name, const FString& Why)
 	Mods.Active.RemoveAll([&](const FActive& A) { return A.Name == Name; });
 	UE_LOG(LogAshMods, Warning, TEXT("%s is not loaded: %s"), *Name, *Why);
 }
+
+void AshMods::Note(const FString& Name, const FString& What) { Mods.Notes.Add(Name, What); }
 
 void AshMods::Load(ash::esm::WorldDatabase& Db)
 {
@@ -208,7 +214,20 @@ void AshMods::Fill(const TSharedRef<SAshListWindow>& W, UGameInstance* GI, TFunc
 		FString Needs;
 		for (const std::string& M : F->masters) Needs += (Needs.IsEmpty() ? TEXT("Needs ") : TEXT(", ")) + ModsText(M);
 		if (!Needs.IsEmpty()) Row.Tip += (Row.Tip.IsEmpty() ? TEXT("") : TEXT("\n")) + Needs;
+		if (const FString* Less = Mods.Notes.Find(Name); C.on && Less) Row.Tip = *Less + TEXT("\n") + Row.Tip;
 		if (C.on && Why) Row.Tip = FString::Printf(TEXT("Not loaded: it %s.\n"), **Why) + Row.Tip;
+		Rows.Add(MoveTemp(Row));
+	}
+	// What lies there and cannot be in the list: broken files, and those for which there is no number left.
+	for (const PluginFile& F : Mods.Found)
+	{
+		if (std::any_of(Mods.Choices.begin(), Mods.Choices.end(), [&F](const PluginChoice& C) { return ash::esm::toLowerAscii(C.name) == ash::esm::toLowerAscii(F.name); })) continue;
+		++Shown;
+		FAshRow Row{ModsText(F.name), 0, false, []() {}};
+		Row.Note = TEXT("cannot be used");
+		Row.Tone = -1;
+		Row.Tip = F.error.empty() ? FString(TEXT("There is room for 126 plugins, counting all that were ever found. Remove a line of one you no longer have from Saved/Plugins.txt; saves made with it will not know its things."))
+			: FString::Printf(TEXT("Not loaded: %s."), *ModsText(F.error));
 		Rows.Add(MoveTemp(Row));
 	}
 	const bool bAny = Mods.Chosen >= 0 && Mods.Chosen < Many && FileOf(Mods.Choices[Mods.Chosen]);

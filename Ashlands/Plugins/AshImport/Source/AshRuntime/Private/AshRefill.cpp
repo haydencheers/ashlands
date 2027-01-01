@@ -18,7 +18,11 @@ DEFINE_LOG_CATEGORY_STATIC(LogAshRefill, Log, All);
 
 namespace
 {
-constexpr int32 kRefillMade = 0x7000000;  // reference numbers from here on are not the data's (UAshReferenceState::NextRefNum)
+// Made in play, not by the data: such a one has a word in the place of its cell. The number says nothing: a plugin's seventh slot has the same ones.
+bool RefillMade(const FString& Cell)
+{
+	return Cell == TEXT("made") || Cell == TEXT("shot") || Cell == TEXT("summon") || Cell == TEXT("foesummon");
+}
 
 struct FRefillKey
 {
@@ -95,7 +99,7 @@ AshRefill::EDue AshRefill::Due(UGameInstance* GI, const FString& Key)
 	const FRefillKey K(Key);
 	const ash::esm::BaseObject* Who = Db.findBase(TCHAR_TO_UTF8(*K.Id));
 	if (!Who) return EDue::Nothing;
-	const bool bMade = K.RefNum >= kRefillMade;
+	const bool bMade = RefillMade(K.Cell);
 	const bool bList = !bMade && Rolled(GI, K.Cell, K.RefNum).Equals(Key, ESearchCase::IgnoreCase);
 	const FRefillFacts& Facts = RefillFacts(*Sc);
 	const ash::world::Fate Fate = ash::world::fateOf(*Who, bList, Facts.Named);
@@ -140,7 +144,7 @@ void AshRefill::Clear(UGameInstance* GI, const FString& Key)
 	UE_LOG(LogAshRefill, Display, TEXT("The body of %s is gone"), *K.Id);
 	if (Key.StartsWith(TEXT("summon#"), ESearchCase::CaseSensitive)) return;  // remembered as dead until the spell is over (AshConjure), or another would come
 	Forget(GI, Key);
-	if (K.RefNum >= kRefillMade)
+	if (RefillMade(K.Cell))
 	{
 		// One that a script made is no more; from a list, it is kept under the list's name.
 		FString List;
@@ -166,7 +170,7 @@ void AshRefill::SettleList(UGameInstance* GI, const FString& Cell, int32 RefNum)
 		const float* Since = S.DiedAt.Find(List);
 		if (!Since) { NoteEmpty(GI, Cell, RefNum); return; }  // rolled before this was kept
 		const UAshScriptSubsystem* Sc = GI->GetSubsystem<UAshScriptSubsystem>();
-		if (RefNum >= kRefillMade || !Sc || !Sc->World() || RefillNow(GI) - *Since < Sc->World()->gameFloat("fCorpseRespawnDelay", 72.f)) return;
+		if (RefillMade(Cell) || !Sc || !Sc->World() || RefillNow(GI) - *Since < Sc->World()->gameFloat("fCorpseRespawnDelay", 72.f)) return;
 		S.DiedAt.Remove(List);
 		S.Rolls.Remove(List);
 		return;
@@ -214,7 +218,7 @@ void AshRefill::Sweep(UGameInstance* GI)
 		if (AshLively::IsKey(Key)) return false;
 		if (Key.StartsWith(TEXT("foesummon#"), ESearchCase::CaseSensitive)) return true;
 		const FRefillKey K(Key);
-		if (K.Id.IsEmpty() || K.RefNum < kRefillMade || S.Moved.Contains(Key)) return false;
+		if (K.Id.IsEmpty() || !RefillMade(K.Cell) || S.Moved.Contains(Key)) return false;
 		for (const auto& [Name, P] : S.Moved) if (P.RefNum == K.RefNum && P.Origin == K.Cell) return false;
 		return true;
 	};

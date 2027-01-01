@@ -485,12 +485,30 @@ private:
 		}
 		if (Head == TEXT("splashes") || Head == TEXT("splash-power")) { const UAshRippleSubsystem* S = World()->GetSubsystem<UAshRippleSubsystem>(); return N(!S ? 0.f : Head == TEXT("splashes") ? float(S->Splashes) : S->LastPower); }  // water thrown up so far; how fast the last went up
 		if (Head == TEXT("effects")) return Yes(AshBag::Effects(World()->GetGameInstance(), Rest));  // of a thing, as its page says them
+		if (Head == TEXT("in-the-air"))  // cm between the lowest of somebody's feet, as they are drawn, and what is under them
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshPoseComponent* Pose = R ? R->GetOwner()->FindComponentByClass<UAshPoseComponent>() : nullptr;
+			const float Lowest = Pose ? Pose->LowestFoot(Pose->BoneSpaceTransforms) : MAX_flt;
+			if (Lowest >= MAX_flt) return No(TEXT("no feet of ") + Rest);
+			const FVector Stood = R->GetOwner()->GetActorLocation();
+			FHitResult Hit;
+			if (!World()->LineTraceSingleByChannel(Hit, Stood + FVector(0, 0, 60), Stood - FVector(0, 0, 200), ECC_Visibility, FCollisionQueryParams(NAME_None, false, R->GetOwner()))) return No(TEXT("no ground"));
+			return N(Stood.Z + Lowest * Pose->GetComponentScale().Z - Hit.ImpactPoint.Z);
+		}
+		if (Head == TEXT("torch-off"))  // cm from the wrist to where the torch somebody carries is held
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			float Off = -1.f;
+			if (R) R->GetOwner()->ForEachComponent<UStaticMeshComponent>(false, [&](const UStaticMeshComponent* M) { if (M->GetAttachSocketName() == TEXT("Left Hand")) Off = float(M->GetRelativeLocation().Size()); });
+			return Off < 0.f ? No(TEXT("no torch in the left hand of ") + Rest) : N(Off);
+		}
 		if (Head == TEXT("torch-tilt"))  // degrees out of the upright of the torch somebody carries; "player" from behind
 		{
 			const UAshReferenceComponent* R = Rest == TEXT("player") ? nullptr : Ref(Rest);
 			const AActor* A = Rest == TEXT("player") ? static_cast<const AActor*>(P) : R ? R->GetOwner() : nullptr;
 			float Tilt = -1.f;
-			if (A) A->ForEachComponent<UStaticMeshComponent>(false, [&](const UStaticMeshComponent* M) { if (M->GetAttachSocketName() == TEXT("Shield Bone")) Tilt = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(float(M->GetUpVector().Z), -1.f, 1.f))); });
+			if (A) A->ForEachComponent<UStaticMeshComponent>(false, [&](const UStaticMeshComponent* M) { if (M->GetAttachSocketName() == TEXT("Left Hand")) Tilt = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(float(M->GetUpVector().Z), -1.f, 1.f))); });
 			return Tilt < 0.f ? No(TEXT("no torch in the hand of ") + Rest) : N(Tilt);
 		}
 		if (Head == TEXT("wall-near"))  // cm from the middle of somebody to the nearest upright wall at chest height, up to 100
@@ -646,6 +664,12 @@ private:
 		{
 			const UAshFirstPersonComponent* Arms = World() && World()->GetFirstPlayerController() && World()->GetFirstPlayerController()->GetPawn() ? World()->GetFirstPlayerController()->GetPawn()->FindComponentByClass<UAshFirstPersonComponent>() : nullptr;
 			return N(Arms && Arms->LastCast ? 1 : 0);
+		}
+		if (Head == TEXT("friendly-hits"))  // what those struck by mistake complain of
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshCombatComponent* Cc = R ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+			return N(Cc ? Cc->FriendlyHits() : -1);
 		}
 		if (Head == TEXT("busy"))  // fighting anybody
 		{

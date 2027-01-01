@@ -20,7 +20,9 @@ FAshSeat UAshRideComponent::SeatOf(const FString& Beast)
 	if (Beast.Contains(TEXT("kagouti")))
 	{
 		S.Bone = TEXT("Bip01 Spine");
-		S.Fore = -2.f;
+		S.Fore = -12.f;
+		S.FootDown = 48.f;   // above its haunches
+		S.FootFore = 20.f;
 		S.HandUp = 26.f;
 	}
 	return S;
@@ -92,7 +94,8 @@ void UAshRideComponent::Fit()
 		return Most;
 	};
 	Seat.KneeClear = float(Wide(14.0, 32.0, 22.0) + 8.0);
-	Seat.FootOut = float(Wide(32.0, Seat.FootDown + 8.0, Seat.FootFore) + 8.0);
+	// Not round the beast's own thighs: the feet hang before or above them.
+	Seat.FootOut = FMath::Min(float(Wide(32.0, Seat.FootDown + 8.0, Seat.FootFore) + 8.0), Seat.KneeClear + 12.f);
 	UE_LOG(LogTemp, Display, TEXT("Ride: back %.0f cm over the bone, %.0f wide at the knee, %.0f at the foot"), Top, Seat.KneeClear, Seat.FootOut);
 }
 

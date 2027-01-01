@@ -14,9 +14,6 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "AshWanderComponent.h"
 #include "Engine/SkinnedAsset.h"
-#include "Engine/SkeletalMesh.h"
-#include "Rendering/SkeletalMeshRenderData.h"
-#include "Rendering/SkeletalMeshLODRenderData.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "UObject/UObjectIterator.h"
@@ -37,6 +34,18 @@ FAshSeat UAshRideComponent::SeatOf(const FString& Beast)
 	return S;
 }
 
+void UAshRideComponent::TakeMeasure()
+{
+	UAshPoseComponent* B = Back.Get();
+	Under.Reset();
+	Fit(B, Seat, &Under, &Hide);
+	if (!B || !B->GetSkinnedAsset()) return;
+	const FReferenceSkeleton& Bones = B->GetSkinnedAsset()->GetRefSkeleton();
+	FTransform Rest = FTransform::Identity;
+	for (int32 I = Bones.FindBoneIndex(Seat.Bone); I != INDEX_NONE; I = Bones.GetParentIndex(I)) Rest = Rest * Bones.GetRefBonePose()[I];
+	HipsAt = Rest.GetLocation() + FVector(0.0, -Seat.Fore / B->GetComponentScale().Z, Seat.Up);
+}
+
 void UAshRideComponent::Mount(AActor* Beast)
 {
 	On = Beast;
@@ -44,67 +53,47 @@ void UAshRideComponent::Mount(AActor* Beast)
 	Rider = GetOwner()->FindComponentByClass<UAshPoseComponent>();
 	if (!Back.IsValid() || !Rider.IsValid()) return;
 	if (const UAshReferenceComponent* R = Beast->FindComponentByClass<UAshReferenceComponent>()) Seat = SeatOf(R->BaseId.ToString());
-	Fit();
+	TakeMeasure();
 	Where = FVector::ZeroVector;
 	AddTickPrerequisiteComponent(Back.Get());
 	Rider->AddTickPrerequisiteComponent(this);
 	Rider->Seat = Seat;
 }
 
-// The farthest point in which a line from From towards Way leaves the shape; less than nought: it does not meet it.
-static double RideOut(const TArray<FVector>& Corners, const FVector& From, const FVector& Way)
+void UAshRideComponent::Fit(const UAshPoseComponent* B, FAshSeat& Seat, TArray<FAshHideSpot>* Under, FAshHide* Kept)
 {
-	double Far = -1.0;
-	for (int32 I = 0; I + 2 < Corners.Num(); I += 3)
-	{
-		const FVector A = Corners[I], E1 = Corners[I + 1] - A, E2 = Corners[I + 2] - A, P = Way ^ E2;
-		const double Det = E1 | P;
-		if (FMath::Abs(Det) < 1e-9) continue;
-		const FVector T = From - A, Q = T ^ E1;
-		const double U = (T | P) / Det, V = (Way | Q) / Det, D = (E2 | Q) / Det;
-		if (U >= 0.0 && V >= 0.0 && U + V <= 1.0) Far = FMath::Max(Far, D);
-	}
-	return Far;
-}
-
-void UAshRideComponent::Fit()
-{
-	const UAshPoseComponent* B = Back.Get();
-	const USkeletalMesh* Mesh = B ? Cast<USkeletalMesh>(B->GetSkinnedAsset()) : nullptr;
-	const FSkeletalMeshRenderData* Data = Mesh ? Mesh->GetResourceForRendering() : nullptr;
-	if (!Data || Data->LODRenderData.IsEmpty()) return;
-	const FSkeletalMeshLODRenderData& L = Data->LODRenderData[0];
-	const FPositionVertexBuffer& Points = L.StaticVertexBuffers.PositionVertexBuffer;
-	const FRawStaticIndexBuffer16or32Interface* Index = L.MultiSizeIndexContainer.GetIndexBuffer();
-	if (!Index || !Points.GetVertexData()) { UE_LOG(LogTemp, Warning, TEXT("Ride: the shape of the beast cannot be read")); return; }
+	FAshHide Own;
+	FAshHide& Hide = Kept ? *Kept : Own;
+	const USkinnedAsset* Mesh = B ? B->GetSkinnedAsset() : nullptr;
+	if (!Mesh || !Hide.Read(B)) { UE_LOG(LogTemp, Warning, TEXT("Ride: the shape of the beast cannot be read")); return; }
 	const double Scale = B->GetComponentScale().Z;
-	TArray<FVector> Corners;
-	Corners.Reserve(Index->Num());
-	for (int32 I = 0; I < Index->Num(); ++I) Corners.Add(FVector(Points.VertexPosition(Index->Get(I))) * Scale);
 	const FReferenceSkeleton& Bones = Mesh->GetRefSkeleton();
-	FVector Bone = FVector::ZeroVector;
 	FTransform Rest = FTransform::Identity;
 	for (int32 I = Bones.FindBoneIndex(Seat.Bone); I != INDEX_NONE; I = Bones.GetParentIndex(I)) Rest = Rest * Bones.GetRefBonePose()[I];
-	Bone = Rest.GetLocation() * Scale;
-	// The back is highest anywhere under the seat.
+	const FVector Bone = Rest.GetLocation(), Mid = Bone - FVector(0.0, Seat.Fore / Scale, 0.0);
+	// The back is highest anywhere under the seat. These spots of the hide carry the rider: before, behind, left, right and between.
 	double Top = -1.0;
-	const FVector Mid = Bone - FVector(0.0, Seat.Fore, 0.0);
-	for (const double Y : {-14.0, -7.0, 0.0, 7.0, 14.0}) for (const double X : {-7.0, 0.0, 7.0}) Top = FMath::Max(Top, RideOut(Corners, Mid + FVector(X, Y, 0.0), FVector::UpVector));
-	if (Top < 0.0) return;
-	constexpr double kSeat = 11.0;  // from the skin to between the hip joints
+	for (const double Y : {-16.0, 0.0, 16.0}) for (const double X : {-9.0, 0.0, 9.0})
+	{
+		const FAshHideSpot S = Hide.Out(Mid + FVector(X, Y, 0.0) / Scale, FVector::UpVector);
+		if (!S.IsValid()) return;
+		Top = FMath::Max(Top, S.Far * Scale);
+		if (Under) Under->Add(S);
+	}
+	constexpr double kSeat = 11.0 + UAshSaddleComponent::kThick;  // from the skin to between the hip joints
 	Seat.Up = float((Top + kSeat) / Scale);
-	const FVector Hips = Mid + FVector(0.0, 0.0, Top + kSeat);
+	const FVector Hips = Mid * Scale + FVector(0.0, 0.0, Top + kSeat);
 	// How far out it is at most between these heights below the hips, along the leg.
 	const auto Wide = [&](double From, double To, double Ahead)
 	{
 		double Most = 0.0;
 		for (double Z = From; Z <= To; Z += 6.0) for (const double Y : {-8.0, 0.0, 8.0}) for (const double Way : {-1.0, 1.0})
-			Most = FMath::Max(Most, RideOut(Corners, FVector(0.0, Hips.Y - Ahead + Y, Hips.Z - Z), FVector(Way, 0.0, 0.0)));
+			Most = FMath::Max(Most, Hide.Out(FVector(0.0, Hips.Y - Ahead + Y, Hips.Z - Z) / Scale, FVector(Way, 0.0, 0.0)).Far * Scale);
 		return Most;
 	};
-	Seat.KneeClear = float(Wide(14.0, 32.0, 22.0) + 8.0);
+	Seat.KneeClear = float(Wide(16.0, 34.0, 22.0) + 9.5);
 	// Not round the beast's own thighs: the feet hang before or above them.
-	Seat.FootOut = FMath::Min(float(Wide(32.0, Seat.FootDown + 8.0, Seat.FootFore) + 8.0), Seat.KneeClear + 12.f);
+	Seat.FootOut = FMath::Min(float(Wide(34.0, Seat.FootDown + 8.0, Seat.FootFore) + 9.0), Seat.KneeClear + 12.f);
 	UE_LOG(LogTemp, Display, TEXT("Ride: back %.0f cm over the bone, %.0f wide at the knee, %.0f at the foot"), Top, Seat.KneeClear, Seat.FootOut);
 }
 
@@ -121,19 +110,25 @@ void UAshRideComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		R = Own ? Own->GetBody() : nullptr;
 	}
 	if (!B || !R || !B->GetSkinnedAsset()) return;
-	const FReferenceSkeleton& Bones = B->GetSkinnedAsset()->GetRefSkeleton();
-	const int32 At = Bones.FindBoneIndex(Seat.Bone);
-	if (At == INDEX_NONE) return;
-	FTransform Rest = FTransform::Identity;
-	for (int32 I = At; I != INDEX_NONE; I = Bones.GetParentIndex(I)) Rest = Rest * Bones.GetRefBonePose()[I];
-	const FTransform Now = B->GetBoneTransformByName(Seat.Bone, EBoneSpaces::ComponentSpace);
-	// Beasts face -Y, as people do.
-	const FQuat Turned = Now.GetRotation() * Rest.GetRotation().Inverse();
-	const FVector Here = Now.GetLocation() + Turned.RotateVector(FVector(0.0, -Seat.Fore, 0.0)) + FVector(0.0, 0.0, Seat.Up);
+	// They sit on the hide itself, not on a bone of it: the skin over the back is moved by several, and the gap went wider and narrower at each step (the owner).
+	if (Under.Num() != 9) return;
+	TArray<FMatrix44f> By;
+	Hide.Bones(B, By);
+	FVector Was[5] = {}, Is[5] = {};  // the middle, before, behind, left, right
+	for (int32 I = 0; I < 9; ++I)
+	{
+		const FVector A = Hide.Rest(Under[I]), N = Hide.Now(Under[I], By);
+		const int32 Row = I / 3, Col = I % 3;
+		Was[0] += A / 9.0; Is[0] += N / 9.0;
+		if (Row != 1) { Was[Row == 0 ? 1 : 2] += A / 3.0; Is[Row == 0 ? 1 : 2] += N / 3.0; }
+		if (Col != 1) { Was[Col == 0 ? 3 : 4] += A / 3.0; Is[Col == 0 ? 3 : 4] += N / 3.0; }
+	}
+	const FQuat Turned = FRotationMatrix::MakeFromXY(Is[1] - Is[2], Is[4] - Is[3]).ToQuat() * FRotationMatrix::MakeFromXY(Was[1] - Was[2], Was[4] - Was[3]).ToQuat().Inverse();
+	const FVector Here = Is[0] + Turned.RotateVector(HipsAt - Was[0]);
 	const FQuat Tilts = FQuat::Slerp(FQuat::Identity, Turned, Seat.Tilt);
-	// The hips give a little: they follow within a twentieth of a second.
+	// Only the lean is softened; the place is the hide's own, or one hovers.
 	const float Soft = Where.IsZero() ? 1.f : 1.f - FMath::Exp(-DeltaTime * 22.f);
-	Where = FMath::Lerp(Where, Here, Soft);
+	Where = Here;
 	Leans = FQuat::Slerp(Leans, Tilts, Soft).GetNormalized();
 	const FTransform To = B->GetComponentTransform();
 	R->Seat = Seat;
@@ -150,6 +145,7 @@ void AshRide::SetMine(const UAshReferenceComponent* R)
 	GMine.Add(R->Key());
 	// It has no quarrel with anybody any more.
 	if (UAshCombatComponent* C = R->GetOwner()->FindComponentByClass<UAshCombatComponent>()) { C->StopCombat(); C->SetComponentTickEnabled(false); }
+	UAshSaddleComponent::PutOn(R->GetOwner());
 }
 
 static AAshPlayerCharacter* RidePlayer(const UObject* Context)
@@ -215,7 +211,7 @@ bool UAshRideComponent::GetOn(AActor* Beast)
 	Back = Pose;
 	Foot = float(At.Z - G.ImpactPoint.Z);
 	Seat = SeatOf(Beast->FindComponentByClass<UAshReferenceComponent>() ? Beast->FindComponentByClass<UAshReferenceComponent>()->BaseId.ToString() : FString());
-	Fit();
+	TakeMeasure();
 	Where = FVector::ZeroVector;
 	Yaw = float(Beast->GetActorRotation().Yaw) - 90.f;
 	Speed = Pitch = 0.f;
@@ -409,6 +405,7 @@ static FAutoConsoleCommandWithWorldAndArgs GAshRiderCmd(TEXT("Ash.Rider"), TEXT(
 			if (UActorComponent* C = A->FindComponentByClass<UAshCombatComponent>()) C->SetComponentTickEnabled(false);
 		}
 		Person->SetActorEnableCollision(false);
+		UAshSaddleComponent::PutOn(Beast);
 		UAshRideComponent* R = NewObject<UAshRideComponent>(Person);
 		Person->AddInstanceComponent(R);
 		R->RegisterComponent();

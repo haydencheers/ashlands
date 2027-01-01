@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "AshPoseLayers.h"
+#include "AshSaddle.h"
 #include "Components/ActorComponent.h"
 #include "AshRide.generated.h"
 
@@ -39,11 +40,15 @@ public:
 	TWeakObjectPtr<AActor> On;
 	static FAshSeat SeatOf(const FString& Beast);  // by the id of its record
 	// Up and the legs by the beast's own shape, so that nothing of the rider is in it: how high its back is there, and how wide it is beside the knees and feet.
-	void Fit();
+	static void Fit(const UAshPoseComponent* Beast, FAshSeat& Seat, TArray<FAshHideSpot>* Under = nullptr, FAshHide* Kept = nullptr);
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
 	void Carry(float DeltaTime);
+	void TakeMeasure();
+	FAshHide Hide;
+	TArray<FAshHideSpot> Under;  // the spots of the hide that carry them
+	FVector HipsAt = FVector::ZeroVector;  // as the beast stands in its file
 	void Keep(AActor* Beast) const;  // where it stands now is where it is found again
 	bool bRiding = false, bWasBehind = false;
 	float Yaw = 0.f, Speed = 0.f, Foot = 0.f, Pitch = 0.f, CellIn = 0.f, Said = 0.f;

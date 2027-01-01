@@ -1065,14 +1065,43 @@ void BuildCover(FBuilder& B, UTexture* Swirl, EKind Kind)
 		"	Top += H * Sw[X].x * Sw[Y].y;\n"
 		"}\n"
 		"float Level = 1 / sqrt(1 + dot(Lean, Lean) / 5625);\n"
-		"float Up = smoothstep(0.42, 0.82, Level + (N1 - 0.5) * 0.3) * (1 - smoothstep(30, 120, Top + (N1 - 0.5) * 50)) * step(-0.1, N.z);\n"
+		"float Up = smoothstep(0.42, 0.82, Level + (N1 - 0.5) * 0.3) * (1 - smoothstep(30, 120, Top + (N1 - 0.5) * 50));\n"
+		// And none beneath: by how the surface faces over half a metre round about, as the picture of distances has it. Asked of each flat piece by itself, whole
+		// triangles of a rock that bulges were cut out, and one that stands upright could not decide (the owner, 2 January 2027, for the second time).
+		"float3 Round = N;\n"
+		"if (Lies > 0.01 && Far < 7000)\n"
+		"{\n"
+		"	float2 Px = Parameters.SvPosition.xy, Low2 = ResolvedView.ViewRectMin.xy, Size2 = ResolvedView.ViewSizeAndInvSize.xy;\n"
+		"	float3 Mid0 = 0, Sum3 = 0;\n"
+		"	float Pix = 0.5 * Size2.x * ResolvedView.ViewToClip[0][0] / max(Deep0, 1), Turn0 = FPatch::At(P.xy / 7 + P.z / 11) * 6.283;\n"
+		"	for (int Ring = 0; Ring < 3; ++Ring)\n"
+		"	{\n"
+		"		float Wide = Ring == 0 ? 14 : Ring == 1 ? 32 : 56;\n"
+		"		float3 First = 0, Last = 0;\n"
+		"		bool bHad = false, bFirst = false;\n"
+		"		for (int K = 0; K <= 8; ++K)\n"
+		"		{\n"
+		"			float2 Q = clamp(Px + (Ring == 0 && K == 0 ? float2(0, 0) : float2(cos(K * 0.7854 + Turn0), sin(K * 0.7854 + Turn0)) * Wide * Pix), Low2, Low2 + Size2 - 1);\n"
+		"			float D = CalcSceneDepth(uint2(Q));\n"
+		"			float2 Ndc = ((Q - Low2) / Size2 - 0.5) * float2(2, -2);\n"
+		"			float3 At3 = mul(float4(Ndc * D, D, 1), ResolvedView.ScreenToTranslatedWorld).xyz;\n"
+		"			if (Ring == 0 && K == 0) { Mid0 = At3; continue; }\n"
+		"			float3 Off = At3 - Mid0;\n"
+		"			bool bNear = dot(Off, Off) < Wide * Wide * 7;\n"  // not past the edge of the rock, to what lies behind it
+		"			if (bNear && bHad) Sum3 += cross(Last, Off) / (Wide * Wide);\n"
+		"			Last = Off; bHad = bNear;\n"
+		"		}\n"
+		"	}\n"
+		"	if (dot(Sum3, Sum3) > 1e-4) { Round = normalize(Sum3); Round *= dot(Round, N) < 0 ? -1 : 1; }\n"
+		"}\n"
+		"Up *= smoothstep(-0.2, 0.5, Round.z + (N1 - 0.5) * 0.3);\n"
 		"float Snow = smoothstep(N1 - 0.22, N1 + 0.22, Lies * 1.3) * Up * Open * Fade * Most * saturate(Lies * 4);\n"
 		"float Dark = lerp(0.17 + 0.05 * N1, 0.44, Damp) * Wet * Open * Fade * (N.z > -0.2 ? 1 : 0);\n"
 		"float All = 1 - (1 - Dark) * (1 - Snow);\n"
 		"return float4(Colour.rgb * Snow / max(All, 0.001), All);");
 	Code += bPuddle ? Stands : bShine ? Shine : Colour;
 	auto* Out = Hlsl(B, *Code, bShine ? CMOT_Float2 : CMOT_Float4,
-		{{TEXT("Hollows"), Low}, {TEXT("Here"), B.New<UMaterialExpressionWorldPosition>()}, {TEXT("Eye"), B.Vector(TEXT("Eye"), FLinearColor::Black)}, {TEXT("Mid"), B.Vector(TEXT("Mid"), FLinearColor::Black)}, {TEXT("Map"), HeightMap(B)}, {TEXT("Air"), Air},
+		{{TEXT("Deep0"), B.New<UMaterialExpressionSceneDepth>()}, {TEXT("Hollows"), Low}, {TEXT("Here"), B.New<UMaterialExpressionWorldPosition>()}, {TEXT("Eye"), B.Vector(TEXT("Eye"), FLinearColor::Black)}, {TEXT("Mid"), B.Vector(TEXT("Mid"), FLinearColor::Black)}, {TEXT("Map"), HeightMap(B)}, {TEXT("Air"), Air},
 			{TEXT("Sea"), B.Scalar(TEXT("Sea"), -1.0e6f)}, {TEXT("Wet"), B.Scalar(TEXT("Wet"), 0.f)}, {TEXT("Rain"), B.Scalar(TEXT("Rain"), 0.f)}, {TEXT("More"), B.Scalar(TEXT("More"), 0.f)}, {TEXT("Time"), B.New<UMaterialExpressionTime>()}, {TEXT("Lies"), B.Scalar(TEXT("Lies"), 0.f)}, {TEXT("Most"), B.Scalar(TEXT("Most"), 0.9f)}, {TEXT("Colour"), B.Vector(TEXT("Colour"), FLinearColor::White)}});
 	if (bPuddle)
 	{

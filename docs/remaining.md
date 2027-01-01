@@ -71,7 +71,7 @@ The owner said yes to perks, a dodge (no lock-on), stealth, objects and played l
 | 35 | Things with weight that fall and roll; placing them freely in one's own house | L |
 | 36 | A small skill-driven play for lockpicking and for persuasion | M |
 | 37 | Balance (notes: [plan-balance.md](plan-balance.md)): the endless gains of alchemy and enchanting, prices, races and signs. **Needed as well because every blow lands** (Remastered rules, no dice): more damage arrives than the numbers of the data reckon with, on both sides, so weapons, health and early fights want a pass of their own. For one: Velfred, level 17 with a steel battle axe, takes up to 53 off a level 1 with 40 health (the owner, 30 December). Noted by the owner on 30 December, who would rather not do it soon; no numbers changed | M |
-| 54 | Mounts: a beast to ride, to call, and to carry things. **The plan: [plan-mounts.md](plan-mounts.md)** (2 January 2027; nothing built) | L |
+| 54 | Mounts: a beast to ride, to call, and to carry things. **The plan: [plan-mounts.md](plan-mounts.md)** (2 January 2027; the first step of five is done) | L |
 
 ## 7. Richer world
 

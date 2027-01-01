@@ -1,6 +1,6 @@
 # Mounts
 
-A plan, 2 January 2027. **Nothing of it is built.** The wish is the owner's: crossing Vvardenfell on foot is slow. A mount one can call, that carries things as well: slow ones much, fast ones little. Guar and kagouti are named; whether one buys or catches them was left open.
+A plan, 2 January 2027. **The first step is done: how a rider looks.** Nobody can ride yet. The wish is the owner's: crossing Vvardenfell on foot is slow. A mount one can call, that carries things as well: slow ones much, fast ones little. Guar and kagouti are named; whether one buys or catches them was left open.
 Where it says *(proposed)*, it is our idea and waits for the owner.
 
 ## What the original's files give

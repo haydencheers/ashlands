@@ -20,6 +20,7 @@
 #include "AshInventory.h"
 #include "AshMessages.h"
 #include "AshReference.h"
+#include "AshRules.h"
 #include "AshScripts.h"
 #include "AshSky.h"
 #include "AshSpellShow.h"

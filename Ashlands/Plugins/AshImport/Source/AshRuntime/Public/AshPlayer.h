@@ -17,6 +17,7 @@ class ASHRUNTIME_API AAshPlayerCharacter : public ACharacter
 public:
 	UPROPERTY() TObjectPtr<class UAshRideComponent> Ride;  // while on a mount, or since (AshRide.h)
 	bool IsRiding() const;
+	void CallMount();
 	void SetEye(float Over, float Further) { EyeHeight = Over; Farther = Further; }
 	bool WasTurnedBack() const { return EdgeSaid > 0.f; }
 	float NearEdge() const { return EdgeClose; }  // 0 to 1: how close the end of a plugin's land is

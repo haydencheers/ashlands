@@ -69,6 +69,7 @@
 #include "AshOptions.h"
 #include "AshQuests.h"
 #include "AshPlayer.h"
+#include "AshRide.h"
 #include "AshReference.h"
 #include "AshSave.h"
 #include "AshScripts.h"
@@ -1086,6 +1087,8 @@ private:
 		}
 		if (Head == TEXT("riding")) { const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(P); return N(Me && Me->IsRiding() ? 1 : 0); }
 		if (Head == TEXT("eye-up")) { const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(P); return N(Me ? Me->OwnEye().Z - Me->GetActorLocation().Z + Me->GetSimpleCollisionHalfHeight() : 0.0); }  // cm over the ground one stands or rides on
+		if (Head == TEXT("mount-carries")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(AshRide::Carries(R)) : No(TEXT("no ") + Rest); }
+		if (Head == TEXT("saddled")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(R->GetOwner()->FindComponentByClass<UAshSaddleComponent>() ? 1 : 0) : No(TEXT("no ") + Rest); }
 		if (Head == TEXT("ride-speed")) { const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(P); return N(Me && Me->IsRiding() ? Me->GetVelocity().Size2D() : 0.f); }
 		if (Head == TEXT("after-another"))  // <id>: whether it is somebody other than the player they fight
 		{

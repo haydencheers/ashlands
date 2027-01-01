@@ -1,4 +1,5 @@
 #include "AshCombatComponent.h"
+#include "AshRide.h"
 #include "AshHold.h"
 #include "AshLimp.h"
 #include "AshPerks.h"
@@ -548,6 +549,7 @@ void UAshCombatComponent::EndSheathe()
 
 bool UAshCombatComponent::TakeHit(AActor* Attacker, float Damage, float FatigueDamage, bool bKnockdown)
 {
+	if (Ref && AshRide::IsMine(Ref)) return false;  // a mount is not lost (docs/plan-mounts.md)
 	if (State == EState::Peace && Attacker && Attacker == PlayerPawn(GetWorld())) { ++FriendHits; bStruckFirst = true; }
 	if (bDead) return false;
 	BuildStats();

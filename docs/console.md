@@ -59,8 +59,8 @@ The log is `Ashlands/Saved/Logs/Ashlands.log`; a packaged game has its own `Ashl
 | `Ash.Splash` | `[power]` | Water thrown up two metres ahead of you, from 200 (a step) to 750 (a leap off a bridge). | `Ash.Splash 700` |
 | `Ash.Strike` | `[seconds]` | A stroke of lightning now, in a thunderstorm; with a number it stands that long, for a picture. | `Ash.Strike 3` |
 | `Ash.View` | `behind|own [cm]` | Seen from behind, so many centimetres away (110 to 480), or from one's own eyes. In play: V, the wheel, or the View button held. | `Ash.View behind 300` |
-| `Ash.Mount` | `[guar\|kagouti\|alit]` | A mount of your own stands before you, outdoors. Look at it and press *use* to ride, *use* again to get off. **To try it out:** it is forgotten as yours when the game is closed. | `Ash.Mount guar` |
-| `Ash.Mine` | `<beast>` | The nearest beast of this kind is yours to ride. Forgotten as well. | `Ash.Mine guar` |
+| `Ash.Mount` | `[guar\|kagouti\|alit]` | A mount of your own stands before you, outdoors. Look at it and press *use* to ride, *use* again to get off. **Saved with the game.** Until they can be bought and caught. | `Ash.Mount guar` |
+| `Ash.Mine` | `<beast>` | The nearest beast of this kind is yours to ride. **Saved** as well. | `Ash.Mine guar` |
 
 ### Going somewhere
 | Command | Arguments | What it does | Example |

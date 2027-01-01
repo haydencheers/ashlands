@@ -5,7 +5,10 @@
 #include "AshBehind.h"
 #include "AshCells.h"
 #include "AshCombat.h"
+#include "AshInventory.h"
 #include "AshMessages.h"
+#include "AshScripts.h"
+#include "TimerManager.h"
 #include "AshPlayer.h"
 #include "AshReference.h"
 #include "AshUnits.h"
@@ -135,14 +138,25 @@ void UAshRideComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	R->SetWorldLocationAndRotation(To.TransformPosition(Where), To.GetRotation() * Leans);
 }
 
-static TSet<FString> GMine;  // the keys of the player's mounts
+static TArray<FString> GMine;  // the keys of the player's mounts, the last one ridden first
+static bool GResume = false;    // they sat on it when the game was saved
+static double GPressed = -1.0;
+static TWeakObjectPtr<UAshReferenceComponent> GAsked;
+static TWeakObjectPtr<AActor> GComing;
+static float GComingFor = 0.f;
 
 bool AshRide::IsMine(const UAshReferenceComponent* R) { return R && !GMine.IsEmpty() && GMine.Contains(R->Key()); }
 
 void AshRide::SetMine(const UAshReferenceComponent* R)
 {
 	if (!R || !R->GetOwner()) return;
-	GMine.Add(R->Key());
+	if (!GMine.Contains(R->Key()))
+	{
+		GMine.Insert(R->Key(), 0);
+		// Its bags are empty: what its kind has on it when it is hunted is not for the taking.
+		if (UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(R)) Inv->InventoryOf(R) = ash::items::Inventory();
+	}
+	if (UAshWanderComponent* W = R->GetOwner()->FindComponentByClass<UAshWanderComponent>()) W->SetComponentTickEnabled(false);  // it waits where it is left
 	// It has no quarrel with anybody any more.
 	if (UAshCombatComponent* C = R->GetOwner()->FindComponentByClass<UAshCombatComponent>()) { C->StopCombat(); C->SetComponentTickEnabled(false); }
 	UAshSaddleComponent::PutOn(R->GetOwner());
@@ -173,7 +187,159 @@ bool AshRide::GetOn(UAshReferenceComponent* R)
 		P->AddInstanceComponent(P->Ride);
 		P->Ride->RegisterComponent();
 	}
-	return P->Ride->GetOn(R->GetOwner());
+	if (!P->Ride->GetOn(R->GetOwner())) return false;
+	if (P->IsRiding() && GMine.Remove(R->Key()) > 0) GMine.Insert(R->Key(), 0);
+	if (GComing == R->GetOwner()) GComing.Reset();
+	return true;
+}
+
+float AshRide::Room(const UAshReferenceComponent* R)
+{
+	const FString Id = R ? R->BaseId.ToString() : FString();
+	return Id.Contains(TEXT("kagouti")) ? 60.f : Id.Contains(TEXT("alit")) ? 150.f : 400.f;
+}
+
+float AshRide::Carries(const UAshReferenceComponent* R)
+{
+	UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(R);
+	float Sum = 0.f;
+	if (Inv && R)
+		for (const ash::items::ItemStack& S : Inv->InventoryOf(R).stacks())
+			if (const ash::esm::BaseObject* B = Inv->ItemRecord(FString(UTF8_TO_TCHAR(S.id.c_str())))) Sum += (B->item ? B->item->weight : B->light ? B->light->weight : 0.f) * S.count;
+	return Sum;
+}
+
+void AshRide::OpenBags(const UObject* Context, UAshReferenceComponent* R)
+{
+	if (UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(Context); Inv && R) Inv->OpenContainer(R);
+}
+
+bool AshRide::Press(const UObject* Context, float Reach)
+{
+	GPressed = -1.0;
+	const AAshPlayerCharacter* P = RidePlayer(Context);
+	UAshReferenceComponent* R = nullptr;
+	if (P && P->IsRiding()) R = P->Ride->On.IsValid() ? P->Ride->On->FindComponentByClass<UAshReferenceComponent>() : nullptr;
+	else if (const UAshScriptSubsystem* Sc = UAshScriptSubsystem::Get(Context); Sc && P) R = Sc->FindActivationTarget(Cast<APlayerController>(P->GetController()), Reach);
+	if (!IsMine(R)) return false;
+	GAsked = R;
+	GPressed = P->GetWorld()->GetRealTimeSeconds();
+	FTimerHandle Later;
+	P->GetWorld()->GetTimerManager().SetTimer(Later, FTimerDelegate::CreateLambda([Weak = TWeakObjectPtr<const AAshPlayerCharacter>(P), When = GPressed]()
+	{
+		if (GPressed != When || !Weak.IsValid()) return;
+		GPressed = -1.0;
+		OpenBags(Weak.Get(), GAsked.Get());
+	}), 0.35f, false);
+	return true;
+}
+
+bool AshRide::Release(const UObject* Context)
+{
+	if (GPressed < 0.0) return false;
+	GPressed = -1.0;
+	if (!GetOff(Context)) if (UAshReferenceComponent* R = GAsked.Get()) GetOn(R);
+	return true;
+}
+
+TArray<FString> AshRide::Keep(const UObject* Context)
+{
+	TArray<FString> Out = GMine;
+	if (const AAshPlayerCharacter* P = RidePlayer(Context); P && P->IsRiding() && P->Ride->On.IsValid())
+	{
+		P->Ride->Keep(P->Ride->On.Get());
+		Out.Add(TEXT("!rides"));
+	}
+	return Out;
+}
+
+void AshRide::Begin(const TArray<FString>& Kept)
+{
+	GMine = Kept;
+	GResume = GMine.Remove(TEXT("!rides")) > 0;
+	GComing.Reset();
+	GPressed = -1.0;
+}
+
+bool AshRide::Call(const UObject* Context)
+{
+	AAshPlayerCharacter* P = RidePlayer(Context);
+	if (!P || P->IsRiding()) return false;
+	UWorld* W = P->GetWorld();
+	const auto Say = [Context](const TCHAR* Words) { if (UAshMessageSubsystem* M = UAshMessageSubsystem::Get(Context)) M->Show(Words); return false; };
+	if (GMine.IsEmpty()) return Say(TEXT("You have no mount."));
+	if (!FAshCellBuilder::IsExteriorUrl(W)) return Say(TEXT("It cannot hear you in here."));
+	if (P->IsSwimming()) return Say(TEXT("Not from the water."));
+	if (const UAshCombatSubsystem* C = UAshCombatSubsystem::Get(Context); C && C->AnyoneFighting()) return Say(TEXT("It will not come while there is a fight."));
+	UAshReferenceState* State = UAshReferenceState::Get(Context);
+	if (!State) return false;
+	const FVector Me = P->GetActorLocation();
+	AActor* Beast = nullptr;
+	for (TObjectIterator<UAshReferenceComponent> It; It && !Beast; ++It)
+		if (It->GetWorld() == W && It->IsRegistered() && It->GetOwner() && !It->IsDisabled() && It->Key() == GMine[0]) Beast = It->GetOwner();
+	if (Beast && FVector::Dist(Beast->GetActorLocation(), Me) < 350.0) return true;  // it is here
+	if (!Beast || FVector::Dist(Beast->GetActorLocation(), Me) > 4500.0)
+	{
+		const FAshPlacement* Known = State->Moved.Find(GMine[0]);
+		if (!Known && !Beast) return Say(TEXT("It does not come."));
+		// From out of sight, where there is ground it can stand on and a way to here.
+		const float View = float(P->GetControlRotation().Yaw);
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(AshRideCall), false, P);
+		TOptional<FVector> From;
+		for (const float Far : {2600.f, 1900.f, 1200.f, 600.f})
+			for (const float Way : {180.f, 150.f, -150.f, 120.f, -120.f, 90.f, -90.f, 50.f, -50.f, 0.f})
+			{
+				if (From) break;
+				const FVector At = Me + FRotator(0.f, View + Way, 0.f).Vector() * Far;
+				FHitResult G, Wall;
+				if (!W->LineTraceSingleByChannel(G, At + FVector(0, 0, 900), At - FVector(0, 0, 1500), ECC_Visibility, Q) || G.ImpactNormal.Z < 0.75f) continue;
+				if (P->HasWater() && P->GetWaterLevel() - G.ImpactPoint.Z > 60.f) continue;
+				if (FMath::Abs(G.ImpactPoint.Z - Me.Z) > Far * 0.45f) continue;
+				if (W->OverlapBlockingTestByChannel(G.ImpactPoint + FVector(0, 0, 160), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(60.f, 120.f), Q)) continue;
+				if (Far > 700.f && W->SweepSingleByChannel(Wall, G.ImpactPoint + FVector(0, 0, 170), Me + FVector(0, 0, 60), FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(40.f), Q)) continue;
+				From = G.ImpactPoint;
+			}
+		if (!From) return Say(TEXT("There is no way to you for it here."));
+		FAshPlacement To;
+		if (Known) To = *Known;
+		else if (const UAshReferenceComponent* R = Beast->FindComponentByClass<UAshReferenceComponent>()) { To.BaseId = R->BaseId.ToString(); To.Origin = R->Cell; To.RefNum = R->RefNum; }
+		To.Position = FVector(From->X, -From->Y, From->Z) / AshConvert::DefaultUnitScale;
+		To.Cell = FAshCellBuilder::CellLabel(W, To.Position, true);
+		State->Moved.Add(GMine[0], To);
+		if (Beast) Beast->Destroy();
+		FAshCellBuilder::Spawn(W, GMine[0], To);
+		Beast = nullptr;
+		for (TObjectIterator<UAshReferenceComponent> It; It && !Beast; ++It)
+			if (It->GetWorld() == W && It->IsRegistered() && It->GetOwner() && !It->GetOwner()->IsActorBeingDestroyed() && It->Key() == GMine[0]) Beast = It->GetOwner();
+		if (!Beast) return Say(TEXT("It does not come."));
+		SetMine(Beast->FindComponentByClass<UAshReferenceComponent>());
+	}
+	GComing = Beast;
+	GComingFor = 0.f;
+	if (UAshWanderComponent* Walks = Beast->FindComponentByClass<UAshWanderComponent>()) Walks->AiFollow(P, 0.f, FVector::ZeroVector, FString());
+	UE_LOG(LogTemp, Display, TEXT("Ride: %s comes, from %.0f m"), *GMine[0], FVector::Dist(Beast->GetActorLocation(), Me) / 100.0);
+	return true;
+}
+
+void AshRide::Tick(AActor* Beast, float DeltaTime)
+{
+	AAshPlayerCharacter* P = RidePlayer(Beast);
+	if (!P) return;
+	if (GResume && !GMine.IsEmpty())
+		if (UAshReferenceComponent* R = Beast->FindComponentByClass<UAshReferenceComponent>(); R && R->Key() == GMine[0] && P->GetWorld()->GetTimeSeconds() > 0.5)
+		{
+			GResume = false;
+			if (FVector::Dist(Beast->GetActorLocation(), P->GetActorLocation()) < 600.0) GetOn(R);
+		}
+	if (GComing != Beast) return;
+	GComingFor += DeltaTime;
+	const double Far = FVector::Dist2D(Beast->GetActorLocation(), P->GetActorLocation());
+	if (Far > 340.0 && GComingFor < 25.f) return;
+	GComing.Reset();
+	UAshWanderComponent* W = Beast->FindComponentByClass<UAshWanderComponent>();
+	if (W) { W->AiWander(0.f, 0.f); W->SetComponentTickEnabled(false); }
+	if (UAshPoseComponent* Pose = Beast->FindComponentByClass<UAshPoseComponent>(); Pose && W) { Pose->Play(Cast<UAshClip>(W->Idle), true); Pose->Rate = 1.f; }
+	if (P->Ride) P->Ride->Keep(Beast);
 }
 
 namespace

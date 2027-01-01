@@ -18,6 +18,17 @@ namespace AshRide
 	bool GetOn(UAshReferenceComponent* R);         // by the key that uses things
 	bool GetOff(const UObject* Context);           // false: they do not ride
 	bool Riding(const UObject* Context);
+	bool Call(const UObject* Context);             // the one ridden last comes running
+	// The use button held at one's mount, or while riding: its bags. Press: true if that is for us; Release: true if it was ours (a tap rides or gets off).
+	bool Press(const UObject* Context, float Reach);
+	bool Release(const UObject* Context);
+	float Room(const UAshReferenceComponent* R);   // how much it carries
+	float Carries(const UAshReferenceComponent* R);
+	void OpenBags(const UObject* Context, UAshReferenceComponent* R);
+	// For a save: the keys of the mounts, the one that comes when called first.
+	TArray<FString> Keep(const UObject* Context);
+	void Begin(const TArray<FString>& Kept);
+	void Tick(AActor* Beast, float DeltaTime);     // of every mount (AshSaddle.cpp)
 }
 
 UCLASS()
@@ -45,6 +56,8 @@ public:
 
 private:
 	void Carry(float DeltaTime);
+	friend TArray<FString> AshRide::Keep(const UObject*);
+	friend void AshRide::Tick(AActor*, float);
 	void TakeMeasure();
 	FAshHide Hide;
 	TArray<FAshHideSpot> Under;  // the spots of the hide that carry them

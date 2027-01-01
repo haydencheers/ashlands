@@ -304,6 +304,7 @@ void UAshTravelSubsystem::OnActivatePressed()
 	if (!W) return;
 	// What can be lifted waits for what the hand does: a tap uses it, holding on lifts it.
 	const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
+	if (AshRide::Press(this, Reach)) return;
 	if (AshHold::Press(W->GetFirstPlayerController(), Reach + (Mg ? Mg->Total(ash::magic::fx::Telekinesis) * 30.48f : 0.f))) return;
 	Activate(W->GetFirstPlayerController());
 }
@@ -311,6 +312,7 @@ void UAshTravelSubsystem::OnActivatePressed()
 void UAshTravelSubsystem::OnActivateReleased()
 {
 	UWorld* W = GetWorld();
+	if (W && AshRide::Release(this)) return;
 	if (!W || !AshHold::Release(W->GetFirstPlayerController())) return;
 	if (const UAshScriptSubsystem* Sc = UAshScriptSubsystem::Get(this); Sc && Sc->IsMenuMode()) return;
 	Activate(W->GetFirstPlayerController());

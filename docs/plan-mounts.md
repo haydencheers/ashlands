@@ -1,6 +1,6 @@
 # Mounts
 
-A plan, 2 January 2027. **The first two steps are done: how a rider looks, and riding.** To try it: `Ash.Mount guar` in the console, outdoors. The wish is the owner's: crossing Vvardenfell on foot is slow. A mount one can call, that carries things as well: slow ones much, fast ones little. Guar and kagouti are named; whether one buys or catches them was left open.
+A plan, 2 January 2027. **The first three steps are done: how a rider looks, riding, and the call, the bags and saves; and the saddle of the fourth.** To try it: `Ash.Mount guar` in the console, outdoors. The wish is the owner's: crossing Vvardenfell on foot is slow. A mount one can call, that carries things as well: slow ones much, fast ones little. Guar and kagouti are named; whether one buys or catches them was left open.
 Where it says *(proposed)*, it is our idea and waits for the owner.
 
 ## What the original's files give
@@ -48,7 +48,21 @@ Catching:
 
 Anybody can do it: a fighter with fists or a scroll, a mage with a spell. Beasts that belong to somebody are theft. The ill and the blighted do not take a saddle.
 
-## Calling, and where it stays
+## The saddle, as it is built
+The rider was tied to one bone of the back, and the skin there is moved by several: the gap under them went wider and narrower at each step, as the owner saw, who took the saddle for the hardest part. So:
+- **The rider sits on the hide.** Nine spots of it under the seat are followed as they move (`FAshHide`).
+- **The saddle is no model.** It is shaped from the back it lies on, a little thicker, and bends with the same bones (`AshSaddle.cpp`): a rug, a seat raised before and behind, two girths close under the belly, stirrups about the feet. It fits any beast by itself, and there is never a gap.
+- Its pictures are the original's: a striped rug and guar leather, from the player's own files. An art pack that changes those changes the saddle.
+- No reins yet: the hands hold nothing.
+
+## The call, the bags and saves, as they are built
+- **Call:** B, or LT held and the right stick pressed. It comes from behind one's back, out of sight, 6 to 26 m off, and stops beside one. Not indoors, not from the water, not while anybody fights. The one ridden last comes.
+- **Bags:** the use button held at it, or while riding. Guar 400, alit 150, kagouti 60. The window says how much of it is taken.
+- **Saved** with the game (version 37): which are yours, what they carry, where they stand, and whether one sits on it.
+- **It cannot be hurt.** Simpler than running off and coming back after a day, as was planned.
+- It waits where it is left, and does not wander.
+
+## Calling, and where it stays (the plan)
 - **A call** on the quick wheel or a key. It comes running from out of sight, within some seconds, to where there is room. Not indoors, not in deep water, not while one fights.
 - **Left alone** it waits where one got off. Going indoors, by strider, boat or spell leaves it; calling brings it from anywhere.
 - **One follows you at a time;** others wait where they were bought or caught, or at a herder's.
@@ -59,7 +73,7 @@ Anybody can do it: a fighter with fists or a scroll, a mage with a spell. Beasts
 - **It goes where its head points,** and turns that towards where the stick or the keys say, as seen by the eye: quickly on the spot, in an arc at a run. Walking and running as on foot, by the same key.
 - The player stays the one who moves, taller and broader for the while; the beast is carried along under them and leans with the slope. So hills, the map, the coming of the land and everything else work as on foot.
 - It stops before deep water, and does not go indoors. Seen from behind by itself when one gets on; the view can be changed.
-- **Left for later:** it is not remembered as yours after the game is closed (step 3); jumping; a rider's weapon and shield on their back; its own sounds at a run were not listened to.
+- **Left for later:** jumping; a rider's weapon and shield on their back; its own sounds at a run were not listened to.
 
 ## Carrying
 Its bags open like a chest, by the same button as talking, standing beside it, or in the saddle. What it carries does not weigh on the player. Full, it does not take more, and it never slows.

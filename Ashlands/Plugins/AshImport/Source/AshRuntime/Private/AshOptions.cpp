@@ -386,7 +386,7 @@ const TArray<FBinding>& Bindings()
 		{TEXT("Activate"), EKeys::E, kInGame, 1}, {TEXT("Rest"), EKeys::T, kInGame, 1}, {TEXT("Inventory"), EKeys::I, kEverywhere, 1}, {TEXT("Inventory, second key"), EKeys::Tab, kEverywhere, 1},
 		{TEXT("Character"), EKeys::C, kEverywhere, 1}, {TEXT("Magic"), EKeys::M, kEverywhere, 1}, {TEXT("Journal"), EKeys::J, kEverywhere, 1}, {TEXT("Map"), EKeys::N, kEverywhere, 1},
 		{TEXT("Game menu"), EKeys::Escape, kInGame, 1}, {TEXT("Quick save"), EKeys::F5, kInGame, 1}, {TEXT("Quick load"), EKeys::F9, kInGame, 1},
-		{TEXT("View"), EKeys::V, kInGame, 1}, {TEXT("Quick wheel"), EKeys::G, kInGame}, {TEXT("Hide the display"), EKeys::H, kInGame, 1}, {TEXT("Take a picture"), EKeys::F12, kInGame, 1},
+		{TEXT("View"), EKeys::V, kInGame, 1}, {TEXT("Quick wheel"), EKeys::G, kInGame}, {TEXT("Call your mount"), EKeys::B, kInGame, 1}, {TEXT("Hide the display"), EKeys::H, kInGame, 1}, {TEXT("Take a picture"), EKeys::F12, kInGame, 1},
 		{TEXT("In windows, take all"), EKeys::E, kInWindows, 1}, {TEXT("In windows, drop or note"), EKeys::R, kInWindows, 1}, {TEXT("In windows, page back"), EKeys::Q, kInWindows, 1},
 		{TEXT("In windows, page on"), EKeys::F, kInWindows, 1}, {TEXT("In windows, compare"), EKeys::X, kInWindows, 1}, {TEXT("In windows, pictures"), EKeys::G, kInWindows, 1},
 		{TEXT("In windows, sort"), EKeys::V, kInWindows, 1}, {TEXT("In windows, near or far map"), EKeys::L, kInWindows, 1},

@@ -139,6 +139,7 @@ bool AshHandy::WithTrigger(APlayerController* PC, const FKey& Key)
 	else if (Key == EKeys::Gamepad_Special_Right) TakePicture(GI);
 	else if (Key == EKeys::Gamepad_LeftShoulder && P) P->QuickSave();
 	else if (Key == EKeys::Gamepad_LeftThumbstick && P) P->ToggleAutoMove();
+	else if (Key == EKeys::Gamepad_RightThumbstick && P) P->CallMount();
 	else return false;
 	return true;
 }

@@ -135,6 +135,7 @@ void AAshPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(AshOptions::Key(TEXT("Pad next spell")), IE_Pressed, this, &AAshPlayerCharacter::PadKey<2>);
 	Input->BindKey(AshOptions::Key(TEXT("Pad rest")), IE_Pressed, this, &AAshPlayerCharacter::PadKey<3>);
 	Input->BindKey(AshOptions::Key(TEXT("Pad quick wheel")), IE_Pressed, this, &AAshPlayerCharacter::PadKey<4>);
+	Input->BindKey(AshOptions::Key(TEXT("Call your mount")), IE_Pressed, this, &AAshPlayerCharacter::CallMount);
 	Input->BindKey(AshOptions::Key(TEXT("Quick wheel")), IE_Pressed, this, &AAshPlayerCharacter::OpenWheel);
 	Input->BindKey(AshOptions::Key(TEXT("Character")), IE_Pressed, this, &AAshPlayerCharacter::ToggleSheet);
 	Input->BindKey(AshOptions::Key(TEXT("Quick key 1")), IE_Pressed, this, &AAshPlayerCharacter::QuickKey<1>);
@@ -610,6 +611,12 @@ void AAshPlayerCharacter::UpdateFooting(float DeltaTime, FVector2D& In, float& I
 		View.Roll = 28.f * Soft;
 		C->SetControlRotation(View);
 	}
+}
+
+void AAshPlayerCharacter::CallMount()
+{
+	if (const UAshScriptSubsystem* Sc = UAshScriptSubsystem::Get(this); Sc && Sc->IsMenuMode()) return;
+	AshRide::Call(this);
 }
 
 bool AAshPlayerCharacter::IsRiding() const { return Ride && Ride->Riding(); }
@@ -1198,6 +1205,7 @@ void AAshPlayerCharacter::UpdatePad(float DeltaTime, FVector2D& In)
 
 void AAshPlayerCharacter::ToggleSneak()
 {
+	if (AshHandy::WithTrigger(Cast<APlayerController>(GetController()), AshOptions::Key(TEXT("Pad sneak")))) return;
 	if (bPadSneak) SneakReleased();
 	else SneakPressed();
 	bPadSneak = !bPadSneak;

@@ -179,6 +179,7 @@ All of them can be changed in the options, which also show the full list.
 | Draw or put away the weapon | X | F |
 | Cast | RB | Q |
 | Quick wheel | LB, held | G, held |
+| Call your mount | LT held and right stick click | B |
 | Next weapon, next spell | D-pad left, right | ] and = |
 | Character menu | B | I, C, M |
 | Journal | D-pad up | J |

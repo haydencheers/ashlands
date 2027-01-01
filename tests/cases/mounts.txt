@@ -77,3 +77,85 @@ press E
 wait riding == 0 within 2
 pause 2
 expect distance kagouti < 300
+
+# Called from far off it comes running, and stops beside one.
+case: a-mount-comes-when-called
+cell: Seyda Neen, Arrille's Tradehouse
+go outdoors by 9000 -58000 2500
+run Player->SetHealth 9000
+pause 4
+do Ash.Mount kagouti
+pause 0.5
+go outdoors by 1500 -58500 2500
+run Player->SetHealth 9000
+pause 4
+press B
+pause 1
+expect here kagouti >= 1
+wait distance kagouti < 420 within 25
+expect saddled kagouti == 1
+face kagouti
+pause 0.3
+press E
+wait riding == 1 within 2
+
+# Not indoors, and nothing comes to whom nothing belongs.
+case: no-mount-to-call
+cell: Seyda Neen, Arrille's Tradehouse
+go outdoors by 9000 -58000 2500
+run Player->SetHealth 9000
+pause 3
+press B
+pause 1
+expect here kagouti == 0
+expect riding == 0
+
+# The button held opens its bags. They hold so much and no more.
+case: a-guar-has-bags
+cell: Seyda Neen, Arrille's Tradehouse
+go outdoors by 9000 -58000 2500
+run Player->SetHealth 9000
+pause 4
+do Ash.Mount guar
+run Player->AddItem "iron longsword" 1
+pause 0.5
+face guar
+pause 0.3
+expect focus ~ held for its bags
+expect mount-carries guar == 0
+do Ash.PadHold Gamepad_FaceButton_Bottom 1
+wait inventory-open == 1 within 2
+do Ash.PadHold Gamepad_FaceButton_Bottom 0
+do Ash.Stow iron longsword
+pause 0.3
+expect mount-carries guar > 10
+expect item iron longsword == 0
+do Ash.Pad Escape
+wait inventory-open == 0 within 2
+expect riding == 0
+
+# It is still yours after a save, with what it carries, and one sits on it if one did.
+case: a-mount-is-kept-in-a-save
+cell: Seyda Neen, Arrille's Tradehouse
+go outdoors by 9000 -58000 2500
+run Player->SetHealth 9000
+pause 4
+do Ash.Mount guar
+pause 0.5
+face guar
+pause 0.3
+press E
+wait riding == 1 within 2
+do Ash.Move 1 0 3
+pause 4
+do Ash.Save mount-test
+pause 1
+press E
+wait riding == 0 within 2
+do Ash.Load mount-test
+pause 3
+wait riding == 1 within 15
+press E
+wait riding == 0 within 2
+expect saddled guar == 1
+expect distance guar < 260

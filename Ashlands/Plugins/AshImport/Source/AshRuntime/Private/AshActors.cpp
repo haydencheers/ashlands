@@ -1,4 +1,5 @@
 #include "AshActors.h"
+#include "AshRide.h"
 #include "AshDrift.h"
 #include "AshWear.h"
 #include "AshStreet.h"
@@ -1788,5 +1789,6 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 	Capsule->RegisterComponent();
 
 	AshDress(A);  // in the best they have
+	if (AshRide::IsMine(RC)) AshRide::SetMine(RC);  // saddled, and waiting
 	return A;
 }

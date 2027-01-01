@@ -313,6 +313,8 @@ void UAshInventorySubsystem::OpenContainer(UAshReferenceComponent* R)
 	}
 	Portrait = R ? nullptr : AAshPortrait::Make(GetWorld(), PortraitPicture);
 	TAttribute<FText> Note;
+	if (AshRide::IsMine(R))
+		Note = TAttribute<FText>::CreateLambda([Weak = TWeakObjectPtr<UAshReferenceComponent>(R)]() { return FText::FromString(FString::Printf(TEXT("Carries %.0f of %.0f"), AshRide::Carries(Weak.Get()), AshRide::Room(Weak.Get()))); });
 	if (ash::script::LocalSlot Slot; Hired(this, R, Slot))
 		Note = TAttribute<FText>::CreateLambda([this, Weak = TWeakObjectPtr<UAshReferenceComponent>(R)]()
 		{
@@ -472,6 +474,12 @@ void UAshInventorySubsystem::Move(bool bToPlayer, const FString& Id, int32 Most)
 				return;
 			}
 		}
+	if (!bToPlayer && AshRide::IsMine(OpenHolder.Get()))
+	{
+		float Weight = AshRide::Carries(OpenHolder.Get());
+		for (const ash::items::ItemStack& S : Moving) if (const ash::esm::BaseObject* B = ItemRecord(InvFromUtf8(S.id))) Weight += (B->item ? B->item->weight : B->light ? B->light->weight : 0.f) * S.count;
+		if (Weight > AshRide::Room(OpenHolder.Get())) { if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>()) M->Show(TEXT("That is too much for it.")); return; }
+	}
 	if (bPickpocket)
 	{
 		if (!bToPlayer) return;  // nothing is slipped into pockets
@@ -706,7 +714,7 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 				if (const FString Lock = AshLocks::LockWords(GetGameInstance(), Now ? *Now : R->LockLevel, R->KeyId); !Lock.IsEmpty()) Text += TEXT("\n") + Lock;
 			}
 			if (const FString Trap = AshLocks::TrapWords(GetGameInstance(), R, R->TrapSpell); !Trap.IsEmpty()) Text += TEXT("\n") + Trap;
-			if (AshRide::IsMine(R)) Does = TEXT(" to ride");
+			if (AshRide::IsMine(R)) Does = TEXT(" to ride, held for its bags");
 			if (bMute) Text.Reset();
 			if (AshHold::CanLift(GetGameInstance(), R)) (IsItem(R) ? bLifts : bDrags) = true;
 		}

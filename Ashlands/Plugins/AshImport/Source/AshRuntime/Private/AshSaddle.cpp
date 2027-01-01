@@ -352,6 +352,7 @@ UAshSaddleComponent* UAshSaddleComponent::PutOn(AActor* Beast)
 void UAshSaddleComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	AshRide::Tick(GetOwner(), DeltaTime);
 	const UAshPoseComponent* Pose = Under.Get();
 	if (!Pose || Pose->GetBoneSpaceTransforms().Num() != BoneSpaceTransforms.Num()) return;
 	BoneSpaceTransforms = Pose->GetBoneSpaceTransforms();

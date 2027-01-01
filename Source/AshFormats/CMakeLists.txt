@@ -57,6 +57,7 @@ add_library(ash_formats STATIC
     src/script/Format.cpp
     src/script/FakeHost.cpp
     src/social/Social.cpp
+    src/lua/State.cpp
     src/magic/Magic.cpp
     src/magic/Alchemy.cpp
     src/magic/Making.cpp
@@ -72,6 +73,23 @@ add_library(ash_formats STATIC
     src/world/SeaFloor.cpp
 )
 target_include_directories(ash_formats PUBLIC include)
+# Mods in Lua, where LuaJIT has been fetched (tools/build-luajit.sh).
+set(LUAJIT ${CMAKE_CURRENT_SOURCE_DIR}/../../Ashlands/Plugins/AshImport/Source/ThirdParty/LuaJIT)
+if (WIN32)
+    set(LUAJIT_LIB ${LUAJIT}/Win64/lua51.lib)
+elseif (APPLE)
+    set(LUAJIT_LIB ${LUAJIT}/Mac/libluajit.a)
+else()
+    set(LUAJIT_LIB ${LUAJIT}/Linux/libluajit.a)
+endif()
+if (EXISTS ${LUAJIT_LIB})
+    target_compile_definitions(ash_formats PRIVATE ASH_WITH_LUA=1)
+    target_include_directories(ash_formats PRIVATE ${LUAJIT}/include)
+    target_link_libraries(ash_formats PUBLIC ${LUAJIT_LIB} ${CMAKE_DL_LIBS})
+    if (UNIX)
+        target_link_libraries(ash_formats PUBLIC m)
+    endif()
+endif()
 if (MSVC)
     # Mirror Unreal's build constraints: no exceptions required by this code.
     target_compile_options(ash_formats PRIVATE /W4 /permissive- /utf-8)
@@ -107,6 +125,6 @@ target_link_libraries(nifsurvey PRIVATE ash_formats)
 target_link_libraries(esmdump PRIVATE ash_formats)
 
 enable_testing()
-add_executable(ash_formats_tests tests/test_main.cpp tests/test_esm.cpp tests/test_plugins.cpp tests/test_bsa.cpp tests/test_nif.cpp tests/test_image.cpp tests/test_actor.cpp tests/test_anim.cpp tests/test_dialogue.cpp tests/test_session.cpp tests/test_script.cpp tests/test_script_vm.cpp tests/test_items.cpp tests/test_questitems.cpp tests/test_character.cpp tests/test_combat.cpp tests/test_vfs.cpp tests/test_audio.cpp tests/test_social.cpp tests/test_magic.cpp tests/test_nav.cpp tests/test_quest.cpp tests/test_quest_file.cpp tests/test_alchemy.cpp tests/test_making.cpp tests/test_pack.cpp tests/test_packset.cpp tests/test_solid.cpp tests/test_map.cpp tests/test_smooth.cpp tests/test_particles.cpp tests/test_show.cpp tests/test_lively.cpp tests/test_scatter.cpp tests/test_text.cpp tests/test_world.cpp tests/test_limp.cpp)
+add_executable(ash_formats_tests tests/test_main.cpp tests/test_esm.cpp tests/test_plugins.cpp tests/test_bsa.cpp tests/test_nif.cpp tests/test_image.cpp tests/test_actor.cpp tests/test_anim.cpp tests/test_dialogue.cpp tests/test_session.cpp tests/test_script.cpp tests/test_script_vm.cpp tests/test_lua.cpp tests/test_items.cpp tests/test_questitems.cpp tests/test_character.cpp tests/test_combat.cpp tests/test_vfs.cpp tests/test_audio.cpp tests/test_social.cpp tests/test_magic.cpp tests/test_nav.cpp tests/test_quest.cpp tests/test_quest_file.cpp tests/test_alchemy.cpp tests/test_making.cpp tests/test_pack.cpp tests/test_packset.cpp tests/test_solid.cpp tests/test_map.cpp tests/test_smooth.cpp tests/test_particles.cpp tests/test_show.cpp tests/test_lively.cpp tests/test_scatter.cpp tests/test_text.cpp tests/test_world.cpp tests/test_limp.cpp)
 target_link_libraries(ash_formats_tests PRIVATE ash_formats)
 add_test(NAME ash_formats_tests COMMAND ash_formats_tests)

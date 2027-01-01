@@ -29,3 +29,6 @@ Ashlands/FFmpeg/
 
 # Plugins of others, put in by the player
 Ashlands/Mods/
+
+# LuaJIT, fetched and built by tools/build-luajit.sh
+Ashlands/Plugins/AshImport/Source/ThirdParty/LuaJIT/

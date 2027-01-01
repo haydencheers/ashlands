@@ -13,6 +13,7 @@
 #include "AshPortrait.h"
 #include "Engine/SkeletalMesh.h"
 #include "AshAmbience.h"
+#include "AshLua.h"
 #include "AshMusic.h"
 #include "AshNav.h"
 #include "AshSound.h"
@@ -485,6 +486,7 @@ private:
 		}
 		if (Head == TEXT("splashes") || Head == TEXT("splash-power")) { const UAshRippleSubsystem* S = World()->GetSubsystem<UAshRippleSubsystem>(); return N(!S ? 0.f : Head == TEXT("splashes") ? float(S->Splashes) : S->LastPower); }  // water thrown up so far; how fast the last went up
 		if (Head == TEXT("effects")) return Yes(AshBag::Effects(World()->GetGameInstance(), Rest));  // of a thing, as its page says them
+		if (Head == TEXT("lua")) return Yes(AshLua::Said());  // what the last Ash.Lua printed, or what was wrong
 		if (Head == TEXT("in-the-air"))  // cm between the lowest of somebody's feet, as they are drawn, and what is under them
 		{
 			const UAshReferenceComponent* R = Ref(Rest);

@@ -174,6 +174,7 @@ The original's quests and people run on small scripts, and `Ash.Run` runs one li
 | `Ash.Global` | `<name> [value]` | Says or sets a number all scripts share. **Saved. Can break quests.** | `Ash.Global GameHour` |
 | `Ash.Local` | `<id> <variable> [value]` | Says or sets a number in the script of one thing or person here. **Saved. Can break quests.** | `Ash.Local fargoth state` |
 | `Ash.StartScript` | `<script id>` | Starts a script that runs by itself, and says if there is one of that name. **Saved. Can break quests.** | `Ash.StartScript RaceCheck` |
+| `Ash.Lua` | `<text>` | Runs a line of Lua, within the bounds a mod has. Without a text: its version. It knows nothing of the game yet. Needs `tools/build-luajit.sh` once. | `Ash.Lua print(1 + 1)` |
 | `Ash.Scripts` | `[on\|off\|time]` | Says how many scripts run, and what they asked for that we do not have. `off` stops them all until `on`: quests stand still. `time` twice, a little apart: what they cost. | `Ash.Scripts` |
 
 How to write a line:

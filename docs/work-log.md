@@ -1196,3 +1196,9 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 - **Torches beside the fist:** they hung on the bone of the shield, which lies on the forearm. Now in the left fist, where the data has the right one hold a weapon.
 - **Argonians stood in the air:** people were set down by the lowest point of the model at rest. Now by the soles as they stand.
 - **Killing somebody who had attacked first was murder:** the rule left out everybody who tells on others (Alarm 100), to leave out guards. It goes by being a guard now (`no-murder-if-they-began`, `a-guard-killed-is-murder`).
+- **The whole suite** on the fixes from Balmora (without the last two entries above it): 1,318 passed, 1 failed, the companion in the water, which is known. Torch and Argonian looked at in pictures. The stool has no case of its own.
+
+### Lua, step 1: the language in the game (1 January 2027)
+- **With the owner's yes,** LuaJIT was fetched from luajit.org and built by a script; it is not kept in the repository.
+- **The question of this step was** whether it can be embedded and kept in its bounds. On Windows, yes. Details in [plan-lua.md](plan-lua.md), end of section 3.
+- **Checked:** six format tests, one case in the game. **Not checked:** Linux, Mac, a packaged game.

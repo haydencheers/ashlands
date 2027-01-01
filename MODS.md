@@ -75,7 +75,7 @@ build\formats\Release\plugincheck.exe "<Data Files>" Ashlands\Mods
 It names things without a record, scripts that cannot be read, functions we do not have and missing models. Large mods take a minute or two.
 
 ## Lua: where it stands
-**Nothing of it is built: no Lua program is run, of either kind.** A mod that has a plugin *and* Lua loads its plugin; whatever its Lua would do is missing, and no message says so yet.
+**No Lua mod runs yet, of either kind.** The language itself is in the game since 1 January (`Ash.Lua` in the console), kept in its bounds; what connects it with the game is not. A mod that has a plugin *and* Lua loads its plugin; whatever its Lua would do is missing, and no message says so yet.
 
 There are two kinds, which do not understand each other. **Both are to come,** in this order:
 1. **The ground:** our own list of things that happen and things that can be done, and the language itself, kept in its place: a mod sees its own folder, no other programs, no web.

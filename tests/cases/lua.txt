@@ -1,0 +1,19 @@
+# The language of mods (docs/plan-lua.md), in the game as it is in the format tests. These need LuaJIT (tools/build-luajit.sh).
+
+# It runs, keeps what was set, says where something is wrong, and is stopped when it does not end; the game goes on.
+case: lua-runs-and-is-kept-in-bounds
+tags: quick lua
+do Ash.Lua
+expect lua ~ LuaJIT
+do Ash.Lua x = 20 print(x + 1)
+expect lua == 21
+do Ash.Lua print(x, io, os.execute)
+expect lua ~ 20
+expect lua ~ nil
+do Ash.Lua local a = nil; print(a.b)
+expect lua ~ console:1
+do Ash.Lua while true do pcall(function() while true do end end) end
+expect lua ~ too long
+do Ash.Lua error({})
+do Ash.Lua print("on")
+expect lua == on

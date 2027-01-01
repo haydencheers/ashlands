@@ -8,6 +8,8 @@ Our own code was read as it stood this day. Line numbers move: the function's na
 **Marks:** **there** = a function of ours answers, only the wrapping is missing. **small** = up to a day or so. **large** = something new must be made. **never** = not to be had.
 *Read* = found in documentation or code. *Judged* = my opinion, not tried.
 
+**Step 1 has been tried, on the same day, and the answer is yes:** see the end of section 3.
+
 ## 1. In short
 
 | At the end of step | What works |
@@ -199,6 +201,15 @@ An error is logged with mod, file and line. **Five errors within a minute, or on
 `string`, `table`, `math` (no `randomseed`), `coroutine`, `bit`, `os.date`, `os.time`, `os.clock`, `os.difftime`, `pcall` and the basics; `require` of our own. **Not:** `ffi`, `jit`, `debug` (only `debug.traceback`), `package`, `io`, `os.execute`, `loadfile`, `dofile`. `load` takes text only: **compiled Lua is refused,** as OpenMW does (*read*) and LuaJIT advises.
 Reading goes over the same layers of files as models do; writing into `Saved/Mods/<mod>/` only, 16 MB for each mod.
 *Read:* LuaJIT's makers do not call any of this safe against somebody who means harm, and recommend a process apart. **So the page of plugins says, once, that a mod is a program of a stranger's.**
+
+### Step 1, tried (1 January 2027)
+**Yes to LuaJIT, on Windows.** `tools/build-luajit.sh` fetches it at the state b82d612 (v2.1) and builds it; the format library and the game link it where it is there, and do without where it is not. `ash::lua::State` (`Source/AshFormats/src/lua/State.cpp`) is the language with its bounds; `Ash.Lua` runs a line in the game.
+- **The time limit works with the compiler off.** Sixteen programs that never end, in protected calls, coroutines, sorting, replacing, comparing and printing, are each stopped within a second and cannot catch it; the next call goes on.
+- **Two holes found and closed.** While the watch's own error goes up, no watch is kept, so a mod's error handler that never ends would have stopped the game: it is not asked then. And a mod stopped *within* `load` left LuaJIT believing that the watch was still at work, and it never looked again: nothing of a mod's runs in there now, and after each stop it is tried whether the watch still looks. If not, the state is given up.
+- **Memory:** a table without end is stopped, and what it took is given back. Texts made at once are limited.
+- **Speed:** 20 million rounds of a simple loop in 0.14 s, without machine code.
+- **Not yet tried:** Linux, the Mac, a packaged game (there Unreal switches exceptions off). **Known to be left:** a search with an evil pattern runs inside C, where nobody looks at the clock.
+- **How it deviates:** one `State`, not two yet; the count of errors that switches a mod off comes with the first mods.
 
 ## 4. OpenMW's layer
 

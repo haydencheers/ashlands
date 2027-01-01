@@ -507,6 +507,12 @@ private:
 		}
 		if (Head == TEXT("splashes") || Head == TEXT("splash-power")) { const UAshRippleSubsystem* S = World()->GetSubsystem<UAshRippleSubsystem>(); return N(!S ? 0.f : Head == TEXT("splashes") ? float(S->Splashes) : S->LastPower); }  // water thrown up so far; how fast the last went up
 		if (Head == TEXT("effects")) return Yes(AshBag::Effects(World()->GetGameInstance(), Rest));  // of a thing, as its page says them
+		if (Head == TEXT("sees"))  // whether somebody has the player in sight
+		{
+			for (const UAshCombatComponent* C : UAshCombatComponent::All(World()))
+				if (const UAshReferenceComponent* Who = C->GetOwner()->FindComponentByClass<UAshReferenceComponent>(); Who && Who->BaseId.ToString().Equals(Rest, ESearchCase::IgnoreCase)) return N(C->CanSee(UGameplayStatics::GetPlayerPawn(World(), 0)) ? 1 : 0);
+			return N(-1);
+		}
 		if (Head == TEXT("lua-log")) return Yes(AshLua::Log());  // what mods in Lua have printed
 		if (Head == TEXT("lua")) return Yes(AshLua::Said());  // what the last Ash.Lua printed, or what was wrong
 		if (Head == TEXT("in-the-air"))  // cm between the lowest of somebody's feet, as they are drawn, and what is under them
@@ -1289,7 +1295,7 @@ private:
 			const UAshReferenceComponent* R = Ref(Rest);
 			return R ? N(FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(R->GetOwner()->GetActorUpVector().Z, -1.0, 1.0)))) : No(TEXT("no ") + Rest + TEXT(" here"));
 		}
-		if (Head == TEXT("trunk-lean") || Head == TEXT("under-water") || Head == TEXT("hips-apart") || Head == TEXT("hands-up") || Head == TEXT("feet-up") || Head == TEXT("beyond-joints") || Head == TEXT("back-bent") || Head == TEXT("below-land") || Head == TEXT("limp") || Head == TEXT("bone-height") || Head == TEXT("bones-outside") || Head == TEXT("bones-outside-engine") || Head == TEXT("looks") || Head == TEXT("legs") || Head == TEXT("foot") || Head == TEXT("foot-left") || Head == TEXT("foot-right") || Head == TEXT("facing") || Head == TEXT("mouth") || Head == TEXT("eyes") || Head == TEXT("face") || Head == TEXT("levels"))
+		if (Head == TEXT("trunk-lean") || Head == TEXT("under-water") || Head == TEXT("hips-apart") || Head == TEXT("hands-up") || Head == TEXT("hands-apart") || Head == TEXT("feet-up") || Head == TEXT("beyond-joints") || Head == TEXT("back-bent") || Head == TEXT("below-land") || Head == TEXT("limp") || Head == TEXT("bone-height") || Head == TEXT("bones-outside") || Head == TEXT("bones-outside-engine") || Head == TEXT("looks") || Head == TEXT("legs") || Head == TEXT("foot") || Head == TEXT("foot-left") || Head == TEXT("foot-right") || Head == TEXT("facing") || Head == TEXT("mouth") || Head == TEXT("eyes") || Head == TEXT("face") || Head == TEXT("levels"))
 		{
 			// Of a person: how far the head is turned (degrees), how much the legs go their own way (0-1), how uneven the ground
 			// under the two feet is taken to be (cm), and how far off the player is from straight ahead of the body (degrees).
@@ -1332,6 +1338,7 @@ private:
 				return N(FVector::Dist(Pose->GetBoneLocation(TEXT("Groin")), 0.5 * (Pose->GetBoneLocation(TEXT("Bip01 L Thigh")) + Pose->GetBoneLocation(TEXT("Bip01 R Thigh")))));
 			if (Head == TEXT("hands-up"))  // cm that the higher hand is above the hips
 				return N(FMath::Max(Pose->GetBoneLocation(TEXT("Bip01 L Hand")).Z, Pose->GetBoneLocation(TEXT("Bip01 R Hand")).Z) - Pose->GetBoneLocation(TEXT("Bip01 Pelvis")).Z);
+			if (Head == TEXT("hands-apart")) return N(FVector::Dist(Pose->GetBoneLocation(TEXT("Bip01 L Hand")), Pose->GetBoneLocation(TEXT("Bip01 R Hand"))));  // cm; some 160 with arms stretched out
 			if (Head == TEXT("feet-up"))  // cm that the higher foot is above the ground the player stands on
 				return N(FMath::Max(Pose->GetBoneLocation(TEXT("Bip01 L Foot")).Z, Pose->GetBoneLocation(TEXT("Bip01 R Foot")).Z) - Pawn()->GetActorLocation().Z + Pawn()->GetDefaultHalfHeight());
 			if (Head == TEXT("bones-outside")) return N(Pose->BonesOutside());  // of the box by which it is decided whether they are drawn

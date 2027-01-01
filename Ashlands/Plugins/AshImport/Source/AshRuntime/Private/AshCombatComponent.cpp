@@ -403,8 +403,11 @@ float UAshCombatComponent::Reach() const
 bool UAshCombatComponent::CanSee(const AActor* Who) const
 {
 	if (!Who) return false;
-	const FVector From = GetOwner()->GetActorLocation() + FVector(0, 0, 60);
-	const FVector To = Who->GetActorLocation() + FVector(0, 0, 40);
+	// From their eyes to the other's chest. It went from the hips, and a shopkeeper saw nothing over the counter (the owner, 1 January 2027).
+	const auto Up = [](const UAshCombatComponent& Of, float Person) { return Of.bCreature ? Of.BodyTop > 0.f ? FMath::Clamp(Of.BodyTop * 0.8f, 25.f, 300.f) : 60.f : Person * float(Of.GetOwner()->GetActorScale3D().Z); };
+	const UAshCombatComponent* Other = Who->FindComponentByClass<UAshCombatComponent>();
+	const FVector From = GetOwner()->GetActorLocation() + FVector(0, 0, Up(*this, 155.f));
+	const FVector To = Who->GetActorLocation() + FVector(0, 0, Other ? Up(*Other, 115.f) : 40.f);  // the player's place is in their middle
 	FHitResult TraceHit;
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(AshCombatSight), false, GetOwner());
 	Q.AddIgnoredActor(Who);

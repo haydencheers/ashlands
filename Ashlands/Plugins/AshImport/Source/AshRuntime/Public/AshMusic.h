@@ -27,6 +27,7 @@ public:
 	virtual bool IsTickableWhenPaused() const override { return true; }  // it plays on in menus
 
 	// A script's StreamMusic: a path below the Music folder, played once before the lists carry on.
+	void Stop();
 	void Stream(const FString& RelativePath);
 	void NewLevel();  // the piece for gaining a level, once
 	const FString& Now() const { return Current; }  // the file playing, or about to
@@ -38,7 +39,6 @@ private:
 	EMoment Moment = EMoment::None;
 	void Request(const FString& File);
 	void Play(const TSharedPtr<FAshPcm, ESPMode::ThreadSafe>& Pcm);
-	void Stop();
 	FString Pick(bool bBattle) const;
 
 	UPROPERTY() TObjectPtr<UAudioComponent> Player;

@@ -555,8 +555,14 @@ TEST(session_text_is_utf8) {
             for (char c : r.text) hasHigh = hasHigh || (uint8_t(c) & 0x80);
             if (!hasHigh) continue;
             ++high;
-            const std::string u = t.type == TopicType::Journal ? s.journalText(t.id, r.journalIndex()) : ash::esm::toUtf8(r.text);
-            if (u.size() <= r.text.size() && t.type != TopicType::Journal) ++bad;
+            const std::string u = t.type == TopicType::Journal ? s.journalText(t.id, r.journalIndex()) : r.text;
+            for (size_t i = 0; i < u.size();) {
+                const uint8_t c = uint8_t(u[i++]);
+                int more = c < 0x80 ? 0 : c >= 0xC2 && c < 0xE0 ? 1 : c >= 0xE0 && c < 0xF0 ? 2 : -1;
+                if (more < 0) { ++bad; break; }
+                for (; more > 0 && i < u.size() && (uint8_t(u[i]) & 0xC0) == 0x80; --more) ++i;
+                if (more) { ++bad; break; }
+            }
         }
     std::printf("    %zu responses with non-ASCII bytes\n", high);
     CHECK_EQ(bad, size_t(0));

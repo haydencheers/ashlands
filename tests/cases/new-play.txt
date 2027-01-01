@@ -794,13 +794,24 @@ press E
 wait at-lock == lock within 1
 do Ash.PadAxis Gamepad_LeftX 0.5
 pause 1
-expect pick-at > 15
-expect pick-at < 45
-do Ash.PadAxis Gamepad_LeftX -0.7
-do Ash.PadAxis Gamepad_LeftY -0.7
-pause 1
+expect pick-at > 8
+expect pick-at < 40
+let there = pick-at
+do Ash.PadAxis Gamepad_LeftX 0
+pause 0.5
+expect pick-at >= $there - 1
+expect pick-at < $there + 4
+do Ash.PadAxis Gamepad_LeftX -1
+pause 0.6
+expect pick-at < $there - 20
 expect pick-at > -60
-expect pick-at < -35
+do Ash.PadAxis Gamepad_LeftX 0
+pause 0.3
+do Ash.PadAxis Gamepad_LeftX -0.7
+do Ash.PadAxis Gamepad_LeftY 0.7
+pause 1
+expect pick-at > -50
+expect pick-at < -40
 do Ash.PadAxis Gamepad_LeftX 0
 do Ash.PadAxis Gamepad_LeftY 0
 pause 0.5

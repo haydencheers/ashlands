@@ -68,7 +68,7 @@ No to-hit roll: every swing that reaches its target connects. `swing` (0..1) is 
 | Murder | fixed | `iCrimeKilling` (1000) |
 
 - Fine paid to a guard = the bounty (I). Jail = ⌈bounty / `iDaysinPrisonMod` (100)⌉ days, at least 1 for any bounty (I).
-- A witness reports when it is an NPC with AIDT alarm ≥ 50 (`kWitnessAlarm`, I); creatures never report. Guards have alarm 100.
+- A witness reports when it is an NPC with AIDT alarm ≥ 50 (`kWitnessAlarm`, I); creatures never report. Guards have alarm 100. **Whose it is, or who is of the guild it belongs to, reports a theft or work at a lock they see whatever their alarm** (ours). They look from the eyes (155 cm, a beast from 0.8 of its height), not from the hips: shop counters are 90 cm high.
 - **Told:** when a crime is reported the player hears so (`sCrimeMessage`).
 - **Heard (ours):** blows and a death are also heard, through a wall, by whoever is within 8 m; from one who sneaks within 4 m; from the invisible not at all, as nobody knows who it was. Theft, pockets, locks and beds make no noise.
   Only those who saw it judge the player for it (7, 9).

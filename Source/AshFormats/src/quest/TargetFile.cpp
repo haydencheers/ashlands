@@ -12,7 +12,7 @@ namespace {
 using pack::Json;
 using esm::toLowerAscii;
 
-// UTF-8 to the game files' Windows-1252, lower-cased. False if a letter has no place there.
+// An id as the game's files are read, lower-cased. False if a letter has no place in them (Windows-1252), for then no id can have it.
 bool toGameId(const std::string& utf8, std::string& out) {
     static const uint16_t high[32] = {0x20AC, 0, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160,
                                       0x2039, 0x0152, 0, 0x017D, 0, 0, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013,
@@ -35,7 +35,7 @@ bool toGameId(const std::string& utf8, std::string& out) {
         if (at == std::end(high)) return false;
         out += char(0x80 + (at - high));
     }
-    out = toLowerAscii(out);
+    out = toLowerAscii(utf8);
     return !out.empty() && out.front() != ' ' && out.back() != ' ';
 }
 

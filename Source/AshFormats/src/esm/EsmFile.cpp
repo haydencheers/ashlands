@@ -3,6 +3,8 @@
 #include "ash/vfs/OpenFile.h"
 
 #include <cstdio>
+#include <mutex>
+#include <unordered_set>
 
 namespace ash::esm {
 
@@ -16,10 +18,19 @@ std::string fourccToString(FourCC tag) {
 }
 
 std::string_view Subrecord::str() const {
-    const char* p = reinterpret_cast<const char*>(data.data());
+    return gameText({reinterpret_cast<const char*>(data.data()), data.size()});
+}
+
+std::string_view gameText(std::string_view raw) {
     size_t n = 0;
-    while (n < data.size() && p[n] != '\0') ++n;
-    return std::string_view(p, n);
+    bool plain = true;
+    for (; n < raw.size() && raw[n] != '\0'; ++n) plain = plain && uint8_t(raw[n]) < 0x80;
+    raw = raw.substr(0, n);
+    if (plain) return raw;
+    static std::mutex lock;
+    static std::unordered_set<std::string> kept;  // a string in it never moves
+    const std::lock_guard<std::mutex> hold(lock);
+    return *kept.insert(toUtf8(raw)).first;
 }
 
 namespace {

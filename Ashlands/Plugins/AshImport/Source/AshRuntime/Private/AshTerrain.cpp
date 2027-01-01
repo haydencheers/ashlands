@@ -196,7 +196,7 @@ UTexture2D* UAshAssetSubsystem::LandIndex(int32 CX, int32 CY)
 				TY = FMath::Clamp(R - 1, 0, 15);
 			}
 			int32 Slot = Self ? 0 : SeaFloorSlot;
-			if (L && L->land.hasTextures) Slot = LandSlot(L->sourceFile, ash::esm::landTextureAt(L->land, TX, TY));
+			if (L && L->land.hasTextures) Slot = LandSlot(L->textureFile, ash::esm::landTextureAt(L->land, TX, TY));
 			uint8* P = &Pixels[(R * N + C) * 4];
 			P[2] = uint8(Slot);  // BGRA: red holds the slot
 			if (PackLandSlot.IsValidIndex(Slot)) { P[1] = uint8(PackLandSlot[Slot].X); P[0] = uint8(PackLandSlot[Slot].Y); }  // green and blue: the art pack's
@@ -436,7 +436,7 @@ TArray<UStaticMesh*> UAshAssetSubsystem::DistantLandMeshes()
 		{
 			const ash::world::GroundLike G = Edges.ground(Past[I].X, Past[I].Y, P % 16, P / 16);
 			const ash::esm::MergedLand* As = Db->findLand(G.x, G.y);
-			const int32 Slot = As && As->land.hasTextures ? LandSlot(As->sourceFile, ash::esm::landTextureAt(As->land, G.tx, G.ty)) : 0;
+			const int32 Slot = As && As->land.hasTextures ? LandSlot(As->textureFile, ash::esm::landTextureAt(As->land, G.tx, G.ty)) : 0;
 			PastColour[I * 256 + P] = Average.IsValidIndex(Slot) ? Average[Slot] : FLinearColor::Gray;
 		}
 	});
@@ -447,7 +447,7 @@ TArray<UStaticMesh*> UAshAssetSubsystem::DistantLandMeshes()
 		if (!L || !L->land.hasTextures) { CX = HomeX; CY = HomeY; L = Db->findLand(HomeX, HomeY); }
 		if (!L || !L->land.hasTextures) return Average.IsValidIndex(0) ? Average[0] : FLinearColor::Gray;
 		const int32 LX = FMath::Clamp(TX - CX * 16, 0, 15), LY = FMath::Clamp(TY - CY * 16, 0, 15);
-		const int32 Slot = LandSlot(L->sourceFile, ash::esm::landTextureAt(L->land, LX, LY));
+		const int32 Slot = LandSlot(L->textureFile, ash::esm::landTextureAt(L->land, LX, LY));
 		return Average.IsValidIndex(Slot) ? Average[Slot] : FLinearColor::Gray;
 	};
 	for (const auto& [ChunkKey, Cells] : Chunks)

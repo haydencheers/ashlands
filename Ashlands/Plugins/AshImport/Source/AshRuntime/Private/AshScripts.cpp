@@ -1,4 +1,5 @@
 #include "AshScripts.h"
+#include "AshLua.h"
 #include "AshMods.h"
 #include "AshFilm.h"
 #include "AshWheel.h"
@@ -670,6 +671,7 @@ public:
 				else if (Messages && bFurther) Messages->Show(TEXT("Your journal has been updated."));
 			}
 			UE_LOG(LogAshScript, Display, TEXT("Journal %s = %d"), *Quest, Cur);
+			AshLua::Quest(Quest, Cur);
 			return 0;
 		}
 		if (Fn == I.GetJournalIndex)

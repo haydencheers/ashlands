@@ -360,7 +360,7 @@ std::vector<Place> scatterCell(const esm::WorldDatabase& db, const std::vector<L
             const esm::MergedLand* l = db.findLand(cx, cy);
             if (!l || !l->land.hasTextures) { l = own; tx = std::clamp(c - 1, 0, kTiles - 1); ty = std::clamp(r - 1, 0, kTiles - 1); }
             Tile& t = tiles[size_t(r * kRow + c)];
-            if (l->land.hasTextures) t.texture = db.findLandTexture(l->sourceFile, esm::landTextureAt(l->land, tx, ty));
+            if (l->land.hasTextures) t.texture = db.findLandTexture(l->textureFile, esm::landTextureAt(l->land, tx, ty));
             const auto [known, fresh] = grows.emplace(t.texture, 0);
             if (fresh) {
                 const std::string key = pack::textureKey(t.texture ? "textures/" + t.texture->texture : "textures/_land_default.dds");

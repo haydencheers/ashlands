@@ -359,3 +359,34 @@ wait at-lock == lock within 1
 wait bounty == 5 within 5
 expect lock #7945 == 50
 hold bounty == 5 for 3
+
+# Over the counter: the shopkeeper sees what is taken before him. (He looked from his hips, and the counter was in the way: the owner, 1 January 2027.)
+case: a-shopkeeper-sees-over-the-counter
+tags: quick
+cell: Balmora, Clagius Clanler: Outfitter
+do Ash.Face clagius clanler 170
+pause 0.5
+expect sees clagius clanler == 1
+run PlaceAtPC "misc_com_bottle_05" 1 60 1
+expect bounty == 0
+do Ash.Theft misc_com_bottle_05
+expect bounty > 0
+
+# Whose it is speaks up though they care nothing for the law (Fargoth has an alarm of 0); for the things of others they do not.
+case: the-owner-of-a-thing-speaks-up
+cell: Seyda Neen, Fargoth's House
+run PlaceAtPC "fargoth" 1 90 0
+wait here fargoth == 1 within 3
+pause 0.5
+expect sees fargoth == 1
+do Ash.Theft misc_com_bottle_05 1 arrille
+expect bounty == 0
+do Ash.Theft misc_com_bottle_05 1 fargoth
+expect bounty > 0
+
+# Those who dance there: their own file holds one movement only, and it is used.
+case: the-dancers-dance
+cell: Suran, Desele's House of Earthly Delights
+wait hands-apart nord dancer girl < 100 within 20
+wait hands-apart breton dancer girl < 100 within 20
+wait hands-apart redguard dancer girl < 100 within 20

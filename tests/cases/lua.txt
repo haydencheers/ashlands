@@ -127,6 +127,7 @@ do Ash.LuaEvent AshCheck quests
 wait lua-log ~ quests: within 8
 expect lua-log ~ quests: all right
 expect journal a1_1_findspymaster == 1
+wait lua-log ~ a1_1_findspymaster within 2
 
 case: lua-checks-keeping
 tags: plugins lua
@@ -183,3 +184,94 @@ pause 1
 do Ash.LuaEvent AshCheck world-values
 wait lua-log ~ world-values: within 8
 expect lua-log ~ world-values: all right
+
+case: lua-checks-lore
+tags: plugins lua
+cell: Seyda Neen, Arrille's Tradehouse
+pause 1
+do Ash.LuaEvent AshCheck lore
+wait lua-log ~ lore: within 8
+expect lua-log ~ lore: all right
+
+case: lua-checks-practice
+tags: plugins lua
+cell: Seyda Neen, Arrille's Tradehouse
+pause 1
+do Ash.LuaEvent AshCheck practice
+wait lua-log ~ practice: within 8
+expect lua-log ~ practice: all right
+wait lua-log ~ risen	longblade	usage within 2
+
+case: lua-checks-joining
+tags: plugins lua
+cell: Seyda Neen, Arrille's Tradehouse
+pause 1
+do Ash.LuaEvent AshCheck joining
+wait lua-log ~ joining: within 8
+expect lua-log ~ joining: all right
+
+case: lua-checks-drinking
+tags: plugins lua
+cell: Seyda Neen, Arrille's Tradehouse
+pause 1
+do Ash.LuaEvent AshCheck drinking
+wait lua-log ~ drinking: within 8
+expect lua-log ~ drinking: all right
+
+case: lua-checks-wear
+tags: plugins lua
+cell: Seyda Neen, Arrille's Tradehouse
+pause 1
+do Ash.LuaEvent AshCheck wear
+wait lua-log ~ wear: within 8
+expect lua-log ~ wear: all right
+
+case: lua-checks-orders
+tags: plugins lua
+cell: Seyda Neen, Arrille's Tradehouse
+pause 1
+do Ash.LuaEvent AshCheck orders
+wait lua-log ~ orders: within 8
+expect lua-log ~ orders: all right
+
+case: lua-checks-hits
+tags: plugins lua
+cell: Seyda Neen, Arrille's Tradehouse
+pause 1
+do Ash.LuaEvent AshCheck hits
+wait lua-log ~ hits: within 8
+expect lua-log ~ hits: all right
+
+case: lua-checks-world-moves
+tags: plugins lua
+cell: Seyda Neen, Arrille's Tradehouse
+pause 1
+do Ash.LuaEvent AshCheck world-moves
+wait lua-log ~ world-moves: within 8
+expect lua-log ~ world-moves: all right
+do Ash.Save luacustom
+do Ash.Load luacustom
+travelled
+wait lua-log ~ custom kept within 5
+
+# A mod sends the player to another place, and a script hears that it happened.
+case: lua-mods-send-one-away
+tags: plugins lua
+cell: Seyda Neen, Arrille's Tradehouse
+pause 1
+do Ash.LuaEvent AshTravel
+travelled
+wait lua-log ~ teleported	Balmora, Caius Cosades' House within 5
+expect cell == Balmora, Caius Cosades' House
+
+# A mod that lets no blow through: the rat bites, a script hears of it, and nothing is lost.
+case: lua-mods-stop-a-blow
+tags: plugins lua
+cell: Vivec, Arena Pit
+pause 1
+do Ash.LuaEvent AshShield
+let whole = health
+run PlaceAtPC "rat" 1 100 1
+wait lua-log ~ shielded	rat	true within 15
+pause 1
+expect health >= $whole

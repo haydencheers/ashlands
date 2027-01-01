@@ -38,6 +38,7 @@ struct FMods
 	TMap<FString, FString> Trouble;       // by name: why it is not loaded though switched on
 	TMap<FString, FString> Notes;         // by name: what was left out of one that is
 	int32 Chosen = 0;                     // the row in hand on the page
+	bool bSorts = false;                  // pressing a row takes it in hand and switches nothing
 } Mods;
 
 // A test run has none, unless it names a folder: then all that is in it.
@@ -140,8 +141,13 @@ void AshMods::Load(ash::esm::WorldDatabase& Db)
 		if (!A.Slot) continue;  // no records
 		const double T0 = FPlatformTime::Seconds();
 		std::string Err;
-		if (!Db.addPlugin(ModsUtf8(A.Path), A.Slot, Err)) Failed(A.Name, ModsText(Err));
-		else UE_LOG(LogAshMods, Display, TEXT("%s: %d records in %.2f s"), *A.Name, int32(Db.files().back()->records().size()), FPlatformTime::Seconds() - T0);
+		if (!Db.addPlugin(ModsUtf8(A.Path), A.Slot, Err)) { Failed(A.Name, ModsText(Err)); continue; }
+		if (const std::vector<std::string>& Less = Db.leftOut(); !Less.empty())
+		{
+			Note(A.Name, FString::Printf(TEXT("%d of its records are damaged and were left out; the rest is in."), int32(Less.size())));
+			for (const std::string& L : Less) UE_LOG(LogAshMods, Warning, TEXT("%s: left out: %s"), *A.Name, *ModsText(L));
+		}
+		UE_LOG(LogAshMods, Display, TEXT("%s: %d records in %.2f s"), *A.Name, int32(Db.files().back()->records().size()), FPlatformTime::Seconds() - T0);
 	}
 }
 
@@ -206,15 +212,19 @@ void AshMods::Fill(const TSharedRef<SAshListWindow>& W, UGameInstance* GI, TFunc
 		if (!F) continue;  // not there any more: its slot is kept, but it is not shown
 		++Shown;
 		const FString Name = ModsText(C.name);
-		FAshRow Row{Name, 0, true, [I, Again]() { Mods.Choices[I].on = !Mods.Choices[I].on; Mods.Chosen = I; Keep(); Again(); }};
+		FAshRow Row{Name, 0, true, [I, Again]() { if (!Mods.bSorts) Mods.Choices[I].on = !Mods.Choices[I].on; Mods.Chosen = I; Keep(); Again(); }};
 		const FString* Why = Mods.Trouble.Find(Name);
 		Row.Note = !C.on ? TEXT("off") : Why ? TEXT("not loaded") : TEXT("on");
 		Row.Tone = !C.on ? 0 : Why ? -1 : 1;
+		if (Mods.bSorts && I == Mods.Chosen) Row.Note += TEXT(", in hand");
 		Row.Tip = ModsText(F->description).TrimStartAndEnd().Replace(TEXT("\r"), TEXT("")).Left(400);
 		if (F->isLook) Row.Tip = TEXT("Models, pictures, sounds or scripts in Lua. It has no plugin, so saves do not depend on it. A script is a program somebody wrote: take it from people you trust.");
 		if (!F->author.empty()) Row.Tip += (Row.Tip.IsEmpty() ? TEXT("") : TEXT("\n")) + FString(TEXT("By ")) + ModsText(F->author);
 		FString Needs;
 		for (const std::string& M : F->masters) Needs += (Needs.IsEmpty() ? TEXT("Needs ") : TEXT(", ")) + ModsText(M);
+		for (const PluginFile& Other : Mods.Found)
+			if (&Other != F && ash::esm::toLowerAscii(Other.name) == ash::esm::toLowerAscii(F->name) && Other.path != F->path)
+				Row.Tip += (Row.Tip.IsEmpty() ? TEXT("") : TEXT("\n")) + FString(TEXT("There is another of this name, which is not used: ")) + ModsText(Other.path);
 		if (!Needs.IsEmpty()) Row.Tip += (Row.Tip.IsEmpty() ? TEXT("") : TEXT("\n")) + Needs;
 		if (const FString* Less = Mods.Notes.Find(Name); C.on && Less) Row.Tip = *Less + TEXT("\n") + Row.Tip;
 		if (const FString Off = C.on ? AshLua::WhyOff(ModsText(F->folder)) : FString(); !Off.IsEmpty()) Row.Tip = Off + Row.Tip;
@@ -246,12 +256,24 @@ void AshMods::Fill(const TSharedRef<SAshListWindow>& W, UGameInstance* GI, TFunc
 		Keep();
 		Again();
 	};
+	const auto Far = [Again](bool bFirst)
+	{
+		auto& C = Mods.Choices;
+		const auto It = C.begin() + Mods.Chosen;
+		if (bFirst) std::rotate(C.begin(), It, It + 1); else std::rotate(It, It + 1, C.end());
+		Mods.Chosen = bFirst ? 0 : int32(C.size()) - 1;
+		Keep();
+		Again();
+	};
 	if (bAny && Shown > 1)
 	{
+		Rows.Add({Mods.bSorts ? TEXT("Done with sorting") : TEXT("Sort the list"), 1, true, [Again]() { Mods.bSorts = !Mods.bSorts; Again(); }});
+		if (Mods.bSorts) Rows.Add({TEXT("Load it first: ") + InHand, 1, true, [Far]() { Far(true); }});
 		Rows.Add({TEXT("Load it earlier: ") + InHand, 1, true, [Shift]() { Shift(-1); }});
 		Rows.Add({TEXT("Load it later: ") + InHand, 1, true, [Shift]() { Shift(1); }});
+		if (Mods.bSorts) Rows.Add({TEXT("Load it last: ") + InHand, 1, true, [Far]() { Far(false); }});
 	}
-	for (FAshRow& R : Rows) if (R.Column == 1) R.Tip = TEXT("Where two plugins change the same thing, the later one has the last word. The one that was pressed last is the one that is moved; what a plugin needs is loaded before it in any case.");
+	for (FAshRow& R : Rows) if (R.Column == 1) R.Tip = TEXT("Where two plugins change the same thing, the later one has the last word. The one that was pressed last is the one that is moved; while you sort, pressing one switches nothing; what a plugin needs is loaded before it in any case.");
 	const bool bChanged = ModsText(ash::esm::writeChoices(Mods.Choices)) != Mods.AtStart;
 	Rows.Add({TEXT("Start the game again now"), 1, true, []() { StartAgain(); }});  // always there: looked for and missed while nothing had been changed
 	if (!bChanged) Rows.Last().Tip = TEXT("What you switch on or off counts from the next start. Nothing has been changed since this one.");

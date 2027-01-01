@@ -17,7 +17,7 @@ namespace ash::quest {
 
 constexpr int kTargetFormat = 1;
 
-// IDs and names are lower-cased and in the game files' own encoding (Windows-1252).
+// IDs and names are lower-cased and in UTF-8, as everything read from the game's files.
 enum class Test { Spoken, Dead, Carried, Given, Entered, Journal, Read };
 struct Condition {
     Test test = Test::Spoken;

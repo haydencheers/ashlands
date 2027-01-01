@@ -76,6 +76,7 @@ public:
 	bool IsKindEquipped(const FString& Id) const;  // as scripts ask: this one, or any of the kind
 	// Makes one of these a thing of its own (worn, partly used), wherever it is held; what the player has it in use for follows.
 	// Returns its ID; Id itself where it already is one, or is not held.
+	void Stolen(const FString& Id, int32 Count, const FString& Whose);  // report the theft
 	FString Single(ash::items::Inventory& Of, const FString& Id);
 	// What remains of its history: nothing? Then it is like the others of its kind again.
 	void Tidy();
@@ -137,7 +138,6 @@ private:
 	void Move(bool bToPlayer, const FString& Id, int32 Most = MAX_int32);
 	void LearnFrom(const FString& Id);  // the topic a thing makes known
 	bool bPickpocket = false, bBody = false;
-	void Stolen(const FString& Id, int32 Count);  // report the theft
 
 	ash::items::Inventory Player;
 	bool bFitting = false;

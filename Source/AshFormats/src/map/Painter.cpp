@@ -183,7 +183,7 @@ image::Image Painter::paint(int32_t cellX, int32_t cellY, int pixels, float smal
                     const world::GroundLike like = made ? made_->edges().ground(gx, gy, i, j) : world::GroundLike{gx, gy, i, j};
                     const esm::MergedLand* of = made ? db_.findLand(like.x, like.y) : n.land;
                     const uint16_t value = of && of->land.hasTextures ? esm::landTextureAt(of->land, like.tx, like.ty) : uint16_t(0);
-                    const esm::LandTexture* t = of ? db_.findLandTexture(of->sourceFile, value) : nullptr;
+                    const esm::LandTexture* t = of ? db_.findLandTexture(of->textureFile, value) : nullptr;
                     n.tiles[size_t(j) * esm::kLandTexTiles + i] = texture(t && !t->texture.empty() ? t->texture : "_land_default.dds");
                 }
         }

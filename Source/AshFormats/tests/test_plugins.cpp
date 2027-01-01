@@ -266,6 +266,55 @@ TEST(plugins_scripts_keep_their_variables_when_they_change) {
     CHECK(!lib.find("broken") && told.find("broken:") == 0);
 }
 
+// What is read is UTF-8 from then on, ids too, wherever it lies in a record.
+TEST(plugins_have_letters_beyond_english) {
+    Mod m({});
+    m.begin("MISC"); m.str("NAME", "\xe9p\xe9" "e_d'or"); m.str("FNAM", "\xc9p\xe9" "e \x97 vieille"); m.num("MCDT", {0, 7, 0}); m.end();
+    m.begin("CONT"); m.str("NAME", "chest"); m.num("CNDT", {0}); m.num("FLAG", {8});
+    std::vector<uint8_t> holds{2, 0, 0, 0};
+    const std::string what = "\xe9p\xe9" "e_d'or";
+    holds.insert(holds.end(), what.begin(), what.end());
+    holds.resize(36);
+    m.raw("NPCO", holds);
+    m.end();
+    m.room("Ma\xeetre's"); m.ref(1, "\xe9p\xe9" "e_d'or", 5); m.end();
+    WorldDatabase db;
+    std::string err;
+    CHECK(db.addPlugin(m.file("a.esp"), 1, err));
+    const BaseObject* b = db.findBase("\xc3\xa9p\xc3\xa9" "e_d'or");
+    CHECK(b && b->name == "\xc3\x89p\xc3\xa9" "e \xe2\x80\x94 vieille");
+    const BaseObject* chest = db.findBase("chest");
+    CHECK(chest && chest->container && chest->container->contents.size() == 1 && db.findBase(chest->container->contents[0].second) == b);
+    CHECK(db.findInterior("Ma\xc3\xaetre's") != nullptr);
+}
+
+TEST(plugins_take_away_and_change_in_part) {
+    Mod first({});
+    first.begin("FACT"); first.str("NAME", "guild"); first.str("FNAM", "Guild"); first.end();
+    first.begin("RACE"); first.str("NAME", "folk"); first.str("FNAM", "Folk"); std::vector<uint8_t> radt(140, 0); radt[136] = 1; first.raw("RADT", radt); first.end();
+    first.begin("GLOB"); first.str("NAME", "count"); first.str("FNAM", "s"); first.num("FLTV", {0x40200000}); first.end();
+    first.level(3, 4, 11.f);
+    first.level(5, 4, 12.f);
+    first.room("Old Room"); first.ref(1, "x", 1); first.end();
+    Mod second({"first.esm"});
+    for (const char* t : {"FACT", "RACE"}) { second.begin(t); second.str("NAME", t[0] == 'F' ? "guild" : "folk"); second.num("DELE", {0}); second.end(); }
+    second.begin("GLOB"); second.str("NAME", "count"); second.str("FNAM", "f"); second.num("FLTV", {0x40200000}); second.end();
+    second.begin("LAND"); second.num("INTV", {3, 4}); second.num("DATA", {2}); second.raw("VCLR", std::vector<uint8_t>(65 * 65 * 3, 9)); second.end();
+    second.begin("LAND"); second.num("INTV", {5, 4}); second.raw("VHGT", {1, 2, 3}); second.end();  // damaged: left out alone
+    second.begin("CELL"); second.str("NAME", "Old Room"); second.num("DATA", {1, 0, 0}); second.num("DELE", {0}); second.end();
+    second.room("New Room"); second.end();
+    WorldDatabase db;
+    std::string err;
+    CHECK(db.addPlugin(first.file("first.esm"), 1, err) && db.globals().at("count") == 2.f);
+    CHECK(db.addPlugin(second.file("second.esp"), 2, err));
+    CHECK(!db.findFaction("guild") && db.findRace("folk") && !(db.findRace("folk")->flags & 1));
+    CHECK(db.globals().at("count") == 2.5f);
+    const MergedLand* l = db.findLand(3, 4);
+    CHECK(l && l->land.hasHeights && l->land.heightBase == 11.f && l->land.hasColors && l->land.colors[0] == 9);
+    CHECK(db.findLand(5, 4) && db.findLand(5, 4)->land.heightBase == 12.f && db.leftOut().size() == 1);
+    CHECK(!db.findInterior("old room") && db.findInterior("new room"));
+}
+
 TEST(plugins_lie_in_folders_with_any_letters) {
     Folder dir;
     const std::string name = "M\xC3\xB6" "bel \xC5\x81\xC3\xB3" "d\xC5\xBA";  // in UTF-8

@@ -1,5 +1,7 @@
 #include "ash/bsa/BsaArchive.h"
 
+#include "ash/esm/EsmFile.h"
+#include "ash/esm/EsmFile.h"
 #include "ash/vfs/OpenFile.h"
 
 #include <utility>
@@ -101,7 +103,7 @@ bool BsaArchive::open(const std::string& path, std::string& err) {
         size_t e = p;
         while (e < dir.size() && dir[e] != 0) ++e;
         BsaEntry& entry = entries_[i];
-        entry.path.assign(reinterpret_cast<const char*>(&dir[p]), e - p);
+        entry.path = esm::gameText({reinterpret_cast<const char*>(&dir[p]), e - p});
         entry.size = size;
         entry.offset = dataStart + off;
         if (entry.offset + size > total) {

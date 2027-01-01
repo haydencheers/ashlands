@@ -155,7 +155,7 @@ public:
 	int32 Bounty = 0;
 	// Commit a crime against a victim (null: none). Witnessed crimes add to the bounty; a victim and witnessing
 	// guards may attack. StolenValue: theft only.
-	void CommitCrime(uint8 Crime, AActor* Victim, int32 StolenValue = 0);
+	void CommitCrime(uint8 Crime, AActor* Victim, int32 StolenValue = 0, const FString& Whose = FString());  // Whose: the owner's id
 	void PayFine(bool bKeepStolen);    // PayFine (stolen goods taken) and PayFineThief
 	void GoToJail();                   // days pass, skills may drop (I), released outside with the bounty cleared
 

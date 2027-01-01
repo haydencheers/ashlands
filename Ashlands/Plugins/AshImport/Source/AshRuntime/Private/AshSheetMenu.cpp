@@ -17,7 +17,7 @@
 
 namespace
 {
-FString ShF(const std::string& S) { return FString(UTF8_TO_TCHAR(ash::esm::toUtf8(S).c_str())); }
+FString ShF(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
 FAshPageRow ShRow(const FString& Id, const FString& Name, const FString& Right = FString(), int32 Tone = 0, float Bar = -1.f)
 {
 	FAshPageRow R;

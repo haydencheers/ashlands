@@ -156,6 +156,8 @@ public:
 	const ash::esm::WorldDatabase* Records() const;
 	// A two-legged creature takes the movements its own animation file lacks from the people's.
 	void SetBiped(const std::string& SkeletonModel);
+	// Whether a skeleton's own file has this movement, and not only the people's in its place.
+	bool HasOwnClip(const std::string& SkeletonModel, const std::string& ClipName);
 	struct FStats { int32 Textures = 0, MissingTextures = 0, Materials = 0, Meshes = 0, Smoothed = 0, EmptyMeshes = 0, FailedMeshes = 0, TerrainCells = 0; double Seconds = 0; };
 	const FStats& GetStats() const { return Stats; }
 	// What is in memory of the player's files (AshKept.cpp).

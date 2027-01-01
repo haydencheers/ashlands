@@ -134,8 +134,13 @@ function methods:teleport(where, position, options)
         local r = options.rotation or (options.__trans == nil and getmetatable(options) == Trans and options)
         if r then z = r.getYaw and r:getYaw() or r.z or 0 end
     end
-    put("teleport", need(self), type(where) == "string" and where or where.id, position.x, position.y, position.z, z, options ~= nil and options.onGround == true)
+    local cell = type(where) == "string" and where or where.isExterior and "" or where.id
+    put("teleport", need(self), cell:lower(), position.x, position.y, position.z, options and z or nil, options ~= nil and options.onGround == true)
 end
+local addScript, scriptsOf  -- with the scripts
+function methods:addScript(path, data) global_("addScript") addScript(need(self), path, data) end
+function methods:hasScript(path) global_("hasScript") return scriptsOf(need(self), path) ~= nil end
+function methods:removeScript(path) global_("removeScript") scriptsOf(need(self), path, true) end
 Thing.__index = function(t, k)
     local f = fields[k]
     if f then return f(keys[t]) end
@@ -154,6 +159,23 @@ R"lua(
 local records = {}
 local Record = {}
 local function withEffects(r)
+    for k, v in pairs(r) do  -- lists come as lines, maps as lines of name|number
+        if type(k) == "string" and k:sub(1, 1) == "@" then r[k] = nil r[k:sub(2)] = readOnly(split(v)) return withEffects(r) end
+        if type(k) == "string" and k:sub(1, 1) == "#" then
+            local m = {}
+            for _, l in ipairs(split(v)) do local n, x = l:match("^(.*)|(.-)$") m[tonumber(n) or n] = tonumber(x) end
+            r[k] = nil r[k:sub(2)] = readOnly(m)
+            return withEffects(r)
+        end
+    end
+    if type(r.ranks) == "string" then
+        local l = {}
+        for i, line in ipairs(split(r.ranks)) do
+            local n, a, b, first, other, rep = line:match("^(.-)|(.-)|(.-)|(.-)|(.-)|(.*)$")
+            l[i] = readOnly{name = n, attributeValues = readOnly{tonumber(a), tonumber(b)}, primarySkillValue = tonumber(first), favouredSkillValue = tonumber(other), factionReputation = tonumber(rep), factionReaction = tonumber(rep)}
+        end
+        r.ranks = list(l)
+    end
     if type(r.effects) == "string" then
         local l = {}
         for i, line in ipairs(split(r.effects)) do
@@ -321,10 +343,23 @@ local npc = extend(actor, {
     getFactionRank = function(o, f) return ask("rank", need(o), f:lower()) or 0 end,
     getFactions = function(o) return split(ask("factions", need(o))) end,
     isExpelled = function(o, f) return ask("expelled", need(o), f:lower()) == true end,
+    getFactionReputation = function(o, f) local _, r = ask("rank", need(o), f:lower()) return r or 0 end,
+    setFactionRank = function(o, f, n) put("faction", mine(o, "setFactionRank"), f:lower(), "rank", n) end,
+    modifyFactionRank = function(o, f, n) put("faction", mine(o, "modifyFactionRank"), f:lower(), "rank+", n) end,
+    setFactionReputation = function(o, f, n) put("faction", mine(o, "setFactionReputation"), f:lower(), "reputation", n) end,
+    modifyFactionReputation = function(o, f, n) put("faction", mine(o, "modifyFactionReputation"), f:lower(), "reputation+", n) end,
+    joinFaction = function(o, f) put("faction", mine(o, "joinFaction"), f:lower(), "join", 1) end,
+    leaveFaction = function(o, f) put("faction", mine(o, "leaveFaction"), f:lower(), "rank", 0) end,
+    expel = function(o, f) put("faction", mine(o, "expel"), f:lower(), "expelled", 1) end,
+    clearExpelled = function(o, f) put("faction", mine(o, "clearExpelled"), f:lower(), "expelled", 0) end,
+    classes = package_("types.NPC.classes", {records = recordsOf("Class"), record = function(id) return recordOf("Class", id) end}),
+    races = package_("types.NPC.races", {records = recordsOf("Race"), record = function(id) return recordOf("Race", id) end}),
     isWerewolf = function(o) return ask("werewolf", need(o)) == true end,
 })
 define("NPC", types.Actor, recorded("NPC", npc))
 define("Creature", types.Actor, recorded("Creature", extend(actor, {TYPE = readOnly{Creatures = 0, Daedra = 1, Undead = 2, Humanoid = 3}})))
+)lua"
+R"lua(
 define("Player", types.NPC, recorded("Player", extend(npc, {
     getCrimeLevel = function() return ask("bounty") or 0 end,
     setCrimeLevel = function(_, n) global_("setCrimeLevel") put("setbounty", n) end,
@@ -333,6 +368,7 @@ define("Player", types.NPC, recorded("Player", extend(npc, {
     getControlSwitch = function(_, which) return ask("control", which) ~= false end,
     setControlSwitch = function(_, which, on) put("setcontrol", which, on == true) end,
     CONTROL_SWITCH = readOnly{Controls = "playercontrols", Fighting = "playerfighting", Jumping = "playerjumping", Looking = "playerlooking", Magic = "playermagic", VanityMode = "vanitymode", ViewMode = "playerviewswitch"},
+    addTopic = function(_, id) put("topic", id) end,
     sendMenuEvent = function(_, name, data) P.send("menu", name, data) end,
     quests = function()
         return setmetatable({}, {__metatable = false, __index = function(_, id)

@@ -75,6 +75,7 @@ bool WorldDatabase::merge(std::unique_ptr<EsmFile> file, int slot, std::string& 
     const std::string path = file->path().empty() ? file->fileName() : file->path();
     EsmError e;
     const uint16_t fileIndex = uint16_t(files_.size());
+    leftOut_.clear();
     for (const Record& r : file->records()) {
         if (auto type = baseTypeForTag(r.tag)) {
             if (dropped(bases_, r)) continue;
@@ -100,13 +101,40 @@ bool WorldDatabase::merge(std::unique_ptr<EsmFile> file, int slot, std::string& 
                 case fourcc("SOUN"): sounds_.erase(key); continue;
                 case fourcc("SSCR"): startScripts_.erase(key); continue;
                 case fourcc("GLOB"): globals_.erase(key); continue;
+                case fourcc("FACT"): factions_.erase(key); continue;
+                case fourcc("BSGN"): birthsigns_.erase(key); continue;
+                case fourcc("REGN"): regions_.erase(key); continue;
+                // People may be of it still: nobody can choose it any more.
+                case fourcc("RACE"): if (const auto it = races_.find(key); it != races_.end()) it->second.flags &= ~1u; continue;
+                case fourcc("CLAS"): if (const auto it = classes_.find(key); it != classes_.end()) it->second.playable = 0; continue;
+                case fourcc("SNDG"): std::erase_if(soundGens_, [&](const SoundGenData& g) { return toLowerAscii(g.id) == key; }); continue;
+                case fourcc("LAND"): if (Land l; decodeLand(r, l, e)) lands_.erase({l.gridX, l.gridY}); continue;
+                case fourcc("PGRD"):
+                    if (nav::PathGrid pg; nav::decodePathGrid(r, pg)) {
+                        const std::string cell = toLowerAscii(pg.cell);
+                        if (pg.gridX == 0 && pg.gridY == 0 && interiors_.count(cell)) interiorPaths_.erase(cell);
+                        else exteriorPaths_.erase({pg.gridX, pg.gridY});
+                    }
+                    continue;
                 default: break;
             }
         }
         switch (r.tag) {
             case fourcc("CELL"): {
                 Cell c;
+                if (slot) {
+                    bool gone = false;  // the room itself, not a thing in it
+                    for (const Subrecord& s : r.subrecords()) {
+                        if (s.tag == fourcc("FRMR") || s.tag == fourcc("MVRF")) break;
+                        gone = gone || s.tag == fourcc("DELE");
+                    }
+                    if (gone) {
+                        if (const auto it = interiors_.find(toLowerAscii(r.id())); it != interiors_.end()) interiors_.erase(it);
+                        break;
+                    }
+                }
                 if (!decodeCell(r, c, e)) {
+                    if (slot) { leftOut_.push_back(e.message + " at offset " + std::to_string(e.offset)); break; }
                     err = path + ": " + e.message + " at offset " + std::to_string(e.offset);
                     return false;
                 }
@@ -116,10 +144,22 @@ bool WorldDatabase::merge(std::unique_ptr<EsmFile> file, int slot, std::string& 
             case fourcc("LAND"): {
                 MergedLand ml;
                 if (!decodeLand(r, ml.land, e)) {
+                    if (slot) { leftOut_.push_back(e.message + " at offset " + std::to_string(e.offset)); break; }
                     err = path + ": " + e.message;
                     return false;
                 }
-                ml.sourceFile = fileIndex;
+                ml.sourceFile = ml.textureFile = fileIndex;
+                // A plugin that says nothing of the heights changes what it names and leaves the rest of the square.
+                if (const auto was = lands_.find({ml.land.gridX, ml.land.gridY}); slot && !ml.land.hasHeights && was != lands_.end()) {
+                    const Land& old = was->second.land;
+                    Land& now = ml.land;
+                    now.hasHeights = old.hasHeights, now.heightBase = old.heightBase, now.heightDeltas = old.heightDeltas;
+                    if (!now.hasNormals) now.hasNormals = old.hasNormals, now.normals = old.normals;
+                    if (!now.hasColors) now.hasColors = old.hasColors, now.colors = old.colors;
+                    if (!now.hasWnam) now.hasWnam = old.hasWnam, now.wnam = old.wnam;
+                    if (!now.hasTextures) now.hasTextures = old.hasTextures, now.textures = old.textures, ml.textureFile = was->second.textureFile;
+                    now.dataFlags |= old.dataFlags;
+                }
                 lands_[{ml.land.gridX, ml.land.gridY}] = std::move(ml);
                 break;
             }
@@ -177,7 +217,9 @@ bool WorldDatabase::merge(std::unique_ptr<EsmFile> file, int slot, std::string& 
                 std::string name;
                 for (const Subrecord& s : r.subrecords()) {
                     if (s.tag == fourcc("NAME")) name = toLowerAscii(s.str());
-                    else if (s.tag == fourcc("FNAM") && !s.str().empty() && s.str()[0] != 'f') {
+                    else if (s.tag == fourcc("FNAM") && !s.str().empty()) {
+                        wholeGlobals_.erase(name), shortGlobals_.erase(name);  // a later one may change its kind
+                        if (s.str()[0] == 'f') continue;
                         wholeGlobals_.insert(name);
                         if (s.str()[0] == 's') shortGlobals_.insert(name);
                     }

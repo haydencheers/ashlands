@@ -151,15 +151,22 @@ FString UAshInventorySubsystem::TheftOwner(const UAshReferenceComponent* R) cons
 	return D && D->FactionRank(Faction) >= R->FactionRank ? FString() : Faction;
 }
 
-void UAshInventorySubsystem::Stolen(const FString& Id, int32 Count)
+void UAshInventorySubsystem::Stolen(const FString& Id, int32 Count, const FString& Whose)
 {
 	int32 Value = 0;
 	if (const int32 Coins = ash::items::goldDenomination(InvUtf8(Id))) Value = Coins;
 	else if (const ash::esm::BaseObject* B = ItemRecord(Id))
 		Value = B->item ? B->item->value : B->light ? B->light->value : 0;
 	if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(GetGameInstance()->GetWorld()))
-		C->CommitCrime(uint8(ash::combat::Crime::Theft), nullptr, Value * Count);
+		C->CommitCrime(uint8(ash::combat::Crime::Theft), nullptr, Value * Count, Whose);
 }
+
+static FAutoConsoleCommandWithWorldAndArgs GAshTheftCmd(TEXT("Ash.Theft"), TEXT("Ash.Theft <item> [count] [owner]: as if that had been taken from its owner just now (tests)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
+	{
+		UAshInventorySubsystem* I = UAshInventorySubsystem::Get(W);
+		if (I && Args.Num()) I->Stolen(Args[0], Args.Num() > 1 ? FCString::Atoi(*Args[1]) : 1, Args.Num() > 2 ? FString::Join(TArrayView<const FString>(Args).RightChop(2), TEXT(" ")) : FString());
+	}));
 
 bool UAshInventorySubsystem::PickUp(UAshReferenceComponent* R, bool bBought)
 {
@@ -173,7 +180,7 @@ bool UAshInventorySubsystem::PickUp(UAshReferenceComponent* R, bool bBought)
 	Player.add(InvUtf8(Id), R->Count, State);
 	if (!bBought) AshTone::Item(GetGameInstance(), Id, true);
 	R->SetDisabled(true);
-	if (!State.owner.empty()) Stolen(Id, R->Count);
+	if (!State.owner.empty()) Stolen(Id, R->Count, InvFromUtf8(State.owner));
 	// A scripted item keeps running from the inventory (while its reference is loaded), and the engine tells it it
 	// arrived through its OnPCAdd variable (I: public scripting knowledge; scripts reset it themselves).
 	if (!R->Script.IsNone())
@@ -514,7 +521,7 @@ void UAshInventorySubsystem::Move(bool bToPlayer, const FString& Id, int32 Most)
 	}
 	if (IsPlant(OpenHolder.Get())) Refill(OpenHolder.Get());  // notes when it was emptied
 	if (bToPlayer) LearnFrom(Id);
-	if (!Owner.IsEmpty() && !bPickpocket) Stolen(Id, Taken);
+	if (!Owner.IsEmpty() && !bPickpocket) Stolen(Id, Taken, Owner);
 	UE_LOG(LogAshInventory, Display, TEXT("%s %s"), bToPlayer ? TEXT("Took") : TEXT("Put"), *DisplayName(Id));
 	Refresh();
 }
@@ -828,7 +835,7 @@ void UAshInventorySubsystem::ShowBook(const FString& Id, UAshReferenceComponent*
 	const ash::esm::BaseObject* B = ItemRecord(Id);
 	if (!B || !B->book) return;
 	CloseWindow();
-	FString Text = InvFromUtf8(ash::esm::toUtf8(B->book->text));
+	FString Text = InvFromUtf8(B->book->text);
 	// The player's details in the text (the release papers use them; the same names as dialogue text, I).
 	if (const UAshDialogueSubsystem* D = GetGameInstance()->GetSubsystem<UAshDialogueSubsystem>())
 	{
@@ -842,6 +849,7 @@ void UAshInventorySubsystem::ShowBook(const FString& Id, UAshReferenceComponent*
 			State->ReadBooks.Add(Id.ToLower());
 			const int32 Before = Ch->Pc().skills[B->book->skill];
 			Ch->RaiseSkill(B->book->skill);
+			AshLua::Risen(B->book->skill, TEXT("book"));
 			if (const int32 Now = Ch->Pc().skills[B->book->skill]; Now > Before)
 				if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>())
 					M->Show(FString::Printf(TEXT("Your %s skill increased to %d."), UTF8_TO_TCHAR(ash::character::skillName(B->book->skill)), Now));
@@ -1016,6 +1024,7 @@ bool UAshInventorySubsystem::UseItem(const FString& Asked)
 		UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
 		if (!Mg || !Mg->Consume(Id)) return false;
 		AshTone::Play(GetGameInstance(), B->potion ? TEXT("Drink") : TEXT("Swallow"));
+		AshLua::Consumed(Id);
 		return true;
 	}
 	if (B->light && (B->light->flags & kLightCanCarry))

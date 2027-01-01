@@ -78,7 +78,7 @@ private:
 public:
 	void Rebuild();       // makeCharacter from the choices, then the dialogue sheet
 	// Practice (M5): a use of a skill (ash::combat::useSkill). A rise says so and lasts through later rebuilds.
-	void UseSkill(int32 Skill, float Amount);
+	void UseSkill(int32 Skill, float Amount, int32 Use = -1);
 	// Practice at the rate the skill's record gives this use of it (0-3), Times over.
 	void Practice(int32 Skill, int32 Use, float Times = 1.f);
 	TArray<int32> SkillGains;     // per skill: points gained by use

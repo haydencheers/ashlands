@@ -82,7 +82,7 @@ TEST(text_books_of_the_game) {
         if (!base.book) continue;
         ++books;
         bool any = false;
-        for (const text::Piece& p : text::parseBook(esm::toUtf8(base.book->text))) {
+        for (const text::Piece& p : text::parseBook(base.book->text)) {
             if (p.kind == text::Piece::Kind::Picture) {
                 ++pictures;
                 if (files.resolveBookArt(p.text, int(p.width), int(p.height)).empty()) { ++missing; std::printf("  no picture %s in %s\n", p.text.c_str(), id.c_str()); }

@@ -220,7 +220,7 @@ TEST(target_file_ids_in_the_games_encoding) {
     TargetFiles f;
     TargetFiles::Report r;
     CHECK(f.add("\xEF\xBB\xBF" + file("\"q\": { \"1\": { \"targets\": [ { \"actor\": \"Ren\xC3\xA9\" } ] }, \"2\": { \"targets\": [ { \"actor\": \"\xE6\x97\xA5\" } ] } }"), "f", r));
-    CHECK(f.find("q", 1) && f.find("q", 1)->steps[0].targets[0].id == "ren\xE9");
+    CHECK(f.find("q", 1) && f.find("q", 1)->steps[0].targets[0].id == "ren\xC3\xA9");
     CHECK(!f.find("q", 2));
     CHECK(partOfPlace("Arkngthand, Hall", "arkngthand") && partOfPlace("Vas", "vas") && !partOfPlace("Vassir", "vas"));
     CHECK(inPlace("Vivec, Arena", "vivec") && !inPlace("Vivec, Arena", ""));

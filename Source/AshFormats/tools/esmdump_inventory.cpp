@@ -310,7 +310,7 @@ int cmdMagic(std::vector<EsmFile>& files) {
             if (n.size() <= 7 || n.compare(0, 7, "sEffect") != 0 || n == "sEffects") continue;
             auto it = seen.find(lower(n));
             if (it == seen.end()) { it = seen.emplace(lower(n), names.size()).first; names.push_back(n.substr(7)); }
-            if (auto v = r.find(fourcc("STRV")); v && !v->str().empty()) names[it->second] = toUtf8(v->str());
+            if (auto v = r.find(fourcc("STRV")); v && !v->str().empty()) names[it->second] = v->str();
         }
     struct Row {
         std::map<std::string, size_t> by;

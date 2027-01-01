@@ -8,7 +8,6 @@
 namespace ash::dialogue {
 
 using esm::toLowerAscii;
-using esm::toUtf8;
 
 namespace {
 
@@ -133,7 +132,7 @@ std::vector<ChoiceOption> parseChoices(std::string_view src) {
 Session::Session(const DialogueDatabase& db, const esm::WorldDatabase& world) : db_(db), world_(world) {
     for (const Topic& t : db_.topics()) {
         if (t.type != TopicType::Topic || t.id.empty()) continue;
-        std::string lower = toLowerAscii(toUtf8(t.id));
+        std::string lower = toLowerAscii(t.id);
         linkTopics_[uint8_t(lower[0])].push_back({std::move(lower), &t});
     }
     for (auto& bucket : linkTopics_)
@@ -145,7 +144,7 @@ Line Session::makeLine(const Topic* topic, const Response* r, const TextVariable
     if (topic) line.topic = topic->id;
     if (!r) return line;
     line.response = r;
-    line.text = toUtf8(r->text);
+    line.text = r->text;
     if (vars) line.text = substitute(line.text, *vars);
     line.links = takeMarks(line.text);
     line.result = r->result;
@@ -314,14 +313,14 @@ std::string Session::journalText(std::string_view quest, int index) const {
     const Topic* t = db_.find(quest);
     if (!t || t->type != TopicType::Journal) return {};
     const Response* r = t->journalEntry(index);
-    return r ? toUtf8(r->text) : std::string();
+    return r ? r->text : std::string();
 }
 
 std::string Session::questName(std::string_view quest) const {
     const Topic* t = db_.find(quest);
     if (!t || t->type != TopicType::Journal) return {};
     const Response* r = t->questNameEntry();
-    return r ? toUtf8(r->text) : std::string();
+    return r ? r->text : std::string();
 }
 
 bool Session::questFinished(std::string_view quest, int index) const {
@@ -333,7 +332,7 @@ bool Session::questFinished(std::string_view quest, int index) const {
 
 std::string Session::rankName(std::string_view faction, int rank) const {
     const esm::FactionData* f = world_.findFaction(faction);
-    return f ? toUtf8(f->rankName(rank)) : std::string();
+    return f ? f->rankName(rank) : std::string();
 }
 
 }  // namespace ash::dialogue

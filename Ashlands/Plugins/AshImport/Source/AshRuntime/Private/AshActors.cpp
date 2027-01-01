@@ -1038,6 +1038,12 @@ void UAshAssetSubsystem::SetBiped(const std::string& SkeletonModel)
 	BipedSkeletons.Add(ActorsFromUtf8(ash::vfs::FileSystem::normalize(SkeletonModel)));
 }
 
+bool UAshAssetSubsystem::HasOwnClip(const std::string& SkeletonModel, const std::string& ClipName)
+{
+	const FSkeletonAnim* Own = LoadAnim(SkeletonModel);
+	return Own && Own->Anim.findClip(ClipName);
+}
+
 const FSkeletonAnim* UAshAssetSubsystem::LoadAnim(const std::string& SkeletonModel)
 {
 	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
@@ -1533,6 +1539,7 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 	const FString Skel = ActorsFromUtf8(Asset.Skeleton);
 	const std::string& S = Asset.Skeleton;
 	if (Look->type == BaseType::Creature && Look->actor && (Look->actor->flags & 0x1)) Assets->SetBiped(S);
+	if (Look->type == BaseType::Npc && !Look->model.empty()) Assets->SetBiped(S);  // a person with a skeleton of their own: the dancers in Suran have one movement in theirs
 
 	FActorSpawnParameters Params;
 	Params.bNoFail = true;
@@ -1607,6 +1614,10 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 	G->RegisterComponent();
 
 	UObject* Idle = Assets->Clip(S, "Idle");
+	// Whose own file has no plain standing but another idle: that is how they stand. The dancers dance, and had stood with arms stretched out (the owner, 1 January 2027).
+	if (Look->type == BaseType::Npc && !Look->model.empty() && !Assets->HasOwnClip(S, "Idle"))
+		for (int32 I = 2; I <= 9; ++I)
+			if (const std::string Own = "Idle" + std::to_string(I); Assets->HasOwnClip(S, Own)) { if (UAshClip* Theirs = Assets->Clip(S, Own.c_str(), true)) Idle = Theirs; break; }
 	float WalkSpeed = 0.f;
 	UObject* Walk = Assets->Clip(S, "WalkForward", false, nullptr, &WalkSpeed);
 	Mesh->Play(Cast<UAshClip>(Idle), true);

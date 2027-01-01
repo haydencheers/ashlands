@@ -18,7 +18,7 @@
 
 namespace
 {
-FString MmF(const std::string& S) { return FString(UTF8_TO_TCHAR(ash::esm::toUtf8(S).c_str())); }
+FString MmF(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
 std::string MmS(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
 
 // Everything the menu asks, for one moment.

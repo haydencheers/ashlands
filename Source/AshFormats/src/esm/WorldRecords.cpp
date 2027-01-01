@@ -92,8 +92,7 @@ namespace {
 // NPCO (NPC_, CREA, CONT): i32 count, then a 32-byte NUL-padded ID.
 std::pair<int32_t, std::string> decodeNpco(const Subrecord& s) {
     int32_t count = s.get<int32_t>(0);
-    std::string id(reinterpret_cast<const char*>(s.data.data()) + 4, s.data.size() - 4);
-    return {count, id.substr(0, id.find('\0'))};
+    return {count, std::string(gameText({reinterpret_cast<const char*>(s.data.data()) + 4, s.data.size() - 4}))};
 }
 
 // Item stat subrecords (spec §4.16). Called for every subrecord of an item record.
@@ -354,8 +353,7 @@ bool decodeBaseObject(const Record& r, BaseObject& out) {
                         for (int i = 0; i < 3; ++i) a.packageTo[size_t(i)] = s.get<float>(size_t(i) * 4);
                         if (a.package != 'T' && s.data.size() >= 46) {
                             a.packageHours = s.get<int16_t>(12);
-                            const char* id = reinterpret_cast<const char*>(s.data.data()) + 14;
-                            a.packageWho.assign(id, strnlen(id, 32));
+                            a.packageWho = gameText({reinterpret_cast<const char*>(s.data.data()) + 14, 32});
                         }
                     }
                     break;
@@ -369,8 +367,7 @@ bool decodeBaseObject(const Record& r, BaseObject& out) {
                     break;
                 case T("NPCO"): if (s.data.size() >= 4) a.inventory.push_back(decodeNpco(s)); break;
                 case T("NPCS"): {  // spell, power or disease known: 32-byte NUL-padded id (NPC_ and CREA; O)
-                    std::string id(reinterpret_cast<const char*>(s.data.data()), s.data.size());
-                    a.spells.push_back(id.substr(0, id.find('\0')));
+                    a.spells.emplace_back(s.str());
                     break;
                 }
                 default: break;

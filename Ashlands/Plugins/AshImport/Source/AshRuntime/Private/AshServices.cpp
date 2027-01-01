@@ -1,4 +1,5 @@
 #include "AshServices.h"
+#include "AshLua.h"
 #include "AshRules.h"
 #include "AshTravelMap.h"
 #include "AshMap.h"
@@ -948,6 +949,7 @@ void UAshServicesSubsystem::ShowTraining()
 					Me->Pay(Cost);
 					Me->SetMerchantGold(Me->MerchantGold() + Cost);
 					C->RaiseSkill(Skill);
+					AshLua::Risen(Skill, TEXT("trainer"));
 					if (UAshClockSubsystem* Clock = Me->GetGameInstance()->GetSubsystem<UAshClockSubsystem>()) Clock->AdvanceHours(2.f);
 					Me->Message = FString::Printf(TEXT("After two hours, your %s is %d."), UTF8_TO_TCHAR(ash::character::skillName(Skill)), C->Pc().skills[Skill]);
 					Me->Refresh();

@@ -194,7 +194,7 @@ std::string goalLine(const Entry& entry, const Step& step, const std::vector<con
         next[0] = char(std::tolower(static_cast<unsigned char>(next[0])));
         out += (step.any ? ", or " : i + 1 == lines.size() ? " and " : ", ") + next;
     }
-    return esm::toUtf8(out);
+    return out;
 }
 
 }  // namespace ash::quest

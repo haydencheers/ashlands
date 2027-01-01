@@ -1,4 +1,5 @@
 #include "AshCombat.h"
+#include "AshLua.h"
 #include "AshUnits.h"
 #include "AshChatter.h"
 #include "AshAid.h"
@@ -400,6 +401,7 @@ void UAshCombatSubsystem::DeliverHit(AActor* From, AActor* To, float Damage, flo
 	const bool bFull = PendingSwing >= 0.95f;
 	UAshCombatComponent* Victim = bToPlayer ? nullptr : To->FindComponentByClass<UAshCombatComponent>();
 	if (!bToPlayer && (!Victim || Victim->IsDead())) return;
+	AshLua::Hit(From, To, Damage, FatigueDamage, Weapon ? FString(UTF8_TO_TCHAR(Weapon->id.c_str())) : FString(), Missile ? FString(UTF8_TO_TCHAR(Missile->id.c_str())) : FString(), From == ThePlayer(W) ? PendingSwing : 1.f);
 	if (!bToPlayer && Weapon)  // whoever wields it (HitOnMe): Ingmar has to be seen killing his draugr
 		if (const UAshReferenceComponent* Hit = To->FindComponentByClass<UAshReferenceComponent>())
 			JustHitNext.Add((Hit->Key() + TEXT("|") + UTF8_TO_TCHAR(Weapon->id.c_str())).ToLower());
@@ -1311,7 +1313,7 @@ void UAshCombatSubsystem::PracticeSneak(int32 Use)
 	if (UAshCharacterSubsystem* Ch = GetGameInstance()->GetSubsystem<UAshCharacterSubsystem>(); Ch && Skill >= 0) Ch->Practice(Skill, Use);
 }
 
-void UAshCombatSubsystem::CommitCrime(uint8 Crime, AActor* Victim, int32 StolenValue)
+void UAshCombatSubsystem::CommitCrime(uint8 Crime, AActor* Victim, int32 StolenValue, const FString& Whose)
 {
 	UWorld* W = GetGameInstance()->GetWorld();
 	const ash::esm::WorldDatabase* D = FightDb(GetGameInstance());
@@ -1331,14 +1333,15 @@ void UAshCombatSubsystem::CommitCrime(uint8 Crime, AActor* Victim, int32 StolenV
 		if (const UAshReferenceComponent* R = RefOf(C->GetOwner()); R && R->IsDisabled()) continue;
 		const float Dist = float(FVector::Dist(C->GetOwner()->GetActorLocation(), P->GetActorLocation()));
 		if (Dist > Far) continue;
-		FHitResult Hit;
-		FCollisionQueryParams Q(SCENE_QUERY_STAT(AshWitness), false, C->GetOwner());
-		Q.AddIgnoredActor(P);
-		const bool bSees = C->GetOwner() == Victim || !W->LineTraceSingleByChannel(Hit, C->GetOwner()->GetActorLocation() + FVector(0, 0, 60), P->GetActorLocation(), ECC_Visibility, Q);
+		const bool bSees = C->GetOwner() == Victim || C->CanSee(P);
 		const bool bWitness = bSees && (C->GetOwner() == Victim || Notices(C->GetOwner()));
 		if (!bWitness && Dist > Heard) continue;
 		if (bViolent && bWitness) AshAid::Witness(GetGameInstance(), *C, Victim, Crime == uint8(ash::combat::Crime::Murder));
-		if (!ash::combat::witnessReports(C->GetStats())) continue;
+		// Whose it is says so when they see it, however little they care for the affairs of others.
+		const UAshReferenceComponent* Self = RefOf(C->GetOwner());
+		const ash::esm::BaseObject* Is = bWitness && Self && !Whose.IsEmpty() ? D->findBase(TCHAR_TO_UTF8(*Self->BaseId.ToString())) : nullptr;
+		const bool bTheirs = Is && (Self->BaseId.ToString().Equals(Whose, ESearchCase::IgnoreCase) || (Is->actor && FString(UTF8_TO_TCHAR(Is->actor->faction.c_str())).Equals(Whose, ESearchCase::IgnoreCase)));
+		if (!bTheirs && !ash::combat::witnessReports(C->GetStats())) continue;
 		if (!bSeen && !(Crime == uint8(ash::combat::Crime::Trespass) && AshChatter::Say(C->GetOwner(), "Intruder"))) AshChatter::Say(C->GetOwner(), bViolent ? "Alarm" : "Thief");
 		bSeen = true;
 		// Guards who witness an assault or murder fight; others may too (Fight, I).

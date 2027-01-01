@@ -1,4 +1,5 @@
 #include "AshCharacter.h"
+#include "AshLua.h"
 #include "AshPerks.h"
 #include "AshMusic.h"
 #include "AshQuestions.h"
@@ -556,10 +557,10 @@ static FAutoConsoleCommandWithWorldAndArgs GAshNewGameCmd(TEXT("Ash.NewGame"), T
 
 void UAshCharacterSubsystem::Practice(int32 Skill, int32 Use, float Times)
 {
-	if (const ash::esm::WorldDatabase* D = Db()) UseSkill(Skill, ash::combat::skillUseValue(*D, Skill, Use) * Times);
+	if (const ash::esm::WorldDatabase* D = Db()) UseSkill(Skill, ash::combat::skillUseValue(*D, Skill, Use) * Times, Use);
 }
 
-void UAshCharacterSubsystem::UseSkill(int32 Skill, float Amount)
+void UAshCharacterSubsystem::UseSkill(int32 Skill, float Amount, int32 Use)
 {
 	const ash::esm::WorldDatabase* D = Db();
 	if (!D || Skill < 0 || Skill >= ash::character::kSkillCount) return;
@@ -567,6 +568,7 @@ void UAshCharacterSubsystem::UseSkill(int32 Skill, float Amount)
 	SkillGains.SetNumZeroed(ash::character::kSkillCount);
 	SkillProgress.SetNumZeroed(ash::character::kSkillCount);
 	const int32 Before = Character->skills[Skill];
+	Amount = AshLua::Practised(Skill, Use, Amount);
 	const bool bRose = ash::combat::useSkill(*Character, Skill, Amount, *D);
 	SkillProgress[Skill] = Character->skillProgress[Skill];
 	LevelProgress = Character->levelProgress;
@@ -574,6 +576,7 @@ void UAshCharacterSubsystem::UseSkill(int32 Skill, float Amount)
 	AttributeIncreases.SetNumZeroed(ash::character::AttributeCount);
 	for (int32 I = 0; I < ash::character::AttributeCount; ++I) AttributeIncreases[I] = Character->attributeIncreases[I];
 	SkillGains[Skill] += Character->skills[Skill] - Before;
+	AshLua::Risen(Skill, TEXT("usage"));
 	AshTone::PlayAlways(GetGameInstance(), TEXT("skillraise"));
 	if (UAshMessageSubsystem* M = GetGameInstance()->GetSubsystem<UAshMessageSubsystem>())
 		M->Show(FString::Printf(TEXT("Your %s skill increased to %d."), UTF8_TO_TCHAR(ash::character::skillName(Skill)), Character->skills[Skill]));

@@ -329,8 +329,8 @@ struct ClassData {
     uint32_t playable = 0;               // CLDT +52 (I)
     uint32_t services = 0;               // CLDT +56: auto-calculated services flags (I)
     // skills[] split: even slots minor, odd slots major (spec §4.15).
-    std::vector<int32_t> majorSkills() const;
-    std::vector<int32_t> minorSkills() const;
+    ASH_API std::vector<int32_t> majorSkills() const;
+    ASH_API std::vector<int32_t> minorSkills() const;
 };
 ASH_API bool decodeClass(const Record& r, ClassData& out);
 

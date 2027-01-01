@@ -363,7 +363,13 @@ void AshPick::Tick(float DeltaTime)
 	const float Out = float(Stick.Size());
 	const bool bSprings = Out < Hands.WasOut - 3.f * DeltaTime;
 	Hands.WasOut = Out;
-	if (Out > 0.2f && !bSprings) Hands.Want = FMath::Clamp(FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(float(Stick.X), -1.f, 1.f))), -kFarthest, kFarthest);
+	// Pushed level or down it does not point anywhere: it moves the pick along, and the further it is pushed the faster, down to a hair's breadth.
+	// By its place alone a level push was the very end of the way, and there the pick stuck (the owner again, in the evening).
+	if (Out > 0.2f && !bSprings)
+	{
+		if (Stick.Y > 0.5 * FMath::Abs(Stick.X) && Out > 0.6f) Hands.Want = FMath::RadiansToDegrees(FMath::Atan2(float(Stick.X), float(Stick.Y)));
+		else { const float X = float(Stick.X); Hands.Want += X * FMath::Abs(X) * 75.f * DeltaTime; }
+	}
 	Hands.Want = FMath::Clamp(Hands.Want + Keys * 45.f * DeltaTime, -kFarthest, kFarthest);
 	Hands.Slip = FMath::Max(0.f, Hands.Slip - DeltaTime);
 	// Under load the pick stays where it is.

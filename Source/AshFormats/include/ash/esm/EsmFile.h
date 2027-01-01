@@ -33,7 +33,7 @@ struct ASH_API Subrecord {
     std::span<const uint8_t> data;
     uint64_t fileOffset = 0;  // offset of the subrecord header
 
-    // String payload trimmed at the first NUL. Bytes are Windows-1252; see toUtf8().
+    // String payload trimmed at the first NUL, in UTF-8 (the files have Windows-1252). It stays as long as the program runs, or the file's buffer.
     std::string_view str() const;
 
     template <typename T>
@@ -103,7 +103,10 @@ private:
     FileHeader header_;
 };
 
-// Windows-1252 → UTF-8.
+// Text of the game's files as it is kept everywhere after: UTF-8, up to the first NUL. Plain English is handed on as it lies there; anything else is
+// turned once and kept for good.
+ASH_API std::string_view gameText(std::string_view raw);
+// Windows-1252 → UTF-8. What comes from a record has been through this already.
 ASH_API std::string toUtf8(std::string_view cp1252);
 // ASCII lower-casing used for case-insensitive IDs.
 ASH_API std::string toLowerAscii(std::string_view s);

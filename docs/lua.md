@@ -24,28 +24,32 @@ Made from OpenMW's public documentation. What is asked for and is not there is *
 
 | Package | There | Not yet |
 |---|---|---|
-| `.omwscripts` | `GLOBAL`, `PLAYER`, `MENU` (begins with the game, not with the main menu), all kinds of things | `CUSTOM`, `LOAD` |
-| Handlers | `onInit`, `onLoad`, `onSave`, `onUpdate`, `onFrame`, `onActive`, `onInactive`, `onNewGame`, `onPlayerAdded`, `onObjectActive`, `onActorActive`, `onItemActive`, `onActivate`, `onActivated`, keys, controller and mouse buttons, `onInputAction`, `onInterfaceOverride` | `onConsume`, `onTeleported`, `onQuestUpdate`, `onDropped`, `onPlaced`, `onNewExterior`, mouse wheel, console, touch |
+| `.omwscripts` | `GLOBAL`, `PLAYER`, `MENU` (begins with the game, not with the main menu), all kinds of things, `CUSTOM` (`addScript`, `hasScript`, `removeScript`) | `LOAD` |
+| Handlers | `onInit`, `onLoad`, `onSave`, `onUpdate`, `onFrame`, `onActive`, `onInactive`, `onNewGame`, `onPlayerAdded`, `onObjectActive`, `onActorActive`, `onItemActive`, `onActivate`, `onActivated`, keys, controller and mouse buttons, `onInputAction`, `onInterfaceOverride`, mouse wheel; of the player: `onConsume`, `onTeleported`, `onQuestUpdate` | `onDropped`, `onPlaced`, `onNewExterior`, console, touch |
 | `openmw.util` | all of it | |
 | `openmw.async` | all timers, callbacks | |
 | `openmw.storage` | both kinds, lifetimes, `subscribe` | |
-| `openmw.core` | events, times, `getGMST`, `l10n` (plain lines of `en.yaml`), files, spells and enchantments to read, `sound.playSound3d` (without a place) | land, weather, regions, factions' and skills' records |
-| `openmw.types` | records of items, lights, people, doors, containers, to read; bags; what the player wears, read and changed; what others wear, read; health, magicka, fatigue, attributes, skills, level; effects by name; locks; stance (weapon or nothing) | dressing others; the spell stance; changing factions; making records |
+| `openmw.core` | events, times, `getGMST`, `l10n` (plain lines of `en.yaml`), files, spells and enchantments to read, `sound.playSound3d` (without a place), records of factions, skills, attributes and regions, the weather now and changing it | land, the rest of weather |
+| `openmw.types` | records of items, lights, people, doors, containers, to read; bags; what the player wears, read and changed; what others wear, read; health, magicka, fatigue, attributes, skills, level; effects by name; locks; stance (weapon or nothing); the player's factions, read and changed; records of classes and races; `addTopic`; the condition of the player's things, changed | dressing others; the spell stance; factions of others changed; making records |
 | `openmw.self`, `nearby` | one's own thing, lists of what is near, rays | `controls`, ways |
-| `openmw.world` | players, people near, `createObject` with `moveInto`, global variables of the old language, time | `teleport`, pausing, scripts of the old language |
+| `openmw.world` | players, people near, `createObject` with `moveInto`, global variables of the old language, `teleport` (people, things, the player), time | pausing, scripts of the old language |
 | `openmw.input` | keys, buttons, actions and triggers, the game's own among them | |
 | `openmw.ui` | `showMessage` | windows and bars: asked for, they are not drawn |
-| `openmw.ambient`, `camera`, `vfs` | sounds by name; where the eye is; reading files | music; moving the eye |
-| Interfaces | `Settings`, `Activation`, `ItemUsage`, `UI` and `Combat` in what they tell; those of other mods | blows (`Combat.addOnHitHandler`), `SkillProgression`, `Controls`, `AI`, movements (`AnimationController` is there and does nothing) |
-| Built-in events | `UseItem`, `AddItem`, `ConsumeItem`, `Lock`, `Unlock`, `SetGameTimeScale`, `PlaySound3d`, `ModifyStat`, `Unequip`, `ShowMessage` | the rest; one that nobody answers is named in the log |
+| `openmw.ambient`, `camera`, `vfs` | sounds by name; where the eye is; reading files; sound files, music, `say` | moving the eye |
+| Interfaces | `Settings`, `Activation`, `ItemUsage`, `UI` in what it tells, `Combat` (`addOnHitHandler`, `onHit`, what armour is worth), `SkillProgression`, `AI`; those of other mods | `Controls`, movements (`AnimationController` is there and does nothing) |
+| Built-in events | `UseItem`, `AddItem`, `ConsumeItem`, `Lock`, `Unlock`, `SetGameTimeScale`, `PlaySound3d`, `ModifyStat`, `Unequip`, `ShowMessage`, `Hit`, `StartAIPackage`, `RemoveAIPackages` | the rest; one that nobody answers is named in the log |
 
 **What differs:**
+- **A blow** is told to the one who is hit before armour and all else, with health and fatigue. A handler may change them; false, or `successful = false`, and nothing is lost. Which kind of blow it was (chop, slash, thrust) is not told. Harm by magic is not told.
+- **A skill that rises:** handlers hear of it after it has happened; false does not take it back. Practice can be changed or refused before.
+- **Orders** (`AI`): one at a time; the active one is told with its kind and, if it is a fight or the player, whom it is about. `Pursue` is a fight.
+- **Of letters beyond English** only those of Western European files are right.
 - Attributes and skills do not tell apart what is one's own and what magic adds: `base` and `modified` are the same, `modifier` and `damage` are 0.
 - Our rules stay ours: every blow lands, every spell succeeds.
 - What changes the world (moving, making, wearing) is done after all scripts of the frame.
 - `core.API_REVISION` is 76, lower than the documentation read (173), because not all of that is here.
 
-**Cannot be told yet, and the log says so once:** whether the game's controls are switched off, music, sounds by file, which file a thing is from, the state of an item to be changed, `teleport`, `activateBy`.
+**Only in part:** `activateBy` works for the player alone; `contentFile` is known for the things of plugins, not for the game's own; whether controls are switched off is known if a mod did it.
 
 **To see what a mod wants:** `Ash.LuaMods` lists scripts and settings, `Ash.LuaEvent <name> [text]` sends an event to the world's and the player's scripts, `Ash.LuaTrace 200` writes the next 200 questions to the game into the log.
 

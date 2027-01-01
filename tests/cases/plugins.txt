@@ -140,3 +140,36 @@ do Ash.Load cellar
 travelled
 pause 0.5
 expect dead rat == 1
+
+# An id and a name with letters beyond English: the thing is there, can be taken, is found again by its id, and is so after a save.
+case: plugins-may-have-other-letters
+tags: plugins
+cell: Ashlands Test Room
+expect here ash_épée == 1
+do Ash.Face ash_épée 80
+wait focus ~ Épée d'or within 2
+press E
+wait item ash_épée == 1 within 3
+run Player->AddItem "ash_épée" 1
+expect item ash_épée == 2
+do Ash.Save letters
+do Ash.Load letters
+travelled
+expect item ash_épée == 2
+expect here ash_épée == 0
+
+# Sorting: a plugin is taken in hand and put last without being switched.
+case: plugins-can-be-sorted
+tags: plugins
+cell: Vivec, Arena Pit
+do Ash.Plugins
+do Ash.OptionPick Sort the list
+do Ash.OptionPick Test Land.esm
+expect option-note Test Land.esm == on, in hand
+do Ash.OptionPick Load it last
+expect option-note Test Land.esm == on, in hand
+expect option-says ~ next start
+do Ash.OptionPick Load it first
+do Ash.OptionPick Done with sorting
+expect option-note Test Land.esm == on
+do Ash.Pad Escape

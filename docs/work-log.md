@@ -1242,3 +1242,18 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 - **After seeing it in the game:** the bands for strain and the right side still looked laid over. Now the marks cut into the plate light up, and the strain is a thin ember in the groove. The words have a dark outline.
 - **The owner's wish:** the world behind is greyed while one works at a lock or a trap.
 - **Checked:** the 22 cases of locks and traps; seen in pictures by day, at night, under strain, and at a trap. Not worked with a real controller.
+
+### Gaps in plugins, second round (1 January 2027)
+- **The owner's word:** the gaps in plugins, then OpenMW's features without windows, then small faults, then the lighting of the Fallout project.
+- **Letters beyond English:** every text is turned into UTF-8 in one place as it is read, instead of in a dozen places after. Ids with such letters are found again.
+- **Deleted records** of ten more kinds count. **Our choice:** a deleted race or class stays for those who are of it and cannot be chosen any more; how the original does it was not looked up.
+- **Damaged records** of a plugin are left out one by one; before, all after the first was lost and half of it stayed in. **Land without heights** leaves the heights that were there. **A list can be sorted** without switching.
+- **Checked:** all format tests, two of them new, two changed as they stood for the old way; the plugins' and Lua's cases, two new.
+
+### OpenMW's layer, second round; and what play in Suran showed (1 January 2027, evening)
+- **Blows, practice, orders, journeys, factions, weather, sounds by file, scripts put on things in play:** what ordinary mods use most and no window needs. Sources as before: the public documentation, read by a helper who gave names and meanings in their own words.
+- **Checked** by the mod that checks itself: ten more cases in the real game. What is there and how it differs: [lua.md](lua.md).
+- **Reported by the owner: nobody minded theft or a lock picked before their eyes.** The game's own log showed a shopkeeper with an alarm of 100 who saw nothing for half a minute. People looked from 60 cm above the floor, and a shop counter is 90 cm high. They look from their eyes now. **Ours:** whose a thing is reports it whatever their alarm; before, they said nothing if they were not of the reporting kind. How the original does that could not be read anywhere: every guide refused the request.
+- **Reported by the owner: the dancers in Suran stood with their arms stretched out.** Their own file holds one movement, called *Idle9*, and no plain *Idle*; without one nobody was given any movement. Whoever has a skeleton of their own stands as their file says and borrows the rest.
+- **Reported by the owner: the pick sticks at the end when the stick is pushed level.** Pushed level or down the stick now moves the pick along, faster the further; pushed up it points, as before.
+- **Asked by the owner: old topics stay in the Fighters Guild.** That is as in the data: the topics have lines of their own for afterwards.

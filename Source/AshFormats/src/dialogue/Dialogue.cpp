@@ -184,8 +184,7 @@ bool decodeResponse(const Record& r, Response& out, std::string* err) {
                 Condition c;
                 std::string e;
                 // The payload is not NUL-terminated in the masters; tolerate a trailing NUL anyway.
-                std::string_view raw(reinterpret_cast<const char*>(s.data.data()), s.data.size());
-                if (auto nul = raw.find('\0'); nul != std::string_view::npos) raw = raw.substr(0, nul);
+                const std::string_view raw = s.str();
                 if (!decodeCondition(raw, c, &e)) return setErr(err, e + " ('" + std::string(raw) + "')");
                 out.conditions.push_back(std::move(c));
                 pending = &out.conditions.back();
@@ -315,6 +314,15 @@ bool DialogueDatabase::addFile(const esm::EsmFile& file, uint16_t fileIndex, std
             const bool typed = data && !data->data.empty() && data->data[0] <= uint8_t(TopicType::Journal);
             // Without a kind that makes sense: of a topic there is already, it is known; a new one is left out with its lines.
             const Topic* known = typed ? nullptr : find(rec.id());
+            if (rec.find(fourcc("DELE"))) {  // nobody says any of it any more; lines that follow would be new ones
+                current = nullptr;
+                if (const auto it = index_.find(toLowerAscii(rec.id())); it != index_.end()) {
+                    stats_.infosDeleted += topics_[it->second].responses.size();
+                    topics_[it->second].responses.clear();
+                    current = &topics_[it->second];
+                }
+                continue;
+            }
             if (!typed && !known) {
                 current = nullptr;
                 leftOut("topic '" + std::string(rec.id()) + "': of no known kind");

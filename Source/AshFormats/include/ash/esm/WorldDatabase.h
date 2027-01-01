@@ -47,6 +47,7 @@ struct MergedCell {
 struct MergedLand {
     Land land;
     uint16_t sourceFile = 0;
+    uint16_t textureFile = 0;  // whose list of ground textures its numbers mean
 };
 
 class ASH_API WorldDatabase {
@@ -63,6 +64,8 @@ public:
     // The same for a plugin with its slot. A master of it that is not loaded is an error.
     bool addPlugin(const std::string& path, int slot, std::string& err);
     bool addPlugin(std::unique_ptr<EsmFile> file, int slot, std::string& err);  // one that is in memory already
+    // What was wrong with single records of plugins, which were left out while the rest was taken: the last one's.
+    const std::vector<std::string>& leftOut() const { return leftOut_; }
     int slotOf(size_t file) const { return file < slots_.size() ? slots_[file] : 0; }
 
     const std::vector<std::unique_ptr<EsmFile>>& files() const { return files_; }
@@ -137,6 +140,7 @@ private:
     // Which cell a reference is in now that a plugin took out of the one its number belongs to. Keys as the maps' own, land cells "x,y".
     MergedCell& cellFor(const std::string& key);
     std::map<std::pair<std::string, uint32_t>, std::string> strayed_;
+    std::vector<std::string> leftOut_;
     std::unordered_map<std::string, int> listsFrom_;  // the last plugin that had a levelled list
     std::vector<int> slots_;                    // of each file; 0: one of the game's own
     std::vector<uint32_t> numbering_;           // of the file being merged: high byte -> slot

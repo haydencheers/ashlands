@@ -33,7 +33,7 @@ What works, what does not, and how to put a mod in. State: 1 January 2027.
 
 **Load, and do not do all they mean to:** mods that change a rule that is ours, and those for the main menu or the loading screens (both below).
 
-**Gaps in plugins that are known and not mended:** ids with letters beyond English; some kinds of deleted records (topics, places, land, factions, races and the like); more than 126 plugins; land of which a plugin changes the colours only. The whole list: [docs/plan-lua.md, section 8](docs/plan-lua.md#8-what-plugins-still-lack).
+**Gaps in plugins that are known and not mended:** letters of Polish, Russian and other Eastern files (Western European ones are right); more than 126 plugins; replies in talk that a plugin moves to another place; outdoor squares that a plugin deletes whole stay, without what it deletes in them one by one. The whole list: [docs/plan-lua.md, section 8](docs/plan-lua.md#8-what-plugins-still-lack).
 
 **The aim** (1 January 2027): our best for plugins made for the original and for mods made for OpenMW, as long as they leave the windows alone. The script extender's are put off.
 
@@ -59,7 +59,7 @@ Ashlands/Mods/
 - A folder that holds a plugin brings its own models and pictures with it. What lies in folders *within* that one is not looked through: move an optional part out beside it.
 
 ## Order
-- **The later one has the last word** where two change the same thing. *Load it earlier* and *later* move the one pressed last.
+- **The later one has the last word** where two change the same thing. *Load it earlier* and *later* move the one pressed last. **Sort the list** lets you press plugins without switching them, and adds *first* and *last*.
 - Whatever a plugin needs is loaded before it in any case, and `.esm` before the rest.
 - **Lists of random things** (what a chest or a shop may hold) are put together from all plugins. No extra tool is needed for that.
 - Mods without a plugin stand in the same list and follow the same order.

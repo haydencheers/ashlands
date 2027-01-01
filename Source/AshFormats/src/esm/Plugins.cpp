@@ -59,8 +59,8 @@ bool readPluginHeader(const std::string& path, PluginFile& out) {
         out.error = "it is damaged";
         return false;
     }
-    out.author = toUtf8(f.header().author);
-    out.description = toUtf8(f.header().description);
+    out.author = f.header().author;
+    out.description = f.header().description;
     for (const MasterRef& m : f.header().masters) out.masters.push_back(m.name);
     return true;
 }

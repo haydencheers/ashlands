@@ -47,7 +47,7 @@ int main(int argc, char** argv) {
         auto& here = ground[c ? ash::esm::toLowerAscii(c->header.region) : ""];
         for (int y = 0; y < 64; ++y)
             for (int x = 0; x < 64; ++x) {
-                const auto* t = db.findLandTexture(l.sourceFile, ash::esm::landTextureAt(l.land, x / 4, y / 4));
+                const auto* t = db.findLandTexture(l.textureFile, ash::esm::landTextureAt(l.land, x / 4, y / 4));
                 const std::string name = ash::pack::textureKey(t ? "textures/" + t->texture : "textures/_land_default");
                 pictures[name] = true;
                 if (z[size_t(y * 65 + x)] > 0) here[name] += 128 * kMetreHere * 128 * kMetreHere;

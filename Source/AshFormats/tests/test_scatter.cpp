@@ -82,7 +82,7 @@ std::vector<List> everywhere(int x, int y, const std::string& more) {
     std::map<std::string, int> seen;
     const esm::MergedLand* l = world().findLand(x, y);
     for (int i = 0; i < 256; ++i)
-        if (const esm::LandTexture* t = world().findLandTexture(l->sourceFile, esm::landTextureAt(l->land, i % 16, i / 16)); t && seen[t->texture]++ == 0)
+        if (const esm::LandTexture* t = world().findLandTexture(l->textureFile, esm::landTextureAt(l->land, i % 16, i / 16)); t && seen[t->texture]++ == 0)
             on += std::string(on.empty() ? "" : ",") + "\"textures/" + t->texture + "\"";
     return {read(packOf("all", entry(more, on)))};
 }
@@ -234,11 +234,11 @@ TEST(scatter_stays_off_other_pictures) {
         // In the middle of a tile only its own picture is seen.
         const float tx = (p.at[0] / 8192 - kTownX) * 16, ty = (p.at[1] / 8192 - kTownY) * 16;
         if (std::abs(tx - std::floor(tx) - 0.5f) > 0.3f || std::abs(ty - std::floor(ty) - 0.5f) > 0.3f) continue;
-        const esm::LandTexture* t = world().findLandTexture(l->sourceFile, esm::landTextureAt(l->land, int(tx), int(ty)));
+        const esm::LandTexture* t = world().findLandTexture(l->textureFile, esm::landTextureAt(l->land, int(tx), int(ty)));
         if (t != p.ground) ++off;
     }
     for (int i = 0; i < 256; ++i)
-        if (const esm::LandTexture* t = world().findLandTexture(l->sourceFile, esm::landTextureAt(l->land, i % 16, i / 16))) ++others[pack::textureKey(t->texture)];
+        if (const esm::LandTexture* t = world().findLandTexture(l->textureFile, esm::landTextureAt(l->land, i % 16, i / 16))) ++others[pack::textureKey(t->texture)];
     CHECK(others.size() > 3);
     CHECK_EQ(off, size_t(0));
     // Another region: nothing.

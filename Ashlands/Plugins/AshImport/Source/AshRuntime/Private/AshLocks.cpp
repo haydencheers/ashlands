@@ -168,12 +168,14 @@ AshLocks::EResult AshLocks::TryUnlock(UObject* Context, int32 LockLevel, const F
 	const TWeakObjectPtr<UObject> Weak = Context;
 	// Working at what belongs to others is a crime from the first moment somebody sees it, whether it opens or not (the owner, 1 January 2027): once.
 	const TSharedRef<bool> bSeen = MakeShared<bool>(false);
-	const auto Look = [GI, bOwned, bSeen]()
+	const UAshInventorySubsystem* Things = GI->GetSubsystem<UAshInventorySubsystem>();
+	const FString Whose = Things ? Things->TheftOwner(Ref) : FString();
+	const auto Look = [GI, bOwned, bSeen, Whose]()
 	{
 		UAshCombatSubsystem* Cb = bOwned && !*bSeen ? GI->GetSubsystem<UAshCombatSubsystem>() : nullptr;
 		if (!Cb) return true;
 		const int32 Before = Cb->Bounty;
-		Cb->CommitCrime(uint8(ash::combat::Crime::Trespass), nullptr);
+		Cb->CommitCrime(uint8(ash::combat::Crime::Trespass), nullptr, 0, Whose);
 		return *bSeen = Cb->Bounty > Before;
 	};
 	const auto Done = [GI, Weak, Look]()

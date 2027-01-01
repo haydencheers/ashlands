@@ -369,7 +369,7 @@ A new query `lua <name>` reads what a test script has put down (`FRunner::Query`
 **The readme:** `docs/lua.md`, begun with step 3, for players (what runs, by name of mod) and for authors (what is there, what differs, by world). MODS.md links to it.
 
 ## 8. What plugins still lack
-**Mended since, on the same day:** P1, P2, P3, P4, P6, P13; of P10 the silence. They stay in the table for the reasons.
+**Mended since, on the same day:** P1, P2, P3, P4, P6, P13; of P10 the silence. **In the evening:** P5 (for Western European letters; files in Polish, Russian and the like use other tables and show wrong letters still), P7, P8 (a damaged record is left out alone, and the page says so), P9, P11, P15, P19. **Left:** P12, P14, P16, P17, and room for more than 126. They stay in the table for the reasons.
 
 Found by reading our code; **none was tried in the game.** Places in `Source/AshFormats/src` unless said otherwise. What the original does in a case could not be looked up (UESP's format pages refuse automated reading): marked *(?)*.
 

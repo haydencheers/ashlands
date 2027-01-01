@@ -13,14 +13,18 @@
 #include "AshMagic.h"
 #include "AshMessages.h"
 #include "AshMods.h"
+#include "AshMusic.h"
 #include "AshOptions.h"
 #include "AshPlayer.h"
 #include "AshReference.h"
 #include "AshSave.h"
 #include "AshScripts.h"
 #include "AshSky.h"
+#include "AshSound.h"
 #include "AshTone.h"
 #include "AshUnits.h"
+#include "AshVoice.h"
+#include "AshWanderComponent.h"
 #include "AshWear.h"
 #include "AshWerewolf.h"
 #include "AshWrite.h"
@@ -34,6 +38,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
+#include "Kismet/GameplayStatics.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "UObject/UObjectIterator.h"
@@ -60,7 +65,7 @@ using ash::esm::BaseType;
 
 FString L(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
 std::string U(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
-std::string Words(const std::string& S) { return ash::esm::toUtf8(S); }
+std::string Words(const std::string& S) { return S; }
 
 struct FKeyPress { bool bDown = true; FString Key; int32 Code = 0; FString Symbol; };
 
@@ -80,6 +85,10 @@ struct FMods
 	FString Waiting;                                      // a save whose mods begin with the next frame
 	bool bWaits = false, bWaitsNew = false;
 	bool bDoing = false;                                  // what they asked for is being done: they are not asked about it
+	struct FTold { const char* Name; Values What; };
+	TArray<FTold> Told;              // what happened since the last frame, for those who want to know
+	uint32 In = 0;                                        // where the player was then
+	TMap<FString, bool> Switches;                         // what a mod has forbidden the player, and allowed again
 	TSet<FString> Unanswered;                             // questions nobody here answers
 	int32 Trace = 0;                                      // so many more questions are written into the log
 	double Spent = 0.0;
@@ -191,6 +200,7 @@ class FLuaInput : public IInputProcessor
 	virtual bool HandleKeyDownEvent(FSlateApplication&, const FKeyEvent& E) override { if (!E.IsRepeat()) Note(E.GetKey(), true); return false; }
 	virtual bool HandleKeyUpEvent(FSlateApplication&, const FKeyEvent& E) override { Note(E.GetKey(), false); return false; }
 	virtual bool HandleMouseButtonDownEvent(FSlateApplication&, const FPointerEvent& E) override { Note(E.GetEffectingButton(), true); return false; }
+	virtual bool HandleMouseWheelOrGestureEvent(FSlateApplication&, const FPointerEvent& E, const FPointerEvent*) override { if (Lua.bRuns && Lua.Told.Num() < 200) Lua.Told.Add(FMods::FTold{"wheel", Values{double(E.GetWheelDelta())}}); return false; }
 	virtual bool HandleMouseButtonUpEvent(FSlateApplication&, const FPointerEvent& E) override { Note(E.GetEffectingButton(), false); return false; }
 };
 
@@ -278,6 +288,9 @@ void AddEffects(const std::vector<ash::esm::MagicEffect>& Of, Values& Out)
 	Out.push_back(U(T));
 }
 
+FString SkillId(int32 Skill) { return L(ash::character::skillName(Skill)).ToLower().Replace(TEXT(" "), TEXT("")).Replace(TEXT("-"), TEXT("")); }
+int32 SkillNumber(const FString& Id) { for (int32 I = 0; I < ash::character::kSkillCount; ++I) if (SkillId(I) == Id) return I; return -1; }
+
 void Fields(const FAsked& G, const FString& Kind, const std::string& Id, Values& Out)
 {
 	const auto Put = [&Out](const char* Name, Value V) { Out.push_back(Name); Out.push_back(std::move(V)); };
@@ -289,6 +302,67 @@ void Fields(const FAsked& G, const FString& Kind, const std::string& Id, Values&
 	if (Kind == TEXT("Enchantment"))
 	{
 		if (const ash::esm::EnchantmentData* E = G.Db->findEnchantment(Id)) { Put("type", int(E->type)); Put("cost", int(E->cost)); Put("charge", int(E->charge)); AddEffects(E->effects, Out); }
+		return;
+	}
+	// A name that begins with @ holds a list, a line each; with #, lines of name|number.
+	static const char* Arts[] = {"combat", "magic", "stealth"};
+	const auto Attributes = [](const int32_t* Of, int32 Many) { FString S; for (int32 I = 0; I < Many; ++I) if (Of[I] >= 0) S += L(ash::character::attributeName(Of[I])).ToLower() + TEXT("\n"); return U(S); };
+	const auto Skills = [](const auto& Of) { FString S; for (const int32_t K : Of) if (K >= 0) S += SkillId(K) + TEXT("\n"); return U(S); };
+	if (Kind == TEXT("Faction"))
+	{
+		const ash::esm::FactionData* F = G.Db->findFaction(Id);
+		if (!F) return;
+		Put("name", F->name); Put("hidden", (F->flags & 1) != 0); Put("@attributes", Attributes(F->attributes, 2)); Put("@skills", Skills(F->skills));
+		FString Ranks, Feels;
+		for (const ash::esm::FactionRank& K : F->ranks) Ranks += FString::Printf(TEXT("%s|%d|%d|%d|%d|%d\n"), *L(K.name), K.attribute[0], K.attribute[1], K.skill[0], K.skill[1], K.reputation);
+		for (const ash::esm::FactionReaction& K : F->reactions) Feels += L(K.faction).ToLower() + FString::Printf(TEXT("|%d\n"), K.reaction);
+		Put("ranks", U(Ranks)); Put("#reactions", U(Feels));
+		return;
+	}
+	if (Kind == TEXT("Class"))
+	{
+		const auto It = G.Db->classes().find(Id);
+		if (It == G.Db->classes().end()) return;
+		const ash::esm::ClassData& C = It->second;
+		Put("name", C.name); Put("description", C.description); Put("isPlayable", C.playable != 0); Put("specialization", Arts[FMath::Clamp(C.specialization, 0, 2)]);
+		Put("@attributes", Attributes(C.attributes, 2)); Put("@majorSkills", Skills(C.majorSkills())); Put("@minorSkills", Skills(C.minorSkills()));
+		return;
+	}
+	if (Kind == TEXT("Race"))
+	{
+		const ash::esm::RaceData* K = G.Db->findRace(Id);
+		if (!K) return;
+		FString Better, Spells;
+		for (const auto& [Skill, By] : K->skillBonuses) Better += SkillId(Skill) + FString::Printf(TEXT("|%d\n"), By);
+		for (const std::string& S : K->spells) Spells += L(S).ToLower() + TEXT("\n");
+		Put("name", K->name); Put("description", K->description); Put("isPlayable", (K->flags & 1) != 0); Put("isBeast", (K->flags & 2) != 0); Put("#skills", U(Better)); Put("@spells", U(Spells));
+		return;
+	}
+	if (Kind == TEXT("Region"))
+	{
+		const ash::esm::Region* K = G.Db->findRegion(Id);
+		if (!K) return;
+		Put("name", K->name); Put("sleepList", ash::esm::toLowerAscii(K->sleepCreature));
+		FString Chances;
+		for (size_t I = 0; I < K->weatherChances.size(); ++I) Chances += FString::Printf(TEXT("%d|%d\n"), int32(I), K->weatherChances[I]);
+		Put("#weatherProbabilities", U(Chances));
+		return;
+	}
+	if (Kind == TEXT("Skill"))
+	{
+		const int32 I = SkillNumber(L(Id));
+		if (I < 0 || size_t(I) >= G.Db->skills().size()) return;
+		const ash::esm::SkillData& K = G.Db->skills()[size_t(I)];
+		Put("name", ash::character::skillName(I)); Put("description", K.description); Put("attribute", U(L(ash::character::attributeName(K.attribute)).ToLower())); Put("specialization", Arts[FMath::Clamp(K.specialization, 0, 2)]);
+		FString Gain;
+		for (int32 J = 0; J < 4; ++J) Gain += FString::Printf(TEXT("%d|%g\n"), J + 1, K.useValues[J]);
+		Put("#skillGain", U(Gain));
+		return;
+	}
+	if (Kind == TEXT("Attribute"))
+	{
+		for (int32 I = 0; I < ash::character::AttributeCount; ++I)
+			if (L(ash::character::attributeName(I)).ToLower() == L(Id)) { Put("name", ash::character::attributeName(I)); return; }
 		return;
 	}
 	const BaseObject* B = G.Db->findBase(Id);
@@ -420,6 +494,12 @@ void Answer(std::string_view What, const Values& In, Values& Out)
 		FString S;
 		if (T(0) == TEXT("Spell")) { for (const auto& [Id, Of] : G.Db->spells()) S += L(Id) + TEXT("\n"); }
 		else if (T(0) == TEXT("Enchantment")) { for (const auto& [Id, Of] : G.Db->enchantments()) S += L(Id) + TEXT("\n"); }
+		else if (T(0) == TEXT("Faction")) { for (const auto& [Id, Of] : G.Db->factions()) S += L(Id) + TEXT("\n"); }
+		else if (T(0) == TEXT("Class")) { for (const auto& [Id, Of] : G.Db->classes()) S += L(Id) + TEXT("\n"); }
+		else if (T(0) == TEXT("Race")) { for (const auto& [Id, Of] : G.Db->races()) S += L(Id) + TEXT("\n"); }
+		else if (T(0) == TEXT("Region")) { for (const auto& [Id, Of] : G.Db->regions()) S += L(Id) + TEXT("\n"); }
+		else if (T(0) == TEXT("Skill")) { for (int32 I = 0; I < ash::character::kSkillCount; ++I) S += SkillId(I) + TEXT("\n"); }
+		else if (T(0) == TEXT("Attribute")) { for (int32 I = 0; I < ash::character::AttributeCount; ++I) S += L(ash::character::attributeName(I)).ToLower() + TEXT("\n"); }
 		else for (const auto& [Id, B] : G.Db->baseObjects()) if (const TCHAR* K = KindName(B.type); K && T(0) == K) S += L(Id) + TEXT("\n");
 		Text(S);
 		return;
@@ -643,7 +723,39 @@ void Answer(std::string_view What, const Values& In, Values& Out)
 	if (Q == TEXT("born")) { const auto It = G.Sc->GlobalValues().find("chargenstate"); Put(It != G.Sc->GlobalValues().end() && It->second < 0.0); return; }
 	if (Q == TEXT("quest")) { const int32* J = G.Sc->Journal.Find(T(0)); Put(J ? *J : 0); return; }
 	if (Q == TEXT("opinion")) { UAshDialogueSubsystem* D = G.GI->GetSubsystem<UAshDialogueSubsystem>(); UAshReferenceComponent* R = G.Ref(T(0)); Put(D && R ? int(D->Disposition(R)) : 0); return; }
-	if (Q == TEXT("rank")) { const UAshDialogueSubsystem* D = G.GI->GetSubsystem<UAshDialogueSubsystem>(); Put(D && FAsked::IsMe(T(0)) ? D->FactionRank(T(1)) + 1 : 0); return; }
+	if (Q == TEXT("rank"))
+	{
+		const UAshDialogueSubsystem* D = G.GI->GetSubsystem<UAshDialogueSubsystem>();
+		const UAshReferenceComponent* Who = FAsked::IsMe(T(0)) ? nullptr : G.Ref(T(0));
+		const BaseObject* B = Who ? G.Db->findBase(U(Who->BaseId.ToString())) : nullptr;
+		if (!Who) { Put(D ? D->FactionRank(T(1)) + 1 : 0); Put(D ? int(D->Factions.reputation(In[1].text)) : 0); }
+		else { Put(B && B->actor && ash::esm::toLowerAscii(B->actor->faction) == In[1].text ? int(B->actor->stats.rank) + 1 : 0); Put(0); }
+		return;
+	}
+	if (Q == TEXT("need"))
+	{
+		const int32 Skill = SkillNumber(T(0));
+		UAshCharacterSubsystem* Ch = G.GI->GetSubsystem<UAshCharacterSubsystem>();
+		if (Skill >= 0 && Ch) Put(double(ash::combat::skillProgressNeeded(*G.Db, Ch->Pc(), Skill)));
+		return;
+	}
+	if (Q == TEXT("order"))
+	{
+		const UAshCombatComponent* C = G.Fighter(T(0));
+		const UAshWanderComponent* Wc = C ? C->GetOwner()->FindComponentByClass<UAshWanderComponent>() : nullptr;
+		const auto KeyOf = [&G](const AActor* A) { const UAshReferenceComponent* R = A ? A->FindComponentByClass<UAshReferenceComponent>() : nullptr; return A && A == G.Me ? Value("player") : R ? Value(U(R->Key())) : Value(); };
+		static const char* Names[] = {"Wander", "Travel", "Escort", "Follow"};
+		if (C && C->IsFighting()) { Put("Combat"); Put(KeyOf(C->GetTarget())); }
+		else if (Wc) { Put(Names[FMath::Clamp(Wc->PackageCode(), 0, 3)]); Put(Wc->PackageCode() == 3 && Wc->Follows(G.Me) ? Value("player") : Value()); }
+		else { Put(Value()); Put(Value()); }
+		Put(C && C->IsFleeing());
+		return;
+	}
+	if (Q == TEXT("weather")) { TActorIterator<AAshSky> Sky(G.W); Put(Sky ? int(Sky->GetWeather()) : Clock ? FMath::Max(0, Clock->SavedCurrent) : 0); return; }
+	if (Q == TEXT("file")) { if (const FString File = AshMods::Named(T(0)); !File.IsEmpty()) Text(File.ToLower()); return; }
+	if (Q == TEXT("control")) { const bool* On = Lua.Switches.Find(T(0)); Put(!On || *On); return; }
+	if (Q == TEXT("controls")) return;  // what others press with their legs is not kept
+
 	if (Q == TEXT("action"))
 	{
 		const APlayerController* PC = G.W->GetFirstPlayerController();
@@ -730,7 +842,10 @@ void Answer(std::string_view What, const Values& In, Values& Out)
 	if (bool bHad = false; Lua.Unanswered.Add(Q, &bHad), !bHad) UE_LOG(LogAshLua, Warning, TEXT("A mod asks the game for '%s', which it does not answer yet"), *Q);
 }
 
-void RunLine(const FAsked& G, const FString& Line) { if (ash::script::Vm* Vm = G.Sc->GetVm()) Vm->runFragment(U(Line), ash::script::RefHandle{1}); }
+void RunLine(const FAsked& G, const FString& Line, UAshReferenceComponent* Of = nullptr)
+{
+	if (ash::script::Vm* Vm = G.Sc->GetVm()) Vm->runFragment(U(Line), ash::script::RefHandle{Of ? G.Sc->HandleFor(Of) : 1});
+}
 
 // What changes the world, after all scripts of the frame.
 void Do(const FAsked& G, const Values& In)
@@ -820,6 +935,127 @@ void Do(const FAsked& G, const Values& In)
 	if (Q == TEXT("sound")) { AshTone::Play(G.GI, *Key); return; }
 	if (Q == TEXT("journal")) { RunLine(G, FString::Printf(TEXT("Journal \"%s\" %d"), *Key, int32(N(2)))); return; }
 	if (Q == TEXT("learn")) { if (FAsked::IsMe(Key)) RunLine(G, FString::Printf(TEXT("Player->%s \"%s\""), In[3].yes ? TEXT("AddSpell") : TEXT("RemoveSpell"), *T(2))); return; }
+	if (Q == TEXT("teleport"))
+	{
+		const AActor* Body = G.Body(Key);
+		const double Yaw = In.size() > 6 && In[6].given() ? FMath::RadiansToDegrees(N(6)) : Body ? FRotator::ClampAxis(FAsked::IsMe(Key) && Body == G.Me ? G.Me->GetControlRotation().Yaw + 90.0 : Body->GetActorRotation().Yaw) : 0.0;
+		const FString Cell = T(2), At = FString::Printf(TEXT("%.2f %.2f %.2f"), N(3), N(4), N(5));
+		FString Rest = Key, A, B;
+		if (Rest.RemoveFromStart(TEXT("item|")) || Rest.RemoveFromStart(TEXT("new|")) )
+		{
+			if (!Rest.Split(TEXT("|"), &A, &B)) return;
+			RunLine(G, Cell.IsEmpty() ? FString::Printf(TEXT("PlaceItem \"%s\" %s %.1f"), *B, *At, Yaw) : FString::Printf(TEXT("PlaceItemCell \"%s\" \"%s\" %s %.1f"), *B, *Cell, *At, Yaw));
+			if (Key.StartsWith(TEXT("item|"))) { if (ash::items::Inventory* Of = G.Bag(A)) Of->remove(U(B), 1); G.Inv->Refresh(); }
+			return;
+		}
+		UAshReferenceComponent* R = FAsked::IsMe(Key) ? nullptr : G.Ref(Key);
+		if (!R && !FAsked::IsMe(Key)) return;
+		RunLine(G, (R ? FString() : FString(TEXT("Player->"))) + (Cell.IsEmpty() ? FString::Printf(TEXT("Position %s %.1f"), *At, Yaw) : FString::Printf(TEXT("PositionCell %s %.1f \"%s\""), *At, Yaw, *Cell)), R);
+		return;
+	}
+	if (Q == TEXT("activate"))
+	{
+		UAshReferenceComponent* R = G.Ref(Key);
+		APlayerController* PC = G.W->GetFirstPlayerController();
+		if (!R || !FAsked::IsMe(T(2)) || !PC) { UE_LOG(LogAshLua, Display, TEXT("Only the player can be made to use things by mods")); return; }
+		if (G.Sc->HandleActivation(R)) return;
+		UAshTravelSubsystem* Travel = G.GI->GetSubsystem<UAshTravelSubsystem>();
+		if (UAshDoorComponent* D = R->GetOwner()->FindComponentByClass<UAshDoorComponent>(); D && Travel) Travel->ActivateDoor(D, PC);
+		return;
+	}
+	if (Q == TEXT("strike"))
+	{
+		AActor* To = G.Body(Key);
+		if (!To) return;
+		if (N(3) != 0.0 || N(4) != 0.0) G.Cb->DeliverHit(G.Body(T(2)), To, float(N(3)), float(N(4)), false, nullptr, nullptr, false);
+		if (N(5) != 0.0) { UAshCombatComponent* C = G.Fighter(Key); ash::combat::Stats& S = C ? C->GetStats() : G.Cb->PlayerStats(); S.magicka = FMath::Max(0.f, S.magicka - float(N(5))); }
+		return;
+	}
+	if (Q == TEXT("practise") || Q == TEXT("raise"))
+	{
+		const int32 Skill = SkillNumber(Key);
+		UAshCharacterSubsystem* Ch = G.GI->GetSubsystem<UAshCharacterSubsystem>();
+		if (Skill < 0 || !Ch) return;
+		if (Q == TEXT("raise")) Ch->RaiseSkill(Skill);
+		else if (N(2) >= 0.0) Ch->UseSkill(Skill, float(N(2)));
+		else Ch->Practice(Skill, int32(N(3)), float(N(4)));
+		return;
+	}
+	if (Q == TEXT("order") || Q == TEXT("orderless"))
+	{
+		UAshReferenceComponent* R = G.Ref(Key);
+		UAshCombatComponent* C = G.Fighter(Key);
+		if (!R || !C) return;
+		const FString Kind = T(2);
+		if (Q == TEXT("orderless"))
+		{
+			if (Kind.IsEmpty() || Kind == TEXT("Combat") || Kind == TEXT("Pursue")) C->StopCombat();
+			if (Kind != TEXT("Combat") && Kind != TEXT("Pursue")) RunLine(G, TEXT("AiWander 0 0 0"), R);
+			return;
+		}
+		const FString At = FString::Printf(TEXT("%.1f %.1f %.1f"), N(4), N(5), N(6));
+		const UAshReferenceComponent* Whom = G.Ref(T(3));
+		const FString Who = FAsked::IsMe(T(3)) ? FString(TEXT("Player")) : Whom ? TEXT("\"") + Whom->BaseId.ToString() + TEXT("\"") : FString();
+		const int32 Hours = FMath::CeilToInt32(N(8) / 3600.0);
+		if (Kind == TEXT("Combat") || Kind == TEXT("Pursue")) { if (AActor* A = G.Body(T(3))) C->StartCombat(A); }
+		else if (Kind == TEXT("Travel")) RunLine(G, TEXT("AiTravel ") + At, R);
+		else if (Kind == TEXT("Wander")) RunLine(G, FString::Printf(TEXT("AiWander %d %d 0 30 10 10 10 10 0 0 0"), int32(N(7)), Hours), R);
+		else if ((Kind == TEXT("Follow") || Kind == TEXT("Escort")) && !Who.IsEmpty()) RunLine(G, FString::Printf(TEXT("Ai%s %s %d %s"), *Kind, *Who, Hours, *At), R);
+		return;
+	}
+	if (Q == TEXT("faction"))
+	{
+		UAshDialogueSubsystem* D = G.GI->GetSubsystem<UAshDialogueSubsystem>();
+		const ash::esm::FactionData* F = G.Db->findFaction(In[2].text);
+		if (!FAsked::IsMe(Key) || !D || !F) { UE_LOG(LogAshLua, Display, TEXT("Only the player's factions can be changed by mods")); return; }
+		ash::social::Membership& M = D->Factions.book[In[2].text];
+		const FString What = T(3);
+		const int32 By = int32(N(4)), Top = int32(F->ranks.size()) - 1;
+		if (What == TEXT("rank")) M.rank = FMath::Clamp(By - 1, -1, Top);
+		else if (What == TEXT("rank+")) M.rank = FMath::Clamp(M.rank + By, 0, Top);
+		else if (What == TEXT("join")) M.rank = FMath::Max(M.rank, 0);
+		else if (What == TEXT("expelled")) M.expelled = By != 0;
+		else if (What == TEXT("reputation")) M.reputation = By;
+		else if (What == TEXT("reputation+")) M.reputation += By;
+		return;
+	}
+	if (Q == TEXT("setitemdata"))
+	{
+		FString Rest = Key, Holder, Id;
+		const BaseObject* B = Rest.RemoveFromStart(TEXT("item|")) && Rest.Split(TEXT("|"), &Holder, &Id) ? G.Inv->ItemRecord(Id) : nullptr;
+		if (!B || !FAsked::IsMe(Holder) || T(2) != TEXT("condition")) { UE_LOG(LogAshLua, Display, TEXT("Of a thing only its condition can be changed by mods, and only of the player's")); return; }
+		if (B->light) { G.Inv->Burnt.Add(Id, float(B->light->time - N(3))); return; }
+		const int32 Most = !B->item ? 0 : B->item->health > 0 ? B->item->health : B->item->uses;
+		if (Most > 0) G.Kept->ItemWear.Add(G.Inv->Single(G.Inv->PlayerInventory(), Id), FMath::Clamp(float(Most - N(3)), 0.f, float(Most)));
+		return;
+	}
+	if (Q == TEXT("setcontrol"))
+	{
+		static const TMap<FString, const TCHAR*> Names{{TEXT("playercontrols"), TEXT("PlayerControls")}, {TEXT("playerfighting"), TEXT("PlayerFighting")}, {TEXT("playerjumping"), TEXT("PlayerJumping")}, {TEXT("playerlooking"), TEXT("PlayerLooking")},
+			{TEXT("playermagic"), TEXT("PlayerMagic")}, {TEXT("vanitymode"), TEXT("VanityMode")}, {TEXT("playerviewswitch"), TEXT("PlayerViewSwitch")}};
+		const TCHAR* const* Name = Names.Find(Key);
+		if (!Name) return;
+		Lua.Switches.Add(Key, In[2].yes);
+		RunLine(G, (In[2].yes ? TEXT("Enable") : TEXT("Disable")) + FString(*Name));
+		return;
+	}
+	if (Q == TEXT("topic")) { RunLine(G, FString::Printf(TEXT("AddTopic \"%s\""), *Key)); return; }
+	if (Q == TEXT("weather")) { RunLine(G, FString::Printf(TEXT("ChangeWeather \"%s\" %d"), *Key, int32(N(2)))); return; }
+	if (Q == TEXT("music"))
+	{
+		FString File = Key.Replace(TEXT("\\"), TEXT("/"));
+		if (UAshMusicSubsystem* M = G.GI->GetSubsystem<UAshMusicSubsystem>()) { if (File.IsEmpty()) M->Stop(); else { File.RemoveFromStart(TEXT("music/"), ESearchCase::IgnoreCase); M->Stream(File); } }
+		return;
+	}
+	if (Q == TEXT("playfile") || Q == TEXT("say"))
+	{
+		FString File = Key.Replace(TEXT("\\"), TEXT("/"));
+		File.RemoveFromStart(TEXT("sound/"), ESearchCase::IgnoreCase);
+		if (Q == TEXT("say")) { if (UAshVoiceSubsystem* V = G.GI->GetSubsystem<UAshVoiceSubsystem>()) V->Say(nullptr, File, T(2)); return; }
+		if (USoundBase* Wave = AshSoundAsset(G.W, File)) UGameplayStatics::PlaySound2D(G.W, Wave, float(FMath::Clamp(N(2), 0.0, 4.0)), float(FMath::Clamp(N(3), 0.2, 4.0)));
+		else UE_LOG(LogAshLua, Display, TEXT("A mod plays %s, which is not there"), *Key);
+		return;
+	}
 	UE_LOG(LogAshLua, Display, TEXT("A mod asks for '%s', which is not there yet"), *Q);
 }
 
@@ -992,6 +1228,7 @@ void AshLua::Tick(UGameInstance* GI, float DeltaTime)
 	if (Lua.bWaits)
 	{
 		Lua.bWaits = false;
+		Lua.In = 0;
 		TArray<uint8> Bytes;
 		FBase64::Decode(Lua.Waiting, Bytes);
 		Lua.bRuns = true;
@@ -1016,6 +1253,11 @@ void AshLua::Tick(UGameInstance* GI, float DeltaTime)
 	const TArray<FKeyPress> Keys = MoveTemp(Lua.Keys);
 	Lua.Keys.Reset();
 	for (const FKeyPress& K : Keys) Call("key", {K.bDown, K.Code ? Value(K.Code) : Of(K.Key), Of(K.Symbol)});
+	if (Lua.In && Lua.In != W->GetUniqueID()) Lua.Told.Add(FMods::FTold{"tell", Values{"player", "onTeleported"}});  // through a door, by a spell, by a guard
+	Lua.In = W->GetUniqueID();
+	const TArray<FMods::FTold> Told = MoveTemp(Lua.Told);
+	Lua.Told.Reset();
+	for (const auto& [Name, What] : Told) Call(Name, What);
 	const TArray<FString> Actions = MoveTemp(Lua.Actions);
 	Lua.Actions.Reset();
 	for (const FString& A : Actions) Call("action", {Of(A)});
@@ -1032,6 +1274,29 @@ bool AshLua::MayActivate(UAshReferenceComponent* R)
 	const Values V = Call("activate", {Of(R->Key()), "player"});
 	return V.empty() || V[0].yes;
 }
+void AshLua::Hit(const AActor* From, const AActor* To, float& Damage, float& Fatigue, const FString& Weapon, const FString& Missile, float Strength)
+{
+	if (!Lua.bRuns || Lua.bDoing || !To) return;
+	const FAsked G(Lua.GI.Get());
+	const auto KeyOf = [&G](const AActor* A) { const UAshReferenceComponent* R = A ? A->FindComponentByClass<UAshReferenceComponent>() : nullptr; return A && A == G.Me ? Value("player") : R ? Of(R->Key()) : Value(); };
+	const Values V = Call("hit", {KeyOf(To), KeyOf(From), double(Damage), double(Fatigue), !Missile.IsEmpty() ? "ranged" : From ? "melee" : "unspecified", Weapon.IsEmpty() ? Value() : Of(Weapon.ToLower()),
+		Missile.IsEmpty() ? Value() : Of(Missile.ToLower()), double(Strength)});
+	if (V.size() < 2 || !V[0].isNumber()) return;
+	Damage = FMath::Max(0.f, float(V[0].number));
+	Fatigue = FMath::Max(0.f, float(V[1].number));
+}
+
+float AshLua::Practised(int32 Skill, int32 Use, float Amount)
+{
+	if (!Lua.bRuns || Lua.bDoing) return Amount;
+	const Values V = Call("practised", {Of(SkillId(Skill)), Use < 0 ? Value() : Value(Use), double(Amount)});
+	return V.empty() || !V[0].isNumber() ? Amount : float(V[0].number);
+}
+
+void AshLua::Risen(int32 Skill, const TCHAR* By) { if (Lua.bRuns) Lua.Told.Add(FMods::FTold{"risen", Values{Of(SkillId(Skill)), Of(By)}}); }
+void AshLua::Consumed(const FString& ItemId) { if (Lua.bRuns) Lua.Told.Add(FMods::FTold{"tell", Values{"player", "onConsume", Of(TEXT("@item|player|") + ItemId.ToLower())}}); }
+void AshLua::Quest(const FString& Id, int32 Stage) { if (Lua.bRuns) Lua.Told.Add(FMods::FTold{"tell", Values{"player", "onQuestUpdate", Of(Id.ToLower()), Stage}}); }
+
 bool AshLua::MayUse(const FString& ItemId)
 {
 	if (!Lua.bRuns || Lua.bDoing) return true;

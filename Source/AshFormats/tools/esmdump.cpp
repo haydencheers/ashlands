@@ -68,10 +68,10 @@ static int cmdCells(const char* path) {
         size_t persistent = 0;
         for (auto& ref : c.refs) persistent += ref.persistent;
         if (c.isInterior())
-            std::printf("interior  %-50s refs=%zu persistent=%zu\n", toUtf8(c.name).c_str(), c.refs.size(), persistent);
+            std::printf("interior  %-50s refs=%zu persistent=%zu\n", c.name.c_str(), c.refs.size(), persistent);
         else
             std::printf("exterior  (%4d,%4d) %-36s refs=%zu persistent=%zu region=%s\n", c.gridX, c.gridY,
-                        toUtf8(c.name).c_str(), c.refs.size(), persistent, c.region.c_str());
+                        c.name.c_str(), c.refs.size(), persistent, c.region.c_str());
     }
     return 0;
 }
@@ -89,7 +89,7 @@ static int cmdCell(const char* path, const std::string& which) {
         bool match = byGrid ? (!c.isInterior() && c.gridX == gx && c.gridY == gy)
                             : toLowerAscii(c.name) == toLowerAscii(which);
         if (!match) continue;
-        std::printf("CELL '%s' flags=0x%x grid=(%d,%d) region='%s' refs=%zu\n", toUtf8(c.name).c_str(), c.flags,
+        std::printf("CELL '%s' flags=0x%x grid=(%d,%d) region='%s' refs=%zu\n", c.name.c_str(), c.flags,
                     c.gridX, c.gridY, c.region.c_str(), c.refs.size());
         for (const CellRef& ref : c.refs) {
             std::printf("  #%-7u %c %-32s pos=(%9.2f %9.2f %8.2f) rot=(%5.2f %5.2f %5.2f) scale=%.2f", ref.refNum,

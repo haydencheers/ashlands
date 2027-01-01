@@ -105,10 +105,18 @@ int main(int argc, char** argv) {
     land.str("FNAM", "Test Coin");
     land.num("MCDT", {Mod::bits(1.5f), 7, 0});
     land.end();
+    // Letters of other languages, in the files' own encoding (Windows-1252).
+    land.begin("MISC");
+    land.str("NAME", "ash_\xe9p\xe9" "e");
+    land.str("MODL", "m\\Misc_Com_Bottle_01.NIF");
+    land.str("FNAM", "\xc9p\xe9" "e d'or");
+    land.num("MCDT", {Mod::bits(1.f), 9, 0});
+    land.end();
     land.room("Ashlands Test Room");
     land.light();
     land.ref(1, "in_v_arena_01", 14, 0, 707);
     land.ref(2, "ash_test_coin", 300, 0, -80);
+    land.ref(3, "ash_\xe9p\xe9" "e", 300, 200, -80);
     land.end();
     land.room("Ashlands Test Cellar");
     land.light();
@@ -181,7 +189,8 @@ int main(int argc, char** argv) {
         fs::create_directories(at.parent_path());
         std::ofstream(at, std::ios::binary) << what;
     };
-    text("test.omwscripts", "# of our own\nGLOBAL: scripts/ashtest/global.lua\nPLAYER: scripts/ashtest/player.lua\nNPC, CREATURE: scripts/ashtest/people.lua\nPLAYER: scripts/ashtest/broken.lua\nPLAYER: scripts/ashtest/checks_player.lua\nGLOBAL: scripts/ashtest/checks_world.lua\n");
+    text("test.omwscripts", "# of our own\nGLOBAL: scripts/ashtest/global.lua\nPLAYER: scripts/ashtest/player.lua\nNPC, CREATURE: scripts/ashtest/people.lua\nPLAYER: scripts/ashtest/broken.lua\nPLAYER: scripts/ashtest/checks_player.lua\nGLOBAL: scripts/ashtest/checks_world.lua\nCUSTOM: scripts/ashtest/custom.lua\n");
+    text("scripts/ashtest/custom.lua", "local self, n = require('openmw.self'), 0\nreturn {engineHandlers = {onInit = function(d) n = d.n print('custom', self.recordId, n) end, onSave = function() return n end, onLoad = function(k) n = k print('custom kept', self.recordId, n) end}}\n");
     text("l10n/AshTest/en.yaml", "Page: \"Test of Lua\"\nHow: \"How much comes back\"\nKey: \"The light\"\n");
     text("scripts/ashtest/broken.lua", "local t = nil\nprint(t.x)\n");
     text("scripts/ashtest/global.lua", R"(
@@ -250,12 +259,14 @@ return {
 )");
     text("scripts/ashtest/people.lua", R"(
 local self, types, core = require('openmw.self'), require('openmw.types'), require('openmw.core')
+local I, halves = require('openmw.interfaces'), false
+I.Combat.addOnHitHandler(function(a) if halves then a.damage.health = a.damage.health / 2 print('halved', self.recordId, a.damage.health, a.sourceType, a.attacker and a.attacker.recordId) end end)
 local heard = 0
 return {engineHandlers = {
     onActive = function() print('active', self.recordId, types.NPC.objectIsInstance(self)) end,
     onSave = function() return {heard = heard} end, onLoad = function(d) heard = d.heard print('heard kept', self.recordId, heard) end,
     onUpdate = function(dt) if dt > 0 and heard == 0 then heard = 1 print('health', self.recordId, types.Actor.stats.dynamic.health(self).current > 0) end end},
-    eventHandlers = {AshPing = function(d) d.from:sendEvent('AshPong', {n = d.n + 1}) end}}
+    eventHandlers = {AshOrders = function(d) local p = I.AI.getActivePackage() d.from:sendEvent('AshOrdered', {kind = p and p.type, whom = p and p.target}) end, AshHalve = function() halves = true end, AshPing = function(d) d.from:sendEvent('AshPong', {n = d.n + 1}) end}}
 )");
     // A mod that checks itself in the real game: `Ash.LuaEvent AshCheck <what>` runs one of its checks, which prints "<what>: all right" or what was
     // wanted and what was found (tests/cases/lua.txt, cell: Seyda Neen, Arrille's Tradehouse).
@@ -453,8 +464,102 @@ function checks.bounds(t)
     t.fails('changing a cell', function() self.cell.name = 'x' end)
     t.fails('making things', function() self.object:remove() end)
 end
+function checks.lore(t)
+    local guild = core.factions.records['mages guild']
+    t.is('guild', guild.name, 'Mages Guild')
+    t.is('ranks', #guild.ranks, 10)
+    t.is('first', guild.ranks[1].name, 'Associate')
+    t.yes('its arts', #guild.attributes == 2 and #guild.skills > 3)
+    t.yes('grows harder', guild.ranks[10].factionReputation > guild.ranks[2].factionReputation)
+    t.yes('feels for others', guild.reactions['telvanni'])
+    local skill = core.stats.Skill.record('longblade')
+    t.is('skill', skill.name, 'Long Blade')
+    t.is('of', skill.attribute, 'strength')
+    t.is('kind', skill.specialization, 'combat')
+    t.yes('gain', skill.skillGain[1] > 0)
+    t.is('how many', #core.stats.Skill.records, 27)
+    t.is('attribute', core.stats.Attribute.record('luck').name, 'Luck')
+    local elf = NPC.races.record('high elf')
+    t.yes('race', elf.name == 'High Elf' and elf.isPlayable and elf.skills.destruction > 0)
+    t.yes('class', #NPC.classes.record('knight').majorSkills == 5 and NPC.classes.record('knight').isPlayable)
+    local sum = 0
+    for _, n in pairs(core.regions.records['bitter coast region'].weatherProbabilities) do sum = sum + n end
+    t.is('weather of a region', sum, 100)
+    t.yes('weather', core.weather.getCurrent().name)
+end
+function checks.practice(t)
+    local P, blade, axe = I.SkillProgression, NPC.stats.skills.longblade(self), NPC.stats.skills.axe(self)
+    local was, axeWas = blade.base, axe.base
+    heard.used, heard.risen = {}, {}
+    local need = P.getSkillProgressRequirement('longblade')
+    t.yes('need', need > 0)
+    heard.stop = 'axe'
+    P.skillUsed('longblade', {skillGain = need + 1})
+    P.skillUsed('longblade', {useType = P.SKILL_USE_TYPES.Weapon_SuccessfulHit})
+    core.sendGlobalEvent('AshPractise', {})
+    t.after(0.6, function()
+        t.is('longer blade', blade.base, was + 1)
+        P.skillLevelUp('axe', P.SKILL_INCREASE_SOURCES.Trainer)
+    end)
+    t.after(1.3, function() t.is('axe', axe.base, axeWas + 1) end)
+end
+function checks.joining(t)
+    NPC.joinFaction(self, 'Mages Guild')
+    t.after(0.5, function()
+        t.is('rank', NPC.getFactionRank(self, 'mages guild'), 1)
+        t.is('of', NPC.getFactions(self)[1], 'mages guild')
+        NPC.modifyFactionRank(self, 'mages guild', 2)
+        NPC.setFactionReputation(self, 'mages guild', 12)
+        NPC.expel(self, 'mages guild')
+    end)
+    t.after(1.2, function()
+        t.is('higher', NPC.getFactionRank(self, 'mages guild'), 3)
+        t.is('name', NPC.getFactionReputation(self, 'mages guild'), 12)
+        t.is('out', NPC.isExpelled(self, 'mages guild'), true)
+        NPC.clearExpelled(self, 'mages guild')
+    end)
+    t.after(1.9, function() t.is('in', NPC.isExpelled(self, 'mages guild'), false) end)
+end
+function checks.drinking(t)
+    heard.consumed = nil
+    core.sendGlobalEvent('AshGive', {id = 'p_restore_health_s', count = 1, to = self.object})
+    t.after(0.5, function() core.sendGlobalEvent('UseItem', {object = Actor.inventory(self):find('p_restore_health_s'), actor = self.object}) end)
+    t.after(1.3, function() t.is('drunk', heard.consumed, 'p_restore_health_s') t.is('none left', Actor.inventory(self):countOf('p_restore_health_s'), 0) end)
+end
+function checks.wear(t)
+    core.sendGlobalEvent('AshGive', {id = 'iron dagger', count = 1, to = self.object})
+    t.after(0.5, function() types.Item.itemData(Actor.inventory(self):find('iron dagger')).condition = 50 end)
+    t.after(1.2, function() t.is('condition', types.Item.itemData(Actor.inventory(self):find('iron dagger')).condition, 50) end)
+end
+function checks.orders(t)
+    local a = near('actors', 'arrille')
+    a:sendEvent('StartAIPackage', {type = 'Follow', target = self.object})
+    t.after(0.5, function() a:sendEvent('AshOrders', {from = self.object}) end)
+    t.after(1.0, function() t.is('goes', heard.kind, 'Follow') t.is('whom', heard.whom, self.object) a:sendEvent('RemoveAIPackages', 'Follow') end)
+    t.after(1.6, function() a:sendEvent('AshOrders', {from = self.object}) end)
+    t.after(2.1, function() t.is('stays', heard.kind, 'Wander') end)
+end
+function checks.hits(t)
+    local a = near('actors', 'elone')
+    local health = Actor.stats.dynamic.health(a)
+    a:sendEvent('AshHalve', {})
+    local was
+    t.after(0.5, function() was = health.current a:sendEvent('Hit', {attacker = nil, damage = {health = 8}, successful = true, sourceType = I.Combat.ATTACK_SOURCE_TYPES.Unspecified}) end)
+    t.after(1.2, function() t.yes('hurt', health.current < was and health.current >= was - 4.01) was = health.current a:sendEvent('Hit', {damage = {health = 8}, successful = false}) end)
+    t.after(1.9, function() t.is('missed', health.current, was) end)
+end
+local shielded = false
+I.Combat.addOnHitHandler(function(a) if shielded then print('shielded', a.attacker and a.attacker.recordId, a.damage.health > 0) return false end end)
+I.SkillProgression.addSkillLevelUpHandler(function(skill, by) print('risen', skill, by) end)
 local run = require('scripts.ashtest.checklib')(checks)
-return {eventHandlers = {AshCheck = run, AshPong = function(d) heard.pong = d.n end}}
+return {
+    engineHandlers = {
+        onConsume = function(item) heard.consumed = item.recordId end,
+        onTeleported = function() print('teleported', self.cell.name) end,
+        onQuestUpdate = function(id, stage) print('quest', id, stage) end,
+    },
+    eventHandlers = {AshCheck = run, AshPong = function(d) heard.pong = d.n end, AshOrdered = function(d) heard.kind, heard.whom = d.kind, d.whom end, AshShield = function() shielded = true end},
+}
 )");
     text("scripts/ashtest/checks_world.lua", R"(
 local world, types, core, storage = require('openmw.world'), require('openmw.types'), require('openmw.core'), require('openmw.storage')
@@ -518,7 +623,20 @@ checks['world-values'] = function(t)
     end)
     t.after(1.2, function() t.is('no bounty', types.Player.getCrimeLevel(player), 0) t.is('time as before', world.getGameTimeScale(), 30) end)
 end
-return {eventHandlers = {AshCheck = require('scripts.ashtest.checklib')(checks), AshTake = function(d) d.what:remove(d.n) end}}
+checks['world-moves'] = function(t)
+    local player, util = world.players[1], require('openmw.util')
+    local who = here(types.NPC, function(o) return o.recordId == 'arrille' end)
+    local to = player.position + util.vector3(0, 60, 0)
+    who:teleport(player.cell, to)
+    world.createObject('misc_com_bottle_01'):teleport(player.cell.id, player.position + util.vector3(30, 0, 10))
+    local function bottles() local n = 0 for _, o in ipairs(player.cell:getAll(types.Miscellaneous)) do if o.recordId == 'misc_com_bottle_01' and (o.position - player.position):length() < 90 then n = n + 1 end end return n end
+    local had = bottles()
+    t.after(0.5, function() t.yes('he is here', (who.position - to):length() < 80) t.is('a bottle', bottles(), had + 1) end)
+    who:addScript('scripts/ashtest/custom.lua', {n = 5})
+    t.is('a script', who:hasScript('scripts/ashtest/custom.lua'), true)
+    t.fails('a script not listed', function() who:addScript('scripts/ashtest/global.lua') end)
+end
+return {eventHandlers = {AshTravel = function() world.players[1]:teleport("Balmora, Caius Cosades' House", require('openmw.util').vector3(0, 0, 0)) end, AshCheck = require('scripts.ashtest.checklib')(checks), AshTake = function(d) d.what:remove(d.n) end}}
 )");
     fs::create_directories(to / "Test Look" / "music" / "Special");
     std::ofstream(to / "Test Look" / "music" / "Special" / "ash_test_quiet.wav", std::ios::binary).write(reinterpret_cast<const char*>(wav.data()), std::streamsize(wav.size()));

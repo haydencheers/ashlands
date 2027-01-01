@@ -337,6 +337,12 @@ local async = {
     newUnsavableSimulationTimer = loose("sim"), newUnsavableGameTimer = loose("game"), newUnsavableRealTimeTimer = loose("real"),
 }
 local function gmst(name) return ask("gmst", name) end
+local weathers = {}
+for i, n in ipairs{"Clear", "Cloudy", "Foggy", "Overcast", "Rain", "Thunderstorm", "Ashstorm", "Blight", "Snow", "Blizzard"} do
+    weathers[i] = readOnly{name = n, recordId = n:lower(), scriptId = i - 1, isStorm = i == 7 or i == 8 or i == 10}
+end
+for i = 1, 10 do weathers[weathers[i].recordId] = weathers[i] end
+weathers = readOnly(weathers)
 local core = {
     API_REVISION = 76, l10n = l10n,
     quit = function() error("a mod may not end the game", 2) end,
@@ -353,7 +359,9 @@ local core = {
         SPELL_TYPE = readOnly{Spell = 0, Ability = 1, Blight = 2, Disease = 3, Curse = 4, Power = 5}, RANGE = readOnly{Self = 0, Touch = 1, Target = 2},
         ENCHANTMENT_TYPE = readOnly{CastOnce = 0, CastOnStrike = 1, CastOnUse = 2, ConstantEffect = 3},
         EFFECT_TYPE = setmetatable({}, {__index = function(_, k) return tostring(k):lower() end})}),
-    factions = package_("core.factions", {records = recordsOf("Faction")}),
+    factions = package_("core.factions", {records = recordsOf("Faction")}), regions = package_("core.regions", {records = recordsOf("Region")}),
+    weather = package_("core.weather", {records = weathers, getCurrent = function() return weathers[(ask("weather") or 0) + 1] end, getNext = function() return nil end, getTransition = function() return 0 end,
+        changeWeather = function(region, w) put("weather", type(region) == "table" and region.id or region:lower(), type(w) == "table" and w.scriptId or weathers[w] and weathers[w].scriptId or tonumber(w)) end}),
     stats = package_("core.stats", {Skill = package_("core.stats.Skill", {records = recordsOf("Skill"), record = function(id) return recordOf("Skill", id) end}),
         Attribute = package_("core.stats.Attribute", {records = recordsOf("Attribute"), record = function(id) return recordOf("Attribute", id) end})}),
 }
@@ -388,7 +396,8 @@ local ui = package_("ui", {showMessage = function(t) ask("message", tostring(t))
 local camera = package_("camera", {MODE = readOnly{Static = 0, FirstPerson = 1, ThirdPerson = 2, Vanity = 3, Preview = 4}, getMode = function() return ask("camera", "mode") end, getYaw = function() return ask("camera", "yaw") end,
     getPitch = function() return ask("camera", "pitch") end, getPosition = function() return vec3(ask("camera", "position")) end, getFieldOfView = function() return ask("camera", "view") end})
 local ambient = package_("ambient", {playSound = function(id, o) ask("play", id:lower(), o and o.volume or 1, o and o.pitch or 1) end, isSoundPlaying = function() return false end, stopSound = function() end,
-    streamMusic = function(f) ask("music", f) end, playSoundFile = function(f, o) ask("playfile", f, o and o.volume or 1, o and o.pitch or 1) end})
+    streamMusic = function(f) put("music", f) end, stopMusic = function() put("music", "") end, isMusicPlaying = function() return true end, say = function(f, t) put("say", f, t or "") end,
+    stopSay = function() end, isSayActive = function() return false end, isSoundFilePlaying = function() return false end, stopSoundFile = function() end, playSoundFile = function(f, o) put("playfile", f, o and o.volume or 1, o and o.pitch or 1) end})
 local vfs = package_("vfs", {fileExists = function(f) return ask("exists", f) == true end, open = function(f)
     local t = ask("read", f)
     if not t then return nil, "there is no " .. f end
@@ -398,8 +407,9 @@ local vfs = package_("vfs", {fileExists = function(f) return ask("exists", f) ==
 end})
 )lua"
 R"lua(
-local timeKinds = {SimulationTime = "SimulationTime", GameTime = "GameTime", RealTime = "RealTime"}
 local aux = {}
+do
+local timeKinds = {SimulationTime = "SimulationTime", GameTime = "GameTime", RealTime = "RealTime"}
 aux["openmw_aux.time"] = package_("openmw_aux.time", extend(timeKinds, {second = 1, minute = 60, hour = 3600, day = 86400,
     runRepeatedly = function(f, period, o)
         if not (period > 0) then error("the time between must be more than nothing", 2) end
@@ -422,6 +432,8 @@ aux["openmw_aux.util"] = package_("openmw_aux.util", {
     random = function(a, b) if b <= a then return a end return math.random(a, b) end,
     callEventHandlers = handlers, callMultipleEventHandlers = function(ls, ...) for _, l in ipairs(ls) do if handlers(l, ...) then return true end end return false end,
 })
+
+end
 
 -- Movements: this game has its own, which mods can neither see nor change yet. Asked what plays, nothing does; what they want played is passed over.
 local function told(what) return function() notThere(what) end end
@@ -454,7 +466,65 @@ local function goesOn(t, key, ...)
     end
     return true
 end
-local function builtIn(context_)
+)lua"
+R"lua(
+-- ---- Blows, practice and orders: the game asks or tells, and mods have their say ----
+-- (Lua allows two hundred names in one place: these share one.)
+local Say = {}
+do
+local blows = {}               -- whose body -> those who want to hear of it
+local practised, risen = {}, {}
+function Say.forget() blows, practised, risen = {}, {}, {} end
+function Say.hears(key, f) blows[key] = blows[key] or {} table.insert(blows[key], {now, f}) end
+local SOURCE = readOnly{Magic = "magic", Melee = "melee", Ranged = "ranged", Unspecified = "unspecified"}
+local function struck(key, attack)
+    local l = blows[key] or {}
+    for i = #l, 1, -1 do if guard(l[i][1], l[i][2], attack) == false then return false end end
+    return true
+end
+local function strike(key, a)  -- a blow a mod deals
+    if not struck(key, a) or a.successful == false then return end
+    local d = a.damage or {}
+    put("strike", key, a.attacker and keys[a.attacker] or nil, d.health or 0, d.fatigue or 0, d.magicka or 0)
+end
+-- Somebody is hit: what is left of it. Nothing at all: nobody here minds.
+serve("hit", function(key, from, health, fatigue, source, weapon, ammo, strength)
+    if not blows[key] then return nil end
+    local a = {attacker = objectOf(from), damage = {health = health, fatigue = fatigue}, sourceType = source, weapon = from and weapon and objectOf("item|" .. from .. "|" .. weapon) or nil, ammo = ammo,
+        strength = strength, windUp = -1, successful = true, ignoreArmor = false, ignoreDifficulty = false, ignoreStagger = false, muteSound = false}
+    if not struck(key, a) or a.successful == false then return 0, 0 end
+    return tonumber(a.damage.health) or 0, tonumber(a.damage.fatigue) or 0
+end)
+local USES = readOnly{Acrobatics_Jump = 0, Acrobatics_Fall = 1, Alchemy_CreatePotion = 0, Alchemy_UseIngredient = 1, Armor_HitByOpponent = 0, Armorer_Repair = 0, Athletics_RunOneSecond = 0, Athletics_SwimOneSecond = 1,
+    Block_Success = 0, Enchant_Recharge = 0, Enchant_UseMagicItem = 1, Enchant_CreateMagicItem = 2, Enchant_CastOnStrike = 3, Mercantile_Success = 0, Mercantile_Bribe = 1, Security_DisarmTrap = 0, Security_PickLock = 1,
+    Sneak_AvoidNotice = 0, Sneak_PickPocket = 1, Speechcraft_Success = 0, Speechcraft_Fail = 1, Spellcast_Success = 0, Weapon_SuccessfulHit = 0}
+local function steps() return {skillIncreaseValue = 1, levelUpProgress = 1} end
+serve("practised", function(skill, use, gain)  -- how much is learnt of it
+    local o = {skillGain = gain, useType = use, scale = 1}
+    for i = #practised, 1, -1 do if guard(practised[i][1], practised[i][2], skill, o) == false then return 0 end end
+    return tonumber(o.skillGain) or 0
+end)
+serve("risen", function(skill, source) for i = #risen, 1, -1 do if guard(risen[i][1], risen[i][2], skill, source, steps()) == false then return end end end)
+local function progression()
+    return {version = 1, SKILL_USE_TYPES = USES, SKILL_INCREASE_SOURCES = readOnly{Book = "book", Jail = "jail", Trainer = "trainer", Usage = "usage"},
+        addSkillUsedHandler = function(f) practised[#practised + 1] = {now, f} end, addSkillLevelUpHandler = function(f) risen[#risen + 1] = {now, f} end,
+        skillUsed = function(id, o) put("practise", id:lower(), o.skillGain or -1, o.useType or 0, o.scale or 1) end, skillLevelUp = function(id) put("raise", id:lower()) end,
+        getSkillProgressRequirement = function(id) return ask("need", id:lower()) or 0 end, getSkillLevelUpOptions = steps}
+end
+local function order(key, o)
+    local to = o.destPosition or {}
+    put("order", key, o.type, o.target and keys[o.target] or nil, to.x or 0, to.y or 0, to.z or 0, o.distance or 0, o.duration or 0, o.destCell and (o.destCell.id or o.destCell) or "")
+end
+local function orders(key)
+    local function active() local kind, who = ask("order", key) return kind and readOnly{type = kind, target = objectOf(who), isRepeat = false, sideWithTarget = kind == "Follow" or kind == "Escort"} or nil end
+    local function of(kind) local p = active() return p and p.type == kind and p.target or nil end
+    return {version = 1, startPackage = function(o) order(key, o) end, getActivePackage = active, getActiveTarget = of, getTargets = function(kind) return {of(kind)} end, isFleeing = function() return select(3, ask("order", key)) == true end,
+        forEachPackage = function(f) local p = active() if p then f(p) end end, filterPackages = function(f) local p = active() if p and f(p) == false then put("orderless", key, p.type) end end,
+        removePackages = function(kind) put("orderless", key, kind) end}
+end
+Say.SOURCE, Say.strike, Say.progression, Say.order, Say.orders = SOURCE, strike, progression, order, orders
+end
+local function builtIn(context_, key)
     local f = {}
     if context_ == "global" then f.Settings, f.Activation, f.ItemUsage = settingsFace("global"), asked(activated), asked(used)
     elseif context_ == "player" or context_ == "menu" then
@@ -467,16 +537,18 @@ local function builtIn(context_)
     end
     if context_ == "player" or context_ == "local" then f.AnimationController = movements() end
     if context_ ~= "menu" then
-        -- What armour is worth, by this game's rules. Blows are not told to mods yet.
+        -- What armour is worth, by this game's rules.
         local function id(o) local _, i = itemKey(need(o, "Combat")) return i or o.recordId end
         local function worth(o) local _, rating = ask("armor", id(o)) return rating or 0 end
-        f.Combat = {version = 1, ATTACK_SOURCE_TYPES = readOnly{Magic = "magic", Melee = "melee", Ranged = "ranged", Unspecified = "unspecified"}, ATTACK_TYPES = readOnly{Any = 1, Chop = 2, Slash = 3, Thrust = 4},
+        f.Combat = {version = 1, ATTACK_SOURCE_TYPES = Say.SOURCE, ATTACK_TYPES = readOnly{Any = 1, Chop = 2, Slash = 3, Thrust = 4},
             getArmorSkill = function(o) return o and types.Armor.objectIsInstance(o) and ask("armor", id(o)) or "unarmored" end,
             getArmorRating = function() return ask("guarded") or 0 end, getEffectiveArmorRating = worth, getSkillAdjustedArmorRating = worth,
-            addOnHitHandler = function() notThere("Combat.addOnHitHandler: blows told to mods") end, onHit = told("Combat.onHit"), applyArmor = told("Combat.applyArmor"), applyStagger = told("Combat.applyStagger"),
+            addOnHitHandler = function(h) if key and key ~= "global" then Say.hears(key, h) end end, onHit = function(a) Say.strike(key, a) end, applyArmor = told("Combat.applyArmor"), applyStagger = told("Combat.applyStagger"),
             adjustDamageForArmor = function(d) return d end, adjustDamageForDifficulty = function() end, spawnBloodEffect = function() end, pickRandomArmor = function() return nil end}
     end
+    if context_ == "local" then f.AI = Say.orders(key) end
     if context_ == "player" then
+        f.SkillProgression = Say.progression()
         f.GamepadControls = {version = 1, isControllerMenusEnabled = function() return ask("pad") == true end, isGamepadCursorActive = function() return false end, setGamepadCursorActive = function() end}
         f.Controls = {version = 1, overrideCombatControls = told("Controls.overrideCombatControls"), overrideMovementControls = told("Controls.overrideMovementControls"), overrideUiControls = told("Controls.overrideUiControls")}
     end
@@ -582,7 +654,7 @@ local function begin(place, path)
     return script
 end
 local function open(name, context_, key)
-    local place = {name = name, context = context_, key = key, scripts = {}, faces = builtIn(context_), active = true}
+    local place = {name = name, context = context_, key = key, scripts = {}, faces = builtIn(context_, key), active = true}
     places[name] = place
     return place
 end
@@ -609,7 +681,7 @@ serve("kinds", function() local r = {} for _, l in ipairs(listed) do for k in pa
 local flagOf = {NPC = "NPC", Creature = "CREATURE", Container = "CONTAINER", Door = "DOOR", Activator = "ACTIVATOR", Weapon = "WEAPON", Armor = "ARMOR", Clothing = "CLOTHING", Light = "LIGHT", Book = "BOOK", Potion = "POTION",
     Ingredient = "INGREDIENT", Apparatus = "APPARATUS", Lockpick = "LOCKPICK", Probe = "PROBE", Repair = "REPAIR", Miscellaneous = "MISC_ITEM"}
 local saved  -- of the game that is loaded
-local function start(place, paths, kept)
+local function start(place, paths, kept, data)
     for _, path in ipairs(paths) do
         local s = begin(place, path)
         if s then
@@ -617,13 +689,31 @@ local function start(place, paths, kept)
             if k then
                 for _, t in ipairs(k.timers or {}) do s.timers[#s.timers + 1] = t end
                 if s.engine.onLoad then guard(s, s.engine.onLoad, k.data) end
-            elseif s.engine.onInit then guard(s, s.engine.onInit) end
+            elseif s.engine.onInit then guard(s, s.engine.onInit, data) end
+        end
+    end
+end
+-- Scripts a mod puts on a thing while the game runs: those it has listed as CUSTOM. They come back with a save.
+local function custom(path) for _, l in ipairs(listed) do if l.flags.CUSTOM and l.path:lower() == path:lower() then return l.path end end return nil end
+addScript = function(key, path, data)
+    local known = custom(path)
+    if not known then error("'" .. path .. "' is not listed as CUSTOM", 3) end
+    if scriptsOf(key, known) then error("it has the script '" .. path .. "' already", 3) end
+    start(places[key] or open(key, "local", key), {known}, nil, data)
+end
+scriptsOf = function(key, path, off_)
+    local p = places[key]
+    for i, s in ipairs(p and p.scripts or {}) do
+        if s.path:lower() == path:lower() then
+            if off_ then table.remove(p.scripts, i) if saved and saved.places[key] then saved.places[key][s.path] = nil end end
+            return s
         end
     end
 end
 -- A game begins: a new one, or one that was kept (`text`).
 serve("begin", function(text, new)
     places, events, nextEvents, later, activated.objects, activated.kinds, used.objects, used.kinds = {}, {}, {}, {}, {}, {}, {}, {}
+    Say.forget()
     actions, triggers, groups, groupOrder, pages, pageOrder = {}, {}, {}, {}, {}, {}
     for _, where in pairs(sections) do for n, s in pairs(where) do s.heard = {} if s.life == 1 then where[n] = nil end end end
     saved = text and text ~= "" and parse(text) or nil
@@ -643,6 +733,7 @@ serve("here", function(key, kind)
     if not p then
         local paths = flagged(flagOf[kind] or "")
         local kept = saved and saved.places[key]
+        for path in pairs(kept or {}) do if custom(path) then paths[#paths + 1] = custom(path) end end
         if #paths > 0 then
             p = open(key, "local", key)
             start(p, paths, kept)
@@ -669,7 +760,6 @@ serve("activate", function(key, who)  -- may it happen?
     return true
 end)
 serve("use", function(key, who) return goesOn(used, key, objectOf(key), objectOf(who), {}) end)
-serve("event", function(where, name, key, value) send(where, name, key and {[key] = value} or nil) end)
 serve("key", function(down, code, symbol)
     held[code] = down or nil
     if type(code) == "string" then
@@ -685,6 +775,8 @@ serve("key", function(down, code, symbol)
     end
     for _, w in ipairs{"menu", "player"} do tell(places[w], down and "onKeyPress" or "onKeyRelease", e) end
 end)
+)lua"
+R"lua(
 serve("wheel", function(n) tell(places.menu, "onMouseWheel", n, 0) tell(places.player, "onMouseWheel", n, 0) end)
 serve("action", function(name)  -- one of the game's own has been pressed
     pulled(name)
@@ -720,6 +812,7 @@ local builtInEvents = {
     },
     actor = {
         ModifyStat = function(d, key) local now_ = select(2, ask("stat", key, d.stat)) ask("setstat", key, d.stat, "current", (now_ or 0) + d.amount) end,
+        Hit = function(d, key) Say.strike(key, d) end, StartAIPackage = function(d, key) Say.order(key, d) end, RemoveAIPackages = function(d, key) put("orderless", key, type(d) == "string" and d or nil) end,
         PlaySound3d = function(d) if d.sound then put("sound", d.sound:lower()) end end,
         Unequip = function(d, key) local _, item_ = itemKey(d.item and thing(d.item) or "") put("takeoff", key, item_ or ask("worn", key, d.slot)) end,
     },

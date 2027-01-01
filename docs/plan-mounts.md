@@ -1,6 +1,6 @@
 # Mounts
 
-A plan, 2 January 2027. **The first step is done: how a rider looks.** Nobody can ride yet. The wish is the owner's: crossing Vvardenfell on foot is slow. A mount one can call, that carries things as well: slow ones much, fast ones little. Guar and kagouti are named; whether one buys or catches them was left open.
+A plan, 2 January 2027. **The first two steps are done: how a rider looks, and riding.** To try it: `Ash.Mount guar` in the console, outdoors. The wish is the owner's: crossing Vvardenfell on foot is slow. A mount one can call, that carries things as well: slow ones much, fast ones little. Guar and kagouti are named; whether one buys or catches them was left open.
 Where it says *(proposed)*, it is our idea and waits for the owner.
 
 ## What the original's files give
@@ -53,6 +53,13 @@ Anybody can do it: a fighter with fists or a scroll, a mage with a spell. Beasts
 - **Left alone** it waits where one got off. Going indoors, by strider, boat or spell leaves it; calling brings it from anywhere.
 - **One follows you at a time;** others wait where they were bought or caught, or at a herder's.
 - **It cannot be lost** *(proposed)*: hurt badly, it runs off and can be called again after a day, with all it carries.
+
+## Riding, as it is built
+- **On and off** by the key that uses things. Off also by drawing a weapon, striking, or sneaking; and by being knocked down.
+- **It goes where its head points,** and turns that towards where the stick or the keys say, as seen by the eye: quickly on the spot, in an arc at a run. Walking and running as on foot, by the same key.
+- The player stays the one who moves, taller and broader for the while; the beast is carried along under them and leans with the slope. So hills, the map, the coming of the land and everything else work as on foot.
+- It stops before deep water, and does not go indoors. Seen from behind by itself when one gets on; the view can be changed.
+- **Left for later:** it is not remembered as yours after the game is closed (step 3); jumping; a rider's weapon and shield on their back; its own sounds at a run were not listened to.
 
 ## Carrying
 Its bags open like a chest, by the same button as talking, standing beside it, or in the saddle. What it carries does not weigh on the player. Full, it does not take more, and it never slows.

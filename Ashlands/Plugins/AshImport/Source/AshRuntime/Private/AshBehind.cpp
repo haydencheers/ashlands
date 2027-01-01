@@ -1,4 +1,5 @@
 #include "AshBehind.h"
+#include "AshRide.h"
 #include "AshWerewolf.h"
 
 #include "AshActors.h"
@@ -183,6 +184,16 @@ void UAshBehindComponent::Update(const FAshArmsState& State, bool bShown, bool b
 	const UCharacterMovementComponent* M = P->GetCharacterMovement();
 	const FVector V = P->GetVelocity();
 	const bool bMoves = V.Size2D() > 20.0;
+	if (P->IsRiding())
+	{
+		// Who sits is put where they belong by the mount (AshRide.h).
+		Yaw = P->Ride->Heading();
+		Body->Gait = nullptr;
+		Go(TEXT("Idle"), true);
+		bWasOut = false;
+		return;
+	}
+	Body->Seat.Reset();
 	Arrow.Update(Held, State.Weapon, bDead ? nullptr : State.Ammo, Body);
 	Place(DeltaTime, bMoves || State.bReady || State.Cast >= 0.f || State.Swing >= 0.f);
 	if (bDead) { if (Doing != TEXT("Death1")) Go(TEXT("Death1"), false); return; }

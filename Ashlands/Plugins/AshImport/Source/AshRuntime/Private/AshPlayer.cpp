@@ -1,4 +1,5 @@
 #include "AshPlayer.h"
+#include "AshRide.h"
 #include "ash/world/LandEdges.h"
 #include "AshUnits.h"
 
@@ -430,6 +431,7 @@ void AAshPlayerCharacter::MurkInside(bool bUnder)
 
 void AAshPlayerCharacter::SetSneaking(bool bSneak)
 {
+	if (bSneak && AshRide::GetOff(this)) return;
 	if (bSneak) Crouch(); else UnCrouch();
 	if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(this)) C->bSneaking = bSneak;
 }
@@ -610,6 +612,8 @@ void AAshPlayerCharacter::UpdateFooting(float DeltaTime, FVector2D& In, float& I
 	}
 }
 
+bool AAshPlayerCharacter::IsRiding() const { return Ride && Ride->Riding(); }
+
 FVector AAshPlayerCharacter::OwnEye() const { return GetActorLocation() + FVector(0.f, 0.f, EyeHeight); }
 
 void AAshPlayerCharacter::SetBehind(bool b)
@@ -721,7 +725,8 @@ void AAshPlayerCharacter::PlaceView(float DeltaTime)
 		return GetWorld()->SweepSingleByChannel(Hit, From, To, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(14.f), Q) ? (Hit.bStartPenetrating ? 0.f : Hit.Time) : 1.f;
 	};
 	const FVector Over = Eye + Shoulder * Free(Eye, Eye + Shoulder);
-	const float Room = WantAway * Free(Over, Over - View.Vector() * WantAway);
+	const float Wide = WantAway + Farther;
+	const float Room = Wide * Free(Over, Over - View.Vector() * Wide);
 	Away = Room < Away ? Room : FMath::FInterpTo(Away, Room, DeltaTime, 6.f);
 	// No room at all: from their own eyes, until there is.
 	Camera->SetWorldLocation(Away > 55.f ? Over - View.Vector() * Away : OwnEye());
@@ -828,7 +833,7 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 		}
 		Sprint *= AshWerewolf::RunFactor(GetGameInstance());
 		// Practice: running ground covered.
-		if (bRun && M->IsMovingOnGround() && M->Velocity.Size2D() > WalkSpeed)
+		if (bRun && !IsRiding() && M->IsMovingOnGround() && M->Velocity.Size2D() > WalkSpeed)
 			if ((RunPractice += DeltaTime) >= 2.f) { RunPractice = 0.f; Ch->Practice(kAthleticsSkill, 0, 2.f); }
 	}
 	// A heavy pack drags: up to 30% slower at the limit.
@@ -858,6 +863,11 @@ void AAshPlayerCharacter::Tick(float DeltaTime)
 	SwimShare = Sprint;
 	M->JumpZVelocity = 450.f * Leap * Magic.Jump * (1.f - 0.3f * FMath::Clamp(Burden, 0.f, 1.f));  // a heavy pack keeps one on the ground
 	M->GravityScale = Magic.bSlowFall && M->Velocity.Z < 0.f ? 0.15f : 1.f;
+	if (IsRiding() && !bDevFly)
+	{
+		Ride->Steer(DeltaTime, In, bRun, RunSpeed * Sprint);
+		if (IsRiding()) return;
+	}
 	UpdateSounds(DeltaTime);
 	const FRotator Yaw(0.f, GetControlRotation().Yaw, 0.f);
 	if (!bDevFly && UpdateMagicMovement(In, InUp)) return;
@@ -1076,6 +1086,7 @@ bool AAshPlayerCharacter::TryDodge()
 
 void AAshPlayerCharacter::JumpPressed()
 {
+	if (IsRiding()) return;
 	if (const UAshCharacterSubsystem* Ch = UAshCharacterSubsystem::Get(this); Ch && (!Ch->Controls.bJumping || !Ch->Controls.bControls) && !bDevFly) return;
 	if (const UAshCombatSubsystem* Cb = UAshCombatSubsystem::Get(this); Cb && (Cb->IsDown() || Cb->IsStaggered())) return;
 	if (TryDodge()) return;
@@ -1090,12 +1101,14 @@ void AAshPlayerCharacter::JumpPressed()
 
 void AAshPlayerCharacter::ReadyWeaponPressed()
 {
+	AshRide::GetOff(this);  // one fights on one's own feet
 	if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(this)) C->ToggleWeapon();
 }
 
 void AAshPlayerCharacter::AttackPressed()
 {
 	if (const UAshScriptSubsystem* S = GetGameInstance()->GetSubsystem<UAshScriptSubsystem>(); S && S->IsMenuMode()) return;
+	if (AshRide::GetOff(this)) return;
 	if (AshHold::Holding()) { AshHold::Throw(); return; }
 	if (UAshCombatSubsystem* C = UAshCombatSubsystem::Get(this)) C->AttackPressed();
 }

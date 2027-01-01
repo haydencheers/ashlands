@@ -29,11 +29,13 @@ Seen from behind by default while riding, from the eyes if one likes; both views
 ## The mounts *(proposed numbers)*
 | | Speed at a run | Carries | Got by |
 |---|---|---|---|
-| **Guar** | 750, half as fast again as on foot | 400 | buying, or catching |
-| **Alit** | 900 | 150 | catching |
+| **Guar** | **520, as fast as one runs oneself and no faster** (the owner, 2 January 2027), but without tiring | 400 | buying, or catching |
+| **Alit** | 750 | 150 | catching |
 | **Kagouti** | 1,050, twice as fast as on foot | 60 | catching |
 
-Their legs must go faster than in the original for that, one and a half times. Whether that looks right is for the first pictures too. The land must keep up: a square is 117 m, so at 1,050 one crosses it in eleven seconds. That is to be measured, with an art pack as well.
+**The order of things** (the owner): a guar carries; a kagouti is what one works for.
+
+A guar's legs go about as fast as in the original for that, a kagouti's half as fast again. The land must keep up: a square is 117 m, so at 1,050 one crosses it in eleven seconds. That is to be measured, with an art pack as well.
 
 ## Buying or catching: both *(proposed)*
 They suit different beasts. **A guar is a farm animal:** herders have them, so one buys it there, saddled, early in the game. **A kagouti is nobody's:** whoever wants the fastest has to catch it.
@@ -70,6 +72,7 @@ Fighting from the saddle (the first blow makes one get off), jumping high, races
 A saddle that is good to look at is work for the art project. Until then a plain one of ours.
 
 ## For the owner to say
-1. Guar for money, kagouti to be caught: is that right?
-2. That a mount cannot die for good.
-3. The numbers, after riding.
+1. ~~How fast a guar is.~~ Said: no faster than one runs. ~~How a rider looks.~~ Seen and liked.
+2. That a guar is bought and a kagouti caught.
+3. That a mount cannot die for good.
+4. The other numbers, after riding.

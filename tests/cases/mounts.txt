@@ -1,0 +1,79 @@
+# Mounts (docs/plan-mounts.md). The open country by Pelagiad: level ground, a slope, the sea.
+
+# On, away at a run, and off again beside it. It goes as fast as one runs oneself, and no faster.
+case: a-guar-is-ridden
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+go outdoors by 9000 -58000 2500
+run Player->SetHealth 9000
+pause 4
+do Ash.Mount guar
+pause 0.5
+face guar
+pause 0.3
+expect focus ~ to ride
+press E
+wait riding == 1 within 2
+expect eye-up > 230
+expect eye-up < 310
+do Ash.Move 1 0 5
+wait ride-speed > 150 within 3
+expect distance guar < 200
+pause 4
+wait ride-speed < 10 within 3
+press E
+wait riding == 0 within 2
+expect distance guar < 260
+expect distance guar > 60
+expect eye-up < 190
+
+# Nobody rides indoors.
+case: no-riding-indoors
+cell: Vivec, Arena Pit
+do Ash.Mount guar
+pause 0.5
+face guar
+pause 0.3
+press E
+pause 0.5
+expect riding == 0
+
+# It stops before deep water, and the rider with it.
+case: a-guar-will-not-swim
+cell: Seyda Neen, Arrille's Tradehouse
+go outdoors by -11300 -70600 200
+run Player->SetHealth 9000
+do Ash.Mount guar
+pause 0.5
+face guar
+pause 0.3
+press E
+wait riding == 1 within 2
+do Ash.Look 0 135
+do Ash.Move 1 0 25
+pause 20
+expect riding == 1
+expect under-water guar < 125
+
+# It carries one into another square of the land, and is found there again.
+case: a-mount-goes-along-into-the-next-square
+cell: Seyda Neen, Arrille's Tradehouse
+go outdoors by 9000 -58000 2500
+run Player->SetHealth 9000
+pause 4
+do Ash.Mount kagouti
+pause 0.5
+face kagouti
+pause 0.3
+press E
+wait riding == 1 within 2
+do Ash.Look 0 0
+do Ash.Move 1 0 30
+pause 26
+expect riding == 1
+expect distance kagouti < 250
+do Ash.Move 0 0 0.1
+press E
+wait riding == 0 within 2
+pause 2
+expect distance kagouti < 300

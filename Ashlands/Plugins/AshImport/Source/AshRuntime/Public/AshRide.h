@@ -8,6 +8,16 @@
 #include "AshRide.generated.h"
 
 class UAshPoseComponent;
+class UAshReferenceComponent;
+
+namespace AshRide
+{
+	bool IsMine(const UAshReferenceComponent* R);  // a mount of the player's
+	void SetMine(const UAshReferenceComponent* R);
+	bool GetOn(UAshReferenceComponent* R);         // by the key that uses things
+	bool GetOff(const UObject* Context);           // false: they do not ride
+	bool Riding(const UObject* Context);
+}
 
 UCLASS()
 class ASHRUNTIME_API UAshRideComponent : public UActorComponent
@@ -17,6 +27,14 @@ public:
 	UAshRideComponent();
 	// Puts the one this belongs to on that beast.
 	void Mount(AActor* Beast);
+	// The player. They stay the one who moves, with the hills, the cells and the eye that go with them; the beast is carried along under them.
+	bool GetOn(AActor* Beast);
+	void GetOff();
+	bool Riding() const { return bRiding; }
+	// Each frame instead of walking. OwnRun: how fast they would run themselves.
+	void Steer(float DeltaTime, const FVector2D& In, bool bRun, float OwnRun);
+	float Heading() const { return Yaw; }
+	float Goes() const { return Speed; }
 	FAshSeat Seat;
 	TWeakObjectPtr<AActor> On;
 	static FAshSeat SeatOf(const FString& Beast);  // by the id of its record
@@ -25,6 +43,11 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
+	void Carry(float DeltaTime);
+	void Keep(AActor* Beast) const;  // where it stands now is where it is found again
+	bool bRiding = false;
+	float Yaw = 0.f, Speed = 0.f, Foot = 0.f, Pitch = 0.f, CellIn = 0.f, Said = 0.f;
+	float WasRadius = 34.f, WasHalf = 90.f;
 	TWeakObjectPtr<UAshPoseComponent> Back, Rider;
 	FVector Where = FVector::ZeroVector;  // of the seat in the beast, smoothed
 	FQuat Leans = FQuat::Identity;

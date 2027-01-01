@@ -439,7 +439,7 @@ void UAshPoseComponent::Pose()
 	}
 	SincePose = 0.f;
 	BoneSpaceTransforms = Base;
-	if (bPerson)
+	if (bPerson || Seat)
 	{
 		Layers.Look(BoneSpaceTransforms, Yaw, Pitch);
 		if (Seat) Layers.Ride(BoneSpaceTransforms, *Seat);

@@ -1084,6 +1084,9 @@ private:
 				if (const UStaticMeshComponent* L = Cast<UStaticMeshComponent>(H.GetComponent()); L && Assets->IsLand(L->GetStaticMesh())) Deep = FMath::Max(Deep, H.ImpactPoint.Z - Mid.Z);
 			return N(Deep);
 		}
+		if (Head == TEXT("riding")) { const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(P); return N(Me && Me->IsRiding() ? 1 : 0); }
+		if (Head == TEXT("eye-up")) { const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(P); return N(Me ? Me->OwnEye().Z - Me->GetActorLocation().Z + Me->GetSimpleCollisionHalfHeight() : 0.0); }  // cm over the ground one stands or rides on
+		if (Head == TEXT("ride-speed")) { const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(P); return N(Me && Me->IsRiding() ? Me->GetVelocity().Size2D() : 0.f); }
 		if (Head == TEXT("after-another"))  // <id>: whether it is somebody other than the player they fight
 		{
 			const UAshReferenceComponent* R = Ref(Rest);

@@ -1,4 +1,5 @@
 #include "AshDoors.h"
+#include "AshRide.h"
 #include "AshHold.h"
 #include "AshBehind.h"
 #include "AshTone.h"
@@ -350,6 +351,7 @@ UAshDoorComponent* UAshTravelSubsystem::FindDoor(APlayerController* PC, bool bAn
 
 bool UAshTravelSubsystem::Activate(APlayerController* PC, bool bAnyDirection)
 {
+	if (AshRide::GetOff(this)) return true;
 	// Telekinesis lengthens the arm (magnitude in feet).
 	const UAshMagicSubsystem* Mg = GetGameInstance()->GetSubsystem<UAshMagicSubsystem>();
 	TGuardValue<float> Longer(Reach, Reach + (Mg ? Mg->Total(ash::magic::fx::Telekinesis) * 30.48f : 0.f));

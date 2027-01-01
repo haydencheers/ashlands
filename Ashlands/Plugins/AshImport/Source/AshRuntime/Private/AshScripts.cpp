@@ -1,4 +1,5 @@
 #include "AshScripts.h"
+#include "AshRide.h"
 #include "AshLua.h"
 #include "AshMods.h"
 #include "AshFilm.h"
@@ -1314,6 +1315,7 @@ bool UAshScriptSubsystem::MentionsOnActivate(const std::string& LowerSource)
 
 bool UAshScriptSubsystem::HandlesActivation(const UAshReferenceComponent* R) const
 {
+	if (AshRide::IsMine(R)) return true;
 	return bReady && bRunScripts && R && !R->Script.IsNone() && ActivatingScripts.Contains(R->Script);
 }
 
@@ -1337,6 +1339,7 @@ bool UAshScriptSubsystem::CanTalk(const UAshReferenceComponent* R) const
 
 bool UAshScriptSubsystem::HandleActivation(UAshReferenceComponent* R)
 {
+	if (AshRide::IsMine(R) && !IsDeadActor(R)) return AshRide::GetOn(R);
 	if (!HandlesActivation(R))
 	{
 		// The dead open as containers (M5).

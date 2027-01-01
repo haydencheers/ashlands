@@ -15,6 +15,9 @@ class ASHRUNTIME_API AAshPlayerCharacter : public ACharacter
 {
 	GENERATED_BODY()
 public:
+	UPROPERTY() TObjectPtr<class UAshRideComponent> Ride;  // while on a mount, or since (AshRide.h)
+	bool IsRiding() const;
+	void SetEye(float Over, float Further) { EyeHeight = Over; Farther = Further; }
 	bool WasTurnedBack() const { return EdgeSaid > 0.f; }
 	float NearEdge() const { return EdgeClose; }  // 0 to 1: how close the end of a plugin's land is
 	bool IsCameraUnder() const { return bCameraUnder; }  // under water
@@ -126,6 +129,7 @@ private:
 	FRotator LastView = FRotator::ZeroRotator;
 	FVector LastPlace = FVector::ZeroVector;
 	bool bBehind = false;
+	float Farther = 0.f;  // the view from behind, on a mount
 	float EyeHeight = 75.f, Away = 0.f, WantAway = 230.f, InAir = 0.f;
 	double ViewHeldSince = -1.0;
 

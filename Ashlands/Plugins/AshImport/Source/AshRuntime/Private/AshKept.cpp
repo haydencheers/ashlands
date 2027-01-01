@@ -167,7 +167,7 @@ int32 UAshAssetSubsystem::LetGo()
 	for (auto It = Textures.CreateIterator(); It; ++It)
 		// Pictures of things and in books are on the screen's own brushes, which nobody counts: they are small, and stay.
 		if (It.Value() && It.Key().StartsWith(TEXT("textures/")) && IsOld(TEXT("t|"), It.Key(), Pictures.Contains(It.Value()))) { It.RemoveCurrent(); ++Gone; }
-	if (!bPackReading && PackQueue.IsEmpty())
+	if (!PackReading && PackQueue.IsEmpty())
 		for (auto It = PackTextures.CreateIterator(); It; ++It)
 		{
 			FAshPackTexture& T = It.Value();

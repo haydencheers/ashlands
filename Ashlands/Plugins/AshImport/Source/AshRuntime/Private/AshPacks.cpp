@@ -1,6 +1,7 @@
 // Art packs in the game (docs/packs-and-mods.md "Art packs"): their materials, textures, ground and meshes, and the
 // switch between them and the originals. Textures appear small at once and in full when a background read is done.
 #include "AshAssets.h"
+#include "AshLoadingScreen.h"
 #include "AshOptions.h"
 #include "AshScatter.h"
 
@@ -12,6 +13,13 @@
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/GameInstance.h"
+#include "Algo/StableSort.h"
+#include "Async/ParallelFor.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "GameFramework/Pawn.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/App.h"
+#include "UObject/UObjectIterator.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/Texture2D.h"
@@ -49,12 +57,19 @@ static TAutoConsoleVariable<int32> CVarPackGroundSize(TEXT("ash.PackGroundSize")
 
 namespace
 {
+constexpr int32 kPackFilesAtOnce = 3;      // read beside one another while the game runs
+constexpr float kPackNear = 0.03f;         // its half size over how far it is: a metre at some 17 m
 constexpr int32 kFirstSide = 128;  // what is read at once; the rest follows in the background
 FString PacksFromUtf8(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
 std::string PacksUtf8(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
 
+}  // namespace
+
 struct FPackMip { int32 X = 0, Y = 0; TArray64<uint8> Bytes; };
 struct FPackDds { EPixelFormat Format = PF_Unknown; int32 X = 0, Y = 0; TArray<FPackMip> Mips; };
+
+namespace
+{
 
 // The mip levels of a DDS file whose longer side is at most MaxSide. Safe on any thread.
 bool ReadPackDds(const FString& File, int32 MaxSide, FPackDds& Out, FString& Err)
@@ -316,52 +331,137 @@ void UAshAssetSubsystem::PackTexture(const std::string& File, bool bColour, UMat
 	if (T->Texture) MI->SetTextureParameterValue(Param, T->Texture);
 }
 
-// One file at a time: the reads do not fight over the disk, and at most one large texture is handed over in a frame.
+// What is near and large comes first. A picture belongs to materials, and those to what stands about; things put together from many (the far view) come last.
+void UAshAssetSubsystem::RankPackTextures(const FVector& Eye)
+{
+	PackRanked = FPlatformTime::Seconds();
+	if (PackQueue.Num() < 2) return;
+	const UWorld* W = GetGameInstance()->GetWorld();
+	TMap<const UMaterialInterface*, float> Near;
+	for (TObjectIterator<UMeshComponent> It; It; ++It)
+	{
+		if (It->GetWorld() != W || !It->IsRegistered()) continue;
+		const FBoxSphereBounds& B = It->Bounds;
+		const float Score = It->IsA<UInstancedStaticMeshComponent>() ? 0.01f : float(FMath::Min(B.SphereRadius, 1500.0) / FMath::Max(150.0, FVector::Dist(B.Origin, Eye) - B.SphereRadius));
+		for (int32 I = 0, N = It->GetNumMaterials(); I < N; ++I)
+			if (const UMaterialInterface* M = It->GetMaterial(I)) { float& Best = Near.FindOrAdd(M); Best = FMath::Max(Best, Score); }
+	}
+	TArray<TPair<float, FString>> Order;
+	for (const FString& Key : PackQueue)
+	{
+		float Best = 0.f;
+		if (const FAshPackTexture* T = PackTextures.Find(Key))
+			for (const auto& [MI, Param] : T->Users) if (const float* Is = Near.Find(MI.Get())) Best = FMath::Max(Best, *Is);
+		Order.Add({Best, Key});
+	}
+	Algo::StableSort(Order, [](const auto& A, const auto& B) { return A.Key > B.Key; });
+	PackQueue.Reset();
+	PackNearMany = 0;
+	for (auto& [Score, Key] : Order) { PackNearMany += Score >= kPackNear; PackQueue.Add(MoveTemp(Key)); }
+}
+
+// What is left of the memory allowance decides the size: each step down is a quarter of the bytes.
+int32 UAshAssetSubsystem::PackSideFor(const FString&) const
+{
+	int32 Side = 4096;
+	const int64 Left = int64(CVarPackTextureMB.GetValueOnGameThread()) * 1024 * 1024 - PackBytes - PackComing;
+	while (Side > 512 && int64(Side) * Side * 4 / 3 > Left) Side /= 2;
+	return Side;
+}
+
+void UAshAssetSubsystem::TakePackTexture(const FString& Key, FPackDds& D)
+{
+	FAshPackTexture* T = PackTextures.Find(Key);
+	if (!T) return;
+	const double T0 = FPlatformTime::Seconds();
+	T->Texture = NewPackTexture(D, T->bColour);
+	PackBytes -= T->Bytes;
+	T->Bytes = MipBytes(D.Mips);
+	PackBytes += T->Bytes;
+	for (const auto& [MI, Param] : T->Users)
+		if (UMaterialInstanceDynamic* M = MI.Get()) M->SetTextureParameterValue(Param, T->Texture);
+	PackHitch = FMath::Max(PackHitch, FPlatformTime::Seconds() - T0);
+	if (D.Mips[0].X < D.X) ++PackReduced;
+}
+
+// A few files at a time beside one another; each is handed over by itself, so that no frame gets more than a few.
 void UAshAssetSubsystem::NextPackTexture()
 {
-	if (bPackReading || PackQueue.IsEmpty()) return;
-	bPackReading = true;
+	if (PackQueue.IsEmpty()) return;
 	if (PackStarted <= 0.0) PackStarted = FPlatformTime::Seconds();
-	const FString Key = PackQueue[0];
-	PackQueue.RemoveAt(0);
-	const FString File = PackTextures[Key].File;
-	// What is left of the memory allowance decides the size: each step down is a quarter of the bytes.
-	int32 MaxSide = 4096;
-	const int64 Left = int64(CVarPackTextureMB.GetValueOnGameThread()) * 1024 * 1024 - PackBytes;
-	while (MaxSide > 512 && int64(MaxSide) * MaxSide * 4 / 3 > Left) MaxSide /= 2;
-	Async(EAsyncExecution::ThreadPool, [Weak = TWeakObjectPtr<UAshAssetSubsystem>(this), Key, File, MaxSide]
+	if (PackReading < kPackFilesAtOnce && FPlatformTime::Seconds() - PackRanked > 1.0)
+		if (const APawn* P = UGameplayStatics::GetPlayerPawn(GetGameInstance()->GetWorld(), 0)) RankPackTextures(P->GetActorLocation());
+	while (PackReading < kPackFilesAtOnce && !PackQueue.IsEmpty())
 	{
-		TSharedPtr<FPackDds> D = MakeShared<FPackDds>();
-		FString Err;
-		const bool bOk = ReadPackDds(File, MaxSide, *D, Err);
-		AsyncTask(ENamedThreads::GameThread, [Weak, Key, D, Err, bOk]
+		const FString Key = PackQueue[0];
+		PackQueue.RemoveAt(0);
+		const FAshPackTexture* Of = PackTextures.Find(Key);
+		if (!Of) continue;
+		const FString File = Of->File;
+		const int32 MaxSide = PackSideFor(Key);
+		const int64 Most = int64(MaxSide) * MaxSide * 4 / 3;
+		++PackReading;
+		PackComing += Most;
+		Async(EAsyncExecution::ThreadPool, [Weak = TWeakObjectPtr<UAshAssetSubsystem>(this), Key, File, MaxSide, Most]
 		{
-			UAshAssetSubsystem* A = Weak.Get();
-			FAshPackTexture* T = A ? A->PackTextures.Find(Key) : nullptr;
-			if (!A) return;
-			A->bPackReading = false;
-			if (T && bOk)
+			TSharedPtr<FPackDds> D = MakeShared<FPackDds>();
+			FString Err;
+			const bool bOk = ReadPackDds(File, MaxSide, *D, Err);
+			AsyncTask(ENamedThreads::GameThread, [Weak, Key, File, D, Err, bOk, Most]
 			{
-				const double T0 = FPlatformTime::Seconds();
-				T->Texture = NewPackTexture(*D, T->bColour);
-				A->PackBytes -= T->Bytes;
-				T->Bytes = MipBytes(D->Mips);
-				A->PackBytes += T->Bytes;
-				for (const auto& [MI, Param] : T->Users)
-					if (UMaterialInstanceDynamic* M = MI.Get()) M->SetTextureParameterValue(Param, T->Texture);
-				A->PackHitch = FMath::Max(A->PackHitch, FPlatformTime::Seconds() - T0);
-				if (D->Mips[0].X < D->X) ++A->PackReduced;
-			}
-			else if (!bOk) UE_LOG(LogAshPacks, Warning, TEXT("%s %s"), T ? *T->File : *Key, *Err);
-			if (A->PackQueue.IsEmpty())
-			{
-				UE_LOG(LogAshPacks, Display, TEXT("Pack textures: %d files, %.0f MB, all in after %.1f s (longest hand-over %.0f ms, %d reduced)"), A->PackTextures.Num(),
-					double(A->PackBytes) / (1024.0 * 1024.0), FPlatformTime::Seconds() - A->PackStarted, A->PackHitch * 1000.0, A->PackReduced);
-				A->PackStarted = 0.0;
-			}
-			A->NextPackTexture();
+				UAshAssetSubsystem* A = Weak.Get();
+				if (!A) return;
+				--A->PackReading;
+				A->PackComing -= Most;
+				if (bOk) A->TakePackTexture(Key, *D); else UE_LOG(LogAshPacks, Warning, TEXT("%s %s"), *File, *Err);
+				if (A->PackQueue.IsEmpty() && !A->PackReading)
+				{
+					UE_LOG(LogAshPacks, Display, TEXT("Pack textures: %d files, %.0f MB, all in after %.1f s (longest hand-over %.0f ms, %d reduced)"), A->PackTextures.Num(),
+						double(A->PackBytes) / (1024.0 * 1024.0), FPlatformTime::Seconds() - A->PackStarted, A->PackHitch * 1000.0, A->PackReduced);
+					A->PackStarted = 0.0;
+				}
+				A->NextPackTexture();
+			});
 		});
-	});
+	}
+}
+
+// Behind the loading screen nothing else has to run: eight files at once. What is far off comes later as before.
+void UAshAssetSubsystem::FinishPackTextures(const FVector* Eye, double Seconds)
+{
+	if (PackQueue.IsEmpty() || !FApp::CanEverRender()) return;
+	const double T0 = FPlatformTime::Seconds();
+	RankPackTextures(Eye ? *Eye : FVector::ZeroVector);
+	int32 Left = Eye ? PackNearMany : PackQueue.Num();
+	const int32 Many = Left;
+	int64 Bytes = 0;
+	struct FRead { FString Key, File, Err; int32 Side = 0; FPackDds D; bool bOk = false; };
+	while (Left > 0 && !PackQueue.IsEmpty() && FPlatformTime::Seconds() - T0 < Seconds)
+	{
+		TArray<FRead> Batch;
+		const int64 Before = PackComing;
+		while (Batch.Num() < 8 && Left > 0 && !PackQueue.IsEmpty())
+		{
+			--Left;
+			FRead R;
+			R.Key = PackQueue[0];
+			PackQueue.RemoveAt(0);
+			const FAshPackTexture* Of = PackTextures.Find(R.Key);
+			if (!Of) continue;
+			R.File = Of->File;
+			R.Side = PackSideFor(R.Key);
+			PackComing += int64(R.Side) * R.Side * 4 / 3;
+			Batch.Add(MoveTemp(R));
+		}
+		ParallelFor(Batch.Num(), [&Batch](int32 I) { FRead& R = Batch[I]; R.bOk = ReadPackDds(R.File, R.Side, R.D, R.Err); });
+		PackComing = Before;
+		for (FRead& R : Batch)
+			if (R.bOk) { Bytes += MipBytes(R.D.Mips); TakePackTexture(R.Key, R.D); } else UE_LOG(LogAshPacks, Warning, TEXT("%s %s"), *R.File, *R.Err);
+		SAshLoadingScreen::Part(1.f - float(Left) / FMath::Max(1, Many));
+	}
+	UE_LOG(LogAshPacks, Display, TEXT("Pack textures before the first look: %d of %d near by, %.0f MB, in %.1f s; %d to follow"), Many - Left, Many, double(Bytes) / (1024.0 * 1024.0), FPlatformTime::Seconds() - T0, PackQueue.Num());
+	PackHitch = 0.0;
+	NextPackTexture();
 }
 
 // ---------------------------------------------------------------------------------------------

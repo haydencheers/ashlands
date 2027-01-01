@@ -127,6 +127,8 @@ public:
 	USoundAttenuation* Falloff(float Full, float Silent);  // how a sound fades between these distances (the data's units)
 	// Art packs (docs/packs-and-mods.md): whether any are installed, and showing them or the originals.
 	bool HasPacks() const;
+	// Before a place is shown: reads what an art pack has for the things near by (without a place to look from: for all that waits), for so long at most.
+	void FinishPackTextures(const FVector* Eye, double Seconds);
 	const ash::pack::PackSet* PackList() const { return Packs.Get(); }
 	// A pack's surface on one of its kind's masters, or on the one given (AshScatter.cpp).
 	class UMaterialInstanceDynamic* NewPackSurface(const ash::pack::PackMaterial& M, UMaterial* Master = nullptr);
@@ -250,9 +252,16 @@ private:
 	void ReadPacks(const TArray<FString>& Folders);
 	TSharedPtr<ash::pack::PackSet> Packs;
 	bool bSmooth = false;
-	bool bPacksOn = true, bPackReading = false;
+	bool bPacksOn = true;
+	int32 PackReading = 0;    // files being read
+	int64 PackComing = 0;     // what they will take, at most
+	int32 PackNearMany = 0;   // how many of them belong to what is near
+	double PackRanked = -1e9;  // when the queue was last put in order
 	UPROPERTY() TMap<FString, FAshPackTexture> PackTextures;
 	TArray<FString> PackQueue;
+	void RankPackTextures(const FVector& Eye);
+	int32 PackSideFor(const FString& Key) const;
+	void TakePackTexture(const FString& Key, struct FPackDds& D);
 	int64 PackBytes = 0;
 	int32 PackReduced = 0;
 	double PackStarted = 0.0, PackHitch = 0.0;

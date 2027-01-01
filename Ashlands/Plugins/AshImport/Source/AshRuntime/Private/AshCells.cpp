@@ -554,6 +554,7 @@ void FAshCellBuilder::BuildFromUrl(UWorld* World)
 	PlaceRefs(World, *Cell, CellsFromUtf8(Cell->header.name), Spawned);
 	SAshLoadingScreen::NextPart();
 	PlaceExtras(World, CellsFromUtf8(Cell->header.name), Spawned);
+	if (UAshAssetSubsystem* Own = UAshAssetSubsystem::Get(World); Own && Own->HasPacks()) Own->FinishPackTextures(nullptr, 6.0);
 
 	// Start where a load door into this cell puts the player. Doors only: markers such as PrisonMarker also carry a
 	// destination, and the census office one points outside its rooms.

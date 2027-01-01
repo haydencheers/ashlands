@@ -105,7 +105,9 @@ void AAshWorldStreamer::LoadAround(const FVector& Location, bool bBlock)
 	PendingBuild.Reset();
 	const double T0 = FPlatformTime::Seconds();
 	int32 Now = 0;
-	if (bBlock) SAshLoadingScreen::Begin(9);
+	UAshAssetSubsystem* Own = UAshAssetSubsystem::Get(this);
+	const bool bPacks = bBlock && Own && Own->HasPacks();
+	if (bBlock) SAshLoadingScreen::Begin(bPacks ? 10 : 9);
 	for (int32 DY = -LoadRadius; DY <= LoadRadius; ++DY)
 		for (int32 DX = -LoadRadius; DX <= LoadRadius; ++DX)
 		{
@@ -115,6 +117,7 @@ void AAshWorldStreamer::LoadAround(const FVector& Location, bool bBlock)
 			if (bBlock && FMath::Max(FMath::Abs(DX), FMath::Abs(DY)) <= 1) { BuildCell(Cell); ++Now; SAshLoadingScreen::NextPart(); }
 			else PendingBuild.Add(Cell);
 		}
+	if (bPacks && Now > 0) { Own->FinishPackTextures(&Location, 10.0); SAshLoadingScreen::NextPart(); }  // an art pack's pictures are there when one looks
 	PendingBuild.Sort([C](const FIntPoint& A, const FIntPoint& B) { return (A - C).SizeSquared() < (B - C).SizeSquared(); });
 	if (CVarBuildTime.GetValueOnGameThread() > 0.f)
 		if (UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(this))

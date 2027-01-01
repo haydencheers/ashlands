@@ -1052,7 +1052,20 @@ void BuildCover(FBuilder& B, UTexture* Swirl, EKind Kind)
 		// Damp all over, and more so about the puddles, but softly: mirrors on the old ground looked like spilt paint (the owner, 30 December).
 		"return float2(lerp(0.66 - 0.08 * N1, 0.36, Damp), Wet * Open * Fade * (N.z > -0.2 ? lerp(0.6, 0.85, Damp) : 0));");
 	const TCHAR* Colour = TEXT(
-		"float Up = smoothstep(0.35, 0.75, N.z);\n"
+		// By how steep the place is, taken over two metres from the heights of what is open to the sky, and not by each flat piece of the old shapes: side by
+		// side one lay under ash and the next was bare (the owner in an ash storm, 2 January 2027). Nothing here asks the piece itself how it
+		// leans, or its edges show: a side is known by lying below what is above it.
+		"float2 Sq = P.xy / 75, Si = floor(Sq), Sf = Sq - Si - 0.5, Lean = 0;\n"
+		"float Top = 0;\n"
+		"float2 Sw[3] = { 0.5 * (0.5 - Sf) * (0.5 - Sf), 0.75 - Sf * Sf, 0.5 * (0.5 + Sf) * (0.5 + Sf) }, Sd[3] = { Sf - 0.5, -2 * Sf, Sf + 0.5 };\n"
+		"if (Lies > 0.01) for (int Y = 0; Y < 3; ++Y) for (int X = 0; X < 3; ++X)\n"
+		"{\n"
+		"	float H = clamp(FRoof::At(Map, MapSampler, (Si + float2(X, Y) - 0.5) * 75, Mid.xy) - P.z, -170, 170);\n"
+		"	Lean += H * float2(Sd[X].x * Sw[Y].y, Sw[X].x * Sd[Y].y);\n"
+		"	Top += H * Sw[X].x * Sw[Y].y;\n"
+		"}\n"
+		"float Level = 1 / sqrt(1 + dot(Lean, Lean) / 5625);\n"
+		"float Up = smoothstep(0.42, 0.82, Level + (N1 - 0.5) * 0.3) * (1 - smoothstep(30, 120, Top + (N1 - 0.5) * 50)) * step(-0.1, N.z);\n"
 		"float Snow = smoothstep(N1 - 0.22, N1 + 0.22, Lies * 1.3) * Up * Open * Fade * Most * saturate(Lies * 4);\n"
 		"float Dark = lerp(0.17 + 0.05 * N1, 0.44, Damp) * Wet * Open * Fade * (N.z > -0.2 ? 1 : 0);\n"
 		"float All = 1 - (1 - Dark) * (1 - Snow);\n"
@@ -1082,6 +1095,10 @@ void BuildCover(FBuilder& B, UTexture* Swirl, EKind Kind)
 	}
 	D->BaseColor.Connect(0, B.Mask(Out, true, true, true));
 	D->Opacity.Connect(0, B.Mask(Out, false, false, false, true));
+	// Ash and snow are dull, whatever they lie on: a rock went on shining through them.
+	auto* Dull = Hlsl(B, TEXT("return saturate(Look.r / max(Colour.r, 0.001));"), CMOT_Float1, {{TEXT("Look"), Out}, {TEXT("Colour"), B.Vector(TEXT("Colour"), FLinearColor::White)}});
+	D->Roughness.Connect(0, B.Lerp(B.Const(0.7f), B.Const(0.97f), Dull));
+	D->Specular.Connect(0, B.Lerp(B.Const(0.3f), B.Const(0.08f), Dull));
 }
 
 #include "AshMagicMaterials.inl"

@@ -1888,20 +1888,27 @@ static FAutoConsoleCommandWithWorld GAshCombatCmd(TEXT("Ash.Combat"), TEXT("Log 
 					A->IsDead() ? TEXT(" dead") : TEXT(""), A->IsFighting() ? TEXT(" fighting") : TEXT(""));
 	}));
 
-static FAutoConsoleCommandWithWorldAndArgs GAshHurtCmd(TEXT("Ash.Hurt"), TEXT("Ash.Hurt <id|player> <amount>: a blow of this strength at the first living one with this id; armour counts, and the blow is the player's"),
+static FAutoConsoleCommandWithWorldAndArgs GAshHurtCmd(TEXT("Ash.Hurt"), TEXT("Ash.Hurt <id|player> <amount> [by <id>]: a blow of this strength at the first living one with this id; armour counts, and the blow is the player's"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
 	{
 		UAshCombatSubsystem* C = UAshCombatSubsystem::Get(W);
 		if (!C || Args.Num() < 2) return;
-		const float Amount = FCString::Atof(*Args.Last());
-		const FString Id = FString::Join(TArray<FString>(Args.GetData(), Args.Num() - 1), TEXT(" "));
+		FString Line = FString::Join(Args, TEXT(" ")), By;
+		if (FString Left; Line.Split(TEXT(" by "), &Left, &By)) Line = Left;
+		FString Id, Much;
+		if (!Line.Split(TEXT(" "), &Id, &Much, ESearchCase::IgnoreCase, ESearchDir::FromEnd)) return;
+		const float Amount = FCString::Atof(*Much);
+		AActor* From = ThePlayer(W);
+		for (UAshCombatComponent* A : UAshCombatComponent::All(W))
+			if (const UAshReferenceComponent* R = By.IsEmpty() ? nullptr : RefOf(A->GetOwner()); R && R->BaseId.ToString().Equals(By, ESearchCase::IgnoreCase) && !A->IsDead()) From = A->GetOwner();
 		if (Id.Equals(TEXT("player"), ESearchCase::IgnoreCase)) { C->DeliverHit(nullptr, ThePlayer(W), Amount, 0.f, false, nullptr); return; }
+		// The nearest: outdoors others of the kind live about.
+		AActor* Near = nullptr;
+		const FVector Here = ThePlayer(W) ? ThePlayer(W)->GetActorLocation() : FVector::ZeroVector;
 		for (UAshCombatComponent* A : UAshCombatComponent::All(W))
 			if (const UAshReferenceComponent* R = RefOf(A->GetOwner()); R && R->BaseId.ToString().Equals(Id, ESearchCase::IgnoreCase) && !A->IsDead())
-			{
-				C->DeliverHit(ThePlayer(W), A->GetOwner(), Amount, 0.f, false, nullptr);
-				return;
-			}
+				if (!Near || FVector::Dist(A->GetOwner()->GetActorLocation(), Here) < FVector::Dist(Near->GetActorLocation(), Here)) Near = A->GetOwner();
+		if (Near) C->DeliverHit(From, Near, Amount, 0.f, false, nullptr);
 	}));
 
 static FAutoConsoleCommandWithWorldAndArgs GAshTireCmd(TEXT("Ash.Tire"), TEXT("Ash.Tire <n>: the player's fatigue is this now (tests)"),

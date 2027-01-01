@@ -1070,6 +1070,26 @@ private:
 		if (Head == TEXT("weather")) { TActorIterator<AAshSky> Sky(World()); return Sky ? N(Sky->GetNextWeather()) : No(TEXT("no sky here")); }  // the one it is or turns into (0 clear ... 9 blizzard)
 		if (Head == TEXT("expelled")) { const UAshDialogueSubsystem* Talk = Sub<UAshDialogueSubsystem>(); return N(Talk->Factions.expelled(S8(Rest)) ? 1 : 0); }
 		if (Head == TEXT("unheard")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(Cb->IsUnheard(R->Key()) ? 1 : 0) : No(TEXT("no ") + Rest); }  // a death no script has seen yet
+		if (Head == TEXT("middle-below-land"))  // <id>: cm that the middle of it is below the land
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshPoseComponent* Pose = R ? R->GetOwner()->FindComponentByClass<UAshPoseComponent>() : nullptr;
+			const UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(World());
+			if (!Pose || !Assets) return No(TEXT("no ") + Rest);
+			const FVector Mid = Pose->Bounds.Origin;
+			TArray<FHitResult> All;
+			World()->LineTraceMultiByObjectType(All, Mid + FVector(0, 0, 2500), Mid, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionQueryParams(NAME_None, false, R->GetOwner()));
+			double Deep = 0.0;
+			for (const FHitResult& H : All)
+				if (const UStaticMeshComponent* L = Cast<UStaticMeshComponent>(H.GetComponent()); L && Assets->IsLand(L->GetStaticMesh())) Deep = FMath::Max(Deep, H.ImpactPoint.Z - Mid.Z);
+			return N(Deep);
+		}
+		if (Head == TEXT("after-another"))  // <id>: whether it is somebody other than the player they fight
+		{
+			const UAshReferenceComponent* R = Ref(Rest);
+			const UAshCombatComponent* C = R ? R->GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+			return C ? N(C->IsFighting() && C->GetTarget() && C->GetTarget() != Pawn() ? 1 : 0) : No(TEXT("no ") + Rest);
+		}
 		if (Head == TEXT("fighting"))
 		{
 			const UAshReferenceComponent* R = Ref(Rest);

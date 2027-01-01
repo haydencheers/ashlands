@@ -186,3 +186,59 @@ wait here rat == 1 within 3
 do Ash.Noise 3000
 pause 0.1
 expect heard-ring == 0
+
+# Who attacks on sight and runs, badly hurt, has not forgotten: they get their breath back somewhere and come again.
+case: who-fled-comes-back
+cell: Seyda Neen, Arrille's Tradehouse
+go outdoors by -45039 115330 3100
+run Player->SetHealth 9000
+run PlaceAtPC "scamp" 1 300 0
+wait here scamp >= 1 within 5
+wait fighting scamp == 1 within 10
+run @scamp: SetFlee 60
+run @scamp: SetHealth 3
+do Ash.Hurt scamp 1
+wait fleeing scamp == 1 within 2
+hold fighting scamp == 1 for 14
+wait fleeing scamp == 0 within 60
+expect fighting scamp == 1
+
+# Wings that touch a slope do not go into it, at the player or away from them. (Where the owner met one.)
+case: a-cliff-racer-stays-out-of-the-hill
+cell: Seyda Neen, Arrille's Tradehouse
+go outdoors by -45039 115330 3100
+run Player->SetHealth 9000
+run PlaceAtPC "cliff racer" 1 700 0
+wait here cliff racer >= 1 within 5
+run "cliff racer"->StartCombat Player
+# (it is put into the slope: out of it first)
+pause 3
+hold middle-below-land cliff racer < 5 for 12
+do Ash.Hurt cliff racer 43
+wait fleeing cliff racer == 1 within 2
+hold middle-below-land cliff racer < 60 for 14
+
+# Two who fight the player: a blow or a spell of one that catches the other by mistake does not set them on each other. One that is meant does.
+case: allies-forgive-a-stray-blow
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "scamp" 1 300 0
+run PlaceAtPC "rat" 1 300 1
+wait fighting scamp == 1 within 10
+run @rat: StartCombat Player
+wait fighting rat == 1 within 5
+do Ash.Hurt scamp 3 by rat
+pause 0.5
+expect fighting scamp == 1
+expect fighting rat == 1
+
+case: who-is-attacked-strikes-back
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run PlaceAtPC "scamp" 1 300 0
+wait fighting scamp == 1 within 10
+run PlaceAtPC "rat" 1 300 1
+run @rat: StartCombat scamp
+do Ash.Hurt scamp 3 by rat
+pause 0.5
+expect after-another scamp == 1

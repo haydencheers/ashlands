@@ -469,7 +469,7 @@ void UAshCombatComponent::Demoralize(AActor* From)
 {
 	if (bDead) return;
 	if (State == EState::Peace) StartCombat(From);
-	if (State != EState::Peace) { State = EState::Flee; FledFor = 0.f; Playing = nullptr; }
+	if (State != EState::Peace) { State = EState::Flee; FledFor = 0.f; LurkFor = -1.f; Playing = nullptr; }
 }
 
 void UAshCombatComponent::Rally()
@@ -522,6 +522,7 @@ void UAshCombatComponent::StopCombat()
 	Forgiven = 0;
 	SearchFor = -1.f;
 	VainSince = 0.0;
+	LurkFor = -1.f;
 	SidleFor = 0.f;
 	FledFor = 0.f;
 	const int32 Held = bAfloat || bCreature ? -1 : Grip();
@@ -566,13 +567,19 @@ bool UAshCombatComponent::TakeHit(AActor* Attacker, float Damage, float FatigueD
 	const UAshWanderComponent* Going_ = GetOwner()->FindComponentByClass<UAshWanderComponent>();
 	const bool bStray = Attacker && Attacker == PlayerPawn(GetWorld()) && Going_ && Going_->Follows(Attacker) && !(UAshCombatSubsystem::Get(this) && UAshCombatSubsystem::Get(this)->IsArresting(GetOwner())) && Target.Get() != Attacker && ++Forgiven <= 3;
 	if (bStray && State != EState::Peace) ++FriendHits;  // at peace it has been counted
-	if (Attacker && !bStray)
+	// Meant for somebody else: a bandit's spell that caught another bandit set the two on each other (the owner, 2 January 2027; ours). Who goes for this one
+	// has this one for a target.
+	const UAshCombatComponent* Theirs = Attacker ? Attacker->FindComponentByClass<UAshCombatComponent>() : nullptr;
+	const bool bAmiss = Theirs && Theirs->IsFighting() && Theirs->GetTarget() && Theirs->GetTarget() != GetOwner() && Target.Get() != Attacker;
+	if (bAmiss) UE_LOG(LogAshCombat, Display, TEXT("%s was hit by mistake and lets it pass"), *GetOwner()->GetActorNameOrLabel());
+	if (Attacker && !bStray && !bAmiss)
 	{
 		const bool bWasAtPeace = State == EState::Peace;
 		StartCombat(Attacker);
 		if (bWasAtPeace) Defends();
 	}
 	bHitStanding |= Attacker != nullptr;
+	LurkFor = -1.f;  // found: on with it
 	// Timid or badly hurt: run.
 	if (Target.IsValid() && State != EState::Flee && State != EState::Dead && FledFor >= 0.f && ash::combat::shouldFlee(Stats->ai, Stats->health, Stats->maxHealth))
 	{
@@ -770,6 +777,40 @@ FVector UAshCombatComponent::OffWalls(const FVector& Next, const FVector& Dir, f
 }
 
 // Away from the attacker, turning aside from walls; after a while, or far enough, the fight is over.
+// Whoever goes for the player on sight has not forgotten them for having run (the owner, 2 January 2027; ours).
+bool UAshCombatComponent::Returns(const AActor* From) const
+{
+	const UAshCombatSubsystem* CS = UAshCombatSubsystem::Get(this);
+	return CS && From == PlayerPawn(GetWorld()) && Stats.IsValid() && CS->WouldAttackPlayer(*Stats, 0.f);
+}
+
+// Away from the fight, hurt: they keep their distance and get their breath back, run again from who comes near, and come back once they can stand it.
+void UAshCombatComponent::Lurk(float DeltaTime, const AActor* From)
+{
+	LurkFor += DeltaTime;
+	const float Max = FMath::Max(1.f, Stats->maxHealth), Enough = FMath::Min(0.55f, float(FMath::Min<int32>(Stats->ai.flee, 100)) * 0.004f + 0.15f);
+	if (Stats->health < Max * Enough) Stats->health = FMath::Min(Max * Enough, Stats->health + Max * 0.015f * DeltaTime);
+	const float Dist = float(FVector::Dist(From->GetActorLocation(), GetOwner()->GetActorLocation()));
+	const bool bWell = Stats->health >= Max * (Enough - 0.01f) && LurkFor > 6.f;
+	if (bWell || (Dist < 1100.f && CanSee(From)))
+	{
+		UE_LOG(LogAshCombat, Display, TEXT("%s %s"), *GetOwner()->GetActorNameOrLabel(), bWell ? TEXT("comes back") : TEXT("runs on"));
+		LurkFor = -1.f;
+		FledFor = 0.f;
+		FleeWay = FVector::ZeroVector;
+		Playing = nullptr;
+		if (bWell)
+		{
+			State = EState::Chase;
+			KnownTime = StoodSince = GetWorld()->GetTimeSeconds();  // they know where they left them
+			VainSince = 0.0;
+		}
+		return;
+	}
+	Face(From->GetActorLocation(), DeltaTime, 180.f);
+	Play(bFlies || bSwims ? MoveClip() : IdleClip(), true);
+}
+
 void UAshCombatComponent::Retreat(float DeltaTime, const AActor* From)
 {
 	AActor* Owner = GetOwner();
@@ -777,14 +818,20 @@ void UAshCombatComponent::Retreat(float DeltaTime, const AActor* From)
 	const UAshWanderComponent* Wc = Owner->FindComponentByClass<UAshWanderComponent>();
 	FledFor += DeltaTime;
 	const double Now = GetWorld()->GetTimeSeconds();
-	if (FledFor > 12.f || FVector::Dist(Loc, From->GetActorLocation()) > 2500.f) { StopCombat(); return; }
+	if (LurkFor >= 0.f) { Lurk(DeltaTime, From); return; }
+	if (FledFor > 12.f || FVector::Dist(Loc, From->GetActorLocation()) > 2500.f)
+	{
+		if (Returns(From)) { LurkFor = 0.f; Playing = nullptr; }
+		else StopCombat();
+		return;
+	}
 	const FVector Away = (Loc - From->GetActorLocation()).GetSafeNormal2D();
 	const float Speed = Pace;
 	if (bFlies || bSwims)
 	{
 		Play(MoveClip(), true);
 		Face(Loc + Away * 200.f, DeltaTime, 360.f);
-		MoveFree(Loc + Away * 500.f, Speed, DeltaTime);
+		MoveFree(Loc + Away * 500.f + FVector(0, 0, bFlies ? 200.f : 0.f), Speed, DeltaTime);  // wings take it up as well
 		return;
 	}
 	if (bAfloat || (bHasWater && bCanSwim && GroundBelow(Loc) && Deep(*GroundBelow(Loc))))
@@ -938,7 +985,7 @@ void UAshCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	AActor* T = Target.Get();
 	const bool bTargetGone = !T || (CS && T == PlayerPawn(GetWorld()) && CS->IsPlayerDead())
 		|| (T->FindComponentByClass<UAshCombatComponent>() && T->FindComponentByClass<UAshCombatComponent>()->IsDead());
-	if (bTargetGone || FVector::Dist(T->GetActorLocation(), Owner->GetActorLocation()) > GiveUpRange) { StopCombat(); return; }
+	if (bTargetGone || FVector::Dist(T->GetActorLocation(), Owner->GetActorLocation()) > GiveUpRange * (Returns(T) ? 1.5f : 1.f)) { StopCombat(); return; }  // one of three was forgotten while another was run after
 
 	DrinkWhenHurt();
 	const double Now = GetWorld()->GetTimeSeconds();
@@ -1352,12 +1399,36 @@ bool UAshCombatComponent::MoveFree(const FVector& Goal, float Speed, float Delta
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(AshCombatFree), false, Owner);
 	if (const APawn* P = PlayerPawn(GetWorld())) Q.AddIgnoredActor(P);
 	const FVector Centre = Loc + FVector(0, 0, BodyMid);
+	// Under the land all the same (it began there, or a save has it there): up and out. Land is nowhere above anything.
+	if (bFlies)
+		if (const UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(this))
+		{
+			TArray<FHitResult> All;
+			GetWorld()->LineTraceMultiByObjectType(All, Centre + FVector(0, 0, 2500), Centre, FCollisionObjectQueryParams(ECC_WorldStatic), Q);
+			for (const FHitResult& H : All)
+				if (const UStaticMeshComponent* L = Cast<UStaticMeshComponent>(H.GetComponent()); L && Assets->IsLand(L->GetStaticMesh()))
+				{
+					Owner->SetActorLocation(Loc + FVector(0, 0, FMath::Min(double(H.ImpactPoint.Z - Centre.Z) + 60.0, double(Speed * DeltaTime) * 3.0)));
+					return true;
+				}
+		}
 	// Wings want room; where there is none at all it squeezes through as its body does.
 	float Room = bFlies ? FMath::Clamp(Girth * 0.7f, 30.f, 75.f) : 30.f;
+	FVector Free = FVector::ZeroVector;  // out of what it touches already
 	auto Blocked = [&](const FVector& By, FHitResult& Out)
 	{
-		return GetWorld()->SweepSingleByChannel(Out, Centre, Centre + By + By.GetSafeNormal() * 10.f, FQuat::Identity, ECC_Visibility,
-			FCollisionShape::MakeSphere(Room), Q) && !Out.bStartPenetrating;
+		// Its middle goes through nothing, whatever the rest touches.
+		FHitResult Ray;
+		const bool bRay = GetWorld()->LineTraceSingleByChannel(Ray, Centre, Centre + By + By.GetSafeNormal() * 10.f, ECC_Visibility, Q) && !Ray.bStartPenetrating;
+		if (!GetWorld()->SweepSingleByChannel(Out, Centre, Centre + By + By.GetSafeNormal() * 10.f, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(Room), Q))
+			return false;
+		if (!Out.bStartPenetrating) return true;
+		// In the ground or a wall with its wings already: away from it and along it is free, deeper in is not. Taken for free altogether, a cliff racer
+		// went through a hillside (the owner, 2 January 2027).
+		if (bRay) { Out = Ray; return true; }
+		Out.ImpactNormal = Out.Normal;
+		Free = Out.Normal * FMath::Min(double(Out.PenetrationDepth), double(Speed * DeltaTime) * 0.5);
+		return (By | Out.Normal) < -0.02 * By.Size();
 	};
 	FHitResult Wall;
 	if (Blocked(Step, Wall))
@@ -1376,6 +1447,8 @@ bool UAshCombatComponent::MoveFree(const FVector& Goal, float Speed, float Delta
 			}
 		}
 	}
+	if (bFlies && !Free.IsZero())
+		if (FHitResult Other; !GetWorld()->LineTraceSingleByChannel(Other, Centre + Step, Centre + Step + Free + Free.GetSafeNormal() * 10.f, ECC_Visibility, Q)) Step += Free;
 	FVector Next = Loc + Step;
 	if (bSwims)
 	{

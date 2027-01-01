@@ -259,6 +259,9 @@ private:
 	float Pace = 0.f, PaceRate = 1.f;  // cm/s when fighting, and how fast the run clip plays to match
 	FString Casting;        // the spell being cast (id)
 	float CastIn = 1.f;     // s until another spell may be tried
+	float LurkFor = -1.f;  // how long they have kept away, hurt; below 0: they do not
+	void Lurk(float DeltaTime, const AActor* From);
+	bool Returns(const AActor* From) const;
 	float FledFor = 0.f;
 	FString Launcher, Missile;
 	FString InHand;     // what WeaponMesh is

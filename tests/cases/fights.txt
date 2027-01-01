@@ -242,3 +242,27 @@ run @rat: StartCombat scamp
 do Ash.Hurt scamp 3 by rat
 pause 0.5
 expect after-another scamp == 1
+
+# Over a channel of deep water there is a bridge, and who cannot swim takes it. (Where the owner met them.)
+case: an-ash-zombie-takes-the-bridge
+cell: Falasmaryon, Sewers
+run Player->SetHealth 9000
+do Ash.Goto 260 -6270 260
+pause 0.5
+run PlaceAtPC "ash_zombie" 1 60 0
+wait here ash_zombie >= 1 within 5
+do Ash.Goto -930 -6570 260
+run "ash_zombie"->StartCombat Player
+wait distance ash_zombie < 260 within 40
+expect afloat ash_zombie == 0
+
+case: a-rat-takes-the-bridge
+cell: Falasmaryon, Sewers
+run Player->SetHealth 9000
+do Ash.Goto 260 -7622 260
+pause 0.5
+run PlaceAtPC "rat" 1 60 0
+wait here rat >= 1 within 5
+do Ash.Goto -930 -7922 260
+run "rat"->StartCombat Player
+wait distance rat < 260 within 40

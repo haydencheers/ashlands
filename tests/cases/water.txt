@@ -125,3 +125,13 @@ let low = splash-power
 pause 2
 do Ash.Goto -18923 104000 1100
 wait splash-power > $low + 100 within 6
+
+# Lights that only colour the water, with nothing to be seen of them, are not mirrored in it; a lantern is.
+case: unseen-lights-are-not-mirrored
+cell: Falasmaryon, Sewers
+expect here blue water ref 256_ripple > 0
+expect mirrored-lights blue water ref 256_ripple == 0
+
+case: a-torch-is-mirrored
+cell: Moonmoth Legion Fort, Prison Towers
+expect mirrored-lights light_com_torch_01_77 > 0

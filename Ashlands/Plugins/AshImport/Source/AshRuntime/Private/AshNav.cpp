@@ -1,4 +1,5 @@
 #include "AshNav.h"
+#include "AshCombatComponent.h"
 
 #include "AshCells.h"
 #include "AshScripts.h"
@@ -39,11 +40,16 @@ bool Clear(const AActor* Self, const FVector& Goal, const AActor* GoalActor)
 	FHitResult Hit;
 	for (const float Up : {-30.f, 40.f})
 		if (W->LineTraceSingleByChannel(Hit, From + FVector(0, 0, Up), Goal + FVector(0, 0, Up), ECC_Visibility, Q)) return false;
-	// A few looks at the floor along the way.
-	for (const float T : {0.25f, 0.5f, 0.75f})
+	// A few looks at the floor along the way. The bottom of deep water is none for who stands dry and goes to somebody who does: over a channel in a
+	// sewer they saw the way open, went to its edge and stayed, beside a bridge (the owner, 2 January 2027).
+	const UAshCombatComponent* Body = Self->FindComponentByClass<UAshCombatComponent>();
+	const bool bDry = Body && Body->bHasWater && !Body->bFlies && !Body->bSwims && From.Z > Body->WaterLevel && Goal.Z > Body->WaterLevel;
+	const int32 Looks = FMath::Clamp(FMath::CeilToInt(Far / 120.f), 4, 16);
+	for (int32 I = 1; I < Looks; ++I)
 	{
-		const FVector At = FMath::Lerp(From, Goal, T);
+		const FVector At = FMath::Lerp(From, Goal, float(I) / Looks);
 		if (!W->LineTraceSingleByChannel(Hit, At, At - FVector(0, 0, 250.f), ECC_Visibility, Q)) return false;
+		if (bDry && Body->Deep(float(Hit.ImpactPoint.Z))) return false;
 	}
 	return true;
 }

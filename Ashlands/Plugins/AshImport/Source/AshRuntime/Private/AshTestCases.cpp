@@ -1172,6 +1172,13 @@ private:
 				if (It->GetWorld() == World() && It->IsRegistered()) Best = FMath::Min(Best, FVector::Dist(It->GetComponentLocation(), Lamp->Bounds.Origin));
 			return Lamp ? N(Best) : No(TEXT("no ") + Rest);
 		}
+		if (Head == TEXT("mirrored-lights"))  // <id>: how many lights of this kind are mirrored in what is smooth
+		{
+			int32 Count = 0;
+			for (TObjectIterator<UPointLightComponent> It; It; ++It)
+				if (const UAshReferenceComponent* R = It->GetWorld() == World() && It->GetOwner() ? It->GetOwner()->FindComponentByClass<UAshReferenceComponent>() : nullptr; R && R->BaseId.ToString().Equals(Rest, ESearchCase::IgnoreCase) && It->SpecularScale > 0.f) ++Count;
+			return N(Count);
+		}
 		if (Head == TEXT("light-above"))  // cm from the lamp's own point up to where its light is
 		{
 			for (TObjectIterator<UPointLightComponent> It; It; ++It)

@@ -802,6 +802,8 @@ bool FAshCellBuilder::PlaceSome(UWorld* World, const ash::esm::MergedCell& Cell,
 			C->SetMobility(EComponentMobility::Movable);
 			C->SetupAttachment(Foot);
 			if (!Base->model.empty()) C->SetRelativeLocation(Assets->StaticMesh(Base->model).LightAt);
+			// A light with nothing to be seen of it lights, and is not mirrored: still water showed its source, a small blue ball (the owner, 2 January 2027).
+			else C->SetSpecularScale(0.f);
 			C->SetLightColor(FColor(LD.r, LD.g, LD.b));
 			// Outdoors the lanterns reach a little further than the originals (I); twice as far was too much (D119).
 			const bool bOpenAir = IsUnderSky(World);

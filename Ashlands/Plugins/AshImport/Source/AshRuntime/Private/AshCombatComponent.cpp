@@ -1506,7 +1506,7 @@ bool UAshCombatComponent::ApproachNow(const AActor* T, float DeltaTime, const FV
 	}
 	if (bHasWater)
 	{
-		const FVector Before = Loc + (At - Loc).GetSafeNormal2D() * 60.f;
+		const FVector Before = Loc + (Steer - Loc).GetSafeNormal2D() * 60.f;  // on the way they go, not towards the other: that may lead over a bridge
 		const TOptional<float> Here = GroundBelow(Loc), Front = GroundBelow(Before);
 		const bool bIn = bAfloat || (Here && Deep(*Here) && Loc.Z < WaterLevel);
 		if (bIn || (Front ? Deep(*Front) : Loc.Z < WaterLevel + 30.f))

@@ -20,6 +20,8 @@ public:
 	FAshSeat Seat;
 	TWeakObjectPtr<AActor> On;
 	static FAshSeat SeatOf(const FString& Beast);  // by the id of its record
+	// Up and the legs by the beast's own shape, so that nothing of the rider is in it: how high its back is there, and how wide it is beside the knees and feet.
+	void Fit();
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:

@@ -151,7 +151,14 @@ void FAshPoseLayers::Ride(TArray<FTransform>& Pose, const FAshSeat& Seat) const
 	{
 		// People face -Y.
 		const double Way = InBody(Pose, Side[I].Thigh).GetLocation().X < 0.0 ? -1.0 : 1.0;
-		Reach(Pose, Side[I].Thigh, Side[I].Calf, Side[I].Foot, FVector(Way * Seat.FootOut, -Seat.FootFore, -Seat.FootDown), FVector(Way * Seat.KneeOut, -Seat.KneeFore, 0.2));
+		const FVector Goal(Way * Seat.FootOut, -Seat.FootFore, -Seat.FootDown);
+		const TArray<FTransform> Was = Pose;
+		for (float Out = Seat.KneeOut; ; Out += 0.5f)
+		{
+			Reach(Pose, Side[I].Thigh, Side[I].Calf, Side[I].Foot, Goal, FVector(Way * Out, -Seat.KneeFore, 0.35));
+			if (Out > 6.f || InBody(Pose, Side[I].Calf).GetLocation().X * Way >= Seat.KneeClear) break;
+			Pose = Was;
+		}
 		// The feet point ahead and a little outwards, the heels down.
 		Set(Side[I].Foot, FQuat(FVector::ZAxisVector, FMath::DegreesToRadians(Way * 14.0)) * FQuat(FVector::XAxisVector, FMath::DegreesToRadians(-10.0)) * FootAt[I]);
 		if (Arms[I].Thigh > 0 && Arms[I].Calf > 0 && Arms[I].Foot > 0)

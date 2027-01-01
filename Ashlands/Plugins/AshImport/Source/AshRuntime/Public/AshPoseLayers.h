@@ -12,6 +12,7 @@ struct FAshSeat
 	float Fore = 0.f, Up = 40.f;         // from that bone to between the hips
 	float FootOut = 48.f, FootFore = 8.f, FootDown = 62.f;
 	float KneeOut = 1.f, KneeFore = 1.f;  // which way the knees point
+	float KneeClear = 0.f;                // at least so far out, by turning them outwards
 	float HandOut = 9.f, HandFore = 42.f, HandUp = 22.f;
 	float Lean = 8.f;                     // of the trunk, degrees to the front
 	float Tilt = 0.4f;                    // how much of the beast's own tilting the seat takes

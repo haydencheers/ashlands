@@ -25,6 +25,8 @@ Report: `build/hang/report-2-fable-1jan.md`. Counts and the four logs were check
 
 **The precaution in the game:** `AshRuntimeModule.cpp` sets `GRHIGlobals.RayTracing.SupportsPSOAdditions = false`. A new material then no longer extends the pipeline in use (`AddToStateObject`); a whole one is linked, 0.1 to 0.2 s once for each new material program where an extension took 0.1 s. Nothing looks different. No hang in 49 starts with it against 2 in 28 without, which chance alone gives about one time in seven (p = 0.14); in the last round, side by side, neither hung. So it is not a proven cure. `-AshRayAdditions` gives the engine's own way back.
 
+**The step it happened in is no longer used** (since 1 January 2027, evening): bounced light is kept on surfaces now ([lighting.md](lighting.md)), and no frame looked at holds `hit-lighting` any more. Whether the hang is gone with it is not known. A hang with it on is worth a line in the table; `-AshCards=0` brings the old way back, to compare.
+
 **It came up again with the precaution on** (1 January, 18:03, the art session): the precaution is refuted as a cure. It stays, as it costs nothing.
 
 **If it comes up again:** keep the log; see whether the precaution was on (a hang with it refutes it). Then a night of starts, one to one (`build/d102-starts.sh`, 43 s each), `r.RayTracing.EnableMaterials=0` to 60 starts, all materials brought in before the world is shown. What a hang costs is mostly a failed start; the game also saves at doors, if a minute has gone by since the last save.

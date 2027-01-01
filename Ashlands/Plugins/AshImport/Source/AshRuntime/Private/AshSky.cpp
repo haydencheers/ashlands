@@ -7,6 +7,7 @@
 #include "Components/SkyAtmosphereComponent.h"
 #include "AshScripts.h"
 #include "AshReference.h"
+#include "ash/pack/Pack.h"
 
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyLightComponent.h"

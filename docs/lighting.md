@@ -19,8 +19,7 @@ The mood follows the art direction of the art project; its reference pictures ar
 - `Ash.Light classic|unreal|option` switches in a running game. `Ash.Speed <seconds> <name>` logs the average frame.
 - **Needs** Windows with DirectX 12, shader model 6 and ray tracing (`Config/Windows/WindowsEngine.ini`). Without them the game
   shows the classic look and the option says so. Mac and Linux: classic, until tried there.
-- **Light is worked out where each ray lands** (`r.Lumen.HardwareRayTracing.LightingMode 1`). The cheaper way uses cards stored with a
-  mesh, and ours are built at run time without them: such meshes would be black to it.
+- **Bounced light is kept on the surfaces of models** (`r.Lumen.HardwareRayTracing.LightingMode 0`, since 1 January 2027). For that each model needs cards, pictures of itself from its sides, which Unreal makes when a model is imported. Ours are built while the game runs, so each gets six plain ones then (`AshAddCards` in `AshAssets.cpp`). Before, light was worked out anew wherever a ray landed (mode 1); `-AshCards=0` at the start goes back to that. In six places side by side no difference was seen. The speed outdoors is still to be measured well: in the one clean pair of runs it was 6 in a hundred faster. People and creatures have no cards and give no bounced light to others
 - **Leaves** (blended surfaces of `meshes/f`) are cut out and let light through (`M_AshFoliage`), in both looks. As see-through surfaces
   they showed their empty parts as pale squares.
 

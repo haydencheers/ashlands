@@ -24,7 +24,7 @@ namespace
 {
 int32 GForced = -1;  // Ash.Light: 0 classic, 1 unreal, over the player's option
 int32 GVersion = 1;
-constexpr bool kCardsByDefault = false;
+constexpr bool kCardsByDefault = true;  // since 1 January 2027; -AshCards=0 for the other way
 
 // The numbers of the unreal look, tuned by eye against the owner's references (mood only). Changing one shows at once.
 void LookChanged(IConsoleVariable*) { AshLook::Refresh(); }
@@ -81,7 +81,7 @@ int32 AshLook::Version() { return GVersion; }
 bool AshLook::Cards()
 {
 	static const bool bCards = [] { int32 On = kCardsByDefault; return FParse::Value(FCommandLine::Get(), TEXT("AshCards="), On) ? On != 0 : bool(kCardsByDefault) || FParse::Param(FCommandLine::Get(), TEXT("AshCards")); }();
-	return bCards;
+	return bCards && Supported();
 }
 
 void AshLook::Refresh()

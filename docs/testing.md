@@ -11,6 +11,7 @@ Build the game first, then:
 .\tools\regress.ps1          # format tests, every game case and scenario
 .\tools\regress.ps1 -Sweeps  # also the sweeps over all the data
 .\tools\regress.ps1 -Only trade   # just what matches, by case, scenario or file name
+.\tools\regress.ps1 -Mods <folder>  # quests of large plugins (tests\plugin-quests) with the plugins in that folder, and nothing else
 .\tools\regress.ps1 -Window  # with a window and sound, in real time, to compare
 .\tools\regress.ps1 -Watch   # the play test, to look at: a larger window, and a picture of every stage in build\regress\shots
 .\tools\regress.ps1 -Extra "-AshLively=2"   # more arguments for the game: here every case with many added enemies

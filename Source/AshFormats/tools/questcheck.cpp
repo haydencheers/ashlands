@@ -583,8 +583,15 @@ int checkFiles(const std::vector<std::string>& paths, const std::vector<std::str
 
 int main(int argc, char** argv) {
     const std::string mode = argc > 1 ? argv[1] : "";
+    // +<file>: a plugin laid over the game, in the order given. They may stand anywhere.
+    std::vector<std::string> plugins;
+    int kept = 0;
+    for (int i = 0; i < argc; ++i)
+        if (argv[i][0] == '+') plugins.push_back(argv[i] + 1);
+        else argv[kept++] = argv[i];
+    argc = kept;
     if (argc < 3) {
-        std::fprintf(stderr, "usage: questcheck survey|sheet|brief|topic|where|script|check <Data Files> ...\n");
+        std::fprintf(stderr, "usage: questcheck survey|sheet|brief|topic|where|script|check|quests <Data Files> [+<plugin> ...] ...\n");
         return 2;
     }
     std::string err;
@@ -594,8 +601,22 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "%s: %s\n", file, err.c_str());
             return 2;
         }
+    for (const std::string& p : plugins)
+        if (!db.addFile(p, err) || !dlg.addFile(*db.files().back(), index++, err)) std::fprintf(stderr, "%s: %s\n", p.c_str(), err.c_str());
     indexPlaces();
     indexWriters();
+    if (mode == "quests") {
+        // quests <Data> [prefix]: every quest with how many entries it has, how many of them end it, and its name.
+        const std::string prefix = argc > 3 ? toLowerAscii(argv[3]) : "";
+        for (const auto& t : dlg.topics()) {
+            if (t.type != dialogue::TopicType::Journal || toLowerAscii(t.id).rfind(prefix, 0) != 0) continue;
+            int ends = 0, all = 0;
+            for (const auto& e : t.responses) if (!e.questName) ++all, ends += e.questFinished ? 1 : 0;
+            const dialogue::Response* n = t.questNameEntry();
+            std::printf("%s\t%d\t%d\t%s\n", t.id.c_str(), all, ends, n ? n->text.c_str() : "");
+        }
+        return 0;
+    }
     if (mode == "brief") indexNames();
     if (mode == "survey") survey(), shapes();
     if (mode == "goals") {

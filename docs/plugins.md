@@ -1,6 +1,6 @@
 # Plugins others have made
 
-Ashlands loads plugins made for the original: new lands, people, quests, things and models. **This is new.** What was tried is in the table below; none of it has been played through.
+Ashlands loads plugins made for the original: new lands, people, quests, things and models. **This is new.** What was tried is in the table below; apart from one line of quests none of it has been played through.
 
 **How to put one in, what works and what does not: [MODS.md](../MODS.md).** This page keeps what was tried.
 
@@ -10,9 +10,20 @@ All of these at once, on 31 December 2026: 197,000 records, 2 million placed thi
 | Mod | What was looked at | Not looked at |
 |---|---|---|
 | Tamriel_Data | every model it names can be read; every script | |
-| Tamriel Rebuilt | Old Ebonheart by day and night, walking there, people, doors | its quests, most of its towns |
+| Tamriel Rebuilt | Old Ebonheart by day and night, walking there, people, doors | all quests but one line (see [Quests](#quests)), most of its towns |
 | Project Cyrodiil | Anvil by day and night | its quests |
 | Stormrider Expanded | see [Ships](#ships) | trade, crews |
+
+### Quests
+**Every script and every result of an answer in these mods can be read** (6,630 and 50,005), and none asks for a command the game does not have. Twelve models are named that the mods do not hold; eleven are effects or leftovers, and where one is missing nothing is shown.
+
+**Played from start to end, by script (2 January 2027):** the Fighters Guild of Firewatch in *Tamriel Rebuilt*, in one game: the eggs, the potion seller's past, Mashug gro-Dugal, the night's watch in Nivalis, the stalker, the bounty on Gamras Silni, the constructs of Manrizache, the contracts with the merchants. Nothing had to be mended for it. Opinions were set instead of won by talk, those to be killed died at once, and the player was carried from place to place.
+
+**Worth knowing:** some people help only who they like well enough, and say so in other words. Galan Brandt has orders for Protectors and higher.
+
+**Not played:** other ends of these errands (freeing Mashug by the stalker, killing instead of talking), every other line: there are some 1,450 journals in *Tamriel Rebuilt* and 250 in *Project Cyrodiil*. There are no quest targets for them, so the map points at whoever writes the next entry, which is not always where one has to go.
+
+To play them again: `tools/regress.ps1 -Mods <folder of plugins>` (the cases are in `tests/plugin-quests`).
 
 ### Ships
 *Stormrider Expanded* works without the script extender: its scripts are in the game's own language. Tried: the rowboat over ten squares of land with the player in it, and the Stormrider itself, boarded and under way.

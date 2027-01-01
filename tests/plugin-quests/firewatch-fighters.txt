@@ -1,0 +1,275 @@
+# The Fighters Guild of Firewatch (Tamriel Rebuilt), from joining to the contracts with the merchants, in one game, each errand as a player does it.
+# Needs Tamriel_Data and Tamriel Rebuilt: powershell tools/regress.ps1 -Mods <folder of plugins>. Expected entries: `questcheck brief "TR_m1_FG_*"`.
+
+case: firewatch-fighters-guild
+cell: Firewatch, Guild of Fighters
+run PCJoinFaction "Fighters Guild"
+run Player->AddItem "common_shirt_01" 1
+do Ash.UseItem common_shirt_01
+run Player->AddItem "common_pants_01" 1
+do Ash.UseItem common_pants_01
+run Player->SetHealth 9000
+# 1. Eggs: a third party outbids the company.
+do Ash.Talk tr_m1_permil_danconis
+wait speaker == tr_m1_permil_danconis within 5
+run AddTopic "Merdon Dillmoon"
+ask merdon dillmoon
+expect journal TR_m1_FG_Egg == 10
+do Ash.Goodbye
+go Firewatch, Dillmoon Manor
+do Ash.Talk tr_m1_merdon_dillmoon
+wait speaker == tr_m1_merdon_dillmoon within 5
+ask merdon dillmoon
+expect journal TR_m1_FG_Egg == 20
+do Ash.Goodbye
+go outdoors by 144506 124500 420
+wait here tr_m1_ademnal_lleryn == 1 within 20
+do Ash.Talk tr_m1_ademnal_lleryn
+wait speaker == tr_m1_ademnal_lleryn within 5
+ask merdon dillmoon
+choose 1
+expect journal TR_m1_FG_Egg2 == 5
+do Ash.Goodbye
+go Firewatch, Ember Keep: Great Hall
+# (he wants to be liked first: a player bribes him)
+run @tr_m1_cunus_pompus: SetDisposition 90
+do Ash.Talk tr_m1_cunus_pompus
+wait speaker == tr_m1_cunus_pompus within 5
+ask outbid the company
+expect journal TR_m1_FG_Egg2 == 10
+do Ash.Goodbye
+go outdoors by 144506 124500 420
+wait here tr_m1_ademnal_lleryn == 1 within 20
+do Ash.Talk tr_m1_ademnal_lleryn
+wait speaker == tr_m1_ademnal_lleryn within 5
+let before = gold
+ask merdon dillmoon
+choose 1
+expect journal TR_m1_FG_Egg == 60
+expect gold == $before + 400
+do Ash.Goodbye
+go Firewatch, Dillmoon Manor
+do Ash.Talk tr_m1_merdon_dillmoon
+wait speaker == tr_m1_merdon_dillmoon within 5
+ask merdon dillmoon
+expect journal TR_m1_FG_Egg == 72
+expect gold == $before + 100
+do Ash.Goodbye
+go Firewatch, Guild of Fighters
+do Ash.Talk tr_m1_permil_danconis
+wait speaker == tr_m1_permil_danconis within 5
+ask merdon dillmoon
+expect journal TR_m1_FG_Egg == 100
+# 2. The potion seller's past: a letter of arrest sends the stalker away.
+run AddTopic "protect Mist-Eyes"
+ask protect mist-eyes
+expect journal TR_m1_FG_Past == 10
+do Ash.Goodbye
+go Firewatch, Mist-Eyes: Apothecary
+do Ash.Talk tr_m1_mist-eyes
+wait speaker == tr_m1_mist-eyes within 5
+ask protect mist-eyes
+expect journal TR_m1_FG_Past == 20
+do Ash.Goodbye
+go outdoors by 147944 126740 560
+wait here tr_m1_saliraz == 1 within 20
+do Ash.Talk tr_m1_saliraz
+wait speaker == tr_m1_saliraz within 5
+ask protect mist-eyes
+choose 2
+expect journal TR_m1_FG_Past2 == 10
+do Ash.Goodbye
+go Firewatch, Eastern Watchtower
+do Ash.Talk tr_m1_darnell
+wait speaker == tr_m1_darnell within 5
+ask protect mist-eyes
+choose 1
+expect journal TR_m1_FG_Past2 == 20
+expect item tr_m1_fg_darnellnote == 1
+do Ash.Goodbye
+go outdoors by 147944 126740 560
+wait here tr_m1_saliraz == 1 within 20
+# (it frightens him only if one has worked on him before: admire or intimidate)
+run @tr_m1_saliraz: SetDisposition 80
+do Ash.Talk tr_m1_saliraz
+wait speaker == tr_m1_saliraz within 5
+ask protect mist-eyes
+choose 2
+expect journal TR_m1_FG_Past == 60
+do Ash.Goodbye
+go Firewatch, Mist-Eyes: Apothecary
+do Ash.Talk tr_m1_mist-eyes
+wait speaker == tr_m1_mist-eyes within 5
+ask protect mist-eyes
+expect journal TR_m1_FG_Past == 80
+do Ash.Goodbye
+go Firewatch, Guild of Fighters
+do Ash.Talk tr_m1_permil_danconis
+wait speaker == tr_m1_permil_danconis within 5
+ask protect mist-eyes
+expect journal TR_m1_FG_Past == 100
+# 3. Mashug gro-Dugal sits in a trap that lets one out only while another stands in it.
+run AddTopic "Mashug gro-Dugal"
+ask mashug gro-dugal
+expect journal TR_m1_FG_FindOrc == 10
+do Ash.Goodbye
+go Nassudan
+do Ash.Talk tr_m1_mashug_gro_dugal
+wait speaker == tr_m1_mashug_gro_dugal within 5
+run AddTopic "trap"
+ask trap
+do Ash.Goodbye
+run set TR_m1_Mashug_gro_Dugal.control to 1
+do Ash.Talk tr_m1_mashug_gro_dugal
+wait speaker == tr_m1_mashug_gro_dugal within 5
+ask trap
+expect journal TR_m1_FG_FindOrc == 20
+do Ash.Goodbye
+go Firewatch, Guild of Fighters
+do Ash.Talk tr_m1_permil_danconis
+wait speaker == tr_m1_permil_danconis within 5
+ask mashug gro-dugal
+expect journal TR_m1_FG_FindOrc == 100
+# 4. A night's watch in a shop: out of sight the burglar comes.
+run AddTopic "Jana Livia"
+ask jana livia
+expect journal TR_m1_FG_Burglary == 10
+do Ash.Goodbye
+go Nivalis, Jana Livia: Trader
+do Ash.Talk tr_m1_jana_livia
+wait speaker == tr_m1_jana_livia within 5
+ask jana livia
+choose 1
+expect journal TR_m1_FG_Burglary == 20
+do Ash.Goodbye
+do Ash.Time 22
+# (down in the cellar, out of sight)
+do Ash.Goto 5790 -6600 19500
+pause 2
+do Ash.Time 0.2
+wait journal TR_m1_FG_Burglary == 25 within 10
+run @tr_m1_q_janaburglar: SetHealth 0
+wait journal TR_m1_FG_Burglary == 30 within 5
+go Firewatch, Guild of Fighters
+do Ash.Time 10
+do Ash.Talk tr_m1_permil_danconis
+wait speaker == tr_m1_permil_danconis within 5
+ask jana livia
+expect journal TR_m1_FG_Burglary == 100
+# 5. The stalker follows out of town, and does not come back.
+run AddTopic "stalker"
+ask stalker
+expect journal TR_m1_FG_Codaliastalker == 10
+do Ash.Goodbye
+go outdoors by 149064 124740 520
+wait here tr_m1_garrulus == 1 within 20
+# (he comes only with whom he likes)
+run @tr_m1_garrulus: SetDisposition 80
+do Ash.Talk tr_m1_garrulus
+wait speaker == tr_m1_garrulus within 5
+choose 1
+ask amulet of nelus' fury
+choose 1
+choose 2
+expect journal TR_m1_FG_Codaliastalker == 30
+do Ash.Goodbye
+go outdoors by 155900 150300 1500
+wait here tr_m1_garrulus == 1 within 20
+run @tr_m1_garrulus: SetHealth 0
+wait journal TR_m1_FG_Codaliastalker == 40 within 5
+go Firewatch, Guild of Fighters
+do Ash.Talk tr_m1_permil_danconis
+wait speaker == tr_m1_permil_danconis within 5
+ask stalker
+expect journal TR_m1_FG_Codaliastalker == 105
+do Ash.Goodbye
+# 6. Galan Brandt: a bounty. (His orders are for Protectors and higher.)
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+run PCRaiseRank "Fighters Guild"
+do Ash.Talk tr_m1_galan_brandt
+wait speaker == tr_m1_galan_brandt within 5
+run AddTopic "orders"
+ask orders
+ask gamras silni
+expect journal TR_m1_FG_Mandaran == 10
+do Ash.Goodbye
+go Mandaran, Upper Level
+run @tr_m1_r_gamras silni: SetHealth 0
+wait journal TR_m1_FG_Mandaran == 15 within 5
+go Firewatch, Ember Keep: Great Hall
+do Ash.Talk tr_m1_senillos_tulnus
+wait speaker == tr_m1_senillos_tulnus within 5
+ask gamras silni
+expect journal TR_m1_FG_Mandaran == 100
+do Ash.Goodbye
+# 7. Constructs in a flooded ruin.
+go Firewatch, Guild of Fighters
+do Ash.Talk tr_m1_galan_brandt
+wait speaker == tr_m1_galan_brandt within 5
+ask orders
+ask manrizache
+expect journal TR_m1_FG_Manrizache == 10
+do Ash.Goodbye
+go outdoors by 167973 191400 520
+wait here tr_m1_salius_magrodius == 1 within 20
+do Ash.Talk tr_m1_salius_magrodius
+wait speaker == tr_m1_salius_magrodius within 5
+ask manrizache
+expect journal TR_m1_FG_Manrizache == 20
+do Ash.Goodbye
+go Manrizache, Hall of Arthand
+run Player->SetHealth 9000
+until deaths tr_m1_fg_steam >= 3 do Ash.Hurt tr_m1_fg_steam 9000 every 0.5 within 20
+until deaths tr_m1_fg_sphere >= 3 do Ash.Hurt tr_m1_fg_sphere 9000 every 0.5 within 20
+wait journal TR_m1_FG_Manrizache == 30 within 5
+go outdoors by 167973 191400 520
+wait here tr_m1_salius_magrodius == 1 within 20
+do Ash.Talk tr_m1_salius_magrodius
+wait speaker == tr_m1_salius_magrodius within 5
+ask manrizache
+expect journal TR_m1_FG_Manrizache == 40
+do Ash.Goodbye
+go Firewatch, Guild of Fighters
+do Ash.Talk tr_m1_galan_brandt
+wait speaker == tr_m1_galan_brandt within 5
+ask manrizache
+expect journal TR_m1_FG_Manrizache == 100
+# 8. Contracts with the merchants.
+ask orders
+ask contracts with local merchants
+expect journal TR_m1_FG_Protection == 11
+do Ash.Goodbye
+go Firewatch, Mist-Eyes: Apothecary
+do Ash.Talk tr_m1_mist-eyes
+wait speaker == tr_m1_mist-eyes within 5
+ask contracts with local merchants
+choose 1
+expect journal TR_m1_FG_Protection2 == 10
+do Ash.Goodbye
+run Player->AddItem "ingred_scrap_metal_01" 4
+do Ash.Talk tr_m1_mist-eyes
+wait speaker == tr_m1_mist-eyes within 5
+ask contracts with local merchants
+expect journal TR_m1_FG_Protection2 == 100
+expect item ingred_scrap_metal_01 == 0
+do Ash.Goodbye
+go Nivalis, Jana Livia: Trader
+do Ash.Talk tr_m1_jana_livia
+wait speaker == tr_m1_jana_livia within 5
+ask contracts with local merchants
+choose 1
+expect journal TR_m1_FG_Protection4 == 10
+do Ash.Goodbye
+run Player->AddItem "T_IngMine_OreGold_01" 2
+do Ash.Talk tr_m1_jana_livia
+wait speaker == tr_m1_jana_livia within 5
+ask contracts with local merchants
+expect journal TR_m1_FG_Protection4 == 100
+do Ash.Goodbye
+go Firewatch, Guild of Fighters
+do Ash.Talk tr_m1_galan_brandt
+wait speaker == tr_m1_galan_brandt within 5
+ask contracts with local merchants
+expect journal TR_m1_FG_Protection == 100

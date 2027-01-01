@@ -2,6 +2,7 @@
 #   .\tools\regress.ps1 -Quick       # format tests and the quick game cases: run on every change
 #   .\tools\regress.ps1              # format tests, every game case, every scenario
 #   .\tools\regress.ps1 -Sweeps      # also the data sweeps and the all-interiors sweep (a few minutes more)
+#   .\tools\regress.ps1 -Mods <folder>   # quests of large plugins (tests\plugin-quests), with the plugins in that folder; nothing else
 #   .\tools\regress.ps1 -Only trade  # just the cases and scenarios whose name or file name matches; no format tests
 #   .\tools\regress.ps1 -Watch       # the play test, to look at: one game in a larger window, with a picture of every stage in build\regress\shots
 #   .\tools\regress.ps1 -Window      # with a window and sound of its own, in real time, to compare with the usual run
@@ -13,6 +14,7 @@ param(
         Select-String -Path "${env:ProgramFiles(x86)}\Steam\steamapps\libraryfolders.vdf" -Pattern '"path"\s+"(.+)"' -ErrorAction SilentlyContinue |
             ForEach-Object { Join-Path ($_.Matches[0].Groups[1].Value -replace '\\\\', '\') "steamapps\common\Morrowind\Data Files" } | Where-Object { Test-Path "$_\Morrowind.esm" } | Select-Object -First 1 }),
     [string]$Only = "",
+    [string]$Mods = "",
     [switch]$Quick,
     [switch]$Sweeps,
     [switch]$Window,
@@ -22,6 +24,7 @@ param(
     [ValidateRange(1, 4)][int]$Games = 2      # how many at once; 4 where nothing else is running (16 threads, 32 GB)
 )
 $ErrorActionPreference = "Stop"
+if ($Mods -and -not $Only) { $Only = "." }
 $Root = Split-Path $PSScriptRoot -Parent
 $Out = Join-Path $Root "build\regress"
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -110,7 +113,7 @@ function Get-Last([string]$Log) {
 $Queue = New-Object Collections.ArrayList   # shares of cases, and scenarios
 $Cases = @{}                                 # name -> tags, known, at, file
 $Order = @()
-foreach ($File in Get-ChildItem "$Root\tests\cases\*.txt" | Sort-Object Name) {
+foreach ($File in Get-ChildItem "$Root\tests\$(if ($Mods) { 'plugin-quests' } else { 'cases' })\*.txt" | Sort-Object Name) {
     $Name = ""
     foreach ($Line in Get-Content $File.FullName) {
         if ($Line -match '^case:\s*(.+?)\s*$') {
@@ -153,7 +156,7 @@ foreach ($S in $Shares) { if ($S.Names) { [void]$Queue.Add(@{ Kind = "cases"; Na
 # A scenario (the older form, a game each): "cell: <safe interior name>", "until: <regex that ends the run>",
 # "seconds: <limit>", "<delay>|<console command>", "expect: <regex>" and "forbid: <regex>" (both against the game log).
 if (-not $Quick) {
-    foreach ($File in Get-ChildItem "$Root\tests\scenarios\*.txt") {
+    foreach ($File in $(if (-not $Mods) { Get-ChildItem "$Root\tests\scenarios\*.txt" })) {
         $Name = $File.BaseName
         if ($Only -and $Name -notmatch $Only) { continue }
         if ($Name -like "sweep-*" -and -not $Sweeps) { continue }
@@ -187,7 +190,7 @@ function Start-Job2($J) {
         $Files = @($J.Names | ForEach-Object { $Cases[$_].File.FullName } | Select-Object -Unique)
         [IO.File]::WriteAllLines("$Base.plan", @($Files + @($J.Names | ForEach-Object { "only $_" })))
         if (Test-Path $J.Results) { Remove-Item $J.Results -Force }
-        $More = if ($Cases[$J.Names[0]].Tags -match '\bplugins\b') { @("-AshMods=`"$Root\build\test-mods`"", "-AshFarMoves") } else { @() }
+        $More = if ($Mods) { @("-AshMods=`"$Mods`"", "-AshModsBut=TR_Firemoth_remover.esp") } elseif ($Cases[$J.Names[0]].Tags -match '\bplugins\b') { @("-AshMods=`"$Root\build\test-mods`"", "-AshFarMoves") } else { @() }
         $J.Game = Start-Game "/Engine/Maps/Entry?AshCell=imperial_prison_ship" (@("-AshCases=`"$Base.plan`"", "-AshResults=`"$($J.Results)`"") + $More) $J.Log "Regress$($script:Runs)"
         $J.Lines = 0
     }

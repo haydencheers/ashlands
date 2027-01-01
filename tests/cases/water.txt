@@ -81,7 +81,7 @@ run @arrille: SetHealth 5000
 run Player->SetHealth 9000
 run @arrille: AiFollow Player 0 0 0 0
 do Ash.Goto -18923 103800 -60
-wait afloat arrille == 1 within 20
+wait afloat arrille == 1 within 45
 wait distance arrille < 350 within 90
 do Ash.Goto -18923 101376 200
 wait afloat arrille == 0 within 90

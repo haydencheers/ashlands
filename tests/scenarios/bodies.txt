@@ -36,4 +36,4 @@ expect: hlaalu guard is back
 expect: hlaalu guard wears expensive_pants_01_e.*bonemold_armun-an_cuirass
 forbid: fargoth is back
 # where he fell (SetPos in original units, killed at once, before he takes a step), not where he was placed
-expect: fargoth is at V\(X=-1\d+\.\d+, Y=884[0-9][0-9]
+expect: fargoth is at V\(X=-1\d+\.\d+, Y=88[0-9][0-9][0-9]

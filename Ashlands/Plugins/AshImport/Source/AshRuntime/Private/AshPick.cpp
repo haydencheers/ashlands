@@ -10,14 +10,22 @@
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/Texture2D.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "ImageCore.h"
+#include "ImageUtils.h"
+#include "Brushes/SlateColorBrush.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/App.h"
+#include "Misc/CoreDelegates.h"
+#include "Misc/Paths.h"
 #include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
+#include "UObject/StrongObjectPtr.h"
 #include "Widgets/SLeafWidget.h"
 #include "ash/items/Craft.h"
 
@@ -56,6 +64,89 @@ FString Name(UGameInstance* GI)
 	return Inv ? Inv->DisplayName(Hands.Work.ToolId) : FString();
 }
 
+// The parts of a lock and the tools: our own pictures (tools/make-lock-pictures.py), in Content/Ashlands/Data/Lock.
+struct FPart
+{
+	TStrongObjectPtr<UTexture2D> Picture;
+	FSlateBrush Brush;
+};
+
+// From the file, with its smaller sizes made here: shown at half its size and less, it would glitter without them.
+void LoadPart(const TCHAR* File, FPart& To)
+{
+	FImage Read;
+	const FString Path = FPaths::ProjectContentDir() / TEXT("Ashlands/Data/Lock") / FString(File) + TEXT(".png");
+	if (!FImageUtils::LoadImage(*Path, Read)) { UE_LOG(LogAshPick, Warning, TEXT("No picture %s"), *Path); return; }
+	Read.ChangeFormat(ERawImageFormat::BGRA8, EGammaSpace::sRGB);
+	int32 W = Read.SizeX, H = Read.SizeY;
+	UTexture2D* T = UTexture2D::CreateTransient(W, H, PF_B8G8R8A8);
+	if (!T) return;
+	TArray<FColor> Now(reinterpret_cast<const FColor*>(Read.RawData.GetData()), W * H);
+	const auto Fill = [&Now](FTexture2DMipMap& Mip)
+	{
+		FMemory::Memcpy(Mip.BulkData.Lock(LOCK_READ_WRITE), Now.GetData(), Now.Num() * sizeof(FColor));
+		Mip.BulkData.Unlock();
+	};
+	Fill(T->GetPlatformData()->Mips[0]);
+	while (W > 32 && H > 32)
+	{
+		// Each of four, by how much of it is there: what is clear has no colour to give.
+		const int32 Wide = W / 2, High = H / 2;
+		TArray<FColor> Next;
+		Next.SetNumUninitialized(Wide * High);
+		for (int32 Y = 0; Y < High; ++Y)
+			for (int32 X = 0; X < Wide; ++X)
+			{
+				FLinearColor Sum(0.f, 0.f, 0.f, 0.f);
+				for (const int32 At : {Y * 2 * W + X * 2, Y * 2 * W + X * 2 + 1, (Y * 2 + 1) * W + X * 2, (Y * 2 + 1) * W + X * 2 + 1})
+				{
+					const FLinearColor C(Now[At]);
+					Sum += FLinearColor(C.R * C.A, C.G * C.A, C.B * C.A, C.A);
+				}
+				const float By = Sum.A > 0.f ? 1.f / Sum.A : 0.f;
+				Next[Y * Wide + X] = FLinearColor(Sum.R * By, Sum.G * By, Sum.B * By, Sum.A * 0.25f).ToFColor(true);
+			}
+		Now = MoveTemp(Next);
+		W = Wide;
+		H = High;
+		FTexture2DMipMap* Mip = new FTexture2DMipMap(W, H);
+		T->GetPlatformData()->Mips.Add(Mip);
+		Mip->BulkData.Lock(LOCK_READ_WRITE);
+		Mip->BulkData.Realloc(Now.Num() * sizeof(FColor));
+		Mip->BulkData.Unlock();
+		Fill(*Mip);
+	}
+	T->SRGB = true;
+	T->NeverStream = true;
+	T->Filter = TF_Trilinear;
+	T->AddressX = T->AddressY = TA_Clamp;
+	T->UpdateResource();
+	To.Picture.Reset(T);
+	To.Brush.SetResourceObject(T);
+	To.Brush.ImageSize = FVector2D(Read.SizeX, Read.SizeY);
+	To.Brush.DrawAs = ESlateBrushDrawType::Image;
+}
+
+struct FParts
+{
+	FPart Plate, Core, Trap, Boss, Pick, Needle, Wrench;
+	bool bLooked = false;
+	void Look()
+	{
+		if (bLooked || !FApp::CanEverRender()) return;
+		bLooked = true;
+		const TPair<const TCHAR*, FPart*> Each[] = {{TEXT("plate"), &Plate}, {TEXT("core"), &Core}, {TEXT("trap"), &Trap}, {TEXT("boss"), &Boss}, {TEXT("pick"), &Pick}, {TEXT("needle"), &Needle}, {TEXT("wrench"), &Wrench}};
+		for (const auto& [File, Part] : Each) LoadPart(File, *Part);
+	}
+	void Forget() { *this = FParts(); }
+};
+FParts& Parts()
+{
+	static FParts P;
+	static const FDelegateHandle Gone = FCoreDelegates::OnEnginePreExit.AddLambda([]() { P.Forget(); });
+	return P;
+}
+
 class SAshPick : public SLeafWidget
 {
 public:
@@ -68,82 +159,86 @@ public:
 	virtual int32 OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRect&, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle&, bool) const override
 	{
 		if (!Hands.bOpen || !Hands.GI.IsValid()) return Layer;
-		static const auto Circle = [](const FLinearColor& Line, float Thick)
-		{
-			FSlateBrush B;
-			B.DrawAs = ESlateBrushDrawType::RoundedBox;
-			B.TintColor = FLinearColor::White;
-			B.OutlineSettings = FSlateBrushOutlineSettings(Line, Thick);
-			B.OutlineSettings.RoundingType = ESlateBrushRoundingType::HalfHeightRadius;
-			return B;
-		};
-		static const FSlateBrush Plate = Circle(FLinearColor(0.42f, 0.34f, 0.2f), 5.f), Core = Circle(FLinearColor(0.62f, 0.52f, 0.32f), 2.5f), Hole = Circle(FLinearColor::Transparent, 0.f);
+		FParts& Show = Parts();
+		Show.Look();
 		const FVector2f Size(G.GetLocalSize());
-		const float R = FMath::Min(Size.X, Size.Y) * 0.15f;
-		const FVector2f Mid(Size.X * 0.5f, Size.Y * 0.52f);
-		const auto Disc = [&](const FVector2f& At, float W, const FSlateBrush* B, const FLinearColor& C, int32 L)
+		const float R = FMath::Min(Size.X, Size.Y) * 0.18f;
+		const FVector2f Mid(Size.X * 0.5f, Size.Y * 0.51f);
+		// The world steps back behind the work (the owner, 1 January 2027): greyed, within a fifth of a second.
+		static const FSlateColorBrush Veil(FLinearColor::White);
+		FSlateDrawElement::MakeBox(Out, Layer, G.ToPaintGeometry(), &Veil, ESlateDrawEffect::None, FLinearColor(0.022f, 0.021f, 0.02f, 0.58f * FMath::Clamp(Hands.Time * 5.f, 0.f, 1.f)));
+		++Layer;
+		const FVector2f Fall(R * 0.025f, R * 0.045f);  // where the shadows lie
+		// A part about the middle, turned; a tool hangs on the middle by its foot and points up before it is turned.
+		const auto Put = [&](const FPart& Part, const FVector2f& Wide, bool bTool, float Degrees, float Shadow, int32 L)
 		{
-			FSlateDrawElement::MakeBox(Out, L, G.ToPaintGeometry(FVector2f(W, W), FSlateLayoutTransform(At - FVector2f(W * 0.5f))), B, ESlateDrawEffect::None, C);
-		};
-		const auto Line = [&](TArray<FVector2f> P, const FLinearColor& C, float Thick, int32 L)
-		{
-			FSlateDrawElement::MakeLines(Out, L, G.ToPaintGeometry(), MoveTemp(P), ESlateDrawEffect::None, C, true, Thick);
+			if (!Part.Picture.IsValid()) return;
+			const FVector2f W = Wide * R, Pivot(W.X * 0.5f, bTool ? W.Y : W.Y * 0.5f);
+			const float Turn = FMath::DegreesToRadians(Degrees);
+			if (Shadow > 0.f)
+				for (const float Soft : {0.7f, 1.3f})
+					FSlateDrawElement::MakeRotatedBox(Out, L, G.ToPaintGeometry(W, FSlateLayoutTransform(Mid - Pivot + Fall * Soft)), &Part.Brush, ESlateDrawEffect::None, Turn, Pivot, FSlateDrawElement::RelativeToElement, FLinearColor(0.f, 0.f, 0.f, Shadow * 0.5f));
+			FSlateDrawElement::MakeRotatedBox(Out, L + 1, G.ToPaintGeometry(W, FSlateLayoutTransform(Mid - Pivot)), &Part.Brush, ESlateDrawEffect::None, Turn, Pivot, FSlateDrawElement::RelativeToElement, FLinearColor::White);
 		};
 		const auto Text = [&](float Y, const FString& S, int32 Points, const FLinearColor& C)
 		{
-			const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Regular", Points);
+			const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Regular", Points, FFontOutlineSettings(1, FLinearColor(0.f, 0.f, 0.f, 0.85f)));  // it may lie on a door in the sun
 			const FVector2f W(FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(S, Font));
 			const FVector2f At(Mid.X - W.X * 0.5f, Y);
-			FSlateDrawElement::MakeText(Out, Layer + 7, G.ToPaintGeometry(W, FSlateLayoutTransform(At + FVector2f(1.5f, 1.5f))), S, Font, ESlateDrawEffect::None, FLinearColor(0, 0, 0, 0.8f));
-			FSlateDrawElement::MakeText(Out, Layer + 8, G.ToPaintGeometry(W, FSlateLayoutTransform(At)), S, Font, ESlateDrawEffect::None, C);
+			FSlateDrawElement::MakeText(Out, Layer + 12, G.ToPaintGeometry(W, FSlateLayoutTransform(At + FVector2f(1.5f, 1.5f))), S, Font, ESlateDrawEffect::None, FLinearColor(0, 0, 0, 0.8f));
+			FSlateDrawElement::MakeText(Out, Layer + 13, G.ToPaintGeometry(W, FSlateLayoutTransform(At)), S, Font, ESlateDrawEffect::None, C);
 		};
 		const auto Way = [](float Degrees) { const float A = FMath::DegreesToRadians(Degrees); return FVector2f(FMath::Sin(A), -FMath::Cos(A)); };
-		const auto Arc = [&](float From, float To, float Radius, const FLinearColor& C, float Thick, int32 L)
+		// Light in a groove of the metal: a thin bright thread, and a little of it on what is beside.
+		const auto Lit = [&](const TArray<FVector2f>& P, const FLinearColor& C, float Thick, int32 L)
+		{
+			for (const auto& [Wide, Strong] : {TPair<float, float>(5.f, 0.07f), TPair<float, float>(2.6f, 0.13f), TPair<float, float>(1.f, 0.95f)})
+				FSlateDrawElement::MakeLines(Out, L, G.ToPaintGeometry(), P, ESlateDrawEffect::None, C.CopyWithNewOpacity(Strong), true, Thick * Wide * R / 190.f);
+		};
+		const auto Glow = [&](float From, float To, float Radius, const FLinearColor& C, int32 L)
 		{
 			TArray<FVector2f> P;
-			for (int32 I = 0; I <= 24; ++I) P.Add(Mid + Way(FMath::Lerp(From, To, I / 24.f)) * Radius);
-			Line(MoveTemp(P), C, Thick, L);
+			for (int32 I = 0; I <= 48; ++I) P.Add(Mid + Way(FMath::Lerp(From, To, I / 48.f)) * Radius);
+			Lit(P, C, 2.6f, L);
 		};
-		const FLinearColor Ink(0.93f, 0.86f, 0.68f), Dim(0.7f, 0.64f, 0.52f), Steel(0.8f, 0.82f, 0.86f), Shade(0.f, 0.f, 0.f, 0.6f);
+		// The marks cut into the plate, every six degrees (tools/make-lock-pictures.py leaves them out at the rivets).
+		const auto Marks = [&](float From, float To, const FLinearColor& C, int32 L)
+		{
+			for (float A = FMath::CeilToFloat(From / 6.f) * 6.f; A <= To + 0.1f; A += 6.f)
+				if (FMath::Abs(FMath::Abs(A) - 45.f) >= 9.f) Lit({Mid + Way(A) * R * 0.78f, Mid + Way(A) * R * 0.85f}, C, 2.2f, L);
+		};
+		const FLinearColor Ink(0.93f, 0.86f, 0.68f), Dim(0.7f, 0.64f, 0.52f), Good(0.45f, 0.9f, 0.12f);
+		const FVector2f Square(2.5f, 2.5f), Long(0.5f, 2.f);  // in radii of the plate, as the pictures were made
 		const float Tremble = Hands.Work.bTells && Hands.Felt > 0.f ? 0.5f : 0.f;
 		const float Shaking = Tremble * 1.8f * FMath::Sin(Hands.Time * 90.f) + FMath::Clamp(Hands.Strain, 0.f, 1.f) * 1.8f * FMath::Sin(Hands.Time * 70.f);
-		Disc(Mid, R * 2.f, &Plate, FLinearColor(0.045f, 0.037f, 0.026f, 0.94f), Layer);
 		if (!Hands.Work.bTrap)
 		{
-			Disc(Mid, R * 1.25f, &Core, FLinearColor(0.13f, 0.105f, 0.065f, 1.f), Layer + 1);
-			// The keyhole goes round with the lock.
+			Put(Show.Plate, Square, false, 0.f, 0.55f, Layer);
+			// The keyhole goes round with the barrel, and the bar with it.
 			const float Round = Hands.Turn * 90.f + Shaking;
-			const FVector2f Down = -Way(Round);
-			Disc(Mid - Down * R * 0.08f, R * 0.3f, &Hole, FLinearColor(0.005f, 0.004f, 0.003f), Layer + 2);
-			Line({Mid, Mid + Down * R * 0.42f}, FLinearColor(0.005f, 0.004f, 0.003f), R * 0.13f, Layer + 2);
-			Line({Mid + Down * R * 0.3f, Mid + Down * R * 1.35f}, Shade, 9.f, Layer + 3);
-			Line({Mid + Down * R * 0.3f, Mid + Down * R * 1.35f}, FLinearColor(0.55f, 0.5f, 0.42f), 6.f, Layer + 4);
-			const FVector2f Up = Way(Hands.At + Shaking * 1.5f);
-			Line({Mid, Mid + Up * R * 1.55f}, Shade, 7.f, Layer + 4);
-			Line({Mid, Mid + Up * R * 1.55f}, Steel, 4.f, Layer + 5);
-			Line({Mid + Up * R * 1.15f, Mid + Up * R * 1.6f}, FLinearColor(0.35f, 0.22f, 0.12f), 10.f, Layer + 6);
-			Arc(-kFarthest, kFarthest, R * 1.08f, FLinearColor(0.42f, 0.34f, 0.2f, 0.5f), 2.f, Layer + 1);
-			if (Hands.Work.bSide && Hands.bSlipped) Arc(Hands.Work.Spot < 0.f ? -kFarthest : 0.f, Hands.Work.Spot < 0.f ? 0.f : kFarthest, R * 1.08f, FLinearColor(0.45f, 0.75f, 0.4f, 0.7f), 4.f, Layer + 2);
+			Put(Show.Core, Square, false, Round, 0.f, Layer + 2);
+			if (Hands.Work.bSide && Hands.bSlipped) Marks(Hands.Work.Spot < 0.f ? -kFarthest : 0.f, Hands.Work.Spot < 0.f ? 0.f : kFarthest, Good, Layer + 4);
+			Put(Show.Wrench, Long, true, 180.f + Round, 0.5f, Layer + 5);
+			Put(Show.Pick, Long, true, Hands.At + Shaking * 1.5f, 0.5f, Layer + 7);
 		}
 		else
 		{
 			// The needle, and between which marks it should stay.
-			Arc(-kFarthest, kFarthest, R * 0.8f, Dim * 0.6f, 3.f, Layer + 1);
-			Arc(-Hands.Work.Half * 2.f, Hands.Work.Half * 2.f, R * 0.8f, FLinearColor(0.45f, 0.75f, 0.4f), 7.f, Layer + 2);
-			const FVector2f Up = Way(Hands.At + Shaking);
-			Line({Mid, Mid + Up * R * 0.85f}, Shade, 7.f, Layer + 3);
-			Line({Mid, Mid + Up * R * 0.85f}, Steel, 4.f, Layer + 4);
-			Disc(Mid, R * 0.24f, &Core, FLinearColor(0.13f, 0.105f, 0.065f, 1.f), Layer + 5);
-			if (Hands.Turn > 0.f) Arc(0.f, 360.f * Hands.Turn, R * 1.07f, FLinearColor(0.45f, 0.75f, 0.4f), 6.f, Layer + 2);
+			Put(Show.Trap, Square, false, 0.f, 0.55f, Layer);
+			Glow(-Hands.Work.Half * 2.f, Hands.Work.Half * 2.f, R * 0.755f, Good, Layer + 2);
+			if (Hands.Turn > 0.f) Glow(0.f, 360.f * Hands.Turn, R * 0.865f, Good, Layer + 2);
+			Put(Show.Needle, Long, true, Hands.At + Shaking, 0.5f, Layer + 3);
+			Put(Show.Boss, FVector2f(0.5f, 0.5f), false, 0.f, 0.f, Layer + 5);
 		}
-		if (Hands.Strain > 0.02f) Arc(-90.f, -90.f + 180.f * FMath::Min(1.f, Hands.Strain), R * 1.16f, FLinearColor(0.95f, 0.35f, 0.2f, 0.9f), 4.f, Layer + 3);
-		Text(Mid.Y - R * 2.1f, Hands.Work.Title, 16, Ink);
-		Text(Mid.Y + R * 1.5f, FString::Printf(TEXT("%s, %d %s"), *Name(Hands.GI.Get()), Hands.Uses, Hands.Uses == 1 ? TEXT("use left") : TEXT("uses left")), 13, Ink);
+		// The strain: the rim begins to glow, from the left round to the right.
+		if (Hands.Strain > 0.02f) Glow(-90.f, -90.f + 180.f * FMath::Min(1.f, Hands.Strain), R * 0.89f, FLinearColor(1.f, 0.2f, 0.03f), Layer + 4);
+		Text(Mid.Y - R * 2.2f, Hands.Work.Title, 16, Ink);
+		Text(Mid.Y + R * 1.62f, FString::Printf(TEXT("%s, %d %s"), *Name(Hands.GI.Get()), Hands.Uses, Hands.Uses == 1 ? TEXT("use left") : TEXT("uses left")), 13, Ink);
 		const bool bPad = AshPad::Active();
-		Text(Mid.Y + R * 1.5f + 28.f, Hands.Work.bTrap
+		Text(Mid.Y + R * 1.62f + 28.f, Hands.Work.bTrap
 			? bPad ? AshPad::Say(TEXT("Hold RT: ease the spring    Left stick: keep the probe between the marks    B: leave it")) : FString(TEXT("Hold left button: ease the spring    Mouse: keep the probe between the marks    Esc: leave it"))
 			: bPad ? AshPad::Say(TEXT("Left stick: the pick    RT: turn the lock    B: leave it")) : FString(TEXT("Mouse: the pick    Left button: turn the lock    Esc: leave it")), 11, Dim);
-		return Layer + 9;
+		return Layer + 14;
 	}
 };
 

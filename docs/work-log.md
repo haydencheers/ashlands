@@ -1233,3 +1233,12 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 - **A companion who could not get at a foe** gave up after 20 seconds and was sent back to it by the next bite, so they never came along. They follow for 15 seconds first now.
 - **What the new cases found at once, all mended:** effects had numbers for names, the names of cells were in small letters, a door outdoors did not say where it leads, a script could write into a cell, and a package meant for other scripts was given out empty where it should be refused.
 - **Checked:** the whole suite before the companion, the tests of its own and the five faults (1,328 passed, none failed); after them the cases of Lua, fights, companions and water, and the three mods again.
+
+### The lock, in metal and wood (1 January 2027)
+- **Asked by the owner:** the lock one picks looked drawn by a computer, and the art project has photographed surfaces.
+- **What:** plate, barrel, pick, turning bar, trap dial, needle and boss are modelled and lit in Blender by a script of ours ([make-lock-pictures.py](../tools/make-lock-pictures.py)) and kept as seven pictures in `Ashlands/Content/Ashlands/Data/Lock`. The game turns them as before and lays a shadow under them. The marks for strain and for the right place glow on the metal instead of being lines over it. The lock is a fifth larger.
+- **Sources:** two photographed surfaces from Poly Haven, both CC0, downloaded by the art project in December 2026: [Metal Plate 02](https://polyhaven.com/a/metal_plate_02) (iron, steel and, coloured, brass) and [Rough Wood](https://polyhaven.com/a/rough_wood) by Rob Tuytel (the handle). The photographs themselves are not in the repository. The shapes are our own; nothing of the original's or of another game was looked at for them.
+- **The owner's word** on the first draft: it fits the game.
+- **After seeing it in the game:** the bands for strain and the right side still looked laid over. Now the marks cut into the plate light up, and the strain is a thin ember in the groove. The words have a dark outline.
+- **The owner's wish:** the world behind is greyed while one works at a lock or a trap.
+- **Checked:** the 22 cases of locks and traps; seen in pictures by day, at night, under strain, and at a trap. Not worked with a real controller.

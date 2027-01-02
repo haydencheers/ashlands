@@ -11,7 +11,8 @@ namespace {
 
 std::string lower(std::string s) { for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c))); return s; }
 bool isLimb(const std::string& n) { return n.rfind("bip01", 0) == 0; }
-// A joint where the bone of this name begins.
+// A joint where the bone of this name begins. (A limb all the same: the upper arm. But it hangs at a right angle to the pose the pieces are made in, and
+// shared out over such a turn a shoulder becomes a spike.)
 bool bends(const std::string& n) {
     for (const char* k : {"forearm", "upperarm", "hand", "thigh", "calf", "foot", "tail"}) if (n.find(k) != std::string::npos) return true;
     return false;
@@ -19,7 +20,7 @@ bool bends(const std::string& n) {
 Vec3 sub(const Vec3& a, const Vec3& b) { return {a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
 float dot(const Vec3& a, const Vec3& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 
-struct Joint { int parent = -1, child = -1; Vec3 at{}, along{}; float reach = 0; };
+struct Joint { int parent = -1, child = -1; Vec3 at{}, along{}; float reach = 0, most = 1; };
 
 }  // namespace
 
@@ -40,7 +41,7 @@ int softenJoints(SkinnedModel& m, const JointOptions& o) {
     };
     std::vector<Joint> joints;
     for (size_t c = 0; c < n; ++c) {
-        if (limb[c] != int(c) || !bends(names[c]) || above(int(c)) < 0) continue;
+        if (limb[c] != int(c) || !bends(names[c]) || above(int(c)) < 0 || names[c].find("upperarm") != std::string::npos) continue;
         Joint j;
         j.child = int(c);
         j.parent = above(int(c));
@@ -57,6 +58,7 @@ int softenJoints(SkinnedModel& m, const JointOptions& o) {
         if (l < 0.01f || out < 0.01f) continue;
         for (float& v : d) v /= l;
         j.along = d;
+        if (!bends(names[size_t(j.parent)])) j.most = 0.5f;  // a hip: the trunk's own pieces are not shared, so the leg goes with it only in part
         j.reach = std::min(o.reach, o.share * std::min(in, out));
         if (j.reach > 0.5f) joints.push_back(j);
     }
@@ -74,7 +76,7 @@ int softenJoints(SkinnedModel& m, const JointOptions& o) {
             for (size_t v = 0; v < p.weights.size(); ++v) {
                 const float s = std::clamp(dot(sub(p.mesh.positions[v], j.at), j.along) / j.reach, -1.f, 1.f);
                 const float past = 0.5f + 0.25f * s * (3.f - s * s);  // 0 before the joint, 1 past it, level at both ends
-                const float give = j.child == on ? 1.f - past : past;
+                const float give = (j.child == on ? 1.f - past : past) * j.most;
                 if (give < 0.01f) continue;
                 float& mine = p.weights[v][0].second;
                 const float moved = std::min(mine, give);

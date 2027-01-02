@@ -1379,3 +1379,7 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 - **The owner asked whether plates get round.** Not by this; the switch that rounds shapes is there since December and hardly known. It is on this page as well now. Of 20 plates 16 change, of bowls, goblets, jugs and barrels all.
 - **Not tried:** cards of NVIDIA and Intel, Linux, Mac, a packaged game, the whole run with plugins (12,983 pictures with the owner's).
 - **Checked:** the whole run twice; after the second, all 4,298 pictures that could be compared were right (the farthest field of any was 23 of 255 off). Frame times and memory with and without, in Seyda Neen and indoors. Four new cases, three new tests of the format library. **The whole suite:** 1,405 passed, 1 failed (`volumes-by-kind`, a menu was open still; passed three times alone).
+
+### People and beasts: joints, a first step (2 January 2027)
+- **Asked for by the owner:** make them look less clunky. **Tried:** near an elbow, wrist, knee, ankle and hip both pieces share the two bones (`ash/nif/Joints.h`). With shoulders as well those became spikes, so they stay as they were.
+- **Seen on a bare body, sneaking and striking:** the elbow is a little better, no more. The seam at the shoulder and the edges of the limbs stand out far more. **Switched off** (`ash.SoftJoints 1` turns it on for who is put together afterwards) until those are done. Beasts were not looked at.

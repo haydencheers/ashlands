@@ -215,6 +215,6 @@ TEST(soft_joints_bend_together) {
     for (float x = 27; x <= 33; x += 1) CHECK(std::abs(of(0, x, {2, 3}) - of(1, x, {2, 3})) < 1e-4f);  // where they overlap they go alike
     CHECK(std::abs(of(1, 30, {2, 3}) - 0.5f) < 1e-4f);                // at the joint half and half
     CHECK(of(0, 20, {1}) == 1.f && of(1, 40, {3}) == 1.f);           // and away from it as it was
-    CHECK(of(0, 10, {0}) > 0.4f && of(1, 50, {4}) > 0.4f);           // the shoulder goes with the trunk, the wrist with the hand
+    CHECK(of(0, 10, {0}) == 0.f && of(1, 50, {4}) > 0.4f);           // the shoulder stays as it was, the wrist goes with the hand
     for (const auto& w : m.parts[2].weights) CHECK(w.size() == 1);   // a head stays stiff
 }

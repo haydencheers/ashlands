@@ -73,6 +73,7 @@ UCLASS()
 class ASHRUNTIME_API UAshAssetSubsystem : public UGameInstanceSubsystem
 {
 	GENERATED_BODY()
+	friend class UAshEnhance;
 public:
 	static UAshAssetSubsystem* Get(const UObject* WorldContext);
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
@@ -84,7 +85,8 @@ public:
 	UTexture2D* BookArt(const std::string& NameAsReferenced, int32 Width, int32 Height);  // a picture in a book
 	// A material for a NIF shape: a dynamic instance of our own mesh masters (/Game/Ashlands/Materials).
 	// bPack: an art pack's surface instead, where one replaces the texture (not for people and creatures yet).
-	UMaterialInterface* Material(const ash::nif::MeshMaterial& M, bool bPack = false);
+	// bBumps: it may have the lie of its surface from a picture (its mesh then needs tangents: HasBumps).
+	UMaterialInterface* Material(const ash::nif::MeshMaterial& M, bool bPack = false, bool bBumps = false);
 	// A model path as the records give it (relative to meshes\). Mesh is null if nothing visible was built.
 	/** As placed in the world; bAttached (held in a hand) also applies the model's own root transform. */
 	const FAshRuntimeMesh& StaticMesh(const std::string& ModelPath, bool bAttached = false);
@@ -112,7 +114,7 @@ public:
 	// Low-detail terrain of every land cell, one mesh per 8 x 8 cells, in world coordinates (actors stand at the origin).
 	TArray<UStaticMesh*> DistantLandMeshes();
 	// Average colour of each land texture slot (for distant land).
-	const TArray<FLinearColor>& LandAverages() { LandTextures(); return bPacksOn ? LandAveragePack : LandAverage; }
+	const TArray<FLinearColor>& LandAverages() { LandTextures(); return LandAveragePack.Num() ? LandAveragePack : LandAverage; }
 
 	// The same for one land texture; null is the default ground.
 	FLinearColor LandColour(const ash::esm::LandTexture* T)
@@ -243,6 +245,10 @@ private:
 	void PackTexture(const std::string& File, bool bColour, class UMaterialInstanceDynamic* MI, FName Param);
 	void NextPackTexture();
 	void OpenPackGround(const TArray<FString>& Names);
+	void RefreshGround();        // its pictures anew, from art packs or made on this computer
+	TArray<FString> LandFiles;   // of the land textures, by slot
+	int32 GroundRound = 0;       // what is still being read for an earlier one is thrown away
+	int64 GroundBytes = 0;
 	class UMaterialInstanceDynamic* NewTerrainMaterial(UTexture2D* Index);
 	void ApplyTerrainMaterials();
 	UStaticMesh* BuildPackMesh(const FString& ModelKey, const std::vector<const ash::nif::MeshPart*>& Original);
@@ -260,6 +266,11 @@ private:
 	UPROPERTY() TMap<FString, FAshPackTexture> PackTextures;
 	TArray<FString> PackQueue;
 	void RankPackTextures(const FVector& Eye);
+	TMap<const UMaterialInterface*, float> NearSurfaces(const FVector& Eye) const;  // how large each looks from there
+	bool HasBumps(const ash::nif::MeshMaterial& M, const FString& Picture);  // one of ours (AshEnhance.h)
+	bool OpenPackMasters();
+	void ForgetLarger();  // models made while there were fewer larger pictures
+	void PlainMaps(class UMaterialInstanceDynamic* MI);
 	int32 PackSideFor(const FString& Key) const;
 	void TakePackTexture(const FString& Key, struct FPackDds& D);
 	int64 PackBytes = 0;

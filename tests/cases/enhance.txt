@@ -1,0 +1,72 @@
+# The originals' pictures made larger on the player's own computer, ahead of time (docs/enhancements.md). Without a graphics card, as these cases run, a
+# picture is only blown up: what is tested is what is made, where it is shown, and that the originals come back. "make" is the button of the main menu.
+
+# The wall one stands at gets its larger picture, with bumps; off, all is as it was; on again, nothing is made anew. Stopped, what is there stays.
+case: pictures-are-made-and-shown
+tags: quick
+cell: Seyda Neen, Arrille's Tradehouse
+go outdoors by -10860 -72000 400
+run Player->SetHealth 9000
+pause 1
+expect enhance times textures/tx_wall_stone_01.dds == 1
+do Ash.Enhance make
+wait enhance made > 400 within 60
+do Ash.Enhance stop
+expect enhance making == 0
+pause 1
+expect enhance times textures/tx_wall_stone_01.dds == 2
+expect enhance bumps textures/tx_wall_stone_01.dds == 1
+do Ash.Enhance off
+pause 0.5
+expect enhance times textures/tx_wall_stone_01.dds == 1
+do Ash.Enhance on
+pause 1
+expect enhance times textures/tx_wall_stone_01.dds == 2
+do Ash.Enhance off
+
+# The page says what is chosen; while one plays nothing can be made from it.
+case: enhancements-have-a-page
+cell: Seyda Neen, Arrille's Tradehouse
+do Ash.Enhancements
+expect option-note Show them == off
+expect option-note Size == twice
+do Ash.OptionPick Make them now
+expect enhance making == 0
+do Ash.OptionPick Size
+expect option-note Size == four times
+do Ash.OptionPick Size
+do Ash.OptionPick Show them
+expect option-note Show them == on
+do Ash.OptionPick Show them
+expect option-note Rounder shapes == off
+do Ash.OptionPick Rounder shapes
+expect option-note Rounder shapes == on
+do Ash.OptionPick Rounder shapes
+do Ash.Pad Escape
+expect menu == 0
+
+# What is not a surface of the world is left alone: the sky, water, pages, and the light of spells.
+case: only-surfaces-grow
+cell: Seyda Neen, Arrille's Tradehouse
+expect enhance wants textures/tx_wall_stone_01.dds == 1
+expect enhance wants textures/tx_sky_clear.dds == 0
+expect enhance wants textures/menu_thin_border_top.dds == 0
+expect enhance wants textures/vfx_blueglow.dds == 0
+expect enhance wants textures/nothing_of_the_kind.dds == 0
+
+# A plugin's land is made larger like the game's own; a mod that only brings pictures is left as it is until one says otherwise.
+case: pictures-of-mods-by-choice
+tags: plugins
+cell: Vivec, Arena Pit
+expect enhance wants textures/ash_test_land.tga == 1
+expect enhance wants textures/ash_test_look.tga == 0
+do Ash.Enhancements
+expect option-note Test Land.esm == on
+expect option-note Test Look == off
+do Ash.OptionPick Test Look
+expect option-note Test Look == on
+do Ash.OptionPick Test Land.esm
+expect option-note Test Land.esm == off
+do Ash.Pad Escape
+expect enhance wants textures/ash_test_look.tga == 1
+expect enhance wants textures/ash_test_land.tga == 0

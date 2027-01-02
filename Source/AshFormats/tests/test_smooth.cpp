@@ -157,3 +157,64 @@ TEST(smooth_masters) {
     CHECK(torn * 100 < rounded);
     CHECK(after < before * 8);
 }
+
+// ---- Relief (ash/nif/Relief.h): a block of two surfaces, open below, with stones painted on it ----
+#include "ash/nif/Relief.h"
+#include <map>
+#include <set>
+TEST(relief_raises_stones_and_opens_nothing) {
+    using namespace ash::nif;
+    HeightPicture stones;
+    stones.width = stones.height = 64; stones.high.resize(64 * 64);
+    for (int y = 0; y < 64; ++y) for (int x = 0; x < 64; ++x) stones.high[size_t(y * 64 + x)] = (x % 16 < 2 || y % 16 < 2) ? 60 : 180;
+    // A wall 100 wide and 60 high, and its top 30 deep: they share the upper edge, each with corners of its own.
+    const auto quad = [](Vec3 a, Vec3 b, Vec3 c, Vec3 d, Vec3 n) { MeshPart p; p.positions = {a, b, c, d}; p.normals = {n, n, n, n}; p.uvSets = {{{0, 1}, {1, 1}, {1, 0}, {0, 0}}}; p.triangles = {{0, 1, 2}, {0, 2, 3}}; p.material.baseTexture = "stones.tga"; return p; };
+    std::vector<MeshPart> parts{quad({0, 0, 0}, {100, 0, 0}, {100, 0, 60}, {0, 0, 60}, {0, -1, 0}), quad({0, 0, 60}, {100, 0, 60}, {100, 30, 60}, {0, 30, 60}, {0, 0, 1})};
+    auto plain = parts;
+    CHECK(!raiseRelief(plain, [](const std::string&) { return nullptr; }));
+    CHECK_EQ(plain[0].positions.size(), size_t(4));
+    CHECK(raiseRelief(parts, [&](const std::string& t) { return t == "stones.tga" ? &stones : nullptr; }));
+    float out = 0, in = 0;
+    std::map<std::pair<std::array<int, 3>, std::array<int, 3>>, int> uses;
+    for (const MeshPart& p : parts) {
+        CHECK(p.positions.size() > 500 && p.positions.size() < 65000);
+        CHECK_EQ(p.normals.size(), p.positions.size()); CHECK_EQ(p.uvSets[0].size(), p.positions.size());
+        const auto key = [&](uint16_t v) { std::array<int, 3> k; for (size_t i = 0; i < 3; ++i) k[i] = int(std::lround(p.positions[v][i] * 50)); return k; };
+        for (const auto& t : p.triangles) for (size_t e = 0; e < 3; ++e) { auto a = key(t[e]), b = key(t[(e + 1) % 3]); if (b < a) std::swap(a, b); if (a != b) ++uses[{a, b}]; }
+    }
+    for (const Vec3& p : parts[0].positions) { out = std::min(out, p[1]); in = std::max(in, p[2] < 50 ? p[1] : 0.f); if (p[2] == 0.f) CHECK(p[1] == 0.f); }
+    CHECK(out < -0.3f && out > -1.5f); CHECK(in > 2.5f);  // stones hardly before the wall, joints deep behind it, the foot where it was
+    for (const auto& t : parts[0].triangles) {  // and none turned its back
+        const Vec3 &a = parts[0].positions[t[0]], &b = parts[0].positions[t[1]], &c = parts[0].positions[t[2]];
+        CHECK((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) <= 0.f);
+    }
+    // Kept in a file and taken out of it again; half a file is none.
+    std::vector<MeshPart> kept(2);
+    kept[0].material = parts[0].material;
+    std::vector<uint8_t> file = packRelief(parts, {true});
+    CHECK(unpackRelief(file, kept));
+    CHECK(kept[0].positions == parts[0].positions && kept[0].normals == parts[0].normals && kept[0].triangles == parts[0].triangles && kept[0].uvSets == parts[0].uvSets);
+    file.resize(file.size() - 5);
+    CHECK(!unpackRelief(file, kept));
+    size_t open = 0;  // edges with a triangle on one side only are on the outline
+    for (const auto& [e, n] : uses) if (n == 1) { ++open; const auto on = [](const std::array<int, 3>& k) { return k[0] == 0 || k[0] == 5000 || k[2] == 0 || k[1] == 1500; }; CHECK(on(e.first) && on(e.second)); }
+    CHECK(open > 40);
+}
+
+// ---- Soft joints (ash/nif/Joints.h): an arm of two stiff pieces that overlap at the elbow, and a head ----
+#include "ash/nif/Joints.h"
+TEST(soft_joints_bend_together) {
+    using namespace ash::nif;
+    SkinnedModel m;
+    const auto bone = [&](const char* name, int parent, Vec3 at) { SkelBone b; b.name = name; b.parent = parent; b.refPose.translation = at; m.bones.push_back(b); };
+    bone("Bip01 Spine2", -1, {0, 0, 0}); bone("Bip01 L UpperArm", 0, {10, 0, 0}); bone("Bip01 L Forearm", 1, {30, 0, 0}); bone("Left Forearm", 2, {30, 0, 0}); bone("Bip01 L Hand", 2, {50, 0, 0}); bone("Bip01 Head", 0, {0, 0, 20});
+    const auto piece = [&](uint16_t b, float from, float to) { ModelPart p; for (float x = from; x <= to; x += 1) { p.mesh.positions.push_back({x, 2, 0}); p.weights.push_back({{b, 1.f}}); } m.parts.push_back(p); };
+    piece(1, 10, 33); piece(3, 27, 50); piece(5, 0, 5);
+    CHECK_EQ(softenJoints(m), 2);
+    const auto of = [&](size_t part, float x, std::initializer_list<int> bones) { float w = 0, all = 0; for (size_t v = 0; v < m.parts[part].weights.size(); ++v) if (m.parts[part].mesh.positions[v][0] == x) for (const auto& [b, s] : m.parts[part].weights[v]) { all += s; for (int k : bones) if (b == k) w += s; } CHECK(std::abs(all - 1.f) < 1e-4f); return w; };
+    for (float x = 27; x <= 33; x += 1) CHECK(std::abs(of(0, x, {2, 3}) - of(1, x, {2, 3})) < 1e-4f);  // where they overlap they go alike
+    CHECK(std::abs(of(1, 30, {2, 3}) - 0.5f) < 1e-4f);                // at the joint half and half
+    CHECK(of(0, 20, {1}) == 1.f && of(1, 40, {3}) == 1.f);           // and away from it as it was
+    CHECK(of(0, 10, {0}) > 0.4f && of(1, 50, {4}) > 0.4f);           // the shoulder goes with the trunk, the wrist with the hand
+    for (const auto& w : m.parts[2].weights) CHECK(w.size() == 1);   // a head stays stiff
+}

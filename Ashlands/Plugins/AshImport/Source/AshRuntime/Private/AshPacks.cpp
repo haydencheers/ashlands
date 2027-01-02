@@ -1,6 +1,7 @@
 // Art packs in the game (docs/packs-and-mods.md "Art packs"): their materials, textures, ground and meshes, and the
 // switch between them and the originals. Textures appear small at once and in full when a background read is done.
 #include "AshAssets.h"
+#include "AshEnhance.h"
 #include "AshLoadingScreen.h"
 #include "AshOptions.h"
 #include "AshScatter.h"
@@ -241,6 +242,14 @@ void UAshAssetSubsystem::ReadPacks(const TArray<FString>& Folders)
 		UE_LOG(LogAshPacks, Display, TEXT("Art pack %s %s: %d textures, %d meshes (%s)"), *PacksFromUtf8(P.id), *PacksFromUtf8(P.version), int32(P.textures.size()),
 			int32(P.meshes.size()), *PacksFromUtf8(P.folder));
 	if (Packs->packs().empty()) return;
+	if (OpenPackMasters()) return;
+	UE_LOG(LogAshPacks, Error, TEXT("Pack materials missing in /Game/Ashlands/Materials: run -run=AshMaterials. Packs are off."));
+	Packs = MakeShared<ash::pack::PackSet>();
+}
+
+bool UAshAssetSubsystem::OpenPackMasters()
+{
+	if (MasterPackTerrain) return true;
 	// A pack's pictures come small at first and are exchanged one after another while the game runs. Twice the graphics card hung in ray tracing during
 	// that (D102): the engine keeps its table of what a ray may read from frame to frame. Made anew each frame it costs some 0.8 ms.
 	if (IConsoleVariable* Table = IConsoleManager::Get().FindConsoleVariable(TEXT("r.RayTracing.PersistentSBT"))) Table->Set(0, ECVF_SetByGameSetting);
@@ -250,11 +259,7 @@ void UAshAssetSubsystem::ReadPacks(const TArray<FString>& Folders)
 	MasterPackFoliage = Load(TEXT("M_AshPackFoliage"));
 	MasterPackTranslucent = Load(TEXT("M_AshPackTranslucent"));
 	MasterPackTerrain = Load(TEXT("M_AshPackTerrain"));
-	if (!MasterPackOpaque || !MasterPackMasked || !MasterPackFoliage || !MasterPackTranslucent || !MasterPackTerrain)
-	{
-		UE_LOG(LogAshPacks, Error, TEXT("Pack materials missing in /Game/Ashlands/Materials: run -run=AshMaterials. Packs are off."));
-		Packs = MakeShared<ash::pack::PackSet>();
-	}
+	return MasterPackOpaque && MasterPackMasked && MasterPackFoliage && MasterPackTranslucent && MasterPackTerrain;
 }
 
 bool UAshAssetSubsystem::HasPacks() const { return Packs && !Packs->packs().empty(); }
@@ -273,6 +278,15 @@ UMaterialInstanceDynamic* UAshAssetSubsystem::NewPackSurface(const ash::pack::Pa
 	UMaterialInstanceDynamic* MI = UMaterialInstanceDynamic::Create(Master ? Master : M.type == "foliage" ? MasterPackFoliage.Get() : M.type == "masked" ? MasterPackMasked.Get()
 		: bSeeThrough ? MasterPackTranslucent.Get() : MasterPackOpaque.Get(), this);
 	if (M.type == "glow") MI->SetVectorParameterValue(TEXT("Emissive"), FLinearColor::White);
+	PlainMaps(MI);
+	PackTexture(M.baseColor, true, MI, TEXT("BaseTexture"));
+	PackTexture(M.normal, false, MI, TEXT("NormalMap"));
+	PackTexture(M.orm, false, MI, TEXT("OrmMap"));
+	return MI;
+}
+
+void UAshAssetSubsystem::PlainMaps(UMaterialInstanceDynamic* MI)
+{
 	if (!PlainNormal)
 	{
 		FPackDds D;
@@ -287,10 +301,6 @@ UMaterialInstanceDynamic* UAshAssetSubsystem::NewPackSurface(const ash::pack::Pa
 	}
 	MI->SetTextureParameterValue(TEXT("NormalMap"), PlainNormal);
 	MI->SetTextureParameterValue(TEXT("OrmMap"), PlainOrm);
-	PackTexture(M.baseColor, true, MI, TEXT("BaseTexture"));
-	PackTexture(M.normal, false, MI, TEXT("NormalMap"));
-	PackTexture(M.orm, false, MI, TEXT("OrmMap"));
-	return MI;
 }
 
 bool UAshAssetSubsystem::HasHoles(const std::string& PictureFile)
@@ -332,10 +342,8 @@ void UAshAssetSubsystem::PackTexture(const std::string& File, bool bColour, UMat
 }
 
 // What is near and large comes first. A picture belongs to materials, and those to what stands about; things put together from many (the far view) come last.
-void UAshAssetSubsystem::RankPackTextures(const FVector& Eye)
+TMap<const UMaterialInterface*, float> UAshAssetSubsystem::NearSurfaces(const FVector& Eye) const
 {
-	PackRanked = FPlatformTime::Seconds();
-	if (PackQueue.Num() < 2) return;
 	const UWorld* W = GetGameInstance()->GetWorld();
 	TMap<const UMaterialInterface*, float> Near;
 	for (TObjectIterator<UMeshComponent> It; It; ++It)
@@ -346,6 +354,14 @@ void UAshAssetSubsystem::RankPackTextures(const FVector& Eye)
 		for (int32 I = 0, N = It->GetNumMaterials(); I < N; ++I)
 			if (const UMaterialInterface* M = It->GetMaterial(I)) { float& Best = Near.FindOrAdd(M); Best = FMath::Max(Best, Score); }
 	}
+	return Near;
+}
+
+void UAshAssetSubsystem::RankPackTextures(const FVector& Eye)
+{
+	PackRanked = FPlatformTime::Seconds();
+	if (PackQueue.Num() < 2) return;
+	const TMap<const UMaterialInterface*, float> Near = NearSurfaces(Eye);
 	TArray<TPair<float, FString>> Order;
 	for (const FString& Key : PackQueue)
 	{
@@ -472,14 +488,21 @@ void UAshAssetSubsystem::OpenPackGround(const TArray<FString>& Names)
 {
 	PackLandSlot.Init(FIntPoint(0, 0), Names.Num());
 	LandAveragePack = LandAverage;
-	if (!HasPacks() || !MasterPackTerrain) return;
+	LandFiles = Names;
+	PackGround.Reset();
+	PackBytes -= GroundBytes;
+	GroundBytes = 0;
+	const int32 Round = ++GroundRound;
+	UAshEnhance* Ours = GetGameInstance()->GetSubsystem<UAshEnhance>();
+	if ((!HasPacks() && !(Ours && Ours->IsOn())) || !OpenPackMasters()) return;
 	TArray<FString> Files[3];
 	TArray<const ash::pack::PackMaterial*> Used;
 	TArray<int32> Sides;
 	const int32 Most = FMath::RoundUpToPowerOfTwo(FMath::Clamp(CVarPackGroundSize.GetValueOnGameThread(), 256, 4096));
 	for (int32 Slot = 0; Slot < Names.Num(); ++Slot)
 	{
-		const ash::pack::PackMaterial* M = Names[Slot].IsEmpty() ? nullptr : Packs->texture(PacksUtf8(Names[Slot]));
+		const ash::pack::PackMaterial* M = PackFor(Names[Slot]);
+		if (!M && Ours && !Names[Slot].IsEmpty()) M = Ours->Ground(Names[Slot]);
 		if (!M) continue;
 		int32 At = Used.Find(M);
 		if (At == INDEX_NONE)
@@ -531,17 +554,18 @@ void UAshAssetSubsystem::OpenPackGround(const TArray<FString>& Names)
 	if (Side <= kFirstSide) return;
 	const double T0 = FPlatformTime::Seconds();
 	for (int32 I = 0; I < 3; ++I)
-		Async(EAsyncExecution::ThreadPool, [Weak = TWeakObjectPtr<UAshAssetSubsystem>(this), I, Side, Slices, List = Files[I], Block = Plain[I], Make, T0]
+		Async(EAsyncExecution::ThreadPool, [Weak = TWeakObjectPtr<UAshAssetSubsystem>(this), Round, I, Side, Slices, List = Files[I], Block = Plain[I], Make, T0]
 		{
 			TSharedPtr<FGroundLayer> L = MakeShared<FGroundLayer>(BuildGroundLayer(List, Side, Block));
-			AsyncTask(ENamedThreads::GameThread, [Weak, I, Side, Slices, L, Make, T0]
+			AsyncTask(ENamedThreads::GameThread, [Weak, Round, I, Side, Slices, L, Make, T0]
 			{
 				UAshAssetSubsystem* A = Weak.Get();
-				if (!A) return;
+				if (!A || A->GroundRound != Round) return;
 				const double T1 = FPlatformTime::Seconds();
 				const int64 Bytes = MipBytes(L->Mips);
 				Make(*L, I, Slices);
 				A->PackBytes += Bytes;
+				A->GroundBytes += Bytes;
 				A->ApplyTerrainMaterials();
 				UE_LOG(LogAshPacks, Display, TEXT("Pack ground, map %d: %d textures of %d x %d, %.0f MB, in after %.1f s (hand-over %.0f ms)"), I + 1, Slices, Side, Side,
 					double(Bytes) / (1024.0 * 1024.0), FPlatformTime::Seconds() - T0, (FPlatformTime::Seconds() - T1) * 1000.0);
@@ -551,7 +575,7 @@ void UAshAssetSubsystem::OpenPackGround(const TArray<FString>& Names)
 
 UMaterialInstanceDynamic* UAshAssetSubsystem::NewTerrainMaterial(UTexture2D* Index)
 {
-	const bool bPack = bPacksOn && PackGround.Num() == 3;
+	const bool bPack = PackGround.Num() == 3;
 	UMaterialInstanceDynamic* MI = UMaterialInstanceDynamic::Create(bPack ? MasterPackTerrain.Get() : MasterTerrain.Get(), this);
 	MI->SetTextureParameterValue(TEXT("LandTextures"), LandArray);
 	MI->SetTextureParameterValue(TEXT("LandIndex"), Index);
@@ -562,6 +586,16 @@ UMaterialInstanceDynamic* UAshAssetSubsystem::NewTerrainMaterial(UTexture2D* Ind
 		MI->SetTextureParameterValue(TEXT("PackOrm"), PackGround[2]);
 	}
 	return MI;
+}
+
+void UAshAssetSubsystem::RefreshGround()
+{
+	if (!LandArray) return;
+	OpenPackGround(TArray<FString>(LandFiles));
+	TArray<FIntPoint> Cells;
+	TerrainIndex.GetKeys(Cells);
+	for (const FIntPoint& C : Cells) { UTexture2D* Index = LandIndex(C.X, C.Y); TerrainIndex.Add(C, Index); }
+	ApplyTerrainMaterials();
 }
 
 void UAshAssetSubsystem::ApplyTerrainMaterials()
@@ -755,7 +789,7 @@ void UAshAssetSubsystem::SetPacks(bool bOn)
 {
 	if (bOn == bPacksOn || !GetGameInstance()->GetWorld()) return;
 	SwapMeshes([this, bOn] { bPacksOn = bOn; }, bOn ? TEXT("Art packs on") : TEXT("Art packs off"));
-	ApplyTerrainMaterials();
+	RefreshGround();
 	DressAgain();
 }
 
@@ -785,6 +819,12 @@ void UAshAssetSubsystem::AddPacks(const FString& Folder)
 	for (UStaticMesh* M : Old) { MeshSource.Remove(M); Solids.Remove(M); }
 	PackBodyParts.Reset();
 	DressAgain();
+}
+
+void UAshAssetSubsystem::ForgetLarger()
+{
+	for (auto It = Meshes.CreateIterator(); It; ++It) if (It.Key().Contains(TEXT("|larger"))) It.RemoveCurrent();
+	// (Those with moving parts stay: what stands about holds on to them. They show the larger pictures from the next start.)
 }
 
 void UAshAssetSubsystem::SetRealFire(bool bOn)

@@ -1,6 +1,6 @@
 # Enhancements: better pictures, made on the player's own computer
 
-**Plan, 2 January 2027. Nothing of it is built.** The owner's idea: a screen in the game's menu, optional, run once after installing. It makes the original's pictures larger with an open model and gives them depth, and keeps the result beside the game.
+**Built since, on 2 January 2027: [enhancements.md](enhancements.md).** This is how it was planned and what was tried. The owner's idea: a screen in the game's menu, optional, run once after installing. It makes the original's pictures larger with an open model and gives them depth, and keeps the result beside the game.
 
 ## Rules it keeps
 - **The originals are read and never changed.** What is made lies in a folder of its own and can be thrown away at any time. It is never handed on: everybody makes theirs from their own copy.

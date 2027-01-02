@@ -200,3 +200,62 @@ TEST(image_hard_alpha_and_downsample) {
     CHECK_EQ(one.width, 1u);
     CHECK_EQ(one.height, 1u);
 }
+
+// ---- Packing (ash/image/Encode.h): what goes in comes out of our own decoder, nearly ----
+#include "ash/image/Encode.h"
+#include <cmath>
+namespace {
+// A picture of our own: slopes of colour, rings, a little noise, and alpha that falls off.
+ash::image::Image drawn(uint32_t w, uint32_t h, bool alpha) {
+    ash::image::Image p;
+    p.width = w; p.height = h; p.hasAlpha = alpha; p.rgba.resize(size_t(w) * h * 4);
+    uint32_t n = 7;
+    for (uint32_t y = 0; y < h; ++y)
+        for (uint32_t x = 0; x < w; ++x) {
+            n = n * 1664525 + 1013904223;
+            uint8_t* t = &p.rgba[(size_t(y) * w + x) * 4];
+            const double r = std::sqrt(double(x * x + y * y));
+            t[0] = uint8_t(128 + 90 * std::sin(r / 9) + (n >> 29)); t[1] = uint8_t(60 + 120.0 * x / w + (n >> 28 & 7)); t[2] = uint8_t(40 + 100.0 * y / h); t[3] = alpha ? uint8_t(255.0 * x / w) : 255;
+        }
+    return p;
+}
+double off(const ash::image::Image& a, const ash::image::Image& b, int channels) {
+    double s = 0;
+    for (size_t i = 0; i < a.rgba.size(); i += 4) for (int k = 0; k < channels; ++k) { const double d = double(a.rgba[i + k]) - b.rgba[i + k]; s += d * d; }
+    return std::sqrt(s / (double(a.rgba.size()) / 4 * channels));
+}
+}  // namespace
+TEST(image_packs_bc7_and_reads_it_again) {
+    for (const bool alpha : {false, true}) {
+        const auto p = drawn(64, 32, alpha);
+        const auto d = ash::image::encodeDds(p, ash::image::Packed::Bc7);
+        ash::image::DdsInfo i; ash::image::Image q; std::string e;
+        CHECK(ash::image::readDdsInfo(d.data(), d.size(), i, e));
+        CHECK(i.format == ash::image::DdsFormat::BC7); CHECK_EQ(i.mipCount, 7u); CHECK_EQ(i.width, 64u); CHECK_EQ(i.height, 32u);
+        CHECK(ash::image::decodeDds(d.data(), d.size(), q, e));
+        const double o = off(p, q, 4);
+        std::printf("    off by %.2f of 255\n", o);
+        CHECK(o < (alpha ? 6.0 : 4.0));
+        CHECK(ash::image::decodeDds(d.data(), d.size(), q, e, 6)); CHECK_EQ(q.width, 1u);
+    }
+    ash::image::Image one = drawn(4, 4, false);
+    for (size_t i = 0; i < one.rgba.size(); i += 4) { one.rgba[i] = 200; one.rgba[i + 1] = 17; one.rgba[i + 2] = 90; }
+    const auto d = ash::image::encodeDds(one, ash::image::Packed::Bc7);
+    ash::image::Image q; std::string e;
+    CHECK(ash::image::decodeDds(d.data(), d.size(), q, e)); CHECK(off(one, q, 4) <= 1.0);  // one colour is that colour
+    CHECK(ash::image::encodeDds(drawn(48, 32, false), ash::image::Packed::Bc7).empty());
+}
+TEST(image_packs_bc5_and_reads_it_again) {
+    auto p = drawn(32, 32, false);
+    for (size_t i = 0; i < p.rgba.size(); i += 4) { const double a = double(i) / 400, x = 0.4 * std::sin(a), y = 0.3 * std::cos(a / 3); p.rgba[i] = uint8_t(127.5 * (x + 1)); p.rgba[i + 1] = uint8_t(127.5 * (y + 1)); p.rgba[i + 2] = uint8_t(127.5 * (std::sqrt(1 - x * x - y * y) + 1)); }
+    const auto d = ash::image::encodeDds(p, ash::image::Packed::Bc5);
+    ash::image::Image q; std::string e;
+    CHECK(ash::image::decodeDds(d.data(), d.size(), q, e));
+    CHECK(off(p, q, 2) < 3.0);
+}
+TEST(image_alpha_grows_with_its_picture) {
+    auto p = drawn(8, 8, true);
+    const auto a = ash::image::largerAlpha(p, 4);
+    CHECK_EQ(a.size(), size_t(32 * 32));
+    for (uint32_t y = 0; y < 8; ++y) for (uint32_t x = 0; x < 8; ++x) { int s = 0; for (int i = 0; i < 16; ++i) s += a[(y * 4 + i / 4) * 32 + x * 4 + i % 4]; CHECK(std::abs(s / 16 - int(p.rgba[(y * 8 + x) * 4 + 3])) < 8); }
+}

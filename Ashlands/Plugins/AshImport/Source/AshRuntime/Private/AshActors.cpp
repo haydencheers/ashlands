@@ -44,6 +44,7 @@
 #include "ash/esm/Actors.h"
 #include "ash/esm/WorldDatabase.h"
 #include "ash/items/Items.h"
+#include "ash/nif/Joints.h"
 #include "ash/nif/NifAnimation.h"
 #include "ash/nif/NifMoving.h"
 #include "ash/nif/NifFile.h"
@@ -869,9 +870,13 @@ void ActorTangents(const ash::nif::MeshPart& P, const FVector3f* At, const FVect
 }
 }  // namespace
 
-USkeletalMesh* UAshAssetSubsystem::BuildSkinnedMesh(const std::vector<ash::nif::SkinnedModel>& Levels)
+static TAutoConsoleVariable<int32> CVarSoftJoints(TEXT("ash.SoftJoints"), 0, TEXT("Limbs of people and beasts bend at their joints (1), or are stiff pieces as in the original (0); for who is put together from now on"));
+
+USkeletalMesh* UAshAssetSubsystem::BuildSkinnedMesh(const std::vector<ash::nif::SkinnedModel>& Given)
 {
-	if (Levels.empty()) return nullptr;
+	if (Given.empty()) return nullptr;
+	std::vector<ash::nif::SkinnedModel> Levels = Given;
+	if (CVarSoftJoints.GetValueOnGameThread()) for (ash::nif::SkinnedModel& M : Levels) ash::nif::softenJoints(M);
 	const ash::nif::SkinnedModel& Model = Levels[0];
 	// Unreal needs one root: "AshRoot" (identity) parents the file's roots, so model bone i is bone i + 1.
 	FReferenceSkeleton RefSkel;

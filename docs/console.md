@@ -63,6 +63,7 @@ The log is `Ashlands/Saved/Logs/Ashlands.log`; a packaged game has its own `Ashl
 | `Ash.Mine` | `<beast>` | The nearest beast of this kind is yours to ride. **Saved** as well. | `Ash.Mine guar` |
 | `Ash.Wild` | `[kagouti\|alit\|guar]` | A wild one ten metres before you, to catch. A kagouti and an alit attack. | `Ash.Wild kagouti` |
 | `Ash.SaddleKit` | | A saddle, scrolls that hold a beast or make it obey, and the spells that calm and paralyze. **Saved.** How to go on: [mounts.md](mounts.md). | `Ash.SaddleKit` |
+| `Ash.Enhance` | `on`, `off`, `make`, `stop`, `2`, `4` | Finer pictures of the originals: show them or not, make what is missing, twice or four times as large. [enhancements.md](enhancements.md) | `Ash.Enhance off` |
 
 ### Going somewhere
 | Command | Arguments | What it does | Example |

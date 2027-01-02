@@ -28,7 +28,7 @@ using ash::esm::PluginFile;
 std::string ModsUtf8(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
 FString ModsText(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
 
-struct FMods
+struct FModList
 {
 	bool bRead = false;
 	std::vector<PluginFile> Found;

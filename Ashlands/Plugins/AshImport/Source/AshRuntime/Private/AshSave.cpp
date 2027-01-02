@@ -14,6 +14,7 @@
 #include "AshRules.h"
 #include "AshLua.h"
 #include "AshMods.h"
+#include "AshEnhance.h"
 #include "AshScreenPage.h"
 #include "AshOptions.h"
 #include "AshCompanions.h"
@@ -1633,6 +1634,7 @@ void UAshSaveSubsystem::OpenTitle()
 	Choices.Add(TEXT("New game")); Actions.Add(1);
 	if (!Latest().IsEmpty()) { Choices.Add(TEXT("Load game")); Actions.Add(2); }
 	Choices.Add(TEXT("Plugins")); Actions.Add(5);
+	Choices.Add(TEXT("Enhancements")); Actions.Add(6);
 	Choices.Add(TEXT("Options")); Actions.Add(3);
 	Choices.Add(TEXT("Quit")); Actions.Add(4);
 	TitleActions = Actions;
@@ -1659,6 +1661,7 @@ void UAshSaveSubsystem::PickTitle(int32 Index)
 	}
 	else if (Action == 2) { bOptionsFromTitle = true; OpenLoadMenu(); }
 	else if (Action == 5) OpenPlugins(true);
+	else if (Action == 6) OpenEnhancements(true);
 	else OpenOptions(true);
 }
 
@@ -1686,6 +1689,15 @@ void UAshSaveSubsystem::OpenPlugins(bool bFromTitle)
 	OpenOptions(bFromTitle);
 	if (!Options.IsValid()) return;
 	AshMods::Fill(Options.ToSharedRef(), GetGameInstance(), [this]() { CloseOptions(); });
+	FocusMenu(Options);
+}
+
+void UAshSaveSubsystem::OpenEnhancements(bool bFromTitle)
+{
+	OpenOptions(bFromTitle);
+	UAshEnhance* E = GetGameInstance()->GetSubsystem<UAshEnhance>();
+	if (!Options.IsValid() || !E) return;
+	E->Fill(Options.ToSharedRef(), [this]() { CloseOptions(); });
 	FocusMenu(Options);
 }
 
@@ -1800,6 +1812,10 @@ static FAutoConsoleCommandWithWorldAndArgs GAshTitlePickCmd(TEXT("Ash.TitlePick"
 static FAutoConsoleCommandWithWorld GAshOptionsCmd(TEXT("Ash.Options"), TEXT("Ash.Options: open the options"),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W) {
 		if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(W)) S->OpenOptions(false);
+	}));
+static FAutoConsoleCommandWithWorld GAshEnhancePageCmd(TEXT("Ash.Enhancements"), TEXT("Ash.Enhancements: open the page of enhancements"),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W) {
+		if (UAshSaveSubsystem* S = UAshSaveSubsystem::Get(W)) S->OpenEnhancements(false);
 	}));
 static FAutoConsoleCommandWithWorld GAshPluginsCmd(TEXT("Ash.Plugins"), TEXT("Ash.Plugins: open the page of plugins"),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W) {

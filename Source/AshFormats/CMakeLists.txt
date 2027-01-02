@@ -26,6 +26,9 @@ add_library(ash_formats STATIC
     src/nif/NifAnimation.cpp
     src/image/Image.cpp
     src/image/Bc7.cpp
+    src/image/Encode.cpp
+    src/nif/Relief.cpp
+    src/nif/Joints.cpp
     src/image/Png.cpp
     src/pack/Json.cpp
     src/pack/Glb.cpp
@@ -112,6 +115,10 @@ add_executable(livelycheck tools/livelycheck.cpp)
 add_executable(scattercheck tools/scattercheck.cpp)
 add_executable(makemods tools/makemods.cpp)
 add_executable(plugincheck tools/plugincheck.cpp)
+add_executable(reliefcheck tools/reliefcheck.cpp)
+add_executable(enhancecheck tools/enhancecheck.cpp)
+target_link_libraries(enhancecheck PRIVATE ash_formats)
+target_link_libraries(reliefcheck PRIVATE ash_formats)
 target_link_libraries(plugincheck PRIVATE ash_formats)
 target_link_libraries(scattercheck PRIVATE ash_formats)
 target_link_libraries(livelycheck PRIVATE ash_formats)

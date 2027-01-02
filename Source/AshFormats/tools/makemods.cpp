@@ -1,5 +1,6 @@
 // makemods <folder>: writes the small plugins the game's own tests are played with (tests/cases/plugins.txt). They hold nothing of the
 // original but the ids of a few of its things. Written anew each time, for plugin files are never committed.
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -640,5 +641,13 @@ return {eventHandlers = {AshTravel = function() world.players[1]:teleport("Balmo
 )");
     fs::create_directories(to / "Test Look" / "music" / "Special");
     std::ofstream(to / "Test Look" / "music" / "Special" / "ash_test_quiet.wav", std::ios::binary).write(reinterpret_cast<const char*>(wav.data()), std::streamsize(wav.size()));
+    // A picture of sixteen by sixteen in each: one of a land, one of a mod that only brings pictures.
+    std::vector<uint8_t> tga(18 + 16 * 16 * 4, 120);
+    std::fill(tga.begin(), tga.begin() + 18, uint8_t(0));
+    tga[2] = 2; tga[12] = tga[14] = 16; tga[16] = 32; tga[17] = 8;
+    for (const fs::path& p : {to / "Test Land" / "00 Core" / "textures" / "ash_test_land.tga", to / "Test Look" / "textures" / "ash_test_look.tga"}) {
+        fs::create_directories(p.parent_path());
+        std::ofstream(p, std::ios::binary).write(reinterpret_cast<const char*>(tga.data()), std::streamsize(tga.size()));
+    }
     return 0;
 }

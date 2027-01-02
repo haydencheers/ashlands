@@ -5,6 +5,7 @@
 //   nifsurvey find    <bsa>... <TypeName>  list files whose bytes contain the given type name
 //   nifsurvey blockfiles <bsa>...      parsed block types: instances, .nif files, .kf files
 //   nifsurvey moves <Data Files>      placed models with something that moves: how often placed, and each controller
+//   nifsurvey round <bsa> <part of a name>  what smoothModel makes of these models: triangles before and after
 //   nifsurvey layers <Data Files>     models in use with more than a base picture, or facing the viewer
 //   nifsurvey textkeys <bsa>...        animation text keys: groups, key kinds, SoundGen arguments
 #include <array>
@@ -26,6 +27,7 @@
 #include "ash/nif/NifFile.h"
 #include "ash/nif/NifAnimation.h"
 #include "ash/nif/NifScene.h"
+#include "ash/nif/Smooth.h"
 
 using namespace ash::bsa;
 
@@ -48,6 +50,28 @@ int main(int argc, char** argv) {
     std::string cmd = argv[1];
     std::string err;
     std::vector<uint8_t> bytes;
+
+    if (cmd == "round" && argc > 3) {
+        using namespace ash::nif;
+        BsaArchive a;
+        if (!a.open(argv[2], err)) { std::fprintf(stderr, "%s\n", err.c_str()); return 1; }
+        size_t many = 0, round = 0;
+        for (const auto& e : a.entries()) {
+            NifFile nif;
+            NifError ne;
+            if (e.path.find(argv[3]) == std::string::npos || !e.path.ends_with(".nif") || !a.read(e, bytes, err) || !nif.parse(bytes.data(), bytes.size(), ne)) continue;
+            std::vector<MeshPart> parts;
+            for (MeshPart& p : extractMeshes(nif, {})) if (!p.skinned && !p.hidden && !p.collision && !p.triangles.empty()) parts.push_back(std::move(p));
+            const auto count = [&] { size_t n = 0; for (const MeshPart& p : parts) n += p.triangles.size(); return n; };
+            const size_t before = count();
+            const bool did = smoothModel(parts);
+            ++many;
+            round += did;
+            std::printf("%-46s %5zu -> %6zu\n", e.path.c_str(), before, count());
+        }
+        std::printf("%zu models, %zu rounded\n", many, round);
+        return 0;
+    }
 
     if (cmd == "layers") {
         using namespace ash::nif;

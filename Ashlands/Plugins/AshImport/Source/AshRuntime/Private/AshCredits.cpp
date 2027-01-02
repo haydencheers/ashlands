@@ -18,6 +18,8 @@ TArray<FString> AshCredits::Right()
 		// Two sentences Epic asks for, word for word (docs/terms-check.md).
 		TEXT("Project Ashlands uses Unreal\u00AE Engine. Unreal\u00AE is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere."),
 		TEXT("Unreal\u00AE Engine, Copyright 1998 - 2026, Epic Games, Inc. All rights reserved."),
+		TEXT("# Finer pictures"),
+		TEXT("The models that draw the original's pictures again on your computer are PBRify by Kim2091 (CC0)."),
 		TEXT("# Licence"),
 		TEXT("PolyForm Noncommercial 1.0.0: use it, change it and share it, but not for money. It covers our own work only.")};
 }

@@ -4,6 +4,10 @@
 // -AshResults=<file>, a line per event written at once, so a crash still says which case it was in. No case passes
 // unless it reached its end and compared something on the way.
 #include "CoreMinimal.h"
+#include "AshAssets.h"
+#include "AshEnhance.h"
+#include "AshWanderComponent.h"
+#include "Kismet/GameplayStatics.h"
 #include "AshActors.h"
 #include "AshFilm.h"
 #include "AshWheel.h"
@@ -624,6 +628,13 @@ private:
 			const UAshAssetSubsystem* A = UAshAssetSubsystem::Get(World());
 			UMaterialInstanceDynamic* Look = A ? A->WaterMaterial() : nullptr;
 			return Look ? N(Look->K2_GetScalarParameterValue(TEXT("Roughness")) > 0.5f ? 1 : 0) : No(TEXT("no water"));
+		}
+		if (Head == TEXT("enhance"))
+		{
+			UAshEnhance* E = UAshEnhance::Get(World());
+			FString Not;
+			const float V = E ? E->Ask(Rest, Not) : -1.f;
+			return Not.IsEmpty() ? N(V) : No(Not);
 		}
 		if (Head == TEXT("ring-cut")) { const UAshRippleSubsystem* S = World()->GetSubsystem<UAshRippleSubsystem>(); return N(S ? S->Cut : 0.f); }
 		if (Head == TEXT("rings")) { const UAshRippleSubsystem* S = World()->GetSubsystem<UAshRippleSubsystem>(); return N(S ? S->Made : 0); }

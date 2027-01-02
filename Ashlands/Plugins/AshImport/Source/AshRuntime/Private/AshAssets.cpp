@@ -1,4 +1,5 @@
 #include "AshAssets.h"
+#include "AshEnhance.h"
 #include "AshMoving.h"
 #include "AshLook.h"
 #include "AshCells.h"
@@ -37,6 +38,7 @@
 #include "ash/nif/NifScene.h"
 #include "ash/nif/Particles.h"
 #include "ash/nif/Smooth.h"
+#include "ash/nif/Relief.h"
 #include "ash/pack/Pack.h"
 #include "ash/vfs/FileSystem.h"
 #include "ash/esm/WorldDatabase.h"
@@ -321,7 +323,14 @@ UMaterial* UAshAssetSubsystem::MovingMaster(bool bPack, int32 Blend) const { ret
 // ---------------------------------------------------------------------------------------------
 // Materials (the importer's GetMeshMaterial, as dynamic instances)
 
-UMaterialInterface* UAshAssetSubsystem::Material(const ash::nif::MeshMaterial& M, bool bPack)
+// A plain surface of one picture, opaque or with holes, that is made larger on this computer.
+bool UAshAssetSubsystem::HasBumps(const ash::nif::MeshMaterial& M, const FString& Picture)
+{
+	UAshEnhance* E = GetGameInstance()->GetSubsystem<UAshEnhance>();
+	return E && !Bending && !M.flows() && !M.layered() && E->Has(Picture) && OpenPackMasters();
+}
+
+UMaterialInterface* UAshAssetSubsystem::Material(const ash::nif::MeshMaterial& M, bool bPack, bool bBumps)
 {
 	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
 	if (!Data || !MasterOpaque) return nullptr;
@@ -336,7 +345,8 @@ UMaterialInterface* UAshAssetSubsystem::Material(const ash::nif::MeshMaterial& M
 	const FLinearColor Diffuse(M.diffuse[0], M.diffuse[1], M.diffuse[2]);
 	const FLinearColor Emissive(M.emissive[0], M.emissive[1], M.emissive[2]);
 	const ash::pack::PackMaterial* Surface = bPack ? PackFor(TexKey) : nullptr;
-	FString Key = (Surface ? TEXT("p|") : TEXT("")) + FString::Printf(TEXT("%s|%s|%d|%s|%s|%.3f|%d"), *TexKey, bTest ? (bPlant ? TEXT("f") : TEXT("m")) : bBlend ? TEXT("t") : TEXT("o"),
+	const bool bOurs = bBumps && !Surface && !bBlend && HasBumps(M, TexKey);
+	FString Key = (Surface ? TEXT("p|") : bOurs ? TEXT("e|") : TEXT("")) + FString::Printf(TEXT("%s|%s|%d|%s|%s|%.3f|%d"), *TexKey, bTest ? (bPlant ? TEXT("f") : TEXT("m")) : bBlend ? TEXT("t") : TEXT("o"),
 		int(M.vertexColors), *Diffuse.ToString(), *Emissive.ToString(), M.alpha, int(M.alphaThreshold));
 	// A picture that slides over it, or a shape that bends.
 	const bool bSeeThrough = Surface ? Surface->type == "translucent" : bBlend, bHoles = Surface ? Surface->type == "masked" || Surface->type == "foliage" : bTest;
@@ -348,7 +358,7 @@ UMaterialInterface* UAshAssetSubsystem::Material(const ash::nif::MeshMaterial& M
 	if (TObjectPtr<UMaterialInterface>* Found = Materials.Find(Key)) return *Found;
 
 	UMaterial* Layers = bLayers && !Moves ? LayerMasters[bBlend ? 2 : bTest ? 1 : 0].Get() : nullptr;
-	UMaterialInstanceDynamic* MI = Layers ? UMaterialInstanceDynamic::Create(Layers, this) : Surface ? NewPackSurface(*Surface, Moves) : Moves ? UMaterialInstanceDynamic::Create(Moves, this) : UMaterialInstanceDynamic::Create(bTest ? (bPlant ? MasterFoliage : MasterMasked) : bBlend ? MasterTranslucent : MasterOpaque, this);
+	UMaterialInstanceDynamic* MI = Layers ? UMaterialInstanceDynamic::Create(Layers, this) : Surface ? NewPackSurface(*Surface, Moves) : bOurs ? UMaterialInstanceDynamic::Create(bTest ? (bPlant ? MasterPackFoliage : MasterPackMasked) : MasterPackOpaque, this) : Moves ? UMaterialInstanceDynamic::Create(Moves, this) : UMaterialInstanceDynamic::Create(bTest ? (bPlant ? MasterFoliage : MasterMasked) : bBlend ? MasterTranslucent : MasterOpaque, this);
 	if (Surface) {}
 	else if (UTexture2D* Tex = M.baseTexture.empty() ? nullptr : Texture(M.baseTexture)) MI->SetTextureParameterValue(TEXT("BaseTexture"), Tex);
 	if (bLayers)
@@ -366,6 +376,8 @@ UMaterialInterface* UAshAssetSubsystem::Material(const ash::nif::MeshMaterial& M
 		Layer(TEXT("Glow"), M.glowTexture, M.glowUv, 1.f);
 		MI->SetScalarParameterValue(TEXT("Mirror"), M.mirror ? 1.f : 0.f);
 	}
+	if (bOurs) PlainMaps(MI);
+	if (UAshEnhance* E = Surface ? nullptr : GetGameInstance()->GetSubsystem<UAshEnhance>()) E->Follow(MI, TexKey, bOurs);
 	MI->SetScalarParameterValue(TEXT("VertexColorAmount"), M.vertexColors ? 1.f : 0.f);
 	MI->SetScalarParameterValue(TEXT("Alpha"), M.alpha);
 	MI->SetVectorParameterValue(TEXT("Diffuse"), Diffuse);
@@ -411,7 +423,7 @@ static bool AssetsIsSkin(const ash::nif::MeshPart& Skin, const std::vector<ash::
 const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPath, bool bAttached)
 {
 	const FString Key = AssetsFromUtf8(ash::vfs::FileSystem::normalize("meshes/" + ModelPath));
-	const FString PlainKey = Key + (bAttached ? TEXT("|attached") : TEXT("")) + (bSmooth ? TEXT("|smooth") : TEXT("")) + (bRealFire ? TEXT("") : TEXT("|flatfire"));
+	const FString PlainKey = Key + (bAttached ? TEXT("|attached") : TEXT("")) + (bSmooth ? TEXT("|smooth") : TEXT("")) + (bRealFire ? TEXT("") : TEXT("|flatfire")) + (GetGameInstance()->GetSubsystem<UAshEnhance>()->IsOn() ? TEXT("|larger") : TEXT(""));
 	const FAshRuntimeMesh* Plain = Meshes.Find(PlainKey);
 	const bool bPacked = bPacksOn && HasPacks() && (!Plain || Plain->bPackable);
 	const FString CacheKey = bPacked ? PlainKey + TEXT("|pack") : PlainKey;
@@ -502,6 +514,21 @@ const FAshRuntimeMesh& UAshAssetSubsystem::StaticMesh(const std::string& ModelPa
 		Solids.Add(Out.Mesh, Own);
 	}
 	std::vector<ash::nif::MeshPart> Fine;
+	if (UAshEnhance* Ours = GetGameInstance()->GetSubsystem<UAshEnhance>(); Ours->IsOn() && !Out.Mesh && !Out.bEditorOnly && !bPlant && !bAttached && State.IsEmpty() && Fires.empty() && !(bPacked && Out.bPackable))
+	{
+		UAshEnhance::Seen(Parts, Fine);
+		if (Fine.size() == Visual.size() && Ours->Raise(FileKey, Fine))
+		{
+			const double Began = FPlatformTime::Seconds();
+			std::vector<const ash::nif::MeshPart*> Raised;
+			for (const ash::nif::MeshPart& P : Fine) Raised.push_back(&P);
+			Out.Mesh = BuildMesh(Raised, false, true, bPacked, &Visual);  // from afar as it was
+			if (UBodySetup* Body = Out.Mesh && !Out.bNoCollision ? Out.Mesh->GetBodySetup() : nullptr) Body->CollisionTraceFlag = CTF_UseComplexAsSimple;
+			if (Out.Mesh && Collision.empty()) Collision = Visual;  // what is walked into stays as it was
+			UE_LOG(LogAshAssets, Verbose, TEXT("Raised: %s, %.0f ms"), *Key, (FPlatformTime::Seconds() - Began) * 1000.0);
+		}
+		else Fine.clear();
+	}
 	if (!Out.Mesh && bSmooth && !Out.bEditorOnly && !bPlant)
 	{
 		for (const ash::nif::MeshPart* P : Visual) Fine.push_back(*P);
@@ -562,7 +589,7 @@ const FAshMovingModel* UAshAssetSubsystem::Moving(const std::string& ModelPath)
 {
 	const FString Key = AssetsFromUtf8(ash::vfs::FileSystem::normalize("meshes/" + ModelPath));
 	const bool bPacked = bPacksOn && HasPacks();
-	const FString CacheKey = Key + (bPacked ? TEXT("|pack") : TEXT("")) + (bRealFire ? TEXT("") : TEXT("|flatfire"));
+	const FString CacheKey = Key + (bPacked ? TEXT("|pack") : TEXT("")) + (bRealFire ? TEXT("") : TEXT("|flatfire")) + (GetGameInstance()->GetSubsystem<UAshEnhance>()->IsOn() ? TEXT("|larger") : TEXT(""));
 	if (const TSharedPtr<FAshMovingModel>* Found = MovingModels.Find(CacheKey)) return Found->Get();
 	MovingModels.Add(CacheKey);
 	const UAshDataSubsystem* Data = GetGameInstance()->GetSubsystem<UAshDataSubsystem>();
@@ -911,9 +938,10 @@ UStaticMesh* UAshAssetSubsystem::BuildMesh(const std::vector<const ash::nif::Mes
 		Attr.GetVertexInstanceUVs().SetNumChannels(bFires ? 3 : bBends || bSecond ? 2 : 1);
 		for (const ash::nif::MeshPart* P : From)
 		{
-			UMaterialInterface* Mat = bForCollision ? nullptr : Material(P->material, bPack);
-			// Only a pack's surface has a normal map, which needs tangents that follow the texture.
-			const bool bTangents = bPack && !bForCollision && !P->material.baseTexture.empty() && PackFor(AssetsFromUtf8(Data->Files().resolveTexture(P->material.baseTexture)));
+			UMaterialInterface* Mat = bForCollision ? nullptr : Material(P->material, bPack, true);
+			// Only a pack's surface, or one of ours, has a normal map, which needs tangents that follow the texture.
+			const FString Picture = bForCollision || P->material.baseTexture.empty() ? FString() : AssetsFromUtf8(Data->Files().resolveTexture(P->material.baseTexture));
+			const bool bTangents = !Picture.IsEmpty() && ((bPack && PackFor(Picture)) || HasBumps(P->material, Picture));
 			const int32 Before = Into.VertexInstances().Num();
 			AshAppendShape(Into, *P, P->uvSets.empty() ? nullptr : &P->uvSets[0], &P->colors, nullptr, Slots.Slot(Mat), bTangents);
 			if (bSecond && !bBends && !bFires && P->uvSets.size() > 1 && P->uvSets[1].size() == P->positions.size())

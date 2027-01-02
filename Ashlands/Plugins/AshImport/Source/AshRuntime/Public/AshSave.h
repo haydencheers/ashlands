@@ -53,6 +53,7 @@ public:
 	static const FVector SceneryAt;
 	void OpenOptions(bool bFromTitle);
 	void OpenPlugins(bool bFromTitle);
+	void OpenEnhancements(bool bFromTitle);
 	class SAshListWindow* OptionsWindow() const { return Options.Get(); }  // tests
 	bool IsTitleOpen() const { return Title.IsValid() || Options.IsValid(); }
 	bool IsAtTitle() const { return Title.IsValid() || (Options.IsValid() && bOptionsFromTitle); }  // not the options of a running game

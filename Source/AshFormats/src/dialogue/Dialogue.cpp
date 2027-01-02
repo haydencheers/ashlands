@@ -286,6 +286,7 @@ void DialogueDatabase::place(Topic& t, Response&& r) {
     if (existing < 0) {
         if (r.deleted) return;  // deleting something we never saw
         ++stats_.infosAdded;
+        waiting_.push_back(r.id);
         insert(std::move(r));
         return;
     }
@@ -295,6 +296,7 @@ void DialogueDatabase::place(Topic& t, Response&& r) {
         return;
     }
     ++stats_.infosReplaced;
+    r.firstFile = list[size_t(existing)].firstFile;
     if (placement_ == OverridePlacement::FollowPrevious) {
         const std::string& currentPrev = existing > 0 ? list[size_t(existing) - 1].id : std::string();
         if (r.prev != currentPrev && (r.prev.empty() || findId(r.prev) >= 0)) {
@@ -304,16 +306,70 @@ void DialogueDatabase::place(Topic& t, Response&& r) {
             return;
         }
     }
+    waiting_.push_back(r.id);
     list[size_t(existing)] = std::move(r);
+}
+
+// Puts a line behind the one its file wants before it, if that file's author moved it. Lines of files that one knew nothing of do not count: a plugin
+// made before another was there only repeats its neighbours as they were.
+void DialogueDatabase::follow(Topic& t, const std::string& id) {
+    auto& list = t.responses;
+    const auto at = [&](const std::string& of) { return std::find_if(list.begin(), list.end(), [&](const Response& r) { return r.id == of; }) - list.begin(); };
+    const ptrdiff_t now = at(id), end = ptrdiff_t(list.size());
+    if (now == end) return;
+    ptrdiff_t from = 0;  // where it would stand
+    if (!list[size_t(now)].prev.empty()) {
+        const ptrdiff_t p = at(list[size_t(now)].prev);
+        if (p == end || p == now) return;  // not there: it stays
+        from = p + 1;
+    }
+    bool moved = from > now;
+    for (ptrdiff_t i = from; i < now && !moved; ++i) moved = list[size_t(i)].firstFile < known_.size() && known_[list[size_t(i)].firstFile];
+    if (!moved) return;
+    Response r = std::move(list[size_t(now)]);
+    list.erase(list.begin() + now);
+    list.insert(list.begin() + (from > now ? from - 1 : from), std::move(r));
+    ++stats_.infosMoved;
+}
+
+// At the end of a topic: the file's lines find their places, each after the one it follows has.
+void DialogueDatabase::settle(Topic* t) {
+    const bool mixed = t && placement_ == OverridePlacement::Merge && !waiting_.empty() &&
+        std::any_of(t->responses.begin(), t->responses.end(), [&](const Response& r) { return r.firstFile != t->responses.front().firstFile || r.firstFile != r.sourceFile; });
+    if (mixed) {
+        std::unordered_map<std::string, std::string> before;  // those still to be looked at
+        for (const Response& r : t->responses) before.emplace(r.id, r.prev);
+        std::unordered_map<std::string, std::string> open;
+        for (const std::string& id : waiting_) if (const auto it = before.find(id); it != before.end()) open.insert(*it);
+        for (const std::string& id : waiting_) {
+            std::vector<std::string> chain;
+            for (std::string at = id;;) {
+                const auto it = open.find(at);
+                if (it == open.end()) break;
+                chain.push_back(at);
+                at = it->second;
+                open.erase(it);
+            }
+            for (auto it = chain.rbegin(); it != chain.rend(); ++it) follow(*t, *it);
+        }
+    }
+    waiting_.clear();
 }
 
 bool DialogueDatabase::addFile(const esm::EsmFile& file, uint16_t fileIndex, std::string& err) {
     Topic* current = nullptr;
     size_t left = 0;
+    if (names_.size() <= fileIndex) names_.resize(size_t(fileIndex) + 1);
+    names_[fileIndex] = toLowerAscii(file.fileName());
+    known_.assign(names_.size(), 0);
+    known_[fileIndex] = 1;
+    for (const esm::MasterRef& m : file.header().masters)
+        for (size_t i = 0; i < names_.size(); ++i) if (names_[i] == toLowerAscii(m.name)) known_[i] = 1;
     const auto leftOut = [&](const std::string& what) {
         if (left++ == 0) err = what;
     };
     for (const Record& rec : file.records()) {
+        if (rec.tag != fourcc("INFO")) settle(current);
         if (rec.tag == fourcc("DIAL")) {
             auto data = rec.find(fourcc("DATA"));
             // DATA is one byte in the masters (spec §2); a 4-byte form is tolerated.
@@ -351,9 +407,10 @@ bool DialogueDatabase::addFile(const esm::EsmFile& file, uint16_t fileIndex, std
             leftOut("a line of '" + current->id + "': " + e);  // that line alone
             continue;
         }
-        r.sourceFile = fileIndex;
+        r.sourceFile = r.firstFile = fileIndex;
         place(*current, std::move(r));
     }
+    settle(current);
     if (left) err = file.fileName() + ": " + std::to_string(left) + " left out of its talk, the first: " + err;
     return left == 0;
 }

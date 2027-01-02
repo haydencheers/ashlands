@@ -1328,3 +1328,14 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 - **The map beside a guild guide's journeys** showed the place one had been before, if asked at once after arriving. It asks for the room one is in now.
 - **The whole suite** (before the topic and the commands): 1,381 passed, 3 failed: the case with the same wrong words, the guild guide's map, and `road-slaughterfish-man`, which passed alone afterwards; why it failed was not looked into. **After them:** 47 cases of mounts and beasts passed; the quick suite 244 passed, 1 failed (`signs-say-where-they-point`, a guard stood before the sign; passed twice alone).
 - **A guar and an alit are caught as well** (the owner asked about the guar): a case each, with the same scroll; until now only the kagouti had been tried. Passed.
+
+### Plugins: the gaps that were left (2 January 2027)
+- **Asked for by the owner:** go on and finish the support of plugins.
+- **Lines of talk that a plugin moves** go where its author put them now. Following the files' own links blindly moves 734 lines of the original's expansions wrongly; **ours:** a plugin moves lines only past those it knew. On the original nothing moves, in the owner's plugins one line does. How: [spec/dialogue.md](../spec/dialogue.md), 5.4.
+- **A ground's new picture** is seen on all land, not only on the plugin's.
+- **Polish, Czech and Russian letters:** the table is told from a file's text. **Not tried with a real mod or a game in those languages;** we have none.
+- **Numbers of plugins:** when all 126 are given, one of a plugin that is switched off and gone is given again. A save made with the plugin that is gone is then refused, with the reason.
+- **`.omwaddon`:** the parts of every record in the owner's five files were compared with the original's. *Stormrider Expanded*, which is one, has none of its own; *Tamriel Rebuilt* puts scripts on potions and tools, which are read.
+- **The Mages Guild of Anvil played by script,** eight errands in one game (`tests/plugin-quests/anvil-mages.txt`). It stopped four times on the way, each time by a mistake in the case. **No fault of the game was found.**
+- **Checked:** four new tests of the format library (313 pass), the line of Firewatch again.
+- **The whole suite:** 1,389 passed, 0 failed. Not tried in the game: a save whose missing plugin's number another has.

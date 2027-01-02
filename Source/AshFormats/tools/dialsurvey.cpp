@@ -421,7 +421,7 @@ int cmdCond(std::vector<EsmFile>& files, const std::string& code, int maxShown) 
 // dialsurvey merge <file>...: merge with both override placements and check every topic's chain.
 int cmdMerge(std::vector<EsmFile>& files) {
     using namespace ash::dialogue;
-    for (auto placement : {DialogueDatabase::OverridePlacement::KeepPosition, DialogueDatabase::OverridePlacement::FollowPrevious}) {
+    for (auto placement : {DialogueDatabase::OverridePlacement::KeepPosition, DialogueDatabase::OverridePlacement::FollowPrevious, DialogueDatabase::OverridePlacement::Merge}) {
         DialogueDatabase db(placement);
         for (size_t i = 0; i < files.size(); ++i) {
             std::string err;
@@ -429,7 +429,7 @@ int cmdMerge(std::vector<EsmFile>& files) {
         }
         const MergeStats& s = db.stats();
         std::printf("== placement %s: topics %zu added %zu reopened %zu typeChanged %zu | infos added %zu replaced %zu moved %zu deleted %zu | byPrev %zu front %zu byNext %zu end %zu orphan %zu\n",
-                    placement == DialogueDatabase::OverridePlacement::KeepPosition ? "keep" : "follow", db.topics().size(),
+                    placement == DialogueDatabase::OverridePlacement::KeepPosition ? "keep" : placement == DialogueDatabase::OverridePlacement::Merge ? "merge" : "follow", db.topics().size(),
                     s.topicsAdded, s.topicsReopened, s.topicTypeChanged, s.infosAdded, s.infosReplaced, s.infosMoved, s.infosDeleted,
                     s.placedByPrev, s.placedAtFront, s.placedByNext, s.placedAtEnd, s.infoWithoutTopic);
         size_t total = 0, bad = 0, pm = 0, nm = 0, dang = 0, dup = 0;

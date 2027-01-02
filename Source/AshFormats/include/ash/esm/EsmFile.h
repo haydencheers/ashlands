@@ -32,8 +32,9 @@ struct ASH_API Subrecord {
     FourCC tag = 0;
     std::span<const uint8_t> data;
     uint64_t fileOffset = 0;  // offset of the subrecord header
+    int page = 0;             // which letters its file has (EsmFile::page)
 
-    // String payload trimmed at the first NUL, in UTF-8 (the files have Windows-1252). It stays as long as the program runs, or the file's buffer.
+    // String payload trimmed at the first NUL, in UTF-8 (the files have Windows-1252, 1250 or 1251). It stays as long as the program runs, or the file's buffer.
     std::string_view str() const;
 
     template <typename T>
@@ -56,6 +57,7 @@ struct ASH_API Record {
     uint32_t flags = 0;
     std::span<const uint8_t> data;
     uint64_t fileOffset = 0;  // offset of the record header
+    int page = 0;
 
     // Subrecords, parsed lazily into a small vector (records are small; cells have many).
     std::vector<Subrecord> subrecords() const;
@@ -93,6 +95,9 @@ public:
     const FileHeader& header() const { return header_; }
     // All records including the leading TES3 record.
     const std::vector<Record>& records() const { return records_; }
+    // The table its letters are from, as its text shows: 1250 (Polish, Czech), 1251 (Russian), 1252 (Western). 0: too little to tell.
+    int page() const { return page_; }
+    void setPage(int page);
 
 private:
     bool parse(EsmError& err);
@@ -101,13 +106,14 @@ private:
     std::vector<uint8_t> bytes_;
     std::vector<Record> records_;
     FileHeader header_;
+    int page_ = 0;
 };
 
 // Text of the game's files as it is kept everywhere after: UTF-8, up to the first NUL. Plain English is handed on as it lies there; anything else is
 // turned once and kept for good.
-ASH_API std::string_view gameText(std::string_view raw);
-// Windows-1252 → UTF-8. What comes from a record has been through this already.
-ASH_API std::string toUtf8(std::string_view cp1252);
+ASH_API std::string_view gameText(std::string_view raw, int page = 0);
+// Windows-1252 (or 1250, 1251) → UTF-8. What comes from a record has been through this already.
+ASH_API std::string toUtf8(std::string_view in, int page = 0);
 // ASCII lower-casing used for case-insensitive IDs.
 ASH_API std::string toLowerAscii(std::string_view s);
 

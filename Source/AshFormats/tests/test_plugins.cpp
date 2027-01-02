@@ -356,3 +356,110 @@ TEST(plugins_cut_land_goes_on_beyond_its_edge) {
     CHECK(at(6, 30, 30) < -1500);                                  // in the end the sea
     CHECK(ash::esm::accumulateHeights(ash::world::seaFloor(db, 2, 0))[size_t(30 * 65 + 60)] < 0);  // without: a floor, as before
 }
+
+// A line of talk goes where its author put it, but not because of a neighbour its author could not know.
+TEST(plugins_move_lines_of_talk) {
+    const auto talk = [](Mod& m) { m.begin("DIAL"); m.str("NAME", "the weather"); m.raw("DATA", {0}); m.end(); };
+    const auto line = [](Mod& m, const char* id, const char* prev, const char* next, const char* text) {
+        m.begin("INFO"); m.str("INAM", id); m.str("PNAM", prev); m.str("NNAM", next); m.num("DATA", {0, 0, 0xffffffffu}); m.raw("NAME", std::vector<uint8_t>(text, text + std::strlen(text))); m.end();
+    };
+    Mod game({});
+    talk(game);
+    line(game, "a", "", "b", "A"); line(game, "b", "a", "c", "B"); line(game, "c", "b", "d", "C"); line(game, "d", "c", "", "D");
+    Mod adds({"game.esm"});  // X between A and B
+    talk(adds);
+    line(adds, "a", "", "x", "A"); line(adds, "x", "a", "b", "X"); line(adds, "b", "x", "c", "B");
+    Mod rewords({"game.esm"});  // only other words for B; its place as in the game
+    talk(rewords);
+    line(rewords, "b", "a", "c", "B2");
+    Mod moves({"game.esm"});  // D to the front
+    talk(moves);
+    line(moves, "a", "d", "b", "A"); line(moves, "d", "", "a", "D"); line(moves, "c", "b", "", "C");
+    Mod later({"game.esm"});  // D behind a line that comes after it in the file
+    talk(later);
+    line(later, "d", "y", "b", "D"); line(later, "y", "a", "d", "Y");
+    const auto order = [&](std::vector<std::pair<const Mod*, const char*>> with) {
+        ash::dialogue::DialogueDatabase db;
+        std::string err, all;
+        uint16_t i = 0;
+        CHECK(db.addFile(*Mod(game).file("game.esm"), i++, err));
+        for (const auto& [m, name] : with) CHECK(db.addFile(*Mod(*m).file(name), i++, err));
+        for (const auto& r : db.find("the weather")->responses) all += r.text + " ";
+        return all;
+    };
+    CHECK(order({}) == std::string("A B C D "));
+    CHECK(order({{&adds, "adds.esp"}}) == std::string("A X B C D "));
+    CHECK(order({{&adds, "adds.esp"}, {&rewords, "rewords.esp"}}) == std::string("A X B2 C D "));
+    CHECK(order({{&moves, "moves.esp"}}) == std::string("D A B C "));
+    CHECK(order({{&adds, "adds.esp"}, {&moves, "moves.esp"}}) == std::string("D A X B C "));
+    CHECK(order({{&later, "later.esp"}}) == std::string("A Y D B C "));
+}
+
+// Ground is known by its name, whoever made the land that has it.
+TEST(plugins_give_a_ground_another_picture) {
+    const auto ground = [](Mod& m, const char* id, uint32_t n, const char* picture) { m.begin("LTEX"); m.str("NAME", id); m.num("INTV", {n}); m.str("DATA", picture); m.end(); };
+    Mod game({});
+    ground(game, "Sand", 0, "sand.tga"); ground(game, "Mud", 1, "mud.tga");
+    Mod mod({"game.esm"});
+    ground(mod, "sand", 5, "fine_sand.tga");
+    Folder dir;
+    WorldDatabase db;
+    std::string err;
+    CHECK(db.addFile(dir.write("game.esm", game), err));
+    CHECK(db.addPlugin(mod.file("mod.esp"), 1, err));
+    CHECK(db.findLandTexture(0, 1)->texture == std::string("fine_sand.tga"));
+    CHECK(db.findLandTexture(0, 2)->texture == std::string("mud.tga"));
+    CHECK(db.findLandTexture(1, 6)->texture == std::string("fine_sand.tga"));
+}
+
+// Which letters a file has is told by its text.
+TEST(plugins_have_polish_and_russian_letters) {
+    const auto named = [](const char* text, const char* book) {
+        Mod m({});
+        m.begin("MISC"); m.str("NAME", "thing"); m.str("FNAM", text); m.end();
+        m.begin("BOOK"); m.str("NAME", "book"); m.str("FNAM", "b"); m.str("TEXT", book); m.end();
+        return m;
+    };
+    const auto read = [&](Mod m, int page) {
+        const auto f = m.file("x.esm");
+        CHECK_EQ(f->page(), page);
+        WorldDatabase db;
+        std::string err;
+        Folder dir;
+        CHECK(db.addFile(dir.write("x.esm", m), err));
+        return db.findBase("thing")->name;
+    };
+    // "Miecz ze złota", with a book of Polish words; "Меч", with one of Russian ones; "Épée", with French
+    CHECK(read(named("Miecz ze z\xb3ota", "Je\xb9li za\xbf\xf3\xb3\xe6 g\xea\x9cl\xb9 ja\x9f\xf1, by\xb3o by\xb3o"), 1250) == std::string("Miecz ze z\xc5\x82ota"));
+    CHECK(read(named("\xcc\xe5\xf7", "\xcf\xf0\xe8\xe2\xe5\xf2, \xf7\xf3\xe6\xe5\xe7\xe5\xec\xe5\xf6"), 1251) == std::string("\xd0\x9c\xd0\xb5\xd1\x87"));
+    CHECK(read(named("\xc9p\xe9" "e", "\xbfQu\xe9? \xe0 c\xf4t\xe9, \xe7" "a, \x93o\xf9\x94, c\x9cur, na\xefve"), 1252) == std::string("\xc3\x89p\xc3\xa9" "e"));
+    // Too little to tell by: as in the game it is played with.
+    Mod small({"x.esm"});
+    small.begin("MISC"); small.str("NAME", "other"); small.str("FNAM", "\xcb\xf3\xea"); small.end();
+    WorldDatabase db;
+    std::string err;
+    Folder dir;
+    CHECK(db.addFile(dir.write("x.esm", named("\xcc\xe5\xf7", "\xcf\xf0\xe8\xe2\xe5\xf2, \xf7\xf3\xe6\xe5\xe7\xe5\xec\xe5\xf6")), err));
+    CHECK(db.addPlugin(small.file("small.esp"), 1, err));
+    CHECK(db.findBase("other")->name == std::string("\xd0\x9b\xd1\x83\xd0\xba"));
+}
+
+// When all numbers are given, one whose plugin is off and gone is given again.
+TEST(plugins_give_a_number_again) {
+    std::vector<PluginChoice> choices;
+    std::vector<PluginFile> found;
+    for (int i = 1; i <= 126; ++i) {
+        choices.push_back({"p" + std::to_string(i) + ".esp", i, i == 3});
+        if (i != 3 && i != 50 && i != 60) { PluginFile f; f.name = choices.back().name; found.push_back(f); }
+    }
+    PluginFile a; a.name = "new.esp"; found.push_back(a);
+    addFound(choices, found);
+    CHECK_EQ(choices.size(), size_t(126));
+    CHECK(choices.back().name == std::string("new.esp"));
+    CHECK_EQ(choices.back().slot, 50);  // not 3: that one is switched on still
+    PluginFile b; b.name = "newer.esp"; found.push_back(b);
+    PluginFile c; c.name = "newest.esp"; found.push_back(c);
+    addFound(choices, found);
+    CHECK_EQ(choices.back().slot, 60);
+    CHECK_EQ(choices.size(), size_t(126));  // and no room for the last
+}

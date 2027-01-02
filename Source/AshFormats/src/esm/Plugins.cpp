@@ -156,7 +156,15 @@ void addFound(std::vector<PluginChoice>& choices, const std::vector<PluginFile>&
         }
         int slot = 1;
         while (used.count(slot)) ++slot;
-        if (slot > 126) continue;
+        if (slot > 126) {
+            // None left: that of one that is off and no longer there, the longest known first. Saves made with that one say so and are not loaded.
+            const auto gone = std::find_if(choices.begin(), choices.end(), [&](const PluginChoice& c) {
+                return c.slot && !c.on && std::none_of(found.begin(), found.end(), [&](const PluginFile& p) { return toLowerAscii(p.name) == toLowerAscii(c.name); });
+            });
+            if (gone == choices.end()) continue;
+            slot = gone->slot;
+            choices.erase(gone);
+        }
         used.insert(slot);
         choices.push_back({f.name, slot, false});
     }

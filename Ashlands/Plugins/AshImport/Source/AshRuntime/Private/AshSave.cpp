@@ -727,7 +727,16 @@ bool UAshSaveSubsystem::LoadBytes(const TArray<uint8>& Source, const FString& Na
 		TArray<FString> Parts;
 		if (C.ParseIntoArray(Parts, TEXT(":")) < 3) continue;
 		const AshMods::FActive* Now = AshMods::Active().FindByPredicate([&](const AshMods::FActive& A) { return A.Name.Equals(Parts[0], ESearchCase::IgnoreCase); });
-		if (!Now) Missing.Add(Parts[0]);
+		if (!Now)
+		{
+			Missing.Add(Parts[0]);
+			const int32 Had = FCString::Atoi(*Parts[2]);
+			if (const AshMods::FActive* Heir = AshMods::Active().FindByPredicate([&](const AshMods::FActive& A) { return A.Slot && A.Slot == Had; }))
+			{
+				if (Why) *Why = FString::Printf(TEXT("%s is missing, and %s has its number now"), *Parts[0], *Heir->Name);
+				return false;
+			}
+		}
 		else if (Now->Slot != FCString::Atoi(*Parts[2]))
 		{
 			if (Why) *Why = FString::Printf(TEXT("it was made where %s had another number (Saved/Plugins.txt)"), *Parts[0]);

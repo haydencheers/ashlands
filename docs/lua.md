@@ -43,7 +43,7 @@ Made from OpenMW's public documentation. What is asked for and is not there is *
 - **A blow** is told to the one who is hit before armour and all else, with health and fatigue. A handler may change them; false, or `successful = false`, and nothing is lost. Which kind of blow it was (chop, slash, thrust) is not told. Harm by magic is not told.
 - **A skill that rises:** handlers hear of it after it has happened; false does not take it back. Practice can be changed or refused before.
 - **Orders** (`AI`): one at a time; the active one is told with its kind and, if it is a fight or the player, whom it is about. `Pursue` is a fight.
-- **Of letters beyond English** only those of Western European files are right.
+- **Letters beyond English** are told from a file's text: Western, Polish and Czech, Russian. The last two were tried with small files of our own only.
 - Attributes and skills do not tell apart what is one's own and what magic adds: `base` and `modified` are the same, `modifier` and `damage` are 0.
 - Our rules stay ours: every blow lands, every spell succeeds.
 - What changes the world (moving, making, wearing) is done after all scripts of the frame.

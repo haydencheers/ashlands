@@ -203,7 +203,7 @@ For each DIAL: find the topic by lower-cased ID or create it. The INFOs that fol
 
 1. **Existing INAM:**
    - If the INFO is deleted (DELE), remove the response (U, untested).
-   - Otherwise replace the response's content and **keep its position**.
+   - Otherwise replace the response's content; its place is settled at the end of the topic (§5.4).
 2. **New INAM:** insert it at the first rule that applies.
    - Empty PNAM: at the front.
    - PNAM found in the topic: directly after it.
@@ -227,7 +227,9 @@ In all four orders there are no dangling links and no duplicates, and every INFO
 
 ### 5.4 Override placement
 
-`OverridePlacement::FollowPrevious` moves a replaced INFO behind its new PNAM. In MW+TR and MW+BM it makes no moves, so the two policies agree. With all three masters it moves 734 responses and leaves 33/37 prev/next mismatches, against 35/22 for KeepPosition. Moving pulls Morrowind responses back in front of Tribunal's insertions. **KeepPosition is the default (I).** How the original engine positions a replaced INFO is **U**, and matters only for plugins.
+`OverridePlacement::FollowPrevious` moves a replaced INFO behind its new PNAM. In MW+TR and MW+BM it makes no moves, so the two policies agree. With all three masters it moves 734 responses and leaves 33/37 prev/next mismatches, against 35/22 for KeepPosition. Moving pulls Morrowind responses back in front of Tribunal's insertions. 
+
+**`Merge` is the default (I, 2 January 2027).** When a file's lines of a topic are all read, each of them, beginning with the one the others follow, is put behind its PNAM *if* a line its file knew (its own or one of its masters', by the file that had it first) stands between the two, or if it stands before it. Lines of files it did not know are no reason to move. MW+TR+BM: 0 moves, the same mismatches as KeepPosition. With Tamriel_Data, Project Cyrodiil, Tamriel Rebuilt and Stormrider Expanded (124,992 responses): 1 move. How the original engine does it is **U**.
 
 ## 6. Journals
 

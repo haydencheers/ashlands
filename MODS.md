@@ -1,6 +1,6 @@
 # Mods in Ashlands
 
-What works, what does not, and how to put a mod in. State: 1 January 2027.
+What works, what does not, and how to put a mod in. State: 2 January 2027.
 
 **In short:** plugins made for the original load, and so do mods that only bring models, pictures or sounds. **Mods in Lua for OpenMW work in part; those for the script extender (MWSE) do not work yet.** No large mod has been played through by a person.
 
@@ -8,7 +8,7 @@ What works, what does not, and how to put a mod in. State: 1 January 2027.
 |---|---|
 | Plugins: `.esm`, `.esp` (new lands, people, quests, things) | **Yes.** New, and little played |
 | Scripts in such plugins, in the game's own language | **Yes** |
-| `.omwaddon` | **Read as a plugin.** What OpenMW alone can put into one is not looked for |
+| `.omwaddon` | **Yes, as a plugin.** The one tried holds nothing an `.esp` could not; anything else in one is passed over |
 | Only models, pictures, sounds, music or films, without a plugin | **Yes,** since 1 January |
 | Archives (`.bsa`) of a mod | **Yes** |
 | Functions the script extender adds to the game's own language | **No** |
@@ -33,7 +33,7 @@ What works, what does not, and how to put a mod in. State: 1 January 2027.
 
 **Load, and do not do all they mean to:** mods that change a rule that is ours, and those for the main menu or the loading screens (both below).
 
-**Gaps in plugins that are known and not mended:** letters of Polish, Russian and other Eastern files (Western European ones are right); more than 126 plugins; replies in talk that a plugin moves to another place; outdoor squares that a plugin deletes whole stay, without what it deletes in them one by one. The whole list: [docs/plan-lua.md, section 8](docs/plan-lua.md#8-what-plugins-still-lack).
+**Gaps in plugins that are known and not mended:** more than 126 plugins at once; outdoor squares that a plugin deletes whole stay, without what it deletes in them one by one. **Mended on 2 January and not tried with a real mod:** letters of Polish and Russian files. The whole list: [docs/plan-lua.md, section 8](docs/plan-lua.md#8-what-plugins-still-lack).
 
 **The aim** (1 January 2027): our best for plugins made for the original and for mods made for OpenMW, as long as they leave the windows alone. The script extender's are put off.
 
@@ -68,7 +68,7 @@ Ashlands/Mods/
 - A save remembers its plugins. Loaded without one of them, the game says which is missing. A save made *in* a place of a missing plugin is not loaded.
 - **Taking a plugin out of a game under way is never safe,** here as in the original. Keep a save from before.
 - Mods without a plugin can come and go; saves do not depend on them.
-- Do not change the numbers in `Saved/Plugins.txt`: saves know a plugin's things by them. There is room for 126 plugins; what has no plugin does not count.
+- Do not change the numbers in `Saved/Plugins.txt`: saves know a plugin's things by them. There is room for 126 plugins; what has no plugin does not count. When it is full, a new one gets the number of one that is switched off and no longer in the folder. Saves made with that one then say so and are not loaded.
 
 ## When it does not work
 | What you see | Why |
@@ -86,7 +86,7 @@ Ashlands/Mods/
 ## What was tried
 Machines have looked at four large mods, people hardly at all: *Tamriel_Data*, *Tamriel Rebuilt*, *Project Cyrodiil* and *Stormrider Expanded*, all at once.
 - On 1 January every one of their 6,630 scripts and 50,005 answers with commands could be read, and every function they name is known here. Of 40,048 models none was unreadable, and every placed thing has its model.
-- That says they can be read, not that their quests can be finished. Nobody has done that yet.
+- That says they can be read, not that their quests can be finished. **Two lines were played to the end by script:** the Fighters Guild of Firewatch and the Mages Guild of Anvil.
 - What was looked at in the game, and what was not: [docs/plugins.md](docs/plugins.md).
 
 To check a mod yourself, before playing it (the tool is built with the [format library](README.md#building-the-format-library)):

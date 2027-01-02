@@ -150,6 +150,7 @@ struct Response {
     uint32_t recordFlags = 0;
     bool deleted = false;    // DELE subrecord present (none in the masters; U)
     uint16_t sourceFile = 0; // load-order index of the file that last defined it
+    uint16_t firstFile = 0;  // ... and of the one that had it first
 
     int32_t journalIndex() const { return disposition; }
 };
@@ -191,9 +192,10 @@ public:
     enum class OverridePlacement {
         KeepPosition,    // replace in place
         FollowPrevious,  // move after its PNAM when that differs from the current predecessor
+        Merge,           // move only past lines its file knew of: its own and its masters'
     };
 
-    explicit DialogueDatabase(OverridePlacement p = OverridePlacement::KeepPosition) : placement_(p) {}
+    explicit DialogueDatabase(OverridePlacement p = OverridePlacement::Merge) : placement_(p) {}
 
     // Merges a file's DIAL/INFO records; fileIndex is its load-order position.
     // False if something in it made no sense: that alone is left out, `err` says how much and the first of it.
@@ -211,9 +213,14 @@ public:
 private:
     Topic& topicFor(std::string_view id, TopicType type, uint16_t fileIndex);
     void place(Topic& t, Response&& r);
+    void follow(Topic& t, const std::string& id);
+    void settle(Topic* t);
 
     OverridePlacement placement_;
     std::vector<Topic> topics_;
+    std::vector<std::string> names_;   // of the files, lower-cased, by index
+    std::vector<char> known_;          // by file: does the one being read know it
+    std::vector<std::string> waiting_; // the lines this file has for the topic being read
     std::unordered_map<std::string, size_t> index_;  // lower-cased ID -> topics_ index
     MergeStats stats_;
 };

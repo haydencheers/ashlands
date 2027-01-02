@@ -76,6 +76,8 @@ bool WorldDatabase::merge(std::unique_ptr<EsmFile> file, int slot, std::string& 
     EsmError e;
     const uint16_t fileIndex = uint16_t(files_.size());
     leftOut_.clear();
+    // Too few letters to tell by: those of the game it is played with.
+    if (!file->page() && !files_.empty()) file->setPage(files_.front()->page());
     for (const Record& r : file->records()) {
         if (auto type = baseTypeForTag(r.tag)) {
             if (dropped(bases_, r)) continue;
@@ -165,7 +167,11 @@ bool WorldDatabase::merge(std::unique_ptr<EsmFile> file, int slot, std::string& 
             }
             case fourcc("LTEX"): {
                 LandTexture t;
-                if (decodeLandTexture(r, t)) landTextures_[{fileIndex, t.index}] = std::move(t);
+                if (!decodeLandTexture(r, t)) break;
+                // A ground is known by its name: who gives one another picture gives it to all land that has it.
+                if (slot && !t.texture.empty())
+                    for (auto& [k, old] : landTextures_) if (toLowerAscii(old.id) == toLowerAscii(t.id)) old.texture = t.texture;
+                landTextures_[{fileIndex, t.index}] = std::move(t);
                 break;
             }
             case fourcc("RACE"): {

@@ -61,6 +61,8 @@ The log is `Ashlands/Saved/Logs/Ashlands.log`; a packaged game has its own `Ashl
 | `Ash.View` | `behind|own [cm]` | Seen from behind, so many centimetres away (110 to 480), or from one's own eyes. In play: V, the wheel, or the View button held. | `Ash.View behind 300` |
 | `Ash.Mount` | `[guar\|kagouti\|alit]` | A mount of your own stands before you, outdoors. Look at it and press *use* to ride, *use* again to get off. **Saved with the game.** | `Ash.Mount guar` |
 | `Ash.Mine` | `<beast>` | The nearest beast of this kind is yours to ride. **Saved** as well. | `Ash.Mine guar` |
+| `Ash.Wild` | `[kagouti\|alit\|guar]` | A wild one ten metres before you, to catch. A kagouti and an alit attack. | `Ash.Wild kagouti` |
+| `Ash.SaddleKit` | | A saddle, scrolls that hold a beast or make it obey, and the spells that calm and paralyze. **Saved.** How to go on: [mounts.md](mounts.md). | `Ash.SaddleKit` |
 
 ### Going somewhere
 | Command | Arguments | What it does | Example |

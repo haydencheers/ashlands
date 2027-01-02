@@ -224,6 +224,12 @@ const Response* Topic::journalEntry(int32_t index) const {
 
 // ---- Merge -----------------------------------------------------------------------------------
 
+void DialogueDatabase::addOwn(std::string_view topic, Response r) {
+    Topic& t = topicFor(topic, TopicType::Topic, uint16_t(0));
+    r.type = TopicType::Topic;
+    t.responses.push_back(std::move(r));
+}
+
 Topic& DialogueDatabase::topicFor(std::string_view id, TopicType type, uint16_t fileIndex) {
     const std::string key = toLowerAscii(id);
     auto it = index_.find(key);

@@ -844,6 +844,7 @@ private:
 			return N(Found);
 		}
 		if (Head == TEXT("topic")) return N(Dl->KnownTopics.Contains(Low) ? 1 : 0);
+		if (Head == TEXT("said")) return Yes(Dl->Heard.IsEmpty() ? FString() : Dl->Heard.Last().Text);  // the last answer worth keeping
 		if (Head == TEXT("heard")) { int32 Found = 0; for (const FAshHeard& H : Dl->Heard) Found += Rest.IsEmpty() || H.Topic.Equals(Rest, ESearchCase::IgnoreCase) ? 1 : 0; return N(Found); }
 		if (Head == TEXT("opinion")) return Dl->TalkWindow() ? Yes(Dl->TalkWindow()->OpinionText()) : No(TEXT("no conversation is open"));
 		if (Head == TEXT("journal-topics") || Head == TEXT("journal-links"))

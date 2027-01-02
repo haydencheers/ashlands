@@ -11,6 +11,7 @@
 class UAshPoseComponent;
 class UAshReferenceComponent;
 namespace ash::esm { class WorldDatabase; struct BaseObject; }
+namespace ash::dialogue { class DialogueDatabase; }
 
 namespace AshRide
 {
@@ -24,6 +25,8 @@ namespace AshRide
 	extern ASHRUNTIME_API const TCHAR* const kSaddle;  // the id of the thing
 	void AddThings(ash::esm::WorldDatabase& Db);
 	bool Sells(const ash::esm::BaseObject* Who);
+	extern ASHRUNTIME_API const TCHAR* const kTopic;   // what one asks about
+	void AddTalk(ash::dialogue::DialogueDatabase& To);
 	void Give(const UObject* Context, const FString& Beast);
 	bool CanSaddle(const UAshReferenceComponent* R, bool* bStill = nullptr);  // of a kind that can be ridden, nobody's, and one has a saddle
 	bool Saddle(UAshReferenceComponent* R);

@@ -544,6 +544,7 @@ void UAshDialogueSubsystem::RefreshTopics()
 	UAshReferenceComponent* R = Speaker.Get();
 	if (!S || !R || !Window.IsValid()) return;
 	std::vector<std::string> Known;
+	KnownTopics.Add(AshRide::kTopic);  // everybody knows that much; few have something to say of it
 	for (const FString& T : KnownTopics)
 	{
 		const FString* Name = TopicNames.Find(T);

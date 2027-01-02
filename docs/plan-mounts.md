@@ -1,4 +1,6 @@
-# Mounts
+# Mounts: the plan, and how it is made
+
+**For players: [mounts.md](mounts.md).**
 
 A plan, 2 January 2027. **The first four steps are done.** One can buy a guar, catch a kagouti, ride, call, and load them. What is left is the fifth. The wish is the owner's: crossing Vvardenfell on foot is slow. A mount one can call, that carries things as well: slow ones much, fast ones little. Guar and kagouti are named; whether one buys or catches them was left open.
 Where it says *(proposed)*, it is our idea and waits for the owner.
@@ -60,7 +62,7 @@ The rider was tied to one bone of the back, and the skin there is moved by sever
 - **For sale:** a guar, broken in and saddled, about 900 gold; a saddle, about 150. Opinion and haggling move the price. Bought outdoors it is brought running; indoors it waits to be called.
 - **Catching:** a saddle in the bag, and a wild guar, alit or kagouti that keeps still: paralysed, calmed, commanded, or knocked out with fists. Then the use button; two and a half seconds later it is yours. If it comes to itself before that it shakes the saddle off, which is not lost. The ill and the blighted take none, nor do beasts that have a name or an owner's pack.
 - The saddle is a thing of our own. In the bag it has the picture of a folded guar hide, for the original has no saddle.
-- **Nothing in the game tells of all this yet** but the words under a beast when one carries a saddle.
+- **People tell of it:** *beasts to ride* is a topic of our own (`AshRide::AddTalk`). Herders say how it is done; those who meet travellers say who sells near by, in nine towns by name. M'aiq's own word on mounts is the original's and stays.
 
 ## The call, the bags and saves, as they are built
 - **Call:** B, or LT held and the right stick pressed. It comes from behind one's back, out of sight, 6 to 26 m off, and stops beside one. Not indoors, not from the water, not while anybody fights. The one ridden last comes.

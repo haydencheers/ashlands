@@ -204,7 +204,7 @@ run Player->Cast "paralysis" "kagouti"
 pause 0.3
 face kagouti
 pause 0.3
-expect focus ~ to saddle
+expect focus ~ to saddle)
 press E
 wait mine == 1 within 6
 expect item ash_saddle == 0
@@ -256,6 +256,55 @@ run @kagouti: ModCurrentFatigue -398
 press F
 wait weapon-ready == 1 within 3
 face kagouti
-until focus ~ to saddle do Ash.Attack 0.2 every 0.8 within 15
+until focus ~ to saddle) do Ash.Attack 0.2 every 0.8 within 15
 press E
 wait mine == 1 within 8
+
+# One hears of it in the first town, and from who sells them how it is done.
+case: people-tell-where-to-get-a-mount
+cell: Seyda Neen, Arrille's Tradehouse
+do Ash.Talk arrille
+wait speaker == arrille within 5
+ask beasts to ride
+expect said ~ Llovyn Andus
+do Ash.Goodbye
+go outdoors by 14354 -57300 400
+run Player->SetHealth 9000
+wait here llovyn andus >= 1 within 10
+do Ash.Talk llovyn andus
+wait speaker == llovyn andus within 5
+ask beasts to ride
+expect said ~ Keep the beast still
+do Ash.Goodbye
+
+# The liar keeps his joke.
+case: maiq-on-mounts
+cell: Vivec, Arena Pit
+run PlaceAtPC "m'aiq" 1 120 0
+wait here m'aiq >= 1 within 3
+do Ash.Talk m'aiq
+wait speaker == m'aiq within 5
+run AddTopic "mounts"
+ask mounts
+expect said ~ silt-strider
+
+# What docs/mounts.md says to do with the console, as it says.
+case: the-kit-catches-a-kagouti
+cell: Seyda Neen, Arrille's Tradehouse
+go outdoors by 9000 -58000 2500
+run Player->SetHealth 9000
+pause 4
+do Ash.SaddleKit
+expect item ash_saddle == 1
+expect item sc_psychicprison == 5
+do Ash.Wild kagouti
+wait here kagouti >= 1 within 5
+wait distance kagouti < 300 within 12
+face kagouti
+do Ash.Cast item:sc_psychicprison
+pause 1.5
+face kagouti
+pause 0.3
+expect focus ~ to saddle)
+press E
+wait mine == 1 within 6

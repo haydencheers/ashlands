@@ -1727,7 +1727,8 @@ TSharedPtr<SAshTravelMap> UAshMapSubsystem::TravelMap(TArray<FAshStop> Stops, FV
 	Stops.RemoveAll([&](const FAshStop& S) { return !World.IsInside(S.At); });
 	// In a house one is where its door is: who was brought there by a guide was last outdoors in another town.
 	FVector2D Me = LastOutside;
-	if (const UAshQuestSubsystem* Ways = GetGameInstance()->GetSubsystem<UAshQuestSubsystem>(); Ways && !QuestCell.IsEmpty()) Ways->DoorOf(QuestCell, Me);
+	if (const UAshQuestSubsystem* Ways = GetGameInstance()->GetSubsystem<UAshQuestSubsystem>(); Ways)
+		if (const FString Room = FAshCellBuilder::InteriorName(GetGameInstance()->GetWorld()); !Room.IsEmpty()) Ways->DoorOf(Room, Me);  // (not what was noted last: that may be the place before)
 	if (Stops.IsEmpty() || !World.IsInside(Me)) return nullptr;
 	BuildClear();
 	TSharedRef<SAshTravelMap> Map = SNew(SAshTravelMap);

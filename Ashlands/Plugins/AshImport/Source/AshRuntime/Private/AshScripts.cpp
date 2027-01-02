@@ -1026,6 +1026,7 @@ void UAshScriptSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 			AshMods::Note(FPaths::GetCleanFilename(UTF8_TO_TCHAR(File->fileName().c_str())), UTF8_TO_TCHAR(Err.c_str()));
 		}
 	}
+	AshRide::AddTalk(*Dialogue);
 	Session = std::make_unique<ash::dialogue::Session>(*Dialogue, *Db);
 	Host = new FAshUnrealHost(*this);
 	Vm = std::make_unique<ash::script::Vm>(*Host, *Library);

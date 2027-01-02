@@ -199,6 +199,9 @@ public:
     // False if something in it made no sense: that alone is left out, `err` says how much and the first of it.
     bool addFile(const esm::EsmFile& file, uint16_t fileIndex, std::string& err);
 
+    // A line of this game's own, after all that the files have for the topic.
+    void addOwn(std::string_view topic, Response r);
+
     const Topic* find(std::string_view id) const;
     const std::vector<Topic>& topics() const { return topics_; }
     const MergeStats& stats() const { return stats_; }

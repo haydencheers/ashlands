@@ -7,6 +7,7 @@
 #include "AshCombat.h"
 #include "AshInventory.h"
 #include "AshMagic.h"
+#include "ash/dialogue/Dialogue.h"
 #include "ash/esm/WorldDatabase.h"
 #include "AshMessages.h"
 #include "AshScripts.h"
@@ -299,6 +300,47 @@ bool AshRide::Sells(const ash::esm::BaseObject* Who)
 	static const char* const Farmers[] = {"llovyn andus", "ulvil llothas", "abishpulu shand", "gaden folvyn"};
 	for (const char* F : Farmers) if (ash::esm::toLowerAscii(Who->id) == F) return true;
 	return false;
+}
+
+const TCHAR* const AshRide::kTopic = TEXT("beasts to ride");
+
+// Who keeps beasts says how it is done; who meets travellers says where the next of them is. The words are ours.
+void AshRide::AddTalk(ash::dialogue::DialogueDatabase& To)
+{
+	int32 Count = 0;
+	const auto Say = [&](const char* Actor, const char* Class, const char* Cell, const char* Text, const char* Result = "")
+	{
+		ash::dialogue::Response R;
+		R.id = "ash_ride_" + std::to_string(++Count);
+		R.actor = Actor;
+		R.cls = Class;
+		R.cell = Cell;
+		R.text = Text;
+		R.result = Result;
+		To.addOwn(TCHAR_TO_UTF8(kTopic), std::move(R));
+	};
+	static const char* const kHow = "You want to ride? Then begin with a guar. Mine are broken in and come with a saddle. A guar runs no faster than you do, but it does not tire, and it carries more than three men. "
+		"If it is speed you want, you need a wild one: an alit, or a kagouti, if you are brave. Nobody sells you those. Buy a saddle from me and take it out to where they live. Keep the beast still, "
+		"with a spell that paralyzes or calms it, or with your fists until it lies there. Then put the saddle on, quickly. The sick ones will not bear it. And once a beast is yours, call it, and it comes.";
+	for (const char* Who : {"llovyn andus", "ulvil llothas", "abishpulu shand", "gaden folvyn"}) Say(Who, "", "", kHow);
+	Say("", "Herder", "", kHow);
+	struct FPlace { const char *Cell, *Text, *Result; };
+	static const FPlace Places[] = {
+		{"Seyda Neen", "Tired of walking already? Farmers and herders sell guar that carry a rider. The nearest I know of is Llovyn Andus. He keeps his just east of Pelagiad, north of here.", "ShowMap \"Pelagiad\""},
+		{"Pelagiad", "You have not far to go for that. Llovyn Andus keeps guar a little east of town, and sells them saddled. Ask him how the wild ones are caught, too.", "ShowMap \"Pelagiad\""},
+		{"Balmora", "There is no stable in Balmora. The herder Glonagoth at Hla Oad has guar, to the southwest, and Llovyn Andus by Pelagiad, to the south. They sell them saddled.", "ShowMap \"Hla Oad\""},
+		{"Vivec", "Not in the cantons! But on the plantations just north of the city they herd guar, and Fevasa Saryon or Irvama Othrelas will sell you one that bears a saddle.", ""},
+		{"Suran", "The plantations west of here have herders: Irvama Othrelas, and Fevasa Saryon further on. They sell guar that bear a saddle.", ""},
+		{"Ald-ruhn", "Ask for Tuundir in the Ald Skar Inn. He is a herder, and sells guar that bear a saddle. Out here people ride wilder things as well, those who can catch them.", ""},
+		{"Gnisis", "Abishpulu Shand keeps guar on his land here, and sells them saddled.", ""},
+		{"Vos", "Ulvil Llothas has guar on his farm here. He will sell you one, with a saddle.", ""},
+		{"Hla Oad", "Glonagoth herds guar right outside. He sells them saddled.", ""},
+	};
+	static const char* const Tellers[] = {"Publican", "Trader Service", "Trader", "Merchant", "Pawnbroker", "Caravaner", "Shipmaster", "Guild Guide", "Scout", "Hunter", "Commoner", "Farmer", "Guard"};
+	for (const FPlace& P : Places) for (const char* T : Tellers) Say("", T, P.Cell, P.Text, P.Result);
+	for (const char* T : Tellers)
+		if (FCStringAnsi::Strcmp(T, "Guard") != 0 && FCStringAnsi::Strcmp(T, "Commoner") != 0)
+			Say("", T, "", "People ride guar, if they can pay for one. Any herder sells them, and some farmers. There are herders by Hla Oad, in the plantations between Pelagiad and Suran, in Ald-ruhn, and in every camp of the Ashlanders. Ask one of them about the wild ones. They know how it is done.");
 }
 
 void AshRide::Give(const UObject* Context, const FString& Beast)
@@ -758,4 +800,22 @@ static FAutoConsoleCommandWithWorldAndArgs GAshMountCmd(TEXT("Ash.Mount"), TEXT(
 		const FString Kind = Args.IsEmpty() ? TEXT("guar") : Args[0];
 		GEngine->Exec(W, *FString::Printf(TEXT("Ash.Run PlaceAtPC \"%s\" 1 220 0"), *Kind));
 		GEngine->Exec(W, *FString::Printf(TEXT("Ash.Mine %s"), *Kind));
+	}));
+
+// Ash.Wild [kagouti|alit|guar]: a wild one some way before you, to be caught.
+static FAutoConsoleCommandWithWorldAndArgs GAshWildCmd(TEXT("Ash.Wild"), TEXT("Ash.Wild [kagouti|alit|guar]: a wild one ten metres before you, to catch"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
+	{
+		if (W) GEngine->Exec(W, *FString::Printf(TEXT("Ash.Run PlaceAtPC \"%s\" 1 760 0"), Args.IsEmpty() ? TEXT("kagouti") : *Args[0]));
+	}));
+
+// Ash.SaddleKit: a saddle, and what keeps a beast still.
+static FAutoConsoleCommandWithWorldAndArgs GAshSaddleKitCmd(TEXT("Ash.SaddleKit"), TEXT("Ash.SaddleKit: a saddle, five scrolls each that hold a beast and make it obey, and the spells that calm and paralyze"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
+	{
+		if (!W) return;
+		for (const TCHAR* Line : {TEXT("Player->AddItem \"ash_saddle\" 1"), TEXT("Player->AddItem \"sc_psychicprison\" 5"), TEXT("Player->AddItem \"sc_lesserdomination\" 5"),
+				TEXT("Player->AddSpell \"calm creature\""), TEXT("Player->AddSpell \"paralysis\"")})
+			GEngine->Exec(W, *FString::Printf(TEXT("Ash.Run %s"), Line));
+		if (UAshMessageSubsystem* M = UAshMessageSubsystem::Get(W)) M->Show(TEXT("A saddle, and scrolls and spells to keep a beast still."));
 	}));

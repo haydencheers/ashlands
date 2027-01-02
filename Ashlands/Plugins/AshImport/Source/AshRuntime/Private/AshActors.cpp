@@ -1,4 +1,5 @@
 #include "AshActors.h"
+#include "AshOptions.h"
 #include "AshRide.h"
 #include "AshDrift.h"
 #include "AshWear.h"
@@ -44,6 +45,7 @@
 #include "ash/esm/Actors.h"
 #include "ash/esm/WorldDatabase.h"
 #include "ash/items/Items.h"
+#include "ash/nif/Flesh.h"
 #include "ash/nif/Joints.h"
 #include "ash/nif/NifAnimation.h"
 #include "ash/nif/NifMoving.h"
@@ -327,7 +329,7 @@ float UAshPoseComponent::LowestFoot(const TArray<FTransform>& At) const
 	const FSkeletalMeshRenderData* Made = Of ? Of->GetResourceForRendering() : nullptr;
 	if (!Made || Made->LODRenderData.IsEmpty() || At.Num() != Of->GetRefSkeleton().GetNum()) return MAX_flt;
 	const FReferenceSkeleton& Ref = Of->GetRefSkeleton();
-	const FSkeletalMeshLODRenderData& L = Made->LODRenderData[0];
+	const FSkeletalMeshLODRenderData& L = Made->LODRenderData.Last();  // the simplest: its corners are the original's, and they are where the surface is farthest out
 	TArray<FMatrix44f> Now;
 	TArray<bool> bFoot;
 	for (int32 I = 0; I < Ref.GetNum(); ++I)
@@ -870,13 +872,33 @@ void ActorTangents(const ash::nif::MeshPart& P, const FVector3f* At, const FVect
 }
 }  // namespace
 
-static TAutoConsoleVariable<int32> CVarSoftJoints(TEXT("ash.SoftJoints"), 0, TEXT("Limbs of people and beasts bend at their joints (1), or are stiff pieces as in the original (0); for who is put together from now on"));
 
 USkeletalMesh* UAshAssetSubsystem::BuildSkinnedMesh(const std::vector<ash::nif::SkinnedModel>& Given)
 {
 	if (Given.empty()) return nullptr;
 	std::vector<ash::nif::SkinnedModel> Levels = Given;
-	if (CVarSoftJoints.GetValueOnGameThread()) for (ash::nif::SkinnedModel& M : Levels) ash::nif::softenJoints(M);
+	if (AshOptions::RoundBodies())
+	{
+		const double T0 = FPlatformTime::Seconds();
+		for (ash::nif::SkinnedModel& M : Levels) ash::nif::softenJoints(M);
+		// Near by each edge is cut twice, some steps off once, and far away it is as it was. What a beast's own movements do to its shape is known for one level only.
+		const bool bBends = std::any_of(Levels[0].parts.begin(), Levels[0].parts.end(), [](const ash::nif::ModelPart& P) { return !P.mesh.bends.empty(); });
+		if (Levels.size() == 1 && !bBends)
+		{
+			ash::nif::SkinnedModel Once = Levels[0];
+			if (ash::nif::roundFlesh(Once))
+			{
+				ash::nif::SkinnedModel Twice = Once;
+				if (ash::nif::roundFlesh(Twice)) Levels.insert(Levels.begin(), std::move(Twice));
+				Levels.insert(Levels.end() - 1, std::move(Once));
+			}
+		}
+		else for (ash::nif::SkinnedModel& M : Levels) ash::nif::roundFlesh(M);
+		static double All = 0;
+		static int32 Many = 0;
+		All += FPlatformTime::Seconds() - T0;
+		UE_LOG(LogAshActors, Verbose, TEXT("Rounder bodies: %d so far, %.1f ms each"), ++Many, All * 1000.0 / Many);
+	}
 	const ash::nif::SkinnedModel& Model = Levels[0];
 	// Unreal needs one root: "AshRoot" (identity) parents the file's roots, so model bone i is bone i + 1.
 	FReferenceSkeleton RefSkel;

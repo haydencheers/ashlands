@@ -4,6 +4,7 @@
 #include <array>
 #include <cctype>
 #include <cmath>
+#include <map>
 
 namespace ash::nif {
 
@@ -62,6 +63,8 @@ int softenJoints(SkinnedModel& m, const JointOptions& o) {
         j.reach = std::min(o.reach, o.share * std::min(in, out));
         if (j.reach > 0.5f) joints.push_back(j);
     }
+    std::vector<std::vector<VertexWeights>> was;
+    for (const ModelPart& p : m.parts) was.push_back(p.weights);
     int changed = 0;
     for (ModelPart& p : m.parts) {
         if (p.weights.empty() || p.weights.size() != p.mesh.positions.size()) continue;
@@ -87,6 +90,28 @@ int softenJoints(SkinnedModel& m, const JointOptions& o) {
         }
         changed += did;
     }
+    // Where two pieces met and went together, and now would not (one of them bends with a skin, or is no limb), both go as they did.
+    std::map<std::array<int, 3>, std::vector<std::pair<size_t, size_t>>> places;
+    for (size_t i = 0; changed && i < m.parts.size(); ++i)
+        for (size_t v = 0; v < m.parts[i].weights.size() && v < m.parts[i].mesh.positions.size(); ++v) {
+            const Vec3& p = m.parts[i].mesh.positions[v];
+            places[{int(std::lround(p[0] * 32)), int(std::lround(p[1] * 32)), int(std::lround(p[2] * 32))}].push_back({i, v});
+        }
+    const auto apart = [](const VertexWeights& a, const VertexWeights& b) {
+        float d = 0;
+        for (const auto* from : {&a, &b})
+            for (const auto& [k, w] : *from) { float o = 0; for (const auto& [l, x] : from == &a ? b : a) if (k == l) o += x; d = std::max(d, std::abs(w - o)); }
+        return d;
+    };
+    for (const auto& [k, all] : places)
+        for (size_t x = 0; x < all.size(); ++x)
+            for (size_t y = x + 1; y < all.size(); ++y) {
+                const auto& [i, v] = all[x];
+                const auto& [j, w] = all[y];
+                if (apart(was[i][v], was[j][w]) > 0.02f || apart(m.parts[i].weights[v], m.parts[j].weights[w]) < 0.02f) continue;
+                for (const auto& [part, corner] : all) m.parts[part].weights[corner] = was[part][corner];
+                x = y = all.size();
+            }
     return changed;
 }
 

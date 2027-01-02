@@ -154,6 +154,8 @@ void AshOptions::ToggleSmoothModels()
 	Write(TEXT("SmoothModels"), SmoothModels() ? 0.f : 1.f);
 	for (TObjectIterator<UAshAssetSubsystem> It; It; ++It) if (!It->IsTemplate() && It->GetGameInstance()) It->SetSmooth(SmoothModels());
 }
+bool AshOptions::RoundBodies() { return Read(TEXT("RoundBodies"), 1.f) > 0.f; }
+void AshOptions::ToggleRoundBodies() { Write(TEXT("RoundBodies"), RoundBodies() ? 0.f : 1.f); }
 bool AshOptions::RealFire() { return Read(TEXT("RealFire"), 1.f) > 0.f; }
 void AshOptions::ToggleRealFire()
 {

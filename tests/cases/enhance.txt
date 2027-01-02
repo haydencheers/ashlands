@@ -38,6 +38,7 @@ do Ash.OptionPick Size
 do Ash.OptionPick Show them
 expect option-note Show them == on
 do Ash.OptionPick Show them
+expect option-note Rounder people == on
 expect option-note Rounder shapes == off
 do Ash.OptionPick Rounder shapes
 expect option-note Rounder shapes == on

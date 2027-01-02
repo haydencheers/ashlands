@@ -645,6 +645,9 @@ void UAshEnhance::Fill(const TSharedRef<SAshListWindow>& W, TFunction<void()> Ba
 	Rows.Add({TEXT("Rounder shapes"), 0, !bMaking, [Again]() { AshOptions::ToggleSmoothModels(); Again(); }});
 	Switch(Rows.Last(), AshOptions::SmoothModels());
 	Rows.Last().Tip = TEXT("Plates, bowls, barrels, pillars and arches get more corners and look round. Nothing has to be made for it. (The same switch is in the options.)");
+	Rows.Add({TEXT("Rounder people and animals"), 0, !bMaking, [Again]() { AshOptions::ToggleRoundBodies(); Again(); }});
+	Switch(Rows.Last(), AshOptions::RoundBodies());
+	Rows.Last().Tip = TEXT("Limbs, clothes and armour have round outlines, and elbows and knees bend softly. Near by only: far off everybody is as in the original. Counts for whoever comes into sight from now on.");
 	Rows.Add({TEXT("Remove what was made"), 0, Files > 0 && !bMaking && !Busy, [this, Again]() { Remove(); Again(); }});
 	Rows.Last().Note = FString::Printf(TEXT("%.1f GB"), double(Bytes) / 1e9);
 	Rows.Last().Tip = TEXT("Deletes the finer pictures and stones of this size. The game's own were never touched.");

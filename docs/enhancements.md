@@ -10,6 +10,7 @@ The original's pictures are small: 95 in a hundred have 256 points to a side or 
 |---|---|
 | Size | *Twice* is most of what there is to see. *Four times* shows a little more with your nose to the wall, and takes four times the room. Each size is made by itself. |
 | Rounder shapes | Plates, bowls, goblets, barrels, pillars and arches get more corners and look round. Works at once, nothing is made for it. |
+| Rounder people and animals | Limbs, clothes and armour have round outlines, and elbows and knees bend softly. On from the start. Near by only; far off everybody is as in the original. Counts for whoever comes into sight from then on. |
 | Remove what was made | Deletes the files of this size. |
 | Whose | The game's own pictures, and each of your plugins. A plugin that brings land or things is on; a mod that only brings pictures is off, for they are usually better than the game's already. |
 

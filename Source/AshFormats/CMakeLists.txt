@@ -29,6 +29,7 @@ add_library(ash_formats STATIC
     src/image/Encode.cpp
     src/nif/Relief.cpp
     src/nif/Joints.cpp
+    src/nif/Flesh.cpp
     src/image/Png.cpp
     src/pack/Json.cpp
     src/pack/Glb.cpp
@@ -116,6 +117,8 @@ add_executable(scattercheck tools/scattercheck.cpp)
 add_executable(makemods tools/makemods.cpp)
 add_executable(plugincheck tools/plugincheck.cpp)
 add_executable(reliefcheck tools/reliefcheck.cpp)
+add_executable(bodycheck tools/bodycheck.cpp)
+target_link_libraries(bodycheck PRIVATE ash_formats)
 add_executable(enhancecheck tools/enhancecheck.cpp)
 target_link_libraries(enhancecheck PRIVATE ash_formats)
 target_link_libraries(reliefcheck PRIVATE ash_formats)

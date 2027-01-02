@@ -73,6 +73,8 @@ ASHRUNTIME_API bool SmoothModels();      // the originals' models rounded as the
 ASHRUNTIME_API bool RealFire();        // flames with depth instead of flat pictures
 ASHRUNTIME_API void ToggleRealFire();
 ASHRUNTIME_API void ToggleSmoothModels();
+ASHRUNTIME_API bool RoundBodies();       // people and beasts, what they wear, rounder and with soft joints (ash/nif/Flesh.h); for who is put together from now on
+ASHRUNTIME_API void ToggleRoundBodies();
 
 // Comfort (docs/defects.md 9, 14, 15, 26, 59).
 ASHRUNTIME_API bool ShowFps();

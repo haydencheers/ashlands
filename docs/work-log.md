@@ -1380,6 +1380,13 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 - **Not tried:** cards of NVIDIA and Intel, Linux, Mac, a packaged game, the whole run with plugins (12,983 pictures with the owner's).
 - **Checked:** the whole run twice; after the second, all 4,298 pictures that could be compared were right (the farthest field of any was 23 of 255 off). Frame times and memory with and without, in Seyda Neen and indoors. Four new cases, three new tests of the format library. **The whole suite:** 1,405 passed, 1 failed (`volumes-by-kind`, a menu was open still; passed three times alone).
 
-### People and beasts: joints, a first step (2 January 2027)
-- **Asked for by the owner:** make them look less clunky. **Tried:** near an elbow, wrist, knee, ankle and hip both pieces share the two bones (`ash/nif/Joints.h`). With shoulders as well those became spikes, so they stay as they were.
-- **Seen on a bare body, sneaking and striking:** the elbow is a little better, no more. The seam at the shoulder and the edges of the limbs stand out far more. **Switched off** (`ash.SoftJoints 1` turns it on for who is put together afterwards) until those are done. Beasts were not looked at.
+### People and beasts: rounder, with soft joints (2 January 2027)
+- **Asked for by the owner:** make them look less clunky; then to go on with shoulders and limbs. The owner thought armour would have to be fitted anew for it. It does not: in the original a piece of armour stands in the place of the limb, so skin, clothes and armour go by one rule, and no corner of the original moves.
+- **Joints** (`ash/nif/Joints.h`): near an elbow, wrist, knee, ankle and hip both pieces share the two bones. By itself hardly to be seen. Shoulders became spikes from it and stay as they were.
+- **Rounder** (`ash/nif/Flesh.h`): each edge that is lit as round is cut in two and its middle moved out to where the light says the surface is. Once was not enough, the corners still showed; twice is. Near by twice, from some 6 m once, from some 16 m as in the original. Beasts whose own movements change their shape once only.
+- **The owner found Caius' trunk blocky.** That second cut came of it. Drawing in the waist of trousers and gluing the rims of sleeves to the body were tried and taken out again: two or three centimetres, and arms have no open rim.
+- **Found by a new test over 273 bodies** (every creature, a twelfth of the people): in 11 a soft piece met a stiff one and would have come apart, a steam centurion and a dremora among them. There both go as they did.
+- **Seen:** bare, in clothes and robes, in Imperial, bonemold, Indoril, steel and studded leather armour; guar, kagouti, nix-hound, cliff racer, ogrim, atronachs, dremora, steam centurion. At rest, sneaking, striking. **Not looked at:** the dead, riders, one's own arms in first person.
+- **Cost:** no frame slower (Seyda Neen, 8 to 10 ms with and without); 12.6 ms for each kind of person when first seen; 230 MB more for 135 kinds.
+- A switch on the page of enhancements, on from the start.
+- **Checked:** two new tests of the format library and one over all bodies. @@SUITE@@

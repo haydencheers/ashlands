@@ -218,3 +218,38 @@ TEST(soft_joints_bend_together) {
     CHECK(of(0, 10, {0}) == 0.f && of(1, 50, {4}) > 0.4f);           // the shoulder stays as it was, the wrist goes with the hand
     for (const auto& w : m.parts[2].weights) CHECK(w.size() == 1);   // a head stays stiff
 }
+
+// ---- Rounder bodies (ash/nif/Flesh.h): a tube of six sides in two pieces that meet, and a box ----
+#include "ash/nif/Flesh.h"
+TEST(flesh_is_rounder_and_stays_closed) {
+    using namespace ash::nif;
+    SkinnedModel m;
+    for (const char* n : {"Bip01 L UpperArm", "Bip01 L Forearm"}) { SkelBone b; b.name = n; b.parent = int(m.bones.size()) - 1; m.bones.push_back(b); }
+    const auto tube = [&](uint16_t bone, float from, float to) {
+        ModelPart p;
+        for (const float x : {from, to}) for (int k = 0; k < 6; ++k) { const float a = float(k) * 3.14159265f / 3; p.mesh.positions.push_back({x, 10 * std::cos(a), 10 * std::sin(a)}); p.mesh.normals.push_back({0, std::cos(a), std::sin(a)}); p.weights.push_back({{bone, 1.f}}); }
+        for (uint16_t k = 0; k < 6; ++k) { const uint16_t n = uint16_t((k + 1) % 6); p.mesh.triangles.push_back({k, n, uint16_t(k + 6)}); p.mesh.triangles.push_back({n, uint16_t(n + 6), uint16_t(k + 6)}); }
+        m.parts.push_back(p);
+    };
+    tube(0, 0, 20); tube(1, 20, 40);
+    CHECK(roundFlesh(m));
+    const auto& s = m.parts[0].mesh;
+    CHECK_EQ(s.triangles.size(), size_t(48)); CHECK_EQ(s.normals.size(), s.positions.size()); CHECK_EQ(m.parts[0].weights.size(), s.positions.size());
+    for (size_t v = 0; v < 12; ++v) CHECK(std::abs(std::hypot(s.positions[v][1], s.positions[v][2]) - 10) < 1e-4f);  // corners stay
+    for (const auto& part : m.parts) for (const Vec3& p : part.mesh.positions) { const float r = std::hypot(p[1], p[2]); CHECK(r > 9.7f && r < 10.1f); }  // and the middles of the sides were at 8.66
+    for (const auto& part : m.parts) for (size_t v = 0; v < part.mesh.positions.size(); ++v) { const Vec3 &p = part.mesh.positions[v], &n = part.mesh.normals[v]; CHECK((p[1] * n[1] + p[2] * n[2]) / std::hypot(p[1], p[2]) > 0.98f); }
+    size_t same = 0;  // where the pieces meet they still do
+    for (const Vec3& p : m.parts[0].mesh.positions) for (const Vec3& q : m.parts[1].mesh.positions) same += p == q;
+    CHECK_EQ(same, size_t(12));
+    // A sharp edge stays one: two faces of a box, each lit by itself.
+    SkinnedModel box;
+    box.bones = m.bones;
+    ModelPart p;
+    p.mesh.positions = {{0, 0, 0}, {10, 0, 0}, {0, 10, 0}, {0, 0, 0}, {10, 0, 0}, {0, 0, 10}};
+    p.mesh.normals = {{0, 0, -1}, {0, 0, -1}, {0, 0, -1}, {0, -1, 0}, {0, -1, 0}, {0, -1, 0}};
+    p.mesh.triangles = {{0, 2, 1}, {3, 4, 5}};
+    p.weights.assign(6, {{0, 1.f}});
+    box.parts.push_back(p);
+    CHECK(roundFlesh(box));
+    for (size_t v = 0; v < box.parts[0].mesh.positions.size(); ++v) { const Vec3& q = box.parts[0].mesh.positions[v]; CHECK(q[1] >= 0 && q[2] >= 0 && (q[1] == 0 || q[2] == 0)); }
+}

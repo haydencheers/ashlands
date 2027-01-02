@@ -427,8 +427,12 @@ do Ash.Map
 wait map-open == 1 within 3
 expect map-mounts ~ Your guar at
 do Ash.Map
-go outdoors by -14336 -76800 100
+# (Inside walls: in the open a beast may come, and a guar does not come into a fight.)
+go outdoors by -10860 -72000 400
 pause 4
+# The town says that one has a map now.
+answer 0
+pause 0.5
 expect map-mounts ~ 0 on the compass
 do Ash.Map
 wait map-open == 1 within 3

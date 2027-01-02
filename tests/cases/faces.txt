@@ -68,17 +68,18 @@ cell: Seyda Neen, Arrille's Tradehouse
 run PlaceAtPC "fargoth" 1 120 0
 wait here fargoth == 1 within 5
 face fargoth
-expect levels fargoth == 1
+# (Two more of the original's than the one it has: rounder near by.)
+expect levels fargoth == 3
 do Ash.Packs add tests/packs-people
 expect levels fargoth == 2
 expect face fargoth == 1
 # Whom no pack touches keeps what they had.
-expect levels arrille == 1
+expect levels arrille == 3
 run "fargoth"->Say "Vo\w\m\Hlo_WM001.mp3" ""
 wait mouth fargoth > 0.4 within 4
 wait eyes fargoth > 0.5 within 8
 do Ash.Packs off
-expect levels fargoth == 1
+expect levels fargoth == 3
 expect face fargoth == 1
 do Ash.Packs on
 expect levels fargoth == 2

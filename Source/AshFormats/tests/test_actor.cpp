@@ -732,3 +732,61 @@ TEST(heads_have_faces) {
     CHECK(people > 2000);
     CHECK_EQ(without, size_t(0));
 }
+
+// Soft joints and rounder bodies (ash/nif/Joints.h, Flesh.h) on everybody the game has: where two pieces met and went together they still do.
+#include "ash/nif/Flesh.h"
+#include "ash/nif/Joints.h"
+TEST(bodies_open_nowhere) {
+    if (ashtest::dataDir().empty()) { ashtest::g_skipped = true; return; }
+    using namespace ash::nif;
+    std::string err;
+    ash::esm::WorldDatabase all;
+    CHECK(all.addFile(ashtest::dataDir() + "/Morrowind.esm", err));
+    ash::bsa::ArchiveSet set;
+    for (const char* n : {"Morrowind.bsa", "Tribunal.bsa", "Bloodmoon.bsa"}) set.add(ashtest::dataDir() + "/" + n, err);
+    const auto load = [&](const std::string& model, NifFile& nif) { std::vector<uint8_t> b; NifError e; return set.read("meshes/" + model, b, err) && nif.parse(b.data(), b.size(), e); };
+    size_t bodies = 0, torn = 0, people = 0;
+    std::set<std::string> seen;
+    for (const auto& [key, who] : all.baseObjects()) {
+        if (!who.actor) continue;
+        SkinnedModelBuilder builder;
+        const bool person = who.type == ash::esm::BaseType::Npc;
+        NifFile bones;
+        if (person) {
+            if (++people % 12) continue;  // a twelfth of them
+            const ash::esm::NpcLook look = ash::esm::resolveNpc(all, who);
+            if (!load(look.skeleton, bones)) continue;
+            builder.setSkeleton(bones, look.skeleton);
+            for (const auto& part : look.parts) {
+                NifFile nif;
+                SkinnedModelBuilder::AddOptions o;
+                o.attachBone = part.node; o.mirrorX = part.left; o.shapePrefix = std::string("Tri ") + part.node;
+                if (load(part.model, nif)) builder.addMeshes(nif, o, part.model);
+            }
+        } else {
+            if (!seen.insert(who.model).second || !load(who.model, bones)) continue;
+            builder.setSkeleton(bones, who.model);
+            builder.addMeshes(bones, {}, who.model);
+        }
+        SkinnedModel m = builder.build();
+        const SkinnedModel was = m;
+        softenJoints(m);
+        struct Corner { const VertexWeights *before, *after; };
+        std::map<std::array<int, 3>, std::vector<Corner>> places;
+        for (size_t i = 0; i < m.parts.size(); ++i)
+            for (size_t v = 0; v < m.parts[i].mesh.positions.size(); ++v) {
+                const Vec3& p = m.parts[i].mesh.positions[v];
+                places[{int(std::lround(p[0] * 32)), int(std::lround(p[1] * 32)), int(std::lround(p[2] * 32))}].push_back({&was.parts[i].weights[v], &m.parts[i].weights[v]});
+            }
+        const auto apart = [](const VertexWeights& a, const VertexWeights& b) { float d = 0; for (const auto& [k, w] : a) { float o = 0; for (const auto& [l, x] : b) if (k == l) o += x; d += std::abs(w - o); } return d; };
+        size_t open = 0;
+        for (const auto& [k, c] : places) for (size_t j = 1; j < c.size(); ++j) open += apart(*c[0].before, *c[j].before) < 0.02f && apart(*c[0].after, *c[j].after) > 0.05f;
+        ++bodies;
+        if (open && ++torn < 8) std::printf("    opens: %s, %zu places\n", key.c_str(), open);
+        CHECK(!roundFlesh(m) || m.parts.size() == was.parts.size());
+        for (const ModelPart& p : m.parts) for (const Vec3& v : p.mesh.positions) if (!(std::abs(v[0]) < 2000 && std::abs(v[1]) < 2000 && std::abs(v[2]) < 2000)) { CHECK(false); break; }
+    }
+    std::printf("    %zu bodies, %zu open somewhere\n", bodies, torn);
+    CHECK(bodies > 250);
+    CHECK_EQ(torn, size_t(0));
+}

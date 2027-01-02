@@ -308,3 +308,43 @@ pause 0.3
 expect focus ~ to saddle)
 press E
 wait mine == 1 within 6
+
+# The same with the others one can catch.
+case: the-kit-catches-a-wild-guar
+cell: Seyda Neen, Arrille's Tradehouse
+go outdoors by 9000 -58000 2500
+run Player->SetHealth 9000
+pause 4
+do Ash.SaddleKit
+do Ash.Wild guar
+wait here guar >= 1 within 5
+do Ash.Face guar 150
+pause 0.5
+do Ash.Cast item:sc_psychicprison
+pause 1.5
+face guar
+pause 0.3
+expect focus ~ to saddle)
+press E
+wait mine == 1 within 6
+expect item ash_saddle == 0
+
+# The same with the others one can catch.
+case: the-kit-catches-a-wild-alit
+cell: Seyda Neen, Arrille's Tradehouse
+go outdoors by 9000 -58000 2500
+run Player->SetHealth 9000
+pause 4
+do Ash.SaddleKit
+do Ash.Wild alit
+wait here alit >= 1 within 5
+do Ash.Face alit 150
+pause 0.5
+do Ash.Cast item:sc_psychicprison
+pause 1.5
+face alit
+pause 0.3
+expect focus ~ to saddle)
+press E
+wait mine == 1 within 6
+expect item ash_saddle == 0

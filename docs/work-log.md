@@ -1361,3 +1361,8 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 - It lies in the branch `surface-depth` (`Ash.Depth 0` to `3`). Its cost was not measured. **Next, if the owner wants it:** enlarging the pictures themselves with an open model.
 - **No overlap with the art project:** that one makes new pictures and models and touches no original.
 - **The whole suite:** 1,401 passed, 1 failed (`field-of-view-is-used`, a menu was open still; passed twice alone).
+
+### Larger pictures by open models: a trial (2 January 2027)
+- **Asked for by the owner:** the best model for a house and a guard, for emblems and banners as well, for all makers of cards; later a screen in the menu that does it on the player's computer. **Downloads were allowed by the owner.** They came from the makers' own releases on GitHub and from NuGet; those releases name no check sums, the sizes agree. They lie outside the repository.
+- **Result and plan:** [plan-enhancements.md](plan-enhancements.md). Two models, each for its kinds of pictures. **Seen** in Balmora and the Census office, beside the originals.
+- **A mistake on the way:** the first comparison in the game showed no difference because the larger pictures were not taken at all (`.tga` beside the original's `.dds`).

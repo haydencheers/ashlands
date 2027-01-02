@@ -52,6 +52,7 @@ class ASHRUNTIME_API UAshRideComponent : public UActorComponent
 {
 	GENERATED_BODY()
 public:
+	void Keep(AActor* Beast) const;  // where it stands now is where it is found again
 	UAshRideComponent();
 	// Puts the one this belongs to on that beast.
 	void Mount(AActor* Beast);
@@ -78,7 +79,6 @@ private:
 	FAshHide Hide;
 	TArray<FAshHideSpot> Under;  // the spots of the hide that carry them
 	FVector HipsAt = FVector::ZeroVector;  // as the beast stands in its file
-	void Keep(AActor* Beast) const;  // where it stands now is where it is found again
 	bool bRiding = false, bWasBehind = false;
 	float Yaw = 0.f, Speed = 0.f, Foot = 0.f, Pitch = 0.f, CellIn = 0.f, Said = 0.f;
 	float WasRadius = 34.f, WasHalf = 90.f;

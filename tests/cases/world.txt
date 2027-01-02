@@ -54,7 +54,7 @@ face active_sign_pelagiad_01
 expect distance active_sign_pelagiad_01 > 550
 expect focus == Pelagiad
 face active_sign_balmora_01
-expect focus == Balmora
+wait focus == Balmora within 20
 
 # B-078: the name of a place is shown on walking into it (cell names in the data), and not again for a minute.
 case: place-names

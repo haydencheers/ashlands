@@ -1120,7 +1120,7 @@ void UAshCombatSubsystem::LandPlayerSwing()
 		if (const UAshReferenceComponent* R = RefOf(C->GetOwner()); R && R->IsDisabled()) continue;
 		FVector Origin, Extent;
 		C->GetOwner()->GetActorBounds(true, Origin, Extent);
-		const FVector Closest = FBox(Origin - Extent, Origin + Extent).GetClosestPointTo(Eye);
+		const FVector Closest = C->Nearest(Eye);
 		const FVector To = Closest - Eye;
 		const float Dist = float(To.Size());
 		if (Dist > Reach) continue;

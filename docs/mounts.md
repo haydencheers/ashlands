@@ -35,7 +35,8 @@ If it comes to itself before that it shakes the saddle off, and you keep the sad
 | Call it | LT held, and press the right stick | B |
 | Walk or run, look, change the view | as on foot | as on foot |
 
-- **You whistle, and it answers** with its own cry from where it is. It comes running from out of sight. It does not hear you indoors, from the water, or while anybody fights.
+- **You whistle, and it answers** with its own cry from where it is. It comes running from out of sight. It does not hear you indoors or from the water. A guar does not come while anybody fights; a kagouti or an alit does.
+- **A kagouti and an alit fight for you:** near by, they go for whoever goes for you, and stand still again when it is over. A guar keeps out of it, as it does in the wild.
 - Drawing a weapon, striking or sneaking gets you off: one fights on one's own feet.
 - It stops before deep water, and does not go indoors. It waits where you leave it.
 - It cannot be hurt or lost. The one you rode last comes when you call; the others stay where they are.

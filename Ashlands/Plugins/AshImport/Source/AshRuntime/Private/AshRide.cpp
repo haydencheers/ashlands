@@ -172,13 +172,13 @@ void AshRide::SetMine(const UAshReferenceComponent* R)
 		// Its bags are empty: what its kind has on it when it is hunted is not for the taking.
 		if (UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(R)) Inv->InventoryOf(R) = ash::items::Inventory();
 	}
+	// It has no quarrel with anybody any more.
+	if (UAshCombatComponent* C = R->GetOwner()->FindComponentByClass<UAshCombatComponent>()) { C->StopCombat(); C->SetComponentTickEnabled(false); }
 	if (UAshWanderComponent* W = R->GetOwner()->FindComponentByClass<UAshWanderComponent>()) {
 		W->SetComponentTickEnabled(false);  // it waits where it is left
 		// Standing, not as its model lies in the file: nobody else sets it going any more.
 		if (UAshPoseComponent* Pose = R->GetOwner()->FindComponentByClass<UAshPoseComponent>(); Pose && !Pose->Playing()) if (UAshClip* Idle = Cast<UAshClip>(W->Idle)) Pose->Play(Idle, true);
 	}
-	// It has no quarrel with anybody any more.
-	if (UAshCombatComponent* C = R->GetOwner()->FindComponentByClass<UAshCombatComponent>()) { C->StopCombat(); C->SetComponentTickEnabled(false); }
 	UAshSaddleComponent::PutOn(R->GetOwner());
 }
 
@@ -221,6 +221,47 @@ static bool SetDown(AActor* Beast)
 	if (USceneComponent* Root = Beast->GetRootComponent()) Root->SetMobility(EComponentMobility::Movable);
 	Beast->SetActorLocation(FVector(At.X, At.Y, To), false, nullptr, ETeleportType::TeleportPhysics);
 	return true;
+}
+
+// Does this one fight for its rider? Those that attack on sight in the wild do; a guar does not (the owner, 2 January 2027).
+static bool Fierce(const ash::esm::BaseObject* Kind) { return Kind && Kind->actor && Kind->actor->ai.fight >= 80; }
+static bool Stands(const UObject* Context, const FString& Key)
+{
+	FString Rest, Id;
+	const UAshScriptSubsystem* Sc = UAshScriptSubsystem::Get(Context);
+	const ash::esm::WorldDatabase* D = Sc ? Sc->World() : nullptr;
+	return D && Key.Split(TEXT("#"), &Rest, &Id, ESearchCase::IgnoreCase, ESearchDir::FromEnd) && Fierce(D->findBase(TCHAR_TO_UTF8(*Id)));
+}
+
+// It goes for who goes for its rider, near by, and is a mount again when that is over.
+static bool Defends(AActor* Beast, const AAshPlayerCharacter& P)
+{
+	UAshCombatComponent* Mine = Beast->FindComponentByClass<UAshCombatComponent>();
+	const UAshReferenceComponent* R = Beast->FindComponentByClass<UAshReferenceComponent>();
+	if (!Mine || !R || !Stands(Beast, R->Key())) return false;
+	if (Mine->IsFighting() && Mine->GetTarget() && Mine->GetTarget() != &P) return true;
+	UAshCombatComponent* Foe = nullptr;
+	double Near = 2500.0;
+	for (UAshCombatComponent* C : UAshCombatComponent::All(P.GetWorld()))
+		if (C != Mine && !C->IsDead() && C->IsFighting() && C->GetTarget() == &P && C->GetOwner())
+			if (const double Far = FVector::Dist(C->GetOwner()->GetActorLocation(), P.GetActorLocation()); Far < Near && FVector::Dist(Beast->GetActorLocation(), P.GetActorLocation()) < 3500.0) { Near = Far; Foe = C; }
+	if (Foe)
+	{
+		if (GComing == Beast) GComing.Reset();
+		if (UAshPoseComponent* Pose = Beast->FindComponentByClass<UAshPoseComponent>()) Pose->Rate = 1.f;
+		Mine->SetComponentTickEnabled(true);
+		Mine->StartCombat(Foe->GetOwner(), true);
+		UE_LOG(LogTemp, Display, TEXT("Ride: it goes for %s"), *Foe->GetOwner()->GetActorNameOrLabel());
+		return Mine->IsFighting();
+	}
+	if (Mine->IsComponentTickEnabled())  // over
+	{
+		AshRide::SetMine(R);
+		if (UAshPoseComponent* Pose = Beast->FindComponentByClass<UAshPoseComponent>())
+			if (const UAshWanderComponent* W = Beast->FindComponentByClass<UAshWanderComponent>()) { Pose->Play(Cast<UAshClip>(W->Idle), true); Pose->Rate = 1.f; }
+		if (P.Ride) P.Ride->Keep(Beast);
+	}
+	return false;
 }
 
 static int32 GAnswers = 0;
@@ -525,7 +566,7 @@ bool AshRide::Call(const UObject* Context)
 	if (!GAgain) { GTries = 0; AshTone::Whistle(P->GetGameInstance()); }
 	if (!FAshCellBuilder::IsExteriorUrl(W)) return Say(TEXT("It cannot hear you in here."));
 	if (P->IsSwimming()) return Say(TEXT("Not from the water."));
-	if (const UAshCombatSubsystem* C = UAshCombatSubsystem::Get(Context); C && C->AnyoneFighting()) return Say(TEXT("It will not come while there is a fight."));
+	if (const UAshCombatSubsystem* C = UAshCombatSubsystem::Get(Context); C && C->AnyoneFighting() && !Stands(Context, GMine[0])) return Say(TEXT("It will not come while there is a fight."));
 	UAshReferenceState* State = UAshReferenceState::Get(Context);
 	if (!State) return false;
 	const FVector Me = P->GetActorLocation();
@@ -593,8 +634,8 @@ void AshRide::Tick(AActor* Beast, float DeltaTime)
 		}
 	// One that waits stands on the ground: land may come after it, and saves have some that hung in the air.
 	static TMap<TWeakObjectPtr<AActor>, double> Looked;
-	if (const double Now = P->GetWorld()->GetTimeSeconds(); GComing != Beast && !(P->IsRiding() && P->Ride->On == Beast))
-		if (double& Last = Looked.FindOrAdd(Beast, -10.0); Now - Last > 1.0 || Now < Last) { Last = Now; SetDown(Beast); }
+	if (const double Now = P->GetWorld()->GetTimeSeconds(); !(P->IsRiding() && P->Ride->On == Beast))
+		if (double& Last = Looked.FindOrAdd(Beast, -10.0); Now - Last > 1.0 || Now < Last) { Last = Now; if (!Defends(Beast, *P) && GComing != Beast) SetDown(Beast); }
 	if (GComing != Beast) return;
 	if (const UAshScriptSubsystem* Sc = UAshScriptSubsystem::Get(Beast); Sc && Sc->IsMenuMode()) return;
 	GComingFor += DeltaTime;

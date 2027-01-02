@@ -60,6 +60,8 @@ public:
 	bool bFlies = false, bSwims = false;
 	UPROPERTY() TObjectPtr<UObject> Peaceful;  // the idle of one without a wander component
 	float WaterLevel = 0.f;
+	// The point of its body nearest to here: of a beast that is measured, along it up to its nose; else where its capsule is.
+	FVector Nearest(const FVector& From) const;
 	float Lunge = 0.f, Beak = 0.f;  // of a beast: how far its hide comes as it strikes, and as it stands
 	float Snout = 0.f, Girth = 0.f;  // of a beast: how far it reaches ahead of its origin, and half its width. Nought: as slim as a person
 	float BodyMid = 0.f, BodyTop = 0.f;  // above the actor's origin, at its scale

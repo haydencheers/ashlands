@@ -1351,3 +1351,13 @@ Fable, at the owner's wish, from the logs, our code and the engine's source; not
 - **Reported, with a picture: a mount hung in the air** after one got off. It stayed where the rider's capsule was, in a fall as well, and its height over the ground was then measured from there, so that it kept hanging for good. It goes by its own feet now (the lowest of its hide as it stands), is put on the ground when one gets off, and one that waits is looked after each second, which mends those in saves.
 - **And beasts stand level on slopes,** two feet in the air. Those longer than they are high lean with the ground now, by their bones, so that saddle and rider go along: at most 28 degrees along and 18 across. Who goes upright stays upright.
 - **Reported: one has to call several times, or it never comes.** The log showed it at once: each call put the kagouti beside the player, and building it put it back to where it had last been seen, 344 m away, for the world keeps that of every creature when its land goes. Not of mounts any more. One that gets stuck comes from another side, twice, and then says so.
+- **Found by the suite: no sword reached a long beast any more.** They stand off farther since today, and a blow was measured to the capsule in their middle. It is measured to the nearest of the line from there to the nose now.
+- **A kagouti and an alit fight for their rider** (the owner's idea); a guar does not. The call works in a fight for those two.
+
+### Depth from the original's own pictures: tried and set aside (2 January 2027)
+- **Asked for by the owner:** better looks without the art project. **Tried:** heights taken from how light each picture is, for walls, things and ground, reckoned while drawing, with finer grain near by; no files, no memory. Pictures in Balmora, Seyda Neen, Arkngthand and Moonmoth, with and without.
+- **The owner sees no difference, and is right:** underfoot the ground is crisper, and from where one plays hardly anything changes; stronger, stone becomes leather. The pictures are too small: 95 in a hundred have 256 points or fewer.
+- **A shine on metal** was tried with it and taken out at once: dark iron turned grey.
+- It lies in the branch `surface-depth` (`Ash.Depth 0` to `3`). Its cost was not measured. **Next, if the owner wants it:** enlarging the pictures themselves with an open model.
+- **No overlap with the art project:** that one makes new pictures and models and touches no original.
+- **The whole suite:** 1,401 passed, 1 failed (`field-of-view-is-used`, a menu was open still; passed twice alone).

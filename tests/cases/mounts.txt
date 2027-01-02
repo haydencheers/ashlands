@@ -434,6 +434,7 @@ do Ash.Map
 wait map-open == 1 within 3
 expect map-mounts ~ Your guar at
 do Ash.Map
+wait map-open == 0 within 2
 press B
 wait tone == whistle within 1
 wait mount-answers >= 1 within 4
@@ -496,3 +497,50 @@ pause 4
 press B
 wait distance guar < 3200 within 3
 wait distance guar < 450 within 16
+
+# A kagouti goes for who attacks its rider, and is a mount again afterwards; a guar keeps out of it.
+case: a-kagouti-fights-for-its-rider
+cell: Seyda Neen, Arrille's Tradehouse
+go outdoors by 9000 -58000 2500
+run Player->SetHealth 9000
+pause 4
+do Ash.Mount kagouti
+pause 1
+run PlaceAtPC "mudcrab" 1 400 0
+wait here mudcrab >= 1 within 3
+run @mudcrab: SetHealth 300
+run @mudcrab: StartCombat Player
+wait health mudcrab < 300 within 15
+run @mudcrab: SetHealth 0
+pause 3
+expect enemy-dots == 0
+face kagouti
+press E
+wait riding == 1 within 2
+
+case: a-guar-keeps-out-of-fights
+cell: Seyda Neen, Arrille's Tradehouse
+go outdoors by 9000 -58000 2500
+run Player->SetHealth 9000
+pause 4
+do Ash.Mount guar
+pause 1
+run PlaceAtPC "mudcrab" 1 400 0
+wait here mudcrab >= 1 within 3
+run @mudcrab: SetHealth 300
+run @mudcrab: StartCombat Player
+hold health mudcrab == 300 for 5
+
+# A sword reaches a beast that stands off by the length of its head.
+case: a-sword-reaches-a-long-beast
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run Player->AddItem "iron longsword" 1
+do Ash.UseItem iron longsword
+run PlaceAtPC "nix-hound" 1 400 0
+wait here nix-hound >= 1 within 3
+run @nix-hound: SetHealth 9000
+run @nix-hound: StartCombat Player
+press F
+pause 4
+until health nix-hound < 9000 do face nix-hound then Ash.Attack 0.5 every 1.2 within 8

@@ -399,6 +399,19 @@ void UAshCombatComponent::MeasureBody()
 
 }
 
+FVector UAshCombatComponent::Nearest(const FVector& From) const
+{
+	FVector Origin, Extent;
+	GetOwner()->GetActorBounds(true, Origin, Extent);
+	const FVector Shell = FBox(Origin - Extent, Origin + Extent).GetClosestPointTo(From);
+	if (Beak <= 0.f || !Mesh) return Shell;
+	// One that stands off by the length of its head is hit on the head: blows went by its middle, and no sword reached it.
+	const FVector Ahead = -Mesh->GetComponentQuat().GetAxisY().GetSafeNormal2D();
+	const FVector Middle(GetOwner()->GetActorLocation().X, GetOwner()->GetActorLocation().Y, Origin.Z);
+	const FVector Along = FMath::ClosestPointOnSegment(From, Middle, Middle + Ahead * Beak);
+	return FVector::DistSquared(From, Along) < FVector::DistSquared(From, Shell) ? Along : Shell;
+}
+
 static constexpr float kWhoIsBitten = 34.f + 22.f;  // cm: half a person, and a little air
 
 float UAshCombatComponent::Reach() const

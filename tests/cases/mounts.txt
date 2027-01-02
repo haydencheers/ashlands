@@ -225,3 +225,37 @@ press E
 pause 3.5
 expect mine == 0
 expect item ash_saddle == 1
+
+# In the open as well, and with a calming spell.
+case: a-calm-kagouti-is-caught-outdoors
+cell: Seyda Neen, Arrille's Tradehouse
+go outdoors by 9000 -58000 2500
+run Player->SetHealth 9000
+run Player->AddItem "ash_saddle" 1
+pause 4
+run PlaceAtPC "kagouti" 1 170 0
+wait here kagouti >= 1 within 5
+pause 0.5
+run Player->Cast "calm creature" "kagouti"
+pause 0.3
+face kagouti
+pause 0.3
+press E
+wait mine == 1 within 6
+expect distance-mine < 500
+
+# And by fists, when it has no breath left.
+case: a-kagouti-is-knocked-out-and-caught
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run Player->SetHandToHand 100
+run Player->AddItem "ash_saddle" 1
+run PlaceAtPC "kagouti" 1 160 0
+wait here kagouti >= 1 within 5
+run @kagouti: ModCurrentFatigue -398
+press F
+wait weapon-ready == 1 within 3
+face kagouti
+until focus ~ to saddle do Ash.Attack 0.2 every 0.8 within 15
+press E
+wait mine == 1 within 8

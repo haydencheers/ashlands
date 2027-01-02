@@ -68,6 +68,7 @@ stops a game from being finished, but nobody has yet played one from beginning t
 - **Travel on a map.** Whoever drives a silt strider, sails or guides you shows on a small map where the journey can go.
 - **Bodies with weight.** The dead go limp, can be dragged, and float in water ([docs/bodies.md](docs/bodies.md)). Things can be lifted, thrown and put back where they stood.
 - **Mounts.** Buy a guar from a herder, which carries for you, or catch an alit or a kagouti, which is twice as fast as you. They come when called ([how to get one](docs/mounts.md)).
+- **Rounder people and beasts.** Limbs, clothes and armour have round outlines near by, and elbows and knees bend softly.
 - **Finer pictures, made on your own computer.** An optional step in the main menu draws the original's pictures again, finer and with bumps, and raises the stones of walls ([enhancements](docs/enhancements.md)).
 - **A quick wheel** for weapons, spells and potions, with favourites; the game stands still while it is open.
 - **See yourself from behind,** or through your own eyes with your arms, shield and lantern in sight.

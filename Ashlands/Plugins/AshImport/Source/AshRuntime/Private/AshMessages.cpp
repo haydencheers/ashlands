@@ -101,6 +101,7 @@ void UAshMessageSubsystem::Show(const FString& RawText, const TArray<FString>& B
 	UE_LOG(LogAshMessages, Display, TEXT("MessageBox \"%s\" (%d buttons)"), *InText, Buttons.Num());
 	if (Buttons.Num() == 0)
 	{
+		Told = InText;
 		Toasts.Add({InText, ToastSeconds});
 		RebuildToasts();
 		return;

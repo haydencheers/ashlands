@@ -25,15 +25,25 @@ namespace
 {
 constexpr float kLives = 3.5f;       // s
 constexpr float kStep = 55.f;        // cm waded between two rings
+constexpr float kPause = 0.24f;      // s between two of one swimmer, however fast
+constexpr float kMakesRoom = 0.45f;  // s in which an old one goes when there are many
 constexpr float kNear = 4000.f;      // cm: no rings farther from the player
 constexpr float kFast = 260.f;       // cm a second from which the water flies
 constexpr float kSpray = 90.f;       // cm between two of these
 }
 
+// The height of the ring falls as it widens; it is gone at the end of its life.
+float UAshRippleSubsystem::FRing::Height() const
+{
+	return Age < kLives ? Left * Strength * FMath::Exp(-0.9f * Age) * FMath::Min(1.f, (kLives - Age) * 2.f) * FMath::Min(1.f, Age * 8.f) : 0.f;
+}
+
+// In the place of the one least seen. A swimmer made seven a second, and each took the place of one still high: the water jumped (the owner, 2 January 2027).
 void UAshRippleSubsystem::Add(const FVector2D& At, float Strength)
 {
 	FRing* Old = &Rings[0];
-	for (FRing& R : Rings) if (R.Age > Old->Age) Old = &R;
+	for (FRing& R : Rings) if (R.Age > 0.13f && (R.Height() < Old->Height() || Old->Age <= 0.13f)) Old = &R;  // (one just begun is low as well)
+	Cut = FMath::Max(Cut, Old->Height());
 	*Old = {At, 0.f, Strength};
 	++Made;
 }
@@ -136,7 +146,7 @@ void UAshRippleSubsystem::Wade(const AActor* Who, float Feet, float Head, float 
 		Splash(FVector(At, Level) + Ahead + FVector(FMath::FRandRange(-22.f, 22.f), FMath::FRandRange(-22.f, 22.f), 0.f), FMath::GetMappedRangeValueClamped(FVector2f(kFast, 800.f), FVector2f(130.f, 240.f), Speed));
 	}
 	W->Sprayed = FMath::Max(0.f, W->Sprayed);
-	if (W->Gone >= kStep) { W->Gone = W->Still = 0.f; Add(At, 0.8f); }
+	if (W->Gone >= kStep && Now - W->Rung > kPause) { W->Gone = W->Still = 0.f; W->Rung = Now; Add(At, 0.8f); }
 	else if (W->Still > 1.3f) { W->Still = FMath::FRandRange(-0.5f, 0.f); Add(At, 0.4f); }  // breathing is enough
 }
 
@@ -169,13 +179,22 @@ void UAshRippleSubsystem::Tick(float DeltaTime)
 	UMaterialInstanceDynamic* Water = Assets ? Assets->WaterMaterial() : nullptr;
 	if (!Water) return;
 	bool bAny = false;
-	for (FRing& R : Rings) { R.Age += DeltaTime; bAny |= R.Age < kLives; }
+	int32 Free = 0;
+	FRing* Oldest = nullptr;
+	for (FRing& R : Rings)
+	{
+		R.Age += DeltaTime;
+		if (R.bGoing && (R.Left -= DeltaTime / kMakesRoom) <= 0.f) R.Age = kLives;
+		bAny |= R.Age < kLives;
+		Free += R.bGoing || R.Age >= kLives;
+		if (!R.bGoing && R.Age < kLives && (!Oldest || R.Age > Oldest->Age)) Oldest = &R;
+	}
+	if (Free < 4 && Oldest) Oldest->bGoing = true;  // there are always some that are free, or soon
 	if (bAny || bShown)
 		for (int32 I = 0; I < kRings; ++I)
 		{
 			const FRing& R = Rings[I];
-			// The height of the ring falls as it widens; it is gone at the end of its life.
-			const float Height = R.Age < kLives ? R.Strength * FMath::Exp(-0.9f * R.Age) * FMath::Min(1.f, (kLives - R.Age) * 2.f) * FMath::Min(1.f, R.Age * 8.f) : 0.f;
+			const float Height = R.Height();
 			static const TArray<FName> Names = [] { TArray<FName> N; for (int32 J = 0; J < kRings; ++J) N.Add(*FString::Printf(TEXT("Ring%d"), J)); return N; }();
 			Water->SetVectorParameterValue(Names[I], FLinearColor(float(R.At.X), float(R.At.Y), 8.f + 62.f * R.Age, Height));
 		}

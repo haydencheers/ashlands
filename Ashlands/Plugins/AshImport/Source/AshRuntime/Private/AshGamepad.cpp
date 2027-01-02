@@ -604,7 +604,7 @@ void UAshGamepadSubsystem::ToggleGuide()
 		B(TEXT("Pad use")) + TEXT(": talk, open, take"), B(TEXT("Pad character menu")) + TEXT(": character menu (inventory, magic, map, journal, rest)"), B(TEXT("Pad ready weapon")) + TEXT(": draw or put away your weapon or spell"),
 		B(TEXT("Pad jump")) + TEXT(": jump; back or aside with a weapon out: dodge"), B(TEXT("Pad attack")) + TEXT(": attack (hold to wind up)"), B(TEXT("Pad block")) + TEXT(": block"), B(TEXT("Pad cast")) + TEXT(": cast the readied spell"), B(TEXT("Pad journal")) + TEXT(": journal"),
 		B(TEXT("Pad always run")) + TEXT(": run or walk"), B(TEXT("Pad sneak")) + TEXT(": sneak"), B(TEXT("Pad quick wheel")) + TEXT(" held: quick wheel (right stick points, letting go uses); tapped: back to the last weapon or spell"), FString::Printf(TEXT("%s: rest or wait    %s: next weapon    %s: next spell"), *B(TEXT("Pad rest")), *K(TEXT("Pad next weapon")), *K(TEXT("Pad next spell"))), B(TEXT("Pad map and view")) + TEXT(": map (held: the view from behind)"), B(TEXT("Pad game menu")) + TEXT(": pause and save"),
-		TEXT("LT held, d-pad right or left: next or previous weapon; down or up: spell"), TEXT("LT held, View: hide the display; Menu: take a picture; LB: quick save; left stick click: walk on"),
+		TEXT("LT held, d-pad right or left: next or previous weapon; down or up: spell"), TEXT("LT held, View: hide the display; Menu: take a picture; LB: quick save; left stick click: walk on"), TEXT("LT held, right stick click: call your mount"), B(TEXT("Pad use")) + TEXT(" held by your mount: its bags"),
 		TEXT("# In menus"), TEXT("D-pad or left stick: move the highlight"), TEXT("A: select    B: back"), TEXT("X: drop in the inventory; take all from a container; take the book; barter in a talk"), TEXT("Y: favourite in the inventory; drop from a container"),
 		TEXT("LB / RB: journal page, or kind of thing in the inventory"), TEXT("Inventory: RT compares, left stick click shows pictures, right stick click sorts"), TEXT("Right stick: scroll the text or list"), TEXT("Hold LT on a thing or a spell, point with the right stick and let go: a place on the quick wheel"), TEXT("Map: left stick moves, right stick turns, triggers zoom; in the surroundings Y writes a note, right stick up and down changes the storey")};
 	const TArray<FString> Keys = {TEXT("# Keyboard and mouse"), FString::Printf(TEXT("%s, %s, %s, %s: move    %s: run"), *K(TEXT("Forward")), *K(TEXT("Left")), *K(TEXT("Back")), *K(TEXT("Right")), *K(TEXT("Run"))),
@@ -615,6 +615,7 @@ void UAshGamepadSubsystem::ToggleGuide()
 		FString::Printf(TEXT("%s: run or walk    %s: walk on by itself"), *K(TEXT("Always run")), *K(TEXT("Walk on by itself"))),
 		FString::Printf(TEXT("%s to %s: quick keys (press over a row to set one)"), *K(TEXT("Quick key 1")), *K(TEXT("Quick key 9"))), K(TEXT("Quick wheel")) + TEXT(" held: quick wheel (the mouse points, letting go uses); tapped: back to the last weapon or spell"),
 		FString::Printf(TEXT("%s, %s: next and previous weapon    %s, %s: spell"), *K(TEXT("Next weapon")), *K(TEXT("Previous weapon")), *K(TEXT("Next spell")), *K(TEXT("Previous spell"))),
+		FString::Printf(TEXT("%s: call your mount    %s held by it: its bags"), *K(TEXT("Call your mount")), *K(TEXT("Activate"))),
 		FString::Printf(TEXT("%s: hide the display    %s: take a picture"), *K(TEXT("Hide the display")), *K(TEXT("Take a picture"))),
 		FString::Printf(TEXT("On the map, %s: surroundings or world    %s or double click: a note there"), *K(TEXT("In windows, near or far map")), *K(TEXT("In windows, drop or note"))),
 		FString::Printf(TEXT("In the inventory, %s and %s: kind of thing    %s: compare    %s: pictures    %s: sort"), *K(TEXT("In windows, page back")), *K(TEXT("In windows, page on")), *K(TEXT("In windows, compare")), *K(TEXT("In windows, pictures")), *K(TEXT("In windows, sort"))),
@@ -639,13 +640,14 @@ static FAutoConsoleCommand GAshPadCmd(TEXT("Ash.Pad"), TEXT("Ash.Pad <key>: pres
 		const TSharedPtr<SWidget> Focus = FSlateApplication::Get().GetUserFocusedWidget(0);
 		UE_LOG(LogAshPad, Display, TEXT("Pad %s (%s), focus %s"), *A[0], bDown ? TEXT("handled") : TEXT("unhandled"), Focus ? *Focus->GetTypeAsString() : TEXT("none"));
 	}));
-static FAutoConsoleCommandWithWorldAndArgs GAshPadHoldCmd(TEXT("Ash.PadHold"), TEXT("Ash.PadHold <key> [0]: press a key and keep it down; with 0 let it go (tests)"),
+static FAutoConsoleCommandWithWorldAndArgs GAshPadHoldCmd(TEXT("Ash.PadHold"), TEXT("Ash.PadHold <key> [0|again]: press a key and keep it down; with 0 let it go, with again as a held one repeats (tests)"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W)
 	{
 		if (!A.Num() || !FSlateApplication::IsInitialized()) return;
-		const FKeyEvent Event(FKey(*A[0]), FModifierKeysState(), 0, false, 0, 0);
+		const bool bAgain = A.Num() > 1 && A[1] == TEXT("again");
+		const FKeyEvent Event(FKey(*A[0]), FModifierKeysState(), 0, bAgain, 0, 0);
 		// The game hears keys through its window, which has no focus without a screen.
-		if (APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr; PC && !PC->ShouldShowMouseCursor() && !AshWheel::IsOpen())
+		if (APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr; PC && !bAgain && !PC->ShouldShowMouseCursor() && !AshWheel::IsOpen())
 		{
 			const bool bUp = A.Num() > 1 && A[1] == TEXT("0");
 			PC->InputKey(FInputKeyEventArgs::CreateSimulated(FKey(*A[0]), bUp ? IE_Released : IE_Pressed, bUp ? 0.f : 1.f));

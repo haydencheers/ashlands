@@ -53,6 +53,9 @@ public:
 	const UAshClip* Playing() const { return Current; }
 	// A person: looks about, sets their feet on the ground, walks on under a blow (AshPoseLayers.h).
 	bool bPerson = false;
+	// A beast that is longer than it is high leans as the ground under it does; level, it stood with two feet in the air on any slope.
+	bool bLeans = false;
+	FVector2D Leans = FVector2D::ZeroVector;  // degrees: nose up, right side up
 	TOptional<FAshSeat> Seat;  // sits on a beast: whoever has put them there moves them (AshRide.h)
 	const UAshClip* ByClock = nullptr;  // this movement goes by the world's clock: dancers are in step, and stay so
 	UPROPERTY() TObjectPtr<UAshClip> Holding;  // what the left arm does all the while: holds a torch
@@ -125,6 +128,10 @@ private:
 	float Fade = 0.f, FadeLong = 0.2f;
 	UPROPERTY() TObjectPtr<UAshClip> Old;  // the clip before, still running while it fades out
 	float OldTime = 0.f, OldRate = 1.f;
+	friend class FAshHide;
+	void Lean(float DeltaTime);
+	FVector2D LeanTo = FVector2D::ZeroVector;
+	float LeanDown = 0.f, LeanDownTo = 0.f, LeanIn = 0.f;
 	static void Sample(const UAshClip& Clip, float At, TArray<FTransform>& Out);
 	bool IsSeen() const;
 	void Live(float DeltaTime);

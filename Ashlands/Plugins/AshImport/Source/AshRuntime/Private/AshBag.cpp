@@ -706,6 +706,9 @@ FReply SAshBagWindow::OnPreviewKeyDown(const FGeometry& Geometry, const FKeyEven
 	if (K == EKeys::Gamepad_DPad_Up || K == EKeys::Gamepad_LeftStick_Up || K == EKeys::Up) { Step(0, -1); return FReply::Handled(); }
 	if (K == EKeys::Gamepad_DPad_Left || K == EKeys::Gamepad_LeftStick_Left || K == EKeys::Left) { Step(-1, 0); return FReply::Handled(); }
 	if (K == EKeys::Gamepad_DPad_Right || K == EKeys::Gamepad_LeftStick_Right || K == EKeys::Right) { Step(1, 0); return FReply::Handled(); }
+	// Held from before the window was there (a mount's bags open while the button is down), a key is not one for what is in it: let go, it moved the
+	// first thing, and E took all (the owner, 2 January 2027).
+	if (Key.IsRepeat()) return FReply::Handled();
 	return SCompoundWidget::OnPreviewKeyDown(Geometry, Key);
 }
 

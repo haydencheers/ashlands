@@ -1,6 +1,7 @@
 #include "AshTone.h"
 #include "AshScripts.h"
 #include "AshSound.h"
+#include "UObject/StrongObjectPtr.h"
 
 #include "Engine/GameInstance.h"
 #include "Kismet/GameplayStatics.h"
@@ -89,6 +90,42 @@ FString AshTone::ItemSound(UGameInstance* GI, const FString& ItemId, bool bUp)
 void AshTone::Item(UGameInstance* GI, const FString& ItemId, bool bUp)
 {
 	if (const FString Id = ItemSound(GI, ItemId, bUp); !Id.IsEmpty()) Play(GI, Id);
+}
+
+void AshTone::Whistle(UGameInstance* GI)
+{
+	static TStrongObjectPtr<UAshSoundWave> Made;
+	if (!Made.IsValid())
+	{
+		// Up in one breath, and a second one that falls a little at its end: a tone with a trace of its octave, and the air beside it.
+		const TSharedPtr<FAshPcm, ESPMode::ThreadSafe> Pcm = MakeShared<FAshPcm, ESPMode::ThreadSafe>();
+		Pcm->Rate = 44100;
+		struct FBreath { double From, For, Low, High, End; };
+		static constexpr FBreath kBreaths[] = {{0.0, 0.24, 1350.0, 2350.0, 2300.0}, {0.31, 0.46, 1900.0, 2650.0, 1750.0}};
+		FRandomStream Air(7);
+		double Turn = 0.0, Soft = 0.0;
+		for (int32 I = 0; I < int32(0.85 * Pcm->Rate); ++I)
+		{
+			const double T = double(I) / Pcm->Rate;
+			double Sound = 0.0;
+			Soft += (Air.FRandRange(-1.f, 1.f) - Soft) * 0.35;
+			for (const FBreath& B : kBreaths)
+			{
+				const double At = (T - B.From) / B.For;
+				if (At <= 0.0 || At >= 1.0) continue;
+				const double Hz = (At < 0.55 ? FMath::Lerp(B.Low, B.High, FMath::SmoothStep(0.0, 0.55, At)) : FMath::Lerp(B.High, B.End, FMath::SmoothStep(0.55, 1.0, At))) + 14.0 * FMath::Sin(T * 2.0 * PI * 7.0);
+				Turn += 2.0 * PI * Hz / Pcm->Rate;
+				const double Loud = FMath::SmoothStep(0.0, 0.12, At) * (1.0 - FMath::SmoothStep(0.78, 1.0, At));
+				Sound = Loud * (0.80 * FMath::Sin(Turn) + 0.06 * FMath::Sin(2.0 * Turn) + 0.10 * Soft);
+			}
+			Pcm->Samples.Add(int16(FMath::Clamp(Sound, -1.0, 1.0) * 30000.0));
+		}
+		Made.Reset(NewObject<UAshSoundWave>());
+		Made->SetPcm(Pcm, false);
+	}
+	ToneLast = TEXT("whistle");
+	++ToneCount;
+	UGameplayStatics::PlaySound2D(GI, Made.Get(), 0.4f, FMath::FRandRange(0.97f, 1.03f));
 }
 
 void AshTone::Click() { bToneClick = true; }

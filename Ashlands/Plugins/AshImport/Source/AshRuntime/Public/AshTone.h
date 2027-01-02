@@ -16,6 +16,8 @@ ASHRUNTIME_API void PlayAlways(UGameInstance* GI, const FString& SoundId);
 ASHRUNTIME_API void Item(UGameInstance* GI, const FString& ItemId, bool bUp);
 // The record for a thing's kind (tests).
 ASHRUNTIME_API FString ItemSound(UGameInstance* GI, const FString& ItemId, bool bUp);
+// Two fingers in the mouth: for a mount. Ours, made when first heard; the original has none.
+ASHRUNTIME_API void Whistle(UGameInstance* GI);
 // A button pressed. Only heard when nothing else is.
 ASHRUNTIME_API void Click();
 ASHRUNTIME_API void Tick(UGameInstance* GI);

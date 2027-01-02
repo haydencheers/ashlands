@@ -36,6 +36,7 @@
 #include "AshDrift.h"
 #include "AshBehind.h"
 #include "AshRipples.h"
+#include "AshSaddle.h"
 #include "AshStorm.h"
 #include "AshCombatComponent.h"
 #include "AshCount.h"
@@ -624,6 +625,7 @@ private:
 			UMaterialInstanceDynamic* Look = A ? A->WaterMaterial() : nullptr;
 			return Look ? N(Look->K2_GetScalarParameterValue(TEXT("Roughness")) > 0.5f ? 1 : 0) : No(TEXT("no water"));
 		}
+		if (Head == TEXT("ring-cut")) { const UAshRippleSubsystem* S = World()->GetSubsystem<UAshRippleSubsystem>(); return N(S ? S->Cut : 0.f); }
 		if (Head == TEXT("rings")) { const UAshRippleSubsystem* S = World()->GetSubsystem<UAshRippleSubsystem>(); return N(S ? S->Made : 0); }
 		if (Head == TEXT("afloat") || Head == TEXT("air"))  // whether someone swims; how long their breath lasts
 		{
@@ -771,6 +773,23 @@ private:
 			if (Rest == TEXT("text")) return Yes(B->Shown());
 			return No(TEXT("book ") + Rest);
 		}
+		if (Head == TEXT("leans") || Head == TEXT("off-the-ground"))  // the nearest of this kind: degrees it leans; cm between the lowest of its hide and the ground
+		{
+			const UAshPoseComponent* Best = nullptr;
+			for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
+				if (It->GetWorld() == World() && It->IsRegistered() && It->GetOwner() && It->BaseId.ToString().Equals(Rest, ESearchCase::IgnoreCase))
+					if (const UAshPoseComponent* B = It->GetOwner()->FindComponentByClass<UAshPoseComponent>(); B && (!Best || FVector::DistSquared(B->GetComponentLocation(), P->GetActorLocation()) < FVector::DistSquared(Best->GetComponentLocation(), P->GetActorLocation()))) Best = B;
+			FAshHide Hide;
+			if (!Best || !Hide.Read(Best)) return No(TEXT("nobody of that name here"));
+			if (Head == TEXT("leans")) return N(Best->Leans.Size());
+			const_cast<UAshPoseComponent*>(Best)->Seek(Best->GetTime());  // without a screen nobody has posed it since
+			const FVector Sole = Hide.LowestNow(Best);
+			FHitResult G;
+			FCollisionQueryParams Q(NAME_None, false, Best->GetOwner());
+			Q.AddIgnoredActor(P);
+			return World()->LineTraceSingleByChannel(G, Sole + FVector(0, 0, 100), Sole - FVector(0, 0, 3000), ECC_Visibility, Q) ? N(Sole.Z - G.ImpactPoint.Z) : No(TEXT("no ground"));
+		}
+		if (Head == TEXT("mount-answers")) return N(AshRide::Answers());
 		if (Head == TEXT("tone")) return Yes(AshTone::Last());    // the last sound of a menu or a thing in the hand (SOUN id)
 		if (Head == TEXT("tones")) return N(AshTone::Heard());   // how many so far
 		if (Head == TEXT("item-sound"))  // up|down <item id>: what its kind sounds like, "none" if the game has no such sound
@@ -882,6 +901,7 @@ private:
 				return N(FVector::Dist2D(R->GetOwner()->GetActorLocation(), FVector(Spot->At.X, -Spot->At.Y, 0) * AshConvert::DefaultUnitScale));
 			}
 			if (Head == TEXT("map-open")) return N(Map->IsOpen() ? 1 : 0);
+			if (Head == TEXT("map-mounts")) return Yes(Map->MountsShown());
 			if (Head == TEXT("map-quests")) return N(Map->MapQuests());
 			if (Head == TEXT("map-unpainted")) return N(Map->MapUnpainted());
 			if (Head == TEXT("map-close-ups")) return N(Map->MapCloseUps());
@@ -1549,6 +1569,7 @@ private:
 		if (Head == TEXT("menu")) return N(Sc->IsMenuMode() ? 1 : 0);
 		if (Head == TEXT("box")) return N(Msg->IsMenuMode() ? 1 : 0);
 		if (Head == TEXT("box-button")) { const int32 I = FCString::Atoi(*Rest); return Msg->IsMenuMode() && Msg->Offered().IsValidIndex(I) ? Yes(Msg->Offered()[I]) : No(TEXT("no such button")); }
+		if (Head == TEXT("last-words")) return Yes(Msg->Told);  // the last few words shown at the side
 		if (Head == TEXT("box-text")) return Msg->IsMenuMode() ? Yes(Msg->Asked()) : No(TEXT("no box is open"));
 		if (Head == TEXT("box-buttons")) return N(Msg->IsMenuMode() ? Msg->Offered().Num() : 0);
 		if (Head == TEXT("saves-mine")) return N(Sub<UAshSaveSubsystem>()->MySaves().Num());

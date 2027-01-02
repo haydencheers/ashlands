@@ -372,7 +372,9 @@ Made for [the tests](testing.md), which press buttons and fill windows this way.
 | `Ash.PutInto` | `<id>` | Puts you inside a thing, to try `Ash.Free`. | `Ash.PutInto fargoth` |
 | `Ash.Pad` | `<key>` | Presses a key, by Unreal's name for it. | `Ash.Pad Gamepad_DPad_Down` |
 | `Ash.PadAxis` | `<axis> <value>` | Holds a stick or trigger. | `Ash.PadAxis Gamepad_LeftY 0` |
-| `Ash.PadHold` | `<key> [0]` | Presses a key or button and keeps it down; with `0` lets it go (tests). |
+| `Ash.PadHold` | `<key> [0\|again]` | Presses a key or button and keeps it down; with `0` lets it go, with `again` repeats as a held one does (tests). |
+| `Ash.Lift` | `<cm>` | You, and what you ride, that much higher at once (tests). | `Ash.Lift 500` |
+| `Ash.ToSlope` | `<degrees>` | To the nearest open ground about so steep (tests). | `Ash.ToSlope 18` |
 
 ### In windows
 | Command | Arguments | What it does | Example |

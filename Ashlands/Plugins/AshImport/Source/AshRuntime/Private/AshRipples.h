@@ -19,6 +19,7 @@ public:
 	// A ring from here. Strength 1: a stroke; 2: a body falling in.
 	void Add(const FVector2D& At, float Strength);
 	int32 Made = 0;  // so far (tests)
+	float Cut = 0.f;  // the highest ring that had to go at once for another (tests)
 	// Water thrown up here. Power: how fast the highest drops go up, cm a second.
 	void Splash(const FVector& At, float Power);
 	int32 Splashes = 0;    // so far (tests)
@@ -29,8 +30,8 @@ private:
 	static constexpr int32 kBursts = 6;
 	FBurst Bursts[kBursts];
 	void ShowSplashes(float DeltaTime);
-	struct FRing { FVector2D At = FVector2D::ZeroVector; float Age = 100.f, Strength = 0.f; };
-	struct FWader { FVector2D At = FVector2D::ZeroVector; float Gone = 0.f, Still = 0.f, Feet = 0.f, Sprayed = 0.f; bool bIn = false; double Seen = 0.0; };
+	struct FRing { FVector2D At = FVector2D::ZeroVector; float Age = 100.f, Strength = 0.f, Left = 1.f; bool bGoing = false; float Height() const; };  // Left: what is left of one that makes room
+	struct FWader { FVector2D At = FVector2D::ZeroVector; float Gone = 0.f, Still = 0.f, Feet = 0.f, Sprayed = 0.f; bool bIn = false; double Seen = 0.0, Rung = 0.0; };
 	void Wade(const AActor* Who, float Feet, float Head, float Level, float DeltaTime, bool bAlways = false);
 	FRing Rings[kRings];
 	TMap<TWeakObjectPtr<const AActor>, FWader> Waders;

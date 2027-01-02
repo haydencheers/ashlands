@@ -70,6 +70,7 @@ public:
 	int32 PlanStorey() const;
 	TArray<FString> PlanDoors() const;
 	TArray<FString> PlanNotes() const;
+	FString MountsShown() const;  // on the open map, and how many on the compass (tests)
 
 private:
 	bool BuildPlaces();

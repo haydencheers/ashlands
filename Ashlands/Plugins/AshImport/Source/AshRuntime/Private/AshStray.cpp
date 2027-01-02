@@ -1,4 +1,5 @@
 #include "AshStray.h"
+#include "AshRide.h"
 
 #include "AshCells.h"
 #include "AshCombatComponent.h"
@@ -32,6 +33,8 @@ void AshStray::Keep(const AActor* Who, bool bExactly)
 	// Those a plugin added have places of their own; the summoned do not stay.
 	if (!Ref || !State || Ref->IsAdded() || Ref->Cell.EndsWith(TEXT("summon")) || Ref->PutAt.Equals(FTransform::Identity)) return;
 	const FString Key = Ref->Key();
+	// One's own mount is where it was left or called to, and nowhere else: brought here, it was put back at once to where it had been seen last.
+	if (AshRide::IsMine(Ref)) { State->Strayed.Remove(Key); return; }
 	if (Body->IsDead()) { State->Strayed.Remove(Key); return; }
 	if (Ref->IsDisabled() || State->Companions.Contains(Key) || AshCompanions::Hunters().Contains(Key)) return;
 	// Already on their way elsewhere, through a door or by a script.
@@ -60,7 +63,7 @@ void AshStray::Return(AActor& Who, UAshReferenceComponent& Ref)
 	const FString Key = Ref.Key();
 	if (!State || State->Dead.Contains(Key)) return;  // a body is laid down by its combat component
 	if (const FTransform* Put = State->Posed.Find(Key)) { Who.SetActorTransform(*Put); Ref.PutAt = *Put; }
-	if (const FTransform* Went = State->Strayed.Find(Key)) Who.SetActorTransform(*Went);
+	if (const FTransform* Went = State->Strayed.Find(Key); Went && !AshRide::IsMine(&Ref)) Who.SetActorTransform(*Went);
 }
 
 void AshStray::KeepAll(UWorld* World)

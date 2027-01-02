@@ -30,8 +30,15 @@ public:
 	void Bones(const UAshPoseComponent* Beast, TArray<FMatrix44f>& To) const;
 	FVector Now(const FAshHideSpot& S, const TArray<FMatrix44f>& By) const;
 	void Weights(const FAshHideSpot& S, TMap<int32, float>& To) const;
+	// The lowest of it at the start of a clip, cm at size 1: what it stands on.
+	double Lowest(const class UAshClip& Clip) const;
+	// The lowest of it now, in the world.
+	FVector LowestNow(const UAshPoseComponent* Beast) const;
+	// How far ahead of its origin the hide comes in these moments of a clip, cm at size 1; only what is before it, no wings held out.
+	double Ahead(const class UAshClip& Clip, float From, float To, double Beside) const;
 
 private:
+	void Bones(const TArray<FTransform>& Local, TArray<FMatrix44f>& To) const;
 	TWeakObjectPtr<const class USkeletalMesh> Of;
 	TArray<FVector3f> Points;
 	TArray<uint32> Index;

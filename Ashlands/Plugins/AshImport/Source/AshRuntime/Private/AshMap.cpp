@@ -1,4 +1,5 @@
 #include "AshMap.h"
+#include "AshRide.h"
 #include "AshCells.h"
 #include "ash/world/LandEdges.h"
 
@@ -58,6 +59,7 @@ constexpr float kHintRange = 1.25f * kMapCell;   // how far an unknown one does 
 const FLinearColor kInk(0.93f, 0.86f, 0.68f);
 const FLinearColor& kPlace = AshColours::Place;  // buildings, ways and towns: never the colour of a quest
 const FLinearColor& kQuest = AshColours::Quest;
+const FLinearColor kMount(1.f, 0.55f, 0.12f);  // one's own beasts
 const FLinearColor kLitQuest(1.f, 0.82f, 0.25f);  // highlighted in the list
 const FLinearColor kOtherQuest(0.78f, 0.78f, 0.76f);  // quests not followed
 
@@ -116,6 +118,7 @@ public:
 	FString SensedName;    // the nearest of them, for who has the practice
 	struct FEnemy { float Bearing = 0.f, Size = 0.f; };
 	TArray<FEnemy> Enemies;
+	TArray<float> Mounts;   // bearings of one's own beasts near by
 	FString Quested, Goal;  // the marked quest and what to do
 	struct FAim { float Bearing = 0.f; FString Name; int32 Up = 0; };  // Up: 1 higher up, -1 further down
 	TArray<FAim> Quest;  // its targets, or the doors on the way to them
@@ -157,6 +160,12 @@ public:
 			const float Off = FMath::FindDeltaAngleDegrees(Heading, Bearing);
 			if (FMath::Abs(Off) < kSpan) DrawBox(Out, Layer + 3, G, {X(Bearing), Y - 4}, {6, 6}, FLinearColor(0.35f, 0.7f, 1.f), PI / 4);
 		}
+		for (const float Bearing : Mounts)
+			if (Seen(Bearing))
+			{
+				DrawBox(Out, Layer + 3, G, {X(Bearing), Y}, {12, 12}, FLinearColor(0, 0, 0, 0.8f));
+				DrawBox(Out, Layer + 4, G, {X(Bearing), Y}, {8, 8}, kMount);
+			}
 		static const FSlateRoundedBoxBrush Dot{FLinearColor::White};
 		for (const FEnemy& E : Enemies)
 		{
@@ -296,6 +305,7 @@ public:
 	FString Cell;                    // whose notes to show: an interior, or empty
 	TArray<FAshPlanDoor> Ways;       // the doors seen
 	const TArray<FAshMapNote>* Notes = nullptr;
+	TArray<AshRide::FSpot> Mounts;  // one's own, wherever they wait
 	FVector Stands = FVector::ZeroVector;        // the player's feet, original units
 	FVector2D PlanCentre = FVector2D::ZeroVector;  // original units, as all of this
 	double PlanWide = 3800.0;        // what fits in the shorter side
@@ -849,6 +859,14 @@ public:
 			DrawBox(Out, Layer + 2, G, P, {9, 9}, I == Held ? FLinearColor::White : Shade);
 			Texts.Add({P + FVector2D(0, -17), Note.Text.Len() > 34 && I != Held ? Note.Text.Left(32).TrimEnd() + TEXT("...") : Note.Text, Shade});
 		}
+		for (const AshRide::FSpot& B : Mounts)
+		{
+			const FVector2D P = PlanAt(Size, FVector2D(B.At));
+			if (!Cell.IsEmpty() || !Inside(P)) continue;
+			DrawBox(Out, Layer + 2, G, P, {14, 14}, FLinearColor(0.03f, 0.01f, 0.f));
+			DrawBox(Out, Layer + 3, G, P, {10, 10}, kMount);
+			Texts.Add({P + FVector2D(0, -17), B.Name, kMount});
+		}
 		for (const FAshPlanDoor& D : Ways)
 		{
 			const FVector2D P = PlanAt(Size, FVector2D(D.At));
@@ -1057,6 +1075,14 @@ public:
 		Layer += 4;
 
 		// The player's own notes on the open land.
+		for (const AshRide::FSpot& B : Mounts)  // from however far: it is what one looks for
+		{
+			FVector2D P;
+			if (!Ground(FVector2D((B.At.X / kMapCell - MinCell.X) * kPixels, (MaxCell.Y + 1 - B.At.Y / kMapCell) * kPixels), P)) continue;
+			DrawBox(Out, Layer + 5, G, P, {14, 14}, FLinearColor(0.03f, 0.01f, 0.f));
+			DrawBox(Out, Layer + 6, G, P, {10, 10}, kMount);
+			DrawLabel(Out, Layer + 7, G, P + FVector2D(0, -17), B.Name, 11, kMount);
+		}
 		for (int32 I = 0; Notes && Distance < 900.0 && I < Notes->Num(); ++I)
 		{
 			const FAshMapNote& Note = (*Notes)[I];
@@ -1482,6 +1508,13 @@ void UAshMapSubsystem::Tick(float DeltaTime)
 			const FVector To = A->GetActorLocation() - Me->GetActorLocation();
 			Compass->Sensed.Add(float(FRotator::ClampAxis(FMath::RadiansToDegrees(FMath::Atan2(To.X, -To.Y)))));
 		}
+	Compass->Mounts.Reset();
+	if (bShow && Me && FAshCellBuilder::IsExteriorUrl(PC->GetWorld()))
+		for (const AshRide::FSpot& B : AshRide::Spots(this))
+		{
+			const FVector To = FVector(B.At.X, -B.At.Y, B.At.Z) * AshConvert::DefaultUnitScale - Me->GetActorLocation();
+			if (To.Size2D() < 30000.0) Compass->Mounts.Add(float(FRotator::ClampAxis(FMath::RadiansToDegrees(FMath::Atan2(To.X, -To.Y)))));
+		}
 	// Enemies: a dot that grows from 40 m off to 4 m.
 	Compass->Enemies.Reset();
 	if (const UAshCombatSubsystem* Cb = GetGameInstance()->GetSubsystem<UAshCombatSubsystem>(); Cb && bShow && Me && AshOptions::CompassEnemies())
@@ -1546,6 +1579,7 @@ void UAshMapSubsystem::Toggle()
 	Window->Relief = &Relief;
 	Window->MapSize = FIntPoint((MaxCell.X - MinCell.X + 1) * kPixels, (MaxCell.Y - MinCell.Y + 1) * kPixels);
 	for (const FAshMapPlace& P : KnownPlaces()) Window->Marks.Add({Pixel(P.At), P.Name});
+	Window->Mounts = AshRide::Spots(this);
 	const FVector L = Pawn->GetActorLocation();
 	// Indoors the arrow stays at the way in.
 	const bool bOutside = !!TActorIterator<AAshWorldStreamer>(W);
@@ -1828,6 +1862,13 @@ TArray<FString> UAshMapSubsystem::PlanDoors() const
 	if (Window.IsValid())
 		for (const FAshPlanDoor& D : Window->Ways) Out.Add(D.To);
 	return Out;
+}
+
+FString UAshMapSubsystem::MountsShown() const
+{
+	TArray<FString> Out;
+	if (Window.IsValid()) for (const AshRide::FSpot& B : Window->Mounts) Out.Add(FString::Printf(TEXT("%s at %.0f %.0f"), *B.Name, B.At.X, B.At.Y));
+	return FString::Printf(TEXT("%d on the compass; %s"), Compass.IsValid() ? Compass->Mounts.Num() : 0, *FString::Join(Out, TEXT("; ")));
 }
 
 TArray<FString> UAshMapSubsystem::PlanNotes() const

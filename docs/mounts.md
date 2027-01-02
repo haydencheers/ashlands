@@ -16,7 +16,7 @@ Every herder sells them: talk, and choose *Mounts*. So do four farmers. The near
 Outdoors it is brought to you at once. Indoors, go out and call it.
 
 ### Catching a wild one
-1. **Buy a saddle** of a herder, about 150 gold, and keep it in your bag.
+1. **Buy a saddle** of a herder, about 150 gold, and keep it in your bag. They sell scrolls for the next step as well.
 2. **Find the beast.** Kagouti live in the Ashlands and the West Gash, alit there and in the Grazelands. Carrying a saddle, you see *keep it still to saddle it* under it.
 3. **Keep it still.** One of these:
    - **Paralyze it:** the spell *Paralysis*, by touch, or a *Scroll of Psychic Prison*, from afar and for half a minute.
@@ -35,10 +35,11 @@ If it comes to itself before that it shakes the saddle off, and you keep the sad
 | Call it | LT held, and press the right stick | B |
 | Walk or run, look, change the view | as on foot | as on foot |
 
-- It comes running from out of sight. It does not hear you indoors, from the water, or while anybody fights.
+- **You whistle, and it answers** with its own cry from where it is. It comes running from out of sight. It does not hear you indoors, from the water, or while anybody fights.
 - Drawing a weapon, striking or sneaking gets you off: one fights on one's own feet.
 - It stops before deep water, and does not go indoors. It waits where you leave it.
 - It cannot be hurt or lost. The one you rode last comes when you call; the others stay where they are.
+- **Where they are:** orange squares on both maps, and on the compass within 300 metres.
 
 ## To try it all at once
 With the console ([how to open it](console.md)), outdoors, best in open country away from guards, who kill a kagouti on sight:

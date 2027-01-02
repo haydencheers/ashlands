@@ -32,6 +32,7 @@
 
 #include "AshCharacter.h"
 #include "AshCombatComponent.h"
+#include "AshRide.h"
 #include "Containers/Ticker.h"
 #include "AshDialogue.h"
 #include "AshInventory.h"
@@ -1218,6 +1219,7 @@ bool UAshCombatSubsystem::EnemyNear() const
 		if (C->IsDead() || !C->GetOwner()) continue;
 		const UAshReferenceComponent* R = RefOf(C->GetOwner());
 		const float Dist = float(FVector::Dist(P->GetActorLocation(), C->GetOwner()->GetActorLocation()));
+		if (AshRide::IsMine(R)) continue;  // a wild thing by its record, and no more
 		if ((!R || !R->IsDisabled()) && Dist < C->SightRange && WouldAttackPlayer(C->GetStats(), Dist)) return true;
 	}
 	return false;
@@ -1837,7 +1839,7 @@ TArray<FVector> UAshCombatSubsystem::Enemies(float Range) const
 		if (C->IsDead() || !C->GetOwner()) continue;
 		const UAshReferenceComponent* R = RefOf(C->GetOwner());
 		const float Dist = float(FVector::Dist(P->GetActorLocation(), C->GetOwner()->GetActorLocation()));
-		if (Dist > Range || (R && R->IsDisabled())) continue;
+		if (Dist > Range || (R && R->IsDisabled()) || AshRide::IsMine(R)) continue;
 		// One further off counts if it would attack once it noticed.
 		if ((C->IsFighting() && C->GetTarget() == P) || WouldAttackPlayer(C->GetStats(), FMath::Min(Dist, C->SightRange))) Out.Add(C->GetOwner()->GetActorLocation());
 	}

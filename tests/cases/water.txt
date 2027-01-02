@@ -135,3 +135,16 @@ expect mirrored-lights blue water ref 256_ripple == 0
 case: a-torch-is-mirrored
 cell: Moonmoth Legion Fort, Prison Towers
 expect mirrored-lights light_com_torch_01_77 > 0
+
+# Swimming makes many rings, and none that can still be seen goes at once: the water jumped.
+case: rings-do-not-jump
+cell: Seyda Neen, Fargoth's House
+go outdoors by -14336 -76800 100
+do Ash.Goto -18923 105400 -60
+pause 2
+run Player->SetSpeed 100
+run Player->SetAthletics 100
+let n = rings
+keep S for 6
+expect rings > $n + 8
+expect ring-cut < 0.06

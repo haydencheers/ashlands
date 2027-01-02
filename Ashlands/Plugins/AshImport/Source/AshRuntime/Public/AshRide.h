@@ -27,6 +27,10 @@ namespace AshRide
 	bool Sells(const ash::esm::BaseObject* Who);
 	extern ASHRUNTIME_API const TCHAR* const kTopic;   // what one asks about
 	void AddTalk(ash::dialogue::DialogueDatabase& To);
+	struct FSpot { FString Name; FVector At; FString Key; };  // At: in the data's units, north up
+	TArray<FSpot> Spots(const UObject* Context);               // where each of them is that is not ridden; the first comes when called
+	int32 Answers();           // how often one has answered a call so far (tests)
+	FString HowToCall();   // with the keys as they are set, for who holds a controller or not
 	void Give(const UObject* Context, const FString& Beast);
 	bool CanSaddle(const UAshReferenceComponent* R, bool* bStill = nullptr);  // of a kind that can be ridden, nobody's, and one has a saddle
 	bool Saddle(UAshReferenceComponent* R);

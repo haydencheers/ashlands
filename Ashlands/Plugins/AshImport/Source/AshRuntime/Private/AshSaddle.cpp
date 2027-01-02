@@ -66,10 +66,11 @@ FVector FAshHide::Rest(const FAshHideSpot& S) const
 	return FVector(Sum);
 }
 
-void FAshHide::Bones(const UAshPoseComponent* Beast, TArray<FMatrix44f>& To) const
+void FAshHide::Bones(const UAshPoseComponent* Beast, TArray<FMatrix44f>& To) const { Bones(Beast->GetBoneSpaceTransforms(), To); }
+
+void FAshHide::Bones(const TArray<FTransform>& Local, TArray<FMatrix44f>& To) const
 {
 	const USkeletalMesh* Mesh = Of.Get();
-	const TArray<FTransform>& Local = Beast->GetBoneSpaceTransforms();
 	const int32 N = Mesh ? Mesh->GetRefSkeleton().GetNum() : 0;
 	To.Reset();
 	if (Local.Num() != N) return;
@@ -94,6 +95,73 @@ FVector FAshHide::Now(const FAshHideSpot& S, const TArray<FMatrix44f>& By) const
 			if (const float W = float(Skin.GetBoneWeight(S.Corner[K], J)) / 65535.f; W > 0.f)
 				if (const int32 B = int32(Skin.GetBoneIndex(S.Corner[K], J)); By.IsValidIndex(B)) Out += FVector(By[B].TransformPosition(Points[S.Corner[K]])) * W * S.Share[K];
 	return Out;
+}
+
+static FVector3f HidePoint(const USkeletalMesh& Mesh, const TArray<FVector3f>& Points, int32 P, const TArray<FMatrix44f>& By)
+{
+	const auto& Skin = Mesh.GetResourceForRendering()->LODRenderData[0].SkinWeightVertexBuffer;
+	FVector3f At = FVector3f::ZeroVector;
+	for (uint32 J = 0; J < 4; ++J)
+		if (const float W = float(Skin.GetBoneWeight(P, J)) / 65535.f; W > 0.f)
+			if (const int32 B = int32(Skin.GetBoneIndex(P, J)); By.IsValidIndex(B)) At += FVector3f(By[B].TransformPosition(Points[P])) * W;
+	return At;
+}
+
+double FAshHide::Lowest(const UAshClip& Clip) const
+{
+	const USkeletalMesh* Mesh = Of.Get();
+	TArray<FTransform> Local;
+	TArray<FMatrix44f> By;
+	UAshPoseComponent::Sample(Clip, 0.f, Local);
+	Bones(Local, By);
+	double Low = 0.0;
+	if (Mesh && !By.IsEmpty())
+	{
+		Low = MAX_dbl;
+		for (int32 P = 0; P < Points.Num(); ++P) Low = FMath::Min(Low, double(HidePoint(*Mesh, Points, P, By).Z));
+	}
+	return Low == MAX_dbl ? 0.0 : Low;
+}
+
+FVector FAshHide::LowestNow(const UAshPoseComponent* Beast) const
+{
+	const USkeletalMesh* Mesh = Of.Get();
+	TArray<FMatrix44f> By;
+	Bones(Beast, By);
+	FVector Low = Beast->GetComponentLocation();
+	if (Mesh && !By.IsEmpty())
+	{
+		Low.Z = MAX_dbl;
+		for (int32 P = 0; P < Points.Num(); ++P)
+			if (const FVector At = Beast->GetComponentTransform().TransformPosition(FVector(HidePoint(*Mesh, Points, P, By))); At.Z < Low.Z) Low = At;
+	}
+	return Low;
+}
+
+double FAshHide::Ahead(const UAshClip& Clip, float From, float To, double Beside) const
+{
+	const USkeletalMesh* Mesh = Of.Get();
+	if (!Mesh) return 0.0;
+	const auto& Skin = Mesh->GetResourceForRendering()->LODRenderData[0].SkinWeightVertexBuffer;
+	constexpr int32 kLooks = 10;
+	double Most = 0.0;
+	TArray<FTransform> Local;
+	TArray<FMatrix44f> By;
+	for (int32 I = 0; I <= (To > From ? kLooks : 0); ++I)
+	{
+		UAshPoseComponent::Sample(Clip, FMath::Lerp(From, To, float(I) / kLooks), Local);
+		Bones(Local, By);
+		if (By.IsEmpty()) return 0.0;
+		for (int32 P = 0; P < Points.Num(); ++P)
+		{
+			FVector3f At = FVector3f::ZeroVector;
+			for (uint32 J = 0; J < 4; ++J)
+				if (const float W = float(Skin.GetBoneWeight(P, J)) / 65535.f; W > 0.f)
+					if (const int32 B = int32(Skin.GetBoneIndex(P, J)); By.IsValidIndex(B)) At += FVector3f(By[B].TransformPosition(Points[P])) * W;
+			if (FMath::Abs(double(At.X)) < Beside) Most = FMath::Max(Most, double(-At.Y));
+		}
+	}
+	return Most;
 }
 
 void FAshHide::Weights(const FAshHideSpot& S, TMap<int32, float>& To) const

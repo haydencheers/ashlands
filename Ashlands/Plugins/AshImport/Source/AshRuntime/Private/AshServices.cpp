@@ -1180,7 +1180,7 @@ void UAshServicesSubsystem::ShowMounts()
 		AshRide::Give(this, TEXT("guar"));
 		const bool bOut = FAshCellBuilder::IsExteriorUrl(GetGameInstance()->GetWorld());
 		if (bOut) AshRide::Call(this);
-		Message = bOut ? TEXT("It is being brought. It runs as fast as you do, and carries for you.") : TEXT("It waits outside: call it there.");
+		Message = bOut ? TEXT("It is being brought. It runs as fast as you do, and carries for you. ") + AshRide::HowToCall() : TEXT("It waits outside. ") + AshRide::HowToCall();
 		Refresh();
 	}});
 	Rows.Add({FString::Printf(TEXT("A saddle  -  %d gold"), Saddle), 0, PlayerGold() >= Saddle, [this, Inv, Saddle]()
@@ -1192,6 +1192,23 @@ void UAshServicesSubsystem::ShowMounts()
 		Message = TEXT("For a wild one. Keep it still, by a spell or your fists, and put it on. An alit is fast, a kagouti faster.");
 		Refresh();
 	}});
+	// What keeps a wild one still, for who has no spell for it (the owner, 2 January 2027). The original has no scroll that calms beasts.
+	for (const auto& [Id, What] : {TPair<const TCHAR*, const TCHAR*>(TEXT("sc_psychicprison"), TEXT("It holds a beast where it is for half a minute. Read it, go there and put the saddle on.")),
+			TPair<const TCHAR*, const TCHAR*>(TEXT("sc_lesserdomination"), TEXT("It makes a beast obey for a while, and it lets you put the saddle on."))})
+	{
+		const ash::esm::BaseObject* Scroll = Db()->findItem(SvS(Id));
+		if (!Scroll || !Scroll->item) continue;
+		const int32 Cost = Price(Scroll->item->value, true);
+		Rows.Add({FString::Printf(TEXT("%s  -  %d gold"), *SvF(Scroll->name), Cost), 0, PlayerGold() >= Cost, [this, Inv, Cost, Id = FString(Id), What = FString(What)]()
+		{
+			if (PlayerGold() < Cost) return;
+			Pay(Cost);
+			SetMerchantGold(MerchantGold() + Cost);
+			Inv->PlayerInventory().add(SvS(Id), 1);
+			Message = What;
+			Refresh();
+		}});
+	}
 	Show(TEXT("Mounts"), FString::Printf(TEXT("Your gold: %d"), PlayerGold()), {TEXT("For sale")}, MoveTemp(Rows));
 }
 

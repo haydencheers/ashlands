@@ -587,9 +587,22 @@ run PlaceAtPC "nix-hound" 1 400 0
 wait here nix-hound >= 1 within 3
 run @nix-hound: StartCombat Player
 pause 6
-expect distance nix-hound > 165
-expect distance nix-hound < 230
+# (its strike comes 230 cm far)
+expect distance nix-hound > 215
+expect distance nix-hound < 300
 expect health < 500
+
+# Nor one whose beak and horns are longer than its bones.
+case: a-clannfear-stops-before-it-is-inside-you
+cell: Vivec, Arena Pit
+run Player->SetHealth 900
+run PlaceAtPC "clannfear" 1 400 0
+wait here clannfear >= 1 within 3
+run @clannfear: StartCombat Player
+pause 6
+expect distance clannfear > 165
+expect distance clannfear < 230
+expect health < 900
 
 # A menu stops the world: who is falling hangs there until it is closed.
 case: a-menu-holds-the-falling

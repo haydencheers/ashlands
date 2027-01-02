@@ -125,7 +125,14 @@ expect focus ~ held for its bags
 expect mount-carries guar == 0
 do Ash.PadHold Gamepad_FaceButton_Bottom 1
 wait inventory-open == 1 within 2
+# (the button is down still, and repeats: that is nothing for the list)
+pause 0.3
+do Ash.PadHold Gamepad_FaceButton_Bottom again
+do Ash.PadHold E again
 do Ash.PadHold Gamepad_FaceButton_Bottom 0
+pause 0.3
+expect mount-carries guar == 0
+expect item iron longsword == 1
 do Ash.Stow iron longsword
 pause 0.3
 expect mount-carries guar > 10
@@ -348,3 +355,144 @@ expect focus ~ to saddle)
 press E
 wait mine == 1 within 6
 expect item ash_saddle == 0
+
+# Yours is no enemy, whatever its kind is: not on the compass, nor for who wants to rest.
+case: a-mount-is-no-enemy-on-the-compass
+cell: Seyda Neen, Arrille's Tradehouse
+go outdoors by 9000 -58000 2500
+run Player->SetHealth 9000
+pause 4
+let before = enemy-dots
+do Ash.Mount kagouti
+wait here kagouti == 1 within 5
+pause 1
+expect mine == 1
+expect enemy-dots == $before
+
+# Who sells saddles sells what keeps a beast still.
+case: herders-sell-scrolls-for-catching
+cell: Ald-ruhn, Ald Skar Inn
+run Player->AddItem "gold_001" 9000
+do Ash.Talk tuundir
+wait speaker == tuundir within 5
+do Ash.Service mounts
+pick Scroll of Psychic Prison
+wait item sc_psychicprison == 1 within 2
+pick Scroll of Lesser Domination
+wait item sc_lesserdomination == 1 within 2
+expect gold < 9000
+
+# One that is neither held nor calm does not take a saddle, and shakes one off when it wakes too soon.
+case: a-beast-on-its-feet-takes-no-saddle
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run Player->AddItem "ash_saddle" 1
+run PlaceAtPC "kagouti" 1 400 0
+wait here kagouti >= 1 within 3
+wait distance kagouti < 300 within 8
+face kagouti
+press E
+pause 4
+expect mine == 0
+expect item ash_saddle == 1
+
+# How it is called is said when one first leaves it, and in the list of controls.
+case: the-game-tells-how-to-call-a-mount
+cell: Seyda Neen, Arrille's Tradehouse
+go outdoors by 9000 -58000 2500
+run Player->SetHealth 9000
+pause 4
+do Ash.Mount guar
+pause 0.5
+face guar
+pause 0.3
+press E
+wait riding == 1 within 2
+pause 0.5
+press E
+wait last-words ~ To call it within 2
+do Ash.Controls
+expect guide ~ call your mount
+
+# Whistled for, and found on the map: the one that waits near by and the one left elsewhere.
+case: mounts-are-on-the-map
+cell: Seyda Neen, Arrille's Tradehouse
+go outdoors by 9000 -58000 2500
+run Player->SetHealth 9000
+pause 4
+do Ash.Mount guar
+pause 1
+expect map-mounts ~ 1 on the compass
+do Ash.Map
+wait map-open == 1 within 3
+expect map-mounts ~ Your guar at
+do Ash.Map
+go outdoors by -14336 -76800 100
+pause 4
+expect map-mounts ~ 0 on the compass
+do Ash.Map
+wait map-open == 1 within 3
+expect map-mounts ~ Your guar at
+do Ash.Map
+press B
+wait tone == whistle within 1
+wait mount-answers >= 1 within 4
+
+# One gets off in the middle of a leap or a fall: it stands on the ground, not where it was.
+case: a-mount-is-not-left-in-the-air
+cell: Seyda Neen, Arrille's Tradehouse
+go outdoors by 9000 -58000 2500
+run Player->SetHealth 9000
+pause 4
+do Ash.Mount kagouti
+pause 1
+expect off-the-ground kagouti < 12
+expect off-the-ground kagouti > -20
+face kagouti
+pause 0.3
+press E
+wait riding == 1 within 2
+do Ash.Move 1 0 2
+pause 2
+do Ash.Lift 500
+press E
+wait riding == 0 within 1
+pause 1.5
+expect off-the-ground kagouti < 12
+expect off-the-ground kagouti > -20
+
+# On a hillside it leans with it. (The slope west of Seyda Neen's lighthouse is looked for by the command.)
+case: a-long-beast-leans-with-the-slope
+cell: Seyda Neen, Arrille's Tradehouse
+go outdoors by 9000 -58000 2500
+run Player->SetHealth 9000
+pause 4
+do Ash.ToSlope 18
+pause 1
+do Ash.Mount guar
+pause 2
+expect leans guar > 6
+expect off-the-ground guar < 15
+
+# One ridden far from where it was got, and left there, comes as well: it was put back to where it had last been seen, again and again.
+case: a-mount-comes-from-where-it-strayed
+cell: Seyda Neen, Arrille's Tradehouse
+go outdoors by 9000 -58000 2500
+run Player->SetHealth 9000
+pause 4
+do Ash.Mount guar
+pause 1
+face guar
+pause 0.3
+press E
+wait riding == 1 within 2
+do Ash.Goto 18000 84000 3000
+pause 4
+press E
+wait riding == 0 within 1
+pause 1
+go outdoors by 9000 -58000 2500
+pause 4
+press B
+wait distance guar < 3200 within 3
+wait distance guar < 450 within 16

@@ -440,6 +440,15 @@ void UAshPoseComponent::Pose()
 	}
 	SincePose = 0.f;
 	BoneSpaceTransforms = Base;
+	if (bLeans && (!Leans.IsNearlyZero(0.05) || LeanDown < -0.1f))
+	{
+		// About its middle, on the ground; beasts face -Y.
+		const FQuat To = FQuat(FVector::XAxisVector, FMath::DegreesToRadians(-Leans.X)) * FQuat(FVector::YAxisVector, FMath::DegreesToRadians(-Leans.Y));
+		const FVector Pivot(0.0, 0.0, Sole);
+		const FTransform By(To, Pivot - To.RotateVector(Pivot) + FVector(0.0, 0.0, LeanDown / FMath::Max(0.01, GetComponentScale().Z)));
+		const FReferenceSkeleton& Tree = GetSkinnedAsset()->GetRefSkeleton();
+		for (int32 I = 0; I < BoneSpaceTransforms.Num(); ++I) if (Tree.GetParentIndex(I) == INDEX_NONE) BoneSpaceTransforms[I] = BoneSpaceTransforms[I] * By;
+	}
 	if (bPerson || Seat)
 	{
 		Layers.Look(BoneSpaceTransforms, Yaw, Pitch);
@@ -633,6 +642,50 @@ void UAshPoseComponent::CountShakes(float DeltaTime)
 	ShakeAt = At; ShakeStep = Step; ShakeYaw = Yaw0; ShakeTurn = Turn;
 }
 
+void UAshPoseComponent::Lean(float DeltaTime)
+{
+	const UWorld* W = GetWorld();
+	const APawn* P = UGameplayStatics::GetPlayerPawn(W, 0);
+	const USkeletalMesh* Mesh = Cast<USkeletalMesh>(GetSkinnedAsset());
+	if (!P || !Mesh) return;
+	const FVector At = GetComponentLocation();
+	if ((LeanIn -= DeltaTime) <= 0.f)
+	{
+		LeanIn = FVector::DistSquared(P->GetActorLocation(), At) < FMath::Square(2500.0) ? 0.06f : 0.5f;
+		const UAshCombatComponent* C = GetOwner() ? GetOwner()->FindComponentByClass<UAshCombatComponent>() : nullptr;
+		if (C && C->IsDead()) return;  // as it was when it fell
+		const FVector Half = Mesh->GetImportedBounds().BoxExtent * GetComponentScale();
+		const double Long = FMath::Clamp(Half.Y * 0.5, 30.0, 90.0), Wide = FMath::Clamp(Half.X * 0.6, 15.0, 60.0);
+		const FVector Ahead = -GetComponentQuat().GetAxisY().GetSafeNormal2D(), Right = GetComponentQuat().GetAxisX().GetSafeNormal2D();
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(AshLean), false, GetOwner());
+		Q.AddIgnoredActor(P);
+		double Z[5];
+		const FVector Off[5] = {FVector::ZeroVector, Ahead * Long, -Ahead * Long, Right * Wide, -Right * Wide};
+		LeanTo = FVector2D::ZeroVector;
+		LeanDownTo = 0.f;
+		bool bHas[5];
+		for (int32 I = 0; I < 5; ++I)
+		{
+			FHitResult G;
+			bHas[I] = W->LineTraceSingleByChannel(G, At + Off[I] + FVector(0, 0, 90), At + Off[I] - FVector(0, 0, 170), ECC_Visibility, Q);
+			Z[I] = bHas[I] ? G.ImpactPoint.Z : 0.0;
+			bHas[I] = bHas[I] && bHas[0] && FMath::Abs(Z[I] - Z[0]) < 75.0;  // an edge, or a stone beside it, is no slope
+		}
+		// Each way by itself; where one end finds nothing fit, the other and the middle have to do.
+		const auto Rise = [&](int32 Up, int32 Down, double Apart) { return bHas[Up] && bHas[Down] ? (Z[Up] - Z[Down]) / (2.0 * Apart) : bHas[Up] ? (Z[Up] - Z[0]) / Apart : bHas[Down] ? (Z[0] - Z[Down]) / Apart : 0.0; };
+		const double Nose = FMath::RadiansToDegrees(FMath::Atan(Rise(1, 2, Long))), Side = FMath::RadiansToDegrees(FMath::Atan(Rise(3, 4, Wide)));
+		LeanTo = FVector2D(FMath::Clamp(Nose, -28.0, 28.0), FMath::Clamp(Side, -18.0, 18.0));
+		// Where it would have to lean more than it can, the lower foot is on the ground and the other in it. And it stands in a hollow, not over it.
+		const double More = FMath::Tan(FMath::DegreesToRadians(FMath::Abs(Side - LeanTo.Y))) * Wide + FMath::Tan(FMath::DegreesToRadians(FMath::Abs(Nose - LeanTo.X))) * Long;
+		double Sum = 0.0;
+		int32 N = 0;
+		for (int32 I = 1; I < 5; ++I) if (bHas[I]) { Sum += Z[I] - Z[0]; ++N; }
+		LeanDownTo = float(FMath::Clamp(N == 4 ? Sum * 0.25 : 0.0, -14.0, 0.0) - FMath::Min(More, 20.0));
+	}
+	Leans = FMath::Vector2DInterpTo(Leans, LeanTo, DeltaTime, 7.f);
+	LeanDown = FMath::FInterpTo(LeanDown, LeanDownTo, DeltaTime, 7.f);
+}
+
 void UAshPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
@@ -644,6 +697,7 @@ void UAshPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	const bool bStill = Sc && Sc->IsMenuMode() && Me && Me->FindComponentByClass<UAshReferenceComponent>() && !AshAnim::Talking(Me);
 	if (bPerson) Face(DeltaTime, bStill);  // a line once begun is heard to its end, menu or no menu
 	if (bStill) return;
+	if (bLeans) Lean(DeltaTime);
 	const bool bEnded = Current->Length <= 0.f || (!bLooping && Time >= Current->Length);
 	const bool bFading = Fade > 0.f;
 	const bool bLives = bPerson && IsSeen();
@@ -1576,6 +1630,11 @@ AActor* AshSpawnActor(UWorld* World, const ash::esm::CellRef& Ref, const ash::es
 	// (0x20) creatures keep their stored height (spec/esm.md §4.2).
 	// What flies, and what only swims. Goblins and pack rats swim and walk (0x50): they are at home on the ground.
 	const bool bAirOrWater = Who->type == BaseType::Creature && Who->actor && ((Who->actor->flags & 0x20) || (Who->actor->flags & 0x70) == 0x10);
+	if (!bAirOrWater && Look->type == BaseType::Creature)
+	{
+		const FVector Size = Asset.Mesh->GetImportedBounds().GetBox().GetSize();
+		Mesh->bLeans = Size.Y > Size.Z * 0.95;  // who goes upright stays so
+	}
 	if (!bAirOrWater)
 	{
 		const FVector At = A->GetActorLocation();

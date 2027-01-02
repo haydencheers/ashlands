@@ -1,5 +1,6 @@
 #include "AshCombatComponent.h"
 #include "AshRide.h"
+#include "AshSaddle.h"
 #include "AshHold.h"
 #include "AshLimp.h"
 #include "AshPerks.h"
@@ -384,7 +385,18 @@ void UAshCombatComponent::MeasureBody()
 	const FBox Box = Joints.Extent(*Pose);
 	Snout = FMath::Max(20.f, float(-Box.Min.Y) + 10.f);
 	Girth = float(Box.GetExtent().X) * 0.8f;  // (wings and claws give way)
-	UE_LOG(LogAshCombat, Display, TEXT("%s reaches %.0f cm ahead, %.0f to each side; strikes from %.0f"), *GetOwner()->GetActorNameOrLabel(), Snout, Girth, Reach());
+	// The joints end where a beak and horns begin, and a bite goes further still (the owner, 2 January 2027: a clannfear stood in one's face).
+	const float Size = FMath::Max(0.01f, float(Pose->GetComponentScale().Y));
+	FAshHide Hide;
+	if (Hide.Read(Pose))
+		for (const TObjectPtr<UObject>& A : Attacks)
+			if (const UAshClip* Clip = Cast<UAshClip>(A))
+			{
+				Beak = FMath::Max(Beak, float(Hide.Ahead(*Clip, 0.f, 0.f, 45.0 / Size)) * Size);
+				Lunge = FMath::Max(Lunge, float(Hide.Ahead(*Clip, 0.f, Clip->Length, 45.0 / Size)) * Size);
+			}
+	UE_LOG(LogAshCombat, Display, TEXT("%s reaches %.0f cm ahead, %.0f to each side; its hide %.0f, %.0f as it strikes; strikes from %.0f"), *GetOwner()->GetActorNameOrLabel(), Snout, Girth, Beak, Lunge, Reach());
+
 }
 
 static constexpr float kWhoIsBitten = 34.f + 22.f;  // cm: half a person, and a little air
@@ -400,7 +412,9 @@ float UAshCombatComponent::Reach() const
 	const float Bites = Snout > 0.f ? FMath::Min((Snout + kWhoIsBitten) / 0.8f, 340.f) : 0.f;
 	// What is low and short has neither arms nor a neck to make up for it: it comes close. A scrib struck from a metre away. (Rats and mudcrabs are longer than one thinks: 0.9 and 1.5 m before their middle.)
 	if (bCreature && !bFlies && !bSwims && Weapon.IsEmpty() && Snout > 0.f && Snout < 60.f && BodyTop > 0.f && BodyTop < 80.f) return FMath::Max(Bites, 105.f);
-	return FMath::Max(Bites, ReachBase * R * FMath::Max(1.f, Scale));
+	// The joints are not all of it: standing, its hide keeps some air before whom it fights, and as it strikes it comes to their skin and not through it.
+	const float Shown = Lunge > 0.f ? FMath::Min(FMath::Max((Beak + 70.f) / 0.8f, (Lunge + 30.f) / 0.85f), 340.f) : 0.f;
+	return FMath::Max3(Bites, Shown, ReachBase * R * FMath::Max(1.f, Scale));
 }
 
 bool UAshCombatComponent::CanSee(const AActor* Who) const

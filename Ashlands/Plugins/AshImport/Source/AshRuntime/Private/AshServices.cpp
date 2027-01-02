@@ -1,4 +1,6 @@
 #include "AshServices.h"
+#include "AshCells.h"
+#include "AshRide.h"
 #include "AshLua.h"
 #include "AshRules.h"
 #include "AshTravelMap.h"
@@ -156,6 +158,7 @@ bool UAshServicesSubsystem::Open(const FString& Service)
 		if (Current == TEXT("training") && !(MerchantBase()->actor->ai.services & ash::social::kServiceTraining)) return false;
 		if (Current == TEXT("spells") && !(MerchantBase()->actor->ai.services & ash::social::kServiceSpells)) return false;
 		if (Current == TEXT("travel") && MerchantBase()->actor->travel.empty()) return false;
+		if (Current == TEXT("mounts") && !AshRide::Sells(MerchantBase())) return false;
 		if (Current == TEXT("repair") && !(MerchantBase()->actor->ai.services & ash::social::kServiceRepair)) return false;
 		if (Current == TEXT("spellmaking") && !(MerchantBase()->actor->ai.services & ash::social::kServiceSpellmaking)) return false;
 		if (Current == TEXT("enchanting") && !(MerchantBase()->actor->ai.services & ash::social::kServiceEnchanting)) return false;
@@ -276,6 +279,7 @@ void UAshServicesSubsystem::Refresh()
 	else if (Current == TEXT("travel")) ShowTravel();
 	else if (Current == TEXT("alchemy")) ShowAlchemy();
 	else if (Current == TEXT("repair")) ShowRepair();
+	else if (Current == TEXT("mounts")) ShowMounts();
 	else if (Current == TEXT("mend")) ShowMend();
 	else if (Current == TEXT("spellmaking") || Current.StartsWith(TEXT("enchant"))) ShowMaking();
 }
@@ -1158,6 +1162,37 @@ void UAshServicesSubsystem::Brew()
 	// What has run out leaves the pot.
 	Ingredients.RemoveAll([Inv](const FString& Id) { return Inv->PlayerInventory().count(SvS(Id)) <= 0; });
 	Refresh();
+}
+
+// ---- Mounts ----
+
+void UAshServicesSubsystem::ShowMounts()
+{
+	UAshInventorySubsystem* Inv = GetGameInstance()->GetSubsystem<UAshInventorySubsystem>();
+	if (!Inv) { Close(); return; }
+	TArray<FAshRow> Rows;
+	const int32 Guar = Price(900, true), Saddle = Price(150, true);
+	Rows.Add({FString::Printf(TEXT("A guar, broken in and saddled  -  %d gold"), Guar), 0, PlayerGold() >= Guar, [this, Guar]()
+	{
+		if (PlayerGold() < Guar) return;
+		Pay(Guar);
+		SetMerchantGold(MerchantGold() + Guar);
+		AshRide::Give(this, TEXT("guar"));
+		const bool bOut = FAshCellBuilder::IsExteriorUrl(GetGameInstance()->GetWorld());
+		if (bOut) AshRide::Call(this);
+		Message = bOut ? TEXT("It is being brought. It runs as fast as you do, and carries for you.") : TEXT("It waits outside: call it there.");
+		Refresh();
+	}});
+	Rows.Add({FString::Printf(TEXT("A saddle  -  %d gold"), Saddle), 0, PlayerGold() >= Saddle, [this, Inv, Saddle]()
+	{
+		if (PlayerGold() < Saddle) return;
+		Pay(Saddle);
+		SetMerchantGold(MerchantGold() + Saddle);
+		Inv->PlayerInventory().add(SvS(AshRide::kSaddle), 1);
+		Message = TEXT("For a wild one. Keep it still, by a spell or your fists, and put it on. An alit is fast, a kagouti faster.");
+		Refresh();
+	}});
+	Show(TEXT("Mounts"), FString::Printf(TEXT("Your gold: %d"), PlayerGold()), {TEXT("For sale")}, MoveTemp(Rows));
 }
 
 // ---- Repair ----

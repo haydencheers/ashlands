@@ -1,4 +1,5 @@
 #include "AshDialogue.h"
+#include "AshRide.h"
 #include "AshWerewolf.h"
 #include "EngineUtils.h"
 #include "AshGamepad.h"
@@ -590,6 +591,7 @@ void UAshDialogueSubsystem::RefreshServices()
 	if (B->actor->ai.services & ash::social::kServiceRepair) Offered.Add(TEXT("Repair"));
 	if (B->actor->ai.services & ash::social::kServiceSpellmaking) Offered.Add(TEXT("Spellmaking"));
 	if (B->actor->ai.services & ash::social::kServiceEnchanting) Offered.Add(TEXT("Enchanting"));
+	if (AshRide::Sells(B)) Offered.Add(TEXT("Mounts"));
 	// A follower whose script has "companion" set will carry things for the player.
 	if (ash::script::Locals* L = S->LocalsFor(R))
 		if (ash::script::LocalSlot Slot; L->find("companion", Slot) && L->get(Slot) == 1.0) Offered.Add(TEXT("Share"));

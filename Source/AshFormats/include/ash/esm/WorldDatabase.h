@@ -73,6 +73,8 @@ public:
     const BaseObject* findBase(std::string_view id) const;
     // A base object that is an item (BaseObject::item set), or null. Case-insensitive.
     const BaseObject* findItem(std::string_view id) const;
+    // A thing of this game's own that the original has not. One of the same id in the files stays as it is.
+    void addOwn(BaseObject b);
     const EnchantmentData* findEnchantment(std::string_view id) const;
     const SpellData* findSpell(std::string_view id) const;
     const RaceData* findRace(std::string_view id) const;

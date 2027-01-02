@@ -189,8 +189,8 @@ struct FSaddleShape
 		return true;
 	}
 
-	// A bar between two points, all of it moved by the same bones.
-	static void Bar(FPiece& To, const FVector& A, const FVector& B, const FVector& Broad, double Wide, double Thin, const FSkinWeightInfo& W)
+	// A bar between two points, all of it moved by the same bones, or its far end by others.
+	static void Bar(FPiece& To, const FVector& A, const FVector& B, const FVector& Broad, double Wide, double Thin, const FSkinWeightInfo& W, const FSkinWeightInfo* Far = nullptr)
 	{
 		const FVector Along = (B - A).GetSafeNormal(), X = (Broad - Along * (Broad | Along)).GetSafeNormal() * Wide * 0.5, Y = (Along ^ X).GetSafeNormal() * Thin * 0.5;
 		const FVector Ring[4] = {X + Y, X - Y, -X - Y, -X + Y};
@@ -198,7 +198,8 @@ struct FSaddleShape
 		{
 			const uint32 N = To.At.Num();
 			const FVector P = Ring[S], Q = Ring[(S + 1) % 4];
-			for (const FVector& V : {A + P, A + Q, B + P, B + Q}) { To.At.Add(FVector3f(V)); To.Skin.Add(W); }
+			for (const FVector& V : {A + P, A + Q, B + P, B + Q}) To.At.Add(FVector3f(V));
+			To.Skin.Append({W, W, Far ? *Far : W, Far ? *Far : W});
 			const float Long = float((B - A).Size() / 20.0);
 			To.Uv.Append({FVector2f(0.f, 0.f), FVector2f(0.3f, 0.f), FVector2f(0.f, Long), FVector2f(0.3f, Long)});
 			To.Index.Append({N, N + 1, N + 2, N + 2, N + 1, N + 3, N, N + 2, N + 1, N + 2, N + 3, N + 1});  // seen from both sides
@@ -207,14 +208,14 @@ struct FSaddleShape
 };
 }
 
-static USkeletalMesh* SaddleMesh(const UAshPoseComponent* Beast, const FAshSeat& Seat)
+static USkeletalMesh* SaddleMesh(const UAshPoseComponent* Beast, const FAshSeat& Seat, bool bInHand)
 {
 	const USkeletalMesh* Back = Cast<USkeletalMesh>(Beast->GetSkinnedAsset());
 	UAshAssetSubsystem* Assets = UAshAssetSubsystem::Get(Beast);
 	FAshHide Hide;
 	if (!Back || !Assets || !Hide.Read(Beast)) return nullptr;
-	static TMap<TPair<TWeakObjectPtr<const USkeletalMesh>, FName>, TWeakObjectPtr<USkeletalMesh>> Made;
-	TWeakObjectPtr<USkeletalMesh>& Known = Made.FindOrAdd({Back, Seat.Bone});
+	static TMap<TPair<TWeakObjectPtr<const USkeletalMesh>, bool>, TWeakObjectPtr<USkeletalMesh>> Made;
+	TWeakObjectPtr<USkeletalMesh>& Known = Made.FindOrAdd({Back, bInHand});
 	if (Known.IsValid()) return Known.Get();
 	const double Size = FMath::Max(0.1, Beast->GetComponentScale().Z), Cm = 1.0 / Size;
 	const FReferenceSkeleton& Bones = Back->GetRefSkeleton();
@@ -248,6 +249,53 @@ static USkeletalMesh* SaddleMesh(const UAshPoseComponent* Beast, const FAshSeat&
 		FSaddleShape::Bar(S.Leather, Begins, Neck, Ahead, 3.2 * Cm, 0.6 * Cm, Same);
 		for (const double In : {-5.5, 5.5}) FSaddleShape::Bar(S.Leather, Neck, Foot + Side * In * Cm, Ahead, 1.6 * Cm, 1.0 * Cm, Same);
 		FSaddleShape::Bar(S.Leather, Foot - Side * 6.2 * Cm, Foot + Side * 6.2 * Cm, Ahead, 5.0 * Cm, 1.0 * Cm, Same);
+	}
+
+	// A band over the nose, and reins from it along the neck to the hands, or to the front of the saddle while nobody sits there. They begin with the head and
+	// end with the seat, and go by the hide in between.
+	if (const int32 Skull = Bones.FindBoneIndex(TEXT("Bip01 Head")); Skull != INDEX_NONE)
+	{
+		FTransform At = FTransform::Identity;
+		for (int32 I = Skull; I != INDEX_NONE; I = Bones.GetParentIndex(I)) At = At * Bones.GetRefBonePose()[I];
+		const FVector Head = At.GetLocation();
+		const FAshHideSpot Nose = Hide.Out(Head, FVector(0.0, -1.0, 0.0));
+		const FVector Muzzle = Head - FVector(0.0, (Nose.IsValid() ? Nose.Far * 0.55 : 30.0 * Cm), 0.0);
+		FSaddleShape::Lay(S.Leather, Hide, FVector(0.0, Muzzle.Y, Muzzle.Z), -2.2 * Cm, 2.2 * Cm, -95.0, 95.0, 1, 20, [&](double, double) { return 1.0 * Cm; }, FVector2f(5.f, 0.3f), true);
+		TMap<int32, float> Sits;
+		Hide.Weights(Top, Sits);
+		for (const double Way : {-1.0, 1.0})
+		{
+			const FAshHideSpot Bit = Hide.Out(Muzzle, FVector(Way, 0.0, -0.05).GetSafeNormal());
+			if (!Bit.IsValid()) continue;
+			const FVector From = Hide.Rest(Bit) + FVector(Way * 1.2, 0.0, 0.0) * Cm;
+			const FVector To = bInHand ? Hips + FVector(Way * (Seat.HandOut - 1.0), -Seat.HandFore - 7.0, Seat.HandUp - 3.0) * Cm : Hide.Rest(Top) + FVector(Way * 5.0, -19.0, 11.0) * Cm;
+			constexpr int32 kLinks = 22;
+			FVector Last;
+			FSkinWeightInfo LastSkin;
+			for (int32 I = 0; I <= kLinks; ++I)
+			{
+				const double T = double(I) / kLinks, Hang = FMath::Sin(T * UE_DOUBLE_PI) * (bInHand ? 5.0 : 9.0) * Cm;
+				FVector P = FMath::Lerp(From, To, T) - FVector(0.0, 0.0, Hang);
+				// Over the hide, never in it.
+				const FVector In(0.0, P.Y, FMath::Lerp(Head.Z, Axis.Z, T));
+				TMap<int32, float> W;
+				if (const FAshHideSpot On = Hide.Out(In, (P - In).GetSafeNormal()); On.IsValid())
+				{
+					if ((P - In).Size() < On.Far + 1.2 * Cm) P = In + (P - In).GetSafeNormal() * (On.Far + 1.2 * Cm);
+					Hide.Weights(On, W);
+				}
+				const float End = float(FMath::SmoothStep(0.5, 0.95, T)), Start = float(1.0 - FMath::SmoothStep(0.0, 0.25, T));
+				for (auto& [Bone, Share] : W) Share *= FMath::Max(0.f, 1.f - End - Start);
+				TMap<int32, float> Bites;
+				Hide.Weights(Bit, Bites);
+				for (const auto& [Bone, Share] : Bites) W.FindOrAdd(Bone) += Share * Start;
+				for (const auto& [Bone, Share] : Sits) W.FindOrAdd(Bone) += Share * End;
+				const FSkinWeightInfo Skin_ = FSaddleShape::Pack(W);
+				if (I > 0) FSaddleShape::Bar(S.Leather, Last, P, FVector(0.0, 0.0, 1.0), 2.2 * Cm, 0.5 * Cm, LastSkin, &Skin_);
+				Last = P;
+				LastSkin = Skin_;
+			}
+		}
 	}
 
 	USkeletalMesh* Mesh = NewObject<USkeletalMesh>(Assets, NAME_None, RF_Transient);
@@ -336,13 +384,15 @@ UAshSaddleComponent* UAshSaddleComponent::PutOn(AActor* Beast)
 	if (!Pose || !R) return nullptr;
 	FAshSeat Seat = UAshRideComponent::SeatOf(R->BaseId.ToString());
 	UAshRideComponent::Fit(Pose, Seat);
-	USkeletalMesh* Mesh = SaddleMesh(Pose, Seat);
+	USkeletalMesh* Mesh = SaddleMesh(Pose, Seat, false);
 	if (!Mesh) { UE_LOG(LogAshSaddle, Warning, TEXT("No saddle fits %s"), *R->BaseId.ToString()); return nullptr; }
 	UAshSaddleComponent* S = NewObject<UAshSaddleComponent>(Beast, TEXT("Saddle"));
 	S->SetupAttachment(Pose);
 	S->SetSkinnedAssetAndUpdate(Mesh);
 	S->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	S->Under = Pose;
+	S->Loose = Mesh;
+	S->InHand = SaddleMesh(Pose, Seat, true);
 	S->AddTickPrerequisiteComponent(Pose);
 	Beast->AddInstanceComponent(S);
 	S->RegisterComponent();
@@ -354,6 +404,7 @@ void UAshSaddleComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	AshRide::Tick(GetOwner(), DeltaTime);
 	const UAshPoseComponent* Pose = Under.Get();
+	if (USkeletalMesh* Want = AshRide::Ridden(GetOwner()) ? InHand.Get() : Loose.Get(); Want && GetSkinnedAsset() != Want) SetSkinnedAssetAndUpdate(Want);
 	if (!Pose || Pose->GetBoneSpaceTransforms().Num() != BoneSpaceTransforms.Num()) return;
 	BoneSpaceTransforms = Pose->GetBoneSpaceTransforms();
 	RefreshBoneTransforms();

@@ -714,6 +714,7 @@ void UAshInventorySubsystem::UpdateFocus(APlayerController* PC)
 				if (const FString Lock = AshLocks::LockWords(GetGameInstance(), Now ? *Now : R->LockLevel, R->KeyId); !Lock.IsEmpty()) Text += TEXT("\n") + Lock;
 			}
 			if (const FString Trap = AshLocks::TrapWords(GetGameInstance(), R, R->TrapSpell); !Trap.IsEmpty()) Text += TEXT("\n") + Trap;
+			if (bool bStill = false; AshRide::CanSaddle(R, &bStill)) { bFoe = false; bPrompt = bStill; if (bStill) Does = TEXT(" to saddle"); else Text += TEXT("\n(keep it still to saddle it)"); }
 			if (AshRide::IsMine(R)) Does = TEXT(" to ride, held for its bags");
 			if (bMute) Text.Reset();
 			if (AshHold::CanLift(GetGameInstance(), R)) (IsItem(R) ? bLifts : bDrags) = true;

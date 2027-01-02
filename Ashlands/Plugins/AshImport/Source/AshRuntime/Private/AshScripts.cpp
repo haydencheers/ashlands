@@ -1006,6 +1006,7 @@ void UAshScriptSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 			UE_LOG(LogAshScript, Warning, TEXT("Scripts: cannot read %s: %s"), *Path, UTF8_TO_TCHAR(Err.c_str()));
 	}
 	AshMods::Load(*Db);
+	AshRide::AddThings(*Db);
 	Library = std::make_unique<ash::script::ScriptLibrary>();
 	Library->addDatabase(*Db);
 	Library->onError = [](const std::string& What) { UE_LOG(LogAshScript, Warning, TEXT("A script cannot be read: %s"), UTF8_TO_TCHAR(What.c_str())); };
@@ -1315,7 +1316,7 @@ bool UAshScriptSubsystem::MentionsOnActivate(const std::string& LowerSource)
 
 bool UAshScriptSubsystem::HandlesActivation(const UAshReferenceComponent* R) const
 {
-	if (AshRide::IsMine(R)) return true;
+	if (AshRide::IsMine(R) || AshRide::CanSaddle(R)) return true;
 	return bReady && bRunScripts && R && !R->Script.IsNone() && ActivatingScripts.Contains(R->Script);
 }
 
@@ -1340,6 +1341,7 @@ bool UAshScriptSubsystem::CanTalk(const UAshReferenceComponent* R) const
 bool UAshScriptSubsystem::HandleActivation(UAshReferenceComponent* R)
 {
 	if (AshRide::IsMine(R) && !IsDeadActor(R)) return AshRide::GetOn(R);
+	if (!IsDeadActor(R) && AshRide::Saddle(R)) return true;
 	if (!HandlesActivation(R))
 	{
 		// The dead open as containers (M5).

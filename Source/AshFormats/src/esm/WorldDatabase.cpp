@@ -302,6 +302,11 @@ MergedCell& WorldDatabase::cellFor(const std::string& key) {
     return interiors_[key];
 }
 
+void WorldDatabase::addOwn(BaseObject b) {
+    std::string key = toLowerAscii(b.id);
+    bases_.try_emplace(std::move(key), std::move(b));
+}
+
 void WorldDatabase::mergeCell(Cell&& cell, uint16_t fileIndex) {
     MergedCell& m = cell.isInterior() ? interiors_[toLowerAscii(cell.name)]
                                       : exteriors_[{cell.gridX, cell.gridY}];

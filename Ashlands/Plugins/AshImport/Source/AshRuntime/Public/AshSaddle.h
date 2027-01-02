@@ -49,5 +49,7 @@ public:
 	static constexpr float kThick = 3.5f;  // cm, of the seat
 
 private:
+	UPROPERTY() TObjectPtr<class USkeletalMesh> Loose;   // the reins over the saddle
+	UPROPERTY() TObjectPtr<class USkeletalMesh> InHand;  // and in the rider's hands
 	TWeakObjectPtr<UAshPoseComponent> Under;
 };

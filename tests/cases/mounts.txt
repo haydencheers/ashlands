@@ -159,3 +159,69 @@ press E
 wait riding == 0 within 2
 expect saddled guar == 1
 expect distance guar < 260
+
+# A farmer by Pelagiad keeps guar. It is brought, saddled, and is yours.
+case: a-guar-is-bought
+cell: Seyda Neen, Arrille's Tradehouse
+go outdoors by 14354 -57300 400
+run Player->SetHealth 9000
+run Player->AddItem "gold_001" 3000
+wait here llovyn andus >= 1 within 10
+run @llovyn andus: SetDisposition 90
+do Ash.Talk llovyn andus
+wait speaker == llovyn andus within 5
+do Ash.Service Mounts
+pause 0.5
+let before = gold
+do Ash.Pick A saddle
+pause 0.3
+expect item ash_saddle == 1
+expect gold < $before
+let before = gold
+do Ash.Pick A guar
+pause 0.3
+expect gold < $before - 400
+do Ash.Done
+do Ash.Goodbye
+wait mine >= 1 within 3
+wait distance-mine < 450 within 30
+
+# A wild one that is kept still takes the saddle, and is yours. One that is not, does not.
+case: a-kagouti-is-caught
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run Player->AddItem "ash_saddle" 1
+run PlaceAtPC "kagouti" 1 160 0
+wait here kagouti >= 1 within 5
+pause 0.5
+do Ash.Hurt kagouti 1
+face kagouti
+press E
+pause 3
+expect mine == 0
+expect item ash_saddle == 1
+run Player->Cast "paralysis" "kagouti"
+pause 0.3
+face kagouti
+pause 0.3
+expect focus ~ to saddle
+press E
+wait mine == 1 within 6
+expect item ash_saddle == 0
+expect distance-mine < 400
+
+# The ill ones do not take it.
+case: no-saddle-for-the-blighted
+cell: Vivec, Arena Pit
+run Player->SetHealth 9000
+run Player->AddItem "ash_saddle" 1
+run PlaceAtPC "kagouti_blighted" 1 160 0
+wait here kagouti_blighted >= 1 within 5
+run Player->Cast "paralysis" "kagouti_blighted"
+pause 0.3
+face kagouti_blighted
+pause 0.3
+press E
+pause 3.5
+expect mine == 0
+expect item ash_saddle == 1

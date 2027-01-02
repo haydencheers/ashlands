@@ -1088,6 +1088,13 @@ private:
 		if (Head == TEXT("riding")) { const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(P); return N(Me && Me->IsRiding() ? 1 : 0); }
 		if (Head == TEXT("eye-up")) { const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(P); return N(Me ? Me->OwnEye().Z - Me->GetActorLocation().Z + Me->GetSimpleCollisionHalfHeight() : 0.0); }  // cm over the ground one stands or rides on
 		if (Head == TEXT("mount-carries")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(AshRide::Carries(R)) : No(TEXT("no ") + Rest); }
+		if (Head == TEXT("mine")) return N(AshRide::Keep(World()).Num());
+		if (Head == TEXT("distance-mine"))
+		{
+			for (TObjectIterator<UAshReferenceComponent> It; It && P; ++It)
+				if (It->GetWorld() == World() && It->IsRegistered() && It->GetOwner() && AshRide::IsMine(*It)) return N(FVector::Dist(It->GetOwner()->GetActorLocation(), P->GetActorLocation()));
+			return N(1e6);
+		}
 		if (Head == TEXT("saddled")) { const UAshReferenceComponent* R = Ref(Rest); return R ? N(R->GetOwner()->FindComponentByClass<UAshSaddleComponent>() ? 1 : 0) : No(TEXT("no ") + Rest); }
 		if (Head == TEXT("ride-speed")) { const AAshPlayerCharacter* Me = Cast<AAshPlayerCharacter>(P); return N(Me && Me->IsRiding() ? Me->GetVelocity().Size2D() : 0.f); }
 		if (Head == TEXT("after-another"))  // <id>: whether it is somebody other than the player they fight

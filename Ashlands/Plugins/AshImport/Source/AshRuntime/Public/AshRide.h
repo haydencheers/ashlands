@@ -10,6 +10,7 @@
 
 class UAshPoseComponent;
 class UAshReferenceComponent;
+namespace ash::esm { class WorldDatabase; struct BaseObject; }
 
 namespace AshRide
 {
@@ -18,6 +19,14 @@ namespace AshRide
 	bool GetOn(UAshReferenceComponent* R);         // by the key that uses things
 	bool GetOff(const UObject* Context);           // false: they do not ride
 	bool Riding(const UObject* Context);
+	bool Ridden(const AActor* Beast);              // by anybody
+	// Getting one: bought of a herder, or a wild one that is kept still and saddled.
+	extern ASHRUNTIME_API const TCHAR* const kSaddle;  // the id of the thing
+	void AddThings(ash::esm::WorldDatabase& Db);
+	bool Sells(const ash::esm::BaseObject* Who);
+	void Give(const UObject* Context, const FString& Beast);
+	bool CanSaddle(const UAshReferenceComponent* R, bool* bStill = nullptr);  // of a kind that can be ridden, nobody's, and one has a saddle
+	bool Saddle(UAshReferenceComponent* R);
 	bool Call(const UObject* Context);             // the one ridden last comes running
 	// The use button held at one's mount, or while riding: its bags. Press: true if that is for us; Release: true if it was ours (a tap rides or gets off).
 	bool Press(const UObject* Context, float Reach);

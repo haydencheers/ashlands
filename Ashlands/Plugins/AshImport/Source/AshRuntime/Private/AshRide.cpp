@@ -6,6 +6,8 @@
 #include "AshCells.h"
 #include "AshCombat.h"
 #include "AshInventory.h"
+#include "AshMagic.h"
+#include "ash/esm/WorldDatabase.h"
 #include "AshMessages.h"
 #include "AshScripts.h"
 #include "TimerManager.h"
@@ -143,16 +145,18 @@ static bool GResume = false;    // they sat on it when the game was saved
 static double GPressed = -1.0;
 static TWeakObjectPtr<UAshReferenceComponent> GAsked;
 static TWeakObjectPtr<AActor> GComing;
-static float GComingFor = 0.f;
+static float GComingFor = 0.f, GFoot = 0.f;  // GFoot: its origin over the ground
 
+static TSet<FString> GFresh;
 bool AshRide::IsMine(const UAshReferenceComponent* R) { return R && !GMine.IsEmpty() && GMine.Contains(R->Key()); }
 
 void AshRide::SetMine(const UAshReferenceComponent* R)
 {
 	if (!R || !R->GetOwner()) return;
-	if (!GMine.Contains(R->Key()))
+	if (!GMine.Contains(R->Key()) || GFresh.Contains(R->Key()))
 	{
-		GMine.Insert(R->Key(), 0);
+		GFresh.Remove(R->Key());
+		GMine.AddUnique(R->Key());
 		// Its bags are empty: what its kind has on it when it is hunted is not for the taking.
 		if (UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(R)) Inv->InventoryOf(R) = ash::items::Inventory();
 	}
@@ -168,6 +172,14 @@ static AAshPlayerCharacter* RidePlayer(const UObject* Context)
 }
 
 bool AshRide::Riding(const UObject* Context) { const AAshPlayerCharacter* P = RidePlayer(Context); return P && P->IsRiding(); }
+
+static TWeakObjectPtr<UAshRideComponent> GRider;
+
+bool AshRide::Ridden(const AActor* Beast)
+{
+	const AAshPlayerCharacter* P = RidePlayer(Beast);
+	return Beast && ((P && P->IsRiding() && P->Ride->On == Beast) || (GRider.IsValid() && GRider->On == Beast));
+}
 
 bool AshRide::GetOff(const UObject* Context)
 {
@@ -196,7 +208,7 @@ bool AshRide::GetOn(UAshReferenceComponent* R)
 float AshRide::Room(const UAshReferenceComponent* R)
 {
 	const FString Id = R ? R->BaseId.ToString() : FString();
-	return Id.Contains(TEXT("kagouti")) ? 60.f : Id.Contains(TEXT("alit")) ? 150.f : 400.f;
+	return Id.Contains(TEXT("kagouti")) ? 100.f : Id.Contains(TEXT("alit")) ? 150.f : 400.f;
 }
 
 float AshRide::Carries(const UAshReferenceComponent* R)
@@ -261,6 +273,105 @@ void AshRide::Begin(const TArray<FString>& Kept)
 	GPressed = -1.0;
 }
 
+const TCHAR* const AshRide::kSaddle = TEXT("ash_saddle");
+static TWeakObjectPtr<UAshReferenceComponent> GSaddling;
+
+void AshRide::AddThings(ash::esm::WorldDatabase& Db)
+{
+	// It lies about folded, as a hide does: the original has no saddle.
+	ash::esm::BaseObject S;
+	S.type = ash::esm::BaseType::Misc;
+	S.id = TCHAR_TO_UTF8(kSaddle);
+	S.name = "Saddle";
+	if (const ash::esm::BaseObject* Hide = Db.findItem("ingred_guar_hide_01")) { S.model = Hide->model; S.icon = Hide->icon; }
+	S.item.emplace();
+	S.item->weight = 12.f;
+	S.item->value = 150;
+	S.misc.emplace();
+	Db.addOwn(std::move(S));
+}
+
+bool AshRide::Sells(const ash::esm::BaseObject* Who)
+{
+	if (!Who || !Who->actor || Who->actor->creature) return false;
+	if (ash::esm::toLowerAscii(Who->actor->cls) == "herder") return true;
+	// Farmers who keep guar: by Pelagiad, at Vos, Gnisis and Bal Isra.
+	static const char* const Farmers[] = {"llovyn andus", "ulvil llothas", "abishpulu shand", "gaden folvyn"};
+	for (const char* F : Farmers) if (ash::esm::toLowerAscii(Who->id) == F) return true;
+	return false;
+}
+
+void AshRide::Give(const UObject* Context, const FString& Beast)
+{
+	UAshReferenceState* State = UAshReferenceState::Get(Context);
+	if (!State) return;
+	FAshPlacement P;
+	P.BaseId = Beast.ToLower();
+	P.Cell = TEXT("-9000,-9000");  // nowhere yet: it is called from there
+	P.Origin = TEXT("made");
+	P.RefNum = State->NextRefNum++;
+	const FString Key = FString::Printf(TEXT("%s#%d#%s"), *P.Origin, P.RefNum, *P.BaseId);
+	State->Moved.Add(Key, P);
+	GMine.Insert(Key, 0);
+	GFresh.Add(Key);
+}
+
+bool AshRide::CanSaddle(const UAshReferenceComponent* R, bool* bStill)
+{
+	if (bStill) *bStill = false;
+	const AActor* A = R ? R->GetOwner() : nullptr;
+	if (!A || R->IsDisabled() || IsMine(R)) return false;
+	const FString Id = R->BaseId.ToString().ToLower();
+	static const TCHAR* const Kinds[] = {TEXT("guar"), TEXT("guar_feral"), TEXT("kagouti"), TEXT("kagouti_mating"), TEXT("kagouti_hrk"), TEXT("alit")};
+	bool bKind = false;
+	for (const TCHAR* K : Kinds) bKind |= Id == K;
+	const UAshCombatComponent* C = A->FindComponentByClass<UAshCombatComponent>();
+	UAshInventorySubsystem* Inv = UAshInventorySubsystem::Get(R);
+	if (!bKind || !C || C->IsDead() || !Inv || Inv->PlayerInventory().have(TCHAR_TO_UTF8(kSaddle)) < 1) return false;
+	const UAshMagicSubsystem* Mg = UAshMagicSubsystem::Get(R);
+	const bool bHeld = A->CustomTimeDilation <= 0.01f || C->IsOut() || (Mg && Mg->HoldsPeace(R));
+	if (bStill) *bStill = bHeld;
+	return true;
+}
+
+bool AshRide::Saddle(UAshReferenceComponent* R)
+{
+	bool bStill = false;
+	if (!CanSaddle(R, &bStill)) return false;
+	const auto Say = [](const UObject* Context, const TCHAR* Words) { if (UAshMessageSubsystem* M = UAshMessageSubsystem::Get(Context)) M->Show(Words); return true; };
+	if (!bStill) return Say(R, TEXT("It does not keep still for that."));
+	if (GSaddling.IsValid()) return true;
+	GSaddling = R;
+	Say(R, TEXT("You put the saddle on."));
+	FTimerHandle Later;
+	R->GetWorld()->GetTimerManager().SetTimer(Later, FTimerDelegate::CreateLambda([Say]()
+	{
+		UAshReferenceComponent* B = GSaddling.Get();
+		GSaddling.Reset();
+		const AAshPlayerCharacter* P = RidePlayer(B);
+		if (!B || !P) return;
+		bool bHeld = false;
+		const bool bCan = CanSaddle(B, &bHeld);
+		if (!bCan || !bHeld || FVector::Dist(P->GetActorLocation(), B->GetOwner()->GetActorLocation()) > 450.0) { Say(P, TEXT("It has shaken the saddle off.")); return; }
+		UAshInventorySubsystem::Get(P)->PlayerInventory().remove(TCHAR_TO_UTF8(kSaddle), 1);
+		// Wild ones come and go by lists, and others take their place: from now on it is one of its own.
+		const FVector At = B->GetOwner()->GetActorLocation();
+		const float Faces = float(B->GetOwner()->GetActorRotation().Yaw);
+		const FString Kind = B->BaseId.ToString();
+		B->SetDisabled(true);
+		Give(P, Kind);
+		UAshReferenceState* State = UAshReferenceState::Get(P);
+		FAshPlacement& To = State->Moved.FindChecked(GMine[0]);
+		To.Position = FVector(At.X, -At.Y, At.Z) / AshConvert::DefaultUnitScale;
+		To.Cell = FAshCellBuilder::CellLabel(P->GetWorld(), To.Position, false);
+		FAshCellBuilder::Spawn(P->GetWorld(), GMine[0], To);
+		for (TObjectIterator<UAshReferenceComponent> It; It; ++It)
+			if (It->GetWorld() == P->GetWorld() && It->IsRegistered() && It->GetOwner() && It->Key() == GMine[0]) { It->GetOwner()->SetActorRotation(FRotator(0.f, Faces, 0.f)); SetMine(*It); break; }
+		Say(P, TEXT("It is yours."));
+	}), 2.5f, false);
+	return true;
+}
+
 bool AshRide::Call(const UObject* Context)
 {
 	AAshPlayerCharacter* P = RidePlayer(Context);
@@ -316,7 +427,13 @@ bool AshRide::Call(const UObject* Context)
 	}
 	GComing = Beast;
 	GComingFor = 0.f;
-	if (UAshWanderComponent* Walks = Beast->FindComponentByClass<UAshWanderComponent>()) Walks->AiFollow(P, 0.f, FVector::ZeroVector, FString());
+	{
+		FHitResult G;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(AshRideFoot), false, Beast);
+		const FVector At = Beast->GetActorLocation();
+		GFoot = W->LineTraceSingleByChannel(G, At + FVector(0, 0, 150), At - FVector(0, 0, 400), ECC_Visibility, Q) ? float(At.Z - G.ImpactPoint.Z) : 0.f;
+		if (USceneComponent* Root = Beast->GetRootComponent()) Root->SetMobility(EComponentMobility::Movable);
+	}
 	UE_LOG(LogTemp, Display, TEXT("Ride: %s comes, from %.0f m"), *GMine[0], FVector::Dist(Beast->GetActorLocation(), Me) / 100.0);
 	return true;
 }
@@ -332,13 +449,37 @@ void AshRide::Tick(AActor* Beast, float DeltaTime)
 			if (FVector::Dist(Beast->GetActorLocation(), P->GetActorLocation()) < 600.0) GetOn(R);
 		}
 	if (GComing != Beast) return;
+	if (const UAshScriptSubsystem* Sc = UAshScriptSubsystem::Get(Beast); Sc && Sc->IsMenuMode()) return;
 	GComingFor += DeltaTime;
-	const double Far = FVector::Dist2D(Beast->GetActorLocation(), P->GetActorLocation());
-	if (Far > 340.0 && GComingFor < 25.f) return;
-	GComing.Reset();
+	const FVector At = Beast->GetActorLocation(), To = P->GetActorLocation() - At;
 	UAshWanderComponent* W = Beast->FindComponentByClass<UAshWanderComponent>();
-	if (W) { W->AiWander(0.f, 0.f); W->SetComponentTickEnabled(false); }
-	if (UAshPoseComponent* Pose = Beast->FindComponentByClass<UAshPoseComponent>(); Pose && W) { Pose->Play(Cast<UAshClip>(W->Idle), true); Pose->Rate = 1.f; }
+	UAshPoseComponent* Pose = Beast->FindComponentByClass<UAshPoseComponent>();
+	if (To.Size2D() > 320.0 && GComingFor < 14.f && W && Pose)
+	{
+		// Straight here, a little aside of what stands in the way: the place it comes from was chosen for that. (By the paths laid for people it went round the
+		// whole farm.)
+		const float Made = FMath::Max(300.f, W->RunSpeed * float(Pose->GetComponentScale().Z)), Runs = Made * 1.25f;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(AshRideComes), false, Beast);
+		Q.AddIgnoredActor(P);
+		FVector Dir = To.GetSafeNormal2D();
+		for (const float Aside : {0.f, 35.f, -35.f, 70.f, -70.f})
+		{
+			const FVector Try = Dir.RotateAngleAxis(Aside, FVector::UpVector);
+			FHitResult Wall;
+			if (Beast->GetWorld()->SweepSingleByChannel(Wall, At + FVector(0, 0, 130), At + FVector(0, 0, 130) + Try * 260.0, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(45.f), Q) && Wall.ImpactNormal.Z < 0.6f) continue;
+			Dir = Try;
+			break;
+		}
+		FVector Next = At + Dir * Runs * DeltaTime;
+		FHitResult G;
+		if (Beast->GetWorld()->LineTraceSingleByChannel(G, Next + FVector(0, 0, 200), Next - FVector(0, 0, 500), ECC_Visibility, Q)) Next.Z = FMath::FInterpTo(float(At.Z), float(G.ImpactPoint.Z) + GFoot, DeltaTime, 14.f);
+		const float Yaw = float(Beast->GetActorRotation().Yaw), Want = float(Dir.Rotation().Yaw) + 90.f;
+		Beast->SetActorLocationAndRotation(Next, FRotator(0.f, Yaw + FMath::Clamp(FMath::FindDeltaAngleDegrees(Yaw, Want), -360.f * DeltaTime, 360.f * DeltaTime), 0.f));
+		if (UAshClip* Run = Cast<UAshClip>(W->Run); Run && Pose->Playing() != Run) { Pose->Play(Run, true); Pose->Rate = Runs / Made; }
+		return;
+	}
+	GComing.Reset();
+	if (Pose && W) { Pose->Play(Cast<UAshClip>(W->Idle), true); Pose->Rate = 1.f; }
 	if (P->Ride) P->Ride->Keep(Beast);
 }
 
@@ -554,8 +695,6 @@ static AActor* RideNearest(UWorld* W, const FString& Id)
 			if (!Best || FVector::DistSquared(It->GetOwner()->GetActorLocation(), P->GetActorLocation()) < FVector::DistSquared(Best->GetActorLocation(), P->GetActorLocation())) Best = It->GetOwner();
 	return Best;
 }
-
-static TWeakObjectPtr<UAshRideComponent> GRider;
 
 // Ash.Rider <person>, <beast>: the nearest of both, one on the other, neither with a will of their own. To look at.
 static FAutoConsoleCommandWithWorldAndArgs GAshRiderCmd(TEXT("Ash.Rider"), TEXT("Ash.Rider <person>, <beast>: put one on the other, to look at"),

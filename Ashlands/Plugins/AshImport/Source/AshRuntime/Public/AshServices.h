@@ -108,6 +108,7 @@ private:
 	FString DraftGem, DraftItem;  // enchanting: the soul (creature id) and the item
 	int32 DraftType = -1;         // ENCH type: 1 on strike, 2 when used, 3 constant
 	void ShowMaking();
+	void ShowMounts();
 	void ShowRepair();  // a smith mends what the player carries
 	void ShowMend();    // the player mends with their own hammer
 public:
